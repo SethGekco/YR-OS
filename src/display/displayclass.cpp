@@ -5,7 +5,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "object/objectclass.h"
-#include "pending/seams_lower.h"
+#include "platform/com.h"
 #include "scenario/scenarioclass.h"
 #include "sidebar/sidebarclass.h"
 #include "tactical/tacticalclass.h"
@@ -698,6 +698,55 @@ void DisplayClass::CancelBand()
 	SetCursor(0, false); // slot 18
 }
 
+// gamemd 0x4AC310 DisplayClass::LeftMouseButtonClick(Point2D *)
+void DisplayClass::LeftMouseButtonClick(Point2D const * point)
+{
+	if (RepairMode || PowerToggleMode || SellMode) { // +0x11B0, +0x11B2, +0x11B1 (that order)
+		return;
+	}
+	if (CurrentSWTypeIndex != -1 || CurrentBuildingType != nullptr) { // +0x11B8, +0x11A8
+		return;
+	}
+	unknown_bool_11D0 = true; // +0x11D0
+	unknown_11D4 = *point;    // +0x11D4
+	unknown_11DC = *point;    // +0x11DC
+}
+
+// gamemd 0x4AE6F0 DisplayClass::Load(IStream *)
+long DisplayClass::Load(IStream * stream)
+{
+	// The answer is the register the loop leaves: the last layer's.
+	long result = 0;
+	for (LayerClass & layer : LayerArray) { // 0x8A0360, five of 0x18 bytes
+		result = layer.Load(stream); // 0x551B90
+	}
+	return result;
+}
+
+// gamemd 0x4AE720 DisplayClass::Save(IStream *)
+long DisplayClass::Save(IStream * stream)
+{
+	long result = 0;
+	for (LayerClass & layer : LayerArray) {
+		result = layer.Save(stream); // 0x551B20
+		if (static_cast<int>(result) < 0) { // a failed HRESULT (32-bit signed)
+			break;
+		}
+	}
+	return result;
+}
+
+void * DisplayClass::InfoWindow = nullptr; // 0xB73554
+
+// gamemd 0x4AE6B0 DisplayClass::InitGUI()
+void DisplayClass::InitGUI()
+{
+	if (InfoWindow != nullptr) {
+		Platform_CloseWindow(InfoWindow); // user32 CloseWindow, 0x7E13C4
+		InfoWindow = nullptr;
+	}
+}
+
 #include "abstract/abstractclass.h"
 #include "building/buildingclass.h"
 #include "graphics/surface.h"
@@ -917,5 +966,78 @@ WideChar const * DisplayClass::GetToolTip(unsigned id)
 {
 	// The executable passes its own `this` on: the map object is the
 	// sidebar too, whose layer is TabClass::Instance here.
-	return Seam::SidebarClass_GetToolTip(&TabClass::Instance, id); // 0x6AC210
+	return TabClass::Instance.GetToolTip(id); // 0x6AC210
+}
+
+#include "platform/wprintf.h"
+#include "text/stringtable.h"
+#include "ui/tooltipmanager.h"
+
+#include <cstdarg>
+
+WideChar DisplayClass::CellTipBuffer[100] = {}; // 0x8A0630
+
+namespace {
+
+// swprintf (0x7CA564) into CellTipBuffer; unbounded in the original, cut
+// at the buffer's end here.
+void FormatCellTip(WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(DisplayClass::CellTipBuffer, 100, format, args);
+	va_end(args);
+}
+
+} // namespace
+
+// gamemd 0x4AE4F0 DisplayClass::GetCellToolTip(unsigned int) (?)
+WideChar const * DisplayClass::GetCellToolTip(unsigned id)
+{
+	int const which = static_cast<int>(id); // compared as signed
+	if (which < 500 || which > 900) {
+		return nullptr;
+	}
+	if (ScrollClass::Instance.DraggingInProgress()) { // slot 26 (MERGE: this object)
+		return nullptr;
+	}
+	Point2D mouse;
+	WWMouseClass::Instance->GetCoords(&mouse); // 0x887640; slot 13
+	Point2D const pixel{mouse.X - DSurface::ViewBounds.X, mouse.Y - DSurface::ViewBounds.Y}; // 0x886FA0, 0x886FA4
+	CellStruct cell;
+	CoordStruct coords;
+	ObjectClass * object;
+	bool fogged;
+	bool shrouded; // the original writes it over its own argument
+	Instance.ProcessClickCoords(&pixel, &cell, &coords, &object, &fogged, &shrouded); // 0x692300 on 0x87F7E8
+	if (ToolTipManager::DebugCellTips) { // 0xA8F7D8
+		FormatCellTip(u"(%d,%d)", coords.X / 256, coords.Y / 256); // 0x8201C4
+		return CellTipBuffer;
+	}
+	CellClass const * const here = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}); // 0x565730
+	if ((here->AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) == 0 && Game::hWnd != nullptr) { // +0x12C; 0xB73550
+		return StringTable::LoadString("TXT_SHADOW", nullptr, "D:\\ra2mdpost\\Display.CPP", 0x13B8); // 0x82019C, 0x8201A8
+	}
+	if (object == nullptr) {
+		return nullptr;
+	}
+	if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) { // +0x14
+		object->GetUIName(); // slot 36, the answer dropped
+		return GetCellAt(cell)->GetUIName(); // 0x5657A0; 0x484FF0
+	}
+	TechnoClass * const techno = static_cast<TechnoClass *>(object);
+	if (!techno->IsOwnedByCurrentPlayer) { // +0x41A
+		if (techno->CloakState == 2) { // +0x220
+			CoordStruct where;
+			techno->GetCoords(&where); // slot 18
+			CellClass const * const at = MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y}); // 0x565730
+			if (!at->IsSensedByHouse(HouseClass::CurrentPlayer->ArrayIndex)) { // 0x4870D0; 0xA83D4C +0x30
+				return nullptr;
+			}
+		}
+		if (techno->GetTechnoType()->Invisible) { // slot 33; +0xC9A
+			return nullptr;
+		}
+	}
+	return techno->GetUIName(); // slot 36
 }

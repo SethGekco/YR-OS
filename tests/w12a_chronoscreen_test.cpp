@@ -3,8 +3,10 @@
 // VERIFIES 0x53B560 (ChronoScreenEffect::Update)
 //
 // Expected values by hand from the disassembly. GScreenClass::Render
-// (0x4F4480) is a pending seam: its handler records what it was given
-// and the state it saw. The DSurface constructor (0x4BA5A0) is converted
+// (0x4F4480, converted in wave 14a) runs for real: the tactical passes
+// (0x6D3D10) and the tab layer (0x6D0A20) it draws are pending seams whose
+// handlers record the surface, the flags and the state they saw; its last
+// step (the map object's slot 17, 0x4F45B0) counts the renders. The DSurface constructor (0x4BA5A0) is converted
 // (wave 13a): the snapshot is made through a fake DirectDraw object that
 // keeps the surfaces' pixels. The twist (0x53BBA0,
 // converted in wave 12b and verified in w12m_twist_test.cpp) is seen by
@@ -24,6 +26,7 @@
 #include "map/mapclass.h"
 #include "platform/ddraw.h"
 #include "scenario/scenarioclass.h"
+#include "sidebar/sidebarclass.h"
 #include "super/chronoscreeneffect.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
@@ -265,10 +268,21 @@ int main()
 	composite.Pixels.assign(300 * 200, 0);
 	ChronoScreenEffect::FullDuration = 3;
 	float const step = OneStep();
-	Pending::Handler render(0x4F4480, [&](MapClass * map) {
+	int passes = 0;
+	bool passesSaw = true;
+	Pending::Handler pass(0x6D3D10, [&](TacticalClass * view, Surface * surface, bool redraw, int which) {
+		passesSaw = passesSaw && view == &world.Tactical && surface == snap && redraw && which == passes;
+		++passes;
+	});
+	bool tabSaw = false;
+	Pending::Handler tab(0x6D0A20, [&](TabClass * map, bool full) {
+		tabSaw = map == &TabClass::Instance && full && passes == 2;
+	});
+	Pending::Handler render(0x4F45B0, [&](MapClass * map) {
 		++renders;
-		renderSaw = map == &MapClass::Instance && DSurface::Composite == snap && ChronoScreenEffect::Status == 0
-			&& ChronoScreenEffect::DrawingSnapshot && ChronoScreenEffect::SavedComposite == &composite;
+		renderSaw = map == &MapClass::Instance && DSurface::Composite == snap && DSurface::Temp == snap
+			&& ChronoScreenEffect::Status == 0 && ChronoScreenEffect::DrawingSnapshot
+			&& ChronoScreenEffect::SavedComposite == &composite && MapClass::Instance.RedrawBitfield == 0;
 	});
 	DSurface::Composite = &composite;
 	ChronoScreenEffect::Snapshot = snap;
@@ -313,6 +327,8 @@ int main()
 	ChronoScreenEffect::Update();
 	Check("update 2: at the end the snapshot filled black and the view drawn into it", snap->Wholes == 1
 		&& snap->WholeColor == 0 && renders == 1 && renderSaw);
+	Check("update 2: the three tactical passes and the tab layer drawn into the snapshot, a full redraw",
+		passes == 3 && passesSaw && tabSaw && DSurface::Temp != snap);
 	Check("update 2: the composite back, phase 3 for the full duration", DSurface::Composite == &composite
 		&& !ChronoScreenEffect::DrawingSnapshot && ChronoScreenEffect::Status == 3 && ChronoScreenEffect::Duration == 30
 		&& composite.Fills == 2 && snap->Unlocks == 2);

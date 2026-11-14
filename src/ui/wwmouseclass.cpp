@@ -1,5 +1,6 @@
 #include "ui/wwmouseclass.h"
 
+#include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "graphics/shpstruct.h"
 #include "drawing/shapedraw.h"
@@ -236,6 +237,65 @@ void WWMouseClass::func_20(RectangleStruct unused)
 void WWMouseClass::CallFunc10()
 {
 	ShowCursor(); // slot 4
+}
+
+// gamemd 0x7B90C0 WWMouseClass::func_3C(DSurface*, bool)
+// (from the disassembly; the pseudocode loses the stack slots)
+void WWMouseClass::func_3C(Surface * surface, bool alternate)
+{
+	if (IsRefCountNegative()) { // slot 2
+		return;
+	}
+	if (!IsCaptured()) { // slot 7
+		return;
+	}
+	if (surface == nullptr || surface == DrawSurface) { // +0x24
+		return;
+	}
+	bool const sidebarMode = GameOptionsClass::Instance.SidebarMode; // 0xA8EB7C
+	int shift = 0;
+	Surface * keep;
+	RectangleStruct * kept;
+	if (alternate) {
+		if (sidebarMode) {
+			shift = -DSurface::ViewBounds.Width; // 0x886FA8
+		}
+		keep = Buffer6C; // +0x6C
+		kept = &Rect3;   // +0x70
+	} else {
+		if (!sidebarMode) {
+			if (DSurface::Sidebar == nullptr) { // 0x887300
+				return; // Deliberate guard (see the header)
+			}
+			int const room = surface->GetWidth() - DSurface::WindowBounds.Width; // slot 31; 0x886FB8
+			if (-DSurface::Sidebar->GetWidth() > room) {
+				shift = -DSurface::Sidebar->GetWidth();
+			} else {
+				shift = surface->GetWidth() - DSurface::WindowBounds.Width;
+			}
+		}
+		keep = Buffer58; // +0x58
+		kept = &Rect2;   // +0x5C
+	}
+	if (keep == nullptr || SavedBackground == nullptr) { // +0x44
+		kept->Width = 0;
+		return;
+	}
+	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
+	*kept = SavedRect; // +0x48
+	kept->X += shift;
+	RectangleStruct const whole{0, 0, kept->Width, kept->Height};
+	keep->CopyFromPart(&whole, surface, kept, false, true); // slot 2
+	if (alternate && kept->X < 0 && -kept->X < SavedBackground->GetWidth()) {
+		RectangleStruct const to{-kept->X, 0, kept->Width, kept->Height};
+		RectangleStruct const from{0, kept->Y, kept->Width, kept->Height};
+		SavedBackground->CopyFromPart(&to, surface, &from, false, true);
+	} else {
+		RectangleStruct const to{0, 0, kept->Width, kept->Height};
+		SavedBackground->CopyFromPart(&to, surface, kept, false, true);
+	}
+	DrawCursorOn(surface, shift, 0); // 0x7B93F0
+	Platform::Mouse_Unlock(); // ReleaseMutex
 }
 
 // gamemd 0x7B92D0 WWMouseClass::func_40(DSurface*, bool)

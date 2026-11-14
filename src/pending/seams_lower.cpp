@@ -1,5 +1,6 @@
 #include "pending/seams_lower.h"
 
+#include "map/mapclass.h"
 #include "runtime/pending.h"
 #include "techno/technoclass.h"
 
@@ -20,22 +21,19 @@ int TechnoClass_GetGuardRange(TechnoClass const * self, int mode)
 	return self->GetGuardRange(mode); // slot 199
 }
 
-// pending 0x6AC210 SidebarClass::GetToolTip(unsigned int) (?)
-WideChar const * SidebarClass_GetToolTip(SidebarClass * self, unsigned id)
-{
-	return Pending::Call<WideChar const *>(0x6AC210, self, id);
-}
-
-// pending 0x574000 MapClass::DestroyConcreteBridgeAt(CellStruct const &)
+// MapClass::DestroyConcreteBridgeAt(CellStruct const &) (0x574000,
+// converted in wave 14a, map/mapbridges.cpp): the real call. (Its caller,
+// BombClass::Detonate, is another agent's file this wave.)
 void MapClass_DestroyConcreteBridgeAt(MapClass * self, CellStruct const & cell)
 {
-	Pending::Call<void>(0x574000, self, &cell);
+	self->DestroyConcreteBridgeAt(cell);
 }
 
-// pending 0x574C20 MapClass::DestroyWoodBridgeAt(CellStruct const &)
+// MapClass::DestroyWoodBridgeAt(CellStruct const &) (0x574C20, converted
+// in wave 14a): the real call.
 void MapClass_DestroyWoodBridgeAt(MapClass * self, CellStruct const & cell)
 {
-	Pending::Call<void>(0x574C20, self, &cell);
+	self->DestroyWoodBridgeAt(cell);
 }
 
 } // namespace Seam

@@ -119,3 +119,125 @@ long Platform_OleSaveToStream(LocomotionClass * object, IStream * stream)
 	}
 	return object->Save(stream, 1);
 }
+
+namespace {
+
+struct ActiveObject
+{
+	unsigned long Registration;
+	void * Object;
+};
+
+std::vector<ActiveObject> & ActiveObjects()
+{
+	static std::vector<ActiveObject> list;
+	return list;
+}
+
+unsigned long NextRegistration = 1;
+void const * LastDisconnected = nullptr;
+int OleInitializations = 0;
+
+} // namespace
+
+long Platform_RegisterActiveObject(void * object, ClassID const & /*classId*/, unsigned /*flags*/, unsigned long * registration)
+{
+	if (object == nullptr || registration == nullptr) {
+		return static_cast<long>(0x80070057u); // E_INVALIDARG
+	}
+	if (NextRegistration == 0xFFFFFFFFul) {
+		NextRegistration = 1;
+	}
+	*registration = NextRegistration++;
+	ActiveObjects().push_back(ActiveObject{*registration, object});
+	return 0;
+}
+
+long Platform_RevokeActiveObject(unsigned long registration, void * /*reserved*/)
+{
+	auto & list = ActiveObjects();
+	for (auto it = list.begin(); it != list.end(); ++it) {
+		if (it->Registration == registration) {
+			list.erase(it);
+			return 0;
+		}
+	}
+	return static_cast<long>(0x80070057u); // E_INVALIDARG
+}
+
+bool Platform_IsActiveObjectRegistered(unsigned long registration)
+{
+	for (ActiveObject const & entry : ActiveObjects()) {
+		if (entry.Registration == registration) {
+			return true;
+		}
+	}
+	return false;
+}
+
+long Platform_CoDisconnectObject(void * object, unsigned long /*reserved*/)
+{
+	if (object == nullptr) {
+		return static_cast<long>(0x80070057u); // E_INVALIDARG
+	}
+	LastDisconnected = object;
+	return 0;
+}
+
+void const * Platform_LastDisconnectedObject()
+{
+	return LastDisconnected;
+}
+
+long Platform_OleInitialize(void * /*reserved*/)
+{
+	return OleInitializations++ == 0 ? 0 : 1; // S_OK / S_FALSE
+}
+
+void Platform_OleUninitialize()
+{
+	if (OleInitializations > 0) {
+		--OleInitializations;
+	}
+}
+
+int Platform_OleInitializeCount()
+{
+	return OleInitializations;
+}
+
+std::vector<Platform_PostedMessage> & Platform_PostedMessages()
+{
+	static std::vector<Platform_PostedMessage> queue;
+	return queue;
+}
+
+int Platform_PostMessage(void * window, unsigned message, unsigned long wParam, long lParam)
+{
+	Platform_PostedMessages().push_back(Platform_PostedMessage{window, message, wParam, lParam});
+	return 1;
+}
+
+void Platform_PostQuitMessage(int code)
+{
+	Platform_PostedMessages().push_back(
+		Platform_PostedMessage{nullptr, 0x12u, static_cast<unsigned long>(static_cast<unsigned>(code)), 0}); // WM_QUIT
+}
+
+namespace {
+void * LastMinimized = nullptr;
+} // namespace
+
+int Platform_CloseWindow(void * window)
+{
+	if (window == nullptr) {
+		return 0;
+	}
+	LastMinimized = window;
+	return 1;
+}
+
+void const * Platform_LastMinimizedWindow()
+{
+	return LastMinimized;
+}

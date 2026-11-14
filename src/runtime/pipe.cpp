@@ -1,6 +1,7 @@
 #include "runtime/pipe.h"
 
 // gamemd 0x631C80 Pipe::~Pipe()
+// gamemd 0x4AEC80 Pipe::~Pipe() (deleting)
 Pipe::~Pipe()
 {
 	if (ChainTo != nullptr) {
@@ -20,6 +21,12 @@ int Pipe::Flush()
 		return ChainTo->Flush();
 	}
 	return 0;
+}
+
+// gamemd 0x477740 Pipe::End()
+int Pipe::End()
+{
+	return Flush();
 }
 
 // gamemd 0x631CC0 Pipe::Put_To(Pipe * sink)

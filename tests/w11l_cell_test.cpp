@@ -401,16 +401,16 @@ int main()
 	things.Blue.GrowthPercentage = 0.5;
 	things.Blue.SpreadPercentage = 0.5;
 	LentArray<OverlayTypeClass *> lentOverlays(OverlayTypeClass::Array, things.OverlayItems, 0x20);
-	TiberiumClass ** const savedOre = TiberiumClass::ArrayItems;
-	int const savedOreCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = things.OreItems;
-	TiberiumClass::ArrayCount = 2;
+	TiberiumClass ** const savedOre = TiberiumClass::Array.Items;
+	int const savedOreCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = things.OreItems;
+	TiberiumClass::Array.Count = 2;
 
 	TestScatterContent();
 	TestIncreaseTiberium(things);
 
-	TiberiumClass::ArrayItems = savedOre;
-	TiberiumClass::ArrayCount = savedOreCount;
+	TiberiumClass::Array.Items = savedOre;
+	TiberiumClass::Array.Count = savedOreCount;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

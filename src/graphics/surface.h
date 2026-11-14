@@ -639,6 +639,32 @@ public:
 	// floor); no alpha buffer; `writeDepth` as above.
 	bool DrawMultiplyingLine_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
 		unsigned multiplier, unsigned startZ, unsigned endZ, bool writeDepth) override;
+	// Slot 15: a soft two-pixel line of `color` (the YRpp name says
+	// subtractive; nothing is taken away). Its own frame: `clip` is cut to
+	// the surface less a pixel all round; the alpha word is found with the
+	// ABuffer's corner taken off x as well as y; the surface is unlocked on
+	// every failure after the lock (no ZBuffer, a failed lock, a point
+	// line). Each point writes two pixels, the second a row on (2 *
+	// (pitch / 2), x the longer) or one to the right (y the longer), their
+	// weights `near` and `far` (starting at 0x100 and 0, adding up to 0x100)
+	// moved by the slope * 256 a point, a row (or column) step when `far`
+	// passes 0x100. A point is drawn where its depth is below the ZBuffer's
+	// word and the alpha word a is not 0: with T the falloff curve (257
+	// entries, ((i / 128 - 1) cubed + 1) * 128, built on the first call), n
+	// and f the weights times `intensity`, each channel whose flag (`red`,
+	// `green`, `blue`) is set becomes (old * T[256 - n] + T[n] * colour) * a
+	// >> 15 in the first pixel and with f in the second, at most 255;
+	// `writeDepth` stores the depth. The depth steps one a point when it is
+	// the longest of x, y and depth, else by its own Bresenham error. Quirks
+	// kept: x the longer, the first pixel takes the second's old value and
+	// the other way round; with the depth also the longest, the column moves
+	// two a point while everything else moves one (every other column drawn,
+	// half the rise). Deliberate guards: no ABuffer (the original faults)
+	// is false after the Unlock; a weight times `intensity` outside 0..256
+	// is clamped to the table.
+	bool DrawSubtractiveLine_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
+		ColorStruct const * color, unsigned startZ, unsigned endZ, bool writeDepth, bool red, bool green, bool blue,
+		float intensity) override;
 	// Slot 16: adds `color` times `intensity` (each channel through the x87,
 	// truncated; nothing and false when all three are below 8, before
 	// anything else) times the alpha word / 128 to each old pixel through

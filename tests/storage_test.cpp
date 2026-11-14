@@ -77,7 +77,7 @@ int main()
 	for (int i = 0; i < 4; ++i) {
 		types[i].Value = 10 * (i + 1);
 	}
-	TiberiumClass::ArrayItems = items;
+	TiberiumClass::Array.Items = items;
 	StorageClass valued = Make(1.5f, 2.5f, 0.0f, 4.0f);
 	Check("GetTotalValue", valued.GetTotalValue() == 225);
 	valued.Tiberiums[2] = -1.0f;

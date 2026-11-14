@@ -15,6 +15,7 @@
 #include "animtype/animtypeclass.h"
 #include "bomb/bombclass.h"
 #include "fakes.h"
+#include "rules/rulesclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "platform/com.h"
@@ -250,6 +251,9 @@ void TestInfantryType()
 
 void TestBomb()
 {
+	// The bomb constructor (0x4385D0) reads the rules' BombTickingSound.
+	static RulesClass rules;
+	RulesClass::Instance = &rules;
 	BombClass bomb;
 	bomb.Owner = Fake<TechnoClass>(0x1000);
 	bomb.OwnerHouse = Fake<HouseClass>(0x2000);

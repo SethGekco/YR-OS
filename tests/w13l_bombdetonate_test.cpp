@@ -6,15 +6,21 @@
 // SelectDamageAnimation null, so the explosion made is an animation
 // without a type, which removes itself in its constructor (it is the one
 // object the call adds to DestroyedObjects). The two bridge functions
-// (0x574000, 0x574C20) are pending calls the test answers.
+// (0x574000, 0x574C20, converted in wave 14a and pinned in
+// w14a_bridgedestroy_test) are seen by what they do: with one explosion
+// type listed, a low bridge overlay within two cells of the hut is blown
+// up over the three cells across its section, by hand from that
+// function's disassembly; a concrete one is laid there so that the
+// concrete call shows.
 #include "w10a_world.h"
 
 #include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
 #include "bomb/bombclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "game/globals.h"
 #include "isotiletype/isometrictiletypeclass.h"
-#include "runtime/pending.h"
 #include "runtime/structures.h"
 #include "trigger/destroyedobjects.h"
 
@@ -26,11 +32,26 @@ namespace {
 
 World * world = nullptr;
 
-struct Bridges
+// The cells under the bridge explosions (animations of `type`) made since
+// `before`, in order; a {-1, -1} for an animation of another type. Taken
+// off and deleted.
+std::vector<CellStruct> Booms(int before, AnimTypeClass const * type)
 {
-	std::vector<CellStruct> Concrete;
-	std::vector<CellStruct> Wooden;
-};
+	std::vector<CellStruct> cells;
+	for (int i = before; i < AnimClass::Array.Count; ++i) {
+		AnimClass const * const anim = AnimClass::Array.Items[i];
+		cells.push_back(anim->Type == type ? CellStruct{static_cast<short>(anim->Location.X / 256),
+												 static_cast<short>(anim->Location.Y / 256)}
+										   : CellStruct{-1, -1});
+	}
+	while (AnimClass::Array.Count > before) {
+		AnimClass * const anim = AnimClass::Array.Items[AnimClass::Array.Count - 1];
+		anim->Limbo();
+		--AnimClass::Array.Count;
+		delete anim;
+	}
+	return cells;
+}
 
 // A bomb on `target`, planted by `owner`.
 void Plant(BombClass & bomb, ObjectClass & target, TechnoClass * owner, HouseClass * house)
@@ -103,7 +124,11 @@ void TestPlain()
 }
 
 // A bomb on a bridge repair hut at (6, 6): wooden when a cell within two
-// shows a wooden bridge.
+// shows a wooden bridge. A concrete bridge overlay (0xCD, along X) lies at
+// (8, 4): the concrete call blows up the section across from it, (8, 4)
+// to (8, 6). The wooden call blows up a wooden overlay at (4, 4) the same
+// way (0x4A along X: (4, 4) to (4, 6); 0x65 along Y: (4, 4) to (6, 4));
+// with only a wooden tile near it finds no bridge and does nothing.
 void TestHut()
 {
 	HouseClass house;
@@ -114,59 +139,62 @@ void TestHut()
 	hut.Location = CoordStruct{6 * 256 + 128, 6 * 256 + 128, 0};
 	hut.InLimbo = false;
 	BombClass bomb;
-	Bridges bridges;
-	Pending::Handler concrete(0x574000, [&](MapClass * self, CellStruct const * cell) {
-		Check("concrete: on the map", self == &MapClass::Instance);
-		bridges.Concrete.push_back(*cell);
-	});
-	Pending::Handler wooden(0x574C20, [&](MapClass * self, CellStruct const * cell) {
-		Check("wooden: on the map", self == &MapClass::Instance);
-		bridges.Wooden.push_back(*cell);
-	});
 	int const savedSet = IsometricTileTypeClass::WoodBridgeSet;
 	IsometricTileTypeClass::WoodBridgeSet = 40;
+	// One explosion type (as in w10l_cell_test), the animations put on the
+	// map.
+	static AnimTypeClass boom;
+	boom.LoopCount = 1;
+	boom.End = 4;
+	boom.LoopEnd = 4;
+	boom.MiddleFrameIndex = 2;
+	AnimTypeClass * boomItems[1] = {&boom};
+	LentArray<AnimTypeClass *> lentBooms(world->Rules.BridgeExplosions, boomItems, 1);
+	Game::IsActive = true;
+	Unsorted::ScenarioInit = 1;
+	world->At(8, 4).OverlayTypeIndex = 0xCD;
 
-	auto run = [&](char const * what, bool wood) {
-		bridges = Bridges{};
+	std::vector<CellStruct> const concrete{{8, 4}, {8, 5}, {8, 6}};
+	std::vector<CellStruct> const woodX{{4, 4}, {4, 5}, {4, 6}};
+	std::vector<CellStruct> const woodY{{4, 4}, {5, 4}, {6, 4}};
+	std::vector<CellStruct> const none;
+	auto run = [&](char const * what, std::vector<CellStruct> const & expected) {
 		Plant(bomb, hut, nullptr, &house);
 		int const destroyed = DestroyedObjects.Count;
+		int const before = AnimClass::Array.Count;
 		bomb.Detonate();
-		Exploded(destroyed);
-		bool const ok = wood ? bridges.Wooden.size() == 1 && bridges.Concrete.empty() && bridges.Wooden[0] == CellStruct{6, 6}
-							 : bridges.Concrete.size() == 1 && bridges.Wooden.empty() && bridges.Concrete[0] == CellStruct{6, 6};
-		Check(what, ok && Cleared(bomb));
+		Exploded(destroyed); // the Ivan explosion first: it leaves the list
+		Check(what, Booms(before, &boom) == expected && Cleared(bomb));
 	};
 
-	run("hut: concrete", false);
+	run("hut: concrete", concrete);
 	world->At(8, 8).IsoTileTypeIndex = 40 + 15;
-	run("hut: the last wooden tile, two away", true);
+	run("hut: the last wooden tile, two away (wooden: no wooden bridge found)", none);
 	world->At(8, 8).IsoTileTypeIndex = 40 + 16;
-	run("hut: past the wooden tiles", false);
+	run("hut: past the wooden tiles", concrete);
 	world->At(8, 8).IsoTileTypeIndex = 39;
-	run("hut: before them", false);
+	run("hut: before them", concrete);
 	world->At(8, 8).IsoTileTypeIndex = 0xFFFF;
 	world->At(9, 6).IsoTileTypeIndex = 40;
-	run("hut: three away", false);
+	run("hut: three away", concrete);
 	world->At(9, 6).IsoTileTypeIndex = 0xFFFF;
 	world->At(4, 4).OverlayTypeIndex = 0x4A;
-	run("hut: the first wooden overlay", true);
+	run("hut: the first wooden overlay", woodX);
 	world->At(4, 4).OverlayTypeIndex = 0x65;
-	run("hut: the last", true);
+	run("hut: the last", woodY);
 	world->At(4, 4).OverlayTypeIndex = 0x66;
-	run("hut: past them", false);
+	run("hut: past them", concrete);
 	world->At(4, 4).OverlayTypeIndex = 0x49;
-	run("hut: before them", false);
+	run("hut: before them", concrete);
 	world->At(4, 4).OverlayTypeIndex = -1;
 
 	// Not a hut: no bridge.
 	hutType.BridgeRepairHut = false;
-	bridges = Bridges{};
-	Plant(bomb, hut, nullptr, &house);
-	int const destroyed = DestroyedObjects.Count;
-	bomb.Detonate();
-	Exploded(destroyed);
-	Check("not a hut: no bridge", bridges.Concrete.empty() && bridges.Wooden.empty() && Cleared(bomb));
+	run("not a hut: no bridge", none);
 
+	world->At(8, 4).OverlayTypeIndex = -1;
+	Game::IsActive = false;
+	Unsorted::ScenarioInit = 0;
 	IsometricTileTypeClass::WoodBridgeSet = savedSet;
 	hut.Type = nullptr;
 	hut.InLimbo = true;

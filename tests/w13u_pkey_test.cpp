@@ -1,18 +1,17 @@
 // The public-key cipher's two block loops (wave 13b, upper range): the
-// block sizes, the short inputs, a tail shorter than a block, and what the
-// exponentiation (0x5C8500, pending) is handed. The number setter
-// (0x5C6940, pending) and the exponentiation are handlers: the setter
-// does what its 21 bytes do, the exponentiation answers each byte of the
-// base plus 0x10 (a stand-in, so the copies around it are seen).
-// Expected values by hand from the disassembly.
+// block sizes, the short inputs, a tail shorter than a block, and the
+// numbers handed to the exponentiation. The exponentiation
+// (XMP::ExponentMod 0x5C8500) is converted since wave 14a and runs for
+// real with a small RSA key (n = 100003 * 160009 = 0x3B9C1AEBB, e = 65537,
+// d = 0x39C5FAAF1); the number setter (0x5C6940) is real. Expected
+// ciphertexts from a Python model (pow(m, e, n)); the rest by hand from
+// the disassembly.
 // VERIFIES 0x632740
 // VERIFIES 0x632870
-#include "runtime/pending.h"
 #include "runtime/pkey.h"
 
 #include <cstdio>
 #include <cstring>
-#include <vector>
 
 namespace {
 
@@ -26,111 +25,84 @@ void Check(char const * what, bool ok)
 	}
 }
 
-struct Recorder
+void SetWords(unsigned char * number, unsigned int low, unsigned int high)
 {
-	int Sets = 0;
-	int Powers = 0;
-	std::vector<std::vector<unsigned char>> Bases; // the first 16 bytes of each base
-	unsigned int const * Exponent = nullptr;
-	unsigned int const * Modulus = nullptr;
-	int Precision = 0;
-};
-
-Recorder record;
-
-void Install()
-{
-	Pending::Install(0x5C6940, [](unsigned int * number, unsigned int value, int precision) {
-		++record.Sets;
-		std::memset(number, 0, static_cast<std::size_t>(precision) * 4);
-		number[0] = value;
-	});
-	Pending::Install(0x5C8500, [](unsigned int * answer, unsigned int const * base, unsigned int const * exponent,
-		unsigned int const * modulus, int precision) {
-		++record.Powers;
-		unsigned char const * bytes = reinterpret_cast<unsigned char const *>(base);
-		record.Bases.emplace_back(bytes, bytes + 16);
-		record.Exponent = exponent;
-		record.Modulus = modulus;
-		record.Precision = precision;
-		unsigned char * out = reinterpret_cast<unsigned char *>(answer);
-		for (int i = 0; i < 0x100; ++i) {
-			out[i] = static_cast<unsigned char>(bytes[i] + 0x10);
-		}
-		return 0x1234 + record.Powers;
-	});
+	unsigned int const words[2] = {low, high};
+	std::memcpy(number, words, sizeof(words));
 }
 
-void Reset()
+// 33 bits: (33 - 1) / 8 = 4 plain bytes, 5 cipher bytes; every 4-byte
+// block is below the 34-bit modulus.
+PKey MakeKey(unsigned int exponentLow, unsigned int exponentHigh)
 {
-	record = Recorder{};
+	PKey key{};
+	key.BitPrecision = 33;
+	SetWords(key.Modulus, 0xB9C1AEBBu, 0x3u);
+	SetWords(key.Exponent, exponentLow, exponentHigh);
+	return key;
 }
+
+// The two blocks of 1 .. 8 enciphered: 0x04030201 and 0x08070605 to the
+// 65537th power modulo n.
+unsigned char const Cipher[10] = {39, 19, 187, 58, 0, 237, 199, 164, 179, 2};
 
 void TestEncrypt()
 {
-	PKey key{};
-	key.BitPrecision = 33; // (33 - 1) / 8 = 4 plain bytes, 5 cipher bytes
+	PKey const key = MakeKey(65537, 0);
 	Check("sizes", key.PlainBlockSize() == 4 && key.CryptBlockSize() == 5);
 
 	unsigned char plain[11] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
 	unsigned char out[16];
 
-	// Shorter than a plain block: 0, nothing called.
-	Reset();
+	// Shorter than a plain block: 0, nothing written.
 	std::memset(out, 0xEE, sizeof(out));
-	Check("encrypt: short", key.Encrypt(plain, 3, out) == 0 && record.Sets == 0 && record.Powers == 0 && out[0] == 0xEE);
+	PKey::ExponentAnswer = 7;
+	Check("encrypt: short", key.Encrypt(plain, 3, out) == 0 && out[0] == 0xEE && PKey::ExponentAnswer == 7);
 
 	// 11 bytes: two whole blocks (8 bytes), the 3-byte tail left; each
 	// block's number is the 4 bytes then zeros, its answer handed out as
-	// 5 bytes (the fifth is the zero byte's answer, 0x10).
-	Reset();
-	PKey::ExponentAnswer = 0;
-	Check("encrypt: two blocks", key.Encrypt(plain, 11, out) == 10 && record.Powers == 2 && record.Sets == 4);
-	Check("encrypt: the numbers", record.Bases[0][0] == 1 && record.Bases[0][3] == 4 && record.Bases[0][4] == 0
-		&& record.Bases[1][0] == 5 && record.Bases[1][3] == 8 && record.Bases[1][4] == 0);
-	Check("encrypt: the key's halves", record.Modulus == reinterpret_cast<unsigned int const *>(key.Modulus)
-		&& record.Exponent == reinterpret_cast<unsigned int const *>(key.Exponent) && record.Precision == 0x40);
-	Check("encrypt: the output", out[0] == 0x11 && out[3] == 0x14 && out[4] == 0x10 && out[5] == 0x15
-		&& out[8] == 0x18 && out[9] == 0x10 && out[10] == 0xEE);
-	Check("encrypt: the last answer kept", PKey::ExponentAnswer == 0x1236);
+	// 5 bytes.
+	Check("encrypt: two blocks", key.Encrypt(plain, 11, out) == 10);
+	Check("encrypt: the output", std::memcmp(out, Cipher, 10) == 0 && out[10] == 0xEE);
+	Check("encrypt: the last answer kept", PKey::ExponentAnswer == 0);
 
 	// Exactly one block.
-	Reset();
-	Check("encrypt: one block", key.Encrypt(plain, 4, out) == 5 && record.Powers == 1);
+	std::memset(out, 0xEE, sizeof(out));
+	Check("encrypt: one block", key.Encrypt(plain, 4, out) == 5 && std::memcmp(out, Cipher, 5) == 0 && out[5] == 0xEE);
 }
 
 void TestDecrypt()
 {
-	PKey key{};
-	key.BitPrecision = 33;
-	unsigned char crypt[12] = {0x20, 0x21, 0x22, 0x23, 0x24, 0x30, 0x31, 0x32, 0x33, 0x34, 0x40, 0x41};
+	PKey const key = MakeKey(0x9C5FAAF1u, 0x3u);
+	unsigned char crypt[12] = {39, 19, 187, 58, 0, 237, 199, 164, 179, 2, 0x40, 0x41};
 	unsigned char out[16];
 
-	// Shorter than a cipher block: 0, the setter still called once first.
-	Reset();
+	// Shorter than a cipher block: 0.
 	std::memset(out, 0xEE, sizeof(out));
-	Check("decrypt: short", key.Decrypt(crypt, 4, out) == 0 && record.Sets == 1 && record.Powers == 0 && out[0] == 0xEE);
+	Check("decrypt: short", key.Decrypt(crypt, 4, out) == 0 && out[0] == 0xEE);
 
 	// 12 bytes: two 5-byte blocks, each answer's first 4 bytes out; the
 	// 2-byte tail left. Each number is the 5 bytes then zeros.
-	Reset();
-	Check("decrypt: two blocks", key.Decrypt(crypt, 12, out) == 8 && record.Powers == 2 && record.Sets == 5);
-	Check("decrypt: the numbers", record.Bases[0][0] == 0x20 && record.Bases[0][4] == 0x24 && record.Bases[0][5] == 0
-		&& record.Bases[1][0] == 0x30 && record.Bases[1][4] == 0x34 && record.Bases[1][5] == 0);
-	Check("decrypt: the output", out[0] == 0x30 && out[3] == 0x33 && out[4] == 0x40 && out[7] == 0x43 && out[8] == 0xEE);
-	Check("decrypt: the key's halves", record.Modulus == reinterpret_cast<unsigned int const *>(key.Modulus)
-		&& record.Exponent == reinterpret_cast<unsigned int const *>(key.Exponent));
+	PKey::ExponentAnswer = 7;
+	Check("decrypt: two blocks", key.Decrypt(crypt, 12, out) == 8);
+	Check("decrypt: the output", out[0] == 1 && out[3] == 4 && out[4] == 5 && out[7] == 8 && out[8] == 0xEE
+		&& PKey::ExponentAnswer == 0);
 
 	// Exactly one block.
-	Reset();
-	Check("decrypt: one block", key.Decrypt(crypt, 5, out) == 4 && record.Powers == 1 && record.Sets == 3);
+	std::memset(out, 0xEE, sizeof(out));
+	Check("decrypt: one block", key.Decrypt(crypt, 5, out) == 4 && out[0] == 1 && out[3] == 4 && out[4] == 0xEE);
+
+	// A block not below the modulus (0x2423222120): the exponentiation
+	// answers -3 and leaves 1.
+	unsigned char const big[5] = {0x20, 0x21, 0x22, 0x23, 0x24};
+	Check("decrypt: a block over the modulus", key.Decrypt(big, 5, out) == 4 && out[0] == 1 && out[1] == 0
+		&& out[3] == 0 && PKey::ExponentAnswer == -3);
 }
 
 } // namespace
 
 int main()
 {
-	Install();
 	TestEncrypt();
 	TestDecrypt();
 	if (failures != 0) {

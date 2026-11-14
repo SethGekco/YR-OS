@@ -565,18 +565,18 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x74c030	167	0x7f65f4	2	VectorClass<unsigned char>	unsigned char	differs	yes	builtin	VectorClass::SetCapacity	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
 0x74c110	49	0x7f65f4	4	VectorClass<unsigned char>	unsigned char	differs	yes	builtin	VectorClass::FindItemIndex	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
 0x74c150	24	0x7f65f4	5	VectorClass<unsigned char>	unsigned char	differs	yes	builtin	VectorClass::GetItemIndex	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
-0x75a430	42	0x7f6984	3	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
-0x75a460	27	0x7f6984	5	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
-0x75a480	13	0x7f69a4	6	VectorClass<MovieHandle*>	MovieHandle*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f6984:6	-
-0x75a490	62	0x7f69a4	1	VectorClass<MovieHandle*>	MovieHandle*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f6984:1	-
-0x75a4d0	174	0x7f69a4	2	VectorClass<MovieHandle*>	MovieHandle*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
-0x75a580	39	0x7f69a4	3	VectorClass<MovieHandle*>	MovieHandle*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
-0x75a5b0	51	0x7f69a4	4	VectorClass<MovieHandle*>	MovieHandle*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
-0x75a5f0	27	0x7f69a4	5	VectorClass<MovieHandle*>	MovieHandle*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
-0x75a610	176	0x7f6984	2	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
-0x75a6c0	38	0x7f6984	4	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
-0x75a6f0	73	0x7f69a4	0	VectorClass<MovieHandle*>	MovieHandle*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
-0x75a740	73	0x7f6984	0	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x75a430	42	0x7f6984	3	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40b640	yes	src/movie/moviehandle.h	DynamicVectorClass::Clear	-	MovieHandle *	4	-	-	-
+0x75a460	27	0x7f6984	5	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40b6d0	yes	src/movie/moviehandle.h	VectorClass::GetItemIndex	copy	MovieHandle *	4	-	-	-
+0x75a480	13	0x7f69a4	6	VectorClass<MovieHandle*>	MovieHandle*	0x40b6f0	yes	src/movie/moviehandle.h	VectorClass::GetItem	-	MovieHandle *	4	-	0x7f6984:6	-
+0x75a490	62	0x7f69a4	1	VectorClass<MovieHandle*>	MovieHandle*	0x40b960	yes	src/movie/moviehandle.h	VectorClass::operator==	-	MovieHandle *	4	-	0x7f6984:1	-
+0x75a4d0	174	0x7f69a4	2	VectorClass<MovieHandle*>	MovieHandle*	0x40b9a0	yes	src/movie/moviehandle.h	VectorClass::SetCapacity	-	MovieHandle *	4	-	-	-
+0x75a580	39	0x7f69a4	3	VectorClass<MovieHandle*>	MovieHandle*	0x40ba50	yes	src/movie/moviehandle.h	VectorClass::Clear	-	MovieHandle *	4	-	-	-
+0x75a5b0	51	0x7f69a4	4	VectorClass<MovieHandle*>	MovieHandle*	0x40ba80	yes	src/movie/moviehandle.h	VectorClass::FindItemIndex	-	MovieHandle *	4	-	-	-
+0x75a5f0	27	0x7f69a4	5	VectorClass<MovieHandle*>	MovieHandle*	0x40b6d0	yes	src/movie/moviehandle.h	VectorClass::GetItemIndex	-	MovieHandle *	4	-	-	-
+0x75a610	176	0x7f6984	2	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40bae0	yes	src/movie/moviehandle.h	DynamicVectorClass::SetCapacity	-	MovieHandle *	4	-	-	-
+0x75a6c0	38	0x7f6984	4	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40bb90	yes	src/movie/moviehandle.h	DynamicVectorClass::FindItemIndex	-	MovieHandle *	4	-	-	-
+0x75a6f0	73	0x7f69a4	0	VectorClass<MovieHandle*>	MovieHandle*	0x40bc60	yes	src/movie/moviehandle.h	VectorClass::~VectorClass	-	MovieHandle *	4	-	-	-
+0x75a740	73	0x7f6984	0	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40bc60	yes	src/movie/moviehandle.h	DynamicVectorClass::~DynamicVectorClass	-	MovieHandle *	4	-	-	-
 0x763ef0	53	0x7f6ed4	3	DynamicVectorClass<WaypointClass>	WaypointClass	differs	yes	src/map/waypointpathclass.h	DynamicVectorClass::Clear	-	WaypointClass	12	src/map/waypointpathclass.cpp	-	-
 0x763f60	40	0x7f6ef4	6	VectorClass<WaypointClass>	WaypointClass	0x465de0	yes	src/map/waypointpathclass.h	VectorClass::GetItem	-	WaypointClass	12	src/map/waypointpathclass.cpp	0x7f6ed4:6	-
 0x763ff0	84	0x7f6ed4	0	DynamicVectorClass<WaypointClass>	WaypointClass	differs	yes	src/map/waypointpathclass.h	DynamicVectorClass::~DynamicVectorClass	-	WaypointClass	12	src/map/waypointpathclass.cpp	-	-

@@ -20,6 +20,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -45,6 +46,7 @@ TargetClass Target(int id)
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	static CellClass * cellTable[0x40000] = {};
 	MapClass::Instance.CellItems = cellTable;
 	MapClass::Instance.CellCapacity = 0x40000;

@@ -4,8 +4,65 @@
 
 #include "types/technotypeclass.h"
 
-TiberiumClass ** TiberiumClass::ArrayItems = nullptr;
-int TiberiumClass::ArrayCount = 0;
+DynamicVectorClass<TiberiumClass *> TiberiumClass::Array; // 0xB0F4E8
+
+#include "game/globals.h"
+#include "object/pointerexpirednotification.h"
+#include "runtime/crc.h"
+
+// gamemd 0x7216C0 TiberiumClass::TiberiumClass(char const *)
+// The stores in the executable's order (the debris list built in place
+// through VectorClass's constructor 0x525680 with no items, emptied
+// through its slot 3 after the append).
+TiberiumClass::TiberiumClass(char const * id)
+	: AbstractTypeClass(id) // 0x410800
+{
+	SpreadPercentage = 0.1; // +0xA0  0x3FB999999999999A
+	GrowthPercentage = 0.1; // +0xB0
+	ArrayIndex = -1;        // +0x98
+	Spread = 0;             // +0x9C
+	Growth = 0;             // +0xA8
+	Value = 0;              // +0xB8
+	Power = 0;              // +0xBC
+	Color = 0;              // +0xC0
+	Image = nullptr;        // +0xE0
+	NumFrames = 0;          // +0xE4
+	NumImages = 0;          // +0xE8
+	NumSlopes = 0;          // +0xEC
+	SpreadLogic.Count = 0;                          // +0xF0
+	SpreadLogic.Queue = nullptr;                    // +0xF4
+	SpreadLogic.CellIndexesWithTiberium = nullptr;  // +0xF8
+	SpreadLogic.Nodes = nullptr;                    // +0xFC
+	SpreadLogic.Timer.StartTime = Unsorted::CurrentFrame; // +0x100  0xA8ED84
+	SpreadLogic.Timer.TimeLeft = 0;                 // +0x108
+	GrowthLogic.Count = 0;                          // +0x10C
+	GrowthLogic.Queue = nullptr;                    // +0x110
+	GrowthLogic.CellIndexesWithTiberium = nullptr;  // +0x114
+	GrowthLogic.Nodes = nullptr;                    // +0x118
+	GrowthLogic.Timer.TimeLeft = 0;                 // +0x124
+	GrowthLogic.Timer.StartTime = Unsorted::CurrentFrame; // +0x11C
+	// The index is the count before the append, kept when the append
+	// fails (DynamicVectorClass::AddItem inlined, growth through slot 2).
+	ArrayIndex = Array.Count; // 0xB0F4F8
+	TiberiumClass * const self = this;
+	Array.AddItem(self);
+	Debris.Clear(); // +0xC4, slot 3
+	AbstractClass * const listener = this;
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(listener); // 0xB0F670
+}
+
+// gamemd 0x721DC0 TiberiumClass::ComputeCRC(CRCEngine &) const
+void TiberiumClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(Spread);    // +0x9C
+	crc(Growth);    // +0xA8
+	crc(Value);     // +0xB8
+	crc(Power);     // +0xBC
+	crc(Color);     // +0xC0
+	crc(NumFrames); // +0xE4
+	crc(NumImages); // +0xE8
+}
 
 // gamemd 0x721E40 TiberiumClass::GetClassID(ClassID *) const
 long TiberiumClass::GetClassID(ClassID * id) const
@@ -53,8 +110,8 @@ void TiberiumClass::ClearSpreadCell(CellStruct const & cell)
 {
 	int const index = ToSurfaceIndex(cell);
 	// The count is read again after every store, as in the original.
-	for (int i = 0; i < ArrayCount; ++i) {
-		ArrayItems[i]->SpreadLogic.CellIndexesWithTiberium[index] = false;
+	for (int i = 0; i < Array.Count; ++i) {
+		Array.Items[i]->SpreadLogic.CellIndexesWithTiberium[index] = false;
 	}
 }
 
@@ -294,8 +351,8 @@ void AllocateLogic(TiberiumLogic & logic)
 // gamemd 0x722240 TiberiumClass::InitAllSpreadLogic() (?)
 void TiberiumClass::InitAllSpreadLogic()
 {
-	for (int i = 0; i < ArrayCount; ++i) { // 0xB0F4F8
-		TiberiumClass * const tiberium = ArrayItems[i]; // 0xB0F4EC
+	for (int i = 0; i < Array.Count; ++i) { // 0xB0F4F8
+		TiberiumClass * const tiberium = Array.Items[i]; // 0xB0F4EC
 		FreeLogic(tiberium->SpreadLogic); // +0xF0
 		AllocateLogic(tiberium->SpreadLogic);
 		tiberium->RebuildSpreadQueue(); // 0x7228B0
@@ -305,16 +362,16 @@ void TiberiumClass::InitAllSpreadLogic()
 // gamemd 0x722390 TiberiumClass::FreeAllSpreadLogic() (?)
 void TiberiumClass::FreeAllSpreadLogic()
 {
-	for (int i = 0; i < ArrayCount; ++i) {
-		FreeLogic(ArrayItems[i]->SpreadLogic); // +0xF0
+	for (int i = 0; i < Array.Count; ++i) {
+		FreeLogic(Array.Items[i]->SpreadLogic); // +0xF0
 	}
 }
 
 // gamemd 0x722D00 TiberiumClass::InitAllGrowthLogic() (?)
 void TiberiumClass::InitAllGrowthLogic()
 {
-	for (int i = 0; i < ArrayCount; ++i) {
-		TiberiumClass * const tiberium = ArrayItems[i];
+	for (int i = 0; i < Array.Count; ++i) {
+		TiberiumClass * const tiberium = Array.Items[i];
 		FreeLogic(tiberium->GrowthLogic); // +0x10C
 		AllocateLogic(tiberium->GrowthLogic);
 		tiberium->RebuildGrowthQueue(); // 0x7233A0
@@ -324,7 +381,7 @@ void TiberiumClass::InitAllGrowthLogic()
 // gamemd 0x722E50 TiberiumClass::FreeAllGrowthLogic() (?)
 void TiberiumClass::FreeAllGrowthLogic()
 {
-	for (int i = 0; i < ArrayCount; ++i) {
-		FreeLogic(ArrayItems[i]->GrowthLogic); // +0x10C
+	for (int i = 0; i < Array.Count; ++i) {
+		FreeLogic(Array.Items[i]->GrowthLogic); // +0x10C
 	}
 }

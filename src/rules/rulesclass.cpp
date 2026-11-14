@@ -4,6 +4,17 @@
 
 RulesClass * RulesClass::Instance = nullptr;
 
+// The executable stores every field in turn (about 900 constant stores) and
+// builds each type list in place: the vector constructor of its element
+// type with (0, null) (0x477BE0, 0x5105A0, 0x5138F0, 0x513940, 0x513990,
+// 0x525680, 0x67C310, 0x67C3A0, 0x67C430; 0x477DB0 for two of them), then
+// Count 0, CapacityIncrement 10 and the TypeList vtable; the ColorAdd table
+// is cleared twice (16 x 3 bytes). Each store is the member initializer of
+// its field in rulesclass.h, and each list's own constructor does the
+// rest; the order of the stores is not observable.
+// gamemd 0x665650 RulesClass::RulesClass()
+RulesClass::RulesClass() = default;
+
 // The executable destroys the 106 lists from the highest offset down, each
 // either through its type's destructor (0x477D20 for the int lists,
 // 0x50EA00, 0x512D30, 0x513100, 0x5134D0, 0x5251C0, 0x67B2E0) or with

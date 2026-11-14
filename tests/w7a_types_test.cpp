@@ -176,8 +176,8 @@ void TestAvailableMoney()
 	TiberiumClass gems;
 	gems.Value = 50;
 	TiberiumClass * kinds[4] = {&ore, &gems, &ore, &gems};
-	TiberiumClass ** const oldKinds = TiberiumClass::ArrayItems;
-	TiberiumClass::ArrayItems = kinds;
+	TiberiumClass ** const oldKinds = TiberiumClass::Array.Items;
+	TiberiumClass::Array.Items = kinds;
 
 	HouseTypeClass country;
 	auto house = std::make_unique<HouseClass>();
@@ -214,7 +214,7 @@ void TestAvailableMoney()
 	Check("money: a country that earns nothing from ore", static_cast<int>(house->Available_Money()) == 55);
 
 	house->Type = nullptr;
-	TiberiumClass::ArrayItems = oldKinds;
+	TiberiumClass::Array.Items = oldKinds;
 }
 
 } // namespace

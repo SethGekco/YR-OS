@@ -19,6 +19,10 @@ public:
 
 	// The loading path and the tests (as ControlClass has).
 	GaugeClass() = default;
+	// (?) ControlClass's copy, then the gauge's flags, maximum, value and
+	// click offset. YRpp calls 0x5581A0 SliderClass's copy constructor;
+	// the body stores GaugeClass's vtable and copies only the gauge.
+	GaugeClass(GaugeClass & other);
 
 	// Slot 0: nothing of its own; the gadget's destructor.
 	~GaugeClass() override;

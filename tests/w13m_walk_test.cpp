@@ -5,8 +5,8 @@
 // disassembly; the sub-position the cell gives
 // (CellClass::FindInfantrySubposition, separately verified) is the one for
 // the south-east quarter of a cell (sub-position 4, +192 on both axes).
-// The lower range's crate pick-up (0x481A00) and the upper range's slave
-// question (0x6B0880) answer through recording handlers.
+// The lower range's crate pick-up (0x481A00) answers through a recording
+// handler; the slave question (0x6B0880) is real.
 #include "w12n_common.h"
 
 #include "game/initialvalues.h"
@@ -14,6 +14,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "locomotion/walklocomotionclass.h"
 #include "runtime/pending.h"
+#include "spawn/slavemanagerclass.h"
 
 #include <vector>
 
@@ -129,38 +130,31 @@ void TestHead()
 
 	// A slave going home: the cell holds its master (the only techno
 	// there) and the master's slave manager says it is home (0x6B0880,
-	// asked with the infantry and the cell).
-	int managerStandIn = 0;
-	SlaveManagerClass * const manager = reinterpret_cast<SlaveManagerClass *>(&managerStandIn);
-	tank.SlaveManager = manager;
+	// converted in wave 14a: the master's own cell, and the infantry one
+	// of its slaves).
+	SlaveManagerClass manager;
+	manager.Owner = &tank;
+	SlaveControl node;
+	node.Slave = &soldier;
+	manager.SlaveNodes.AddItem(&node);
+	tank.SlaveManager = &manager;
 	soldier.SlaveOwner = &tank;
 	world->At(7, 7).FirstObject = &tank;
-	struct Asked
-	{
-		SlaveManagerClass * Self;
-		InfantryClass * Slave;
-		CellClass * Cell;
-	};
-	std::vector<Asked> asked;
-	bool home = true;
-	Pending::Handler slave(0x6B0880, [&](SlaveManagerClass * self, InfantryClass * who, CellClass * cell) {
-		asked.push_back(Asked{self, who, cell});
-		return home;
-	});
 	Check("slave home: true", loco.Set_Head_To_Coord(Spot(7, 7)) && Same(loco.HeadToCoord, Sub(7, 7)));
-	Check("slave home: the manager asked", asked.size() == 1 && asked[0].Self == manager && asked[0].Slave == &soldier
-		&& asked[0].Cell == &world->At(7, 7));
-	home = false;
-	Check("slave not home: refused", !loco.Set_Head_To_Coord(Spot(7, 7)) && asked.size() == 2);
-	// No manager: not asked.
+	// Not one of the manager's slaves: not home.
+	node.Slave = nullptr;
+	Check("slave not home: refused", !loco.Set_Head_To_Coord(Spot(7, 7)));
+	node.Slave = &soldier;
+	// No manager: refused.
 	tank.SlaveManager = nullptr;
-	Check("master without a manager: refused, not asked", !loco.Set_Head_To_Coord(Spot(7, 7)) && asked.size() == 2);
-	tank.SlaveManager = manager;
-	// Another techno nearer the cell's corner: not asked.
+	Check("master without a manager: refused", !loco.Set_Head_To_Coord(Spot(7, 7)));
+	tank.SlaveManager = &manager;
+	// Another techno nearer the cell's corner: refused.
 	world->At(7, 7).FirstObject = nullptr;
-	Check("master not there: refused, not asked", !loco.Set_Head_To_Coord(Spot(7, 7)) && asked.size() == 2);
+	Check("master not there: refused", !loco.Set_Head_To_Coord(Spot(7, 7)));
 	soldier.SlaveOwner = nullptr;
 	tank.SlaveManager = nullptr;
+	manager.SlaveNodes.Clear(); // the node is a local: the destructor would free it
 	world->At(7, 7).OccupationFlags &= ~0x20u;
 
 	// A bridge head more than three levels below the walker: the bridge's

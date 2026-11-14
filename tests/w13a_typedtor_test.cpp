@@ -84,11 +84,13 @@ void TestWarhead(RulesClass & rules, Ear & ear)
 	WarheadTypeClass * const doomed = new WarheadTypeClass;
 	WarheadTypeClass * const other = new WarheadTypeClass;
 	doomed->DebrisMaximums.AddItem(3);
-	WarheadTypeClass * items[3] = {other, doomed, other};
-	WarheadTypeClass ** const savedItems = WarheadTypeClass::ArrayItems;
-	int const savedCount = WarheadTypeClass::ArrayCount;
-	WarheadTypeClass::ArrayItems = items;
-	WarheadTypeClass::ArrayCount = 3;
+	// WarheadTypeClass::Array (a real vector since wave 14a): other,
+	// doomed, other.
+	DynamicVectorClass<WarheadTypeClass *> & array = WarheadTypeClass::Array;
+	int const base = array.Count;
+	array.AddItem(other);
+	array.AddItem(doomed);
+	array.AddItem(other);
 	Listeners().AddItem(doomed);
 	rules.C4Warhead = doomed;
 	ear.Told = 0;
@@ -96,17 +98,13 @@ void TestWarhead(RulesClass & rules, Ear & ear)
 	Check("warhead: the listener is told, removed", ear.Told == 1 && ear.LastObject == static_cast<AbstractClass *>(doomed)
 		&& ear.LastRemoved);
 	Check("warhead: the rules drop it", rules.C4Warhead == nullptr);
-	Check("warhead: one out of the array, the rest moved down", WarheadTypeClass::ArrayCount == 2
-		&& items[0] == other && items[1] == other);
+	Check("warhead: one out of the array, the rest moved down", array.Count == base + 2
+		&& array.Items[base] == other && array.Items[base + 1] == other);
 	Check("warhead: off the listener list", !Listening(doomed) && Listening(&ear));
 	// Only the first match goes.
-	items[0] = other;
-	items[1] = other;
-	WarheadTypeClass::ArrayCount = 2;
 	delete other;
-	Check("warhead: the first of two entries", WarheadTypeClass::ArrayCount == 1 && items[0] == other);
-	WarheadTypeClass::ArrayItems = savedItems;
-	WarheadTypeClass::ArrayCount = savedCount;
+	Check("warhead: the first of two entries", array.Count == base + 1 && array.Items[base] == other);
+	array.Count = base;
 }
 
 } // namespace

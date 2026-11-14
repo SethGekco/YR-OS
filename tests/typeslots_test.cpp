@@ -218,7 +218,8 @@ int main()
 		Check("a human house keeps its choice, a zero special item stays", house.ProducingUnitTypeIndex == 7 && factory.SpecialItem == 0);
 	}
 
-	RulesClass::Instance = nullptr;
+	// RulesClass::Instance stays: the unit types die at the return and tell
+	// the rules (0x748190).
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

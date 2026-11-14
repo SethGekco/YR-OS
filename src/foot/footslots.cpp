@@ -41,20 +41,6 @@ void PutBack(DynamicVectorClass<ObjectClass *> const & taken)
 	}
 }
 
-// MERGE: RulesClass::BlockagePathDelay (+0x1768, an int in frames; YRpp's
-// name, the int after PathDelay) is not declared yet. Until it is, the
-// value the constructor leaves (0x665650 does not set it: 0) is used.
-template<class Rules>
-int BlockagePathDelayOf(Rules const * rules)
-{
-	if constexpr (requires { rules->BlockagePathDelay; }) {
-		return rules->BlockagePathDelay;
-	} else {
-		(void)rules;
-		return 0;
-	}
-}
-
 // The hover locomotor's class id, {4A582742-9839-11D1-B709-00A024DDAFD1}
 // (0x7E9A40).
 ClassID const HoverLocomotorID{0x4A582742u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
@@ -173,7 +159,7 @@ void FootClass::SetDestination(AbstractClass * destination, bool unknown)
 	}
 
 	IsWaitingBlockagePath = false; // +0x6B7
-	BlockagePathTimer.Start(BlockagePathDelayOf(RulesClass::Instance)); // +0x668; +0x1768
+	BlockagePathTimer.Start(RulesClass::Instance->BlockagePathDelay); // +0x668; Rules +0x1768
 	PathDelayTimer.Start(0); // +0x640
 }
 
@@ -560,22 +546,11 @@ CellStruct * FootClass::ScanForTiberium(CellStruct * result, int range, int unkn
 
 #include "game/initialvalues.h"
 
-namespace {
-
-// The radio messages this body names that objectclass.h does not list yet
-// (YRpp's names and values).
-constexpr RadioCommand QueryWantEnter = static_cast<RadioCommand>(17);
-constexpr RadioCommand RequestMoveTo = static_cast<RadioCommand>(18);
-constexpr RadioCommand AnswerAwaiting = static_cast<RadioCommand>(20);
-constexpr RadioCommand QueryOnBuilding = static_cast<RadioCommand>(35);
-
-} // namespace
-
 // gamemd 0x4D8FB0 FootClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)
 RadioCommand FootClass::ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data)
 {
 	switch (command) {
-	case QueryOnBuilding: {
+	case RadioCommand::QueryOnBuilding: {
 		CoordStruct where;
 		CoordStruct const * const position = GetCoords(&where); // slot 18
 		CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{position->X, position->Y}); // 0x565730
@@ -615,7 +590,7 @@ RadioCommand FootClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 			}
 		}
 		return RadioCommand::AnswerPositive;
-	case RequestMoveTo: {
+	case RadioCommand::RequestMoveTo: {
 		if (data != nullptr) {
 			CoordStruct there;
 			CoordStruct const * const position = data->GetCoords(&there); // slot 18
@@ -624,7 +599,7 @@ RadioCommand FootClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 			CellStruct mine;
 			CellStruct const * const cell = GetMapCoords(&mine); // slot 110
 			if (cell->X == x && cell->Y == y) {
-				return AnswerAwaiting;
+				return RadioCommand::AnswerAwaiting;
 			}
 		}
 		if (GetCurrentMission() == Mission::Guard && QueuedMission == Mission::None) { // +0xB4
@@ -641,7 +616,7 @@ RadioCommand FootClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 		UpdateTimer.TimeLeft = 0;
 		return RadioCommand::AnswerPositive;
 	}
-	case QueryWantEnter:
+	case RadioCommand::QueryWantEnter:
 		if (GetCurrentMission() == Mission::Enter || QueuedMission == Mission::Enter) {
 			TechnoClass::ReceiveCommand(from, command, data); // 0x6F4AB0, the answer dropped
 			return RadioCommand::AnswerPositive;

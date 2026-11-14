@@ -3,10 +3,12 @@
 #include "abstract/abstractclass.h"
 #include "graphics/matrix3d.h"
 #include "runtime/structures.h"
+#include "runtime/timer.h"
 
 class CellClass;
 class ColorScheme;
 class ObjectClass;
+class Surface;
 
 // One object drawn in the view and where (YRpp TacticalClass.h), 12 bytes.
 struct TacticalSelectableStruct
@@ -25,15 +27,37 @@ struct TacticalSelectableStruct
 // 0x6DA560 / 0x6DA7D0 / 0x6DBCE0 / 0x6DC450 / 0x6DC460.
 //
 // Not converted, AbstractClass's bodies answer: slots 5 and 6 (Load
-// 0x6DBD20, Save 0x6DBE00), slot 23 (Update 0x6D2540) and the class's own
-// slot 24 (0x6DBB60, not declared); the destructor (0x6DC470) is the
-// compiler's.
+// 0x6DBD20, Save 0x6DBE00) and the class's own slot 24 (0x6DBB60, not
+// declared); the destructor (0x6DC470) is the compiler's.
 class TacticalClass : public AbstractClass
 {
 public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
+
+	// The one view (0x6D1C20): the fields as listed below (EndGameGraphicsFrame
+	// and LastAIFrame -1, ZoomInFactor 1.0, Point_C8 and Point_D0 the X and Y
+	// of OffViewCoords, field_D7C set, ContainingMapCoords the rectangle at
+	// 0xB0CD60, StartTime started on SystemTimer's clock with 0 left);
+	// Unused_Matrix3D the identity turned 60 degrees about X and 45 about Z
+	// and scaled by 60 / sqrt(131072); IsoTransformMatrix the pixel-to-lepton
+	// rows (4.2667, 8.5333, 0, 0 / -4.2667, 8.5333, 0, 0 / 0, 0, 1, 0).
+	// Instance becomes this object.
+	TacticalClass();
+
+	// Slot 23 (+0x5C), once a logic frame (LastAIFrame): nothing while a
+	// recording plays back (RecordingFlag 2). After the scenario has
+	// started, a move begun by FocusOn advances (field_DC grows by
+	// field_D8, up to 1; the point is LerpPoint of Point_C8 and Point_D0,
+	// both cleared with the fractions once the move is done) and the view
+	// goes there (ClampTacticalPos's answer unless in Armageddon mode).
+	// Each time StartTime runs out it restarts with WaypointAnimationSpeed
+	// and MouseFrameIndex counts on. A view that did not move this way
+	// but whose TacticalCoord2 differs from TacticalCoord1 goes to
+	// TacticalCoord2 (clamped likewise). Moving sets both coordinates,
+	// UpdateViewOrigin and Redrawing.
+	void Update() override;
 
 	// Slot 10 (+0x28): `object` has died. Every entry of TacticalSelectables
 	// that shows it is cleared; when it is the building of the display's
@@ -278,6 +302,11 @@ public:
 	void ClearBand();
 	void SetBandEnd(Point2D const * point);
 
+	// (YRpp: Render) Draws one pass (`pass` 0 to 2) of the view onto
+	// `surface`; `redraw` when a redraw was asked. A pending seam (3,643
+	// bytes, 47 callees); GScreenClass::Render calls it three times.
+	void Render(Surface * surface, bool redraw, int pass);
+
 	// (?) Sets the text shown over the view and the frame that goes with
 	// it: `text` is copied into ScreenText (null empties it) and `frame`
 	// stored in EndGameGraphicsFrame. Named by behavior.
@@ -313,7 +342,11 @@ public:
 
 	WideChar ScreenText[64] = {}; // +0x24
 	int EndGameGraphicsFrame = 0; // +0xA4
+	int LastAIFrame = -1;         // +0xA8 the frame Update last ran in
+	bool field_AC = false;        // +0xAC YRpp's name
+	bool field_AD = false;        // +0xAD YRpp's name
 	Point2D TacticalPos;          // +0xB0 the view's top-left on the map, in pixels
+	Point2D LastTacticalPos{};    // +0xB8
 	double ZoomInFactor = 1.0;    // +0xC0  YRpp name; 1.0 from the constructor 0x6D1C20; the ZoomIn / ZoomOut trigger actions store the rules factor or 1.0
 	Point2D Point_C8{};           // +0xC8  YRpp's name: where a move of the view started (FocusOn)
 	Point2D Point_D0{};           // +0xD0  YRpp's name: where it is going
@@ -322,10 +355,17 @@ public:
 	int VisibleCellCount = 0;     // +0xE0
 	CellClass * VisibleCells[800] = {}; // +0xE4 the cells RegisterCellAsVisible noted
 	Point2D TacticalCoord1{};     // +0xD64
+	int field_D6C = 0;            // +0xD6C YRpp's name
+	int field_D70 = 0;            // +0xD70 YRpp's name
 	Point2D TacticalCoord2{};     // +0xD74  YRpp's name: SetTacticalPosition stores the same point here
+	bool field_D7C = true;        // +0xD7C YRpp's name
 	RectangleStruct ContainingMapCoords{}; // +0xD80  YRpp's name: the corner cell of the view and its size in cells (UpdateViewOrigin)
 	LTRBStruct Band{};            // +0xD90 the selection band's corners
+	int MouseFrameIndex = 0;      // +0xDA0 counts up once each WaypointAnimationSpeed system ticks (Update)
+	CDTimerClass StartTime;       // +0xDA4 YRpp's name: a countdown on SystemTimer's clock
 	int SelectableCount = 0;      // +0xDB0 entries of TacticalSelectables in use
 	bool Redrawing = false;       // +0xD7D set while redrawing (MapClass::RedrawSidebar sets it)
+	Matrix3D Unused_Matrix3D;     // +0xDB4 YRpp's name: made by the constructor, read nowhere
 	Matrix3D IsoTransformMatrix;  // +0xDE4 pixels to leptons
+	int field_E14 = 0;            // +0xE14 YRpp's name
 };

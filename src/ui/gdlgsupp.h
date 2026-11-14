@@ -2,6 +2,8 @@
 
 #include "core/basicstructures.h"  // WideChar
 
+class BSurface;
+
 // The lookups of GDlgSupp.cpp (the executable's name for its dialog support
 // code, read from the file name its asserts give): the dialog control ids
 // of the eight player rows of the multiplayer setup dialogs, five columns
@@ -140,5 +142,102 @@ void FillNoTeamCombo(void * dialog, int id);
 // (?) The team chosen: the data of item `index` (the selection when -1),
 // unchecked.
 int SelectedTeam(void * dialog, int id, int index);
+
+// ---- Wave 14a (dialog pass): the per-row functions. A row is an observer's
+// in a LAN or internet game (SessionClass GameMode 3 or 4) when its node
+// (SessionClass::PlayerRowNodes[row], read unchecked) is the open
+// observer placeholder (NodeNameType::OpenObserverSlot) or an observer
+// (SpectatorFlag 0xFFFFFFFF); the "select the player's" functions ask for
+// both at once instead (quirk kept: `&&` there, `||` in the fillers).
+
+// (?) The ping picture of player row `row` (the static control 0x754 +
+// row; -1 for a row outside 0..7): pingg.pcx for `ping` 0, pingy.pcx for
+// 1, pingr.pcx for 2 (PCX::GetSurface), none otherwise; shown through
+// OwnerDraw::SetStaticPCX unless GetDlgItem answered -1 (a null window is
+// passed on). A __fastcall with `ping` on the stack.
+void ShowPing(void * dialog, int row, int ping);
+
+// (?) The flag picture of side `side` (PCX::GetSurface): rani.pcx for -2
+// (random), obsi.pcx for -3 (observer), usai, japi, frai, geri, gbri,
+// djbi, arbi, lati, rusi and yrii.pcx for 0 to 9; null otherwise (a
+// __fastcall, `side` in ECX).
+BSurface * SideIcon(int side);
+
+// (?) Shows the flag of the side chosen in row `row`'s side combo (column
+// A; through SelectedSide's rule, inline) on the row's column E control.
+void UpdateSideIcon(void * dialog, int row);
+
+// (?) Fills the eight side combos: a row whose name combo's item data (it
+// asks control id `row`, 0 to 7, not the row's name control: quirk kept)
+// is the open observer placeholder gets the observer combo (inline
+// FillObserverCombo), the others FillSideCombo.
+void FillSideCombos(void * dialog);
+
+// (?) Selects in row `row`'s side combo the side the session chose
+// (SessionClass Side, or Side2 when that is -2 random or -3 observer),
+// then UpdateSideIcon for the row of that combo (inline).
+void SelectPlayerSide(void * dialog, int row);
+
+// (?) Selects the item whose data is `side` in combo `id` (a column A
+// combo), then UpdateSideIcon for its row (inline; RowOfControlA, -1 for
+// another id). A __fastcall with `side` on the stack.
+void SelectSide(void * dialog, int id, int side);
+
+// (?) Fills the eight colour combos (column B): FillRandomColorCombo for
+// an observer's row, FillColorCombo for the others.
+void FillColorCombos(void * dialog);
+
+// (?) Selects in row `row`'s colour combo the session's colour
+// (SessionClass Color, -2 when Color2 is -2), or 8 when the row is an
+// observer's (both tests, see above): SelectColor.
+void SelectPlayerColor(void * dialog, int row);
+
+// (?) Selects the item whose data is `color` in colour combo `id`: the
+// row's old colour choice is freed first, the new one is held by the row
+// (unless it is -2, random); then FillColorCombos. The combo is hidden
+// meanwhile. A __fastcall with `color` on the stack.
+void SelectColor(void * dialog, int id, int color);
+
+// (?) The row of colour combo `id` takes the colour now selected in it
+// (unless -2): its old choice freed first; then FillColorCombos.
+void TakeSelectedColor(void * dialog, int id);
+
+// (?) Fills the eight start position combos (column C):
+// FillRandomStartCombo for an observer's row, FillStartCombo otherwise.
+void FillStartCombos(void * dialog);
+
+// (?) Selects -2 (random) in row `row`'s start combo, or 8 when the row
+// is an observer's (both tests): SelectStart.
+void SelectPlayerStart(void * dialog, int row);
+
+// (?) SelectColor's twin for start positions (StartChoices, column C),
+// then FillStartCombos.
+void SelectStart(void * dialog, int id, int start);
+
+// (?) TakeSelectedColor's twin for start positions.
+void TakeSelectedStart(void * dialog, int id);
+
+// (?) Fills team combo `id`: GUI:NoneAsSymbols (data -2) first when the
+// mode lets players stay without a team (the session's mode in a LAN or
+// internet game, else NetShare::ChosenMode; its slot 11 below 0), then
+// the first four TeamChoices (A to D; data 0 to 3), the first selected.
+// In a team-locked internet game (WOL::IsTeamLockedGame) the combo and
+// control 0x794 end up hidden; otherwise the combo is shown again if it
+// was visible.
+void FillTeamCombo(void * dialog, int id);
+
+// (?) Fills the eight team combos (column D): FillNoTeamCombo for an
+// observer's row, FillTeamCombo otherwise.
+void FillTeamCombos(void * dialog);
+
+// (?) Selects -1 in row `row`'s team combo, or 4 when the row is an
+// observer's (both tests): SelectTeam.
+void SelectPlayerTeam(void * dialog, int row);
+
+// (?) Selects the item whose data is `team` in team combo `id`; unless it
+// is -2 the team choice is marked as the row's (the old one is not
+// freed). Hidden meanwhile; in a team-locked internet game the combo and
+// control 0x794 stay hidden.
+void SelectTeam(void * dialog, int id, int team);
 
 } // namespace GDlgSupp

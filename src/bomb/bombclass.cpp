@@ -98,23 +98,6 @@ void BombClass::Disarm()
 #include "map/mapclass.h"
 #include "pending/seams_lower.h"
 
-namespace {
-
-// MERGE: RulesClass::IvanDamage (+0xFCC, YRpp's name: the damage of an Ivan
-// bomb) is not declared yet. Until it is, the constructor's value (0x665650
-// stores 100) is used.
-template<class Rules>
-int IvanDamageOf(Rules const * rules)
-{
-	if constexpr (requires { rules->IvanDamage; }) {
-		return rules->IvanDamage;
-	} else {
-		(void)rules;
-		return 100;
-	}
-}
-
-} // namespace
 
 // gamemd 0x438720 BombClass::Detonate()
 void BombClass::Detonate()
@@ -131,12 +114,12 @@ void BombClass::Detonate()
 		Harmless = true;
 		CoordStruct const where = Target->Location; // +0x9C
 		RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
-		MapClass::DamageArea(where, IvanDamageOf(rules), Owner, rules->IvanWarhead, true, nullptr); // 0x489280; +0xFCC, +0x24, +0xFC8
+		MapClass::DamageArea(where, rules->IvanDamage, Owner, rules->IvanWarhead, true, nullptr); // 0x489280; +0xFCC, +0x24, +0xFC8
 
 		CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
 		LandType const land = MapClass::Instance.GetCellAt(cell)->Land; // 0x5657A0; +0xEC
 		int const zAdjust = Game::GetExplosionZAdjust(where); // 0x48ACE0
-		AnimTypeClass * const type = MapClass::SelectDamageAnimation(IvanDamageOf(rules), rules->IvanWarhead, land, where); // 0x48A4F0
+		AnimTypeClass * const type = MapClass::SelectDamageAnimation(rules->IvanDamage, rules->IvanWarhead, land, where); // 0x48A4F0
 		new AnimClass(type, where, 0, 1, 0x2600, zAdjust, false); // operator new(0x1C8), 0x421EA0
 
 		if (Target != nullptr && Target->WhatAmI() == AbstractType::Building // slot 11
@@ -257,4 +240,40 @@ long BombClass::Load(IStream * stream)
 long BombClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
+}
+
+#include "game/initialvalues.h"
+
+// The global list of bombs at 0x89C668 (its initializer 0x438550 is in
+// game/initialvalues.cpp).
+DynamicVectorClass<BombClass *> & BombClass::Array = InitialValues::g_89c668; // 0x89C668
+
+// gamemd 0x4385D0 BombClass::BombClass()
+BombClass::BombClass()
+{
+	// AbstractClass() (0x410170) and the ticking-sound controller
+	// (AudioController(), 0x405BE0) are the bases' and members' parts. The
+	// planter, DeathBomb and both frames are left as they are in the
+	// executable (their declared values here).
+	ShouldPlayTickingSound = 0; // +0x54
+	OwnerHouse = nullptr;       // +0x28
+	Target = nullptr;           // +0x2C
+	Harmless = false;           // +0x58
+	TickSound = RulesClass::Instance->BombTickingSound; // 0x8871E0; +0x20C
+	Array.AddItem(this); // inlined
+}
+
+// The executable's plain destructor (0x438670) has the same body.
+// gamemd 0x4393F0 BombClass::~BombClass() (deleting)
+BombClass::~BombClass()
+{
+	// The controller's destructor (0x405C00) runs first in the executable;
+	// here it follows this body. Then the bomb leaves the list (FindItemIndex
+	// through the vtable, the gap closed) and AbstractClass's destructor
+	// (0x4101F0) follows.
+	BombClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
 }

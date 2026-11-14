@@ -1,6 +1,7 @@
 #include "session/nodenametype.h"
 
 DynamicVectorClass<NodeNameType *> NodeNameType::Array;
+NodeNameType * NodeNameType::OpenObserverSlot = nullptr; // 0xAC11B4
 
 // gamemd 0x696F10 NodeNameType::GetCountry() const
 // (?) named by behavior, see the header

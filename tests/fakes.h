@@ -139,9 +139,9 @@ public:
 		LastTargetSet = target;
 	}
 	virtual void Uncloak(bool) { ++Uncloaks; }
-	// TechnoClass slot 260: counts. (BuildingClass's converted body,
-	// 0x454DB0, is tested by its qualified name; TechnoClass's, 0x6FB740,
-	// is not converted.)
+	// TechnoClass slot 260: counts. (The converted bodies, BuildingClass's
+	// 0x454DB0 and TechnoClass's 0x6FB740, are tested by their qualified
+	// names.)
 	virtual void UpdateCloak(bool) { ++CloakUpdates; }
 	// Slot 280: a recorder like Uncloak. (The converted bodies, 0x703770
 	// and 0x7036C0, are tested by their qualified names.)
@@ -165,8 +165,8 @@ public:
 	}
 	// Slot 245: records what was asked and answers SetOwningHouseResult;
 	// the owner is left alone. (The converted bodies, TechnoClass's
-	// 0x7014A0 and BuildingClass's 0x448260, are tested by their qualified
-	// names; FootClass's and UnitClass's are not converted.)
+	// 0x7014A0, BuildingClass's 0x448260, FootClass's 0x4DBED0 and
+	// UnitClass's 0x7463A0, are tested by their qualified names.)
 	virtual bool SetOwningHouse(HouseClass * house, bool announce)
 	{
 		++OwningHousesSet;
@@ -189,8 +189,10 @@ public:
 	virtual void Init() { ++Inits; }
 	// ObjectClass slot 91: records what was asked and answers
 	// DamageResult; nothing is damaged. (ObjectClass's converted body,
-	// 0x5F5390, and VeinholeMonsterClass's, 0x74D5D0, are tested by their
-	// qualified names; the technos' and TerrainClass's are not converted.)
+	// 0x5F5390, VeinholeMonsterClass's 0x74D5D0, TechnoClass's 0x701900,
+	// FootClass's 0x4D7330 and BuildingClass's 0x442230, are tested by
+	// their qualified names; UnitClass's 0x737C90 and the others are not
+	// converted.)
 	virtual DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
 	{
@@ -645,6 +647,25 @@ inline void ZeroCellStart(CellClass & cell)
 	cell.ShroudCounter = 0;      // +0x130
 }
 using FakeBullet = Concrete<BulletClass>;
+// A projectile type for test bullets that have none when they go: the
+// BulletClass destructor (0x466560) announces the bullet, and every
+// bullet listening reads the dying one's Type (Scalable, unchecked).
+// Never freed.
+inline BulletTypeClass * FakeBulletType()
+{
+	static BulletTypeClass * const type = new BulletTypeClass;
+	return type;
+}
+// A FakeBullet that takes FakeBulletType when it goes without a type.
+struct TypedFakeBullet : FakeBullet
+{
+	~TypedFakeBullet() override
+	{
+		if (Type == nullptr) {
+			Type = FakeBulletType();
+		}
+	}
+};
 using FakeAnim = Concrete<AnimClass>;
 using FakeBuildingLight = Concrete<BuildingLightClass>;
 
@@ -793,3 +814,28 @@ public:
 
 using FakeDrive = FakeTracked<DriveLocomotionClass>;
 using FakeShip = FakeTracked<ShipLocomotionClass>;
+
+// The movie players' base (wave 14a, dialog pass): every slot recorded.
+#include "movie/moviehandle.h"
+
+class FakeMovieHandle : public MovieHandle
+{
+public:
+	bool AdvanceFrame() override { return ++Advances, true; }
+	bool Waiting() override { return false; }
+	void Pause(int pause) override { LastPause = pause; }
+	void Stop() override { ++Stops; }
+	bool FramesLeft() override { return false; }
+	void SetPosition(int x, int y) override { PositionX = x, PositionY = y; }
+	void SeekToFrame(int frame) override { LastFrame = frame; }
+	void InitSubtitles() override {}
+	int Timing() override { return 0; }
+	void Blit() override { ++Blits; }
+	int Advances = 0;
+	int LastPause = 0;
+	int Stops = 0;
+	int PositionX = 0;
+	int PositionY = 0;
+	int LastFrame = 0;
+	int Blits = 0;
+};

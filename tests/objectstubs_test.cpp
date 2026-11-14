@@ -24,6 +24,7 @@
 
 #include <cstdio>
 #include <vector>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -74,6 +75,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	// The map: eight rows of 512 flat cells at level 0.
 	std::vector<CellClass> storage(512 * 8);
 	std::vector<CellClass *> cells(storage.size());
@@ -93,7 +95,7 @@ int main()
 		Check("VisualCharacter: normal", o.ObjectClass::VisualCharacter(1, nullptr) == 0);
 		Check("IsDisguised: no", !o.ObjectClass::IsDisguised());
 		Check("GetDisguise: none", o.ObjectClass::GetDisguise(true) == nullptr);
-		Check("vt_entry_1B0: 0", o.ObjectClass::vt_entry_1B0(1, 2, 3, 4, 5) == 0);
+		Check("vt_entry_1B0: 0", o.ObjectClass::vt_entry_1B0(nullptr, FacingType::North, nullptr, nullptr, nullptr) == 0);
 		Check("IsWarpingIn: no", !o.ObjectClass::IsWarpingIn());
 		Check("IsWarpingSomethingOut: no", !o.ObjectClass::IsWarpingSomethingOut());
 		Check("IsNotWarping: yes", o.ObjectClass::IsNotWarping());

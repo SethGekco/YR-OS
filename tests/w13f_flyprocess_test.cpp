@@ -10,8 +10,8 @@
 // question (wave 13a), on the wave 10a ground. The flight, the landing
 // step and the approach are converted (wave 13b) and observed by their
 // effects, as is Stop_Moving (put back in wave 13b once FootClass
-// declared slot 340); the other range's direction helper (0x4265B0)
-// answers through a recording handler. Expected
+// declared slot 340); the other range's direction helper (0x4265B0) is
+// real since wave 14a. Expected
 // values by hand; the take-off facing from a Python model of the atan2
 // formula (east: 0x3FFF).
 #include "w13f_common.h"
@@ -127,23 +127,16 @@ bool Is(CoordStruct const & coord, int x, int y, int z)
 	return coord.X == x && coord.Y == y && coord.Z == z;
 }
 
-// What the direction helper of the approach (0x4265B0) was asked: the
-// destination of each question.
-struct Calls
+// Whether the approach (Fly_Toward) ran shows in the body's desired facing:
+// the direction helper (0x4265B0, real since wave 14a) turns it from 0
+// toward the destination.
+bool Flown(Lander const & jet)
 {
-	std::vector<CoordStruct> Toward;
-};
+	return Desired(jet.PrimaryFacing) != 0;
+}
 
 void TestProcess(Things & t)
 {
-	Calls calls;
-	Pending::Handler toward(0x4265B0, [&](DirStruct * result, CoordStruct const * from, CoordStruct const * to) {
-		(void)from;
-		calls.Toward.push_back(*to);
-		result->Raw = 0;
-		result->Padding = 0;
-		return result;
-	});
 	Ready(t);
 	FlyLocomotionClass & loco = t.Loco;
 	Lander & jet = t.Jet;
@@ -155,7 +148,7 @@ void TestProcess(Things & t)
 	CheckIs("process: flight level", loco.FlightLevel, 600);
 	Check("process: the flight run", jet.LastFlightMapCoords.X == 5 && jet.LastFlightMapCoords.Y == 5);
 	Check("process: on the map, in the playfield", jet.IsInPlayfield);
-	Check("process: no destination, nothing flown", calls.Toward.empty());
+	Check("process: no destination, nothing flown", !Flown(jet));
 	loco.CurrentSpeed = 0.0;
 	// Under full speed, or with a level: kept.
 	loco.FlightLevel = 0;
@@ -196,18 +189,23 @@ void TestProcess(Things & t)
 	loco.MovingDestination = Centre(8, 8, 600);
 	loco.HasMoveOrder = true;
 	Check("process: moving", loco.Process());
-	Check("process: flown toward it", calls.Toward.size() == 2 && Is(calls.Toward[1], Centre(8, 8).X, Centre(8, 8).Y, 600));
+	{
+		DirStruct toward;
+		Direction_Between(&toward, jet.Location, Centre(8, 8, 600));
+		Check("process: flown toward it", Flown(jet) && Desired(jet.PrimaryFacing) == toward.Raw);
+	}
+	jet.PrimaryFacing.SetCurrent(Dir(0));
 	loco.IsTakingOff = true;
 	loco.Process();
-	CheckIs("process: taking off, not flown", static_cast<int>(calls.Toward.size()), 2);
+	Check("process: taking off, not flown", !Flown(jet));
 	loco.IsTakingOff = false;
 	jet.Height = 0;
 	loco.Process();
-	CheckIs("process: on the ground, not flown", static_cast<int>(calls.Toward.size()), 2);
+	Check("process: on the ground, not flown", !Flown(jet));
 	jet.Height = 300;
 	jet.Health = 0;
 	loco.Process();
-	CheckIs("process: no health, not flown", static_cast<int>(calls.Toward.size()), 2);
+	Check("process: no health, not flown", !Flown(jet));
 	jet.Health = 100;
 	// Unpowered or not alive: false at once (the flight still run: falling
 	// 3 leptons more).
@@ -219,7 +217,7 @@ void TestProcess(Things & t)
 	jet.IsAlive = false;
 	Check("process: not alive", !loco.Process() && !jet.IsInPlayfield);
 	jet.IsAlive = true;
-	CheckIs("process: neither flew", static_cast<int>(calls.Toward.size()), 2);
+	Check("process: neither flew", !Flown(jet));
 	AircraftTrackerClass::Instance.Clear();
 }
 

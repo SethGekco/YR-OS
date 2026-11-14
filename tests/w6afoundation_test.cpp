@@ -198,8 +198,8 @@ void TestTakeMoney()
 	TiberiumClass gems;
 	gems.Value = 50;
 	TiberiumClass * kinds[4] = {&ore, &gems, &ore, &gems};
-	TiberiumClass ** const oldKinds = TiberiumClass::ArrayItems;
-	TiberiumClass::ArrayItems = kinds;
+	TiberiumClass ** const oldKinds = TiberiumClass::Array.Items;
+	TiberiumClass::Array.Items = kinds;
 	HouseTypeClass country; // IncomeMult 1.0
 	BuildingTypeClass siloType;
 	siloType.SiloDamage = true;
@@ -336,7 +336,7 @@ void TestTakeMoney()
 			&& house->CreditsSpent == 0 && house->Balance == 0);
 		house->Buildings.RemoveItem(0);
 	}
-	TiberiumClass::ArrayItems = oldKinds;
+	TiberiumClass::Array.Items = oldKinds;
 }
 
 // VERIFIES 0x42F180 (BaseClass::ComputeCRC)

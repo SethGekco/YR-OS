@@ -171,6 +171,13 @@ bool RadarClass::RevealFogShroud(CellStruct const * cell, HouseClass * house, bo
 	return DisplayClass::Instance.RevealFogShroud(cell, house, increase) != false;
 }
 
+// gamemd 0x658770 RadarClass::GetToolTip(unsigned int)
+WideChar const * RadarClass::GetToolTip(unsigned id)
+{
+	// DisplayClass's entry, called by address on the same object.
+	return DisplayClass::Instance.GetCellToolTip(id); // 0x4AE4F0
+}
+
 // gamemd 0x653810 RadarClass::MapCell(CellStruct *, HouseClass *)
 bool RadarClass::MapCell(CellStruct * cell, HouseClass * house)
 {

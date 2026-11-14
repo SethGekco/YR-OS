@@ -26,6 +26,7 @@
 // so the comparison also checks the byte order).
 
 #include "fakes.h"
+#include "rules/rulesclass.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "aitrigger/aitriggertypeclass.h"
@@ -144,13 +145,18 @@ int main()
 		CheckKind("AnimType", animType, 0x378, 0xAE8B33DA, 0x11D2061C, 0x6000A4AC, 0xB55B0508);
 		FakeBuildingLight light;
 		CheckKind("BuildingLight", light, 0xE8, 0x54822258, 0x11D1D8A8, 0x600062B4, 0x79A9C697);
+		// The bomb constructor (0x4385D0) reads the rules' BombTickingSound.
+		static RulesClass bombRules;
+		RulesClass * const savedRules = RulesClass::Instance;
+		RulesClass::Instance = &bombRules;
 		BombClass bomb;
+		RulesClass::Instance = savedRules;
 		CheckKind("Bomb", bomb, 0x5C, 0x0679E983, 0x11D3AD9D, 0x100016BE, 0x6CA1624B);
 		FakeBuilding building;
 		CheckKind("Building", building, 0x720, 0x0E272DC6, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24);
 		BuildingTypeClass buildingType;
 		CheckKind("BuildingType", buildingType, 0x1798, 0xAE8B33DB, 0x11D2061C, 0x6000A4AC, 0xB55B0508);
-		FakeBullet bullet;
+		TypedFakeBullet bullet;
 		CheckKind("Bullet", bullet, 0x160, 0x0E272DC9, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24);
 		BulletTypeClass bulletType;
 		CheckKind("BulletType", bulletType, 0x2F8, 0x5AF2CE77, 0x11D20634, 0x6000A4AC, 0xB55B0508);

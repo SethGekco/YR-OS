@@ -14,9 +14,13 @@
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "runtime/pending.h"
+#include "game/initialvalues.h"
 #include "sidebar/sidebarclass.h"
+#include "text/stringtable.h"
+#include "ui/shapebuttonclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -246,16 +250,27 @@ void Test_MakeColor()
 
 void Test_GetToolTip()
 {
-	WideChar const hello[] = u"hi";
-	SidebarClass * asked = nullptr;
-	unsigned id = 0;
-	Pending::Handler sidebar(0x6AC210, [&](SidebarClass * self, unsigned which) -> WideChar const * {
-		asked = self;
-		id = which;
-		return hello;
-	});
-	Check("GetToolTip: the sidebar's answer", DisplayClass::Instance.GetToolTip(201) == hello
-		&& asked == &TabClass::Instance && id == 201);
+	// The sidebar layer's answer (0x6AC210, real since wave 14a): gadget
+	// 201 is the scroll-down button, enabled, whose tip is the string
+	// table's "Tip:ScrollDown"; nobody knows gadget 202.
+	static CSFLabel label{};
+	std::strcpy(label.Name, "Tip:ScrollDown");
+	label.NumValues = 1;
+	label.FirstValueIndex = 0;
+	static WideChar hello[] = u"hi";
+	static WideChar * values[1] = {hello};
+	static char * extras[1] = {nullptr};
+	StringTable::Labels = &label;
+	StringTable::LabelCount = 1;
+	StringTable::Values = values;
+	StringTable::ExtraValues = extras;
+	InitialValues::g_b0b328.Disabled = false;
+	Check("GetToolTip: the sidebar's answer", DisplayClass::Instance.GetToolTip(201) == hello);
+	Check("GetToolTip: an id nobody knows", DisplayClass::Instance.GetToolTip(202) == nullptr);
+	StringTable::Labels = nullptr;
+	StringTable::LabelCount = 0;
+	StringTable::Values = nullptr;
+	StringTable::ExtraValues = nullptr;
 }
 
 } // namespace

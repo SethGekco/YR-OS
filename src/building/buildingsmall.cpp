@@ -205,6 +205,32 @@ bool BuildingClass::HasOthersOnFoundation() const
 	return others;
 }
 
+// gamemd 0x459CA0 BuildingClass::HasFreeOutsideCell() const (?)
+// (Ghidra's FUN_00459CA0. Named by behavior.)
+bool BuildingClass::HasFreeOutsideCell() const
+{
+	CellStruct const * offset = Type->FoundationOutside; // +0x520; +0xED4
+	CellStruct temporary;
+	CellStruct const origin = *GetMapCoords(&temporary); // slot 110
+	if (offset == nullptr) {
+		return false;
+	}
+	for (; offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
+		CellStruct const at{static_cast<short>(offset->X + origin.X), static_cast<short>(offset->Y + origin.Y)};
+		if (!MapClass::Instance.CoordinatesLegal(at)) { // 0x87F7E8; 0x568300
+			continue;
+		}
+		if (MapClass::Instance.GetCellAt(at)->FirstObject != nullptr) { // 0x5657A0; +0xE4
+			continue;
+		}
+		// Foot, no one ignored, any zone, Normal, any level, a bridge.
+		if (MapClass::Instance.GetCellAt(at)->IsClearToMove(0, false, false, -1, MovementZone::Normal, -1, true)) { // 0x4834A0
+			return true;
+		}
+	}
+	return false;
+}
+
 // gamemd 0x458A00 BuildingClass::BlocksCell(CellClass const *) const (?)
 // (Ghidra's FUN_00458A00. Named by behavior.)
 bool BuildingClass::BlocksCell(CellClass const * cell) const

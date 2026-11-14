@@ -2,6 +2,7 @@
 
 #include "file/ccfileclass.h"
 #include "game/gameoptionsclass.h"
+#include "movie/moviehandle.h"
 #include "runtime/pending.h"
 
 #include <cstring>
@@ -88,4 +89,21 @@ bool Game::FindMovieFile(char const * name, char * found, int unused)
 		std::strcpy(found, buffer);
 	}
 	return true;
+}
+
+void * Game::CurrentVQA = nullptr;           // 0xABF3F4
+MovieHandle * Game::CurrentMovie = nullptr;  // 0xABF3F8
+
+// gamemd 0x5C0980 Game::IsMoviePlaying()
+bool Game::IsMoviePlaying()
+{
+	return CurrentVQA != nullptr || CurrentMovie != nullptr;
+}
+
+// gamemd 0x5C09A0 Game::BlitMovie()
+void Game::BlitMovie()
+{
+	if (CurrentMovie != nullptr) {
+		CurrentMovie->Blit(); // slot 10
+	}
 }

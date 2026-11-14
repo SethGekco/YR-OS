@@ -238,19 +238,12 @@ void Tidy()
 std::vector<CellClass *> crates;
 bool crateAnswer = true;
 
-// [General] BlockagePathDelay (RulesClass +0x1768): the rules' value once
-// RulesClass declares it, 0 meanwhile (as the function reads it).
-template<class Rules>
-int SetBlockageDelay(Rules & rules, int value)
+// [General] BlockagePathDelay (RulesClass +0x1768, declared in wave 14a):
+// the rules' value the function reads.
+int SetBlockageDelay(RulesClass & rules, int value)
 {
-	if constexpr (requires { rules.BlockagePathDelay; }) {
-		rules.BlockagePathDelay = value;
-		return value;
-	} else {
-		(void)rules;
-		(void)value;
-		return 0;
-	}
+	rules.BlockagePathDelay = value;
+	return value;
 }
 
 // --- Turning, nowhere to go, no path -----------------------------------------

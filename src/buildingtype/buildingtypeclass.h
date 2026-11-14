@@ -97,6 +97,7 @@ public:
 	SHPStruct * Buildup = nullptr;       // +0xE00  the build-up animation's shape
 	bool BuildupLoaded = false;          // +0xE04
 	char BuildupFile[0x10] = {};         // +0xE5C  the build-up shape's file name, without ".SHP"
+	int BuildupSound = -1;               // +0xE6C  played while the building builds up (-1: the rules' Construction sound)
 	int BuildCat = 0;                    // +0xE08  YRpp BuildCat: 5 is Combat (a defense)
 	int LightVisibility = 0;             // +0xE30  the type's light: how far it reaches,
 	int LightIntensity = 0;              // +0xE34  how strong it is (0: no light),
@@ -118,6 +119,8 @@ public:
 	AbstractType Factory = AbstractType::None; // +0xEB8  the kind of object it produces
 	CoordStruct TargetCoordOffset{};     // +0xEBC  added to the position for shots at it
 	CoordStruct ExitCoord{};             // +0xEC8  where produced units appear, relative to the position; (0, 0, 0) for none
+	CellStruct * FoundationOutside = nullptr; // +0xED4  YRpp's name: the cells around the footprint, ended by (0x7FFF, 0x7FFF) (ReadINI 0x45FE50 points it into the table at 0x89D368)
+	int field_ED8 = 0;                   // +0xED8  YRpp's name: its low byte is the facing a finished building is turned to (Mission_Construction)
 	int DeployFacing = 0;                // +0xEDC
 	int Power = 0;                       // +0xEE0  power produced (YRpp: PowerBonus)
 	int Drain = 0;                       // +0xEE4  power consumed (YRpp: PowerDrain)

@@ -330,6 +330,7 @@ void TestAllyAIHouses()
 	for (HouseTypeClass & country : four.Country) {
 		country.SideIndex = 0;
 	}
+	world.Rules.Paranoid = false; // the constructor's is true
 	human.MakeAlly(&first, false);
 	Check("ally, not paranoid: the computers left alone", human.Allies == Bit(1) && !first.IsParanoid
 		&& second.Allies == 0);

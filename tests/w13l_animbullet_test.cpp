@@ -182,7 +182,7 @@ void TestAnimPointerExpired()
 
 	// The bullet it belongs to goes: the animation ends.
 	{
-		FakeBullet bullet;
+		TypedFakeBullet bullet;
 		FakeAnim anim;
 		anim.AttachedBullet = &bullet;
 		anim.AnimClass::PointerExpired(&bullet, false);
@@ -193,7 +193,7 @@ void TestAnimPointerExpired()
 	// the bullet (not the house) is forgotten.
 	{
 		HouseClass house;
-		FakeBullet bullet;
+		TypedFakeBullet bullet;
 		FakeAnim anim;
 		anim.Owner = &house;
 		anim.AttachedBullet = &bullet;
@@ -289,7 +289,7 @@ void TestAnimCRC()
 void TestBulletFrame()
 {
 	BulletTypeClass type;
-	FakeBullet bullet;
+	TypedFakeBullet bullet;
 	bullet.Type = &type;
 	bullet.AnimFrame = 9;
 
@@ -342,7 +342,7 @@ void TestBulletPointerExpired()
 	// becomes its cell.
 	{
 		Thing ground(CoordStruct{0x380, 0x480, 0}, false);
-		FakeBullet bullet;
+		TypedFakeBullet bullet;
 		bullet.Type = &type;
 		bullet.Target = &ground;
 		bullet.BulletClass::PointerExpired(&ground, false);
@@ -358,7 +358,7 @@ void TestBulletPointerExpired()
 	}
 	{
 		FakeTechno firer(AbstractType::Unit);
-		FakeBullet bullet;
+		TypedFakeBullet bullet;
 		bullet.Type = &type;
 		bullet.Owner = &firer;
 		bullet.BulletClass::PointerExpired(&firer, false);
@@ -381,11 +381,11 @@ void TestBulletPointerExpired()
 	{
 		BulletTypeClass scalable;
 		scalable.Scalable = true;
-		FakeBullet watcher;
+		TypedFakeBullet watcher;
 		watcher.Type = &type;
-		FakeBullet a;
-		FakeBullet b;
-		FakeBullet plain;
+		TypedFakeBullet a;
+		TypedFakeBullet b;
+		TypedFakeBullet plain;
 		a.Type = &scalable;
 		b.Type = &scalable;
 		plain.Type = &type;

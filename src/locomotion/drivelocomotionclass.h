@@ -9,8 +9,6 @@
 // (IPiggyback, at +0x18), 0x70 bytes). One object stands for all three
 // interface pointers, as in LocomotionClass; the field offsets are the
 // executable's, from the start of the object.
-//
-// Not yet converted, and pure here: Process (16, 0x4B0500).
 class DriveLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -76,8 +74,12 @@ public:
 	int Z_Adjust() override { return 0; }
 	// Slot 15: the base's answer (2), through a call of its body.
 	int Z_Gradient() override;
-	// Slot 16 (not converted).
-	bool Process() override = 0;
+	// Slot 16: a frame of driving (DriveTrack::Process): the slope taken,
+	// the track driven and the next one started, the move given up at an
+	// arrived destination or one in another zone; the wake every tenth
+	// frame on water. Answers Is_Moving (slot 4), or false when the
+	// vehicle stopped, died or went idle on the way.
+	bool Process() override;
 	// Slot 17: takes `to` as MovingDestination, unless the linked object
 	// is under EMP, paralyzed, being warped out or warping in. A set
 	// destination whose cell is a bridge head is raised by the bridge's
@@ -157,6 +159,17 @@ public:
 	// where the current track enters its next cell (DriveTrack::
 	// Mark_Track_Occupation). 0x4B0AD0.
 	void Mark_Track_Occupation(CoordStruct const & coord, MarkType mark);
+	// (?) The track step (DriveTrack::Drive_Along_Track): the speed set and
+	// the vehicle moved along its track; true when it went idle or left
+	// the map at the end of the track. 0x4B0F20.
+	bool Drive_Along_Track(bool again);
+	// (?) The start of the next track (DriveTrack::Start_Next_Track), from
+	// the path; true to try again next frame, `stop` set when the vehicle
+	// went idle or lost its object. 0x4B2630.
+	bool Start_Next_Track(bool & stop, bool retry, bool straight);
+	// (?) No queued destinations: the destination dropped (false);
+	// otherwise the motion aborted and EnterIdleMode's answer. 0x4B4890.
+	bool Give_Up_Move();
 
 	// YRpp's names (its Destination is MovingDestination here, the name of
 	// slot 5; its RateTimer SlopeTimer is the timer and the rate).

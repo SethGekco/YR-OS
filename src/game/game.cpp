@@ -1,10 +1,18 @@
 #include "game/game.h"
 
+#include "file/ramfileclass.h"
 #include "game/globals.h"
+#include "ini/iniclass.h"
+#include "mix/mixfileclass.h"
+#include "platform/com.h"
+#include "ui/inputmanagerclass.h"
+#include "ui/wwmouseclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
+#include "runtime/pkey.h"
 
 #include <cstdlib>
+#include <cstring>
 
 namespace Game {
 
@@ -33,10 +41,71 @@ void Exit(int code)
 	std::exit(code); // 0x7CBDDC
 }
 
-// pending 0x6BEC60 Game::ShutDown() (?)
+// gamemd 0x6BEC60 Game::ShutDown() (?)
 void ShutDown()
 {
-	Pending::Call<void>(0x6BEC60);
+	ShutdownState = 1; // 0xA8EDD8
+	Platform_PostMessage(hWnd, 2, 0, 0); // PostMessageA 0x7E14AC: WM_DESTROY
+	while (hWnd != nullptr) { // 0xB73550
+		Message_Pump(); // 0x5D4D50
+		if (ShutdownState != 1) {
+			break;
+		}
+	}
+	if (ActiveObjectRegistration != 0xFFFFFFFFul) { // 0x840A74
+		Platform_RevokeActiveObject(ActiveObjectRegistration, nullptr); // OLEAUT32 ordinal 34
+		ActiveObjectRegistration = 0xFFFFFFFFul;
+	}
+	Platform_CoDisconnectObject(&Application, 0); // 0x89A29C
+	Platform_OleUninitialize();
+	if (WWMouseClass::Instance != nullptr) { // 0x887640
+		WWMouseClass::Instance->ReleaseMouse(); // slot 5
+		if (WWMouseClass::Instance != nullptr) { // read again
+			delete WWMouseClass::Instance; // slot 0, scalar deleting (1)
+		}
+	}
+	WWMouseClass::Instance = nullptr;
+	if (MouseShapeAllocated) { // 0xB0BCF4
+		if (MouseShape != nullptr) { // 0xB0BCF0
+			// The original deletes the shape as an array (delete[]) of
+			// 0x24-byte objects: the dword before the block is taken for
+			// their count, 0x69E500 runs on each from the last, and the
+			// block four bytes early is freed. LoadWholeFileEx made it with
+			// a plain operator new (no count before it), so that reads the
+			// heap's own header and frees a pointer the heap never gave
+			// out. Replaced by its observable intent: the block is freed.
+			// The pointer is left as it is, as in the original.
+			::operator delete(MouseShape);
+		}
+		MouseShapeAllocated = false;
+	}
+	Platform_PostQuitMessage(0); // 0x7E1444
+	FreeNetworkInterface(); // 0x5DA720
+	FreeGameData(); // 0x6BE1C0
+}
+
+// pending 0x5DA720 Game::FreeNetworkInterface() (?)
+void FreeNetworkInterface()
+{
+	Pending::Call<void>(0x5DA720);
+}
+
+// pending 0x6BE1C0 Game::FreeGameData() (?)
+void FreeGameData()
+{
+	Pending::Call<void>(0x6BE1C0);
+}
+
+// No marker: a stretch of WinMain (see game.h).
+void InitEncryptionKeys()
+{
+	// The key text at 0x7E1A80; the RAMFileClass is given its strlen.
+	static char text[] = "[PublicKey]\n1=AihRvNoIbTn85FZRYNZRcT+i6KpU+maCsEqr3Q5q+LDB5tH7Tz2qQ38V\n\n";
+	RAMFileClass file(text, static_cast<int>(std::strlen(text)));
+	INIClass ini;
+	ini.Load(file, false);
+	MixFileClass::ArchiveKey = ini.GetPKey(true); // 0x81 dwords copied
+	// The INIClass, then the RAMFileClass, die here.
 }
 
 } // namespace Game

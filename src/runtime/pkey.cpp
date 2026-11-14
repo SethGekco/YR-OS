@@ -1,10 +1,39 @@
 #include "runtime/pkey.h"
 
-#include "pending/seams_upper.h"
+#include "runtime/xmp.h"
 
 #include <cstring>
 
 int PKey::ExponentAnswer = 0; // 0xA8F8F8 (?)
+
+// gamemd 0x5C6940 SetNumber(unsigned int *, unsigned int, int) (?)
+void SetNumber(unsigned int * number, unsigned int value, int precision)
+{
+	for (int i = 0; i < precision; ++i) { // rep stosd
+		number[i] = 0;
+	}
+	number[0] = value;
+}
+
+PKey::PKey()
+{
+	SetNumber(reinterpret_cast<unsigned int *>(Modulus), 0, 0x40);
+	SetNumber(reinterpret_cast<unsigned int *>(Exponent), 0, 0x40);
+	BitPrecision = 0;
+}
+
+// gamemd 0x632030 PKey::DecodeExponent(void const *) (?)
+void PKey::DecodeExponent(void const * der)
+{
+	XMP::DecodeInteger(reinterpret_cast<unsigned int *>(Exponent), static_cast<unsigned char const *>(der), 0x40);
+}
+
+// gamemd 0x632000 PKey::DecodeModulus(void const *) (?)
+void PKey::DecodeModulus(void const * der)
+{
+	XMP::DecodeInteger(reinterpret_cast<unsigned int *>(Modulus), static_cast<unsigned char const *>(der), 0x40);
+	BitPrecision = XMP::SignificantBits(reinterpret_cast<unsigned int const *>(Modulus), 0x40) - 1;
+}
 
 // gamemd 0x632740 PKey::Encrypt(void const *, int, void *) const (?)
 int PKey::Encrypt(void const * source, int length, void * dest) const
@@ -20,10 +49,10 @@ int PKey::Encrypt(void const * source, int length, void * dest) const
 	unsigned int crypt[0x40];
 	int block;
 	do {
-		Seam::sub_5C6940(plain, 0, 0x40);
+		SetNumber(plain, 0, 0x40);
 		std::memmove(plain, from, PlainBlockSize()); // 0x7CA090
-		Seam::sub_5C6940(crypt, 0, 0x40);
-		ExponentAnswer = Seam::sub_5C8500(crypt, plain, reinterpret_cast<unsigned int const *>(Exponent),
+		SetNumber(crypt, 0, 0x40);
+		ExponentAnswer = XMP::ExponentMod(crypt, plain, reinterpret_cast<unsigned int const *>(Exponent),
 			reinterpret_cast<unsigned int const *>(Modulus), 0x40);
 		std::memcpy(plain, crypt, sizeof(plain)); // rep movsd
 		std::memmove(to, plain, CryptBlockSize()); // 0x7CA090
@@ -47,18 +76,18 @@ int PKey::Decrypt(void const * source, int length, void * dest) const
 	unsigned int crypt[0x40];
 	unsigned int plain[0x40];
 	unsigned int zero[0x40];
-	Seam::sub_5C6940(crypt, 0, 0x40);
+	SetNumber(crypt, 0, 0x40);
 	if (length < CryptBlockSize()) {
 		return 0;
 	}
 	int block;
 	do {
 		// The cipher block is cleared by copying a cleared number over it.
-		Seam::sub_5C6940(zero, 0, 0x40);
+		SetNumber(zero, 0, 0x40);
 		std::memcpy(crypt, zero, sizeof(crypt)); // rep movsd
 		std::memmove(crypt, from, CryptBlockSize()); // 0x7CA090
-		Seam::sub_5C6940(plain, 0, 0x40);
-		ExponentAnswer = Seam::sub_5C8500(plain, crypt, reinterpret_cast<unsigned int const *>(Exponent),
+		SetNumber(plain, 0, 0x40);
+		ExponentAnswer = XMP::ExponentMod(plain, crypt, reinterpret_cast<unsigned int const *>(Exponent),
 			reinterpret_cast<unsigned int const *>(Modulus), 0x40);
 		std::memcpy(crypt, plain, sizeof(crypt)); // rep movsd
 		std::memmove(to, crypt, PlainBlockSize()); // 0x7CA090

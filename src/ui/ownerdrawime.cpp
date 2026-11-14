@@ -1,0 +1,171 @@
+#include "ui/ownerdraw.h"
+
+#include "platform/ime.h"
+#include "ui/webbrowser.h"
+
+#include <cstring>
+#include <new>
+
+// The owner-drawn dialogs' input method and window list helpers (wave 14a,
+// dialog pass).
+
+WideChar OwnerDraw::IMECompositionString[0x101] = {}; // 0xB73318
+int OwnerDraw::IMECompositionStringLength = 0;        // 0xB73564
+int OwnerDraw::IMECompositionCursorPos = 0;           // 0xB73568
+int OwnerDraw::IMEComposing = 0;                      // 0xB7356C
+WideChar OwnerDraw::IMEResultString[0x116] = {};      // 0xB730EC
+
+void * Unsorted::hIMC = nullptr; // 0xB7355C
+
+WebBrowser * WebBrowser::Instance = nullptr; // 0xB72D0C
+
+namespace {
+
+// _mbsnbcnt (0x7CBB8D): the bytes of the first `count` characters of
+// `text` (fewer at its terminator). The runtime reads lead bytes from the
+// code page's table; this port's code page has none (one byte, one
+// character), so it is the smaller of `count` and the length.
+unsigned Mbs_Byte_Count(char const * text, unsigned count)
+{
+	unsigned bytes = 0;
+	while (bytes < count && text[bytes] != '\0') {
+		++bytes;
+	}
+	return bytes;
+}
+
+// wcslen (0x7CA405) on 16-bit units.
+int Wide_Length(WideChar const * text)
+{
+	int length = 0;
+	while (text[length] != 0) {
+		++length;
+	}
+	return length;
+}
+
+} // namespace
+
+// gamemd 0x777E00 OwnerDraw::CancelIMEComposition()
+void OwnerDraw::CancelIMEComposition()
+{
+	IMECompositionString[0] = 0;
+	IMECompositionStringLength = 0;
+	IMECompositionCursorPos = 0;
+	IMEComposing = 0;
+	IMEResultString[0] = 0;
+	if (Unsorted::hIMC != nullptr) {
+		Platform::Ime_Notify(Unsorted::hIMC, 0x15, 4, 0); // ImmNotifyIME NI_COMPOSITIONSTR, CPS_CANCEL
+	}
+}
+
+// gamemd 0x777EA0 OwnerDraw::UpdateIMECompositionString()
+void OwnerDraw::UpdateIMECompositionString()
+{
+	IMECompositionString[0] = 0;
+	IMECompositionStringLength = 0;
+	IMECompositionCursorPos = 0;
+	if (Unsorted::hIMC == nullptr) {
+		return;
+	}
+	char bytes[0x204];
+	long const count = Platform::Ime_Get_Composition_String(Unsorted::hIMC, 8, bytes, 0x200); // GCS_COMPSTR
+	if (count <= 0) {
+		return;
+	}
+	// Deliberate guard: IMM32 never answers more than the 0x200 bytes it
+	// was given; a longer answer is cut there instead of writing past the
+	// buffer.
+	bytes[count < 0x200 ? count : 0x200] = '\0';
+	int const widened = Platform::Multi_Byte_To_Wide(bytes, -1, IMECompositionString, 0x100); // CP_ACP
+	IMECompositionString[0x100] = 0;
+	int length;
+	if (widened < 0) {
+		length = 0; // MultiByteToWideChar answers 0, not less, on failure: kept as found
+	} else {
+		IMECompositionCursorPos
+			= static_cast<int>(Platform::Ime_Get_Composition_String(Unsorted::hIMC, 0x80, nullptr, 0) & 0xFFFF); // GCS_CURSORPOS
+		length = Wide_Length(IMECompositionString);
+	}
+	int const cursor = static_cast<int>(Mbs_Byte_Count(bytes, static_cast<unsigned>(IMECompositionCursorPos)));
+	IMECompositionCursorPos = cursor;
+	IMECompositionString[length] = 0;
+	IMECompositionStringLength = length;
+	if (cursor > length) {
+		IMECompositionCursorPos = length;
+	} else if (cursor < 0) {
+		IMECompositionCursorPos = 0;
+	}
+}
+
+// gamemd 0x7781B0 OwnerDraw::ConvertIMECharToWide(UINT, LPARAM)
+WideChar OwnerDraw::ConvertIMECharToWide(unsigned code, long)
+{
+	char text[4];
+	text[0] = static_cast<char>(code >> 8);
+	if (text[0] == '\0') {
+		text[0] = static_cast<char>(code);
+		text[1] = '\0';
+	} else {
+		text[1] = static_cast<char>(code);
+		text[2] = '\0';
+	}
+	// The original's answer is the whole dword the unit was written to;
+	// its high word is never written (callers take the low word).
+	WideChar unit = 0;
+	int const units = Platform::Multi_Byte_To_Wide(text, static_cast<int>(std::strlen(text)), &unit, 1);
+	return units == 1 ? unit : WideChar(0);
+}
+
+// gamemd 0x774070 OwnerDraw::IsWebBrowserVisible()
+bool OwnerDraw::IsWebBrowserVisible()
+{
+	WebBrowser const * const browser = WebBrowser::Instance;
+	return browser != nullptr && browser->Browser != nullptr && browser->IsShown; // +0x8, +0x40C
+}
+
+namespace {
+
+// The growth of 0x622470, in line there (twice): twice the count, at
+// least 10, zeroed, the old items copied over and their storage freed.
+void Grow(OwnerDraw::ChildWindowList * list)
+{
+	int capacity = list->Count * 2;
+	if (capacity < 10) {
+		capacity = 10;
+	}
+	void ** const items = static_cast<void **>(::operator new(static_cast<size_t>(capacity) * sizeof(void *))); // 0x7C8E17
+	std::memset(items, 0, static_cast<size_t>(capacity) * sizeof(void *));
+	if (list->Items != nullptr) {
+		std::memcpy(items, list->Items, static_cast<size_t>(list->Count) * sizeof(void *));
+	}
+	::operator delete(list->Items); // 0x7C8B3D
+	list->Items = items;
+	list->Capacity = capacity;
+}
+
+} // namespace
+
+// gamemd 0x622470 OwnerDraw::CollectChildHwndProc(HWND, LPARAM)
+int OwnerDraw::CollectChildHwndProc(void * window, ChildWindowList * list)
+{
+	if (list == nullptr) {
+		return 1;
+	}
+	int const index = list->Count;
+	if (list->Count >= list->Capacity) {
+		Grow(list);
+	}
+	// Quirk kept: the test and the growth come twice (an insert at the end
+	// in line); the second can never grow again.
+	if (list->Count >= list->Capacity) {
+		Grow(list);
+	}
+	if (index < list->Count) {
+		std::memmove(&list->Items[index + 1], &list->Items[index],
+			static_cast<size_t>(list->Count - index) * sizeof(void *)); // 0x7CA090, never taken
+	}
+	list->Items[index] = window;
+	++list->Count;
+	return 1;
+}

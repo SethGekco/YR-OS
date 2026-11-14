@@ -18,6 +18,7 @@ class UnitTypeClass;
 class VoxelAnimTypeClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
+struct SHPStruct;
 
 // One of the [Easy]/[Normal]/[Difficult] sections (YRpp DifficultyStruct),
 // 0x50 bytes; read at 0x66D270 in this order.
@@ -57,18 +58,25 @@ struct RocketStruct
 	AircraftTypeClass * Type = nullptr;  // +0x30
 };
 
-// The game rules read from rulesmd.ini. Only the fields the converted
-// functions read are declared, each named from YRpp's RulesClass.h and
-// checked against the offset the INI reader stores the key at (the reader
-// address is given); the global instance pointer is YRpp's
-// RulesClass::Instance. MERGE: the AbstractTypeClass base and the hundreds
-// of other keys are later conversions.
+// The game rules read from rulesmd.ini, 0x18C0 bytes in the executable
+// (no vtable, no base). Every field of YRpp's RulesClass.h is declared
+// (wave 14a), named from it unless a reader's key says otherwise, each
+// checked against the offset the INI reader or the constructor stores it
+// at; the members are grouped by the converted code that reads them, so
+// they are not in offset order (only the names count). Each default is the
+// constructor's store (0x665650); the global instance pointer is YRpp's
+// RulesClass::Instance.
 class RulesClass
 {
 public:
 	static RulesClass * Instance;  // 0x8871E0
 
-	RulesClass() = default;
+	// The constructor's values: every field gets its member initializer
+	// (the stores of 0x665650; the fields it does not store, GuardModeStray,
+	// YuriMindControlSound, TiberiumTransmogrify and the three difficulty
+	// sections, are 0 here); the 106 type lists start empty with a
+	// capacity increment of 10.
+	RulesClass();
 	// The 106 type lists are destroyed (each frees storage of its own); no
 	// other field holds anything.
 	~RulesClass();
@@ -79,8 +87,8 @@ public:
 	void PointerGotInvalid(AbstractClass * ptr, bool removed);
 
 	// [General] self-healing, read at 0x66D530.
-	int SelfHealInfantryAmount = 0;  // +0x34
-	int SelfHealUnitAmount = 0;      // +0x3C
+	int SelfHealInfantryAmount = 1;  // +0x34
+	int SelfHealUnitAmount = 1;      // +0x3C
 
 	// [General] the building type indices that satisfy a generic
 	// prerequisite (POWER, FACTORY, BARRACKS, RADAR, TECH, PROC: the codes
@@ -96,11 +104,11 @@ public:
 	UnitTypeClass * PrerequisiteProcAlternate = nullptr;  // +0x400
 
 	// [General] MaxWaypointPathLength, read at 0x66D530.
-	int MaxWaypointPathLength = 0;   // +0x90
+	int MaxWaypointPathLength = 15;  // +0x90
 
 	// [JumpjetControls] CruiseHeight, read at 0x6743D0; YRpp's name. The
 	// height from which an airborne object is drawn in the Top layer.
-	int JumpjetCruiseHeight = 0;     // +0x420
+	int JumpjetCruiseHeight = 400;   // +0x420
 
 	// [AI] building lists the base-building AI picks from, in the order the
 	// executable keeps them (each a TypeList<BuildingTypeClass*>: a
@@ -116,12 +124,12 @@ public:
 	DynamicVectorClass<BuildingTypeClass *> BuildRadar;     // +0xA34
 
 	// [General], read at 0x66D530.
-	double AITriggerSuccessWeightDelta = 0.0;      // +0xC0
-	double AITriggerFailureWeightDelta = 0.0;      // +0xC8
-	double AITriggerTrackRecordCoefficient = 0.0;  // +0xD0
+	double AITriggerSuccessWeightDelta = 1.0;      // +0xC0
+	double AITriggerFailureWeightDelta = -1.0;     // +0xC8
+	double AITriggerTrackRecordCoefficient = 1.0;  // +0xD0
 	bool AttackCursorOnDisguise = false;           // +0xD6C  read at 0x66FC43: the attack cursor shows over a disguised enemy
-	float AIMinorSuperReadyPercent = 0.0f;         // +0xD70
-	int AISafeDistance = 0;                        // +0xD74  cells between a base centre and a team's gather point
+	float AIMinorSuperReadyPercent = 0.8f;         // +0xD70
+	int AISafeDistance = 8;                        // +0xD74  cells between a base centre and a team's gather point
 	// The threat coefficients of a house without a threat node (Dumb*), and
 	// the bonus for the owner's chosen enemy (TechnoClass::ThreatCoeffients).
 	double DumbMyEffectivenessCoefficient = 0.0;       // +0x1068
@@ -137,15 +145,15 @@ public:
 	BuildingTypeClass * WallTower = nullptr;       // +0x87C
 
 	// [CombatDamage], read at 0x66BBB0.
-	int IvanTimedDelay = 0;        // +0xFD0  frames an Ivan bomb ticks
+	int IvanTimedDelay = 450;      // +0xFD0  frames an Ivan bomb ticks
 	bool CanDetonateTimeBomb = false;  // +0xFD4  its planter's house may set off a timed bomb at will
 	bool CanDetonateDeathBomb = false; // +0xFD5  the same for a death bomb
-	int IvanIconFlickerRate = 0;   // +0xFD8  frames per half flicker of its icon
+	int IvanIconFlickerRate = 8;   // +0xFD8  frames per half flicker of its icon
 
 	// [AudioVisual], read at 0x6691E0.
-	int Gravity = 0;               // +0x16B8
-	double ConditionYellow = 0.0;  // +0x1700  health fraction at or below which an object shows yellow
-	double ConditionRed = 0.0;     // +0x1708  the same for red
+	int Gravity = 3;               // +0x16B8
+	double ConditionYellow = 0.5;  // +0x1700  health fraction at or below which an object shows yellow
+	double ConditionRed = 0.5;     // +0x1708  the same for red
 
 	// [General] TeamDelays and AIHateDelays, one entry per difficulty
 	// (TypeList<int>), stored by Read_General at 0x66FD71 and 0x66FDB1.
@@ -155,16 +163,16 @@ public:
 	// [General] DissolveUnfilledTeamDelay (YRpp's name): frames after
 	// which a multiplayer team that never got a member dissolves
 	// (TeamClass::Update, 0x6E9140). Its reader is not converted yet.
-	int DissolveUnfilledTeamDelay = 0;     // +0x1190
+	int DissolveUnfilledTeamDelay = 5000;  // +0x1190
 
 	// [General] MaxVeinholeGrowth, read at 0x66D530.
-	int MaxVeinholeGrowth = 0;   // +0xDC
+	int MaxVeinholeGrowth = 1000; // +0xDC
 	// [General] VeinholeGrowthRate: frames between two growth steps of a
 	// veinhole monster (its VeinTimer).
-	int VeinholeGrowthRate = 0;  // +0xE0
+	int VeinholeGrowthRate = 100; // +0xE0
 	// [General] VeinholeShrinkRate: frames between two shrink steps of a
 	// dead veinhole monster (its VeinTimer).
-	int VeinholeShrinkRate = 0;  // +0xE4
+	int VeinholeShrinkRate = 100; // +0xE4
 
 	// The section readers. Each takes the rules file and reads the keys
 	// of its section into the fields named after them, every key's
@@ -245,36 +253,36 @@ public:
 
 	// [CombatDamage] FireSupress (YRpp's spelling), leptons: how far
 	// around a target a suppressing weapon looks for allied buildings.
-	int FireSupress = 0;         // +0x1430
+	int FireSupress = 256;       // +0x1430
 
 	// [IQ]: the IQ level a computer house needs for each behaviour
 	// (AutoCrush is declared further down).
-	int MaxIQLevels = 0;         // +0x1434
-	int IQSuperWeapons = 0;      // +0x1438  YRpp: SuperWeapons
-	int IQProduction = 0;        // +0x143C  YRpp: Production
-	int IQGuardArea = 0;         // +0x1440  YRpp: GuardArea
-	int IQRepairSell = 0;        // +0x1444  YRpp: RepairSell
-	int IQScatter = 0;           // +0x144C  YRpp: Scatter
-	int IQContentScan = 0;       // +0x1450  YRpp: ContentScan
-	int IQAircraft = 0;          // +0x1454  YRpp: Aircraft
-	int IQHarvester = 0;         // +0x1458  YRpp: Harvester
-	int IQSellBack = 0;          // +0x145C  YRpp: SellBack
+	int MaxIQLevels = 5;         // +0x1434
+	int IQSuperWeapons = 4;      // +0x1438  YRpp: SuperWeapons
+	int IQProduction = 5;        // +0x143C  YRpp: Production
+	int IQGuardArea = 4;         // +0x1440  YRpp: GuardArea
+	int IQRepairSell = 3;        // +0x1444  YRpp: RepairSell
+	int IQScatter = 3;           // +0x144C  YRpp: Scatter
+	int IQContentScan = 4;       // +0x1450  YRpp: ContentScan
+	int IQAircraft = 4;          // +0x1454  YRpp: Aircraft
+	int IQHarvester = 3;         // +0x1458  YRpp: Harvester
+	int IQSellBack = 2;          // +0x145C  YRpp: SellBack
 
 	// [JumpjetControls] (TurnRate and JumpjetCruiseHeight are declared
 	// further down); YRpp's names without the prefix.
-	int JumpjetSpeed = 0;                // +0x410
-	double JumpjetClimb = 0.0;           // +0x418
-	double JumpjetAcceleration = 0.0;    // +0x428
-	double JumpjetWobblesPerSecond = 0.0; // +0x430
-	int JumpjetWobbleDeviation = 0;      // +0x438
+	int JumpjetSpeed = 30;               // +0x410
+	double JumpjetClimb = 5.0;           // +0x418
+	double JumpjetAcceleration = 0.25;   // +0x428
+	double JumpjetWobblesPerSecond = 0.25; // +0x430
+	int JumpjetWobbleDeviation = 40;     // +0x438
 
 	// [General] SavourDelay (minutes): how long the game runs on after a
 	// house has won or lost (HouseClass::Win / Lose).
-	double SavourDelay = 0.0;            // +0x14C8
+	double SavourDelay = 0.03;           // +0x14C8
 	// [Maximums] Players.
-	int Players = 0;                     // +0x14D0
+	int Players = 8;                     // +0x14D0
 	// [WallModel] WallPenetratorThreshold.
-	double WallPenetratorThreshold = 0.0; // +0x1858
+	double WallPenetratorThreshold = 0.5; // +0x1858
 	// [ColorAdd]: sixteen colours, three bytes each.
 	ColorStruct ColorAdd[16] = {};       // +0x1874
 
@@ -284,8 +292,8 @@ public:
 	// [General] Stray and RelaxedStray: how far (leptons) a team member
 	// may be from its team before it counts as straying; the relaxed one
 	// while the team's script gathers (TeamClass::GetStrayDistance).
-	int Stray = 0;               // +0x171C
-	int RelaxedStray = 0;        // +0x1720
+	int Stray = 512;             // +0x171C
+	int RelaxedStray = 512;      // +0x1720
 
 	// [General] GameSpeedBias, read at 0x66D530.
 	double GameSpeedBias = 1.0;  // +0x1418
@@ -293,11 +301,11 @@ public:
 	// [General] VeteranSpeed, read at 0x66D530: the speed multiplier of a
 	// veteran with the FASTER ability.
 	double VeteranSpeed = 1.0;   // +0x678
-	double ChargeToDrainRatio = 0.0;  // +0x760  [General] ChargeToDrainRatio
+	double ChargeToDrainRatio = 3.0;  // +0x760  [General] ChargeToDrainRatio
 
 	// [General] ThreatPerOccupant, read at 0x66D530: a garrisoned
 	// building's threat per occupant.
-	int ThreatPerOccupant = 0;   // +0xDF4
+	int ThreatPerOccupant = 5;   // +0xDF4
 
 	// [General] BaseUnit (the construction vehicles), HarvesterUnit and
 	// PadAircraft, stored by Read_General at 0x66F870, 0x66F973 and
@@ -316,18 +324,18 @@ public:
 	// YRpp's names. AllyReveal: what an ally uncovers is uncovered for the
 	// player too. RevealByHeight: an area reveal stops at ground more than
 	// three levels above the revealer (MapClass::RevealArea2 reads both).
-	bool AllyReveal = false;      // +0x17E7
-	bool RevealByHeight = false;  // +0x17EE
+	bool AllyReveal = true;       // +0x17E7
+	bool RevealByHeight = true;   // +0x17EE
 
 	// YRpp's name: a double no INI reader stores (YRpp notes 1.875);
 	// ObjectClass::ReceiveCommand compares the health fraction with it.
-	double unknown_double_16F8 = 0.0;  // +0x16F8
+	double unknown_double_16F8 = 1.0;  // +0x16F8
 
 	// [General] AmbientChangeRate and AmbientChangeStep (YRpp's names;
 	// the INI reader is not converted). Map actions 71 and 72 overwrite
 	// them.
-	double AmbientChangeRate = 0.0;  // +0x1668
-	double AmbientChangeStep = 0.0;  // +0x1670
+	double AmbientChangeRate = 0.2;  // +0x1668
+	double AmbientChangeStep = 0.1;  // +0x1670
 
 	// [WallModel] AlliedWallTransparency, read at 0x66D1F0: allies' walls
 	// do not stop shots.
@@ -336,7 +344,7 @@ public:
 	// [General] BuildupTime (YRpp's name; the INI reader is not
 	// converted): the minutes a building's build-up animation takes;
 	// BuildingTypeClass::LoadBuildup turns it into a frame rate.
-	double BuildupTime = 0.0;  // +0x1518
+	double BuildupTime = 0.05; // +0x1518
 
 	// [AudioVisual] LineTrailColorOverride (YRpp's name; the INI reader is
 	// not converted): when not black, every line trail gets this color
@@ -356,7 +364,7 @@ public:
 	// [General] CollapseChance (YRpp's name): the chance in 100 that a
 	// railgun shot ending at a destroyable cliff brings it down
 	// (TechnoClass::FireRailgun).
-	int CollapseChance = 0;                      // +0x17CC
+	int CollapseChance = 100;                    // +0x17CC
 	// [General] WeedCapacity, read at 0x66D530.
 	int WeedCapacity = 0;  // +0x17D0
 
@@ -376,14 +384,14 @@ public:
 	// [General] VeteranRatio (the share of its own cost in kills that
 	// makes an object a veteran) and VeteranCap (the most experience an
 	// object holds), read at 0x66D530.
-	double VeteranRatio = 0.0;  // +0x668
-	double VeteranCap = 0.0;    // +0x698
+	double VeteranRatio = 10.0; // +0x668
+	double VeteranCap = 1.0;    // +0x698
 
 	// [General] VeteranSight (the factor on the sight of a veteran with the
 	// SIGHT ability; 0 for none) and LeptonsPerSightIncrease (the height
 	// that adds a tenth to an object's sight), read at 0x66D530.
-	double VeteranSight = 0.0;        // +0x680
-	int LeptonsPerSightIncrease = 0;  // +0x16BC
+	double VeteranSight = 1.0;        // +0x680
+	int LeptonsPerSightIncrease = 50; // +0x16BC
 
 	// [AudioVisual] SlavesFreeSound (a sound index, -1 none), read at
 	// 0x6691E0.
@@ -398,32 +406,32 @@ public:
 	// [General], read at 0x66D530: the repair of a building (health per
 	// step, and the fraction of the cost a full repair takes), what a
 	// sale refunds, and the minutes a 1000-credit item takes to build.
-	int MaxDamage = 0;           // +0x16C8  [CombatDamage] MaxDamage, read at 0x66BBB0: the most one hit does
+	int MaxDamage = 1000;        // +0x16C8  [CombatDamage] MaxDamage, read at 0x66BBB0: the most one hit does
 	                             //          (the unconverted constructor 0x665650 stores 1000; zero here, so a test sets it)
-	int RepairStep = 0;          // +0x16CC
-	double RepairPercent = 0.0;  // +0x16D0
-	double RepairRate = 0.0;     // +0x16E0  minutes between two self-heal steps
-	int FlightLevel = 0;         // +0x7B4   the height aircraft fly at when their type gives none
-	int WindDirection = 0;       // +0x7AC   [AudioVisual] WindDirection (YRpp): 0..7, the direction gas and smoke drift in
-	double RefundPercent = 0.0;  // +0x1738
-	double BuildSpeed = 0.0;     // +0x1748
+	int RepairStep = 5;          // +0x16CC
+	double RepairPercent = 0.25; // +0x16D0
+	double RepairRate = 0.016;   // +0x16E0  minutes between two self-heal steps
+	int FlightLevel = 500;       // +0x7B4   the height aircraft fly at when their type gives none
+	int WindDirection = -1;      // +0x7AC   [AudioVisual] WindDirection (YRpp): 0..7, the direction gas and smoke drift in
+	double RefundPercent = 0.5;  // +0x1738
+	double BuildSpeed = 1.0;     // +0x1748
 
 	// Crushing: [IQ] AutoCrush is the level a computer house needs to run
 	// things over on its own, [General] Crush the reach in leptons, and
 	// PlayerAutoCrush whether a human's vehicles do it unasked.
-	int AutoCrush = 0;             // +0x1448
-	int Crush = 0;                 // +0x1728
+	int AutoCrush = 2;             // +0x1448
+	int Crush = 384;               // +0x1728
 	bool PlayerAutoCrush = false;  // +0x17EB
 
 	// The slave miner: the cell radius (in leptons) it looks for ore in
 	// before waking, and the frames between two such looks.
-	int SlaveMinerShortScan = 0;       // +0x1780
-	int SlaveMinerKickFrameDelay = 0;  // +0x1790
+	int SlaveMinerShortScan = 1280;    // +0x1780
+	int SlaveMinerKickFrameDelay = 0x7FFFFFFF; // +0x1790
 
 	// [CombatDamage] the prism towers' support (YRpp's names): the frames a
 	// supporting tower waits after its beam, and the frames the beam lasts.
-	int PrismSupportDelay = 0;     // +0x4A4
-	int PrismSupportDuration = 0;  // +0x4A8
+	int PrismSupportDelay = 100;   // +0x4A4
+	int PrismSupportDuration = 15; // +0x4A8
 
 	// The remaining type pointers and type lists PointerGotInvalid
 	// (0x678850) forgets, by offset; names and element types are YRpp's
@@ -431,19 +439,19 @@ public:
 	// offsets of the fields declared above). The lists are TypeLists of
 	// 0x1C bytes like the ones above. Smoke_ is YRpp's name for the second
 	// copy of Smoke.
-	RocketStruct V3Rocket;  // +0x4B0  (Type at +0x4E0)
-	RocketStruct DMisl;     // +0x4E4  (Type at +0x514)
-	RocketStruct CMisl;     // +0x518  (Type at +0x548)
+	RocketStruct V3Rocket{0, 60, 0.0f, 1.0f, 0.05f, 1, 0.4f, 768, 1000, 1000, 256, true, nullptr};  // +0x4B0  (Type at +0x4E0)
+	RocketStruct DMisl{10, 60, 0.0f, 1.0f, 0.05f, 1, 0.4f, 768, 1000, 1000, 128, false, nullptr};     // +0x4E4  (Type at +0x514)
+	RocketStruct CMisl{10, 30, 1.0f, 1.0f, 1.0f, 1, 0.6f, 768, 500, 500, 128, false, nullptr};     // +0x518  (Type at +0x548)
 
 	UnitTypeClass * LargeVisceroid = nullptr;                         // +0x10
 	UnitTypeClass * SmallVisceroid = nullptr;                         // +0x14
 	AnimTypeClass * DropPodPuff = nullptr;                            // +0x4C
 	AnimTypeClass * BarrelExplode = nullptr;                          // +0x54
 	ParticleSystemTypeClass * BarrelParticle = nullptr;               // +0x74
-	float RadarEventColorSpeed = 0.0f;                                // +0x78
-	int RadarEventMinRadius = 0;                                      // +0x7C
-	float RadarEventSpeed = 0.0f;                                     // +0x80
-	float RadarEventRotationSpeed = 0.0f;                             // +0x84
+	float RadarEventColorSpeed = 0.05f;                               // +0x78
+	int RadarEventMinRadius = 5;                                      // +0x7C
+	float RadarEventSpeed = 1.0f;                                     // +0x80
+	float RadarEventRotationSpeed = 0.1f;                             // +0x84
 	AnimTypeClass * Wake = nullptr;                                   // +0x94
 	AnimTypeClass * NukeTakeOff = nullptr;                            // +0x98
 	AnimTypeClass * InfantryExplode = nullptr;                        // +0x9C
@@ -539,15 +547,15 @@ public:
 	// and its two elevation helpers); YRpp's names. The three bonuses are
 	// in cells. Firing from higher ground adds ElevationIncrementBonus
 	// cells for every ElevationIncrement levels, ElevationBonusCap at most.
-	int OccupyWeaponRange = 0;             // +0xF48
-	int BunkerWeaponRangeBonus = 0;        // +0xF54
-	int OpenToppedRangeBonus = 0;          // +0xF5C
+	int OccupyWeaponRange = 5;             // +0xF48
+	int BunkerWeaponRangeBonus = 2;        // +0xF54
+	int OpenToppedRangeBonus = 2;          // +0xF5C
 	// [CombatDamage] OpenToppedWarpDistance (YRpp's name): the cells (of
 	// 256 leptons) a temporal weapon fired from an open-topped transport
 	// reaches before it lets go (TemporalClass::Update).
-	int OpenToppedWarpDistance = 0;        // +0xF60
+	int OpenToppedWarpDistance = 5;        // +0xF60
 	int ElevationIncrement = 0;            // +0x1838
-	double ElevationIncrementBonus = 0.0;  // +0x1840
+	double ElevationIncrementBonus = 1.0;  // +0x1840
 	double ElevationBonusCap = 0.0;        // +0x1848
 	AnimTypeClass * OreTwinkle = nullptr;                             // +0x1870
 
@@ -638,28 +646,28 @@ public:
 	// stands idle (0x417FD0 answers it) and the sound of a cheering house
 	// (HouseClass::Cheer).
 	int PoseDir = 0;                 // +0x44
-	int CheerSound = 0;              // +0x1C8  an index into VocClass::Array
+	int CheerSound = -1;             // +0x1C8  an index into VocClass::Array
 
 	// [General], read at 0x66D530: the turn rate of the facings the
 	// locomotors make (the Jumpjet constructor), and the hover locomotor's
 	// height over the ground and the share of its vertical speed that
 	// survives a frame (HoverLocomotionClass 0x513D20).
-	int TurnRate = 0;                // +0x40C
-	int HoverHeight = 0;             // +0x5CC
-	double HoverBob = 0.0;           // +0x5D0  [General], 0x66D530: the bobbing's period, in units of 900 frames
-	double HoverDampen = 0.0;        // +0x5F0
+	int TurnRate = 3;                // +0x40C
+	int HoverHeight = 120;           // +0x5CC
+	double HoverBob = 30.0;          // +0x5D0  [General], 0x66D530: the bobbing's period, in units of 900 frames
+	double HoverDampen = 0.8;        // +0x5F0
 
 	// [General] CloakingStages (0x66D530) and [AudioVisual] CloakSound
 	// (0x6691E0): the stage an uncloaking object starts from is one below
 	// the count; the sound both TechnoClass::Cloak and Uncloak play.
-	int CloakingStages = 0;          // +0x628
-	int RevealTriggerRadius = 0;     // +0x62C  [General], 0x66D530: the radius the reveal-around-waypoint action uncovers
-	int CloakSound = 0;              // +0x6A0  an index into VocClass::Array
+	int CloakingStages = 9;          // +0x628
+	int RevealTriggerRadius = 5;     // +0x62C  [General], 0x66D530: the radius the reveal-around-waypoint action uncovers
+	int CloakSound = -1;             // +0x6A0  an index into VocClass::Array
 	// [AudioVisual] SellSound and IncomingMessage (YRpp's names, indices
 	// into VocClass::Array): HouseClass::SellWall plays the first, a new
 	// line of MessageListClass::AddMessage the second.
-	int SellSound = 0;               // +0x6A4
-	int IncomingMessage = 0;         // +0x6AC
+	int SellSound = -1;              // +0x6A4
+	int IncomingMessage = -1;        // +0x6AC
 
 	// [CrateRules] WoodCrateImg, CrateImg, WaterCrateImg (overlay types)
 	// and [MultiplayerDefaults] CrateRegen (minutes): the crate code
@@ -667,7 +675,7 @@ public:
 	OverlayTypeClass * WoodCrateImg = nullptr;   // +0xF8
 	OverlayTypeClass * CrateImg = nullptr;       // +0xFC
 	OverlayTypeClass * WaterCrateImg = nullptr;  // +0x100
-	double CrateRegen = 0.0;                     // +0x1678
+	double CrateRegen = 10.0;                    // +0x1678
 
 	// [General] CliffBackImpassability, read at 0x66D530 as an integer and
 	// kept as a byte: 0 off; otherwise a cell with a cell four or more
@@ -678,38 +686,38 @@ public:
 	// [CombatDamage] TiberiumExplosionDamage, read at 0x66BBB0: what ore
 	// set off by a TiberiumChainReaction animation does around it
 	// (AnimClass::Start).
-	int TiberiumExplosionDamage = 0;             // +0x568
+	int TiberiumExplosionDamage = 100;           // +0x568
 
 	// [General] MinLowPowerProductionSpeed, MaxLowPowerProductionSpeed,
 	// LowPowerPenaltyModifier and MultipleFactory (YRpp's names, floats):
 	// how fast a house short of power builds, and what each factory after
 	// the first does to the build time (TechnoClass::TimeToBuild).
-	float MinLowPowerProductionSpeed = 0.0f;     // +0x570
-	float MaxLowPowerProductionSpeed = 0.0f;     // +0x574
-	float LowPowerPenaltyModifier = 0.0f;        // +0x578
-	float MultipleFactory = 0.0f;                // +0x57C
+	float MinLowPowerProductionSpeed = 0.5f;     // +0x570
+	float MaxLowPowerProductionSpeed = 0.9f;     // +0x574
+	float LowPowerPenaltyModifier = 1.0f;        // +0x578
+	float MultipleFactory = 1.0f;                // +0x57C
 	// [General] WallBuildSpeedCoefficient: a wall's build time is
 	// multiplied by it.
-	double WallBuildSpeedCoefficient = 0.0;      // +0x758
+	double WallBuildSpeedCoefficient = 0.5;      // +0x758
 	// [General] MaximumQueuedObjects: the orders a production line holds
 	// behind the one in production (FactoryClass::DemandProduction).
-	int MaximumQueuedObjects = 0;                // +0xF0
+	int MaximumQueuedObjects = 5;                // +0xF0
 	// [AudioVisual] ScoldSound (an index into VocClass::Array): an order
 	// the line refuses.
-	int ScoldSound = 0;                          // +0x700
+	int ScoldSound = -1;                         // +0x700
 	// [CrateRules] / [General] AmmoCrateDamage: the blast of an exploding
 	// barrel overlay (MapClass::DamageArea). [CombatDamage] BridgeStrength:
 	// a hit on a bridge counts when a number drawn from 1 to this is
 	// below the damage.
-	int AmmoCrateDamage = 0;                     // +0xC
-	int BridgeStrength = 0;                      // +0x1740
+	int AmmoCrateDamage = 100;                   // +0xC
+	int BridgeStrength = 1000;                   // +0x1740
 	// [AudioVisual] FlashFrameTime: the frames one step of a radar flash
 	// lasts (RadarClass::RedrawPixel).
-	int FlashFrameTime = 0;                      // +0x88
+	int FlashFrameTime = 7;                      // +0x88
 
 	// [AudioVisual] DropZoneRadius, read at 0x6691E0 (leptons): the area
 	// the drop zone animation uncovers (the AnimClass constructor).
-	int DropZoneRadius = 0;                      // +0x14BC
+	int DropZoneRadius = 1024;                   // +0x14BC
 
 	// Fields other ranges read (wave 11b), YRpp's names at the offsets the
 	// reading code uses. [General] MessageDelay (minutes a screen message
@@ -720,16 +728,16 @@ public:
 	// ColorAdd; BuildingClass::DrawIt), SpotlightMovementRadius and
 	// SpotlightLocationRadius (leptons; BuildingLightClass); [IQ] / [AI]
 	// AIBaseSpacing (cells; the base-spacing marks of BuildingClass).
-	double ZoomInFactor = 0.0;                   // +0x550
-	int SpotlightMovementRadius = 0;             // +0x788
-	int SpotlightLocationRadius = 0;             // +0x78C
-	int AIBaseSpacing = 0;                       // +0x1460
-	double MessageDelay = 0.0;                   // +0x14C0
-	int LightningDeferment = 0;                  // +0x1794
-	int LightningStormDuration = 0;              // +0x179C
+	double ZoomInFactor = 2.0;                   // +0x550
+	int SpotlightMovementRadius = 2000;          // +0x788
+	int SpotlightLocationRadius = 1000;          // +0x78C
+	int AIBaseSpacing = 1;                       // +0x1460
+	double MessageDelay = 0.6;                   // +0x14C0
+	int LightningDeferment = 250;                // +0x1794
+	int LightningStormDuration = 900;            // +0x179C
 	int LaserTargetColor = 0;                    // +0x18A4
 	int ForceShieldColor = 0;                    // +0x18B0
-	int TalkBubbleTime = 0;                      // +0x1800  frames a talk bubble shows (minutes in the INI)
+	int TalkBubbleTime = 300;                    // +0x1800  frames a talk bubble shows (minutes in the INI); YRpp declares a float, the constructor stores the int 300
 
 	// Fields owed by wave 11b, YRpp's names at the offsets the readers
 	// store them at. Each default is what the code read before the field
@@ -771,12 +779,12 @@ public:
 	// its first animation's frames after which it strikes, how far
 	// (cells) it takes units over, and the damage it does.
 	int DominatorFireAtPercentage = 50;          // +0x304
-	int DominatorCaptureRange = 0;               // +0x308  (the constructor stores 2)
-	int DominatorDamage = 0;                     // +0x30C  (the constructor stores 50)
+	int DominatorCaptureRange = 2;               // +0x308  (the constructor stores 2)
+	int DominatorDamage = 50;                    // +0x30C  (the constructor stores 50)
 
 	// [CombatDamage] (0x66BBB0) MindControlAttackLineFrames: the frames a
 	// new mind-control link is drawn. (The constructor stores 15.)
-	int MindControlAttackLineFrames = 0;         // +0x310
+	int MindControlAttackLineFrames = 15;        // +0x310
 
 	// [General] (0x66D530): what a computer house does with a unit it took
 	// over, rolled from 1 to 100 against one table of chances (team,
@@ -804,28 +812,28 @@ public:
 
 	// [General] (0x66D530) AIAlternateProductionCreditCutoff: below these
 	// credits a computer house builds its alternate production.
-	int AIAlternateProductionCreditCutoff = 0;   // +0x1300  (the constructor stores 1000)
+	int AIAlternateProductionCreditCutoff = 1000; // +0x1300  (the constructor stores 1000)
 
 	// [MultiplayerDialogSettings] (Read_MultiplayerDialogSettings,
 	// 0x671EA0): the limits and defaults of the multiplayer game dialog.
 	// YRpp's names (AIDifficulty is YRpp's AIDifficultyStruct, an int).
-	int MinMoney = 0;                            // +0x1480
-	int Money = 0;                               // +0x1484
-	int MaxMoney = 0;                            // +0x1488
-	int MoneyIncrement = 0;                      // +0x148C
-	int MinUnitCount = 0;                        // +0x1490
-	int UnitCount = 0;                           // +0x1494
-	int MaxUnitCount = 0;                        // +0x1498
-	int TechLevel = 0;                           // +0x149C
-	int GameSpeed = 0;                           // +0x14A0
-	int AIDifficulty = 0;                        // +0x14A4
-	int AIPlayers = 0;                           // +0x14A8
-	bool BridgeDestruction = false;              // +0x14AC
+	int MinMoney = 2500;                         // +0x1480
+	int Money = 10000;                           // +0x1484
+	int MaxMoney = 10000;                        // +0x1488
+	int MoneyIncrement = 100;                    // +0x148C
+	int MinUnitCount = 1;                        // +0x1490
+	int UnitCount = 10;                          // +0x1494
+	int MaxUnitCount = 20;                       // +0x1498
+	int TechLevel = 10;                          // +0x149C
+	int GameSpeed = 6;                           // +0x14A0
+	int AIDifficulty = 1;                        // +0x14A4
+	int AIPlayers = 1;                           // +0x14A8
+	bool BridgeDestruction = true;               // +0x14AC
 	bool ShadowGrow = false;                     // +0x14AD
-	bool Shroud = false;                         // +0x14AE
-	bool Bases = false;                          // +0x14AF
-	bool TiberiumGrows = false;                  // +0x14B0
-	bool Crates = false;                         // +0x14B1
+	bool Shroud = true;                          // +0x14AE
+	bool Bases = true;                           // +0x14AF
+	bool TiberiumGrows = true;                   // +0x14B0
+	bool Crates = true;                          // +0x14B1
 	bool CaptureTheFlag = false;                 // +0x14B2
 	bool HarvesterTruce = false;                 // +0x14B3
 	bool MultiEngineer = false;                  // +0x14B4
@@ -834,24 +842,24 @@ public:
 	bool AlliesAllowed = false;                  // +0x14B5
 	bool ShortGame = false;                      // +0x14B6
 	bool FogOfWar = false;                       // +0x14B7
-	bool MCVRedeploys = false;                   // +0x14B8
-	bool SuperWeaponsAllowed = false;            // +0x14B9
-	bool BuildOffAlly = false;                   // +0x14BA
-	bool AllyChangeAllowed = false;              // +0x14BB
+	bool MCVRedeploys = true;                    // +0x14B8
+	bool SuperWeaponsAllowed = true;             // +0x14B9
+	bool BuildOffAlly = true;                    // +0x14BA
+	bool AllyChangeAllowed = true;               // +0x14BB
 
 	// [General] (0x66D530) CloseEnough: how near (leptons) a foot must be
 	// to its destination for its path to count as done. (The
 	// constructor stores 0x280.)
-	int CloseEnough = 0;                         // +0x1718
+	int CloseEnough = 640;                       // +0x1718
 
 	// [CombatDamage] (0x66BBB0) BallisticScatter: the most leptons an
 	// inaccurate ballistic shot lands off its target. (The constructor
 	// stores 0x100.)
-	int BallisticScatter = 0;                    // +0x1734
+	int BallisticScatter = 256;                  // +0x1734
 
 	// [General] (0x672AE0) PathDelay (minutes): how long a foot waits before
 	// it looks for a path again.
-	double PathDelay = 0.0;                      // +0x1760
+	double PathDelay = 0.016;                    // +0x1760
 
 	// [General] (0x66D530): the lightning storm's bolts. LightningDamage
 	// per bolt; one bolt every LightningHitDelay frames at the centre and
@@ -863,11 +871,11 @@ public:
 	int LightningScatterDelay = 10;              // +0x17A4
 	int LightningCellSpread = 10;                // +0x17A8
 	int LightningSeparation = 3;                 // +0x17AC
-	bool LightningPrintText = false;             // +0x17B0
+	bool LightningPrintText = true;              // +0x17B0
 
 	// [General] (0x672AE0) Paranoid: computer houses ally against the
 	// human players (HouseClass::AllyAIHouses).
-	bool Paranoid = false;                       // +0x17E0
+	bool Paranoid = true;                        // +0x17E0
 
 	// [CombatDamage] (0x66BBB0): a human player's units fire back when hit
 	// (PlayerReturnFire) and step aside from danger (PlayerScatter).
@@ -888,18 +896,18 @@ public:
 	// [General] (0x66D530) GuardAreaTargetingDelay: the frames a unit
 	// guarding an area waits after its last shot before it looks for a
 	// target again. (The constructor stores 36.)
-	int GuardAreaTargetingDelay = 0;             // +0xE04
+	int GuardAreaTargetingDelay = 36;            // +0xE04
 	// [General] (0x66D530) NormalTargetingDelay: the frames any other
 	// object waits between looks for a target (TechnoClass's slot 231).
 	// (The constructor stores 27.)
-	int NormalTargetingDelay = 0;                // +0xE08
+	int NormalTargetingDelay = 27;               // +0xE08
 	// [General] (0x66D530) InfantryBlinkDisguiseTime: the frames a disguised
 	// infantry shows through after giving itself away.
 	int InfantryBlinkDisguiseTime = 0;           // +0x1014
 	// [AI] (0x672AE0) PatrolScan: the share of the patrol's range a team
 	// scans for threats (TeamClass's GreatestThreat). (The constructor
 	// stores 0.016.)
-	double PatrolScan = 0.0;                     // +0x1150
+	double PatrolScan = 0.016;                   // +0x1150
 	// [General] (0x66D530) MinimumAIDefensiveTeams: one entry per difficulty
 	// (TypeList<int>, 0x1C bytes; Items +0x1394); fewer base-defense teams
 	// than this make the AI trigger code favour defense when
@@ -907,53 +915,53 @@ public:
 	DynamicVectorClass<int> MinimumAIDefensiveTeams; // +0x1390
 	// [General] (0x66D530) SuspendDelay (minutes): how long a team that let
 	// its members go stays suspended. (The constructor stores 2.0.)
-	double SuspendDelay = 0.0;                   // +0x14E8
+	double SuspendDelay = 2.0;                   // +0x14E8
 	// [AI] ComputerBaseDefenseResponse (YRpp's name): how many times an
 	// attacker's threat an AI base under attack sends against it
 	// (TechnoClass::BaseIsAttacked, 0x708080).
-	int ComputerBaseDefenseResponse = 0;         // +0xB18
+	int ComputerBaseDefenseResponse = 3;         // +0xB18
 	// [Radar] RadarCombatFlashTime (YRpp's name): the frames a damaged
 	// object flashes on the radar (TechnoClass::ReceiveDamage).
-	int RadarCombatFlashTime = 0;                // +0x8C
+	int RadarCombatFlashTime = 21;               // +0x8C
 	// [General] VeteranArmor (YRpp's name): what the damage to a veteran
 	// or elite with the STRONGER ability is divided by.
-	double VeteranArmor = 0.0;                   // +0x688
+	double VeteranArmor = 1.0;                   // +0x688
 	// [General] VeteranCombat (YRpp's name): what the damage of a veteran
 	// or elite with the FIREPOWER ability is multiplied by
 	// (TechnoClass::EstimateDamage).
-	double VeteranCombat = 0.0;                  // +0x670
+	double VeteranCombat = 1.0;                  // +0x670
 	// [General] VeteranROF (YRpp's name): what the frames between salvos
 	// of a veteran or elite with the ROF ability are multiplied by
 	// (TechnoClass::GetROF).
-	double VeteranROF = 0.0;                     // +0x690
+	double VeteranROF = 1.0;                     // +0x690
 	// [CombatDamage] the occupied-building, bunker and open-topped
 	// multipliers (YRpp's names; floats): TechnoClass::Fire multiplies a
 	// shot's damage by the Damage ones, TechnoClass::GetROF divides the
 	// frames between salvos by the ROF ones.
-	float OccupyDamageMultiplier = 0.0f;         // +0xF40
-	float OccupyROFMultiplier = 0.0f;            // +0xF44
-	float BunkerDamageMultiplier = 0.0f;         // +0xF4C
-	float BunkerROFMultiplier = 0.0f;            // +0xF50
-	float OpenToppedDamageMultiplier = 0.0f;     // +0xF58
+	float OccupyDamageMultiplier = 1.0f;         // +0xF40
+	float OccupyROFMultiplier = 1.0f;            // +0xF44
+	float BunkerDamageMultiplier = 1.0f;         // +0xF4C
+	float BunkerROFMultiplier = 1.0f;            // +0xF50
+	float OpenToppedDamageMultiplier = 1.0f;     // +0xF58
 	// [CombatDamage] RailgunDamageRadius (YRpp's name): how far from the
 	// line of a railgun shot objects are hit (TechnoClass::FireRailgun).
-	int RailgunDamageRadius = 0;                 // +0x494
+	int RailgunDamageRadius = 128;               // +0x494
 	// [General] PrismType (YRpp's name): the prism tower; TechnoClass::Fire
 	// lets a prism tower start a prism salvo.
 	BuildingTypeClass * PrismType = nullptr;     // +0x498
 	// [AI] BaseDefenseDelay (minutes, YRpp's name): how long an attacker
 	// that drew an AI base's defenders is left alone afterwards
 	// (BaseIsAttacked).
-	double BaseDefenseDelay = 0.0;               // +0x14D8
+	double BaseDefenseDelay = 0.25;              // +0x14D8
 	// [AI] SuspendPriority (YRpp's name): teams of a lower priority let
 	// their members go when the base is attacked (BaseIsAttacked, through
 	// TeamClass::SuspendTeams).
-	int SuspendPriority = 0;                     // +0x14E0
+	int SuspendPriority = 20;                    // +0x14E0
 	// [General] (0x66D530) HarvesterLoadRate: the frames a harvester takes
 	// for one load step (the constructor's value).
 	int HarvesterLoadRate = 2;                   // +0x1520
 	// [General] (0x66D530) UseMinDefenseRule. (The constructor stores 1.)
-	bool UseMinDefenseRule = false;              // +0x17F3
+	bool UseMinDefenseRule = true;               // +0x17F3
 
 	// Fields owed by wave 12b, YRpp's names at the offsets the readers store
 	// them at. Where a `requires` guard read the field before, the default
@@ -994,7 +1002,7 @@ public:
 	// [General] (0x66D530) AISuperDefenseDistance, read by
 	// INIClass::ReadLeptons (0x474620): an int of leptons in the executable
 	// (YRpp declares a float). The constructor stores 10.
-	int AISuperDefenseDistance = 0;              // +0xEE4
+	int AISuperDefenseDistance = 10;             // +0xEE4
 	// [General] (0x66D530) AISlaveMinerNumber and AIExtraRefineries: per
 	// difficulty, the refineries a computer house adds to its plan, one less
 	// than the first for a country without harvesters (TypeList<int>; Items
@@ -1082,8 +1090,259 @@ public:
 	// [General] GuardModeStray (leptons): how far a guarding foot strays.
 	// The constructor does not store it.
 	int GuardModeStray = 0;                      // +0x1724
-	// [General] BlockagePathDelay (+0x1768, frames, the int after
-	// PathDelay) is left undeclared for now: the constructor stores 60,
-	// while the guards that read it (foot/footslots.cpp, the walk, mech
-	// and hover locomotors) and w13l_footdestination_test assume 0.
+	// [General] BlockagePathDelay (frames, the int after PathDelay): how
+	// long a foot whose path is blocked waits before it looks again
+	// (FootClass::SetDestination, the walk, mech and hover locomotors).
+	int BlockagePathDelay = 60;                  // +0x1768
+	// [AudioVisual] BombTickingSound / BombAttachSound: an Ivan bomb's
+	// ticking and the sound of its planting (indexes into VocClass::Array,
+	// -1 none; the bomb code reads them).
+	int BombTickingSound = -1;                   // +0x20C
+	int BombAttachSound = -1;                    // +0x210
+
+	// The rest of the layout (wave 14a): every field of YRpp's RulesClass.h
+	// no converted code names yet, in offset order, with YRpp's names and
+	// the constructor 0x665650's stores as defaults (0 where it stores
+	// nothing). The crate powerups are YRpp's Powerup values (powerups.h
+	// order).
+	int DetailMinFrameRateNormal = 15;                  // +0x0
+	int DetailMinFrameRateMovie = 20;                   // +0x4
+	int DetailBufferZoneWidth = 5;                      // +0x8
+	double TiberiumHeal = 0.016666666666666666;         // +0x28
+	int SelfHealInfantryFrames = 1000;                  // +0x30
+	int SelfHealUnitFrames = 1000;                      // +0x38
+	bool FreeMCV = false;                               // +0x40
+	bool BerzerkAllowed = false;                        // +0x41
+	int WaypointAnimationSpeed = 12;                    // +0x50
+	int VeinholeMonsterStrength = 10000;                // +0xD8
+	int VeinDamage = 2;                                 // +0xEC
+	int GUIMainButtonSound = -1;                        // +0x188
+	int GUIBuildSound = -1;                             // +0x18C
+	int GUITabSound = -1;                               // +0x190
+	int GUIOpenSound = -1;                              // +0x194
+	int GUICloseSound = -1;                             // +0x198
+	int GUIMoveOutSound = -1;                           // +0x19C
+	int GUIMoveInSound = -1;                            // +0x1A0
+	int GUIComboOpenSound = -1;                         // +0x1A4
+	int GUIComboCloseSound = -1;                        // +0x1A8
+	int GUICheckboxSound = -1;                          // +0x1AC
+	int ScoreAnimSound = -1;                            // +0x1B0
+	int IFVTransformSound = -1;                         // +0x1B4
+	int PsychicSensorDetectSound = -1;                  // +0x1B8
+	int BuildingGarrisonedSound = -1;                   // +0x1BC
+	int BuildingAbandonedSound = -1;                    // +0x1C0
+	int PlaceBeaconSound = -1;                          // +0x1CC
+	int DefaultChronoSound = -1;                        // +0x1D0
+	int StartPlanningModeSound = -1;                    // +0x1D4
+	int AddPlanningModeCommandSound = -1;               // +0x1D8
+	int ExecutePlanSound = -1;                          // +0x1DC
+	int EndPlanningModeSound = -1;                      // +0x1E0
+	int CrateMoneySound = -1;                           // +0x1E4
+	int CrateRevealSound = -1;                          // +0x1E8
+	int CrateFireSound = -1;                            // +0x1EC
+	int CrateArmourSound = -1;                          // +0x1F0
+	int CrateSpeedSound = -1;                           // +0x1F4
+	int CrateUnitSound = -1;                            // +0x1F8
+	int CratePromoteSound = -1;                         // +0x1FC
+	int SinkingSound = -1;                              // +0x208
+	int YuriMindControlSound = 0;                       // +0x214  not stored by the constructor
+	int SpySatActivationSound = -1;                     // +0x220
+	int SpySatDeactivationSound = -1;                   // +0x224
+	int UpgradeVeteranSound = -1;                       // +0x228
+	int UpgradeEliteSound = -1;                         // +0x22C
+	int VoiceIFVRepair = -1;                            // +0x230
+	int SlaveMinerDeploySound = -1;                     // +0x238
+	int SlaveMinerUndeploySound = -1;                   // +0x23C
+	int RepairBridgeSound = -1;                         // +0x248
+	int PsychicDominatorActivateSound = -1;             // +0x24C
+	int GeneticMutatorActivateSound = -1;               // +0x250
+	int PsychicRevealActivateSound = -1;                // +0x254
+	int AirstrikeAbortSound = -1;                       // +0x25C
+	int AirstrikeAttackVoice = -1;                      // +0x260
+	int EnterGrinderSound = -1;                         // +0x268
+	int LeaveGrinderSound = -1;                         // +0x26C
+	int EnterBioReactorSound = -1;                      // +0x270
+	int LeaveBioReactorSound = -1;                      // +0x274
+	int ActivateSound = -1;                             // +0x278
+	int DeactivateSound = -1;                           // +0x27C
+	int DiskLaserChargeUp = -1;                         // +0x28C
+	int DrainMoneyFrameDelay = 100;                     // +0x314
+	int DrainMoneyAmount = 0;                           // +0x318
+	int IonCannonDamage = 700;                          // +0x490
+	int PrismSupportModifier = 100;                     // +0x49C
+	int PrismSupportMax = 8;                            // +0x4A0
+	int PrismSupportHeight = 300;                       // +0x4AC
+	double ConditionRedSparkingProbability = 0.02;      // +0x558
+	double ConditionYellowSparkingProbability = 0.01;   // +0x560
+	int TiberiumStrength = 10;                          // +0x56C
+	int MaximumCheerRate = 1;                           // +0x580
+	double TreeFlammability = 0.1;                      // +0x588
+	double MissileSpeedVar = 0.25;                      // +0x590
+	double MissileROTVar = 0.25;                        // +0x598
+	int MissileSafetyAltitude = 500;                    // +0x5A0
+	double ScrollMultiplier = 1.0;                      // +0x5B8
+	double CrewEscape = 0.5;                            // +0x5C0
+	double PlacementDelay = 0.05;                       // +0x5F8
+	int BridgeVoxelMax = 3;                             // +0x624
+	double ShipSinkingWeight = 3.0;                     // +0x630
+	double IceCrackingWeight = 2.0;                     // +0x638
+	double IceBreakingWeight = 4.0;                     // +0x640
+	int GameClosed = -1;                                // +0x6A8
+	int SystemError = -1;                               // +0x6B0
+	int OptionsChanged = -1;                            // +0x6B4
+	int GameForming = -1;                               // +0x6B8
+	int PlayerLeft = -1;                                // +0x6BC
+	int PlayerJoined = -1;                              // +0x6C0
+	int MessageCharTyped = -1;                          // +0x6C4
+	int BuildingSlam = -1;                              // +0x6EC
+	int RadarOn = -1;                                   // +0x6F0
+	int RadarOff = -1;                                  // +0x6F4
+	int MovieOn = -1;                                   // +0x6F8
+	int MovieOff = -1;                                  // +0x6FC
+	int TeslaCharge = -1;                               // +0x704
+	int TeslaZap = -1;                                  // +0x708
+	int GenericBeep = -1;                               // +0x710
+	int HealCrateSound = -1;                            // +0x718
+	int StopSound = -1;                                 // +0x720
+	int GuardSound = -1;                                // +0x724
+	int ScatterSound = -1;                              // +0x728
+	int DeploySound = -1;                               // +0x72C
+	int ShellButtonSlideSound = -1;                     // +0x750
+	double TrackedUphill = 1.0;                         // +0x768
+	double TrackedDownhill = 1.0;                       // +0x770
+	double WheeledUphill = 1.0;                         // +0x778
+	double WheeledDownhill = 1.0;                       // +0x780
+	double SpotlightSpeed = 0.05;                       // +0x790
+	double SpotlightAcceleration = 0.005;               // +0x798
+	double SpotlightAngle = 20.0;                       // +0x7A0
+	int SpotlightRadius = 175;                          // +0x7A8
+	int CameraRange = 2304;                             // +0x7B0
+	int ParachuteMaxFallRate = -3;                      // +0x7B8
+	int NoParachuteMaxFallRate = -100;                  // +0x7BC
+	int BuildingDrop = -1;                              // +0x7C0
+	double GDIWallDefense = 6.0;                        // +0xAF8
+	double GDIWallDefenseCoefficient = 3.0;             // +0xB00
+	double NodBaseDefenseCoefficient = 1.0;             // +0xB08
+	double GDIBaseDefenseCoefficient = 1.0;             // +0xB10
+	int MaximumBaseDefenseValue = 60;                   // +0xB1C
+	int EliteFlashTimer = 100;                          // +0xBE8
+	int ChronoReinfDelay = 60;                          // +0xBF0
+	int SecretSum = 0;                                  // +0xD54
+	int SpyPowerBlackout = 0;                           // +0xD64
+	float SpyMoneyStealPercent = 0.5f;                  // +0xD68
+	int HarvesterTooFarDistance = 5;                    // +0xD78
+	int ChronoHarvTooFarDistance = 50;                  // +0xD7C
+	int AIRestrictReplaceTime = 500;                    // +0xDF0
+	int ApproachTargetResetMultiplier = 1;              // +0xDF8
+	int CampaignMoneyDeltaEasy = 5000;                  // +0xDFC
+	int CampaignMoneyDeltaHard = -5000;                 // +0xE00
+	int AINavalYardAdjacency = 20;                      // +0xE0C
+	int MaximumBuildingPlacementFailures = 5;           // +0xE48
+	int AISuperDefenseFrames = 25;                      // +0xEE0
+	float PurifierBonus = 0.25f;                        // +0xF3C
+	float FallingDamageMultiplier = 1.0f;               // +0xF64
+	bool CurrentStrengthDamage = true;                  // +0xF68
+	SHPStruct * BOMBCURS_SHP = nullptr;                 // +0xFE0
+	SHPStruct * CHRONOSK_SHP = nullptr;                 // +0xFE4
+	int PsychicRevealRadius = 3;                        // +0xFEC
+	double MyEffectivenessCoefficientDefault = 0.0;     // +0x1040
+	double TargetEffectivenessCoefficientDefault = 0.0; // +0x1048
+	double TargetSpecialThreatCoefficientDefault = 0.0; // +0x1050
+	double TargetStrengthCoefficientDefault = 0.0;      // +0x1058
+	double TargetDistanceCoefficientDefault = 0.0;      // +0x1060
+	double TurboBoost = 1.5;                            // +0x1098
+	double AttackInterval = 3.0;                        // +0x10A0
+	double AttackDelay = 5.0;                           // +0x10A8
+	double PowerEmergency = 0.75;                       // +0x10B0
+	double AirstripRatio = 0.12;                        // +0x10B8
+	int AirstripLimit = 5;                              // +0x10C0
+	double HelipadRatio = 0.12;                         // +0x10C8
+	int HelipadLimit = 5;                               // +0x10D0
+	double TeslaRatio = 0.16;                           // +0x10D8
+	int TeslaLimit = 10;                                // +0x10E0
+	double AARatio = 0.14;                              // +0x10E8
+	int AALimit = 10;                                   // +0x10F0
+	double DefenseRatio = 0.5;                          // +0x10F8
+	int DefenseLimit = 40;                              // +0x1100
+	double WarRatio = 0.1;                              // +0x1108
+	int WarLimit = 2;                                   // +0x1110
+	double BarracksRatio = 0.16;                        // +0x1118
+	int BarracksLimit = 2;                              // +0x1120
+	int RefineryLimit = 4;                              // +0x1124
+	double RefineryRatio = 0.16;                        // +0x1128
+	int BaseSizeAdd = 3;                                // +0x1130
+	int PowerSurplus = 50;                              // +0x1134
+	int InfantryReserve = 2000;                         // +0x1138
+	int InfantryBaseMult = 2;                           // +0x113C
+	int SoloCrateMoney = 2000;                          // +0x1140
+	int TreeStrength = 25;                              // +0x1144
+	double AIUseTurbineUpgradeProbability = 1.0;        // +0x13E8
+	double BaseBias = 1.0;                              // +0x1420
+	double ExpSpread = 0.5;                             // +0x1428
+	int SilverCrate = 2;                                // +0x1464  (a Powerup)
+	int WoodCrate = 0;                                  // +0x1468  (a Powerup)
+	int WaterCrate = 0;                                 // +0x146C  (a Powerup)
+	int CrateMinimum = 1;                               // +0x1470
+	int CrateMaximum = 255;                             // +0x1474
+	double SurvivorRate = 0.5;                          // +0x14F0
+	double ReloadRate = 0.05;                           // +0x1508
+	double AutocreateTime = 5.0;                        // +0x1510
+	double HarvesterDumpRate = 0.016;                   // +0x1528
+	int AtomDamage = 1000;                              // +0x1530
+	double GrowthRate = 2.0;                            // +0x1638
+	double ShroudRate = 4.0;                            // +0x1640
+	double FogRate = 0.05;                              // +0x1648
+	double IceGrowthRate = 1.0;                         // +0x1650
+	double VeinGrowthRate = 1.0;                        // +0x1658
+	int IceSolidifyFrameTime = 500;                     // +0x1660
+	double TimerWarning = 2.0;                          // +0x1680
+	int TiberiumTransmogrify = 0;                       // +0x1688  not stored by the constructor
+	double unknown_double_1690 = 14.0;                  // +0x1690
+	double unknown_double_1698 = 5.0;                   // +0x1698
+	double unknown_double_16A0 = 10.0;                  // +0x16A0
+	double SpeakDelay = 2.0;                            // +0x16A8
+	double DamageDelay = 1.0;                           // +0x16B0
+	int Incoming = 0;                                   // +0x16C0
+	int MinDamage = 1;                                  // +0x16C4
+	double URepairRate = 0.016;                         // +0x16E8
+	double IRepairRate = 0.016;                         // +0x16F0
+	double IdleActionFrequency = 0.083;                 // +0x1710
+	int CrateRadius = 640;                              // +0x172C
+	int HomingScatter = 512;                            // +0x1730
+	double C4Delay = 0.03;                              // +0x1750
+	int CreditReserve = 1000;                           // +0x1758
+	double MovieTime = 0.25;                            // +0x1770
+	int TiberiumShortScan = 1536;                       // +0x1778
+	int TiberiumLongScan = 8192;                        // +0x177C
+	int SlaveMinerSlaveScan = 4096;                     // +0x1784
+	int SlaveMinerLongScan = 20480;                     // +0x1788
+	int SlaveMinerScanCorrection = 768;                 // +0x178C
+	int ForceShieldRadius = 10;                         // +0x17B8
+	int ForceShieldDuration = 400;                      // +0x17BC
+	int ForceShieldBlackoutDuration = 800;              // +0x17C0
+	int ForceShieldPlayFadeSoundTime = 50;              // +0x17C4
+	bool MutateExplosion = false;                       // +0x17C8
+	float ExtraUnitLight = 0.0f;                        // +0x17D4
+	float ExtraInfantryLight = 0.0f;                    // +0x17D8
+	float ExtraAircraftLight = 0.0f;                    // +0x17DC
+	bool CurleyShuffle = false;                         // +0x17E1
+	bool BlendedFog = true;                             // +0x17E2
+	bool CompEasyBonus = true;                          // +0x17E3
+	bool FineDiffControl = false;                       // +0x17E4
+	bool TiberiumExplosive = false;                     // +0x17E5
+	bool EnemyHealth = true;                            // +0x17E6
+	bool NamedCivilians = false;                        // +0x17EA
+	bool AllowShroudedSubteranneanMoves = false;        // +0x17EF
+	bool ShroudGrow = false;                            // +0x17F0
+	bool NodAIBuildsWalls = true;                       // +0x17F1
+	bool AIBuildsWalls = true;                          // +0x17F2
+	float EngineerCaptureLevel = 1.0f;                  // +0x17F8
+	float EngineerCaptureLevel_ = 0.0f;                 // +0x17FC
+	int RadApplicationDelay = 0;                        // +0x1808
+	double RadLevelFactor = 0.0;                        // +0x1818
+	ColorStruct LocalRadarColor{255, 255, 255};         // +0x1860
+	int OreTwinkleChance = 50;                          // +0x186C
+	int IronCurtainColor = 0;                           // +0x18A8
+	int BerserkColor = 0;                               // +0x18AC
+	float DirectRockingCoefficient = 1.0f;              // +0x18B4
 };

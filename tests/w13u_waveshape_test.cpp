@@ -8,8 +8,7 @@
 // waves along the X axis (no turn); for the turned ones the corners are
 // checked against the plain geometry within two leptons (the tables of
 // Math::acos, sin and cos and the float matrix make the last lepton
-// theirs). CellStruct's operator!= (0x5AC370) is a pending seam answered
-// here.
+// theirs).
 // VERIFIES 0x761640
 // VERIFIES 0x762070
 // VERIFIES 0x762AF0
@@ -210,15 +209,9 @@ void Reset(TestWave & wave)
 	steps.clear();
 }
 
-int cellAsks = 0;
-
 void TestUpdate()
 {
 	world->Reset();
-	Pending::Handler differ(0x5AC370, [](CellStruct const * self, CellStruct const * other) {
-		++cellAsks;
-		return self->X != other->X || self->Y != other->Y;
-	});
 	Shooter owner;
 	Place(owner, Centre(2, 2));
 	owner.Flh = CoordStruct{600, 600, 100};
@@ -403,11 +396,6 @@ void TestUpdate()
 void TestFindCells()
 {
 	world->Reset();
-	int asked = 0;
-	Pending::Handler differ(0x5AC370, [&asked](CellStruct const * self, CellStruct const * other) {
-		++asked;
-		return self->X != other->X || self->Y != other->Y;
-	});
 	TestWave wave;
 	Reset(wave);
 
@@ -421,7 +409,7 @@ void TestFindCells()
 	wave.FindCells();
 	Check("traveling: cells 3 to 6", wave.Cells.Count == 4 && wave.Cells.Items[0] == &world->At(3, 2)
 		&& wave.Cells.Items[1] == &world->At(4, 2) && wave.Cells.Items[2] == &world->At(5, 2)
-		&& wave.Cells.Items[3] == &world->At(6, 2) && asked == 0);
+		&& wave.Cells.Items[3] == &world->At(6, 2));
 	// Up to 0.3 (and half a step): 0.05 ... 0.3: 670 ... 940: cell 3 only.
 	wave.MatrixScale1 = 0.3;
 	wave.FindCells();
@@ -454,30 +442,26 @@ void TestFindCells()
 		&& wave.Cells.Items[1] == &world->At(5, 4) && wave.Cells.Items[2] == &world->At(6, 2)
 		&& wave.Cells.Items[3] == &world->At(6, 4) && wave.Cells.Items[4] == &world->At(7, 2)
 		&& wave.Cells.Items[5] == &world->At(7, 4));
-	Check("stopped: the middle asks operator!= each step", asked == 11);
 
 	// Side 1 on the middle line: its cells join first; the middle's
 	// entries are the same cells and are not added again (AddCell).
-	asked = 0;
 	CoordStruct const side1Start = wave.WaveStartSide1Coord;
 	CoordStruct const side1End = wave.WaveEndSide1Coord;
 	wave.WaveStartSide1Coord = wave.LimboCoords;
 	wave.WaveEndSide1Coord = wave.Pos0;
 	wave.FindCells();
 	Check("stopped, side 1 on the middle: no repeats", wave.Cells.Count == 3 && wave.Cells.Items[0] == &world->At(5, 4)
-		&& wave.Cells.Items[1] == &world->At(6, 4) && wave.Cells.Items[2] == &world->At(7, 4) && asked == 11);
+		&& wave.Cells.Items[1] == &world->At(6, 4) && wave.Cells.Items[2] == &world->At(7, 4));
 	wave.WaveStartSide1Coord = side1Start;
 	wave.WaveEndSide1Coord = side1End;
 
 	// FacingIndex 4: side 2 instead, through operator!= too.
-	asked = 0;
 	wave.FacingIndex = 4;
 	wave.FindCells();
 	Check("stopped, side 2: entries in order", wave.Cells.Count == 6 && wave.Cells.Items[0] == &world->At(5, 4)
 		&& wave.Cells.Items[1] == &world->At(5, 6) && wave.Cells.Items[2] == &world->At(6, 4)
 		&& wave.Cells.Items[3] == &world->At(6, 6) && wave.Cells.Items[4] == &world->At(7, 4)
 		&& wave.Cells.Items[5] == &world->At(7, 6));
-	Check("stopped, side 2: two asks a step", asked == 22);
 
 	// A tail beyond the head and half a step: nothing walked.
 	wave.MatrixScale2 = 1.03;

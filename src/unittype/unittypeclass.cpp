@@ -105,6 +105,21 @@ CoordStruct * UnitTypeClass::vt_entry_6C(CoordStruct * dest, CoordStruct * sourc
 	return dest;
 }
 
+// gamemd 0x748190 UnitTypeClass::~UnitTypeClass() (deleting)
+UnitTypeClass::~UnitTypeClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// Array's search (its slot 4) and DynamicVectorClass::RemoveItem
+	// inlined (0xA83CE0).
+	UnitTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// TechnoTypeClass::~TechnoTypeClass (0x711AE0) follows; the block is
+	// freed when bit 0 of the argument is set.
+}
+
 #include "runtime/gamenew.h"
 
 // gamemd 0x7480D0 UnitTypeClass::FindOrAllocate(char const *)

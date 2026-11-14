@@ -129,7 +129,7 @@ public:
 	// 1 for a FacingIndex below 4, otherwise side 2, through LerpCoords
 	// with the scale as a float), each from the cell of its end; the
 	// middle and side 2 compare cells through CellStruct's operator!=
-	// (0x5AC370, a seam) and join through AddCell. Named by behavior.
+	// (0x5AC370) and join through AddCell. Named by behavior.
 	void FindCells();
 
 	// Slot 8 (+0x20), the deleting destructor with the body inline: the

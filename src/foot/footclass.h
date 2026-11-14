@@ -430,8 +430,8 @@ public:
 	// Slot 241 (+0x3C4), also Aircraft's entry: TechnoClass's search, but
 	// a foot whose scan is limited (IsScanLimited) asks for ground threats
 	// (bit 0) instead of air ones (bit 1), and loses the limit when nothing
-	// was found. MERGE: UnitClass's own entry (0x743190) is not converted;
-	// a unit takes this one until it is.
+	// was found. (UnitClass's own entry is 0x743190; InfantryClass's
+	// 0x51E140 calls this one.)
 	AbstractClass * GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy) override;
 
 	// Slots 207 and 208 (+0x33C, +0x340). Also Unit, Infantry and
@@ -614,7 +614,7 @@ public:
 	// locomotor has stopped and that has nothing queued enters idle mode
 	// (slot 289 with false, true) and answers 1; otherwise Rate x 900 plus
 	// 0 to 2. Deliberate change: no locomotor counts as stopped (the
-	// original raises a COM error). (MERGE: UnitClass's own is 0x740A90,
+	// original raises a COM error). (UnitClass's own is 0x740A90,
 	// AircraftClass's 0x4166C0.)
 	int Mission_Move() override;
 
@@ -644,8 +644,8 @@ public:
 	// A computer player's soldier that plants C4 queues Sabotage against a
 	// building target. The answer: the rearm frames left while rearming,
 	// 0 for a DistributedFire type with current targets, else Rate x 900
-	// plus 0 to 2. (Infantry and aircraft use this body; MERGE: UnitClass's
-	// own is 0x740810.)
+	// plus 0 to 2. (Infantry and aircraft use this body; UnitClass's own
+	// is 0x740810.)
 	int Mission_Guard() override;
 
 	// Slot 150 (+0x258), MissionClass::Mission_Rescue: in step 0 a foot
@@ -760,6 +760,22 @@ public:
 	// Slot 107 (+0x1AC): what the locomotor says of entering `destination`
 	// (its Can_Enter_Cell), but only when `alt` is set; 0 otherwise.
 	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override;
+	// Slot 108 (+0x1B0), every foot class's entry (`this` is not read):
+	// the level step from `source` (null: the cell behind `destination`
+	// against `facing`, AdjacentCell[(facing - 4) & 7], looked up even for
+	// facing -1) onto `destination`. With facing -1 only a `level` of -1 is
+	// filled in, with the destination's Level + 4 when it is a bridge head,
+	// and the answer is 0. Otherwise, with both cells: a `level` of -1 is
+	// filled in from a bridge-head source (its Level + 4), which answers 7
+	// unless the destination has flag 0x200. Then the step (the source's
+	// Level for a bridge-head source, else `level`, less the destination's
+	// Level): 0 is free unless `level` is known and not the destination's
+	// Level (a bridge-head destination with 0x200 and a bridge-head source
+	// pass anyway); 1 needs a slope on the lower cell; 4 up (the source
+	// four below) needs `level` at the destination's Level and a
+	// bridge-head source; 4 down needs a bridge-head destination with
+	// 0x200 and sets `flag`; any other step answers 7.
+	int vt_entry_1B0(CellClass * destination, FacingType facing, int * level, bool * flag, CellClass * source) const override;
 	// Slot 164 (+0x290): in a team.
 	// gamemd 0x41C050 FootClass::BelongsToATeam() const
 	bool BelongsToATeam() const { return Team != nullptr; }

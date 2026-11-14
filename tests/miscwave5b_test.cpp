@@ -9,6 +9,7 @@
 // disassembly feeds them; the passenger sizes are worked out by hand
 // (1.5 + 1.5 is 2: the sum is truncated after every passenger).
 #include "fakes.h"
+#include "rules/rulesclass.h"
 
 #include "alphashape/alphashapeclass.h"
 #include "bomb/bombclass.h"
@@ -26,6 +27,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -42,7 +44,7 @@ void Check(char const * what, bool ok)
 int BulletsDestroyed = 0;
 
 // A bullet that says when it is destroyed.
-class Counted : public FakeBullet
+class Counted : public TypedFakeBullet
 {
 public:
 	~Counted() override { ++BulletsDestroyed; }
@@ -52,6 +54,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	// ComputeCRC: AlphaShape, DiskLaser, CaptureManager, Bomb
 	{
 		BuildingTypeClass shapeType;
@@ -114,7 +117,12 @@ int main()
 		FakeObject target;
 		target.UniqueID = 33;
 
+		// The bomb constructor (0x4385D0) reads the rules' BombTickingSound.
+		static RulesClass bombRules;
+		RulesClass * const savedRules = RulesClass::Instance;
+		RulesClass::Instance = &bombRules;
 		BombClass bomb;
+		RulesClass::Instance = savedRules;
 		bomb.UniqueID = 3;
 		bomb.Harmless = true;
 		CRCEngine expectedBare;

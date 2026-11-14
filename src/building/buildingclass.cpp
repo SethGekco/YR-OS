@@ -1,6 +1,7 @@
 #include "building/buildingclass.h"
 
 #include "anim/animclass.h"
+#include "audio/vocclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -382,6 +383,45 @@ long BuildingClass::GetClassID(ClassID * id) const
 int BuildingClass::Mission_AreaGuard()
 {
 	return Mission_Guard(); // through the vtable (slot 135)
+}
+
+// gamemd 0x449A50 BuildingClass::Mission_Construction()
+int BuildingClass::Mission_Construction()
+{
+	if (MissionStatus == 0) { // +0xBC
+		BeginMode(0); // 0x447780
+		SendToFirstLink(RadioCommand::RequestBeginProduction); // slot 157
+		int sound = Type->BuildupSound; // +0x520; +0xE6C
+		if (sound == -1) {
+			sound = RulesClass::Instance->Construction; // +0x6C8
+		}
+		if (sound != -1) {
+			CoordStruct const where = Location; // +0x9C, copied
+			VocClass::PlayAt(sound, where, &Audio7); // 0x7509E0; +0x6A0
+		}
+		NeedsRedraw = true; // +0x80
+		MissionStatus = 1;
+	} else if (MissionStatus == 1) {
+		NeedsRedraw = true;
+		CoordStruct const where = Location;
+		VocClass::UpdateAt(where, &Audio7); // 0x750D40
+		if (IsReadyToCommence) { // +0x6DD
+			SendToFirstLink(RadioCommand::RequestEndProduction);
+			SendToFirstLink(RadioCommand::NotifyUnlink);
+			BeginMode(1);
+			Place(false); // slot 311
+			QueueMission(Mission::Guard, false); // slot 122
+			if (!Type->LaserFence) { // +0x16BF
+				// The byte becomes the high byte of the facing; the upper
+				// word of the stack temporary is not set (0 here).
+				DirStruct const facing{static_cast<unsigned short>((Type->field_ED8 & 0xFF) << 8), 0}; // +0xED8
+				PrimaryFacing.SetCurrent(facing); // 0x4C9300; +0x388
+			}
+			Type->ClearBuildUp(); // 0x465AF0
+			Audio7.EndLooping(); // 0x406060
+		}
+	}
+	return 1;
 }
 
 // gamemd 0x4525F0 BuildingClass::IsTraversable()

@@ -12,11 +12,25 @@ class WarheadTypeClass;
 // A weapon's rules ([Weapons] in rulesmd.ini): an AbstractTypeClass
 // followed by the weapon keys. Only the fields the converted methods read
 // are declared; names from YRpp's WeaponTypeClass.h. The INI constructor
-// is not converted yet (MERGE); the default constructor is the loading
-// path (see AbstractTypeClass()).
+// (0x771C70) is converted; the member initializers are the default
+// constructor's (the loading path, see AbstractTypeClass(), and the
+// tests'), not the INI constructor's.
 class WeaponTypeClass : public AbstractTypeClass
 {
 public:
+	WeaponTypeClass() = default;
+
+	// The INI constructor: AbstractTypeClass's part named `id`, every key
+	// at its default (one shot a salvo, DecloakToFire, RevealOnFire,
+	// FireWhileMoving, FireInTransport, a 10-frame laser), then the type
+	// joins Array.
+	explicit WeaponTypeClass(char const * id);
+
+	// The type named `name` (case ignored), made when there is none; null
+	// for "<none>" or "none" (either case) and a failed allocation. YRpp's
+	// FindOrAllocate.
+	static WeaponTypeClass * FindOrAllocate(char const * name);
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x7730D0 WeaponTypeClass::Size() const
 	int Size() const override { return 0x160; }
@@ -102,6 +116,9 @@ public:
 	bool NeverUse = false;                 // +0x136
 	bool RevealOnFire = false;             // +0x137  YRpp's name: the shot reveals the firer around itself
 	bool TerrainFire = false;              // +0x138  YRpp's name: the weapon can take a tree's or a rock's look (read at 0x772080)
+	bool SabotageCursor = false;           // +0x139  YRpp's name
+	bool MigAttackCursor = false;          // +0x13A  YRpp's name
+	bool DisguiseFireOnly = false;         // +0x13B  YRpp's name
 	int DisguiseFakeBlinkTime = 0;         // +0x13C  YRpp's name: frames a disguised firer shows through after a shot (read at 0x772080)
 	bool InfiniteMindControl = false;      // +0x140
 	bool FireWhileMoving = false;          // +0x141
@@ -114,6 +131,7 @@ public:
 	bool Charges = false;                  // +0x148
 	bool IsLaser = false;                  // +0x149
 	bool DiskLaser = false;                // +0x14A  YRpp's name: fires a floating disc's laser (DiskLaserClass::Fire)
+	bool IsLine = false;                   // +0x14B  YRpp's name
 	bool IsBigLaser = false;               // +0x14C
 	bool IsHouseColor = false;             // +0x14D  a laser in the owner's LaserColor
 	char LaserDuration = 0;                // +0x14E  frames a laser shows

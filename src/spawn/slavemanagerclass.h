@@ -1,9 +1,11 @@
 #pragma once
 
 #include "abstract/abstractclass.h"
+#include "core/basicstructures.h"
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 
+class CellClass;
 class InfantryClass;
 class InfantryTypeClass;
 class TechnoClass;
@@ -119,6 +121,19 @@ public:
 	// SlavesFreeSound plays at the first slave freed (the last in the
 	// list), outside scenario set-up.
 	void Killed(TechnoClass * killer, HouseClass * houseKiller);
+
+	// (?) The cell the slaves come home to, written through `result`,
+	// which is answered: for a building owner the cell on its east edge
+	// half way down its foundation (its cell plus width - 1 and height / 2,
+	// the bib left out), else the owner's cell. The owner is not checked
+	// for null on the second path. Named by behavior.
+	CellStruct * HomeCell(CellStruct * result) const;
+
+	// (?) Whether `cell` is home for `slave`: the map cell of the home
+	// (computed as HomeCell does), or, for a building owner, the cell north
+	// of HomeCell when the owner covers it; and `slave` is one of this
+	// manager's (the nodes searched from the last). Named by behavior.
+	bool IsHomeCell(InfantryClass * slave, CellClass * cell) const;
 
 	// Hands the manager, with its slaves, to `owner`: the old owner
 	// forgets it; a slave manager `owner` had of its own is told its

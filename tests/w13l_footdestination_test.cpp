@@ -87,7 +87,7 @@ struct Rig
 	{
 		return Foot.unknown_5A0 == nullptr && !Foot.IsWaitingBlockagePath
 			&& Foot.BlockagePathTimer.StartTime == Unsorted::CurrentFrame
-			&& Foot.BlockagePathTimer.TimeLeft == 0 // RulesClass +0x1768, 0 as the constructor leaves it
+			&& Foot.BlockagePathTimer.TimeLeft == 60 // RulesClass::BlockagePathDelay +0x1768, the constructor's 60
 			&& Foot.PathDelayTimer.StartTime == Unsorted::CurrentFrame && Foot.PathDelayTimer.TimeLeft == 0;
 	}
 	Loco Locomotor;

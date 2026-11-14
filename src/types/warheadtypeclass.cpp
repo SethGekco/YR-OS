@@ -4,8 +4,90 @@
 
 #include "runtime/crc.h"
 
-WarheadTypeClass ** WarheadTypeClass::ArrayItems = nullptr;
-int WarheadTypeClass::ArrayCount = 0;
+DynamicVectorClass<WarheadTypeClass *> WarheadTypeClass::Array; // 0x8874C0
+
+#include "object/pointerexpirednotification.h"
+
+// gamemd 0x75CEC0 WarheadTypeClass::WarheadTypeClass(char const *)
+// The stores in the executable's order; the three member lists are built
+// in place (AnimList through VectorClass's constructor 0x525680 with no
+// items, the debris lists inline, then emptied through their slot 3).
+WarheadTypeClass::WarheadTypeClass(char const * id)
+	: AbstractTypeClass(id) // 0x410800
+{
+	Deform = 0.0;            // +0x98
+	ProneDamage = 1.0;       // +0xF8
+	DeformTreshold = 0;      // +0x100
+	InfDeath = 0;            // +0x120
+	CellSpread = 0.0f;       // +0x124
+	CellInset = 0.0f;        // +0x128
+	PercentAtMax = 1.0f;     // +0x12C
+	CausesDelayKill = false; // +0x130
+	DelayKillFrames = 5;     // +0x134
+	DelayKillAtMax = 1.0f;   // +0x138
+	CombatLightSize = 0.0f;  // +0x13C
+	Particle = nullptr;      // +0x140
+	// The 24 flags from Wall (+0x144) to IsLocomotor (+0x15B).
+	Wall = false;
+	WallAbsoluteDestroyer = false;
+	PenetratesBunker = false;
+	Wood = false;
+	Tiberium = false;
+	unknown_bool_149 = false;
+	Sparky = false;
+	Sonic = false;
+	Fire = false;
+	Conventional = false;
+	Rocker = false;
+	DirectRocker = false;
+	Bright = false;
+	CLDisableRed = false;
+	CLDisableGreen = false;
+	CLDisableBlue = false;
+	EMEffect = false;
+	MindControl = false;
+	Poison = false;
+	IvanBomb = false;
+	ElectricAssault = false;
+	Parasite = false;
+	Temporal = false;
+	IsLocomotor = false;
+	// The four dwords 0x4A582747, 0x11D19839, 0xA00009B7, 0xD1AFDD24.
+	Locomotor = ClassID{0x4A582747, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}}; // +0x15C
+	Airstrike = false;       // +0x16C
+	Psychedelic = false;     // +0x16D
+	BombDisarm = false;      // +0x16E
+	Paralyzes = 0;           // +0x170
+	Culling = false;         // +0x174
+	MakesDisguise = false;   // +0x175
+	NukeMaker = false;       // +0x176
+	Radiation = false;       // +0x177
+	PsychicDamage = false;   // +0x178
+	AffectsAllies = true;    // +0x179
+	Bullets = false;         // +0x17A
+	Veinhole = false;        // +0x17B
+	ShakeXlo = 0;            // +0x17C
+	ShakeXhi = 0;            // +0x180
+	ShakeYlo = 0;            // +0x184
+	ShakeYhi = 0;            // +0x188
+	MaxDebris = 0;           // +0x1C4
+	MinDebris = 0;           // +0x1C8
+	Create_ID(); // 0x410230, through the interface at +0x04
+	DebrisTypes.Clear();     // +0x18C, slot 3
+	DebrisMaximums.Clear();  // +0x1A8, slot 3
+	// DynamicVectorClass::AddItem inlined twice (growth through slot 2):
+	// Array, then the invalid-type notification list (0xB0F670).
+	WarheadTypeClass * const self = this;
+	Array.AddItem(self);
+	AbstractClass * const listener = this;
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(listener);
+	// Verses[0] = 1.0, then an overlapping forward copy of 20 dwords from
+	// Verses[0] to Verses[1]: the 1.0 reaches all eleven.
+	Verses[0] = 1.0; // +0xA0
+	for (int i = 1; i < 11; ++i) {
+		Verses[i] = Verses[i - 1];
+	}
+}
 
 // gamemd 0x75DEC0 WarheadTypeClass::ComputeCRC(CRCEngine &) const
 void WarheadTypeClass::ComputeCRC(CRCEngine & crc) const
@@ -41,6 +123,25 @@ void WarheadTypeClass::ComputeCRC(CRCEngine & crc) const
 	crc(InfDeath);         // +0x120
 }
 
+#include "platform/stricmp.h"
+#include "runtime/gamenew.h"
+
+// gamemd 0x75E3B0 WarheadTypeClass::FindOrAllocate(char const *)
+WarheadTypeClass * WarheadTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0x8874C0
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // +0x24
+			return Array.Items[i];
+		}
+	}
+	return GameNew<WarheadTypeClass>(name); // 0x1D0 bytes; 0x75CEC0
+}
+
 // gamemd 0x75E080 WarheadTypeClass::GetClassID(ClassID *) const
 long WarheadTypeClass::GetClassID(ClassID * id) const
 {
@@ -52,32 +153,21 @@ long WarheadTypeClass::GetClassID(ClassID * id) const
 	return 0;
 }
 
-#include "object/pointerexpirednotification.h"
-
 // gamemd 0x75E510 WarheadTypeClass::~WarheadTypeClass() (deleting)
 WarheadTypeClass::~WarheadTypeClass()
 {
 	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
 	// Array's search (its slot 4, an equality scan from the first) and
-	// DynamicVectorClass::RemoveItem inlined; Array is known here by its
-	// items and count only (MERGE).
-	int index = -1;
-	for (int i = 0; i < ArrayCount; ++i) { // 0x8874D0
-		if (ArrayItems[i] == this) { // 0x8874C4
-			index = i;
-			break;
-		}
-	}
-	if (index != -1 && index < ArrayCount) {
-		--ArrayCount;
-		for (int i = index; i < ArrayCount; ++i) {
-			ArrayItems[i] = ArrayItems[i + 1];
-		}
+	// DynamicVectorClass::RemoveItem inlined (0x8874C0).
+	WarheadTypeClass * const self = this;
+	int index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
 	}
 	// The invalid-type notification list (0xB0F670) likewise.
 	DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidType.Array;
-	AbstractClass * const self = this;
-	index = listeners.FindItemIndex(self);
+	AbstractClass * const listener = this;
+	index = listeners.FindItemIndex(listener);
 	if (index != -1 && index < listeners.Count) {
 		listeners.RemoveItem(index);
 	}

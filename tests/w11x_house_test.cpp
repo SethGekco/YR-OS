@@ -36,6 +36,7 @@
 // MapClass::DamageBridgeAt, TechnoClass::SetTalkBubble,
 // SidebarClass::AddCameo) are seen by what they do.
 #include "w11x_world.h"
+#include "w14a_teamprobe.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -52,6 +53,7 @@
 #include "types/warheadtypeclass.h"
 #include "locomotion/teleportlocomotionclass.h"
 #include "platform/com.h"
+#include "radar/radareventclass.h"
 
 using namespace W11x;
 using W10a::LentArray;
@@ -309,31 +311,57 @@ void TestTeleportAndTeams()
 		Platform_ClearComClasses();
 	}
 
+	// The reinforcements (0x65D8E0, converted in wave 14a) seen through a
+	// probe team type (w14a_teamprobe.h): asked for its vehicle, the
+	// answer true when one is made.
 	static TeamTypeClass teamType;
+	static W14a::TeamProbe probe;
+	probe.Wire(teamType);
+	bool vehicleMade = true;
+	probe.Type->Answer = [&vehicleMade](W14a::ProbeType *) { return vehicleMade; };
 	action.TeamType = nullptr;
 	action.Waypoint = 3;
 	calls.clear();
 	Check("SpawnTeam / SpawnTeamAtWP / ChronoInTeam: false without a team type",
 		!action.SpawnTeam(nullptr, nullptr, nullptr, NoCell) && !action.SpawnTeamAtWP(nullptr, nullptr, nullptr, NoCell)
-		&& !action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell) && calls.empty());
+		&& !action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell) && calls.empty() && probe.Type->Asked == 0);
 	action.TeamType = &teamType;
 	action.Waypoint = -1;
 	Check("SpawnTeamAtWP / ChronoInTeam: false without a waypoint", !action.SpawnTeamAtWP(nullptr, nullptr, nullptr, NoCell)
-		&& !action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell) && calls.empty());
-	answers.TeamArrives = true;
-	Check("SpawnTeam hands on the answer (true)", action.SpawnTeam(nullptr, nullptr, nullptr, NoCell));
-	Check("SpawnTeam: the type, waypoint -1", calls.size() == 1 && Was(0, 0x65D8E0, {P(&teamType), -1}));
-	answers.TeamArrives = false;
-	Check("SpawnTeam hands on the answer (false)", !action.SpawnTeam(nullptr, nullptr, nullptr, NoCell));
-	calls.clear();
+		&& !action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell) && calls.empty() && probe.Type->Asked == 0);
+	teamType.Owner = &houses.HouseB;
+	vehicleMade = true;
+	Check("SpawnTeam: the reinforcements' answer (true)", action.SpawnTeam(nullptr, nullptr, nullptr, NoCell));
+	Check("SpawnTeam: the team type's vehicle asked for, for its house", probe.Type->Asked == 1
+		&& probe.Type->LastOwner == &houses.HouseB && calls.empty());
+	vehicleMade = false;
+	Check("SpawnTeam: the reinforcements' answer (false)", !action.SpawnTeam(nullptr, nullptr, nullptr, NoCell)
+		&& probe.Type->Asked == 2);
 	action.Waypoint = 3;
-	Check("SpawnTeamAtWP hands on the answer (false)", !action.SpawnTeamAtWP(nullptr, nullptr, nullptr, NoCell));
-	Check("SpawnTeamAtWP: the type and the waypoint's number", calls.size() == 1 && Was(0, 0x65D8E0, {P(&teamType), 3}));
+	Check("SpawnTeamAtWP: the reinforcements' answer (false)", !action.SpawnTeamAtWP(nullptr, nullptr, nullptr, NoCell)
+		&& probe.Type->Asked == 3 && calls.empty());
+	W14a::DeleteTeams(teamType);
+	// ChronoInTeam: the chronoshifted reinforcements (0x65EC30, converted
+	// in wave 14a and verified in w14a_reinforce_test). Without a vehicle
+	// made, false; with one that cannot be put down (deleted), true, and
+	// the arrival at waypoint 3, (6, 7), is noted for the player's own
+	// house (HouseA).
+	teamType.Owner = &houses.HouseA;
+	vehicleMade = false;
+	Check("ChronoInTeam: the reinforcements' answer (false)", !action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell)
+		&& probe.Type->Asked == 4 && probe.Type->LastOwner == &houses.HouseA && calls.empty());
+	vehicleMade = true;
+	probe.Type->PutDown = false;
+	int const events = RadarEventClass::LastEventIndex;
+	Check("ChronoInTeam: the reinforcements' answer (true)", action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell)
+		&& probe.Type->Asked == 5 && calls.empty());
+	Check("ChronoInTeam: the waypoint's cell noted", RadarEventClass::LastEventIndex == (events + 1) % 8
+		&& RadarEventClass::LastEventCells[RadarEventClass::LastEventIndex].X == 6
+		&& RadarEventClass::LastEventCells[RadarEventClass::LastEventIndex].Y == 7);
+	probe.Type->PutDown = true;
+	teamType.Owner = nullptr;
+	W14a::DeleteTeams(teamType);
 	calls.clear();
-	answers.TeamArrives = true;
-	Check("ChronoInTeam hands on the answer (true)", action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell));
-	Check("ChronoInTeam: 0x65EC30 with the type and the waypoint's number", calls.size() == 1
-		&& Was(0, 0x65EC30, {P(&teamType), 3}));
 
 	// TalkBubble: without a team type (null, 0); with one, over the first
 	// member of its first team; nothing when the type has no team.

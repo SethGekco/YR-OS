@@ -11,9 +11,8 @@
 // executable's, from the start of the object. Every converted function is,
 // instruction for instruction after renaming its addresses, the
 // DriveLocomotionClass function of the same slot (compared mechanically on
-// the pseudocode); only the class id differs.
-//
-// Not yet converted, and pure here: Process (16, 0x69FC10).
+// the pseudocode); only the class id differs. Process and its two workers
+// differ in a few places (DriveTrack::Hull says where).
 class ShipLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -79,8 +78,10 @@ public:
 	int Z_Adjust() override { return 0; }
 	// Slot 15: the base's answer (2), through a call of its body.
 	int Z_Gradient() override;
-	// Slot 16 (not converted).
-	bool Process() override = 0;
+	// Slot 16: Drive's (DriveTrack::Process), but for the wake: every
+	// eighth frame and not for a type that runs under water; and the
+	// vehicle is not followed toward an infantryman's destination.
+	bool Process() override;
 	// Slot 17: takes `to` as MovingDestination, unless the linked object
 	// is under EMP, paralyzed, being warped out or warping in. A set
 	// destination whose cell is a bridge head is raised by the bridge's
@@ -160,6 +161,14 @@ public:
 	// where the current track enters its next cell (DriveTrack::
 	// Mark_Track_Occupation). 0x6A01A0.
 	void Mark_Track_Occupation(CoordStruct const & coord, MarkType mark);
+	// (?) The track step (DriveTrack::Drive_Along_Track): the full speed
+	// is the type's Speed, crushing is over overlay type 0 only. 0x6A05F0.
+	bool Drive_Along_Track(bool again);
+	// (?) The start of the next track (DriveTrack::Start_Next_Track): a
+	// vehicle beyond is no reason to go straight on. 0x6A1C80.
+	bool Start_Next_Track(bool & stop, bool retry, bool straight);
+	// (?) Drive's Give_Up_Move. 0x6A3EC0.
+	bool Give_Up_Move();
 
 	// YRpp's names (its Destination is MovingDestination here, the name of
 	// slot 5; its RateTimer SlopeTimer is the timer and the rate).

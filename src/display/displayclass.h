@@ -8,6 +8,7 @@ class GadgetClass;
 class HouseClass;
 class ObjectClass;
 class ObjectTypeClass;
+struct IStream;
 struct SHPStruct;
 
 // The five drawing layers in Layer order (YRpp LayerClass::Array, the
@@ -44,6 +45,25 @@ public:
 	// YRpp's name; a virtual in YRpp's DisplayClass (MERGE: the hierarchy
 	// has no virtuals in this tree).
 	WideChar const * GetToolTip(unsigned id);
+
+	// (?) DisplayClass's own entry of slot 33 (YRpp DisplayClass::GetToolTip;
+	// in this tree that name is the live entry's, 0x6D1800), reached from
+	// RadarClass's: the tip of the battlefield under the mouse, for the
+	// ids 500 to 900 only. Null while a drag is in progress (slot 26, the
+	// live entry ScrollClass::DraggingInProgress). The mouse position less
+	// the view's corner goes to ProcessClickCoords. With
+	// ToolTipManager::DebugCellTips the cell coordinates "(x,y)" (leptons /
+	// 256, toward zero; in CellTipBuffer). A cell not Mapped, with a game
+	// window: "TXT_SHADOW". No object: null. A techno not the player's
+	// that is cloaked (CloakState 2) on a cell the player does not sense,
+	// or of an Invisible type: null. Otherwise a techno's GetUIName; for
+	// any other object (its GetUIName is called and dropped) the cell's
+	// CellClass::GetUIName. Named by behavior.
+	WideChar const * GetCellToolTip(unsigned id);
+
+	// (?) The cell coordinates tip GetCellToolTip formats (100 characters
+	// up to the next variable). Named by behavior.
+	static WideChar CellTipBuffer[100]; // 0x8A0630
 
 	// Puts `object` into the drawing layer its InWhichLayer slot names
 	// (after taking it out of the one it was in); the ground layer (2) is
@@ -226,6 +246,31 @@ public:
 	// click code (0x6539D0). Named by behavior.
 	static bool BandJustEnded;
 
+	// Slot 45 (+0xB4; YRpp LeftMouseButtonClick; MouseClass keeps it): the
+	// left button went down at `point` (in view pixels). With no sidebar
+	// cursor mode (repair, power toggle, sell), no superweapon being aimed
+	// (CurrentSWTypeIndex -1) and no building being placed, a selection
+	// band may start there: unknown_bool_11D0 is set and both band corners
+	// (unknown_11D4, unknown_11DC) become `point`. Otherwise nothing.
+	void LeftMouseButtonClick(Point2D const * point);
+
+	// Slots 30 and 31 (+0x78, +0x7C; YRpp Load / Save) as DisplayClass has
+	// them: the five drawing layers (LayerArray) loaded from or saved to
+	// `stream` in order. Load reads all five and answers what the last
+	// one answered; Save stops at the first failure (a negative HRESULT)
+	// and answers it, otherwise the last layer's answer.
+	long Load(IStream * stream);
+	long Save(IStream * stream);
+
+	// Slot 34 (+0x88; YRpp InitGUI): the window InfoWindow names, when
+	// there is one, is minimized (CloseWindow) and forgotten.
+	void InitGUI();
+
+	// (?) A window handle only InitGUI reads and clears (0xB73554): no
+	// code of the executable stores one, so it stays null. Named by
+	// behavior.
+	static void * InfoWindow;
+
 	// Slot 20 (MouseClass 0x5BDAA0; YRpp RestoreCursor): shows the cursor
 	// asked for last (MouseCursorLastIndex), in its normal form.
 	bool RestoreCursor();
@@ -327,8 +372,11 @@ public:
 	bool PowerToggleMode = false;                       // +0x11B2
 	bool PlanningMode = false;                          // +0x11B3
 	bool PlaceBeaconMode = false;                       // +0x11B4
+	int CurrentSWTypeIndex = -1;                        // +0x11B8  (?) a superweapon type being aimed, -1 for none (the constructor's -1; not Unsorted::CurrentSWType)
 	bool DraggingRectangle = false;                     // +0x11CF  YRpp's name: a selection band is being dragged
-	bool unknown_bool_11D0 = false;                     // +0x11D0  YRpp's name
+	bool unknown_bool_11D0 = false;                     // +0x11D0  YRpp's name: a band may start (LeftMouseButtonClick)
+	Point2D unknown_11D4{};                             // +0x11D4  YRpp's name: (?) where the band started
+	Point2D unknown_11DC{};                             // +0x11DC  YRpp's name: (?) the band's other corner
 	// The MouseClass part (YRpp's names; the offsets are the code's, four
 	// bytes above the ones YRpp's layout gives).
 	bool MouseCursorIsMini = false;                     // +0x555C

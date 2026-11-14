@@ -4,7 +4,9 @@
 
 class AbstractClass;
 class BombClass;
+class ObjectClass;
 class TechnoClass;
+struct IStream;
 
 // Every planted bomb and every object that can see bombs (YRpp
 // BombListClass.h). One instance, at 0x87F5D8.
@@ -40,6 +42,24 @@ public:
 	// and UpdateDelay set to 45. Named by behavior; the scenario's
 	// clear-out calls it.
 	void Clear();
+
+	// YRpp's: an infantry `planter` attaches a new bomb to `target` (which
+	// has none): the planter's house, the planter and the target, planted
+	// now, going off the rules' IvanTimedDelay frames later. It joins the
+	// list, the next Update works out the visibility, and the player's own
+	// planter hears the rules' BombAttachSound at the target.
+	void Plant(TechnoClass * planter, ObjectClass * target);
+
+	// (?) The saved game's part: the count and the ids of the bombs, then
+	// of the detectors (4 bytes each). The last write's answer, or the
+	// first failure. Named by behavior.
+	long Save(IStream * stream);
+
+	// (?) Save's counterpart: both lists are appended to (AddItem; an id
+	// the list cannot take is lost) and their first `count` entries go to
+	// the swizzle manager. The last read's answer, or the first failure.
+	// Named by behavior.
+	long Load(IStream * stream);
 
 	DynamicVectorClass<BombClass *> Bombs;       // +0x00
 	DynamicVectorClass<TechnoClass *> Detectors; // +0x18

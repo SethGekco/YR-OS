@@ -137,7 +137,7 @@ float HouseClass::GiveTiberium(float amount, int tiberiumIndex)
 	// amount * 5 (the float at 0x7EAA00), plus the score, truncated.
 	PointTotal = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(amount, 5.0), static_cast<double>(PointTotal)));
 	// Value * IncomeMult * amount, plus the balance, truncated.
-	TiberiumClass const * tiberium = TiberiumClass::ArrayItems[tiberiumIndex];
+	TiberiumClass const * tiberium = TiberiumClass::Array.Items[tiberiumIndex];
 	double credits = FPU::Chop_Multiply(static_cast<double>(tiberium->Value), static_cast<double>(Type->IncomeMult));
 	credits = FPU::Chop_Multiply(credits, static_cast<double>(amount));
 	Balance = FPU::Ftol(FPU::Chop_Add(credits, static_cast<double>(Balance)));
@@ -1690,7 +1690,7 @@ void HouseClass::TakeMoney(int amount)
 							float const removed = building->Tiberium.RemoveAmount(1.0f, slot);
 							OwnedTiberium.RemoveAmount(removed, slot);
 							int const value = FPU::Ftol(FPU::Chop_Multiply(
-								FPU::Chop_Multiply(static_cast<double>(TiberiumClass::ArrayItems[slot]->Value),
+								FPU::Chop_Multiply(static_cast<double>(TiberiumClass::Array.Items[slot]->Value),
 								                   static_cast<double>(Type->IncomeMult)),
 								static_cast<double>(removed)));
 							remaining -= value;

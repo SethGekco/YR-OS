@@ -508,8 +508,8 @@ void TestSuperHelpers()
 
 void TestTiberium()
 {
-	TiberiumClass ** const savedItems = TiberiumClass::ArrayItems;
-	int const savedCount = TiberiumClass::ArrayCount;
+	TiberiumClass ** const savedItems = TiberiumClass::Array.Items;
+	int const savedCount = TiberiumClass::Array.Count;
 	static TiberiumClass ore;
 	static TiberiumClass gems;
 	static TiberiumClass * list[2] = {&ore, &gems};
@@ -528,8 +528,8 @@ void TestTiberium()
 	}
 	ore.SpreadLogic.CellIndexesWithTiberium = oreCells;
 	gems.SpreadLogic.CellIndexesWithTiberium = gemCells;
-	TiberiumClass::ArrayItems = list;
-	TiberiumClass::ArrayCount = 2;
+	TiberiumClass::Array.Items = list;
+	TiberiumClass::Array.Count = 2;
 	TiberiumClass::ClearSpreadCell(cell);
 	bool onlyThatOne = true;
 	for (int i = 0; i < 8192; ++i) {
@@ -540,13 +540,13 @@ void TestTiberium()
 	Check("tiberium: the cell's byte is cleared in every type", onlyThatOne);
 	// No types: nothing happens.
 	oreCells[index] = true;
-	TiberiumClass::ArrayCount = 0;
+	TiberiumClass::Array.Count = 0;
 	TiberiumClass::ClearSpreadCell(cell);
 	Check("tiberium: no types", oreCells[index]);
 	ore.SpreadLogic.CellIndexesWithTiberium = nullptr;
 	gems.SpreadLogic.CellIndexesWithTiberium = nullptr;
-	TiberiumClass::ArrayItems = savedItems;
-	TiberiumClass::ArrayCount = savedCount;
+	TiberiumClass::Array.Items = savedItems;
+	TiberiumClass::Array.Count = savedCount;
 	MapClass::Instance.MapRect = savedMap;
 }
 

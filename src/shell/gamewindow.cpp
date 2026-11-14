@@ -1,0 +1,80 @@
+#include "shell/gamewindow.h"
+
+#include "game/globals.h"
+#include "graphics/surface.h"
+#include "platform/windowops.h"
+
+namespace {
+
+// ClientToScreen on the two corners of a RECT (the original passes the
+// RECT's address and the address of its Right as POINTs).
+void Corners_To_Screen(void * window, LTRBStruct * rect)
+{
+	Point2D topLeft{rect->Left, rect->Top};
+	Platform::Client_To_Screen(window, &topLeft); // 0x7E14B8
+	rect->Left = topLeft.X;
+	rect->Top = topLeft.Y;
+	Point2D bottomRight{rect->Right, rect->Bottom};
+	Platform::Client_To_Screen(window, &bottomRight);
+	rect->Right = bottomRight.X;
+	rect->Bottom = bottomRight.Y;
+}
+
+} // namespace
+
+// gamemd 0x776D80 Game::OnWindowMoving(tagRECT*)
+bool Game::OnWindowMoving(LTRBStruct * rect)
+{
+	bool moved = false;
+	if (rect->Left < 0) {
+		rect->Right -= rect->Left;
+		rect->Left = 0;
+		moved = true;
+	}
+	if (rect->Top < 0) {
+		rect->Bottom -= rect->Top;
+		rect->Top = 0;
+		moved = true;
+	}
+	if (rect->Right > Platform::Get_System_Metrics(0x10)) { // SM_CXFULLSCREEN
+		rect->Left += Platform::Get_System_Metrics(0x10) - rect->Right;
+		rect->Right = Platform::Get_System_Metrics(0x10);
+		moved = true;
+	}
+	if (rect->Bottom > Platform::Get_System_Metrics(0x11)) { // SM_CYFULLSCREEN
+		rect->Top += Platform::Get_System_Metrics(0x11) - rect->Bottom;
+		rect->Bottom = Platform::Get_System_Metrics(0x11);
+		return true;
+	}
+	return moved;
+}
+
+// gamemd 0x777080 Game::CenterWindowIn(HWND, HWND)
+void Game::CenterWindowIn(void * window, void * parent)
+{
+	// Deliberate guard: the original's rectangles keep whatever its stack
+	// held when GetClientRect fails; zero here.
+	LTRBStruct outer{};
+	Platform::Get_Client_Rect(parent, &outer); // 0x7E14C4
+	if (parent == Game::hWnd) {                // 0xB73550
+		outer.Right = Drawing::RenderWidth;    // 0x8A00A4
+		outer.Bottom = Drawing::RenderHeight;  // 0x8A00A8
+	}
+	Corners_To_Screen(parent, &outer);
+	int const outerWidth = outer.Right - outer.Left;
+	int const outerHeight = outer.Bottom - outer.Top;
+	LTRBStruct inner{};
+	Platform::Get_Client_Rect(window, &inner);
+	Corners_To_Screen(window, &inner);
+	int const innerWidth = inner.Right - inner.Left;
+	int const innerHeight = inner.Bottom - inner.Top;
+	int x = (outerWidth - innerWidth + 1) / 2;  // cdq; sub; sar: toward zero
+	int y = (outerHeight - innerHeight + 1) / 2;
+	if (x < 0) {
+		x = 0;
+	}
+	if (y < 0) {
+		y = 0;
+	}
+	Platform::Set_Window_Pos(window, nullptr, x, y, -1, -1, 5); // 0x7E13F0; SWP_NOSIZE | SWP_NOZORDER
+}

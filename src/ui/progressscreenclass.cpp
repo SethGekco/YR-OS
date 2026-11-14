@@ -1,11 +1,19 @@
 #include "ui/progressscreenclass.h"
 
+#include "bitfont/bitfont.h"
 #include "color/colorscheme.h"
 #include "convert/colorscheme.h"
+#include "drawing/drawing.h"
+#include "file/filesystem.h"
+#include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "runtime/fpu.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
+#include "tactical/tacticalclass.h"
+#include "text/convert.h"
+#include "ui/gdlgsupp.h"
+#include "ui/titlepicture.h"
 
 // gamemd 0x642980 ProgressScreenClass::Instance initializer (?)
 // The constructor, then the exit-time destructor 0x6429A0 (the destructor
@@ -19,7 +27,7 @@ ProgressScreenClass::ProgressScreenClass()
 	PlayerStartSpot = nullptr; // +0x50
 	someSHP = nullptr;       // +0x54
 	field_58 = false;
-	field_5C = 0;
+	field_5C = nullptr;
 	field_60 = false;
 	TotalPlayers = 0;        // +0x61
 	field_62 = 0;
@@ -128,6 +136,82 @@ ColorScheme * ProgressScreenClass::GetPlayerScheme(int player) const
 	}
 	int const color = NodeNameType::Array.Items[player]->GetColor(); // 0x696F20
 	return ColorScheme::Array.Items[PlayerColorToColorScheme(color)];
+}
+
+// gamemd 0x642C20 ProgressScreenClass::LoadShape(char const *, char const *, int)
+void ProgressScreenClass::LoadShape(char const * shapeName, char const * backgroundName, int value)
+{
+	if (shapeName == nullptr) {
+		return;
+	}
+	// FreeShape in line, behind a test of the pointer.
+	if (someSHP != nullptr) {
+		if (field_58) {
+			::operator delete(someSHP); // 0x7C8B3D
+			field_58 = false;
+		}
+		someSHP = nullptr;
+	}
+	someSHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(shapeName, field_58)); // 0x4A38D0
+	if (someSHP == nullptr) {
+		return;
+	}
+	if (backgroundName != nullptr) {
+		field_5C = backgroundName;
+		Load_Title_Picture(backgroundName, false); // 0x52FF90
+	}
+	field_74 = value;
+}
+
+// gamemd 0x642C80 ProgressScreenClass::SetLayout(int, int, void *, char, char) (?)
+void ProgressScreenClass::SetLayout(int x, int y, void * startSpot, char withIcons, char flag71)
+{
+	if (x == -1 && y == -1) {
+		int const players = static_cast<signed char>(TotalPlayers); // movsx
+		// The shape is not checked: the callers load it first.
+		RectangleStruct frame;
+		someSHP->GetFrameBounds(&frame, 0); // 0x69E7E0
+		int const frameHeight = frame.Height + 6;
+		int iconWidth = 0;
+		int iconHeight = 0;
+		if (withIcons != 0) {
+			Surface * const icon = GDlgSupp::SideIcon(0); // 0x4E3560
+			if (icon != nullptr) {
+				iconWidth = icon->GetWidth();   // slot 31
+				iconHeight = icon->GetHeight(); // slot 32
+			}
+		}
+		BitFont * const font = Drawing::GetFont(); // 0x4A60D0 (ECX 0x46 is not read)
+		// Fifteen of the first character of "W" (0x8258C0) through the
+		// conversion ring, one call each.
+		WideChar line[16];
+		for (int i = 0; i < 15; ++i) {
+			line[i] = *CharToWideRing("W"); // 0x735120
+		}
+		line[15] = 0;
+		int const width = font->GetTextWidth(line, 0) + iconWidth + frame.Width + 0x1A + 0x0A; // 0x433ED0
+		int height = iconHeight;
+		if (frameHeight > height) {
+			height = frameHeight;
+		}
+		if (height <= font->LineHeight) { // +0x1C
+			height = font->LineHeight;
+		}
+		height += 4;
+		if (players > 1) {
+			height = players * height;
+		}
+		RectangleStruct view;
+		TacticalClass::ViewBounds(&view); // 0x72AD20
+		field_68 = (view.Width - width) / 2;   // cdq / sub / sar: toward zero
+		field_6C = (view.Height - height) / 2;
+	} else {
+		field_68 = x;
+		field_6C = y;
+	}
+	PlayerStartSpot = startSpot; // +0x50
+	field_70 = withIcons;
+	field_71 = flag71;
 }
 
 // gamemd 0x642DF0 ProgressScreenClass::SetField78(int) (?)

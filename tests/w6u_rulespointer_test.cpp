@@ -16,6 +16,7 @@
 
 #include <cstdio>
 #include <memory>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -92,6 +93,7 @@ bool Holds(DynamicVectorClass<T *> const & list, void * first, void * second)
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	// Three type objects: the one that expires and two that stay.
 	AnimTypeClass gone;
 	AnimTypeClass stays;

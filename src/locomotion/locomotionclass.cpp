@@ -905,7 +905,7 @@ long LocomotionClass::Piggyback_CLSID_Of(ClassID * classId, LocomotionClass * co
 	return result;
 }
 
-// gamemd 0x4B4D70 CDTimerClass::GetTimeLeft() const (the locomotors' copy)
+// gamemd 0x4B4D70 CDTimerClass::GetTimeLeft() const (the copy the locomotors use)
 int LocomotionClass::Timer_Left(CDTimerClass const & timer)
 {
 	int left = timer.TimeLeft; // +0x08

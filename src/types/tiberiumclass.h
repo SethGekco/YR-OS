@@ -24,13 +24,21 @@ struct TiberiumLogic
 };
 
 // An ore type ([Tiberiums] in rulesmd.ini): an AbstractTypeClass followed
-// by the ore keys. Only the field StorageClass::GetTotalValue reads is
-// declared; name from YRpp's TiberiumClass.h. The INI constructor is not
-// converted yet (MERGE); the default constructor is the loading path (see
-// AbstractTypeClass()).
+// by the ore keys; names from YRpp's TiberiumClass.h. The INI constructor
+// (0x7216C0) is converted; the member initializers are the default
+// constructor's (the loading path, see AbstractTypeClass(), and the
+// tests'), not the INI constructor's.
 class TiberiumClass : public AbstractTypeClass
 {
 public:
+	TiberiumClass() = default;
+
+	// The INI constructor: AbstractTypeClass's part named `id`, the keys
+	// at their defaults (both percentages 0.1), both logic timers started
+	// now with nothing left, then the type joins Array (its index the
+	// count before) and the invalid-type notification list. No Create_ID.
+	explicit TiberiumClass(char const * id);
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x7236E0 TiberiumClass::Size() const
 	int Size() const override { return 0x128; }
@@ -43,6 +51,11 @@ public:
 	// bytes for each debris animation and four for their count. The sum is
 	// added to the low half of `size` only (no carry into the high half).
 	long GetSizeMax(unsigned long long * size) const override;
+
+	// Slot 13 (+0x34): AbstractTypeClass's part, then the spread and
+	// growth rates, the value, power and colour, and the frame and image
+	// counts.
+	void ComputeCRC(CRCEngine & crc) const override;
 
 	// Slot 10 (+0x28): `object` has died. It is taken out of the debris
 	// list (every entry that is it) and forgotten as the image. `removed`
@@ -97,7 +110,7 @@ public:
 	// whether the cell is queued already. YRpp's name.
 	void RegisterForGrowth(CellStruct const * cell);
 
-	// (?) For every ore type (ArrayItems, ArrayCount): SpreadLogic's
+	// (?) For every ore type (Array): SpreadLogic's
 	// blocks are freed and nulled and its count zeroed, as in
 	// FreeAllSpreadLogic; then a new queue (Count 0, Capacity
 	// SurfaceDataCount(), LMost null, RMost -1, Capacity + 1 node slots
@@ -123,11 +136,10 @@ public:
 	int Growth = 0;                // +0xA8
 	double GrowthPercentage = 0.0; // +0xB0
 
-	// Items and Count of the DynamicVectorClass<TiberiumClass*>
-	// TiberiumClass::Array at 0xB0F4E8 (MERGE when the vector exists); the
-	// storage code indexes it by Tiberium type.
-	static TiberiumClass ** ArrayItems;  // 0xB0F4EC
-	static int ArrayCount;               // 0xB0F4F8
+	// Every ore type (YRpp: TiberiumClass::Array), the
+	// DynamicVectorClass<TiberiumClass*> at 0xB0F4E8 (Items +0x4, Count
+	// +0x10); the storage code indexes it by Tiberium type.
+	static DynamicVectorClass<TiberiumClass *> Array; // 0xB0F4E8
 
 	int Value = 0;  // +0xB8 credits per unit of ore
 	int Power = 0;  // +0xBC

@@ -35,6 +35,9 @@ bool Same(CoordStruct const & left, CoordStruct const & right)
 	return left.X == right.X && left.Y == right.Y && left.Z == right.Z;
 }
 
+// This file's copies, for the bodies DriveTrack shares with Ship.
+DriveTrack::TrackGlobals const Globals{ZeroCoord, BridgeHeightCopy, LevelHeightCopy};
+
 } // namespace
 
 // gamemd 0x4AF540 DriveLocomotionClass::DriveLocomotionClass()
@@ -61,7 +64,8 @@ DriveLocomotionClass::DriveLocomotionClass()
 	Piggybackee = nullptr;                         // +0x68
 }
 
-// gamemd 0x4B4D00 DriveLocomotionClass::~DriveLocomotionClass()
+// gamemd 0x4AF5E0 DriveLocomotionClass::~DriveLocomotionClass()
+// gamemd 0x4B4D00 DriveLocomotionClass::~DriveLocomotionClass() (deleting)
 DriveLocomotionClass::~DriveLocomotionClass()
 {
 	if (Piggybackee != nullptr) {
@@ -439,6 +443,30 @@ Point2D DriveLocomotionClass::Track_Point_Coord(Point2D const & offset, int & fa
 void DriveLocomotionClass::Mark_Track_Occupation(CoordStruct const & coord, MarkType mark)
 {
 	DriveTrack::Mark_Track_Occupation(*this, coord, mark, ZeroCoord);
+}
+
+// gamemd 0x4B0500 DriveLocomotionClass::Process()
+bool DriveLocomotionClass::Process()
+{
+	return DriveTrack::Process<DriveTrack::Hull::Drive>(*this, Globals);
+}
+
+// gamemd 0x4B0F20 DriveLocomotionClass::Drive_Along_Track(bool) (?)
+bool DriveLocomotionClass::Drive_Along_Track(bool again)
+{
+	return DriveTrack::Drive_Along_Track<DriveTrack::Hull::Drive>(*this, again, Globals);
+}
+
+// gamemd 0x4B2630 DriveLocomotionClass::Start_Next_Track(bool &, bool, bool) (?)
+bool DriveLocomotionClass::Start_Next_Track(bool & stop, bool retry, bool straight)
+{
+	return DriveTrack::Start_Next_Track<DriveTrack::Hull::Drive>(*this, stop, retry, straight, Globals);
+}
+
+// gamemd 0x4B4890 DriveLocomotionClass::Give_Up_Move() (?)
+bool DriveLocomotionClass::Give_Up_Move()
+{
+	return DriveTrack::Give_Up_Move(*this);
 }
 
 // gamemd 0x4AFF60 DriveLocomotionClass::Draw_Matrix(VoxelIndexKey *)

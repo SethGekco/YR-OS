@@ -1,8 +1,11 @@
 #include "game/globals.h"
 
+#include "runtime/pending.h"
+
 namespace Unsorted {
 
 int CurrentFrame = 0;
+unsigned RecordingFlag = 0;
 int LevelHeight = 104;
 int BridgeHeight = 4 * 104;
 bool IsReadingAudioFile = false;
@@ -17,6 +20,13 @@ int BarrelTurretFacingBias = 28;
 bool ShowTurretAnimWithBarrel = true;
 bool UserInputLocked = false;
 bool TacticalActive = false;
+bool EnableMPDebug = false;
+
+// pending 0x55F1E0 DrawMPDebugInfo() (?)
+void DrawMPDebugInfo()
+{
+	Pending::Call<void>(0x55F1E0);
+}
 
 } // namespace Unsorted
 
@@ -33,5 +43,10 @@ AbstractClass * ScenarioParticleSystem = nullptr;
 unsigned long long (*AudioGetTimeCallback)() = nullptr;
 int RequiredCD = -1;
 void * hWnd = nullptr;
+int ShutdownState = 0;
+unsigned long ActiveObjectRegistration = 0xFFFFFFFFul;
+ApplicationObject Application;
+SHPStruct * MouseShape = nullptr;
+bool MouseShapeAllocated = false;
 
 } // namespace Game

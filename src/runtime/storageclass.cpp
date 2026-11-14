@@ -74,7 +74,7 @@ int StorageClass::GetTotalValue() const
 	int total = 0;
 	for (int i = 0; i < TiberiumCount; ++i) {
 		if (Tiberiums[i] > 0.0f) {
-			TiberiumClass const * type = TiberiumClass::ArrayItems[i];
+			TiberiumClass const * type = TiberiumClass::Array.Items[i];
 			total = static_cast<int>(static_cast<double>(type->Value) * static_cast<double>(Tiberiums[i])
 				+ static_cast<double>(total));
 		}

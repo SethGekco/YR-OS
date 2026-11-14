@@ -63,6 +63,7 @@ enum class CellFlag : unsigned int
 	IsPlot = 0x40,        // YRpp's name; cleared whenever the cell is revealed
 	BridgeOwner = 0x80, // YRpp's name ("where the repair hut should be put")
 	BridgeHead = 0x100,
+	Unknown_200 = 0x200, // YRpp's name; FootClass slot 108 (0x4D9C60) asks it of a bridge head
 	BridgeBody = 0x400,
 	BridgeDir = 0x800, // YRpp's name: the bridge runs the other way (the path finder's side cells, 0x7E3730 rather than 0x7E3710)
 	Veinhole = 0x8000, // YRpp's name: reached by a veinhole monster's flood (VeinholeMonsterClass::RecalculateCellVector)

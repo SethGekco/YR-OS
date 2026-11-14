@@ -8,6 +8,7 @@
 #include "graphics/zbuffer.h"
 #include "runtime/fpu.h"
 
+#include <cmath>
 #include <cstdint>
 #include <utility>
 
@@ -749,6 +750,40 @@ void WalkDepthLine(int dx, int dy, int dz, DepthLine line, ZBuffer const * zbuff
 	}
 }
 
+// A depth line's ends inside `area`: moved by its corner, swapped to run
+// left to right with their depths, clipped (Line_In_Bounds; false when off
+// it), and an end the clipping moved given its depth from the other end's
+// by the share of the line between them (Magnitude, inline or 0x4C1B50).
+bool ClipDepthLine(RectangleStruct const & area, Point2D const * start, Point2D const * end, int startZ, int endZ,
+	Point2D & from, Point2D & to, int & clippedFromZ, int & clippedToZ)
+{
+	from = Point2D{start->X + area.X, start->Y + area.Y};
+	to = Point2D{end->X + area.X, end->Y + area.Y};
+	int fromZ = startZ;
+	int toZ = endZ;
+	if (from.X > to.X) {
+		std::swap(from, to);
+		std::swap(fromZ, toZ);
+	}
+	Point2D const wholeFrom = from;
+	Point2D const wholeTo = to;
+	if (!Line_In_Bounds(&from, &to, &area)) { // 0x7BC2B0
+		return false;
+	}
+	clippedFromZ = fromZ;
+	clippedToZ = toZ;
+	Point2D const span{wholeFrom.X - wholeTo.X, wholeFrom.Y - wholeTo.Y};
+	if (!(to == wholeTo)) {
+		int const shift = DepthShift(Point2D{wholeFrom.X - to.X, wholeFrom.Y - to.Y}, span, fromZ, toZ);
+		clippedToZ = fromZ >= toZ ? fromZ - shift : fromZ + shift;
+	}
+	if (!(from == wholeFrom)) {
+		int const shift = DepthShift(Point2D{from.X - wholeTo.X, from.Y - wholeTo.Y}, span, fromZ, toZ);
+		clippedFromZ = toZ <= fromZ ? toZ + shift : toZ - shift;
+	}
+	return true;
+}
+
 // The frame the three depth lines share, up to the walk: false where the
 // original answers false before drawing. `withAlpha` reads the alpha
 // buffer's word at the left end (all but 0x4BBCA0); `prepare` runs where
@@ -764,31 +799,12 @@ bool DrawDepthLine(DSurface & surface, RectangleStruct const * clip, Point2D con
 	if (area.Width == 0 && area.Height == 0) {
 		return false;
 	}
-	Point2D from{start->X + area.X, start->Y + area.Y};
-	Point2D to{end->X + area.X, end->Y + area.Y};
-	int fromZ = startZ;
-	int toZ = endZ;
-	if (from.X > to.X) {
-		std::swap(from, to);
-		std::swap(fromZ, toZ);
-	}
-	Point2D const wholeFrom = from;
-	Point2D const wholeTo = to;
-	if (!Line_In_Bounds(&from, &to, &area)) { // 0x7BC2B0
+	Point2D from;
+	Point2D to;
+	int clippedFromZ = 0;
+	int clippedToZ = 0;
+	if (!ClipDepthLine(area, start, end, startZ, endZ, from, to, clippedFromZ, clippedToZ)) {
 		return false;
-	}
-	// An end the clipping moved: its depth from the other end's, by the
-	// share of the line between them (Magnitude, inline or 0x4C1B50).
-	int clippedFromZ = fromZ;
-	int clippedToZ = toZ;
-	Point2D const span{wholeFrom.X - wholeTo.X, wholeFrom.Y - wholeTo.Y};
-	if (!(to == wholeTo)) {
-		int const shift = DepthShift(Point2D{wholeFrom.X - to.X, wholeFrom.Y - to.Y}, span, fromZ, toZ);
-		clippedToZ = fromZ >= toZ ? fromZ - shift : fromZ + shift;
-	}
-	if (!(from == wholeFrom)) {
-		int const shift = DepthShift(Point2D{from.X - wholeTo.X, from.Y - wholeTo.Y}, span, fromZ, toZ);
-		clippedFromZ = toZ <= fromZ ? toZ + shift : toZ - shift;
 	}
 
 	surface.GetBytesPerPixel(); // slot 28; the answer is not used
@@ -940,4 +956,271 @@ bool DSurface::DrawRGBMultiplyingLine_AZ(RectangleStruct const * clip, Point2D c
 						Multiply(weight, green) >> 7, Multiply(weight, blue) >> 7)); // 0x4BE9D0
 				});
 		});
+}
+
+namespace {
+
+// The subtractive line's falloff curve: entry i is ((i / 128 - 1) cubed + 1)
+// * 128 truncated, 0 at 0, 128 at 128, 256 at 256 (257 dwords, 0x8A0980
+// through 0x8A0D80), filled on the first call (the flag at 0x8A0DF1).
+int SubtractiveFalloff[257];          // 0x8A0980
+bool SubtractiveFalloffReady = false; // 0x8A0DF1
+
+void Fill_Subtractive_Falloff()
+{
+	if (SubtractiveFalloffReady) {
+		return;
+	}
+	SubtractiveFalloffReady = true;
+	for (int i = 0; i <= 256; ++i) {
+		// fild; fmul 1/128; fsub 1.0; pow(x, 3.0) (0x7C8FB0, std::pow per
+		// library.tsv: x is a multiple of 1/128, its cube exact); fadd 1.0;
+		// fmul 128.0; _ftol.
+		double const x = FPU::Chop_Subtract(FPU::Chop_Multiply(static_cast<double>(i), 1.0 / 128.0), 1.0);
+		double const cube = std::pow(x, 3.0);
+		SubtractiveFalloff[i] = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Add(cube, 1.0), 128.0));
+	}
+}
+
+// The falloff index of a line weight (0..256) times `intensity` (fild;
+// fmuls; _ftol). Deliberate guard: the original indexes the table (and
+// 256 minus the index) unchecked; an intensity outside 0..1 is clamped to
+// the table instead.
+int FalloffIndex(int weight, float intensity)
+{
+	int const index = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(weight), static_cast<double>(intensity)));
+	return index < 0 ? 0 : (index > 256 ? 256 : index);
+}
+
+// One pixel of the subtractive line: each channel whose flag is set
+// becomes (old * rest + falloff * colour) * alpha >> 15 (imul, wrapping;
+// sar), then any channel above 255 is 255 (no floor) and the three are
+// packed back unmasked.
+unsigned short Subtract(unsigned short pixel, int falloff, int rest, int alpha, int const (&color)[3],
+	bool const (&flags)[3])
+{
+	int channel[3] = {Unpack(pixel, Drawing::RedShiftLeft, Drawing::RedShiftRight),
+		Unpack(pixel, Drawing::GreenShiftLeft, Drawing::GreenShiftRight),
+		Unpack(pixel, Drawing::BlueShiftLeft, Drawing::BlueShiftRight)};
+	for (int i = 0; i < 3; ++i) {
+		if (flags[i]) {
+			channel[i] = Multiply(Multiply(channel[i], rest) + Multiply(falloff, color[i]), alpha) >> 15;
+		}
+		if (channel[i] > 0xFF) {
+			channel[i] = 0xFF;
+		}
+	}
+	return static_cast<unsigned short>(Repack(channel[0], Drawing::RedShiftLeft, Drawing::RedShiftRight)
+		| Repack(channel[1], Drawing::GreenShiftLeft, Drawing::GreenShiftRight)
+		| Repack(channel[2], Drawing::BlueShiftLeft, Drawing::BlueShiftRight));
+}
+
+} // namespace
+
+// gamemd 0x4BC750 DSurface::DrawSubtractiveLine_AZ(RectangleStruct *, Point2D *, Point2D *, ColorStruct *, DWORD, DWORD, bool, bool, bool, bool, float)
+// (from the disassembly; the pseudocode loses the stack slots)
+bool DSurface::DrawSubtractiveLine_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
+	ColorStruct const * color, unsigned startZ, unsigned endZ, bool writeDepth, bool red, bool green, bool blue,
+	float intensity)
+{
+	Fill_Subtractive_Falloff();
+	// The surface less a pixel all round: the second pixel each point
+	// writes (a row on, or one to the right) stays on it.
+	RectangleStruct whole;
+	GetRect(&whole); // slot 30
+	RectangleStruct const inside{whole.X + 1, whole.Y + 1, whole.Width - 2, whole.Height - 2};
+	RectangleStruct area;
+	Drawing::Intersect(&area, *clip, inside, nullptr, nullptr); // 0x421B60
+	if (area.Width == 0 && area.Height == 0) {
+		return false;
+	}
+	int const tint[3] = {color->R, color->G, color->B};
+	bool const flags[3] = {red, green, blue};
+	Point2D from;
+	Point2D to;
+	int clippedFromZ = 0;
+	int clippedToZ = 0;
+	if (!ClipDepthLine(area, start, end, static_cast<int>(startZ), static_cast<int>(endZ), from, to, clippedFromZ,
+			clippedToZ)) {
+		return false;
+	}
+
+	auto row = reinterpret_cast<std::uintptr_t>(Lock(from.X, from.Y)); // slot 23
+	ZBuffer * const zbuffer = ZBuffer::Instance;                          // 0x887644
+	if (zbuffer == nullptr) {
+		Unlock(); // slot 24
+		return false;
+	}
+	auto * depth = static_cast<unsigned short *>(zbuffer->GetBuffer(from.X, from.Y - zbuffer->Bounds.Y)); // 0x7BD130
+	ABuffer * const abuffer = ABuffer::Instance; // 0x87E8A4
+	if (abuffer == nullptr) {
+		// Deliberate guard: the original reads through a null ABuffer (a
+		// fault); false after the Unlock, as without a ZBuffer.
+		Unlock();
+		return false;
+	}
+	// Unlike the other depth lines, the alpha word's x is taken off the
+	// ABuffer's corner too.
+	auto * alpha = static_cast<unsigned short *>(
+		abuffer->GetBuffer(from.X - abuffer->Bounds.X, from.Y - abuffer->Bounds.Y)); // 0x4114B0
+	// The left end's depth: ZBuffer's +0x24 and Bounds.Y added as words,
+	// then the rest in 32 bits of which only the low word is compared.
+	unsigned z = static_cast<unsigned short>(zbuffer->Unknown24 + zbuffer->Bounds.Y);
+	z = z - static_cast<unsigned>(from.Y) - static_cast<unsigned>(area.Y) + static_cast<unsigned>(clippedFromZ);
+	int rowWords = zbuffer->Width; // +0x28, for both buffers
+	unsigned rowZ = 0xFFFFFFFFu;   // a row down is one nearer
+	if (row == 0) {
+		Unlock();
+		return false;
+	}
+	int const dx = to.X - from.X; // never negative after the swap
+	int const dy = to.Y - from.Y;
+	int const dz = clippedToZ - clippedFromZ;
+	int pitch = GetPitch(); // slot 29
+	if (dy < 0) {
+		pitch = -pitch;
+		rowWords = -rowWords;
+		rowZ = 1;
+	}
+	unsigned const zStep = dz < 0 ? 0xFFFFFFFFu : 1u;
+	int const ady = Absolute(dy);
+	int const adz = Absolute(dz);
+	int const halfPitch = pitch / 2; // cdq; sub; sar: toward zero
+	int const dx2 = Multiply(dx, 2);
+	int const dy2 = Multiply(ady, 2);
+	int const dz2 = Multiply(adz, 2);
+	if (dx == 0 && ady == 0) {
+		Unlock();
+		return false;
+	}
+
+	// The two weights of the line's cross-section: `near` for the first
+	// pixel, `far` for the second; they always add up to 0x100.
+	int near = 0x100;
+	int far = 0;
+	// One point: drawn where its depth (as a word) is below the ZBuffer's
+	// word and the alpha word is not 0. `swapped`: the first pixel gets
+	// the second's old value blended and the second the first's.
+	auto const draw = [&](std::uintptr_t first, std::uintptr_t second, bool swapped) {
+		if (static_cast<unsigned short>(z) >= *depth) {
+			return;
+		}
+		int const weight = *alpha;
+		if (weight == 0) {
+			return;
+		}
+		int const nearIndex = FalloffIndex(near, intensity);
+		int const farIndex = FalloffIndex(far, intensity);
+		auto * const firstWord = reinterpret_cast<unsigned short *>(first);
+		auto * const secondWord = reinterpret_cast<unsigned short *>(second);
+		unsigned short const firstOld = *firstWord;
+		unsigned short const secondOld = *secondWord;
+		*firstWord = Subtract(swapped ? secondOld : firstOld, SubtractiveFalloff[nearIndex],
+			SubtractiveFalloff[256 - nearIndex], weight, tint, flags);
+		*secondWord = Subtract(swapped ? firstOld : secondOld, SubtractiveFalloff[farIndex],
+			SubtractiveFalloff[256 - farIndex], weight, tint, flags);
+		if (writeDepth) {
+			*depth = static_cast<unsigned short>(z);
+		}
+	};
+	// The weights moved by `slope`; true when `far` passed 0x100 (and both
+	// were brought back by 0x100).
+	auto const shift = [&](int slope) {
+		near -= slope;
+		far += slope;
+		if (far > 0x100) {
+			far -= 0x100;
+			near += 0x100;
+			return true;
+		}
+		return false;
+	};
+	auto const stepRow = [&]() {
+		row += static_cast<std::uintptr_t>(static_cast<std::intptr_t>(pitch));
+		depth = StepRow(depth, rowWords, zbuffer);
+		alpha = StepRow(alpha, rowWords, abuffer);
+	};
+	auto const stepRight = [&]() {
+		depth = StepRight(depth, zbuffer);
+		alpha = StepRight(alpha, abuffer);
+	};
+	// The second pixel of an x-major point: a row on (2 * halfPitch: the
+	// pitch rounded toward zero to even).
+	std::intptr_t const below = static_cast<std::intptr_t>(halfPitch) * 2;
+	if (adz > dx && adz > ady) {
+		// Depth the longest: the depth moves one step a point.
+		if (dx > ady) {
+			int const slope = FPU::Ftol(FPU::Chop_Multiply(
+				FPU::Chop_Divide(static_cast<double>(ady), static_cast<double>(dx)), 256.0));
+			// Quirk kept: the column moves two a point while the depth and
+			// alpha words, the depth and the weights move one, so only
+			// every other column is drawn and the line covers half its
+			// rise; the first pixel gets the second's old value and the
+			// other way round.
+			for (int i = 0; i < dx; i += 2) {
+				std::uintptr_t const pixel = row + static_cast<std::uintptr_t>(i) * 2;
+				draw(pixel, pixel + static_cast<std::uintptr_t>(below), true);
+				if (shift(slope)) {
+					stepRow();
+					z += rowZ;
+				}
+				stepRight();
+				z += zStep;
+			}
+		} else {
+			int const slope = FPU::Ftol(FPU::Chop_Multiply(
+				FPU::Chop_Divide(static_cast<double>(dx), static_cast<double>(ady)), 256.0));
+			std::uintptr_t column = 0;
+			for (int count = ady; count > 0; --count) {
+				draw(row + column, row + column + 2, false);
+				if (shift(slope)) {
+					column += 2;
+					stepRight();
+				}
+				stepRow();
+				z += zStep + rowZ;
+			}
+		}
+	} else if (dx > ady) {
+		// x the longest: the depth by its own Bresenham error.
+		int const slope = FPU::Ftol(FPU::Chop_Multiply(
+			FPU::Chop_Divide(static_cast<double>(ady), static_cast<double>(dx)), 256.0));
+		int errorZ = dz2 - dx;
+		for (int i = 0; i < dx; ++i) {
+			std::uintptr_t const pixel = row + static_cast<std::uintptr_t>(i) * 2;
+			draw(pixel, pixel + static_cast<std::uintptr_t>(below), true); // quirk kept: swapped as above
+			if (shift(slope)) {
+				stepRow();
+				z += rowZ;
+			}
+			if (errorZ > 0) {
+				z += zStep;
+				errorZ -= dx2;
+			}
+			errorZ += dz2;
+			stepRight();
+		}
+	} else {
+		// y the longest.
+		int const slope = FPU::Ftol(FPU::Chop_Multiply(
+			FPU::Chop_Divide(static_cast<double>(dx), static_cast<double>(ady)), 256.0));
+		int errorZ = dz2 - ady;
+		std::uintptr_t column = 0;
+		for (int count = ady; count > 0; --count) {
+			draw(row + column, row + column + 2, false);
+			if (shift(slope)) {
+				column += 2;
+				stepRight();
+			}
+			if (errorZ > 0) {
+				z += zStep;
+				errorZ -= dy2;
+			}
+			errorZ += dz2;
+			stepRow();
+			z += rowZ;
+		}
+	}
+	Unlock();
+	return true;
 }

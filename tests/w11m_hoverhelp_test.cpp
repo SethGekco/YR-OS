@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include <new>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -140,6 +141,7 @@ void TestHalts()
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	TestKick();
 	TestHalts();
 	if (failures != 0) {

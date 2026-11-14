@@ -545,6 +545,63 @@ void MapClass::RedrawSidebar(int mode)
 	}
 }
 
+#include "game/globals.h"
+#include "graphics/surface.h"
+#include "messagelist/messagelistclass.h"
+#include "runtime/pending.h"
+#include "sidebar/sidebarclass.h"
+#include "super/chronoscreeneffect.h"
+#include "ui/gadgetclass.h"
+#include "ui/tooltipmanager.h"
+#include "ui/wwmouseclass.h"
+
+bool MapClass::SidebarCursorPending = false;
+
+// gamemd 0x4F4480 GScreenClass::Render()
+void MapClass::Render()
+{
+	Surface * const saved = DSurface::Temp; // 0x887314
+	DSurface::Temp = DSurface::Composite;   // 0x88731C
+	WWMouseClass::Instance->func_40(DSurface::Composite, false); // slot 16 on 0x887640
+	int const flag = RedrawBitfield; // +0x0C
+	RedrawBitfield = 0;
+	bool const any = flag != 0;
+	bool const full = flag == 2;
+	if (!ChronoScreenEffect::IsActive()) { // 0x53BAE0
+		// The composite surface is read again for each pass.
+		TacticalClass::Instance->Render(DSurface::Composite, any, 0); // 0x6D3D10 on 0x887324
+		TacticalClass::Instance->Render(DSurface::Composite, any, 1);
+		// Slot 16 (+0x40) on this object: TabClass's override, the same
+		// object here (MERGE).
+		TabClass::Instance.Draw(full); // 0x6D0A20
+		TacticalClass::Instance->Render(DSurface::Composite, any, 2);
+	}
+	if (SidebarCursorPending && !Unsorted::ArmageddonMode) { // 0xB0B519, 0xA8ED6B
+		WWMouseClass::Instance->func_40(DSurface::Sidebar, true); // 0x887300
+		SidebarCursorPending = false;
+	}
+	if (DisplayClass::Buttons != nullptr) { // 0xA8EF54
+		DisplayClass::Buttons->DrawAll(false); // slot 11
+	}
+	MessageListClass::Instance.Draw(); // 0x5D49A0 on 0xA8BC60
+	if (ToolTipManager::GameInstance != nullptr) { // 0x887368
+		ToolTipManager::GameInstance->Draw(false); // slot 3
+	}
+	if (Unsorted::EnableMPDebug) { // 0xA8B8B4
+		// CL is cleared before the call; the callee takes no notice of it.
+		Unsorted::DrawMPDebugInfo(); // 0x55F1E0
+	}
+	WWMouseClass::Instance->func_3C(DSurface::Composite, false); // slot 15
+	vt_entry_44(); // slot 17 (+0x44)
+	DSurface::Temp = saved;
+}
+
+// pending 0x4F45B0 MapClass::vt_entry_44()
+void MapClass::vt_entry_44()
+{
+	Pending::Call<void>(0x4F45B0, this);
+}
+
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "object/objectclass.h"

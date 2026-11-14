@@ -46,20 +46,15 @@ void TechnoClass_DrawVoxel(TechnoClass * self, VoxelStruct const * voxel, int fr
 // Converted in wave 13b (technoslots13.cpp): a call through the table.
 int TechnoClass_GetGuardRange(TechnoClass const * self, int mode);
 
-// (?) 0x6AC210 SidebarClass::GetToolTip(unsigned int) (named after the
-// DisplayClass function that forwards to it; 454 bytes, Sidebar.cpp's
-// strings): the tooltip text of gadget `id` (the strip's tabs and
-// cameos among others), null for an id it does not know. Called by
-// DisplayClass::GetToolTip on the same map object.
-WideChar const * SidebarClass_GetToolTip(SidebarClass * self, unsigned id);
-
 // 0x574000 MapClass::DestroyConcreteBridgeAt (YRpp's name): the concrete
 // bridge at `cell` is destroyed. Called by BombClass::Detonate for a
-// bridge repair hut.
+// bridge repair hut. Converted in wave 14a (map/mapbridges.cpp): the
+// forwarder is the real call (its caller is another agent's file).
 void MapClass_DestroyConcreteBridgeAt(MapClass * self, CellStruct const & cell);
 
 // 0x574C20 MapClass::DestroyWoodBridgeAt (YRpp's name): the same for a
-// wooden bridge. Called by BombClass::Detonate.
+// wooden bridge. Called by BombClass::Detonate. Converted in wave 14a: the
+// real call.
 void MapClass_DestroyWoodBridgeAt(MapClass * self, CellStruct const & cell);
 
 } // namespace Seam

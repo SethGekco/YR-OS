@@ -28,6 +28,8 @@
 #include "graphics/surface.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "radar/radarclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
@@ -321,6 +323,307 @@ bool DamageBridge(MapClass * map, int base, CellStruct const * cell, bool concre
 	return false;
 }
 
+// 1 / 0x7FFFFFFE as the executable holds it (0x7E3570).
+constexpr double RandomScale = 4.656612877414201e-10;
+
+// `base` moved by up to 25 leptons either way: a draw of 0 .. 0x7FFFFFFE
+// as a fraction, less one half, times 50 (0x7E1738, 0x7E4F50), the int
+// added on the FPU, then truncated (0x7C5F00).
+int Jitter(Randomizer & random, int base)
+{
+	double const unit = FPU::Chop_Multiply(random.RandomRanged(0, 0x7FFFFFFE), RandomScale); // 0x65C7E0
+	return FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Subtract(unit, 0.5), 50.0), base));
+}
+
+// An explosion over `cell`: its centre at its level (0xABDE88 a level),
+// jittered in X, then Y; one of the rules' BridgeExplosions (+0x158),
+// after 1 to 5 frames, once.
+void ExplodeOver(CellClass const * cell)
+{
+	Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230, +0x218
+	CoordStruct at{cell->MapCoords.X * 256 + 0x80, cell->MapCoords.Y * 256 + 0x80,
+		cell->Level * MapClass::LevelHeight}; // +0x24; +0x11B
+	at.X = Jitter(random, at.X);
+	at.Y = Jitter(random, at.Y);
+	RulesClass const & rules = *RulesClass::Instance; // 0x8871E0
+	// Deliberate: with an empty list nothing more happens, as when the
+	// animation cannot be allocated (the original draws an index into the
+	// empty list and reads it).
+	if (rules.BridgeExplosions.Count > 0 && GameNewWorks<AnimClass>) { // +0x168
+		// (operator new(0x1C8) comes first in the original; the two draws
+		// follow it, only when it succeeded.)
+		int const delay = random.RandomRanged(1, 5);
+		int const pick = random.RandomRanged(0, rules.BridgeExplosions.Count - 1);
+		GameNew<AnimClass>(rules.BridgeExplosions.Items[pick], at, delay, 1, 0x600u, 0, false); // +0x15C; 0x421EA0
+	}
+}
+
+// The body of 0x575220, 0x575540, 0x575870 and 0x575BA0 (their
+// disassembly compared: the same instructions with the overlay numbers
+// and the direction changed). From the middle of the bridge through
+// `cell`, four sections toward its longer side (higher coordinates when
+// both are as long) are blown up: unless a section is gone already, an
+// explosion over each of its three cells across; then it takes hits
+// (Damage...Bridge) until one destroys it, three at most. The walk stops
+// at the bridge's end. The zones are made afresh and the view's
+// field_D7C set.
+void DemolishBridge(MapClass * map, BridgeKind const & kind, CellStruct const * cell)
+{
+	auto const onBridge = [&kind](CellStruct const & at) {
+		return kind.Has(MapClass::Instance.GetCellAt(at)->OverlayTypeIndex); // 0x5657A0; +0x44
+	};
+	CellStruct const along = kind.Along();
+	// How many steps each way to the first cell off the bridge, toward
+	// lower coordinates first.
+	int behind = 0;
+	CellStruct at = *cell;
+	do {
+		at = Moved(at, along, -1);
+		++behind;
+	} while (onBridge(at));
+	int ahead = 0;
+	at = *cell;
+	do {
+		at = Moved(at, along, 1);
+		++ahead;
+	} while (onBridge(at));
+	int const step = ahead < behind ? -1 : 1;
+	// The middle (the difference halved toward zero), in 16 bits.
+	CellStruct cursor = Moved(*cell, along, -((behind - ahead) / 2));
+
+	int sections = 4;
+	while (sections > 0) {
+		if (MapClass::Instance.GetCellAt(cursor)->OverlayTypeIndex != kind.Gone()) {
+			for (int across = -1; across <= 1; ++across) {
+				ExplodeOver(MapClass::Instance.GetCellAt(Moved(cursor, kind.Across(), across)));
+			}
+		}
+		for (int tries = 0; tries < 3; ++tries) {
+			bool const destroyed = kind.Base == 0xCD ? map->DamageConcreteBridge(&cursor) // 0x57CCF0
+													 : map->DamageWoodBridge(&cursor);   // 0x57BAA0
+			if (destroyed) {
+				break;
+			}
+		}
+		cursor = Moved(cursor, along, step);
+		--sections;
+		if (!onBridge(cursor)) {
+			break;
+		}
+	}
+	map->Update_Pathfinding_1(); // 0x56C510
+	// Deliberate: without a view the flag is not set (the original writes
+	// through the null pointer).
+	if (TacticalClass::Instance != nullptr) { // 0x887324
+		TacticalClass::Instance->field_D7C = true; // +0xD7C
+	}
+}
+
+// The body of 0x574780 and 0x5749C0 (the same instructions with the
+// overlay numbers 0x83 apart): the bridge whose overlay is at `cell` is
+// demolished (DemolishBridge) from the middle cell of the section across
+// it: the cell after `cell` across when the one before has no bridge, else
+// `cell` when the one two before has none, else the one before.
+void DemolishBridgeAt(MapClass * map, int base, CellStruct const * cell)
+{
+	bool const concrete = base == 0xCD;
+	int const overlay = MapClass::Instance.GetCellAt(*cell)->OverlayTypeIndex; // +0x44
+	auto const onBridge = [base](CellStruct const & at) {
+		int const there = MapClass::Instance.GetCellAt(at)->OverlayTypeIndex;
+		return there >= base && there <= base + 27;
+	};
+	if ((overlay >= base && overlay <= base + 8) || (overlay >= base + 18 && overlay <= base + 21) || overlay == base + 26) {
+		// Along X: across is Y.
+		auto const demolish = [map, concrete](CellStruct const & at) {
+			if (concrete) {
+				map->DemolishConcreteBridgeX(&at); // 0x575870
+			} else {
+				map->DemolishWoodBridgeX(&at); // 0x575220
+			}
+		};
+		CellStruct const before{cell->X, static_cast<short>(cell->Y - 1)};
+		if (!onBridge(before)) {
+			demolish(CellStruct{cell->X, static_cast<short>(cell->Y + 1)});
+			return;
+		}
+		if (!onBridge(CellStruct{cell->X, static_cast<short>(cell->Y - 2)})) {
+			demolish(*cell);
+			return;
+		}
+		demolish(before);
+		return;
+	}
+	if ((overlay >= base + 9 && overlay <= base + 17) || (overlay >= base + 22 && overlay <= base + 25)
+		|| overlay == base + 27) {
+		// Along Y: across is X.
+		auto const demolish = [map, concrete](CellStruct const & at) {
+			if (concrete) {
+				map->DemolishConcreteBridgeY(&at); // 0x575BA0
+			} else {
+				map->DemolishWoodBridgeY(&at); // 0x575540
+			}
+		};
+		if (!onBridge(CellStruct{static_cast<short>(cell->X - 1), cell->Y})) {
+			demolish(CellStruct{static_cast<short>(cell->X + 1), cell->Y});
+			return;
+		}
+		if (!onBridge(CellStruct{static_cast<short>(cell->X - 2), cell->Y})) {
+			demolish(*cell);
+			return;
+		}
+		demolish(*cell - CellStruct{1, 0}); // 0x588C60
+	}
+}
+
+// The body of 0x574000 and 0x574C20 (the same instructions but for the
+// overlay numbers, the tile set and the low bridge function called).
+void DestroyBridgeAt(MapClass * map, bool concrete, CellStruct const & cell)
+{
+	// A low bridge of the kind within two cells (by columns of X from the
+	// west, each from the north): demolished.
+	int const base = concrete ? 0xCD : 0x4A;
+	for (int dx = -2; dx < 3; ++dx) {
+		for (int dy = -2; dy < 3; ++dy) {
+			CellStruct const at{static_cast<short>(cell.X + dx), static_cast<short>(cell.Y + dy)};
+			int const overlay = MapClass::Instance.GetCellAt(at)->OverlayTypeIndex; // +0x44
+			if (overlay >= base && overlay <= base + 27) {
+				if (concrete) {
+					map->DemolishConcreteBridge(&at); // 0x5749C0
+				} else {
+					map->DemolishWoodBridge(&at); // 0x574780
+				}
+				return;
+			}
+		}
+	}
+
+	// A high bridge: the cell when it is a bridge head or body (+0x140
+	// 0x100, 0x400), else the first such cell up to three steps away in
+	// the eight directions from the north round. None: nothing.
+	unsigned const standing = static_cast<unsigned>(CellFlag::BridgeHead) | static_cast<unsigned>(CellFlag::BridgeBody);
+	CellClass const * found = MapClass::Instance.GetCellAt(cell);
+	if ((found->Flags & standing) == 0) {
+		int direction = 0;
+		for (int turn = 0; turn < 8; ++turn) {
+			CellStruct at = cell;
+			bool hit = false;
+			for (int steps = 0; steps < 3 && !hit; ++steps) {
+				at = Moved(at, Unsorted::AdjacentCell[direction], 1); // 0x89F688
+				found = MapClass::Instance.GetCellAt(at);
+				hit = (found->Flags & standing) != 0;
+			}
+			if (hit) {
+				break;
+			}
+			direction = (direction + 1) & 7;
+		}
+	}
+	unsigned const flags = found->Flags;
+	if ((flags & standing) == 0) {
+		return;
+	}
+	// Where the walk starts: a head's own cell when it is the owner cell
+	// (0x80), else its owner cell's; on the body, up to four cells along
+	// the bridge (direction 2, with 0x800 direction 4) to the first that is
+	// not body, then two back.
+	CellStruct start;
+	if ((flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) {
+		if ((flags & static_cast<unsigned>(CellFlag::BridgeOwner)) != 0) {
+			start = found->MapCoords; // +0x24
+		} else {
+			// Deliberate: a head without an owner cell (the original reads
+			// through the null pointer) is left alone.
+			if (found->BridgeOwnerCell == nullptr) { // +0x2C
+				return;
+			}
+			start = found->BridgeOwnerCell->MapCoords;
+		}
+	} else {
+		int const ahead = (flags & static_cast<unsigned>(CellFlag::BridgeDir)) != 0 ? 4 : 2;
+		CellStruct at = found->MapCoords;
+		for (int tries = 0;;) {
+			at = Moved(at, Unsorted::AdjacentCell[ahead], 1);
+			if ((MapClass::Instance.GetCellAt(at)->Flags & static_cast<unsigned>(CellFlag::BridgeBody)) == 0) {
+				break;
+			}
+			if (++tries >= 4) {
+				return;
+			}
+		}
+		start = Moved(at, Unsorted::AdjacentCell[(ahead - 4) & 7], 2);
+	}
+
+	// (A DynamicVectorClass is made here, empty, and given back at the
+	// end; nothing uses it.)
+	// From there toward the north (0x800: the west) while on the map
+	// (MapCoordBounds) to the cell that starts the bridge (tile numbers
+	// from the set: 0xAA0E28 concrete, 0xABAD1C wood). Not found: only the
+	// zones are made afresh.
+	int const walk = (flags & static_cast<unsigned>(CellFlag::BridgeDir)) != 0 ? 6 : 0;
+	int const set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+	LTRBStruct const & bounds = map->MapCoordBounds; // +0x124
+	auto const inside = [&bounds](CellStruct const & at) {
+		return at.X >= bounds.Left && at.X <= bounds.Left + bounds.Right && at.Y >= bounds.Top
+			&& at.Y <= bounds.Top + bounds.Bottom;
+	};
+	CellStruct cursor = start;
+	bool started = false;
+	while (inside(cursor)) {
+		int const index = cursor.Y * 512 + cursor.X;
+		// (The map's own cell list, +0x13C, read without a range check in
+		// the original; the bounds keep it in range.)
+		if (index >= 0 && index < 0x40000 && map->CellItems[index] != nullptr) {
+			CellClass const * const there = MapClass::Instance.GetCellAt(cursor);
+			if (MapClass::IsBridgeStartCell(there->IsoTileTypeIndex - set + 1, there)) { // +0x38; 0x5746C0
+				started = true;
+				break;
+			}
+		}
+		cursor = Moved(cursor, Unsorted::AdjacentCell[walk], 1);
+	}
+	if (started) {
+		// The start takes hits (DamageBridgeAt) until one counts, three at
+		// most; then back along the bridge to the cell that ends it, while
+		// on the map, and the cell before that takes hits the same way
+		// (not for a tile number of -1).
+		for (int tries = 0; tries < 3; ++tries) {
+			if (map->DamageBridgeAt(&cursor)) { // 0x587180
+				break;
+			}
+		}
+		int const back = (walk - 4) & 7;
+		CellStruct at = cursor;
+		for (;;) {
+			at = Moved(at, Unsorted::AdjacentCell[back], 1);
+			CellClass const * const there = MapClass::Instance.GetCellAt(at);
+			if (!inside(at)) {
+				break;
+			}
+			int const tile = there->IsoTileTypeIndex - set + 1;
+			if (MapClass::IsBridgeEndCell(tile, back, there)) { // 0x574600
+				if (tile != -1) {
+					CellStruct const end = Moved(at, Unsorted::AdjacentCell[(back - 4) & 7], 1);
+					for (int tries = 0; tries < 3; ++tries) {
+						if (map->DamageBridgeAt(&end)) {
+							break;
+						}
+					}
+				}
+				break;
+			}
+		}
+		// Quirk kept: the wood function too checks the bridges beside with
+		// the concrete one's CollapseBridgeNear.
+		map->CollapseBridgeNear(&cursor); // 0x576770
+		// Deliberate: without a view the flag is not set (the original
+		// writes through the null pointer).
+		if (TacticalClass::Instance != nullptr) { // 0x887324
+			TacticalClass::Instance->field_D7C = true; // +0xD7C
+		}
+	}
+	map->Update_Pathfinding_1(); // 0x56C510
+}
+
 } // namespace
 
 namespace {
@@ -542,6 +845,54 @@ bool MapClass::DamageWoodBridge(CellStruct const * cell)
 bool MapClass::DamageConcreteBridge(CellStruct const * cell)
 {
 	return DamageBridge(this, 0xCD, cell, true);
+}
+
+// gamemd 0x575220 MapClass::DemolishWoodBridgeX(CellStruct const *) (?)
+void MapClass::DemolishWoodBridgeX(CellStruct const * cell)
+{
+	DemolishBridge(this, WoodX, cell);
+}
+
+// gamemd 0x575540 MapClass::DemolishWoodBridgeY(CellStruct const *) (?)
+void MapClass::DemolishWoodBridgeY(CellStruct const * cell)
+{
+	DemolishBridge(this, WoodY, cell);
+}
+
+// gamemd 0x575870 MapClass::DemolishConcreteBridgeX(CellStruct const *) (?)
+void MapClass::DemolishConcreteBridgeX(CellStruct const * cell)
+{
+	DemolishBridge(this, ConcreteX, cell);
+}
+
+// gamemd 0x575BA0 MapClass::DemolishConcreteBridgeY(CellStruct const *) (?)
+void MapClass::DemolishConcreteBridgeY(CellStruct const * cell)
+{
+	DemolishBridge(this, ConcreteY, cell);
+}
+
+// gamemd 0x574780 MapClass::DemolishWoodBridge(CellStruct const *) (?)
+void MapClass::DemolishWoodBridge(CellStruct const * cell)
+{
+	DemolishBridgeAt(this, 0x4A, cell);
+}
+
+// gamemd 0x5749C0 MapClass::DemolishConcreteBridge(CellStruct const *) (?)
+void MapClass::DemolishConcreteBridge(CellStruct const * cell)
+{
+	DemolishBridgeAt(this, 0xCD, cell);
+}
+
+// gamemd 0x574C20 MapClass::DestroyWoodBridgeAt(CellStruct const &)
+void MapClass::DestroyWoodBridgeAt(CellStruct const & cell)
+{
+	DestroyBridgeAt(this, false, cell);
+}
+
+// gamemd 0x574000 MapClass::DestroyConcreteBridgeAt(CellStruct const &)
+void MapClass::DestroyConcreteBridgeAt(CellStruct const & cell)
+{
+	DestroyBridgeAt(this, true, cell);
 }
 
 // gamemd 0x56EB80 MapClass::ReplaceTile(CellStruct const *, int, int, int, bool) (?)

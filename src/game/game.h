@@ -41,11 +41,36 @@ bool AlwaysFalse();
 // function (the code in ECX). Named by behavior.
 [[noreturn]] void Exit(int code);
 
-// (?) The shutdown before an emergency exit (239 bytes: quits the main
-// window, pumps its messages, closes what the session opened and frees the
-// game's data, through 0x5D4D50, 0x5DA720 and 0x6BE1C0). Not converted: a
+// (?) The shutdown before an emergency exit: ShutdownState becomes 1 and
+// WM_DESTROY (2) is posted to the main window; while the window exists
+// the message pump (0x5D4D50) runs until ShutdownState is no longer 1.
+// Then the automation object's registration is revoked (once; it becomes
+// -1), the object is disconnected and OLE closed; the mouse is released
+// (slot 5) and deleted, the pointer cleared; an allocated MouseShape is
+// freed (see the body) and no longer allocated; WM_QUIT is posted (code
+// 0), and the network interface (0x5DA720) and the game's data (0x6BE1C0)
+// are freed. Named by behavior.
+void ShutDown();
+
+// (?) Clears 0xA8D610 and deletes the network interface (YRpp
+// WinsockInterfaceClass::Instance, 0x887628; not declared here), clearing
+// the pointer. Not converted (34 bytes; the class is not declared): a
 // pending seam (runtime/pending.h) whose test handler has the signature
 // void(). Named by behavior.
-void ShutDown();
+void FreeNetworkInterface();
+
+// (?) Frees the game's data at the end (2,697 bytes, 42 callees, among
+// them 0x5DA720). Not converted: a pending seam whose test handler has
+// the signature void(). Named by behavior.
+void FreeGameData();
+
+// (?) WinMain's "Init Encryption Keys" step (0x6BD71D .. 0x6BD7C5 inside
+// WinMain 0x6BB9A0, not a function of its own; WinMain is not converted):
+// the key text built into the game (0x7E1A80, a [PublicKey] block) is read
+// through a RAMFileClass into an INIClass (Load without comments), and
+// MixFileClass::ArchiveKey becomes its GetPKey(true): the exponent 65537
+// and a 319-bit modulus. The log lines around it are compiled out. Named
+// by behavior.
+void InitEncryptionKeys();
 
 } // namespace Game

@@ -158,7 +158,8 @@ int main()
 		Check("Engineer=no", !s.IsEngineer());
 	}
 
-	RulesClass::Instance = nullptr;
+	// RulesClass::Instance stays: the unit types die at the return and tell
+	// the rules (0x748190).
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

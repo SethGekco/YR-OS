@@ -11,7 +11,6 @@
 #include "particle/particleclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "particle/particletypeclass.h"
-#include "pending/seams_upper.h"
 #include "runtime/cellcoords.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
@@ -166,7 +165,7 @@ void ParticleSystemClass::DrawIt(Point2D const * location, RectangleStruct const
 	// fails, nothing is drawn here.
 	SpotlightClass * const light = new SpotlightClass(Location, size); // 0x5FF250
 	light->MovementRadius = SpotlightRadius; // +0xC; +0xF4
-	Seam::SpotlightClass_Draw(light); // 0x5FF850
+	light->Draw(); // 0x5FF850
 	delete light; // 0x5FF2D0, operator delete
 }
 

@@ -8,8 +8,8 @@ class Surface;
 
 // The mouse cursor: its position, image and capture state (YRpp
 // WWMouseClass.h; vtable 0x7F7B2C, 18 slots). The virtuals are declared in
-// vtable order. Not declared: slot 0's own body (0x7BA3A0) and slot 15
-// func_3C (0x7B90C0): not converted, and nothing converted calls them.
+// vtable order. Not declared: slot 0's own body (0x7BA3A0): not
+// converted, and nothing converted calls it.
 // Slot 1 is pure (0x7B8A00, not converted; test doubles fill it). The
 // cursor is a software one while the game has the mouse
 // captured (Captured): the picture under it is kept in SavedBackground
@@ -78,6 +78,27 @@ public:
 	virtual void GetCoords(Point2D * buffer) const;
 	// Slot 14 (+0x38).
 	virtual void SetCoords(Point2D coords);
+
+	// Slot 15 (+0x3C), YRpp func_3C: draws the cursor on another
+	// `surface` too, keeping what it covers. Only for a shown cursor (slot
+	// 2) of a captured mouse (slot 7) and a surface that is not the
+	// mouse's own. The cursor goes `shift` pixels to the right of
+	// SavedRect: with `alternate` -ViewBounds.Width in sidebar mode
+	// (GameOptionsClass::SidebarMode), else 0; without it 0 in sidebar
+	// mode, else the larger of the surface's width less
+	// WindowBounds.Width and -DSurface::Sidebar's width (each width asked
+	// again for the answer). Without the kept picture (Buffer6C with
+	// `alternate`, else Buffer58) or SavedBackground, the kept rectangle's
+	// width (Rect3 or Rect2) becomes 0 and that is all. Otherwise, under
+	// the mouse mutex: the kept rectangle becomes SavedRect moved by
+	// `shift`, that part of `surface` is copied into the kept picture
+	// (slot 2 with false, true) and into SavedBackground (with `alternate`
+	// and the rectangle starting left of 0 by less than SavedBackground's
+	// width, from x 0 into SavedBackground at minus its X), then the
+	// cursor is drawn there (DrawCursorOn(surface, shift, 0)). Deliberate
+	// guard: without DSurface::Sidebar where its width is asked, nothing
+	// happens (the original calls through null).
+	virtual void func_3C(Surface * surface, bool alternate);
 
 	// Slot 16 (+0x40), YRpp func_40: puts a kept picture back on
 	// `surface`: Rect2 from Buffer58, or with `alternate` Rect3 from

@@ -55,6 +55,18 @@ GaugeClass::GaugeClass(unsigned id, int x, int y, int width, int height)
 	ClickDiff = 0;
 }
 
+// gamemd 0x5581A0 GaugeClass::GaugeClass(GaugeClass&) (?)
+GaugeClass::GaugeClass(GaugeClass & other)
+	: ControlClass(other) // 0x48E570
+	, IsColorized(other.IsColorized)
+	, HasThumb(other.HasThumb)
+	, IsHorizontal(other.IsHorizontal)
+	, MaxValue(other.MaxValue)
+	, CurrentValue(other.CurrentValue)
+	, ClickDiff(other.ClickDiff)
+{
+}
+
 // gamemd 0x4E30D0 GaugeClass::~GaugeClass()
 GaugeClass::~GaugeClass() = default;
 

@@ -22,6 +22,13 @@ public:
 	// ConsideredAircraft cleared, Parasiteable and Bunkerable set.
 	explicit UnitTypeClass(char const * id);
 
+	// The destructor (slot 8, the deleting variant): the expired pointer
+	// is announced (AbstractClass::AnnounceExpiredPointer, removed), the
+	// type leaves Array, then TechnoTypeClass's part goes. A test that lets
+	// a unit type die installs rules first (tests/w12a_typerules.h): the
+	// announcement tells RulesClass::Instance, read unchecked.
+	~UnitTypeClass() override;
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {DCBD42EA-0546-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;

@@ -275,7 +275,7 @@ int main()
 	TiberiumClass ore;
 	ore.Value = 25;
 	TiberiumClass * ores[1] = {&ore};
-	TiberiumClass::ArrayItems = ores;
+	TiberiumClass::Array.Items = ores;
 	countryA.IncomeMult = 1.0f;
 	a.Type = &countryA;
 	a.Balance = 0;
@@ -285,7 +285,7 @@ int main()
 	countryA.IncomeMult = 1.5f;
 	a.GiveTiberium(4.0f, 0);
 	Check("give tiberium with income multiplier", a.Balance == 400 && a.PointTotal == 70);
-	TiberiumClass::ArrayItems = nullptr;
+	TiberiumClass::Array.Items = nullptr;
 
 	// AssignHandicap: biases of the difficulty, times GameSpeedBias for the
 	// speeds and build time, times the country outside the campaign.

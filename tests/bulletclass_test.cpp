@@ -21,7 +21,7 @@ void Check(char const * what, bool ok)
 	}
 }
 
-class Bullet : public FakeBullet
+class Bullet : public TypedFakeBullet
 {
 public:
 	HouseClass * GetOwningHouse() const override { return nullptr; }

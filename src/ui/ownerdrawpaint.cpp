@@ -22,6 +22,8 @@ TooltipBlitStateStruct TooltipBlitState = {}; // 0xAC1CB8
 ConvertClass * CloseButtonConvert = nullptr;  // 0xB0FB78
 ConvertClass * SideButtonConvert = nullptr;   // 0xB0FBE8
 int IMEResult = 0;                            // 0xB73570
+unsigned PrimaryTextColor = 0;                // 0xAC18A4
+unsigned TooltipBackgroundColor = 0;          // 0xAC48B0
 
 } // namespace OwnerDraw
 
@@ -220,6 +222,68 @@ bool OwnerDraw::RestoreTooltipBackground()
 	DSurface::Primary->CopyFromPart(&to, state.BackingSurface, &from, false, true); // slot 2; 0x887308
 	state.BackgroundRestored = 1;
 	return true;
+}
+
+// gamemd 0x610950 OwnerDraw::DrawTooltip(bool)
+bool OwnerDraw::DrawTooltip(bool captureBackground)
+{
+	TooltipBlitStateStruct & state = TooltipBlitState;
+	if (state.Active == 0) { // 0xAC1DCC
+		return false;
+	}
+	if (captureBackground) {
+		if (state.BackingSurface != nullptr) {
+			delete state.BackingSurface; // slot 0 with 1
+		}
+		state.BackingSurface = nullptr;
+		// The BSurface constructor in line: two bytes a pixel, a buffer of
+		// its own (Buffer 0x43AD00).
+		state.BackingSurface = new BSurface(state.Rect.Width, state.Rect.Height, 2, nullptr); // 0x7C8E17
+		RectangleStruct const to{0, 0, state.Rect.Width, state.Rect.Height};
+		state.BackingSurface->CopyFromPart(&to, DSurface::Primary, &state.Rect, false, true); // slot 2
+	}
+	RectangleStruct rect = state.Rect;
+	state.BackgroundRestored = 0; // 0xAC1DD0
+	unsigned const fill = TooltipBackgroundColor == 0xFFFFFFFFu ? 0xFFFFFFFFu : PixelOf(TooltipBackgroundColor);
+	DSurface::Primary->Lock(0, 0);           // slot 23
+	DSurface::Primary->FillRect(rect, fill); // slot 5
+	DSurface::Primary->Unlock();             // slot 24
+	DimBands(&rect, DSurface::Primary, 8, 4); // 0x6219D0
+	WideChar const * const text = state.Text; // 0xAC1CCC
+	int length = 0;
+	while (text[length] != 0) { // wcslen, 0x7CA405
+		++length;
+	}
+	PrintTextFixedLength(PrimaryTextColor, nullptr, &rect, text, length, 1, 1, DSurface::Primary, 0); // 0x6211D0
+	rect.X += 1;
+	rect.Y += 1;
+	rect.Width -= 2;
+	rect.Height -= 2;
+	DrawBeveledBorder(DSurface::Primary, &rect, 1, -1); // 0x6208F0
+	return true;
+}
+
+// gamemd 0x621040 OwnerDraw::DrawWideText(Surface*, const wchar_t*, RECT*, BitFont*, COLORREF, int, int, int, int, int)
+int OwnerDraw::DrawWideText(Surface * surface, WideChar const * text, LTRBStruct * rect, BitFont * font,
+	unsigned color, int style, int, int, int backgroundMode, int colorAdjust)
+{
+	unsigned const pixel = PixelOf(color);
+	int const left = rect->Left;
+	int const width = rect->Right - left;
+	int top = rect->Top;
+	int const height = rect->Bottom - top;
+	if ((style & 4) != 0) { // the low byte is tested
+		int textWidth = 0;
+		int textHeight = 0;
+		font->GetTextDimension(text, &textWidth, &textHeight, width); // 0x433CF0
+		top += (height - textHeight) / 2;                              // cdq / sub / sar
+	}
+	font->SetField41(true);                                 // 0x433C90
+	font->SetBounds(rect);                                  // 0x433CA0
+	font->SetColor(static_cast<unsigned short>(pixel));     // 0x433C70
+	BitText::Instance.DrawText(font, surface, text, left, top, width, height, static_cast<char>(style),
+		backgroundMode, colorAdjust); // 0x434CD0, 0x89C4B8
+	return 0;
 }
 
 // gamemd 0x6211D0 OwnerDraw::PrintTextFixedLength(unsigned int, BitFont*, RectangleStruct*, const wchar_t*, int, int, int, Surface*, int)

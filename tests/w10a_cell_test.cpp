@@ -1126,10 +1126,10 @@ int main()
 	Setup();
 	LentArray<OverlayTypeClass *> lentOverlays(OverlayTypeClass::Array, overlayItems, 0x20);
 	LentArray<IsometricTileTypeClass *> lentTiles(IsometricTileTypeClass::Array, tileItems, 40);
-	TiberiumClass ** const savedOre = TiberiumClass::ArrayItems;
-	int const savedOreCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = oreItems;
-	TiberiumClass::ArrayCount = 1;
+	TiberiumClass ** const savedOre = TiberiumClass::Array.Items;
+	int const savedOreCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = oreItems;
+	TiberiumClass::Array.Count = 1;
 
 	TestShadowCells();
 	TestGrowth();
@@ -1138,8 +1138,8 @@ int main()
 	TestWalls();
 	TestPathfinding2();
 
-	TiberiumClass::ArrayItems = savedOre;
-	TiberiumClass::ArrayCount = savedOreCount;
+	TiberiumClass::Array.Items = savedOre;
+	TiberiumClass::Array.Count = savedOreCount;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

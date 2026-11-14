@@ -29,6 +29,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -78,6 +79,7 @@ AITriggerTypeClass * Find(char const * id)
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	// SHPStruct::~SHPStruct: a plain shape does nothing; a reference (Type
 	// -1) frees its loaded shape and its name and leaves the list.
 	{

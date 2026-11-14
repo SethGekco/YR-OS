@@ -1,7 +1,10 @@
 #include "tactical/tacticalclass.h"
 
 #include "game/initialvalues.h"
+#include "rules/rulesclass.h"
 #include "runtime/fpu.h"
+#include "runtime/systemtimer.h"
+#include "wave/waveclass.h"
 
 #include "cell/cellclass.h"
 #include "display/displayclass.h"
@@ -12,6 +15,8 @@
 #include "graphics/surface.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
+
+#include <cstring>
 
 TacticalSelectableStruct TacticalClass::TacticalSelectables[500];
 RectangleStruct TacticalClass::view_bound = {0, 0, 0, 0};
@@ -29,7 +34,133 @@ int Div256TowardZero(int product)
 	return (product + ((product >> 31) & 0xFF)) >> 8;
 }
 
+float FloatBits(unsigned bits)
+{
+	float value;
+	std::memcpy(&value, &bits, sizeof(value));
+	return value;
+}
+
+// The view goes to `point`: ClampTacticalPos's answer unless the point was
+// in range or the game is in Armageddon mode, then both coordinates, the
+// view's origin and Redrawing (inlined twice in Update).
+void MoveView(TacticalClass & view, Point2D point)
+{
+	Point2D clamped = point;
+	if (view.ClampTacticalPos(&clamped) && !Unsorted::ArmageddonMode) {
+		point = clamped;
+	}
+	view.TacticalCoord1 = point;
+	view.TacticalCoord2 = point;
+	view.UpdateViewOrigin();
+	view.Redrawing = true;
+}
+
 } // namespace
+
+// gamemd 0x6D1C20 TacticalClass::TacticalClass()
+TacticalClass::TacticalClass()
+{
+	// AbstractClass() (0x410170) has run; then the stores in the
+	// executable's order.
+	LastAIFrame = -1;
+	field_AC = false;
+	field_AD = false;
+	ZoomInFactor = 1.0;
+	TacticalPos = Point2D{0, 0};
+	LastTacticalPos = Point2D{0, 0};
+	Point_C8 = Point2D{OffViewCoords.X, OffViewCoords.Y};
+	Point_D0 = Point2D{OffViewCoords.X, OffViewCoords.Y};
+	field_D8 = 0.0f;
+	field_DC = 0.0f;
+	VisibleCellCount = 0;
+	TacticalCoord1 = Point2D{0, 0};
+	field_D6C = 0;
+	field_D70 = 0;
+	TacticalCoord2 = Point2D{0, 0};
+	field_D7C = true;
+	Redrawing = false; // and the padding byte at +0xD7E
+	ContainingMapCoords = RectangleStruct{InitialValues::g_b0cd60, InitialValues::g_b0cd64, InitialValues::g_b0cd68,
+		InitialValues::g_b0cd6c};
+	Band = LTRBStruct{0, 0, 0, 0};
+	MouseFrameIndex = 0;
+	// The countdown starts now on its clock (0x6C8C40) with nothing left.
+	StartTime.StartTime = static_cast<int>(SystemTimer::GetTime());
+	StartTime.TimeLeft = 0;
+	SelectableCount = 0;
+	for (CellClass *& cell : VisibleCells) { // rep stosd, 800 dwords
+		cell = nullptr;
+	}
+	ScreenText[0] = 0;
+	EndGameGraphicsFrame = -1;
+	// The angles are the doubles 60 and 45 degrees in radians (0xB0CD88,
+	// 0xB0CE98), the scale 60.0f / sqrt(131072) (0xB0CD78); each stored to
+	// a float under the game's rounding.
+	Matrix3D_MakeIdentity(&Unused_Matrix3D);
+	Matrix3D_RotateX(&Unused_Matrix3D, FPU::Chop_To_Float(InitialValues::g_b0cd88));
+	Matrix3D_RotateZ(&Unused_Matrix3D, FPU::Chop_To_Float(InitialValues::g_b0ce98));
+	Matrix3D_Scale(&Unused_Matrix3D, FPU::Chop_To_Float(FPU::Chop_Divide(60.0, InitialValues::g_b0cd78)));
+	float const third = FloatBits(0x408888CEu);  // 4.2666...
+	float const twoThirds = FloatBits(0x410888CEu); // 8.5333...
+	float const row[3][4] = {
+		{third, twoThirds, 0.0f, 0.0f},
+		{-third, twoThirds, 0.0f, 0.0f}, // 0xC08888CE
+		{0.0f, 0.0f, 1.0f, 0.0f},
+	};
+	std::memcpy(IsoTransformMatrix.row, row, sizeof(row));
+	Instance = this; // 0x887324
+}
+
+// gamemd 0x6D2540 TacticalClass::Update()
+void TacticalClass::Update()
+{
+	if ((Unsorted::RecordingFlag & 2) != 0) { // a recording playing back
+		return;
+	}
+	bool moved = false;
+	if (LastAIFrame != Unsorted::CurrentFrame) {
+		// field_D8 compared with 0.0f: equal or unordered (NaN) is no move.
+		bool const stepping = !(field_D8 == 0.0f) && field_D8 == field_D8;
+		if (Game::ScenarioStarted && (Point_D0.X != OffViewCoords.X || Point_D0.Y != OffViewCoords.Y) && stepping) {
+			// flds; fadds; fsts: the float keeps the sum stored under the
+			// game's rounding, the comparison sees the sum itself.
+			double const sum = FPU::Chop_Add(field_DC, field_D8);
+			field_DC = FPU::Chop_To_Float(sum);
+			if (sum > 1.0) {
+				field_DC = 1.0f;
+			}
+			Point2D point;
+			LerpPoint(&point, &Point_C8, &Point_D0, field_DC);
+			if (field_DC >= 1.0f) { // done: the move is forgotten
+				Point_D0 = Point2D{0, 0};
+				Point_C8 = Point2D{0, 0};
+				field_D8 = 0.0f;
+				field_DC = 0.0f;
+			}
+			MoveView(*this, point);
+			moved = true;
+		}
+		// The countdown on SystemTimer's clock (0x6C8C40), inlined.
+		int left = StartTime.TimeLeft;
+		if (StartTime.StartTime != -1) {
+			int const elapsed = static_cast<int>(SystemTimer::GetTime()) - StartTime.StartTime;
+			left = elapsed < left ? left - elapsed : 0;
+		}
+		if (left == 0) {
+			// A new countdown of WaypointAnimationSpeed ticks; the
+			// executable copies a temporary's clock dword it never set
+			// into +0xDA8 (StartTime.Clock, never read): 0 here.
+			StartTime.StartTime = static_cast<int>(SystemTimer::GetTime());
+			StartTime.Clock = 0;
+			StartTime.TimeLeft = RulesClass::Instance->WaypointAnimationSpeed; // +0x50
+			++MouseFrameIndex;
+		}
+	}
+	LastAIFrame = Unsorted::CurrentFrame;
+	if ((TacticalCoord2.X != TacticalCoord1.X || TacticalCoord2.Y != TacticalCoord1.Y) && !moved) {
+		MoveView(*this, TacticalCoord2);
+	}
+}
 
 // gamemd 0x6D20E0 TacticalClass::AdjustForZ(int height)
 int TacticalClass::AdjustForZ(int height)
@@ -722,4 +853,12 @@ CellStruct * TacticalClass::GetPlacementCell(CellStruct * result, CellStruct con
 	(void)foundation;
 	*result = *cell;
 	return result;
+}
+
+#include "runtime/pending.h"
+
+// pending 0x6D3D10 TacticalClass::Render(DSurface*, bool, int)
+void TacticalClass::Render(Surface * surface, bool redraw, int pass)
+{
+	Pending::Call<void>(0x6D3D10, this, surface, redraw, pass);
 }

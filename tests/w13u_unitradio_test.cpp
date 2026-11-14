@@ -113,10 +113,11 @@ struct Turner : Motor
 	unsigned short LastTurn = 0;
 };
 
-constexpr RadioCommand Loading = static_cast<RadioCommand>(14);
-constexpr RadioCommand MoveTo = static_cast<RadioCommand>(18);
-constexpr RadioCommand CompleteEnter = static_cast<RadioCommand>(21);
-constexpr RadioCommand Tote = static_cast<RadioCommand>(36);
+// YRpp names, in objectclass.h's RadioCommand since wave 14a.
+constexpr RadioCommand Loading = RadioCommand::RequestLoading;
+constexpr RadioCommand MoveTo = RadioCommand::RequestMoveTo;
+constexpr RadioCommand CompleteEnter = RadioCommand::RequestCompleteEnter;
+constexpr RadioCommand Tote = RadioCommand::QueryCanTote;
 
 struct Rig
 {
@@ -378,13 +379,13 @@ void TestCompleteDockLeave()
 	// RequestCompleteEnter: answers 5; a full load closes the door.
 	r.Unit.UnloadTimer.State1 = false;
 	r.Unit.UnloadTimer.State2 = true;
-	Check("complete: answers 5", r.Ask(CompleteEnter, &r.Rider) == static_cast<RadioCommand>(5));
+	Check("complete: answers 5", r.Ask(CompleteEnter, &r.Rider) == RadioCommand::unknown_5);
 	Check("complete: not full, door open", !r.Unit.UnloadTimer.State1 && r.Unit.UnloadTimer.State2);
 	r.Unit.Passengers.FirstPassenger = &r.Rider;
 	r.Unit.Passengers.NumPassengers = 1;
 	r.Rider.NextObject = nullptr;
 	r.Type.Passengers = 1;
-	Check("complete: full answers 5", r.Ask(CompleteEnter, &r.Rider) == static_cast<RadioCommand>(5));
+	Check("complete: full answers 5", r.Ask(CompleteEnter, &r.Rider) == RadioCommand::unknown_5);
 	Check("complete: full, door closing", r.Unit.UnloadTimer.State1 && !r.Unit.UnloadTimer.State2
 		&& r.Unit.UnloadTimer.Rate2 == 450);
 	r.Unit.Passengers.FirstPassenger = nullptr;

@@ -398,7 +398,7 @@ void TestSmallSlots()
 		Check("QueueGuard: Guard is queued", soldier.QueuedMission == Mission::Guard);
 	}
 	{
-		FakeBullet bullet;
+		TypedFakeBullet bullet;
 		Sink sink;
 		BulletClass & base = bullet;
 		Check("bullet Save: the image goes to the stream", base.Save(&sink, 0) >= 0 && sink.Bytes == 4 + 0x160);

@@ -19,11 +19,13 @@
 #include "graphics/surface.h"
 #include "runtime/pending.h"
 #include "sidebar/sidebarclass.h"
+#include "text/stringtable.h"
 #include "ui/cctooltip.h"
 #include "ui/wwmouseclass.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -333,21 +335,26 @@ void Others(CCToolTip & tips, Mouse & mouse, Recorder & composite)
 	tips.MarkToRedraw(data);
 	Check("left, the sidebar's edge", CCToolTip::SidebarDirty && SidebarClass::CameosChanged);
 
-	// GetToolTipText.
-	WideChar const hello[] = u"hi";
-	unsigned asked = 0;
-	SidebarClass * map = nullptr;
-	// DisplayClass::GetToolTip (0x6D1800, real since wave 13b) asks the
-	// sidebar layer of the map object.
-	Pending::Handler lookup(0x6AC210, [&](SidebarClass * self, unsigned id) -> WideChar const * {
-		map = self;
-		asked = id;
-		return hello;
-	});
+	// GetToolTipText. DisplayClass::GetToolTip (0x6D1800, real since wave
+	// 13b) asks the sidebar layer of the map object (0x6AC210, real since
+	// wave 14a): gadget 203 is the first tab button (enabled), whose tip is
+	// the string table's "Tip:Tab1"; nobody knows gadget 9.
+	static CSFLabel label{};
+	std::strcpy(label.Name, "Tip:Tab1");
+	label.NumValues = 1;
+	label.FirstValueIndex = 0;
+	static WideChar hello[] = u"hi";
+	static WideChar * values[1] = {hello};
+	static char * extras[1] = {nullptr};
+	StringTable::Labels = &label;
+	StringTable::LabelCount = 1;
+	StringTable::Values = values;
+	StringTable::ExtraValues = extras;
 	mouse.Count = -2;
-	Check("text while hidden", tips.GetToolTipText(9) == nullptr && asked == 0);
+	Check("text while hidden", tips.GetToolTipText(203) == nullptr);
 	mouse.Count = 0;
-	Check("text", tips.GetToolTipText(9) == hello && asked == 9 && map == &TabClass::Instance);
+	Check("text", tips.GetToolTipText(203) == hello);
+	Check("text: an id nobody knows", tips.GetToolTipText(9) == nullptr);
 
 	// Draw: with the flag, no lookup; without it, Process looks the tip up
 	// (through slot 5), places it (slot 1) and draws it (slot 4).
@@ -358,14 +365,18 @@ void Others(CCToolTip & tips, Mouse & mouse, Recorder & composite)
 	tips.Draw(true);
 	Check("draw on the sidebar", tips.FullRedraw && Texts() == 0);
 	ToolTip shown;
-	shown.GadgetID = 4;
+	shown.GadgetID = 203;
 	tips.CurrentToolTip = &shown;
 	tips.CurrentMousePosition = Point2D{100, 50};
 	tips.Draw(false);
-	Check("draw", !tips.FullRedraw && asked == 4 && tips.CurrentToolTipData.HelpText[0] == u'h'
+	Check("draw", !tips.FullRedraw && tips.CurrentToolTipData.HelpText[0] == u'h'
 		&& Of(tips.CurrentToolTipData.Dimension) == Rect{100, 66, 4, 3} && Texts() == 1
 		&& composite.Paints.size() == 2 && composite.Paints[0].Where == Rect{100, 66, 8, 4});
 	tips.CurrentToolTip = nullptr;
+	StringTable::Labels = nullptr;
+	StringTable::LabelCount = 0;
+	StringTable::Values = nullptr;
+	StringTable::ExtraValues = nullptr;
 }
 
 } // namespace

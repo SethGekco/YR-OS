@@ -38,6 +38,9 @@ public:
 
 int main()
 {
+	// The bomb constructor (0x4385D0) reads the rules' BombTickingSound.
+	static RulesClass rules;
+	RulesClass::Instance = &rules;
 	BombClass bomb;
 	bomb.DetonationFrame = 100;
 	Unsorted::CurrentFrame = 100;
@@ -54,10 +57,8 @@ int main()
 	// The flicker frame: IvanTimedDelay 60 gives a new pair of frames every
 	// 10 frames since planting; IvanIconFlickerRate 4 lights the odd frame
 	// while CurrentFrame % 8 is 4..7.
-	static RulesClass rules;
 	rules.IvanTimedDelay = 60;
 	rules.IvanIconFlickerRate = 4;
-	RulesClass::Instance = &rules;
 	Check("death bomb flicker frame", bomb.GetCurrentFlickerFrame() == 12);
 	bomb.DeathBomb = 2;
 	bomb.PlantingFrame = 96;

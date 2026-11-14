@@ -59,7 +59,7 @@ int TechnoClass::FireDeathWeapon(int additionalDamage)
 		bullet->SetWeaponType(weapon); // 0x46B260
 		bullet->Limbo();               // slot 53
 		CoordStruct coords;
-		Seam::BulletClass_Detonate(bullet, *GetCoords(&coords)); // slot 18; 0x4690B0
+		bullet->Detonate(*GetCoords(&coords)); // slot 18; 0x4690B0
 		bullet->Release();             // IUnknown slot 2
 	}
 	return damage;

@@ -38,7 +38,7 @@ struct Engine : Motor
 };
 
 // The projectile: its launch is recorded and kept as the velocity.
-struct Shot : FakeBullet
+struct Shot : TypedFakeBullet
 {
 	bool MoveTo(CoordStruct const &, Vector3D<double> const & velocity) override
 	{

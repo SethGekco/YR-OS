@@ -189,3 +189,7 @@ template int DynamicVectorClass<VoxelAnimTypeClass const *>::FindItemIndex(Voxel
 template int VectorClass<VoxelAnimTypeClass const *>::GetItemIndex(VoxelAnimTypeClass const * const *) const;
 // gamemd 0x67A460 VectorClass<VoxelAnimTypeClass const *>::GetItem(int) const
 template VoxelAnimTypeClass const * VectorClass<VoxelAnimTypeClass const *>::GetItem(int) const;
+// The constructor RulesClass's voxel animation lists are built with (wave
+// 14a; the body of 0x477BE0 again, its vtable 0x7F0D5C).
+// gamemd 0x67C310 VectorClass<VoxelAnimTypeClass const *>::VectorClass(int, VoxelAnimTypeClass const * *)
+template VectorClass<VoxelAnimTypeClass const *>::VectorClass(int, VoxelAnimTypeClass const * *);

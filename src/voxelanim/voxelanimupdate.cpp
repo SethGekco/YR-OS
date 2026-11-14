@@ -56,7 +56,7 @@ bool SeedOre(CellClass * cell)
 	if (!cell->CanTiberiumGerminate(nullptr)) { // 0x4838E0
 		return false;
 	}
-	TiberiumClass * const ore = TiberiumClass::ArrayItems[OverlayClass::GetTiberiumType(0x7F)]; // 0x5FDD20; 0xB0F4EC
+	TiberiumClass * const ore = TiberiumClass::Array.Items[OverlayClass::GetTiberiumType(0x7F)]; // 0x5FDD20; 0xB0F4EC
 	CellStruct const where = cell->MapCoords; // +0x24
 	int index;
 	if (cell->SlopeIndex != 0) { // +0x11C

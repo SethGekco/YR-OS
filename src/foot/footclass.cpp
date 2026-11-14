@@ -540,6 +540,77 @@ int FootClass::IsCellOccupied(CellClass * destination, FacingType facing, int le
 	return 0;
 }
 
+// gamemd 0x4D9C60 FootClass::vt_entry_1B0(CellClass *, FacingType, int *, bool *, CellClass *) const
+int FootClass::vt_entry_1B0(CellClass * destination, FacingType facing, int * level, bool * flag, CellClass * source) const
+{
+	// Deliberate change: a null destination answers 0. The original reads
+	// its coordinates (for a null source) or its flags (facing -1) through
+	// null, and answers 0 only when a source was given.
+	if (destination == nullptr) {
+		return 0;
+	}
+	unsigned const head = static_cast<unsigned>(CellFlag::BridgeHead);   // 0x100
+	unsigned const extra = static_cast<unsigned>(CellFlag::Unknown_200); // 0x200
+	if (source == nullptr) {
+		// The cell behind the destination, against the facing (asked for
+		// facing -1 as well: (-1 - 4) & 7 is 3).
+		CellStruct const & step = Unsorted::AdjacentCell[(static_cast<int>(facing) - 4) & 7]; // 0x89F688
+		CellStruct const behind{static_cast<short>(step.X + destination->MapCoords.X),
+			static_cast<short>(step.Y + destination->MapCoords.Y)}; // +0x24
+		source = MapClass::Instance.GetCellAt(behind); // 0x5657A0
+	}
+	if (static_cast<int>(facing) == -1) {
+		if (*level == -1 && (destination->Flags & head) != 0) { // +0x140
+			*level = destination->Level + 4; // +0x11B
+		}
+		return 0;
+	}
+	if (source == nullptr) {
+		return 0;
+	}
+	if (*level == -1 && (source->Flags & head) != 0) {
+		*level = source->Level + 4;
+		if ((destination->Flags & extra) == 0) {
+			return 7;
+		}
+	}
+	unsigned const sourceHead = source->Flags & head;
+	int const destinationLevel = destination->Level;
+	int const diff = (sourceHead != 0 ? static_cast<int>(source->Level) : *level) - destinationLevel;
+	int const size = diff < 0 ? -diff : diff;
+	if (size == 0) {
+		if ((destination->Flags & head) != 0 && (destination->Flags & extra) != 0 && sourceHead != 0) {
+			return 0;
+		}
+		if (*level != -1 && *level != destinationLevel) {
+			return 7;
+		}
+		return 0;
+	}
+	if (size == 1) {
+		// One level: the lower cell must be a slope (the destination going
+		// down, the source going up).
+		CellClass const * const lower = diff > 0 ? destination : source;
+		return lower->SlopeIndex != 0 ? 0 : 7; // +0x11C
+	}
+	if (size != 4) {
+		return 7;
+	}
+	if (source->Level == destinationLevel - 4) {
+		if (*level != destinationLevel || sourceHead == 0) {
+			return 7;
+		}
+	}
+	if (destinationLevel != source->Level - 4) {
+		return 0;
+	}
+	if ((destination->Flags & head) == 0 || (destination->Flags & extra) == 0) {
+		return 7;
+	}
+	*flag = true;
+	return 0;
+}
+
 // gamemd 0x4DAFC0 FootClass::GetZAdjustment() const
 int FootClass::GetZAdjustment() const
 {

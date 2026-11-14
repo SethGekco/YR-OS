@@ -258,10 +258,10 @@ int main()
 	ore.NumImages = 5;
 	ore.NumSlopes = 20;
 	TiberiumClass * ores[1] = {&ore};
-	TiberiumClass ** const savedOres = TiberiumClass::ArrayItems;
-	int const savedOreCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = ores;
-	TiberiumClass::ArrayCount = 1;
+	TiberiumClass ** const savedOres = TiberiumClass::Array.Items;
+	int const savedOreCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = ores;
+	TiberiumClass::Array.Count = 1;
 
 	// GetOverlayDrawOffset
 	{
@@ -505,8 +505,8 @@ int main()
 	}
 
 	cell.OverlayTypeIndex = -1;
-	TiberiumClass::ArrayItems = savedOres;
-	TiberiumClass::ArrayCount = savedOreCount;
+	TiberiumClass::Array.Items = savedOres;
+	TiberiumClass::Array.Count = savedOreCount;
 	overlays.Items = savedOverlayItems;
 	overlays.Count = savedOverlayCount;
 	overlays.Capacity = savedOverlayCapacity;

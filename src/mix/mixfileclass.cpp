@@ -19,7 +19,7 @@ List<MixFileClass> MixFileClass::MIXes;
 MixFileClass::CacheNode * MixFileClass::CacheRoot = nullptr;
 MixFileClass * MixFileClass::NeutralMD = nullptr; // 0x884E58
 MixFileClass * MixFileClass::Neutral = nullptr;   // 0x884E5C
-PKey MixFileClass::ArchiveKey = {}; // 0x886980
+PKey MixFileClass::ArchiveKey; // 0x886980 (initializer 0x40D9C0: the PKey constructor)
 
 // gamemd 0x5B3C20 MixFileClass::MixFileClass(char const *, PKey const *)
 MixFileClass::MixFileClass(char const * filename, PKey const * key)

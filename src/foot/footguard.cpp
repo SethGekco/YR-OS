@@ -27,20 +27,6 @@
 
 namespace {
 
-// MERGE: RulesClass::GuardModeStray (+0x1724, an int in leptons, [General]
-// GuardModeStray read by 0x66D530) is not declared yet. Until it is, the
-// value the constructor leaves (0x665650 does not set it: 0) is used.
-template<class Rules>
-int GuardModeStrayOf(Rules const * rules)
-{
-	if constexpr (requires { rules->GuardModeStray; }) {
-		return rules->GuardModeStray;
-	} else {
-		(void)rules;
-		return 0;
-	}
-}
-
 // The cell of a position: each coordinate over 256, toward zero (the
 // executable's `(x + (x >> 31 & 0xFF)) >> 8`).
 CellStruct CellOf(CoordStruct const & coords)
@@ -132,7 +118,7 @@ int FootClass::Mission_AreaGuard()
 	int range = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(Seam::TechnoClass_GetGuardRange(this, 1)), 1.1)); // slot 199, 0x707E60; 0x7E9258
 	if (ArchiveTarget != nullptr) {
 		if ((ArchiveTarget->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) { // +0x14
-			range = GuardModeStrayOf(RulesClass::Instance); // +0x1724
+			range = RulesClass::Instance->GuardModeStray; // +0x1724
 		}
 		if (!IsFiring && Destination == nullptr && DistanceFrom3D(ArchiveTarget) > range) { // +0x68D; 0x5F6360
 			SetTarget(nullptr); // slot 242

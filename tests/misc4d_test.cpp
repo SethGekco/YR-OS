@@ -112,6 +112,8 @@ int main()
 	CoordStruct smoke;
 	type.GetParticleSysOffset(&smoke);
 	Check("plain offset", smoke.X == 10 && smoke.Y == 20 && smoke.Z == 2);
+	// The identity (the constructor 0x6D1C20 sets the isometric rows).
+	tactical.IsoTransformMatrix = Matrix3D{};
 	tactical.IsoTransformMatrix.row[0][0] = 1.0f;
 	tactical.IsoTransformMatrix.row[1][1] = 1.0f;
 	tactical.IsoTransformMatrix.row[2][2] = 1.0f;

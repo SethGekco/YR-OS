@@ -9,6 +9,8 @@
 #include "game/globals.h" // Unsorted::TacticalActive
 #include "runtime/vectorclass.h"
 
+class MovieHandle;
+
 // The movie names (YRpp MovieInfo::Array; the executable's vector is a
 // DynamicVectorClass<char const *>, vtable 0x7EE0B4, filled from the rules'
 // [Movies] list with _strdup copies). Its initializer (0x5BF7D0) and atexit
@@ -62,5 +64,20 @@ void PlayMovieByIndex(int index, int queueTheme, char useHiddenSurface1, char st
 // null) and the answer is true. A __fastcall (the name in ECX, `found` in
 // EDX) with one stack argument that is not read. Named by behavior.
 bool FindMovieFile(char const * name, char * found, int unused);
+
+// (?) The VQA player's open handle (its structure is not declared; the
+// VQA functions 0x5BFF60, 0x5C0080 and the VQMovieHandle slots read it).
+// Null when no VQA plays. Named by behavior.
+extern void * CurrentVQA; // 0xABF3F4
+// (?) The movie player that plays now (VQMovieHandle or BinkMovieHandle;
+// their Stop slots clear it). Named by behavior.
+extern MovieHandle * CurrentMovie; // 0xABF3F8
+
+// Whether a movie plays: CurrentVQA or CurrentMovie is set.
+bool IsMoviePlaying();
+
+// CurrentMovie's frame onto the screen (slot 10, a tail jump); nothing
+// without a movie.
+void BlitMovie();
 
 } // namespace Game

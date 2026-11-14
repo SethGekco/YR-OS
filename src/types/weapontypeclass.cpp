@@ -13,6 +13,97 @@
 
 DynamicVectorClass<WeaponTypeClass *> & WeaponTypeClass::Array = InitialValues::g_887568; // 0x887568
 
+// gamemd 0x771C70 WeaponTypeClass::WeaponTypeClass(char const *)
+// The stores in the executable's order; the three lists are built in place
+// (Report and DownReport through VectorClass<int>'s constructor 0x477BE0,
+// Anim through 0x525680, all with no items).
+WeaponTypeClass::WeaponTypeClass(char const * id)
+	: AbstractTypeClass(id) // 0x410800
+{
+	AmbientDamage = 0;        // +0x98
+	Burst = 1;                // +0x9C
+	Projectile = nullptr;     // +0xA0
+	Damage = 0;               // +0xA4
+	Speed = 0;                // +0xA8
+	Warhead = nullptr;        // +0xAC
+	ROF = 0;                  // +0xB0
+	Range = 0;                // +0xB4
+	MinimumRange = 0;         // +0xB8
+	OccupantAnim = nullptr;   // +0x110
+	AssaultAnim = nullptr;    // +0x114
+	OpenToppedAnim = nullptr; // +0x118
+	AttachedParticleSystem = nullptr; // +0x11C
+	LaserInnerColor = ColorStruct{0, 0, 0};  // +0x120
+	LaserOuterColor = ColorStruct{0, 0, 0};  // +0x123
+	LaserOuterSpread = ColorStruct{0, 0, 0}; // +0x126
+	UseFireParticles = false;      // +0x129
+	UseSparkParticles = false;     // +0x12A
+	OmniFire = false;              // +0x12B
+	DistributedWeaponFire = false; // +0x12C
+	IsRailgun = false;             // +0x12D
+	Lobber = false;                // +0x12E
+	Bright = false;                // +0x12F
+	IsSonic = false;               // +0x130
+	Spawner = false;               // +0x131
+	LimboLaunch = false;           // +0x132
+	DecloakToFire = true;          // +0x133
+	CellRangefinding = false;      // +0x134
+	FireOnce = false;              // +0x135
+	NeverUse = false;              // +0x136
+	RevealOnFire = true;           // +0x137
+	TerrainFire = false;           // +0x138
+	SabotageCursor = false;        // +0x139
+	MigAttackCursor = false;       // +0x13A
+	DisguiseFireOnly = false;      // +0x13B
+	DisguiseFakeBlinkTime = 0;     // +0x13C
+	InfiniteMindControl = false;   // +0x140
+	FireWhileMoving = true;        // +0x141
+	DrainWeapon = false;           // +0x142
+	FireInTransport = true;        // +0x143
+	Suicide = false;               // +0x144
+	TurboBoost = false;            // +0x145
+	Supress = false;               // +0x146
+	Camera = false;                // +0x147
+	Charges = false;               // +0x148
+	IsLaser = false;               // +0x149
+	DiskLaser = false;             // +0x14A
+	IsLine = false;                // +0x14B
+	IsBigLaser = false;            // +0x14C
+	IsHouseColor = false;          // +0x14D
+	LaserDuration = 10;            // +0x14E
+	IonSensitive = false;          // +0x14F
+	AreaFire = false;              // +0x150
+	IsElectricBolt = false;        // +0x151
+	DrawBoltAsLaser = false;       // +0x152
+	IsAlternateColor = false;      // +0x153
+	IsRadBeam = false;             // +0x154
+	IsRadEruption = false;         // +0x155
+	RadLevel = 0;                  // +0x158
+	IsMagBeam = false;             // +0x15C
+	Create_ID(); // 0x410230, through the interface at +0x04
+	// DynamicVectorClass::AddItem inlined (growth through slot 2).
+	WeaponTypeClass * const self = this;
+	Array.AddItem(self);
+}
+
+#include "runtime/gamenew.h"
+
+// gamemd 0x772FA0 WeaponTypeClass::FindOrAllocate(char const *)
+WeaponTypeClass * WeaponTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0x887568
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // +0x24
+			return Array.Items[i];
+		}
+	}
+	return GameNew<WeaponTypeClass>(name); // 0x160 bytes; 0x771C70
+}
+
 // gamemd 0x773030 WeaponTypeClass::FindIndex(char const *) (?)
 int WeaponTypeClass::FindIndex(char const * name)
 {

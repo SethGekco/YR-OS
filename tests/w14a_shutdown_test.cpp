@@ -1,0 +1,123 @@
+// Game::ShutDown (wave 14a) over the platform's COM and posted-message
+// stand-ins, with no main window: the message pump (0x5D4D50) only runs
+// while a window exists, so it is not reached. The two frees at the end,
+// 0x5DA720 and 0x6BE1C0, are pending calls the test answers and records.
+// Expected values by hand from the disassembly.
+// VERIFIES 0x6BEC60
+#include "game/game.h"
+#include "game/globals.h"
+#include "graphics/shpstruct.h"
+#include "platform/com.h"
+#include "runtime/pending.h"
+#include "ui/wwmouseclass.h"
+
+#include <cstdio>
+#include <new>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void Check(char const * what, bool ok)
+{
+	if (!ok) {
+		std::printf("FAIL %s\n", what);
+		++failures;
+	}
+}
+
+std::string Log;
+
+// A mouse that records being released and deleted.
+class Mouse : public WWMouseClass
+{
+public:
+	~Mouse() override { Log += "deleted;"; }
+	void SetCursor(Point2D const *, SHPStruct *, int) override {}
+	void ReleaseMouse() override { Log += "released;"; }
+};
+
+ClassID const NoId{0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0}};
+
+void TestShutDown()
+{
+	Game::hWnd = nullptr;
+	Game::ShutdownState = 0;
+	Platform_PostedMessages().clear();
+	Platform_OleInitialize(nullptr);
+	unsigned long registration = 0xFFFFFFFFul;
+	Check("setup: registered", Platform_RegisterActiveObject(&Game::Application, NoId, 1, &registration) == 0);
+	Game::ActiveObjectRegistration = registration;
+	WWMouseClass::Instance = new Mouse;
+	void * const shape = ::operator new(64);
+	Game::MouseShape = static_cast<SHPStruct *>(shape);
+	Game::MouseShapeAllocated = true;
+	Log.clear();
+
+	std::size_t postedAtNetwork = 0;
+	std::size_t postedAtData = 0;
+	Pending::Handler network(0x5DA720, [&]() {
+		Log += "network;";
+		postedAtNetwork = Platform_PostedMessages().size();
+	});
+	Pending::Handler data(0x6BE1C0, [&]() {
+		Log += "data;";
+		postedAtData = Platform_PostedMessages().size();
+	});
+
+	Game::ShutDown();
+
+	Check("state: 1, no window to move it on", Game::ShutdownState == 1);
+	auto const & posted = Platform_PostedMessages();
+	Check("posted: WM_DESTROY to the (absent) window, then WM_QUIT 0", posted.size() == 2
+		&& posted[0].Window == nullptr && posted[0].Id == 2 && posted[0].WParam == 0 && posted[0].LParam == 0
+		&& posted[1].Window == nullptr && posted[1].Id == 0x12 && posted[1].WParam == 0);
+	Check("active object revoked, registration -1", !Platform_IsActiveObjectRegistered(registration)
+		&& Game::ActiveObjectRegistration == 0xFFFFFFFFul);
+	Check("application disconnected", Platform_LastDisconnectedObject() == &Game::Application);
+	Check("OLE closed", Platform_OleInitializeCount() == 0);
+	Check("mouse released, deleted, then the frees", Log == "released;deleted;network;data;");
+	Check("mouse pointer cleared", WWMouseClass::Instance == nullptr);
+	Check("mouse shape no longer allocated, pointer kept", !Game::MouseShapeAllocated && Game::MouseShape == shape);
+	Check("the frees after WM_QUIT", postedAtNetwork == 2 && postedAtData == 2);
+
+	// Again, with nothing left: no revocation (another registration
+	// survives), no mouse, no shape freed (the pointer now names a local),
+	// OLE not taken below zero.
+	unsigned long other = 0;
+	Platform_RegisterActiveObject(&Game::Application, NoId, 1, &other);
+	SHPStruct local{};
+	Game::MouseShape = &local;
+	Game::ShutdownState = 0;
+	Platform_PostedMessages().clear();
+	Log.clear();
+	Game::ShutDown();
+	Check("again: the other registration stays", Platform_IsActiveObjectRegistered(other)
+		&& Game::ActiveObjectRegistration == 0xFFFFFFFFul);
+	Check("again: OLE count stays 0", Platform_OleInitializeCount() == 0);
+	Check("again: only the frees", Log == "network;data;" && WWMouseClass::Instance == nullptr);
+	Check("again: the shape untouched", Game::MouseShape == &local && !Game::MouseShapeAllocated);
+	Check("again: the two posts", Platform_PostedMessages().size() == 2);
+	Platform_RevokeActiveObject(other, nullptr);
+
+	// Allocated with no shape: only the flag is cleared.
+	Game::MouseShape = nullptr;
+	Game::MouseShapeAllocated = true;
+	Game::ShutDown();
+	Check("allocated without a shape: flag cleared", !Game::MouseShapeAllocated && Game::MouseShape == nullptr);
+	Platform_PostedMessages().clear();
+}
+
+} // namespace
+
+int main()
+{
+	TestShutDown();
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

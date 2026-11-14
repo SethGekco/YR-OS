@@ -96,6 +96,10 @@ public:
 	// DisplayClass::Instance, which the call goes to here.)
 	bool RevealFogShroud(CellStruct const * cell, HouseClass * house, bool increase);
 
+	// Slot 33 (+0x84) as RadarClass has it (YRpp's GetToolTip): hands on to
+	// DisplayClass's entry, DisplayClass::GetCellToolTip.
+	WideChar const * GetToolTip(unsigned id);
+
 	// Slot 51 (+0xCC) of the map object's vtable as RadarClass and every
 	// layer above it (YRpp vt_entry_CC): the cell under the view position
 	// `pixel`, written to `result` and returned. The zero cell (0xB048C0)

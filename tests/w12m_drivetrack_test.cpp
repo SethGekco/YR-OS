@@ -40,6 +40,7 @@
 #include <cstdio>
 #include <limits>
 #include <vector>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -468,6 +469,7 @@ void Run(char const * kind, int & level)
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	// The tables, spot-checked against the executable's bytes.
 	Kind = "tables";
 	Check("RawTrack[3]", DriveTrack::RawTrack[3].JumpIndex == 37 && DriveTrack::RawTrack[3].EntryIndex == 12

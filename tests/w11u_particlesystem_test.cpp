@@ -37,9 +37,11 @@
 #include "fakes.h"
 
 #include "cell/cellclass.h"
+#include "game/fpscounter.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "graphics/surface.h"
 #include "laserdraw/laserdrawclass.h"
 #include "map/mapclass.h"
 #include "particle/particleclass.h"
@@ -56,6 +58,7 @@
 #include "scenario/scenarioclass.h"
 #include "spotlight/spotlightclass.h"
 #include "tactical/screendirection.h"
+#include "tactical/tacticalclass.h"
 #include "trigger/destroyedobjects.h"
 #include "wave/waveclass.h"
 
@@ -935,12 +938,79 @@ void TestFire()
 	Check("fire: a dead owner", flame->TimeToDie);
 }
 
-struct LightCall
+// A surface whose locks are recorded. With Answer it hands out a few
+// pixels; without, the lock fails. SpotlightClass::Draw (0x5FF850,
+// converted in wave 14a) locks the screen, then the circle picture its
+// size and radius pick (SurfaceCache): a failing picture lock stops it
+// before a pixel is drawn, and the two locks tell where and which.
+struct LockedSurface : Surface
 {
-	int Calls = 0;
-	int Size = 0;
-	int Radius = 0;
-	CoordStruct Coords{};
+	LockedSurface() : Surface(640, 400) {}
+	void * Lock(int x, int y) override
+	{
+		++Locks;
+		LockX = x;
+		LockY = y;
+		return Answer ? Pixels : nullptr;
+	}
+	bool Unlock() override
+	{
+		++Unlocks;
+		return true;
+	}
+	int GetBytesPerPixel() const override { return 2; }
+	int GetPitch() const override { return 1280; }
+	bool Answer = false;
+	int Locks = 0;
+	int LockX = 0;
+	int LockY = 0;
+	int Unlocks = 0;
+	unsigned short Pixels[4] = {};
+};
+
+struct LightScene
+{
+	LightScene()
+	{
+		TacticalClass::Instance = &Tactical;
+		Tactical.TacticalPos = Point2D{-300, 0};
+		TacticalClass::view_bound = RectangleStruct{0, 0, 640, 400};
+		DSurface::ViewBounds = RectangleStruct{0, 0, 640, 400};
+		DSurface::Temp = &Screen;
+		Screen.Answer = true;
+		for (int i = 0; i < 74; ++i) {
+			SpotlightClass::SurfaceCache[i] = &Pictures[i];
+		}
+		FPSCounter::CurrentFrameRate = 0;
+		FPSCounter::ReducedEffects = false;
+		Detail::MinFrameRate = 0;
+	}
+	~LightScene()
+	{
+		TacticalClass::Instance = nullptr;
+		TacticalClass::view_bound = RectangleStruct{};
+		DSurface::ViewBounds = RectangleStruct{};
+		DSurface::Temp = nullptr;
+		for (Surface *& surface : SpotlightClass::SurfaceCache) {
+			surface = nullptr;
+		}
+	}
+	// The picture locked since the last call (-1: none), the screen lock
+	// counted with it.
+	int Picked()
+	{
+		int picked = -1;
+		for (int i = 0; i < 74; ++i) {
+			if (Pictures[i].Locks != 0) {
+				picked = picked == -1 ? i : -2;
+				Pictures[i].Locks = 0;
+			}
+		}
+		return picked;
+	}
+	TacticalClass Tactical{};
+	LockedSurface Screen;
+	LockedSurface Pictures[74];
 };
 
 void TestDraw()
@@ -953,45 +1023,45 @@ void TestDraw()
 	TestSystem * const system = MakeSystem(type, here, here);
 	system->SpotlightRadius = 33;
 	ParticleClass * const dummy = MakeParticle(InertType(), here, system);
-	LightCall call;
+	LightScene scene;
 	int const lights = SpotlightClass::Array.Count;
-	Pending::Handler handler(0x5FF850, [&call](SpotlightClass * light) {
-		++call.Calls;
-		call.Size = light->Size;
-		call.Radius = light->MovementRadius;
-		call.Coords = light->Coords;
-	});
 	auto drawWith = [&](int count) {
 		system->Particles.Clear();
 		for (int i = 0; i < count; ++i) {
 			system->Particles.AddItem(dummy);
 		}
-		call = LightCall{};
+		scene.Screen.Locks = 0;
+		scene.Screen.Unlocks = 0;
 		system->DrawIt(nullptr, nullptr);
+		return scene.Picked();
 	};
-	drawWith(3); // 0.3 is raised to 0.4
-	Check("draw: one light of 40", call.Calls == 1 && call.Size == 40 && call.Radius == 33 && call.Coords == here);
+	// The light's picture: radius 33 is RadiusScale 46, so picture
+	// size * 46 / 64 (toward zero). Its place: here is (-117, 175 - rise)
+	// on the screen (CoordsToScreen: -30000 / 256 and 45000 / 256 toward
+	// zero, rise TacticalClass::AdjustForZ(100)), (183, 175 - rise) in the
+	// view; the 255 x 127 square is centred on it, 128 left and 64 up.
+	int const top = 175 - TacticalClass::AdjustForZ(100) - 64;
+	CheckIs("draw: one light of 40, picture 40 * 46 / 64", drawWith(3), 28); // 0.3 is raised to 0.4
+	Check("draw: at the light's place, the screen given back", scene.Screen.Locks == 1 && scene.Screen.LockX == 55
+		&& scene.Screen.LockY == top && scene.Screen.Unlocks == 1);
 	Check("draw: the light deleted again", SpotlightClass::Array.Count == lights);
-	drawWith(7); // 0.7 chopped is 0.69999999999999996; times 100 chops to 69.999999999999986 (nearest: 70)
-	CheckIs("draw: 7 of 10, chopped", call.Size, 69);
-	drawWith(12); // over the cap: 1
-	CheckIs("draw: over the cap", call.Size, 100);
+	// 0.7 chopped is 0.69999999999999996; times 100 chops to
+	// 69.999999999999986 (nearest: 70, picture 50): 69, picture 49.
+	CheckIs("draw: 7 of 10, chopped", drawWith(7), 49);
+	CheckIs("draw: over the cap (100)", drawWith(12), 71); // 1
 	type.ParticleCap = 0; // count / 0 is infinite: 1
-	drawWith(1);
-	CheckIs("draw: no cap", call.Size, 100);
+	CheckIs("draw: no cap (100)", drawWith(1), 71);
 	type.ParticleCap = 10;
 	type.LightSize = 33;
-	drawWith(5); // 16.5
-	CheckIs("draw: truncated", call.Size, 16);
-	drawWith(0);
-	CheckIs("draw: no particles, no light", call.Calls, 0);
+	CheckIs("draw: truncated (16)", drawWith(5), 11); // 16.5
+	CheckIs("draw: no particles, no light", drawWith(0), -1);
+	CheckIs("draw: no particles, the screen untouched", scene.Screen.Locks, 0);
 	type.LightSize = 0;
-	drawWith(5);
-	CheckIs("draw: no light size", call.Calls, 0);
+	CheckIs("draw: no light size", drawWith(5), -1);
 	type.LightSize = 100;
 	type.OneFrameLight = false;
-	drawWith(5);
-	CheckIs("draw: not a one-frame light", call.Calls, 0);
+	CheckIs("draw: not a one-frame light", drawWith(5), -1);
+	CheckIs("draw: not a one-frame light, the screen untouched", scene.Screen.Locks, 0);
 	system->Particles.Clear();
 }
 

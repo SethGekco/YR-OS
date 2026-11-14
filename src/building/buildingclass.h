@@ -389,6 +389,18 @@ public:
 	// building: a jump through slot 135 (Mission_Guard).
 	int Mission_AreaGuard() override;
 
+	// Slot 145 (+0x244): the build-up. Status 0: the construction state
+	// (BeginMode(0)), RequestBeginProduction to the first link, the type's
+	// BuildupSound (else the rules' Construction sound, none when both are
+	// -1) at the building, then status 1. Status 1: the sound follows the
+	// building; once IsReadyToCommence, RequestEndProduction and
+	// NotifyUnlink to the first link, the idle state (BeginMode(1)), Place
+	// (slot 311, not captured), Guard queued, the turret turned to the
+	// low byte of the type's field_ED8 (not for a LaserFence), the type's
+	// build-up shape released and the sound's loop ended. Both statuses
+	// ask for a redraw. Always 1.
+	int Mission_Construction() override;
+
 	// Slot 161 (+0x284): a factory for anything but infantry and vehicles,
 	// unless it repairs or clones units.
 	bool IsUnitFactory() const override;
@@ -1112,6 +1124,11 @@ public:
 	// (?) Whether anything but the building itself is on a cell of its
 	// footprint (slot 66). Named by behavior.
 	bool HasOthersOnFoundation() const;
+
+	// (?) Whether a cell around the footprint (the type's
+	// FoundationOutside) is on the map, empty and clear to walk onto.
+	// Named by behavior.
+	bool HasFreeOutsideCell() const;
 
 	// (?) Whether the building blocks `cell`: only a cell it stands on;
 	// then always for a type with NumberImpassableRows -1 and for a

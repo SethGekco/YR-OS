@@ -40,19 +40,15 @@ namespace Seam {
 // Force_Track (0x6A0310) on the cell of the coordinate.
 bool CellClass_CollectCrate(CellClass * self, FootClass * foot);
 
-// 0x4265B0 (?) the facing from one position to another (99 bytes; the
-// table atan2 0x4CAE30 of from.Y - to.Y over to.X - from.X, less pi/2,
-// times -65536/(2 pi), truncated), written through `result`, which is
-// answered. Called by FlyLocomotionClass::Fly_Toward (0x4CEFB0) twice.
+// ::Direction_Between (0x4265B0, converted in wave 14a): a forwarder for
+// FlyLocomotionClass::Fly_Toward (0x4CEFB0), which asks it twice; that
+// caller can call the function directly.
 DirStruct * Direction_Between(DirStruct * result, CoordStruct const * from, CoordStruct const * to);
 
-// 0x6B0880 (?) SlaveManagerClass, 416 bytes (a thiscall of two stack
-// arguments, ret 8): whether `cell` is where the manager's slaves go home
-// to: the cell of the manager's owner (+0x24), or for a building owner the
-// cell beside its foundation (0x6B0690) when that cell holds the owner.
-// `slave` is the asking infantry (or null). Called by
-// WalkLocomotionClass::Set_Head_To_Coord (0x75C240) for a slave heading
-// into its master's cell.
+// SlaveManagerClass::IsHomeCell (0x6B0880, converted in wave 14a): a
+// forwarder for WalkLocomotionClass::Set_Head_To_Coord (0x75C240), which
+// asks it for a slave heading into its master's cell; that caller can
+// call the method directly.
 bool SlaveManagerClass_sub_6B0880(SlaveManagerClass * self, InfantryClass * slave, CellClass * cell);
 
 } // namespace Seam

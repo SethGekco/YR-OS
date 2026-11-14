@@ -4,11 +4,28 @@
 // under (0x204 bytes): two numbers of 0x40 dwords and the precision in
 // bits. The block helpers are inlined everywhere in the executable. Named
 // by behavior; the two numbers' names follow the arguments the cipher's
-// exponentiation (0x5C8500) is given (?). MixFileClass::ArchiveKey
+// exponentiation (XMP::ExponentMod 0x5C8500, runtime/xmp.h) is given (?). MixFileClass::ArchiveKey
 // (0x886980) is the game's one key.
+// (?) A number of `precision` dwords set to `value`: every dword zeroed,
+// then the first one the value. A __fastcall in the executable (the
+// number in ECX, the value in EDX). Named by behavior.
+void SetNumber(unsigned int * number, unsigned int value, int precision);
+
 class PKey
 {
 public:
+	// Both numbers set to 0 (SetNumber) and BitPrecision 0. Inlined: the
+	// ArchiveKey initializer 0x40D9C0 and INIClass::GetPKey 0x52A670.
+	PKey();
+
+	// (?) The exponent from a DER INTEGER (0x632030; XMP::DecodeInteger
+	// over 0x40 dwords). Named by behavior.
+	void DecodeExponent(void const * der);
+
+	// (?) The modulus from a DER INTEGER (0x632000), then BitPrecision: its
+	// bit length less one. Named by behavior.
+	void DecodeModulus(void const * der);
+
 	// Enciphers `length` bytes from `source` into `dest`, a plain block
 	// at a time; the answer is the number of bytes written.
 	int Encrypt(void const * source, int length, void * dest) const;

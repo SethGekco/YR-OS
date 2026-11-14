@@ -18,6 +18,7 @@
 // nothing else changes" is checked.
 #include "w11x_world.h"
 #include "w11y_common.h"
+#include "w14a_teamprobe.h"
 
 #include "anim/animclass.h"
 #include "audio/audiocontroller.h"
@@ -179,6 +180,47 @@ WideChar const Caption[] = u"old";
 unsigned slept = 0;
 void RecordSleep(unsigned milliseconds) { slept += milliseconds; }
 
+// The reinforcements of the team type the actions name (SpawnTeam,
+// SpawnTeamAtWP, ChronoInTeam: Reinforcements::Send 0x65D8E0 and ChronoIn
+// 0x65EC30, converted in wave 14a; before, seams the world noted). Its
+// task force is a probe vehicle type (w14a_teamprobe.h) that always makes
+// one; the vehicle notes the cell it is put on (Unlimbo, slot 54) and its
+// Ammo then (ChronoIn takes one), and stays off the map (false), every
+// neighbour occupied (slot 107), so it is deleted. At waypoint 3 (5,5),
+// inside the usable area, it is tried on the nearest free place
+// (NearByLocation); without a waypoint (the zero cell) Place deletes it at
+// once.
+std::vector<long long> arrivals;
+
+struct Arriver : FakeUnit
+{
+	bool Unlimbo(CoordStruct const & coords, DirType) override
+	{
+		arrivals.push_back((coords.X / 256) * 1000LL + coords.Y / 256);
+		arrivals.push_back(Ammo);
+		return false;
+	}
+	int IsCellOccupied(CellClass *, FacingType, int, CellClass *, bool) const override { return 1; }
+};
+
+struct ArriverType : W14a::ProbeType
+{
+	FakeUnit * Make() override { return new Arriver; }
+};
+
+void WireReinforcements(TeamTypeClass & type)
+{
+	static W14a::TeamProbe * const probe = [] {
+		W14a::TeamProbe * const made = new W14a::TeamProbe(new ArriverType);
+		made->Type->Answer = [](W14a::ProbeType *) { return true; };
+		// Speed type 1 (Track): the one the stage's clear ground lets
+		// through (GroundType Cost[1]), so a nearby place is found.
+		made->Type->SpeedType = 1;
+		return made;
+	}();
+	probe->Wire(type);
+}
+
 // The composite surface ChronoScreenEffect::Start (converted, wave 12a)
 // measures for its snapshot; nothing is drawn on it here.
 class Composite : public Surface
@@ -239,6 +281,7 @@ struct Stage
 		lentUnitTypes(UnitTypeClass::Array, unitTypes, 1)
 	{
 		Fixed & f = F();
+		WireReinforcements(f.teamType);
 		std::strcpy(f.garage.ID, "HTNK");
 		std::strcpy(f.tank.ID, "HTNK");
 		std::strcpy(f.boat.ID, "BOAT");
@@ -317,10 +360,10 @@ struct Stage
 		f.ore.Image = &f.crateType;
 		f.ore.NumImages = 1;
 		ores[0] = &f.ore;
-		savedOreItems = TiberiumClass::ArrayItems;
-		savedOreCount = TiberiumClass::ArrayCount;
-		TiberiumClass::ArrayItems = ores;
-		TiberiumClass::ArrayCount = 1;
+		savedOreItems = TiberiumClass::Array.Items;
+		savedOreCount = TiberiumClass::Array.Count;
+		TiberiumClass::Array.Items = ores;
+		TiberiumClass::Array.Count = 1;
 		unitTypes[0] = &f.tank;
 		f.start.Unit = &f.garage;
 		f.start.Cell = CellStruct{8, 8};
@@ -417,8 +460,8 @@ struct Stage
 		MapClass::Instance.MapCoordBounds = savedBounds;
 		SuperWeaponTypeClass::ArrayItems = savedSuperTypes;
 		SuperWeaponTypeClass::ArrayCount = savedSuperCount;
-		TiberiumClass::ArrayItems = savedOreItems;
-		TiberiumClass::ArrayCount = savedOreCount;
+		TiberiumClass::Array.Items = savedOreItems;
+		TiberiumClass::Array.Count = savedOreCount;
 		for (int i = 0; i < 4; ++i) {
 			TabClass::Instance.Tabs[i].CameoCount = savedCameos[i];
 		}
@@ -487,7 +530,7 @@ struct Stage
 		Drawing::DirtyAreas.Count = 0;
 		calls.clear();
 		slept = 0;
-		answers = Answers{};
+		arrivals.clear();
 		nextMissile = &bullet;
 		bullet.SetWeaponType(nullptr);
 		bullet.Launches = 0;
@@ -738,6 +781,10 @@ struct Stage
 		add(LightningStorm::Duration);
 		add(LightningStorm::CloudsManifesting.Count - baseManifesting);
 		add(TechnoClass::TalkBubbleKind);
+		add(static_cast<long long>(arrivals.size()));
+		for (long long const cell : arrivals) {
+			add(cell);
+		}
 		add(TechnoClass::TalkBubbleObject != nullptr);
 		for (int i = 0; i < 4; ++i) {
 			add(TabClass::Instance.Tabs[i].CameoCount);
@@ -1181,6 +1228,11 @@ void TestTable()
 	static int device = 0;
 	auto setUp = [&](Row const & row) {
 		stage.Reset();
+		// A whole-screen redraw stays asked for, as before any handler: the
+		// screen drawn by ZoomIn and ZoomOut (GScreenClass::Render,
+		// converted in wave 14a) clears it, and the cells registered with
+		// the tactical view while it is clear stay registered for the frame.
+		MapClass::Instance.RedrawBitfield = 2;
 		Game::IsActive = false;
 		f.teamType.Owner = nullptr;
 		world.At(5, 5).FirstObject = nullptr;

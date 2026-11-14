@@ -90,19 +90,11 @@ struct Guard : Vehicle
 	mutable std::vector<DockAsk> DockAsks;
 };
 
-// RulesClass::GuardModeStray (+0x1724) when the header declares it (the
-// value given), else the guard's fallback 0.
-template<class Rules>
-int SetGuardModeStray(Rules * rules, int value)
+// RulesClass::GuardModeStray (+0x1724): the value given.
+int SetGuardModeStray(RulesClass * rules, int value)
 {
-	if constexpr (requires { rules->GuardModeStray; }) {
-		rules->GuardModeStray = value;
-		return value;
-	} else {
-		(void)rules;
-		(void)value;
-		return 0;
-	}
+	rules->GuardModeStray = value;
+	return value;
 }
 
 constexpr double Rate = 0.25; // the Area_Guard mission's Rate here: 225 frames

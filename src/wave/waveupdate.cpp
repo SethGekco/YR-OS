@@ -84,7 +84,7 @@ void WaveClass::Update()
 		UnInit();
 		return;
 	}
-	Seam::ObjectClass_Update(this); // 0x5F3E70
+	ObjectClass::Update(); // 0x5F3E70
 }
 
 // gamemd 0x7610A0 WaveClass::UpdateMagnetron() (?)
@@ -95,5 +95,5 @@ void WaveClass::UpdateMagnetron()
 		UnInit(); // slot 62
 		return;
 	}
-	Seam::ObjectClass_Update(this); // 0x5F3E70
+	ObjectClass::Update(); // 0x5F3E70
 }

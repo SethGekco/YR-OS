@@ -8,8 +8,10 @@
 // 125), Reveal (slot 63), QueueMission (slot 122), IsArmed (slot 171) and
 // fire error (slot 239) the test answers or records; ObjectClass's
 // converted body (0x5F5390) takes the health. The death weapon's bullet
-// comes from a registered COM class and its detonation (0x4690B0) is
-// answered through its seam; an attached bomb's detonation (0x438720,
+// comes from a registered COM class and goes off for real (0x4690B0,
+// converted in wave 14a): its warhead is an ElectricAssault one aimed at
+// a vehicle, so nothing is damaged, and the bright weapon's flash (red
+// left out) marks where; an attached bomb's detonation (0x438720,
 // real since wave 13b) is a real bomb stuck on a carrier in limbo, so
 // going off only disarms it and frees the carrier. The world is the 16 x
 // 16 one of wave 10a.
@@ -393,21 +395,32 @@ void TestBerserk()
 	Check("berserk: not a building", state == DamageState::Unaffected && !depot.Berzerk && depot.Health == 300);
 }
 
-// What the death seams were given.
+// The death weapon's detonations: the flashes BulletClass::Detonate
+// (0x4690B0) leaves, one per bright bullet that went off (taken off
+// SpotlightClass::Array as they are counted).
 struct Seams
 {
-	Seams()
-		: Detonate(0x4690B0, [this](BulletClass * bullet, CoordStruct const * coords) {
-			  ++Detonations;
-			  Detonated = bullet;
-			  At = *coords;
-		  })
+	Seams() : Before(SpotlightClass::Array.Count) {}
+	~Seams() { Take(); }
+	// The flashes made since the last call; the last one's place.
+	void Take()
 	{
+		while (SpotlightClass::Array.Count > Before) {
+			SpotlightClass * const spot = SpotlightClass::Array.Items[SpotlightClass::Array.Count - 1];
+			if (Detonations == Taken) {
+				At = spot->Coords;
+				Flags = spot->DisableFlags;
+			}
+			++Detonations;
+			delete spot;
+		}
+		Taken = Detonations;
 	}
+	int Before;
 	int Detonations = 0;
-	BulletClass * Detonated = nullptr;
+	int Taken = 0;
 	CoordStruct At{};
-	Pending::Handler Detonate;
+	unsigned Flags = 0;
 };
 
 // A live bomb stuck on `carrier`, an object in limbo: going off
@@ -452,6 +465,8 @@ void TestDeath()
 	fx->tank->DeathWeapon = boom;
 	fx->tank->DeathWeaponDamageModifier = 0.5f;
 	fx->tank->Explodes = true;
+	blast->ElectricAssault = true; // only a building is affected
+	blast->CLDisableRed = true;    // the flash is made at any detail level
 
 	Tank victim;
 	Ready(victim, 30);
@@ -477,8 +492,9 @@ void TestDeath()
 	Check("death weapon: the bullet made", bulletsMade == 1 && bullet.Type == shell && bullet.Owner == &victim
 		&& bullet.Target == &victim && bullet.Health == 50 && bullet.WH == blast && bullet.Bright
 		&& bullet.WeaponType == boom);
+	seams.Take();
 	Check("death weapon: limboed, detonated at the victim, released", bullet.Limbos == 1 && seams.Detonations == 1
-		&& seams.Detonated == &bullet && Same(seams.At, victim.Location) && bullet.RefCount == 1);
+		&& Same(seams.At, victim.Location) && seams.Flags == 2 && bullet.RefCount == 1);
 	Check("death: the bomb goes off", WentOff(bomb, carrier));
 	victim.AttachedBomb = nullptr; // the bomb goes before the victim
 
@@ -492,6 +508,7 @@ void TestDeath()
 	quiet.AttachedBomb = &second;
 	damage = 50;
 	Hit(quiet, damage, true);
+	seams.Take();
 	Check("death: no Explodes, no weapon", bulletsMade == 1 && seams.Detonations == 1 && WentOff(second, secondCarrier));
 	quiet.AttachedBomb = nullptr;
 
@@ -503,6 +520,7 @@ void TestDeath()
 	charge->Projectile = shell;
 	charge->Warhead = blast;
 	charge->Suicide = true;
+	charge->Bright = true;
 	fx->tank->Weapon[0].WeaponType = charge;
 	fx->tank->DeathWeapon = nullptr;
 	Tank bomber;
@@ -510,6 +528,7 @@ void TestDeath()
 	bullet.RefCount = 2;
 	damage = 50;
 	Hit(bomber, damage, true);
+	seams.Take();
 	Check("death: a suicide weapon", bulletsMade == 2 && bullet.Health == 30 && bullet.WeaponType == charge
 		&& seams.Detonations == 2);
 	fx->tank->Weapon[0].WeaponType = nullptr;
@@ -519,6 +538,7 @@ void TestDeath()
 	WeaponTypeClass * const rules = new WeaponTypeClass;
 	rules->Projectile = shell;
 	rules->Warhead = blast;
+	rules->Bright = true;
 	RulesClass::Instance->DeathWeapon = rules;
 	Tank plain;
 	Ready(plain, 200);
@@ -532,7 +552,10 @@ void TestDeath()
 	fx->tank->DeathWeapon = boom;
 	nextBullet = nullptr;
 	Platform_ClearComClasses();
-	Check("fire death weapon: no bullet", plain.FireDeathWeapon(1) == 51 && seams.Detonations == 3);
+	Check("fire death weapon: no bullet", plain.FireDeathWeapon(1) == 51);
+	seams.Take();
+	Check("fire death weapon: the rules' weapon's bullet went off, the other not made",
+		seams.Detonations == 3 && Same(seams.At, plain.Location));
 	fx->tank->DeathWeapon = nullptr;
 }
 

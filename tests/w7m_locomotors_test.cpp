@@ -50,6 +50,7 @@
 #include <limits>
 #include <new>
 #include <vector>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -452,6 +453,7 @@ void TestMechAll()
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	TestHoverCoords();
 	TestHoverPower();
 	TestHoverShadow();

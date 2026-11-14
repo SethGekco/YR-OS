@@ -20,6 +20,13 @@ struct NodeNameType
 	// NodeNameType::Array).
 	static DynamicVectorClass<NodeNameType *> Array;  // 0xA8DA74
 
+	// (?) The placeholder node of an open observer slot: the netshare code
+	// (0x5E87A0, not converted) makes it, named by the GUI:OpenObserver
+	// text, after six others (open, closed, the three AI levels and
+	// waiting) at 0xAC119C..0xAC11B0. The dialog support code treats a row
+	// holding it as an observer's. Null until it is made. Named by behavior.
+	static NodeNameType * OpenObserverSlot; // 0xAC11B4
+
 	// Getters: Random when the pair says so, else the stored value.
 	int GetCountry() const;
 	int GetColor() const;

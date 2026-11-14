@@ -9,6 +9,7 @@
 
 class FileClass;
 class Pipe;
+class PKey;
 class Straw;
 class Wstring;
 class WideWstring;
@@ -215,6 +216,22 @@ public:
 	// ...) of at most 75 characters, broken at whitespace (?). Named by
 	// behavior.
 	bool WriteTextBlock(char const * section, char const * text);
+
+	// Decodes the section's values as one base64 text into `buffer` (at
+	// most `length` bytes; YRpp's name). Every entry in file order (the key
+	// names do not matter) gives its value, cut to 127 characters and
+	// trimmed, to a decoding Base64Pipe chained to a BufferPipe; the pipe
+	// cuts the text into blocks of four characters as they come, so a
+	// character the decoder skips (a space inside a value) shifts the
+	// groups. Answers the bytes written; 0 for a null section.
+	int ReadUUBlock(char const * section, void * buffer, int length);
+
+	// (?) The cipher key in this INI: the exponent from the [PrivateKey]
+	// block, or with `fast` the number 65537 (no block read), then the
+	// modulus from the [PublicKey] block (DER INTEGERs, PKey::DecodeExponent
+	// and DecodeModulus). Both go through one 512-byte buffer, so a missing
+	// block leaves the previous text to decode. Named by behavior.
+	PKey GetPKey(bool fast);
 
 	// Writes the whole file to `pipe` with "\r\n" line ends and returns the
 	// number of bytes written (?). Named by behavior.

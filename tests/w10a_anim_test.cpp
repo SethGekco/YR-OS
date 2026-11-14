@@ -379,10 +379,10 @@ void TestConstructor()
 		OverlayTypeClass * overlayItems[1] = {&oreType};
 		LentArray<OverlayTypeClass *> lent(OverlayTypeClass::Array, overlayItems, 1);
 		TiberiumClass * oreItems[1] = {&ore};
-		TiberiumClass ** const savedOre = TiberiumClass::ArrayItems;
-		int const savedOreCount = TiberiumClass::ArrayCount;
-		TiberiumClass::ArrayItems = oreItems;
-		TiberiumClass::ArrayCount = 1;
+		TiberiumClass ** const savedOre = TiberiumClass::Array.Items;
+		int const savedOreCount = TiberiumClass::Array.Count;
+		TiberiumClass::Array.Items = oreItems;
+		TiberiumClass::Array.Count = 1;
 		origin.OverlayTypeIndex = 0;
 		origin.OverlayData = 9;
 		new AnimClass(&type, Here, 3, 1, 0x600u, 0, false);
@@ -391,8 +391,8 @@ void TestConstructor()
 		Check("no loop delay: started at once (the Middle took 6 units)", origin.OverlayData == 3);
 		origin.OverlayTypeIndex = -1;
 		origin.OverlayData = 0;
-		TiberiumClass::ArrayItems = savedOre;
-		TiberiumClass::ArrayCount = savedOreCount;
+		TiberiumClass::Array.Items = savedOre;
+		TiberiumClass::Array.Count = savedOreCount;
 		Plain(type);
 		type.Crater = false;
 	}
@@ -505,10 +505,10 @@ void TestMiddle()
 	OverlayTypeClass * overlayItems[1] = {&oreType};
 	LentArray<OverlayTypeClass *> lentOverlays(OverlayTypeClass::Array, overlayItems, 1);
 	TiberiumClass * oreItems[1] = {&ore};
-	TiberiumClass ** const savedOre = TiberiumClass::ArrayItems;
-	int const savedOreCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = oreItems;
-	TiberiumClass::ArrayCount = 1;
+	TiberiumClass ** const savedOre = TiberiumClass::Array.Items;
+	int const savedOreCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = oreItems;
+	TiberiumClass::Array.Count = 1;
 
 	Cleanup cleanup;
 	AnimClass * const anim = new AnimClass(&type, Here, 4, 1, 0x600u, 0, false);
@@ -606,8 +606,8 @@ void TestMiddle()
 	type.Scorch = false;
 	type.Crater = false;
 
-	TiberiumClass::ArrayItems = savedOre;
-	TiberiumClass::ArrayCount = savedOreCount;
+	TiberiumClass::Array.Items = savedOre;
+	TiberiumClass::Array.Count = savedOreCount;
 }
 
 // --- 0x424CE0 --------------------------------------------------------------
@@ -669,10 +669,10 @@ void TestStart()
 	OverlayTypeClass * overlayItems[2] = {&oreType, nullptr};
 	LentArray<OverlayTypeClass *> lentOverlays(OverlayTypeClass::Array, overlayItems, 1);
 	TiberiumClass * oreItems[1] = {&ore};
-	TiberiumClass ** const savedOre = TiberiumClass::ArrayItems;
-	int const savedOreCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = oreItems;
-	TiberiumClass::ArrayCount = 1;
+	TiberiumClass ** const savedOre = TiberiumClass::Array.Items;
+	int const savedOreCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = oreItems;
+	TiberiumClass::Array.Count = 1;
 	std::vector<char> spreadBytes(static_cast<std::size_t>(SurfaceDataCount()), 0);
 	std::vector<PriorityQueueNode> spreadNodes(static_cast<std::size_t>(SurfaceDataCount() + 8));
 	PriorityQueueClass spreadQueue{};
@@ -816,8 +816,8 @@ void TestStart()
 	under.FirstObject = nullptr;
 	warhead.CellSpread = 0.0f;
 
-	TiberiumClass::ArrayItems = savedOre;
-	TiberiumClass::ArrayCount = savedOreCount;
+	TiberiumClass::Array.Items = savedOre;
+	TiberiumClass::Array.Count = savedOreCount;
 	rules.C4Warhead = nullptr;
 }
 

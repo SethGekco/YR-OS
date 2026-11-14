@@ -11,6 +11,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -35,6 +36,7 @@ unsigned CrcOf(UnitTypeClass const & type)
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	UnitTypeClass type;
 	std::strcpy(type.ID, "W13UVEH");
 	type.MovementRestrictedTo = LandType::Water;

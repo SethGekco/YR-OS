@@ -266,10 +266,10 @@ void TestCell()
 	gems.Image = &gem1;
 	gems.NumImages = 1;
 	static TiberiumClass * list[4] = {&ore, &filler1, &filler2, &gems};
-	TiberiumClass ** const savedItems = TiberiumClass::ArrayItems;
-	int const savedCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = list;
-	TiberiumClass::ArrayCount = 4;
+	TiberiumClass ** const savedItems = TiberiumClass::Array.Items;
+	int const savedCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = list;
+	TiberiumClass::Array.Count = 4;
 	SetSpread(ore, 0.5);
 	SetSpread(gems, 0.5);
 
@@ -310,8 +310,8 @@ void TestCell()
 	field.FirstObject = &thing;
 	Check("CanTiberiumSpread: not under an object", !field.CanTiberiumSpread());
 	field.FirstObject = nullptr;
-	TiberiumClass::ArrayItems = savedItems;
-	TiberiumClass::ArrayCount = savedCount;
+	TiberiumClass::Array.Items = savedItems;
+	TiberiumClass::Array.Count = savedCount;
 	OverlayTypeClass::Array.Count = savedOverlays;
 
 	// KillFeetMovingHere.

@@ -492,9 +492,9 @@ public:
 	// `threat` names (YRpp ThreatType bits) around `coords`, only of the
 	// owner's chosen enemy with `onlyTargetHouseEnemy`; null for none. A
 	// pending seam (TechnoClass's body 0x6F8DF0 is 4,031 bytes and calls
-	// 0x6F7CA0, 0x6F8960 and 0x6F8C10); FootClass (0x4D9920), UnitClass
-	// (0x743190), InfantryClass (0x51E140) and BuildingClass (0x445F00)
-	// override it in the executable, not here yet.
+	// 0x6F7CA0, 0x6F8960 and 0x6F8C10); the overrides FootClass
+	// (0x4D9920), UnitClass (0x743190), InfantryClass (0x51E140) and
+	// BuildingClass (0x445F00) are converted.
 	virtual AbstractClass * GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy);
 
 	// YRpp CanAutoTargetObject, GreatestThreat's test of one object: whether
@@ -1390,7 +1390,7 @@ public:
 	// gamemd 0x70F100 TechnoClass::UpdateAttackMove()
 	virtual void UpdateAttackMove() {}
 
-	// Slots 303 and 304 (+0x4AC, +0x4B0): the type's CanUseWaypoint and
+	// Slots 303 and 304 (+0x4BC, +0x4C0): the type's CanUseWaypoint and
 	// CanAttackMove (TechnoTypeClass slots 40 and 41); the type is not
 	// checked for null.
 	virtual bool CanUseWaypoint() const;

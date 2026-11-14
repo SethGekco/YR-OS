@@ -107,6 +107,8 @@ public:
 	double MaxXYVel = 0.0;           // +0x328
 	int YSortAdjust = 0;             // +0x340
 	int ZAdjust = 0;                 // +0x348
+	int RunningFrames = 0;           // +0x350  YRpp's name: a burning infantry's running frames (ObjectClass::Update)
+	bool IsFlamingGuy = false;       // +0x354  YRpp's name: a burning infantry, which runs on after landing
 	bool IsVeins = false;            // +0x355
 	bool IsMeteor = false;           // +0x356
 	bool TiberiumChainReaction = false; // +0x357

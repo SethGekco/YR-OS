@@ -11,6 +11,7 @@
 // round toward zero). Leptons to cells: 778 / 256 = 3, 1224 / 256 = 4;
 // -200 / 256 and -1 / 256 are 0 toward zero.
 #include "fakes.h"
+#include "rules/rulesclass.h"
 
 #include "abstract/abstractclass.h"
 #include "animtype/animtypeclass.h"
@@ -414,7 +415,12 @@ void TestUnInit()
 		// limbo through its slot, marked dead and listed as destroyed.
 		FakeObject object;
 		ObjectClass & slot = object;
+		// The bomb constructor (0x4385D0) reads the rules' BombTickingSound.
+		static RulesClass bombRules;
+		RulesClass * const savedRules = RulesClass::Instance;
+		RulesClass::Instance = &bombRules;
 		BombClass bomb;
+		RulesClass::Instance = savedRules;
 		bomb.Target = &object;
 		object.AttachedBomb = &bomb;
 		object.BombVisible = true;

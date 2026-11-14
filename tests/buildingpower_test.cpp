@@ -10,6 +10,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -27,6 +28,7 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	BuildingTypeClass type;
 	UnitTypeClass tank;
 	FakeBuilding building;

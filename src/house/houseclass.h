@@ -194,6 +194,7 @@ public:
 	WaypointPathClass * PlanningPaths[12] = {};  // +0x210  made on demand
 	char Visionary = 0;                  // +0x240  YRpp's name ("exe says so"); TActionClass 0x6E0FE0 sets it
 	bool MapIsClear = false;             // +0x241
+	bool IsTiberiumShort = false;        // +0x242  YRpp's name: a computer house's ore harvesters keep to guard (UnitClass::Mission_Guard)
 	bool HasBeenThieved = false;         // +0x244  a thief entered something of this house
 	bool IsBuiltSomething = false;       // +0x246  YRpp's name: RegisterJustBuilt sets it
 	bool AllToHunt = false;              // +0x249  YRpp's name: All_To_Hunt was run for this house

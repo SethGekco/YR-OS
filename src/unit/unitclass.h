@@ -325,6 +325,22 @@ public:
 	// Slot 132 (+0x210): a jump to FootClass's body.
 	int Mission_Attack() override;
 
+	// Slot 135 (+0x21C), Mission_Guard. A slave miner whose kick delay
+	// ([General] SlaveMinerKickFrameDelay) has passed since the mission
+	// began and whose slaves should wake (SlaveManagerClass::
+	// ShouldWakeUpNow) sends them out (StartScanning) and answers Rate x
+	// 900 plus 0 to 2. A harvester or weeder of a computer house goes
+	// harvesting (slot 122) and answers 1 when its house owns a building
+	// it docks at, unless it is an ore harvester and its house
+	// IsTiberiumShort; a human player's Teleporter harvester does so
+	// beside a refinery of its own house, or when it is full and its
+	// locomotor is moving. A vehicle that deploys into a [General]
+	// BuildConst building, of a computer house that builds its base by
+	// itself, queues Unload and answers Rate x 900 plus 0 to 2. A weeder
+	// told to (unknown_bool_6B8) clears it and queues Harvest; then
+	// FootClass's body (0x4D5070).
+	int Mission_Guard() override;
+
 	// Slot 139 (+0x22C), Mission_Move: not harvesting. A vehicle neither
 	// deployed, deploying nor undeploying restarts its door transition
 	// (UnloadTimer, over the type's DeployTime) unless it is at rest, then

@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -28,6 +29,7 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	static CellClass * cellTable[0x40000] = {};
 	MapClass::Instance.CellItems = cellTable;
 	MapClass::Instance.CellCapacity = 0x40000;

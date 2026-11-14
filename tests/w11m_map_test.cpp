@@ -272,10 +272,10 @@ void TestReduceTiberiumAround()
 	ore.Image = &overlays[4];
 	ore.NumImages = 1;
 	TiberiumClass * oreItems[1] = {&ore};
-	TiberiumClass ** const savedOre = TiberiumClass::ArrayItems;
-	int const savedOreCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = oreItems;
-	TiberiumClass::ArrayCount = 1;
+	TiberiumClass ** const savedOre = TiberiumClass::Array.Items;
+	int const savedOreCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = oreItems;
+	TiberiumClass::Array.Count = 1;
 
 	for (int x = 5; x <= 7; ++x) {
 		world.At(x, 6).OverlayTypeIndex = 4;
@@ -289,8 +289,8 @@ void TestReduceTiberiumAround()
 	CheckIs("reduce around: the cell itself loses 109 steps", world.At(6, 6).OverlayData, 200 - 109);
 	Check("reduce around: the neighbours keep theirs", world.At(5, 6).OverlayData == 200 && world.At(7, 6).OverlayData == 200);
 
-	TiberiumClass::ArrayItems = savedOre;
-	TiberiumClass::ArrayCount = savedOreCount;
+	TiberiumClass::Array.Items = savedOre;
+	TiberiumClass::Array.Count = savedOreCount;
 	world.Reset();
 }
 

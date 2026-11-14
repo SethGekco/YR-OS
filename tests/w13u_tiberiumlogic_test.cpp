@@ -141,8 +141,8 @@ int main()
 	gems.SpreadPercentage = 0.5;
 	gems.GrowthPercentage = 0.5;
 	static TiberiumClass * list[2] = {&ore, &gems};
-	TiberiumClass::ArrayItems = list;
-	TiberiumClass::ArrayCount = 2;
+	TiberiumClass::Array.Items = list;
+	TiberiumClass::Array.Count = 2;
 	scenario.SpecialFlags = static_cast<unsigned>(ScenarioFlag::TiberiumSpreads);
 	scenario.TiberiumGrowthEnabled = true;
 
@@ -216,17 +216,17 @@ int main()
 	Check("growth free: gems", Freed(gems.GrowthLogic));
 
 	// An empty list: nothing happens.
-	TiberiumClass::ArrayCount = 0;
+	TiberiumClass::Array.Count = 0;
 	TiberiumClass::InitAllSpreadLogic();
 	TiberiumClass::InitAllGrowthLogic();
 	Check("no ores: nothing built", Freed(ore.SpreadLogic) && Freed(ore.GrowthLogic));
-	TiberiumClass::ArrayCount = 2;
+	TiberiumClass::Array.Count = 2;
 
 	while (OverlayTypeClass::Array.Count > base) {
 		OverlayTypeClass::Array.RemoveItem(OverlayTypeClass::Array.Count - 1);
 	}
-	TiberiumClass::ArrayItems = nullptr;
-	TiberiumClass::ArrayCount = 0;
+	TiberiumClass::Array.Items = nullptr;
+	TiberiumClass::Array.Count = 0;
 	map.CellItems = nullptr;
 	map.CellCapacity = 0;
 	if (failures != 0) {

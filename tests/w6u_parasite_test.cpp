@@ -25,6 +25,7 @@
 #include <cstring>
 #include <new>
 #include <vector>
+#include "w12a_typerules.h"
 
 namespace
 {
@@ -51,6 +52,7 @@ bool Dwords(ClassID const & id, unsigned a, unsigned b, unsigned c, unsigned d)
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	int const savedFrame = Unsorted::CurrentFrame;
 	bool const savedActive = Game::IsActive;
 	int const savedWater = IsometricTileTypeClass::WaterSet;

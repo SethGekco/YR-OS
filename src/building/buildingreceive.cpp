@@ -20,21 +20,6 @@
 
 namespace {
 
-// RadioCommand values objectclass.h does not name yet; the names are the
-// RADIO_* messages of the Red Alert source, whose numbering YR keeps up to
-// 34 (35 follows QueryNeedRepair).
-constexpr RadioCommand NotifyBuilding = static_cast<RadioCommand>(11);   // "I'm starting construction now"
-constexpr RadioCommand NotifyComplete = static_cast<RadioCommand>(12);   // "I've finished construction"
-constexpr RadioCommand NotifyDocking = static_cast<RadioCommand>(14);    // "I'm trying to load up now"
-constexpr RadioCommand QueryCanLoad = static_cast<RadioCommand>(15);     // "May I become a passenger?"
-constexpr RadioCommand QueryIsRefinery = static_cast<RadioCommand>(16);  // "Are you a refinery ready to take shipment?"
-constexpr RadioCommand RequestMoveTo = static_cast<RadioCommand>(18);    // "Move to location X"
-constexpr RadioCommand QueryNeedToMove = static_cast<RadioCommand>(19);  // "Do you need to move somewhere?"
-constexpr RadioCommand AnswerNowWhat = static_cast<RadioCommand>(20);    // "All right already. Now what?"
-constexpr RadioCommand NotifyPassenger = static_cast<RadioCommand>(21);  // "I'm a passenger now"
-constexpr RadioCommand RequestRunAway = static_cast<RadioCommand>(23);   // "Run away! Run away!"
-constexpr RadioCommand QueryOnDepot = static_cast<RadioCommand>(35);     // "Are you sitting on a service depot?"
-
 // fcomp against [AudioVisual] ConditionYellow with C0 | C3: damaged means
 // "not above" (an unordered compare included).
 bool Damaged(BuildingClass const * building)
@@ -119,16 +104,16 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		TechnoClass::ReceiveCommand(from, command, data);
 		type = Type;
 		if (type->WeaponsFactory || type->UnitRepair || type->Bunker) { // +0x16BD
-			return RequestRunAway;
+			return RadioCommand::AnswerLeave;
 		}
 		return RadioCommand::AnswerPositive;
 
-	case static_cast<int>(NotifyBuilding):
+	case static_cast<int>(RadioCommand::RequestBeginProduction):
 		QueueMission(Mission::Repair, false); // slot 122
 		TechnoClass::ReceiveCommand(from, command, data);
 		return RadioCommand::AnswerPositive;
 
-	case static_cast<int>(NotifyComplete):
+	case static_cast<int>(RadioCommand::RequestEndProduction):
 		if (GetCurrentMission() != Mission::Selling) { // slot 97
 			QueueMission(Mission::Guard, false);
 			if (Type->ConstructionYard) { // +0x16B9
@@ -151,7 +136,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		}
 		break;
 
-	case static_cast<int>(NotifyDocking): {
+	case static_cast<int>(RadioCommand::RequestLoading): {
 		TechnoClass::ReceiveCommand(from, command, data); // the answer is dropped
 		if (!HasPower) { // +0x660
 			return RadioCommand::AnswerNegative;
@@ -171,7 +156,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 				// Sent onto the building's own cell.
 				CoordStruct const location = Location; // +0x9C
 				data = MapClass::Instance.GetTargetCell(Point2D{location.X, location.Y}); // 0x565730
-				SendCommandWithData(RequestMoveTo, data, from); // slot 159
+				SendCommandWithData(RadioCommand::RequestMoveTo, data, from); // slot 159
 				return RadioCommand::AnswerPositive;
 			}
 			// Full: every link that needs no healing is sent off (an empty
@@ -180,7 +165,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 			for (int i = 0; i < RadioLinks.Capacity; ++i) { // +0xE8, read each time
 				TechnoClass * const link = GetNthLink(i); // 0x65AD30
 				if (SendCommand(RadioCommand::QueryNeedRepair, link) == RadioCommand::AnswerNegative) {
-					SendCommand(RequestRunAway, link);
+					SendCommand(RadioCommand::AnswerLeave, link);
 				}
 			}
 			return HasFreeLink(from) ? RadioCommand::AnswerPositive : RadioCommand::AnswerNegative;
@@ -224,7 +209,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 				}
 			}
 		}
-		if (SendCommand(QueryNeedToMove, from) != RadioCommand::AnswerPositive && !redirect) {
+		if (SendCommand(RadioCommand::QueryMoving, from) != RadioCommand::AnswerPositive && !redirect) {
 			return RadioCommand::AnswerPositive;
 		}
 		data = this;
@@ -235,7 +220,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 			}
 			// A helipad: onto the pad, then tethered to the first link.
 			data = this;
-			if (SendCommandWithData(RequestMoveTo, data, from) == AnswerNowWhat) {
+			if (SendCommandWithData(RadioCommand::RequestMoveTo, data, from) == RadioCommand::AnswerAwaiting) {
 				SendToFirstLink(RadioCommand::RequestTether); // slot 157
 			}
 			return RadioCommand::AnswerPositive;
@@ -248,7 +233,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		cell.X = static_cast<short>(cell.X + 3);
 		cell.Y = static_cast<short>(cell.Y + 1);
 		data = MapClass::Instance.GetCellAt(cell); // 0x5657A0
-		if (SendCommandWithData(RequestMoveTo, data, from) != AnswerNowWhat) {
+		if (SendCommandWithData(RadioCommand::RequestMoveTo, data, from) != RadioCommand::AnswerAwaiting) {
 			return RadioCommand::AnswerPositive;
 		}
 		SendCommand(RadioCommand::RequestTether, from);
@@ -260,7 +245,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		return RadioCommand::AnswerPositive;
 	}
 
-	case static_cast<int>(QueryCanLoad): {
+	case static_cast<int>(RadioCommand::QueryCanEnter): {
 		TechnoClass::ReceiveCommand(from, command, data); // the answer is dropped
 		if (!Owner->IsAlliedWith(from)) { // +0x21C; 0x4F9A90
 			return RadioCommand::AnswerInvalid;
@@ -306,7 +291,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 			if (!from->CanEnterBunker()) {
 				return RadioCommand::AnswerNegative;
 			}
-			return SendCommand(QueryOnDepot, from) == RadioCommand::AnswerPositive ? RadioCommand::AnswerNegative
+			return SendCommand(RadioCommand::QueryOnBuilding, from) == RadioCommand::AnswerPositive ? RadioCommand::AnswerNegative
 				: RadioCommand::AnswerPositive;
 		}
 		if (type->UnitRepair) {
@@ -314,7 +299,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 			if (kind != AbstractType::Unit && from->WhatAmI() != AbstractType::Aircraft) {
 				return RadioCommand::AnswerNegative;
 			}
-			return SendCommand(QueryOnDepot, from) == RadioCommand::AnswerPositive ? RadioCommand::AnswerNegative
+			return SendCommand(RadioCommand::QueryOnBuilding, from) == RadioCommand::AnswerPositive ? RadioCommand::AnswerNegative
 				: RadioCommand::AnswerPositive;
 		}
 		if ((type->Armory || type->Hospital) && from->WhatAmI() == AbstractType::Infantry) {
@@ -351,7 +336,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		return RadioCommand::AnswerInvalid;
 	}
 
-	case static_cast<int>(QueryIsRefinery):
+	case static_cast<int>(RadioCommand::QueryCanUnload):
 		if (Passengers.FirstPassenger != nullptr || !HasFreeLink(from) || InLimbo // +0x118; +0x81
 			|| Owner != from->GetOwningHouse()) { // slot 15
 			return RadioCommand::AnswerNegative;
@@ -361,7 +346,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		}
 		return RadioCommand::AnswerNegative;
 
-	case static_cast<int>(NotifyPassenger):
+	case static_cast<int>(RadioCommand::RequestCompleteEnter):
 		if (GetCurrentMission() == Mission::Selling) {
 			return RadioCommand::AnswerNegative;
 		}

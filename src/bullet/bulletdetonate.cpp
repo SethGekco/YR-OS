@@ -1,0 +1,465 @@
+// BulletClass: the blast and what it sets off. Converted from the
+// disassembly where the pseudocode loses the objects of the virtual calls
+// and the order of the x87 arithmetic.
+#include "bullet/bulletclass.h"
+
+#include <bit>
+#include <cstdint>
+
+#include "anim/animclass.h"
+#include "audio/vocclass.h"
+#include "bomb/bombclass.h"
+#include "bomb/bomblistclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "bullet/bulletmath.h"
+#include "capture/capturemanagerclass.h"
+#include "cell/cellclass.h"
+#include "foot/footclass.h"
+#include "game/game.h"
+#include "game/initialvalues.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "infantry/infantryclass.h"
+#include "map/mapclass.h"
+#include "parasite/parasiteclass.h"
+#include "pending/seams_vehicle.h"
+#include "radsite/radsiteclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "runtime/gamenew.h"
+#include "runtime/math.h"
+#include "runtime/randomizer.h"
+#include "scenario/scenarioclass.h"
+#include "techno/technoclass.h"
+#include "temporal/temporalclass.h"
+#include "trigger/tagclass.h"
+#include "types/technotypeclass.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
+#include "voxelanim/voxelanimclass.h"
+
+namespace {
+
+// This file's copy of the height of a cell level (0x89DE70, 104 leptons).
+int & LevelHeightCopy = InitialValues::g_89de70;
+
+// The angle an airburst's bomblets and the nuke fall at (above the
+// horizontal; both point down), and the radians of one step of the
+// 65,536-step circle, negated (0x7E2810).
+double const AirburstPitch = std::bit_cast<double>(std::uint64_t{0x4012D9891049EE22}); // 4.7124369..., about 3 pi / 2
+double const NukePitch = std::bit_cast<double>(std::uint64_t{0x3FF921C90FE8FBDA});     // 1.5707483..., about pi / 2
+double const NegativeStepRadians = std::bit_cast<double>(std::uint64_t{0xBF19222D989F5E57}); // -2 pi / 65536
+
+// `object` as a T when its AbstractFlags (+0x14) have `flag`, else null
+// (the executable's neg / sbb / and).
+template<class T>
+T * Flagged(AbstractClass * object, AbstractFlag flag)
+{
+	if (object == nullptr || (object->AbstractFlags & static_cast<unsigned char>(flag)) == 0) {
+		return nullptr;
+	}
+	return static_cast<T *>(object);
+}
+
+// The screen shake words at +0x04 and +0x08 of the map (0x87F7EC and
+// 0x87F7F0, YRpp GScreenClass ScreenShakeX / ScreenShakeY). MERGE: declare
+// `int ScreenShakeX; // +0x04` and `int ScreenShakeY; // +0x08` in
+// MapClass; until then the value drawn is dropped.
+template<class Map>
+void SetScreenShakeX(Map & map, int value)
+{
+	if constexpr (requires { map.ScreenShakeX; }) {
+		map.ScreenShakeX = value;
+	}
+}
+
+template<class Map>
+void SetScreenShakeY(Map & map, int value)
+{
+	if constexpr (requires { map.ScreenShakeY; }) {
+		map.ScreenShakeY = value;
+	}
+}
+
+// The cell a position is in: each coordinate / 256, toward zero.
+CellStruct CellOf(CoordStruct const & coords)
+{
+	return CellStruct{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+}
+
+// The damage times the multiplier (in 256ths): imul, then sar 8.
+int ScaledDamage(int multiplier, int damage)
+{
+	return static_cast<int>(static_cast<unsigned>(multiplier) * static_cast<unsigned>(damage)) >> 8;
+}
+
+// The velocity of a launch `pitch` above the horizontal toward `yaw`
+// (radians) at `speed`: cos(pitch) cos(yaw) speed, cos(pitch) sin(yaw)
+// speed, sin(pitch) speed, each product chopped in that order.
+Vector3D<double> VelocityAt(double pitch, double yaw, double speed)
+{
+	double const x = FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(pitch), Math::cos(yaw)), speed); // 0x4CAD00
+	double const y = FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(pitch), Math::sin(yaw)), speed); // 0x4CACB0
+	double const z = FPU::Chop_Multiply(Math::sin(pitch), speed);
+	return Vector3D<double>(x, y, z);
+}
+
+// An airburst bomblet starts at the bullet's position falling at the
+// weapon's Speed / 10 (toward zero), turned a random 0..32 steps of 256
+// (the low byte of the number, shifted into a 16-bit angle, less 0x3FFF).
+void DropBomblet(BulletClass * bullet, CoordStruct const & from, WeaponTypeClass const * weapon)
+{
+	int const turn = ScenarioClass::Instance->Random.RandomRanged(0, 0x20); // 0xA8B230 +0x218, 0x65C7E0
+	double const speed = static_cast<double>(weapon->Speed / 10); // +0xA8
+	short const angle = static_cast<short>(static_cast<unsigned>(turn & 0xFF) << 8);
+	double const yaw = FPU::Chop_Multiply(static_cast<double>(angle - 0x3FFF), NegativeStepRadians);
+	Vector3D<double> const velocity = VelocityAt(AirburstPitch, yaw, speed);
+	bullet->MoveTo(from, velocity); // slot 124
+}
+
+} // namespace
+
+// gamemd 0x4690B0 BulletClass::Detonate(CoordStruct const &)
+void BulletClass::Detonate(CoordStruct const & coords)
+{
+	// What the special warheads leave behind: no damage done here.
+	DamageAreaResult result = DamageAreaResult::Missed;
+	bool nullified = false;
+
+	// The screen shakes (the global generator at 0x886B88).
+	if (WH->ShakeXlo != 0 || WH->ShakeXhi != 0) { // +0x128; +0x17C, +0x180
+		SetScreenShakeX(MapClass::Instance, Randomizer::Global.RandomRanged(WH->ShakeXlo, WH->ShakeXhi)); // 0x65C7E0
+	}
+	if (WH->ShakeYlo != 0 || WH->ShakeYhi != 0) { // +0x184, +0x188
+		SetScreenShakeY(MapClass::Instance, Randomizer::Global.RandomRanged(WH->ShakeYlo, WH->ShakeYhi));
+	}
+
+	// Radiation (ApplyRadiationToCell, inlined).
+	if (WeaponType != nullptr && WeaponType->RadLevel > 0) { // +0x130; +0x158
+		int const spread = FPU::Ftol(WeaponType->Warhead->CellSpread); // +0xAC; +0x124; 0x7C5F00
+		ApplyRadiationToCell(CellOf(coords), spread, WeaponType->RadLevel);
+	}
+
+	WarheadTypeClass * const warhead = WH;
+	if (warhead->MindControl) { // +0x155
+		if (Owner != nullptr && Owner->CaptureManager != nullptr) { // +0xB0; +0x2BC
+			ObjectClass * const object = Flagged<ObjectClass>(Target, AbstractFlag::Object); // +0x10C
+			TechnoClass * const techno = Flagged<TechnoClass>(Target, AbstractFlag::Techno);
+			bool const playersTarget = techno != nullptr && techno->Owner->IsControlledByCurrentPlayer(); // +0x21C; 0x50B6F0
+			if (object != nullptr && object->IsAlive && object->AttachedTag != nullptr) { // +0x90; +0x34
+				CellStruct const none{InitialValues::g_89ddf0, InitialValues::g_89ddf2}; // 0x89DDF0
+				object->AttachedTag->RaiseEvent(6, object, none, false, Owner); // 0x6E53A0
+				// The tag is read again unchecked: one the first event took
+				// away faults in the game; here the second event is skipped.
+				if (object->AttachedTag != nullptr) {
+					object->AttachedTag->RaiseEvent(0x2C, object, none, false, Owner);
+				}
+			}
+			if (Owner->CaptureManager->CaptureUnit(Target) // 0x471D40
+				&& RulesClass::Instance->YuriMindControlSound != -1 // 0x8871E0; +0x214
+				&& (Owner->Owner->IsControlledByCurrentPlayer() || playersTarget)) {
+				// The sound is played at the target taken for an object,
+				// unchecked (a target that is none faults in the game).
+				if (object != nullptr) {
+					VocClass::PlayAt(RulesClass::Instance->YuriMindControlSound, object->Location, nullptr); // 0x7509E0; +0x9C
+				}
+			}
+		}
+	} else if (warhead->IvanBomb) { // +0x157
+		BombListClass::Instance.Plant(Owner, Flagged<TechnoClass>(Target, AbstractFlag::Techno)); // 0x87F5D8, 0x438E70
+	} else if (warhead->ElectricAssault) { // +0x158
+		if (Target != nullptr && Target->WhatAmI() == AbstractType::Building // slot 11
+			&& Owner != nullptr && Owner->WhatAmI() == AbstractType::Infantry) {
+			static_cast<BuildingClass *>(Target)->ListOverpowerer(static_cast<InfantryClass *>(Owner)); // 0x452820
+		}
+	} else if (warhead->Parasite) { // +0x159
+		if (Owner != nullptr) {
+			// The firer is taken for a foot, unchecked.
+			FootClass * const firer = static_cast<FootClass *>(Owner);
+			firer->ParasiteImUsing->TryInfect(Flagged<FootClass>(Target, AbstractFlag::Foot)); // +0x69C; 0x62A980
+		}
+	} else if (warhead->Temporal) { // +0x15A
+		if (Owner != nullptr && Target != nullptr) {
+			FootClass * const foot = Flagged<FootClass>(Target, AbstractFlag::Foot);
+			if (foot == nullptr || foot->InWhichLayer() == Layer::Ground) { // slot 30
+				TechnoClass * victim = Flagged<TechnoClass>(Target, AbstractFlag::Techno);
+				// A unit in a bunker: the bunker is warped instead, and the
+				// firer aims at it.
+				if (victim != nullptr && victim->BunkerLinkedItem != nullptr // +0x2E4
+					&& victim->WhatAmI() == AbstractType::Unit) {
+					victim = victim->BunkerLinkedItem;
+					Owner->SetTarget(victim); // slot 242
+				}
+				Owner->TemporalImUsing->Fire(victim); // +0x274; 0x71AF20
+			}
+		}
+	} else if (warhead->IsLocomotor) { // +0x15B
+		FootClass * const holder = Flagged<FootClass>(Owner, AbstractFlag::Foot);
+		if (Owner != nullptr && Owner->LocomotorTarget != Target && Owner->LocomotorSource == nullptr // +0x2AC, +0x2B0
+			&& (holder == nullptr || !holder->IsAttackedByLocomotor)) { // +0x6AD
+			// A unit still in the weapons factory that made it (its first
+			// radio link, whose cell it stands on) is left alone.
+			bool inFactory = false;
+			if (Target != nullptr && Target->WhatAmI() == AbstractType::Unit) {
+				UnitClass * const unit = static_cast<UnitClass *>(Target);
+				TechnoClass * const link = unit->GetNthLink(0); // 0x65AD30
+				if (link != nullptr && link->WhatAmI() == AbstractType::Building
+					&& static_cast<BuildingClass *>(link)->Type->WeaponsFactory) { // +0x520; +0x16BD
+					CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{unit->Location.X, unit->Location.Y}); // 0x565730
+					if (cell->GetBuilding() == link) { // 0x47C520
+						inFactory = true;
+					}
+				}
+			}
+			if (Owner->LocomotorTarget != nullptr) {
+				Owner->ReleaseLocomotor(false); // 0x70FEE0
+			}
+			if (Target != nullptr && !inFactory) {
+				FootClass * const foot = Flagged<FootClass>(Target, AbstractFlag::Foot);
+				if (foot != nullptr && foot->InWhichLayer() == Layer::Ground // slot 30
+					&& !foot->IsIronCurtained() // slot 88
+					&& (Target->WhatAmI() == AbstractType::Unit || Target->WhatAmI() == AbstractType::Aircraft)
+					&& !foot->IsAttackedByLocomotor
+					&& static_cast<double>(foot->Health) > foot->GetTechnoType()->Size) { // +0x6C; slot 33, +0x380
+					Seam::TechnoClass_ImbueLocomotor(Owner, foot, warhead->Locomotor); // 0x710000; +0x15C
+				}
+			}
+		}
+	} else if (warhead->Airstrike) { // +0x16C
+		TechnoClass * const techno = Flagged<TechnoClass>(Target, AbstractFlag::Techno);
+		if (Owner != nullptr && techno != nullptr && Owner->Airstrike != nullptr // +0x294
+			&& Seam::AirstrikeClass_CanStrike(Owner->Airstrike, techno)) { // 0x41D7E0
+			Seam::AirstrikeClass_StartMission(Owner->Airstrike, techno); // 0x41D830
+		}
+	} else if (warhead->DirectRocker && Target != nullptr && Target->WhatAmI() == AbstractType::Unit) { // +0x14F
+		TechnoClass * const unit = Flagged<TechnoClass>(Target, AbstractFlag::Techno);
+		if (Owner != nullptr && unit != nullptr && !unit->IsIronCurtained()) {
+			// The push: damage x DirectRockingCoefficient / 100, at most 4.
+			int const damage = ScaledDamage(DamageMultiplier, Health); // +0x150, +0x6C
+			double force = FPU::Chop_Divide(FPU::Chop_Multiply(static_cast<double>(damage),
+				static_cast<double>(RulesClass::Instance->DirectRockingCoefficient)), 100.0); // +0x18B4; 0x81AEF8
+			if (!(force < 4.0) && force == force) { // 0x7E3CC8; an unordered force is kept
+				force = 4.0;
+			}
+			// Away from the firer: the unit's position plus ten times the
+			// unit vector from it to the firer (as floats).
+			CoordStruct const at = unit->Location; // +0x9C
+			CoordStruct const & from = Owner->Location;
+			float const dx = FPU::Chop_To_Float(static_cast<double>(from.X - at.X));
+			float const dy = FPU::Chop_To_Float(static_cast<double>(from.Y - at.Y));
+			float const dz = FPU::Chop_To_Float(static_cast<double>(from.Z - at.Z));
+			double const length = Math::sqrt(BulletMath::SumOfSquares(dx, dy, dz)); // 0x4CAC40
+			float nx = dx;
+			float ny = dy;
+			float nz = dz;
+			// The x87 "equal" test (C3) against 0.0 (0x7E2800) keeps the
+			// difference as it is, as does an unordered length.
+			if (length < 0.0 || length > 0.0) {
+				nx = FPU::Chop_To_Float(FPU::Chop_Divide(dx, length));
+				ny = FPU::Chop_To_Float(FPU::Chop_Divide(dy, length));
+				nz = FPU::Chop_To_Float(FPU::Chop_Divide(dz, length));
+			}
+			// 10.0f at 0x7E37B8; the first product is not stored as a float.
+			int const ox = FPU::Ftol(FPU::Chop_Multiply(nx, 10.0)); // 0x7C5F00
+			int const oy = FPU::Ftol(FPU::Chop_To_Float(FPU::Chop_Multiply(ny, 10.0)));
+			int const oz = FPU::Ftol(FPU::Chop_To_Float(FPU::Chop_Multiply(nz, 10.0)));
+			CoordStruct const toward{at.X + ox, at.Y + oy, at.Z + oz};
+			unit->vt_entry_3D8(&toward, FPU::Chop_To_Float(force), true); // slot 246
+			// Both are taken for feet, unchecked.
+			unit->DirectRockerLinkedUnit = static_cast<FootClass *>(Owner); // +0x2A8
+			Owner->DirectRockerLinkedUnit = static_cast<FootClass *>(unit);
+		}
+	} else if (warhead->BombDisarm) { // +0x16E
+		ObjectClass * const object = Flagged<ObjectClass>(Target, AbstractFlag::Object);
+		if (object != nullptr && object->AttachedBomb != nullptr) { // +0x38
+			object->AttachedBomb->Disarm(); // 0x4389B0
+		}
+	} else if (warhead->MakesDisguise) { // +0x175
+		if (Owner != nullptr) {
+			Owner->DisguiseAs(Target); // slot 283
+		}
+	} else if (warhead->NukeMaker) { // +0x176
+		NukeMaker(); // 0x46B310
+	} else {
+		if (Type->ShrapnelWeapon != nullptr) { // +0xAC; +0x2B4
+			Shrapnel(); // 0x46A310
+		}
+		int const damage = ScaledDamage(DamageMultiplier, Health);
+		result = MapClass::DamageArea(coords, damage, Owner, WH, true, Owner != nullptr ? Owner->Owner : nullptr); // 0x489280
+		if (!IsAlive) { // +0x90
+			return;
+		}
+		nullified = result == DamageAreaResult::Nullified;
+	}
+
+	// The explosion.
+	CoordStruct where = coords;
+	if (Type->Inviso) { // +0x29E
+		CoordStruct near;
+		where = *MapClass::GetRandomCoordsNear(near, where, 0x20, false); // 0x49F420
+	}
+	LandType land = LandType::None;
+	if (GetHeight() < 2 * LevelHeightCopy) { // slot 114
+		land = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y})->Land; // 0x565730; +0x9C; +0xEC
+		if (land == LandType::Water && result == DamageAreaResult::Hit) {
+			// A ship on the surface that was hit takes no splash.
+			ObjectClass * const first = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y})->FirstObject; // +0xE4
+			if (first != nullptr && first->WhatAmI() == AbstractType::Unit) {
+				UnitTypeClass const * const type = static_cast<UnitClass *>(first)->Type; // +0x6C4
+				if (type->Naval && !type->Underwater) { // +0xCCE, +0xD69
+					land = LandType::None;
+				}
+			}
+		}
+	}
+	AnimTypeClass * const anim = MapClass::SelectDamageAnimation(Health, WH, land, Location); // 0x48A4F0
+
+	if (nullified) {
+		AnimTypeClass * const nullify = RulesClass::Instance->WeaponNullifyAnim; // +0x350
+		if (nullify != nullptr) {
+			GameNew<AnimClass>(nullify, where, 0, 1, 0x2600u, Game::GetExplosionZAdjust(where), false); // operator new(0x1C8), 0x421EA0; 0x48ACE0
+		}
+		return;
+	}
+	if (Bright) { // +0xE0
+		unsigned flags = 0;
+		if (WH->CLDisableRed) { // +0x151
+			flags = 2;
+		}
+		if (WH->CLDisableGreen) { // +0x152
+			flags |= 4;
+		}
+		if (WH->CLDisableBlue) { // +0x153
+			flags |= 8;
+		}
+		MapClass::FlashbangWarheadAt(Health, WH, where, true, flags); // 0x48A620
+	}
+	if (anim != nullptr) {
+		AnimClass * const made = GameNew<AnimClass>(anim, where, 0, 1, 0x2600u, Game::GetExplosionZAdjust(where), false);
+		// Quirk kept: the rules' NukeWarhead strikes without its
+		// animation only when the animation could not be allocated.
+		if (made == nullptr && WH == RulesClass::Instance->NukeWarhead) { // +0xF8C
+			int const house = Owner != nullptr ? Owner->Owner->Type->ArrayIndex : -1; // +0x21C; +0x34; +0xB8
+			CellStruct const cell = CellOf(where);
+			Seam::NukeStrikeAt(house, &cell); // 0x4251F0
+		}
+	}
+
+	// Debris.
+	if (WH->MaxDebris > 0) { // +0x1C4
+		Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230 +0x218
+		int count = random.RandomRanged(WH->MinDebris, WH->MaxDebris - 1); // +0x1C8
+		if (WH->DebrisTypes.Count > 0 && count > 0) { // +0x19C
+			// Round robin over the voxel debris, each type up to its
+			// DebrisMaximums entry (read unchecked) at a time.
+			int index = 0;
+			do {
+				int const number = random.Random(); // 0x65C780
+				int const magnitude = static_cast<int>(number < 0 ? 0u - static_cast<unsigned>(number) : static_cast<unsigned>(number));
+				int pieces = magnitude % (WH->DebrisMaximums.Items[index] + 1); // +0x1AC
+				if (pieces >= count) {
+					pieces = count;
+				}
+				for (int piece = pieces; piece > 0; --piece) {
+					CoordStruct at;
+					GameNew<VoxelAnimClass>(WH->DebrisTypes.Items[index], GetCoords(&at), nullptr); // operator new(0x148), 0x7493B0; +0x190; slot 18
+				}
+				count -= pieces;
+				++index;
+				if (index >= WH->DebrisTypes.Count) {
+					index = 0;
+				}
+			} while (count > 0);
+		}
+		if (WH->DebrisTypes.Count == 0) {
+			for (; count > 0; --count) {
+				// In the game the position and the pick are made only when
+				// the animation was allocated.
+				CoordStruct at;
+				GetCoords(&at);
+				at.Z += 0x14;
+				DynamicVectorClass<AnimTypeClass *> const & metal = RulesClass::Instance->MetallicDebris; // +0x13C
+				int const pick = random.RandomRanged(0, metal.Count - 1);
+				GameNew<AnimClass>(metal.Items[pick], at, 0, 1, 0x600u, 0, false);
+			}
+		}
+	}
+
+	// An airburst: its weapon at the eight cells around and the cell
+	// itself, each bomblet with the weapon's damage and warhead at speed 50
+	// (BulletTypeClass::CreateBullet, inlined).
+	if (!Type->Airburst) { // +0x294
+		return;
+	}
+	WeaponTypeClass * const weapon = Type->AirburstWeapon; // +0x2B0
+	BulletTypeClass * const projectile = weapon->Projectile; // +0xA0
+	CellClass * const cell = GetCell(); // slot 111
+	int facing = 0;
+	for (int i = 8; i > 0; --i) {
+		CellClass * const target = cell->GetNeighbourCell(static_cast<FacingType>(facing)); // 0x481810
+		facing = (facing + 1) & 7;
+		BulletClass * const bullet = projectile->CreateBullet(target, Owner, weapon->Damage, weapon->Warhead, 50, false); // +0xA4, +0xAC; 0x46B050
+		if (bullet != nullptr) {
+			DropBomblet(bullet, Location, weapon);
+		}
+	}
+	BulletClass * const bullet = projectile->CreateBullet(cell, Owner, weapon->Damage, weapon->Warhead, 50, false);
+	if (bullet != nullptr) {
+		DropBomblet(bullet, Location, weapon);
+	}
+}
+
+// gamemd 0x46ADE0 BulletClass::ApplyRadiationToCell(CellStruct, int, int)
+void BulletClass::ApplyRadiationToCell(CellStruct cell, int radius, int amount)
+{
+	CellClass * const where = MapClass::Instance.GetCellAt(cell); // 0x87F7E8, 0x5657A0
+	RadSiteClass * const site = where->GetRadSite(); // 0x487C80
+	if (site != nullptr) {
+		Seam::RadSiteClass_Add(site, amount); // 0x65B530
+		return;
+	}
+	RadSiteClass * const made = GameNew<RadSiteClass>(); // operator new(0x74), 0x65B1E0
+	// A failed allocation is used anyway in the game (a null this faults);
+	// here nothing more happens.
+	if (made == nullptr) {
+		return;
+	}
+	made->SetBaseCell(&cell);   // 0x65B4C0
+	made->SetSpread(radius);    // 0x65B4D0
+	made->SetRadLevel(amount);  // 0x65B4F0
+	made->Activate();           // 0x65B580
+	where->SetRadSite(made);    // 0x487C70
+}
+
+// gamemd 0x46B310 BulletClass::NukeMaker()
+void BulletClass::NukeMaker()
+{
+	AbstractClass * const target = Target; // +0x10C
+	CoordStruct at;
+	CellStruct const cell = CellOf(*target->GetCoords(&at)); // slot 18
+	CellClass * const where = MapClass::Instance.GetCellAt(cell); // 0x5657A0
+	int const index = WeaponTypeClass::FindIndex("NukePayload"); // 0x81AFA0, 0x773030
+	// No NukePayload weapon: the game reads the word before the array (a
+	// fault); here nothing happens.
+	if (index < 0) {
+		return;
+	}
+	WeaponTypeClass * const weapon = WeaponTypeClass::Array.Items[index]; // 0x88756C
+	// BulletTypeClass::CreateBullet (0x46B050), inlined.
+	BulletClass * const bullet = weapon->Projectile->CreateBullet(target, Owner, weapon->Damage, weapon->Warhead, weapon->Speed, true); // +0xA0, +0xA4, +0xAC, +0xA8
+	if (bullet == nullptr) {
+		return;
+	}
+	bullet->Limbo(); // slot 53
+	bullet->WeaponType = weapon; // +0x130
+	CoordStruct start;
+	where->GetCoords(&start); // slot 18
+	// The height is this bullet's weapon's projectile's, read unchecked.
+	start.Z += WeaponType->Projectile->DetonationAltitude; // +0x130; +0xA0; +0x2BC
+	// -1.0 at 0x7E4900: it falls.
+	Vector3D<double> const velocity = VelocityAt(NukePitch, NukePitch, -1.0);
+	bullet->MoveTo(start, velocity); // slot 124
+}

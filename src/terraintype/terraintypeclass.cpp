@@ -70,3 +70,7 @@ template int DynamicVectorClass<TerrainTypeClass const *>::FindItemIndex(Terrain
 template int VectorClass<TerrainTypeClass const *>::GetItemIndex(TerrainTypeClass const * const *) const;
 // gamemd 0x67A980 VectorClass<TerrainTypeClass const *>::GetItem(int) const
 template TerrainTypeClass const * VectorClass<TerrainTypeClass const *>::GetItem(int) const;
+// The constructor RulesClass's terrain list is built with (wave 14a; the
+// body of 0x477BE0 again, its vtable 0x7F0D9C).
+// gamemd 0x67C430 VectorClass<TerrainTypeClass const *>::VectorClass(int, TerrainTypeClass const * *)
+template VectorClass<TerrainTypeClass const *>::VectorClass(int, TerrainTypeClass const * *);

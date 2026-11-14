@@ -1335,7 +1335,7 @@ WideChar const * CellClass::GetUIName() const
 	if (index == -1) {
 		return nullptr;
 	}
-	return TiberiumClass::ArrayItems[index]->UIName;
+	return TiberiumClass::Array.Items[index]->UIName;
 }
 
 // gamemd 0x485020 CellClass::GetContainedTiberiumValue() const
@@ -1347,7 +1347,7 @@ int CellClass::GetContainedTiberiumValue() const
 	}
 	// OverlayData is the ore's frame: one unit of ore per step, the first
 	// frame being one unit.
-	return TiberiumClass::ArrayItems[index]->Value * (OverlayData + 1);
+	return TiberiumClass::Array.Items[index]->Value * (OverlayData + 1);
 }
 
 // gamemd 0x481870 CellClass::UpdateThreat(unsigned int, int)
@@ -1734,7 +1734,7 @@ void CellClass::DrawOverlay(Point2D const & location, RectangleStruct const & bo
 		if (ore == -1) {
 			return;
 		}
-		TiberiumClass const * const tiberium = TiberiumClass::ArrayItems[ore]; // 0xB0F4EC
+		TiberiumClass const * const tiberium = TiberiumClass::Array.Items[ore]; // 0xB0F4EC
 		// The ore's picture for the cell: by X * Y among its plain ones, or
 		// on a ramp among the quarter of its slope ones for that slope.
 		int const spread = MapCoords.Y * MapCoords.X; // +0x26, +0x24 as shorts
@@ -1812,7 +1812,7 @@ RectangleStruct * CellClass::GetContainingRect(RectangleStruct * result)
 				// quarter of the slope ones that belongs to the ramp. An
 				// ore without such types divides by zero, as the original
 				// does.
-				TiberiumClass const * const tiberium = TiberiumClass::ArrayItems[kind];
+				TiberiumClass const * const tiberium = TiberiumClass::Array.Items[kind];
 				int const spot = static_cast<int>(MapCoords.Y) * static_cast<int>(MapCoords.X);
 				int index;
 				if (SlopeIndex == 0) {
@@ -2241,7 +2241,7 @@ int CellClass::AdjustTiberium(bool randomize)
 	if (ore == -1) {
 		return 0;
 	}
-	TiberiumClass const * const type = TiberiumClass::ArrayItems[ore]; // 0xB0F4EC
+	TiberiumClass const * const type = TiberiumClass::Array.Items[ore]; // 0xB0F4EC
 	int const value = type->Value; // +0xB8
 	if (randomize) {
 		// See the header: the two bounds are addresses in the executable.
@@ -2261,7 +2261,7 @@ int CellClass::AdjustTiberium(bool randomize)
 	// A signed remainder by the ore's NumFrames (+0xE4), which divides by
 	// zero for an ore without frames as the original does; the table is
 	// read at that index (0 to 8 for any NumFrames of 1 or more).
-	unsigned char const frame = static_cast<unsigned char>(Frames[same % TiberiumClass::ArrayItems[ore]->NumFrames]);
+	unsigned char const frame = static_cast<unsigned char>(Frames[same % TiberiumClass::Array.Items[ore]->NumFrames]);
 	OverlayData = frame; // +0x11E
 	return (frame + 1) * value;
 }
@@ -2423,7 +2423,7 @@ bool CellClass::CanTiberiumSpread() const
 	}
 	// fcomp against the double 0.00001 at 0x7E3810 with C0 tested: below
 	// the constant, or not a number, refuses.
-	double const spread = TiberiumClass::ArrayItems[tiberium]->SpreadPercentage; // +0xA0
+	double const spread = TiberiumClass::Array.Items[tiberium]->SpreadPercentage; // +0xA0
 	if (!(spread >= 0.00001)) {
 		return false;
 	}
@@ -2525,7 +2525,7 @@ bool CellClass::CanTiberiumGrow() const
 	if (tiberium == -1) {
 		return false;
 	}
-	TiberiumClass const * const ore = TiberiumClass::ArrayItems[tiberium];
+	TiberiumClass const * const ore = TiberiumClass::Array.Items[tiberium];
 	if (SlopeIndex != 0) {
 		return false;
 	}
@@ -2768,7 +2768,7 @@ int CellClass::ReduceTiberium(int amount)
 	if (amount <= 0 || tiberium == -1) {
 		return 0;
 	}
-	TiberiumClass * const ore = TiberiumClass::ArrayItems[tiberium];
+	TiberiumClass * const ore = TiberiumClass::Array.Items[tiberium];
 	// Quirk kept: a cell holding exactly 12 units is offered for growing
 	// before anything is taken, and RegisterForGrowth refuses a cell with
 	// 12 units, so the offer comes to nothing.
@@ -2803,7 +2803,7 @@ int CellClass::ReduceTiberium(int amount)
 // gamemd 0x487190 CellClass::IncreaseTiberium(int, int)
 bool CellClass::IncreaseTiberium(int tiberiumIndex, int amount)
 {
-	TiberiumClass * const tiberium = TiberiumClass::ArrayItems[tiberiumIndex]; // 0xB0F4EC, unchecked
+	TiberiumClass * const tiberium = TiberiumClass::Array.Items[tiberiumIndex]; // 0xB0F4EC, unchecked
 	if (amount >= tiberium->NumFrames) { // +0xE4
 		return false;
 	}
@@ -2857,7 +2857,7 @@ bool CellClass::IncreaseTiberium(int tiberiumIndex, int amount)
 	if (held == -1) {
 		return false;
 	}
-	TiberiumClass const * const here = TiberiumClass::ArrayItems[held];
+	TiberiumClass const * const here = TiberiumClass::Array.Items[held];
 	if (SlopeIndex != 0 || static_cast<int>(OverlayData) >= here->NumFrames - 1) {
 		return false;
 	}
@@ -3113,7 +3113,7 @@ bool CellClass::SpreadTiberium(bool forced)
 		if (SlopeIndex != 0) { // +0x11C
 			return false;
 		}
-		if (!(TiberiumClass::ArrayItems[type]->SpreadPercentage >= 1e-05)) { // 0xB0F4EC; +0xA0; 0x7E3810
+		if (!(TiberiumClass::Array.Items[type]->SpreadPercentage >= 1e-05)) { // 0xB0F4EC; +0xA0; 0x7E3810
 			return false;
 		}
 		if (FirstObject != nullptr) { // +0xE4
@@ -3127,7 +3127,7 @@ bool CellClass::SpreadTiberium(bool forced)
 		}
 		type = 0;
 	}
-	TiberiumClass const * const tiberium = TiberiumClass::ArrayItems[type];
+	TiberiumClass const * const tiberium = TiberiumClass::Array.Items[type];
 	int const first = ScenarioClass::Instance->Random.RandomRanged(0, 7); // +0x218; 0x65C7E0
 	for (int i = 0; i < 8; ++i) {
 		// (The executable keeps a branch for a direction past 7, which the

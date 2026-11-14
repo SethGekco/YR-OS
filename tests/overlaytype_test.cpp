@@ -56,15 +56,15 @@ int main()
 	ore.NumImages = 2;
 	ore.NumSlopes = 2;
 	TiberiumClass * ores[1] = {&ore};
-	TiberiumClass::ArrayItems = ores;
-	TiberiumClass::ArrayCount = 1;
+	TiberiumClass::Array.Items = ores;
+	TiberiumClass::Array.Count = 1;
 	Check("no overlay: -1", OverlayClass::GetTiberiumType(-1) == -1);
 	Check("a wall: -1", OverlayClass::GetTiberiumType(0) == -1);
 	Check("the ore's images", OverlayClass::GetTiberiumType(1) == 3 && OverlayClass::GetTiberiumType(2) == 3);
 	Check("the ore's slopes", OverlayClass::GetTiberiumType(3) == 3 && OverlayClass::GetTiberiumType(4) == 3);
 	Check("tiberium nobody claims: 0", OverlayClass::GetTiberiumType(5) == 0);
-	TiberiumClass::ArrayItems = nullptr;
-	TiberiumClass::ArrayCount = 0;
+	TiberiumClass::Array.Items = nullptr;
+	TiberiumClass::Array.Count = 0;
 
 	// IsWallHit.
 	HouseClass owner;

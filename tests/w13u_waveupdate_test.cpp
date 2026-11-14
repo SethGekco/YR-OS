@@ -10,8 +10,9 @@
 // disassembly. Update_Wave (0x762AF0, real since its conversion) runs
 // first: the wave has no target, so it stops, its tail (put back to 0
 // before each update) moves a step past the head and the wave is UnInit
-// (recorded, x) before any cell is walked. ObjectClass::Update (0x5F3E70)
-// is a pending seam recorded here; slot 62 is recorded.
+// (recorded, x) before any cell is walked. ObjectClass::Update (0x5F3E70,
+// converted in wave 14a) is seen through the type it asks for first
+// (slot 34, recorded, o: a wave out of limbo); slot 62 is recorded.
 // VERIFIES 0x75F330
 // VERIFIES 0x760F50
 // VERIFIES 0x7610A0
@@ -42,6 +43,12 @@ struct TestWave : WaveClass
 {
 	void DrawIt(Point2D const *, RectangleStruct const *) const override {}
 	void UnInit() override { steps.push_back('x'); }
+	// ObjectClass::Update's first question: no type, so no ambient sound.
+	ObjectTypeClass * GetType() const override
+	{
+		steps.push_back('o');
+		return nullptr;
+	}
 };
 
 struct Hit
@@ -216,7 +223,6 @@ void TestDamageArea()
 void TestUpdate()
 {
 	world->Reset();
-	Pending::Handler objectUpdate(0x5F3E70, [](ObjectClass *) { steps.push_back('o'); });
 	static UnitTypeClass unitType;
 	static WarheadTypeClass warhead;
 	static WeaponTypeClass weapon;
@@ -240,6 +246,7 @@ void TestUpdate()
 	wave.Cells.AddItem(&world->At(4, 4));
 	wave.Cells.AddItem(&world->At(6, 4));
 	wave.WaveEC = 5;
+	wave.InLimbo = false; // ObjectClass::Update asks for the type (o) out of limbo only
 	steps.clear();
 	hits.clear();
 	wave.MatrixScale2 = 0.0;

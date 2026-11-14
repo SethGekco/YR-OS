@@ -145,7 +145,7 @@ void HouseClass::RegisterLoss(TechnoClass * techno, bool cashInStorage)
 			int const amount = FPU::Ftol(static_cast<double>(techno->Tiberium.RemoveAmount(2147483648.0f, slot)));
 			PointTotal = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(amount), 5.0), // the float at 0x7EAA00
 				static_cast<double>(PointTotal))); // +0x54E8
-			TiberiumClass const * const tiberium = TiberiumClass::ArrayItems[slot]; // 0xB0F4EC
+			TiberiumClass const * const tiberium = TiberiumClass::Array.Items[slot]; // 0xB0F4EC
 			double credits = FPU::Chop_Multiply(static_cast<double>(tiberium->Value), // +0xB8
 				static_cast<double>(Type->IncomeMult)); // +0x148
 			credits = FPU::Chop_Multiply(credits, static_cast<double>(amount));

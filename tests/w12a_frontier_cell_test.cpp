@@ -346,16 +346,16 @@ int main()
 	things.Third.NumFrames = 12;
 	things.Third.SpreadPercentage = 0.5;
 	LentArray<OverlayTypeClass *> lentOverlays(OverlayTypeClass::Array, things.OverlayItems, 0x20);
-	TiberiumClass ** const savedOre = TiberiumClass::ArrayItems;
-	int const savedOreCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = things.OreItems;
-	TiberiumClass::ArrayCount = 3;
+	TiberiumClass ** const savedOre = TiberiumClass::Array.Items;
+	int const savedOreCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = things.OreItems;
+	TiberiumClass::Array.Count = 3;
 
 	TestSpreadTiberium(things);
 	TestUpdateCellLighting();
 
-	TiberiumClass::ArrayItems = savedOre;
-	TiberiumClass::ArrayCount = savedOreCount;
+	TiberiumClass::Array.Items = savedOre;
+	TiberiumClass::Array.Count = savedOreCount;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

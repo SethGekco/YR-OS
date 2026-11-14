@@ -147,6 +147,55 @@ ConvertClass * GetSideButtonConvert();
 extern int IMEResult; // 0xB73570
 int GetIMEResult();
 
+// ---- The input method's composition (wave 14a, dialog pass;
+// src/ui/ownerdrawime.cpp). YRpp's names.
+extern WideChar IMECompositionString[0x101]; // 0xB73318
+extern int IMECompositionStringLength;       // 0xB73564
+extern int IMECompositionCursorPos;          // 0xB73568
+extern int IMEComposing;                     // 0xB7356C
+// (?) The text of the last finished composition (ServiceIMEMessage
+// 0x778030 fills it); CancelIMEComposition empties it. The size is not
+// known: 0x116 characters lie between it and IMECompositionString.
+extern WideChar IMEResultString[0x116];      // 0xB730EC
+
+// The composition is dropped: the string, its length, the cursor, the
+// composing flag and IMEResultString emptied, and the input method told to
+// cancel (ImmNotifyIME NI_COMPOSITIONSTR, CPS_CANCEL) when there is a
+// context (Unsorted::hIMC).
+void CancelIMEComposition();
+
+// The composition string is read again: emptied, then with a context and
+// a composition (ImmGetCompositionStringA GCS_COMPSTR, at most 0x200
+// bytes) widened into IMECompositionString (at most 0x100 units, then the
+// length counted with wcslen) and the cursor (GCS_CURSORPOS, its low word)
+// turned from bytes into characters (_mbsnbcnt; single-byte here) and kept
+// between 0 and the length.
+void UpdateIMECompositionString();
+
+// The character code `code` of a WM_CHAR / WM_IME_CHAR (a lead byte in its
+// second byte when there is one) widened through the ANSI code page: the
+// unit, or 0 when it does not give exactly one. `unused` (lParam) is not
+// read. A __fastcall.
+WideChar ConvertIMECharToWide(unsigned code, long unused);
+
+// Whether the online lobby's web browser is up: WebBrowser::Instance with
+// its browser object and IsShown set.
+bool IsWebBrowserVisible();
+
+// (?) The list CollectChildHwndProc appends to: a count, a capacity and
+// the windows in storage from operator new. Named by behavior.
+struct ChildWindowList
+{
+	int Count;      // +0x00
+	int Capacity;   // +0x04
+	void ** Items;  // +0x08
+};
+
+// An EnumChildWindows callback (stdcall): appends `window` to the
+// ChildWindowList `list` points to (LPARAM), growing it to twice its
+// count (at least 10) when full; TRUE (1) always, also for no list.
+int CollectChildHwndProc(void * window, ChildWindowList * list);
+
 // (?) Halves the pixels (each channel shifted down by one) of two bands
 // of `rect` on `surface` (a __fastcall: `rect` in ECX, `surface` in EDX):
 // the `left` columns from its left edge over its whole height, then the
@@ -172,6 +221,35 @@ void BlendGradientRect(RectangleStruct * rect, Surface * surface, unsigned short
 // a tooltip is up, has a background and it was not restored yet; answers
 // whether it did.
 bool RestoreTooltipBackground();
+
+// COLORREFs of the dialog style (YRpp's names; zero until the style is
+// set up, which is not converted): the text, and the tooltip's background
+// (-1: the fill is given the pixel 0xFFFFFFFF as it is).
+extern unsigned PrimaryTextColor;       // 0xAC18A4
+extern unsigned TooltipBackgroundColor; // 0xAC48B0
+
+// Draws the tooltip when one is up (TooltipBlitState.Active; false
+// otherwise). With `captureBackground` (CL) the old saved background is
+// deleted and what DSurface::Primary has under the tooltip's rectangle is
+// copied into a new two-byte BSurface of its size. Then: not restored yet
+// (BackgroundRestored 0), the rectangle filled with TooltipBackgroundColor
+// (the primary locked at 0, 0 around it), its left 8 columns and top 4
+// rows dimmed (DimBands), the text printed centred both ways in
+// PrimaryTextColor and the default font, and a border of one pixel in the
+// default colour just inside the rectangle. True. A __fastcall.
+bool DrawTooltip(bool captureBackground);
+
+// `text` in `font` on `surface` in the box `rect` (left, top, right,
+// bottom), a __fastcall (`surface` in ECX, `text` in EDX): with style bit
+// 4 its top is moved down to centre the text's height (GetTextDimension
+// wrapped at the box's width; the half rounded toward zero); the font's
+// field_41 set, its bounds the box, its colour `color` (a COLORREF made a
+// pixel), then BitText::DrawText from the box's left and that top with the
+// box's size, `style` (its low byte) for the flags, `backgroundMode` and
+// `colorAdjust` for the last two. `verticalAlign` and `unused8` are not
+// read. Answers 0.
+int DrawWideText(Surface * surface, WideChar const * text, LTRBStruct * rect, BitFont * font, unsigned color,
+	int style, int verticalAlign, int unused8, int backgroundMode, int colorAdjust);
 
 // `text` in `font` (BitFont::Instance for null) within `rect` on `surface`
 // (DSurface::Alternate for null), in `color` (a COLORREF), a __fastcall
@@ -259,7 +337,30 @@ struct OwnerDrawDialogElement
 	int TooltipVariant() const;
 	void SetTooltipVariant(int variant);
 
-	unsigned char Unknown_000[0x28] = {};     // +0x00
+	// YRpp's names for more of the bytes of Unknown_094, read and written
+	// as TooltipVariant is (wave 14a): LayoutBand (+0xB0, an int: which
+	// band of the screen the dialog is laid out in, 1 or 2) and five flags
+	// (one byte each): HasOpenAnimation (+0xBD), HasTopPanelAnimation
+	// (+0xD5), HasButtonAnimation (+0xD6), HasMainScreenAnimation (+0xD7)
+	// and FlagD8 (+0xD8).
+	int LayoutBand() const;
+	void SetLayoutBand(int band);
+	bool HasOpenAnimation() const { return Unknown_094[0xBD - 0x94] != 0; }
+	void SetHasOpenAnimation(bool value) { Unknown_094[0xBD - 0x94] = value ? 1 : 0; }
+	bool HasTopPanelAnimation() const { return Unknown_094[0xD5 - 0x94] != 0; }
+	void SetHasTopPanelAnimation(bool value) { Unknown_094[0xD5 - 0x94] = value ? 1 : 0; }
+	bool HasButtonAnimation() const { return Unknown_094[0xD6 - 0x94] != 0; }
+	void SetHasButtonAnimation(bool value) { Unknown_094[0xD6 - 0x94] = value ? 1 : 0; }
+	bool HasMainScreenAnimation() const { return Unknown_094[0xD7 - 0x94] != 0; }
+	void SetHasMainScreenAnimation(bool value) { Unknown_094[0xD7 - 0x94] = value ? 1 : 0; }
+	bool FlagD8() const { return Unknown_094[0xD8 - 0x94] != 0; }
+	void SetFlagD8(bool value) { Unknown_094[0xD8 - 0x94] = value ? 1 : 0; }
+
+	unsigned char Unknown_000[0x14] = {};     // +0x00
+	// YRpp's name: the picture a static control in PCX mode shows
+	// (SetStaticPCX stores it).
+	Surface * ControlImage = nullptr;         // +0x14
+	unsigned char Unknown_018[0x10] = {};     // +0x18
 	WideChar * TextBuffer = nullptr;          // +0x28  operator new
 	int HasText = 0;                          // +0x2C
 	int NewEditAsciiOnly = 0;                 // +0x30
@@ -273,7 +374,11 @@ struct OwnerDrawDialogElement
 	BitFont * Font = nullptr;                 // +0x64
 	int ControlType = 0;                      // +0x68
 	int DialogID = 0;                         // +0x6C
-	unsigned char Unknown_070[0x20] = {};     // +0x70
+	// YRpp's name: how a static control draws itself (YRpp
+	// WWUIStaticDrawMode: 0 text, 1 typewriter text, 2 PCX picture, 3
+	// shape, 4 animated shape).
+	int StaticDrawMode = 0;                   // +0x70
+	unsigned char Unknown_074[0x1C] = {};     // +0x74
 	int StaticSoundIndex = 0;                 // +0x90
 	unsigned char Unknown_094[0x16C] = {};    // +0x94  (TooltipVariant at +0xC0)
 };
@@ -301,7 +406,45 @@ extern Dictionary<void *, OwnerDrawDialogElement> Dialogs; // 0xAC1B00
 // whose unknown_0C is 3 (WOL:WDTMatchBack, otherwise STT:WOLMatchCancel).
 char const * GetTooltipStringLabel(void * dialog, void * control);
 
+// (?) Makes the static control `window` show `picture` (a PCX surface):
+// when the window is in Dialogs, its StaticDrawMode becomes 2 (PCX) and
+// its ControlImage `picture`, and the whole window is invalidated
+// (InvalidateRect with erase); nothing otherwise. A __fastcall (`window`
+// in ECX, `picture` in EDX). Named by behavior.
+void SetStaticPCX(void * window, Surface * picture);
+
+// ---- The dialogs' layout flags (wave 14a, dialog pass;
+// src/ui/ownerdrawlayout.cpp). Each is a __fastcall with the dialog's
+// window in ECX and looks its entry up in Dialogs; nothing (false) for a
+// window that is not there.
+
+// The dialogs laid out in band 1: their LayoutBand becomes 1 and
+// HasOpenAnimation is set (true); false for any other DialogID, which
+// keeps its fields.
+bool TrySetDialogLayoutBand1(void * window);
+// The dialogs laid out in band 2: their LayoutBand becomes 2 (true);
+// false for any other DialogID.
+bool TrySetDialogLayoutBand2(void * window);
+// HasButtonAnimation, HasTopPanelAnimation, HasMainScreenAnimation and
+// FlagD8 become whether the dialog's DialogID is one of those that have
+// it; the answer is the new value.
+bool UpdateButtonAnimationFlag(void * window);
+bool UpdateTopPanelAnimationFlag(void * window);
+bool UpdateMainScreenAnimationFlag(void * window);
+bool UpdateFlagD8FromDialogID(void * window);
+// Stores `dialogID` (EDX) as the window's DialogID.
+void SetDialogID(void * window, int dialogID);
+
 } // namespace OwnerDraw
+
+namespace Unsorted {
+
+// Stand-in, MERGE: YRpp Unsorted::hIMC, the game window's input method
+// context (HIMC); null until the IME code (not converted) sets it.
+// Declared here until the game globals declare it.
+extern void * hIMC; // 0xB7355C
+
+} // namespace Unsorted
 
 namespace Game {
 

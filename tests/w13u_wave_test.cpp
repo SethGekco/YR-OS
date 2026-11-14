@@ -8,8 +8,7 @@
 // body, as in the original, not the test class's override; the wave is
 // dead and waits for deletion); a laser's head is already at 1, its tail
 // moves a step and
-// FindCells walks it (CellStruct's operator!=, 0x5AC370, is a pending seam
-// answered here). The game is not running, so Unlimbo (converted and
+// FindCells walks it. The game is not running, so Unlimbo (converted and
 // pinned before) refuses and the wave stays in limbo. Expected values by
 // hand from the disassembly; the shapes themselves are pinned by
 // w13u_waveshape_test.
@@ -76,9 +75,6 @@ void TestWithEnds()
 {
 	static World * const world = new World; // never destroyed: the map points into it
 	(void)world;
-	Pending::Handler differ(0x5AC370, [](CellStruct const * self, CellStruct const * other) {
-		return self->X != other->X || self->Y != other->Y;
-	});
 	bool const savedActive = Game::IsActive;
 	Game::IsActive = false;
 	ScenarioClass scenario;

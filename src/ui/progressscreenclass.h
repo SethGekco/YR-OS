@@ -7,8 +7,8 @@ struct SHPStruct;
 // The loading screen between the menu and a scenario (global instance at
 // 0xAC4F58). Names and offsets from YRpp's ProgressScreenClass.h; YRpp's
 // field_0 is the vtable (0x7F0064, one slot). The constructor, destructor,
-// accessors and progress questions are converted; the shape loading
-// (0x642C20, which needs 0x52FF90) and the layout (0x642C80) are not.
+// accessors, progress questions, the shape loading (0x642C20) and the
+// layout (0x642C80) are converted.
 class ProgressScreenClass
 {
 public:
@@ -44,6 +44,25 @@ public:
 
 	// (?) Clears field_60, which Start sets. Named by behavior.
 	void Stop();
+
+	// Loads the shape `shapeName` (FileSystem::LoadWholeFileEx, field_58
+	// telling whether it was read from disk) after freeing the old one as
+	// FreeShape does; nothing at all for a null name. When the shape is
+	// had: a non-null `backgroundName` is kept in field_5C and drawn full
+	// screen (Load_Title_Picture, not shown yet), and `value` goes to
+	// field_74.
+	void LoadShape(char const * shapeName, char const * backgroundName, int value);
+
+	// (?) Places the progress display. For (-1, -1) it is centred in the
+	// battlefield (TacticalClass::ViewBounds): its width is a line of
+	// fifteen 'W' in the current font, the side icon (GDlgSupp::SideIcon
+	// of side 0, when `withIcons`) and the shape's first frame, with 0x24
+	// pixels more; its height the tallest of the icon, the frame plus 6
+	// and the font's line, plus 4, times TotalPlayers when there are more
+	// than one. Each half is (view - size) / 2 rounded toward zero. Any
+	// other position is taken as it is. Then PlayerStartSpot, field_70
+	// (`withIcons`) and field_71 are set. Named by behavior.
+	void SetLayout(int x, int y, void * startSpot, char withIcons, char flag71);
 
 	// (?) Frees the shape at +0x54 when +0x58 says it is owned (the flag
 	// is then cleared) and nulls the pointer. Named by behavior.
@@ -104,15 +123,15 @@ public:
 	char field_59 = 0;                             // +0x59
 	char field_5A = 0;                             // +0x5A
 	char field_5B = 0;                             // +0x5B
-	int field_5C;                                  // +0x5C
+	char const * field_5C;                         // +0x5C  (?) the background picture's name (LoadShape)
 	bool field_60;                                 // +0x60  (?) set by Start, cleared by Stop
 	char TotalPlayers;                             // +0x61  read signed (movsx)
 	char field_62;                                 // +0x62
 	char field_63 = 0;                             // +0x63
 	void * hWnd;                                   // +0x64  HWND
-	int field_68;                                  // +0x68
-	int field_6C;                                  // +0x6C
-	char field_70;                                 // +0x70
+	int field_68;                                  // +0x68  (?) the display's left (SetLayout)
+	int field_6C;                                  // +0x6C  (?) the display's top (SetLayout)
+	char field_70;                                 // +0x70  (?) side icons shown (SetLayout)
 	char field_71 = 0;                             // +0x71
 	char field_72 = 0;                             // +0x72
 	char field_73 = 0;                             // +0x73

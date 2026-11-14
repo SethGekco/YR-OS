@@ -135,3 +135,112 @@ void BombListClass::Clear()
 	Detectors.Clear();
 	Detectors.SetCapacity(detectors, nullptr);
 }
+
+#include "game/globals.h"
+#include "platform/com.h"
+#include "rules/rulesclass.h"
+#include "runtime/gamenew.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x438E70 BombListClass::Plant(TechnoClass*, ObjectClass*)
+void BombListClass::Plant(TechnoClass * planter, ObjectClass * target)
+{
+	if (planter == nullptr || planter->WhatAmI() != AbstractType::Infantry // slot 11
+		|| target == nullptr || target->AttachedBomb != nullptr) { // +0x38
+		return;
+	}
+	// operator new(0x5C) and the constructor (0x4385D0), inlined.
+	BombClass * const bomb = GameNew<BombClass>();
+	// A failed allocation is used anyway in the game (a null this
+	// faults); here nothing more happens.
+	if (bomb == nullptr) {
+		return;
+	}
+	bomb->OwnerHouse = planter->GetOwningHouse(); // +0x28; slot 15
+	bomb->Owner = planter;                        // +0x24
+	bomb->Target = target;                        // +0x2C
+	bomb->PlantingFrame = Unsorted::CurrentFrame; // +0x34; 0xA8ED84
+	bomb->DeathBomb = 0;                          // +0x30
+	bomb->DetonationFrame = RulesClass::Instance->IvanTimedDelay + bomb->PlantingFrame; // +0x38; 0x8871E0 +0xFD0
+	target->AttachedBomb = bomb;
+	Bombs.AddItem(bomb); // inlined
+	UpdateDelay = 1; // +0x30
+	if (RulesClass::Instance->BombAttachSound != -1 // +0x210
+		&& planter->Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
+		VocClass::PlayAt(RulesClass::Instance->BombAttachSound, target->Location, nullptr); // 0x7509E0; +0x9C
+	}
+}
+
+// gamemd 0x4391C0 BombListClass::Save(IStream *) (?)
+long BombListClass::Save(IStream * stream)
+{
+	int count = Bombs.Count; // +0x10
+	long result = stream->Write(&count, 4, nullptr); // slot +0x10
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		unsigned char bytes[4];
+		TriggerImage::Put32(bytes, 0, TriggerImage::IdOf(Bombs.Items[i])); // the pointer's 32-bit id
+		result = stream->Write(bytes, 4, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+	}
+	count = Detectors.Count; // +0x28
+	result = stream->Write(&count, 4, nullptr);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		unsigned char bytes[4];
+		TriggerImage::Put32(bytes, 0, TriggerImage::IdOf(Detectors.Items[i])); // +0x1C
+		result = stream->Write(bytes, 4, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+	}
+	return result;
+}
+
+namespace {
+
+// One list of BombListClass::Load: the count (read over the argument's
+// word in the executable; a stream that delivers fewer than 4 bytes
+// leaves 0 here), the ids appended, then the first `count` entries to the
+// swizzle manager (0x6CF240 on 0xB0C110; the executable walks them
+// unchecked, here only those the list holds). The last read's answer.
+template<class T>
+long LoadList(IStream * stream, DynamicVectorClass<T *> & list)
+{
+	int count = 0;
+	long result = stream->Read(&count, 4, nullptr); // slot +0x0C
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		unsigned char bytes[4] = {};
+		result = stream->Read(bytes, 4, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		list.AddItem(TriggerImage::FromId<T>(TriggerImage::Get32(bytes, 0))); // inlined
+	}
+	for (int i = 0; i < count && i < list.Count; ++i) {
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&list.Items[i]));
+	}
+	return result;
+}
+
+} // namespace
+
+// gamemd 0x439260 BombListClass::Load(IStream *) (?)
+long BombListClass::Load(IStream * stream)
+{
+	long const result = LoadList(stream, Bombs);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	return LoadList(stream, Detectors);
+}

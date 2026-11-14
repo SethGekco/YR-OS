@@ -496,3 +496,70 @@ void SlaveManagerClass::Unpack_Image(unsigned char const * image)
 	State = static_cast<int>(Get32(image, 0x5C));
 	LastScanFrame = static_cast<int>(Get32(image, 0x60));
 }
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "map/mapclass.h"
+#include "runtime/structures.h"
+
+// gamemd 0x6B0690 SlaveManagerClass::HomeCell(CellStruct *) const (?)
+CellStruct * SlaveManagerClass::HomeCell(CellStruct * result) const
+{
+	if (Owner != nullptr && Owner->WhatAmI() == AbstractType::Building) { // slot 11
+		// The owner is asked again for the cast (null unless a building).
+		BuildingClass const * const building = static_cast<BuildingClass const *>(Owner);
+		int const width = building->Type->GetFoundationWidth();        // +0x520; 0x45EC90
+		int const height = building->Type->GetFoundationHeight(false); // 0x45ECA0
+		CellStruct at;
+		CellStruct const * const cell = Owner->GetMapCoords(&at); // slot 110
+		*result = CellStruct{static_cast<short>(cell->X + width - 1), static_cast<short>(cell->Y + height / 2)};
+		return result;
+	}
+	// A manager without an owner is not expected: the original calls
+	// through the null owner here.
+	CellStruct at;
+	*result = *Owner->GetMapCoords(&at);
+	return result;
+}
+
+// gamemd 0x6B0880 SlaveManagerClass::IsHomeCell(InfantryClass *, CellClass *) const (?)
+bool SlaveManagerClass::IsHomeCell(InfantryClass * slave, CellClass * cell) const
+{
+	CellStruct home;
+	if (Owner != nullptr && Owner->WhatAmI() == AbstractType::Building) {
+		// HomeCell's sum again, through CellStruct::operator+ (0x42D510).
+		BuildingClass const * const building = static_cast<BuildingClass const *>(Owner);
+		CellStruct const offset{static_cast<short>(building->Type->GetFoundationWidth() - 1), // +0x520; 0x45EC90
+			static_cast<short>(building->Type->GetFoundationHeight(false) / 2)};             // 0x45ECA0
+		CellStruct at;
+		home = *Owner->GetMapCoords(&at) + offset; // slot 110
+	} else {
+		// No owner is not expected (a call through null in the original).
+		CellStruct at;
+		home = *Owner->GetMapCoords(&at);
+	}
+	// The cell north of HomeCell, kept when the owner covers it; else the
+	// empty cell (0xB0B5B8).
+	CellStruct const none{static_cast<short>(InitialValues::g_b0b5b8), static_cast<short>(InitialValues::g_b0b5ba)};
+	CellStruct north = none;
+	if (Owner != nullptr && Owner->WhatAmI() == AbstractType::Building) {
+		CellStruct beside;
+		CellStruct const above = *HomeCell(&beside) + CellStruct{0, -1}; // 0x6B0690, 0x42D510
+		if (MapClass::Instance.GetCellAt(above)->GetBuilding() == Owner) { // 0x5657A0, 0x47C520
+			north = above;
+		}
+	}
+	if (MapClass::Instance.GetCellAt(home) != cell) {
+		if (north == none || MapClass::Instance.GetCellAt(north) != cell) {
+			return false;
+		}
+	}
+	// The nodes from the last; the node found is tested for null after its
+	// slave was read.
+	for (int i = SlaveNodes.Count - 1; i >= 0; --i) { // +0x48, +0x3C
+		if (SlaveNodes.Items[i]->Slave == slave) {
+			return true;
+		}
+	}
+	return false;
+}

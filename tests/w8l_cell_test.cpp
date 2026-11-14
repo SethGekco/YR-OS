@@ -229,10 +229,10 @@ void TestTiberium()
 	ore.NumSlopes = 0;
 	ore.NumFrames = 12;
 	static TiberiumClass * list[1] = {&ore};
-	TiberiumClass ** const savedItems = TiberiumClass::ArrayItems;
-	int const savedCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = list;
-	TiberiumClass::ArrayCount = 1;
+	TiberiumClass ** const savedItems = TiberiumClass::Array.Items;
+	int const savedCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = list;
+	TiberiumClass::Array.Count = 1;
 
 	static CellClass around[8];
 	static CellClass middle;
@@ -280,8 +280,8 @@ void TestTiberium()
 		&& middle.OverlayTypeIndex == drawn);
 	ScenarioClass::Instance = savedScenario;
 
-	TiberiumClass::ArrayItems = savedItems;
-	TiberiumClass::ArrayCount = savedCount;
+	TiberiumClass::Array.Items = savedItems;
+	TiberiumClass::Array.Count = savedCount;
 	OverlayTypeClass::Array.Count = savedOverlays;
 }
 

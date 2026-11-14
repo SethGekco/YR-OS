@@ -4,6 +4,7 @@
 #include "runtime/vectorclass.h"
 
 struct AudioLevelsTag;
+struct NodeNameType;
 
 class HouseClass;
 class MPGameModeClass;
@@ -36,6 +37,9 @@ struct AISlotsStruct
 
 struct GameOptionsType
 {
+	// YRpp's name: the index of the multiplayer game mode chosen
+	// (MPGameModeClass::Get takes it).
+	int MPModeIndex = 0; // +0x00  0xA8B250
 	bool Bases = false;  // +0x08  0xA8B258: players start with a base (an MCV)
 	int AIPlayers = 0;   // +0x24  0xA8B274: how many computer players the game adds
 	AISlotsStruct AISlots; // +0x2C  (the session's +0x44)
@@ -142,6 +146,12 @@ public:
 	// Named by behavior.
 	bool AnimateLanMessages;      // +0x1FC0  0xA8D1F8
 	bool AnimateInternetMessages; // +0x1FC1  0xA8D1F9
+	// (?) The player node shown in each of the eight player rows of the
+	// multiplayer setup dialog (one of NodeNameType::Array's, or a
+	// placeholder such as NodeNameType::OpenObserverSlot); the dialog
+	// support code (GDlgSupp) reads it unchecked by row. Inside YRpp's
+	// unknown_2854 run. Named by behavior.
+	NodeNameType * PlayerRowNodes[8] = {}; // +0x2858  0xA8DA90
 	DynamicVectorClass<WideChar *> WaitTexts; // +0x292C (?) malloc'd; the destructor (0x697840, not converted) frees them with free
 	WideChar MasterPlayerName[21]; // +0x3020  the host's name
 	bool InGameFrameActive;       // +0x30D8

@@ -109,7 +109,7 @@ void WaveClass::FindCells()
 		float const scale = FPU::Chop_To_Float(along); // fsts
 		CoordStruct const point = Along(LimboCoords, Pos0, along);
 		CellStruct const cell = CellOf(point);
-		if (Seam::CellStruct_NotEqual(&middle, &cell)) { // 0x5AC370
+		if (middle != cell) { // 0x5AC370
 			middle = Coord2Cell(point); // 0x413A30
 			AddCell(middle);            // 0x75F4C0
 		}
@@ -118,7 +118,7 @@ void WaveClass::FindCells()
 			CoordStruct side;
 			LerpCoords(&side, &WaveStartSide2Coord, &WaveEndSide2Coord, scale); // 0x75F540; +0x120
 			CellStruct const here = Coord2Cell(side);
-			if (Seam::CellStruct_NotEqual(&side2, &here)) {
+			if (side2 != here) { // 0x5AC370
 				side2 = Coord2Cell(side);
 				AddCell(side2);
 			}

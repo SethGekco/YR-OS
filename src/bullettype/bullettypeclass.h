@@ -6,15 +6,58 @@ class AnimTypeClass;
 class BulletClass;
 class TechnoClass;
 class WarheadTypeClass;
+class WeaponTypeClass;
 
 // A projectile type from rulesmd.ini (YRpp BulletTypeClass.h): an
-// ObjectTypeClass followed by the projectile keys. Only the field the
-// converted function sets is declared (MERGE: the INI constructor and the
-// rest); the default constructor is the loading path (see
-// AbstractTypeClass()).
+// ObjectTypeClass followed by the projectile keys. The default constructor
+// is the loading path (see AbstractTypeClass()).
 class BulletTypeClass : public ObjectTypeClass
 {
 public:
+	// A type named `id` with the defaults the INI reader starts from:
+	// ObjectTypeClass's, then every projectile key cleared but Shadow, AG
+	// and NoRotate (set), Cluster 1, Acceleration and SpawnDelay 3,
+	// Elasticity 0.75; a unique id; then IsLogic, RadarInvisible,
+	// Insignificant and Immune set and Selectable, LegalTarget and
+	// AllowCellContent cleared; the type joins Array and the invalid-type
+	// notification list.
+	explicit BulletTypeClass(char const * id);
+
+	// YRpp's: the projectile type of that name (any case), made when
+	// there is none; null for "<none>" and "none".
+	static BulletTypeClass * FindOrAllocate(char const * name);
+
+	// (?) The index in Array of the projectile type of that name (any
+	// case), made when there is none; -1 for "<none>" (only that spelling:
+	// "none" is a name here) and for a type that could not be made. A
+	// __fastcall static in the executable (the name in ECX). Named by
+	// behavior.
+	static int FindOrAllocateIndex(char const * name);
+
+	// The loading path (see AbstractTypeClass()).
+	BulletTypeClass() = default;
+
+	// Every projectile type (YRpp: BulletTypeClass::Array, the
+	// DynamicVectorClass at 0xA83C80).
+	static DynamicVectorClass<BulletTypeClass *> & Array;
+
+	// Slot 25 (+0x64): the cached section of `ini` is forgotten
+	// (INIClass::Reset) and ObjectTypeClass's keys are read (false ends
+	// it). Then from the type's section: Arm, ROT, CourseLockDuration,
+	// Elasticity, Acceleration, Color, Arcing, Floater, SubjectToCliffs,
+	// SubjectToElevation, SubjectToWalls, VeryHigh, Shadow, Dropping,
+	// Level, Inviso, Proximity, Ranged, Inaccurate, FlakScatter, AA, AG,
+	// Degenerates, Bouncy, Airburst, Cluster, Scalable and Image (into
+	// ImageFile). An Image read: Trailer, SpawnDelay, Rotates (NoRotate
+	// is its opposite) and Flat from the art INI's section of the image.
+	// Then AirburstWeapon, ShrapnelWeapon (each found or made by name
+	// when given), ShrapnelCount, DetonationAltitude, Vertical,
+	// FirersPalette; AnimLow, AnimHigh, AnimRate and AnimPalette from the
+	// art section (the image's name as it is, read or not). A type that
+	// is not Inviso loads its image (LoadTheaterImage), a Voxel type its
+	// voxel body (LoadVoxel). True.
+	bool LoadFromINI(INIClass * ini) override;
+
 	// gamemd 0x46C850 BulletTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::BulletType; }
 
@@ -25,6 +68,23 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14), IPersistStream: ObjectTypeClass's Load; a failure is
+	// answered as it is. Then the loading constructor runs in place
+	// (ObjectTypeClass's, then this class's vtables), the voxel body and
+	// the theater image are fetched again, and Trailer, AirburstWeapon and
+	// ShrapnelWeapon are swizzled. 0.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18), IPersistStream: ObjectTypeClass's Save; any success
+	// is 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 13 (+0x34): AbstractTypeClass's part (not ObjectTypeClass's),
+	// then Airburst, Shadow, Arcing, Dropping, Level, Inviso, Proximity,
+	// Ranged, NoRotate, Inaccurate, FlakScatter, AA, AG, Degenerates,
+	// Bouncy, Elasticity, Acceleration, ROT, Arm and Flat in that order.
+	void ComputeCRC(CRCEngine & crc) const override;
 
 	// Slot 10 (+0x28): the trailer animation type is forgotten when it is
 	// the object that goes away; `removed` is not looked at.
@@ -54,22 +114,40 @@ public:
 	// The spawn delay after scaling by the firer's ROF multipliers.
 	void SetScaledSpawnDelay(int delay);
 
+	bool Airburst = false;        // +0x294  goes off in the air over its target
 	bool Floater = false;         // +0x295  falls under the floater gravity
 	bool SubjectToCliffs = false; // +0x296  stopped by a cliff face in its path
 	bool SubjectToElevation = false; // +0x297  higher ground adds range
 	bool SubjectToWalls = false;  // +0x298  stopped by a wall in its path
+	bool VeryHigh = false;        // +0x299
+	bool Shadow = false;          // +0x29A
 	bool Arcing = false;          // +0x29B  thrown in an arc
 	bool Dropping = false;        // +0x29C  YRpp's name: dropped (TechnoClass::Fire starts it at the firer's coordinates, not its FLH)
+	bool Level = false;           // +0x29D  flies level; goes off over anything but water
 	bool Inviso = false;          // +0x29E  never flies: it is at its target at once
+	bool Proximity = false;       // +0x29F
+	bool Ranged = false;          // +0x2A0
 	bool NoRotate = false;        // +0x2A1  YRpp's name: set for Rotates=no (BulletClass::GetAnimFrame)
 	bool Inaccurate = false;      // +0x2A2  YRpp's name; the shot lands off its target (BallisticScatter)
 	bool FlakScatter = false;     // +0x2A3  an Inviso shot lands off its target, farther the longer the shot
 	bool AA = false;          // +0x2A4  may be fired at aircraft
 	bool AG = false;          // +0x2A5  may be fired at ground targets
+	bool Degenerates = false; // +0x2A6
+	bool Bouncy = false;      // +0x2A7
+	bool AnimPalette = false; // +0x2A8
 	bool FirersPalette = false; // +0x2A9  drawn in the firer's house color
+	int Cluster = 0;          // +0x2AC  how many times it goes off
+	WeaponTypeClass * AirburstWeapon = nullptr; // +0x2B0
+	WeaponTypeClass * ShrapnelWeapon = nullptr; // +0x2B4
+	int ShrapnelCount = 0;    // +0x2B8
+	int DetonationAltitude = 0; // +0x2BC
 	bool Vertical = false;    // +0x2C0  YRpp's name: flies straight up first (TechnoClass::Fire)
+	double Elasticity = 0.0;  // +0x2C8
+	int Acceleration = 0;     // +0x2D0
+	int Color = 0;            // +0x2D4  a ColorScheme index (ReadColorString; YRpp types it as a pointer)
 	AnimTypeClass * Trailer = nullptr; // +0x2D8  the animation left along the flight
 	int ROT = 0;              // +0x2DC  the turn rate of a homing projectile, 0 for one that flies straight
+	int CourseLockDuration = 0; // +0x2E0
 	int SpawnDelay = 0;       // +0x2E4
 	int ScaledSpawnDelay = 0; // +0x2E8
 	bool Scalable = false;    // +0x2EC  YRpp's name: the projectile is drawn scaled (BulletClass::InitScalable)

@@ -130,10 +130,10 @@ void TestTiberium()
 	gems.NumImages = 1;
 	gems.SpreadPercentage = 0.5;
 	static TiberiumClass * list[2] = {&ore, &gems};
-	TiberiumClass ** const savedItems = TiberiumClass::ArrayItems;
-	int const savedCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = list;
-	TiberiumClass::ArrayCount = 2;
+	TiberiumClass ** const savedItems = TiberiumClass::Array.Items;
+	int const savedCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = list;
+	TiberiumClass::Array.Count = 2;
 	scenario.SpecialFlags = static_cast<unsigned>(ScenarioFlag::TiberiumSpreads);
 
 	// The spread bookkeeping: a queue for 8 nodes, 64 cell bytes, 16
@@ -274,8 +274,8 @@ void TestTiberium()
 	while (OverlayTypeClass::Array.Count > base) {
 		OverlayTypeClass::Array.RemoveItem(OverlayTypeClass::Array.Count - 1);
 	}
-	TiberiumClass::ArrayItems = savedItems;
-	TiberiumClass::ArrayCount = savedCount;
+	TiberiumClass::Array.Items = savedItems;
+	TiberiumClass::Array.Count = savedCount;
 	map.CellItems = savedCells;
 	map.CellCapacity = savedCapacity;
 	map.MapRect = savedRect;

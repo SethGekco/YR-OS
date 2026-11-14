@@ -1,0 +1,202 @@
+// The screen drawn for a frame, GScreenClass::Render (wave 14a). Expected
+// values by hand from the disassembly. The tactical passes (0x6D3D10), the
+// tab layer (0x6D0A20), the multiplayer debug text (0x55F1E0) and the map
+// object's slot 17 (0x4F45B0) are pending seams whose handlers write to a
+// log; the mouse, the button list and the game's tool tip manager are fakes
+// that do the same. The surfaces are only compared, never drawn on.
+// VERIFIES 0x4F4480
+#include "display/displayclass.h"
+#include "game/globals.h"
+#include "graphics/surface.h"
+#include "map/mapclass.h"
+#include "runtime/pending.h"
+#include "sidebar/sidebarclass.h"
+#include "super/chronoscreeneffect.h"
+#include "tactical/tacticalclass.h"
+#include "ui/gadgetclass.h"
+#include "ui/tooltipmanager.h"
+#include "ui/wwmouseclass.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void Check(char const * what, bool ok)
+{
+	if (!ok) {
+		std::printf("FAIL %s\n", what);
+		++failures;
+	}
+}
+
+std::vector<std::string> events;
+
+Surface * Fake(unsigned id)
+{
+	return reinterpret_cast<Surface *>(static_cast<std::uintptr_t>(id));
+}
+
+Surface * const Composite = Fake(0x1000);
+Surface * const Temp = Fake(0x2000);
+Surface * const Sidebar = Fake(0x3000);
+
+std::string Name(Surface * surface)
+{
+	return surface == Composite ? "composite" : surface == Sidebar ? "sidebar" : surface == Temp ? "temp" : "other";
+}
+
+std::string Flag(bool value)
+{
+	return value ? "1" : "0";
+}
+
+struct Mouse : WWMouseClass
+{
+	void SetCursor(Point2D const *, SHPStruct *, int) override {}
+	void func_3C(Surface * surface, bool alternate) override
+	{
+		events.push_back("cursor " + Name(surface) + " " + Flag(alternate));
+	}
+	void func_40(Surface * surface, bool alternate) override
+	{
+		// The temporary surface is the composite one by now.
+		events.push_back("restore " + Name(surface) + " " + Flag(alternate) + " temp=" + Name(DSurface::Temp));
+	}
+};
+
+struct Buttons : GadgetClass
+{
+	void DrawAll(bool forced) override { events.push_back("buttons " + Flag(forced)); }
+};
+
+struct Tips : ToolTipManager
+{
+	void Draw(bool onSidebar) override { events.push_back("tip " + Flag(onSidebar)); }
+};
+
+Mouse mouse;
+
+std::vector<std::string> Render(int bitfield)
+{
+	events.clear();
+	MapClass::Instance.RedrawBitfield = bitfield;
+	DSurface::Temp = Temp;
+	MapClass::Instance.Render();
+	return events;
+}
+
+void TestPlain()
+{
+	using V = std::vector<std::string>;
+	V const full = Render(2);
+	Check("render: a full redraw", full == V{
+		"restore composite 0 temp=composite",
+		"pass 0 composite 1",
+		"pass 1 composite 1",
+		"tab 1",
+		"pass 2 composite 1",
+		"cursor composite 0",
+		"slot17 temp=composite",
+	});
+	Check("render: the bitfield cleared, the temporary surface back",
+		MapClass::Instance.RedrawBitfield == 0 && DSurface::Temp == Temp);
+	Check("render: a partial redraw", Render(1) == V{
+		"restore composite 0 temp=composite", "pass 0 composite 1", "pass 1 composite 1", "tab 0",
+		"pass 2 composite 1", "cursor composite 0", "slot17 temp=composite"});
+	Check("render: no redraw asked", Render(0) == V{
+		"restore composite 0 temp=composite", "pass 0 composite 0", "pass 1 composite 0", "tab 0",
+		"pass 2 composite 0", "cursor composite 0", "slot17 temp=composite"});
+	// Any other value is a redraw, not a full one.
+	Check("render: another mode", Render(5) == V{
+		"restore composite 0 temp=composite", "pass 0 composite 1", "pass 1 composite 1", "tab 0",
+		"pass 2 composite 1", "cursor composite 0", "slot17 temp=composite"});
+	Check("render: cleared again", MapClass::Instance.RedrawBitfield == 0);
+
+	// The chrono screen effect: no tactical pass, no tab layer; the
+	// bitfield is cleared all the same.
+	ChronoScreenEffect::Status = 3;
+	Check("render: under the chrono effect", Render(2) == V{
+		"restore composite 0 temp=composite", "cursor composite 0", "slot17 temp=composite"});
+	Check("render: the chrono effect clears the bitfield too", MapClass::Instance.RedrawBitfield == 0);
+	ChronoScreenEffect::Status = 0;
+}
+
+void TestExtras()
+{
+	using V = std::vector<std::string>;
+	ChronoScreenEffect::Status = 1; // keeps the log short
+
+	// A pending sidebar cursor picture goes back onto the sidebar surface
+	// and is forgotten; not in Armageddon mode.
+	MapClass::SidebarCursorPending = true;
+	Unsorted::ArmageddonMode = true;
+	Check("render: no sidebar picture in Armageddon mode", Render(0) == V{
+		"restore composite 0 temp=composite", "cursor composite 0", "slot17 temp=composite"});
+	Check("render: still pending", MapClass::SidebarCursorPending);
+	Unsorted::ArmageddonMode = false;
+	Check("render: the sidebar picture", Render(0) == V{
+		"restore composite 0 temp=composite", "restore sidebar 1 temp=composite", "cursor composite 0",
+		"slot17 temp=composite"});
+	Check("render: no longer pending", !MapClass::SidebarCursorPending);
+
+	// The buttons (not forced), the game's tool tip (not on the sidebar)
+	// and the debug text, in that order, before the cursor.
+	Buttons buttons;
+	Tips tips;
+	DisplayClass::Buttons = &buttons;
+	ToolTipManager::GameInstance = &tips;
+	Unsorted::EnableMPDebug = true;
+	Check("render: buttons, tip and debug text", Render(0) == V{
+		"restore composite 0 temp=composite", "buttons 0", "tip 0", "debug", "cursor composite 0",
+		"slot17 temp=composite"});
+	Unsorted::EnableMPDebug = false;
+	ToolTipManager::GameInstance = nullptr;
+	DisplayClass::Buttons = nullptr;
+	Check("render: without them", Render(0) == V{
+		"restore composite 0 temp=composite", "cursor composite 0", "slot17 temp=composite"});
+	ChronoScreenEffect::Status = 0;
+}
+
+} // namespace
+
+int main()
+{
+	DSurface::Composite = Composite;
+	DSurface::Sidebar = Sidebar;
+	WWMouseClass::Instance = &mouse;
+	TacticalClass view{};
+	TacticalClass::Instance = &view;
+	Pending::Handler pass(0x6D3D10, [&view](TacticalClass * self, Surface * surface, bool redraw, int which) {
+		Check("pass: the tactical view", self == &view);
+		events.push_back("pass " + std::to_string(which) + " " + Name(surface) + " " + Flag(redraw));
+	});
+	Pending::Handler tab(0x6D0A20, [](TabClass * self, bool full) {
+		Check("tab: the map object as its tab layer", self == &TabClass::Instance);
+		events.push_back("tab " + Flag(full));
+	});
+	Pending::Handler debug(0x55F1E0, []() { events.push_back("debug"); });
+	Pending::Handler last(0x4F45B0, [](MapClass * self) {
+		Check("slot 17: the map object", self == &MapClass::Instance);
+		events.push_back("slot17 temp=" + Name(DSurface::Temp));
+	});
+
+	TestPlain();
+	TestExtras();
+
+	TacticalClass::Instance = nullptr;
+	WWMouseClass::Instance = nullptr;
+	DSurface::Composite = nullptr;
+	DSurface::Sidebar = nullptr;
+	DSurface::Temp = nullptr;
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

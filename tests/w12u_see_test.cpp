@@ -156,8 +156,11 @@ void TestSee(World & world)
 	rules.VeteranSight = 0.0;
 
 	// Another house's techno reveals nothing for the player.
+	// (A house index of its own: two houses at -1 count as allied, and
+	// the rules' AllyReveal, the constructor's true, would let it see.)
 	HouseClass other;
 	other.Type = &seer.country;
+	other.ArrayIndex = 5;
 	HouseClass::CurrentPlayer = &other;
 	CheckIs("another house: nothing", seer.Look(world), 0);
 	other.Type = nullptr;

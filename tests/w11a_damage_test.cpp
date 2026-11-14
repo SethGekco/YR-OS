@@ -638,10 +638,10 @@ void TestOverlays()
 	tiberium.Image = &ore;
 	tiberium.NumImages = 1;
 	TiberiumClass * tiberiumItems[4] = {&tiberium, &tiberium, &tiberium, &tiberium};
-	TiberiumClass ** const savedTiberium = TiberiumClass::ArrayItems;
-	int const savedTiberiumCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = tiberiumItems;
-	TiberiumClass::ArrayCount = 4;
+	TiberiumClass ** const savedTiberium = TiberiumClass::Array.Items;
+	int const savedTiberiumCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = tiberiumItems;
+	TiberiumClass::Array.Count = 4;
 	std::vector<char> spreadBytes(static_cast<std::size_t>(SurfaceDataCount()), 0);
 	std::vector<PriorityQueueNode> spreadNodes(static_cast<std::size_t>(SurfaceDataCount() + 8));
 	PriorityQueueClass spreadQueue{};
@@ -687,8 +687,8 @@ void TestOverlays()
 	Check("ore: a reacting overlay that is not Tiberium ends as ReduceTiberium leaves it", oreCase(false, 37));
 	ore.ChainReaction = false;
 	ore.Tiberium = false;
-	TiberiumClass::ArrayItems = savedTiberium;
-	TiberiumClass::ArrayCount = savedTiberiumCount;
+	TiberiumClass::Array.Items = savedTiberium;
+	TiberiumClass::Array.Count = savedTiberiumCount;
 	Clear();
 }
 

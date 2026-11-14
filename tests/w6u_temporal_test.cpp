@@ -13,6 +13,7 @@
 
 #include <cstdio>
 #include <vector>
+#include "w12a_typerules.h"
 
 namespace
 {
@@ -37,6 +38,7 @@ bool Cleared(TemporalClass const & t)
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	FakeTechno owner(AbstractType::Infantry);
 
 	// 0x71AD40: alone on a target. Unlike LetGo, nothing is redrawn and no

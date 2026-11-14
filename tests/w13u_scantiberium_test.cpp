@@ -39,10 +39,10 @@ void TestScan()
 	ore.NumImages = 1;
 	ore.Value = 7;
 	TiberiumClass * ores[1] = {&ore};
-	TiberiumClass ** const oldOres = TiberiumClass::ArrayItems;
-	int const oldOreCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = ores;
-	TiberiumClass::ArrayCount = 1;
+	TiberiumClass ** const oldOres = TiberiumClass::Array.Items;
+	int const oldOreCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = ores;
+	TiberiumClass::Array.Count = 1;
 	// Ore of `units` units on an ore land cell.
 	auto const seed = [&](int x, int y, int units) {
 		CellClass & cell = w.At(x, y);
@@ -138,8 +138,8 @@ void TestScan()
 	w.Reset();
 	scout.Type = nullptr;
 	OverlayTypeClass::Array.Clear();
-	TiberiumClass::ArrayItems = oldOres;
-	TiberiumClass::ArrayCount = oldOreCount;
+	TiberiumClass::Array.Items = oldOres;
+	TiberiumClass::Array.Count = oldOreCount;
 }
 
 } // namespace

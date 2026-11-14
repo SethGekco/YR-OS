@@ -1,11 +1,19 @@
 #include "bullet/bulletclass.h"
 
+#include "bullet/bulletmath.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
+#include "object/pointerexpirednotification.h"
+#include "swizzle/swizzlemanagerclass.h"
 #include "techno/technoclass.h"
+#include "trigger/triggerimage.h"
 #include "types/technotypeclass.h"  // ClassID
+#include "types/warheadtypeclass.h"
+
+#include <bit>
+#include <cstdint>
 
 // gamemd 0x468430 BulletClass::LoseTarget()
 void BulletClass::LoseTarget()
@@ -26,7 +34,241 @@ void BulletClass::LoseTarget()
 	Target = nullptr;
 }
 
+// The static constructor builds the empty vector (no items, capacity 0,
+// IsInitialized set, growth 10); its atexit destructor is 0x466320.
+// gamemd 0x4662E0 BulletClass::ScalableBullets initializer (?)
 DynamicVectorClass<BulletClass *> BulletClass::ScalableBullets;
+
+// The same, at 0xA8ED40 (atexit destructor 0x4E68A0).
+// gamemd 0x4E6860 BulletClass::Array initializer (?)
+DynamicVectorClass<BulletClass *> BulletClass::Array;
+
+// gamemd 0x4E1100 BulletData::BulletData()
+BulletData::BulletData()
+{
+	UnknownTimer.StartTime = Unsorted::CurrentFrame; // 0xA8ED84
+	UnknownTimer.TimeLeft = 0;
+	ArmTimer.StartTime = Unsorted::CurrentFrame;
+	ArmTimer.TimeLeft = 0;
+	Location = CoordStruct{0, 0, 0};
+	Distance = 0;
+}
+
+// gamemd 0x4E11F0 BulletData::Approach(CoordStruct const &) (?)
+int BulletData::Approach(CoordStruct const & where)
+{
+	// ArmTimer's time left, inline.
+	if (ArmTimer.GetTimeLeft() != 0) { // +0x0C
+		return 0;
+	}
+	// (dx)^2 + (dy)^2, then + (dz)^2; the halving rounds toward zero.
+	int const half = BulletMath::Distance(where.X - Location.X, where.Y - Location.Y, where.Z - Location.Z) / 2; // +0x18
+	if (half < 0x20) {
+		return 1;
+	}
+	if (half < 0x100 && half > Distance) { // +0x24
+		return 2;
+	}
+	Distance = half;
+	return 0;
+}
+
+// The fields in the order of the original; ObjectClass's part (0x5F3900)
+// first, the vtables and the unique id (0x410230, through the interface at
+// +0x04) before the two coordinates. Range (+0x15C) and unknown_E4 are
+// not written (0 here).
+// gamemd 0x466380 BulletClass::BulletClass()
+BulletClass::BulletClass()
+	: ObjectClass()
+{
+	Type = nullptr;      // +0xAC
+	Owner = nullptr;     // +0xB0
+	unknown_B4 = false;  // +0xB4
+	// Data: BulletData's constructor (0x4E1100), a member here.
+	unknown_120 = 0.0;   // +0x120, two dwords
+	unknown_104 = true;  // +0x104
+	CourseLock = true;   // +0x105
+	Bright = false;      // +0xE0
+	unknown_100 = 0;     // +0x100
+	CourseLockCounter = 0; // +0x108
+	Target = nullptr;    // +0x10C
+	Speed = 0;           // +0x110
+	InheritedColor = -1; // +0x114
+	unknown_118 = 0;     // +0x118
+	WH = nullptr;        // +0x128
+	AnimFrame = 0;       // +0x12C
+	AnimRateCounter = 0; // +0x12D
+	WeaponType = nullptr; // +0x130
+	LastMapCoords = CellStruct{-1, -1}; // +0x14C
+	NextAnim = nullptr;  // +0x154
+	SpawnNextAnim = false; // +0x158
+	Create_ID();         // 0x410230
+	SourceCoords = CoordStruct{0, 0, 0}; // +0x134
+	TargetCoords = CoordStruct{0, 0, 0}; // +0x140
+	Array.AddItem(this); // inline on 0xA8ED40
+}
+
+// The removals are DynamicVectorClass::RemoveItem inlined after the search
+// (slot 4).
+// gamemd 0x466560 BulletClass::~BulletClass()
+// gamemd 0x46B5C0 BulletClass::~BulletClass() (deleting)
+BulletClass::~BulletClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	BulletClass * const self = this;
+	if (SpawnNextAnim) { // +0x158
+		DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidAnim.Array; // 0xB0F5B8
+		int const index = listeners.FindItemIndex(self);
+		if (index != -1 && index < listeners.Count) {
+			listeners.RemoveItem(index);
+		}
+	}
+	if (Game::IsActive) { // 0xA8E9A0
+		ObjectClass::Limbo(); // 0x5F4D30, called directly
+	}
+	Type = nullptr;     // +0xAC
+	Owner = nullptr;    // +0xB0
+	NextAnim = nullptr; // +0x154
+	int const index = Array.FindItemIndex(self); // 0xA8ED40
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// ObjectClass::~ObjectClass (0x5F3B80) follows.
+}
+
+// gamemd 0x46AE70 BulletClass::Load(IStream *)
+long BulletClass::Load(IStream * stream)
+{
+	long const result = ObjectClass::Load(stream); // 0x5F5E80
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The loading constructor: ObjectClass's (0x5F3B50, nothing to do
+	// here), then the two timers of the flight data constructed again
+	// (CDTimerClass::Start(0), 0x46B640: started now with nothing left,
+	// the clock words kept), then the vtables.
+	Data.UnknownTimer.Start(0); // +0xB8
+	Data.ArmTimer.Start(0);     // +0xC4
+	if (NextAnim != nullptr) { // +0x154
+		// DynamicVectorClass::AddItem inlined on 0xB0F5B8.
+		PointerExpiredNotification::NotifyInvalidAnim.Array.AddItem(this);
+	}
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110
+	swizzle.Swizzle(reinterpret_cast<void **>(&Type));       // +0xAC
+	swizzle.Swizzle(reinterpret_cast<void **>(&Owner));      // +0xB0
+	swizzle.Swizzle(reinterpret_cast<void **>(&WH));         // +0x128
+	swizzle.Swizzle(reinterpret_cast<void **>(&Target));     // +0x10C
+	swizzle.Swizzle(reinterpret_cast<void **>(&WeaponType)); // +0x130
+	swizzle.Swizzle(reinterpret_cast<void **>(&NextAnim));   // +0x154
+	return result;
+}
+
+void BulletClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectClass::Pack_Image(image);
+	auto const putDouble = [image](int offset, double value) {
+		std::uint64_t const bits = std::bit_cast<std::uint64_t>(value);
+		Put32(image, offset, static_cast<unsigned>(bits));
+		Put32(image, offset + 4, static_cast<unsigned>(bits >> 32));
+	};
+	auto const putCoord = [image](int offset, CoordStruct const & coord) {
+		Put32(image, offset, static_cast<unsigned>(coord.X));
+		Put32(image, offset + 4, static_cast<unsigned>(coord.Y));
+		Put32(image, offset + 8, static_cast<unsigned>(coord.Z));
+	};
+	auto const putTimer = [image](int offset, CDTimerClass const & timer) {
+		Put32(image, offset, static_cast<unsigned>(timer.StartTime));
+		Put32(image, offset + 4, static_cast<unsigned>(timer.Clock));
+		Put32(image, offset + 8, static_cast<unsigned>(timer.TimeLeft));
+	};
+	Put32(image, 0xAC, IdOf(Type));
+	Put32(image, 0xB0, IdOf(Owner));
+	image[0xB4] = unknown_B4 ? 1 : 0;
+	putTimer(0xB8, Data.UnknownTimer);
+	putTimer(0xC4, Data.ArmTimer);
+	putCoord(0xD0, Data.Location);
+	Put32(image, 0xDC, static_cast<unsigned>(Data.Distance));
+	image[0xE0] = Bright ? 1 : 0;
+	Put32(image, 0xE4, static_cast<unsigned>(unknown_E4));
+	putDouble(0xE8, Velocity.X);
+	putDouble(0xF0, Velocity.Y);
+	putDouble(0xF8, Velocity.Z);
+	Put32(image, 0x100, static_cast<unsigned>(unknown_100));
+	image[0x104] = unknown_104 ? 1 : 0;
+	image[0x105] = CourseLock ? 1 : 0;
+	Put32(image, 0x108, static_cast<unsigned>(CourseLockCounter));
+	Put32(image, 0x10C, IdOf(Target));
+	Put32(image, 0x110, static_cast<unsigned>(Speed));
+	Put32(image, 0x114, static_cast<unsigned>(InheritedColor));
+	Put32(image, 0x118, static_cast<unsigned>(unknown_118));
+	Put32(image, 0x11C, static_cast<unsigned>(unknown_11C));
+	putDouble(0x120, unknown_120);
+	Put32(image, 0x128, IdOf(WH));
+	image[0x12C] = AnimFrame;
+	image[0x12D] = AnimRateCounter;
+	Put32(image, 0x130, IdOf(WeaponType));
+	putCoord(0x134, SourceCoords);
+	putCoord(0x140, TargetCoords);
+	Put16(image, 0x14C, static_cast<unsigned short>(LastMapCoords.X));
+	Put16(image, 0x14E, static_cast<unsigned short>(LastMapCoords.Y));
+	Put32(image, 0x150, static_cast<unsigned>(DamageMultiplier));
+	Put32(image, 0x154, IdOf(NextAnim));
+	image[0x158] = SpawnNextAnim ? 1 : 0;
+	Put32(image, 0x15C, static_cast<unsigned>(Range));
+}
+
+void BulletClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectClass::Unpack_Image(image);
+	auto const getDouble = [image](int offset) {
+		return std::bit_cast<double>(static_cast<std::uint64_t>(Get32(image, offset))
+			| static_cast<std::uint64_t>(Get32(image, offset + 4)) << 32);
+	};
+	auto const getCoord = [image](int offset) {
+		return CoordStruct{static_cast<int>(Get32(image, offset)), static_cast<int>(Get32(image, offset + 4)),
+			static_cast<int>(Get32(image, offset + 8))};
+	};
+	auto const getTimer = [image](int offset, CDTimerClass & timer) {
+		timer.StartTime = static_cast<int>(Get32(image, offset));
+		timer.Clock = static_cast<int>(Get32(image, offset + 4));
+		timer.TimeLeft = static_cast<int>(Get32(image, offset + 8));
+	};
+	Type = FromId<BulletTypeClass>(Get32(image, 0xAC));
+	Owner = FromId<TechnoClass>(Get32(image, 0xB0));
+	unknown_B4 = image[0xB4] != 0;
+	getTimer(0xB8, Data.UnknownTimer);
+	getTimer(0xC4, Data.ArmTimer);
+	Data.Location = getCoord(0xD0);
+	Data.Distance = static_cast<int>(Get32(image, 0xDC));
+	Bright = image[0xE0] != 0;
+	unknown_E4 = static_cast<int>(Get32(image, 0xE4));
+	Velocity.X = getDouble(0xE8);
+	Velocity.Y = getDouble(0xF0);
+	Velocity.Z = getDouble(0xF8);
+	unknown_100 = static_cast<int>(Get32(image, 0x100));
+	unknown_104 = image[0x104] != 0;
+	CourseLock = image[0x105] != 0;
+	CourseLockCounter = static_cast<int>(Get32(image, 0x108));
+	Target = FromId<AbstractClass>(Get32(image, 0x10C));
+	Speed = static_cast<int>(Get32(image, 0x110));
+	InheritedColor = static_cast<int>(Get32(image, 0x114));
+	unknown_118 = static_cast<int>(Get32(image, 0x118));
+	unknown_11C = static_cast<int>(Get32(image, 0x11C));
+	unknown_120 = getDouble(0x120);
+	WH = FromId<WarheadTypeClass>(Get32(image, 0x128));
+	AnimFrame = image[0x12C];
+	AnimRateCounter = image[0x12D];
+	WeaponType = FromId<WeaponTypeClass>(Get32(image, 0x130));
+	SourceCoords = getCoord(0x134);
+	TargetCoords = getCoord(0x140);
+	LastMapCoords = CellStruct{static_cast<short>(Get16(image, 0x14C)), static_cast<short>(Get16(image, 0x14E))};
+	DamageMultiplier = static_cast<int>(Get32(image, 0x150));
+	NextAnim = FromId<AnimClass>(Get32(image, 0x154));
+	SpawnNextAnim = image[0x158] != 0;
+	Range = static_cast<int>(Get32(image, 0x15C));
+}
 
 // gamemd 0x468B90 BulletClass::InWhichLayer() const
 Layer BulletClass::InWhichLayer() const
@@ -72,7 +314,10 @@ long BulletClass::GetClassID(ClassID * id) const
 	return 0;
 }
 
+// The +0x04 interface's entries (0x46B990, 0x46B9A0) move `this` back by
+// four bytes and jump here.
 // gamemd 0x46AFD0 BulletClass::AddRef()
+// gamemd 0x46B990 BulletClass::AddRef()
 unsigned long BulletClass::AddRef()
 {
 	// InterlockedIncrement in the executable; the game calls it from one
@@ -82,6 +327,7 @@ unsigned long BulletClass::AddRef()
 }
 
 // gamemd 0x46AFF0 BulletClass::Release()
+// gamemd 0x46B9A0 BulletClass::Release()
 unsigned long BulletClass::Release()
 {
 	--LocomotionClass::LocomotorCount;

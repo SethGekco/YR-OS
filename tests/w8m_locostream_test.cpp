@@ -643,13 +643,14 @@ void TestJumpjet()
 {
 	TechnoArrayGuard guard;
 	World & world = TheWorld();
-	(void)world;
 	int const savedFrame = Unsorted::CurrentFrame;
 	Unsorted::CurrentFrame = 400;
 	CheckIs("jumpjet: this file's level height", InitialValues::g_abc5e8, 104);
 	CheckIs("jumpjet: this file's bridge height", InitialValues::g_abc5dc, 416);
 
-	// The constructor.
+	// The constructor, with the rules' [JumpjetControls] TurnRate 0 (the
+	// constructor's is 3).
+	world.Rules.TurnRate = 0;
 	TestJump * const jump = new TestJump;
 	Check("ctor: the base's part", jump->Owner == nullptr && jump->LinkedTo == nullptr && jump->Powered && jump->Dirty
 		&& jump->RefCount == 0);

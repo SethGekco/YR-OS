@@ -485,10 +485,10 @@ void TestReduceTiberium()
 	ore.Image = &overlays[4];
 	ore.NumImages = 1;
 	TiberiumClass * oreItems[1] = {&ore};
-	TiberiumClass ** const savedOre = TiberiumClass::ArrayItems;
-	int const savedOreCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = oreItems;
-	TiberiumClass::ArrayCount = 1;
+	TiberiumClass ** const savedOre = TiberiumClass::Array.Items;
+	int const savedOreCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = oreItems;
+	TiberiumClass::Array.Count = 1;
 	for (int x = 5; x <= 7; ++x) {
 		world.At(x, 6).OverlayTypeIndex = 4;
 		world.At(x, 6).OverlayData = 250;
@@ -515,8 +515,8 @@ void TestReduceTiberium()
 	Check("tiberium: done", team.StepCompleted);
 	Unlink(team);
 
-	TiberiumClass::ArrayItems = savedOre;
-	TiberiumClass::ArrayCount = savedOreCount;
+	TiberiumClass::Array.Items = savedOre;
+	TiberiumClass::Array.Count = savedOreCount;
 	world.Reset();
 }
 

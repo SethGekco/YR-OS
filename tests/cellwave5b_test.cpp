@@ -209,8 +209,8 @@ int main()
 		gems.Value = 25;
 		gems.UIName = Name;
 		TiberiumClass * ores[2] = {&ore, &gems};
-		TiberiumClass::ArrayItems = ores;
-		TiberiumClass::ArrayCount = 2;
+		TiberiumClass::Array.Items = ores;
+		TiberiumClass::Array.Count = 2;
 
 		CellClass cell;
 		Check("no overlay: no ore", cell.GetContainedTiberiumIndex() == -1 && cell.GetUIName() == nullptr && cell.GetContainedTiberiumValue() == 0);
@@ -228,8 +228,8 @@ int main()
 		cell.OverlayData = 11;
 		Check("the first ore, last frame", cell.GetContainedTiberiumValue() == 84);
 
-		TiberiumClass::ArrayItems = nullptr;
-		TiberiumClass::ArrayCount = 0;
+		TiberiumClass::Array.Items = nullptr;
+		TiberiumClass::Array.Count = 0;
 		OverlayTypeClass::Array.Clear();
 	}
 

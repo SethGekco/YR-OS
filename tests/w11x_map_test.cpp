@@ -472,10 +472,10 @@ void TestDamage()
 		OverlayTypeClass * overlayItems[1] = {&oreType};
 		LentArray<OverlayTypeClass *> lentOverlays(OverlayTypeClass::Array, overlayItems, 1);
 		TiberiumClass * oreItems[1] = {&ore};
-		TiberiumClass ** const savedOre = TiberiumClass::ArrayItems;
-		int const savedOreCount = TiberiumClass::ArrayCount;
-		TiberiumClass::ArrayItems = oreItems;
-		TiberiumClass::ArrayCount = 1;
+		TiberiumClass ** const savedOre = TiberiumClass::Array.Items;
+		int const savedOreCount = TiberiumClass::Array.Count;
+		TiberiumClass::Array.Items = oreItems;
+		TiberiumClass::Array.Count = 1;
 		c4.Tiberium = true;
 		CellClass & under = world.At(5, 5);
 		under.OverlayTypeIndex = 0;
@@ -485,8 +485,8 @@ void TestDamage()
 		under.OverlayTypeIndex = -1;
 		under.OverlayData = 0;
 		c4.Tiberium = false;
-		TiberiumClass::ArrayItems = savedOre;
-		TiberiumClass::ArrayCount = savedOreCount;
+		TiberiumClass::Array.Items = savedOre;
+		TiberiumClass::Array.Count = savedOreCount;
 		Drawing::DirtyAreas.Count = 0;
 	}
 
@@ -543,10 +543,10 @@ void TestMapCalls()
 		ore.Image = &overlays[1];
 		ore.NumImages = 1;
 		TiberiumClass * oreItems[1] = {&ore};
-		TiberiumClass ** const savedOre = TiberiumClass::ArrayItems;
-		int const savedOreCount = TiberiumClass::ArrayCount;
-		TiberiumClass::ArrayItems = oreItems;
-		TiberiumClass::ArrayCount = 1;
+		TiberiumClass ** const savedOre = TiberiumClass::Array.Items;
+		int const savedOreCount = TiberiumClass::Array.Count;
+		TiberiumClass::Array.Items = oreItems;
+		TiberiumClass::Array.Count = 1;
 		for (int x : {5, 6}) {
 			world.At(x, 7).OverlayTypeIndex = 1;
 			world.At(x, 7).OverlayData = 200;
@@ -556,8 +556,8 @@ void TestMapCalls()
 		Check("ReduceTiberiumAt answers true", action.ReduceTiberiumAt(nullptr, nullptr, nullptr, NoCell));
 		Check("ReduceTiberiumAt: the cell of waypoint Value", world.At(6, 7).OverlayData == 200 - 109
 			&& world.At(5, 7).OverlayData == 200);
-		TiberiumClass::ArrayItems = savedOre;
-		TiberiumClass::ArrayCount = savedOreCount;
+		TiberiumClass::Array.Items = savedOre;
+		TiberiumClass::Array.Count = savedOreCount;
 		world.Reset();
 	}
 
@@ -900,7 +900,7 @@ void TestZoom()
 	calls.clear();
 	Check("ZoomIn answers true", action.ZoomIn(nullptr, nullptr, nullptr, NoCell));
 	Check("ZoomIn: the input manager, the cursor hidden, the screen drawn", calls.size() == 4
-		&& Was(0, 0x5D4D50, {}) && Was(1, 0x5D4D50, {}) && Was(2, 0x7B9610, {}) && Was(3, 0x4F4480, {Map()}));
+		&& Was(0, 0x5D4D50, {}) && Was(1, 0x5D4D50, {}) && Was(2, 0x7B9610, {}) && Was(3, 0x4F45B0, {Map()}));
 	Check("ZoomIn: input locked, a redraw asked for, one second slept", Unsorted::UserInputLocked && world.Tactical.Redrawing
 		&& slept == 1000);
 	if (declared) {
@@ -914,7 +914,7 @@ void TestZoom()
 	calls.clear();
 	Check("ZoomOut answers true", action.ZoomOut(nullptr, nullptr, nullptr, NoCell));
 	Check("ZoomOut: the input manager, the cursor shown, the screen drawn", calls.size() == 4
-		&& Was(0, 0x5D4D50, {}) && Was(1, 0x5D4D50, {}) && Was(2, 0x7B9750, {}) && Was(3, 0x4F4480, {Map()}));
+		&& Was(0, 0x5D4D50, {}) && Was(1, 0x5D4D50, {}) && Was(2, 0x7B9750, {}) && Was(3, 0x4F45B0, {Map()}));
 	Check("ZoomOut: the lock is the scenario's own (off), a redraw, no sleep", !Unsorted::UserInputLocked
 		&& world.Tactical.Redrawing && slept == 0);
 	if (declared) {

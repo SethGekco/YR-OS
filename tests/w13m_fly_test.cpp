@@ -5,7 +5,7 @@
 // The aircraft locomotor's frame of flight, its landing step and its
 // approach (wave 13b), on the wave 10a ground with an aircraft whose
 // height is the real one (Location.Z over the floor). The other range's
-// direction helper (0x4265B0) answers through a recording handler.
+// direction helper (0x4265B0) is real since wave 14a.
 // Expected values by hand; the chopped pitch values from a small Python
 // model of the x87 at 53 bits rounding toward zero (/tmp scratch, the
 // fractions module): 1 - (256 - 320 x 0.6) / (320 x 0.4) is
@@ -584,22 +584,10 @@ void TestLandingDust(Things & t)
 	AircraftTrackerClass::Instance.Clear();
 }
 
-// What the direction helper (0x4265B0) was asked.
-struct Directions
-{
-	std::vector<std::pair<CoordStruct, CoordStruct>> Asked;
-	unsigned short Answer = 0x3FFF;
-};
-
+// The direction helper (0x4265B0) is real since wave 14a: due east of the
+// aircraft is 0x3FFF.
 void TestToward(Things & t)
 {
-	Directions directions;
-	Pending::Handler helper(0x4265B0, [&](DirStruct * result, CoordStruct const * from, CoordStruct const * to) {
-		directions.Asked.push_back({*from, *to});
-		result->Raw = directions.Answer;
-		result->Padding = 0;
-		return result;
-	});
 	FlyLocomotionClass & loco = t.Loco;
 	Flyer & jet = t.Jet;
 	// Far: the body and the turret toward it, the type's level, the speed
@@ -609,8 +597,6 @@ void TestToward(Things & t)
 	loco.TargetSpeed = 0.9;
 	CoordStruct const far = Centre(9, 5, 600);
 	CheckIs("toward far: distance", loco.Fly_Toward(1, far), 1024);
-	Check("toward far: asked twice", directions.Asked.size() == 2 && Is(directions.Asked[1].second, far.X, far.Y, 600)
-		&& Is(directions.Asked[1].first, Centre(5, 5).X, Centre(5, 5).Y, 600));
 	CheckIs("toward far: body", Desired(jet.PrimaryFacing), 0x3FFF);
 	CheckIs("toward far: turret east", Desired(jet.SecondaryFacing), 0x3FFF);
 	Check("toward far: level and speed", loco.FlightLevel == 600 && loco.TargetSpeed == 0.9);
@@ -668,13 +654,8 @@ void TestToward(Things & t)
 // (0x4D03D0); far, always.
 void TestTowardStrafe(Things & t)
 {
-	Directions directions;
-	Pending::Handler helper(0x4265B0, [&](DirStruct * result, CoordStruct const * from, CoordStruct const * to) {
-		directions.Asked.push_back({*from, *to});
-		result->Raw = directions.Answer;
-		result->Padding = 0;
-		return result;
-	});
+	// Turned or not shows in the body's desired facing (the target is due
+	// east: 0x3FFF).
 	static BulletTypeClass bullet;
 	static WeaponTypeClass weapon;
 	bullet.ROT = 0;
@@ -685,25 +666,20 @@ void TestTowardStrafe(Things & t)
 	Ready(t, 600);
 	t.Type.Weapon[0].WeaponType = &weapon;
 	jet.PrimaryFacing.SetCurrent(Dir(0));
-	directions.Answer = 0x3FFF;
 	loco.Fly_Toward(1, Centre(7, 5, 600)); // 512: near
-	Check("strafe near, a quarter turn: not turned", directions.Asked.size() == 1 && Desired(jet.PrimaryFacing) == 0);
+	Check("strafe near, a quarter turn: not turned", Desired(jet.PrimaryFacing) == 0);
 	jet.PrimaryFacing.SetCurrent(Dir(0x2000));
-	directions.Asked.clear();
 	loco.Fly_Toward(1, Centre(7, 5, 600));
-	Check("strafe near, 45 degrees: turned", directions.Asked.size() == 2 && Desired(jet.PrimaryFacing) == 0x3FFF);
+	Check("strafe near, 45 degrees: turned", Desired(jet.PrimaryFacing) == 0x3FFF);
 	jet.PrimaryFacing.SetCurrent(Dir(0x5FFF));
-	directions.Asked.clear();
 	loco.Fly_Toward(1, Centre(7, 5, 600));
-	Check("strafe near, 45 degrees the other way: turned", directions.Asked.size() == 2);
+	Check("strafe near, 45 degrees the other way: turned", Desired(jet.PrimaryFacing) == 0x3FFF);
 	jet.PrimaryFacing.SetCurrent(Dir(0x6000));
-	directions.Asked.clear();
 	loco.Fly_Toward(1, Centre(7, 5, 600));
-	Check("strafe near, past 45 degrees: not turned", directions.Asked.size() == 1);
+	Check("strafe near, past 45 degrees: not turned", Desired(jet.PrimaryFacing) == 0x6000);
 	jet.PrimaryFacing.SetCurrent(Dir(0));
-	directions.Asked.clear();
 	loco.Fly_Toward(1, Centre(9, 5, 600)); // 1024: far
-	Check("strafe far: turned", directions.Asked.size() == 2 && Desired(jet.PrimaryFacing) == 0x3FFF);
+	Check("strafe far: turned", Desired(jet.PrimaryFacing) == 0x3FFF);
 	// Attacking with ammo: no speed change (the approach byte cleared).
 	jet.Target = &world->At(7, 5);
 	jet.Ammo = 1;

@@ -5,10 +5,11 @@
 // VERIFIES 0x6FBFA0 (TechnoClass::Select).
 // Expected values worked out by hand from the pseudocode and the
 // disassembly. TActionClass::Execute (0x6DD8B0) is real: the test's
-// actions are of kind 7 (SpawnTeam), whose handler asks the pending
-// function 0x65D8E0 for its answer with the action's team type. Each
-// action has a team type of its own, so the handler installed here knows
-// which action ran, records it and gives the answer. What reaches Execute
+// actions are of kind 7 (SpawnTeam), whose reinforcements (0x65D8E0,
+// converted in wave 14a) ask the action's team type's probe vehicle type
+// (w14a_teamprobe.h) for a vehicle: the answer is whether one was made.
+// Each action has a team type of its own, so the probe knows which action
+// ran, records it and gives the answer. What reaches Execute
 // besides is checked with other kinds: the trigger with kind 6 (all to hunt
 // with 0x2325: the trigger's own house hunts), the house with kind 0x4C
 // (SetRatioAITeam: the acting house takes Value), the cell with kind 0x20
@@ -16,6 +17,7 @@
 // middle shows at bridge height). The object cannot be seen: no action of
 // the game reads it.
 #include "w10a_world.h"
+#include "w14a_teamprobe.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -96,19 +98,37 @@ struct Armed
 Armed armed[PoolSize];
 int armedCount = 0;
 
+bool TeamHandler(int index);
+
+// The probes of the pool's team types: pool entry i's vehicle type asks
+// TeamHandler(i).
+W14a::TeamProbe * Probes()
+{
+	static W14a::TeamProbe * const probes = [] {
+		W14a::TeamProbe * const made = new W14a::TeamProbe[PoolSize];
+		for (int i = 0; i < PoolSize; ++i) {
+			made[i].Wire(Pool()[i]);
+			made[i].Type->Answer = [i](W14a::ProbeType *) { return TeamHandler(i); };
+		}
+		return made;
+	}();
+	return probes;
+}
+
 // Makes `action` one this test can watch: kind 7 with its own team type.
 void Arm(TActionClass & action, TriggerClass * trigger)
 {
+	Probes();
 	action.ActionKind = 7;
 	action.TeamType = &Pool()[armedCount];
 	armed[armedCount++] = Armed{&action, trigger};
 }
 
-// The handler for 0x65D8E0 (what kind 7 asks): records the action and
-// answers executeAnswer.
-bool TeamHandler(TeamTypeClass * type, int)
+// What kind 7's reinforcements ask of the probe of pool entry `index`:
+// records the action and answers executeAnswer.
+bool TeamHandler(int index)
 {
-	Armed const & who = armed[type - Pool()];
+	Armed const & who = armed[index];
 	Call const call{who.Action, who.Trigger, watchedTag != nullptr && watchedTag->IsExecuting};
 	calls.push_back(call);
 	if (onExecute) {
@@ -1020,7 +1040,6 @@ int main()
 	RulesClass::Instance = new RulesClass;
 	static World theWorld;
 	worldPointer = &theWorld;
-	Pending::Handler seam(0x65D8E0, &TeamHandler);
 
 	TestFireActions();
 	TestRaiseEvent();

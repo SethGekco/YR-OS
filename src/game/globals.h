@@ -5,11 +5,17 @@
 // (?), which are named by behavior.
 
 class AbstractClass;
+struct SHPStruct;
 
 namespace Unsorted {
 
 // The logic frame counter.
 extern int CurrentFrame; // 0xA8ED84
+
+// YRpp RecordFlag RecordingFlag: 1 while the game is being recorded, 2
+// while a recording plays back, 4 when recording was asked for on the
+// command line.
+extern unsigned RecordingFlag; // 0xA8D5F8
 
 // The height of one cell level in leptons (YRpp Fundamentals.h: 104) and of
 // a bridge (four levels); the executable keeps both in variables it fills
@@ -69,6 +75,15 @@ extern int CurrentSWType; // 0x8809A0
 // input-lock and pause functions of ScenarioClass set and clear both).
 extern bool UserInputLocked; // 0xA8ED9C
 
+// YRpp Unsorted::EnableMPDebug: the multiplayer debug text is drawn over
+// the screen (GScreenClass::Render calls DrawMPDebugInfo while it is set).
+extern bool EnableMPDebug; // 0xA8B8B4
+
+// (?) Draws the multiplayer debug text (response times and frame rates)
+// over the screen. A pending seam (1,189 bytes; it needs 0x542450 and
+// 0x542620). Named by behavior.
+void DrawMPDebugInfo();
+
 // YRpp Unsorted::TacticalActive: whether the battlefield is updated and
 // drawn; cleared while a full-screen movie or dialog runs and restored
 // afterwards (Game::PlayMovieByIndex 0x5BF260 does).
@@ -111,5 +126,32 @@ extern void * hWnd; // 0xB73550
 // (0x4790B0 stores it). CCFileClass::CDCheck hands it to the CD prompt.
 // Named by behavior.
 extern int RequiredCD; // 0x81C1D0
+
+// (?) Where the shutdown of the main window stands: 0 while the game runs,
+// 1 once a shutdown asked the window to close (Game::ShutDown, WinMain),
+// 2 once the window procedure saw WM_DESTROY (0x777818; it leaves 0
+// alone). Game::ShutDown pumps messages while it is 1. Named by behavior.
+extern int ShutdownState; // 0xA8EDD8
+
+// (?) The number the game's automation object (Application, 0x89A29C) got
+// from RegisterActiveObject in WinMain; 0xFFFFFFFF (-1) for none.
+// Game::ShutDown revokes it. Named by behavior.
+extern unsigned long ActiveObjectRegistration; // 0x840A74
+
+// (?) The game's automation object (an ApplicationClass in the executable:
+// vtable 0x7E36D4, 11 slots, an IUnknown; YRpp does not declare it). Only
+// its address is used by converted code (the COM calls name it). Named by
+// behavior.
+struct ApplicationObject
+{
+	void const * Vtable = nullptr; // +0x00
+};
+extern ApplicationObject Application; // 0x89A29C
+
+// (?) The mouse cursor shapes, MOUSE.SHA loaded whole by the game's init
+// (0x52BA60, FileSystem::LoadWholeFileEx), and whether that allocated it.
+// Named by behavior.
+extern SHPStruct * MouseShape;   // 0xB0BCF0
+extern bool MouseShapeAllocated; // 0xB0BCF4
 
 } // namespace Game

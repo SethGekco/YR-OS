@@ -38,6 +38,7 @@
 #include "super/lightningstorm.h"
 #include "super/superclass.h"
 #include "tactical/tacticalclass.h"
+#include "team/reinforcements.h"
 #include "team/teamclass.h"
 #include "team/teamtypeclass.h"
 #include "techno/technoclass.h"
@@ -459,7 +460,7 @@ bool TActionClass::SpawnTeam(HouseClass *, ObjectClass *, TriggerClass *, CellSt
 	if (TeamType == nullptr) { // +0x30
 		return false;
 	}
-	return Seam::sub_65D8E0(TeamType, -1); // 0x65D8E0
+	return Reinforcements::Send(TeamType, -1); // 0x65D8E0
 }
 
 // gamemd 0x6E1FD0 TActionClass::SpawnTeamAtWP(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
@@ -468,7 +469,7 @@ bool TActionClass::SpawnTeamAtWP(HouseClass *, ObjectClass *, TriggerClass *, Ce
 	if (TeamType == nullptr || Waypoint == -1) { // +0x30, +0x44
 		return false;
 	}
-	return Seam::sub_65D8E0(TeamType, Waypoint);
+	return Reinforcements::Send(TeamType, Waypoint); // 0x65D8E0
 }
 
 // gamemd 0x6E2050 TActionClass::DestroyAttached(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
@@ -582,7 +583,7 @@ bool TActionClass::ZoomIn(HouseClass *, ObjectClass *, TriggerClass *, CellStruc
 	WWMouseClass::Instance->HideCursor(); // slot 3 (+0x0C) on 0x887640
 	DisplayClass::Instance.CancelBand(); // 0x6938C0
 	MapClass::Instance.RedrawSidebar(0); // 0x4F42F0
-	Seam::GScreenClass_Render(&MapClass::Instance); // 0x4F4480
+	MapClass::Instance.Render(); // 0x4F4480
 	SystemSleep(1000); // the system's Sleep (import 0x7E11F0)
 	return true;
 }
@@ -596,7 +597,7 @@ bool TActionClass::ZoomOut(HouseClass *, ObjectClass *, TriggerClass *, CellStru
 	Unsorted::UserInputLocked = ScenarioClass::Instance->UserInputLocked; // +0x35A2
 	WWMouseClass::Instance->ShowCursor(); // slot 4 (+0x10)
 	MapClass::Instance.RedrawSidebar(0);
-	Seam::GScreenClass_Render(&MapClass::Instance);
+	MapClass::Instance.Render();
 	return true;
 }
 
@@ -741,7 +742,7 @@ bool TActionClass::ChronoInTeam(HouseClass *, ObjectClass *, TriggerClass *, Cel
 	if (TeamType == nullptr || Waypoint == -1) { // +0x30, +0x44
 		return false;
 	}
-	return Seam::sub_65EC30(TeamType, Waypoint); // 0x65EC30
+	return Reinforcements::ChronoIn(TeamType, Waypoint); // 0x65EC30
 }
 
 // gamemd 0x6E38B0 TActionClass::CrateAtWP(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)

@@ -2971,6 +2971,75 @@ functions, 38.8% of code bytes, and 632 tests.
   constructors once Array is merged into a real vector, and a decision on
   giving tests a RulesClass::Instance for ~UnitTypeClass.
 
+## Decisions of wave 14a (2026-11-13)
+
+Three subsystem agents at once, each on its own files: foundation (70
+functions, 36,556 bytes, `tests/w14a_*`), vehicle (41, about 53,600 bytes,
+`tests/w14v_*`) and dialog (132, 29,625 bytes, `tests/w14d_*`). Pending
+seams went from 28 to 37. The ledger stands at 11,117 converted or verified
+functions, 42.3% of code bytes, and 667 tests.
+
+- Foundation: the RulesClass constructor 0x665650; the Warhead, Weapon and
+  Tiberium constructors with FindOrAllocate; ~UnitTypeClass 0x748190;
+  UnitClass::Mission_Guard; FootClass vt_entry_1B0; Game::ShutDown;
+  ObjectClass::Update; GScreenClass::Render; TacticalClass constructor and
+  Update; the tooltip chain; the XMP, PKey, Base64 and pipe routines with
+  INIClass::ReadUUBlock and GetPKey; the Reinforcements functions; the eight
+  MapClass bridge-demolition functions; BuildingClass::Mission_Construction.
+- Vehicle: Drive and Ship Process, Drive_Along_Track, Start_Next_Track and
+  Give_Up_Move on one Hull template with shared track tables in
+  `locomotion/drivetrack.h`; BulletClass Update, DrawIt, ShouldExplode,
+  Explode, Detonate, Shrapnel, NukeMaker and the life cycle; BulletTypeClass
+  INI, CRC, Load, Save and FindOrAllocate; the Bomb constructor, destructor,
+  Plant, Save and Load.
+- Dialog: SessionClass nodes and the side, colour, start and team pickers;
+  ListClass, CheckListClass, SliderClass and LoadOptionsClass;
+  SpotlightClass with its eight blend routines; DrawSubtractiveLine_AZ; the
+  window and input helpers. ListClass keeps YRpp names where its slot names
+  do not match; its items are a WideChar vector; MovieHandle is abstract
+  with FakeMovieHandle in tests; Win32 shims answer "no window";
+  ClipDepthLine is shared by DrawDepthLine and 0x4BC750.
+- Modelling: Pipe::End is not pure, and Base64Pipe and BufferPipe are their
+  own classes; GetPKey zero-fills its buffer; the ArchiveKey fill lives in
+  Game::InitEncryptionKeys; the TacticalClass constructor sets Instance; a
+  Reinforcements namespace stands in for the free __fastcall functions; the
+  _com_ptr_t instantiations 0x45A050 and 0x45A160 are inline.
+  GetVoxelDefaultMatrix 0x754BE0 takes no arguments, so DrawIt was converted
+  from the disassembly. BulletTypeClass::ComputeCRC skips the
+  ObjectTypeClass part and FindOrAllocateIndex treats only "<none>" as none.
+- Deliberate changes, each commented: the view's field_D7C write with no
+  TacticalClass; a bridge head with no owner cell; an empty BridgeExplosions
+  list (the jitter is still drawn); a null InputManagerClass in
+  UI::FocusOnWindow; a failed GetClientRect leaves the origin at 0; the
+  falloff index is clamped and a null ABuffer handled in
+  DrawSubtractiveLine_AZ; DrawRadialIndicator with no TacticalClass or Temp
+  surface. ChronoIn treats a missing teleporter like one without IPiggyback.
+- Quirks kept: ReadUUBlock's block quirk; DestroyWoodBridgeAt calls the
+  concrete CollapseBridgeNear 0x576770; a SpawnDelay of 0 divides by zero;
+  cluster 0; Detonate fires the nuke only when allocation fails; a Shrapnel
+  count of 0 hits every enemy and rings stop at 11; the BombList Load count;
+  Table655's mask and Table556's green width; func_3C; the subtractive
+  line's swap and doubled column step; radial lines use the unadjusted
+  colour; GetResource passes only the low word of the name; CB_ERR and
+  LB_ERR count as 0xFFFFFFFF items to delete.
+- Test rules: test bullets are `TypedFakeBullet`, since the destructor reads
+  Type; tests that make a bomb set RulesClass::Instance first, since the
+  constructor reads BombTickingSound; flight tests use a `Round` subclass
+  that calls ObjectClass::GetHeight; trigger tests use W14a::TeamProbe from
+  `tests/w14a_teamprobe.h`; random-dependent values are replayed from a
+  captured Randomizer twin; bridge tests lay a low section of the other kind
+  under the hit cell. The vehicle agent edited ten older tests for the
+  bullet and bomb changes.
+- Owed to the next pass: CollectCrate 0x481A00 (41 callees); DrawVoxel
+  0x706640 and BulletClass::DrawVoxel 0x46B0C0, both waiting for the voxel
+  library 0x753C70 and its neighbours; 0x4F4780 UpdatePrimarySurface and its
+  Win32 shims; GreatestThreat 0x6F8DF0; 0x560BF0; PlayMovie 0x5BED40 with
+  0x5BF390; Message_Pump 0x5D4D50; DropListClass after EditClass 0x4C2FC0;
+  PreviewClass; the BulletTypeClass destructor 0x46C890;
+  ObjectTypeClass::LoadFromINI 0x5F92D0 with Load 0x5F9720 and Save
+  0x5F9950; CCINIClass::INI_Art 0x887180; MapClass ScreenShakeX and
+  ScreenShakeY.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

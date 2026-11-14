@@ -627,7 +627,7 @@ void AnimClass::Start()
 	if (tiberium == -1) {
 		return;
 	}
-	TiberiumClass const * const ore = TiberiumClass::ArrayItems[tiberium];
+	TiberiumClass const * const ore = TiberiumClass::Array.Items[tiberium];
 	cell->ReduceTiberium(cell->OverlayData + 1); // +0x11E
 	if (ore->Debris.Count > 0) { // +0xD4
 		Randomizer & random = ScenarioClass::Instance->Random;

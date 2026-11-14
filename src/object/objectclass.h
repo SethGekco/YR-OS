@@ -76,36 +76,46 @@ enum class DirType : unsigned char
 };
 
 // The messages objects send each other over the radio (YRpp RadioCommand,
-// its names and comments); only the values the converted code names are
-// listed. ReceiveCommand (slot 101) answers one of them.
+// its names; several values carry two names, a question and its answer).
+// ReceiveCommand (slot 101) answers one of them.
 enum class RadioCommand : int
 {
 	AnswerInvalid = 0,
 	AnswerPositive = 1,
 	RequestLink = 2,
 	NotifyUnlink = 3,
+	unknown_4 = 4,                 // requesting transport
+	unknown_5 = 5,                 // attach to transport
+	unknown_6 = 6,                 // a delivery for you
 	NotifyBeginLoad = 7,
 	NotifyUnloaded = 8,
 	RequestUnload = 9,
 	AnswerNegative = 10,
+	RequestBeginProduction = 11,   // construction starts: act busy
+	RequestEndProduction = 12,     // construction finished
 	RequestRedraw = 13,
 	RequestLoading = 14,
+	AnswerLoading = 14,
 	QueryCanEnter = 15,
+	QueryCanUnload = 16,           // ready to receive a shipment?
 	QueryWantEnter = 17,
 	RequestMoveTo = 18,
 	QueryMoving = 19,
 	AnswerAwaiting = 20,
 	RequestCompleteEnter = 21,
 	RequestDockRefinery = 22,
+	AnswerLeave = 23,              // run away
 	NotifyLeave = 23,
 	RequestTether = 24,
 	RequestUntether = 25,
 	RequestAlternativeTether = 26,
 	RequestAlternativeUntether = 27,
 	RequestRepair = 28,
+	QueryReadiness = 29,
 	RequestAttack = 30,
 	RequestReload = 31,
 	AnswerBlocked = 32,
+	QueryDone = 33,
 	AnswerDone = 33,
 	QueryNeedRepair = 34,
 	QueryOnBuilding = 35,
@@ -190,6 +200,16 @@ public:
 	// two cell levels above the ground.
 	bool IsOnFloor() const override;
 	bool IsInAir() const override;
+
+	// Slot 23 (+0x5C): an object out of limbo plays its type's ambient
+	// sound and its own sound where it is; a falling object falls by its
+	// FallRate (marked up and down on the map), lands at height 0
+	// (UpdatePosition 2, the parachute's loops ended), and gathers speed
+	// (one lepton a frame under a parachute, 1.4 without, down to the
+	// rules' limits); one that landed and is a bomb takes its health as
+	// C4Warhead damage, and a burning infantry animation runs on (and
+	// splashes into water). The layer is resubmitted when it changed.
+	void Update() override;
 
 	// Slot 24 (+0x60): the animation `anim` has died; forgotten as the
 	// parachute.
@@ -631,12 +651,18 @@ public:
 		return 0;
 	}
 
-	// Slot 108 (+0x1B0): 0 for an ObjectClass (five unknown arguments; YRpp
-	// has no name for it).
-	// gamemd 0x4264D0 ObjectClass::vt_entry_1B0(DWORD, DWORD, DWORD, DWORD, DWORD)
-	virtual unsigned vt_entry_1B0(unsigned unknown1, unsigned unknown2, unsigned unknown3, unsigned unknown4, unsigned unknown5)
+	// Slot 108 (+0x1B0), YRpp's vt_entry_1B0 (no name there): whether the
+	// level step from `source` (the cell the object leaves; null for the
+	// cell behind `destination` against `facing`) onto `destination` can
+	// be taken at `level` (in and out: -1 is filled in for a bridge), and
+	// `flag` set for a step down off a bridge; the answers are those of
+	// IsCellOccupied (slot 107; 0 free, 7 no). The callers are the
+	// IsCellOccupied bodies of UnitClass (0x73F0A0) and InfantryClass
+	// (0x51BF90). 0 for an ObjectClass; FootClass's is 0x4D9C60.
+	// gamemd 0x4264D0 ObjectClass::vt_entry_1B0(CellClass *, FacingType, int *, bool *, CellClass *) const
+	virtual int vt_entry_1B0(CellClass * destination, FacingType facing, int * level, bool * flag, CellClass * source) const
 	{
-		(void)unknown1; (void)unknown2; (void)unknown3; (void)unknown4; (void)unknown5;
+		(void)destination; (void)facing; (void)level; (void)flag; (void)source;
 		return 0;
 	}
 

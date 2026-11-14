@@ -13,6 +13,7 @@
 // not active, so the powered-centre lines are not even asked for). The
 // zone FindBuildingOfType compares is the converted WhichZone's answer.
 #include "w10a_world.h"
+#include "w14a_teamprobe.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -367,7 +368,8 @@ void TestUnderAttack()
 	};
 
 	// A tag of the house that hears event 6: its trigger's one action asks
-	// for a team (the pending 0x65D8E0).
+	// for a team (the reinforcements, 0x65D8E0, converted in wave 14a: the
+	// team type's probe vehicle type, w14a_teamprobe.h, notes the call).
 	static TagTypeClass tagType;
 	tagType.Persistence = 2;
 	static TEventClass event;
@@ -385,10 +387,12 @@ void TestUnderAttack()
 	static TagClass tag;
 	tag.Type = &tagType;
 	tag.FirstTrigger = &trigger;
-	Pending::Handler asked(0x65D8E0, [](TeamTypeClass * type, int) {
-		teamsAsked.push_back(type);
+	static W14a::TeamProbe probe;
+	probe.Wire(team);
+	probe.Type->Answer = [](W14a::ProbeType *) {
+		teamsAsked.push_back(&team);
 		return false;
-	});
+	};
 
 	// A strange building (a vehicle on one cell): nothing at all.
 	player.RelatedTags.AddItem(&tag);

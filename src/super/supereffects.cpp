@@ -683,7 +683,6 @@ void ChronoScreenEffect::Start(int duration)
 }
 
 #include "drawing/drawing.h"
-#include "pending/seams_execute.h"
 
 #include "graphics/surface.h"
 
@@ -902,7 +901,7 @@ void ChronoScreenEffect::Update()
 		DSurface::Composite = Snapshot;
 		Status = 0;
 		DrawingSnapshot = true; // 0xA9FA94
-		Seam::GScreenClass_Render(&MapClass::Instance); // 0x4F4480
+		MapClass::Instance.Render(); // 0x4F4480
 		Duration = FullDuration; // 0xA9FAA8
 		DrawingSnapshot = false;
 		DSurface::Composite = SavedComposite;

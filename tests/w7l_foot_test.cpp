@@ -19,6 +19,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -108,6 +109,7 @@ struct Trim
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	int const savedFrame = Unsorted::CurrentFrame;
 	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
 

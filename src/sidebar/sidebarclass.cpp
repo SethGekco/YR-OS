@@ -24,6 +24,14 @@
 #include "ui/tooltipmanager.h"
 #include "unittype/unittypeclass.h"
 
+#include "platform/wprintf.h"
+#include "power/powerclass.h"
+#include "tactical/tacticalclass.h"
+#include "text/stringtable.h"
+
+#include <cstdarg>
+#include <cstddef>
+
 TabClass TabClass::Instance;
 
 // gamemd 0x6AC7C0 BuildType::BuildType(int, AbstractType)
@@ -114,6 +122,12 @@ void TabClass::PingMissionTimer()
 	MapClass::Instance.RedrawSidebar(0);
 }
 
+// pending 0x6D0A20 TabClass::Draw(bool)
+void TabClass::Draw(bool full)
+{
+	Pending::Call<void>(0x6D0A20, this, full);
+}
+
 // gamemd 0x6A5F20 SidebarClass::OnTechnoDestroyed(TechnoClass*)
 void SidebarClass::OnTechnoDestroyed(TechnoClass * techno)
 {
@@ -161,6 +175,20 @@ void ScrollClass::CancelBand()
 	}
 }
 
+// gamemd 0x693060 ScrollClass::DraggingInProgress() const
+bool ScrollClass::DraggingInProgress() const
+{
+	if (unknown_byte_555A || Unsorted::UserInputLocked) { // +0x555A; 0xA8ED9C
+		return true;
+	}
+	TacticalClass const * const tactical = TacticalClass::Instance; // 0x887324
+	if (tactical == nullptr) {
+		return false;
+	}
+	// fcomp against 0.0f (0x7E1748): the equal flag is also set for NaN.
+	return tactical->field_D8 < 0.0f || tactical->field_D8 > 0.0f; // +0xD8
+}
+
 // gamemd 0x6A6140 SidebarClass::SetCameoFactory(FactoryClass *, AbstractType, int) (?)
 // (Ghidra's FUN_006A6140.)
 bool SidebarClass::SetCameoFactory(FactoryClass * factory, AbstractType kind, int index)
@@ -202,6 +230,9 @@ int Unsorted::WSDialogCount = 0;                    // 0xA8ED8C
 int SidebarClass::unknown_B0B478 = 0;               // 0xB0B478
 bool SidebarClass::CameosChanged = false;           // 0x884B8F
 bool SidebarClass::ActiveStripChanged = false;      // 0xB0B518
+WideChar SidebarClass::TooltipBuffer[0x42] = {};    // 0xB07BC4
+WideChar SidebarClass::DisabledTipBuffer[0x100] = {}; // 0xB079B0
+bool StripClass::HideName = false;                  // 0x884B8C
 
 SelectClass SelectClass::Buttons[240]; // 0xB07E80
 
@@ -835,4 +866,102 @@ bool SidebarClass::AbandonCameo(AbstractType kind, int index, FactoryClass * fac
 		return false;
 	}
 	return Tabs[tab].AbandonFactory(factory); // +0x1544
+}
+
+namespace {
+
+char const SidebarFile[] = "D:\\ra2mdpost\\Sidebar.CPP"; // 0x83FAC4, only for the debug print
+
+// swprintf (0x7CA564) into `out`; unbounded in the original, cut at the
+// buffer's end here.
+template <std::size_t N>
+void FormatTip(WideChar (&out)[N], WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(out, N, format, args);
+	va_end(args);
+}
+
+} // namespace
+
+// gamemd 0x6A92E0 StripClass::GetTip(int) (?)
+WideChar const * StripClass::GetTip(int slot)
+{
+	int const index = slot + TopRowIndex * 2; // +0x44
+	if (!Game::IsActive) { // 0xA8E9A0
+		return nullptr;
+	}
+	if (index >= CameoCount || CameoCount >= 75) { // +0x54; the second compares the count, not the index
+		return nullptr;
+	}
+	if (index < 0) {
+		// Memory-unsafe in the original (a slot before the array is read);
+		// no tip here.
+		return nullptr;
+	}
+	BuildType const & cameo = Cameos[index]; // +0x58, 0x34 each
+	if (cameo.ItemType == AbstractType::Special) { // +0x04; 0x1F
+		return SuperWeaponTypeClass::ArrayItems[cameo.ItemIndex]->UIName; // 0xA8E334; +0x60
+	}
+	TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(cameo.ItemType, cameo.ItemIndex); // 0x48DCD0
+	if (type == nullptr) {
+		return nullptr;
+	}
+	WideChar (&buffer)[0x42] = SidebarClass::TooltipBuffer; // 0xB07BC4
+	if (HideName) { // 0x884B8C
+		int const cost = type->GetActualCost(HouseClass::CurrentPlayer); // slot 33; 0xA83D4C
+		FormatTip(buffer, StringTable::LoadString("TXT_MONEY_FORMAT_1", nullptr, SidebarFile, 0xC6C), cost); // 0x83FAB0
+	} else {
+		int const cost = type->GetActualCost(HouseClass::CurrentPlayer);
+		FormatTip(buffer, StringTable::LoadString("TXT_MONEY_FORMAT_2", nullptr, SidebarFile, 0xC6E), // 0x83FA9C
+			type->UIName, cost); // +0x60
+	}
+	// Every space becomes a line break (wcslen 0x7CA405, then a pass).
+	int length = 0;
+	while (buffer[length] != 0) {
+		++length;
+	}
+	for (int i = 0; i < length; ++i) {
+		if (buffer[i] == u' ') {
+			buffer[i] = u'\n';
+		}
+	}
+	return buffer;
+}
+
+// gamemd 0x6AC210 SidebarClass::GetToolTip(unsigned int)
+WideChar const * SidebarClass::GetToolTip(unsigned id)
+{
+	WideChar const * tip = PowerClass::Instance.GetToolTip(id); // 0x640450 (MERGE: this object)
+	if (tip != nullptr) {
+		return tip;
+	}
+	int const which = static_cast<int>(id); // compared as signed
+	GadgetClass const * button;
+	if (which == 200) {
+		tip = StringTable::LoadString("Tip:ScrollUp", nullptr, SidebarFile, 0x13CD); // 0x83FC2C
+		button = &InitialValues::g_b0b408;
+	} else if (which == 201) {
+		tip = StringTable::LoadString("Tip:ScrollDown", nullptr, SidebarFile, 0x13D3); // 0x83FBFC
+		button = &InitialValues::g_b0b328;
+	} else if (which >= 203 && which < 207) {
+		static char const * const Labels[4] = {"Tip:Tab1", "Tip:Tab2", "Tip:Tab3", "Tip:Tab4"}; // 0x83FBF0, 0x83FBE4, 0x83FBD8, 0x83FBCC
+		static int const Lines[4] = {0x13DB, 0x13DD, 0x13DF, 0x13E1};
+		int const tab = which - 203;
+		tip = StringTable::LoadString(Labels[tab], nullptr, SidebarFile, Lines[tab]);
+		button = &TabButtons[tab]; // 0xB07C48, 0x60 each
+	} else {
+		// A cameo of the showing strip (VisibleCameoSlots, inlined).
+		if (which < 1000 || which >= VisibleCameoSlots() + 1000) {
+			return nullptr;
+		}
+		return Tabs[ActiveTabIndex].GetTip(which - 1000); // +0x539C; +0x1544, 0xF94 each
+	}
+	if (!button->IsEnabled()) { // 0x4E1470
+		FormatTip(DisabledTipBuffer, u"%s\n(%s)", tip, // 0x83FC0C; 0xB079B0
+			StringTable::LoadString("Tip:Disabled", nullptr, SidebarFile, 0x13F4)); // 0x83FC1C
+		return DisabledTipBuffer;
+	}
+	return tip;
 }

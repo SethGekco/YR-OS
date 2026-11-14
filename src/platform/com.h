@@ -2,10 +2,16 @@
 
 #include "core/basicstructures.h"
 
-// Platform shim, not a conversion: stands in for the two ole32 imports
-// LocomotionClass::CreateInstance (0x41C250) calls. The game registers a
-// class factory per locomotor with the COM library and creates locomotors
-// by class id; here a creator function is registered per class id instead.
+#include <vector>
+
+// Platform shim, not a conversion: stands in for the COM library calls the
+// converted code makes. LocomotionClass::CreateInstance (0x41C250) creates
+// locomotors by class id: the game registers a class factory per locomotor
+// with the COM library; here a creator function is registered per class id
+// instead. Game::ShutDown (0x6BEC60) takes the game's automation object
+// off the running-object table and closes the library; it posts two window
+// messages on the way, which live here too (the posted-message queue), as
+// does the one CloseWindow call (DisplayClass::InitGUI).
 
 // What a registered creator does: makes a new object of its class and
 // answers the interface `interfaceId` of it in `*out` (with one reference),
@@ -69,3 +75,52 @@ class LocomotionClass;
 // comes; otherwise the Save's HRESULT. Like Platform_OleLoadFromStream it
 // takes every object for a locomotor.
 long Platform_OleSaveToStream(LocomotionClass * object, IStream * stream);
+
+// RegisterActiveObject (OLEAUT32 ordinal 33, 0x7E1370) and
+// RevokeActiveObject (ordinal 34, 0x7E1384): the running-object table of
+// this process. Register answers 0 (S_OK) with a fresh number in
+// `*registration` (counting up from 1; never 0xFFFFFFFF, which the game
+// keeps for "none"), or 0x80070057 (E_INVALIDARG) for a null object or
+// `registration`. `classId` and `flags` are not kept. Revoke answers S_OK
+// and forgets the registration; 0x80070057 for a number not registered.
+long Platform_RegisterActiveObject(void * object, ClassID const & classId, unsigned flags, unsigned long * registration);
+long Platform_RevokeActiveObject(unsigned long registration, void * reserved);
+// Whether `registration` is on the table (the tests).
+bool Platform_IsActiveObjectRegistered(unsigned long registration);
+
+// CoDisconnectObject (ole32, 0x7E15DC): no other process ever holds one of
+// this process's objects, so nothing is cut; answers 0 (S_OK), 0x80070057
+// (E_INVALIDARG) for null. The object is remembered for the tests.
+long Platform_CoDisconnectObject(void * object, unsigned long reserved);
+void const * Platform_LastDisconnectedObject();
+
+// OleInitialize (ole32, 0x7E15D4) and OleUninitialize (0x7E15D0): a count
+// of the initializations. Initialize answers 0 (S_OK) for the first, 1
+// (S_FALSE) for every later one; Uninitialize takes one back (nothing at
+// 0).
+long Platform_OleInitialize(void * reserved);
+void Platform_OleUninitialize();
+int Platform_OleInitializeCount();
+
+// PostMessageA (user32, 0x7E14AC) and PostQuitMessage (0x7E1444): the
+// message goes to the end of this thread's posted-message queue
+// (PostQuitMessage posts WM_QUIT, 0x12, its code as wParam, to no window).
+// PostMessage answers 1 (TRUE). Nothing takes messages off the queue but
+// the tests (the message pump, 0x5D4D50, is not converted).
+struct Platform_PostedMessage
+{
+	void * Window;
+	unsigned Id;
+	unsigned long WParam;
+	long LParam;
+};
+int Platform_PostMessage(void * window, unsigned message, unsigned long wParam, long lParam);
+void Platform_PostQuitMessage(int code);
+// The queue, oldest first (the tests read and clear it).
+std::vector<Platform_PostedMessage> & Platform_PostedMessages();
+
+// CloseWindow (user32, 0x7E13C4): minimizes `window` (it does not destroy
+// it). There are no windows on the host: a non-null window is remembered
+// for the tests and the answer is 1 (TRUE); null answers 0.
+int Platform_CloseWindow(void * window);
+void const * Platform_LastMinimizedWindow();

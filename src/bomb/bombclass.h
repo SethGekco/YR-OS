@@ -2,6 +2,7 @@
 
 #include "abstract/abstractclass.h"
 #include "audio/audiocontroller.h"
+#include "runtime/vectorclass.h"
 
 class HouseClass;
 class ObjectClass;
@@ -13,6 +14,14 @@ class TechnoClass;
 class BombClass : public AbstractClass
 {
 public:
+	// Nobody's bomb yet: no house, no target, not harmless, the ticking
+	// sound the rules' BombTickingSound, not to be played; it joins
+	// Array.
+	BombClass();
+
+	// The bomb leaves Array.
+	~BombClass() override;
+
 	// gamemd 0x4393E0 BombClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Bomb; }
 
@@ -85,4 +94,8 @@ public:
 	int TickSound = 0;                  // +0x50
 	int ShouldPlayTickingSound = 0;     // +0x54  BOOL
 	bool Harmless = false;              // +0x58  set once detonated or removed
+
+	// (?) Every bomb (the DynamicVectorClass at 0x89C668; YRpp declares
+	// none).
+	static DynamicVectorClass<BombClass *> & Array;
 };

@@ -286,6 +286,35 @@ public:
 	// redraw mode unless it is already 2, and one more redraw counted.
 	void RedrawSidebar(int mode);
 
+	// GScreenClass slot 15 (YRpp GScreenClass::Render; the GScreen layer
+	// is MapClass's part here): the screen drawn for this frame. The
+	// surface 0x887314 (DSurface::Temp) is DSurface::Composite while it
+	// runs and is put back after. The mouse's kept picture goes back onto
+	// the composite surface (WWMouseClass slot 16); RedrawBitfield is read
+	// and cleared. Unless the chrono screen effect is on, the tactical
+	// view draws its three passes (TacticalClass::Render with the
+	// composite surface, whether any redraw was asked, and the pass 0 to
+	// 2), the map object's slot 16 (TabClass::Draw, whether the redraw was
+	// full) between the second and the third. A pending cursor picture
+	// (SidebarCursorPending, outside Armageddon mode) goes back onto
+	// DSurface::Sidebar. Then the buttons (GadgetClass slot 11, not
+	// forced), the message list, the game's tool tip (ToolTipManager slot
+	// 3, not on the sidebar), the multiplayer debug text with
+	// Unsorted::EnableMPDebug, the cursor drawn on the composite surface
+	// (WWMouseClass slot 15) and the map object's slot 17 (vt_entry_44).
+	// The mouse is read unchecked.
+	void Render();
+
+	// GScreenClass slot 17 (+0x44; YRpp vt_entry_44), every layer's entry:
+	// a pending seam (452 bytes: the Direct3D scene's end and
+	// GScreenClass::UpdatePrimarySurface).
+	void vt_entry_44();
+
+	// (?) The byte at 0xB0B519: when set, Render puts the mouse's second
+	// kept picture back onto the sidebar surface and clears it. Nothing
+	// in the executable sets it. Named by behavior.
+	static bool SidebarCursorPending;
+
 	// (?) The shroud code's own copy of Unsorted::LevelHeight (0xAC13C8):
 	// the static initializer at 0x5617E0 computes it by the same formula
 	// (104). Named after that variable.
@@ -1106,6 +1135,41 @@ public:
 	// a cell without an overlay of the kind.
 	bool DamageWoodBridge(CellStruct const * cell);
 	bool DamageConcreteBridge(CellStruct const * cell);
+
+	// (?) A low bridge of the kind blown up from the middle of the bridge
+	// through `cell` (its section's middle cell): four sections toward
+	// the bridge's longer side (higher coordinates when both are as
+	// long), each, unless gone already, with an explosion over its three
+	// cells across (one of the rules' BridgeExplosions, after 1 to 5
+	// frames, within 25 leptons of the cell's centre), then hit
+	// (Damage...Bridge) until destroyed, three hits at most; the walk ends
+	// at the bridge's end. Then the zones are made afresh
+	// (Update_Pathfinding_1) and the view's field_D7C set.
+	void DemolishWoodBridgeX(CellStruct const * cell);
+	void DemolishWoodBridgeY(CellStruct const * cell);
+	void DemolishConcreteBridgeX(CellStruct const * cell);
+	void DemolishConcreteBridgeY(CellStruct const * cell);
+	// (?) The bridge of the kind whose overlay is at `cell`: which way it
+	// runs says which of the two above, from the middle cell of the
+	// section across (as DamageWoodBridge finds it). Nothing for a cell
+	// without an overlay of the kind.
+	void DemolishWoodBridge(CellStruct const * cell);
+	void DemolishConcreteBridge(CellStruct const * cell);
+	// YRpp's names: a bridge repair hut's bomb went off at `cell`. A low
+	// bridge of the kind within two cells is demolished (the first found
+	// by columns of X from the west, each from the north). Otherwise a
+	// high bridge at the cell or up to three cells away (a head or body
+	// cell; the eight directions from the north round): from its owner
+	// cell (or two cells before the end of a body) toward the north (the
+	// west for 0x800) while on the map to the tile cell that starts the
+	// bridge (the kind's tile set), which takes hits (DamageBridgeAt)
+	// until one counts, three at most; then back to the cell that ends the
+	// bridge, and the cell before it the same; the bridges beside are
+	// checked (CollapseBridgeNear, the concrete one's for both kinds) and
+	// the view's field_D7C set. In any case once a high bridge is found
+	// the zones are made afresh (Update_Pathfinding_1).
+	void DestroyWoodBridgeAt(CellStruct const & cell);
+	void DestroyConcreteBridgeAt(CellStruct const & cell);
 
 	// (?) The high bridges (the tile kind; map/maphighbridges.cpp has the
 	// tile and overlay-frame numbering). All named by behavior; "Wood" is

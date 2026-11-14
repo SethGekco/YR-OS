@@ -334,7 +334,7 @@ int main()
 		FakeAnim anim;
 		anim.InLimbo = false;
 		Check("an anim marks like an object", anim.AnimClass::Mark(MarkType::Down) && anim.IsOnMap && !anim.AnimClass::Mark(MarkType::Down));
-		FakeBullet bullet;
+		TypedFakeBullet bullet;
 		bullet.InLimbo = false;
 		Check("so does a bullet", bullet.BulletClass::Mark(MarkType::Down) && bullet.IsOnMap && bullet.BulletClass::Mark(MarkType::Up)
 			&& !bullet.IsOnMap);

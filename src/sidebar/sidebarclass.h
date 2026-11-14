@@ -78,6 +78,23 @@ struct StripClass
 	// whether a cameo had the factory. Named by behavior.
 	bool AbandonFactory(FactoryClass * factory);
 
+	// (?) The tip of the cameo `slot` places past the first one shown (two
+	// cameos a row from TopRowIndex). Null while the game is not running
+	// (Game::IsActive), for a slot past the listed cameos and, a quirk of
+	// the original, whenever the strip lists 75 cameos or more. A
+	// superweapon cameo (kind Special) answers its type's UIName. A techno
+	// cameo answers TXT_MONEY_FORMAT_2 filled with the type's UIName and
+	// its cost for the player (slot 33), or TXT_MONEY_FORMAT_1 with the
+	// cost alone when HideName is set, in SidebarClass::TooltipBuffer,
+	// every space of it turned into a line break; null when the kind has
+	// no type array. Named by behavior.
+	WideChar const * GetTip(int slot);
+
+	// (YRpp: CCToolTip::HideName, 0x884B8C) Whether cameo tips leave the
+	// name out. Nothing in the executable sets it. Declared here until the
+	// tool tip code (src/ui) declares it (MERGE).
+	static bool HideName;
+
 	StageClass Progress;             // +0x00
 	bool AllowedToDraw = false;      // +0x1C  prevents redrawing while the list is laid out
 	Point2D Location{};              // +0x20
@@ -220,6 +237,26 @@ public:
 	// that changed it. A pending seam (783 bytes; it needs 0x5BF450).
 	bool Activate(int control);
 
+	// The map's tip for gadget `id` as SidebarClass has it (slot 33, +0x84;
+	// YRpp DisplayClass::GetToolTip; the entry TabClass, ScrollClass and
+	// MouseClass reach through 0x6D1800). The power layer's answer
+	// (PowerClass::GetToolTip) when it has one. Otherwise: 200 and 201 the
+	// scroll buttons' "Tip:ScrollUp" / "Tip:ScrollDown", 203 to 206 the tab
+	// buttons' "Tip:Tab1" to "Tip:Tab4", each followed by a line with
+	// "Tip:Disabled" in brackets (in DisabledTipBuffer) when its button is
+	// disabled; from 1000 on the cameo slots the strip of the showing tab
+	// shows (VisibleCameoSlots(), inlined): StripClass::GetTip with
+	// `id` - 1000. Null for anything else. The ids are compared as signed.
+	WideChar const * GetToolTip(unsigned id);
+
+	// (YRpp: TooltipBuffer) The cameo tip StripClass::GetTip formats, 0x42
+	// characters.
+	static WideChar TooltipBuffer[0x42]; // 0xB07BC4
+
+	// (?) The disabled button's tip GetToolTip formats (0x100 characters
+	// up to the next variable). Named by behavior.
+	static WideChar DisabledTipBuffer[0x100]; // 0xB079B0
+
 	// The four tab buttons (YRpp: TabButtons).
 	static ShapeButtonClass TabButtons[4]; // 0xB07C48
 
@@ -275,6 +312,13 @@ public:
 	// 0). The trigger actions that start, stop or change the mission
 	// timer call it. Named by behavior.
 	void PingMissionTimer();
+
+	// Slot 16 (+0x40) of the map object's vtable (YRpp: GScreenClass::
+	// Draw, TabClass's override): draws the tab layer and, below it, the
+	// sidebar and radar layers; `full` when the whole screen is redrawn.
+	// A pending seam (GScreenClass::Render calls it between the first two
+	// tactical passes and the last).
+	void Draw(bool full);
 
 	// Slot 54 (+0xD8) of the map object's vtable (YRpp: SidebarClass::
 	// Activate, TabClass's override): SidebarClass's Activate (0x6A7D70),
@@ -335,6 +379,13 @@ public:
 	// given back when the game's window (Game::hWnd) has it. Named after
 	// DisplayClass's.
 	void CancelBand();
+
+	// Slot 26 (+0x68; YRpp MapClass::DraggingInProgress) as ScrollClass
+	// and MouseClass have it (DisplayClass's entry 0x4AEBE0 answers
+	// false): true while the byte at +0x555A is set, while user input is
+	// locked (Unsorted::UserInputLocked), or while the tactical view's
+	// field_D8 is neither 0 nor NaN (the x87 compare's equal flag).
+	bool DraggingInProgress() const;
 
 	unsigned unknown_int_5548 = 0;    // +0x5548
 	unsigned char unknown_byte_554C = 0; // +0x554C

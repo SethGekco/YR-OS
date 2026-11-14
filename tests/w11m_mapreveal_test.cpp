@@ -289,15 +289,15 @@ struct Overlays
 		ore.NumFrames = 12;
 		ore.Value = 25;
 		oreItems[0] = &ore;
-		SavedOre = TiberiumClass::ArrayItems;
-		SavedOreCount = TiberiumClass::ArrayCount;
-		TiberiumClass::ArrayItems = oreItems;
-		TiberiumClass::ArrayCount = 1;
+		SavedOre = TiberiumClass::Array.Items;
+		SavedOreCount = TiberiumClass::Array.Count;
+		TiberiumClass::Array.Items = oreItems;
+		TiberiumClass::Array.Count = 1;
 	}
 	~Overlays()
 	{
-		TiberiumClass::ArrayItems = SavedOre;
-		TiberiumClass::ArrayCount = SavedOreCount;
+		TiberiumClass::Array.Items = SavedOre;
+		TiberiumClass::Array.Count = SavedOreCount;
 	}
 	OverlayTypeClass types[5];
 	OverlayTypeClass * items[5];

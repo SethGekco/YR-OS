@@ -6,8 +6,8 @@
 class Surface;
 
 // A searchlight circle drawn on the map (YRpp SpotlightClass.h), 0x18
-// bytes. Converted from gamemd 0x5FF250 / 0x5FF2D0 / 0x5FF320; Draw and
-// DrawAll are later conversions.
+// bytes. Converted from gamemd 0x5FF250 / 0x5FF2D0 / 0x5FF320; Draw
+// (0x5FF850) in wave 14a; DrawAll is a later conversion.
 class SpotlightClass
 {
 public:
@@ -21,6 +21,28 @@ public:
 	// Widens the movement radius by 8; at 80 the spotlight deletes itself
 	// (it must have been made with `new`, and is gone when this returns).
 	void Update();
+
+	// Lightens the frame on DSurface::Temp under the spotlight's circle.
+	// Nothing is drawn when none of the flags 2, 4, 8 is set and
+	// FPSCounter::CurrentFrameRate is below Detail::GetMinFrameRate(),
+	// when TacticalClass::CoordsToClient finds the spot off the view, or
+	// when the scenario has fog of war and MapClass::IsLocationFogged is
+	// true there. The circle is the picture SurfaceCache[i] (i from
+	// RadiusScale[MovementRadius]: below 64 it is scaled by Size / 64,
+	// toward zero), 255 x 127 pixels of strengths with its corner 128 left
+	// and 64 above the spot, clipped to DSurface::ViewBounds by
+	// Drawing::ClipAndLock. Without flags and with PixelLayout 0..3 one of
+	// the SpotlightBlend blitters lightens (the table one when DrawBuffer
+	// is there). Otherwise each pixel under a strength `a` above 0 is
+	// split by the Drawing shifts into three bytes and packed back: flag 1
+	// darkens all three to c * (256 - a) >> 8; else with any of 2, 4, 8
+	// each channel whose flag is clear (2 red, 4 green, 8 blue) becomes
+	// c * (256 + a) >> 8 held to 255 and the others stay; else all three
+	// do. Both surfaces are unlocked after (slot 24). Deliberate guard:
+	// without DSurface::Temp, with a picture index outside the 74 or a
+	// picture that is not made, nothing is drawn (the original calls
+	// through a null or a stray pointer).
+	void Draw();
 
 	// (?) Update for every spotlight, the last first (the count is read
 	// once; a spotlight that goes leaves the ones before it in place).
@@ -43,9 +65,18 @@ public:
 	static Surface * SurfaceCache[74]; // 0xAC1698
 	// (?) Whether 0x5FF420 has made SurfaceCache. Named by behavior.
 	static bool CacheBuilt;            // 0xAC1834
-	// (?) A work buffer of Draw (0x5FF850, not converted). Named by
-	// behavior.
+	// (?) The lookup table of Draw's table blitters (SpotlightBlend:
+	// four bytes per 16-bit pixel value); without it Draw uses the
+	// bit-field blitters. Named by behavior.
 	static void * DrawBuffer;          // 0xAC1838
+	// (?) The screen's pixel layout as 0x5FF420 (not converted) reads it
+	// (0 555, 1 556, 2 565, 3 655); -1 in the executable's data, which
+	// leaves Draw on its plain loops. Named by behavior.
+	static int PixelLayout;            // 0x833588
+	// (?) The picture of each movement radius 0..79 (the executable's
+	// data: 5 to 60 in fives, 61, 62, 63, 63, 63, then 62 down to 0).
+	// Named by behavior.
+	static signed char RadiusScale[80]; // 0x83358C
 
 	CoordStruct Coords;       // +0x00
 	int MovementRadius = 0;   // +0x0C

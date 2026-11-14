@@ -761,8 +761,8 @@ void Test_Ore()
 	static TiberiumClass ore;
 	ore.NumFrames = 1;
 	TiberiumClass * ores[1] = {&ore};
-	TiberiumClass ** const savedOres = TiberiumClass::ArrayItems;
-	TiberiumClass::ArrayItems = ores;
+	TiberiumClass ** const savedOres = TiberiumClass::Array.Items;
+	TiberiumClass::Array.Items = ores;
 	building.Tiberium.AddAmount(2.5f, 0);
 	houses.House[0].OwnedTiberium.AddAmount(4.0f, 0);
 
@@ -778,7 +778,7 @@ void Test_Ore()
 	Check("ore: two units spilled", SameRandom(after, Random()));
 	Check("ore: half a unit left", building.Tiberium.GetAmount(0) == 0.5f);
 	Check("ore: the owner's storage loses them too", houses.House[0].OwnedTiberium.GetAmount(0) == 2.0f);
-	TiberiumClass::ArrayItems = savedOres;
+	TiberiumClass::Array.Items = savedOres;
 	Leave(building);
 }
 

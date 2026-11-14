@@ -172,6 +172,9 @@ void TestRotation(Things & t)
 	t.Type.TurretSpins = false;
 
 	// An idle turret: back toward the destination, else the body.
+	// [General] GuardAreaTargetingDelay 0 (the constructor's is 36): idle
+	// 5 frames after the shot.
+	world->Rules.GuardAreaTargetingDelay = 0;
 	Arm(t);
 	t.Unit.Target = nullptr;
 	t.Unit.Destination = &t.Target;

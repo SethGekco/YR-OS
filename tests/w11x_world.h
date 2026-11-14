@@ -125,12 +125,8 @@ struct Witness : FakeTechno
 	}
 };
 
-// What the recording seams answer.
-struct Answers
-{
-	bool TeamArrives = true;         // 0x65D8E0, 0x65EC30
-};
-inline Answers answers;
+// (The reinforcements, 0x65D8E0 and 0x65EC30, were recording seams with
+// answers here; converted in wave 14a: tests/w14a_teamprobe.h.)
 
 // A mouse whose show / hide / release / capture are recorded under the
 // addresses 0x7B9750 (ShowCursor), 0x7B9610 (HideCursor), 0x7B9930
@@ -159,7 +155,13 @@ struct Seams
 
 	Seams()
 	{
-		On(0x4F4480, [](MapClass * self) { Note(0x4F4480u, self); });
+		// The screen drawn (GScreenClass::Render, 0x4F4480, converted in
+		// wave 14a): its last step, the map object's slot 17 (0x4F45B0), is
+		// noted; the tactical passes and the tab layer drawn before it are
+		// silent.
+		On(0x6D3D10, [](TacticalClass *, Surface *, bool, int) {});
+		On(0x6D0A20, [](TabClass *, bool) {});
+		On(0x4F45B0, [](MapClass * self) { Note(0x4F45B0u, self); });
 		// The radar's pictures, made anew by RadarClass::sub_655990
 		// (converted, wave 12a) for ResizePlayerView.
 		// (RadarClass::sub_654650, 0x654650, is converted since wave 13b;
@@ -192,15 +194,6 @@ struct Seams
 		// (TacticalClass::JumpToPlayerBase's call while a building is being
 		// placed, DisplayClass::SetCursorPos 0x4A91B0, is converted since
 		// wave 12b and called directly; no test places a building there.)
-		// teams
-		On(0x65D8E0, [](TeamTypeClass * type, int waypoint) {
-			Note(0x65D8E0u, type, waypoint);
-			return answers.TeamArrives;
-		});
-		On(0x65EC30, [](TeamTypeClass * type, int waypoint) {
-			Note(0x65EC30u, type, waypoint);
-			return answers.TeamArrives;
-		});
 		// movies (OwnerDraw::LoadFrame, 0x72DDB0, is converted since wave
 		// 13b; a test that plays a movie sets OwnerDraw::FrameLoaded so the
 		// loader leaves the frame alone)

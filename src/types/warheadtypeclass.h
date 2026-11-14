@@ -10,12 +10,25 @@ class VoxelAnimTypeClass;
 // A warhead's rules ([Warheads] in rulesmd.ini): an AbstractTypeClass (0x98
 // bytes) followed by the warhead keys, 0x1D0 bytes in all. Only the fields
 // the converted methods read are declared; names from YRpp's
-// WarheadTypeClass.h. The INI constructor (0x75CEC0) waits for the
-// lower-range helper 0x410230 it calls; FindOrAllocate (0x75E3B0) waits for
-// the constructor. Converted: WhatAmI (0x75E500).
+// WarheadTypeClass.h. Converted: the INI constructor (0x75CEC0), WhatAmI
+// (0x75E500). The member initializers are the default constructor's (the
+// tests'), not the INI constructor's: that one stores its own values (all
+// Verses 1.0, AffectsAllies, the delay-kill timer, the locomotor id).
 class WarheadTypeClass : public AbstractTypeClass
 {
 public:
+	WarheadTypeClass() = default;
+
+	// The INI constructor: AbstractTypeClass's part named `id`, every key
+	// at its default, then the type joins Array and the invalid-type
+	// notification list.
+	explicit WarheadTypeClass(char const * id);
+
+	// The type named `name` (case ignored), made when there is none; null
+	// for "<none>" or "none" (either case) and a failed allocation. YRpp's
+	// FindOrAllocate.
+	static WarheadTypeClass * FindOrAllocate(char const * name);
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x75E4F0 WarheadTypeClass::Size() const
 	int Size() const override { return 0x1D0; }
@@ -24,10 +37,10 @@ public:
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
 
-	// Items and Count of the DynamicVectorClass<WarheadTypeClass*>
-	// WarheadTypeClass::Array at 0x8874C0 (MERGE when the vector exists).
-	static WarheadTypeClass ** ArrayItems;  // 0x8874C4
-	static int ArrayCount;                  // 0x8874D0
+	// Every warhead type (YRpp: WarheadTypeClass::Array), the
+	// DynamicVectorClass<WarheadTypeClass*> at 0x8874C0 (Items +0x4, Count
+	// +0x10).
+	static DynamicVectorClass<WarheadTypeClass *> Array; // 0x8874C0
 
 	// The destructor (slot 8, the deleting variant): the expired pointer
 	// is announced (AbstractClass::AnnounceExpiredPointer, `removed`), the
@@ -89,9 +102,14 @@ public:
 	bool Airstrike = false;    // +0x16C  the weapon calls an air strike
 	bool Psychedelic = false;  // +0x16D  the weapon drives its target berserk
 	bool BombDisarm = false;   // +0x16E  the weapon removes an attached bomb
+	int Paralyzes = 0;         // +0x170  YRpp's name
+	bool Culling = false;      // +0x174  YRpp's name
+	bool MakesDisguise = false; // +0x175 YRpp's name
+	bool NukeMaker = false;    // +0x176  YRpp's name
 	bool Radiation = false;    // +0x177  YRpp's name: ImmuneToRadiation types take none of it
 	bool PsychicDamage = false; // +0x178 YRpp's name: ImmuneToPsionicWeapons types take none of it
 	bool AffectsAllies = false; // +0x179 YRpp's name: without it an ally's weapon does nothing
+	bool Bullets = false;      // +0x17A  YRpp's name
 	bool Veinhole = false;     // +0x17B
 	int ShakeXlo = 0;          // +0x17C  the screen shake's range, in pixels
 	int ShakeXhi = 0;          // +0x180

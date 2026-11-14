@@ -21,25 +21,14 @@
 #include "core/basicstructures.h"
 #include "runtime/structures.h"
 
-class MapClass;
-class TeamTypeClass;
-
 namespace Seam {
-
-// --- the map object --------------------------------------------------------
-
-// 0x4F4480 GScreenClass::Render(): the screen is drawn now. Called by
-// ZoomIn and ZoomOut.
-void GScreenClass_Render(MapClass * self);
 
 // --- teams -------------------------------------------------------------------
 
-// 0x65D8E0 and 0x65EC30, __fastcalls with the team type in ECX and a
-// waypoint in EDX (-1: the type's own): the team arrives as
-// reinforcements, or (0x65EC30) chronoshifts in; whether it did. Called by
-// SpawnTeam, SpawnTeamAtWP and ChronoInTeam.
-bool sub_65D8E0(TeamTypeClass * type, int waypoint);
-bool sub_65EC30(TeamTypeClass * type, int waypoint);
+// (0x65D8E0, the reinforcements of SpawnTeam and SpawnTeamAtWP, and
+// 0x65EC30, those of ChronoInTeam, were seams here; converted in wave 14a
+// as Reinforcements::Send and Reinforcements::ChronoIn,
+// team/reinforcements.h.)
 
 // --- movies --------------------------------------------------------------------
 

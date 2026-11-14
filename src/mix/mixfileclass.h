@@ -57,9 +57,9 @@ public:
 	static MixFileClass * Neutral;   // 0x884E5C
 
 	// (?) The public key the archives' Blowfish keys are deciphered with
-	// (0x886980). Its static initializer (0x40D9C0) clears it, as the
-	// definition here does; MERGE: where the game fills it in is not
-	// converted.
+	// (0x886980). Its static initializer (0x40D9C0) is the PKey
+	// constructor (both numbers 0); WinMain fills it from the key text
+	// built into the game (Game::InitEncryptionKeys, game/game.h).
 	static PKey ArchiveKey; // 0x886980
 
 	// (?) Closes NEUTRAL.MIX, then NTRLMD.MIX (each deleted through its

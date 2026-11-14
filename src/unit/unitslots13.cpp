@@ -1,6 +1,10 @@
 #include "unit/unitclass.h"
 
 #include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "game/globals.h"
+#include "spawn/slavemanagerclass.h"
+#include "scenario/scenarioclass.h"
 #include "capture/capturemanagerclass.h"
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
@@ -25,13 +29,6 @@ unsigned ThreatsOf(WeaponStruct const * weapon)
 {
 	return weapon->WeaponType != nullptr ? weapon->WeaponType->AllowedThreats() : 0u;
 }
-
-// The radio messages YRpp names that the enum does not list.
-constexpr RadioCommand AttachToTransport = static_cast<RadioCommand>(5);     // YRpp unknown_5
-constexpr RadioCommand RequestLoading = static_cast<RadioCommand>(14);
-constexpr RadioCommand RequestMoveTo = static_cast<RadioCommand>(18);
-constexpr RadioCommand RequestCompleteEnter = static_cast<RadioCommand>(21);
-constexpr RadioCommand QueryCanTote = static_cast<RadioCommand>(36);
 
 // Whether `passenger` would fit into a transport of `type` that carries
 // `load` already: its Size added to the load (x87, chopped) no more than
@@ -72,7 +69,7 @@ RadioCommand UnitClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 		}
 		return RadioCommand::AnswerPositive;
 
-	case RequestLoading: {
+	case RadioCommand::RequestLoading: {
 		// A vehicle on the move (or with somewhere to go) under Move takes
 		// no one. The executable raises a COM error (E_POINTER) for a
 		// missing locomotor; here such a vehicle is not moving.
@@ -103,11 +100,11 @@ RadioCommand UnitClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 			}
 			if (mine != theirs) {
 				SetDestination(from, true); // slot 288
-				return RequestLoading;
+				return RadioCommand::AnswerLoading;
 			}
 			if (Destination == nullptr && cell->Land == LandType::Water) { // +0xEC
 				SetDestination(from, true);
-				return RequestLoading;
+				return RadioCommand::AnswerLoading;
 			}
 		}
 		// Room for it: the vehicle's own answer is dropped; standing still,
@@ -120,7 +117,7 @@ RadioCommand UnitClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 			if (still && !unknown_bool_6AF && !IsTether // +0x6AF; +0x418
 				&& SendCommand(RadioCommand::QueryMoving, from) == RadioCommand::AnswerPositive) {
 				data = this;
-				if (SendCommandWithData(RequestMoveTo, data, from) != RadioCommand::AnswerPositive) { // slot 159
+				if (SendCommandWithData(RadioCommand::RequestMoveTo, data, from) != RadioCommand::AnswerPositive) { // slot 159
 					SendCommand(RadioCommand::NotifyUnlink, from);
 				}
 			}
@@ -153,13 +150,13 @@ RadioCommand UnitClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 		return Fits(Type, Passengers.GetTotalSize(), from) ? RadioCommand::AnswerPositive : RadioCommand::AnswerNegative;
 	}
 
-	case RequestCompleteEnter:
+	case RadioCommand::RequestCompleteEnter:
 		// The passenger is in: a full transport closes its door. Answers
 		// YRpp's unknown_5 ("attach to transport"); FootClass is not asked.
 		if (Passengers.GetTotalSize() == Type->Passengers) { // +0x114, 0x473460; +0x5E0
 			UnloadTimer.StartTimer10(Type->DeployTime); // +0x350; +0x3C8; 0x4A5240
 		}
-		return AttachToTransport;
+		return RadioCommand::unknown_5;
 
 	case RadioCommand::RequestDockRefinery:
 		FootClass::ReceiveCommand(from, command, data);
@@ -180,7 +177,7 @@ RadioCommand UnitClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 			TechnoClass * const link = static_cast<RadioClass const *>(this)->GetNthLink(0); // 0x65AD30
 			if (IsTether && link != nullptr && link->WhatAmI() == AbstractType::Building // +0x418; slot 11
 				&& GetCurrentMission() == Mission::Enter) {
-				SendCommand(RequestCompleteEnter, link);
+				SendCommand(RadioCommand::RequestCompleteEnter, link);
 			}
 		}
 		return RadioCommand::AnswerPositive;
@@ -199,7 +196,7 @@ RadioCommand UnitClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 		}
 		break;
 
-	case QueryCanTote: {
+	case RadioCommand::QueryCanTote: {
 		// May a carryall pick it up?
 		if (IsInAir()) { // slot 117
 			return RadioCommand::AnswerInvalid;
@@ -251,6 +248,87 @@ bool UnitClass::IsDisguisedAs(HouseClass * house) const
 int UnitClass::Mission_Attack()
 {
 	return FootClass::Mission_Attack(); // jmp 0x4D4DC0
+}
+
+// gamemd 0x740810 UnitClass::Mission_Guard()
+int UnitClass::Mission_Guard()
+{
+	// Rate (minutes) times 900, chopped (0x5B3A00; +0x10; 0x7E27F8;
+	// 0x7C5F00), plus 0 to 2 from the scenario's generator (0x65C7E0).
+	auto const rateAndChance = [this]() {
+		int const delay = FPU::Ftol(FPU::Chop_Multiply(GetMissionControl()->Rate, 900.0));
+		return ScenarioClass::Instance->Random.RandomRanged(0, 2) + delay;
+	};
+
+	// A slave miner sends its slaves out again once the kick delay has
+	// passed since the mission began.
+	if (SlaveManager != nullptr // +0x2D8
+		&& RulesClass::Instance->SlaveMinerKickFrameDelay + CurrentMissionStartTime < Unsorted::CurrentFrame // +0x1790; +0xC0
+		&& SlaveManager->ShouldWakeUpNow()) { // 0x6B1020
+		SlaveManager->StartScanning(); // 0x6B0CC0
+		return rateAndChance();
+	}
+
+	if (Type->Harvester || Type->Weeder) { // +0x6C4; +0xE0E, +0xE0F
+		if (!Owner->IsControlledByHuman()) { // +0x21C; 0x50B730
+			// A computer house's harvester goes harvesting when its house
+			// owns a building it docks at, but an ore harvester not while
+			// its house is short of ore (then the next checks).
+			for (int i = 0; i < Type->Dock.Count; ++i) { // +0x3E8 (Items +0x3EC, Count +0x3F8), re-read each step
+				if (Owner->OwnedBuildingTypes.GetItemCount(Type->Dock.Items[i]->ArrayIndex) > 0) { // +0x5500; +0xDF8; 0x49FAE0
+					if (!Type->Harvester || !Owner->IsTiberiumShort) { // +0x242
+						QueueMission(Mission::Harvest, false); // slot 122
+						return 1;
+					}
+					break;
+				}
+			}
+		} else if (Type->Teleporter) { // +0xCD4
+			// A human player's chrono miner beside a refinery of its own
+			// house (north first, clockwise) goes harvesting.
+			CellClass * const cell = GetCell(); // slot 111
+			for (int i = 0; i < 8; ++i) {
+				ObjectClass * const object = cell->GetNeighbourCell(static_cast<FacingType>(i))->GetBuilding(); // 0x481810; 0x47C520
+				BuildingClass * const building = static_cast<BuildingClass *>(object);
+				if (building != nullptr && building->Type->Refinery && building->Owner == Owner) { // +0x520, +0x16BB; +0x21C
+					QueueMission(Mission::Harvest, false); // slot 122
+					return 1;
+				}
+			}
+			// So does a full one whose locomotor is moving. Deliberate
+			// change: a null locomotor counts as not moving (the original
+			// raises E_POINTER).
+			if (GetStoragePercentage() == 1.0 // slot 173; fcompl 0x7E1718
+				&& Locomotor != nullptr && Locomotor->Is_Moving()) { // +0x674, ILocomotion slot 4
+				QueueMission(Mission::Harvest, false);
+				return 1;
+			}
+		}
+	}
+
+	// A vehicle that deploys into a construction yard ([General]
+	// BuildConst), of a computer house that builds its base by itself,
+	// unloads (deploys).
+	BuildingTypeClass * const deploysInto = Type->DeploysInto; // +0x404
+	if (deploysInto != nullptr) {
+		DynamicVectorClass<BuildingTypeClass *> const & yards = RulesClass::Instance->BuildConst; // +0x8AC
+		for (int i = 0; i < yards.Count; ++i) {
+			if (yards.Items[i] == deploysInto) {
+				if (Owner->AutoBaseBuilding && !Owner->IsControlledByHuman()) { // +0x1F3; 0x50B730
+					QueueMission(Mission::Unload, false); // slot 122
+					return rateAndChance();
+				}
+				break;
+			}
+		}
+	}
+
+	// A weeder told to harvest (TeamClass::LiberateMember sets the flag).
+	if (Type->Weeder && unknown_bool_6B8) { // +0x6B8
+		unknown_bool_6B8 = false;
+		QueueMission(Mission::Harvest, false);
+	}
+	return FootClass::Mission_Guard(); // 0x4D5070
 }
 
 // gamemd 0x740A90 UnitClass::Mission_Move()

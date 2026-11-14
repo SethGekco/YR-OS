@@ -730,6 +730,12 @@ void TestAITriggers()
 	TeamClass ** const oldTeams = TeamClass::ArrayItems;
 	int const oldTeamCount = TeamClass::ArrayCount;
 	TeamClass::ArrayCount = 0;
+	// The rules' UseMinDefenseRule is the constructor's true: one
+	// MinimumAIDefensiveTeams entry of 0 per difficulty, which no house
+	// is below.
+	while (RulesClass::Instance->MinimumAIDefensiveTeams.Count < 3) {
+		RulesClass::Instance->MinimumAIDefensiveTeams.AddItem(0);
+	}
 	Check("met: always", met.ConditionMet(&owner, &enemy, false));
 	met.Team1 = nullptr;
 	Check("met: no first team", !met.ConditionMet(&owner, &enemy, false));

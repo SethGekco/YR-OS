@@ -25,6 +25,7 @@
 
 #include <cstdio>
 #include <memory>
+#include "w12a_typerules.h"
 
 namespace {
 
@@ -327,10 +328,10 @@ void TestRegisterLoss()
 	static TiberiumClass * ores[4] = {&ore0, &ore0, &ore2, &ore2};
 	ore0.Value = 25;
 	ore2.Value = 40;
-	TiberiumClass ** const savedOres = TiberiumClass::ArrayItems;
-	int const savedOreCount = TiberiumClass::ArrayCount;
-	TiberiumClass::ArrayItems = ores;
-	TiberiumClass::ArrayCount = 4;
+	TiberiumClass ** const savedOres = TiberiumClass::Array.Items;
+	int const savedOreCount = TiberiumClass::Array.Count;
+	TiberiumClass::Array.Items = ores;
+	TiberiumClass::Array.Count = 4;
 	types.Country.IncomeMult = 1.5f;
 	house->Balance = 10;
 	house->PointTotal = 100;
@@ -342,8 +343,8 @@ void TestRegisterLoss()
 	Check("loss: the house's ore is not reduced", house->OwnedTiberium.GetAmount(0) == before.GetAmount(0)
 		&& house->OwnedTiberium.GetAmount(2) == before.GetAmount(2));
 	types.Country.IncomeMult = 1.0f;
-	TiberiumClass::ArrayItems = savedOres;
-	TiberiumClass::ArrayCount = savedOreCount;
+	TiberiumClass::Array.Items = savedOres;
+	TiberiumClass::Array.Count = savedOreCount;
 
 	// Another kind: only the gatherer counts and the sidebar.
 	FakeTechno other(AbstractType::Bullet);
@@ -614,6 +615,7 @@ void TestControl()
 
 int main()
 {
+	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	static Types theTypes;
 	typesPointer = &theTypes;
 	types.Unit.BuildLimit = 0x7FFFFFFF;
