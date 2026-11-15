@@ -2,8 +2,9 @@
 // drawing, on the wave 10a world. Expected values from a Python model of
 // the chopped double arithmetic (scratch model w15g_power.py: BarScale
 // 400 / (power + drain + 400) of the rows, SplitBar's shares) and by hand
-// for the steps. The radar's drawing (0x653100) is still a pending seam:
-// its handler records the calls. The radar's update (0x653850) is real
+// for the steps. The radar's drawing (0x653100, converted in wave 18b)
+// runs on the quiet radar of tests/w18u_radarspy.h, which records the
+// calls. The radar's update (0x653850) is real
 // since wave 18g and counted by its effect on VoxClass::DisableCount.
 // VERIFIES 0x63F850
 // VERIFIES 0x63F960
@@ -12,6 +13,7 @@
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 #include "w12u_shapespy.h"
+#include "w18u_radarspy.h"
 
 #include "audio/voxclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -218,7 +220,7 @@ void TestDraw()
 	DSurface::SidebarBounds = RectangleStruct{0, 10, 168, 400};
 	SidebarClass::StripHeight = 30; // 11 rows
 	std::vector<int> radar;
-	Pending::Handler draw(0x653100, [&](RadarClass *, bool full) { radar.push_back(full ? 1 : 0); });
+	W18uRadar::Spy radarSpy([&](bool full) { radar.push_back(full ? 1 : 0); });
 
 	// 11 rows: 5 empty (frame 0), the excess 1 (frame 1), the surplus 3
 	// (frame 2), the drain 2 (frame 3), three pixels apart from y 10 + 0x45

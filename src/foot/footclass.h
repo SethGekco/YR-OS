@@ -812,6 +812,33 @@ public:
 	// to 2. (Unit, infantry and aircraft use this body.)
 	int Mission_Rescue() override;
 
+	// Slot 151 (+0x25C), MissionClass::Mission_Patrol (also InfantryClass's
+	// entry; UnitClass's is 0x740B10). unknown_bool_430 is set first. The
+	// reach is the guard range (slot 199 with 2) in cells plus 6; a threat
+	// (slot 241 with 2, an object) counts when the foot is close enough
+	// to fire at it (slot 234) or a path to its cell is shorter than the
+	// reach (AStarClass::AttemptPath, from the patrol point: unknown_5DC,
+	// a cell). Step 0, a threat near the foot's own place: the patrol
+	// point is the foot's cell (GetCellAgain), or for a foot off a bridge
+	// on a bridge-head cell the nearest cell around it (NearByLocation: no
+	// cell answers 60); the archive target becomes the last queued entry
+	// of unknown_abstract_array_588, else the destination, else the patrol
+	// point; the destination is cleared, the threat targeted and step 1
+	// begins. No threat: a foot still on its way waits, else it idles
+	// (slot 289) in step 3. Step 1: an engineer drops an allied
+	// building that is above ConditionRed; a target within reach is
+	// approached (slot 335), and a foot left without one goes back to
+	// the archive target (step 0, 45 answered). With no target a new
+	// threat near the patrol point is taken on (1 answered); otherwise,
+	// in step 2, the target is dropped and the foot heads for the patrol
+	// point or the archive target, whichever its path reaches sooner (1;
+	// with no archive target it idles in step 3). Step 2: a threat near
+	// the patrol point is taken on (step 1); with none, once arrived, the
+	// foot returns to the archive target (step 0) or idles (step 3). Step
+	// 3: a new destination restarts at step 0 (1). Otherwise Rate x 900
+	// plus 0 to 2.
+	int Mission_Patrol() override;
+
 	// Slot 99 (+0x18C), the body AircraftClass's vtable names (UnitClass
 	// and InfantryClass call it from their own). For `how` 2 (come into a
 	// cell): the flags at +0x6B0 and +0x6B2 drop; a type with SensorsSight
@@ -1220,7 +1247,7 @@ public:
 	bool AttackMoveTargetHeld = false;      // +0x5D1  YRpp: HaveAttackMoveTarget (renamed for the slot of that name): fighting on the way
 	TeamClass * Team = nullptr;             // +0x5D4
 	FootClass * NextTeamMember = nullptr;   // +0x5D8  the team's members are a list threaded through them
-	void * unknown_5DC = nullptr;           // +0x5DC  YRpp's name (a DWORD there); a pointer: Load hands it to the swizzle manager
+	void * unknown_5DC = nullptr;           // +0x5DC  YRpp's name (a DWORD there); a pointer: Load hands it to the swizzle manager; Mission_Patrol's patrol point (a CellClass)
 	int PathDirections[24] = {-1};          // +0x5E0  the directions to move in next; the constructor writes only the first (-1: none)
 	CDTimerClass PathDelayTimer;            // +0x640
 	int PathWaitTimes = 10;                 // +0x64C

@@ -263,7 +263,6 @@ void RadarClass::UpdateMovie()
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
-#include "pending/seams_interface.h"
 #include "radar/radareventclass.h"
 #include "runtime/fpu.h"
 #include "tactical/tacticalclass.h"
@@ -333,7 +332,7 @@ void RadarClass::DrawPicture()
 		|| !RadarEventClass::IsEmpty()            // 0x660530
 		|| unknown_points_125C.Count > 0          // +0x126C
 		|| unknown_cells_1224.Count > 0           // +0x1234
-		|| Seam::BeaconManagerClass_IsRadarBeaconShown(&BeaconManagerClass::Instance)) { // 0x89C3B0, 0x431800
+		|| BeaconManagerClass::Instance.IsRadarBeaconShown()) { // 0x89C3B0, 0x431800
 		if (full) {
 			unknown_bool_14D9 = false;
 		}
@@ -394,7 +393,7 @@ void RadarClass::DrawPicture()
 		if (surface != nullptr) {
 			surface->GetRect(&whole); // slot 30
 		}
-		Seam::BeaconManagerClass_DrawRadar(&BeaconManagerClass::Instance, surface, whole); // 0x431700
+		BeaconManagerClass::Instance.DrawRadar(surface, whole); // 0x431700
 
 		if (full) {
 			Surface * const sidebar = DSurface::Sidebar; // 0x887300
@@ -435,4 +434,154 @@ void RadarClass::DrawPicture()
 	if (!full) {
 		unknown_rect_120C = saved;
 	}
+}
+
+#include "platform/window.h"
+#include "platform/windowops.h"
+#include "runtime/color.h"
+#include "session/sessionclass.h"
+#include "ui/gdlgsupp.h"
+
+namespace {
+
+// The diplomacy dialog's controls by row (0 to 7): the house's name, its
+// kills, the alliance check box and the second check box (-1: none in
+// row 0).
+int const DiplomacyNameIds[8] = {0x411, 0x412, 0x413, 0x414, 0x415, 0x416, 0x417, 0x418}; // 0x8391FC
+int const DiplomacyKillIds[8] = {0x419, 0x41A, 0x41B, 0x41C, 0x41D, 0x41E, 0x41F, 0x420}; // 0x83921C
+int const DiplomacyAllyIds[8] = {-1, 0x6CF, 0x6D0, 0x6D1, 0x6D2, 0x6D3, 0x6D4, 0x6D5};    // 0x83923C
+int const DiplomacyLeftIds[8] = {-1, 0x6D6, 0x6D7, 0x6D8, 0x6D9, 0x6E2, 0x6E3, 0x6E4};    // 0x83925C
+
+// The text buffer: 100 characters of the original's stack.
+constexpr int DiplomacyTextLength = 100;
+
+// swprintf (0x7CA564) into the text buffer.
+void DiplomacyFormat(WideChar (&text)[DiplomacyTextLength], WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(text, DiplomacyTextLength, format, args);
+	va_end(args);
+}
+
+// The owner-draw messages: 0x4B2 the text, 0x498 the colour.
+void SetText(void * window, WideChar const * text)
+{
+	Platform::Send_Message(window, 0x4B2, 0, reinterpret_cast<std::intptr_t>(text)); // 0x7E14A4
+}
+
+} // namespace
+
+// gamemd 0x658330 RadarClass::Refresh_Diplomacy_Row(void *, int, HouseClass *) (?)
+void RadarClass::Refresh_Diplomacy_Row(void * dialog, int row, HouseClass * house)
+{
+	int const nameId = DiplomacyNameIds[row];
+	int const killId = DiplomacyKillIds[row];
+	WideChar text[DiplomacyTextLength];
+	text[0] = 0;
+	if (house == nullptr || !house->Type->Multiplay) { // +0x34; +0x1A5
+		SetText(Platform::Get_Dialog_Item(dialog, nameId), text); // 0x7E14A8
+		SetText(Platform::Get_Dialog_Item(dialog, killId), text);
+		return;
+	}
+
+	// wcscpy (0x7CA489): UIName holds 21 characters, the buffer 100.
+	int length = 0;
+	for (; length < DiplomacyTextLength - 1 && house->UIName[length] != 0; ++length) { // +0x1602A
+		text[length] = house->UIName[length];
+	}
+	text[length] = 0;
+
+	ColorScheme const * scheme;
+	if (house == HouseClass::Observer) { // 0xAC1198
+		scheme = ColorScheme::Find("LightGrey", 1); // 0x836ECC; 0x68CA50
+	} else if (house->Defeated) { // +0x1F5
+		scheme = ColorScheme::Find("Grey", 1); // 0x822728
+	} else {
+		scheme = ColorScheme::Array.Items[house->ColorSchemeIndex]; // 0xB054D4; +0x16054
+	}
+	// The executable reads the base colour through the scheme unchecked
+	// (a fault when the rules have no such scheme); without one the
+	// colour is black here.
+	ColorStruct rgb{0, 0, 0};
+	if (scheme != nullptr) {
+		HsvColor const hsv{scheme->BaseColor.R, scheme->BaseColor.G, scheme->BaseColor.B}; // +0x308
+		hsv.ToRgb(&rgb); // 0x517440
+	}
+	// A COLORREF: red in the low byte.
+	std::intptr_t const colour = static_cast<std::intptr_t>(rgb.R) | static_cast<std::intptr_t>(rgb.G) << 8
+		| static_cast<std::intptr_t>(rgb.B) << 16;
+
+	void * name = Platform::Get_Dialog_Item(dialog, nameId);
+	Platform::Send_Message(name, 0x498, 0, colour);
+	SetText(name, text);
+
+	// The flag: the picture of the house's country is asked for even for
+	// the Observer, who shows the observer's.
+	void * const flag = Platform::Get_Dialog_Item(dialog, GDlgSupp::ControlEId(row)); // 0x4E3320
+	Surface * picture = GDlgSupp::SideIcon(house->Type->TypeIndex); // +0xB4; 0x4E3560
+	if (house == HouseClass::Observer) {
+		picture = GDlgSupp::SideIcon(-3);
+	}
+	OwnerDraw::SetStaticPCX(flag, picture); // 0x603D30
+
+	if (DiplomacyAllyIds[row] != -1) {
+		void * const ally = Platform::Get_Dialog_Item(dialog, DiplomacyAllyIds[row]);
+		if (SessionClass::Instance.MultiplayerObserver != 0) { // 0xA8B538
+			Platform::Enable_Window(ally, 0); // 0x7E14A0
+		}
+		if (house->Defeated) {
+			Platform::Show_Window(ally, 0); // 0x7E1498; SW_HIDE
+		} else {
+			bool const allied = HouseClass::CurrentPlayer->IsAlliedWith(house); // 0xA83D4C; 0x4F9A50
+			Platform::Send_Message(ally, 0xF1, allied ? 1 : 0, 0); // BM_SETCHECK
+		}
+		OwnerDraw::SendFlag4E6(ally, house->IsAlliedWith(HouseClass::CurrentPlayer)); // 0x603DD0
+	}
+
+	if (house->IsGiverUpper) { // +0x248
+		Platform::Show_Window(Platform::Get_Dialog_Item(dialog, DiplomacyLeftIds[row]), 0);
+	} else if (SessionClass::Instance.MultiplayerObserver != 0) {
+		void * const left = Platform::Get_Dialog_Item(dialog, DiplomacyLeftIds[row]);
+		Platform::Send_Message(left, 0xF1, 1, 0);
+		Platform::Enable_Window(left, 0);
+	}
+
+	// The kills: units and buildings of the first 20 houses.
+	int kills = 0;
+	for (int i = 0; i < 20; ++i) {
+		kills += house->KilledBuildingsOfHouses[i] + house->KilledUnitsOfHouses[i]; // +0x5438, +0x53E4
+	}
+	DiplomacyFormat(text, u"%d", kills); // 0x81B3D0
+	void * const killed = Platform::Get_Dialog_Item(dialog, killId);
+	Platform::Send_Message(killed, 0x498, 0, colour);
+	SetText(killed, text);
+}
+
+// gamemd 0x658640 RadarClass::Refresh_Diplomacy_Dialog(void *) (?)
+void RadarClass::Refresh_Diplomacy_Dialog(void * dialog)
+{
+	int const count = HouseClass::ArrayCount; // 0xA80238, read once
+	int player = -1;
+	for (int i = 0; i < count; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i]; // 0xA8022C
+		if (house == nullptr) {
+			continue;
+		}
+		if (house->IsControlledByCurrentPlayer()) { // 0x50B6F0
+			player = i;
+		} else if (house->Type->MultiplayPassive) { // +0x34; +0x1A6
+			continue;
+		}
+		Refresh_Diplomacy_Row(dialog, i, house);
+	}
+	// Without a house of the player's the executable reads the list and
+	// the row tables at index -1 (memory before them); here nothing more
+	// is done then.
+	if (player == -1) {
+		return;
+	}
+	HouseClass * const first = HouseClass::ArrayItems[0];
+	Refresh_Diplomacy_Row(dialog, 0, HouseClass::ArrayItems[player]);
+	Refresh_Diplomacy_Row(dialog, player, first);
 }

@@ -43,8 +43,17 @@ public:
 	// current frame with nothing left, appended to Array.
 	explicit TemporalClass(TechnoClass * owner);
 
-	// The loading path and the tests.
+	// The loading path and the tests. The executable's argument-free
+	// constructor, the one its class factory makes a saved game's weapons
+	// with, is ConstructNoInit.
 	TemporalClass() = default;
+
+	// 0x71A450, the class factory's constructor (CreateInstance 0x6C0710)
+	// run over an object the C++ default constructor made (AbstractClass's
+	// part, 0x410170, ran there): the life timer started now with nothing
+	// left, and the weapon joins Array (a full array that cannot grow
+	// leaves it out). No id is made.
+	void ConstructNoInit();
 
 	// Slot 8 (+0x20): takes the weapon out of Array (nothing when it is not
 	// in it).

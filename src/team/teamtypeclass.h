@@ -172,6 +172,26 @@ public:
 	// The first live team of this type in TeamClass::Array, or null.
 	TeamClass * FindFirstInstance() const;
 
+	// The AI's next team types for `house` (HouseClass::Update when the
+	// house's TeamDelayTimer has run out, and 0x4FA210): `result` is
+	// replaced by the list (assigned, so its Count and CapacityIncrement are
+	// the list's). Only when Random(1, 100) is within the house's
+	// RatioAITriggerTeam and its AI triggers are active: the house's teams
+	// and its base-defense teams are counted; at the TotalAITeamCap for its
+	// difficulty with at least half of them base defense, its oldest
+	// base-defense team (lowest CreationFrame) is deleted and the triggers
+	// are told there is enough base defense, which they are also told
+	// below the cap with more base-defense teams than
+	// MaximumAIDefensiveTeams. Below the cap, one of the AI triggers whose
+	// condition is met (against the house's enemy) is picked by its
+	// truncated current weight (a weight of exactly 5000 keeps only those
+	// of 5000) and its Team1 and Team2 are listed. The list is empty when
+	// the house has a team of one of them that is reforming or not moving;
+	// otherwise the listed types are marked Autocreate. A __fastcall with
+	// the result in ECX, the house in EDX and `unused` on the stack, which
+	// the function never reads.
+	static void SuggestedTeams(DynamicVectorClass<TeamTypeClass *> * result, HouseClass * house, bool unused);
+
 	int ArrayIndex = -1;                  // +0x98
 	int Group = 0;                        // +0x9C
 	int VeteranLevel = 0;                 // +0xA0

@@ -71,6 +71,20 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 	// (?) Sets flag 0x10 between Lock and Unlock. Named by behavior.
 	void SetFlag10();
 
+	// (?) Takes the channel out of its device's ring: one channel less
+	// (ChannelCount), the device busy (unknown_104) while it goes. Quirk
+	// kept: the channel is taken out once before the count and again inside
+	// the busy count (the second time it is in no ring and nothing
+	// happens). Named by behavior.
+	void LeaveDevice();
+
+	// (?) The channel done with for good: halted (as Halt: the device
+	// stopped between Lock and Unlock when flag 1 or 4 is set, the
+	// completion callback called, the sound word cleared), taken out of
+	// its device (LeaveDevice), then the driver's Close entry and the
+	// block freed (as Destroy). Named by behavior.
+	void Free();
+
 	// The driver's Lock and Unlock entries for this channel (two tail jumps
 	// in the executable). Named by behavior (?).
 	void Lock();
@@ -201,9 +215,12 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 	long long AheadTime = 0;                                // +0x1B0 (?) a stream reads at least twice this many ticks ahead at its start
 };
 
+struct AudioSampleCacheTag;
+
 // (?) A loaded sample an event refers to (the pointers at +0x28 of the
-// event). Only its use count and its sound are declared.
-struct AudioSampleTag
+// event): a node of its cache's ring, 0x64 bytes from the cache's sample
+// pool. Only the fields the converted functions touch are declared.
+struct AudioSampleTag : AudioListNode // +0x00  the cache's ring (AudioSampleCacheTag::Samples)
 {
 	// One user more.
 	void Use();
@@ -214,8 +231,50 @@ struct AudioSampleTag
 	// The sound to hand a channel (the address of Sound).
 	AudioSoundTag * GetSound();
 
+	// (?) Gives the sample back to its cache: out of the cache's ring
+	// (when it is in one), each fragment of its sound out of the chain,
+	// its owner forgotten and the fragment back to the cache's fragment
+	// pool; the sound forgotten (AudioSoundTag::Forget) and the sample's
+	// block back to the cache's sample pool. Named by behavior.
+	void Free();
+
 	int UseCount = 0;    // +0x0C (?)
 	AudioSoundTag Sound; // +0x1C (?)
+	AudioSampleCacheTag * Cache = nullptr; // +0x3C (?) the cache it came from
+};
+
+// (?) The cache the loaded samples live in, 0xE8 bytes: two pools, one of
+// samples and one of the fragments their sounds are made of, and the ring
+// of samples. Named by behavior; YRpp does not declare it. Its maker is
+// not known (no converted code makes one).
+struct AudioSampleCacheTag
+{
+	// (?) A new cache (zero-filled) for `owner` (in ECX, kept at +0x00):
+	// fragments of `fragmentSize` bytes of sound each (kept at +0x18),
+	// as many as `bytes` (in EDX) holds counting 0x1C bytes of header
+	// each (signed, toward zero), and `samples` samples. Null, with what
+	// was made freed (the samples in the new ring first, of which there
+	// are none), when a pool cannot be had. Here a block of either pool
+	// is large enough for the host's structure as well (the executable's
+	// blocks are 0x1C + `fragmentSize` and 0x64 bytes). Named by behavior.
+	static AudioSampleCacheTag * Create(void * owner, int bytes, int samples, int fragmentSize);
+
+	// (?) The cache the sound system's start makes (0x87E298): owned by
+	// the index (AudioIDXData::Instance), 0x100000 bytes of 0x2000-byte
+	// fragments, 200 samples. Null until then and after its shutdown.
+	static AudioSampleCacheTag * Instance;
+
+	// (?) Gives every sample of the ring back as AudioSampleTag::Free does
+	// (only one already in a ring is taken out, which every one of the
+	// ring is), then destroys the two pools (when there are those) and
+	// frees the cache. Named by behavior.
+	void Destroy();
+
+	void * Owner = nullptr;               // +0x00 (?) the sound system's start gives the index (AudioIDXData)
+	AudioPoolTag * FragmentPool = nullptr; // +0x04
+	AudioPoolTag * SamplePool = nullptr;  // +0x08
+	AudioListNode Samples;                // +0x0C  a ring head
+	int FragmentSize = 0;                 // +0x18
 };
 
 // (?) What the sound system knows about one sound of sound(md).ini: the
@@ -232,6 +291,8 @@ struct AudioEventClassTag : AudioListNode // +0x00  the ring's node
 	enum : unsigned
 	{
 		ControlLoop = 0x1,   // Control=loop
+		ControlRandom = 0x2, // Control=random: the samples in a random order
+		ControlAll = 0x4,    // Control=all: every sample a round
 		ControlAttack = 0x20, // Control=attack: the first sample is an intro
 		ControlDecay = 0x40,  // Control=decay: the last sample is an outro
 	};
@@ -283,8 +344,8 @@ struct AudioEventClassTag : AudioListNode // +0x00  the ring's node
 	// Loop= count.
 	bool LoopsForever() const;
 
-	// (?) The keyword readers of sound(md).ini's reader (0x7510D0, not
-	// converted), each looking `name` up (without case) in a table of the
+	// (?) The keyword readers of sound(md).ini's reader (VocClass::
+	// ReadSoundList and ReadINI), each looking `name` up (without case) in a table of the
 	// executable and answering whether it was found. Named by behavior.
 	//
 	// ParsePriority (name in ECX, `priority` in EDX): LOWEST 0, LOW 1,
@@ -399,8 +460,12 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	// makes it a head).
 	static AudioListNode List;
 	// The pool the events come out of (0x87E2A8), made by the sound
-	// system's start (0x403ED0, not converted).
+	// system's start (Audio::StartSoundSystem): 300 blocks of 0x280 bytes.
 	static AudioPoolTag * Pool;
+	// (?) The level set every event's channel gets at +0x98 (0x87E1B8);
+	// the sound system's start starts it afresh (AudioLevelsTag::Init).
+	// Named by behavior.
+	static AudioLevelsTag SharedLevels;
 	static int Count;        // 0x87E28C  events alive
 	static int Peak;         // 0x87E290  the most there ever were
 	static unsigned NextStamp; // 0x81610C  starts at 1
@@ -420,6 +485,45 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	// when bit 1 of `flags` is set, never (0) otherwise. Named by
 	// behavior.
 	static AudioChannelTag * GetChannel(int priority, unsigned flags);
+
+	// (?) The number of the type's sample to play next, -1 when the sound
+	// is over. Named by behavior. The numbers come out of SampleList; when
+	// it is used up (unknown_268 equal to SampleCursor) a new round is
+	// made, unless the sound is over: a sound without Control=loop after
+	// its first round, a looping one with a Loop= count once that many
+	// rounds were made. A round: one of the attack samples (0 .. Attack -
+	// 1, picked by Randomizer::Global) unless the event has started (flag
+	// 8); then with Control=all every sample between the attack and the
+	// decay ones, else one: the first after the attack ones, or with
+	// Control=random one picked between them on the first round
+	// (LoopSample, kept for later rounds). Without Control=random the
+	// numbers are given in order; with it, the attack sample first (while
+	// the event has not started), then a random one of the rest, taken out
+	// of the list.
+	int NextSample();
+
+	// (?) Gives a finished event's block back: out of `List`, no stamp,
+	// the block back to the pool (to the heap for one with flag 0x80), one
+	// event less (Count). The pool pointer is read without a null check;
+	// no pool takes nothing back here. Named by behavior.
+	void Free();
+
+	// (?) Lets the event fade out: an event without flag 0x20 gets flags
+	// 0x60, between Lock and Unlock of its channel when the channel still
+	// plays it (AudioController::End's step, as a function). Named by
+	// behavior.
+	void End();
+
+	// (?) A new event of the description named `name` (in ECX, compared
+	// without case; the first of `List` with that name) at `volume` (in
+	// EDX; 0x100 is full): null while the sound system is not started,
+	// without such a description, or when Create gives none. The event's
+	// volume is set at once (Set, then Update) to the description's own
+	// volume (the integer part of its current level) times `volume` x
+	// 0x4000 / 0x100 (a signed 64-bit quotient, toward zero, then held to
+	// 0x4000 as an unsigned number: a negative `volume` is full), shifted
+	// right by 14. Named by behavior.
+	static AudioEventTag * CreateNamed(char const * name, int volume);
 
 	// (?) Plays NextSound on the event's channel, when the channel still
 	// plays this event: between Lock and Unlock the event gets flag 8, the
@@ -447,7 +551,11 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	int unknown_154 = 0;                   // +0x154
 	int PauseCount = 0;                    // +0x158  (?)
 	int unknown_1E0 = 0;                   // +0x1E0
-	int unknown_268 = 0;                   // +0x268
+	int SampleList[32] = {};               // +0x1E8  (?) the sample numbers of a round (NextSample)
+	int unknown_268 = 0;                   // +0x268  (?) how many of SampleList are in use
+	int Rounds = 0;                        // +0x26C  (?) the rounds NextSample has made
+	int SampleCursor = 0;                  // +0x270  (?) the next of SampleList in order
+	int LoopSample = 0;                    // +0x274  (?) the sample a Control=random sound loops on
 	AudioController * Controller = nullptr; // +0x278 (?) the handle that holds it
 };
 
@@ -475,6 +583,11 @@ struct AudioDeviceTag
 	void PauseChannels(int group);
 	void ResumeChannels(int group);
 
+	// (?) Frees (AudioChannelTag::Free) every channel of `group` (-1 for
+	// all; it arrives in EDX), the next one read before each is freed; 0.
+	// Named by behavior.
+	int FreeChannels(int group);
+
 	// (?) The first channel of the device's ring (null for none) into
 	// `*first` (in EDX): where the sound thread's walk over the channels
 	// starts. Named by behavior.
@@ -483,6 +596,25 @@ struct AudioDeviceTag
 	// (?) Calls the device's Mix routine with the device (a jump through
 	// +0x10C). Named by behavior.
 	void CallMix();
+
+	// (?) Puts `channel` (in EDX) at the end of the device's ring: the
+	// channel's Device is this device, one channel more (ChannelCount), the
+	// device busy (unknown_104) while it goes in; the busy count does not
+	// go below 0. Named by behavior.
+	void AddChannel(AudioChannelTag * channel);
+
+	// (?) A new channel (AudioChannelTag::Create) put in the ring as
+	// AddChannel does, while the device has fewer than unknown_F4 (its
+	// most); null when it has that many or Create gives none. Named by
+	// behavior.
+	AudioChannelTag * AddNewChannel();
+
+	// (?) AddNewChannel up to `count` times (in EDX), stopping at the most
+	// or at a channel Create does not give: how many were added. Quirk
+	// kept: the count is only tested after a channel was added (a decrement
+	// to 0), so a count of 0 or less adds channels until the device is
+	// full. Named by behavior.
+	int AddNewChannels(int count);
 
 	int unknown_18 = 0;                    // +0x18  (?) 1 once DirectSoundDriver::Open made the DirectSound object
 	// (?) The format the device mixes in (the primary buffer's: Rate,
@@ -494,9 +626,10 @@ struct AudioDeviceTag
 
 	AudioLevelsTag Levels;                 // +0x68  (?) the device's own levels (the pointer at 0x87E73C points here once it is open)
 	AudioLevelsTag * unknown_E8 = nullptr; // +0xE8  (?) one more level set for every channel
-	int unknown_F4 = 0;                    // +0xF4  (?) 100 once DirectSoundDriver::StartDevice ran
+	int ChannelCount = 0;                  // +0xF0  (?) the channels in the ring (AddChannel, LeaveDevice)
+	int unknown_F4 = 0;                    // +0xF4  (?) the most channels (AddNewChannel); 100 once DirectSoundDriver::StartDevice ran
 	AudioListNode Channels;                // +0xF8  a ring head
-	int unknown_104 = 0;                   // +0x104 (?) while set the sound thread only sleeps (5 ms a round)
+	int unknown_104 = 0;                   // +0x104 (?) busy: counted up while the ring changes; while set the sound thread only sleeps (5 ms a round)
 	// (?) The timing of the sound thread's rounds (StartDevice: 0x21 ticks
 	// a round, threshold 0x420, peak limit 0xC60).
 	SessionIpb::ThreadTimingType Timing;   // +0x170
@@ -523,6 +656,46 @@ extern AudioDeviceTag * Device;
 // pointer at 0x815E98 points at; the mixer's start 0x402940, not
 // converted, makes it a head). Named by behavior.
 extern AudioListNode Drivers;
+
+// (?) The rest of the mixer's block that starts with Drivers (0x87DD88):
+// the ring of open devices (0x87DD94, +0xC), the mixer's busy count
+// (0x87DDA0, +0x18; counted up while a ring changes) and its own level
+// set (0x87DDA8, +0x20, which ChannelLevels points at once the mixer
+// started); then whether the mixer is started (0x87DE2C). Named by
+// behavior.
+extern AudioListNode Devices;
+extern int MixerBusy;
+extern AudioLevelsTag MixerLevels;
+extern int MixerStarted;
+
+// (?) Starts the mixer: the two rings made empty heads, no busy count,
+// ChannelLevels pointed at MixerLevels and those started afresh
+// (AudioLevelsTag::Init), MixerStarted 1. 0. Named by behavior.
+int StartMixer();
+
+// (?) The sound system's clock without a performance counter (0x4093F0):
+// timeGetTime's milliseconds as the low word of a 64-bit time whose high
+// word (ClockHigh) counts the times the 32-bit clock went round, seen as a
+// reading below the last one (ClockLow). The reads are repeated while
+// ClockReads (one more each call) changes underneath, which only another
+// thread can do. Named by behavior.
+unsigned long long MillisecondClock();
+extern unsigned ClockLow;   // 0x816320  the last reading (starts 0)
+extern unsigned ClockHigh;  // 0x816324  starts 1: the clock starts at 2^32
+extern unsigned ClockReads; // 0x87E84C
+
+// (?) Installs the sound system's clock (Game::AudioGetTimeCallback):
+// with a performance counter (QueryPerformanceFrequency answers) its
+// counts a millisecond (the frequency over 1000, signed 64-bit, toward
+// zero) go to ClockCountsPerMs and the clock is PerformanceClock;
+// otherwise it is MillisecondClock. Named by behavior.
+void StartClock();
+extern long long ClockCountsPerMs; // 0x87E828
+
+// (?) The clock with a performance counter (0x4093C0, a label the ledger
+// does not list as a function; converted with StartClock): the counter
+// over ClockCountsPerMs (signed 64-bit, toward zero). Named by behavior.
+unsigned long long PerformanceClock();
 
 // (?) The first driver of the ring (null for none) into `*first` (in
 // ECX): where a walk over the drivers starts (AudioListNode::Step, the
@@ -564,6 +737,25 @@ extern AudioLevelsTag * MusicLevels2;
 extern AudioLevelsTag * DeviceLevels;
 extern AudioLevelsTag * EffectLevels;
 extern AudioLevelsTag * OtherLevels;
+
+// (?) Starts the sound events (device in ECX, index in EDX): the event
+// and event-type rings made empty heads, AudioIDXData::Instance `index`,
+// AudioEventTag::EventDevice `device`, AudioEventTag::SharedLevels
+// started afresh, no events counted (Count, Peak), the system started
+// (AudioController::SystemStarted) and switched on (AudioEventTag::
+// Enabled). With an index the sample cache (AudioSampleCacheTag::Instance)
+// and the event pool (300 blocks of 0x280 bytes; here no smaller than an
+// AudioEventTag) are made. 1, and AudioEventTag::Ready set, when cache,
+// index, device and pool are all there; else 0. Named by behavior.
+int StartSoundSystem(AudioDeviceTag * device, AudioIDXData * index);
+
+// (?) Its shutdown: while the system is started every event ends as
+// AudioEventTag::DestroyAll ends it (in line); a second pass, for the
+// stopped events still in the ring, finds it empty. Then every event type
+// leaves its ring and is freed, the sample cache is destroyed and the
+// event pool too (each pointer cleared), and the system is neither ready
+// nor started. Named by behavior.
+void StopSoundSystem();
 
 // (?) How many ticks pass between two services of the streams (the 64-bit
 // number at 0x87E780; the stream service's start 0x407550 stores 1000).
@@ -621,6 +813,18 @@ void StopPrimary();
 // is restored and one that does not play is played again, looping.
 // Nothing without a primary buffer. Named by behavior.
 void ServicePrimary();
+
+// (?) How many holds the primary buffer is under (0x87E730). Named by
+// behavior.
+extern int PrimaryHolds;
+
+// (?) The primary buffer held: the first hold stops it (StopPrimary).
+// Named by behavior.
+void HoldPrimary();
+
+// (?) A hold let go: the last one keeps the primary buffer going again
+// (ServicePrimary); nothing without a hold. Named by behavior.
+void ReleasePrimary();
 
 // The 101 volumes VolumeToDecibels and DirectSoundDriver::SetChannelLevels
 // read (0x816380): hundredths of a decibel for 0 .. 100 percent, from

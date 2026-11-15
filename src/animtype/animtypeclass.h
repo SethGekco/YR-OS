@@ -40,6 +40,28 @@ public:
 	// "<none>" and "none" (any case) and when the allocation fails.
 	static AnimTypeClass * FindOrAllocate(char const * name);
 
+	// (?) The same search over `array` instead of Array (the name in ECX,
+	// the list in EDX: a second copy of the template, which the INI reader
+	// calls with Array). A type it does not hold is still made with the INI
+	// constructor, which adds it to Array. Named by behavior.
+	static AnimTypeClass * FindOrAllocateIn(char const * name, DynamicVectorClass<AnimTypeClass *> const & array);
+
+	// Slot 25 (+0x64): `ini` is reset, ObjectTypeClass's reader runs (its
+	// false is answered), then the section named ID. Shadow first: a change
+	// halves End (toward zero) when it becomes set and doubles it when it
+	// clears, and LoopEnd is lowered to End. A type with an ImageFile and no
+	// picture reads Theater and NewTheater from the art INI; any type with
+	// an ImageFile then runs Load2DArt(-1). Then Layer, AltPalette (from
+	// the art INI too), the drawing flags, Rate (900 / n, 0 below 1, kept
+	// for -1), Damage, the frame range, Next and Spawns (FindOrAllocateIn
+	// over Array), the detail levels, RandomLoopDelay, the tiberium, bounce
+	// and burn keys, the sounds (StartSound, else Report, as the start
+	// sound; a name no sound has keeps the old one, except Report's -1),
+	// BounceAnim, ExpireAnim, TrailerAnim (FindOrAllocate), Warhead,
+	// SpawnsParticle (an index) and RandomRate (each 900 / n as Rate; the
+	// highest at least 0 and the lowest at most the highest). True.
+	bool LoadFromINI(INIClass * ini) override;
+
 	// Slot 6 (+0x18): ObjectTypeClass's Save; any success is answered 0
 	// (S_OK), a failure as it is.
 	long Save(IStream * stream, int clearDirty) override;
@@ -218,6 +240,16 @@ public:
 	// type whose ID is `id` (case-insensitive), or -1 for a null name, for
 	// the name "<none>" and for a name no type has. Named by behavior.
 	static int FindIndexUnlessNone(char const * id);
+
+	// (?) Every type's art for `theater` (in ECX; a static): a type that
+	// is not DemandLoad and is Theater frees a picture of its own and
+	// fetches "<ID>.<the theater's extension>" (MixFileClass::Retrieve,
+	// true), else "<ID>.SHP"; one that is NewTheater runs Load2DArt (slot
+	// 40) with `theater`. A DemandLoad type that is Theater or NewTheater
+	// frees a picture of its own and forgets it. An index outside the six
+	// theaters has no extension here (the executable reads past the
+	// table). Named by behavior; YRpp has none.
+	static void Init(int theater);
 
 	// All animation types: the DynamicVectorClass<AnimTypeClass*> at
 	// 0x8B4150, which the INI constructor appends to.

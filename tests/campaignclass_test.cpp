@@ -3,7 +3,7 @@
 // Expected states worked out by hand from the pseudocode.
 #include "campaign/campaignclass.h"
 
-#include "ini/iniclass.h"
+#include "ini/cciniclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -31,7 +31,9 @@ int main()
 	Check("constructor: appended to Array", CampaignClass::Array.Count == 1 && CampaignClass::Array.Items[0] == first
 		&& CampaignClass::ArrayCount == 1 && CampaignClass::ArrayItems[0] == first);
 
-	INIClass ini;
+	// A CCINIClass: the campaigns' own LoadFromINI (0x46CCD0) reads the
+	// description through its string table.
+	CCINIClass ini;
 	ini.WriteString("Battles", "1", "camp1");
 	ini.WriteString("Battles", "2", "CAMP2");
 	ini.WriteString("Battles", "3", "CAMP3");

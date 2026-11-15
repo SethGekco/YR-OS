@@ -194,11 +194,11 @@ void TestTiberium()
 	ore->ComputeCRC(other);
 	Check("ore: slopes and percentages not counted", other() == got());
 
-	// No destructor of its own converted: the lists are put back by hand.
-	TiberiumClass::Array.Count = before;
-	listeners.Count = listenersBefore;
+	// The destructor (wave 18b) takes both out of both lists.
 	delete gems;
 	delete ore;
+	Check("ore: the lists put back by the destructors", TiberiumClass::Array.Count == before
+		&& listeners.Count == listenersBefore);
 	Unsorted::CurrentFrame = 0;
 }
 

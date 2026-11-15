@@ -1,9 +1,12 @@
 #include "campaign/campaignclass.h"
 
+#include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "platform/stricmp.h"
+#include "text/convert.h"
 #include "types/technotypeclass.h"  // ClassID
 
+#include <cctype>
 #include <cstring>
 #include <new>
 
@@ -66,6 +69,43 @@ int CampaignClass::FindIndex(char const * id)
 		}
 	}
 	return -1;
+}
+
+// gamemd 0x46CCD0 CampaignClass::LoadFromINI(CCINIClass *)
+bool CampaignClass::LoadFromINI(INIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	if (!AbstractTypeClass::LoadFromINI(ini)) { // 0x410A60
+		return false;
+	}
+	char const * const section = ID; // +0x24
+	idxCD = ini->ReadInteger(section, "CD", idxCD);                    // 0x81B1D4; +0x98
+	FinalMovie = ini->ReadMovie(section, "FinalMovie", FinalMovie);    // 0x4757D0; +0x29C
+	// The original passes the scenario as both the default and the buffer
+	// (a strncpy onto itself when the key is missing); a copy serves as the
+	// default here, with the same result.
+	char previous[sizeof(Scenario)];
+	std::memcpy(previous, Scenario, sizeof(previous));
+	ini->ReadString(section, "Scenario", previous, Scenario, 0x200); // +0x9C
+	for (char * p = Scenario; *p != '\0'; ++p) {
+		*p = static_cast<char>(std::toupper(static_cast<unsigned char>(*p))); // _strupr 0x7DCFC4
+	}
+	if (!ini->ReadBool(section, "DebugOnly", false)) {
+		static_cast<CCINIClass *>(ini)->ReadStringtableEntry(section, "Description", Description, 0x80); // 0x529160; +0x2A0
+		return true;
+	}
+	// A debug campaign shows its description text as it is, marked.
+	// Deliberate (memory-unsafe in the original): its buffer is 0x400 bytes,
+	// so a text of more than 1,003 characters runs the strcat past it, and
+	// the widening has no limit (-1), so more than 127 characters run past
+	// the 128-unit Description, past the end of the object. Here the buffer
+	// holds the longest text with its mark, and the widening stops at the
+	// Description's 127 units and its terminator.
+	char text[0x400 + sizeof(" - for debug/testing")];
+	ini->ReadString(section, "Description", nullptr, text, 0x400);
+	std::strcat(text, " - for debug/testing"); // 0x81B18C
+	CharToWideString(Description, text, 127); // 0x735060
+	return true;
 }
 
 // gamemd 0x46CF80 CampaignClass::GetClassID(ClassID *) const

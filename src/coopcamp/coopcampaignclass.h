@@ -1,6 +1,33 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/vectorclass.h"
+
+// (?) One player's tally of a cooperative map, 0x70 bytes: what
+// CoopCampaignClass::GetPlayerScore reads from a house and the score
+// screen is handed (GetScores). Named by behavior; YRpp has no
+// declaration.
+struct CoopPlayerScore
+{
+	WideChar Name[0x14] = {}; // +0x00  the house's UIName
+	int ColorScheme = 0;      // +0x28
+	int Winner = 0;           // +0x2C  1 for a house not defeated (GetScores puts the map number here)
+	int Lost = 0;             // +0x30
+	int unknown_34[3] = {};
+	int Kills = 0;            // +0x40
+	int unknown_44[3] = {};
+	int Built = 0;            // +0x50
+	int unknown_54[3] = {};
+	int Score = 0;            // +0x60
+	int unknown_64[3] = {};
+};
+static_assert(sizeof(CoopPlayerScore) == 0x70);
+
+// (?) The two players' tallies AddScores takes by value (0xE0 bytes).
+struct CoopScoresStruct
+{
+	CoopPlayerScore Players[2];
+};
 
 // One cooperative campaign as the co-op game mode keeps it (RTTI:
 // CoopCampaignClass; the executable's source file was coopcamp.cpp). 0x70
@@ -9,8 +36,8 @@
 // per campaign of COOPCAMPMD.INI. YRpp has no declaration: every name here
 // is chosen by behavior (?).
 //
-// Not converted: the saved progress (coopsave.ini, 0x49C0D0 and 0x49C5A0),
-// the score bookkeeping (0x49B7E0, 0x49CC50).
+// The saved progress lives in coopsave.ini, in a section named by the two
+// players' names (EncodeName each, the first then the second).
 class CoopCampaignClass
 {
 public:
@@ -66,6 +93,115 @@ public:
 	// bytes as two of them. Named by behavior.
 	static char HexDigit(int value);
 
+	// (?) `name` made fit for an INI section name, in EncodedName: letters
+	// and digits (isalnum in the C locale) as they are, every other byte
+	// '=' and its two hexadecimal digits (upper case). Quirk kept: the high
+	// digit of a byte of 0x80 or more is '\0' (a signed shift), which ends
+	// the string there. A byte is only begun while fewer than 0x3FD bytes
+	// were written. Named by behavior.
+	static char * EncodeName(char const * name);
+	static char EncodedName[0x400]; // 0x89ED18
+	// (?) Where SetCampaignInfo decodes the names it is given (0x89F118).
+	static char DecodedName[0x400];
+
+	// (?) The tally of a human player's house (in ECX the record; `second`
+	// in DL): the first house of HouseClass::Array that is there, whose
+	// country is not MultiplayPassive and which a human plays (the second
+	// such house for `second`). Nothing is written without one. The record
+	// gets the house's UIName (cut to 19 characters, deliberate: the
+	// executable's wcscpy can run two bytes on), its ColorSchemeIndex, a
+	// Winner of 1 unless the house was Defeated, Lost the house's
+	// TotalKilledUnits plus TotalKilledBuildings, Kills the 20 counts of
+	// KilledUnitsOfHouses plus as many of KilledBuildingsOfHouses as there
+	// are houses (deliberate: at most its 20; the executable reads on into
+	// the fields after it), Built Lost plus the totals of the four Active
+	// counters, Score the house's PointTotal when it is above 0 (else 0);
+	// the words between are not written. Logged. Named by behavior.
+	static void GetPlayerScore(CoopPlayerScore * record, bool second);
+
+	// (?) The map just played added in (nothing, false, until a campaign
+	// is set): both players' tallies (GetPlayerScore) added to the scores,
+	// the first house's to player 1's when its name (narrowed) is
+	// Player1Name, else the other way round; the scenario's elapsed time
+	// (its ElapsedTimer: the ticks gathered plus, while it runs, those
+	// since its start) added to Unknown68; MapIndex one on. Logged. True.
+	// Named by behavior.
+	bool NextMap();
+
+	// (?) The two players' tallies for the score screen (false, nothing
+	// done, until a campaign is set): `list` emptied (each item deleted),
+	// two new records filled by GetPlayerScore (player 1's first, as in
+	// NextMap), each then given the campaign's Kills, Built, Lost and Score
+	// of its player and the map number (MapIndex, in Winner) and added to
+	// `list` (dropped, not freed, when the list cannot grow); `*time` is
+	// Unknown68. True. Deliberate: the records are zeroed first (the
+	// executable's are not). Named by behavior.
+	bool GetScores(DynamicVectorClass<CoopPlayerScore *> * list, int * time);
+
+	// (?) The progress saved for these two players (both names given):
+	// coopsave.ini's section for them gives CurrentMap (MapIndex),
+	// CampaignType (CampaignIndex, -1), House1 and House2 (house type
+	// names, -2), Color1 and Color2 (-2), Kills1 .. Score2 and Time (0);
+	// Score is read and dropped. For a campaign of CoopCampMD.ini (loaded
+	// first when it is not) MapCount becomes the campaign's, a new map list
+	// of that many names ("Map<n>" from 1, "undefined" when missing, 0x104
+	// bytes each) is made, the campaign is set (IsSet): true. Without such
+	// a campaign MapCount is 0 (the map list is kept); false, as for a file
+	// that does not read. Quirk kept: an earlier map list is not freed.
+	// Deliberate: the section name has room for both encoded names (the
+	// executable's 100 bytes can overflow). Named by behavior.
+	bool LoadProgress();
+
+	// (?) Saves the progress of a set campaign (IsSet, both names given,
+	// a campaign of CoopCampMD.ini): true at once when every map was
+	// played (MapIndex is MapCount); otherwise coopsave.ini is read, the
+	// players' section emptied and written: CurrentMap, CampaignType, the
+	// campaign's maps ("Map<n>", as many as the campaign has: deliberate,
+	// no more than the map list holds), House1 and Color1 from the lobby's
+	// first player (NodeNameType::Array, when there is one), House2 and
+	// Color2 from the first later player whose computer slot country
+	// (SessionClass Config.AISlots.Countries) is -1, Time, Kills1 ..
+	// Score2; the file written (CCINIClass::WriteCCFile), the campaign set:
+	// true. False otherwise. Named by behavior.
+	bool SaveProgress();
+
+	// (?) A finished map's scores added: for `mapIndex` within the map
+	// list, MapIndex becomes it, Unknown68 `time`, and each player's
+	// Kills, Built, Lost and Score of `scores` are added to the campaign's
+	// (player 1 is scores.Players[0]); true. False, nothing changed, for
+	// another index. The scores come by value in the executable (ret
+	// 0xE8). Named by behavior.
+	bool AddScores(int mapIndex, int time, CoopScoresStruct const & scores);
+
+	// (?) The campaign `index` of CoopCampMD.ini (loaded first when it is
+	// not) with the given map choices: MapIndex -1, the scores and
+	// Unknown68 cleared; false when the campaign's map count is not
+	// `choices`' Count. Else CampaignIndex is `index`, IsSet, the old map
+	// list freed and a new one made, map i's name the choices[i]-th of the
+	// campaign's three (copied, 0x103 characters at most), MapCount the
+	// count, MapIndex 0; then the two names decoded (EncodeName undone:
+	// '=' and two hexadecimal digits, either case, is that byte; a digit
+	// that is none counts 0; one digit before the end is that digit; '='
+	// at the end ends the name) into Player1Name (`player1`) and
+	// Player2Name (`player2`), null leaving a name empty. Logged. The
+	// answer is IsSet (unchanged for an index outside the campaigns).
+	// Deliberate: a decoded name is cut to 19 characters (the
+	// executable's strcpy runs on over the next fields) and the decoding
+	// stops at 0x3FF bytes. `choices` comes by value in the executable,
+	// which frees its storage. Named by behavior.
+	bool SetCampaignInfo(int index, DynamicVectorClass<int> const & choices, char const * player2, char const * player1);
+
+	// (?) Whether coopsave.ini has a section for these two players (both
+	// names given; false when the file does not read). Named by behavior.
+	bool HasSavedProgress();
+
+	// (?) The saved next map: `name` (0x104 bytes) gets "Map<n>" of the
+	// players' section, n one more than its CurrentMap, "undefined" when
+	// there is none; the answer is true only when it is "undefined" (the
+	// saved campaign has no map left). False without both names or when
+	// the file does not read. Named by behavior.
+	bool IsSavedCampaignOver(char * name);
+
 	char Player1Name[0x14] = {};  // +0x00
 	int Player1House = -2;        // +0x14  -2: random
 	int Player1Color = -2;        // +0x18
@@ -76,7 +212,9 @@ public:
 	char ** Maps = nullptr;       // +0x3C  the campaign's map file names (0x104 bytes each)
 	int MapCount = 0;             // +0x40
 	int CampaignIndex = -1;       // +0x44  in COOPCAMPMD.INI's [Campaigns]
-	int Scores[8] = {};           // +0x48  the two players' running scores
-	int Unknown68 = 0;            // +0x68
+	// +0x48  the two players' running scores: Kills1, Kills2, Built1,
+	// Built2, Lost1, Lost2, Score1, Score2 (the keys of coopsave.ini)
+	int Scores[8] = {};
+	int Unknown68 = 0;            // +0x68  (?) the time played in system ticks (the saved Time)
 	bool IsSet = false;           // +0x6C  a campaign has been chosen
 };

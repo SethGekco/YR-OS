@@ -204,6 +204,33 @@ bool HouseClass::PickedUpFlag(UnitClass * unit, bool clearHome)
 	return true;
 }
 
+// gamemd 0x4FBF60 HouseClass::DroppedFlag(CellStruct *, UnitClass *)
+bool HouseClass::DroppedFlag(CellStruct const & where, bool clearHome)
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	if (!map.CoordinatesLegal(where)) { // 0x568300
+		return false;
+	}
+	UpdateFlagCoords(OurFlagCarrier, clearHome); // +0x53DC; 0x4FBE40, its answer dropped
+	CellStruct cell = where;
+	bool placed = map.GetCellAt(cell)->PlaceFlag(Type->ArrayIndex); // 0x5657A0; +0x34, +0xB8; 0x483410
+	if (!placed) {
+		CellStruct found;
+		map.NearByLocation(found, where, 1, -1, MovementZone::Normal, false, 1, 1, false, false, false, true,
+			CellStruct{0, 0}, false, false); // 0x56DC20
+		if (IsZeroCell(found)) { // CellStruct::operator== with 0xA8EF98
+			return false;
+		}
+		cell = found;
+		placed = map.GetCellAt(cell)->PlaceFlag(Type->ArrayIndex);
+		if (!placed) {
+			return false;
+		}
+	}
+	OurFlagCarrier = map.GetCellAt(cell); // +0x53DC
+	return placed;
+}
+
 // gamemd 0x50BD10 HouseClass::ReshroudMap()
 void HouseClass::ReshroudMap()
 {

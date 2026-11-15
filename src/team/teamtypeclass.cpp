@@ -721,3 +721,135 @@ void TeamTypeClass::Unpack_Image(unsigned char const * image)
 		*tail[i] = image[0xF0 + i] != 0;
 	}
 }
+
+#include "aitrigger/aitriggertypeclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/discretedistributionclass.h"
+#include "runtime/fpu.h"
+
+// gamemd 0x6F0AB0 TeamTypeClass::SuggestedTeams(HouseClass *, bool) (?)
+void TeamTypeClass::SuggestedTeams(DynamicVectorClass<TeamTypeClass *> * result, HouseClass * house, bool unused)
+{
+	static_cast<void>(unused); // ret 4: the word is never read
+	DynamicVectorClass<TeamTypeClass *> teams; // TypeList<TeamTypeClass const *> (vtable 0x7EA9C4)
+	HouseClass * const enemy = house->EnemyHouseIndex != -1 // +0x5600
+		? HouseClass::ArrayItems[house->EnemyHouseIndex] // 0xA8022C
+		: nullptr;
+
+	if (ScenarioClass::Instance->Random.RandomRanged(1, 100) <= house->RatioAITriggerTeam // 0x65C7E0; +0x565C
+		&& house->AITriggersActive) { // +0x1F2
+		int total = 0;
+		int defense = 0;
+		for (int i = 0; i < TeamClass::Array.Count; ++i) {
+			TeamClass * const team = TeamClass::Array.Items[i];
+			if (team->Owner == house) { // +0x2C
+				++total;
+				if (team->Type->IsBaseDefense) { // +0x24, +0xF6
+					++defense;
+				}
+			}
+		}
+
+		// Told to the triggers' conditions: the base has defense enough.
+		bool enoughDefense = false;
+		int const difficulty = house->AIDifficulty; // +0x184
+		if (total >= RulesClass::Instance->TotalAITeamCap.Items[difficulty] && defense >= total / 2) { // +0x13C8
+			// At the cap with half of the teams on base defense: the
+			// oldest base-defense team goes (the walk takes the first of
+			// equal creation frames below 0x7FFFFFFF).
+			TeamClass * oldest = nullptr;
+			int oldestFrame = 0x7FFFFFFF;
+			for (int i = 0; i < TeamClass::Array.Count; ++i) {
+				TeamClass * const team = TeamClass::Array.Items[i];
+				if (team->Owner == house && team->Type->IsBaseDefense && team->CreationFrame < oldestFrame) { // +0x50
+					oldest = team;
+					oldestFrame = team->CreationFrame;
+				}
+			}
+			if (oldest != nullptr) {
+				--total;
+				enoughDefense = true;
+				delete oldest; // slot 8 with 1
+			}
+		} else if (defense > RulesClass::Instance->MaximumAIDefensiveTeams.Items[difficulty]) { // +0x13AC
+			enoughDefense = true;
+		}
+
+		if (total < RulesClass::Instance->TotalAITeamCap.Items[difficulty]) {
+			// DiscreteDistributionClass<AITriggerTypeClass> (vtable 0x7F4860):
+			// its items, then the total weight (+0x18).
+			DynamicVectorClass<AITriggerTypeDistributionObject> triggers;
+			unsigned int totalWeight = 0;
+			triggers.Clear(); // slot 3, 0x6F21B0
+			bool urgent = false; // a weight of 5000 seen
+			for (int i = 0; i < AITriggerTypeClass::Array.Count; ++i) {
+				AITriggerTypeClass * const trigger = AITriggerTypeClass::Array.Items[i];
+				if (trigger == nullptr || !trigger->ConditionMet(house, enemy, enoughDefense)) { // 0x41E720
+					continue;
+				}
+				int const weight = FPU::Ftol(trigger->Weight_Current); // +0xB8; 0x7C5F00
+				if (weight == 5000) {
+					if (!urgent) {
+						// The first: those picked so far are dropped.
+						urgent = true;
+						totalWeight = 0;
+						triggers.Clear();
+					}
+				} else if (urgent) {
+					continue;
+				}
+				AITriggerTypeDistributionObject item;
+				item.Value = trigger;
+				item.Weight = static_cast<unsigned int>(weight);
+				triggers.AddItem(item); // 0x6F25E0
+				totalWeight += static_cast<unsigned int>(weight);
+			}
+
+			if (totalWeight >= 1 && triggers.Count != 0) {
+				// The running sums compare unsigned (a negative weight
+				// counts as a huge one).
+				unsigned int const pick = static_cast<unsigned int>(
+					ScenarioClass::Instance->Random.RandomRanged(1, static_cast<int>(totalWeight)));
+				unsigned int sum = 0;
+				for (int i = 0; i < triggers.Count; ++i) {
+					sum += triggers.Items[i].Weight;
+					if (sum >= pick) {
+						AITriggerTypeClass * const chosen = triggers.Items[i].Value;
+						if (chosen != nullptr) {
+							if (chosen->Team1 != nullptr) { // +0xDC
+								teams.AddItem(chosen->Team1);
+							}
+							if (chosen->Team2 != nullptr) { // +0xE0
+								teams.AddItem(chosen->Team2);
+							}
+						}
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	// None at all while the house has a team of a listed type that is
+	// reforming or standing.
+	for (int i = 0; i < TeamClass::Array.Count; ++i) {
+		TeamClass * const team = TeamClass::Array.Items[i];
+		if (team->Owner != house || (!team->IsReforming && team->IsMoving)) { // +0x7B, +0x7F
+			continue;
+		}
+		for (int j = 0; j < teams.Count; ++j) {
+			if (team->Type == teams.Items[j]) {
+				teams.Clear(); // Count 0, the storage freed
+				*result = teams;
+				return;
+			}
+		}
+	}
+
+	for (int i = 0; i < teams.Count; ++i) {
+		teams.Items[i]->Autocreate = true; // +0xA9
+	}
+	// The executable copies the list's whole capacity, past Count too;
+	// those words are never read.
+	*result = teams;
+}

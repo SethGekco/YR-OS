@@ -40,7 +40,7 @@
 #include <cstdint>
 #include <cstring>
 
-int HouseClass::MuteSWLaunches = 0; // 0xA8B538
+int & HouseClass::MuteSWLaunches = SessionClass::Instance.MultiplayerObserver; // 0xA8B538 (+0x300)
 
 namespace {
 

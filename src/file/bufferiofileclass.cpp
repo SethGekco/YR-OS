@@ -30,7 +30,20 @@ BufferIOFileClass::BufferIOFileClass()
 	TrueFileStart = 0;
 }
 
+// gamemd 0x431A30 BufferIOFileClass::BufferIOFileClass(char const *)
+BufferIOFileClass::BufferIOFileClass(char const * fileName)
+	: BufferIOFileClass()
+{
+	// The fields as the constructor above sets them, then SetFileName
+	// (0x431E80) in line: the name already set (slot 1) is compared only
+	// while the buffer is in use (+0x29), never at this point, so it is
+	// RawFileClass::SetFileName (0x65CAC0); slot 1 is read once more and
+	// dropped.
+	BufferIOFileClass::SetFileName(fileName);
+}
+
 // gamemd 0x431B80 BufferIOFileClass::~BufferIOFileClass()
+// gamemd 0x432610 BufferIOFileClass::~BufferIOFileClass() (deleting)
 BufferIOFileClass::~BufferIOFileClass()
 {
 	// The vtable is reset to this class's first. A buffer the class made

@@ -14,6 +14,19 @@ struct IStream;
 // BaseNodeClass), 16 bytes.
 struct BaseNodeClass
 {
+	BaseNodeClass() = default;
+
+	// gamemd 0x50E450 BaseNodeClass::BaseNodeClass(int, CellStruct const &)
+	// A node of type `buildingTypeIndex` at `cell`, not placed, no
+	// attempts.
+	BaseNodeClass(int buildingTypeIndex, CellStruct const & cell)
+		: BuildingTypeIndex(buildingTypeIndex), MapCoords(cell), Placed(false), Attempts(0) {}
+
+	// Not a game function: every field given (the brace lists of
+	// converted code and tests).
+	BaseNodeClass(int buildingTypeIndex, CellStruct const & cell, bool placed, int attempts = 0)
+		: BuildingTypeIndex(buildingTypeIndex), MapCoords(cell), Placed(placed), Attempts(attempts) {}
+
 	int BuildingTypeIndex = 0; // +0x00
 	CellStruct MapCoords{};    // +0x04
 	bool Placed = false;       // +0x08

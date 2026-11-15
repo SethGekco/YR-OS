@@ -107,7 +107,8 @@ public:
 // executable's RTTI (vtable 0x7EFDC8: the destructor, Flush, Pipe::End,
 // Pipe::Put_To, Put); the fields are named by behavior, as BlowStraw's.
 // The constructor is inlined into its one user (the PKPipe constructor,
-// 0x632DC0) and carries no marker.
+// 0x632CB0, not a ledger function; 0x632DC0 is PKPipe::Put) and carries
+// no marker.
 class BlowPipe : public Pipe
 {
 public:

@@ -656,6 +656,44 @@ void SuperClass::Unpack_Image(unsigned char const * image)
 #include "audio/audiocontroller.h"
 #include "audio/vocclass.h"
 
+namespace {
+
+// The empty wide string at 0x887734.
+WideChar const EmptyName[1] = {0};
+
+} // namespace
+
+// gamemd 0x6CAEC0 SuperClass::SuperClass()
+void SuperClass::ConstructNoInit()
+{
+	// AbstractClass's constructor (0x410170) ran when the C++ object was
+	// made. The members, in the executable's words (the recharge timer's
+	// clock word +0x34, SpecialSoundLocation +0x54, ReadyFrame +0x74 and
+	// CameoChargeState +0x78 are not written):
+	CustomChargeTime = -1;                            // +0x24
+	Type = nullptr;                                   // +0x28
+	Owner = nullptr;                                  // +0x2C
+	RechargeTimer.StartTime = Unsorted::CurrentFrame; // +0x30; 0xA8ED84
+	RechargeTimer.TimeLeft = 0;                       // +0x38
+	BlinkTimer = 0;                                   // +0x48
+	BlinkState = false;                               // +0x40
+	SpecialSoundDuration = -1;                        // +0x50
+	CanHold = true;                                   // +0x60
+	ChronoMapCoords = CellStruct{0, 0};               // +0x62; the zero cell at 0xB0C000
+	Animation = nullptr;                              // +0x68
+	AnimationGotInvalid = false;                      // +0x6C
+	IsPresent = false;                                // +0x6D
+	IsOneTime = false;                                // +0x6E
+	IsReady = false;                                  // +0x6F
+	IsSuspended = false;                              // +0x70
+	ChargeDrainState = -1;                            // +0x7C
+	// The four vtable words (0x7F3FE8, 0x7F3FCC, 0x7F3FC4, 0x7F3FBC) are
+	// the language's part.
+	UIName = EmptyName; // +0x3C
+	// DynamicVectorClass::AddItem inlined; not the notification lists.
+	Array.AddItem(this); // 0xA83CB8
+}
+
 // gamemd 0x6CAF90 SuperClass::SuperClass(SuperWeaponTypeClass*, HouseClass*)
 // The recharge timer's clock word (+0x34), SpecialSoundLocation (+0x54) and
 // the word at +0x3C are not written. The three appends are

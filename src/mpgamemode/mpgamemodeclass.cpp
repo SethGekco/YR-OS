@@ -782,3 +782,167 @@ bool MPSiegeClass::SpawnBaseUnits(HouseClass * house, unsigned unused)
 	delete yard; // slot 8 with 1
 	return false;
 }
+
+// ---- the constructors and the starting units (wave 18b, middle range) ----
+
+#include "file/ccfileclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "mission/missioncontrolclass.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+
+
+// gamemd 0x5D5B60 MPGameModeClass::MPGameModeClass(wchar_t**, wchar_t**, char**, char**, bool, int)
+MPGameModeClass::MPGameModeClass(WideWstring const & name, WideWstring const & tooltip, Wstring const & iniFilename,
+	Wstring const & mapFilter, bool aiAllowed, int index)
+	: UIName(name), CSFTooltip(tooltip), MPModeIndex(index), INIFilename(iniFilename), MapFilter(mapFilter),
+	  AIAllowed(aiAllowed)
+{
+	// MPTeams: empty, growth 10 (its vtable 0x7EEE34 and the fields set
+	// inline). 0x7B6720 and 0x7B4690 copy the strings.
+	INI = nullptr;            // +0x38
+	unknown_4 = false;        // +0x04
+	wolTourney = true;        // +0x3D
+	wolClanTourney = true;    // +0x3E
+	AlliesAllowed = true;     // +0x3C
+	MustAlly = false;         // +0x3F
+	INI = new CCINIClass;     // operator new(0x58), the INIClass fields and the vtable 0x7E1AF4 inline
+	{
+		CCFileClass file(INIFilename); // 0x473A30
+		if (file.Exists(false)) {      // 0x473C50
+			INI->ReadCCFile(&file, false, false); // 0x4741F0
+		}
+	}
+	// The section's name through the pointer at 0x7EED18.
+	char const * const section = "MultiplayerDialogSettings"; // 0x83079C
+	if (INI != nullptr && INI->GetSection(section) != nullptr) { // 0x526810
+		wolTourney = INI->ReadBool(section, "WonlineTournamentAllowed", wolTourney);         // 0x5295F0
+		wolClanTourney = INI->ReadBool(section, "WonlineClanTournamentAllowed", wolClanTourney);
+		AlliesAllowed = INI->ReadBool(section, "AlliesAllowed", AlliesAllowed);
+		MustAlly = INI->ReadBool(section, "MustAlly", MustAlly);
+		if (MustAlly && !AlliesAllowed) {
+			MustAlly = false;
+		}
+	}
+}
+
+// gamemd 0x5C0DD0 MPBattleClass::MPBattleClass(wchar_t**, wchar_t**, char**, char**, bool, int)
+MPBattleClass::MPBattleClass(WideWstring const & name, WideWstring const & tooltip, Wstring const & iniFilename,
+	Wstring const & mapFilter, bool aiAllowed, int index)
+	: MPGameModeClass(name, tooltip, iniFilename, mapFilter, aiAllowed, index)
+{
+}
+
+// gamemd 0x5C5CE0 MPFreeForAllClass::MPFreeForAllClass(wchar_t**, wchar_t**, char**, char**, bool, int)
+MPFreeForAllClass::MPFreeForAllClass(WideWstring const & name, WideWstring const & tooltip,
+	Wstring const & iniFilename, Wstring const & mapFilter, bool aiAllowed, int index)
+	: MPGameModeClass(name, tooltip, iniFilename, mapFilter, aiAllowed, index)
+{
+}
+
+// gamemd 0x5C6150 MPManBattleClass::MPManBattleClass(wchar_t**, wchar_t**, char**, char**, bool, int)
+MPManBattleClass::MPManBattleClass(WideWstring const & name, WideWstring const & tooltip,
+	Wstring const & iniFilename, Wstring const & mapFilter, bool aiAllowed, int index)
+	: MPGameModeClass(name, tooltip, iniFilename, mapFilter, aiAllowed, index)
+{
+}
+
+// gamemd 0x5C93E0 MPMegawealthClass::MPMegawealthClass(wchar_t**, wchar_t**, char**, char**, bool, int)
+MPMegawealthClass::MPMegawealthClass(WideWstring const & name, WideWstring const & tooltip,
+	Wstring const & iniFilename, Wstring const & mapFilter, bool aiAllowed, int index)
+	: MPGameModeClass(name, tooltip, iniFilename, mapFilter, aiAllowed, index)
+{
+}
+
+// gamemd 0x5CA630 MPSiegeClass::MPSiegeClass(wchar_t**, wchar_t**, char**, char**, bool, int)
+MPSiegeClass::MPSiegeClass(WideWstring const & name, WideWstring const & tooltip, Wstring const & iniFilename,
+	Wstring const & mapFilter, bool aiAllowed, int index)
+	: MPGameModeClass(name, tooltip, iniFilename, mapFilter, aiAllowed, index)
+{
+}
+
+// gamemd 0x5CB3A0 MPUnholyAllianceClass::MPUnholyAllianceClass(wchar_t**, wchar_t**, char**, char**, bool, int)
+MPUnholyAllianceClass::MPUnholyAllianceClass(WideWstring const & name, WideWstring const & tooltip,
+	Wstring const & iniFilename, Wstring const & mapFilter, bool aiAllowed, int index)
+	: MPGameModeClass(name, tooltip, iniFilename, mapFilter, aiAllowed, index)
+{
+}
+
+// gamemd 0x5D6430 MPGameModeClass::RandomHumanCountryIndex()
+int MPGameModeClass::RandomHumanCountryIndex()
+{
+	return SessionClass::Random_Side(); // 0x69B670
+}
+
+// gamemd 0x5D70F0 MPGameModeClass::GenerateStartingUnits(HouseClass*, int&)
+bool MPGameModeClass::GenerateStartingUnits(HouseClass * house, int & amountToSpend)
+{
+	int const starting = amountToSpend;
+	if (starting <= 0) {
+		return true;
+	}
+	// VectorClass<UnitTypeClass *> / <InfantryTypeClass *> built empty
+	// (0x5D8950, 0x5D89A0) and grown by 10.
+	DynamicVectorClass<UnitTypeClass *> units;
+	DynamicVectorClass<InfantryTypeClass *> infantry;
+	unsigned const ownerBit = 1u << (house->Type->TypeIndex & 31); // +0x34, +0xB4
+	for (int i = 0; i < UnitTypeClass::Array.Count; ++i) { // 0xA83CF0, read anew each time
+		UnitTypeClass * const type = UnitTypeClass::Array.Items[i]; // 0xA83CE4
+		if (!type->AllowedToStartInMultiplayer || (type->OwnerFlags & ownerBit) == 0 // +0x6D5, +0x6CC
+			|| type->TechLevel > house->TechLevel) { // +0x634, +0x1D4
+			continue;
+		}
+		DynamicVectorClass<UnitTypeClass *> const & baseUnits = RulesClass::Instance->BaseUnit; // +0xB20
+		bool isBaseUnit = false;
+		for (int j = 0; j < baseUnits.Count; ++j) {
+			if (baseUnits.Items[j] == type) {
+				isBaseUnit = true;
+				break;
+			}
+		}
+		if (!isBaseUnit) {
+			units.AddItem(type);
+		}
+	}
+	for (int i = 0; i < InfantryTypeClass::Array.Count; ++i) { // 0xA8E358
+		InfantryTypeClass * const type = InfantryTypeClass::Array.Items[i]; // 0xA8E34C
+		if (type->AllowedToStartInMultiplayer && (type->OwnerFlags & ownerBit) != 0
+			&& type->TechLevel <= house->TechLevel) {
+			infantry.AddItem(type);
+		}
+	}
+	if (units.Count == 0 && infantry.Count == 0) {
+		return false;
+	}
+
+	int attemptsLeft = 20;
+	while (amountToSpend > 0 && attemptsLeft > 0) {
+		TechnoTypeClass * type;
+		if (amountToSpend > starting / 3 && units.Count != 0) {
+			type = units.Items[ScenarioClass::Instance->Random.RandomRanged(0, units.Count - 1)]; // +0x218; 0x65C7E0
+		} else {
+			if (infantry.Count == 0) {
+				// Changed: the executable draws RandomRanged(0, -1) and reads
+				// the empty list's null storage here; the spending stops.
+				break;
+			}
+			type = infantry.Items[ScenarioClass::Instance->Random.RandomRanged(0, infantry.Count - 1)];
+		}
+		// __RTDynamicCast (0x7CAAE4) of what slot 35 makes to TechnoClass.
+		TechnoClass * const techno = dynamic_cast<TechnoClass *>(type->CreateObject(house)); // +0x8C
+		CellStruct centre;
+		if (!ScenarioClass::PlaceNear(techno, *house->GetBaseCenter(&centre), 4)) { // 0x50DEF0; 0x688ED0
+			if (techno != nullptr) {
+				delete techno; // slot 8 with 1
+			}
+			--attemptsLeft;
+			continue;
+		}
+		amountToSpend -= type->GetCost(); // slot 43 (+0xAC)
+		if ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::InitialVeteran)) != 0) { // +0x00, 0x200
+			techno->Veterancy.SetElite(true); // +0x150; 0x7500B0
+		}
+		techno->ForceMission(house->IsControlledByHuman() ? Mission::Guard : Mission::Area_Guard); // 0x50B730; slot 124
+	}
+	return true;
+}

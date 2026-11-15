@@ -593,7 +593,9 @@ int main()
 	ScenarioClass * const savedScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &logicScenario;
 	logicScenario.TiberiumGrowthEnabled = true;
-	static TiberiumClass ore;
+	// Left alive (wave 18b): its destructor would announce it to the
+	// rules gone by then.
+	static TiberiumClass & ore = *new TiberiumClass;
 	ore.Growth = 10;
 	ore.Spread = 10;
 	Ore = &ore;

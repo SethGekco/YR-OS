@@ -234,8 +234,7 @@ void HouseClass::Update()
 		// in ECX, the house in EDX), copies it (0x50E830), clears the
 		// first (0x50F830) and walks the copy; one list here.
 		DynamicVectorClass<TeamTypeClass *> teams;
-		// pending 0x6F0AB0 TeamTypeClass::SuggestedTeams(HouseClass *, bool) (?)
-		Pending::Call<void>(0x6F0AB0, &teams, this, false);
+		TeamTypeClass::SuggestedTeams(&teams, this, false); // 0x6F0AB0
 		for (int i = 0; i < teams.Count; ++i) {
 			teams.Items[i]->CreateTeam(this); // 0x6F09C0
 		}
@@ -437,34 +436,4 @@ void HouseClass::Update()
 		IsToLook = false;
 		DisplayClass::Instance.UpdateAllSight(false, false); // 0x4ADCD0
 	}
-}
-
-// pending 0x4FE3E0 HouseClass::AI_BaseConstructionUpdate()
-int HouseClass::AI_BaseConstructionUpdate()
-{
-	return Pending::Call<int>(0x4FE3E0, this);
-}
-
-// pending 0x4FEEE0 HouseClass::AI_InfantryConstructionUpdate() (?)
-int HouseClass::AI_InfantryConstructionUpdate()
-{
-	return Pending::Call<int>(0x4FEEE0, this);
-}
-
-// pending 0x4FF210 HouseClass::AI_AircraftConstructionUpdate() (?)
-int HouseClass::AI_AircraftConstructionUpdate()
-{
-	return Pending::Call<int>(0x4FF210, this);
-}
-
-// pending 0x4FD500 HouseClass::AI_Think() (?)
-int HouseClass::AI_Think()
-{
-	return Pending::Call<int>(0x4FD500, this);
-}
-
-// pending 0x4FC0B0 HouseClass::AcceptDefeat()
-void HouseClass::AcceptDefeat()
-{
-	Pending::Call<void>(0x4FC0B0, this);
 }

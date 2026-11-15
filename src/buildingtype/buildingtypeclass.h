@@ -71,6 +71,12 @@ public:
 	// name is not checked for null (the original hands it to _stricmp).
 	static BuildingTypeClass * FindOrAllocate(char const * name);
 
+	// (?) The same search over `array` instead of Array (the name in ECX,
+	// the list in EDX: a second copy of the template the INI reader calls
+	// with Array). A type it does not hold is still made with the INI
+	// constructor, which adds it to Array. Named by behavior.
+	static BuildingTypeClass * FindOrAllocateIn(char const * name, DynamicVectorClass<BuildingTypeClass *> const & array);
+
 	// Slots 40 and 41 (+0xA0, +0xA4): a building is neither sent along
 	// waypoints nor on attack moves.
 	// gamemd 0x465910 BuildingTypeClass::CanUseWaypoint() const
@@ -488,6 +494,23 @@ public:
 	// array, keeping its ToTile otherwise. Named by behavior; a loaded game
 	// calls it.
 	static void Init_Cloak_And_ToTile();
+
+	// (?) Every type's art for `theater` (in ECX; a static): the depth
+	// shape (LoadBuildingZShape), POWEROFF.SHP and WRENCH.SHP into
+	// BuildingClass::PowerOffShape and WrenchShape (MixFileClass::
+	// Retrieve, false). Then each type: a Theater one fetches its shape
+	// ("<ImageFile>.<the theater's extension>") unless DemandLoad, when it
+	// frees one of its own instead, and its build-up shape (BuildupFile
+	// likewise) unless DemandLoadBuildup, likewise; with a build-up shape
+	// the first state's animation (BuildingAnimFrame[0]) starts at 0 and
+	// counts its frames, each 75 / frames long (1 for no frames). A
+	// NewTheater one frees the DemandLoad shapes it owns and runs LoadArt
+	// for `theater`. With any type the cloak mask is made as in
+	// Init_Cloak_And_ToTile when the largest CloakRadiusInCells is not 0.
+	// Quirk kept: a Theater shape held before is dropped, not freed. An
+	// index outside the six theaters has no extension here. Named by
+	// behavior.
+	static void Init(int theater);
 
 	// (?) The ToTile= tiles alone, as Init_Cloak_And_ToTile reads them:
 	// each type reads ToTile= from its rules section (CCINIClass::

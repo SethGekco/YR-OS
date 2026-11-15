@@ -9,7 +9,8 @@
 // north-west 0xD9C2 (way 7). The view's scroll box is that
 // of the scan test (MapRect 10 wide, VisibleRect {1, 1, 8, 8}, a 100 x 50
 // view: TacticalCoord1 from (-190, 130) to (190, 455)). The scroll method
-// (GameOptionsClass, 0x5FBF70) is a pending seam: its handler answers it.
+// (GameOptionsClass::GetScrollMethod 0x5FBF70, converted in wave 18b) is
+// the options' ScrollMethod.
 // VERIFIES 0x693880
 // VERIFIES 0x693840
 // VERIFIES 0x693440
@@ -172,12 +173,9 @@ void TestDragScroll()
 	Drawing::RenderWidth = 400;
 	Drawing::RenderHeight = 300;
 	GameOptionsClass::Instance.ScrollRate = 3; // the rate 4
-	int method = 0;
-	int asked = 0;
-	Pending::Handler scrollMethod(0x5FBF70, [&](GameOptionsClass * self) {
-		++asked;
-		return self == &GameOptionsClass::Instance ? method : -9;
-	});
+	int & method = GameOptionsClass::Instance.ScrollMethod;
+	int const savedMethod = method;
+	method = 0;
 	// North and west blocked: the cursor row 9 (0x45).
 	ScrollBox(-190, 130);
 	display.DraggingRectangle = false;
@@ -197,17 +195,17 @@ void TestDragScroll()
 	start(50, 40);
 	Point2D far{90, 40};
 	scroll.DragScroll(&far);
-	Check("drag: inactive game, nothing", !scroll.unknown_byte_5558 && asked == 0);
+	Check("drag: inactive game, nothing", !scroll.unknown_byte_5558);
 	Game::IsActive = true;
 	Unsorted::TacticalActive = false;
 	scroll.DragScroll(&far);
-	Check("drag: no battlefield, nothing", !scroll.unknown_byte_5558 && asked == 0);
+	Check("drag: no battlefield, nothing", !scroll.unknown_byte_5558);
 	Unsorted::TacticalActive = true;
 
 	// Within twice the drag metrics (8 across, 6 down): no drag.
 	Point2D near{58, 46};
 	scroll.DragScroll(&near);
-	Check("drag: within the metrics, nothing", !scroll.unknown_byte_5558 && asked == 0 && MovedBy(0, 0));
+	Check("drag: within the metrics, nothing", !scroll.unknown_byte_5558 && MovedBy(0, 0));
 
 	// Past them while a band is dragged: the drag begins and slot 49 ends it
 	// at once (the cursor reset, the drag forgotten); nothing scrolls.
@@ -215,7 +213,7 @@ void TestDragScroll()
 	Point2D past{59, 40};
 	scroll.DragScroll(&past);
 	Check("drag: a band, the release instead", !scroll.unknown_byte_5558 && !scroll.unknown_byte_554C
-		&& display.MouseCursorLastIndex == 0 && asked == 0 && MovedBy(0, 0));
+		&& display.MouseCursorLastIndex == 0 && MovedBy(0, 0));
 	display.DraggingRectangle = false;
 
 	// Method 0: 1 / 4 of the distance (20 -> 5) east; the cursor of the
@@ -225,7 +223,7 @@ void TestDragScroll()
 	Platform::Cursor_ScreenPosition = Point2D{-1, -1};
 	scroll.DragScroll(&east);
 	Point2D const press{50, 40};
-	Check("drag: begun", scroll.unknown_byte_5558 && scroll.unknown_byte_554C && asked == 1);
+	Check("drag: begun", scroll.unknown_byte_5558 && scroll.unknown_byte_554C);
 	Check("drag: method 0, 5 east", MovedBy(5, 0));
 	Check("drag: the blocked ways' cursor", display.MouseCursorLastIndex == 0x45 && display.MouseCursorIndex == 0x45);
 	Check("drag: the direction remembered", ScrollClass::LastDragDirection == ScreenDirection8(&press, &east));
@@ -298,6 +296,7 @@ void TestDragScroll()
 	scroll.unknown_byte_554C = false;
 	Platform::SystemMetricsHandler = nullptr;
 	Platform::ClientToScreenHandler = nullptr;
+	method = savedMethod;
 }
 
 void TestEdgeScroll()
@@ -454,7 +453,7 @@ void TestTrackMouse()
 
 	// Mid-drag with the right button down: the drag scroll (begun past the
 	// metrics; method 3 scrolls nothing).
-	Pending::Handler scrollMethod(0x5FBF70, [](GameOptionsClass *) { return 3; });
+	GameOptionsClass::Instance.ScrollMethod = 3;
 	Platform::SystemMetricsHandler = DragMetric;
 	Platform::Keyboard_AsyncStates[2] = static_cast<short>(0x8000);
 	Game::IsActive = true;
@@ -502,6 +501,7 @@ void TestTrackMouse()
 	DSurface::Composite = savedComposite;
 	DSurface::Sidebar = savedSidebar;
 	DSurface::WindowBounds = savedWindow;
+	GameOptionsClass::Instance.ScrollMethod = 0;
 }
 
 int LParam(int x, int y)

@@ -639,6 +639,14 @@ public:
 	// discovered them (slot 72 See(0, `seen`)); with [General] AllyReveal
 	// an ally's building (See(`seen`, 0)). Named by behavior.
 	void SeeGroundObjects(bool skipBuildings, unsigned seen);
+	// (?) The techno objects of the ground layer that sight `coords` are
+	// seen again (slot 72 See(0, 0)): the current player's own when he has
+	// discovered them, and with [General] AllyReveal an ally's building;
+	// one sights it when the distance (the square root of the summed
+	// squares, truncated) is at most its type's Sight cells (x 256) plus
+	// `extra`. Nothing calls it in the executable; a static (no this, the
+	// two arguments popped). Named by behavior.
+	static void SeeGroundObjectsNear(CoordStruct const & coords, int extra);
 	// (?) The fog grows back by one step (LogicClass::AI every FogRate
 	// minutes with fog of war; the middle range's seam calls it Fog_Step):
 	// every cell of the map walk (CellIteratorReset / Next) that is

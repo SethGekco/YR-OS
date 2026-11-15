@@ -8,11 +8,11 @@
 #include "file/filesystem.h"
 #include "game/initialvalues.h"
 #include "game/mainloop.h"
+#include "game/typeselecting.h"
 #include "game/uicommands.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
-#include "pending/seams_interface.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -142,7 +142,7 @@ void TabClass::Update(int const & key, Point2D const & mouse)
 				Game::SelectTeam(team);                // 0x7311C0
 			}
 		} else if (index == TypeSelectIndex) { // 0xB0CB38
-			Seam::Game_TypeSelect();           // 0x732950
+			Game::TypeSelect();                // 0x732950
 		}
 	} else if (code == 0x80F0) {
 		// The open thumb released: the command bar closes.

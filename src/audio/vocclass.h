@@ -5,6 +5,7 @@
 #include "runtime/vectorclass.h"
 
 struct IStream;
+class INIClass;
 
 // (?) A sound playing at a place that the game keeps up with the view
 // (VocClass::PlayAtPos makes one, UpdateTracked revisits them), 0x34 bytes
@@ -163,11 +164,50 @@ public:
 
 	// The tracked sounds (the ring head at 0xB1D320; the sound system's
 	// start makes it a head), the pool their blocks come out of (0xB1D3A4,
-	// made by the unconverted reader of sound(md).ini 0x7510D0), how many
+	// made by the reader of sound(md).ini, ReadSoundList), how many
 	// there are (0xB1D3A8) and the most there ever were (0xB1D3AC).
 	static AudioListNode TrackedList;
 	static AudioPoolTag * TrackedPool;
 	static int TrackedCount;
+
+	// (?) Reads sound(md).ini (the INI arrives in ECX). The tracked
+	// sounds start afresh: the ring a head, a new pool of 200 blocks of
+	// 0x3C bytes (the old one is not given back, as in the executable),
+	// none counted. [Defaults], when the INI has it, sets the defaults
+	// below: Volume and MinVolume (ReadDouble, stored as floats), Priority
+	// (ParsePriority over "NORMAL"), Control (when it names anything: 0
+	// with each keyword or-ed in), Type (likewise from 0x20), Limit and
+	// Range. Then every key of [SoundList] whose value is not empty (read
+	// into 32 bytes) names a sound: the one of `Array` with that name, or
+	// a new one (the VocClass constructor, in line), reads its own section
+	// (ReadINI). Named by behavior.
+	static void ReadSoundList(INIClass * ini);
+
+	// (?) Reads the sound's own section, the description's name: false,
+	// with nothing read, without a description or a section of that name.
+	// Sounds (each name split on space, tab and newline, AddSample);
+	// Volume (default DefaultVolume) times 0.01, cut to 0 .. 1, times
+	// 0x4000 and truncated; VShift (0); MinVolume (default
+	// DefaultMinVolume) times 0.01 as a float, 1 above 1 and 0 at 0 or
+	// below; Priority (ParsePriority over DefaultPriority, "NORMAL" by
+	// default); Attack and Decay (0); Control (DefaultControl when it names
+	// nothing, else 0 with each keyword or-ed in, ParseControl); Type
+	// (likewise DefaultType, else 0x20 with ParseType); Limit
+	// (DefaultLimit); Loop (0); Range (DefaultRange); Delay and FShift
+	// (each one or two numbers, atoi; the second defaults to the first,
+	// both 0 for none) into SetDelay and SetFDelta. The INI's section
+	// cache is reset first (INIClass::Reset). Named by behavior.
+	bool ReadINI(INIClass & ini);
+
+	// The defaults [Defaults] sets (ReadSoundList) and ReadINI falls back
+	// on.
+	static int DefaultPriority;      // 0x8464B0
+	static float DefaultVolume;      // 0x8464B4  in percent
+	static float DefaultMinVolume;   // 0x8464B8  in percent
+	static unsigned DefaultType;     // 0x8464BC
+	static int DefaultRange;         // 0x8464C0
+	static int DefaultLimit;         // 0x8464C4
+	static unsigned DefaultControl;  // 0xB1D3B0
 	static int TrackedPeak;
 
 	// Every sound (YRpp VocClass::Array, 0xB1D378): the generated

@@ -357,6 +357,12 @@ int main()
 
 	TiberiumClass::Array.Items = savedOre;
 	TiberiumClass::Array.Count = savedOreCount;
+	// The ores' blocks were the tests' own: nulled before the (static)
+	// ores die, whose destructor frees them (wave 18b).
+	for (TiberiumClass * const ore : things.OreItems) {
+		ore->SpreadLogic = TiberiumLogic{};
+		ore->GrowthLogic = TiberiumLogic{};
+	}
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

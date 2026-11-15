@@ -148,8 +148,17 @@ public:
 	void SetOwner(TechnoClass * owner);
 
 	// The loading path and the tests: everything zero, no nodes, not in
-	// Array.
+	// Array. The executable's argument-free constructor, the one its class
+	// factory makes a saved game's managers with, is ConstructNoInit.
 	SlaveManagerClass() = default;
+
+	// 0x6AF360, the class factory's constructor (CreateInstance 0x6C0B90)
+	// run over an object the C++ default constructor made (AbstractClass's
+	// part, 0x410170, and the empty node vector there): no owner, slave
+	// type or counts, the respawn timer started now with nothing left,
+	// state 0, last scan frame 0; the manager joins Array (a full array
+	// that cannot grow leaves it out). No id is made.
+	void ConstructNoInit();
 
 	// The slaves of `owner`: `slaveCount` nodes, each with a new object of
 	// `slaveType` made for the owner's house (type slot 35), put in limbo

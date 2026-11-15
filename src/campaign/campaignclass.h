@@ -58,6 +58,14 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 25 (+0x64): the INI's section cache forgotten (INIClass::Reset),
+	// AbstractTypeClass's part, then from the campaign's own section CD,
+	// FinalMovie (a movie name), Scenario (upper-cased) and the
+	// Description: a string table label, or with DebugOnly=yes the text
+	// itself followed by " - for debug/testing". False only when
+	// AbstractTypeClass's part is (no section).
+	bool LoadFromINI(INIClass * ini) override;
+
 	// Reads [Battles] of battle.ini: each value names a campaign, found in
 	// Array (case-insensitive) or made new, which then loads itself from
 	// its own section (LoadFromINI through the vtable).

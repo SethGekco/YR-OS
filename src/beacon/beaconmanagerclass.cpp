@@ -4,6 +4,7 @@
 #include "audio/voxclass.h"
 #include "beacon/beaconclass.h"
 #include "file/rawfileclass.h"
+#include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "mix/mixfileclass.h"
@@ -374,6 +375,79 @@ void BeaconManagerClass::DeleteAllBeacons(int houseId)
 			DeleteBeacon(houseId, slot);
 		}
 	}
+}
+
+// gamemd 0x430AC0 BeaconManagerClass::Draw(Surface*, RectangleStruct)
+void BeaconManagerClass::Draw(Surface * surface, RectangleStruct bounds)
+{
+	if (AllocatedCount == 0) { // +0x60
+		return;
+	}
+	for (int house = 0; house < 8; ++house) {
+		for (int slot = 0; slot < 3; ++slot) {
+			BeaconClass * const beacon = Beacons[house][slot];
+			// BeaconClass::VisibleToPlayer in line (HasHouse, both
+			// alliances, the house not defeated).
+			if (beacon != nullptr && beacon->VisibleToPlayer()) {
+				beacon->Draw(surface, bounds); // 0x430250
+			}
+		}
+	}
+}
+
+namespace {
+
+// The frame test of DrawRadar and IsRadarBeaconShown: the game frame
+// (0xA8ED84) modulo the period (+0x7C, signed) below the radar beacon frame
+// count plus one, which both read from the static instance (0x89C428), not
+// through `this`. Deliberate change: a period of 0 (the art not loaded)
+// divides by zero in the original; it answers false here.
+bool RadarBeaconFrameShows(BeaconManagerClass const & manager)
+{
+	if (manager.RadarBeaconAnimPeriod == 0) {
+		return false;
+	}
+	return Unsorted::CurrentFrame % manager.RadarBeaconAnimPeriod
+		< BeaconManagerClass::Instance.RadarBeaconFrameCount + 1;
+}
+
+} // namespace
+
+// gamemd 0x431700 BeaconManagerClass::DrawRadar(Surface *, RectangleStruct)
+void BeaconManagerClass::DrawRadar(Surface * surface, RectangleStruct bounds)
+{
+	if (AllocatedCount == 0 || !RadarBeaconFrameShows(*this)) {
+		return;
+	}
+	for (int house = 0; house < 8; ++house) {
+		for (int slot = 0; slot < 3; ++slot) {
+			BeaconClass * const beacon = Beacons[house][slot];
+			if (beacon != nullptr && beacon->VisibleToPlayer()) { // in line
+				beacon->DrawRadar(surface, bounds, false); // 0x430650
+			}
+		}
+	}
+}
+
+// gamemd 0x431800 BeaconManagerClass::IsRadarBeaconShown() (?)
+bool BeaconManagerClass::IsRadarBeaconShown() const
+{
+	if (AllocatedCount == 0) {
+		return false;
+	}
+	// Every house's row is looked at; a row stops at its first beacon the
+	// player sees.
+	bool seen = false;
+	for (int house = 0; house < 8; ++house) {
+		for (int slot = 0; slot < 3; ++slot) {
+			BeaconClass const * const beacon = Beacons[house][slot];
+			if (beacon != nullptr && beacon->VisibleToPlayer()) { // in line
+				seen = true;
+				break;
+			}
+		}
+	}
+	return seen && RadarBeaconFrameShows(*this);
 }
 
 // gamemd 0x431450 BeaconManagerClass::SetBeaconText(wchar_t const *, int, int, bool) (?)

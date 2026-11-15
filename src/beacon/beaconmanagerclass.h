@@ -5,10 +5,10 @@
 
 class BeaconClass;
 struct SHPStruct;
+class Surface;
 
 // The map beacons players place, three per house (YRpp
-// BeaconManagerClass.h). One instance, at 0x89C3B0. Draw and DrawRadar
-// are not converted (MERGE).
+// BeaconManagerClass.h). One instance, at 0x89C3B0.
 class BeaconManagerClass
 {
 public:
@@ -104,6 +104,28 @@ public:
 	// fields alone (its "Failed to load" log line is dropped). The old
 	// shapes are not freed.
 	void LoadArt();
+
+	// Every beacon the player sees (BeaconClass::VisibleToPlayer, in line),
+	// house by house, drawn on the battlefield (BeaconClass::Draw on
+	// `surface` within `bounds`); nothing before any beacon was allocated.
+	// YRpp's name and parameters.
+	void Draw(Surface * surface, RectangleStruct bounds);
+
+	// The radar beacons (YRpp's name and parameters): on the frames a
+	// beacon shows - the game frame modulo RadarBeaconAnimPeriod below
+	// the static instance's RadarBeaconFrameCount + 1, once any beacon was
+	// allocated - every beacon the player sees (VisibleToPlayer, in line)
+	// is drawn on the radar (BeaconClass::DrawRadar, not to clear).
+	// Deliberate change: a period of 0 (the art not loaded) divides by
+	// zero in the original; here nothing is drawn.
+	void DrawRadar(Surface * surface, RectangleStruct bounds);
+
+	// (?) Whether a radar beacon shows on this frame: some beacon the player
+	// sees (VisibleToPlayer, in line) and the frame test of DrawRadar.
+	// False before any beacon was allocated. Named by behavior;
+	// RadarClass::DrawPicture asks it. Deliberate change as DrawRadar for
+	// a period of 0 (false).
+	bool IsRadarBeaconShown() const;
 
 	static SHPStruct * BeaconArt;      // 0x89C474
 	static SHPStruct * RadarBeaconArt; // 0x89C478

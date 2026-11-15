@@ -173,6 +173,19 @@ public:
 	// gamemd 0x6F9DC0 TechnoClass::GetOwningHouse() const
 	HouseClass * GetOwningHouse() const override { return Owner; }
 
+	// Slot 23 (+0x5C), YRpp TechnoClass::Update (AI): one logic frame of a
+	// techno (techno/technoupdate.cpp; the steps in their order there):
+	// sounds, tints and the queued voice; berzerk running out; the
+	// estimated health; promotions; money drained and draining stopped
+	// between allies; the voxel tilt (an object it kills ends the frame);
+	// the behind-a-building mark; targets given up; recoils, the charge
+	// turret, the unload timer; MissionClass::Update; target scans;
+	// bombs, slaves and captives (a death ends the frame); self-healing,
+	// cloaking, spawns and sensing; the frame's animation stage, flashing
+	// and damage sparks; radar tracking; EMP running out. FootClass and
+	// BuildingClass run it as part of their own.
+	void Update() override;
+
 	// Slot 33 (+0x84): a jump through slot 34, so the type the concrete
 	// class answers.
 	TechnoTypeClass * GetTechnoType() const override;
@@ -1289,6 +1302,11 @@ public:
 	// Slot 163 (+0x28C): may be told to scatter: not while sleeping, sticky
 	// or unloading, and never a train.
 	virtual bool CanScatter() const;
+
+	// Slot 164 (+0x290): whether the object belongs to a team. Never for a
+	// techno (0x459D80 is vtable-only: xor al, al); FootClass's answer
+	// (BelongsToATeam, whether it has a Team) overrides it.
+	virtual bool BelongsToATeam() const { return false; }
 
 	// Slot 166 (+0x298): the type has a main voxel and that voxel loaded
 	// (the first byte of the VoxLib is clear).
@@ -2526,7 +2544,7 @@ public:
 	bool DiscoveredByCurrentPlayer = false;                // +0x41B
 	bool DiscoveredByComputer = false;                     // +0x41C
 	bool unknown_bool_41D = false;                         // +0x41D
-	bool unknown_bool_41E = false;                         // +0x41E
+	unsigned char unknown_bool_41E = 0;                    // +0x41E  a frame count Update takes down to 0 (YRpp: a bool)
 	bool unknown_bool_41F = false;                         // +0x41F
 	signed char SightIncrease = 0;                         // +0x420
 	bool RecruitableA = false;                             // +0x421

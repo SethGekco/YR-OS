@@ -1,11 +1,14 @@
 #pragma once
 
+#include <cstddef>
+#include <new>
+
 // The game's hashed dictionary (YRpp Dictionary.h; 0x38 bytes): TableSize
 // buckets of linked nodes, a key's bucket its hash (HashFunction, a
-// __fastcall) masked to TableBits bits. Only the layout and the lookups are
-// declared; the insertion, removal and resizing code is not converted. The
-// executable's own copies of KeyHash and FindValue for the owner-drawn
-// dialogs' dictionary are instantiated in ui/ownerdrawtooltip.cpp.
+// __fastcall) masked to TableBits bits. The layout, the lookups, the
+// insertion and the growth are declared; removal and shrinking are not
+// converted. The executable's own copies for the owner-drawn dialogs'
+// dictionary are instantiated in ui/ownerdrawtooltip.cpp.
 template<class K, class V>
 struct Dictionary
 {
@@ -52,6 +55,61 @@ struct Dictionary
 		}
 		*value = found;
 		return true;
+	}
+
+	// (?) A new node (operator new; the value default-constructed) holding
+	// `key` and a copy of `value` (V's operator=), put at the head of its
+	// bucket; Count one more. When Count / TableSize (as doubles) reaches
+	// ExpandThreshold the table grows (Expand, inlined). True. Duplicate
+	// keys are not looked for: the newer node is found first. Named by
+	// behavior.
+	bool Insert(K const & key, V const & value)
+	{
+		Node * const node = new Node; // 0x7C8E17; the original writes through a failed allocation
+		node->Key = key;
+		node->Value = value;
+		node->Next = nullptr;
+		Node *& bucket = Table[KeyHash(node->Key)];
+		if (bucket != nullptr) {
+			node->Next = bucket;
+		}
+		bucket = node;
+		++Count;
+		if (ExpandThreshold <= static_cast<double>(Count) / static_cast<double>(static_cast<int>(TableSize))) {
+			Expand();
+		}
+		return true;
+	}
+
+	// (?) Nothing while KeepSize is set; else the table doubles (TableBits
+	// one more), the new one zeroed, every node moved to the head of its
+	// new bucket (the old buckets in order, each chain from its head, so a
+	// chain that stays together is reversed) and the old table freed.
+	// Named by behavior.
+	void Expand()
+	{
+		if (KeepSize) { // cmp byte 1
+			return;
+		}
+		unsigned const oldSize = TableSize;
+		Node ** const old = Table;
+		TableSize = oldSize * 2;
+		++TableBits;
+		Table = static_cast<Node **>(::operator new(static_cast<std::size_t>(TableSize) * sizeof(Node *))); // 0x7C8E17
+		for (unsigned i = 0; i < TableSize; ++i) {
+			Table[i] = nullptr;
+		}
+		for (int i = 0; i < static_cast<int>(oldSize); ++i) {
+			Node * node = old[i];
+			while (node != nullptr) {
+				Node *& bucket = Table[KeyHash(node->Key)];
+				Node * const next = node->Next;
+				node->Next = bucket;
+				bucket = node;
+				node = next;
+			}
+		}
+		::operator delete(old); // 0x7C8B3D
 	}
 
 	Node ** Table = nullptr;                       // +0x00

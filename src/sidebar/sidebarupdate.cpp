@@ -10,12 +10,12 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "game/typeselecting.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
-#include "pending/seams_interface.h"
 #include "power/powerclass.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
@@ -361,7 +361,7 @@ bool StripClass::AI(int const & key, Point2D const & mouse)
 				VoxClass::Play("EVA_ConstructionComplete", -1, -1); // 0x83FA80; 0x752700
 				// The building given to the seam is the object when it is a
 				// building (always here), else none.
-				Seam::BuildingClass_SetSidebarTabObject(
+				Game::SetSidebarTabObject(
 					object->WhatAmI() == AbstractType::Building ? static_cast<BuildingClass *>(object) : nullptr); // 0x734250
 			}
 		}
@@ -374,7 +374,7 @@ bool StripClass::AI(int const & key, Point2D const & mouse)
 		}
 		FactoryClass * const factory = cameo.CurrentFactory;
 		if (factory != nullptr && (factory->Production.Rate == 0 || factory->IsSuspended // +0x38, +0x70
-			|| Seam::FactoryClass_IsOnHold(factory))) { // 0x4C9C50
+			|| factory->IsOnHold())) { // 0x4C9C50
 			// Stopped: the progress waits.
 			cameo.Progress.Rate = 0;                                  // +0x28
 			cameo.Progress.Timer.StartTime = Unsorted::CurrentFrame; // +0x1C

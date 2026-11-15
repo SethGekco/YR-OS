@@ -238,6 +238,134 @@ public:
 	// destination it heads for a cell on the edge opposite its house's.
 	// Always 3.
 	int Mission_SpyPlaneOverfly() override;
+	// Slot 151 (+0x25C), Mission_Patrol: unknown_bool_430 is set, then by
+	// MissionStatus. 0: without a destination the aircraft idles
+	// (EnterIdleMode(false, true)); with one it heads for a good landing
+	// spot there (Good_Landing_Spot; slot 288 with true), its team is told
+	// the destination as its mission target, and it goes to 1; either way
+	// the answer is the mission control's Rate x 900 (x87, truncated) plus
+	// 0 to 2 (the scenario's generator), as for an unknown status. 1:
+	// without a destination it idles; with one the locomotor moves to the
+	// destination's slot 19 coordinates, then 2. 3: it idles. 2: out of
+	// ammunition it docks (slot 330 with the type's Dock list; when one
+	// answers, slot 125 Enter with it, then 0); with ammunition (also
+	// after no dock, as long as there is ammunition) the greatest threat
+	// of kind 2 from where it is (slot 241), when it is an object, is
+	// attacked (slot 125 Attack, then 0). On a planning path, with no
+	// destination or one within 256 leptons (in X and Y; the game's square
+	// root, truncated), the next waypoint is clicked. Then: not moving
+	// (ILocomotion slot 4): 3; else with a destination whose cell (slot 19,
+	// divided by 256 toward zero) is no free landing spot
+	// (Is_Landing_Spot_Free, the aircraft counted): 0; else 4. 4: not
+	// moving: 3; a destination's cell no free landing spot: 0. The answer
+	// is 1 but for statuses 0 and unknown ones. Deliberate change: a
+	// missing locomotor counts as not moving and is not told to move (the
+	// original raises a COM error).
+	int Mission_Patrol() override;
+
+	// Slot 132 (+0x210), Mission_Attack: the attack run, by MissionStatus
+	// (the fire error is GetFireError with the selected weapon and range
+	// checked; "strafing" is IFlyControl Is_Strafe, "a fighter" Is_Fighter;
+	// "the delay" is the mission control's Rate x 900, truncated, plus 0 to
+	// 2 from the scenario's generator; "shuffle" is 1 with the Rules'
+	// CurleyShuffle, else 4). 0: unlocked; 1 with a target, else 10;
+	// answers 1. 1: unlocked, a shot owed (ShouldLoseAmmo) is taken from
+	// Ammo; without a target or ammunition 10, else it heads for
+	// FindFireLocation (slot 288 with true) and goes to 3 with a
+	// destination, 10 without; the delay. 3: as 1 for the owed shot and
+	// the lock; without a target or ammunition 10 (answers 1). Strafing,
+	// nearer the target than the first weapon's Range: 4; farther: it
+	// heads for the target. Not strafing: a fighter, or a locomotor not
+	// moving (ILocomotion slot 32), 4. Then without a destination 1;
+	// within 0x200 leptons of it the second facing turns to the target,
+	// and within 0x10 it is 4 with no destination; farther the second
+	// facing turns from its first weapon's FLH toward the destination.
+	// 4: without a target or ammunition 10; not strafing, both facings
+	// turn to the target. OK: a shot owed, the weapon's Burst shots fired
+	// (slot 243), what stands in the target's cell scattered
+	// (ScatterContent from where the aircraft is); strafing it is locked
+	// and 6, a fighter locked and 1 (10 without ammunition), both
+	// answering the first weapon's ROF; else 5. FACING: without
+	// ammunition 10; close enough (slot 235) and not strafing, 4 for a
+	// fighter, else shuffle; otherwise 1; answers 45 strafing. REARM:
+	// nothing. CLOAKED: it uncloaks (slot 279). Others: without
+	// ammunition 10; not strafing 5. These answer 1. 5: without a target
+	// 10 (answers 1); both facings turn to the target. OK: one shot and
+	// the scatter, then 10 without ammunition, else shuffle. FACING: as
+	// in 4 without the fighter's case (45 strafing). REARM: nothing.
+	// CLOAKED: it uncloaks. Others: without ammunition 10, else shuffle
+	// when close enough, else 1. The delay. 6, 7, 8: without a target 10;
+	// OK, FACING, RANGE (first heading for the target) and CLOAKED: one
+	// shot, the scatter, it heads for the target and goes on to the next
+	// step, answering the first weapon's ROF. 9: the same without heading
+	// for the target, then 3, answering the first weapon's Range plus
+	// 0x400 over the type's Speed. Other errors in 6 to 9: without
+	// ammunition 10 and unlocked; answers 1. 10: unlocked, a shot owed
+	// taken (not below 0); with ammunition and a target 1 (answers 1);
+	// out of ammunition a spawned aircraft, or one of a human house,
+	// drops its target. Then it heads for a cell on its house's edge
+	// (MapClass::PickCellOnEdge), and with an air strike and ammunition
+	// queues Retreat, else idles (EnterIdleMode(false, true));
+	// IsReturningFromAttackRun is set; answers 1. 2 and unknown steps:
+	// the delay. Deliberate changes: a missing locomotor counts as not
+	// moving (the original raises a COM error), and a type of Speed 0
+	// answers 1 in 9 (the original divides by zero).
+	int Mission_Attack() override;
+
+	// Slot 139 (+0x22C), Mission_Move. A Carryall's type hands over to
+	// Mission_Move_Carryall. Otherwise by MissionStatus. 0: without a
+	// destination the aircraft idles (EnterIdleMode(false, true)); with
+	// one it heads for a good landing spot there (Good_Landing_Spot; slot
+	// 288 with true) and goes to 1; either way the answer is the mission
+	// control's Rate x 900 (x87, truncated) plus 0 to 2 (the scenario's
+	// generator), as for an unknown status. 1: without a destination it
+	// idles; with one the locomotor moves to the destination's slot 19
+	// coordinates, then 2. 2: on a planning path, with no destination or
+	// one less than 256 leptons away in X and Y (Math::Length of the
+	// difference with Z 0), the next waypoint is clicked; then not moving
+	// (ILocomotion slot 4): 3; a destination whose cell (slot 19, divided
+	// by 256 toward zero) is the aircraft's own (slot 110): 3; one whose
+	// cell is no free landing spot (Is_Landing_Spot_Free, the aircraft
+	// counted): 0; else 4. 3: idles once the locomotor stops. 4: as 2
+	// without the planning path and the last step (it stays 4). The
+	// answer is 1 but for statuses 0 and unknown ones. Deliberate changes:
+	// a missing locomotor counts as not moving and is not told to move
+	// (the original raises a COM error), and a missing planning path does
+	// nothing (the original calls into it).
+	int Mission_Move() override;
+
+	// (?) Mission_Move of a Carryall (the log lines name it
+	// Do_MISSION_MOVE_Carryall), by MissionStatus. 0 (VALIDATE_LZ):
+	// without a destination it idles. With one that is a techno, while
+	// nothing is on board, the aircraft's house allied to it and (a techno
+	// flag set) its house allied to the aircraft: a vehicle is asked by
+	// radio (any other first contact dropped, NotifyUnlink): RequestLink
+	// then QueryCanTote; when either is not answered AnswerPositive the
+	// aircraft gives up (after RequestLink: no destination; after
+	// QueryCanTote: NotifyUnlink to its contact) and idles; otherwise
+	// NotifyBeginLoad. Then it heads for a good landing spot at the
+	// destination (slot 288 with true), its team is told the destination
+	// as its mission target, and 1. Statuses 0 and unknown ones answer the
+	// mission control's Rate x 900 plus 0 to 2. 1: as Mission_Move's 1.
+	// 2 (FLY_TO_LZ): a destination other than a cell that is not the
+	// first radio contact: 0 ("Lost contact"); a cell destination whose
+	// landing zone is not clear (slot 340): 0. When the locomotor's status
+	// (ILocomotion slot 36) is 1, a vehicle destination standing on
+	// another cell than the aircraft's (both by their Location, toward
+	// zero) gives 0 ("Target moved"), else IsCarryallNotLanding is
+	// cleared. Then not moving: 3. 3 (LAND): with cargo on board, waiting
+	// for a techno to enter (QueueUpToEnter) sets IsCarryallNotLanding;
+	// otherwise the cargo is set down (Drop_Off_Cargo between Mark Up and
+	// Mark Down) and 0. With no cargo it is picked up: lifted (Mark Up),
+	// the unit of the aircraft's cell (on the bridge when the cell is a
+	// bridge head), if it is the first radio contact and answers
+	// QueryMoving with AnswerPositive, is limboed, taken off the bridge,
+	// marked as on a Carryall and added to the passengers; otherwise 0.
+	// Then NotifyUnlink, Mark Down, IsCarryallNotLanding set, idle. The
+	// answer is 1 but for statuses 0 and unknown ones. Deliberate change:
+	// a missing locomotor counts as not moving with status 0 and is not
+	// told to move (the original raises a COM error). Named by behavior.
+	int Mission_Move_Carryall();
 
 	// (?) A Carryall's cargo set down (the log line says "Dropping off
 	// cargo"): the first passenger, at the aircraft's place on the ground

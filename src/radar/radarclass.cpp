@@ -1417,10 +1417,138 @@ void RadarClass::Init_IO()
 	options.GadgetClass::MarkRedraw();
 }
 
-// pending 0x653100 RadarClass::Draw(bool)
+#include "drawing/shapedraw.h"
+#include "graphics/shpstruct.h"
+#include "radar/radareventclass.h"
+#include "runtime/systemtimer.h"
+#include "sidebar/sidebarclass.h"
+#include "ui/ownerdraw.h"
+
+namespace {
+
+// The sidebar's width: read-only data at 0x7F5BF8.
+constexpr int RadarDrawSidebarWidth = 168;
+
+// `frame` of `shape` at `where` on the sidebar surface within its whole
+// rectangle: no flags, brightness 1000 (CC_Draw_Shape 0x4AED70; in line in
+// each place Draw uses it).
+void DrawOnSidebar(ConvertClass * convert, SHPStruct * shape, int frame, Point2D const & where)
+{
+	Surface * const sidebar = DSurface::Sidebar; // 0x887300
+	RectangleStruct bounds;
+	sidebar->GetRect(&bounds); // slot 30 (+0x78)
+	CC_Draw_Shape(sidebar, convert, shape, frame, &where, &bounds, 0, nullptr, 0, 0, 1000, 0, nullptr, 0, 0, 0);
+}
+
+} // namespace
+
+// gamemd 0x653100 RadarClass::Draw(bool)
+// From the disassembly: the pseudocode loses the surfaces, the button
+// objects and the switch's table (0x653734).
 void RadarClass::Draw(bool full)
 {
-	Pending::Call<void>(0x653100, this, full);
+	if (Unsorted::ArmageddonMode) { // 0xA8ED6B
+		unknown_bool_14DA = false; // +0x14DA
+		unknown_bool_14D9 = false; // +0x14D9
+		return;
+	}
+	unknown_bool_14DA = unknown_bool_14DA || full;
+	unknown_bool_14D9 = unknown_bool_14D9 || unknown_bool_14DA;
+	if (unknown_bool_14D9) {
+		// The top piece over the radar and the two buttons.
+		DrawOnSidebar(FileSystem::SIDEBAR_PAL, OwnerDraw::SideTopPieceShape, 0, Point2D{unknown_11E4, unknown_11E8}); // 0x87F6CC, 0xB0F9E0; +0x11E4, +0x11E8
+		InitialValues::g_b04978.ShapeButtonClass::Draw(true); // 0x69DEB0 on the diplomacy button
+		InitialValues::g_b04910.ShapeButtonClass::Draw(true); // the options button
+	}
+	bool stepped = false;
+	if (unknown_14AC != 1) { // +0x14AC
+		// The animation steps once its timer (+0x1500) runs out on the
+		// system clock (the arithmetic of 0x4F1B20 in line).
+		if (unknown_14AC != 0 && unknown_timer_1500.GetSystemTimeLeft() == 0) {
+			// The timer restarted for 4 ticks. The executable also copies
+			// an uninitialized stack word into Clock (+0x1504), which
+			// carries no data; it is left as it is here.
+			unknown_timer_1500.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+			unknown_timer_1500.TimeLeft = 4;
+			stepped = true;
+			if (unknown_14AC == 2) {
+				// Closing: back to frame 0 and off.
+				if (--unknown_14FC <= 0) { // +0x14FC
+					unknown_14AC = 0;
+					unknown_14C0.EndLooping(); // 0x406060 on +0x14C0
+					unknown_14FC = 0;
+				}
+			} else if (++unknown_14FC >= 0x20) {
+				// Opening: on at frame 0x20.
+				unknown_14C0.EndLooping();
+				unknown_14AC = 1;
+				unknown_bool_14DA = true;
+				unknown_14FC = 0x20;
+			}
+		}
+		// The executable reads the frame count through AnimationShape
+		// unchecked (a fault while the art is not loaded); without the art
+		// no frame is drawn here.
+		SHPStruct const * const animation = static_cast<SHPStruct *>(AnimationShape); // 0xB04A38
+		if (unknown_14AC != 1 && (unknown_bool_14D9 || stepped) && unknown_14FC >= 0 && animation != nullptr
+			&& unknown_14FC < animation->Frames) { // +0x06
+			DrawOnSidebar(OwnerDraw::GetRadarConvert(), static_cast<SHPStruct *>(AnimationShape), unknown_14FC, // 0x72F510
+				Point2D{unknown_11E4, unknown_11EC}); // +0x11EC
+			unknown_rect_120C = RectangleStruct{unknown_11E4, unknown_11EC, RadarDrawSidebarWidth, 0x6E}; // +0x120C
+		}
+	}
+	RadarEventClass::UpdateAll(); // 0x65FDD0
+	DrawPicture();                // 0x656EC0
+	if (unknown_14AC == 1) {
+		switch (unknown_14B0) { // +0x14B0
+		case 1:
+		case 4:
+			break;
+		case 2:
+			// The kill board.
+			if (!unknown_bool_14D9) {
+				break;
+			}
+			unknown_bool_14D9 = false;
+			if (unknown_bool_14DA) {
+				DrawOnSidebar(OwnerDraw::GetRadarConvert(), static_cast<SHPStruct *>(AnimationShape), 0x20, Point2D{unknown_11E4, unknown_11EC});
+				DrawKillBoard(); // 0x653FA0
+				unknown_rect_120C = RectangleStruct{unknown_11E4, unknown_11EC, RadarDrawSidebarWidth, 0x6E};
+			} else {
+				DrawKillBoard();
+				unknown_rect_120C = RectangleStruct{unknown_11F0, unknown_11F4, unknown_1200, unknown_1204}; // +0x11F0, +0x11F4, +0x1200, +0x1204
+			}
+			break;
+		case 3:
+			UpdateMovie(); // 0x6579E0
+			break;
+		default:
+			if (!unknown_bool_14D9) {
+				break;
+			}
+			unknown_bool_14D9 = false;
+			DrawOnSidebar(OwnerDraw::GetRadarConvert(), static_cast<SHPStruct *>(AnimationShape), 0, Point2D{unknown_11E4, unknown_11EC});
+			unknown_rect_120C = RectangleStruct{unknown_11E4, unknown_11EC, RadarDrawSidebarWidth, 0x6E};
+			break;
+		}
+	}
+	if (unknown_bool_14DA) {
+		unknown_bool_14DA = false;
+		InitialValues::SidebarClass_ToggleRepairButton.ShapeButtonClass::Draw(true); // 0xB0B3A0
+		InitialValues::g_b07df8.ShapeButtonClass::Draw(true);                        // 0xB07DF8, the sell button
+	}
+	// A button drawn (IsDrawn, +0x54) widens the redrawn rectangle to take
+	// it in (Drawing::Union's arithmetic in line, its +1 included).
+	if (InitialValues::g_b04978.IsDrawn) { // 0xB049CC
+		RectangleStruct const button{DiplomacyButtonPlace.X, DiplomacyButtonPlace.Y, DiplomacyButtonSize.X, DiplomacyButtonSize.Y}; // 0xB04A00, 0xB04A08
+		Drawing::Union(&unknown_rect_120C, unknown_rect_120C, button);
+		SidebarClass::ActiveStripChanged = true; // 0xB0B518
+	}
+	if (InitialValues::g_b04910.IsDrawn) { // 0xB04964
+		RectangleStruct const button{OptionsButtonPlace.X, OptionsButtonPlace.Y, OptionsButtonSize.X, OptionsButtonSize.Y}; // 0xB048C8, 0xB048D0
+		Drawing::Union(&unknown_rect_120C, unknown_rect_120C, button);
+		SidebarClass::ActiveStripChanged = true;
+	}
 }
 
 #include "audio/audiostream.h"

@@ -53,8 +53,9 @@ public:
 	CDTimerClass unknown_timer_30;   // +0x30
 };
 
-// The neurons' owner (YRpp NeuronClass.h, "even more question marks"),
-// 0x18 bytes: a vtable (0x7E3E74) and the neurons.
+// The neurons' owner (YRpp NeuronClass.h, "even more question marks"): a
+// vtable (0x7E3E74), the neurons and two words after them (YRpp gives
+// 0x18 bytes, but the code at 0x43A6B0 writes +0x1C and +0x20).
 class BrainClass
 {
 public:
@@ -70,4 +71,28 @@ public:
 	// YRpp: VectorClass<NeuronClass*>; the destructor reads the count at
 	// +0x14, the DynamicVectorClass's.
 	DynamicVectorClass<NeuronClass *> Neurons; // +0x04
+
+	// (?) As the destructor without the freeing: every neuron listed is
+	// destroyed (its deleting destructor, slot 8) and its entry cleared,
+	// the count read once first; then the list cleared (its slot 3).
+	// Named by behavior.
+	void Clear();
+
+	// (?) Clear, then the two words after the list set: +0x1C to `first`
+	// and +0x20 to `limit`. Named by behavior.
+	void Reset(int first, int limit);
+
+	// (?) The brain's part of a save: the neuron count (4 bytes, the
+	// stream's Write), then each neuron's own Save (slot 6, with
+	// `clearDirty`) for as many as were counted. E_POINTER for a null
+	// stream; the first failing answer (negative) is answered at once;
+	// otherwise 0 (an S_FALSE from Write or a neuron counts as success).
+	// Deliberate: a null entry, which the executable calls through, is
+	// skipped. Named by behavior.
+	long Save(IStream * stream, int clearDirty);
+
+	int unknown_1C = 0; // +0x1C  (?) Reset's first argument
+	// (?) The most neurons the brain takes: the adding code at 0x43A700
+	// adds one only while the count is below it. Named by behavior.
+	int MaxNeurons = 0; // +0x20
 };

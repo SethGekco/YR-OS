@@ -12,7 +12,6 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_interface.h"
 #include "ui/shapebuttonclass.h"
 #include "ui/wwmouseclass.h"
 
@@ -243,7 +242,7 @@ void TacticalClass::DrawPlacement(bool alpha)
 				Point2D const where{screen.X - TacticalPos.X - 30, screen.Y - TacticalPos.Y};
 				if (MapClass::Instance.CoordinatesLegal(cell)) { // 0x568300
 					CellClass * const here = MapClass::Instance.GetCellAt(cell);
-					if (!Seam::CellClass_DrawPlacement(here, &where, &DSurface::ViewBounds, alpha)) {
+					if (!here->DrawPlacement(&where, &DSurface::ViewBounds, alpha)) { // 0x47EC90
 						everywhere = false;
 					}
 				}
@@ -307,7 +306,7 @@ void TacticalClass::DrawPlacement(bool alpha)
 			ProjectLeptons(&projected, corner.X, corner.Y);
 			Point2D const where{Div256(projected.X) - TacticalPos.X - 30, Div256(projected.Y) - TacticalPos.Y};
 			if (MapClass::Instance.CoordinatesLegal(cell)) {
-				Seam::CellClass_DrawPlacement(MapClass::Instance.GetCellAt(cell), &where, &DSurface::ViewBounds, alpha);
+				MapClass::Instance.GetCellAt(cell)->DrawPlacement(&where, &DSurface::ViewBounds, alpha); // 0x47EC90
 			}
 		}
 	}

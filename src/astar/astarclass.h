@@ -106,6 +106,13 @@ public:
 	// buffer is written through in the executable and left null here.
 	AStarClass();
 
+	// Frees what the constructor and the table makers allocated: each
+	// queue's pointer array and the queue, the two node buffers, the four
+	// per-cell tables, each level's three tables (every pointer cleared),
+	// then the zone-level node buffer (its pointer kept); the three
+	// blocked-connection lists are destroyed after.
+	~AStarClass();
+
 	// (?) Sizes the per-cell tables for a map whose playable square is
 	// `rect` (its Width and Height): the four tables (VisitCounts,
 	// AltVisitCounts, Distances, AltDistances) are freed and allocated anew

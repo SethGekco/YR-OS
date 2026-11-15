@@ -781,6 +781,15 @@ public:
 	// empty vector gives (0, 0, 0).
 	static CoordStruct * AverageLocation(CoordStruct * result, DynamicVectorClass<ObjectClass *> const & objects);
 
+	// (?) Of `objects`, the one nearest `location` (the game's square root
+	// of the summed squares of the Location differences, truncated): the
+	// list is walked from the last object to the first, the last one is
+	// taken whatever its distance and an earlier one only when strictly
+	// nearer. Null for an empty list. A __fastcall free function of this
+	// file (the vector in ECX, `location` in EDX); EventClass's planning
+	// code asks it. Named by behavior.
+	static ObjectClass * NearestTo(DynamicVectorClass<ObjectClass *> const & objects, CoordStruct const & location);
+
 	// The link drawn from a mind controller to what it controls (YRpp's
 	// name; a __thiscall whose object is not read, static as YRpp has it):
 	// a 3 x 3 dot in `color` at each end, then 32 straight pieces between

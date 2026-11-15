@@ -29,6 +29,15 @@ class SuperClass : public AbstractClass
 public:
 	SuperClass() = default;
 
+	// 0x6CAEC0, the class factory's constructor (CreateInstance 0x6BF690),
+	// the one a saved game's weapons are made with, run over an object the
+	// C++ default constructor made (AbstractClass's part, 0x410170, ran
+	// there): what the constructor below sets, but no type or owner, the
+	// UIName the empty string, and ReadyFrame and CameoChargeState not
+	// written; the weapon joins Array (a full array that cannot grow
+	// leaves it out), not the notification lists. No id is made.
+	void ConstructNoInit();
+
 	// A new instance of `type` for `owner`: no custom charge time, the
 	// recharge timer started now with nothing on it, no blink, no special
 	// sound pending (-1), able to be held, the chronosphere cell the zero

@@ -28,6 +28,7 @@ class InfantryClass;
 class DisplayClass;
 class MapClass;
 class ObjectClass;
+class RadarClass;
 class RulesClass;
 class SlaveManagerClass;
 class SuperClass;
@@ -107,5 +108,10 @@ namespace Seam {
 // converted in wave 18g, sidebar/sidebarart.cpp and sidebar/
 // scrollclass.cpp; MapClass::MouseOneTime and MouseUpdate call them on
 // TabClass::Instance and ScrollClass::Instance.)
+
+// (0x658640 RadarClass::Refresh_Diplomacy_Dialog was a forwarder here,
+// opened in wave 18b; converted in the same wave by the upper range,
+// radar/radarpanels.cpp; HouseClass::AcceptDefeat calls it on
+// RadarClass::Instance. No forwarder is open here.)
 
 } // namespace Seam

@@ -9,6 +9,7 @@
 class AnimClass;
 class BSurface;
 class BuildingLightClass;
+class CCINIClass;
 class CellClass;
 class FactoryClass;
 class FoggedObjectClass;
@@ -117,6 +118,35 @@ public:
 	// width and in Y by its height (without the bib).
 	CoordStruct * GetCoords(CoordStruct * result) const override;
 
+	// Slot 23 (+0x5C), YRpp AI: one logic frame. In order: the working /
+	// not-working sound follows the power (on a change UpdatePowerState
+	// runs); the damage fires come (CreateDamageFireAnims) or go with the
+	// health (red for a garrisonable type, else yellow); a turret's
+	// TurretIsRotating; a temporal weapon warping it runs its frame. A
+	// building being warped out or in only sparkles (ChronoSparkle1 every
+	// 24 frames, at each occupant's muzzle position when it has
+	// MaxNumberOccupants) and drops its target. Otherwise: cash production
+	// (when one frame is left on CashProductionTimer it restarts and, for a
+	// powered building of a house whose country is not MultiplayPassive,
+	// pays or charges ProduceCashAmount), an airstrike aimed at it redraws
+	// it, a SAM drops a target that is not flying, UpdateAnimations,
+	// IsReadyToCommence cleared when the next mission was taken, then
+	// TechnoClass's frame (TechnoClass::Update). A building still alive: gattling bookkeeping (TurretAnimFrame
+	// counts while the gattling value is above 0, twice when not attacking,
+	// and the value runs down GuardAreaTargetingDelay + 5 frames after the
+	// last shot), Ammo refilled to the type's for anything but a hospital
+	// or armory, the queued state animation started, a health change
+	// rechecks the owner's power and radar. At no health the fires go and,
+	// once C4Timer is out, the building leaves (Limbo, EjectSurvivors with
+	// C4AppliedBy, UnInit, AfterDestruction). Else UpdateDelayedFire,
+	// UpdateOverpowered (Overpowerable types, in line), UpdateGarrisonOwner
+	// (CanBeOccupied types), UpdateRepairs, UpdateFactory (types with a
+	// Factory), a planted C4 that went off (all the health as C4Warhead
+	// damage, or, for a BridgeRepairHut, the wooden or concrete bridge
+	// around it destroyed), and a target out of reach dropped (an aircraft
+	// only once it has landed).
+	void Update() override;
+
 	// Slot 32 (+0x80): a jump into the type's IsVehicle.
 	bool IsStrange() const override;
 
@@ -169,6 +199,44 @@ public:
 
 	// Slot 61 (+0xF4): clears that bit.
 	void UnmarkAllOccupationBits(CoordStruct const & coords) override;
+
+	// Slot 64 (+0x100), YRpp KickOutUnit: lets `techno` out of the
+	// building (`cell` the exit cell asked for). Answers 0 (failed), 1
+	// (busy) or 2 (out); the object is first marked IsInPlayfield. Unlimbo
+	// runs with ScenarioInit raised by one on most roads.
+	// - An aircraft (the owner's AI state and ProducingAircraftTypeIndex
+	//   reset): with a free dock (or an ion storm and a type not
+	//   AirportBound) it lands on the pad (SetZ 0; on the dock coordinates
+	//   with PoseDir, linked and tethered, DockNowHeadingTo this, sent on to
+	//   ArchiveTarget unless AirportBound; during an ion storm next to the
+	//   building instead); without one an AirportBound type fails, any
+	//   other comes in at a random cell of the visible map's edge nearer
+	//   the building and flies (ForceMission Move) to ArchiveTarget or a
+	//   place near the building.
+	// - A unit or infantry: busy unless the building is a hospital, armory
+	//   or weapons factory or has a free radio link; the AI state reset for
+	//   the kind (not for a hospital or armory). A refinery or weeder puts
+	//   its vehicle two cells off and starts it harvesting (answering 0, a
+	//   quirk), anything else is scattered. A shipyard: a cell toward
+	//   ArchiveTarget off the building on free water, else a free cell
+	//   nearby. A war factory: SetArchiveTarget; while unloading an idle
+	//   factory building of the same type lets it out, else busy; otherwise
+	//   out at GetExitCoords, linked, tethered, and the factory unloads.
+	//   Other buildings: at FindExitCell's cell (failed when none), on the
+	//   building's own cell next to it (moved by ExitCoord for the
+	//   barracks' exits), facing outward; barracks first copy a soldier
+	//   into each of the owner's cloning vats; the product moves out and a
+	//   computer's (or a hospital's) guards where WhereToGo sends it.
+	// - A building of the AI's base plan (not for a human owner): placed at
+	//   its node's cell, a found place (FindBuildLocation with
+	//   ScoreByDistance) or its upgrade cell; FlushForPlacement decides:
+	//   placed (2; slave miner deployed, wall or firestorm wall made, a wall
+	//   tower takes the next base defence node's place), busy (1; the
+	//   node's failures counted, a node that failed too often in
+	//   multiplayer dropped) or refused (0; the nodes at that cell forgotten,
+	//   or a wall or gate node dropped).
+	// - Anything else fails.
+	int KickOutUnit(TechnoClass * techno, CellStruct cell) override;
 
 	// Slot 73 (+0x124): TechnoClass's body first (false ends it), then by
 	// the kind of mark.
@@ -384,6 +452,51 @@ public:
 
 	// gamemd 0x454250 BuildingClass::ReadyToNextMission() const
 	bool ReadyToNextMission() const override { return IsReadyToCommence != false; }
+
+	// Slot 135 (+0x21C): guarding. A gattling type's spin slows by the
+	// mission's accumulated time first (GattlingRateDown, the time
+	// cleared). An armed building (slot 171) is ready to commence and,
+	// with a target, switches to Attack (1) - unless it is an EMPulseCannon,
+	// a superweapon building (one whose weapon needs an auxiliary building
+	// the owner has none active of guards like the others) or an empty
+	// garrison (CanBeOccupied, no occupants); otherwise it waits the
+	// mission control's AARate. An unarmed building answers 100 for
+	// HasStupidGuardMode; otherwise status 0 takes the idle state
+	// (BeginMode(1)) and goes to status 1, where a repair, reload or bunker
+	// building queues Repair for the first linked techno that is entering,
+	// within 64 leptons and answers QueryMoving positively (and is done);
+	// a weapons factory then clears its bib (ClearFactoryBib). A reloading
+	// building with a link that does not answer QueryReadiness but answers
+	// QueryMoving positively queues Repair. The delay: Rate (three times
+	// for anything but a repair building) plus 0 to 2.
+	int Mission_Guard() override;
+
+	// Slot 143 (+0x23C): unloading. Occupants are thrown out first
+	// (EjectOccupants(false, false)). An absorber (UnitAbsorb,
+	// InfantryAbsorb) with passengers lets the first one out: of the eight
+	// directions from the one opposite the building's facing, the first
+	// whose next two cells are free for it (then: whose next cell is free,
+	// from the second direction on) and not flagged 0x100; it is put down
+	// there (infantry at a free spot of the cell, others in a nearby free
+	// cell for its speed type), facing that way, with ScenarioInit raised
+	// meanwhile; leaving a bio reactor plays LeaveBioReactorSound and
+	// counts the infantry for its house again; it moves on to the farther
+	// cell (the nearer one in the second pass) and an ExtraPowerBonus
+	// building rechecks its owner's power. When it cannot be put down it
+	// goes back inside (Undiscover). A building that is no weapons factory
+	// toggles a super gap generator's radius (with power; otherwise the
+	// plain radius again) and goes back to Guard (answering 1). A weapons
+	// factory steps its door: 0 the vehicle inside guards, the door opens,
+	// the production animation plays (damaged at yellow health), status 1
+	// (4 for a naval yard); 1 the bib is cleared (ClearFactoryBib) - status
+	// 2 once nothing is in the way; 2 with the door open the vehicle moves
+	// out: a Drive locomotor along track 0x42 to the exit, a Tunnel or
+	// Teleport one carried by a new Drive locomotor (destroyed by C4 when
+	// that cannot carry it), anything else to the cell four right and one
+	// down; at half speed, status 3 (no vehicle: the door closes, status
+	// 4); 3 the door closes once the vehicle is untethered; 4 once shut
+	// the building idles. The delay: Rate plus 0 to 2.
+	int Mission_Unload() override;
 
 	// Slot 136 (+0x220): guarding an area is plain guarding for a
 	// building: a jump through slot 135 (Mission_Guard).
@@ -1031,6 +1144,31 @@ public:
 	// Named by behavior.
 	void SellUpgradesAndSelf();
 
+	// (?) A spy of `spyHouse` walked in (InfantryClass, 0x51A00B); nothing
+	// at all when `spyHouse` owns the building. When the owner or the spy's
+	// house is the current player a radar event of kind 9 is made at the
+	// building's cell; the voices below play only when it was made (but
+	// the superweapon's owner hears its at once). By the type: a Radar
+	// resets the owner's shroud (EVA_RadarSabotaged to the owner,
+	// EVA_BuildingInfRadarSabotaged to the spy, neither while the owner's
+	// spy satellite is up); one with Power above 0 blacks the owner out
+	// for [General] SpyPowerBlackout frames (EVA_PowerSabotaged to the
+	// owner, else EVA_BuildingInfiltrated and EVA_EnemyBasePoweredDown to
+	// the spy); one of [AI] BuildTech gives the spy's house the tech of
+	// its AIBasePlanningSide (0, 1, else 2) and a tech-tree recheck
+	// (EVA_TechnologyStolen to the owner, EVA_BuildingInfiltrated and
+	// EVA_NewTechnologyAcquired to the spy); one with a SuperWeapon resets
+	// the owner's (SuperClass::Reset; EVA_BuildingInfiltrated to the
+	// owner without the event check, else to the spy); one with Storage
+	// moves SpyMoneyStealPercent of the owner's Available_Money (x87,
+	// truncated) to the spy's house (EVA_CashStolen, EVA_BuildingInf-
+	// CashStolen); a war factory or barracks (Factory UnitType or
+	// InfantryType) makes the spy's house's new vehicles or infantry
+	// veteran, with a recheck and, for the current player, the sidebar
+	// flag (CCToolTip::SidebarDirty), and the voices of the tech case.
+	// Then slot 73 (Mark) with Change. Named by behavior.
+	void Infiltrate(HouseClass * spyHouse);
+
 	// (?) Whether the building may turn back into its UndeploysInto
 	// vehicle: any building that has one, except a ConstructionYard, which
 	// may only in a multiplayer game with MCVRedeploy, for a human owner,
@@ -1061,6 +1199,39 @@ public:
 	// or with one or two when the building has power and its owner's power
 	// percentage is exactly 1 (or not a number). Named by behavior.
 	void UpdateOverpowered();
+
+	// (?) The AI's repairs and sales, then one repair step. For a house
+	// whose IQLevel2 reaches IQRepairSell, a building neither being built
+	// nor sold that can be repaired: with CreditReserve or more to spend, a
+	// house not repairing yet starts repairing it (slot 103 with 1) when it
+	// was captured, is ShouldRebuild or the house is human, a computer
+	// house then waiting RepairDelay x 225 to x 1800 frames (RepairTimer);
+	// with less, a building in a multiplayer game (or AI_Sellable) that was
+	// attacked, of a house with IQSellBack, untagged, not a building
+	// factory and below ConditionRed sells (slot 104 with 1) when 0 to 50
+	// drawn is below the house's TechLevel. Every RepairRate frames a
+	// building being repaired flips NeedsRepairs and buys one step
+	// (GetRepairStepCost, GetRepairStep; without the money repairing
+	// stops), up to Strength; crossing ConditionYellow swaps the running
+	// animations for their damaged or plain pictures, and above it the
+	// damage smoke stops; a changed picture asks for a redraw. Named by
+	// behavior.
+	void UpdateRepairs();
+
+	// (?) The factory of a building with a Factory kind. A finished object
+	// is let out once FactoryRetryTimer is out (slot 64 with the zero
+	// cell): out (2), the type's CreateUnitSound plays, the owner registers
+	// it, the factory completes and goes; blocked (1), FactoryRetryTimer
+	// waits PlacementDelay; refused (0), the factory abandons and goes (a
+	// naval building object first clears its owner's NodeLogic_1F0). Then,
+	// for a house whose Production has begun and a building neither being
+	// built nor sold: without a factory, with more than 10 credits to
+	// spend, a new factory takes the house's producing type of the kind (a
+	// vehicle type only when it and the building agree on Naval) and is
+	// unsuspended, or goes when it refuses; with one, once FactoryRetryTimer
+	// is out, a factory not producing (Production.Rate 0) or suspended
+	// abandons and goes. Named by behavior.
+	void UpdateFactory();
 
 	// (?) The power went: the LowPower animation plays (its damaged picture
 	// at or below ConditionYellow) and every slot whose PoweredSpecial is
@@ -1583,6 +1754,27 @@ public:
 	// of one.
 	void FreezeInFog(DynamicVectorClass<FoggedObjectClass *> * list, CellClass * cell, bool flag);
 
+	// The scenario's [Structures] section, emptied, then one line per
+	// building on the map (not in limbo) whose type is not a laser fence
+	// (WriteINILine).
+	static void WriteINI(CCINIClass * ini);
+
+	// (?) The nearest of `house`'s repair stations (UnitRepairStations)
+	// that `techno` may enter (its SendCommand QueryCanEnter answers
+	// anything but 0), nearer than 20 cell diagonals (the 3D distance in
+	// leptons, chopped, below 7,240); null when none is. Ties keep the
+	// first. A fastcall static (house in ECX, techno in EDX) the unit's
+	// update calls for a damaged unit on guard. Named by behavior.
+	static BuildingClass * FindRepairStation(HouseClass * house, TechnoClass * techno);
+
+	// (?) The building's [Structures] line, keyed by its id (Fetch_ID):
+	// house, type, health in 256ths (rounded), cell X, Y, facing in 256ths,
+	// tag ("None"), AI_SELLABLE, AI_REBUILDABLE, powered, upgrade count,
+	// the spotlight's behaviour (0 without one), the three upgrades' IDs
+	// ("None"), AI_REPAIRABLE and ShowRealName, comma separated. Named
+	// by behavior.
+	void WriteINILine(CCINIClass * ini);
+
 	// Every building alive (YRpp BuildingClass::Array, 0xA8EB40): the
 	// generated BuildingClass_Array of game/initialvalues.h.
 	static DynamicVectorClass<BuildingClass *> & Array;
@@ -1593,14 +1785,21 @@ public:
 
 	// (?) The picture a cloak generator draws its circle into: a square
 	// surface of one byte per pixel (0x89DDC0), made by
-	// BuildingTypeClass::Init_Cloak_And_ToTile (0x465450) when some type
-	// has a cloak radius; null until then. Named by behavior.
+	// BuildingTypeClass::Init_Cloak_And_ToTile (0x465450) and
+	// BuildingTypeClass::Init (0x45E970) when some type has a cloak radius;
+	// null until then. Named by behavior.
 	static BSurface * CloakMask;
 
 	// The depth shape buildings are drawn against (0x89DDBC, YRpp
 	// FileSystem::BUILDINGZ_SHA); null until the file loader sets it
 	// (MERGE: belongs with the other loaded files).
 	static SHPStruct * BuildingZShape;
+
+	// (?) POWEROFF.SHP and WRENCH.SHP (0x89DDC4, 0x89DDC8; YRpp
+	// FileSystem::POWEROFF_SHP, WRENCH_SHP), read by BuildingTypeClass::
+	// Init. Null until then. Named by behavior.
+	static SHPStruct * PowerOffShape;
+	static SHPStruct * WrenchShape;
 
 	BuildingTypeClass * Type = nullptr;    // +0x520
 	FactoryClass * Factory = nullptr;      // +0x524  what the building is producing

@@ -10,23 +10,24 @@
 // none, an empty shape (no frames) for each of the three sidebar
 // background pieces (SidebarClass::GDIShapes) and a sidebar palette
 // (FileSystem::SIDEBAR_PAL, a ShapeSpy palette of recorders) when the test
-// has none, for a sidebar that is shown and must redraw its background,
-// and a handler on the seam the layer still reaches, RadarClass::Draw
-// (0x653100). With the sidebar inactive (IsSidebarActive false, as in
-// these tests) the radar seam is called with TabClass::Draw's own `full`:
-// `onRadar` receives it (with it shown, with SidebarClass::Draw's).
+// has none, for a sidebar that is shown and must redraw its background.
+// The radar's drawing (RadarClass::Draw 0x653100, converted in wave 18b)
+// runs on the quiet radar of tests/w18u_radarspy.h, which reports each
+// call: with the sidebar inactive (IsSidebarActive false, as in these
+// tests) it is drawn with TabClass::Draw's own `full`, which `onRadar`
+// receives (with it shown, with SidebarClass::Draw's).
 // StripClass::Draw (0x6A9540) runs since wave 15b; a strip that may not
 // draw (AllowedToDraw clear) draws nothing.
 // No font is set, so the counter text is measured and drawn by nobody.
 
 #include "w12u_shapespy.h"
+#include "w18u_radarspy.h"
 
 #include "display/displayclass.h"
 #include "graphics/shpstruct.h"
 #include "graphics/sidebarpalette.h"
 #include "graphics/surface.h"
 #include "radar/radarclass.h"
-#include "runtime/pending.h"
 #include "sidebar/sidebarclass.h"
 
 #include <functional>
@@ -36,7 +37,7 @@ struct W15gTabStage
 {
 	explicit W15gTabStage(std::function<void(bool)> onRadar = nullptr)
 		: OnRadar(std::move(onRadar))
-		, RadarDraw(0x653100, [this](RadarClass *, bool full) {
+		, Radar([this](bool full) {
 			if (OnRadar) {
 				OnRadar(full);
 			}
@@ -93,7 +94,7 @@ struct W15gTabStage
 	ShapeSpy::Palette SidebarPal;
 	void * SavedGDI[3] = {};
 	ConvertClass * SavedPal = nullptr;
-	Pending::Handler RadarDraw;
+	W18uRadar::Spy Radar;
 	RectangleStruct * SavedStrip = nullptr;
 	RectangleStruct * SavedC60 = nullptr;
 	RectangleStruct * SavedC64 = nullptr;

@@ -46,6 +46,16 @@ Point2D * Fancy_Text_Print_Wide(Point2D * result, WideChar const * format, Surfa
 Point2D * Fancy_Text_Print_Wide(Point2D * result, WideChar const * format, Surface * surface,
 	RectangleStruct const * rect, Point2D const * position, unsigned fore, unsigned back, unsigned style, ...);
 
+// (?) Fancy_Text_Print_Wide's colour without its formatting (a __fastcall
+// with `result` in ECX and `text` in EDX): `text` printed as it is
+// through Simple_Text_Print_Wide in `fore`'s BaseColor (taken as hue,
+// saturation and value, HsvColor::ToRgb, packed with the pixel format's
+// shifts), with `back` in the unread colour argument and `unknown` handed
+// on. `result` receives where the text started. Named by behavior.
+Point2D * Simple_Text_Print_Wide_Scheme(Point2D * result, WideChar const * text, Surface * surface,
+	RectangleStruct const * rect, Point2D const * position, ColorScheme * fore, ColorScheme * back, unsigned style,
+	bool unknown);
+
 // (?) Simple_Text_Print_Wide with a colour scheme (a __fastcall with
 // `result` in ECX and `text` in EDX): `scheme` -1 prints in `color`; any
 // other is an index into ColorScheme::Array (unchecked) whose BaseColor,

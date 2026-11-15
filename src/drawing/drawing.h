@@ -5,6 +5,8 @@
 #include "runtime/vectorclass.h"
 
 class BitFont;
+class Buffer;
+class Surface;
 
 // One area of the view to redraw (YRpp Drawing.h), 0x14 bytes.
 struct DirtyAreaStruct
@@ -129,6 +131,20 @@ extern DynamicVectorClass<DirtyAreaStruct> DirtyAreas; // 0xB0CE78
 // was in use but the last. Called when a scenario starts and ends
 // (0x599650, 0x6851F0). Named by behavior.
 void ClearDirtyAreas();
+
+// (?) `rect` of `surface` copied into `buffer`'s block: a surface of the
+// rectangle's size and `surface`'s pixel size over the block (a block of
+// its own, freed after, when `buffer` has none) takes it through
+// XSurface's CopyFromPart (called directly; not transparent, the last
+// flag set); its answer. False, nothing done, for a rectangle without
+// width or height. A __fastcall (`surface` in ECX, `rect` in EDX).
+// Named by behavior.
+bool SaveRect(Surface * surface, RectangleStruct const & rect, Buffer const & buffer);
+
+// (?) The other way: `buffer`'s block, as such a surface, back onto
+// `rect` of `surface` through its CopyFromPart (slot 2, from the
+// block's (0, 0)); its answer. Named by behavior.
+bool RestoreRect(Surface * surface, RectangleStruct const & rect, Buffer const & buffer);
 
 } // namespace Drawing
 

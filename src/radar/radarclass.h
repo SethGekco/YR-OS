@@ -3,6 +3,7 @@
 #include "audio/audiocontroller.h"
 #include "core/basicstructures.h"
 #include "runtime/structures.h"
+#include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 #include "ui/gadgetclass.h"
 
@@ -275,6 +276,37 @@ public:
 	// the sidebar surface within its whole rectangle. Named by behavior.
 	void DrawKillBoard();
 
+	// (?) Row `row` (0 to 7) of the diplomacy dialog `dialog` filled from
+	// `house`. For a house of a multiplayer country
+	// (HouseTypeClass::Multiplay): its UIName as the text (owner-draw
+	// message 0x4B2) of the row's name control (0x411 + row) in its colour
+	// (message 0x498 with the RGB of the scheme's base colour, an HSV:
+	// LightGrey for HouseClass::Observer, Grey once defeated, else its own
+	// scheme); the row's flag (column E, GDlgSupp::SideIcon of its type's
+	// index; the observer's flag for the Observer, the first picture still
+	// asked for); the row's alliance check box (0x6CF + row - 1, none in
+	// row 0): disabled for a multiplayer observer, hidden once the house is
+	// defeated, else checked when the player is allied with the house, then
+	// sent whether the house is allied with the player
+	// (OwnerDraw::SendFlag4E6); the row's second check box (0x6D6, 0x6D7,
+	// 0x6D8, 0x6D9, 0x6E2, 0x6E3, 0x6E4 for rows 1 to 7; id -1 asked for in
+	// row 0): hidden for a house whose player left (IsGiverUpper), else
+	// checked and disabled for a multiplayer observer; and the units and
+	// buildings it killed of the first 20 houses ("%d") on the kills
+	// control (0x419 + row) in the same colour. Otherwise (no house, or not
+	// a multiplayer country) both texts are emptied. `this` is not read
+	// (a __thiscall with three arguments on the stack). Named by behavior.
+	void Refresh_Diplomacy_Row(void * dialog, int row, HouseClass * house);
+
+	// (?) The diplomacy dialog `dialog` filled anew: each house of
+	// HouseClass's list (its count read once) on the row of its index
+	// (Refresh_Diplomacy_Row), the player's (IsControlledByCurrentPlayer,
+	// the last such) and every one not of a MultiplayPassive country;
+	// then the player's house is moved to row 0: row 0 shows it and its row
+	// shows the first house. HouseClass::AcceptDefeat calls it for the
+	// diplomacy dialog on top. Named by behavior.
+	void Refresh_Diplomacy_Dialog(void * dialog);
+
 	// (?) The sidebar movie's turn in the radar (Game::InGameMovies, the
 	// count taken at the start): with movies and the movie not running
 	// (unknown_bool_14BD clear) the announcer is asked whether it is busy
@@ -313,7 +345,7 @@ public:
 	// With the art set (unknown_bool_14DA) the box counts as drawn
 	// already (unknown_rect_14EC). Nothing more unless a redraw is asked
 	// (unknown_bool_14D9), the box moved, radar events are on, pixels or
-	// cells are queued or a beacon shows (BeaconManagerClass, a seam).
+	// cells are queued or a beacon shows (BeaconManagerClass::IsRadarBeaconShown).
 	// Then, the radar open in mode 1 (state 1) clearing the request: the
 	// queued cells are laid in (DrawQueuedCells); a moved box's old
 	// border is queued for a redraw (RefreshCrd, its rows first, then its
@@ -323,7 +355,7 @@ public:
 	// pixel drawn afresh (RedrawPixel, column by column), and is
 	// forgotten; the queued pixels are drawn afresh from the last and
 	// the queue emptied; the radar events drawn; the beacons drawn
-	// (BeaconManagerClass::DrawRadar, a seam). Open in mode 1 the radar
+	// (BeaconManagerClass::DrawRadar). Open in mode 1 the radar
 	// goes on screen: with the art set unknown_rect_120C is the whole
 	// picture and frame 0x20 of AnimationShape is drawn as DrawKillBoard
 	// does; the part in unknown_rect_120C is copied from the radar's
@@ -455,11 +487,23 @@ public:
 	// works it out. Named by behavior; RTacticalClass::Action calls it.
 	void CellAtRadarPoint(Point2D const * point, CellStruct * cell, TechnoClass ** object) const;
 
-	// Slot 16 (+0x40; YRpp GScreenClass::Draw) as RadarClass has it: the
-	// radar's frame, its opening and closing animation, its picture and
-	// events. Not converted: its callees (0x656EC0, 0x653FA0, 0x6579E0 and
-	// the radar events' update 0x65FDD0) are not. PowerClass::Draw calls
-	// it.
+	// Slot 16 (+0x40; YRpp GScreenClass::Draw) as RadarClass has it.
+	// Nothing in Armageddon mode (both redraw flags cleared). Otherwise
+	// `full` sets unknown_bool_14DA, which sets unknown_bool_14D9; with
+	// that set the top piece (OwnerDraw::SideTopPieceShape, frame 0, at
+	// unknown_11E4, unknown_11E8) and the diplomacy and options buttons
+	// are drawn. While the radar is opening or closing (unknown_14AC
+	// neither 0 nor 1; 2 is closing) the animation steps every 4 system ticks (unknown_timer_1500):
+	// unknown_14FC counts up to 0x20 (on, unknown_bool_14DA set) or down to
+	// 0 (off), the sound stopped at either end; while it is not on, the
+	// frame unknown_14FC of AnimationShape is drawn (a step or
+	// unknown_bool_14D9) and becomes the redrawn rectangle. Then the radar
+	// events update and the picture is drawn (DrawPicture); while on,
+	// mode 2 draws the kill board, mode 3 updates the movie, modes other
+	// than 1 to 4 draw frame 0 (each once per unknown_bool_14D9, cleared).
+	// unknown_bool_14DA draws the repair and sell buttons and is cleared;
+	// a button drawn (IsDrawn) joins unknown_rect_120C and sets
+	// SidebarClass::ActiveStripChanged. PowerClass::Draw calls it.
 	void Draw(bool full);
 
 	// Slot 10 (+0x28; YRpp GScreenClass::Update) as RadarClass has it: the
@@ -653,6 +697,7 @@ public:
 	RectangleStruct unknown_rect_14DC{};               // +0x14DC  YRpp's name: the tactical view's box on the screen (DrawPicture)
 	RectangleStruct unknown_rect_14EC{};               // +0x14EC  (YRpp: unknown_14EC .. unknown_14F8) that box as last drawn
 	int unknown_14FC = 0;                              // +0x14FC  the opening animation's frame (?)
+	CDTimerClass unknown_timer_1500;                   // +0x1500  YRpp's name: the animation's step timer, on the system clock
 };
 
 // The radar's gadget (RTTI RadarClass::RTacticalClass; vtable 0x7F02BC,

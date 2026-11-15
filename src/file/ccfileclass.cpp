@@ -39,6 +39,7 @@ CCFileClass::CCFileClass(char const * fileName)
 }
 
 // gamemd 0x535A70 CCFileClass::~CCFileClass()
+// gamemd 0x4019A0 CCFileClass::~CCFileClass() (deleting)
 CCFileClass::~CCFileClass()
 {
 	Position = 0; // +0x64

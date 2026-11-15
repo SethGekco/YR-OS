@@ -130,10 +130,14 @@ public:
 
 	// Slots 1 and 2 (+0x04, +0x08), IUnknown: game objects are not reference
 	// counted through COM; both answer 1 and change nothing. (BulletClass
-	// counts, HouseClass repeats the 1.)
+	// counts, HouseClass repeats the 1.) The second address of each is its
+	// entry through the interface at +0x04 (`this` moved back four bytes,
+	// then a jump); one object stands for both pointers here.
 	// gamemd 0x410300 AbstractClass::AddRef()
+	// gamemd 0x4105F0 AbstractClass::AddRef()
 	virtual unsigned long AddRef() { return 1; }
 	// gamemd 0x410310 AbstractClass::Release()
+	// gamemd 0x410600 AbstractClass::Release()
 	virtual unsigned long Release() { return 1; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
@@ -220,6 +224,13 @@ public:
 	// (+0x10) of the IRTTITypeInfo interface vtable at +0x04, a __stdcall
 	// that receives the interface pointer; here it is a plain virtual.
 	virtual int Fetch_ID() const;
+
+	// Slot 3 (+0x0C) of the same interface vtable (YRpp What_Am_I), a
+	// __stdcall that receives the interface pointer: the object's kind
+	// through the main vtable (WhatAmI, slot 11). CellClass answers its kind
+	// itself. A plain virtual here, like Fetch_ID.
+	// gamemd 0x410210 AbstractClass::What_Am_I() const
+	virtual AbstractType What_Am_I() const { return WhatAmI(); }
 
 	// Slot 5 (+0x14) of the same interface vtable: gives the object a new
 	// id, the scenario's next number (0 while there is no scenario). Every
@@ -366,6 +377,12 @@ public:
 	// The name of a kind ("Unit", "Cell", ...), "Unknown" for one the table
 	// at 0x816EE0 does not list.
 	static char const * GetRTTIName(AbstractType type);
+
+	// (?) The other way round: the kind the table at 0x816EE0 names
+	// `name` (case-insensitively, the first match in table order),
+	// AbstractType::None for a name it does not list ("<none>" is None
+	// too). The name arrives in ECX. Named by behavior.
+	static AbstractType GetRTTIType(char const * name);
 
 	int UniqueID;                // +0x10  the constructor at 0x410170 sets it to -1
 	unsigned char AbstractFlags; // +0x14  AbstractFlag bits

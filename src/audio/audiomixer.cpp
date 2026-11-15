@@ -1,0 +1,323 @@
+// The mixer's rings and the sound system's clock (wave 18, lower range):
+// channels joining and leaving their device, events given back and ended,
+// an event made by name, the mixer's start, and the two clocks the sound
+// system installs.
+
+#include "audio/audiocontroller.h"
+#include "game/globals.h"
+#include "platform/perfcounter.h"
+#include "platform/stricmp.h"
+#include "platform/time.h"
+#include "runtime/randomizer.h"
+
+#include <new>
+
+AudioListNode Audio::Devices;     // 0x87DD94
+int Audio::MixerBusy = 0;         // 0x87DDA0
+AudioLevelsTag Audio::MixerLevels; // 0x87DDA8
+int Audio::MixerStarted = 0;      // 0x87DE2C
+
+unsigned Audio::ClockLow = 0;      // 0x816320
+unsigned Audio::ClockHigh = 1;     // 0x816324
+unsigned Audio::ClockReads = 0;    // 0x87E84C
+long long Audio::ClockCountsPerMs = 0; // 0x87E828
+
+namespace {
+
+// The busy count's step down: never below 0.
+void Unbusy(int & busy)
+{
+	--busy;
+	if (busy < 0) {
+		busy = 0;
+	}
+}
+
+} // namespace
+
+// gamemd 0x402860 AudioDeviceTag::AddChannel(AudioChannelTag *) (?)
+void AudioDeviceTag::AddChannel(AudioChannelTag * channel)
+{
+	// The device arrives in ECX, the channel in EDX.
+	channel->Device = this; // +0xAC
+	++ChannelCount;         // +0xF0
+	++unknown_104;          // +0x104
+	Channels.AddTail(channel); // +0xF8; 0x407420
+	Unbusy(unknown_104);
+}
+
+// gamemd 0x4028B0 AudioChannelTag::LeaveDevice() (?)
+void AudioChannelTag::LeaveDevice()
+{
+	AudioDeviceTag * const device = Device; // +0xAC
+	Remove(); // 0x407450
+	--device->ChannelCount; // +0xF0, no floor
+	++device->unknown_104;
+	Remove(); // again (quirk kept): the channel is in no ring now
+	Unbusy(device->unknown_104);
+}
+
+// gamemd 0x402550 AudioChannelTag::Free() (?)
+void AudioChannelTag::Free()
+{
+	// Halt (0x4025B0), in line.
+	Driver->Lock(this); // +0xD4, +0x28 of the table
+	if ((Flags & 5) != 0) { // +0xA4
+		Driver->Stop(this); // +0x10
+	}
+	Driver->Unlock(this); // +0x2C
+	if (Callback != nullptr) { // +0xBC
+		Callback(this);
+	}
+	unknown_168 = 0; // +0x168
+	LeaveDevice(); // 0x4028B0
+	// Destroy (0x402170), in line.
+	Driver->Close(this); // +0x08
+	delete this; // 0x7C8B3D
+}
+
+// gamemd 0x4036F0 AudioDeviceTag::FreeChannels(int) (?)
+int AudioDeviceTag::FreeChannels(int group)
+{
+	for (AudioListNode * node = AudioListNode::First(&Channels); node != nullptr;) { // +0xF8; 0x4073C0
+		AudioChannelTag * const channel = static_cast<AudioChannelTag *>(node);
+		node = AudioListNode::Next_(node); // 0x4073E0
+		if (group == -1 || channel->Group == group) { // +0x0C
+			channel->Free(); // 0x402550
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x4034B0 AudioDeviceTag::AddNewChannel() (?)
+AudioChannelTag * AudioDeviceTag::AddNewChannel()
+{
+	if (ChannelCount >= unknown_F4) { // +0xF0 against +0xF4, signed
+		return nullptr;
+	}
+	AudioChannelTag * const channel = AudioChannelTag::Create(this); // 0x402040
+	if (channel == nullptr) {
+		return nullptr;
+	}
+	AddChannel(channel); // the same stores, in line
+	return channel;
+}
+
+// gamemd 0x403530 AudioDeviceTag::AddNewChannels(int) (?)
+int AudioDeviceTag::AddNewChannels(int count)
+{
+	// The count arrives in EDX. It is decremented after each channel and
+	// the loop goes on while it is not 0 (`dec; jne`): 0 or less runs until
+	// the device is full (the 32-bit count would only come round to 0
+	// after four billion channels).
+	int added = 0;
+	unsigned left = static_cast<unsigned>(count);
+	do {
+		if (ChannelCount >= unknown_F4) {
+			break;
+		}
+		AudioChannelTag * const channel = AudioChannelTag::Create(this);
+		if (channel == nullptr) {
+			break;
+		}
+		AddChannel(channel); // in line
+		++added;
+		--left;
+	} while (left != 0);
+	return added;
+}
+
+// gamemd 0x404BB0 AudioEventTag::NextSample() (?)
+int AudioEventTag::NextSample()
+{
+	AudioEventClassTag const * const type = Type; // +0x24
+	unsigned const control = type->Control;       // +0x10, read once
+	if (unknown_268 == SampleCursor) { // +0x268, +0x270: a new round
+		bool const loops = (control & AudioEventClassTag::ControlLoop) != 0;
+		if (!loops && Rounds == 1) { // +0x26C
+			return -1;
+		}
+		if (loops && type->Loop != 0 && Rounds >= type->Loop) { // +0x4C
+			return -1;
+		}
+		int count = 0;
+		if (type->Attack != 0 && (Flags & 8) == 0) { // +0x138; +0x18
+			SampleList[0] = Randomizer::Global.RandomRanged(0, type->Attack - 1); // 0x886B88; 0x65C7E0
+			count = 1;
+		}
+		if ((type->Control & AudioEventClassTag::ControlAll) != 0) { // +0x10 read again
+			// Every sample between the attack and the decay ones (+0x134,
+			// +0x13C). The type holds at most 32 samples, so the list
+			// cannot fill up unless Decay= is negative, which runs past
+			// the list in the executable; here the list stops at 32
+			// (deliberate).
+			for (int sample = type->Attack; sample < type->NumSamples - type->Decay && count < 32; ++sample) {
+				SampleList[count++] = sample;
+			}
+		} else {
+			int sample = 0;
+			if ((type->Control & AudioEventClassTag::ControlRandom) == 0) {
+				sample = type->Attack;
+			} else if (Rounds == 0) {
+				sample = Randomizer::Global.RandomRanged(type->Attack, type->NumSamples - type->Decay - 1);
+				LoopSample = sample; // +0x274
+			} else {
+				sample = LoopSample;
+			}
+			SampleList[count++] = sample;
+		}
+		unknown_268 = count;
+		SampleCursor = 0;
+		++Rounds;
+	}
+	if ((control & AudioEventClassTag::ControlRandom) == 0) {
+		// In order. The cursor is not checked against the list (it cannot
+		// pass it: the list is made again once it is used up).
+		return SampleList[SampleCursor++];
+	}
+	int first = 0;
+	if (type->Attack != 0 && (Flags & 8) == 0) {
+		if (SampleCursor < 1) {
+			return SampleList[SampleCursor++]; // the attack sample first
+		}
+		first = 1; // the attack sample stays at the front
+	}
+	int const index = Randomizer::Global.RandomRanged(first, unknown_268 - 1);
+	int const sample = SampleList[index];
+	for (int i = index; i < unknown_268 - 1; ++i) {
+		SampleList[i] = SampleList[i + 1];
+	}
+	--unknown_268;
+	return sample;
+}
+
+// gamemd 0x404DD0 AudioEventTag::Free() (?)
+void AudioEventTag::Free()
+{
+	Remove(); // 0x407450
+	Stamp = 0; // +0x138
+	if ((Flags & 0x80) != 0) { // +0x18
+		::operator delete(static_cast<void *>(this)); // 0x7C8B3D
+	} else if (Pool != nullptr) {
+		// The pool pointer (0x87E2A8) is read without a null check.
+		Pool->Give(this); // 0x407530
+	}
+	--Count; // 0x87E28C
+}
+
+// gamemd 0x405580 AudioEventTag::End() (?)
+void AudioEventTag::End()
+{
+	if ((Flags & 0x20) != 0) {
+		return;
+	}
+	AudioChannelTag * const channel = Channel; // +0xB0
+	if (channel != nullptr && channel->Event == this) { // +0xC0
+		channel->Lock(); // 0x4026A0
+		Flags |= 0x60;
+		Channel->Unlock(); // 0x4026B0, a tail jump; the channel read again
+		return;
+	}
+	Flags |= 0x60;
+}
+
+// gamemd 0x406670 AudioEventTag::CreateNamed(char const *, int) (?)
+AudioEventTag * AudioEventTag::CreateNamed(char const * name, int volume)
+{
+	// The name arrives in ECX, the volume in EDX.
+	if (AudioController::SystemStarted == 0) { // 0x87E2A0
+		return nullptr;
+	}
+	AudioListNode * node = AudioListNode::First(&AudioEventClassTag::List); // 0x87E250; 0x4073C0
+	while (node != nullptr) {
+		AudioEventClassTag * const type = static_cast<AudioEventClassTag *>(node);
+		if (Platform_Stricmp(name, type->Name) == 0) { // 0x7C8D20; +0x6C
+			break;
+		}
+		node = AudioListNode::Next_(node); // 0x4073E0
+	}
+	if (node == nullptr) {
+		return nullptr;
+	}
+	AudioEventTag * const event = Create(static_cast<AudioEventClassTag *>(node)); // 0x405190
+	if (event == nullptr) {
+		return nullptr;
+	}
+	// volume x 0x4000 / 0x100 in 64 bits (0x7C8EC0, then 0x7C92D0: signed,
+	// toward zero), then held to 0x4000 by an unsigned comparison.
+	long long const quotient = (static_cast<long long>(volume) * 0x4000) / 0x100;
+	unsigned level = static_cast<unsigned>(quotient);
+	if (level > 0x4000u) {
+		level = 0x4000u;
+	}
+	// The type's own volume: the integer part of its current level (a
+	// logical shift); the type is the event's (+0x24).
+	unsigned const scaled = ((static_cast<unsigned>(event->Type->Volume.Current) >> 16) * level) >> 14;
+	event->Levels.Volume.Set(static_cast<int>(scaled)); // +0xB8; 0x407150
+	event->Levels.Volume.Update(); // 0x4071C0
+	return event;
+}
+
+// gamemd 0x402940 Audio::StartMixer() (?)
+int Audio::StartMixer()
+{
+	// The block is reached through the pointer at 0x815E98 (0x87DD88).
+	Drivers.InitHead(); // 0x4072C0
+	Devices.InitHead(); // +0xC
+	MixerBusy = 0;      // +0x18
+	ChannelLevels = &MixerLevels; // 0x87DE30 = +0x20
+	MixerLevels.Init(); // 0x401000
+	MixerStarted = 1;   // 0x87DE2C
+	return 0;
+}
+
+// gamemd 0x4093F0 Audio::MillisecondClock() (?)
+unsigned long long Audio::MillisecondClock()
+{
+	// The two words are reached through the pointers at 0x7E1760 and
+	// 0x7E1764.
+	unsigned reads = ++ClockReads;
+	unsigned const last = ClockLow;
+	unsigned high = ClockHigh;
+	for (;;) {
+		unsigned const now = Platform_TimeGetTime(); // timeGetTime, 0x7E1530
+		if (now < last) {
+			++high;
+		}
+		ClockHigh = high;
+		ClockLow = now;
+		if (ClockReads == reads) {
+			break;
+		}
+		// Another reader came in between (a thread): read the clock again,
+		// against the same last reading and going on from this high word.
+		reads = ClockReads;
+	}
+	return (static_cast<unsigned long long>(ClockHigh) << 32) | ClockLow;
+}
+
+// gamemd 0x409360 Audio::StartClock() (?)
+void Audio::StartClock()
+{
+	long long frequency = 0;
+	if (Platform::Query_Performance_Frequency(&frequency)) { // 0x7E11D8
+		ClockCountsPerMs = frequency / 1000; // 0x7C92D0
+		Game::AudioGetTimeCallback = &PerformanceClock; // 0x4093C0
+		return;
+	}
+	Game::AudioGetTimeCallback = &MillisecondClock; // 0x4093F0
+}
+
+// The label 0x4093C0 (no ledger entry; see the header).
+unsigned long long Audio::PerformanceClock()
+{
+	long long count = 0;
+	Platform::Query_Performance_Counter(&count); // 0x7E11D4, its answer not looked at
+	if (ClockCountsPerMs == 0) {
+		// The executable divides by zero (a frequency below 1,000 a
+		// second, which no machine has); here the clock stands at 0
+		// (deliberate).
+		return 0;
+	}
+	return static_cast<unsigned long long>(count / ClockCountsPerMs); // 0x7C92D0, signed
+}

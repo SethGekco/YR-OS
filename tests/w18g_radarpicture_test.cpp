@@ -12,14 +12,20 @@
 // {110, 54, 52, 53}). The radar's surface and its terrain picture are
 // w15a_textspy.h pages (the surface records the pixels set and the
 // copies, the picture answers y << 8 | x for a pixel); RedrawPixel,
-// RefreshCrd, DrawQueuedCells and sub_6547C0 are the real ones; the two
-// beacon manager calls are seams (handlers).
+// RefreshCrd, DrawQueuedCells and sub_6547C0 are the real ones, and so
+// (since wave 18b) are the beacon manager's two calls: one beacon of the
+// player's at (2560, 1280), 1 x 1, shown on frame 1 of a period of 4 (one
+// frame, so its shape is not drawn); its radar pixel is (28, 34): column
+// (9 * 256 - 1280 + 2560) * 2 / 256, row (1280 + 512 + 2560) * 2 / 256
+// (by hand).
 // VERIFIES 0x656EC0
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 #include "w15l_radartiles.h"
 
+#include "beacon/beaconclass.h"
 #include "beacon/beaconmanagerclass.h"
+#include "game/globals.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "radar/radarclass.h"
@@ -183,23 +189,22 @@ int main()
 	void * const savedShape = RadarClass::AnimationShape;
 	RadarClass::AnimationShape = sprite.Get();
 
-	// The beacon manager's two calls.
-	bool blink = false;
-	int asked = 0;
-	int beaconDraws = 0;
-	Surface * beaconSurface = nullptr;
-	RectangleStruct beaconBounds{};
-	Pending::Handler shown(0x431800, [&](BeaconManagerClass * self) {
-		Check("the beacon question asked of the manager", self == &BeaconManagerClass::Instance);
-		++asked;
-		return blink;
-	});
-	Pending::Handler beacons(0x431700, [&](BeaconManagerClass * self, Surface * on, RectangleStruct bounds) {
-		Check("the beacons drawn by the manager", self == &BeaconManagerClass::Instance);
-		++beaconDraws;
-		beaconSurface = on;
-		beaconBounds = bounds;
-	});
+	// The beacon manager: the player's beacon, hidden while none is
+	// allocated.
+	BeaconManagerClass & beacons = BeaconManagerClass::Instance;
+	HouseClass * houses[1] = {&player};
+	HouseClass ** const savedHouses = HouseClass::ArrayItems;
+	HouseClass::ArrayItems = houses;
+	player.ArrayIndex = 0;
+	static BeaconClass beacon;
+	beacon.SetCoordAndHouse(CoordStruct{2560, 1280, 0}, 0);
+	beacons.Beacons[0][0] = &beacon;
+	beacons.RadarBeaconSize = Point2D{1, 1};
+	beacons.RadarBeaconFrameCount = 1;
+	beacons.RadarBeaconAnimPeriod = 4;
+	int const savedFrame = Unsorted::CurrentFrame;
+	Unsorted::CurrentFrame = 1;
+	beacons.AllocatedCount = 0;
 
 	// 1. Nothing to do: the box worked out and counted as drawn (the art
 	// set), the beacon asked, nothing drawn; the bits cleared, the redrawn
@@ -214,33 +219,34 @@ int main()
 	radar.DrawPicture();
 	Check("idle: the box", RectIs(radar.unknown_rect_14DC, 119, 54, 43, 53));
 	Check("idle: counted as drawn", RectIs(radar.unknown_rect_14EC, 119, 54, 43, 53));
-	Check("idle: the beacon asked, nothing drawn", asked == 1 && beaconDraws == 0 && surface.Sets.empty()
+	Check("idle: nothing drawn", radar.unknown_points_125C.Count == 0 && surface.Sets.empty()
 		&& surface.Copies.empty() && sidebar.Copies.empty() && sidebar.Rects.empty());
 	Check("idle: the bits cleared", BitsClear(radar));
 	Check("idle: the redrawn part kept", RectIs(radar.unknown_rect_120C, 1, 2, 3, 4));
 
-	// 2. A beacon shows: the drawing runs (nothing queued), the beacons
-	// on the radar's surface within its whole rectangle; not open in mode
-	// 1: nothing onto the sidebar, the redrawn part given back.
-	blink = true;
+	// 2. A beacon shows: the drawing runs (nothing queued), the beacon
+	// drawn on the radar (its pixel queued for a redraw); not open in
+	// mode 1: nothing onto the sidebar, the redrawn part given back.
+	beacons.AllocatedCount = 1;
 	radar.unknown_rect_1248 = RectangleStruct{5, 5, 5, 5};
 	radar.DrawPicture();
-	Check("beacon: asked again, the beacons drawn", asked == 2 && beaconDraws == 1 && beaconSurface == &surface
-		&& RectIs(beaconBounds, 0, 0, 200, 160));
+	Check("beacon: its pixel queued", radar.unknown_points_125C.Count == 1 && radar.unknown_points_125C.Items[0].X == 28
+		&& radar.unknown_points_125C.Items[0].Y == 34 && radar.unknown_bool_14D9);
 	Check("beacon: nothing else drawn", surface.Sets.empty() && surface.Copies.empty() && sidebar.Copies.empty()
 		&& sidebar.Rects.empty());
 	Check("beacon: the cells' part from DrawQueuedCells (none)", RectIs(radar.unknown_rect_1248, 0, 0, 0, 0));
 	Check("beacon: the redrawn part given back", RectIs(radar.unknown_rect_120C, 1, 2, 3, 4));
-	blink = false;
+	beacons.AllocatedCount = 0;
+	radar.unknown_points_125C.Clear();
+	radar.unknown_bool_14D9 = false;
 
-	// 3. The box moved (the art not set): the beacon not asked; the old
+	// 3. The box moved (the art not set): the old
 	// box's border queued and drawn afresh from the last queued, the queue
 	// emptied, the redraw request left set (not open in mode 1); the box
 	// now the one drawn.
 	radar.unknown_bool_14DA = false;
 	radar.unknown_rect_14EC = RectangleStruct{110, 60, 4, 3};
 	radar.DrawPicture();
-	Check("moved: the beacon not asked", asked == 2 && beaconDraws == 2);
 	bool order = surface.Sets.size() == 10;
 	for (std::size_t i = 0; order && i < 10; ++i) {
 		order = SetIs(surface.Sets[i], Border[9 - i].X, Border[9 - i].Y);
@@ -352,6 +358,12 @@ int main()
 	OwnerDraw::RadarConvert = savedConvert;
 	DSurface::Sidebar = savedSidebar;
 	HouseClass::CurrentPlayer = savedPlayer;
+	HouseClass::ArrayItems = savedHouses;
+	beacons.Beacons[0][0] = nullptr;
+	beacons.RadarBeaconSize = Point2D{};
+	beacons.RadarBeaconFrameCount = 0;
+	beacons.RadarBeaconAnimPeriod = 0;
+	Unsorted::CurrentFrame = savedFrame;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

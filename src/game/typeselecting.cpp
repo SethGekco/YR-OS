@@ -1,14 +1,22 @@
 #include "game/typeselecting.h"
 
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "core/basicstructures.h"
 #include "game/gameoptionsclass.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
+#include "messagelist/messagelistclass.h"
 #include "object/objectclass.h"
 #include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
+#include "text/stringtable.h"
+#include "types/technotypeclass.h"
 #include "ui/inputmanagerclass.h"
+#include "unittype/unittypeclass.h"
+
+#include <cstring>
 
 namespace Game {
 
@@ -198,6 +206,215 @@ void UICommands_TypeDeselect(char const * id)
 	for (int i = 0; i < count; ++i) {
 		found.Items[i]->Deselect(); // slot 84
 	}
+}
+
+// gamemd 0x732580 Game::IsPlayersLiving(TechnoClass *) (?)
+bool IsPlayersLiving(TechnoClass * techno)
+{
+	if (techno == nullptr || !techno->IsAlive) { // +0x90
+		return false;
+	}
+	if (SessionClass::Instance.GameMode == 0) { // 0xA8B238
+		return techno->Owner->IsInPlayerControl; // +0x21C, +0x1ED
+	}
+	return techno->Owner->IsControlledByCurrentPlayer(); // 0x50B6F0
+}
+
+// gamemd 0x7342C0 Game::IsTechno(ObjectClass const *) (?)
+bool IsTechno(ObjectClass const * object)
+{
+	return object != nullptr && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0; // +0x14
+}
+
+// gamemd 0x732C30 Game::IsOfNamedTypes(TechnoClass *, DynamicVectorClass<char const *> const &) (?)
+bool IsOfNamedTypes(TechnoClass * techno, DynamicVectorClass<char const *> const & names)
+{
+	int const count = names.Count; // read once
+	for (int i = 0; i < count; ++i) {
+		if (!techno->IsTypeNamed(names.Items[i])) { // 0x5F3E50
+			continue;
+		}
+		if (techno->CanBeSelectedNow()) { // slot 79
+			return true;
+		}
+		if (techno->WhatAmI() == AbstractType::Building // slot 11
+			&& techno->GetTechnoType()->UndeploysInto != nullptr) { // slot 33; +0x408
+			return true;
+		}
+	}
+	return false;
+}
+
+namespace {
+
+// The ID `name` added to `names` unless listed already (strcmp in line;
+// AddItem's body in line, its answer not read).
+void AddNameOnce(DynamicVectorClass<char const *> & names, char const * name)
+{
+	for (int i = 0; i < names.Count; ++i) {
+		if (std::strcmp(name, names.Items[i]) == 0) {
+			return;
+		}
+	}
+	names.AddItem(name);
+}
+
+// Whether `name` is in `names`.
+bool Listed(DynamicVectorClass<char const *> const & names, char const * name)
+{
+	for (int i = 0; i < names.Count; ++i) {
+		if (std::strcmp(name, names.Items[i]) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+} // namespace
+
+// gamemd 0x732D10 Game::SelectedTypeNames() (?)
+DynamicVectorClass<char const *> * SelectedTypeNames()
+{
+	// The VectorClass constructor's copy (0x7343E0) and the dynamic
+	// vector's fields in line in the executable.
+	auto * const names = new DynamicVectorClass<char const *>;
+	int const count = ObjectClass::CurrentObjects.Count; // 0xA8ECC8, read once
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = ObjectClass::CurrentObjects.Items[i]; // 0xA8ECBC
+		char const * const id = object->GetType()->ID; // slot 34; +0x24
+		if (Listed(*names, id)) {
+			continue; // its type's deploy types are not looked at again
+		}
+		names->AddItem(id);
+		// The techno type is read unchecked in the original (a fault for a
+		// selected object that is no techno); such an object adds only its
+		// own type here.
+		TechnoTypeClass * const type = object->GetTechnoType(); // slot 33
+		if (type == nullptr) {
+			continue;
+		}
+		if (type->DeploysInto != nullptr) { // +0x404
+			AddNameOnce(*names, type->DeploysInto->ID);
+		}
+		if (type->UndeploysInto != nullptr) { // +0x408
+			AddNameOnce(*names, type->UndeploysInto->ID);
+		}
+	}
+	return names;
+}
+
+namespace {
+
+// UICmnds.cpp, the source file the messages name to the string table.
+char const UICommandsSource[] = "D:\\ra2mdpost\\UICmnds.cpp"; // 0x845598
+
+// wcscpy (0x7CA489), cut at the buffer's end (the original has no bound;
+// the messages are short).
+template <std::size_t N>
+void CopyText(WideChar (&out)[N], WideChar const * text)
+{
+	std::size_t i = 0;
+	for (; i + 1 < N && text[i] != 0; ++i) {
+		out[i] = text[i];
+	}
+	out[i] = 0;
+}
+
+// Every techno of TechnoClass::Array (its count read once) IsPlayersLiving
+// takes, into `found` (0x413A70).
+void CollectPlayersLiving(DynamicVectorClass<TechnoClass *> & found)
+{
+	int const count = TechnoClass::Array.Count; // 0xA8EC88
+	for (int i = 0; i < count; ++i) {
+		TechnoClass * const techno = TechnoClass::Array.Items[i]; // 0xA8EC7C
+		if (IsPlayersLiving(techno)) {
+			found.AddItem(techno);
+		}
+	}
+}
+
+} // namespace
+
+// gamemd 0x732950 Game::TypeSelect() (?)
+void TypeSelect()
+{
+	if (SessionClass::Instance.MultiplayerObserver != 0) { // 0xA8B538
+		return;
+	}
+	TacticalClass::Instance->DeselectForeignSingle(); // 0x887324; 0x6DA770
+	if (LastSelectionCommand != 2) { // 0xB0FE54
+		TypeSelectWholeMap = false; // 0xB0FE64
+	}
+	DynamicVectorClass<char const *> * const names = SelectedTypeNames(); // 0x732D10
+	// The executable allocates the lists (operator new, 0x18 bytes; a
+	// failed allocation is not handled) and deletes them through their
+	// vtables at the end.
+	DynamicVectorClass<TechnoClass *> * found = new DynamicVectorClass<TechnoClass *>; // 0x40BD00 in line
+	if (TypeSelectWholeMap) {
+		CollectPlayersLiving(*found);
+	} else {
+		// The player's technos drawn this frame (the count read once).
+		int const count = TacticalClass::Instance->GetSelectableCount(); // 0x6DC420
+		for (int i = 0; i < count; ++i) {
+			ObjectClass * const object = TacticalClass::GetSelectable(i); // 0x6DC430
+			if (IsTechno(object) && IsPlayersLiving(static_cast<TechnoClass *>(object))) { // 0x7342C0, 0x732580
+				found->AddItem(static_cast<TechnoClass *>(object)); // 0x413A70
+			}
+		}
+		// One of them of a selected type and not selected keeps the
+		// selection to the screen; otherwise it widens to the whole map.
+		bool unselected = false;
+		int const listed = found->Count; // read once
+		for (int i = 0; i < listed; ++i) {
+			TechnoClass * const techno = found->Items[i];
+			if (IsOfNamedTypes(techno, *names) && !techno->IsSelected) { // 0x732C30; +0x83
+				unselected = true;
+				break;
+			}
+		}
+		if (!unselected) {
+			TypeSelectWholeMap = true;
+		}
+		if (!unselected || TypeSelectWholeMap) {
+			delete found;
+			found = new DynamicVectorClass<TechnoClass *>; // 0x7342D0
+			CollectPlayersLiving(*found);
+		}
+	}
+	int const count = found->Count; // read once
+	for (int i = 0; i < count; ++i) {
+		TechnoClass * const techno = found->Items[i];
+		if (IsOfNamedTypes(techno, *names)) {
+			techno->Select(); // slot 83
+		}
+	}
+
+	WideChar text[256]; // 0x200 bytes
+	WideChar const * message;
+	if (ObjectClass::CurrentObjects.Count == 0) { // 0xA8ECC8
+		message = StringTable::LoadString("MSG:NothingSelected", nullptr, UICommandsSource, 0x3F1); // 0x845584; 0x734E60
+	} else if (TypeSelectWholeMap) {
+		message = StringTable::LoadString("MSG:SelAcrossMap", nullptr, UICommandsSource, 0x3F3); // 0x8455C8
+	} else {
+		message = StringTable::LoadString("MSG:SelAcrossScreen", nullptr, UICommandsSource, 0x3F5); // 0x8455B4
+	}
+	CopyText(text, message);
+	int const scheme = HouseClass::CurrentPlayer != nullptr ? HouseClass::CurrentPlayer->ColorSchemeIndex : 3; // 0xA83D4C; +0x16054
+	MessageListClass::Instance.AddMessage(nullptr, 0, text, scheme, 0x4046, 0xF0, true); // 0xA8BC60; 0x5D3BA0
+	LastSelectionCommand = 2;     // 0xB0FE54
+	SelectionCommandFlag = false; // 0xB0FE58
+	delete names;
+	delete found;
+}
+
+// gamemd 0x734250 Game::SetSidebarTabObject(BuildingClass *) (?)
+void SetSidebarTabObject(BuildingClass * building)
+{
+	if (building->Type->BuildCat == 5) { // +0x520; +0xE08
+		TechnoClass::SidebarTabObjects[1] = building; // 0xB0FE60
+		return;
+	}
+	TechnoClass::SidebarTabObjects[0] = building; // 0xB0FE5C
 }
 
 } // namespace Game

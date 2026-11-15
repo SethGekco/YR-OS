@@ -865,3 +865,46 @@ bool TiberiumClass::Read_All(INIClass * ini)
 	}
 	return true;
 }
+
+// gamemd 0x721880 TiberiumClass::~TiberiumClass()
+// gamemd 0x723710 TiberiumClass::~TiberiumClass() (deleting)
+TiberiumClass::~TiberiumClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// Out of the invalid-type notification list first, then Array (each
+	// the list's search, slot 4, and DynamicVectorClass::RemoveItem
+	// inlined): the reverse of the warhead's order.
+	{
+		DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidType.Array; // 0xB0F670
+		AbstractClass * const listener = this;
+		int const index = listeners.FindItemIndex(listener);
+		if (index != -1 && index < listeners.Count) {
+			listeners.RemoveItem(index);
+		}
+	}
+	{
+		TiberiumClass * const self = this;
+		int const index = Array.FindItemIndex(self); // 0xB0F4E8
+		if (index != -1 && index < Array.Count) {
+			Array.RemoveItem(index);
+		}
+	}
+	// SpreadLogic's blocks: the node block (+0xFC), the cell bytes (+0xF8),
+	// then the queue (+0xF4, its deleting destructor inlined: the slot
+	// block, then the queue) without nulling its slots first; each pointer
+	// nulled. Quirk kept: the spread count (+0xF0) is left as it is.
+	::operator delete(SpreadLogic.Nodes); // +0xFC
+	SpreadLogic.Nodes = nullptr;
+	::operator delete(SpreadLogic.CellIndexesWithTiberium); // +0xF8
+	SpreadLogic.CellIndexesWithTiberium = nullptr;
+	if (PriorityQueueClass * const queue = SpreadLogic.Queue; queue != nullptr) { // +0xF4
+		delete queue; // 0x5AC340 inlined
+	}
+	SpreadLogic.Queue = nullptr;
+	// GrowthLogic's blocks as FreeGrowthLogic frees them (inlined): the
+	// queue's slots nulled and the queue deleted, the node block, the cell
+	// bytes, the count zeroed.
+	FreeLogic(GrowthLogic); // +0x10C
+	// Debris' destructor (+0xC4, inlined), then
+	// AbstractTypeClass::~AbstractTypeClass (0x4109C0).
+}

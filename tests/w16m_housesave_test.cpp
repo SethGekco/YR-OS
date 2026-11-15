@@ -98,6 +98,7 @@ HouseClass & Filled()
 	house.Balance = 5000;
 	house.PlanningPaths[2] = Fake<WaypointPathClass>(0x2220);
 	house.Visionary = 1;
+	house.IsGiverUpper = true; // +0x248, declared in wave 18b
 	house.RepairTimer.StartTime = 40;
 	house.RepairTimer.TimeLeft = 90;
 	house.OwnedTiberium.Tiberiums[1] = 2.5f;
@@ -154,6 +155,7 @@ void TestImage()
 	Check("image: bools", image[0x1EC] == 1 && image[0x1ED] == 0 && image[0x1F5] == 1);
 	Check("image: tech level, balance", Word(image, 0x1D4) == 7 && Word(image, 0x30C) == 5000);
 	Check("image: a planning path", Word(image, 0x210 + 8) == 0x2220 && image[0x240] == 1);
+	Check("image: the player left", image[0x248] == 1 && image[0x247] == 0 && image[0x249] == 0);
 	Check("image: a timer", Word(image, 0x280) == 40 && Word(image, 0x284) == 0 && Word(image, 0x288) == 90);
 	float ore = 0.0f;
 	std::memcpy(&ore, image.data() + 0x2FC + 4, 4);
@@ -179,7 +181,7 @@ void TestImage()
 	static HouseClass & copy = *new HouseClass(); // never destroyed
 	copy.Unpack_Image(image.data());
 	Check("unpack: fields back", copy.ArrayIndex == 3 && copy.Type == house.Type && copy.FirepowerMultiplier == 1.25
-		&& copy.IsHumanPlayer && copy.Defeated && copy.TechLevel == 7 && copy.Balance == 5000
+		&& copy.IsHumanPlayer && copy.Defeated && copy.IsGiverUpper && copy.TechLevel == 7 && copy.Balance == 5000
 		&& copy.PlanningPaths[2] == house.PlanningPaths[2] && copy.RepairTimer.TimeLeft == 90
 		&& copy.OwnedTiberium.Tiberiums[1] == 2.5f && copy.BuiltUnitTypes.UnitTotals[5] == 11
 		&& copy.KilledBuildingTypes.InNetworkFormat == 1 && copy.CostUnitsMult == 0.75f

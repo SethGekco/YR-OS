@@ -1,5 +1,7 @@
 #include "lighting/lightsourceclass.h"
 
+#include "game/initialvalues.h"
+
 #include "cell/cellclass.h"
 #include "game/game.h"
 #include "game/gameoptionsclass.h"
@@ -32,6 +34,19 @@ LightSourceClass::LightSourceClass(int x, int y, int z, int visibility, int inte
 	Location.Z = z;
 	LightVisibility = visibility;
 	Activated = false;
+	Array.AddItem(this); // inlined in the original
+}
+
+// gamemd 0x554830 LightSourceClass::LightSourceClass()
+LightSourceClass::LightSourceClass()
+{
+	LightIntensity = 0; // +0x24
+	LightTint[0] = 0;   // +0x28
+	LightTint[1] = 0;
+	LightTint[2] = 0;
+	Location = CoordStruct{InitialValues::g_abca00, InitialValues::g_abca04, InitialValues::g_abca08}; // +0x38; 0xABCA00
+	LightVisibility = 0; // +0x44
+	Activated = false;   // +0x48
 	Array.AddItem(this); // inlined in the original
 }
 

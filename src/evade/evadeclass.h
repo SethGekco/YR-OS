@@ -26,6 +26,22 @@ public:
 	// The scenario's Stage becomes CarryOverStage in every case.
 	void Do();
 
+	// (?) The record made afresh: the globals and the money, timer and
+	// stage 0, the difficulty 1 (normal); answers the record. The
+	// executable reaches it as EvadeClass's constructor, run in place on
+	// Instance when a campaign starts (0x52DF05); here it is a member so
+	// that Instance keeps the executable's all-zero start. Named by
+	// behavior.
+	EvadeClass * Reset();
+
+	// (?) The record taken from the mission that ends (the scenario
+	// loader, 0x685A9A): the 50 global variables' values, the current
+	// player's Available_Money, the frames left on the mission timer (its
+	// TimeLeft when it has not started, else less the frames since its
+	// start, 0 once those reach it), the player's AIDifficulty and the
+	// scenario's Stage. Named by behavior.
+	void Capture();
+
 	// (?) The record into a saved game: its 0x44 bytes (Pack_Image) in one
 	// write, whose HRESULT is the answer. Named by behavior; the saved
 	// game's object writer (Game::Save_All) calls it on Instance and drops

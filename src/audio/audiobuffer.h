@@ -137,6 +137,10 @@ struct AudioBufferCursorTag
 	// Advance(0), then Run: how many bytes lie in one piece at Position.
 	int Available();
 
+	// (?) Advance(0), then on over the piece at Position when there is
+	// one (Advance(Run)); answers 0x80040000 always. Named by behavior.
+	int SkipPiece();
+
 	// Limit - Done: how many bytes the cursor may still move over, the
 	// pending ones included.
 	int Left() const;

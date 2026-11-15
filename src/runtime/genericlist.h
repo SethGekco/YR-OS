@@ -8,9 +8,9 @@ class GenericNode
 {
 public:
 	GenericNode();
-	// Slot 0 of the vtable. The original destructor unlinks the node; it is
-	// not converted here (MERGE: destructor at its own address).
-	virtual ~GenericNode() = default;
+	// Slot 0 of the vtable: takes the node out of its list when it is in
+	// one (both links set), both links then cleared.
+	virtual ~GenericNode();
 
 	// Inserts `node` right after this one, taking it out of any list it is
 	// in first.
@@ -27,7 +27,9 @@ class GenericList
 {
 public:
 	GenericList();
-	virtual ~GenericList() = default; // slot 0
+	// Slot 0: takes out every node still in the list, from the front (the
+	// nodes are not deleted); then the two sentinels' destructors.
+	virtual ~GenericList();
 
 	GenericNode * First() const { return FirstNode.Next(); }
 	GenericNode * Last() const { return LastNode.Prev(); }

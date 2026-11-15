@@ -4,6 +4,7 @@
 #include "file/filestraw.h"
 #include "game/game.h"
 #include "game/globals.h"
+#include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
 #include "platform/cd.h"
 #include "runtime/crc.h"
@@ -18,6 +19,13 @@
 List<MixFileClass> MixFileClass::MIXes;
 MixFileClass::CacheNode * MixFileClass::CacheRoot = nullptr;
 MixFileClass * MixFileClass::NeutralMD = nullptr; // 0x884E58
+DynamicVectorClass<MixFileClass *> & MixFileClass::Array = InitialValues::MixFileClass_Array; // 0x884D90
+MixFileClass * MixFileClass::RA2MD = nullptr;   // 0x884DF8
+MixFileClass * MixFileClass::RA2 = nullptr;     // 0x884DFC
+MixFileClass * MixFileClass::CACHEMD = nullptr; // 0x884E48
+MixFileClass * MixFileClass::CACHE = nullptr;   // 0x884E4C
+MixFileClass * MixFileClass::LOCALMD = nullptr; // 0x884E50
+MixFileClass * MixFileClass::LOCAL = nullptr;   // 0x884E54
 MixFileClass * MixFileClass::SideUnused = nullptr; // 0x884E68
 MixFileClass * MixFileClass::SideCMD = nullptr;    // 0x884E70
 MixFileClass * MixFileClass::SideC = nullptr;      // 0x884E74
@@ -403,3 +411,67 @@ template int DynamicVectorClass<MixFileClass *>::FindItemIndex(MixFileClass * co
 template int VectorClass<MixFileClass *>::GetItemIndex(MixFileClass * const *) const;
 // gamemd 0x40D590 VectorClass<MixFileClass *>::GetItem(int) const
 template MixFileClass * VectorClass<MixFileClass *>::GetItem(int) const;
+
+#include "cddrive/cddrivemanagerclass.h"
+#include "drawing/videomodeset.h"
+#include "file/rawfileclass.h"
+
+#include <cstdio>
+
+// gamemd 0x5301A0 MixFileClass::Bootstrap()
+bool MixFileClass::Bootstrap()
+{
+	int const requiredCD = Game::RequiredCD; // 0x81C1D0
+	CDDriveManagerClass::SetRequiredCD(-2); // 0x4790B0
+	for (int number = 99; number >= 0; --number) {
+		char name[64];
+		std::snprintf(name, sizeof name, "EXPANDMD%02d.MIX", number); // sprintf 0x7C8EF4; 0x82668C
+		bool exists;
+		{
+			RawFileClass file(name); // 0x65CA80
+			exists = file.Exists(false); // slot 5 (+0x14)
+		} // 0x65CA00
+		if (!exists) {
+			continue;
+		}
+		// 0x28 bytes (0x7C8E17); a failed allocation skips the archive.
+		MixFileClass * const mix = new (std::nothrow) MixFileClass(name, &ArchiveKey); // 0x5B3C20; 0x886980
+		if (mix == nullptr) {
+			continue;
+		}
+		Array.AddItem(mix); // inlined; reported whether it was taken or not
+		Report_Video_Check(" %s", name); // 0x4A4AC0; 0x826688
+	}
+
+	// Each failed allocation leaves its pointer null and ends the start.
+	RA2MD = new (std::nothrow) MixFileClass("RA2MD.MIX", &ArchiveKey); // 0x82667C
+	if (RA2MD == nullptr) {
+		return false;
+	}
+	RA2 = new (std::nothrow) MixFileClass("RA2.MIX", &ArchiveKey); // 0x826674
+	if (RA2 == nullptr) {
+		return false;
+	}
+	Report_Video_Check(" CACHE.MIX"); // 0x826668
+	CACHEMD = new (std::nothrow) MixFileClass("CACHEMD.MIX", &ArchiveKey); // 0x82665C
+	if (CACHEMD == nullptr || !Stub_5B43E0()) { // 0x5B43E0 (the name in ECX, 0 in EDX; not read)
+		return false;
+	}
+	Report_Video_Check(" CACHE.MIX");
+	CACHE = new (std::nothrow) MixFileClass("CACHE.MIX", &ArchiveKey); // 0x826650
+	if (CACHE == nullptr || !Stub_5B43E0()) {
+		return false;
+	}
+	Report_Video_Check(" CACHE.MIX");
+	LOCALMD = new (std::nothrow) MixFileClass("LOCALMD.MIX", &ArchiveKey); // 0x826644
+	if (LOCALMD == nullptr) {
+		return false;
+	}
+	LOCAL = new (std::nothrow) MixFileClass("LOCAL.MIX", &ArchiveKey); // 0x826638
+	if (LOCAL == nullptr) {
+		return false;
+	}
+	Report_Video_Check(" LOCAL.MIX"); // 0x82662C
+	CDDriveManagerClass::SetRequiredCD(requiredCD);
+	return true;
+}

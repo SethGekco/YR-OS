@@ -1,11 +1,15 @@
 // HouseClass: the vehicle a computer house builds next (wave 14b, middle
-// range). Written from the disassembly (the pseudocode loses the cost and
+// range), and its infantry and aircraft (wave 18b). Written from the disassembly (the pseudocode loses the cost and
 // money locals).
 
 #include "house/houseclass.h"
 
+#include "aircraft/aircraftclass.h"
+#include "aircrafttype/aircrafttypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "housetype/housetypeclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/randomizer.h"
@@ -20,6 +24,126 @@ namespace {
 // The three tables of the original's frame, 100 entries each (one per
 // unit type index).
 constexpr int TableSize = 100;
+
+// The part the three production picks share instruction for instruction
+// (0x4FEA60's second half, 0x4FEEE0 and 0x4FF210 whole; only the kind, the
+// object and type arrays and the Producing...TypeIndex field differ):
+//
+// The teams of the house that want members - reinforcing and not at full
+// strength, or neither forced active nor already formed - count the types
+// of `kind` their task forces lack (GetTaskForceMissingMemberTypes), each
+// type remembering the earliest CreationFrame of a team that wants it; an
+// object of the house that could be recruited (FootClass::CanBeRecruited)
+// takes one off its type's count. Over `types`, a type still wanted that
+// the house may build (CanBuild answers anything but Unbuildable, the
+// temporary answer included) and afford (GetActualCost at most
+// Available_Money) joins the list - which starts again only when a type is
+// wanted by more teams than the list's first (quirk: a type wanted less
+// joins as well) - and the type of the earliest team is noted. With [AI]
+// FillEarliestTeamProbability percent (a draw of 0 .. 0x7FFFFFFE scaled to
+// 0 .. 1, against the percent x 0.01, x87 chop) the earliest team's type is
+// chosen into `producing` (-1 when there is none); otherwise a random one
+// of the list, if any (`producing` is left alone with an empty list).
+template<class Object, class Type>
+void PickForTeams(HouseClass & house, AbstractType kind, DynamicVectorClass<Object *> const & objects,
+	DynamicVectorClass<Type *> const & types, int & producing)
+{
+	RulesClass const & rules = *RulesClass::Instance; // 0x8871E0
+
+	// The original's tables have 100 entries and are indexed unchecked: a
+	// type at index 100 or above would be counted into the next table (and
+	// further up, the frame). Here such a type is not counted.
+	int wantedBy[TableSize] = {};
+	int earliest[TableSize];
+	for (int & frame : earliest) {
+		frame = 0x7FFFFFFF;
+	}
+	for (int t = 0; t < TeamClass::Array.Count; ++t) { // 0x8B40EC, 0x8B40F8
+		TeamClass const * const team = TeamClass::Array.Items[t];
+		if (team == nullptr) {
+			continue;
+		}
+		int const created = team->CreationFrame; // +0x50
+		bool const wantsMembers = (team->Type->Reinforce && !team->IsFullStrength) // +0x24 +0xAB, +0x79
+			|| (!team->IsForcedActive && !team->IsHasBeen); // +0x77, +0x78
+		if (!wantsMembers || team->Owner != &house) { // +0x2C
+			continue;
+		}
+		DynamicVectorClass<TechnoTypeClass *> missing;
+		team->GetTaskForceMissingMemberTypes(missing); // 0x6EF4D0
+		for (int i = 0; i < missing.Count; ++i) {
+			TechnoTypeClass * const type = missing.Items[i];
+			if (type->WhatAmI() != kind) { // slot 11
+				continue;
+			}
+			int const index = static_cast<Type *>(type)->ArrayIndex; // +0xDF8
+			if (index < 0 || index >= TableSize) {
+				continue;
+			}
+			++wantedBy[index];
+			if (created < earliest[index]) {
+				earliest[index] = created;
+			}
+		}
+	}
+	for (int o = 0; o < objects.Count; ++o) {
+		Object * const object = objects.Items[o];
+		if (object == nullptr) {
+			continue;
+		}
+		int const index = object->Type->ArrayIndex; // +0x6C4 (unit, aircraft) or +0x6C0 (infantry); +0xDF8
+		if (index < 0 || index >= TableSize || wantedBy[index] <= 0) {
+			continue;
+		}
+		if (object->CanBeRecruited(&house)) { // 0x4DA230
+			--wantedBy[index];
+		}
+	}
+
+	int list[TableSize];
+	int listed = 0;
+	int listWanted = -1;
+	int earliestType = -1;
+	int earliestFrame = 0x7FFFFFFF;
+	for (int i = 0; i < types.Count; ++i) {
+		int const wanted = i < TableSize ? wantedBy[i] : 0;
+		if (wanted <= 0) {
+			continue;
+		}
+		Type * const type = types.Items[i];
+		if (house.CanBuild(type, false, false) == CanBuildResult::Unbuildable) { // 0x4F7870
+			continue;
+		}
+		int const cost = type->GetActualCost(&house); // slot 33
+		if (cost > house.Available_Money()) { // IHouse slot 6
+			continue;
+		}
+		if (listWanted == -1 || listWanted < wanted) {
+			listWanted = wanted;
+			listed = 0;
+		}
+		list[listed++] = i;
+		if (earliestType == -1 || earliest[i] < earliestFrame) {
+			earliestFrame = earliest[i];
+			earliestType = i;
+		}
+	}
+
+	Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230 +0x218
+	int const drawn = random.RandomRanged(0, 0x7FFFFFFE);
+	// The draw scaled by 1 / 0x7FFFFFFE (the double at 0x7E3570) against
+	// the percent x 0.01 (0x7E3808); fcompp on the two products.
+	double const fraction = FPU::Chop_Multiply(static_cast<double>(drawn), 0x1.0000000400000p-31);
+	double const chance = FPU::Chop_Multiply(static_cast<double>(rules.FillEarliestTeamProbability.Items[house.AIDifficulty]),
+		0.01); // +0x13F4, +0x184
+	if (fraction < chance) {
+		producing = earliestType;
+		return;
+	}
+	if (listed != 0) {
+		producing = list[random.RandomRanged(0, listed - 1)];
+	}
+}
 
 } // namespace
 
@@ -38,21 +162,8 @@ constexpr int TableSize = 100;
 // house with fewer gatherers than AISlaveMinerNumber builds what its
 // first buildable refinery undeploys into (the slave miner), if anything.
 //
-// Otherwise the teams of the house that want members - reinforcing and
-// not at full strength, or neither forced active nor already formed -
-// count the vehicles their task forces lack (GetTaskForceMissingMemberTypes),
-// each type remembering the earliest CreationFrame of a team that wants
-// it; a unit of the house that could be recruited (FootClass::
-// CanBeRecruited) takes one off its type's count. Over UnitTypeClass::
-// Array, a type still wanted that the house may build (CanBuild answers
-// anything but Unbuildable, the temporary answer included) and afford
-// (GetActualCost at most Available_Money) joins the list - which starts
-// again only when a type is wanted by more teams than the list's first
-// (quirk: a type wanted less joins as well) - and the type of the
-// earliest team is noted. With [AI] FillEarliestTeamProbability percent
-// (a draw of 0 .. 0x7FFFFFFE scaled to 0 .. 1, against the percent x
-// 0.01, x87 chop) the earliest team's type is chosen (-1 when there is
-// none); otherwise a random one of the list, if any.
+// Otherwise the teams' pick (PickForTeams above) over the vehicles:
+// UnitClass::Array, UnitTypeClass::Array, ProducingUnitTypeIndex.
 int HouseClass::AI_VehicleConstructionUpdate()
 {
 	if (ProducingUnitTypeIndex != -1) { // +0x5650
@@ -90,98 +201,34 @@ int HouseClass::AI_VehicleConstructionUpdate()
 		}
 	}
 
-	// The original's tables have 100 entries and are indexed unchecked: a
-	// unit type at index 100 or above would be counted into the next table
-	// (and further up, the frame). Here such a type is not counted.
-	int wantedBy[TableSize] = {};
-	int earliest[TableSize];
-	for (int & frame : earliest) {
-		frame = 0x7FFFFFFF;
-	}
-	for (int t = 0; t < TeamClass::Array.Count; ++t) { // 0x8B40EC, 0x8B40F8
-		TeamClass const * const team = TeamClass::Array.Items[t];
-		if (team == nullptr) {
-			continue;
-		}
-		int const created = team->CreationFrame; // +0x50
-		bool const wantsMembers = (team->Type->Reinforce && !team->IsFullStrength) // +0x24 +0xAB, +0x79
-			|| (!team->IsForcedActive && !team->IsHasBeen); // +0x77, +0x78
-		if (!wantsMembers || team->Owner != this) { // +0x2C
-			continue;
-		}
-		DynamicVectorClass<TechnoTypeClass *> missing;
-		team->GetTaskForceMissingMemberTypes(missing); // 0x6EF4D0
-		for (int i = 0; i < missing.Count; ++i) {
-			TechnoTypeClass * const type = missing.Items[i];
-			if (type->WhatAmI() != AbstractType::UnitType) { // slot 11
-				continue;
-			}
-			int const index = static_cast<UnitTypeClass *>(type)->ArrayIndex;
-			if (index < 0 || index >= TableSize) {
-				continue;
-			}
-			++wantedBy[index];
-			if (created < earliest[index]) {
-				earliest[index] = created;
-			}
-		}
-	}
-	for (int u = 0; u < UnitClass::Array.Count; ++u) { // 0x8B410C, 0x8B4118
-		UnitClass * const unit = UnitClass::Array.Items[u];
-		if (unit == nullptr) {
-			continue;
-		}
-		int const index = unit->Type->ArrayIndex; // +0x6C4
-		if (index < 0 || index >= TableSize || wantedBy[index] <= 0) {
-			continue;
-		}
-		if (unit->CanBeRecruited(this)) { // 0x4DA230
-			--wantedBy[index];
-		}
-	}
+	PickForTeams(*this, AbstractType::UnitType, UnitClass::Array, UnitTypeClass::Array, ProducingUnitTypeIndex); // 0x8B410C; 0xA83CE4
+	return 15;
+}
 
-	int list[TableSize];
-	int listed = 0;
-	int listWanted = -1;
-	int earliestType = -1;
-	int earliestFrame = 0x7FFFFFFF;
-	for (int i = 0; i < UnitTypeClass::Array.Count; ++i) { // 0xA83CE4, 0xA83CF0
-		int const wanted = i < TableSize ? wantedBy[i] : 0;
-		if (wanted <= 0) {
-			continue;
-		}
-		UnitTypeClass * const type = UnitTypeClass::Array.Items[i];
-		if (CanBuild(type, false, false) == CanBuildResult::Unbuildable) { // 0x4F7870
-			continue;
-		}
-		int const cost = type->GetActualCost(this); // slot 33
-		if (cost > Available_Money()) { // IHouse slot 6
-			continue;
-		}
-		if (listWanted == -1 || listWanted < wanted) {
-			listWanted = wanted;
-			listed = 0;
-		}
-		list[listed++] = i;
-		if (earliestType == -1 || earliest[i] < earliestFrame) {
-			earliestFrame = earliest[i];
-			earliestType = i;
-		}
+// gamemd 0x4FEEE0 HouseClass::AI_InfantryConstructionUpdate() (?)
+//
+// While no infantry is chosen (ProducingInfantryTypeIndex -1) the teams'
+// pick (PickForTeams) over InfantryClass::Array and InfantryTypeClass::
+// Array; 15 (the frames until the next pick) either way.
+int HouseClass::AI_InfantryConstructionUpdate()
+{
+	if (ProducingInfantryTypeIndex == -1) { // +0x5654
+		PickForTeams(*this, AbstractType::InfantryType, InfantryClass::Array, InfantryTypeClass::Array, // 0xA83DEC; 0xA8E34C
+			ProducingInfantryTypeIndex);
 	}
+	return 15;
+}
 
-	Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230 +0x218
-	int const drawn = random.RandomRanged(0, 0x7FFFFFFE);
-	// The draw scaled by 1 / 0x7FFFFFFE (the double at 0x7E3570) against
-	// the percent x 0.01 (0x7E3808); fcompp on the two products.
-	double const fraction = FPU::Chop_Multiply(static_cast<double>(drawn), 0x1.0000000400000p-31);
-	double const chance = FPU::Chop_Multiply(static_cast<double>(rules.FillEarliestTeamProbability.Items[AIDifficulty]),
-		0.01); // +0x13F4
-	if (fraction < chance) {
-		ProducingUnitTypeIndex = earliestType;
-		return 15;
-	}
-	if (listed != 0) {
-		ProducingUnitTypeIndex = list[random.RandomRanged(0, listed - 1)];
+// gamemd 0x4FF210 HouseClass::AI_AircraftConstructionUpdate() (?)
+//
+// The same for aircraft (ProducingAircraftTypeIndex, AircraftClass::Array,
+// AircraftTypeClass::Array); the instructions are 0x4FEEE0's with the
+// kind 3, the arrays 0xA8E394 / 0xA8B21C and the field +0x5658.
+int HouseClass::AI_AircraftConstructionUpdate()
+{
+	if (ProducingAircraftTypeIndex == -1) { // +0x5658
+		PickForTeams(*this, AbstractType::AircraftType, AircraftClass::Array, AircraftTypeClass::Array, // 0xA8E394; 0xA8B21C
+			ProducingAircraftTypeIndex);
 	}
 	return 15;
 }

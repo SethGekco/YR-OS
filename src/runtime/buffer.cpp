@@ -40,3 +40,28 @@ Buffer::~Buffer()
 	Size = 0;
 	IsAllocated = false;
 }
+
+// gamemd 0x43AE10 Buffer::operator=(Buffer const &) (?)
+Buffer & Buffer::operator=(Buffer const & other)
+{
+	if (&other != this) {
+		if (IsAllocated) { // +0x08
+			::operator delete(Block); // 0x7C8B3D
+		}
+		IsAllocated = false;
+		Block = other.Block; // +0x00
+		Size = other.Size;   // +0x04
+	}
+	return *this;
+}
+
+// gamemd 0x43AE80 Buffer::Reset() (?)
+void Buffer::Reset()
+{
+	if (IsAllocated) {
+		::operator delete(Block);
+	}
+	Block = nullptr;
+	Size = 0;
+	IsAllocated = false;
+}

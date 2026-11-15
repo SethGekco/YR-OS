@@ -3,9 +3,11 @@
 // SidebarClass::Update and StripClass::AI, on the wave 10a world.
 // Expected values by hand from the disassembly.
 //
-// Three callees are still seams whose handlers record the calls: the
-// command bar's TypeSelect button (0x732950), a factory's hold (0x4C9C50)
-// and the sidebar tab's object (0x734250). The command bar's other
+// The callees that were seams are converted since wave 18b: the command
+// bar's TypeSelect button (Game::TypeSelect 0x732950, seen by the last
+// selection command it leaves, 2), the sidebar tab's object
+// (Game::SetSidebarTabObject 0x734250, TechnoClass::SidebarTabObjects) and
+// a factory's hold (FactoryClass::IsOnHold 0x4C9C50, its OnHold flag). The command bar's other
 // commands (UICmnds.cpp, wave 17b) are real: what they do to recorders (as
 // w17u_uicommands_test's) is what is checked. The sounds go through
 // VocClass::PlayGlobal with the voices off and the EVA has no stream, so
@@ -23,6 +25,7 @@
 
 #include "audio/vocclass.h"
 #include "audio/voxclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "convert/colorscheme.h"
 #include "display/displayclass.h"
 #include "event/eventclass.h"
@@ -418,8 +421,13 @@ void TestFinished(FakeBuilding & building, FakeUnit & unit, FakeUnit & boat)
 	TabClass & tab = TabClass::Instance;
 	StripClass & strip = tab.Tabs[2];
 	Calm();
-	std::vector<BuildingClass *> told;
-	Pending::Handler tabObject(0x734250, [&](BuildingClass * self) { told.push_back(self); });
+	// The finished building's type: no defense (BuildCat 0), so the
+	// building becomes the first tab's object.
+	static BuildingTypeClass * const kind = new BuildingTypeClass; // kept
+	BuildingTypeClass * const savedType = building.Type;
+	building.Type = kind;
+	TechnoClass::SidebarTabObjects[0] = nullptr;
+	TechnoClass::SidebarTabObjects[1] = nullptr;
 
 	FactoryClass * factories[5];
 	for (FactoryClass *& factory : factories) {
@@ -451,7 +459,9 @@ void TestFinished(FakeBuilding & building, FakeUnit & unit, FakeUnit & boat)
 	Check("finished: the boat's, naval", Out(1).Type == EventType::Place && Out(1).Place.IsNaval == 1);
 	Check("finished: the placed cameos cleared", strip.Cameos[0].unknown_10 == 0 && strip.Cameos[2].unknown_10 == 0
 		&& strip.Cameos[1].unknown_10 == 3 && strip.Cameos[3].unknown_10 == 3 && strip.Cameos[4].unknown_10 == 3);
-	Check("finished: the building to the tab", told.size() == 1 && told[0] == &building);
+	Check("finished: the building to the tab", TechnoClass::SidebarTabObjects[0] == &building
+		&& TechnoClass::SidebarTabObjects[1] == nullptr);
+	TechnoClass::SidebarTabObjects[0] = nullptr;
 	Check("finished: the changes taken", !factories[0]->IsDifferent && !factories[1]->IsDifferent
 		&& !factories[3]->IsDifferent && !factories[4]->IsDifferent);
 
@@ -463,7 +473,8 @@ void TestFinished(FakeBuilding & building, FakeUnit & unit, FakeUnit & boat)
 	}
 	strip.unknown_3D = 1;
 	factories[3]->IsDifferent = true;
-	Check("finished: a change only", strip.AI(NoKey, Nowhere) && EventClass::OutList.Count == 0 && told.size() == 1);
+	Check("finished: a change only", strip.AI(NoKey, Nowhere) && EventClass::OutList.Count == 0
+		&& TechnoClass::SidebarTabObjects[0] == nullptr);
 	// unknown_3D clear: the factories not asked.
 	factories[0]->IsDifferent = true;
 	strip.unknown_3D = 0;
@@ -473,6 +484,7 @@ void TestFinished(FakeBuilding & building, FakeUnit & unit, FakeUnit & boat)
 		factory->Object = nullptr;
 		factory->IsDifferent = false;
 	}
+	building.Type = savedType;
 	Calm();
 }
 
@@ -482,12 +494,6 @@ void TestBuilding()
 	TabClass & tab = TabClass::Instance;
 	StripClass & strip = tab.Tabs[2];
 	Calm();
-	std::vector<FactoryClass *> asked;
-	FactoryClass * held = nullptr;
-	Pending::Handler onHold(0x4C9C50, [&](FactoryClass * self) {
-		asked.push_back(self);
-		return self == held;
-	});
 	FactoryClass * const idle = new FactoryClass; // rate 0
 	FactoryClass * const holding = new FactoryClass;
 	FactoryClass * const suspended = new FactoryClass;
@@ -496,7 +502,7 @@ void TestBuilding()
 	suspended->Production.Rate = 5;
 	suspended->IsSuspended = true;
 	running->Production.Rate = 5;
-	held = holding;
+	holding->OnHold = true;
 
 	strip.CameoCount = 7;
 	for (int i = 0; i < 7; ++i) {
@@ -536,8 +542,6 @@ void TestBuilding()
 	Check("building: its timer running", e.Value == 20 && !e.HasChanged && e.Rate == 2);
 	StageClass const & f = strip.Cameos[6].Progress;
 	Check("building: another state untouched", f.Value == 20 && f.HasChanged);
-	Check("building: the hold asked of the running ones", asked.size() == 2 && asked[0] == holding
-		&& asked[1] == running);
 	Calm();
 }
 
@@ -631,6 +635,10 @@ void TestSidebar()
 	int const savedDisable = VoxClass::DisableCount;
 	VoxClass::DisableCount = 100;
 	auto const radar = [] { return 100 - VoxClass::DisableCount; };
+	// The stage's radar spy holds the radar in mode 4, whose update runs
+	// the transmission instead (no VoxClass::Enable): mode 0 here.
+	int const savedMode = RadarClass::Instance.unknown_14B0;
+	RadarClass::Instance.unknown_14B0 = 0;
 	Calm();
 
 	// Armageddon with the sidebar hidden: no strip, no activation; only the
@@ -786,6 +794,7 @@ void TestSidebar()
 	Check("tab flash: counting, no redraw", fourth.FlashCounter == 4 && !tab.SidebarNeedsRedraw);
 	Calm();
 	VoxClass::DisableCount = savedDisable;
+	RadarClass::Instance.unknown_14B0 = savedMode;
 }
 
 // The tab layer's update: the funds blink, the bottom strip's cursor, the
@@ -795,8 +804,6 @@ void TestTab(Member & first, Member & second)
 	TabClass & tab = TabClass::Instance;
 	DisplayClass & display = DisplayClass::Instance;
 	Calm();
-	int typeSelects = 0;
-	Pending::Handler typeSelect(0x732950, [&]() { ++typeSelects; });
 
 	// The blink's last frame: pinged.
 	tab.MissionTimerPinged = false;
@@ -905,11 +912,14 @@ void TestTab(Member & first, Member & second)
 	first.Deselect();
 	ObjectClass::CurrentObjects.Clear();
 
+	Game::LastSelectionCommand = 0;
 	tab.Update(0x80E0, Nowhere);
-	Check("type select: the seam", typeSelects == 1);
+	Check("type select: run", Game::LastSelectionCommand == 2);
+	Game::LastSelectionCommand = 0;
+	Game::TypeSelectWholeMap = false;
 	tab.Update(0x80EE, Nowhere);
 	tab.Update(0x80EF, Nowhere);
-	Check("no command past the last", typeSelects == 1 && EventClass::OutList.Count == 0);
+	Check("no command past the last", Game::LastSelectionCommand == 0 && EventClass::OutList.Count == 0);
 
 	// The thumbs.
 	ToolTipManager tips{};

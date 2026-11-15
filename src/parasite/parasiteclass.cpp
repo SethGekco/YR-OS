@@ -30,6 +30,27 @@ ParasiteClass::ParasiteClass(FootClass * owner)
 	Array.AddItem(this);
 }
 
+// gamemd 0x629210 ParasiteClass::ParasiteClass()
+ParasiteClass::ParasiteClass(NoInit)
+	: AbstractClass() // 0x410170
+{
+	SuppressionTimer.StartTime = Unsorted::CurrentFrame;    // +0x2C; 0xA8ED84
+	SuppressionTimer.TimeLeft = 0;                          // +0x34
+	DamageDeliveryTimer.TimeLeft = 0;                       // +0x40
+	DamageDeliveryTimer.StartTime = Unsorted::CurrentFrame; // +0x38
+	// Not written in the executable: whatever the memory held.
+	Owner = nullptr;               // +0x24
+	Victim = nullptr;              // +0x28
+	GrappleAnim = nullptr;         // +0x44
+	GrappleState = 0;              // +0x48
+	GrappleAnimFrame = 0;          // +0x4C
+	GrappleAnimDelay = 0;          // +0x50
+	GrappleAnimGotInvalid = false; // +0x54
+	// The four vtable words (0x7EF890, 0x7EF874, 0x7EF86C, 0x7EF864) are
+	// the language's part; DynamicVectorClass::AddItem inlined.
+	Array.AddItem(this); // 0xAC4910
+}
+
 // gamemd 0x6296D0 ParasiteClass::GetClassID(ClassID *) const
 long ParasiteClass::GetClassID(ClassID * id) const
 {

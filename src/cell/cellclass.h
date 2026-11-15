@@ -124,6 +124,11 @@ public:
 	// gamemd 0x487E60 CellClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Cell; }
 
+	// Slot 3 (+0x0C) of the IRTTITypeInfo interface vtable at +0x04: the
+	// kind itself (11), not through WhatAmI as AbstractClass's entry does.
+	// gamemd 0x487E50 CellClass::What_Am_I() const
+	AbstractType What_Am_I() const override { return AbstractType::Cell; }
+
 	// Slot 12 (+0x30): the object's size in the executable, which the save
 	// code writes that many bytes of (0x148).
 	// gamemd 0x487E70 CellClass::Size() const
@@ -500,6 +505,30 @@ public:
 	// -1 asks about buildable ground (water for a naval type). Always yes
 	// while a scenario is being set up.
 	bool CanThisExistHere(int speedType, BuildingTypeClass const * type, HouseClass const * house) const;
+
+	// (?) The placement grid's square on this cell (wave 18 lower,
+	// cell/cellplacement.cpp): nothing for a cell that is neither in the
+	// placed building's foundation (AltFlags ContainsBuilding) nor in its
+	// copy's (Unknown_4). For the placed building (ContainsBuilding, with
+	// DisplayClass's CurrentBuildingType a building type) the square is
+	// legal: on a shrouded cell (MapClass::IsLocationShrouded of the cell's
+	// centre at GetZPos's height) when the placement is near the base
+	// (PlacementNearBase) and the type has a ToTile; elsewhere, for an
+	// upgrade (PowersUpBuilding not empty), when the first aircraft here
+	// (GetAircraft), else the techno nearest the corner
+	// (FindTechnoNearestTo), else the terrain object (GetTerrain) is a
+	// building that takes the upgrade for the player (CanTakeUpgrade);
+	// for any other type when the placement is near the base and the cell
+	// may hold it (CanThisExistHere with the type's SpeedType for the
+	// player), except a ToTile type on a road. PlaceShape is drawn
+	// at `where` plus 30 right and 1 + 15 per level up (DSurface::Temp,
+	// PALETTE_PAL, within `bounds`, flags 0x20600, 0x10600 for `alpha`,
+	// the depth 2 + 15 per level less, 10 more on a slope, brightness
+	// 1000): frame 1 for the copy's cells, 0 for a legal square, the
+	// slope index + 2 otherwise. Answers whether the square is legal. Named
+	// by behavior; TacticalClass::DrawPlacement calls it for each legal cell
+	// of the foundations.
+	bool DrawPlacement(Point2D const * where, RectangleStruct const * bounds, bool alpha);
 
 	// Makes `jumpjet` the occupant of this cell: true when the slot was
 	// free or already its own (the jumpjet is told the cell it occupies);

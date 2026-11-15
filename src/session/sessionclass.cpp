@@ -4,6 +4,26 @@
 
 SessionClass SessionClass::Instance;
 
+#include <cstdlib>
+
+// gamemd 0x697840 SessionClass::~SessionClass()
+SessionClass::~SessionClass()
+{
+	// Each entry freed and taken out from the front (DynamicVectorClass::
+	// RemoveItem(0) inlined: the rest moved down a slot).
+	while (unknown_vector_2914.Count != 0) {
+		::operator delete(unknown_vector_2914.Items[0]); // 0x7C8B3D
+		unknown_vector_2914.RemoveItem(0);
+	}
+	while (WaitTexts.Count != 0) {
+		std::free(WaitTexts.Items[0]); // 0x7C93E8
+		WaitTexts.RemoveItem(0);
+	}
+	// The members' destructors follow (each vector's storage freed when it
+	// is its own; the file's buffer and its BufferIOFileClass part,
+	// 0x43AE50 and 0x431B80), by the language here.
+}
+
 // gamemd 0x69BBE0 SessionClass::IsInGameFrameActive() const
 bool SessionClass::IsInGameFrameActive() const
 {

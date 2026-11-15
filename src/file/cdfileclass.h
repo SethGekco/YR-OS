@@ -4,9 +4,7 @@
 
 // A buffered file that is also looked for along the search paths (the
 // CD drives) when it is not found as named (YRpp CCFileClass.h, class
-// CDFileClass; the vtable at 0x7E1668), 0x58 bytes. Not converted: the
-// search-path setup from a ';'-separated list (0x47AB10, with 0x47AAC0 in
-// front of it), which asks the CD drives for their volume names.
+// CDFileClass; the vtable at 0x7E1668), 0x58 bytes.
 class Wstring;
 
 class CDFileClass : public BufferIOFileClass
@@ -39,6 +37,54 @@ public:
 	// (?) Frees the search list: each path, then its node. Named by
 	// behavior.
 	static void ClearSearchPaths();
+
+	// (?) Every list SetSearchPaths was handed, each after a ';' (0x89E41C;
+	// 0x204 bytes to the next global, taken as 0x200). Named by behavior.
+	static char RawPath[0x200];
+
+	// (?) Adds the drives of a ';'-separated `list` (in ECX) to the search
+	// list. Null: false. The list is first appended to RawPath (after a
+	// ';'; quirk kept: the test that should skip this when `list` is
+	// RawPath compares the copy, so it never does); then each entry that
+	// is not empty, given a trailing '\' unless it ends in ':' or '\':
+	// "?:..." stands for the drive in use (CurrentDrive, when there is
+	// one: the entry counts as found, and is added with the drive's letter
+	// for '?' when CDDriveManagerClass::GetCDNumber(drive, 0x78) answers 0
+	// or more); any other entry names its drive by its first byte (counted
+	// from 'A', signed; A: and before are skipped) and is added, and
+	// counts as found, when GetCDNumber answers 2 (the game's disc). True
+	// when no entry was found. Deliberate: RawPath and an entry are cut to
+	// their buffers (the executable's strcat and strcpy are unbounded).
+	// Named by behavior.
+	static bool SetSearchPaths(char const * list);
+
+	// (?) ClearSearchPaths, then SetSearchPaths(RawPath) (a jump), which
+	// appends RawPath to itself (the quirk above). Named by behavior.
+	static bool RefreshSearchPaths();
+
+	// (?) The search of FindFirst and FindNext (0x81C8EC; INVALID_HANDLE_
+	// VALUE while there is none). Named by behavior.
+	static void * FindHandle;
+
+	// (?) Looks for `name` (in ECX; a pattern, FindFirstFileA's) as named,
+	// then after each search path in turn; the first match that is not a
+	// directory, hidden, system or temporary file (attributes 0x116) puts
+	// its file name into `name` and its search into FindHandle: true. A
+	// search left open before is closed first. A null `name`: false,
+	// nothing done. Quirk kept: a search whose first match is refused is
+	// not closed. Deliberate: a path and name longer than the executable's
+	// 260-byte buffer are cut. Named by behavior.
+	static bool FindFirst(char * name);
+
+	// (?) The next match of FindHandle's search into `name` (in ECX):
+	// true; without a search or another match `name` is made empty: false.
+	// The attributes are not looked at. A null `name`: false. Named by
+	// behavior.
+	static bool FindNext(char * name);
+
+	// (?) FindHandle's search closed (FindClose) and forgotten; nothing
+	// without one. Named by behavior.
+	static void FindClose();
 
 	// A BufferIOFileClass with the search enabled.
 	CDFileClass();

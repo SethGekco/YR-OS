@@ -11,8 +11,13 @@
 // with 3, one pixel between glyphs; the digits drawn with those glyphs);
 // its colour packed 5-6-5 (pure red 0xF800). The tick sound is heard
 // through the converted sound system (an event of the sound's description
-// at half volume, panning 0x2000). The seam the layer still reaches
-// (RadarClass::Draw 0x653100) is recorded. StripClass::Draw (0x6A9540)
+// at half volume, panning 0x2000). The radar's drawing (RadarClass::Draw
+// 0x653100, converted in wave 18b) runs on the quiet radar of
+// tests/w18u_radarspy.h, which records each call; in Armageddon mode it
+// returns at once (no call seen) and clears the radar's request, which the
+// test then sets again. A full radar draw ends with the repair and sell
+// buttons, so the sell button with a shape is drawn a second time onto the
+// sidebar surface by the power layer. StripClass::Draw (0x6A9540)
 // runs since wave 15b: each strip may draw and has nothing listed or
 // asked for, so one draws (its unknown_50 takes its unknown_4C) only when
 // SidebarClass::Draw forces it.
@@ -23,6 +28,7 @@
 // VERIFIES 0x6A70E0
 #include "w10a_world.h"
 #include "w12u_shapespy.h"
+#include "w18u_radarspy.h"
 #include "w15a_ownedfont.h"
 
 #include "audio/audiocontroller.h"
@@ -638,8 +644,11 @@ void TestTabBar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette & 
 	ArmStrips();
 	radars.clear();
 	tab.Draw(true);
+	// The radar's Draw ran (its request cleared) and drew nothing.
 	Check("tab bar, Armageddon: nothing drawn", On(side).empty() && On(temp).empty() && tab.unknown_byte_5546
-		&& TabClass::SurfaceCount == 0 && DrewStrip() == -1 && radars.size() == 1);
+		&& TabClass::SurfaceCount == 0 && DrewStrip() == -1 && radars.empty()
+		&& !RadarClass::Instance.unknown_bool_14D9);
+	RadarClass::Instance.unknown_bool_14D9 = true; // W18uRadar::Spy::Rearm
 	Unsorted::ArmageddonMode = false;
 
 	std::memcpy(ShapeButtonClass::ButtonSlots, savedSlots, sizeof savedSlots);
@@ -720,8 +729,9 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 	// the bottom piece and the piece under it, the sell button (forced by the
 	// background), the tab with a shape (always forced), the three pieces
 	// over the strips at frame 1; all on the sidebar surface, Temp being it
-	// meanwhile. Then the strip, the power layer (the radar seam, forced by
-	// the background), the tool tips, the whole surface to the screen.
+	// meanwhile. Then the strip, the power layer (the radar, forced by the
+	// background: its full draw ends with the sell button again), the tool
+	// tips, the whole surface to the screen.
 	RadarClass::Instance.unknown_rect_120C = RectangleStruct{1, 2, 3, 4};
 	tab.SidebarBackgroundNeedsRedraw = true;
 	tab.SidebarNeedsRedraw = false;
@@ -734,8 +744,8 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 	mouse.Into.clear();
 	tab.SidebarClass::Draw(false);
 	std::vector<Drawn> onSide = On(side);
-	Check("sidebar: ten pieces on the sidebar", onSide.size() == 10);
-	if (onSide.size() == 10) {
+	Check("sidebar: eleven pieces on the sidebar", onSide.size() == 11);
+	if (onSide.size() == 11) {
 		Check("sidebar: the top", Is(onSide[0], top, 0, 0, 16) && onSide[0].Entry == palette.EntryFor(0x400)
 			&& onSide[0].Convert == palette.Get());
 		Check("sidebar: two rows", Is(onSide[1], row, 0, 0, 100) && Is(onSide[2], row, 0, 0, 150));
@@ -744,6 +754,7 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 			&& onSide[5].Entry == palette.EntryFor(0));
 		Check("sidebar: the pieces over the strips", Is(onSide[7], over1, 1, 0, 100) && Is(onSide[8], over2, 1, 0, 100)
 			&& Is(onSide[9], over3, 1, 0, 100) && onSide[7].Entry == palette.EntryFor(0x400));
+		Check("sidebar: the radar's sell button", Is(onSide[10], sellArt, 0, 30, 8));
 	}
 	Check("sidebar: nothing on Temp, Temp given back", On(temp).empty() && DSurface::Temp == screen);
 	Check("sidebar: the order", order == "RTMC");
@@ -764,12 +775,13 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 	side.Clear();
 	tab.SidebarClass::Draw(false);
 	onSide = On(side);
-	Check("sidebar, Soviet: three rows", onSide.size() == 8 && Is(onSide[3], row, 0, 0, 200)
-		&& Is(onSide[4], bottom, 0, 0, 250) && Is(onSide[5], under, 0, 0, 270));
+	Check("sidebar, Soviet: three rows", onSide.size() == 9 && Is(onSide[3], row, 0, 0, 200)
+		&& Is(onSide[4], bottom, 0, 0, 250) && Is(onSide[5], under, 0, 0, 270) && Is(onSide[8], sellArt, 0, 30, 8));
 	world.Scenario.PlayerSideIndex = 0;
 
 	// Only the sidebar asked for: no background; the sell button is not
-	// forced (not drawn), the tab is.
+	// forced (not drawn by the sidebar), the tab is; the radar's full draw
+	// draws the sell button.
 	tab.SidebarNeedsRedraw = true;
 	side.Clear();
 	order.clear();
@@ -778,7 +790,8 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 	primary.Copies.clear();
 	tab.SidebarClass::Draw(false);
 	onSide = On(side);
-	Check("sidebar, redraw: the tab alone", onSide.size() == 1 && Is(onSide[0], tabArt, 0, 20, 40));
+	Check("sidebar, redraw: the tab, the radar's sell button", onSide.size() == 2 && Is(onSide[0], tabArt, 0, 20, 40)
+		&& Is(onSide[1], sellArt, 0, 30, 8));
 	Check("sidebar, redraw: the strip not forced, the power layer is", DrewStrip() == -1
 		&& radars.size() == 1 && radars[0] && order == "RTMC" && primary.Copies.size() == 1);
 
@@ -799,19 +812,22 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 		&& !SidebarClass::TabButtons[3].IsDrawn);
 
 	// Armageddon: no pieces; the background request still sends the
-	// sidebar to the screen.
+	// sidebar to the screen. The radar's Draw returns at once (no call
+	// seen), its request cleared.
 	Unsorted::ArmageddonMode = true;
 	tab.SidebarBackgroundNeedsRedraw = true;
 	side.Clear();
 	order.clear();
 	primary.Copies.clear();
 	tab.SidebarClass::Draw(false);
-	Check("sidebar, Armageddon: no pieces", On(side).empty() && order == "RTMC" && primary.Copies.size() == 1
-		&& !tab.SidebarBackgroundNeedsRedraw);
+	Check("sidebar, Armageddon: no pieces", On(side).empty() && order == "TMC" && primary.Copies.size() == 1
+		&& !tab.SidebarBackgroundNeedsRedraw && !RadarClass::Instance.unknown_bool_14D9);
+	RadarClass::Instance.unknown_bool_14D9 = true; // W18uRadar::Spy::Rearm
 	Unsorted::ArmageddonMode = false;
 
-	// Hidden, without tool tips: nothing drawn or copied; the strip and the
-	// power layer still asked, the requests cleared.
+	// Hidden, without tool tips: nothing drawn or copied but the radar's
+	// sell button (onto the sidebar surface all the same); the strip and
+	// the power layer still asked, the requests cleared.
 	tab.IsSidebarActive = false;
 	ToolTipManager::GameInstance = nullptr;
 	tab.SidebarBackgroundNeedsRedraw = true;
@@ -821,7 +837,9 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 	radars.clear();
 	primary.Copies.clear();
 	tab.SidebarClass::Draw(false);
-	Check("sidebar, hidden: nothing drawn", On(side).empty() && order == "R" && DrewStrip() == 2
+	onSide = On(side);
+	Check("sidebar, hidden: the radar's sell button only", onSide.size() == 1 && Is(onSide[0], sellArt, 0, 30, 8)
+		&& order == "R" && DrewStrip() == 2
 		&& radars.size() == 1 && radars[0] && !tab.SidebarBackgroundNeedsRedraw && !SidebarClass::ActiveStripChanged);
 
 	SidebarClass::GDIShapes[0] = savedGDI[0];
@@ -989,7 +1007,7 @@ int main()
 		WWMouseClass::Instance = &mouse;
 		ToolTipManager::GameInstance = nullptr;
 		{
-			Pending::Handler radarDraw(0x653100, [](RadarClass *, bool full) {
+			W18uRadar::Spy radarSpy([](bool full) {
 				radars.push_back(full);
 				order += 'R';
 			});

@@ -2,6 +2,7 @@
 
 #include "runtime/list.h"
 #include "runtime/pkey.h"
+#include "runtime/vectorclass.h"
 
 // One entry of an archive's directory: the CRC of the upper-cased member
 // name, and where the member lies in the archive body (YRpp
@@ -16,8 +17,7 @@ struct MixHeaderData
 // A .MIX archive that has been opened: its directory, and the file data when
 // the whole archive was read into memory. All open archives form one list
 // (MIXes) searched front to back. Names and offsets from YRpp; only what the
-// converted methods touch is declared (MERGE: Bootstrap 0x5301A0 waits for
-// the file classes).
+// converted methods touch is declared.
 class MixFileClass : public Node<MixFileClass>
 {
 public:
@@ -96,6 +96,28 @@ public:
 	static bool LoadNeutral();
 
 	static List<MixFileClass> MIXes;  // 0xABEFD8
+
+	// The expansion archives Bootstrap opened (YRpp Array; its static
+	// constructor is generated, src/game/initialvalues.*).
+	static DynamicVectorClass<MixFileClass *> & Array; // 0x884D90
+	// The startup archives Bootstrap opens (YRpp GenericMixFiles's
+	// names); null when not open.
+	static MixFileClass * RA2MD;   // 0x884DF8
+	static MixFileClass * RA2;     // 0x884DFC
+	static MixFileClass * CACHEMD; // 0x884E48
+	static MixFileClass * CACHE;   // 0x884E4C
+	static MixFileClass * LOCALMD; // 0x884E50
+	static MixFileClass * LOCAL;   // 0x884E54
+
+	// The archives the game starts with (YRpp's name), with the required
+	// CD set to -2 meanwhile (CDDriveManagerClass::SetRequiredCD, the old
+	// value set again at the end): every EXPANDMD<nn>.MIX from 99 down to
+	// 0 that exists as a plain file (RawFileClass::Exists) is opened and
+	// appended to Array; then RA2MD.MIX, RA2.MIX, CACHEMD.MIX, CACHE.MIX,
+	// LOCALMD.MIX and LOCAL.MIX are opened in turn (each with the public
+	// key ArchiveKey). False as soon as one cannot be allocated (its
+	// pointer left null; the required CD is not set back then); true.
+	static bool Bootstrap();
 	static CacheNode * CacheRoot;     // 0xABF00C (?)
 
 	// Looks a member up by name (upper-cased, then hashed) in every open

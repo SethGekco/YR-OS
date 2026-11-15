@@ -356,6 +356,30 @@ SlaveManagerClass::SlaveManagerClass(TechnoClass * owner, InfantryTypeClass * sl
 	Array.AddItem(this); // inlined
 }
 
+// gamemd 0x6AF360 SlaveManagerClass::SlaveManagerClass()
+void SlaveManagerClass::ConstructNoInit()
+{
+	// AbstractClass's constructor (0x410170) ran when the C++ object was
+	// made, and so did SlaveNodes' (+0x38: vtable 0x7F322C, no storage,
+	// none allocated, a step of 10), which the executable constructs here.
+	// The respawn timer is started twice; its clock word (+0x54) takes an
+	// uninitialized stack word in the original, left alone here.
+	RespawnTimer.StartTime = Unsorted::CurrentFrame; // +0x50; 0xA8ED84
+	RespawnTimer.TimeLeft = 0;                       // +0x58
+	Owner = nullptr;     // +0x24
+	SlaveType = nullptr; // +0x28
+	SlaveCount = 0;      // +0x2C
+	RegenRate = 0;       // +0x30
+	ReloadRate = 0;      // +0x34
+	RespawnTimer.StartTime = Unsorted::CurrentFrame;
+	RespawnTimer.TimeLeft = 0;
+	State = 0;           // +0x5C
+	LastScanFrame = 0;   // +0x60
+	// The four vtable words (0x7F31C8, 0x7F31AC, 0x7F31A4, 0x7F319C) are
+	// the language's part; DynamicVectorClass::AddItem inlined.
+	Array.AddItem(this); // 0xB0B5F0
+}
+
 // gamemd 0x6AF4A0 SlaveManagerClass::~SlaveManagerClass()
 // gamemd 0x6B1390 SlaveManagerClass::~SlaveManagerClass() (deleting)
 SlaveManagerClass::~SlaveManagerClass()

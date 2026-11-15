@@ -14,9 +14,9 @@ class HouseClass;
 // below and the modes override a handful each. HWND parameters are void *.
 //
 // Slots still pure wait for members of other classes; each names its
-// address and what it waits for. The constructor (0x5D5B60, reads the
-// mode's INI file) is not converted, so the class is built with default
-// members for now.
+// address and what it waits for. The constructor (0x5D5B60) reads the
+// mode's INI file; the default constructor below stays for the tests'
+// modes.
 //
 // A player's team number is NodeNameType::SpectatorFlag (+0x6B) of his
 // entry in the lobby's list NodeNameType::Array (0xA8DA74): 0xFFFFFFFF for
@@ -158,7 +158,9 @@ public:
 	// gamemd 0x5D6360 MPGameModeClass::vt_entry_40()
 	virtual bool vt_entry_40() { return false; }
 
-	// Slot 17 (+0x44): 0x5D6370, not converted.
+	// Slot 17 (+0x44): 0x5D6370, not converted: it reads MultiMission
+	// +0x17C (a flag the WOL tournament test skips maps by; not declared
+	// in session/multimission.h, another range's header).
 	virtual int FirstValidMapIndex() = 0;
 
 	// Slot 18 (+0x48): the combo box `window` (an HWND) emptied
@@ -208,10 +210,9 @@ public:
 	// gamemd 0x5C0EE0 MPGameModeClass::vt_entry_68()
 	virtual bool vt_entry_68() { return true; }
 
-	// Slot 27 (+0x6C): 0x5D6430, a random country 0 to 9 from the
-	// scenario's generator through the session's 0x69B670 (upper range,
-	// not converted).
-	virtual int RandomHumanCountryIndex() = 0;
+	// Slot 27 (+0x6C): a random country 0 to 9 from the scenario's
+	// generator (SessionClass::Random_Side).
+	virtual int RandomHumanCountryIndex();
 
 	// Slot 28 (+0x70): the same pick as a human's, through the vtable.
 	// gamemd 0x5D6440 MPGameModeClass::RandomAICountryIndex()
@@ -343,8 +344,22 @@ public:
 	// is not read, nor is `this`. Siege and Unholy Alliance have their own
 	// (0x5CAAC0, 0x5CB440; converted below).
 	virtual bool SpawnBaseUnits(HouseClass * house, unsigned unused);
-	// Slot 51 (+0xCC): 0x5D70F0, not converted.
-	virtual bool GenerateStartingUnits(HouseClass * house, int & amountToSpend) = 0;
+	// Slot 51 (+0xCC): the starting units of `house` bought with
+	// `amountToSpend`. The candidates are the unit types (other than the
+	// rules' BaseUnit) and then the infantry types that may start in
+	// multiplayer, that the house's country may own (OwnerFlags, the bit
+	// of HouseTypeClass::TypeIndex) and whose TechLevel the house's
+	// reaches. None: false. Otherwise, while money is left (above 0) and
+	// fewer than 20 placements failed: above a third of the starting
+	// amount a random unit type (when there are any), else a random
+	// infantry type (the scenario's generator, RandomRanged(0, count -
+	// 1)), is made for the house (slot 35) and placed near the house's
+	// base centre (ScenarioClass::PlaceNear, distance 4). Placed, its
+	// cost (slot 43) is spent, it turns elite with the scenario's
+	// InitialVeteran flag and gets Guard (a human's house) or Area_Guard
+	// at once (slot 124); not placed, it is deleted and counts as a
+	// failure. True. `this` is not read.
+	virtual bool GenerateStartingUnits(HouseClass * house, int & amountToSpend);
 
 	bool unknown_4 = false;                // +0x04
 	DynamicVectorClass<MPTeam *> MPTeams;  // +0x08  owned: the destructor deletes them
@@ -361,7 +376,18 @@ public:
 	bool MustAlly = false;                 // +0x3F
 
 protected:
-	// Stands in for the unconverted constructor 0x5D5B60.
+	// A mode named `name` with the tooltip `tooltip`, number `index`, its
+	// INI file `iniFilename` and the maps' filter `mapFilter`: no teams
+	// (growth 10), allies allowed, both WOL tournaments allowed, no
+	// forced alliance; the INI (a new CCINIClass) reads the file when it
+	// exists, and its [MultiplayerDialogSettings], when there is one,
+	// may change WonlineTournamentAllowed, WonlineClanTournamentAllowed,
+	// AlliesAllowed and MustAlly (MustAlly only with allies allowed). The
+	// executable takes the strings by address.
+	MPGameModeClass(WideWstring const & name, WideWstring const & tooltip, Wstring const & iniFilename,
+		Wstring const & mapFilter, bool aiAllowed, int index);
+
+	// The tests' modes: default members, no INI.
 	MPGameModeClass() = default;
 };
 
@@ -369,6 +395,12 @@ protected:
 class MPBattleClass : public MPGameModeClass
 {
 public:
+	// The base's constructor, then this class's vtable (the strings by
+	// address); the default one for the tests.
+	MPBattleClass(WideWstring const & name, WideWstring const & tooltip, Wstring const & iniFilename,
+		Wstring const & mapFilter, bool aiAllowed, int index);
+	MPBattleClass() = default;
+
 	~MPBattleClass() override;
 
 	// Slot 16 (+0x40).
@@ -381,6 +413,12 @@ public:
 class MPManBattleClass : public MPGameModeClass
 {
 public:
+	// The base's constructor, then this class's vtable (the strings by
+	// address); the default one for the tests.
+	MPManBattleClass(WideWstring const & name, WideWstring const & tooltip, Wstring const & iniFilename,
+		Wstring const & mapFilter, bool aiAllowed, int index);
+	MPManBattleClass() = default;
+
 	~MPManBattleClass() override;
 };
 
@@ -389,6 +427,12 @@ public:
 class MPFreeForAllClass : public MPGameModeClass
 {
 public:
+	// The base's constructor, then this class's vtable (the strings by
+	// address); the default one for the tests.
+	MPFreeForAllClass(WideWstring const & name, WideWstring const & tooltip, Wstring const & iniFilename,
+		Wstring const & mapFilter, bool aiAllowed, int index);
+	MPFreeForAllClass() = default;
+
 	~MPFreeForAllClass() override;
 
 	// Slot 4 (+0x10): the base's, as a function of its own (a jump to
@@ -411,6 +455,12 @@ public:
 class MPMegawealthClass : public MPGameModeClass
 {
 public:
+	// The base's constructor, then this class's vtable (the strings by
+	// address); the default one for the tests.
+	MPMegawealthClass(WideWstring const & name, WideWstring const & tooltip, Wstring const & iniFilename,
+		Wstring const & mapFilter, bool aiAllowed, int index);
+	MPMegawealthClass() = default;
+
 	~MPMegawealthClass() override;
 
 	// Slot 35 (+0x8C): the whole map is mapped for the player
@@ -423,6 +473,12 @@ public:
 class MPUnholyAllianceClass : public MPGameModeClass
 {
 public:
+	// The base's constructor, then this class's vtable (the strings by
+	// address); the default one for the tests.
+	MPUnholyAllianceClass(WideWstring const & name, WideWstring const & tooltip, Wstring const & iniFilename,
+		Wstring const & mapFilter, bool aiAllowed, int index);
+	MPUnholyAllianceClass() = default;
+
 	~MPUnholyAllianceClass() override;
 
 	// Slot 50 (+0xC8): every entry of RulesClass::BaseUnit made for
@@ -454,6 +510,12 @@ public:
 class MPSiegeClass : public MPGameModeClass
 {
 public:
+	// The base's constructor, then this class's vtable (the strings by
+	// address); the default one for the tests.
+	MPSiegeClass(WideWstring const & name, WideWstring const & tooltip, Wstring const & iniFilename,
+		Wstring const & mapFilter, bool aiAllowed, int index);
+	MPSiegeClass() = default;
+
 	~MPSiegeClass() override;
 
 	// Slot 50 (+0xC8): the defender (the player node whose HouseIndex is

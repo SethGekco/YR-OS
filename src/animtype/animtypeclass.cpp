@@ -162,6 +162,20 @@ AnimTypeClass * AnimTypeClass::FindOrAllocate(char const * name)
 	return GameNew<AnimTypeClass>(name); // 0x378 bytes; 0x427530
 }
 
+// gamemd 0x428F70 AnimTypeClass::FindOrAllocateIn(char const *, DynamicVectorClass<AnimTypeClass *> const &) (?)
+AnimTypeClass * AnimTypeClass::FindOrAllocateIn(char const * name, DynamicVectorClass<AnimTypeClass *> const & array)
+{
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) { // 0x817474, 0x817694
+		return nullptr;
+	}
+	for (int i = 0; i < array.Count; ++i) { // +0x10, +0x04
+		if (Platform_Stricmp(array.Items[i]->ID, name) == 0) { // +0x24
+			return array.Items[i];
+		}
+	}
+	return GameNew<AnimTypeClass>(name);
+}
+
 // gamemd 0x428970 AnimTypeClass::Save(IStream *, BOOL)
 long AnimTypeClass::Save(IStream * stream, int clearDirty)
 {

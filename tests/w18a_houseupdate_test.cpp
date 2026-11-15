@@ -7,7 +7,10 @@
 // running for 1,000 frames, the blackout timers stopped, defeated (no
 // defeat check), production state 3 (none), one building. Each case then
 // sets what it looks at. The unconverted callees are pending seams with
-// recording handlers; the outside AI is a probe. Expected values by hand
+// recording handlers; the outside AI is a probe; the infantry and aircraft
+// picks, the think and the team suggestion (converted, wave 18b) are seen
+// by their draws, the
+// building pick (converted, wave 18b) by the building it chooses. Expected values by hand
 // from the disassembly; the generator cases compare with copies of the
 // generators drawn the same way. Not covered here: the tags' event 8 (a
 // tag needs its trigger), the superweapons' cameos, the AI's new teams
@@ -46,8 +49,6 @@ World * worldPointer = nullptr;
 HouseTypeClass * Country = nullptr;
 HouseClass * house = nullptr;
 HouseClass * player = nullptr;
-
-std::vector<std::string> Log;
 
 void Running(CDTimerClass & timer, int frames = 1000)
 {
@@ -580,44 +581,54 @@ void TestFlagCell()
 void TestTeams()
 {
 	Campaign();
-	int calls = 0;
-	bool right = false;
-	Pending::Handler suggest{0x6F0AB0, [&](DynamicVectorClass<TeamTypeClass *> * list, HouseClass * who, bool alerted) {
-		++calls;
-		right = list != nullptr && list->Count == 0 && who == house && !alerted;
-	}};
+	// TeamTypeClass::SuggestedTeams (converted by the upper range, wave
+	// 18b) is seen by its first draw: a 1 .. 100 roll of the scenario's
+	// generator against RatioAITriggerTeam; with no teams and no AI
+	// triggers it suggests none.
 	Quiet(*house);
 	Stopped(house->TeamDelayTimer);
 	house->AIDifficulty = 1;
+	Randomizer suggested = ScenarioClass::Instance->Random;
+	suggested.RandomRanged(1, 100);
 	house->Update();
-	Check("teams: asked for, the timer at the difficulty's delay", calls == 1 && right
+	Check("teams: asked for, the timer at the difficulty's delay",
+		SameGenerator(suggested, ScenarioClass::Instance->Random)
 		&& Is(house->TeamDelayTimer, 100, 900));
 	Quiet(*house);
 	Stopped(house->TeamDelayTimer);
 	house->IsInPlayerControl = true;
+	Randomizer untouched = ScenarioClass::Instance->Random;
 	house->Update();
-	Check("teams: not for a human", calls == 1 && Is(house->TeamDelayTimer, -1, 0));
+	Check("teams: not for a human", SameGenerator(untouched, ScenarioClass::Instance->Random)
+		&& Is(house->TeamDelayTimer, -1, 0));
 	Quiet(*house);
 	Stopped(house->TeamDelayTimer);
 	Country->MultiplayPassive = true;
+	untouched = ScenarioClass::Instance->Random;
 	house->Update();
-	Check("teams: not for a passive country", calls == 1);
+	Check("teams: not for a passive country", SameGenerator(untouched, ScenarioClass::Instance->Random));
 	Country->MultiplayPassive = false;
 
-	int thinks = 0;
-	Pending::Handler think{0x4FD500, [&](HouseClass * who) -> int {
-		++thinks;
-		return who == house ? 77 : -1;
-	}};
+	// The think (converted, wave 18b; w18m_houseaithink_test covers it):
+	// in a campaign it answers a random 1 .. 7 of the scenario's generator
+	// plus 105, and a house attacked at frame 0 (LATime) is in AIMode 3.
 	Quiet(*house);
 	Stopped(house->AITimer);
+	house->AIMode = 0;
+	house->LATime = 0;
+	Randomizer replay = ScenarioClass::Instance->Random;
+	int const answer = replay.RandomRanged(1, 7) + 105;
 	house->Update();
-	Check("think: the timer at its answer", thinks == 1 && Is(house->AITimer, 100, 77));
+	Check("think: the timer at its answer", Is(house->AITimer, 100, answer) && house->AIMode == 3
+		&& SameGenerator(replay, ScenarioClass::Instance->Random));
 	Quiet(*house);
 	Stopped(house->AITimer);
+	house->AIMode = 0;
 	house->IsInPlayerControl = true;
+	Randomizer const before = ScenarioClass::Instance->Random;
 	house->Update();
-	Check("think: not for a human", thinks == 1);
+	Check("think: not for a human", Is(house->AITimer, -1, 0) && house->AIMode == 0
+		&& SameGenerator(before, ScenarioClass::Instance->Random));
 }
 
 // ---- the player's upkeep -------------------------------------------------------
@@ -886,28 +897,41 @@ void TestCarrierAndTriggers()
 
 // ---- defeat -------------------------------------------------------------------------
 
-int Defeats = 0;
-
 // Update the house in a game of mode 3, not defeated, no buildings unless
-// told; whether it accepted defeat.
+// told; whether it accepted defeat (AcceptDefeat, converted in wave 18b:
+// the house is defeated after the frame and, its country taking part,
+// MapIsClear is set; w18m_housedefeat_test covers the rest).
 bool Beaten(int buildings = 0)
 {
 	Quiet(*house);
 	house->Defeated = false;
+	house->MapIsClear = false;
 	house->OwnedBuildings = buildings;
-	int const before = Defeats;
 	house->Update();
-	return Defeats != before;
+	return house->Defeated && house->MapIsClear;
 }
 
 void TestDefeat()
 {
 	Campaign();
-	Pending::Handler accept{0x4FC0B0, [](HouseClass * who) {
-		if (who == house) {
-			++Defeats;
-		}
-	}};
+	// The houses: the human player and a computer rival, not allied, keep
+	// the game going whoever else gives up (AcceptDefeat returns before
+	// the end of the game).
+	static HouseClass * const rival = new HouseClass; // kept
+	rival->Type = Country;
+	rival->ArrayIndex = 2;
+	static HouseClass * houses[3] = {};
+	houses[0] = player;
+	houses[1] = house;
+	houses[2] = rival;
+	HouseClass::ArrayItems = houses;
+	HouseClass::ArrayCount = 3;
+	player->IsHumanPlayer = true;
+	bool const playerDefeated = player->Defeated;
+	player->Defeated = false;
+	player->IsWinner = player->IsLoser = player->IsGameOver = false;
+	HouseClass::Observer = house; // no message
+	SessionClass::Instance.SawCompletion = false;
 	SessionClass::Instance.GameMode = 3;
 	Check("defeat: nothing left", Beaten());
 	Check("defeat: a building left", !Beaten(1));
@@ -952,63 +976,102 @@ void TestDefeat()
 	SessionClass::Instance.Config.ShortGame = false;
 
 	// Not in a campaign, at frame 0, for a passive country or a defeated house.
-	int const before = Defeats;
 	SessionClass::Instance.GameMode = 0;
-	Beaten();
+	Check("defeat: campaign, nothing", !Beaten());
 	SessionClass::Instance.GameMode = 3;
 	Unsorted::CurrentFrame = 0;
-	Beaten();
+	Check("defeat: frame 0, nothing", !Beaten());
 	Unsorted::CurrentFrame = 100;
 	Country->MultiplayPassive = true;
-	Beaten();
+	Check("defeat: passive country, nothing", !Beaten() && !house->Defeated);
 	Country->MultiplayPassive = false;
 	Quiet(*house);
+	house->MapIsClear = false;
 	house->OwnedBuildings = 0;
 	house->Update();
-	Check("defeat: campaign, frame 0, passive, defeated: nothing", Defeats == before);
+	Check("defeat: defeated already, nothing", !house->MapIsClear);
+	Check("defeat: the game went on", !SessionClass::Instance.SawCompletion && !player->IsWinner && !player->IsLoser);
+	HouseClass::ArrayItems = nullptr;
+	HouseClass::ArrayCount = 0;
+	HouseClass::Observer = nullptr;
+	player->IsHumanPlayer = false;
+	player->Defeated = playerDefeated;
 	Campaign();
 }
 
 // ---- production ------------------------------------------------------------------------
 
+// The scenario's generator when Update began.
+Randomizer ProductionStart(1u);
+
+// The 0 .. 0x7FFFFFFE draws between `from` and the scenario's generator
+// now (-1: not reached within 8). The infantry and aircraft picks
+// (converted, wave 18b) each draw exactly one while nothing is chosen and
+// no team wants anything (w18m_houseaipicks_test covers the rest).
+int DrawsSince(Randomizer const & from)
+{
+	Randomizer probe = from;
+	for (int n = 0; n <= 8; ++n) {
+		if (SameGenerator(probe, ScenarioClass::Instance->Random)) {
+			return n;
+		}
+		probe.RandomRanged(0, 0x7FFFFFFE);
+	}
+	return -1;
+}
+
+// What Update made of production: "b" when the building pick (converted,
+// wave 18b) chose the plan's one node (the building being made became its
+// type, 0), then "p" for each pick's draw (the infantry and the aircraft
+// pick; the vehicle pick answers at once, Quiet chose a vehicle). The
+// building pick draws nothing on this plan, so where it ran among the
+// draws no longer shows; "b" comes first.
 std::string Produced(HouseClass & who)
 {
-	Log.clear();
+	ProductionStart = ScenarioClass::Instance->Random;
+	int const before = who.ProducingBuildingTypeIndex;
 	who.Update();
-	std::string out;
-	for (std::string const & entry : Log) {
-		out += entry[0];
+	int const total = DrawsSince(ProductionStart);
+	if (total < 0) {
+		return "?";
 	}
-	return out;
+	bool const picked = before == -1 && who.ProducingBuildingTypeIndex == 0;
+	return std::string(picked ? "b" : "") + std::string(static_cast<std::size_t>(total), 'p');
 }
 
 void TestProduction()
 {
 	Campaign();
-	Pending::Handler base{0x4FE3E0, [](HouseClass *) -> int { Log.push_back("b"); return 0; }};
-	Pending::Handler infantry{0x4FEEE0, [](HouseClass *) -> int { Log.push_back("i"); return 15; }};
-	Pending::Handler aircraft{0x4FF210, [](HouseClass *) -> int { Log.push_back("a"); return 15; }};
+	// The building pick's plan: one node of the plant (type 0, no cell,
+	// no drain), and a construction yard (only counted, never read).
+	static BuildingTypeClass * const plant = new BuildingTypeClass; // kept
+	BuildingTypeClass * buildingTypes[1] = {plant};
+	LentArray<BuildingTypeClass *> lentBuildings(BuildingTypeClass::Array, buildingTypes, 1);
+	static int yardStandIn = 0;
+	house->ConYards.AddItem(reinterpret_cast<BuildingClass *>(&yardStandIn));
+	house->Base.BaseNodes.AddItem(BaseNodeClass{0, CellStruct{0, 0}, false, 0});
+	// No team wants members: the infantry and aircraft picks draw once,
+	// then (0 percent) keep their -1.
+	for (int i = 0; i < 3; ++i) {
+		world.Rules.FillEarliestTeamProbability.AddItem(0);
+	}
 	Unsorted::CurrentFrame = 104;
 
 	Quiet(*house);
 	house->AIState_1E4 = 1;
-	Check("production: campaign, every pick", Produced(*house) == "bia");
+	Check("production: campaign, every pick", Produced(*house) == "bpp");
 	SessionClass::Instance.GameMode = 3;
 	Quiet(*house);
 	house->AIState_1E4 = 0;
-	Check("production: state 0, every pick", Produced(*house) == "bia");
+	Check("production: state 0, every pick", Produced(*house) == "bpp");
 	Quiet(*house);
 	house->AIState_1E4 = 1;
-	Check("production: state 1, no building being made: every pick", Produced(*house) == "bia");
-	static BuildingTypeClass * const plant = new BuildingTypeClass; // kept
-	BuildingTypeClass * buildingTypes[1] = {plant};
-	{
-		LentArray<BuildingTypeClass *> lent(BuildingTypeClass::Array, buildingTypes, 1);
-		Quiet(*house);
-		house->AIState_1E4 = 1;
-		house->ProducingBuildingTypeIndex = 0;
-		Check("production: state 1, a building without a factory: every pick", Produced(*house) == "bia");
-	}
+	Check("production: state 1, no building being made: every pick", Produced(*house) == "bpp");
+	// The building being made stays (the pick returns at once).
+	Quiet(*house);
+	house->AIState_1E4 = 1;
+	house->ProducingBuildingTypeIndex = 0;
+	Check("production: state 1, a building without a factory: every pick", Produced(*house) == "pp");
 	Quiet(*house);
 	house->AIState_1E4 = 3;
 	Check("production: state 3, nothing", Produced(*house).empty());
@@ -1031,12 +1094,12 @@ void TestProduction()
 	harvester->OwnerFlags = 2;
 	Quiet(*house);
 	house->AIState_1E4 = 2;
-	Check("production: state 2, no harvester of the country: every pick", Produced(*house) == "iab");
+	Check("production: state 2, no harvester of the country: every pick", Produced(*house) == "bpp");
 	harvester->OwnerFlags = 1;
 	harvester->ArrayIndex = 5; // the type being made (index 0) is not the harvester
 	Quiet(*house);
 	house->AIState_1E4 = 2;
-	Check("production: state 2, another vehicle being made", Produced(*house) == "iab");
+	Check("production: state 2, another vehicle being made", Produced(*house) == "bpp");
 	harvester->ArrayIndex = 0;
 	world.Rules.HarvesterUnit.Clear();
 
@@ -1054,6 +1117,20 @@ void TestProduction()
 	Quiet(*house);
 	house->AIState_1E4 = 0;
 	Check("production: frame 100, nothing", Produced(*house).empty());
+	Quiet(*house);
+	house->AIState_1E4 = 0;
+	house->ProducingInfantryTypeIndex = 2;
+	house->ProducingAircraftTypeIndex = 3;
+	Unsorted::CurrentFrame = 104;
+	Check("production: infantry and aircraft chosen, no draw", Produced(*house) == "b"
+		&& house->ProducingInfantryTypeIndex == 2 && house->ProducingAircraftTypeIndex == 3);
+	Quiet(*house);
+	house->AIState_1E4 = 0;
+	house->ProducingAircraftTypeIndex = 3;
+	Check("production: the infantry pick only", Produced(*house) == "bp" && house->ProducingInfantryTypeIndex == -1);
+	world.Rules.FillEarliestTeamProbability.Clear();
+	house->ConYards.Clear();
+	house->Base.BaseNodes.Clear();
 	Campaign();
 }
 

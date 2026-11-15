@@ -22,6 +22,20 @@ TemporalClass::TemporalClass(TechnoClass * owner)
 	Array.AddItem(this);
 }
 
+// gamemd 0x71A450 TemporalClass::TemporalClass()
+void TemporalClass::ConstructNoInit()
+{
+	// AbstractClass's constructor (0x410170) ran when the C++ object was
+	// made. The life timer, in the executable's order (its clock word is
+	// not written):
+	LifeTimer.TimeLeft = 0;                       // +0x34
+	LifeTimer.StartTime = Unsorted::CurrentFrame; // +0x2C; 0xA8ED84
+	// The four vtable words (0x7F5180, 0x7F5164, 0x7F515C, 0x7F5154) are
+	// the language's part. The other fields are not written (a loaded
+	// weapon's come from the image); they are zero here.
+	Array.AddItem(this); // 0xB0EC60, inlined
+}
+
 // gamemd 0x71ADE0 TemporalClass::Detach()
 void TemporalClass::Detach()
 {

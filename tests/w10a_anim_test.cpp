@@ -820,6 +820,9 @@ void TestStart()
 	TiberiumClass::Array.Items = savedOre;
 	TiberiumClass::Array.Count = savedOreCount;
 	rules.C4Warhead = nullptr;
+	// The blocks were this test's own: nulled before the (static) ore
+	// dies, whose destructor frees them (wave 18b).
+	ore.SpreadLogic = TiberiumLogic{};
 }
 
 } // namespace

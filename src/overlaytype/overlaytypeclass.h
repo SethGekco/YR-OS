@@ -83,6 +83,18 @@ public:
 	// ECX.
 	static OverlayTypeClass * FindOrAllocate(char const * name);
 
+	// (?) The theater's pictures of every type (named by behavior; YRpp
+	// has none; the executable takes `theater` in ECX). A type not yet
+	// ImageLoaded (+0x2AF) gets, when Theater, ImageFile with the
+	// theater's extension, when NewTheater, ImageFile + ".SHP" with the
+	// theater's letter (ImageName_SetTheaterLetter), from the mix files
+	// (MixFileClass::Retrieve as a shape); not found, the generic letter
+	// (ImageName_SetGenericLetter) is tried once more. Neither flag: left
+	// alone. An ImageLoaded Theater or NewTheater type frees an allocated
+	// picture (Image and ImageAllocated cleared) for GetImage to load on
+	// demand.
+	static void Init(int theater);
+
 	// Slot 32 (+0x80): makes an overlay of this type at `mapCoords` for no
 	// house (owner index -1; `owner` is not used): always true (the
 	// executable only answers false when the allocation fails).

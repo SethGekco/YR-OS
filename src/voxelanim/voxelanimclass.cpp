@@ -159,6 +159,34 @@ CoordStruct const ZeroCoords{InitialValues::g_b1d188, InitialValues::g_b1d18c, I
 
 } // namespace
 
+// gamemd 0x7498D0 VoxelAnimClass::VoxelAnimClass()
+void VoxelAnimClass::ConstructNoInit()
+{
+	// ObjectClass's constructor (0x5F3900) ran when the C++ object was
+	// made. The BounceClass part: the three parameters zeroed, the two
+	// quaternions the identity (0x645C30); position and velocity are not
+	// written.
+	Bounce.Elasticity = 0.0;                                   // +0xB0
+	Bounce.Gravity = 0.0;                                      // +0xB8
+	Bounce.MaxVelocity = 0.0;                                  // +0xC0
+	Bounce.CurrentAngle = Quaternion(0.0f, 0.0f, 0.0f, 1.0f);    // +0xE0
+	Bounce.AngularVelocity = Quaternion(0.0f, 0.0f, 0.0f, 1.0f); // +0xF0
+	unknown_int_100 = -1;                                      // +0x100
+	Type = nullptr;                                            // +0x104
+	AttachedSystem = nullptr;                                  // +0x108
+	OwnerHouse = nullptr;                                      // +0x10C
+	TimeToDie = false;                                         // +0x110
+	Invisible = false;                                         // +0x13C
+	Duration = 0;                                              // +0x140
+	// The four vtable words (0x7F6318, 0x7F62FC, 0x7F62F4, 0x7F62EC) are
+	// the language's part. Unlike the other loading constructors this one
+	// makes an id.
+	Create_ID(); // 0x410230
+	// (Audio3 and Audio4 are constructed here, 0x405BE0: the C++
+	// object's.) DynamicVectorClass::AddItem inlined.
+	Array.AddItem(this); // 0x887388
+}
+
 // gamemd 0x7493B0 VoxelAnimClass::VoxelAnimClass(VoxelAnimTypeClass*, CoordStruct*, HouseClass*)
 VoxelAnimClass::VoxelAnimClass(VoxelAnimTypeClass * type, CoordStruct const * coords, HouseClass * owner)
 {

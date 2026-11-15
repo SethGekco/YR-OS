@@ -7,6 +7,25 @@
 class GameOptionsClass
 {
 public:
+	// (?) Everything the options stand for passed on: each volume capped
+	// at 1.0 and given to its level set (as SetSoundVolume,
+	// SetVoiceVolume and SetScoreVolume do, nothing played, the same
+	// debug lines), the music player's repeat and shuffle flags taken
+	// over (each reported ON or OFF), then the sidebar's cameo texts
+	// (an empty function in the executable) and the units' action lines
+	// (TechnoClass::Set_843108). Named by behavior;
+	// ScenarioClass::StartScenario calls it.
+	void Set();
+
+	// (?) The network settings passed on: the IPX manager's socket
+	// (Socket +0x4A: -1 gives 0x8813, one below 0x4000 is moved up by
+	// 0x4000, a higher one changes nothing) and, when NetID holds at
+	// least four "."-separated hex numbers ("%x", the low byte of each),
+	// the session's destination network: the first four bytes with the
+	// node FF FF FF FF FF FF and port 0 (IPXAddressClass), HasDestNet
+	// set. Named by behavior.
+	void Set_Network();
+
 	// How many frames one step of an animation of `rate` lasts at the
 	// current game speed: 0 for rate 0, the table at 0x832D0C for rates 1
 	// to 4, and rate * 8 / (GameSpeed + 1) above.
@@ -18,6 +37,30 @@ public:
 	// in MovieUnlockableInfo::Allied raises LastUnlockedAllMovie. Named by
 	// behavior (the movie file look-up calls it before every movie).
 	void UnlockMovie(char const * name);
+
+	// (?) ScrollMethod (+0x0C). Named by behavior (ScrollClass::Update
+	// asks it).
+	int GetScrollMethod() const;
+
+	// (?) The music volume (MovieVolume, which the executable's own debug
+	// line calls "ScoreVolume"), `volume` capped at 1.0 (a NaN is kept):
+	// the music's level set (Audio::MusicLevels) asks for volume x 16384
+	// at once and the music player (ThemeClass::Instance) takes volume x
+	// 255, both truncated. The second argument is not read. Named by
+	// behavior.
+	void SetScoreVolume(float volume, bool unused);
+
+	// (?) The sound effects' volume (SoundVolume), capped as above: the
+	// effects' level set (Audio::EffectLevels) asks for volume x 16384;
+	// with `play` the rules' GenericBeep is played at full volume in the
+	// middle (VocClass::PlayGlobal, panning 0x2000). Named by behavior.
+	void SetSoundVolume(float volume, bool play);
+
+	// (?) The announcer's volume (VoiceVolume), capped as above: the
+	// announcer takes volume x 255 (VoxClass::SetVolumeLevel), the speech
+	// level set (Audio::SpeechLevels) volume x 16384; with `play` the
+	// GenericBeep is played at that volume. Named by behavior.
+	void SetVoiceVolume(float volume, bool play);
 
 	static GameOptionsClass Instance; // 0xA8EB60
 
@@ -64,4 +107,20 @@ public:
 	int KeyForceFire2 = 0;          // +0xA4  0xA8EC04
 	int KeyForceSelect1 = 0;        // +0xA8  0xA8EC08
 	int KeyForceSelect2 = 0;        // +0xAC  0xA8EC0C
+	int KeyQueueMove1 = 0;          // +0xB0
+	int KeyQueueMove2 = 0;          // +0xB4
 };
+
+// (?) The in-game options dialog's settings taken over from its controls
+// (WM_USER position of a slider, BM_GETCHECK of a check box), each only
+// when GetDlgItem finds the control: 0x52B the detail level (2 for a
+// position not 0, else 0; a change resets the lighting, DisplayClass::
+// ResetAllLighting), 0x50F Difficulty (+0x04), 0x601 UnitActionLines
+// (checked: 1; TechnoClass::Set_843108 told), 0x604 ShowHidden, 0x602
+// Tooltips, 0x52A the scroll rate (6 - position), and the three volume
+// sliders 0x52F, 0x532 and 0x536 (position x 0.1 to SetScoreVolume,
+// SetSoundVolume and SetVoiceVolume, nothing played); a music volume of
+// exactly 0.0 then queues the music player's LastTheme (QueuedTheme when
+// that is -1) and stops it at once. The dialog arrives in ECX. Named by
+// behavior.
+void Apply_Options_Dialog(void * dialog);

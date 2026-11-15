@@ -97,6 +97,18 @@ public:
 	// Removes the item at `index`, closing the gap. False when out of range.
 	bool RemoveItem(int index);
 
+	// (?) Puts `item` in after index `after` (at after + 1), moving the
+	// items from there up one, growing by CapacityIncrement when full as
+	// AddItem does; false when full and it may not grow. An index at or
+	// past the last item writes at after + 1 and counts one more. Named by
+	// behavior.
+	//
+	// Deliberate change: a place outside the storage (after + 1 below 0
+	// or at the capacity or past it, where the original writes, and with
+	// a negative index moves, outside the block) writes nothing and
+	// answers false.
+	bool InsertAfter(T const & item, int after);
+
 	int Count = 0;              // +0x10
 	int CapacityIncrement = 10; // +0x14
 };
@@ -494,6 +506,33 @@ bool DynamicVectorClass<T>::AddItem(T const & item)
 		}
 	}
 	this->Items[this->Count++] = item;
+	return true;
+}
+
+template<class T>
+bool DynamicVectorClass<T>::InsertAfter(T const & item, int after)
+{
+	if (this->Capacity <= this->Count) {
+		if ((!this->IsAllocated && this->Capacity != 0) || this->CapacityIncrement <= 0) {
+			return false;
+		}
+		if (!SetCapacity(this->Capacity + this->CapacityIncrement, nullptr)) { // slot 2
+			return false;
+		}
+	}
+	int const at = after + 1;
+	if (at < 0 || at >= this->Capacity) {
+		return false;
+	}
+	if (after < this->Count - 1) {
+		// memcpy (0x7CA090) over the overlap: the runtime's copies
+		// backwards when the target lies above the source (memmove).
+		for (int i = this->Count; i > at; --i) {
+			this->Items[i] = this->Items[i - 1];
+		}
+	}
+	this->Items[at] = item;
+	++this->Count;
 	return true;
 }
 

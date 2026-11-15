@@ -223,6 +223,9 @@ public:
 	bool AllowToPlace = false;    // +0x2E2 YRpp: "default true"
 	bool RequiredByRMG = false;   // +0x2E3
 	int unknown_2EC = 0;          // +0x2EC
+	// (?) How many cells of the map show this tile (YRpp unk_308):
+	// LoadMapTiles counts them and frees the files of tiles no cell
+	// shows; ClearUseCounts empties the counts.
 	int unknown_308 = 0;          // +0x308
 
 	// The animation that plays on the tile (the tile set's Tile%02dAnim
@@ -327,6 +330,30 @@ public:
 	// (?) Whether the type has its tile file, reading it first when there
 	// is none and the type loads on demand. Named by behavior.
 	bool HasTileFile();
+
+	// (?) The tile files a map needs, read before it is shown (a static
+	// with `all` in CL and `rmg` in DL). Unless `all`, each cell of the
+	// map (the cell walk) first counts one use (unknown_308) of the tile
+	// it shows: the clear tile (ClearTile, at GetTileVariant's variant)
+	// for a cell without a tile or with an index past Array; else the
+	// cell's tile at variant 0 when its chain has one tile, otherwise at
+	// bit 13 of the cell's Flags when the tile's cell picture has flag 4
+	// (GetCellFlag4), at GetTileVariant's variant when not (the variant
+	// walk is GetVariant's). Then every tile of every chain that loads on
+	// demand and names a file: with `all`, a use or (with `rmg`)
+	// RequiredByRMG its file is read when it has none (LoadTileFile);
+	// otherwise a file it has is freed (Image null, ImageAllocated
+	// cleared). Game::CallBack runs between the chains whenever the
+	// system clock's countdown (one tick, then four) runs out. Logs the
+	// files read and their size in Kb (Debug::Log). Named by behavior.
+	//
+	// Deliberate change: a negative tile index (the original reads
+	// before the array) is the clear tile's, like one past it.
+	static void LoadMapTiles(bool all, bool rmg);
+
+	// (?) Every tile's use count (unknown_308), along every chain, back
+	// to 0. Named by behavior.
+	static void ClearUseCounts();
 
 	// (?) The two pixel values (first colour, second colour) of cell
 	// `subTile` at brightness step `level`, in CellColors; the file is

@@ -690,6 +690,9 @@ void TestOverlays()
 	ore.ChainReaction = false;
 	ore.Tiberium = false;
 	TiberiumClass::Array.Items = savedTiberium;
+	// The blocks were this test's own: nulled before the (static) type
+	// dies, whose destructor frees them (wave 18b).
+	tiberium.SpreadLogic = TiberiumLogic{};
 	TiberiumClass::Array.Count = savedTiberiumCount;
 	Clear();
 }

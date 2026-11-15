@@ -37,6 +37,13 @@ public:
 	// (when the vector takes it).
 	LightSourceClass(int x, int y, int z, int visibility, int intensity, int red, int green, int blue);
 
+	// The class factory's light (TClassFactory<LightSourceClass>, 0x6BFC90
+	// makes one): no intensity, no tint, at the zero coordinate (0xABCA00),
+	// reaching 0 leptons, switched off; appended to Array (when the
+	// vector takes it). DetailLevel is not written by the executable
+	// (whatever the allocation held); the member's 2 here.
+	LightSourceClass();
+
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;

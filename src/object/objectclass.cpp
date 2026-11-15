@@ -19,6 +19,7 @@
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
 #include "runtime/fpu.h"
+#include "runtime/math.h"
 #include "session/sessionclass.h"
 #include "techno/technoclass.h"
 #include "trigger/tagclass.h"
@@ -610,6 +611,38 @@ CoordStruct * ObjectClass::AverageLocation(CoordStruct * result, DynamicVectorCl
 	result->Y = y / count;
 	result->Z = z / count;
 	return result;
+}
+
+// gamemd 0x5F6810 ObjectClass::NearestTo(DynamicVectorClass<ObjectClass *> const &, CoordStruct const &) (?)
+ObjectClass * ObjectClass::NearestTo(DynamicVectorClass<ObjectClass *> const & objects, CoordStruct const & location)
+{
+	ObjectClass * nearest = nullptr;
+	int best = 99999999; // 0x5F5E0FF
+	for (int index = objects.Count - 1; index >= 0; --index) {
+		ObjectClass * const object = objects.Items[index];
+		double const dx = static_cast<double>(location.X - object->Location.X); // +0x9C
+		double const dy = static_cast<double>(location.Y - object->Location.Y); // +0xA0
+		double const dz = static_cast<double>(location.Z - object->Location.Z); // +0xA4
+		// The two branches add the squares in different orders (the x87
+		// stack as the executable keeps it).
+		double sum;
+		if (nearest == nullptr) {
+			sum = FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(dz, dz), FPU::Chop_Multiply(dy, dy)),
+				FPU::Chop_Multiply(dx, dx));
+		} else {
+			sum = FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(dx, dx), FPU::Chop_Multiply(dz, dz)),
+				FPU::Chop_Multiply(dy, dy));
+		}
+		int const distance = FPU::Ftol(Math::sqrt(sum)); // 0x4CAC40; 0x7C5F00
+		if (nearest == nullptr) {
+			nearest = object;
+			best = distance;
+		} else if (distance < best) {
+			nearest = object;
+			best = distance;
+		}
+	}
+	return nearest;
 }
 
 // gamemd 0x5F5F40 ObjectClass::GetHeight() const

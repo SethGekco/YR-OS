@@ -21,7 +21,6 @@
 #include "tactical/tacticalclass.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
-#include "pending/seams_interface.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -315,7 +314,7 @@ void ScrollClass::DragScroll(Point2D const * point)
 	// stack words nothing wrote; 0 here (no scroll).
 	int across = 0;
 	int down = 0;
-	int const method = Seam::GameOptionsClass_GetScrollMethod(&GameOptionsClass::Instance); // 0x5FBF70 on 0xA8EB60
+	int const method = GameOptionsClass::Instance.GetScrollMethod(); // 0x5FBF70 on 0xA8EB60
 	if (method == 0 || method == 1 || method == 2) {
 		if (method == 2) {
 			dx = -dx;

@@ -39,6 +39,13 @@ public:
 	// count before) and the invalid-type notification list. No Create_ID.
 	explicit TiberiumClass(char const * id);
 
+	// The type leaves the invalid-type notification list and Array, its
+	// spread blocks are freed (the spread count kept) and its growth
+	// blocks freed as FreeGrowthLogic frees them; then the debris list and
+	// AbstractTypeClass's part. A test that attaches blocks of its own
+	// nulls them before the type dies.
+	~TiberiumClass() override;
+
 	// Slot 25 (+0x64): the type's own section. The INI's section cache is
 	// reset, then AbstractTypeClass's keys (false when that fails); then
 	// Spread, SpreadPercentage, Growth, GrowthPercentage, Value, Power,

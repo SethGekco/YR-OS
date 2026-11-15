@@ -266,6 +266,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	image[0x1ED] = IsInPlayerControl ? 1 : 0;
 	image[0x1EE] = Production ? 1 : 0;
 	image[0x1EF] = AutocreateAllowed ? 1 : 0;
+	image[0x1F0] = NodeLogic_1F0 ? 1 : 0;
 	image[0x1F1] = ShipYardConst_1F1 ? 1 : 0;
 	image[0x1F2] = AITriggersActive ? 1 : 0;
 	image[0x1F3] = AutoBaseBuilding ? 1 : 0;
@@ -288,6 +289,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	image[0x244] = HasBeenThieved ? 1 : 0;
 	image[0x245] = Repairing ? 1 : 0;
 	image[0x246] = IsBuiltSomething ? 1 : 0;
+	image[0x248] = IsGiverUpper ? 1 : 0;
 	image[0x249] = AllToHunt ? 1 : 0;
 	image[0x24A] = IsParanoid ? 1 : 0;
 	image[0x24B] = IsToLook ? 1 : 0;
@@ -410,6 +412,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	PutVector(image, 0x5604, AngerNodes);
 	PutVector(image, 0x561C, ScoutNodes);
 	PutTimer(image, 0x5634, AITimer);
+	PutTimer(image, 0x5640, Unknown_Timer_5640);
 	Put32(image, 0x564C, static_cast<unsigned>(ProducingBuildingTypeIndex));
 	Put32(image, 0x5650, static_cast<unsigned>(ProducingUnitTypeIndex));
 	Put32(image, 0x5654, static_cast<unsigned>(ProducingInfantryTypeIndex));
@@ -457,6 +460,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	Put32(image, 0x160A8, static_cast<unsigned>(TotalOwnedInfantryCost));
 	Put32(image, 0x160AC, static_cast<unsigned>(TotalOwnedVehicleCost));
 	Put32(image, 0x160B0, static_cast<unsigned>(TotalOwnedAircraftCost));
+	Put32(image, 0x160B4, static_cast<unsigned>(PowerSurplus));
 	Put32(image, 0x57E0, IdOf(AIGeneral));
 }
 
@@ -491,6 +495,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	IsInPlayerControl = image[0x1ED] != 0;
 	Production = image[0x1EE] != 0;
 	AutocreateAllowed = image[0x1EF] != 0;
+	NodeLogic_1F0 = image[0x1F0] != 0;
 	ShipYardConst_1F1 = image[0x1F1] != 0;
 	AITriggersActive = image[0x1F2] != 0;
 	AutoBaseBuilding = image[0x1F3] != 0;
@@ -513,6 +518,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	HasBeenThieved = image[0x244] != 0;
 	Repairing = image[0x245] != 0;
 	IsBuiltSomething = image[0x246] != 0;
+	IsGiverUpper = image[0x248] != 0;
 	AllToHunt = image[0x249] != 0;
 	IsParanoid = image[0x24A] != 0;
 	IsToLook = image[0x24B] != 0;
@@ -632,6 +638,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	InitialAttackDelay = static_cast<int>(Get32(image, 0x55FC));
 	EnemyHouseIndex = static_cast<int>(Get32(image, 0x5600));
 	AITimer = GetTimer(image, 0x5634);
+	Unknown_Timer_5640 = GetTimer(image, 0x5640);
 	ProducingBuildingTypeIndex = static_cast<int>(Get32(image, 0x564C));
 	ProducingUnitTypeIndex = static_cast<int>(Get32(image, 0x5650));
 	ProducingInfantryTypeIndex = static_cast<int>(Get32(image, 0x5654));
@@ -678,6 +685,9 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	TotalOwnedInfantryCost = static_cast<int>(Get32(image, 0x160A8));
 	TotalOwnedVehicleCost = static_cast<int>(Get32(image, 0x160AC));
 	TotalOwnedAircraftCost = static_cast<int>(Get32(image, 0x160B0));
+	PowerSurplus = static_cast<int>(Get32(image, 0x160B4));
+	// PlanningGrid (+0x16060) is not read back: it is null whenever the
+	// game saves (only the base planning sets it, and clears it again).
 	AIGeneral = FromId<IAIHouse>(Get32(image, 0x57E0));
 }
 

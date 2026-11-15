@@ -233,6 +233,46 @@ SHPStruct * OverlayTypeClass::GetImage() const
 
 #include "mix/mixfileclass.h"
 #include "swizzle/swizzlemanagerclass.h"
+
+// gamemd 0x5FE620 OverlayTypeClass::Init(TheaterType) (?)
+void OverlayTypeClass::Init(int theater)
+{
+	for (int i = 0; i < ArrayCount; ++i) { // 0xA83D90, read anew each time
+		OverlayTypeClass * const type = ArrayItems[i]; // 0xA83D84
+		if (!type->ImageLoaded) { // +0x2AF
+			char name[0x200];
+			if (type->Theater) { // +0x22C
+				// _makepath(name, null, null, ImageFile, extension): the
+				// name, a dot and the theater's extension (0x7E1BC6 +
+				// theater * 0x70; an index outside the six theaters reads
+				// foreign bytes there, the bare name here). No theater
+				// letter for these.
+				std::strcpy(name, type->ImageFile); // +0x1F8
+				if (theater >= 0 && theater < 6) {
+					std::strcat(name, ".");
+					std::strcat(name, Theater::Array[theater].Extension);
+				}
+			} else if (type->NewTheater) { // +0x237
+				std::strcpy(name, type->ImageFile);
+				std::strcat(name, ".SHP"); // 0x81834C
+				ImageName_SetTheaterLetter(name, theater); // 0x5F96B0
+			} else {
+				continue;
+			}
+			// An allocated picture held here is dropped, not freed (as in
+			// the executable).
+			type->Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, true)); // +0xA4; 0x5B40B0
+			if (type->Image == nullptr) {
+				ImageName_SetGenericLetter(name); // 0x5F9710
+				type->Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, true));
+			}
+		} else if ((type->Theater || type->NewTheater) && type->Image != nullptr && type->ImageAllocated) { // +0xA8
+			::operator delete(type->Image); // 0x7C8B3D
+			type->Image = nullptr;
+			type->ImageAllocated = false;
+		}
+	}
+}
 #include "trigger/triggerimage.h"
 
 // gamemd 0x5FEAF0 OverlayTypeClass::Load(IStream *)

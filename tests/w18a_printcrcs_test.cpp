@@ -22,7 +22,7 @@
 #include "game/synclog.h"
 #include "house/houseclass.h"
 #include "platform/cpu.h"
-#include "runtime/pending.h"
+#include "platform/versionresource.h"
 #include "session/sessionclass.h"
 #include "winsock/winsockinterfaceclass.h"
 
@@ -407,7 +407,16 @@ void ShowDifference(std::string const & got, std::string const & want)
 
 void TestPrint()
 {
-	Pending::Handler version{0x74FDC0, []() -> char const * { return "1.006"; }};
+	// Product_Version_Text (converted in wave 18b) reads the version
+	// resource once: "1.006" under the decimal translation sub-block.
+	Platform::GetVersionResourceHandler = [](Platform::VersionResource * resource) {
+		*resource = Platform::VersionResource();
+		resource->Found = true;
+		resource->HasTranslation = true;
+		resource->Language = 0x0409;
+		resource->CodePage = 0x04B0;
+		resource->Strings.push_back({"\\StringFileInfo\\10331200\\ProductVersion", "1.006"});
+	};
 	auto * const player = new HouseClass; // left alive
 	player->ArrayIndex = 2;
 	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;

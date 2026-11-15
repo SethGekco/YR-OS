@@ -32,6 +32,16 @@ public:
 	// no time on them, appended to Array.
 	explicit ParasiteClass(FootClass * owner = nullptr);
 
+	// 0x629210, the class factory's argument-free constructor
+	// (CreateInstance 0x6C1010), the one a saved game's parasites are made
+	// with: AbstractClass's part (0x410170), both timers started now with
+	// no time on them, appended to Array (a full array that cannot grow
+	// leaves it out). The owner, the victim and the grapple fields are
+	// not written in the executable (a loaded parasite's come from the
+	// image); they are zero here. The tag keeps it apart from the
+	// constructor above, which a missing owner also reaches.
+	explicit ParasiteClass(NoInit tag);
+
 	// Slot 8 (+0x20): the grapple state is zeroed, a grapple animation is
 	// destroyed (UnInit, slot 62), a parasite whose animation had died
 	// leaves the animation notification list, and the parasite leaves

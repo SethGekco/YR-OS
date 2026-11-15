@@ -12,6 +12,10 @@ Dictionary<void *, OwnerDrawDialogElement> OwnerDraw::Dialogs; // 0xAC1B00
 template unsigned Dictionary<void *, OwnerDrawDialogElement>::KeyHash(void * const &) const;
 // gamemd 0x624760 Dictionary<HWND, OwnerDrawDialogElement>::FindValue(HWND const &, OwnerDrawDialogElement * *) (?)
 template bool Dictionary<void *, OwnerDrawDialogElement>::FindValue(void * const &, OwnerDrawDialogElement **);
+// gamemd 0x624530 Dictionary<HWND, OwnerDrawDialogElement>::Insert(HWND const &, OwnerDrawDialogElement const &) (?)
+template bool Dictionary<void *, OwnerDrawDialogElement>::Insert(void * const &, OwnerDrawDialogElement const &);
+// gamemd 0x624FC0 Dictionary<HWND, OwnerDrawDialogElement>::Expand() (?)
+template void Dictionary<void *, OwnerDrawDialogElement>::Expand();
 
 int Game::ObserverMode = 0; // 0xAC10C8
 

@@ -90,6 +90,7 @@ extern VersionProtocolEntry const VersionProtocolTable[3];  // 0x846140
 // its version resource (GetModuleFileNameA of the game's module,
 // GetFileVersionInfoA, VerQueryValueA of the first translation), read on
 // the first call into a buffer at 0x846158 that starts as "zzz"; that
-// buffer is the answer. Not converted (wave 18a: its callers' seam).
-// Named by behavior.
+// buffer is the answer. The sub-block names the translation in decimal
+// ("\StringFileInfo\%04d%04d\ProductVersion"), so a resource with the
+// usual hex names leaves "zzz". Named by behavior.
 char const * Product_Version_Text();

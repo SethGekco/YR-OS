@@ -8,6 +8,7 @@
 // 0x6C9680 (GetAmount), 0x6C9690 (AddAmount), 0x6C96B0 (RemoveAmount).
 // Expected values worked out by hand from the pseudocode; amounts are
 // halves and wholes so the sums are exact in any rounding mode.
+#include "rules/rulesclass.h"
 #include "runtime/storageclass.h"
 #include "types/tiberiumclass.h"
 
@@ -72,24 +73,39 @@ int main()
 
 	// Values 10, 20, 30, 40 per unit; amounts 1.5, 2.5, 0, 4:
 	// 10 * 1.5 + 0 = 15; 20 * 2.5 + 15 = 65; type 2 skipped; 40 * 4 + 65 = 225.
-	TiberiumClass types[4];
-	TiberiumClass * items[4] = {&types[0], &types[1], &types[2], &types[3]};
-	for (int i = 0; i < 4; ++i) {
-		types[i].Value = 10 * (i + 1);
+	// The types' destructor (wave 18b) tells the rules
+	// (AbstractClass::AnnounceExpiredPointer) and takes each type out of
+	// TiberiumClass::Array: listed here, gone after the block.
+	RulesClass rules;
+	RulesClass * const savedRules = RulesClass::Instance;
+	RulesClass::Instance = &rules;
+	TiberiumClass ** const savedItems = TiberiumClass::Array.Items;
+	int const savedCount = TiberiumClass::Array.Count;
+	{
+		TiberiumClass types[4];
+		TiberiumClass * items[4] = {&types[0], &types[1], &types[2], &types[3]};
+		for (int i = 0; i < 4; ++i) {
+			types[i].Value = 10 * (i + 1);
+		}
+		TiberiumClass::Array.Items = items;
+		TiberiumClass::Array.Count = 4;
+		StorageClass valued = Make(1.5f, 2.5f, 0.0f, 4.0f);
+		Check("GetTotalValue", valued.GetTotalValue() == 225);
+		valued.Tiberiums[2] = -1.0f;
+		Check("negative amount does not count", valued.GetTotalValue() == 225);
+		// 10 * 0.75 = 7.5 -> 7; 20 * 0.75 + 7 = 22.
+		StorageClass fractions = Make(0.75f, 0.75f, 0.0f, 0.0f);
+		Check("GetTotalValue truncates per type", fractions.GetTotalValue() == 22);
+		StorageClass nothing = Make(0.0f, 0.0f, 0.0f, 0.0f);
+		Check("GetTotalValue of nothing", nothing.GetTotalValue() == 0);
+		// A fraction below one truncates to nothing each step.
+		StorageClass small = Make(0.5f, 0.5f, 0.5f, 0.5f);
+		Check("total of fractions is 0", small.GetTotalAmount() == 0.0f);
 	}
-	TiberiumClass::Array.Items = items;
-	StorageClass valued = Make(1.5f, 2.5f, 0.0f, 4.0f);
-	Check("GetTotalValue", valued.GetTotalValue() == 225);
-	valued.Tiberiums[2] = -1.0f;
-	Check("negative amount does not count", valued.GetTotalValue() == 225);
-	// 10 * 0.75 = 7.5 -> 7; 20 * 0.75 + 7 = 22.
-	StorageClass fractions = Make(0.75f, 0.75f, 0.0f, 0.0f);
-	Check("GetTotalValue truncates per type", fractions.GetTotalValue() == 22);
-	StorageClass nothing = Make(0.0f, 0.0f, 0.0f, 0.0f);
-	Check("GetTotalValue of nothing", nothing.GetTotalValue() == 0);
-	// A fraction below one truncates to nothing each step.
-	StorageClass small = Make(0.5f, 0.5f, 0.5f, 0.5f);
-	Check("total of fractions is 0", small.GetTotalAmount() == 0.0f);
+	Check("the types' destructors emptied the list", TiberiumClass::Array.Count == 0);
+	TiberiumClass::Array.Items = savedItems;
+	TiberiumClass::Array.Count = savedCount;
+	RulesClass::Instance = savedRules;
 
 	if (failures == 0) {
 		std::printf("ok\n");

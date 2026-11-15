@@ -17,6 +17,15 @@ public:
 	// Frees the block when it is the object's own.
 	~Buffer();
 
+	// (?) Takes `other`'s block and size without owning them (its own
+	// block, if any, freed first); nothing when `other` is the object
+	// itself. Named by behavior.
+	Buffer & operator=(Buffer const & other);
+
+	// (?) The destructor's body without leaving: the block freed when it is
+	// the object's own, then no block, size 0, not owned. Named by behavior.
+	void Reset();
+
 	void * Block;      // +0x00
 	int Size;          // +0x04
 	bool IsAllocated;  // +0x08

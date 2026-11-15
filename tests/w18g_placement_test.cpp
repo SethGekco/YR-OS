@@ -1,9 +1,9 @@
 // The placement grid and the fence, firestorm and wall previews (wave 18g),
-// on the wave 10a world. The grid's square (CellClass 0x47EC90) is still a
-// seam: a handler records each cell, point, clip and alpha flag and gives
-// the answer the test picks. The previews draw PlaceShape through
-// CC_Draw_Shape, read back with ShapeSpy. Expected values by hand from the
-// disassembly:
+// on the wave 10a world. The grid's square (CellClass::DrawPlacement
+// 0x47EC90, converted in wave 18b) and the previews draw PlaceShape
+// through CC_Draw_Shape, read back with ShapeSpy (the squares told from the
+// previews' pieces by their blitter, see Grid). Expected values by hand
+// from the disassembly:
 //  - TacticalPos is (-300, 0), the view {0, 0, 640, 400}, the height
 //    factor 0.25 (AdjustForZ(104) = 26);
 //  - the corner of cell (x, y) is (30 (x - y), 15 (x + y)) on the screen,
@@ -91,19 +91,67 @@ struct TileKind : BuildingTypeClass
 	AbstractType WhatAmI() const override { return AbstractType::IsotileType; }
 };
 
-// One grid square asked for.
+// One grid square drawn: the point the tactical layer passed and the
+// frame (0 legal, 1 the copy's, 2 refused).
 struct Square
 {
-	CellClass * Cell;
 	Point2D Where;
-	RectangleStruct const * Bounds;
-	bool Alpha;
+	int Frame;
 };
 
+// The grid's squares (CellClass::DrawPlacement): one is drawn for each
+// cell asked for under the placed building or its copy. For the grid's
+// life every world cell is flagged as under the placed building (AltFlags
+// ContainsBuilding) and none is mapped (all shrouded), so every square
+// asked for is drawn, legal only near the base (PlacementNearBase) for a
+// type that becomes a tile (ToTile). A square is PlaceShape at 30 right of
+// and 1 + 15 per level above the point passed, with flags 0x20600 (0x10600
+// in the alpha pass, the same blitter: the pass is not seen); the
+// previews' pieces (0x20606) take another blitter (75% translucent).
 struct Grid
 {
-	std::vector<Square> Asked;
-	CellClass * Refused = nullptr;
+	Grid()
+	{
+		for (int y = 0; y < World::Side; ++y) {
+			for (int x = 0; x < World::Side; ++x) {
+				worldPointer->At(x, y).AltFlags = static_cast<unsigned>(AltCellFlag::ContainsBuilding);
+			}
+		}
+	}
+	~Grid()
+	{
+		for (int y = 0; y < World::Side; ++y) {
+			for (int x = 0; x < World::Side; ++x) {
+				worldPointer->At(x, y).AltFlags = 0;
+			}
+		}
+	}
+	Grid(Grid const &) = delete;
+	Grid & operator=(Grid const &) = delete;
+
+	// The squares drawn since the spy was cleared, the cells at level 0.
+	static std::vector<Square> Drawn(ShapeSpy::Spy & spy, ShapeSpy::Palette & palette)
+	{
+		std::vector<Square> squares;
+		int const entry = palette.EntryFor(0x20600);
+		for (ShapeSpy::Drawn const & d : spy.Draws()) {
+			if (d.Entry == entry) {
+				squares.push_back(Square{Point2D{d.Where.X - 30, d.Where.Y + 1}, d.Frame});
+			}
+		}
+		return squares;
+	}
+
+	// The previews' pieces drawn since the spy was cleared.
+	static int Pieces(ShapeSpy::Spy & spy, ShapeSpy::Palette & palette)
+	{
+		int const entry = palette.EntryFor(0x20606);
+		int count = 0;
+		for (ShapeSpy::Drawn const & d : spy.Draws()) {
+			count += d.Entry == entry ? 1 : 0;
+		}
+		return count;
+	}
 };
 
 // The houses and types, made in main after the world (the type destructors
@@ -156,10 +204,11 @@ bool Piece(ShapeSpy::Drawn const & d, SHPStruct * shape, int x, int y, int level
 		&& d.Depth == ShapeSpy::Spy::DepthAt(d.Pixel.Y, -2 - level * 15, 0);
 }
 
-bool Asked(Square const & s, int x, int y, int px, int py, bool alpha)
+// A square drawn for the point (px, py) (cell (x, y)'s, named for the
+// reader).
+bool Asked(Square const & s, int, int, int px, int py)
 {
-	return s.Cell == &worldPointer->At(x, y) && s.Where.X == px && s.Where.Y == py
-		&& s.Bounds == &DSurface::ViewBounds && s.Alpha == alpha;
+	return s.Where.X == px && s.Where.Y == py;
 }
 
 void ResetDisplay()
@@ -364,7 +413,7 @@ void TestWall(TacticalClass & tactical, ShapeSpy::Spy & spy, ShapeSpy::Palette &
 	Retire(placing);
 }
 
-void TestGrid(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid)
+void TestGrid(TacticalClass & tactical, WWMouseClass & mouse, ShapeSpy::Spy & spy, ShapeSpy::Palette & palette)
 {
 	DisplayClass & display = DisplayClass::Instance;
 	ResetDisplay();
@@ -374,25 +423,27 @@ void TestGrid(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid)
 	display.CurrentFoundation_TopLeftOffset = CellStruct{1, 0};
 	mouse.XY1 = Point2D{100, 100};
 
-	// (7, 4), (7, 5), (8, 4) (not legal: x - y is 4), (8, 5).
-	grid.Asked.clear();
+	// (7, 4), (7, 5), (8, 4) (not legal: x - y is 4), (8, 5); refused
+	// (frame 2: a plain type, the cells shrouded).
+	spy.Clear();
 	tactical.DrawPlacement(false);
-	Check("grid: three legal cells", grid.Asked.size() == 3);
-	if (grid.Asked.size() == 3) {
-		Check("grid: (7, 4)", Asked(grid.Asked[0], 7, 4, 360, 165, false));
-		Check("grid: (7, 5)", Asked(grid.Asked[1], 7, 5, 330, 180, false));
-		Check("grid: (8, 5)", Asked(grid.Asked[2], 8, 5, 360, 195, false));
+	std::vector<Square> asked = Grid::Drawn(spy, palette);
+	Check("grid: three legal cells", asked.size() == 3);
+	if (asked.size() == 3) {
+		Check("grid: (7, 4)", Asked(asked[0], 7, 4, 360, 165) && asked[0].Frame == 2);
+		Check("grid: (7, 5)", Asked(asked[1], 7, 5, 330, 180));
+		Check("grid: (8, 5)", Asked(asked[2], 8, 5, 360, 195));
 	}
-	grid.Asked.clear();
+	spy.Clear();
 	tactical.DrawPlacement(true);
-	Check("grid: alpha passed on", grid.Asked.size() == 3 && grid.Asked[1].Alpha);
+	Check("grid: the alpha pass too", Grid::Drawn(spy, palette).size() == 3);
 
 	// The mouse must be in the view, every edge but the far ones inclusive.
 	auto count = [&](int x, int y) {
 		mouse.XY1 = Point2D{x, y};
-		grid.Asked.clear();
+		spy.Clear();
 		tactical.DrawPlacement(false);
-		return grid.Asked.size();
+		return Grid::Drawn(spy, palette).size();
 	};
 	Check("grid: the mouse at the corner", count(0, 0) == 3);
 	Check("grid: the mouse at the far corner", count(639, 399) == 3);
@@ -406,18 +457,19 @@ void TestGrid(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid)
 	display.CurrentBuildingType = &gateType;
 	display.CurrentFoundation_CenterCell = CellStruct{5, 5};
 	display.CurrentFoundation_TopLeftOffset = CellStruct{0, 0};
-	grid.Asked.clear();
+	spy.Clear();
 	tactical.DrawPlacement(false);
-	Check("grid: a gate's sixteen", grid.Asked.size() == 16);
-	if (grid.Asked.size() == 16) {
-		Check("grid: a gate's first", Asked(grid.Asked[0], 4, 4, 270, 120, false));
-		Check("grid: a gate's second, one down", Asked(grid.Asked[1], 4, 5, 240, 135, false));
-		Check("grid: a gate's last", Asked(grid.Asked[15], 7, 7, 270, 210, false));
+	asked = Grid::Drawn(spy, palette);
+	Check("grid: a gate's sixteen", asked.size() == 16);
+	if (asked.size() == 16) {
+		Check("grid: a gate's first", Asked(asked[0], 4, 4, 270, 120));
+		Check("grid: a gate's second, one down", Asked(asked[1], 4, 5, 240, 135));
+		Check("grid: a gate's last", Asked(asked[15], 7, 7, 270, 210));
 	}
 	ResetDisplay();
 }
 
-void TestArmageddon(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid)
+void TestArmageddon(TacticalClass & tactical, WWMouseClass & mouse, ShapeSpy::Spy & spy, ShapeSpy::Palette & palette)
 {
 	DisplayClass & display = DisplayClass::Instance;
 	ResetDisplay();
@@ -437,17 +489,17 @@ void TestArmageddon(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid)
 
 	// Outside Armageddon mode the object stays put; the copy's grid is
 	// drawn (four more squares).
-	grid.Asked.clear();
+	spy.Clear();
 	tactical.DrawPlacement(false);
 	Check("armageddon: off, nothing moved", placing.Drawn == 0 && placing.Location.X == 0);
-	Check("armageddon: off, the copy's grid too", grid.Asked.size() == 7);
+	Check("armageddon: off, the copy's grid too", Grid::Drawn(spy, palette).size() == 7);
 
 	// On: moved to the corner of (7, 4) at its height (level 1, 104), drawn
 	// there: (90, 165 - 26) less TacticalPos.
 	Unsorted::ArmageddonMode = true;
-	grid.Asked.clear();
+	spy.Clear();
 	tactical.DrawPlacement(false);
-	Check("armageddon: the grid, not the copy's", grid.Asked.size() == 3);
+	Check("armageddon: the grid, not the copy's", Grid::Drawn(spy, palette).size() == 3);
 	Check("armageddon: moved to the corner", placing.Location.X == 1792 && placing.Location.Y == 1024
 		&& placing.Location.Z == 104);
 	Check("armageddon: drawn there", placing.Drawn == 1 && placing.At.X == 390 && placing.At.Y == 139
@@ -466,7 +518,7 @@ void TestArmageddon(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid)
 	Retire(placing);
 }
 
-void TestPreviews(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid, ShapeSpy::Spy & spy)
+void TestPreviews(TacticalClass & tactical, WWMouseClass & mouse, ShapeSpy::Spy & spy, ShapeSpy::Palette & palette)
 {
 	DisplayClass & display = DisplayClass::Instance;
 	ResetDisplay();
@@ -477,31 +529,36 @@ void TestPreviews(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid, S
 	display.CurrentFoundation_Data = Single;
 	display.CurrentFoundation_CenterCell = CellStruct{5, 5};
 	mouse.XY1 = Point2D{100, 100};
+	// The post's square legal: near the base, a type that becomes a tile
+	// (a stand-in tile, only compared), the cell shrouded.
+	unsigned char tile[8] = {};
+	postType.ToTile = reinterpret_cast<IsometricTileTypeClass *>(tile);
+	display.PlacementNearBase = true;
 
 	{
 		FenceLayout layout;
-		grid.Asked.clear();
 		spy.Clear();
 		tactical.DrawPlacement(false);
-		Check("previews: the post's square", grid.Asked.size() == 1 && Asked(grid.Asked[0], 5, 5, 270, 150, false));
-		Check("previews: a post's fence", spy.Count() == 3);
-		// A refused square: no preview.
-		grid.Refused = &worldPointer->At(5, 5);
+		std::vector<Square> const asked = Grid::Drawn(spy, palette);
+		Check("previews: the post's square", asked.size() == 1 && Asked(asked[0], 5, 5, 270, 150) && asked[0].Frame == 0);
+		Check("previews: a post's fence", Grid::Pieces(spy, palette) == 3);
+		// A refused square (not near the base): no preview.
+		display.PlacementNearBase = false;
 		spy.Clear();
 		tactical.DrawPlacement(false);
-		Check("previews: refused, none", spy.Count() == 0);
-		grid.Refused = nullptr;
+		Check("previews: refused, none", Grid::Pieces(spy, palette) == 0 && Grid::Drawn(spy, palette).size() == 1);
+		display.PlacementNearBase = true;
 		// Not a building being placed: none.
 		placing.Kind = AbstractType::Unit;
 		spy.Clear();
 		tactical.DrawPlacement(false);
-		Check("previews: not a building, none", spy.Count() == 0);
+		Check("previews: not a building, none", Grid::Pieces(spy, palette) == 0);
 		placing.Kind = AbstractType::Building;
 		// Neither post, firestorm nor wall: none.
 		placing.Type = &plainType;
 		spy.Clear();
 		tactical.DrawPlacement(false);
-		Check("previews: a plain building, none", spy.Count() == 0);
+		Check("previews: a plain building, none", Grid::Pieces(spy, palette) == 0);
 	}
 	{
 		// A firestorm wall with its kind north of (5, 5).
@@ -509,7 +566,7 @@ void TestPreviews(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid, S
 		Standing north(&fireType, &player, 5, 3);
 		spy.Clear();
 		tactical.DrawPlacement(false);
-		Check("previews: a firestorm wall's", spy.Count() == 1);
+		Check("previews: a firestorm wall's", Grid::Pieces(spy, palette) == 1);
 		// A wall: the same cells as an overlay.
 		placing.Type = &wallType;
 		worldPointer->At(5, 2).OverlayTypeIndex = 3;
@@ -517,25 +574,27 @@ void TestPreviews(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid, S
 		spy.Clear();
 		tactical.DrawPlacement(false);
 		// (5, 3) holds the firestorm building: CanThisExistHere refuses it.
-		Check("previews: a wall's, stopped by the building", spy.Count() == 0);
+		Check("previews: a wall's, stopped by the building", Grid::Pieces(spy, palette) == 0);
 		worldPointer->At(5, 3).OverlayTypeIndex = 3;
 		worldPointer->At(5, 3).WallOwnerIndex = 2;
 		spy.Clear();
 		tactical.DrawPlacement(false);
-		Check("previews: a wall's", spy.Count() == 1);
+		Check("previews: a wall's", Grid::Pieces(spy, palette) == 1);
 		// A ToOverlay that is no wall: none.
 		wallOverlay.Wall = false;
 		spy.Clear();
 		tactical.DrawPlacement(false);
-		Check("previews: an overlay that is no wall", spy.Count() == 0);
+		Check("previews: an overlay that is no wall", Grid::Pieces(spy, palette) == 0);
 		wallOverlay.Wall = true;
 	}
+	postType.ToTile = nullptr;
+	display.PlacementNearBase = false;
 	Tidy();
 	ResetDisplay();
 	Retire(placing);
 }
 
-void TestCopy(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid)
+void TestCopy(TacticalClass & tactical, WWMouseClass & mouse, ShapeSpy::Spy & spy, ShapeSpy::Palette & palette)
 {
 	DisplayClass & display = DisplayClass::Instance;
 	ResetDisplay();
@@ -545,23 +604,23 @@ void TestCopy(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid)
 	display.CurrentFoundationCopy_TopLeftOffset = CellStruct{0, 1};
 	// No building type placed: the mouse is not looked at.
 	mouse.XY1 = Point2D{640, 100};
-	grid.Refused = &worldPointer->At(6, 7); // its answer is not read
-	grid.Asked.clear();
+	spy.Clear();
 	tactical.DrawPlacement(true);
-	Check("copy: four squares", grid.Asked.size() == 4);
-	if (grid.Asked.size() == 4) {
-		Check("copy: (6, 7)", Asked(grid.Asked[0], 6, 7, 240, 195, true));
-		Check("copy: (6, 8)", Asked(grid.Asked[1], 6, 8, 210, 210, true));
-		Check("copy: (7, 7)", Asked(grid.Asked[2], 7, 7, 270, 210, true));
-		Check("copy: (7, 8)", Asked(grid.Asked[3], 7, 8, 240, 225, true));
+	std::vector<Square> asked = Grid::Drawn(spy, palette);
+	Check("copy: four squares", asked.size() == 4);
+	if (asked.size() == 4) {
+		Check("copy: (6, 7)", Asked(asked[0], 6, 7, 240, 195));
+		Check("copy: (6, 8)", Asked(asked[1], 6, 8, 210, 210));
+		Check("copy: (7, 7)", Asked(asked[2], 7, 7, 270, 210));
+		Check("copy: (7, 8)", Asked(asked[3], 7, 8, 240, 225));
 	}
-	grid.Refused = nullptr;
 
 	// A gate copy: (5, 6) to (8, 9), but (5, 9) is not legal (x - y is -4).
 	display.CurrentBuildingTypeCopy = &gateType;
-	grid.Asked.clear();
+	spy.Clear();
 	tactical.DrawPlacement(false);
-	Check("copy: a gate's fifteen", grid.Asked.size() == 15 && Asked(grid.Asked[0], 5, 6, 240, 165, false));
+	asked = Grid::Drawn(spy, palette);
+	Check("copy: a gate's fifteen", asked.size() == 15 && Asked(asked[0], 5, 6, 240, 165));
 
 	// Quirk: a placed gate leaves the copy's grid starting at (-1, -1)
 	// too: (5, 6) to (7, 8), nine squares after the gate's sixteen.
@@ -569,18 +628,19 @@ void TestCopy(TacticalClass & tactical, WWMouseClass & mouse, Grid & grid)
 	display.CurrentBuildingType = &gateType;
 	display.CurrentFoundation_CenterCell = CellStruct{5, 5};
 	mouse.XY1 = Point2D{100, 100};
-	grid.Asked.clear();
+	spy.Clear();
 	tactical.DrawPlacement(false);
-	Check("copy: after a gate, nine", grid.Asked.size() == 25);
-	if (grid.Asked.size() == 25) {
-		Check("copy: after a gate, from (5, 6)", Asked(grid.Asked[16], 5, 6, 240, 165, false));
-		Check("copy: after a gate, to (7, 8)", Asked(grid.Asked[24], 7, 8, 240, 225, false));
+	asked = Grid::Drawn(spy, palette);
+	Check("copy: after a gate, nine", asked.size() == 25);
+	if (asked.size() == 25) {
+		Check("copy: after a gate, from (5, 6)", Asked(asked[16], 5, 6, 240, 165));
+		Check("copy: after a gate, to (7, 8)", Asked(asked[24], 7, 8, 240, 225));
 	}
 	// The mouse outside the view: not even the copy.
 	mouse.XY1 = Point2D{100, 400};
-	grid.Asked.clear();
+	spy.Clear();
 	tactical.DrawPlacement(false);
-	Check("copy: the mouse outside, nothing", grid.Asked.empty());
+	Check("copy: the mouse outside, nothing", Grid::Drawn(spy, palette).empty());
 	ResetDisplay();
 }
 
@@ -601,7 +661,7 @@ int main()
 
 	ShapeSpy::Spy spy;
 	ShapeSpy::Palette palette;
-	ShapeSpy::Sprite place(60, 30, 1);
+	ShapeSpy::Sprite place(60, 30, 4);
 	spy.Watch(place);
 	void * const savedPlace = DisplayClass::PlaceShape;
 	ConvertClass * const savedPal = ShapeButtonClass::PalettePal;
@@ -635,21 +695,17 @@ int main()
 	wallType.SpeedType = 2;
 	gateType.Gate = true;
 
-	Grid grid;
+	SHPStruct * const shape = place.Get();
+	TestFence(tactical, spy, palette, shape);
+	TestFirestorm(tactical, spy, palette, shape);
+	TestWall(tactical, spy, palette, shape);
 	{
-		Pending::Handler square(0x47EC90,
-			[&](CellClass * self, Point2D const * where, RectangleStruct const * bounds, bool alpha) {
-				grid.Asked.push_back(Square{self, *where, bounds, alpha});
-				return self != grid.Refused;
-			});
-		SHPStruct * const shape = place.Get();
-		TestFence(tactical, spy, palette, shape);
-		TestFirestorm(tactical, spy, palette, shape);
-		TestWall(tactical, spy, palette, shape);
-		TestGrid(tactical, mouse, grid);
-		TestArmageddon(tactical, mouse, grid);
-		TestPreviews(tactical, mouse, grid, spy);
-		TestCopy(tactical, mouse, grid);
+		Grid grid;
+		Check("the squares' blitter is not the pieces'", palette.EntryFor(0x20600) != palette.EntryFor(0x20606));
+		TestGrid(tactical, mouse, spy, palette);
+		TestArmageddon(tactical, mouse, spy, palette);
+		TestPreviews(tactical, mouse, spy, palette);
+		TestCopy(tactical, mouse, spy, palette);
 	}
 
 	wallType.ToOverlay = nullptr;

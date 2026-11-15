@@ -174,6 +174,21 @@ char const * AbstractClass::GetRTTIName(AbstractType type)
 	return "Unknown"; // the string at 0x817130
 }
 
+#include "platform/stricmp.h"
+
+// gamemd 0x40DCE0 AbstractClass::GetRTTIType(char const *) (?)
+AbstractType AbstractClass::GetRTTIType(char const * name)
+{
+	// _stricmp(entry name, name) over the 74 entries, up to the table's end
+	// (0x817130); the name is not checked for null.
+	for (RTTIName const & entry : RTTINames) {
+		if (Platform_Stricmp(entry.Name, name) == 0) { // 0x7C8D20
+			return static_cast<AbstractType>(entry.Type);
+		}
+	}
+	return AbstractType::None;
+}
+
 #include "runtime/crc.h"
 
 // gamemd 0x410410 AbstractClass::ComputeCRC(CRCEngine &) const

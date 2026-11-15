@@ -51,10 +51,10 @@ unsigned char Channel(unsigned pixel, int down, int up)
 // past UIName's 21 units the copy runs on into ColorSchemeIndex
 // (+0x16054), StartPoint (+0x16058) and Team (+0x1605C), two units each,
 // low unit first; so a wcsncpy of 32 units of a short name clears all
-// three. Changed: the executable's last five units land on an unused word
-// (+0x16060), WaypointPath's vtable pointer and the low half of its Items
-// (+0x16064 .. +0x16069); they are not modelled (nothing reads the
-// vector). Deliberate guard: a wcscpy of more than 32 units stops there.
+// three. Changed: the executable's last five units land on PlanningGrid
+// (+0x16060, set before every read), WaypointPath's vtable pointer and the
+// low half of its Items (+0x16064 .. +0x16069); they are not modelled
+// (nothing reads the vector). Deliberate guard: a wcscpy of more than 32 units stops there.
 void Copy_Display_Name(HouseClass & house, WideChar const * text, int units)
 {
 	constexpr int Image = 32;

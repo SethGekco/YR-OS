@@ -3,6 +3,7 @@
 #include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
 
+class BuildingClass;
 class ObjectClass;
 class TechnoClass;
 
@@ -96,5 +97,52 @@ void UICommands_TypeSelect_7327D0(char const * id);
 // (?) The same, deselecting (slot 84); MoveFeedback is not touched.
 // Named by behavior.
 void UICommands_TypeDeselect(char const * id);
+
+// (?) Whether `techno` exists, is alive (IsAlive) and is the player's (in
+// a campaign its house's IsInPlayerControl, else
+// IsControlledByCurrentPlayer). A __fastcall whose EDX (0 at every call)
+// is not read. Named by behavior.
+bool IsPlayersLiving(TechnoClass * techno);
+
+// (?) Whether `object` exists and is a techno (AbstractFlags bit 0, +0x14).
+// Named by behavior.
+bool IsTechno(ObjectClass const * object);
+
+// (?) Whether `techno`'s type is named by one of `names`
+// (ObjectClass::IsTypeNamed, asked name by name) while the techno may be
+// selected now (slot 79) or is a building whose type undeploys into a
+// vehicle (UndeploysInto). A __fastcall (`techno` in ECX, `names` in
+// EDX). Named by behavior.
+bool IsOfNamedTypes(TechnoClass * techno, DynamicVectorClass<char const *> const & names);
+
+// (?) The type IDs of the selected objects (ObjectClass::CurrentObjects,
+// its count read once), each once (compared as strings), in a new list the
+// caller deletes: for each object its type's (slot 34) ID unless listed
+// already, then those of its techno type's DeploysInto and UndeploysInto
+// (+0x404, +0x408) when it has them and they are not listed. An object
+// whose own type was listed already adds nothing. Named by behavior.
+DynamicVectorClass<char const *> * SelectedTypeNames();
+
+// (?) The command bar's select-by-type button (UICmnds.cpp; nothing for a
+// multiplayer observer): the player's other selected objects are dropped
+// (TacticalClass::DeselectForeignSingle) and, unless the last selection
+// command was this one (LastSelectionCommand 2), TypeSelectWholeMap is
+// cleared. Then every techno of the player's alive of a selected type
+// (SelectedTypeNames, IsOfNamedTypes) is selected (slot 83): of those
+// drawn this frame (technos only), unless all of those are selected
+// already or TypeSelectWholeMap is set, in which case of all technos (and
+// TypeSelectWholeMap is set). The message line says MSG:NothingSelected
+// (nothing selected), MSG:SelAcrossMap or MSG:SelAcrossScreen for 0xF0
+// frames in the player's colour scheme (3 without a player);
+// LastSelectionCommand becomes 2 and SelectionCommandFlag is cleared.
+// Named by behavior.
+void TypeSelect();
+
+// (?) Keeps `building` as the object a sidebar tab follows
+// (TechnoClass::SidebarTabObjects): [1] for a defense (its type's BuildCat
+// 5), [0] otherwise. A thiscall on the building (its type read
+// unchecked; StripClass::AI calls it for a building just finished). Named
+// by behavior.
+void SetSidebarTabObject(BuildingClass * building);
 
 } // namespace Game

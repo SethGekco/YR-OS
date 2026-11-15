@@ -68,6 +68,7 @@ void CDFileClass::ClearSearchPaths()
 }
 
 // gamemd 0x535A60 CDFileClass::~CDFileClass()
+// gamemd 0x401950 CDFileClass::~CDFileClass() (deleting)
 CDFileClass::~CDFileClass()
 {
 	// The vtable 0x7E1668 set, then a jump to 0x431B80.

@@ -19,6 +19,12 @@ void Stop_Stage(StageClass & stage)
 
 } // namespace
 
+// gamemd 0x4C9C50 FactoryClass::IsOnHold() const (?)
+bool FactoryClass::IsOnHold() const
+{
+	return OnHold; // +0x5C
+}
+
 // gamemd 0x4C9C60 FactoryClass::HasProgressChanged()
 bool FactoryClass::HasProgressChanged()
 {

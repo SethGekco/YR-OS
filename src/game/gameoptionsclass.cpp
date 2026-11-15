@@ -1,7 +1,25 @@
 #include "game/gameoptionsclass.h"
 
+#include "audio/audiocontroller.h"
+#include "audio/vocclass.h"
+#include "audio/volumestruct.h"
+#include "audio/voxclass.h"
+#include "display/displayclass.h"
+#include "ipx/ipxaddressclass.h"
+#include "ipx/ipxmanagerclass.h"
 #include "movie/movie.h"
+#include "platform/window.h"
+#include "rules/rulesclass.h"
+#include "runtime/debuglog.h"
+#include "runtime/fpu.h"
+#include "session/sessionclass.h"
+#include "techno/technoclass.h"
 #include "text/stricmp.h"
+#include "theme/themeclass.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
 
 GameOptionsClass GameOptionsClass::Instance;
 
@@ -19,7 +37,178 @@ int MovieIndex(MovieUnlockableInfo const * table, char const * name)
 	return -1;
 }
 
+// A volume capped at 1.0 (fcomp: anything not below 1.0, so not a NaN,
+// becomes 1.0).
+float Capped(float volume)
+{
+	return volume < 1.0f || volume != volume ? volume : 1.0f;
+}
+
+// The level sets are null only before the sound system starts (a state
+// of this tree's stand-ins; the original reads the pointer unchecked).
+void Set_Level(AudioLevelsTag * levels, float volume)
+{
+	// The products here are exact: a float times 16384 or 255.
+	int const level = FPU::Ftol(static_cast<double>(volume) * 16384.0); // 0x7EF38C; 0x7C5F00
+	if (levels != nullptr) {
+		levels->Volume.Set(level); // 0x407150
+	}
+}
+
 } // namespace
+
+// gamemd 0x5FB160 GameOptionsClass::Set() (?)
+void GameOptionsClass::Set()
+{
+	SoundVolume = Capped(SoundVolume); // +0x38
+	Set_Level(Audio::EffectLevels, SoundVolume); // 0x87E748
+	Debug::Log("SoundVolume = %f\n", static_cast<double>(SoundVolume));
+
+	VoiceVolume = Capped(VoiceVolume); // +0x3C
+	VoxClass::SetVolumeLevel(FPU::Ftol(static_cast<double>(VoiceVolume) * 255.0)); // 0x7EAA50; 0x752AB0
+	Set_Level(Audio::SpeechLevels, VoiceVolume); // 0x87E740
+	Debug::Log("VoiceVolume = %f\n", static_cast<double>(VoiceVolume));
+
+	MovieVolume = Capped(MovieVolume); // +0x40
+	Set_Level(Audio::MusicLevels, MovieVolume); // 0x87E744
+	ThemeClass::Instance.SetVolume(FPU::Ftol(static_cast<double>(MovieVolume) * 255.0)); // 0x721290 on 0xA83D10
+	Debug::Log("ScoreVolume = %f\n", static_cast<double>(MovieVolume));
+
+	ThemeClass::Instance.IsScoreRepeat = IsScoreRepeat; // 0xA83D20; +0x44
+	Debug::Log("ScoreRepeat is %s\n", IsScoreRepeat ? "ON" : "OFF"); // 0x82C460, 0x82C45C
+	ThemeClass::Instance.IsScoreShuffle = IsScoreShuffle; // 0xA83D22; +0x46
+	Debug::Log("ScoreShuffle is %s\n", IsScoreShuffle ? "ON" : "OFF");
+
+	// 0x6A4FF0 on the Map object with SidebarCameoText (+0x1D): an empty
+	// function (ret 4), dropped.
+	TechnoClass::Set_843108(UnitActionLines); // +0x1E; 0x70D180, the value in CL
+}
+
+// gamemd 0x5FB050 GameOptionsClass::Set_Network() (?)
+void GameOptionsClass::Set_Network()
+{
+	unsigned short const socket = static_cast<unsigned short>(Socket); // +0x4A
+	if (socket == 0xFFFF) {
+		IPXManagerClass::Instance.Set_Socket(0x8813); // 0x542430 on 0xA8E9C0
+	} else if (socket < 0x4000) {
+		// The executable adds to EAX with only its low word loaded (the
+		// high word is whatever the caller left); Set_Socket keeps the low
+		// word only.
+		IPXManagerClass::Instance.Set_Socket(socket + 0x4000);
+	}
+
+	std::size_t const length = std::strlen(NetID); // +0x58
+	if (length == 0) {
+		return;
+	}
+	// The executable tokenizes a copy made with operator new and never
+	// frees it; a local copy here.
+	std::string copy(NetID, length);
+	unsigned char network[4] = {};
+	int count = 0;
+	// An unreadable token keeps the previous number (the first one reads
+	// uninitialized stack in the executable; 0 here).
+	unsigned value = 0;
+	for (char * token = std::strtok(copy.data(), "."); token != nullptr; token = std::strtok(nullptr, ".")) { // 0x7C9CC2; 0x826598
+		std::sscanf(token, "%x", &value); // 0x7CA530; 0x825BD4
+		// Changed: from the fifth on, the executable writes the bytes on
+		// past its four (into the node and the address written below, from
+		// the 25th into its return address); only four are kept here.
+		if (count < 4) {
+			network[count] = static_cast<unsigned char>(value);
+		}
+		++count;
+	}
+	if (count < 4) {
+		return;
+	}
+	unsigned char const node[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+	SessionClass::Instance.HasDestNet = 1; // 0xA8D5FC
+	SessionClass::Instance.DestNet = IPXAddressClass(network, node, 0); // 0xA8D600; 0x53ECE0
+}
+
+// gamemd 0x5FA4A0 GameOptionsClass::SetScoreVolume(float, bool) (?)
+void GameOptionsClass::SetScoreVolume(float volume, bool)
+{
+	MovieVolume = Capped(volume); // +0x40
+	Set_Level(Audio::MusicLevels, MovieVolume); // 0x87E744
+	ThemeClass::Instance.SetVolume(FPU::Ftol(static_cast<double>(MovieVolume) * 255.0)); // 0x7EAA50; 0x721290 on 0xA83D10
+	Debug::Log("ScoreVolume = %f\n", static_cast<double>(MovieVolume));
+}
+
+// gamemd 0x5FA510 GameOptionsClass::SetSoundVolume(float, bool) (?)
+void GameOptionsClass::SetSoundVolume(float volume, bool play)
+{
+	SoundVolume = Capped(volume); // +0x38
+	Set_Level(Audio::EffectLevels, SoundVolume); // 0x87E748
+	if (play) {
+		VocClass::PlayGlobal(RulesClass::Instance->GenericBeep, 0x2000, 1.0f, nullptr); // +0x710; 0x750920
+	}
+	Debug::Log("SoundVolume = %f\n", static_cast<double>(SoundVolume));
+}
+
+// gamemd 0x5FA590 GameOptionsClass::SetVoiceVolume(float, bool) (?)
+void GameOptionsClass::SetVoiceVolume(float volume, bool play)
+{
+	VoiceVolume = Capped(volume); // +0x3C
+	VoxClass::SetVolumeLevel(FPU::Ftol(static_cast<double>(VoiceVolume) * 255.0)); // 0x752AB0
+	Set_Level(Audio::SpeechLevels, VoiceVolume); // 0x87E740
+	if (play) {
+		VocClass::PlayGlobal(RulesClass::Instance->GenericBeep, 0x2000, VoiceVolume, nullptr);
+	}
+	Debug::Log("VoiceVolume = %f\n", static_cast<double>(VoiceVolume));
+}
+
+// gamemd 0x55FAA0 Apply_Options_Dialog(HWND) (?)
+void Apply_Options_Dialog(void * dialog)
+{
+	GameOptionsClass & options = GameOptionsClass::Instance; // 0xA8EB60
+	unsigned const position = 0x400; // WM_USER: a slider's position
+	unsigned const checked = 0xF0;   // BM_GETCHECK
+	if (void * control = Platform::Get_Dialog_Item(dialog, 0x52B)) {
+		int const detail = Platform::Send_Message(control, position, 0, 0) != 0 ? 2 : 0;
+		if (options.DetailLevel != detail) { // +0x18
+			options.DetailLevel = detail;
+			DisplayClass::Instance.ResetAllLighting(); // 0x4AE450 on 0x87F7E8
+		}
+	}
+	if (void * control = Platform::Get_Dialog_Item(dialog, 0x50F)) {
+		options.Difficulty = static_cast<int>(Platform::Send_Message(control, position, 0, 0)); // +0x04
+	}
+	if (void * control = Platform::Get_Dialog_Item(dialog, 0x601)) {
+		options.UnitActionLines = Platform::Send_Message(control, checked, 0, 0) == 1; // +0x1E
+		TechnoClass::Set_843108(options.UnitActionLines); // 0x70D180, the value in CL
+	}
+	if (void * control = Platform::Get_Dialog_Item(dialog, 0x604)) {
+		options.ShowHidden = Platform::Send_Message(control, checked, 0, 0) == 1; // +0x1F
+	}
+	if (void * control = Platform::Get_Dialog_Item(dialog, 0x602)) {
+		options.Tooltips = Platform::Send_Message(control, checked, 0, 0) == 1; // +0x20
+	}
+	if (void * control = Platform::Get_Dialog_Item(dialog, 0x52A)) {
+		options.ScrollRate = 6 - static_cast<int>(Platform::Send_Message(control, position, 0, 0)); // +0x10
+	}
+	// The sliders' positions x 0.1 (0x7E3860) stored to a float, both
+	// chopped.
+	auto const volume = [](std::intptr_t at) {
+		return FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(static_cast<int>(at)), 0.1));
+	};
+	if (void * control = Platform::Get_Dialog_Item(dialog, 0x52F)) {
+		options.SetScoreVolume(volume(Platform::Send_Message(control, position, 0, 0)), false);
+		if (options.MovieVolume == 0.0f) { // 0xA8EBA0; 0x7E1748
+			ThemeClass & theme = ThemeClass::Instance; // 0xA83D10
+			int const index = theme.LastTheme != -1 ? theme.LastTheme : theme.QueuedTheme; // +0x04; +0x08
+			theme.Queue(index); // 0x720B20
+			theme.Stop(false);  // 0x720EA0
+		}
+	}
+	if (void * control = Platform::Get_Dialog_Item(dialog, 0x532)) {
+		options.SetSoundVolume(volume(Platform::Send_Message(control, position, 0, 0)), false);
+	}
+	if (void * control = Platform::Get_Dialog_Item(dialog, 0x536)) {
+		options.SetVoiceVolume(volume(Platform::Send_Message(control, position, 0, 0)), false);
+	}
+}
 
 // gamemd 0x5FBF80 GameOptionsClass::UnlockMovie(const char *) (?)
 void GameOptionsClass::UnlockMovie(char const * name)
@@ -60,4 +249,10 @@ int GameOptionsClass::GetAnimSpeed(int rate) const
 	// Signed division; a game speed of -1 divides by zero in the original
 	// as well.
 	return (rate << 3) / (GameSpeed + 1);
+}
+
+// gamemd 0x5FBF70 GameOptionsClass::GetScrollMethod() (?)
+int GameOptionsClass::GetScrollMethod() const
+{
+	return ScrollMethod; // +0x0C
 }

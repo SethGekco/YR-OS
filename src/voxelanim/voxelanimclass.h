@@ -29,8 +29,19 @@ public:
 	static DynamicVectorClass<VoxelAnimClass *> Array;
 
 	// The loading path and the tests: nothing but ObjectClass's
-	// construction.
+	// construction. The executable's argument-free constructor, the one
+	// its class factory makes a saved game's animations with, is
+	// ConstructNoInit.
 	VoxelAnimClass() = default;
+
+	// 0x7498D0, the class factory's constructor (CreateInstance 0x6C1790)
+	// run over an object the C++ default constructor made (ObjectClass's
+	// part, 0x5F3900, ran there): what the constructor below sets before
+	// the type is read, with no type or owner (the bounce parameters
+	// zeroed, its angles the identity, +0x100 at -1, no particle system,
+	// not dying or invisible, no duration); the animation gets an id and
+	// joins Array (a full array that cannot grow leaves it out).
+	void ConstructNoInit();
 
 	// A piece of debris of `type` for `owner`, thrown from `coords`. It
 	// joins Array and lasts the type's Duration frames.

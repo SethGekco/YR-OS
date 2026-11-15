@@ -22,6 +22,18 @@ public:
 	void Initialize(CoordStruct const & coords, double elasticity, double gravity, double maxVelocity,
 		Vector3D<float> const & velocity, double angularVelocity);
 
+	// (?) Initialize with a random throw: a speed between `minSpeed` and
+	// `maxSpeed` (the scenario's random numbers, 0 .. 0x7FFFFFFE over
+	// 2^31), times 3; a heading of one turn times a second draw; an
+	// elevation of a quarter turn times one plus a third draw, over 4 (45
+	// to 90 degrees); the velocity (cos elevation cos heading, cos
+	// elevation sin heading, sin elevation) times the speed, as floats;
+	// then Initialize with `elasticity`, gravity 3, no speed cap and no
+	// spin. `unused` is not read. No caller in the executable. Named by
+	// behavior.
+	void InitializeRandom(CoordStruct const & coords, double elasticity, double unused, double minSpeed,
+		double maxSpeed);
+
 	// The position as integer leptons, each float truncated.
 	CoordStruct * GetCoords(CoordStruct * result) const;
 

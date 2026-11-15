@@ -19,6 +19,15 @@ void OwnerDraw::SetStaticPCX(void * window, Surface * picture)
 	Platform::Invalidate_Rect(window, nullptr, 1); // 0x7E149C
 }
 
+#include "platform/window.h"
+
+// gamemd 0x603DD0 OwnerDraw::SendFlag4E6(HWND, bool) (?)
+void OwnerDraw::SendFlag4E6(void * window, bool flag)
+{
+	// The flag's low byte (and 0xFF on EDX) as lParam.
+	Platform::Send_Message(window, 0x4E6, 0, flag ? 1 : 0); // 0x7E14A4
+}
+
 int OwnerDraw::CacheSurfaceCount = 0; // 0xAC48B4
 
 // gamemd 0x6223C0 OwnerDraw::FreeCacheSurface(HWND) (?)

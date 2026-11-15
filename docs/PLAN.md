@@ -3674,6 +3674,84 @@ functions, 65.2% of code bytes, and 1,004 tests.
   Product_Version_Text 0x74FDC0; the ModemRegistryEntry constructor
   0x5BB6E0.
 
+## Decisions of wave 18b (2026-11-15)
+
+Three range agents at once, each on its own files: lower (106 functions,
+52,358 bytes, `tests/w18l_*`), middle (124, 27,968 bytes, `tests/w18m_*`)
+and upper (201, 168 of them class-factory members, 24,323 bytes,
+`tests/w18u_*`). Pending seams went from 29 to 14. The ledger stands at
+14,549 converted or verified functions, 68.2% of code bytes, and 1,065
+tests.
+
+- Lower: BuildingClass Update 0x43FB20, KickOutUnit 0x443C60 (6,725 bytes),
+  Mission_Guard, Mission_Unload, UpdateRepairs, UpdateFactory, Infiltrate
+  and WriteINI; AircraftClass Mission_Move, Mission_Move_Carryall,
+  Mission_Patrol and Mission_Attack; FootClass::Mission_Patrol;
+  AnimTypeClass::LoadFromINI; BuildingLightClass::Update;
+  CellClass::DrawPlacement and the BeaconManagerClass draws;
+  IsometricTileTypeClass LoadMapTiles 0x546DA0 and ClearUseCounts 0x547110
+  (they unblock MouseClass Load / Save); BaseNodeClass with the base-node
+  insert; the audio mixer, sample cache and sound-system start / stop;
+  VocClass ReadINI and ReadSoundList; the co-op campaign save and
+  lobby-dialog helpers; the CDFileClass search paths.
+- Middle: the HouseClass AI (AI_Think, CheckRaiseMoney, AI_RaiseMoney, the
+  base, infantry and aircraft construction updates, the base-defence and
+  wall planners, FindBuildLocation) and AcceptDefeat; 14 command classes (84
+  functions) in `command/`; the MPGameModeClass constructors and
+  GenerateStartingUnits; the GameOptionsClass setters;
+  MixFileClass::Bootstrap; OverlayTypeClass::Init; the LightSourceClass
+  default constructor.
+- Upper: RadarClass::Draw 0x653100; TechnoClass::Update 0x6F9E50 (4,533
+  bytes); TeamTypeClass::SuggestedTeams; Game::TypeSelect and its helpers;
+  RulesClass::Read_File; the PKPipe; the TiberiumClass destructor;
+  SessionClass's destructor; the diplomacy dialog refresh;
+  Product_Version_Text over a version-resource shim; the OwnerDraw element
+  dictionary; the TClassFactory members of 30 classes and five more loading
+  constructors.
+- Modelling: every TClassFactory<T> function belongs to the owner of
+  `runtime/classfactories.h` whatever T is, the class-specific part being
+  the `TClassFactory_Make<T>` specialization (a class whose constructor is
+  not converted gets only the four COM members); loading constructors are
+  `ConstructNoInit()` members, ParasiteClass takes an
+  `AbstractClass::NoInit` tag; `HouseClass::IsGiverUpper` +0x248 is in the
+  house image; `Game::SetSidebarTabObject` 0x734250 is a free function; the
+  MP mode constructors take the executable's string pointers; EvadeClass's
+  constructor is Reset(); `GameOptionsClass::Instance` stays
+  zero-initialised until its constructor 0x5FA350 lands together with the
+  four tests that assume zero options (w13u_sidebar, w14u_sidebaractivate,
+  w15g_rtactical, w6m_effects).
+- Deliberate changes, each commented: Set_Network keeps four NetID numbers
+  (the exe overruns its buffer); GenerateStartingUnits stops on an empty
+  infantry list; the null-type calls of IsEconomyViable and AI_RaiseMoney
+  mean no economy or nothing sold; Mission_Attack with Speed 0 answers 1; a
+  missing locomotor or planning path means not moving; the co-op dialog's
+  null row node answers -2.
+- Quirks kept: ReadSoundList leaks the old tracked pool; the [Defaults]
+  Priority never reaches a sound; FillNameCombos leaves a combo hidden when
+  its row has no node; the co-op enable flag is an int masked to its low
+  byte; the TechnoClass constructor draws one Random() whenever a scenario
+  exists.
+- Test rules: tests that replay random draws around code creating technos
+  count the constructor's draw; objects whose destructor announces itself
+  (house types, tiberium types) need `RulesClass::Instance` set or stay on
+  the heap past exit; the W10a world sets only GroundType Cost[2], so tests
+  that need CellClass::PlaceFlag set Cost[1].
+- Owed to the next pass: the map layers made one object, then MouseClass
+  Load 0x5BDF70 / Save 0x5BE6D0 (unblocked) and TacticalClass::Render
+  0x6D3D10 / GScreenClass::Render 0x4F4480; the SessionClass constructor
+  0x6970A0 (about 100 fields, the static Instance's defaults);
+  Execute_DoList 0x64C380, Print_CRCs_Current_Player 0x64DEA0,
+  Process_Network_Events 0x6475F0, SendStatisticsPacket 0x6C6F50, the WOL
+  commands and Game::CallBack 0x48D080; the co-op packet fields and the
+  SessionClass score table (+0x1FC4, +0x2348); UI::StandardWndProc 0x622B50;
+  BuildingClass Mission_Attack 0x44ACF0 after 0x712130, Mission_Missile,
+  Mission_Repair and ReadINI 0x44F820; the GameOptionsClass constructor with
+  its four tests; MultiMission +0x17C and FirstValidMapIndex; the audio
+  driver node merge (AudioDeviceTag +0x18, AudioIDXData +0x118); the House
+  and LightSource factories; the unledgered functions the reports list
+  (0x505F80, the co-op accept-flag helpers, BrainClass 0x43A700 and
+  0x43A7E0).
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

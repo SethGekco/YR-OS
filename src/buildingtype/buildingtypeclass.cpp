@@ -306,6 +306,21 @@ BuildingTypeClass * BuildingTypeClass::FindOrAllocate(char const * name)
 	return GameNew<BuildingTypeClass>(name); // 0x1798 bytes; 0x45DD90
 }
 
+// gamemd 0x466000 BuildingTypeClass::FindOrAllocateIn(char const *, DynamicVectorClass<BuildingTypeClass *> const &) (?)
+BuildingTypeClass * BuildingTypeClass::FindOrAllocateIn(char const * name,
+	DynamicVectorClass<BuildingTypeClass *> const & array)
+{
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) { // 0x817474, 0x817694
+		return nullptr;
+	}
+	for (int i = 0; i < array.Count; ++i) { // +0x10, +0x04
+		if (Platform_Stricmp(array.Items[i]->ID, name) == 0) { // +0x24
+			return array.Items[i];
+		}
+	}
+	return GameNew<BuildingTypeClass>(name);
+}
+
 namespace {
 
 // The executable's tables, one entry per Foundation value, read from

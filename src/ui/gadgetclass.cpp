@@ -171,6 +171,7 @@ GadgetClass::GadgetClass(GadgetClass & other)
 }
 
 // gamemd 0x4E1390 GadgetClass::~GadgetClass()
+// gamemd 0x4E1A60 GadgetClass::~GadgetClass() (deleting)
 GadgetClass::~GadgetClass()
 {
 	// The vtable is reset to GadgetClass's first. The focus test is made

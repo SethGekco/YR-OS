@@ -5,7 +5,9 @@
 #include "graphics/surface.h"
 #include "runtime/wstring.h"
 
+#include <cstddef>
 #include <cstring>
+#include <string>
 #include <new>
 
 namespace OwnerDraw {
@@ -432,6 +434,101 @@ OwnerDrawDialogElement::~OwnerDrawDialogElement()
 		::operator delete(node);
 	}
 	delete NewEditText; // 0x7B6760, 0x7C8B3D
+}
+
+namespace {
+
+// wcslen (0x7CA405) and wcscpy (0x7CA489) on the game's 16-bit characters.
+std::size_t ElementTextLength(WideChar const * text)
+{
+	return std::char_traits<WideChar>::length(text);
+}
+
+// A copy of `text` in a block of its own (operator new, length * 2 + 2
+// bytes).
+WideChar * ElementTextCopy(WideChar const * text)
+{
+	std::size_t const length = ElementTextLength(text);
+	WideChar * const copy = static_cast<WideChar *>(::operator new(length * 2 + 2)); // 0x7C8E17
+	std::char_traits<WideChar>::copy(copy, text, length + 1);
+	return copy;
+}
+
+} // namespace
+
+// gamemd 0x623460 OwnerDrawDialogElement::RemoveListNode(ListNode *) (?)
+void OwnerDrawDialogElement::RemoveListNode(ListNode * node)
+{
+	ListNode * previous = nullptr;
+	for (ListNode * at = List; at != nullptr; at = at->Next) { // +0x34
+		if (at == node) {
+			if (previous != nullptr) {
+				previous->Next = at->Next;
+			} else {
+				List = at->Next;
+			}
+			::operator delete(at); // 0x7C8B3D
+			return;
+		}
+		previous = at;
+	}
+}
+
+// gamemd 0x623560 OwnerDrawDialogElement::SetTextBuffer(WideChar const *) (?)
+void OwnerDrawDialogElement::SetTextBuffer(WideChar const * text)
+{
+	if (TextBuffer != nullptr) { // +0x28
+		::operator delete(TextBuffer);
+		TextBuffer = nullptr;
+	}
+	if (text != nullptr && *text != 0) {
+		TextBuffer = ElementTextCopy(text);
+	}
+}
+
+// gamemd 0x6234B0 OwnerDrawDialogElement::CopyList(ListNode const *) (?)
+void OwnerDrawDialogElement::CopyList(ListNode const * from)
+{
+	// RemoveListNode inlined on the head until the list is empty.
+	while (List != nullptr) {
+		RemoveListNode(List);
+	}
+	for (; from != nullptr; from = from->Next) {
+		std::size_t const length = ElementTextLength(from->Text);
+		// One block: the header (0x10 bytes in the executable, its
+		// native size here), then the characters (length * 2 + 0x12
+		// bytes there). The original writes through a failed allocation;
+		// operator new throws here.
+		auto * const block = static_cast<unsigned char *>(::operator new(sizeof(ListNode) + length * 2 + 2)); // 0x7C8E17
+		ListNode * const node = reinterpret_cast<ListNode *>(block);
+		node->Text = reinterpret_cast<WideChar *>(block + sizeof(ListNode));
+		node->Next = List;
+		node->Value = 0;
+		List = node;
+		node->Data = from->Data;   // +0x0C
+		node->Value = from->Value; // +0x04
+		std::char_traits<WideChar>::copy(node->Text, from->Text, length + 1); // 0x7CA489
+	}
+}
+
+// gamemd 0x623610 OwnerDrawDialogElement::operator=(OwnerDrawDialogElement const &) (?)
+OwnerDrawDialogElement & OwnerDrawDialogElement::operator=(OwnerDrawDialogElement const & other)
+{
+	if (this == &other) {
+		return *this;
+	}
+	WideChar * const text = TextBuffer;      // +0x28
+	ListNode * const list = List;            // +0x34
+	WideWstring * const editText = NewEditText; // +0x3C
+	// The element's 0x200 bytes (rep movsd, 0x80 words): the whole object
+	// here, its pointers at their native width.
+	std::memcpy(static_cast<void *>(this), static_cast<void const *>(&other), sizeof(OwnerDrawDialogElement));
+	TextBuffer = text;
+	NewEditText = editText;
+	List = list;
+	SetTextBuffer(other.TextBuffer); // inlined
+	CopyList(other.List);            // inlined
+	return *this;
 }
 
 namespace {

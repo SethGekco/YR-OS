@@ -95,6 +95,30 @@ public:
 	// there).
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
+	// Slot 23 (+0x5C), one logic frame (ObjectClass's part is not run). A
+	// light whose owner is gone or dead is removed (UnInit). Otherwise it
+	// is put (SetLocation) where its behaviour takes it:
+	//   Sweep   the speed (an angle) grows by the acceleration, which
+	//           eases off past half of [AudioVisual] SpotlightAngle and
+	//           turns the swing around (Direction) when it crosses zero,
+	//           and builds up again (to SpotlightSpeed) inside it; the
+	//           place is Origin plus (Destination - Origin) turned by the
+	//           speed about Z (Matrix3D, as floats), truncated;
+	//   Circle  the speed grows by 4 SpotlightSpeed (less 2 pi past it);
+	//           the place is the owner's Location plus (Destination - the
+	//           owner's Location) turned likewise;
+	//   Follow  a quarter of the way from the light to the followed
+	//           object while that is alive and nearer the owner than
+	//           SpotlightMovementRadius; otherwise sweeping begins
+	//           (SetBehaviour) and the light stays where it is (see the
+	//           .cpp);
+	//   None    where it is.
+	// Then a sweeping light of a living, powered building with a tag
+	// raises event 35 (the building, the zero cell) on it when an enemy
+	// infantry or vehicle in the 3x3 cells around the light is nearer than
+	// GetStrayStep x 5.97 (truncated) + 30 + SpotlightRadius leptons.
+	void Update() override;
+
 	// Starts a behaviour: the speed is zeroed; Follow picks the nearest
 	// enemy infantry or vehicle in the 3x3 cells around the light (the
 	// owner's house decides who is an enemy) as the object to follow.

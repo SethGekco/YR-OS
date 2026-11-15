@@ -751,11 +751,17 @@ struct OwnerDrawLayoutSize
 // (their names give the offset).
 struct OwnerDrawDialogElement
 {
-	// A node of the type-specific list at +0x34 (its next pointer first;
-	// the rest is the control type's).
+	// A node of the type-specific list at +0x34: its next pointer, two
+	// ints the control type keeps and its text, held in the node itself
+	// right after the header (one block: the header, 0x10 bytes in the
+	// executable, then the characters and their terminator; operator
+	// new). Fields named by behavior (?).
 	struct ListNode
 	{
-		ListNode * Next; // +0x00
+		ListNode * Next;  // +0x00
+		int Value;        // +0x04 (?)
+		WideChar * Text;  // +0x08 the node's own characters (+0x10)
+		int Data;         // +0x0C (?)
 	};
 
 	// All zero, then a control type of 0xB, the bit font
@@ -768,7 +774,27 @@ struct OwnerDrawDialogElement
 	~OwnerDrawDialogElement();
 
 	OwnerDrawDialogElement(OwnerDrawDialogElement const &) = delete;
-	OwnerDrawDialogElement & operator=(OwnerDrawDialogElement const &) = delete;
+
+	// (?) The other element's 0x200 bytes copied over this one but for
+	// its own text buffer, list and edit text, then its text buffer set
+	// to a copy of the other's text (SetTextBuffer) and its list made a
+	// copy of the other's (CopyList). Nothing for itself. Quirk kept: the
+	// edit text is not copied. Inlined into the dictionary's Insert.
+	OwnerDrawDialogElement & operator=(OwnerDrawDialogElement const & other);
+
+	// (?) `node` unlinked from the list (+0x34) and freed when it is in it;
+	// nothing otherwise. Named by behavior.
+	void RemoveListNode(ListNode * node);
+
+	// (?) The text buffer (+0x28) freed and nulled, then a copy of `text`
+	// made when it is not null or empty. Named by behavior.
+	void SetTextBuffer(WideChar const * text);
+
+	// (?) Every node of the list freed (each looked up from the head and
+	// unlinked), then a copy of each node of `from`'s chain put at the
+	// head of the list (so the copy runs in the reverse order): its two
+	// ints and its text. Named by behavior.
+	void CopyList(ListNode const * from);
 
 	// YRpp TooltipVariant (+0xC0): which of its tooltips a control with
 	// several gives. Kept in the bytes of Unknown_094 (it lies inside
@@ -1027,6 +1053,14 @@ char const * GetTooltipStringLabel(void * dialog, void * control);
 // (InvalidateRect with erase); nothing otherwise. A __fastcall (`window`
 // in ECX, `picture` in EDX). Named by behavior.
 void SetStaticPCX(void * window, Surface * picture);
+
+// (?) Sends the control `window` the owner-draw message 0x4E6 (WM_USER +
+// 0xE6) with `flag` (0 or 1) as lParam and wParam 0; the window
+// procedure that handles it is not converted. The diplomacy dialog's row
+// (RadarClass::Refresh_Diplomacy_Row) sends it to a house's alliance check
+// box with whether that house is allied with the player. A __fastcall
+// (`window` in ECX, `flag` in DL). Named by behavior.
+void SendFlag4E6(void * window, bool flag);
 
 // ---- The dialogs' layout flags (wave 14a, dialog pass;
 // src/ui/ownerdrawlayout.cpp). Each is a __fastcall with the dialog's

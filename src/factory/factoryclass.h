@@ -50,6 +50,10 @@ public:
 	// Whether the progress changed since the last ask; clears the flag.
 	bool HasProgressChanged();
 
+	// (?) Whether the line is on hold (OnHold, +0x5C). Named by behavior;
+	// StripClass::AI asks it of a cameo's factory.
+	bool IsOnHold() const;
+
 	// Halts production (the stage's rate is set to 0 and its timer
 	// restarted); `manual` records who asked. False when already halted.
 	bool Suspend(bool manual);

@@ -214,6 +214,20 @@ public:
 	// executable (the file in ECX, the struct in EDX).
 	static void Read_Difficulty(CCINIClass * ini, DifficultyStruct * difficulty, char const * section);
 
+	// The whole rules file (rules/rulesreadfile.cpp): colours and
+	// [ColorAdd], the countries, the sides, the overlay, super weapon,
+	// warhead, smudge and terrain type lists, the building, vehicle,
+	// aircraft and infantry types, animations, voxel animations, particles
+	// and particle systems, [JumpjetControls],
+	// [MultiplayerDialogSettings], [AI], [Powerups],
+	// [LandCharacteristics], [IQ], [General], every type's own section
+	// (LoadTypesFromINI), the three difficulties, the crate rules,
+	// [CombatDamage], [Radiation], [ElevationModel], [WallModel],
+	// [AudioVisual], [SpecialWeapons], the tiberiums, then the advanced
+	// command bar (the multiplayer one in a LAN or Internet game, not in a
+	// campaign or a skirmish), whose answer is the answer.
+	bool Read_File(CCINIClass * ini);
+
 	// (?) The rules into a saved game (thiscall, the stream the one
 	// argument): the object's image (ImageSize bytes, Pack_Image), the 106
 	// type lists (each its count and 4 bytes per entry, a type as its id;

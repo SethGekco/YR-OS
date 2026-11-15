@@ -256,6 +256,7 @@ public:
 	bool IsInPlayerControl = false;      // +0x1ED  controlled by the player at this computer
 	bool Production = false;             // +0x1EE  YRpp: AI production has begun
 	bool AutocreateAllowed = false;      // +0x1EF
+	bool NodeLogic_1F0 = false;          // +0x1F0  YRpp's name: the building pick (0x4FE3E0) keeps a Naval node while it is set
 	bool ShipYardConst_1F1 = false;      // +0x1F1  YRpp's name; UnitClass's deploy code (GotoClearSpot) reads and clears it
 	bool AITriggersActive = false;       // +0x1F2
 	bool AutoBaseBuilding = false;       // +0x1F3  YRpp's name: the AI builds its base by itself
@@ -276,6 +277,7 @@ public:
 	bool HasBeenThieved = false;         // +0x244  a thief entered something of this house
 	bool Repairing = false;              // +0x245  YRpp's name; Update clears it once RepairTimer has run out
 	bool IsBuiltSomething = false;       // +0x246  YRpp's name: RegisterJustBuilt sets it
+	bool IsGiverUpper = false;           // +0x248  YRpp's name: the house's player left the game (an Exit event, EventClass::Execute_DoList 0x64C380, sets it)
 	bool AllToHunt = false;              // +0x249  YRpp's name: All_To_Hunt was run for this house
 	bool IsParanoid = false;             // +0x24A  YRpp's name: AllyAIHouses sets it for every computer house
 	bool IsToLook = false;               // +0x24B  YRpp's name; the player's house: Update clears it and has the map's sight worked out again
@@ -409,6 +411,9 @@ public:
 	DynamicVectorClass<AngerStruct> AngerNodes;  // +0x5604
 	DynamicVectorClass<ScoutStruct> ScoutNodes;  // +0x561C
 	CDTimerClass AITimer;                // +0x5634  YRpp's name: a computer house's next think (0x4FD500)
+	// YRpp's name: AI_Think picks an enemy (the nearest by its measure)
+	// only once it has run out; the scenario start (0x686890) starts it.
+	CDTimerClass Unknown_Timer_5640;     // +0x5640
 	int ProducingBuildingTypeIndex = -1; // +0x564C
 	int ProducingUnitTypeIndex = -1;     // +0x5650
 	int ProducingInfantryTypeIndex = -1; // +0x5654
@@ -463,6 +468,10 @@ public:
 	// %d"); -1 and -2 are no team. YRpp calls it StartingAllies. The
 	// constructor leaves it unwritten.
 	int Team = 0;                        // +0x1605C
+	// (?) The defence grid PlanBaseDefense (0x506EF0) works on, for
+	// ScoreByDefense: set while it plans, null otherwise (YRpp:
+	// unknown_16060). Named by behavior.
+	int * PlanningGrid = nullptr;        // +0x16060
 	// YRpp's name (it holds the connection points the
 	// IConnectionPointContainer interface at +0x2C hands out, so that
 	// interface's code reads it at +0x1603C / +0x16048: Items and Count).
@@ -483,6 +492,10 @@ public:
 	int TotalOwnedInfantryCost = 0;      // +0x160A8
 	int TotalOwnedVehicleCost = 0;       // +0x160AC
 	int TotalOwnedAircraftCost = 0;      // +0x160B0
+	// YRpp's name: the power the AI keeps spare (the building pick,
+	// 0x4FE3E0, and 0x50A5C0 take it off PowerOutput). Nothing in the
+	// executable writes it; the constructor leaves it unwritten.
+	int PowerSurplus = 0;                // +0x160B4
 
 	// The house of the player at this computer.
 	static HouseClass * CurrentPlayer; // 0xA83D4C
@@ -1431,18 +1444,115 @@ public:
 	// frames until the next pick). See houseunitchoice.cpp. YRpp's name.
 	int AI_VehicleConstructionUpdate();
 
-	// Not converted: pending seams (runtime/pending.h) whose test handlers
-	// take the house and answer an int (AcceptDefeat: nothing). Update
-	// calls them. The building pick (YRpp's name), the infantry and
-	// aircraft picks (they answer 15 while ProducingInfantryTypeIndex /
-	// ProducingAircraftTypeIndex is set; named by behavior), the computer
-	// player's think, whose answer AITimer waits (named by behavior), and
-	// the house giving up (YRpp's name).
-	int AI_BaseConstructionUpdate();
+	// The same teams' pick for infantry (ProducingInfantryTypeIndex) and
+	// aircraft (ProducingAircraftTypeIndex), without the harvester step;
+	// 15 always. See houseunitchoice.cpp. Named by behavior.
 	int AI_InfantryConstructionUpdate();
 	int AI_AircraftConstructionUpdate();
-	int AI_Think();
+
+	// The building pick (YRpp's name; Update calls it): 15 at once while a
+	// building is chosen (ProducingBuildingTypeIndex) or the house has no
+	// construction yard; otherwise the next node of the base plan to build
+	// (Base.NextBuildable) is looked at. A Naval node goes from the plan
+	// unless NodeLogic_1F0 (the next one is taken); a -3 node goes and the
+	// wall ring is planned (PlanBaseWalls), 1. A -1 node, or a WallTower
+	// node without a cell, is planned: by the rules' AIPickWallDefensePercent
+	// for the AI's difficulty (a draw 0..99 below it) walls go around the
+	// last walled building (PlanWallAroundBuilding) and the node leaves the
+	// plan; else a defence is planned at it (PlanBaseDefense, on Cells_38
+	// when that has cells); when nothing could be planned the node (and,
+	// for a WallTower node, the one then in its place) leaves the plan; 1
+	// either way, except after a successful defence plan, which goes on as
+	// below. A -2 node answers 15. A node whose type's drain would leave
+	// the house short of power (PowerDrain + Drain above PowerOutput less
+	// PowerSurplus), unless the type is a BuildConst or drains nothing, the
+	// power blackout is running or the house is being drained, gets the
+	// side's power plant (GDIPowerPlant for side 0, ThirdPowerPlant for 2,
+	// else NodAdvancedPower when its prerequisites are met, else
+	// NodRegularPower) put in before it, 1. Otherwise an upgrade node (its
+	// type's PowersUpToLevel -1, a PowersUpBuilding and a cell) loses its
+	// cell when no building of the upgraded type stands there or that
+	// building can take no more; the node's type becomes the building
+	// chosen, 15. See housebaseplan.cpp for the quirks.
+	int AI_BaseConstructionUpdate();
+
+	// The house gives up (YRpp's name; Update calls it when nothing is
+	// left in a multiplayer game): Defeated is set; a computer house of
+	// the rules' top IQ makes the computer houses paranoid (AllyAIHouses,
+	// with Paranoid rules in a multiplayer game); in capture the flag the
+	// flag comes off its holder or its home cell; with the scenario's
+	// 0x800 flag in a multiplayer game its living vehicles go (UnInit).
+	// The player at this computer becomes an observer: beacons deleted,
+	// the thumb bar closed (DefeatClosedThumb), the map cleared of shroud,
+	// the radar on, the chat sent to all, the diplomacy dialog refreshed
+	// when on top, and unless that player is the Observer
+	// "TXT_PLAYER_DEFEATED" in the message list and "EVA_YouHaveLost".
+	// Another taking-part house has MapIsClear set and, unless it is the
+	// Observer, the same message and "EVA_PlayerDefeated". Then the living
+	// taking-part houses are counted (alive, humans); while two of them
+	// are not allied both ways and more than one is alive with a human
+	// among them the game goes on. Otherwise (the game seen as complete
+	// when all are allied: SawCompletion, and one counted alive) the thumb
+	// bar reopens when this call (or an earlier one) closed it, and the
+	// player at this computer wins when not defeated, else wins when one
+	// is alive in a cooperative mode (slots 1 and 2) with a human house
+	// left, else loses. See houseendgame.cpp.
 	void AcceptDefeat();
+
+	// (?) Whether AcceptDefeat closed the thumb bar for the defeated
+	// player at this computer; it reopens it when the game ends. Set or
+	// cleared only on that player's defeat, kept between calls. Named by
+	// behavior.
+	static bool DefeatClosedThumb; // 0x824410
+
+	// (?) The computer player's think, every AITimer (Update starts the
+	// timer with the answer: 106 .. 112 frames, a random 1 .. 7 of the
+	// scenario's generator plus 105). See houseaithink.cpp: an enemy picked
+	// in a multiplayer game, a defeated enemy forgotten, superweapons
+	// fired (AI_TryFireSW), the AI mode kept (AIMode: 0 / 1 by money under
+	// 25 credits, 3 for 900 frames after an attack, 4 selling everything),
+	// and in a multiplayer game a fire sale when no factory stands and
+	// money raised (AI_RaiseMoney) when CheckRaiseMoney asks. Named by
+	// behavior.
+	int AI_Think();
+
+	// (?) Whether the house has an economy or can buy one back: true with
+	// a refinery and a gatherer; otherwise by what it has (gatherers, war
+	// factories, construction yards or an MCV of its BaseUnit on the map)
+	// and what Available_Money covers: the country's harvester, the first
+	// buildable war factory and refinery (see the definition for the
+	// cases and the null types the executable calls through). Named by
+	// behavior.
+	bool IsEconomyViable();
+
+	// (?) Whether the computer player must raise money for its economy:
+	// 0 for a house a human controls or whose economy stands
+	// (IsEconomyViable); with a refinery, 0 while one of the first two
+	// BuildRefinery types is being built up (see the definition for the
+	// quirk), else 1 unless the money covers the country's harvester (its
+	// cost, or what its factory still needs while it is being made); with
+	// none, the same for the first buildable refinery (or war factory).
+	// Named by behavior.
+	int CheckRaiseMoney();
+
+	// (?) Raises money for the house's economy: the goal is the country's
+	// harvester, the first buildable refinery or war factory (see the
+	// definition); the base is sold from its last node (upgrades first)
+	// until the balance and the refunds pass the goal's cost. Then every
+	// factory of the house is deleted, nothing is in production, and the
+	// harvester is produced (AIState_1E4 2) or the building goes into the
+	// plan at the next node to build (AIState_1E4 1, the building pick
+	// runs). Stopping at the first node, or running out of nodes, sends
+	// the house hunting (All_To_Hunt). Always false; `urgency` is not
+	// read. Named by behavior.
+	bool AI_RaiseMoney(int urgency);
+
+	// Not a game function: DynamicVectorClass<BaseNodeClass>'s insert as
+	// the executable inlines it (0x50EB70's body): `node` goes in after
+	// index `after` (moving the rest up), the list grown by its increment
+	// when full (only storage of its own or none); nothing when it cannot
+	// grow. An index past the count writes there and counts one more.
+	static void InsertBaseNode(DynamicVectorClass<BaseNodeClass> & nodes, BaseNodeClass const & node, int after);
 
 	// (?) A superweapon was fired at `cell`: a computer house (no human,
 	// its country not MultiplayPassive) defends against a type that is
@@ -1475,9 +1585,11 @@ public:
 	static void GetPlayerAtName(int houseNumber, char * buffer, int size);
 
 	// (YRpp Unsorted::MuteSWLaunches; MERGE: game/globals.h.) Non-zero
-	// keeps MakeAlly from speaking when an alliance becomes mutual; no
-	// converted code sets it.
-	static int MuteSWLaunches; // 0xA8B538
+	// keeps MakeAlly from speaking when an alliance becomes mutual. The
+	// int at 0xA8B538 is SessionClass's MultiplayerObserver (+0x300), which
+	// AcceptDefeat sets for the defeated player at this computer: bound to
+	// it (wave 18b), so the two names are one int as in the executable.
+	static int & MuteSWLaunches; // 0xA8B538
 
 	// Ends the alliance with `other` on both sides. Nothing in a
 	// multiplayer game when either country is MultiplayPassive. Sight is
@@ -1576,6 +1688,107 @@ public:
 	// the side's base defence gaps (-1) at random places from the fourth
 	// entry. Each node has no cell. Named by behavior.
 	void GenerateBaseNodes();
+
+	// (?) Moves every node of the base plan by `delta` (BaseNodeClass::
+	// ShiftBy), the last node first. Named by behavior (the map's resize,
+	// 0x565C10, moves each house's base with the map).
+	void ShiftBaseNodes(CellStruct delta);
+
+	// The scorers FindBuildLocation ranks candidate cells with: the cell,
+	// its place in the list and the direction asked for; the lowest score
+	// wins. The executable passes their address (they take the house in
+	// ECX and the cell in EDX).
+	using BaseCellScorer = int (HouseClass::*)(CellStruct const & cell, int index, int direction) const;
+
+	// (?) A scorer: `index` plus 1000 for each cell the larger of the two
+	// distances from Base.Center along X and Y; `direction` is not read.
+	// Named by behavior (the building AI, 0x443C60, passes it).
+	int ScoreByDistance(CellStruct const & cell, int index, int direction) const;
+
+	// (?) A scorer for PlanBaseDefense: `index` plus 1000 times (the
+	// defence grid's value at the cell (PlanningGrid over the base area)
+	// times 128, plus, unless `direction` is -1, how far the cell's
+	// direction from Base.Center (a 256 step turn) is from `direction`
+	// eighths: 0 .. 128 (255 less the gap past half a turn, a quirk
+	// kept)). Named by behavior.
+	int ScoreByDefense(CellStruct const & cell, int index, int direction) const;
+
+	// (?) Where the AI puts a building of `type`, into `result` (the zero
+	// cell for none). A Naval type: the free place for the first buildable
+	// Shipyard's foundation plus two each way nearest BaseCenter (else
+	// BaseSpawnCell), refused beyond AINavalYardAdjacency cells from the
+	// first construction yard. Otherwise BaseCenter (else BaseSpawnCell)
+	// while Base.Center is zero; else the cells of Base.Cells_24 are
+	// ranked by `scorer` (a CloakGenerator by the distance from the base
+	// centre instead) and, in that order, each with neighbours of the
+	// house's base spacing is tried: the foundation is put on the side away
+	// from them (AIBaseSpacing, one more for ProtectWithWall or
+	// WantsExtraSpace) and three places along that side are tried, then
+	// three a step closer with the spacing taken off; the first that is
+	// free (MapClass::IsAreaFree with the spacing around), placeable
+	// (slot 42), within two levels of the centre's cell and near the base
+	// spacer (IsNearBaseSpacer) is the answer. Named after TS's
+	// HouseClass::Find_Build_Location.
+	CellStruct * FindBuildLocation(CellStruct * result, BuildingTypeClass * type, BaseCellScorer scorer,
+		int direction);
+
+	// (?) Adds `value` (at least 1) to the cells of `grid` (the base
+	// area's cells, row by row: base.BaseAreaX .. Width, BaseAreaY ..
+	// Height) within six cells of `object` (its Location's cell, the
+	// distance by Math::sqrt): value / (1 + (distance - 1) / 10), the
+	// distance taken as 1 below 1, added to the cell's value in double and
+	// truncated. Named by behavior; a free function in the executable.
+	static void AddDefenseValue(ObjectClass const * object, int value, int * grid, BaseClass const & base);
+
+	// (?) Plans a base defence for node `nodeIndex`: the house's buildings
+	// sum their anti-air, anti-armor and anti-infantry values by the
+	// quarter (north, east, south, west) of the base they stand in, each
+	// into its grid (AddDefenseValue); the quarter with the least (among
+	// those holding cells of `cells`, when given) is the weak side. The
+	// kind most wanted is the one whose share there falls furthest short
+	// of the enemy prediction (UpdateEnemyPrediction); its list (the
+	// side's base defences the house may build, AntiAirDefenses ..; the
+	// first non-empty of armor, infantry, air when empty) gives the type,
+	// by weight at random when there are several. For a node of a type
+	// (a WallTower) that type is placed and the pick goes in the next node
+	// when that is -1 (and with `cells` a wall node planned at the cell
+	// leaves the plan); a -1 node becomes the pick. The cell: the best
+	// FindBuildLocation by ScoreByDefense toward the weak side, or with
+	// `cells` the least defended cell of that quarter, which leaves the
+	// list. False when no type or no cell was found. PlanningGrid is the
+	// chosen grid meanwhile. Named by behavior.
+	bool PlanBaseDefense(int nodeIndex, DynamicVectorClass<CellStruct> * cells);
+
+	// (?) The side's base defences (AlliedBaseDefenses, SovietBaseDefenses
+	// or ThirdBaseDefenses by the country's SideIndex), last first, that
+	// the parent country may own, within the house's TechLevel, with an
+	// anti-air (anti-armor, anti-infantry) value above 0 and whose
+	// prerequisites are among `owned`. Named by behavior.
+	DynamicVectorClass<BuildingTypeClass *> AntiAirDefenses(DynamicVectorClass<BuildingTypeClass *> const & owned) const;
+	DynamicVectorClass<BuildingTypeClass *> AntiArmorDefenses(DynamicVectorClass<BuildingTypeClass *> const & owned) const;
+	DynamicVectorClass<BuildingTypeClass *> AntiInfantryDefenses(DynamicVectorClass<BuildingTypeClass *> const & owned) const;
+
+	// (?) Plans the wall ring round the base: the base area grown by a cell
+	// each way; along each side (top, bottom, left, right, without the
+	// corners twice) runs of good cells (within two levels of the base
+	// centre, the cell and the one outside not water, rock or ice, no
+	// overlay, building or terrain object on either, flat, in the usable
+	// area) become wall nodes (the first buildable ConcreteWalls), a run of
+	// five or more with a gate (EWGates along rows, NSGates along columns,
+	// three cells) at its middle. A run ends at a bad cell; one that ends
+	// at a cell that is only covered (an overlay or a slope) is walled
+	// whatever its length, without a gate, and so is the run after such
+	// cells. The walls, then the gates, go at the end of the plan; the
+	// base area becomes the grown one. Named by behavior.
+	void PlanBaseWalls();
+
+	// (?) Walls round the last building of the plan before node `index`
+	// that is built, ProtectWithWall and not already followed by a wall
+	// node: wall nodes (the first ConcreteWalls of the house's side or of
+	// any side) on the ring of cells round its foundation, each put in
+	// right after the building's node. False when there is no such
+	// building. Named by behavior.
+	bool PlanWallAroundBuilding(int index);
 
 	// (?) The map action that hands a house its base back: the last
 	// building of a BuildConst type that is on the map becomes the base:
@@ -1720,6 +1933,17 @@ public:
 	// (UnitClass::FlagAttach with this house's country index) and the unit
 	// becomes the holder; true.
 	bool PickedUpFlag(UnitClass * unit, bool clearHome);
+
+	// The flag is dropped at `where` (capture the flag): nothing (false)
+	// off the map. Otherwise the flag is first taken from its holder
+	// (UpdateFlagCoords with `clearHome`, its answer dropped) and planted
+	// on `where`'s cell (CellClass::PlaceFlag with the country's index);
+	// failing that, on the cell NearByLocation finds around `where` (speed
+	// 1, no zone, 1 x 1, bridges allowed, nearest the zero cell, so picked
+	// by the frame number), false when none is found or it fails there
+	// too. Planted, the cell becomes the flag's holder (OurFlagCarrier);
+	// true.
+	bool DroppedFlag(CellStruct const & where, bool clearHome);
 
 	// The whole map covered again for this house (MapClass::Reshroud),
 	// unless a spy satellite keeps it open (SpySatActive).

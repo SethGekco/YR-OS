@@ -207,10 +207,47 @@ char const * VersionClass::Version_Name()
 	return VersionName;
 }
 
-#include "runtime/pending.h"
+#include "platform/versionresource.h"
 
-// pending 0x74FDC0 Product_Version_Text() (?)
+#include <cstring>
+
+namespace {
+
+// 0x846158: the answer, "zzz" until a version resource gives one.
+char ProductVersionText[0x200] = "zzz";
+// 0x846358: the resource is still to be read (1 in the image).
+bool ProductVersionUnread = true;
+
+} // namespace
+
+// gamemd 0x74FDC0 Product_Version_Text() (?)
 char const * Product_Version_Text()
 {
-	return Pending::Call<char const *>(0x74FDC0);
+	if (!ProductVersionUnread) {
+		return ProductVersionText;
+	}
+	ProductVersionUnread = false;
+	// GetModuleFileNameA (0x104 bytes), GetFileVersionInfoSizeA (a size
+	// above 0), operator new, GetFileVersionInfoA: the shim's Found.
+	Platform::VersionResource resource;
+	Platform::Get_Version_Resource(&resource);
+	if (!resource.Found || !resource.HasTranslation) { // "\VarFileInfo\Translation" (0x84639C), a length of 0
+		return ProductVersionText;
+	}
+	// sprintf (0x7C8EF4) with 0x846374: the language and code page in
+	// decimal (%04d), where the resource's sub-blocks name them in hex: a
+	// usual resource ("040904b0") is not found and the text stays "zzz"
+	// (kept).
+	char subBlock[128];
+	std::snprintf(subBlock, sizeof subBlock, "\\StringFileInfo\\%04d%04d\\ProductVersion",
+		static_cast<int>(resource.Language), static_cast<int>(resource.CodePage));
+	char const * const value = resource.Find(subBlock); // VerQueryValueA, a length of 0 for none
+	if (value != nullptr) {
+		// strcpy in line without a bound (0x200 bytes are there): cut to
+		// the buffer here.
+		std::strncpy(ProductVersionText, value, sizeof ProductVersionText - 1);
+		ProductVersionText[sizeof ProductVersionText - 1] = '\0';
+	}
+	// The data freed (0x7C8B3D).
+	return ProductVersionText;
 }

@@ -74,49 +74,22 @@ void CheckIs(char const * what, long long got, long long expected)
 	}
 }
 
-// The cell's smudge fields, when the cell header has them.
-template<class Cell>
-bool HasSmudgeFields(Cell const * cell)
+// The cell's smudge fields (CellClass::SmudgeTypeIndex +0x48 and
+// SmudgeData +0x11F; read directly since wave 18b).
+int SmudgeIndexOf(CellClass const * cell)
 {
-	if constexpr (requires { cell->SmudgeTypeIndex; cell->SmudgeData; }) {
-		return true;
-	} else {
-		(void)cell;
-		return false;
-	}
+	return cell->SmudgeTypeIndex;
 }
 
-template<class Cell>
-int SmudgeIndexOf(Cell const * cell)
+int SmudgeDataOf(CellClass const * cell)
 {
-	if constexpr (requires { cell->SmudgeTypeIndex; }) {
-		return cell->SmudgeTypeIndex;
-	} else {
-		(void)cell;
-		return -1;
-	}
+	return cell->SmudgeData;
 }
 
-template<class Cell>
-int SmudgeDataOf(Cell const * cell)
+void ClearSmudge(CellClass * cell)
 {
-	if constexpr (requires { cell->SmudgeData; }) {
-		return cell->SmudgeData;
-	} else {
-		(void)cell;
-		return 0;
-	}
-}
-
-template<class Cell>
-void ClearSmudge(Cell * cell)
-{
-	if constexpr (requires { cell->SmudgeTypeIndex; cell->SmudgeData; }) {
-		cell->SmudgeTypeIndex = -1;
-		cell->SmudgeData = 0;
-	} else {
-		(void)cell;
-	}
+	cell->SmudgeTypeIndex = -1;
+	cell->SmudgeData = 0;
 }
 
 // The scenario, the rules, a view, two tile types (0 can take smudges, 1
@@ -406,8 +379,8 @@ void TestPlacing()
 	MapClass::Instance.MapRect = RectangleStruct{0, 0, 10, 4}; // now x + y may be 18 at most
 	Check("can place: cells past the edge are not tested", huge.CanPlaceHere(&at, false));
 	MapClass::Instance.MapRect = RectangleStruct{0, 0, 10, 20};
-	// An existing smudge refuses (when the cell carries the field).
-	if (HasSmudgeFields(&origin)) {
+	// An existing smudge refuses.
+	{
 		wide.ArrayIndex = 5;
 		CellStruct const second{8, 8};
 		wide.PlaceAt(&second);
@@ -421,8 +394,6 @@ void TestPlacing()
 				ClearSmudge(&world.At(x, y));
 			}
 		}
-	} else {
-		std::printf("note: CellClass::SmudgeTypeIndex / SmudgeData are not declared; the cell checks are off\n");
 	}
 	// PlaceAt marks every cell for redraw.
 	{
@@ -507,23 +478,19 @@ void TestObject()
 		Check("placed: the object is finished", !smudge->IsAlive && !smudge->IsOnMap && smudge->InLimbo);
 		Check("placed: queued for destruction", DestroyedObjects.Count == savedDestroyed + 1
 			&& DestroyedObjects.Items[savedDestroyed] == smudge);
-		if (HasSmudgeFields(&world.At(8, 6))) {
-			Check("placed: both cells hold the type", SmudgeIndexOf(&world.At(8, 6)) == 9 && SmudgeIndexOf(&world.At(9, 6)) == 9
-				&& SmudgeDataOf(&world.At(8, 6)) == 0 && SmudgeDataOf(&world.At(9, 6)) == 1
-				&& SmudgeIndexOf(&world.At(10, 6)) == -1);
-		}
+		Check("placed: both cells hold the type", SmudgeIndexOf(&world.At(8, 6)) == 9 && SmudgeIndexOf(&world.At(9, 6)) == 9
+			&& SmudgeDataOf(&world.At(8, 6)) == 0 && SmudgeDataOf(&world.At(9, 6)) == 1
+			&& SmudgeIndexOf(&world.At(10, 6)) == -1);
 		Sweep(savedDestroyed);
 		Check("placed: the swept object left the list", SmudgeClass::Array.Count == before);
 
-		// A second smudge on the same cells finds them taken (when the
-		// cell carries the field): the object goes all the same.
+		// A second smudge on the same cells finds them taken: the object
+		// goes all the same.
 		Redrawn();
 		SmudgeClass * const again = new SmudgeClass(&type, where, -1);
 		Check("placed twice: the object is finished", !again->IsAlive && DestroyedObjects.Count == savedDestroyed + 1);
 		int const twice = Redrawn();
-		if (HasSmudgeFields(&world.At(8, 6))) {
-			CheckIs("placed twice: no cell is redrawn", twice, 0);
-		}
+		CheckIs("placed twice: no cell is redrawn", twice, 0);
 		Sweep(savedDestroyed);
 		// During scenario set-up the cells are not asked.
 		Unsorted::ScenarioInit = 1;
@@ -575,10 +542,8 @@ void TestObject()
 		Redrawn();
 		Check("mark: ChangeRedraw places", marked->Mark(MarkType::ChangeRedraw) && !marked->IsOnMap && !marked->IsAlive);
 		CheckIs("mark: two cells redrawn", Redrawn(), 2);
-		if (HasSmudgeFields(&world.At(10, 8))) {
-			Check("mark: the cells from the object's cell on", SmudgeIndexOf(&world.At(10, 8)) == 9
-				&& SmudgeIndexOf(&world.At(11, 8)) == 9);
-		}
+		Check("mark: the cells from the object's cell on", SmudgeIndexOf(&world.At(10, 8)) == 9
+			&& SmudgeIndexOf(&world.At(11, 8)) == 9);
 		ClearSmudge(&world.At(10, 8));
 		ClearSmudge(&world.At(11, 8));
 		Sweep(savedDestroyed);

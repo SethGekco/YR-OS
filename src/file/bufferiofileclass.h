@@ -14,6 +14,10 @@ public:
 	// A closed, nameless file opened for reading, with no buffer.
 	BufferIOFileClass();
 
+	// The same, named `fileName` (this class's SetFileName in line: with no
+	// buffer in use it is RawFileClass's).
+	explicit BufferIOFileClass(char const * fileName);
+
 	// Frees a buffer the class allocated and forgets the buffer state;
 	// RawFileClass closes the file.
 	~BufferIOFileClass() override;

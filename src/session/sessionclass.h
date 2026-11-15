@@ -14,6 +14,7 @@ struct NodeNameType;
 class HouseClass;
 class MPGameModeClass;
 class MultiMission;
+class PhoneEntryClass;
 
 // The kinds of game (YRpp GameMode); SessionClass::GameMode holds one.
 enum class GameMode : int
@@ -170,6 +171,24 @@ struct PhoneEntryType
 class SessionClass
 {
 public:
+	SessionClass() = default;
+
+	// The session's teardown: every string in unknown_vector_2914 is
+	// freed (operator delete) and taken out from the front, then every
+	// text in WaitTexts (the runtime's free, as LoadWaitTexts took them
+	// with _wcsdup); then the members' destructors (inlined in the
+	// executable, last member first): the vectors at +0x292C, +0x2914,
+	// +0x28FC, +0x283C, +0x2824 and +0x280C, RecordFile (CCFileClass,
+	// +0x2354), the message list (+0xA28, MessageListClass::~
+	// MessageListClass 0x5D3A40), the vector at +0x8F0 and MultiMission
+	// (+0x690). Here the vector at +0x283C is NodeNameType::Array and the
+	// message list MessageListClass::Instance, statics of their own that
+	// the language destroys by themselves (MERGE: these objects).
+	~SessionClass();
+
+	SessionClass(SessionClass const &) = delete;
+	SessionClass & operator=(SessionClass const &) = delete;
+
 	// Non-zero while an in-game frame is running (set by the resume routine
 	// at 0x69BAB0, cleared by Pause, 0x69BB40); the owner-draw
 	// painter uses it to pick the dialog backdrop.
@@ -301,7 +320,21 @@ public:
 	// debug text calls it Session.ScenarioMaxPlayers (in YRpp's
 	// unknown_8AA). Named after that text (wave 18a).
 	int ScenarioMaxPlayers = 0;   // +0x8D4   0xA8BB0C
-	DynamicVectorClass<WideChar *> WaitTexts; // +0x292C (?) malloc'd; the destructor (0x697840, not converted) frees them with free
+	DynamicVectorClass<WideChar *> WaitTexts; // +0x292C (?) malloc'd; the destructor frees them with free
+	// YRpp's names: two lists of lobby nodes (vtable 0x7EE370,
+	// DynamicVectorClass<NodeNameType *>; the third, YRpp's StartSpots at
+	// +0x283C, is NodeNameType::Array here). Nothing converted fills them
+	// yet.
+	DynamicVectorClass<NodeNameType *> unknown_vector_280C; // +0x280C  0xA8DA44
+	DynamicVectorClass<NodeNameType *> unknown_vector_2824; // +0x2824  0xA8DA5C
+	// Three more lists the constructor makes and the destructor frees, in
+	// YRpp's unknown runs (named after their offsets, YRpp's style): the
+	// global packets (vtable 0x7F11D4), the phone entries (0x7F11B4) and
+	// strings whose entries the destructor deletes (0x7E5BC4,
+	// DynamicVectorClass<char *>). Nothing converted fills them yet.
+	DynamicVectorClass<GlobalPacketType *> unknown_vector_8F0; // +0x8F0   0xA8BB28
+	DynamicVectorClass<PhoneEntryClass *> unknown_vector_28FC; // +0x28FC  0xA8DB34
+	DynamicVectorClass<char *> unknown_vector_2914;            // +0x2914  0xA8DB4C
 	WideChar MasterPlayerName[21]; // +0x3020  the host's name
 	bool InGameFrameActive;       // +0x30D8
 	int MasterPlayerID;           // +0x3074  the host's house index, -1 when none

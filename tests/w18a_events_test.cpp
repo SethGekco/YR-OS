@@ -11,7 +11,8 @@
 // (0x64C380), the network's events (0x6475F0) and the player's CRC
 // printer (0x64DEA0) are seams with handlers that log; the all-players
 // printer (0x6516F0, converted: w18a_printcrcs_test.cpp) writes its file,
-// its product version seam (0x74FDC0) logging. The printers' path ends
+// its product version (0x74FDC0, converted in wave 18b) logging from the
+// version resource it reads. The printers' path ends
 // the program, so it runs in a child process (fork) that reports through a
 // pipe. The frame's CRC with every list empty is the
 // scenario randomizer's first draw (a captured twin). Expected values by
@@ -32,6 +33,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "planning/planningtokenclass.h"
+#include "platform/versionresource.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -594,11 +596,18 @@ int PrintChild(int frame, int printFrame, bool syncDebug, std::string & said)
 		static int out;
 		out = pipeEnds[1];
 		// The all-players printer's product version (it writes
-		// SYNC5_<slot>.TXT, read back by the parent).
-		Pending::Handler version{0x74FDC0, []() -> char const * {
+		// SYNC5_<slot>.TXT, read back by the parent): Product_Version_Text
+		// is converted (wave 18b), so the version resource it reads once
+		// per process (the child's first) logs instead.
+		Platform::GetVersionResourceHandler = [](Platform::VersionResource * resource) {
 			(void)!write(out, "all", 3);
-			return "1.0";
-		}};
+			*resource = Platform::VersionResource();
+			resource->Found = true;
+			resource->HasTranslation = true;
+			resource->Language = 0x0409;
+			resource->CodePage = 0x04B0;
+			resource->Strings.push_back({"\\StringFileInfo\\10331200\\ProductVersion", "1.0"});
+		};
 		Pending::Handler current{0x64DEA0, [](EventClass * event) {
 			std::string const text = std::string("current") + (event == nullptr ? " null" : " event");
 			(void)!write(out, text.data(), text.size());

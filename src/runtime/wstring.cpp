@@ -722,6 +722,7 @@ WideWstring::WideWstring(WideWstring const & other)
 }
 
 // gamemd 0x7B6760 WideWstring::~WideWstring()
+// gamemd 0x624480 WideWstring::~WideWstring() (deleting)
 // Not a ledger leaf, see Wstring::~Wstring.
 WideWstring::~WideWstring()
 {
