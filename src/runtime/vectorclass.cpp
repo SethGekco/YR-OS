@@ -16,6 +16,9 @@ class TechnoClass;
 
 // gamemd 0x4E0E80 VectorClass<AbstractClass *>::VectorClass(int, AbstractClass * *)
 template VectorClass<AbstractClass *>::VectorClass(int, AbstractClass * *);
+// (Vtable 0x7E5C24; the colour scheme tables' name lists start with it.)
+// gamemd 0x5AD6F0 VectorClass<char *>::VectorClass(int, char * *)
+template VectorClass<char *>::VectorClass(int, char * *);
 // gamemd 0x4E0410 VectorClass<AbstractClass *>::Clear()
 template void VectorClass<AbstractClass *>::Clear();
 // gamemd 0x45A270 VectorClass<ParticleSystemTypeClass const *>::Clear()
@@ -98,6 +101,82 @@ int CounterClass::Decrement(int index)
 	--Items[index];
 	--Total;
 	return Items[index];
+}
+
+#include "platform/com.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x49F9B0 CounterClass::CounterClass(NoInit) (?)
+void CounterClass::ConstructNoInit()
+{
+	Items = nullptr;       // +0x04
+	Capacity = 0;          // +0x08
+	IsInitialized = true;  // +0x0C
+	IsAllocated = false;   // +0x0D
+	Total = 0;             // +0x10
+}
+
+// gamemd 0x49FB70 CounterClass::Save(IStream *) const (?)
+long CounterClass::Save(IStream * stream) const
+{
+	unsigned char word[4];
+	TriggerImage::Put32(word, 0, static_cast<unsigned>(Total)); // +0x10
+	long result = stream->Write(word, 4, nullptr);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The capacity goes through the stack word of the stream argument,
+	// from which the loop takes its count.
+	int const count = Capacity; // +0x08
+	TriggerImage::Put32(word, 0, static_cast<unsigned>(count));
+	result = stream->Write(word, 4, nullptr);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		TriggerImage::Put32(word, 0, static_cast<unsigned>(Items[i]));
+		result = stream->Write(word, 4, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x49FBE0 CounterClass::Load(IStream *) (?)
+long CounterClass::Load(IStream * stream)
+{
+	// The loading constructor's work in line (the original tests `this`
+	// for null first; dropped).
+	ConstructNoInit();
+	unsigned char word[4];
+	long result = stream->Read(word, 4, nullptr); // into +0x10
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	Total = static_cast<int>(TriggerImage::Get32(word, 0));
+	// The capacity is read into the stack word of the stream argument; a
+	// failed read leaves that word alone, and the answer is then the
+	// failure anyway.
+	result = stream->Read(word, 4, nullptr);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	int const count = static_cast<int>(TriggerImage::Get32(word, 0));
+	// Quirk kept: a capacity of 0 makes SetCapacity call Clear through the
+	// vtable, which is CounterClass's, so the Total just read goes back to
+	// 0.
+	if (!SetCapacity(count, nullptr)) { // slot 2
+		return 8; // quirk kept: 8, not an HRESULT
+	}
+	for (int i = 0; i < count; ++i) {
+		result = stream->Read(word, 4, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		Items[i] = static_cast<int>(TriggerImage::Get32(word, 0));
+	}
+	return 0;
 }
 
 // The vector functions the executable holds for DynamicVectorClass<char *> *:

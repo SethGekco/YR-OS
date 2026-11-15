@@ -13,8 +13,8 @@
 // held to 255, parts under 96 dropped, scaled again. The values checked
 // are far from a whole number, and the doubles are compared to 1e-9, so
 // the executable's chopped rounding gives the same. The base plan's
-// reader (0x42EBE0) is the lower range's: a pending seam whose handler
-// records what it was given. The palette objects of
+// reader (0x42EBE0) is real since wave 17a: the first section gives it
+// two nodes. The palette objects of
 // the schemes are raw storage with only the two fields the code reads.
 #include "w10a_world.h"
 #include "w12a_typerules.h"
@@ -28,7 +28,6 @@
 #include "ini/cciniclass.h"
 #include "lighting/lightconvertclass.h"
 #include "rules/rulesclass.h"
-#include "runtime/pending.h"
 #include "runtime/structures.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -396,25 +395,6 @@ void TestUpdateAIState()
 	ScenarioClass::Instance = nullptr;
 }
 
-// The base plan's reader: what it was given.
-struct BaseReader
-{
-	BaseReader()
-		: Handler(0x42EBE0, [this](BaseClass * base, CCINIClass * ini, char const * section) {
-			  ++Calls;
-			  Base = base;
-			  Ini = ini;
-			  Section = section;
-		  })
-	{
-	}
-	int Calls = 0;
-	BaseClass * Base = nullptr;
-	CCINIClass * Ini = nullptr;
-	std::string Section;
-	Pending::Handler Handler;
-};
-
 // VERIFIES 0x500B40
 void TestReadIni()
 {
@@ -453,7 +433,11 @@ void TestReadIni()
 		ini.WriteString("Russians", "Allies", "Americans,Iraqis");
 		ini.WriteString("Russians", "RatioTeamAircraft", "10");
 		ini.WriteString("Russians", "RatioTeamUnits", "40");
-		BaseReader reader;
+		ini.WriteString("Russians", "PercentBuilt", "40");
+		ini.WriteString("Russians", "NodeCount", "2");
+		ini.WriteString("Russians", "000", "-3,7,8");
+		ini.WriteString("Russians", "001", "NOSUCHTYPE,-2,300");
+		house.Base.PercentBuilt = 5;
 		house.Read_INI(ini);
 
 		Check("ini: TechLevel, Credits times 100, PlayerControl", house.TechLevel == 7 && house.StartingCredits == 2500
@@ -474,8 +458,14 @@ void TestReadIni()
 		Check("ini: the team delay", house.TeamDelayTimer.StartTime == 900 && house.TeamDelayTimer.TimeLeft == 3000 + 175);
 		// The high word of 110.07431's double.
 		Check("ini: the timer's middle word, the stack's leftover", static_cast<unsigned>(house.TeamDelayTimer.Clock) == 0x405B84C1u);
-		Check("ini: the base plan read, owned", reader.Calls == 1 && reader.Base == &house.Base && reader.Ini == &ini
-			&& reader.Section == "Russians" && house.Base.Owner == &house);
+		// The base plan's reader (0x42EBE0, real since wave 17a) read the
+		// house's own section: a '-' type is a number, an unknown ID -1.
+		BaseNodeClass const * const nodes = house.Base.BaseNodes.Items;
+		Check("ini: the base plan read, owned", house.Base.PercentBuilt == 40 && house.Base.BaseNodes.Count == 2
+			&& nodes[0].BuildingTypeIndex == -3 && nodes[0].MapCoords.X == 7 && nodes[0].MapCoords.Y == 8
+			&& nodes[1].BuildingTypeIndex == -1 && nodes[1].MapCoords.X == -2 && nodes[1].MapCoords.Y == 300
+			&& house.Base.Owner == &house);
+		house.Base.BaseNodes.Clear();
 	}
 
 	// UIName= (cut to 31 characters): the string table's text (no table
@@ -488,7 +478,6 @@ void TestReadIni()
 		ini.WriteString("Russians", "UIName", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
 		ini.WriteString("Russians", "Color", "Black");
 		ini.WriteString("Russians", "Credits", "3");
-		BaseReader reader;
 		house.Read_INI(ini);
 		Check("ui name: the label cut to 31", std::strcmp(house.UINameString, "ABCDEFGHIJKLMNOPQRSTUVWXYZ01234") == 0);
 		// "***FATAL*** String Manager faile": units 21 .. 26 are "nager ".
@@ -514,7 +503,6 @@ void TestReadIni()
 		ini.WriteString("Russians", "Credits", credits);
 		ini.WriteString("Russians", "PlayerControl", "yes");
 		ini.WriteString("Russians", "Color", "Teal");
-		BaseReader reader;
 		house.Read_INI(ini);
 		SessionClass::Instance.GameMode = 0;
 		Campaign::Difficulty = 0;

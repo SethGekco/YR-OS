@@ -30,6 +30,16 @@ public:
 	// Frees an owned shape (ClearShape), then GadgetClass's.
 	~ShapeButtonClass() override;
 
+	// The copy DropListClass's assignment makes of its two arrow buttons:
+	// this button moved into `other`'s list right after it
+	// (LinkClass::operator=), then every field from +0x0C on copied as it
+	// is: the rectangle and states, the id and peer, the toggle and flash
+	// state, the drawing settings, the shape and its ownership flag (quirk
+	// kept: when `other` owned its shape, both buttons own it now). The
+	// executable's parameter is const; LinkClass::operator= changes
+	// `other`'s links, so it is not here.
+	ShapeButtonClass & operator=(ShapeButtonClass & other);
+
 	// Slot 34 (+0x88), the class's own: ClearShape(), then shows `shape`
 	// sized as the constructor does. IsShapeLoaded stays false.
 	virtual void SetShape(SHPStruct * shape, int width, int height);

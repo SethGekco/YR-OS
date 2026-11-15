@@ -116,4 +116,17 @@ void CallBack();
 // is neither hidden nor shown (the original calls through null).
 bool ChangeVideoMode(int width, int height);
 
+namespace Network {
+
+// YRpp's name: the network set up for a game. False when the IPX manager
+// cannot be started (IPXManagerClass::Init, 0x540A80). Otherwise, in a
+// game other than an Internet one (GameMode 4) with a -DESTNET address
+// (SessionClass::HasDestNet), its network number is read out
+// (IPXAddressClass::Get) and the global channel's translation turned off
+// (IPXManagerClass::Clear_Global_Translation, which does not look at the
+// number). True.
+bool Init();
+
+} // namespace Network
+
 } // namespace Game

@@ -169,6 +169,11 @@ public:
 	// +0x10); the storage code indexes it by Tiberium type.
 	static DynamicVectorClass<TiberiumClass *> Array; // 0xB0F4E8
 
+	// (?) Does nothing (a lone ret): the first step of a loaded game's
+	// rebuild after the house types (ScenarioClass::Post_Load_Game).
+	// Named by its place.
+	static void Init_After_Load();
+
 	int Value = 0;  // +0xB8 credits per unit of ore
 	int Power = 0;  // +0xBC
 	int Color = 0;  // +0xC0

@@ -18,6 +18,19 @@
 
 GadgetClass * DisplayClass::Buttons = nullptr; // 0xA8EF54
 
+#include "display/displaytacticalclass.h"
+
+// gamemd 0x4A8930 DisplayClass::Init_IO()
+void DisplayClass::Init_IO()
+{
+	GScreenInitIO(); // 0x4F42E0
+	if (Unsorted::ArmageddonMode) { // 0xA8ED6B
+		return;
+	}
+	DisplayTacticalClass::Instance.LinkClass::Zap(); // 0x5565F0 on 0x8A06F8
+	AddButton(&DisplayTacticalClass::Instance);       // slot 12 (+0x30)
+}
+
 // gamemd 0x4F43F0 GScreenClass::IsButtonListed(GadgetClass *) (?)
 bool DisplayClass::IsButtonListed(GadgetClass * gadget)
 {

@@ -1,11 +1,14 @@
 #include "ini/iniclass.h"
 
 #include "runtime/base64pipe.h"
+#include "runtime/base64straw.h"
 #include "runtime/bufferpipe.h"
+#include "runtime/bufferstraw.h"
 #include "runtime/pkey.h"
 #include "runtime/xmp.h"
 #include "text/strtrim.h"
 
+#include <cstdio>
 #include <cstring>
 
 // gamemd 0x526FB0 INIClass::ReadUUBlock(const char *, void *, size_t)
@@ -45,6 +48,33 @@ int INIClass::ReadUUBlock(char const * section, void * buffer, int length)
 	int const flushed = decoder.Flush(); // slot 1
 	return total + flushed;
 	// The BufferPipe dies first: its Pipe destructor detaches the decoder.
+}
+
+// gamemd 0x526E80 INIClass::WriteUUBlock(const char* const, void*, size_t)
+bool INIClass::WriteUUBlock(char const * section, void * buffer, int length)
+{
+	if (section == nullptr || buffer == nullptr || length <= 0) {
+		return false;
+	}
+	Clear(section, nullptr); // 0x5257C0
+	BufferStraw source(buffer, length);
+	Base64Straw coder(Base64Straw::Encode);
+	coder.Straw::Get_From(&source); // 0x6C9890, a direct call
+	char line[72];
+	char key[32];
+	int number = 1;
+	int got = coder.Base64Straw::Get(line, 70); // 0x42DF90, a direct call
+	line[got] = '\0';
+	while (got != 0) {
+		std::sprintf(key, "%d", number); // 0x7C8EF4; 0x817F6C
+		WriteString(section, key, line);  // 0x528660
+		++number;
+		got = coder.Base64Straw::Get(line, 70);
+		line[got] = '\0';
+	}
+	return true;
+	// The coder unchains (0x6C9850), then the source's Buffer (0x43AE50)
+	// and Straw part (0x6C9850) go.
 }
 
 // gamemd 0x52A670 INIClass::GetPKey(bool) (?)

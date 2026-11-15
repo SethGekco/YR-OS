@@ -36,6 +36,51 @@ CellStruct RadarEventClass::LastEventCells[8] = {};            // 0xB04D48
 int RadarEventClass::LastEventIndex = 0;                       // 0xB04D88
 int RadarEventClass::LastEventCursor = 0;                      // 0xB04DD8
 CellStruct RadarEventClass::SavedCell = {};                    // 0xB04D78
+CellStruct RadarEventClass::NoEventCell = {};                  // 0xB04D68
+
+// gamemd 0x660BB0 RadarEventClass::NewestEventCell(CellStruct *) (?)
+CellStruct * RadarEventClass::NewestEventCell(CellStruct * result)
+{
+	if (LastEventIndex == -1) { // 0xB04D88
+		*result = NoEventCell;  // 0xB04D68
+		return result;
+	}
+	LastEventCursor = LastEventIndex;          // 0xB04DD8
+	*result = LastEventCells[LastEventIndex]; // 0xB04D48
+	return result;
+}
+
+// gamemd 0x660BE0 RadarEventClass::PreviousEventCell(CellStruct *) (?)
+CellStruct * RadarEventClass::PreviousEventCell(CellStruct * result)
+{
+	if (LastEventIndex == -1) {
+		*result = NoEventCell;
+		return result;
+	}
+	int previous = LastEventCursor - 1;
+	if (previous < 0) {
+		previous += 8;
+	}
+	// The two halves compared as 16-bit numbers.
+	if (LastEventCells[previous].X == NoEventCell.X && LastEventCells[previous].Y == NoEventCell.Y) {
+		LastEventCursor = LastEventIndex;
+		*result = LastEventCells[LastEventIndex];
+		return result;
+	}
+	LastEventCursor = previous;
+	*result = LastEventCells[previous];
+	return result;
+}
+
+// gamemd 0x660C50 RadarEventClass::ClearLastEvents() (?)
+void RadarEventClass::ClearLastEvents()
+{
+	LastEventIndex = -1;  // 0xB04D88
+	LastEventCursor = -1; // 0xB04DD8
+	for (CellStruct & cell : LastEventCells) { // 0xB04D48, rep stosd of the word at 0xB04D68
+		cell = NoEventCell;
+	}
+}
 
 // gamemd 0x6607D0 RadarEventClass::SaveVector(IStream *) (?)
 bool RadarEventClass::SaveVector(IStream * stream)

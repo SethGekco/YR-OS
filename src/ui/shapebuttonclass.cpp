@@ -155,11 +155,44 @@ ShapeButtonClass::ShapeButtonClass(unsigned id, SHPStruct * shape, int x, int y,
 }
 
 // gamemd 0x69DDC0 ShapeButtonClass::~ShapeButtonClass() (?)
+// gamemd 0x4B57F0 ShapeButtonClass::~ShapeButtonClass() (deleting)
 // ClearShape's body inline, then GadgetClass's destructor (the base chain
-// here).
+// here). The deleting form (vtable 0x7E8088 slot 0, FUN_004B57F0 in the
+// ledger) calls it, then frees the block when bit 0 of its flag is set.
 ShapeButtonClass::~ShapeButtonClass()
 {
 	ClearShape();
+}
+
+// gamemd 0x4B5630 ShapeButtonClass::operator=(ShapeButtonClass const&)
+ShapeButtonClass & ShapeButtonClass::operator=(ShapeButtonClass & other)
+{
+	LinkClass::operator=(other); // 0x556600
+	X = other.X;                       // +0x0C
+	Y = other.Y;                       // +0x10
+	Width = other.Width;               // +0x14
+	Height = other.Height;             // +0x18
+	NeedsRedraw = other.NeedsRedraw;   // +0x1C
+	IsSticky = other.IsSticky;         // +0x1D
+	Disabled = other.Disabled;         // +0x1E
+	Flags = other.Flags;               // +0x20
+	ID = other.ID;                     // +0x24
+	SendTo = other.SendTo;             // +0x28
+	IsPressed = other.IsPressed;       // +0x2C
+	IsOn = other.IsOn;                 // +0x2D
+	ToggleType = other.ToggleType;     // +0x30
+	IsToFlash = other.IsToFlash;       // +0x34
+	FlashDelay = other.FlashDelay;     // +0x38
+	FlashCounter = other.FlashCounter; // +0x3C
+	UseFlash = other.UseFlash;         // +0x40
+	DrawPosition = other.DrawPosition; // +0x44
+	UseSidebarSurface = other.UseSidebarSurface; // +0x4C
+	Drawer = other.Drawer;             // +0x50
+	IsDrawn = other.IsDrawn;           // +0x54
+	IsAlpha = other.IsAlpha;           // +0x55
+	ShapeData = other.ShapeData;       // +0x58
+	IsShapeLoaded = other.IsShapeLoaded; // +0x5C
+	return *this;
 }
 
 // gamemd 0x69DE00 ShapeButtonClass::SetShape(SHPStruct*, int, int) (?)

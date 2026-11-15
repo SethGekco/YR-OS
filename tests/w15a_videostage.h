@@ -8,19 +8,27 @@
 // Set_Video_Mode (0x4A42F0, converted in wave 15b) asks for recorded at
 // the SetDisplayMode hook (platform/ddrawmode.h; noted "SetDisplayMode"),
 // DisplayClass::Set_View_Dimensions (0x4A8960, converted in wave 15b) run
-// for real (its globals saved and put back), the shell frame's
+// for real (its globals saved and put back), the primary surface
+// DSurface::Create_Primary (0x4BA770, converted in wave 17a) asks for
+// handed out by the recording DirectDraw object (noted "Create_Primary"),
+// the globals it sets saved and put back, the shell frame's
 // shapes for its layout, a counting mouse, the game's tooltip manager the
 // sidebar's layout gives its tips to, and the window calls recorded.
 
 #include "display/displayclass.h"
+#include "display/displaytacticalclass.h"
+#include "drawing/drawing.h"
 #include "drawing/videomodeset.h"
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
+#include "movie/movie.h"
 #include "platform/ddraw.h"
 #include "platform/ddrawmode.h"
+#include "platform/ddrawpalette.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
+#include "w13s_ddraw.h"
 #include "sidebar/sidebarclass.h"
 #include "ui/ownerdraw.h"
 #include "ui/tooltipmanager.h"
@@ -96,7 +104,11 @@ inline SHPStruct FrameLowerLarge{0, 630, 33, 1};
 inline char WindowStandIn = 0;
 
 // The DirectDraw object of the stage: each new DSurface asks it for a
-// surface and gets none (as without DirectDraw: no pixels, the size kept).
+// surface and gets none (as without DirectDraw: no pixels, the size kept),
+// but the primary surface (DDSCAPS_PRIMARYSURFACE) is an 8 x 8 16-bit
+// fake (tests/w13s_ddraw.h) with the stage's PrimaryMasks, kept here. The
+// hardware can stretch and fill (DDCAPS_BLTSTRETCH, DDCAPS_BLTCOLORFILL);
+// no clippers (the default: DDERR_UNSUPPORTED).
 // Allocate_Surfaces (0x533FD0) makes, with the flag clear, Composite, the
 // tile surface, Sidebar, Hidden (neither system nor video memory: caps 0)
 // and last Alternate (system memory) of the same size as Hidden: that pair
@@ -104,7 +116,13 @@ inline char WindowStandIn = 0;
 struct SurfaceRecorder : Platform::IDirectDraw
 {
 	int CreateSurface(Platform::DDSurfaceDesc * desc, Platform::IDirectDrawSurface ** surface, void * outer) override;
+	int GetCaps(Platform::DDCaps * driverCaps, Platform::DDCaps *) override
+	{
+		driverCaps->Caps = 0x200 | 0x4000000;
+		return Platform::DD_OK;
+	}
 	std::vector<Platform::DDSurfaceDesc> Asked;
+	std::vector<std::unique_ptr<FakeDDSurface>> Primaries;
 };
 
 struct Stage
@@ -128,6 +146,8 @@ struct Stage
 	{
 		Current() = this;
 		Order.clear();
+		SavedButtons = DisplayClass::Buttons;
+		DisplayClass::Buttons = nullptr;
 		SavedWindowed = DSurface::WindowedMode;
 		SavedBounds = DSurface::WindowBounds;
 		SavedRenderWidth = Drawing::RenderWidth;
@@ -168,6 +188,15 @@ struct Stage
 		SavedBits = Drawing::RenderBitsPerPixel;
 		SavedSoftwareFills = DSurface::AllowSoftwareBlitFills;
 		SavedOverlapped = Drawing::OverlappedBlitsWork;
+		SavedStretch = Game::CanStretchBlit;
+		SavedPaletteSurface = Platform::PaletteSurface;
+		SavedClipper = Platform::Clipper;
+		Platform::Clipper = nullptr;
+		SavedFormat = Platform::PrimaryPixelFormat;
+		SavedColorMode = Drawing::ColorMode;
+		SavedMasks[0] = Drawing::HalfbrightMask;
+		SavedMasks[1] = Drawing::QuarterbrightMask;
+		SavedMasks[2] = Drawing::EighthbrightMask;
 		SavedViewBounds = DSurface::ViewBounds;
 		SavedViewCopy = DisplayClass::ViewBoundsCopy;
 
@@ -261,36 +290,23 @@ struct Stage
 			stage.ModeBits = bits;
 			return stage.ModeAnswer ? Platform::DD_OK : Platform::DDERR_SURFACELOST;
 		};
-		On(0x4BA770, [](Surface ** backBuffer) -> Surface * {
-			Stage & stage = *Current();
-			Order.push_back("Create_Primary");
-			++stage.PrimariesMade;
-			stage.PrimaryBackBuffer = backBuffer;
-			if (stage.OnPrimary) {
-				stage.OnPrimary(); // a new pixel format, say
-			}
-			return new BSurface(8, 8);
-		});
+		// (0x4BA770, DSurface::Create_Primary, had a handler here; real
+		// since wave 17a: the primary it asks for is seen at CreateSurface.)
 		// (0x7B8730, the WWMouseClass constructor, had a handler here; real
 		// since wave 15b: a new mouse is a real WWMouseClass.)
 		// (0x4A8960, DisplayClass::Set_View_Dimensions, had a handler
 		// here; real since wave 15b.)
 		// (0x6D03A0, TabClass::Init_IO, had a handler here; real since
 		// wave 16a. Its sidebar layer's part, 0x6A5310, and the radar
-		// layer's, 0x653010, are real since wave 16b: the display layer's
-		// part, 0x4A8930, is the seam they reach first; the command bar's
-		// art is not loaded, so TabClass's own part stops there.)
-		On(0x4A8930, [](DisplayClass * self) {
-			Stage & stage = *Current();
-			Order.push_back("tab layout");
-			++stage.TabLayouts;
-			stage.LayoutSelf = self;
-		});
+		// layer's, 0x653010, are real since wave 16b, the display layer's,
+		// 0x4A8930, since wave 17a: LaidOut() sees its effect, the
+		// battlefield's gadget made the button list. The command bar's art
+		// is not loaded, so TabClass's own part stops there.)
 		// (0x60C4A0, OwnerDraw::UpdateControlPosition, had a handler
 		// here; real since wave 16a: each dialog is moved (MoveWindow,
 		// above, kept apart from the game window's) and its children
-		// enumerated, recorded here; no children, so its callback, the
-		// seam 0x60C0C0, is not reached.)
+		// enumerated, recorded here; no children, so its callback
+		// (0x60C0C0, real since wave 17a) is not reached.)
 		Platform::EnumChildWindowsHandler = [](void * window, Platform::EnumChildProc proc, std::intptr_t param) {
 			Stage & stage = *Current();
 			Order.push_back("UpdateControlPosition");
@@ -320,6 +336,8 @@ struct Stage
 	~Stage()
 	{
 		Guards.clear();
+		DisplayTacticalClass::Instance.LinkClass::Zap();
+		DisplayClass::Buttons = SavedButtons;
 		if (DSurface::Temp != DSurface::Hidden) {
 			delete DSurface::Temp;
 		}
@@ -370,14 +388,23 @@ struct Stage
 		Drawing::RenderBitsPerPixel = SavedBits;
 		DSurface::AllowSoftwareBlitFills = SavedSoftwareFills;
 		Drawing::OverlappedBlitsWork = SavedOverlapped;
+		Game::CanStretchBlit = SavedStretch;
+		Platform::PaletteSurface = SavedPaletteSurface;
+		Platform::Clipper = SavedClipper;
+		Platform::PrimaryPixelFormat = SavedFormat;
+		Drawing::ColorMode = SavedColorMode;
+		Drawing::HalfbrightMask = SavedMasks[0];
+		Drawing::QuarterbrightMask = SavedMasks[1];
+		Drawing::EighthbrightMask = SavedMasks[2];
 		DSurface::ViewBounds = SavedViewBounds;
 		DisplayClass::ViewBoundsCopy = SavedViewCopy;
 		Current() = nullptr;
 	}
 
 	bool KeepMouse = false;
-	// What the primary surface's maker does besides (null: nothing).
-	std::function<void()> OnPrimary;
+	// The red, green and blue masks of the primary surfaces handed out
+	// (5-6-5 unless a test changes them).
+	unsigned PrimaryMasks[3] = {0xF800, 0x07E0, 0x001F};
 	// The last of each (the mouse: the stage's own).
 	CountingMouse * Mouse = nullptr;
 	bool ModeAnswer = true;
@@ -389,7 +416,8 @@ struct Stage
 	Point2D ModeSize{};
 	int ModeBits = 0;
 	int PrimariesMade = 0;
-	Surface ** PrimaryBackBuffer = reinterpret_cast<Surface **>(1);
+	// Whether the last primary asked for was a flipping chain.
+	bool PrimaryChain = true;
 	// Allocate_Surfaces' calls, seen through Surfaces, and the sizes of the
 	// last.
 	SurfaceRecorder Surfaces;
@@ -398,14 +426,21 @@ struct Stage
 	int SavedBits = 0;
 	bool SavedSoftwareFills = false;
 	bool SavedOverlapped = false;
+	bool SavedStretch = false;
+	Platform::IDirectDrawSurface * SavedPaletteSurface = nullptr;
+	Platform::IDirectDrawClipper * SavedClipper = nullptr;
+	Platform::DDPixelFormat SavedFormat;
+	int SavedColorMode = -1;
+	unsigned short SavedMasks[3] = {};
 	RectangleStruct SavedViewBounds{};
 	RectangleStruct SavedViewCopy{};
 	int Allocations = 0;
 	RectangleStruct AllocHidden{}, AllocComposite{}, AllocTile{}, AllocSidebar{};
-	// The map layers' Init_IO calls, seen at the display layer's seam
-	// (0x4A8930), and the object it was called on.
-	int TabLayouts = 0;
-	DisplayClass * LayoutSelf = nullptr;
+	// Whether the map layers' Init_IO ran (the display layer's part,
+	// 0x4A8930, makes the battlefield's gadget the button list, which the
+	// stage empties first).
+	bool LaidOut() const { return DisplayClass::Buttons == &DisplayTacticalClass::Instance; }
+	GadgetClass * SavedButtons = nullptr;
 	std::vector<void *> Updated;
 	std::vector<OwnerDrawLayoutSize> UpdatedSizes;
 	std::vector<Platform::EnumChildProc> UpdateProcs;
@@ -455,6 +490,19 @@ inline int SurfaceRecorder::CreateSurface(Platform::DDSurfaceDesc * desc, Platfo
 	void * outer)
 {
 	(void)outer;
+	if ((desc->Caps & Platform::DDSCAPS_PRIMARYSURFACE) != 0 && Stage::Current() != nullptr) {
+		Stage & stage = *Stage::Current();
+		Order.push_back("Create_Primary");
+		++stage.PrimariesMade;
+		stage.PrimaryChain = (desc->Flags & Platform::DDSD_BACKBUFFERCOUNT) != 0;
+		auto made = std::make_unique<FakeDDSurface>(8, 8);
+		made->RedMask = stage.PrimaryMasks[0];
+		made->GreenMask = stage.PrimaryMasks[1];
+		made->BlueMask = stage.PrimaryMasks[2];
+		*surface = made.get();
+		Primaries.push_back(std::move(made));
+		return Platform::DD_OK;
+	}
 	Asked.push_back(*desc);
 	*surface = nullptr;
 	std::size_t const count = Asked.size();

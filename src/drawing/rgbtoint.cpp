@@ -9,6 +9,9 @@ int BlueShiftRight = 0;
 int GreenShiftLeft = 0;
 int GreenShiftRight = 0;
 int ColorMode = -1; // 0x8205D0
+unsigned short HalfbrightMask = 0;    // 0x8A0DE8
+unsigned short QuarterbrightMask = 0; // 0x8A0DEA
+unsigned short EighthbrightMask = 0;  // 0x8A0DEC
 
 } // namespace Drawing
 

@@ -76,6 +76,7 @@
 #include "terrain/terrainclass.h"
 #include "terrain/veinholemonsterclass.h"
 #include "terraintype/terraintypeclass.h"
+#include "theater/theater.h"
 #include "theme/themeclass.h"
 #include "trigger/tactionclass.h"
 #include "trigger/tagclass.h"
@@ -635,8 +636,8 @@ bool Load_All(IStream * stream)
 	RectangleStruct viewCopy = view;
 	DisplayClass::Instance.Set_View_Dimensions(&viewCopy); // 0x4A8960
 
-	Seam::EvadeClass_Load(&EvadeClass::Instance, stream); // 0x4C6320 on 0x8A38E0, its answer dropped
-	Seam::Theater_Init(ScenarioClass::Instance->Theater); // 0x5349C0, +0x1258
+	EvadeClass::Instance.Load(stream); // 0x4C6320 on 0x8A38E0, its answer dropped
+	Theater::Init(ScenarioClass::Instance->Theater); // 0x5349C0, +0x1258
 	RulesClass::Instance->Load(stream); // 0x675210
 	if (Failed(Load_Objects(stream))) { // the animation types, inline
 		return false;
@@ -714,7 +715,7 @@ bool Load_All(IStream * stream)
 		&& !SessionClass::Instance.Config.Load(stream)) { // 0x69B5B0 on 0xA8B250
 		return false;
 	}
-	if (Failed(Seam::VocClass_LoadTracked(stream)) // 0x751710
+	if (Failed(VocClass::LoadTracked(stream)) // 0x751710
 		|| Failed(VoxClass::Load(stream))          // 0x7533F0
 		|| Failed(ThemeClass::Load(stream))) {     // 0x721040 on 0xA83D10
 		return false;

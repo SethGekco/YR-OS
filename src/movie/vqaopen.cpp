@@ -1,9 +1,9 @@
 // The VQA library's opening, closing, buffers and header chunks
 // (movie/vqalibrary.h), wave 16b, middle range.
 
+#include "audio/vqasound.h"
 #include "movie/vqainternal.h"
 #include "movie/vqalibrary.h"
-#include "pending/seams_middle.h"
 #include "platform/crtfile.h"
 
 #include <cstdint>
@@ -281,7 +281,7 @@ int VQA::Open(char const * name, VQAConfig * config, VQAHandle ** result)
 			Close(handle);
 			return -0xD;
 		}
-		Seam::Audio_Unknown4125F0(); // 0x4125F0, the answer not read
+		Audio_Unknown4125F0(); // 0x4125F0, the answer not read
 		handle->Unknown7BC |= 0x40000000u;
 		ResetAdpcm(handle->AdpcmState); // 0x7C7350
 	} else if (own.SoundHandler != nullptr) {
@@ -347,7 +347,7 @@ void VQA::Close(VQAHandle * handle)
 	if ((handle->Config.OptionFlags & 1) != 0 && (handle->HeaderFlags & 3) != 0) { // +0x84, +0xEA
 		CloseAudio(handle); // 0x7BD210
 		if ((handle->Unknown7BC & 0x40000000u) != 0) {
-			Seam::Audio_Unknown412600(); // 0x412600, the answer not read
+			Audio_Unknown412600(); // 0x412600, the answer not read
 			handle->Unknown7BC &= ~0x40000000u;
 		}
 	}

@@ -573,6 +573,16 @@ public:
 	// `intensity` goes up by 500, or down by 500 when it is over 1500.
 	// TechnoClass declares this slot, so this one is a real override.
 	int GetFlashingIntensity(int intensity) const override;
+	// Slot 282 (+0x468), YRpp's name: with a RefinerySmokeParticleSystem
+	// in the type, one particle system of it for each of the four
+	// RefinerySmokeOffsets that is neither (0, 0, 0) nor (128, 128, 0)
+	// (the second compared through CoordStruct::operator==): made at
+	// Location plus the offset with the building as its owner, no target
+	// (target coordinates (0, 0, 0)) and no house, its Lifetime the type's
+	// RefinerySmokeFrames (read once, at the start). The harvester's
+	// unloading (UnitClass::Mission_Unload) calls it on the refinery each
+	// time it dumps.
+	void UpdateRefinerySmokeSystems() override;
 	// Slot 19 (+0x4C): where a docker is sent: a helipad's, repair bay's
 	// or bunker's dock (slot 42), else the centre (slot 18).
 	CoordStruct * GetDestination(CoordStruct * result, TechnoClass * docker) const override;
@@ -1509,9 +1519,9 @@ public:
 	static DynamicVectorClass<BuildingClass *> & SecretLabs;
 
 	// (?) The picture a cloak generator draws its circle into: a square
-	// surface of one byte per pixel (0x89DDC0), made at scenario start
-	// (0x465450, not converted) when some type is a CloakGenerator; null
-	// until then. Named by behavior.
+	// surface of one byte per pixel (0x89DDC0), made by
+	// BuildingTypeClass::Init_Cloak_And_ToTile (0x465450) when some type
+	// has a cloak radius; null until then. Named by behavior.
 	static BSurface * CloakMask;
 
 	// The depth shape buildings are drawn against (0x89DDBC, YRpp

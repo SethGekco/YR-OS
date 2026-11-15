@@ -17,25 +17,16 @@ class Surface;
 
 namespace Seam {
 
-// 0x4BA770 DSurface::Create_Primary (the render pass's class), a
-// __fastcall static with `backBuffer` in ECX: the primary surface is made
-// from the DirectDraw object (a flipping chain with a back buffer when
-// `backBuffer` is set; its interface noted in Platform::PaletteSurface)
-// and answered. Called by Game::ChangeVideoMode (0x560BF0) with null.
-Surface * DSurface_Create_Primary(Surface ** backBuffer);
+// (0x4BA770 DSurface::Create_Primary was a seam here; converted in wave
+// 17a, graphics/surface.cpp; Game::ChangeVideoMode calls it.)
 
 // (0x6D03A0 TabClass::sub_6D03A0 was a seam here; converted in wave 16a
 // as TabClass::Init_IO, sidebar/sidebarclass.h; its caller
 // Game::ChangeVideoMode, 0x560BF0, calls it.)
 
-// 0x608070, an OwnerDraw function (?): fades the owner-drawn dialog
-// `window` out when it is shown and its entry in OwnerDraw::Dialogs asks
-// for it (the entry's flag +0xC1 set and +0xB4 equal to 1): disabled, its
-// children told, repainted, the message pump run until the fade is done or
-// 5 seconds have passed (in a game the network serviced meanwhile), then
-// enabled again; nonzero when it faded. Not while a game frame runs
-// (SessionClass::IsInGameFrameActive). Called by UI::EndDialog (0x622720).
-bool OwnerDraw_FadeDialog(void * window);
+// (0x608070 OwnerDraw::FadeDialog was a seam here; converted in wave 17a
+// by the shell pass, ui/ownerdrawdrawmode.cpp; UI::EndDialog and
+// UI::CloseDialog call it.)
 
 // (0x67E440 ScenarioClass::LoadGame was a seam here; converted in wave
 // 16b, LoadOptionsClass::LoadMission calls it.)

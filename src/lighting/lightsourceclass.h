@@ -99,6 +99,15 @@ public:
 	// sets Interval to 50 again. A __fastcall static.
 	static void UpdateLightConverts(int budget, bool force);
 
+	// (?) Every light and every deferred cell deleted, with relighting
+	// (LightingEnabled) off meanwhile: while Array holds lights the front
+	// one is deleted (when not null) and the front entry removed; then
+	// each deferred cell freed and removed the same way. Since a light's
+	// destructor takes itself out of Array, every second light only leaves
+	// Array (a quirk kept; see the definition). Named by behavior;
+	// ScenarioClass::Clear_Scenario calls it.
+	static void DeleteAll();
+
 	static DynamicVectorClass<LightSourceClass *> Array; // 0xABCA10
 	// The deferred cells (0xABCA40, its own vector; the name is the one in
 	// the vector's vtable).

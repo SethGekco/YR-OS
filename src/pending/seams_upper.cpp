@@ -10,34 +10,34 @@ bool Game_Prepare_Side_Mixfiles(int side)
 	return Pending::Call<bool>(0x534FA0, side);
 }
 
-// pending 0x5349C0 Theater::Init(TheaterType)
-void Theater_Init(int theater)
-{
-	Pending::Call<void>(0x5349C0, theater);
-}
-
-// pending 0x4C6320 EvadeClass::Load(IStream *) (?)
-long EvadeClass_Load(EvadeClass * self, IStream * stream)
-{
-	return Pending::Call<long>(0x4C6320, self, stream);
-}
-
 // pending 0x5BDF70 MouseClass::Load(IStream *)
 long MouseClass_Load(DisplayClass * self, IStream * stream)
 {
 	return Pending::Call<long>(0x5BDF70, self, stream);
 }
 
-// pending 0x751710 VocClass::LoadTracked(IStream *) (?)
-long VocClass_LoadTracked(IStream * stream)
+// pending 0x534450 Game::Clear_All_Objects() (?)
+void Game_Clear_All_Objects()
 {
-	return Pending::Call<long>(0x751710, stream);
+	Pending::Call<void>(0x534450);
 }
 
-// pending 0x4A8930 DisplayClass::Init_IO()
-void DisplayClass_Init_IO(DisplayClass * self)
+// pending 0x52CB90 Game::Init_Campaigns() (?)
+void Game_Init_Campaigns()
 {
-	Pending::Call<void>(0x4A8930, self);
+	Pending::Call<void>(0x52CB90);
+}
+
+// pending 0x6370B0 PlanningTokenClass::Clear_All() (?)
+void PlanningTokenClass_Clear_All()
+{
+	Pending::Call<void>(0x6370B0);
+}
+
+// pending 0x5BDF50 MouseClass::Init_Clear() (?)
+void MouseClass_Init_Clear(DisplayClass * self)
+{
+	Pending::Call<void>(0x5BDF50, self);
 }
 
 } // namespace Seam

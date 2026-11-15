@@ -197,6 +197,21 @@ public:
 	// Slot 27 (+0x6C): a jump thunk to FootClass's body (0x4DED70).
 	SHPStruct * GetImage() const override;
 
+	// Slot 29 (+0x74): the action the cursor offers over `object`
+	// (infantry/infantrymouse.cpp). FootClass's answer first (ToggleSelect
+	// stays), then in order: an Engineer disarms a visible bomb, repairs a
+	// Repairable building (bridge huts, hospitals, grinders, captures); a
+	// building it may garrison is Capture; a healer heals, guards itself or
+	// selects; a VehicleThief steals; allied hospitals and armories are
+	// entered; C4 sabotages; the weapon's Sabotage and MigAttack cursors;
+	// an Ivan bombs; a deployed Deployer limits its orders; transports are
+	// entered; an Infiltrator captures or spies; Grinding buildings take
+	// the player's soldiers; nothing becomes NoMove, NoMove over an overlay
+	// disguise Move, and Attack on an Immune object NoMove. The force keys
+	// are read unless `ignoreForce`; force fire keeps a soldier out of a
+	// garrison or a hospital (not while force select is held too).
+	int MouseOverObject(ObjectClass const * object, bool ignoreForce) const override;
+
 	// Slot 81 (+0x144): `action` is not read; the infantry asks its own
 	// MouseOverObject (slot 29) for `target`. Capture, Damage and GRepair
 	// become Capture, Heal and DisarmBomb Attack. Nothing (false) for

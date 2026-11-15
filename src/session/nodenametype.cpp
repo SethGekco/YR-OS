@@ -23,6 +23,15 @@ int NodeNameType::GetColor() const
 	return Random;
 }
 
+// gamemd 0x696F30 NodeNameType::GetPickedColor() const (?)
+int NodeNameType::GetPickedColor() const
+{
+	if (InitialColor != Random || Color != -1) { // +0x57, +0x53
+		return Color;
+	}
+	return Random;
+}
+
 // gamemd 0x696F50 NodeNameType::GetStartPoint() const
 // (?) named by behavior, see the header
 int NodeNameType::GetStartPoint() const

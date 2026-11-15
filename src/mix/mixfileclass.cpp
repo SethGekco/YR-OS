@@ -19,6 +19,11 @@ List<MixFileClass> MixFileClass::MIXes;
 MixFileClass::CacheNode * MixFileClass::CacheRoot = nullptr;
 MixFileClass * MixFileClass::NeutralMD = nullptr; // 0x884E58
 MixFileClass * MixFileClass::Neutral = nullptr;   // 0x884E5C
+MixFileClass * MixFileClass::THEATER_TEMPERAT = nullptr;   // 0x884E08
+MixFileClass * MixFileClass::THEATER_TEMPERATMD = nullptr; // 0x884E0C
+MixFileClass * MixFileClass::THEATER_TEM = nullptr;        // 0x884E10
+MixFileClass * MixFileClass::THEATER_ISOTEMP = nullptr;    // 0x884E1C
+MixFileClass * MixFileClass::THEATER_ISOTEM = nullptr;     // 0x884E20
 PKey MixFileClass::ArchiveKey; // 0x886980 (initializer 0x40D9C0: the PKey constructor)
 
 // gamemd 0x5B3C20 MixFileClass::MixFileClass(char const *, PKey const *)

@@ -99,6 +99,58 @@ public:
 	static bool Forward_Packet(void * header, void const * buf, int buflen, IPXAddressClass const * from,
 		unsigned short port);
 
+	// The network served (YRpp IPXManagerClass::Service). With a Windows
+	// sockets interface (WinsockInterfaceClass::Instance) every packet
+	// waiting there is read (its Read, slot 2: 0x400 bytes, the sender's
+	// address and port) and handed on by the magic number in its first
+	// two bytes:
+	// - the global channel's: forwarded when Forward_Packet says so, else
+	//   to the global channel (its slot 12, with the sender's address and
+	//   port); refused, ReceiveOverflows one more and the reading stops.
+	//   Then in an Internet game over a router (SessionClass::UseRouter)
+	//   a packet from a computer and port no node has (the node's address
+	//   on the same computer, its SessionClass::Ports entry the port) is a
+	//   port translated by a NAT box: from a packet of 0x3F bytes or more
+	//   that is no acknowledgement and whose event (the word at +0x10) is
+	//   0x27, 0x29 or 0x0D, the sender's name (the 20 bytes at +0x14) finds
+	//   the node (by name without regard to case) whose port or computer
+	//   changed: its Ports entry, OwnerTalkClass's port, the global
+	//   channel's sends to the old ports dropped (Discard_Sends_To, slot
+	//   16), the node's address, OwnerTalkClass's address, its player row's
+	//   address and the connection of that name's address are set to the
+	//   sender's address with the new port. Outside the lobby
+	//   (SessionClass::InLobby), with connections and the node's house the
+	//   host's (SessionClass::Am_I_Master), the router moved there as well:
+	//   the multicast connection's address, SessionClass::RouterAddress,
+	//   RouteServer::Address and the low half of RouteServer::OwnPort;
+	// - the second global connection's: over the route server only, to it
+	//   (slot 12, port 0); refused, ReceiveOverflows one more and the
+	//   reading stops;
+	// - ProductID: forwarded when Forward_Packet says so; over the route
+	//   server a packet for everyone (Forward byte 0xFF) goes to the
+	//   multicast connection when it is an acknowledgement, else to the
+	//   first connection; otherwise to the first connection whose channel
+	//   (OwnerTalkClass::GetChannel of its ID) is the Forward byte (over the
+	//   route server) or whose address is the sender's (not). Refused by a
+	//   connection: ReceiveOverflows one more and the reading stops after
+	//   this packet. A packet no connection takes, in an Internet game past
+	//   its eighth frame, without the route server and with the scenario
+	//   loaded, that is an event packet (code 1) of event 0x19 (+0x0E)
+	//   gives the node of the house at +0x10 (among the nodes after the
+	//   first) and that house's connection the sender's address. Over the
+	//   route server, a packet from another address than the multicast
+	//   connection's moves the router (the node on the multicast
+	//   connection's computer whose house is the host's: its address, the
+	//   multicast connection's, RouterAddress, RouteServer::Address and
+	//   OwnerTalkClass's address become the sender's).
+	// Then the global channel is served (its Service, slot 5; failing,
+	// its Discard_Bad_Sends, slot 6); over the route server the second
+	// global connection likewise, OwnerTalkClass::Instance.Service unless
+	// the session is choosing its host (SessionClass::ChoosingHost), and
+	// the multicast connection; then each connection: one failing sets
+	// BadConnection to its ID. BadConnection is -1 when nothing failed.
+	void Service();
+
 	// The longest average response time (CommBufferClass::AverageResponse,
 	// unsigned) among the NumConnections connections and the multicast
 	// connection when there is one; 0 without any.

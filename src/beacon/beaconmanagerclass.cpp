@@ -3,6 +3,9 @@
 #include "audio/vocclass.h"
 #include "audio/voxclass.h"
 #include "beacon/beaconclass.h"
+#include "file/rawfileclass.h"
+#include "graphics/shpstruct.h"
+#include "mix/mixfileclass.h"
 #include "house/houseclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "map/mapclass.h"
@@ -20,6 +23,39 @@
 #include <new>
 
 BeaconManagerClass BeaconManagerClass::Instance;
+SHPStruct * BeaconManagerClass::BeaconArt = nullptr;      // 0x89C474
+SHPStruct * BeaconManagerClass::RadarBeaconArt = nullptr; // 0x89C478
+
+// gamemd 0x4309D0 BeaconManagerClass::LoadArt()
+void BeaconManagerClass::LoadArt()
+{
+	// Two RawFileClass objects on the stack (0x65CA80), destroyed at the
+	// end, the second first (0x65CA00).
+	RawFileClass beaconFile("PBEACON.SHP"); // 0x818A5C
+	BeaconArt = static_cast<SHPStruct *>(beaconFile.ReadWholeFile()); // 0x4A3890
+	if (BeaconArt == nullptr) {
+		BeaconArt = static_cast<SHPStruct *>(MixFileClass::Retrieve("PBEACON.SHP", false)); // 0x5B40B0
+	}
+	if (BeaconArt != nullptr) {
+		BeaconSize.X = BeaconArt->Width;       // +0x64 from +0x02
+		BeaconSize.Y = BeaconArt->Height;      // +0x68 from +0x04
+		BeaconFrameCount = BeaconArt->Frames;  // +0x6C from +0x06
+	}
+	// else "Failed to load BeaconArt" (0x4068E0, dropped).
+
+	RawFileClass radarFile("RDRBEACN.SHP"); // 0x818A30
+	RadarBeaconArt = static_cast<SHPStruct *>(radarFile.ReadWholeFile());
+	if (RadarBeaconArt == nullptr) {
+		RadarBeaconArt = static_cast<SHPStruct *>(MixFileClass::Retrieve("RDRBEACN.SHP", false));
+	}
+	if (RadarBeaconArt != nullptr) {
+		RadarBeaconSize.X = RadarBeaconArt->Width;      // +0x70
+		RadarBeaconSize.Y = RadarBeaconArt->Height;     // +0x74
+		RadarBeaconFrameCount = RadarBeaconArt->Frames; // +0x78
+		RadarBeaconAnimPeriod = RadarBeaconFrameCount << 2; // +0x7C
+	}
+	// else "Failed to load RadarBeaconArt" (dropped).
+}
 
 // gamemd 0x430910 BeaconManagerClass::BeaconManagerClass()
 BeaconManagerClass::BeaconManagerClass()

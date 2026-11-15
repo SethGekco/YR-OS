@@ -27,7 +27,20 @@ class UnitClass;
 class WaypointPathClass;
 struct WaypointClass;
 struct IConnectionPoint;
-struct IAIHouse;
+struct IEnumConnectionPoints;
+
+// The outside AI's interface (IAIHouse, {96F02EC4-6FE8-11D1-B6FD-
+// 00A024DDAFD1}) as far as the game calls it: IUnknown's three slots (the
+// destructor releases it through slot 2). Nothing in the game makes one.
+struct IAIHouse
+{
+	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long AddRef() = 0;                                       // +0x04
+	virtual unsigned long Release() = 0;                                      // +0x08
+
+protected:
+	~IAIHouse() = default;
+};
 enum class Mission : int; // mission/missioncontrolclass.h
 
 // One entry of HouseClass::StartingUnits (YRpp StartingTechnoStruct): a
@@ -130,6 +143,17 @@ public:
 	// IRTTITypeInfo, which AbstractClass's body does.
 	long QueryInterface(ClassID const & interfaceId, void ** out) override;
 
+	// Slot 8's body (house/housedestructor.cpp): the death announced
+	// (AbstractClass::AnnounceExpiredPointer, removed) and Type cleared;
+	// the twelve planning paths and every superweapon deleted (slot 8),
+	// the superweapons' list cleared; an outside AI released while a game
+	// is on; the related tags deleted until none is left; the starting
+	// units freed; each connection point released until it lets go; the
+	// house taken out of the type, factory, waypoint, tag and object
+	// notification lists, out of 0x89C374 and out of HouseClass::Array;
+	// then the members' and AbstractClass's destructors.
+	~HouseClass() override;
+
 	// Slots 1 and 2 (+0x04, +0x08): the IUnknown reference count of the
 	// main vtable; a house is never counted, both answer 1.
 	unsigned long AddRef() override;
@@ -169,8 +193,8 @@ public:
 	// AngerNodes, ScoutNodes, WaypointPath) constructed anew, empty with a
 	// growth of 10 (what the image held is forgotten, nothing freed); the
 	// repair timer started now with nothing left; the twelve counters'
-	// and the base plan's loading constructors (0x49F9B0, 0x42F1E0, the
-	// lower range's); the three drop ships constructed again.
+	// and the base plan's loading constructors (0x49F9B0, 0x42F1E0); the
+	// three drop ships constructed again.
 	void ConstructNoInit();
 
 	// Not game functions: the image of the 0x160B8 bytes (see
@@ -426,6 +450,10 @@ public:
 	// interface's code reads it at +0x1603C / +0x16048: Items and Count).
 	// The model has no connection points yet; nothing adds to it.
 	DynamicVectorClass<IConnectionPoint *> WaypointPath; // +0x16064
+	// YRpp unknown_1607C: the connection point the constructor (0x4F54A0,
+	// not converted) makes (0x4A0870) and adds to WaypointPath; the
+	// destructor clears it. Nothing in the model sets it.
+	IConnectionPoint * unknown_1607C = nullptr; // +0x1607C
 	// YRpp's names: the shares of vehicles, aircraft and infantry the AI
 	// expects of its enemy's forces (UpdateEnemyPrediction writes them,
 	// 0x506EF0 reads them). The constructor leaves them unwritten.
@@ -444,6 +472,11 @@ public:
 	// The house of the player who only watches (YRpp: HouseClass::Observer);
 	// null when the player takes part.
 	static HouseClass * Observer; // 0xAC1198
+
+	// (?) A house pointer nothing in the executable sets: the destructor is
+	// the only code that names it, clearing it when it is the house that
+	// dies.
+	static HouseClass * Unknown_89C374; // 0x89C374
 
 	// All houses: Items and Count of the DynamicVectorClass<HouseClass*>
 	// HouseClass::Array at 0xA80228 (MERGE when the vector exists).
@@ -1182,6 +1215,12 @@ public:
 	// without `out`. `*out` is cleared first.
 	long FindConnectionPoint(ClassID const & interfaceId, IConnectionPoint ** out) const;
 
+	// IConnectionPointContainer::EnumConnectionPoints (slot 3 of the
+	// interface at +0x2C): a new EnumConnectionPointsClass over
+	// WaypointPath, handed out with one reference (slot 1), answering 0;
+	// E_POINTER without `out`, 0x8007000E (E_OUTOFMEMORY) without memory.
+	long EnumConnectionPoints(IEnumConnectionPoints ** out) const;
+
 	// IHouse::Available_Storage (slot 7 of the interface at +0x24): the
 	// ore capacity left: TotalStorage less the ore held (truncated).
 	long Available_Storage() const;
@@ -1504,8 +1543,8 @@ public:
 	// default the scheme index it has) with Color and LaserColor made from
 	// it (see the definition), AIGeneral cleared, an alliance with itself
 	// and the Allies list (MakeAlly, quietly), TeamDelayTimer started as
-	// AssignHandicap does, the base plan's own section (BaseClass at +0x5700,
-	// a seam) and Base.Owner set to the house. Two quirks around the name
+	// AssignHandicap does, the base plan's own section (BaseClass::Read_INI
+	// at +0x5700) and Base.Owner set to the house. Two quirks around the name
 	// and the timer are kept (see the definition). Named by behavior.
 	void Read_INI(CCINIClass & ini);
 

@@ -61,6 +61,226 @@ extern RectangleStruct * LowerScreenRect;      // 0xB0FC2C
 // the screen.
 extern int ButtonBackgroundCount; // 0xB0FA20
 
+// YRpp's name: the in-game sidebar's side button (the in-game frame's
+// loader 0x72FA10 loads it; not converted).
+extern SHPStruct * SideButtonShape; // 0xB0F9EC
+
+// (?) Three rectangles of the in-game sidebar the dialog layout reads:
+// the first button slot (its Height is one slot's), the piece below the
+// slots and the one below that. The in-game frame's layout (0x72FC60, not
+// converted) allocates them. MERGE: declared here until that code is
+// converted. Named by behavior.
+extern RectangleStruct * InGameButtonSlotRect; // 0xB0FC48
+extern RectangleStruct * InGameSideBottomRect; // 0xB0FC4C
+extern RectangleStruct * InGameSideBaseRect;   // 0xB0FC50
+
+// (?) The animated shapes of four shell controls with their palettes'
+// converts, named by the files their loaders read (wave 17a, shell pass;
+// the loaders 0x72D9A0, 0x72D460 and 0x72CBA0 are not converted):
+// FSASM/FSALG.SHP and FSALG.PAL, FSSSM/FSSLG.SHP and FSSLG.PAL, the
+// side's ?SCRA??.SHP (ASCRAMD.SHP and others) and WAITCYLO.SHP with
+// WAITCYLO.PAL. Each getter answers its convert.
+extern SHPStruct * FSAShape;              // 0xB0FB48
+extern SHPStruct * FSSShape;              // 0xB0FB10
+extern SHPStruct * ScreenAnimShape;       // 0xB0FB30
+extern SHPStruct * WaitCycloShape;        // 0xB0FAD0
+extern ConvertClass * FSAConvert;         // 0xB0FCB4
+extern ConvertClass * FSSConvert;         // 0xB0FCBC
+extern ConvertClass * ScreenAnimConvert;  // 0xB0FBA8
+extern ConvertClass * WaitCycloConvert;   // 0xB0FC78
+ConvertClass * GetFSAConvert();
+ConvertClass * GetFSSConvert();
+ConvertClass * GetScreenAnimConvert();
+ConvertClass * GetWaitCycloConvert();
+
+// (?) The name of the warning animation's shape, "SDWRNANM.SHP" (a
+// pointer in the data, 0x833688). Named by behavior.
+extern char const * WarningAnimShapeName; // 0x833674
+
+// ---- The online screens' backgrounds (wave 17a, shell pass) ----------------
+//
+// (?) Each screen's art: a shape read only at a render width of exactly
+// 800 (FileSystem::LoadWholeFileEx, with whether the block is the loader's
+// own), the screen's palette and its ConvertClass
+// (ConvertClass::CreateFromFile), and whether the art is loaded. The
+// executable keeps the five as separate globals (the addresses at each).
+// Named by behavior, after the files.
+struct ScreenArt
+{
+	SHPStruct * Shape;
+	bool ShapeAllocated;
+	bool Loaded;
+	BytePalette * Palette;
+	ConvertClass * Convert;
+};
+
+extern ScreenArt AutoLoginQueryArt;     // AutoLoginQuery.shp, AutoLoginQuery.PAL: Shape 0xB0FA98, ShapeAllocated 0xB0FD44, Loaded 0xB0FD45, Palette 0xB0FD48, Convert 0xB0FD4C
+extern ScreenArt QuickMatchArt;         // quickmatch.shp, quickmatch.PAL: Shape 0xB0FA9C, ShapeAllocated 0xB0FD38, Loaded 0xB0FD39, Palette 0xB0FD3C, Convert 0xB0FD40
+extern ScreenArt BuddyListArt;          // BuddyList.shp, BuddyList.PAL: Shape 0xB0FA4C, ShapeAllocated 0xB0FD2C, Loaded 0xB0FD2D, Palette 0xB0FD30, Convert 0xB0FD34
+extern ScreenArt NewNickArt;            // NewNick2.shp, NewNick2.PAL: Shape 0xB0FA30, ShapeAllocated 0xB0FD20, Loaded 0xB0FD21, Palette 0xB0FD24, Convert 0xB0FD28
+extern ScreenArt RegistrationArt;       // RegistrationScreen.shp, RegistrationScreen.PAL: Shape 0xB0FA64, ShapeAllocated 0xB0FD14, Loaded 0xB0FD15, Palette 0xB0FD18, Convert 0xB0FD1C
+extern ScreenArt LoginArt;              // LoginScreen.shp, LoginScreen.PAL: Shape 0xB0FB0C, ShapeAllocated 0xB0FD08, Loaded 0xB0FD09, Palette 0xB0FD0C, Convert 0xB0FD10
+extern ScreenArt MultiplaySelectionArt; // MultiplaySelection.shp, MultiplaySelection.PAL: Shape 0xB0F9E8, ShapeAllocated 0xB0FCFC, Loaded 0xB0FCFD, Palette 0xB0FD00, Convert 0xB0FD04
+extern ScreenArt MyInformationArt;      // MnScrnLMyInformation.shp, MnScrnLMyInformation.PAL: Shape 0xB0FA60, ShapeAllocated 0xB0FCF0, Loaded 0xB0FCF1, Palette 0xB0FCF4, Convert 0xB0FCF8
+extern ScreenArt CustomMatchLobbyArt;   // MnScrnLCustomMatchLobby.shp, MnScrnLCustomMatchLobby.pal: Shape 0xB0FAAC, ShapeAllocated 0xB0FCE4, Loaded 0xB0FCE5, Palette 0xB0FCE8, Convert 0xB0FCEC
+extern ScreenArt CoopGameSetupArt;      // MnScrnLCoopGameSetup.shp, MnScrnLCoopGameSetup.PAL: Shape 0xB0FA18, ShapeAllocated 0xB0FCD8, Loaded 0xB0FCD9, Palette 0xB0FCDC, Convert 0xB0FCE0
+extern ScreenArt CustomizeBattleArt;    // MnScrnLCustomizeBattle.shp, MnScrnLCustomizeBattle.PAL: Shape 0xB0FAB8, ShapeAllocated 0xB0FCCD, Loaded 0xB0FCCE, Palette 0xB0FCD0, Convert 0xB0FCD4
+extern ScreenArt WOLOptionsArt;         // WOLOptions.shp, WOLOptions.PAL: Shape 0xB0FB2C, ShapeAllocated 0xB0FD50, Loaded 0xB0FD51, Palette 0xB0FD54, Convert 0xB0FD58
+extern ScreenArt WOLSoundOptionsArt;    // WOLSoundOptions.shp, WOLSoundOptions.PAL: Shape 0xB0FB54, ShapeAllocated 0xB0FD5C, Loaded 0xB0FD5D, Palette 0xB0FD60, Convert 0xB0FD64
+
+// (?) Each screen's loader, unloader and convert getter. The loader does
+// nothing when the art is loaded; otherwise the shape (at a render width
+// of 800 only), then the palette and convert, then Loaded. The unloader,
+// for loaded art: the shape freed when the loader allocated it (its flag
+// cleared), the pointer cleared either way, the palette freed and the
+// convert deleted (slot 0 with 1); Loaded cleared in any case.
+void LoadAutoLoginQueryArt();
+void UnloadAutoLoginQueryArt();
+ConvertClass * GetAutoLoginQueryConvert();
+void LoadQuickMatchArt();
+void UnloadQuickMatchArt();
+ConvertClass * GetQuickMatchConvert();
+void LoadBuddyListArt();
+void UnloadBuddyListArt();
+ConvertClass * GetBuddyListConvert();
+void LoadNewNickArt();
+void UnloadNewNickArt();
+ConvertClass * GetNewNickConvert();
+void LoadRegistrationArt();
+void UnloadRegistrationArt();
+ConvertClass * GetRegistrationConvert();
+void LoadLoginArt();
+void UnloadLoginArt();
+ConvertClass * GetLoginConvert();
+void LoadMultiplaySelectionArt();
+void UnloadMultiplaySelectionArt();
+ConvertClass * GetMultiplaySelectionConvert();
+void LoadMyInformationArt();
+void UnloadMyInformationArt();
+ConvertClass * GetMyInformationConvert();
+void LoadCustomMatchLobbyArt();
+void UnloadCustomMatchLobbyArt();
+ConvertClass * GetCustomMatchLobbyConvert();
+void LoadCoopGameSetupArt();
+void UnloadCoopGameSetupArt();
+ConvertClass * GetCoopGameSetupConvert();
+void LoadCustomizeBattleArt();
+void UnloadCustomizeBattleArt();
+ConvertClass * GetCustomizeBattleConvert();
+void LoadWOLOptionsArt();
+void UnloadWOLOptionsArt();
+ConvertClass * GetWOLOptionsConvert();
+void LoadWOLSoundOptionsArt();
+void UnloadWOLSoundOptionsArt();
+ConvertClass * GetWOLSoundOptionsConvert();
+
+// ---- The shell dialogs' art (wave 17a, shell pass) --------------------------
+//
+// (?) The dialog backgrounds PUDLGBGN, PUDLGBGA, PUDLGBGS and PUDLGBGY.SHP
+// and the main button MNBTTN.SHP, with whether the loader allocated each
+// (the four backgrounds, then the button); the palettes DIALOG, DIALOGY,
+// DIALOGN and MAINBTTN.PAL with their converts (MAINBTTN's convert is
+// CloseButtonConvert, below). Named by behavior, after the files.
+extern SHPStruct * DialogBackgroundShapes[4]; // 0xB0FC80  N, A, S, Y
+extern SHPStruct * MainButtonShape;           // 0xB0FACC
+extern bool DialogShapeAllocated[5];          // 0xB0FC90  the backgrounds, then the button
+extern BytePalette * DialogPalette;           // 0xB0FB64  DIALOG.PAL
+extern ConvertClass * DialogConvert;          // 0xB0FB68
+extern BytePalette * DialogYPalette;          // 0xB0FB6C  DIALOGY.PAL
+extern ConvertClass * DialogYConvert;         // 0xB0FB70
+extern BytePalette * DialogNPalette;          // 0xB0FB5C  DIALOGN.PAL
+extern ConvertClass * DialogNConvert;         // 0xB0FB60
+extern BytePalette * MainButtonPalette;       // 0xB0FB74  MAINBTTN.PAL
+
+// (?) The loaders (each shape with its flag; the palettes in the order
+// DIALOG, DIALOGY, DIALOGN, MAINBTTN), the releases (each shape freed
+// when allocated, its flag cleared, every pointer cleared; the palettes
+// DIALOGY, DIALOG, DIALOGN, MAINBTTN, each palette freed and its convert
+// deleted through slot 0 with 3) and two getters. Named by behavior.
+void LoadDialogShapes();
+void LoadDialogPalettes();
+void ReleaseDialogShapes();
+void ReleaseDialogPalettes();
+ConvertClass * GetDialogYConvert();
+ConvertClass * GetDialogNConvert();
+
+// ---- The loading screen's palettes (wave 17a, shell pass) -------------------
+//
+// (?) LDSCRN.PAL, the side's (LDSCRNA.PAL or LDSCRNS.PAL, or one named by
+// the caller), SPLDBR.PAL (the progress bar), the player's (MPLS*.PAL,
+// LoadLoadScreenPlayerPalette) and one named by the caller, each with its
+// convert. Named by behavior.
+extern BytePalette * LoadScreenPalette;        // 0xB0FB7C
+extern ConvertClass * LoadScreenConvert;       // 0xB0FB80
+extern BytePalette * LoadScreenSidePalette;    // 0xB0FB84
+extern ConvertClass * LoadScreenSideConvert;   // 0xB0FB88
+extern BytePalette * SplashBarPalette;         // 0xB0FB8C
+extern ConvertClass * SplashBarConvert;        // 0xB0FB90
+extern BytePalette * LoadScreenPlayerPalette;  // 0xB0FB94
+extern ConvertClass * LoadScreenPlayerConvert; // 0xB0FB98
+extern BytePalette * LoadScreenCustomPalette;  // 0xB0FB9C
+extern ConvertClass * LoadScreenCustomConvert; // 0xB0FBA0
+
+// (?) The title bar's and the progress bar's shape names for a screen of
+// `width` (a __fastcall; `height` in EDX and one stack argument are not
+// read): TTLBR640.SHP / SPLDBRS.SHP at a width of 640, else TTLBR800.SHP /
+// SPLDBRL.SHP. Named by behavior.
+char const * TitleBarShapeName(int width, int height, int unused);
+char const * SplashBarShapeName(int width, int height, int unused);
+
+// (?) The loading screen's palettes that are not loaded yet (a convert
+// still null): LDSCRN.PAL, the side's (LDSCRNA.PAL for `side` 0,
+// LDSCRNS.PAL for any other) and SPLDBR.PAL. Named by behavior.
+void LoadLoadScreenPalettes(int side);
+
+// (?) The three palettes above freed and their converts deleted (slot 0
+// with 1), each pair in turn. Named by behavior.
+void ReleaseLoadScreenPalettes();
+
+// (?) The side palette (or the custom one) made again from `fileName`:
+// the old convert deleted, the old palette freed, then CreateFromFile.
+// Named by behavior.
+void ReloadLoadScreenSidePalette(char const * fileName);
+void ReloadLoadScreenCustomPalette(char const * fileName);
+
+// (?) The custom convert deleted and its palette freed, then the
+// player's palette freed and its convert deleted. Named by behavior.
+void ReleaseLoadScreenPlayerPalettes();
+
+// (?) Which player's palette is loaded (0xB0FD68): 0 none, 1 a country's
+// (or none, for a country without one), 2 the observers'. Named by
+// behavior.
+extern int LoadScreenPlayerPaletteKind;
+
+// (?) The player's loading screen palette for `country` (a __fastcall):
+// the observers' (MPLSOBS.PAL, kind 2) in observer mode (Game::
+// ObserverMode), else the country's: MPLSU, MPLSK, MPLSF, MPLSG, MPLSUK,
+// MPLSL, MPLSI, MPLSC, MPLSR and MPYLS.PAL for countries 0 to 9 (kind 1;
+// another country loads nothing but is kind 1 all the same). When the
+// other kind is loaded, the four player and custom palettes and converts
+// go first (ReleaseLoadScreenPlayerPalettes' order); when this kind is
+// (the convert there), nothing happens: another country keeps the first
+// one's palette. With no convert the kind is 0 again and the palette is
+// loaded; with a convert but kind 0 it is loaded over the old pair, which
+// is not freed (quirk kept). Named by behavior.
+void LoadLoadScreenPlayerPalette(int country);
+
+// (?) `*from` copied into `*to` (a __fastcall: `to` in ECX, `from` in
+// EDX); answers `to`. Named by behavior.
+Point2D * CopyPoint(Point2D * to, Point2D const * from);
+
+// (?) `rect` moved in by `amount` on every side (a __fastcall: `rect` in
+// ECX, `amount` in EDX): X and Y up by it, Width and Height down by twice
+// it; a negative amount grows it. Named by behavior.
+void InsetRect(RectangleStruct * rect, int amount);
+
+// (?) Getters of the converts above. Named by behavior.
+ConvertClass * GetLoadScreenConvert();
+ConvertClass * GetLoadScreenSideConvert();
+ConvertClass * GetSplashBarConvert();
+ConvertClass * GetLoadScreenPlayerConvert();
+ConvertClass * GetLoadScreenCustomConvert();
+
 // (?) Lays the frame out for a screen of `width` by `height` (a
 // __fastcall: width in ECX, height in EDX): a screen wider than 1023 or
 // taller than 767 centres an 800 by 600 frame; the main and lower screen
@@ -438,9 +658,66 @@ struct OwnerDrawDialogElement
 	// WWUIStaticDrawMode: 0 text, 1 typewriter text, 2 PCX picture, 3
 	// shape, 4 animated shape).
 	int StaticDrawMode = 0;                   // +0x70
-	unsigned char Unknown_074[0x1C] = {};     // +0x74
+	// YRpp's names (wave 17a, shell pass): the shape a static control in
+	// mode 4 animates, its drawer and whether the loader allocated it
+	// (YRpp declares StaticShapeFlags an int; ResetControlDrawModeAndTimerProc
+	// stores one byte, so it is a byte here and the next three stay
+	// unknown), then the typewriter text's state (mode 1): how far it is
+	// revealed, its delay and step, and its colour adjustment.
+	ConvertClass * StaticShapeDrawer = nullptr; // +0x74
+	SHPStruct * StaticShape = nullptr;          // +0x78
+	unsigned char StaticShapeFlags = 0;         // +0x7C
+	unsigned char Unknown_07D[3] = {};          // +0x7D
+	int StaticTextRevealCount = 0;              // +0x80
+	int StaticTextRevealDelay = 0;              // +0x84
+	int StaticTextRevealStep = 0;               // +0x88
+	int StaticColorAdjust = 0;                  // +0x8C
 	int StaticSoundIndex = 0;                 // +0x90
 	unsigned char Unknown_094[0x16C] = {};    // +0x94  (TooltipVariant at +0xC0)
+
+	// YRpp's names for more of the bytes of Unknown_094 (wave 17a, shell
+	// pass), read and written as LayoutBand is: the animated shape's frame
+	// count (+0x94), current frame (+0x98), the tick of its last frame
+	// (+0x9C, GetTickCount), its frame delay in milliseconds (+0xA0), whether
+	// it runs (+0xA8, one byte) and the width a side-column control keeps
+	// from the frame's right end (+0xDC; 0 centres it in 0xA8 pixels).
+	int StaticFrameCount() const { return IntAt(0x94); }
+	void SetStaticFrameCount(int value) { SetIntAt(0x94, value); }
+	int StaticCurrentFrame() const { return IntAt(0x98); }
+	void SetStaticCurrentFrame(int value) { SetIntAt(0x98, value); }
+	int StaticLastFrameTick() const { return IntAt(0x9C); }
+	void SetStaticLastFrameTick(int value) { SetIntAt(0x9C, value); }
+	int StaticFrameDelayMs() const { return IntAt(0xA0); }
+	void SetStaticFrameDelayMs(int value) { SetIntAt(0xA0, value); }
+	bool StaticAnimationRunning() const { return Unknown_094[0xA8 - 0x94] != 0; }
+	void SetStaticAnimationRunning(bool value) { Unknown_094[0xA8 - 0x94] = value ? 1 : 0; }
+	int ExtraWidth() const { return IntAt(0xDC); }
+	void SetExtraWidth(int value) { SetIntAt(0xDC, value); }
+
+	// YRpp's names (wave 17a, shell pass), one byte each: SkipDraw (+0xBC),
+	// set on a dialog's animating controls while it fades out
+	// (SkipAnimatedControlDrawProc), and HasFadeAnimation (+0xBE), set while
+	// the fade-out runs (FadeDialog waits for it to clear).
+	bool SkipDraw() const { return Unknown_094[0xBC - 0x94] != 0; }
+	void SetSkipDraw(bool value) { Unknown_094[0xBC - 0x94] = value ? 1 : 0; }
+	bool HasFadeAnimation() const { return Unknown_094[0xBE - 0x94] != 0; }
+	void SetHasFadeAnimation(bool value) { Unknown_094[0xBE - 0x94] = value ? 1 : 0; }
+
+	// YRpp Unknown_0D4 (wave 17a, shell pass), one byte: set on the
+	// dialog's element when a SimpleDialogControl ends it (End).
+	bool Unknown0D4() const { return Unknown_094[0xD4 - 0x94] != 0; }
+	void SetUnknown0D4(bool value) { Unknown_094[0xD4 - 0x94] = value ? 1 : 0; }
+
+	// YRpp Alpha (+0xC8, an int; wave 17a, shell pass): 0xC0 for a text
+	// input on a compact dialog, 0 for the other controls
+	// (InitCompactDialogControlsProc).
+	int Alpha() const { return IntAt(0xC8); }
+	void SetAlpha(int value) { SetIntAt(0xC8, value); }
+
+private:
+	// The int at `offset` (from the element's start) within Unknown_094.
+	int IntAt(int offset) const;
+	void SetIntAt(int offset, int value);
 };
 
 #include "runtime/dictionary.h"
@@ -467,10 +744,96 @@ extern int CacheSurfaceCount; // 0xAC48B4
 void UpdateControlPosition(void * window, OwnerDrawLayoutSize * baseSize);
 
 // (?) UpdateControlPosition's EnumChildWindows callback (0x60C0C0,
-// __stdcall): a child `control` of PositionedDialog laid out again for the
-// new screen size from the OwnerDrawLayoutSize `baseSize` points at; 1 (go
-// on). Not converted yet: a seam. Named by behavior.
+// __stdcall; not in the ledger's index: converted from the disassembly
+// without a marker): a child `control` of PositionedDialog laid out again
+// for the new screen size from the OwnerDrawLayoutSize `baseSize` points
+// at; 1 (go on), also for a window of another parent, which is left alone.
+// The first of these that applies places it, then NudgeControl: a fixed
+// place (GetFixedControlRect, through PlaceControlAt); a side button
+// (owner-drawn, type 0, IsLayoutButtonA: PlaceSideButton) or another
+// IsLayoutButtonA control (PlaceSideColumnControl); the same for
+// IsLayoutButtonB (PlaceBottomSideButton, PlaceSideBottomControl); control
+// 0x695 of an IsListedDialogID dialog (PlaceBottomLeftControl); 0xE2's
+// 0x71D (PlaceSideBottomControlLow); any control of twelve dialogs
+// (CenterControlInGame); otherwise its window rectangle again, measured
+// from the parent's window rectangle (MoveWindow, no repaint). Named by
+// behavior.
 int UpdateControlPositionProc(void * control, std::intptr_t baseSize);
+
+// ---- The pieces of UpdateControlPositionProc (wave 17a, shell pass;
+// src/ui/ownerdrawposition.cpp). Each is a __fastcall; `control` is a
+// child window of an owner-drawn dialog. "The margin" is how far an 800 by
+// 600 frame sits from the parent's corner: (width - 800) / 2 and (height -
+// 600) / 2 of the parent's rectangle, each divided toward zero and 0 when
+// negative, and 0 both while the in-game frame is up
+// (SessionClass::IsInGameFrameActive). All moves are MoveWindow without a
+// repaint.
+
+// (?) The fixed place (X, Y, Width, Height) into `rect` of `control` on
+// `dialog` (its DialogID from Dialogs, 0 when it is not there, and the
+// control's id): seven controls of 0x94 on a screen at least 800 wide;
+// 0x72B of 0x103 and 0xBC7 by the player's side and the screen width;
+// 0x72F, 0x732, 0x78C, 0x78D and 0x78E of 0xBC, 0xBD, 0xC2 and 0xC9 at a
+// render width of 640, 800 or 1024 only. False (`rect` untouched)
+// otherwise. Named by behavior.
+bool GetFixedControlRect(void * dialog, void * control, RectangleStruct * rect);
+
+// (?) `control` moved to `rect` plus the margin (from its parent's window
+// rectangle), then its whole client area invalidated (no erase). Named by
+// behavior.
+void PlaceControlAt(void * control, RectangleStruct const * rect);
+
+// (?) A side button placed for a screen laid out for `baseSize`: out of
+// game 0x9C left of the parent's right end (the margin kept) at the
+// button-background row nearest to it, as big as SmallButtonAnimShape;
+// in game 0x93 left of the right end at its row of 0x2C pixels below the
+// sidebar's first (InGameButtonSlotRect), as big as SideButtonShape.
+// Named by behavior.
+void PlaceSideButton(void * control, OwnerDrawLayoutSize * baseSize);
+
+// (?) A side-column control kept its size and moved to the right end of
+// its parent (less the margin and its ExtraWidth, or centred in 0xA8
+// pixels without one), its Y shifted by the change of the vertical margin
+// from `baseSize`'s. Named by behavior.
+void PlaceSideColumnControl(void * control, OwnerDrawLayoutSize * baseSize);
+
+// (?) The bottom side button: as PlaceSideButton's X and size; out of game
+// on the last button-background row above the side bottom, in game on top
+// of InGameSideBottomRect. Named by behavior.
+void PlaceBottomSideButton(void * control);
+
+// (?) A control kept its size and moved to the parent's client right end
+// as PlaceSideColumnControl does, its bottom at the side bottom's top (in
+// game InGameSideBaseRect's). Named by behavior.
+void PlaceSideBottomControl(void * control);
+
+// (?) A control kept its size and moved 10 pixels right of the margin at
+// the bottom of the parent's client area (less the margin, 1 pixel up).
+// Named by behavior.
+void PlaceBottomLeftControl(void * control);
+
+// (?) As PlaceSideBottomControl with its bottom at the side bottom's
+// bottom end (in game InGameSideBaseRect's). Named by behavior.
+void PlaceSideBottomControlLow(void * control);
+
+// (?) In game only: `control`'s window rectangle (screen coordinates, not
+// from the parent) moved by the parent's margin, which is negative for a
+// parent narrower or lower than the frame; each coordinate at least 0.
+// Nothing out of game. Named by behavior.
+void CenterControlInGame(void * control);
+
+// (?) A pixel or two of correction for some controls, by their parent's
+// DialogID and their id: 0x694 on the 49 dialogs IsLayoutButtonA lists it
+// for one or seven pixels down (out of game only) or two down; a few
+// controls of 0x102, 0xBB, 0xBC, 0xBD, 0x103 (50 up on a screen at least
+// 800 wide), 0x108, 0x113 and 0x10E a pixel across, down or wider. Moves
+// only when something changed. Named by behavior.
+void NudgeControl(void * control);
+
+// (?) Whether `dialogID` (ECX) is one of 18 dialogs (0x125, 0xE7, 0x116,
+// 0xC2, 0xC9, 0x11D, 0x11C, 0x114, 0x2BC, 0x113, 0x109, 0x10F, 0x117, 0xE6,
+// 0xF3, 0xF4, 0x10E, 0x112). Named by behavior.
+bool IsListedDialogID2(int dialogID);
 
 // (?) The dialog UpdateControlPosition is laying out, which its callback
 // compares each child's parent with. Named by behavior.
@@ -579,6 +942,120 @@ extern int LayoutButtonCountB; // 0xAC4894
 int GetTextRevealDelay(void * dialog, void * control);
 int GetTextRevealStep(void * dialog, void * control);
 int GetColorAdjust(void * dialog, void * control);
+
+// ---- How the static controls draw (wave 17a, shell pass;
+// src/ui/ownerdrawdrawmode.cpp). The four pickers are __fastcalls with the
+// dialog in ECX and the control in EDX; each looks at the dialog's
+// DialogID (0 when it is not in Dialogs) and the control's id
+// (GetDlgCtrlID) only. "The 0x71C dialogs" are the 30 whose control 0x71C
+// animates the warning shape: 0x94, 0xD8, 0xF5, 0xE2, 0xD5, 0x101, 0x129,
+// 0xD7, 0xBB, 0x100, 0xD6, 0x125, 0x122, 0x112, 0xE7, 0x116, 0x11D, 0x11C,
+// 0xFE, 0x10F, 0x117, 0x114, 0xE6, 0xF3, 0xF4, 0x2BC, 0x10E, 0x108, 0xBC6
+// and 0xBC7.
+
+// (?) Whether the static `control` shows typewriter text (mode 1): 0x694
+// on the 49 dialogs IsLayoutButtonA lists it for; 0x6EC and 0x5A8 on
+// 0xBC, 0xBD, 0x102, 0xC2, 0xC9 and 0xBC6; 33 controls of 0x103 and 0xBC7;
+// 60 of 0x108 and 0xBC6; 0x695 of an IsListedDialogID dialog out of game
+// (the controls the text-reveal pickers know). Named by behavior.
+bool IsTypewriterControl(void * dialog, void * control);
+
+// (?) Whether the static `control` shows a PCX picture (mode 2): eight
+// controls each of 0xBC, 0xBD, 0xC2, 0xC9 and 0xBC6 (0x6D2 to 0x6D9), of
+// 0x102, 0xBC, 0xBD, 0xC2 and 0xC9 (0x6DA to 0x6E1), of 0xC2 and 0xC9
+// (0x754 to 0x75B), and 0x77F and 0x6DB of 0xBC6. Named by behavior.
+bool IsPictureControl(void * dialog, void * control);
+
+// (?) The frame delay of the static `control`: 1 for control 0x71C of the
+// 0x71C dialogs, 0 otherwise. Named by behavior.
+int GetFrameDelay(void * dialog, void * control);
+
+// (?) The drawer of the static `control`'s animated shape: GetShellConvert,
+// GetShell2Convert for 0x71C of the 0x71C dialogs, GetFSAConvert for
+// 0x94's 0x6EA, GetFSSConvert for its 0x6EC, GetScreenAnimConvert for
+// 0x72B of 0x103 and 0xBC7, GetWaitCycloConvert for 0xC4's 0x7A9. Named by
+// behavior.
+ConvertClass * GetAnimationDrawer(void * dialog, void * control);
+
+// (?) The animated shape of the static `control` (`allocated` set when it
+// was loaded for it): for 0x71C of the 0x71C dialogs
+// FileSystem::LoadWholeFileEx of WarningAnimShapeName (`allocated` from
+// it); FSAShape for 0x94's 0x6EA, FSSShape for its 0x6EC, ScreenAnimShape
+// for 0x72B of 0x103 and 0xBC7, WaitCycloShape for 0xC4's 0x7A9; null
+// otherwise (`allocated` untouched without a load). Named by behavior.
+SHPStruct * GetAnimationShape(void * dialog, void * control, bool * allocated);
+
+// YRpp OwnerDraw::ResetControlDrawModeAndTimerProc, an EnumChildWindows
+// callback (__stdcall): the owner-drawn static `control` (one in Dialogs;
+// nothing for another) set up to draw as its parent (GetParent) wants:
+// typewriter text (mode 1: reveal count 1, the delay, step and colour
+// adjustment of the pickers, not running, the typewriter sound
+// RulesClass::MessageCharTyped for 0x6F4 of 0x103 and 0xBC7, -1
+// otherwise); a PCX picture (mode 2; its ControlImage kept, cleared again
+// when null); or an animated shape (mode 4: the shape and its drawer once,
+// when it has none). Modes 2 and 4 restart the animation: frame 0, the
+// tick now (GetTickCount), the frame delay. Then a positive frame delay
+// (also one the control kept from before) sets timer 0 of the control
+// (SetTimer) and a mode-4 control runs; a mode-4 control without one
+// stops with its shape's frame count. Always 1 (go on).
+int ResetControlDrawModeAndTimerProc(void * control, std::intptr_t param);
+
+// YRpp OwnerDraw::SendTransitionCompleteToCustomTextChildProc, an
+// EnumChildWindows callback (__stdcall): message 0x4EE (wParam and lParam
+// 0) sent to `control` when IsTypewriterControl answers true for it on
+// its parent (GetParent). Always 1 (go on).
+int SendTransitionCompleteToCustomTextChildProc(void * control, std::intptr_t param);
+
+// (?) SendTransitionCompleteToCustomTextChildProc for each child window of
+// `dialog` (EnumChildWindows, parameter 0; a __fastcall). Named by
+// behavior.
+void SendTransitionComplete(void * dialog);
+
+// YRpp OwnerDraw::InitCompactDialogControlsProc, an EnumChildWindows
+// callback (__stdcall): for a `control` in Dialogs (nothing for another),
+// its ExtraWidth (+0xDC) from its parent's (GetParent) DialogID (0 when
+// the parent is not in Dialogs) and its id (GetDlgCtrlID): 0x25 for 0x71C
+// of the 0x71C dialogs, else 0xE for 0x6EC or 0x5A8 of 0xBC, 0xBD, 0xC2,
+// 0xC9, 0x102 and 0xBC6, else 0. When the parent is one of the 19 compact
+// dialogs (0x10D, 0xD9, 0xF0, 0xCE, 0x120, 0x121, 0x115, 0xD3, 0xCF,
+// 0x11F, 0xC3, 0x11B, 0xE1, 0x11E, 0xC4, 0x130, 0xD0, 0xFC and 0x126) the
+// parent's element gets LayoutBand 2 and the control Alpha 0xC0 when it
+// is a text input (IsTextInputControl's test, inline); every other
+// control gets Alpha 0. Always 1 (go on).
+int InitCompactDialogControlsProc(void * control, std::intptr_t param);
+
+// (?) An EnumChildWindows callback (__stdcall): the owner-drawn `control`
+// (one in Dialogs; nothing for another) told whether to skip its drawing
+// (SkipDraw set to `skip` != 0) when it animates on its parent
+// (GetParent; the DialogID 0 when the parent is not in Dialogs): 0x694 of
+// the typewriter dialogs or an IsListedDialogID2 one; 0x695 of an
+// IsListedDialogID dialog (in game too); 0x71C of the 0x71C dialogs; 0x468
+// of 0xBC, 0xBD, 0x102, 0xC2, 0xC9, 0xBC6, 0x105, 0x6B and 0x113; 0x6EC
+// and 0x5A8 of the first six; the 33 typewriter controls of 0x103 and
+// 0xBC7 and their 0x72B; the 60 of 0x108 and 0xBC6; an owner-drawn button
+// (style & 0xB == 0xB) of control type 0 that IsLayoutButtonA or
+// IsLayoutButtonB picks out on its parent. Always 1 (go on). Named by
+// behavior.
+int SkipAnimatedControlDrawProc(void * control, std::intptr_t skip);
+
+// (?) The owner-drawn `dialog` played out before it closes (a
+// __fastcall): nothing (false) in the in-game frame
+// (SessionClass::IsInGameFrameActive), for a window not in Dialogs, or
+// unless it opened animated in band 1 (HasOpenAnimation, LayoutBand 1) and
+// is visible (IsWindowVisible, asked either way). Otherwise
+// RulesClass::GUIMoveOutSound plays, the dialog is disabled (EnableWindow)
+// and its animating controls skip drawing (SkipAnimatedControlDrawProc,
+// 1), HasFadeAnimation is set and the dialog repainted (InvalidateRect);
+// then, until the painting code clears HasFadeAnimation or more than 5000
+// ms pass (GetTickCount), the messages are pumped (Message_Pump) and the
+// game's callback runs (Game::CallBack) in a campaign or skirmish
+// (GameMode 0 or 5), in the lobby or while the session is suspended, the
+// main loop (Game::MainLoop) otherwise unless it already runs, its true
+// ending the wait at once. The controls draw again
+// (SkipAnimatedControlDrawProc, 0), the dialog is enabled as it was;
+// true. When the dialog is gone from Dialogs after the controls were
+// told, false at once: it stays disabled.
+bool FadeDialog(void * dialog);
 
 } // namespace OwnerDraw
 

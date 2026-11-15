@@ -7,6 +7,7 @@ namespace FileSystem {
 BytePalette TEMPERAT_PAL; // 0x885780
 BytePalette ISOx_PAL;     // 0xABBED0
 BytePalette WAYPOINT_PAL; // 0x885180
+BytePalette TEMPERAT_PAL_Copy; // 0x885A80
 
 } // namespace FileSystem
 

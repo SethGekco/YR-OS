@@ -18,6 +18,12 @@ class Surface
 {
 public:
 	Surface() = default;
+
+	// The long dash of the dashed lines (YRpp Surface::PatternLong): five
+	// on, three off, twice. Data in the executable, not written by
+	// anything converted.
+	static bool PatternLong[16]; // 0x843128
+
 	// Stores the size; the vtable is Surface's (0x7E2198).
 	// gamemd 0x4AEC60 Surface::Surface(int, int)
 	Surface(int width, int height) : Width(width), Height(height) {}
@@ -572,6 +578,36 @@ public:
 	// back buffer): its description gives the size, the bytes per pixel
 	// and IsInVideoRam; with a null surface there is no description.
 	explicit DSurface(Platform::IDirectDrawSurface * surface);
+
+	// (?) The primary surface, made from the DirectDraw object and
+	// answered (a __fastcall static with `backBuffer` in ECX; null when
+	// the creation fails). Named by behavior after its log lines. First
+	// the hardware's capabilities (Video_Hardware_Caps, 0x4A4620):
+	// Game::CanStretchBlit is bit 0x40; without bit 0x10
+	// AllowSoftwareBlitFills is cleared. A new DSurface() asks for the
+	// primary surface (DDSD_CAPS, DDSCAPS_PRIMARYSURFACE); with
+	// `backBuffer` a flipping chain of one back buffer (FLIP, COMPLEX,
+	// DDSD_BACKBUFFERCOUNT 1), whose attached back buffer
+	// (GetAttachedSurface, DDSCAPS_BACKBUFFER) goes into `*backBuffer` as
+	// a DSurface around it (left alone when that fails). A failed
+	// CreateSurface is reported (Report_DirectDraw_Result with the success
+	// box asked for), the surface deleted, null answered. Otherwise the
+	// description is read again (a failure goes on with what it holds):
+	// bytes per pixel, IsAllocated, IsInVideoRam, the size, and the
+	// DirectDraw surface noted in Platform::PaletteSurface. A clipper is
+	// made (into Platform::Clipper), set to the active window and, when
+	// both work, given to the surface. The pixel format is copied to
+	// Platform::PrimaryPixelFormat; at two bytes per pixel (slot 28) the
+	// Drawing shifts are taken from its masks (left: the mask's trailing
+	// zero bits, at most 16; right: how far the mask moved down by them
+	// goes up until bit 7 is set, at most 8), Drawing::HalfbrightMask,
+	// QuarterbrightMask and EighthbrightMask built from 0x7F, 0x3F and
+	// 0x1F per component (moved right by its right shift and left by its
+	// left one) and Drawing::ColorMode set (see drawing/drawing.h). The
+	// log lines are dropped. Deliberate change: without a DirectDraw
+	// object (the original calls through the null object) the new surface
+	// is deleted and null answered.
+	static DSurface * Create_Primary(DSurface ** backBuffer);
 
 	// Slot 0: drops the primary surface's clipper (IsAllocated set, a
 	// DirectDraw surface and a clipper: SetClipper(null), Release, the

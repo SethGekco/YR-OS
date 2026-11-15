@@ -13,11 +13,10 @@ class FootClass;
 // (YRpp ParasiteClass.h), 0x58 bytes: an AbstractClass (0x24 bytes) followed
 // by the fields below. The vtable at 0x7EF890 has AbstractClass's 24 slots.
 // Converted from gamemd 0x6292B0 / 0x6296D0 / 0x6294D0 / 0x62AF50 / 0x62AF60
-// / 0x629720 / 0x62A8E0 / 0x62AB40 / 0x62AF70 / 0x62A4A0. Not converted,
-// answering AbstractClass's bodies meanwhile (MERGE): Load 0x6295B0 (slot
-// 5), Save 0x6296B0 (slot 6), PointerExpired 0x62A260 (slot 10) and Update
-// 0x629FD0 (slot 23); UpdateSquid 0x6297F0 and TryInfect 0x62A980 wait for
-// callees (see docs/PLAN.md).
+// / 0x629720 / 0x62A8E0 / 0x62AB40 / 0x62AF70 / 0x62A4A0 / 0x62A980 /
+// 0x6297F0. Not converted, answering AbstractClass's bodies meanwhile
+// (MERGE): Load 0x6295B0 (slot 5), Save 0x6296B0 (slot 6), PointerExpired
+// 0x62A260 (slot 10) and Update 0x629FD0 (slot 23).
 class ParasiteClass : public AbstractClass
 {
 public:
@@ -99,6 +98,22 @@ public:
 	// its recorded sight, the shroud around it is redrawn, and without a
 	// mega mission it drops its target and destination before going idle.
 	void TryInfect(FootClass * target);
+
+	// One frame of a squid holding its victim. Off the water the owner
+	// lets go (ExitUnit) and is held no longer. On water the victim stays
+	// paralyzed for the owner's first warhead's Paralyzes, and the grapple
+	// moves on by state: 0, the grab (the SQDG animation on the victim,
+	// state 1); 1, holding on until the pictures are through, then a shake
+	// (state 2 or 3 at random, with wakes); 2 and 3, the victim rolled one
+	// way or the other until the pictures are through (then state 4); 4,
+	// three splashes across the victim and the bite: a Culling warhead
+	// finishes a victim in the red (or the yellow, for an elite owner) -
+	// the owner gaining the kill when Trainable, letting go, the victim
+	// sinking, destroyed and stunned - and otherwise the weapon's Damage
+	// is dealt and, when the victim lives, another shake. Any other state
+	// lets go. A grapple animation then follows the victim, in the owner's
+	// colours and the light of the victim's cell.
+	void UpdateSquid();
 
 	FootClass * Owner;                 // +0x24
 	FootClass * Victim;                // +0x28

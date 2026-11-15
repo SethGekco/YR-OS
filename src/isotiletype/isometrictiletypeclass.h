@@ -64,10 +64,52 @@ struct IsoTileFile
 class IsometricTileTypeClass : public ObjectTypeClass
 {
 public:
+	IsometricTileTypeClass() = default;
+
+	// A tile type (YRpp's constructor; YRpp names the int arguments
+	// ArrayIndex, Minus65, Zero1 and Zero2). ObjectTypeClass's constructor
+	// on `name`, then: ArrayIndex `arrayIndex`; MarbleMadnessTile and
+	// NonMarbleMadnessTile 0xFFFF (not -1); unknown_2A0 0; CellColors an
+	// empty list (increment 10); NextVariant null; ToSnowTheater,
+	// ToTemperateTheater, TileAnimIndex and TileAttachesTo -1; TileOffset
+	// and TileZAdjust 0; unknown_2DC and unknown_2EC the low bytes of
+	// `minus65` and `zero1`; Morphable, ShadowCaster and RequiredByRMG
+	// false, AllowToPlace true; no cells across or down; VariantCount 1;
+	// DemandLoad false; AllowBurrowing true, AllowTiberium false;
+	// unknown_308 0. The type joins the invalid-type notification list,
+	// and Array unless `unlisted` (each when the vector takes it). Then
+	// Name becomes the first 48 characters of `name` (empty for null),
+	// FileName empty, and of ObjectTypeClass's flags RadarInvisible,
+	// Insignificant and Immune are set, Selectable, LegalTarget and
+	// AllowCellContent cleared.
+	IsometricTileTypeClass(int arrayIndex, int minus65, int zero1, char const * name, bool unlisted);
+
 	// A struct the executable keeps vectors of pointers to (RTTI
 	// "TileInsertType", vtables 0x7ECBFC and 0x7ECBDC; their functions
-	// are in runtime/lowervectors.cpp). Nothing converted reads one yet.
-	struct TileInsertType;
+	// are in runtime/lowervectors.cpp). The tile loader (0x545150, not
+	// converted) makes one (operator new(8)) for each tile set whose
+	// [TileSetNN] LastTilesInSet= is given and differs from the set's
+	// tile count: the tiles past that many were added after maps were
+	// saved, so a saved tile index at or past Position stands Count tiles
+	// further on now. The field names are chosen by behavior (YRpp has
+	// neither).
+	struct TileInsertType
+	{
+		int Position; // +0x00 (?) the index of the first tile the set added (in the saved numbering)
+		int Count;    // +0x04 (?) how many tiles it added
+	};
+
+	// (?) The loader's inserts, in tile order (0x545150 frees and empties
+	// it before it reads the theater). Named by behavior.
+	static DynamicVectorClass<TileInsertType *> TileInserts; // 0xAA1078
+
+	// (?) A tile index as a map saved it, in the numbering of the tiles
+	// loaded now: 0xFFFF (no tile) as it is; otherwise the index plus the
+	// Count of every insert, from the first on, whose Position is not past
+	// it, stopping at the first that is. Each Position is compared with the
+	// index as saved, not with the running sum. A static with the index in
+	// ECX in the executable. Named by behavior.
+	static int Adjust_Tile_Index(int index);
 
 	// gamemd 0x54A140 IsometricTileTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::IsotileType; }
@@ -150,6 +192,12 @@ public:
 	// Every tile of the loaded theater, by tile index (CellClass::
 	// IsoTileTypeIndex).
 	static DynamicVectorClass<IsometricTileTypeClass *> Array; // 0xA8ED28
+
+	// (?) The index in Array of the tile named `name` (ID, case-
+	// insensitive; a static with the name in ECX), the first that
+	// matches; 0xFFFF (not -1) when none does or the name is null. Named
+	// by behavior; the building types' ToTile= goes through it.
+	static int FindIndex(char const * name);
 
 	// (?) For each cell of the tile file, in the file's order, a block of
 	// 26 pixel values: the cell's two colours in 13 steps of brightness,

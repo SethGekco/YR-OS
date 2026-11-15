@@ -64,4 +64,15 @@ extern unsigned GameFlags; // 0xB76B30
 // GameFlags bit 0x100 set. Named by behavior.
 bool IsTeamLockedGame();
 
+// (?) The tournament kind of the internet game being set up (0xB76B24);
+// the game's start copies it into Tournament (2 when the teams are
+// locked). Zero until the internet code (not converted) sets it. Named by
+// behavior.
+extern int GameTournament; // 0xB76B24
+
+// (?) Whether the game is an internet one (SessionClass GameMode 4) that
+// is a tournament (GameTournament not 0) or has its teams locked
+// (GameFlags bit 0x100). Named by behavior.
+bool IsTournamentGame();
+
 } // namespace WOL

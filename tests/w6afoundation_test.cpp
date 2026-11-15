@@ -913,6 +913,9 @@ void TestFirstBuildable()
 	DynamicVectorClass<BuildingTypeClass *> empty;
 	Check("an empty list: null", house->FirstBuildableFromArray(empty) == nullptr);
 
+	// The superweapons are the test's statics: off the list before the
+	// house's destructor (0x4F7140) deletes what it holds.
+	house->Supers.Clear();
 	Unsorted::SWAllowed = oldAllowed;
 	RulesClass::Instance = oldRules;
 	HouseTypeClass::ArrayItems = nullptr;

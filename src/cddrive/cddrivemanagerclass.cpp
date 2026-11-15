@@ -1,6 +1,8 @@
 #include "cddrive/cddrivemanagerclass.h"
 
 #include "file/cdfileclass.h"
+#include "game/globals.h"
+#include "pending/seams_media.h"
 #include "platform/cd.h"
 #include "platform/file.h"
 #include "platform/windowops.h"
@@ -91,4 +93,15 @@ int CDDriveManagerClass::GetCDNumber(int drive, int timeout)
 int CDDriveManagerClass::GetCurrentCDNumber(int timeout)
 {
 	return GetCDNumber(CDFileClass::CurrentDrive, timeout); // 0x89E414; jmp 0x4A80D0
+}
+
+// gamemd 0x4790B0 CDDriveManagerClass::SetRequiredCD(int) (?)
+void CDDriveManagerClass::SetRequiredCD(int cd)
+{
+	if (Seam::Media_NoCD) { // 0x89E3A0, compared with 1
+		Game::RequiredCD = -2; // 0x81C1D0
+		return;
+	}
+	// Any disc number is Yuri's Revenge's (quirk kept).
+	Game::RequiredCD = cd < 0 ? cd : 2;
 }

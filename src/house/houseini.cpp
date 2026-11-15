@@ -7,7 +7,6 @@
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "lighting/lightconvertclass.h"
-#include "pending/seams_middle.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -285,7 +284,7 @@ void HouseClass::Read_INI(CCINIClass & ini)
 	TeamDelayTimer.Clock = static_cast<int>(static_cast<std::uint32_t>(std::bit_cast<std::uint64_t>(green) >> 32));
 	TeamDelayTimer.TimeLeft = RulesClass::Instance->TeamDelays.Items[AIDifficulty] + ArrayIndex * 175; // +0x115C, +0x184
 
-	Seam::BaseClass_Read_INI(&Base, ini, section); // 0x42EBE0
+	Base.Read_INI(ini, section); // 0x42EBE0
 	Base.Owner = this; // +0x5774
 }
 

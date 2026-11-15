@@ -2,6 +2,13 @@
 
 #include "ui/wwmouseclass.h"
 
+// The function at 0x4B5810 is in the ledger's function list as
+// FUN_004B5810: slot 0 of ToggleClass's vtable (0x7E8118), the deleting
+// destructor; it calls GadgetClass's destructor (0x4E1390) directly, then
+// frees the block when bit 0 of its flag is set.
+// gamemd 0x4B5810 ToggleClass::~ToggleClass() (deleting)
+ToggleClass::~ToggleClass() = default;
+
 // gamemd 0x723EA0 ToggleClass::TurnOn()
 void ToggleClass::TurnOn()
 {

@@ -18,6 +18,8 @@ char const * const EventClass::EventNames[47] = {
 // 0xA802C8 (see the header).
 EventQueue<128> EventClass::OutList;
 
+unsigned EventClass::CurrentFrameCRC = 0; // 0xAC51FC
+
 namespace {
 
 // What every constructor does with the house: a valid index is stored (as a

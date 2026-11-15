@@ -4,7 +4,7 @@
 // type index, kept in network byte order while a multiplayer game sends them
 // around. Names from YRpp's HouseClass.h (class UnitTrackerClass). Converted
 // from gamemd 0x748FD0 / 0x749020 / 0x749060 / 0x7490A0 / 0x7490C0 /
-// 0x7490D0 / 0x749100 / 0x749150 / 0x749040.
+// 0x7490D0 / 0x749100 / 0x749150 / 0x749040 / 0x749010.
 class UnitTrackerClass
 {
 public:
@@ -12,6 +12,9 @@ public:
 
 	// Zeroes all Capacity counters; UnitCount is Capacity.
 	UnitTrackerClass();
+
+	// Does nothing (a lone ret).
+	~UnitTrackerClass();
 
 	// Adds one to counter `index` when it is below UnitCount. The original
 	// has no lower bound; a negative index is refused here because it would

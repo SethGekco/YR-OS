@@ -3,6 +3,7 @@
 struct IStream;
 
 #include "core/basicstructures.h"
+#include "file/ccfileclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "runtime/vectorclass.h"
 
@@ -85,7 +86,79 @@ struct GameOptionsType
 	// zero; and the inverse (the padding ignored).
 	static int const ImageSize = 0x12C;
 	void Pack_Image(unsigned char * image) const;
+
+	// (?) No computer players: AIPlayers 0, every slot's country and
+	// colour -1 (the difficulties, starts and allies stay). Named by
+	// behavior.
+	void Clear_AI_Players();
 	void Unpack_Image(unsigned char const * image);
+};
+
+class CCINIClass;
+class INIClass;
+
+// The settings a kind of multiplayer game was last set up with (YRpp
+// SessionOptionsClass; 0x7C bytes; SessionClass's Skirmish, LAN and WOL),
+// kept in RA2MD.INI.
+struct SessionOptionsClass
+{
+	// (?) The options written to `section` of `ini`: GameMode (MPGameMode),
+	// ScenIndex, GameSpeed, Credits, UnitCount (integers), ShortGame,
+	// SuperWeaponsAllowed, BuildOffAlly, MCVRepacks, CratesAppear (yes or
+	// no) and Slot01 .. Slot07 (SlotData 1 .. 7, three integers each; slot
+	// 0 is not written). Named by behavior.
+	void Write(INIClass * ini, char const * section) const;
+
+	// (?) Write's counterpart: the INI's section lookup reset (INIClass::
+	// Reset) and the options read from `section` of `ini`. The defaults:
+	// GameMode the first game mode's index (MPGameModeClass::FirstMode;
+	// 0 without one, a deliberate guard), ScenIndex 0, the rest the rules'
+	// (RulesClass::Instance: GameSpeed, Money, UnitCount, ShortGame,
+	// SuperWeaponsAllowed, BuildOffAlly, MCVRedeploys, Crates). Slot01 ..
+	// Slot07 as three integers each (INIClass::Read3Integers) into
+	// SlotData 1 .. 7, defaulting to `firstSlotDefault` (slot 1) or
+	// `slotDefault` (the others), -2, -2. Named by behavior.
+	void Read(INIClass * ini, char const * section, int slotDefault, int firstSlotDefault);
+
+	int MPGameMode = 0;               // +0x00
+	int ScenIndex = 0;                // +0x04
+	int GameSpeed = 0;                // +0x08
+	int Credits = 0;                  // +0x0C
+	int UnitCount = 0;                // +0x10
+	bool ShortGame = false;           // +0x14
+	bool SuperWeaponsAllowed = false; // +0x15
+	bool BuildOffAlly = false;        // +0x16
+	bool MCVRepacks = false;          // +0x17
+	bool CratesAppear = false;        // +0x18
+	int SlotData[8][3] = {};          // +0x1C  (YRpp Vector3D<int>)
+};
+
+// (?) A serial port's settings (0x70 bytes): SessionClass's
+// SerialDefaults and the head of each phone book entry, under the INI keys
+// RA2MD.INI keeps them by. Named by behavior.
+struct SerialSettingsType
+{
+	int Port = 0;                 // +0x00  written in hexadecimal
+	int IRQ = 0;                  // +0x04
+	int Baud = 0;                 // +0x08
+	int DialMethod = 0;           // +0x0C  0 tone ("T"), 1 pulse ("P")
+	int InitStringIndex = 0;      // +0x10
+	int CallWaitStringIndex = 0;  // +0x14
+	int Compression = 0;          // +0x18
+	int ErrorCorrection = 0;      // +0x1C
+	char CallWaitString[16] = {}; // +0x20
+	char ModemName[64] = {};      // +0x30
+};
+static_assert(sizeof(SerialSettingsType) == 0x70);
+
+// (?) A phone book entry: its serial settings, then the name and the
+// number written before them ("%s|%s|%x|...", 0x83F384). Only the fields
+// read are declared; the number's length is not known. Named by behavior.
+struct PhoneEntryType
+{
+	SerialSettingsType Settings; // +0x00
+	char Name[0x2A] = {};        // +0x70
+	char Number[0x20] = {};      // +0x9A
 };
 
 // The multiplayer/session state (global instance at 0xA8B238). Only the
@@ -244,4 +317,173 @@ public:
 	// down one, the last (the eighth) keeps its value. Nothing for an index
 	// of 7 or more. Named by behavior.
 	void Remove_Port(int index);
+
+	// (?) The player row (PlayerRowNodes) whose node has the name of node
+	// `node` of NodeNameType::Array (compared without regard to case after
+	// both are narrowed through the text ring, WideToCharRing); 0 when
+	// none has. Named by behavior.
+	int Row_Of_Node(int node) const;
+
+	// Wave 17a (network pass): the fields the main loop and the network
+	// service read.
+
+	// YRpp's name (CommProtocolType): the main loop paces a LAN or Internet
+	// game by FrameDelayTimer only while it is 2.
+	int CommProtocol = 0;          // +0x14   0xA8B24C
+	// YRpp's names: the main loop's frame bookkeeping. ProcessTimer is
+	// timeGetTime() as a frame starts; ProcessTicks sums each frame's
+	// milliseconds (at most 1000 a frame), ProcessFrames counts them.
+	unsigned ProcessTimer = 0;     // +0x324  0xA8B55C
+	int ProcessTicks = 0;          // +0x328  0xA8B560
+	int ProcessFrames = 0;         // +0x32C  0xA8B564
+	// (?) The route server's address as this computer knows it (in
+	// YRpp's unknown_8AA): IPXManagerClass::Service writes the address a
+	// packet came from when the route server has moved (NAT). Named by
+	// behavior.
+	IPXAddressClass RouterAddress; // +0x8E4   0xA8BB1C
+	// YRpp's name: the file a recorded game is written to and played back
+	// from (the main loop's view and selection records).
+	CCFileClass RecordFile;        // +0x2354  0xA8D58C
+	// (?) The command line's -DESTNET (0x52F620): when it names a network
+	// number of four bytes, the flag is set and the number is kept as an
+	// address (node FF FF FF FF FF FF, socket 0); Game::Network::Init
+	// (0x5DA6C0) then turns the global channel's translation off. In
+	// YRpp's unknown_23C4. Named by behavior.
+	int HasDestNet = 0;            // +0x23C4  0xA8D5FC
+	IPXAddressClass DestNet;       // +0x23C8  0xA8D600
+	// (?) Set while the multiplayer set-up runs (the WOL lobby 0x52D9A0,
+	// the LAN lobby 0x5DC350; in YRpp's unknown_23C4): the network service
+	// then does not follow a player's new port, and the fade dialog keeps
+	// the game's callback running. Named by behavior.
+	bool InLobby = false;          // +0x23D6  0xA8D60E
+	// (?) The internet game may go through the route server: cleared by
+	// the command line's -NOROUTER (0x52F620); MaxAhead is 20 frames more
+	// with it (0x794BA0) and the network service watches for players whose
+	// port the NAT changed (in YRpp's unknown_2854). Named by behavior.
+	bool UseRouter = false;        // +0x3090  0xA8E2C8
+	// (?) Set while a fallback host is being chosen (the FALLBACKHOST
+	// handling 0x4C6CB0, Destroy_Connection 0x5DA750): the network service
+	// then leaves the route server's messages (OwnerTalkClass::Service)
+	// alone. Named by behavior.
+	bool ChoosingHost = false;     // +0x3098  0xA8E2D0
+	// (?) The main loop compares the frame with it before an empty
+	// function of this class (0x69A300, dropped). Named by behavior.
+	int unknown_30AC = 0;          // +0x30AC  0xA8E2E4
+	// (?) While it is not 0 the main loop sets Game::unknown_A8ED72.
+	int unknown_30D0 = 0;          // +0x30D0  0xA8E308
+	// (?) Bit 0: the callback (0x48D080) serves the serial port in a modem
+	// game (GameMode 1) only while it is set; the modem's commands
+	// (NullModemClass::Hangup_Modem, the modem dialogs) clear it while they
+	// talk to the modem. In YRpp's unknown_2854 run. Named by behavior.
+	unsigned ModemFlags = 0;       // +0x2880  0xA8DAB8
+	// YRpp's name (an int there): set while the session is suspended; the
+	// owner-draw fade (0x608070) then keeps the game's callback running
+	// instead of the main loop. In YRpp's unknown_2854 run.
+	int Suspended = 0;             // +0x287C  0xA8DAB4
+	// (?) Whether the taunts are on in a LAN game and in an Internet game
+	// (in YRpp's unknown_8AA), by their RA2MD.INI keys LANTaunts and
+	// WOLTaunts. Named by behavior.
+	bool LANTaunts = false;        // +0x1ED8  0xA8D110
+	bool WOLTaunts = false;        // +0x1ED9  0xA8D111
+	// (?) A serial game's side (in YRpp's unknown_2854 run): its low byte
+	// goes into the progress packets (SetProgress); the callback (0x48D080)
+	// ignores packets carrying its own.
+	int unknown_28F8 = 0;          // +0x28F8  0xA8DB30
+
+	// YRpp's Game::SetProgress (0x69AE90 with ECX the session; "actually is
+	// SessionClass::Callback", YRpp says). The loading screen's own share
+	// (ProgressScreenClass::Instance, player 0) is raised to `percent`
+	// (halved, toward zero, on a random map: ScenarioClass::IsRandom) when
+	// it is below it (0x643C50, not converted). Unless this computer is the
+	// only node (NodeNameType::Array.Count 1) the share (x 100, truncated)
+	// is sent to the other players and waited on for up to 240 ticks, 20 ms
+	// a round:
+	// - a modem or null-modem game (GameMode 1, 2): a 250-byte packet of
+	//   kind 0x6C (its first dword) with unknown_28F8's low byte at +0x18
+	//   and the share at +0x19, through NullModemClass::Instance's
+	//   Send_Message (no acknowledgement), its Service run; the wait lasts
+	//   while more than 5 packets are queued (Num_Send), the input checked
+	//   (InputManagerClass::Check) and the port served each round;
+	// - a LAN or Internet game (3, 4): a packet of kind 0x0F with the first
+	//   node's name (narrowed) at +4 and the share at +0x2F, its first 0x33
+	//   bytes broadcast on the global channel without acknowledgement, or
+	//   from 99.95 on sent to each other node by name with one
+	//   (Send_Named_Message); then the callback (Game::CallBack) and the
+	//   wait while the global channel has more than 5 queued, the messages
+	//   pumped and the callback run each round.
+	// The callback ends it (any game mode). Nothing at all in Armageddon
+	// mode (Unsorted::ArmageddonMode).
+	void SetProgress(int percent);
+
+	// (?) The multiplayer settings saved to RA2MD.INI (the RA2MD INI object,
+	// CCINIClass::INI_RA2MD at 0x8870C0, written to a RawFileClass of
+	// "RA2MD.INI" by CCINIClass::WriteCCFile, 0x474430, not converted): see
+	// Write_Settings_To. Nothing while the INI object is not declared
+	// (MERGE). Named by behavior.
+	void Write_Settings();
+
+	// Not a game function: Write_Settings' entries into `ini`. Under
+	// [MultiPlayer] PhoneIndex, WOLLimitResolution, LastNickSlot, Handle
+	// (widened), Color, ColorEx, Side (a house type), SideEx and GameMode
+	// (the game mode's index, +0x28, or 0 without one); the Skirmish, LAN
+	// and WOL options under [Skirmish], [LAN] and [WonlinePref];
+	// [SerialDefaults] emptied and written from SerialDefaults (the dial
+	// method by its letter); [InitStrings] emptied and written as 000, 001,
+	// ...; [PhoneBook] emptied and written from the last entry back, each
+	// as "name|number|port (hex)|IRQ|baud|compression|error
+	// correction|dial method|init string index|call wait index|call wait
+	// string" under its index.
+	void Write_Settings_To(CCINIClass & ini) const;
+
+	// (?) The chat settings saved to RA2MD.INI as Write_Settings saves its
+	// own (nothing while the INI object is not declared, MERGE): see
+	// Write_Chat_Settings_To. Named by behavior.
+	void Write_Chat_Settings();
+
+	// Not a game function: Write_Chat_Settings' entries into `ini`: under
+	// [MultiPlayer] WOLTaunts, LANTaunts, WOLScrollText
+	// (AnimateInternetMessages) and LANScrollText (AnimateLanMessages), as
+	// yes or no.
+	void Write_Chat_Settings_To(CCINIClass & ini) const;
+
+	// (?) The random choices of the lobby made ("Processing Random
+	// Assignments"). Each node of NodeNameType::Array (the count read
+	// once): an observer (InitialCountry or Country -3) gets Country -3,
+	// InitialCountry -1, Color 8, InitialColor -1; otherwise a random side
+	// (InitialCountry -2) becomes the game mode's RandomHumanCountryIndex
+	// (slot 27; without a mode the scenario's generator 0 to 9) with
+	// InitialCountry -1, and a random colour (InitialColor -2) one from the
+	// generator 0 to 7 drawn again while Is_Color_Taken (Color and
+	// InitialColor -1 meanwhile). The first node's Color becomes
+	// PlayerColor. Then each computer slot (Config.AISlots): a side of -2
+	// from RandomAICountryIndex (slot 28; the generator without a mode), a
+	// colour of -2 as Random_Color draws it (inline). The prints are
+	// compiled out. Named by behavior.
+	void Process_Random_Assignments();
+
+	// (?) Whether a colour is taken: by a lobby player (NodeNameType::
+	// Array's GetPickedColor) or a computer player (Config.AISlots.Colors).
+	// -2 (random) never is. Named by behavior.
+	bool Is_Color_Taken(int color) const;
+
+	// (?) A side from the scenario's generator, 0 to 9. Named by behavior;
+	// SetSide draws the same way inline.
+	static int Random_Side();
+
+	// (?) A colour 0 to 7 from the scenario's generator that no lobby
+	// player and no computer player has, drawn again while it is taken
+	// (quirk kept: with all eight taken this never ends). Named by
+	// behavior; SetColor draws the same way inline.
+	int Random_Color() const;
+
+	char Handle[20] = {};             // +0x148  YRpp's name: the player's name
+	SessionOptionsClass Skirmish;     // +0x18C  (YRpp)
+	SessionOptionsClass LAN;          // +0x208  (YRpp)
+	SessionOptionsClass WOL;          // +0x284  (YRpp)
+	bool WOLLimitResolution = false;  // +0x308  (YRpp)
+	int LastNickSlot = 0;             // +0x30C  (YRpp)
+	int PhoneIndex = 0;               // +0x2884 (?) by its INI key
+	SerialSettingsType SerialDefaults; // +0x2888 (?) by its INI section
+	DynamicVectorClass<PhoneEntryType *> PhoneBook; // +0x28FC (?) vtable 0x7F11B4
+	DynamicVectorClass<char *> InitStrings;          // +0x2914 (?) vtable 0x7E5BC4; malloc'd texts
 };

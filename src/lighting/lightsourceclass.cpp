@@ -52,6 +52,31 @@ LightSourceClass::~LightSourceClass()
 	// AbstractClass::~AbstractClass (0x4101F0) follows.
 }
 
+// gamemd 0x5549A0 LightSourceClass::DeleteAll() (?)
+void LightSourceClass::DeleteAll()
+{
+	LightingEnabled = false; // 0x829AE4
+	while (Array.Count != 0) {
+		if (Array.Items[0] != nullptr) {
+			delete Array.Items[0]; // slot 8 with 1
+		}
+		// Quirk kept: the front entry goes as well, though the destructor
+		// already took the light out of Array; the light behind it then
+		// leaves Array undeleted (it lives on, unlisted). Count is checked
+		// against 0 first (RemoveItem in line).
+		if (Array.Count > 0) {
+			Array.RemoveItem(0);
+		}
+	}
+	while (PendingCells.Count != 0) {
+		::operator delete(PendingCells.Items[0]); // 0x7C8B3D
+		if (PendingCells.Count > 0) {
+			PendingCells.RemoveItem(0);
+		}
+	}
+	LightingEnabled = true;
+}
+
 // gamemd 0x554A60 LightSourceClass::Activate(DWORD)
 void LightSourceClass::Activate(bool deferred)
 {

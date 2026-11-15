@@ -171,6 +171,23 @@ void ParticleSystemClass::UnInit()
 	TimeToDie = true;
 }
 
+// gamemd 0x62E650 ParticleSystemClass::UnInit_All_Particles() (?)
+void ParticleSystemClass::UnInit_All_Particles()
+{
+	for (int i = Particles.Count - 1; i >= 0; --i) { // +0xCC
+		if (i >= Particles.Count) {
+			continue; // the list shrank under the index
+		}
+		Particles.Items[i]->UnInit(); // +0xC0; slot 62
+		// Then the entry now at i looked for (the vector's slot 4) and
+		// removed (RemoveItem in line).
+		int const index = Particles.FindItemIndex(Particles.Items[i]);
+		if (index != -1) {
+			Particles.RemoveItem(index);
+		}
+	}
+}
+
 // gamemd 0x62FE90 ParticleSystemClass::PointerExpired(AbstractClass *, bool)
 void ParticleSystemClass::PointerExpired(AbstractClass * object, bool removed)
 {

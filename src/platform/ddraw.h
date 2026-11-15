@@ -15,12 +15,14 @@ namespace Platform {
 // the host, so these are `int`).
 constexpr int DD_OK = 0;
 constexpr int DDERR_SURFACELOST = static_cast<int>(0x887601C2u);
+constexpr int DDERR_UNSUPPORTED = static_cast<int>(0x80004001u); // E_NOTIMPL
 
 // DDSURFACEDESC flags and capabilities the code sets.
 constexpr unsigned DDSD_CAPS = 0x1;
 constexpr unsigned DDSD_HEIGHT = 0x2;
 constexpr unsigned DDSD_WIDTH = 0x4;
 constexpr unsigned DDSD_BACKBUFFERCOUNT = 0x20;
+constexpr unsigned DDSCAPS_BACKBUFFER = 0x4;
 constexpr unsigned DDSCAPS_COMPLEX = 0x8;
 constexpr unsigned DDSCAPS_FLIP = 0x10;
 constexpr unsigned DDSCAPS_OFFSCREENPLAIN = 0x40;
@@ -79,6 +81,21 @@ struct DDSurfaceDesc
 	unsigned Caps = 0;            // +0x68 ddsCaps.dwCaps
 };
 
+// DDSCAPS, 4 bytes.
+struct DDSCaps
+{
+	unsigned Caps = 0; // +0x00 dwCaps
+};
+
+// DDCAPS, 0x13C bytes (DirectX 5 and later: `Size` says 0x13C); the code
+// reads only dwCaps. Value-initialized it is the executable's zeroing.
+struct DDCaps
+{
+	unsigned Size = 0;          // +0x00 dwSize
+	unsigned Caps = 0;          // +0x04 dwCaps
+	unsigned Rest[0x4D] = {};   // +0x08 .. +0x13B
+};
+
 // The Windows RECT DirectDraw takes: right and bottom exclusive.
 struct DDRect
 {
@@ -95,11 +112,23 @@ struct DDBltFX
 	unsigned FillColor = 0;  // +0x50 dwFillColor (the 19 words between are zero)
 };
 
+// The methods added for DSurface::Create_Primary (0x4BA770; wave 17a:
+// CreateClipper, GetCaps, GetAttachedSurface, SetHWnd) are not pure: the
+// test doubles made before them do not answer them. Without an override
+// each answers DDERR_UNSUPPORTED (E_NOTIMPL) and stores nothing.
+
 class IDirectDrawClipper
 {
 public:
 	virtual ~IDirectDrawClipper() = default;
 	virtual unsigned Release() = 0; // +0x08
+	// +0x20: the clipper follows `window`'s client area (`flags` 0).
+	virtual int SetHWnd(unsigned flags, void * window)
+	{
+		(void)flags;
+		(void)window;
+		return DDERR_UNSUPPORTED;
+	}
 };
 
 class IDirectDrawSurface
@@ -111,6 +140,14 @@ public:
 	// `destRect` of this surface.
 	virtual int Blt(DDRect * destRect, IDirectDrawSurface * source, DDRect * sourceRect, unsigned flags,
 		DDBltFX * fx) = 0;
+	// +0x30: the surface attached to this one with capabilities `caps` (a
+	// flipping chain's back buffer: DDSCAPS_BACKBUFFER), with a reference.
+	virtual int GetAttachedSurface(DDSCaps * caps, IDirectDrawSurface ** attached)
+	{
+		(void)caps;
+		(void)attached;
+		return DDERR_UNSUPPORTED;
+	}
 	virtual int GetBltStatus(unsigned flags) = 0;          // +0x34
 	virtual int GetSurfaceDesc(DDSurfaceDesc * desc) = 0;  // +0x58
 	virtual int IsLost() = 0;                              // +0x60
@@ -126,13 +163,35 @@ class IDirectDraw
 {
 public:
 	virtual ~IDirectDraw() = default;
+	// +0x10: a new clipper (`flags` 0) into `clipper`.
+	virtual int CreateClipper(unsigned flags, IDirectDrawClipper ** clipper, void * outer)
+	{
+		(void)flags;
+		(void)clipper;
+		(void)outer;
+		return DDERR_UNSUPPORTED;
+	}
 	// +0x18: a new surface as `desc` describes it.
 	virtual int CreateSurface(DDSurfaceDesc * desc, IDirectDrawSurface ** surface, void * outer) = 0;
+	// +0x2C: the hardware's capabilities into `driverCaps` and the
+	// emulation's into `helCaps` (either may be null).
+	virtual int GetCaps(DDCaps * driverCaps, DDCaps * helCaps)
+	{
+		(void)driverCaps;
+		(void)helCaps;
+		return DDERR_UNSUPPORTED;
+	}
 };
 
 // The DirectDraw object (YRpp DirectDrawWrap::lpDD, 0x8A0094) and the
 // primary surface's clipper (0x8A0DCC). Null until something makes them.
 extern IDirectDraw * DirectDraw;       // 0x8A0094
 extern IDirectDrawClipper * Clipper;   // 0x8A0DCC
+
+// (?) The primary surface's pixel format (0x8A0948, DDPIXELFORMAT's eight
+// words), copied by DSurface::Create_Primary (0x4BA770) from the surface's
+// description; its masks (+0x10 .. +0x18, 0x8A0958 .. 0x8A0960) give the
+// Drawing shifts. Named by behavior.
+extern DDPixelFormat PrimaryPixelFormat; // 0x8A0948
 
 } // namespace Platform

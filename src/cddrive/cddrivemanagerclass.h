@@ -32,6 +32,13 @@ public:
 	// timeout in ECX). Named by behavior.
 	static int GetCurrentCDNumber(int timeout);
 
+	// (?) Chooses the disc the game wants (Game::RequiredCD): -2 when the
+	// game runs without CDs (Seam::Media_NoCD), else `cd` when it is
+	// negative and 2 (Yuri's Revenge) for any disc number (quirk kept: the
+	// number asked for is not kept). The argument comes in ECX. Named by
+	// behavior.
+	static void SetRequiredCD(int cd);
+
 	int Drives[26] = {};   // +0x00
 	int Count = 0;         // +0x68
 	int unknown_6C = 0;    // +0x6C

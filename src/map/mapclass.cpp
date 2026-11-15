@@ -1794,23 +1794,22 @@ void MapClass::InitCells()
 	unknown_134 = 0; // +0x134
 	for (int i = 0; i < 0x40000; ++i) {
 		if (i < Cells.Capacity && Cells.Items[i] != nullptr) { // +0x140, +0x13C
-			CellClass * const cell = Cells.Items[i];
-			// The constructor (0x47BBF0) run over the live cell, without
-			// its destructor. The executable's constructor keeps the upper
-			// bits of AltFlags (all but the low five), Flags (the top nine)
-			// and the two occupation words (all but the low byte); a C++
-			// constructor clears them, so they are carried over by hand.
-			unsigned const altFlags = cell->AltFlags & ~0x1Fu;
-			unsigned const flags = cell->Flags & 0xFF800000u;
-			unsigned const occupation = cell->OccupationFlags & ~0xFFu;
-			unsigned const altOccupation = cell->AltOccupationFlags & ~0xFFu;
-			new (cell) CellClass();
-			cell->AltFlags |= altFlags;
-			cell->Flags |= flags;
-			cell->OccupationFlags |= occupation;
-			cell->AltOccupationFlags |= altOccupation;
+			Reconstruct_Cell(Cells.Items[i]); // 0x47BBF0 over the live cell
 		}
 	}
+}
+
+void MapClass::Reconstruct_Cell(CellClass * cell)
+{
+	unsigned const altFlags = cell->AltFlags & ~0x1Fu;
+	unsigned const flags = cell->Flags & 0xFF800000u;
+	unsigned const occupation = cell->OccupationFlags & ~0xFFu;
+	unsigned const altOccupation = cell->AltOccupationFlags & ~0xFFu;
+	new (cell) CellClass();
+	cell->AltFlags |= altFlags;
+	cell->Flags |= flags;
+	cell->OccupationFlags |= occupation;
+	cell->AltOccupationFlags |= altOccupation;
 }
 
 // gamemd 0x578AC0 MapClass::CountRedraw() (?)

@@ -1,5 +1,6 @@
 #include "house/houseclass.h"
 
+#include "house/enumconnectionpointsclass.h"
 #include "housetype/housetypeclass.h"
 #include "platform/com.h"
 #include "platform/ime.h"
@@ -7,6 +8,7 @@
 #include "types/technotypeclass.h"
 
 #include <cstring>
+#include <new>
 
 // The automation interfaces IHouse (+0x24) and IPublicHouse (+0x28): the
 // entries the other house files have not converted. Each executable entry
@@ -84,6 +86,23 @@ bool HouseClass::Is_Power_Satisfied() const
 {
 	// Only AL is set: the rest of EAX keeps the interface pointer.
 	return PowerOutput >= PowerDrain; // +0x53A4, +0x53A8
+}
+
+// gamemd 0x5024F0 HouseClass::EnumConnectionPoints(IEnumConnectionPoints **)
+long HouseClass::EnumConnectionPoints(IEnumConnectionPoints ** out) const
+{
+	if (out == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// operator new(0x24) (0x7C8E17), then the constructor (0x4A0C20) over
+	// WaypointPath (+0x16064, +0x16038 from the interface).
+	auto * const points = new (std::nothrow) EnumConnectionPointsClass(WaypointPath);
+	if (points == nullptr) {
+		return static_cast<long>(0x8007000Eu); // E_OUTOFMEMORY, `*out` untouched
+	}
+	points->AddRef(); // slot 1
+	*out = points;
+	return 0;
 }
 
 // gamemd 0x502550 HouseClass::FindConnectionPoint(REFIID, IConnectionPoint **)

@@ -245,6 +245,26 @@ void SessionClass::Remove_Port(int index)
 	}
 }
 
+#include "text/convert.h"
+
+// gamemd 0x69BC60 SessionClass::Row_Of_Node(int) (?)
+int SessionClass::Row_Of_Node(int node) const
+{
+	for (int row = 0; row < 8; ++row) { // 0xA8DA90 .. 0xA8DAB0
+		// Both names through the text ring, the node's first (read
+		// unchecked, as the executable does).
+		char const * const name = WideToCharRing(NodeNameType::Array.Items[node]->Name); // 0xA8DA78; 0x7350C0
+		NodeNameType const * const entry = PlayerRowNodes[row];
+		char const * const rowName = entry != nullptr ? WideToCharRing(entry->Name) : nullptr;
+		// Deliberate: an empty row matches nothing (the executable hands
+		// _stricmp the null text).
+		if (rowName != nullptr && Platform_Stricmp(name, rowName) == 0) { // 0x7C8D20
+			return row;
+		}
+	}
+	return 0;
+}
+
 #include "platform/com.h"
 #include "trigger/triggerimage.h"
 
@@ -360,5 +380,421 @@ void GameOptionsType::Unpack_Image(unsigned char const * image)
 	MCVRedeploy = image[0xD0] != 0;
 	for (int i = 0; i < 45; ++i) {
 		MapDescription[i] = static_cast<unsigned short>(Get16(image, 0xD2 + 2 * i));
+	}
+}
+
+#include "ipx/ipxmanagerclass.h"
+#include "ipx/nullmodemclass.h"
+#include "pending/seams_net.h"
+#include "platform/sleep.h"
+#include "runtime/fpu.h"
+#include "runtime/systemtimer.h"
+#include "ui/inputmanagerclass.h"
+#include "ui/progressscreenclass.h"
+
+namespace {
+
+// ScenarioClass::IsRandom (+0x34BD, YRpp's name): not declared by
+// scenario/scenarioclass.h yet (MERGE: the read becomes direct once it
+// is); false meanwhile.
+template<class Scenario>
+bool Is_Random_Of(Scenario const * scenario)
+{
+	if constexpr (requires { scenario->IsRandom; }) {
+		return scenario->IsRandom;
+	} else {
+		(void)scenario;
+		return false;
+	}
+}
+
+// The loading screen's own share in percent, truncated (fmul 100.0,
+// _ftol 0x7C5F00).
+int Own_Percent()
+{
+	return FPU::Ftol(FPU::Chop_Multiply(ProgressScreenClass::Instance.GetPlayerShare(0), 100.0)); // 0x643E90
+}
+
+// SetProgress's wait: a countdown of 240 ticks (inline, its StartTime from
+// SystemTimer::GetTime as the wait began): true while time is left.
+bool Wait_Left(unsigned start)
+{
+	int left = 0xF0;
+	if (start != 0xFFFFFFFFu) {
+		int const elapsed = static_cast<int>(SystemTimer::GetTime() - start); // 0x6C8C40
+		if (elapsed >= left) {
+			return false;
+		}
+		left -= elapsed;
+	}
+	return left > 0;
+}
+
+} // namespace
+
+// gamemd 0x69AE90 SessionClass::SetProgress(int)
+void SessionClass::SetProgress(int percent)
+{
+	if (Unsorted::ArmageddonMode) { // 0xA8ED6B
+		return;
+	}
+	int value = percent;
+	if (Is_Random_Of(ScenarioClass::Instance)) { // 0xA8B230; +0x34BD
+		value /= 2;
+	}
+	double const share = FPU::Chop_Multiply(ProgressScreenClass::Instance.GetPlayerShare(0), 100.0); // 0x643E90; 0x7E2AC0
+	if (share < static_cast<double>(value)) {
+		Seam::ProgressScreenClass_SetPlayerProgress(&ProgressScreenClass::Instance, 0, static_cast<double>(value), -1, -1); // 0x643C50
+	}
+	if (NodeNameType::Array.Count == 1) { // +0x284C: 0xA8DA84
+		return;
+	}
+	unsigned const start = SystemTimer::GetTime(); // 0x6C8C40
+	switch (GameMode) { // +0x00
+	case 1:
+	case 2: {
+		unsigned char packet[0xFA] = {};
+		int const kind = 0x6C;
+		std::memcpy(packet, &kind, 4);
+		int const own = Own_Percent();
+		std::memcpy(packet + 0x19, &own, 4);
+		packet[0x18] = static_cast<unsigned char>(unknown_28F8); // 0xA8DB30
+		NullModemClass & modem = NullModemClass::Instance; // 0xA8EA70
+		modem.Send_Message(packet, 0xFA, 0); // 0x5F1BF0
+		modem.Service();                     // 0x5F1C60
+		while (modem.Num_Send() > 5) {       // 0x5F1EA0
+			if (!Wait_Left(start)) {
+				break;
+			}
+			Platform::Sleep_For(20); // Sleep, 0x7E11F0
+			// Deliberate: no input manager, no check (read unchecked).
+			if (InputManagerClass::Instance != nullptr) { // 0x87F770
+				InputManagerClass::Instance->Check(); // 0x54F000
+			}
+			modem.Service();
+		}
+		break;
+	}
+	case 3:
+	case 4: {
+		unsigned char packet[0x1C7] = {};
+		int const kind = 0x0F;
+		std::memcpy(packet, &kind, 4);
+		int const own = Own_Percent();
+		std::memcpy(packet + 0x2F, &own, 4);
+		// strcpy of the first node's name (narrowed through the text ring,
+		// 0x7350C0) to +4. Deliberate: bounded by the packet (a node name
+		// is 20 characters at most).
+		char const * const name = NodeNameType::Array.Count > 0 // Deliberate: the first node read unchecked
+			? WideToCharRing(NodeNameType::Array.Items[0]->Name) // 0xA8DA78
+			: nullptr;
+		if (name != nullptr) {
+			std::size_t const length = std::strlen(name);
+			std::memcpy(packet + 4, name, length + 1 < sizeof(packet) - 4 ? length + 1 : sizeof(packet) - 5);
+		}
+		// The share as the packet holds it (fild of +0x2F) against 99.95
+		// (0x7F12F0).
+		if (static_cast<double>(own) < 99.95) {
+			IPXManagerClass::Instance.Send_Global_Message(packet, 0x33, 0, nullptr, 0, 0); // 0x5410F0
+		} else {
+			for (int node = 1; node < NodeNameType::Array.Count; ++node) {
+				// "Sending guarenteed progress message" (0x83F674; the print
+				// 0x4068E0 is compiled out).
+				IPXManagerClass::Instance.Send_Named_Message(packet, 0x33, 1,
+					NodeNameType::Array.Items[node]->Name); // 0x541260
+			}
+		}
+		Game::CallBack(); // 0x48D080
+		while (IPXManagerClass::Instance.Global_Num_Send() > 5) { // 0x5422D0
+			if (!Wait_Left(start)) {
+				break;
+			}
+			Platform::Sleep_For(20);
+			Message_Pump();   // 0x5D4D50
+			Game::CallBack();
+		}
+		break;
+	}
+	default:
+		break;
+	}
+	Game::CallBack();
+}
+
+#include "file/rawfileclass.h"
+#include "ini/cciniclass.h"
+#include "mpgamemode/mpgamemodeclass.h"
+#include "rules/rulesclass.h"
+
+#include <cstdio>
+
+// gamemd 0x698F90 SessionOptionsClass::Write(INIClass *, char const *) const (?)
+void SessionOptionsClass::Write(INIClass * ini, char const * section) const
+{
+	ini->WriteInteger(section, "GameMode", MPGameMode, 0); // 0x5275C0
+	ini->WriteInteger(section, "ScenIndex", ScenIndex, 0);
+	ini->WriteInteger(section, "GameSpeed", GameSpeed, 0);
+	ini->WriteInteger(section, "Credits", Credits, 0);
+	ini->WriteInteger(section, "UnitCount", UnitCount, 0);
+	ini->WriteBool(section, "ShortGame", ShortGame); // 0x529560
+	ini->WriteBool(section, "SuperWeaponsAllowed", SuperWeaponsAllowed);
+	ini->WriteBool(section, "BuildOffAlly", BuildOffAlly);
+	ini->WriteBool(section, "MCVRepacks", MCVRepacks);
+	ini->WriteBool(section, "CratesAppear", CratesAppear);
+	for (int slot = 1; slot < 8; ++slot) {
+		char key[16];
+		std::snprintf(key, sizeof(key), "Slot%02d", slot); // sprintf 0x7C8EF4
+		ini->Write3Integers(section, key, SlotData[slot][0], SlotData[slot][1], SlotData[slot][2]); // 0x477510
+	}
+}
+
+// gamemd 0x697F10 SessionOptionsClass::Read(INIClass *, char const *, int, int) (?)
+void SessionOptionsClass::Read(INIClass * ini, char const * section, int slotDefault, int firstSlotDefault)
+{
+	ini->Reset(); // 0x526B00
+	// Deliberate guard: without any game mode the default is 0 (the
+	// original reads the first mode's index unchecked).
+	MPGameModeClass const * const first = MPGameModeClass::FirstMode(); // 0x5D5E10
+	MPGameMode = ini->ReadInteger(section, "GameMode", first != nullptr ? first->MPModeIndex : 0); // +0x28; 0x5276D0
+	ScenIndex = ini->ReadInteger(section, "ScenIndex", 0);
+	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
+	GameSpeed = ini->ReadInteger(section, "GameSpeed", rules->GameSpeed);  // +0x14A0
+	Credits = ini->ReadInteger(section, "Credits", rules->Money);          // +0x1484
+	UnitCount = ini->ReadInteger(section, "UnitCount", rules->UnitCount);  // +0x1494
+	ShortGame = ini->ReadBool(section, "ShortGame", rules->ShortGame);     // +0x14B6; 0x5295F0
+	SuperWeaponsAllowed = ini->ReadBool(section, "SuperWeaponsAllowed", rules->SuperWeaponsAllowed); // +0x14B9
+	BuildOffAlly = ini->ReadBool(section, "BuildOffAlly", rules->BuildOffAlly); // +0x14BA
+	MCVRepacks = ini->ReadBool(section, "MCVRepacks", rules->MCVRedeploys);     // +0x14B8
+	CratesAppear = ini->ReadBool(section, "CratesAppear", rules->Crates);       // +0x14B1
+	for (int slot = 1; slot < 8; ++slot) {
+		char key[16];
+		std::snprintf(key, sizeof(key), "Slot%02d", slot); // sprintf 0x7C8EF4; 0x83EF9C
+		int first3 = slot == 1 ? firstSlotDefault : slotDefault;
+		int second = -2;
+		int third = -2;
+		ini->Read3Integers(section, key, &first3, &second, &third); // 0x477440
+		SlotData[slot][0] = first3; // +0x1C + slot * 12
+		SlotData[slot][1] = second;
+		SlotData[slot][2] = third;
+	}
+}
+
+namespace {
+
+// CCINIClass::INI_RA2MD (0x8870C0, YRpp's name): not declared by
+// ini/cciniclass.h yet (MERGE: the object becomes direct once it is); none
+// meanwhile.
+template<class INI = CCINIClass>
+INI * RA2MD_INI()
+{
+	if constexpr (requires { INI::INI_RA2MD; }) {
+		return &INI::INI_RA2MD;
+	} else {
+		return nullptr;
+	}
+}
+
+// The dial methods' letters (the pointers at 0x83ECFC). Deliberate: any
+// other index writes "" (the executable reads on into the next table).
+char const * Dial_Method_Name(int method)
+{
+	static char const * const names[2] = {"T", "P"};
+	return method >= 0 && method < 2 ? names[method] : "";
+}
+
+} // namespace
+
+// gamemd 0x6990A0 SessionClass::Write_Settings() (?)
+void SessionClass::Write_Settings()
+{
+	RawFileClass file("RA2MD.INI"); // 0x65CA80; 0x826444
+	CCINIClass * const ini = RA2MD_INI();
+	if (ini == nullptr) {
+		return;
+	}
+	Write_Settings_To(*ini);
+	Seam::CCINIClass_WriteCCFile(ini, &file, false); // 0x474430
+	// The file's destructor 0x65CA00.
+}
+
+// gamemd 0x699450 SessionClass::Write_Chat_Settings() (?)
+void SessionClass::Write_Chat_Settings()
+{
+	RawFileClass file("RA2MD.INI"); // 0x65CA80; 0x826444
+	CCINIClass * const ini = RA2MD_INI();
+	if (ini == nullptr) {
+		return;
+	}
+	Write_Chat_Settings_To(*ini);
+	Seam::CCINIClass_WriteCCFile(ini, &file, false); // 0x474430
+	// The file's destructor 0x65CA00.
+}
+
+void SessionClass::Write_Chat_Settings_To(CCINIClass & ini) const
+{
+	char const * const multi = "MultiPlayer"; // 0x82642C
+	ini.WriteBool(multi, "WOLTaunts", WOLTaunts); // +0x1ED9; 0x529560
+	ini.WriteBool(multi, "LANTaunts", LANTaunts); // +0x1ED8
+	ini.WriteBool(multi, "WOLScrollText", AnimateInternetMessages); // +0x1FC1
+	ini.WriteBool(multi, "LANScrollText", AnimateLanMessages);      // +0x1FC0
+}
+
+void SessionClass::Write_Settings_To(CCINIClass & ini) const
+{
+	char const * const multi = "MultiPlayer"; // 0x82642C
+	ini.WriteInteger(multi, "PhoneIndex", PhoneIndex, 0); // +0x2884; 0x5275C0
+	ini.WriteBool(multi, "WOLLimitResolution", WOLLimitResolution); // +0x308; 0x529560
+	ini.WriteInteger(multi, "LastNickSlot", LastNickSlot, 0); // +0x30C
+	ini.WriteUnicodeString(multi, "Handle", CharToWideRing(Handle)); // +0x148; 0x735120, 0x528E00
+	ini.WriteInteger(multi, "Color", Color, 0);    // +0x17C
+	ini.WriteInteger(multi, "ColorEx", Color2, 0); // +0x180
+	ini.WriteHouseType(multi, "Side", Side);       // +0x184; 0x475610
+	ini.WriteInteger(multi, "SideEx", Side2, 0);   // +0x188
+	ini.WriteInteger(multi, "GameMode", MPGameMode != nullptr ? MPGameMode->MPModeIndex : 0, 0); // +0x04; +0x28
+	Skirmish.Write(&ini, "Skirmish"); // +0x18C; 0x698F90
+	LAN.Write(&ini, "LAN");           // +0x208
+	WOL.Write(&ini, "WonlinePref");   // +0x284
+
+	char const * const serial = "SerialDefaults"; // 0x83F0D8
+	ini.Clear(serial, nullptr); // 0x5257C0
+	SerialSettingsType const & settings = SerialDefaults; // +0x2888
+	ini.WriteString(serial, "CallWaitString", settings.CallWaitString); // +0x28A8; 0x528660
+	ini.WriteInteger(serial, "CallWaitStringIndex", settings.CallWaitStringIndex, 0); // +0x289C
+	ini.WriteInteger(serial, "InitStringIndex", settings.InitStringIndex, 0); // +0x2898
+	ini.WriteString(serial, "DialMethod", Dial_Method_Name(settings.DialMethod)); // +0x2894
+	ini.WriteInteger(serial, "Baud", settings.Baud, 0); // +0x2890
+	ini.WriteInteger(serial, "IRQ", settings.IRQ, 0);   // +0x288C
+	ini.WriteInteger(serial, "Port", settings.Port, 1); // +0x2888, in hexadecimal
+	ini.WriteInteger(serial, "Compression", settings.Compression, 0); // +0x28A0
+	ini.WriteInteger(serial, "ErrorCorrection", settings.ErrorCorrection, 0); // +0x28A4
+	ini.WriteString(serial, "ModemName", settings.ModemName); // +0x28B8
+
+	char key[12];
+	ini.Clear("InitStrings", nullptr); // 0x83F05C
+	for (int i = 0; i < InitStrings.Count; ++i) { // +0x2924
+		std::snprintf(key, sizeof(key), "%03d", i); // wsprintfA 0x7E14B0; 0x81898C
+		ini.WriteString("InitStrings", key, InitStrings.Items[i]); // +0x2918
+	}
+	ini.Clear("PhoneBook", nullptr); // 0x83F050
+	for (int i = PhoneBook.Count - 1; i >= 0; --i) { // +0x290C
+		PhoneEntryType const * const entry = PhoneBook.Items[i]; // +0x2900
+		SerialSettingsType const & phone = entry->Settings;
+		// wsprintfA into 128 bytes (0x83F384). Deliberate: cut at the
+		// buffer's end (wsprintfA writes up to 1,024).
+		char value[0x80];
+		std::snprintf(value, sizeof(value), "%s|%s|%x|%d|%d|%d|%d|%s|%d|%d|%s", entry->Name, entry->Number,
+			static_cast<unsigned>(phone.Port), phone.IRQ, phone.Baud, phone.Compression, phone.ErrorCorrection,
+			Dial_Method_Name(phone.DialMethod), phone.InitStringIndex, phone.CallWaitStringIndex,
+			phone.CallWaitString);
+		std::snprintf(key, sizeof(key), "%03d", i);
+		ini.WriteString("PhoneBook", key, value);
+	}
+}
+
+// gamemd 0x69B540 GameOptionsType::Clear_AI_Players() (?)
+void GameOptionsType::Clear_AI_Players()
+{
+	AIPlayers = 0; // +0x24
+	for (int slot = 0; slot < 8; ++slot) {
+		AISlots.Countries[slot] = -1; // +0x4C
+		AISlots.Colors[slot] = -1;    // +0x6C
+	}
+}
+
+// gamemd 0x69B600 SessionClass::Is_Color_Taken(int) const (?)
+bool SessionClass::Is_Color_Taken(int color) const
+{
+	if (color == -2) {
+		return false;
+	}
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) { // +0x284C
+		if (NodeNameType::Array.Items[i]->GetPickedColor() == color) { // +0x2840; inline 0x696F30
+			return true;
+		}
+	}
+	for (int slot = 0; slot < 8; ++slot) {
+		if (Config.AISlots.Colors[slot] == color) { // +0x84
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x69B670 SessionClass::Random_Side() (?)
+int SessionClass::Random_Side()
+{
+	return ScenarioClass::Instance->Random.RandomRanged(0, 9); // 0xA8B230 +0x218; 0x65C7E0
+}
+
+// gamemd 0x69B690 SessionClass::Random_Color() const (?)
+int SessionClass::Random_Color() const
+{
+	for (;;) {
+		int const candidate = ScenarioClass::Instance->Random.RandomRanged(0, 7); // 0x65C7E0
+		if (candidate == -2) { // never: the range is 0 to 7
+			return candidate;
+		}
+		bool taken = false;
+		for (int i = 0; i < NodeNameType::Array.Count && !taken; ++i) { // +0x284C
+			taken = NodeNameType::Array.Items[i]->GetPickedColor() == candidate; // +0x2840; inline 0x696F30
+		}
+		if (taken) {
+			continue;
+		}
+		for (int slot = 0; slot < 8 && !taken; ++slot) {
+			taken = Config.AISlots.Colors[slot] == candidate; // +0x84
+		}
+		if (!taken) {
+			return candidate;
+		}
+	}
+}
+
+// gamemd 0x69B8C0 SessionClass::Process_Random_Assignments() (?)
+void SessionClass::Process_Random_Assignments()
+{
+	// "Processing Random Assignments..." (0x4068E0, compiled out).
+	Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230 +0x218
+	int const count = NodeNameType::Array.Count; // +0x284C, read once
+	for (int i = 0; i < count; ++i) {
+		NodeNameType * const node = NodeNameType::Array.Items[i]; // +0x2840
+		if (node->InitialCountry == -3 || node->Country == -3) { // +0x4F, +0x4B: an observer
+			node->Country = -3;
+			node->InitialCountry = -1;
+			node->Color = 8;          // +0x53
+			node->InitialColor = -1;  // +0x57
+		} else {
+			if (node->InitialCountry == -2) {
+				node->InitialCountry = -1;
+				node->Country = MPGameMode != nullptr ? MPGameMode->RandomHumanCountryIndex() // +0x04; slot 27
+					: random.RandomRanged(0, 9); // 0x65C7E0
+			}
+			if (node->InitialColor == -2) {
+				node->InitialColor = -1;
+				node->Color = -1;
+				int color = 0;
+				do {
+					color = random.RandomRanged(0, 7);
+				} while (Is_Color_Taken(color)); // 0x69B600
+				node->Color = color;
+			}
+		}
+		if (i == 0) {
+			PlayerColor = node->Color; // +0x15C
+		}
+		// A print of the player's name (narrowed through the text ring,
+		// 0x7350C0), side and colour (0x4068E0) is compiled out.
+	}
+	for (int slot = 0; slot < 8; ++slot) {
+		int & country = Config.AISlots.Countries[slot]; // +0x64
+		if (country == -2) {
+			country = MPGameMode != nullptr ? MPGameMode->RandomAICountryIndex() // slot 28
+				: random.RandomRanged(0, 9);
+		}
+		int & color = Config.AISlots.Colors[slot]; // +0x84
+		if (color == -2) {
+			color = Random_Color(); // inline: drawn again while taken
+		}
+		// A print of the slot, its side and colour is compiled out.
 	}
 }

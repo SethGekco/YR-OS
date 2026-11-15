@@ -257,6 +257,19 @@ public:
 	// trigger action that resizes the playable area calls it.
 	void sub_655990();
 
+	// (?) The radar set up again after a saved game is read: the picture,
+	// pixel, table and bit pointers (unknown_121C, unknown_1220,
+	// unknown_123C, unknown_1258, unknown_1274) forgotten without freeing
+	// (they are the saved game's stale words), a new empty track table
+	// made as sub_655990 makes one (each bucket growing by 10),
+	// SetVisibleRect given the map's VisibleRect, the pictures made anew
+	// (sub_654650), no techno radar-tracked any more; a radar shown in
+	// mode 3 is set to 5 and given the mode it was going to
+	// (SetMode(unknown_14B4, false)), and the detail level's minimum frame
+	// rate is the rules' DetailMinFrameRateNormal again. Named by
+	// behavior; ScenarioClass::Post_Load_Game calls it on the global map.
+	void Init_For_Load();
+
 	// (?) `object` is to be shown at radar pixel (x, y). A pixel outside
 	// the radar's surface is held inside it and becomes the object's
 	// RadarPosition - except for a building, which is not shown then.
@@ -305,7 +318,7 @@ public:
 
 	// Slot 8 (+0x20) as RadarClass has it (YRpp GScreenClass::Init_IO;
 	// PowerClass's entry is the same body): DisplayClass's first (0x4A8930,
-	// another range's: a seam); then, outside Armageddon mode, the two
+	// DisplayClass::Init_IO); then, outside Armageddon mode, the two
 	// buttons are set up: the diplomacy button (0xB04978) as id 0xF2 and
 	// the options button (0xB04910) as 0xF3, each on the sidebar surface
 	// (UseSidebarSurface), drawn through FileSystem::SIDEBAR_PAL, off, not

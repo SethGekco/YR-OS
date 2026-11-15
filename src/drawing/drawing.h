@@ -81,10 +81,22 @@ extern Matrix3D VoxelTransformMatrix; // 0x887430
 // (?) The number the palette code asks for before it builds its tables
 // (the int at 0x8205D0, -1 in the executable's data until the display
 // code stores one; the palettes' constructors call the getter). Named by
-// behavior: which pixel format each value stands for is not known from
-// the converted code.
+// behavior. DSurface::Create_Primary (0x4BA770) sets it from a 16-bit
+// primary surface's shifts (left/right per component): 0 for 5-5-5 (red
+// 10/3, green 5/3, blue 0/3), 2 for 5-6-5 (red 11/3, green 5/2, blue
+// 0/3), 1 for red 11/3, green 6/3, blue 0/2 or for red 11/2, green 5/3,
+// blue 0/3; -1 for any other.
 extern int ColorMode; // 0x8205D0
 int GetColorMode();
+
+// The display's translucency masks (YRpp Drawing.h): a pixel shifted
+// right by one (two, three) and masked with HalfbrightMask
+// (QuarterbrightMask, EighthbrightMask) has every component halved
+// (quartered, cut to an eighth). DSurface::Create_Primary (0x4BA770) sets
+// them from a 16-bit primary surface's pixel format; zero until then.
+extern unsigned short HalfbrightMask;    // 0x8A0DE8
+extern unsigned short QuarterbrightMask; // 0x8A0DEA
+extern unsigned short EighthbrightMask;  // 0x8A0DEC
 
 // (?) Fills `levels` rows of 256 pixels at `table`: row i holds the 256
 // colours of `palette` scaled by i * 0x20000 / (levels - 1) sixty-five

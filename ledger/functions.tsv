@@ -732,8 +732,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x411b20	447	FUN_00411b20	pseudocode		3	0x4068e0 0x407000 0x40a7a0	
 0x411df0	527	FUN_00411df0	pseudocode		5	0x4068e0 0x40a7a0 0x40a900 0x4e24a0 0x7c5f00	
 0x412000	546	FUN_00412000	pseudocode		2	0x40a900 0x7c5f00	
-0x4125f0	6	FUN_004125F0()	pseudocode	src/pending/seams_middle.cpp	0		pending
-0x412600	6	FUN_00412600()	pseudocode	src/pending/seams_middle.cpp	0		pending
+0x4125f0	6	FUN_004125F0()	verified	src/audio/vqasound.cpp	0		
+0x412600	6	FUN_00412600()	verified	src/audio/vqasound.cpp	0		
 0x412610	74	HexIDValue(char const *) (?)	verified	src/trigger/hexid.cpp	2	0x7c97d3 0x7c99b4	
 0x412660	40	FUN_00412660	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x412690	19	FUN_00412690	converted	src/game/initialvalues.cpp	0		
@@ -877,7 +877,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x41bfd0	3	FUN_0041bfd0	pseudocode		0		
 0x41bfe0	1	TechnoClass::vt_entry_428()	verified	src/techno/technoclass.h	0		
 0x41bff0	5	FUN_0041bff0	pseudocode		0		
-0x41c000	1	FUN_0041c000	pseudocode		0		
+0x41c000	1	TechnoClass::UpdateRefinerySmokeSystems()	verified	src/techno/technoclass.h	0		
 0x41c010	7	FootClass::IsDisguised() const	converted	src/foot/footclass.h	0		
 0x41c020	9	FootClass::IsDisguisedAs(HouseClass *) const	converted	src/foot/footclass.h	0		
 0x41c030	8	TechnoClass::ClearDisguise()	verified	src/techno/technoclass.h	0		
@@ -1142,7 +1142,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x425670	1688	FUN_00425670	pseudocode		11	0x41c230 0x41c380 0x425d10 0x4265b0 0x4cacb0 0x4cad00 0x4cae30 0x565730 0x5657a0 0x578080 0x7c5f00	
 0x425d10	988	FUN_00425d10	pseudocode		7	0x4260f0 0x481810 0x4cac40 0x5657a0 0x578460 0x65c7e0 0x7c5f00	
 0x4260f0	213	FUN_004260f0	pseudocode		1	0x5657a0	
-0x4261d0	160	FUN_004261d0	pseudocode		2	0x485010 0x565730	
+0x4261d0	160	AnimClass::Reset_Tiberium_LightConvert() (?)	verified	src/anim/animclass.cpp	2	0x485010 0x565730	
 0x426270	143	AnimClass::MarkAllOccupationBits(CoordStruct const &)	verified	src/anim/animclass.cpp	3	0x4810a0 0x565730 0x578080	
 0x426300	137	AnimClass::UnmarkAllOccupationBits(CoordStruct const &)	verified	src/anim/animclass.cpp	3	0x4810a0 0x565730 0x578080	
 0x426390	3	ObjectClass::IsSelectable() const	verified	src/object/objectclass.h	0		
@@ -1326,7 +1326,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x42dd60	73	VectorClass<unsigned short>::VectorClass(int, unsigned short *)	verified	src/runtime/vectorclass.cpp	0		
 0x42ddb0	386	Base64Pipe::Put(void const *, int) (?)	verified	src/runtime/base64pipe.cpp	4	0x42fd30 0x42fe50 0x631d10 0x7ca090	
 0x42df40	80	Base64Pipe::Flush() (?)	verified	src/runtime/base64pipe.cpp	4	0x42fd30 0x42fe50 0x631d10 0x631d30	
-0x42df90	245	FUN_0042df90	pseudocode		4	0x42fd30 0x42fe50 0x6c98e0 0x7ca090	
+0x42df90	245	Base64Straw::Get(void *, int) (?)	verified	src/runtime/base64straw.cpp	4	0x42fd30 0x42fe50 0x6c98e0 0x7ca090	
 0x42e090	23	FUN_0042e090	converted	src/game/initialvalues.h	0		
 0x42e410	32	CRect::CRect	pseudocode		0		
 0x42e430	40	FUN_0042e430	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
@@ -1344,17 +1344,17 @@ address	size	name	status	file	callee_count	callees	seam
 0x42e600	26	FUN_0042e600	converted	src/game/initialvalues.h	0		
 0x42e620	23	FUN_0042e620	converted	src/game/initialvalues.h	0		
 0x42e6d0	21	FUN_0042e6d0	pseudocode		0		
-0x42e6f0	141	BaseClass::BaseClass()	pseudocode		2	0x42fc40 0x42fcb0	
+0x42e6f0	141	BaseClass::BaseClass()	verified	src/base/baseclass.cpp	2	0x42fc40 0x42fcb0	
 0x42e780	123	FUN_0042e780	pseudocode		3	0x42e820 0x47c520 0x5657a0	
 0x42e820	368	FUN_0042e820	pseudocode		2	0x47c520 0x5657a0	
 0x42eb20	36	FUN_0042eb20	pseudocode		1	0x42eb50	
 0x42eb50	142	FUN_0042eb50	pseudocode		2	0x42e780 0x50cad0	
-0x42ebe0	371	FUN_0042EBE0(BaseClass *, CCINIClass &, char const *)	pseudocode	src/pending/seams_middle.cpp	7	0x45e7b0 0x526b00 0x5276d0 0x528a10 0x7c8ef4 0x7c9bfd 0x7c9cc2	pending
+0x42ebe0	371	BaseClass::Read_INI(CCINIClass &, char const *) (?)	verified	src/base/baseclass.cpp	7	0x45e7b0 0x526b00 0x5276d0 0x528a10 0x7c8ef4 0x7c9bfd 0x7c9cc2	
 0x42ed60	201	FUN_0042ed60	pseudocode		3	0x5275c0 0x528660 0x7c8ef4	
-0x42ee30	561	FUN_0042EE30(BaseClass *, IStream *)	pseudocode	src/pending/seams_middle.cpp	3	0x42f670 0x42fc40 0x6cf240	pending
-0x42f070	257	FUN_0042F070(BaseClass *, IStream *)	pseudocode	src/pending/seams_middle.cpp	0		pending
+0x42ee30	561	BaseClass::Load(IStream *)	verified	src/base/baseclass.cpp	3	0x42f670 0x42fc40 0x6cf240	
+0x42f070	257	BaseClass::Save(IStream *)	verified	src/base/baseclass.cpp	0		
 0x42f180	96	BaseClass::ComputeCRC(CRCEngine &) const	verified	src/base/baseclass.cpp	2	0x4a1d30 0x4a1d50	
-0x42f1e0	119	FUN_0042F1E0(BaseClass *)	pseudocode	src/pending/seams_middle.cpp	2	0x42fc40 0x42fcb0	pending
+0x42f1e0	119	BaseClass::BaseClass(NoInit) (?)	verified	src/base/baseclass.cpp	2	0x42fc40 0x42fcb0	
 0x42f260	212	BaseClass::MarkNodePlaced(BuildingClass *) (?)	verified	src/base/baseclass.cpp	0		
 0x42f380	23	BaseClass::FailedToPlaceNode(BaseNodeClass*)	verified	src/base/baseclass.cpp	0		
 0x42f3a0	42	DynamicVectorClass<BaseNodeClass>::Clear()	verified	src/base/baseclass.cpp	1	0x7c8b3d	
@@ -1367,7 +1367,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x42f4f0	235	DynamicVectorClass<BaseNodeClass>::SetCapacity(int, BaseNodeClass *)	verified	src/base/baseclass.cpp	1	0x7c8b3d	
 0x42f5e0	62	DynamicVectorClass<BaseNodeClass>::FindItemIndex(BaseNodeClass const &) const	verified	src/base/baseclass.cpp	0		
 0x42f620	79	VectorClass<CellStruct>::operator==(VectorClass<CellStruct> const &) const	verified	src/runtime/lowervectors.cpp	0		
-0x42f670	117	FUN_0042f670	pseudocode		0		
+0x42f670	117	DynamicVectorClass<T>::DynamicVectorClass(int, T *)	converted	src/runtime/vectorclass.h	0		
 0x42f6f0	196	VectorClass<CellStruct>::SetCapacity(int, CellStruct *)	verified	src/runtime/lowervectors.cpp	1	0x7c8b3d	
 0x42f7c0	39	VectorClass<T>::Clear()	verified	src/runtime/vectorclass.h	1	0x7c8b3d	
 0x42f7f0	69	VectorClass<CellStruct>::FindItemIndex(CellStruct const &) const	verified	src/runtime/lowervectors.cpp	0		
@@ -1402,15 +1402,15 @@ address	size	name	status	file	callee_count	callees	seam
 0x430170	26	FUN_00430170	converted	src/game/initialvalues.h	0		
 0x430190	40	FUN_00430190	pseudocode		1	0x7c978a	
 0x430210	55	BeaconClass::BeaconClass()	verified	src/beacon/beaconclass.cpp	0		
-0x430250	810	BeaconClass::Draw(Surface*, RectangleStruct)	pseudocode		11	0x421b60 0x433c70 0x433c90 0x433ca0 0x433cf0 0x434cd0 0x4aed70 0x517440 0x6d2140 0x7ca3c5 0x7ca405	
+0x430250	810	BeaconClass::Draw(Surface*, RectangleStruct)	verified	src/beacon/beaconclass.cpp	11	0x421b60 0x433c70 0x433c90 0x433ca0 0x433cf0 0x434cd0 0x4aed70 0x517440 0x6d2140 0x7ca3c5 0x7ca405	
 0x430590	78	BeaconClass::SetCoordAndHouse(CoordStruct, int)	verified	src/beacon/beaconclass.cpp	0		
 0x430620	39	BeaconClass::SetText(const wchar_t*)	verified	src/beacon/beaconclass.cpp	1	0x7ca422	
-0x430650	608	BeaconClass::DrawRadar(Surface*, RectangleStruct, bool)	pseudocode		4	0x421b60 0x4aed70 0x6557f0 0x6562d0	
+0x430650	608	BeaconClass::DrawRadar(Surface*, RectangleStruct, bool)	verified	src/beacon/beaconclass.cpp	4	0x421b60 0x4aed70 0x6557f0 0x6562d0	
 0x4308b0	94	BeaconClass::VisibleToPlayer()	converted	src/beacon/beaconclass.cpp	2	0x4f9a10 0x4f9a50	
 0x430910	24	BeaconManagerClass::BeaconManagerClass()	verified	src/beacon/beaconmanagerclass.cpp	0		
 0x430930	67	BeaconManagerClass::~BeaconManagerClass()	verified	src/beacon/beaconmanagerclass.cpp	1	0x7c8b3d	
 0x430980	67	BeaconManagerClass::Reset()	verified	src/beacon/beaconmanagerclass.cpp	1	0x7c8b3d	
-0x4309d0	235	BeaconManagerClass::LoadArt()	pseudocode		5	0x4068e0 0x4a3890 0x5b40b0 0x65ca00 0x65ca80	
+0x4309d0	235	BeaconManagerClass::LoadArt()	verified	src/beacon/beaconmanagerclass.cpp	5	0x4068e0 0x4a3890 0x5b40b0 0x65ca00 0x65ca80	
 0x430ac0	212	BeaconManagerClass::Draw(Surface*, RectangleStruct)	pseudocode		3	0x430250 0x4f9a10 0x4f9a50	
 0x430ba0	909	BeaconManagerClass::PlaceBeacon(int, CoordStruct, int)	verified	src/beacon/beaconmanagerclass.cpp	11	0x4068e0 0x4f9a10 0x4f9a50 0x5410f0 0x5d3ba0 0x65fa70 0x734e60 0x7350c0 0x750920 0x752700 0x7c8b3d	
 0x430f30	36	BeaconManagerClass::CanPlaceBeacon(int)	verified	src/beacon/beaconmanagerclass.cpp	0		
@@ -1853,7 +1853,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x459880	13	BuildingClass::GetAntiArmorValue() const	verified	src/building/buildingclass.cpp	0		
 0x459890	13	BuildingClass::GetAntiInfantryValue() const	verified	src/building/buildingclass.cpp	0		
 0x4598a0	35	BuildingClass::IsAbsorbAllowed() (YRpp: TechnoClass::IsAbsorbAllowed)	converted	src/building/buildingclass.cpp	0		
-0x459900	768	FUN_00459900	pseudocode		3	0x459f60 0x62dc50 0x6301f0	
+0x459900	768	BuildingClass::UpdateRefinerySmokeSystems()	converted	src/building/buildingslots.cpp	3	0x459f60 0x62dc50 0x6301f0	
 0x459c00	29	BuildingClass::CanBeSelectedNow() const	verified	src/building/buildingsmall.cpp	2	0x465d40 0x6fc030	
 0x459c20	127	BuildingClass::VoiceDeploy()	verified	src/building/buildingclick.cpp	1	0x708e00	
 0x459ca0	211	BuildingClass::HasFreeOutsideCell() const (?)	verified	src/building/buildingsmall.cpp	3	0x4834a0 0x5657a0 0x568300	
@@ -1991,7 +1991,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x465300	113	BuildingTypeClass::Save(IStream *, BOOL)	verified	src/buildingtype/buildingtypeclass.cpp	1	0x716dc0	
 0x465380	56	BuildingTypeClass::GetClassID(ClassID *) const	verified	src/buildingtype/buildingtypeclass.cpp	0		
 0x4653c0	131	BuildingTypeClass::FindOrAllocate(char const *)	verified	src/buildingtype/buildingtypeclass.cpp	2	0x45dd90 0x7c8d20	
-0x465450	248	FUN_00465450	pseudocode		3	0x43ad00 0x528a10 0x544ce0	
+0x465450	248	BuildingTypeClass::Init_Cloak_And_ToTile() (?)	verified	src/buildingtype/buildingtypesmall.cpp	3	0x43ad00 0x528a10 0x544ce0	
 0x465570	913	BuildingTypeClass::GetImageBounds(RectangleStruct *) (?)	verified	src/buildingtype/buildingtypeimage.cpp	2	0x69e7e0 0x7c8b3d	
 0x465910	3	BuildingTypeClass::CanUseWaypoint() const	verified	src/buildingtype/buildingtypeclass.h	0		
 0x465920	3	BuildingTypeClass::CanAttackMove() const	verified	src/buildingtype/buildingtypeclass.h	0		
@@ -2310,7 +2310,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4741d0	23	FUN_004741d0	converted	src/game/initialvalues.h	0		
 0x4741f0	301	CCINIClass::ReadCCFile(FileClass*, bool, bool)	pseudocode		7	0x5257c0 0x525a60 0x526470 0x526fb0 0x631c80 0x69e9e0 0x7ba590	
 0x474320	266	FUN_00474320	pseudocode		6	0x5257c0 0x525a60 0x526470 0x526fb0 0x631c80 0x69e9e0	
-0x474430	258	CCINIClass::WriteCCFile(FileClass*, bool)	pseudocode		6	0x5257c0 0x526470 0x526e80 0x631c80 0x69e9e0 0x7ba420	
+0x474430	258	CCINIClass::WriteCCFile(FileClass *, bool)	pseudocode	src/pending/seams_net.cpp	6	0x5257c0 0x526470 0x526e80 0x631c80 0x69e9e0 0x7ba420	pending
 0x474620	58	INIClass::ReadLeptons(const char*, const char*, int) (?)	verified	src/ini/initypes.cpp	2	0x5283d0 0x7c5f00	
 0x474810	86	INIClass::ReadPercent256(char const *, char const *, int) (?)	verified	src/ini/inilists.cpp	1	0x5276d0	
 0x4748a0	106	CCINIClass::ReadPip(const char*, const char*, int)	verified	src/ini/cciniclass.cpp	2	0x528a10 0x7c8d20	
@@ -2446,7 +2446,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x479050	38	CCToolTip::GetToolTipText(unsigned int)	verified	src/ui/cctooltip.cpp	1	0x6d1800	
 0x479080	23	FUN_00479080	converted	src/game/initialvalues.h	0		
 0x4790a0	13	CDDriveManagerClass::GetCurrentCDNumber(int) (?)	verified	src/cddrive/cddrivemanagerclass.cpp	1	0x4a80d0	
-0x4790b0	36	FUN_004790b0	pseudocode		0		
+0x4790b0	36	CDDriveManagerClass::SetRequiredCD(int) (?)	verified	src/cddrive/cddrivemanagerclass.cpp	0		
 0x4790e0	44	FUN_004790e0	pseudocode		1	0x4a8270	
 0x479110	221	FUN_00479110	pseudocode		5	0x54f720 0x623cd0 0x720b20 0x720ea0 0x734e60	
 0x4791f0	1256	FUN_004791f0	pseudocode		9	0x4068e0 0x431b80 0x43ae50 0x4739f0 0x5b3c20 0x7207f0 0x720ea0 0x751c30 0x7c8ef4	
@@ -3339,15 +3339,15 @@ address	size	name	status	file	callee_count	callees	seam
 0x49f7a0	264	CopyProtection::CheckProtectedData()	verified	src/copyprotection/copyprotection.cpp	2	0x4068e0 0x74f760	
 0x49f8b0	101	CopyProtection::ShutDown()	verified	src/copyprotection/copyprotection.cpp	1	0x4068e0	
 0x49f920	135	CopyProtection::CheckVersion()	verified	src/copyprotection/copyprotection.cpp	1	0x74f760	
-0x49f9b0	27	FUN_0049F9B0(CounterClass *)	pseudocode	src/pending/seams_middle.cpp	0		pending
-0x49f9d0	45	FUN_0049f9d0	pseudocode		1	0x7c8b3d	
+0x49f9b0	27	CounterClass::CounterClass(NoInit) (?)	verified	src/runtime/vectorclass.cpp	0		
+0x49f9d0	45	VectorClass<T>::~VectorClass()	converted	src/runtime/vectorclass.h	1	0x7c8b3d	
 0x49fa00	100	CounterClass::Increment(int)	verified	src/runtime/vectorclass.cpp	0		
 0x49fa70	100	CounterClass::Decrement(int) (?)	verified	src/runtime/vectorclass.cpp	0		
 0x49fae0	81	CounterClass::GetItemCount(int)	verified	src/runtime/vectorclass.cpp	0		
 0x49fb40	32	CounterClass::Clear()	verified	src/runtime/vectorclass.cpp	0		
 0x49fb60	4	CounterClass::GetTotal() const (?)	verified	src/runtime/vectorclass.h	0		
-0x49fb70	101	FUN_0049FB70(CounterClass const *, IStream *)	pseudocode	src/pending/seams_middle.cpp	0		pending
-0x49fbe0	150	FUN_0049FBE0(CounterClass *, IStream *)	pseudocode	src/pending/seams_middle.cpp	0		pending
+0x49fb70	101	CounterClass::Save(IStream *) const (?)	verified	src/runtime/vectorclass.cpp	0		
+0x49fbe0	150	CounterClass::Load(IStream *) (?)	verified	src/runtime/vectorclass.cpp	0		
 0x49fce0	73	CounterClass::~CounterClass()	verified	src/runtime/vectorclass.h	1	0x7c8b3d	
 0x49fd30	23	FUN_0049fd30	converted	src/game/initialvalues.h	0		
 0x49fd50	40	FUN_0049fd50	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
@@ -3381,14 +3381,14 @@ address	size	name	status	file	callee_count	callees	seam
 0x4a0760	269	FUN_004a0760	pseudocode		1	0x4a10a0	
 0x4a0870	92	FUN_004a0870	pseudocode		0		
 0x4a08d0	71	FUN_004a08d0	pseudocode		1	0x7c8b3d	
-0x4a0920	102	FUN_004a0920	pseudocode		0		
-0x4a0990	30	FUN_004a0990	pseudocode		0		
-0x4a09b0	157	FUN_004a09b0	pseudocode		1	0x7c8b3d	
-0x4a0a50	159	FUN_004a0a50	pseudocode		0		
-0x4a0af0	21	FUN_004a0af0	pseudocode		0		
-0x4a0b10	16	FUN_004a0b10	pseudocode		0		
-0x4a0b20	252	FUN_004a0b20	pseudocode		1	0x4a1330	
-0x4a0c20	184	FUN_004a0c20	pseudocode		1	0x4a1330	
+0x4a0920	102	EnumConnectionPointsClass::QueryInterface(IID const &, void **)	verified	src/house/enumconnectionpointsclass.cpp	0		
+0x4a0990	30	EnumConnectionPointsClass::AddRef()	verified	src/house/enumconnectionpointsclass.cpp	0		
+0x4a09b0	157	EnumConnectionPointsClass::Release()	verified	src/house/enumconnectionpointsclass.cpp	1	0x7c8b3d	
+0x4a0a50	159	EnumConnectionPointsClass::Next(unsigned long, IConnectionPoint **, unsigned long *)	verified	src/house/enumconnectionpointsclass.cpp	0		
+0x4a0af0	21	EnumConnectionPointsClass::Skip(unsigned long)	verified	src/house/enumconnectionpointsclass.cpp	0		
+0x4a0b10	16	EnumConnectionPointsClass::Reset()	verified	src/house/enumconnectionpointsclass.cpp	0		
+0x4a0b20	252	EnumConnectionPointsClass::Clone(IEnumConnectionPoints **)	verified	src/house/enumconnectionpointsclass.cpp	1	0x4a1330	
+0x4a0c20	184	EnumConnectionPointsClass::EnumConnectionPointsClass(DynamicVectorClass<IConnectionPoint *> const &)	verified	src/house/enumconnectionpointsclass.cpp	1	0x4a1330	
 0x4a0db0	93	FUN_004a0db0	pseudocode		1	0x7c8b3d	
 0x4a0e10	73	DynamicVectorClass<ConnectionData>::~DynamicVectorClass() (deleting)	verified	src/runtime/lowervectors.cpp	1	0x7c8b3d	
 0x4a0e60	73	DynamicVectorClass<IConnectionPoint *>::~DynamicVectorClass() (deleting)	verified	src/runtime/lowervectors.cpp	1	0x7c8b3d	
@@ -3501,14 +3501,14 @@ address	size	name	status	file	callee_count	callees	seam
 0x4a3bf0	3	FUN_004a3bf0	pseudocode		0		
 0x4a3c10	23	FUN_004a3c10	converted	src/game/initialvalues.h	0		
 0x4a3c30	401	Fade_Palette_To(BytePalette const &, int, void (*)()) (?)	verified	src/convert/palettefade.cpp	3	0x4a4780 0x626120 0x6c8c40	
-0x4a3dd0	100	FUN_004a3dd0	pseudocode		1	0x7c8ef4	
+0x4a3dd0	100	Report_DirectDraw_Result(HRESULT, bool) (?)	verified	src/drawing/videomodeset.cpp	1	0x7c8ef4	
 0x4a3e40	387	Check_Video_Capabilities() (?)	verified	src/drawing/videomodeset.cpp	8	0x4068e0 0x4a4ac0 0x4ba5a0 0x4ba6b0 0x4bb080 0x7bae60 0x7baeb0 0x7bbab0	
 0x4a3fd0	238	FUN_004a3fd0	pseudocode		2	0x4068e0 0x7c8ef4	
 0x4a40c0	108	FUN_004a40c0	pseudocode		1	0x7c8ef4	
 0x4a4130	439	FUN_004a4130	pseudocode		2	0x4068e0 0x7c8ef4	
 0x4a42f0	507	Set_Video_Mode(HWND, int, int, int) (?)	verified	src/drawing/videomodeset.cpp	3	0x4068e0 0x4a3e40 0x7c8ef4	
 0x4a44f0	203	DirectDrawWrap::Restore()	pseudocode		1	0x7c8ef4	
-0x4a4620	218	FUN_004a4620	pseudocode		1	0x7c8ef4	
+0x4a4620	218	Video_Hardware_Caps() (?)	verified	src/drawing/videomodeset.cpp	1	0x7c8ef4	
 0x4a4780	166	Set_Palette(BytePalette const &) (?)	verified	src/convert/palettefade.cpp	1	0x7ca090	
 0x4a4830	25	Wait_Blit() (?)	verified	src/convert/palettefade.cpp	0		
 0x4a4850	102	FUN_004a4850	pseudocode		0		
@@ -3541,7 +3541,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4a5040	15	FUN_004a5040	converted	src/game/initialvalues.h	0		
 0x4a5050	18	FUN_004a5050	converted	src/game/initialvalues.h	0		
 0x4a5070	26	FUN_004a5070	converted	src/game/initialvalues.h	0		
-0x4a50a0	70	FUN_004a50a0	pseudocode		1	0x6c8c40	
+0x4a50a0	70	FUN_004A50A0(int)	pseudocode	src/pending/seams_net.cpp	1	0x6c8c40	pending
 0x4a50f0	26	TransitionTimer::TransitionTimer()	verified	src/timer/transitiontimer.cpp	0		
 0x4a5110	20	TransitionTimer::AreStates11()	verified	src/timer/transitiontimer.cpp	0		
 0x4a5130	20	TransitionTimer::AreStates10()	verified	src/timer/transitiontimer.cpp	0		
@@ -3628,11 +3628,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x4a85f0	18	FUN_004a85f0	converted	src/game/initialvalues.h	0		
 0x4a8610	26	FUN_004a8610	converted	src/game/initialvalues.h	0		
 0x4a8630	73	FUN_004a8630	pseudocode		1	0x7c978a	
-0x4a86e0	44	FUN_004a86e0	pseudocode		2	0x4e12f0 0x7c978a	
+0x4a86e0	44	DisplayTacticalClass::Instance initializer (?)	verified	src/display/displaytacticalclass.cpp	2	0x4e12f0 0x7c978a	
 0x4a8730	281	FUN_004a8730	pseudocode		1	0x565090	
 0x4a8850	101	FUN_004a8850	pseudocode		3	0x565800 0x5b40b0 0x72ad20	
 0x4a88c0	98	FUN_004a88c0	pseudocode		1	0x5659f0	
-0x4a8930	41	DisplayClass::Init_IO()	pseudocode	src/pending/seams_upper.cpp	2	0x4f42e0 0x5565f0	pending
+0x4a8930	41	DisplayClass::Init_IO()	verified	src/display/displaybuttons.cpp	2	0x4f42e0 0x5565f0	
 0x4a8960	644	DisplayClass::Set_View_Dimensions(RectangleStruct *) (?)	verified	src/display/displayview.cpp	12	0x4068e0 0x410ce0 0x410e50 0x5d3a60 0x5d4ad0 0x6abd30 0x6d5f60 0x724580 0x724730 0x7bc970 0x7bcae0 0x7c8b3d	
 0x4a8bf0	321	DisplayClass::SetActiveFoundation(const CellStruct*)	verified	src/display/displayclass.cpp	3	0x4a94f0 0x4a95a0 0x7c978a	
 0x4a8d50	321	DisplayClass::SetActiveFoundationCopy(const CellStruct*) (?)	verified	src/display/displayclass.cpp	3	0x4a94f0 0x4a9650 0x7c978a	
@@ -3645,7 +3645,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4a9700	18	FUN_004a9700	pseudocode		1	0x4f4bb0	
 0x4a9720	77	DisplayClass::Submit(ObjectClass*)	verified	src/display/displayclass.cpp	2	0x4a9770 0x5519b0	
 0x4a9770	203	DisplayClass::Remove(ObjectClass*)	converted	src/display/displayclass.cpp	0		
-0x4a9840	78	FUN_004a9840	pseudocode		2	0x6d8530 0x6da230	
+0x4a9840	78	DisplayClass::ScrollMap(int, int *, bool)	pseudocode	src/pending/seams_net.cpp	2	0x6d8530 0x6da230	pending
 0x4a9890	1036	DisplayClass::MapCell(CellStruct *, HouseClass *)	verified	src/display/displayclass.cpp	5	0x486bf0 0x5657a0 0x5865f0 0x6d8700 0x6da7d0	
 0x4a9ca0	297	DisplayClass::RevealFogShroud(CellStruct *, HouseClass *, bool)	verified	src/display/displayclass.cpp	7	0x486bf0 0x487630 0x487690 0x5657a0 0x5865f0 0x6d8700 0x6da7d0	
 0x4a9dd0	630	DisplayClass::MapCellFoggedness(CellStruct *, HouseClass *)	verified	src/display/displayclass.cpp	5	0x486bf0 0x5657a0 0x5865f0 0x6d8700 0x6da7d0	
@@ -3655,7 +3655,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4aa380	185	FUN_004aa380	pseudocode		0		
 0x4aa440	1771	MapClass::PickCellOnEdge(CellStruct &, Edge, CellStruct const &, CellStruct const &, SpeedType, bool, MovementZone) const	verified	src/map/mapsearch.cpp	10	0x42fcb0 0x4aab30 0x4cac40 0x5654a0 0x565520 0x56d230 0x578460 0x65c7e0 0x7c5f00 0x7c8b3d	
 0x4aab30	220	MapClass::IsEdgeCellClear(CellStruct const &, CellStruct const &, SpeedType, int, MovementZone) const (?)	verified	src/map/mapsearch.cpp	3	0x47c3d0 0x4834a0 0x5657a0	
-0x4aac10	272	FUN_004aac10	pseudocode		4	0x4a91b0 0x4e1530 0x692300 0x6d2280	
+0x4aac10	272	DisplayTacticalClass::Action(unsigned int, unsigned int *, KeyModifier)	verified	src/display/displaytacticalclass.cpp	4	0x4a91b0 0x4e1530 0x692300 0x6d2280	
 0x4aad20	3	FUN_004aad20	pseudocode		0		
 0x4aad30	343	FUN_004aad30	pseudocode		7	0x48dc90 0x4a8bf0 0x4ac660 0x4ac700 0x4ac820 0x4ac8c0 0x4ac960	
 0x4aae90	2313	DisplayClass::ConvertAction(CellStruct const &, bool, ObjectClass *, Action, bool)	verified	src/display/displayaction.cpp	9	0x40dd70 0x5023b0 0x502460 0x5657a0 0x578080 0x578460 0x70f0b0 0x731cb0 0x731cc0	
@@ -3694,12 +3694,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x4aeb30	24	DisplayClass::SetObjectToFollow(ObjectClass*) (?)	verified	src/display/displayclass.cpp	0		
 0x4aeb50	73	LayerClass::~LayerClass() (deleting)	verified	src/layer/layerclass.cpp	1	0x7c8b3d	
 0x4aeba0	3	GadgetClass::GetID()	verified	src/ui/gadgetclass.cpp	0		
-0x4aebb0	30	FUN_004aebb0	pseudocode		2	0x4e1390 0x7c8b3d	
+0x4aebb0	30	DisplayTacticalClass::~DisplayTacticalClass()	verified	src/display/displaytacticalclass.cpp	2	0x4e1390 0x7c8b3d	
 0x4aebd0	3	FUN_004aebd0	pseudocode		0		
 0x4aebe0	3	FUN_004aebe0	pseudocode		0		
 0x4aebf0	30	FUN_004aebf0	pseudocode		2	0x5652c0 0x7c8b3d	
 0x4aec10	30	FUN_004aec10	pseudocode		2	0x6c9850 0x7c8b3d	
-0x4aec30	40	FUN_004aec30	pseudocode		3	0x43ae50 0x6c9850 0x7c8b3d	
+0x4aec30	40	BufferStraw::~BufferStraw() (?)	verified	src/runtime/bufferstraw.cpp	3	0x43ae50 0x6c9850 0x7c8b3d	
 0x4aec60	25	Surface::Surface(int, int)	verified	src/graphics/surface.h	0		
 0x4aec80	30	Pipe::~Pipe() (deleting)	verified	src/runtime/pipe.cpp	2	0x631c80 0x7c8b3d	
 0x4aeca0	40	BufferPipe::~BufferPipe() (deleting)	verified	src/runtime/bufferpipe.cpp	3	0x43ae50 0x631c80 0x7c8b3d	
@@ -3802,11 +3802,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x4b55b0	18	DropListClass::GetCount()	verified	src/ui/droplistclass.cpp	0		
 0x4b55d0	26	DropListClass::GetItem(int)	verified	src/ui/droplistclass.cpp	0		
 0x4b55f0	57	DropListClass::~DropListClass() (deleting)	verified	src/ui/droplistclass.cpp	4	0x4c30b0 0x557600 0x69ddc0 0x7c8b3d	
-0x4b5630	171	ShapeButtonClass::operator=(ShapeButtonClass const&)	pseudocode		1	0x556600	
+0x4b5630	171	ShapeButtonClass::operator=(ShapeButtonClass const&)	verified	src/ui/shapebuttonclass.cpp	1	0x556600	
 0x4b5780	69	GadgetClass::operator=(GadgetClass&)	verified	src/ui/gadgetclass.cpp	1	0x556600	
 0x4b57d0	30	EditClass::~EditClass() (deleting)	verified	src/ui/editclass.cpp	2	0x4c30b0 0x7c8b3d	
-0x4b57f0	30	FUN_004b57f0	pseudocode		2	0x69ddc0 0x7c8b3d	
-0x4b5810	30	FUN_004b5810	pseudocode		2	0x4e1390 0x7c8b3d	
+0x4b57f0	30	ShapeButtonClass::~ShapeButtonClass() (deleting)	verified	src/ui/shapebuttonclass.cpp	2	0x69ddc0 0x7c8b3d	
+0x4b5810	30	ToggleClass::~ToggleClass() (deleting)	verified	src/ui/toggleclass.cpp	2	0x4e1390 0x7c8b3d	
 0x4b58a0	40	FUN_004b58a0	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x4b58d0	19	FUN_004b58d0	converted	src/game/initialvalues.cpp	0		
 0x4b58f0	19	FUN_004b58f0	converted	src/game/initialvalues.cpp	0		
@@ -3925,7 +3925,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4ba5a0	257	DSurface::DSurface(int, int, bool, bool)	verified	src/graphics/surface.cpp	0		
 0x4ba6b0	98	DSurface::~DSurface()	verified	src/graphics/surface.cpp	1	0x7c8b3d	
 0x4ba720	74	DSurface::DSurface() (?)	verified	src/graphics/surface.cpp	0		
-0x4ba770	1257	DSurface::Create_Primary(DSurface * *)	pseudocode	src/pending/seams_foundation.cpp	4	0x4068e0 0x4a3dd0 0x4a4620 0x4bac60	pending
+0x4ba770	1257	DSurface::Create_Primary(DSurface **) (?)	verified	src/graphics/surface.cpp	4	0x4068e0 0x4a3dd0 0x4a4620 0x4bac60	
 0x4bac60	143	DSurface::DSurface(IDirectDrawSurface *) (?)	verified	src/graphics/surface.cpp	0		
 0x4bad60	4	DSurface::GetBytesPerPixel() const	verified	src/graphics/surface.cpp	0		
 0x4bad70	7	DSurface::GetPitch() const	verified	src/graphics/surface.cpp	0		
@@ -4119,7 +4119,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4c6140	37	FUN_004c6140	pseudocode		0		
 0x4c6180	130	FUN_004c6180	pseudocode		0		
 0x4c6210	265	EvadeClass::Do()	verified	src/evade/evadeclass.cpp	4	0x4f6ec0 0x4f9950 0x689670 0x7c5f00	
-0x4c6320	18	EvadeClass::Load(IStream *) (?)	pseudocode	src/pending/seams_upper.cpp	0		pending
+0x4c6320	18	EvadeClass::Load(IStream *) (?)	verified	src/evade/evadeclass.cpp	0		
 0x4c6340	18	EvadeClass::Save(IStream *) (?)	verified	src/evade/evadeclass.cpp	0		
 0x4c6360	40	FUN_004c6360	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x4c6390	19	FUN_004c6390	converted	src/game/initialvalues.cpp	0		
@@ -4376,7 +4376,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4d0ef0	1150	FoggedObjectClass::FoggedObjectClass(BuildingClass *, bool) (?)	verified	src/foggedobject/foggedobjectclass.cpp	6	0x410170 0x43ef90 0x4d2db0 0x4d2e40 0x565730 0x6d2790	
 0x4d1650	566	FoggedObjectClass::~FoggedObjectClass()	verified	src/foggedobject/foggedobjectclass.cpp	7	0x4101f0 0x47c520 0x4d2f00 0x5657a0 0x6d2790 0x7c8b3d 0x7c8b48	
 0x4d1890	2722	FUN_004d1890	pseudocode		13	0x41c230 0x421b60 0x45ec90 0x45eca0 0x47f510 0x47f6a0 0x483e30 0x4aed70 0x565730 0x6d1fe0 0x6d20e0 0x6d2140 0x7c8b48	
-0x4d2370	294	FUN_004d2370	pseudocode		2	0x565730 0x5657a0	
+0x4d2370	294	FUN_004D2370()	pseudocode	src/pending/seams_net.cpp	2	0x565730 0x5657a0	pending
 0x4d24a0	107	FoggedObjectClass::Save(IStream *, int)	verified	src/foggedobject/foggedobjectclass.cpp	1	0x410320	
 0x4d2510	627	FoggedObjectClass::Load(IStream *)	verified	src/foggedobject/foggedobjectclass.cpp	5	0x4101c0 0x410380 0x4d2db0 0x6cf240 0x7c8b3d	
 0x4d2790	25	FoggedObjectClass::GetFoundationData() const (?)	verified	src/foggedobject/foggedobjectclass.cpp	0		
@@ -4630,7 +4630,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4e1550	32	GadgetClass::Draw(bool)	verified	src/ui/gadgetclass.cpp	0		
 0x4e1570	44	GadgetClass::DrawAll(bool)	verified	src/ui/gadgetclass.cpp	0		
 0x4e15a0	148	GadgetClass::ExtractGadgetAt(int, int)	verified	src/ui/gadgetclass.cpp	0		
-0x4e1640	732	GadgetClass::Input()	pseudocode		4	0x4e15a0 0x54f000 0x54f050 0x54f5c0	
+0x4e1640	732	GadgetClass::Input()	verified	src/ui/gadgetclass.cpp	4	0x4e15a0 0x54f000 0x54f050 0x54f5c0	
 0x4e1920	54	GadgetClass::ExtractGadget(unsigned int)	verified	src/ui/gadgetclass.cpp	0		
 0x4e1960	5	GadgetClass::MarkRedraw()	verified	src/ui/gadgetclass.cpp	0		
 0x4e1970	48	GadgetClass::StickyProcess(GadgetFlag)	verified	src/ui/gadgetclass.cpp	0		
@@ -4659,10 +4659,10 @@ address	size	name	status	file	callee_count	callees	seam
 0x4e1d00	219	FUN_004e1d00	pseudocode		8	0x4068e0 0x4e1de0 0x532100 0x5fad10 0x622650 0x622720 0x622800 0x623120	
 0x4e1de0	511	FUN_004e1de0	pseudocode		4	0x4ae450 0x4c6720 0x70d180 0x7241a0	
 0x4e1fe0	988	FUN_004e1fe0	pseudocode		3	0x407000 0x622b50 0x734e60	
-0x4e2440	12	FUN_004e2440	pseudocode		0		
-0x4e2450	15	FUN_004e2450	pseudocode		0		
-0x4e2460	23	FUN_004e2460	pseudocode		0		
-0x4e24a0	53	FUN_004E24A0()	pseudocode	src/pending/seams_middle.cpp	0		pending
+0x4e2440	12	TickClock::Start() (?)	verified	src/runtime/tickclock.cpp	0		
+0x4e2450	15	MillisecondStopwatch::MillisecondStopwatch() (?)	verified	src/runtime/tickclock.cpp	0		
+0x4e2460	23	MillisecondStopwatch::Elapsed() const (?)	verified	src/runtime/tickclock.cpp	0		
+0x4e24a0	53	TickClock::Ticks() (?)	verified	src/runtime/tickclock.cpp	0		
 0x4e24e0	23	FUN_004e24e0	converted	src/game/initialvalues.h	0		
 0x4e2500	127	GaugeClass::GaugeClass(unsigned int, int, int, int, int)	verified	src/ui/gaugeclass.cpp	2	0x48e520 0x4e1960	
 0x4e2580	32	GaugeClass::SetMaximum(int)	verified	src/ui/gaugeclass.cpp	0		
@@ -5442,7 +5442,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4f42d0	8	GScreenClass::Init_Clear()	verified	src/map/mapgscreen.cpp	0		
 0x4f42e0	11	GScreenClass::Init_IO()	verified	src/map/mapgscreen.cpp	0		
 0x4f42f0	46	MapClass::RedrawSidebar(int)	verified	src/map/mapclass.cpp	1	0x578ac0	
-0x4f4320	197	FUN_004f4320	pseudocode		2	0x54f000 0x54f050	
+0x4f4320	197	GScreenClass::GetInputAndUpdate(DWORD &, int &, int &)	pseudocode	src/pending/seams_net.cpp	2	0x54f000 0x54f050	pending
 0x4f43f0	27	GScreenClass::IsButtonListed(GadgetClass *) (?)	verified	src/display/displaybuttons.cpp	0		
 0x4f4410	56	GScreenClass::AddButton(GadgetClass *)	verified	src/display/displaybuttons.cpp	0		
 0x4f4450	37	GScreenClass::RemoveButton(GadgetClass *)	verified	src/display/displaybuttons.cpp	0		
@@ -5495,7 +5495,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4f6e70	51	HouseClass::GetStoragePercentage()	verified	src/house/houseevents.cpp	2	0x6c9650 0x7c5f00	
 0x4f6eb0	1	FUN_004f6eb0	pseudocode		0		
 0x4f6ec0	632	HouseClass::AssignHandicap(int)	verified	src/house/houseclass.cpp	0		
-0x4f7140	1799	FUN_004f7140	pseudocode		9	0x4101f0 0x42f7c0 0x45add0 0x49f9d0 0x4b69d0 0x510820 0x7258d0 0x749010 0x7c8b3d	
+0x4f7140	1799	HouseClass::~HouseClass()	verified	src/house/housedestructor.cpp	9	0x4101f0 0x42f7c0 0x45add0 0x49f9d0 0x4b69d0 0x510820 0x7258d0 0x749010 0x7c8b3d	
 0x4f7870	2804	HouseClass::CanBuild(TechnoTypeClass const *, bool, bool)	verified	src/house/houseclass.cpp	6	0x459840 0x4779e0 0x477d20 0x49fae0 0x4ca160 0x7c8b3d	
 0x4f83c0	113	HouseClass::GetFactoryProducing(TechnoTypeClass const *) const	verified	src/house/houseevents.cpp	1	0x4ca160	
 0x4f8440	3879	FUN_004f8440	pseudocode		40	0x47c3d0 0x48d080 0x49fae0 0x49fb60 0x4ac660 0x4adcd0 0x4fc0b0 0x4fc6d0 0x4fd500 0x4fe3e0 0x4fea60 0x4feee0 0x4ff210 0x508c30 0x508df0 0x508f60 0x50af10 0x50b1d0 0x50e830 0x50f830 0x5117d0 0x5657a0 0x5d3ba0 0x5fb2e0 0x65c7e0 0x6a60a0 0x6a7d20 0x6abc60 0x6c8c40 0x6c9650 0x6cbca0 0x6d0ec0 0x6e53a0 0x6f09c0 0x6f0ab0 0x734e60 0x752700 0x7529e0 0x7c5f00 0x7c8b3d	
@@ -5582,7 +5582,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x502290	82	HouseClass::SelectedPathWaypointExistsAt(WaypointClass const *) (?)	verified	src/house/houseclass.cpp	2	0x763810 0x763a50	
 0x5023b0	163	HouseClass::GetPlanningWaypointAt(CellStruct*)	verified	src/house/houseclass.cpp	2	0x763810 0x763980	
 0x502460	134	HouseClass::GetPlanningWaypointProperties(WaypointClass*, int&, BYTE&)	verified	src/house/houseclass.cpp	2	0x763810 0x763980	
-0x5024f0	83	FUN_005024f0	pseudocode		1	0x4a0c20	
+0x5024f0	83	HouseClass::EnumConnectionPoints(IEnumConnectionPoints **)	verified	src/house/housecom.cpp	1	0x4a0c20	
 0x502550	147	HouseClass::FindConnectionPoint(REFIID, IConnectionPoint **)	verified	src/house/housecom.cpp	0		
 0x5025f0	1125	HouseClass::RegisterLoss(TechnoClass*, bool)	verified	src/house/housetracking.cpp	8	0x49fa70 0x6a5f20 0x6c96b0 0x6c97e0 0x6c9820 0x70fc90 0x752700 0x7c5f00	
 0x502a80	652	HouseClass::RegisterGain(TechnoClass*, bool)	verified	src/house/houseclass.cpp	4	0x44e880 0x49fa00 0x5018c0 0x6c9740	
@@ -5688,7 +5688,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x50e350	8	HouseClass::Release()	verified	src/house/houseclass.cpp	0		
 0x50e360	6	HouseClass::WhatAmI() const	verified	src/house/houseclass.h	0		
 0x50e370	4	HouseClass::GetArrayIndex() const	verified	src/house/houseclass.h	0		
-0x50e380	30	FUN_0050e380	pseudocode		2	0x4f7140 0x7c8b3d	
+0x50e380	30	HouseClass::~HouseClass() (deleting)	verified	src/house/housedestructor.cpp	2	0x4f7140 0x7c8b3d	
 0x50e3a0	143	HouseClass::CoordAlong(CoordStruct *, CoordStruct const &, DirStruct const &, int) (?)	verified	src/house/housezones.cpp	3	0x4cacb0 0x4cad00 0x7c5f00	
 0x50e430	23	ColorStruct::ColorStruct(unsigned char, unsigned char, unsigned char) (?)	verified	src/runtime/structures.cpp	0		
 0x50e450	28	FUN_0050e450	pseudocode		0		
@@ -5802,7 +5802,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x510690	74	VectorClass<StartingTechnoStruct *>::VectorClass(int, StartingTechnoStruct * *)	verified	src/house/houseclass.cpp	0		
 0x5106e0	147	FUN_005106e0	pseudocode		0		
 0x510780	147	FUN_00510780	pseudocode		0		
-0x510820	49	FUN_00510820	pseudocode		0		
+0x510820	49	DynamicVectorClass<T>::RemoveItem(int)	verified	src/runtime/vectorclass.h	0		
 0x510860	134	BasePlanningCellContainer::AddCapacity(int)	verified	src/house/houseclass.cpp	1	0x7c8b3d	
 0x5108f0	34	BasePlanningCellContainer::Comparator(const void *, const void *)	verified	src/house/houseclass.cpp	0		
 0x510920	71	VectorClass<bool>::VectorClass(int, bool *)	converted	src/house/housediplomacy.cpp	0		
@@ -6023,7 +6023,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x51df60	131	InfantryClass::Fire(AbstractClass *, int)	verified	src/infantry/infantryclass.cpp	1	0x6fdd50	
 0x51dff0	324	InfantryClass::Unlimbo(CoordStruct const &, DirType)	verified	src/infantry/infantryclass.cpp	5	0x481180 0x4d7170 0x565730 0x578080 0x578460	
 0x51e140	620	InfantryClass::GreatestThreat(unsigned, CoordStruct *, bool)	verified	src/infantry/infantryslots.cpp	7	0x4cac40 0x4d9920 0x50b730 0x5f6360 0x70d0d0 0x772a90 0x7c5f00	
-0x51e3b0	3546	InfantryClass::MouseOverObject(ObjectClass const*, bool)	pseudocode		14	0x40dd20 0x457ce0 0x4dded0 0x4f9a90 0x50b6f0 0x54f5c0 0x56d230 0x587410 0x5f5c60 0x637db0 0x6f3970 0x70d0d0 0x750010 0x7dc720	
+0x51e3b0	3546	InfantryClass::MouseOverObject(ObjectClass const *, bool) const	verified	src/infantry/infantrymouse.cpp	14	0x40dd20 0x457ce0 0x4dded0 0x4f9a90 0x50b6f0 0x54f5c0 0x56d230 0x587410 0x5f5c60 0x637db0 0x6f3970 0x70d0d0 0x750010 0x7dc720	
 0x51f190	106	InfantryClass::ObjectClickedAction(Action, ObjectClass *, bool)	verified	src/infantry/infantryclick.cpp	1	0x4d74e0	
 0x51f250	106	InfantryClass::CellClickedAction(Action, CellStruct *, CellStruct *, bool)	verified	src/infantry/infantryclick.cpp	1	0x4d7d50	
 0x51f2c0	101	InfantryClass::GetUIName() const	verified	src/infantry/infantryclass.cpp	2	0x4f9a50 0x734e60	
@@ -6172,7 +6172,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x526b10	419	INIClass::GetEntry(const char *, const char *) (?)	verified	src/ini/iniclass.cpp	6	0x4a1de0 0x52b390 0x52b4f0 0x52b620 0x52b6d0 0x7c8b48	
 0x526cc0	205	INIClass::GetKeyName(const char *, int)	verified	src/ini/iniclass.cpp	4	0x4a1de0 0x52b430 0x52b600 0x52b620	
 0x526d90	226	INIClass::GetKeyName(Wstring &, int) (?)	verified	src/ini/iniclass.cpp	6	0x4a1de0 0x52b430 0x52b600 0x52b620 0x7b4630 0x7b5440	
-0x526e80	304	INIClass::WriteUUBlock(const char* const, void*, size_t)	pseudocode		8	0x42df90 0x43ad00 0x43ae50 0x5257c0 0x528660 0x6c9850 0x6c9890 0x7c8ef4	
+0x526e80	304	INIClass::WriteUUBlock(const char* const, void*, size_t)	verified	src/ini/iniuublock.cpp	8	0x42df90 0x43ad00 0x43ae50 0x5257c0 0x528660 0x6c9850 0x6c9890 0x7c8ef4	
 0x526fb0	523	INIClass::ReadUUBlock(const char *, void *, size_t)	verified	src/ini/iniuublock.cpp	13	0x42ddb0 0x42df40 0x43ad00 0x43ae50 0x4a1de0 0x526810 0x526b10 0x52aec0 0x52b390 0x52b430 0x631c80 0x631cc0 0x727cf0	
 0x5271e0	193	INIClass::WriteTextBlock(const char *, const char *) (?)	verified	src/ini/iniclass.cpp	4	0x5257c0 0x528660 0x727cf0 0x7c8ef4	
 0x5275c0	123	INIClass::WriteInteger(const char *, const char *, int, bool)	verified	src/ini/iniclass.cpp	2	0x528660 0x7c8ef4	
@@ -6213,7 +6213,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x52ae00	30	INIClass::INISection::~INISection() (deleting)	verified	src/ini/iniclass.cpp	2	0x52ab80 0x7c8b3d	
 0x52ae20	69	FUN_0052ae20	pseudocode		1	0x7c8b3d	
 0x52ae70	40	CacheStraw::~CacheStraw() (?)	verified	src/runtime/cachestraw.cpp	3	0x43ae50 0x6c9850 0x7c8b3d	
-0x52aea0	30	FUN_0052aea0	pseudocode		2	0x6c9850 0x7c8b3d	
+0x52aea0	30	Base64Straw::~Base64Straw() (deleting) (?)	verified	src/runtime/base64straw.cpp	2	0x6c9850 0x7c8b3d	
 0x52aec0	19	FUN_0052aec0	pseudocode		0		
 0x52aee0	30	Base64Pipe::~Base64Pipe() (deleting) (?)	verified	src/runtime/base64pipe.cpp	2	0x631c80 0x7c8b3d	
 0x52af00	68	INIClass::INIEntry::INIEntry(char *, char *, INIComment *, char *, int, int, int)	verified	src/ini/iniclass.cpp	0		
@@ -6251,13 +6251,13 @@ address	size	name	status	file	callee_count	callees	seam
 0x52ba60	4333	FUN_0052ba60	pseudocode		70	0x4068e0 0x4068f0 0x406b10 0x4093b0 0x434ad0 0x4355b0 0x43ae50 0x4739f0 0x473c50 0x473ce0 0x4741f0 0x4790b0 0x4790e0 0x47ab10 0x48d080 0x48e740 0x4a3890 0x4a38d0 0x4a3c30 0x4a4ac0 0x5256f0 0x52cb50 0x52cb90 0x52cd70 0x52fc20 0x530000 0x5301a0 0x530460 0x5312a0 0x531680 0x532150 0x535a60 0x535a70 0x535aa0 0x535b30 0x54f000 0x54f720 0x5ae860 0x5b40b0 0x5bc450 0x5bcc90 0x5bda80 0x5bed40 0x5d3490 0x5d7ce0 0x5fa620 0x60d430 0x6260d0 0x665650 0x672660 0x6728b0 0x6832c0 0x6d1c20 0x720590 0x720770 0x7207f0 0x72aa40 0x734e60 0x7510d0 0x7513f0 0x753000 0x7531a0 0x753b70 0x754c00 0x754cb0 0x75a790 0x75a7d0 0x7c8ef4 0x7ca090 0x7ca650	
 0x52cb50	44	FUN_0052cb50	pseudocode		3	0x48d080 0x52fec0 0x5bed40	
 0x52cb80	1	FUN_0052cb80	pseudocode		0		
-0x52cb90	473	FUN_0052cb90	pseudocode		7	0x431b80 0x43ae50 0x46ce10 0x4739f0 0x4741f0 0x52ace0 0x7c8d20	
+0x52cb90	473	Game::Init_Campaigns() (?)	pseudocode	src/pending/seams_upper.cpp	7	0x431b80 0x43ae50 0x46ce10 0x4739f0 0x4741f0 0x52ace0 0x7c8d20	pending
 0x52cd70	1728	FUN_0052cd70	pseudocode		19	0x4068e0 0x431b80 0x43ae50 0x4739f0 0x473c50 0x4741f0 0x5256f0 0x535aa0 0x538610 0x538b30 0x668bf0 0x6691e0 0x66d3a0 0x66d480 0x671ea0 0x674550 0x7c8b3d 0x7c8d20 0x7ca090	
 0x52d9a0	4536	FUN_0052d9a0	pseudocode		70	0x405be0 0x405d40 0x406130 0x4068e0 0x4093b0 0x473c50 0x473d10 0x4790e0 0x48d080 0x4a3c30 0x4a8bf0 0x4c3e30 0x4c6140 0x4f42f0 0x4f4780 0x52cb90 0x52f3f0 0x52fc20 0x52fec0 0x531cc0 0x53f1f0 0x540c60 0x540d10 0x5424c0 0x54f720 0x558740 0x558790 0x5587f0 0x55fc80 0x5b49b0 0x5b77e0 0x5bda80 0x5bdaa0 0x5bdc80 0x5bed40 0x5d3490 0x5db680 0x5dc350 0x5f1950 0x5f19c0 0x5fad10 0x60d380 0x622650 0x622720 0x622800 0x623120 0x6370b0 0x664530 0x683ab0 0x697b70 0x6980c0 0x6ae2c0 0x6c8c40 0x6d04f0 0x720b20 0x720bb0 0x720ea0 0x720fd0 0x721210 0x7241a0 0x72d9a0 0x72daa0 0x734e60 0x750920 0x7529e0 0x777080 0x77b2a0 0x78abf0 0x7b0d90 0x7b1de0	
 0x52f3f0	539	FUN_0052f3f0	pseudocode		9	0x4068e0 0x474430 0x5275c0 0x540c60 0x5da6c0 0x65ca00 0x65ca80 0x663910 0x7b2db0	
 0x52f620	1531	FUN_0052f620	pseudocode		19	0x47ab10 0x53ece0 0x542430 0x5f9e80 0x6b8ae0 0x734e60 0x734f50 0x734f80 0x7b2720 0x7c8d20 0x7c97d3 0x7c998c 0x7c9bfd 0x7c9cc2 0x7ca4b0 0x7ca530 0x7cb12e 0x7cd680 0x7dcfc4	
 0x52fc20	670	Game::InitRandom()	pseudocode		6	0x4068e0 0x53e720 0x65c6d0 0x661770 0x661850 0x661c10	
-0x52fec0	202	FUN_0052fec0	pseudocode		3	0x43ad00 0x4f4780 0x72e820	
+0x52fec0	202	Draw_Dialog_Frame(Surface *, bool) (?)	verified	src/ui/titlepicture.cpp	3	0x43ad00 0x4f4780 0x72e820	
 0x52ff90	59	Load_Title_Picture(char const *, bool) (?)	verified	src/ui/titlepicture.cpp	2	0x4f4780 0x778210	
 0x530000	406	FUN_00530000	pseudocode		2	0x5b3c20 0x5b43f0	
 0x5301a0	692	MixFileClass::Bootstrap()	pseudocode		7	0x4790b0 0x4a4ac0 0x5b3c20 0x5b43e0 0x65ca00 0x65ca80 0x7c8ef4	
@@ -6266,14 +6266,14 @@ address	size	name	status	file	callee_count	callees	seam
 0x531680	561	FUN_00531680	pseudocode		18	0x4068e0 0x41caf0 0x431b80 0x43ae50 0x45e750 0x4739f0 0x48d080 0x4f6eb0 0x53d330 0x5b43f0 0x5bd570 0x5bdf30 0x5f76b0 0x5fa430 0x5ff420 0x697ad0 0x7473e0 0x755cd0	
 0x531960	147	FUN_00531960	pseudocode		1	0x4068e0	
 0x531cc0	671	FUN_00531cc0	pseudocode		16	0x4790b0 0x4a4ac0 0x4f4780 0x52fec0 0x54f000 0x54f050 0x622650 0x622720 0x622800 0x623120 0x661850 0x750920 0x777080 0x7c97d3 0x7c9a31 0x7ca4b0	
-0x532100	45	FUN_00532100	pseudocode		2	0x4f4780 0x52fec0	
+0x532100	45	Refresh_Dialog_Frame(bool) (?)	verified	src/ui/titlepicture.cpp	2	0x4f4780 0x52fec0	
 0x532130	1	Game::PauseStub() (?)	verified	src/game/game.cpp	0		
 0x532150	7118	FUN_00532150	pseudocode		14	0x533d20 0x535c00 0x535fc0 0x5360b0 0x5361a0 0x536290 0x537b40 0x537dd0 0x537e70 0x537f10 0x538780 0x5387d0 0x5388a0 0x538980	
 0x533d20	549	FUN_00533d20	pseudocode		12	0x4068e0 0x431b80 0x43ae50 0x4739f0 0x4741f0 0x5256f0 0x526960 0x526cc0 0x5276d0 0x535aa0 0x538b80 0x7c8b3d	
 0x533f50	116	FUN_00533f50	pseudocode		0		
 0x533fd0	1137	Game::Allocate_Surfaces(RectangleStruct *, RectangleStruct *, RectangleStruct *, RectangleStruct *, bool)	verified	src/game/videomode.cpp	2	0x4068e0 0x4ba5a0	
-0x534450	1378	FUN_00534450	pseudocode		11	0x430980 0x4c29e0 0x4e0410 0x550000 0x556df0 0x565b00 0x5ff2d0 0x69e210 0x725c70 0x7c8b3d 0x7c8b48	
-0x5349c0	1042	Theater::Init(TheaterType)	pseudocode	src/pending/seams_upper.cpp	10	0x4068e0 0x48d080 0x5b3c20 0x5b40b0 0x5b43f0 0x6260d0 0x6267a0 0x68c860 0x69ae90 0x717840	pending
+0x534450	1378	Game::Clear_All_Objects() (?)	pseudocode	src/pending/seams_upper.cpp	11	0x430980 0x4c29e0 0x4e0410 0x550000 0x556df0 0x565b00 0x5ff2d0 0x69e210 0x725c70 0x7c8b3d 0x7c8b48	pending
+0x5349c0	1042	Theater::Init(TheaterType)	verified	src/theater/theater.cpp	10	0x4068e0 0x48d080 0x5b3c20 0x5b40b0 0x5b43f0 0x6260d0 0x6267a0 0x68c860 0x69ae90 0x717840	
 0x534de0	107	MixFileClass::ReleaseNeutral() (?)	verified	src/mix/mixfileclass.cpp	1	0x4068e0	
 0x534e50	330	MixFileClass::LoadNeutral() (?)	verified	src/mix/mixfileclass.cpp	3	0x4068e0 0x4a4ac0 0x5b3c20	
 0x534fa0	1069	Game::Prepare_Side_Mixfiles(int) (?)	pseudocode	src/pending/seams_upper.cpp	14	0x4068e0 0x431b80 0x43ae50 0x4739f0 0x4741f0 0x4a80d0 0x5b3c20 0x5b43f0 0x674650 0x6d02b0 0x72f350 0x72f440 0x7534e0 0x7c8ef4	pending
@@ -6635,7 +6635,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x539580	61	FUN_00539580	converted	src/game/initialvalues.cpp	1	0x7c978a	
 0x539620	61	FUN_00539620	converted	src/game/initialvalues.cpp	1	0x7c978a	
 0x5396c0	61	FUN_005396c0	converted	src/game/initialvalues.cpp	1	0x7c978a	
-0x539760	303	FUN_00539760	pseudocode		2	0x53ad00 0x7c8b3d	
+0x539760	303	LightningStorm::Clear() (?)	verified	src/super/supereffects.cpp	2	0x53ad00 0x7c8b3d	
 0x539890	585	LightningStorm::Save(IStream *) (?)	verified	src/super/supereffects.cpp	0		
 0x539ae0	956	LightningStorm::Load(IStream *) (?)	verified	src/super/supereffects.cpp	1	0x6cf240	
 0x539eb0	478	LightningStorm::Start(int, int, CellStruct, HouseClass*)	verified	src/super/supereffects.cpp	10	0x4f42f0 0x4f9a50 0x50bcd0 0x53c280 0x568300 0x5d3ba0 0x65c7e0 0x65fa70 0x734e60 0x750920	
@@ -6847,7 +6847,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5414c0	293	IPXManagerClass::Send_Private_Message(void *, int, int, int) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x5415f0	142	IPXManagerClass::Get_Private_Message(void *, int *, int *) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x541680	409	IPXManagerClass::Forward_Packet(void *, void *, int, IPXAddressClass *, unsigned short) (?)	verified	src/ipx/ipxmanagerclass.cpp	6	0x4068e0 0x53ecb0 0x53edc0 0x53ede0 0x53f0e0 0x53f200	
-0x541820	2655	IPXManagerClass::Service()	pseudocode		16	0x4068e0 0x53ecb0 0x53ee70 0x53ef30 0x53ef60 0x53f0e0 0x53f200 0x541680 0x663d60 0x6640e0 0x664240 0x664400 0x697e70 0x69bc60 0x7350c0 0x7c8d20	
+0x541820	2655	IPXManagerClass::Service()	verified	src/ipx/ipxmanagerclass.cpp	16	0x4068e0 0x53ecb0 0x53ee70 0x53ef30 0x53ef60 0x53f0e0 0x53f200 0x541680 0x663d60 0x6640e0 0x664240 0x664400 0x697e70 0x69bc60 0x7350c0 0x7c8d20	
 0x542280	56	IPXManagerClass::Set_Connection_Address(int, IPXAddressClass *) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x5422d0	27	IPXManagerClass::Global_Num_Send() (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x5422f0	27	IPXManagerClass::Global_Num_Receive() (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
@@ -6887,7 +6887,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5432f0	26	FUN_005432f0	converted	src/game/initialvalues.h	0		
 0x543310	23	FUN_00543310	converted	src/game/initialvalues.h	0		
 0x543330	1050	FUN_00543330	pseudocode		7	0x47ca80 0x47d2b0 0x481810 0x5471b0 0x5657a0 0x568300 0x5f5850	
-0x543780	253	IsometricTileClass::IsometricTileClass(int, CellStruct const&)	pseudocode		2	0x5f3900 0x5f6940	
+0x543780	253	IsometricTileClass::IsometricTileClass(int, CellStruct const&)	verified	src/isotile/isometrictileclass.cpp	2	0x5f3900 0x5f6940	
 0x543990	90	IsometricTileClass::Load(IStream *)	verified	src/isotile/isometrictileclass.cpp	3	0x5f3b50 0x5f5e80 0x6cf240	
 0x5439f0	29	IsometricTileClass::Save(IStream *, BOOL)	verified	src/isotile/isometrictileclass.cpp	1	0x410320	
 0x543a10	41	FUN_00543a10	pseudocode		0		
@@ -6916,16 +6916,16 @@ address	size	name	status	file	callee_count	callees	seam
 0x543e70	61	FUN_00543e70	pseudocode		1	0x7c978a	
 0x543f10	1910	FUN_00543f10	pseudocode		0		
 0x544690	297	FUN_00544690	converted	src/game/initialvalues.h	0		
-0x5447c0	573	TagTypeClass::TagTypeClass(char const*)	pseudocode		1	0x5f7090	
+0x5447c0	573	IsometricTileTypeClass::IsometricTileTypeClass(int, int, int, char const *, bool)	verified	src/isotiletype/isometrictiletypeclass.cpp	1	0x5f7090	
 0x544a70	361	FUN_00544a70	pseudocode		3	0x5f7400 0x7258d0 0x7c8b3d	
 0x544be0	56	IsometricTileTypeClass::GetLandType(int) const (?)	verified	src/isotiletype/isometrictiletypeclass.cpp	0		
 0x544c20	83	IsometricTileTypeClass::HasCell(int, bool) (?)	verified	src/isotiletype/isometrictiletypeclass.cpp	1	0x547020	
 0x544c80	43	IsometricTileTypeClass::HasTileFile() (?)	verified	src/isotiletype/isometrictiletypeclass.cpp	1	0x547020	
 0x544cb0	38	IsometricTileTypeClass::GetImage() const	verified	src/isotiletype/isometrictiletypeclass.cpp	1	0x547020	
-0x544ce0	67	FUN_00544ce0	pseudocode		1	0x7c8d20	
+0x544ce0	67	IsometricTileTypeClass::FindIndex(char const *) (?)	verified	src/isotiletype/isometrictiletypeclass.cpp	1	0x7c8d20	
 0x544d30	177	IsometricTileTypeClass::GetFoundationData(bool) const	verified	src/isotiletype/isometrictiletypesave.cpp	1	0x7c978a	
 0x544e00	44	IsometricTileTypeClass::GetVariant(int) (?)	verified	src/isotiletype/isometrictiletypeclass.cpp	0		
-0x544e30	57	FUN_00544e30	pseudocode		0		
+0x544e30	57	IsometricTileTypeClass::Adjust_Tile_Index(int index) (?)	verified	src/isotiletype/isometrictiletypeclass.cpp	0		
 0x544e70	369	LightConvertClass::InitLightConvert(int, int, int)	verified	src/lighting/lightconvertclass.cpp	2	0x555ac0 0x555da0	
 0x544ff0	3	Game::AlwaysFalse() (?)	verified	src/game/game.cpp	0		
 0x545000	330	LightConvertClass::ResetAll() (?)	verified	src/cell/celllighting.cpp	4	0x483e30 0x555da0 0x578290 0x578350	
@@ -7184,18 +7184,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x5529f0	15	FUN_005529f0	converted	src/game/initialvalues.h	0		
 0x552a00	18	FUN_00552a00	converted	src/game/initialvalues.h	0		
 0x552a20	26	FUN_00552a20	converted	src/game/initialvalues.h	0		
-0x552a40	90	LoadProgressManager::LoadProgressManager()	pseudocode		0		
-0x552aa0	40	LoadProgressManager::~LoadProgressManager()	pseudocode		2	0x554370 0x7c8b3d	
-0x552b10	194	FUN_00552b10	pseudocode		0		
-0x552be0	166	FUN_00552be0	pseudocode		1	0x72a9c0	
-0x552c90	39	FUN_00552c90	pseudocode		0		
-0x552cc0	159	FUN_00552cc0	pseudocode		5	0x4a4ac0 0x5b3c20 0x696f10 0x72b3e0 0x72b530	
+0x552a40	90	LoadProgressManager::LoadProgressManager()	verified	src/ui/loadprogressmanager.cpp	0		
+0x552aa0	40	LoadProgressManager::~LoadProgressManager()	verified	src/ui/loadprogressmanager.cpp	2	0x554370 0x7c8b3d	
+0x552b10	194	LoadProgressManager::Layout() (?)	verified	src/ui/loadprogressmanager.cpp	0		
+0x552be0	166	LoadProgressManager::BarPosition(Point2D*) (?)	verified	src/ui/loadprogressmanager.cpp	1	0x72a9c0	
+0x552c90	39	LoadProgressManager::BarLimit() (?)	verified	src/ui/loadprogressmanager.cpp	0		
+0x552cc0	159	LoadProgressManager::LoadArchives() (?)	verified	src/ui/loadprogressmanager.cpp	5	0x4a4ac0 0x5b3c20 0x696f10 0x72b3e0 0x72b530	
 0x552d60	5010	LoadProgressManager::Draw()	pseudocode		49	0x433cf0 0x4355b0 0x43ad00 0x43ae50 0x4739f0 0x4741f0 0x49e400 0x49e8e0 0x49ea10 0x4a38d0 0x4a61c0 0x4aec60 0x4aed70 0x517440 0x5256f0 0x535a60 0x554100 0x554150 0x5541c0 0x554280 0x621040 0x621b80 0x6406e0 0x6406f0 0x640a40 0x641db0 0x641ee0 0x642b20 0x642b30 0x642b60 0x696f10 0x72a9c0 0x72a9e0 0x72b2f0 0x72b310 0x72b340 0x72b360 0x72b380 0x72b390 0x72b500 0x72b520 0x72b820 0x734e60 0x7b5400 0x7b54b0 0x7c8b3d 0x7c8ef4 0x7ca489 0x7ca650	
-0x554100	66	FUN_00554100	pseudocode		0		
-0x554150	108	FUN_00554150	pseudocode		0		
-0x5541c0	177	FUN_005541c0	pseudocode		3	0x433cf0 0x621b80 0x72a9e0	
-0x554280	202	FUN_00554280	pseudocode		1	0x621040	
-0x554370	143	FUN_00554370	pseudocode		3	0x72b460 0x72b870 0x7c8b3d	
+0x554100	66	LoadProgressManager::CentrePoint(Point2D*) (?)	verified	src/ui/loadprogressmanager.cpp	0		
+0x554150	108	LoadProgressManager::TextBoxRect(RectangleStruct*) (?)	verified	src/ui/loadprogressmanager.cpp	0		
+0x5541c0	177	LoadProgressManager::DrawTextBackdrop(wchar_t const*, Surface*, int, int, int, int, bool) (?)	verified	src/ui/loadprogressmanager.cpp	3	0x433cf0 0x621b80 0x72a9e0	
+0x554280	202	LoadProgressManager::DrawText(wchar_t const*, Surface*, RectangleStruct const*, unsigned, int) (?)	verified	src/ui/loadprogressmanager.cpp	1	0x621040	
+0x554370	143	LoadProgressManager::~LoadProgressManager() (?)	verified	src/ui/loadprogressmanager.cpp	3	0x72b460 0x72b870 0x7c8b3d	
 0x554430	40	FUN_00554430	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x554460	19	FUN_00554460	converted	src/game/initialvalues.cpp	0		
 0x554480	19	FUN_00554480	converted	src/game/initialvalues.cpp	0		
@@ -7214,7 +7214,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5546c0	61	FUN_005546c0	pseudocode		1	0x7c978a	
 0x554760	194	LightSourceClass::LightSourceClass(int, int, int, int, int, int, int, int)	verified	src/lighting/lightsourceclass.cpp	1	0x410170	
 0x554830	169	FUN_00554830	pseudocode		1	0x410170	
-0x5549a0	180	FUN_005549a0	pseudocode		1	0x7c8b3d	
+0x5549a0	180	LightSourceClass::DeleteAll() (?)	verified	src/lighting/lightsourceclass.cpp	1	0x7c8b3d	
 0x554a60	24	LightSourceClass::Activate(DWORD)	verified	src/lighting/lightsourceclass.cpp	1	0x554af0	
 0x554a80	24	LightSourceClass::Deactivate(DWORD)	verified	src/lighting/lightsourceclass.cpp	1	0x554af0	
 0x554aa0	70	LightSourceClass::ChangeLevels(int, TintStruct, char)	verified	src/lighting/lightsourceclass.cpp	1	0x554af0	
@@ -7480,7 +7480,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x55af40	7	Detail::SetMinFrameRate(unsigned) (?)	verified	src/game/fpscounter.cpp	0		
 0x55af50	7	Detail::SetBufferZoneWidth(unsigned) (?)	verified	src/game/fpscounter.cpp	0		
 0x55af60	73	Detail::GetMinFrameRate()	verified	src/game/fpscounter.cpp	0		
-0x55afb0	1901	LogicClass::Update()	pseudocode		27	0x420e90 0x438bf0 0x4acac0 0x4acbc0 0x4ae4c0 0x4aeb10 0x4c54a0 0x4f42f0 0x53a110 0x53a120 0x53a6c0 0x53b400 0x53bad0 0x53d310 0x54e4d0 0x550150 0x554d50 0x55bb40 0x56bbe0 0x578100 0x5ff390 0x6d6070 0x6e53a0 0x7221b0 0x722c40 0x7c5f00 0x7c8b3d	
+0x55afb0	1901	LogicClass::Update()	pseudocode	src/pending/seams_net.cpp	27	0x420e90 0x438bf0 0x4acac0 0x4acbc0 0x4ae4c0 0x4aeb10 0x4c54a0 0x4f42f0 0x53a110 0x53a120 0x53a6c0 0x53b400 0x53bad0 0x53d310 0x54e4d0 0x550150 0x554d50 0x55bb40 0x56bbe0 0x578100 0x5ff390 0x6d6070 0x6e53a0 0x7221b0 0x722c40 0x7c5f00 0x7c8b3d	pending
 0x55b880	97	LogicClass::PointerGotInvalid(AbstractClass*, bool)	verified	src/layer/logicclass.cpp	0		
 0x55baa0	54	LogicClass::AddObject(ObjectClass*, bool)	verified	src/layer/logicclass.cpp	1	0x5519b0	
 0x55bae0	82	LogicClass::RemoveObject(ObjectClass*)	verified	src/layer/logicclass.cpp	0		
@@ -7514,12 +7514,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x55cbf0	6	Game::IsInMainLoop() (?)	verified	src/game/mainloop.cpp	0		
 0x55cf10	182	FUN_0055cf10	pseudocode		6	0x4068e0 0x48d080 0x6523a0 0x664530 0x664610 0x6c8c40	
 0x55cfd0	906	FUN_0055cfd0	pseudocode		19	0x4068e0 0x48d080 0x49f7a0 0x4c66c0 0x6523a0 0x664530 0x664610 0x684240 0x685670 0x685dc0 0x6863e0 0x686570 0x69bab0 0x69bb40 0x6c6f50 0x6c8820 0x6c8c40 0x7241a0 0x72dfb0	
-0x55d360	2940	Game::MainLoop()	pseudocode		42	0x407000 0x473ae0 0x473b10 0x48d080 0x48dc90 0x4a9840 0x4d2370 0x4f42f0 0x4f4320 0x4f4480 0x53b560 0x540f90 0x542520 0x54f5c0 0x551a30 0x55afb0 0x55dee0 0x55e160 0x55f1e0 0x55f690 0x5d4430 0x5d4d50 0x5d5870 0x5d5880 0x637270 0x637550 0x647260 0x65c7e0 0x67cef0 0x684180 0x684290 0x69a300 0x6c8c40 0x6d6000 0x6d6170 0x6e6ab0 0x6e6ff0 0x720b20 0x720ea0 0x725c70 0x7c5f00 0x7ca564	
-0x55dee0	636	Game::KeyboardProcess(DWORD&)	pseudocode		8	0x54f000 0x54f050 0x55e420 0x55f6c0 0x55f6e0 0x647040 0x6abc40 0x7dd0f8	
-0x55e160	676	FUN_0055e160	pseudocode		7	0x48d080 0x4a4830 0x4f4320 0x4f4480 0x55dee0 0x6c8c40 0x7c978a	
+0x55d360	2940	Game::MainLoop()	verified	src/game/mainloop.cpp	42	0x407000 0x473ae0 0x473b10 0x48d080 0x48dc90 0x4a9840 0x4d2370 0x4f42f0 0x4f4320 0x4f4480 0x53b560 0x540f90 0x542520 0x54f5c0 0x551a30 0x55afb0 0x55dee0 0x55e160 0x55f1e0 0x55f690 0x5d4430 0x5d4d50 0x5d5870 0x5d5880 0x637270 0x637550 0x647260 0x65c7e0 0x67cef0 0x684180 0x684290 0x69a300 0x6c8c40 0x6d6000 0x6d6170 0x6e6ab0 0x6e6ff0 0x720b20 0x720ea0 0x725c70 0x7c5f00 0x7ca564	
+0x55dee0	636	Game::KeyboardProcess(DWORD &)	pseudocode	src/game/mainloop.cpp	8	0x54f000 0x54f050 0x55e420 0x55f6c0 0x55f6e0 0x647040 0x6abc40 0x7dd0f8	pending
+0x55e160	676	Game::Frame_Wait() (?)	verified	src/game/mainloop.cpp	7	0x48d080 0x4a4830 0x4f4320 0x4f4480 0x55dee0 0x6c8c40 0x7c978a	
 0x55e420	3507	FUN_0055e420	pseudocode		38	0x4068e0 0x431170 0x431450 0x4e12d0 0x4f42f0 0x4f9a50 0x540f90 0x540fa0 0x540fc0 0x541000 0x5410f0 0x541820 0x54f450 0x5d3ba0 0x5d4210 0x5d4390 0x5d4400 0x5d4510 0x5dac00 0x5f1bf0 0x663d60 0x69a310 0x734e60 0x735090 0x7350c0 0x735120 0x78a470 0x78a6b0 0x78a8f0 0x7c5f00 0x7ca405 0x7ca422 0x7ca45f 0x7ca489 0x7ca564 0x7ca5d3 0x7cb4cc 0x7cb504	
 0x55f1e0	1189	DrawMPDebugInfo() (?)	verified	src/ipx/mpdebug.cpp	6	0x4a61c0 0x4e12d0 0x542450 0x542620 0x68ca50 0x7ca564	
-0x55f690	40	FUN_0055f690	pseudocode		0		
+0x55f690	40	Game::Unpack_Target(TargetClass *, unsigned) (?)	verified	src/game/mainloop.cpp	0		
 0x55f6c0	27	FUN_0055f6c0	pseudocode		0		
 0x55f6e0	121	FUN_0055f6e0	pseudocode		1	0x7c8b48	
 0x55f760	23	FUN_0055f760	converted	src/game/initialvalues.h	0		
@@ -7590,12 +7590,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x568bb0	649	MapClass::Overpass()	verified	src/map/mapshroud.cpp	8	0x47d210 0x47d2b0 0x4818e0 0x483e30 0x485020 0x578290 0x6e5300 0x6e5320	
 0x568e40	2322	FUN_00568e40	pseudocode		11	0x42d510 0x42f7c0 0x42fcb0 0x56c510 0x56db70 0x56e990 0x56eb80 0x586990 0x5fc380 0x6d2140 0x7c8b3d	
 0x569760	2328	FUN_00569760	pseudocode		11	0x42d510 0x42f7c0 0x42fcb0 0x56c510 0x56db70 0x56e990 0x56eb80 0x586990 0x5fc380 0x6d2140 0x7c8b3d	
-0x56b3f0	420	FUN_0056b3f0	pseudocode		4	0x55c2b0 0x55c310 0x55c350 0x631cc0	
-0x56b5a0	470	FUN_0056b5a0	pseudocode		6	0x47bbf0 0x544e30 0x5523e0 0x552450 0x552490 0x6c9890	
-0x56b780	276	FUN_0056b780	pseudocode		6	0x47bbf0 0x544e30 0x5523e0 0x552450 0x552490 0x6c9890	
-0x56b8a0	250	FUN_0056b8a0	pseudocode		2	0x47bbf0 0x544e30	
-0x56b9a0	276	FUN_0056b9a0	pseudocode		6	0x47bbf0 0x544e30 0x55c720 0x55c780 0x55c7c0 0x6c9890	
-0x56bac0	288	FUN_0056bac0	pseudocode		6	0x47bbf0 0x544e30 0x55c720 0x55c780 0x55c7c0 0x6c9890	
+0x56b3f0	420	MapClass::Write_IsoMapPack5(Pipe * sink) (?)	verified	src/map/mapisopack.cpp	4	0x55c2b0 0x55c310 0x55c350 0x631cc0	
+0x56b5a0	470	MapClass::Read_IsoMapPack(Straw * source) (?)	verified	src/map/mapisopack.cpp	6	0x47bbf0 0x544e30 0x5523e0 0x552450 0x552490 0x6c9890	
+0x56b780	276	MapClass::Read_IsoMapPack2(Straw * source) (?)	verified	src/map/mapisopack.cpp	6	0x47bbf0 0x544e30 0x5523e0 0x552450 0x552490 0x6c9890	
+0x56b8a0	250	MapClass::Read_IsoMapPack3(Straw * source) (?)	verified	src/map/mapisopack.cpp	2	0x47bbf0 0x544e30	
+0x56b9a0	276	MapClass::Read_IsoMapPack4(Straw * source) (?)	verified	src/map/mapisopack.cpp	6	0x47bbf0 0x544e30 0x55c720 0x55c780 0x55c7c0 0x6c9890	
+0x56bac0	288	MapClass::Read_IsoMapPack5(Straw * source) (?)	verified	src/map/mapisopack.cpp	6	0x47bbf0 0x544e30 0x55c720 0x55c780 0x55c7c0 0x6c9890	
 0x56bbe0	111	FUN_0056bbe0	pseudocode		2	0x4a1750 0x56bd40	
 0x56bc50	48	MapClass::GetThreatPosedIndex(CellStruct const &) (?)	verified	src/map/mapclass.cpp	0		
 0x56bcd0	109	MapClass::GetThreatPosed(const CellStruct&, HouseClass*)	verified	src/map/mapclass.cpp	0		
@@ -8100,7 +8100,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5ad5c0	73	VectorClass<double>::~VectorClass() (deleting)	verified	src/runtime/vectorclass.cpp	1	0x7c8b3d	
 0x5ad610	73	DynamicVectorClass<double>::~DynamicVectorClass() (deleting)	verified	src/runtime/vectorclass.cpp	1	0x7c8b3d	
 0x5ad660	136	TypeList<BuildingTypeClass const *>::TypeList(TypeList<BuildingTypeClass const *> const &) (as 0x4779E0)	verified	src/buildingtype/buildingtypeclass.cpp	1	0x50ea00	
-0x5ad6f0	74	FUN_005ad6f0	pseudocode		0		
+0x5ad6f0	74	VectorClass<char *>::VectorClass(int, char * *)	verified	src/runtime/vectorclass.cpp	0		
 0x5ad740	74	FUN_005ad740	pseudocode		0		
 0x5ad790	49	FUN_005ad790	pseudocode		0		
 0x5ad7d0	80	DynamicVectorClass<BuildingTypeClass const *>::AddItem(BuildingTypeClass const * const &) (as 0x477EC0)	verified	src/buildingtype/buildingtypeclass.cpp	0		
@@ -8397,9 +8397,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x5bb290	709	FUN_005bb290	pseudocode		24	0x4068e0 0x43ad00 0x43ae50 0x48d080 0x55c2b0 0x55c310 0x55c350 0x5f1bf0 0x5f1c30 0x5f1ea0 0x631c80 0x631cc0 0x642130 0x65ca00 0x65ca80 0x65cb50 0x65cbf0 0x65cca0 0x65cdd0 0x65d190 0x694760 0x6c8c40 0x7c8b3d 0x7c8d20	
 0x5bb560	30	FUN_005bb560	pseudocode		2	0x6406f0 0x7c8b3d	
 0x5bb580	345	FUN_005bb580	pseudocode		2	0x7741c0 0x7c8b3d	
-0x5bb6e0	2022	FUN_005bb6e0	pseudocode		5	0x4068e0 0x5bb580 0x7741c0 0x7c8b3d 0x7c8d20	
+0x5bb6e0	2022	FUN_005BB6E0(int)	pseudocode	src/pending/seams_net.cpp	5	0x4068e0 0x5bb580 0x7741c0 0x7c8b3d 0x7c8d20	pending
 0x5bbed0	5	thunk_FUN_005bbee0	pseudocode		2	0x5bbee0 0x7c8b3d	
-0x5bbee0	140	FUN_005bbee0	pseudocode		1	0x7c8b3d	
+0x5bbee0	140	FUN_005BBEE0()	pseudocode	src/pending/seams_net.cpp	1	0x7c8b3d	pending
 0x5bbf70	23	FUN_005bbf70	converted	src/game/initialvalues.h	0		
 0x5bbf90	40	FUN_005bbf90	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x5bbfc0	19	FUN_005bbfc0	converted	src/game/initialvalues.cpp	0		
@@ -8456,7 +8456,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5bdc80	310	DisplayClass::UpdateCursor(MouseCursorType, bool) (?)	verified	src/display/mousecursor.cpp	1	0x6c8c40	
 0x5bddc0	365	FUN_005bddc0	pseudocode		2	0x6922e0 0x6c8c40	
 0x5bdf30	26	FUN_005bdf30	pseudocode		2	0x4a38d0 0x6a5000	
-0x5bdf50	24	FUN_005bdf50	pseudocode		1	0x6a5030	
+0x5bdf50	24	MouseClass::Init_Clear() (?)	pseudocode	src/pending/seams_upper.cpp	1	0x6a5030	pending
 0x5bdf70	1874	MouseClass::Load(IStream *)	pseudocode	src/pending/seams_upper.cpp	14	0x427940 0x45e970 0x545150 0x546da0 0x547110 0x58b070 0x5be9b0 0x5bea30 0x5fe620 0x6ac5d0 0x6b5490 0x6cf240 0x71dca0 0x7c8b3d	pending
 0x5be6d0	613	MouseClass::Save(IStream *)	pseudocode	src/display/displayclass.cpp	4	0x5657e0 0x578290 0x578350 0x6ac5e0	pending
 0x5be940	46	FUN_005be940	pseudocode		2	0x69e500 0x7c8b3d	
@@ -8796,7 +8796,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5ca800	429	MPSiegeClass::StartingPositionsToHouseBaseCells2(bool)	pseudocode		4	0x4068e0 0x50e000 0x688380 0x7c8b3d	
 0x5ca9b0	159	MPSiegeClass::CreateMPTeams(DynamicVectorClass<MPTeam>*)	verified	src/mpgamemode/mpgamemodeclass.cpp	3	0x5c9470 0x5cae10 0x5caeb0	
 0x5caa50	109	MPSiegeClass::SpawnBaseUnits(HouseClass*, DWORD)	pseudocode		1	0x5caeb0	
-0x5caac0	260	FUN_005caac0	pseudocode		6	0x43b740 0x5051e0 0x50def0 0x50df30 0x5d7030 0x688ed0	
+0x5caac0	260	MPSiegeClass::SpawnBaseUnits(HouseClass*, DWORD)	verified	src/mpgamemode/mpgamemodeclass.cpp	6	0x43b740 0x5051e0 0x50def0 0x50df30 0x5d7030 0x688ed0	
 0x5cabd0	36	MPSiegeClass::~MPSiegeClass()	verified	src/mpgamemode/mpgamemodeclass.cpp	2	0x5d5d20 0x7c8b3d	
 0x5cac00	23	FUN_005cac00	converted	src/game/initialvalues.h	0		
 0x5cac20	40	FUN_005cac20	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
@@ -8837,7 +8837,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5cb3f0	8	MPUnholyAllianceClass::vt_entry_10()	verified	src/mpgamemode/mpgamemodeclass.cpp	0		
 0x5cb400	36	MPUnholyAllianceClass::vt_entry_14(DWORD)	verified	src/mpgamemode/mpgamemodeclass.cpp	1	0x5d6310	
 0x5cb430	8	MPUnholyAllianceClass::vt_entry_18()	verified	src/mpgamemode/mpgamemodeclass.cpp	0		
-0x5cb440	242	MPUnholyAllianceClass::SpawnBaseUnits(HouseClass*, DWORD)	pseudocode		3	0x50def0 0x688ed0 0x7353c0	
+0x5cb440	242	MPUnholyAllianceClass::SpawnBaseUnits(HouseClass*, DWORD)	verified	src/mpgamemode/mpgamemodeclass.cpp	3	0x50def0 0x688ed0 0x7353c0	
 0x5cb540	36	MPUnholyAllianceClass::~MPUnholyAllianceClass()	verified	src/mpgamemode/mpgamemodeclass.cpp	2	0x5d5d20 0x7c8b3d	
 0x5cb570	23	FUN_005cb570	converted	src/game/initialvalues.h	0		
 0x5cb590	292	FUN_005cb590	pseudocode		8	0x431b80 0x43ae50 0x473a30 0x473c50 0x48e740 0x4a3890 0x7b4710 0x7c8b3d	
@@ -9117,8 +9117,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x5d57d0	73	DynamicVectorClass<AcceleratorTracker>::~DynamicVectorClass() (deleting)	converted	src/ui/inputmanagerclass.cpp	1	0x7c8b3d	
 0x5d5820	43	FUN_005d5820	pseudocode		2	0x407000 0x7d5408	
 0x5d5850	14	FUN_005d5850	pseudocode		1	0x7c93e8	
-0x5d5870	15	FUN_005d5870	pseudocode		0		
-0x5d5880	9	FUN_005d5880	pseudocode		0		
+0x5d5870	15	Game::MillisecondClock::MillisecondClock() (?)	verified	src/game/mainloop.cpp	0		
+0x5d5880	9	Game::MillisecondClock::~MillisecondClock() (?)	verified	src/game/mainloop.cpp	0		
 0x5d5890	6	WINMM.DLL::timeGetTime	pseudocode		0		
 0x5d58b0	40	FUN_005d58b0	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x5d58e0	19	FUN_005d58e0	converted	src/game/initialvalues.cpp	0		
@@ -9156,9 +9156,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x5d63e0	73	FUN_005d63e0	pseudocode		3	0x69adf0 0x69ae10 0x77d940	
 0x5d6430	10	MPGameModeClass::RandomHumanCountryIndex()	pseudocode		1	0x69b670	
 0x5d6440	5	MPGameModeClass::RandomAICountryIndex()	verified	src/mpgamemode/mpgamemodeclass.h	0		
-0x5d6450	109	MPGameModeClass::PopulateTeamDropdown(HWND, DynamicVectorClass<MPTeam*>*, MPTeam*)	pseudocode		1	0x623840	
-0x5d64c0	114	MPGameModeClass::DrawTeamDropdown(HWND, DynamicVectorClass<MPTeam*>*, MPTeam*)	pseudocode		0		
-0x5d6540	209	MPGameModeClass::PopulateTeamDropdownForPlayer(HWND, int)	pseudocode		2	0x623840 0x7b7140	
+0x5d6450	109	MPGameModeClass::PopulateTeamDropdown(HWND, DynamicVectorClass<MPTeam*>*, MPTeam*)	verified	src/mpgamemode/mpgamemodeclass.cpp	1	0x623840	
+0x5d64c0	114	MPGameModeClass::DrawTeamDropdown(HWND, DynamicVectorClass<MPTeam*>*, MPTeam*)	verified	src/mpgamemode/mpgamemodeclass.cpp	0		
+0x5d6540	209	MPGameModeClass::PopulateTeamDropdownForPlayer(HWND, int)	verified	src/mpgamemode/mpgamemodeclass.cpp	2	0x623840 0x7b7140	
 0x5d6620	106	MPGameModeClass::FindMPTeam(int) (?)	verified	src/mpgamemode/mpgamemodeclass.cpp	0		
 0x5d6690	191	MPGameModeClass::CreateMPTeams(DynamicVectorClass<MPTeam>*)	verified	src/mpgamemode/mpgamemodeclass.cpp	2	0x5c1030 0x5c9470	
 0x5d6750	49	MPGameModeClass::DeleteMPTeams() (?)	verified	src/mpgamemode/mpgamemodeclass.cpp	0		
@@ -9169,7 +9169,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5d6be0	139	MPGameModeClass::StartingPositionsToHouseBaseCells(char)	verified	src/mpgamemode/mpgamemodeclass.cpp	3	0x50e000 0x688380 0x7c8b3d	
 0x5d6c70	266	MPGameModeClass::StartingPositionsToHouseBaseCells2(bool)	verified	src/mpgamemode/mpgamemodeclass.cpp	4	0x4068e0 0x50e000 0x688380 0x7c8b3d	
 0x5d6d80	677	FUN_005d6d80	pseudocode		5	0x4068e0 0x4f9950 0x50b730 0x65c7e0 0x7ca5d3	
-0x5d7030	181	MPGameModeClass::SpawnBaseUnits(HouseClass*, DWORD)	pseudocode		5	0x505310 0x50def0 0x50df30 0x688ed0 0x7353c0	
+0x5d7030	181	MPGameModeClass::SpawnBaseUnits(HouseClass*, DWORD)	verified	src/mpgamemode/mpgamemodeclass.cpp	5	0x505310 0x50def0 0x50df30 0x688ed0 0x7353c0	
 0x5d70f0	939	MPGameModeClass::GenerateStartingUnits(HouseClass*, int&)	pseudocode		9	0x50b730 0x50def0 0x5d8950 0x5d89a0 0x65c7e0 0x688ed0 0x7500b0 0x7c8b3d 0x7caae4	
 0x5d74a0	174	MPGameModeClass::AllyTeams()	verified	src/mpgamemode/mpgamemodeclass.cpp	1	0x4f9b70	
 0x5d7570	3	MPGameModeClass::vt_entry_8C()	verified	src/mpgamemode/mpgamemodeclass.h	0		
@@ -9236,7 +9236,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5d8c80	14	MPTeam::~MPTeam()	verified	src/mpgamemode/mpteam.cpp	1	0x7b6760	
 0x5d8c90	26	MPTeam::IsTeamIncluded(int)	verified	src/mpgamemode/mpteam.cpp	0		
 0x5d8cb0	45	MPTeam::SetPlayerTeam(int)	verified	src/mpgamemode/mpteam.cpp	0		
-0x5d8d10	59	MPTeam::AddToList(HWND)	pseudocode		1	0x7b7140	
+0x5d8d10	59	MPTeam::AddToList(HWND)	verified	src/mpgamemode/mpteam.cpp	1	0x7b7140	
 0x5d8d50	39	MPTeam::~MPTeam()	verified	src/mpgamemode/mpteam.cpp	2	0x7b6760 0x7c8b3d	
 0x5d8d80	40	FUN_005d8d80	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x5d8db0	19	FUN_005d8db0	converted	src/game/initialvalues.cpp	0		
@@ -9277,7 +9277,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5da670	15	FUN_005da670	converted	src/game/initialvalues.h	0		
 0x5da680	18	FUN_005da680	converted	src/game/initialvalues.h	0		
 0x5da6a0	26	FUN_005da6a0	converted	src/game/initialvalues.h	0		
-0x5da6c0	82	Game::Network::Init()	pseudocode		3	0x53eda0 0x540a80 0x542fc0	
+0x5da6c0	82	Game::Network::Init()	verified	src/game/game.cpp	3	0x53eda0 0x540a80 0x542fc0	
 0x5da720	34	Game::FreeNetworkInterface() (?)	verified	src/game/game.cpp	0		
 0x5da750	1062	SessionClass::Destroy_Connection(int, int)	pseudocode		21	0x4068e0 0x4c6720 0x4f42f0 0x4fc980 0x53ed20 0x53eda0 0x53f0e0 0x540f00 0x543050 0x5d3ba0 0x6639d0 0x664440 0x6646c0 0x697e70 0x69bbf0 0x734e60 0x7c5f00 0x7c8b3d 0x7ca405 0x7ca489 0x7ca564	
 0x5dac00	116	FUN_005dac00	pseudocode		4	0x64de80 0x7ca405 0x7ca489 0x7ddcd6	
@@ -9474,13 +9474,13 @@ address	size	name	status	file	callee_count	callees	seam
 0x5eef60	168	FUN_005eef60	pseudocode		1	0x7c8b3d	
 0x5ef010	156	FUN_005ef010	pseudocode		1	0x7c8b3d	
 0x5ef0b0	74	FUN_005ef0b0	pseudocode		0		
-0x5ef100	78	FUN_005ef100	pseudocode		1	0x48be60	
-0x5ef150	30	FUN_005ef150	pseudocode		2	0x48bee0 0x7c8b3d	
-0x5ef170	19	FUN_005ef170	pseudocode		1	0x48bf10	
-0x5ef190	163	FUN_005ef190	pseudocode		1	0x774c70	
-0x5ef240	37	FUN_005ef240	pseudocode		0		
-0x5ef280	5	thunk_FUN_0048bf10	pseudocode		2	0x48b2a0 0x48bf10	
-0x5ef290	50	FUN_005ef290	pseudocode		2	0x48bee0 0x7c8b3d	
+0x5ef100	78	NullModemConnClass::NullModemConnClass(int, int, int, unsigned short) (?)	verified	src/ipx/nullmodemconnclass.cpp	1	0x48be60	
+0x5ef150	30	NullModemConnClass::~NullModemConnClass()	verified	src/ipx/nullmodemconnclass.cpp	2	0x48bee0 0x7c8b3d	
+0x5ef170	19	NullModemConnClass::Init(int) (?)	verified	src/ipx/nullmodemconnclass.cpp	1	0x48bf10	
+0x5ef190	163	NullModemConnClass::Send(void *, int, void *, int, bool, unsigned short) (?)	verified	src/ipx/nullmodemconnclass.cpp	1	0x774c70	
+0x5ef240	37	NullModemConnClass::Checksum(void const *, int) (?)	verified	src/ipx/nullmodemconnclass.cpp	0		
+0x5ef280	5	NullModemConnClass::Init() (the thunk into 0x48BF10, NullModemConnClass slot 1)	verified	src/ipx/connectionclass.cpp	2	0x48b2a0 0x48bf10	
+0x5ef290	50	NullModemConnClass::~NullModemConnClass() (the deleting one, slot 0)	verified	src/ipx/nullmodemconnclass.cpp	2	0x48bee0 0x7c8b3d	
 0x5ef2d0	23	FUN_005ef2d0	converted	src/game/initialvalues.h	0		
 0x5ef2f0	40	FUN_005ef2f0	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x5ef320	19	FUN_005ef320	converted	src/game/initialvalues.cpp	0		
@@ -9496,8 +9496,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x5ef4a0	18	FUN_005ef4a0	converted	src/game/initialvalues.h	0		
 0x5ef4c0	26	FUN_005ef4c0	converted	src/game/initialvalues.h	0		
 0x5eff70	158	FUN_005eff70	pseudocode		1	0x5f19e0	
-0x5f0040	38	FUN_005f0040	pseudocode		2	0x5f1b70 0x5f3170	
-0x5f0070	175	FUN_005f0070	pseudocode		3	0x5f1bf0 0x5f1c60 0x6c8c40	
+0x5f0040	38	NullModemClass::Close_Modem() (?)	verified	src/ipx/nullmodemclass.cpp	2	0x5f1b70 0x5f3170	
+0x5f0070	175	NullModemClass::Sign_Off() (?)	verified	src/ipx/nullmodemclass.cpp	3	0x5f1bf0 0x5f1c60 0x6c8c40	
 0x5f0120	80	FUN_005f0120	pseudocode		4	0x5f03b0 0x5f0690 0x5f0d60 0x5f3450	
 0x5f0180	554	FUN_005f0180	pseudocode		10	0x4f42f0 0x50a5c0 0x5d3ba0 0x5f1960 0x734e60 0x7c5f00 0x7c8b3d 0x7ca405 0x7ca564 0x7dd0f8	
 0x5f03b0	727	FUN_005f03b0	pseudocode		10	0x5d3490 0x5f1bf0 0x5f1c30 0x5f1c60 0x622720 0x622800 0x623120 0x623230 0x6c8c40 0x734e60	
@@ -9519,17 +9519,17 @@ address	size	name	status	file	callee_count	callees	seam
 0x5f1580	18	FUN_005f1580	converted	src/game/initialvalues.h	0		
 0x5f15a0	26	FUN_005f15a0	converted	src/game/initialvalues.h	0		
 0x5f15c0	133	NullModemClass::NullModemClass(int, int, int, unsigned short) (?)	verified	src/ipx/nullmodemclass.cpp	0		
-0x5f1650	136	FUN_005f1650	pseudocode		4	0x5bbee0 0x5f1960 0x774950 0x7c8b3d	
-0x5f16e0	609	FUN_005f16e0	pseudocode		8	0x4068e0 0x5bb6e0 0x5bbee0 0x5ef100 0x5ef170 0x774120 0x7754c0 0x7c8b3d	
+0x5f1650	136	NullModemClass::~NullModemClass() (?)	verified	src/ipx/nullmodemclass.cpp	4	0x5bbee0 0x5f1960 0x774950 0x7c8b3d	
+0x5f16e0	609	NullModemClass::Init(int, int, char *, int, char, int, int) (?)	verified	src/ipx/nullmodemclass.cpp	8	0x4068e0 0x5bb6e0 0x5bbee0 0x5ef100 0x5ef170 0x774120 0x7754c0 0x7c8b3d	
 0x5f1950	4	NullModemClass::Num_Connections() (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f1960	90	NullModemClass::Shutdown() (?)	verified	src/ipx/nullmodemclass.cpp	1	0x7c8b3d	
 0x5f19c0	21	NullModemClass::Init_Send_Queue() (?)	verified	src/ipx/nullmodemclass.cpp	1	0x48b390	
-0x5f19e0	388	FUN_005f19e0	pseudocode		5	0x5bb6e0 0x5bbee0 0x774120 0x774950 0x7c8b3d	
-0x5f1b70	66	FUN_005f1b70	pseudocode		2	0x5f1960 0x774950	
+0x5f19e0	388	NullModemClass::Detect_Port(SerialSettingsType *) (?)	verified	src/ipx/nullmodemclass.cpp	5	0x5bb6e0 0x5bbee0 0x774120 0x774950 0x7c8b3d	
+0x5f1b70	66	NullModemClass::Close_Port() (?)	verified	src/ipx/nullmodemclass.cpp	2	0x5f1960 0x774950	
 0x5f1bc0	48	NullModemClass::Set_Timing(int, int, int, bool) (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f1bf0	52	NullModemClass::Send_Message(void *, int, int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f1c30	33	NullModemClass::Get_Message(void *, int *) (?)	verified	src/ipx/nullmodemclass.cpp	0		
-0x5f1c60	566	FUN_005f1c60	pseudocode		4	0x4068e0 0x5ef240 0x774b30 0x7ca090	
+0x5f1c60	566	NullModemClass::Service() (?)	verified	src/ipx/nullmodemclass.cpp	4	0x4068e0 0x5ef240 0x774b30 0x7ca090	
 0x5f1ea0	17	NullModemClass::Num_Send() (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f1ee0	18	NullModemClass::Response_Time() (?)	verified	src/ipx/nullmodemclass.cpp	1	0x48ba80	
 0x5f1f00	20	NullModemClass::Reset_Response_Time(bool) (?)	verified	src/ipx/nullmodemclass.cpp	1	0x48baa0	
@@ -9538,13 +9538,13 @@ address	size	name	status	file	callee_count	callees	seam
 0x5f1fa0	2476	FUN_005f1fa0	pseudocode		10	0x4068e0 0x5d3490 0x622720 0x622800 0x623230 0x734e60 0x774670 0x7747c0 0x7c8b3d 0x7c9cc2	
 0x5f2950	903	FUN_005f2950	pseudocode		10	0x4068e0 0x532100 0x622720 0x622800 0x623120 0x623230 0x734e60 0x774c70 0x7ca4b0 0x7dcfc4	
 0x5f2ce0	1155	FUN_005f2ce0	pseudocode		13	0x4068e0 0x532100 0x5d3490 0x622720 0x622800 0x623120 0x623230 0x623310 0x734e60 0x774c70 0x7c8ef4 0x7ca4b0 0x7dcfc4	
-0x5f3170	430	FUN_005f3170	pseudocode		2	0x4a50a0 0x774c70	
-0x5f3320	19	FUN_005f3320	pseudocode		0		
+0x5f3170	430	NullModemClass::Hangup_Modem() (?)	verified	src/ipx/nullmodemclass.cpp	2	0x4a50a0 0x774c70	
+0x5f3320	19	NullModemClass::Setup_Modem_Echo(void (*)(char)) (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f3340	1	FUN_005f3340	pseudocode		0		
-0x5f3350	71	FUN_005f3350	pseudocode		0		
-0x5f33a0	14	FUN_005f33a0	pseudocode		0		
+0x5f3350	71	NullModemClass::Mark_Line_Ends() (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f33a0	14	NullModemClass::Clear_Echo_Buffer() (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f3440	5	FUN_005f3440	pseudocode		0		
-0x5f3450	66	FUN_005f3450	pseudocode		0		
+0x5f3450	66	NullModemClass::Get_Modem_Status() (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f3520	5	NullModemClass::Connection_ID(int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f3530	5	NullModemClass::Connection_Index(int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f3540	25	NullModemClass::Set_Global_Timing(int, int, int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
@@ -9554,7 +9554,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5f35f0	17	NullModemClass::Global_Num_Receive() (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f3610	21	NullModemClass::Num_Send(int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f3630	21	NullModemClass::Num_Receive(int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
-0x5f3650	157	FUN_005f3650	pseudocode		4	0x5bbee0 0x5f1960 0x774950 0x7c8b3d	
+0x5f3650	157	NullModemClass::~NullModemClass() (deleting) (?)	verified	src/ipx/nullmodemclass.cpp	4	0x5bbee0 0x5f1960 0x774950 0x7c8b3d	
 0x5f36f0	40	FUN_005f36f0	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x5f3720	19	FUN_005f3720	converted	src/game/initialvalues.cpp	0		
 0x5f3740	19	FUN_005f3740	converted	src/game/initialvalues.cpp	0		
@@ -9774,8 +9774,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x5fc380	329	OverlayClass::OverlayClass(OverlayTypeClass *, CellStruct const &, int)	verified	src/overlay/overlayclass.cpp	5	0x410230 0x47c550 0x5657a0 0x5f3900 0x5f4ec0	
 0x5fc570	3256	OverlayClass::Mark(MarkType)	verified	src/overlay/overlayclass.cpp	21	0x421ea0 0x47c620 0x47d2b0 0x47e040 0x47e470 0x480630 0x481810 0x4818e0 0x4834a0 0x485010 0x485af0 0x5657a0 0x568300 0x56d5a0 0x578080 0x584550 0x5f5850 0x65c780 0x74c5b0 0x74d670 0x7c978a	
 0x5fd270	108	OverlayClass::Unlimbo(CoordStruct const &, DirType)	verified	src/overlay/overlayclass.cpp	3	0x47c550 0x5657a0 0x5f4ec0	
-0x5fd2e0	955	FUN_005fd2e0	pseudocode		15	0x43ad00 0x43ae50 0x526b00 0x526fb0 0x5523e0 0x552450 0x552490 0x5657a0 0x568300 0x5fc380 0x5fe020 0x6c9850 0x6c9890 0x725c70 0x7bbab0	
-0x5fd6a0	588	FUN_005fd6a0	pseudocode		10	0x43ad00 0x43ae50 0x5257c0 0x526e80 0x551ff0 0x552060 0x5520a0 0x5657a0 0x631c80 0x631cc0	
+0x5fd2e0	955	OverlayClass::Read_INI(CCINIClass &) (?)	verified	src/overlay/overlayini.cpp	15	0x43ad00 0x43ae50 0x526b00 0x526fb0 0x5523e0 0x552450 0x552490 0x5657a0 0x568300 0x5fc380 0x5fe020 0x6c9850 0x6c9890 0x725c70 0x7bbab0	
+0x5fd6a0	588	OverlayClass::Write_INI(CCINIClass &) (?)	verified	src/overlay/overlayini.cpp	10	0x43ad00 0x43ae50 0x5257c0 0x526e80 0x551ff0 0x552060 0x5520a0 0x5657a0 0x631c80 0x631cc0	
 0x5fd8f0	90	OverlayClass::Load(IStream *)	verified	src/overlay/overlayclass.cpp	3	0x5f3b50 0x5f5e80 0x6cf240	
 0x5fd950	23	OverlayClass::Save(IStream *, BOOL)	verified	src/overlay/overlayclass.cpp	1	0x410320	
 0x5fd970	841	OverlayClass::DrawAgain(Point2D const &, RectangleStruct const &) const	verified	src/overlay/overlayclass.cpp	8	0x4aed70 0x565730 0x5657a0 0x568300 0x578080 0x5fdd20 0x6d20e0 0x6d6590	
@@ -9885,13 +9885,13 @@ address	size	name	status	file	callee_count	callees	seam
 0x601360	632	OwnerDraw::IsListedDialogID(int) (?)	verified	src/ui/ownerdrawlayout.cpp	0		
 0x6015e0	1848	OwnerDraw::GetTextRevealStep(HWND, HWND) (?)	verified	src/ui/ownerdrawlayout.cpp	1	0x601360	
 0x601d20	1730	OwnerDraw::GetColorAdjust(HWND, HWND) (?)	verified	src/ui/ownerdrawlayout.cpp	1	0x601360	
-0x602490	1602	FUN_00602490	pseudocode		3	0x601360 0x602ae0 0x69bbe0	
-0x602ae0	161	FUN_00602ae0	pseudocode		0		
-0x602b90	472	FUN_00602b90	pseudocode		0		
-0x603240	432	FUN_00603240	pseudocode		0		
+0x602490	1602	OwnerDraw::IsTypewriterControl(HWND, HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	3	0x601360 0x602ae0 0x69bbe0	
+0x602ae0	161	OwnerDraw::IsListedDialogID2(int) (?)	verified	src/ui/ownerdrawposition.cpp	0		
+0x602b90	472	OwnerDraw::IsPictureControl(HWND, HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	0		
+0x603240	432	OwnerDraw::GetFrameDelay(HWND, HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	0		
 0x6033f0	508	FUN_006033f0	pseudocode		0		
-0x6035f0	530	FUN_006035f0	pseudocode		6	0x72cc80 0x72d450 0x72dac0 0x72dad0 0x72e280 0x72e2a0	
-0x603870	550	FUN_00603870	pseudocode		1	0x4a38d0	
+0x6035f0	530	OwnerDraw::GetAnimationDrawer(HWND, HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	6	0x72cc80 0x72d450 0x72dac0 0x72dad0 0x72e280 0x72e2a0	
+0x603870	550	OwnerDraw::GetAnimationShape(HWND, HWND, bool *) (?)	verified	src/ui/ownerdrawdrawmode.cpp	1	0x4a38d0	
 0x603d30	116	OwnerDraw::SetStaticPCX(HWND, Surface*) (?)	verified	src/ui/ownerdrawdialogs.cpp	0		
 0x603db0	22	FUN_00603db0	pseudocode		0		
 0x603dd0	22	FUN_00603dd0	pseudocode		0		
@@ -9904,31 +9904,31 @@ address	size	name	status	file	callee_count	callees	seam
 0x6067a0	93	FUN_006067a0	pseudocode		0		
 0x6071e0	3553	OwnerDraw::DrawCampaignMenuTransition(HWND, bool)	pseudocode		10	0x406f70 0x4aed70 0x625070 0x72a9c0 0x72d450 0x72e280 0x72e2c0 0x750920 0x775690 0x7c8b3d	
 0x607fd0	155	FUN_00607fd0	pseudocode		1	0x6071e0	
-0x608070	496	OwnerDraw::FadeDialog(HWND) (?)	pseudocode	src/pending/seams_foundation.cpp	6	0x48d080 0x55cbf0 0x55d360 0x5d4d50 0x69bbe0 0x750920	pending
+0x608070	496	OwnerDraw::FadeDialog(HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	6	0x48d080 0x55cbf0 0x55d360 0x5d4d50 0x69bbe0 0x750920	
 0x608260	273	OwnerDraw::RunOpenAnimationIfNeeded(HWND)	pseudocode		3	0x6071e0 0x69bbe0 0x750920	
 0x608380	92	FUN_00608380	pseudocode		0		
 0x6083e0	92	FUN_006083e0	pseudocode		0		
 0x608440	92	FUN_00608440	pseudocode		0		
-0x608500	1998	FUN_00608500	pseudocode		2	0x624760 0x7c8b3d	
+0x608500	1998	OwnerDraw::GetFixedControlRect(HWND, HWND, RectangleStruct *) (?)	verified	src/ui/ownerdrawposition.cpp	2	0x624760 0x7c8b3d	
 0x608cd0	2508	OwnerDraw::IsLayoutButtonA(HWND, HWND) (?)	verified	src/ui/ownerdrawlayout.cpp	0		
 0x609730	865	OwnerDraw::IsLayoutButtonB(HWND, HWND) (?)	verified	src/ui/ownerdrawlayout.cpp	0		
 0x609e20	725	OwnerDraw::IsLayoutButtonC(HWND, HWND) (?)	verified	src/ui/ownerdrawlayout.cpp	0		
 0x60a180	168	OwnerDraw::CountLayoutButtonA(HWND, LPARAM) (?)	verified	src/ui/ownerdrawlayout.cpp	1	0x608cd0	
 0x60a250	168	OwnerDraw::CountLayoutButtonB(HWND, LPARAM) (?)	verified	src/ui/ownerdrawlayout.cpp	1	0x609730	
 0x60a330	610	OwnerDraw::ClassifyLayoutBand(HWND, LPARAM) (?)	verified	src/ui/ownerdrawlayout.cpp	6	0x608cd0 0x609730 0x609e20 0x624760 0x625070 0x69bbe0	
-0x60a5b0	1184	OwnerDraw::ResetControlDrawModeAndTimerProc(HWND, LPARAM)	pseudocode		10	0x600ca0 0x6015e0 0x601d20 0x602490 0x602b90 0x603240 0x6035f0 0x603870 0x624760 0x625070	
-0x60aa60	50	OwnerDraw::SendTransitionCompleteToCustomTextChildProc(HWND, LPARAM)	pseudocode		1	0x602490	
-0x60aaa0	15	FUN_0060aaa0	pseudocode		0		
-0x60aab0	1156	OwnerDraw::InitCompactDialogControlsProc(HWND, LPARAM)	pseudocode		2	0x624760 0x625070	
-0x60af50	173	FUN_0060af50	pseudocode		1	0x69bbe0	
-0x60b000	463	FUN_0060b000	pseudocode		1	0x69bbe0	
-0x60b1d0	370	FUN_0060b1d0	pseudocode		1	0x69bbe0	
-0x60b350	206	FUN_0060b350	pseudocode		1	0x69bbe0	
-0x60b420	298	FUN_0060b420	pseudocode		1	0x69bbe0	
-0x60b550	182	FUN_0060b550	pseudocode		1	0x69bbe0	
-0x60b610	299	FUN_0060b610	pseudocode		1	0x69bbe0	
-0x60b7a0	217	FUN_0060b7a0	pseudocode		1	0x69bbe0	
-0x60b950	1895	FUN_0060b950	pseudocode		2	0x602ae0 0x69bbe0	
+0x60a5b0	1184	OwnerDraw::ResetControlDrawModeAndTimerProc(HWND, LPARAM)	verified	src/ui/ownerdrawdrawmode.cpp	10	0x600ca0 0x6015e0 0x601d20 0x602490 0x602b90 0x603240 0x6035f0 0x603870 0x624760 0x625070	
+0x60aa60	50	OwnerDraw::SendTransitionCompleteToCustomTextChildProc(HWND, LPARAM)	verified	src/ui/ownerdrawdrawmode.cpp	1	0x602490	
+0x60aaa0	15	OwnerDraw::SendTransitionComplete(HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	0		
+0x60aab0	1156	OwnerDraw::InitCompactDialogControlsProc(HWND, LPARAM)	verified	src/ui/ownerdrawdrawmode.cpp	2	0x624760 0x625070	
+0x60af50	173	OwnerDraw::PlaceControlAt(HWND, RectangleStruct const *) (?)	verified	src/ui/ownerdrawposition.cpp	1	0x69bbe0	
+0x60b000	463	OwnerDraw::PlaceSideButton(HWND, OwnerDrawLayoutSize *) (?)	verified	src/ui/ownerdrawposition.cpp	1	0x69bbe0	
+0x60b1d0	370	OwnerDraw::PlaceSideColumnControl(HWND, OwnerDrawLayoutSize *) (?)	verified	src/ui/ownerdrawposition.cpp	1	0x69bbe0	
+0x60b350	206	OwnerDraw::PlaceBottomSideButton(HWND) (?)	verified	src/ui/ownerdrawposition.cpp	1	0x69bbe0	
+0x60b420	298	OwnerDraw::PlaceSideBottomControl(HWND) (?)	verified	src/ui/ownerdrawposition.cpp	1	0x69bbe0	
+0x60b550	182	OwnerDraw::PlaceBottomLeftControl(HWND) (?)	verified	src/ui/ownerdrawposition.cpp	1	0x69bbe0	
+0x60b610	299	OwnerDraw::PlaceSideBottomControlLow(HWND) (?)	verified	src/ui/ownerdrawposition.cpp	1	0x69bbe0	
+0x60b7a0	217	OwnerDraw::CenterControlInGame(HWND) (?)	verified	src/ui/ownerdrawposition.cpp	1	0x69bbe0	
+0x60b950	1895	OwnerDraw::NudgeControl(HWND) (?)	verified	src/ui/ownerdrawposition.cpp	2	0x602ae0 0x69bbe0	
 0x60c4a0	54	OwnerDraw::UpdateControlPosition(HWND, OwnerDrawLayoutSize *)	verified	src/ui/ownerdrawposition.cpp	0		
 0x60c540	648	OwnerDraw::TrySetDialogLayoutBand1(HWND)	verified	src/ui/ownerdrawlayout.cpp	0		
 0x60c7d0	247	OwnerDraw::TrySetDialogLayoutBand2(HWND)	verified	src/ui/ownerdrawlayout.cpp	0		
@@ -9998,17 +9998,17 @@ address	size	name	status	file	callee_count	callees	seam
 0x623f60	95	FUN_00623f60	pseudocode		3	0x7b6880 0x7b7040 0x7c8b3d	
 0x623fc0	94	FUN_00623fc0	pseudocode		3	0x7b48d0 0x7b5340 0x7c8b3d	
 0x624020	95	FUN_00624020	pseudocode		3	0x7b6880 0x7b7040 0x7c8b3d	
-0x624110	17	FUN_00624110	pseudocode		0		
-0x624130	7	FUN_00624130	pseudocode		0		
-0x624140	128	FUN_00624140	pseudocode		0		
-0x6241c0	4	FUN_006241c0	pseudocode		0		
-0x6241d0	4	FUN_006241d0	pseudocode		0		
-0x6241e0	3	FUN_006241e0	pseudocode		0		
+0x624110	17	OwnerDraw::SimpleDialogControl::SimpleDialogControl() (?)	verified	src/ui/dialogcontrolclass.cpp	0		
+0x624130	7	OwnerDraw::SimpleDialogControl::~SimpleDialogControl() (?)	verified	src/ui/dialogcontrolclass.cpp	0		
+0x624140	128	OwnerDraw::SimpleDialogControl::End(HWND, int) (?)	verified	src/ui/dialogcontrolclass.cpp	0		
+0x6241c0	4	OwnerDraw::SimpleDialogControl::IsDone() const (?)	verified	src/ui/dialogcontrolclass.cpp	0		
+0x6241d0	4	OwnerDraw::SimpleDialogControl::GetResult() const (?)	verified	src/ui/dialogcontrolclass.cpp	0		
+0x6241e0	3	OwnerDraw::SimpleDialogControl::ShouldStop() (?)	verified	src/ui/dialogcontrolclass.cpp	0		
 0x6241f0	182	FUN_006241f0	pseudocode		8	0x48d080 0x532100 0x54f720 0x55cbf0 0x55d360 0x5d4d50 0x622650 0x622720	
 0x624460	21	FUN_00624460	pseudocode		1	0x7b6760	
 0x624480	30	FUN_00624480	pseudocode		2	0x7b6760 0x7c8b3d	
-0x6244a0	32	FUN_006244a0	pseudocode		1	0x7c8b3d	
-0x6244c0	32	FUN_006244c0	pseudocode		1	0x7c8b3d	
+0x6244a0	32	OwnerDraw::DialogControl::~DialogControl() (deleting)	verified	src/ui/dialogcontrolclass.cpp	1	0x7c8b3d	
+0x6244c0	32	OwnerDraw::SimpleDialogControl::~SimpleDialogControl() (deleting)	verified	src/ui/dialogcontrolclass.cpp	1	0x7c8b3d	
 0x6244e0	68	FUN_006244e0	pseudocode		1	0x7b6760	
 0x624530	546	FUN_00624530	pseudocode		5	0x6234b0 0x7b66c0 0x7c8b3d 0x7ca405 0x7ca489	
 0x624760	106	Dictionary<HWND, OwnerDrawDialogElement>::FindValue(HWND const &, OwnerDrawDialogElement * *) (?)	verified	src/ui/ownerdrawtooltip.cpp	0		
@@ -10125,7 +10125,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6296b0	23	ParasiteClass::Save(IStream *, BOOL)	verified	src/parasite/parasiteclass.cpp	1	0x410320	
 0x6296d0	56	ParasiteClass::GetClassID(ClassID *) const	verified	src/parasite/parasiteclass.cpp	0		
 0x629720	198	ParasiteClass::UpdateGrapple()	verified	src/parasite/parasiteclass.cpp	1	0x4c93d0	
-0x6297f0	1667	ParasiteClass::UpdateSquid()	pseudocode		15	0x421ea0 0x424b50 0x427cb0 0x485060 0x4c93d0 0x4cacb0 0x4cad00 0x5f5dd0 0x629720 0x629e90 0x62a4a0 0x65c7e0 0x74ff50 0x750010 0x7c5f00	
+0x6297f0	1667	ParasiteClass::UpdateSquid()	verified	src/parasite/parasiteclass.cpp	15	0x421ea0 0x424b50 0x427cb0 0x485060 0x4c93d0 0x4cacb0 0x4cad00 0x5f5dd0 0x629720 0x629e90 0x62a4a0 0x65c7e0 0x74ff50 0x750010 0x7c5f00	
 0x629e90	313	FootClass::CreateWakes(CoordStruct)	verified	src/foot/footclass.cpp	6	0x421ea0 0x4c93d0 0x4cacb0 0x4cad00 0x65c7e0 0x7c5f00	
 0x629fd0	645	FUN_00629fd0	pseudocode		8	0x421ea0 0x4c93d0 0x4cacb0 0x4cad00 0x6297f0 0x62dc50 0x65c7e0 0x7c5f00	
 0x62a260	573	FUN_0062a260	pseudocode		6	0x4c93d0 0x50b6f0 0x567da0 0x62ac30 0x6ea500 0x70c610	
@@ -10207,7 +10207,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x62e380	171	ParticleSystemClass::SpawnParticle(const CoordStruct&, const CoordStruct&)	verified	src/particle/particlesystemclass.cpp	1	0x62b5e0	
 0x62e430	135	ParticleSystemClass::SpawnParticle(ParticleTypeClass*, const CoordStruct&)	verified	src/particle/particlesystemclass.cpp	1	0x62b5e0	
 0x62e4c0	270	ParticleSystemClass::SpawnParticleAmong(CoordStruct const *, CoordStruct const *, int) (?)	verified	src/particle/particlesystemupdate.cpp	2	0x62b5e0 0x65c780	
-0x62e650	117	FUN_0062e650	pseudocode		0		
+0x62e650	117	ParticleSystemClass::UnInit_All_Particles() (?)	verified	src/particle/particlesystemclass.cpp	0		
 0x62e6d0	366	ParticleSystemClass::UpdateGas() (?)	verified	src/particle/particlesystemupdate.cpp	3	0x62b5e0 0x62ce40 0x62d5e0	
 0x62e840	1277	ParticleSystemClass::UpdateSpark() (?)	verified	src/particle/particlesystemupdate.cpp	7	0x4cac40 0x5ff250 0x62b5e0 0x62ce40 0x630250 0x65c780 0x65c7e0	
 0x62ed40	1255	ParticleSystemClass::UpdateSmoke() (?)	verified	src/particle/particlesystemupdate.cpp	6	0x62b5e0 0x62ce40 0x62d5e0 0x630250 0x65c780 0x7c5f00	
@@ -10222,7 +10222,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x630100	154	ParticleSystemClass::ComputeCRC(CRCEngine &) const	verified	src/particle/particlesystemclass.cpp	3	0x4a1d50 0x4a1d70 0x5f6250	
 0x6301a0	56	ParticleSystemClass::GetClassID(ClassID *) const	verified	src/particle/particlesystemclass.cpp	0		
 0x6301e0	8	ParticleSystemClass::UnInit()	verified	src/particle/particlesystemclass.cpp	0		
-0x6301f0	13	FUN_006301f0	pseudocode		0		
+0x6301f0	13	ParticleSystemClass::Set_Lifetime(int frames) (?)	verified	src/particle/particlesystemclass.h	0		
 0x630200	6	ParticleSystemClass::Size() const	verified	src/particle/particlesystemclass.h	0		
 0x630210	6	ParticleSystemClass::WhatAmI() const	verified	src/particle/particlesystemclass.h	0		
 0x630220	7	ParticleSystemClass::GetType() const	verified	src/particle/particlesystemclass.cpp	0		
@@ -10354,9 +10354,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x637060	7	Planning::SetUnknown_AC4B80(void *) (?)	verified	src/planning/planningtokenclass.cpp	0		
 0x637070	46	Planning::ResetState() (?)	verified	src/planning/planningtokenclass.cpp	0		
 0x6370a0	5	thunk_FUN_006370b0	pseudocode		5	0x636120 0x6370b0 0x63ebd0 0x705d10 0x7c8b3d	
-0x6370b0	446	FUN_006370b0	pseudocode		4	0x636120 0x63ebd0 0x705d10 0x7c8b3d	
-0x637270	734	FUN_00637270	pseudocode		16	0x634290 0x6349b0 0x634e10 0x635120 0x636b50 0x636e60 0x638e60 0x63a230 0x63e400 0x63e540 0x6da740 0x6e6e20 0x705d20 0x730a90 0x734e60 0x750920	
-0x637550	92	FUN_00637550	pseudocode		2	0x652230 0x7c8b3d	
+0x6370b0	446	PlanningTokenClass::Clear_All() (?)	pseudocode	src/pending/seams_upper.cpp	4	0x636120 0x63ebd0 0x705d10 0x7c8b3d	pending
+0x637270	734	FUN_00637270()	pseudocode	src/pending/seams_net.cpp	16	0x634290 0x6349b0 0x634e10 0x635120 0x636b50 0x636e60 0x638e60 0x63a230 0x63e400 0x63e540 0x6da740 0x6e6e20 0x705d20 0x730a90 0x734e60 0x750920	pending
+0x637550	92	FUN_00637550()	pseudocode	src/pending/seams_net.cpp	2	0x652230 0x7c8b3d	pending
 0x6375b0	139	FUN_006375b0	pseudocode		0		
 0x637640	264	FUN_00637640	pseudocode		0		
 0x637840	104	TechnoClass::SelectPlanningNodeMembers() (?)	verified	src/techno/technoclass.cpp	1	0x705d20	
@@ -10543,15 +10543,15 @@ address	size	name	status	file	callee_count	callees	seam
 0x6406c0	26	FUN_006406c0	converted	src/game/initialvalues.h	0		
 0x6406e0	9	PreviewClass::PreviewClass()	verified	src/scenario/previewclass.cpp	0		
 0x6406f0	23	PreviewClass::~PreviewClass()	verified	src/scenario/previewclass.cpp	0		
-0x640710	812	PreviewClass::DrawStartPoints(HWND)	pseudocode		6	0x4a38d0 0x4a61c0 0x4aed70 0x68ca50 0x72e280 0x775690	
-0x640a40	1664	PreviewClass::DrawMap(DSurface&)	pseudocode		10	0x41c230 0x4a38d0 0x4aed70 0x4ba5a0 0x578290 0x578350 0x578460 0x68bcc0 0x68bd80 0x6d62e0	
+0x640710	812	PreviewClass::DrawStartPoints(HWND)	verified	src/scenario/previewclass.cpp	6	0x4a38d0 0x4a61c0 0x4aed70 0x68ca50 0x72e280 0x775690	
+0x640a40	1664	PreviewClass::DrawMap(DSurface&)	verified	src/scenario/previewclass.cpp	10	0x41c230 0x4a38d0 0x4aed70 0x4ba5a0 0x578290 0x578350 0x578460 0x68bcc0 0x68bd80 0x6d62e0	
 0x641140	1894	PreviewClass::GeneratePreviewImage()	pseudocode		14	0x4068e0 0x41c230 0x47bdb0 0x4ba5a0 0x4bf650 0x5657a0 0x578290 0x578350 0x578460 0x5fed00 0x642740 0x68bcc0 0x68bd80 0x6d62e0	
 0x6418b0	591	PreviewClass::WritePreviewPack(INIClass&)	pseudocode		11	0x43ad00 0x43ae50 0x5257c0 0x526e80 0x527c10 0x55c2b0 0x55c310 0x55c350 0x631c80 0x631cc0 0x641140	
-0x641b00	681	PreviewClass::ReadPreviewPack(INIClass&)	pseudocode		11	0x43ad00 0x43ae50 0x4ba5a0 0x526b00 0x526fb0 0x527cc0 0x55c720 0x55c780 0x55c7c0 0x6c9850 0x6c9890	
-0x641db0	303	PreviewClass::ReadPCXPreview(const char*)	pseudocode		6	0x431b80 0x43ae50 0x4739f0 0x473c50 0x4ba5a0 0x630310	
+0x641b00	681	PreviewClass::ReadPreviewPack(INIClass&)	verified	src/scenario/previewclass.cpp	11	0x43ad00 0x43ae50 0x4ba5a0 0x526b00 0x526fb0 0x527cc0 0x55c720 0x55c780 0x55c7c0 0x6c9850 0x6c9890	
+0x641db0	303	PreviewClass::ReadPCXPreview(const char*)	verified	src/scenario/previewclass.cpp	6	0x431b80 0x43ae50 0x4739f0 0x473c50 0x4ba5a0 0x630310	
 0x641ee0	578	PreviewClass::ReadPreview(const char*)	pseudocode		19	0x431b80 0x43ad00 0x43ae50 0x4739f0 0x473b10 0x473ba0 0x473c00 0x473c50 0x473d10 0x4741f0 0x474320 0x5256f0 0x526b00 0x535aa0 0x641b00 0x689d30 0x6c9850 0x7c8b3d 0x7ca4b0	
-0x642130	1208	PreviewClass::CreatePalettedPreview(int, int&)	pseudocode		9	0x4068e0 0x4ba5a0 0x4ba6b0 0x4bad80 0x4baf40 0x4bb080 0x7bae60 0x7baeb0 0x7c8b3d	
-0x6425f0	333	PreviewClass::CreatePreviewSurface(void*)	pseudocode		1	0x4ba5a0	
+0x642130	1208	PreviewClass::CreatePalettedPreview(int, int&)	verified	src/scenario/previewclass.cpp	9	0x4068e0 0x4ba5a0 0x4ba6b0 0x4bad80 0x4baf40 0x4bb080 0x7bae60 0x7baeb0 0x7c8b3d	
+0x6425f0	333	PreviewClass::CreatePreviewSurface(void*)	verified	src/scenario/previewclass.cpp	1	0x4ba5a0	
 0x642740	46	CoordStruct::CoordStruct(CellStruct const &, int) (?)	verified	src/runtime/cellcoords.cpp	0		
 0x642770	23	FUN_00642770	converted	src/game/initialvalues.h	0		
 0x642790	40	FUN_00642790	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
@@ -10591,7 +10591,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x643670	163	FUN_00643670	pseudocode		4	0x433ed0 0x4a60d0 0x4a61c0 0x735120	
 0x643720	955	FUN_00643720	pseudocode		12	0x4355d0 0x4bafe0 0x4e3560 0x642e00 0x642e40 0x642e80 0x642ef0 0x643400 0x643670 0x696f10 0x69e7e0 0x6ba580	
 0x643ae0	367	FUN_00643ae0	pseudocode		6	0x4f4780 0x642bb0 0x643400 0x643720 0x68ca50 0x775690	
-0x643c50	263	FUN_00643c50	pseudocode		2	0x643ae0 0x7c5f00	
+0x643c50	263	ProgressScreenClass::SetPlayerProgress(int, double, int, int)	pseudocode	src/pending/seams_net.cpp	2	0x643ae0 0x7c5f00	pending
 0x643d60	253	FUN_00643d60	pseudocode		2	0x643ae0 0x7c5f00	
 0x643e60	11	ProgressScreenClass::HasWindow() const (?)	verified	src/ui/progressscreenclass.cpp	0		
 0x643e70	8	ProgressScreenClass::ClearWindow() (?)	verified	src/ui/progressscreenclass.cpp	0		
@@ -10691,7 +10691,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x647040	162	FUN_00647040	pseudocode		1	0x4c66c0	
 0x6470f0	162	FUN_006470f0	pseudocode		1	0x4c66c0	
 0x6471a0	186	FUN_006471a0	pseudocode		2	0x4c66c0 0x697e70	
-0x647260	885	FUN_00647260	pseudocode		13	0x473b10 0x54f000 0x54f050 0x6475f0 0x64c380 0x64d990 0x64d9e0 0x64dab0 0x64dea0 0x6516f0 0x652540 0x6bec50 0x6bec60	
+0x647260	885	Game::Process_Events() (?)	pseudocode	src/game/mainloop.cpp	13	0x473b10 0x54f000 0x54f050 0x6475f0 0x64c380 0x64d990 0x64d9e0 0x64dab0 0x64dea0 0x6516f0 0x652540 0x6bec50 0x6bec60	pending
 0x6475f0	3371	FUN_006475f0	pseudocode		22	0x4068e0 0x542500 0x5bc3c0 0x5bc400 0x5bc450 0x5bcc40 0x5bd1f0 0x5d3490 0x648710 0x649ca0 0x64a000 0x64c380 0x64d9e0 0x64dab0 0x6842f0 0x697e70 0x6c6f50 0x6c8820 0x6c8c40 0x72ddb0 0x734e60 0x7c978a	
 0x648350	917	FUN_00648350	pseudocode		11	0x4068e0 0x48d080 0x4f4320 0x4f4480 0x54f000 0x55dee0 0x649ca0 0x64a000 0x64a0c0 0x64a630 0x6c8c40	
 0x648710	5519	FUN_00648710	pseudocode		36	0x4068e0 0x48d080 0x4f1b20 0x4f42f0 0x4f4320 0x4f4480 0x53f200 0x540fa0 0x540fc0 0x5410f0 0x543080 0x543090 0x54f000 0x55dee0 0x55f1e0 0x5e2820 0x622820 0x64a000 0x64a0c0 0x64a630 0x64ad10 0x64b240 0x64b410 0x6523a0 0x652560 0x69ae90 0x6c8c40 0x734e60 0x7350c0 0x775700 0x7757e0 0x775940 0x7c8b3d 0x7ca45f 0x7ca489 0x7ca564	
@@ -10717,7 +10717,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x64dab0	973	Game::ComputeFrameCRC()	pseudocode		3	0x4c93d0 0x650a90 0x65c780	
 0x64de80	17	Game::Add_CRC(unsigned *, int) (?)	verified	src/session/framecrc.cpp	0		
 0x64dea0	11242	EventClass::Print_CRCs_Current_Player(EventClass*)	pseudocode		24	0x4068e0 0x40dcb0 0x4c93d0 0x4e6150 0x4e62b0 0x53eda0 0x5bc450 0x5bcc40 0x5bcc90 0x5bd1f0 0x65c780 0x7350c0 0x74fae0 0x74fdc0 0x777ac0 0x777b30 0x777b60 0x7c5f00 0x7c8b3d 0x7c8ef4 0x7ca75b 0x7ca7d8 0x7ca845 0x7dc720	
-0x650a90	3161	Game::LogFrameCRC(int)	pseudocode		9	0x4068e0 0x40dcb0 0x4c93d0 0x65c780 0x7350c0 0x7c5f00 0x7c8b3d 0x7c8d20 0x7dc720	
+0x650a90	3161	Game::LogFrameCRC(int)	verified	src/game/synclog.cpp	9	0x4068e0 0x40dcb0 0x4c93d0 0x65c780 0x7350c0 0x7c5f00 0x7c8b3d 0x7c8d20 0x7dc720	
 0x6516f0	2417	EventClass::Print_CRCs_All_Players(int, EventClass*)	pseudocode		14	0x4068e0 0x40dcb0 0x4e6150 0x4e62b0 0x53eda0 0x74fae0 0x74fdc0 0x777ac0 0x777b30 0x777b60 0x7c8ef4 0x7ca75b 0x7ca7d8 0x7ca845	
 0x652070	129	FUN_00652070	pseudocode		1	0x4068e0	
 0x652110	174	FUN_00652110	pseudocode		2	0x5424a0 0x7c5f00	
@@ -10777,7 +10777,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6558d0	187	FUN_006558d0	pseudocode		0		
 0x655990	245	RadarClass::sub_655990()	verified	src/radar/radarclass.cpp	4	0x654490 0x654650 0x658de0 0x7c8b3d	
 0x655a90	142	RadarClass::FreePictures() (?)	verified	src/radar/radarclass.cpp	1	0x7c8b3d	
-0x655b20	293	FUN_00655b20	pseudocode		5	0x55af40 0x654490 0x654650 0x656cb0 0x658de0	
+0x655b20	293	RadarClass::Init_For_Load() (?)	verified	src/radar/radarclass.cpp	5	0x55af40 0x654490 0x654650 0x656cb0 0x658de0	
 0x655c50	1266	RadarClass::RedrawPixel(Point2D const *) (?)	verified	src/radar/radarclass.cpp	7	0x4f9a90 0x50b6f0 0x578080 0x586360 0x5864a0 0x68ca50 0x7c5f00	
 0x656150	371	RadarClass::sub_656150() (?)	verified	src/radar/radarclass.cpp	1	0x68ca50	
 0x6562d0	210	RadarClass::RefreshCrd(Point2D*)	verified	src/radar/radarclass.cpp	0		
@@ -11075,9 +11075,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x660840	271	RadarEventClass::LoadVector(IStream *) (?)	verified	src/radar/radareventclass.cpp	3	0x65fb80 0x660f10 0x7c8b3d	
 0x660b00	116	FUN_00660b00	pseudocode		1	0x7c8b3d	
 0x660b80	38	RadarEventClass::NoteLastEventCell(CellStruct const &) (?)	verified	src/radar/radareventclass.cpp	0		
-0x660bb0	38	FUN_00660bb0	pseudocode		0		
-0x660be0	106	FUN_00660be0	pseudocode		0		
-0x660c50	33	FUN_00660c50	pseudocode		0		
+0x660bb0	38	RadarEventClass::NewestEventCell(CellStruct *) (?)	verified	src/radar/radareventclass.cpp	0		
+0x660be0	106	RadarEventClass::PreviousEventCell(CellStruct *) (?)	verified	src/radar/radareventclass.cpp	0		
+0x660c50	33	RadarEventClass::ClearLastEvents() (?)	verified	src/radar/radareventclass.cpp	0		
 0x660c80	42	DynamicVectorClass<RadarEventClass *>::Clear()	verified	src/radar/radareventclass.cpp	1	0x7c8b3d	
 0x660cb0	27	VectorClass<RadarEventClass *>::GetItemIndex(RadarEventClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/radar/radareventclass.cpp	0		
 0x660cd0	13	VectorClass<RadarEventClass *>::GetItem(int) const	verified	src/radar/radareventclass.cpp	0		
@@ -11149,35 +11149,35 @@ address	size	name	status	file	callee_count	callees	seam
 0x6637a0	18	FUN_006637a0	converted	src/game/initialvalues.h	0		
 0x6637c0	26	FUN_006637c0	converted	src/game/initialvalues.h	0		
 0x6637e0	23	FUN_006637e0	converted	src/game/initialvalues.h	0		
-0x663800	71	FUN_00663800	pseudocode		1	0x7c978a	
-0x663910	76	FUN_00663910	pseudocode		1	0x7c8b3d	
-0x663960	106	FUN_00663960	pseudocode		1	0x7c8b3d	
-0x6639d0	362	FUN_006639d0	pseudocode		6	0x4068e0 0x48d080 0x541040 0x541410 0x542310 0x6c8c40	
-0x663b40	392	FUN_00663b40	pseudocode		4	0x50b730 0x53eda0 0x7350c0 0x7c8b3d	
+0x663800	71	OwnerTalkClass::OwnerTalkClass() (?)	verified	src/session/ownertalkclass.cpp	1	0x7c978a	
+0x663910	76	OwnerTalkClass::Reset() (?)	verified	src/session/ownertalkclass.cpp	1	0x7c8b3d	
+0x663960	106	OwnerTalkClass::~OwnerTalkClass() (?)	verified	src/session/ownertalkclass.cpp	1	0x7c8b3d	
+0x6639d0	362	OwnerTalkClass::Send_Player_List() (?)	verified	src/session/ownertalkclass.cpp	6	0x4068e0 0x48d080 0x541040 0x541410 0x542310 0x6c8c40	
+0x663b40	392	OwnerTalkClass::Build_Player_List() (?)	verified	src/session/ownertalkclass.cpp	4	0x50b730 0x53eda0 0x7350c0 0x7c8b3d	
 0x663d60	75	OwnerTalkClass::GetChannel(int) const (?)	verified	src/session/ownertalkclass.cpp	0		
 0x663db0	816	FUN_00663db0	pseudocode		10	0x4068e0 0x48d080 0x53ecb0 0x53ed20 0x53eda0 0x53f0e0 0x53f200 0x541480 0x6c8c40 0x7c8ef4	
-0x6640e0	337	FUN_006640e0	pseudocode		5	0x4068e0 0x4c6c50 0x53ecb0 0x53ed20 0x541480	
-0x664240	90	FUN_00664240	pseudocode		1	0x53eda0	
-0x6642a0	210	FUN_006642a0	pseudocode		5	0x53ecb0 0x53ede0 0x53f200 0x7c8d20 0x7c978a	
-0x664390	72	FUN_00664390	pseudocode		1	0x7c8d20	
-0x6643e0	26	FUN_006643e0	pseudocode		0		
-0x664400	62	FUN_00664400	pseudocode		0		
+0x6640e0	337	OwnerTalkClass::Service() (?)	verified	src/session/ownertalkclass.cpp	5	0x4068e0 0x4c6c50 0x53ecb0 0x53ed20 0x541480	
+0x664240	90	OwnerTalkClass::Set_Address(int, IPXAddressClass const *) (?)	verified	src/session/ownertalkclass.cpp	1	0x53eda0	
+0x6642a0	210	OwnerTalkClass::Address_Of(char const *) (?)	verified	src/session/ownertalkclass.cpp	5	0x53ecb0 0x53ede0 0x53f200 0x7c8d20 0x7c978a	
+0x664390	72	OwnerTalkClass::Port_Of(char const *) const (?)	verified	src/session/ownertalkclass.cpp	1	0x7c8d20	
+0x6643e0	26	OwnerTalkClass::Name_At(int) const (?)	verified	src/session/ownertalkclass.cpp	0		
+0x664400	62	OwnerTalkClass::Set_Port(int, unsigned short) (?)	verified	src/session/ownertalkclass.cpp	0		
 0x664440	238	FUN_00664440	pseudocode		3	0x53eda0 0x663db0 0x697e70	
-0x664530	209	FUN_00664530	pseudocode		4	0x48d080 0x541410 0x542310 0x6c8c40	
+0x664530	209	OwnerTalkClass::Send_Shutdown() (?)	verified	src/session/ownertalkclass.cpp	4	0x48d080 0x541410 0x542310 0x6c8c40	
 0x664610	171	FUN_00664610	pseudocode		1	0x4068e0	
-0x6646c0	135	FUN_006646c0	pseudocode		2	0x4068e0 0x541410	
-0x6647b0	42	FUN_006647b0	pseudocode		1	0x7c8b3d	
-0x6647e0	27	FUN_006647e0	pseudocode		0		
-0x664800	13	FUN_00664800	pseudocode		0		
-0x664810	62	FUN_00664810	pseudocode		0		
-0x664850	174	FUN_00664850	pseudocode		1	0x7c8b3d	
-0x664900	39	FUN_00664900	pseudocode		1	0x7c8b3d	
-0x664930	51	FUN_00664930	pseudocode		0		
-0x664970	27	FUN_00664970	pseudocode		0		
-0x664990	176	FUN_00664990	pseudocode		1	0x7c8b3d	
-0x664a40	38	FUN_00664a40	pseudocode		0		
-0x664a70	73	FUN_00664a70	pseudocode		1	0x7c8b3d	
-0x664ac0	73	FUN_00664ac0	pseudocode		1	0x7c8b3d	
+0x6646c0	135	OwnerTalkClass::Remove_Player(int) (?)	verified	src/session/ownertalkclass.cpp	2	0x4068e0 0x541410	
+0x6647b0	42	DynamicVectorClass<OwnerTalkClass::ConnectionListStruct *>::Clear()	verified	src/session/ownertalkclass.cpp	1	0x7c8b3d	
+0x6647e0	27	VectorClass<OwnerTalkClass::ConnectionListStruct *>::GetItemIndex(OwnerTalkClass::ConnectionListStruct * const *) const (the DynamicVectorClass vtable copy)	verified	src/session/ownertalkclass.cpp	0		
+0x664800	13	VectorClass<OwnerTalkClass::ConnectionListStruct *>::GetItem(int) const	verified	src/session/ownertalkclass.cpp	0		
+0x664810	62	VectorClass<OwnerTalkClass::ConnectionListStruct *>::operator==(VectorClass<OwnerTalkClass::ConnectionListStruct *> const &) const	verified	src/session/ownertalkclass.cpp	0		
+0x664850	174	VectorClass<OwnerTalkClass::ConnectionListStruct *>::SetCapacity(int, OwnerTalkClass::ConnectionListStruct * *)	verified	src/session/ownertalkclass.cpp	1	0x7c8b3d	
+0x664900	39	VectorClass<OwnerTalkClass::ConnectionListStruct *>::Clear()	verified	src/session/ownertalkclass.cpp	1	0x7c8b3d	
+0x664930	51	VectorClass<OwnerTalkClass::ConnectionListStruct *>::FindItemIndex(OwnerTalkClass::ConnectionListStruct * const &) const	verified	src/session/ownertalkclass.cpp	0		
+0x664970	27	VectorClass<OwnerTalkClass::ConnectionListStruct *>::GetItemIndex(OwnerTalkClass::ConnectionListStruct * const *) const	verified	src/session/ownertalkclass.cpp	0		
+0x664990	176	DynamicVectorClass<OwnerTalkClass::ConnectionListStruct *>::SetCapacity(int, OwnerTalkClass::ConnectionListStruct * *)	verified	src/session/ownertalkclass.cpp	1	0x7c8b3d	
+0x664a40	38	DynamicVectorClass<OwnerTalkClass::ConnectionListStruct *>::FindItemIndex(OwnerTalkClass::ConnectionListStruct * const &) const	verified	src/session/ownertalkclass.cpp	0		
+0x664a70	73	VectorClass<OwnerTalkClass::ConnectionListStruct *>::~VectorClass() (deleting)	verified	src/session/ownertalkclass.cpp	1	0x7c8b3d	
+0x664ac0	73	DynamicVectorClass<OwnerTalkClass::ConnectionListStruct *>::~DynamicVectorClass() (deleting)	verified	src/session/ownertalkclass.cpp	1	0x7c8b3d	
 0x664b10	40	FUN_00664b10	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x664b40	19	FUN_00664b40	converted	src/game/initialvalues.cpp	0		
 0x664b60	19	FUN_00664b60	converted	src/game/initialvalues.cpp	0		
@@ -11469,8 +11469,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x684370	676	FUN_00684370	pseudocode		10	0x4068e0 0x48d080 0x54f000 0x5da750 0x6433d0 0x643e90 0x697e70 0x69ae90 0x6c8c40 0x7350c0	
 0x684620	1549	FUN_00684620	pseudocode		38	0x4068e0 0x48d080 0x4a3c30 0x50d610 0x53eda0 0x552a40 0x552aa0 0x552b10 0x552be0 0x552c90 0x552cc0 0x554370 0x577f30 0x597a10 0x598960 0x5d3490 0x5d3a60 0x642a60 0x642ad0 0x642b10 0x642c20 0x642c80 0x642df0 0x6433d0 0x643c50 0x643e80 0x664610 0x684370 0x684c30 0x686730 0x686890 0x69ae90 0x69b170 0x72b380 0x734e60 0x7c8d20 0x7c8ef4 0x7ca564	
 0x684c30	1255	FUN_00684c30	pseudocode		25	0x421ea0 0x47d2b0 0x485020 0x4adcd0 0x4f42f0 0x4f9610 0x502d30 0x55af40 0x55af50 0x56c510 0x56d6e0 0x578080 0x578290 0x578350 0x581f50 0x586bf0 0x62dc50 0x644630 0x653f70 0x65c7e0 0x6d04f0 0x6e52a0 0x6e61f0 0x6e6220 0x75f020	
-0x685120	196	ScenarioClass::Post_Load_Game() (?)	pseudocode	src/scenario/scenariosave.cpp	13	0x4261d0 0x42ac00 0x465450 0x4f42f0 0x53ab50 0x655b20 0x660c50 0x6b5490 0x71dca0 0x7236d0 0x734210 0x734270 0x74d450	pending
-0x6851f0	1140	ScenarioClass::Clear_Scenario() (?)	pseudocode	src/scenario/scenariosave.cpp	28	0x4068e0 0x407150 0x413800 0x439110 0x4c5470 0x52cb90 0x534450 0x539760 0x53a090 0x54e6f0 0x5549a0 0x565b00 0x5bdf50 0x62e650 0x6370b0 0x660c50 0x683610 0x6d1c20 0x6da980 0x6e5570 0x6e57f0 0x722390 0x722e50 0x734210 0x734270 0x74d760 0x750fa0 0x7c8b3d	pending
+0x685120	196	ScenarioClass::Post_Load_Game() (?)	verified	src/scenario/scenariosave.cpp	13	0x4261d0 0x42ac00 0x465450 0x4f42f0 0x53ab50 0x655b20 0x660c50 0x6b5490 0x71dca0 0x7236d0 0x734210 0x734270 0x74d450	
+0x6851f0	1140	ScenarioClass::Clear_Scenario() (?)	verified	src/scenario/scenariosave.cpp	28	0x4068e0 0x407150 0x413800 0x439110 0x4c5470 0x52cb90 0x534450 0x539760 0x53a090 0x54e6f0 0x5549a0 0x565b00 0x5bdf50 0x62e650 0x6370b0 0x660c50 0x683610 0x6d1c20 0x6da980 0x6e5570 0x6e57f0 0x722390 0x722e50 0x734210 0x734270 0x74d760 0x750fa0 0x7c8b3d	
 0x685670	1870	FUN_00685670	pseudocode		42	0x4068e0 0x406e80 0x407070 0x4070b0 0x407150 0x48d080 0x49f7a0 0x4a3c30 0x4c3e30 0x4c6180 0x4c6210 0x4f4480 0x52fec0 0x540c60 0x540d10 0x5424c0 0x54f720 0x55cf10 0x560bf0 0x5add10 0x5ade20 0x5bda80 0x5bf260 0x5bf450 0x5c9700 0x5c9720 0x5db680 0x648350 0x683ab0 0x697b70 0x6c8c40 0x6c8e70 0x6c8e80 0x7241a0 0x734e60 0x750fa0 0x7529a0 0x7529e0 0x752ca0 0x78abf0 0x7b0d90 0x7b1de0	
 0x685dc0	1557	FUN_00685dc0	pseudocode		35	0x4068e0 0x406e80 0x407070 0x4070b0 0x407150 0x48d080 0x4c6210 0x4f4480 0x52fec0 0x540c60 0x540d10 0x5424c0 0x54f720 0x55cf10 0x560bf0 0x5bda80 0x5bf260 0x5bf450 0x5c9700 0x5c9720 0x5d3490 0x5db680 0x648350 0x683ab0 0x697b70 0x6c8c40 0x7241a0 0x734e60 0x750fa0 0x7529a0 0x7529e0 0x752ca0 0x78abf0 0x7b0d90 0x7b1de0	
 0x6863e0	390	FUN_006863e0	pseudocode		17	0x4068e0 0x406e80 0x48d080 0x4c6210 0x4f4480 0x54f720 0x560bf0 0x5bda80 0x5bf450 0x683ab0 0x6c8c40 0x720ea0 0x7241a0 0x72ddb0 0x750fa0 0x7529a0 0x752ca0	
@@ -11623,7 +11623,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x692290	73	FUN_00692290	pseudocode		1	0x6cfe20	
 0x6922e0	29	FUN_006922e0	pseudocode		2	0x692f30 0x6d0680	
 0x692300	776	DisplayClass::ProcessClickCoords(Point2D*, CellStruct*, CoordStruct*, ObjectClass**, BYTE*, BYTE*)	verified	src/display/displayclass.cpp	11	0x40dd70 0x47c520 0x4870d0 0x565730 0x568350 0x578080 0x586360 0x5865e0 0x6d2280 0x6d6590 0x6da380	
-0x692610	1359	DisplayClass::DecideAction(const CellStruct&, ObjectClass*, DWORD)	pseudocode		16	0x40dd20 0x431090 0x4870d0 0x5023b0 0x502460 0x5090f0 0x50b6f0 0x5353d0 0x54f5c0 0x565730 0x5657a0 0x578080 0x578460 0x586360 0x5865e0 0x763ba0	
+0x692610	1359	DisplayClass::DecideAction(const CellStruct&, ObjectClass*, DWORD)	verified	src/display/displayaction.cpp	16	0x40dd20 0x431090 0x4870d0 0x5023b0 0x502460 0x5090f0 0x50b6f0 0x5353d0 0x54f5c0 0x565730 0x5657a0 0x578080 0x578460 0x586360 0x5865e0 0x763ba0	
 0x692b60	950	FUN_00692b60	pseudocode		5	0x4cae30 0x54f5c0 0x6c8c40 0x7c5f00 0x7c978a	
 0x692f30	296	FUN_00692f30	pseudocode		8	0x4aae90 0x4ac380 0x54f5c0 0x63ab60 0x692300 0x692610 0x692b60 0x693440	
 0x693060	53	ScrollClass::DraggingInProgress() const	verified	src/sidebar/sidebarclass.cpp	0		
@@ -11692,7 +11692,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x696ef0	26	FUN_00696ef0	converted	src/game/initialvalues.h	0		
 0x696f10	16	NodeNameType::GetCountry() const	verified	src/session/nodenametype.cpp	0		
 0x696f20	16	NodeNameType::GetColor() const	verified	src/session/nodenametype.cpp	0		
-0x696f30	22	FUN_00696f30	pseudocode		0		
+0x696f30	22	NodeNameType::GetPickedColor() const (?)	verified	src/session/nodenametype.cpp	0		
 0x696f50	22	NodeNameType::GetStartPoint() const	verified	src/session/nodenametype.cpp	0		
 0x696f70	22	NodeNameType::GetTeam() const	verified	src/session/nodenametype.cpp	0		
 0x696f90	35	NodeNameType::SetCountry(int country)	verified	src/session/nodenametype.cpp	0		
@@ -11705,11 +11705,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x697ad0	133	FUN_00697ad0	pseudocode		5	0x4068e0 0x48dd50 0x64de80 0x699980 0x7cbc11	
 0x697b70	766	SessionClass::CreateConnections()	pseudocode		12	0x4068e0 0x53ed20 0x53eda0 0x540dc0 0x540e70 0x543050 0x6639d0 0x663b40 0x663db0 0x697e70 0x6c8c40 0x7dd0f8	
 0x697e70	160	SessionClass::Am_I_Master(HouseClass*)	verified	src/session/sessionclass.cpp	1	0x7dd0f8	
-0x697f10	430	FUN_00697f10	pseudocode		6	0x477440 0x526b00 0x5276d0 0x5295f0 0x5d5e10 0x7c8ef4	
+0x697f10	430	SessionOptionsClass::Read(INIClass *, char const *, int, int) (?)	verified	src/session/sessionclass.cpp	6	0x477440 0x526b00 0x5276d0 0x5295f0 0x5d5e10 0x7c8ef4	
 0x6980c0	3047	FUN_006980c0	pseudocode		27	0x431b80 0x43ae50 0x4739f0 0x475540 0x526960 0x526cc0 0x5276d0 0x528a10 0x528f00 0x5295f0 0x5657a0 0x5d5e10 0x5d5f30 0x5d93d0 0x65c7e0 0x6722f0 0x697f10 0x734e60 0x735060 0x735090 0x7c8b3d 0x7c8d20 0x7c9bfd 0x7c9cc2 0x7ca530 0x7dcfc4 0x7ddcd6	
-0x698f90	266	FUN_00698f90	pseudocode		4	0x477510 0x5275c0 0x529560 0x7c8ef4	
-0x6990a0	936	FUN_006990a0	pseudocode		11	0x474430 0x475610 0x5257c0 0x5275c0 0x528660 0x528e00 0x529560 0x65ca00 0x65ca80 0x698f90 0x735120	
-0x699450	159	FUN_00699450	pseudocode		4	0x474430 0x529560 0x65ca00 0x65ca80	
+0x698f90	266	SessionOptionsClass::Write(INIClass *, char const *) const (?)	verified	src/session/sessionclass.cpp	4	0x477510 0x5275c0 0x529560 0x7c8ef4	
+0x6990a0	936	SessionClass::Write_Settings() (?)	verified	src/session/sessionclass.cpp	11	0x474430 0x475610 0x5257c0 0x5275c0 0x528660 0x528e00 0x529560 0x65ca00 0x65ca80 0x698f90 0x735120	
+0x699450	159	SessionClass::Write_Chat_Settings() (?)	verified	src/session/sessionclass.cpp	4	0x474430 0x529560 0x65ca00 0x65ca80	
 0x6994f0	1165	FUN_006994f0	pseudocode		21	0x4068e0 0x431b80 0x43ad00 0x43ae50 0x4739f0 0x473b10 0x473ba0 0x473c00 0x473c50 0x473d10 0x474320 0x49e8e0 0x49ea10 0x5256f0 0x5276d0 0x528a10 0x5295f0 0x6c9850 0x735060 0x7c8b3d 0x7ca4b0	
 0x699980	2155	SessionClass::ReadScenarioDescriptions()	pseudocode		28	0x4068e0 0x431b80 0x43ae50 0x4739f0 0x473c50 0x473ce0 0x473fc0 0x4790b0 0x5256f0 0x5257c0 0x525a10 0x526960 0x526cc0 0x528a10 0x5295f0 0x52ace0 0x5b3c20 0x6994f0 0x69a3b0 0x69a980 0x734e60 0x735060 0x7c8d20 0x7ca405 0x7ca422 0x7ca489 0x7ca564 0x7cb504	
 0x69a1f0	259	FUN_0069a1f0	pseudocode		2	0x69cb00 0x7c8b3d	
@@ -11717,32 +11717,32 @@ address	size	name	status	file	callee_count	callees	seam
 0x69a310	39	PlayerColorToColorScheme(int playerColor)	verified	src/color/colorscheme.cpp	0		
 0x69a3b0	1483	FUN_0069a3b0	pseudocode		33	0x4068e0 0x431b80 0x43ad00 0x43ae50 0x4739f0 0x473b10 0x473ba0 0x473c50 0x473ce0 0x473d10 0x474320 0x49ea10 0x5256f0 0x526b10 0x5276d0 0x528a10 0x528c00 0x529160 0x52ace0 0x69d770 0x69d7c0 0x6c9850 0x735060 0x7b4620 0x7b4630 0x7b46f0 0x7b4940 0x7b51d0 0x7b5230 0x7b5f10 0x7c9bfd 0x7c9cc2 0x7ca4b0	
 0x69a980	681	FUN_0069a980	pseudocode		13	0x69d770 0x69d7c0 0x734e60 0x7b4620 0x7b4630 0x7b46f0 0x7b4940 0x7b51d0 0x7b5230 0x7b54b0 0x7b5f10 0x7ca422 0x7ca489	
-0x69ac30	142	FUN_0069ac30	pseudocode		2	0x65ca00 0x65ca80	
-0x69acc0	9	FUN_0069acc0	pseudocode		0		
-0x69acd0	69	FUN_0069acd0	pseudocode		3	0x734e60 0x7ca422 0x7ca489	
-0x69ad80	86	FUN_0069ad80	pseudocode		0		
-0x69adf0	23	FUN_0069adf0	pseudocode		1	0x7c8d20	
-0x69ae10	93	FUN_0069ae10	pseudocode		2	0x7b4710 0x7b4780	
+0x69ac30	142	MultiMission::Allows_Players(int) const (?)	verified	src/session/multimission.cpp	2	0x65ca00 0x65ca80	
+0x69acc0	9	MultiMission::First_Players() const (?)	verified	src/session/multimission.cpp	0		
+0x69acd0	69	MultiMission::Set_Description(wchar_t const *) (?)	verified	src/session/multimission.cpp	3	0x734e60 0x7ca422 0x7ca489	
+0x69ad80	86	MultiMission::Set_Digest(char const *) (?)	verified	src/session/multimission.cpp	0		
+0x69adf0	23	MultiMission::Is_Random_Map() const (?)	verified	src/session/multimission.cpp	1	0x7c8d20	
+0x69ae10	93	MultiMission::Allows_Mode(Wstring const &) const (?)	verified	src/session/multimission.cpp	2	0x7b4710 0x7b4780	
 0x69ae70	26	SessionClass::IsRandomMap() const (?)	verified	src/session/sessionclass.cpp	1	0x7c8d20	
-0x69ae90	713	Game::SetProgress(int)	pseudocode		15	0x4068e0 0x48d080 0x5410f0 0x541260 0x5422d0 0x54f000 0x5d4d50 0x5f1bf0 0x5f1c60 0x5f1ea0 0x643c50 0x643e90 0x6c8c40 0x7350c0 0x7c5f00	
+0x69ae90	713	SessionClass::SetProgress(int)	verified	src/session/sessionclass.cpp	15	0x4068e0 0x48d080 0x5410f0 0x541260 0x5422d0 0x54f000 0x5d4d50 0x5f1bf0 0x5f1c60 0x5f1ea0 0x643c50 0x643e90 0x6c8c40 0x7350c0 0x7c5f00	
 0x69b170	966	FUN_0069b170	pseudocode		7	0x4068e0 0x4ebd60 0x4f9b70 0x69d870 0x7c8b3d 0x7c8d20 0x7c9cc2	
-0x69b540	30	FUN_0069b540	pseudocode		0		
+0x69b540	30	GameOptionsType::Clear_AI_Players() (?)	verified	src/session/sessionclass.cpp	0		
 0x69b560	71	GameOptionsType::Save(IStream *) (?)	verified	src/session/sessionclass.cpp	0		
 0x69b5b0	80	GameOptionsType::Load(IStream *) (?)	verified	src/session/sessionclass.cpp	0		
-0x69b600	103	FUN_0069b600	pseudocode		0		
-0x69b670	21	FUN_0069b670	pseudocode		1	0x65c7e0	
-0x69b690	111	FUN_0069b690	pseudocode		1	0x65c7e0	
+0x69b600	103	SessionClass::Is_Color_Taken(int) const (?)	verified	src/session/sessionclass.cpp	0		
+0x69b670	21	SessionClass::Random_Side() (?)	verified	src/session/sessionclass.cpp	1	0x65c7e0	
+0x69b690	111	SessionClass::Random_Color() const (?)	verified	src/session/sessionclass.cpp	1	0x65c7e0	
 0x69b700	22	SessionClass::GetChosenSide() const (?)	verified	src/session/sessionclass.cpp	0		
 0x69b720	22	SessionClass::GetChosenColor() const (?)	verified	src/session/sessionclass.cpp	0		
 0x69b760	124	SessionClass::SetSide(int, bool) (?)	verified	src/session/sessionclass.cpp	1	0x65c7e0	
 0x69b7e0	205	SessionClass::SetColor(int, bool) (?)	verified	src/session/sessionclass.cpp	1	0x65c7e0	
-0x69b8c0	494	FUN_0069b8c0	pseudocode		4	0x4068e0 0x65c7e0 0x69b600 0x7350c0	
+0x69b8c0	494	SessionClass::Process_Random_Assignments() (?)	verified	src/session/sessionclass.cpp	4	0x4068e0 0x65c7e0 0x69b600 0x7350c0	
 0x69bab0	144	SessionClass::Resume()	verified	src/session/sessionclass.cpp	2	0x407150 0x684240	
 0x69bb40	157	SessionClass::Pause() (?)	verified	src/session/sessionclass.cpp	8	0x406e80 0x407150 0x532130 0x5bf450 0x7241a0 0x750fa0 0x752ca0 0x7535d0	
 0x69bbe0	7	SessionClass::IsInGameFrameActive() const	verified	src/session/sessionclass.cpp	0		
 0x69bbf0	39	SessionClass::Remove_Port(int) (?)	verified	src/session/sessionclass.cpp	0		
 0x69bc20	63	SessionClass::Port_Of_House(int) const (?)	verified	src/session/sessionclass.cpp	0		
-0x69bc60	83	FUN_0069bc60	pseudocode		2	0x7350c0 0x7c8d20	
+0x69bc60	83	SessionClass::Row_Of_Node(int) (?)	verified	src/session/sessionclass.cpp	2	0x7350c0 0x7c8d20	
 0x69bd60	1845	FUN_0069bd60	pseudocode		12	0x4068e0 0x53ed20 0x53edc0 0x53ef30 0x53f0e0 0x53f200 0x5c5480 0x5c5a30 0x7350c0 0x7b5400 0x7c8b3d 0x7c8d20	
 0x69c4a0	42	FUN_0069c4a0	pseudocode		1	0x7c8b3d	
 0x69c4d0	27	FUN_0069c4d0	pseudocode		0		
@@ -13002,7 +13002,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6cee60	65	SuperWeaponTypeClass::FindIndex(char const *) (?)	verified	src/super/superweapontypeclass.cpp	1	0x7c8d20	
 0x6ceeb0	54	SuperWeaponTypeClass::FindFirstOfAction(int action)	verified	src/super/superweapontypeclass.cpp	0		
 0x6ceef0	131	SuperWeaponTypeClass::FindOrAllocate(char const *)	verified	src/super/superweapontypeclass.cpp	2	0x6ce5b0 0x7c8d20	
-0x6cef80	94	FUN_006cef80	pseudocode		1	0x4f9a50	
+0x6cef80	94	SuperWeaponTypeClass::MouseOverObject(CellStruct const&, ObjectClass*) const	verified	src/super/superweapontypeclass.cpp	1	0x4f9a50	
 0x6cefe0	134	SuperWeaponTypeClass::~SuperWeaponTypeClass() (deleting)	verified	src/super/superweapontypeclass.cpp	2	0x4109c0 0x7c8b3d	
 0x6cf070	115	FUN_006cf070	pseudocode		2	0x6cf8f0 0x7c978a	
 0x6cf180	79	SwizzleManagerClass::SwizzleManagerClass()	verified	src/swizzle/swizzlemanagerclass.cpp	0		
@@ -13813,9 +13813,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x704000	575	TechnoClass::IsAtTunnelMouth() const (?)	verified	src/techno/technoclass.cpp	2	0x484ab0 0x5657a0	
 0x704240	259	TechnoClass::GetCliffBehind() const (?)	verified	src/techno/technoclass.cpp	1	0x5657a0	
 0x704350	1645	TechnoClass::GetZAdjustment() const	verified	src/techno/technoclass.cpp	6	0x47c520 0x4c93d0 0x547150 0x5657a0 0x65ad40 0x6d20e0	
-0x7049c0	1151	FUN_007049c0	pseudocode		5	0x421b60 0x437f10 0x45a130 0x6d2140 0x7bc2b0	
+0x7049c0	1151	TechnoClass::DrawActionLine(CoordStruct, CoordStruct, ColorStruct, bool, bool) (?)	verified	src/techno/technolines.cpp	5	0x421b60 0x437f10 0x45a130 0x6d2140 0x7bc2b0	
 0x704e40	1059	ObjectClass::DrawALinkTo(int, int, int, int, int, int, ColorStruct)	verified	src/object/objectclass.cpp	6	0x421b60 0x45a130 0x6612c0 0x6d2140 0x7bc2b0 0x7c5f00	
-0x705860	1084	FUN_00705860	pseudocode		4	0x4beac0 0x65c7e0 0x6d20e0 0x6d2140	
+0x705860	1084	TechnoClass::DrawFlickerLine(CoordStruct, CoordStruct) (?)	verified	src/techno/technolines.cpp	4	0x4beac0 0x65c7e0 0x6d20e0 0x6d2140	
 0x705ca0	105	TechnoClass::GetAttackCoordinates(CoordStruct *) const	verified	src/techno/technoclass.cpp	0		
 0x705d10	13	TechnoClass::SetPlanningToken(PlanningTokenClass * token)	verified	src/techno/technoclass.cpp	0		
 0x705d20	7	TechnoClass::GetPlanningToken() const	verified	src/techno/technoclass.cpp	0		
@@ -13956,7 +13956,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x70f100	1	TechnoClass::UpdateAttackMove()	verified	src/techno/technoclass.h	0		
 0x70f110	3	TechnoClass::RefreshMegaMission()	verified	src/techno/technoclass.cpp	0		
 0x70f120	173	TechnoClass::SetTalkBubble(TechnoClass *, int) (?)	verified	src/techno/technodraw.cpp	2	0x5673a0 0x6c8c40	
-0x70f1d0	1172	FUN_0070f1d0	pseudocode		3	0x421ea0 0x424b50 0x517440	
+0x70f1d0	1172	TechnoClass::DrawBehindMark(Point2D const *, RectangleStruct const *) (?)	verified	src/techno/technolines.cpp	3	0x421ea0 0x424b50 0x517440	
 0x70f670	47	TechnoClass::AddThreatToCell(CellClass *) (?)	verified	src/techno/technoclass.cpp	1	0x481870	
 0x70f6a0	49	TechnoClass::RemoveThreatFromCell(CellClass *) (?)	verified	src/techno/technoclass.cpp	1	0x481870	
 0x70f6e0	81	TechnoClass::UpdateThreatInCell(CellClass*)	verified	src/techno/technoclass.cpp	1	0x481870	
@@ -14030,7 +14030,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7177e0	23	TechnoTypeClass::GetEliteWeapon(int index)	verified	src/types/technotypeclass.cpp	0		
 0x717800	23	TechnoTypeClass::GetFlightLevel() const	verified	src/types/technotypeclass.cpp	0		
 0x717820	32	TechnoTypeClass::LoadPalette() (?)	verified	src/types/technotypeload.cpp	1	0x6263d0	
-0x717840	61	FUN_00717840	pseudocode		1	0x6263d0	
+0x717840	61	TechnoTypeClass::GeneratePalettes() (?)	verified	src/types/technotypeclass.h	1	0x6263d0	
 0x717880	14	TechnoTypeClass::HasMultipleTurrets() const	verified	src/types/technotypeclass.cpp	0		
 0x717890	18	FUN_00717890	pseudocode		0		
 0x7178b0	14	TechnoTypeClass::GetTurretWeapon(int) const (?)	verified	src/types/technotypeclass.cpp	0		
@@ -14209,7 +14209,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x71d560	26	FUN_0071d560	converted	src/game/initialvalues.h	0		
 0x71d580	1277	TerrainTypeClass::Foundations initializer (?)	verified	src/terraintype/terraintypeclass.cpp	2	0x4068f0 0x42d470	
 0x71da80	327	TerrainTypeClass::TerrainTypeClass(char const *)	verified	src/terraintype/terraintypeclass.cpp	2	0x410230 0x5f7090	
-0x71dca0	220	FUN_0071dca0	pseudocode		6	0x431b80 0x43ae50 0x4739f0 0x4a3890 0x7c8b3d 0x7c9ff0	
+0x71dca0	220	TerrainTypeClass::Init(int) (?)	verified	src/terraintype/terraintypeclass.cpp	6	0x431b80 0x43ae50 0x4739f0 0x4a3890 0x7c8b3d 0x7c9ff0	
 0x71dd80	65	FUN_0071dd80	pseudocode		1	0x7c8d20	
 0x71ddd0	49	TerrainTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)	verified	src/terraintype/terraintypeclass.cpp	1	0x71bb90	
 0x71de10	43	TerrainTypeClass::CreateObject(HouseClass *)	verified	src/terraintype/terraintypeclass.cpp	1	0x71bb90	
@@ -14359,7 +14359,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7233a0	359	TiberiumClass::RebuildGrowthQueue() (?)	verified	src/types/tiberiumclass.cpp	6	0x42b1c0 0x42b1f0 0x483620 0x485010 0x578290 0x578350	
 0x723510	135	FUN_00723510	pseudocode		1	0x7c8b3d	
 0x7235a0	298	TiberiumClass::RegisterForGrowth(CellStruct const *)	verified	src/types/tiberiumclass.cpp	5	0x42b1c0 0x42b1f0 0x5657a0 0x65c780 0x7233a0	
-0x7236d0	1	FUN_007236d0	pseudocode		0		
+0x7236d0	1	TiberiumClass::Init_After_Load() (?)	verified	src/types/tiberiumclass.cpp	0		
 0x7236e0	6	TiberiumClass::Size() const	verified	src/types/tiberiumclass.h	0		
 0x7236f0	6	TiberiumClass::WhatAmI() const	verified	src/types/tiberiumclass.h	0		
 0x723700	7	TiberiumClass::GetArrayIndex() const	verified	src/types/tiberiumclass.h	0		
@@ -14464,7 +14464,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7257d0	61	FUN_007257d0	pseudocode		1	0x7c978a	
 0x725850	61	FUN_00725850	pseudocode		1	0x7c978a	
 0x7258d0	830	AbstractClass::AnnounceExpiredPointer(AbstractClass*, bool)	verified	src/abstract/abstractclass.cpp	10	0x413490 0x439150 0x4a7900 0x4a8bf0 0x54e590 0x55b880 0x577920 0x678850 0x733160 0x7caae4	
-0x725c70	287	AbstractClass::RemoveAllInactive()	pseudocode		2	0x7c8ad3 0x7caa05	
+0x725c70	287	AbstractClass::RemoveAllInactive()	verified	src/abstract/abstractremove.cpp	2	0x7c8ad3 0x7caa05	
 0x725d90	40	FUN_00725d90	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x725dc0	19	FUN_00725dc0	converted	src/game/initialvalues.cpp	0		
 0x725de0	19	FUN_00725de0	converted	src/game/initialvalues.cpp	0		
@@ -14653,8 +14653,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x72a960	20	FUN_0072a960	converted	src/game/initialvalues.h	0		
 0x72a980	20	FUN_0072a980	converted	src/game/initialvalues.h	0		
 0x72a9a0	18	FUN_0072a9a0	converted	src/game/initialvalues.h	0		
-0x72a9c0	13	FUN_0072a9c0	pseudocode		0		
-0x72a9e0	34	FUN_0072a9e0	pseudocode		0		
+0x72a9c0	13	OwnerDraw::CopyPoint(Point2D*, Point2D const*) (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72a9e0	34	OwnerDraw::InsetRect(RectangleStruct*, int) (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72aa10	47	FUN_0072aa10	pseudocode		0		
 0x72aa40	505	FUN_0072aa40	pseudocode		4	0x4a38d0 0x534e50 0x72ade0 0x72ec70	
 0x72ac40	214	FUN_0072ac40	pseudocode		9	0x534de0 0x72b130 0x72b230 0x72ef60 0x72f140 0x730100 0x730400 0x730530 0x7c8b3d	
@@ -14662,64 +14662,64 @@ address	size	name	status	file	callee_count	callees	seam
 0x72ad90	72	TacticalClass::ScreenViewBounds(RectangleStruct *) (?)	verified	src/tactical/tacticalclass.cpp	0		
 0x72ade0	303	ConvertClass::CreateFromFile(char const *, BytePalette *&, ConvertClass *&)	verified	src/convert/convertclass.cpp	6	0x431b80 0x43ae50 0x4739f0 0x48e740 0x4a3890 0x7c8b3d	
 0x72aff0	6	FUN_0072aff0	pseudocode		0		
-0x72b010	6	FUN_0072b010	pseudocode		0		
-0x72b030	6	FUN_0072b030	pseudocode		0		
+0x72b010	6	OwnerDraw::GetDialogYConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72b030	6	OwnerDraw::GetDialogNConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b050	6	OwnerDraw::GetCloseButtonConvert()	verified	src/ui/ownerdrawpaint.cpp	0		
-0x72b130	242	FUN_0072b130	pseudocode		2	0x69e500 0x7c8b3d	
-0x72b230	189	FUN_0072b230	pseudocode		1	0x7c8b3d	
-0x72b2f0	21	FUN_0072b2f0	pseudocode		0		
-0x72b310	21	FUN_0072b310	pseudocode		0		
-0x72b340	6	FUN_0072b340	pseudocode		0		
-0x72b360	6	FUN_0072b360	pseudocode		0		
-0x72b380	6	FUN_0072b380	pseudocode		0		
-0x72b390	76	FUN_0072b390	pseudocode		2	0x72ade0 0x7c8b3d	
-0x72b3e0	128	FUN_0072b3e0	pseudocode		1	0x72ade0	
-0x72b460	143	FUN_0072b460	pseudocode		1	0x7c8b3d	
-0x72b500	6	FUN_0072b500	pseudocode		0		
-0x72b520	6	FUN_0072b520	pseudocode		0		
-0x72b530	737	FUN_0072b530	pseudocode		2	0x72ade0 0x7c8b3d	
-0x72b820	76	FUN_0072b820	pseudocode		2	0x72ade0 0x7c8b3d	
-0x72b870	97	FUN_0072b870	pseudocode		1	0x7c8b3d	
-0x72b9d0	6	FUN_0072b9d0	pseudocode		0		
-0x72bbb0	6	FUN_0072bbb0	pseudocode		0		
-0x72bca0	71	FUN_0072bca0	pseudocode		2	0x4a38d0 0x72ade0	
-0x72bcf0	114	FUN_0072bcf0	pseudocode		2	0x69e500 0x7c8b3d	
-0x72bd90	6	FUN_0072bd90	pseudocode		0		
-0x72be80	71	FUN_0072be80	pseudocode		2	0x4a38d0 0x72ade0	
-0x72bed0	114	FUN_0072bed0	pseudocode		2	0x69e500 0x7c8b3d	
-0x72bf70	6	FUN_0072bf70	pseudocode		0		
-0x72c060	71	FUN_0072c060	pseudocode		2	0x4a38d0 0x72ade0	
-0x72c0b0	114	FUN_0072c0b0	pseudocode		2	0x69e500 0x7c8b3d	
-0x72c150	6	FUN_0072c150	pseudocode		0		
-0x72c240	71	FUN_0072c240	pseudocode		2	0x4a38d0 0x72ade0	
-0x72c290	114	FUN_0072c290	pseudocode		2	0x69e500 0x7c8b3d	
-0x72c330	6	FUN_0072c330	pseudocode		0		
-0x72c420	71	FUN_0072c420	pseudocode		2	0x4a38d0 0x72ade0	
-0x72c470	114	FUN_0072c470	pseudocode		2	0x69e500 0x7c8b3d	
-0x72c510	6	FUN_0072c510	pseudocode		0		
-0x72c600	71	FUN_0072c600	pseudocode		2	0x4a38d0 0x72ade0	
-0x72c650	114	FUN_0072c650	pseudocode		2	0x69e500 0x7c8b3d	
-0x72c6f0	6	FUN_0072c6f0	pseudocode		0		
-0x72c7e0	71	FUN_0072c7e0	pseudocode		2	0x4a38d0 0x72ade0	
-0x72c830	114	FUN_0072c830	pseudocode		2	0x69e500 0x7c8b3d	
-0x72c8d0	6	FUN_0072c8d0	pseudocode		0		
-0x72c9c0	71	FUN_0072c9c0	pseudocode		2	0x4a38d0 0x72ade0	
-0x72ca10	114	FUN_0072ca10	pseudocode		2	0x69e500 0x7c8b3d	
-0x72cab0	6	FUN_0072cab0	pseudocode		0		
+0x72b130	242	OwnerDraw::ReleaseDialogShapes() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72b230	189	OwnerDraw::ReleaseDialogPalettes() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
+0x72b2f0	21	OwnerDraw::TitleBarShapeName(int, int, int) (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72b310	21	OwnerDraw::SplashBarShapeName(int, int, int) (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72b340	6	OwnerDraw::GetLoadScreenConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72b360	6	OwnerDraw::GetLoadScreenSideConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72b380	6	OwnerDraw::GetSplashBarConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72b390	76	OwnerDraw::ReloadLoadScreenSidePalette(char const *) (?)	verified	src/ui/ownerdrawart.cpp	2	0x72ade0 0x7c8b3d	
+0x72b3e0	128	OwnerDraw::LoadLoadScreenPalettes(int) (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72b460	143	OwnerDraw::ReleaseLoadScreenPalettes() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
+0x72b500	6	OwnerDraw::GetLoadScreenPlayerConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72b520	6	OwnerDraw::GetLoadScreenCustomConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72b530	737	OwnerDraw::LoadLoadScreenPlayerPalette(int) (?)	verified	src/ui/ownerdrawart.cpp	2	0x72ade0 0x7c8b3d	
+0x72b820	76	OwnerDraw::ReloadLoadScreenCustomPalette(char const *) (?)	verified	src/ui/ownerdrawart.cpp	2	0x72ade0 0x7c8b3d	
+0x72b870	97	OwnerDraw::ReleaseLoadScreenPlayerPalettes() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
+0x72b9d0	6	OwnerDraw::GetWOLSoundOptionsConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72bbb0	6	OwnerDraw::GetWOLOptionsConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72bca0	71	OwnerDraw::LoadAutoLoginQueryArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72bcf0	114	OwnerDraw::UnloadAutoLoginQueryArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72bd90	6	OwnerDraw::GetAutoLoginQueryConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72be80	71	OwnerDraw::LoadQuickMatchArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72bed0	114	OwnerDraw::UnloadQuickMatchArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72bf70	6	OwnerDraw::GetQuickMatchConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72c060	71	OwnerDraw::LoadBuddyListArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72c0b0	114	OwnerDraw::UnloadBuddyListArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72c150	6	OwnerDraw::GetBuddyListConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72c240	71	OwnerDraw::LoadNewNickArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72c290	114	OwnerDraw::UnloadNewNickArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72c330	6	OwnerDraw::GetNewNickConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72c420	71	OwnerDraw::LoadRegistrationArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72c470	114	OwnerDraw::UnloadRegistrationArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72c510	6	OwnerDraw::GetRegistrationConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72c600	71	OwnerDraw::LoadLoginArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72c650	114	OwnerDraw::UnloadLoginArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72c6f0	6	OwnerDraw::GetLoginConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72c7e0	71	OwnerDraw::LoadMultiplaySelectionArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72c830	114	OwnerDraw::UnloadMultiplaySelectionArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72c8d0	6	OwnerDraw::GetMultiplaySelectionConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72c9c0	71	OwnerDraw::LoadMyInformationArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72ca10	114	OwnerDraw::UnloadMyInformationArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72cab0	6	OwnerDraw::GetMyInformationConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72cba0	57	FUN_0072cba0	pseudocode		2	0x4a38d0 0x72ade0	
-0x72cc80	6	FUN_0072cc80	pseudocode		0		
-0x72cd60	71	FUN_0072cd60	pseudocode		2	0x4a38d0 0x72ade0	
-0x72cdb0	114	FUN_0072cdb0	pseudocode		2	0x69e500 0x7c8b3d	
-0x72ce50	6	FUN_0072ce50	pseudocode		0		
-0x72cf40	71	FUN_0072cf40	pseudocode		2	0x4a38d0 0x72ade0	
-0x72cf90	114	FUN_0072cf90	pseudocode		2	0x69e500 0x7c8b3d	
-0x72d030	6	FUN_0072d030	pseudocode		0		
-0x72d120	71	FUN_0072d120	pseudocode		2	0x4a38d0 0x72ade0	
-0x72d170	114	FUN_0072d170	pseudocode		2	0x69e500 0x7c8b3d	
-0x72d210	6	FUN_0072d210	pseudocode		0		
+0x72cc80	6	OwnerDraw::GetWaitCycloConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72cd60	71	OwnerDraw::LoadCustomMatchLobbyArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72cdb0	114	OwnerDraw::UnloadCustomMatchLobbyArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72ce50	6	OwnerDraw::GetCustomMatchLobbyConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72cf40	71	OwnerDraw::LoadCoopGameSetupArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72cf90	114	OwnerDraw::UnloadCoopGameSetupArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72d030	6	OwnerDraw::GetCoopGameSetupConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72d120	71	OwnerDraw::LoadCustomizeBattleArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72d170	114	OwnerDraw::UnloadCustomizeBattleArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72d210	6	OwnerDraw::GetCustomizeBattleConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72d300	70	FUN_0072d300	pseudocode		2	0x72ade0 0x72d460	
 0x72d350	213	FUN_0072d350	pseudocode		2	0x69e500 0x7c8b3d	
-0x72d450	6	FUN_0072d450	pseudocode		0		
+0x72d450	6	OwnerDraw::GetScreenAnimConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72d460	417	FUN_0072d460	pseudocode		1	0x4a38d0	
 0x72d730	70	FUN_0072d730	pseudocode		2	0x72ade0 0x72d830	
 0x72d780	115	FUN_0072d780	pseudocode		2	0x69e500 0x7c8b3d	
@@ -14727,8 +14727,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x72d830	146	FUN_0072d830	pseudocode		1	0x4a38d0	
 0x72d9a0	252	FUN_0072d9a0	pseudocode		2	0x4a38d0 0x72ade0	
 0x72daa0	10	FUN_0072daa0	pseudocode		2	0x72dc20 0x72dcf0	
-0x72dac0	6	FUN_0072dac0	pseudocode		0		
-0x72dad0	6	FUN_0072dad0	pseudocode		0		
+0x72dac0	6	OwnerDraw::GetFSAConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72dad0	6	OwnerDraw::GetFSSConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72dae0	6	FUN_0072dae0	pseudocode		0		
 0x72dc20	195	FUN_0072dc20	pseudocode		2	0x69e500 0x7c8b3d	
 0x72dcf0	189	FUN_0072dcf0	pseudocode		1	0x7c8b3d	
@@ -14835,7 +14835,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7336c0	624	FUN_007336c0	pseudocode		9	0x413a70 0x5d3ba0 0x6da740 0x731d90 0x731f70 0x732050 0x7342d0 0x734e60 0x750030	
 0x733c60	99	FUN_00733c60	pseudocode		0		
 0x734120	235	FUN_00734120	pseudocode		5	0x4a91b0 0x565730 0x660bb0 0x660be0 0x6d6070	
-0x734210	53	FUN_00734210	pseudocode		0		
+0x734210	53	TechnoClass::Reset_Hotkey_Timers() (?)	verified	src/techno/technoclass.cpp	0		
 0x734250	29	FUN_00734250	pseudocode		0		
 0x734270	45	TechnoClass::ClearSidebarTabObject(TechnoClass * techno)	verified	src/techno/technoclass.cpp	0		
 0x7342a0	6	FUN_007342a0	pseudocode		0		
@@ -14915,7 +14915,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x73c5f0	2256	UnitClass::DrawAsSHP(Point2D, RectangleStruct, int, int)	verified	src/unit/unitdrawshp.cpp	13	0x4aed70 0x4c9300 0x4c93d0 0x5ae610 0x5ae8f0 0x5ae980 0x5af080 0x5af1a0 0x5af980 0x703b10 0x703e70 0x754be0 0x7dc720	
 0x73cec0	1417	FUN_0073cec0	pseudocode		17	0x481810 0x4aed70 0x4c93d0 0x4cacb0 0x4cad00 0x4db250 0x53a100 0x53a110 0x53b400 0x565730 0x5657a0 0x5b40b0 0x6d2140 0x6d9ef0 0x6ff960 0x7c5f00 0x7dc720	
 0x73d450	477	UnitClass::Harvesting()	verified	src/unit/unitstate.cpp	7	0x480a80 0x485010 0x486e30 0x565730 0x6c9650 0x6c9690 0x7c5f00	
-0x73d630	3982	FUN_0073d630	pseudocode		31	0x451750 0x451e40 0x4595c0 0x4733a0 0x47c520 0x4aca10 0x4c93d0 0x4de710 0x4f9610 0x4f9700 0x50b730 0x5657a0 0x56dc20 0x5b2ef0 0x5b3a00 0x5f5c60 0x5f5f00 0x65ae30 0x65c7e0 0x6c9680 0x6c96b0 0x6c9820 0x6ea500 0x70dc60 0x7104a0 0x7393c0 0x739ac0 0x739cd0 0x750e20 0x7c5f00 0x7dc720	
+0x73d630	3982	UnitClass::Mission_Unload()	verified	src/unit/unitunload.cpp	31	0x451750 0x451e40 0x4595c0 0x4733a0 0x47c520 0x4aca10 0x4c93d0 0x4de710 0x4f9610 0x4f9700 0x50b730 0x5657a0 0x56dc20 0x5b2ef0 0x5b3a00 0x5f5c60 0x5f5f00 0x65ae30 0x65c7e0 0x6c9680 0x6c96b0 0x6c9820 0x6ea500 0x70dc60 0x7104a0 0x7393c0 0x739ac0 0x739cd0 0x750e20 0x7c5f00 0x7dc720	
 0x73e5e0	2508	FUN_0073e5e0	pseudocode		21	0x45a050 0x47c520 0x49fae0 0x4b4d50 0x4cac40 0x4dcfe0 0x4dd890 0x4ddb90 0x4df0d0 0x50b730 0x565730 0x5657a0 0x56dc20 0x5b3a00 0x65c7e0 0x6b0db0 0x703590 0x70c610 0x73d450 0x7c5f00 0x7dc720	
 0x73efc0	212	UnitClass::Mission_Hunt()	verified	src/unit/unittrydeploy.cpp	7	0x4d5350 0x50b730 0x5b3a00 0x65c7e0 0x738d30 0x7393c0 0x7c5f00	
 0x73f0a0	3238	UnitClass::IsCellOccupied(CellClass *, FacingType, int, CellClass *, bool) const	verified	src/unit/unitcell.cpp	23	0x40dd20 0x4525f0 0x458a00 0x47c520 0x47eba0 0x481810 0x484f20 0x4c93d0 0x4c9480 0x4cac40 0x4cae30 0x4d9c10 0x4f9a10 0x4f9a50 0x4f9a90 0x50b730 0x5657a0 0x578540 0x5f6cd0 0x65ad50 0x70d0d0 0x7c5f00 0x7dc720	
@@ -15027,7 +15027,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x748380	34	VQA::TranslateColors(unsigned short *, int) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x748af0	312	VQA::DrawWords4x4Interlaced(const void *, const void *, void *, int, int, int) (?)	verified	src/movie/vqadrawers.cpp	0		
 0x748fd0	49	UnitTrackerClass::UnitTrackerClass()	verified	src/house/unittrackerclass.cpp	0		
-0x749010	1	UnitTrackerClass::~UnitTrackerClass()	pseudocode		0		
+0x749010	1	UnitTrackerClass::~UnitTrackerClass()	verified	src/house/unittrackerclass.cpp	0		
 0x749020	20	UnitTrackerClass::IncrementUnitCount(int index)	verified	src/house/unittrackerclass.cpp	0		
 0x749040	20	UnitTrackerClass::DecrementUnitCount(int index)	verified	src/house/unittrackerclass.cpp	0		
 0x749060	49	UnitTrackerClass::PopulateUnitCount(int count)	verified	src/house/unittrackerclass.cpp	0		
@@ -15230,7 +15230,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x751590	43	VocClass::GetName(int) (?)	verified	src/audio/vocclass.cpp	1	0x405170	
 0x7515c0	36	VocClass::IndexOf(VocClass const *) (?)	verified	src/audio/vocclass.cpp	0		
 0x751620	233	VocClass::SaveTracked(IStream *) (?)	verified	src/audio/vocclass.cpp	5	0x405170 0x4073b0 0x4073c0 0x4073e0 0x7c8d20	
-0x751710	397	VocClass::LoadTracked(IStream *) (?)	pseudocode	src/pending/seams_upper.cpp	12	0x405be0 0x405d40 0x406650 0x406e80 0x4072d0 0x4073c0 0x4073e0 0x407420 0x407450 0x407520 0x407530 0x7509e0	pending
+0x751710	397	VocClass::LoadTracked(IStream *) (?)	verified	src/audio/vocclass.cpp	12	0x405be0 0x405d40 0x406650 0x406e80 0x4072d0 0x4073c0 0x4073e0 0x407420 0x407450 0x407520 0x407530 0x7509e0	
 0x7518c0	7	VocClass::SetVoicesEnabled(bool) (?)	verified	src/audio/vocclass.cpp	0		
 0x7518d0	42	DynamicVectorClass<VocClass *>::Clear()	verified	src/audio/vocclass.cpp	1	0x7c8b3d	
 0x751900	27	VectorClass<VocClass *>::GetItemIndex(VocClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/audio/vocclass.cpp	0		
@@ -15353,7 +15353,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x754cb0	3290	FUN_00754cb0	pseudocode		9	0x5ae6f0 0x5ae750 0x5ae860 0x5aef60 0x5af1a0 0x5afb80 0x645c50 0x645d20 0x646480	
 0x7559b0	28	CopyVoxelRampMatrix(Matrix3D * out, int ramp)	verified	src/graphics/matrix3d.cpp	0		
 0x755a40	116	BlendVoxelRampMatrix(Matrix3D *, int, int, double) (?)	verified	src/locomotion/locomotionclass.cpp	2	0x646590 0x646980	
-0x755c50	5	Game::DestroyVoxelCaches()	pseudocode		2	0x5f99e0 0x7c8b3d	
+0x755c50	5	Game::DestroyVoxelCaches() (a jmp to 0x5F99E0)	verified	src/types/objecttypeload.cpp	2	0x5f99e0 0x7c8b3d	
 0x755c60	36	GetCliffMatrix(Matrix3D * out, int direction) (?)	verified	src/graphics/matrix3d.cpp	0		
 0x755c90	23	FUN_00755c90	converted	src/game/initialvalues.h	0		
 0x755cd0	55	VoxLib::VoxLib(CCFileClass *, bool)	verified	src/graphics/voxlib.cpp	1	0x755db0	
@@ -16309,7 +16309,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x77d200	5	thunk_FUN_0077f900	pseudocode		23	0x48d080 0x532100 0x53e770 0x5e2700 0x5e32d0 0x734e60 0x775b20 0x77e7a0 0x77f900 0x786270 0x794ba0 0x796710 0x7acd60 0x7b4620 0x7b4630 0x7b46f0 0x7b4780 0x7b4940 0x7b5400 0x7b5b80 0x7c8b3d 0x7ca090 0x7ca67f	
 0x77d4c0	579	FUN_0077d4c0	pseudocode		7	0x775940 0x7b4620 0x7b46f0 0x7b4940 0x7b5400 0x7b5440 0x7c8d20	
 0x77d840	121	FUN_0077d840	pseudocode		5	0x4f42f0 0x54f720 0x5e26c0 0x622650 0x7759e0	
-0x77d940	47	FUN_0077d940	pseudocode		0		
+0x77d940	47	WOL::IsTournamentGame() (?)	verified	src/session/wol.cpp	0		
 0x77d970	23	WOL::IsTeamLockedGame() (?)	verified	src/session/wol.cpp	0		
 0x77d9f0	22	FUN_0077d9f0	converted	src/game/initialvalues.cpp	2	0x7b4620 0x7c978a	
 0x77da20	22	FUN_0077da20	converted	src/game/initialvalues.cpp	2	0x7b4620 0x7c978a	
@@ -16863,7 +16863,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7ba420	48	FilePipe::~FilePipe()	verified	src/file/filepipe.cpp	1	0x631c80	
 0x7ba450	39	FilePipe::End()	verified	src/file/filepipe.cpp	0		
 0x7ba480	75	FilePipe::Put(void const * source, int length)	verified	src/file/filepipe.cpp	0		
-0x7ba4d0	88	FUN_007ba4d0	pseudocode		1	0x7ca090	
+0x7ba4d0	88	BufferStraw::Get(void*, int) (?)	verified	src/runtime/bufferstraw.cpp	1	0x7ca090	
 0x7ba530	93	FileStraw::Get(void * buffer, int length)	verified	src/file/filestraw.cpp	0		
 0x7ba590	48	FileStraw::~FileStraw()	verified	src/file/filestraw.cpp	1	0x6c9850	
 0x7ba5c0	23	FUN_007ba5c0	converted	src/game/initialvalues.h	0		

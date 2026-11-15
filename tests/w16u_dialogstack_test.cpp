@@ -10,7 +10,6 @@
 #include "game/globals.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
-#include "runtime/pending.h"
 #include "session/framecrc.h"
 #include "session/ownertalkclass.h"
 #include "sidebar/sidebarclass.h"
@@ -81,10 +80,8 @@ void TestLookUps()
 
 void TestClose()
 {
-	Pending::Handler fade(0x608070, [](void * window) -> bool {
-		calls.push_back("fade " + Name(window));
-		return true;
-	});
+	// The owner-draw fade (0x608070, real since wave 17a) finds none of
+	// these windows in OwnerDraw::Dialogs and does nothing.
 	Platform::DestroyWindowHandler = [](void * window) {
 		calls.push_back("destroy " + Name(window) + " (" + std::to_string(UI::ModelessDialogs.Count) + " modeless)");
 		return 1;
@@ -136,8 +133,8 @@ void TestClose()
 	Unsorted::WSDialogCount = 3;
 	bool const closed = UI::CloseDialog(&windowB, 7);
 	Check("close: B and those above it", closed && UI::DialogCount == 1 && Unsorted::WSDialogCount == 1);
-	Check("close: faded, then from the top down out of the modeless list and destroyed",
-		calls == (std::vector<std::string>{"fade B", "destroy C (2 modeless)", "destroy B (1 modeless)",
+	Check("close: from the top down out of the modeless list and destroyed",
+		calls == (std::vector<std::string>{"destroy C (2 modeless)", "destroy B (1 modeless)",
 			"foreground A", "invalidate A all 0", "update A", "focus A", "send A 1200 0 0"}));
 	Check("close: A on top with its value, the result kept", UI::TopDialog == &windowA && UI::TopDialogValue == 10
 		&& UI::DialogResult == 7);
@@ -148,7 +145,7 @@ void TestClose()
 	calls.clear();
 	Check("close: the top by default", UI::CloseDialog(nullptr, 9) && UI::DialogCount == 0
 		&& Unsorted::WSDialogCount == 0);
-	Check("close: none left, the game window focused", calls == (std::vector<std::string>{"fade A",
+	Check("close: none left, the game window focused", calls == (std::vector<std::string>{
 		"destroy A (0 modeless)", "focus game"}) && UI::TopDialog == nullptr && UI::TopDialogValue == 0
 		&& UI::DialogResult == 9);
 

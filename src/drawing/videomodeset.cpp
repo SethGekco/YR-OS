@@ -28,6 +28,56 @@ void Report_DirectDraw_Error(int error)
 	Platform::Message_Box(Game::hWnd, text, "Direct X", 0x30); // 0xB73550; 0x7E1460
 }
 
+// gamemd 0x4A3DD0 Report_DirectDraw_Result(HRESULT, bool) (?)
+void Report_DirectDraw_Result(int result, bool reportSuccess)
+{
+	if (result != Platform::DD_OK) {
+		Report_DirectDraw_Error(result); // the handler (0x8A00B0) or the box, as in line elsewhere
+		return;
+	}
+	if (reportSuccess) {
+		Platform::Message_Box(Game::hWnd, "Direct Draw operation processed without error", "Note", 0); // 0xB73550; 0x7E1460
+	}
+}
+
+// gamemd 0x4A4620 Video_Hardware_Caps() (?)
+int Video_Hardware_Caps()
+{
+	if (Platform::DirectDraw == nullptr) { // 0x8A0094
+		return 0;
+	}
+	Platform::DDCaps caps{}; // rep stos, 0x4F words
+	caps.Size = 0x13C;
+	int const asked = Platform::DirectDraw->GetCaps(&caps, nullptr); // +0x2C
+	if (asked != Platform::DD_OK) {
+		Report_DirectDraw_Error(asked);
+		return 0;
+	}
+	int bits = 0;
+	if ((caps.Caps & 0x40) != 0) { // +0x04 dwCaps
+		bits = 1;
+	}
+	if ((caps.Caps & 0x80) != 0) {
+		bits |= 2;
+	}
+	if ((caps.Caps & 0x10000) != 0) {
+		bits |= 4;
+	}
+	if ((caps.Caps & 0x8000000) != 0) {
+		bits |= 8;
+	}
+	if ((caps.Caps & 0x4000000) != 0) {
+		bits |= 0x10;
+	}
+	if ((caps.Caps & 0x2000000) != 0) {
+		bits |= 0x20;
+	}
+	if ((caps.Caps & 0x200) != 0) {
+		bits |= 0x40;
+	}
+	return bits;
+}
+
 // gamemd 0x4A4AC0 Report_Video_Check(char const *, ...) (?)
 void Report_Video_Check(char const * format, ...)
 {

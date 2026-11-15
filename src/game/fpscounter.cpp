@@ -1,6 +1,8 @@
 #include "game/fpscounter.h"
 
 unsigned FPSCounter::CurrentFrameRate = 0;
+unsigned FPSCounter::TotalFramesElapsed = 0;
+unsigned FPSCounter::TotalTimeElapsed = 0;
 bool FPSCounter::ReducedEffects = false;
 // The two thresholds are initialized data in the executable (.data at
 // 0x829FF4); their start values are the static initializers' business.

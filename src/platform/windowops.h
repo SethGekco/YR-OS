@@ -53,6 +53,11 @@ extern int (*UpdateWindowHandler)(void * window);
 int Set_Foreground_Window(void * window);
 extern int (*ForegroundWindowHandler)(void * window);
 
+// GetActiveWindow (0x7E13AC): the calling thread's active window; null
+// without a handler.
+void * Get_Active_Window();
+extern void * (*ActiveWindowHandler)();
+
 // GetWindowLongA (0x7E1474): the window value at `index` (-8
 // GWL_HWNDPARENT: the owner window); 0 without a handler.
 std::intptr_t Get_Window_Long(void * window, int index);

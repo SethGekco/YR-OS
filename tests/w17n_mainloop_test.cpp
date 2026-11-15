@@ -1,0 +1,501 @@
+// The game's main loop (Game::MainLoop) and its frame wait (Game::
+// Frame_Wait), wave 17a network pass: the frame rate taken once a second,
+// a stopped frame timer slept out (the ticks passed as milliseconds), a
+// network game's frame delay waited out with the callback and the input;
+// the loop when the game is not active, the pace of a LAN game, of an
+// Internet game over protocol 2 (the frame delay lengthened for players
+// running ahead) and of a campaign (speed 2 unless SpeedControl), a pause
+// timer run out, the scroll keys (boosted by a force-select key, the map's
+// larger side for a force-fire key), the order of the steps and the end of
+// the game. The callees that are seams (the map's input 0x4F4320,
+// KeyboardProcess 0x55DEE0, 0x4D2370, LogicClass::Update 0x55AFB0,
+// DisplayClass::ScrollMap 0x4A9840, 0x637550, Process_Events 0x647260,
+// Game::CallBack 0x48D080, 0x637270) write to a log;
+// AbstractClass::RemoveAllInactive (0x725C70, real since wave 17a) logs
+// through a dead object every case leaves in DestroyedObjects (its
+// Release answers 0, so it is not deleted); the map's Render runs under the chrono screen
+// effect (no tactical passes, no tab layer) and logs through the fake
+// mouse, its slot 17 asking a window rectangle nobody has (as in
+// tests/w14a_render_test.cpp); Sleep is a recorder. Expected values by
+// hand from the pseudocode and the disassembly; a few depend on the
+// milliseconds that pass while the test runs and are checked as ranges.
+// VERIFIES 0x55D360 (Game::MainLoop())
+// VERIFIES 0x55E160 (Game::Frame_Wait())
+// VERIFIES 0x55F690 (Game::Unpack_Target(TargetClass *, unsigned))
+// VERIFIES 0x5D5870 (Game::MillisecondClock::MillisecondClock())
+// VERIFIES 0x5D5880 (Game::MillisecondClock::~MillisecondClock())
+#include "abstract/abstractclass.h"
+#include "display/displayclass.h"
+#include "game/fpscounter.h"
+#include "game/game.h"
+#include "game/gameoptionsclass.h"
+#include "game/globals.h"
+#include "game/mainloop.h"
+#include "graphics/surface.h"
+#include "ipx/ipxmanagerclass.h"
+#include "layer/logicclass.h"
+#include "map/mapclass.h"
+#include "platform/keyboard.h"
+#include "platform/sleep.h"
+#include "platform/windowops.h"
+#include "runtime/pending.h"
+#include "runtime/systemtimer.h"
+#include "scenario/scenarioclass.h"
+#include "session/sessionclass.h"
+#include "super/chronoscreeneffect.h"
+#include "tactical/tacticalclass.h"
+#include "target/targetclass.h"
+#include "trigger/destroyedobjects.h"
+#include "ui/wwmouseclass.h"
+
+#include <cstdio>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void Check(char const * what, bool ok)
+{
+	if (!ok) {
+		std::printf("FAIL %s\n", what);
+		++failures;
+	}
+}
+
+using V = std::vector<std::string>;
+
+V Log;
+std::vector<unsigned> Sleeps;
+std::function<void()> OnSleep;
+std::function<void()> OnCallback;
+unsigned InputKey = 0;
+bool InLoopAtLogic = false;
+
+void Record_Sleep(unsigned milliseconds)
+{
+	Sleeps.push_back(milliseconds);
+	if (OnSleep) {
+		OnSleep();
+	}
+}
+
+struct Mouse : WWMouseClass
+{
+	void SetCursor(Point2D const *, SHPStruct *, int) override {}
+	void HideCursor() override {}
+	void ShowCursor() override {}
+	void func_3C(Surface *, bool) override {}
+	void func_40(Surface *, bool) override { Log.push_back("render"); }
+};
+
+struct Tactical : TacticalClass
+{
+	void Update() override { Log.push_back("tactical"); }
+};
+
+// The dead object RemoveAllInactive finds: its Release logs "inactive".
+class Corpse : public AbstractClass
+{
+public:
+	AbstractType WhatAmI() const override { return AbstractType::Abstract; }
+	bool IsDead() const override { return true; }
+	unsigned long Release() override
+	{
+		Log.push_back("inactive");
+		return 0;
+	}
+};
+
+Mouse mouse;
+Tactical view;
+Corpse * TheCorpse = nullptr;
+BSurface CompositeSurface(4, 4);
+
+// The state every case starts from: a LAN game over protocol 1 with the
+// window focused, nothing pending, no recording, the timers stopped.
+void Reset()
+{
+	Log.clear();
+	Sleeps.clear();
+	OnSleep = nullptr;
+	OnCallback = nullptr;
+	InputKey = 0x41;
+	SessionClass & session = SessionClass::Instance;
+	session.GameMode = 3;
+	session.CommProtocol = 1;
+	session.MPGameMode = nullptr;
+	session.ProcessTicks = 5;
+	session.ProcessFrames = 9;
+	session.unknown_30D0 = 0;
+	Game::IsActive = true;
+	Game::InMainLoop = false;
+	Game::SpecialDialog = 0;
+	Game::SpeedControl = false;
+	Game::unknown_A8ED72 = false;
+	Game::PlayerWon = false;
+	Game::PlayerLost = false;
+	Game::RestartRequested = false;
+	Game::ExitRequested = false;
+	Game::ScrollFlags = 0;
+	Game::FrameSlack = 100;
+	Game::FrameTimer = CDTimerClass{};
+	Game::FrameDelayTimer = CDTimerClass{};
+	Game::FrameDelayLeft = 0;
+	Game::Network::RequestedFPS = 0;
+	Game::Network::MaxAhead = 0;
+	DSurface::IsFocused = true;
+	Unsorted::TacticalActive = false;
+	Unsorted::RecordingFlag = 0;
+	Unsorted::CurrentFrame = 10;
+	ScenarioClass::InputUnlockFrame = 0;
+	GameOptionsClass::Instance.GameSpeed = 4;
+	DisplayClass::BandJustEnded = true;
+	for (short & state : Platform::Keyboard_AsyncStates) {
+		state = 0;
+	}
+	if (TheCorpse == nullptr) {
+		TheCorpse = new Corpse(); // never deleted
+	}
+	DestroyedObjects.Clear();
+	DestroyedObjects.AddItem(TheCorpse);
+}
+
+std::string Hex(unsigned value)
+{
+	char text[16];
+	std::snprintf(text, sizeof(text), "0x%X", value);
+	return text;
+}
+
+void TestFrameWait()
+{
+	// The first call takes the frame rate: the once-a-second countdown is
+	// made with nothing left.
+	Reset();
+	SessionClass::Instance.GameMode = 0;
+	Game::FramesThisSecond = 30;
+	FPSCounter::CurrentFrameRate = 0;
+	Game::Frame_Wait();
+	Check("Frame_Wait: the frame rate taken", FPSCounter::CurrentFrameRate == 30 && Game::FramesThisSecond == 0);
+	Check("Frame_Wait: a stopped timer with nothing left, no wait", Sleeps.empty() && Game::FrameSlack == 100);
+	Game::FramesThisSecond = 7;
+	Game::Frame_Wait();
+	Check("Frame_Wait: not again within the second", FPSCounter::CurrentFrameRate == 30 && Game::FramesThisSecond == 7);
+
+	// A stopped frame timer with 5 ticks left: added to the slack, then
+	// slept as 5 milliseconds each time round until it is cleared.
+	Reset();
+	SessionClass::Instance.GameMode = 5;
+	Game::FrameTimer.TimeLeft = 5;
+	OnSleep = []() {
+		if (Sleeps.size() == 2) {
+			Game::FrameTimer.TimeLeft = 0;
+		}
+	};
+	Game::Frame_Wait();
+	Check("Frame_Wait: the ticks slept as milliseconds", Sleeps == std::vector<unsigned>{5, 5});
+	Check("Frame_Wait: the slack", Game::FrameSlack == 105);
+	Check("Frame_Wait: a campaign does not call back", Log.empty());
+
+	// A network game waits out the frame delay: the callback each time
+	// round; with a special dialog up no input, Sleep(0) instead.
+	Reset();
+	Game::FrameDelayTimer.TimeLeft = 20;
+	Game::SpecialDialog = 1;
+	OnCallback = []() { Game::FrameDelayTimer.TimeLeft -= 10; };
+	Game::Frame_Wait();
+	Check("Frame_Wait: the delay waited out", Log == V{"callback", "callback"} && Sleeps == std::vector<unsigned>{0, 0});
+	Check("Frame_Wait: a stopped frame timer, nothing left", Game::FrameSlack == 100);
+
+	// Focused: the input while more than 10 ms are left (15 after the
+	// first callback), Sleep(0) once 0 are (the second).
+	Reset();
+	Game::FrameDelayTimer.TimeLeft = 30;
+	OnCallback = []() { Game::FrameDelayTimer.TimeLeft -= 15; };
+	Game::Frame_Wait();
+	Check("Frame_Wait: the input with time to spare", Log == V{"callback", "input", "key 0x41", "tactical", "render",
+		"callback"} && Sleeps == std::vector<unsigned>{0, 0});
+
+	// No time left at all: no callback.
+	Reset();
+	Game::Frame_Wait();
+	Check("Frame_Wait: no delay", Log.empty() && Sleeps.empty());
+}
+
+void TestInactive()
+{
+	Reset();
+	Game::IsActive = false;
+	Check("MainLoop: not active", Game::MainLoop() && Log.empty() && !Game::InMainLoop && Unsorted::CurrentFrame == 10);
+}
+
+void TestLan()
+{
+	// Unfocused: one pump after 10 ms, then no input. A force-select key
+	// held: the scroll step 21 x 2.5 cut to 52, for directions 6 and 0 (the
+	// step shared: the recorder takes one off each time).
+	Reset();
+	DSurface::IsFocused = false;
+	SessionClass::Instance.unknown_30D0 = 1;
+	Game::ScrollFlags = 0x101;
+	GameOptionsClass::Instance.KeyForceSelect1 = 0x11;
+	Platform::Keyboard_AsyncStates[0x11] = static_cast<short>(0x8000);
+	bool const done = Game::MainLoop();
+	Check("MainLoop: LAN, the steps in order", Log == V{"logic", "scroll 6 52", "scroll 0 51", "plan550", "events",
+		"plan550", "callback", "inactive", "plan270"});
+	Check("MainLoop: LAN, the game goes on", !done && !Game::InMainLoop && InLoopAtLogic);
+	Check("MainLoop: unfocused, 10 ms", Sleeps == std::vector<unsigned>{10});
+	Check("MainLoop: the frame counted", Unsorted::CurrentFrame == 11 && SessionClass::Instance.ProcessFrames == 10
+		&& SessionClass::Instance.ProcessTicks >= 5 && SessionClass::Instance.ProcessTicks <= 1005);
+	Check("MainLoop: the options' speed", Game::FrameTimer.TimeLeft == 4 && Game::FrameTimer.StartTime != -1
+		&& GameOptionsClass::Instance.GameSpeed == 4);
+	Check("MainLoop: the slack", Game::FrameSlack >= 100 && Game::FrameSlack <= 104);
+	Check("MainLoop: the flags", Game::unknown_A8ED72 && !DisplayClass::BandJustEnded);
+	Check("MainLoop: no frame delay", Game::FrameDelayTimer.StartTime == -1 && Game::FrameDelayLeft == 0);
+
+	// A force-fire key: the map's larger side x 256, the step shared by
+	// the scrolls (each may change it). Directions 2 and 4. The game is
+	// won: no frame counted, no wait, true.
+	Reset();
+	DSurface::IsFocused = false;
+	GameOptionsClass::Instance.KeyForceFire2 = 0x12;
+	Platform::Keyboard_AsyncStates[0x12] = static_cast<short>(0x8000);
+	RectangleStruct const savedRect = MapClass::Instance.MapRect;
+	MapClass::Instance.MapRect.Width = 50;
+	MapClass::Instance.MapRect.Height = 80;
+	Game::ScrollFlags = 0x1010;
+	Game::PlayerWon = true;
+	Check("MainLoop: won", Game::MainLoop() && !Game::InMainLoop);
+	Check("MainLoop: won, the steps", Log == V{"logic", "scroll 2 20480", "scroll 4 20479", "plan550", "events",
+		"plan550", "callback"});
+	Check("MainLoop: won, no frame counted", Unsorted::CurrentFrame == 10 && Game::FrameSlack == 100);
+	MapClass::Instance.MapRect = savedRect;
+	GameOptionsClass::Instance.KeyForceFire2 = 0;
+	GameOptionsClass::Instance.KeyForceSelect1 = 0;
+}
+
+void TestInternet()
+{
+	// Over protocol 2 at 20 frames a second: the frame timer 3 ticks, the
+	// frame delay 50 ms; the players' furthest frame (25) reaches a quarter
+	// and a half of MaxAhead 40, not three quarters: 10 ms twice more.
+	Reset();
+	DSurface::IsFocused = false;
+	SessionClass::Instance.GameMode = 4;
+	SessionClass::Instance.CommProtocol = 2;
+	Game::Network::RequestedFPS = 20;
+	Game::Network::MaxAhead = 40;
+	Game::Network::PlayerFrames[0] = 12;
+	Game::Network::PlayerFrames[1] = 25;
+	Game::Network::PlayerFrames[2] = 39; // past the connections' count
+	IPXManagerClass::Instance.NumConnections = 2;
+	int delay = -1;
+	OnCallback = [&delay]() {
+		if (delay == -1) {
+			delay = Game::FrameDelayTimer.TimeLeft;
+			Game::FrameDelayTimer.TimeLeft = 0;
+		}
+	};
+	Check("MainLoop: Internet", !Game::MainLoop());
+	Check("MainLoop: Internet, the frame timer", Game::FrameTimer.TimeLeft == 3);
+	Check("MainLoop: Internet, the delay with 20 ms more", delay >= 61 && delay <= 70);
+	Check("MainLoop: Internet, the delay left", Game::FrameDelayLeft >= 41 && Game::FrameDelayLeft <= 50);
+	Check("MainLoop: Internet, the steps", Log == V{"logic", "plan550", "events", "plan550", "callback", "inactive",
+		"plan270"});
+
+	// No frame rate asked: 2 ticks, 33 ms; MaxAhead 30 adds nothing.
+	Reset();
+	DSurface::IsFocused = false;
+	SessionClass::Instance.GameMode = 4;
+	SessionClass::Instance.CommProtocol = 2;
+	Game::Network::MaxAhead = 30;
+	delay = -1;
+	OnCallback = [&delay]() {
+		if (delay == -1) {
+			delay = Game::FrameDelayTimer.TimeLeft;
+			Game::FrameDelayTimer.TimeLeft = 0;
+		}
+	};
+	Game::MainLoop();
+	Check("MainLoop: no frame rate", Game::FrameTimer.TimeLeft == 2 && delay == 33
+		&& Game::FrameDelayLeft >= 24 && Game::FrameDelayLeft <= 33);
+
+	// A LAN game over protocol 2 is paced the same; MaxAhead is the
+	// Internet's only.
+	Reset();
+	DSurface::IsFocused = false;
+	SessionClass::Instance.CommProtocol = 2;
+	Game::Network::RequestedFPS = 10;
+	Game::Network::MaxAhead = 40;
+	delay = -1;
+	OnCallback = [&delay]() {
+		if (delay == -1) {
+			delay = Game::FrameDelayTimer.TimeLeft;
+			Game::FrameDelayTimer.TimeLeft = 0;
+		}
+	};
+	Game::MainLoop();
+	Check("MainLoop: LAN over protocol 2", Game::FrameTimer.TimeLeft == 6 && delay == 100);
+
+	IPXManagerClass::Instance.NumConnections = 0;
+	for (int & frames : Game::Network::PlayerFrames) {
+		frames = 0;
+	}
+	Game::Network::MaxAhead = 0;
+	Game::Network::RequestedFPS = 0;
+}
+
+void TestFocused()
+{
+	// Focused: the map's input, the key acted on, 0x4D2370 and the map
+	// drawn before the logic.
+	Reset();
+	Check("MainLoop: focused", !Game::MainLoop());
+	Check("MainLoop: focused, the steps", Log == V{"input", "key 0x41", "foot", "render", "logic", "plan550", "events",
+		"plan550", "callback", "inactive", "plan270"} && Sleeps.empty());
+
+	// A special dialog up: no input.
+	Reset();
+	Game::SpecialDialog = 2;
+	Game::MainLoop();
+	Check("MainLoop: a special dialog", Log == V{"logic", "plan550", "events", "plan550", "callback", "inactive",
+		"plan270"});
+}
+
+void TestCampaign()
+{
+	static ScenarioClass scenario;
+	ScenarioClass * const saved = ScenarioClass::Instance;
+	ScenarioClass::Instance = &scenario;
+	bool const wasSaved = ScenarioClass::WasGameSaved;
+	ScenarioClass::WasGameSaved = true;
+
+	// Speed 2 for a campaign, the options' speed set too; a pause whose
+	// timer ran out ends (EndPause: no pause outstanding, nothing more).
+	// The frame timer is waited out (cut short by the sleep recorder).
+	Reset();
+	SessionClass::Instance.GameMode = 0;
+	scenario.IsGamePaused = true;
+	scenario.PauseTimer = CDTimerClass{};
+	OnSleep = []() { Game::FrameTimer.TimeLeft = 0; };
+	Check("MainLoop: campaign", !Game::MainLoop());
+	Check("MainLoop: campaign, speed 2", GameOptionsClass::Instance.GameSpeed == 2 && Unsorted::CurrentFrame == 11);
+	Check("MainLoop: campaign, the frame timer slept on", Sleeps.size() <= 1);
+	Check("MainLoop: campaign, the pause over", !scenario.IsGamePaused);
+	Check("MainLoop: campaign, the steps", Log == V{"input", "key 0x41", "foot", "render", "logic", "plan550",
+		"events", "plan550", "callback", "inactive", "plan270"});
+
+	// SpeedControl keeps the options' speed (0: no wait); a pause with
+	// time left goes on.
+	Reset();
+	SessionClass::Instance.GameMode = 0;
+	Game::SpeedControl = true;
+	GameOptionsClass::Instance.GameSpeed = 0;
+	scenario.IsGamePaused = true;
+	scenario.PauseTimer.StartTime = static_cast<int>(SystemTimer::GetTime());
+	scenario.PauseTimer.TimeLeft = 600;
+	Game::MainLoop();
+	Check("MainLoop: SpeedControl", GameOptionsClass::Instance.GameSpeed == 0 && Game::FrameTimer.TimeLeft == 0
+		&& Sleeps.empty());
+	Check("MainLoop: the pause goes on", scenario.IsGamePaused);
+
+	// A skirmish: the options' speed.
+	Reset();
+	SessionClass::Instance.GameMode = 5;
+	scenario.IsGamePaused = false;
+	GameOptionsClass::Instance.GameSpeed = 0;
+	Game::MainLoop();
+	Check("MainLoop: skirmish", GameOptionsClass::Instance.GameSpeed == 0 && Game::FrameTimer.TimeLeft == 0);
+
+	ScenarioClass::WasGameSaved = wasSaved;
+	ScenarioClass::Instance = saved;
+}
+
+void TestSmall()
+{
+	TargetClass target(static_cast<AbstractClass *>(nullptr));
+	TargetClass copy(static_cast<AbstractClass *>(nullptr));
+	Game::Unpack_Target(&target, &copy, 0x1A123456u);
+	Check("Unpack_Target", target.m_ID == 0x123456 && target.m_RTTI == 0x1A && copy.m_ID == 0x123456
+		&& copy.m_RTTI == 0x1A);
+	Game::Unpack_Target(&target, &copy, 0xFFFFFFFFu);
+	Check("Unpack_Target: -1", target.m_ID == 0xFFFFFF && target.m_RTTI == 0xFF && copy.m_ID == 0xFFFFFF);
+
+	// The clock asks Windows for a timer resolution and gives it back:
+	// nothing on the host.
+	{
+		Game::MillisecondClock clock;
+	}
+	Check("MillisecondClock", true);
+}
+
+} // namespace
+
+int main()
+{
+	Platform::SleepHandler = Record_Sleep;
+	WWMouseClass::Instance = &mouse;
+	TacticalClass::Instance = &view;
+	DSurface::Composite = &CompositeSurface;
+	ChronoScreenEffect::Status = 1; // the map drawn without the tactical passes
+	Platform::ClientRectHandler = [](void *, LTRBStruct *) { return 0; };
+
+	Pending::Handler callback{0x48D080, []() {
+		Log.push_back("callback");
+		if (OnCallback) {
+			OnCallback();
+		}
+	}};
+	Pending::Handler input{0x4F4320, [](MapClass * self, unsigned * key, int * x, int * y) {
+		Check("input: the map", self == &MapClass::Instance && *key == 0 && *x == 0 && *y == 0);
+		Log.push_back("input");
+		*key = InputKey;
+	}};
+	Pending::Handler keyboard{0x55DEE0, [](unsigned * key) { Log.push_back("key " + Hex(*key)); }};
+	Pending::Handler foot{0x4D2370, []() { Log.push_back("foot"); }};
+	Pending::Handler logic{0x55AFB0, [](LogicClass * self) {
+		Check("logic: the object", self == &LogicClass::Instance);
+		InLoopAtLogic = Game::InMainLoop;
+		Log.push_back("logic");
+	}};
+	Pending::Handler scroll{0x4A9840, [](DisplayClass * self, int direction, int * distance, bool really) -> bool {
+		Check("scroll: the display, really", self == &DisplayClass::Instance && really);
+		Log.push_back("scroll " + std::to_string(direction) + " " + std::to_string(*distance));
+		--*distance;
+		return true;
+	}};
+	Pending::Handler plan550{0x637550, []() { Log.push_back("plan550"); }};
+	Pending::Handler plan270{0x637270, []() { Log.push_back("plan270"); }};
+	Pending::Handler events{0x647260, []() { Log.push_back("events"); }};
+
+	TestFrameWait();
+	TestInactive();
+	TestLan();
+	TestInternet();
+	TestFocused();
+	TestCampaign();
+	TestSmall();
+
+	Reset();
+	Game::IsActive = false;
+	SessionClass::Instance.GameMode = 0;
+	SessionClass::Instance.CommProtocol = 0;
+	GameOptionsClass::Instance.GameSpeed = 0;
+	Unsorted::CurrentFrame = 0;
+	Platform::ClientRectHandler = nullptr;
+	ChronoScreenEffect::Status = 0;
+	DSurface::Composite = nullptr;
+	DSurface::Temp = nullptr;
+	TacticalClass::Instance = nullptr;
+	WWMouseClass::Instance = nullptr;
+	Platform::SleepHandler = nullptr;
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

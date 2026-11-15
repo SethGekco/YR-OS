@@ -1069,3 +1069,16 @@ void TechnoTypeClass::ConstructNoInit()
 		Array.AddItem(this);
 	}
 }
+
+#include "convert/colorscheme.h"
+
+// gamemd 0x717840 TechnoTypeClass::GeneratePalettes() (?)
+void TechnoTypeClass::GeneratePalettes()
+{
+	for (int i = 0; i < Array.Count; ++i) { // 0xA8EB10, re-read each time
+		TechnoTypeClass * const type = Array.Items[i]; // 0xA8EB04
+		if (type->PaletteFile[0] != '\0') { // +0xDD0
+			type->Palette = ColorScheme::GeneratePalette(type->PaletteFile); // 0x6263D0; +0xDF0
+		}
+	}
+}

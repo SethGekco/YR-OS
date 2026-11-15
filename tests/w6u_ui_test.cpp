@@ -137,7 +137,9 @@ bool SameText(WideChar const * a, WideChar const * b)
 	return a[i] == b[i];
 }
 
-class Canvas : public Surface
+// The preview's picture (PreviewClass::ImageSurface is a DSurface): one
+// without a DirectDraw surface, counting its deletion.
+class Canvas : public DSurface
 {
 public:
 	~Canvas() override { ++Deleted; }

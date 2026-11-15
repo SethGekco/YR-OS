@@ -149,6 +149,18 @@ public:
 	// write ends the writing. Named by behavior.
 	static long SaveTracked(IStream * stream);
 
+	// (?) The tracked sounds back from a saved game (Game::Load_All calls
+	// it; a __fastcall static, the stream in ECX): every tracked sound
+	// stopped and returned (StopAllTracked's loop, inline) and the sound
+	// effects halted (Audio::StopEffects); then the count and the 16-byte
+	// records SaveTracked wrote. A record is played again only when its
+	// index names a sound of `Array` with a description that loops forever:
+	// tracked anew at its coordinates (flags 0, not paused) and played
+	// there (PlayAt, the answer dropped). A failed read ends the reading
+	// with its HRESULT; otherwise the answer is the last read's. Named by
+	// behavior.
+	static long LoadTracked(IStream * stream);
+
 	// The tracked sounds (the ring head at 0xB1D320; the sound system's
 	// start makes it a head), the pool their blocks come out of (0xB1D3A4,
 	// made by the unconverted reader of sound(md).ini 0x7510D0), how many

@@ -7,6 +7,8 @@
 // The display mode switch (wave 15a): Game::ChangeVideoMode and the small
 // callees converted with it (Wait_Blit, WWMouseClass::Calc_Confining_Rect,
 // the dialog stack's top and the dialog below, OwnerDraw::FreeCacheSurface).
+// DSurface::Create_Primary (0x4BA770) is real since wave 17a: the stage's
+// DirectDraw object hands out the primary.
 // Its unconverted callees are seams recorded by tests/w15a_videostage.h,
 // which also stands in for the window calls; the converted ones (the
 // shifts, TacticalClass::ViewBounds, ConvertClass::RepackAll, the frame's
@@ -267,16 +269,6 @@ void Set565()
 	Drawing::BlueShiftRight = 3;
 }
 
-void Set555()
-{
-	Drawing::RedShiftLeft = 10;
-	Drawing::RedShiftRight = 3;
-	Drawing::GreenShiftLeft = 5;
-	Drawing::GreenShiftRight = 3;
-	Drawing::BlueShiftLeft = 0;
-	Drawing::BlueShiftRight = 3;
-}
-
 // The five surfaces the switch deletes, and the primary, as counted ones.
 void CountedSurfaces(bool primary)
 {
@@ -308,7 +300,11 @@ void TestFullScreen()
 	pixels[0] = 0xF800;
 	pixels[1] = 0x07E0;
 	pixels[2] = 0x001F;
-	stage.OnPrimary = [] { Set555(); };
+	// DSurface::Create_Primary (0x4BA770, real since wave 17a) takes the
+	// new shifts from the primary's masks.
+	stage.PrimaryMasks[0] = 0x7C00;
+	stage.PrimaryMasks[1] = 0x03E0;
+	stage.PrimaryMasks[2] = 0x001F;
 	DisplayClass::Instance.MouseCursorLastIndex = 7;
 	MapCursor cursor(false, 5);
 	WWMouseClass * const old = WWMouseClass::Instance;
@@ -320,9 +316,10 @@ void TestFullScreen()
 	// real since wave 15b): its shows are not in Order.
 	// Set_Video_Mode and Set_View_Dimensions (0x4A42F0 and 0x4A8960) are
 	// real since wave 15b: the mode is seen at SetDisplayMode, the view by
-	// what it sets.
+	// what it sets. The map layers' Init_IO comes last; since 0x4A8930 is
+	// real (wave 17a) it is seen by its effect (LaidOut, below).
 	Check("full screen: the order of the calls", Order == std::vector<std::string>{"hide", "mouse deleted",
-		"SetDisplayMode", "SetWindowPos", "Create_Primary", "Allocate_Surfaces", "tab layout"});
+		"SetDisplayMode", "SetWindowPos", "Create_Primary", "Allocate_Surfaces"});
 	WWMouseClass * const made = WWMouseClass::Instance;
 	Check("full screen: the old mouse deleted, a new one made", CountingMouse::Deleted == 1 && made != nullptr
 		&& made != old && dynamic_cast<CountingMouse *>(made) == nullptr);
@@ -336,7 +333,11 @@ void TestFullScreen()
 	Check("full screen: the window sized, not moved", stage.PosWindow == &WindowStandIn && stage.PosAfter == nullptr
 		&& Is(stage.Pos, 0, 0, 1024, 768) && stage.PosFlags == 2);
 	Check("full screen: the primary made again, no back buffer", stage.PrimariesMade == 1
-		&& stage.PrimaryBackBuffer == nullptr && DSurface::Primary != nullptr);
+		&& !stage.PrimaryChain && DSurface::Primary != nullptr);
+	Check("full screen: the primary is the DirectDraw one, its format 5-5-5", DSurface::Primary != nullptr
+		&& DSurface::Primary->Width == 8 && DSurface::Primary->Height == 8
+		&& static_cast<DSurface *>(DSurface::Primary)->VideoSurfacePtr == stage.Surfaces.Primaries.back().get()
+		&& Drawing::RedShiftLeft == 10 && Drawing::GreenShiftRight == 3 && Drawing::ColorMode == 0);
 	// The battlefield: 1024 - 168 wide beside the sidebar (left 168), 768 -
 	// 32 high.
 	// Allocate_Surfaces (0x533FD0, converted in wave 15b) with the window
@@ -367,7 +368,7 @@ void TestFullScreen()
 	Check("full screen: the view set on the map", Is(DSurface::ViewBounds, 168, 0, 856, 736)
 		&& Is(DisplayClass::ViewBoundsCopy, 168, 0, 856, 736) && stage.Tips.Find(500, &tip)
 		&& Is(tip.Bounds, 168, 0, 856, 736));
-	Check("full screen: the tab layer laid out", stage.TabLayouts == 1 && stage.LayoutSelf == &DisplayClass::Instance);
+	Check("full screen: the tab layer laid out", stage.LaidOut());
 	// SidebarClass::InitGUI ran on the new sidebar surface: the background
 	// gadget is its width.
 	Check("full screen: the sidebar laid out on the new surface", SBGadgetClass::Instance.Width == 168);
@@ -439,8 +440,11 @@ void TestWindowed()
 	Check("windowed: true", answer);
 	Check("windowed: the order of the calls", Order == std::vector<std::string>{"hide", "GetWindowLong ex",
 		"GetMenu", "GetWindowLong style", "AdjustWindowRectEx", "MoveWindow", "Allocate_Surfaces",
-		"tab layout", "UpdateControlPosition", "UpdateControlPosition",
+		"UpdateControlPosition", "UpdateControlPosition",
 		"UpdateControlPosition", "show"});
+	// The map layers' Init_IO (between Allocate_Surfaces and the dialogs)
+	// is seen by its effect since 0x4A8930 is real (wave 17a).
+	Check("windowed: the tab layer laid out", stage.LaidOut());
 	Check("windowed: the bounds and the render size", Is(DSurface::WindowBounds, 0, 0, 1024, 600)
 		&& Drawing::RenderWidth == 1024 && Drawing::RenderHeight == 600);
 	Check("windowed: the mouse and the primary kept", CountingMouse::Deleted == 0 && WWMouseClass::Instance == mouse

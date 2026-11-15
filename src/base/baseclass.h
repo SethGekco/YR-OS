@@ -5,8 +5,10 @@
 #include "runtime/vectorclass.h"
 
 class BuildingClass;
+class CCINIClass;
 class CRCEngine;
 class HouseClass;
+struct IStream;
 
 // One planned building of an AI base (YRpp HouseClass.h, class
 // BaseNodeClass), 16 bytes.
@@ -30,15 +32,53 @@ inline bool operator==(BaseNodeClass const & left, BaseNodeClass const & right)
 
 // The AI's base plan: the nodes to build and where (YRpp HouseClass.h,
 // class BaseClass), 0x78 bytes at HouseClass +0x5700. The vtable (0x7E3880)
-// has three slots: Load (0x42EE30) and Save (0x42F070), neither converted
-// nor declared (MERGE), and ComputeCRC. The fields carry YRpp's names; the
-// constructor (0x42E6F0) is not converted.
+// has three slots: Load, Save and ComputeCRC (the first two __stdcall in
+// the executable, `this` on the stack). The fields carry YRpp's names.
 class BaseClass
 {
 public:
+	// An empty plan (HouseClass's constructor builds its base with it): the
+	// three lists empty (capacity 0, growing by 10), PercentBuilt, Center,
+	// the base area, the undeclared words +0x64 .. +0x70 and Owner zero.
+	BaseClass();
+
+	// Slot 0 (+0x00): the object's 0x78 bytes read back over it, the three
+	// lists made empty again (the loading constructor's work on them, what
+	// they held forgotten, nothing freed), then the nodes (a count, 16 bytes
+	// each), the cells of Cells_24 and of Cells_38 (a count, 4 bytes each)
+	// appended, and Owner handed to the swizzle manager. Quirk kept: the
+	// answer is 0 whatever failed; a failed read only stops the reading.
+	virtual long Load(IStream * stream);
+	// Slot 1 (+0x04): the object's 0x78 bytes (see Pack_Image), then the
+	// nodes and the two cell lists as Load reads them. Quirk kept: a failed
+	// write answers 0 (S_OK); success answers the last write's HRESULT.
+	virtual long Save(IStream * stream);
 	// Slot 2 (+0x08): the node count, then each node's type index and
 	// cell (X, Y); Placed and Attempts are left out.
 	virtual void ComputeCRC(CRCEngine & crc) const;
+
+	// The loading constructor (HouseClass's loading constructor builds its
+	// base with it): the three lists empty, as the constructors of
+	// VectorClass (0x42FC40) and DynamicVectorClass (0x42F670) leave them;
+	// what they held is forgotten, nothing freed. The other fields are left
+	// alone.
+	void ConstructNoInit();
+
+	// The scenario's part of a house's section (HouseClass::Read_INI hands
+	// it on): PercentBuilt (the old value the default), NodeCount and the
+	// nodes "000", "001", ... as "<type>,<x>,<y>", appended to BaseNodes. A
+	// type starting with '-' is a number, any other a building type's ID
+	// (-1 when there is none). The INI's current section is reset first.
+	void Read_INI(CCINIClass & ini, char const * section);
+
+	// Not game functions: the object's 0x78 bytes in the executable's
+	// layout (Load and Save move them raw). The vtable word and the bytes
+	// the class does not declare (+0x64 .. +0x73) are zero, the lists'
+	// headers are their fields (Items as an id), Owner is an id.
+	void Pack_Image(unsigned char * image) const;
+	// The declared fields back from such an image (the lists' headers are
+	// not: Load rebuilds the lists).
+	void Unpack_Image(unsigned char const * image);
 
 	// Counts one more failed attempt to place `node`; the new count, 0 for
 	// a null node.

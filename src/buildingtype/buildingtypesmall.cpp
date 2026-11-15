@@ -288,3 +288,40 @@ int BuildingTypeClass::FlushForPlacement(CellStruct const * cell, HouseClass * o
 	}
 	return found ? 1 : 0;
 }
+
+#include "graphics/surface.h"
+#include "ini/cciniclass.h"
+#include "isotiletype/isometrictiletypeclass.h"
+
+// gamemd 0x465450 BuildingTypeClass::Init_Cloak_And_ToTile() (?)
+void BuildingTypeClass::Init_Cloak_And_ToTile()
+{
+	if (Array.Count > 0) { // 0xA83C78
+		// The largest radius, the byte read signed, from 0.
+		int largest = 0;
+		for (int i = 0; i < Array.Count; ++i) {
+			int const radius = static_cast<signed char>(Array.Items[i]->CloakRadiusInCells); // +0x1707
+			if (largest <= radius) {
+				largest = radius;
+			}
+		}
+		if (largest != 0) {
+			// The old mask deleted (slot 0 with 1); operator new(0x20) and
+			// BSurface's inline constructor (vtables 0x7E2104, then
+			// 0x7E2070): one byte a pixel, a buffer of its own.
+			delete BuildingClass::CloakMask; // 0x89DDC0
+			int const size = largest + 16;
+			BuildingClass::CloakMask = GameNew<BSurface>(size, size, 1, nullptr);
+		}
+	}
+	for (int i = 0; i < Array.Count; ++i) { // read anew each time
+		BuildingTypeClass * const type = Array.Items[i]; // 0xA83C6C
+		char tile[0x3C];
+		tile[0] = '\0';
+		CCINIClass::INI_Rules->ReadString(type->ID, "ToTile", nullptr, tile, sizeof tile); // 0x887048; 0x528A10
+		int const index = IsometricTileTypeClass::FindIndex(tile); // 0x544CE0
+		if (index >= 0 && index < IsometricTileTypeClass::Array.Count) { // 0xA8ED38
+			type->ToTile = IsometricTileTypeClass::Array.Items[index]; // 0xA8ED2C; +0xE58
+		}
+	}
+}

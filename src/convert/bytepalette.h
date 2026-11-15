@@ -47,5 +47,10 @@ extern BytePalette ISOx_PAL;     // 0xABBED0
 // 0x52BA60): eight colours for each of the twelve planning paths.
 // Named after the file; YRpp has no name for it.
 extern BytePalette WAYPOINT_PAL; // 0x885180
+// (?) A copy of TEMPERAT_PAL as the theater loading code (Theater::Init,
+// and the loader at 0x52BA60) last filled it, before anything fades it.
+// Nothing in the executable reads it by its address. Named by behavior;
+// YRpp has no name for it. Its static initializer (0x40D940) zeroes it.
+extern BytePalette TEMPERAT_PAL_Copy; // 0x885A80
 
 } // namespace FileSystem

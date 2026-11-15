@@ -348,6 +348,200 @@ void ParasiteClass::TryInfect(FootClass * target)
 	Owner->EnterIdleMode(false, true); // slot 289
 }
 
+#include "animtype/animtypeclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "scenario/scenarioclass.h"
+#include "types/warheadtypeclass.h"
+
+namespace {
+
+// Not a game function: the grapple's reset as UpdateSquid inlines it twice
+// (frame, delay and state zeroed, the animation's UnInit, slot 62, and the
+// parasite out of the animation notification list when GotInvalid says it
+// is in: DynamicVectorClass::RemoveItem by value, inlined).
+void DropGrapple(ParasiteClass & parasite)
+{
+	parasite.GrappleAnimFrame = 0; // +0x4C
+	parasite.GrappleAnimDelay = 0; // +0x50
+	parasite.GrappleState = 0;     // +0x48
+	if (parasite.GrappleAnim != nullptr) { // +0x44
+		parasite.GrappleAnim->UnInit(); // slot 62
+		parasite.GrappleAnim = nullptr;
+	}
+	if (parasite.GrappleAnimGotInvalid) { // +0x54
+		DynamicVectorClass<AbstractClass *> & watchers = PointerExpiredNotification::NotifyInvalidAnim.Array; // 0xB0F5B8
+		int const index = watchers.FindItemIndex(&parasite); // slot 4
+		if (index != -1 && index < watchers.Count) {
+			watchers.RemoveItem(index);
+		}
+		parasite.GrappleAnimGotInvalid = false;
+	}
+}
+
+} // namespace
+
+// gamemd 0x6297F0 ParasiteClass::UpdateSquid()
+// Neither Owner nor Victim is checked for null before they are read, nor
+// the owner's first weapon type. The paralysis timers' clock slots (+0x04)
+// get an uninitialized stack word in the original, which carries no data;
+// they are left alone here.
+void ParasiteClass::UpdateSquid()
+{
+	WeaponTypeClass const * const weapon = Owner->GetWeapon(0)->WeaponType; // slot 254
+	WarheadTypeClass * const warhead = weapon->Warhead; // +0xAC
+	CoordStruct const where = Victim->Location; // +0x9C
+
+	// Off the water (a victim on a cell whose tile is not water) the squid
+	// lets go; the owner is held no longer.
+	CellClass * const cell = Victim->GetCell(); // slot 111
+	if (cell != nullptr && !cell->Tile_Is_Water()) { // 0x485060
+		ExitUnit(); // 0x62A4A0
+		if (Owner != nullptr) {
+			Owner->ParalysisTimer.StartTime = Unsorted::CurrentFrame; // +0x6A0; 0xA8ED84
+			Owner->ParalysisTimer.TimeLeft = 0;
+		}
+		return;
+	}
+	Victim->ParalysisTimer.StartTime = Unsorted::CurrentFrame; // +0x6A0
+	Victim->ParalysisTimer.TimeLeft = warhead->Paralyzes; // +0x170
+
+	// The next round of the struggle: the shake one way or the other
+	// (state 2 or 3) from its first picture, and wakes around the victim
+	// where it stood when the frame began.
+	auto const struggle = [this, &where]() {
+		int const pick = ScenarioClass::Instance->Random.RandomRanged(0, 1); // 0xA8B230 +0x218; 0x65C7E0
+		GrappleAnimDelay = 0;
+		GrappleState = pick != 0 ? 2 : 3;
+		GrappleAnimFrame = 0;
+		UpdateGrapple(); // 0x629720
+		Victim->CreateWakes(where); // 0x629E90
+	};
+
+	double sign = 1.0; // the double at +0x10 of the frame
+	switch (GrappleState) { // +0x48; the jump table at 0x629E74 (0..4, unsigned)
+	case 0: {
+		// The grab: the SQDG animation on the victim, watched for its end.
+		Victim->AngleRotatedSideways = 0.0f; // +0x328
+		int const index = AnimTypeClass::FindIndex("SQDG"); // 0x83665C; 0x427CB0
+		AnimTypeClass * const type = index != -1 ? AnimTypeClass::ArrayItems[index] : nullptr; // 0x8B4154
+		if (type != nullptr) {
+			// operator new(0x1C8); GrappleAnimGotInvalid is not set here.
+			GrappleAnim = new AnimClass(type, where, 0, 1, 0x600, 0, false); // 0x421EA0
+			PointerExpiredNotification::NotifyInvalidAnim.Array.AddItem(this); // 0xB0F5B8, inlined
+		}
+		GrappleState = 1;
+		GrappleAnimDelay = 0;
+		GrappleAnimFrame = 0;
+		UpdateGrapple();
+		break;
+	}
+	case 1:
+		if (UpdateGrapple()) {
+			struggle();
+		}
+		break;
+	case 2:
+		sign = -1.0;
+		[[fallthrough]];
+	case 3: {
+		if (UpdateGrapple()) {
+			GrappleState = 4;
+			GrappleAnimDelay = 0;
+			GrappleAnimFrame = 0;
+			UpdateGrapple();
+		}
+		// The victim rolls sideways: sin(frame * sign * pi / 10) times a
+		// quarter turn (the float at 0x7EF8F8), stored as a float.
+		double const turn = FPU::Chop_Multiply(FPU::Chop_Multiply(static_cast<double>(GrappleAnimFrame), sign),
+			0.3141592653589793); // 0x7E8AF0
+		Victim->AngleRotatedSideways =
+			FPU::Chop_To_Float(FPU::Chop_Multiply(Math::sin(turn), static_cast<double>(0.7853982f))); // 0x4CACB0
+		break;
+	}
+	case 4: {
+		// The bite: three splashes in a row across the victim's facing,
+		// then the damage.
+		Victim->AngleRotatedSideways = 0.0f;
+		int const splashes = RulesClass::Instance->SplashList.Count; // 0x8871E0; +0xBD0
+		DirStruct const facing = Victim->PrimaryFacing.Current(); // +0x388; 0x4C93D0
+		// The facing less a quarter turn, times the double at 0x7E2810
+		// (-2 pi / 65534), negated.
+		double const angle =
+			-FPU::Chop_Multiply(static_cast<double>(static_cast<short>(facing.Raw) - 0x3FFF), -9.587672516830327e-05);
+		double const cosine = Math::cos(angle); // 0x4CAD00
+		double const sine = Math::sin(angle);   // 0x4CACB0
+		for (int i = 0; i < 3; ++i) {
+			double const along = FPU::Chop_Subtract(FPU::Chop_Multiply(static_cast<double>(i), 128.0), 128.0); // 0x7E2808
+			double const across = ScenarioClass::Instance->Random.RandomRanged(0, 1) != 0 ? -64.0 : 64.0; // 0x7EF8F0
+			int const dx = FPU::Ftol(FPU::Chop_Subtract(FPU::Chop_Multiply(along, cosine), FPU::Chop_Multiply(across, sine))); // 0x7C5F00
+			int const dy = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(along, sine), FPU::Chop_Multiply(across, cosine)));
+			CoordStruct const at{where.X + dx, where.Y + dy, where.Z};
+			int const pick = ScenarioClass::Instance->Random.RandomRanged(0, splashes - 1);
+			// Deliberate guard: with an empty SplashList the executable
+			// reads outside the list (a fault); no splash then. The pick
+			// is drawn all the same.
+			if (pick >= 0 && pick < splashes) {
+				// operator new(0x1C8); the animation lists itself.
+				new AnimClass(RulesClass::Instance->SplashList.Items[pick], at, 2, 1, 0x600, -10, false); // +0xBC4
+			}
+		}
+
+		// A Culling warhead finishes a victim in the red, or in the yellow
+		// for an elite owner: the owner gains the kill (a Trainable type),
+		// lets go, and the victim sinks.
+		if (warhead->Culling // +0x174
+			&& (Victim->GetHealthStatus() == HealthState::Red // 0x5F5DD0, asked again for the second test
+				|| (Victim->GetHealthStatus() == HealthState::Yellow && Owner->Veterancy.IsElite()))) { // +0x150; 0x750010
+			if (Owner->GetTechnoType()->Trainable) { // slot 33; +0xC8E
+				TechnoTypeClass const * const victimType = Victim->GetTechnoType();
+				TechnoTypeClass const * const ownerType = Owner->GetTechnoType();
+				int const victimCost = victimType->GetActualCost(Victim->Owner); // TechnoTypeClass slot 33; +0x21C
+				int const ownerCost = ownerType->GetActualCost(Owner->Owner);
+				Owner->Veterancy.Add(ownerCost, victimCost); // 0x74FF50
+			}
+			FootClass * const victim = Victim;
+			ExitUnit();
+			victim->IsSinking = true; // +0x3CD
+			victim->Destroyed(Owner); // slot 238
+			victim->Stun(); // slot 232
+			DropGrapple(*this);
+			Owner->ParalysisTimer.StartTime = Unsorted::CurrentFrame;
+			Owner->ParalysisTimer.TimeLeft = 0;
+			return;
+		}
+
+		int damage = weapon->Damage; // +0xA4
+		Victim->ReceiveDamage(&damage, 0, warhead, Owner, false, true, nullptr); // slot 91
+		if (Victim == nullptr) {
+			// The victim died (and let go of the owner on the way).
+			DropGrapple(*this);
+		} else {
+			struggle();
+		}
+		break;
+	}
+	default:
+		ExitUnit();
+		break;
+	}
+
+	// The grapple animation follows the victim, in the owner's colours and
+	// the light of the victim's cell.
+	AnimClass * const anim = GrappleAnim;
+	if (anim != nullptr && Owner != nullptr && Victim != nullptr) {
+		CellClass const * const under = Victim->GetCell(); // slot 111
+		if (Victim != anim->OwnerObject) { // +0xCC
+			anim->SetOwnerObject(Victim); // 0x424B50
+			anim->LightConvert = Owner->GetRemapColour(); // slot 121; +0xD4
+			if (under != nullptr) {
+				anim->TintColor = static_cast<short>(under->Intensity_Normal); // +0x10A, sign-extended; +0xFC
+			}
+		}
+	}
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for ParasiteClass *: each is a

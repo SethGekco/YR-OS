@@ -220,6 +220,15 @@ public:
 	// enters them; the destructor that takes them out is not converted.
 	static DynamicVectorClass<AnimClass *> & Array; // 0xA8E9A8
 
+	// (?) Gives every animation of an animated-tiberium type
+	// (IsAnimatedTiberium) the palette of the ore under it again (a
+	// static): the cell at its Location (MapClass::GetTargetCell), that
+	// cell's tiberium (GetContainedTiberiumIndex), the colour scheme of
+	// the tiberium's Color, its LightConvert. Nothing for a cell without
+	// tiberium or a null tiberium entry. Named by behavior; a loaded game
+	// calls it.
+	static void Reset_Tiberium_LightConvert();
+
 	// (?) Stores the bullet the animation belongs to (AttachedBullet) and
 	// the house it is drawn for (Owner). Named by behavior.
 	void SetAttachedBullet(BulletClass * bullet);

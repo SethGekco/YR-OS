@@ -42,35 +42,45 @@ namespace Seam {
 // on false.
 bool Game_Prepare_Side_Mixfiles(int side);
 
-// 0x5349C0 Theater::Init(TheaterType), a __fastcall static (`theater` in
-// ECX): the theater's mixfiles, palettes and tiles made ready. Game::
-// Load_All calls it with the loaded scenario's Theater after the
-// carry-over record.
-void Theater_Init(int theater);
-
-// 0x4C6320 (?), EvadeClass's Load (thiscall, the stream the one
-// argument): the record's 0x44 bytes read back; the read's HRESULT.
-// Game::Load_All calls it on EvadeClass::Instance and drops the answer.
-long EvadeClass_Load(EvadeClass * self, IStream * stream);
-
 // 0x5BDF70 MouseClass::Load(IStream *) (the map object's layers, thiscall
 // on 0x87F7E8; MouseClass::Save 0x5BE6D0 is its partner): the map read
 // back. Game::Load_All calls it on the display after the animation types
 // and drops the answer.
 long MouseClass_Load(DisplayClass * self, IStream * stream);
 
-// 0x751710 (?), VocClass's tracked sounds read back (a __fastcall static,
-// the stream in ECX; VocClass::SaveTracked 0x751620 is its partner): an
-// HRESULT. Game::Load_All calls it after the skirmish options; a failure
-// fails the load.
-long VocClass_LoadTracked(IStream * stream);
+// The scenario's clear (wave 17a), ScenarioClass::Clear_Scenario
+// (0x6851F0):
+//
+// 0x534450 (?), a __fastcall free function without arguments: every game
+// object and every type deleted, list by list (each list's front entry
+// deleted until the list is empty, 0x725C70 between lists), the tactical
+// view deleted and the map's cells destructed, with the counter at
+// 0xA8E7AC raised meanwhile. Clear_Scenario calls it after taking the
+// isometric tile types out of AbstractTypeClass::Array (they survive it)
+// and puts them back after.
+void Game_Clear_All_Objects();
 
-// 0x4A8930 DisplayClass::Init_IO (slot 8 of the map object's vtable,
-// DisplayClass's entry): MapClass's (0x4F42E0), then outside Armageddon
-// mode the display's own buttons and the tactical gadget's list
-// (0x5565F0, slot 12 with 0x8A06F8). RadarClass::Init_IO (0x653010) calls
-// it first.
-void DisplayClass_Init_IO(DisplayClass * self);
+// 0x52CB90 (?), a __fastcall free function without arguments, named after
+// Clear_Scenario's log line "Init_Campaigns()": the campaign list read
+// again (BATTLEMD.INI through CCINIClass::ReadCCFile, 0x4741F0, then
+// CampaignClass::CreateFromINIList).
+void Game_Init_Campaigns();
+
+// 0x6370B0 (?), the planning mode's state cleared (every planning token
+// deleted, the per-house counts and the token lists emptied); a
+// __thiscall whose `this` is not used (Clear_Scenario leaves ECX as the
+// previous call left it). Named by behavior.
+void PlanningTokenClass_Clear_All();
+
+// 0x5BDF50 MouseClass::Init_Clear() (?), on the map object (0x87F7E8),
+// named after Clear_Scenario's log line "Map.Init_Clear()": the sidebar's
+// Init_Clear (0x6A5030, down through the radar's and the map's) and then
+// the mouse's +0x555C (byte) and +0x5564 cleared.
+void MouseClass_Init_Clear(DisplayClass * self);
+
+// (0x4C6320 EvadeClass::Load, 0x751710 VocClass::LoadTracked and
+// 0x4A8930 DisplayClass::Init_IO were seams here; converted in wave 17a:
+// Game::Load_All and RadarClass::Init_IO call them.)
 
 // (0x4BA5A0 DSurface::DSurface(int, int, bool, bool) was a seam here;
 // converted in wave 13a, its caller ChronoScreenEffect::Start, 0x53B460,

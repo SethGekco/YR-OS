@@ -31,6 +31,16 @@ public:
 	// Asks a running storm to stop (nothing when none runs).
 	static void RequestStop();
 
+	// (?) The weather superweapons' state cleared for a new scenario: both
+	// cells (the storm's and the psychic dominator's) the zero cell, no
+	// storm, no owners, no deferment, the nuke flash and the dominator
+	// idle with their times at -1, the three animation lists emptied (their
+	// storage freed), the scenario's AmbientTarget back to its
+	// AmbientOriginal, the chronosphere's snapshot deleted and its effect
+	// stopped, then RecalcLighting(-1, -1, -1, false). TimeToEnd is not
+	// touched. Named by behavior; ScenarioClass::Clear_Scenario calls it.
+	static void Clear();
+
 	// A storm is running or one is pending.
 	static bool HasDeferment();
 

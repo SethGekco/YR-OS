@@ -32,11 +32,19 @@ public:
 	// the answer.
 	long Save(IStream * stream) const;
 
+	// (?) The record back from a saved game: its 0x44 bytes in one read
+	// (what the stream gives lands on the record; bytes it does not give
+	// stay), whose HRESULT is the answer. Named by behavior; Game::Load_All
+	// calls it on Instance and drops the answer.
+	long Load(IStream * stream);
+
 	// Not a game function: the record as the executable writes it (its
 	// memory, 0x44 bytes): each field at its offset, the two padding pairs
 	// (+0x32, +0x42) zero.
 	static int const ImageSize = 0x44;
 	void Pack_Image(unsigned char * image) const;
+	// The fields back from such an image (the padding is dropped).
+	void Unpack_Image(unsigned char const * image);
 
 	char CarryOverGlobals[50] = {}; // +0x00
 	int CarryOverMoney = 0;         // +0x34

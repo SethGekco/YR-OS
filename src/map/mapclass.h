@@ -12,6 +12,8 @@ class BuildingTypeClass;
 class HouseClass;
 class FootClass;
 class ObjectClass;
+class Pipe;
+class Straw;
 class TagClass;
 class TechnoClass;
 class WarheadTypeClass;
@@ -407,6 +409,60 @@ public:
 	// its capacity and not null) constructed afresh in place
 	// (CellClass::CellClass on the old storage). Named by behavior.
 	void InitCells();
+
+	// The constructor (0x47BBF0) run again over a live cell, without its
+	// destructor, as InitCells and the IsoMapPack readers do. The
+	// executable's constructor keeps the upper bits of AltFlags (all but
+	// the low five), Flags (the top nine) and the two occupation words (all
+	// but the low byte); a C++ constructor clears them, so they are carried
+	// over by hand. Not a function of the executable.
+	static void Reconstruct_Cell(CellClass * cell);
+
+	// The map's tiles as the scenario's [IsoMapPack5] holds them (the
+	// caller, 0x4AD7E0, puts the bytes through Base64 into the INI): an
+	// LZOPipe packing 0x2000-byte blocks is put before `sink`, and for each
+	// cell of the vector but the first (index 0 is passed over) that is
+	// not null, lies inside the map's diamond (CoordinatesLegal, in line:
+	// X + Y above MapRect.Width, X - Y and Y - X below it, X + Y at most
+	// Width + 2 * Height), is not
+	// at 0,0 nor InvalidCell, and has a tile or a Level above 0 (signed),
+	// 11 bytes: MapCoords (4), IsoTileTypeIndex (4), SubTileIndex,
+	// Level and IsIceGrowthAllowed (1 each). Then the zero cell (4 bytes)
+	// ends the list, and the pipe is flushed (through its vtable). Answers
+	// the bytes the pipe reported: every Put, the end mark and the flush.
+	// Named by behavior.
+	int Write_IsoMapPack5(Pipe * sink) const;
+
+	// (?) [IsoMapPack] (the first format; the caller 0x4ACE70 gives a
+	// straw over the decoded section): an LCWStraw unpacking 0x2000-byte
+	// blocks reads from `source`. The 128 x 128 cells from 0,0 (X the
+	// faster, as GetCellAt finds them: InvalidCell, given the position,
+	// for those the map lacks, and written like any other) are read three
+	// times over: each tile index as 2 bytes (0xFFFF first, so the upper
+	// half is 0 and a short read keeps what is not read), adjusted
+	// (IsometricTileTypeClass::Adjust_Tile_Index); then each SubTileIndex;
+	// then each Level. InvalidCell is then constructed afresh. Always
+	// true. Named by behavior.
+	bool Read_IsoMapPack(Straw * source);
+
+	// (?) [IsoMapPack2] through an LCWStraw, [IsoMapPack4] through an
+	// LZOStraw (both unpacking 0x2000-byte blocks), [IsoMapPack3] from
+	// `source` itself (read through its vtable): until a 4-byte position
+	// reads as the zero cell (the position is cleared before each read,
+	// so a source that runs dry ends the list), the cell there (GetCellAt)
+	// gets its tile index (4 bytes over 0xFFFF, adjusted), SubTileIndex
+	// and Level; for a position the map lacks the 6 bytes are read and
+	// dropped. InvalidCell is then constructed afresh. Always true. Named
+	// by behavior.
+	bool Read_IsoMapPack2(Straw * source);
+	bool Read_IsoMapPack3(Straw * source);
+	bool Read_IsoMapPack4(Straw * source);
+
+	// (?) [IsoMapPack5], what Write_IsoMapPack5 writes: as
+	// Read_IsoMapPack4, through an LZOStraw, each entry also giving
+	// IsIceGrowthAllowed (7 bytes dropped for a position the map lacks).
+	// Named by behavior.
+	bool Read_IsoMapPack5(Straw * source);
 
 	// The cell at a map position, or InvalidCell.
 	CellClass * GetCellAt(CellStruct const & cell) const;

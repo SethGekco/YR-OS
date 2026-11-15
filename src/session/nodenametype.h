@@ -33,6 +33,11 @@ struct NodeNameType
 	int GetStartPoint() const;
 	int GetTeam() const;
 
+	// (?) The colour as the session's colour checks see it: Random only
+	// while the pair is marked random and holds the -1 placeholder (as
+	// GetTeam does), else Color. Named by behavior.
+	int GetPickedColor() const;
+
 	// Setters: Random stores a placeholder (0 for the country, -1 for the
 	// rest) and marks the pair -2; any other value is stored and marked -1.
 	void SetCountry(int country);

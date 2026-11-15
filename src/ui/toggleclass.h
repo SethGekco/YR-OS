@@ -16,6 +16,10 @@ public:
 	// constructor, so an empty one with id 0 and no flags.
 	ToggleClass() : ControlClass(0, 0, 0, 0, 0, 0u, false) {}
 
+	// Slot 0: nothing of its own; GadgetClass's destructor (called
+	// directly by the executable's deleting form).
+	~ToggleClass() override;
+
 	void TurnOn();
 	void TurnOff();
 

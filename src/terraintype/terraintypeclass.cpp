@@ -366,3 +366,35 @@ void TerrainTypeClass::Unpack_Image(unsigned char const * image)
 	IsAnimated = image[0x2B3] != 0;
 	IsVeinhole = image[0x2B4] != 0;
 }
+
+#include "file/ccfileclass.h"
+#include "theater/theater.h"
+
+// gamemd 0x71DCA0 TerrainTypeClass::Init(int) (?)
+void TerrainTypeClass::Init(int theater)
+{
+	for (int i = 0; i < Array.Count; ++i) { // 0xA8E328, read anew each time
+		TerrainTypeClass * const type = Array.Items[i]; // 0xA8E31C
+		if (!type->Theater) {                            // +0x22C
+			continue;
+		}
+		// _makepath(name, null, null, ID, extension) into 512 bytes: the
+		// ID, a dot and the theater's extension (0x7E1BC6 + theater *
+		// 0x70). An index outside the six theaters reads foreign bytes
+		// there in the original; such a theater changes nothing here.
+		if (theater < 0 || theater >= 6) {
+			continue;
+		}
+		char name[0x200] = {};
+		std::strcpy(name, type->ID);
+		std::strcat(name, ".");
+		std::strcat(name, Theater::Array[theater].Extension);
+		if (type->ImageAllocated && type->Image != nullptr) { // +0xA8, +0xA4
+			::operator delete(type->Image);                   // 0x7C8B3D
+		}
+		type->Image = nullptr;
+		type->ImageAllocated = false;
+		CCFileClass file(name);                                         // 0x4739F0
+		type->Image = static_cast<SHPStruct *>(file.ReadWholeFile()); // 0x4A3890
+	}
+}

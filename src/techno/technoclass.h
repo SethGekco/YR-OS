@@ -1500,6 +1500,12 @@ public:
 	// it; otherwise the brightness given.
 	virtual int GetFlashingIntensity(int currentIntensity) const;
 
+	// Slot 282 (+0x468), YRpp's name: nothing for a TechnoClass (a bare
+	// ret, the entry of TechnoClass, FootClass, UnitClass, InfantryClass
+	// and AircraftClass); BuildingClass's makes the refinery's smoke.
+	// gamemd 0x41C000 TechnoClass::UpdateRefinerySmokeSystems()
+	virtual void UpdateRefinerySmokeSystems() {}
+
 	// The frames the object takes to build (YRpp's name): the type's
 	// build speed (type slot 34) times the owner's country multiplier
 	// (HouseClass::GetCountryBuildTimeMultiplier), truncated, times the
@@ -2289,6 +2295,74 @@ public:
 	// both. A member function called on a null `this` in the executable,
 	// so a static here.
 	static void ClearSidebarTabObject(TechnoClass * techno);
+
+	// (?) A flickering line from `from` to `to` on DSurface::Temp, when
+	// that is a DSurface: both ends as the view shows them
+	// (TacticalClass::CoordsToClient, the answers dropped), their depths
+	// -32 less AdjustForZ of their heights. Its colour is drawn once from
+	// the game's generator (RandomRanged(0xBE, 0x10E)): that red up to 255,
+	// past it red 255 with green (11 r - 0xB00) * 10 / 14 and blue
+	// (3 r - 0x300) * 10 / 14. When `to` is higher on the screen than
+	// `from` a small red plus is drawn at `to` (DrawLine: rows y and y + 1
+	// from x - 2 to x + 1, columns x - 1 and x from y - 1 to y + 2). Then
+	// four segments to the quarter points of the line (each sum divided by
+	// 4 toward zero) through DSurface::ViewBounds (DSurface::
+	// DrawBlendedLine_AZ) at intensities 255, 192, 128 and 64, each
+	// flanked one pixel off on either side (above and below for a line
+	// wider than tall, else left and right) at 100, 75, 50 and 25. Quirk
+	// kept: each segment's far depth is the near one plus (k * the depth
+	// span) / 4 for the k-th segment, so the depths run past the far end.
+	// A thiscall member in the executable whose body does not read `this`;
+	// static here. Named by behavior; TacticalClass::Render calls it.
+	static void DrawFlickerLine(CoordStruct from, CoordStruct to);
+
+	// (?) A line from `from` to `to` on DSurface::Composite with a 3 x 3
+	// box at either end (at the point less 2), in `color` (packed with the
+	// Drawing shifts): both ends as the view shows them (TacticalClass::
+	// CoordsToClient, the answers dropped), moved down by DSurface::
+	// ViewBounds' Y (not across by its X). With `shadow` the same is drawn
+	// first one pixel lower in PALETTE_PAL's colour 0. The boxes are cut
+	// to ViewBounds (Drawing::Intersect, FillRect); each line is clipped
+	// to it (Line_In_Bounds) and drawn only when some of it is left:
+	// `dashed` draws the main line with Surface::PatternLong from
+	// (0x7FFFFFFF - the frame) % 15 (DrawDashedLine_), else plainly
+	// (DrawLine). The shadow line is always plain. A thiscall member in
+	// the executable whose body does not read `this`; static here. Named
+	// by behavior.
+	static void DrawActionLine(CoordStruct from, CoordStruct to, ColorStruct color, bool dashed, bool shadow);
+
+	// (?) The mark of a techno behind something, at `location` (`bounds`
+	// is not read): nothing for an object not drawn plainly
+	// (VisualCharacter(0, null) not 0) or already marked (BehindAnim).
+	// With [AudioVisual] Behind= (RulesClass::Behind) an animation of it is
+	// made at GetCoords (layer flags 0x600, no delay or damage) and kept
+	// in BehindAnim, owned by this techno (SetOwnerObject) and hidden
+	// (Invisible) unless the game option ShowHidden is set; nothing when
+	// the memory runs out. Without it ten lines on DSurface::Temp: the
+	// four corners of a square `size` from the point each way, every arm
+	// `size - inner` long, and a cross 4 each way, where size and inner
+	// are 12 and 8 while bit 3 of the frame is set, else 10 and 6; first
+	// in PALETTE_PAL's colour 12, then one pixel right and down in the
+	// player's colour scheme's base colour (HSV to RGB, packed with the
+	// Drawing shifts). Named by behavior.
+	void DrawBehindMark(Point2D const * location, RectangleStruct const * bounds);
+
+	// (?) What the selection hotkeys go by, named by behavior: when a team
+	// was last selected by its number and which (0x7311C0: the same
+	// number again within 800 ms centres the view on it), when the view
+	// last jumped to a radar event (0x734120: again within 1,600 ms it
+	// goes one event further back), and the frame of the last cheer
+	// (0x730F30: one at most every MaximumCheerRate frames). The times are
+	// timeGetTime milliseconds. Start values (.data): -100, -1, -100, -100.
+	static unsigned TeamSelectTime; // 0x845550
+	static int TeamSelectNumber;    // 0x845554
+	static unsigned EventJumpTime;  // 0x845558
+	static int CheerFrame;          // 0x84555C
+
+	// (?) Resets them (a static): each time 1,601 ms before now (a
+	// timeGetTime of its own), no team (-1), the cheer frame -100. Named
+	// by behavior; a loaded game and a cleared scenario call it.
+	static void Reset_Hotkey_Timers();
 
 	// (?) The two objects the sidebar's tabs follow, globals at 0xB0FE5C and
 	// 0xB0FE60; named by behavior after YRpp's ClearSidebarTabObject.

@@ -7,14 +7,23 @@ class IsometricTileTypeClass;
 // A placed tile object (YRpp IsometricTileClass.h): an ObjectClass of 0xB0
 // bytes with its type behind ObjectClass's fields. The vtable (0x7EC258)
 // is ObjectClass's but for the slots declared here and the destructor
-// (0x543B10, not converted). The class array (0x87F750) and the
-// constructor (0x543780) are not converted; only the slots below are
-// (wave 16b, lower range).
+// (0x543B10, not converted). The slots below were converted in wave 16b
+// (lower range), the constructor and the class array in wave 17a.
 class IsometricTileClass : public ObjectClass
 {
 public:
 	IsometricTileClass() = default;
 	explicit IsometricTileClass(NoInit tag) : ObjectClass(tag) {}
+
+	// A tile of the type `typeIndex` (IsometricTileTypeClass::Array, not
+	// checked). Unless `mapCoords` is the zero cell (the word pair at
+	// 0xAA06D0) it is put at the cell's centre on the ground (InLimbo
+	// cleared, SetLocation, Mark(Down)) before it is appended to Array
+	// (when the vector takes it).
+	IsometricTileClass(int typeIndex, CellStruct const & mapCoords);
+
+	// Every tile made (YRpp's name).
+	static DynamicVectorClass<IsometricTileClass *> Array; // 0x87F750
 
 	// Slot 11 (+0x2C).
 	// gamemd 0x543AA0 IsometricTileClass::WhatAmI() const

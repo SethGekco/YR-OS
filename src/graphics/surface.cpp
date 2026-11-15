@@ -3,8 +3,12 @@
 #include "drawing/clip.h"
 #include "drawing/drawing.h"
 #include "drawing/shapedraw.h"
+#include "drawing/videomodeset.h"
 #include "graphics/blitters.h"
 #include "game/initialvalues.h"
+#include "movie/movie.h"
+#include "platform/ddrawpalette.h"
+#include "platform/windowops.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -709,6 +713,154 @@ DSurface::~DSurface()
 	VideoSurfacePtr = nullptr;
 }
 
+namespace {
+
+// One component's shifts from its mask in the primary's pixel format:
+// `left` counts the mask's trailing zero bits (shifting it down, an
+// arithmetic shift, at most 16 times); `right` how often the mask so
+// moved goes up by one before bit 7 is set (only its low byte tested; at
+// most 8).
+void MaskShifts(unsigned mask, int & left, int & right)
+{
+	int value = static_cast<int>(mask);
+	left = 0;
+	while (left < 16 && (value & 1) == 0) {
+		value >>= 1; // sar
+		++left;
+	}
+	unsigned up = static_cast<unsigned>(value);
+	right = 0;
+	while (right < 8 && (up & 0x80u) == 0) {
+		up <<= 1;
+		++right;
+	}
+}
+
+// A translucency mask: `bits` per component, moved right by its right
+// shift and left by its left one, the three ORed (kept as a word).
+unsigned short TranslucencyMask(unsigned bits)
+{
+	unsigned const blue = (bits >> Drawing::BlueShiftRight) << Drawing::BlueShiftLeft;
+	unsigned const green = (bits >> Drawing::GreenShiftRight) << Drawing::GreenShiftLeft;
+	unsigned const red = (bits >> Drawing::RedShiftRight) << Drawing::RedShiftLeft;
+	return static_cast<unsigned short>(blue | green | red);
+}
+
+// The number Drawing::ColorMode gets for the shifts just taken (the
+// branches as the executable has them); -1 when they match none.
+int ColorModeOfShifts()
+{
+	using namespace Drawing;
+	if (BlueShiftLeft != 0) {
+		return -1;
+	}
+	if (BlueShiftRight == 3) {
+		if (GreenShiftLeft != 5) {
+			return -1;
+		}
+		if (GreenShiftRight == 3) {
+			if (RedShiftLeft == 10) {
+				return RedShiftRight == 3 ? 0 : -1; // 5-5-5
+			}
+			return RedShiftLeft == 11 && RedShiftRight == 2 ? 1 : -1;
+		}
+		if (GreenShiftRight == 2) {
+			return RedShiftLeft == 11 && RedShiftRight == 3 ? 2 : -1; // 5-6-5
+		}
+		// (The executable tests GreenShiftRight == 3 again here: never
+		// true.)
+		return -1;
+	}
+	if (BlueShiftRight == 2) {
+		return GreenShiftLeft == 6 && GreenShiftRight == 3 && RedShiftLeft == 11 && RedShiftRight == 3 ? 1 : -1;
+	}
+	return -1;
+}
+
+} // namespace
+
+// gamemd 0x4BA770 DSurface::Create_Primary(DSurface **) (?)
+DSurface * DSurface::Create_Primary(DSurface ** backBuffer)
+{
+	// "DSurface::Create_Primary" (0x4068E0, the compiled-out log; every
+	// log line here is dropped).
+	int const caps = Video_Hardware_Caps(); // 0x4A4620
+	Game::CanStretchBlit = (caps & 0x40) != 0; // 0x8A0DEE
+	// "DSurface::AllowStretchBlits = %s" (dropped).
+	if ((caps & 0x10) == 0) {
+		AllowSoftwareBlitFills = false; // 0x8205D4
+	}
+	// "DSurface::AllowHWFill = %s" (dropped).
+
+	// operator new(0x24) and DSurface() (0x4BA720) in line: a zeroed
+	// description of size 0x6C.
+	auto * const surface = new DSurface();
+	Platform::DDSurfaceDesc & desc = *surface->VideoSurfaceDescription; // +0x20
+	bool const chain = backBuffer != nullptr;
+	desc.Flags = Platform::DDSD_CAPS;             // +0x04
+	desc.Caps = Platform::DDSCAPS_PRIMARYSURFACE; // +0x68
+	if (chain) {
+		desc.Caps |= Platform::DDSCAPS_FLIP | Platform::DDSCAPS_COMPLEX; // 0x18
+		desc.Flags |= Platform::DDSD_BACKBUFFERCOUNT;
+		desc.BackBufferCount = 1; // +0x14
+	}
+	// "DSurface::Create_Primary - Creating surface" (dropped).
+	if (Platform::DirectDraw == nullptr) { // 0x8A0094
+		delete surface; // deliberate (see the header)
+		return nullptr;
+	}
+	int const made = Platform::DirectDraw->CreateSurface(&desc, &surface->VideoSurfacePtr, nullptr); // +0x18
+	if (made != Platform::DD_OK) {
+		Report_DirectDraw_Result(made, true); // 0x4A3DD0
+		// "CreateSurface failed with error code %08x" (dropped).
+		delete surface; // slot 0 with 1
+		return nullptr;
+	}
+	// "CreateSurface OK" (dropped).
+	if (chain) {
+		Platform::DDSCaps wanted;
+		wanted.Caps = Platform::DDSCAPS_BACKBUFFER; // 4
+		Platform::IDirectDrawSurface * attached = nullptr; // a stack word the call writes
+		if (surface->VideoSurfacePtr->GetAttachedSurface(&wanted, &attached) == Platform::DD_OK) { // +0x30
+			*backBuffer = new DSurface(attached); // operator new(0x24), 0x4BAC60
+		}
+	}
+
+	desc = Platform::DDSurfaceDesc{};
+	desc.Size = 0x6C;
+	if (surface->VideoSurfacePtr->GetSurfaceDesc(&desc) != Platform::DD_OK) { // +0x58
+		// "Failed to get description of primary surface" (dropped); the
+		// code goes on with what the description holds.
+	}
+	TakeDescription(*surface, desc);  // +0x10 from +0x54, +0x19 from +0x68
+	surface->IsAllocated = true;      // +0x18
+	surface->Width = static_cast<int>(desc.Width);   // +0x04 from +0x0C
+	surface->Height = static_cast<int>(desc.Height); // +0x08 from +0x08
+	Platform::PaletteSurface = surface->VideoSurfacePtr; // 0x8A009C
+
+	if (Platform::DirectDraw->CreateClipper(0, &Platform::Clipper, nullptr) == Platform::DD_OK) { // +0x10; 0x8A0DCC
+		void * const window = Platform::Get_Active_Window(); // 0x7E13AC
+		if (Platform::Clipper->SetHWnd(0, window) == Platform::DD_OK) { // +0x20
+			surface->VideoSurfacePtr->SetClipper(Platform::Clipper); // +0x70; the answer is not read
+		}
+	}
+
+	Platform::PrimaryPixelFormat = desc.PixelFormat; // 0x8A0948 from +0x48, eight words
+	if (surface->GetBytesPerPixel() == 2) { // slot 28
+		Platform::DDPixelFormat const & format = Platform::PrimaryPixelFormat;
+		MaskShifts(format.RBitMask, Drawing::RedShiftLeft, Drawing::RedShiftRight);     // 0x8A0958
+		MaskShifts(format.GBitMask, Drawing::GreenShiftLeft, Drawing::GreenShiftRight); // 0x8A095C
+		MaskShifts(format.BBitMask, Drawing::BlueShiftLeft, Drawing::BlueShiftRight);   // 0x8A0960
+		Drawing::ColorMode = -1; // 0x8205D0
+		Drawing::HalfbrightMask = TranslucencyMask(0x7F);    // 0x8A0DE8
+		Drawing::QuarterbrightMask = TranslucencyMask(0x3F); // 0x8A0DEA
+		Drawing::EighthbrightMask = TranslucencyMask(0x1F);  // 0x8A0DEC
+		Drawing::ColorMode = ColorModeOfShifts();
+	}
+	// "DSurface::Create_Primary done" (dropped).
+	return surface;
+}
+
 // gamemd 0x4BAD60 DSurface::GetBytesPerPixel() const
 int DSurface::GetBytesPerPixel() const
 {
@@ -1177,3 +1329,6 @@ bool XSurface::DrawEllipse(int xOffset, int yOffset, int radiusX, int radiusY, R
 	}
 	return Unlock(); // slot 24
 }
+
+bool Surface::PatternLong[16] = {true, true, true, true, true, false, false, false,
+	true, true, true, true, true, false, false, false}; // 0x843128

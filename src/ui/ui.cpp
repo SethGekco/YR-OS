@@ -1,13 +1,13 @@
 #include "ui/ui.h"
 
 #include "game/globals.h"
-#include "pending/seams_foundation.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
 #include "shell/gamewindow.h"
 #include "sidebar/sidebarclass.h"
 #include "ui/inputmanagerclass.h"
+#include "ui/ownerdraw.h"
 
 #include <cstdint>
 #include <cstring>
@@ -169,7 +169,7 @@ bool UI::CloseDialog(void * window, int result)
 	if (index >= count) {
 		return false; // (the test for -1 after the search never holds)
 	}
-	Seam::OwnerDraw_FadeDialog(window); // 0x608070; its answer unused
+	OwnerDraw::FadeDialog(window); // 0x608070; its answer unused
 	for (int i = DialogCount - 1; i >= index; --i) { // the count read again
 		RemoveModelessDialog(DialogStack[i].Window); // 0x5D4ED0
 		Platform::Destroy_Window(DialogStack[i].Window); // 0x7E13F4
@@ -252,7 +252,7 @@ void UI::EndDialog(void * window)
 	if (InputManagerClass::Instance != nullptr) { // 0x87F770
 		InputManagerClass::Instance->DoSomething(); // 0x54F720
 	}
-	Seam::OwnerDraw_FadeDialog(window); // 0x608070; its answer unused
+	OwnerDraw::FadeDialog(window); // 0x608070; its answer unused
 	Platform::Destroy_Window(window); // 0x7E13F4
 	int const count = DialogCount; // 0xB72F50
 	if (count <= 0) {

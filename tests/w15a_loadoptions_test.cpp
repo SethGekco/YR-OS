@@ -44,7 +44,6 @@
 #include "platform/storage.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
-#include "runtime/pending.h"
 #include "scenario/savegameinformation.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
@@ -146,7 +145,6 @@ void InstallDialogs()
 		destroyed.push_back(window);
 		return 1;
 	};
-	Pending::Install(0x608070, [](void *) { return false; });
 }
 
 // What the seams saw.
@@ -479,7 +477,6 @@ int main()
 	TestSummary();
 
 	StringTable::Unload();
-	Pending::Remove(0x608070);
 	Platform::StgCreateDocfileHandler = nullptr;
 	WWMouseClass::Instance = savedMouse;
 	if (failures != 0) {

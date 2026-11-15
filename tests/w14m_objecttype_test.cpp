@@ -7,12 +7,15 @@
 // VERIFIES 0x5F7A90
 // VERIFIES 0x5F7DB0
 // VERIFIES 0x5F99E0
+// VERIFIES 0x755C50
 // VERIFIES 0x5F9B60
 // VERIFIES 0x4753F0
 // VERIFIES 0x5BD570
 // VERIFIES 0x5BD5C0
 // VERIFIES 0x5AE5E0
 //
+// (0x755C50, Game::DestroyVoxelCaches, is a jmp to 0x5F99E0: the same body,
+// marked in wave 17a.)
 // ObjectTypeClass's INI reader, stream slots, loading constructor and
 // voxel loaders, MotLib's file reader and INIClass::ReadArmorType (wave
 // 14b, middle range). Expected values by hand from the disassembly. The

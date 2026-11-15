@@ -3446,6 +3446,86 @@ verified functions, 58.0% of code bytes, and 864 tests.
   HouseClass destructor 0x4F7140; Mission_Unload 0x73D630; SessionClass
   0x69AE90 and 0x6990A0.
 
+## Decisions of wave 17a (2026-11-14)
+
+Three subsystem agents at once, each on its own files: foundation (89
+functions, 36,642 bytes, `tests/w17a_*`), shell (119, 25,829 bytes,
+`tests/w17s_*`) and network (70, 16,182 bytes, `tests/w17n_*`). Pending
+seams went from 27 to 26. The ledger stands at 13,567 converted or verified
+functions, 60.3% of code bytes, and 908 tests.
+
+- Foundation: the rest of loading (Theater::Init, EvadeClass::Load,
+  VocClass::LoadTracked, DisplayClass::Init_IO, ScenarioClass Clear_Scenario
+  0x6851F0 and Post_Load_Game 0x685120 with their small callees) and a
+  save-then-load round trip in `tests/w17a_roundtrip_test.cpp`; BaseClass
+  and CounterClass Save, Load, NoInit and Read_INI; the HouseClass
+  destructor with EnumConnectionPointsClass; the IsoMapPack readers and
+  writer, OverlayClass Read_INI / Write_INI, Base64Straw and
+  INIClass::WriteUUBlock; DSurface::Create_Primary 0x4BA770;
+  UnitClass::Mission_Unload 0x73D630; InfantryClass::MouseOverObject;
+  DisplayClass::DecideAction; ParasiteClass::UpdateSquid; the TechnoClass
+  line and behind-mark draws; BeaconClass draws; Game::LogFrameCRC 0x650A90
+  with the sync log structs in `game/synclog.h`;
+  AbstractClass::RemoveAllInactive 0x725C70.
+- Shell: OwnerDraw control placement (UpdateControlPositionProc 0x60C0C0 and
+  its eleven helpers), the draw-mode and animation helpers with
+  ResetControlDrawModeAndTimerProc 0x60A5B0 and FadeDialog 0x608070; the
+  dialog and load-screen art loaders in `ui/ownerdrawart.cpp`; PreviewClass
+  DrawMap, DrawStartPoints and the preview readers with BufferStraw;
+  LoadProgressManager; GadgetClass::Input; the dialog frame; the
+  MPGameModeClass team dropdowns and SpawnBaseUnits with the Siege and
+  Unholy Alliance overrides; SimpleDialogControl.
+- Network: Game::MainLoop 0x55D360 and Frame_Wait; IPXManagerClass::Service
+  0x541820; SessionClass progress, settings, random sides and colours,
+  SessionOptionsClass Read / Write and MultiMission
+  (`session/multimission.*`); OwnerTalkClass whole; NullModemClass Init,
+  Service, Detect_Port and the hang-up path; NullModemConnClass
+  (`ipx/nullmodemconnclass.*`).
+- Modelling: the DirectDraw shim methods are non-pure with DDERR_UNSUPPORTED
+  defaults and Create_Primary without DirectDraw returns null; the
+  brightness masks live in `drawing.h`; BufferStraw sits in `src/runtime`;
+  0x5447C0 is IsometricTileTypeClass's constructor (the ledger's
+  TagTypeClass name is wrong); TechnoClass DrawFlickerLine and
+  DrawActionLine are static; OwnerTalkClass::ConnectionListStruct is packed
+  to 0x2A bytes (this fixed the player-list packet offsets);
+  PreviewClass::ImageSurface is `DSurface*`; MPGameModeClass slots 18 to 20
+  and 50 are no longer pure; GadgetClass slot 10 is Input 0x4E1640 in all 20
+  gadget vtables; LoadProgressManager 0x552A40 / 0x552AA0 are make / delete
+  instance and its real destructor is 0x554370; the session INI writers have
+  `*_To(CCINIClass&)` helpers tests read back.
+- Deliberate changes, each commented: beacon draws guard the division by
+  zero; InfantryClass::MouseOverObject guards a null object, weapon slot and
+  disguise type; LogFrameCRC leaves a locomotor-less vehicle's track words
+  as the buffer held them and drops the debug print; GadgetClass's
+  destructor clears Hovered; IsTextInputControl and the LoadProgressManager
+  rectangles start zeroed; the session Service skips work without a
+  connection or port; ~NullModemClass deletes `WinModemClass::Instance` at
+  exit as the game does.
+- Quirks kept: UpdateSquid does not set GrappleAnimGotInvalid on a grab and
+  leaves Owner / Victim unchecked; the Neutral / Special name in the sync
+  log is a plain strcpy.
+- Test rules: sync log tests run twice and fill the buffers with 0xAB first
+  so untouched fields are checked; anims made with Game::IsActive are
+  Removed from DisplayClass before deletion; a test that keeps its own modem
+  port nulls `WinModemClass::Instance` first; connection queues send nothing
+  until `TickStopwatch::Instance.Accumulated` is past RetryDelta; the shell
+  tests' expected values come from Python models kept beside the briefs (not
+  committed), the rest by hand.
+- Owed to the next pass: Prepare_Side_Mixfiles 0x534FA0 and MouseClass::Load
+  0x5BDF70 (Game::Load_All); Game::Clear_All_Objects 0x534450,
+  PlanningTokenClass::Clear_All 0x6370B0, MouseClass::Init_Clear 0x5BDF50
+  and Game::Init_Campaigns 0x52CB90 (Clear_Scenario); the MainLoop callees
+  ScrollMap 0x4A9840, GetInputAndUpdate 0x4F4320, 0x4D2370,
+  LogicClass::Update 0x55AFB0, 0x637550, 0x637270, KeyboardProcess 0x55DEE0
+  and Process_Events 0x647260; SetPlayerProgress 0x643C50;
+  CCINIClass::WriteCCFile 0x474430 and the INI_RA2MD global 0x8870C0; the
+  VQA sound clock 0x4116A0 and handler 0x411820 (not in the ledger);
+  UI::StandardWndProc 0x622B50; the RunDialog loop 0x6241F0 once
+  BeginDialog's parameter is pointer-sized; LoadProgressManager::Draw
+  0x552D60; PreviewClass 0x641140, 0x6418B0 and 0x641EE0;
+  EventClass::Print_CRCs_All_Players 0x6516F0; the SessionClass constructor
+  and destructor.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

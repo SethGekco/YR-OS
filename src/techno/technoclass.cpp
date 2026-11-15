@@ -1,5 +1,7 @@
 #include "techno/technoclass.h"
 
+#include "platform/time.h"
+
 #include "bullettype/bullettypeclass.h"
 #include "game/game.h"
 #include "game/globals.h"
@@ -324,6 +326,21 @@ HouseClass * TechnoClass::GetOriginalOwner() const
 		return OriginallyOwnedByHouse;
 	}
 	return Owner;
+}
+
+unsigned TechnoClass::TeamSelectTime = 0xFFFFFF9Cu; // 0x845550
+int TechnoClass::TeamSelectNumber = -1;             // 0x845554
+unsigned TechnoClass::EventJumpTime = 0xFFFFFF9Cu;  // 0x845558
+int TechnoClass::CheerFrame = -100;                 // 0x84555C
+
+// gamemd 0x734210 TechnoClass::Reset_Hotkey_Timers() (?)
+void TechnoClass::Reset_Hotkey_Timers()
+{
+	TeamSelectTime = Platform_TimeGetTime() - 1601u; // 0x641
+	TeamSelectNumber = -1;
+	unsigned const now = Platform_TimeGetTime();
+	CheerFrame = -100;
+	EventJumpTime = now - 1601u;
 }
 
 // gamemd 0x734270 TechnoClass::ClearSidebarTabObject(TechnoClass * techno)

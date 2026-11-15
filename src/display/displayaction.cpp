@@ -715,3 +715,141 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 	unknown_bool_11D0 = false;
 	Game::ClearSelectionCommandFlag();
 }
+
+#include "game/gameoptionsclass.h"
+#include "overlaytype/overlaytypeclass.h"
+
+// gamemd 0x692610 DisplayClass::DecideAction(const CellStruct&, ObjectClass*, DWORD)
+int DisplayClass::DecideAction(CellStruct const & cell, ObjectClass * object, unsigned flags)
+{
+	DisplayClass const & display = Instance; // the fields by their addresses (0x87F7E8 + offset)
+	int action = 0;
+	if (ObjectClass::CurrentObjects.Count != 0) { // 0xA8ECC8
+		// Not checked for null: with a selection SelectedObjectFor answers
+		// one of it (0x5353D0, a __fastcall).
+		if (object != nullptr) {
+			return ObjectClass::SelectedObjectFor(nullptr, object)->MouseOverObject(object, false); // slot 29
+		}
+		return ObjectClass::SelectedObjectFor(&cell, nullptr)->MouseOverCell(&cell, (flags & 0xFF) != 0, false); // slot 28
+	}
+
+	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C, read at each use
+	bool seen = true;
+	TechnoClass * const techno = AbstractClass::AsTechno(object); // 0x40DD20
+	if (techno != nullptr && !techno->IsOwnedByCurrentPlayer) { // +0x41A
+		bool hidden = false;
+		if (techno->CloakState == 2) { // +0x220
+			CoordStruct where;
+			techno->GetCoords(&where); // slot 18
+			hidden = !MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y})->IsSensedByHouse(player->ArrayIndex); // 0x565730, 0x4870D0; +0x30
+		}
+		if (!hidden && techno->GetTechnoType()->Invisible) { // slot 33; +0xC9A
+			hidden = true;
+		}
+		seen = !hidden;
+	}
+
+	bool tellApart = true;
+	if (object != nullptr && object->WhatAmI() == AbstractType::Building) { // slot 11
+		BuildingClass const * const building = static_cast<BuildingClass const *>(object);
+		if (!building->IsOwnedByCurrentPlayer && building->Translucency == 0x0F) { // +0x41A, +0x6ED
+			// The techno above is this building.
+			CoordStruct where;
+			techno->GetCoords(&where);
+			tellApart = MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y})->IsSensedByHouse(player->ArrayIndex);
+		}
+	}
+	if (tellApart && seen) {
+		if (object != nullptr && object->CanBeSelected() // slot 78
+			&& (object->WhatAmI() != AbstractType::Building || !static_cast<BuildingClass const *>(object)->IsFogged) // +0x6E7
+			&& (techno == nullptr || !techno->Spawned)) { // +0x3D4
+			action = 7;
+		}
+		CellClass const * const there = MapClass::Instance.GetCellAt(cell); // 0x5657A0
+		if (BeaconManagerClass::Instance.BeaconAt(cell.X * 256 + 128, cell.Y * 256 + 128, there->Level * InitialValues::g_b056c0) != nullptr) { // 0x89C3B0, 0x431090; +0x11B, 0xB056C0
+			action = 0x3D;
+		}
+	}
+
+	if (display.RepairMode) { // 0x880998, +0x11B0
+		action = 0xF;
+		if (object != nullptr && object->GetOwningHouse() != nullptr && object->GetOwningHouse()->IsControlledByCurrentPlayer() // slot 15 twice; 0x50B6F0
+			&& object->CanBeRepaired()) { // slot 37
+			action = 10;
+		}
+	}
+
+	if (display.PowerToggleMode) { // 0x88099A, +0x11B2
+		action = 0x22;
+		if (object != nullptr && object->GetOwningHouse() != nullptr && object->GetOwningHouse()->IsControlledByCurrentPlayer()
+			&& object->WhatAmI() == AbstractType::Building && object->CanBeSelected() && !object->IsStrange()) { // slots 11, 78, 32
+			BuildingTypeClass const * const type = static_cast<BuildingClass const *>(object)->Type; // +0x520
+			if (type->TogglePower && (type->Drain > 0 || type->Powered)) { // +0x154A, +0xEE4, +0x1573
+				action = 0x21;
+			}
+		}
+	}
+
+	WaypointClass * const waypoint = HouseClass::CurrentPlayer->GetPlanningWaypointAt(&cell); // 0x5023B0
+	if (display.PlanningMode) { // 0x88099B, +0x11B3
+		bool const force = InputManagerClass::IsKeyPressed(GameOptionsClass::Instance.KeyForceSelect1) // 0x54F5C0; 0xA8EC08
+			|| InputManagerClass::IsKeyPressed(GameOptionsClass::Instance.KeyForceSelect2);          // 0xA8EC0C
+		int pathIndex = -1;                // the first argument's slot
+		unsigned char waypointIndex = 0;   // the second argument's slot, not set when there is no waypoint
+		if (waypoint != nullptr) {
+			HouseClass::CurrentPlayer->GetPlanningWaypointProperties(waypoint, pathIndex, waypointIndex); // 0x502460
+		}
+		if (display.unknown_11BC != nullptr) { // 0x8809A4, +0x11BC
+			action = 0x30;
+		} else if (force && waypoint != nullptr && pathIndex == HouseClass::CurrentPlayer->SelectedPathIndex // +0x20C
+			&& HouseClass::CurrentPlayer->SelectedPathHasRoom() // 0x5090F0
+			&& HouseClass::CurrentPlayer->PlanningPaths[pathIndex]->GetWaypointAfter(waypoint) != nullptr) { // +0x210; 0x763BA0
+			action = 0x2F;
+		} else if (waypoint != nullptr) {
+			action = 0x2E;
+		} else if (HouseClass::CurrentPlayer->SelectedPathIndex != -1 && HouseClass::CurrentPlayer->SelectedPathHasRoom()
+			&& MapClass::Instance.IsWithinUsableArea(cell, true)) { // 0x578460
+			action = 0x2A;
+		} else {
+			action = 0x2B;
+		}
+	}
+
+	if (display.PlaceBeaconMode) { // 0x88099C, +0x11B4
+		action = 0x3C;
+	}
+
+	if (display.SellMode) { // 0x880999, +0x11B1
+		if (object != nullptr && object->GetOwningHouse() != nullptr && object->GetOwningHouse()->IsControlledByCurrentPlayer()
+			&& object->CanBeSold()) { // slot 38
+			action = object->WhatAmI() == AbstractType::Building && !object->IsStrange() ? 0xC : 0xE;
+		} else {
+			CoordStruct at{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+			at.Z = MapClass::Instance.GetZPos(at); // 0x578080
+			action = 0xE;
+			if (!MapClass::Instance.IsLocationShrouded(at) && !MapClass::Instance.IsLocationFogged(at)) { // 0x586360, 0x5865E0
+				// The cell asked for anew for each field (0x5657A0).
+				CellClass const * const there = MapClass::Instance.GetCellAt(cell);
+				if (there->OverlayTypeIndex != -1 && OverlayTypeClass::ArrayItems[there->OverlayTypeIndex]->Wall // +0x44; 0xA83D84, +0x2A8
+					&& there->WallOwnerIndex != -1 // +0x50
+					&& HouseClass::ArrayItems[there->WallOwnerIndex]->IsControlledByCurrentPlayer()) { // 0xA8022C
+					action = 0xC;
+				}
+			}
+		}
+	}
+
+	if (display.CurrentSWTypeIndex != -1) { // 0x8809A0, +0x11B8
+		int const aimed = SuperWeaponTypeClass::ArrayItems[display.CurrentSWTypeIndex]->MouseOverObject(cell, object); // 0xA8E334; slot 27
+		if (aimed != 0) {
+			action = aimed;
+		}
+	}
+	if (action == 0 && waypoint != nullptr) {
+		action = 0x2C;
+	}
+	if (display.CurrentBuildingType != nullptr) { // 0x880990, +0x11A8
+		return 0;
+	}
+	return action;
+}

@@ -1,0 +1,113 @@
+#pragma once
+
+// The multiplayer sync log (wave 17a): what Game::LogFrameCRC keeps of a
+// frame while EnableMPSyncDebug is set, for the out-of-sync dump that
+// writes it out (EventClass::Print_CRCs_All_Players, 0x6516F0, not
+// converted). The record layouts are the executable's (named by behavior;
+// YRpp declares none of them); the frame record holds pointers, so its
+// offsets are the executable's 32-bit ones (documentation on the host).
+
+// One techno of the frame: 0x68 bytes.
+struct SyncLogTechno
+{
+	int Coords;                 // +0x00  X / 10 plus Y / 10 times 0x10000
+	int TypeIndex;              // +0x04  the type's ArrayIndex (+0xDF8)
+	char TypeID[0x17];          // +0x08  the type's ID, at most 23 characters
+	char TypeIDEnd;             // +0x1F  0
+	unsigned char House;        // +0x20  the owner's ArrayIndex
+	int TargetID;               // +0x24  see Game::LogFrameCRC
+	char TargetKind[0x17];      // +0x28  the target's RTTI name
+	char TargetKindEnd;         // +0x3F  0
+	int DestinationID;          // +0x40  as TargetID (0 for a building)
+	char DestinationKind[0x17]; // +0x44
+	char DestinationKindEnd;    // +0x5B  0
+	int SpeedAccum;             // +0x5C  a vehicle's locomotor's Get_Speed_Accum
+	short TrackNumber;          // +0x60  ... Get_Track_Number
+	short TrackIndex;           // +0x62  ... Get_Track_Index
+	unsigned char Facing;       // +0x64  the body's facing in 256 steps
+	unsigned char TurretFacing; // +0x65  a vehicle's turret's
+	unsigned char Mission;      // +0x66  the current mission
+	unsigned char Speed;        // +0x67  a foot's SpeedPercentage times 256
+};
+static_assert(sizeof(SyncLogTechno) == 0x68);
+
+// One object of a display layer or of the logic list: 0x28 bytes.
+struct SyncLogObject
+{
+	int Coords;           // +0x00  as SyncLogTechno's
+	int TypeIndex;        // +0x04  the type's slot 16 answer; -1 for a wave or building light
+	char TypeID[0x17];    // +0x08
+	char TypeIDEnd;       // +0x1F  0
+	unsigned char House;  // +0x20  the owning house's ArrayIndex, 0xFF for none
+	unsigned char Unused21[3]; // +0x21  not written
+	short Kind;           // +0x24  WhatAmI
+};
+static_assert(sizeof(SyncLogObject) == 0x28);
+
+// One player of the frame: 0x5C bytes.
+struct SyncLogHouse
+{
+	char Name[0x14];        // +0x00  the lobby name, or Neutral's / Special's country ID
+	char IsHuman;           // +0x14  HouseClass::IsHumanPlayer
+	char ColorScheme[0x1F]; // +0x15  the colour scheme's ID
+	char ColorSchemeEnd;    // +0x34  0
+	int Index;              // +0x38  the house's index; -1 for no house
+	char Country[0x1F];     // +0x3C  the country's ID
+	char CountryEnd;        // +0x5B  0
+};
+static_assert(sizeof(SyncLogHouse) == 0x5C);
+
+// One frame: 0x33C bytes in the executable.
+struct SyncLogFrame
+{
+	unsigned CRC;                // +0x00  EventClass::CurrentFrameCRC
+	int Random;                  // +0x04  a draw of the scenario's randomizer
+	int Frame;                   // +0x08  Unsorted::CurrentFrame
+	SyncLogHouse Houses[8];      // +0x0C
+	int TechnoCount;             // +0x2EC  the technos logged
+	int InfantryCount;           // +0x2F0
+	int UnitCount;               // +0x2F4
+	int AircraftCount;           // +0x2F8
+	int BuildingCount;           // +0x2FC
+	SyncLogTechno * Technos;     // +0x300  in the buffer: infantry, units, aircraft, buildings
+	int LayerCounts[5];          // +0x304
+	SyncLogObject * Layers[5];   // +0x318  in the buffer, after the technos
+	int LogicCount;              // +0x32C
+	SyncLogObject * Logic;       // +0x330  in the buffer, after the layers
+	unsigned char * Buffer;      // +0x334  operator new
+	unsigned BufferSize;         // +0x338
+};
+
+namespace Game {
+
+// YRpp Game::EnableMPSyncDebug (Unsorted.h): each frame's sync log is kept
+// while it is set.
+extern bool EnableMPSyncDebug; // 0xB04880
+
+// (?) The scenario randomizer's draw of a frame that is not logged (the
+// draw a logged frame keeps in its record). Named by behavior.
+extern int FrameRandom; // 0xAFA26C
+
+// (?) The sync logs, one per frame slot. Named by behavior.
+extern SyncLogFrame SyncLog[256]; // 0xAC6660
+
+// The sync log of frame slot `slot` (a __fastcall, the slot in ECX). While
+// EnableMPSyncDebug is clear only the scenario's randomizer is drawn from
+// (into FrameRandom). Otherwise the record of SyncLog[slot] gets the frame's
+// CRC, the draw and the frame number; then the eight player lines: for a
+// house that exists, its lobby name (the last NodeNameType of that house
+// index, as at most 20 characters of WideToCharRing), else for the Neutral
+// and Special countries the country's ID, whether a human plays it, its
+// colour scheme's ID and its country's (the country index's) ID, at most 31
+// characters each; every line gets the house's index or -1. The buffer
+// grows (to the room the technos and objects need plus 1 KB, rounded up to
+// 64 KB; the old one freed) when too small. Into it go a record per
+// infantry, vehicle, aircraft and building (in that order), then one per
+// object of each of the five display layers and of the logic list, skipping
+// animations whose Fetch_ID is -2. Where a techno record leaves a field
+// (an infantry or aircraft has no turret facing nor locomotor words, a
+// building none of those nor a speed; its destination is written as none),
+// the buffer keeps what it held.
+void LogFrameCRC(int slot);
+
+} // namespace Game

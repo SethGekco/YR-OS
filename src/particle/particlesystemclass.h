@@ -200,6 +200,19 @@ public:
 	// no pointer is announced, the object stays where it is.
 	void UnInit() override;
 
+	// (?) Every particle, from the last, told it is gone (its slot 62),
+	// then the entry at its index (re-read: the particle may have taken
+	// itself out) looked for and removed. Named by behavior;
+	// ScenarioClass::Clear_Scenario calls it on the scenario's particle
+	// system before deleting it.
+	void UnInit_All_Particles();
+
+	// (?) Lifetime (+0xEC) set to the frames given. Named by behavior;
+	// BuildingClass::UpdateRefinerySmokeSystems gives each smoke system it
+	// makes the type's RefinerySmokeFrames this way.
+	// gamemd 0x6301F0 ParticleSystemClass::Set_Lifetime(int frames) (?)
+	void Set_Lifetime(int frames) { Lifetime = frames; }
+
 	// Slot 69 (+0x114): only the light of a OneFrameLight type with a
 	// LightSize, while there are particles: a spotlight at the system,
 	// sized LightSize times the share of ParticleCap that is out (between

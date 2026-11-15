@@ -331,6 +331,17 @@ public:
 	// static in the original (object in ECX, `removed` in DL).
 	static void AnnounceExpiredPointer(AbstractClass * object, bool removed);
 
+	// YRpp's name (a __fastcall static). Walks DestroyedObjects (0xB0F698)
+	// with the count read again each step: an object that is not dead
+	// (slot 17) is passed over; a dead one has every entry of it removed
+	// (found through the vector's slot 4, the remove in line) and is then
+	// Released (slot 2); when that answers anything but 0, an object whose
+	// class is exactly BuildingClass, UnitClass, InfantryClass or
+	// AircraftClass (the RTTI names compared) has IsAlive (+0x90) set
+	// first, and the object is deleted (slot 8, flag 1). The step does not
+	// move past a removed object (the next has taken its place).
+	static void RemoveAllInactive();
+
 	// The distance in leptons to `that` (both positions through slot 18,
 	// the other's first), the square root truncated; 0 for null. A
 	// building's footprint shrinks it by 64 per cell of width plus height

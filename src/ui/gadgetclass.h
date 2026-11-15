@@ -28,8 +28,7 @@ enum class KeyModifier : int
 
 // The base of every UI control (YRpp GadgetClass.h): a rectangle in a
 // linked list of gadgets, with redraw and focus state. Virtual slots are
-// numbered after LinkClass's ten and declared in the executable's order;
-// slot 10 (Input, 0x4E1640) is not converted yet (MERGE).
+// numbered after LinkClass's ten and declared in the executable's order.
 class GadgetClass : public LinkClass
 {
 public:
@@ -69,6 +68,27 @@ public:
 	// text "Grey" at 0x822728.
 	static char const * ColorSchemeName;
 
+	// Slot 10: one round of input for the list this gadget heads (every
+	// gadget class shares this body). A list that is not the last one
+	// handled becomes it: drawn whole (forced) this time, and nothing held
+	// (StuckOn) or focused. The key is the input manager's next one
+	// (InputManagerClass::Check, then Get), 0 without one; the position
+	// is where a mouse button key (low byte 1 or 2) was pressed or let go
+	// (the input manager's field_0 and field_4), else the mouse's (GetX,
+	// GetY). The gadget there (ExtractGadgetAt) becomes Hovered: the old
+	// one is told OnMouseLeave, then the new one OnMouseEnter. The events:
+	// key 1, 2, 0x801 and 0x802 are LeftPress, RightPress, LeftRelease and
+	// RightRelease, any other key Keyboard; without a key the buttons'
+	// states (InputManagerClass::IsKeyPressed of 1 and 2) give LeftHeld or
+	// LeftUp and RightHeld or RightUp. The modifiers are the option keys
+	// (GameOptionsClass): either ForceSelect key Shift, either ForceFire
+	// key Ctrl, either ForceMove key Alt. A held gadget takes the events
+	// alone, without modifiers (drawn before and after); else the focused
+	// gadget takes a key event alone so (drawn after only while it keeps
+	// the focus); else each gadget from this one on is drawn and, unless
+	// disabled, offered them (Clicked) until one takes them, which is
+	// drawn again. The answer is the key as Clicked left it.
+	virtual unsigned Input();
 	// Slot 11: draws every gadget from this one to the end of the list.
 	virtual void DrawAll(bool forced);
 	// Slot 12: deletes every gadget of the list, from its head.
@@ -141,4 +161,7 @@ public:
 	// The gadget holding keyboard focus (?), the global at 0x8B3E90; named
 	// by behavior.
 	static GadgetClass * Focused;
+	// (?) The gadget the mouse was over at the last Input, the global at
+	// 0x8B3E94 (only Input reads and writes it); named by behavior.
+	static GadgetClass * Hovered;
 };

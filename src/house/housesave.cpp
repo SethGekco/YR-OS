@@ -4,7 +4,6 @@
 #include "house/houseclass.h"
 
 #include "game/globals.h"
-#include "pending/seams_middle.h"
 #include "platform/com.h"
 #include "super/superclass.h"
 #include "swizzle/swizzlemanagerclass.h"
@@ -123,33 +122,6 @@ void GetShip(unsigned char const * image, int offset, DropshipStruct & ship)
 		ship.Types[i] = FromId<TechnoTypeClass>(Get32(image, offset + 0x14 + 4 * i));
 	}
 	ship.TotalCost = static_cast<int>(Get32(image, offset + 0x28));
-}
-
-// The base plan (0x78 bytes): its vtable word zero, its three vectors'
-// headers, the bytes it does not declare (+0x64 .. +0x73) zero.
-void PutBase(unsigned char * image, int offset, BaseClass const & base)
-{
-	PutVector(image, offset + 0x04, base.BaseNodes);
-	Put32(image, offset + 0x1C, static_cast<unsigned>(base.PercentBuilt));
-	PutVector(image, offset + 0x20, base.Cells_24);
-	PutVector(image, offset + 0x38, base.Cells_38);
-	PutCell(image, offset + 0x50, base.Center);
-	Put32(image, offset + 0x54, static_cast<unsigned>(base.BaseAreaX));
-	Put32(image, offset + 0x58, static_cast<unsigned>(base.BaseAreaY));
-	Put32(image, offset + 0x5C, static_cast<unsigned>(base.BaseAreaWidth));
-	Put32(image, offset + 0x60, static_cast<unsigned>(base.BaseAreaHeight));
-	Put32(image, offset + 0x74, IdOf(base.Owner));
-}
-
-void GetBase(unsigned char const * image, int offset, BaseClass & base)
-{
-	base.PercentBuilt = static_cast<int>(Get32(image, offset + 0x1C));
-	base.Center = GetCell(image, offset + 0x50);
-	base.BaseAreaX = static_cast<int>(Get32(image, offset + 0x54));
-	base.BaseAreaY = static_cast<int>(Get32(image, offset + 0x58));
-	base.BaseAreaWidth = static_cast<int>(Get32(image, offset + 0x5C));
-	base.BaseAreaHeight = static_cast<int>(Get32(image, offset + 0x60));
-	base.Owner = FromId<HouseClass>(Get32(image, offset + 0x74));
 }
 
 // A count, then each entry as `bytes` bytes `put` fills; the first failed
@@ -450,7 +422,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	image[0x56F8] = static_cast<unsigned char>(HasCloakingRanges);
 	PutColor(image, 0x56F9, Color);
 	PutColor(image, 0x56FC, LaserColor);
-	PutBase(image, 0x5700, Base);
+	Base.Pack_Image(image + 0x5700); // the base plan (0x78 bytes)
 	image[0x5778] = RecheckPower ? 1 : 0;
 	image[0x5779] = RecheckRadar ? 1 : 0;
 	image[0x577A] = SpySatActive ? 1 : 0;
@@ -472,6 +444,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	Put32(image, 0x16058, static_cast<unsigned>(StartPoint));
 	Put32(image, 0x1605C, static_cast<unsigned>(Team));
 	PutVector(image, 0x16064, WaypointPath);
+	Put32(image, 0x1607C, IdOf(unknown_1607C));
 	std::memcpy(image + 0x1609C, &PredictionEnemyArmor, 4);
 	std::memcpy(image + 0x160A0, &PredictionEnemyAir, 4);
 	std::memcpy(image + 0x160A4, &PredictionEnemyInfantry, 4);
@@ -665,7 +638,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	HasCloakingRanges = static_cast<unsigned char>(image[0x56F8]);
 	Color = GetColor(image, 0x56F9);
 	LaserColor = GetColor(image, 0x56FC);
-	GetBase(image, 0x5700, Base);
+	Base.Unpack_Image(image + 0x5700);
 	RecheckPower = image[0x5778] != 0;
 	RecheckRadar = image[0x5779] != 0;
 	SpySatActive = image[0x577A] != 0;
@@ -686,6 +659,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	ColorSchemeIndex = static_cast<int>(Get32(image, 0x16054));
 	StartPoint = static_cast<int>(Get32(image, 0x16058));
 	Team = static_cast<int>(Get32(image, 0x1605C));
+	unknown_1607C = FromId<IConnectionPoint>(Get32(image, 0x1607C)); // the saved word, never swizzled
 	std::memcpy(&PredictionEnemyArmor, image + 0x1609C, 4);
 	std::memcpy(&PredictionEnemyAir, image + 0x160A0, 4);
 	std::memcpy(&PredictionEnemyInfantry, image + 0x160A4, 4);
@@ -702,13 +676,13 @@ long HouseClass::Save(IStream * stream, int clearDirty)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	Seam::BaseClass_Save(&Base, stream); // +0x5700, slot 1
+	Base.Save(stream); // +0x5700, slot 1 (0x42F070)
 	CounterClass const * const counters[12] = {&OwnedBuildingTypes, &OwnedUnitTypes, &OwnedInfantryTypes,
 		&OwnedAircraftTypes, &ActiveBuildingTypes, &ActiveUnitTypes, &ActiveInfantryTypes, &ActiveAircraftTypes,
 		&FactoryProducedBuildingTypes, &FactoryProducedUnitTypes, &FactoryProducedInfantryTypes,
 		&FactoryProducedAircraftTypes}; // +0x5500 .. +0x55DC
 	for (CounterClass const * counter : counters) {
-		Seam::CounterClass_Save(counter, stream); // 0x49FB70
+		counter->Save(stream); // 0x49FB70
 	}
 
 	result = Write_Pointers(stream, Supers); // +0x254
@@ -841,13 +815,13 @@ long HouseClass::Load(IStream * stream)
 		return result;
 	}
 	ConstructNoInit(); // 0x4F5190
-	Seam::BaseClass_Load(&Base, stream); // +0x5700, slot 0 (0x42EE30)
+	Base.Load(stream); // +0x5700, slot 0 (0x42EE30)
 	CounterClass * const counters[12] = {&OwnedBuildingTypes, &OwnedUnitTypes, &OwnedInfantryTypes,
 		&OwnedAircraftTypes, &ActiveBuildingTypes, &ActiveUnitTypes, &ActiveInfantryTypes, &ActiveAircraftTypes,
 		&FactoryProducedBuildingTypes, &FactoryProducedUnitTypes, &FactoryProducedInfantryTypes,
 		&FactoryProducedAircraftTypes}; // +0x5500 .. +0x55DC
 	for (CounterClass * counter : counters) {
-		Seam::CounterClass_Load(counter, stream); // 0x49FBE0
+		counter->Load(stream); // 0x49FBE0
 	}
 
 	Swizzle_One(Type);                // +0x34
@@ -1007,7 +981,7 @@ void HouseClass::ConstructNoInit()
 		&FactoryProducedBuildingTypes, &FactoryProducedUnitTypes, &FactoryProducedInfantryTypes,
 		&FactoryProducedAircraftTypes}; // +0x5500 .. +0x55DC
 	for (CounterClass * counter : counters) {
-		Seam::CounterClass_NoInit(counter); // 0x49F9B0
+		counter->ConstructNoInit(); // 0x49F9B0
 	}
 	Construct_Empty(AngerNodes); // +0x5604 (0x5106E0)
 	Construct_Empty(ScoutNodes); // +0x561C (0x510780)
@@ -1016,7 +990,7 @@ void HouseClass::ConstructNoInit()
 		new (&ship) DropshipStruct(); // 0x4B69B0
 		ship.Timer.Clock = clock;
 	}
-	Seam::BaseClass_NoInit(&Base); // +0x5700 (0x42F1E0)
+	Base.ConstructNoInit(); // +0x5700 (0x42F1E0)
 	Construct_Empty(WaypointPath); // +0x16064 (inlined)
 	// The object's four vtables and the three of the interfaces at +0x24,
 	// +0x28 and +0x2C are the language's part.

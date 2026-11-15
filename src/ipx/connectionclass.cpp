@@ -59,6 +59,7 @@ ConnectionClass::~ConnectionClass()
 
 // gamemd 0x48BF10 ConnectionClass::Init()
 // gamemd 0x53F4E0 IPXConnClass::Init() (the thunk into 0x48BF10, IPXConnClass slot 1)
+// gamemd 0x5EF280 NullModemConnClass::Init() (the thunk into 0x48BF10, NullModemConnClass slot 1)
 void ConnectionClass::Init()
 {
 	NumRecNoAck = 0;  // +0x34

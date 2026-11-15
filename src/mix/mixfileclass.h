@@ -56,6 +56,16 @@ public:
 	static MixFileClass * NeutralMD; // 0x884E58
 	static MixFileClass * Neutral;   // 0x884E5C
 
+	// The theater archives Theater::Init opens (YRpp GenericMixFiles's
+	// names): <ControlFileName>.MIX, <ControlFileName>MD.MIX (snow only),
+	// <Extension>.MIX, <ArtFileName>.MIX and <PaletteFileName>MD.MIX; null
+	// when not open.
+	static MixFileClass * THEATER_TEMPERAT;   // 0x884E08
+	static MixFileClass * THEATER_TEMPERATMD; // 0x884E0C
+	static MixFileClass * THEATER_TEM;        // 0x884E10
+	static MixFileClass * THEATER_ISOTEMP;    // 0x884E1C
+	static MixFileClass * THEATER_ISOTEM;     // 0x884E20
+
 	// (?) The public key the archives' Blowfish keys are deciphered with
 	// (0x886980). Its static initializer (0x40D9C0) is the PKey
 	// constructor (both numbers 0); WinMain fills it from the key text

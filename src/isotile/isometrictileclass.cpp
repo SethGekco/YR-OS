@@ -3,7 +3,27 @@
 #include "core/basicstructures.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "swizzle/swizzlemanagerclass.h"
+#include "game/initialvalues.h"
 #include "trigger/triggerimage.h"
+
+DynamicVectorClass<IsometricTileClass *> IsometricTileClass::Array; // 0x87F750
+
+// gamemd 0x543780 IsometricTileClass::IsometricTileClass(int, CellStruct const&)
+IsometricTileClass::IsometricTileClass(int typeIndex, CellStruct const & mapCoords)
+{
+	// ObjectClass::ObjectClass (0x5F3900), then the type and the four
+	// vtables (0x7EC258, 0x7EC23C, 0x7EC234, 0x7EC22C).
+	Type = IsometricTileTypeClass::Array.Items[typeIndex]; // 0xA8ED2C, +0xAC
+	if (mapCoords.X != InitialValues::g_aa06d0 || mapCoords.Y != InitialValues::g_aa06d2) { // 0xAA06D0: the zero cell
+		CoordStruct const coords{mapCoords.X * 256 + 128, mapCoords.Y * 256 + 128, 0};
+		InLimbo = false; // +0x81
+		SetLocation(coords); // through the class's own vtable slot 109 (0x7EC40C): 0x5F6940
+		Mark(MarkType::Down); // slot 73 (+0x124), the answer dropped
+	}
+	// DynamicVectorClass::AddItem, inlined in the executable: a tile the
+	// full vector cannot take is not listed.
+	Array.AddItem(this); // 0x87F750
+}
 
 // gamemd 0x543AB0 IsometricTileClass::GetClassID(ClassID *) const
 long IsometricTileClass::GetClassID(ClassID * id) const

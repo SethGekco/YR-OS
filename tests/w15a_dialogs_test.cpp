@@ -8,8 +8,10 @@
 // through UI::GetResource (FindResourceA, LoadResource, LockResource);
 // CreateDialogIndirectParamA, DestroyWindow, SetForegroundWindow, SetFocus,
 // SetWindowLongA, GetDlgItem, SendMessageA, EnableWindow and ShowWindow are
-// the handlers below; the owner-draw fade (0x608070) and the dialogs'
-// common procedure (0x622B50) are pending seams answered here. No input
+// the handlers below; the dialogs' common procedure (0x622B50) is a
+// pending seam answered here. The owner-draw fade (0x608070, real since
+// wave 17a) finds none of these windows in OwnerDraw::Dialogs and does
+// nothing. No input
 // manager exists, so its message pump is skipped (the deliberate guard).
 // The status dialog's procedure (0x6232B0) is not a ledger function; its
 // checks ride along.
@@ -68,7 +70,7 @@ std::vector<Created> created;
 void * nextWindow = nullptr;
 
 // Every other call, in order: "destroy 0x..", "front 0x..", "focus 0x..",
-// "fade 0x..", "long ..", "item ..", "send ..", "enable ..", "show ..".
+// "long ..", "item ..", "send ..", "enable ..", "show ..".
 std::vector<std::string> calls;
 
 std::string Text(char const * what, std::uintptr_t value)
@@ -136,10 +138,6 @@ void Install()
 		calls.push_back(Text("show", Value(window)) + Text("", static_cast<std::uintptr_t>(command)));
 		return 0;
 	};
-	Pending::Install(0x608070, [](void * window) {
-		calls.push_back(Text("fade", Value(window)));
-		return true;
-	});
 }
 
 std::intptr_t DummyProc(void *, unsigned, std::uintptr_t, std::intptr_t)
@@ -220,8 +218,8 @@ void TestEnd()
 	UI::TopDialog = Handle(0x30);
 	UI::TopDialogValue = 3;
 	UI::EndDialog(Handle(0x20));
-	Check("end middle: faded, destroyed, the top forward and focused",
-		calls == std::vector<std::string>{"fade 20", "destroy 20", "front 30", "focus 30"});
+	Check("end middle: destroyed, the top forward and focused",
+		calls == std::vector<std::string>{"destroy 20", "front 30", "focus 30"});
 	Check("end middle: the top moved down", UI::DialogCount == 2 && UI::DialogStack[0].Window == Handle(0x10)
 		&& UI::DialogStack[1].Window == Handle(0x30) && UI::DialogStack[1].Value == 3);
 	Check("end middle: the freed entry cleared", UI::DialogStack[2].Window == nullptr && UI::DialogStack[2].Value == 0);
@@ -230,8 +228,7 @@ void TestEnd()
 	// The top one: the one under it comes up.
 	calls.clear();
 	UI::EndDialog(Handle(0x30));
-	Check("end top: the one below forward", calls == std::vector<std::string>{"fade 30", "destroy 30", "front 10",
-												 "focus 10"});
+	Check("end top: the one below forward", calls == std::vector<std::string>{"destroy 30", "front 10", "focus 10"});
 	Check("end top: one left, on top", UI::DialogCount == 1 && UI::TopDialog == Handle(0x10) && UI::TopDialogValue == 1
 		&& UI::DialogStack[1].Window == nullptr);
 
@@ -239,22 +236,22 @@ void TestEnd()
 	calls.clear();
 	UI::EndDialog(Handle(0x10));
 	std::string const game = Text("", Value(&gameWindow));
-	Check("end last: the game window forward and focused", calls.size() == 4 && calls[2] == "front" + game
-		&& calls[3] == "focus" + game);
+	Check("end last: the game window forward and focused", calls.size() == 3 && calls[1] == "front" + game
+		&& calls[2] == "focus" + game);
 	Check("end last: none on top", UI::DialogCount == 0 && UI::TopDialog == nullptr && UI::TopDialogValue == 0
 		&& UI::DialogStack[0].Window == nullptr);
 
 	// Not on the stack (or an empty stack): destroyed, nothing more.
 	calls.clear();
 	UI::EndDialog(Handle(0x40));
-	Check("end, empty stack: destroyed only", calls == std::vector<std::string>{"fade 40", "destroy 40"});
+	Check("end, empty stack: destroyed only", calls == std::vector<std::string>{"destroy 40"});
 	UI::DialogStack[0] = UI::DialogStackEntry{Handle(0x10), 1};
 	UI::DialogCount = 1;
 	UI::TopDialog = Handle(0x10);
 	UI::TopDialogValue = 1;
 	calls.clear();
 	UI::EndDialog(Handle(0x40));
-	Check("end, not on the stack: destroyed only", calls == std::vector<std::string>{"fade 40", "destroy 40"}
+	Check("end, not on the stack: destroyed only", calls == std::vector<std::string>{"destroy 40"}
 		&& UI::DialogCount == 1 && UI::TopDialog == Handle(0x10) && UI::DialogStack[0].Window == Handle(0x10));
 	Game::hWnd = saved;
 }
@@ -328,7 +325,6 @@ int main()
 	TestEnd();
 	TestStatus();
 	Reset();
-	Pending::Remove(0x608070);
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

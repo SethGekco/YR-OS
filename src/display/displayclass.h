@@ -271,6 +271,45 @@ public:
 	// none.
 	bool ConvertAction(CellStruct const & cell, bool shrouded, ObjectClass * object, int action, bool miniMap);
 
+	// The mouse action over `cell` holding `object` (or null) (YRpp's name
+	// and parameters; non-virtual, and it reads the one map object's
+	// fields, Instance, not `this`'s). With a selection (ObjectClass::
+	// CurrentObjects not empty) it is the selected object's that should
+	// act (ObjectClass::SelectedObjectFor, on `object`, else on `cell`):
+	// its MouseOverObject(object, false), or without an object its
+	// MouseOverCell(cell, the low byte of `flags`, false). Otherwise,
+	// starting from 0 (none):
+	//  - The object may be told apart unless it is a techno not the
+	//    player's that is cloaked (CloakState 2) on a cell the player does
+	//    not sense, or of an Invisible type; nor an enemy building at
+	//    translucency 15 on a cell the player does not sense. When it may,
+	//    7 (select) for an object that CanBeSelected, unless it is a
+	//    fogged building or a spawned techno; then 0x3D over a beacon
+	//    (BeaconManagerClass::BeaconAt the cell's centre at its level).
+	//  - Repair mode: 10 for the player's object that CanBeRepaired, else
+	//    0xF.
+	//  - Power toggle mode: 0x21 for the player's selectable building, not
+	//    IsStrange, of a TogglePower type that drains power (Drain above 0)
+	//    or needs it (Powered); else 0x22.
+	//  - Planning mode (the planning waypoint under the cell, of the
+	//    player's house, and its path): 0x30 while a waypoint is being
+	//    moved (unknown_11BC); with a force-select key down (either of the
+	//    two game options' keys), over a waypoint of the selected path
+	//    that has room and a waypoint after it: 0x2F; over any waypoint
+	//    0x2E; with a selected path that has room, on a usable cell (level
+	//    checked) 0x2A; else 0x2B.
+	//  - Beacon mode: 0x3C.
+	//  - Sell mode: for the player's object that CanBeSold, 0xC for a
+	//    building that is not IsStrange and 0xE otherwise; without one,
+	//    0xC on a cell neither shrouded nor fogged (its centre at the
+	//    ground's height) with a wall of the player's (an overlay of a
+	//    Wall type, its WallOwnerIndex the player's house), else 0xE.
+	//  - Aiming a superweapon (CurrentSWTypeIndex): the type's
+	//    MouseOverObject(cell, object) when it is not 0.
+	// Then 0 over a planning waypoint becomes 0x2C; and while a building
+	// is being placed (CurrentBuildingType) the answer is 0.
+	int DecideAction(CellStruct const & cell, ObjectClass * object, unsigned flags);
+
 	// (?) Colours 1 to 8 of the mouse palette (WWMouseClass::MousePalette's
 	// PaletteData) become the eight WAYPOINT.PAL colours of planning path
 	// `pathIndex` (path % 12 times 8 on; -1 the first eight), packed
@@ -532,6 +571,14 @@ public:
 	// Slot 13: takes `gadget` out of the Buttons list, which becomes what is
 	// left of it; false when it is not listed.
 	bool RemoveButton(GadgetClass * gadget);
+
+	// Slot 8 (+0x20, Init_IO) as DisplayClass has it: the GScreen part's
+	// first (0x4F42E0: the button list forgotten); then, outside
+	// Armageddon mode, the battlefield's gadget (DisplayTacticalClass::
+	// Instance, 0x8A06F8) unlinked (LinkClass::Zap: its neighbours
+	// forgotten, not told) and put on the list (slot 12, AddButton; its
+	// answer dropped). RadarClass::Init_IO calls it first.
+	void Init_IO();
 
 	// (YRpp GScreenClass::UpdatePrimarySurface, also DoBlit; a __fastcall
 	// static: `mouseCaptured` in CL, `surface` in EDX) Shows `rect` of

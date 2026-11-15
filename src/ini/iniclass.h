@@ -498,6 +498,13 @@ public:
 	// groups. Answers the bytes written; 0 for a null section.
 	int ReadUUBlock(char const * section, void * buffer, int length);
 
+	// The other way (YRpp's name): the section is cleared (Clear), then
+	// `length` bytes of `buffer` go through a BufferStraw and a coding
+	// Base64Straw, 70 characters at a time, into the entries "1", "2", ...
+	// (WriteString). False, with nothing done, for a null section or
+	// buffer or a length below 1; true otherwise.
+	bool WriteUUBlock(char const * section, void * buffer, int length);
+
 	// (?) The cipher key in this INI: the exponent from the [PrivateKey]
 	// block, or with `fast` the number 65537 (no block read), then the
 	// modulus from the [PublicKey] block (DER INTEGERs, PKey::DecodeExponent

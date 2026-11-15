@@ -59,6 +59,17 @@ public:
 	// types read their art keys from. Empty until the game loads it.
 	static CCINIClass INI_Art;
 
+	// The settings INI (YRpp CCINIClass::INI_RA2MD; the object at
+	// 0x8870C0, made by the start-up initializer 0x40E270): RA2MD.INI, the
+	// player's options, which the session writes back. Empty until the
+	// game loads it.
+	static CCINIClass INI_RA2MD;
+
+	// The rules INI (YRpp CCINIClass::INI_Rules): a pointer, null until
+	// the start-up code points it at the rules file it read (MERGE: that
+	// code is not converted).
+	static CCINIClass * INI_Rules; // 0x887048
+
 	bool Digested = false;          // +0x40  YRpp: a one-bit field
 	unsigned char Digest[20] = {};  // +0x44
 };

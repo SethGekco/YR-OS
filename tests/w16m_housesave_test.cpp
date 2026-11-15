@@ -6,14 +6,13 @@
 // disassembly's write order, the loaded house against the saved one and
 // the swizzle manager's requests in the order of the disassembly. The
 // base plan's and the counters' savers, loaders and loading constructors
-// are the lower range's (seams 0x42F070, 0x49FB70, 0x42EE30, 0x49FBE0,
-// 0x42F1E0, 0x49F9B0); the handlers here write and read a marker each.
-// The stream is tests/w15u_memstorage.h's; failing ones are the test's
-// own. Expected values by hand.
+// (0x42F070, 0x49FB70, 0x42EE30, 0x49FBE0, 0x42F1E0, 0x49F9B0) are real
+// since wave 17a (tests/w17a_basesave_test.cpp pins them): the stream
+// holds their bytes. The stream is tests/w15u_memstorage.h's; failing ones
+// are the test's own. Expected values by hand.
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "platform/com.h"
-#include "runtime/pending.h"
 #include "super/superclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "w15u_memstorage.h"
@@ -78,9 +77,11 @@ struct FailingStream : IStream
 	std::vector<unsigned char> Bytes;
 };
 
+// The houses here are never destroyed: their destructor (0x4F7140,
+// tests/w17a_housedestroy_test.cpp) would delete the fakes they hold.
 HouseClass & Filled()
 {
-	static HouseClass house;
+	static HouseClass & house = *new HouseClass(); // never destroyed
 	static StartingTechnoStruct first{Fake<TechnoTypeClass>(0x5150), CellStruct{12, -3}};
 	static StartingTechnoStruct second{Fake<TechnoTypeClass>(0x5160), CellStruct{40, 41}};
 	static bool made = false;
@@ -175,7 +176,7 @@ void TestImage()
 		&& Word(image, 0x264) == 2 && Word(image, 0x268) == 10 && Word(image, 0x78) == 3);
 	Check("image: the end", Word(image, 0x160B0) == 1200 && Word(image, 0x57E0) == 0);
 
-	static HouseClass copy;
+	static HouseClass & copy = *new HouseClass(); // never destroyed
 	copy.Unpack_Image(image.data());
 	Check("unpack: fields back", copy.ArrayIndex == 3 && copy.Type == house.Type && copy.FirepowerMultiplier == 1.25
 		&& copy.IsHumanPlayer && copy.Defeated && copy.TechLevel == 7 && copy.Balance == 5000
@@ -198,30 +199,6 @@ void TestImage()
 	Check("unpack: packed again, the same but for the vector headers", again == image);
 }
 
-struct Savers
-{
-	Savers()
-		: Base(0x42F070,
-			  [this](BaseClass * base, IStream * stream) -> long {
-				  ++BaseCalls;
-				  unsigned char const marker[4] = {0xBA, 0x5E, 0, static_cast<unsigned char>(base->PercentBuilt)};
-				  stream->Write(marker, 4, nullptr);
-				  return static_cast<long>(0x80004005u); // not looked at
-			  })
-		, Counter(0x49FB70, [this](CounterClass const * counter, IStream * stream) -> long {
-			++CounterCalls;
-			unsigned char const marker[2] = {0xC0, static_cast<unsigned char>(counter->Total)};
-			stream->Write(marker, 2, nullptr);
-			return static_cast<long>(0x80004005u);
-		})
-	{
-	}
-	int BaseCalls = 0;
-	int CounterCalls = 0;
-	Pending::Handler Base;
-	Pending::Handler Counter;
-};
-
 void TestSave()
 {
 	HouseClass & house = Filled();
@@ -234,7 +211,6 @@ void TestSave()
 	}
 	std::vector<unsigned char> bytes;
 	{
-		Savers savers;
 		int live = 0;
 		int commits = 0;
 		auto * const stream = new W15uStorage::MemoryStream(bytes, live, commits); // one reference
@@ -244,23 +220,25 @@ void TestSave()
 		Check("save: the stream let go", live == 0);
 		Check("save: 0", result == 0);
 		Check("save: not dirty", !house.Dirty);
-		Check("save: the savers once each, their answers not read", savers.BaseCalls == 1 && savers.CounterCalls == 12);
 	}
 
-	// The address, the image, the base's marker, the twelve counters'.
+	// The address, the image, the base plan (its own 0x78 bytes, then
+	// three empty lists), the twelve counters (Total, a capacity of 0).
 	std::size_t at = 0;
 	Check("save: the address", Word(bytes, 0) == IdOf(&house));
 	at = 4;
 	Check("save: the image", bytes.size() > at + 0x160B8 && Word(bytes, at + 0x30) == 3 && Word(bytes, at + 0x30C) == 5000);
 	at += 0x160B8;
-	Check("save: the base plan", bytes[at] == 0xBA && bytes[at + 1] == 0x5E && bytes[at + 3] == 64);
-	at += 4;
+	Check("save: the base plan", Word(bytes, at + 0x1C) == 64 && Half(bytes, at + 0x50) == 50
+		&& Half(bytes, at + 0x52) == 60 && Word(bytes, at + 0x74) == IdOf(&house) && Word(bytes, at + 0x78) == 0
+		&& Word(bytes, at + 0x7C) == 0 && Word(bytes, at + 0x80) == 0);
+	at += 0x84;
 	bool counted = true;
 	for (int i = 0; i < 12; ++i) {
-		counted = counted && bytes[at + 2 * i] == 0xC0 && bytes[at + 2 * i + 1] == 100 + i;
+		counted = counted && Word(bytes, at + 8 * i) == static_cast<unsigned>(100 + i) && Word(bytes, at + 8 * i + 4) == 0;
 	}
 	Check("save: the counters in order", counted);
-	at += 24;
+	at += 96;
 	Check("save: Supers", Word(bytes, at) == 2 && Word(bytes, at + 4) == 0x4440 && Word(bytes, at + 8) == 0x4450);
 	at += 12;
 	Check("save: RelatedTags", Word(bytes, at) == 1 && Word(bytes, at + 4) == 0x6660);
@@ -289,37 +267,41 @@ void TestSave()
 	Check("save: no outside AI, the end", Word(bytes, at) == 0 && bytes.size() == at + 4);
 
 	// A failed write ends the save with its answer: the image (writes 1
-	// and 2) fails before the savers; after it come the 13 markers the
-	// handlers write, then Supers' count; the last word is the last
-	// write.
+	// and 2) fails before the base plan; after it come the base plan's 4
+	// writes and the counters' 24, then Supers' count; the last word is
+	// the last write. The base plan's and the counters' answers are not
+	// looked at: a failure there stops only their own writing.
 	{
-		Savers counting;
 		FailingStream failing;
 		failing.FailAt = 2;
 		Check("save: a failed image", house.Save(&failing, 0) == static_cast<long>(0x80030070u)
-			&& counting.BaseCalls == 0 && failing.Writes == 2);
+			&& failing.Writes == 2 && failing.Bytes.size() == 4);
 	}
 	{
-		Savers counting;
 		FailingStream failing;
-		failing.FailAt = 2 + 13 + 1;
-		Check("save: a failed count", house.Save(&failing, 0) == static_cast<long>(0x80030070u)
-			&& counting.CounterCalls == 12 && failing.Writes == 2 + 13 + 1);
+		failing.FailAt = 3;
+		Check("save: a failed base plan stops its own writes and the counters' after one each",
+			house.Save(&failing, 0) == static_cast<long>(0x80030070u) && failing.Writes == 2 + 1 + 12 + 1);
 	}
 	{
-		// Writes after the markers: Supers 3, RelatedTags 2, Anger 2,
+		FailingStream failing;
+		failing.FailAt = 2 + 28 + 1;
+		Check("save: a failed count", house.Save(&failing, 0) == static_cast<long>(0x80030070u)
+			&& failing.Writes == 2 + 28 + 1);
+	}
+	{
+		// Writes after the counters: Supers 3, RelatedTags 2, Anger 2,
 		// Scout 3, the eleven lists 1 + 4 + 8 + 2 = 15, starting units
 		// 1 + 3 * 2 = 7: 32; the 33rd is the AI word.
-		Savers counting;
 		FailingStream failing;
-		failing.FailAt = 2 + 13 + 33;
+		failing.FailAt = 2 + 28 + 33;
 		Check("save: the last word's answer", house.Save(&failing, 0) == static_cast<long>(0x80030070u)
-			&& failing.Writes == 2 + 13 + 33);
-		failing.FailAt = 2 + 13 + 32;
+			&& failing.Writes == 2 + 28 + 33);
+		failing.FailAt = 2 + 28 + 32;
 		failing.Writes = 0;
 		failing.Bytes.clear();
 		Check("save: a failed cell write", house.Save(&failing, 0) == static_cast<long>(0x80030070u)
-			&& failing.Writes == 2 + 13 + 32);
+			&& failing.Writes == 2 + 28 + 32);
 	}
 }
 
@@ -347,46 +329,6 @@ struct ReadFailing : IStream
 	unsigned long Position = 0;
 	int FailAt = 1 << 30;
 	int Reads = 0;
-};
-
-// The lower range's loaders and loading constructors: each notes itself in
-// Events (C a counter's constructor, B the base plan's, L the base plan's
-// load, c a counter's load). The loads read the savers' markers back and
-// answer a failure, which the house does not look at.
-struct Loaders
-{
-	Loaders()
-		: BaseNoInit(0x42F1E0, [this](BaseClass * base) {
-			Events += 'B';
-			BaseSeen = base;
-		})
-		, CounterNoInit(0x49F9B0, [this](CounterClass * counter) {
-			Events += 'C';
-			counter->Total = 0;
-		})
-		, BaseLoad(0x42EE30,
-			  [this](BaseClass * base, IStream * stream) -> long {
-				  Events += 'L';
-				  unsigned char marker[4] = {};
-				  stream->Read(marker, 4, nullptr);
-				  base->PercentBuilt = marker[0] == 0xBA && marker[1] == 0x5E ? marker[3] + 1 : -1;
-				  return static_cast<long>(0x80004005u);
-			  })
-		, CounterLoad(0x49FBE0, [this](CounterClass * counter, IStream * stream) -> long {
-			Events += 'c';
-			unsigned char marker[2] = {};
-			stream->Read(marker, 2, nullptr);
-			counter->Total = marker[0] == 0xC0 ? 1000 + marker[1] : -1;
-			return static_cast<long>(0x80004005u);
-		})
-	{
-	}
-	std::string Events;
-	BaseClass * BaseSeen = nullptr;
-	Pending::Handler BaseNoInit;
-	Pending::Handler CounterNoInit;
-	Pending::Handler BaseLoad;
-	Pending::Handler CounterLoad;
 };
 
 // A superweapon that counts its deletions.
@@ -456,7 +398,7 @@ bool Request(int index, unsigned id, void const * where)
 
 void TestNoInit()
 {
-	static HouseClass house;
+	static HouseClass & house = *new HouseClass(); // never destroyed
 	house.RelatedTags.AddItem(Fake<TagClass>(0x10));
 	house.Grinders.AddItem(Fake<BuildingClass>(0x20));
 	house.Supers.AddItem(Fake<SuperClass>(0x30));
@@ -471,16 +413,22 @@ void TestNoInit()
 	house.DropshipData[2].Timer.Clock = 8;
 	house.DropshipData[2].Types[1] = Fake<TechnoTypeClass>(0x60);
 	house.Balance = 77;
+	house.OwnedUnitTypes.Increment(4); // storage the loading constructor forgets
+	house.Base.BaseNodes.AddItem(BaseNodeClass{});
+	house.Base.Cells_38.AddItem(CellStruct{1, 2});
+	house.Base.PercentBuilt = 12;
 	Unsorted::CurrentFrame = 345;
-	Loaders loaders;
 	house.ConstructNoInit();
 	Check("noinit: every list anew", Fresh(house.RelatedTags) && Fresh(house.ConYards) && Fresh(house.Grinders)
 		&& Fresh(house.FactoryPlants) && Fresh(house.StartingUnits) && Fresh(house.Supers) && Fresh(house.AngerNodes)
 		&& Fresh(house.ScoutNodes) && Fresh(house.WaypointPath));
 	Check("noinit: the repair timer started now, empty, its clock kept", house.RepairTimer.StartTime == 345
 		&& house.RepairTimer.Clock == 6 && house.RepairTimer.TimeLeft == 0);
-	Check("noinit: the counters' and the base plan's constructors", loaders.Events == "CCCCCCCCCCCCB"
-		&& loaders.BaseSeen == &house.Base && house.OwnedAircraftTypes.Total == 0);
+	Check("noinit: the counters' and the base plan's constructors (0x49F9B0, 0x42F1E0)",
+		house.OwnedAircraftTypes.Total == 0 && house.OwnedUnitTypes.Total == 0 && house.OwnedUnitTypes.Items == nullptr
+		&& house.OwnedUnitTypes.Capacity == 0 && house.OwnedUnitTypes.IsInitialized && !house.OwnedUnitTypes.IsAllocated
+		&& Fresh(house.Base.BaseNodes) && Fresh(house.Base.Cells_24) && Fresh(house.Base.Cells_38)
+		&& house.Base.PercentBuilt == 12);
 	DropshipStruct const & ship = house.DropshipData[2];
 	Check("noinit: the drop ships again, clock and types kept", ship.Count == 0 && ship.TotalCost == 0
 		&& ship.Timer.StartTime == 345 && ship.Timer.TimeLeft == 0x7FFFFFFF && ship.Timer.Clock == 8
@@ -529,6 +477,10 @@ void TestLoad()
 			&house.FactoryProducedUnitTypes, &house.FactoryProducedInfantryTypes, &house.FactoryProducedAircraftTypes};
 		counters[i]->Total = 100 + i;
 	}
+	// One counter with storage (a capacity of 12); the others have none,
+	// and a counter loaded with capacity 0 loses its Total (quirk).
+	house.FactoryProducedAircraftTypes.Increment(2);
+	house.FactoryProducedAircraftTypes.Total = 111;
 	house.DropshipData[1].Count = 2;
 	house.DropshipData[1].Types[0] = Fake<TechnoTypeClass>(0xD0D0);
 	house.DropshipData[1].Timer.Clock = 5;
@@ -536,7 +488,6 @@ void TestLoad()
 	house.RepairTimer.Clock = 4;
 	std::vector<unsigned char> bytes;
 	{
-		Savers savers;
 		int live = 0;
 		int commits = 0;
 		auto * const stream = new W15uStorage::MemoryStream(bytes, live, commits);
@@ -545,7 +496,7 @@ void TestLoad()
 	}
 
 	// The house loaded over holds lists of its own.
-	static HouseClass loaded;
+	static HouseClass & loaded = *new HouseClass(); // never destroyed
 	loaded.Buildings.AddItem(Fake<BuildingClass>(0xB1));
 	loaded.SecretLabs.AddItem(Fake<BuildingClass>(0xB2));
 	loaded.StartingUnits.AddItem(new StartingTechnoStruct{Fake<TechnoTypeClass>(0xB3), CellStruct{1, 2}});
@@ -560,27 +511,25 @@ void TestLoad()
 	Unsorted::CurrentFrame = 600;
 	Clear_Swizzles();
 	long result = 0;
-	std::string events;
 	{
-		Loaders loaders;
 		int live = 0;
 		int commits = 0;
 		std::vector<unsigned char> copy = bytes;
 		auto * const stream = new W15uStorage::MemoryStream(copy, live, commits);
 		result = loaded.Load(stream);
 		stream->Release();
-		events = loaders.Events;
 	}
 	Check("load: 0 (the AI word's read)", result == 0);
 	Check("load: the old superweapons deleted, the connection point let go", CountedSuper::Deleted == 2
 		&& point.Releases == 3 && point.References == 0);
-	Check("load: the loading constructors, then the base plan's and the counters' loads", events
-		== "CCCCCCCCCCCCBLcccccccccccc");
 	Check("load: the image", loaded.ArrayIndex == 3 && loaded.Balance == 5000 && loaded.TechLevel == 7
 		&& loaded.FirepowerMultiplier == 1.25 && std::strcmp(loaded.PlainName, "Americans") == 0
 		&& loaded.Color.B == 30 && loaded.Base.Center.Y == 60);
-	Check("load: the base plan's and the counters' loads ran after the image", loaded.Base.PercentBuilt == 65
-		&& loaded.OwnedBuildingTypes.Total == 1100 && loaded.FactoryProducedAircraftTypes.Total == 1111);
+	Check("load: the base plan's and the counters' loads ran after the image", loaded.Base.PercentBuilt == 64
+		&& loaded.Base.Center.X == 50 && Fresh(loaded.Base.BaseNodes) && loaded.OwnedBuildingTypes.Total == 0
+		&& loaded.OwnedBuildingTypes.Capacity == 0 && loaded.FactoryProducedAircraftTypes.Total == 111
+		&& loaded.FactoryProducedAircraftTypes.Capacity == 12 && loaded.FactoryProducedAircraftTypes.Items[2] == 1
+		&& loaded.FactoryProducedAircraftTypes.Items[11] == 0);
 	Check("load: the repair timer started now (clock from the image)", loaded.RepairTimer.StartTime == 600
 		&& loaded.RepairTimer.TimeLeft == 0 && loaded.RepairTimer.Clock == 4);
 	DropshipStruct const & ship = loaded.DropshipData[1];
@@ -596,18 +545,20 @@ void TestLoad()
 		&& loaded.StartingUnits.Items[0]->Cell.Y == -3 && loaded.StartingUnits.Items[1]->Cell.X == 40
 		&& loaded.StartingUnits.Items[1]->Cell.Y == 41);
 	// The requests in the order of the disassembly; the null pointers of
-	// the image are not recorded. The first scout entry is null (Changed),
-	// the second handed over once.
+	// the image are not recorded. The base plan's owner comes first (its
+	// load); the first scout entry is null (Changed), the second handed
+	// over once.
 	SwizzleManagerClass const & swizzle = SwizzleManagerClass::Instance;
-	bool const order = Request(0, 0x1234, &loaded.Type) && Request(1, 0x3330, &loaded.Primary_ForShips)
-		&& Request(2, 0x2220, &loaded.PlanningPaths[2]) && Request(3, 0x7770, &loaded.AngerNodes.Items[0].House)
-		&& Request(4, 0x7790, &loaded.ScoutNodes.Items[1].House) && Request(5, 0x4440, &loaded.Supers.Items[0])
-		&& Request(6, 0x4450, &loaded.Supers.Items[1]) && Request(7, 0x6660, &loaded.RelatedTags.Items[0])
-		&& Request(8, 0x8880, &loaded.Buildings.Items[0]) && Request(9, 0x8890, &loaded.Buildings.Items[1])
-		&& Request(10, 0x88A0, &loaded.Buildings.Items[2]) && Request(11, 0x9990, &loaded.FactoryPlants.Items[0])
-		&& Request(12, 0x5150, &loaded.StartingUnits.Items[0]->Unit)
-		&& Request(13, 0x5160, &loaded.StartingUnits.Items[1]->Unit);
-	Check("load: the swizzle requests", order && swizzle.Swizzles_Old.Count == 14);
+	bool const order = Request(0, IdOf(&house), &loaded.Base.Owner) && Request(1, 0x1234, &loaded.Type)
+		&& Request(2, 0x3330, &loaded.Primary_ForShips)
+		&& Request(3, 0x2220, &loaded.PlanningPaths[2]) && Request(4, 0x7770, &loaded.AngerNodes.Items[0].House)
+		&& Request(5, 0x7790, &loaded.ScoutNodes.Items[1].House) && Request(6, 0x4440, &loaded.Supers.Items[0])
+		&& Request(7, 0x4450, &loaded.Supers.Items[1]) && Request(8, 0x6660, &loaded.RelatedTags.Items[0])
+		&& Request(9, 0x8880, &loaded.Buildings.Items[0]) && Request(10, 0x8890, &loaded.Buildings.Items[1])
+		&& Request(11, 0x88A0, &loaded.Buildings.Items[2]) && Request(12, 0x9990, &loaded.FactoryPlants.Items[0])
+		&& Request(13, 0x5150, &loaded.StartingUnits.Items[0]->Unit)
+		&& Request(14, 0x5160, &loaded.StartingUnits.Items[1]->Unit);
+	Check("load: the swizzle requests", order && swizzle.Swizzles_Old.Count == 15 && loaded.Base.Owner == nullptr);
 	Check("load: the pointers cleared for the manager, the earlier scout null", loaded.Type == nullptr
 		&& loaded.Supers.Items[1] == nullptr && loaded.ScoutNodes.Items[0].House == nullptr
 		&& loaded.ScoutNodes.Items[1].House == nullptr && loaded.StartingUnits.Items[1]->Unit == nullptr);
@@ -619,7 +570,6 @@ void TestLoad()
 	// nothing, so the words keep the first unit's X and Y.
 	std::size_t const cut = bytes.size() - 4 - 4;
 	{
-		Loaders loaders;
 		Clear_Swizzles();
 		int live = 0;
 		int commits = 0;
@@ -635,7 +585,6 @@ void TestLoad()
 	// there the answer is STG_E_READFAULT, with an unknown one
 	// REGDB_E_CLASSNOTREG.
 	{
-		Loaders loaders;
 		Clear_Swizzles();
 		int live = 0;
 		int commits = 0;
@@ -656,10 +605,10 @@ void TestLoad()
 	}
 
 	// A failed read ends the load with its answer: the address (read 1),
-	// then, after the base plan's (3) and the counters' (4 to 15) reads,
-	// Supers' count (16); the AI word is the last read.
+	// then, after the image (2), the base plan's 4 reads (3 to 6) and the
+	// counters' 36 (two each and the twelve counts of the one with
+	// storage: 7 to 42), Supers' count (43); the AI word is the last read.
 	{
-		Loaders loaders;
 		Clear_Swizzles();
 		ReadFailing failing;
 		failing.Bytes = bytes;
@@ -667,31 +616,39 @@ void TestLoad()
 		CountedSuper::Deleted = 0;
 		loaded.Supers.AddItem(new CountedSuper);
 		Check("load: a failed address read", loaded.Load(&failing) == static_cast<long>(0x8003001Eu)
-			&& loaders.Events.empty() && CountedSuper::Deleted == 1 && loaded.Supers.Count == 0);
+			&& failing.Reads == 1 && CountedSuper::Deleted == 1 && loaded.Supers.Count == 0);
 	}
 	{
-		Loaders loaders;
 		Clear_Swizzles();
 		ReadFailing failing;
 		failing.Bytes = bytes;
-		failing.FailAt = 16;
+		failing.FailAt = 43;
 		Check("load: a failed count read", loaded.Load(&failing) == static_cast<long>(0x8003001Eu)
-			&& loaders.Events == "CCCCCCCCCCCCBLcccccccccccc" && failing.Reads == 16 && loaded.Supers.Count == 0);
+			&& failing.Reads == 43 && loaded.Supers.Count == 0 && loaded.FactoryProducedAircraftTypes.Total == 111);
+	}
+	{
+		// A failed read in the base plan's load: the plan and every counter
+		// stop at their first read, the house goes on to Supers' count.
+		Clear_Swizzles();
+		ReadFailing failing;
+		failing.Bytes = bytes;
+		failing.FailAt = 4;
+		Check("load: a failed node count read", loaded.Load(&failing) == static_cast<long>(0x8003001Eu)
+			&& failing.Reads == 3 + 1 + 12 + 1 && loaded.Base.PercentBuilt == 64 && loaded.Base.Owner != nullptr);
 	}
 	{
 		// Supers 1 + 2, RelatedTags 2, Anger 2, Scout 3, the lists
-		// 1 + 4 + 8 + 2 = 15, the units 1 + 6: 32 after the 15.
-		Loaders loaders;
+		// 1 + 4 + 8 + 2 = 15, the units 1 + 6: 32 after the 42.
 		Clear_Swizzles();
 		ReadFailing failing;
 		failing.Bytes = bytes;
-		failing.FailAt = 15 + 32 + 1;
+		failing.FailAt = 42 + 32 + 1;
 		Check("load: a failed AI word read", loaded.Load(&failing) == static_cast<long>(0x8003001Eu)
-			&& failing.Reads == 48 && loaded.StartingUnits.Count == 2);
+			&& failing.Reads == 75 && loaded.StartingUnits.Count == 2);
 		Clear_Swizzles();
 		failing.Position = 0;
 		failing.Reads = 0;
-		failing.FailAt = 15 + 32;
+		failing.FailAt = 42 + 32;
 		Check("load: a failed Y read", loaded.Load(&failing) == static_cast<long>(0x8003001Eu)
 			&& loaded.StartingUnits.Count == 1);
 	}
@@ -701,7 +658,7 @@ void TestLoad()
 
 void TestConnectionPoints()
 {
-	static HouseClass house;
+	static HouseClass & house = *new HouseClass(); // never destroyed
 	Point first;
 	first.Names = ClassID{1, 2, 3, {4, 5, 6, 7, 8, 9, 10, 11}};
 	Point silent;

@@ -239,9 +239,9 @@ inline constexpr int g_886f94 = 0; // gamemd 0x40da80
 inline constexpr int g_886f98 = 0; // gamemd 0x40da80
 // 0x886f9c: also declared in src/sidebar/sidebarclass.cpp, src/sidebar/stripdraw.cpp
 inline constexpr int g_886f9c = 0; // gamemd 0x40da80
-// 0x886fa0 DSurface::ViewBounds: YRpp declares RectangleStruct; also declared in src/alphashape/alphashapeclass.cpp, src/building/buildingclass.cpp, src/building/buildingdestroy.cpp, src/building/buildingdraw.cpp, src/cell/cellclass.cpp, src/display/displayclass.cpp, src/display/displayview.cpp, src/ebolt/ebolt.cpp, src/graphics/surface.h, src/ionblast/ionblastclass.cpp, src/linetrail/linetrail.cpp, src/map/mapbridges.cpp, src/object/objectclass.cpp, src/overlaytype/overlaytypeclass.cpp, src/planning/planningtokenclass.cpp, src/shell/radialindicator.cpp, src/sidebar/sidebarlayout.cpp, src/spotlight/spotlightdraw.cpp, src/super/supereffects.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalscan.cpp, src/terrain/terrainclass.cpp, src/terrain/veinholemonsterclass.cpp
+// 0x886fa0 DSurface::ViewBounds: YRpp declares RectangleStruct; also declared in src/alphashape/alphashapeclass.cpp, src/building/buildingclass.cpp, src/building/buildingdestroy.cpp, src/building/buildingdraw.cpp, src/cell/cellclass.cpp, src/display/displayclass.cpp, src/display/displaytacticalclass.cpp, src/display/displayview.cpp, src/ebolt/ebolt.cpp, src/graphics/surface.h, src/ionblast/ionblastclass.cpp, src/linetrail/linetrail.cpp, src/map/mapbridges.cpp, src/object/objectclass.cpp, src/overlaytype/overlaytypeclass.cpp, src/planning/planningtokenclass.cpp, src/shell/radialindicator.cpp, src/sidebar/sidebarlayout.cpp, src/spotlight/spotlightdraw.cpp, src/super/supereffects.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalscan.cpp, src/techno/technolines.cpp, src/terrain/terrainclass.cpp, src/terrain/veinholemonsterclass.cpp
 inline constexpr int DSurface_ViewBounds = 0; // gamemd 0x40da20
-// 0x886fa4: also declared in src/building/buildingdestroy.cpp, src/cell/cellclass.cpp, src/display/displayclass.cpp, src/map/mapclass.cpp, src/overlay/overlayclass.cpp, src/overlaytype/overlaytypeclass.cpp, src/particle/particledraw.cpp, src/planning/planningtokenclass.cpp, src/sidebar/sidebarlayout.cpp, src/tactical/tacticalscan.cpp, src/terrain/veinholemonsterclass.cpp, src/voxelanim/voxelanimupdate.cpp, src/wave/wavedraw.cpp
+// 0x886fa4: also declared in src/building/buildingdestroy.cpp, src/cell/cellclass.cpp, src/display/displayclass.cpp, src/display/displaytacticalclass.cpp, src/map/mapclass.cpp, src/overlay/overlayclass.cpp, src/overlaytype/overlaytypeclass.cpp, src/particle/particledraw.cpp, src/planning/planningtokenclass.cpp, src/sidebar/sidebarlayout.cpp, src/tactical/tacticalscan.cpp, src/techno/technolines.cpp, src/terrain/veinholemonsterclass.cpp, src/voxelanim/voxelanimupdate.cpp, src/wave/wavedraw.cpp
 inline constexpr int g_886fa4 = 0; // gamemd 0x40da20
 // 0x886fa8: also declared in src/audio/vocclass.cpp, src/radar/radarclass.cpp, src/sidebar/sidebarclass.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalposition.cpp, src/tactical/tacticaltimer.cpp, src/techno/technovoxel.cpp, src/ui/wwmouseclass.cpp
 inline constexpr int g_886fa8 = 640; // gamemd 0x40da20
@@ -1047,7 +1047,7 @@ inline constexpr int g_89c84c = 0; // gamemd 0x43b0f0
 inline constexpr int g_89c850 = 0; // gamemd 0x43b0f0
 // 0x89c860 = 0.7853981633974483: bits 0x3fe921fb54442d18; from [0x7e3e80]=0.017453292519943295 * [0x7e1720]=45.0
 inline constexpr double g_89c860 = 0x1.921fb54442d18p-1; // gamemd 0x43afb0
-// 0x89c870
+// 0x89c870: also declared in src/building/buildingslots.cpp
 inline constexpr int g_89c870 = 128; // gamemd 0x43b110
 // 0x89c874
 inline constexpr int g_89c874 = 128; // gamemd 0x43b110
@@ -1629,7 +1629,7 @@ inline constexpr int g_89f664 = 128; // gamemd 0x49b350
 inline constexpr int g_89f668 = 0; // gamemd 0x49b350
 // 0x89f680 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7e5c48]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_89f680 = 0x1.921fb54442d18p+0; // gamemd 0x49f190
-// 0x89f688 Unsorted::AdjacentCell: YRpp declares CellStruct[]; also declared in src/aircraft/aircraftslots.cpp, src/astar/astarclass.cpp, src/building/buildingdestroy.cpp, src/building/buildinglaserfence.cpp, src/building/buildingunlimbo.cpp, src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h, src/cell/cellveins.cpp, src/display/displayclass.cpp, src/foot/footclass.cpp, src/foot/footclick.cpp, src/foot/footguard.cpp, src/foot/footmissions.cpp, src/locomotion/flylocomotionclass.cpp, src/locomotion/hoverlocomotionclass.cpp, src/locomotion/mechlocomotionclass.cpp, src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/maphighbridges.cpp, src/map/mapplaces.cpp, src/overlay/overlayclass.cpp, src/parasite/parasiteclass.cpp, src/team/reinforcements.cpp, src/techno/technodeploy.cpp, src/terrain/veinholemonsterclass.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp, src/unit/unitstate.cpp, src/unit/unitupdate.cpp, src/voxelanim/voxelanimupdate.cpp
+// 0x89f688 Unsorted::AdjacentCell: YRpp declares CellStruct[]; also declared in src/aircraft/aircraftslots.cpp, src/astar/astarclass.cpp, src/building/buildingdestroy.cpp, src/building/buildinglaserfence.cpp, src/building/buildingunlimbo.cpp, src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h, src/cell/cellveins.cpp, src/display/displayclass.cpp, src/foot/footclass.cpp, src/foot/footclick.cpp, src/foot/footguard.cpp, src/foot/footmissions.cpp, src/infantry/infantrymouse.cpp, src/locomotion/flylocomotionclass.cpp, src/locomotion/hoverlocomotionclass.cpp, src/locomotion/mechlocomotionclass.cpp, src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/maphighbridges.cpp, src/map/mapplaces.cpp, src/overlay/overlayclass.cpp, src/parasite/parasiteclass.cpp, src/team/reinforcements.cpp, src/techno/technodeploy.cpp, src/terrain/veinholemonsterclass.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp, src/unit/unitupdate.cpp, src/voxelanim/voxelanimupdate.cpp
 inline constexpr int Unsorted_AdjacentCell = static_cast<int>(0xffff0000); // gamemd 0x49f2f0
 // 0x89f68c
 inline constexpr int g_89f68c = static_cast<int>(0xffff0001); // gamemd 0x49f2f0
@@ -1641,7 +1641,7 @@ inline constexpr int g_89f694 = 65537; // gamemd 0x49f2f0
 inline constexpr int g_89f698 = 65536; // gamemd 0x49f2f0
 // 0x89f69c
 inline constexpr int g_89f69c = 131071; // gamemd 0x49f2f0
-// 0x89f6a0: also declared in src/map/mapbridges.cpp, src/techno/technodeploy.cpp
+// 0x89f6a0: also declared in src/map/mapbridges.cpp, src/techno/technodeploy.cpp, src/unit/unitunload.cpp
 inline constexpr int g_89f6a0 = 65535; // gamemd 0x49f2f0
 // 0x89f6a4: also declared in src/unit/unitdeploy.cpp, src/unit/unitmouse.cpp, src/unit/unittrydeploy.cpp
 inline constexpr int g_89f6a4 = static_cast<int>(0xffffffff); // gamemd 0x49f2f0
@@ -3195,7 +3195,7 @@ inline constexpr int g_aa06c4 = 0; // gamemd 0x543310
 inline constexpr int g_aa06c8 = 0; // gamemd 0x543310
 // 0xaa06cc
 inline constexpr int g_aa06cc = 0; // gamemd 0x543310
-// 0xaa06d0
+// 0xaa06d0: also declared in src/isotile/isometrictileclass.cpp, src/isotile/isometrictileclass.h
 inline constexpr short g_aa06d0 = 0; // gamemd 0x5432c0
 // 0xaa06d2
 inline constexpr short g_aa06d2 = 0; // gamemd 0x5432c0
@@ -3787,7 +3787,7 @@ inline constexpr int g_abd474 = 0; // gamemd 0x5616f0
 inline constexpr int g_abd478 = 0; // gamemd 0x5616f0
 // 0xabd47c
 inline constexpr int g_abd47c = 0; // gamemd 0x5616f0
-// 0xabd480: also declared in src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/mapclass.h, src/map/mapgscreen.cpp, src/map/mapsearch.cpp, src/map/mapzones.cpp
+// 0xabd480: also declared in src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/mapclass.h, src/map/mapgscreen.cpp, src/map/mapisopack.cpp, src/map/mapsearch.cpp, src/map/mapzones.cpp
 inline constexpr short g_abd480 = 0; // gamemd 0x5618b0
 // 0xabd482
 inline constexpr short g_abd482 = 0; // gamemd 0x5618b0
@@ -5549,7 +5549,7 @@ inline constexpr int g_b04d3c = 0; // gamemd 0x65f990
 inline constexpr int g_b04d40 = 0; // gamemd 0x65f990
 // 0xb04d44
 inline constexpr int g_b04d44 = 0; // gamemd 0x65f990
-// 0xb04d68
+// 0xb04d68: also declared in src/radar/radareventclass.cpp, src/radar/radareventclass.h
 inline constexpr short g_b04d68 = 0; // gamemd 0x65f940
 // 0xb04d6a
 inline constexpr short g_b04d6a = 0; // gamemd 0x65f940
@@ -5703,7 +5703,7 @@ inline constexpr int g_b0544c = 0; // gamemd 0x683260
 inline constexpr int g_b05450 = 0; // gamemd 0x683260
 // 0xb05454
 inline constexpr int g_b05454 = 0; // gamemd 0x683260
-// 0xb05458: also declared in src/scenario/scenarioclass.h, src/scenario/scenariostart.cpp, src/scenario/scenariovars.cpp
+// 0xb05458: also declared in src/scenario/scenarioclass.h, src/scenario/scenariosave.cpp, src/scenario/scenariostart.cpp, src/scenario/scenariovars.cpp
 inline constexpr short g_b05458 = 0; // gamemd 0x683210
 // 0xb0545a
 inline constexpr short g_b0545a = 0; // gamemd 0x683210
@@ -7393,7 +7393,7 @@ inline constexpr int g_b1cfac = 0; // gamemd 0x735370
 inline constexpr int g_b1cfb0 = 0; // gamemd 0x735370
 // 0xb1cfb4
 inline constexpr int g_b1cfb4 = 0; // gamemd 0x735370
-// 0xb1cfb8: also declared in src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp, src/unit/unitstate.cpp
+// 0xb1cfb8: also declared in src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp
 inline constexpr short g_b1cfb8 = 0; // gamemd 0x735320
 // 0xb1cfba
 inline constexpr short g_b1cfba = 0; // gamemd 0x735320
@@ -10926,7 +10926,7 @@ extern double g_b05660;
 extern double g_b056b8;
 // 0xb056a0 = (1.0 / [0xb056b8]) (0x6920a0)
 extern double g_b056a0;
-// 0xb056c0 = ftol(((Math::tan(([0xb05630]=1.5707963267948966 - [0xb05668]=1.0471975511965976)) * [0xb05660]) * 0.5)) (0x692120)
+// 0xb056c0 = ftol(((Math::tan(([0xb05630]=1.5707963267948966 - [0xb05668]=1.0471975511965976)) * [0xb05660]) * 0.5)) (0x692120); also declared in src/display/displayaction.cpp
 extern int g_b056c0;
 // 0xb05670 = Math::atan(((double)[0xb056c0] * 0.00390625)) (0x692160)
 extern double g_b05670;

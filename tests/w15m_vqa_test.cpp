@@ -15,7 +15,9 @@
 #include "movie/vqalibrary.h"
 #include "runtime/crc.h"
 #include "pending/seams_middle.h"
+#include "platform/time.h"
 #include "runtime/pending.h"
+#include "runtime/tickclock.h"
 
 #include "w16m_vqafixture.h"
 
@@ -459,10 +461,14 @@ void TestConstructor()
 		Check("make: other option flags", movie.Config.OptionFlags == 0x12C);
 		Check("make: from an archive, option 3", movie.Config.StreamHandler == &VQAClass::MixStream
 			&& movie.Config.Unknown48 == 1 && movie.Config.SoundLatency == 0);
-		// Option 4: the system clock (0x412540, a jump to 0x4E24A0).
-		Pending::Handler clock{0x4E24A0, []() -> unsigned { return 77; }};
+		// Option 4: the system clock (0x412540, a jump to 0x4E24A0, real
+		// since wave 17a): 1,300 ms after its base, 78 ticks (a few more if
+		// the machine is slow).
+		TickClock::Base = Platform_TimeGetTime() - 1300u;
+		unsigned const ticks = movie.Config.Timer != nullptr ? movie.Config.Timer(nullptr) : 0;
 		Check("make: option 4, the system clock", movie.Config.Timer != nullptr
-			&& movie.Config.Timer != &Seam::Audio_Unknown4116A0 && movie.Config.Timer(nullptr) == 77);
+			&& movie.Config.Timer != &Seam::Audio_Unknown4116A0 && ticks >= 78 && ticks < 90);
+		TickClock::Base = 0;
 	}
 	// The destructor frees the colour table.
 	{

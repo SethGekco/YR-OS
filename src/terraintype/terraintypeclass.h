@@ -27,6 +27,14 @@ public:
 	// FindOrAllocate. The name is not checked for null.
 	static TerrainTypeClass * FindOrAllocate(char const * name);
 
+	// (?) The theater's images loaded again (a static with the theater in
+	// ECX): every type marked Theater frees the image it allocated
+	// (ImageAllocated), then reads the whole file ID.EXT (the theater's
+	// Extension) as its new Image (a CCFileClass, ReadWholeFile), not
+	// marked allocated. Named by behavior (YRpp has no name); a loaded game
+	// calls it.
+	static void Init(int theater);
+
 	// Slot 8 (+0x20), the deleting destructor with the body inline: the
 	// image is let go, the type is announced as gone
 	// (AbstractClass::AnnounceExpiredPointer, "removed") and leaves Array;

@@ -478,6 +478,17 @@ public:
 	// of its first frame that is not 0. Named by behavior.
 	static void LoadBuildingZShape();
 
+	// (?) The cloak generators' mask and the ToTile= tiles made again (a
+	// static): when some type has a CloakRadiusInCells above 0 (the
+	// largest, signed), the old BuildingClass::CloakMask is deleted and a
+	// new square BSurface made, one byte a pixel, the largest radius plus
+	// 16 pixels wide; then each type reads ToTile= from its rules section
+	// (CCINIClass::INI_Rules, 60 bytes, no default) and takes that tile
+	// (IsometricTileTypeClass::FindIndex) when the index lies in the tile
+	// array, keeping its ToTile otherwise. Named by behavior; a loaded game
+	// calls it.
+	static void Init_Cloak_And_ToTile();
+
 	// (?) GetRubbleImage for the damaged look: without a Rubble shape the
 	// type's own shape at half its frames plus 3, provided half its
 	// frames are more than 3. Quirk kept: with a Rubble shape, the shape

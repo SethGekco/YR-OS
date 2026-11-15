@@ -5,6 +5,7 @@
 #include "ipx/commbufferclass.h"
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxglobalconnclass.h"
+#include "platform/stricmp.h"
 #include "platform/wcsicmp.h"
 #include "session/nodenametype.h"
 #include "session/ownertalkclass.h"
@@ -285,6 +286,349 @@ bool IPXManagerClass::Forward_Packet(void * header, void const * buf, int buflen
 		winsock->WriteTo(buf, buflen, &to, 12, false, true, target); // slot 3
 	}
 	return true;
+}
+
+namespace {
+
+// A node's address (the first twelve bytes of its sockaddr area, +0x28),
+// copied out and back: the executable moves it as three words and calls
+// IPXAddressClass methods on it in place.
+IPXAddressClass Node_Address(NodeNameType const * node)
+{
+	IPXAddressClass address;
+	std::memcpy(&address, node->Address, sizeof(address));
+	return address;
+}
+
+void Set_Node_Address(NodeNameType * node, IPXAddressClass const & address)
+{
+	std::memcpy(node->Address, &address, sizeof(address));
+}
+
+// The word at the start of a node's address (its port under protocol 2).
+unsigned short Node_Port(NodeNameType const * node)
+{
+	return static_cast<unsigned short>(node->Address[0] | (node->Address[1] << 8));
+}
+
+// SessionClass::Ports by node. Deliberate: a node past the eighth has no
+// entry (0, not written); the executable reads and writes on past the
+// array.
+unsigned short Port_Of_Node(int node)
+{
+	return node >= 0 && node < 8 ? SessionClass::Instance.Ports[node] : 0;
+}
+
+// The house of a node when it is one of HouseClass's; null otherwise
+// (deliberate where the executable indexes unchecked).
+HouseClass * House_Of_Node(NodeNameType const * node)
+{
+	int const index = node->HouseIndex; // +0x6F
+	return index >= 0 && index < HouseClass::ArrayCount ? HouseClass::ArrayItems[index] : nullptr; // 0xA80238, 0xA8022C
+}
+
+// _stricmp (0x7C8D20) of two names; a null name matches nothing
+// (deliberate: the executable would read through it).
+bool Same_Name(char const * left, char const * right)
+{
+	return left != nullptr && right != nullptr && Platform_Stricmp(left, right) == 0;
+}
+
+// Service's port translation (0x54193E-0x541CFF): see the header.
+void Translate_Port(IPXManagerClass & manager, unsigned char const * packet, unsigned length,
+	IPXAddressClass const & from, unsigned short port)
+{
+	SessionClass & session = SessionClass::Instance;
+	DynamicVectorClass<NodeNameType *> & nodes = NodeNameType::Array; // 0xA8DA74
+	for (int i = 0; i < nodes.Count; ++i) { // 0xA8DA84
+		if (Node_Address(nodes.Items[i]).IsSameNode(from) && Port_Of_Node(i) == port) { // 0x53EF30; 0xA8E2B2
+			return;
+		}
+	}
+	if (nodes.Count == 0) {
+		return;
+	}
+	// "NAT Alert - port number fiddling" (0x8286DC; the print 0x4068E0 is
+	// compiled out).
+	if (length < 0x10 || packet[2] == 2 || length < 0x3F) { // the header's Code: PACKET_ACK
+		return;
+	}
+	// The executable reads the packet through the address it keeps at
+	// +0x8C (unknown_70[7]); the same bytes.
+	int event = 0;
+	std::memcpy(&event, packet + 0x10, 4);
+	if (event != 0x27 && event != 0x29 && event != 0x0D) {
+		return;
+	}
+	char name[0x16] = {};
+	std::strncpy(name, reinterpret_cast<char const *>(packet + 0x14), 0x14); // 0x7C91D0
+	int node = 0;
+	for (;; ++node) {
+		if (node >= nodes.Count) {
+			return;
+		}
+		if (Same_Name(WideToCharRing(nodes.Items[node]->Name), name)) { // 0x7350C0
+			break;
+		}
+	}
+	NodeNameType * const entry = nodes.Items[node];
+	if (Node_Address(entry).IsSameNode(from) && Node_Port(entry) == port) {
+		return;
+	}
+	// "Player %s is having his port translated to %d" (compiled out).
+	unsigned short const oldPort = Port_Of_Node(node);
+	if (node < 8) {
+		session.Ports[node] = port;
+	}
+	OwnerTalkClass::Instance.Set_Port(entry->HouseIndex, port); // 0x664400
+	manager.GlobalChannel->Discard_Sends_To(&from, oldPort);            // slot 16
+	manager.GlobalChannel->Discard_Sends_To(&from, Node_Port(entry));   // the node's port before the change
+	IPXAddressClass moved = from;
+	moved.SetPort(port); // 0x53F200
+	Set_Node_Address(entry, moved);
+	OwnerTalkClass::Instance.Set_Address(entry->HouseIndex, &moved); // 0x664240, the node's address
+	// The node's player row (0x69BC60): its address, then its port (the
+	// row looked up again, as the executable does: each lookup turns the
+	// text ring).
+	NodeNameType * const row = session.PlayerRowNodes[session.Row_Of_Node(node)]; // 0xA8DA90
+	if (row != nullptr) { // Deliberate: the executable writes through an empty row
+		Set_Node_Address(row, from);
+	}
+	NodeNameType * const again = session.PlayerRowNodes[session.Row_Of_Node(node)];
+	if (again != nullptr) {
+		IPXAddressClass rowAddress = Node_Address(again);
+		rowAddress.SetPort(port);
+		Set_Node_Address(again, rowAddress);
+	}
+	for (int c = 0; c < manager.NumConnections && c < 7; ++c) { // +0x44
+		IPXConnClass * const connection = manager.Connection[c];
+		if (Same_Name(WideToCharRing(connection->Name), name)) { // +0x68
+			connection->Address = from; // +0x4C
+			connection->Address.SetPort(port);
+			// "Set address for connection %d to %s" (compiled out).
+			break;
+		}
+	}
+	if (session.InLobby || manager.NumConnections == 0) { // 0xA8D60E
+		return;
+	}
+	HouseClass * const house = House_Of_Node(entry);
+	if (house == nullptr || !session.Am_I_Master(house)) { // 0x697E70
+		return;
+	}
+	// "Frame %d: Router apparently changed from %s to %s" (compiled out).
+	if (manager.MulticastConnection != nullptr) { // Deliberate: read unchecked
+		IPXConnClass * const multicast = static_cast<IPXConnClass *>(manager.MulticastConnection);
+		multicast->Address = from; // +0x4C
+		multicast->Address.SetPort(port);
+	}
+	session.RouterAddress = from; // 0xA8BB1C
+	session.RouterAddress.SetPort(port);
+	RouteServer::Address = from; // 0xA8DBA4
+	RouteServer::Address.SetPort(port);
+	// The port's word only: the high half of the dword stays.
+	RouteServer::OwnPort = static_cast<int>((static_cast<unsigned>(RouteServer::OwnPort) & 0xFFFF0000u) | port); // 0xA8DBBC
+}
+
+// Service's router change seen from a routed packet (0x541FC1-0x542109):
+// see the header.
+void Follow_Router(IPXManagerClass & manager, IPXAddressClass const & from)
+{
+	if (SessionClass::Instance.GameMode != 4 || !Game::Network::UseRouteServer) { // 0xA8B238, 0xA8DBA0
+		return;
+	}
+	if (manager.MulticastConnection == nullptr) { // Deliberate: read unchecked
+		return;
+	}
+	IPXConnClass * const multicast = static_cast<IPXConnClass *>(manager.MulticastConnection);
+	if (!(from != multicast->Address)) { // 0x53EF60
+		return;
+	}
+	DynamicVectorClass<NodeNameType *> & nodes = NodeNameType::Array;
+	for (int n = 1; n < nodes.Count; ++n) {
+		NodeNameType * const node = nodes.Items[n];
+		if (!Node_Address(node).IsSameNode(multicast->Address)) { // 0x53EF30
+			continue;
+		}
+		HouseClass * const house = House_Of_Node(node);
+		if (house == nullptr || !SessionClass::Instance.Am_I_Master(house)) { // 0x697E70
+			continue;
+		}
+		// "Frame %d: Router apparently changed from %s to %s" (compiled out).
+		Set_Node_Address(node, from);
+		multicast->Address = from;
+		SessionClass::Instance.RouterAddress = from; // 0xA8BB1C
+		RouteServer::Address = from;                 // 0xA8DBA4
+		OwnerTalkClass::Instance.Set_Address(node->HouseIndex, &from); // 0x664240
+	}
+}
+
+} // namespace
+
+// gamemd 0x541820 IPXManagerClass::Service()
+void IPXManagerClass::Service()
+{
+	bool fine = true;
+	IPXAddressClass from; // 0x53ECB0
+	if (WinsockInterfaceClass::Instance != nullptr) { // 0x887628
+		SessionClass const & session = SessionClass::Instance;
+		unsigned char packet[0x400];
+		unsigned char address[0x80];
+		for (;;) {
+			int buflen = 0x400;
+			int addresslen = 0x80;
+			unsigned short port = 0;
+			int length = WinsockInterfaceClass::Instance->Read(packet, &buflen, address, &addresslen, &port); // slot 2
+			if (length == 0) {
+				break;
+			}
+			std::memcpy(&from, address, sizeof(from));
+			// The executable keeps the packet's (stack) address in +0x8C
+			// (unknown_70[7]), dangling once Service returns; not kept here.
+			std::uint16_t magic = 0;
+			std::memcpy(&magic, packet, 2);
+			// Deliberate: a missing channel matches nothing (the executable
+			// reads the global channel's and the second global connection's
+			// magic numbers unchecked).
+			if (GlobalChannel != nullptr && magic == GlobalChannel->MagicNum) { // +0x48; +0x24
+				// The executable passes the whole address the interface
+				// wrote; Forward_Packet reads its first twelve bytes.
+				if (Forward_Packet(packet, packet, length, &from, port)) { // 0x541680
+					continue;
+				}
+				if (GlobalChannel->Receive_Packet(packet, length, &from, port) == 0) { // slot 12
+					++ReceiveOverflows; // +0xA4
+					// "GlobalChannel recive buffer overflow %d" (compiled out).
+					break;
+				}
+				if (session.GameMode == 4 && session.UseRouter) { // 0xA8B238; 0xA8E2C8
+					Translate_Port(*this, packet, static_cast<unsigned>(length), from, port);
+				}
+				continue;
+			}
+			if (IPXGlobalConn2 != nullptr && magic == IPXGlobalConn2->MagicNum) { // +0x4C
+				if (!Game::Network::UseRouteServer) { // 0xA8DBA0
+					continue;
+				}
+				if (IPXGlobalConn2->Receive_Packet(packet, length, &from, 0) == 0) { // slot 12
+					++ReceiveOverflows;
+					// "RouterChannel recive buffer overflow %d" (compiled out).
+					break;
+				}
+				continue;
+			}
+			if (magic != ProductID) { // +0x20
+				continue;
+			}
+			if (Forward_Packet(packet, packet, length, &from, port)) {
+				continue;
+			}
+			unsigned char const code = packet[2];      // the header's Code
+			signed char const forward = static_cast<signed char>(packet[3]); // its Forward byte
+			if (Game::Network::UseRouteServer && forward == -1) {
+				if (code == 2) {
+					// An acknowledgement for everyone: the multicast
+					// connection's (its answer not looked at).
+					if (MulticastConnection != nullptr) { // Deliberate: called unchecked
+						MulticastConnection->Receive_Packet(packet, length); // slot 3
+					}
+				} else if (NumConnections > 0) {
+					// "Adding DATA_ACK / DATA_NOACK / ACK / ??? packet %d
+					// from %s ; %d" by the code (compiled out).
+					if (Connection[0]->Receive_Packet(packet, length) == 0) { // slot 3
+						++ReceiveOverflows;
+						length = 0;
+						// "Receive buffer overflow %d" (compiled out).
+					}
+				}
+				Follow_Router(*this, from);
+				if (length == 0) {
+					break;
+				}
+				continue;
+			}
+			int taker = -1;
+			for (int c = 0; c < NumConnections && c < 7; ++c) { // +0x44
+				if (Game::Network::UseRouteServer) {
+					if (OwnerTalkClass::Instance.GetChannel(Connection[c]->ID) == forward) { // 0x663D60; +0x64
+						taker = c;
+						break;
+					}
+					continue;
+				}
+				if (Connection[c]->Address == from) { // 0x53EE70; +0x4C
+					taker = c;
+					break;
+				}
+			}
+			if (taker != -1) {
+				if (Connection[taker]->Receive_Packet(packet, length) == 0) { // slot 3
+					++ReceiveOverflows;
+					length = 0;
+					// "Reecive buffer overflow %d" (compiled out).
+				}
+				Follow_Router(*this, from);
+				if (length == 0) {
+					break;
+				}
+				continue;
+			}
+			// No connection took it: an event packet of event 0x19 from a
+			// node's house gives that node and its connection the address.
+			if (session.GameMode == 4 && Unsorted::ScenarioInit == 0 && Unsorted::CurrentFrame > 8 // 0xA8E7AC; 0xA8ED84
+				&& !Game::Network::UseRouteServer && static_cast<unsigned>(length) > 0x0F && code == 1
+				&& packet[0x0E] == 0x19) {
+				int const house = static_cast<signed char>(packet[0x10]);
+				DynamicVectorClass<NodeNameType *> & nodes = NodeNameType::Array;
+				for (int n = 1; n < nodes.Count; ++n) {
+					if (nodes.Items[n]->HouseIndex == house) { // +0x6F
+						Set_Node_Address(nodes.Items[n], from);
+						if (Connection_Index(house) != -1) { // slot 6, asked twice
+							int const slot = Connection_Index(house);
+							if (slot < 7) { // Deliberate: the slots only
+								Connection[slot]->Address = from; // +0x4C
+							}
+						}
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	if (GlobalChannel != nullptr && WinsockInterfaceClass::Instance != nullptr // +0x48; 0x887628
+		&& GlobalChannel->Service() == 0) { // slot 5
+		GlobalChannel->Discard_Bad_Sends(); // slot 6
+		fine = false;
+	}
+	if (Game::Network::UseRouteServer) { // 0xA8DBA0
+		if (IPXGlobalConn2 != nullptr) { // +0x4C
+			if (IPXGlobalConn2->Service() == 0) {
+				IPXGlobalConn2->Discard_Bad_Sends();
+				fine = false;
+			}
+			if (!SessionClass::Instance.ChoosingHost) { // 0xA8E2D0
+				OwnerTalkClass::Instance.Service(); // 0x6640E0
+			}
+		}
+		if (Game::Network::UseRouteServer && MulticastConnection != nullptr // +0x50
+			&& MulticastConnection->Service() == 0) {
+			// "Multicast channel has gone bad" (compiled out).
+			fine = false;
+		}
+	}
+	if (WinsockInterfaceClass::Instance != nullptr) {
+		for (int c = 0; c < NumConnections && c < 7; ++c) {
+			if (Connection[c]->Service() == 0) {
+				fine = false;
+				BadConnection = Connection[c]->ID; // +0xA8; +0x64
+				// "Error - Connection %d has gone bad" (compiled out).
+			}
+		}
+	}
+	if (fine) {
+		BadConnection = -1;
+	}
 }
 
 // gamemd 0x542450 IPXManagerClass::ResponseTime()

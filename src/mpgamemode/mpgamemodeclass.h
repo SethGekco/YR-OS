@@ -161,11 +161,25 @@ public:
 	// Slot 17 (+0x44): 0x5D6370, not converted.
 	virtual int FirstValidMapIndex() = 0;
 
-	// Slots 18 to 20 (+0x48, +0x4C, +0x50): 0x5D6450, 0x5D64C0, 0x5D6540,
-	// the lobby's team dropdown (window messages); not converted.
-	virtual void PopulateTeamDropdown(void * window, DynamicVectorClass<MPTeam *> * teams, MPTeam * team) = 0;
-	virtual void DrawTeamDropdown(void * window, DynamicVectorClass<MPTeam *> * teams, MPTeam * team) = 0;
-	virtual void PopulateTeamDropdownForPlayer(void * window, int index) = 0;
+	// Slot 18 (+0x48): the combo box `window` (an HWND) emptied
+	// (UI::ClearComboBox), then each of `teams` added as an item whose
+	// value is the team itself (CB_ADDSTRING 0x143, its lParam the team;
+	// CB_SETITEMDATA 0x151 the same), `team`'s item selected
+	// (CB_SETCURSEL 0x14E). `this` is not read.
+	virtual void PopulateTeamDropdown(void * window, DynamicVectorClass<MPTeam *> * teams, MPTeam * team);
+	// Slot 19 (+0x4C): the same for a list box: LB_RESETCONTENT (0x184),
+	// then each team added with the owner-drawn list's own message 0x4CD
+	// (its lParam the team), `team`'s item selected (LB_SETCURSEL 0x186)
+	// and the team set as each item's data (LB_SETITEMDATA 0x19A). The
+	// count is read again on every round.
+	virtual void DrawTeamDropdown(void * window, DynamicVectorClass<MPTeam *> * teams, MPTeam * team);
+	// Slot 20 (+0x50): the combo box emptied and the mode's teams made
+	// afresh (every team deleted, the list cleared through its vtable, slot
+	// 48 CreateMPTeams through the vtable); then, for player `index` of the
+	// lobby's list (nothing for another index), each team added by its
+	// title (CB_ADDSTRING) with the team as its data (CB_SETITEMDATA), the
+	// one whose Index is the player's team number (SpectatorFlag) selected.
+	virtual void PopulateTeamDropdownForPlayer(void * window, int index);
 
 	// Slots 21 and 22 (+0x54, +0x58): false. The list arrives by value (the
 	// seven and nine stack words YRpp shows are one int, the six words of a
@@ -319,8 +333,17 @@ public:
 	static bool ObserverHoldsCell;    // 0xABFDD4
 	static bool ObserverCellHandedOn; // 0xABFDD5
 
-	// Slots 50 and 51 (+0xC8, +0xCC): 0x5D7030, 0x5D70F0, not converted.
-	virtual bool SpawnBaseUnits(HouseClass * house, unsigned unused) = 0;
+	// Slot 50 (+0xC8): with the session's Bases option on (0xA8B258), the
+	// first of RulesClass::BaseUnit the house's country may own (its
+	// construction vehicle) made for `house` and unlimboed at the centre of
+	// its base cell (GetBaseCenterCoords, facing 0), else placed near that
+	// cell (ScenarioClass::PlaceNear, distance 1); a unit that fits nowhere
+	// is deleted. True without bases or once the unit is down; false when
+	// no type is owned, nothing could be made or it fit nowhere. `unused`
+	// is not read, nor is `this`. Siege and Unholy Alliance have their own
+	// (0x5CAAC0, 0x5CB440; converted below).
+	virtual bool SpawnBaseUnits(HouseClass * house, unsigned unused);
+	// Slot 51 (+0xCC): 0x5D70F0, not converted.
 	virtual bool GenerateStartingUnits(HouseClass * house, int & amountToSpend) = 0;
 
 	bool unknown_4 = false;                // +0x04
@@ -396,11 +419,22 @@ public:
 };
 
 // Unholy alliance (RTTI name UnholyAlliance, vtable 0x7EE814): the mode is
-// played with bases. Slot 50 (0x5CB440) is not converted.
+// played with bases.
 class MPUnholyAllianceClass : public MPGameModeClass
 {
 public:
 	~MPUnholyAllianceClass() override;
+
+	// Slot 50 (+0xC8): every entry of RulesClass::BaseUnit made for
+	// `house`, the last first: the first entry (only) is unlimboed first at
+	// the centre of the cell three cells right and down of the house's
+	// base cell (facing 0); each other, and the first when that fails, is
+	// placed near the base cell (ScenarioClass::PlaceNear, distance 3). A
+	// null entry, a unit that could not be made and one deleted for
+	// fitting nowhere each count as a failure; the others are still made.
+	// True without a failure. The bases option is not read; `unused` and
+	// `this` are not either.
+	bool SpawnBaseUnits(HouseClass * house, unsigned unused) override;
 
 	// Slots 4 and 6 (+0x10, +0x18): turn the session's Bases option
 	// (0xA8B258) on, nothing else: the base's slot 4 is not called, so the
@@ -415,12 +449,23 @@ public:
 
 // Siege (RTTI name MultiplayerSiege, vtable 0x7EE6FC): one defender (team
 // number 1) against the attackers (team number 2); team number 0 is the
-// observers' as the mode reads it. Slots 33 and 50 (0x5CA800, 0x5CAAC0)
-// are not converted.
+// observers' as the mode reads it (in each player's SpectatorFlag). Slot
+// 33 (0x5CA800) is not converted.
 class MPSiegeClass : public MPGameModeClass
 {
 public:
 	~MPSiegeClass() override;
+
+	// Slot 50 (+0xC8): the defender (the player node whose HouseIndex is
+	// the house's, with team number 1) starts with a construction yard: the
+	// first of RulesClass::BuildConst the house may build
+	// (FirstBuildableFromArray) made for it and unlimboed at the centre of
+	// its base cell (facing 0), else placed near that cell (PlaceNear,
+	// distance 1), else deleted; true once it is down, false otherwise.
+	// Any other player gets the base's (MPGameModeClass::SpawnBaseUnits,
+	// called directly) and its answer; a house without a node gets it as
+	// well, but the answer is false whatever it did (quirk kept).
+	bool SpawnBaseUnits(HouseClass * house, unsigned unused) override;
 
 	// Slot 4 (+0x10): after the base's numbering, the first player is the
 	// defender and the second an attacker. The loop meant for "everyone

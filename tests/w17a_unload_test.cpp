@@ -1,0 +1,679 @@
+// A vehicle's unload mission (wave 17a): UnitClass::Mission_Unload for a
+// transport (statuses 0 to 4, the search for a way out, the passenger put
+// out or taken back), a DeployFire type, a harvester and a weeder at the
+// refinery (the turn, the start, the dump with the purifier bonus, the
+// end), a DeploysInto type and a simple deployer; with it the
+// ParticleSystemClass Lifetime setter and TechnoClass's empty slot 282.
+// Expected values by hand from the disassembly (the bonus and credits
+// worked out by hand: whole and quarter amounts, exact in floating
+// point). The vehicle records its own slots (idle, stop, next mission,
+// first-link send, destination, fire, the way out); the passengers record
+// the cell questions, Unlimbo and the slots they are sent. Not exercised:
+// LeaveTransportSound (no sounds in the test world), the team join, and
+// BuildingClass::UpdateRefinerySmokeSystems making smoke (0x459900:
+// GameNew<ParticleSystemClass> makes nothing while that class is
+// abstract; only that nothing is made is checked).
+// VERIFIES 0x73D630
+// VERIFIES 0x6301F0
+// VERIFIES 0x41C000
+#include "w12n_common.h"
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "mission/missioncontrolclass.h"
+#include "particle/particlesystemclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/gamenew.h"
+#include "session/sessionclass.h"
+#include "types/tiberiumclass.h"
+#include "unittype/unittypeclass.h"
+
+#include <set>
+#include <vector>
+
+using namespace W12n;
+
+namespace {
+
+World * world = nullptr;
+
+struct Wheels : FakeLocomotion
+{
+	bool Is_Moving() override { return Moving; }
+	void Do_Turn(DirStruct facing) override { Turns.push_back(facing.Raw); }
+	bool Moving = false;
+	std::vector<unsigned> Turns;
+};
+
+// The vehicle: its idle, stop, next-mission, link, destination, fire and
+// way-out slots recorded (the way out scripted when ExitScripted).
+struct Truck : Vehicle
+{
+	bool EnterIdleMode(bool initial, bool unused) override
+	{
+		Idles.push_back(initial ? 1 : 0);
+		Idles.push_back(unused ? 1 : 0);
+		return false;
+	}
+	void StopMoving() override { ++Stops; }
+	bool NextMission() override
+	{
+		++Nexts;
+		return false;
+	}
+	bool ReadyToNextMission() const override { return Ready; }
+	bool CanDeploySlashUnload() const override { return true; }
+	RadioCommand SendToFirstLink(RadioCommand command) override
+	{
+		Sent.push_back(command);
+		return RadioCommand::AnswerPositive;
+	}
+	void SetDestination(AbstractClass * destination, bool) override
+	{
+		Destination = destination;
+		++Destinations;
+	}
+	// Slot 242: the target taken as it is (the fakes' recorder leaves
+	// Target alone).
+	void SetTarget(AbstractClass * target) override { Target = target; }
+	BulletClass * Fire(AbstractClass * target, int weaponIndex) override
+	{
+		Fired.push_back(target);
+		FiredWeapon = weaponIndex;
+		return nullptr;
+	}
+	int vt_entry_304(ObjectClass * object, CellStruct * cell) override
+	{
+		if (!ExitScripted) {
+			return UnitClass::vt_entry_304(object, cell);
+		}
+		*cell = Exit;
+		return Face;
+	}
+	std::vector<int> Idles;
+	int Stops = 0;
+	int Nexts = 0;
+	bool Ready = true;
+	std::vector<RadioCommand> Sent;
+	int Destinations = 0;
+	std::vector<AbstractClass *> Fired;
+	int FiredWeapon = -1;
+	bool ExitScripted = true;
+	CellStruct Exit{6, 5};
+	int Face = 3;
+};
+
+// What a passenger records. The cell question answers "blocked" (1) for
+// the cells in Blocked.
+struct Record
+{
+	std::set<CellClass const *> Blocked;
+	mutable std::vector<CellClass *> Asked;
+	mutable std::vector<int> Facings;
+	mutable std::vector<int> Levels;
+	mutable bool SourceAndAlt = true;
+	bool Accept = true;
+	std::vector<CoordStruct> Placed;
+	std::vector<int> PlacedFacing;
+	std::vector<int> PlacedInit;
+	int Limbos = 0;
+	int Undiscovers = 0;
+	std::vector<AbstractClass *> Destinations;
+	std::vector<AbstractClass *> Targets;
+
+	int Ask(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const
+	{
+		Asked.push_back(destination);
+		Facings.push_back(static_cast<int>(facing));
+		Levels.push_back(level);
+		SourceAndAlt = SourceAndAlt && source == nullptr && alt;
+		return Blocked.count(destination) != 0 ? 1 : 0;
+	}
+	void Clear()
+	{
+		Blocked.clear();
+		Asked.clear();
+		Facings.clear();
+		Levels.clear();
+		SourceAndAlt = true;
+		Accept = true;
+		Placed.clear();
+		PlacedFacing.clear();
+		PlacedInit.clear();
+		Limbos = 0;
+		Undiscovers = 0;
+		Destinations.clear();
+		Targets.clear();
+	}
+};
+
+template<class Base>
+struct Rider : Base
+{
+	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override
+	{
+		return Log.Ask(destination, facing, level, source, alt);
+	}
+	bool Unlimbo(CoordStruct const & coords, DirType facing) override
+	{
+		Log.Placed.push_back(coords);
+		Log.PlacedFacing.push_back(static_cast<int>(facing));
+		Log.PlacedInit.push_back(Unsorted::ScenarioInit);
+		return Log.Accept;
+	}
+	bool Limbo() override
+	{
+		++Log.Limbos;
+		return true;
+	}
+	void Undiscover() override { ++Log.Undiscovers; }
+	void SetDestination(AbstractClass * destination, bool) override { Log.Destinations.push_back(destination); }
+	void SetTarget(AbstractClass * target) override { Log.Targets.push_back(target); }
+	Record Log;
+};
+
+struct Smoke : ParticleSystemClass
+{
+	void Update() override {}
+	void DrawIt(Point2D const *, RectangleStruct const *) const override {}
+};
+
+bool At(CoordStruct const & coords, int x, int y)
+{
+	return coords.X / 256 == x && coords.Y / 256 == y;
+}
+
+} // namespace
+
+int main()
+{
+	world = new World; // never freed, as the other tests on this world
+	int const savedMode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 0;
+	MissionControlClass & control = MissionControlClass::Array[static_cast<int>(Mission::Unload)];
+	double const savedRate = control.Rate;
+	control.Rate = 0.5; // 450 frames plus 0 to 2
+	auto delayed = [](int answer) { return answer >= 450 && answer <= 452; };
+
+	// The Lifetime setter, and TechnoClass's slot 282 (nothing).
+	{
+		Smoke smoke;
+		smoke.Set_Lifetime(77);
+		Check("Set_Lifetime: +0xEC", smoke.Lifetime == 77);
+	}
+
+	static HouseTypeClass country;
+	country.IncomeMult = 1.0f;
+	static HouseClass player;
+	player.Type = &country;
+	player.IsHumanPlayer = true;
+	static HouseClass other;
+	other.Type = &country;
+	other.IsHumanPlayer = true;
+
+	static UnitTypeClass type;
+	type.Passengers = 3;
+	type.LeaveTransportSound = -1;
+	type.DeploySound = -1;
+	type.UndeploySound = -1;
+	Truck unit;
+	unit.Type = &type;
+	unit.Owner = &player;
+	Place(unit, Centre(5, 5));
+	unit.CurrentMission = Mission::Unload;
+	Wheels wheels;
+	unit.Locomotor = &wheels;
+	unit.UpdateRefinerySmokeSystems();
+	Check("slot 282: nothing for a vehicle", unit.IsAlive && unit.Animation.Value == 0);
+
+	auto reset = [&] {
+		unit.MissionStatus = 0;
+		unit.QueuedMission = Mission::None;
+		unit.unknown_bool_B8 = false;
+		unit.Destination = nullptr;
+		unit.Destinations = 0;
+		unit.Idles.clear();
+		unit.Stops = 0;
+		unit.Nexts = 0;
+		unit.Sent.clear();
+		unit.Fired.clear();
+		wheels.Turns.clear();
+		wheels.Moving = false;
+	};
+
+	// ---- A transport, status 0.
+	reset();
+	wheels.Moving = true;
+	Check("status 0, moving: 10", unit.Mission_Unload() == 10 && unit.MissionStatus == 0 && wheels.Turns.empty());
+	wheels.Moving = false;
+	// On water without a destination: to a dry cell first.
+	world->At(5, 5).Land = LandType::Water;
+	reset();
+	Check("status 0, on water: 10", unit.Mission_Unload() == 10);
+	Check("status 0, on water: a destination off the water", unit.Destinations == 1 && unit.Destination != nullptr
+		&& unit.Destination != &world->At(5, 5) && wheels.Turns.empty() && unit.MissionStatus == 0);
+	// With a destination already: no new one (on to the passengers).
+	reset();
+	unit.Destination = &world->At(9, 9);
+	unit.Passengers.NumPassengers = 0;
+	Check("status 0, on water with a destination: no passengers, guard", delayed(unit.Mission_Unload())
+		&& unit.Destinations == 0 && unit.QueuedMission == Mission::Guard);
+	world->At(5, 5).Land = LandType::Clear;
+	// Passengers and a way out: the turn toward it (face 3 << 13), status 1.
+	Rider<FakeInfantry> rider;
+	rider.InLimbo = true;
+	rider.Owner = &player;
+	unit.Passengers.FirstPassenger = &rider;
+	unit.Passengers.NumPassengers = 1;
+	reset();
+	unit.NonPassengerCount = 7;
+	Check("status 0, a way out: 1", unit.Mission_Unload() == 1 && unit.MissionStatus == 1);
+	Check("status 0, a way out: turned to face 3", wheels.Turns.size() == 1 && wheels.Turns[0] == 0x6000);
+	Check("status 0, one turret: NonPassengerCount untouched", unit.NonPassengerCount == 7);
+	// A multi-turret vehicle keeps one aboard, none with one passenger.
+	type.TurretCount = 1;
+	reset();
+	unit.Mission_Unload();
+	Check("status 0, multi-turret, one passenger: keeps none", unit.NonPassengerCount == 0 && unit.MissionStatus == 1);
+	unit.Passengers.NumPassengers = 2;
+	reset();
+	unit.Mission_Unload();
+	Check("status 0, multi-turret, two passengers: keeps one", unit.NonPassengerCount == 1);
+	unit.Passengers.NumPassengers = 1;
+	type.TurretCount = 0;
+	unit.NonPassengerCount = 0;
+	// No way out (the zero cell): guard.
+	unit.Exit = CellStruct{0, 0};
+	reset();
+	Check("status 0, no way out: guard", delayed(unit.Mission_Unload()) && unit.QueuedMission == Mission::Guard
+		&& unit.MissionStatus == 0 && wheels.Turns.empty());
+	unit.Exit = CellStruct{6, 5};
+
+	// ---- Status 1: on to 3 unless the turret still turns.
+	reset();
+	unit.MissionStatus = 1;
+	unit.unknown_bool_6AF = true;
+	Check("status 1, turret turning: waits", delayed(unit.Mission_Unload()) && unit.MissionStatus == 1);
+	unit.unknown_bool_6AF = false;
+	Check("status 1: status 3, answer 1", unit.Mission_Unload() == 1 && unit.MissionStatus == 3);
+	// Status 2: nothing.
+	reset();
+	unit.MissionStatus = 2;
+	Check("status 2: nothing", delayed(unit.Mission_Unload()) && unit.MissionStatus == 2 && unit.QueuedMission == Mission::None);
+
+	// ---- Status 3. Facing raw 0: behind is direction 4 (0x7FFF >> 12,
+	// plus 1, halved), the cell (5, 6), the one beyond (5, 7).
+	unit.PrimaryFacing.SetCurrent(Dir(0));
+	auto load = [&] {
+		rider.Log.Clear();
+		rider.InLimbo = true;
+		rider.NextObject = nullptr;
+		rider.Transporter = &unit;
+		rider.QueuedMission = Mission::None;
+		rider.CurrentMission = Mission::None;
+		unit.Passengers.FirstPassenger = &rider;
+		unit.Passengers.NumPassengers = 1;
+		reset();
+		unit.MissionStatus = 3;
+	};
+	load();
+	Check("status 3: delay", delayed(unit.Mission_Unload()));
+	Check("status 3: far then near asked, direction 4", rider.Log.Asked.size() == 2 && rider.Log.Asked[0] == &world->At(5, 7)
+		&& rider.Log.Asked[1] == &world->At(5, 6) && rider.Log.Facings[0] == 4 && rider.Log.Facings[1] == 4);
+	Check("status 3: at the transport's level, from nowhere, alt", rider.Log.Levels[0] == unit.GetCellLevel()
+		&& rider.Log.SourceAndAlt);
+	Check("status 3: unlimboed in (5, 6) facing 128, ScenarioInit raised",
+		rider.Log.Placed.size() == 1 && At(rider.Log.Placed[0], 5, 6) && rider.Log.PlacedFacing[0] == 128
+		&& rider.Log.PlacedInit[0] == 1 && Unsorted::ScenarioInit == 0);
+	Check("status 3: out of the transport, moving to (5, 7)", unit.Passengers.NumPassengers == 0
+		&& unit.Passengers.FirstPassenger == nullptr && rider.Transporter == nullptr && rider.QueuedMission == Mission::Move
+		&& rider.Log.Destinations.size() == 1 && rider.Log.Destinations[0] == &world->At(5, 7));
+	Check("status 3: no target change (not open-topped)", rider.Log.Targets.empty() && unit.MissionStatus == 3);
+	// The far cells all blocked: a whole turn, then from the second
+	// direction (5: the cell (4, 6)) one step out does, going there.
+	load();
+	for (int d = 0; d < 8; ++d) {
+		CellStruct const & step = Unsorted::AdjacentCell[d];
+		rider.Log.Blocked.insert(&world->At(5 + 2 * step.X, 5 + 2 * step.Y));
+	}
+	unit.Mission_Unload();
+	Check("status 3, far blocked: 18 questions", rider.Log.Asked.size() == 18);
+	Check("status 3, far blocked: direction 5 the second time", rider.Log.Facings[16] == 5 && rider.Log.Placed.size() == 1
+		&& At(rider.Log.Placed[0], 4, 6) && rider.Log.PlacedFacing[0] == 160);
+	Check("status 3, far blocked: to the near cell", rider.Log.Destinations.size() == 1
+		&& rider.Log.Destinations[0] == &world->At(4, 6));
+	// A bridge head next door is passed over: direction 5.
+	load();
+	world->At(5, 6).Flags = static_cast<unsigned>(CellFlag::BridgeHead);
+	unit.Mission_Unload();
+	Check("status 3, bridge head: the next direction", rider.Log.Asked.size() == 4 && rider.Log.Placed.size() == 1
+		&& At(rider.Log.Placed[0], 4, 6) && rider.Log.Destinations.size() == 1
+		&& rider.Log.Destinations[0] == &world->At(3, 7));
+	world->At(5, 6).Flags = 0;
+	// Every neighbour blocked: 8 + 7 turns asked, back aboard.
+	load();
+	for (int d = 0; d < 8; ++d) {
+		CellStruct const & step = Unsorted::AdjacentCell[d];
+		rider.Log.Blocked.insert(&world->At(5 + step.X, 5 + step.Y));
+	}
+	Check("status 3, boxed in: delay", delayed(unit.Mission_Unload()));
+	Check("status 3, boxed in: 30 questions, none placed", rider.Log.Asked.size() == 30 && rider.Log.Placed.empty());
+	Check("status 3, boxed in: back aboard, forgotten", unit.Passengers.NumPassengers == 1
+		&& unit.Passengers.FirstPassenger == &rider && rider.Log.Limbos == 1 && rider.Log.Undiscovers == 1
+		&& rider.Log.Destinations.empty());
+	// Unlimbo refusing: back aboard too.
+	load();
+	rider.Log.Accept = false;
+	unit.Mission_Unload();
+	Check("status 3, Unlimbo refuses: back aboard", rider.Log.Placed.size() == 1 && unit.Passengers.NumPassengers == 1
+		&& rider.Log.Undiscovers == 1 && Unsorted::ScenarioInit == 0 && rider.Log.Destinations.empty());
+	// Open-topped, a passenger of another house: its target dropped.
+	load();
+	type.OpenTopped = true;
+	rider.Owner = &other;
+	rider.InOpenToppedTransport = true;
+	unit.Mission_Unload();
+	Check("status 3, open-topped: out of it, target dropped", !rider.InOpenToppedTransport
+		&& rider.Log.Targets.size() == 1 && rider.Log.Targets[0] == nullptr);
+	rider.Owner = &player;
+	load();
+	rider.InOpenToppedTransport = true;
+	unit.Mission_Unload();
+	Check("status 3, open-topped, same house: target kept", !rider.InOpenToppedTransport && rider.Log.Targets.empty());
+	type.OpenTopped = false;
+	// A vehicle passenger: the nearest cell its speed type may use (the
+	// free cell itself), at its centre, height 0.
+	static UnitTypeClass buggyType;
+	buggyType.SpeedType = 2;
+	Rider<FakeUnit> buggy;
+	buggy.Type = &buggyType;
+	buggy.InLimbo = true;
+	buggy.Owner = &player;
+	reset();
+	unit.MissionStatus = 3;
+	unit.Passengers.FirstPassenger = &buggy;
+	unit.Passengers.NumPassengers = 1;
+	unit.Mission_Unload();
+	Check("status 3, a vehicle: at (5, 6)'s centre, height 0", buggy.Log.Placed.size() == 1
+		&& buggy.Log.Placed[0].X == 5 * 256 + 128 && buggy.Log.Placed[0].Y == 6 * 256 + 128 && buggy.Log.Placed[0].Z == 0);
+	Check("status 3, a vehicle: to (5, 7)", buggy.Log.Destinations.size() == 1 && buggy.Log.Destinations[0] == &world->At(5, 7));
+	// Only NonPassengerCount left: status 4.
+	reset();
+	unit.MissionStatus = 3;
+	unit.Passengers.FirstPassenger = &rider;
+	unit.Passengers.NumPassengers = 1;
+	unit.NonPassengerCount = 1;
+	rider.Log.Clear();
+	Check("status 3, only the kept one: status 4", delayed(unit.Mission_Unload()) && unit.MissionStatus == 4
+		&& rider.Log.Asked.empty() && unit.Passengers.NumPassengers == 1);
+	unit.NonPassengerCount = 0;
+	// Status 4: guard, B8 set.
+	reset();
+	unit.MissionStatus = 4;
+	Check("status 4: guard, B8", delayed(unit.Mission_Unload()) && unit.QueuedMission == Mission::Guard && unit.unknown_bool_B8);
+	unit.Passengers.FirstPassenger = nullptr;
+	unit.Passengers.NumPassengers = 0;
+
+	// ---- No passenger room, DeployFire: fires at its own cell.
+	type.Passengers = 0;
+	type.DeployFire = true;
+	unit.ErrorScripted = true;
+	unit.FireError = 0;
+	reset();
+	int answer = unit.Mission_Unload();
+	Check("deploy fire: 14 to 16", answer >= 14 && answer <= 16);
+	Check("deploy fire: its cell targeted", unit.Target == &world->At(5, 5));
+	Check("deploy fire: fired at with weapon 0", unit.Fired.size() == 1 && unit.Fired[0] == &world->At(5, 5)
+		&& unit.FiredWeapon == 0);
+	unit.FireError = 1;
+	reset();
+	unit.Mission_Unload();
+	Check("deploy fire, a fire error: no shot", unit.Fired.empty() && unit.FireErrorsAsked == 2);
+	// A simple deployer that fires on deploying is a deployer instead.
+	type.IsSimpleDeployer = true;
+	reset();
+	answer = unit.Mission_Unload();
+	Check("deploy fire, simple deployer: deploys", unit.Deployed && unit.Fired.empty() && answer == 450);
+	Check("simple deployer, done: guard, next mission", unit.QueuedMission == Mission::Guard && unit.Nexts == 1);
+	// Deployed: undeploys.
+	reset();
+	unit.Mission_Unload();
+	Check("simple deployer, deployed: undeploys", !unit.Deployed);
+	type.IsSimpleDeployer = false;
+	type.DeployFire = false;
+	unit.ErrorScripted = false;
+	unit.Target = nullptr;
+	// Nothing at all: FootClass's (450).
+	reset();
+	Check("plain vehicle: FootClass's", unit.Mission_Unload() == 450 && unit.QueuedMission == Mission::None && unit.Nexts == 0);
+
+	// ---- In a bunker with no building in the cell: as a plain vehicle.
+	unit.BunkerLinkedItem = &rider;
+	type.Passengers = 3;
+	reset();
+	Check("bunkered: the transport part skipped", unit.Mission_Unload() == 450 && unit.MissionStatus == 0);
+	unit.BunkerLinkedItem = nullptr;
+	type.Passengers = 0;
+
+	// ---- A DeploysInto type.
+	static BuildingTypeClass yard;
+	type.DeploysInto = &yard;
+	reset();
+	wheels.Moving = true;
+	unit.QueuedMission = Mission::Guard;
+	Check("deploys into, status 0: on to 1", delayed(unit.Mission_Unload()) && unit.MissionStatus == 1
+		&& unit.PathDirections[0] == -1 && unit.Sent.size() == 1 && unit.Sent[0] == RadioCommand::NotifyUnlink);
+	Check("deploys into, moving with Guard queued: next mission", unit.Nexts == 1);
+	reset();
+	unit.MissionStatus = 1;
+	wheels.Moving = true;
+	unit.QueuedMission = Mission::Unload;
+	unit.Mission_Unload();
+	Check("deploys into, moving with Unload queued: nothing", unit.Nexts == 0 && unit.MissionStatus == 1);
+	// At rest: TryToDeploy (here refused: a Destination), not deploying,
+	// guard for a human; hunt for a computer in a multiplayer game.
+	reset();
+	unit.MissionStatus = 1;
+	unit.Destination = &world->At(9, 9);
+	unit.IsDeploying = true;
+	unit.Mission_Unload();
+	Check("deploys into, refused: deploying left, status 2", unit.MissionStatus == 2);
+	reset();
+	unit.MissionStatus = 1;
+	unit.IsDeploying = false;
+	unit.Destination = &world->At(9, 9);
+	unit.Mission_Unload();
+	Check("deploys into, not deploying, human: guard", unit.QueuedMission == Mission::Guard && unit.MissionStatus == 1);
+	player.IsHumanPlayer = false;
+	SessionClass::Instance.GameMode = 1;
+	reset();
+	unit.MissionStatus = 1;
+	unit.Destination = &world->At(9, 9);
+	unit.Mission_Unload();
+	Check("deploys into, computer, multiplayer: hunt", unit.QueuedMission == Mission::Hunt);
+	player.IsHumanPlayer = true;
+	SessionClass::Instance.GameMode = 0;
+	// Status 2: still deploying and refused with a destination: stops.
+	reset();
+	unit.MissionStatus = 2;
+	unit.IsDeploying = true;
+	unit.Destination = &world->At(9, 9);
+	unit.Mission_Unload();
+	Check("deploys into, status 2, refused: not deploying", !unit.IsDeploying && unit.MissionStatus == 2);
+	unit.Mission_Unload();
+	Check("deploys into, status 2, done: idle, next mission", unit.Idles.size() == 2 && unit.Idles[0] == 0
+		&& unit.Idles[1] == 1 && unit.Nexts == 1);
+	type.DeploysInto = nullptr;
+
+	// ---- A harvester. The refinery at direction 6 of (5, 5): (4, 5).
+	type.Harvester = true;
+	static TiberiumClass ore;
+	ore.Value = 25;
+	TiberiumClass * ores[1] = {&ore};
+	LentArray<TiberiumClass *> lent(TiberiumClass::Array, ores, 1);
+	static BuildingTypeClass refineryType;
+	refineryType.Refinery = true;
+	refineryType.Strength = 100;
+	FakeBuilding refinery;
+	refinery.Type = &refineryType;
+	refinery.Owner = &other;
+	Place(refinery, Centre(4, 5));
+	Game::IsActive = true;
+	world->At(4, 5).FirstObject = &refinery;
+	refinery.NextObject = nullptr;
+	// No radio link: idle, Unloading cleared, stopped, next mission.
+	reset();
+	unit.Unloading = true;
+	wheels.Moving = true;
+	Check("harvester, no link: 1", unit.Mission_Unload() == 1);
+	Check("harvester, no link: idle, stop, next", unit.Idles.size() == 2 && unit.Idles[0] == 0 && unit.Idles[1] == 1
+		&& !unit.Unloading && unit.Stops == 1 && unit.Nexts == 1);
+	unit.SetLinkCount(1);
+	unit.RadioLinks.Items[0] = &refinery;
+	// Facing 0: turned to 0x4000 first (5); not while the turret turns.
+	reset();
+	Check("harvester, facing 0: turns, 5", unit.Mission_Unload() == 5 && wheels.Turns.size() == 1 && wheels.Turns[0] == 0x4000);
+	reset();
+	unit.unknown_bool_6AF = true;
+	Check("harvester, turret turning: 5, no turn", unit.Mission_Unload() == 5 && wheels.Turns.empty());
+	unit.unknown_bool_6AF = false;
+	// Facing 0x4000: starts unloading.
+	unit.PrimaryFacing.SetCurrent(Dir(0x4000));
+	reset();
+	unit.Unloading = false;
+	unit.Animation.Value = 9;
+	unit.Animation.Rate = 0;
+	unit.Animation.Timer.TimeLeft = 0;
+	Check("harvester, docked: starts", delayed(unit.Mission_Unload()) && unit.Unloading && unit.MissionStatus == 3);
+	Check("harvester, docked: the animation started", unit.Animation.Value == 0 && unit.Animation.Rate == 1
+		&& unit.Animation.Timer.TimeLeft == 1 && unit.Animation.Timer.StartTime == Unsorted::CurrentFrame);
+	// Status 3 below HarvesterDumpRate x 900 (0.016: 14.4): nothing.
+	world->Rules.HarvesterDumpRate = 0.016;
+	world->Rules.PurifierBonus = 0.25f;
+	unit.Tiberium.AddAmount(3.0f, 0);
+	player.Balance = 0;
+	other.Balance = 0;
+	other.PointTotal = 0;
+	other.NumOrePurifiers = 1;
+	reset();
+	unit.MissionStatus = 3;
+	unit.Animation.Value = 14;
+	Check("dump, 14 of 14.4: waits", unit.Mission_Unload() == 1 && unit.Tiberium.GetAmount(0) == 3.0f && other.Balance == 0);
+	// 15: the load to the refinery's house, 3 x 25 = 75, then the bonus
+	// 1 x 0.25 x 3 = 0.75 x 25 = 18.75: 93; the score 15 then 18.
+	int const systems = ParticleSystemClass::Array.Count;
+	refineryType.RefinerySmokeParticleSystem = reinterpret_cast<ParticleSystemTypeClass *>(&ore); // never read: nothing is made
+	refineryType.RefinerySmokeOffsetOne = CoordStruct{10, 20, 30};
+	unit.Animation.Value = 15;
+	Check("dump: 1", unit.Mission_Unload() == 1);
+	Check("dump: credits with the bonus", other.Balance == 93 && other.PointTotal == 18 && player.Balance == 0);
+	Check("dump: emptied, the count restarted", unit.Tiberium.GetAmount(0) == 0.0f && unit.Animation.Value == 0
+		&& unit.MissionStatus == 3);
+	Check("dump: no smoke while ParticleSystemClass is abstract", !GameNewWorks<ParticleSystemClass>
+		&& ParticleSystemClass::Array.Count == systems);
+	refineryType.RefinerySmokeParticleSystem = nullptr;
+	// Nothing left: the refinery's end, status 4.
+	unit.Animation.Value = 15;
+	Check("dump, empty: status 4", unit.Mission_Unload() == 1 && unit.MissionStatus == 4);
+	// A computer house in a multiplayer game: the AI's virtual purifiers
+	// for its difficulty (2 at 0): 3 x 0.25 x 3 = 2.25 x 25 = 56.25.
+	world->Rules.AIVirtualPurifiers.AddItem(2);
+	world->Rules.AIVirtualPurifiers.AddItem(1);
+	world->Rules.AIVirtualPurifiers.AddItem(0);
+	other.IsHumanPlayer = false;
+	other.AIDifficulty = 0;
+	other.Balance = 0;
+	SessionClass::Instance.GameMode = 1;
+	unit.Tiberium.AddAmount(3.0f, 0);
+	reset();
+	unit.MissionStatus = 3;
+	unit.Animation.Value = 15;
+	unit.Mission_Unload();
+	Check("dump, AI: virtual purifiers counted", other.Balance == 131);
+	other.IsHumanPlayer = true;
+	SessionClass::Instance.GameMode = 0;
+	world->Rules.AIVirtualPurifiers.Clear();
+	// A destination with another mission queued: the refinery's end.
+	unit.Tiberium.AddAmount(3.0f, 0);
+	reset();
+	unit.MissionStatus = 3;
+	unit.Animation.Value = 0;
+	unit.Destination = &world->At(9, 9);
+	unit.QueuedMission = Mission::Guard;
+	Check("dump, leaving: status 4", unit.Mission_Unload() == 1 && unit.MissionStatus == 4 && unit.Tiberium.GetAmount(0) == 3.0f);
+	// Status 4: waits while the refinery plays Production.
+	AnimClass * const playing = reinterpret_cast<AnimClass *>(&ore); // compared only
+	refinery.Anims[static_cast<int>(BuildingAnimSlot::Production)] = playing;
+	reset();
+	unit.MissionStatus = 4;
+	unit.Unloading = true;
+	Check("status 4, refinery busy: 1", unit.Mission_Unload() == 1 && unit.Unloading && unit.Nexts == 0);
+	refinery.Anims[static_cast<int>(BuildingAnimSlot::Production)] = nullptr;
+	// Then off again: Harvest, the link let go, next mission.
+	reset();
+	unit.MissionStatus = 4;
+	unit.Unloading = true;
+	Check("status 4: leaves", delayed(unit.Mission_Unload()) && !unit.Unloading && unit.QueuedMission == Mission::Harvest
+		&& unit.Sent.size() == 1 && unit.Sent[0] == RadioCommand::NotifyUnlink && unit.Nexts == 1);
+	// With a destination and another mission: stops, next mission.
+	reset();
+	unit.MissionStatus = 4;
+	unit.Unloading = true;
+	unit.Destination = &world->At(9, 9);
+	unit.QueuedMission = Mission::Guard;
+	wheels.Moving = true;
+	unit.Mission_Unload();
+	Check("status 4, elsewhere to go: stop, next", !unit.Unloading && unit.Stops == 1 && unit.Nexts == 1
+		&& unit.QueuedMission == Mission::Guard && unit.Sent.empty());
+	// No refinery at the dock: the link let go, Harvest at once.
+	world->At(4, 5).FirstObject = nullptr;
+	reset();
+	unit.MissionStatus = 3;
+	unit.Unloading = true;
+	unit.Ready = false;
+	Check("dump, no refinery: harvest", delayed(unit.Mission_Unload()) && unit.QueuedMission == Mission::Harvest
+		&& unit.Sent.size() == 1 && unit.Nexts == 0);
+	unit.Ready = true;
+	world->At(4, 5).FirstObject = &refinery;
+
+	// ---- A weeder: the weed to its own house, not the building's.
+	type.Harvester = false;
+	type.Weeder = true;
+	world->Rules.WeedCapacity = 100;
+	unit.Tiberium.RemoveAmount(100.0f, 0);
+	unit.Tiberium.AddAmount(3.0f, 0);
+	other.Balance = 0;
+	reset();
+	unit.MissionStatus = 3;
+	unit.Unloading = true;
+	unit.Animation.Value = 15;
+	unit.Mission_Unload();
+	Check("weeder: the weed to its own house", player.OwnedWeed.GetAmount(0) == 3.0f && other.Balance == 0
+		&& other.OwnedWeed.GetAmount(0) == 0.0f && unit.Animation.Value == 0);
+	// Status 4: no refinery wait for a weeder.
+	refinery.Anims[static_cast<int>(BuildingAnimSlot::Production)] = playing;
+	reset();
+	unit.MissionStatus = 4;
+	unit.Unloading = true;
+	unit.Mission_Unload();
+	Check("weeder, status 4: leaves at once", !unit.Unloading && unit.QueuedMission == Mission::Harvest);
+	refinery.Anims[static_cast<int>(BuildingAnimSlot::Production)] = nullptr;
+	type.Weeder = false;
+
+	world->At(4, 5).FirstObject = nullptr;
+	Game::IsActive = false;
+	unit.RadioLinks.Items[0] = nullptr;
+	unit.Locomotor = nullptr;
+	control.Rate = savedRate;
+	SessionClass::Instance.GameMode = savedMode;
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("w17a_unload: all passed\n");
+	return 0;
+}

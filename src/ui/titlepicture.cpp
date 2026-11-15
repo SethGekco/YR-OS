@@ -10,6 +10,41 @@
 #include "tactical/tacticalclass.h"
 #include "ui/ownerdraw.h"
 
+// gamemd 0x52FEC0 Draw_Dialog_Frame(Surface *, bool) (?)
+void Draw_Dialog_Frame(Surface * surface, bool show)
+{
+	if (surface == nullptr) {
+		surface = DSurface::Hidden; // 0x88730C
+	}
+	surface->Fill(0); // slot 6
+	// The frame with its main screen on a 16-bit surface of the surface's
+	// size (the BSurface constructor in line, operator new 0x7C8E17),
+	// copied whole onto the surface.
+	int const width = surface->GetWidth();   // slot 31
+	int const height = surface->GetHeight(); // slot 32
+	RectangleStruct const whole{0, 0, width, height};
+	BSurface * const frame = new BSurface(width, height);
+	OwnerDraw::DrawFrameAndScreen(frame, &whole, false); // 0x72E820
+	surface->CopyFromWhole(frame, false, true);          // slot 1
+	delete frame;                                         // slot 0 with 1
+	if (show) {
+		DisplayClass::UpdatePrimarySurface(false, surface, nullptr); // 0x4F4780
+	}
+}
+
+bool DialogFrameDirty = false; // 0x8A00A0
+
+// gamemd 0x532100 Refresh_Dialog_Frame(bool) (?)
+void Refresh_Dialog_Frame(bool force)
+{
+	if (!DialogFrameDirty && !force) {
+		return;
+	}
+	DialogFrameDirty = false;
+	Draw_Dialog_Frame(nullptr, true);                                    // 0x52FEC0
+	DisplayClass::UpdatePrimarySurface(false, DSurface::Hidden, nullptr); // 0x4F4780; 0x88730C
+}
+
 // gamemd 0x52FF90 Load_Title_Picture(char const *, bool) (?)
 void Load_Title_Picture(char const * name, bool show)
 {

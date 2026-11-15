@@ -6,6 +6,7 @@
 struct IStream;
 
 class BuildingTypeClass;
+class ObjectClass;
 class WeaponTypeClass;
 struct SHPStruct;
 
@@ -45,6 +46,13 @@ public:
 
 	// gamemd 0x6CE8F0 SuperWeaponTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::SuperWeaponType; }
+
+	// Slot 27 (+0x6C), the class's own (YRpp MouseOverObject): the mouse
+	// action aiming the weapon at `cell` holding `object` takes: Action,
+	// except for a weapon of Type 10 (YRpp ForceShield) when `object` is
+	// not a building whose owner is allied with the player at this
+	// computer (HouseClass::IsAlliedWith): then 0x46. `cell` is not read.
+	virtual int MouseOverObject(CellStruct const & cell, ObjectClass * object) const;
 
 	// Slot 13 (+0x34): AbstractTypeClass's part, then in the executable's
 	// order ArrayIndex, Action, the four voices, IsPowered,

@@ -4,14 +4,36 @@
 
 #include "scenario/scenarioclass.h"
 
+#include "abstracttype/abstracttypeclass.h"
+#include "aircraft/aircrafttrackerclass.h"
+#include "anim/animclass.h"
+#include "astar/astarclass.h"
+#include "audio/vocclass.h"
+#include "audio/volumestruct.h"
+#include "bomb/bomblistclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "display/displayclass.h"
+#include "drawing/drawing.h"
+#include "empulse/empulseclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "isotiletype/isometrictiletypeclass.h"
+#include "kamikaze/kamikaze.h"
+#include "layer/logicclass.h"
+#include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
+#include "object/objectclass.h"
+#include "object/pointerexpirednotification.h"
+#include "particle/particlesystemclass.h"
+#include "pending/seams_upper.h"
 #include "platform/com.h"
 #include "platform/ime.h"
 #include "platform/storage.h"
+#include "platform/windowops.h"
 #include "radar/radarclass.h"
+#include "radar/radareventclass.h"
+#include "runtime/gamenew.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "saveload/cstreamclass.h"
@@ -20,8 +42,16 @@
 #include "scenario/savegameinformation.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
+#include "smudge/smudgetypeclass.h"
+#include "super/lightningstorm.h"
 #include "swizzle/swizzlemanagerclass.h"
+#include "tactical/tacticalclass.h"
+#include "techno/technoclass.h"
+#include "terrain/veinholemonsterclass.h"
+#include "terraintype/terraintypeclass.h"
 #include "text/stringtable.h"
+#include "trigger/tagclass.h"
+#include "trigger/tagtypeclass.h"
 #include "trigger/triggerimage.h"
 #include "types/savedlists.h"
 #include "types/technotypeclass.h"
@@ -146,6 +176,7 @@ void ScenarioClass::Pack_Image(unsigned char * image) const
 	image[0x34B1] = TruckCrate ? 1 : 0;
 	image[0x34B4] = IgnoreGlobalAITriggers ? 1 : 0;
 	Put32(image, 0x34B8, static_cast<unsigned>(PlayerSideIndex));
+	image[0x34BD] = IsRandom ? 1 : 0;
 	image[0x34BE] = PickedUpAnyCrate ? 1 : 0;
 	Put32(image, 0x34CC, static_cast<unsigned>(CampaignIndex));
 	// +0x34D4, +0x34F0, +0x350C: the three lists, written after the image.
@@ -181,6 +212,9 @@ void ScenarioClass::Pack_Defaults_Fields(unsigned char * image) const
 		Put16(image, 0x1360 + 2 * i, static_cast<unsigned short>(Name[i]));
 	}
 	std::memcpy(image + 0x13BA, UIName, sizeof UIName);
+	for (int i = 0; i < 0x2D; ++i) {
+		Put16(image, 0x13DA + 2 * i, static_cast<unsigned short>(UINameLoaded[i]));
+	}
 	int const movies[7] = {IntroMovie, BriefMovie, WinMovie, LoseMovie, ActionMovie, PostScoreMovie, PreMapSelectMovie};
 	for (int i = 0; i < 7; ++i) {
 		Put32(image, 0x1434 + 4 * i, static_cast<unsigned>(movies[i]));
@@ -460,6 +494,7 @@ void ScenarioClass::Unpack_Image(unsigned char const * image)
 	TruckCrate = image[0x34B1] != 0;
 	IgnoreGlobalAITriggers = image[0x34B4] != 0;
 	GetWord(PlayerSideIndex, image, 0x34B8);
+	IsRandom = image[0x34BD] != 0;
 	PickedUpAnyCrate = image[0x34BE] != 0;
 	GetWord(CampaignIndex, image, 0x34CC);
 	// +0x34D4, +0x34F0, +0x350C: the three lists, read after the image.
@@ -494,6 +529,9 @@ void ScenarioClass::Unpack_Defaults_Fields(unsigned char const * image)
 		Name[i] = static_cast<WideChar>(Get16(image, 0x1360 + 2 * i));
 	}
 	std::memcpy(UIName, image + 0x13BA, sizeof UIName);
+	for (int i = 0; i < 0x2D; ++i) {
+		UINameLoaded[i] = static_cast<WideChar>(Get16(image, 0x13DA + 2 * i));
+	}
 	int * const movies[7] = {&IntroMovie, &BriefMovie, &WinMovie, &LoseMovie, &ActionMovie, &PostScoreMovie,
 		&PreMapSelectMovie};
 	for (int i = 0; i < 7; ++i) {
@@ -587,16 +625,177 @@ void ScenarioClass::Load(IStream * stream)
 	}
 }
 
-// pending 0x6851F0 ScenarioClass::Clear_Scenario() (?)
+// gamemd 0x6851F0 ScenarioClass::Clear_Scenario() (?)
 void ScenarioClass::Clear_Scenario()
 {
-	Pending::Call<void>(0x6851F0);
+	// The log lines (0x4068E0, a bare ret) are dropped: "Map.Init_Clear()",
+	// "Logic.Init()", "CurrentObjects.Clear()", "Scen->Clear_All_Waypoints()"
+	// and "Init_Campaigns()".
+	Instance->UniqueID = 1000000;   // 0xA8B230; +0x214
+	Instance->Random.Disabled = true; // +0x218, until the end
+	VolumeBeforePause = 0x4000;                    // 0x83D834
+	SessionClass::PausedLevels->Volume.Set(0x4000); // 0x407150 on [0x87E758], not checked
+	VocClass::StopAllTracked();          // 0x750FA0
+	HouseClass::CurrentPlayer = nullptr; // 0xA83D4C
+	Instance->Set_Defaults();            // 0x683610
+	LightningStorm::RequestStop();       // 0x53A090
+
+	// The isometric tile types out of the type list (from the end; the kind
+	// asked through the IRTTITypeInfo interface's slot 3, RemoveItem in
+	// line), so that the deletion of every object and type spares them;
+	// then each put back (AddItem in line; one that does not fit is left
+	// out).
+	DynamicVectorClass<AbstractTypeClass *> & types = AbstractTypeClass::Array; // 0xA8E968
+	for (int i = types.Count - 1; i >= 0; --i) {
+		if (types.Items[i]->WhatAmI() == AbstractType::IsotileType && i < types.Count) {
+			types.RemoveItem(i);
+		}
+	}
+	Seam::Game_Clear_All_Objects(); // 0x534450
+	for (int i = 0; i < IsometricTileTypeClass::Array.Count; ++i) { // 0xA8ED38
+		types.AddItem(IsometricTileTypeClass::Array.Items[i]);     // 0xA8ED2C
+	}
+
+	MapClass::Instance.DestructCells();           // 0x565B00 on 0x87F7E8
+	MapClass::Instance.ZoneConnections.Clear();   // +0x50; DynamicVectorClass::Clear in line
+	TagClass::DeleteAll();                        // 0x6E5570
+	for (int i = 0; i < GlobalVariableCount; ++i) { // 0x29 apart, below 0x802
+		ScenarioClass * const scenario = Instance;
+		if (scenario->GlobalVariables[i].Value) { // +0x1CB0
+			scenario->GlobalVariables[i].Value = false;
+			scenario->VariablesChanged = true;  // +0x34AA
+			TagClass::NotifyGlobalChanged(i);   // 0x6E57F0
+		}
+	}
+
+	// A new tactical view (operator new 0xE18 and its constructor; null
+	// when there is no memory).
+	if (TacticalClass::Instance != nullptr) { // 0x887324
+		delete TacticalClass::Instance;        // slot 8 with 1
+	}
+	TacticalClass * const view = GameNew<TacticalClass>(); // 0x6D1C20
+	TacticalClass::Instance = view;
+	Drawing::ClearDirtyAreas(); // 0x6DA980
+
+	// Every object deleted with relighting off: a bullet through its
+	// Release (slot 2), anything else through its deleting destructor;
+	// each takes itself out of the list (0xA8E360).
+	LightSourceClass::LightingEnabled = false; // 0x829AE4
+	DynamicVectorClass<AbstractClass *> & objects = PointerExpiredNotification::NotifyInvalid_A8E360.Array;
+	while (objects.Count != 0) { // 0xA8E370
+		AbstractClass * const object = objects.Items[0]; // 0xA8E364
+		int const count = objects.Count;
+		if (object == nullptr) {
+			// The original asks a null entry its kind (a fault): it is
+			// only removed here.
+			objects.RemoveItem(0);
+			continue;
+		}
+		if (object->WhatAmI() == AbstractType::Bullet) { // slot 11
+			object->Release();
+		} else {
+			delete object; // slot 8 with 1
+		}
+		// Deliberate guard: an object that stays in the list (a bullet
+		// still referenced) makes the original loop forever; its entry is
+		// removed here.
+		if (objects.Count == count && objects.Items[0] == object) {
+			objects.RemoveItem(0);
+		}
+	}
+	LightSourceClass::LightingEnabled = true;
+
+	// Every tag type deleted (each takes itself out of the list).
+	DynamicVectorClass<TagTypeClass *> & tagTypes = TagTypeClass::Array; // 0xB0E780
+	while (tagTypes.Count != 0) { // 0xB0E790
+		TagTypeClass * const type = tagTypes.Items[0]; // 0xB0E784
+		int const count = tagTypes.Count;
+		if (type != nullptr) {
+			delete type; // slot 8 with 1
+		}
+		// Deliberate guard: a null entry (or a type that stays listed)
+		// makes the original loop forever; it is removed here.
+		if (tagTypes.Count == count && tagTypes.Items[0] == type) {
+			tagTypes.RemoveItem(0);
+		}
+	}
+	MapClass::MapTags.Clear();     // 0x8B41A8; DynamicVectorClass::Clear in line
+	LogicClass::LogicTags.Clear(); // 0x8B40C8
+
+	ScenarioClass * scenario = Instance;
+	scenario->ParTimeEasy = 3600;                      // +0x35A4
+	scenario->ParTimeMedium = scenario->ParTimeEasy;   // +0x35A8
+	scenario->ParTimeDifficult = scenario->ParTimeEasy; // +0x35AC
+	scenario->UnderParTitle[0] = '\0';   // +0x35B0
+	scenario->UnderParMessage[0] = '\0'; // +0x35CF
+	scenario->OverParTitle[0] = '\0';    // +0x35EE
+	scenario->OverParMessage[0] = '\0';  // +0x360D
+
+	LightSourceClass::DeleteAll();         // 0x5549A0
+	LightningStorm::Clear();               // 0x539760
+	EMPulseClass::DeleteAll();             // 0x4C5470
+	VeinholeMonsterClass::DeleteAll();     // 0x74D760
+	TiberiumClass::FreeAllSpreadLogic();   // 0x722390
+	TiberiumClass::FreeAllGrowthLogic();   // 0x722E50
+	BombListClass::Instance.Clear();       // 0x439110 on 0x87F5D8
+	Kamikaze::Instance.Clear();            // 0x54E6F0 on 0xABC5F8
+	AircraftTrackerClass::Instance.Clear(); // 0x413800 on 0x887888
+	Seam::PlanningTokenClass_Clear_All();  // 0x6370B0
+	MapClass::Instance.MapRect = RectangleStruct{0, 0, 0, 0}; // 0x87F8D4 .. 0x87F8E0
+
+	Seam::MouseClass_Init_Clear(&DisplayClass::Instance); // 0x5BDF50 on 0x87F7E8
+	LogicClass::Instance.Clear();      // 0x87F778, slot 3
+	ObjectClass::CurrentObjects.Clear(); // 0xA8ECB8; DynamicVectorClass::Clear in line
+	scenario = Instance;
+	for (int i = 0; i < WaypointCount; ++i) { // +0x632, 702 words
+		scenario->Waypoints[i] = UndefinedWaypointCell; // 0xB05458
+	}
+	Seam::Game_Init_Campaigns(); // 0x52CB90
+
+	// The scenario's particle system: its particles told they are gone,
+	// then the system deleted (when it is still there) and forgotten.
+	if (Game::ScenarioParticleSystem != nullptr) { // 0xA8ED78
+		static_cast<ParticleSystemClass *>(Game::ScenarioParticleSystem)->UnInit_All_Particles(); // 0x62E650
+		if (Game::ScenarioParticleSystem != nullptr) {
+			delete Game::ScenarioParticleSystem; // slot 8 with 1
+		}
+		Game::ScenarioParticleSystem = nullptr;
+	}
+
+	Instance->Random.Disabled = false;            // +0x218
+	TechnoClass::Reset_Hotkey_Timers();           // 0x734210
+	TechnoClass::ClearSidebarTabObject(nullptr);  // 0x734270
+	RadarEventClass::ClearLastEvents();           // 0x660C50
+	Instance->UniqueID = 1000000;                 // +0x214
 }
 
-// pending 0x685120 ScenarioClass::Post_Load_Game() (?)
+// gamemd 0x685120 ScenarioClass::Post_Load_Game() (?)
 void ScenarioClass::Post_Load_Game()
 {
-	Pending::Call<void>(0x685120);
+	BuildingTypeClass::Init_Cloak_And_ToTile();          // 0x465450
+	TiberiumClass::Init_After_Load();                    // 0x7236D0
+	VeinholeMonsterClass::TheaterInit(Instance->Theater); // 0x74D450; 0xA8B230 +0x1258
+	TerrainTypeClass::Init(Instance->Theater);            // 0x71DCA0
+	SmudgeTypeClass::LoadFromIniList(Instance->Theater);  // 0x6B5490
+	RadarClass::Instance.Init_For_Load();                 // 0x655B20 on 0x87F7E8
+	// The timer at 0xB0EA80, its clock the frame: the frames it had left
+	// then (none once they are used up; as it is when never started),
+	// counted from now.
+	CDTimerClass & timer = TechnoClass::Timer_B0EA80;
+	int const now = Unsorted::CurrentFrame; // 0xA8ED84
+	if (timer.StartTime != -1) {
+		int const elapsed = now - timer.StartTime;
+		timer.TimeLeft = elapsed < timer.TimeLeft ? timer.TimeLeft - elapsed : 0; // 0xB0EA88
+	}
+	timer.StartTime = now;
+	AStarClass::Instance.SetMapDimensions(MapClass::Instance.MapRect); // 0x42AC00 on 0x87E8B8; 0x87F8D4
+	LightningStorm::Init();                                           // 0x53AB50
+	AnimClass::Reset_Tiberium_LightConvert();                         // 0x4261D0
+	MapClass::Instance.RedrawSidebar(2);                              // 0x4F42F0 on 0x87F7E8
+	Platform::Invalidate_Rect(Game::hWnd, nullptr, 0);                // InvalidateRect 0x7E149C; 0xB73550
+	TechnoClass::Reset_Hotkey_Timers();                               // 0x734210
+	TechnoClass::ClearSidebarTabObject(nullptr);                      // 0x734270
+	RadarEventClass::ClearLastEvents();                               // 0x660C50
 }
 
 namespace {

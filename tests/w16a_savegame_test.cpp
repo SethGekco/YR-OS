@@ -860,7 +860,7 @@ void TestComPointers()
 		int Releases = 0;
 	};
 	Counted link;
-	Game::Release_Link(&link == nullptr ? nullptr : static_cast<ILinkStream *>(&link));
+	Game::Release_Link(static_cast<ILinkStream *>(&link));
 	Check("release: one release", link.Releases == 1);
 	ILinkStream * none = nullptr;
 	Game::Release_Link(none);

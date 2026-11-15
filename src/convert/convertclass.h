@@ -1,6 +1,7 @@
 #pragma once
 
 #include "convert/bytepalette.h"
+#include "drawing/drawing.h"
 #include "graphics/blitters.h"
 #include "runtime/vectorclass.h"
 
@@ -34,17 +35,9 @@ enum class BlitterFlags : unsigned
 	Nonzero = 0x20000,
 };
 
-// The display's two translucency masks (YRpp Drawing.h): a pixel shifted
-// right by one (two) and masked with HalfbrightMask (QuarterbrightMask) has
-// every component halved (quartered). The display code sets them with the
-// pixel format; zero until then. They belong with the shifts in
-// drawing/drawing.h (MERGE: not this pass's file).
-namespace Drawing {
-
-extern unsigned short HalfbrightMask;    // 0x8A0DE8
-extern unsigned short QuarterbrightMask; // 0x8A0DEA
-
-} // namespace Drawing
+// (The display's translucency masks, Drawing::HalfbrightMask and
+// QuarterbrightMask, were declared here; they are in drawing/drawing.h
+// with the shifts since wave 17a.)
 
 // The screen surfaces the palette code is handed: YRpp's DSurface::Primary
 // (0x887308) and DSurface::Alternate (0x887310). graphics/surface.h has

@@ -248,3 +248,6 @@ template CCINIClass * VectorClass<CCINIClass *>::GetItem(int) const;
 
 // The art INI (0x887180; see the header).
 CCINIClass CCINIClass::INI_Art;
+// The settings INI (0x8870C0; see the header).
+CCINIClass CCINIClass::INI_RA2MD;
+CCINIClass * CCINIClass::INI_Rules = nullptr; // 0x887048

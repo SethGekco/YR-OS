@@ -11,6 +11,7 @@
 #include "mix/mixfileclass.h"
 #include "movie/moviesubtitles.h"
 #include "pending/seams_middle.h"
+#include "runtime/tickclock.h"
 #include "platform/com.h"
 #include "platform/sleep.h"
 #include "platform/window.h"
@@ -29,7 +30,7 @@ namespace {
 // ledger function); the handle is not read.
 unsigned SystemClock(VQAHandle *)
 {
-	return Seam::Clock_Unknown4E24A0(); // 0x4E24A0
+	return TickClock::Ticks(); // 0x4E24A0
 }
 
 } // namespace

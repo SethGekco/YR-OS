@@ -535,6 +535,7 @@ void ObjectTypeClass::LoadVoxel()
 }
 
 // gamemd 0x5F99E0 ObjectTypeClass::DestroyVoxelCaches() (?)
+// gamemd 0x755C50 Game::DestroyVoxelCaches() (a jmp to 0x5F99E0)
 void ObjectTypeClass::DestroyVoxelCaches()
 {
 	// The count is read again every step; the Clears are inlined.

@@ -4,11 +4,12 @@
 #include "runtime/structures.h"
 
 class BeaconClass;
+struct SHPStruct;
 
 // The map beacons players place, three per house (YRpp
 // BeaconManagerClass.h). One instance, at 0x89C3B0. Only the two
-// bookkeeping functions, the constructor and the destructor are converted
-// (MERGE: LoadArt, Draw, PlaceBeacon, DeleteBeacon, DrawRadar).
+// bookkeeping functions, the constructor, the destructor, LoadArt and
+// PlaceBeacon are converted (MERGE: Draw, DeleteBeacon, DrawRadar).
 class BeaconManagerClass
 {
 public:
@@ -58,6 +59,19 @@ public:
 	// house's beacon the player sees makes a radar event (kind 0xB) at its
 	// cell and, when that was made, says EVA_BeaconDetected.
 	void PlaceBeacon(int houseIndex, CoordStruct coords, int houseBeaconId);
+
+	// The beacon shapes (YRpp's names): PBEACON.SHP into BeaconArt and its
+	// size and frame count into BeaconSize and BeaconFrameCount,
+	// RDRBEACN.SHP into RadarBeaconArt with RadarBeaconSize,
+	// RadarBeaconFrameCount and four times that as RadarBeaconAnimPeriod.
+	// Each is read whole from a file of that name, else taken from the
+	// mixes (MixFileClass::Retrieve); one that is in neither leaves its
+	// fields alone (its "Failed to load" log line is dropped). The old
+	// shapes are not freed.
+	void LoadArt();
+
+	static SHPStruct * BeaconArt;      // 0x89C474
+	static SHPStruct * RadarBeaconArt; // 0x89C478
 
 	BeaconClass * Beacons[8][3] = {};  // +0x00
 	int AllocatedCount = 0;            // +0x60

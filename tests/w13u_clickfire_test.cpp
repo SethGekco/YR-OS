@@ -58,7 +58,9 @@ bool SameText(WideChar const * left, char const * right)
 }
 
 SuperWeaponTypeClass type;
-HouseClass house;
+// Never destroyed: at exit its destructor (0x4F7140) would search the
+// notification lists after they are gone.
+HouseClass & house = *new HouseClass();
 SuperClass super{};
 
 // The storm booked at (12, 34) for the house: the weapon launched.

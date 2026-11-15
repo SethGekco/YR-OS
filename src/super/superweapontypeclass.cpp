@@ -394,3 +394,24 @@ bool SuperWeaponTypeClass::LoadFromINI(INIClass * ini)
 	SidebarImage = Sidebar_Shape(SidebarImageFile); // +0xB8
 	return true;
 }
+
+#include "building/buildingclass.h"
+#include "house/houseclass.h"
+
+// gamemd 0x6CEF80 SuperWeaponTypeClass::MouseOverObject(CellStruct const&, ObjectClass*) const
+int SuperWeaponTypeClass::MouseOverObject(CellStruct const & cell, ObjectClass * object) const
+{
+	(void)cell;
+	if (Type == 10) { // +0xB4
+		if (object == nullptr || object->WhatAmI() != AbstractType::Building) { // slot 11
+			return 0x46;
+		}
+		// WhatAmI asked again for the cast (a building or null; a building
+		// here).
+		BuildingClass const * const building = static_cast<BuildingClass const *>(object);
+		if (!building->Owner->IsAlliedWith(HouseClass::CurrentPlayer)) { // +0x21C; 0x4F9A50, 0xA83D4C
+			return 0x46;
+		}
+	}
+	return Action; // +0xBC
+}

@@ -2,11 +2,14 @@
 
 #include "ini/cciniclass.h"
 #include "map/mapclass.h"
+#include "platform/window.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
+#include "ui/ui.h"
 
+#include <cstdint>
 #include <new>
 
 // The deleting destructor of the vtable and the plain one the modes'
@@ -100,6 +103,64 @@ MPTeam * MPGameModeClass::FindMPTeam(int index)
 		}
 	}
 	return nullptr;
+}
+
+// gamemd 0x5D6450 MPGameModeClass::PopulateTeamDropdown(HWND, DynamicVectorClass<MPTeam*>*, MPTeam*)
+void MPGameModeClass::PopulateTeamDropdown(void * window, DynamicVectorClass<MPTeam *> * teams, MPTeam * team)
+{
+	UI::ClearComboBox(window); // 0x623840
+	for (int i = 0; i < teams->Count; ++i) { // the count read again each round
+		MPTeam * const entry = teams->Items[i];
+		std::intptr_t const value = reinterpret_cast<std::intptr_t>(entry);
+		std::uintptr_t const item = static_cast<std::uintptr_t>(Platform::Send_Message(window, 0x143, 0, value)); // CB_ADDSTRING
+		if (entry == team) {
+			Platform::Send_Message(window, 0x14E, item, 0); // CB_SETCURSEL
+		}
+		Platform::Send_Message(window, 0x151, item, value); // CB_SETITEMDATA
+	}
+}
+
+// gamemd 0x5D64C0 MPGameModeClass::DrawTeamDropdown(HWND, DynamicVectorClass<MPTeam*>*, MPTeam*)
+void MPGameModeClass::DrawTeamDropdown(void * window, DynamicVectorClass<MPTeam *> * teams, MPTeam * team)
+{
+	Platform::Send_Message(window, 0x184, 0, 0); // LB_RESETCONTENT
+	for (int i = 0; i < teams->Count; ++i) {
+		MPTeam * const entry = teams->Items[i];
+		std::intptr_t const value = reinterpret_cast<std::intptr_t>(entry);
+		std::uintptr_t const item = static_cast<std::uintptr_t>(Platform::Send_Message(window, 0x4CD, 0, value));
+		if (entry == team) {
+			Platform::Send_Message(window, 0x186, item, 0); // LB_SETCURSEL
+		}
+		Platform::Send_Message(window, 0x19A, item, value); // LB_SETITEMDATA
+	}
+}
+
+// gamemd 0x5D6540 MPGameModeClass::PopulateTeamDropdownForPlayer(HWND, int)
+void MPGameModeClass::PopulateTeamDropdownForPlayer(void * window, int index)
+{
+	UI::ClearComboBox(window); // 0x623840
+	// DeleteMPTeams' body, inlined: the count read again each round.
+	for (int i = 0; i < MPTeams.Count; ++i) { // +0x18
+		MPTeam * const team = MPTeams.Items[i]; // +0x0C
+		if (team != nullptr) {
+			delete team; // slot 0 with 1
+		}
+	}
+	MPTeams.Clear(); // the list's slot 3
+	CreateMPTeams(&MPTeams); // slot 48
+	if (index < 0 || index >= NodeNameType::Array.Count) { // 0xA8DA84
+		return;
+	}
+	int const teamNumber = static_cast<int>(NodeNameType::Array.Items[index]->SpectatorFlag); // +0x6B
+	for (int i = 0; i < MPTeams.Count; ++i) {
+		MPTeam * const team = MPTeams.Items[i];
+		std::uintptr_t const item = static_cast<std::uintptr_t>(Platform::Send_Message(window, 0x143, 0,
+			reinterpret_cast<std::intptr_t>(team->Title.PeekBuffer()))); // CB_ADDSTRING; +0x04, 0x7B7140
+		if (team->Index == teamNumber) { // +0x08
+			Platform::Send_Message(window, 0x14E, item, 0); // CB_SETCURSEL
+		}
+		Platform::Send_Message(window, 0x151, item, reinterpret_cast<std::intptr_t>(team)); // CB_SETITEMDATA
+	}
 }
 
 // gamemd 0x5D7FD0 MPGameModeClass::InitializerBase::~InitializerBase() (?)
@@ -582,4 +643,123 @@ bool MPGameModeClass::AllyTeams()
 		}
 	}
 	return true;
+}
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/gamenew.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
+
+// gamemd 0x5D7030 MPGameModeClass::SpawnBaseUnits(HouseClass*, DWORD)
+bool MPGameModeClass::SpawnBaseUnits(HouseClass * house, unsigned)
+{
+	if (!SessionClass::Instance.Config.Bases) { // 0xA8B258
+		return true;
+	}
+	// HouseClass::FirstOwnedFromArray (0x505310) takes any list of techno
+	// types in the executable (it reads OwnerFlags only); the tree declares
+	// it for building lists (MERGE: HouseClass), so the rules' unit list
+	// goes through it as it is (as in src/cell/cellcrate.cpp).
+	DynamicVectorClass<UnitTypeClass *> const & units = RulesClass::Instance->BaseUnit; // 0x8871E0 +0xB20
+	TechnoTypeClass * const found =
+		house->FirstOwnedFromArray(reinterpret_cast<DynamicVectorClass<BuildingTypeClass *> const &>(units));
+	if (found == nullptr) {
+		return false;
+	}
+	// operator new(0x8E8) (0x7C8E17), then the constructor (0x7353C0);
+	// GameNew answers null (nothing made) while UnitClass is abstract.
+	UnitClass * const unit = GameNew<UnitClass>(static_cast<UnitTypeClass *>(found), house);
+	if (unit == nullptr) {
+		return false;
+	}
+	CoordStruct centre;
+	if (unit->Unlimbo(*house->GetBaseCenterCoords(&centre), static_cast<DirType>(0))) { // 0x50DF30; slot 54
+		return true;
+	}
+	CellStruct cell;
+	if (ScenarioClass::PlaceNear(unit, *house->GetBaseCenter(&cell), 1)) { // 0x50DEF0; 0x688ED0
+		return true;
+	}
+	delete unit; // slot 8 with 1
+	return false;
+}
+
+// gamemd 0x5CB440 MPUnholyAllianceClass::SpawnBaseUnits(HouseClass*, DWORD)
+bool MPUnholyAllianceClass::SpawnBaseUnits(HouseClass * house, unsigned)
+{
+	bool failed = false;
+	for (int i = RulesClass::Instance->BaseUnit.Count - 1; i >= 0; --i) { // 0x8871E0 +0xB30
+		// The list is read again on each pass.
+		UnitTypeClass * const type = RulesClass::Instance->BaseUnit.Items[i]; // +0xB24
+		if (type == nullptr) {
+			failed = true;
+			continue;
+		}
+		// operator new(0x8E8) (0x7C8E17), then the constructor (0x7353C0);
+		// GameNew answers null (nothing made) while UnitClass is abstract.
+		UnitClass * const unit = GameNew<UnitClass>(type, house);
+		if (unit == nullptr) {
+			failed = true;
+			continue;
+		}
+		CellStruct centre;
+		CellStruct const base = *house->GetBaseCenter(&centre); // 0x50DEF0; asked for every entry
+		short const x = static_cast<short>(base.X + 3);
+		short const y = static_cast<short>(base.Y + 3);
+		if (i == 0) {
+			CoordStruct const at{x * 256 + 128, y * 256 + 128, 0};
+			if (unit->Unlimbo(at, static_cast<DirType>(0))) { // slot 54
+				continue;
+			}
+		}
+		CellStruct cell;
+		if (ScenarioClass::PlaceNear(unit, *house->GetBaseCenter(&cell), 3)) { // 0x688ED0
+			continue;
+		}
+		failed = true;
+		delete unit; // slot 8 with 1
+	}
+	return !failed;
+}
+
+// The function at 0x5CAAC0 is in the ledger's function list as FUN_005CAAC0;
+// it is the siege's slot 50 (vtable 0x7EE6FC +0xC8), so it takes the slot's
+// name. YRpp names 0x5CAA50 so, which is no function start (it falls inside
+// an instruction of the code after MPSiegeClass::CreateMPTeams).
+// gamemd 0x5CAAC0 MPSiegeClass::SpawnBaseUnits(HouseClass*, DWORD)
+bool MPSiegeClass::SpawnBaseUnits(HouseClass * house, unsigned unused)
+{
+	int index = 0;
+	while (index < NodeNameType::Array.Count && NodeNameType::Array.Items[index]->HouseIndex != house->ArrayIndex) {
+		++index; // +0x6F; +0x30
+	}
+	if (index >= NodeNameType::Array.Count) {
+		MPGameModeClass::SpawnBaseUnits(house, unused); // 0x5D7030, not through the vtable
+		return false;
+	}
+	if (NodeNameType::Array.Items[index]->SpectatorFlag != 1) { // +0x6B: the siege's team number
+		return MPGameModeClass::SpawnBaseUnits(house, unused);
+	}
+	BuildingTypeClass * const type = house->FirstBuildableFromArray(RulesClass::Instance->BuildConst); // 0x5051E0; +0x8AC
+	if (type == nullptr) {
+		return false;
+	}
+	// operator new(0x720) (0x7C8E17), then the constructor (0x43B740);
+	// GameNew answers null (nothing made) while BuildingClass is abstract.
+	BuildingClass * const yard = GameNew<BuildingClass>(type, house);
+	if (yard == nullptr) {
+		return false;
+	}
+	CoordStruct centre;
+	if (yard->Unlimbo(*house->GetBaseCenterCoords(&centre), static_cast<DirType>(0))) { // 0x50DF30; slot 54
+		return true;
+	}
+	CellStruct cell;
+	if (ScenarioClass::PlaceNear(yard, *house->GetBaseCenter(&cell), 1)) { // 0x50DEF0; 0x688ED0
+		return true;
+	}
+	delete yard; // slot 8 with 1
+	return false;
 }

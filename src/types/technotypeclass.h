@@ -97,6 +97,13 @@ public:
 	// generated TechnoTypeClass_Array of game/initialvalues).
 	static DynamicVectorClass<TechnoTypeClass *> & Array;
 
+	// (?) Every type with a PaletteFile gets its Palette made from it
+	// (ColorScheme::GeneratePalette, null when it cannot be had); the
+	// others keep theirs. Theater::Init calls it after the theater's
+	// palettes. Named by behavior.
+	// gamemd 0x717840 TechnoTypeClass::GeneratePalettes() (?)
+	static void GeneratePalettes();
+
 	// The vtable at 0x7F4ED8 has 48 slots, 8 after ObjectTypeClass's 40.
 	//
 	// Slot 33 (+0x84): with a house, Cost times the house's FactoryPlant

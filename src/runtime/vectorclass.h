@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <new>
 
+struct IStream;
+
 // The game's array containers (names from YRpp ArrayClasses.h). All seven
 // vtable slots are declared. Each template function below is converted from
 // one of its instantiations in the executable (the element types are all
@@ -130,6 +132,21 @@ public:
 	// gamemd 0x49FB60 CounterClass::GetTotal() const (?)
 	int GetTotal() const { return Total; }
 
+	// (?) The counts to a saved game (HouseClass::Save hands its twelve
+	// on): Total, Capacity, then that many counts, 4 bytes each. The first
+	// failed write's HRESULT, else 0. Named by behavior.
+	long Save(IStream * stream) const;
+	// (?) The counts back from a saved game: the loading constructor's
+	// work first (the storage forgotten, nothing freed), then Total, a
+	// capacity (SetCapacity through the vtable; the answer is 8 when that
+	// fails) and that many counts. The first failed read's HRESULT, else 0.
+	// Named by behavior.
+	long Load(IStream * stream);
+	// (?) The loading constructor (HouseClass's builds its twelve counters
+	// with it): no storage, initialized, not allocated, Total 0; what the
+	// counter held is forgotten, nothing freed. Named by behavior.
+	void ConstructNoInit();
+
 	int Total = 0; // +0x10
 };
 
@@ -197,7 +214,10 @@ VectorClass<T>::VectorClass(VectorClass<T> const & other)
 // The int instantiation's: VectorClass's constructor in line (the given
 // items, or a new block of `capacity` that counts as owned), then Count 0
 // and CapacityIncrement 10.
+// (BaseClass's loading code builds its two cell lists with the
+// CellStruct instantiation, 0x42F670: the same body.)
 // gamemd 0x477DB0 DynamicVectorClass<T>::DynamicVectorClass(int, T *)
+// gamemd 0x42F670 DynamicVectorClass<T>::DynamicVectorClass(int, T *)
 template<class T>
 DynamicVectorClass<T>::DynamicVectorClass(int capacity, T * items)
 	: VectorClass<T>(capacity, items)
@@ -239,6 +259,9 @@ DynamicVectorClass<T>::DynamicVectorClass(DynamicVectorClass<T> const & other)
 // gamemd 0x40BC60 VectorClass<T>::~VectorClass()
 // gamemd 0x40BCB0 DynamicVectorClass<T>::~DynamicVectorClass()
 // gamemd 0x49FCE0 CounterClass::~CounterClass()
+// (0x49F9D0 is VectorClass<int>'s, called by HouseClass's destructor for
+// each of its twelve counters: the same body, no deletion.)
+// gamemd 0x49F9D0 VectorClass<T>::~VectorClass()
 template<class T>
 VectorClass<T>::~VectorClass()
 {
@@ -474,7 +497,11 @@ bool DynamicVectorClass<T>::AddItem(T const & item)
 	return true;
 }
 
+// Two instantiations, byte for byte the same; HouseClass::~HouseClass has
+// 0x510820's (HouseClass::Array's) body on the two words the model keeps
+// of that vector.
 // gamemd 0x45ADD0 DynamicVectorClass<T>::RemoveItem(int)
+// gamemd 0x510820 DynamicVectorClass<T>::RemoveItem(int)
 template<class T>
 bool DynamicVectorClass<T>::RemoveItem(int index)
 {

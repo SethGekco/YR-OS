@@ -96,6 +96,10 @@ public:
 	// their times from 0xA83A54.
 	static EventQueue<128> OutList;
 
+	// YRpp EventClass::CurrentFrameCRC: the checksum of the frame being
+	// played, which the sync log (Game::LogFrameCRC) keeps.
+	static unsigned CurrentFrameCRC; // 0xAC51FC
+
 	// (?) `event` (taken by value, 0x70 bytes on the stack) with the
 	// current frame as its Frame, queued on OutList (QueueClass::Add,
 	// inlined); whether it was queued (not when OutList holds 128).

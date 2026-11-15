@@ -21,6 +21,25 @@ struct Theater
 	// The index of the theater with this ID (case-insensitive), or -1.
 	static int FindIndex(char const * id);
 
+	// Makes `theater` the scenario's (ScenarioClass Theater) and, unless
+	// it is the LastTheater (which this does not change), loads it: the
+	// theater archives (MixFileClass THEATER_*: the old ones deleted, the
+	// MD one only for snow, theater 1), then <ControlFileName>.PAL into
+	// TEMPERAT_PAL (each component times four; without the file a ramp
+	// whose red is the index, green 255 less it and blue four times it,
+	// quirk kept) and its copy, UNIT<Extension>.PAL into UnitPalette when
+	// found (then every component of UnitPalette times four, found or
+	// not), every colour scheme's light table remade from the two
+	// (1000, 1000, 1000), the schemes' theater set
+	// (ColorScheme::SetPaletteTheater) and each techno type's own palette
+	// made (TechnoTypeClass::GeneratePalettes). The load reports progress
+	// (SessionClass::SetProgress: 8 at once, then 6, 12, 12 to 25 over the
+	// schemes, 25) and lets the game breathe (Game::CallBack) after the
+	// unit palette and each scheme. The theater is not checked against
+	// the table (one outside it has empty names here).
+	// gamemd 0x5349C0 Theater::Init(TheaterType)
+	static void Init(int theater);
+
 	static Theater const Array[6]; // 0x7E1B78
 
 	// YRpp Theater::LastTheater (0x822CF8): the theater whose art was last

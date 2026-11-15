@@ -13,12 +13,6 @@
 #include <cstring>
 #include <new>
 
-namespace Drawing {
-
-unsigned short HalfbrightMask = 0;    // 0x8A0DE8
-unsigned short QuarterbrightMask = 0; // 0x8A0DEA
-
-} // namespace Drawing
 
 namespace ScreenSurface {
 

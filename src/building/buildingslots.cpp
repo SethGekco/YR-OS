@@ -548,3 +548,46 @@ void BuildingClass::UpdateConstructionOptions()
 		break;
 	}
 }
+
+#include "runtime/gamenew.h"
+#include "game/initialvalues.h"
+#include "particle/particlesystemclass.h"
+
+// gamemd 0x459900 BuildingClass::UpdateRefinerySmokeSystems()
+void BuildingClass::UpdateRefinerySmokeSystems()
+{
+	ParticleSystemTypeClass * const system = Type->RefinerySmokeParticleSystem; // +0x520; +0x774
+	if (system == nullptr) {
+		return;
+	}
+	int const frames = Type->RefinerySmokeFrames; // +0x156C, read once
+	// The zero coordinate is the one at 0x89C848 (nothing writes it); the
+	// second one, compared through CoordStruct::operator== (0x459F60), is
+	// the one at 0x89C870: (128, 128, 0), a cell's centre.
+	CoordStruct const zero{0, 0, 0};
+	CoordStruct const centre{InitialValues::g_89c870, InitialValues::g_89c874, InitialValues::g_89c878};
+	// The type is read again for each offset.
+	CoordStruct const BuildingTypeClass::* const offsets[4] = {
+		&BuildingTypeClass::RefinerySmokeOffsetOne,   // +0x7CC
+		&BuildingTypeClass::RefinerySmokeOffsetTwo,   // +0x7D8
+		&BuildingTypeClass::RefinerySmokeOffsetThree, // +0x7E4
+		&BuildingTypeClass::RefinerySmokeOffsetFour,  // +0x7F0
+	};
+	for (CoordStruct const BuildingTypeClass::* const which : offsets) {
+		CoordStruct const offset = Type->*which;
+		bool const none = offset.X == zero.X && offset.Y == zero.Y && offset.Z == zero.Z;
+		if (none || offset == centre) {
+			continue;
+		}
+		CoordStruct const at{Location.X + offset.X, Location.Y + offset.Y, Location.Z + offset.Z}; // +0x9C
+		// No target, target coordinates the zero coordinate, no house.
+		ParticleSystemClass * const smoke =
+			GameNew<ParticleSystemClass>(system, at, nullptr, this, zero, nullptr); // 0x62DC50
+		// The original calls the setter on whatever operator new answered,
+		// writing through null when there was no memory; here nothing is
+		// set then.
+		if (smoke != nullptr) {
+			smoke->Set_Lifetime(frames); // 0x6301F0
+		}
+	}
+}

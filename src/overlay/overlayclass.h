@@ -3,6 +3,7 @@
 #include "object/objectclass.h"
 #include "runtime/vectorclass.h"
 
+class CCINIClass;
 class OverlayTypeClass;
 
 // An overlay placed on a cell (YRpp OverlayClass.h): an ObjectClass
@@ -158,6 +159,34 @@ public:
 	// the last found first, which draws the edges afresh around them. The
 	// scenario reader (0x686B20) calls it. Named by behavior.
 	static void Rebuild_Veins();
+
+	// (?) The scenario's overlays (the INI in ECX; named by behavior): the
+	// INI's Reset first. With ScenarioClass::NewINIFormat above 1, a
+	// 640 x 400 BSurface (two bytes a pixel) serves as the scratch block:
+	// [OverlayPack] (ReadUUBlock, at most its whole buffer) is unpacked
+	// through a BufferStraw and an LCWStraw (0x2000-byte blocks), a byte
+	// per cell for the 512 x 512 cells (X the faster). A byte read and
+	// other than 0xFF is an overlay type index: a type with a picture
+	// (slot 39) or a CellAnim, and outside a campaign not a Crate, is
+	// placed (a new OverlayClass at the cell, owner -1) where the
+	// position is legal (MapClass::CoordinatesLegal); for the bridge
+	// overlays 0x18, 0x19, 0xED and 0xEE the cell's OverlayData from
+	// before is put back. Then [OverlayDataPack] (at most width x height
+	// bytes, without the bytes per pixel) gives each legal cell its
+	// OverlayData (0 for a byte not read). Always at the end, with any
+	// format: AbstractClass::RemoveAllInactive (the placed overlays are
+	// dead once they are marked into their cells).
+	static void Read_INI(CCINIClass & ini);
+
+	// (?) The other way (named by behavior): [OVERLAY], [OverlayPack] and
+	// [OverlayDataPack] cleared; then each cell's OverlayTypeIndex (its
+	// low byte) and OverlayData, 512 x 512 cells (X the faster, as
+	// GetCellAt finds them), packed by an LCWPipe (0x2000-byte blocks)
+	// into a BufferPipe over DSurface::Alternate's pixels (locked at 0, 0;
+	// width x height bytes) and, when any bytes came out, written by
+	// WriteUUBlock to [OverlayPack] / [OverlayDataPack]. The pipes are not
+	// flushed: the 0x40000 bytes are 32 whole blocks.
+	static void Write_INI(CCINIClass & ini);
 
 	OverlayTypeClass * Type = nullptr; // +0xAC
 };

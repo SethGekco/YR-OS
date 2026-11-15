@@ -4,8 +4,10 @@
 // values by hand from the disassembly; the layout numbers are worked from
 // SetSideLayout and PlaceSidebar's rules (Allied side, sidebar bounds
 // {632, 158, 168, 442}, an 800 x 600 screen) in the comments below. The
-// display layer's Init_IO (0x4A8930, another range's) is a seam: a
-// handler records it.
+// display layer's Init_IO (0x4A8930) is real since wave 17a: it is seen
+// by its effect on the map's button list (a probe gadget forgotten, the
+// battlefield's gadget made the list outside Armageddon mode); when it
+// ran relative to the layout is not seen any more.
 // VERIFIES 0x653010
 // VERIFIES 0x6A5310
 // VERIFIES 0x77DA50
@@ -13,6 +15,7 @@
 
 #include "convert/colorscheme.h"
 #include "display/displayclass.h"
+#include "display/displaytacticalclass.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
@@ -53,9 +56,15 @@ bool Is(RectangleStruct const & r, int x, int y, int width, int height)
 	return r.X == x && r.Y == y && r.Width == width && r.Height == height;
 }
 
-// The display layer's Init_IO calls, and StripTop when each came.
-std::vector<DisplayClass *> displayCalls;
-int stripTopAtDisplay = 0;
+// The button list the display layer's Init_IO forgets: a probe gadget
+// the fixture puts there. After it, the list is empty in Armageddon mode
+// and the battlefield's gadget otherwise.
+GadgetClass ButtonProbe;
+
+bool DisplayRan(bool armageddon)
+{
+	return DisplayClass::Buttons == (armageddon ? nullptr : &DisplayTacticalClass::Instance);
+}
 
 // What the layers' Init_IO read: the player's side, an 800 x 600 screen
 // with the sidebar on the left, the sidebar's surface (InitGUI measures
@@ -64,10 +73,6 @@ int stripTopAtDisplay = 0;
 struct Fixture
 {
 	Fixture()
-		: Display(0x4A8930, [](DisplayClass * self) {
-			  displayCalls.push_back(self);
-			  stripTopAtDisplay = SidebarClass::StripTop;
-		  })
 	{
 		static ScenarioClass scenario;
 		SavedScenario = ScenarioClass::Instance;
@@ -90,10 +95,13 @@ struct Fixture
 		SessionClass::Instance.GameMode = 0;
 		TabClass::Instance.IsSidebarActive = false;
 		Unsorted::ArmageddonMode = false;
-		displayCalls.clear();
+		SavedButtons = DisplayClass::Buttons;
+		DisplayClass::Buttons = &ButtonProbe;
 	}
 	~Fixture()
 	{
+		DisplayTacticalClass::Instance.LinkClass::Zap();
+		DisplayClass::Buttons = SavedButtons;
 		ScenarioClass::Instance = SavedScenario;
 		DSurface::Sidebar = SavedSidebar;
 		ToolTipManager::GameInstance = SavedTips;
@@ -107,7 +115,7 @@ struct Fixture
 		Unsorted::ArmageddonMode = false;
 	}
 
-	Pending::Handler Display;
+	GadgetClass * SavedButtons = nullptr;
 	ShapeSpy::Palette Pal;
 	BSurface SidebarSurface{168, 400};
 	ToolTipManager Tips{};
@@ -139,8 +147,7 @@ void TestRadarInitIO()
 	Unsorted::ArmageddonMode = true;
 	RadarClass::Instance.Init_IO();
 	Check("radar, Armageddon: the display layer's on the map object, the buttons untouched",
-		displayCalls.size() == 1 && displayCalls[0] == &DisplayClass::Instance && diplomacy.ID == 7
-			&& options.ID == 7);
+		DisplayRan(true) && diplomacy.ID == 7 && options.ID == 7);
 	Unsorted::ArmageddonMode = false;
 
 	for (ShapeButtonClass * button : {&diplomacy, &options}) {
@@ -151,8 +158,9 @@ void TestRadarInitIO()
 		button->NeedsRedraw = false;
 		button->Drawer = nullptr;
 	}
+	DisplayClass::Buttons = &ButtonProbe;
 	RadarClass::Instance.Init_IO();
-	Check("radar: the display layer's first", displayCalls.size() == 2);
+	Check("radar: the display layer's first", DisplayRan(false));
 	Check("radar: the diplomacy button, 0xF2 at its place with its shape",
 		diplomacy.ID == 0xF2 && diplomacy.UseSidebarSurface && diplomacy.Drawer == fixture.Pal.Get() && !diplomacy.IsOn
 			&& diplomacy.ToggleType == 0 && diplomacy.Flags == 5 && diplomacy.X == 10 && diplomacy.Y == 20
@@ -199,14 +207,14 @@ void TestSidebarInitIO()
 	tab.DiplomacyNumHouses = 5;
 	Unsorted::ArmageddonMode = true;
 	tab.SidebarClass::Init_IO();
-	Check("Armageddon: the radar layer's, then the layout", displayCalls.size() == 1 && stripTopAtDisplay == -1
+	Check("Armageddon: the radar layer's, then the layout", DisplayRan(true)
 		&& SidebarClass::StripTop == 227 && SidebarClass::RepairButtonX == 652);
 	Check("Armageddon: no buttons, no table, +0x550C kept", repair.ID == 7 && tab.unknown_550C == 9
 		&& tab.DiplomacyNumHouses == 5);
 	Unsorted::ArmageddonMode = false;
 
 	SidebarClass::StripTop = -1;
-	displayCalls.clear();
+	DisplayClass::Buttons = &ButtonProbe;
 	repair.FlashDelay = 3;
 	repair.IsToFlash = true;
 	for (ShapeButtonClass * button : {&repair, &sell}) {
@@ -227,8 +235,7 @@ void TestSidebarInitIO()
 	}
 	tab.SidebarClass::Init_IO();
 
-	Check("the radar layer's first, before the side's layout", displayCalls.size() == 1
-		&& displayCalls[0] == &DisplayClass::Instance && stripTopAtDisplay == -1);
+	Check("the radar layer's first", DisplayClass::Buttons == &DisplayTacticalClass::Instance);
 	Check("repair toggle: 0x65, sticky, flashing, off, type 1", repair.ID == 0x65 && repair.IsSticky
 		&& repair.UseFlash && !repair.IsOn && repair.ToggleType == 1 && repair.UseSidebarSurface
 		&& repair.Drawer == fixture.Pal.Get());

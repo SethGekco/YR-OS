@@ -24,6 +24,11 @@ public:
 	// becomes this team's index. False and nothing done otherwise.
 	virtual bool SetPlayerTeam(int playerIndex);
 
+	// The team added to the combo box `window` (an HWND): its title as the
+	// item (CB_ADDSTRING, 0x143), its Index as the item's data
+	// (CB_SETITEMDATA, 0x151); the item's place.
+	int AddToList(void * window);
+
 	WideWstring Title;  // +0x04
 	int Index;          // +0x08
 };

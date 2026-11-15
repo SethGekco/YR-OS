@@ -464,6 +464,54 @@ void VocClass::SetVoicesEnabled(bool enabled)
 	VoicesEnabled = enabled;
 }
 
+// gamemd 0x751710 VocClass::LoadTracked(IStream *) (?)
+long VocClass::LoadTracked(IStream * stream)
+{
+	StopAllTracked(); // 0x750FA0's loop, inline
+	Audio::StopEffects(); // 0x406E80
+	// The count and the record are stack words the reads fill; a short
+	// read leaves the rest as it was (zero here before the first read,
+	// stack garbage in the original), the record what the last one held.
+	int count = 0;
+	long result = stream->Read(&count, 4, nullptr);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	int record[4] = {}; // index, X, Y, Z
+	for (int i = 0; i < count; ++i) {
+		result = stream->Read(record, 16, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		int const index = record[0];
+		if (index == -1 || index >= Array.Count || index < 0) { // 0xB1D388
+			continue;
+		}
+		AudioEventClassTag * const type = Array.Items[index]->EventClass; // 0xB1D37C
+		if (type == nullptr || !type->LoopsForever()) { // 0x406650
+			continue;
+		}
+		// The pool is not checked for null in the executable; without one
+		// nothing is tracked here (as in PlayAtPos).
+		void * const block = TrackedPool != nullptr ? TrackedPool->Take() : nullptr; // 0x407520
+		if (block == nullptr) {
+			continue;
+		}
+		VocTrackedSound * const sound = new (block) VocTrackedSound; // 0x405BE0 on +0x0C
+		sound->InitNode(); // 0x4072D0
+		sound->PauseCount = 0; // +0x30
+		sound->Flags = 0;      // +0x2C
+		sound->Coords = CoordStruct{record[1], record[2], record[3]}; // +0x20
+		PlayAt(index, sound->Coords, &sound->Controller); // 0x7509E0, the answer dropped
+		TrackedList.AddTail(sound); // 0x407420
+		++TrackedCount;
+		if (TrackedPeak < TrackedCount) {
+			TrackedPeak = TrackedCount;
+		}
+	}
+	return result;
+}
+
 // gamemd 0x751620 VocClass::SaveTracked(IStream *) (?)
 long VocClass::SaveTracked(IStream * stream)
 {

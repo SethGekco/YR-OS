@@ -134,6 +134,9 @@ struct FakeDDSurface : Platform::IDirectDrawSurface
 		desc.Height = static_cast<unsigned>(Height);
 		desc.Pitch = Pitch;
 		desc.PixelFormat.RGBBitCount = BitCount;
+		desc.PixelFormat.RBitMask = RedMask;
+		desc.PixelFormat.GBitMask = GreenMask;
+		desc.PixelFormat.BBitMask = BlueMask;
 		desc.Caps = Caps;
 	}
 
@@ -157,6 +160,10 @@ struct FakeDDSurface : Platform::IDirectDrawSurface
 	unsigned BitCount;
 	unsigned Caps;
 	std::vector<unsigned char> Memory;
+	// The pixel format's masks (none unless a test sets them).
+	unsigned RedMask = 0;
+	unsigned GreenMask = 0;
+	unsigned BlueMask = 0;
 
 	// Answers.
 	bool Lost = false;

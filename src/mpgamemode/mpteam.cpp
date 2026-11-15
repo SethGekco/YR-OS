@@ -1,8 +1,10 @@
 #include "mpgamemode/mpteam.h"
 
+#include "platform/window.h"
 #include "session/nodenametype.h"
 #include "text/stringtable.h"
 
+#include <cstdint>
 #include <new>
 
 // gamemd 0x5D8C50 MPTeam::MPTeam(wchar_t**, int)
@@ -34,6 +36,15 @@ bool MPTeam::SetPlayerTeam(int playerIndex)
 	}
 	NodeNameType::Array.Items[playerIndex]->SpectatorFlag = static_cast<unsigned>(Index);
 	return true;
+}
+
+// gamemd 0x5D8D10 MPTeam::AddToList(HWND)
+int MPTeam::AddToList(void * window)
+{
+	int const item = static_cast<int>(Platform::Send_Message(window, 0x143, 0,
+		reinterpret_cast<std::intptr_t>(Title.PeekBuffer()))); // CB_ADDSTRING; 0x7B7140, SendMessageA 0x7E14A4
+	Platform::Send_Message(window, 0x151, static_cast<std::uintptr_t>(item), Index); // CB_SETITEMDATA, +0x08
+	return item;
 }
 
 // The block is new'ed first and the title made only when there is one;

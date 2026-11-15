@@ -451,6 +451,14 @@ public:
 	// FootClass's body; any other queues Guard and answers 1.
 	int Mission_Move() override;
 
+	// Slot 143 (+0x23C), Mission_Unload: a transport puts its passengers
+	// out one by one (after reaching land and turning toward the way
+	// out), a harvester or weeder dumps its load at the refinery, a
+	// DeployFire type fires at its own cell, a DeploysInto type deploys
+	// and a simple deployer deploys or undeploys; the rest is FootClass's.
+	// unit/unitunload.cpp has the whole account.
+	int Mission_Unload() override;
+
 	// Slot 147 (+0x24C), Mission_Repair: not harvesting. The nearest
 	// repair bay ([General] RepairBay, slot 330 with 0, 0) is asked for a
 	// link (slot 158, RequestLink); accepted, Enter is queued and the

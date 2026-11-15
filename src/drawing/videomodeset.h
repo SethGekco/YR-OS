@@ -29,6 +29,24 @@ extern void (*DirectDrawErrorHandler)(int error); // 0x8A00B0
 // named by behavior.
 void Report_DirectDraw_Error(int error);
 
+// (?) A DirectDraw call's answer `result` reported (a __fastcall:
+// `result` in ECX, `reportSuccess` in EDX): a failure as
+// Report_DirectDraw_Error reports it (the handler, else the message box);
+// DD_OK with `reportSuccess` set in a message box over the game window
+// ("Direct Draw operation processed without error", caption "Note",
+// MB_OK); else nothing. Named by behavior.
+void Report_DirectDraw_Result(int result, bool reportSuccess);
+
+// (?) What the display hardware can do, as bits: 0 without a DirectDraw
+// object; else the driver's capabilities are asked (GetCaps with a DDCAPS
+// of 0x13C bytes, no emulation capabilities): a failure is reported
+// (Report_DirectDraw_Error) and answers 0; otherwise bits of dwCaps give
+// 0x40 (DDCAPS_BLT) 1, 0x80 (DDCAPS_BLTQUEUE) 2, 0x10000 4, 0x8000000 8,
+// 0x4000000 (DDCAPS_BLTCOLORFILL) 0x10, 0x2000000 0x20 and 0x200
+// (DDCAPS_BLTSTRETCH) 0x40. DSurface::Create_Primary reads 0x10 and 0x40.
+// Named by behavior.
+int Video_Hardware_Caps();
+
 // (?) Set_Video_Mode: a __fastcall with the window in ECX (never read: the
 // game window, Game::hWnd, is used) and the width in EDX. When there is
 // no DirectDraw object one is made (DirectDrawCreate) and given its

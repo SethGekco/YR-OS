@@ -859,3 +859,29 @@ void AnimClass::ComputeCRC(CRCEngine & crc) const
 	crc(SkipProcessOnce);     // +0x19C
 	crc(PowerOff);            // +0x19E
 }
+
+#include "types/tiberiumclass.h"
+
+// gamemd 0x4261D0 AnimClass::Reset_Tiberium_LightConvert() (?)
+void AnimClass::Reset_Tiberium_LightConvert()
+{
+	for (int i = 0; i < Array.Count; ++i) { // 0xA8E9B8, read anew each time
+		AnimClass * const anim = Array.Items[i]; // 0xA8E9AC
+		if (!anim->Type->IsAnimatedTiberium) {   // +0xC8, +0x360
+			continue;
+		}
+		// The location copied; GetTargetCell reads its X and Y.
+		CoordStruct const location = anim->Location; // +0x9C
+		Point2D const leptons{location.X, location.Y};
+		CellClass * const cell = MapClass::Instance.GetTargetCell(leptons); // 0x565730 on 0x87F7E8
+		int const index = cell->GetContainedTiberiumIndex();                  // 0x485010
+		if (index == -1) {
+			continue;
+		}
+		TiberiumClass * const tiberium = TiberiumClass::Array.Items[index]; // 0xB0F4EC
+		if (tiberium == nullptr) {
+			continue;
+		}
+		anim->LightConvert = ColorScheme::Array.Items[tiberium->Color]->LightConvert; // 0xB054D4; +0xC0; +0x30C; +0xD4
+	}
+}

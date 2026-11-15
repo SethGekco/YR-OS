@@ -1,11 +1,13 @@
 #pragma once
 
-class Surface;
+class DSurface;
+class INIClass;
 
 // The map preview picture of the scenario dialogs. Names from YRpp's
 // PreviewClass.h; 4 bytes in the executable. Converted from gamemd 0x6406E0
-// and 0x6406F0. MERGE: DrawStartPoints 0x640710, DrawMap 0x640A40,
-// GeneratePreviewImage 0x641140, the preview pack readers and writers.
+// and 0x6406F0; the readers, the paletted form, the start points and the
+// map wave 17a (shell pass). MERGE: GeneratePreviewImage 0x641140,
+// WritePreviewPack 0x6418B0 and ReadPreview 0x641EE0.
 class PreviewClass
 {
 public:
@@ -15,5 +17,84 @@ public:
 	// clears the pointer.
 	~PreviewClass();
 
-	Surface * ImageSurface;  // +0x00  a DSurface in the original
+	// The picture drawn into the dialog `dialog` (an HWND; its update
+	// region validated first, ValidateRect): nothing more without a
+	// picture. On DSurface::Alternate the rectangle of the dialog's control
+	// 0x468 (UI::GetDisplayRect) is filled with 0 and the picture copied
+	// into the middle of it, scaled by the smaller of the two ratios (in
+	// thousandths, truncated; nothing more for an empty picture, which the
+	// executable divides by); then, for 1 to 8 start points of the
+	// scenario (none for another count), each point's place in the picture
+	// (its offset from the map's StartX / StartY over the map's Width /
+	// Height, in thousandths) gets STARTBUT.SHP (loaded once, the shell's
+	// drawer, 9 left and 6 up of it) when the shape was found, and its
+	// number (Fancy_Text_Print_Wide "%d", the "Yellow" scheme, style
+	// 0x19) 2 left and 6 up of it. Deliberate guards (the executable
+	// faults): a map of no width or height ends the points, and without a
+	// "Yellow" scheme no number is printed.
+	void DrawStartPoints(void * dialog);
+
+	// The picture with its starts drawn onto `surface`: nothing without a
+	// picture. The smallest column (pixels / 60) and row (pixels / 30) of
+	// the map's usable cells (the cell walk, IsWithinUsableArea without the
+	// level) are the picture's corner. The defined waypoints among the
+	// first eight are counted and the waypoints below that count drawn
+	// (a gap among the first eight leaves the last ones out): each a black
+	// 4 by 4 square on the picture at twice its column less the corner's,
+	// less 1, and its row less the corner's, less 1. The target rectangle
+	// is (499, 379, 216, 166) at a render width of 800, (570, 424, 300, 260)
+	// at 1024, else (385, 270, 200, 200); the picture is copied into the
+	// middle of a new DSurface of its size, scaled by the smaller ratio (in
+	// thousandths, truncated). On it each of those starts with a house
+	// (the scenario's HouseIndices, not -1) gets mmpb.shp (read on every
+	// call, never freed; at the top left of its place, 0x400) through the
+	// LightConvert of the house's colour scheme when both are there, at its
+	// column and row from the corner over the map's Width and Height, in
+	// millionths, times the copy's size, 3 left and 2 up of that, from the
+	// copy's corner. Then the target rectangle of `surface` is filled with
+	// 0, the new surface copied whole into it, and the new surface
+	// deleted. Deliberate guards (the executable faults): an empty picture
+	// ends it after the black squares, and a map of no width or height
+	// leaves the rest of the markers out.
+	void DrawMap(DSurface & surface);
+
+	// The picture read from the [Preview] section of `ini` (the INI's
+	// current-section cache reset first; the old picture deleted): a new
+	// DSurface of Size's width and height (Read4Integers: an empty or short
+	// entry takes the rest from MapClass's VisibleRect, a missing one is 0
+	// by 0) filled with 0; then the PreviewPack block (as much as
+	// DSurface::Alternate holds, read into its locked pixels) unpacked
+	// (LZOStraw, blocks of 0x2000) three bytes, red, green and blue, a
+	// pixel, packed with the display's shifts and set row by row. True,
+	// also without a block or the Alternate's pixels; false when the
+	// unpacked bytes run out before the picture is full (the picture as
+	// far as it got).
+	bool ReadPreviewPack(INIClass & ini);
+
+	// The picture read from the PCX file `fileName`: false when the file
+	// is not there (the old picture kept), when it does not read or is
+	// empty (the old picture deleted; an empty one is not freed). Else a new
+	// DSurface of its size, filled with 0 and the PCX copied whole onto it
+	// (false, true); true.
+	bool ReadPCXPreview(char const * fileName);
+
+	// The picture with `colors` colours of 12 bits (4 a channel), half its
+	// size, as one block (operator new; its size in `bytes`): the width,
+	// the height and `colors` as ints, the colours (16-bit 0x0RGB) and a
+	// byte a pixel, row by row. The picture is copied half size
+	// (DSurface::CopyFromPart) and each pixel cut to 4 bits a channel; the
+	// colours are the most frequent (the first on a tie); each pixel the
+	// colour nearest to it (the sum of the channels' differences; the
+	// first exact one, else the first nearest; 0 for none or one past
+	// 0xFF). Null without a picture.
+	void * CreatePalettedPreview(int colors, int & bytes);
+
+	// The picture made from a block CreatePalettedPreview made (the old
+	// picture deleted): its width and height, each pixel's colour widened
+	// to 8 bits a channel (the 4 bits moved to the top) and packed with the
+	// display's shifts, set through the clip of the picture's rectangle
+	// (PutPixelClip).
+	void CreatePreviewSurface(void * data);
+
+	DSurface * ImageSurface;  // +0x00
 };

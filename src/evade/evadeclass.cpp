@@ -70,6 +70,28 @@ long EvadeClass::Save(IStream * stream) const
 	return stream->Write(image, ImageSize, nullptr); // slot +0x10
 }
 
+// gamemd 0x4C6320 EvadeClass::Load(IStream *) (?)
+long EvadeClass::Load(IStream * stream)
+{
+	// The original reads straight into the record; the image starts as the
+	// record, so bytes the stream does not give stay as they were.
+	unsigned char image[ImageSize];
+	Pack_Image(image);
+	long const result = stream->Read(image, ImageSize, nullptr); // slot +0x0C
+	Unpack_Image(image);
+	return result;
+}
+
+void EvadeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	std::memcpy(CarryOverGlobals, image, sizeof CarryOverGlobals);              // +0x00
+	CarryOverMoney = static_cast<int>(Get32(image, 0x34));                     // +0x34
+	CarryOverTimer = static_cast<int>(Get32(image, 0x38));                     // +0x38
+	CarryOverDifficulty = static_cast<int>(Get32(image, 0x3C));                // +0x3C
+	CarryOverStage = static_cast<short>(static_cast<unsigned short>(Get16(image, 0x40))); // +0x40
+}
+
 void EvadeClass::Pack_Image(unsigned char * image) const
 {
 	using namespace TriggerImage;

@@ -56,6 +56,7 @@
 #include "platform/com.h"
 #include "platform/storage.h"
 #include "radar/radareventclass.h"
+#include "techno/technoclass.h"
 #include "rules/powerups.h"
 #include "rules/rulesclass.h"
 #include "runtime/classfactories.h"
@@ -74,11 +75,14 @@
 #include "tactical/tacticalclass.h"
 #include "terrain/veinholemonsterclass.h"
 #include "text/stringtable.h"
+#include "theater/theater.h"
 #include "theme/themeclass.h"
 #include "trigger/triggerimage.h"
+#include "ui/progressscreenclass.h"
 #include "ui/loadoptionsclass.h"
 
 #include "w12a_typerules.h"
+#include "w15a_cellmap.h"
 #include "w15a_videostage.h"
 #include "w15u_memstorage.h"
 
@@ -764,13 +768,12 @@ long OpenStorage(WideChar const * name, unsigned long mode, Platform::Storage **
 struct Seen
 {
 	int Clears = 0;
-	int PostLoads = 0;
 	int Side = -1;
 	int Theater = -1;
 	bool Map = false;
-	int VocBytes = 0;
-	bool EvadeRead = false;
 	bool ClearedBeforeScenario = false;
+	bool MapCleared = false;
+	int Campaigns = 0;
 };
 Seen seen;
 int VocWritten = 0;
@@ -795,29 +798,30 @@ void InstallSeams(W15aVideo::Stage & stage)
 		seen.Map = self == &DisplayClass::Instance && std::memcmp(bytes, "MAP!", 4) == 0;
 		return result;
 	});
-	stage.On(0x6851F0, [] {
+	// Clear_Scenario (0x6851F0) is real since wave 17a; its seams: the
+	// deletion of every object (counted as the clear), the planning
+	// tokens, the map's Init_Clear and the campaigns.
+	stage.On(0x534450, [] {
 		++seen.Clears;
 		seen.ClearedBeforeScenario = ScenarioClass::Instance->PlayerSideIndex == 0;
 		// The player's house as its own load would announce it.
 		Announce(Player);
 	});
+	stage.On(0x6370B0, [] {});
+	stage.On(0x5BDF50, [](DisplayClass * self) { seen.MapCleared = self == &DisplayClass::Instance; });
+	stage.On(0x52CB90, [] { ++seen.Campaigns; });
 	stage.On(0x534FA0, [](int side) {
 		seen.Side = side;
 		return true;
 	});
-	stage.On(0x5349C0, [](int theater) { seen.Theater = theater; });
-	stage.On(0x4C6320, [](EvadeClass * self, IStream * stream) -> long {
-		unsigned char image[EvadeClass::ImageSize];
-		long const result = stream->Read(image, EvadeClass::ImageSize, nullptr);
-		seen.EvadeRead = self == &EvadeClass::Instance;
-		return result;
-	});
-	stage.On(0x751710, [](IStream * stream) -> long {
-		std::vector<unsigned char> bytes(static_cast<std::size_t>(VocWritten));
-		seen.VocBytes = VocWritten;
-		return VocWritten == 0 ? 0 : stream->Read(bytes.data(), static_cast<unsigned long>(VocWritten), nullptr);
-	});
-	stage.On(0x685120, [] { ++seen.PostLoads; });
+	// Theater::Init (0x5349C0) is real since wave 17a: it sets the
+	// scenario's theater and reports 8 % (SessionClass::SetProgress, which
+	// may reach the progress screen's seam and ends with Game::CallBack,
+	// the only callback of the load: it records the theater asked). The
+	// tests mark the theater as loaded already (Theater::LastTheater), so
+	// no archive or palette is loaded here.
+	stage.On(0x643C50, [](ProgressScreenClass *, int, double, int, int) {});
+	stage.On(0x48D080, [] { seen.Theater = ScenarioClass::Instance->Theater; });
 }
 
 // The subzone tables Game::Load_All rebuilds (MapClass::RebuildAllSubzones)
@@ -854,6 +858,9 @@ struct ZoneTables
 
 void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 {
+	// Post_Load_Game (real since wave 17a) walks the map's cells for the
+	// radar: a map without cells.
+	W15aMap::NoCells cells;
 	ZoneTables zones;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
@@ -884,6 +891,8 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	scenario.Waypoints[9] = CellStruct{40, 41};
 	RulesClass::Instance->Gravity = 9;
 	Unsorted::CurrentFrame = 777;
+	EvadeClass::Instance.CarryOverMoney = 4321;
+	EvadeClass::Instance.CarryOverStage = 2;
 	ScenarioClass::WasGameSaved = false;
 	TacticalClass::Instance->EndGameGraphicsFrame = 1234; // the view as saved
 	LoadOptionsClass dialog;
@@ -901,6 +910,7 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	scenario.Waypoints[9] = CellStruct{0, 0};
 	RulesClass::Instance->Gravity = 3;
 	Unsorted::CurrentFrame = 5;
+	EvadeClass::Instance = EvadeClass{};
 	HouseClass::CurrentPlayer = nullptr;
 	Unsorted::UserInputLocked = false;
 	Game::ScenarioStarted = true;
@@ -908,22 +918,29 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	// the old one's address) is read back by TacticalClass::Load.
 	TacticalClass::Instance->EndGameGraphicsFrame = 4321;
 	DSurface::Hidden = new BSurface(8, 8); // the progress screen clears it
+	RadarEventClass::LastEventIndex = 3;
+	TechnoClass::TeamSelectNumber = 5;
 	seen = Seen{};
 	OpenModes.clear();
 
+	Theater::LastTheater = 3; // loaded already: Theater::Init loads nothing
 	bool const loaded = dialog.LoadMission("SAVE0101.SAV");
 	Check("load mission: true", loaded);
 	Check("load mission: the file opened twice by its wide name, 0x12 then 0x20", OpenName == u"SAVE0101.SAV"
 		&& OpenModes == std::vector<unsigned long>{0x12, 0x20});
-	Check("load mission: the scenario cleared first", seen.Clears == 1 && seen.ClearedBeforeScenario);
+	Check("load mission: the scenario cleared first", seen.Clears == 1 && seen.ClearedBeforeScenario
+		&& seen.MapCleared && seen.Campaigns == 1);
 	Check("load mission: the scenario back", scenario.PlayerSideIndex == 1 && scenario.Theater == 3
 		&& scenario.UserInputLocked && scenario.Waypoints[9].X == 40 && scenario.Waypoints[9].Y == 41);
 	Check("load mission: the input lock copied", Unsorted::UserInputLocked);
 	Check("load mission: the side's mixfiles and the theater for the loaded scenario", seen.Side == 1
 		&& seen.Theater == 3);
-	Check("load mission: the carry-over read by its seam", seen.EvadeRead);
+	Check("load mission: the carry-over read back (0x4C6320, real since wave 17a)",
+		EvadeClass::Instance.CarryOverMoney == 4321 && EvadeClass::Instance.CarryOverStage == 2);
 	Check("load mission: the map read by its seam", seen.Map);
-	Check("load mission: the sounds read by their seam", seen.VocBytes == VocWritten);
+	// 0x751710 (VocClass::LoadTracked) is real since wave 17a: the count
+	// SaveTracked wrote (none tracked) read back, nothing tracked.
+	Check("load mission: the tracked sounds read back", VocWritten == 4 && VocClass::TrackedCount == 0);
 	Check("load mission: the rules and the globals back", RulesClass::Instance->Gravity == 9
 		&& Unsorted::CurrentFrame == 777);
 	Check("load mission: the player swizzled", HouseClass::CurrentPlayer == &player);
@@ -932,8 +949,10 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	Check("load mission: the surfaces made for the window", stage.Allocations == 1
 		&& DSurface::ViewBounds.Width > 0);
 	Check("load mission: the scenario started, the battlefield on", Game::ScenarioStarted && Unsorted::TacticalActive);
-	Check("load mission: after the load, the sidebar laid out and the hooks run", seen.PostLoads == 1
-		&& stage.TabLayouts == 1);
+	// Post_Load_Game (0x685120) is real since wave 17a: the ring of last
+	// radar events emptied and the hotkey timers reset.
+	Check("load mission: after the load, the state rebuilt and the sidebar laid out",
+		RadarEventClass::LastEventIndex == -1 && TechnoClass::TeamSelectNumber == -1 && stage.LaidOut());
 	Check("load mission: a campaign game counts as saved", ScenarioClass::WasGameSaved);
 	Check("load mission: the game mode from the summary", SessionClass::Instance.GameMode == 0);
 	Check("load mission: everything let go", saved->References == 0 && saved->LiveStreams == 0);
@@ -985,6 +1004,7 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	RulesClass::Instance->Gravity = 3;
 	Unsorted::CurrentFrame = 0;
 	Unsorted::UserInputLocked = false;
+	EvadeClass::Instance = EvadeClass{};
 }
 
 // The object reader on its own: a stream that ends at once fails at the
@@ -992,6 +1012,11 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 // the side's mixfiles, the carry-over and the rules).
 void TestObjectReaderFailing()
 {
+	// Clear_Scenario (real since wave 17a) sets the paused volume (the
+	// pointer unchecked) and destructs the map's cells.
+	W15aMap::NoCells cells;
+	AudioLevelsTag levels{};
+	SessionClass::PausedLevels = &levels;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
 	new TacticalClass;
@@ -999,9 +1024,11 @@ void TestObjectReaderFailing()
 	empty.ReadsAllowed = 0;
 	seen = Seen{};
 	Check("object reader: nothing to read, false", !Game::Load_All(&empty));
+	// The clear's defaults (Set_Defaults: side 0, theater -1) stay, the
+	// scenario's read failing over them.
 	Check("object reader: the mixfiles and the theater asked first", seen.Clears == 1 && seen.Side == 0
-		&& seen.Theater == 0);
-	Check("object reader: the tactical view kept", TacticalClass::Instance != nullptr);
+		&& seen.Theater == -1);
+	Check("object reader: a tactical view (the clear's new one)", TacticalClass::Instance != nullptr);
 	// The side's mixfiles failing: false before anything else.
 	stage.On(0x534FA0, [](int) { return false; });
 	seen = Seen{};
@@ -1015,6 +1042,7 @@ void TestObjectReaderFailing()
 	ZBuffer::Instance = nullptr;
 	delete ABuffer::Instance;
 	ABuffer::Instance = nullptr;
+	SessionClass::PausedLevels = nullptr;
 }
 
 } // namespace
@@ -1061,6 +1089,7 @@ int main()
 	StringTable::Unload();
 	WWMouseClass::Instance = savedMouse;
 	ScenarioClass::Instance = savedScenario;
+	Theater::LastTheater = -1;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

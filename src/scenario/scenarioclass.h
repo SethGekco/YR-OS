@@ -563,6 +563,7 @@ public:
 	CDTimerClass unknown_timer_123c;      // +0x123C
 	WideChar Name[0x2D] = {};             // +0x1360  the scenario's shown name
 	char UIName[0x20] = {};               // +0x13BA  YRpp's name: the name's string table label
+	WideChar UINameLoaded[0x2D] = {};     // +0x13DA  YRpp's name: UIName looked up in the string table (the constructor 0x6832C0 empties it)
 	// The mission's movies: YRpp's Intro, Brief, Win, Lose, Action,
 	// PostScore and PreMapSelect, typed const char * there; -1 (none) after
 	// Set_Defaults, so kept as words here. Suffixed to stay clear of the
@@ -588,6 +589,7 @@ public:
 	bool FillSilos = false;               // +0x34B2
 	bool TiberiumDeathToVisceroid = false; // +0x34B3
 	bool MultiplayerOnly = false;         // +0x34BC
+	bool IsRandom = false;                // +0x34BD  YRpp's name: a generated (random) map; the constructor clears it, Set_Defaults leaves it
 	CDTimerClass unknown_timer_34C0;      // +0x34C0
 	int StartingDropships = 0;            // +0x34D0
 	int InitTime = 0;                     // +0x359C

@@ -71,6 +71,24 @@ protected:
 	~IConnectionPoint() = default;
 };
 
+// The enumerator of a container's connection points
+// ({B196B285-BAB4-101A-B69C-00AA00341D07}): IUnknown, then Next (slot 3,
+// +0x0C), Skip (4), Reset (5) and Clone (6). The game's own is
+// EnumConnectionPointsClass (house/enumconnectionpointsclass.h).
+struct IEnumConnectionPoints
+{
+	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0;                       // +0x00
+	virtual unsigned long AddRef() = 0;                                                             // +0x04
+	virtual unsigned long Release() = 0;                                                            // +0x08
+	virtual long Next(unsigned long count, IConnectionPoint ** points, unsigned long * fetched) = 0; // +0x0C
+	virtual long Skip(unsigned long count) = 0;                                                     // +0x10
+	virtual long Reset() = 0;                                                                       // +0x14
+	virtual long Clone(IEnumConnectionPoints ** out) = 0;                                           // +0x18
+
+protected:
+	~IEnumConnectionPoints() = default;
+};
+
 // OleLoadFromStream: reads the class id an object was saved under (16
 // bytes: 0x8003001E, STG_E_READFAULT, when the stream has fewer), makes an
 // object of that class (Platform_CoCreateInstance, asked for

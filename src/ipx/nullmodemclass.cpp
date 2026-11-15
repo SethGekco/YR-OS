@@ -2,9 +2,19 @@
 
 #include "ipx/commbufferclass.h"
 #include "ipx/connectionclass.h"
+#include "ipx/nullmodemconnclass.h"
+#include "serial/winmodemclass.h"
+#include "game/globals.h"
+#include "messagelist/messagelistclass.h"
+#include "pending/seams_net.h"
+#include "session/sessionclass.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 
 // The initializer 0x4E8060 (with the atexit destructor 0x4E8090, which
-// runs 0x5F1650, not converted).
+// runs 0x5F1650).
 NullModemClass NullModemClass::Instance(0x10, 0x10, 0xEC, 0x1234); // 0xA8EA70
 
 // gamemd 0x5F15C0 NullModemClass::NullModemClass(int, int, int, unsigned short) (?)
@@ -35,6 +45,31 @@ NullModemClass::NullModemClass(int numsend, int numreceive, int maxlen, unsigned
 	MaxRetries = -1;         // +0x60
 	Timeout = 0x4B0;         // +0x64
 	unknown_34 = nullptr;
+}
+
+// gamemd 0x5F1650 NullModemClass::~NullModemClass() (?)
+// gamemd 0x5F3650 NullModemClass::~NullModemClass() (deleting) (?)
+NullModemClass::~NullModemClass()
+{
+	if (unknown_34 != nullptr) { // +0x34
+		Seam::ModemRegistryEntry_Destruct(unknown_34); // 0x5BBED0, a thunk to 0x5BBEE0
+		delete unknown_34; // 0x7C8B3D; the pointer is left as it is
+	}
+	Shutdown(); // 0x5F1960
+	if (PortHandle != -1) { // +0x40: Close_Port in line
+		if (WinModemClass::Instance == nullptr) {
+			return;
+		}
+		WinModemClass::Instance->Serial_Port_Close(); // 0x774950
+		delete WinModemClass::Instance;
+		WinModemClass::Instance = nullptr;
+		PortHandle = -1;
+		Shutdown();
+	}
+	if (WinModemClass::Instance != nullptr) {
+		delete WinModemClass::Instance; // slot 0 with the flag
+		WinModemClass::Instance = nullptr;
+	}
 }
 
 // gamemd 0x5F1950 NullModemClass::Num_Connections() (?)
@@ -232,4 +267,339 @@ void NullModemClass::Configure_Queue(int, int value44, int value48, int value4C,
 	if (Connection != nullptr) {
 		Connection->Queue->Configure(value44, value48, value4C, value50, value54); // 0x48BAD0
 	}
+}
+
+namespace {
+
+// The port names by number (Init's at 0x832310..0x83231F, Detect_Port's
+// own copies at 0x832340..0x83234F); null for a number not known. Port 1
+// (a modem by name) is handled by the callers.
+char const * Port_Name(int port)
+{
+	switch (port) {
+	case 0x3F8:
+		return "COM1";
+	case 0x2F8:
+		return "COM2";
+	case 0x3E8:
+		return "COM3";
+	case 0x2E8:
+		return "COM4";
+	default:
+		return nullptr;
+	}
+}
+
+} // namespace
+
+char const * NullModemClass::Find_Modem_Port(char const * name)
+{
+	if (unknown_34 != nullptr) { // +0x34
+		Seam::ModemRegistryEntry_Destruct(unknown_34); // 0x5BBED0, a thunk to 0x5BBEE0
+		delete unknown_34; // 0x7C8B3D
+		unknown_34 = nullptr;
+	}
+	for (int index = 0; index < 10; ++index) {
+		ModemRegistryEntry * const entry = new ModemRegistryEntry; // operator new(0x1C)
+		Seam::ModemRegistryEntry_Construct(entry, index); // 0x5BB6E0
+		unknown_34 = entry;
+		// Deliberate guard: a null name matches nothing (the original reads
+		// it unchecked when the modem has a name).
+		if (entry->Name != nullptr && name != nullptr && std::strcmp(name, entry->Name) == 0) {
+			return entry->Port; // +0x04
+		}
+		Seam::ModemRegistryEntry_Destruct(entry);
+		delete entry;
+		unknown_34 = nullptr;
+	}
+	return name;
+}
+
+// gamemd 0x5F16E0 NullModemClass::Init(int, int, char *, int, char, int, int) (?)
+int NullModemClass::Init(int port, int, char const * devName, int baud, char parity, int wordLength, int stopBits)
+{
+	// "NullModemClass::Init" (0x4068E0, compiled out).
+	PortHandle = WinModemClass::Instance != nullptr ? WinModemClass::Instance->Get_Port_Handle() : -1; // +0x40; 0x7754C0
+	if (Connection == nullptr) { // +0x38
+		// "Creating connection class"
+		NullModemConnClass * const connection = new NullModemConnClass(NumSend, NumReceive, MaxPacketLen, MagicNum); // 0x5EF100
+		Connection = connection;
+		connection->RetryDelta = static_cast<unsigned>(RetryDelta); // +0x28 <- +0x5C
+		Connection->MaxRetries = static_cast<unsigned>(MaxRetries); // +0x2C <- +0x60
+		Connection->Timeout = static_cast<unsigned>(Timeout);       // +0x30 <- +0x64
+		SerialBufferSize = (Connection->MaxPacketLen + 11) * NumReceive; // +0x54; +0x1C
+		SerialBuffer = static_cast<char *>(::operator new(static_cast<std::size_t>(static_cast<unsigned>(SerialBufferSize)))); // +0x50
+		unknown_04 = static_cast<char *>(::operator new(static_cast<std::size_t>(static_cast<unsigned>(MaxPacketLen))));
+		unknown_0C = static_cast<char *>(::operator new(static_cast<std::size_t>(static_cast<unsigned>(unknown_10))));
+	} else {
+		// "Connection already exists"
+	}
+	SerialBufferUsed = 0; // +0x58
+	unknown_14 = 0;
+	if (WinModemClass::Instance == nullptr) {
+		WinModemClass::Instance = new WinModemClass; // operator new(0x2088); 0x774120
+	}
+	char const * name = nullptr;
+	if (port == 1) {
+		name = Find_Modem_Port(devName);
+	} else {
+		name = Port_Name(port);
+	}
+	PortHandle = WinModemClass::Instance->Serial_Port_Open(name, baud, parity, wordLength, stopBits); // slot 1
+	if (PortHandle == -1) {
+		return 0;
+	}
+	// "Ready to initialise connection"
+	static_cast<NullModemConnClass *>(Connection)->Init(PortHandle); // 0x5EF170
+	Connected = 1; // +0x3C
+	return 1;
+}
+
+// gamemd 0x5F19E0 NullModemClass::Detect_Port(SerialSettingsType *) (?)
+int NullModemClass::Detect_Port(SerialSettingsType const * settings)
+{
+	if (WinModemClass::Instance == nullptr) {
+		WinModemClass::Instance = new WinModemClass; // 0x774120
+	} else {
+		WinModemClass::Instance->Serial_Port_Close(); // 0x774950
+	}
+	int const baud = settings->Baud; // +0x08
+	int const port = settings->Port; // +0x00
+	char const * name = nullptr;
+	if (port == 1) {
+		name = Find_Modem_Port(settings->ModemName); // +0x30
+	} else {
+		name = Port_Name(port);
+		if (name == nullptr) {
+			return 1;
+		}
+	}
+	if (WinModemClass::Instance->Serial_Port_Open(name, baud, 0, 8, 1) == -1) { // slot 1
+		return 1;
+	}
+	WinModemClass::Instance->Serial_Port_Close();
+	return 0;
+}
+
+// gamemd 0x5F1B70 NullModemClass::Close_Port() (?)
+void NullModemClass::Close_Port()
+{
+	if (PortHandle == -1 || WinModemClass::Instance == nullptr) { // +0x40; 0xB72D20
+		return;
+	}
+	WinModemClass::Instance->Serial_Port_Close(); // 0x774950
+	delete WinModemClass::Instance; // slot 0 with the flag
+	WinModemClass::Instance = nullptr;
+	PortHandle = -1;
+	Shutdown(); // 0x5F1960
+}
+
+// gamemd 0x5F3170 NullModemClass::Hangup_Modem() (?)
+bool NullModemClass::Hangup_Modem()
+{
+	// The serial port object (0xB72D20) is read again before each call.
+	if (PortHandle == -1 || WinModemClass::Instance == nullptr) { // +0x40
+		return false;
+	}
+	unsigned & flags = SessionClass::Instance.ModemFlags; // 0xA8DAB8
+	flags &= ~1u;
+	// The answers land 4 bytes into an 84-byte frame buffer (the escape's
+	// four bytes before them); the "ATZ" answer from the escape's start
+	// (scratch either way).
+	char answer[0x54] = {};
+	if (WinModemClass::Instance->Send_Command_To_Modem("AT", '\r', answer, 0x51, 0x5A, 1, -1) == 2) { // slot 7; 0x832678
+		flags |= 1;
+		return true;
+	}
+	WinModemClass::Instance->Set_Serial_DTR(false); // slot 4
+	Seam::Delay_Ticks(0x35); // 0x4A50A0
+	WinModemClass::Instance->Set_Serial_DTR(true);
+	if (WinModemClass::Instance->Send_Command_To_Modem("AT", '\r', answer, 0x51, 0x5A, 1, -1) == 2) {
+		flags |= 1;
+		return true;
+	}
+	for (int left = unknown_2C; left > 0;) { // +0x2C
+		left = WinModemClass::Instance->Get_Modem_Result(left, answer, 0x51, -1); // slot 5
+	}
+	unsigned char escape[4] = {
+		static_cast<unsigned char>(unknown_30), static_cast<unsigned char>(unknown_30),
+		static_cast<unsigned char>(unknown_30), 0}; // +0x30
+	WinModemClass::Instance->Write_To_Serial_Port(escape, 3); // 0x774C70
+	for (int left = unknown_2C; left > 0;) {
+		left = WinModemClass::Instance->Get_Modem_Result(left, answer, 0x51, -1);
+		if (std::strncmp(answer, "OK", 2) == 0) { // 0x7CA610; 0x81FD14
+			break;
+		}
+	}
+	if (WinModemClass::Instance->Send_Command_To_Modem("ATH", '\r', answer, 0x51, unknown_28, 1, -1) != 2) { // 0x832A0C; +0x28
+		flags |= 1;
+		return false;
+	}
+	bool const reset = WinModemClass::Instance->Send_Command_To_Modem("ATZ", '\r', answer, 0x51, 0x3C, 1, -1) == 2; // 0x832A08
+	flags |= 1;
+	return reset;
+}
+
+// gamemd 0x5F3320 NullModemClass::Setup_Modem_Echo(void (*)(char)) (?)
+void NullModemClass::Setup_Modem_Echo(void (*echo)(char))
+{
+	WinModemClass::Instance->Set_Echo_Function(echo); // slot 8
+}
+
+// gamemd 0x5F3350 NullModemClass::Mark_Line_Ends() (?)
+void NullModemClass::Mark_Line_Ends()
+{
+	char * const text = Instance.unknown_0C; // 0xA8EA7C
+	// The length is taken again after each byte.
+	for (std::size_t i = 0; i < std::strlen(text); ++i) {
+		if (text[i] == '\r') {
+			text[i] = 1;
+		} else if (text[i] == '\n') {
+			text[i] = 2;
+		}
+	}
+}
+
+// gamemd 0x5F33A0 NullModemClass::Clear_Echo_Buffer() (?)
+void NullModemClass::Clear_Echo_Buffer()
+{
+	unknown_0C[0] = 0; // +0x0C
+	unknown_14 = 0;    // +0x14
+}
+
+// gamemd 0x5F3450 NullModemClass::Get_Modem_Status() (?)
+unsigned NullModemClass::Get_Modem_Status()
+{
+	unsigned status = WinModemClass::Instance->Get_Modem_Status(); // slot 3
+	char answer[0x54] = {};
+	if (WinModemClass::Instance->Send_Command_To_Modem("AT", '\r', answer, 0x51, 0x5A, 1, -1) == 2) { // slot 7
+		status &= ~0x80u;
+	}
+	return status;
+}
+
+// gamemd 0x5F0040 NullModemClass::Close_Modem() (?)
+void NullModemClass::Close_Modem()
+{
+	if ((Unsorted::RecordingFlag & 2) == 0 && SessionClass::Instance.GameMode == 1) { // 0xA8D5F8; 0xA8B238
+		Instance.Hangup_Modem();
+	}
+	Instance.Close_Port();
+}
+
+// gamemd 0x5F0070 NullModemClass::Sign_Off() (?)
+void NullModemClass::Sign_Off()
+{
+	if ((Unsorted::RecordingFlag & 2) != 0) {
+		return;
+	}
+	unsigned char packet[0x6F] = {};
+	packet[0] = 0x13;
+	Instance.Send_Message(packet, 0x6F, 0); // 0x5F1BF0
+	Instance.Send_Message(packet, 0x6F, 0);
+	int const start = TickStopwatch::Instance.Value(); // 0x887338
+	while (static_cast<unsigned>(TickStopwatch::Instance.Value() - start) < 0x1E) {
+		Instance.Service(); // 0x5F1C60
+	}
+}
+
+namespace {
+
+// The executable's memmove (0x7CA090) of the buffer's bytes from `from`
+// on (`count` of them) to its start.
+void Shift_Down(char * buffer, unsigned from, unsigned count)
+{
+	std::memmove(buffer, buffer + from, count);
+}
+
+std::uint16_t Word_At(char const * bytes)
+{
+	std::uint16_t word = 0;
+	std::memcpy(&word, bytes, 2);
+	return word;
+}
+
+} // namespace
+
+// gamemd 0x5F1C60 NullModemClass::Service() (?)
+int NullModemClass::Service()
+{
+	if (Connected == 0) { // +0x3C
+		return 0;
+	}
+	// Deliberate: without a connection (Init makes it with the port) or a
+	// serial port object nothing is served; the executable calls through
+	// both unchecked.
+	if (Connection == nullptr || WinModemClass::Instance == nullptr) { // +0x38; 0xB72D20
+		return 0;
+	}
+	char * const buffer = SerialBuffer; // +0x50
+	SerialBufferUsed += static_cast<unsigned>(WinModemClass::Instance->Read_From_Serial_Port(
+		buffer + SerialBufferUsed, SerialBufferSize - static_cast<int>(SerialBufferUsed))); // +0x58, +0x54; 0x774B30
+	unsigned const used = SerialBufferUsed;
+	if (used < 11) {
+		return Connection->Service(); // slot 5
+	}
+	int const last = static_cast<int>(used) - 2;
+	int start = 0;
+	bool found = false;
+	for (; start <= last; ++start) {
+		if (Word_At(buffer + start) == 0xDABD) {
+			found = true;
+			break;
+		}
+	}
+	if (!found) {
+		// The last byte kept (start is used - 1 here).
+		Shift_Down(buffer, static_cast<unsigned>(start), 1);
+		SerialBufferUsed = 1;
+		return Connection->Service();
+	}
+	unsigned const at = static_cast<unsigned>(start);
+	unsigned const left = used - at;
+	if (left < 6) {
+		Shift_Down(buffer, at, left);
+		SerialBufferUsed -= at;
+		return Connection->Service();
+	}
+	if (Word_At(buffer + at + 4) != 0xDEAF) {
+		// Skipped by the start mark.
+		Shift_Down(buffer, at + 2, used - (at + 2));
+		SerialBufferUsed -= at + 2;
+		return Connection->Service();
+	}
+	int const length = Word_At(buffer + at + 2);
+	if (length > MaxPacketLen) { // +0x08, signed
+		// A debug print of the excess (0x832420, 0x4068E0) is compiled out.
+		Shift_Down(buffer, at + 2, used - (at + 2));
+		SerialBufferUsed -= at + 2;
+		return Connection->Service();
+	}
+	unsigned const end = static_cast<unsigned>(length) + 10 + at;
+	if (end > used) {
+		if (at != 0) {
+			Shift_Down(buffer, at, left);
+			SerialBufferUsed -= at;
+		}
+		return Connection->Service();
+	}
+	// The checksum after the packet; the frame's last byte (the carriage
+	// return) is not looked at.
+	std::uint32_t sum = 0;
+	std::memcpy(&sum, buffer + at + 6 + length, 4);
+	if (NullModemConnClass::Checksum(buffer + at + 6, length) != sum) { // 0x5EF240
+		++unknown_70; // +0x70
+		// A debug print (0x832400) is compiled out.
+		Shift_Down(buffer, at + 2, used - (at + 2));
+		SerialBufferUsed -= at + 2;
+		return Connection->Service();
+	}
+	if (Connection->Receive_Packet(buffer + at + 6, length) == 0) { // slot 3
+		++unknown_6C; // +0x6C
+	}
+	// The frame with the bytes before it gone, the carriage return after
+	// it kept (end is the checksum's end).
+	Shift_Down(buffer, end, used - end);
+	SerialBufferUsed -= end;
+	return Connection->Service();
 }

@@ -4,6 +4,8 @@
 
 #include "file/ramfileclass.h"
 #include "game/globals.h"
+#include "ipx/ipxmanagerclass.h"
+#include "session/sessionclass.h"
 #include "ini/iniclass.h"
 #include "mix/mixfileclass.h"
 #include "platform/com.h"
@@ -99,6 +101,26 @@ void FreeNetworkInterface()
 		delete WinsockInterfaceClass::Instance; // slot 0 with 1
 	}
 	WinsockInterfaceClass::Instance = nullptr;
+}
+
+// gamemd 0x5DA6C0 Game::Network::Init()
+bool Network::Init()
+{
+	if (IPXManagerClass::Instance.Init() == 0) { // 0xA8E9C0, 0x540A80
+		return false;
+	}
+	SessionClass const & session = SessionClass::Instance; // 0xA8B238
+	if (session.GameMode != 4 && session.HasDestNet != 0) { // +0x00, +0x23C4
+		unsigned char network[4] = {};
+		unsigned char node[6] = {}; // an 8-byte stack slot in the executable
+		session.DestNet.Get(network, node); // +0x23C8; 0x53EDA0
+		// The executable pushes the address of `network`; the callee does
+		// not read its argument, so the number goes as an int here.
+		int number = 0;
+		std::memcpy(&number, network, sizeof number);
+		IPXManagerClass::Instance.Clear_Global_Translation(number); // 0x542FC0
+	}
+	return true;
 }
 
 // pending 0x6BE1C0 Game::FreeGameData() (?)

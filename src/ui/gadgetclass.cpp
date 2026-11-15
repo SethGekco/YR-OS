@@ -1,8 +1,13 @@
 #include "ui/gadgetclass.h"
 
+#include "game/gameoptionsclass.h"
+#include "ui/inputmanagerclass.h"
+#include "ui/wwmouseclass.h"
+
 GadgetClass * GadgetClass::StuckOn = nullptr;
 GadgetClass * GadgetClass::LastList = nullptr;
 GadgetClass * GadgetClass::Focused = nullptr;
+GadgetClass * GadgetClass::Hovered = nullptr;
 
 // gamemd 0x4E12F0 GadgetClass::GadgetClass(int, int, int, int, GadgetFlag, bool)
 GadgetClass::GadgetClass(int x, int y, int width, int height, unsigned flags, bool sticky)
@@ -183,6 +188,12 @@ GadgetClass::~GadgetClass()
 	if (this == Focused) {
 		Focused = nullptr;
 	}
+	// Deliberate: the original leaves Hovered (0x8B3E94) alone, and the
+	// next Input tells the freed gadget OnMouseLeave; here it is forgotten
+	// (nothing is told).
+	if (this == Hovered) {
+		Hovered = nullptr;
+	}
 	// LinkClass::~LinkClass (0x5565A0) follows: the base destructor.
 }
 
@@ -328,4 +339,103 @@ int GadgetClass::GetColorScheme()
 bool GadgetClass::IsEnabled() const
 {
 	return !Disabled; // +0x1E
+}
+
+// gamemd 0x4E1640 GadgetClass::Input()
+unsigned GadgetClass::Input()
+{
+	bool forced = false;
+	if (LastList != this) { // 0x8B3E8C
+		LastList = this;
+		forced = true;
+		StuckOn = nullptr; // 0x8B3E88
+		Focused = nullptr; // 0x8B3E90
+	}
+	InputManagerClass * const input = InputManagerClass::Instance; // 0x87F770
+	unsigned key = input->Check(); // 0x54F000
+	if (key != 0) {
+		key = input->Get(); // 0x54F050
+	}
+	int x;
+	int y;
+	if ((key & 0xFF) == 1 || (key & 0xFF) == 2) {
+		x = input->field_0; // +0x00
+		y = input->field_4; // +0x04
+	} else {
+		x = WWMouseClass::Instance->GetX(); // 0x887640; slot 11
+		y = WWMouseClass::Instance->GetY(); // slot 12
+	}
+	GadgetClass * const over = ExtractGadgetAt(x, y); // 0x4E15A0
+	if (over != Hovered) { // 0x8B3E94
+		if (Hovered != nullptr) {
+			Hovered->OnMouseLeave(); // slot 29
+		}
+		Hovered = over;
+		if (over != nullptr) {
+			over->OnMouseEnter(); // slot 28
+		}
+	}
+
+	unsigned flags = 0;
+	switch (key) {
+	case 1:
+		flags = static_cast<unsigned>(GadgetFlag::LeftPress);
+		break;
+	case 2:
+		flags = static_cast<unsigned>(GadgetFlag::RightPress);
+		break;
+	case 0x801:
+		flags = static_cast<unsigned>(GadgetFlag::LeftRelease);
+		break;
+	case 0x802:
+		flags = static_cast<unsigned>(GadgetFlag::RightRelease);
+		break;
+	default:
+		break;
+	}
+	GameOptionsClass const & options = GameOptionsClass::Instance; // 0xA8EB60
+	int modifier = static_cast<int>(KeyModifier::None);
+	if (InputManagerClass::IsKeyPressed(options.KeyForceSelect1) || InputManagerClass::IsKeyPressed(options.KeyForceSelect2)) {
+		modifier = static_cast<int>(KeyModifier::Shift);
+	}
+	if (InputManagerClass::IsKeyPressed(options.KeyForceFire1) || InputManagerClass::IsKeyPressed(options.KeyForceFire2)) {
+		modifier |= static_cast<int>(KeyModifier::Ctrl);
+	}
+	if (InputManagerClass::IsKeyPressed(options.KeyForceMove1) || InputManagerClass::IsKeyPressed(options.KeyForceMove2)) {
+		modifier |= static_cast<int>(KeyModifier::Alt);
+	}
+	if (key != 0) {
+		if (flags == 0) {
+			flags = static_cast<unsigned>(GadgetFlag::Keyboard);
+		}
+	} else {
+		flags |= static_cast<unsigned>(InputManagerClass::IsKeyPressed(1) ? GadgetFlag::LeftHeld : GadgetFlag::LeftUp);
+		flags |= static_cast<unsigned>(InputManagerClass::IsKeyPressed(2) ? GadgetFlag::RightHeld : GadgetFlag::RightUp);
+	}
+
+	if (StuckOn != nullptr) {
+		GadgetClass * const stuck = StuckOn;
+		stuck->Draw(false); // slot 27
+		stuck->Clicked(&key, flags, x, y, KeyModifier::None); // slot 32
+		// The gadget held now (another one, should Clicked have changed
+		// it), else the one that was.
+		(StuckOn != nullptr ? StuckOn : stuck)->Draw(false);
+		return key;
+	}
+	if (Focused != nullptr && (flags & static_cast<unsigned>(GadgetFlag::Keyboard)) != 0) {
+		Focused->Draw(false);
+		Focused->Clicked(&key, flags, x, y, KeyModifier::None);
+		if (Focused != nullptr) {
+			Focused->Draw(false);
+		}
+		return key;
+	}
+	for (GadgetClass * gadget = this; gadget != nullptr; gadget = gadget->GetNext()) { // slot 1
+		gadget->Draw(forced);
+		if (!gadget->Disabled && gadget->Clicked(&key, flags, x, y, static_cast<KeyModifier>(modifier))) { // +0x1E
+			gadget->Draw(false);
+			break;
+		}
+	}
+	return key;
 }

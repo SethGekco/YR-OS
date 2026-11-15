@@ -7,6 +7,8 @@ class FPSCounter
 {
 public:
 	static unsigned CurrentFrameRate;  // 0xABCD44  frames processed in the last second
+	static unsigned TotalFramesElapsed; // 0xABCD48  YRpp's name: frames processed since the count began
+	static unsigned TotalTimeElapsed;  // 0xABCD4C  YRpp's name: the seconds counted over the same span
 	static bool ReducedEffects;        // 0xABCD50  the rate was judged too low
 };
 

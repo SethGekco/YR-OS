@@ -36,6 +36,12 @@ int Remaining(int start, int left)
 // strcat does not stop).
 void Append(char * buffer, std::size_t size, char const * text)
 {
+	// Deliberate guard: NullModemClass::Init passes no port name (null) for
+	// a port number it does not know, which the original's strcat reads
+	// unchecked; nothing is added (the open of the bare prefix fails).
+	if (text == nullptr) {
+		return;
+	}
 	std::size_t const used = std::strlen(buffer);
 	if (used + 1 >= size) {
 		return;

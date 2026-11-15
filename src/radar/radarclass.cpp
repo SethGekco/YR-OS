@@ -1,6 +1,5 @@
 #include "radar/radarclass.h"
 
-#include "pending/seams_upper.h"
 
 #include "display/displayclass.h"
 #include "drawing/drawing.h"
@@ -1031,6 +1030,47 @@ void RadarClass::sub_655990()
 	}
 }
 
+#include "game/fpscounter.h"
+
+// gamemd 0x655B20 RadarClass::Init_For_Load() (?)
+void RadarClass::Init_For_Load()
+{
+	unknown_121C = nullptr; // +0x121C
+	unknown_1220 = nullptr; // +0x1220
+	unknown_123C = nullptr; // +0x123C
+	unknown_1258 = nullptr; // +0x1258
+	unknown_1274 = nullptr; // +0x1274
+	TrackTable * const table = new (std::nothrow) TrackTable; // 0x10 bytes
+	if (table != nullptr) {
+		table->BucketHashFunction = &TrackHash; // 0x6558B0
+		table->BucketCount = 0x100;
+		table->BucketGrowthStep = 10;
+		// new[] of 0x100 vectors (0x1804 bytes with the count word), each
+		// made by 0x658DE0 with no capacity and no storage.
+		table->Buckets = new (std::nothrow) DynamicVectorClass<TrackedObject>[0x100];
+		// Each bucket then grows by 10 (the constant, not the table's
+		// step). Without the buckets the original writes through a null
+		// pointer; nothing is written here then.
+		if (table->Buckets != nullptr) {
+			for (int i = 0; i < table->BucketCount; ++i) { // the count read anew each time
+				table->Buckets[i].CapacityIncrement = 10; // +0x14
+			}
+		}
+	}
+	unknown_1258 = table;
+	// On the global map (ECX = 0x87F7E8), with its own VisibleRect.
+	Instance.SetVisibleRect(MapClass::Instance.VisibleRect); // 0x654490; 0x87F8E4
+	sub_654650();                                            // 0x654650
+	for (int i = 0; i < TechnoClass::Array.Count; ++i) {    // 0xA8EC88, read anew each time
+		TechnoClass::Array.Items[i]->IsRadarTracked = false; // 0xA8EC7C; +0x423
+	}
+	if (unknown_14B0 == 3) { // +0x14B0
+		unknown_14AC = 5;    // +0x14AC
+		SetMode(unknown_14B4, false); // +0x14B4; 0x656CB0
+		Detail::SetMinFrameRate(static_cast<unsigned>(RulesClass::Instance->DetailMinFrameRateNormal)); // 0x8871E0 +0x0; 0x55AF40
+	}
+}
+
 // gamemd 0x652E50 RadarClass::ListButtons(bool) (?)
 void RadarClass::ListButtons(bool on)
 {
@@ -1324,7 +1364,7 @@ SHPStruct * RadarClass::OptionsButtonShape = nullptr;   // 0xB048AC
 // gamemd 0x653010 RadarClass::Init_IO()
 void RadarClass::Init_IO()
 {
-	Seam::DisplayClass_Init_IO(&DisplayClass::Instance); // 0x4A8930 on the map object
+	DisplayClass::Instance.Init_IO(); // 0x4A8930 on the map object
 	if (Unsorted::ArmageddonMode) { // 0xA8ED6B
 		return;
 	}

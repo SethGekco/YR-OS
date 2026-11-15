@@ -86,6 +86,29 @@ public:
 	// behavior.
 	static CellStruct SavedCell; // 0xB04D78
 
+	// (?) The cell the ring of last events answers while it is empty: a
+	// zeroed global (0xB04D68, x and y both 0 by the initializer
+	// 0x65F940) that the ring is also filled with when it is emptied.
+	// Named by behavior.
+	static CellStruct NoEventCell; // 0xB04D68
+
+	// (?) The newest event's cell into `result` (a static with `result`
+	// in ECX, answered in EAX), the cursor moved to it; NoEventCell while
+	// the ring is empty (LastEventIndex -1). Named by behavior.
+	static CellStruct * NewestEventCell(CellStruct * result);
+
+	// (?) The cell one slot before the cursor (the ring of eight going
+	// backwards) into `result`, the cursor moved there; when that slot
+	// holds NoEventCell, the newest event's cell instead, the cursor moved
+	// to it; NoEventCell while the ring is empty. Named by behavior; the
+	// "jump to the last event" hotkey (0x734120) steps back through it.
+	static CellStruct * PreviousEventCell(CellStruct * result);
+
+	// (?) Empties the ring (a static): the index and the cursor -1, all
+	// eight slots NoEventCell. Named by behavior; a loaded game and a
+	// cleared scenario call it.
+	static void ClearLastEvents();
+
 	// The constructor: rotation at pi / 4 turning by the rules'
 	// RadarEventRotationSpeed, colour at 0 changing by
 	// RadarEventColorSpeed, both timers started now with nothing on them,

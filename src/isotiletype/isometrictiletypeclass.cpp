@@ -37,6 +37,92 @@ unsigned short PixelOf(ColorStruct const & color)
 
 DynamicVectorClass<IsometricTileTypeClass *> IsometricTileTypeClass::Array;
 
+// Made by the static initializer 0x543E70 (an empty list, increment 10).
+DynamicVectorClass<IsometricTileTypeClass::TileInsertType *> IsometricTileTypeClass::TileInserts;
+
+#include "object/pointerexpirednotification.h"
+
+// gamemd 0x5447C0 IsometricTileTypeClass::IsometricTileTypeClass(int, int, int, char const *, bool)
+// (YRpp also lists this address as TagTypeClass::TagTypeClass(char const*);
+// the vtable written, 0x7ECC48, and the array joined are the tile type's.)
+IsometricTileTypeClass::IsometricTileTypeClass(int arrayIndex, int minus65, int zero1, char const * name, bool unlisted)
+	: ObjectTypeClass(name) // 0x5F7090
+{
+	ArrayIndex = arrayIndex;        // +0x294
+	MarbleMadnessTile = 0xFFFF;     // +0x298
+	NonMarbleMadnessTile = 0xFFFF;  // +0x29C
+	unknown_2A0 = 0;                // +0x2A0
+	// CellColors (+0x2A4): its vtable (0x7ECCEC), no items, IsInitialized
+	// set, Count 0, CapacityIncrement 10: what its member initializers
+	// give.
+	TileOffset = Point2D{0, 0};     // +0x2CC
+	ToSnowTheater = -1;             // +0x2C0
+	ToTemperateTheater = -1;        // +0x2C4
+	TileAnimIndex = -1;             // +0x2C8
+	TileAttachesTo = -1;            // +0x2D4
+	NextVariant = nullptr;          // +0x2BC
+	TileZAdjust = 0;                // +0x2D8
+	unknown_2DC = minus65 & 0xFF;   // +0x2DC
+	Morphable = false;              // +0x2E0
+	ShadowCaster = false;           // +0x2E1
+	AllowToPlace = true;            // +0x2E2
+	RequiredByRMG = false;          // +0x2E3
+	CellsAcross = 0;                // +0x2E4
+	CellsDown = 0;                  // +0x2E8
+	unknown_2EC = zero1 & 0xFF;     // +0x2EC
+	VariantCount = 1;               // +0x2F0
+	DemandLoad = false;             // +0x2F4
+	AllowBurrowing = true;          // +0x305
+	AllowTiberium = false;          // +0x306
+	unknown_308 = 0;                // +0x308
+	// The four vtables (0x7ECC48, 0x7ECC2C, 0x7ECC24, 0x7ECC1C).
+
+	// DynamicVectorClass::AddItem inlined twice (growth through slot 2):
+	// the invalid-type notification list (0xB0F670), then Array unless
+	// `unlisted` (the fifth argument's low byte).
+	AbstractClass * const listener = this;
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(listener);
+	if (!unlisted) {
+		IsometricTileTypeClass * const self = this;
+		Array.AddItem(self); // 0xA8ED28
+	}
+
+	// strncpy of 0x30 characters into a stack buffer of 0x31 whose last
+	// byte is then cleared, and the 0x31 bytes copied to Name. For a null
+	// name only the buffer's first byte is cleared and the rest of the
+	// copy is the stack's leftovers; here they are zero.
+	char buffer[0x31] = {};
+	if (name != nullptr) {
+		std::strncpy(buffer, name, 0x30); // 0x7C91D0
+		buffer[0x30] = 0;
+	}
+	std::memcpy(Name, buffer, sizeof buffer); // +0x64
+	FileName[0] = 0;                // +0x2F5
+	RadarInvisible = true;          // +0x22F
+	Selectable = false;             // +0x230
+	LegalTarget = false;            // +0x231
+	Insignificant = true;           // +0x232
+	Immune = true;                  // +0x233
+	AllowCellContent = false;       // +0x235
+}
+
+// gamemd 0x544E30 IsometricTileTypeClass::Adjust_Tile_Index(int index) (?)
+int IsometricTileTypeClass::Adjust_Tile_Index(int index)
+{
+	if (index == 0xFFFF) {
+		return index;
+	}
+	int adjusted = index;
+	for (int i = 0; i < TileInserts.Count; ++i) { // +0x10 (0xAA1088)
+		TileInsertType const * const insert = TileInserts.Items[i]; // +0x04 (0xAA107C)
+		if (insert->Position > index) {
+			break;
+		}
+		adjusted += insert->Count;
+	}
+	return adjusted;
+}
+
 // The table's 16 ints as the executable holds them: 0, 8, 8, 8, 8, 10, 9,
 // 3, 3, 2, 6, 1, 1, 0, 7, 3.
 LandType const IsometricTileTypeClass::LandKinds[16] = {
@@ -442,3 +528,18 @@ template int DynamicVectorClass<IsometricTileTypeClass *>::FindItemIndex(Isometr
 template int VectorClass<IsometricTileTypeClass *>::GetItemIndex(IsometricTileTypeClass * const *) const;
 // gamemd 0x4E9070 VectorClass<IsometricTileTypeClass *>::GetItem(int) const
 template IsometricTileTypeClass * VectorClass<IsometricTileTypeClass *>::GetItem(int) const;
+
+#include "platform/stricmp.h"
+
+// gamemd 0x544CE0 IsometricTileTypeClass::FindIndex(char const *) (?)
+int IsometricTileTypeClass::FindIndex(char const * name)
+{
+	if (name != nullptr) {
+		for (int i = 0; i < Array.Count; ++i) { // 0xA8ED38, read anew each time
+			if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // 0xA8ED2C; +0x24; 0x7C8D20
+				return i;
+			}
+		}
+	}
+	return 0xFFFF;
+}

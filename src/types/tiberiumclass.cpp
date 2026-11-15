@@ -618,3 +618,8 @@ bool TiberiumClass::LoadFromINI(INIClass * ini)
 	NumImages = 12;
 	return true;
 }
+
+// gamemd 0x7236D0 TiberiumClass::Init_After_Load() (?)
+void TiberiumClass::Init_After_Load()
+{
+}

@@ -17,6 +17,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
+#include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -74,6 +75,40 @@ void LightningStorm::RequestStop()
 	if (Active) {
 		TimeToEnd = true;
 	}
+}
+
+// gamemd 0x539760 LightningStorm::Clear() (?)
+void LightningStorm::Clear()
+{
+	// Both cells from the zero cell (read at run time from 0xA9F9F8, which
+	// nothing writes).
+	CellStruct const zero{InitialValues::g_a9f9f8, InitialValues::g_a9f9fa};
+	PsyDom::Coords = zero; // 0xA9FA48
+	Coords = zero;         // 0xA9F9CC
+	Active = false;        // 0xA9FAB4
+	NukeFlash::Status = 0; // 0xA9FABC
+	StartTime = -1;            // 0x827FC0
+	Duration = -1;             // 0x827FC4
+	NukeFlash::StartTime = -1; // 0x827FC8
+	NukeFlash::Duration = -1;  // 0x827FCC
+	PsyDom::Status = 0;        // 0xA9FAC0
+	PsyDom::Anim = nullptr;    // 0xA9FAC4
+	PsyDom::Owner = nullptr;   // 0xA9FAC8
+	Deferment = 0;             // 0xA9FAB8
+	Owner = nullptr;           // 0xA9FACC
+	// TimeToEnd (0xA9FAD0) is left as it is.
+	CloudsManifesting.Clear(); // DynamicVectorClass::Clear in line
+	CloudsPresent.Clear();
+	BoltsPresent.Clear();
+	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230
+	scenario->AmbientTarget = scenario->AmbientOriginal;     // +0x3530 from +0x3528
+	if (ChronoScreenEffect::Snapshot != nullptr) {
+		delete ChronoScreenEffect::Snapshot; // slot 0 with 1
+	}
+	ChronoScreenEffect::Duration = 0;         // 0xA9FA98
+	ChronoScreenEffect::Snapshot = nullptr;   // 0xA9FA9C
+	ChronoScreenEffect::Status = 0;           // 0xA9FAB0
+	ScenarioClass::RecalcLighting(-1, -1, -1, false); // 0x53AD00
 }
 
 // gamemd 0x53A0E0 LightningStorm::HasDeferment()

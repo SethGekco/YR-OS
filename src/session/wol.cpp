@@ -4,6 +4,7 @@
 #include "text/convert.h"
 
 unsigned WOL::GameFlags = 0; // 0xB76B30
+int WOL::GameTournament = 0; // 0xB76B24
 int WOL::Tournament = 0;     // 0xB779C4
 Dictionary<Wstring, WOL::TLadder> WOL::Ladders;           // 0xB77D80
 Dictionary<Wstring, WOL::TLadder> WOL::TournamentLadders; // 0xB768C0
@@ -35,4 +36,13 @@ bool WOL::IsTeamLockedGame()
 		return false; // xor al, al (the rest of EAX is left as it was)
 	}
 	return ((GameFlags >> 8) & 1) != 0;
+}
+
+// gamemd 0x77D940 WOL::IsTournamentGame() (?)
+bool WOL::IsTournamentGame()
+{
+	if (SessionClass::Instance.GameMode != 4) { // 0xA8B238
+		return false; // xor al, al (the rest of EAX is left as it was)
+	}
+	return GameTournament != 0 || ((GameFlags >> 8) & 1) != 0; // 0xB76B24; 0xB76B30
 }

@@ -13,6 +13,11 @@ UnitTrackerClass::UnitTrackerClass()
 	InNetworkFormat = 0;
 }
 
+// gamemd 0x749010 UnitTrackerClass::~UnitTrackerClass()
+UnitTrackerClass::~UnitTrackerClass()
+{
+}
+
 // gamemd 0x749020 UnitTrackerClass::IncrementUnitCount(int index)
 void UnitTrackerClass::IncrementUnitCount(int index)
 {

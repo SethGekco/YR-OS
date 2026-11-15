@@ -13,7 +13,6 @@
 #include "graphics/surface.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
-#include "pending/seams_foundation.h"
 #include "pending/seams_upper.h"
 #include "platform/windowops.h"
 #include "sidebar/sidebarclass.h"
@@ -160,7 +159,7 @@ bool Game::ChangeVideoMode(int width, int height)
 		}
 		DeleteSurface(DSurface::Primary); // 0x887308
 		if (!Set_Video_Mode(Game::hWnd, width, height, 16)) { // 0x4A42F0
-			DSurface::Primary = Seam::DSurface_Create_Primary(nullptr); // 0x4BA770
+			DSurface::Primary = DSurface::Create_Primary(nullptr); // 0x4BA770
 			MakeMouse();
 			return false;
 		}
@@ -175,7 +174,7 @@ bool Game::ChangeVideoMode(int width, int height)
 
 	if (!DSurface::WindowedMode) {
 		Platform::Set_Window_Pos(Game::hWnd, nullptr, 0, 0, width, height, 2); // 0x7E13F0; SWP_NOMOVE
-		DSurface::Primary = Seam::DSurface_Create_Primary(nullptr);
+		DSurface::Primary = DSurface::Create_Primary(nullptr);
 	} else {
 		LTRBStruct frame{0, 0, width, height}; // SetRect, 0x7E14B4
 		unsigned const exStyle = static_cast<unsigned>(Platform::Get_Window_Long(Game::hWnd, -20)); // GWL_EXSTYLE; 0x7E1474
