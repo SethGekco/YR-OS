@@ -140,3 +140,54 @@ char CoopCampaignClass::HexDigit(int value)
 	// The executable clears the low byte of whatever EAX held.
 	return '\0';
 }
+
+#include "coopcamp/coopcampaignini.h"
+#include "scenario/scenarioclass.h"
+
+// gamemd 0x49CAF0 CoopCampaignClass::SetCampaign(int) (?)
+bool CoopCampaignClass::SetCampaign(int index)
+{
+	CoopCampaignINIClass & campaigns = CoopCampaignINIClass::Instance; // 0x89F518
+	if (!campaigns.Loaded) { // +0x60
+		campaigns.Load(); // 0x49DB00
+	}
+	if (index < 0 || index >= campaigns.Count) { // +0x5C
+		return false;
+	}
+	CoopCampaignINIClass::Entry const & entry = campaigns.Entries[index]; // +0x58
+	IsSet = true;   // +0x6C
+	MapIndex = -1;  // +0x38
+	for (int & score : Scores) { // +0x48 .. +0x64
+		score = 0;
+	}
+	Unknown68 = 0;  // +0x68
+	if (CampaignIndex != index) { // +0x44
+		if (Maps != nullptr) {
+			for (int i = 0; i < MapCount; ++i) {
+				delete[] Maps[i]; // 0x7C8B3D, each one there
+			}
+			delete[] Maps;
+		}
+		Maps = nullptr;
+		MapCount = 0;
+		// The map count is the entry's signed byte; a negative one asks
+		// operator new for more than there is: no list, no maps (here).
+		int const count = static_cast<signed char>(entry.MapCount);
+		Maps = count < 0 ? nullptr : new char *[static_cast<std::size_t>(count)]; // 0x7C8E17
+		for (int i = 0; i < count; ++i) {
+			// One of the map's three names at random, from the scenario's
+			// generator.
+			int const pick = ScenarioClass::Instance->Random.RandomRanged(0, 2); // 0xA8B230, +0x218; 0x65C7E0
+			Maps[i] = new char[0x104];
+			std::strncpy(Maps[i], entry.Maps[i][pick], 0x103); // 0x7C91D0
+			// The last byte is left as it was in the executable; every name
+			// is shorter (0x104 bytes with its end).
+			Maps[i][0x103] = '\0';
+		}
+		MapCount = count; // +0x40
+		MapIndex = 0;
+	}
+	// Quirk kept: setting the campaign that is set leaves MapIndex at -1.
+	CampaignIndex = index;
+	return true;
+}

@@ -7,9 +7,8 @@ class BeaconClass;
 struct SHPStruct;
 
 // The map beacons players place, three per house (YRpp
-// BeaconManagerClass.h). One instance, at 0x89C3B0. Only the two
-// bookkeeping functions, the constructor, the destructor, LoadArt and
-// PlaceBeacon are converted (MERGE: Draw, DeleteBeacon, DrawRadar).
+// BeaconManagerClass.h). One instance, at 0x89C3B0. Draw and DrawRadar
+// are not converted (MERGE).
 class BeaconManagerClass
 {
 public:
@@ -59,6 +58,42 @@ public:
 	// house's beacon the player sees makes a radar event (kind 0xB) at its
 	// cell and, when that was made, says EVA_BeaconDetected.
 	void PlaceBeacon(int houseIndex, CoordStruct coords, int houseBeaconId);
+
+	// A beacon deleted (YRpp's name and arguments; neither index checked):
+	// the one in slot `houseBeaconId` of house `houseId`, or with (-1, -1)
+	// the selected one (flag 2, the first house by house). Nothing before
+	// any beacon was allocated or when there is none. The selected beacon
+	// of another house than the player's is only deselected (flags 1 and 2
+	// cleared, HasHouse with it) and stays. Otherwise a beacon the player
+	// sees (BeaconClass::VisibleToPlayer, in line) is cleared off the
+	// radar (DrawRadar on the radar's surface, its whole rectangle, to
+	// clear), the beacon freed (raw, as Reset) and its slot in its own
+	// house's row (by HouseID) emptied, the count one down. When that was
+	// the player's selected beacon outside a campaign and a skirmish, the
+	// deletion is sent to every other node (command 0x21; the first node's
+	// name, the slot at +0x3B and the house at +0x3C).
+	void DeleteBeacon(int houseId, int houseBeaconId);
+
+	// (?) A beacon's text: the one in slot `slot` of house `houseIndex`
+	// (neither checked), or with (-1, -1) the selected one (flag 2, the
+	// first house by house; nothing before any beacon was allocated or
+	// when none is selected). Its text becomes up to 127 characters of
+	// `text` (null: none; BeaconClass::SetText in line). Outside a campaign
+	// and a skirmish: the player's own selected beacon, when `send`, has
+	// its text sent to every other node (command 0x22: the first node's
+	// name, the slot at +0x2F, the player's house at +0x30, the text as
+	// wide characters at +0x31, at most 128; nothing when the beacon is in
+	// none of the player's three slots); another house's beacon the player
+	// sees (BeaconClass::VisibleToPlayer in line) makes a radar event (kind
+	// 0xB) at its cell. A thiscall with four arguments; the chat line
+	// (Game::Message_Input) types the selected beacon's text through it.
+	// Named by behavior.
+	void SetBeaconText(WideChar const * text, int houseIndex, int slot, bool send);
+
+	// Every beacon of house `houseId` deleted (DeleteBeacon by slot, an
+	// empty slot skipped; nothing before any beacon was allocated). YRpp's
+	// name; HouseClass::AcceptDefeat calls it.
+	void DeleteAllBeacons(int houseId);
 
 	// The beacon shapes (YRpp's names): PBEACON.SHP into BeaconArt and its
 	// size and frame count into BeaconSize and BeaconFrameCount,

@@ -2,6 +2,7 @@
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "cell/cellclass.h"
 #include "convert/convertclass.h"
 #include "display/displayclass.h"
 #include "drawing/drawing.h"
@@ -35,7 +36,62 @@ LayerClass & GroundLayer()
 	return LayerArray[static_cast<int>(Layer::Ground)];
 }
 
+using LayerDraw = void (TacticalClass::*)(bool, RectangleStruct const *, RectangleStruct const *);
+
+// The body 0x6D3870 and 0x6D3AC0 share instruction for instruction, the
+// called drawer apart (0x6D9920 / 0x6D97D0).
+void RedrawOver(TacticalClass & tactical, LayerDraw draw, RectangleStruct const * first,
+	RectangleStruct const * second, bool whole)
+{
+	for (int i = 0; i < tactical.VisibleCellCount; ++i) { // +0xE0
+		CellStruct const cell = tactical.VisibleCells[i]->MapCoords; // +0xE4 + 4 i; +0x24
+		// Quirk kept: the cell's centre (+128) is divided by 256 toward
+		// zero and multiplied back, which lands on its corner.
+		CoordStruct const coords{(cell.X * 256 + 128) / 256 * 256, (cell.Y * 256 + 128) / 256 * 256, 0}; // 0x41C230
+		Point2D screen;
+		tactical.CoordsToScreen(&screen, &coords); // 0x6D1F10
+		RectangleStruct const box{screen.X - tactical.TacticalPos.X - 30,
+			screen.Y - tactical.TacticalPos.Y + DSurface::ViewBounds.Y, 60, 30}; // +0xB0, +0xB4; 0x886FA4
+		RectangleStruct const copy = box;
+		(tactical.*draw)(true, &box, &copy);
+	}
+	if (Drawing::DirtyAreas.Count != 0) { // 0xB0CE88
+		for (int i = Drawing::DirtyAreas.Count - 1; i >= 0; --i) {
+			RectangleStruct const & rect = Drawing::DirtyAreas.Items[i].Rect; // 0xB0CE7C, 0x14 each
+			RectangleStruct const moved{rect.X, rect.Y + DSurface::ViewBounds.Y, rect.Width, rect.Height};
+			RectangleStruct cut;
+			Drawing::Intersect(&cut, DSurface::ViewBounds, moved, nullptr, nullptr); // 0x421B60; 0x886FA0
+			if (cut.Width > 0 && cut.Height > 0) {
+				RectangleStruct const copy = cut;
+				(tactical.*draw)(true, &cut, &copy);
+			}
+		}
+	}
+	if (whole) {
+		(tactical.*draw)(true, &DSurface::ViewBounds, &DSurface::ViewBounds);
+		return;
+	}
+	if (first->Width > 0 && first->Height > 0) {
+		(tactical.*draw)(true, first, first);
+	}
+	if (second->Width > 0 && second->Height > 0) {
+		(tactical.*draw)(true, second, second);
+	}
+}
+
 } // namespace
+
+// gamemd 0x6D3870 TacticalClass::RedrawBuildings(RectangleStruct const *, RectangleStruct const *, bool) (?)
+void TacticalClass::RedrawBuildings(RectangleStruct const * first, RectangleStruct const * second, bool whole)
+{
+	RedrawOver(*this, &TacticalClass::DrawBuildingsIn, first, second, whole); // 0x6D9920
+}
+
+// gamemd 0x6D3AC0 TacticalClass::RedrawTerrain(RectangleStruct const *, RectangleStruct const *, bool) (?)
+void TacticalClass::RedrawTerrain(RectangleStruct const * first, RectangleStruct const * second, bool whole)
+{
+	RedrawOver(*this, &TacticalClass::DrawTerrainIn, first, second, whole); // 0x6D97D0
+}
 
 // gamemd 0x6D9F80 TacticalClass::SetBandStart(Point2D const *) (?)
 void TacticalClass::SetBandStart(Point2D const * point)

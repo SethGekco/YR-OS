@@ -3600,6 +3600,80 @@ verified functions, 62.5% of code bytes, and 955 tests.
   and +0x348E..+0x349A; the MERGE callers the lower report lists (for
   example MapClass AddContentAt / RemoveContentAt to Copy_Foundation).
 
+## Decisions of wave 18a (2026-11-15)
+
+Three subsystem agents at once, each on its own files: foundation (113
+functions, 37,785 bytes, `tests/w18a_*`), interface (79, 36,540 bytes,
+`tests/w18g_*`) and world (30, 16,459 bytes, `tests/w18w_*`). Pending seams
+went from 27 to 29. The ledger stands at 14,119 converted or verified
+functions, 65.2% of code bytes, and 1,004 tests.
+
+- Foundation: Game::Process_Events 0x647260 and Message_Input 0x55E420 (the
+  open calls of the main loop) with the EventClass queue helpers;
+  HouseClass::Update 0x4F8440; LoadProgressManager::Draw 0x552D60;
+  CellClass::Load with a CellClass image; PreviewClass ReadPreview,
+  GeneratePreviewImage and WritePreviewPack;
+  EventClass::Print_CRCs_All_Players 0x6516F0; SHAPipe and its engine with
+  SHPReference::Clear_All; the sidebar side art in `ui/ownerdrawside.cpp`;
+  BeaconManagerClass DeleteBeacon and SetBeaconText; the planning-mode start
+  and end; MessageListClass edit input; the NetShare combo handlers;
+  CoopCampaignINIClass; WWMessageBox; the class factories of Anim, Particle,
+  ParticleSystem, Terrain and DiskLaser.
+- Interface: the layer slots One_Time, Init_Clear, Init_For_House and
+  DisposeOfArt of Power, Radar, Sidebar and Tab; RadarClass Update, Load,
+  Save, DrawPicture, the kill board, the queued cells and the movie;
+  RadarEventClass update and draw; ScrollClass whole (EdgeScroll,
+  DragScroll, TrackMouse, WindowMessage); SidebarClass::Update and
+  StripClass AI and Recalc; TabClass Update and Load_Command_Bar; the
+  TacticalClass redraws, placement previews, DrawObjects, rally points and
+  radial indicators.
+- World: AnimClass Update 0x423AC0, DrawIt 0x422CA0 and Load with an
+  AnimClass image; TiberiumClass Growth_All, Spread_All and their steps;
+  RadSiteClass and DiskLaserClass Update; TerrainClass destructor,
+  ReceiveDamage, Update, INI read / write and Load; the no-init constructors
+  of Anim, Particle, ParticleSystem and Terrain.
+- Modelling: the map layers are still separate instances (MapClass /
+  DisplayClass, PowerClass, RadarClass, and ScrollClass with TabClass
+  referring to it); calls between layers go through those instances under
+  "MERGE: this object" notes, and making them one object is owed;
+  class-factory default constructors are ConstructNoInit methods while `X()
+  = default` stays the tests' double; the 0xAC4B80 global is the
+  planning-mode handler; SessionClass gains OwnRow, ScenarioMaxPlayers,
+  LoadGame / SaveGame, OutOfSync and the rest; EventClass has a FRAMEINFO
+  member; Print_CRCs_All_Players reproduces the runtime's "wt" mode by
+  writing CR LF.
+- Deliberate changes, each commented: DrawIt's tiled loop stops after one
+  draw when frame 0 has no height (the original hangs); MakeInfantry uses
+  `<` where the exe uses `<=`; a TrailerSeperation of 0 makes no trailer;
+  the radar surface's null uses and DrawQueuedCells' writes are guarded;
+  BuildInfo::Date converts in UTC; LoadProgressManager::Draw guards a null
+  convert, scheme, co-op entry and country, and cuts the briefing at 0x7F7
+  characters.
+- Quirks kept: ParticleSystemClass's constructor registers itself twice for
+  pointer expiry; translucent fade thresholds go through FPU::Chop_Multiply;
+  Processor_Kind never recognises AMD or Cyrix; the last house's technos are
+  never printed in the CRC report; NewTrackTable does not free the old
+  table; the house name is passed as a format string; LoadProgressManager
+  does not free its old surface and shapes.
+- Test rules: tests that reach the real Load_Command_Bar or the layer Update
+  chains use `W18aSideArt::WritePalettes` / `Surfaces`
+  (`tests/w18a_sideart.h`) and `W18gLayers::Quiet`
+  (`tests/w18g_layerupdate.h`); set Game::IsActive around the tiberium
+  spread functions; the W10a Clear sets Cost[1] = 0, so overlay and terrain
+  placement tests set it to 1; the decls test has 17 Kinds rows.
+- Owed to the next pass: the layers made one object; HouseClass::Update's
+  callees 0x4FE3E0, 0x4FEEE0, 0x4FF210, 0x4FD500, 0x4FC0B0 and 0x6F0AB0;
+  Process_Events' callees Execute_DoList 0x64C380, Print_CRCs_Current_Player
+  0x64DEA0, Process_Network_Events 0x6475F0 and SendStatisticsPacket
+  0x6C6F50; the WOL commands 0x78A6B0, 0x78A470 and 0x78A8F0; the interface
+  seams 0x5FBF70, 0x732950, 0x4C9C50, 0x734250, 0x47EC90, 0x431700 and
+  0x431800; RadarClass::Draw 0x653100 and TacticalClass::Render 0x6D3D10;
+  MouseClass Load 0x5BDF70 and Save 0x5BE6D0; UI::StandardWndProc 0x622B50;
+  the SessionClass constructor and destructor; the TiberiumClass destructor
+  once the old tests null their blocks; Game::CallBack 0x48D080;
+  Product_Version_Text 0x74FDC0; the ModemRegistryEntry constructor
+  0x5BB6E0.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

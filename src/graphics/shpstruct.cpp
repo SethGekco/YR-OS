@@ -200,3 +200,53 @@ SHPStruct::~SHPStruct()
 		self->Filename = nullptr;
 	}
 }
+
+// gamemd 0x69E100 SHPStruct::Unload()
+void SHPStruct::Unload()
+{
+	if (Type != -1) {
+		return;
+	}
+	SHPReference * const self = static_cast<SHPReference *>(this);
+	if (!self->Loaded) {
+		return;
+	}
+	if (self->Data != nullptr) {
+		// The destructor inlined (a reference inside unloaded by a call to
+		// this function, unlinked, its name freed), then operator delete.
+		SHPStruct * const data = self->Data;
+		data->~SHPStruct();
+		::operator delete(data); // 0x7C8B3D
+	}
+	self->Data = nullptr;
+	self->Loaded = false;
+}
+
+// gamemd 0x69E210 SHPReference::Clear_All() (?)
+void SHPReference::Clear_All()
+{
+	for (SHPReference * reference = First; reference != nullptr; reference = reference->Next) { // 0xB077B0
+		reference->Unload(); // inline
+	}
+	if (ScratchData != nullptr) { // 0xB077B4
+		SHPStruct * const scratch = ScratchData;
+		scratch->~SHPStruct(); // inline
+		::operator delete(scratch);
+		ScratchData = nullptr;
+		ScratchSize = 0;  // 0xB077B8
+		ScratchIndex = 0; // 0xB077BC
+	}
+}
+
+// gamemd 0x69E180 SHPReference::Delete_All() (?)
+void SHPReference::Delete_All()
+{
+	SHPReference * reference = First; // 0xB077B0
+	while (reference != nullptr) {
+		SHPReference * const next = reference->Next; // +0x18, read first
+		reference->~SHPReference(); // the destructor's steps, inline
+		::operator delete(reference); // 0x7C8B3D
+		reference = next;
+	}
+	First = nullptr;
+}

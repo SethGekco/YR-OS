@@ -609,6 +609,7 @@ void MapClass::vt_entry_44()
 #include "buildingtype/buildingtypeclass.h"
 #include "object/objectclass.h"
 #include "types/objecttypeclass.h"
+#include "display/foundationcopy.h"
 
 namespace
 {
@@ -664,27 +665,6 @@ namespace
 		return type->AddOccupy;
 	}
 
-	// 0x48DEE0, a __fastcall helper of the lower range that is not
-	// converted yet (MERGE: call it instead): copies a foundation list of
-	// at most `count` cells up to and including its (0x7FFF, 0x7FFF)
-	// terminator; a longer list is cut by writing the terminator over the
-	// last cell copied.
-	void CopyFoundation(CellStruct const * source, int count, CellStruct * destination)
-	{
-		if (source == nullptr || destination == nullptr) {
-			return;
-		}
-		for (; count > 0; --count) {
-			*destination = *source;
-			if (destination->X == 0x7FFF && destination->Y == 0x7FFF) {
-				return;
-			}
-			++destination;
-			++source;
-		}
-		destination[-1] = CellStruct{0x7FFF, 0x7FFF};
-	}
-
 	// The slot of the cell at (`column`, `row`) of the foundation in the
 	// 0x800-byte table both functions keep of the cells already counted,
 	// or -1. Negative offsets are brought into range by adding 16 once,
@@ -729,7 +709,7 @@ void MapClass::AddContentAt(CellStruct const * cell, ObjectClass * object)
 	// empty foundation.)
 	CellStruct foundation[32];
 	foundation[0] = CellStruct{0x7FFF, 0x7FFF};
-	CopyFoundation(object->GetFoundationData(false), 32, foundation);
+	Copy_Foundation(object->GetFoundationData(false), 32, foundation); // 0x48DEE0
 
 	for (CellStruct const * offset = foundation; offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
 		CellStruct const position{static_cast<short>(offset->X + cell->X), static_cast<short>(offset->Y + cell->Y)};
@@ -832,7 +812,7 @@ void MapClass::RemoveContentAt(CellStruct const * cell, ObjectClass * object)
 	// As in AddContentAt.
 	CellStruct foundation[32];
 	foundation[0] = CellStruct{0x7FFF, 0x7FFF};
-	CopyFoundation(object->GetFoundationData(false), 32, foundation);
+	Copy_Foundation(object->GetFoundationData(false), 32, foundation); // 0x48DEE0
 
 	for (CellStruct const * offset = foundation; offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
 		CellStruct const position{static_cast<short>(offset->X + cell->X), static_cast<short>(offset->Y + cell->Y)};

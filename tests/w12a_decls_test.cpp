@@ -144,15 +144,18 @@ void TestBioReactor()
 
 void TestDeclarations()
 {
-	// The sixteen kinds of the table at 0x7F0998 (read from the
-	// executable's data): kind 6 is the first past the six of wave 9u.
+	// The seventeen kinds of the table at 0x7F0998 (read from the
+	// executable's data; wave 18g: kind 16, which HouseClass::
+	// BuildingUnderAttack makes for an ally, has its row at 0x7F0A98, the
+	// vtable follows at 0x7F0AA8): kind 6 is the first past the six of
+	// wave 9u.
 	RadarEventClass::KindData const & six = RadarEventClass::Kinds[6];
 	RadarEventClass::KindData const & thirteen = RadarEventClass::Kinds[13];
 	RadarEventClass::KindData const & fifteen = RadarEventClass::Kinds[15];
 	Check("radar kinds: 6 is (2, 0, 200, suppressing)", six.MinDistance == 2 && six.SuppressNear);
 	Check("radar kinds: 13 is (8, 0, 5, not suppressing)", thirteen.MinDistance == 8 && !thirteen.SuppressNear);
 	Check("radar kinds: 15 is (8, 0, 400, suppressing)", fifteen.MinDistance == 8 && fifteen.SuppressNear);
-	Check("radar kinds: sixteen", sizeof(RadarEventClass::Kinds) / sizeof(RadarEventClass::Kinds[0]) == 16);
+	Check("radar kinds: seventeen", sizeof(RadarEventClass::Kinds) / sizeof(RadarEventClass::Kinds[0]) == 17);
 
 	// The composite surface is null until the display code makes it.
 	Check("DSurface::Composite starts null", DSurface::Composite == nullptr);

@@ -59,6 +59,7 @@
 #include "platform/storage.h"
 #include "radar/radareventclass.h"
 #include "techno/technoclass.h"
+#include "power/powerclass.h"
 #include "rules/powerups.h"
 #include "rules/rulesclass.h"
 #include "runtime/classfactories.h"
@@ -88,6 +89,7 @@
 #include "w15a_videostage.h"
 #include "w15u_memstorage.h"
 #include "w17u_closedseams.h"
+#include "w18a_clearprobe.h"
 
 #include <cstdio>
 #include <cstring>
@@ -789,6 +791,19 @@ public:
 	void ShowCursor() override { ++RefCount; }
 };
 
+// The sidebar's and power's layers marked; the map's Init_Clear (through
+// SidebarClass::Init_Clear, PowerClass::Init_Clear) clears both marks.
+void MarkLayers()
+{
+	PowerClass::Instance.PowerOutput = 7; // +0x153C
+	ScrollClass::Instance.ActiveTabIndex = 3; // +0x539C
+}
+
+bool LayersCleared()
+{
+	return PowerClass::Instance.PowerOutput == -1 && ScrollClass::Instance.ActiveTabIndex == 0;
+}
+
 void InstallSeams(W15aVideo::Stage & stage)
 {
 	stage.On(0x5BE6D0, [](DisplayClass *, IStream * stream) -> long {
@@ -800,25 +815,23 @@ void InstallSeams(W15aVideo::Stage & stage)
 		long const result = stream->Read(bytes, 4, nullptr);
 		seen.Map = self == &DisplayClass::Instance && std::memcmp(bytes, "MAP!", 4) == 0;
 		seen.CursorReset = !self->MouseCursorIsMini && self->MouseCursorLastIndex == 0;
+		seen.MapCleared = LayersCleared();
+		MarkLayers();
 		return result;
 	});
 	// Clear_Scenario (0x6851F0) is real since wave 17a. The deletion of
 	// every object (0x534450), the planning tokens' clear (0x6370B0), the
 	// map's Init_Clear (0x5BDF50, seen through the sidebar's Init_Clear it
-	// calls first, 0x6A5030, and the cursor it resets), the campaigns
+	// calls first, 0x6A5030, real since wave 18g, by the layers below it
+	// cleared: the power layer's output -1, the tab showing 0, MarkLayers
+	// having set 7 and 3; and the cursor it resets), the campaigns
 	// (0x52CB90, seen through their search, W17uClosed::CampaignSearch) and
 	// the side's mixfiles (0x534FA0, seen through the side the owner-draw
 	// colour is set for, W17uClosed::SideFiles) are real since wave 17b.
-	// The deletion is counted as the clear at its first pending callee,
-	// the SHP references' clear (0x69E210), before it deletes anything.
-	stage.On(0x69E210, [] {
-		++seen.Clears;
-		seen.InitAtClear = Unsorted::ScenarioInit;
-		seen.ClearedBeforeScenario = ScenarioClass::Instance->PlayerSideIndex == 0;
-		// The player's house as its own load would announce it.
-		Announce(Player);
-	});
-	stage.On(0x6A5030, [](MapClass * self) { seen.MapCleared = self == &MapClass::Instance; });
+	// The deletion is counted as the clear by the probe it deletes first
+	// (W18aClear, armed before each load; the SHP references' clear,
+	// 0x69E210, where it was seen before, is real since wave 18a).
+	MarkLayers();
 	// Theater::Init (0x5349C0) is real since wave 17a: it sets the
 	// scenario's theater and reports 8 % (SessionClass::SetProgress, which
 	// raises the progress screen's own progress when below, real since
@@ -827,6 +840,17 @@ void InstallSeams(W15aVideo::Stage & stage)
 	// loaded already (Theater::LastTheater), so no archive or palette is
 	// loaded here.
 	stage.On(0x48D080, [] { seen.Theater = ScenarioClass::Instance->Theater; });
+}
+
+// The object clear seen begin (Game::Clear_All_Objects, before it deletes
+// anything but the probe).
+void OnClear()
+{
+	++seen.Clears;
+	seen.InitAtClear = Unsorted::ScenarioInit;
+	seen.ClearedBeforeScenario = ScenarioClass::Instance->PlayerSideIndex == 0;
+	// The player's house as its own load would announce it.
+	Announce(Player);
 }
 
 // The subzone tables Game::Load_All rebuilds (MapClass::RebuildAllSubzones)
@@ -869,6 +893,7 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	ZoneTables zones;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
+	W18aClear::Watch clears(&OnClear);
 	W17uClosed::SideFiles sides("w16u_loadgame.d");
 	W17uClosed::CampaignSearch campaigns;
 	GameOptionsClass::Instance.ScreenWidth = 800; // the window's size: no mode change
@@ -929,7 +954,7 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	TechnoClass::TeamSelectNumber = 5;
 	seen = Seen{};
 	W17uClosed::CampaignSearches() = 0;
-	W17uClosed::ColorSide() = -1;
+	W17uClosed::MarkColors();
 	DisplayClass::Instance.MouseCursorIsMini = true; // the map's Init_Clear resets the cursor
 	DisplayClass::Instance.MouseCursorLastIndex = 7;
 	OpenModes.clear();
@@ -941,6 +966,7 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	W17uClosed::DoomedType::Deaths() = 0;
 	new W17uClosed::DoomedType; // after the save: the clear's to delete
 	int const initBefore = Unsorted::ScenarioInit;
+	clears.Arm();
 	bool const loaded = dialog.LoadMission("SAVE0101.SAV");
 	Check("load mission: true", loaded);
 	Check("load mission: the file opened twice by its wide name, 0x12 then 0x20", OpenName == u"SAVE0101.SAV"
@@ -997,6 +1023,7 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	SessionClass::Instance.GameMode = 0;
 	ScenarioClass::WasGameSaved = false;
 	OpenModes.clear();
+	clears.Arm();
 	Check("load mission, skirmish: true", dialog.LoadMission("SAVE0102.SAV"));
 	Check("load mission, skirmish: the mode and the options, ScenarioIndex -1", SessionClass::Instance.GameMode == 5
 		&& SessionClass::Instance.Config.Money == 7777 && SessionClass::Instance.Config.ScenarioIndex == -1);
@@ -1006,8 +1033,9 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	FailSecondOpen = true;
 	seen = Seen{};
 	OpenModes.clear();
+	clears.Arm();
 	Check("load mission: the second open failing, false", !dialog.LoadMission("SAVE0102.SAV"));
-	Check("load mission: nothing read", seen.Clears == 0 && OpenModes.size() == 2 && skirmish->References == 0);
+	Check("load mission: nothing read", clears.Armed() && seen.Clears == 0 && OpenModes.size() == 2 && skirmish->References == 0);
 	FailSecondOpen = false;
 
 	delete skirmish;
@@ -1047,12 +1075,14 @@ void TestObjectReaderFailing()
 	SessionClass::PausedLevels = &levels;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
+	W18aClear::Watch clears(&OnClear);
 	W17uClosed::SideFiles sides("w16u_loadgame.d");
 	W17uClosed::CampaignSearch campaigns;
 	new TacticalClass;
 	Tape empty;
 	empty.ReadsAllowed = 0;
 	seen = Seen{};
+	clears.Arm();
 	Check("object reader: nothing to read, false", !Game::Load_All(&empty));
 	// The clear's defaults (Set_Defaults: side 0, theater -1) stay, the
 	// scenario's read failing over them.
@@ -1062,8 +1092,9 @@ void TestObjectReaderFailing()
 	// The side's mixfiles failing (no SIDEC01.MIX for side 0): false
 	// before anything else.
 	W17uClosed::RemoveFile("SIDEC01.MIX");
-	W17uClosed::ColorSide() = -1;
+	W17uClosed::MarkColors();
 	seen = Seen{};
+	clears.Arm();
 	int const allocations = stage.Allocations;
 	Check("object reader: the side's mixfiles failing, false", !Game::Load_All(&empty));
 	Check("object reader: no surfaces then", stage.Allocations == allocations && seen.Theater == -1

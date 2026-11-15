@@ -2,14 +2,17 @@
 // instantiations of locomotion/classfactory.h's TClassFactory, each
 // member marked with its address (the six of a class lie together: the
 // constructor 0x10 bytes before QueryInterface). A class whose
-// constructor the factory calls is not converted yet (TerrainClass,
-// SuperClass, TemporalClass, SlaveManagerClass, ParasiteClass,
-// VoxelAnimClass, ParticleClass, ParticleSystemClass) has only the four
-// members that do not need it: its constructor would emit the vtable and
-// with it CreateInstance.
+// constructor the factory calls is not converted yet (SuperClass,
+// TemporalClass, SlaveManagerClass, ParasiteClass, VoxelAnimClass) has
+// only the four members that do not need it: its constructor would emit
+// the vtable and with it CreateInstance. TerrainClass, ParticleClass,
+// ParticleSystemClass, AnimClass and DiskLaserClass have all six since
+// wave 18a.
 
 #include "runtime/classfactories.h"
 
+#include "anim/animclass.h"
+#include "disklaser/disklaserclass.h"
 #include "house/houseclass.h"
 #include "parasite/parasiteclass.h"
 #include "particle/particleclass.h"
@@ -45,6 +48,44 @@
 #include "voxelanim/voxelanimclass.h"
 #include "voxelanim/voxelanimtypeclass.h"
 #include "wave/waveclass.h"
+
+// The class factory's constructor of each: the C++ default constructor's
+// object (ObjectClass's part, 0x5F3900), then the members, the lists.
+AnimClass * TClassFactory_Make<AnimClass>::Make()
+{
+	AnimClass * const made = GameNew<AnimClass>(); // 0x7C8E17 with 0x1C8
+	if (made != nullptr) {
+		made->ConstructNoInit(); // 0x422720
+	}
+	return made;
+}
+
+ParticleClass * TClassFactory_Make<ParticleClass>::Make()
+{
+	ParticleClass * const made = GameNew<ParticleClass>(); // 0x7C8E17 with 0x138
+	if (made != nullptr) {
+		made->ConstructNoInit(); // 0x62BB20
+	}
+	return made;
+}
+
+ParticleSystemClass * TClassFactory_Make<ParticleSystemClass>::Make()
+{
+	ParticleSystemClass * const made = GameNew<ParticleSystemClass>(); // 0x7C8E17 with 0x100
+	if (made != nullptr) {
+		made->ConstructNoInit(); // 0x62DF20
+	}
+	return made;
+}
+
+TerrainClass * TClassFactory_Make<TerrainClass>::Make()
+{
+	TerrainClass * const made = GameNew<TerrainClass>(); // 0x7C8E17 with 0xE0
+	if (made != nullptr) {
+		made->ConstructNoInit(); // 0x71BDF0
+	}
+	return made;
+}
 
 SuperWeaponTypeClass * TClassFactory_Make<SuperWeaponTypeClass>::Make()
 {
@@ -164,14 +205,13 @@ template class TClassFactory<CStreamClass>;
 // gamemd 0x6BF110 TClassFactory<WaveClass>::LockServer(BOOL)
 template class TClassFactory<WaveClass>;
 
+// gamemd 0x6BF2C0 TClassFactory<TerrainClass>::TClassFactory()
 // gamemd 0x6BF2D0 TClassFactory<TerrainClass>::QueryInterface(REFIID, void **)
-template long TClassFactory<TerrainClass>::QueryInterface(ClassID const &, void **);
 // gamemd 0x6BF340 TClassFactory<TerrainClass>::AddRef()
-template unsigned long TClassFactory<TerrainClass>::AddRef();
 // gamemd 0x6BF360 TClassFactory<TerrainClass>::Release()
-template unsigned long TClassFactory<TerrainClass>::Release();
+// gamemd 0x6BF390 TClassFactory<TerrainClass>::CreateInstance(IUnknown *, REFIID, void **)
 // gamemd 0x6BF410 TClassFactory<TerrainClass>::LockServer(BOOL)
-template long TClassFactory<TerrainClass>::LockServer(int);
+template class TClassFactory<TerrainClass>;
 
 // gamemd 0x6BF440 TClassFactory<SuperWeaponTypeClass>::TClassFactory()
 // gamemd 0x6BF450 TClassFactory<SuperWeaponTypeClass>::QueryInterface(REFIID, void **)
@@ -223,6 +263,16 @@ template unsigned long TClassFactory<SlaveManagerClass>::AddRef();
 template unsigned long TClassFactory<SlaveManagerClass>::Release();
 // gamemd 0x6C0C10 TClassFactory<SlaveManagerClass>::LockServer(BOOL)
 template long TClassFactory<SlaveManagerClass>::LockServer(int);
+
+// gamemd 0x6C0DC0 TClassFactory<DiskLaserClass>::TClassFactory()
+// gamemd 0x6C0DD0 TClassFactory<DiskLaserClass>::QueryInterface(REFIID, void **)
+// gamemd 0x6C0E40 TClassFactory<DiskLaserClass>::AddRef()
+// gamemd 0x6C0E60 TClassFactory<DiskLaserClass>::Release()
+// gamemd 0x6C0E90 TClassFactory<DiskLaserClass>::CreateInstance(IUnknown *, REFIID, void **)
+// gamemd 0x6C0F10 TClassFactory<DiskLaserClass>::LockServer(BOOL)
+// (0x40 bytes, DiskLaserClass::DiskLaserClass() 0x4A7A30; the size's
+// one-byte encoding makes this CreateInstance three bytes shorter.)
+template class TClassFactory<DiskLaserClass>;
 
 // gamemd 0x6C0F50 TClassFactory<ParasiteClass>::QueryInterface(REFIID, void **)
 template long TClassFactory<ParasiteClass>::QueryInterface(ClassID const &, void **);
@@ -345,6 +395,14 @@ template class TClassFactory<UnitTypeClass>;
 // gamemd 0x6C3490 TClassFactory<UnitClass>::LockServer(BOOL)
 template class TClassFactory<UnitClass>;
 
+// gamemd 0x6C3940 TClassFactory<AnimClass>::TClassFactory()
+// gamemd 0x6C3950 TClassFactory<AnimClass>::QueryInterface(REFIID, void **)
+// gamemd 0x6C39C0 TClassFactory<AnimClass>::AddRef()
+// gamemd 0x6C39E0 TClassFactory<AnimClass>::Release()
+// gamemd 0x6C3A10 TClassFactory<AnimClass>::CreateInstance(IUnknown *, REFIID, void **)
+// gamemd 0x6C3A90 TClassFactory<AnimClass>::LockServer(BOOL)
+template class TClassFactory<AnimClass>;
+
 // gamemd 0x6C31C0 TClassFactory<SmudgeTypeClass>::TClassFactory()
 // gamemd 0x6C31D0 TClassFactory<SmudgeTypeClass>::QueryInterface(REFIID, void **)
 // gamemd 0x6C3240 TClassFactory<SmudgeTypeClass>::AddRef()
@@ -386,14 +444,13 @@ template class TClassFactory<WarheadTypeClass>;
 // gamemd 0x6C5590 TClassFactory<WeaponTypeClass>::LockServer(BOOL)
 template class TClassFactory<WeaponTypeClass>;
 
+// gamemd 0x6C55C0 TClassFactory<ParticleClass>::TClassFactory()
 // gamemd 0x6C55D0 TClassFactory<ParticleClass>::QueryInterface(REFIID, void **)
-template long TClassFactory<ParticleClass>::QueryInterface(ClassID const &, void **);
 // gamemd 0x6C5640 TClassFactory<ParticleClass>::AddRef()
-template unsigned long TClassFactory<ParticleClass>::AddRef();
 // gamemd 0x6C5660 TClassFactory<ParticleClass>::Release()
-template unsigned long TClassFactory<ParticleClass>::Release();
+// gamemd 0x6C5690 TClassFactory<ParticleClass>::CreateInstance(IUnknown *, REFIID, void **)
 // gamemd 0x6C5710 TClassFactory<ParticleClass>::LockServer(BOOL)
-template long TClassFactory<ParticleClass>::LockServer(int);
+template class TClassFactory<ParticleClass>;
 
 // gamemd 0x6C5740 TClassFactory<ParticleTypeClass>::TClassFactory()
 // gamemd 0x6C5750 TClassFactory<ParticleTypeClass>::QueryInterface(REFIID, void **)
@@ -403,14 +460,13 @@ template long TClassFactory<ParticleClass>::LockServer(int);
 // gamemd 0x6C5890 TClassFactory<ParticleTypeClass>::LockServer(BOOL)
 template class TClassFactory<ParticleTypeClass>;
 
+// gamemd 0x6C58C0 TClassFactory<ParticleSystemClass>::TClassFactory()
 // gamemd 0x6C58D0 TClassFactory<ParticleSystemClass>::QueryInterface(REFIID, void **)
-template long TClassFactory<ParticleSystemClass>::QueryInterface(ClassID const &, void **);
 // gamemd 0x6C5940 TClassFactory<ParticleSystemClass>::AddRef()
-template unsigned long TClassFactory<ParticleSystemClass>::AddRef();
 // gamemd 0x6C5960 TClassFactory<ParticleSystemClass>::Release()
-template unsigned long TClassFactory<ParticleSystemClass>::Release();
+// gamemd 0x6C5990 TClassFactory<ParticleSystemClass>::CreateInstance(IUnknown *, REFIID, void **)
 // gamemd 0x6C5A10 TClassFactory<ParticleSystemClass>::LockServer(BOOL)
-template long TClassFactory<ParticleSystemClass>::LockServer(int);
+template class TClassFactory<ParticleSystemClass>;
 
 // gamemd 0x6C5A40 TClassFactory<ParticleSystemTypeClass>::TClassFactory()
 // gamemd 0x6C5A50 TClassFactory<ParticleSystemTypeClass>::QueryInterface(REFIID, void **)

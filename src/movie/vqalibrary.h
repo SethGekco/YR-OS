@@ -189,6 +189,7 @@ struct VQAHandle
 	int Unknown28 = 0;            // +0x28  (?) the second clock's last reading
 	int Unknown2C = 0;            // +0x2C  (?) its longest step
 	int MemoryUsed = 0;           // +0x30  the bytes taken through the memory handler
+	int SoundStream = 0;          // +0x34  (?) the index of its entry in the sound streams' table (VQASound::Open writes it; one entry here, so 0)
 	int Unknown38 = 0;            // +0x38  (?) the silent sound slots played
 	unsigned short AudioRate = 0;   // +0x3C  the sound played: the samples a second
 	unsigned char AudioChannels = 0; // +0x3E

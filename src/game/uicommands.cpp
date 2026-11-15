@@ -3,6 +3,7 @@
 #include "game/uicommands.h"
 
 #include "audio/vocclass.h"
+#include "beacon/beaconmanagerclass.h"
 #include "cell/cellclass.h"
 #include "display/displayclass.h"
 #include "event/eventclass.h"
@@ -472,11 +473,40 @@ void Game::AllyWithSelectedOwner()
 	Queue_Ally(first->GetOwningHouseIndex()); // slot 14
 }
 
+// gamemd 0x731A10 Game::DeletePlanningNodeOrBeacon() (?)
+void Game::DeletePlanningNodeOrBeacon()
+{
+	PlanningNodeClass * const node = Planning::GetUnknownNode_AC4BF0(); // 0x63AC60
+	if (node != nullptr) {
+		node->QueueDelete(); // 0x637D00, a tail jump
+		return;
+	}
+	BeaconManagerClass::Instance.DeleteBeacon(-1, -1); // 0x89C3B0; 0x4311C0
+}
+
 // gamemd 0x731A30 Game::CancelBeaconMode() (?)
 void Game::CancelBeaconMode()
 {
 	if (SessionClass::Instance.MultiplayerObserver == 0) { // 0xA8B538
 		DisplayClass::Instance.SetPlaceBeaconMode(-1); // 0x4AC960 on 0x87F7E8
+	}
+}
+
+// gamemd 0x731A50 Game::EnterPlanningMode(bool) (?)
+void Game::EnterPlanningMode(bool button)
+{
+	if (SessionClass::Instance.MultiplayerObserver == 0) { // 0xA8B538
+		Planning::Start_Mode();             // 0x6379C0
+		Planning::ShowIntro(button, true);  // 0x63A120, a __fastcall (CL, DL)
+	}
+}
+
+// gamemd 0x731A70 Game::LeavePlanningMode(bool) (?)
+void Game::LeavePlanningMode(bool button)
+{
+	Planning::End_Mode(); // 0x637A10
+	if (SessionClass::Instance.MultiplayerObserver == 0) { // 0xA8B538
+		Planning::ShowIntro(button, false); // 0x63A120
 	}
 }
 

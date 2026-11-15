@@ -97,3 +97,59 @@ bool ScenarioClass::ReadStartPoints(INIClass & ini)
 	}
 	return true;
 }
+
+#include "house/houseclass.h"
+#include "tactical/tacticalclass.h"
+#include "techno/technoclass.h"
+
+namespace {
+
+// The executable's 32-bit addition, wrapping.
+int AddWrapped(int left, int right)
+{
+	return static_cast<int>(static_cast<unsigned>(left) + static_cast<unsigned>(right));
+}
+
+} // namespace
+
+// gamemd 0x4AC4F0 ScenarioClass::Center_Views() (?)
+void ScenarioClass::Center_Views()
+{
+	int sumX = 0;
+	int sumY = 0;
+	int sumZ = 0; // summed, then dropped
+	int count = 0;
+	DynamicVectorClass<TechnoClass *> const & technos = TechnoClass::Array; // 0xA8EC78
+	for (int i = 0; i < technos.Count; ++i) { // 0xA8EC88
+		TechnoClass const * const techno = technos.Items[i]; // 0xA8EC7C
+		if (!techno->InLimbo && techno->IsOwnedByCurrentPlayer) { // +0x81; +0x41A
+			sumX = AddWrapped(sumX, techno->Location.X); // +0x9C
+			sumY = AddWrapped(sumY, techno->Location.Y); // +0xA0
+			sumZ = AddWrapped(sumZ, techno->Location.Z); // +0xA4
+			++count;
+		}
+	}
+	(void)sumZ;
+	CoordStruct center{0, 0, 0}; // Z: 0, or 0 / count
+	if (count != 0) {
+		center.X = sumX / count; // idiv: toward zero
+		center.Y = sumY / count;
+	} else {
+		// Unchecked: no CurrentPlayer faults the executable here.
+		CoordStruct coords;
+		center.X = HouseClass::CurrentPlayer->GetBaseCenterCoords(&coords)->X; // 0xA83D4C; 0x50DF30
+		center.Y = HouseClass::CurrentPlayer->GetBaseCenterCoords(&coords)->Y;
+	}
+	// Leptons to cells: (v + (v < 0 ? 255 : 0)) >> 8, division toward zero,
+	// kept to 16 bits.
+	CellStruct const cell{static_cast<short>(center.X / 256), static_cast<short>(center.Y / 256)};
+	ScenarioClass * const scenario = Instance; // 0xA8B230, read again for each store
+	scenario->View4 = cell;            // +0x349A
+	scenario->View3 = scenario->View4; // +0x3496
+	scenario->View2 = scenario->View3; // +0x3492
+	scenario->View1 = scenario->View2; // +0x348E
+	scenario->AltHomeCell = scenario->HomeCell; // +0x210 <- +0x20C
+	if (TacticalClass::Instance != nullptr) { // 0x887324
+		TacticalClass::Instance->SetTacticalPosition(&center); // 0x6D6070
+	}
+}

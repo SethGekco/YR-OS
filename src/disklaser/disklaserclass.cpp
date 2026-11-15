@@ -178,3 +178,146 @@ template int DynamicVectorClass<DiskLaserClass *>::FindItemIndex(DiskLaserClass 
 template int VectorClass<DiskLaserClass *>::GetItemIndex(DiskLaserClass * const *) const;
 // gamemd 0x4A7D70 VectorClass<DiskLaserClass *>::GetItem(int) const
 template DiskLaserClass * VectorClass<DiskLaserClass *>::GetItem(int) const;
+
+#include "audio/vocclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "game/initialvalues.h"
+#include "house/houseclass.h"
+#include "laserdraw/laserdrawclass.h"
+#include "map/mapclass.h"
+#include "rules/rulesclass.h"
+#include "types/weapontypeclass.h"
+
+namespace {
+
+// DiskLaserClass::DrawCoords (0x8A0180): sixteen (X, Y) pairs, the points
+// of a circle of 240 leptons. The generated initializers keep each word
+// as a global of its own; read here by index.
+CoordStruct DrawCoord(int index)
+{
+	using namespace InitialValues;
+	static int const * const words[32] = {
+		&DiskLaserClass_DrawCoords, &g_8a0184, &g_8a0188, &g_8a018c, &g_8a0190, &g_8a0194, &g_8a0198, &g_8a019c,
+		&g_8a01a0, &g_8a01a4, &g_8a01a8, &g_8a01ac, &g_8a01b0, &g_8a01b4, &g_8a01b8, &g_8a01bc,
+		&g_8a01c0, &g_8a01c4, &g_8a01c8, &g_8a01cc, &g_8a01d0, &g_8a01d4, &g_8a01d8, &g_8a01dc,
+		&g_8a01e0, &g_8a01e4, &g_8a01e8, &g_8a01ec, &g_8a01f0, &g_8a01f4, &g_8a01f8, &g_8a01fc,
+	};
+	return CoordStruct{*words[index * 2], *words[index * 2 + 1], 0};
+}
+
+} // namespace
+
+// gamemd 0x4A7340 DiskLaserClass::Update()
+void DiskLaserClass::Update()
+{
+	if (Progress < 0) { // +0x30
+		Progress = -1;
+		DestroyedObjects.AddItem(this); // 0x4A7FE0 on 0xB0F698
+		return;
+	}
+	if (Progress > 0) {
+		--Progress;
+		return;
+	}
+
+	CoordStruct buffer;
+	CoordStruct const from = *Owner->GetCoords(&buffer); // +0x24; slot 18
+	int fromZ = from.Z;
+	if (Owner->IsInAir()) { // slot 21
+		fromZ = Target->GetCoords(&buffer)->Z; // +0x28
+	}
+	CoordStruct const to = *Target->GetCoords(&buffer);
+	Vector3D<int> const delta(from.X - to.X, from.Y - to.Y, fromZ - to.Z); // 0x41C230
+	int distance = Math::Length(delta); // 0x41C380
+	// The target is tested for null after its kind was asked.
+	if (Target->WhatAmI() == AbstractType::Building && Target != nullptr) { // slot 11
+		BuildingTypeClass const * const type = static_cast<BuildingClass *>(Target)->Type; // +0x520
+		int const height = type->GetFoundationHeight(false); // 0x45ECA0
+		int const width = type->GetFoundationWidth();        // 0x45EC90
+		distance += -(height + width) << 6;
+		if (distance < 0) {
+			distance = 0;
+		}
+	}
+	if (distance > Weapon->Range || Owner->IsCrashing) { // +0x2C, +0xB4; +0x425
+		Progress = -1;
+		DestroyedObjects.AddItem(this); // 0x4A7FE0
+		return;
+	}
+
+	CoordStruct flh;
+	Owner->GetFLH(&flh, 0, CoordStruct{0, 0, 0}); // slot 44
+	int const step = unknown_38; // +0x38
+	// Each remainder in the executable's signed form (and; dec; or; inc).
+	int const ahead = (Facing + step) % 16;           // +0x34
+	int const behind = (Facing - step + 16) % 16;
+	int const aheadNext = (Facing + step + 1) % 16;
+	int const behindNext = (Facing - step + 15) % 16;
+
+	// The colours: the weapon's two, or the owner house's LaserColor
+	// inside and each byte of it halved outside.
+	ColorStruct halved{0, 0, 0};
+	ColorStruct const * inner;
+	ColorStruct const * outer;
+	if (Weapon->IsHouseColor) { // +0x14D
+		ColorStruct const & laser = Owner->Owner->LaserColor; // +0x21C; +0x56FC
+		inner = &laser;
+		halved.R = static_cast<unsigned char>(laser.R >> 1);
+		halved.G = static_cast<unsigned char>(laser.G >> 1);
+		halved.B = static_cast<unsigned char>(laser.B >> 1);
+		outer = &halved;
+	} else {
+		inner = &Weapon->LaserInnerColor; // +0x120
+		outer = &Weapon->LaserOuterColor; // +0x123
+	}
+	ColorStruct const & spread = Weapon->LaserOuterSpread; // +0x126
+
+	if (ahead == behind && step != 0) {
+		// The arcs have met: the strike.
+		CoordStruct const point = DrawCoord(ahead);
+		CoordStruct const source{flh.X + point.X, flh.Y + point.Y, flh.Z};
+		CoordStruct aim;
+		if (Target != nullptr && (Target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) != 0) { // +0x14
+			static_cast<ObjectClass *>(Target)->GetTargetCoords(&aim); // slot 41
+		} else {
+			Target->GetCenterCoords(&aim); // slot 22
+		}
+		// Not kept: the beam joins LaserDrawClass::Array, which deletes it.
+		new LaserDrawClass(source, aim, 0, 1, *inner, *outer, spread, Weapon->LaserDuration, false, true, 1.0f,
+			0.0f); // 0x5C bytes; 0x54FE60; +0x14E sign-extended
+		MapClass::DamageArea(aim, Damage, Owner, Weapon->Warhead, true, nullptr); // +0x3C; +0xAC; 0x489280
+		int const reports = Weapon->Report.Count; // +0xCC
+		if (reports > 0) {
+			unsigned const pick = static_cast<unsigned>(static_cast<unsigned short>(Owner->unknown_short_3C8))
+				% static_cast<unsigned>(reports); // +0x3C8
+			VocClass::PlayAt(Weapon->Report.Items[pick], source, nullptr); // +0xC0; 0x7509E0
+		}
+		Progress = -1;
+		return;
+	}
+
+	int const duration = 8 - step;
+	CoordStruct const first = DrawCoord(ahead);
+	CoordStruct const firstNext = DrawCoord(aheadNext);
+	CoordStruct const one{flh.X + first.X, flh.Y + first.Y, flh.Z};
+	CoordStruct const oneTo{flh.X + firstNext.X, flh.Y + firstNext.Y, flh.Z};
+	if (step == 0 && RulesClass::Instance->DiskLaserChargeUp != -1) { // 0x8871E0, +0x28C
+		VocClass::PlayAt(RulesClass::Instance->DiskLaserChargeUp, one, nullptr); // 0x7509E0
+	}
+	new LaserDrawClass(one, oneTo, 0, 1, *inner, *outer, spread, duration, false, true, 1.0f, 0.5f); // 0x54FE60
+	CoordStruct const second = DrawCoord(behind);
+	CoordStruct const secondNext = DrawCoord(behindNext);
+	CoordStruct const two{flh.X + second.X, flh.Y + second.Y, flh.Z};
+	CoordStruct const twoTo{flh.X + secondNext.X, flh.Y + secondNext.Y, flh.Z};
+	new LaserDrawClass(two, twoTo, 0, 1, *inner, *outer, spread, duration, false, true, 1.0f, 0.5f);
+	Progress = 1;
+	++unknown_38;
+}
+
+// gamemd 0x4A79D0 DiskLaserClass::Finish() (?)
+void DiskLaserClass::Finish()
+{
+	Progress = -1; // +0x30
+	DestroyedObjects.AddItem(this); // inlined; a failure to grow is ignored
+}

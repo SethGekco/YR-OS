@@ -143,3 +143,12 @@ void ColorToHSV(ColorStruct const & color, HSVColor * result)
 	result->Saturation = static_cast<unsigned char>(saturation);
 	result->Value = static_cast<unsigned char>(largest);
 }
+
+// gamemd 0x517590 HSVColor::operator!=(HSVColor const &) const (?)
+bool operator!=(HSVColor const & left, HSVColor const & right)
+{
+	// Each byte compared in turn (+0x00, +0x01, +0x02); the result is
+	// computed as !(equal), with equal 1 or 0 (sete).
+	bool const equal = left.Hue == right.Hue && left.Saturation == right.Saturation && left.Value == right.Value;
+	return !equal;
+}

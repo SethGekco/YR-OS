@@ -296,8 +296,9 @@ namespace {
 
 // The freeing half shared by the four functions below (inlined in each):
 // the queue's node slots 0 to Count nulled (its slot block not checked for
-// null) and its count zeroed, its slot block and the queue freed; then the
-// node block (+0x0C) and the cell bytes (+0x08); the count (+0x00) last.
+// null) and its count zeroed, the queue deleted (its deleting destructor
+// 0x5AC340 with 1: the slot block, then the queue); then the node block
+// (+0x0C) and the cell bytes (+0x08); the count (+0x00) last.
 void FreeLogic(TiberiumLogic & logic)
 {
 	if (PriorityQueueClass * const queue = logic.Queue; queue != nullptr) {
@@ -305,8 +306,7 @@ void FreeLogic(TiberiumLogic & logic)
 			queue->Nodes[i] = nullptr;
 		}
 		queue->Count = 0;
-		::operator delete(queue->Nodes);
-		delete queue;
+		delete queue; // 0x5AC340
 		logic.Queue = nullptr;
 	}
 	if (logic.Nodes != nullptr) {
@@ -622,4 +622,246 @@ bool TiberiumClass::LoadFromINI(INIClass * ini)
 // gamemd 0x7236D0 TiberiumClass::Init_After_Load() (?)
 void TiberiumClass::Init_After_Load()
 {
+}
+
+// gamemd 0x722A20 TiberiumClass::FreeSpreadLogic() (?)
+void TiberiumClass::FreeSpreadLogic()
+{
+	FreeLogic(SpreadLogic); // +0xF0
+}
+
+// gamemd 0x723510 TiberiumClass::FreeGrowthLogic() (?)
+void TiberiumClass::FreeGrowthLogic()
+{
+	FreeLogic(GrowthLogic); // +0x10C
+}
+
+namespace {
+
+// The cell a queue node holds (its first word).
+CellStruct NodeCell(PriorityQueueNode const * node)
+{
+	unsigned const word = static_cast<unsigned>(node->Unknown00);
+	return CellStruct{static_cast<short>(word & 0xFFFFu), static_cast<short>(word >> 16)};
+}
+
+// The first node of a step: the top taken off by hand (the last node in
+// its place, the last slot cleared, the count one less), then the queue's
+// own SiftDown (0x5AD870) from the top. The nodes after it are taken by
+// the pop the steps inline (PriorityQueueClass::Pop, which differs from
+// SiftDown for a NaN key). Null for an empty queue.
+PriorityQueueNode * PopFirst(PriorityQueueClass * queue)
+{
+	if (queue->Count == 0) {
+		return nullptr;
+	}
+	PriorityQueueNode * const top = queue->Nodes[1];
+	queue->Nodes[1] = queue->Nodes[queue->Count];
+	queue->Nodes[queue->Count] = nullptr;
+	--queue->Count;
+	queue->SiftDown(1);
+	return top;
+}
+
+// The number of cells a step handles: 1 + |draw| % m, m = the queue's
+// count times the percentage (fild; fmul; _ftol, chopped) held to
+// 5..`most`. cdq / xor / sub: the absolute value (the most negative draw
+// stays negative, and its remainder with it).
+int StepCount(int queued, double percentage, int most)
+{
+	int limit = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(queued), percentage));
+	if (limit < 5) {
+		limit = 5;
+	} else if (limit > most) {
+		limit = most;
+	}
+	int draw = ScenarioClass::Instance->Random.Random(); // +0x218; 0x65C780
+	int const sign = draw >> 31;
+	draw = static_cast<int>((static_cast<unsigned>(draw) ^ static_cast<unsigned>(sign)) - static_cast<unsigned>(sign));
+	return draw % limit + 1;
+}
+
+} // namespace
+
+// gamemd 0x722440 TiberiumClass::SpreadStep() (?)
+void TiberiumClass::SpreadStep()
+{
+	PriorityQueueClass * queue = SpreadLogic.Queue; // +0xF4
+	if (queue == nullptr || queue->Count == 0) {
+		return;
+	}
+	// fcomp against 0x7E3810 (1e-05) with C0 | C3 tested: not above it,
+	// or not a number, returns.
+	if (!(SpreadPercentage > 1e-05)) { // +0xA0
+		return;
+	}
+	int const spreads = StepCount(queue->Count, SpreadPercentage, 25);
+	if (SpreadLogic.Queue->Count > SurfaceDataCount() - 20) {
+		RebuildSpreadQueue(); // 0x7228B0
+	}
+	int spread = 0;
+	PriorityQueueNode * node = PopFirst(SpreadLogic.Queue);
+	if (spreads <= 0) {
+		return;
+	}
+	while (node != nullptr) {
+		CellClass * const cell = MapClass::Instance.GetCellAt(NodeCell(node)); // 0x87F7E8; 0x5657A0
+		int open = 0;
+		for (int facing = 0; facing < 8; ++facing) {
+			// GetNeighbourCell's answer is used unchecked.
+			if (cell->GetNeighbourCell(static_cast<FacingType>(facing))->CanTiberiumGerminate(nullptr)) { // 0x481810; 0x4838E0
+				++open;
+			}
+		}
+		if (open == 0) {
+			SpreadLogic.CellIndexesWithTiberium[ToSurfaceIndex(cell->MapCoords)] = false; // +0xF8; 0x42B1C0
+		} else {
+			cell->SpreadTiberium(false); // 0x483780
+			++spread;
+			if (open > 1) {
+				// Queued again with key 0 (the insert inlined; a full queue
+				// takes no node, but the node slot is used and the byte set
+				// all the same).
+				PriorityQueueNode * const again = &SpreadLogic.Nodes[SpreadLogic.Count]; // +0xFC, +0xF0
+				again->Unknown00 = CellWord(cell->MapCoords); // +0x24
+				again->Key = 0.0f;
+				++SpreadLogic.Count;
+				QueueInsert(SpreadLogic.Queue, again);
+				SpreadLogic.CellIndexesWithTiberium[ToSurfaceIndex(cell->MapCoords)] = true;
+			}
+		}
+		if (spread >= spreads) {
+			return;
+		}
+		node = SpreadLogic.Queue->Pop(); // inlined
+	}
+}
+
+// gamemd 0x722F00 TiberiumClass::GrowthStep() (?)
+void TiberiumClass::GrowthStep()
+{
+	PriorityQueueClass * queue = GrowthLogic.Queue; // +0x110
+	if (queue == nullptr || queue->Count == 0) {
+		return;
+	}
+	if (!(GrowthPercentage > 1e-05)) { // +0xB0; 0x7E3810
+		return;
+	}
+	int const grows = StepCount(queue->Count, GrowthPercentage, 50);
+	if (GrowthLogic.Queue->Count > SurfaceDataCount() - grows * 2) {
+		RebuildGrowthQueue(); // 0x7233A0
+	}
+	int taken = 0;
+	PriorityQueueNode * node = PopFirst(GrowthLogic.Queue);
+	if (grows <= 0) {
+		return;
+	}
+	while (node != nullptr) {
+		CellStruct const at = NodeCell(node);
+		CellClass * const cell = MapClass::Instance.GetCellAt(at); // 0x5657A0
+		if (cell->GetContainedTiberiumIndex() == ArrayIndex) { // 0x485010; +0x98
+			cell->GrowTiberium(); // 0x483710
+			if (cell->OverlayData < 11) { // +0x11E
+				PriorityQueueNode * const again = &GrowthLogic.Nodes[GrowthLogic.Count]; // +0x118, +0x10C
+				again->Unknown00 = node->Unknown00;
+				// idiv 50 first, then cdq / xor / sub on the remainder:
+				// the absolute value of the remainder (unlike
+				// RegisterForGrowth's remainder of the absolute value);
+				// fild, fstp DWORD.
+				int const draw = ScenarioClass::Instance->Random.Random(); // +0x218
+				int remainder = draw % 50;
+				int const sign = remainder >> 31;
+				remainder = (remainder ^ sign) - sign;
+				again->Key = FPU::Chop_To_Float(static_cast<double>(remainder + Unsorted::CurrentFrame)); // 0xA8ED84
+				// The byte is set before the insert here.
+				GrowthLogic.CellIndexesWithTiberium[ToSurfaceIndex(at)] = true; // +0x114
+				++GrowthLogic.Count;
+				QueueInsert(GrowthLogic.Queue, again);
+				RegisterForSpread(&at); // 0x722AF0, handed the node's cell
+			} else {
+				GrowthLogic.CellIndexesWithTiberium[ToSurfaceIndex(at)] = false;
+			}
+		}
+		++taken;
+		if (taken >= grows) {
+			return;
+		}
+		node = GrowthLogic.Queue->Pop(); // inlined
+	}
+}
+
+// gamemd 0x7221B0 TiberiumClass::Spread_All() (?)
+void TiberiumClass::Spread_All()
+{
+	if (!ScenarioClass::Instance->TiberiumGrowthEnabled) { // 0xA8B230, +0x34A6
+		return;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xB0F4F8, read again each step
+		// The timer's GetTimeLeft inlined.
+		if (Array.Items[i]->SpreadLogic.Timer.GetTimeLeft() != 0) { // +0x100
+			continue;
+		}
+		Array.Items[i]->SpreadStep(); // 0x722440
+		// Restarted: the frame now and Spread frames. The Clock word gets
+		// an uninitialized stack word in the executable; it is left alone
+		// here.
+		TiberiumClass * const tiberium = Array.Items[i];
+		tiberium->SpreadLogic.Timer.StartTime = Unsorted::CurrentFrame; // 0xA8ED84
+		tiberium->SpreadLogic.Timer.TimeLeft = tiberium->Spread; // +0x108; +0x9C
+	}
+}
+
+// gamemd 0x722C40 TiberiumClass::Growth_All() (?)
+void TiberiumClass::Growth_All()
+{
+	if (!ScenarioClass::Instance->TiberiumGrowthEnabled) { // +0x34A6
+		return;
+	}
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i]->GrowthLogic.Timer.GetTimeLeft() != 0) { // +0x11C
+			continue;
+		}
+		Array.Items[i]->GrowthStep(); // 0x722F00
+		// The factor is chosen after the step: 0.3 (0x7E5138) with the
+		// TiberiumGrows flag, else 1.0 (0x7E1718); fild Growth; fmul;
+		// _ftol.
+		double const factor = (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::TiberiumGrows)) != 0
+			? 0.3 : 1.0;
+		TiberiumClass * const tiberium = Array.Items[i];
+		int const frames = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(tiberium->Growth), factor)); // +0xA8
+		tiberium->GrowthLogic.Timer.StartTime = Unsorted::CurrentFrame; // +0x11C
+		// The Clock word (+0x120) gets an uninitialized stack word; left
+		// alone here.
+		tiberium->GrowthLogic.Timer.TimeLeft = frames; // +0x124
+	}
+}
+
+#include <cstdlib>
+
+// gamemd 0x721D10 TiberiumClass::Read_All(CCINIClass *) (?)
+bool TiberiumClass::Read_All(INIClass * ini)
+{
+	char const * const section = "Tiberiums"; // 0x84492C
+	int const count = ini->GetKeyCount(section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char const * const key = ini->GetKeyName(section, i); // 0x526CC0
+		char name[0x18];
+		if (ini->ReadString(section, key, "", name, sizeof(name)) <= 0) { // 0x528A10; 0x889F64
+			continue;
+		}
+		int const index = std::atoi(key); // 0x7C9BFD
+		TiberiumClass * tiberium;
+		if (index < Array.Count) {
+			// Deliberate change: a negative index reads before the list's
+			// items in the executable; here the entry is passed over.
+			if (index < 0) {
+				continue;
+			}
+			tiberium = Array.Items[index]; // 0xB0F4EC
+		} else {
+			tiberium = new TiberiumClass(name); // 0x128 bytes; 0x7216C0
+		}
+		tiberium->LoadFromINI(ini); // slot 25
+	}
+	return true;
 }

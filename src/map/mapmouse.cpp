@@ -5,9 +5,9 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
-#include "pending/seams_middle.h"
 #include "runtime/systemtimer.h"
 #include "session/sessionclass.h"
+#include "sidebar/sidebarclass.h"
 #include "ui/wwmouseclass.h"
 
 #include <new>
@@ -18,7 +18,10 @@
 // gamemd 0x5BDF50 MouseClass::Init_Clear() (?)
 void MapClass::MouseInitClear()
 {
-	Seam::SidebarClass_Init_Clear(this); // 0x6A5030
+	// MERGE: on `this` in the executable; the sidebar layer is still its own
+	// instance here (ScrollClass::Instance, the same object as TabClass::
+	// Instance).
+	ScrollClass::Instance.SidebarClass::Init_Clear(); // 0x6A5030
 	DisplayClass * const display = static_cast<DisplayClass *>(this);
 	display->MouseCursorIsMini = false;    // +0x555C
 	display->MouseCursorLastIndex = 0;     // +0x5564
@@ -66,7 +69,7 @@ void ShowCursorFrame(Point2D const & hot, int frame)
 // gamemd 0x5BDF30 MouseClass::One_Time()
 void MapClass::MouseOneTime()
 {
-	Seam::SidebarClass_One_Time(this); // 0x6D0260, a jump to 0x6A5000
+	TabClass::Instance.One_Time(); // 0x6D0260, a jump to 0x6A5000 (MERGE: this object)
 	DisplayClass::MouseShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("MOUSE.SHA", MouseShapeOwned)); // 0x82604C; 0xABF294, 0xABF2DC
 }
 
@@ -99,7 +102,7 @@ void MapClass::MouseUpdate(int const & key, Point2D const & mouse)
 			ShowCursorFrame(CursorHotSpot(entry), display->MouseCursorCurrentFrame + first);
 		}
 	}
-	Seam::ScrollClass_Update(this, key, mouse); // 0x6922E0
+	ScrollClass::Instance.Update(key, mouse); // 0x6922E0 (MERGE: this object)
 }
 
 // gamemd 0x5BDAB0 MouseClass::UpdateCursorMinimapState(bool)

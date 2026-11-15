@@ -343,3 +343,105 @@ long RadSiteClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }
+
+#include "game/globals.h"
+#include "rules/rulesclass.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x65B3D0 RadSiteClass::Load(IStream *)
+long RadSiteClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor: AbstractClass's (0x4101C0, the vtables),
+	// then both timers started on this frame with nothing left (the Clock
+	// words keep the loaded ones).
+	RadLevelTimer.TimeLeft = 0;                          // +0x30
+	RadLevelTimer.StartTime = Unsorted::CurrentFrame;    // +0x28; 0xA8ED84
+	RadLightTimer.StartTime = Unsorted::CurrentFrame;    // +0x34
+	RadLightTimer.TimeLeft = 0;                          // +0x3C
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&LightSource)); // 0x6CF240 on 0xB0C110; +0x24
+	return result;
+}
+
+void RadSiteClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, IdOf(LightSource));
+	Put32(image, 0x28, static_cast<unsigned>(RadLevelTimer.StartTime));
+	Put32(image, 0x2C, static_cast<unsigned>(RadLevelTimer.Clock));
+	Put32(image, 0x30, static_cast<unsigned>(RadLevelTimer.TimeLeft));
+	Put32(image, 0x34, static_cast<unsigned>(RadLightTimer.StartTime));
+	Put32(image, 0x38, static_cast<unsigned>(RadLightTimer.Clock));
+	Put32(image, 0x3C, static_cast<unsigned>(RadLightTimer.TimeLeft));
+	Put32(image, 0x40, static_cast<unsigned>(static_cast<unsigned short>(BaseCell.X))
+		| static_cast<unsigned>(static_cast<unsigned short>(BaseCell.Y)) << 16);
+	Put32(image, 0x44, static_cast<unsigned>(Spread));
+	Put32(image, 0x48, static_cast<unsigned>(SpreadInLeptons));
+	Put32(image, 0x4C, static_cast<unsigned>(RadLevel));
+	Put32(image, 0x50, static_cast<unsigned>(LevelSteps));
+	Put32(image, 0x54, static_cast<unsigned>(Intensity));
+	Put32(image, 0x58, static_cast<unsigned>(Tint[0]));
+	Put32(image, 0x5C, static_cast<unsigned>(Tint[1]));
+	Put32(image, 0x60, static_cast<unsigned>(Tint[2]));
+	Put32(image, 0x64, static_cast<unsigned>(IntensitySteps));
+	Put32(image, 0x68, static_cast<unsigned>(IntensityDecrement));
+	Put32(image, 0x6C, static_cast<unsigned>(RadDuration));
+	Put32(image, 0x70, static_cast<unsigned>(RadTimeLeft));
+}
+
+void RadSiteClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	// The saved game's id; Load hands it to the swizzle manager.
+	LightSource = FromId<LightSourceClass>(Get32(image, 0x24));
+	RadLevelTimer.StartTime = static_cast<int>(Get32(image, 0x28));
+	RadLevelTimer.Clock = static_cast<int>(Get32(image, 0x2C));
+	RadLevelTimer.TimeLeft = static_cast<int>(Get32(image, 0x30));
+	RadLightTimer.StartTime = static_cast<int>(Get32(image, 0x34));
+	RadLightTimer.Clock = static_cast<int>(Get32(image, 0x38));
+	RadLightTimer.TimeLeft = static_cast<int>(Get32(image, 0x3C));
+	unsigned const cell = Get32(image, 0x40);
+	BaseCell = CellStruct{static_cast<short>(cell & 0xFFFFu), static_cast<short>(cell >> 16)};
+	Spread = static_cast<int>(Get32(image, 0x44));
+	SpreadInLeptons = static_cast<int>(Get32(image, 0x48));
+	RadLevel = static_cast<int>(Get32(image, 0x4C));
+	LevelSteps = static_cast<int>(Get32(image, 0x50));
+	Intensity = static_cast<int>(Get32(image, 0x54));
+	Tint[0] = static_cast<int>(Get32(image, 0x58));
+	Tint[1] = static_cast<int>(Get32(image, 0x5C));
+	Tint[2] = static_cast<int>(Get32(image, 0x60));
+	IntensitySteps = static_cast<int>(Get32(image, 0x64));
+	IntensityDecrement = static_cast<int>(Get32(image, 0x68));
+	RadDuration = static_cast<int>(Get32(image, 0x6C));
+	RadTimeLeft = static_cast<int>(Get32(image, 0x70));
+}
+
+// gamemd 0x65B800 RadSiteClass::Update()
+void RadSiteClass::Update()
+{
+	--RadTimeLeft; // +0x70
+	// Both timers' GetTimeLeft inlined. The Clock words of the restarted
+	// timers get an uninitialized stack word in the executable; they are
+	// left alone here.
+	if (RadLevelTimer.GetTimeLeft() == 0) { // +0x28
+		DecreaseRadiation(); // 0x65BD00
+		RadLevelTimer.StartTime = Unsorted::CurrentFrame;
+		RadLevelTimer.TimeLeft = RulesClass::Instance->RadLevelDelay; // 0x8871E0, +0x1810
+	}
+	if (RadLightTimer.GetTimeLeft() == 0) { // +0x34
+		DecreaseLight(); // 0x65BE90, inlined
+		RadLightTimer.StartTime = Unsorted::CurrentFrame;
+		RadLightTimer.TimeLeft = RulesClass::Instance->RadLightDelay; // +0x1814
+	}
+	if (RadTimeLeft <= 0) {
+		// The deleting destructor (slot 8) with 1; the executable tests
+		// `this` for null first.
+		delete this;
+	}
+}

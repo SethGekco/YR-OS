@@ -9,6 +9,8 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/movies.h"
 #include "side/sideclass.h"
+#include "sidebar/sidebarclass.h"
+#include "ui/shapebuttonclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdlib>
@@ -102,6 +104,31 @@ bool RulesClass::Read_Sides(CCINIClass * ini)
 		}
 	}
 	return count > 0;
+}
+
+// gamemd 0x674650 RulesClass::Read_AdvancedCommandBar(CCINIClass *, bool)
+bool RulesClass::Read_AdvancedCommandBar(CCINIClass * ini, bool multiplayer)
+{
+	char const * const section = multiplayer ? "MultiplayerAdvancedCommandBar" : "AdvancedCommandBar"; // 0x7F0CEC, 0x7F0CE8
+	if (ini->GetSection(section) == nullptr) { // 0x526810
+		return false;
+	}
+	for (int index = 0; index < ShapeButtonClass::SlotCount; ++index) {
+		ShapeButtonClass::SetSlot(index, -1); // 0x6CFD20; the word at 0x8427CC
+	}
+	char list[0x200];
+	if (ini->ReadString(section, "ButtonList", "", list, sizeof(list)) != 0) { // 0x7F0CF0, 0x7F0CF4 (0x889F64); 0x528A10
+		int slot = 0;
+		for (char const * name = std::strtok(list, ","); name != nullptr; name = std::strtok(nullptr, ",")) { // 0x7C9CC2; 0x817F70
+			int const index = ShapeButtonClass::FindIndex(name); // 0x6CFCC0
+			if (index != -1) { // 0x8427CC
+				ShapeButtonClass::SetSlot(index, slot);
+			}
+			++slot;
+		}
+		TabClass::SetCommandBarSlotCount(slot); // 0x6CFDB0
+	}
+	return true;
 }
 
 // gamemd 0x674550 RulesClass::Read_Movies(CCINIClass*)

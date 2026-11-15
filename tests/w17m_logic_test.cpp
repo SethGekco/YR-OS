@@ -10,11 +10,15 @@
 // reshrouded every 120th frame; the ambient light moved a step (the
 // rules' AmbientChangeStep x 100) toward its target under its timer
 // (AmbientChangeRate x 900 frames, the nuke's or the dominator's own rate
-// while those run), the cells relit; the tiberium (0x722C40, 0x7221B0,
-// handlers), the teams (from a copy of their list), the logic layer's
+// while those run), the cells relit; the tiberium (TiberiumClass::
+// Growth_All 0x722C40 and Spread_All 0x7221B0, real since wave 18a: an ore
+// type with no queues whose timers ran out has both restarted, Growth and
+// Spread frames from this frame), the teams (from a copy of their list), the logic layer's
 // objects, the tactical view and the houses updated in that order (probes
-// whose Update logs; HouseClass::Update is the pending 0x4F8440, a
-// handler); the view moved to the object it follows. The crates: none in
+// whose Update logs; HouseClass::Update, real since wave 18a, is seen
+// through its outside AI's AI slot, which it calls every frame: a human
+// house, defeated, so that nothing else of it runs); the view moved to the
+// object it follows. The crates: none in
 // a campaign or with crates off; a crate whose timer ran out is taken off
 // the map and another one tried (MapClass::PlaceRandomCrate, 1,000 tries
 // of two draws on a one-cell area whose cell holds an overlay). The
@@ -40,6 +44,7 @@
 #include "trigger/teventclass.h"
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
+#include "types/tiberiumclass.h"
 
 #include <string>
 #include <vector>
@@ -59,6 +64,20 @@ public:
 	void Update() override { Log.push_back("tactical"); }
 };
 ProbeTactical * view = nullptr;
+
+// An outside AI whose AI slot logs: HouseClass::Update calls it.
+struct HouseAI : IAIHouse
+{
+	long QueryInterface(ClassID const &, void ** out) override
+	{
+		*out = nullptr;
+		return static_cast<long>(0x80004002u);
+	}
+	unsigned long AddRef() override { return 1; }
+	unsigned long Release() override { return 1; }
+	void Link_House(void *) const override {}
+	void AI(int * result) override { Log.push_back(*result == 0 ? "house" : "house, not zeroed"); }
+};
 
 class ProbeObject : public FakeObject
 {
@@ -124,12 +143,30 @@ struct Rig
 	}
 };
 
+// The ore type the tiberium's two steps see (no queues: only its timers
+// change), in TiberiumClass::Array while the test runs.
+TiberiumClass * Ore = nullptr;
+
+// Whether the tiberium's growth and spread ran this frame: the ore's two
+// timers restarted from the frame (100), for Growth (100, times 1.0
+// without TiberiumGrows) and Spread (40) frames.
+bool OreStepped()
+{
+	return Ore->GrowthLogic.Timer.StartTime == 100 && Ore->GrowthLogic.Timer.TimeLeft == 100
+		&& Ore->SpreadLogic.Timer.StartTime == 100 && Ore->SpreadLogic.Timer.TimeLeft == 40;
+}
+
 // The quiet frame every case starts from: no flags, no rates, no timer
-// running, nothing in the lists.
+// running, nothing in the lists; the ore's timers run out.
 void Quiet()
 {
 	Log.clear();
 	ScenarioClass & scenario = world->Scenario;
+	scenario.TiberiumGrowthEnabled = true;
+	Ore->GrowthLogic.Timer.StartTime = 0;
+	Ore->GrowthLogic.Timer.TimeLeft = 0;
+	Ore->SpreadLogic.Timer.StartTime = 0;
+	Ore->SpreadLogic.Timer.TimeLeft = 0;
 	scenario.PickedUpAnyCrate = false;
 	scenario.VariablesChanged = false;
 	scenario.AmbientChanged = false;
@@ -154,7 +191,7 @@ void Quiet()
 	DisplayClass::Instance.SetObjectToFollow(nullptr);
 }
 
-V const Tail{"growth", "spread", "tactical"};
+V const Tail{"tactical"};
 
 void TestTags()
 {
@@ -172,6 +209,7 @@ void TestTags()
 	Check("tags: the walk went through", LogicClass::LogicTagIndex == 2);
 	CheckIs("tags: the frame counted", Game::FramesThisSecond, 4);
 	Check("tags: the quiet frame's updates", Log == Tail);
+	Check("tags: the tiberium grew and spread", OreStepped());
 
 	// A crate picked up: asked for event 0x32; the flags are cleared.
 	Quiet();
@@ -409,27 +447,40 @@ void TestLists()
 	ProbeObject object("object");
 	LogicClass::Instance.AddItem(&object);
 	static HouseClass * const house = new HouseClass; // kept
+	static HouseClass * const player = new HouseClass; // kept
+	static HouseAI ai;
+	house->ArrayIndex = 1;
+	house->IsHumanPlayer = true;
+	house->Defeated = true;
+	house->AIGeneral = &ai;
+	player->ArrayIndex = 0;
 	HouseClass * houses[3] = {nullptr, house, nullptr};
 	HouseClass ** const savedItems = HouseClass::ArrayItems;
 	int const savedCount = HouseClass::ArrayCount;
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
 	HouseClass::ArrayItems = houses;
 	HouseClass::ArrayCount = 3;
-	Pending::Handler update{0x4F8440, [](HouseClass * self) {
-		Log.push_back(self == house ? "house" : "another house");
-	}};
+	HouseClass::CurrentPlayer = player;
 	LogicClass::Instance.Update();
-	Check("lists: the order", Log == V{"growth", "spread", "team 1", "team 2", "object", "tactical", "house"});
+	Check("lists: the order", Log == V{"team 1", "team 2", "object", "tactical", "house"});
+	Check("lists: the tiberium first", OreStepped());
 	Check("lists: the team list itself changed", TeamClass::Array.Count == 1 && TeamClass::Array.Items[0] == &first);
 
 	// In a network game too (the anims' list, 0xA83E00, is empty).
 	Quiet();
 	SessionClass::Instance.GameMode = 3;
 	LogicClass::Instance.Update();
-	Check("lists: a network game", Log == V{"growth", "spread", "team 1", "object", "tactical", "house"});
+	Check("lists: a network game", Log == V{"team 1", "object", "tactical", "house"} && OreStepped());
+	// With the scenario's TiberiumGrowthEnabled off neither step runs.
+	Quiet();
+	world->Scenario.TiberiumGrowthEnabled = false;
+	LogicClass::Instance.Update();
+	Check("lists: no tiberium growth", Ore->GrowthLogic.Timer.StartTime == 0 && Ore->SpreadLogic.Timer.StartTime == 0);
 	SessionClass::Instance.GameMode = 0;
 
 	HouseClass::ArrayItems = savedItems;
 	HouseClass::ArrayCount = savedCount;
+	HouseClass::CurrentPlayer = savedPlayer;
 	LogicClass::Instance.Clear();
 
 	// The view follows its object: TacticalClass::SetTacticalPosition with
@@ -549,8 +600,12 @@ int main()
 	static OverlayTypeClass * overlays[1] = {new OverlayTypeClass};
 	LentArray<OverlayTypeClass *> lent(OverlayTypeClass::Array, overlays, 1);
 
-	Pending::Handler growth{0x722C40, []() { Log.push_back("growth"); }};
-	Pending::Handler spread{0x7221B0, []() { Log.push_back("spread"); }};
+	static TiberiumClass ore;
+	ore.Growth = 100;
+	ore.Spread = 40;
+	Ore = &ore;
+	int const tiberiums = TiberiumClass::Array.Count;
+	TiberiumClass::Array.AddItem(&ore);
 
 	TestTags();
 	TestShroudAndFog();
@@ -559,6 +614,7 @@ int main()
 	TestCrates();
 
 	TacticalClass::Instance = &theWorld.Tactical;
+	TiberiumClass::Array.Count = tiberiums;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

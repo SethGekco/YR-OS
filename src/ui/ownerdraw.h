@@ -61,18 +61,165 @@ extern RectangleStruct * LowerScreenRect;      // 0xB0FC2C
 // the screen.
 extern int ButtonBackgroundCount; // 0xB0FA20
 
-// YRpp's name: the in-game sidebar's side button (the in-game frame's
-// loader 0x72FA10 loads it; not converted).
+// YRpp's name: the in-game sidebar's side button (SIDEBTTN.SHP; the side
+// art's loader LoadSideShapes reads it).
 extern SHPStruct * SideButtonShape; // 0xB0F9EC
 
 // (?) Three rectangles of the in-game sidebar the dialog layout reads:
-// the first button slot (its Height is one slot's), the piece below the
-// slots and the one below that. The in-game frame's layout (0x72FC60, not
-// converted) allocates them. MERGE: declared here until that code is
-// converted. Named by behavior.
+// the first button slot (SIDE2.SHP's; its Height is one slot's), the
+// piece below the slots (SIDE3.SHP's) and the one below that (ADDON.SHP's).
+// The side art's layout (LayoutSideArt) allocates them. Named by
+// behavior.
 extern RectangleStruct * InGameButtonSlotRect; // 0xB0FC48
 extern RectangleStruct * InGameSideBottomRect; // 0xB0FC4C
 extern RectangleStruct * InGameSideBaseRect;   // 0xB0FC50
+
+// ---- The in-game sidebar's art (wave 18a, foundation pass;
+// src/ui/ownerdrawside.cpp). Named by behavior after the files, (?) each.
+//
+// The side art's sixteen shapes, each with whether the loader allocated
+// it (FileSystem::LoadWholeFileEx's flag; a shape the mix cache answers
+// is not). SideShapeAllocated's order is the flags' in memory: SIDEBTTN
+// (SideButtonShape), BKGDSM, BKGDMD, BKGDLG, CREDITS
+// (TabClass::unknown_B0FB08), TOP, RADAR (TabClass::unknown_B0FA68),
+// SIDE1, SIDE2, SIDE2B, SIDE3, ADDON, LSPACER (TabClass::unknown_B0FA3C),
+// LENDCAP (unknown_B0FA90), BTTNBKGD (unknown_B0FAA8) and RENDCAP
+// (unknown_B0FABC). The Yuri side (the scenario's PlayerSideIndex 2) has
+// its own RADARY, BKGDSMY, BKGDMDY and BKGDLGY.SHP.
+enum SideShape : int
+{
+	SideShapeButton,
+	SideShapeBackgroundSmall,
+	SideShapeBackgroundMedium,
+	SideShapeBackgroundLarge,
+	SideShapeCredits,
+	SideShapeTop,
+	SideShapeRadar,
+	SideShapeSide1,
+	SideShapeSide2,
+	SideShapeSide2B,
+	SideShapeSide3,
+	SideShapeAddon,
+	SideShapeLeftSpacer,
+	SideShapeLeftEndCap,
+	SideShapeButtonBackground,
+	SideShapeRightEndCap,
+	SideShapeCount,
+};
+extern SHPStruct * SideBackgroundSmallShape;  // 0xB0FAD4  BKGDSM.SHP (640 wide)
+extern SHPStruct * SideBackgroundMediumShape; // 0xB0FAC8  BKGDMD.SHP (800 wide)
+extern SHPStruct * SideBackgroundLargeShape;  // 0xB0FA50  BKGDLG.SHP
+extern SHPStruct * SideTopPieceShape;         // 0xB0F9E0  TOP.SHP
+extern SHPStruct * Side1Shape;                // 0xB0FA70  SIDE1.SHP
+extern SHPStruct * Side2Shape;                // 0xB0FAFC  SIDE2.SHP (one button slot)
+extern SHPStruct * Side2BShape;               // 0xB0FA00  SIDE2B.SHP
+extern SHPStruct * Side3Shape;                // 0xB0FA8C  SIDE3.SHP
+extern SHPStruct * AddonShape;                // 0xB0FA48  ADDON.SHP
+extern bool SideShapeAllocated[SideShapeCount]; // 0xB0FC9F
+
+// The side art's palettes (ConvertClass::CreateFromFile). SideButtonConvert
+// (0xB0FBE8, above) is SIDEBAR.PAL's and YuriFlagConvert (0xB0FC08)
+// YRII.PAL's. The Yuri side reads UIBKGDY.PAL for the background and
+// RADARYURI.PAL for the radar.
+extern BytePalette * SidebarPalette;         // 0xB0FBE4  SIDEBAR.PAL
+extern BytePalette * SideBackgroundPalette;  // 0xB0FBEC  UIBKGD.PAL
+extern ConvertClass * SideBackgroundConvert; // 0xB0FBF0
+extern BytePalette * RadarPalette;           // 0xB0FBF4  SIDEBAR.PAL
+extern ConvertClass * RadarConvert;          // 0xB0FBF8
+extern BytePalette * ObserverPalette;        // 0xB0FBFC  OBSERVER.PAL
+extern ConvertClass * ObserverConvert;       // 0xB0FC00
+extern BytePalette * YuriFlagPalette;        // 0xB0FC04  YRII.PAL
+
+// The side art's rectangles (LayoutSideArt), with InGameButtonSlotRect,
+// InGameSideBottomRect and InGameSideBaseRect (above),
+// DisplayClass::BottomStripRect (0xB0FC58) and TabClass::unknown_B0FC60,
+// B0FC64, B0FC68 and B0FC6C (the command bar's left end cap open and
+// closed, one button background, the right end cap): the background, the
+// credits counter, the top piece, the radar, the top piece and radar
+// together, SIDE1, the column from SIDE1 to SIDE3 and the left spacer.
+extern RectangleStruct * SideBackgroundRect; // 0xB0FC30
+extern RectangleStruct * CreditsRect;        // 0xB0FC34
+extern RectangleStruct * SideTopPieceRect;   // 0xB0FC38
+extern RectangleStruct * RadarRect;          // 0xB0FC3C
+extern RectangleStruct * TopAndRadarRect;    // 0xB0FC40
+extern RectangleStruct * Side1Rect;          // 0xB0FC44
+extern RectangleStruct * SideColumnRect;     // 0xB0FC54
+extern RectangleStruct * LeftSpacerRect;     // 0xB0FC5C
+
+// How many button slots (SIDE2.SHP) fit in the column (0xB0FADC), and the
+// command bar's measures the layout keeps: the left end cap's X
+// (0xB0FAD8), the closed end cap's X (0xB0FAA4) and the width from the
+// left end cap's right edge to the right end cap (0xB0FA78).
+extern int SideButtonSlotCount;  // 0xB0FADC
+extern int CommandBarLeftX;      // 0xB0FAD8
+extern int CommandBarClosedX;    // 0xB0FAA4
+extern int CommandBarInnerWidth; // 0xB0FA78
+
+// The text colours of the three sides (their initial values from 0x72A940,
+// 0x72A960 and 0x72A980): Allied (side 0) light blue, Soviet (1) and the
+// rest yellow.
+extern ColorStruct AlliedTextColor; // 0xB0F9D8  {0xA4, 0xD2, 0xFF}
+extern ColorStruct SovietTextColor; // 0xB0FB04  {0xFF, 0xFF, 0}
+extern ColorStruct OtherTextColor;  // 0xB0FAA0  {0xFF, 0xFF, 0}
+
+// (?) The side art freed (each a __fastcall without arguments): the
+// sixteen shapes (each freed when allocated, its flag cleared, the pointer
+// cleared either way; SIDEBTTN first, then the flag order); the five
+// palettes (each palette freed, its name forgotten by the mix cache
+// (MixFileClass::Forget_Cached: YRII, OBSERVER, SIDEBAR twice and UIBKGD.PAL;
+// the Yuri names are not, quirk kept), its convert deleted through slot 0
+// with 1, in the order YRII, OBSERVER, the radar's, SIDEBAR, the
+// background's); the sixteen rectangles 0xB0FC30..0xB0FC6C (freed and
+// cleared in address order).
+void FreeSideShapes();
+void FreeSidePalettes();
+void FreeSideRects();
+
+// (?) The sixteen shapes read (FileSystem::LoadWholeFileEx, each with its
+// flag): the radar and the three backgrounds by side (the Yuri ones for
+// PlayerSideIndex 2), then SIDEBTTN, CREDITS, TOP, SIDE1, SIDE2, SIDE2B,
+// SIDE3, ADDON, LSPACER, LENDCAP, BTTNBKGD and RENDCAP.
+void LoadSideShapes();
+
+// (?) The side palettes read (ConvertClass::CreateFromFile): UIBKGDY.PAL
+// and RADARYURI.PAL for the Yuri side, else SIDEBAR.PAL for the radar and
+// UIBKGD.PAL; then SIDEBAR.PAL, OBSERVER.PAL and YRII.PAL. The old ones are
+// not freed.
+void LoadSidePalettes();
+
+// (?) The side art laid out for a screen of `width` by `height` (a
+// __fastcall: width in ECX, height in EDX; the art loaded): sixteen
+// rectangles allocated (the old ones not freed). The background at 0, 0
+// (the small shape at width 640, the medium one at 800, else the large
+// one); the column at the right edge as wide as CREDITS: the credits, the
+// top piece, the radar, SIDE1, the button slots, SIDE3 and ADDON stacked
+// from the top, as many slots as fit in the height
+// (SideButtonSlotCount); the bottom strip along the bottom (32 high,
+// GameOptionsClass's ScreenWidth less 0xA8 wide) and the command bar's
+// pieces on it, its button backgrounds as many as fit between the end
+// caps and the credits column (TabClass::unknown_B0F9E4), laid out from
+// the right end cap leftward. Every count is an integer division (a
+// SIDE2 or BTTNBKGD of size 0 faults the executable, and here).
+void LayoutSideArt(int width, int height);
+
+// (?) The side art made again: freed (shapes, palettes, rectangles),
+// TabClass::unknown_B0FC0C cleared, the shapes and palettes read
+// (LoadSidePalettes inline), the layout for GameOptionsClass's screen size,
+// then unknown_B0FC0C set. A missing shape faults the executable in the
+// layout, and here.
+void Load_Side_Art();
+
+// (?) The tooltip and counter text colour (CCToolTip::ToolTipTextColor,
+// which is TabClass::unknown_B0FA1C) set for `side` (ECX): the Allied
+// colour for 0, the Soviet one for 1, the other one otherwise. MERGE: the
+// two declarations of 0xB0FA1C are both written.
+void Set_Side_Color(int side);
+
+// (?) Getters: SIDEBAR.PAL's palette, OBSERVER.PAL's and the radar's
+// convert.
+BytePalette * GetSidebarPalette();
+BytePalette * GetObserverPalette();
+ConvertClass * GetRadarConvert();
 
 // (?) The animated shapes of four shell controls with their palettes'
 // converts, named by the files their loaders read (wave 17a, shell pass;
@@ -396,14 +543,14 @@ struct TooltipBlitStateStruct
 };
 extern TooltipBlitStateStruct TooltipBlitState; // 0xAC1CB8
 
-// Converts that the art loader sets (not converted): YRpp's getters
-// answer them.
+// Converts that the art loaders set (MAINBTTN.PAL's by the dialogs' art,
+// SIDEBAR.PAL's by Load_Side_Art): YRpp's getters answer them.
 extern ConvertClass * CloseButtonConvert; // 0xB0FB78
 extern ConvertClass * SideButtonConvert;  // 0xB0FBE8
 ConvertClass * GetCloseButtonConvert();
 ConvertClass * GetSideButtonConvert();
 
-// (?) The drawer the art loader (0x72F350, not converted) makes from
+// (?) The drawer the side art's loader (Load_Side_Art) makes from
 // YRII.PAL, and its getter (0x72F4D0): the observer's strip draws the Yuri
 // country's flag through it. Named by behavior.
 extern ConvertClass * YuriFlagConvert; // 0xB0FC08
@@ -438,6 +585,22 @@ void CancelIMEComposition();
 // turned from bytes into characters (_mbsnbcnt; single-byte here) and kept
 // between 0 and the length.
 void UpdateIMECompositionString();
+
+// (?) The input method follows the game window again: with a context
+// (Unsorted::hIMC) it is associated with Game::hWnd (ImmAssociateContext).
+// MessageListClass::AddEdit calls it once a typed line is up. Named by
+// behavior.
+void EnableIME();
+
+// (?) The game window loses its input method (ImmAssociateContext with
+// null). MessageListClass::RemoveEdit and Input call it when the typed
+// line goes. Named by behavior.
+void DisableIME();
+
+// (?) An empty function (a lone `ret`) called right after the typed
+// line's label is deleted; whatever it did is compiled out. Named by its
+// place.
+void IMEStub();
 
 // The character code `code` of a WM_CHAR / WM_IME_CHAR (a lead byte in its
 // second byte when there is one) widened through the ANSI code page: the

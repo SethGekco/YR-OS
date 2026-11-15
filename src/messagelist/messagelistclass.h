@@ -28,7 +28,9 @@ struct TickStopwatch
 // UserData1 (0: stays), the caller's id in UserData2 and one of fourteen
 // text buffers of the list. Converted: 0x5D39D0-0x5D3A60, 0x5D3F60,
 // 0x5D3F90, 0x5D41E0, 0x5D41F0, 0x5D4400-0x5D4430 and 0x5D4AA0-0x5D4BF0.
-// AddMessage (messagelistadd.cpp) and Draw are converted too.
+// AddMessage (messagelistadd.cpp) and Draw are converted too; the typed
+// line's AddEdit, RemoveEdit and Input (messagelistedit.cpp) since wave
+// 18a.
 class MessageListClass
 {
 public:
@@ -56,6 +58,41 @@ public:
 	// nothing is being typed).
 	void SetEditFocus() const;
 	bool HasEditFocus() const;
+
+	// Starts a typed line (YRpp's name and argument order): while one is
+	// up it only gets the keyboard back and null answers. Otherwise, when
+	// the typed line sits at the top of the list (AdjustEdit) and the list
+	// has no room for it, the first line goes (its buffer freed). The
+	// buffer is cleared and takes `prompt` (null: an empty text), where
+	// the typing starts; the cursor character is `cursorCharacter`
+	// sign-extended; a label for it (colour scheme, `style` with bit 0x8000
+	// set) goes at EditPos, `width` pixels wide (0 or less: the list's
+	// width) and gets the keyboard; the input method follows the game
+	// window again (OwnerDraw::EnableIME); a typed line at the top moves
+	// the lines down and takes a place of MaxMessageCount. Answers the
+	// label (the operator new block; null when it is not made).
+	TextLabelClass * AddEdit(int colorSchemeIndex, unsigned style, WideChar const * prompt,
+		char cursorCharacter = 0, int width = 640);
+
+	// Ends the typed line: the game window loses its input method
+	// (OwnerDraw::DisableIME); when one is up, IsEdit cleared, its label
+	// deleted (EditLabel keeps the address, see the quirk in the source)
+	// and, for one at the top, the lines move up and MaxMessageCount gets
+	// its place back.
+	void RemoveEdit();
+
+	// Hands a key to the typed line (YRpp's name). `key` is a keyboard
+	// queue value (WWKey flags: 0x800 release, 0x1000 shift, 0x8000 alt
+	// among them); a nonzero `defaultInput` (its low 16 bits) is taken as
+	// the character instead and the queue value is not read for it.
+	// Answers 0 (nothing, or the character did not go in), 1 (a character
+	// went in), 2 (a character came off, or the line ended without text:
+	// escape, an empty enter, a right mouse button), 3 (enter with text:
+	// a blank added while there is room, the line ended), 4 (the line
+	// overflowed: its front moved into OverflowBuffer and the character
+	// went in). `key` is cleared for every character handed on, not for a
+	// mouse button or while nothing is typed.
+	int Input(unsigned & key, int defaultInput = 0);
 
 	// The typed text, after the prompt.
 	WideChar * GetEditBuffer();

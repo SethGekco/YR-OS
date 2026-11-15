@@ -3,13 +3,17 @@
 #include "bitfont/bitfont.h"
 #include "convert/colorscheme.h"
 #include "drawing/drawing.h"
+#include "drawing/shapedraw.h"
 #include "drawing/textprint.h"
 #include "game/game.h"
+#include "game/globals.h"
+#include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "platform/wprintf.h"
 
 #include <cstdarg>
 #include <cstddef>
+#include <string>
 
 namespace {
 
@@ -83,4 +87,60 @@ void TacticalClass::DrawTimer(int index, ColorScheme * scheme, int seconds, Wide
 	Fancy_Text_Print_Wide(&where, label, surface, surface->GetRect(&whole), &labelAt, scheme, nullptr, 0x4618);
 	Point2D const timeAt{DSurface::ViewBounds.Width - 3, top};
 	Fancy_Text_Print_Wide(&where, time, surface, surface->GetRect(&whole), &timeAt, timeScheme, nullptr, 0x4618);
+}
+
+SHPStruct * FileSystem::GRFXTXT_SHP = nullptr;        // 0xA8F794
+ConvertClass * FileSystem::GRFXTXT_Convert = nullptr; // 0xA8F798
+
+// gamemd 0x6D4E20 TacticalClass::DrawScreenText(wchar_t const *) (?)
+void TacticalClass::DrawScreenText(WideChar const * text)
+{
+	if (Unsorted::ArmageddonMode) { // 0xA8ED6B
+		return;
+	}
+	auto const length = [](WideChar const * from) { // wcslen (0x7CA405)
+		return std::char_traits<WideChar>::length(from);
+	};
+	if ((text == nullptr || length(text) == 0) && EndGameGraphicsFrame == -1) { // +0xA4
+		return;
+	}
+	if (!DSurface::Composite->IsDSurface()) { // 0x88731C; slot 33
+		return;
+	}
+	int const frame = EndGameGraphicsFrame;
+	SHPStruct * const shape = FileSystem::GRFXTXT_SHP;
+	if (frame != -1 && FileSystem::GRFXTXT_Convert != nullptr && shape != nullptr && frame < shape->Frames) { // +0x06
+		Point2D const where{(DSurface::ViewBounds.Width - shape->Width) / 2,   // 0x886FA8; +0x02
+			(DSurface::ViewBounds.Height - shape->Height) / 2};               // 0x886FAC; +0x04
+		CC_Draw_Shape(DSurface::Composite, FileSystem::GRFXTXT_Convert, shape, frame, &where, &DSurface::ViewBounds,
+			0, nullptr, 0, 0, 1000, 0, nullptr, 0, 0, 0); // 0x4AED70
+		return;
+	}
+	if (text == nullptr || length(text) == 0) {
+		return;
+	}
+	RectangleStruct const view = DSurface::ViewBounds; // 0x886FA0
+	// White in the display's packing (RGB_To_Int(255, 255, 255) in line).
+	unsigned const white = (0xFFu >> (Drawing::BlueShiftRight & 0x1F)) << (Drawing::BlueShiftLeft & 0x1F)
+		| (0xFFu >> (Drawing::GreenShiftRight & 0x1F)) << (Drawing::GreenShiftLeft & 0x1F)
+		| (0xFFu >> (Drawing::RedShiftRight & 0x1F)) << (Drawing::RedShiftLeft & 0x1F);
+	BitFont * const font = BitFont::Instance; // 0x89C4D0
+	int width = 0;
+	int height = 0;
+	font->GetTextDimension(text, &width, &height, view.Width); // 0x433CF0
+	int const x = (view.Width - width) / 2 + view.X;
+	int const y = (view.Height - height) / 2 + view.Y;
+	LTRBStruct const bounds{view.X, view.Y, view.X + view.Width, view.Y + view.Height};
+	font->SetField41(true);                                   // 0x433C90
+	font->SetBounds(&bounds);                                 // 0x433CA0
+	font->SetColor(static_cast<unsigned short>(white));      // 0x433C70
+	BitText::Instance.Print(font, DSurface::Composite, text, x, y, 0, 0); // 0x89C4B8; 0x434B90
+}
+
+// gamemd 0x6DC4C0 Point2D::operator-=(Point2D const &) (?)
+Point2D & operator-=(Point2D & left, Point2D const & right)
+{
+	left.X -= right.X;
+	left.Y -= right.Y;
+	return left; // mov eax, ecx
 }

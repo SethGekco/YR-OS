@@ -6,6 +6,7 @@
 unsigned WOL::GameFlags = 0; // 0xB76B30
 int WOL::GameTournament = 0; // 0xB76B24
 int WOL::Tournament = 0;     // 0xB779C4
+char WOL::LastPagerName[64] = {}; // 0xB77E30
 Dictionary<Wstring, WOL::TLadder> WOL::Ladders;           // 0xB77D80
 Dictionary<Wstring, WOL::TLadder> WOL::TournamentLadders; // 0xB768C0
 

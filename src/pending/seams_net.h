@@ -28,9 +28,8 @@ namespace Seam {
 // (Planning::Update); Game::MainLoop and Game::Frame_Wait call them. And
 // 0x55AFB0 LogicClass::Update, converted in wave 17b.
 
-// (?) The planning mode's frame step: the planned events of the vector at
-// 0xAC4B48 deleted (0x637550; called twice a frame). Game::MainLoop.
-void Planning_Unknown637550();
+// (0x637550 was a seam here; converted in wave 18a by the foundation
+// pass: Planning::Queue_Taken_Packets, planning/planninghelpers.cpp.)
 
 // (0x725C70 AbstractClass::RemoveAllInactive was a seam here; converted
 // in wave 17a by the foundation pass, abstract/abstractremove.cpp;
@@ -40,11 +39,9 @@ void Planning_Unknown637550();
 // converted in wave 17b by the upper range, ui/progressdraw.cpp;
 // SessionClass::SetProgress calls it.)
 
-// YRpp CCINIClass::WriteCCFile: the INI's text written to `file`. Wave
-// 17b: converted (ini/ccinifile.cpp); the forwarder calls it and stays
-// only until SessionClass::Write_Settings and Write_Chat_Settings
-// (session/sessionclass.cpp, the upper range's) call it directly.
-void CCINIClass_WriteCCFile(CCINIClass * self, FileClass * file, bool digest);
+// (0x474430 CCINIClass::WriteCCFile was a pass-through forwarder here;
+// closed in wave 18a: SessionClass::Write_Settings and
+// Write_Chat_Settings call it directly.)
 
 // Wave 17a, step 3: the serial manager's callees of other classes
 // (ipx/nullmodemclass.cpp).

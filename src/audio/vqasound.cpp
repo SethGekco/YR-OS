@@ -34,10 +34,11 @@ constexpr int BufferLost = static_cast<int>(0x88780096u);
 // DSCAPS_EMULDRIVER, in the caps' flags (the word after the size).
 constexpr unsigned EmulatedDriver = 0x20;
 
-// The stream of `handle` (its +0x34 index, always 0 here: see the header).
+// The stream of `handle`: the entry its +0x34 index names, always 0 here
+// (a table of one; see the header).
 VQASoundStream & StreamOf(VQAHandle * handle)
 {
-	(void)handle;
+	(void)handle->SoundStream; // +0x34
 	return VQASound::Stream;
 }
 
@@ -202,7 +203,8 @@ int VQASound::Open(VQAHandle * handle, VQAAudioFormat const * format, int size)
 	if (Stream.IsOpen || size != 0x10) {
 		return -13;
 	}
-	VQASoundStream & stream = Stream; // the handle's +0x34 becomes 0 (not declared: see the header)
+	handle->SoundStream = 0;          // +0x34: the entry's index
+	VQASoundStream & stream = Stream;
 	stream = VQASoundStream{};        // 0x2F words cleared
 	stream.IsOpen = true;
 	stream.Volume = handle->Config.Volume; // +0xA4

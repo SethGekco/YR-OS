@@ -47,6 +47,11 @@ template int VectorClass<ParticleClass *>::GetItemIndex(ParticleClass * const *)
 template ParticleClass * VectorClass<ParticleClass *>::GetItem(int) const;
 // gamemd 0x630250 DynamicVectorClass<ParticleClass *>::AddItem(ParticleClass * const &)
 template bool DynamicVectorClass<ParticleClass *>::AddItem(ParticleClass * const &);
+// ParticleSystemClass::Load's constructor of the vector (objdump compared
+// by hand with 0x42FCB0: the allocation's result is stored before the
+// test, IsAllocated set either way, as the template does).
+// gamemd 0x6302A0 VectorClass<ParticleClass *>::VectorClass(int, ParticleClass * *) (as 0x42FCB0)
+template VectorClass<ParticleClass *>::VectorClass(int, ParticleClass * *);
 
 #include "color/colorstruct.h"
 #include "game/initialvalues.h"

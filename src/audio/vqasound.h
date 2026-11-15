@@ -25,10 +25,9 @@ int Audio_Unknown412600();
 // the timer's re-entry guard's interlocked arithmetic (+0xB8): plain
 // arithmetic here.
 //
-// The handle's +0x34 holds the entry's index (VQASound::Open writes it,
-// everything else reads it); VQAHandle does not declare that word (MERGE:
-// the middle range's header), and with one entry the index is always 0:
-// the entry is used directly.
+// The handle's +0x34 (VQAHandle::SoundStream, wave 18a) holds the entry's
+// index (VQASound::Open writes it, everything else reads it); with one
+// entry the index is always 0: the entry is used directly.
 struct VQASoundStream
 {
 	bool IsOpen = false;          // +0x00

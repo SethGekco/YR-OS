@@ -7,8 +7,41 @@
 
 class CellClass;
 class ColorScheme;
+class ConvertClass;
 class ObjectClass;
 class Surface;
+struct SHPStruct;
+
+namespace FileSystem {
+
+// GRFXTXT.SHP, the end-game graphics TacticalClass::DrawScreenText draws a
+// frame of, and its drawer (YRpp FileSystem::GRFXTXT_SHP and
+// GRFXTXT_Convert). Null until loaded (0x52BA60 loads them; 0x6BE1C0 and
+// 0x6BB9A0 free them, all unconverted). Declared here until the file
+// system's loaders take them (MERGE).
+extern SHPStruct * GRFXTXT_SHP;         // 0xA8F794
+extern ConvertClass * GRFXTXT_Convert;  // 0xA8F798
+
+} // namespace FileSystem
+
+// (?) Point2D's in-place difference as the executable has it, out of line
+// in the tactical code (0x6DC4C0: a __thiscall on `left`, answering it).
+// Named by behavior; it belongs with the Point2D operators of
+// runtime/structures.h (MERGE).
+Point2D & operator-=(Point2D & left, Point2D const & right);
+
+// (?) The pulses of the placement range rings (TacticalClass::
+// DrawRadialIndicators): each frame a pulse moves ten times its step,
+// the step turning to -1 at 100 or more and to 1 at 0 or less; the ring's
+// colour is moved that many 256ths toward black. Named by behavior.
+namespace PlacementPulse {
+
+extern int Building;      // 0xB0E648 (.bss)
+extern int BuildingStep;  // 0x842950 (.data 1)
+extern int Super;         // 0xB0E64C (.bss)
+extern int SuperStep;     // 0x842954 (.data 1)
+
+} // namespace PlacementPulse
 
 // One object drawn in the view and where (YRpp TacticalClass.h), 12 bytes.
 struct TacticalSelectableStruct
@@ -321,6 +354,19 @@ public:
 	static void DrawTimer(int index, ColorScheme * scheme, int seconds, WideChar const * text,
 		unsigned long long * blinkTimer, bool * blinkState);
 
+	// (?) Render's last step, with ScreenText as `text`: nothing in
+	// Armageddon mode, nor when `text` is null or empty and
+	// EndGameGraphicsFrame is -1, nor unless DSurface::Composite is a
+	// DSurface (slot 33). With a frame (not -1) that GRFXTXT.SHP has, its
+	// drawer and shape loaded, that frame is drawn on Composite centred
+	// in DSurface::ViewBounds' size (each half toward zero; ViewBounds the
+	// clip, brightness 1000) and nothing more; otherwise a non-empty
+	// `text` is printed in white (the display's packing of 255, 255, 255)
+	// in the game's font, centred in ViewBounds (GetTextDimension limited
+	// to its width, each half toward zero), clipped to it, with the
+	// font's field 41 set. Named by behavior.
+	void DrawScreenText(WideChar const * text);
+
 	// (?) The cell a placement is shown at: `cell` itself, written to
 	// `result` and returned; `foundation` is not read. Named by behavior;
 	// DisplayClass::SetCursorPos asks it with the placement's top-left
@@ -416,6 +462,155 @@ public:
 	// (?) The same for the buildings of the ground layer, first to last,
 	// that are not fogged (or all of them in Armageddon mode).
 	void DrawBuildingsIn(bool force, RectangleStruct const * area, RectangleStruct const * bounds);
+
+	// (?) Render's building pass: DrawBuildingsIn (forced, with the same
+	// rectangle as area and bounds) once for each visible cell (the 60 by
+	// 30 box whose top middle is the cell's corner on the screen, less
+	// TacticalPos, moved down by DSurface::ViewBounds.Y), once for each
+	// dirty area from the last to the first (moved down the same way, cut
+	// by DSurface::ViewBounds, skipped when empty), then for the whole
+	// view when `whole`, else for each of `first` and `second` that is
+	// not empty. Named by behavior.
+	void RedrawBuildings(RectangleStruct const * first, RectangleStruct const * second, bool whole);
+
+	// (?) The same pass for the terrain objects, through DrawTerrainIn.
+	void RedrawTerrain(RectangleStruct const * first, RectangleStruct const * second, bool whole);
+
+	// (?) The overlays (and then their shadows) of the cells under `area`
+	// (surface pixels): the area's corner taken back to the map
+	// (IsoTransformMatrix, each coordinate at least 0) names a cell; from
+	// it, moved 4 left and 2 up, a diamond of rows (height / 15 + 21, from
+	// the last to the first, each starting half its index on and half of
+	// one more down) of width / 60 + 4 cells each (one right and one up a
+	// step). A legal cell with an overlay whose GetContainingRect (for the
+	// overlay; ShapeRect for the shadow) meets `area` cut by
+	// DSurface::ViewBounds is drawn at its corner on the screen less
+	// TacticalPos, 30 to the left, within that cut. Named by behavior.
+	void DrawOverlaysIn(RectangleStruct const * area);
+
+	// (?) Render's overlay pass: DrawOverlaysIn for the whole view when
+	// `whole`, else for each of `first` and `second` that is not empty;
+	// then, unless `whole`, for each visible cell's 60 by 30 box (as
+	// RedrawBuildings has it); then for each dirty area from the last to
+	// the first (moved down by the view's Y, cut by the view, skipped when
+	// empty). Named by behavior.
+	void RedrawOverlays(RectangleStruct const * first, RectangleStruct const * second, bool whole);
+
+	// (?) The shroud and fog of the cells under `area` (surface pixels),
+	// when the game has a window: the area's corner taken back to the map
+	// names a cell; from it, moved 2 left, height / 15 + 17 rows (from the
+	// first, each starting half its index on and half of one more down) of
+	// width / 60 + 4 cells (one right and one up a step). A legal cell's 60
+	// by 30 box (its corner on the screen less TacticalPos, 30 to the left,
+	// moved down by the view's Y) cut by `area` and then by the view is,
+	// when not empty, the clip its DrawShroudAndFog gets, at that box's
+	// corner moved by the view's corner. Then the alpha shapes are drawn
+	// into `area` (AlphaShapeClass::DrawIntoArea). Named by behavior.
+	void DrawShroudIn(RectangleStruct const * area);
+
+	// (?) Render's shroud pass. Unless `whole`: each visible cell's shroud
+	// and fog (when the game has a window) and alpha shapes, at its centre
+	// on the screen less TacticalPos, 30 left and 15 up, moved by the
+	// view's corner, within `clip`; and DrawShroudIn for each of `first`
+	// and `second` that is not empty. When `whole`, DrawShroudIn for the
+	// whole view. Then, for each dirty area from the first to the last
+	// (moved by the view's corner, cut by `clip`) that marks the alpha
+	// layer, the alpha buffer is blitted there (ABuffer::BlitRect) and
+	// DrawShroudIn draws over the cut. Named by behavior.
+	void RedrawShroud(RectangleStruct const * first, RectangleStruct const * second, RectangleStruct const * clip,
+		bool whole);
+
+	// (?) The rally lines: for each selected object, from the last to the
+	// first, that is a building alive, selected, the player's, a unit
+	// factory (slot 161) and has an ArchiveTarget, a dashed line (Temp's
+	// slot 19, the pattern at 0x842930 from (0x7FFFFFFF - frame) % 15,
+	// `alphaZero` passed on) from the building (slot 18, CoordsToScreen)
+	// to the target on the ground (slot 18 with GetZPos's height, the
+	// bridge height more on a bridge head; ProjectLeptons / 256 toward
+	// zero less AdjustForZ), both less TacticalPos and moved by
+	// DSurface::ViewBounds' corner: two pixels down in black, then one
+	// down and level in the owner's colour, each cut to ViewBounds
+	// (Line_In_Bounds, which moves the ends kept for the next). Named by
+	// behavior.
+	void DrawRallyPoints(bool alphaZero);
+
+	// (?) The placement grid (Render calls it twice, `alpha` false then
+	// true). While a building type is being placed and the mouse is in
+	// DSurface::ViewBounds: each cell of its foundation's bounds
+	// (FoundationBoundsSize; a gate's from -1 to 2 each way) moved by
+	// CurrentFoundation_CenterCell and _TopLeftOffset, when legal, draws
+	// its square (CellClass 0x47EC90) at its corner on the screen less
+	// TacticalPos, 30 to the left; all of them answering yes is kept. In
+	// Armageddon mode the placed object is moved there (slot 109, the
+	// corner for a building type, at GetZPos's height) and, unless the
+	// type is an IsotileType, drawn there (slot 70). When every square
+	// answered yes and a building is placed, a laser fence post, a
+	// firestorm wall or a wall (ToOverlay's Wall) draws its preview from
+	// the first cell. Then, outside Armageddon mode, the copy's grid
+	// (CurrentBuildingTypeCopy, CurrentFoundationCopy_*) the same way
+	// without a height, its answers not read. Named by behavior.
+	void DrawPlacement(bool alpha);
+
+	// (?) The laser fence that placing a post at `cell` would make: in
+	// each of the four straight directions (AdjacentCell 0, 2, 4, 6) the
+	// cells are walked until one with a building, at most GuardRange / 256
+	// of them, each free of terrain (GetTerrain(false)), flat and passable
+	// (Passability 0). When that building is a LaserFencePost whose owner
+	// is controlled by the player, PlaceShape's frame 0 is drawn on each
+	// cell walked (at its corner, less TacticalPos, 1 + 15 per level up,
+	// the depth 2 + 15 per level; flags 0x20606, 0x10606 for `alpha`).
+	// Named by behavior.
+	void DrawLaserFencePreview(bool alpha, CellStruct cell);
+
+	// (?) The same for a firestorm wall: the walk ends at a building that
+	// is a FirestormWall the player controls; a cell the placed type
+	// cannot stand on (CanThisExistHere for the player) stops it. Named by
+	// behavior.
+	void DrawFirestormPreview(bool alpha, CellStruct cell);
+
+	// (?) The same for a wall: the walk ends at a cell holding the placed
+	// type's ToOverlay owned by the player (WallOwnerIndex); the point is
+	// ProjectLeptons / 256 less AdjustForZ(0). Named by behavior.
+	void DrawWallPreview(bool alpha, CellStruct cell);
+
+	// (?) The range rings: every selected object whose type has a
+	// RadialIndicator draws its own (slot 76 with 1). With the
+	// UnitActionLines option (0xA8EB7E): a building being placed whose
+	// range (GetRadialIndicatorRange) is above 0 rings the centre of
+	// CurrentFoundation_CenterCell in its owner's colour, pulsed toward
+	// black (PlacementPulse::Building), and the player's buildings of the
+	// same type alive at the nearest whole distance in cells of at most
+	// twice that range draw theirs (slot 76 with 0). Otherwise a
+	// superweapon being aimed with a Range above 0 rings that cell's
+	// centre, 126 leptons up and left, in the player's colour pulsed
+	// (PlacementPulse::Super): once, when its LineMultiplier is not above
+	// 0, else as rings growing by 1 / LineMultiplier cells up to Range,
+	// each a pulse step on. Named by behavior.
+	void DrawRadialIndicators() const;
+
+	// (?) The objects of the five drawing layers, first layer to last and
+	// each first to last: IsVisible is cleared, and an object whose
+	// position (Location; an anim's slot 18) lies in a lepton box around
+	// the view (the view's corners turned through IsoTransformMatrix and
+	// doubled) is drawn (slot 65 with `force`):
+	//  - a foot object (GetDestination asked, the answer not read; not
+	//    under fog when FogOfWar is on) when its slot 18 position lies
+	//    within 360 and 180 pixels of the view: its DrawBehind first;
+	//  - another techno always (slot 65 with 1), its DrawBehind and
+	//    DrawExtras first when CoordsToClient keeps it;
+	//  - an anim, unless it is no building anim, its type ShouldFogRemove
+	//    and its place fogged;
+	//  - a terrain object only while animated (its type) or crumbling, and
+	//    not fogged;
+	//  - anything else as a foot object, its point ProjectLeptons less the
+	//    rise.
+	// IsVisible is set for each drawn. After the ground layer, every
+	// building on the map and visible within 360 and 180 pixels of the
+	// view (slot 43) draws its info tip (DrawInfoTipAndSpiedSelection).
+	// Then every visible techno, foot objects again not under fog (with a
+	// window, outside Armageddon mode, FogOfWar on), draws its extras
+	// (slot 68) where CoordsToClient keeps it. Named by behavior.
+	void DrawObjects(bool force);
 
 	// (?) For every building of the ground layer, first to last, that
 	// needs a redraw and whose redraw rectangle (moved by the view's

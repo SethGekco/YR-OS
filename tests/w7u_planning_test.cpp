@@ -49,6 +49,7 @@
 #include "event/eventclass.h"
 #include "house/houseclass.h"
 #include "planning/planningtokenclass.h"
+#include "runtime/noticesink.h"
 #include "session/sessionclass.h"
 #include "temporal/temporalclass.h"
 
@@ -223,7 +224,9 @@ void TestState()
 		PlanningNodeClass::unknown_AC4CCC == nullptr && PlanningNodeClass::unknown_AC4C38 == nullptr &&
 		PlanningNodeClass::unknown_AC4BF0 == nullptr && Planning::RightDownX == 0 && Planning::RightDownY == 0 &&
 		!Planning::RightButtonIsDown);
-	int marker = 0;
+	struct Marker : INoticeSink
+	{
+	} marker;
 	Planning::SetUnknown_AC4B80(&marker);
 	Check("0xAC4B80 set", Planning::unknown_AC4B80 == &marker);
 	Planning::SetUnknown_AC4B80(nullptr);

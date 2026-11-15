@@ -55,6 +55,14 @@ extern int MapLimit; // 0xABED08
 extern int StartCount;            // 0xABED0C
 extern CellStruct StartCells[9];  // 0xABE304
 extern int StartTiles[9][2];      // 0xABE328
+// (?) The box, in screen tiles, round the map's cells the finder looked
+// at (0x58B820: the smallest X and Y tile, and the largest less the
+// smallest); the generator's dialog (0x596300) clears them. Named by
+// behavior.
+extern int TileLeft;   // 0xABDFD4
+extern int TileTop;    // 0xABDFD0
+extern int TileWidth;  // 0xABEC90
+extern int TileHeight; // 0xABECD0
 
 // (?) Whether `cell` is inside the map as the generator copied it:
 // X + Y above MapWidth, X - Y and Y - X below it, X + Y at most MapLimit.
@@ -83,6 +91,14 @@ int CountStarts();
 // (?) Start position `index` in screen tiles into `tile` (X, Y), (0, 0) for
 // an index outside the count. A __fastcall (`tile` in ECX, `index` in EDX).
 void StartTile(Point2D * tile, int index);
+
+// (?) The scenario (ScenarioClass::Instance; nothing without one) takes the
+// start positions: NumberStartingPoints the count, StartingPoints[i] the
+// position's tile (StartTile, inline) and HouseHomeCells[i] its cell, for
+// each one; then StartX, StartY, Width and Height the tile box (TileLeft,
+// TileTop, TileWidth, TileHeight). The count is at most 8 (the finder
+// stops there); the arrays are not checked.
+void StartsToScenario();
 
 // (?) The region of MapRegionClass::Array whose ArrayIndex is `index`, null
 // when none.

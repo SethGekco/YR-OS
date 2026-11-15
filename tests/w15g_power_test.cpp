@@ -2,8 +2,9 @@
 // drawing, on the wave 10a world. Expected values from a Python model of
 // the chopped double arithmetic (scratch model w15g_power.py: BarScale
 // 400 / (power + drain + 400) of the rows, SplitBar's shares) and by hand
-// for the steps. The radar's update and drawing (0x653850, 0x653100) are
-// still pending seams: their handlers record the calls.
+// for the steps. The radar's drawing (0x653100) is still a pending seam:
+// its handler records the calls. The radar's update (0x653850) is real
+// since wave 18g and counted by its effect on VoxClass::DisableCount.
 // VERIFIES 0x63F850
 // VERIFIES 0x63F960
 // VERIFIES 0x63FEA0
@@ -12,7 +13,9 @@
 #include "w12a_typerules.h"
 #include "w12u_shapespy.h"
 
+#include "audio/voxclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "game/mainloop.h"
 #include "graphics/sidebarpalette.h"
 #include "power/powerclass.h"
 #include "sidebar/sidebarclass.h"
@@ -110,22 +113,27 @@ void TestUpdate(HouseClass & player, Plant & plant)
 	player.PowerOutput = 250;
 	player.PowerDrain = 100;
 	// At scale 6 the split is excess 1, surplus 2, drain 3 (model).
-	int updates = 0;
-	int lastKey = 0;
-	Point2D lastMouse{};
-	Pending::Handler radar(0x653850, [&](RadarClass *, int const * key, Point2D const * mouse) {
-		++updates;
-		lastKey = *key;
-		lastMouse = *mouse;
-	});
+	// The radar's update (0x653850) is real since wave 18g: each call ends
+	// letting the voices speak again (VoxClass::Enable, the chrono screen
+	// effect being off), one off DisableCount, which counts the calls.
+	int const savedDisable = VoxClass::DisableCount;
+	VoxClass::DisableCount = 100;
+	auto const updates = [] { return 100 - VoxClass::DisableCount; };
 	int const key = 0x41;
 	Point2D const mouse{7, 8};
 
-	// The sidebar hidden: only the radar.
+	// The sidebar hidden: only the radar, which gets the key (the options
+	// button's 0x80F3 asks for special dialog 1).
 	tab.IsSidebarActive = false;
 	power.Update(key, mouse);
-	Check("hidden: the radar only", updates == 1 && lastKey == 0x41 && lastMouse.X == 7 && power.PowerOutput == 0
-		&& !power.PowerNeedRedraw);
+	Check("hidden: the radar only", updates() == 1 && power.PowerOutput == 0 && !power.PowerNeedRedraw);
+	int const savedDialog = Game::SpecialDialog;
+	Game::SpecialDialog = 0;
+	int const options = 0x80F3;
+	power.Update(options, mouse);
+	Check("hidden: the key to the radar", updates() == 2 && Game::SpecialDialog == 1 && power.PowerOutput == 0);
+	Game::SpecialDialog = savedDialog;
+	VoxClass::DisableCount = 99;
 	tab.IsSidebarActive = true;
 
 	// A change of power: redrawn, blinking 10 times every 3 ticks, the
@@ -186,7 +194,8 @@ void TestUpdate(HouseClass & player, Plant & plant)
 	Stopped(power.unknown_timer_1510, 40);
 	power.Update(key, mouse);
 	Check("blink: its timer running", power.unknown_151C == 2);
-	Check("the radar every time", updates == 9);
+	Check("the radar every time", updates() == 9);
+	VoxClass::DisableCount = savedDisable;
 	SidebarClass::StripHeight = savedStrip;
 }
 

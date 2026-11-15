@@ -1,5 +1,6 @@
 #include "ui/ownerdraw.h"
 
+#include "game/globals.h"
 #include "platform/ime.h"
 #include "ui/webbrowser.h"
 
@@ -96,6 +97,25 @@ void OwnerDraw::UpdateIMECompositionString()
 	} else if (cursor < 0) {
 		IMECompositionCursorPos = 0;
 	}
+}
+
+// gamemd 0x778170 OwnerDraw::IMEStub() (?)
+void OwnerDraw::IMEStub()
+{
+}
+
+// gamemd 0x778180 OwnerDraw::EnableIME() (?)
+void OwnerDraw::EnableIME()
+{
+	if (Unsorted::hIMC != nullptr) { // 0xB7355C
+		Platform::Ime_Associate_Context(Game::hWnd, Unsorted::hIMC); // 0xB73550; ImmAssociateContext 0x7C8A1C
+	}
+}
+
+// gamemd 0x7781A0 OwnerDraw::DisableIME() (?)
+void OwnerDraw::DisableIME()
+{
+	Platform::Ime_Associate_Context(Game::hWnd, nullptr); // 0xB73550; ImmAssociateContext 0x7C8A1C
 }
 
 // gamemd 0x7781B0 OwnerDraw::ConvertIMECharToWide(UINT, LPARAM)

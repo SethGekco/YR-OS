@@ -17,7 +17,6 @@
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
-#include "pending/seams_middle.h"
 #include "radsite/radsiteclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -31,6 +30,7 @@
 #include "tactical/tacticalclass.h"
 #include "team/teamclass.h"
 #include "trigger/tagclass.h"
+#include "types/tiberiumclass.h"
 
 LogicClass LogicClass::Instance;
 
@@ -240,8 +240,8 @@ void LogicClass::Update()
 		MapClass::Instance.RedrawSidebar(1);
 	}
 
-	Seam::TiberiumClass_Growth_All(); // 0x722C40
-	Seam::TiberiumClass_Spread_All(); // 0x7221B0
+	TiberiumClass::Growth_All(); // 0x722C40
+	TiberiumClass::Spread_All(); // 0x7221B0
 	BombListClass::Instance.Update(); // 0x438BF0 on 0x87F5D8
 	Kamikaze::Instance.Update();      // 0x54E4D0 on 0xABC5F8
 

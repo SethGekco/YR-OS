@@ -206,3 +206,11 @@ char const * VersionClass::Version_Name()
 	std::sprintf(VersionName, "%d.%3.3d", static_cast<int>(major), static_cast<int>(minor));
 	return VersionName;
 }
+
+#include "runtime/pending.h"
+
+// pending 0x74FDC0 Product_Version_Text() (?)
+char const * Product_Version_Text()
+{
+	return Pending::Call<char const *>(0x74FDC0);
+}

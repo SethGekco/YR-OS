@@ -154,6 +154,13 @@ template void DynamicVectorClass<ParticleSystemTypeClass const *>::Clear();
 template DynamicVectorClass<ParticleSystemTypeClass const *>::DynamicVectorClass(int, ParticleSystemTypeClass const * *);
 // gamemd 0x717CD0 DynamicVectorClass<ParticleSystemTypeClass const *>::AddItem(ParticleSystemTypeClass const * const &) (as 0x477EC0)
 template bool DynamicVectorClass<ParticleSystemTypeClass const *>::AddItem(ParticleSystemTypeClass const * const &);
+// The loader's copy of a read list and its assignment back (wave 18a;
+// the pseudocode is 0x4779E0's and 0x478720's again: the copy calls this
+// type's Clear 0x45A270 directly and ends with TypeList's vtable 0x7F4F9C).
+// gamemd 0x717D20 TypeList<ParticleSystemTypeClass const *>::TypeList(TypeList<ParticleSystemTypeClass const *> const &) (as 0x4779E0)
+template DynamicVectorClass<ParticleSystemTypeClass const *>::DynamicVectorClass(DynamicVectorClass<ParticleSystemTypeClass const *> const &);
+// gamemd 0x717C00 VectorClass<ParticleSystemTypeClass const *>::operator=(VectorClass<ParticleSystemTypeClass const *> const &) (as 0x478720)
+template VectorClass<ParticleSystemTypeClass const *> & VectorClass<ParticleSystemTypeClass const *>::operator=(VectorClass<ParticleSystemTypeClass const *> const &);
 // gamemd 0x45A2A0 VectorClass<ParticleSystemTypeClass const *>::FindItemIndex(ParticleSystemTypeClass const * const &) const
 template int VectorClass<ParticleSystemTypeClass const *>::FindItemIndex(ParticleSystemTypeClass const * const &) const;
 // gamemd 0x45A3B0 DynamicVectorClass<ParticleSystemTypeClass const *>::FindItemIndex(ParticleSystemTypeClass const * const &) const
@@ -262,6 +269,31 @@ ParticleSystemTypeClass * ParticleSystemTypeClass::FindOrAllocate(char const * n
 		}
 	}
 	return GameNew<ParticleSystemTypeClass>(name); // 0x310 bytes; 0x6440A0
+}
+
+// gamemd 0x644630 ParticleSystemTypeClass::FindIndexOrAllocate(char const *) (?)
+int ParticleSystemTypeClass::FindIndexOrAllocate(char const * name)
+{
+	if (Platform_Stricmp(name, "<none>") == 0) { // 0x817474
+		return -1;
+	}
+	if (name[0] == '\0') { // the length (repnz scasb)
+		return -1;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xA83D78, read again each step
+		if (Platform_Stricmp(name, Array.Items[i]->ID) == 0) { // 0xA83D6C; +0x24
+			return i;
+		}
+	}
+	ParticleSystemTypeClass * const made = GameNew<ParticleSystemTypeClass>(name); // 0x310 bytes; 0x6440A0
+	// FindItemIndex inlined: a type that did not make it into Array is not
+	// found. (Without memory the search is for null.)
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i] == made) {
+			return i;
+		}
+	}
+	return -1;
 }
 
 #include "ini/cciniclass.h"

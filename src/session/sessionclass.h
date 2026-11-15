@@ -6,12 +6,14 @@ struct IStream;
 #include "file/ccfileclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "runtime/vectorclass.h"
+#include "session/globalpackettype.h"
 
 struct AudioLevelsTag;
 struct NodeNameType;
 
 class HouseClass;
 class MPGameModeClass;
+class MultiMission;
 
 // The kinds of game (YRpp GameMode); SessionClass::GameMode holds one.
 enum class GameMode : int
@@ -270,6 +272,11 @@ public:
 	// YRpp's name: the player at this computer watches the game (a BOOL;
 	// RadarClass::SetMode keeps a defeated observer's radar on).
 	int MultiplayerObserver = 0;  // +0x300  0xA8B538
+	// YRpp's name: the multiplayer maps the session offers (vtable 0x7F11F4,
+	// DynamicVectorClass<MultiMission *>; Items 0xA8B8CC, Count 0xA8B8D8).
+	// The member has its class's name, so within SessionClass the class is
+	// ::MultiMission (wave 18a).
+	DynamicVectorClass< ::MultiMission *> MultiMission; // +0x690  0xA8B8C8
 	char ScenarioFilename[0x202] = {}; // +0x6A8  0xA8B8E0 (YRpp)
 	// (?) Whether a new chat line types itself out in a LAN game
 	// (GameMode 3) and in an Internet game (4): two bytes YRpp does not
@@ -283,6 +290,17 @@ public:
 	// support code (GDlgSupp) reads it unchecked by row. Inside YRpp's
 	// unknown_2854 run. Named by behavior.
 	NodeNameType * PlayerRowNodes[8] = {}; // +0x2858  0xA8DA90
+	// (?) The player row of this computer's player in the multiplayer
+	// setup (NetShare::SetOwnRow puts the first node of
+	// NodeNameType::Array there), -1 for none (NetShare::ResetRowsAndAI);
+	// the combo handlers compare a combo's row with it. The word just
+	// before PlayerRowNodes, in YRpp's unknown_2854 run. Named by behavior
+	// (wave 18a).
+	int OwnRow = 0;               // +0x2854  0xA8DA8C
+	// (?) The most players the chosen scenario takes: the executable's
+	// debug text calls it Session.ScenarioMaxPlayers (in YRpp's
+	// unknown_8AA). Named after that text (wave 18a).
+	int ScenarioMaxPlayers = 0;   // +0x8D4   0xA8BB0C
 	DynamicVectorClass<WideChar *> WaitTexts; // +0x292C (?) malloc'd; the destructor (0x697840, not converted) frees them with free
 	WideChar MasterPlayerName[21]; // +0x3020  the host's name
 	bool InGameFrameActive;       // +0x30D8
@@ -336,6 +354,9 @@ public:
 	unsigned ProcessTimer = 0;     // +0x324  0xA8B55C
 	int ProcessTicks = 0;          // +0x328  0xA8B560
 	int ProcessFrames = 0;         // +0x32C  0xA8B564
+	// YRpp's name (wave 18a): the highest MaxAhead of the game, which the
+	// sync files print ("Max MaxAhead"); its writers are not converted.
+	int MaxMaxAhead = 0;           // +0x330  0xA8B568
 	// (?) The route server's address as this computer knows it (in
 	// YRpp's unknown_8AA): IPXManagerClass::Service writes the address a
 	// packet came from when the route server has moved (NAT). Named by
@@ -369,6 +390,18 @@ public:
 	// (?) The main loop compares the frame with it before an empty
 	// function of this class (0x69A300, dropped). Named by behavior.
 	int unknown_30AC = 0;          // +0x30AC  0xA8E2E4
+	// (?) The frame from which a recording's playback prints the CRCs and
+	// quits (Process_Events, 0x647260): RA2MD.INI's [SyncBug] PrintCRC=,
+	// 0x7FFFFFFF without it (0x6980C0 reads it); the constructor (0x6970A0)
+	// sets 0. Named by behavior (wave 18a).
+	int PrintCRCFrame = 0;         // +0x30D4  0xA8E30C
+	// YRpp's names (wave 18a): the network game's load and save requests
+	// (a full event list clears both, 0x652230), set when the game's end
+	// was seen, and the out-of-sync mark (YRpp Game::Network::OutOfSync).
+	int LoadGame = 0;              // +0x680  0xA8B8B8
+	int SaveGame = 0;              // +0x684  0xA8B8BC
+	bool SawCompletion = false;    // +0x689  0xA8B8C1
+	bool OutOfSync = false;        // +0x68A  0xA8B8C2
 	// (?) While it is not 0 the main loop sets Game::unknown_A8ED72.
 	int unknown_30D0 = 0;          // +0x30D0  0xA8E308
 	// (?) Bit 0: the callback (0x48D080) serves the serial port in a modem
@@ -380,6 +413,18 @@ public:
 	// owner-draw fade (0x608070) then keeps the game's callback running
 	// instead of the main loop. In YRpp's unknown_2854 run.
 	int Suspended = 0;             // +0x287C  0xA8DAB4
+	// (?) The players a chat to chosen players goes to (Game::ChatAudience
+	// 1), by HouseClass::Array index; the lobby's code (not converted)
+	// sets them. Named by behavior.
+	bool ChatRecipients[8] = {};   // +0x1ED0  0xA8D108
+	// (?) The text of the last chat sent (the chat line copies each one
+	// here); the room up to AnimateLanMessages. Named by behavior.
+	WideChar LastMessage[115] = {}; // +0x1EDA  0xA8D112
+	// The global channel's packet buffer (YRpp: SessionClass::
+	// GlobalReceivePacket, a static reference there): the received packet
+	// (IPXManagerClass::Get_Global_Message, not converted) and the chat line's
+	// outgoing chat (Game::Message_Input).
+	GlobalPacketType GlobalReceivePacket; // +0x2400  0xA8D638
 	// (?) Whether the taunts are on in a LAN game and in an Internet game
 	// (in YRpp's unknown_8AA), by their RA2MD.INI keys LANTaunts and
 	// WOLTaunts. Named by behavior.

@@ -8,9 +8,9 @@ struct SHPStruct;
 
 // The loading screen's manager (YRpp LoadProgressManager.h; 0x64 bytes,
 // vtable 0x7ECF64 with one slot). Field names are YRpp's; the screen is
-// drawn by Draw (0x552D60, not converted). The executable makes and frees
-// the one instance with the two statics below (YRpp names them the
-// constructor and the destructor).
+// drawn by Draw (wave 18a). The executable makes and frees the one
+// instance with the two statics below (YRpp names them the constructor
+// and the destructor).
 class LoadProgressManager final
 {
 public:
@@ -105,13 +105,55 @@ public:
 	static void DrawText(WideChar const * text, Surface * surface, RectangleStruct const * rect, unsigned pixel,
 		int style);
 
+	// The loading screen drawn into a new progress surface (BSurface of
+	// RenderWidth by RenderHeight, two bytes a pixel; nothing more without
+	// one), filled black first (the constant colour at 0xA83CD9 packed).
+	// Quirk kept: an earlier progress surface and shapes are not freed.
+	// Every shape below is frame 0 within the whole surface, flag 0x400,
+	// brightness 1000. The 800 by 600 values of the scenario are used at
+	// any width but 640.
+	//
+	// In a campaign (GameMode 0): nothing more without the scenario's
+	// background (LS640BkgdName, else LS800BkgdName). Else the side
+	// palette reloaded from LS800BkgdPal; LoadMessage and LoadBriefing the
+	// string table's texts of LSLoadMessage and LSBrief (null for an empty
+	// label); the title bar, splash bar (OwnerDraw's names for the screen's
+	// size and ProgressScreenClass's side) and background loaded (the
+	// flags at +0x50, +0x52 and +0x51). The title bar is drawn (the
+	// loading screen palette) at TitleBarRect's corner, else that
+	// rectangle filled black; the background (the side palette) at
+	// TitleBarRect.X, LoadBarSHPRect.Y; the splash bar (its palette) at
+	// TitleBarRect.X, LoadScreenSHPRect.Y, else LoadScreenSHPRect filled
+	// black. LoadMessage printed as a format (quirk kept) at TitleBarRect's
+	// corner plus (10, 10) in the side's scheme, style 0x19. The briefing
+	// (a copy) at LoadBarSHPRect's corner plus the LS640/LS800 BriefLoc:
+	// its backdrop and text as DrawTextBackdrop and DrawText draw them
+	// (width 400, style 0) in the side scheme's colour.
+	//
+	// Otherwise the background: a co-op campaign's (the game mode's slot
+	// 2 true and CoopCampaignINIClass's entry for the scenario file with
+	// both a LoadScreen and a palette: that palette reloaded as the custom
+	// one), else "ls<640|800><country>.shp" for the first player's
+	// country (0 .. 9; "obs" for an observer of a LAN or Internet game),
+	// with the player palette. The scenario file read into an INI that
+	// nothing reads (quirk kept), its preview read (RandMap.img's for a
+	// random map) and drawn (PreviewClass::DrawMap) after the background
+	// (at LoadBarSHPRect's corner when it has a palette). Then the texts,
+	// in the local scheme's colour: the country's name (observers
+	// "Name:Observer") right-aligned with a backdrop in a 200 by 20 box;
+	// unless an observer, the country's unit name upper-cased in black
+	// and its LoadBrief text over the box's full width with a backdrop;
+	// then "GUI:LoadingEx" in TextBoxRect with a backdrop. Positions are
+	// for 640 or 800 by 600, moved as CentrePoint moves a point.
+	void Draw();
+
 	MixFileClass * field_4 = nullptr;     // +0x04  LOAD.MIX (YRpp: field_4)
 	MixFileClass * field_8 = nullptr;     // +0x08  LOADMD.MIX (YRpp: field_8)
 	RectangleStruct TitleBarRect{};       // +0x0C
 	RectangleStruct LoadBarSHPRect{};     // +0x1C
 	RectangleStruct LoadScreenSHPRect{};  // +0x2C
-	WideChar * LoadMessage = nullptr;     // +0x3C
-	WideChar * LoadBriefing = nullptr;    // +0x40
+	WideChar const * LoadMessage = nullptr;  // +0x3C  the string table's text
+	WideChar const * LoadBriefing = nullptr; // +0x40  the string table's text
 	SHPStruct * TitleBarSHP = nullptr;    // +0x44
 	SHPStruct * LoadScreenSHP = nullptr;  // +0x48
 	SHPStruct * LoadBarSHP = nullptr;     // +0x4C

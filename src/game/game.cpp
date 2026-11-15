@@ -9,6 +9,7 @@
 #include "ini/iniclass.h"
 #include "mix/mixfileclass.h"
 #include "platform/com.h"
+#include "platform/stricmp.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
 #include "rules/rulesclass.h"
@@ -173,4 +174,58 @@ void Game::IdentifyProcessor(int * family, bool * hasMMX, char * vendor, int siz
 	if (vendor != nullptr) {
 		std::strncpy(vendor, CPU::Vendor, static_cast<std::size_t>(size));
 	}
+}
+
+// gamemd 0x4E6190 Game::Processor_Kind() (?)
+int Game::Processor_Kind()
+{
+	CPU::DetectMMX();  // 0x7C5F3D
+	CPU::DetectCMOV(); // 0x7C5FFF
+	int const family = static_cast<signed char>(CPU::Family); // 0x84E863, movsx
+	char vendor[0x40];
+	std::strncpy(vendor, CPU::Vendor, sizeof(vendor)); // 0x7C91D0; 0x84E865
+	if (family == 0 || CPU::Model == 0) { // 0x84E864
+		return -1;
+	}
+	if (Platform_Stricmp(vendor, "AuthenticAMD") == 0) { // 0x7C8D20; 0x822CD8
+		return 7;
+	}
+	if (Platform_Stricmp(vendor, "CyrixInstead") == 0) { // 0x822CC8
+		return 8;
+	}
+	switch (family) {
+	case 4:
+		return 0;
+	case 5:
+		return 1;
+	case 6:
+		break;
+	default:
+		return 6;
+	}
+	switch (static_cast<signed char>(CPU::Model)) { // movsx; the table at 0x4E6284
+	case 3:
+	case 5:
+		return 3;
+	case 6:
+		return 5;
+	case 7:
+	case 8:
+	case 10:
+		return 4;
+	default:
+		return 2;
+	}
+}
+
+// gamemd 0x4E62B0 Game::Processor_Name() (?)
+char const * Game::Processor_Name()
+{
+	static char const * const names[9] = {"486", "Pentium", "Pentium Pro", "Pentium II", "Pentium III", "Celeron",
+		"Pentium 4", "AMD", "Cyrix"}; // 0x822C54
+	int const kind = Processor_Kind();
+	if (kind > -1 && kind < 9) {
+		return names[kind];
+	}
+	return "Unknown"; // 0x822CE8
 }

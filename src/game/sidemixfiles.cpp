@@ -7,9 +7,10 @@
 #include "ini/cciniclass.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
-#include "pending/seams_middle.h"
 #include "rules/rulesclass.h"
 #include "session/sessionclass.h"
+#include "sidebar/sidebarclass.h"
+#include "ui/ownerdraw.h"
 
 #include <cstdio>
 #include <new>
@@ -85,14 +86,14 @@ bool Game::Prepare_Side_Mixfiles(int side)
 		MixFileClass::SideNC = new (std::nothrow) MixFileClass(name, &MixFileClass::ArchiveKey);
 	}
 
-	Seam::OwnerDraw_Load_Side_Art(); // 0x72F350
-	Seam::OwnerDraw_Set_Side_Color(side); // 0x72F440
+	OwnerDraw::Load_Side_Art(); // 0x72F350
+	OwnerDraw::Set_Side_Color(side); // 0x72F440
 	CCFileClass file("UIMD.INI"); // 0x827DC8
 	if (CCINIClass::INI_UIMD.ReadCCFile(&file, false, false) == 0) { // 0x887208; 0x4741F0
 		return false; // "Failed to load UIMD.INI!"
 	}
 	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
-	Seam::RulesClass_Read_AdvancedCommandBar(RulesClass::Instance, &CCINIClass::INI_UIMD, mode != 0 && mode != 5); // 0x8871E0
-	Seam::TabClass_Load_Command_Bar(&MapClass::Instance); // 0x87F7E8
+	RulesClass::Instance->Read_AdvancedCommandBar(&CCINIClass::INI_UIMD, mode != 0 && mode != 5); // 0x8871E0; 0x674650
+	TabClass::Instance.Load_Command_Bar(); // 0x6D02B0 on 0x87F7E8 (MERGE: the map object's tab layer)
 	return true;
 }

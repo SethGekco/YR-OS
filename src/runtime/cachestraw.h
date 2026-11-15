@@ -14,7 +14,8 @@
 class CacheStraw : public Straw
 {
 public:
-	// A block of `size` bytes of its own (Buffer(int), 0x43ADC0, inlined).
+	// A block of `size` bytes of its own (Buffer(int), 0x43ADC0, called
+	// from the inlined constructor).
 	explicit CacheStraw(int size);
 	~CacheStraw() override;
 

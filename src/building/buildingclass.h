@@ -1398,6 +1398,19 @@ public:
 	// Named by behavior.
 	static BuildingClass * Cast(AbstractClass * object);
 
+	// (?) Whether the player at this computer (HouseClass::CurrentPlayer)
+	// sees `cell` with psychic detection on behalf of `house`'s doings:
+	// false when the player is allied with `house` (HouseClass::
+	// IsAlliedWith); else whether any of the player's
+	// PsychicDetectionBuildings that works (IsPowerOnline, slot 212) stands
+	// within its type's PsychicDetectionRadius cells (times 256 leptons) of
+	// the cell: the distance from its position (GetCoords, slot 18) to the
+	// cell's centre (CellClass::GetCellCoords), Math::sqrt of the summed
+	// squares, truncated. A __fastcall (`house` in ECX, `cell` in EDX);
+	// AnimClass::Update asks it for a PsiWarning animation, which is hidden
+	// unless it answers true. Named by behavior.
+	static bool PsychicDetects(HouseClass const * house, CellClass const * cell);
+
 	// Slot 79 (+0x13C): only a deployed vehicle (the type's IsVehicle) is
 	// selectable like a unit: TechnoClass's answer then, false otherwise.
 	bool CanBeSelectedNow() const override;

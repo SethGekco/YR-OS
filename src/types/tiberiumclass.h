@@ -158,6 +158,55 @@ public:
 	static void InitAllGrowthLogic();
 	static void FreeAllGrowthLogic();
 
+	// (?) One ore type's SpreadLogic blocks freed and nulled and its count
+	// zeroed (the queue's node slots 0 to Count nulled first), as in
+	// FreeAllSpreadLogic. Named by behavior.
+	void FreeSpreadLogic();
+	// (?) The GrowthLogic twin. Named by behavior.
+	void FreeGrowthLogic();
+
+	// (?) A step of spreading (LogicClass::Update through Spread_All):
+	// nothing without a queue, with an empty one or with SpreadPercentage
+	// not above 0.00001. Otherwise up to n cells spread, n = 1 + |draw| %
+	// m (m = the queue's count times SpreadPercentage, truncated, held to
+	// 5..25). The queue is built afresh first when its count is above
+	// SurfaceDataCount() - 20. Each cell taken off the queue counts the
+	// neighbours that could take ore (CellClass::CanTiberiumGerminate with
+	// no ore named): none clears its byte; otherwise the cell spreads
+	// (CellClass::SpreadTiberium, unforced; its answer is not read), it
+	// counts as one of the n and, with more than one such neighbour, is
+	// queued again with key 0 and its byte set. Named by behavior.
+	void SpreadStep();
+
+	// (?) A step of growing: the GrowthLogic twin with m held to 5..50 and
+	// n cells taken off the queue whatever happens to them (rebuilt first
+	// when the count is above SurfaceDataCount() - 2n). A cell of this ore
+	// grows (CellClass::GrowTiberium, its answer not read); with fewer than
+	// 12 units on it after that it is queued again, key = this frame plus
+	// the absolute value of a draw's remainder modulo 50, its byte set,
+	// and offered for spreading (RegisterForSpread); with 12 its byte is
+	// cleared. A cell of another ore or none is dropped with its byte left
+	// set. Named by behavior.
+	void GrowthStep();
+
+	// (?) For every ore type whose SpreadLogic timer has run out:
+	// SpreadStep, then the timer restarted for Spread frames. Nothing
+	// while the scenario's TiberiumGrowthEnabled (+0x34A6) is off. Called
+	// by LogicClass::Update every frame. Named by behavior.
+	static void Spread_All();
+
+	// (?) The growing twin: GrowthStep, then the GrowthLogic timer
+	// restarted for Growth frames, times 0.3 when the scenario's
+	// TiberiumGrows flag is set (truncated). Named by behavior.
+	static void Growth_All();
+
+	// (?) The [Tiberiums] list of `ini`: for each entry with a value (read
+	// into 24 bytes), the ore type at the index the entry's key names
+	// (atoi), or a new one named by the value when the index is not below
+	// the count; then that type reads its section (slot 25). True. Called
+	// by RulesClass::Read_File. Named by behavior.
+	static bool Read_All(INIClass * ini);
+
 	int ArrayIndex = -1;  // +0x98
 	int Spread = 0;                // +0x9C
 	double SpreadPercentage = 0.0; // +0xA0

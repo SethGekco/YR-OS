@@ -25,6 +25,12 @@ extern int (*ImeNotifyHandler)(void * context, unsigned action, unsigned index, 
 long Ime_Get_Composition_String(void * context, unsigned index, void * buffer, unsigned length);
 extern long (*ImeCompositionHandler)(void * context, unsigned index, void * buffer, unsigned length);
 
+// ImmAssociateContext (the import thunk 0x7C8A1C): `context` (an HIMC;
+// null: none) becomes the input method context of `window`; answers the
+// one it had. Without a handler nothing is recorded and null answers.
+void * Ime_Associate_Context(void * window, void * context);
+extern void * (*ImeAssociateHandler)(void * window, void * context);
+
 // MultiByteToWideChar (0x7E11C4) with CP_ACP and no flags: widens `length`
 // bytes of `text` (-1: up to and with its terminator) into `out` (at most
 // `capacity` units) and answers the units written; 0 when they do not fit

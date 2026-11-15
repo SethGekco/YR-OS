@@ -38,6 +38,14 @@ CCFileClass::CCFileClass(char const * fileName)
 	CDFileClass::SetFileName(fileName);
 }
 
+// gamemd 0x535A70 CCFileClass::~CCFileClass()
+CCFileClass::~CCFileClass()
+{
+	Position = 0; // +0x64
+	// The Buffer at +0x58 goes (0x43AE50), then CDFileClass's destructor
+	// (inlined: its vtable, then 0x431B80).
+}
+
 // gamemd 0x473FC0 CCFileClass::SetFileName(const char*)
 char const * CCFileClass::SetFileName(char const * fileName)
 {

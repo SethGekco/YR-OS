@@ -14,8 +14,7 @@ class LightConvertClass;
 // A playing animation (YRpp AnimClass.h): an ObjectClass (0xAC bytes)
 // followed by its stage counter and state, with the original offsets. The
 // class is concrete: the slots its vtable (0x7E3354) overrides with bodies
-// that are not converted yet (Update 0x423AC0, DrawIt 0x422CA0, the
-// destructor and others) run ObjectClass's bodies meanwhile (MERGE).
+// that are not converted yet run ObjectClass's bodies meanwhile (MERGE).
 class AnimClass : public ObjectClass
 {
 public:
@@ -36,6 +35,20 @@ public:
 	// AbstractClass::Internal_Save.
 	long Save(IStream * stream, int clearDirty) override;
 
+	// Slot 5 (+0x14), IPersistStream: ObjectClass's Load (a failure is
+	// answered as it is); both sound handles start afresh; the type, the
+	// followed object, the attached bullet and the house are swizzled;
+	// then the palette again: the colour scheme at LightConvertIndex (an
+	// index past the list leaves LightConvert as read), or for a negative
+	// index the first scheme of the palette PaletteName names
+	// (ColorScheme::GeneratePalette), else none.
+	long Load(IStream * stream) override;
+
+	// Not game functions: the fields at their offsets in the saved image
+	// (see AbstractClass::Pack_Image); the sound handles are not written.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 10 (+0x28): ObjectClass's part first. The object it followed
 	// going away: it leaves the map (DisplayClass::Remove), the object is
 	// told the animation is gone (slot 24), it follows nothing, cannot go
@@ -52,10 +65,25 @@ public:
 	// register held; here they are 0.
 	void ComputeCRC(CRCEngine & crc) const override;
 
-	// The loading path and the tests' doubles: nothing but ObjectClass's
-	// construction and the fields' defaults below (not the executable's
-	// constructor; the animation is not listed in Array).
+	// The tests' doubles: nothing but ObjectClass's construction and the
+	// fields' defaults below (the animation is not listed in Array). The
+	// executable's argument-free constructor, the one its class factory
+	// makes a saved game's animations with, is ConstructNoInit.
 	AnimClass() = default;
+
+	// 0x422720, the class factory's constructor (CreateInstance 0x6C3A10)
+	// run over an object the C++ default constructor made (ObjectClass's
+	// part, 0x5F3900, ran there): the stage at 0 with its timer started now,
+	// no type, followed object, palette or palette index (-1), TintColor
+	// 1000, no depth adjustments, every state flag cleared but
+	// RemainingIterations 1 and SkipProcessOnce, the tumble zeroed with
+	// identity angles, Accum 0, no loop delay; the animation joins Array,
+	// both sound handles are made again and it is flagged alive. Nothing
+	// else is written (FlamingGuyCoords, PaletteName, TranslucencyLevel,
+	// AttachedBullet, Owner, AnimFlags, IsInert, IsFogged and
+	// FlamingGuyExpire keep what they hold: a loaded image fills them) and
+	// no id is made.
+	void ConstructNoInit();
 
 	// Slot 8 (+0x20): the animation is announced as gone; in a game the
 	// object it followed is put out (Extinguish, HasParachute cleared)
@@ -134,9 +162,47 @@ public:
 	// use (30 x 30 without a picture).
 	void Middle();
 
+	// Slot 23 (+0x5C): the animation's frame (src/anim/animupdate.cpp).
+	// The start sound follows it; a burning infantryman runs
+	// (UpdateFlamingGuy, then ObjectClass's Update); PsiWarning, the rules'
+	// Behind animation and HideIfNoOre decide Invisible; a MakeInfantry
+	// animation holds its sub-cell. A tumble that bounced or hit this frame
+	// (AnimExtras 1 or 2) splashes in water (the last SplashList entry for
+	// IsMeteor, else Wake and the first), else plays ExpireAnim with
+	// damage and a flash; out of water (or high) it leaves its Spawns
+	// (two draws of 0..SpawnCount) and, IsTiberium, seeds ore around it;
+	// then it is gone. Otherwise the trailer, the drop zone check, the
+	// wait states (UnableToContinue, SkipProcessOnce, LoopDelay), the
+	// animated-ore check, the frame step, damage over time (Accum), the
+	// middle frame, PingPong, and at the end of a run another loop, the
+	// Next type, an infantryman (MakeInfantry) or the end (TimeToDie,
+	// UnInit).
+	void Update() override;
+
 	// Slot 65 (+0x104): nothing (false) while the animation waits out its
 	// LoopDelay; else ObjectClass's body.
 	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override;
+
+	// Slot 69 (+0x114): nothing below the minimum frame rate for a type of
+	// DetailLevel above 1, for an Invisible animation, a type above the
+	// options' DetailLevel, a fogged one whose type ShouldFogRemove, or no
+	// picture (slot 27). The frame is Start plus the stage; the flags
+	// AnimFlags, translucent under a temporal (4, DoubleThick 6), and,
+	// within the options' TranslucencyDetailLevel, by the type's fading
+	// (Translucent: past 0.6, 0.4, 0.2 of End), its Translucency (25, 50,
+	// 75) or TranslucencyLevel (nothing from 15 or 16 up); 0x800 unless
+	// shadowed (1). The palette and brightness: a veins type the player's
+	// colour scheme's (the terrain light under it), a tile animation the
+	// cell's (made when missing), else LightConvert (TintColor), else
+	// ANIM.PAL or AltPalette's first scheme (the normal light), unless
+	// UseNormalLight (1000). A tumbler (HasExtras) draws its ground
+	// picture (0x2601) first. A building's animation is tinted with
+	// LaserTargetColor under an airstrike and ForceShieldColor when force
+	// shielded; never on a shrouded cell. Then a Tiled type draws a column
+	// up past the screen's top through ANIM.PAL, a Flat one once (3 closer,
+	// gradient 0), any other once (2 closer, gradient 2) and its Shadow
+	// half the frames on at `location`.
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
 
 	// Slot 60 (+0xF0): sets the animation's sub-cell bit
 	// (CellClass::OccupationBitOfPosition, as a byte: none for a bit of 8

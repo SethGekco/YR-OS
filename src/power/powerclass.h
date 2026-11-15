@@ -36,9 +36,33 @@ public:
 	// the next variable). Named by behavior.
 	static WideChar PowerTipBuffer[0x80]; // 0xAC4D30
 
-	// (?) POWERP.SHP, the power bar's pieces (loaded by 0x63F7C0, not
-	// converted; null until then). Named by behavior.
+	// (?) POWERP.SHP, the power bar's pieces (loaded by Init_For_House;
+	// null until then), and whether it is a block of its own. Named by
+	// behavior.
 	static SHPStruct * PowerBarShape; // 0xAC4E74
+	static bool PowerBarShapeOwned;   // 0xAC4E78
+
+	// Slot 5 (+0x14) as PowerClass has it: a jump to the radar layer's
+	// One_Time (RadarClass::One_Time).
+	void One_Time();
+
+	// Slot 7 (+0x1C) as PowerClass has it: the radar layer's Init_Clear
+	// first; then PowerOutput and PowerDrain -1, both timers started on
+	// the system clock (SystemTimer::GetTime) with no time left, the
+	// blink count, the three runs and the moving flag cleared.
+	// SidebarClass::Init_Clear calls it.
+	void Init_Clear();
+
+	// Slot 50 (+0xC8; YRpp DisposeOfArt) as PowerClass has it: the radar
+	// layer's first, then PowerBarShape freed when it is its own block
+	// (PowerBarShapeOwned cleared). Quirk kept: the pointer is not
+	// cleared, so it dangles after a free.
+	void DisposeOfArt();
+
+	// Slot 53 (+0xD4; YRpp Init_For_House) as PowerClass has it: the radar
+	// layer's first, then POWERP.SHP read whole into PowerBarShape
+	// (FileSystem::LoadWholeFileEx, PowerBarShapeOwned).
+	void Init_For_House();
 
 	// Slot 16 (+0x40; YRpp GScreenClass::Draw) as PowerClass has it: the
 	// power bar on the sidebar surface (DSurface::Sidebar), then the radar

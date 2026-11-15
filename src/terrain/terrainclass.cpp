@@ -147,6 +147,29 @@ TerrainClass::TerrainClass(TerrainTypeClass * type, CellStruct const & cell)
 	TargetIndex.Add_Index(Fetch_ID(), this); // 0x410220
 }
 
+// gamemd 0x71BDF0 TerrainClass::TerrainClass()
+void TerrainClass::ConstructNoInit()
+{
+	// ObjectClass's constructor (0x5F3900) ran when the C++ object was
+	// made. The members, in the executable's words:
+	Animation.Value = 0;                                // +0xAC
+	Animation.HasChanged = false;                       // +0xB0
+	Animation.Timer.StartTime = Unsorted::CurrentFrame; // +0xB4; 0xA8ED84
+	Animation.Timer.TimeLeft = 0;                       // +0xBC
+	Animation.Rate = 0;                                 // +0xC0
+	Animation.Step = 1;                                 // +0xC4
+	Type = nullptr;                                     // +0xC8
+	IsBurning = false;                                  // +0xCC
+	IsCrumbling = false;                                // +0xCD
+	unknown_rect_D0 = RectangleStruct{0, 0, 0, 0};      // +0xD0
+	// The four vtable words (0x7F522C, 0x7F5200, 0x7F5224, 0x7F521C) are
+	// the language's part.
+	Array.AddItem(this); // 0xA8E988, inlined
+	// IndexClass::Add_Index inlined on the table at 0xB0E840 under the id
+	// the object has (0x410220, through the interface at +0x04).
+	TargetIndex.Add_Index(Fetch_ID(), this);
+}
+
 // gamemd 0x71BFB0 TerrainClass::Mark(MarkType)
 bool TerrainClass::Mark(MarkType mark)
 {

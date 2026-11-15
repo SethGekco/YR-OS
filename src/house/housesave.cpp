@@ -286,9 +286,11 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	image[0x241] = MapIsClear ? 1 : 0;
 	image[0x242] = IsTiberiumShort ? 1 : 0;
 	image[0x244] = HasBeenThieved ? 1 : 0;
+	image[0x245] = Repairing ? 1 : 0;
 	image[0x246] = IsBuiltSomething ? 1 : 0;
 	image[0x249] = AllToHunt ? 1 : 0;
 	image[0x24A] = IsParanoid ? 1 : 0;
+	image[0x24B] = IsToLook ? 1 : 0;
 	Put32(image, 0x24C, static_cast<unsigned>(IQLevel2));
 	Put32(image, 0x250, static_cast<unsigned>(AIMode));
 	PutVector(image, 0x254, Supers);
@@ -407,6 +409,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	Put32(image, 0x5600, static_cast<unsigned>(EnemyHouseIndex));
 	PutVector(image, 0x5604, AngerNodes);
 	PutVector(image, 0x561C, ScoutNodes);
+	PutTimer(image, 0x5634, AITimer);
 	Put32(image, 0x564C, static_cast<unsigned>(ProducingBuildingTypeIndex));
 	Put32(image, 0x5650, static_cast<unsigned>(ProducingUnitTypeIndex));
 	Put32(image, 0x5654, static_cast<unsigned>(ProducingInfantryTypeIndex));
@@ -431,6 +434,9 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	PutCell(image, 0x5784, NukeTarget);
 	Put32(image, 0x5788, Allies);
 	PutTimer(image, 0x5798, TeamDelayTimer);
+	PutTimer(image, 0x57A4, TriggerDelayTimer);
+	PutTimer(image, 0x57BC, SpeakPowerDelayTimer);
+	PutTimer(image, 0x57D4, SpeakMaxedDelayTimer);
 	for (int y = 0; y < 130; ++y) {
 		for (int x = 0; x < 130; ++x) {
 			Put32(image, 0x57E4 + 4 * (y * 130 + x), ThreatPosedEstimates[y][x]);
@@ -505,9 +511,11 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	MapIsClear = image[0x241] != 0;
 	IsTiberiumShort = image[0x242] != 0;
 	HasBeenThieved = image[0x244] != 0;
+	Repairing = image[0x245] != 0;
 	IsBuiltSomething = image[0x246] != 0;
 	AllToHunt = image[0x249] != 0;
 	IsParanoid = image[0x24A] != 0;
+	IsToLook = image[0x24B] != 0;
 	IQLevel2 = static_cast<int>(Get32(image, 0x24C));
 	AIMode = static_cast<int>(Get32(image, 0x250));
 	LastBuiltBuildingType = static_cast<int>(Get32(image, 0x26C));
@@ -623,6 +631,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	AttackTimer = GetTimer(image, 0x55F0);
 	InitialAttackDelay = static_cast<int>(Get32(image, 0x55FC));
 	EnemyHouseIndex = static_cast<int>(Get32(image, 0x5600));
+	AITimer = GetTimer(image, 0x5634);
 	ProducingBuildingTypeIndex = static_cast<int>(Get32(image, 0x564C));
 	ProducingUnitTypeIndex = static_cast<int>(Get32(image, 0x5650));
 	ProducingInfantryTypeIndex = static_cast<int>(Get32(image, 0x5654));
@@ -647,6 +656,9 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	NukeTarget = GetCell(image, 0x5784);
 	Allies = Get32(image, 0x5788);
 	TeamDelayTimer = GetTimer(image, 0x5798);
+	TriggerDelayTimer = GetTimer(image, 0x57A4);
+	SpeakPowerDelayTimer = GetTimer(image, 0x57BC);
+	SpeakMaxedDelayTimer = GetTimer(image, 0x57D4);
 	for (int y = 0; y < 130; ++y) {
 		for (int x = 0; x < 130; ++x) {
 			ThreatPosedEstimates[y][x] = Get32(image, 0x57E4 + 4 * (y * 130 + x));

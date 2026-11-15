@@ -4,6 +4,16 @@
 #include <cstring>
 #include <new>
 
+// gamemd 0x632F90 BlowPipe::~BlowPipe() (deleting)
+BlowPipe::~BlowPipe()
+{
+	if (Engine != nullptr) {
+		delete Engine; // 0x437FC0, then operator delete (0x7C8B3D)
+	}
+	Engine = nullptr;
+	// Pipe::~Pipe (0x631C80) unchains.
+}
+
 // gamemd 0x438060 BlowPipe::Flush() (?)
 int BlowPipe::Flush()
 {

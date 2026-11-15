@@ -1,19 +1,34 @@
 // The loading screen's manager (wave 17a, shell pass): the instance's
 // making and freeing, the layout, the archives and palettes, and the text
-// helpers the drawing code (0x552D60, not converted) calls.
+// helpers; the drawing itself (wave 18a).
 #include "ui/loadprogressmanager.h"
 
 #include "bitfont/bitfont.h"
+#include "convert/colorscheme.h"
+#include "coopcamp/coopcampaignini.h"
 #include "drawing/drawing.h"
+#include "drawing/shapedraw.h"
+#include "drawing/textprint.h"
 #include "drawing/videomodeset.h"
+#include "file/ccfileclass.h"
+#include "file/filesystem.h"
+#include "game/initialvalues.h"
 #include "graphics/surface.h"
+#include "ini/cciniclass.h"
 #include "mix/mixfileclass.h"
+#include "mpgamemode/mpgamemodeclass.h"
+#include "runtime/color.h"
 #include "runtime/gamenew.h"
+#include "scenario/previewclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
+#include "text/stringtable.h"
 #include "ui/ownerdraw.h"
+#include "ui/progressscreenclass.h"
 
+#include <cstdio>
+#include <cstring>
 #include <new>
 
 LoadProgressManager * LoadProgressManager::Instance = nullptr; // 0xABC9BC
@@ -44,6 +59,81 @@ unsigned Component(unsigned pixel, int down, int up)
 {
 	unsigned const word = (pixel & 0xFFFFu) >> (static_cast<unsigned>(down) & 31u);
 	return (word << (static_cast<unsigned>(up) & 31u)) & 0xFFu;
+}
+
+char const * const SourceFile = "D:\\ra2mdpost\\LdPrgMgr.cpp"; // 0x829AC8
+
+// The string table's text of `label` (StringTable::LoadString, 0x734E60,
+// with this file's name and `line`).
+WideChar const * Text(char const * label, int line)
+{
+	return StringTable::LoadString(label, nullptr, SourceFile, line);
+}
+
+// The scheme's colour (its BaseColor as hue, saturation and value,
+// HsvColor::ToRgb 0x517440 on scheme + 0x308) packed for the display (in
+// line). Deliberate guard (the executable reads through null): no scheme
+// packs 0.
+unsigned SchemePixel(ColorScheme const * scheme)
+{
+	if (scheme == nullptr) {
+		return 0;
+	}
+	HsvColor const hsv{scheme->BaseColor.R, scheme->BaseColor.G, scheme->BaseColor.B};
+	ColorStruct rgb;
+	hsv.ToRgb(&rgb);
+	return Drawing::RGB_To_Int(rgb.R, rgb.G, rgb.B);
+}
+
+// Frame 0 of `shape` at `where` within `screen` (CC_Draw_Shape 0x4AED70:
+// flag 0x400, brightness 1000, the rest 0). Deliberate guard (the
+// executable faults on a null palette when the shape is there): no
+// palette draws nothing. A null shape draws nothing (CC_Draw_Shape's own
+// test).
+void DrawShape(Surface * surface, ConvertClass * convert, SHPStruct * shape, Point2D const & where,
+	RectangleStruct const & screen)
+{
+	if (convert == nullptr) {
+		return;
+	}
+	CC_Draw_Shape(surface, convert, shape, 0, &where, &screen, 0x400, nullptr, 0, 0, 1000, 0, nullptr, 0, 0, 0);
+}
+
+// `text` copied into `buffer` of `size` characters (wcscpy, 0x7CA489, in
+// the executable unbounded into a stack buffer: here cut to fit).
+// Deliberate guard (the executable's wcscpy faults): null copies empty.
+void CopyText(WideChar * buffer, int size, WideChar const * text)
+{
+	int i = 0;
+	if (text != nullptr) {
+		for (; i < size - 1 && text[i] != 0; ++i) {
+			buffer[i] = text[i];
+		}
+	}
+	buffer[i] = 0;
+}
+
+// A 640 or 800 by 600 position on this screen (CentrePoint in line).
+Point2D Centred(int x, int y)
+{
+	Point2D point{x, y};
+	LoadProgressManager::CentrePoint(&point);
+	return point;
+}
+
+// The observer test of LAN and Internet games, as the executable reads it
+// each time (the first player's SpectatorFlag, +0x6B, -1).
+bool IsObserver()
+{
+	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
+	return (mode == 3 || mode == 4) && NodeNameType::Array.Items[0]->SpectatorFlag == 0xFFFFFFFFu; // 0xA8DA78
+}
+
+// Slot 2 of the game mode (0xA8B23C), false without one: a co-op campaign.
+bool IsCoop()
+{
+	MPGameModeClass * const mode = SessionClass::Instance.MPGameMode; // 0xA8B23C
+	return mode != nullptr && mode->vt_entry_08(); // slot 2
 }
 
 } // namespace
@@ -246,4 +336,229 @@ void LoadProgressManager::DrawText(WideChar const * text, Surface * surface, Rec
 	unsigned const blue = Component(pixel, Drawing::BlueShiftLeft, Drawing::BlueShiftRight);    // 0x8A0DD8, 0x8A0DDC
 	unsigned const color = (blue << 16) | (green << 8) | red;
 	OwnerDraw::DrawWideText(surface, text, &box, BitFont::Instance, color, style, 0xC, 0, 0, 0); // 0x621040
+}
+
+// gamemd 0x552D60 LoadProgressManager::Draw()
+void LoadProgressManager::Draw()
+{
+	bool const narrow = Drawing::RenderWidth == 640; // 0x8A00A4 against 0x7F5BE0
+	// operator new(0x20) (0x7C8E17) and BSurface's constructor inline
+	// (XSurface's, two bytes a pixel, a buffer of its own). Quirk kept: an
+	// earlier surface is not freed.
+	ProgressSurface = GameNew<BSurface>(Drawing::RenderWidth, Drawing::RenderHeight); // +0x60; 0x8A00A8
+	if (ProgressSurface == nullptr) {
+		return;
+	}
+	RectangleStruct const screen{0, 0, Drawing::RenderWidth, Drawing::RenderHeight};
+	// The constant colour at 0xA83CD9 (black) packed in line.
+	unsigned const black = Drawing::RGB_To_Int(InitialValues::g_a83cd9, InitialValues::g_a83cda, InitialValues::g_a83cdb);
+	ProgressSurface->FillRectEx(screen, screen, black); // slot 4
+	ScenarioClass & scenario = *ScenarioClass::Instance; // 0xA8B230
+
+	if (SessionClass::Instance.GameMode == 0) { // 0xA8B238
+		char const * const background = narrow ? scenario.LS640BkgdName : scenario.LS800BkgdName; // +0x367C, +0x36BC
+		if (background[0] == '\0') {
+			return;
+		}
+		OwnerDraw::ReloadLoadScreenSidePalette(scenario.LS800BkgdPal); // +0x36FC; 0x72B390
+		LoadMessage = nullptr; // +0x3C
+		if (scenario.LSLoadMessage[0] != '\0') { // +0x362C
+			LoadMessage = Text(scenario.LSLoadMessage, 0x297);
+		}
+		LoadBriefing = nullptr; // +0x40
+		if (scenario.LSBrief[0] != '\0') { // +0x364B
+			LoadBriefing = Text(scenario.LSBrief, 0x29B);
+		}
+		int const side = ProgressScreenClass::Instance.GetSide(); // 0xAC4F58; 0x642B20
+		char const * const title = OwnerDraw::TitleBarShapeName(Drawing::RenderWidth, Drawing::RenderHeight, side); // 0x72B2F0
+		char const * const splash = OwnerDraw::SplashBarShapeName(Drawing::RenderWidth, Drawing::RenderHeight, side); // 0x72B310
+		// Quirk kept: shapes loaded by an earlier call are not freed.
+		TitleBarSHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(title, TitleBarSHP_loaded)); // 0x4A38D0; +0x44, +0x50
+		LoadBarSHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(splash, LoadBarSHP_loaded)); // +0x4C, +0x52
+		LoadScreenSHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(background, LoadScreenSHP_loaded)); // +0x48, +0x51
+		ConvertClass * const screenConvert = OwnerDraw::GetLoadScreenConvert();   // 0x72B340
+		ConvertClass * const sideConvert = OwnerDraw::GetLoadScreenSideConvert(); // 0x72B360
+		ConvertClass * const splashConvert = OwnerDraw::GetSplashBarConvert();    // 0x72B380
+
+		Point2D where{TitleBarRect.X, TitleBarRect.Y}; // +0x0C
+		if (TitleBarSHP != nullptr) {
+			DrawShape(ProgressSurface, screenConvert, TitleBarSHP, where, screen);
+		} else {
+			ProgressSurface->FillRectEx(screen, TitleBarRect, black);
+		}
+		// The X stays the title bar's.
+		where.Y = LoadBarSHPRect.Y; // +0x20
+		DrawShape(ProgressSurface, sideConvert, LoadScreenSHP, where, screen);
+		where.Y = LoadScreenSHPRect.Y; // +0x30
+		if (LoadBarSHP != nullptr) {
+			DrawShape(ProgressSurface, splashConvert, LoadBarSHP, where, screen);
+		} else {
+			ProgressSurface->FillRectEx(screen, LoadScreenSHPRect, black);
+		}
+
+		Point2D const message{TitleBarRect.X + 10, TitleBarRect.Y + 10};
+		ColorScheme * const scheme = ProgressScreenClass::Instance.GetSideScheme(); // 0x642B30
+		if (LoadMessage != nullptr) {
+			Point2D printed;
+			// Quirk kept: the message is the format (a '%' in it reads
+			// arguments that are not there).
+			Fancy_Text_Print_Wide(&printed, LoadMessage, ProgressSurface, &screen, &message, scheme, nullptr, 0x19); // 0x4A61C0
+		}
+		if (LoadBriefing == nullptr) {
+			return;
+		}
+		int const x = (narrow ? scenario.LS640BriefLocX : scenario.LS800BriefLocX) + LoadBarSHPRect.X; // +0x366C, +0x3674
+		int const y = (narrow ? scenario.LS640BriefLocY : scenario.LS800BriefLocY) + LoadBarSHPRect.Y; // +0x3670, +0x3678
+		// The copy's stack buffer runs to the end of the frame (0xFF0 bytes).
+		WideChar briefing[0x7F8];
+		CopyText(briefing, 0x7F8, LoadBriefing);
+		unsigned const pixel = SchemePixel(scheme);
+		// The text measured (GetTextDimension, 400 wide), the backdrop and
+		// the text in line as DrawTextBackdrop and DrawText draw them (the
+		// backdrop measures again).
+		int width = 0;
+		int height = 0;
+		BitFont::Instance->GetTextDimension(briefing, &width, &height, 400); // 0x89C4D0; 0x433CF0
+		DrawTextBackdrop(briefing, ProgressSurface, x, y, 400, 0, false);
+		RectangleStruct const box{x, y, width, height};
+		DrawText(briefing, ProgressSurface, &box, pixel, 0);
+		return;
+	}
+
+	int const country = NodeNameType::Array.Items[0]->GetCountry(); // 0xA8DA78; 0x696F10
+	// The background's name (a 0x20-byte stack buffer: a longer co-op
+	// name runs into locals not built yet; here room for any).
+	char name[0x104] = {};
+	ConvertClass * convert = nullptr;
+	bool custom = false;
+	if (IsCoop()) {
+		CoopCampaignINIClass::Entry * entry = nullptr;
+		CoopCampaignINIClass::Instance.FindEntry(SessionClass::Instance.ScenarioFilename, &entry); // 0x89F518; 0xA8B8E0; 0x49E400
+		// Deliberate guard (the executable reads through the null entry):
+		// no entry for the scenario gives the plain background.
+		if (entry != nullptr && entry->LoadScreenPalette.Length() != 0 && entry->LoadScreen.Length() != 0) { // +0x48, +0x44; 0x7B54B0
+			OwnerDraw::ReloadLoadScreenCustomPalette(entry->LoadScreenPalette.PeekBuffer()); // 0x7B5400; 0x72B820
+			convert = OwnerDraw::GetLoadScreenCustomConvert(); // 0x72B520
+			std::snprintf(name, sizeof name, "%s", entry->LoadScreen.PeekBuffer()); // strcpy in line
+			custom = true;
+		}
+	}
+	if (!custom) {
+		char const * const size = narrow ? "640" : "800"; // 0x8297E0, 0x8297DC
+		// The formats' table at 0x8297A8 (the countries' order of the
+		// player palettes).
+		static char const * const formats[10] = {
+			"ls%sustates.shp", "ls%skorea.shp", "ls%sfrance.shp", "ls%sgermany.shp", "ls%sukingdom.shp",
+			"ls%slibya.shp", "ls%siraq.shp", "ls%scuba.shp", "ls%srussia.shp", "ls%syuri.shp",
+		};
+		if (IsObserver()) {
+			std::snprintf(name, sizeof name, "ls%sobs.shp", size); // 0x7C8EF4
+		} else if (country >= 0 && country < 10) {
+			std::snprintf(name, sizeof name, formats[country], size);
+		}
+		// Deliberate: another country leaves the buffer as the stack had
+		// it in the executable; empty here (nothing is loaded).
+		convert = OwnerDraw::GetLoadScreenPlayerConvert(); // 0x72B500
+	}
+	LoadScreenSHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(name, LoadScreenSHP_loaded)); // +0x48, +0x51
+
+	// Quirk kept: the scenario file is read (digested, no comments) into
+	// an INI that nothing reads. Both are destroyed at the end.
+	CCINIClass ini;
+	CCFileClass file(SessionClass::Instance.ScenarioFilename); // 0x4739F0
+	ini.ReadCCFile(&file, true, false); // 0x4741F0
+	// operator new(4) and the constructor (0x6406E0). Deliberate guard
+	// (the executable calls the readers on null): without the block no
+	// preview is read or drawn.
+	PreviewClass * const preview = GameNew<PreviewClass>();
+	if (preview != nullptr) {
+		if (scenario.IsRandom) { // +0x34BD
+			preview->ReadPCXPreview("RandMap.img"); // 0x829ABC; 0x641DB0
+		} else {
+			preview->ReadPreview(SessionClass::Instance.ScenarioFilename); // 0x641EE0
+		}
+	}
+	Point2D corner;
+	Point2D const frame{LoadBarSHPRect.X, LoadBarSHPRect.Y}; // +0x1C
+	OwnerDraw::CopyPoint(&corner, &frame); // 0x72A9C0
+	if (convert != nullptr && LoadScreenSHP != nullptr) {
+		DrawShape(ProgressSurface, convert, LoadScreenSHP, corner, screen);
+	}
+	unsigned const pixel = SchemePixel(ProgressScreenClass::Instance.GetLocalScheme()); // 0x642B60
+	if (preview != nullptr) {
+		preview->DrawMap(*ProgressSurface); // 0x640A40
+		delete preview; // 0x6406F0, 0x7C8B3D
+	}
+
+	// The country's name, right-aligned in a box of 200 by 20.
+	static char const * const names[10] = {
+		"Name:Americans", "Name:Alliance", "Name:French", "Name:Germans", "Name:British", "Name:Africans",
+		"Name:Arabs", "Name:Confederation", "Name:Russians", "Name:YuriCountry",
+	};
+	WideChar const * title = nullptr; // null for another country
+	if (IsObserver()) {
+		title = Text("Name:Observer", 0xB2);
+	} else if (country >= 0 && country < 10) {
+		title = Text(names[country], 0xB7 + country * 2);
+	}
+	Point2D const titleAt = Centred(narrow ? 0x181 : 0x21C, narrow ? 0x1B4 : 0x136);
+	RectangleStruct const titleBox{titleAt.X, titleAt.Y, 0xC8, 0x14};
+	Point2D place;
+	Point2D const titleCorner{titleBox.X, titleBox.Y};
+	OwnerDraw::CopyPoint(&place, &titleCorner);
+	// In line as DrawTextBackdrop (align 2) and DrawText (style 2) do.
+	DrawTextBackdrop(title, ProgressSurface, place.X, place.Y, titleBox.Width, 2, false);
+	DrawText(title, ProgressSurface, &titleBox, pixel, 2);
+
+	if (!IsObserver()) {
+		// The country's unit name, upper-cased, in black (quirk kept:
+		// black on the black fill), no backdrop.
+		static char const * const units[10] = {
+			"Name:Para", "Name:BEAGLE", "Name:GTGCAN", "Name:TNKD", "Name:SNIPE", "Name:DTRUCK", "Name:DESO",
+			"Name:TERROR", "Name:TTNK", "Name:YURI",
+		};
+		WideChar const * const unit = country >= 0 && country < 10 ? Text(units[country], 0xF7 + country * 2) : nullptr;
+		WideChar upper[0x80]; // 0x100 bytes on the stack
+		CopyText(upper, 0x80, unit);
+		for (WideChar * c = upper; *c != 0; ++c) {
+			// 'a' .. 'z' and 0xE0 .. 0xFE (quirk kept: 0xF7 becomes 0xD7).
+			if ((*c >= 0x61 && *c <= 0x7A) || (*c >= 0xE0 && *c <= 0xFE)) {
+				*c = static_cast<WideChar>(*c - 0x20);
+			}
+		}
+		Point2D const unitAt = Centred(narrow ? 0x10 : 0x14, narrow ? 0x48 : 0x5A);
+		RectangleStruct const unitBox{unitAt.X, unitAt.Y, 0xC8, 0x14};
+		DrawText(upper, ProgressSurface, &unitBox, black, 0); // in line
+
+		// The country's briefing over the box's full width.
+		static char const * const briefs[10] = {
+			"LoadBrief:USA", "LoadBrief:Korea", "LoadBrief:French", "LoadBrief:Germans", "LoadBrief:British",
+			"LoadBrief:Lybia", "LoadBrief:Iraq", "LoadBrief:Cuba", "LoadBrief:Russia", "LoadBrief:YuriCountry",
+		};
+		WideChar const * const brief = country >= 0 && country < 10 ? Text(briefs[country], 0x12A + country * 2) : nullptr;
+		RectangleStruct briefBox;
+		if (IsCoop()) {
+			briefBox = narrow ? RectangleStruct{0x10, 0x7E, 0x13E, 0x68} : RectangleStruct{0x14, 0x17C, 0x18E, 0x82};
+		} else {
+			briefBox = narrow ? RectangleStruct{0x10, 0x7E, 0x13E, 0x68} : RectangleStruct{0x14, 0x9E, 0x18E, 0x82};
+		}
+		Point2D const briefAt = Centred(briefBox.X, briefBox.Y); // 0x554100 on the rectangle
+		briefBox.X = briefAt.X;
+		briefBox.Y = briefAt.Y;
+		Point2D const briefCorner{briefBox.X, briefBox.Y};
+		OwnerDraw::CopyPoint(&place, &briefCorner);
+		// In line as DrawTextBackdrop (the full width; its rectangle made
+		// by 0x42E410) and DrawText do.
+		DrawTextBackdrop(brief, ProgressSurface, place.X, place.Y, briefBox.Width, 0, true);
+		DrawText(brief, ProgressSurface, &briefBox, pixel, 0); // 0x554280
+	}
+
+	WideChar const * const loading = Text("GUI:LoadingEx", 0x365); // 0x82686C
+	RectangleStruct loadingBox;
+	TextBoxRect(&loadingBox); // 0x554150
+	Point2D const loadingCorner{loadingBox.X, loadingBox.Y};
+	OwnerDraw::CopyPoint(&place, &loadingCorner);
+	DrawTextBackdrop(loading, ProgressSurface, place.X, place.Y, loadingBox.Width, 0, false); // 0x5541C0
+	DrawText(loading, ProgressSurface, &loadingBox, pixel, 0);
+	// The file's and the INI's destructors (0x43AE50, 0x535A60, 0x5256F0).
 }

@@ -107,9 +107,7 @@ public:
 // executable's RTTI (vtable 0x7EFDC8: the destructor, Flush, Pipe::End,
 // Pipe::Put_To, Put); the fields are named by behavior, as BlowStraw's.
 // The constructor is inlined into its one user (the PKPipe constructor,
-// 0x632DC0) and carries no marker. Its destructor (0x632F90, another
-// range's; MERGE) deletes the cipher holder; until it is converted the
-// implicit one leaves the holder alone.
+// 0x632DC0) and carries no marker.
 class BlowPipe : public Pipe
 {
 public:
@@ -118,6 +116,10 @@ public:
 		: Control(control)
 	{
 	}
+
+	// Lets go of the cipher (its holder deleted), then unchains (Pipe's
+	// destructor), as BlowStraw's.
+	~BlowPipe() override;
 
 	// (?) Puts the block's waiting tail through (not ciphered) when there
 	// is a cipher, empties the block, then flushes the pipes after it;

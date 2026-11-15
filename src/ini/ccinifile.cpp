@@ -9,12 +9,20 @@
 // gamemd 0x4741F0 CCINIClass::ReadCCFile(FileClass *, bool, bool)
 int CCINIClass::ReadCCFile(FileClass * file, bool digest, bool loadComments)
 {
+	// The executable inlines 0x474320's body here over its FileStraw: the
+	// same instructions, the straw's destructor on every way out.
 	FileStraw straw(file); // vtable 0x7E4D90, inlined
+	return ReadCCData(straw, digest, loadComments);
+	// ~FileStraw 0x7BA590
+}
+
+// gamemd 0x474320 CCINIClass::ReadCCData(Straw&, bool, bool) (?)
+int CCINIClass::ReadCCData(Straw & straw, bool digest, bool loadComments)
+{
 	int const loaded = Load(straw, loadComments) ? 1 : 0; // 0x525A60
 	Digested = false; // +0x40
 	if (loaded == 0 || !digest) {
 		return loaded;
-		// ~FileStraw 0x7BA590
 	}
 	// The executable's 20-byte stack buffer is not cleared: a shorter
 	// stored block leaves stale stack bytes in the comparison below. Zeros

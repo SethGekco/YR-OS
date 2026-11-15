@@ -304,3 +304,40 @@ void BuildingClass::FireLaser(CoordStruct coords)
 	RearmTimer.Clock = coords.Y; // quirk kept: the stack word under the temporary timer
 	RearmTimer.TimeLeft = RulesClass::Instance->PrismSupportDelay; // +0x4A4
 }
+
+#include "cell/cellclass.h"
+#include "house/houseclass.h"
+#include "runtime/math.h"
+
+// gamemd 0x43B4C0 BuildingClass::PsychicDetects(HouseClass const *, CellClass const *) (?)
+bool BuildingClass::PsychicDetects(HouseClass const * house, CellClass const * cell)
+{
+	HouseClass const * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	if (player->IsAlliedWith(house)) { // 0x4F9A50
+		return false;
+	}
+	DynamicVectorClass<BuildingClass *> const & detectors = player->PsychicDetectionBuildings; // +0x128
+	int const count = detectors.Count; // +0x138, read once
+	for (int i = 0; i < count; ++i) {
+		BuildingClass const * const building = detectors.Items[i]; // +0x12C
+		if (!building->IsPowerOnline()) { // slot 212
+			continue;
+		}
+		CoordStruct where;
+		building->GetCoords(&where); // slot 18
+		CoordStruct centre;
+		cell->GetCellCoords(&centre); // 0x480A30
+		// The differences in 32 bits, then (x * x + y * y) + z * z in the
+		// FPU, stored as a double.
+		double const x = static_cast<double>(static_cast<int>(static_cast<unsigned>(where.X) - static_cast<unsigned>(centre.X)));
+		double const y = static_cast<double>(static_cast<int>(static_cast<unsigned>(where.Y) - static_cast<unsigned>(centre.Y)));
+		double const z = static_cast<double>(static_cast<int>(static_cast<unsigned>(where.Z) - static_cast<unsigned>(centre.Z)));
+		double const sum = FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(x, x), FPU::Chop_Multiply(y, y)),
+			FPU::Chop_Multiply(z, z));
+		int const apart = FPU::Ftol(Math::sqrt(sum)); // 0x4CAC40, 0x7C5F00
+		if (apart <= building->Type->PsychicDetectionRadius * 256) { // +0x520; +0x170C
+			return true;
+		}
+	}
+	return false;
+}

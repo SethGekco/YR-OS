@@ -37,17 +37,18 @@ struct HSVColor
 	unsigned char Value;      // +0x02
 };
 
-// The three bytes compared; the executable's own are 0x5175D0 (==) and
-// 0x517590 (!=), in the lower range and not marked here. The vector code
-// over HSVColor (the palette table's colour list) calls them.
+// The three bytes compared. Not a function of the executable: == is
+// inline wherever it is used (0x5175D0 is a one-instruction endless loop,
+// not ==; its caller 0x5175E0 is not converted).
 inline bool operator==(HSVColor const & left, HSVColor const & right)
 {
 	return left.Hue == right.Hue && left.Saturation == right.Saturation && left.Value == right.Value;
 }
-inline bool operator!=(HSVColor const & left, HSVColor const & right)
-{
-	return !(left == right);
-}
+// (?) Whether any of the three bytes differ; a __thiscall member (the
+// executable's class name is HSVClass), free here like ==.
+// VectorClass<HSVClass>'s operator== (0x6281F0, not converted) calls it on
+// each element.
+bool operator!=(HSVColor const & left, HSVColor const & right);
 
 // (?) How far apart two colours are: 2 * |red| + 4 * |green| + 3 * |blue|
 // of the channel differences. Named by behavior.

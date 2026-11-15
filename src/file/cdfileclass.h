@@ -47,6 +47,10 @@ public:
 	explicit CDFileClass(char const * fileName);
 	explicit CDFileClass(Wstring const & fileName);
 
+	// Nothing of its own: the vtable is set back to this class's and
+	// BufferIOFileClass's destructor follows (a jump).
+	~CDFileClass() override;
+
 	// Sets the name; when the search is enabled, there are search paths
 	// and the file does not exist as named, each path plus the name is
 	// tried in turn and the first that exists kept, else the plain name

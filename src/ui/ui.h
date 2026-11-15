@@ -128,6 +128,15 @@ public:
 	// EDX). Named by behavior.
 	static int RunDialog(char const * name, Platform::DialogProc proc, OwnerDraw::DialogControl * control);
 
+	// YRpp's name. One round of the dialogs' wait (wave 18a): the message
+	// pump (Message_Pump), then in a campaign, a skirmish (GameMode 0 or
+	// 5), the lobby (SessionClass::InLobby) or a suspended session the
+	// game's callback (Game::CallBack); otherwise one round of the main
+	// loop when it is not running already (Game::IsInMainLoop), true when
+	// Game::MainLoop answered true (the game is over). False otherwise. A
+	// __fastcall without arguments.
+	static bool Updated();
+
 	// Closes `window`: the input manager runs the message pump (the same
 	// deliberate guard as FocusOnWindow), the owner-draw code fades the
 	// dialog out (0x608070, a seam) and the window is destroyed. When it is

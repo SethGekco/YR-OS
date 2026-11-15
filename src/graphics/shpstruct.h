@@ -20,6 +20,12 @@ struct SHPStruct
 	// GetData.
 	~SHPStruct();
 
+	// YRpp's name (wave 18a): a reference's loaded shape destroyed (as the
+	// destructor destroys a shape: a loaded reference inside it unloaded
+	// first, unlinked, its name freed) and freed; the reference then not
+	// loaded. Nothing for a plain shape or an unloaded reference.
+	void Unload();
+
 	// For a reference whose file has not been read: reads the whole file
 	// (CCFileClass on the reference's name, FileClass::ReadWholeFile) and
 	// keeps it as the loaded shape. A file that cannot be read leaves the
@@ -111,4 +117,19 @@ struct SHPReference : SHPStruct
 
 	// The Index the next reference gets (0x83F870), 1 at the start.
 	static int NextIndex;
+
+	// (?) Every reference's loaded shape unloaded (Unload, inline), the
+	// list kept; then the scratch block of GetData destroyed as a shape
+	// and freed, ScratchData, ScratchSize and ScratchIndex 0. A __fastcall
+	// without arguments; Game::Clear_All_Objects calls it. Named by
+	// behavior (wave 18a).
+	static void Clear_All();
+
+	// (?) Every reference destroyed (the destructor's steps, inline: the
+	// loaded shape deleted, the reference unlinked, its name freed) and
+	// freed, from First along Next (read before each is freed); First
+	// cleared. The scratch block is left alone. A __fastcall without
+	// arguments; System::WinMain and Game::FreeGameData call it. Named by
+	// behavior (wave 18a).
+	static void Delete_All();
 };

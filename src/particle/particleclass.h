@@ -18,8 +18,7 @@ class ParticleSystemClass;
 // (0x7EF954) is ObjectClass's 122 slots and one more, with twelve entries
 // of its own: 3, 5, 6, 8, 11, 12, 30, 34, 66, 69, 73 and 122.
 //
-// Not converted: Load 0x62D7A0 and Save 0x62D810 (they answer
-// AbstractClass's 0). DrawIt and the class's own slot 122 have bodies
+// Load (src/particle/particleload.cpp) and Save are converted. DrawIt and the class's own slot 122 have bodies
 // since wave 11b, so the class is concrete and GameNew
 // (runtime/gamenew.h) makes particles. Field names from YRpp where it has
 // them; the rest by what the constructor stores.
@@ -27,9 +26,17 @@ class ParticleClass : public ObjectClass
 {
 public:
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer;
-	// the byte at +0x130 is set afterwards, whatever the answer. (No class
-	// of the chain packs fields of its own yet: MERGE.)
+	// the byte at +0x130 is set afterwards, whatever the answer.
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 5 (+0x14): ObjectClass's Load (a failure is answered as it
+	// is); the type and the particle system are swizzled. 0.
+	long Load(IStream * stream) override;
+
+	// Not game functions: the fields at their offsets in the saved image
+	// (see AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Every particle (0xA83DC8): the generated vector of
 	// game/initialvalues.h, which the name list calls
@@ -43,9 +50,19 @@ public:
 	// WWMouseClass::MousePalette (0x87F6C8).
 	static ConvertClass * AnimPalette;
 
-	// The loading path and the tests: nothing but ObjectClass's
-	// construction.
+	// The tests' doubles: nothing but ObjectClass's construction. The
+	// executable's argument-free constructor, the one its class factory
+	// makes a saved game's particles with, is ConstructNoInit.
 	ParticleClass() = default;
+
+	// 0x62BB20, the class factory's constructor (CreateInstance 0x6C5690)
+	// run over an object the C++ default constructor made (ObjectClass's
+	// part, 0x5F3900, ran there): no type or system, black, no colour
+	// entry or blend, no velocity, the drift (0, 0, -1), no speed, the
+	// three coordinates the zero ones at 0xAC49D8, no direction or
+	// position, the state bytes 0; the particle joins Array. RemainingEC
+	// and RemainingDC are not written.
+	void ConstructNoInit();
 
 	// A particle of `type` at `coords`, heading for `target`, in `system`.
 	// - Speed is the type's Velocity; a Smoke type (BehavesLike 1) adds -1,

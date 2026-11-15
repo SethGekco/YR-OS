@@ -23,6 +23,7 @@
 #include "runtime/priorityqueue.h"
 #include "tube/tubeclass.h"
 #include "types/tiberiumclass.h"
+#include "w18a_testqueue.h"
 
 #include <cstring>
 
@@ -263,7 +264,7 @@ void TestGrowth()
 	int const surface = SurfaceDataCount();
 	std::vector<char> bytes(static_cast<std::size_t>(surface), 1);
 	std::vector<PriorityQueueNode> nodes(static_cast<std::size_t>(surface + 8));
-	PriorityQueueClass queue{};
+	TestQueue queue{};
 	PriorityQueueNode * heap[9] = {};
 	queue.Capacity = 9;
 	queue.Nodes = heap;
@@ -752,8 +753,8 @@ void TestReduceTiberium()
 	std::vector<char> spreadBytes(static_cast<std::size_t>(surface), 0);
 	std::vector<PriorityQueueNode> growNodes(static_cast<std::size_t>(surface + 8));
 	std::vector<PriorityQueueNode> spreadNodes(static_cast<std::size_t>(surface + 8));
-	PriorityQueueClass growQueue{};
-	PriorityQueueClass spreadQueue{};
+	TestQueue growQueue{};
+	TestQueue spreadQueue{};
 	PriorityQueueNode * growHeap[32] = {};
 	PriorityQueueNode * spreadHeap[32] = {};
 	growQueue.Capacity = 32;

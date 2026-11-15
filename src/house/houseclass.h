@@ -31,12 +31,15 @@ struct IEnumConnectionPoints;
 
 // The outside AI's interface (IAIHouse, {96F02EC4-6FE8-11D1-B6FD-
 // 00A024DDAFD1}) as far as the game calls it: IUnknown's three slots (the
-// destructor releases it through slot 2). Nothing in the game makes one.
+// destructor releases it through slot 2) and YRpp's two of its own
+// (HouseClass::Update calls AI every frame). Nothing in the game makes one.
 struct IAIHouse
 {
 	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
 	virtual unsigned long AddRef() = 0;                                       // +0x04
 	virtual unsigned long Release() = 0;                                      // +0x08
+	virtual void Link_House(void * house) const = 0;                          // +0x0C  YRpp's name
+	virtual void AI(int * result) = 0;                                        // +0x10  YRpp's name; Update passes a zeroed int
 
 protected:
 	~IAIHouse() = default;
@@ -271,9 +274,11 @@ public:
 	bool MapIsClear = false;             // +0x241
 	bool IsTiberiumShort = false;        // +0x242  YRpp's name: a computer house's ore harvesters keep to guard (UnitClass::Mission_Guard)
 	bool HasBeenThieved = false;         // +0x244  a thief entered something of this house
+	bool Repairing = false;              // +0x245  YRpp's name; Update clears it once RepairTimer has run out
 	bool IsBuiltSomething = false;       // +0x246  YRpp's name: RegisterJustBuilt sets it
 	bool AllToHunt = false;              // +0x249  YRpp's name: All_To_Hunt was run for this house
 	bool IsParanoid = false;             // +0x24A  YRpp's name: AllyAIHouses sets it for every computer house
+	bool IsToLook = false;               // +0x24B  YRpp's name; the player's house: Update clears it and has the map's sight worked out again
 	int IQLevel2 = 0;                    // +0x24C  YRpp's name: a second IQ level beside the one at +0x1D0
 	int AIMode = 0;                      // +0x250  YRpp enum AIMode
 	DynamicVectorClass<SuperClass *> Supers;  // +0x254  one per superweapon type (Items at +0x258, Count at +0x264)
@@ -403,6 +408,7 @@ public:
 	int EnemyHouseIndex = -1;            // +0x5600
 	DynamicVectorClass<AngerStruct> AngerNodes;  // +0x5604
 	DynamicVectorClass<ScoutStruct> ScoutNodes;  // +0x561C
+	CDTimerClass AITimer;                // +0x5634  YRpp's name: a computer house's next think (0x4FD500)
 	int ProducingBuildingTypeIndex = -1; // +0x564C
 	int ProducingUnitTypeIndex = -1;     // +0x5650
 	int ProducingInfantryTypeIndex = -1; // +0x5654
@@ -427,6 +433,12 @@ public:
 	CellStruct NukeTarget{};             // +0x5784  YRpp's name: the cell a nuclear silo was told to fire at (SuperClass::Launch)
 	unsigned Allies = 0;                 // +0x5788 one bit per house ArrayIndex (YRpp IndexBitfield)
 	CDTimerClass TeamDelayTimer;         // +0x5798
+	// YRpp's names. Update restarts TriggerDelayTimer for 90 frames
+	// whenever it runs out or something was built; the two speech timers
+	// space the player's low power and low money announcements.
+	CDTimerClass TriggerDelayTimer;      // +0x57A4
+	CDTimerClass SpeakPowerDelayTimer;   // +0x57BC
+	CDTimerClass SpeakMaxedDelayTimer;   // +0x57D4  (the insufficient-funds and full-silo waits)
 	// YRpp IAIHouse * AIGeneral: an outside AI's interface. Nothing in the
 	// game sets it (the constructors and 0x501080 clear it, the destructor
 	// releases it, Save writes whether it is set).
@@ -530,10 +542,35 @@ public:
 	void PointerExpired(AbstractClass * object, bool removed) override;
 
 	// Slot 23 (+0x5C): the house's logic for one frame (YRpp HouseClass::
-	// Update; 0x4F8440, 3,879 bytes), not converted: a pending seam
-	// (runtime/pending.h) whose test handler has the signature
-	// void(HouseClass *). LogicClass::Update calls it on every house.
+	// Update); LogicClass::Update calls it on every house. In order: the
+	// blackout timers' last frame asks for a power and radar recheck,
+	// which runs (UpdatePower, UpdateRadar unless the player only
+	// watches, UpdateSpySat); every 100 frames the anger towards each
+	// house cools by one (not below 1); the outside AI's AI slot; a
+	// computer house at the rules' IQ for production builds its base by
+	// itself; the end of the game once BorrowedTime has run out (after
+	// up to 120 ticks of the announcer finishing: win, loss, or every
+	// object destroyed); power held at 0 or more; a random number burnt
+	// from the scenario's generator when the player's corner cell of the
+	// map was revealed (see BurnCorner); the flag's home cell cleared
+	// every 15 frames; new AI teams when TeamDelayTimer runs out; for the
+	// player the sell mode left without buildings, the low money,
+	// full-silo and low power announcements; the flag carrier redrawn;
+	// TriggerDelayTimer; the charged superweapons' cameos redrawn;
+	// defeat when nothing is left; the tags' event 8 every 8 frames; the
+	// AI's think timer and its production every 8 frames by AIState_1E4;
+	// a tech tree recheck; Repairing and IsToLook.
 	void Update() override;
+
+	// The low power announcement was made and power is still low (the
+	// executable's 0xA8F040, an int; Update clears it once power is
+	// enough). Named by behavior (?).
+	static int LowPowerSpoken; // 0xA8F040
+	// (?) Which corner cell Update's random burn looks at: the first time
+	// it is needed (guard bit 1 of 0xA8F03C, BurnCornerPicked here) the
+	// game-wide generator's 0 .. 1. Named by behavior.
+	static int BurnCorner;          // 0xA8EFE8
+	static bool BurnCornerPicked;   // 0xA8F03C bit 1
 
 	// Sets the five Cost...Mult to the product of the cost bonuses of the
 	// house's FactoryPlants (1 without any), each a single-precision
@@ -1393,6 +1430,19 @@ public:
 	// ProducingUnitTypeIndex (only while it is -1); always answers 15 (the
 	// frames until the next pick). See houseunitchoice.cpp. YRpp's name.
 	int AI_VehicleConstructionUpdate();
+
+	// Not converted: pending seams (runtime/pending.h) whose test handlers
+	// take the house and answer an int (AcceptDefeat: nothing). Update
+	// calls them. The building pick (YRpp's name), the infantry and
+	// aircraft picks (they answer 15 while ProducingInfantryTypeIndex /
+	// ProducingAircraftTypeIndex is set; named by behavior), the computer
+	// player's think, whose answer AITimer waits (named by behavior), and
+	// the house giving up (YRpp's name).
+	int AI_BaseConstructionUpdate();
+	int AI_InfantryConstructionUpdate();
+	int AI_AircraftConstructionUpdate();
+	int AI_Think();
+	void AcceptDefeat();
 
 	// (?) A superweapon was fired at `cell`: a computer house (no human,
 	// its country not MultiplayPassive) defends against a type that is

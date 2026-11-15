@@ -7,24 +7,26 @@
 struct IStream;
 
 // A ping on the radar (YRpp RadarEventClass.h): 0x40 bytes, no vtable.
-// Field names from YRpp; the constructor and Create are converted, the
-// drawing and updating code (0x65FCA0 ..) is not.
+// Field names from YRpp.
 class RadarEventClass
 {
 public:
-	// What Create and the constructor know of each of the sixteen event
-	// kinds (YRpp RadarEventType; the table at 0x7F0998, 0x10 bytes a kind): events of the
-	// same kind closer than MinDistance cells suppress a new one when the
-	// kind says so. The two middle words (200, and 400 or 600) are read by
-	// the unconverted update code.
+	// What the events know of each of the seventeen event kinds (YRpp
+	// RadarEventType; the table at 0x7F0998, 0x10 bytes a kind, a vtable
+	// right after it): events of the same kind closer than MinDistance
+	// cells suppress a new one when the kind says so; once its square has
+	// closed in, an event stays visible VisibilityDuration frames and lasts
+	// Duration frames (Update). Names by behavior (?), after the rules'
+	// RadarEventSuppressionDistances, RadarEventVisibilityDurations and
+	// RadarEventDurations.
 	struct KindData
 	{
-		int MinDistance;       // +0x00
-		int unknown_04;        // +0x04
-		int unknown_08;        // +0x08
-		bool SuppressNear;     // +0x0C
+		int MinDistance;         // +0x00
+		int VisibilityDuration;  // +0x04
+		int Duration;            // +0x08
+		bool SuppressNear;       // +0x0C
 	};
-	static KindData const Kinds[16]; // 0x7F0998
+	static KindData const Kinds[17]; // 0x7F0998
 
 	// Every event: the DynamicVectorClass<RadarEventClass*> at 0xB04DA8.
 	// MERGE: defined here by value until tools/initializers.py generates
@@ -50,7 +52,7 @@ public:
 	// dx * dx + dy * dy, truncated to a 16-bit number): false then. True
 	// otherwise, also when there was no memory for the event. A
 	// __fastcall static in the executable (the kind in ECX). The kind is
-	// not checked against the table's sixteen entries.
+	// not checked against the table's seventeen entries.
 	static bool Create(int type, CellStruct cell);
 
 	// (?) The events into a saved game (a static with the stream in ECX):
@@ -108,6 +110,80 @@ public:
 	// eight slots NoEventCell. Named by behavior; a loaded game and a
 	// cleared scenario call it.
 	static void ClearLastEvents();
+
+	// (?) Frees every event, the last first: each is looked for in Array
+	// (FindItemIndex, the vector's slot +0x10) and removed when found,
+	// then its memory freed (the class has no destructor); a null entry is
+	// left. Named by behavior; WinMain and Game::FreeGameData call it.
+	static void FreeAll();
+
+	// (?) The same body again (0x660B00, instruction for instruction);
+	// the scenario's clearing (0x686B20) calls this copy. Named by
+	// behavior.
+	static void FreeAllAgain();
+
+	// (?) Every event's Update, first to last (the count read again each
+	// time). Named by behavior; RadarClass::Draw calls it.
+	static void UpdateAll();
+
+	// (?) A visible event's step (nothing for one no longer Visible): one
+	// that has stopped turning becomes invisible once VisibilityTimer has
+	// run out; its square is erased where it stood (Erase). The square
+	// closes in by RadarEventSpeed a step, down to RadarEventMinRadius.
+	// While it turns: once it has closed in (within 0.01 of the radius)
+	// and its turn, taken from an eighth of a turn on modulo a quarter
+	// turn, is short of RotationSpeed, that turn is added and it stops
+	// turning (VisibilityTimer and DurationTimer start with its kind's
+	// durations); otherwise it turns by RotationSpeed, which (once closed
+	// in) slows by a fiftieth of RadarEventRotationSpeed down to a third
+	// of it. The angle is kept to a full turn, and the colour moves by
+	// ColorSpeed, turning back below 0 and above 1. Named by behavior.
+	void Update();
+
+	// (?) Draws, first to last, every event that is still turning or
+	// whose VisibilityTimer has time left (Draw). Named by behavior; the
+	// radar's drawing (0x656EC0) calls it.
+	static void DrawAll();
+
+	// (?) The event's square on the radar's surface (RadarClass
+	// unknown_121C): a gradient line (DSurface slot 36) along each side
+	// between two colours of its kind (kinds 0, 3, 4: magenta to dark
+	// magenta; 1, 2, 11, 12: yellow to olive; 5: cyan to teal; the others
+	// black, which draws nothing), starting at ColorValue and stepping by
+	// 2 Speed * 0.7071 / the first side's longer span * ColorSpeed. The corners
+	// are then clipped to the surface in turn, and while the radar is up
+	// (unknown_14B0 and unknown_14AC both 1) the pixel at each corner (in
+	// the radar picture, unknown_rect_149C) joins the area drawn afresh
+	// (unknown_rect_120C, Drawing::Union then cut to the picture). Named
+	// by behavior.
+	void Draw();
+
+	// (?) Frees, last to first, every event whose DurationTimer has run
+	// out and that has stopped turning (removed from Array as FreeAll
+	// does). Named by behavior; the radar's drawing calls it.
+	static void RemoveFinished();
+
+	// (?) Whether an event of kind `type` on `cell` would be suppressed:
+	// the test Create makes before it makes one (Kinds[type].SuppressNear
+	// and an event of the kind fewer than MinDistance cells away). A
+	// __fastcall static (the kind in ECX). Called by nothing. Named by
+	// behavior.
+	static bool IsSuppressed(int type, CellStruct cell);
+
+	// (?) Whether there are no events. Named by behavior; the radar's
+	// drawing asks it.
+	static bool IsEmpty();
+
+	// (?) The square taken off the radar where it is drawn: each side's
+	// pixels handed to RadarClass::RefreshCrd (Surface slot 17, PlotLine),
+	// then the corners clipped and the area drawn afresh grown as Draw
+	// does. Named by behavior.
+	void Erase();
+
+	// (?) The square's corners about its centre: (Speed, 0) turned by
+	// RotationValue (Matrix3D), truncated to (x, y), then (-y, x), (-x, -y)
+	// and (y, -x). Named by behavior.
+	void GetCorners(Point2D * corners) const;
 
 	// The constructor: rotation at pi / 4 turning by the rules'
 	// RadarEventRotationSpeed, colour at 0 changing by

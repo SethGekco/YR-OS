@@ -64,7 +64,7 @@ struct Tag : TagClass
 	~Tag() override { Order += 't'; }
 };
 
-struct AI : IAIHouse
+struct OutsideAI : IAIHouse
 {
 	long QueryInterface(ClassID const &, void ** out) override
 	{
@@ -78,6 +78,8 @@ struct AI : IAIHouse
 		++Releases;
 		return 0;
 	}
+	void Link_House(void *) const override {}
+	void AI(int *) override {}
 	int Releases = 0;
 };
 
@@ -138,7 +140,7 @@ void TestDestructor()
 	house->Supers.AddItem(new Super);
 	house->Supers.AddItem(nullptr);
 	house->Supers.AddItem(new Super);
-	AI ai;
+	OutsideAI ai;
 	house->AIGeneral = &ai;
 	// Two tags, the house listed for tags: each dying tag takes itself out.
 	house->RelatedTags.AddItem(new Tag);
@@ -220,7 +222,7 @@ void TestQuietHouse()
 
 	HouseClass * const house = new HouseClass();
 	Dying = house;
-	AI ai;
+	OutsideAI ai;
 	house->AIGeneral = &ai;
 	house->RelatedTags.AddItem(nullptr);
 	house->RelatedTags.AddItem(new Tag);

@@ -168,7 +168,9 @@ void Run()
 	Check("encipher: slot 6", encipher.Put(data, 9) == 80 && made.size() == 2 && made[1]->Encrypts == 1
 		&& other.Bytes[0] == (0x40 ^ 0x10) && encipher.Counter == 1);
 
-	// The destructor (0x632F90) is another range's: the holders go here.
+	// The holders let go here, so that the release shows before the pipes
+	// go (their destructor, 0x632F90, real since wave 18a, is
+	// w18a_blowpipe_test's).
 	delete pipe.Engine;
 	pipe.Engine = nullptr;
 	delete encipher.Engine;

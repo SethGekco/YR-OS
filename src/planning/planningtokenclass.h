@@ -5,6 +5,7 @@
 
 class AbstractClass;
 class EventClass;
+class INoticeSink;
 class ObjectClass;
 class TargetClass;
 class TechnoClass;
@@ -348,7 +349,18 @@ PlanningNodeClass * GetUnknownNode_AC4BF0();
 void RightButtonDown(int x, int y);
 void RightButtonUp(int x, int y);
 // 0xAC4B80.
-void SetUnknown_AC4B80(void * value);
+void SetUnknown_AC4B80(INoticeSink * value);
+// (?) The planning mode started (0x6379C0): unless it is on already, it
+// is turned on, StartPlanningModeSound played (VocClass::PlayGlobal,
+// priority 0x2000, volume 1) and the notice sink (unknown_AC4B80) told
+// PlanningModeStarted when there is one. Named by behavior.
+void Start_Mode();
+// (?) The planning mode ended (0x637A10): when it is on, a PlanCommit
+// event of the current player's house queued (EventClass::QueueStamped,
+// its answer dropped), the three nodes the mode points at forgotten, the
+// mode turned off, EndPlanningModeSound played as above and the notice
+// sink told PlanningModeEnded. Named by behavior.
+void End_Mode();
 
 // (?) The square of side `size` centred on (x, y): its corner is size / 2
 // (toward zero) up and left of the point. Named by behavior.
@@ -391,6 +403,12 @@ AbstractClass * EventTargetObject(EventClass const * event);
 // becomes 2. When the list is full and cannot grow, the copy is dropped
 // unfreed. Named by behavior.
 void TakePacket(EventClass const * event);
+// (?) The taken packets (PlanningTokenClass::TakenPackets) put in front of
+// the events to execute, from the last to the first: each one queued
+// (EventClass::Queue_Front), taken out of the list (RemoveItem, inline)
+// and freed (operator delete). Game::MainLoop calls it twice a frame
+// (wave 18a). Named by behavior.
+void Queue_Taken_Packets();
 // (?) For Area_Guard: true without a target (RTTI 0), else whether
 // `object`'s cell (slot 110, asked twice) is the target's: the target's
 // cell (MapCoords), a techno target's cell (slot 110), or for any other
@@ -699,7 +717,9 @@ extern int PendingRefusal;
 extern bool unknown_AC4CC8;
 extern bool unknown_AC4CD0;
 
-extern void * unknown_AC4B80;   // 0xAC4B80
+// 0xAC4B80: the map object's notice part (TabClass +0x5518, which the
+// map's constructor 0x6CFE20 sets), told when the mode starts and ends.
+extern INoticeSink * unknown_AC4B80;
 extern int RightDownX;          // 0xAC4C68  (?) -1 when the press is not tracked
 extern int RightDownY;          // 0xAC4C6C
 extern bool RightButtonIsDown;  // 0xAC4CB0  (?)

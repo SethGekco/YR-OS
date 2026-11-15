@@ -13,6 +13,12 @@ void RegisterGameStartTime();
 // Records the end: the duration since the start, and the flag cleared.
 void RegisterGameEndTime();
 
+// YRpp's name: the game's statistics sent to the online service (6,259
+// bytes, not converted; wave 18a seam). A __fastcall: `flag` in CL (YRpp
+// declares no argument; the body keeps CL), false from every converted
+// caller.
+void SendStatisticsPacket(bool flag);
+
 // (?) The three words, named by behavior.
 extern unsigned GameStartTime;        // 0xB0BD28
 extern unsigned GameStartTimeHigh;    // 0xB0BD2C what the original stores here is an uninitialized stack word

@@ -583,7 +583,7 @@ void SessionClass::Write_Settings()
 	RawFileClass file("RA2MD.INI"); // 0x65CA80; 0x826444
 	CCINIClass * const ini = &CCINIClass::INI_RA2MD; // 0x8870C0
 	Write_Settings_To(*ini);
-	Seam::CCINIClass_WriteCCFile(ini, &file, false); // 0x474430
+	ini->WriteCCFile(&file, false); // 0x474430, its answer dropped
 	// The file's destructor 0x65CA00.
 }
 
@@ -593,7 +593,7 @@ void SessionClass::Write_Chat_Settings()
 	RawFileClass file("RA2MD.INI"); // 0x65CA80; 0x826444
 	CCINIClass * const ini = &CCINIClass::INI_RA2MD; // 0x8870C0
 	Write_Chat_Settings_To(*ini);
-	Seam::CCINIClass_WriteCCFile(ini, &file, false); // 0x474430
+	ini->WriteCCFile(&file, false); // 0x474430, its answer dropped
 	// The file's destructor 0x65CA00.
 }
 

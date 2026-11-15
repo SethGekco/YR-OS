@@ -19,6 +19,10 @@ public:
 	explicit CCFileClass(Wstring const & fileName);
 	CCFileClass();
 
+	// Position cleared, the memory block's Buffer destroyed (its own block
+	// freed), then CDFileClass's destructor; Availablility is not touched.
+	~CCFileClass() override;
+
 	// Availability unknown again, then CDFileClass's SetFileName.
 	char const * SetFileName(char const * fileName) override;
 

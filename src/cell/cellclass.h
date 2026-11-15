@@ -129,6 +129,27 @@ public:
 	// gamemd 0x487E70 CellClass::Size() const
 	int Size() const override { return 0x148; }
 
+	// Slot 5 (+0x14), IPersistStream::Load: AbstractClass's part
+	// (Internal_Load: the saved address, then the image through
+	// Unpack_Image), answered as it is when it fails. Then, as the no-init
+	// constructor leaves it, LightConvert and Passability 0. A cell that
+	// had fogged objects (FoggedObjects not 0 in the image) gets a new
+	// empty list (growth 10) and reads their count (a failed read answers
+	// its error) and each saved pointer, added as the list takes it and
+	// handed to the swizzle manager; a failed pointer read answers 0 at
+	// once (quirk kept: the rest below is skipped). PixelFX 0; the map's
+	// cell at MapCoords is deleted (slot 8) and replaced by this one; the
+	// bridge owner cell, +0x30, the tag, the jumpjet, both object lists,
+	// the radiation site and the rubble handed to the swizzle manager;
+	// overlay 0xB3 or 0xF2 becomes none (-1, OverlayData 0). Answers 0.
+	long Load(IStream * stream) override;
+
+	// The save image (AbstractClass::Pack_Image): AbstractClass's part,
+	// then every field above at its offset (pointers as their four-byte
+	// ids, RadLevel as its eight bytes); +0x144 is padding.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 6 (+0x18), IPersistStream::Save: AbstractClass's part
 	// (Internal_Save), then, with fogged objects, their count and each
 	// one's pointer (four bytes, the saved address); a failed count write
@@ -452,7 +473,7 @@ public:
 	// attached tag (the tag loses an instance and the cell leaves
 	// TaggedCells), the bridge owner cell, the +0x30 pointer or, for a
 	// fogged object, an entry of FoggedObjects. Named by behavior; slot 5
-	// (PointerExpired, 0x4839F0) is a different function.
+	// (Load, 0x4839F0) is a different function.
 	void PointerGotInvalid(AbstractClass * pointer);
 
 	// Where an infantry heading for `coords` may stand in this cell (on the

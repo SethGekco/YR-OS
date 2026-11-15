@@ -9,9 +9,8 @@
 // per campaign of COOPCAMPMD.INI. YRpp has no declaration: every name here
 // is chosen by behavior (?).
 //
-// Not converted: choosing the campaign (0x49CAF0, which needs the loader
-// of COOPCAMPMD.INI, 0x49DB00), the saved progress (coopsave.ini, 0x49C0D0
-// and 0x49C5A0), the score bookkeeping (0x49B7E0, 0x49CC50).
+// Not converted: the saved progress (coopsave.ini, 0x49C0D0 and 0x49C5A0),
+// the score bookkeeping (0x49B7E0, 0x49CC50).
 class CoopCampaignClass
 {
 public:
@@ -33,6 +32,18 @@ public:
 	// (?) The two players' names narrowed (WideToCharRing) into the name
 	// fields; null leaves a name empty. Named by behavior.
 	void SetPlayerNames(WideChar const * player1, WideChar const * player2);
+
+	// (?) Campaign `index` of CoopCampMD.ini (CoopCampaignINIClass::
+	// Instance, loaded first when it is not): false when there is no such
+	// campaign. Else set (IsSet), MapIndex -1, the scores and +0x68
+	// cleared; for a campaign other than the one set, the old map list
+	// freed and a new one made: for each of the campaign's maps one of its
+	// three names, picked by the scenario's generator (RandomRanged(0, 2)),
+	// copied (0x103 characters at most), MapCount the campaign's and
+	// MapIndex 0. Then CampaignIndex is `index`; true. Quirk kept: the
+	// campaign that is already set keeps its maps and is left at map -1.
+	// Named by behavior.
+	bool SetCampaign(int index);
 
 	// (?) Getters of a set campaign: false (and `result` untouched) until
 	// one is set (IsSet). Named by behavior.

@@ -11,16 +11,22 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
+#include "overlaytype/overlaytypeclass.h"
 #include "platform/window.h"
 #include "runtime/buffer.h"
+#include "runtime/bufferpipe.h"
 #include "runtime/bufferstraw.h"
+#include "runtime/debuglog.h"
 #include "runtime/lzopipe.h"
 #include "runtime/straw.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
+#include "terrain/terrainclass.h"
+#include "terraintype/terraintypeclass.h"
 #include "ui/dialogshims.h"
 #include "ui/ownerdraw.h"
 #include "ui/ui.h"
@@ -165,10 +171,215 @@ void Cell_Column_Row(CellStruct const & cell, int & column, int & row)
 	row = y / 30;
 }
 
+// A colour packed with the display's shifts (each component shifted right,
+// then left, the counts masked to five bits).
+unsigned PackColor(unsigned red, unsigned green, unsigned blue)
+{
+	return Pack(red, Drawing::RedShiftRight, Drawing::RedShiftLeft)
+		| Pack(green, Drawing::GreenShiftRight, Drawing::GreenShiftLeft)
+		| Pack(blue, Drawing::BlueShiftRight, Drawing::BlueShiftLeft);
+}
+
+unsigned PackColor(ColorStruct const & color)
+{
+	return PackColor(color.R, color.G, color.B);
+}
+
 } // namespace
 
+// gamemd 0x641140 PreviewClass::GeneratePreviewImage()
+void PreviewClass::GeneratePreviewImage()
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	// The smallest and largest column and row of the usable cells (10000
+	// and 0 for none).
+	int left = 10000;
+	int top = 10000;
+	int right = 0;
+	int bottom = 0;
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		if (!map.IsWithinUsableArea(cell->MapCoords, false)) { // +0x24; 0x578460
+			continue;
+		}
+		int column = 0;
+		int row = 0;
+		Cell_Column_Row(cell->MapCoords, column, row); // the x of 0x642740's coordinate, the y of 0x41C230's
+		if (column < left) {
+			left = column;
+		}
+		if (column > right) {
+			right = column;
+		}
+		if (row < top) {
+			top = row;
+		}
+		if (row > bottom) {
+			bottom = row;
+		}
+	}
+
+	// Two picture columns a cell column, one row a cell row. Without a
+	// usable cell the sizes are negative, as the executable passes them.
+	if (ImageSurface != nullptr) {
+		delete ImageSurface; // slot 0 with 1
+	}
+	ImageSurface = new DSurface((right - left) * 2, bottom - top, true, false); // operator new(0x24), 0x4BA5A0
+	ImageSurface->Fill(0); // slot 6
+
+	map.CellIteratorReset();
+	CellClass * cell = map.CellIteratorNext();
+	ImageSurface->Lock(0, 0); // slot 23, its answer not read
+	for (; cell != nullptr; cell = map.CellIteratorNext()) {
+		CellStruct const coords = cell->MapCoords;
+		if (!map.IsWithinUsableArea(coords, false)) {
+			continue;
+		}
+		bool flag = false;
+		// Two 16-bit colours, the left pixel's in the high word.
+		unsigned pair = map.GetCellAt(coords)->GetColour(&flag, false); // 0x5657A0, 0x47BDB0
+		int column = 0;
+		int row = 0;
+		Cell_Column_Row(coords, column, row);
+		int const x = (column - left) * 2;
+		int const y = row - top;
+
+		// An overlay or a tree over the ground: `color` mixed into both
+		// pixels by `percent` (100: in place of them).
+		bool mixed = false;
+		unsigned color = 0;
+		int percent = 100;
+		if (cell->OverlayTypeIndex != -1) { // +0x44
+			// The index is not checked, as the original.
+			OverlayTypeClass * const type = OverlayTypeClass::Array.Items[cell->OverlayTypeIndex]; // 0xA83D84
+			ColorStruct frame;
+			ColorStruct const shown = *type->GetFrameColor(&frame, cell->OverlayData); // 0x5FED00; +0x11E
+			if (type->Tiberium) { // +0x2A9
+				color = PackColor(type->RadarColor); // +0x2B6
+				if (static_cast<int>(color) <= 5) {
+					color = PackColor(shown);
+				}
+				percent = cell->OverlayData < 2 ? 25 : (cell->OverlayData < 5 ? 50 : 75);
+				mixed = true;
+				// Quirk kept: the ground's right colour mixed in first, the
+				// answer (its low word) stored over the pair: the right pixel
+				// mixes the ore in twice, the left pixel mixes it with 0.
+				pair = Drawing::BlendColors(color, pair, percent) & 0xFFFFu; // 0x4BF650
+			} else {
+				color = PackColor(shown);
+				if (static_cast<int>(color) <= 5) {
+					color = PackColor(type->RadarColor);
+				}
+				if (color != 0) {
+					mixed = true;
+				}
+			}
+		} else if (cell->FirstObject != nullptr // +0xE4
+			&& cell->FirstObject->WhatAmI() == AbstractType::Terrain) { // the slot at +0xC of the interface at +4
+			TerrainClass * const terrain = static_cast<TerrainClass *>(cell->FirstObject);
+			color = PackColor(terrain->Type->RadarColor); // +0xC8, +0x29C
+			percent = 75;
+			mixed = true;
+		}
+		unsigned leftColor = pair >> 16;
+		unsigned rightColor = pair & 0xFFFFu;
+		if (mixed) {
+			if (percent == 100) {
+				leftColor = color;
+				rightColor = color;
+			} else {
+				// For 25 and 75 BlendColors reads only `color`.
+				rightColor = Drawing::BlendColors(color, rightColor, percent) & 0xFFFFu;
+				leftColor = Drawing::BlendColors(color, leftColor, percent) & 0xFFFFu;
+			}
+		}
+		if (leftColor == 0 || rightColor == 0) {
+			Debug::Log("We just got a black pixel for the preview image. The cell where this happened is %d, %d\n",
+				static_cast<int>(coords.X), static_cast<int>(coords.Y)); // 0x4068E0; 0x836E00
+			leftColor = PackColor(0x80, 0x80, 0x80);
+			rightColor = leftColor;
+		}
+		RectangleStruct whole;
+		ImageSurface->PutPixelClip(Point2D{x, y}, static_cast<unsigned short>(leftColor),
+			*ImageSurface->GetRect(&whole)); // slots 30, 34
+		ImageSurface->PutPixelClip(Point2D{x + 1, y}, static_cast<unsigned short>(rightColor),
+			*ImageSurface->GetRect(&whole));
+	}
+
+	// The first eight waypoints (each that is defined): a red square of 4
+	// by 4 on the picture, 1 left and up of the cell's left pixel.
+	for (int i = 0; i < 8; ++i) {
+		if (!ScenarioClass::Instance->IsDefinedWaypoint(i)) { // 0xA8B230, 0x68BD80
+			continue;
+		}
+		CellStruct cell;
+		ScenarioClass::Instance->GetWaypointCoords(&cell, i); // 0x68BCC0
+		int column = 0;
+		int row = 0;
+		Cell_Column_Row(cell, column, row); // here LeptonsToPixels takes the leptons directly
+		RectangleStruct const spot{(column - left) * 2 - 1, row - top - 1, 4, 4};
+		RectangleStruct whole;
+		ImageSurface->FillRectEx(*ImageSurface->GetRect(&whole), spot, PackColor(0xF0, 0, 0)); // slots 30, 4
+	}
+	ImageSurface->Unlock(); // slot 24
+}
+
+// gamemd 0x6418B0 PreviewClass::WritePreviewPack(INIClass&)
+bool PreviewClass::WritePreviewPack(INIClass & ini)
+{
+	bool made = false;
+	if (ImageSurface == nullptr) {
+		GeneratePreviewImage(); // 0x641140
+		made = true;
+	}
+	ini.Clear("Preview", nullptr); // 0x5257C0; 0x7F0040
+	RectangleStruct size;
+	ini.Write4Integers("Preview", "Size", &ImageSurface->GetRect(&size)->X); // slot 30, 0x527C10; 0x820178
+
+	// The packed picture goes into DSurface::Alternate's pixels (as many
+	// bytes as it holds) through an LZOPipe of blocks of 0x2000.
+	int const room = DSurface::Alternate->GetHeight() * DSurface::Alternate->GetWidth()
+		* DSurface::Alternate->GetBytesPerPixel(); // slots 32, 31, 28
+	BufferPipe packed(DSurface::Alternate->Lock(0, 0), room); // slot 23; the Pipe part, 0x43AD00, Index 0
+	LZOPipe packer(0, 0x2000); // 0x55C2B0
+	packer.Pipe::Put_To(&packed); // 0x631CC0, a direct call
+	int bytes = 0;
+	unsigned char rgb[3] = {0, 0, 0};
+	ImageSurface->Lock(0, 0); // slot 23, its answer not read
+	for (int y = 0; y < ImageSurface->GetHeight(); ++y) { // slot 32, asked again each row
+		for (int x = 0; x < ImageSurface->GetWidth(); ++x) { // slot 31, asked again each pixel
+			Point2D const point{x, y};
+			unsigned const pixel = ImageSurface->GetPixel(&point); // slot 10
+			// Each component unpacked from the pixel's low word (shifted
+			// down as a word, then up as a byte).
+			rgb[0] = static_cast<unsigned char>(Unpack(pixel, Drawing::RedShiftLeft, Drawing::RedShiftRight));
+			rgb[1] = static_cast<unsigned char>(Unpack(pixel, Drawing::GreenShiftLeft, Drawing::GreenShiftRight));
+			rgb[2] = static_cast<unsigned char>(Unpack(pixel, Drawing::BlueShiftLeft, Drawing::BlueShiftRight));
+			bytes += packer.LZOPipe::Put(rgb, 3); // 0x55C350, a direct call
+		}
+	}
+	ImageSurface->Unlock(); // slot 24
+	bytes += packer.Flush(); // slot 1
+	ini.Clear("PreviewPack", nullptr); // 0x7F0044
+	if (bytes > 0) {
+		ini.WriteUUBlock("PreviewPack", DSurface::Alternate->Lock(0, 0), bytes); // 0x526E80
+		DSurface::Alternate->Unlock();
+	}
+	DSurface::Alternate->Unlock();
+	if (made) {
+		// A picture made here is not kept.
+		if (ImageSurface != nullptr) {
+			delete ImageSurface; // slot 0 with 1
+		}
+		ImageSurface = nullptr;
+	}
+	return bytes > 0;
+	// the LZOPipe (0x55C310), the BufferPipe's Buffer and Pipe parts
+	// (0x43AE50, 0x631C80)
+}
+
 // gamemd 0x640A40 PreviewClass::DrawMap(DSurface&)
-void PreviewClass::DrawMap(DSurface & surface)
+void PreviewClass::DrawMap(Surface & surface)
 {
 	if (ImageSurface == nullptr) {
 		return;
@@ -344,6 +555,66 @@ bool PreviewClass::ReadPreviewPack(INIClass & ini)
 	}
 	DSurface::Alternate->Unlock();
 	return true;
+}
+
+// gamemd 0x641EE0 PreviewClass::ReadPreview(const char*)
+bool PreviewClass::ReadPreview(char const * fileName)
+{
+	CCFileClass file(fileName); // 0x4739F0
+	if (!file.Exists(false) || !file.Open(FileAccessMode::Read)) { // 0x473C50, 0x473D10
+		return false;
+		// the file's destructor (inlined: 0x43AE50, then 0x431B80)
+	}
+	CCINIClass whole; // 0x535AA0, the vtable 0x7E1AF4, Digested cleared
+	whole.ReadCCFile(&file, true, false); // 0x4741F0, its answer dropped
+	whole.Reset(); // 0x526B00
+	ScenarioClass::Instance->ReadStartPoints(whole); // 0xA8B230, 0x689D30
+
+	// YRpp's note on this function: "Stupid WestWood Optimization Here".
+	char * text = nullptr;
+	int percent = 0;
+	do {
+		percent += 25; // 0x19
+		// The product is a 32-bit imul: it wraps for a file of 21 MB and
+		// more; the quotient rounds toward zero.
+		int const size = static_cast<int>(static_cast<unsigned>(file.GetFileSize()) // 0x473C00
+			* static_cast<unsigned>(percent)) / 100;
+		if (text != nullptr) {
+			::operator delete(text); // 0x7C8B3D
+		}
+		// operator new (0x7C8E17) of size + 1. A negative size asks for
+		// more than 2 GB and fails; -1 would ask for nothing and write
+		// before the block (memory unsafe): both are the failed allocation
+		// here.
+		text = size < 0 ? nullptr : static_cast<char *>(::operator new(static_cast<std::size_t>(size) + 1, std::nothrow));
+		if (text == nullptr) {
+			return false; // the INI's destructor (0x5256F0), then the file's
+		}
+		// The executable leaves a short read's rest as the allocator gave
+		// it; zeros here.
+		std::memset(text, 0, static_cast<std::size_t>(size) + 1);
+		file.Seek(0, FileSeekMode::Set);  // 0x473BA0
+		file.ReadBytes(text, size);       // 0x473B10, its answer not read
+		text[size] = '\0';
+		char * const found = std::strstr(text, "[Map]"); // 0x7CA4B0; 0x836E5C
+		if (found != nullptr) {
+			*found = '\0';
+			// Quirk kept: the character in front of "[Map]" (the line's end
+			// in a well-formed file) is left out too; "[Map]" at the very
+			// start gives a length of -1, which the straw hands out as
+			// nothing.
+			int const length = static_cast<int>(found - text) - 1;
+			CCINIClass head; // 0x535AA0
+			BufferStraw straw(text, length); // the Straw part, 0x43AD00, Index 0; the vtable 0x7E61E0
+			head.ReadCCData(straw, false, false); // 0x474320, its answer dropped
+			bool const result = ReadPreviewPack(head); // 0x641B00
+			::operator delete(text);
+			return result;
+			// the straw (0x43AE50, 0x6C9850), both INIs (0x5256F0), the file
+		}
+	} while (percent < 100);
+	::operator delete(text);
+	return false;
 }
 
 // gamemd 0x641DB0 PreviewClass::ReadPCXPreview(const char*)

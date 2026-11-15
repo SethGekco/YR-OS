@@ -6,19 +6,29 @@
 //
 // The mouse layer of the map object, wave 17b (middle range). Expected
 // values by hand from the disassembly; the cursor rows are the executable's
-// data (DisplayClass::Cursors). The mouse is a recorder of slot 1; the two
+// data (DisplayClass::Cursors). The mouse is a recorder of slot 1. The two
 // callees of the upper range (SidebarClass::One_Time 0x6A5000 and
-// ScrollClass::Update 0x6922E0) are seams whose handlers log the calls.
+// ScrollClass::Update 0x6922E0) are real since wave 18g: the scroll layer's
+// update is held to what shows it was reached with the key and the mouse
+// (W18gLayers::Quiet: the options key asks for the options dialog, the
+// bottom strip under the mouse shows the cursor), the layers' One_Time is
+// shown by the radar's (+0x11EC set to 0x30) and runs on the stage of
+// tests/w18g_layerart_test.cpp.
 // The timer is on the real system clock: a running timer is started far in
 // the past or the future so that the test does not depend on how fast it
 // runs. MOUSE.SHA is a loose file in the test's own directory.
+#include "w15a_videostage.h"
+#include "w18g_layerupdate.h"
+
 #include "display/displayclass.h"
 #include "file/rawfileclass.h"
 #include "graphics/shpstruct.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
+#include "radar/radarclass.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
+#include "tactical/tacticalclass.h"
 #include "ui/wwmouseclass.h"
 
 #include <sys/stat.h>
@@ -56,7 +66,23 @@ struct Mouse : WWMouseClass
 	int Frame = -1;
 };
 
-std::vector<std::string> Log;
+// Whether the scroll layer's update was reached with the options key (the
+// radar's answer, Game::SpecialDialog 1), cleared for the next.
+bool Scrolled()
+{
+	bool const reached = Game::SpecialDialog == 1;
+	Game::SpecialDialog = 0;
+	return reached;
+}
+
+// Whether the layers' One_Time ran down to the radar's, marked for the
+// next.
+bool LayersOnce()
+{
+	bool const ran = RadarClass::Instance.unknown_11EC == 0x30; // +0x11EC
+	RadarClass::Instance.unknown_11EC = 0;
+	return ran;
+}
 
 void TestFirstFrame()
 {
@@ -114,12 +140,10 @@ void TestUpdate(Mouse & mouse, SHPStruct * shape)
 	DisplayClass & display = DisplayClass::Instance;
 	MapClass & map = MapClass::Instance;
 	CDTimerClass & timer = DisplayClass::CursorTimer;
-	int const key = 0x1B;
+	int const key = W18gLayers::OptionsKey;
 	Point2D const where{100, 200};
-	Pending::Handler scroll{0x6922E0, [&](MapClass * self, int const * k, Point2D const * m) {
-		Log.push_back(std::string(self == &map ? "scroll" : "scroll ?") + (k == &key ? " key" : " ?")
-			+ (m == &where ? " mouse" : " ?"));
-	}};
+	W18gLayers::Quiet layers(true);
+	Game::SpecialDialog = 0;
 
 	// Row 0 has no interval: no step; the scroll layer all the same.
 	display.MouseCursorIndex = 0;
@@ -127,10 +151,9 @@ void TestUpdate(Mouse & mouse, SHPStruct * shape)
 	timer.StartTime = -1;
 	timer.TimeLeft = 0;
 	mouse.Calls = 0;
-	Log.clear();
 	map.MouseUpdate(key, where);
 	Check("update: no interval", mouse.Calls == 0 && display.MouseCursorCurrentFrame == 0 && timer.StartTime == -1);
-	Check("update: the scroll layer", Log == std::vector<std::string>{"scroll key mouse"});
+	Check("update: the scroll layer", Scrolled());
 
 	// Row 17 (18, 13 frames, interval 4, centre and middle). A stopped
 	// timer with time left: no step.
@@ -138,10 +161,9 @@ void TestUpdate(Mouse & mouse, SHPStruct * shape)
 	display.MouseCursorCurrentFrame = 12;
 	timer.StartTime = -1;
 	timer.TimeLeft = 3;
-	Log.clear();
 	map.MouseUpdate(key, where);
 	Check("update: stopped with time left", mouse.Calls == 0 && display.MouseCursorCurrentFrame == 12
-		&& Log.size() == 1);
+		&& Scrolled());
 
 	// Stopped with none: the step, 13 % 13 = 0; the timer restarted with
 	// the interval; frame 18 + 0.
@@ -153,7 +175,7 @@ void TestUpdate(Mouse & mouse, SHPStruct * shape)
 	Check("update: the hot spot", mouse.Hot.X == 20 && mouse.Hot.Y == 15 && mouse.Image == shape);
 	Check("update: the timer", timer.TimeLeft == 4 && static_cast<unsigned>(timer.StartTime) >= before
 		&& static_cast<unsigned>(timer.StartTime) <= after);
-	Check("update: then the scroll layer", Log.size() == 2);
+	Check("update: then the scroll layer", Scrolled());
 
 	// Running, started in the future: time left, no step.
 	timer.StartTime = static_cast<int>(SystemTimer::GetTime()) + 100000;
@@ -189,6 +211,22 @@ void TestUpdate(Mouse & mouse, SHPStruct * shape)
 	display.MouseCursorIndex = 0;
 	timer.StartTime = -1;
 	timer.TimeLeft = 0;
+
+	// The mouse handed on: the bottom strip (as wide as the view) put
+	// under it, the cursor shown again (row 0, the normal form: frame 0).
+	RectangleStruct const savedView = DSurface::ViewBounds;
+	DSurface::ViewBounds = RectangleStruct{0, 0, 640, 400};
+	layers.Strip = RectangleStruct{100, 200, 640, 32};
+	DisplayClass::CursorShown = false;
+	mouse.Calls = 0;
+	map.MouseUpdate(key, where);
+	Check("update: the mouse handed on", DisplayClass::CursorShown && mouse.Calls == 1 && mouse.Frame == 0);
+	layers.Strip = RectangleStruct{101, 200, 640, 32};
+	DisplayClass::CursorShown = false;
+	map.MouseUpdate(key, where);
+	Check("update: the strip right of the mouse", !DisplayClass::CursorShown && mouse.Calls == 1);
+	DSurface::ViewBounds = savedView;
+	Game::SpecialDialog = 0;
 }
 
 void WriteBytes(char const * name, void const * bytes, int size)
@@ -230,14 +268,20 @@ void TestShape(SHPStruct * shape)
 	}
 	short const header[4] = {0, 41, 30, 2};
 	WriteBytes("MOUSE.SHA", header, sizeof(header));
-	Pending::Handler below{0x6A5000, [](MapClass * self) {
-		Log.push_back(self == &MapClass::Instance ? "sidebar" : "sidebar ?");
-	}};
-	Log.clear();
+	// The layers' One_Time down to the display's, which lays the view out
+	// (the stage, a sidebar surface and a scenario; no tactical view).
+	W15aVideo::Stage stage(true);
+	DSurface::Sidebar = new BSurface(168, 400); // the stage deletes it
+	static ScenarioClass theScenario;
+	ScenarioClass * const savedScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &theScenario;
+	TacticalClass * const savedTactical = TacticalClass::Instance;
+	TacticalClass::Instance = nullptr;
+	RadarClass::Instance.unknown_11EC = 0;
 	MapClass::MouseShapeOwned = true;
 	MapClass::Instance.MouseOneTime();
 	SHPStruct * const loaded = DisplayClass::MouseShape;
-	Check("one time: the layers below", Log == std::vector<std::string>{"sidebar"});
+	Check("one time: the layers below", LayersOnce());
 	Check("one time: the shape read", loaded != nullptr && loaded != shape && loaded->Type == 0 && loaded->Width == 41
 		&& loaded->Height == 30 && loaded->Frames == 2 && !MapClass::MouseShapeOwned);
 	Check("one time: from the cache", MixFileClass::Retrieve("MOUSE.SHA", false) == loaded);
@@ -251,7 +295,9 @@ void TestShape(SHPStruct * shape)
 	RawFileClass("MOUSE.SHA").DeleteFile();
 	MapClass::MouseShapeOwned = true;
 	MapClass::Instance.MouseOneTime();
-	Check("one time: no file", DisplayClass::MouseShape == nullptr && !MapClass::MouseShapeOwned && Log.size() == 2);
+	Check("one time: no file", DisplayClass::MouseShape == nullptr && !MapClass::MouseShapeOwned && LayersOnce());
+	TacticalClass::Instance = savedTactical;
+	ScenarioClass::Instance = savedScenario;
 	if (chdir("..") == 0) {
 		rmdir("w17m_mouselayer.d");
 	}

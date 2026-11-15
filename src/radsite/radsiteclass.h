@@ -15,9 +15,27 @@ class RadSiteClass : public AbstractClass
 {
 public:
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
-	// nothing else. (No class of the chain packs fields of its own yet:
-	// MERGE.)
+	// nothing else.
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 5 (+0x14): AbstractClass's part (a failure is answered as it
+	// is); the no-init constructor: both timers restarted on the current
+	// frame with nothing left (so both run out at the next Update); the
+	// light source swizzled. Its answer.
+	long Load(IStream * stream) override;
+
+	// Not game functions: the fields at their offsets in the saved image
+	// (see AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
+	// Slot 23 (+0x5C): one frame of the site. RadTimeLeft goes down by
+	// one; when the level timer has run out the cells lose a step
+	// (DecreaseRadiation) and it restarts for [Radiation] RadLevelDelay;
+	// when the light timer has run out the light dims a step
+	// (DecreaseLight, inlined) and it restarts for RadLightDelay. With no
+	// time left (RadTimeLeft not above 0) the site deletes itself (slot 8).
+	void Update() override;
 
 	// Slot 13 (+0x34): only the base's words.
 	void ComputeCRC(CRCEngine & crc) const override;

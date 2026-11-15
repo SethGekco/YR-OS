@@ -11,8 +11,9 @@
 #include <cstring>
 #include <new>
 
-// The executable's data at 0x7F0998.
-RadarEventClass::KindData const RadarEventClass::Kinds[16] = {
+// The executable's data at 0x7F0998 (seventeen kinds: kind 16, which
+// HouseClass::BuildingUnderAttack makes for an ally, has its row too).
+RadarEventClass::KindData const RadarEventClass::Kinds[17] = {
 	{8, 200, 400, true},
 	{8, 200, 400, false},
 	{8, 200, 400, false},
@@ -29,6 +30,7 @@ RadarEventClass::KindData const RadarEventClass::Kinds[16] = {
 	{8, 0, 5, false},
 	{8, 0, 200, true},
 	{8, 0, 400, true},
+	{8, 200, 600, true},
 };
 
 DynamicVectorClass<RadarEventClass *> RadarEventClass::Array; // 0xB04DA8

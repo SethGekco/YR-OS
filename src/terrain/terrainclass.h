@@ -5,13 +5,15 @@
 #include "stage/stageclass.h"
 #include "terraintype/terraintypeclass.h"
 
+class CCINIClass;
 class ConvertClass;
 struct IStream;
 
-// A terrain object (tree, rock): an ObjectClass followed by its type. Only
-// the kind, the type and the slots converted so far are declared; the rest
-// of its methods (0x71B000-0x71E000) are not converted yet, and it stays
-// abstract (ReceiveDamage pure). Names from YRpp's TerrainClass.h.
+// A terrain object (tree, rock): an ObjectClass followed by its type. The
+// destructor, ReceiveDamage, Update, the scenario section and Load are in
+// src/terrain/terrainlogic.cpp; the default constructor the class factory
+// uses (0x71BDF0) is not converted (this one is the loading path's and
+// the tests'). Names from YRpp's TerrainClass.h.
 class TerrainClass : public ObjectClass
 {
 public:
@@ -19,8 +21,19 @@ public:
 	// 0xA8E988, bound to the generated initial value.
 	static DynamicVectorClass<TerrainClass *> & Array;
 
-	// The loading path and the tests.
+	// The tests' doubles. The executable's argument-free constructor, the
+	// one its class factory makes a saved game's terrain objects with, is
+	// ConstructNoInit.
 	TerrainClass() = default;
+
+	// 0x71BDF0, the class factory's constructor (CreateInstance 0x6BF390)
+	// run over an object the C++ default constructor made (ObjectClass's
+	// part, 0x5F3900, ran there): the animation stage at 0 with its timer
+	// started now, no type, not burning or crumbling, the rectangle
+	// zeroed; the object joins Array and TargetIndex under the id it has
+	// (IndexClass::Add_Index inlined; a table that cannot grow leaves it
+	// out). No id is made.
+	void ConstructNoInit();
 
 	// A terrain object of `type` (its Strength the health, unchecked): the
 	// animation stage at 0 with its timer started now, not burning or
@@ -31,9 +44,51 @@ public:
 	TerrainClass(TerrainTypeClass * type, CellStruct const & cell);
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
-	// nothing else. (No class of the chain packs fields of its own yet:
-	// MERGE.)
+	// nothing else.
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 5 (+0x14): the object leaves TargetIndex under the id it has
+	// before the read; ObjectClass's Load (a failure is answered as it
+	// is); it joins TargetIndex under the loaded id and its type is
+	// swizzled. ObjectClass's answer.
+	long Load(IStream * stream) override;
+
+	// Not game functions: the fields at their offsets in the saved image
+	// (see AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
+	// Slot 8 (+0x20): the object is announced as gone
+	// (AnnounceExpiredPointer, removed) and leaves Array; in a game an
+	// object with a type is flagged alive (quirk kept) and leaves the map
+	// (TerrainClass::Limbo, called directly); it leaves TargetIndex; then
+	// ObjectClass's destructor.
+	~TerrainClass() override;
+
+	// Slot 23 (+0x5C): ObjectClass's Update; an animated type standing
+	// still starts its animation (stage 0, AnimationRate) when a draw's
+	// absolute value modulo 1,000,000, times 1e-06, is below
+	// AnimationProbability. Then the stage counter's step: nothing changes
+	// (HasChanged cleared) while its timer runs or its rate is 0; else
+	// the stage advances and the timer restarts. A crumbling object at
+	// its shape's last frame is gone (slot 62); an animated ore-spawning
+	// type half way through its shape stands still again (stage 0, rate
+	// 0) and the cell under it spreads ore (CellClass::SpreadTiberium,
+	// forced).
+	void Update() override;
+
+	// (?) The scenario's [Terrain] section: each entry with a value (read
+	// into 128 bytes) names a terrain type (TerrainTypeClass::
+	// FindOrAllocate) placed at the cell its key numbers (X + Y * 1000
+	// from NewINIFormat 4, else X + Y * 128) by the TerrainClass
+	// constructor. The INI's section cache is reset first. Named by
+	// behavior.
+	static void Read_INI(CCINIClass & ini);
+
+	// (?) [Terrain] written afresh: every terrain object in Array that is
+	// out of limbo and alive, keyed by its cell's number (X + Y * 1000),
+	// valued by its type's ID. Named by behavior.
+	static void Write_INI(CCINIClass & ini);
 
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x71D2F0 TerrainClass::Size() const
@@ -141,10 +196,17 @@ public:
 	// system's globals have a home (MERGE).
 	static ConvertClass * TiberiumPalette;
 
-	// Slot 91 (+0x16C). Pure: TerrainClass's body (0x71B920) waits for
-	// the AnimClass constructor and MapClass::DamageArea.
+	// Slot 91 (+0x16C): only a warhead that hurts wood (Wood) harms a type
+	// that is not Immune (else Unaffected, as for no warhead). Then
+	// ObjectClass's ReceiveDamage, whose answer is this one's; when that
+	// kills the object, an ore-spawning type bursts (the damage animation
+	// C4Warhead makes for 100 points on its ground, then 100 points of
+	// C4Warhead around it), a burning one lets its fire animations end
+	// (AnimClass::EndAnimsFollowing), else it starts to crumble (stage
+	// 0, rate 2) unless it is already; then its rectangle is redrawn and
+	// it disappears for good (slot 55) and is gone (slot 62).
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
-		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override;
 
 	// Slot 94 (+0x178): sets a wooden tree (type Armor 6, not
 	// SpawnsTiberium) on fire unless it burns or crumbles already: one of

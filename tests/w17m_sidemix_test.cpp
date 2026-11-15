@@ -4,18 +4,37 @@
 // from the disassembly. The archives are small enciphered ones the test
 // writes into its own directory (the format and the key of
 // w12m_mixneutral_test: the key 2^64 + 1 with the exponent 1 hands the key
-// block back as it is); UIMD.INI is a one-section file. The four callees of
-// the upper range are seams; their handlers log the calls.
+// block back as it is); UIMD.INI is a one-section file. The command bar's
+// art (TabClass::Load_Command_Bar, 0x6D02B0) is real since wave 18g: it is
+// seen by the tab data's last value it sets to 0 (99 before); it remakes
+// the sidebar's drawers from the side art's palettes, which are written
+// too, over the screen surfaces lent (W18aSideArt::WritePalettes,
+// W18aSideArt::Surfaces). The side art's
+// loader and colour (OwnerDraw::Load_Side_Art 0x72F350, Set_Side_Color
+// 0x72F440) are real since wave 18a: the shapes are written into the
+// directory (w18a_sideart.h, 10 by 10 each; the scenario's side 0), the
+// art is seen loaded (TabClass::IsArtLoaded, the shapes from the files)
+// and the side the colour was set for by the colour. The command
+// bar's reader (RulesClass::Read_AdvancedCommandBar, 0x674650) is real
+// since wave 18a: it is seen by the button slots it empties (the slots set
+// to 7 first), [AdvancedCommandBar] being the file's one section, so only
+// the single-player bar is read.
 #include "audio/voxclass.h"
 #include "file/rawfileclass.h"
 #include "game/sidemixfiles.h"
+#include "graphics/shpstruct.h"
 #include "ini/cciniclass.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
 #include "runtime/pkey.h"
+#include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+#include "sidebar/sidebarclass.h"
+#include "ui/ownerdraw.h"
+#include "ui/shapebuttonclass.h"
+#include "w18a_sideart.h"
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -36,8 +55,6 @@ void Check(char const * what, bool ok)
 		++failures;
 	}
 }
-
-std::vector<std::string> Log;
 
 void WriteArchive(char const * name)
 {
@@ -87,27 +104,48 @@ void CloseAll()
 	}
 }
 
-std::string Joined()
+// The command bar's art read (TabClass::Load_Command_Bar sets the tab
+// data's last value to 0) since MarkBar.
+void MarkBar()
 {
-	std::string text;
-	for (std::string const & line : Log) {
-		text += line + ";";
-	}
-	return text;
+	TabClass::Instance.TabData.LastValue = 99; // +0x5520
+}
+
+bool BarLoaded()
+{
+	return TabClass::Instance.TabData.LastValue == 0;
 }
 
 void TestSides()
 {
-	Pending::Handler art{0x72F350, []() { Log.push_back("art"); }};
-	Pending::Handler color{0x72F440, [](int side) { Log.push_back("color " + std::to_string(side)); }};
-	Pending::Handler bar{0x674650, [](RulesClass * rules, CCINIClass * ini, bool multiplayer) {
-		Log.push_back(std::string("bar") + (rules == RulesClass::Instance ? " rules" : " ?")
-			+ (ini == &CCINIClass::INI_UIMD ? " uimd" : " ?") + (multiplayer ? " mp" : " sp"));
+	static ScenarioClass scenario;
+	ScenarioClass * const savedScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &scenario;
+	W18aSideArt::WriteAll(10, 10);
+	W18aSideArt::WritePalettes();
+	W18aSideArt::Surfaces screens;
+	auto const artLoaded = [] {
+		bool const loaded = TabClass::IsArtLoaded() && OwnerDraw::Side1Shape != nullptr
+			&& OwnerDraw::Side1Shape->Width == 10 && OwnerDraw::InGameButtonSlotRect != nullptr;
+		TabClass::unknown_B0FC0C = false;
+		return loaded;
+	};
+	RulesClass rules;
+	RulesClass * const savedRules = RulesClass::Instance;
+	RulesClass::Instance = &rules;
+	auto const markSlots = [] {
+		for (int & slot : ShapeButtonClass::ButtonSlots) {
+			slot = 7;
+		}
+	};
+	auto const slotsAre = [](int value) {
+		for (int const slot : ShapeButtonClass::ButtonSlots) {
+			if (slot != value) {
+				return false;
+			}
+		}
 		return true;
-	}};
-	Pending::Handler buttons{0x6D02B0, [](MapClass * map) {
-		Log.push_back(map == &MapClass::Instance ? "buttons map" : "buttons ?");
-	}};
+	};
 
 	SessionClass & session = SessionClass::Instance;
 	WriteArchive("SIDEC02MD.MIX");
@@ -121,7 +159,9 @@ void TestSides()
 	session.GameMode = 3;
 	MixFileClass::SideUnused = new MixFileClass;
 	MixFileClass::MIXes.AddTail(MixFileClass::SideUnused);
-	Log.clear();
+	MarkBar();
+	markSlots();
+	W18aSideArt::MarkColors();
 	Check("side 2: true", Game::Prepare_Side_Mixfiles(2));
 	Check("side 2: the EVA", VoxClass::EVAIndex == 2);
 	Check("side 2: the unused slot closed", MixFileClass::SideUnused == nullptr);
@@ -129,58 +169,71 @@ void TestSides()
 		&& std::strcmp(NameOf(MixFileClass::SideC), "SIDEC02.MIX") == 0
 		&& std::strcmp(NameOf(MixFileClass::SideNC), "SIDENC02.MIX") == 0 && Listed() == 3);
 	Check("side 2: with the key", MixFileClass::SideC != nullptr && MixFileClass::SideC->Encryption);
-	Check("side 2: the calls", Joined() == "art;color 1;bar rules uimd mp;buttons map;");
+	Check("side 2: the art loaded, the colour of side 1, the bar", artLoaded() && W18aSideArt::ColorSide() == 1
+		&& BarLoaded());
+	Check("side 2: the multiplayer bar, not in the file: the slots kept", slotsAre(7));
 	Check("side 2: UIMD.INI read", CCINIClass::INI_UIMD.GetSection("AdvancedCommandBar") != nullptr);
 
 	// Side 0 in a campaign: only SIDEC01.MIX is there; the old archives
 	// are closed all the same.
 	session.GameMode = 0;
-	Log.clear();
+	MarkBar();
+	markSlots();
+	W18aSideArt::MarkColors();
 	Check("side 0: true", Game::Prepare_Side_Mixfiles(0));
 	Check("side 0: the EVA", VoxClass::EVAIndex == 0);
 	Check("side 0: one archive", MixFileClass::SideCMD == nullptr && MixFileClass::SideNC == nullptr
 		&& std::strcmp(NameOf(MixFileClass::SideC), "SIDEC01.MIX") == 0 && Listed() == 1);
-	Check("side 0: the single-player bar", Joined() == "art;color 0;bar rules uimd sp;buttons map;");
+	Check("side 0: the art, the colour of side 0, the bar", artLoaded() && W18aSideArt::ColorSide() == 0
+		&& BarLoaded());
+	Check("side 0: the single-player bar read, the slots emptied", slotsAre(-1));
 
 	// A skirmish also reads the single-player bar.
 	session.GameMode = 5;
-	Log.clear();
+	MarkBar();
+	markSlots();
+	W18aSideArt::MarkColors();
 	Check("skirmish: true", Game::Prepare_Side_Mixfiles(0));
-	Check("skirmish: the single-player bar", Joined() == "art;color 0;bar rules uimd sp;buttons map;");
+	Check("skirmish: the single-player bar", artLoaded() && W18aSideArt::ColorSide() == 0
+		&& BarLoaded() && slotsAre(-1));
 
 	// Without SIDEC02.MIX: false, SIDENC02.MIX not opened, nothing called;
 	// the first archive is open.
 	session.GameMode = 3;
 	Remove("SIDEC02.MIX");
-	Log.clear();
+	MarkBar();
+	W18aSideArt::MarkColors();
 	Check("no SIDEC02.MIX: false", !Game::Prepare_Side_Mixfiles(1));
 	Check("no SIDEC02.MIX: what is open", MixFileClass::SideC == nullptr && MixFileClass::SideNC == nullptr
 		&& std::strcmp(NameOf(MixFileClass::SideCMD), "SIDEC02MD.MIX") == 0 && Listed() == 1);
-	Check("no SIDEC02.MIX: nothing called", Log.empty());
+	Check("no SIDEC02.MIX: nothing called", !BarLoaded() && !TabClass::IsArtLoaded() && W18aSideArt::ColorSide() == -1);
 	WriteArchive("SIDEC02.MIX");
 
 	// Without UIMD.INI: false after the owner-draw art.
 	Remove("UIMD.INI");
-	Log.clear();
+	MarkBar();
 	Check("no UIMD.INI: false", !Game::Prepare_Side_Mixfiles(1));
 	Check("no UIMD.INI: the archives open", MixFileClass::SideC != nullptr && MixFileClass::SideNC != nullptr
 		&& MixFileClass::SideCMD != nullptr && Listed() == 3);
-	Check("no UIMD.INI: only the art", Joined() == "art;color 1;");
+	Check("no UIMD.INI: only the art", artLoaded() && W18aSideArt::ColorSide() == 1 && !BarLoaded() && slotsAre(-1));
 
 	// Side -1 asks the disc: GetCDNumber answers -1 or 2, never 0 or 1, so
 	// the answer is false before anything is closed.
-	Log.clear();
+	MarkBar();
 	Check("side -1: false", !Game::Prepare_Side_Mixfiles(-1));
 	Check("side -1: the EVA", VoxClass::EVAIndex == 0);
-	Check("side -1: the archives stay", MixFileClass::SideC != nullptr && Listed() == 3 && Log.empty());
+	Check("side -1: the archives stay", MixFileClass::SideC != nullptr && Listed() == 3 && !BarLoaded());
 
 	CloseAll();
 	Check("all closed", Listed() == 0);
+	W18aSideArt::RemoveAll();
+	ScenarioClass::Instance = savedScenario;
 	char const * const files[] = {"SIDEC02MD.MIX", "SIDEC02.MIX", "SIDENC02.MIX", "SIDEC01.MIX"};
 	for (char const * file : files) {
 		Remove(file);
 	}
 	session.GameMode = 0;
+	RulesClass::Instance = savedRules;
 }
 
 } // namespace

@@ -5,6 +5,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
 #include "mapseed/mapregionclass.h"
+#include "scenario/scenarioclass.h"
 
 RMGCellDataStruct * RMG::Cells = nullptr; // 0xABED10
 int RMG::MapWidth = 0;                    // 0xABED04
@@ -12,6 +13,10 @@ int RMG::MapLimit = 0;                    // 0xABED08
 int RMG::StartCount = 0;                  // 0xABED0C
 CellStruct RMG::StartCells[9] = {};       // 0xABE304
 int RMG::StartTiles[9][2] = {};           // 0xABE328
+int RMG::TileLeft = 0;                    // 0xABDFD4
+int RMG::TileTop = 0;                     // 0xABDFD0
+int RMG::TileWidth = 0;                   // 0xABEC90
+int RMG::TileHeight = 0;                  // 0xABECD0
 
 namespace {
 
@@ -126,6 +131,24 @@ void RMG::StartTile(Point2D * tile, int index)
 	}
 	tile->X = 0;
 	tile->Y = 0;
+}
+
+// gamemd 0x58BB30 RMG::StartsToScenario() (?)
+void RMG::StartsToScenario()
+{
+	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230
+	if (scenario == nullptr) {
+		return;
+	}
+	scenario->NumberStartingPoints = StartCount; // +0x113C; 0xABED0C
+	for (int i = 0; i < scenario->NumberStartingPoints; ++i) { // the count read again each time
+		StartTile(&scenario->StartingPoints[i], i); // inline; +0x1140
+		scenario->HouseHomeCells[i] = StartCells[i]; // +0x11C0; 0xABE304
+	}
+	scenario->StartX = TileLeft;   // +0x112C; 0xABDFD4
+	scenario->StartY = TileTop;    // +0x1130; 0xABDFD0
+	scenario->Width = TileWidth;   // +0x1134; 0xABEC90
+	scenario->Height = TileHeight; // +0x1138; 0xABECD0
 }
 
 // gamemd 0x5943E0 RMG::FindRegion(int) (?)

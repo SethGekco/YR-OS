@@ -281,6 +281,29 @@ void MixFileClass::DestroyCache()
 	CacheRoot = nullptr;
 }
 
+// gamemd 0x5B4270 MixFileClass::Forget_Cached(char const *) (?)
+void MixFileClass::Forget_Cached(char const * filename)
+{
+	// strcpy into 260 bytes (unbounded in the original), _strupr (the
+	// ASCII fold here), then the CRC of the upper-cased name (0x4A1DE0).
+	char name[260];
+	std::strncpy(name, filename, sizeof(name) - 1);
+	name[sizeof(name) - 1] = '\0';
+	for (char * p = name; *p != '\0'; ++p) {
+		*p = static_cast<char>(std::toupper(static_cast<unsigned char>(*p)));
+	}
+	CRCEngine crc;
+	int const id = static_cast<int>(crc(name, static_cast<int>(std::strlen(name))));
+	// Right for a smaller id, else left (signed); an equal id without data
+	// goes left.
+	for (CacheNode * node = CacheRoot; node != nullptr; node = node->ID < id ? node->Right : node->Left) { // 0xABF00C
+		if (node->ID == id && node->Data != nullptr) {
+			node->Data = nullptr; // +0x0C
+			return;
+		}
+	}
+}
+
 // gamemd 0x5B43E0 FUN_005b43e0
 bool MixFileClass::Stub_5B43E0()
 {

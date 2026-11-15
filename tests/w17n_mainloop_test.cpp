@@ -7,14 +7,23 @@
 // running ahead) and of a campaign (speed 2 unless SpeedControl), a pause
 // timer run out, the scroll keys (boosted by a force-select key, the map's
 // larger side for a force-fire key), the order of the steps and the end of
-// the game. The callees that are seams (the scroll layer's update 0x6922E0
-// that the map's input reaches, KeyboardProcess's chat handling Message_Input
-// 0x55E420, the tiberium growth 0x722C40 that LogicClass::Update calls
-// first of its seams, 0x637550, Process_Events 0x647260, Game::CallBack
-// 0x48D080) write to a log. Wave 17b: KeyboardProcess 0x55DEE0 and
+// the game. The callee that is a seam (Game::CallBack 0x48D080) writes to
+// a log; the scroll layer's update that the map's input reaches (0x6922E0)
+// is real since wave 18g, held to its mouse tracking's first look at the
+// mouse (W18gLayers::Quiet with the mouse not tracked, for the whole run),
+// which the fake mouse logs as "input".
+// KeyboardProcess's chat handling (Message_Input 0x55E420) is real since
+// wave 18a: every case starts with a typed line up and the key Escape
+// (0x1B), which the line takes and closes; the input method's context
+// let go (Platform::Ime_Associate_Context with none) logs "chat ended".
+// The tiberium's growth and spread (0x722C40, 0x7221B0)
+// that LogicClass::Update calls first are real since wave 18a: an ore type
+// with no queues has its run-out timers restarted, and the tactical view's
+// update (which LogicClass::Update calls after them) logs "logic" when it
+// finds them restarted, then sets them run out again. Wave 17b: KeyboardProcess 0x55DEE0 and
 // LogicClass::Update 0x55AFB0 are real, the test keeps a scenario and
 // rules for the latter, whose tactical view update logs "tactical" after
-// "logic"; the key 0x41 is bound to no command and is no special key. The
+// "logic"; the key Escape is taken by the chat line, so no options event. The
 // map's input (DisplayClass::GetInputAndUpdate 0x4F4320) is real and takes
 // the key from the input queue, where each case puts one; the scrolls
 // (DisplayClass::ScrollMap 0x4A9840, TacticalClass::ScrollBy) are seen in
@@ -30,6 +39,13 @@
 // tests/w14a_render_test.cpp); Sleep is a recorder. Expected values by
 // hand from the pseudocode and the disassembly; a few depend on the
 // milliseconds that pass while the test runs and are checked as ranges.
+// Wave 18a: Process_Events 0x647260 and the planned packets' step
+// (Planning::Queue_Taken_Packets 0x637550) are real. Every case starts
+// with one packet in PlanningTokenClass::TakenPackets; a network game's
+// events (0x6475F0) and a campaign's Execute_DoList (0x64C380) log
+// "plan550" when it was put in front of DoList before them, then
+// "events", and take a second packet, which the callback logs as
+// "plan550" once the second step has put it in front.
 // VERIFIES 0x55D360 (Game::MainLoop())
 // VERIFIES 0x55E160 (Game::Frame_Wait())
 // VERIFIES 0x55F690 (Game::Unpack_Target(TargetClass *, unsigned))
@@ -37,16 +53,21 @@
 // VERIFIES 0x5D5880 (Game::MillisecondClock::~MillisecondClock())
 #include "abstract/abstractclass.h"
 #include "display/displayclass.h"
+#include "event/eventclass.h"
 #include "game/fpscounter.h"
 #include "game/game.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "game/mainloop.h"
 #include "graphics/surface.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "layer/logicclass.h"
 #include "map/mapclass.h"
+#include "messagelist/messagelistclass.h"
 #include "planning/planningtokenclass.h"
+#include "platform/ime.h"
 #include "platform/keyboard.h"
 #include "platform/sleep.h"
 #include "platform/windowops.h"
@@ -59,11 +80,15 @@
 #include "tactical/tacticalclass.h"
 #include "target/targetclass.h"
 #include "trigger/destroyedobjects.h"
+#include "types/tiberiumclass.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
+#include "w18g_layerupdate.h"
 
 #include <cstdio>
+#include <cstring>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -88,6 +113,29 @@ std::function<void()> OnCallback;
 unsigned InputKey = 0;
 bool InLoopAtLogic = false;
 
+// The ore type LogicClass::Update grows and spreads: its timers run out
+// (started at -100 for 0 frames) until a step restarts them.
+TiberiumClass * Ore = nullptr;
+
+void OreRunOut()
+{
+	Ore->GrowthLogic.Timer.StartTime = -100;
+	Ore->GrowthLogic.Timer.TimeLeft = 0;
+	Ore->SpreadLogic.Timer.StartTime = -100;
+	Ore->SpreadLogic.Timer.TimeLeft = 0;
+}
+
+// Both of the ore's timers restarted (Growth_All, then Spread_All):
+// "logic", as the growth seam's handler logged before wave 18a.
+void LogicSeen()
+{
+	if (Ore != nullptr && Ore->GrowthLogic.Timer.StartTime != -100 && Ore->SpreadLogic.Timer.StartTime != -100) {
+		InLoopAtLogic = Game::InMainLoop;
+		Log.push_back("logic");
+		OreRunOut();
+	}
+}
+
 void Record_Sleep(unsigned milliseconds)
 {
 	Sleeps.push_back(milliseconds);
@@ -103,11 +151,22 @@ struct Mouse : WWMouseClass
 	void ShowCursor() override {}
 	void func_3C(Surface *, bool) override {}
 	void func_40(Surface *, bool) override { Log.push_back("render"); }
+	// The scroll layer's update (0x6922E0) looks at the mouse first
+	// (ScrollClass::TrackMouse 0x692F30, slot 13): the input step.
+	void GetCoords(Point2D * buffer) const override
+	{
+		Log.push_back("input");
+		WWMouseClass::GetCoords(buffer);
+	}
 };
 
 struct Tactical : TacticalClass
 {
-	void Update() override { Log.push_back("tactical"); }
+	void Update() override
+	{
+		LogicSeen();
+		Log.push_back("tactical");
+	}
 };
 
 // The dead object RemoveAllInactive finds: its Release logs "inactive".
@@ -129,15 +188,58 @@ InputManagerClass input;
 Corpse * TheCorpse = nullptr;
 BSurface CompositeSurface(4, 4);
 
+// A planned packet (an empty PlanCommit event of house `house`) as
+// Planning::TakePacket allocates it.
+EventClass * Packet(int house)
+{
+	auto * const event = static_cast<EventClass *>(::operator new(sizeof(EventClass)));
+	std::memset(static_cast<void *>(event), 0, sizeof(EventClass));
+	event->Type = EventType::PlanCommit;
+	event->HouseIndex = static_cast<char>(house);
+	return event;
+}
+
+// Whether the packet of `house` is at DoList's front.
+bool FrontIs(int house)
+{
+	EventQueue<0x4000> const & list = EventClass::DoList;
+	return list.Count > 0 && list[list.Head].Type == EventType::PlanCommit && list[list.Head].HouseIndex == house;
+}
+
+bool SecondTaken = false;
+
+// The events step (0x6475F0 or 0x64C380, see the top).
+void Events()
+{
+	if (PlanningTokenClass::TakenPackets.Count == 0 && FrontIs(1)) {
+		Log.push_back("plan550");
+	}
+	Log.push_back("events");
+	PlanningTokenClass::TakenPackets.AddItem(Packet(2));
+	SecondTaken = true;
+}
+
 // The state every case starts from: a LAN game over protocol 1 with the
 // window focused, nothing pending, no recording, the timers stopped.
 void Reset()
 {
+	DynamicVectorClass<EventClass *> & packets = PlanningTokenClass::TakenPackets;
+	for (int i = 0; i < packets.Count; ++i) {
+		::operator delete(packets.Items[i]);
+	}
+	packets.Count = 0;
+	packets.AddItem(Packet(1));
+	SecondTaken = false;
+	EventClass::DoList.Count = EventClass::DoList.Head = EventClass::DoList.Tail = 0;
+	Game::Network::FrameSendRate = 4;
 	Log.clear();
 	Sleeps.clear();
 	OnSleep = nullptr;
 	OnCallback = nullptr;
-	InputKey = 0x41;
+	InputKey = 0x1B;
+	if (!MessageListClass::Instance.IsEdit) {
+		MessageListClass::Instance.AddEdit(0, 0, nullptr); // 0x5D4210
+	}
 	input = InputManagerClass();
 	input.Put(static_cast<unsigned short>(InputKey));
 	view.TacticalCoord1 = Point2D{0, 0};
@@ -182,13 +284,6 @@ void Reset()
 	}
 	DestroyedObjects.Clear();
 	DestroyedObjects.AddItem(TheCorpse);
-}
-
-std::string Hex(unsigned value)
-{
-	char text[16];
-	std::snprintf(text, sizeof(text), "0x%X", value);
-	return text;
 }
 
 void TestFrameWait()
@@ -237,7 +332,7 @@ void TestFrameWait()
 	Game::FrameDelayTimer.TimeLeft = 30;
 	OnCallback = []() { Game::FrameDelayTimer.TimeLeft -= 15; };
 	Game::Frame_Wait();
-	Check("Frame_Wait: the input with time to spare", Log == V{"callback", "input", "key 0x41", "tactical", "render",
+	Check("Frame_Wait: the input with time to spare", Log == V{"callback", "input", "chat ended", "tactical", "render",
 		"callback"} && Sleeps == std::vector<unsigned>{0, 0});
 
 	// No time left at all: no callback.
@@ -380,7 +475,7 @@ void TestFocused()
 	// the logic.
 	Reset();
 	Check("MainLoop: focused", !Game::MainLoop());
-	Check("MainLoop: focused, the steps", Log == V{"input", "key 0x41", "render", "logic", "tactical", "plan550", "events",
+	Check("MainLoop: focused, the steps", Log == V{"input", "chat ended", "render", "logic", "tactical", "plan550", "events",
 		"plan550", "callback", "inactive"} && Sleeps.empty());
 	Check("MainLoop: focused, the key taken", input.Check() == 0);
 
@@ -389,12 +484,13 @@ void TestFocused()
 	Game::SpecialDialog = 2;
 	Game::MainLoop();
 	Check("MainLoop: a special dialog", Log == V{"logic", "tactical", "plan550", "events", "plan550", "callback", "inactive"}
-		&& input.Check() == 0x41);
+		&& input.Check() == 0x1B && MessageListClass::Instance.IsEdit);
 }
 
 void TestCampaign()
 {
 	static ScenarioClass scenario;
+	scenario.TiberiumGrowthEnabled = true; // the ore's steps run: "logic"
 	ScenarioClass * const saved = ScenarioClass::Instance;
 	ScenarioClass::Instance = &scenario;
 	bool const wasSaved = ScenarioClass::WasGameSaved;
@@ -412,7 +508,7 @@ void TestCampaign()
 	Check("MainLoop: campaign, speed 2", GameOptionsClass::Instance.GameSpeed == 2 && Unsorted::CurrentFrame == 11);
 	Check("MainLoop: campaign, the frame timer slept on", Sleeps.size() <= 1);
 	Check("MainLoop: campaign, the pause over", !scenario.IsGamePaused);
-	Check("MainLoop: campaign, the steps", Log == V{"input", "key 0x41", "render", "logic", "tactical", "plan550",
+	Check("MainLoop: campaign, the steps", Log == V{"input", "chat ended", "render", "logic", "tactical", "plan550",
 		"events", "plan550", "callback", "inactive"});
 
 	// SpeedControl keeps the options' speed (0: no wait); a pause with
@@ -473,6 +569,10 @@ int main()
 	Platform::ClientRectHandler = [](void *, LTRBStruct *) { return 0; };
 
 	Pending::Handler callback{0x48D080, []() {
+		if (SecondTaken && PlanningTokenClass::TakenPackets.Count == 0 && FrontIs(2)) {
+			Log.push_back("plan550");
+			SecondTaken = false;
+		}
 		Log.push_back("callback");
 		if (OnCallback) {
 			OnCallback();
@@ -480,27 +580,48 @@ int main()
 	}};
 	// The mouse layer's update (0x5BDDC0) is real since wave 17b: with the
 	// cursor at rest it hands the key and the mouse on to the scroll
-	// layer's (0x6922E0, a seam), which logs.
-	Pending::Handler update{0x6922E0, [](MapClass * self, int const * key, Point2D const * where) {
-		Check("input: the map, the key, the mouse", self == static_cast<MapClass *>(&DisplayClass::Instance)
-			&& *key == static_cast<int>(InputKey)
-			&& where->X == mouse.GetX() && where->Y == mouse.GetY());
-		Log.push_back("input");
-	}};
-	Pending::Handler keyboard{0x55E420, [](unsigned * key) { Log.push_back("key " + Hex(*key)); }};
-	Pending::Handler logic{0x722C40, []() {
-		InLoopAtLogic = Game::InMainLoop;
-		Log.push_back("logic");
-	}};
-	Pending::Handler spread{0x7221B0, []() {}};
+	// layer's (0x6922E0, real since wave 18g), whose look at the mouse
+	// logs (Mouse::GetCoords; the key and the mouse handed on are checked
+	// in tests/w17l_displayinput_test.cpp and w17m_mouselayer_test.cpp).
+	Platform::ImeAssociateHandler = [](void *, void * context) -> void * {
+		if (context == nullptr) {
+			Log.push_back("chat ended");
+		}
+		return nullptr;
+	};
 	static ScenarioClass logicScenario;
 	ScenarioClass * const savedScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &logicScenario;
+	logicScenario.TiberiumGrowthEnabled = true;
+	static TiberiumClass ore;
+	ore.Growth = 10;
+	ore.Spread = 10;
+	Ore = &ore;
+	OreRunOut();
+	int const tiberiums = TiberiumClass::Array.Count;
+	TiberiumClass::Array.AddItem(&ore);
 	static RulesClass logicRules;
 	RulesClass * const savedRules = RulesClass::Instance;
 	RulesClass::Instance = &logicRules;
-	Pending::Handler plan550{0x637550, []() { Log.push_back("plan550"); }};
-	Pending::Handler events{0x647260, []() { Log.push_back("events"); }};
+	Pending::Handler network{0x6475F0, []() { Events(); }};
+	Pending::Handler execute{0x64C380, [](int players, int house, void * a, void * b, void * c) -> int {
+		Check("Execute_DoList: a campaign's arguments", players == 1 && house == 7 && a == nullptr && b == nullptr
+			&& c == nullptr);
+		Events();
+		return 1;
+	}};
+	// The player's house and country, for a campaign's events (left
+	// alive: their destructors would announce them to the rules gone by
+	// then).
+	auto * const country = new HouseTypeClass;
+	country->ArrayIndex = 7;
+	auto * const player = new HouseClass;
+	player->Type = country;
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = player;
+
+	std::optional<W18gLayers::Quiet> layers;
+	layers.emplace(true);
 
 	TestFrameWait();
 	TestInactive();
@@ -511,12 +632,15 @@ int main()
 	TestSmall();
 
 	Reset();
+	layers.reset();
 	Game::IsActive = false;
 	SessionClass::Instance.GameMode = 0;
 	SessionClass::Instance.CommProtocol = 0;
 	GameOptionsClass::Instance.GameSpeed = 0;
 	Unsorted::CurrentFrame = 0;
 	ScenarioClass::Instance = savedScenario;
+	TiberiumClass::Array.Count = tiberiums;
+	Ore = nullptr;
 	RulesClass::Instance = savedRules;
 	Platform::ClientRectHandler = nullptr;
 	ChronoScreenEffect::Status = 0;
@@ -526,6 +650,15 @@ int main()
 	WWMouseClass::Instance = nullptr;
 	InputManagerClass::Instance = savedInput;
 	Platform::SleepHandler = nullptr;
+	MessageListClass::Instance.RemoveEdit();
+	Platform::ImeAssociateHandler = nullptr;
+	HouseClass::CurrentPlayer = savedPlayer;
+	for (int i = 0; i < PlanningTokenClass::TakenPackets.Count; ++i) {
+		::operator delete(PlanningTokenClass::TakenPackets.Items[i]);
+	}
+	PlanningTokenClass::TakenPackets.Count = 0;
+	EventClass::DoList.Count = EventClass::DoList.Head = EventClass::DoList.Tail = 0;
+	Game::Network::FrameSendRate = 0;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

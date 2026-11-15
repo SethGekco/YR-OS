@@ -154,6 +154,9 @@ void ScenarioClass::Pack_Image(unsigned char * image) const
 	for (int i = 0; i < 16; ++i) {
 		Put32(image, 0x1180 + 4 * i, static_cast<unsigned>(HouseIndices[i]));
 	}
+	for (int i = 0; i < 8; ++i) {
+		PackCell(image, 0x11C0 + 4 * i, HouseHomeCells[i]);
+	}
 	image[0x11E0] = TeamsPresent ? 1 : 0;
 	Put32(image, 0x11E4, static_cast<unsigned>(NumCoopHumanStartSpots));
 	PackTimer(image, 0x11E8, MissionTimer);
@@ -167,6 +170,10 @@ void ScenarioClass::Pack_Image(unsigned char * image) const
 	Put32(image, 0x1C80, static_cast<unsigned>(CarryOverCap));
 	PackVariables(image, 0x1C88, GlobalVariables, GlobalVariableCount);
 	PackVariables(image, 0x248A, LocalVariables, LocalVariableCount);
+	PackCell(image, 0x348E, View1);
+	PackCell(image, 0x3492, View2);
+	PackCell(image, 0x3496, View3);
+	PackCell(image, 0x349A, View4);
 	image[0x34A5] = TrainCrate ? 1 : 0;
 	image[0x34A6] = TiberiumGrowthEnabled ? 1 : 0;
 	image[0x34A7] = VeinGrowthEnabled ? 1 : 0;
@@ -472,6 +479,9 @@ void ScenarioClass::Unpack_Image(unsigned char const * image)
 	for (int i = 0; i < 16; ++i) {
 		GetWord(HouseIndices[i], image, 0x1180 + 4 * i);
 	}
+	for (int i = 0; i < 8; ++i) {
+		UnpackCell(image, 0x11C0 + 4 * i, HouseHomeCells[i]);
+	}
 	TeamsPresent = image[0x11E0] != 0;
 	GetWord(NumCoopHumanStartSpots, image, 0x11E4);
 	UnpackTimer(image, 0x11E8, MissionTimer);
@@ -485,6 +495,10 @@ void ScenarioClass::Unpack_Image(unsigned char const * image)
 	GetWord(CarryOverCap, image, 0x1C80);
 	UnpackVariables(image, 0x1C88, GlobalVariables, GlobalVariableCount);
 	UnpackVariables(image, 0x248A, LocalVariables, LocalVariableCount);
+	UnpackCell(image, 0x348E, View1);
+	UnpackCell(image, 0x3492, View2);
+	UnpackCell(image, 0x3496, View3);
+	UnpackCell(image, 0x349A, View4);
 	TrainCrate = image[0x34A5] != 0;
 	TiberiumGrowthEnabled = image[0x34A6] != 0;
 	VeinGrowthEnabled = image[0x34A7] != 0;

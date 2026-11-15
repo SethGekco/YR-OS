@@ -8,12 +8,20 @@
 #include "ui/shapebuttonclass.h"
 
 class ColorScheme;
+struct IStream;
 class FactoryClass;
 class HouseClass;
 class Surface;
 class TechnoClass;
 class TechnoTypeClass;
 struct StripClass;
+
+// (?) StageClass's constructor as the sidebar code has it out of line
+// (0x6AC870, a __thiscall on `stage`): value 0, not changed, the timer
+// started this frame with nothing left, rate 0, step 1. Named by
+// behavior; a free function because StageClass (stage/stageclass.h) keeps
+// its member defaults (MERGE).
+void ConstructStage(StageClass & stage);
 
 // One cameo of a sidebar strip: what can be built there and how far its
 // production is. 0x34 bytes. Names and offsets from YRpp's SidebarClass.h
@@ -163,6 +171,82 @@ struct StripClass
 	// (GScreenClass::RemoveButton, 0x4F4450). Named by behavior.
 	void RemoveButtons();
 
+	// (?) Puts the strip's first VisibleCameoSlots() cameo buttons
+	// (SelectClass::Buttons from Index * 60) on the map's button list
+	// (GScreenClass::AddButton), each taken out of whatever list it was
+	// in first (LinkClass::Zap); SidebarClass::CameosChanged set. Named by
+	// behavior.
+	void AddButtons();
+
+	// (?) AllowedToDraw set, then AddButtons' work in line. Nothing in
+	// the executable calls it. Named by behavior.
+	void Activate();
+
+	// (?) AllowedToDraw cleared, then RemoveButtons' work in line.
+	// Nothing in the executable calls it. Named by behavior.
+	void Deactivate();
+
+	// (?) AddCameo for a cameo not listed yet: false (nothing done) when
+	// the strip lists more than 75 cameos (75 itself goes on) or already
+	// lists that kind and index; otherwise "EVA_NewConstructionOptions"
+	// is said (VoxClass::Play) unless a scenario is being set up
+	// (ScenarioInit) or the kind is Special, the cameo added, NeedsRedraw
+	// and SidebarClass::CameosChanged set, and true answered. Nothing in
+	// the executable calls it. Named by behavior.
+	bool AddUnique(AbstractType kind, int index);
+
+	// (?) Drops the cameos the player can no longer build (nothing in
+	// Armageddon mode or for an empty strip): a techno type is kept while
+	// its FindFactory (slot 37: occupied factories allowed, unpowered
+	// ones too, the player's) finds a factory whose owner can build it
+	// (HouseClass::CanBuild, limits counted, not Unbuildable); a
+	// superweapon (no techno type) while the player has it (Supers,
+	// IsPresent). A dropped cameo with a factory queues an Abandon event
+	// for the player (a building or its type also clears the placement:
+	// CurrentBuilding, its type and owner -1, SetActiveFoundation of
+	// none); a techno type the player has a primary factory for (kind
+	// from slot 11, its Naval, category 0) queues an AbandonAll event.
+	// The rest move up a slot; the freed last slot is emptied (its
+	// stage's HasChanged and Step kept), NeedsRedraw is set. Then: if the
+	// strip shown as tab Index has cameos, the scroll buttons are
+	// updated; else its tab button is disabled and the first tab with
+	// cameos is shown instead when it is another than the active one
+	// (old tab button off, its strip hidden and its buttons off the list,
+	// the new one's on, AddButtons, scroll buttons, CameosChanged); with
+	// no tab left the scroll buttons are updated and, with the animation
+	// shape (unknown_B0B478), the animation runs backwards from its frame
+	// count. When anything was dropped, the scroll position follows the
+	// first cameo that showed before and is still listed (its row moved
+	// by half the slots it moved, toward zero, kept within 0 and half of
+	// the cameos past one screen), or goes to the top; CameosChanged set.
+	// Whether anything was dropped. Named by behavior.
+	bool Recalc();
+
+	// (?) One update of the strip (SidebarClass::Update calls it for each
+	// of the four; `key` and `mouse` are not read): the scroll slide (a
+	// row per pending step of unknown_48: up at once with TopRowIndex less
+	// one and unknown_4C growing by unknown_B0B514 to CameoRowSpacing,
+	// down with unknown_4C shrinking from CameoRowSpacing to 0 and then
+	// TopRowIndex one more; the pending steps dropped when the strip
+	// cannot go that way), the strip's own stage (while unknown_40 is
+	// not -1: Progress steps to 7, then stops), the tab's flashing (tabs 0
+	// and 1: StartFlashing(10, ...) on its tab button while a superweapon
+	// of the player's should flash or a factory holds a finished
+	// building, else StopFlashing), with unknown_3D the finished
+	// factories (a unit, aircraft or infantry is placed by a Place event
+	// for the zero cell and the cameo's unknown_10 cleared; a building
+	// says "EVA_ConstructionComplete" and becomes the tab's object
+	// (0x734250)), the progress of every cameo being built (unknown_10 1:
+	// stopped while its factory has no rate, is suspended or on hold;
+	// otherwise stepping to 0x34), and, while the strip is drawn for the
+	// observer, the observer's rows refreshed (ladder records once after
+	// Init_IO, then the kills, the owned count, the credits and the
+	// colour). True when anything shown changed; then the sidebar, the
+	// active strip and this strip are marked for a redraw (RedrawSidebar
+	// twice), with SidebarBackgroundNeedsRedraw and ActiveStripChanged.
+	// Named by behavior (YRpp has no StripClass member here).
+	bool AI(int const & key, Point2D const & mouse);
+
 	// (YRpp: CCToolTip::HideName, 0x884B8C) Whether cameo tips leave the
 	// name out; Draw then writes it under the cameo (DrawCameoName).
 	// Nothing in the executable sets it. Declared here until the tool tip
@@ -207,6 +291,18 @@ public:
 	// frames from now unless it is later already. Named by behavior
 	// (BuildingClass slot 311 calls it).
 	void RepaintSidebarSoon(int tab);
+
+	// (?) RepaintSidebarSoon for the tab showing, without the test: the
+	// sidebar and the active strip flagged, a redraw requested (mode 0),
+	// the frame at +0x53A0 moved on to two frames from now unless later
+	// already. Nothing in the executable calls it. Named by behavior.
+	void RepaintActiveSoon();
+
+	// (?) Each of the four strips rechecks its cameos (StripClass::Recalc);
+	// when the active one dropped any, its strip and the sidebar are
+	// flagged and a redraw requested (slot 14, mode 0). HouseClass::Update
+	// calls it. Named by behavior.
+	void Recalc();
 
 	// A techno of the player's was destroyed: the cameo of its type may
 	// be buildable again. Nothing while the sidebar is not active, for a
@@ -290,6 +386,13 @@ public:
 	// rows reach CameoCount.
 	bool Scroll(bool up, int tab);
 
+	// (?) Scroll by a page: as Scroll, with the pending scroll count
+	// (+0x48) moved by the visible rows (by 1 for the observer) and no
+	// check for an open dialog; downward the rows below are judged as in
+	// Scroll (the observer's half rows included). No caller in the
+	// executable. Named by behavior.
+	bool ScrollPage(bool up, int tab);
+
 	// (?) How many cameos a strip shows: two per 50-pixel row of the
 	// sidebar below the part at the top (StripTop, and 0x12 or, for the
 	// Allied player side, 0x1A pixels more) less 7. Does not read the
@@ -326,6 +429,60 @@ public:
 	// select buttons and the radar's gadget leave the list. Either way the
 	// sidebar is redrawn (mode 2).
 	bool Activate(int control);
+
+	// Slot 5 (+0x14; YRpp GScreenClass::One_Time) as SidebarClass has it
+	// (TabClass's and ScrollClass's entry 0x6D0260 jumps here): the power
+	// layer's first (PowerClass::One_Time), then DARKEN.SHP taken from the
+	// mix files (MixFileClass::Retrieve, not as a block of its own) into
+	// FileSystem::DARKEN_SHP. Quirk kept: four times over.
+	void One_Time();
+
+	// Slot 7 (+0x1C; YRpp GScreenClass::Init_Clear) as SidebarClass and
+	// the layers above have it: the power layer's first
+	// (PowerClass::Init_Clear); SidebarNeedsRedraw set, the bytes at
+	// +0x5515 and +0x5514 cleared, each of the four strips emptied
+	// (StripClass::Init_Clear), ActiveTabIndex and unknown_53A0 0, then
+	// the sidebar hidden through the map object's slot 54 (Activate(0),
+	// TabClass's). MouseClass::Init_Clear calls it.
+	void Init_Clear();
+
+	// Slot 50 (+0xC8; YRpp DisposeOfArt) as SidebarClass has it: the power
+	// layer's first; then the shapes Init_For_House loaded freed where
+	// they are blocks of their own (ArtOwned, ObserverShapeOwned; each
+	// flag cleared). Quirk kept: the pointers are not cleared, so they
+	// dangle after a free; and the observer's shapes go in the order 0 to
+	// 3, 5 to 13, 4, 14. Then the sell and repair buttons, the four tab
+	// buttons and the two scroll buttons give up their shapes
+	// (ShapeButtonClass::ClearShape). The three shapes at 0xB0B478 to
+	// 0xB0B480 are freed by their flags too, though nothing loads them.
+	void DisposeOfArt();
+
+	// Slot 53 (+0xD4; YRpp Init_For_House) as SidebarClass has it: the
+	// power layer's first (PowerClass::Init_For_House); then the sidebar's
+	// drawer (FileSystem::SIDEBAR_PAL) is made anew (the old one
+	// destroyed) from a copy of SIDEBAR.PAL's palette (OwnerDraw's,
+	// 0x72F4A0) over the primary surface (ConvertClass with the copy as
+	// both palettes, 1, false); GCLOCK2.SHP read whole
+	// (FileSystem::LoadWholeFileEx) into FileSystem::GCLOCK2_SHP; the sell
+	// button (SELL.SHP), the repair toggle (REPAIR.SHP), the four tabs
+	// (TAB00.SHP to TAB03.SHP) and the scroll buttons (R-DN.SHP, R-UP.SHP)
+	// each shown with its shape (ShapeButtonClass::SetShape, then
+	// SetLoadedStatus with whether the block is its own) and drawn through
+	// the new drawer; SIDE1.SHP to SIDE3.SHP into GDIShapes and ADDON.SHP
+	// into unknown_B0B474; the observer's drawer (FileSystem::OBSERVER_PAL)
+	// made anew in the same way from OBSERVER.PAL's palette (0x72F4E0);
+	// and the observer's fifteen shapes. Each file's ownership goes to its
+	// flag (ArtOwned, ObserverShapeOwned). TabClass::Load_Command_Bar
+	// calls it.
+	void Init_For_House();
+
+	// (?) Whether the shapes Init_For_House loads are blocks of their own
+	// (freed by DisposeOfArt): GDIShapes[0..2], unknown_B0B474,
+	// unknown_B0B478, unknown_B0B47C, unknown_B0B480 and
+	// FileSystem::GCLOCK2_SHP, in that order; and ObserverShapes'.
+	// Named by behavior.
+	static bool ArtOwned[8];             // 0xB0B488
+	static bool ObserverShapeOwned[15];  // 0xB0B4CC
 
 	// Slot 34 (+0x88) of the map object's vtable (YRpp DisplayClass::
 	// InitGUI, SidebarClass's override): lays the sidebar out. The power
@@ -417,7 +574,8 @@ public:
 	static int unknown_B0B514;      // 0xB0B514  set to 50
 
 	// (?) SIDEGDI1.SHP to SIDEGDI3.SHP (MixFileClass::Retrieve), loaded by
-	// InitGUI. Named by behavior.
+	// InitGUI; Init_For_House reads SIDE1.SHP to SIDE3.SHP into them
+	// (ArtOwned[0..2]). Named by behavior.
 	static void * GDIShapes[3]; // 0xB0B468
 
 	// The map's tip for gadget `id` as SidebarClass has it (slot 33, +0x84;
@@ -448,23 +606,27 @@ public:
 	static int StripTop; // 0xB0B4F8
 
 	// (?) What the observer's scroll buttons compare: four cameos per
-	// unit. Named by behavior.
-	static int ObserverRowCount; // 0x884CF8
+	// unit. The map object's DiplomacyNumHouses (0x884CF8 is its +0x5510):
+	// bound to TabClass::Instance's. Named by behavior.
+	static int & ObserverRowCount; // 0x884CF8
 
 	// (?) The observer's table, one row a player (eight rows): the house,
 	// its kills, units and credits, the colour scheme its texts are
-	// printed in and its rank (shown in internet games). The sidebar's
-	// update (0x6A8B30, not converted) fills it; StripClass::Draw shows it
-	// to the observer. Named by behavior.
-	static HouseClass * ObserverHouses[8];  // 0x884B94
-	static int ObserverKills[8];            // 0x884BB4
-	static int ObserverUnits[8];            // 0x884BD4
-	static int ObserverCredits[8];          // 0x884BF4
-	static ColorScheme * ObserverColors[8]; // 0x884C14
-	static int ObserverRanks[8];            // 0x884C34
+	// printed in and its rank (shown in internet games). They are the map
+	// object's diplomacy rows by their addresses (0x884B94 is its
+	// +0x53AC): bound to TabClass::Instance's DiplomacyHouses,
+	// DiplomacyKills, DiplomacyOwned, DiplomacyPowerDrain, DiplomacyColors
+	// and unknown_544C. Init_IO and StripClass::AI fill them;
+	// StripClass::Draw shows them to the observer. Named by behavior.
+	static HouseClass * (&ObserverHouses)[8];  // 0x884B94
+	static int (&ObserverKills)[8];            // 0x884BB4
+	static int (&ObserverUnits)[8];            // 0x884BD4
+	static int (&ObserverCredits)[8];          // 0x884BF4
+	static ColorScheme * (&ObserverColors)[8]; // 0x884C14
+	static int (&ObserverRanks)[8];            // 0x884C34
 
-	// (?) The observer's pictures, which the sidebar's loader (0x6A5840, not
-	// converted) loads: the backgrounds of the three sides (OBSALLI,
+	// (?) The observer's pictures, which Init_For_House (0x6A5840) loads
+	// (ObserverShapeOwned): the backgrounds of the three sides (OBSALLI,
 	// OBSSOVI, OBSYURI: 0 to 2), the flags of the random and the observer
 	// countries (RANI and OBSI: 3 and 4, for countries -2 and -3) and of
 	// the ten countries 0 to 9 (USAI, JAPI, FRAI, GERI, GBRI, DJBI, ARBI,
@@ -476,14 +638,14 @@ public:
 	static WideChar ObserverName[0x80]; // 0xB078B0
 
 	// (?) The piece drawn under SIDEGDI3 (GDIShapes[2]) when the sidebar's
-	// background is redrawn; loaded with GDIShapes by 0x6A5840 (not
-	// converted). Named by behavior.
+	// background is redrawn; ADDON.SHP, loaded with GDIShapes by
+	// Init_For_House (ArtOwned[3]). Named by behavior.
 	static void * unknown_B0B474; // 0xB0B474
 
 	// Read by AddCameo when no tab has cameos (+0x5394/+0x5398 are set);
 	// with 0xB0B47C and 0xB0B480 the three shapes Draw puts over the
 	// strips (frame unknown_5394) while unknown_5398 is set. Nothing in
-	// the converted code loads them.
+	// the converted code loads them (DisposeOfArt frees them by ArtOwned[4..6]).
 	static void * unknown_B0B478; // 0xB0B478
 	static void * unknown_B0B47C; // 0xB0B47C
 	static void * unknown_B0B480; // 0xB0B480
@@ -543,9 +705,35 @@ public:
 	// SidebarBackgroundNeedsRedraw). Both redraw requests are cleared.
 	void Draw(bool full);
 
+	// Slot 10 (+0x28; YRpp GScreenClass::Update) as SidebarClass has it:
+	// outside Armageddon mode the sidebar shown (slot 54, Activate(1))
+	// and each strip updated (StripClass::AI) with the mouse in the
+	// sidebar's frame. While the sidebar is active: the animation over the
+	// strips steps (unknown_5398 1 up to unknown_B0B478's frames, -1 down
+	// to 0, then stops); unknown_bool_5514 takes whether the player has
+	// buildings (a change redraws, and losing them resets the cursor); the
+	// released buttons act: sell 0x8066 and repair 0x8065 (the main button
+	// sound, SetSellMode / SetRepairMode -1), the tabs 0x80CB..0x80CE
+	// (another tab: its button on, the old one off, the cameo buttons of
+	// the old strip off the list and of the new one on, the scroll
+	// buttons updated; the tab sound either way), the scroll buttons'
+	// ids (with 0x8000, Shift ignored: a page, or one row for the
+	// observer, added to the strip's unknown_48 with the tab sound while
+	// it can go that way, else the scold sound); the tab buttons' AI, a
+	// flash redrawing the sidebar. Then the sell and repair buttons are
+	// turned off when the display's modes are, and the power layer's
+	// update follows (PowerClass::Update).
+	void Update(int const & key, Point2D const & mouse);
+
+	// Slots 30 and 31 (+0x78, +0x7C; YRpp Load / Save) as SidebarClass has
+	// them: the radar layer's Load (0x6568A0) and Save (0x656AC0), called
+	// directly (PowerClass has none of its own), their answers passed on.
+	long Load(IStream * stream);
+	long Save(IStream * stream);
+
 	StripClass Tabs[4];                         // +0x1544
-	unsigned unknown_5394 = 0;                  // +0x5394
-	unsigned unknown_5398 = 0;                  // +0x5398
+	int unknown_5394 = 0;                       // +0x5394  the animation's frame
+	int unknown_5398 = 0;                       // +0x5398  the animation's way: 1, -1 or 0
 	int ActiveTabIndex = 0;                     // +0x539C
 	int unknown_53A0 = 0;                       // +0x53A0  a frame number (?): see RepaintSidebarSoon
 	bool HideObjectNameInTooltip = false;       // +0x53A4
@@ -571,7 +759,7 @@ public:
 	int DiplomacyOwned[8] = {};                 // +0x53EC
 	int DiplomacyPowerDrain[8] = {};            // +0x540C  the credits (see above)
 	ColorScheme * DiplomacyColors[8] = {};      // +0x542C
-	unsigned unknown_544C[8] = {};              // +0x544C  ladder rung
+	int unknown_544C[8] = {};                   // +0x544C  ladder rung (signed: Draw shows none below 1)
 	unsigned unknown_546C[8] = {};              // +0x546C  ladder points
 	unsigned unknown_548C[8] = {};              // +0x548C  ladder wins
 	unsigned unknown_54AC[8] = {};              // +0x54AC  ladder losses
@@ -579,6 +767,8 @@ public:
 	unsigned unknown_54EC[8] = {};              // +0x54EC  ladder win streak
 	unsigned char unknown_550C = 0;             // +0x550C  cleared by Init_IO
 	int DiplomacyNumHouses = 0;                 // +0x5510  rows filled
+	bool unknown_bool_5514 = false;             // +0x5514  YRpp's name; cleared by Init_Clear
+	bool unknown_bool_5515 = false;             // +0x5515  YRpp's name; cleared by Init_Clear
 };
 
 namespace Unsorted {
@@ -647,8 +837,61 @@ struct TabDataClass
 class TabClass : public SidebarClass
 {
 public:
-	// The Map object seen as its tab layer.
-	static TabClass Instance; // 0x87F7E8
+	// The Map object seen as its tab layer: the scroll layer's object
+	// (ScrollClass::Instance), so that the tab and scroll layers are one
+	// object as in the executable (MERGE: MapClass::Instance).
+	static TabClass & Instance; // 0x87F7E8
+
+	// Slot 5 (+0x14) as TabClass and ScrollClass have it (0x6D0260): a jump
+	// to SidebarClass::One_Time.
+	void One_Time();
+
+	// Slot 50 (+0xC8; YRpp DisposeOfArt) as TabClass and the layers above
+	// have it: the sidebar layer's first (SidebarClass::DisposeOfArt),
+	// then each of the 25 command button shapes freed when it is a block
+	// of its own (CommandButtonShapeOwned, cleared) and forgotten either
+	// way.
+	void DisposeOfArt();
+
+	// Slot 53 (+0xD4; YRpp Init_For_House) as TabClass and the layers
+	// above have it: the sidebar layer's first (SidebarClass::
+	// Init_For_House, which goes down to the radar's and frees all the art
+	// first); then Button00.SHP to Button24.SHP read whole
+	// (FileSystem::LoadWholeFileEx) into CommandButtonShapes, each one's
+	// ownership in CommandButtonShapeOwned; the first's size goes to
+	// CommandButtonWidth and CommandButtonHeight; the command bar's start
+	// (CommandBarStartX) is unknown_B0FC6C's X less CommandBarSlotCount
+	// times unknown_B0FC68's width, unknown_B0CD10 that width less the
+	// button's, CommandButtonY the bottom strip's Y (DisplayClass::
+	// BottomStripRect) and CommandButtonStep unknown_B0CD10 plus the
+	// button's width (so the piece's width). TabData's LastValue is set to
+	// 0. Game::Prepare_Side_Mixfiles calls it. The first shape's size is
+	// read unchecked in the original; without the file it is 0 x 0 here.
+	void Load_Command_Bar();
+
+	// (?) A thiscall that reads nothing of the object: in any game but a
+	// campaign (SessionClass GameMode not 0) the special dialog
+	// (Game::SpecialDialog) becomes 8. Game::KeyboardProcess calls it for
+	// Tab. Named after the seam the middle range gave it.
+	void Special_Dialog();
+
+	// (?) How many command button slots the bar has (a __fastcall with the
+	// count in ECX): CommandBarSlotCount takes it, and CommandBarStartX is
+	// unknown_B0FC6C's X less the count times unknown_B0FC68's width, but
+	// not left of unknown_B0FC60's right edge (its X plus its width).
+	// RulesClass::Read_AdvancedCommandBar calls it. Named by behavior.
+	static void SetCommandBarSlotCount(int count);
+
+	// (?) What Load_Command_Bar and SetCommandBarSlotCount keep: whether
+	// each command button shape is a block of its own, the first shape's
+	// size, the bar's slot count, where its first slot starts, and the
+	// piece's width less the button's. Named by behavior.
+	static bool CommandButtonShapeOwned[25]; // 0xB0CBDC
+	static int CommandButtonWidth;           // 0xB0CD38
+	static int CommandButtonHeight;          // 0xB0CB50
+	static int CommandBarSlotCount;          // 0xB0CB54
+	static int CommandBarStartX;             // 0xB0CC2C
+	static int unknown_B0CD10;               // 0xB0CD10
 
 	// (?) Marks the mission timer as pinged and asks for a redraw (mode
 	// 0). The trigger actions that start, stop or change the mission
@@ -780,10 +1023,23 @@ public:
 	// by behavior.
 	static bool IsArtLoaded();
 
+	// Slot 10 (+0x28; YRpp GScreenClass::Update) as TabClass has it: the
+	// credits' blink at its last frame marks the mission timer pinged and
+	// redraws; the mouse over the bottom strip gets the default cursor
+	// (MouseClass's UpdateCursor 0x5BDC80, called directly). The released
+	// command buttons (ids 0x80D6 to 0x80EE) act by their indices
+	// (AttackMove, Beacon, Cheer, Deploy, Guard, PlanningMode by its
+	// toggle, Stop, the three teams: create, centre on or select, and
+	// TypeSelect); the thumbs (0x80F0 closes the bar with the close
+	// sound, 0x80F1 opens it with the open sound, not for an observer);
+	// a team button with Ctrl (0xC0D6..) clears the team. Then the
+	// credits (TabData.Update(false)) and the sidebar layer's update.
+	void Update(int const & key, Point2D const & mouse);
+
 	// (?) The command bar's "Button%02d.SHP" shapes (0xB0C148, 25 of
 	// them) and where its buttons go: the row's Y (0xB0CC24) and the step
-	// from one slot to the next (0xB0CC38). The art loader 0x6D02B0 (not
-	// converted) sets them. Named by behavior.
+	// from one slot to the next (0xB0CC38). Load_Command_Bar sets them.
+	// Named by behavior.
 	static SHPStruct * CommandButtonShapes[25]; // 0xB0C148
 	static int CommandButtonY;                  // 0xB0CC24
 	static int CommandButtonStep;               // 0xB0CC38
@@ -819,6 +1075,7 @@ public:
 	static int unknown_B0F9E4;                        // 0xB0F9E4
 	static bool unknown_B0FC0C;                       // 0xB0FC0C  set once the art is loaded (0x72F350, 0x72F540)
 	static ColorStruct unknown_B0FA1C;                // 0xB0FA1C  the counter's text colour
+	static void * unknown_B0FA68;                     // 0xB0FA68  a shape: the radar's opening animation
 
 	// (?) Draw's memory of the command bar: the mouse's last place (a
 	// function-local static in the executable, zeroed on the first call
@@ -863,13 +1120,129 @@ public:
 	// field_D8 is neither 0 nor NaN (the x87 compare's equal flag).
 	bool DraggingInProgress() const;
 
-	unsigned unknown_int_5548 = 0;    // +0x5548
-	unsigned char unknown_byte_554C = 0; // +0x554C
-	unsigned unknown_int_5550 = 0;    // +0x5550
-	unsigned unknown_int_5554 = 0;    // +0x5554
-	bool unknown_byte_5558 = false;   // +0x5558
-	bool unknown_byte_5559 = false;   // +0x5559
-	bool unknown_byte_555A = false;   // +0x555A  cleared by CancelBand
+	// Slot 10 (+0x28; YRpp GScreenClass::Update) as ScrollClass has it:
+	// the mouse tracked (TrackMouse), then the tab layer's (TabClass::
+	// Update) with the same key and mouse.
+	void Update(int const & key, Point2D const & mouse);
+
+	// (?) Follows the mouse each update. Nothing while user input is
+	// locked (Unsorted::UserInputLocked). The mouse (WWMouseClass slot 13)
+	// less the battlefield's corner (DSurface::ViewBounds) is the point;
+	// the planning mode's hover (Planning::UpdateHoverCursor) may take it.
+	// While a button is held over the battlefield (unknown_byte_555A
+	// exactly 1): the left one goes on with the band (DisplayClass::
+	// LeftMouseButtonDown), the right one drags the view (DragScroll);
+	// nothing else then. Otherwise the cursor for the cell under the
+	// point (ProcessClickCoords, DecideAction with flags 1, ConvertAction
+	// with the shroud) when it is on the map, then, while edge scrolling
+	// is on (unknown_byte_5559) outside Armageddon mode, EdgeScroll.
+	// Named by behavior.
+	void TrackMouse();
+
+	// (?) Scrolls the view when the mouse is at the screen's edge. Not
+	// while a button is held (unknown_byte_555A 1). `point` is in the
+	// battlefield's frame; on the screen it is at the edge when on or
+	// beyond the first or last row or column of the screen (the
+	// composite surface's size, the sidebar's width added to the width).
+	// At the edge (or while unknown_int_5548, the slowdown, is 0 and the
+	// mouse is away) the facing toward the point's sixth of the screen
+	// (the left 16% and the right 16% of the display mode's width, the
+	// top and bottom 21% of its height: the first pixel, the middle or the
+	// last) is worked out from the window's centre (Math::atan2, as a
+	// 16-bit facing in EdgeScrollFacing, its 8-bit form in
+	// EdgeScrollDirection). Then the view scrolls toward the eighth of it
+	// (ScrollMap), by the table's step for the speed (8 less the
+	// slowdown, at least ScrollRate + 1; with the right button down one
+	// more, kept in 4..8) times the rules' ScrollMultiplier, with the
+	// cursor for that way (UpdateCursor 1..8, or 9..16 when the view
+	// cannot move); every tick of EdgeScrollTimer (the system clock) the
+	// slowdown grows by one while scrolling and shrinks by one (not below
+	// 0) while not. Named by behavior.
+	void EdgeScroll(Point2D const * point);
+
+	// (?) Drags the view with the right button held: `point` against the
+	// press (unknown_int_5550, unknown_int_5554). Only while the game is
+	// active and the tactical view is up (or in Armageddon mode); the
+	// drag starts once the mouse moved more than twice the system's drag
+	// size (unknown_byte_5558), and cancels a band being dragged (slot
+	// 49, the right button's release) or else is allowed
+	// (unknown_byte_554C). The way (ScreenDirection8) is kept in
+	// LastDragDirection. The move is pushed out to at least 5 pixels and
+	// times 4 near the screen's edge (10 pixels); the ScrollMethod (0, 1
+	// or 2: 2 drags the other way) divides it by ScrollRate + 1 (method 0
+	// by 1, else 12 over it); methods 1 and 2 put the cursor back where
+	// the press was (SetCursorPos). The view scrolls by those amounts and
+	// the cursor shows the ways it cannot go (DragCursors by the blocked
+	// directions' bits). Named by behavior.
+	void DragScroll(Point2D const * point);
+
+	// Slot 44 (+0xB0; YRpp RightMouseButtonClick) as ScrollClass and
+	// MouseClass have it: unless user input is locked, the press is
+	// remembered (unknown_int_5550, unknown_int_5554), no drag yet
+	// (unknown_byte_5558) and the mouse shown (WWMouseClass slot 4).
+	void RightMouseButtonClick(Point2D const * point);
+
+	// Slot 49 (+0xC4; YRpp RightMouseButtonUp) as ScrollClass and
+	// MouseClass have it: after a drag (unknown_byte_5558) the default
+	// cursor (slot 18, SetCursor(0, MouseCursorIsMini)) and the drag
+	// forgotten; else DisplayClass's (0x4AAD30).
+	void RightMouseButtonUp(unsigned unused);
+
+	// (?) The window's mouse messages for the battlefield (the window
+	// procedure 0x7775C0 calls it with the message's words): only while
+	// the tactical view is up, the scenario started (Game::
+	// ScenarioStarted) or in
+	// Armageddon mode, active, with a tactical view and a mouse, and
+	// unless user input is locked (WM_CAPTURECHANGED still comes through).
+	// WM_LBUTTONDOWN: on the map, unless the planning mode takes the
+	// press (PickNodeAt) or a button is held, the cursor for the cell
+	// (DecideAction flags 1, ConvertAction), the click (DisplayClass::
+	// LeftMouseButtonClick), the mouse captured and the button held
+	// (unknown_byte_555A). WM_LBUTTONUP: unless the planning mode takes
+	// it (ReleaseNodeAt), with the button held, the release on the cell
+	// (DecideAction flags 0, LeftMouseButtonUp), the button let go and the
+	// capture released. WM_RBUTTONDOWN: the planning mode told
+	// (RightButtonDown); with no button held, on the map: unless user
+	// input is locked the press remembered as in RightMouseButtonClick;
+	// the mouse captured and the button held. WM_RBUTTONUP: the planning
+	// mode told (RightButtonUp); with the button held: after a drag the
+	// default cursor (slot 18 with MouseCursorIsMini), else the right
+	// button's release (DisplayClass::RightMouseButtonUp); the band
+	// cancelled (DisplayClass::CancelBand), the button let go and the
+	// capture released. WM_CAPTURECHANGED to another window with the
+	// button held (exactly 1): CancelBand (slot 35). Named by behavior.
+	void WindowMessage(void * window, unsigned const & message, unsigned const & wParam, int const & lParam);
+
+	// Slot 8 (+0x20) as ScrollClass and MouseClass have it (0x40D270, a
+	// jump): TabClass::Init_IO.
+	void Init_IO();
+
+	// (?) EdgeScroll's memory: its timer on the system clock (made by the
+	// static initializer 0x692240: started, no time left), the last
+	// facing (a 16-bit facing in a dword whose upper half is what the
+	// stack held: the display mode's height) and its 8-bit form. Named by
+	// behavior.
+	static CDTimerClass EdgeScrollTimer;  // 0xB05638
+	static unsigned EdgeScrollFacing;     // 0xB05690
+	static unsigned EdgeScrollDirection;  // 0xB0565C
+
+	// (?) EdgeScroll's step per speed (0x83E748, nine of them) and
+	// DragScroll's cursor per set of blocked ways (0x83E790; bit 0 north,
+	// 1 east, 2 south, 3 west). Named by behavior.
+	static int const EdgeScrollSteps[9];
+	static int const DragCursors[16];
+
+	// (?) DragScroll's last way (0x83E76C, -1 at the start). Named by
+	// behavior.
+	static int LastDragDirection;
+
+	int unknown_int_5548 = 0;         // +0x5548  EdgeScroll's slowdown (0 = full speed)
+	bool unknown_byte_554C = false;   // +0x554C  the right drag is allowed (no band in the way)
+	int unknown_int_5550 = 0;         // +0x5550  the right button's press, x
+	int unknown_int_5554 = 0;         // +0x5554  the right button's press, y
+	bool unknown_byte_5558 = false;   // +0x5558  the right drag has begun
+	bool unknown_byte_5559 = false;   // +0x5559  edge scrolling is on
+	bool unknown_byte_555A = false;   // +0x555A  a mouse button is held over the battlefield; cleared by CancelBand
 };
 
 // One cameo button of a strip (RTTI SidebarClass::StripClass::SelectClass;

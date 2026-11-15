@@ -85,3 +85,11 @@ struct VersionProtocolEntry
 
 // (?) The three-row table Version_Protocol searches, named by behavior.
 extern VersionProtocolEntry const VersionProtocolTable[3];  // 0x846140
+
+// (?) The executable's product version text: the ProductVersion string of
+// its version resource (GetModuleFileNameA of the game's module,
+// GetFileVersionInfoA, VerQueryValueA of the first translation), read on
+// the first call into a buffer at 0x846158 that starts as "zzz"; that
+// buffer is the answer. Not converted (wave 18a: its callers' seam).
+// Named by behavior.
+char const * Product_Version_Text();

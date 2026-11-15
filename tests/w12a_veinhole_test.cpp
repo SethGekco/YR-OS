@@ -47,6 +47,7 @@
 #include "target/targetindex.h"
 #include "terrain/veinholemonsterclass.h"
 #include "theater/theater.h"
+#include "w18a_testqueue.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -173,7 +174,7 @@ void TestHeap()
 {
 	PriorityQueueNode nodes[5]{};
 	PriorityQueueNode * slots[9] = {};
-	PriorityQueueClass heap{};
+	TestQueue heap{};
 	heap.Capacity = 8;
 	heap.Nodes = slots;
 	heap.RMost = reinterpret_cast<PriorityQueueNode *>(~std::uintptr_t{0});

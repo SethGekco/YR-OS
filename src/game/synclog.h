@@ -2,8 +2,7 @@
 
 // The multiplayer sync log (wave 17a): what Game::LogFrameCRC keeps of a
 // frame while EnableMPSyncDebug is set, for the out-of-sync dump that
-// writes it out (EventClass::Print_CRCs_All_Players, 0x6516F0, not
-// converted). The record layouts are the executable's (named by behavior;
+// writes it out (EventClass::Print_CRCs_All_Players, 0x6516F0, wave 18a). The record layouts are the executable's (named by behavior;
 // YRpp declares none of them); the frame record holds pointers, so its
 // offsets are the executable's 32-bit ones (documentation on the host).
 

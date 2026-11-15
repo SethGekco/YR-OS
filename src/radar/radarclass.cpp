@@ -1030,6 +1030,32 @@ void RadarClass::sub_655990()
 	}
 }
 
+// gamemd 0x6558D0 RadarClass::NewTrackTable() (?)
+void RadarClass::NewTrackTable()
+{
+	// The table held before is overwritten without being freed (as in the
+	// original).
+	TrackTable * const table = new (std::nothrow) TrackTable; // 0x10 bytes
+	if (table == nullptr) {
+		unknown_1258 = nullptr; // +0x1258
+		return;
+	}
+	table->BucketHashFunction = &TrackHash; // 0x6558B0
+	table->BucketCount = 0x100;
+	table->BucketGrowthStep = 10;
+	// new[] of 0x100 vectors (0x1804 bytes with the count word), each
+	// built in line with no capacity and no storage, growing by 10.
+	table->Buckets = new (std::nothrow) DynamicVectorClass<TrackedObject>[0x100];
+	// Each bucket then grows by 10 (the constant). Without the buckets the
+	// original writes through a null pointer; nothing is written here then.
+	if (table->Buckets != nullptr) {
+		for (int i = 0; i < table->BucketCount; ++i) { // the count read anew each time
+			table->Buckets[i].CapacityIncrement = 10; // +0x14
+		}
+	}
+	unknown_1258 = table;
+}
+
 #include "game/fpscounter.h"
 
 // gamemd 0x655B20 RadarClass::Init_For_Load() (?)
@@ -1397,10 +1423,225 @@ void RadarClass::Draw(bool full)
 	Pending::Call<void>(0x653100, this, full);
 }
 
-// pending 0x653850 RadarClass::Update(int const &, Point2D const &)
+#include "audio/audiostream.h"
+#include "audio/vocclass.h"
+#include "audio/voxclass.h"
+#include "game/mainloop.h"
+#include "movie/movie.h"
+#include "mpgamemode/mpgamemodeclass.h"
+#include "super/chronoscreeneffect.h"
+
+// gamemd 0x653850 RadarClass::Update(int const &, Point2D const &)
 void RadarClass::Update(int const & key, Point2D const & mouse)
 {
-	Pending::Call<void>(0x653850, this, &key, &mouse);
+	DisplayClass::Instance.Update(key, mouse); // 0x4A9700 on `this` (MERGE: the map object)
+	// The buttons' places shifted by the view's width with the sidebar on
+	// the right.
+	int const shift = GameOptionsClass::Instance.SidebarMode ? DSurface::ViewBounds.Width : 0; // 0xA8EB7C; 0x886FA8
+	int const diplomacyX = DiplomacyButtonPlace.X + shift; // 0xB04A00
+	if (mouse.X >= diplomacyX && mouse.X < DiplomacyButtonSize.X + diplomacyX // 0xB04A08
+		&& mouse.Y >= DiplomacyButtonPlace.Y && mouse.Y < DiplomacyButtonPlace.Y + DiplomacyButtonSize.Y) { // 0xB04A04, 0xB04A0C
+		DisplayClass::Instance.UpdateCursor(0, false); // 0x5BDC80 on 0x87F7E8
+	}
+	int const optionsX = OptionsButtonPlace.X + shift; // 0xB048C8
+	if (mouse.X >= optionsX && mouse.X < OptionsButtonSize.X + optionsX // 0xB048D0
+		&& mouse.Y >= OptionsButtonPlace.Y && mouse.Y < OptionsButtonPlace.Y + OptionsButtonSize.Y) { // 0xB048CC, 0xB048D4
+		DisplayClass::Instance.UpdateCursor(0, false);
+	}
+	if (key == 0x80F2) {
+		// The diplomacy button released.
+		int const mode = SessionClass::Instance.GameMode; // 0xA8B238
+		bool nine = mode == 0;
+		if (!nine && (mode == 3 || mode == 4)) {
+			MPGameModeClass * const game = SessionClass::Instance.MPGameMode; // 0xA8B23C
+			// The mode is read again for the second call.
+			nine = game != nullptr && game->vt_entry_08() && SessionClass::Instance.MPGameMode->vt_entry_04(); // slots 2, 1
+		}
+		Game::SpecialDialog = nine ? 9 : 8; // 0xA8EDA0
+	} else if (key == 0x80F3) {
+		// The options button released.
+		Game::SpecialDialog = 1;
+	}
+	if (Game::InGameMovies.Count > 0 && unknown_14B0 != 3 && unknown_14B0 != 4) { // 0xB45B68; +0x14B0
+		unknown_14B4 = unknown_14B0; // +0x14B4
+		SetMode(4, false); // 0x656CB0
+		unknown_14B8 = 0;  // +0x14B8
+	}
+	if (unknown_14B0 == 4) {
+		UpdateTransmission(); // 0x6578F0
+		return;
+	}
+	if (!ChronoScreenEffect::IsActive()) { // 0x53BAE0
+		VoxClass::Enable(); // 0x753580
+	}
+}
+
+#include "platform/com.h"
+#include "runtime/vectorclass.h"
+
+#include <initializer_list>
+
+// The Point2D vectors' constructors the radar's loading code and the
+// sidebar's constructor reach (each the template's (int, T *) body with its
+// own vtable; objdump compared by hand: only registers, the vtable and a
+// dead store into the argument slot differ). MERGE: with the other Point2D
+// instantiations in src/core/basicstructures.cpp.
+// gamemd 0x658D60 VectorClass<Point2D>::VectorClass(int, Point2D *)
+template VectorClass<Point2D>::VectorClass(int, Point2D *);
+// gamemd 0x6AC8D0 DynamicVectorClass<Point2D>::DynamicVectorClass(int, Point2D *) (as 0x477DB0)
+template DynamicVectorClass<Point2D>::DynamicVectorClass(int, Point2D *);
+
+namespace {
+
+// A vector as its constructor leaves it (no storage, initialized, growth
+// 10). The executable constructs over the loaded image's stale words; here
+// the vector's own storage is given back first.
+template<class T>
+void MakeEmpty(DynamicVectorClass<T> & vector)
+{
+	if (vector.Items != nullptr && vector.IsAllocated) {
+		::operator delete(vector.Items);
+	}
+	vector.Items = nullptr;
+	vector.Capacity = 0;
+	vector.IsInitialized = true;
+	vector.IsAllocated = false;
+	vector.Count = 0;
+	vector.CapacityIncrement = 10;
+}
+
+// An IStream answer that failed (a negative 32-bit HRESULT).
+bool Failed(long result)
+{
+	return static_cast<int>(result) < 0;
+}
+
+} // namespace
+
+// gamemd 0x6568A0 RadarClass::Load(IStream *)
+long RadarClass::Load(IStream * stream)
+{
+	long result = DisplayClass::Instance.Load(stream); // 0x4AE6F0 on `this` (MERGE: the map object)
+	if (Failed(result)) {
+		return result;
+	}
+	int count = 0;
+	result = stream->Read(&count, 4, nullptr); // slot +0x0C
+	if (Failed(result)) {
+		return result;
+	}
+	new (&unknown_14C0) AudioController(); // 0x405BE0 on +0x14C0: the loaded handle forgotten
+	MakeEmpty(unknown_points_125C); // 0x658D60, vtable 0x7EEB54
+	for (int i = 0; i < count; ++i) {
+		Pixel pixel;
+		result = stream->Read(&pixel, 8, nullptr);
+		if (Failed(result)) {
+			return result;
+		}
+		unknown_points_125C.AddItem(pixel); // in line; its answer not looked at
+	}
+	result = stream->Read(&count, 4, nullptr);
+	if (Failed(result)) {
+		return result;
+	}
+	MakeEmpty(unknown_cells_1224); // 0x42FCB0, vtable 0x7E3890
+	for (int i = 0; i < count; ++i) {
+		CellStruct cell;
+		result = stream->Read(&cell, 4, nullptr);
+		if (Failed(result)) {
+			return result;
+		}
+		unknown_cells_1224.AddItem(cell);
+	}
+	for (DynamicVectorClass<Point2D> & pixels : FoundationTypePixels) { // +0x1278, 22 of 0x18 bytes
+		MakeEmpty(pixels);
+	}
+	for (int * const word : {&unknown_14B0, &unknown_14AC, &unknown_14B4, &unknown_14B8}) { // +0x14B0, +0x14AC, +0x14B4, +0x14B8
+		result = stream->Read(word, 4, nullptr);
+		if (Failed(result)) {
+			return result;
+		}
+	}
+	new (&unknown_14C0) AudioController(); // 0x405BE0 again
+	return 0;
+}
+
+// gamemd 0x656AC0 RadarClass::Save(IStream *)
+long RadarClass::Save(IStream * stream)
+{
+	long result = DisplayClass::Instance.Save(stream); // 0x4AE720 (MERGE: the map object)
+	if (Failed(result)) {
+		return result;
+	}
+	int count = unknown_points_125C.Count; // +0x126C
+	result = stream->Write(&count, 4, nullptr); // slot +0x10
+	if (Failed(result)) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		result = stream->Write(&unknown_points_125C.Items[i], 8, nullptr); // +0x1260
+		if (Failed(result)) {
+			return result;
+		}
+	}
+	count = unknown_cells_1224.Count; // +0x1234
+	result = stream->Write(&count, 4, nullptr);
+	if (Failed(result)) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		result = stream->Write(&unknown_cells_1224.Items[i], 4, nullptr); // +0x1228
+		if (Failed(result)) {
+			return result;
+		}
+	}
+	for (int const * const word : {&unknown_14B0, &unknown_14AC, &unknown_14B4, &unknown_14B8}) {
+		result = stream->Write(word, 4, nullptr);
+		if (Failed(result)) {
+			return result;
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x6578F0 RadarClass::UpdateTransmission() (?)
+void RadarClass::UpdateTransmission()
+{
+	switch (unknown_14B8) { // +0x14B8
+	case 0:
+		VoxClass::ClearQueues();                   // 0x752370
+		VoxClass::PlayIndex(unknown_int_14D4, 0, 3); // 0x752480; +0x14D4
+		VoxClass::Disable();                       // 0x753570
+		unknown_14B8 = 1;
+		return;
+	case 1:
+		if (!VoxClass::IsIdle(unknown_int_14D4)) { // 0x7532A0
+			return;
+		}
+		if (Game::InGameMovies.Count != 0) { // 0xB45B68
+			AudioStream::FadeOutAll(); // 0x408390
+		}
+		unknown_14B8 = 2;
+		return;
+	case 2:
+		if (Game::InGameMovies.Count != 0) {
+			if (AudioStream::AllSettled() == 0) { // 0x408410
+				return;
+			}
+			// The count is read again.
+			if (Game::InGameMovies.Count != 0) {
+				VoxClass::Enable();         // 0x753580
+				Game::HoldAudioForMovie();  // 0x5BF580
+			}
+		}
+		SetMode(3, false); // 0x656CB0
+		unknown_14C0.EndLooping(); // 0x406060 on +0x14C0
+		unknown_14C0.SetEvent(VocClass::PlayGlobal(RulesClass::Instance->MovieOn, 0x2000, 1.0f, nullptr), nullptr); // +0x6F8; 0x750920, 0x4060F0
+		Detail::SetMinFrameRate(static_cast<unsigned>(RulesClass::Instance->DetailMinFrameRateMovie)); // +0x4; 0x55AF40, a tail jump
+		return;
+	default:
+		return;
+	}
 }
 
 #include "audio/vocclass.h"

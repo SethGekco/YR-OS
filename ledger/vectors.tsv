@@ -25,7 +25,6 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x5d5380	38	0x7eec8c	4	DynamicVectorClass<HWND__*>	HWND__*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
 0x5d56e0	73	0x7eecac	0	VectorClass<HWND__*>	HWND__*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
 0x5d5730	73	0x7eec8c	0	DynamicVectorClass<HWND__*>	HWND__*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
-0x6281f0	77	0x7ef7f0	1	VectorClass<HSVClass>	HSVClass	differs	yes	src/color/colorstruct.h	VectorClass::operator==	-	HSVColor	3	src/color/colorstruct.cpp	0x7ef750:1	-
 0x628410	83	0x7ef7f0	4	VectorClass<HSVClass>	HSVClass	differs	yes	src/color/colorstruct.h	VectorClass::FindItemIndex	-	HSVColor	3	src/color/colorstruct.cpp	-	-
 0x6285a0	67	0x7ef750	4	DynamicVectorClass<HSVClass>	HSVClass	differs	yes	src/color/colorstruct.h	DynamicVectorClass::FindItemIndex	-	HSVColor	3	src/color/colorstruct.cpp	-	-
 0x628690	163	0x7ef770	0	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	0x658c60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	260	-	-	-

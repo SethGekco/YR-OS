@@ -32,6 +32,9 @@ namespace Game {
 namespace Network {
 int MaxAhead = 0;
 int RequestedFPS = 0;
+int FrameSendRate = 0;
+int DebugView = 0;
+bool AbnormalEnd = false;
 int LatencyFudge = 0;
 bool UseRouteServer = false;
 unsigned RouteResponse = 0;

@@ -85,6 +85,11 @@ public:
 	// outside 0..24. The index itself is not checked.
 	static ShapeButtonClass * GetButton(int index);
 
+	// (?) Command button `index` goes to `slot` (ButtonSlots; neither
+	// checked). A __fastcall (index in ECX, slot in EDX); RulesClass::
+	// Read_AdvancedCommandBar calls it. Named by behavior.
+	static void SetSlot(int index, int slot);
+
 	// Starts a flash cycle of `delay` frames with `initialDelay` extra
 	// frames before the first flip, the shape shown flashed when `start`;
 	// false (nothing changed) while one is running.

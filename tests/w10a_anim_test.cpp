@@ -24,6 +24,7 @@
 #include "trigger/destroyedobjects.h"
 #include "types/tiberiumclass.h"
 #include "types/warheadtypeclass.h"
+#include "w18a_testqueue.h"
 
 #include <bit>
 #include <cstring>
@@ -675,7 +676,7 @@ void TestStart()
 	TiberiumClass::Array.Count = 1;
 	std::vector<char> spreadBytes(static_cast<std::size_t>(SurfaceDataCount()), 0);
 	std::vector<PriorityQueueNode> spreadNodes(static_cast<std::size_t>(SurfaceDataCount() + 8));
-	PriorityQueueClass spreadQueue{};
+	TestQueue spreadQueue{};
 	PriorityQueueNode * spreadHeap[32] = {};
 	spreadQueue.Capacity = 32;
 	spreadQueue.Nodes = spreadHeap;

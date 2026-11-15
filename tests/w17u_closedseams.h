@@ -7,22 +7,35 @@
 // directory of the test's own entered for the object's life. SIDEC01.MIX
 // and SIDEC02.MIX are small enciphered archives of w17m_sidemix_test's
 // format and key (the key 2^64 + 1 with the exponent 1 hands the key block
-// back as it is); UIMD.INI has one section. Its four callees still pending
-// (0x72F350, 0x72F440, 0x674650, 0x6D02B0) have handlers; the side the
-// owner-draw colour is set for (0x72F440, after side 2 became 1) is noted,
-// -1 before.
+// back as it is); UIMD.INI has one section. The command bar's art
+// (TabClass::Load_Command_Bar, 0x6D02B0) is real since wave 18g: it goes
+// down the sidebar's, power's and radar's art (SidebarClass::
+// Init_For_House), which remakes the sidebar's and the observer's drawers
+// from the side art's palettes over the screen surfaces, so the two
+// palettes are written too and both surfaces lent (W18aSideArt::
+// WritePalettes, W18aSideArt::Surfaces). The side art's loader and
+// colour (0x72F350, 0x72F440) are real since wave 18a: the shapes it
+// reads are written into
+// the directory too (w18a_sideart.h, 10 by 10 each), and the side the
+// colour is set for (after side 2 became 1) is told by the colour
+// (ColorSide(), -1 before). (The command bar's reader, 0x674650, is real
+// since wave 18a: UIMD.INI has no ButtonList, so it only empties the
+// button slots.)
 //
 // Game::Init_Campaigns (0x52CB90): its search for "BATTLEMD*.INI"
 // (FindFirstFileA) is counted and answered with no match, so that only
 // BATTLEMD.INI is read, which no test directory holds: no campaign.
 //
 // (The map's Init_Clear, 0x5BDF50, needs no file: its first call, the
-// sidebar's Init_Clear 0x6A5030, is still pending.)
+// sidebar's Init_Clear 0x6A5030, real since wave 18g, goes down the
+// layers to the map's, whose idle work, Game::CallBack 0x48D080, is still
+// pending: a test that reaches it handles it.)
 //
 // Game::Clear_All_Objects (0x534450): every object and type deleted. The
-// tests handle its one pending callee, the SHP references' clear
-// (0x69E210, before anything is deleted), themselves: the clear counted
-// there, with the "scenario is being set up" counter it raises. A house
+// tests see it begin themselves, at the probe it deletes first
+// (w18a_clearprobe.h; its last pending callee, the SHP references' clear
+// 0x69E210, is real since wave 18a): the clear counted there, with the
+// "scenario is being set up" counter it raises. A house
 // type made for it (DoomedType, after the save, so not read back) shows
 // the types deleted: Clear_Scenario's own steps delete no house type.
 #include "file/rawfileclass.h"
@@ -34,6 +47,7 @@
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
 #include "runtime/pkey.h"
+#include "w18a_sideart.h"
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -42,10 +56,16 @@
 
 namespace W17uClosed {
 
-inline int & ColorSide()
+// The side the side art's colour was set for, -1 before (since
+// MarkColors).
+inline int ColorSide()
 {
-	static int side = -1;
-	return side;
+	return W18aSideArt::ColorSide();
+}
+
+inline void MarkColors()
+{
+	W18aSideArt::MarkColors();
 }
 
 inline int & CampaignSearches()
@@ -86,7 +106,9 @@ struct SideFiles
 		WriteFile("SIDEC02.MIX", archive, sizeof(archive));
 		char const text[] = "[AdvancedCommandBar]\r\nButton0=x\r\n";
 		WriteFile("UIMD.INI", text, sizeof(text) - 1);
-		ColorSide() = -1;
+		W18aSideArt::WriteAll(10, 10);
+		W18aSideArt::WritePalettes();
+		MarkColors();
 	}
 
 	~SideFiles()
@@ -101,6 +123,7 @@ struct SideFiles
 		for (char const * file : files) {
 			RemoveFile(file);
 		}
+		W18aSideArt::RemoveAll();
 		if (Entered && chdir("..") == 0) {
 			rmdir(Directory);
 		}
@@ -113,10 +136,7 @@ struct SideFiles
 	char const * Directory;
 	PKey SavedKey;
 	bool Entered = false;
-	Pending::Handler Art{0x72F350, [] {}};
-	Pending::Handler Color{0x72F440, [](int side) { ColorSide() = side; }};
-	Pending::Handler Bar{0x674650, [](RulesClass *, CCINIClass *, bool) { return true; }};
-	Pending::Handler Buttons{0x6D02B0, [](MapClass *) {}};
+	W18aSideArt::Surfaces Screens;
 };
 
 struct DoomedType : HouseTypeClass

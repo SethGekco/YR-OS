@@ -5,11 +5,13 @@
 #include "beacon/beaconclass.h"
 #include "file/rawfileclass.h"
 #include "graphics/shpstruct.h"
+#include "graphics/surface.h"
 #include "mix/mixfileclass.h"
 #include "house/houseclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
+#include "radar/radarclass.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -275,3 +277,183 @@ void BeaconManagerClass::PlaceBeacon(int houseIndex, CoordStruct coords, int hou
 		}
 	}
 }
+
+// gamemd 0x4311C0 BeaconManagerClass::DeleteBeacon(int, int)
+void BeaconManagerClass::DeleteBeacon(int houseId, int houseBeaconId)
+{
+	if (AllocatedCount == 0) { // +0x60
+		return;
+	}
+	bool const selected = houseId == -1 && houseBeaconId == -1;
+	BeaconClass * beacon = nullptr;
+	if (selected) {
+		// The first beacon with flag 2, house by house.
+		for (int house = 0; house < 8 && beacon == nullptr; ++house) {
+			for (int slot = 0; slot < 3; ++slot) {
+				BeaconClass * const candidate = Beacons[house][slot];
+				if (candidate != nullptr && (candidate->Bitfield & BeaconClass::Flag2) != 0) { // +0x0C
+					beacon = candidate;
+					break;
+				}
+			}
+		}
+	} else {
+		beacon = Beacons[houseId][houseBeaconId]; // neither index checked
+	}
+	if (beacon == nullptr) {
+		return;
+	}
+	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	int const house = beacon->HouseID; // +0x110
+	if (house != player->ArrayIndex && selected) { // +0x30
+		// Another house's selected beacon: deselected only, HasHouse
+		// cleared with it.
+		beacon->Bitfield &= 0xFC;
+		return;
+	}
+	// BeaconClass::VisibleToPlayer in line: off the radar.
+	if (beacon->VisibleToPlayer()) {
+		// The radar's surface (0x880A04) is asked unchecked in the
+		// original; without one nothing is drawn here.
+		Surface * const surface = RadarClass::Instance.unknown_121C;
+		if (surface != nullptr) {
+			RectangleStruct rect;
+			surface->GetRect(&rect); // slot 30
+			beacon->DrawRadar(surface, rect, true); // 0x430650
+		}
+	}
+	// The beacon's slot in its own house's row. The executable frees the
+	// beacon first and then looks for its (stale) pointer; the slot is
+	// looked for first here. Deliberate change: a beacon not in its house's
+	// row (not reached: PlaceBeacon files every beacon under its house) is
+	// freed there and left in the table, a dangling pointer; here it is
+	// left alone.
+	int slot = 0;
+	while (Beacons[house][slot] != beacon) {
+		++slot;
+		if (slot > 2) {
+			return;
+		}
+	}
+	::operator delete(static_cast<void *>(beacon)); // 0x7C8B3D, no destructor
+	Beacons[house][slot] = nullptr;
+	--AllocatedCount;
+
+	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
+	if (mode == 0 || mode == 5 || house != player->ArrayIndex || !selected) {
+		return;
+	}
+	// The global packet (0x3D bytes of a 0x1C8-byte buffer): the command
+	// 0x21, the first node's name (as narrow text, copied whole), the slot
+	// at +0x3B and the house at +0x3C. The executable leaves the other
+	// bytes as the stack held them; zero here.
+	unsigned char packet[0x1C8] = {};
+	int const command = 0x21;
+	std::memcpy(packet, &command, sizeof(command));
+	char const * const name = WideToCharRing(NodeNameType::Array.Items[0]->Name); // 0xA8DA78; 0x7350C0
+	std::size_t const length = std::strlen(name) + 1;
+	std::memcpy(packet + 4, name, length < sizeof(packet) - 4 ? length : sizeof(packet) - 4); // unbounded in the executable
+	packet[0x3B] = static_cast<unsigned char>(slot);
+	packet[0x3C] = static_cast<unsigned char>(house);
+	// The count is read again each round; the debug print of each node's
+	// name ("Sending beacon delete to %s", 0x4068E0, empty) is dropped.
+	for (int node = 1; node < NodeNameType::Array.Count; ++node) { // 0xA8DA84
+		IPXManagerClass::Instance.Send_Global_Message(packet, 0x3D, 1, // 0xA8E9C0; 0x5410F0
+			reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[node]->Address), 0, 0); // +0x28
+	}
+}
+
+// gamemd 0x431410 BeaconManagerClass::DeleteAllBeacons(int)
+void BeaconManagerClass::DeleteAllBeacons(int houseId)
+{
+	if (AllocatedCount == 0) { // +0x60, read once
+		return;
+	}
+	for (int slot = 0; slot < 3; ++slot) {
+		if (Beacons[houseId][slot] != nullptr) {
+			DeleteBeacon(houseId, slot);
+		}
+	}
+}
+
+// gamemd 0x431450 BeaconManagerClass::SetBeaconText(wchar_t const *, int, int, bool) (?)
+void BeaconManagerClass::SetBeaconText(WideChar const * text, int houseIndex, int slot, bool send)
+{
+	bool const selected = houseIndex == -1 && slot == -1;
+	BeaconClass * beacon = nullptr;
+	if (selected) {
+		if (AllocatedCount == 0) { // +0x60
+			return;
+		}
+		// The first beacon with flag 2, house by house.
+		for (int house = 0; house < 8 && beacon == nullptr; ++house) {
+			for (int column = 0; column < 3; ++column) {
+				BeaconClass * const candidate = Beacons[house][column];
+				if (candidate != nullptr && (candidate->Bitfield & BeaconClass::Flag2) != 0) { // +0x0C
+					beacon = candidate;
+					break;
+				}
+			}
+		}
+	} else {
+		beacon = Beacons[houseIndex][slot]; // neither index checked
+	}
+	if (beacon == nullptr) {
+		return;
+	}
+	beacon->SetText(text); // 0x430620's body in line: the 256 bytes cleared, wcsncpy of 0x7F (0x7CA422)
+
+	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
+	if (mode == 0 || mode == 5) {
+		return;
+	}
+	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	if (selected && beacon->HouseID == player->ArrayIndex && send) { // +0x110; +0x30
+		// The global packet (0x1C7 bytes; the executable leaves what it
+		// does not write as the stack held it, zero here): the command
+		// 0x22, the first node's name (narrow, copied whole), the text.
+		unsigned char packet[0x1C7] = {};
+		int const command = 0x22;
+		std::memcpy(packet, &command, sizeof(command));
+		char const * const name = WideToCharRing(NodeNameType::Array.Items[0]->Name); // 0xA8DA78; 0x7350C0
+		std::size_t const length = std::strlen(name) + 1;
+		std::memcpy(packet + 4, name, length < 0x2B ? length : 0x2B); // unbounded in the executable
+		// wcsncpy (0x7CA422) of 0x80 characters, or wcscpy of the empty
+		// narrow text (0x889F64) widened (0x735120).
+		WideChar const * const source = text != nullptr ? text : CharToWideRing("");
+		for (int i = 0; i < 0x80 && source[i] != 0; ++i) {
+			std::memcpy(packet + 0x31 + i * 2, &source[i], 2);
+		}
+		packet[0x30] = static_cast<unsigned char>(player->ArrayIndex);
+		// The beacon's slot among the player's three (the row by the house
+		// index as a signed byte); 0xFF when it is in none.
+		unsigned char column = 0xFF;
+		BeaconClass * const * const row = Beacons[static_cast<signed char>(player->ArrayIndex)];
+		for (int i = 0; i < 3; ++i) {
+			if (row[i] == beacon) {
+				column = static_cast<unsigned char>(i);
+			}
+		}
+		packet[0x2F] = column;
+		if (column == 0xFF) {
+			return;
+		}
+		// The count is read again each round; a debug print of each node's
+		// name (0x4068E0, "Sending beacon text to %s", empty) is dropped.
+		for (int node = 1; node < NodeNameType::Array.Count; ++node) { // 0xA8DA84
+			IPXManagerClass::Instance.Send_Global_Message(packet, 0x1C7, 1, // 0xA8E9C0; 0x5410F0
+				reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[node]->Address), 0, 0); // +0x28
+		}
+		return;
+	}
+	if (beacon->HouseID == player->ArrayIndex) {
+		return;
+	}
+	// Another house's beacon the player sees (BeaconClass::VisibleToPlayer
+	// in line): a radar event at its cell.
+	if (beacon->VisibleToPlayer()) {
+		CellStruct const cell(static_cast<short>(beacon->Coord.X / 256), static_cast<short>(beacon->Coord.Y / 256)); // toward zero
+		RadarEventClass::Create(0xB, cell); // 0x65FA70
+	}
+}
+

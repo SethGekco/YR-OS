@@ -20,9 +20,21 @@ class ParticleTypeClass;
 class ParticleSystemClass : public ObjectClass
 {
 public:
-	// The loading path and the tests: nothing but ObjectClass's
-	// construction.
+	// The tests' doubles: nothing but ObjectClass's construction. The
+	// executable's argument-free constructor, the one its class factory
+	// makes a saved game's systems with, is ConstructNoInit.
 	ParticleSystemClass() = default;
+
+	// 0x62DF20, the class factory's constructor (CreateInstance 0x6C5990)
+	// run over an object the C++ default constructor made (ObjectClass's
+	// part, 0x5F3900, ran there): no type, the particle list made anew
+	// (empty, growing by 10; what it held is forgotten, nothing freed) and
+	// cleared (its slot 3), the target coordinates the zero ones at
+	// 0xAC4A58, no owner or target, the spawn and life counts 0, not told
+	// to die. The system joins Array and, a second time, the object
+	// listeners (NotifyInvalidObject; quirk kept, as in the other
+	// constructor). SpawnDistanceToOwner and OwnerHouse are not written.
+	void ConstructNoInit();
 
 	// A system of `type` at `coords`. SpawnFrames (as a float), Lifetime
 	// and SparkSpawnFrames come from the type; the spotlight radius is 29.

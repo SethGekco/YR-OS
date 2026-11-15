@@ -45,6 +45,12 @@ ShapeButtonClass * ShapeButtonClass::GetButton(int index)
 	return nullptr;
 }
 
+// gamemd 0x6CFD20 ShapeButtonClass::SetSlot(int, int) (?)
+void ShapeButtonClass::SetSlot(int index, int slot)
+{
+	ButtonSlots[index] = slot; // 0xB0CB78
+}
+
 // gamemd 0x69DFC0 ShapeButtonClass::StartFlashing(int, int, bool)
 bool ShapeButtonClass::StartFlashing(int delay, int initialDelay, bool start)
 {

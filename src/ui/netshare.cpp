@@ -1,5 +1,8 @@
 #include "ui/netshare.h"
 
+#include "file/ccfileclass.h"
+#include "game/globals.h"
+#include "ini/iniclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/stricmp.h"
@@ -7,12 +10,16 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "session/nodenametype.h"
+#include "session/multimission.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
 #include "text/convert.h"
 #include "text/stringtable.h"
 #include "ui/gdlgsupp.h"
+#include "ui/ui.h"
 
+#include <cstdio>
+#include <cstring>
 #include <new>
 
 // gamemd 0x5E9B20 NetShare::ComboItemData(HWND, int, int) (?)
@@ -432,4 +439,300 @@ NodeNameType * NetShare::FindNode(WideChar const * name)
 		}
 	}
 	return nullptr;
+}
+
+// ---- Wave 18a (foundation pass) ---------------------------------------------
+
+WideChar NetShare::RowsText[0xD8] = {};     // 0xAC0B94
+WideChar NetShare::LastRowsText[0xB0] = {}; // 0xAC0D44
+
+namespace {
+
+// The word of computer slot `row` in `array` of Config.AISlots. The
+// handlers index the arrays with a combo's row unchecked; for row -1 (an
+// id of no row) that is the word before the array: the previous array's
+// last, AIDifficulty before Difficulties (the session's layout).
+int & SlotWord(int (&array)[8], int row)
+{
+	GameOptionsType & config = SessionClass::Instance.Config;
+	AISlotsStruct & slots = config.AISlots;
+	if (row >= 0) {
+		return array[row];
+	}
+	if (&array == &slots.Difficulties) {
+		return config.AIDifficulty; // +0x28
+	}
+	if (&array == &slots.Countries) {
+		return slots.Difficulties[7];
+	}
+	if (&array == &slots.Colors) {
+		return slots.Countries[7];
+	}
+	if (&array == &slots.Starts) {
+		return slots.Colors[7];
+	}
+	return slots.Starts[7]; // before Allies
+}
+
+// The player's node: the first of NodeNameType::Array (Items[0]).
+NodeNameType * FirstNode()
+{
+	return NodeNameType::Array.Items[0]; // 0xA8DA78
+}
+
+} // namespace
+
+// gamemd 0x5E8740 NetShare::IsNetworkNameNode(int) (?)
+bool NetShare::IsNetworkNameNode(int index)
+{
+	return SameName(NodeNameType::Array.Items[index]->Name, Game::NetworkText); // 0xA8DA78; 0xA8D610; 0x7CA5D3
+}
+
+// gamemd 0x5E8760 NetShare::IsHandleNetworkName() (?)
+bool NetShare::IsHandleNetworkName()
+{
+	return SameName(CharToWideRing(SessionClass::Instance.Handle), Game::NetworkText); // 0xA8B380 (+0x148); 0x735120
+}
+
+// gamemd 0x5E8780 NetShare::IsHandle(WideChar const *) (?)
+bool NetShare::IsHandle(WideChar const * name)
+{
+	return SameName(name, CharToWideRing(SessionClass::Instance.Handle)); // 0x735120; 0x7CA5D3
+}
+
+// gamemd 0x5E8B60 NetShare::ResetRowsAndAI() (?)
+void NetShare::ResetRowsAndAI()
+{
+	int const open = OpenRowCount(); // inline: 8, 6 or 2
+	for (int row = 0; row < 8; ++row) { // rep stos twice
+		SessionClass::Instance.PlayerRowNodes[row] = row < open ? OpenSlot : ClosedSlot; // 0xA8DA90
+	}
+	SessionClass::Instance.OwnRow = -1; // 0xA8DA8C
+	SessionClass::Instance.Config.Clear_AI_Players(); // 0x69B540 on 0xA8B250
+	LastRowsText[0] = 0; // 0xAC0D44, a 16-bit store
+	RowsText[0] = 0;     // 0xAC0B94
+}
+
+// gamemd 0x5E8DA0 NetShare::SetOwnRow(int) (?)
+void NetShare::SetOwnRow(int row)
+{
+	SessionClass::Instance.OwnRow = row; // 0xA8DA8C
+	SessionClass::Instance.PlayerRowNodes[row] = FirstNode(); // 0xA8DA90
+}
+
+// gamemd 0x5E9510 NetShare::AreRowsFull() (?)
+bool NetShare::AreRowsFull()
+{
+	SessionClass const & session = SessionClass::Instance;
+	int rows = session.ScenarioMaxPlayers; // 0xA8BB0C
+	if (session.MPlayerMax < rows) {       // 0xA8B548
+		rows = session.MPlayerMax;
+	}
+	for (int row = 0; row < rows; ++row) {
+		if (session.PlayerRowNodes[row] == OpenSlot) { // 0xAC119C
+			return false;
+		}
+	}
+	if (ObserverRow == 0 && rows < 8 && session.PlayerRowNodes[rows] == OpenSlot) { // 0x8316A4
+		return false;
+	}
+	return true;
+}
+
+// gamemd 0x5E95E0 NetShare::IsChannelFull() (?)
+bool NetShare::IsChannelFull()
+{
+	SessionClass const & session = SessionClass::Instance;
+	int most = session.MPlayerMax; // 0xA8B548
+	if (session.ScenarioMaxPlayers <= most) { // 0xA8BB0C
+		most = session.ScenarioMaxPlayers;
+	}
+	int const players = NodeNameType::Array.Count; // 0xA8DA84
+	int observer = 0;
+	for (int row = 0; row < 8; ++row) {
+		NodeNameType const * const node = session.PlayerRowNodes[row]; // 0xA8DA90
+		if (IsTakenNode(node) && row == ObserverRow && node->SpectatorFlag == 0xFFFFFFFFu) { // inline; +0x6B
+			observer = 1;
+			break;
+		}
+	}
+	// Debug::Log("Channel full - Session.ScenarioMaxPlayers = %d\n") is
+	// compiled out (0x4068E0).
+	return players - observer > most;
+}
+
+// gamemd 0x5E9850 NetShare::ResetOtherMarks() (?)
+void NetShare::ResetOtherMarks()
+{
+	if (UI::GetTopDialogValue() != 0xBC) { // 0x775B20
+		void * dialog = UI::FindDialog(0xC2); // 0x775940
+		if (dialog == nullptr) {
+			dialog = UI::FindDialog(0xC9);
+		}
+		if (dialog == nullptr) {
+			dialog = UI::FindDialog(0xBC);
+		}
+		if (dialog == nullptr) {
+			dialog = UI::FindDialog(0xBD);
+		}
+		Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x59F), 1); // GetDlgItem, EnableWindow
+	}
+	int const count = NodeNameType::Array.Count; // 0xA8DA84, read once
+	for (int i = 0; i < count; ++i) {
+		NodeNameType * const node = NodeNameType::Array.Items[i]; // 0xA8DA78
+		if (!SameName(node->Name, Game::NetworkText) && node->unknown_int_77 != 0) { // 0x7CA5D3; +0x77
+			node->unknown_int_77 = 0;
+		}
+	}
+}
+
+// gamemd 0x5E9B60 NetShare::SideComboChanged(HWND, int) (?)
+void NetShare::SideComboChanged(void * dialog, int id)
+{
+	int const side = GDlgSupp::SelectedSide(dialog, id, -1); // 0x4E4170
+	int const row = GDlgSupp::RowOfControlA(id);             // 0x4E3830
+	SessionClass & session = SessionClass::Instance;
+	if (row == session.OwnRow) { // 0xA8DA8C
+		session.SetSide(side, false); // 0x69B760
+		if (NodeNameType::Array.Count != 0) {
+			FirstNode()->SetCountry(side); // 0x696F90
+		}
+		return;
+	}
+	// Row -1 reads OwnRow's word as the node: never a placeholder.
+	NodeNameType const * const node = row >= 0 ? session.PlayerRowNodes[row] : nullptr; // 0xA8DA90
+	AISlotsStruct & slots = session.Config.AISlots;
+	if (IsAINode(node)) { // inline
+		SlotWord(slots.Countries, row) = side; // 0xA8B29C
+		return;
+	}
+	SlotWord(slots.Countries, row) = -1;    // 0xA8B29C
+	SlotWord(slots.Difficulties, row) = -1; // 0xA8B27C
+	SlotWord(slots.Colors, row) = -1;       // 0xA8B2BC
+}
+
+// gamemd 0x5E9C00 NetShare::ColorComboChanged(HWND, int) (?)
+void NetShare::ColorComboChanged(void * dialog, int id)
+{
+	int color = GDlgSupp::SelectedColor(dialog, id, -1); // 0x4E4E20
+	int const row = GDlgSupp::RowOfControlB(id);         // 0x4E4230
+	SessionClass & session = SessionClass::Instance;
+	AISlotsStruct & slots = session.Config.AISlots;
+	if (row != session.OwnRow) { // 0xA8DA8C
+		SlotWord(slots.Colors, row) = color; // 0xA8B2BC
+		return;
+	}
+	GDlgSupp::TakeSelectedColor(dialog, id); // 0x4E4C20
+	if (color != -2) {
+		// Taken by a player's row (this computer's too) or a computer slot:
+		// random instead.
+		bool taken = false;
+		for (NodeNameType const * node : session.PlayerRowNodes) { // 0xA8DA90..0xA8DAB0
+			if (IsPlayerNode(node) && node->GetColor() == color) { // inline; 0x696F20
+				taken = true;
+				break;
+			}
+		}
+		for (int i = 0; !taken && i < 8; ++i) {
+			taken = slots.Colors[i] == color; // 0xA8B2BC..0xA8B2DC
+		}
+		if (taken) {
+			color = -2;
+		}
+	}
+	session.SetColor(color, false); // 0x69B7E0
+	if (NodeNameType::Array.Count != 0) {
+		FirstNode()->SetColor(color); // 0x696FC0
+	}
+}
+
+// gamemd 0x5E9CE0 NetShare::StartComboChanged(HWND, int) (?)
+void NetShare::StartComboChanged(void * dialog, int id)
+{
+	int start = GDlgSupp::SelectedStart(dialog, id, -1); // 0x4E5900
+	int const row = GDlgSupp::RowOfControlC(id);         // 0x4E4EC0
+	SessionClass & session = SessionClass::Instance;
+	AISlotsStruct & slots = session.Config.AISlots;
+	if (row != session.OwnRow) { // 0xA8DA8C
+		SlotWord(slots.Starts, row) = start; // 0xA8B2DC
+		return;
+	}
+	GDlgSupp::TakeSelectedStart(dialog, id); // 0x4E5700
+	if (start != -2) {
+		bool taken = false;
+		for (NodeNameType const * node : session.PlayerRowNodes) { // 0xA8DA90..0xA8DAB0
+			if (IsPlayerNode(node) && node->GetStartPoint() == start) { // inline; 0x696F50
+				taken = true;
+				break;
+			}
+		}
+		for (int i = 0; !taken && i < 8; ++i) {
+			taken = slots.Starts[i] == start; // 0xA8B2DC..0xA8B2FC
+		}
+		if (taken) {
+			start = -2;
+		}
+	}
+	// The session keeps no start position: only the node takes it.
+	if (NodeNameType::Array.Count != 0) {
+		FirstNode()->SetStartPoint(start); // 0x696FF0
+	}
+}
+
+// gamemd 0x5E9DB0 NetShare::TeamComboChanged(HWND, int) (?)
+void NetShare::TeamComboChanged(void * dialog, int id)
+{
+	int const team = GDlgSupp::SelectedTeam(dialog, id, -1); // 0x4E6030
+	int const row = GDlgSupp::RowOfControlD(id);             // 0x4E59A0
+	SessionClass & session = SessionClass::Instance;
+	if (row != session.OwnRow) { // 0xA8DA8C
+		SlotWord(session.Config.AISlots.Allies, row) = team; // 0xA8B2FC
+		return;
+	}
+	GDlgSupp::SelectTeam(dialog, id, team); // 0x4E5ED0
+	if (NodeNameType::Array.Count != 0) {
+		FirstNode()->SetTeam(team); // 0x697020
+	}
+}
+
+// gamemd 0x5E9E00 NetShare::TeamCombosChanged(HWND) (?)
+void NetShare::TeamCombosChanged(void * dialog)
+{
+	for (int row = 0; row < 8; ++row) {
+		TeamComboChanged(dialog, GDlgSupp::ControlDId(row)); // inline; 0x4E5940
+	}
+}
+
+// gamemd 0x5E6520 NetShare::MapPlayerCount(int) (?)
+int NetShare::MapPlayerCount(int index)
+{
+	DynamicVectorClass<MultiMission *> const & maps = SessionClass::Instance.MultiMission; // 0xA8B8C8
+	if (index < 0 || index >= maps.Count) { // 0xA8B8D8
+		return 0;
+	}
+	// The executable copies the name (strcpy) into a 0x84-byte stack buffer
+	// first; a name of 0x84 characters or more overruns it. The file is
+	// opened by the whole name here.
+	char name[sizeof(MultiMission::FileName)];
+	std::strcpy(name, maps.Items[index]->FileName); // 0xA8B8CC; +0x58
+	CCFileClass file(name);                          // 0x4739F0
+	INIClass ini;                                    // inline
+	if (!ini.Load(file, false)) { // 0x525A10
+		return 0;
+	}
+	int count = 0;
+	for (int i = 0; i < 8; ++i) {
+		char key[32];
+		std::sprintf(key, "%d", i); // 0x7C8EF4, 0x817F6C
+		if (ini.ReadInteger("Waypoints", key, -1) != -1) { // 0x5276D0, 0x82DB0C
+			++count;
+		}
+	}
+	if (count == 0) {
+		count = ini.ReadInteger("RandomMap", "NumPlayers", 0); // 0x82BB24, 0x82BBD8
+		if (count == 0) {
+			count = 8;
+		}
+	}
+	return count; // ~INIClass 0x5256F0, then the file's destructor
 }

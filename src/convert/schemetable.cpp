@@ -395,6 +395,9 @@ template VectorClass<HSVColor>::~VectorClass();
 template void DynamicVectorClass<HSVColor>::Clear();
 // gamemd 0x6283E0 VectorClass<HSVColor>::Clear()
 template void VectorClass<HSVColor>::Clear();
+// gamemd 0x6281F0 VectorClass<HSVColor>::operator==(VectorClass<HSVColor> const &) const
+// (each element through HSVColor's operator!=, 0x517590)
+template bool VectorClass<HSVColor>::operator==(VectorClass<HSVColor> const &) const;
 // gamemd 0x628470 VectorClass<HSVColor>::GetItemIndex(HSVColor const *) const
 // gamemd 0x627DB0 VectorClass<HSVColor>::GetItemIndex(HSVColor const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<HSVColor>::GetItemIndex(HSVColor const *) const;

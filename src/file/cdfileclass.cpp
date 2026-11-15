@@ -67,6 +67,12 @@ void CDFileClass::ClearSearchPaths()
 	First = nullptr;
 }
 
+// gamemd 0x535A60 CDFileClass::~CDFileClass()
+CDFileClass::~CDFileClass()
+{
+	// The vtable 0x7E1668 set, then a jump to 0x431B80.
+}
+
 // gamemd 0x47A9D0 CDFileClass::CDFileClass(const char*) (?)
 CDFileClass::CDFileClass(char const * fileName)
 	: BufferIOFileClass()

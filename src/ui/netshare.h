@@ -140,4 +140,91 @@ WideChar const * RowText(NodeNameType const * node);
 // NodeNameType::Array in order; null when none.
 NodeNameType * FindNode(WideChar const * name);
 
+// ---- Wave 18a (foundation pass): the functions SessionClass's OwnRow
+// (+0x2854) and ScenarioMaxPlayers (+0x8D4) unblocked. Named by behavior.
+
+// (?) The rows' texts the lobby compares to see whether a row changed
+// (0x5E8DC0, not converted, writes RowsText; the lobby copies it into
+// LastRowsText first). The sizes are the room up to the next global
+// the executable uses.
+extern WideChar RowsText[0xD8];     // 0xAC0B94
+extern WideChar LastRowsText[0xB0]; // 0xAC0D44
+
+// (?) Whether node `index` of NodeNameType::Array (unchecked) has the name
+// in Game::NetworkText (wcscmp, case counts). A __fastcall.
+bool IsNetworkNameNode(int index);
+// (?) Whether the session's Handle, widened (CharToWideRing), is
+// Game::NetworkText.
+bool IsHandleNetworkName();
+// (?) Whether `name` (ECX) is the session's Handle, widened.
+bool IsHandle(WideChar const * name);
+
+// (?) The rows reset for a new setup: the first 8 rows open (6 in an
+// internet game, 2 in a tournament game that does not lock the teams, as
+// ResetRows counts them, inline), the rest closed; OwnRow -1; the
+// computer players cleared (GameOptionsType::Clear_AI_Players); both
+// rows' texts emptied.
+void ResetRowsAndAI();
+
+// (?) This computer's player in row `row` (ECX, unchecked): OwnRow =
+// `row`, the row holding the first node of NodeNameType::Array (Items[0],
+// unchecked).
+void SetOwnRow(int row);
+
+// (?) Whether no row is open for another player: among the first rows, as
+// many as the fewer of MPlayerMax and ScenarioMaxPlayers, none holds the
+// open placeholder, and when ObserverRow is 0 (the open rows reach one
+// further) neither does the row after them (below 8).
+bool AreRowsFull();
+
+// (?) Whether the game's channel is full: the players (NodeNameType::
+// Array's count), less one when the observer row (ObserverRow) holds an
+// observer (a taken row whose node's SpectatorFlag is -1), are more than
+// the fewer of MPlayerMax and ScenarioMaxPlayers. The debug print
+// ("Channel full - Session.ScenarioMaxPlayers = %d") is compiled out.
+bool IsChannelFull();
+
+// (?) The setup's start button made usable again and every other
+// player's mark at NodeNameType +0x77 cleared: unless the top dialog is
+// 0xBC (UI::GetTopDialogValue), control 0x59F of the first of the dialogs
+// 0xC2, 0xC9, 0xBC and 0xBD that is open (UI::FindDialog; the last one
+// asked whatever it answers) is enabled; then every node of
+// NodeNameType::Array whose name is not Game::NetworkText gets its
+// unknown_int_77 cleared.
+void ResetOtherMarks();
+
+// (?) The handlers of the setup's combo boxes in player rows (each a
+// __fastcall: `dialog` in ECX, the combo `id` in EDX). The choice is the
+// combo's selected item (GDlgSupp::SelectedSide / SelectedColor /
+// SelectedStart / SelectedTeam with -1) and the row the combo's
+// (RowOfControlA .. D). In this computer's row (OwnRow) the choice is the
+// player's: the session's side or colour (SetSide / SetColor, not random)
+// and the first node's (NodeNameType::Array Items[0], when the list is not
+// empty); a colour or start position that a player's row (IsPlayerNode,
+// its node's GetColor / GetStartPoint) or a computer slot already has
+// becomes -2 (random) first, and the combo takes the choice
+// (TakeSelectedColor / TakeSelectedStart, before the check); a team is
+// selected in the combo (GDlgSupp::SelectTeam). In another row the choice
+// is that computer slot's (Config.AISlots); a side in a row that does not
+// hold a computer placeholder (IsAINode) empties the slot instead (its
+// country, difficulty and colour -1). For an id of no row (-1) while
+// OwnRow is not -1 the executable writes the word before each array (the
+// previous array's last, AIDifficulty before Difficulties); so does this.
+void SideComboChanged(void * dialog, int id);
+void ColorComboChanged(void * dialog, int id);
+void StartComboChanged(void * dialog, int id);
+void TeamComboChanged(void * dialog, int id);
+
+// (?) TeamComboChanged (inline) for the team combo of each of the eight
+// rows (GDlgSupp::ControlDId) of `dialog` (ECX).
+void TeamCombosChanged(void * dialog);
+
+// (?) How many players map `index` of the session's list
+// (SessionClass::MultiMission; ECX) takes, read from its file (a
+// CCFileClass of its FileName into an INIClass): the start waypoints among
+// keys 0 to 7 of [Waypoints] (each ReadInteger with -1 that is not -1), or
+// when none [RandomMap] NumPlayers, or 8 when that is 0 or missing. 0 for
+// an index outside the list or a file that does not load. A __fastcall.
+int MapPlayerCount(int index);
+
 } // namespace NetShare

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/basicstructures.h"
+
 namespace Game {
 
 // (?) One step of the game's running checksums (the network packets' CRC
@@ -8,5 +10,11 @@ namespace Game {
 // `value` in EDX). Named after the network pass's forwarder
 // (Seam::Add_CRC, which calls it until it is closed).
 void Add_CRC(unsigned * crc, int value);
+
+// (?) The CRC of a name: `text` copied (an 80-character buffer) and upper
+// cased (_wcsupr, its ASCII fast path), then each character Add_CRC'd
+// into 0. A thiscall (`text` in ECX). The chat line stamps its packets
+// with Game::NetworkText's. Named by behavior.
+unsigned Name_CRC(WideChar const * text);
 
 } // namespace Game

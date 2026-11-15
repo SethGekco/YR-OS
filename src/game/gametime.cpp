@@ -1,5 +1,6 @@
 #include "game/gametime.h"
 
+#include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 
 namespace Game {
@@ -24,6 +25,12 @@ void RegisterGameEndTime()
 	unsigned const now = SystemTimer::GetTime();
 	GameRunning = false;
 	GameDuration = now - GameStartTime;
+}
+
+// pending 0x6C6F50 Game::SendStatisticsPacket()
+void SendStatisticsPacket(bool flag)
+{
+	Pending::Call<void>(0x6C6F50, flag);
 }
 
 } // namespace Game

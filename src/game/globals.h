@@ -132,6 +132,20 @@ extern WideChar NetworkText[20]; // 0xA8D610
 namespace Network {
 extern int MaxAhead;     // 0xA8B550
 extern int RequestedFPS; // 0xA8B558
+// YRpp's name (wave 18a): the frames between two sends of a network game's
+// events; under CommProtocol 2 the events are executed on its multiples
+// only (0 until the session sets it).
+extern int FrameSendRate; // 0xA8B554
+
+// (?) Whether the network debug view is on (an int the network event code
+// reads, 0x6475F0, 0x64C380): a full event list then hides the debug pages
+// (DebugPages::Hide) as it ends the game. Named by behavior.
+extern int DebugView; // 0xB04874
+
+// (?) Set when an Internet game ends on a network failure (a full event
+// list, a lost connection: 0x652230, 0x6475F0); the code at 0x48CE46 and
+// 0x64B2FF writes it too. Nothing converted reads it. Named by behavior.
+extern bool AbnormalEnd; // 0xB0BD78
 
 // The values below are named by behavior (?) after the multiplayer debug
 // text's labels; their writers (the network event code around 0x64A0C0,

@@ -45,6 +45,7 @@
 #include "unittype/unittypeclass.h"
 #include "voxelanim/voxelanimclass.h"
 #include "voxelanim/voxelanimtypeclass.h"
+#include "w18a_testqueue.h"
 
 #include <vector>
 
@@ -645,7 +646,7 @@ void TestOverlays()
 	TiberiumClass::Array.Count = 4;
 	std::vector<char> spreadBytes(static_cast<std::size_t>(SurfaceDataCount()), 0);
 	std::vector<PriorityQueueNode> spreadNodes(static_cast<std::size_t>(SurfaceDataCount() + 8));
-	PriorityQueueClass spreadQueue{};
+	TestQueue spreadQueue{};
 	PriorityQueueNode * spreadHeap[32] = {};
 	spreadQueue.Capacity = 32;
 	spreadQueue.Nodes = spreadHeap;

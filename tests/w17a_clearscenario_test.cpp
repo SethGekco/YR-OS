@@ -14,6 +14,7 @@
 #include "fakes.h"
 #include "w10a_world.h"
 #include "w15a_cellmap.h"
+#include "w18a_clearprobe.h"
 
 #include "abstracttype/abstracttypeclass.h"
 #include "audio/volumestruct.h"
@@ -29,10 +30,12 @@
 #include "particle/particlesystemclass.h"
 #include "planning/planningtokenclass.h"
 #include "platform/findfile.h"
+#include "power/powerclass.h"
 #include "radar/radareventclass.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+#include "sidebar/sidebarclass.h"
 #include "super/chronoscreeneffect.h"
 #include "super/lightningstorm.h"
 #include "super/nukeflash.h"
@@ -261,7 +264,7 @@ struct ClearSeen
 	bool RandomOff = false;
 	bool GlobalsLeft = false;
 	bool MapRectZero = false;
-	bool MapSelf = false;
+	bool LayersAfter = false; // the sidebar's and power's own steps after the map's
 	bool WaypointsCleared = false;
 	bool CampaignPattern = false;
 	bool LightningCleared = false;
@@ -285,11 +288,11 @@ void TestClearScenario(W10a::World & world)
 {
 	W15aMap::NoCells cells;
 	// The object clear (Game::Clear_All_Objects, 0x534450) is real since
-	// wave 17b: it is seen at its first pending callee, the SHP
-	// references' clear (0x69E210, after the destroyed list, before any
-	// deletion), with the "scenario is being set up" counter raised; then
-	// by the deaths of what it deletes.
-	Pending::Handler all(0x69E210, [] {
+	// wave 17b: it is seen at the probe it deletes first (W18aClear: after
+	// the destroyed list and the SHP references' clear, 0x69E210, real
+	// since wave 18a, before any other deletion), with the "scenario is
+	// being set up" counter raised; then by the deaths of what it deletes.
+	W18aClear::Watch all([] {
 		Order += 'O';
 		clearSeen.InitAtClear = Unsorted::ScenarioInit;
 		clearSeen.TilesOut = !HoldsTile(AbstractTypeClass::Array);
@@ -300,18 +303,29 @@ void TestClearScenario(W10a::World & world)
 	// The planning mode's clear (0x6370B0) is real since wave 17b: it ran
 	// once the map's Init_Clear runs. The map's Init_Clear (0x5BDF50) and
 	// Init_Campaigns (0x52CB90) are real too since wave 17b (no longer
-	// seams): the first is seen through the sidebar's Init_Clear it calls
-	// first (0x6A5030, still pending) and its cursor fields, the second
-	// through its search for "BATTLEMD*.INI" (answered with no match, so
-	// that only the missing BATTLEMD.INI is read: no campaign).
-	Pending::Handler map(0x6A5030, [](MapClass * self) {
+	// seams): the first through the sidebar's Init_Clear it calls first
+	// (0x6A5030, real since wave 18g), which goes down the layers to the
+	// map's own Init_Clear (0x5659F0), whose first step is the game's idle
+	// work (Game::CallBack 0x48D080, a pending seam: its first call marks
+	// the map's Init_Clear), the layers' own steps after it (the tab
+	// showing 0 and the power layer's output -1, 3 and 7 until then), and
+	// its cursor fields; the second through its search for "BATTLEMD*.INI"
+	// (answered with no match, so that only the missing BATTLEMD.INI is
+	// read: no campaign).
+	int idle = 0;
+	Pending::Handler map(0x48D080, [&idle] {
+		if (idle++ != 0) {
+			return;
+		}
 		Order += 'M';
 		clearSeen.LightningCleared = LightningStorm::StartTime == -1;
 		clearSeen.PlanningCleared = !PlanningNodeClass::PlanningModeActive && Planning::PendingRefusal == -1;
-		clearSeen.MapSelf = self == &MapClass::Instance;
+		clearSeen.LayersAfter = ScrollClass::Instance.ActiveTabIndex == 3 && PowerClass::Instance.PowerOutput == 7;
 		RectangleStruct const & rect = MapClass::Instance.MapRect;
 		clearSeen.MapRectZero = rect.X == 0 && rect.Y == 0 && rect.Width == 0 && rect.Height == 0;
 	});
+	ScrollClass::Instance.ActiveTabIndex = 3; // +0x539C
+	PowerClass::Instance.PowerOutput = 7;     // +0x153C
 	auto const savedFirst = Platform::FindFirstHandler;
 	Platform::FindFirstHandler = [](char const * pattern, Platform::FindData *) {
 		Order += 'C';
@@ -407,6 +421,7 @@ void TestClearScenario(W10a::World & world)
 	RadarEventClass::LastEventIndex = 2;
 
 	int const initBefore = Unsorted::ScenarioInit;
+	all.Arm();
 	ScenarioClass::Clear_Scenario();
 
 	Check("clear: the seams in order (objects, map, campaigns), the objects and the tag type deleted by the "
@@ -442,8 +457,9 @@ void TestClearScenario(W10a::World & world)
 		&& scenario.ParTimeDifficult == 3600 && scenario.UnderParTitle[0] == '\0' && scenario.OverParMessage[0] == '\0'
 		&& std::strcmp(scenario.UnderParTitle + 1, "nder") == 0);
 	Check("clear: the weather cleared before the map's Init_Clear", clearSeen.LightningCleared);
-	Check("clear: the map's rectangle zero for its Init_Clear, on the display", clearSeen.MapRectZero
-		&& clearSeen.MapSelf);
+	Check("clear: the map's rectangle zero for its Init_Clear", clearSeen.MapRectZero);
+	Check("clear: the layers above the map cleared after it", clearSeen.LayersAfter
+		&& ScrollClass::Instance.ActiveTabIndex == 0 && PowerClass::Instance.PowerOutput == -1);
 	Check("clear: the logic layer and the selection emptied", LogicClass::Instance.Count == 0
 		&& ObjectClass::CurrentObjects.Count == 0 && ObjectClass::CurrentObjects.Items == nullptr);
 	Check("clear: the waypoints undefined before the campaigns", clearSeen.WaypointsCleared);

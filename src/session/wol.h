@@ -75,4 +75,10 @@ extern int GameTournament; // 0xB76B24
 // (GameFlags bit 0x100). Named by behavior.
 bool IsTournamentGame();
 
+// (?) The login name of the last player who paged this one (narrow; the
+// internet code, not converted, copies it from the page at 0x7A9200); the
+// chat line's reply command answers to it. The size is not known: 64
+// bytes assumed, the room of an online name. Named by behavior.
+extern char LastPagerName[64]; // 0xB77E30
+
 } // namespace WOL

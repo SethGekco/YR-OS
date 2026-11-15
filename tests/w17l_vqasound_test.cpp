@@ -254,7 +254,9 @@ void TestOpen(FakeSound & sound)
 
 	timeCalls.clear();
 	stream.Busy = 5; // cleared by the opening
+	handle->SoundStream = 7; // the entry's index: 0
 	Check("open: -1 with a timer", VQASound::Handler(handle, 2, &format, 0x10) == -1);
+	Check("open: the handle's +0x34 index", handle->SoundStream == 0);
 	Check("open: open, the handle's volume", stream.IsOpen && stream.Volume == 0x55 && stream.Busy == 0);
 	Check("open: the format's rate (frames a second the header's)", stream.Rate == 22050);
 	Check("open: channels, bits, +0x04", stream.Channels == 1 && stream.Bits == 16 && stream.Unknown24 == 0x1234);

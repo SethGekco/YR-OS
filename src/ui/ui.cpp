@@ -348,6 +348,20 @@ int UI::RunDialog(char const * name, Platform::DialogProc proc, OwnerDraw::Dialo
 	return control->GetResult(); // slot 3
 }
 
+// gamemd 0x623120 UI::Updated()
+bool UI::Updated()
+{
+	Message_Pump(); // 0x5D4D50
+	SessionClass const & session = SessionClass::Instance;
+	int const mode = session.GameMode; // 0xA8B238
+	if (mode == 0 || mode == 5 || session.InLobby || session.Suspended != 0) { // 0xA8D60E, 0xA8DAB4
+		Game::CallBack(); // 0x48D080
+	} else if (!Game::IsInMainLoop() && Game::MainLoop()) { // 0x55CBF0, 0x55D360
+		return true;
+	}
+	return false;
+}
+
 // (0x6232B0 is not in the ledger: converted without a marker.)
 std::intptr_t UI::StatusDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {

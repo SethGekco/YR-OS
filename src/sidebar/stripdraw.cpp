@@ -31,12 +31,14 @@
 #include <cstdarg>
 #include <cstddef>
 
-HouseClass * SidebarClass::ObserverHouses[8] = {};  // 0x884B94
-int SidebarClass::ObserverKills[8] = {};            // 0x884BB4
-int SidebarClass::ObserverUnits[8] = {};            // 0x884BD4
-int SidebarClass::ObserverCredits[8] = {};          // 0x884BF4
-ColorScheme * SidebarClass::ObserverColors[8] = {}; // 0x884C14
-int SidebarClass::ObserverRanks[8] = {};            // 0x884C34
+// The map object's diplomacy rows (MERGE: TabClass::Instance is the map
+// object's tab layer).
+HouseClass * (&SidebarClass::ObserverHouses)[8] = ScrollClass::Instance.DiplomacyHouses;    // 0x884B94
+int (&SidebarClass::ObserverKills)[8] = ScrollClass::Instance.DiplomacyKills;               // 0x884BB4
+int (&SidebarClass::ObserverUnits)[8] = ScrollClass::Instance.DiplomacyOwned;               // 0x884BD4
+int (&SidebarClass::ObserverCredits)[8] = ScrollClass::Instance.DiplomacyPowerDrain;        // 0x884BF4
+ColorScheme * (&SidebarClass::ObserverColors)[8] = ScrollClass::Instance.DiplomacyColors;   // 0x884C14
+int (&SidebarClass::ObserverRanks)[8] = ScrollClass::Instance.unknown_544C;                 // 0x884C34
 SHPStruct * SidebarClass::ObserverShapes[15] = {};  // 0xB0B490
 WideChar SidebarClass::ObserverName[0x80] = {};     // 0xB078B0
 

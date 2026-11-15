@@ -75,3 +75,22 @@ void Drawing::BuildShadedPalette(unsigned short * table, int levels, ColorStruct
 		step += 0x20000;
 	}
 }
+
+// gamemd 0x4BF650 Drawing::BlendColors(unsigned, unsigned, int) (?)
+unsigned Drawing::BlendColors(unsigned first, unsigned second, int percent)
+{
+	// A jump through the byte table at 0x4BF6E0 for 0 to 100 (an unsigned
+	// compare: a negative percentage is above 100).
+	switch (static_cast<unsigned>(percent)) {
+	case 0:
+		return (first & 0xFFFF0000u) | (second & 0xFFFFu); // mov dx, ax
+	case 25:
+	case 75:
+		// The same instructions at 0x4BF6A8 (25) and 0x4BF66B (75).
+		return (((first & 0xFFFFu) >> 2) & QuarterbrightMask) << 2;
+	case 50:
+		return (((first & 0xFFFFu) >> 1) & HalfbrightMask) + (((second & 0xFFFFu) >> 1) & HalfbrightMask);
+	default:
+		return first;
+	}
+}

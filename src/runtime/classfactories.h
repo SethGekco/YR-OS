@@ -10,6 +10,8 @@
 
 #include "locomotion/classfactory.h"
 
+class AnimClass;
+class DiskLaserClass;
 class HouseClass;
 class ParasiteClass;
 class ParticleClass;
@@ -183,4 +185,41 @@ template<>
 struct TClassFactory_Make<SideClass>
 {
 	static SideClass * Make();
+};
+
+// The four classes whose argument-free constructor (the one their class
+// factory calls) is ConstructNoInit over the object the C++ default
+// constructor made (wave 18a): the operator new block, then that
+// constructor. While the class is abstract GameNew answers null and
+// CreateInstance reports out of memory.
+
+// CreateInstance 0x6C3A10: 0x1C8 bytes, AnimClass::AnimClass() 0x422720.
+template<>
+struct TClassFactory_Make<AnimClass>
+{
+	static AnimClass * Make();
+};
+
+// CreateInstance 0x6C5690: 0x138 bytes, ParticleClass::ParticleClass()
+// 0x62BB20.
+template<>
+struct TClassFactory_Make<ParticleClass>
+{
+	static ParticleClass * Make();
+};
+
+// CreateInstance 0x6C5990: 0x100 bytes, ParticleSystemClass::
+// ParticleSystemClass() 0x62DF20.
+template<>
+struct TClassFactory_Make<ParticleSystemClass>
+{
+	static ParticleSystemClass * Make();
+};
+
+// CreateInstance 0x6BF390: 0xE0 bytes, TerrainClass::TerrainClass()
+// 0x71BDF0.
+template<>
+struct TClassFactory_Make<TerrainClass>
+{
+	static TerrainClass * Make();
 };

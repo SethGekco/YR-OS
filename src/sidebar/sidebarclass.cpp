@@ -39,7 +39,7 @@
 #include <cstddef>
 #include <cstdint>
 
-TabClass TabClass::Instance;
+TabClass & TabClass::Instance = ScrollClass::Instance; // 0x87F7E8, the same object
 
 // gamemd 0x6AC7C0 BuildType::BuildType(int, AbstractType)
 void BuildType::Construct()
@@ -227,7 +227,7 @@ bool SidebarClass::SetCameoFactory(FactoryClass * factory, AbstractType kind, in
 
 ShapeButtonClass SidebarClass::TabButtons[4];      // 0xB07C48
 int SidebarClass::StripTop = 0;                     // 0xB0B4F8
-int SidebarClass::ObserverRowCount = 0;             // 0x884CF8
+int & SidebarClass::ObserverRowCount = ScrollClass::Instance.DiplomacyNumHouses; // 0x884CF8: the map object's +0x5510
 int Unsorted::WSDialogCount = 0;                    // 0xA8ED8C
 void * SidebarClass::unknown_B0B474 = nullptr;      // 0xB0B474
 void * SidebarClass::unknown_B0B478 = nullptr;      // 0xB0B478
@@ -491,6 +491,39 @@ bool SidebarClass::Scroll(bool up, int tab)
 	}
 	++strip.unknown_48;
 	MapClass::Instance.RedrawSidebar(0);
+	return true;
+}
+
+// gamemd 0x6A6AF0 SidebarClass::ScrollPage(bool, int) (?)
+bool SidebarClass::ScrollPage(bool up, int tab)
+{
+	if (tab == -1) {
+		tab = ActiveTabIndex; // +0x539C
+	}
+	StripClass & strip = Tabs[tab]; // +0x1544 + tab * 0xF94
+	// VisibleCameoSlots inlined without its doubling: the rows (worked out
+	// again for the way down, the side read once).
+	bool const sideOne = ScenarioClass::Instance->PlayerSideIndex != 0; // 0xA8B230; +0x34B8
+	int const rows = (DSurface::SidebarBounds.Height - StripTop - (sideOne ? 0x12 : 0x1A) - 7 + DSurface::SidebarBounds.Y)
+		/ 50; // 0x886F9C, 0xB0B4F8, 0x886F94
+	bool const observer = HouseClass::CurrentPlayer == HouseClass::Observer; // 0xA83D4C, 0xAC1198
+	int const step = observer ? 1 : rows;
+	if (up) {
+		if (strip.TopRowIndex == 0) { // +0x44
+			return false;
+		}
+		strip.unknown_48 -= static_cast<unsigned>(step); // +0x48
+	} else {
+		if (observer) {
+			if (rows / 2 + strip.TopRowIndex >= ObserverRowCount) { // 0x884CF8
+				return false;
+			}
+		} else if ((strip.TopRowIndex + rows) * 2 >= strip.CameoCount) { // +0x54
+			return false;
+		}
+		strip.unknown_48 += static_cast<unsigned>(step);
+	}
+	MapClass::Instance.RedrawSidebar(0); // slot 14 (+0x38) of `this`
 	return true;
 }
 
@@ -1064,7 +1097,7 @@ void SidebarClass::Init_IO()
 			if (SessionClass::Instance.GameMode == 4) { // read again
 				WOL::TLadder * const ladder = WOL::FindLadder(house->UIName); // +0x1602A; 0x77DA50
 				if (ladder != nullptr) {
-					unknown_544C[row] = ladder->rung;        // +0x1C
+					unknown_544C[row] = static_cast<int>(ladder->rung); // +0x1C
 					unknown_546C[row] = ladder->points;      // +0x10
 					unknown_548C[row] = ladder->wins;        // +0x08
 					unknown_54AC[row] = ladder->losses;      // +0x0C

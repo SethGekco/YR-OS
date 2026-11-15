@@ -100,6 +100,11 @@ public:
 	// played, which the sync log (Game::LogFrameCRC) keeps.
 	static unsigned CurrentFrameCRC; // 0xAC51FC
 
+	// YRpp's name (wave 18a): the frames' check values (CurrentFrameCRC) by
+	// frame slot, the frame & 0xFF; the playback of a recording
+	// (Game::Process_Events) and the network event code keep them.
+	static unsigned LatestFramesCRC[256]; // 0xB04474
+
 	// (?) `event` (taken by value, 0x70 bytes on the stack) with the
 	// current frame as its Frame, queued on OutList (QueueClass::Add,
 	// inlined); whether it was queued (not when OutList holds 128).
@@ -115,6 +120,90 @@ public:
 	// `whom` by value and `destination` on the stack). Named by behavior.
 	static bool QueueMegaMission(Mission mission, TargetClass const & target, TargetClass whom,
 		TargetClass const & destination);
+
+	// Wave 18a (foundation pass): the events to execute and the frame's
+	// event steps.
+
+	// The events every player's orders end up in, to be executed on their
+	// Frame (a QueueClass<EventClass, 0x4000>; the executable's own debug
+	// texts call it "DoList"): Count at 0x8B41F8, Head 0x8B41FC, Tail
+	// 0x8B4200, the events from 0x8B4204, their times from 0xA70204.
+	static EventQueue<0x4000> DoList;
+
+	// (?) This event put in front of DoList (a __thiscall on the event):
+	// its Frame becomes the next frame (under CommProtocol 2 the first
+	// multiple of Game::Network::FrameSendRate above the current frame
+	// instead, unsigned division), then the copy goes
+	// before Head with the time (timeGetTime) unless DoList is full. A full
+	// list in a network game (GameMode neither 0 nor 5) ends the game: an
+	// Internet game notes its end time (Game::RegisterGameEndTime) first,
+	// the session counts itself Suspended while the message box
+	// TXT_QUEUE_FULL with the button TXT_OK is up (WWMessageBox::Process),
+	// then the session's LoadGame and SaveGame words are cleared,
+	// Game::IsActive cleared, the debug window hidden when there is one
+	// (Game::Network::DebugView: DebugPages::Hide), and an Internet game
+	// sets Game::Network::AbnormalEnd, the session's SawCompletion and
+	// OutOfSync, notes the end time again and sends the statistics
+	// (Game::SendStatisticsPacket(false), a seam); then the dialog frame's art is
+	// loaded (OwnerDraw::LoadFrame) and the display mode switched
+	// (ScenarioClass::ToggleDisplayMode(false)). A full list in a campaign
+	// or skirmish drops the event. Called on the planned events
+	// (Planning::Queue_Taken_Packets). Named by behavior.
+	void Queue_Front();
+
+	// (?) The executed (IsExecuted) and the late (Frame below the current
+	// frame) events taken off the front of DoList, up to the first that is
+	// neither. Named by behavior.
+	static void Drop_Done();
+
+	// (?) The frame's events recorded (RecordingFlag 1): unless the frame
+	// is 0 in a network game, the count of DoList's events of this frame
+	// that are not executed, then each of them (0x6F bytes), written to
+	// SessionClass::RecordFile (CCFileClass::WriteBytes; the answers are
+	// not looked at). Named by behavior.
+	static void Record_Frame();
+
+	// (?) An Options event (EventType 0xC) of the player's house
+	// (HouseClass::CurrentPlayer's ArrayIndex) queued on OutList, unless the
+	// house has won, lost or is out (IsWinner, IsLoser, IsGameOver);
+	// whether it was queued (not when OutList holds 128). A __fastcall
+	// without arguments; Game::KeyboardProcess calls it for Escape. Named
+	// by behavior.
+	static bool Queue_Options();
+
+	// YRpp's name (?): the events of DoList due this frame executed (2,474
+	// bytes, not converted; wave 18a seam): nonzero when the game may go
+	// on. A __fastcall whose ECX and EDX (the callers pass the player count
+	// and a house index) the body never reads, then three stack words (0
+	// from Process_Events; 0x6475F0 passes the connection manager and the
+	// tables at 0xAFA450 and 0xAFA358). Named by YRpp's comment on the CRC
+	// printers.
+	static int Execute_DoList(int players, int houseIndex, void * connections, void * table1, void * table2);
+
+	// YRpp's names: the out-of-sync dumps; `event` is the event that showed
+	// the difference (null from the playback). __fastcall.
+	// The player's SYNC file (not converted; a wave 18a seam).
+	static void Print_CRCs_Current_Player(EventClass * event);
+	// Frame slot `frameSlot`'s sync log (Game::SyncLog) written to
+	// "SYNC<p>_<sss>.TXT" in the working directory ("SYNC%01d_%03d.TXT": the
+	// player's house index, the slot), in the runtime's text mode (each
+	// line feed written as CR LF); nothing when it cannot be opened. The
+	// lines: "RA2 Sync"; the product version (Product_Version_Text) and
+	// VersionClass's Version_Name; the build (BuildInfo); the processor
+	// (Game::Processor_Name, MMX from Game::IdentifyProcessor, CPU::Vendor);
+	// the frame count, the average frame rate (0 before a second was
+	// counted), MaxMaxAhead, LatencyFudge, the game speed, FrameSendRate;
+	// the record's frame and the slot; this computer's addresses (the
+	// network interface's slots 18 and 19, when there is one); per named
+	// connection (SessionClass::MPStats) its name, address and statistics;
+	// all 256 LatestFramesCRC values (this slot's marked "  *****"); the
+	// house lines that have a house; per house the infantry, then units,
+	// aircraft and buildings it owns (quirk kept: only the houses before
+	// the last line's index); the five display layers' and the logic
+	// list's objects with their kinds, types and owners; the record's
+	// random number; with an event, its kind, frame, house (in hex, sign
+	// extended), and FrameInfo's CRC, command count and delay.
+	static void Print_CRCs_All_Players(int frameSlot, EventClass * event);
 
 	// Empty, type only.
 	EventClass(int houseIndex, EventType type);
@@ -231,6 +320,14 @@ public:
 		char PlayerID;        // +0x07
 		unsigned int Address; // +0x08  the node's first four bytes
 	};
+	// FrameInfo: the sender's check value of a frame (YRpp's names, wave
+	// 18a).
+	struct FRAMEINFO
+	{
+		unsigned CRC;                // +0x07
+		unsigned short CommandCount; // +0x0B
+		unsigned char Delay;         // +0x0D
+	};
 	// Archive and PlanConnect: two targets.
 	struct ARCHIVE
 	{
@@ -253,6 +350,7 @@ public:
 		SPECIAL Special;
 		ARCHIVE Archive;
 		ADDRESSCHANGE AddressChange;
+		FRAMEINFO FrameInfo;
 	};
 };
 
@@ -289,5 +387,17 @@ struct EventQueue
 		Tail = (Tail + 1) & (Size - 1);
 		++Count;
 		return true;
+	}
+
+	// The event at the head taken off (Head moves on, Count less one) when
+	// there is one; the count left (YRpp QueueClass::Next). OutList's copy
+	// is 0x652540; every other caller has it inlined.
+	int Next()
+	{
+		if (Count != 0) {
+			Head = (Head + 1) & (Size - 1);
+			--Count;
+		}
+		return Count;
 	}
 };

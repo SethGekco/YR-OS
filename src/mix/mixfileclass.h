@@ -130,6 +130,15 @@ public:
 	// Frees a node and everything below it (?). Named by behavior.
 	static void CacheFree(CacheNode * node);
 
+	// (?) The cached member `filename` forgotten (a __fastcall, the name
+	// in ECX): the name upper-cased and hashed as Retrieve does, the tree
+	// walked as Retrieve walks it, and the first node of that id with data
+	// keeps its place but loses the data (not freed: whoever holds the
+	// block keeps it). Nothing when no such node. The side art's release
+	// (OwnerDraw::FreeSidePalettes) calls it for each palette name. Named
+	// by behavior.
+	static void Forget_Cached(char const * filename);
+
 	// Two stubs of this build that report success (?). The first takes no
 	// argument, the second one dword.
 	static bool Stub_5B43E0();

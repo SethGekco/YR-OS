@@ -123,9 +123,27 @@ void RequestAlly(int houseIndex);
 // RequestAlly's terms (inline).
 void AllyWithSelectedOwner();
 
+// (?) The delete command (0x731A10; DeleteCommandClass's Execute,
+// 0x537F90, calls it): the planning node the mode points at
+// (PlanningNodeClass::unknown_AC4BF0) queued for deletion (QueueDelete),
+// else the selected beacon deleted (BeaconManagerClass::DeleteBeacon(-1,
+// -1)).
+void DeletePlanningNodeOrBeacon();
+
 // (?) The beacon placement mode ended (SetPlaceBeaconMode(-1)) unless
 // the player only observes (0x731A30).
 void CancelBeaconMode();
+
+// (?) The planning mode entered (0x731A50; `button` in CL: by the command
+// bar's button rather than a key) unless the player only observes
+// (SessionClass::MultiplayerObserver): Planning::Start_Mode, then the
+// first tip (Planning::ShowIntro(button, true)).
+void EnterPlanningMode(bool button);
+
+// (?) The planning mode left (0x731A70; `button` in CL): Planning::End_Mode,
+// then, unless the player only observes, the third tip
+// (Planning::ShowIntro(button, false)).
+void LeavePlanningMode(bool button);
 
 // (?) The attack-move command (0x731AF0): with nothing selected the
 // message MSG:NothingSelected; with a selected techno that cannot attack

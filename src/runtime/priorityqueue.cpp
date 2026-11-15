@@ -1,6 +1,7 @@
 #include "runtime/priorityqueue.h"
 
 #include <cstdint>
+#include <new>
 
 // gamemd 0x5AD870 PriorityQueueClass::SiftDown(int) (?)
 void PriorityQueueClass::SiftDown(int index)
@@ -86,6 +87,14 @@ PriorityQueueNode * PriorityQueueClass::Pop()
 		current = child;
 	} while (smallest != child);
 	return top;
+}
+
+// gamemd 0x5AC340 PriorityQueueClass::~PriorityQueueClass() (deleting)
+// (the entry the callers reach with 1: this body, then the queue freed
+// when the flag's low bit is set, which `delete` does here)
+PriorityQueueClass::~PriorityQueueClass()
+{
+	::operator delete(Nodes); // +0x08, 0x7C8B3D
 }
 
 // gamemd 0x74F620 PriorityQueueClass::Clear() (?)

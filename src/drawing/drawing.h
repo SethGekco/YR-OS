@@ -106,6 +106,18 @@ extern unsigned short EighthbrightMask;  // 0x8A0DEC
 // for a level count below 1. Named by behavior.
 void BuildShadedPalette(unsigned short * table, int levels, ColorStruct const * palette);
 
+// (?) Two 16-bit display colours mixed by `percent` (a fastcall: `first`
+// in ECX, `second` in EDX): 0 gives `second`; 50 the sum of both halved
+// (each shifted right by one and masked with HalfbrightMask); 25 and 75
+// both give `first` quartered and scaled back (shifted right by two,
+// masked with QuarterbrightMask, shifted left by two: each component's
+// low bits cut), `second` not read (quirk kept); any other percentage
+// gives `first`. The words above the low 16 bits: for 0 the high word of
+// `first` stays (the executable moves only DX into AX); the callers keep
+// the low word only. Named by behavior; its one caller is
+// PreviewClass::GeneratePreviewImage.
+unsigned BlendColors(unsigned first, unsigned second, int percent);
+
 // The areas of the view to redraw this frame (YRpp Drawing::DirtyAreas);
 // TacticalClass::RegisterDirtyArea fills it. Its initializer (0x6D1A60)
 // builds the empty vector growing by 10.

@@ -42,6 +42,7 @@
 #include "team/teamtypeclass.h"
 #include "terrain/veinholemonsterclass.h"
 #include "rules/rulesclass.h"
+#include "w18a_testqueue.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -138,7 +139,7 @@ void TestTiberium()
 
 	// The spread bookkeeping: a queue for 8 nodes, 64 cell bytes, 16
 	// node slots.
-	PriorityQueueClass queue{};
+	TestQueue queue{};
 	PriorityQueueNode * heap[9] = {};
 	queue.Capacity = 9;
 	queue.Nodes = heap;

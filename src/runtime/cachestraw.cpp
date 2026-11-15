@@ -2,9 +2,10 @@
 
 #include <cstring>
 
-// Inlined into INIClass::Load (0x525A60): Buffer(size), Index and Length 0.
+// Inlined into INIClass::Load (0x525A60): Buffer(int) (0x43ADC0, called),
+// Index and Length 0.
 CacheStraw::CacheStraw(int size)
-	: Block(nullptr, size)
+	: Block(size)
 {
 }
 

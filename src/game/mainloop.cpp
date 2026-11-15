@@ -5,43 +5,65 @@
 
 #include "abstract/abstractclass.h"
 #include "audio/audiocontroller.h"
+#include "beacon/beaconmanagerclass.h"
 #include "cell/cellclass.h"
+#include "color/colorscheme.h"
 #include "command/commandclass.h"
 #include "convert/palettefade.h"
 #include "display/displayclass.h"
+#include "event/eventclass.h"
 #include "file/ccfileclass.h"
 #include "foggedobject/foggedobjectclass.h"
 #include "game/fpscounter.h"
 #include "game/game.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
+#include "game/synclog.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "graphics/surface.h"
 #include "ipx/ipxmanagerclass.h"
+#include "ipx/nullmodemclass.h"
 #include "layer/layerclass.h"
 #include "layer/logicclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "object/objectclass.h"
-#include "pending/seams_middle.h"
 #include "pending/seams_net.h"
 #include "planning/planningtokenclass.h"
 #include "platform/sleep.h"
 #include "platform/time.h"
 #include "platform/wcsicmp.h"
+#include "platform/wprintf.h"
+#include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
+#include "sidebar/sidebarclass.h"
+#include "session/framecrc.h"
+#include "session/nodenametype.h"
+#include "session/ownertalkclass.h"
 #include "session/sessionclass.h"
+#include "session/wol.h"
 #include "super/chronoscreeneffect.h"
 #include "tactical/tacticalclass.h"
 #include "target/targetclass.h"
 #include "techno/technoclass.h"
+#include "text/convert.h"
+#include "text/stringtable.h"
 #include "theme/themeclass.h"
+#include "ui/gadgetclass.h"
 #include "ui/inputmanagerclass.h"
+#include "ui/ownerdraw.h"
+#include "ui/textlabelclass.h"
+#include "ui/wwmouseclass.h"
 
+#include <cstdarg>
+#include <cstddef>
 #include <cstring>
+#include <string_view>
 
 int Game::SpecialDialog = 0; // 0xA8EDA0
 bool Game::InMainLoop = false; // 0xABCD58
@@ -54,6 +76,7 @@ bool Game::PlayerLost = false; // 0xA8ECD0
 bool Game::RestartRequested = false; // 0x8B41C0
 bool Game::ExitRequested = false; // 0xA83D48
 unsigned Game::ScrollFlags = 0; // 0xABCE14
+int Game::ChatAudience = 0;     // 0xABCE18
 int Game::ScrollRate = 21; // 0x82A030
 float Game::ScrollBoost = 2.5f; // 0x82A034
 int Game::RecordedWords[2] = {}; // 0xABCDFC, 0xABCE00
@@ -137,10 +160,10 @@ void Game::KeyboardProcess(unsigned & input)
 
 	switch (bare) {
 	case 0x1B: // Escape
-		Seam::EventClass_Queue_Options(); // 0x647040, its answer dropped
+		EventClass::Queue_Options(); // 0x647040, its answer dropped
 		break;
 	case 9: // Tab
-		Seam::TabClass_Special_Dialog(&MapClass::Instance); // 0x6ABC40 on 0x87F7E8
+		TabClass::Instance.Special_Dialog(); // 0x6ABC40 on 0x87F7E8 (the interface layer's object)
 		break;
 	case 0x25: // left
 		ScrollFlags = (input & 0x800) != 0 ? ScrollFlags & ~0x100u : ScrollFlags | 0x100u; // 0xABCE14
@@ -159,16 +182,609 @@ void Game::KeyboardProcess(unsigned & input)
 	}
 }
 
-// pending 0x55E420 Game::Message_Input(DWORD &) (?)
-void Game::Message_Input(unsigned & input)
+namespace {
+
+// The source file the chat line names to the string table.
+char const MainLoopSource[] = "D:\\ra2mdpost\\MainLoop.CPP"; // 0x82A170
+
+WideChar const * MainLoopText(char const * label, int line)
 {
-	Pending::Call<void>(0x55E420, &input);
+	return StringTable::LoadString(label, nullptr, MainLoopSource, line); // 0x734E60
 }
 
-// pending 0x647260 Game::Process_Events() (?)
+// wcslen (0x7CA405).
+std::size_t WideLength(WideChar const * text)
+{
+	std::size_t length = 0;
+	while (text[length] != 0) {
+		++length;
+	}
+	return length;
+}
+
+// wcscpy (0x7CA489) / wcscat (0x7CA45F) into `capacity` characters. The
+// originals are unbounded; every text the chat line copies fits its
+// buffer (a typed line holds at most MaxCharacters, 98, characters), and
+// where one could not, the call says what the executable does instead.
+void WideCopy(WideChar * out, std::size_t capacity, WideChar const * text)
+{
+	std::size_t i = 0;
+	while (i + 1 < capacity && text[i] != 0) {
+		out[i] = text[i];
+		++i;
+	}
+	out[i] = 0;
+}
+
+void WideAppend(WideChar * out, std::size_t capacity, WideChar const * text)
+{
+	std::size_t const length = WideLength(out);
+	if (length < capacity) {
+		WideCopy(out + length, capacity - length, text);
+	}
+}
+
+// swprintf (0x7CA564), cut at the buffer here (unbounded there).
+template<std::size_t N>
+void WideFormat(WideChar (&out)[N], WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(out, N, format, args);
+	va_end(args);
+}
+
+// wcsncmp(text, L" ", 1) == 0 (0x7CB4CC with 0x82083C).
+bool AtSpace(WideChar const * text)
+{
+	return *text == u' ';
+}
+
+// A chat line's time on the list: the rules' MessageDelay minutes in
+// frames (x 900), chopped.
+int ChatTimeout()
+{
+	return FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->MessageDelay, 900.0)); // +0x14C0; 0x7E27F8
+}
+
+// The colour scheme of the player's colour (0x69A310).
+int PlayerScheme()
+{
+	return PlayerColorToColorScheme(SessionClass::Instance.PlayerColor); // 0xA8B394
+}
+
+// The first node: the local player's (0xA8DA78).
+NodeNameType * FirstNode()
+{
+	return NodeNameType::Array.Items[0];
+}
+
+// SessionClass::ChatRecipients by house index. The executable indexes the
+// eight bytes with any index below HouseClass::Array's count; past them it
+// reads the bytes that follow (LANTaunts, WOLTaunts, then LastMessage's),
+// which are answered here. A player's house lies below eight.
+bool IsRecipient(SessionClass const & session, int index)
+{
+	if (index < 8) {
+		return session.ChatRecipients[index]; // 0xA8D108
+	}
+	if (index == 8) {
+		return session.LANTaunts; // 0xA8D110
+	}
+	if (index == 9) {
+		return session.WOLTaunts; // 0xA8D111
+	}
+	int const byte = index - 10;
+	if (byte < static_cast<int>(sizeof(session.LastMessage))) {
+		WideChar const unit = session.LastMessage[byte / 2]; // 0xA8D112, little-endian
+		return ((byte % 2 == 0 ? unit : unit >> 8) & 0xFF) != 0;
+	}
+	return false;
+}
+
+// wcscat (0x7CA45F) of `text` onto a new typed line's text. The executable
+// does not bound it: a long prompt and text run on past EditBuffer into
+// OverflowBuffer, whose first character the caller clears next (the line
+// then reads all 162 characters, unterminated); here it is cut at 161.
+void Retype(MessageListClass & list, WideChar const * text)
+{
+	WideChar * const edit = list.GetEditBuffer(); // 0x5D4400
+	if (edit != nullptr) {
+		WideAppend(edit, MessageListClass::BufferLength - list.EditInitialPos, text);
+	}
+}
+
+// The text the chat line sends: the typed text (result 3) or the front
+// cut into the overflow buffer (result 4).
+WideChar const * SentText(int result)
+{
+	MessageListClass & list = MessageListClass::Instance;
+	return result == 3 ? list.GetEditBuffer() : list.OverflowBuffer; // 0x5D4400; 0xA8BDCC
+}
+
+} // namespace
+
+// gamemd 0x55E420 Game::Message_Input(DWORD &) (?)
+void Game::Message_Input(unsigned & input)
+{
+	MessageListClass & list = MessageListClass::Instance; // 0xA8BC60
+	SessionClass & session = SessionClass::Instance;      // 0xA8B238
+	BeaconManagerClass & beacons = BeaconManagerClass::Instance; // 0x89C3B0
+
+	// The input method's finished text goes into the typed line character
+	// by character (one key word for all of them, cleared by Input).
+	std::size_t const composed = WideLength(OwnerDraw::IMEResultString); // 0xB730EC
+	if (composed != 0) {
+		unsigned key = 0;
+		for (std::size_t i = 0; i < composed; ++i) {
+			list.Input(key, OwnerDraw::IMEResultString[i]); // 0x5D4510
+		}
+		OwnerDraw::IMEResultString[0] = 0;
+	}
+	if (input == 0) {
+		return;
+	}
+
+	// Outside a campaign and a skirmish, with no line up, Enter, '\' and
+	// Backspace's character open one (a key with alt, 0x8000, never does,
+	// and nothing more is done with it).
+	if (session.GameMode != 0 && session.GameMode != 5 && !list.IsEdit) { // 0xA8BC79
+		if ((input & 0x8000) != 0) {
+			return;
+		}
+		char const typed = static_cast<char>(InputManagerClass::Instance->To_ASCII(static_cast<unsigned short>(input))); // 0x54F450
+		if (typed == '\r' || typed == '\\' || typed == '\b') {
+			WideChar prompt[224] = {};
+			HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+			bool const beacon = beacons.SelectedBeacon(player->ArrayIndex) != nullptr; // 0x431170; +0x30
+			if (beacon) {
+				// The table's text is the format (no arguments).
+				WideFormat(prompt, MainLoopText("TXT_BEACON_MESSAGE", 0x747));
+			} else {
+				WideFormat(prompt, MainLoopText("TXT_FROM", 0x749), player->UIName); // +0x1602A
+				if (typed == '\r') {
+					ChatAudience = 1; // 0xABCE18
+				} else if (typed == '\\') {
+					ChatAudience = 3;
+				} else {
+					ChatAudience = 2;
+				}
+			}
+			input = 0;
+			TextLabelClass * const label = list.AddEdit(PlayerScheme(), 0x4046, prompt, 0, beacon ? 10000 : -1); // 0x5D4210
+			if (beacon) {
+				// The beacon shows the text; the line itself is not drawn.
+				if (label != nullptr) {
+					label->SkipDraw = true; // +0x40
+				}
+				list.EnableOverflow = false; // 0xA8BC78
+				WideChar cursor[16] = {};
+				WideCopy(cursor, 16, CharToWideRing("_")); // 0x735120 with 0x818D7C
+				beacons.SetBeaconText(cursor, -1, -1, false); // 0x431450
+			} else {
+				list.EnableOverflow = true;
+			}
+			MapClass::Instance.RedrawSidebar(0); // 0x4F42F0 on 0x87F7E8
+			OwnerDraw::IMEResultString[0] = 0;
+		}
+	}
+
+	// The key goes to the typed line.
+	unsigned const key = input;
+	int const result = list.Input(input, 0); // 0x5D4510
+	if (result == 1) {
+		if (session.GameMode != 0) {
+			MapClass::Instance.RedrawSidebar(0);
+		}
+	} else if (result == 2 && session.GameMode != 0) {
+		if (key != 0x1B) {
+			MapClass::Instance.RedrawSidebar(0);
+		} else {
+			MapClass::Instance.RedrawSidebar(2);
+			ChatAudience = 0;
+		}
+	}
+
+	// A beacon's text follows the line: the typed text, the input method's
+	// composition and the cursor "_" (at most 161 characters; the
+	// executable's wcsncat of 0xA2 can run past its 162-character buffer
+	// into the Internet text buffer below, unused by then, and the cut at
+	// 161 then gives the same text); Escape clears it and tells the others.
+	if ((beacons.SelectedBeacon(HouseClass::CurrentPlayer->ArrayIndex) != nullptr && key != 0 && result == 1)
+		|| result == 2 || result == 4 || OwnerDraw::IMEComposing != 0) { // 0xB7356C
+		if (key != 0x1B) {
+			WideChar text[162] = {};
+			WideCopy(text, 162, list.GetEditBuffer()); // wcsncpy 0x7CA422 of 0xA2, [161] cleared
+			WideAppend(text, 162, OwnerDraw::IMECompositionString); // wcsncat 0x7CB504; 0xB73318
+			WideAppend(text, 162, CharToWideRing("_"));
+			beacons.SetBeaconText(text, -1, -1, false);
+		} else {
+			beacons.SetBeaconText(nullptr, -1, -1, true);
+		}
+	}
+
+	// A line sent (3) or overflowed (4) in a multiplayer game goes out.
+	int const mode = session.GameMode;
+	if ((result != 3 && result != 4) || mode == 0 || mode == 5) {
+		if (result == 3) {
+			ChatAudience = 0;
+		}
+		return;
+	}
+
+	if (mode == 1 || mode == 2) {
+		// A modem game: the serial packet 0x68 with the first node's name
+		// (narrow, +0x04), the colour (+0x18) and the text (+0x19, as the
+		// executable copies it, unaligned).
+		char * const packet = NullModemClass::Instance.unknown_04; // 0xA8EA74
+		int const command = 0x68;
+		std::memcpy(packet, &command, sizeof(command));
+		WideToCharString(packet + 4, FirstNode()->Name, -1); // 0x735090
+		packet[0x18] = static_cast<char>(session.PlayerColor);
+		WideChar const * const text = SentText(result);
+		// wcscpy (0x7CA489); bounded by the packet's 0xFA bytes here.
+		std::size_t i = 0;
+		for (; i < (0xFA - 0x19) / 2 - 1 && text[i] != 0; ++i) {
+			std::memcpy(packet + 0x19 + i * 2, &text[i], 2);
+		}
+		std::memset(packet + 0x19 + i * 2, 0, 2);
+		if (result == 4) {
+			list.OverflowBuffer[0] = 0;
+		}
+		NullModemClass::Instance.Send_Message(packet, 0xFA, 1); // 0x5F1BF0
+		// wcscpy (0x7CA489) of the packet's text.
+		WideChar sent[(0xFA - 0x19) / 2] = {};
+		std::memcpy(sent, packet + 0x19, (i + 1) * 2);
+		WideCopy(session.LastMessage, 115, sent); // 0xA8D112
+	} else if (mode == 3 || mode == 4) {
+		if (beacons.SelectedBeacon(HouseClass::CurrentPlayer->ArrayIndex) != nullptr) {
+			// The line was a beacon's: its text goes to the others.
+			beacons.SetBeaconText(list.GetEditBuffer(), -1, -1, true);
+		} else {
+			if (mode == 4) {
+				// An Internet game: the commands of the online service
+				// first (not converted).
+				WideChar text[224] = {};
+				WideCopy(text, 224, SentText(result));
+				// pending 0x78A6B0 WOL::Page_Command(wchar_t const *) (?)
+				int const page = Pending::Call<int>(0x78A6B0, static_cast<WideChar const *>(text));
+				if (page != 0) {
+					if (page != 1) {
+						list.OverflowBuffer[0] = 0;
+						return;
+					}
+					// A page: the command, spaces, the name (at most 11
+					// characters), spaces, the message.
+					WideChar command[64] = {};
+					WideCopy(command, 64, MainLoopText("TXT_PAGE_COMMAND", 0x803));
+					WideChar const * p = text + WideLength(command);
+					WideChar name[16] = {};
+					int n = 0;
+					if (*p != 0) {
+						while (*p != 0 && AtSpace(p)) {
+							++p;
+						}
+						while (*p != 0 && !AtSpace(p) && n <= 10) {
+							name[n++] = *p++;
+						}
+					}
+					name[n] = 0;
+					while (*p != 0 && AtSpace(p)) {
+						++p;
+					}
+					if (WideLength(name) == 0) {
+						list.AddMessage(nullptr, -1, MainLoopText("TXT_NO_NAME_SPECIFIED", 0x813), PlayerScheme(), 0x4046,
+							ChatTimeout(), false); // 0x5D3BA0
+					} else if (WideLength(p) == 0) {
+						list.AddMessage(nullptr, -1, MainLoopText("TXT_CANT_SEND_BLANK_PAGE", 0x818), PlayerScheme(),
+							0x4046, ChatTimeout(), false);
+					} else {
+						WideChar from[64] = {};
+						WideFormat(from, u"%s > %s", FirstNode()->Name, name); // 0x82A0F8
+						list.AddMessage(from, session.PlayerColor, p, PlayerScheme(), 0x4046, ChatTimeout(), false);
+					}
+					// The line overflowed: what stays is typed on as a page
+					// to the same player.
+					if (result == 4) {
+						WideChar * const rest = list.GetEditBuffer();
+						if (rest != nullptr) {
+							WideChar prompt[112] = {};
+							WideFormat(prompt, MainLoopText("TXT_FROM", 0x82B), HouseClass::CurrentPlayer->UIName);
+							WideChar again[224] = {};
+							WideFormat(again, u"%s%s %s", command, name, rest); // 0x82A0E8
+							list.RemoveEdit(); // 0x5D4390
+							// Quirk kept: the colour, not its scheme.
+							list.AddEdit(session.PlayerColor, 0x4046, prompt, 0, -1);
+							Retype(list, again);
+						}
+					}
+					list.OverflowBuffer[0] = 0;
+					return;
+				}
+				// pending 0x78A470 WOL::Online_Command(wchar_t const *) (?)
+				if (Pending::Call<int>(0x78A470, static_cast<WideChar const *>(text)) != 0) {
+					list.OverflowBuffer[0] = 0;
+					return;
+				}
+				// pending 0x78A8F0 WOL::Reply_Command(wchar_t const *) (?)
+				int const reply = Pending::Call<int>(0x78A8F0, static_cast<WideChar const *>(text));
+				if (reply != 0) {
+					if (reply != 1) {
+						list.OverflowBuffer[0] = 0;
+						return;
+					}
+					// A reply to the last pager: the long or the short
+					// command, spaces, the message.
+					WideChar longCommand[64] = {};
+					WideCopy(longCommand, 64, MainLoopText("TXT_REPLY_COMMAND", 0x849));
+					WideChar shortCommand[64] = {};
+					WideCopy(shortCommand, 64, MainLoopText("TXT_REPLY_COMMAND_SHORT", 0x84A));
+					std::size_t const longLength = WideLength(longCommand);
+					bool isShort = false;
+					for (std::size_t i = 0; i < longLength; ++i) { // wcsncmp 0x7CB4CC
+						if (text[i] != longCommand[i]) {
+							isShort = true;
+							break;
+						}
+					}
+					WideChar const * p = text + (isShort ? WideLength(shortCommand) : longLength);
+					while (*p != 0 && AtSpace(p)) {
+						++p;
+					}
+					WideChar from[112] = {};
+					WideFormat(from, u"%s > %s", FirstNode()->Name, CharToWideRing(WOL::LastPagerName)); // 0xB77E30
+					if (WideLength(CharToWideRing(WOL::LastPagerName)) == 0) {
+						list.AddMessage(nullptr, session.PlayerColor, MainLoopText("TXT_NAME_NOT_SPECIFIED", 0x858),
+							PlayerScheme(), 0x4046, ChatTimeout(), false);
+					} else if (WideLength(p) == 0) {
+						list.AddMessage(nullptr, session.PlayerColor, MainLoopText("TXT_CANT_SEND_BLANK_PAGE", 0x865),
+							PlayerScheme(), 0x4046, ChatTimeout(), false);
+					} else {
+						list.AddMessage(from, session.PlayerColor, p, PlayerScheme(), 0x4046, ChatTimeout(), false);
+					}
+					if (result == 4) {
+						WideChar * const rest = list.GetEditBuffer();
+						if (rest != nullptr) {
+							WideChar prompt[162] = {};
+							WideFormat(prompt, MainLoopText("TXT_FROM", 0x871), HouseClass::CurrentPlayer->UIName);
+							WideChar again[224] = {};
+							WideFormat(again, u"%s %s", isShort ? shortCommand : longCommand, rest); // 0x826960
+							list.RemoveEdit();
+							list.AddEdit(session.PlayerColor, 0x4046, prompt, 0, -1); // the colour, as above
+							Retype(list, again);
+						}
+					}
+					list.OverflowBuffer[0] = 0;
+					return;
+				}
+			}
+
+			// A chat to the other players (command 0xC on the global
+			// channel, in the session's packet).
+			GlobalPacketType & packet = session.GlobalReceivePacket; // 0xA8D638
+			packet.Command = 0xC;
+			// strcpy of the narrowed name (at most 20 characters; bounded
+			// by the field here; what lies past its NUL stays).
+			char const * const narrow = WideToCharRing(FirstNode()->Name); // 0x7350C0
+			std::size_t n = 0;
+			while (n + 1 < sizeof(packet.Name) && narrow[n] != 0) {
+				packet.Name[n] = narrow[n];
+				++n;
+			}
+			packet.Name[n] = 0;
+			packet.Color = session.PlayerColor; // +0x110
+			packet.NameCRC = Name_CRC(NetworkText); // 0x5DAC00 on 0xA8D610
+			packet.ChatMask = 0;
+			WideCopy(packet.Message, 112, SentText(result)); // 0xA8D668
+			if (result == 4) {
+				list.OverflowBuffer[0] = 0;
+			}
+			int const count = HouseClass::ArrayCount; // 0xA80238, read once
+			// An observer cannot chat to chosen players or allies when one
+			// of the players is not among them.
+			if (session.MultiplayerObserver != 0 && (ChatAudience == 1 || ChatAudience == 2)) { // 0xA8B538
+				for (int i = 0; i < count; ++i) {
+					HouseClass * const house = HouseClass::ArrayItems[i]; // 0xA8022C
+					if (house == nullptr || !house->Type->Multiplay) { // +0x34; +0x1A5
+						continue;
+					}
+					if ((!IsRecipient(session, i) && ChatAudience == 1) // 0xA8D108
+						|| (!HouseClass::ArrayItems[FirstNode()->HouseIndex]->IsAlliedWith(house) // 0x4F9A50; +0x6F
+							&& ChatAudience == 2)) {
+						list.AddMessage(nullptr, 0, MainLoopText("TXT_OBSERVER_CANT_SEND", 0x8BA),
+							GadgetClass::GetColorScheme(), 0x16, ChatTimeout(), true); // 0x4E12D0
+						ChatAudience = 0;
+						break;
+					}
+				}
+			}
+			IPXManagerClass & ipx = IPXManagerClass::Instance; // 0xA8E9C0
+			for (int i = 0; i < count; ++i) {
+				HouseClass * const house = HouseClass::ArrayItems[i];
+				if (house == nullptr || !house->Type->Multiplay) {
+					continue;
+				}
+				bool const to = (IsRecipient(session, i) && ChatAudience == 1)
+					|| (HouseClass::ArrayItems[FirstNode()->HouseIndex]->IsAlliedWith(house)
+						&& ChatAudience == 2)
+					|| ChatAudience == 3;
+				if (!to) {
+					continue;
+				}
+				// The connection named like the house (wcscmp 0x7CA5D3).
+				int const connections = ipx.Num_Connections(); // 0x540F90
+				for (int j = 0; j < connections; ++j) {
+					int const id = ipx.Connection_ID(j); // 0x540FA0
+					WideChar const * const name = ipx.Connection_Name(id); // 0x540FC0
+					if (std::u16string_view(house->UIName) != std::u16string_view(name)) {
+						continue;
+					}
+					IPXAddressClass * const address = ipx.Connection_Address(id); // 0x541000
+					if (!Network::UseRouteServer) { // 0xA8DBA0
+						ipx.Send_Global_Message(&packet, 0x1C7, 1, address, 0, 0); // 0x5410F0
+						ipx.Service(); // 0x541820
+					} else {
+						packet.ChatMask |= static_cast<unsigned char>(OwnerTalkClass::Instance.GetChannel(id)); // 0x663D60
+					}
+				}
+			}
+			// Through the route server: one packet with the channels, to the
+			// first node's address (the debug print "Sending chat, mask =
+			// %d" 0x82A070 is dropped).
+			if (Network::UseRouteServer && packet.ChatMask != 0) {
+				ipx.Send_Global_Message(&packet, 0x1C7, 1,
+					reinterpret_cast<IPXAddressClass const *>(FirstNode()->Address), 0, 0); // +0x28
+				ipx.Service();
+			}
+			list.AddMessage(CharToWideRing(packet.Name), packet.Color, packet.Message,
+				PlayerColorToColorScheme(packet.Color), 0x4046, ChatTimeout(), false);
+			WideCopy(session.LastMessage, 115, packet.Message);
+		}
+	}
+	MapClass::Instance.RedrawSidebar(2);
+	if (result == 3) {
+		ChatAudience = 0;
+	}
+}
+
+int Game::PlaybackMouseX = 0; // 0xAC50F8
+int Game::PlaybackMouseY = 0; // 0xAC5200
+
+namespace {
+
+// The country index the campaign's events are executed for: the player's
+// house's type's ArrayIndex (HouseClass::CurrentPlayer +0x34, +0xB8).
+int PlayerCountry()
+{
+	return HouseClass::CurrentPlayer->Type->ArrayIndex; // 0xA83D4C
+}
+
+// The events due executed and the done ones dropped; the game stops when
+// Execute_DoList answers 0.
+void Execute_Events(int players, int houseIndex)
+{
+	if (EventClass::Execute_DoList(players, houseIndex, nullptr, nullptr, nullptr) == 0) { // 0x64C380
+		Game::IsActive = false; // 0xA8E9A0
+		return;
+	}
+	EventClass::Drop_Done(); // 0x64D990
+}
+
+// Appends the 0x6F bytes at `event` to DoList's tail with the time,
+// unless DoList is full (QueueClass::Add, inline).
+void Append_To_DoList(void const * event)
+{
+	EventQueue<0x4000> & list = EventClass::DoList; // 0x8B41F8
+	if (list.Count >= 0x4000) {
+		return;
+	}
+	std::memcpy(list.List[list.Tail], event, sizeof(EventClass)); // 0x8B4204
+	list.Timings[list.Tail] = Platform_TimeGetTime(); // 0x7E1530; 0xA70204
+	list.Tail = (list.Tail + 1) & 0x3FFF;
+	++list.Count;
+}
+
+} // namespace
+
+// gamemd 0x647260 Game::Process_Events() (?)
 void Game::Process_Events()
 {
-	Pending::Call<void>(0x647260);
+	SessionClass & session = SessionClass::Instance;
+	if ((Unsorted::RecordingFlag & 2) == 0) { // 0xA8D5F8
+		switch (session.GameMode) { // 0xA8B238
+		case 0:
+		case 5: {
+			EventQueue<128> & out = EventClass::OutList; // 0xA802C8
+			while (out.Count != 0) {
+				out.List[out.Head][1] &= 0xFE; // IsExecuted, bit 0
+				Append_To_DoList(out.List[out.Head]);
+				out.Next(); // 0x652540
+			}
+			if ((Unsorted::RecordingFlag & 1) != 0) {
+				EventClass::Record_Frame(); // 0x64D9E0
+			}
+			Execute_Events(1, PlayerCountry());
+			return;
+		}
+		case 1:
+		case 2:
+		case 3:
+		case 4:
+			Process_Network_Events(); // 0x6475F0
+			return;
+		default:
+			return;
+		}
+	}
+
+	// A recording plays back.
+	unsigned char event[sizeof(EventClass)];
+	event[0] = 0; // the original clears the buffer's first byte first
+	InputManagerClass * const input = InputManagerClass::Instance; // 0x87F770
+	if (input->Check() != 0) { // 0x54F000
+		if (input->Get() == 0x1B || (Unsorted::RecordingFlag & 4) != 0) { // 0x54F050
+			IsActive = false;
+			return;
+		}
+	} else if ((Unsorted::RecordingFlag & 4) != 0 && Unsorted::CurrentFrame > 0) {
+		WWMouseClass * const mouse = WWMouseClass::Instance; // 0x887640
+		if (mouse->GetX() != PlaybackMouseX || mouse->GetY() != PlaybackMouseY) { // slots 11, 12
+			IsActive = false;
+			return;
+		}
+	}
+	PlaybackMouseX = WWMouseClass::Instance->GetX();
+	PlaybackMouseY = WWMouseClass::Instance->GetY();
+	ComputeFrameCRC(); // 0x64DAB0
+	int const frame = Unsorted::CurrentFrame; // 0xA8ED84
+	EventClass::LatestFramesCRC[frame & 0xFF] = EventClass::CurrentFrameCRC; // 0xB04474, 0xAC51FC
+	if (frame >= session.PrintCRCFrame) { // 0xA8E30C
+		if (EnableMPSyncDebug) { // 0xB04880
+			EventClass::Print_CRCs_All_Players(frame % 256, nullptr); // 0x6516F0
+		} else {
+			EventClass::Print_CRCs_Current_Player(nullptr); // 0x64DEA0
+		}
+		ShutDown(); // 0x6BEC60
+		Exit(0);    // 0x6BEC50
+	}
+
+	int const mode = session.GameMode;
+	if (frame == 0) {
+		if (mode != 0) {
+			return;
+		}
+	} else if (mode != 0 && mode != 5 && session.CommProtocol == 2) { // 0xA8B24C
+		unsigned const rate = static_cast<unsigned>(Network::FrameSendRate); // 0xA8B554
+		unsigned const at = static_cast<unsigned>(frame);
+		if ((rate - 1 + at) / rate * rate != at) {
+			return;
+		}
+	}
+
+	int count = 0;
+	if (session.RecordFile.CCFileClass::ReadBytes(&count, 4) != 4) { // 0x473B10 on 0xA8D58C
+		IsActive = false;
+		return;
+	}
+	for (int i = 0; i < count; ++i) {
+		if (session.RecordFile.CCFileClass::ReadBytes(event, sizeof(EventClass)) != sizeof(EventClass)) {
+			IsActive = false;
+			return;
+		}
+		event[1] &= 0xFE; // IsExecuted, bit 0
+		Append_To_DoList(event);
+	}
+	if (session.GameMode == 0) {
+		Execute_Events(1, PlayerCountry());
+	} else {
+		Execute_Events(session.MPlayerMax, 0); // 0xA8B548
+	}
+}
+
+// pending 0x6475F0 Game::Process_Network_Events() (?)
+void Game::Process_Network_Events()
+{
+	Pending::Call<void>(0x6475F0);
 }
 
 // gamemd 0x55F690 Game::Unpack_Target(TargetClass *, unsigned) (?)
@@ -502,7 +1118,7 @@ bool Game::MainLoop()
 	if ((ScrollFlags & 0x10) != 0) {
 		display->ScrollMap(4, &scroll, true);
 	}
-	Seam::Planning_Unknown637550(); // 0x637550
+	Planning::Queue_Taken_Packets(); // 0x637550
 	MessageListClass::Instance.Manage(); // 0x5D4430 on 0xA8BC60
 
 	if ((session.GameMode == 3 || session.GameMode == 4) && session.MPGameMode != nullptr // +0x04
@@ -525,7 +1141,7 @@ bool Game::MainLoop()
 	session.ProcessTicks += elapsed; // +0x328
 	++session.ProcessFrames;         // +0x32C
 	Process_Events();                // 0x647260
-	Seam::Planning_Unknown637550();
+	Planning::Queue_Taken_Packets();
 	Game::CallBack();
 
 	if (!PlayerWon && !PlayerLost && !RestartRequested && !ExitRequested) {

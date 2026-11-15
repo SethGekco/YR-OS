@@ -1,4 +1,5 @@
 #include "game/gameclear.h"
+#include "graphics/shpstruct.h"
 
 #include "abstract/abstractclass.h"
 #include "abstracttype/abstracttypeclass.h"
@@ -73,7 +74,7 @@ void Game::Clear_All_Objects()
 
 	DestroyedObjects.Count = 0; // 0xB0F6A8
 	DestroyedObjects.VectorClass<AbstractClass *>::Clear(); // 0x4E0410, called directly
-	Seam::SHPReference_Clear_All(); // 0x69E210
+	SHPReference::Clear_All(); // 0x69E210
 
 	// TargetIndex (0xB0E840): sorted first (Search_For_Node's step, in
 	// line), then the first pair's object deleted (slot 8); its destructor

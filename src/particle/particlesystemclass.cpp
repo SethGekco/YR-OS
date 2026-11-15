@@ -304,6 +304,39 @@ ParticleSystemClass::ParticleSystemClass(ParticleSystemTypeClass * type, CoordSt
 	PointerExpiredNotification::NotifyInvalidObject.Array.AddItem(this);
 }
 
+// gamemd 0x62DF20 ParticleSystemClass::ParticleSystemClass()
+void ParticleSystemClass::ConstructNoInit()
+{
+	// ObjectClass's constructor (0x5F3900) ran when the C++ object was
+	// made. The members, in the executable's words:
+	Type = nullptr; // +0xAC
+	// The particle list's constructor, inlined (vtable 0x7E9D64): no
+	// storage, initialized, not allocated, growing by 10. What the list
+	// held is forgotten, nothing freed.
+	Particles.Items = nullptr;         // +0xC0
+	Particles.Capacity = 0;            // +0xC4
+	Particles.IsInitialized = true;    // +0xC8
+	Particles.IsAllocated = false;     // +0xC9
+	Particles.CapacityIncrement = 10;  // +0xD0
+	Particles.Count = 0;               // +0xCC
+	TargetCoords = CoordStruct{InitialValues::g_ac4a58, InitialValues::g_ac4a5c, InitialValues::g_ac4a60}; // +0xD4; the zero coordinates at 0xAC4A58
+	Owner = nullptr;                   // +0xE0
+	Target = nullptr;                  // +0xE4
+	SpawnFrames = 0.0f;                // +0xE8 (a zero dword)
+	Lifetime = 0;                      // +0xEC
+	SparkSpawnFrames = 0;              // +0xF0
+	SpotlightRadius = 0;               // +0xF4
+	TimeToDie = false;                 // +0xF8
+	unknown_bool_F9 = false;           // +0xF9
+	// The four vtable words (0x7EFB9C, 0x7EFB80, 0x7EFB78, 0x7EFB70) are
+	// the language's part.
+	Particles.Clear(); // slot 3: nothing in it
+	Array.AddItem(this); // 0xA80208, inlined
+	// A second entry in the object listeners (0xB0F720), inlined: quirk
+	// kept, ObjectClass's constructor listed the system already.
+	PointerExpiredNotification::NotifyInvalidObject.Array.AddItem(this);
+}
+
 // gamemd 0x62E070 ParticleSystemClass::~ParticleSystemClass()
 // gamemd 0x630230 ParticleSystemClass::~ParticleSystemClass() (deleting)
 ParticleSystemClass::~ParticleSystemClass()

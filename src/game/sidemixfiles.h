@@ -16,12 +16,12 @@ namespace Game {
 // key: SIDEC%02dMD.MIX, SIDEC%02d.MIX and SIDENC%02d.MIX (the side plus
 // one). Without SIDEC%02d.MIX (or when its allocation fails) the answer is
 // false and SIDENC%02d.MIX is not opened. Then the owner-drawn side art is
-// loaded again and its colour set for the side (Seam::OwnerDraw_Load_Side_Art,
-// Seam::OwnerDraw_Set_Side_Color), UIMD.INI read into CCINIClass::INI_UIMD
+// loaded again and its colour set for the side (OwnerDraw::Load_Side_Art,
+// OwnerDraw::Set_Side_Color), UIMD.INI read into CCINIClass::INI_UIMD
 // (no digest, no comments; false when that fails), the command bar read
-// from it (Seam::RulesClass_Read_AdvancedCommandBar, the multiplayer
+// from it (RulesClass::Read_AdvancedCommandBar, the multiplayer
 // section in any game but a campaign or skirmish, GameMode 0 or 5) and its
-// art loaded (Seam::TabClass_Load_Command_Bar). True.
+// art loaded (TabClass::Load_Command_Bar). True.
 bool Prepare_Side_Mixfiles(int side);
 
 } // namespace Game

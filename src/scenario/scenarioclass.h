@@ -173,6 +173,7 @@ public:
 	int NumberStartingPoints = 0;         // +0x113C
 	Point2D StartingPoints[8] = {};       // +0x1140
 	int HouseIndices[16] = {};            // +0x1180  starting position -> index into HouseClass::Array
+	CellStruct HouseHomeCells[8] = {};    // +0x11C0  YRpp's name: each starting position's cell (RMG::StartsToScenario copies the generator's)
 	// YRpp's name: the map's houses are played in teams (multiplayer
 	// alliances are then left alone, HouseClass::AllyAIHouses).
 	bool TeamsPresent = false;            // +0x11E0
@@ -279,6 +280,18 @@ public:
 	// as in the original. Named by behavior; the multiplayer modes place
 	// the houses' bases with it.
 	static void StartingCells(DynamicVectorClass<CellStruct> * out);
+
+	// (?) The views centred on the player's forces: the average Location of
+	// every techno (TechnoClass::Array) that is not InLimbo and is
+	// IsOwnedByCurrentPlayer, its Z dropped (the sum is kept but the
+	// result's Z is 0 / count); with none, the X and Y of the player's base
+	// centre (HouseClass::GetBaseCenterCoords of CurrentPlayer, called once
+	// for each; unchecked). View4, then View3, View2 and View1 in turn take
+	// the cell of that point (each coordinate / 256 toward zero), AltHomeCell
+	// takes HomeCell, and the tactical view (when there is one) is set to
+	// the point (TacticalClass::SetTacticalPosition). A free function in
+	// the executable (0x686890 calls it), named by behavior.
+	static void Center_Views();
 
 	static void LockUserInput();
 	static void UnlockUserInput();
@@ -469,6 +482,12 @@ public:
 	char FileName[0x104] = {};            // +0x125C
 	ScenarioVariable GlobalVariables[GlobalVariableCount];  // +0x1C88
 	ScenarioVariable LocalVariables[LocalVariableCount];    // +0x248A
+	// YRpp's names: four views of the map (Center_Views sets all four to
+	// one cell).
+	CellStruct View1{};                   // +0x348E
+	CellStruct View2{};                   // +0x3492
+	CellStruct View3{};                   // +0x3496
+	CellStruct View4{};                   // +0x349A
 	bool TrainCrate = false;              // +0x34A5
 	bool TiberiumGrowthEnabled = false;   // +0x34A6
 	bool VeinGrowthEnabled = false;       // +0x34A7

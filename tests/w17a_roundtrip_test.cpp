@@ -24,6 +24,7 @@
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
 #include "planning/planningtokenclass.h"
+#include "power/powerclass.h"
 #include "platform/com.h"
 #include "platform/storage.h"
 #include "runtime/classfactories.h"
@@ -31,6 +32,7 @@
 #include "saveload/cstreamclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+#include "sidebar/sidebarclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "terrain/veinholemonsterclass.h"
@@ -45,6 +47,7 @@
 #include "w15a_videostage.h"
 #include "w15u_memstorage.h"
 #include "w17u_closedseams.h"
+#include "w18a_clearprobe.h"
 
 #include <cstdio>
 #include <cstring>
@@ -159,6 +162,8 @@ void InstallSeams(W15aVideo::Stage & stage)
 	});
 	stage.On(0x5BDF70, [](DisplayClass *, IStream * stream) -> long {
 		unsigned char bytes[4] = {};
+		// The map's Init_Clear ran before its load (see below).
+		seen.MapCleared = PowerClass::Instance.PowerOutput == -1 && ScrollClass::Instance.ActiveTabIndex == 0;
 		return stream->Read(bytes, 4, nullptr);
 	});
 	// The side's mixfiles (0x534FA0) are real since wave 17b: the files
@@ -170,22 +175,29 @@ void InstallSeams(W15aVideo::Stage & stage)
 	// so nothing is raised).
 	stage.On(0x48D080, [] {}); // Game::CallBack, which SetProgress calls
 	// The object clear (Game::Clear_All_Objects, 0x534450) is real since
-	// wave 17b: it is counted at its first pending callee, the SHP
-	// references' clear (0x69E210), before it deletes anything, with the
-	// "scenario is being set up" counter raised.
-	stage.On(0x69E210, [] {
-		++seen.Clears;
-		seen.TagTypesAlive = TagTypeClass::Array.Count == 2;
-		seen.LightsAlive = LightSourceClass::Array.Count == 2;
-		seen.InitAtClear = Unsorted::ScenarioInit;
-		// The player's house as its own load would announce it.
-		SwizzleManagerClass::Instance.Here_I_Am(static_cast<long>(TriggerImage::IdOf(Player)), Player);
-	});
+	// wave 17b: it is counted by the probe it deletes first (OnClear,
+	// W18aClear), before anything else is deleted, with the "scenario is
+	// being set up" counter raised. (Its first callee, the SHP references'
+	// clear 0x69E210, where it was counted before, is real since wave 18a.)
 	// (The planning mode's clear, 0x6370B0, is real since wave 17b; so are
-	// the map's Init_Clear, 0x5BDF50, whose first call is the sidebar's
-	// Init_Clear, and the campaigns, 0x52CB90, counted by their search,
-	// W17uClosed::CampaignSearch.)
-	stage.On(0x6A5030, [](MapClass * self) { seen.MapCleared = self == &MapClass::Instance; });
+	// the map's Init_Clear, 0x5BDF50, and the campaigns, 0x52CB90, counted
+	// by their search, W17uClosed::CampaignSearch.) The map's Init_Clear
+	// calls the sidebar's first (0x6A5030, real since wave 18g), which
+	// clears the layers below it: seen by the map's load after it as the
+	// power layer's output -1 and the tab showing 0 (7 and 3 set here).
+	PowerClass::Instance.PowerOutput = 7;     // +0x153C
+	ScrollClass::Instance.ActiveTabIndex = 3; // +0x539C
+}
+
+// The object clear seen begin.
+void OnClear()
+{
+	++seen.Clears;
+	seen.TagTypesAlive = TagTypeClass::Array.Count == 2;
+	seen.LightsAlive = LightSourceClass::Array.Count == 2;
+	seen.InitAtClear = Unsorted::ScenarioInit;
+	// The player's house as its own load would announce it.
+	SwizzleManagerClass::Instance.Here_I_Am(static_cast<long>(TriggerImage::IdOf(Player)), Player);
 }
 
 Bytes ScenarioImage(ScenarioClass const & scenario)
@@ -228,6 +240,7 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 	ZoneTables zones;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
+	W18aClear::Watch clears(&OnClear);
 	W17uClosed::SideFiles sides("w17a_roundtrip.d");
 	W17uClosed::CampaignSearch campaigns;
 	GameOptionsClass::Instance.ScreenWidth = 800; // the window's size: no mode change
@@ -286,6 +299,7 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 	Planning::HintCounts[3] = 1; // the planning mode's clear (0x6370B0) zeroes it
 	ProgressScreenClass::Instance.PlayerProgresses[0] = 0.0;
 	int const initBefore = Unsorted::ScenarioInit;
+	clears.Arm();
 	bool const loaded = ScenarioClass::LoadGame("SAVE0107.SAV");
 	Check("round trip: loaded", loaded);
 	Check("round trip: the progress screen's share whole, the 8 % raises nothing",

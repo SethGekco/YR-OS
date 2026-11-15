@@ -8,6 +8,7 @@
 // VERIFIES 0x4D2370
 #include "w10a_world.h"
 #include "w12a_typerules.h"
+#include "w18g_layerupdate.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "display/displayclass.h"
@@ -50,13 +51,14 @@ struct Head : GadgetClass
 	Surface * SurfaceSeen = nullptr;
 };
 
-struct Updated
+// The scroll layer's update reached with the mouse at `x`, `y`: the
+// bottom strip put there (W18gLayers::Quiet), the tab layer's look at it
+// shows the cursor (DisplayClass::CursorShown, cleared first).
+void StripAt(W18gLayers::Quiet & layers, int x, int y)
 {
-	int Calls = 0;
-	DisplayClass * Self = nullptr;
-	int Key = 0;
-	Point2D Mouse{};
-};
+	layers.Strip = RectangleStruct{x, y, 640, 32};
+	DisplayClass::CursorShown = false;
+}
 
 void TestInput()
 {
@@ -73,16 +75,14 @@ void TestInput()
 
 	// The map object's update (MouseClass::Update, 0x5BDDC0) is real: with
 	// the cursor at rest it hands the key and the position to the scroll
-	// layer's (0x6922E0, still a seam), which records them.
-	Updated updated;
-	Pending::Handler update(0x6922E0, [&](MapClass * self, int const * key, Point2D const * where) {
-		++updated.Calls;
-		updated.Self = static_cast<DisplayClass *>(self);
-		updated.Key = *key;
-		updated.Mouse = *where;
-	});
+	// layer's (0x6922E0, real since wave 18g), whose chain is held to what
+	// shows them (W18gLayers::Quiet, the mouse not tracked): the position
+	// by the bottom strip put under it (StripAt: the cursor shown), the key
+	// by the options button's key (0x80F3: Game::SpecialDialog 1).
+	W18gLayers::Quiet layers(true);
 	int const savedCursor = map.MouseCursorIndex;
 	map.MouseCursorIndex = 0;
+	bool const savedShown = DisplayClass::CursorShown;
 
 	// No button list, an empty queue: key 0, the mouse's position, the
 	// update with both.
@@ -90,16 +90,21 @@ void TestInput()
 	unsigned key = 99;
 	int x = 0;
 	int y = 0;
+	StripAt(layers, 123, 45);
+	Game::SpecialDialog = 0;
 	map.GetInputAndUpdate(key, x, y);
 	Check("no buttons, empty queue: key 0", key == 0);
 	Check("no buttons: the mouse's position", x == 123 && y == 45);
-	Check("no buttons: the update on the map object with the key and position", updated.Calls == 1
-		&& updated.Self == &map && updated.Key == 0 && updated.Mouse.X == 123 && updated.Mouse.Y == 45);
-
-	// A queued key is taken (Check, then Get).
-	manager.Put(0x1041);
+	Check("no buttons: the update with the position, no key", DisplayClass::CursorShown && Game::SpecialDialog == 0);
+	StripAt(layers, 124, 45);
 	map.GetInputAndUpdate(key, x, y);
-	Check("no buttons, a key queued: taken", key == 0x1041 && updated.Key == 0x1041 && manager.Check() == 0);
+	Check("no buttons: the strip just right of the mouse, no cursor", !DisplayClass::CursorShown);
+
+	// A queued key is taken (Check, then Get) and handed on.
+	manager.Put(W18gLayers::OptionsKey);
+	map.GetInputAndUpdate(key, x, y);
+	Check("no buttons, a key queued: taken, handed on", key == 0x80F3 && Game::SpecialDialog == 1
+		&& manager.Check() == 0);
 
 	// A button list: its round's whole answer, the hidden surface as the
 	// temporary one meanwhile, and the queue left alone.
@@ -110,32 +115,36 @@ void TestInput()
 	DSurface::Temp = temp;
 	DSurface::Hidden = hidden;
 	Head head;
-	head.Answer = 0x12345678;
+	head.Answer = W18gLayers::OptionsKey;
 	DisplayClass::Buttons = &head;
 	manager.Put(0x41);
 	unsigned char const redraws = map.Redraws;
 	TacticalClass::Instance->Redrawing = false;
 	mouse.X = -7;
 	mouse.Y = 900;
+	StripAt(layers, -7, 900);
+	Game::SpecialDialog = 0;
 	map.GetInputAndUpdate(key, x, y);
-	Check("buttons: the round's whole answer", key == 0x12345678u && updated.Key == 0x12345678);
+	Check("buttons: the round's whole answer, handed on", key == 0x80F3u && Game::SpecialDialog == 1);
 	Check("buttons: run on the hidden surface, the temporary one back", head.Inputs == 1 && head.SurfaceSeen == hidden
 		&& DSurface::Temp == temp);
 	Check("buttons: the queue untouched", manager.Check() == 0x41);
-	Check("buttons: the position", x == -7 && y == 900 && updated.Mouse.X == -7 && updated.Mouse.Y == 900);
+	Check("buttons: the position", x == -7 && y == 900 && DisplayClass::CursorShown);
 	Check("buttons: no redraw asked, none", !TacticalClass::Instance->Redrawing && map.Redraws == redraws);
 
 	// A list that needs drawing asks for a redraw of mode 0: the tactical
 	// view flagged, nothing counted.
 	head.Redraw = true;
+	Game::SpecialDialog = 0;
 	map.GetInputAndUpdate(key, x, y);
 	Check("buttons to redraw: the view flagged, no count", TacticalClass::Instance->Redrawing && map.Redraws == redraws
-		&& head.Inputs == 2 && updated.Calls == 4);
+		&& head.Inputs == 2 && Game::SpecialDialog == 1);
 
 	DSurface::Temp = savedTemp;
 	DSurface::Hidden = savedHidden;
 	DisplayClass::Buttons = savedButtons;
 	map.MouseCursorIndex = savedCursor;
+	DisplayClass::CursorShown = savedShown;
 	manager.Get();
 	InputManagerClass::Instance = savedManager;
 	WWMouseClass::Instance = savedMouse;

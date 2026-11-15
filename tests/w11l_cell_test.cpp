@@ -13,6 +13,7 @@
 #include "overlay/overlayclass.h"
 #include "runtime/priorityqueue.h"
 #include "types/tiberiumclass.h"
+#include "w18a_testqueue.h"
 
 #include <algorithm>
 #include <cmath>
@@ -231,8 +232,8 @@ struct Queues
 	{
 		std::fill(GrowBytes.begin(), GrowBytes.end(), 0);
 		std::fill(SpreadBytes.begin(), SpreadBytes.end(), 0);
-		GrowQueue = PriorityQueueClass{};
-		SpreadQueue = PriorityQueueClass{};
+		GrowQueue = TestQueue{};
+		SpreadQueue = TestQueue{};
 		for (PriorityQueueNode *& node : GrowHeap) {
 			node = nullptr;
 		}
@@ -256,8 +257,8 @@ struct Queues
 	std::vector<char> SpreadBytes;
 	std::vector<PriorityQueueNode> GrowNodes;
 	std::vector<PriorityQueueNode> SpreadNodes;
-	PriorityQueueClass GrowQueue{};
-	PriorityQueueClass SpreadQueue{};
+	TestQueue GrowQueue{};
+	TestQueue SpreadQueue{};
 	PriorityQueueNode * GrowHeap[32] = {};
 	PriorityQueueNode * SpreadHeap[32] = {};
 };

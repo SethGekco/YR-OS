@@ -22,6 +22,12 @@ public:
 	PriorityQueueNode * LMost = nullptr;  // +0x0C
 	PriorityQueueNode * RMost = nullptr;  // +0x10
 
+	// The slot block is freed (operator delete; the nodes it points at are
+	// not). `delete queue` is the executable's deleting form: the block,
+	// then the queue. A queue whose block it does not own (a test's array)
+	// has Nodes cleared before it goes.
+	~PriorityQueueClass();
+
 	// Moves the node at `index` down until both children have larger keys (?).
 	void SiftDown(int index);
 

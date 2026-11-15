@@ -365,6 +365,17 @@ public:
 	// not yet in MovieInfo::Array is appended as a copy of its own; true,
 	// or false without the section.
 	bool Read_Movies(CCINIClass * ini);
+	// The command bar's buttons (YRpp's name; reads nothing of the rules):
+	// from [MultiplayerAdvancedCommandBar] when `multiplayer`, else
+	// [AdvancedCommandBar]; false without that section. Every one of the
+	// 25 command button indices loses its slot (ShapeButtonClass::SetSlot
+	// with -1, the word before FindIndex's names); then each name of
+	// ButtonList (comma-separated, 511 characters at most, strtok) in turn
+	// takes the next slot, counted from 0, when it is a command button
+	// (FindIndex); a name that is not one leaves its slot empty. When the
+	// list was read the bar gets that many slots
+	// (TabClass::SetCommandBarSlotCount). True.
+	bool Read_AdvancedCommandBar(CCINIClass * ini, bool multiplayer);
 	// [CombatDamage]: 79 keys in the executable's order. The five Scorches
 	// lists (smudge types) and SplashList (animations) are rebuilt from a
 	// value (unknown names passed over, an empty piece ends a list) and

@@ -49,6 +49,12 @@ public:
 	// FindOrAllocate; a __fastcall static with the name in ECX.
 	static ParticleSystemTypeClass * FindOrAllocate(char const * name);
 
+	// (?) The index in Array of the type named `name` (case-insensitive),
+	// made with the INI constructor when there is none; -1 for "<none>"
+	// (either case), an empty name, and a type that did not make it into
+	// Array. A __fastcall static with the name in ECX. Named by behavior.
+	static int FindIndexOrAllocate(char const * name);
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {703E044A-0FB1-11D2-8172-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;

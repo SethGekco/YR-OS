@@ -1,13 +1,14 @@
 #pragma once
 
 class DSurface;
+class Surface;
 class INIClass;
 
 // The map preview picture of the scenario dialogs. Names from YRpp's
 // PreviewClass.h; 4 bytes in the executable. Converted from gamemd 0x6406E0
 // and 0x6406F0; the readers, the paletted form, the start points and the
-// map wave 17a (shell pass). MERGE: GeneratePreviewImage 0x641140,
-// WritePreviewPack 0x6418B0 and ReadPreview 0x641EE0.
+// map wave 17a (shell pass); ReadPreview, GeneratePreviewImage and
+// WritePreviewPack wave 18a.
 class PreviewClass
 {
 public:
@@ -55,8 +56,9 @@ public:
 	// 0, the new surface copied whole into it, and the new surface
 	// deleted. Deliberate guards (the executable faults): an empty picture
 	// ends it after the black squares, and a map of no width or height
-	// leaves the rest of the markers out.
-	void DrawMap(DSurface & surface);
+	// leaves the rest of the markers out. `surface` is any surface (YRpp:
+	// a DSurface; LoadProgressManager::Draw hands it its BSurface).
+	void DrawMap(Surface & surface);
 
 	// The picture read from the [Preview] section of `ini` (the INI's
 	// current-section cache reset first; the old picture deleted): a new
@@ -70,6 +72,56 @@ public:
 	// unpacked bytes run out before the picture is full (the picture as
 	// far as it got).
 	bool ReadPreviewPack(INIClass & ini);
+
+	// The picture made from the map (the old one deleted): the smallest
+	// and largest column (pixels / 60) and row (pixels / 30) of the map's
+	// usable cells (the cell walk, IsWithinUsableArea without the level;
+	// 10000 and 0 for none) give a new DSurface of twice the columns' span
+	// by the rows' span, filled with 0. Each usable cell is two pixels at
+	// twice its column less the smallest and its row less the smallest:
+	// the two colours of CellClass::GetColour (the left one in the high
+	// word). An overlay (OverlayTypeIndex not -1) changes them: ore
+	// (Tiberium) by its RadarColor (its frame colour,
+	// OverlayTypeClass::GetFrameColor at OverlayData, when that packs to 5
+	// or less), mixed by Drawing::BlendColors at 25 percent for an
+	// OverlayData below 2, 50 below 5, else 75 (first into the right
+	// colour, then that answer into itself for the right pixel and 0 for
+	// the left: quirk kept); any other overlay replaces both with its
+	// frame colour (its RadarColor when that packs to 5 or less) unless
+	// that packs to 0. Without an overlay a tree (the cell's first object
+	// a TerrainClass) mixes its type's RadarColor in at 75 percent. A
+	// pixel left 0 makes both grey (0x80 each), with a debug line. Then
+	// each of the first eight waypoints that is defined gets a red (0xF0)
+	// square of 4 by 4, 1 left and up of its cell's left pixel. The
+	// picture is locked over the cells and the squares.
+	void GeneratePreviewImage();
+
+	// The picture written into `ini`, made first when there is none
+	// (GeneratePreviewImage; that one is deleted again at the end): the
+	// [Preview] section cleared and its Size written (the picture's
+	// rectangle, Write4Integers); each pixel's red, green and blue (its
+	// low word unpacked with the display's shifts) packed through an
+	// LZOPipe (blocks of 0x2000) into DSurface::Alternate's pixels (no
+	// more than the Alternate holds); the [PreviewPack] section cleared,
+	// and when anything was packed the packed bytes written as it
+	// (WriteUUBlock, from a second lock of the Alternate). True when
+	// anything was packed.
+	bool WritePreviewPack(INIClass & ini);
+
+	// The picture read from the map file `fileName` (a CCFileClass): false
+	// when it does not exist or does not open. The whole file is read as a
+	// CCINIClass with the digest check (its answer dropped), its section
+	// cache reset and the scenario's start points read from it
+	// (ScenarioClass::ReadStartPoints, on ScenarioClass::Instance). Then
+	// the first 25, 50, 75 and 100 percent of the file (its size times the
+	// percentage over 100, truncated) are read in turn from its start until
+	// one holds "[Map]": the text before it, less the one character in
+	// front of it (with a single line end there the last line is left
+	// unterminated, and INIClass::Load drops it), is read as a second
+	// CCINIClass (no digest) and the
+	// picture is ReadPreviewPack's from that one, which is the answer.
+	// False when no part holds "[Map]" (the picture untouched).
+	bool ReadPreview(char const * fileName);
 
 	// The picture read from the PCX file `fileName`: false when the file
 	// is not there (the old picture kept), when it does not read or is

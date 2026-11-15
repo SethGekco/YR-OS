@@ -1,0 +1,237 @@
+// The cooperative campaigns of CoopCampMD.ini (wave 18a).
+
+#include "coopcamp/coopcampaignini.h"
+
+#include "file/ccfileclass.h"
+#include "text/stricmp.h"
+#include "text/stringtable.h"
+
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+#include <new>
+
+// gamemd 0x49B390 CoopCampaignINIClass::Instance initializer (?)
+CoopCampaignINIClass CoopCampaignINIClass::Instance; // 0x89F518; its exit handler 0x49B420
+char CoopCampaignINIClass::Buffer[0x80] = {};       // 0x89F5D8
+
+namespace {
+
+// A copy of `text` in a block of its length plus one (operator new
+// 0x7C8E17; the copy is rep movs).
+char * Copy(char const * text)
+{
+	std::size_t const length = std::strlen(text) + 1;
+	char * const copy = static_cast<char *>(::operator new(length));
+	std::memcpy(copy, text, length);
+	return copy;
+}
+
+// wcscpy (0x7CA489) into a block of 0x102 bytes: the executable has no
+// bound; here the copy stops at 0x80 characters.
+void CopyName(WideChar * to, WideChar const * from)
+{
+	int i = 0;
+	if (from != nullptr) {
+		for (; i < 0x80 && from[i] != 0; ++i) {
+			to[i] = from[i];
+		}
+	}
+	to[i] = 0;
+}
+
+// The names after "<key>" in `section`, split at commas, each copied onto
+// the end of `list` (DynamicVectorClass::AddItem in line; a copy that
+// does not fit is lost).
+void ReadNames(CoopCampaignINIClass & ini, char const * section, char const * key, DynamicVectorClass<char *> & list)
+{
+	if (ini.ReadString(section, key, nullptr, CoopCampaignINIClass::Buffer, 0x80) == 0) { // 0x528A10
+		return;
+	}
+	for (char const * token = std::strtok(CoopCampaignINIClass::Buffer, ","); token != nullptr; // 0x7C9CC2; 0x817F70
+		 token = std::strtok(nullptr, ",")) {
+		list.AddItem(Copy(token));
+	}
+}
+
+} // namespace
+
+// The executable's 0x49E510 (no ledger function of its own).
+CoopCampaignINIClass::~CoopCampaignINIClass()
+{
+	if (Entries == nullptr) {
+		return; // INIClass's destructor (0x5256F0) follows
+	}
+	for (int i = 0; i < Count; ++i) {
+		Entry & entry = Entries[i];
+		if (entry.Maps != nullptr) {
+			::operator delete(entry.Name); // 0x7C8B3D
+			::operator delete(entry.AI);
+			::operator delete(entry.Maps);
+		}
+		for (DynamicVectorClass<DynamicVectorClass<char *> *> * lists : {&entry.Enemies, &entry.Players}) {
+			for (int j = 0; j < lists->Count; ++j) {
+				DynamicVectorClass<char *> * const list = lists->Items[j];
+				for (int k = 0; k < list->Count; ++k) {
+					::operator delete(list->Items[k]);
+				}
+				list->Clear(); // slot 3
+				delete list;   // slot 0 with 1
+			}
+			lists->Clear();
+		}
+	}
+	delete[] Entries; // the Wstrings (0x7B46F0) and the lists' storage, entry by entry from the last
+	Entries = nullptr; // +0x58
+	Loaded = false;    // +0x60
+}
+
+// gamemd 0x49DB00 CoopCampaignINIClass::Load() (?)
+void CoopCampaignINIClass::Load()
+{
+	CCFileClass file("CoopCampMD.ini"); // 0x4739F0; 0x81F3C0
+	if (ReadCCFile(&file, false, false) == 0) { // 0x4741F0
+		Count = 0;
+		Entries = nullptr;
+		Loaded = false;
+		return;
+		// the file's destructor (in line: 0x43AE50, 0x431B80)
+	}
+	char const * const campaigns = "Campaigns"; // 0x81F3B4
+	Count = GetKeyCount(campaigns); // 0x526960
+	if (Count < 1) {
+		Count = 0;
+		Entries = nullptr;
+		Loaded = true;
+		return;
+	}
+	// operator new(Count * 0x4C + 4), the count in front, each entry's two
+	// lists (0x49F090 with the vtable 0x7E5BE4 set after it, 0x49ECD0) and
+	// two Wstrings (0x7B4620) built.
+	Entries = new Entry[static_cast<std::size_t>(Count)];
+	for (int i = 0; i < Count; ++i) {
+		Entry & entry = Entries[i];
+		char const * const key = GetKeyName(campaigns, i); // 0x526CC0
+		if (key == nullptr) {
+			continue;
+		}
+		char section[0x80];
+		ReadString(campaigns, key, nullptr, section, 0x80); // 0x528A10
+		int const maps = ReadInteger(section, "NumberOfCampaignMaps", 0); // 0x5276D0; 0x81F39C
+		if (ReadString(section, "CampaignName", nullptr, Buffer, 0x80) != 0) { // 0x81F38C
+			WideChar const * const text
+				= StringTable::LoadString(Buffer, nullptr, "D:\\ra2mdpost\\coopcamp.cpp", 0x418); // 0x734E60; 0x81F370
+			entry.Name = static_cast<WideChar *>(::operator new(0x102));
+			CopyName(entry.Name, text);
+		}
+		ReadString(section, "CampaignLoadScreen", nullptr, Buffer, 0x80); // 0x81F35C
+		entry.LoadScreen = Buffer; // 0x7B48D0
+		ReadString(section, "CampaignLoadScreenPallet", nullptr, Buffer, 0x80); // 0x81F340
+		entry.LoadScreenPalette = Buffer;
+		ReadString(section, "CampaignAI", "Easy", Buffer, 0x80); // 0x81F334, 0x818134
+		entry.AI = Copy(Buffer);
+		entry.Index = i;
+		entry.MapCount = static_cast<char>(maps);
+		// operator new(maps * 0x30C): a negative count asks for more than
+		// the heap has and gets null. The block is not cleared in the
+		// executable; zeros here (a map line with fewer than three names
+		// leaves the rest empty).
+		if (maps < 0) {
+			entry.Maps = nullptr;
+		} else {
+			std::size_t const bytes = static_cast<std::size_t>(maps) * sizeof(MapNames);
+			entry.Maps = static_cast<MapNames *>(::operator new(bytes));
+			std::memset(entry.Maps, 0, bytes);
+		}
+		for (int k = 1; k < maps + 1; ++k) {
+			char name[0x30];
+			std::snprintf(name, sizeof name, "Map%d", k); // 0x7C8EF4; 0x81F114
+			if (ReadString(section, name, nullptr, Buffer, 0x80) != 0) {
+				// Up to three names, each copied whole (the value is at most
+				// 0x7F characters, a name has 0x104 bytes).
+				char const * token = std::strtok(Buffer, ","); // 0x7C9CC2; 0x817F70
+				for (int part = 0; part < 3; ++part) {
+					if (token != nullptr) {
+						std::strcpy(entry.Maps[k - 1][part], token);
+					}
+					if (part < 2) {
+						token = std::strtok(nullptr, ",");
+					}
+				}
+			}
+			// The players' list for the map (operator new(0x18), the vtable
+			// 0x7E5BC4, nothing in it, a growth of 10), then its names.
+			entry.Players.AddItem(new DynamicVectorClass<char *>());
+			std::snprintf(name, sizeof name, "%s%d", "CampaignPlayer", k); // 0x81F31C, 0x81F324
+			// The list read back is the k-th, as the original: it is the
+			// one just added.
+			ReadNames(*this, section, name, *entry.Players.Items[k - 1]);
+			entry.Enemies.AddItem(new DynamicVectorClass<char *>());
+			std::snprintf(name, sizeof name, "%s%d", "CampaignEnemy", k); // 0x81F30C
+			ReadNames(*this, section, name, *entry.Enemies.Items[k - 1]);
+		}
+	}
+	Loaded = true;
+}
+
+// gamemd 0x49E3B0 CoopCampaignINIClass::GetEntry(int, Entry **) (?)
+bool CoopCampaignINIClass::GetEntry(int index, Entry ** result)
+{
+	if (!Loaded) {
+		Load();
+	}
+	if (index >= 0 && index < Count) {
+		*result = &Entries[index];
+		return true;
+	}
+	*result = nullptr;
+	return false;
+}
+
+// gamemd 0x49E400 CoopCampaignINIClass::FindEntry(char const *, Entry **) (?)
+bool CoopCampaignINIClass::FindEntry(char const * name, Entry ** result)
+{
+	if (!Loaded) {
+		Load();
+	}
+	for (int i = 0; i < Count; ++i) {
+		for (int part = 0; part < 3; ++part) {
+			// The map count is read again after each map, as a signed byte.
+			for (int map = 0; map < static_cast<signed char>(Entries[i].MapCount); ++map) {
+				char const * const mapName = Entries[i].Maps[map][part];
+				if (Game_strnicmp(name, mapName, std::strlen(mapName)) == 0) { // 0x7CD680
+					*result = &Entries[i];
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+// gamemd 0x49E4F0 CoopCampaignINIClass::GetCount(int *) (?)
+bool CoopCampaignINIClass::GetCount(int * result)
+{
+	if (!Loaded) {
+		Load();
+	}
+	*result = Count;
+	return Loaded;
+}
+
+// gamemd 0x49E740 CoopCampaignINIClass::GetNames(VectorClass<WideChar *> &) (?)
+bool CoopCampaignINIClass::GetNames(VectorClass<WideChar *> & names)
+{
+	if (!Loaded) {
+		Load();
+		if (!Loaded) {
+			return false;
+		}
+	}
+	names.SetCapacity(Count, nullptr); // slot 2
+	for (int i = 0; i < Count; ++i) {
+		names.Items[i] = static_cast<WideChar *>(::operator new(0x102)); // 0x7C8E17
+		CopyName(names.Items[i], Entries[i].Name); // 0x7CA489
+	}
+	return true;
+}

@@ -7,6 +7,12 @@ namespace Platform {
 int (*ImeNotifyHandler)(void * context, unsigned action, unsigned index, unsigned value) = nullptr;
 long (*ImeCompositionHandler)(void * context, unsigned index, void * buffer, unsigned length) = nullptr;
 int (*MultiByteToWideHandler)(char const * text, int length, WideChar * out, int capacity) = nullptr;
+void * (*ImeAssociateHandler)(void * window, void * context) = nullptr;
+
+void * Ime_Associate_Context(void * window, void * context)
+{
+	return ImeAssociateHandler != nullptr ? ImeAssociateHandler(window, context) : nullptr;
+}
 
 int Ime_Notify(void * context, unsigned action, unsigned index, unsigned value)
 {

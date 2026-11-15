@@ -7,6 +7,7 @@
 #include "ui/gadgetclass.h"
 
 class BuildingTypeClass;
+struct IStream;
 class HouseClass;
 class TechnoClass;
 class Surface;
@@ -241,6 +242,101 @@ public:
 	// address; sub_6547C0 calls it.
 	void sub_654EA0(RectangleStruct const * rect, RectangleStruct const * area);
 
+	// (?) The queued cells (unknown_cells_1224) laid into the pixel buffer
+	// and the picture, from the last to the first, then the queue cleared.
+	// A cell outside the usable area (level checked) is passed over. Its
+	// column is unknown_1490 - Y + X and its row Y - unknown_1498 + X, two
+	// pixels wide (-1 becomes 0 and one wide; the last column, 2 times the
+	// map's VisibleRect.Width - 1, one wide), cut to the buffer's size
+	// (unknown_1240 x unknown_1244). Its two colours (CellClass 0x47C060)
+	// go at its place: both, or the first alone when one pixel is left;
+	// at column 0 one pixel wide the second goes one pixel to the right
+	// (quirk kept: for a column of -1 that is the cell's own pixel plus
+	// one). Each such pixel is drawn into the picture (sub_6547C0, the
+	// whole buffer and the cell's pixels, not filled) and what it drew is
+	// gathered (Drawing::Union's arithmetic, inlined) into
+	// unknown_rect_1248. MERGE: the usable area, the cell and the map's
+	// VisibleRect are MapClass::Instance's, the same object as this one in
+	// the executable. Named by behavior.
+	void DrawQueuedCells();
+
+	// (?) The kill board in the radar's place, while the sidebar is shown:
+	// frame 0x20 of AnimationShape (the radar's convert, brightness 1000)
+	// at (unknown_11E4, unknown_11EC); TXT_NAME_COLON at (unknown_11F0,
+	// unknown_11F4 + 2) and TXT_KILLS_COLON ending at the picture's right
+	// edge less 2, both in Grey (style 0x19, 0x219); a line in SIDEBAR.PAL's
+	// colour 14 from unknown_11F0 to unknown_11F0 + unknown_11F8 - 1 at
+	// unknown_11F4 + 9; then, from unknown_11F4 + 13 down by 9, every house
+	// of a multiplayer country (HouseTypeClass::Multiplay): its UIName (a
+	// row of underscores when empty; past 18 characters cut to 18 and a
+	// full stop) and the units and buildings it killed of the first 20
+	// houses ("%2d", ending at the right edge less 2), in Grey (style 0x19)
+	// once defeated, else in its colour scheme (style 0x4019). Everything on
+	// the sidebar surface within its whole rectangle. Named by behavior.
+	void DrawKillBoard();
+
+	// (?) The sidebar movie's turn in the radar (Game::InGameMovies, the
+	// count taken at the start): with movies and the movie not running
+	// (unknown_bool_14BD clear) the announcer is asked whether it is busy
+	// (VoxClass::IsBusy, the answer dropped); once the radar's art is set
+	// (unknown_bool_14DA) and the movie not running, frame 0x20 of
+	// AnimationShape is drawn (as DrawKillBoard does) and the whole radar
+	// (its corner, the sidebar's width 0xA8, 0x6E high) is to be drawn
+	// afresh (unknown_rect_120C). With movies: the first one draws its next
+	// frame (slot 1; one drawn redraws the whole radar as well), is asked
+	// whether it has played out (slot 5) and gives its State as the pause
+	// wanted; an empty first entry counts as played out. A played-out
+	// movie leaves the list and is deleted; with more to come
+	// RulesClass::MovieOn plays on the radar's sound handle and the switch
+	// animation starts (state 4, frame 0x19). unknown_bool_14D9 is
+	// cleared. With none left: state 5, the mode put off comes back
+	// (SetMode(unknown_14B4, false)), the audio held for the movie is let
+	// go, MovieOff plays, the detail level's normal minimum frame rate is
+	// set again, unknown_bool_14D9 is set and no pause is wanted. The
+	// movie runs on (unknown_bool_14BD) unless it played out; the game is
+	// paused (ScenarioClass::PauseFor(0)) or the pause ended when the
+	// pause wanted differs from unknown_bool_14BC, which follows it. The
+	// debug-log lines (0x4068E0) are not kept. Named by behavior.
+	void UpdateMovie();
+
+	// (?) The radar picture's turn (RadarClass::Draw's). The view box
+	// (unknown_rect_14DC) is worked out afresh: the cell at the middle of
+	// the tactical view (DSurface::ViewBounds; TacticalClass::CoordsToCell,
+	// then the map's cell there) gives the column unknown_1490 - Y + X and
+	// the row Y - unknown_1498 + X, which times RadarSizeFactor plus the
+	// picture's corner (unknown_rect_149C), truncated, is the box's middle
+	// (a column one left of the picture moves one right); the box is the
+	// view's width times 2 over 60 / RadarSizeFactor, plus 1, and its
+	// height times 2 over 30 / RadarSizeFactor (as a float), both
+	// truncated, its corner the middle less the width over 60 / factor and
+	// half of the doubled height over the float, kept within the picture.
+	// With the art set (unknown_bool_14DA) the box counts as drawn
+	// already (unknown_rect_14EC). Nothing more unless a redraw is asked
+	// (unknown_bool_14D9), the box moved, radar events are on, pixels or
+	// cells are queued or a beacon shows (BeaconManagerClass, a seam).
+	// Then, the radar open in mode 1 (state 1) clearing the request: the
+	// queued cells are laid in (DrawQueuedCells); a moved box's old
+	// border is queued for a redraw (RefreshCrd, its rows first, then its
+	// columns); the picture's part the cells drew is copied onto the
+	// radar's surface (slot 2, not transparent), joins unknown_rect_120C
+	// on the screen (Drawing::Union's arithmetic, in line) and has every
+	// pixel drawn afresh (RedrawPixel, column by column), and is
+	// forgotten; the queued pixels are drawn afresh from the last and
+	// the queue emptied; the radar events drawn; the beacons drawn
+	// (BeaconManagerClass::DrawRadar, a seam). Open in mode 1 the radar
+	// goes on screen: with the art set unknown_rect_120C is the whole
+	// picture and frame 0x20 of AnimationShape is drawn as DrawKillBoard
+	// does; the part in unknown_rect_120C is copied from the radar's
+	// surface to the sidebar (slot 2), and the view box and a frame one
+	// pixel round the picture are drawn in unknown_1208 (slot 22); a
+	// moved box joins the old box and unknown_rect_120C into
+	// unknown_rect_120C (Drawing::Union's arithmetic twice). The box is
+	// then the one drawn and finished radar events go. Always, the queued
+	// bits (unknown_1274) are cleared, and unless the radar is open in
+	// mode 1 unknown_rect_120C gets back its value from the start. Named
+	// by behavior.
+	void DrawPicture();
+
 	// (?) Lays out FoundationTypePixels for the 22 foundation shapes at
 	// the radar's scale (YRpp has no name): each shape's cells times
 	// RadarSizeFactor plus 0.5 (at least 1 pixel for one cell, 2 for
@@ -269,6 +365,13 @@ public:
 	// rate is the rules' DetailMinFrameRateNormal again. Named by
 	// behavior; ScenarioClass::Post_Load_Game calls it on the global map.
 	void Init_For_Load();
+
+	// (?) A new empty track table as Init_For_Load makes one (256
+	// buckets, each a vector growing by 10, TrackHash as its function)
+	// becomes unknown_1258; null when the table's block cannot be had. The
+	// table held before is not freed. Named by behavior; the scenario's
+	// map reading (0x599650) calls it.
+	void NewTrackTable();
 
 	// (?) `object` is to be shown at radar pixel (x, y). A pixel outside
 	// the radar's surface is held inside it and becomes the object's
@@ -360,11 +463,58 @@ public:
 	void Draw(bool full);
 
 	// Slot 10 (+0x28; YRpp GScreenClass::Update) as RadarClass has it: the
-	// display layer's (0x4A9700), the cursor over the diplomacy and
-	// options buttons, the radar's mode against the multiplayer movie,
-	// then the voice. Not converted: its callees 0x4A9700 and 0x6578F0
-	// are not. PowerClass::Update calls it.
+	// display layer's update (0x4A9700) first; the default cursor shown
+	// (UpdateCursor(0, false)) while the mouse is over the diplomacy or
+	// the options button (their places shifted right by the view's width
+	// when the sidebar is on the right, GameOptionsClass::SidebarMode).
+	// Key 0x80F2 (the diplomacy button) asks for special dialog 9 in a
+	// skirmish (GameMode 0) or in a game of mode 3 or 4 whose
+	// MPGameModeClass answers slots 2 and 1 true, else 8; key 0x80F3 (the
+	// options button) for dialog 1. While an in-game movie is listed
+	// (Game::InGameMovies) and the radar shows neither mode 3 nor 4, the
+	// mode shown is put off (unknown_14B4) for mode 4 (SetMode(4, false))
+	// and the transmission starts over (unknown_14B8 0). In mode 4 the
+	// transmission goes on (UpdateTransmission); otherwise the voices are
+	// let speak again (VoxClass::Enable) unless the chrono screen effect
+	// is on. PowerClass::Update calls it.
 	void Update(int const & key, Point2D const & mouse);
+
+	// (?) A step of the incoming transmission that leads into an in-game
+	// movie on the radar (mode 4), by unknown_14B8: 0, the voice queues
+	// cleared, the transmission's voice (unknown_int_14D4,
+	// EVA_IncomingTransmission) asked for (VoxClass::PlayIndex(voice, 0,
+	// 3)), the voices disabled and the stage 1; 1, once that voice is idle
+	// the music fades out (AudioStream::FadeOutAll, with a movie listed)
+	// and the stage is 2; 2, with a movie listed nothing until the streams
+	// settled (AudioStream::AllSettled), then the voices enabled again and
+	// the audio held for the movie (Game::HoldAudioForMovie); then the
+	// radar shows mode 3 (SetMode(3, false)), its looping sound ends,
+	// RulesClass::MovieOn plays into its sound handle (unknown_14C0) and
+	// the minimum frame rate becomes DetailMinFrameRateMovie. Any other
+	// stage does nothing. Named by behavior.
+	void UpdateTransmission();
+
+	// Slot 30 (+0x78; YRpp Load) as RadarClass has it (SidebarClass's
+	// calls it): the display layer's Load (0x4AE6F0) first, then from
+	// `stream` the count of the pixels waiting for a redraw; the sound
+	// handle made anew (AudioController's constructor) and that vector
+	// made empty (growth 10) and refilled with the pixels read (8 bytes
+	// each); the count of the cells waiting for a redraw, that vector made
+	// empty and refilled (4 bytes each); the 22 FoundationTypePixels
+	// vectors made empty; then the mode shown (unknown_14B0), the state
+	// (unknown_14AC), the mode put off (unknown_14B4) and the
+	// transmission's stage (unknown_14B8); the sound handle made anew
+	// again; 0. The first failed read is answered at once (a negative
+	// HRESULT). In the executable the vectors are constructed over the
+	// loaded image's stale words; here their own storage is given back
+	// first.
+	long Load(IStream * stream);
+
+	// Slot 31 (+0x7C; YRpp Save) as RadarClass has it: the display
+	// layer's Save (0x4AE720) first, then what Load reads, in its order
+	// (the counts and the vectors' items, the four words). The first
+	// failure is answered at once; otherwise 0.
+	long Save(IStream * stream);
 
 	// (?) Opens (`on`) or closes the radar. Opening only happens from
 	// state 0 or 2 (unknown_14AC): the state becomes 3, the sound handle's
@@ -401,8 +551,77 @@ public:
 	// too when `full` (an earlier full request stays).
 	void QueueRedraw(bool full);
 
+	// Slot 5 (+0x14; YRpp GScreenClass::One_Time) as RadarClass has it
+	// (PowerClass's entry, 0x63F7B0, jumps here): the radar's places set
+	// first (unknown_11E4 0, unknown_11E8 0x10, unknown_11EC 0x30,
+	// unknown_11F4 0x31, the sizes unknown_11F8 and unknown_1200 0x8C,
+	// unknown_11FC and unknown_1204 0x6C), then DisplayClass's One_Time;
+	// the radar's gadget (RTacticalClass::Instance) takes unknown_11F4 as
+	// its Y, unknown_1200 x unknown_1204 as its size and flags 0xDF; the
+	// voice "EVA_IncomingTransmission" is looked up (VoxClass::FindIndex)
+	// into unknown_int_14D4. The debug-log line (0x4068E0) is not kept.
+	void One_Time();
+
+	// Slot 7 (+0x1C; YRpp GScreenClass::Init_Clear) as RadarClass has it:
+	// DisplayClass's first; then the state and the mode (unknown_14AC,
+	// unknown_14B0), the bytes at +0x14BC and +0x14BD, the animation's
+	// frame (unknown_14FC) and IsAvailableNow cleared, a redraw queued
+	// (unknown_bool_14D9 set) and both redraw queues emptied (the cells,
+	// then the pixels: slot 3, Clear). The two debug-log lines (0x4068E0)
+	// are not kept. PowerClass::Init_Clear calls it.
+	void Init_Clear();
+
+	// Slot 50 (+0xC8; YRpp DisposeOfArt) as RadarClass has it: the two
+	// buttons' shapes freed when they are the radar's own
+	// (DiplomacyButtonShapeOwned, OptionsButtonShapeOwned, each cleared
+	// then) and forgotten either way. Reads nothing of `this`.
+	void DisposeOfArt();
+
+	// Slot 53 (+0xD4; YRpp Init_For_House) as RadarClass has it: the
+	// radar's art for the player's side. All the map object's art goes
+	// first (slot 50 of the map object: TabClass::DisposeOfArt and the
+	// layers below). For the Allied side (ScenarioClass PlayerSideIndex 0)
+	// unknown_11F0 is (168 - 0x90) / 2 + 4 (the sidebar's width, 0x7F5BF8)
+	// and the buttons go 0xB and 0x53 right of unknown_11E4 and 4 below
+	// unknown_11E8; for the others (168 - 0x91) / 2 + 5, 0xE, 0x56 and 5
+	// (both answer 16 for the edge). The radar's gadget takes unknown_11F0
+	// as its X. DIPLOBTN.SHP and OPTBTN.SHP are read whole
+	// (FileSystem::LoadWholeFileEx, whether each block is the radar's own
+	// into its flag), their sizes go to DiplomacyButtonSize and
+	// OptionsButtonSize, the opening animation is the command bar art's
+	// (TabClass::unknown_B0FA68) and unknown_1208 the counter's text colour
+	// (TabClass::unknown_B0FA1C) packed with the Drawing shifts. The
+	// debug-log line (0x4068E0) is not kept.
+	// The shapes' sizes are read unchecked in the original; a missing
+	// file gives 0 x 0 here.
+	void Init_For_House();
+
+	// (?) What Init_For_House and DisposeOfArt keep: whether each button
+	// shape is the radar's own block (0xB048F9, 0xB048F8), the shapes'
+	// sizes (0xB04A08, 0xB048D0) and the radar's opening animation
+	// (0xB04A38, the shape Draw steps through). Named by behavior.
+	static bool DiplomacyButtonShapeOwned; // 0xB048F9
+	static bool OptionsButtonShapeOwned;   // 0xB048F8
+	static Point2D DiplomacyButtonSize;    // 0xB04A08
+	static Point2D OptionsButtonSize;      // 0xB048D0
+	static void * AnimationShape;          // 0xB04A38
+
+	// (?) Slot 52 (+0xD0; YRpp vt_entry_D0) as RadarClass and every layer
+	// above it have it: the tactical view centred on `coords`
+	// (TacticalClass::SetTacticalPosition; the view not checked for null).
+	// Named by behavior.
+	void CenterView(CoordStruct const * coords);
+
+	int unknown_11E4 = 0;                             // +0x11E4  (YRpp: DisplayClass's padding_11E4) the radar's left edge (?): 0
+	int unknown_11E8 = 0;                              // +0x11E8  the radar's top edge (?): 0x10
+	int unknown_11EC = 0;                              // +0x11EC  0x30 (?)
 	int unknown_11F0 = 0;                              // +0x11F0  the radar's left edge on screen (?)
 	int unknown_11F4 = 0;                              // +0x11F4  the radar's top edge on screen (?)
+	int unknown_11F8 = 0;                              // +0x11F8  the picture's width (?): 0x8C
+	int unknown_11FC = 0;                              // +0x11FC  the picture's height (?): 0x6C
+	int unknown_1200 = 0;                              // +0x1200  the radar gadget's width: 0x8C
+	int unknown_1204 = 0;                              // +0x1204  the radar gadget's height: 0x6C
+	unsigned unknown_1208 = 0;                         // +0x1208  a packed colour: the counter's text colour
 	RectangleStruct unknown_rect_120C{};               // +0x120C  YRpp's name: the part of the radar picture drawn afresh, on the screen (?)
 	Surface * unknown_1220 = nullptr;                  // +0x1220  the terrain picture (?): the pixels under the objects
 	TrackTable * unknown_1258 = nullptr;               // +0x1258  the tracked objects
@@ -411,6 +630,7 @@ public:
 	unsigned char * unknown_123C = nullptr;            // +0x123C  the picture's pixels, three bytes each (operator new)
 	int unknown_1240 = 0;                              // +0x1240  width (?) of the radar's rectangle in its own coordinates
 	int unknown_1244 = 0;                              // +0x1244  height (?) of that rectangle
+	RectangleStruct unknown_rect_1248{};               // +0x1248  (YRpp: unknown_1248 .. unknown_1254) the picture pixels the queued cells last drew (DrawQueuedCells)
 	DynamicVectorClass<Pixel> unknown_points_125C;     // +0x125C  the pixels waiting for a redraw
 	unsigned char * unknown_1274 = nullptr;            // +0x1274  one bit per radar pixel: already queued
 	DynamicVectorClass<Point2D> FoundationTypePixels[22]; // +0x1278  YRpp's name: per foundation shape, the radar pixels it covers
@@ -422,10 +642,16 @@ public:
 	int unknown_14AC = 0;                              // +0x14AC  YRpp's name; the radar takes clicks only while it and unknown_14B0 are 1
 	int unknown_14B0 = 0;                              // +0x14B0  YRpp's name: the mode shown (SetMode)
 	int unknown_14B4 = 0;                              // +0x14B4  YRpp's name: the mode SetMode put off while mode 3 or 4 was showing
+	int unknown_14B8 = 0;                              // +0x14B8  YRpp's name: the transmission's stage before a movie (UpdateTransmission)
+	bool unknown_bool_14BC = false;                    // +0x14BC  YRpp's name; cleared by Init_Clear
+	bool unknown_bool_14BD = false;                    // +0x14BD  YRpp's name; cleared by Init_Clear
 	AudioController unknown_14C0;                      // +0x14C0  the radar's sound handle (YRpp: unknown_14C0 .. unknown_14D0)
+	int unknown_int_14D4 = 0;                          // +0x14D4  YRpp's name: the voice "EVA_IncomingTransmission" (One_Time)
 	bool IsAvailableNow = false;                       // +0x14D8  YRpp's name
 	bool unknown_bool_14D9 = false;                    // +0x14D9  something is queued
 	bool unknown_bool_14DA = false;                    // +0x14DA  set by InitGUI
+	RectangleStruct unknown_rect_14DC{};               // +0x14DC  YRpp's name: the tactical view's box on the screen (DrawPicture)
+	RectangleStruct unknown_rect_14EC{};               // +0x14EC  (YRpp: unknown_14EC .. unknown_14F8) that box as last drawn
 	int unknown_14FC = 0;                              // +0x14FC  the opening animation's frame (?)
 };
 

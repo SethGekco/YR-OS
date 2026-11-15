@@ -59,7 +59,7 @@ DynamicVectorClass<EventClass *> & PlanningTokenClass::TakenPackets = InitialVal
 
 namespace Planning {
 
-void * unknown_AC4B80 = nullptr;
+INoticeSink * unknown_AC4B80 = nullptr;
 int RightDownX = 0;
 int RightDownY = 0;
 bool RightButtonIsDown = false;
@@ -306,8 +306,8 @@ void RightButtonUp(int x, int y)
 	}
 }
 
-// gamemd 0x637060 Planning::SetUnknown_AC4B80(void *) (?)
-void SetUnknown_AC4B80(void * value)
+// gamemd 0x637060 Planning::SetUnknown_AC4B80(INoticeSink *) (?)
+void SetUnknown_AC4B80(INoticeSink * value)
 {
 	// A __fastcall with the value in ECX.
 	unknown_AC4B80 = value;

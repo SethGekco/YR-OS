@@ -95,6 +95,11 @@ public:
 	// file, 0 when Load failed.
 	int ReadCCFile(FileClass * file, bool digest, bool loadComments);
 
+	// (?) ReadCCFile's reading from any straw: the same Load, the same
+	// digest check and answers. Named by behavior (YRpp does not declare
+	// it); ReadCCFile's body is this one, inlined over a FileStraw.
+	int ReadCCData(Straw & straw, bool digest, bool loadComments);
+
 	bool Digested = false;          // +0x40  YRpp: a one-bit field
 	unsigned char Digest[20] = {};  // +0x41
 };

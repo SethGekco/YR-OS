@@ -21,6 +21,7 @@
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "rules/rulesclass.h"
+#include "runtime/noticesink.h"
 #include "tactical/tacticalclass.h"
 #include "target/targetclass.h"
 #include "techno/technoclass.h"
@@ -233,6 +234,18 @@ void TakePacket(EventClass const * event)
 	}
 	// Quirk kept: when the list refuses the copy it is not freed.
 	PlanningTokenClass::TakenPackets.AddItem(copy); // 0xAC4B48
+}
+
+// gamemd 0x637550 Planning::Queue_Taken_Packets() (?)
+void Queue_Taken_Packets()
+{
+	DynamicVectorClass<EventClass *> & packets = PlanningTokenClass::TakenPackets; // 0xAC4B48
+	for (int index = packets.Count - 1; index >= 0; --index) { // +0x10
+		EventClass * const event = packets.Items[index];
+		event->Queue_Front(); // 0x652230
+		packets.RemoveItem(index); // inline
+		::operator delete(event); // 0x7C8B3D
+	}
 }
 
 // gamemd 0x638B70 Planning::IsAtTargetCell(ObjectClass *, Mission, TargetClass) (?)
@@ -695,6 +708,37 @@ void JoinMembers(PlanningNodeClass * node, PlanningNodeClass const * from, Event
 } // namespace Planning
 
 namespace Planning {
+
+// gamemd 0x6379C0 Planning::Start_Mode() (?)
+void Start_Mode()
+{
+	if (PlanningNodeClass::PlanningModeActive) { // 0xAC4CF4
+		return;
+	}
+	PlanningNodeClass::PlanningModeActive = true;
+	VocClass::PlayGlobal(RulesClass::Instance->StartPlanningModeSound, 0x2000, 1.0f, nullptr); // 0x8871E0 +0x1D4; 0x750920
+	if (unknown_AC4B80 != nullptr) { // 0xAC4B80
+		unknown_AC4B80->INoticeSink_Unknown(INoticeSink::PlanningModeStarted, 0); // slot 0, its answer dropped
+	}
+}
+
+// gamemd 0x637A10 Planning::End_Mode() (?)
+void End_Mode()
+{
+	if (!PlanningNodeClass::PlanningModeActive) { // 0xAC4CF4
+		return;
+	}
+	EventClass const event(HouseClass::CurrentPlayer->ArrayIndex, EventType::PlanCommit); // 0xA83D4C +0x30; 0x4C66C0
+	EventClass::QueueStamped(event); // 0x6521C0; its answer is dropped
+	PlanningNodeClass::unknown_AC4CCC = nullptr;
+	PlanningNodeClass::unknown_AC4C38 = nullptr;
+	PlanningNodeClass::unknown_AC4BF0 = nullptr;
+	PlanningNodeClass::PlanningModeActive = false;
+	VocClass::PlayGlobal(RulesClass::Instance->EndPlanningModeSound, 0x2000, 1.0f, nullptr); // +0x1E0; 0x750920
+	if (unknown_AC4B80 != nullptr) {
+		unknown_AC4B80->INoticeSink_Unknown(INoticeSink::PlanningModeEnded, 0); // slot 0, its answer dropped
+	}
+}
 
 // gamemd 0x639BC0 Planning::DeleteNode(PlanningNodeClass *) (?)
 void DeleteNode(PlanningNodeClass * node)

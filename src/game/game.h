@@ -30,6 +30,23 @@ unsigned long long AudioGetTime();
 // by behavior.
 void IdentifyProcessor(int * family, bool * hasMMX, char * vendor, int size);
 
+// (?) The processor's kind as the sync files name it (wave 18a): the two
+// tests run (CPU::DetectMMX, CPU::DetectCMOV); -1 when the family or the
+// model is 0; 7 or 8 when the vendor text (a copy of at most 64
+// characters) equals "AuthenticAMD" or "CyrixInstead" ignoring case (quirk
+// kept: once CPUID answered the text has a space behind its twelve
+// characters, so neither ever matches); else by the family (read as a
+// signed byte): 4 gives 0, 5 gives 1, 6 goes by the model (3 and 5: 3; 6:
+// 5; 7, 8 and 10: 4; any other, a negative one included, 2), any other
+// family 6. Named by behavior.
+int Processor_Kind();
+
+// (?) The name of Processor_Kind's answer: "486", "Pentium", "Pentium
+// Pro", "Pentium II", "Pentium III", "Celeron", "Pentium 4", "AMD",
+// "Cyrix" (the table at 0x822C54); "Unknown" outside 0..8. Named by
+// behavior.
+char const * Processor_Name();
+
 // (?) A predicate that always answers no (`xor al, al; ret`); whatever it
 // once asked is compiled out. The map's cell allocation calls it and drops
 // the answer; the light sources' update chooses its next pause by it (50

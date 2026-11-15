@@ -321,3 +321,55 @@ void PowerClass::Update(int const & key, Point2D const & mouse)
 	}
 	RadarClass::Instance.Update(key, mouse); // 0x653850 (MERGE: this object)
 }
+
+#include "file/filesystem.h"
+#include "runtime/systemtimer.h"
+
+#include <new>
+
+bool PowerClass::PowerBarShapeOwned = false; // 0xAC4E78
+
+// gamemd 0x63F7B0 PowerClass::One_Time()
+void PowerClass::One_Time()
+{
+	RadarClass::Instance.One_Time(); // a jump to 0x652CF0 (MERGE: this object)
+}
+
+// gamemd 0x63F730 PowerClass::Init_Clear()
+void PowerClass::Init_Clear()
+{
+	RadarClass::Instance.Init_Clear(); // 0x652DE0 (MERGE: this object)
+	PowerOutput = -1; // +0x153C
+	PowerDrain = -1;  // +0x1540
+	// Each timer is copied from a stack timer started on the system clock
+	// with no time left; its clock word takes the stack timer's clock
+	// word, an uninitialized stack word in the original, which nothing
+	// reads: left as it was here.
+	unknown_timer_1510.StartTime = static_cast<int>(SystemTimer::GetTime()); // +0x1510; 0x6C8C40
+	unknown_timer_1510.TimeLeft = 0;                                        // +0x1518
+	unknown_151C = 0;                                                       // +0x151C
+	unknown_timer_1520.StartTime = static_cast<int>(SystemTimer::GetTime()); // +0x1520
+	unknown_152C = 0;          // +0x152C
+	unknown_1530 = 0;          // +0x1530
+	unknown_1534 = 0;          // +0x1534
+	unknown_bool_1538 = false; // +0x1538
+	unknown_timer_1520.TimeLeft = 0; // +0x1528
+}
+
+// gamemd 0x63F7E0 PowerClass::DisposeOfArt()
+void PowerClass::DisposeOfArt()
+{
+	RadarClass::Instance.DisposeOfArt(); // 0x652D90 (MERGE: this object)
+	if (PowerBarShapeOwned) { // 0xAC4E78
+		::operator delete(PowerBarShape); // 0xAC4E74; 0x7C8B3D
+		PowerBarShapeOwned = false;
+		// Quirk kept: PowerBarShape still names the freed block.
+	}
+}
+
+// gamemd 0x63F7C0 PowerClass::Init_For_House()
+void PowerClass::Init_For_House()
+{
+	RadarClass::Instance.Init_For_House(); // 0x652E90 (MERGE: this object)
+	PowerBarShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("POWERP.SHP", PowerBarShapeOwned)); // 0x836D9C; 0x4A38D0
+}
