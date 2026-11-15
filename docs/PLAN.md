@@ -3526,6 +3526,80 @@ functions, 60.3% of code bytes, and 908 tests.
   EventClass::Print_CRCs_All_Players 0x6516F0; the SessionClass constructor
   and destructor.
 
+## Decisions of wave 17b (2026-11-14)
+
+Three range agents at once, each on its own files: lower (101 ledger
+functions and 5 unledgered, 27,045 bytes, `tests/w17l_*`), middle (119,
+17,771 bytes, `tests/w17m_*`) and upper (111, 33,122 bytes, `tests/w17u_*`).
+Pending seams went from 26 to 27. The ledger stands at 13,898 converted or
+verified functions, 62.5% of code bytes, and 955 tests.
+
+- Lower: the MainLoop callees ScrollMap, GScreenClass::GetInputAndUpdate
+  0x4F4320 and FoggedObjectClass::MarkFoggedCells; CCINIClass ReadCCFile /
+  WriteCCFile; the VQA sound clock, handler and stream (VQASound, two of
+  them not in the ledger); AircraftClass EnterIdleMode, ReceiveCommand and
+  SetDestination; FootClass::UpdatePosition 0x4D85D0, the action lines and
+  weed search; the flaming-guy anims; AnimFile; the DisplayClass mouse and
+  fog slots; CellClass shroud and fog blits; BaseClass helpers;
+  CoopCampaignClass; BlowPipe, CacheStraw and Delay_Ticks; 13 vector
+  instantiations.
+- Middle: LogicClass::Update 0x55AFB0 and Game::KeyboardProcess;
+  Game::Clear_All_Objects, Init_Campaigns and Prepare_Side_Mixfiles; the
+  MouseClass slots in `map/mapmouse.cpp`; MSEngine and MSSfx
+  (`shell/msengine.*`); the NetShare lobby rows; the RMG cell and region
+  helpers with MapRegionClass::CanTakeRect; CommandClass; WOLAPIOptions;
+  about 30 vector constructors.
+- Upper: planning mode whole (PlanningNodeClass, PlanningTokenClass,
+  Planning::Update 0x637270, the event, order and draw functions);
+  ProgressScreenClass drawing with SetPlayerProgress 0x643C50; the UI team
+  and selection commands in `game/uicommands.cpp`; UI::RunDialog 0x6241F0
+  (BeginDialog's parameter is now pointer-sized); Game::ComputeFrameCRC
+  0x64DAB0; PCX::BlitToSurface; TechnoClass::ClickedEvent.
+- Modelling: MouseClass members are MapClass members in `map/mapmouse.cpp`
+  (MapClass::Instance is DisplayClass 0x87F7E8) and the mouse shape is freed
+  only when owned (0xABF2DC); TechnoClass slot 270 DrawActionLines is
+  declared first on FootClass (TechnoClass's body is `ret 8`), slot 309 on
+  BuildingClass; DisplayClass slot 49 is a plain member in this tree;
+  NoSoundClock 0x412540 replaces VQAClass's local clock stand-in;
+  element-building vector constructors are explicit specializations in the
+  owning header; ComputeFrameCRC goes through `Game::Add_CRC`; CellZero is
+  `Game::CellZero` 0xB0FDF0; the zero cell and coordinates stand for none,
+  as in the original; byte 0x884D44 is never written and reads false.
+- Deliberate changes, each commented: planning reads through null skip or
+  return, PacketAt zeroes the indeterminate packet, DrawOrderCursor guards a
+  null shape, AllyWithSelectedOwner a null first entry; UpdateFlamingGuy
+  guards zero running frames and a null shape; Copy_Foundation writes
+  nothing for a count of 0 or less; AnimFile (unreachable in gamemd) has
+  bounds checks; the mouse shape is freed only when owned.
+- Quirks kept: SelectTeam's inline RadarFlashTimer start leaves the clock
+  word alone (the exe writes an uninitialised stack word); a null entry in
+  the 0xA8E360 list hangs the real clear as in the exe.
+- Test rules: tests that reach the closed load and clear seams use the
+  `W17uClosed` fixtures (`tests/w17u_closedseams.h`) with a directory per
+  test; the save/load tests take the player's house type out of
+  `AbstractTypeClass::Array`; the real VQA sound handler gives a soundless
+  movie the real-time clock, so a test holding the movie puts its stepped
+  clock back on the handle; the planning draw tests use Recorder oracles; a
+  hover foot needs a UnitTypeClass before UpdatePosition.
+- Owed to the next pass: the middle forwarders to upper functions
+  (SidebarClass Init_Clear 0x6A5030 and One_Time 0x6A5000,
+  SHPReference::Clear_All 0x69E210, Tiberium Growth_All 0x722C40 and
+  Spread_All 0x7221B0, EventClass::Queue_Options 0x647040, TabClass
+  Special_Dialog 0x6ABC40 and Load_Command_Bar 0x6D02B0, OwnerDraw 0x72F350
+  and 0x72F440, RulesClass 0x674650, ScrollClass::Update 0x6922E0);
+  Process_Events 0x647260, 0x55E420 and 0x637550 (MainLoop);
+  HouseClass::Update 0x4F8440; MouseClass Load 0x5BDF70 / Save 0x5BE6D0
+  after 0x5BE9B0, 0x547110, 0x546DA0 and 0x5FE620; SHAPipe Put 0x69E9B0 and
+  Result 0x69E9E0; the BlowPipe destructor 0x632F90; AnimClass::Update
+  0x423AC0, RadSiteClass::Update 0x65B800 and DiskLaserClass::Update
+  0x4A7340; CellClass and AnimClass Load with Pack_Image; the global at
+  0xAC4B80 (blocks 0x6379C0, 0x637A10, 0x731A50, 0x731A70);
+  BeaconManagerClass::DeleteBeacon 0x4311C0; LoadProgressManager::Draw
+  0x552D60; UI::StandardWndProc 0x622B50; the SessionClass fields +0x23D8,
+  +0x2854, +0x8D4 and +0x694 and the ScenarioClass fields +0x112C..+0x11C0
+  and +0x348E..+0x349A; the MERGE callers the lower report lists (for
+  example MapClass AddContentAt / RemoveContentAt to Copy_Foundation).
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

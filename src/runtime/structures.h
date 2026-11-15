@@ -56,6 +56,9 @@ CellStruct operator+(CellStruct const & left, CellStruct const & right);
 CellStruct operator-(CellStruct const & left, CellStruct const & right);
 bool operator==(CellStruct const & left, CellStruct const & right);
 bool operator!=(CellStruct const & left, CellStruct const & right);
+// Adds `right` to `left` word by word (each sum truncated to 16 bits) and
+// answers `left`.
+CellStruct & operator+=(CellStruct & left, CellStruct const & right);
 Point2D operator-(Point2D const & left, Point2D const & right);
 
 // (?) Whether two positions have the same X and Y: the one out-of-line copy

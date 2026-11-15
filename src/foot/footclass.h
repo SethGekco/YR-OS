@@ -812,6 +812,32 @@ public:
 	// to 2. (Unit, infantry and aircraft use this body.)
 	int Mission_Rescue() override;
 
+	// Slot 99 (+0x18C), the body AircraftClass's vtable names (UnitClass
+	// and InfantryClass call it from their own). For `how` 2 (come into a
+	// cell): the flags at +0x6B0 and +0x6B2 drop; a type with SensorsSight
+	// takes its sensors off the last cell and puts them around the empty
+	// cell (quirk kept, see the definition); a foot that has a last cell
+	// moves its threat when the threat index changes, and its count in the
+	// eight neighbours' BlockedNeighbours, to the new cell, which becomes
+	// LastMapCoords. A cloaked foot next to an unallied techno with
+	// Sensors (or veteran ability 12) is revealed. A foot hunting,
+	// guarding an area, attacking or rescuing that has its target (a
+	// foot) in range, with nothing queued at +0x588, drops its
+	// destination and path. The cell's tag hears events 1 and 0x3B (and a
+	// spy's 0x35 and 0x36) unless the cell is a bridge part the foot is
+	// not on; tags on the row and column lines through the cell hear 0x19
+	// and 0x1A; every map tag with a zone entry event whose cell shares a
+	// zone with the destination hears 0x18. A laser fence (frame below 8)
+	// on the cell kills a unit, aircraft or infantry with a C4Warhead hit
+	// of all its health; a foot on a bridge whose cell is no bridge head
+	// falls (slot 59). A dead one stops there; one outside the usable
+	// area leaving the map is removed (slot 62); a selected one of another
+	// player standing in shroud is deselected. Then, for any `how`, a foot
+	// following a planning path clicks its waypoint again when it moved
+	// (or forgets the path when the waypoint is gone), and TechnoClass's
+	// body (0x6F5090) follows.
+	void UpdatePosition(int how) override;
+
 	// Slot 311 (+0x4DC), YRpp's name: whether the object is on its way off
 	// the map. Not one outside the playfield (IsInPlayfield), nor one whose
 	// team is not moving off the map (TeamClass::IsMovingOffMap); a train
@@ -899,6 +925,29 @@ public:
 	virtual void vt_entry_548() {}
 	// gamemd 0x4DBA40 FootClass::vt_entry_54C()
 	virtual void vt_entry_54C() {}
+
+	// Slot 270 (+0x438), declared here first: src/techno/technoclass.h
+	// does not declare it yet, and TechnoClass's own entry (0x459E60) is a
+	// bare `ret 8` (MERGE: this becomes its override). With a target or a
+	// destination, and `force` or the action line timer
+	// (TechnoClass::Timer_B0EA80) still running: a line to the target
+	// (from the turret, slot 192 with weapon 0, to the lead aim point,
+	// TechnoClass::GetLeadAimCoords) in the mouse palette's colour 8, or
+	// else one from Location to the last queued destination (the
+	// destination without one; slot 18), raised to the bridge height over
+	// a legal bridge-head cell, in colour 3 and dashed as `dashed` says
+	// (TechnoClass::DrawActionLine, without a shadow).
+	virtual void DrawActionLines(bool force, bool dashed);
+
+	// (?) The pulsing line TacticalClass::Render draws for a selected foot
+	// the player does not control: from the turret to the lead aim point
+	// for a target, else from Location to the destination as
+	// DrawActionLines finds it; a 3 x 3 box at each end in the owner's
+	// colour, then (when the line crosses DSurface::ViewBounds) a dashed
+	// line in that colour moved toward white by a ratio that rises and
+	// falls over the first 512 ms of every 1,024 (timeGetTime), the dash
+	// phase from the clock too. Named by behavior.
+	void DrawPulsingActionLine();
 
 	// Slots of ObjectClass's and TechnoClass's vtables that
 	// src/object/objectclass.h and src/techno/technoclass.h do not declare
@@ -1060,6 +1109,30 @@ public:
 	// the foot already stands on the cell found; otherwise the cell (when
 	// one was found) becomes the destination and the answer is false.
 	bool MoveToTiberium(int range, bool unknown);
+
+	// The weeds counterpart of MoveToTiberium: with no destination, looks
+	// for weeds below `radius` rings away (SearchForWeeds): false with
+	// none; true when the foot already stands on the cell found (the
+	// position divided by 256 toward zero); otherwise that cell becomes
+	// the destination (slot 288, with true) and the answer is false.
+	bool MoveToWeed(int radius);
+
+	// (?) The foot's own cell when IsWeedCell takes it; else rings 1, 2,
+	// ... below `radius` around it, each walked from -ring to ring along
+	// its top, bottom, left and right sides in turn, until a ring holds
+	// one. Quirk kept: the last cell of that ring that qualifies is the
+	// answer, not the nearest. None: the zero cell (0x8B3D88).
+	CellStruct * SearchForWeeds(CellStruct * result, int radius) const;
+
+	// (?) Whether the cell (`dx`, `dy`) away from `*cell` (16-bit sums) is
+	// weeds the foot can go and take: inside the usable area (with its
+	// level), which then replaces `*cell` (also when a later test fails);
+	// in a campaign not shrouded for a foot of the player's (its centre at
+	// the ground's height); in the destination's zone for the type's
+	// MovementZone (the destination's bridge flag the foot's own,
+	// IsOnBridge); not occupied for the foot (slot 107: facing none, level
+	// -1, no source, alt); Weeds land with OverlayData of 0x30 or more.
+	bool IsWeedCell(CellStruct * cell, int dx, int dy) const;
 
 	// Slot 5 (+0x14): the locomotor held is released first; TechnoClass's
 	// Load; then the two destination lists (a count and that many words,

@@ -30,6 +30,14 @@ bool operator!=(CellStruct const & left, CellStruct const & right)
 	return left.X != right.X || left.Y != right.Y;
 }
 
+// gamemd 0x588C40 CellStruct::operator+=(CellStruct const &)
+CellStruct & operator+=(CellStruct & left, CellStruct const & right)
+{
+	left.X = static_cast<short>(left.X + right.X);
+	left.Y = static_cast<short>(left.Y + right.Y);
+	return left; // mov eax, ecx
+}
+
 // gamemd 0x487F20 Point2D::operator-(Point2D const &) const
 Point2D operator-(Point2D const & left, Point2D const & right)
 {

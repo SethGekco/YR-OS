@@ -4,11 +4,15 @@
 // of movie/movie.h, wave 15b, middle range. Since wave 16b the VQA library
 // and the VQA movie's play loop and next frame are converted: the movie
 // files are real movies (tests/w16m_vqafixture.h: blank pictures in 4 x 2
-// blocks, 15 frames a second) played through them. The movie's clock and
-// sound handler (the lower range's sound clock 0x4116A0 and 0x411820) are
-// stand-ins: the clock moves a tick each reading, the sound handler
-// records the movies opened (it is told at the open that there is no
-// sound). The surfaces record their locks (each frame drawn: the frame,
+// blocks, 15 frames a second) played through them. Since wave 17b the
+// movie's sound clock and sound handler (the lower range's 0x4116A0 and
+// 0x411820) are the real ones: told at the open that there is no sound,
+// the handler gives the movie the clock without sound (0x412540, the real
+// time). A movie the test holds is recorded as opened (Opened: its name,
+// volume and that clock) and then runs on a stepped clock (a tick each
+// reading); the movies Game::PlayMovie makes play in real time (every
+// frame is shown, so the frames drawn are the same; the name and volume
+// are read at the first lock). The surfaces record their locks (each frame drawn: the frame,
 // and for each run of frames who was playing where) and the mouse its
 // hides and shows (in Order, with the surfaces' fills). The Bink shim's
 // handlers stand for Bink. The subtitles are real (wave 16v; no subtitles
@@ -19,6 +23,7 @@
 // stretched height by a small Python model of the chopped x87 sums
 // (fractions, each step cut toward zero to 53 bits).
 #include "audio/audiocontroller.h"
+#include "audio/vqasound.h"
 #include "drawing/drawing.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
@@ -35,11 +40,12 @@
 #include "movie/vqmoviehandle.h"
 #include "platform/bink.h"
 #include "platform/dsound.h"
+#include "platform/time.h"
 #include "platform/windowops.h"
 #include "mix/mixfileclass.h"
 #include "radar/radarclass.h"
 #include "runtime/crc.h"
-#include "runtime/pending.h"
+#include "runtime/tickclock.h"
 #include "session/sessionclass.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
@@ -146,12 +152,15 @@ struct RecMouse : WWMouseClass
 
 // --- The library's stand-ins ------------------------------------------------------
 
-// Who was playing where when a run of drawn frames began.
+// Who was playing where when a run of drawn frames began, with the
+// playing movie's name (the handle's last 31 characters) and volume.
 struct Run
 {
 	void * CurrentVQA;
 	MovieHandle * CurrentMovie;
 	RectangleStruct Area;
+	std::string Name;
+	int Volume;
 };
 
 struct LibraryLog
@@ -188,14 +197,18 @@ void Recorded_Lock()
 	}
 	if (Order.empty() || Order.back() != "draw") {
 		Order.push_back("draw");
+		bool const known = player != nullptr && player->Movie != nullptr && player->Movie->Handle != nullptr;
 		Log.Runs.push_back(Run{Game::CurrentVQA, Game::CurrentMovie,
-			player != nullptr ? player->Area : RectangleStruct{-1, -1, -1, -1}});
+			player != nullptr ? player->Area : RectangleStruct{-1, -1, -1, -1},
+			known ? std::string(player->Movie->Handle->NameTail) : std::string(),
+			known ? static_cast<int>(player->Movie->Handle->Config.Volume) : -1});
 	}
 	if (Log.EscapeAtLock != 0 && Log.LockCount == Log.EscapeAtLock) {
 		InputManagerClass::Instance->Put(0x81B);
 	}
 }
 
+// The log starts over.
 struct Library
 {
 	Library()
@@ -203,20 +216,32 @@ struct Library
 		Log = LibraryLog{};
 		Order.clear();
 	}
-	Pending::Handler Clock{0x4116A0, [](VQAHandle *) -> unsigned {
-		unsigned const now = Log.Ticks;
-		Log.Ticks += Log.TickStep;
-		return now;
-	}};
-	Pending::Handler Sound{0x411820, [](VQAHandle * handle, int command, void *, int) -> int {
-		if (command == 1) {
-			Log.Opened.push_back(handle->NameTail);
-			Log.OpenedVolume = handle->Config.Volume;
-			Order.push_back("open");
-		}
-		return 0;
-	}};
 };
+
+// The stepped clock: TickStep ticks a reading.
+unsigned SteppedClock(VQAHandle *)
+{
+	unsigned const now = Log.Ticks;
+	Log.Ticks += Log.TickStep;
+	return now;
+}
+
+// A movie the test holds, opened: when the sound handler had told it there
+// is no sound (the clock without sound, 60 a second), its name and volume
+// recorded (and "open" in Order); the stepped clock in that clock's place.
+void Opened(VQAPlayer * player)
+{
+	if (player == nullptr || player->Movie == nullptr || player->Movie->Handle == nullptr) {
+		return;
+	}
+	VQAHandle * const handle = player->Movie->Handle;
+	if (handle->Config.Timer == &VQASound::NoSoundClock && handle->Config.TimerRate == 60) {
+		Log.Opened.push_back(handle->NameTail);
+		Log.OpenedVolume = handle->Config.Volume;
+		Order.push_back("open");
+	}
+	handle->Config.Timer = &SteppedClock;
+}
 
 // The movie's memory handler, counting the handle given back.
 void * CountingMemory(VQAHandle * handle, int command, void * block, int size)
@@ -537,6 +562,7 @@ void TestCreate()
 	}
 	VQAClass * const movie = player->Movie;
 	VQAHandle * const handle = movie->Handle;
+	Opened(player);
 	Count(player);
 	Check("create: the movie opened", handle != nullptr && movie->IsOpen && Log.Opened == Names{DeepName}
 		&& Log.OpenedVolume == 0x80 && movie->Flags == 0 && movie->Config.StreamHandler == &VQAClass::FileStream);
@@ -585,6 +611,7 @@ void TestCreate()
 	if (other == nullptr) {
 		Check("create: made again", false);
 	} else {
+		Opened(other);
 		Count(other);
 		Check("create: flags 1 and 2", other->Movie->Flags == 3 && other->Movie->Config.StreamHandler == &VQAClass::MixStream
 			&& !VQAClass::Option(3) && Log.Opened.size() == 2 && Log.Opened[1] == ClipName);
@@ -618,6 +645,7 @@ void TestPlay()
 		Check("play: made", false);
 		return;
 	}
+	Opened(player);
 	VQAHandle * const handle = player->Movie->Handle;
 	// Once through (frames 0 .. 49), the mouse hidden meanwhile, the player
 	// CurrentVQA.
@@ -750,6 +778,7 @@ void TestVQHandle()
 		Check("handle: made", false);
 		return;
 	}
+	Opened(player);
 	Count(player);
 	VQAHandle * const library_handle = player->Movie->Handle;
 	VQMovieHandle * const handle = new VQMovieHandle(player);
@@ -935,6 +964,7 @@ void TestInitMovieHandle()
 	// A VQA file (the first '.' ends the name): the VQA player, the whole
 	// picture, the surface's rectangle as the area, volume 0xFF, no flip.
 	MovieHandle * const vqa = OwnerDraw::InitMovieHandle("w15mclip.anything", &surface, nullptr);
+	Opened(vqa != nullptr ? static_cast<VQAPlayer *>(vqa->Player) : nullptr);
 	Check("make: VQA", dynamic_cast<VQMovieHandle *>(vqa) != nullptr && Log.Opened == Names{ClipName}
 		&& Log.OpenedVolume == 0xFF);
 	if (vqa != nullptr) {
@@ -950,6 +980,7 @@ void TestInitMovieHandle()
 	MovieHandle * const placed = OwnerDraw::InitMovieHandle("w15mclip", &surface, &area);
 	if (placed != nullptr) {
 		auto * const player = static_cast<VQAPlayer *>(placed->Player);
+		Opened(player);
 		Check("make: the area given", Same(player->Area, 10, 20, 30, 40));
 		delete placed;
 		delete player;
@@ -988,6 +1019,10 @@ void TestPlayMovie()
 	device.Format.NumChannels = 2;
 	device.Format.BytesPerSample = 2;
 	Audio::Device = &device;
+	// The movies PlayMovie makes run on the clock without sound (0x412540)
+	// in real time: its base a second back, so the clock is past it.
+	unsigned const savedBase = TickClock::Base;
+	TickClock::Base = Platform_TimeGetTime() - 1000u;
 	unsigned char const redraws = MapClass::Instance.Redraws;
 	Game::PlayMovie("w15mnone", -1, 1, 0, 1, 0);
 	Check("movie: no file", Order.empty());
@@ -1011,13 +1046,13 @@ void TestPlayMovie()
 	Game::PlayMovie("w15mside", -1, 2, 0, 2, 0);
 	Check("movie: Bink, 2 and 2", Order == Names{"hide", "fill hidden", "format", "restore", "show"});
 
-	// A VQA movie below 320 x 200 both ways (319 x 199): made and freed,
-	// not played.
+	// A VQA movie below 320 x 200 both ways (319 x 199): made and freed
+	// (the movie's destructor frees the colour table built here), not
+	// played.
 	Order.clear();
+	VQA::BuildColorTable(0);
 	Game::PlayMovie("w15msmall", -1, 1, 1, 1, 0);
-	Check("movie: VQA too small", Order == Names{"open"} && Log.Opened == Names{SmallName} && Log.Drawn.empty());
-	// The voice volume 0.5 times 255.0 = 127.5, chopped.
-	Check("movie: the voice volume", Log.OpenedVolume == 127);
+	Check("movie: VQA too small", Order.empty() && VQA::ColorTable == nullptr && Log.Drawn.empty());
 	// 320 x 200 (15 frames) on the alternate surface (640 x 400): centred
 	// at (160, 100). The mouse is hidden by PlayMovie and again by the
 	// player's Play; each frame flipped to the screen there.
@@ -1025,8 +1060,11 @@ void TestPlayMovie()
 	Log.Runs.clear();
 	ThePrimary.Blits.clear();
 	Game::PlayMovie("w15mfull", -1, 1, 1, 1, 0);
-	Check("movie: VQA", Order == Names{"open", "hide", "fill hidden", "format", "hide", "draw", "show", "restore",
+	Check("movie: VQA", Order == Names{"hide", "fill hidden", "format", "hide", "draw", "show", "restore",
 		"fill hidden", "show"});
+	// The voice volume 0.5 times 255.0 = 127.5, chopped.
+	Check("movie: the name and the voice volume", Log.Runs.size() == 1 && Log.Runs[0].Name == FullName
+		&& Log.Runs[0].Volume == 127);
 	RectangleStruct const centred{160, 100, 320, 200};
 	Check("movie: played full screen", Log.Drawn == Frames(0, 14) && Log.Runs.size() == 1
 		&& Log.Runs[0].CurrentVQA != nullptr && Same(Log.Runs[0].Area, 160, 100, 320, 200) && Flips(centred) == 15
@@ -1072,6 +1110,7 @@ void TestPlayMovie()
 		&& primaryBuffer.Stops == 2 * Log.Restores && primaryBuffer.Plays.size() == static_cast<std::size_t>(primaryBuffer.Stops)
 		&& primaryBuffer.Plays[0] == Platform::DSBPLAY_LOOPING);
 	Platform::PrimaryBuffer = nullptr;
+	TickClock::Base = savedBase;
 }
 
 // --- 0x5BF390 ---------------------------------------------------------------------
@@ -1100,6 +1139,7 @@ void TestSidebarMovie()
 	if (Game::InGameMovies.Count == 1) {
 		MovieHandle * const movie = Game::InGameMovies.Items[0];
 		auto * const player = static_cast<VQAPlayer *>(movie->Player);
+		Opened(player);
 		Check("sidebar: a VQA movie on the sidebar surface", dynamic_cast<VQMovieHandle *>(movie) != nullptr
 			&& player->Target == &TheSidebar && Log.Opened == Names{ClipName});
 		Check("sidebar: placed", Same(player->Source, 597, 299, 200, 100) && Same(player->Area, 597, 299, 200, 100));
@@ -1108,6 +1148,9 @@ void TestSidebarMovie()
 		Check("sidebar: pausing", movie->State);
 	}
 	Game::PlayMovieInSidebar(1, false);
+	if (Game::InGameMovies.Count == 2) {
+		Opened(static_cast<VQAPlayer *>(Game::InGameMovies.Items[1]->Player));
+	}
 	Check("sidebar: a second, not pausing", Game::InGameMovies.Count == 2 && !Game::InGameMovies.Items[1]->State
 		&& Log.Opened.size() == 2);
 	for (int i = 0; i < Game::InGameMovies.Count; ++i) {

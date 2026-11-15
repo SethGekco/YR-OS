@@ -1,14 +1,20 @@
 #include "ui/ui.h"
 
+#include "game/game.h"
 #include "game/globals.h"
+#include "game/mainloop.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
 #include "shell/gamewindow.h"
 #include "sidebar/sidebarclass.h"
+#include "session/sessionclass.h"
+#include "ui/dialogcontrolclass.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/ownerdraw.h"
+#include "ui/titlepicture.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
@@ -210,7 +216,7 @@ void * UI::GetDialogBelow(void * window)
 }
 
 // gamemd 0x622650 UI::BeginDialog(LPCTSTR, Callback, DWORD)
-void * UI::BeginDialog(char const * name, Platform::DialogProc proc, int param)
+void * UI::BeginDialog(char const * name, Platform::DialogProc proc, std::intptr_t param)
 {
 	unsigned const id = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(name) & 0xFFFF);
 	void const * const dialogTemplate = GetResource(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(id)),
@@ -224,13 +230,17 @@ void * UI::BeginDialog(char const * name, Platform::DialogProc proc, int param)
 	DialogStack[index] = DialogStackEntry{}; // 0xB72D28
 	// What WM_INITDIALOG's lParam points at: the id as a word, then
 	// `param`. The word between is not written in the original (whatever
-	// the stack held); 0 here.
+	// the stack held); 0 here. Packed so that `param` (pointer-sized on
+	// the host) stays at +4.
+#pragma pack(push, 4)
 	struct InitData
 	{
 		unsigned short Id;
 		unsigned short Unset;
-		int Param;
+		std::intptr_t Param;
 	} init{static_cast<unsigned short>(id), 0, param};
+#pragma pack(pop)
+	static_assert(offsetof(InitData, Param) == 4);
 	void * const dialog = Platform::Create_Dialog_Indirect(Game::hInstance, dialogTemplate, Game::hWnd, proc,
 		reinterpret_cast<std::intptr_t>(&init)); // 0x7E1450; 0xB732F0, 0xB73550
 	if (dialog == nullptr) {
@@ -302,6 +312,40 @@ void * UI::BeginStatusDialog(WideChar const * text, WideChar const * button, boo
 		Platform::Show_Window(control, 5);   // 0x7E1498; SW_SHOW
 	}
 	return dialog;
+}
+
+// gamemd 0x6241F0 UI::RunDialog(LPCTSTR, Callback, OwnerDraw::DialogControl *) (?)
+int UI::RunDialog(char const * name, Platform::DialogProc proc, OwnerDraw::DialogControl * control)
+{
+	void * const dialog = BeginDialog(name, proc, reinterpret_cast<std::intptr_t>(control)); // 0x622650
+	if (dialog == nullptr) {
+		control->End(nullptr, 0); // slot 1
+		return 0;
+	}
+	Platform::Show_Window(dialog, 1);        // 0x7E1498; SW_SHOWNORMAL
+	Platform::Set_Foreground_Window(dialog); // 0x7E14D0
+	// Deliberate guard: see FocusOnWindow.
+	if (InputManagerClass::Instance != nullptr) { // 0x87F770
+		InputManagerClass::Instance->DoSomething(); // 0x54F720
+	}
+	if (!control->IsDone()) { // slot 2
+		while (!control->ShouldStop()) { // slot 4
+			Message_Pump(); // 0x5D4D50
+			SessionClass const & session = SessionClass::Instance;
+			int const mode = session.GameMode; // 0xA8B238
+			if (mode == 0 || mode == 5 || session.InLobby || session.Suspended != 0) { // 0xA8D60E, 0xA8DAB4
+				Game::CallBack(); // 0x48D080
+			} else if (!Game::IsInMainLoop() && Game::MainLoop()) { // 0x55CBF0, 0x55D360
+				break;
+			}
+			Refresh_Dialog_Frame(false); // 0x532100
+			if (control->IsDone()) {
+				break;
+			}
+		}
+	}
+	EndDialog(dialog);           // 0x622720
+	return control->GetResult(); // slot 3
 }
 
 // (0x6232B0 is not in the ledger: converted without a marker.)

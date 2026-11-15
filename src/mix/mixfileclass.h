@@ -56,6 +56,16 @@ public:
 	static MixFileClass * NeutralMD; // 0x884E58
 	static MixFileClass * Neutral;   // 0x884E5C
 
+	// (?) The archives of the player's side that Game::Prepare_Side_Mixfiles
+	// opens: SIDEC%02dMD.MIX (0x884E70), SIDEC%02d.MIX (0x884E74) and
+	// SIDENC%02d.MIX (0x884E78), the number the side plus one; null when
+	// not open. SideUnused (0x884E68) is released with them but nothing
+	// in the executable opens it. Named by behavior.
+	static MixFileClass * SideUnused; // 0x884E68
+	static MixFileClass * SideCMD;    // 0x884E70
+	static MixFileClass * SideC;      // 0x884E74
+	static MixFileClass * SideNC;     // 0x884E78
+
 	// The theater archives Theater::Init opens (YRpp GenericMixFiles's
 	// names): <ControlFileName>.MIX, <ControlFileName>MD.MIX (snow only),
 	// <Extension>.MIX, <ArtFileName>.MIX and <PaletteFileName>MD.MIX; null

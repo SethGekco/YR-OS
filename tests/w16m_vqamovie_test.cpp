@@ -2,15 +2,19 @@
 // playing, skipping, seeking and closing whole movies built in memory
 // (tests/w16m_vqafixture.h), and the game's VQA movie's play loop and next
 // frame (VQAClass::Play 0x759940, AdvanceFrame 0x759C30) over a movie file,
-// wave 16b, middle range. Expected values by hand from the disassembly:
+// wave 16b, middle range. The movie's sound clock and sound handler are the
+// real ones since wave 17b (the lower range's 0x4116A0 and 0x411820): the
+// handler, told there is no sound, hands the movie the clock without sound
+// (0x412540); the class tests check that and then give the opened movie
+// the fixture's stepped clock back. Expected values by hand from the disassembly:
 // the sizes are summed in the comments, the pictures come from the
 // fixture's PlainPicture (worked by hand from the blocks).
+#include "audio/vqasound.h"
 #include "game/globals.h"
 #include "game/mainloop.h"
 #include "graphics/surface.h"
 #include "movie/vqaclass.h"
 #include "movie/vqalibrary.h"
-#include "runtime/pending.h"
 #include "ui/inputmanagerclass.h"
 
 #include "w16m_vqafixture.h"
@@ -258,7 +262,6 @@ unsigned char Picture[32];
 int Locks = 0;
 int Unlocks = 0;
 int Frames = 0;
-std::vector<int> SoundCommands;
 
 void * LockPicture()
 {
@@ -274,11 +277,10 @@ void CountFrame()
 	++Frames;
 }
 
-// The movie's clock (the sound clock 0x4116A0 without option 4) and its
-// sound handler (0x411820, told there is no sound).
-struct ClassSeams
+// The counts and the stepped clock start over.
+struct ClassState
 {
-	ClassSeams()
+	ClassState()
 	{
 		W16m::Ticks = 0;
 		W16m::TickStep = 0;
@@ -286,14 +288,21 @@ struct ClassSeams
 		Unlocks = 0;
 		Frames = 0;
 		std::memset(Picture, 0, sizeof(Picture));
-		SoundCommands.clear();
 	}
-	Pending::Handler Clock{0x4116A0, [](VQAHandle * handle) -> unsigned { return W16m::Clock(handle); }};
-	Pending::Handler Sound{0x411820, [](VQAHandle *, int command, void *, int) -> int {
-		SoundCommands.push_back(command);
-		return 0;
-	}};
 };
+
+// An opened movie without sound runs on the clock the sound handler gave
+// it (0x412540, the real time); the fixture's stepped clock takes its
+// place. True when the handler had given the clock without sound.
+bool StepClock(VQAClass & movie)
+{
+	if (movie.Handle == nullptr) {
+		return false;
+	}
+	bool const noSound = movie.Handle->Config.Timer == &VQASound::NoSoundClock && movie.Handle->Config.TimerRate == 60;
+	movie.Handle->Config.Timer = &W16m::Clock;
+	return noSound;
+}
 
 // A movie of the clip file with three frame buffers (the constructor's 14
 // would refuse a five-frame movie) and the picture as its draw buffer.
@@ -312,7 +321,7 @@ struct ClassMovie
 
 void TestClassPlay()
 {
-	ClassSeams seams;
+	ClassState state;
 	bool const savedFocus = DSurface::IsFocused;
 	DSurface::IsFocused = true;
 	VQAClass::ClearOptions();
@@ -320,8 +329,9 @@ void TestClassPlay()
 		ClassMovie made;
 		VQAClass & movie = made.Movie;
 		Check("class: opened", movie.Open() && movie.FrameCount == 5 && movie.GetWidth() == 8 && movie.GetHeight() == 4);
-		// No sound in the file: the sound handler told so (command 1).
-		Check("class: no sound", SoundCommands == std::vector<int>{1});
+		// No sound in the file: the sound handler told so (command 1), the
+		// clock without sound given.
+		Check("class: no sound", StepClock(movie));
 		movie.SetDrawBuffer(Picture, 8, 4, 0, 0);
 		// The clock moves a tick a reading: every frame comes in turn, none
 		// skipped; the loop ends with the movie (-2): 0.
@@ -340,6 +350,7 @@ void TestClassPlay()
 		ClassMovie made;
 		VQAClass & movie = made.Movie;
 		movie.Open();
+		StepClock(movie);
 		movie.SetDrawBuffer(Picture, 8, 4, 0, 0);
 		W16m::Ticks = 0;
 		W16m::TickStep = 1;
@@ -352,7 +363,7 @@ void TestClassPlay()
 
 void TestClassAdvance()
 {
-	ClassSeams seams;
+	ClassState state;
 	bool const savedFocus = DSurface::IsFocused;
 	bool const savedPausedOnce = VQAClass::PausedOnce;
 	DSurface::IsFocused = true;
@@ -362,6 +373,7 @@ void TestClassAdvance()
 		ClassMovie made;
 		VQAClass & movie = made.Movie;
 		movie.Open();
+		StepClock(movie);
 		movie.SetDrawBuffer(Picture, 8, 4, 0, 0);
 		char done = 9;
 		Check("advance: frame 0", movie.AdvanceFrame(&done) && done == 0 && movie.AdvanceStarted && movie.CurrentFrame == 1

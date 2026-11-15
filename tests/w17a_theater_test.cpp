@@ -4,9 +4,12 @@
 // and TechnoTypeClass::GeneratePalettes. Expected values by hand from the
 // disassembly. The palettes are files the test writes into the working
 // directory (URBANN.PAL and UNITUBN.PAL, theater 4); the archives are
-// made without files (empty, outside MIXes). The progress-screen seam
-// (0x643C50, reached through SessionClass::SetProgress) records the
-// percentages; Game::CallBack (0x48D080) is counted. Not exercised: the
+// made without files (empty, outside MIXes). The progress reports
+// (SessionClass::SetProgress, then ProgressScreenClass::SetPlayerProgress,
+// real since wave 17b) are seen where the screen is redrawn: the screen has
+// a window, sent WM_PAINT (Platform::SendMessageHandler records the own
+// progress then); a report below the progress shown raises nothing.
+// Game::CallBack (0x48D080) is counted. Not exercised: the
 // colour schemes' light tables (no schemes are listed, so neither the
 // remake nor the progress over them runs).
 // VERIFIES 0x5349C0
@@ -15,6 +18,7 @@
 #include "convert/colorscheme.h"
 #include "file/rawfileclass.h"
 #include "mix/mixfileclass.h"
+#include "platform/window.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -41,6 +45,15 @@ void Check(char const * what, bool ok)
 
 std::vector<int> progress;
 int callbacks = 0;
+char screenWindow = 0; // the progress screen's window (a tag)
+
+std::intptr_t Repainted(void * window, unsigned message, std::uintptr_t, std::intptr_t)
+{
+	if (window == &screenWindow && message == 0xF) { // WM_PAINT
+		progress.push_back(static_cast<int>(ProgressScreenClass::Instance.PlayerProgresses[0]));
+	}
+	return 0;
+}
 
 char const * NameOf(MixFileClass const * archive)
 {
@@ -88,11 +101,17 @@ int main()
 	static ScenarioClass scenario;
 	ScenarioClass * const savedScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &scenario;
-	Pending::Handler report(0x643C50, [](ProgressScreenClass *, int, double percent, int, int) {
-		progress.push_back(static_cast<int>(percent));
-	});
 	Pending::Handler breathe(0x48D080, [] { ++callbacks; });
-	ProgressScreenClass::Instance.MainProgress = 0.0;
+	// One player whose whole is 100: a report of p per cent sets p (100 x
+	// 0.01 chops to 1.0 exactly).
+	ProgressScreenClass & screen = ProgressScreenClass::Instance;
+	screen.MainProgress = 100.0;
+	screen.TotalPlayers = 1;
+	screen.PlayerProgresses[0] = 0.0;
+	screen.field_60 = false;
+	screen.LoadManager = nullptr;
+	screen.hWnd = &screenWindow;
+	Platform::SendMessageHandler = &Repainted;
 
 	// The types: one without a palette file, one with a name no palette
 	// answers (null).
@@ -124,6 +143,7 @@ int main()
 	// Temperate, no files: the four archives, no MD one; the ramp.
 	Theater::LastTheater = -1;
 	progress.clear();
+	screen.PlayerProgresses[0] = 0.0;
 	callbacks = 0;
 	for (int i = 0; i < 256; ++i) {
 		FileSystem::UnitPalette[i] = ColorStruct{1, 2, 3};
@@ -135,8 +155,8 @@ int main()
 		&& std::strcmp(NameOf(MixFileClass::THEATER_ISOTEMP), "ISOTEMP.MIX") == 0
 		&& std::strcmp(NameOf(MixFileClass::THEATER_ISOTEM), "ISOTEMMD.MIX") == 0
 		&& MixFileClass::THEATER_TEMPERATMD == nullptr);
-	Check("temperate: 8, 6, 12, 25", progress.size() == 4 && progress[0] == 8 && progress[1] == 6 && progress[2] == 12
-		&& progress[3] == 25);
+	// Reported 8, 6, 12 and 25: the 6 is below the 8 shown, so not raised.
+	Check("temperate: 8, (6), 12, 25", progress == std::vector<int>{8, 12, 25} && screen.PlayerProgresses[0] == 25.0);
 	Check("temperate: one callback (no schemes) and the four reports' own", callbacks == 1 + 4);
 	BytePalette const & pal = FileSystem::TEMPERAT_PAL;
 	Check("no file: the ramp (red i, green 255 - i, blue 4i)", Is(pal[0], 0, 255, 0) && Is(pal[1], 1, 254, 4)
@@ -186,6 +206,10 @@ int main()
 	types.Count = savedCount;
 	Theater::LastTheater = -1;
 	ScenarioClass::Instance = savedScenario;
+	Platform::SendMessageHandler = nullptr;
+	screen.hWnd = nullptr;
+	screen.TotalPlayers = 0;
+	screen.MainProgress = 0.0;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

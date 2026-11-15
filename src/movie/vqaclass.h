@@ -26,9 +26,9 @@ public:
 	// (1: read it from a MIX archive, 2 and 4: option bits for the
 	// library). The configuration starts as the library's default and
 	// then: UserData this, the stream handler for files or archives, the
-	// memory and event handlers, the clock (with option 4 the system
-	// clock 0x4E24A0, else the sound clock 0x4116A0) and the sound handler
-	// 0x411820 (seams of the lower range's audio code), 60
+	// memory and event handlers, the clock (with option 4 the clock
+	// without sound 0x412540, else the sound clock 0x4116A0) and the sound
+	// handler 0x411820 (the lower range's audio/vqasound.h), 60
 	// ticks a second, the draw and option flags from the options (Option)
 	// and `flags`, `unknown6` and `unknown7` at +0x1A8 and +0x1AC.
 	VQAClass(char const * name, int flags, LockCallback lock, UnlockCallback unlock, FrameCallback onFrame,

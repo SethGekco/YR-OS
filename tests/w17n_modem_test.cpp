@@ -9,9 +9,13 @@
 // manager's deletes the serial port object). The serial port object is a
 // WinModemClass whose virtual slots a test records and scripts (its
 // non-virtual port close and write go through a stand-in Platform::Comm
-// device that records them); the registry's modems (0x5BB6E0, 0x5BBEE0)
-// and the delay (0x4A50A0) are recorders. Expected values by hand from the
-// pseudocode and the disassembly.
+// device that records them); the registry's modem (0x5BB6E0) is a
+// recorder that gives each modem strings of its own, the last one a tag
+// telling the modems apart; the modem's destructor (0x5BBEE0, converted in
+// wave 17b) frees them, and the test's own operator delete reports the tags
+// freed; the delay is the real Delay_Ticks (0x4A50A0, converted in
+// wave 17b: its 53 ticks are timed on the system clock). Expected values
+// by hand from the pseudocode and the disassembly.
 // VERIFIES 0x5F16E0 (NullModemClass::Init(int, int, char *, int, char, int, int))
 // VERIFIES 0x5F19E0 (NullModemClass::Detect_Port(SerialSettingsType *))
 // VERIFIES 0x5F1B70 (NullModemClass::Close_Port())
@@ -32,16 +36,44 @@
 #include "messagelist/messagelistclass.h"
 #include "platform/comm.h"
 #include "runtime/pending.h"
+#include "runtime/systemtimer.h"
 #include "serial/winmodemclass.h"
 #include "session/sessionclass.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <map>
 #include <string>
 #include <vector>
+
+// The test's own operator new and delete (plain malloc and free): every
+// block freed is shown to the watcher a test installs.
+void (*FreeWatcher)(void *) = nullptr;
+
+void * operator new(std::size_t size)
+{
+	void * const block = std::malloc(size != 0 ? size : 1);
+	if (block == nullptr) {
+		throw std::bad_alloc();
+	}
+	return block;
+}
+
+void operator delete(void * pointer) noexcept
+{
+	if (pointer != nullptr && FreeWatcher != nullptr) {
+		FreeWatcher(pointer);
+	}
+	std::free(pointer);
+}
+
+void operator delete(void * pointer, std::size_t) noexcept
+{
+	::operator delete(pointer);
+}
 
 namespace {
 
@@ -189,42 +221,75 @@ struct Port
 	}
 };
 
-// The registry's modems (0x5BB6E0 / 0x5BBEE0): index 0 "Hayes" on COM3,
-// index 1 none, index 2 "Rockwell" on COM5, the rest "Other".
+// The registry's modems (0x5BB6E0): index 0 "Hayes" on COM3, index 1
+// none, index 2 "Rockwell" on COM5, the rest "Other" on COM9. Each gets a
+// tag block of its own (FlowControlHard, +0x18); the destructor (0x5BBEE0)
+// freeing a tag records the modem as unmade.
+char * Copy(char const * text)
+{
+	char * const block = static_cast<char *>(::operator new(std::strlen(text) + 1));
+	std::strcpy(block, text);
+	return block;
+}
+
 struct Registry
 {
+	static inline Registry * Active = nullptr;
 	std::vector<int> Made;
 	std::vector<std::string> Unmade;
 	std::map<ModemRegistryEntry const *, int> Index;
+	std::map<void const *, int> Tags;
+	bool Inside = false;
+
+	Registry()
+	{
+		Active = this;
+		FreeWatcher = [](void * block) { Active->Freed(block); };
+	}
+	~Registry()
+	{
+		FreeWatcher = nullptr;
+		Active = nullptr;
+	}
+	char * Tag(int index)
+	{
+		char * const tag = Copy("t");
+		Tags[tag] = index;
+		return tag;
+	}
+	void Freed(void * block)
+	{
+		if (Inside) {
+			return;
+		}
+		Inside = true;
+		auto const found = Tags.find(block);
+		if (found != Tags.end()) {
+			// Forgotten at once: the block may come back for another string.
+			Unmade.push_back(std::to_string(found->second));
+			Tags.erase(found);
+		}
+		Inside = false;
+	}
 	Pending::Handler make{0x5BB6E0, [this](ModemRegistryEntry * self, int index) {
-		static char hayes[] = "Hayes";
-		static char com3[] = "COM3";
-		static char rockwell[] = "Rockwell";
-		static char com5[] = "COM5";
-		static char other[] = "Other";
-		static char com9[] = "COM9";
 		Made.push_back(index);
 		Index[self] = index;
 		if (index == 0) {
-			self->Name = hayes;
-			self->Port = com3;
+			self->Name = Copy("Hayes");
+			self->Port = Copy("COM3");
 		} else if (index == 1) {
 			self->Name = nullptr;
 			self->Port = nullptr;
 		} else if (index == 2) {
-			self->Name = rockwell;
-			self->Port = com5;
+			self->Name = Copy("Rockwell");
+			self->Port = Copy("COM5");
 		} else {
-			self->Name = other;
-			self->Port = com9;
+			self->Name = Copy("Other");
+			self->Port = Copy("COM9");
 		}
-	}};
-	Pending::Handler unmake{0x5BBEE0, [this](ModemRegistryEntry * self) {
-		Unmade.push_back(std::to_string(Index[self]));
+		self->FlowControlHard = Tag(index);
 	}};
 };
-
-std::vector<int> Delays;
 
 void TestInit()
 {
@@ -367,7 +432,6 @@ void TestHangup()
 	Port port;
 	FakeModem & modem = *port.modem;
 	modem.PortHandle = 2;
-	Pending::Handler delay{0x4A50A0, [](int ticks) { Delays.push_back(ticks); }};
 	unsigned & flags = SessionClass::Instance.ModemFlags;
 	NullModemClass m;
 	m.unknown_28 = 1200;
@@ -386,14 +450,15 @@ void TestHangup()
 	Calls.clear();
 	flags = 0x10;
 	modem.Answers["AT"] = {0, 2};
+	unsigned const before = SystemTimer::GetTime();
 	Check("Hangup_Modem: OK after DTR", m.Hangup_Modem() && flags == 0x11);
-	Check("Hangup_Modem: DTR dropped, a wait", Calls == std::vector<std::string>{at, "dtr 0", "dtr 1", at}
-		&& Delays == std::vector<int>{0x35});
+	unsigned const waited = SystemTimer::GetTime() - before;
+	Check("Hangup_Modem: DTR dropped, a wait", Calls == std::vector<std::string>{at, "dtr 0", "dtr 1", at});
+	Check("Hangup_Modem: the wait is 53 ticks", waited >= 0x35 && waited < 0x35 + 60);
 
 	// No OK: the talk read off (60, 35, 10 ticks), the escape, the answers
 	// until OK, ATH and ATZ.
 	Calls.clear();
-	Delays.clear();
 	flags = 0x10;
 	modem.Answers["AT"] = {1, 3};
 	modem.Answers["ATH"] = {2};
@@ -466,6 +531,7 @@ void TestDestructor()
 		NullModemClass * m = new NullModemClass(2, 2, 20, Magic);
 		m->unknown_34 = new ModemRegistryEntry;
 		registry.Index[m->unknown_34] = 4;
+		m->unknown_34->FlowControlHard = registry.Tag(4);
 		m->Connection = new NullModemConnClass(2, 2, 20, Magic);
 		m->PortHandle = 3;
 		delete m;

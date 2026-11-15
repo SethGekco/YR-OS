@@ -17,6 +17,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/waypointpathclass.h"
 #include "platform/ddraw.h"
+#include "runtime/discretedistributionclass.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
@@ -707,3 +708,48 @@ template int DynamicVectorClass<IsometricTileTypeClass::TileInsertType *>::FindI
 template int VectorClass<IsometricTileTypeClass::TileInsertType *>::GetItemIndex(IsometricTileTypeClass::TileInsertType * const *) const;
 // gamemd 0x54A240 VectorClass<IsometricTileTypeClass::TileInsertType *>::GetItem(int) const
 template IsometricTileTypeClass::TileInsertType * VectorClass<IsometricTileTypeClass::TileInsertType *>::GetItem(int) const;
+
+// The constructors of 0x401000-0x4FFFFF (wave 17b, lower range), each the
+// template body of runtime/vectorclass.h again (read in the pseudocode: the
+// fields zeroed, Capacity and IsInitialized set, the instantiation's
+// vtable stored, then the given storage or a new block of capacity * 4
+// bytes recorded as owned; some test the given storage first, some the
+// other way round, with the same result). The DynamicVectorClass one then
+// stores its own vtable, Count 0 and CapacityIncrement 10.
+struct ControlNode;
+class FoggedObjectClass;
+class TechnoTypeClass;
+// gamemd 0x42DC50 VectorClass<unsigned int>::VectorClass(int, unsigned int *)
+template VectorClass<unsigned int>::VectorClass(int, unsigned int *);
+// gamemd 0x473140 VectorClass<ControlNode *>::VectorClass(int, ControlNode * *)
+template VectorClass<ControlNode *>::VectorClass(int, ControlNode * *);
+// gamemd 0x488080 VectorClass<FoggedObjectClass *>::VectorClass(int, FoggedObjectClass * *)
+template VectorClass<FoggedObjectClass *>::VectorClass(int, FoggedObjectClass * *);
+// gamemd 0x49F090 VectorClass<DynamicVectorClass<char *> *>::VectorClass(int, DynamicVectorClass<char *> * *)
+template VectorClass<DynamicVectorClass<char *> *>::VectorClass(int, DynamicVectorClass<char *> * *);
+// gamemd 0x49ECD0 DynamicVectorClass<DynamicVectorClass<char *> *>::DynamicVectorClass(int, DynamicVectorClass<char *> * *)
+template DynamicVectorClass<DynamicVectorClass<char *> *>::DynamicVectorClass(int, DynamicVectorClass<char *> * *);
+// gamemd 0x4A4E30 VectorClass<DDSurfaceDesc *>::VectorClass(int, DDSurfaceDesc * *)
+template VectorClass<DDSurfaceDesc *>::VectorClass(int, DDSurfaceDesc * *);
+// gamemd 0x4BA2F0 VectorClass<ButtonFadeEffect *>::VectorClass(int, ButtonFadeEffect * *)
+template VectorClass<ButtonFadeEffect *>::VectorClass(int, ButtonFadeEffect * *);
+// gamemd 0x4BA340 VectorClass<CrossDissolveEffect *>::VectorClass(int, CrossDissolveEffect * *)
+template VectorClass<CrossDissolveEffect *>::VectorClass(int, CrossDissolveEffect * *);
+// gamemd 0x4CABF0 VectorClass<TechnoTypeClass const *>::VectorClass(int, TechnoTypeClass const * *)
+template VectorClass<TechnoTypeClass const *>::VectorClass(int, TechnoTypeClass const * *);
+// gamemd 0x4F2C00 VectorClass<GraphicMenuItem *>::VectorClass(int, GraphicMenuItem * *)
+template VectorClass<GraphicMenuItem *>::VectorClass(int, GraphicMenuItem * *);
+
+// AddItem, the template body again (read in the disassembly: grow by
+// CapacityIncrement through the vtable's SetCapacity when full, the storage
+// being the vector's own or none, then store and count). 0x4A7FE0 sits among
+// DiskLaserClass *'s members; FootClass::Mission_AreaGuard calls the same
+// address for its own four-byte list (the linker kept one copy of the
+// identical bodies). 0x4E0C40 copies the eight-byte element word by word.
+class DiskLaserClass;
+// gamemd 0x42D830 DynamicVectorClass<unsigned int>::AddItem(unsigned int const &)
+template bool DynamicVectorClass<unsigned int>::AddItem(unsigned int const &);
+// gamemd 0x4A7FE0 DynamicVectorClass<DiskLaserClass *>::AddItem(DiskLaserClass * const &)
+template bool DynamicVectorClass<DiskLaserClass *>::AddItem(DiskLaserClass * const &);
+// gamemd 0x4E0C40 DynamicVectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::AddItem(DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *> const &)
+template bool DynamicVectorClass<CellDistributionObject>::AddItem(CellDistributionObject const &);

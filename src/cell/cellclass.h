@@ -621,6 +621,70 @@ public:
 	// 0.00001. Named by behavior; TiberiumClass 0x7233A0 asks it.
 	bool CanTiberiumGrow() const;
 
+	// (?) CanTiberiumGrow's checks inlined, then one more ore here
+	// (IncreaseTiberium of the cell's ore, amount 1, whose answer this
+	// is). Named by behavior; TiberiumClass 0x722F00 asks it.
+	bool GrowTiberium();
+
+	// (?) Plants a house's flag: without a flag here already and with the
+	// cell clear to move into (IsClearToMove for speed 1, nobody ignored,
+	// zone and level -1, bridges allowed), CellFlag::FlagPresent is set,
+	// WallOwnerIndex holds `houseIndex` and the answer is true; false
+	// otherwise. RemoveFlag's twin; HouseClass::DroppedFlag asks it with
+	// the house type's index.
+	bool PlaceFlag(int houseIndex);
+
+	// (?) Whether something up the screen covers what stands here
+	// (OccupyHeightsCoveringMe other than 0), except that during a game a
+	// cell holding a building and covered once only (by that building)
+	// is not covered. Named by behavior; 0x6F9E50 asks it.
+	bool IsCoveredByBuilding() const;
+
+	// (?) Whether a tunnel is at or near this cell: this cell; the next
+	// one south-east (AdjacentCell 3) or the one after it; or that first
+	// cell's neighbours south (4) and east (2). A missing cell answers
+	// false (GetCellAt never answers null). Named by behavior; 0x51F800
+	// asks it.
+	bool IsNearTunnel() const;
+
+	// (?) The cell's shroud and fog into the alpha buffer (ABuffer) at
+	// view point `point`, inside `clip`: Visibility becomes the shroud
+	// picture (TacticalClass::GetOcclusion without fog) and is drawn
+	// through BlitShroud; Foggedness becomes the fog picture and, in a
+	// fog-of-war scenario while the player is not defeated, is drawn
+	// through BlitFog. Picture -2 draws frame 15, -1 frame 0, any other
+	// its own frame. Named by behavior; TacticalClass 0x6D3660 and
+	// 0x6D71E0 ask it.
+	void DrawShroudAndFog(Point2D const & point, RectangleStruct const & clip);
+
+	// (?) Frame `frame` of the shroud picture written into the alpha
+	// buffer with its top left frame corner at view point `point`, inside
+	// `clip`: every pixel but 0xFE replaces the buffer's word. The
+	// picture is SHROUD.SHP, or FOG.SHP in a fog-of-war scenario (both
+	// fetched on the first call and kept). The executable calls it with
+	// the cell in ECX and never reads it; static here. Quirk kept: when
+	// the drawn rows end below the ring's tail the rows are written
+	// without wrapping and at least one row of at least one pixel is
+	// written even when the clip leaves none. Changed: a missing picture
+	// or a frame without pixels draws nothing (the original faults).
+	static void BlitShroud(Point2D const & point, RectangleStruct const & clip, int frame);
+
+	// (?) The fog's twin of BlitShroud, always with FOG.SHP (fetched on
+	// the first call and kept, apart from BlitShroud's): every pixel up to
+	// 0x7F is added to the buffer's word as a darkening, the word
+	// becoming the pixel where it held 0x7F (nothing yet) and else word +
+	// pixel - 0x7F, 0 when that is not above 0. No row or pixel is
+	// written when the clip leaves none.
+	static void BlitFog(Point2D const & point, RectangleStruct const & clip, int frame);
+
+	// The pictures BlitShroud and BlitFog fetch once (MixFileClass::
+	// Retrieve) and the flags that they were fetched; tests set them.
+	static struct SHPStruct * ShroudShape;    // 0x89E794  SHROUD.SHP
+	static struct SHPStruct * ShroudFogShape; // 0x89E790  FOG.SHP for BlitShroud
+	static bool ShroudShapesFetched;          // 0x89E7C5
+	static struct SHPStruct * FogShape;       // 0x89E760  FOG.SHP for BlitFog
+	static bool FogShapeFetched;              // 0x89E7C6
+
 	// Works the cell's ground kind, ramp, passability and the path
 	// finder's level entries out afresh from its overlay and tile; `level`
 	// other than -1 also becomes the cell's Level (only on the path that

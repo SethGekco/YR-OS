@@ -6,9 +6,8 @@
 // Expected values worked out by hand from the disassembly.
 //
 // The powered-unit branch of RegisterLoss reads
-// BuildingClass::RegisteredAsPoweredUnitSource, which the lower range's
-// header may not declare yet: its checks run only when it does, and the
-// test says so otherwise.
+// BuildingClass::RegisteredAsPoweredUnitSource (+0x662), declared since
+// wave 11; its checks always run (the guard went in wave 17b).
 #include "fakes.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
@@ -179,28 +178,6 @@ void TestRemoveTracking()
 	int const units = house->OwnedUnits;
 	house->RemoveTracking(&other);
 	Check("tracking: another kind", !other.CountedAsOwned && house->OwnedUnits == units);
-}
-
-template<class Building>
-bool SetPoweredSource(Building & building, bool value)
-{
-	if constexpr (requires { building.RegisteredAsPoweredUnitSource; }) {
-		building.RegisteredAsPoweredUnitSource = value;
-		return true;
-	} else {
-		(void)value;
-		return false;
-	}
-}
-
-template<class Building>
-bool IsPoweredSource(Building const & building)
-{
-	if constexpr (requires { building.RegisteredAsPoweredUnitSource; }) {
-		return building.RegisteredAsPoweredUnitSource;
-	} else {
-		return false;
-	}
 }
 
 void TestRegisterLoss()
@@ -383,7 +360,8 @@ void TestRegisterLoss()
 
 	// The last source of power for a unit type switches the house's units
 	// of that type off.
-	if (SetPoweredSource(building, true)) {
+	building.RegisteredAsPoweredUnitSource = true; // +0x662
+	{
 		types.Building.PowersUnit = &types.Unit;
 		FakeUnit robot;
 		robot.Type = &types.Unit;
@@ -399,16 +377,14 @@ void TestRegisterLoss()
 		house->PoweredUnitCenters = 2;
 		house->RegisterLoss(&building, false);
 		Check("loss: one power source of two", house->PoweredUnitCenters == 1 && !robot.Deactivated
-			&& !IsPoweredSource(building));
+			&& !building.RegisteredAsPoweredUnitSource);
 		house->RegisterLoss(&building, false);
 		Check("loss: an unregistered source changes nothing", house->PoweredUnitCenters == 1);
-		SetPoweredSource(building, true);
+		building.RegisteredAsPoweredUnitSource = true;
 		house->RegisterLoss(&building, false);
 		Check("loss: the last power source switches the units on the map off", house->PoweredUnitCenters == 0
 			&& robot.Deactivated && !stored.Deactivated && !foreign.Deactivated);
 		types.Building.PowersUnit = nullptr;
-	} else {
-		std::printf("note: BuildingClass::RegisteredAsPoweredUnitSource is not declared; the powered-unit checks are off\n");
 	}
 }
 

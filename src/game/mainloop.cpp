@@ -6,9 +6,11 @@
 #include "abstract/abstractclass.h"
 #include "audio/audiocontroller.h"
 #include "cell/cellclass.h"
+#include "command/commandclass.h"
 #include "convert/palettefade.h"
 #include "display/displayclass.h"
 #include "file/ccfileclass.h"
+#include "foggedobject/foggedobjectclass.h"
 #include "game/fpscounter.h"
 #include "game/game.h"
 #include "game/gameoptionsclass.h"
@@ -21,9 +23,12 @@
 #include "messagelist/messagelistclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "object/objectclass.h"
+#include "pending/seams_middle.h"
 #include "pending/seams_net.h"
+#include "planning/planningtokenclass.h"
 #include "platform/sleep.h"
 #include "platform/time.h"
+#include "platform/wcsicmp.h"
 #include "runtime/fpu.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
@@ -86,10 +91,78 @@ Game::MillisecondClock::~MillisecondClock()
 	// timeEndPeriod(1) (0x7E152C): nothing to give back on the host.
 }
 
-// pending 0x55DEE0 Game::KeyboardProcess(DWORD &)
+// gamemd 0x55DEE0 Game::KeyboardProcess(DWORD &)
 void Game::KeyboardProcess(unsigned & input)
 {
-	Pending::Call<void>(0x55DEE0, &input);
+	Message_Input(input); // 0x55E420
+	if (input == 0) {
+		return;
+	}
+	unsigned const pressed = input & ~0x800u;   // the release bit dropped
+	unsigned const bare = input & 0xFFFFE0FFu;    // the modifiers (0x100 .. 0x1000) dropped
+	// IndexClass::operator[] in line both times (0x55F6C0 for the archive,
+	// 0x55F6E0 for the search; the static zero 0xB7883C when absent).
+	CommandClass * command = CommandClass::Hotkeys[static_cast<int>(bare)]; // 0x87F680
+	if (command == nullptr || !command->PreventCombinationOverride(pressed)) { // slot 5
+		command = CommandClass::Hotkeys[static_cast<int>(pressed)];
+	}
+
+	if (command != nullptr) {
+		// While the input is locked only the debug commands run (_wcsicmp
+		// 0x7DD0F8 against "Debug", 0x8278B4). A null category (the base
+		// class's) is read unchecked there; here it is not "Debug".
+		WideChar const * const category = Unsorted::UserInputLocked ? command->GetUICategory() : nullptr; // slot 3
+		bool const allowed = !Unsorted::UserInputLocked // 0xA8ED9C
+			|| (category != nullptr && Platform_Wcsicmp(category, u"Debug") == 0);
+		if (allowed) {
+			if (command->ExtraTriggerCondition(input)) { // slot 6
+				command->Execute(input); // slot 8
+			}
+			if (command->CheckLoop55E020(input)) { // slot 7
+				int repeats = 0;
+				if ((InputManagerClass::Instance->Check() & 0xFFFFu) == input) { // 0x54F000 on 0x87F770
+					for (;;) {
+						InputManagerClass::Instance->Get(); // 0x54F050
+						unsigned const next = InputManagerClass::Instance->Check() & 0xFFFFu;
+						++repeats;
+						if (repeats >= 10 || next != input) {
+							break;
+						}
+					}
+				}
+			}
+			return;
+		}
+	}
+
+	switch (bare) {
+	case 0x1B: // Escape
+		Seam::EventClass_Queue_Options(); // 0x647040, its answer dropped
+		break;
+	case 9: // Tab
+		Seam::TabClass_Special_Dialog(&MapClass::Instance); // 0x6ABC40 on 0x87F7E8
+		break;
+	case 0x25: // left
+		ScrollFlags = (input & 0x800) != 0 ? ScrollFlags & ~0x100u : ScrollFlags | 0x100u; // 0xABCE14
+		break;
+	case 0x27: // right
+		ScrollFlags = (input & 0x800) != 0 ? ScrollFlags & ~0x1000u : ScrollFlags | 0x1000u;
+		break;
+	case 0x26: // up
+		ScrollFlags = (input & 0x800) != 0 ? ScrollFlags & ~0x1u : ScrollFlags | 0x1u;
+		break;
+	case 0x28: // down
+		ScrollFlags = (input & 0x800) != 0 ? ScrollFlags & ~0x10u : ScrollFlags | 0x10u;
+		break;
+	default:
+		break;
+	}
+}
+
+// pending 0x55E420 Game::Message_Input(DWORD &) (?)
+void Game::Message_Input(unsigned & input)
+{
+	Pending::Call<void>(0x55E420, &input);
 }
 
 // pending 0x647260 Game::Process_Events() (?)
@@ -108,46 +181,6 @@ void Game::Unpack_Target(TargetClass * target, TargetClass * result, unsigned pa
 }
 
 namespace {
-
-// FPSCounter::TotalFramesElapsed (0xABCD48) and TotalTimeElapsed
-// (0xABCD4C), YRpp's names: not declared by game/fpscounter.h yet (MERGE:
-// the reads become direct once they are); a stand-in each meanwhile.
-template<class Counter = FPSCounter>
-unsigned & Total_Frames_Elapsed()
-{
-	if constexpr (requires { Counter::TotalFramesElapsed; }) {
-		return Counter::TotalFramesElapsed;
-	} else {
-		static unsigned standIn = 0;
-		return standIn;
-	}
-}
-
-template<class Counter = FPSCounter>
-unsigned & Total_Time_Elapsed()
-{
-	if constexpr (requires { Counter::TotalTimeElapsed; }) {
-		return Counter::TotalTimeElapsed;
-	} else {
-		static unsigned standIn = 0;
-		return standIn;
-	}
-}
-
-// ScenarioClass::UINameLoaded (+0x13DA, YRpp's name, 0x2D wide
-// characters): not declared by scenario/scenarioclass.h yet (MERGE: the
-// read becomes direct once it is); an empty name meanwhile.
-template<class Scenario>
-WideChar const * UI_Name_Loaded_Of(Scenario const * scenario)
-{
-	if constexpr (requires { scenario->UINameLoaded; }) {
-		return scenario->UINameLoaded;
-	} else {
-		(void)scenario;
-		static WideChar const empty[1] = {};
-		return empty;
-	}
-}
 
 // What is left of FrameDelayTimer (on timeGetTime), as the loop computes
 // it in line: TimeLeft less the milliseconds since StartTime, 0 once they
@@ -281,7 +314,7 @@ void Save_First_Frame()
 	// swprintf (0x7CA564) of L"[%s]": the name between brackets (45
 	// characters at most, the field's size).
 	WideChar description[0x30] = {};
-	WideChar const * const ui = UI_Name_Loaded_Of(scenario);
+	WideChar const * const ui = scenario->UINameLoaded; // +0x13DA
 	int at = 0;
 	description[at++] = u'[';
 	for (int i = 0; i < 0x2D && ui[i] != 0; ++i) {
@@ -419,7 +452,7 @@ bool Game::MainLoop()
 		unsigned key = 0;
 		int x = 0;
 		int y = 0;
-		Seam::MapClass_GetInputAndUpdate(&MapClass::Instance, &key, &x, &y); // 0x4F4320
+		DisplayClass::Instance.GetInputAndUpdate(key, x, y); // 0x4F4320 on the map object
 		KeyboardProcess(key); // 0x55DEE0
 		if (Unsorted::EnableMPDebug) { // 0xA8B8B4
 			Unsorted::DrawMPDebugInfo(); // 0x55F1E0 (CL 0 passed, not read)
@@ -427,7 +460,7 @@ bool Game::MainLoop()
 		if ((Unsorted::CurrentFrame & 7) == 7 && session.GameMode == 4) {
 			IPXManagerClass::Instance.Update_Stats(); // 0x542520
 		}
-		Seam::Foot_Unknown4D2370(); // 0x4D2370
+		FoggedObjectClass::MarkFoggedCells(); // 0x4D2370
 		MapClass::Instance.Render();
 	}
 	DisplayClass::BandJustEnded = false; // 0xA8ED9D
@@ -444,7 +477,7 @@ bool Game::MainLoop()
 		ScenarioClass::WasGameSaved = true;
 		Save_First_Frame();
 	}
-	Seam::LogicClass_Update(&LogicClass::Instance); // 0x55AFB0
+	LogicClass::Instance.Update(); // 0x55AFB0
 
 	int scroll = ScrollRate; // 0x82A030
 	if (InputManagerClass::IsKeyPressed(GameOptionsClass::Instance.KeyForceSelect1) // 0x54F5C0
@@ -458,16 +491,16 @@ bool Game::MainLoop()
 	}
 	DisplayClass * const display = &DisplayClass::Instance;
 	if ((ScrollFlags & 0x100) != 0) { // 0xABCE14
-		Seam::DisplayClass_ScrollMap(display, 6, &scroll, true); // 0x4A9840
+		display->ScrollMap(6, &scroll, true); // 0x4A9840
 	}
 	if ((ScrollFlags & 0x1000) != 0) {
-		Seam::DisplayClass_ScrollMap(display, 2, &scroll, true);
+		display->ScrollMap(2, &scroll, true);
 	}
 	if ((ScrollFlags & 0x1) != 0) {
-		Seam::DisplayClass_ScrollMap(display, 0, &scroll, true);
+		display->ScrollMap(0, &scroll, true);
 	}
 	if ((ScrollFlags & 0x10) != 0) {
-		Seam::DisplayClass_ScrollMap(display, 4, &scroll, true);
+		display->ScrollMap(4, &scroll, true);
 	}
 	Seam::Planning_Unknown637550(); // 0x637550
 	MessageListClass::Instance.Manage(); // 0x5D4430 on 0xA8BC60
@@ -503,7 +536,7 @@ bool Game::MainLoop()
 		}
 		Frame_Wait();                            // 0x55E160
 		AbstractClass::RemoveAllInactive();      // 0x725C70
-		Seam::Planning_Unknown637270();          // 0x637270
+		Planning::Update();                      // 0x637270
 		InMainLoop = false;
 		return !Game::IsActive;
 	}
@@ -534,7 +567,7 @@ void Game::Frame_Wait()
 				if (Frame_Delay_Remaining() >= 11) {
 					int x = 0;
 					int y = 0;
-					Seam::MapClass_GetInputAndUpdate(&MapClass::Instance, &key, &x, &y); // 0x4F4320
+					DisplayClass::Instance.GetInputAndUpdate(key, x, y); // 0x4F4320 on the map object
 					KeyboardProcess(key); // 0x55DEE0
 					TacticalClass::Instance->Update(); // slot 23 (+0x5C)
 					MapClass::Instance.Render();       // 0x4F4480
@@ -599,8 +632,8 @@ void Game::Frame_Wait()
 	if (secondLeft != 0) {
 		return;
 	}
-	unsigned & frames = Total_Frames_Elapsed();
-	unsigned & seconds = Total_Time_Elapsed();
+	unsigned & frames = FPSCounter::TotalFramesElapsed;  // 0xABCD48
+	unsigned & seconds = FPSCounter::TotalTimeElapsed; // 0xABCD4C
 	frames += FramesThisSecond; // 0xABCD48 += 0xABCD40
 	++seconds;                  // 0xABCD4C
 	FPSCounter::CurrentFrameRate = FramesThisSecond; // 0xABCD44

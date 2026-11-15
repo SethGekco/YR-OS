@@ -394,7 +394,7 @@ public:
 	// SessionClass::Callback", YRpp says). The loading screen's own share
 	// (ProgressScreenClass::Instance, player 0) is raised to `percent`
 	// (halved, toward zero, on a random map: ScenarioClass::IsRandom) when
-	// it is below it (0x643C50, not converted). Unless this computer is the
+	// it is below it (ProgressScreenClass::SetPlayerProgress). Unless this computer is the
 	// only node (NodeNameType::Array.Count 1) the share (x 100, truncated)
 	// is sent to the other players and waited on for up to 240 ticks, 20 ms
 	// a round:
@@ -418,8 +418,7 @@ public:
 	// (?) The multiplayer settings saved to RA2MD.INI (the RA2MD INI object,
 	// CCINIClass::INI_RA2MD at 0x8870C0, written to a RawFileClass of
 	// "RA2MD.INI" by CCINIClass::WriteCCFile, 0x474430, not converted): see
-	// Write_Settings_To. Nothing while the INI object is not declared
-	// (MERGE). Named by behavior.
+	// Write_Settings_To. Named by behavior.
 	void Write_Settings();
 
 	// Not a game function: Write_Settings' entries into `ini`. Under
@@ -436,8 +435,7 @@ public:
 	void Write_Settings_To(CCINIClass & ini) const;
 
 	// (?) The chat settings saved to RA2MD.INI as Write_Settings saves its
-	// own (nothing while the INI object is not declared, MERGE): see
-	// Write_Chat_Settings_To. Named by behavior.
+	// own: see Write_Chat_Settings_To. Named by behavior.
 	void Write_Chat_Settings();
 
 	// Not a game function: Write_Chat_Settings' entries into `ini`: under

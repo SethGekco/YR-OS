@@ -1,8 +1,19 @@
 #include "ui/netshare.h"
 
+#include "ipx/ipxaddressclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
+#include "platform/stricmp.h"
+#include "platform/wcsicmp.h"
 #include "platform/window.h"
+#include "platform/windowops.h"
+#include "session/nodenametype.h"
 #include "session/sessionclass.h"
+#include "session/wol.h"
+#include "text/convert.h"
+#include "text/stringtable.h"
+#include "ui/gdlgsupp.h"
+
+#include <new>
 
 // gamemd 0x5E9B20 NetShare::ComboItemData(HWND, int, int) (?)
 std::intptr_t NetShare::ComboItemData(void * dialog, int id, std::intptr_t index)
@@ -23,4 +34,402 @@ MPGameModeClass * NetShare::ChosenMode()
 		return mode;
 	}
 	return MPGameModeClass::FirstMode(); // a tail jump
+}
+
+NodeNameType * NetShare::OpenSlot = nullptr;     // 0xAC119C
+NodeNameType * NetShare::ClosedSlot = nullptr;   // 0xAC11A0
+NodeNameType * NetShare::EasyAISlot = nullptr;   // 0xAC11A4
+NodeNameType * NetShare::NormalAISlot = nullptr; // 0xAC11A8
+NodeNameType * NetShare::HardAISlot = nullptr;   // 0xAC11AC
+NodeNameType * NetShare::WaitingSlot = nullptr;  // 0xAC11B0
+WideChar const * NetShare::PlaceholderNames[7] = {}; // 0xAC117C
+int NetShare::ObserverRow = -1; // 0x8316A4
+
+namespace {
+
+char const NetShareFile[] = "D:\\ra2mdpost\\netshare.cpp"; // 0x8317D8
+
+// The C runtime's wcscmp (0x7CA5D3, ledger/library.tsv) on the game's
+// 16-bit characters: only whether the two are equal is looked at here.
+bool SameName(WideChar const * left, WideChar const * right)
+{
+	for (;; ++left, ++right) {
+		if (*left != *right) {
+			return false;
+		}
+		if (*left == 0) {
+			return true;
+		}
+	}
+}
+
+// One placeholder: operator new (0x7C8E17) of 0x85 bytes, the address's
+// default constructor (0x53ECB0) on +0x28, then wcscpy (0x7CA489) of the
+// name. The other bytes are left as the allocator gave them in the
+// original; deliberate: zero here (value-initialized). A failed allocation
+// stores null and copies the name to null (a crash); not reproduced: new
+// throws instead.
+NodeNameType * MakePlaceholder(WideChar const * name)
+{
+	NodeNameType * const node = new NodeNameType();
+	new (node->Address) IPXAddressClass(); // +0x28
+	WideChar * to = node->Name; // +0x00, no bound (wcscpy)
+	while ((*to++ = *name++) != 0) {
+	}
+	return node;
+}
+
+// The count of open rows, inlined in each user: 8, in an internet game 6,
+// 2 when the game is a tournament (WOL::IsTournamentGame) that does not
+// lock the teams (WOL::IsTeamLockedGame).
+int OpenRowCount()
+{
+	if (SessionClass::Instance.GameMode != 4) { // 0xA8B238
+		return 8;
+	}
+	if (WOL::IsTournamentGame() && !WOL::IsTeamLockedGame()) { // 0x77D940, 0x77D970
+		return 2;
+	}
+	return 6;
+}
+
+// The row is given back: the open observer row for an observer, else open
+// below `open` rows and closed from there on.
+void FreeRow(int row, int open)
+{
+	NodeNameType *& slot = SessionClass::Instance.PlayerRowNodes[row]; // +0x2858, 0xA8DA90
+	if (slot->SpectatorFlag == 0xFFFFFFFFu) { // +0x6B
+		slot = NodeNameType::OpenObserverSlot; // 0xAC11B4
+		return;
+	}
+	slot = row < open ? NetShare::OpenSlot : NetShare::ClosedSlot;
+}
+
+} // namespace
+
+// gamemd 0x5E87A0 NetShare::MakePlaceholders() (?)
+void NetShare::MakePlaceholders()
+{
+	if (PlaceholderNames[0] == nullptr) {
+		PlaceholderNames[0] = StringTable::LoadString("GUI:Open", nullptr, NetShareFile, 0xFEE);
+		PlaceholderNames[1] = StringTable::LoadString("GUI:Closed", nullptr, NetShareFile, 0xFEF);
+		PlaceholderNames[2] = StringTable::LoadString("GUI:AIEasy", nullptr, NetShareFile, 0xFF0);
+		PlaceholderNames[3] = StringTable::LoadString("GUI:AINormal", nullptr, NetShareFile, 0xFF1);
+		PlaceholderNames[4] = StringTable::LoadString("GUI:AIHard", nullptr, NetShareFile, 0xFF2);
+		PlaceholderNames[5] = StringTable::LoadString("GUI:Waiting", nullptr, NetShareFile, 0xFF3);
+		PlaceholderNames[6] = StringTable::LoadString("GUI:OpenObserver", nullptr, NetShareFile, 0xFF4);
+	}
+	NodeNameType ** const slots[7] = {&OpenSlot, &ClosedSlot, &EasyAISlot, &NormalAISlot, &HardAISlot,
+		&WaitingSlot, &NodeNameType::OpenObserverSlot};
+	for (int i = 0; i < 7; ++i) {
+		if (*slots[i] == nullptr) {
+			*slots[i] = MakePlaceholder(PlaceholderNames[i]);
+		}
+	}
+}
+
+// gamemd 0x5C6120 NetShare::DeleteNodes(DynamicVectorClass<NodeNameType *> &) (?)
+void NetShare::DeleteNodes(DynamicVectorClass<NodeNameType *> & nodes)
+{
+	for (int i = 0; i < nodes.Count; ++i) { // +0x10
+		delete nodes.Items[i]; // +0x04; 0x7C8B3D
+	}
+	nodes.Clear(); // slot 3 (+0x0C)
+}
+
+// gamemd 0x5E8A20 NetShare::DeletePlaceholders() (?)
+void NetShare::DeletePlaceholders()
+{
+	NodeNameType ** const slots[7] = {&OpenSlot, &ClosedSlot, &EasyAISlot, &NormalAISlot, &HardAISlot,
+		&WaitingSlot, &NodeNameType::OpenObserverSlot};
+	for (NodeNameType ** slot : slots) {
+		if (*slot != nullptr) {
+			delete *slot; // 0x7C8B3D
+			*slot = nullptr;
+		}
+	}
+	DeleteNodes(NodeNameType::Array); // 0xA8DA74, a tail jump
+}
+
+// gamemd 0x5E93F0 NetShare::IsPlayerNode(NodeNameType const *) (?)
+bool NetShare::IsPlayerNode(NodeNameType const * node)
+{
+	return node != nullptr && node != OpenSlot && node != ClosedSlot && node != WaitingSlot
+		&& node != NodeNameType::OpenObserverSlot && node != EasyAISlot && node != NormalAISlot
+		&& node != HardAISlot;
+}
+
+// gamemd 0x5E9440 NetShare::IsAINode(NodeNameType const *) (?)
+bool NetShare::IsAINode(NodeNameType const * node)
+{
+	return node != nullptr && (node == EasyAISlot || node == NormalAISlot || node == HardAISlot);
+}
+
+// gamemd 0x5E9470 NetShare::IsTakenNode(NodeNameType const *) (?)
+bool NetShare::IsTakenNode(NodeNameType const * node)
+{
+	return node != nullptr && node != OpenSlot && node != ClosedSlot && node != NodeNameType::OpenObserverSlot
+		&& node != WaitingSlot;
+}
+
+// gamemd 0x5E94D0 NetShare::CountAIRows() (?)
+int NetShare::CountAIRows()
+{
+	int count = 0;
+	for (NodeNameType const * node : SessionClass::Instance.PlayerRowNodes) { // 0xA8DA90
+		if (IsAINode(node)) {
+			++count;
+		}
+	}
+	return count;
+}
+
+// gamemd 0x5E9560 NetShare::NoOpenObserverRow() (?)
+bool NetShare::NoOpenObserverRow()
+{
+	for (NodeNameType const * node : SessionClass::Instance.PlayerRowNodes) { // 0xA8DA90
+		if (node == NodeNameType::OpenObserverSlot) { // 0xAC11B4
+			return false;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x5E9580 NetShare::ObserverRowTaken() (?)
+bool NetShare::ObserverRowTaken()
+{
+	for (int row = 0; row < 8; ++row) {
+		NodeNameType const * const node = SessionClass::Instance.PlayerRowNodes[row]; // 0xA8DA90
+		if (IsTakenNode(node) && row == ObserverRow && node->SpectatorFlag == 0xFFFFFFFFu) { // 0x8316A4; +0x6B
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x5E9240 NetShare::PlaceNode(NodeNameType *) (?)
+int NetShare::PlaceNode(NodeNameType * node)
+{
+	bool const observer = node->SpectatorFlag == 0xFFFFFFFFu; // +0x6B
+	for (int row = 0; row < 8; ++row) {
+		NodeNameType *& slot = SessionClass::Instance.PlayerRowNodes[row]; // 0xA8DA90
+		if ((slot == OpenSlot && !observer) || (slot == NodeNameType::OpenObserverSlot && observer)) {
+			slot = node;
+			return row;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x5E9290 NetShare::FreeRowOfAddress(IPXAddressClass const &) (?)
+void NetShare::FreeRowOfAddress(IPXAddressClass const & address)
+{
+	int open = OpenRowCount();
+	if (ObserverRow == 0 && open < 7) { // 0x8316A4
+		++open;
+	}
+	for (int row = 0; row < 8; ++row) {
+		NodeNameType const * const node = SessionClass::Instance.PlayerRowNodes[row]; // 0xA8DA90
+		// The original reads the address of a null row's node (+0x28 of
+		// null); deliberate: a null row matches nothing.
+		if (node == nullptr) {
+			continue;
+		}
+		if (reinterpret_cast<IPXAddressClass const &>(node->Address) == address) { // +0x28; 0x53EE70
+			FreeRow(row, open);
+			return;
+		}
+	}
+}
+
+// gamemd 0x5E9340 NetShare::FreeRowOfName(char const *) (?)
+void NetShare::FreeRowOfName(char const * name)
+{
+	int open = OpenRowCount();
+	if (ObserverRow == 0 && open < 7) { // 0x8316A4
+		++open;
+	}
+	for (int row = 0; row < 8; ++row) {
+		NodeNameType const * const node = SessionClass::Instance.PlayerRowNodes[row]; // 0xA8DA90
+		if (node != nullptr && Platform_Stricmp(name, WideToCharRing(node->Name)) == 0) { // 0x7350C0; 0x7C8D20
+			FreeRow(row, open);
+			return;
+		}
+	}
+}
+
+// gamemd 0x5E8AE0 NetShare::ResetRows() (?)
+void NetShare::ResetRows()
+{
+	int const open = OpenRowCount();
+	for (int row = 0; row < 8; ++row) {
+		SessionClass::Instance.PlayerRowNodes[row] = row < open ? OpenSlot : ClosedSlot; // 0xA8DA90
+	}
+}
+
+// gamemd 0x5E8D90 NetShare::SetRowNode(int, NodeNameType *) (?)
+void NetShare::SetRowNode(int row, NodeNameType * node)
+{
+	SessionClass::Instance.PlayerRowNodes[row] = node; // 0xA8DA90
+}
+
+// gamemd 0x5E8D00 NetShare::RowOfName(WideChar const *) (?)
+int NetShare::RowOfName(WideChar const * name)
+{
+	for (int row = 0; row < 8; ++row) {
+		NodeNameType const * const node = SessionClass::Instance.PlayerRowNodes[row]; // 0xA8DA90
+		if (node != nullptr && Platform_Wcsicmp(name, node->Name) == 0) { // 0x7DD0F8
+			return row;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x5E8D40 NetShare::RowOfFirstNode() (?)
+int NetShare::RowOfFirstNode()
+{
+	if (NodeNameType::Array.Count == 0) { // 0xA8DA84
+		return -1;
+	}
+	WideChar const * const name = NodeNameType::Array.Items[0]->Name; // 0xA8DA78
+	for (int row = 0; row < 8; ++row) {
+		NodeNameType const * const node = SessionClass::Instance.PlayerRowNodes[row]; // 0xA8DA90
+		if (node != nullptr && Platform_Wcsicmp(name, node->Name) == 0) { // 0x7DD0F8
+			return row;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x5EDDE0 NetShare::EnableOwnRow(HWND, bool) (?)
+void NetShare::EnableOwnRow(void * dialog, bool enable)
+{
+	if (dialog == nullptr) {
+		return;
+	}
+	int const row = RowOfFirstNode(); // inline
+	if (row == ObserverRow) { // 0x8316A4
+		return;
+	}
+	// Columns A, B and C in turn: the id, the control, its state.
+	int (*const columns[3])(int) = {GDlgSupp::ControlAId, GDlgSupp::ControlBId, GDlgSupp::ControlCId}; // 0x4E37D0, 0x4E41D0, 0x4E4E60
+	for (int (*column)(int) : columns) {
+		void * const control = Platform::Get_Dialog_Item(dialog, column(row)); // GetDlgItem
+		if (control != nullptr) {
+			Platform::Enable_Window(control, enable ? 1 : 0); // EnableWindow
+		}
+	}
+	void * const control = Platform::Get_Dialog_Item(dialog, GDlgSupp::ControlDId(row)); // 0x4E5940
+	if (control == nullptr) {
+		return;
+	}
+	MPGameModeClass const * const mode = SessionClass::Instance.MPGameMode; // 0xA8B23C (+0x04)
+	if (enable && mode != nullptr && !mode->AlliesAllowed) { // +0x3C
+		Platform::Enable_Window(control, 0);
+		return;
+	}
+	Platform::Enable_Window(control, enable ? 1 : 0);
+}
+
+// gamemd 0x5E96A0 NetShare::ColorTaken(int) (?)
+bool NetShare::ColorTaken(int color)
+{
+	if (color == -2) {
+		return false;
+	}
+	for (NodeNameType const * node : SessionClass::Instance.PlayerRowNodes) { // 0xA8DA90
+		if (IsPlayerNode(node) && node->GetColor() == color) { // 0x696F20
+			return true;
+		}
+	}
+	for (int color2 : SessionClass::Instance.Config.AISlots.Colors) { // 0xA8B2BC
+		if (color2 == color) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x5E9720 NetShare::StartTaken(int) (?)
+bool NetShare::StartTaken(int start)
+{
+	if (start == -2) {
+		return false;
+	}
+	for (NodeNameType const * node : SessionClass::Instance.PlayerRowNodes) { // 0xA8DA90
+		if (IsPlayerNode(node) && node->GetStartPoint() == start) { // 0x696F50
+			return true;
+		}
+	}
+	for (int start2 : SessionClass::Instance.Config.AISlots.Starts) { // 0xA8B2DC
+		if (start2 == start) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x5E98F0 NetShare::RowControlId(int) (?)
+int NetShare::RowControlId(int row)
+{
+	if (row >= 0 && row <= 7) {
+		return 0x411 + row;
+	}
+	return -1;
+}
+
+// gamemd 0x5E9950 NetShare::ControlRow(int) (?)
+int NetShare::ControlRow(int id)
+{
+	if (id >= 0x411 && id <= 0x418) {
+		return id - 0x411;
+	}
+	return -1;
+}
+
+// gamemd 0x5E99C0 NetShare::RowText(NodeNameType const *) (?)
+WideChar const * NetShare::RowText(NodeNameType const * node)
+{
+	// The waiting placeholder is not among the tests (STT:PlayerHuman).
+	if (node == OpenSlot) {
+		return StringTable::LoadString("STT:PlayerOpen", nullptr, NetShareFile, 0x1354);
+	}
+	if (node == ClosedSlot) {
+		return StringTable::LoadString("STT:PlayerClosed", nullptr, NetShareFile, 0x1356);
+	}
+	if (node == EasyAISlot) {
+		return StringTable::LoadString("STT:PlayerDumbAI", nullptr, NetShareFile, 0x1358);
+	}
+	if (node == NormalAISlot) {
+		return StringTable::LoadString("STT:PlayerSmartAI", nullptr, NetShareFile, 0x135A);
+	}
+	if (node == HardAISlot) {
+		return StringTable::LoadString("STT:PlayerGeniusAI", nullptr, NetShareFile, 0x135C);
+	}
+	if (node == NodeNameType::OpenObserverSlot) {
+		return StringTable::LoadString("STT:PlayerOpenObserver", nullptr, NetShareFile, 0x135E);
+	}
+	return StringTable::LoadString("STT:PlayerHuman", nullptr, NetShareFile, 0x1360);
+}
+
+// gamemd 0x5E8BF0 NetShare::FindNode(WideChar const *) (?)
+NodeNameType * NetShare::FindNode(WideChar const * name)
+{
+	// The placeholders are compared without a null check (the original
+	// reads the name of a null one); deliberate: a null one matches
+	// nothing.
+	NodeNameType * const placeholders[7] = {OpenSlot, ClosedSlot, EasyAISlot, NormalAISlot, HardAISlot,
+		WaitingSlot, NodeNameType::OpenObserverSlot};
+	for (NodeNameType * node : placeholders) {
+		if (node != nullptr && SameName(node->Name, name)) { // 0x7CA5D3
+			return node;
+		}
+	}
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) { // 0xA8DA84
+		NodeNameType * const node = NodeNameType::Array.Items[i]; // 0xA8DA78
+		if (SameName(node->Name, name)) {
+			return node;
+		}
+	}
+	return nullptr;
 }

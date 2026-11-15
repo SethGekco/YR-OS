@@ -18,6 +18,10 @@
 List<MixFileClass> MixFileClass::MIXes;
 MixFileClass::CacheNode * MixFileClass::CacheRoot = nullptr;
 MixFileClass * MixFileClass::NeutralMD = nullptr; // 0x884E58
+MixFileClass * MixFileClass::SideUnused = nullptr; // 0x884E68
+MixFileClass * MixFileClass::SideCMD = nullptr;    // 0x884E70
+MixFileClass * MixFileClass::SideC = nullptr;      // 0x884E74
+MixFileClass * MixFileClass::SideNC = nullptr;     // 0x884E78
 MixFileClass * MixFileClass::Neutral = nullptr;   // 0x884E5C
 MixFileClass * MixFileClass::THEATER_TEMPERAT = nullptr;   // 0x884E08
 MixFileClass * MixFileClass::THEATER_TEMPERATMD = nullptr; // 0x884E0C

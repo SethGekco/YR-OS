@@ -5,14 +5,24 @@
 class ConnectionClass;
 
 // (?) A modem as the registry describes it (0x1C bytes, made by 0x5BB6E0
-// from its index 0 to 9 and unmade by 0x5BBEE0, neither converted: the
-// network pass reaches them through seams). Only what NullModemClass reads
-// is declared. Named by behavior.
+// from its index 0 to 9, not converted: the network pass reaches it through
+// a seam): seven strings of its own, null where the registry has none. The
+// five after the port are the registry values ErrorControl_On,
+// ErrorControl_Off, Compression_On, Compression_Off and FlowControl_Hard.
+// Named by behavior.
 struct ModemRegistryEntry
 {
-	char * Name = nullptr;  // +0x00  the modem's name, null when there is no such modem
-	char * Port = nullptr;  // +0x04  its port ("COM1")
-	int unknown_08[5] = {}; // +0x08
+	// 0x5BBEE0 (the executable calls it through its jump 0x5BBED0): each
+	// string that is there freed and its pointer nulled, in order.
+	~ModemRegistryEntry();
+
+	char * Name = nullptr;            // +0x00  the modem's name, null when there is no such modem
+	char * Port = nullptr;            // +0x04  its port ("COM1")
+	char * ErrorControlOn = nullptr;  // +0x08
+	char * ErrorControlOff = nullptr; // +0x0C
+	char * CompressionOn = nullptr;   // +0x10
+	char * CompressionOff = nullptr;  // +0x14
+	char * FlowControlHard = nullptr; // +0x18
 };
 
 struct SerialSettingsType;

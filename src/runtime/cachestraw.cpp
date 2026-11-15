@@ -15,8 +15,9 @@ CacheStraw::~CacheStraw()
 {
 }
 
-// CacheStraw::Get(void *, int) (?) at 0x4A2780: no pseudocode (Ghidra made
-// no function there); written from the disassembly.
+// Written from the disassembly when Ghidra made no function there; the
+// pseudocode it has now (FUN_004a2780) agrees (wave 17b).
+// gamemd 0x4A2780 CacheStraw::Get(void *, int) (?)
 int CacheStraw::Get(void * buffer, int length)
 {
 	int total = 0;

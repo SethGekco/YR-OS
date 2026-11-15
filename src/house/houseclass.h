@@ -100,6 +100,12 @@ template<>
 bool VectorClass<ScoutStruct>::SetCapacity(int capacity, ScoutStruct * items);
 template<>
 bool DynamicVectorClass<ScoutStruct>::SetCapacity(int capacity, ScoutStruct * items);
+// And the (capacity, items) constructor builds every element as zeroes,
+// in a new block and in the caller's buffer alike (0x5106E0, 0x510780).
+template<>
+VectorClass<AngerStruct>::VectorClass(int capacity, AngerStruct * items);
+template<>
+VectorClass<ScoutStruct>::VectorClass(int capacity, ScoutStruct * items);
 
 // What HouseClass::CanBuild answers (YRpp CanBuildResult).
 enum class CanBuildResult : int
@@ -522,6 +528,12 @@ public:
 	// cost multipliers are worked out again. AbstractClass's slot is not
 	// called.
 	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 23 (+0x5C): the house's logic for one frame (YRpp HouseClass::
+	// Update; 0x4F8440, 3,879 bytes), not converted: a pending seam
+	// (runtime/pending.h) whose test handler has the signature
+	// void(HouseClass *). LogicClass::Update calls it on every house.
+	void Update() override;
 
 	// Sets the five Cost...Mult to the product of the cost bonuses of the
 	// house's FactoryPlants (1 without any), each a single-precision

@@ -40,9 +40,33 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 
-	// Slot 101 (+0x194). Pure: AircraftClass's body (0x4190B0, 1,147
-	// bytes) is not converted.
-	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
+	// Slot 101 (+0x194): on a run (Retreat, the paradrop and spy plane
+	// missions) without an airstrike every message answers AnswerInvalid.
+	// Otherwise FootClass's answer (0x4D8FB0), except: NotifyUnloaded, to
+	// a Carryall moving while tethered, is refused (AnswerNegative) from
+	// its first passenger or its destination. RequestLoading with room
+	// aboard: FootClass's body runs, and a stopped aircraft starts its
+	// unload timer (DeployTime), asks `from` whether it moves
+	// (QueryMoving) and, answered, tells it to move to the aircraft
+	// (RequestMoveTo with the aircraft as data; refused: NotifyUnlink),
+	// the first link then deselected; always AnswerPositive.
+	// QueryCanEnter: AnswerInvalid without passenger room or from someone
+	// not allied, else AnswerNegative when full, AnswerPositive with room.
+	// RequestMoveTo: FootClass's body, then Enter to a building that
+	// answers QueryCanEnter (refused: AnswerNegative) or Move to anything
+	// else, the destination the data, the mission started; AnswerPositive.
+	// QueryMoving: FootClass's body; AnswerPositive when stopped, without
+	// a destination, or for an AirportBound aircraft over its destination
+	// cell, else AnswerNegative. RequestCompleteEnter: the unload timer
+	// starts the other way when full; a Civilian infantry that is not a
+	// Technician sends the aircraft away (no target, no destination,
+	// Retreat); answer 5 (FootClass's body is not run). NotifyLeave: Move
+	// to a spot near a dock and unlink, then FootClass's answer.
+	// QueryReadiness: AnswerNegative with a target or ammunition short of
+	// full, else AnswerPositive; QueryDone the same without the target
+	// test. RequestReload: AnswerPositive with a target and at least half
+	// the ammunition, else FootClass's answer.
+	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override;
 
 	// Slot 28 (+0x70): nothing for an aircraft that is not the player's;
 	// else FootClass's answer, with Attack turned None when weapon 0 has
@@ -344,6 +368,43 @@ public:
 	// scattering, the aircraft enters idle mode (slot 289); the three
 	// arguments are not read.
 	void Scatter(CoordStruct const & coords, bool ignoreMission, bool ignoreDestination) override;
+
+	// Slot 288 (+0x480): FootClass's body (0x4D94B0) with what is left of
+	// `destination`; none for no destination or one in the air. Entering
+	// (Enter current or queued) a building: without radio contact, a
+	// building with no free link for the aircraft becomes the archive
+	// target; a Helipad then sends the aircraft to the nearest dock of its
+	// type's Dock list (Enter when it answers QueryCanEnter and is linked,
+	// else Move to a spot near a dock; mission queued and started when
+	// ready), and a UnitRepair building is queued up to enter (no
+	// destination). With a free link the aircraft asks to load
+	// (RequestLoading) and unlinks when refused; a UnitRepair or UnitReload
+	// building then gives no destination and is the archive target, the
+	// destination (or old Destination for those) otherwise. In contact, a
+	// building with no free link becomes the archive target; one it is not
+	// linked to is asked through the first link (RequestLoading): answered,
+	// nothing more happens (not even FootClass's body). Last, on a cell
+	// that is not a bridge head, the first other building there that is a
+	// UnitRepair or UnitReload pad powers the locomotor on (unless the owner
+	// keeps ion-sensitive units offline) and is unlinked when it is the
+	// first link and not the destination.
+	void SetDestination(AbstractClass * destination, bool unknown) override;
+
+	// Slot 289 (+0x484): an overridden mission is reverted (a reverted
+	// Patrol starts over, unlocked) and the answer is false; so is a run
+	// (Retreat, paradrop or spy plane missions) without an airstrike, and a
+	// queued paradrop or spy plane approach is started instead. Otherwise
+	// FootClass's body answers, and the aircraft picks a mission: on the
+	// ground (layer, landing altitude, or a MissileSpawn type) a Spawned
+	// one unloads its passengers or retreats, any other stays put guarding
+	// (Area_Guard for an armed computer aircraft out of a team); in the
+	// air it unloads or moves near a dock with passengers, otherwise it may
+	// leave its team, hunts or retreats when Spawned, keeps attacking, or
+	// heads for a dock (Enter when linked; an AirportBound aircraft without
+	// one crashes and answers false). An armed aircraft out of ammunition
+	// and without a link heads for a dock too; any link means Enter. The
+	// mission is queued and started when ready.
+	bool EnterIdleMode(bool initial, bool unused) override;
 
 	// Slots 170 and 194 (+0x2A8, +0x308): both answer the secondary facing
 	// (the body's facing in flight), two identical bodies.

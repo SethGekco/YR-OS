@@ -425,6 +425,25 @@ template int VectorClass<MPGameModeClass *>::GetItemIndex(MPGameModeClass * cons
 // gamemd 0x5D8160 VectorClass<MPGameModeClass *>::GetItem(int) const
 template MPGameModeClass * VectorClass<MPGameModeClass *>::GetItem(int) const;
 
+// Wave 17b: the (capacity, items) constructors the executable holds here,
+// each the template's body again (runtime/vectorclass.h; the vtable each
+// stores is its instantiation's): MPGameModeClass * (0x7EED40; Get,
+// 0x5D6130 and 0x5D7590 build one), UnitTypeClass * and InfantryTypeClass *
+// (0x7EA2C4, 0x7EA344; GenerateStartingUnits builds them) and
+// DynamicVectorClass<MPGameModeClass *> (0x7EED20).
+class InfantryTypeClass;
+class UnitTypeClass;
+
+// gamemd 0x5D89F0 VectorClass<MPGameModeClass *>::VectorClass(int, MPGameModeClass * *)
+template VectorClass<MPGameModeClass *>::VectorClass(int, MPGameModeClass * *);
+// gamemd 0x5D8950 VectorClass<UnitTypeClass *>::VectorClass(int, UnitTypeClass * *)
+template VectorClass<UnitTypeClass *>::VectorClass(int, UnitTypeClass * *);
+// gamemd 0x5D89A0 VectorClass<InfantryTypeClass *>::VectorClass(int, InfantryTypeClass * *)
+template VectorClass<InfantryTypeClass *>::VectorClass(int, InfantryTypeClass * *);
+// VectorClass's, then no items counted and a growth of 10.
+// gamemd 0x5D86D0 DynamicVectorClass<MPGameModeClass *>::DynamicVectorClass(int, MPGameModeClass * *)
+template DynamicVectorClass<MPGameModeClass *>::DynamicVectorClass(int, MPGameModeClass * *);
+
 #include "house/houseclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"

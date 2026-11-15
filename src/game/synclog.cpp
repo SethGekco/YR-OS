@@ -21,6 +21,7 @@
 #include "locomotion/locomotionclass.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
+#include "session/framecrc.h"
 #include "session/nodenametype.h"
 #include "text/convert.h"
 #include "text/stricmp.h"
@@ -288,4 +289,67 @@ void Game::LogFrameCRC(int slot)
 	}
 	frame.Logic = object;
 	frame.LogicCount = LogObjects(LogicClass::Instance, object);
+}
+
+namespace {
+
+// The step ComputeFrameCRC repeats inline (shr 31, lea [carry + crc * 2],
+// add): Game::Add_CRC's (0x64DE80) on EventClass::CurrentFrameCRC.
+void Add_To_CRC(unsigned term)
+{
+	Game::Add_CRC(&EventClass::CurrentFrameCRC, static_cast<int>(term)); // 0xAC51FC
+}
+
+// A display layer's or the logic list's objects into the CRC: the place
+// plus the kind (asked a second time), animations whose Fetch_ID is -2
+// skipped. The count is read anew each round.
+void Add_Objects_To_CRC(DynamicVectorClass<ObjectClass *> const & list)
+{
+	for (int i = 0; i < list.Count; ++i) {
+		ObjectClass const * const object = list.Items[i];
+		if (object->WhatAmI() == AbstractType::Anim && object->Fetch_ID() == -2) { // slot 11; IRTTITypeInfo slot 4
+			continue;
+		}
+		unsigned const place = static_cast<unsigned>(PackCoords(object->Location)); // +0x9C
+		Add_To_CRC(place + static_cast<unsigned>(object->WhatAmI()));
+	}
+}
+
+} // namespace
+
+// gamemd 0x64DAB0 Game::ComputeFrameCRC()
+void Game::ComputeFrameCRC()
+{
+	EventClass::CurrentFrameCRC = 0; // 0xAC51FC
+
+	for (int i = 0; i < InfantryClass::Array.Count; ++i) { // 0xA83DF8
+		InfantryClass const * const soldier = InfantryClass::Array.Items[i]; // 0xA83DEC
+		unsigned const place = static_cast<unsigned>(PackCoords(soldier->Location)); // +0x9C
+		Add_To_CRC(place + FacingByte(soldier->PrimaryFacing.Current())); // +0x388; 0x4C93D0
+	}
+	for (int i = 0; i < UnitClass::Array.Count; ++i) { // 0x8B4118
+		UnitClass const * const unit = UnitClass::Array.Items[i]; // 0x8B410C
+		unsigned const place = static_cast<unsigned>(PackCoords(unit->Location));
+		unsigned const body = FacingByte(unit->PrimaryFacing.Current());     // +0x388
+		unsigned const turret = FacingByte(unit->SecondaryFacing.Current()); // +0x3A0
+		Add_To_CRC(place + body + turret);
+	}
+	for (int i = 0; i < BuildingClass::Array.Count; ++i) { // 0xA8EB50
+		BuildingClass const * const building = BuildingClass::Array.Items[i]; // 0xA8EB44
+		unsigned const place = static_cast<unsigned>(PackCoords(building->Location));
+		Add_To_CRC(place + FacingByte(building->PrimaryFacing.Current()));
+	}
+	// HouseClass::Array (0xA80228) as its two words; the count is read once
+	// here (a down-counter).
+	int const houses = HouseClass::ArrayCount; // 0xA80238
+	for (int i = 0; i < houses; ++i) {
+		Add_To_CRC(static_cast<unsigned char>(HouseClass::ArrayItems[i]->MapIsClear)); // 0xA8022C; +0x241
+	}
+	for (int layer = 0; layer < 5; ++layer) { // 0x8A0360, 0x18 bytes each
+		Add_Objects_To_CRC(LayerArray[layer]);
+	}
+	Add_Objects_To_CRC(LogicClass::Instance); // 0x87F778
+	Add_To_CRC(static_cast<unsigned>(ScenarioClass::Instance->Random.Random())); // 0xA8B230 +0x218; 0x65C780
+
+	LogFrameCRC(Unsorted::CurrentFrame % 256); // 0xA8ED84; 0x650A90
 }

@@ -2511,6 +2511,94 @@ bool CellClass::RemoveFlag()
 	return true;
 }
 
+// gamemd 0x483410 CellClass::PlaceFlag(int) (?)
+bool CellClass::PlaceFlag(int houseIndex)
+{
+	if ((Flags & static_cast<unsigned>(CellFlag::FlagPresent)) != 0) { // +0x140
+		return false;
+	}
+	// The pushes: speed 1 (Track), infantry and vehicles counted, zone -1,
+	// MovementZone 0, level -1, bridge 1.
+	if (!IsClearToMove(1, false, false, -1, MovementZone::Normal, -1, true)) {
+		return false;
+	}
+	Flags |= static_cast<unsigned>(CellFlag::FlagPresent);
+	WallOwnerIndex = houseIndex; // +0x50
+	return true;
+}
+
+// gamemd 0x487E00 CellClass::IsCoveredByBuilding() const (?)
+bool CellClass::IsCoveredByBuilding() const
+{
+	if (Game::IsActive) { // 0xA8E9A0
+		for (ObjectClass * object = FirstObject; object != nullptr; object = object->NextObject) { // +0xE4, +0x30
+			if (object->WhatAmI() == AbstractType::Building) { // slot 11
+				// The building's own cell, covered by that building alone,
+				// is not covered.
+				if (OccupyHeightsCoveringMe == 1) { // +0x100
+					return false;
+				}
+				break;
+			}
+		}
+	}
+	return OccupyHeightsCoveringMe != 0;
+}
+
+// gamemd 0x484D60 CellClass::IsNearTunnel() const (?)
+bool CellClass::IsNearTunnel() const
+{
+	if (Tile_Is_Tunnel()) { // inlined: TubeIndex +0x116, 0x8B4148, Land +0xEC
+		return true;
+	}
+	// Two steps south-east (AdjacentCell 3), both through
+	// CellStruct::operator+ (0x42D510).
+	CellClass const * const first = MapClass::Instance.GetCellAt(MapCoords + Unsorted::AdjacentCell[3]); // 0x89F694
+	if (first == nullptr) {
+		return false;
+	}
+	CellClass const * const second = MapClass::Instance.GetCellAt(first->MapCoords + Unsorted::AdjacentCell[3]);
+	if (second == nullptr) {
+		return false;
+	}
+	if (first->Tile_Is_Tunnel() || second->Tile_Is_Tunnel()) {
+		return true;
+	}
+	// Then the first cell's neighbours south (4, added inline) and east (2).
+	CellClass const * const south = MapClass::Instance.GetCellAt(first->MapCoords + Unsorted::AdjacentCell[4]); // 0x89F698
+	CellClass const * const east = MapClass::Instance.GetCellAt(first->MapCoords + Unsorted::AdjacentCell[2]); // 0x89F690
+	if (south == nullptr || east == nullptr) {
+		return false;
+	}
+	return south->Tile_Is_Tunnel() || east->Tile_Is_Tunnel();
+}
+
+// gamemd 0x483710 CellClass::GrowTiberium() (?)
+bool CellClass::GrowTiberium()
+{
+	// The CanTiberiumGrow checks (0x483620) inlined, then one more ore.
+	if (!ScenarioClass::Instance->TiberiumGrowthEnabled) { // +0x34A6
+		return false;
+	}
+	int const tiberium = OverlayClass::GetTiberiumType(OverlayTypeIndex);
+	if (tiberium == -1) {
+		return false;
+	}
+	TiberiumClass const * const ore = TiberiumClass::Array.Items[tiberium];
+	if (SlopeIndex != 0) { // +0x11C
+		return false;
+	}
+	if (static_cast<int>(OverlayData) >= ore->NumFrames - 1) { // +0x11E; +0xE4
+		return false;
+	}
+	// fcomp against the double 0.00001 with C0 tested: below the constant,
+	// or not a number, refuses.
+	if (!(ore->GrowthPercentage >= 0.00001)) { // +0xB0
+		return false;
+	}
+	return IncreaseTiberium(OverlayClass::GetTiberiumType(OverlayTypeIndex), 1);
+}
+
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "runtime/gamenew.h"

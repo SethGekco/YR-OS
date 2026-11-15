@@ -18,6 +18,10 @@ struct BaseNodeClass
 	CellStruct MapCoords{};    // +0x04
 	bool Placed = false;       // +0x08
 	int Attempts = 0;          // +0x0C
+
+	// (?) Moves the node's cell by `delta` (word by word). Named by
+	// behavior; HouseClass moves every node of its base with it.
+	void ShiftBy(CellStruct delta);
 };
 
 // Equality for DynamicVectorClass<BaseNodeClass>::FindItemIndex as the
@@ -83,6 +87,39 @@ public:
 	// Counts one more failed attempt to place `node`; the new count, 0 for
 	// a null node.
 	int FailedToPlaceNode(BaseNodeClass * node);
+
+	// (?) The building standing for node `index`: the building in the
+	// node's cell (a node without a cell or type has none) whose cell
+	// (slot 110) is the node's and whose house is the base's, when it is
+	// of the node's type. For a node whose type is an upgrade
+	// (PowersUpBuilding set), the building carrying it, when it carries
+	// more of that upgrade than the nodes before `index` that plan it at
+	// the building's cell. Null otherwise. Named after TS's
+	// BaseClass::Get_Building.
+	BuildingClass * GetBuilding(int index) const;
+
+	// (?) Whether node `index` is built: it has its building (GetBuilding),
+	// or its type is a wall (Wall) and the node's cell carries the wall's
+	// overlay or any building. Named after TS's BaseClass::Is_Built.
+	bool IsBuilt(int index) const;
+
+	// (?) The index of the first node still to build: of type `type` (a
+	// BuildingTypeClass index), or of any type for -1. Outside a campaign
+	// an unbuilt node already placed once counts only when the house finds
+	// it ready again (HouseClass::IsBaseNodeReady), and then loses its cell
+	// (the zero cell at 0x89C310). -1 for none. Named after TS's
+	// BaseClass::Next_Buildable_Index.
+	int NextBuildableIndex(int type);
+
+	// (?) That node (NextBuildableIndex), or null. Named after TS's
+	// BaseClass::Next_Buildable.
+	BaseNodeClass * NextBuildable(int type);
+
+	// (?) The plan into `section` of `ini`: PercentBuilt, NodeCount, then
+	// one key per node ("000", "001", ...) of its type's ID and cell
+	// ("ID,X,Y"; a node without a type gives its index: "-1,X,Y"). Named
+	// after TS's BaseClass::Write_INI (Read_INI's counterpart).
+	void Write_INI(CCINIClass & ini, char const * section);
 
 	// (?) Notes that `building` stands: a building of this base's house
 	// marks the node planned for its type at its cell (slot 110) as placed

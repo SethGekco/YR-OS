@@ -273,6 +273,10 @@ void TestHover()
 	world->Reset();
 	Walkee foot;
 	Place(foot, Centre(5, 5));
+	// A type for the position update the path step reaches (FootClass's
+	// slot 99, converted in wave 17b, asks it for SensorsSight).
+	UnitTypeClass hoverType;
+	foot.Type = &hoverType;
 	FakeHover loco;
 	loco.Owner = &foot;
 	loco.LinkedTo = &foot;
@@ -362,6 +366,7 @@ void TestHover()
 	loco.HeadToCoord = zero;
 	loco.MovingDestination = CoordStruct{0, 0, 0};
 	RulesClass::Instance->PathDelay = savedDelay;
+	foot.Type = nullptr;
 	loco.Owner = nullptr;
 	loco.LinkedTo = nullptr;
 }

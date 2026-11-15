@@ -1,7 +1,12 @@
 #pragma once
 
+#include <cstdint>
+
+#include "core/basicstructures.h"
+
 class ColorScheme;
 class LoadProgressManager;
+class Surface;
 struct SHPStruct;
 
 // The loading screen between the menu and a scenario (global instance at
@@ -50,8 +55,9 @@ public:
 	// FreeShape does; nothing at all for a null name. When the shape is
 	// had: a non-null `backgroundName` is kept in field_5C and drawn full
 	// screen (Load_Title_Picture, not shown yet), and `value` goes to
-	// field_74.
-	void LoadShape(char const * shapeName, char const * backgroundName, int value);
+	// field_74 (a ConvertClass * at the executable's calls, held
+	// pointer-sized).
+	void LoadShape(char const * shapeName, char const * backgroundName, std::intptr_t value);
 
 	// (?) Places the progress display. For (-1, -1) it is centred in the
 	// battlefield (TacticalClass::ViewBounds): its width is a line of
@@ -93,6 +99,60 @@ public:
 	// (?) Stores `value` in field_78. Named by behavior.
 	void SetField78(int value);
 
+	// (?) A player's progress, `percent` of MainProgress (MainProgress *
+	// 0.01 * percent, kept at most MainProgress), for player `player`
+	// (unchecked, as in the original). When it changed: the load manager is
+	// told (slot 0, message 0x11AE) while one is set and the display runs
+	// (field_60), and the display is drawn again: a window is sent WM_PAINT,
+	// otherwise Draw(x, y). The mean percentages before and after are
+	// computed for the load manager's message (which does not read them).
+	// Named by behavior.
+	void SetPlayerProgress(int player, double percent, int x, int y);
+
+	// (?) Draws the display while it runs (field_60) and has its shape. In
+	// a window: the first player's bar (DrawBar) at the corner of its
+	// control 0x639 (UI::GetDisplayRect), on DSurface::Alternate without
+	// a scheme. Otherwise at (x, y) ((-1, -1): field_68, field_6C):
+	// one player (TotalPlayers 1) under PlayerStartSpot's name (in a
+	// campaign the empty string for none, with the side's scheme; else the
+	// first node's name and colours), or each node by its name and colours,
+	// then DSurface::Hidden shown (DisplayClass::UpdatePrimarySurface).
+	// Named by behavior.
+	void Draw(int x, int y);
+
+	// (?) One player's row at `origin` (row `player` down: each row is
+	// GetRowSize's height): the bar (DrawBar, on DSurface::Hidden), with
+	// `withIcon` the side's flag (the node's country, the observer flag for
+	// an observer in a LAN or Internet game) copied next to it through
+	// PCX::BlitToSurface (magenta transparent), and the name (DrawName)
+	// after it. Named by behavior.
+	void DrawPlayer(ColorScheme * scheme, WideChar const * name, Point2D const * origin, int player, bool withIcon);
+
+	// (?) The bar: with field_71 its frame (the shape's first frame,
+	// grown by 3) outlined in `scheme`'s colour (slot 22), then the shape's
+	// first frame drawn clipped to `share` of its width, 3 pixels in from
+	// (x, y), with field_74's drawer, else `scheme`'s (else
+	// ShapeButtonClass::PalettePal for none, the scheme "DarkRed" found for
+	// the outline). Named by behavior.
+	void DrawBar(int x, int y, double share, Surface * surface, ColorScheme * scheme);
+
+	// (?) `name` (taken as the format) printed at (x, y) on DSurface::Hidden
+	// in `scheme`, style 0x19, clipped to `width` (-1: a line of fifteen
+	// 'W') across and a line down. Named by behavior.
+	void DrawName(int x, int y, WideChar const * name, ColorScheme * scheme, int width);
+
+	// (?) The sizes the layout is made of. GetFrameSize: the shape's first
+	// frame plus 6 each way. GetIconSize: side 0's flag (0, 0 without one).
+	// GetTextSize: a line of fifteen 'W' and the font's line height (a
+	// __fastcall). GetRowSize: a row (the line, the flag with `withIcon`,
+	// the frame and 0x24 across; the tallest of the flag, the frame plus 6
+	// and the line, plus 4, down), `rows` rows high when more than one.
+	// Named by behavior.
+	void GetFrameSize(int * width, int * height) const;
+	void GetIconSize(int * width, int * height) const;
+	static void GetTextSize(int * width, int * height);
+	void GetRowSize(int * width, int * height, int rows, bool withIcon) const;
+
 	// (?) Whether hWnd is set. Named by behavior.
 	bool HasWindow() const;
 
@@ -117,7 +177,7 @@ public:
 	// reads and writes the eight bytes as one double (fldl / fdivl +0x48),
 	// the value Start's caller counts as done (100.0 at the calls seen).
 	double MainProgress;                           // +0x48
-	void * PlayerStartSpot;                        // +0x50
+	void * PlayerStartSpot;                        // +0x50  (?) a WideChar name (Draw)
 	SHPStruct * someSHP;                           // +0x54
 	bool field_58;                                 // +0x58  (?) someSHP is owned (freed with it)
 	char field_59 = 0;                             // +0x59
@@ -135,7 +195,7 @@ public:
 	char field_71 = 0;                             // +0x71
 	char field_72 = 0;                             // +0x72
 	char field_73 = 0;                             // +0x73
-	int field_74 = 0;                              // +0x74
+	std::intptr_t field_74 = 0;                    // +0x74  (?) a ConvertClass *: the bar's drawer (DrawBar)
 	int field_78;                                  // +0x78
 	int field_7C;                                  // +0x7C
 	int PlayerSide;                                // +0x80  -1 until set; the campaign's side in single player

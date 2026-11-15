@@ -7,13 +7,20 @@
 // YRpp name these, so both are named by behavior. Converted from gamemd
 // 0x65D430 / 0x65D460 / 0x65D480.
 
-// (?) The pointee's base: only what RefCountPtr touches.
+// (?) The pointee's base: only what RefCountPtr touches (vtable 0x7F0954,
+// ReferenceCounted in the ledger's vtable list).
 class RefCounted
 {
 public:
-	virtual ~RefCounted() = default;     // slot 0 (assumed to be the destructor)
-	virtual void Unknown_04() = 0;        // slot 1, never called here
-	virtual void Release() = 0;           // slot 2: drops one reference
+	// Slot 0 (the deleting form 0x65D6A0 is the compiler's): nothing but
+	// the vtable store.
+	virtual ~RefCounted();
+	// Slot 1. The base's body (0x65D690) takes one argument and answers
+	// false; kept pure here (no caller converted yet).
+	virtual void Unknown_04() = 0;
+	// Slot 2: drops one reference; at 0 the object deletes itself (slot 0
+	// with 1).
+	virtual void Release();
 
 	int RefCount = 0;  // +0x04, incremented directly by the pointer, not through a call
 };

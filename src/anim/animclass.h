@@ -229,6 +229,42 @@ public:
 	// calls it.
 	static void Reset_Tiberium_LightConvert();
 
+	// (?) Whether a burning infantryman's animation may run into `cell`.
+	// Over a bridge head, when the animation is more than two levels above
+	// the cell's ground, the bridge must carry no building, object or
+	// vehicle (AltOccupationFlags 0xE0). Otherwise the ground must not be
+	// Rock, Tunnel or Wall, carry no wall overlay and no building, object
+	// or vehicle, and stand no more than two levels above the animation.
+	// Named by behavior.
+	bool CanFlamingGuyEnter(CellStruct const & cell) const;
+
+	// (?) Where a burning infantryman's animation runs next: toward the
+	// nearest water cell within 5 cells (one without a bridge head on it,
+	// west or north of it; cells south or east of its own count 3 nearer),
+	// one step diagonally, else straight across, else straight down, when
+	// CanFlamingGuyEnter takes that cell. Otherwise a random neighbour it
+	// may enter, tried clockwise from a random direction; otherwise the
+	// zero coordinates. Answers the centre of the cell, at height 0, in
+	// `result`. Named by behavior.
+	CoordStruct * FindFlamingGuyStep(CoordStruct * result) const;
+
+	// (?) A burning infantryman's animation, each frame (AnimClass::Update
+	// calls it): runs 18 leptons a frame toward FlamingGuyCoords, picks the
+	// next cell on arrival (FindFlamingGuyStep), at most 7 times, and
+	// burns out (FlamingGuyExpire, the last frames from 8 *
+	// RunningFrames + 1) with nowhere to go or in water. On a bridge deck
+	// with no bridge head under it, west or north of it, it falls
+	// (IsFallingDown). The frame shows the direction it runs in (8
+	// facings of RunningFrames frames); once burnt out the animation ends
+	// half way through its shape. Named by behavior.
+	void UpdateFlamingGuy();
+
+	// (?) Lets every animation that follows `owner` end after its current
+	// loop (RemainingIterations 0); nothing for a null owner. A static that
+	// takes the owner in ecx; a terrain object that stops burning calls it
+	// (TerrainClass::ReceiveDamage, 0x71B920). Named by behavior.
+	static void EndAnimsFollowing(ObjectClass * owner);
+
 	// (?) Stores the bullet the animation belongs to (AttachedBullet) and
 	// the house it is drawn for (Owner). Named by behavior.
 	void SetAttachedBullet(BulletClass * bullet);

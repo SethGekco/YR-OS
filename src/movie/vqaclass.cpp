@@ -2,6 +2,7 @@
 
 #include "movie/vqaclass.h"
 
+#include "audio/vqasound.h"
 #include "convert/bytepalette.h"
 #include "convert/palettefade.h"
 #include "game/gameoptionsclass.h"
@@ -10,8 +11,6 @@
 #include "graphics/surface.h"
 #include "mix/mixfileclass.h"
 #include "movie/moviesubtitles.h"
-#include "pending/seams_middle.h"
-#include "runtime/tickclock.h"
 #include "platform/com.h"
 #include "platform/sleep.h"
 #include "platform/window.h"
@@ -23,17 +22,6 @@
 
 unsigned char VQAClass::Options[3] = {0, 0, 0}; // 0xB45BA8
 bool VQAClass::PausedOnce = false;              // 0xB45BA4
-
-namespace {
-
-// The clock with option 4: 0x412540, a five-byte `jmp 0x4E24A0` (not a
-// ledger function); the handle is not read.
-unsigned SystemClock(VQAHandle *)
-{
-	return TickClock::Ticks(); // 0x4E24A0
-}
-
-} // namespace
 
 // gamemd 0x759260 VQAClass::VQAClass(const char *, int, LockCallback, UnlockCallback, FrameCallback, int, int) (?)
 VQAClass::VQAClass(char const * name, int flags, LockCallback lock, UnlockCallback unlock, FrameCallback onFrame,
@@ -94,17 +82,18 @@ VQAClass::VQAClass(char const * name, int flags, LockCallback lock, UnlockCallba
 	Config.MemoryHandler = &Memory; // +0x17C; 0x75A2F0
 	Config.EventHandler = &Event;   // +0x180; 0x75A350
 	// The clock and the sound handler are the lower range's audio code
-	// (pending/seams_middle.h).
+	// (audio/vqasound.h); with option 4 the clock without sound, 0x412540
+	// (a jump to TickClock::Ticks).
 	if (Option(4)) {
-		Config.Timer = &SystemClock; // +0x188; 0x412540
+		Config.Timer = &VQASound::NoSoundClock; // +0x188; 0x412540
 	} else {
-		Config.Timer = &Seam::Audio_Unknown4116A0; // 0x4116A0
+		Config.Timer = &VQASound::Clock; // 0x4116A0
 	}
 	Config.TimerRate = 60;  // +0x1B0
 	if (!Option(4)) {
 		Config.SoundLatency = static_cast<unsigned short>(GameOptionsClass::Instance.SoundLatency); // +0x1FC; 0xA8EBA8
 	}
-	Config.SoundHandler = &Seam::Audio_Unknown411820; // +0x190; 0x411820
+	Config.SoundHandler = &VQASound::Handler; // +0x190; 0x411820
 	Config.Unknown5C = 0x2000;     // +0x1D4
 	CurrentFrame = 0; // +0x504
 	SavedFrame = 0;   // +0x54C

@@ -70,6 +70,31 @@ public:
 	// code is not converted).
 	static CCINIClass * INI_Rules; // 0x887048
 
+	// The interface INI (YRpp CCINIClass::INI_UIMD; the object at
+	// 0x887208, made by the start-up initializer 0x40E060): UIMD.INI,
+	// read again with each side's archives (Game::Prepare_Side_Mixfiles).
+	// Empty until then.
+	static CCINIClass INI_UIMD;
+
+	// Writes the INI to `file` through a FilePipe (INIClass::Save). With
+	// `digest` the [Digest] section is dropped first, everything left is
+	// hashed (Save through a SHAPipe; that answer dropped), the SHA-1
+	// digest kept in Digest with Digested set and written as the [Digest]
+	// section (WriteUUBlock, 20 bytes) before the file is written; the
+	// section is dropped again after. Answers what the file's Save
+	// answered.
+	int WriteCCFile(FileClass * file, bool digest);
+
+	// Reads the INI from `file` through a FileStraw (INIClass::Load, with
+	// comments when `loadComments`); Digested is cleared. With `digest`
+	// and a loaded file: the stored [Digest] section (ReadUUBlock, 20
+	// bytes) is read; none (0 bytes) gives 2; otherwise (a positive
+	// length) the section is dropped, everything left hashed into Digest
+	// (Save through a SHAPipe) with Digested set, and 2 is the answer when
+	// the 20 bytes differ from the stored ones. Otherwise 1 for a loaded
+	// file, 0 when Load failed.
+	int ReadCCFile(FileClass * file, bool digest, bool loadComments);
+
 	bool Digested = false;          // +0x40  YRpp: a one-bit field
-	unsigned char Digest[20] = {};  // +0x44
+	unsigned char Digest[20] = {};  // +0x41
 };

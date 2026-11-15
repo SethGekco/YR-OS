@@ -59,6 +59,15 @@ int AttackMoveAction(int action, CellStruct const * cell, ObjectClass * object);
 int AttackMoveCursor();
 int GuardAreaCursor();
 
+// (?) The first frames of two cursors in the mouse shape (thiscall on the
+// map object, 0x87F7E8, which the callee does not read):
+// MapClass::MouseCursorFirstFrame(0x4D, false) for AttackMoveFrame
+// (0x731CD0) and (0x4C, false) for GuardAreaFrame (0x731CE0), the
+// cursors' normal (not minimap) frames. The planning paths draw them on
+// their midpoints (Planning::OrderCursorFrame). Named by behavior.
+int AttackMoveFrame();
+int GuardAreaFrame();
+
 // (?) Clears SelectionCommandFlag (its whole body). Named by behavior;
 // DisplayClass::LeftMouseButtonUp calls it on every way out.
 void ClearSelectionCommandFlag();

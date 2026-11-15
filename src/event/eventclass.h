@@ -125,6 +125,9 @@ public:
 	EventClass(int houseIndex, EventType type, int id, int rtti);
 	// SellCell.
 	EventClass(int houseIndex, EventType type, CellStruct const & cell);
+	// One word: Ally (the house allied with), GameSpeed (the speed),
+	// RemovePlayer and FallbackHost (a player's id).
+	EventClass(int houseIndex, EventType type, int value);
 	// Archive, PlanConnect: two targets.
 	EventClass(int houseIndex, EventType type, TargetClass const & source, TargetClass const & destination);
 	// Animation. YRpp types the third argument HouseClass *; the executable

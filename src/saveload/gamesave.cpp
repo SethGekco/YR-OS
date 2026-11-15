@@ -30,6 +30,7 @@
 #include "factory/factoryclass.h"
 #include "foggedobject/foggedobjectclass.h"
 #include "game/globals.h"
+#include "game/sidemixfiles.h"
 #include "game/videomode.h"
 #include "graphics/surface.h"
 #include "ground/groundtype.h"
@@ -621,7 +622,7 @@ bool Load_All(IStream * stream)
 	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230
 	scenario->Load(stream); // 0x689470, its answer dropped
 	Unsorted::UserInputLocked = ScenarioClass::Instance->UserInputLocked; // 0xA8ED9C from +0x35A2
-	if (!Seam::Game_Prepare_Side_Mixfiles(ScenarioClass::Instance->PlayerSideIndex)) { // 0x534FA0, +0x34B8
+	if (!Game::Prepare_Side_Mixfiles(ScenarioClass::Instance->PlayerSideIndex)) { // 0x534FA0, +0x34B8
 		return false;
 	}
 

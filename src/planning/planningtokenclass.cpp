@@ -25,6 +25,17 @@ template bool DynamicVectorClass<PlanningTokenClass *>::RemoveItem(int);
 template bool DynamicVectorClass<PlanningNodeClass *>::RemoveItem(int);
 // gamemd 0x63E540 DynamicVectorClass<PlanningNodeClass *>::AddItem(PlanningNodeClass * const &)
 template bool DynamicVectorClass<PlanningNodeClass *>::AddItem(PlanningNodeClass * const &);
+// Four more whose bodies equal the reference named in their line (objdump
+// compared by hand, only jump targets and vtables differ; wave 17b): the
+// token list's and TakenPackets' AddItem, the node's two vectors' builders.
+// gamemd 0x63EB80 DynamicVectorClass<PlanningTokenClass *>::AddItem(PlanningTokenClass * const &) (as 0x477EC0)
+template bool DynamicVectorClass<PlanningTokenClass *>::AddItem(PlanningTokenClass * const &);
+// gamemd 0x63E880 DynamicVectorClass<EventClass *>::AddItem(EventClass * const &) (as 0x477EC0)
+template bool DynamicVectorClass<EventClass *>::AddItem(EventClass * const &);
+// gamemd 0x63DEC0 DynamicVectorClass<PlanningMemberClass *>::DynamicVectorClass(int, PlanningMemberClass * *) (as 0x477DB0)
+template DynamicVectorClass<PlanningMemberClass *>::DynamicVectorClass(int, PlanningMemberClass * *);
+// gamemd 0x63E1D0 DynamicVectorClass<PlanningBranchClass *>::DynamicVectorClass(int, PlanningBranchClass * *) (as 0x477DB0)
+template DynamicVectorClass<PlanningBranchClass *>::DynamicVectorClass(int, PlanningBranchClass * *);
 // gamemd 0x63E140 VectorClass<PlanningBranchClass *>::Clear()
 template void VectorClass<PlanningBranchClass *>::Clear();
 // gamemd 0x63DE30 VectorClass<PlanningMemberClass *>::Clear()
@@ -36,6 +47,7 @@ DynamicVectorClass<PlanningNodeClass *> & PlanningNodeClass::PendingNodes = Init
 PlanningNodeClass * PlanningNodeClass::unknown_AC4CCC = nullptr;
 PlanningNodeClass * PlanningNodeClass::unknown_AC4C38 = nullptr;
 PlanningNodeClass * PlanningNodeClass::unknown_AC4BF0 = nullptr;
+PlanningNodeClass * PlanningNodeClass::RefusedHover = nullptr;
 bool PlanningNodeClass::PlanningModeActive = false;
 
 DynamicVectorClass<PlanningTokenClass *> & PlanningTokenClass::Array = InitialValues::PlanningTokenClass_Array;
@@ -52,6 +64,10 @@ int RightDownX = 0;
 int RightDownY = 0;
 bool RightButtonIsDown = false;
 bool WarningShown = false;
+int HintCounts[5] = {};
+int PendingRefusal = 0; // 0 in the image; Clear_All (WinMain, Clear_Scenario) sets -1 before a frame runs
+bool unknown_AC4CC8 = false;
+bool unknown_AC4CD0 = false;
 
 namespace {
 
@@ -92,6 +108,12 @@ bool RemoveNode(DynamicVectorClass<PlanningNodeClass *> & list, PlanningNodeClas
 bool RemoveMember(DynamicVectorClass<PlanningMemberClass *> & list, PlanningMemberClass * const & member)
 {
 	return RemoveByValue(list, member);
+}
+
+// gamemd 0x63EBD0 DynamicVectorClass<PlanningTokenClass *>::Remove(PlanningTokenClass * const &) (?)
+bool RemoveToken(DynamicVectorClass<PlanningTokenClass *> & list, PlanningTokenClass * const & token)
+{
+	return RemoveByValue(list, token);
 }
 
 // gamemd 0x639F80 Planning::DecrementPlannedCount(int) (?)
@@ -158,16 +180,24 @@ int SelectionMode()
 	return -1;
 }
 
-namespace {
-
-// The refusal both checks below share (the same line number in both).
-bool Refuse(char const * label)
+// gamemd 0x63A230 Planning::WarnOnce(char const *) (?)
+void WarnOnce(char const * label)
 {
+	// A __fastcall with the label in ECX.
 	if (!WarningShown) { // 0xAC4C08
 		WarningShown = true;
 		PrintMessage(StringTable::LoadString(label, nullptr, "D:\\ra2mdpost\\PlanMgr.cpp", 0xCA1), 0x1E0); // 0x734E60, 0x730A90
 		VocClass::PlayGlobal(RulesClass::Instance->ScoldSound, 0x2000, 1.0f, nullptr); // +0x700; 0x750920
 	}
+}
+
+namespace {
+
+// The refusal both checks below share: WarnOnce's body (0x63A230) inline
+// in both.
+bool Refuse(char const * label)
+{
+	WarnOnce(label);
 	return false;
 }
 
@@ -500,28 +530,7 @@ void PlanningNodeClass::RemoveMember(TechnoClass * techno)
 PlanningNodeClass::~PlanningNodeClass()
 {
 	ClearBranches();
-	PlanningNodeClass * self = this;
-	int index = PendingNodes.FindItemIndex(self); // slot 4
-	if (index != -1) {
-		PendingNodes.RemoveItem(index);
-	}
-	index = Unknown1.FindItemIndex(self);
-	if (index != -1) {
-		Unknown1.RemoveItem(index);
-	}
-	index = Unknown2.FindItemIndex(self);
-	if (index != -1) {
-		Unknown2.RemoveItem(index);
-	}
-	if (unknown_AC4CCC == this) {
-		unknown_AC4CCC = nullptr;
-	}
-	if (unknown_AC4C38 == this) {
-		unknown_AC4C38 = nullptr;
-	}
-	if (unknown_AC4BF0 == this) {
-		unknown_AC4BF0 = nullptr;
-	}
+	Unlist(); // its body (0x637640) inline
 	// The two vectors give their storage back (their destructors here).
 	// Quirk kept: the members themselves and their packets are not freed;
 	// the callers delete a node only once it is empty.
@@ -744,25 +753,9 @@ PlanningTokenClass::~PlanningTokenClass()
 	}
 	if (!ArrayClearing) {
 		PlanningTokenClass * self = this;
-		int const index = Array.FindItemIndex(self); // slot 4
-		if (index != -1) {
-			Array.RemoveItem(index);
-		}
+		Planning::RemoveToken(Array, self); // 0x63EBD0 (in line in 0x636310)
 	}
-	int const count = PlanningNodes.Count;
-	for (int i = 0; i < count; ++i) {
-		PlanningNodes.Items[i]->RemoveMember(OwnerUnit);
-	}
-	if (count != 0) {
-		Planning::DecrementPlannedCount(OwnerUnit->GetControllingHouse());
-		Planning::RemoveTechno(PlannedTechnos, OwnerUnit);
-	}
-	PlanningNodes.Clear(); // slot 3
-	field_98 = false;
-	field_8C = -1;
-	ClosedLoopNodeCount = -1;
-	StepsToClosedLoop = -1;
-	field_99 = false;
+	ClearPath(); // 0x636120 (in line in 0x636310)
 	// The node vector's storage goes with its destructor.
 }
 

@@ -10,6 +10,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "display/displayclass.h"
 #include "game/initialvalues.h"
+#include "game/uicommands.h"
 #include "house/houseclass.h"
 #include "rules/rulesclass.h"
 #include "unit/unitclass.h"
@@ -98,11 +99,11 @@ namespace {
 
 // The executable's file-level coordinates JumpToPlayerBase compares with:
 // "no coordinates" (0, 0, 0) at 0xB0FE10 and the center of cell (0, 0)
-// at 0xB0FE38 (initializers 0x730930 and 0x730950), and the cell (0, 0)
-// at 0xB0FDF0 (0x730920).
+// at 0xB0FE38 (initializers 0x730930 and 0x730950). The cell (0, 0) at
+// 0xB0FDF0 (0x730920) is Game::CellZero (game/uicommands.h), which the
+// radar event jump shares.
 CoordStruct NoCoords = {InitialValues::g_b0fe10, InitialValues::g_b0fe14, InitialValues::g_b0fe18}; // 0xB0FE10
 CoordStruct CellZeroCenter = {InitialValues::g_b0fe38, InitialValues::g_b0fe3c, InitialValues::g_b0fe40}; // 0xB0FE38
-CellStruct CellZero = {InitialValues::g_b0fdf0, InitialValues::g_b0fdf2}; // 0xB0FDF0
 
 bool Same(CoordStruct const & left, CoordStruct const & right)
 {
@@ -164,7 +165,7 @@ void TacticalClass::JumpToPlayerBase()
 	}
 	if (DisplayClass::Instance.CurrentBuildingType != nullptr) { // 0x880990
 		CellStruct result;
-		DisplayClass::Instance.SetCursorPos(&result, &CellZero); // 0x4A91B0 on 0x87F7E8
+		DisplayClass::Instance.SetCursorPos(&result, &Game::CellZero); // 0x4A91B0 on 0x87F7E8
 	}
 	DisplayClass::Instance.SetObjectToFollow(nullptr); // 0x4AEB30
 	MapClass::Instance.RedrawSidebar(1); // 0x4F42F0

@@ -5,6 +5,8 @@
 #include "runtime/wstring.h"
 
 class BSurface;
+class Surface;
+struct RectangleStruct;
 
 // The loaded PCX pictures, keyed by file name (YRpp PCX.h; the one instance
 // at 0xAC4848). YRpp declares only a first pointer; GetSurface reads the
@@ -31,6 +33,15 @@ public:
 	// function-local static in the executable whose surface is cleared on
 	// every call).
 	BSurface * GetSurface(char const * name, BytePalette * palette);
+
+	// Copies the whole of `source` onto `dest` with its corner at `rect`'s
+	// (the rectangle's size is not read), leaving `dest`'s pixel where the
+	// source's equals `key`; both are locked (slot 23) and unlocked (slot
+	// 24) around it, the copy two bytes a pixel along `dest`'s pitch. False
+	// when either lock fails (`dest` unlocked again when only the source's
+	// does). Reads nothing of `this`. Deliberate guard: pixels that would
+	// land outside `dest` are not written (the original writes past it).
+	bool BlitToSurface(RectangleStruct const * rect, Surface * dest, Surface * source, unsigned short key);
 
 	// (?) GetSurface's static copy of the entry found (0xB0B948, guarded
 	// by bit 0 of 0xB0B930, its destructor registered with atexit). Named

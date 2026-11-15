@@ -1,15 +1,12 @@
 #pragma once
 
 // OwnerDraw::DialogControl (RTTI name; vtable 0x7EF720, 4 bytes): what a
-// dialog run to its end (the loop at 0x6241F0, not converted: see below)
-// asks whether the dialog is done and what it answered. Its four slots
-// after the destructor hold the shared return-zero stub 0x4C9150 in its
-// vtable (pure in the executable): pure here. Wave 17a, shell pass.
-//
-// MERGE: the run loop 0x6241F0 hands the control to the dialog procedure
-// through UI::BeginDialog's DWORD parameter, an int here; a pointer does
-// not fit it on a 64-bit host, so the loop waits for that parameter to
-// become pointer-sized (docs/PLAN.md decision).
+// dialog run to its end (UI::RunDialog, 0x6241F0) asks whether the dialog
+// is done and what it answered. Its four slots after the destructor hold
+// the shared return-zero stub 0x4C9150 in its vtable (pure in the
+// executable): pure here. Wave 17a, shell pass. The run loop hands the
+// control to the dialog procedure through UI::BeginDialog's parameter
+// (a DWORD in the executable, pointer-sized here since wave 17b).
 namespace OwnerDraw {
 
 class DialogControl

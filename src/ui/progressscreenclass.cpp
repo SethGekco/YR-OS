@@ -139,7 +139,7 @@ ColorScheme * ProgressScreenClass::GetPlayerScheme(int player) const
 }
 
 // gamemd 0x642C20 ProgressScreenClass::LoadShape(char const *, char const *, int)
-void ProgressScreenClass::LoadShape(char const * shapeName, char const * backgroundName, int value)
+void ProgressScreenClass::LoadShape(char const * shapeName, char const * backgroundName, std::intptr_t value)
 {
 	if (shapeName == nullptr) {
 		return;

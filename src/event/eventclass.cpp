@@ -94,6 +94,14 @@ EventClass::EventClass(int houseIndex, EventType type, CellStruct const & cell)
 	}
 }
 
+// gamemd 0x4C6720 EventClass::EventClass(int, EventType, int)
+EventClass::EventClass(int houseIndex, EventType type, int value)
+{
+	if (Begin(*this, houseIndex, type)) {
+		Ally.HouseID = value; // +0x07
+	}
+}
+
 // gamemd 0x4C6780 EventClass::EventClass(int, EventType, TargetClass, TargetClass)
 EventClass::EventClass(int houseIndex, EventType type, TargetClass const & source, TargetClass const & destination)
 {

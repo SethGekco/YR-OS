@@ -10,6 +10,10 @@
 // wave 14a, dialog pass: the ones converted so far). Window handles are
 // void * (HWND); the Win32 calls go through the shims of platform/window.h
 // and platform/windowops.h.
+namespace OwnerDraw {
+class DialogControl;
+}
+
 class UI
 {
 public:
@@ -100,12 +104,29 @@ public:
 	// integer id: only its low word counts) of type 5 (RT_DIALOG), owned by
 	// the game window, its messages to `proc`; the dialog's lParam on
 	// WM_INITDIALOG points at the id (a word; the word after it is left as
-	// the stack had it in the original, 0 here) followed by `param`. The
+	// the stack had it in the original, 0 here) followed by `param` at +4
+	// (a DWORD in the executable, pointer-sized here: RunDialog hands a
+	// DialogControl * through it; the block is packed so it stays at +4). The
 	// dialog is pushed on the dialog stack with the id as its value, added
 	// to ModelessDialogs and becomes TopDialog. Null, the stack as it was,
 	// when the template is not found or the dialog is not made. A
 	// __fastcall (`name` in ECX, `proc` in EDX).
-	static void * BeginDialog(char const * name, Platform::DialogProc proc, int param);
+	static void * BeginDialog(char const * name, Platform::DialogProc proc, std::intptr_t param);
+
+	// (?) Runs a dialog to its end: BeginDialog with `control` as the
+	// parameter (none made: the control is ended with a null dialog and 0,
+	// and 0 answered); the dialog is shown (SW_SHOWNORMAL) and brought to
+	// the front, the input manager runs the message pump (the deliberate
+	// guard of FocusOnWindow); then until the control is done (asked first)
+	// or should stop: the message pump (Message_Pump), the game's callback
+	// in a campaign, a skirmish (GameMode 0 or 5), the lobby
+	// (SessionClass::InLobby) or a suspended session, else one round of the
+	// main loop when it is not running already (the run ends when
+	// Game::MainLoop answers true), and the dialog frame refreshed
+	// (Refresh_Dialog_Frame(false)). The dialog is ended (EndDialog) and the
+	// control's result answered. A __fastcall (`name` in ECX, `proc` in
+	// EDX). Named by behavior.
+	static int RunDialog(char const * name, Platform::DialogProc proc, OwnerDraw::DialogControl * control);
 
 	// Closes `window`: the input manager runs the message pump (the same
 	// deliberate guard as FocusOnWindow), the owner-draw code fades the

@@ -52,6 +52,10 @@ template<>
 bool VectorClass<ZoneConnectionClass>::SetCapacity(int capacity, ZoneConnectionClass * items);
 template<>
 bool DynamicVectorClass<ZoneConnectionClass>::SetCapacity(int capacity, ZoneConnectionClass * items);
+// And the (capacity, items) constructor builds every element with it, in
+// the caller's buffer as well (0x58ADB0; defined in map/mapzones.cpp).
+template<>
+VectorClass<ZoneConnectionClass>::VectorClass(int capacity, ZoneConnectionClass * items);
 
 // What stands in a cell's way (YRpp GeneralDefinitions.h, PassabilityType):
 // the value of CellLevelPassabilityStruct::CellPassability and the column of
@@ -103,6 +107,12 @@ bool VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::SetCapacity(int
 	HashObject<unsigned, SubzoneConnectionStruct> * items);
 template<>
 bool DynamicVectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::SetCapacity(int capacity,
+	HashObject<unsigned, SubzoneConnectionStruct> * items);
+// The (capacity, items) constructor builds the value of every entry as
+// {0, 0} and leaves the key as it is, in the caller's buffer as well
+// (0x58B070; defined in map/mapzones.cpp).
+template<>
+VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::VectorClass(int capacity,
 	HashObject<unsigned, SubzoneConnectionStruct> * items);
 
 // One subzone of a level of the path finder's hierarchy (YRpp MapClass.h),
@@ -1800,6 +1810,74 @@ public:
 	//   otherwise the cell compared becomes the other end and the cell
 	//   searched that end one step on in the direction.
 	bool IsLinkedBridgeDestroyed(CellStruct const & cell) const;
+
+	// Slot 27 of the map object's vtable (0x56BBE0; YRpp MapClass::
+	// UpdateCrates; a plain member here): in a multiplayer game
+	// (SessionClass::GameMode not 0) with the crates option
+	// (Unsorted::Crates), every crate of Crates that lies somewhere (not
+	// the zero cell, 0xABD480) and whose timer has run out (no time left;
+	// a stopped timer with TimeLeft 0 counts) is taken off the map
+	// (Crate::Take) and a crate is put at a random place (PlaceRandomCrate,
+	// its answer dropped).
+	void UpdateCrates();
+
+	// The MouseClass layer of the map object (map/mapmouse.cpp). Its fields
+	// are DisplayClass's (display/displayclass.h, the lower range's), so its
+	// functions are plain members here, reaching them through the map
+	// object (MERGE: MouseClass members once the map object is declared
+	// with its full type).
+	//
+	// MouseClass::Init_Clear (slot 7 of the map object's own vtable, 0x5BDF50):
+	// the sidebar's Init_Clear (0x6A5030, down through the layers below),
+	// then MouseCursorIsMini (+0x555C) and MouseCursorLastIndex (+0x5564)
+	// cleared.
+	void MouseInitClear();
+
+	// MouseClass::One_Time (slot 5, 0x5BDF30): the layers below first
+	// (through TabClass's jump 0x6D0260 to SidebarClass::One_Time 0x6A5000),
+	// then the mouse shape MOUSE.SHA loaded whole (FileSystem::
+	// LoadWholeFileEx) into DisplayClass::MouseShape, whether the block is
+	// its own into MouseShapeOwned. A shape there before is not freed.
+	void MouseOneTime();
+
+	// MouseClass::Update (slot 10, 0x5BDDC0; YRpp GScreenClass::Update):
+	// the cursor's animation step, then the scroll layer's Update (0x6922E0)
+	// with `key` and `mouse`. A cursor whose entry of DisplayClass::Cursors
+	// has an Interval steps once its timer (DisplayClass::CursorTimer) has
+	// no time left (a stopped timer with TimeLeft 0 counts): the frame
+	// (MouseCursorCurrentFrame) goes one on, modulo the entry's MiniCount
+	// while MouseCursorIsMini is set (whether or not the entry has a
+	// minimap form), its Count otherwise; the timer restarts on the system
+	// clock with the Interval, and the mouse (WWMouseClass slot 1) is
+	// given the frame's picture with the hot spot UpdateCursor works out.
+	void MouseUpdate(int const & key, Point2D const & mouse);
+
+	// MouseClass::UpdateCursorMinimapState (slot 21, 0x5BDAB0): when
+	// `miniMap` differs from MouseCursorIsMini it is stored (even for a
+	// cursor without a minimap form) and the mouse is given the current
+	// cursor's picture again: its frame (MouseCursorFirstFrame) plus
+	// MouseCursorCurrentFrame, with UpdateCursor's hot spot. The timer is
+	// left alone. Nothing when the state is the same.
+	void MouseUpdateCursorMinimapState(bool miniMap);
+
+	// (?) The first frame of cursor `cursor` in the mouse shape: its
+	// MiniFrame when `miniMap` and the entry has one (not -1), else its
+	// Frame. The index is not checked. A __stdcall without `this`
+	// (0x5BDB90; the owner-draw code at 0x731CD0 and 0x731CE0 calls it).
+	// Named by behavior.
+	static int MouseCursorFirstFrame(int cursor, bool miniMap);
+
+	// (?) The mouse shape given up (0x5BDF30's counterpart, 0x5BE940;
+	// WinMain and Game::FreeGameData call it): when there is one it is
+	// destroyed (SHPStruct::~SHPStruct) and freed and MouseShapeOwned
+	// cleared; DisplayClass::MouseShape is null afterwards. Named by
+	// behavior.
+	static void FreeMouseShape();
+
+	// (?) Whether DisplayClass::MouseShape is a block of its own (0xABF2DC;
+	// LoadWholeFileEx's answer) rather than a file inside a cached archive.
+	// Named by behavior.
+	static bool MouseShapeOwned;
 };
 
 // Size of the per-cell "surface" array the path finder keeps for the map

@@ -2,8 +2,9 @@
 // game's VQA movie (movie/vqaclass.h), wave 15b, middle range. The
 // library's open, close, play and seek are converted since wave 16b: the
 // seeks and the movie's open, pause and close run on real movies (built
-// by tests/w16m_vqafixture.h), the movie's clock and sound handler (the
-// lower range's 0x4116A0 and 0x411820) stand-ins. Expected values by hand
+// by tests/w16m_vqafixture.h), with the movie's real clock and sound
+// handler (the lower range's 0x4116A0 and 0x411820, converted by it in
+// wave 17b; the seams closed in the same wave). Expected values by hand
 // from the disassembly (the
 // sums are worked in the comments); the colour table entries by hand from
 // the shifts of 0x748220's jump table.
@@ -11,12 +12,11 @@
 #include "mix/mixfileclass.h"
 #include "movie/binkplayer.h"
 #include "movie/moviesubtitles.h"
+#include "audio/vqasound.h"
 #include "movie/vqaclass.h"
 #include "movie/vqalibrary.h"
 #include "runtime/crc.h"
-#include "pending/seams_middle.h"
 #include "platform/time.h"
-#include "runtime/pending.h"
 #include "runtime/tickclock.h"
 
 #include "w16m_vqafixture.h"
@@ -434,8 +434,8 @@ void TestConstructor()
 			&& config.EventHandler == &VQAClass::Event);
 		// Option 4 unset: the sound clock (0x4116A0); the sound handler
 		// 0x411820.
-		Check("make: the clock and sound", config.Timer == &Seam::Audio_Unknown4116A0
-			&& config.SoundHandler == &Seam::Audio_Unknown411820);
+		Check("make: the clock and sound", config.Timer == &VQASound::Clock
+			&& config.SoundHandler == &VQASound::Handler);
 		// The draw buffer null (the original's points into its stack frame).
 		Check("make: the numbers", config.UserData == &movie && config.Unknown1C == nullptr && config.Unknown20 == -1
 			&& config.Unknown24 == -1 && config.Unknown28 == 0 && config.Unknown2C == 0 && config.Unknown0C == 0
@@ -461,13 +461,13 @@ void TestConstructor()
 		Check("make: other option flags", movie.Config.OptionFlags == 0x12C);
 		Check("make: from an archive, option 3", movie.Config.StreamHandler == &VQAClass::MixStream
 			&& movie.Config.Unknown48 == 1 && movie.Config.SoundLatency == 0);
-		// Option 4: the system clock (0x412540, a jump to 0x4E24A0, real
-		// since wave 17a): 1,300 ms after its base, 78 ticks (a few more if
-		// the machine is slow).
+		// Option 4: the clock without sound (0x412540, a jump to 0x4E24A0,
+		// real since wave 17a): 1,300 ms after its base, 78 ticks (a few
+		// more if the machine is slow).
 		TickClock::Base = Platform_TimeGetTime() - 1300u;
 		unsigned const ticks = movie.Config.Timer != nullptr ? movie.Config.Timer(nullptr) : 0;
 		Check("make: option 4, the system clock", movie.Config.Timer != nullptr
-			&& movie.Config.Timer != &Seam::Audio_Unknown4116A0 && ticks >= 78 && ticks < 90);
+			&& movie.Config.Timer == &VQASound::NoSoundClock && ticks >= 78 && ticks < 90);
 		TickClock::Base = 0;
 	}
 	// The destructor frees the colour table.
@@ -590,11 +590,9 @@ void TestOpenAndPlay()
 {
 	OptionScope scope;
 	VQAClass::ClearOptions();
-	// The movie's clock (the sound clock 0x4116A0 without option 4) at 0
-	// and its sound handler (0x411820): stand-ins for the lower range's
-	// audio code.
-	Pending::Handler clock{0x4116A0, [](VQAHandle *) -> unsigned { return 0; }};
-	Pending::Handler sound{0x411820, [](VQAHandle *, int, void *, int) -> int { return 0; }};
+	// The movie's clock (the sound clock 0x4116A0 without option 4) and its
+	// sound handler (0x411820) are the real ones: a movie without sound is
+	// told so (command 1) and runs on the clock without sound (0x412540).
 	std::remove(PlayName);
 	{
 		// No file: the library refuses (-3), no handle.
@@ -606,6 +604,8 @@ void TestOpenAndPlay()
 	VQAClass movie(PlayName, 0, nullptr, nullptr, nullptr, -1, -1);
 	Check("open: accepted", movie.Open() && movie.IsOpen && movie.Handle != nullptr && movie.FileOpen);
 	VQAHandle * const opened = movie.Handle;
+	Check("open: no sound, the clock without sound", opened != nullptr && opened->Config.Timer == &VQASound::NoSoundClock
+		&& opened->Config.TimerRate == 60);
 	if (opened == nullptr) {
 		std::remove(PlayName);
 		return;

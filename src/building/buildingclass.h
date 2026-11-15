@@ -701,6 +701,21 @@ public:
 	// queues Guard and answers 1.
 	int Mission_Open() override;
 
+	// Slot 309 (+0x4D4), one of BuildingClass's own: (?) the cell where
+	// `techno` leaves the building, the first one that is legal and that
+	// `techno` would find free (its slot 107: facing none, level -1, no
+	// source; the `alt` flag as noted), from the building's cell (slot
+	// 110): a GDI barracks' (1, 2), a Nod barracks' (2, 2), a Yuri
+	// barracks' (2, 1) (each alt); for a naval weapons factory the cells
+	// (1, 1), (1, 0) and (0, 1) from the cell of its dock for `techno`
+	// (slot 42); `preferred` unless it is the zero cell; then, for a type
+	// with FoundationOutside that is no Hospital, those cells in order;
+	// for any other, the row below the foundation and the row above it
+	// (from one left to one right of it, alternating; alt) and then the
+	// column right of it and the column left of it (from one above to one
+	// below it, alternating; alt). None: the zero cell (0x89C818).
+	virtual CellStruct * FindExitCell(CellStruct * result, TechnoClass * techno, CellStruct preferred) const;
+
 	// Slot 310 (+0x4D8), YRpp's name: the distance in leptons from the
 	// object (slot 18) to the dock it would use here (slot 42), truncated.
 	virtual int DistanceToDockingCoord(ObjectClass * object) const;
@@ -1165,6 +1180,43 @@ public:
 	// PrimaryFacing.
 	void UpdateAnimations();
 
+	// (?) The light the building and its animations are drawn with,
+	// worked out again: the cell's Intensity_Normal (signed) through the
+	// flashing (slot 281), then the effect tint (GetEffectTintIntensity)
+	// while iron curtained (slot 88) or the target of its own airstrike
+	// (Airstrike's Target this building); that light is LightDrawn. Each
+	// animation of a type drawn with the cell's light (ShouldUseCellDrawer)
+	// takes the remap colour (slot 121) and the light; every animation
+	// takes Translucency as its TranslucencyLevel (15 becomes 16 while
+	// VisualCharacter answers 5). Quirk kept: the translucency pass runs
+	// over all 21 slots once for each animation present, and once more
+	// after. Named by behavior; TechnoClass::AI (0x6F9E50) calls it.
+	void UpdateAnimLighting();
+
+	// (?) A weapons factory clears its bib: the cell of FoundationOutside
+	// entry 10 from the building's cell (slot 110), one more to the west.
+	// With a techno there (CellClass::FindTechnoNearestTo the corner, this
+	// building excluded): Debug::Log names its type, the cell's content
+	// scatters (ScatterContent, forced, with mission and destination
+	// ignored) toward the CoordStruct at 0x89C848 (storage nothing writes:
+	// (0, 0, 0)); then each of the eight neighbours with a techno logs it
+	// and scatters toward the bib cell's centre; true. False for any other
+	// type or an empty bib cell. Named by behavior.
+	bool ClearFactoryBib();
+
+	// (?) The fires of a damaged building: the type's DamageFireOffset
+	// slots in order, until one whose offset is (0, 0) (the coordinates at
+	// 0x89C848) or whose DamageFireAnims entry burns already, which ends
+	// the walk. Each gets a [AudioVisual] DamageFireTypes animation (one
+	// loop, flags 0x600), taken in turn from a random first one (Scenario
+	// Random; none without types), at the offset through the tactical
+	// pixel matrix plus the render coordinates (slot 43); its ZAdjust is
+	// (offset Y less 15 per foundation cell of width and height) times
+	// 3/2 (rounded down) less 10, at most 0, and its frame a random one
+	// below the type's End when that is positive. A failed allocation
+	// leaves the slot empty and the turn where it was. Named by behavior.
+	void CreateDamageFireAnims();
+
 	// Switches the animations between the damaged and the undamaged set:
 	// when that changes IsDamaged, every slot that has an animation plays
 	// the other set's name (Damaged or Anim) when the type has one, the
@@ -1295,6 +1347,14 @@ public:
 	// this post to the owner's post in `direction`. Named by behavior;
 	// called by Unlimbo.
 	void BuildLaserFence(int direction);
+
+	// (?) Puts up the laser fences of every post (BuildingClass::Array):
+	// outside the scenario's set-up (ScenarioInit 0), a living post on the
+	// map builds its fences north, east, south and west (BuildLaserFence
+	// 0, 2, 4, 6) and frames them (CreateEndPost(true)). Null entries are
+	// passed over; the count is read again after each building. The
+	// scenario start (0x686B20) calls it. Named by behavior.
+	static void BuildAllLaserFences();
 
 	// The garrison dies (YRpp's name). With `killer` (an assaulting
 	// soldier's side) each occupant, last first, shows the AssaultAnim of

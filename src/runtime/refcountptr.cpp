@@ -35,3 +35,19 @@ void RefCountPtr::Assign(RefCounted * object)
 		Pointer = object;
 	}
 }
+
+// gamemd 0x65D660 RefCounted::~RefCounted() (?)
+RefCounted::~RefCounted()
+{
+	// Only the store of the vtable (0x7F0954), which the compiler makes.
+}
+
+// gamemd 0x65D670 RefCounted::Release() (?)
+void RefCounted::Release()
+{
+	RefCount -= 1; // +0x04
+	// The executable also tests `this` against null before the call.
+	if (RefCount == 0) {
+		delete this; // slot 0 with 1 (0x65D6A0 for the base: operator delete 0x7C8B3D)
+	}
+}

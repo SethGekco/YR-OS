@@ -62,6 +62,7 @@ public:
 };
 
 // gamemd 0x52AF50 List<INIClass::INIEntry>::List()
+// gamemd 0x49E8E0 List<INIClass::INISection>::List()
 // The GenericList constructor (0x52ACE0) inlined, then this class's vtable.
 template<class T>
 List<T>::List()

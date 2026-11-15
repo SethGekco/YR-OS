@@ -189,6 +189,10 @@ template int VectorClass<Kamikaze::KamikazeControl *>::FindItemIndex(Kamikaze::K
 template int VectorClass<Kamikaze::KamikazeControl *>::GetItemIndex(Kamikaze::KamikazeControl * const *) const;
 // gamemd 0x54E8E0 VectorClass<Kamikaze::KamikazeControl *>::GetItem(int) const
 template Kamikaze::KamikazeControl * VectorClass<Kamikaze::KamikazeControl *>::GetItem(int) const;
+// Wave 17b: the (capacity, items) constructor, the template's body again
+// (the Kamikaze constructor's vector).
+// gamemd 0x54EBF0 VectorClass<Kamikaze::KamikazeControl *>::VectorClass(int, Kamikaze::KamikazeControl * *)
+template VectorClass<Kamikaze::KamikazeControl *>::VectorClass(int, Kamikaze::KamikazeControl * *);
 
 #include "platform/com.h"
 #include "swizzle/swizzlemanagerclass.h"

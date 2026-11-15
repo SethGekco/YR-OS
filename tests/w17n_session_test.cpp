@@ -3,15 +3,18 @@
 // over the serial manager's connection, as a global message and as named
 // messages, with its waits; the settings written to an INI object
 // (SessionOptionsClass::Write, SessionClass::Write_Settings_To and
-// Write_Settings, which finds no RA2MD.INI object to write while
-// CCINIClass::INI_RA2MD is not declared); no computer players
+// Write_Settings, which writes the game's INI object, CCINIClass::
+// INI_RA2MD, to RA2MD.INI through CCINIClass::WriteCCFile, real since wave
+// 17b: the test runs it in a directory of its own, w17n_session.d, and
+// reads the file back); no computer players
 // (GameOptionsType::Clear_AI_Players); the colours taken and drawn and the
 // side drawn; a node's picked colour; a tournament game (WOL); a
 // multiplayer map's checks (MultiMission); the options read back
 // (SessionOptionsClass::Read, with the rules' defaults), the chat settings
 // written, the lobby's random sides and colours made (Process_Random_
-// Assignments, with and without a game mode). The loading screen's progress
-// seam (0x643C50), the callback (0x48D080) and Sleep are recorders.
+// Assignments, with and without a game mode). The callback (0x48D080) and
+// Sleep are recorders; the loading screen's progress (0x643C50, real since
+// wave 17b) is checked by its effect on ProgressScreenClass::Instance.
 // Expected values by hand from the pseudocode; the random draws replayed
 // from a captured Randomizer twin.
 // VERIFIES 0x69AE90 (SessionClass::SetProgress(int))
@@ -62,6 +65,9 @@
 #include <string>
 #include <vector>
 
+#include <sys/stat.h>
+#include <unistd.h>
+
 namespace {
 
 int failures = 0;
@@ -92,22 +98,40 @@ void Record_Sleep(unsigned milliseconds)
 	}
 }
 
-// Whether CCINIClass declares the game's RA2MD.INI object (a template, so
-// that the test compiles either way).
-template<class INI = CCINIClass>
-constexpr bool Has_RA2MD()
+// Runs `write` (Write_Settings or Write_Chat_Settings) in a directory of
+// its own and answers what it wrote to RA2MD.INI ("" for no file); the
+// game's INI object is emptied after.
+std::string Written_RA2MD(void (SessionClass::*write)())
 {
-	return requires { INI::INI_RA2MD; };
+	mkdir("w17n_session.d", 0755);
+	if (chdir("w17n_session.d") != 0) {
+		std::printf("FAIL cannot enter w17n_session.d\n");
+		++failures;
+		return "";
+	}
+	std::remove("RA2MD.INI");
+	(SessionClass::Instance.*write)();
+	std::string text;
+	if (std::FILE * const file = std::fopen("RA2MD.INI", "rb")) {
+		char buffer[4096];
+		std::size_t got;
+		while ((got = std::fread(buffer, 1, sizeof(buffer), file)) != 0) {
+			text.append(buffer, got);
+		}
+		std::fclose(file);
+	}
+	std::remove("RA2MD.INI");
+	if (chdir("..") == 0) {
+		rmdir("w17n_session.d");
+	}
+	CCINIClass::INI_RA2MD.Clear(nullptr, nullptr);
+	return text;
 }
 
-struct Progress
+bool Holds(std::string const & text, char const * part)
 {
-	int Calls = 0;
-	int Player = -1;
-	double Percent = 0.0;
-	int A = 0;
-	int B = 0;
-};
+	return text.find(part) != std::string::npos;
+}
 
 std::string Read(INIClass & ini, char const * section, char const * key)
 {
@@ -165,6 +189,9 @@ struct Lobby
 void Set_Share(double done, double whole)
 {
 	ProgressScreenClass & screen = ProgressScreenClass::Instance;
+	screen.field_60 = false; // not running: SetPlayerProgress draws nothing
+	screen.hWnd = nullptr;
+	screen.LoadManager = nullptr;
 	screen.TotalPlayers = 2;
 	screen.PlayerProgresses[0] = done;
 	screen.MainProgress = whole;
@@ -174,34 +201,29 @@ void TestProgress()
 {
 	static ScenarioClass scenario;
 	ScenarioClass::Instance = &scenario;
-	Progress progress;
-	Pending::Handler set{0x643C50, [&progress](ProgressScreenClass * self, int player, double percent, int a, int b) {
-		Check("progress: the loading screen", self == &ProgressScreenClass::Instance);
-		++progress.Calls;
-		progress.Player = player;
-		progress.Percent = percent;
-		progress.A = a;
-		progress.B = b;
-	}};
+	// The own progress is ProgressScreenClass::Instance.PlayerProgresses[0]
+	// (SetPlayerProgress, real since wave 17b).
+	double const & own = ProgressScreenClass::Instance.PlayerProgresses[0];
 	SessionClass & session = SessionClass::Instance;
 	Set_Share(50.0, 200.0); // a quarter: 25 per cent
 
 	// Armageddon: nothing at all.
 	Unsorted::ArmageddonMode = true;
 	session.SetProgress(90);
-	Check("SetProgress: Armageddon", progress.Calls == 0 && Callbacks == 0);
+	Check("SetProgress: Armageddon", own == 50.0 && Callbacks == 0);
 	Unsorted::ArmageddonMode = false;
 
-	// One node: the own progress raised to 30, nothing sent, no callback.
+	// One node: the own progress raised to 30 per cent (200 x 0.01 x 30 =
+	// 60, exact when chopped), nothing sent, no callback.
 	NodeNameType me{};
 	NodeNameType::Array.AddItem(&me);
 	session.GameMode = 3;
 	session.SetProgress(30);
-	Check("SetProgress: the own progress raised", progress.Calls == 1 && progress.Player == 0
-		&& progress.Percent == 30.0 && progress.A == -1 && progress.B == -1 && Callbacks == 0);
+	Check("SetProgress: the own progress raised", own == 60.0 && Callbacks == 0);
 	session.SetProgress(20);
-	Check("SetProgress: not lowered", progress.Calls == 1);
+	Check("SetProgress: not lowered", own == 60.0);
 	NodeNameType::Array.Clear();
+	Set_Share(50.0, 200.0); // a quarter again
 
 	{
 		// A LAN game: a global message of 0x33 bytes (kind 15, the first
@@ -214,7 +236,7 @@ void TestProgress()
 		char const * data = sent->Buffer + 0x10;
 		Check("SetProgress: kind, name, percent", Read_Int(data) == 0x0F && std::strcmp(data + 4, "Me") == 0
 			&& Read_Int(data + 0x2F) == 25);
-		Check("SetProgress: called back twice", Callbacks == 2 && Sleeps.empty() && progress.Calls == 1);
+		Check("SetProgress: called back twice, not raised", Callbacks == 2 && Sleeps.empty() && own == 50.0);
 
 		// All done (100 per cent): to each other node by name, an
 		// acknowledgement asked, to its port.
@@ -227,7 +249,7 @@ void TestProgress()
 		Check("SetProgress: named", lobby.Global.Queue->SendQueued == 1
 			&& sent->Buffer[2] == CommHeaderType::PACKET_DATA_ACK && sent->Port == 0x1F91
 			&& Read_Int(sent->Buffer + 0x10 + 0x2F) == 100);
-		Check("SetProgress: named, called back twice", Callbacks == 2 && progress.Calls == 1);
+		Check("SetProgress: named, called back twice, not raised", Callbacks == 2 && own == 200.0);
 
 		// More than 5 packets waiting: the game waits (Sleep 20, the
 		// messages, the callback) until they are sent.
@@ -407,19 +429,12 @@ void TestSettings()
 		&& Read(ini, "PhoneBook", "001") == "Work|9|0|0|0|0|0||0|0|");
 	Check("Write_Settings: PhoneBook from the last", std::strcmp(ini.GetKeyName("PhoneBook", 0), "001") == 0);
 
-	// The game's own INI object is not declared yet: Write_Settings has
-	// nothing to write (MERGE: once it is, the seam writes RA2MD.INI).
-	int writes = 0;
-	Pending::Handler write{0x474430, [&writes](CCINIClass *, FileClass *, bool digest) {
-		Check("WriteCCFile: no digest", !digest);
-		++writes;
-	}};
-	session.Write_Settings();
-	if (Has_RA2MD()) {
-		Check("Write_Settings: written", writes == 1);
-	} else {
-		Check("Write_Settings: no INI object", writes == 0);
-	}
+	// The game's own INI object gets the same and is written to RA2MD.INI
+	// (no digest: no [Digest] section).
+	std::string const written = Written_RA2MD(&SessionClass::Write_Settings);
+	Check("Write_Settings: written", Holds(written, "[MultiPlayer]") && Holds(written, "PhoneIndex=2")
+		&& Holds(written, "[SerialDefaults]") && Holds(written, "Baud=57600") && Holds(written, "[PhoneBook]")
+		&& !Holds(written, "[Digest]"));
 
 	session.InitStrings.Clear();
 	session.PhoneBook.Clear();
@@ -701,13 +716,9 @@ void TestChat()
 		&& std::strcmp(ini.GetKeyName("MultiPlayer", 1), "LANTaunts") == 0
 		&& std::strcmp(ini.GetKeyName("MultiPlayer", 2), "WOLScrollText") == 0
 		&& std::strcmp(ini.GetKeyName("MultiPlayer", 3), "LANScrollText") == 0);
-	int writes = 0;
-	Pending::Handler write{0x474430, [&writes](CCINIClass *, FileClass *, bool digest) {
-		Check("Write_Chat_Settings: no digest", !digest);
-		++writes;
-	}};
-	session.Write_Chat_Settings();
-	Check("Write_Chat_Settings: written only with the INI object", writes == (Has_RA2MD() ? 1 : 0));
+	std::string const written = Written_RA2MD(&SessionClass::Write_Chat_Settings);
+	Check("Write_Chat_Settings: written", Holds(written, "[MultiPlayer]") && Holds(written, "WOLTaunts=yes")
+		&& Holds(written, "LANScrollText=yes") && !Holds(written, "[Digest]"));
 	session.WOLTaunts = false;
 	session.AnimateLanMessages = false;
 }

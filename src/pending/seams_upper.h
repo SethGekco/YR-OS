@@ -34,13 +34,8 @@ namespace Seam {
 // The saved game's reader (wave 16b), Game::Load_All (0x67E730) and the
 // globals reader (0x67F9C0):
 //
-// 0x534FA0 (?), a __fastcall free function (`side` in ECX), named after its
-// log line "Preparing Mixfiles for Side %02d": the side's sidebar and
-// speech mixfiles (SIDEC%02dMD.MIX, SIDEC%02d.MIX ...) released and loaded
-// again for `side` (2 counts as 1); false when it fails. Game::Load_All
-// calls it with the loaded scenario's PlayerSideIndex and fails the load
-// on false.
-bool Game_Prepare_Side_Mixfiles(int side);
+// (0x534FA0 Game::Prepare_Side_Mixfiles was a seam here; converted in wave
+// 17b by the middle range, game/sidemixfiles.h; Game::Load_All calls it.)
 
 // 0x5BDF70 MouseClass::Load(IStream *) (the map object's layers, thiscall
 // on 0x87F7E8; MouseClass::Save 0x5BE6D0 is its partner): the map read
@@ -51,32 +46,16 @@ long MouseClass_Load(DisplayClass * self, IStream * stream);
 // The scenario's clear (wave 17a), ScenarioClass::Clear_Scenario
 // (0x6851F0):
 //
-// 0x534450 (?), a __fastcall free function without arguments: every game
-// object and every type deleted, list by list (each list's front entry
-// deleted until the list is empty, 0x725C70 between lists), the tactical
-// view deleted and the map's cells destructed, with the counter at
-// 0xA8E7AC raised meanwhile. Clear_Scenario calls it after taking the
-// isometric tile types out of AbstractTypeClass::Array (they survive it)
-// and puts them back after.
-void Game_Clear_All_Objects();
+// (0x534450 Game::Clear_All_Objects was a seam here; converted in wave
+// 17b by the middle range, game/gameclear.h; Clear_Scenario calls it.)
 
-// 0x52CB90 (?), a __fastcall free function without arguments, named after
-// Clear_Scenario's log line "Init_Campaigns()": the campaign list read
-// again (BATTLEMD.INI through CCINIClass::ReadCCFile, 0x4741F0, then
-// CampaignClass::CreateFromINIList).
-void Game_Init_Campaigns();
+// (0x52CB90 Game::Init_Campaigns and 0x5BDF50 MouseClass::Init_Clear
+// were seams here; converted in wave 17b by the middle range,
+// game/gameclear.h and MapClass::MouseInitClear; Clear_Scenario calls
+// them.)
 
-// 0x6370B0 (?), the planning mode's state cleared (every planning token
-// deleted, the per-house counts and the token lists emptied); a
-// __thiscall whose `this` is not used (Clear_Scenario leaves ECX as the
-// previous call left it). Named by behavior.
-void PlanningTokenClass_Clear_All();
-
-// 0x5BDF50 MouseClass::Init_Clear() (?), on the map object (0x87F7E8),
-// named after Clear_Scenario's log line "Map.Init_Clear()": the sidebar's
-// Init_Clear (0x6A5030, down through the radar's and the map's) and then
-// the mouse's +0x555C (byte) and +0x5564 cleared.
-void MouseClass_Init_Clear(DisplayClass * self);
+// (0x6370B0 PlanningTokenClass::Clear_All was a seam here; converted in
+// wave 17b, planning/planningupdate.cpp; Clear_Scenario calls it.)
 
 // (0x4C6320 EvadeClass::Load, 0x751710 VocClass::LoadTracked and
 // 0x4A8930 DisplayClass::Init_IO were seams here; converted in wave 17a:

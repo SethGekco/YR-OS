@@ -257,6 +257,52 @@ void DisplayClass::SetPlaceBeaconMode(int mode)
 	RestoreCursor(); // slot 20
 }
 
+// gamemd 0x4AC700 DisplayClass::SetWaypointMode(int, bool)
+void DisplayClass::SetWaypointMode(int mode, bool keepPath)
+{
+	bool const now = PlanningMode; // +0x11B3
+	bool want = now;
+	if (mode == -1) {
+		want = !now;
+	} else if (mode == 0) {
+		want = false;
+	} else if (mode == 1) {
+		want = true;
+	}
+	if (want == now || CurrentBuildingType != nullptr) { // +0x11A8
+		return;
+	}
+	RepairMode = false;      // +0x11B0
+	SellMode = false;        // +0x11B1
+	PowerToggleMode = false; // +0x11B2
+	PlaceBeaconMode = false; // +0x11B4
+	// The player (0xA83D4C) is used unchecked; without one there is no
+	// path here.
+	HouseClass * const player = HouseClass::CurrentPlayer;
+	int const path = player != nullptr ? player->FindFreePlanningPath() : -1; // 0x5090A0
+	if (want) {
+		if (path == -1 && (!keepPath || player == nullptr || player->SelectedPathIndex == -1)) { // +0x20C
+			PlanningMode = false;
+			RestoreCursor(); // slot 20
+			unknown_11BC = nullptr;
+			return;
+		}
+		PlanningMode = true;
+		if (!keepPath) {
+			player->SelectedPathIndex = path;
+		}
+		MapClass::UnselectAll(); // 0x48DC90
+		return;
+	}
+	PlanningMode = false;
+	RestoreCursor(); // slot 20
+	if (unknown_11BC != nullptr) {
+		*unknown_11BC = MovedWaypointStart; // +0x11C0, three words
+		unknown_11BC = nullptr;
+		WWMouseClass::Instance->ShowCursor(); // 0x887640, slot 4
+	}
+}
+
 // gamemd 0x4AC8C0 DisplayClass::SetRepairMode(int)
 void DisplayClass::SetRepairMode(int mode)
 {

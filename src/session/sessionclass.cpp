@@ -394,20 +394,6 @@ void GameOptionsType::Unpack_Image(unsigned char const * image)
 
 namespace {
 
-// ScenarioClass::IsRandom (+0x34BD, YRpp's name): not declared by
-// scenario/scenarioclass.h yet (MERGE: the read becomes direct once it
-// is); false meanwhile.
-template<class Scenario>
-bool Is_Random_Of(Scenario const * scenario)
-{
-	if constexpr (requires { scenario->IsRandom; }) {
-		return scenario->IsRandom;
-	} else {
-		(void)scenario;
-		return false;
-	}
-}
-
 // The loading screen's own share in percent, truncated (fmul 100.0,
 // _ftol 0x7C5F00).
 int Own_Percent()
@@ -439,12 +425,12 @@ void SessionClass::SetProgress(int percent)
 		return;
 	}
 	int value = percent;
-	if (Is_Random_Of(ScenarioClass::Instance)) { // 0xA8B230; +0x34BD
+	if (ScenarioClass::Instance->IsRandom) { // 0xA8B230; +0x34BD
 		value /= 2;
 	}
 	double const share = FPU::Chop_Multiply(ProgressScreenClass::Instance.GetPlayerShare(0), 100.0); // 0x643E90; 0x7E2AC0
 	if (share < static_cast<double>(value)) {
-		Seam::ProgressScreenClass_SetPlayerProgress(&ProgressScreenClass::Instance, 0, static_cast<double>(value), -1, -1); // 0x643C50
+		ProgressScreenClass::Instance.SetPlayerProgress(0, static_cast<double>(value), -1, -1); // 0x643C50
 	}
 	if (NodeNameType::Array.Count == 1) { // +0x284C: 0xA8DA84
 		return;
@@ -581,19 +567,6 @@ void SessionOptionsClass::Read(INIClass * ini, char const * section, int slotDef
 
 namespace {
 
-// CCINIClass::INI_RA2MD (0x8870C0, YRpp's name): not declared by
-// ini/cciniclass.h yet (MERGE: the object becomes direct once it is); none
-// meanwhile.
-template<class INI = CCINIClass>
-INI * RA2MD_INI()
-{
-	if constexpr (requires { INI::INI_RA2MD; }) {
-		return &INI::INI_RA2MD;
-	} else {
-		return nullptr;
-	}
-}
-
 // The dial methods' letters (the pointers at 0x83ECFC). Deliberate: any
 // other index writes "" (the executable reads on into the next table).
 char const * Dial_Method_Name(int method)
@@ -608,10 +581,7 @@ char const * Dial_Method_Name(int method)
 void SessionClass::Write_Settings()
 {
 	RawFileClass file("RA2MD.INI"); // 0x65CA80; 0x826444
-	CCINIClass * const ini = RA2MD_INI();
-	if (ini == nullptr) {
-		return;
-	}
+	CCINIClass * const ini = &CCINIClass::INI_RA2MD; // 0x8870C0
 	Write_Settings_To(*ini);
 	Seam::CCINIClass_WriteCCFile(ini, &file, false); // 0x474430
 	// The file's destructor 0x65CA00.
@@ -621,10 +591,7 @@ void SessionClass::Write_Settings()
 void SessionClass::Write_Chat_Settings()
 {
 	RawFileClass file("RA2MD.INI"); // 0x65CA80; 0x826444
-	CCINIClass * const ini = RA2MD_INI();
-	if (ini == nullptr) {
-		return;
-	}
+	CCINIClass * const ini = &CCINIClass::INI_RA2MD; // 0x8870C0
 	Write_Chat_Settings_To(*ini);
 	Seam::CCINIClass_WriteCCFile(ini, &file, false); // 0x474430
 	// The file's destructor 0x65CA00.

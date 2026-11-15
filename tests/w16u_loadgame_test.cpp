@@ -34,6 +34,7 @@
 // whose handlers read what the writers' seams wrote; the surfaces, the
 // window and the sidebar's layout go through tests/w15a_videostage.h.
 #include "abstract/abstractclass.h"
+#include "abstracttype/abstracttypeclass.h"
 #include "aircraft/aircrafttrackerclass.h"
 #include "audio/volumestruct.h"
 #include "audio/vocclass.h"
@@ -53,6 +54,7 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "object/objectclass.h"
+#include "planning/planningtokenclass.h"
 #include "platform/com.h"
 #include "platform/storage.h"
 #include "radar/radareventclass.h"
@@ -85,6 +87,7 @@
 #include "w15a_cellmap.h"
 #include "w15a_videostage.h"
 #include "w15u_memstorage.h"
+#include "w17u_closedseams.h"
 
 #include <cstdio>
 #include <cstring>
@@ -768,12 +771,12 @@ long OpenStorage(WideChar const * name, unsigned long mode, Platform::Storage **
 struct Seen
 {
 	int Clears = 0;
-	int Side = -1;
+	int InitAtClear = -1; // Unsorted::ScenarioInit at the object clear
 	int Theater = -1;
 	bool Map = false;
 	bool ClearedBeforeScenario = false;
 	bool MapCleared = false;
-	int Campaigns = 0;
+	bool CursorReset = false; // the map's Init_Clear (0x5BDF50) seen by the map's load after it
 };
 Seen seen;
 int VocWritten = 0;
@@ -796,31 +799,33 @@ void InstallSeams(W15aVideo::Stage & stage)
 		unsigned char bytes[4] = {};
 		long const result = stream->Read(bytes, 4, nullptr);
 		seen.Map = self == &DisplayClass::Instance && std::memcmp(bytes, "MAP!", 4) == 0;
+		seen.CursorReset = !self->MouseCursorIsMini && self->MouseCursorLastIndex == 0;
 		return result;
 	});
-	// Clear_Scenario (0x6851F0) is real since wave 17a; its seams: the
-	// deletion of every object (counted as the clear), the planning
-	// tokens, the map's Init_Clear and the campaigns.
-	stage.On(0x534450, [] {
+	// Clear_Scenario (0x6851F0) is real since wave 17a. The deletion of
+	// every object (0x534450), the planning tokens' clear (0x6370B0), the
+	// map's Init_Clear (0x5BDF50, seen through the sidebar's Init_Clear it
+	// calls first, 0x6A5030, and the cursor it resets), the campaigns
+	// (0x52CB90, seen through their search, W17uClosed::CampaignSearch) and
+	// the side's mixfiles (0x534FA0, seen through the side the owner-draw
+	// colour is set for, W17uClosed::SideFiles) are real since wave 17b.
+	// The deletion is counted as the clear at its first pending callee,
+	// the SHP references' clear (0x69E210), before it deletes anything.
+	stage.On(0x69E210, [] {
 		++seen.Clears;
+		seen.InitAtClear = Unsorted::ScenarioInit;
 		seen.ClearedBeforeScenario = ScenarioClass::Instance->PlayerSideIndex == 0;
 		// The player's house as its own load would announce it.
 		Announce(Player);
 	});
-	stage.On(0x6370B0, [] {});
-	stage.On(0x5BDF50, [](DisplayClass * self) { seen.MapCleared = self == &DisplayClass::Instance; });
-	stage.On(0x52CB90, [] { ++seen.Campaigns; });
-	stage.On(0x534FA0, [](int side) {
-		seen.Side = side;
-		return true;
-	});
+	stage.On(0x6A5030, [](MapClass * self) { seen.MapCleared = self == &MapClass::Instance; });
 	// Theater::Init (0x5349C0) is real since wave 17a: it sets the
 	// scenario's theater and reports 8 % (SessionClass::SetProgress, which
-	// may reach the progress screen's seam and ends with Game::CallBack,
-	// the only callback of the load: it records the theater asked). The
-	// tests mark the theater as loaded already (Theater::LastTheater), so
-	// no archive or palette is loaded here.
-	stage.On(0x643C50, [](ProgressScreenClass *, int, double, int, int) {});
+	// raises the progress screen's own progress when below, real since
+	// wave 17b, and ends with Game::CallBack, the only callback of the
+	// load: it records the theater asked). The tests mark the theater as
+	// loaded already (Theater::LastTheater), so no archive or palette is
+	// loaded here.
 	stage.On(0x48D080, [] { seen.Theater = ScenarioClass::Instance->Theater; });
 }
 
@@ -864,6 +869,8 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	ZoneTables zones;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
+	W17uClosed::SideFiles sides("w16u_loadgame.d");
+	W17uClosed::CampaignSearch campaigns;
 	GameOptionsClass::Instance.ScreenWidth = 800; // the window's size: no mode change
 	GameOptionsClass::Instance.ScreenHeight = 600;
 	AudioLevelsTag levels{};
@@ -921,20 +928,41 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	RadarEventClass::LastEventIndex = 3;
 	TechnoClass::TeamSelectNumber = 5;
 	seen = Seen{};
+	W17uClosed::CampaignSearches() = 0;
+	W17uClosed::ColorSide() = -1;
+	DisplayClass::Instance.MouseCursorIsMini = true; // the map's Init_Clear resets the cursor
+	DisplayClass::Instance.MouseCursorLastIndex = 7;
 	OpenModes.clear();
 
 	Theater::LastTheater = 3; // loaded already: Theater::Init loads nothing
+	PlanningNodeClass::PlanningModeActive = true; // the planning mode's clear (0x6370B0) ends it
+	Planning::PendingRefusal = 2;
+	ProgressScreenClass::Instance.PlayerProgresses[0] = 0.0;
+	W17uClosed::DoomedType::Deaths() = 0;
+	new W17uClosed::DoomedType; // after the save: the clear's to delete
+	int const initBefore = Unsorted::ScenarioInit;
 	bool const loaded = dialog.LoadMission("SAVE0101.SAV");
 	Check("load mission: true", loaded);
 	Check("load mission: the file opened twice by its wide name, 0x12 then 0x20", OpenName == u"SAVE0101.SAV"
 		&& OpenModes == std::vector<unsigned long>{0x12, 0x20});
 	Check("load mission: the scenario cleared first", seen.Clears == 1 && seen.ClearedBeforeScenario
-		&& seen.MapCleared && seen.Campaigns == 1);
+		&& seen.MapCleared && seen.CursorReset && W17uClosed::CampaignSearches() == 1);
+	Check("load mission: the object clear (0x534450) deleted the types, the setup counter raised meanwhile",
+		W17uClosed::DoomedType::Deaths() == 1 && seen.InitAtClear == initBefore + 1
+		&& Unsorted::ScenarioInit == initBefore);
+	Check("load mission: the planning mode cleared (0x6370B0, real since wave 17b)",
+		!PlanningNodeClass::PlanningModeActive && Planning::PendingRefusal == -1);
 	Check("load mission: the scenario back", scenario.PlayerSideIndex == 1 && scenario.Theater == 3
 		&& scenario.UserInputLocked && scenario.Waypoints[9].X == 40 && scenario.Waypoints[9].Y == 41);
 	Check("load mission: the input lock copied", Unsorted::UserInputLocked);
-	Check("load mission: the side's mixfiles and the theater for the loaded scenario", seen.Side == 1
+	Check("load mission: the side's mixfiles and the theater for the loaded scenario", W17uClosed::ColorSide() == 1
+		&& MixFileClass::SideC != nullptr && std::strcmp(MixFileClass::SideC->FileName, "SIDEC02.MIX") == 0
 		&& seen.Theater == 3);
+	// The progress screen started for no players: its share is then the
+	// whole (100), so the theater's 8 % raises nothing (0x643C50 not reached).
+	Check("load mission: the progress screen's share whole, nothing raised",
+		ProgressScreenClass::Instance.TotalPlayers == 0 && ProgressScreenClass::Instance.MainProgress == 100.0
+		&& ProgressScreenClass::Instance.PlayerProgresses[0] == 0.0);
 	Check("load mission: the carry-over read back (0x4C6320, real since wave 17a)",
 		EvadeClass::Instance.CarryOverMoney == 4321 && EvadeClass::Instance.CarryOverStage == 2);
 	Check("load mission: the map read by its seam", seen.Map);
@@ -1019,6 +1047,8 @@ void TestObjectReaderFailing()
 	SessionClass::PausedLevels = &levels;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
+	W17uClosed::SideFiles sides("w16u_loadgame.d");
+	W17uClosed::CampaignSearch campaigns;
 	new TacticalClass;
 	Tape empty;
 	empty.ReadsAllowed = 0;
@@ -1026,15 +1056,18 @@ void TestObjectReaderFailing()
 	Check("object reader: nothing to read, false", !Game::Load_All(&empty));
 	// The clear's defaults (Set_Defaults: side 0, theater -1) stay, the
 	// scenario's read failing over them.
-	Check("object reader: the mixfiles and the theater asked first", seen.Clears == 1 && seen.Side == 0
-		&& seen.Theater == -1);
+	Check("object reader: the mixfiles and the theater asked first", seen.Clears == 1
+		&& W17uClosed::ColorSide() == 0 && seen.Theater == -1);
 	Check("object reader: a tactical view (the clear's new one)", TacticalClass::Instance != nullptr);
-	// The side's mixfiles failing: false before anything else.
-	stage.On(0x534FA0, [](int) { return false; });
+	// The side's mixfiles failing (no SIDEC01.MIX for side 0): false
+	// before anything else.
+	W17uClosed::RemoveFile("SIDEC01.MIX");
+	W17uClosed::ColorSide() = -1;
 	seen = Seen{};
 	int const allocations = stage.Allocations;
 	Check("object reader: the side's mixfiles failing, false", !Game::Load_All(&empty));
-	Check("object reader: no surfaces then", stage.Allocations == allocations && seen.Theater == -1);
+	Check("object reader: no surfaces then", stage.Allocations == allocations && seen.Theater == -1
+		&& W17uClosed::ColorSide() == -1 && MixFileClass::SideC == nullptr);
 	SwizzleManagerClass::Instance.Reset();
 	delete TacticalClass::Instance;
 	TacticalClass::Instance = nullptr;
@@ -1071,10 +1104,16 @@ int main()
 
 	HouseTypeClass * const country = new HouseTypeClass("Russians");
 	country->UIName = u"Russia";
-	// Not among the saved objects: the reader would need its class.
+	// Not among the saved objects: the reader would need its class. Nor
+	// among the types the scenario's object clear deletes (0x534450, real
+	// since wave 17b): the player, not read back, keeps its type.
 	int const countryIndex = HouseTypeClass::Array.FindItemIndex(country);
 	if (countryIndex != -1) {
 		HouseTypeClass::Array.RemoveItem(countryIndex);
+	}
+	int const countryType = AbstractTypeClass::Array.FindItemIndex(country);
+	if (countryType != -1) {
+		AbstractTypeClass::Array.RemoveItem(countryType);
 	}
 	player.Type = country;
 	static unsigned char veinMap[16];

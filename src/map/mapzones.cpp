@@ -470,6 +470,64 @@ template VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::~VectorClas
 // (The array-deleting destructors of the two bucket vectors, 0x58A630 and
 // 0x58A840, are HashTable's `delete[] Buckets`: not claimed here.)
 
+// Wave 17b: the constructors of these vectors.
+//
+// The zone connections' vector builds every element with
+// ZoneConnectionClass's constructor (both cells 0,0, the flag clear, -1 at
+// +0x0C), the caller's buffer as well; a new block is counted as owned even
+// when the allocator returned null. The executable's (0x565090, 0x565190)
+// make one on the stack.
+// gamemd 0x58ADB0 VectorClass<ZoneConnectionClass>::VectorClass(int, ZoneConnectionClass *)
+template<>
+VectorClass<ZoneConnectionClass>::VectorClass(int capacity, ZoneConnectionClass * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity != 0) {
+		Items = Vector_NewBuiltBlock(capacity, items);
+		IsAllocated = (items == nullptr);
+	}
+}
+
+// The subzone buckets' vector: the value of every entry {0, 0} (the
+// neighbour's number and the flag), the key left as it is; the caller's
+// buffer as well. MapClass::One_Time builds the buckets with it.
+// gamemd 0x58B070 VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::VectorClass(int, HashObject<unsigned int, SubzoneConnectionStruct> *)
+template<>
+VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::VectorClass(int capacity,
+	HashObject<unsigned, SubzoneConnectionStruct> * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity != 0) {
+		HashObject<unsigned, SubzoneConnectionStruct> * block = items;
+		if (block == nullptr) {
+			block = static_cast<HashObject<unsigned, SubzoneConnectionStruct> *>(::operator new(
+				static_cast<std::size_t>(capacity) * sizeof(HashObject<unsigned, SubzoneConnectionStruct>), std::nothrow));
+		}
+		if (block != nullptr) {
+			for (int i = 0; i < capacity; ++i) {
+				new (&block[i].Value) SubzoneConnectionStruct{}; // +0x04 dword, +0x08 byte
+			}
+		}
+		Items = block;
+		IsAllocated = (items == nullptr);
+	}
+}
+
+// The zone table's buckets (two plain dwords): the template's bodies. The
+// VectorClass one is MapClass::One_Time's; the DynamicVectorClass one
+// (VectorClass's, then no items counted and a growth of 10) is
+// MouseClass::Load's (0x5BDF70).
+// gamemd 0x58AFF0 VectorClass<HashObject<unsigned int, unsigned int>>::VectorClass(int, HashObject<unsigned int, unsigned int> *)
+template VectorClass<HashObject<unsigned, unsigned>>::VectorClass(int, HashObject<unsigned, unsigned> *);
+// gamemd 0x5BEA30 DynamicVectorClass<HashObject<unsigned int, unsigned int>>::DynamicVectorClass(int, HashObject<unsigned int, unsigned int> *)
+template DynamicVectorClass<HashObject<unsigned, unsigned>>::DynamicVectorClass(int, HashObject<unsigned, unsigned> *);
+
 // ---------------------------------------------------------------------------
 // The vectors of PassabilityType (the executable's list of each zone's
 // kind; Update_Pathfinding_1 keeps it in a DynamicVectorClass<int>, the

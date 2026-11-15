@@ -118,6 +118,12 @@ public:
 	// null without a picture. Named by behavior.
 	ObjectTypeClass * GetFirstPictureType() const;
 
+	// (?) Every cell under a fogged object gets CellFlag::Fogged: for a
+	// building with a foundation (GetFoundationData) each cell of it from
+	// the object's cell (slot 24), for anything else the cell of Location.
+	// The main loop runs it before drawing the map. Named by behavior.
+	static void MarkFoggedCells();
+
 	// (?) The key an object of `kind` at `cell` has in `Index`:
 	// 0x7FFFFFFF - 37962 * x - 37814 * y - kind, in wrapping arithmetic.
 	// Inlined wherever the executable needs it; named by behavior.

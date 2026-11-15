@@ -15,6 +15,7 @@
 #include "display/displayclass.h"
 #include "drawing/drawing.h"
 #include "empulse/empulseclass.h"
+#include "game/gameclear.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -26,7 +27,7 @@
 #include "object/objectclass.h"
 #include "object/pointerexpirednotification.h"
 #include "particle/particlesystemclass.h"
-#include "pending/seams_upper.h"
+#include "planning/planningtokenclass.h"
 #include "platform/com.h"
 #include "platform/ime.h"
 #include "platform/storage.h"
@@ -34,7 +35,6 @@
 #include "radar/radarclass.h"
 #include "radar/radareventclass.h"
 #include "runtime/gamenew.h"
-#include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "saveload/cstreamclass.h"
 #include "saveload/gamesave.h"
@@ -651,7 +651,7 @@ void ScenarioClass::Clear_Scenario()
 			types.RemoveItem(i);
 		}
 	}
-	Seam::Game_Clear_All_Objects(); // 0x534450
+	Game::Clear_All_Objects(); // 0x534450
 	for (int i = 0; i < IsometricTileTypeClass::Array.Count; ++i) { // 0xA8ED38
 		types.AddItem(IsometricTileTypeClass::Array.Items[i]);     // 0xA8ED2C
 	}
@@ -740,17 +740,17 @@ void ScenarioClass::Clear_Scenario()
 	BombListClass::Instance.Clear();       // 0x439110 on 0x87F5D8
 	Kamikaze::Instance.Clear();            // 0x54E6F0 on 0xABC5F8
 	AircraftTrackerClass::Instance.Clear(); // 0x413800 on 0x887888
-	Seam::PlanningTokenClass_Clear_All();  // 0x6370B0
+	PlanningTokenClass::Clear_All();       // 0x6370B0
 	MapClass::Instance.MapRect = RectangleStruct{0, 0, 0, 0}; // 0x87F8D4 .. 0x87F8E0
 
-	Seam::MouseClass_Init_Clear(&DisplayClass::Instance); // 0x5BDF50 on 0x87F7E8
+	DisplayClass::Instance.MouseInitClear(); // 0x5BDF50 on 0x87F7E8
 	LogicClass::Instance.Clear();      // 0x87F778, slot 3
 	ObjectClass::CurrentObjects.Clear(); // 0xA8ECB8; DynamicVectorClass::Clear in line
 	scenario = Instance;
 	for (int i = 0; i < WaypointCount; ++i) { // +0x632, 702 words
 		scenario->Waypoints[i] = UndefinedWaypointCell; // 0xB05458
 	}
-	Seam::Game_Init_Campaigns(); // 0x52CB90
+	Game::Init_Campaigns(); // 0x52CB90
 
 	// The scenario's particle system: its particles told they are gone,
 	// then the system deleted (when it is still there) and forgotten.

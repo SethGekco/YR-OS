@@ -110,4 +110,19 @@ extern SyncLogFrame SyncLog[256]; // 0xAC6660
 // the buffer keeps what it held.
 void LogFrameCRC(int slot);
 
+// YRpp Game::ComputeFrameCRC (a __fastcall without arguments): the frame's
+// sync check value into EventClass::CurrentFrameCRC, from 0, each step the
+// value rotated left by one bit and a term added (wrapping): per infantry
+// its place (X / 10 plus Y / 10 times 0x10000, toward zero) plus its body's
+// facing in 256 steps (((Raw >> 7) + 1) >> 1, a byte); per vehicle the
+// place plus the body's and the turret's facings; per building the place
+// plus the body's facing (no aircraft); per house its MapIsClear byte; per
+// object of the five display layers and then of the logic list the place
+// plus its kind (WhatAmI), animations whose Fetch_ID is -2 skipped; then a
+// draw of the scenario's randomizer. The lists' counts are read anew each
+// round. Last LogFrameCRC for the frame's slot, CurrentFrame % 256 (C's
+// remainder: a negative frame, which the game never has, would give a
+// negative slot).
+void ComputeFrameCRC();
+
 } // namespace Game

@@ -78,6 +78,19 @@ void TechnoClass::VoiceAttack(AbstractClass * target)
 	}
 }
 
+// gamemd 0x6FFE00 TechnoClass::ClickedEvent(EventType)
+bool TechnoClass::ClickedEvent(EventType type)
+{
+	TargetClass const whom(this); // 0x6E6AB0
+	EventClass const event(HouseClass::CurrentPlayer->ArrayIndex, type, whom.m_ID, whom.m_RTTI); // 0xA83D4C, +0x30; 0x4C65E0
+	if (Planning::IsActive()) { // 0x637AA0
+		Planning::WarnEventKind(&event); // 0x639FD0
+		return false;
+	}
+	EventClass::OutList.Add(event); // QueueClass::Add inlined; its answer not looked at
+	return true;
+}
+
 // gamemd 0x6FFBE0 TechnoClass::ClickedMission(Mission, ObjectClass *, CellClass *, CellClass *)
 // (Ghidra's FUN_006FFBE0; the name is the slot's in YRpp's TechnoClass.h)
 bool TechnoClass::ClickedMission(Mission mission, AbstractClass * target, AbstractClass * targetCell, AbstractClass * nearestCell)

@@ -3,6 +3,7 @@
 #include "core/basicstructures.h"
 #include "game/gameoptionsclass.h"
 #include "house/houseclass.h"
+#include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
@@ -106,6 +107,18 @@ int AttackMoveCursor()
 int GuardAreaCursor()
 {
 	return 0x16;
+}
+
+// gamemd 0x731CD0 Game::AttackMoveFrame() (?)
+int AttackMoveFrame()
+{
+	return MapClass::MouseCursorFirstFrame(0x4D, false); // 0x5BDB90 (ECX = 0x87F7E8, unread)
+}
+
+// gamemd 0x731CE0 Game::GuardAreaFrame() (?)
+int GuardAreaFrame()
+{
+	return MapClass::MouseCursorFirstFrame(0x4C, false); // 0x5BDB90 (ECX = 0x87F7E8, unread)
 }
 
 // gamemd 0x731CF0 Game::ClearSelectionCommandFlag() (?)

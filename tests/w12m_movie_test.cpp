@@ -11,17 +11,21 @@
 // (0x5BED40) is converted since wave 15b and the VQA library since wave
 // 16b: the played movies are real movies cut short after their frame table
 // (tests/w16m_vqafixture.h), so the library opens them, tells the movie's
-// sound handler (0x411820, the lower range's: a stand-in here that records
-// the movie's name) there is no sound, then fails to load the first
-// frames and refuses them; nothing plays.
+// sound handler (0x411820, real since wave 17b) there is no sound, then
+// fails to load the first frames and refuses them; nothing plays. The
+// archive holds one of the two movies at a time, so a movie made tells
+// which name was looked up; a movie made shows as the player's allocation
+// (a replacement operator new (nothrow) notes it, with the battlefield's
+// state then) and as the colour table built before the play freed (the
+// movie's destructor frees it).
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "mix/mixfileclass.h"
 #include "movie/movie.h"
 #include "movie/vqaclass.h"
 #include "movie/vqalibrary.h"
+#include "movie/vqaplayer.h"
 #include "runtime/crc.h"
-#include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "ui/inputmanagerclass.h"
 
@@ -29,9 +33,49 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <new>
 #include <string>
 #include <vector>
+
+// The players made (VQAPlayer::Create's new (std::nothrow)), with the
+// battlefield's state at the last; the allocation functions on malloc.
+int PlayersMade = 0;
+bool ActiveAtMade = true;
+
+void * operator new(std::size_t size)
+{
+	void * const block = std::malloc(size != 0 ? size : 1);
+	if (block == nullptr) {
+		throw std::bad_alloc();
+	}
+	return block;
+}
+
+void * operator new(std::size_t size, std::nothrow_t const &) noexcept
+{
+	if (size == sizeof(VQAPlayer)) {
+		++PlayersMade;
+		ActiveAtMade = Unsorted::TacticalActive;
+	}
+	return std::malloc(size != 0 ? size : 1);
+}
+
+void operator delete(void * pointer) noexcept
+{
+	std::free(pointer);
+}
+
+void operator delete(void * pointer, std::size_t) noexcept
+{
+	std::free(pointer);
+}
+
+void operator delete(void * pointer, std::nothrow_t const &) noexcept
+{
+	std::free(pointer);
+}
 
 namespace {
 
@@ -118,29 +162,20 @@ void TestFind()
 
 // --- 0x5BF260 ---------------------------------------------------------------
 
-struct Played
-{
-	std::string Name;
-	bool ActiveDuring = true;
-	int Count = 0;
-};
-
 void TestPlayByIndex()
 {
-	// The movies, members of an archive in memory: a movie of five frames
-	// cut after its frame table (FINF), each.
+	// The movie, the one member of an archive in memory: a movie of five
+	// frames cut after its frame table (FINF); SECOND.VQA first.
 	W16m::Movie made = W16m::Plain(5);
 	W16m::ByteList movie = made.Build();
 	movie.resize(made.Places[0]);
 	int const size = static_cast<int>(movie.size());
 	std::vector<char> body(movie.begin(), movie.end());
-	body.insert(body.end(), movie.begin(), movie.end());
-	MixHeaderData headers[2] = {{Id("FIRST.VQA"), 0, size}, {Id("SECOND.VQA"), size, size}};
-	std::sort(headers, headers + 2, [](MixHeaderData const & a, MixHeaderData const & b) { return a.ID < b.ID; });
+	MixHeaderData header{Id("SECOND.VQA"), 0, size};
 	MixFileClass archive;
 	archive.FileName = "MOVIES12P.MIX";
-	archive.CountFiles = 2;
-	archive.Headers = headers;
+	archive.CountFiles = 1;
+	archive.Headers = &header;
 	archive.Buffer = body.data();
 	MixFileClass::MIXes.AddTail(&archive);
 	unsigned char savedOptions[3];
@@ -153,30 +188,34 @@ void TestPlayByIndex()
 
 	MovieInfo::Array.AddItem("FIRST");
 	MovieInfo::Array.AddItem("SECOND");
-	static Played played;
-	played = Played{};
-	// The movie's sound handler, told at the open: the name the movie was
-	// opened with (the handle keeps its last 31 characters). The clock
-	// (0x4116A0) is not read before the refusal.
-	Pending::Handler sound(0x411820, [](VQAHandle * handle, int, void *, int) -> int {
-		played.Name = handle->NameTail;
-		played.ActiveDuring = Unsorted::TacticalActive;
-		++played.Count;
-		return 0;
-	});
+	PlayersMade = 0;
+	ActiveAtMade = true;
+	// Index 1 is SECOND: a movie made (and refused), the colour table
+	// freed by its destructor.
 	Unsorted::TacticalActive = true;
+	VQA::BuildColorTable(0);
 	Game::PlayMovieByIndex(1, 7, 1, 0, 1);
-	Check("play: the second movie's file", played.Count == 1 && played.Name == "SECOND.VQA");
-	Check("play: the battlefield stopped during the movie, then back", !played.ActiveDuring && Unsorted::TacticalActive);
-	// A stopped battlefield stays stopped.
+	Check("play: the second movie's file", PlayersMade == 1 && VQA::ColorTable == nullptr);
+	Check("play: the battlefield stopped during the movie, then back", !ActiveAtMade && Unsorted::TacticalActive);
+	// Index 0 is FIRST, not in the archive yet: nothing made.
+	VQA::BuildColorTable(0);
+	Game::PlayMovieByIndex(0, -1, 1, 1, 1);
+	Check("play: the first is not the second", PlayersMade == 1 && VQA::ColorTable != nullptr && Unsorted::TacticalActive);
+	// FIRST in the archive in its place; a stopped battlefield stays
+	// stopped.
+	header.ID = Id("FIRST.VQA");
 	Unsorted::TacticalActive = false;
+	ActiveAtMade = true;
 	Game::PlayMovieByIndex(0, -1, 0, 1, 0);
-	Check("play: the first, still stopped after", played.Count == 2 && played.Name == "FIRST.VQA" && !Unsorted::TacticalActive);
+	Check("play: the first, still stopped after", PlayersMade == 2 && VQA::ColorTable == nullptr && !ActiveAtMade
+		&& !Unsorted::TacticalActive);
 	// Out of the list: nothing.
 	Unsorted::TacticalActive = true;
+	VQA::BuildColorTable(0);
 	Game::PlayMovieByIndex(-1, -1, 1, 1, 1);
 	Game::PlayMovieByIndex(2, -1, 1, 1, 1);
-	Check("play: out of the list, nothing", played.Count == 2 && Unsorted::TacticalActive);
+	Check("play: out of the list, nothing", PlayersMade == 2 && VQA::ColorTable != nullptr && Unsorted::TacticalActive);
+	VQA::FreeColorTable();
 	MovieInfo::Array.Clear();
 
 	SessionClass::Instance.GameMode = savedMode;

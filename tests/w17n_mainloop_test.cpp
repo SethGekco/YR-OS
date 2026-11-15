@@ -7,10 +7,21 @@
 // running ahead) and of a campaign (speed 2 unless SpeedControl), a pause
 // timer run out, the scroll keys (boosted by a force-select key, the map's
 // larger side for a force-fire key), the order of the steps and the end of
-// the game. The callees that are seams (the map's input 0x4F4320,
-// KeyboardProcess 0x55DEE0, 0x4D2370, LogicClass::Update 0x55AFB0,
-// DisplayClass::ScrollMap 0x4A9840, 0x637550, Process_Events 0x647260,
-// Game::CallBack 0x48D080, 0x637270) write to a log;
+// the game. The callees that are seams (the scroll layer's update 0x6922E0
+// that the map's input reaches, KeyboardProcess's chat handling Message_Input
+// 0x55E420, the tiberium growth 0x722C40 that LogicClass::Update calls
+// first of its seams, 0x637550, Process_Events 0x647260, Game::CallBack
+// 0x48D080) write to a log. Wave 17b: KeyboardProcess 0x55DEE0 and
+// LogicClass::Update 0x55AFB0 are real, the test keeps a scenario and
+// rules for the latter, whose tactical view update logs "tactical" after
+// "logic"; the key 0x41 is bound to no command and is no special key. The
+// map's input (DisplayClass::GetInputAndUpdate 0x4F4320) is real and takes
+// the key from the input queue, where each case puts one; the scrolls
+// (DisplayClass::ScrollMap 0x4A9840, TacticalClass::ScrollBy) are seen in
+// the view's second position, the fogged objects' cells (FoggedObjectClass
+// ::MarkFoggedCells 0x4D2370) have none to mark, and the planning upkeep
+// (Planning::Update 0x637270) is seen in its warning flag, cleared at the
+// frame's end;
 // AbstractClass::RemoveAllInactive (0x725C70, real since wave 17a) logs
 // through a dead object every case leaves in DestroyedObjects (its
 // Release answers 0, so it is not deleted); the map's Render runs under the chrono screen
@@ -35,9 +46,11 @@
 #include "ipx/ipxmanagerclass.h"
 #include "layer/logicclass.h"
 #include "map/mapclass.h"
+#include "planning/planningtokenclass.h"
 #include "platform/keyboard.h"
 #include "platform/sleep.h"
 #include "platform/windowops.h"
+#include "rules/rulesclass.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
@@ -46,6 +59,7 @@
 #include "tactical/tacticalclass.h"
 #include "target/targetclass.h"
 #include "trigger/destroyedobjects.h"
+#include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
 
 #include <cstdio>
@@ -111,6 +125,7 @@ public:
 
 Mouse mouse;
 Tactical view;
+InputManagerClass input;
 Corpse * TheCorpse = nullptr;
 BSurface CompositeSurface(4, 4);
 
@@ -123,6 +138,12 @@ void Reset()
 	OnSleep = nullptr;
 	OnCallback = nullptr;
 	InputKey = 0x41;
+	input = InputManagerClass();
+	input.Put(static_cast<unsigned short>(InputKey));
+	view.TacticalCoord1 = Point2D{0, 0};
+	view.TacticalCoord2 = Point2D{0, 0};
+	Planning::WarningShown = true;
+	Planning::PendingRefusal = -1;
 	SessionClass & session = SessionClass::Instance;
 	session.GameMode = 3;
 	session.CommProtocol = 1;
@@ -235,8 +256,9 @@ void TestInactive()
 void TestLan()
 {
 	// Unfocused: one pump after 10 ms, then no input. A force-select key
-	// held: the scroll step 21 x 2.5 cut to 52, for directions 6 and 0 (the
-	// step shared: the recorder takes one off each time).
+	// held: the scroll step 21 x 2.5 cut to 52, for directions 6 and 0
+	// (the step shared; TacticalClass::ScrollBy moves the view's second
+	// position by it).
 	Reset();
 	DSurface::IsFocused = false;
 	SessionClass::Instance.unknown_30D0 = 1;
@@ -244,8 +266,10 @@ void TestLan()
 	GameOptionsClass::Instance.KeyForceSelect1 = 0x11;
 	Platform::Keyboard_AsyncStates[0x11] = static_cast<short>(0x8000);
 	bool const done = Game::MainLoop();
-	Check("MainLoop: LAN, the steps in order", Log == V{"logic", "scroll 6 52", "scroll 0 51", "plan550", "events",
-		"plan550", "callback", "inactive", "plan270"});
+	Check("MainLoop: LAN, the steps in order", Log == V{"logic", "tactical", "plan550", "events", "plan550", "callback",
+		"inactive"});
+	Check("MainLoop: LAN, scrolled 52 left and 52 up", view.TacticalCoord2.X == -52 && view.TacticalCoord2.Y == -52);
+	Check("MainLoop: LAN, the planning upkeep", !Planning::WarningShown);
 	Check("MainLoop: LAN, the game goes on", !done && !Game::InMainLoop && InLoopAtLogic);
 	Check("MainLoop: unfocused, 10 ms", Sleeps == std::vector<unsigned>{10});
 	Check("MainLoop: the frame counted", Unsorted::CurrentFrame == 11 && SessionClass::Instance.ProcessFrames == 10
@@ -257,8 +281,8 @@ void TestLan()
 	Check("MainLoop: no frame delay", Game::FrameDelayTimer.StartTime == -1 && Game::FrameDelayLeft == 0);
 
 	// A force-fire key: the map's larger side x 256, the step shared by
-	// the scrolls (each may change it). Directions 2 and 4. The game is
-	// won: no frame counted, no wait, true.
+	// the scrolls. Directions 2 and 4. The game is won: no frame counted,
+	// no wait, no planning upkeep, true.
 	Reset();
 	DSurface::IsFocused = false;
 	GameOptionsClass::Instance.KeyForceFire2 = 0x12;
@@ -269,8 +293,9 @@ void TestLan()
 	Game::ScrollFlags = 0x1010;
 	Game::PlayerWon = true;
 	Check("MainLoop: won", Game::MainLoop() && !Game::InMainLoop);
-	Check("MainLoop: won, the steps", Log == V{"logic", "scroll 2 20480", "scroll 4 20479", "plan550", "events",
-		"plan550", "callback"});
+	Check("MainLoop: won, the steps", Log == V{"logic", "tactical", "plan550", "events", "plan550", "callback"});
+	Check("MainLoop: won, scrolled 20480 right and down", view.TacticalCoord2.X == 20480 && view.TacticalCoord2.Y == 20480);
+	Check("MainLoop: won, no planning upkeep", Planning::WarningShown);
 	Check("MainLoop: won, no frame counted", Unsorted::CurrentFrame == 10 && Game::FrameSlack == 100);
 	MapClass::Instance.MapRect = savedRect;
 	GameOptionsClass::Instance.KeyForceFire2 = 0;
@@ -303,8 +328,8 @@ void TestInternet()
 	Check("MainLoop: Internet, the frame timer", Game::FrameTimer.TimeLeft == 3);
 	Check("MainLoop: Internet, the delay with 20 ms more", delay >= 61 && delay <= 70);
 	Check("MainLoop: Internet, the delay left", Game::FrameDelayLeft >= 41 && Game::FrameDelayLeft <= 50);
-	Check("MainLoop: Internet, the steps", Log == V{"logic", "plan550", "events", "plan550", "callback", "inactive",
-		"plan270"});
+	Check("MainLoop: Internet, the steps", Log == V{"logic", "tactical", "plan550", "events", "plan550", "callback",
+		"inactive"});
 
 	// No frame rate asked: 2 ticks, 33 ms; MaxAhead 30 adds nothing.
 	Reset();
@@ -350,19 +375,21 @@ void TestInternet()
 
 void TestFocused()
 {
-	// Focused: the map's input, the key acted on, 0x4D2370 and the map
-	// drawn before the logic.
+	// Focused: the map's input (the key taken from the queue), the key
+	// acted on, the fogged cells marked (none) and the map drawn before
+	// the logic.
 	Reset();
 	Check("MainLoop: focused", !Game::MainLoop());
-	Check("MainLoop: focused, the steps", Log == V{"input", "key 0x41", "foot", "render", "logic", "plan550", "events",
-		"plan550", "callback", "inactive", "plan270"} && Sleeps.empty());
+	Check("MainLoop: focused, the steps", Log == V{"input", "key 0x41", "render", "logic", "tactical", "plan550", "events",
+		"plan550", "callback", "inactive"} && Sleeps.empty());
+	Check("MainLoop: focused, the key taken", input.Check() == 0);
 
 	// A special dialog up: no input.
 	Reset();
 	Game::SpecialDialog = 2;
 	Game::MainLoop();
-	Check("MainLoop: a special dialog", Log == V{"logic", "plan550", "events", "plan550", "callback", "inactive",
-		"plan270"});
+	Check("MainLoop: a special dialog", Log == V{"logic", "tactical", "plan550", "events", "plan550", "callback", "inactive"}
+		&& input.Check() == 0x41);
 }
 
 void TestCampaign()
@@ -385,8 +412,8 @@ void TestCampaign()
 	Check("MainLoop: campaign, speed 2", GameOptionsClass::Instance.GameSpeed == 2 && Unsorted::CurrentFrame == 11);
 	Check("MainLoop: campaign, the frame timer slept on", Sleeps.size() <= 1);
 	Check("MainLoop: campaign, the pause over", !scenario.IsGamePaused);
-	Check("MainLoop: campaign, the steps", Log == V{"input", "key 0x41", "foot", "render", "logic", "plan550",
-		"events", "plan550", "callback", "inactive", "plan270"});
+	Check("MainLoop: campaign, the steps", Log == V{"input", "key 0x41", "render", "logic", "tactical", "plan550",
+		"events", "plan550", "callback", "inactive"});
 
 	// SpeedControl keeps the options' speed (0: no wait); a pause with
 	// time left goes on.
@@ -438,6 +465,8 @@ int main()
 {
 	Platform::SleepHandler = Record_Sleep;
 	WWMouseClass::Instance = &mouse;
+	InputManagerClass * const savedInput = InputManagerClass::Instance;
+	InputManagerClass::Instance = &input;
 	TacticalClass::Instance = &view;
 	DSurface::Composite = &CompositeSurface;
 	ChronoScreenEffect::Status = 1; // the map drawn without the tactical passes
@@ -449,26 +478,28 @@ int main()
 			OnCallback();
 		}
 	}};
-	Pending::Handler input{0x4F4320, [](MapClass * self, unsigned * key, int * x, int * y) {
-		Check("input: the map", self == &MapClass::Instance && *key == 0 && *x == 0 && *y == 0);
+	// The mouse layer's update (0x5BDDC0) is real since wave 17b: with the
+	// cursor at rest it hands the key and the mouse on to the scroll
+	// layer's (0x6922E0, a seam), which logs.
+	Pending::Handler update{0x6922E0, [](MapClass * self, int const * key, Point2D const * where) {
+		Check("input: the map, the key, the mouse", self == static_cast<MapClass *>(&DisplayClass::Instance)
+			&& *key == static_cast<int>(InputKey)
+			&& where->X == mouse.GetX() && where->Y == mouse.GetY());
 		Log.push_back("input");
-		*key = InputKey;
 	}};
-	Pending::Handler keyboard{0x55DEE0, [](unsigned * key) { Log.push_back("key " + Hex(*key)); }};
-	Pending::Handler foot{0x4D2370, []() { Log.push_back("foot"); }};
-	Pending::Handler logic{0x55AFB0, [](LogicClass * self) {
-		Check("logic: the object", self == &LogicClass::Instance);
+	Pending::Handler keyboard{0x55E420, [](unsigned * key) { Log.push_back("key " + Hex(*key)); }};
+	Pending::Handler logic{0x722C40, []() {
 		InLoopAtLogic = Game::InMainLoop;
 		Log.push_back("logic");
 	}};
-	Pending::Handler scroll{0x4A9840, [](DisplayClass * self, int direction, int * distance, bool really) -> bool {
-		Check("scroll: the display, really", self == &DisplayClass::Instance && really);
-		Log.push_back("scroll " + std::to_string(direction) + " " + std::to_string(*distance));
-		--*distance;
-		return true;
-	}};
+	Pending::Handler spread{0x7221B0, []() {}};
+	static ScenarioClass logicScenario;
+	ScenarioClass * const savedScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &logicScenario;
+	static RulesClass logicRules;
+	RulesClass * const savedRules = RulesClass::Instance;
+	RulesClass::Instance = &logicRules;
 	Pending::Handler plan550{0x637550, []() { Log.push_back("plan550"); }};
-	Pending::Handler plan270{0x637270, []() { Log.push_back("plan270"); }};
 	Pending::Handler events{0x647260, []() { Log.push_back("events"); }};
 
 	TestFrameWait();
@@ -485,12 +516,15 @@ int main()
 	SessionClass::Instance.CommProtocol = 0;
 	GameOptionsClass::Instance.GameSpeed = 0;
 	Unsorted::CurrentFrame = 0;
+	ScenarioClass::Instance = savedScenario;
+	RulesClass::Instance = savedRules;
 	Platform::ClientRectHandler = nullptr;
 	ChronoScreenEffect::Status = 0;
 	DSurface::Composite = nullptr;
 	DSurface::Temp = nullptr;
 	TacticalClass::Instance = nullptr;
 	WWMouseClass::Instance = nullptr;
+	InputManagerClass::Instance = savedInput;
 	Platform::SleepHandler = nullptr;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

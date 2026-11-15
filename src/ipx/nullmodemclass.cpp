@@ -7,6 +7,7 @@
 #include "game/globals.h"
 #include "messagelist/messagelistclass.h"
 #include "pending/seams_net.h"
+#include "runtime/timer.h"
 #include "session/sessionclass.h"
 
 #include <cstddef>
@@ -16,6 +17,19 @@
 // The initializer 0x4E8060 (with the atexit destructor 0x4E8090, which
 // runs 0x5F1650).
 NullModemClass NullModemClass::Instance(0x10, 0x10, 0xEC, 0x1234); // 0xA8EA70
+
+// gamemd 0x5BBEE0 ModemRegistryEntry::~ModemRegistryEntry() (?)
+ModemRegistryEntry::~ModemRegistryEntry()
+{
+	char ** const strings[7] = {&Name, &Port, &ErrorControlOn, &ErrorControlOff, &CompressionOn, &CompressionOff,
+		&FlowControlHard}; // +0x00 .. +0x18
+	for (char ** string : strings) {
+		if (*string != nullptr) {
+			::operator delete(*string); // 0x7C8B3D
+			*string = nullptr;
+		}
+	}
+}
 
 // gamemd 0x5F15C0 NullModemClass::NullModemClass(int, int, int, unsigned short) (?)
 NullModemClass::NullModemClass(int numsend, int numreceive, int maxlen, unsigned short magicnum)
@@ -52,8 +66,7 @@ NullModemClass::NullModemClass(int numsend, int numreceive, int maxlen, unsigned
 NullModemClass::~NullModemClass()
 {
 	if (unknown_34 != nullptr) { // +0x34
-		Seam::ModemRegistryEntry_Destruct(unknown_34); // 0x5BBED0, a thunk to 0x5BBEE0
-		delete unknown_34; // 0x7C8B3D; the pointer is left as it is
+		delete unknown_34; // 0x5BBED0 (a jump to the destructor 0x5BBEE0), 0x7C8B3D; the pointer is left as it is
 	}
 	Shutdown(); // 0x5F1960
 	if (PortHandle != -1) { // +0x40: Close_Port in line
@@ -295,8 +308,7 @@ char const * Port_Name(int port)
 char const * NullModemClass::Find_Modem_Port(char const * name)
 {
 	if (unknown_34 != nullptr) { // +0x34
-		Seam::ModemRegistryEntry_Destruct(unknown_34); // 0x5BBED0, a thunk to 0x5BBEE0
-		delete unknown_34; // 0x7C8B3D
+		delete unknown_34; // 0x5BBED0 (a jump to the destructor 0x5BBEE0), 0x7C8B3D
 		unknown_34 = nullptr;
 	}
 	for (int index = 0; index < 10; ++index) {
@@ -308,8 +320,7 @@ char const * NullModemClass::Find_Modem_Port(char const * name)
 		if (entry->Name != nullptr && name != nullptr && std::strcmp(name, entry->Name) == 0) {
 			return entry->Port; // +0x04
 		}
-		Seam::ModemRegistryEntry_Destruct(entry);
-		delete entry;
+		delete entry; // 0x5BBED0, 0x7C8B3D
 		unknown_34 = nullptr;
 	}
 	return name;
@@ -412,7 +423,7 @@ bool NullModemClass::Hangup_Modem()
 		return true;
 	}
 	WinModemClass::Instance->Set_Serial_DTR(false); // slot 4
-	Seam::Delay_Ticks(0x35); // 0x4A50A0
+	Delay_Ticks(0x35); // 0x4A50A0
 	WinModemClass::Instance->Set_Serial_DTR(true);
 	if (WinModemClass::Instance->Send_Command_To_Modem("AT", '\r', answer, 0x51, 0x5A, 1, -1) == 2) {
 		flags |= 1;

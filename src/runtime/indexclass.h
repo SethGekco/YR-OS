@@ -56,6 +56,13 @@ public:
 
 	int Count() const { return IndexCount; }
 
+	// The table sorted (the CRT qsort by id) unless it is sorted already,
+	// the archive forgotten: Search_For_Node's first step, which
+	// Game::Clear_All_Objects (0x534450) holds in line for TargetIndex
+	// before it deletes the first pair's object. Not a function of the
+	// executable.
+	void Sort_Table();
+
 	NodeElement * IndexTable;  // +0x00
 	int IndexCount;            // +0x04
 	int IndexSize;             // +0x08
@@ -78,6 +85,7 @@ private:
 };
 
 // gamemd 0x52B080 IndexClass<T>::IndexClass()
+// gamemd 0x49EA10 IndexClass<INIClass::INISection *>::IndexClass()
 template<class T>
 IndexClass<T>::IndexClass()
 	: IndexTable(nullptr)
@@ -182,6 +190,9 @@ bool IndexClass<T>::Remove_Index(int id)
 
 // gamemd 0x52B4D0 IndexClass<T>::Is_Archive_Same(int const &) const
 // gamemd 0x52B600 IndexClass<T>::Is_Archive_Same(int const &) const
+// gamemd 0x55F6C0 IndexClass<T>::Is_Archive_Same(int const &) const
+// (0x55F6C0: the keyboard's command index's copy, CommandClass::Hotkeys,
+// which Game::KeyboardProcess calls.)
 template<class T>
 bool IndexClass<T>::Is_Archive_Same(int id) const
 {
@@ -231,14 +242,27 @@ T const & IndexClass<T>::operator[](int id)
 	return nothing;
 }
 
+template<class T>
+void IndexClass<T>::Sort_Table()
+{
+	if (!IsSorted) {
+		CRT_qsort(IndexTable, static_cast<std::size_t>(IndexCount), sizeof(NodeElement), Compare);
+		Archive = nullptr;
+		IsSorted = true;
+	}
+}
+
 // gamemd 0x52B4F0 IndexClass<T>::Search_For_Node(int const &)
 // gamemd 0x52B620 IndexClass<T>::Search_For_Node(int const &)
 // gamemd 0x41C590 IndexClass<T>::Search_For_Node(int const &)
 // gamemd 0x7107E0 IndexClass<T>::Search_For_Node(int const &)
+// gamemd 0x55F6E0 IndexClass<T>::Search_For_Node(int const &)
 // (0x41C590 is TargetIndex's copy, with its own qsort comparator 0x41C610,
 // the same comparison as the others'; 0x7107E0 the voxel caches' copy,
 // IndexClass<VoxelCacheStruct *>, with the binary search inlined and the
-// comparator 0x710860, again the same comparison.)
+// comparator 0x710860, again the same comparison; 0x55F6E0 the keyboard's
+// command index's, CommandClass::Hotkeys, with the binary search inlined
+// and the comparator 0x48BC20.)
 template<class T>
 typename IndexClass<T>::NodeElement * IndexClass<T>::Search_For_Node(int id)
 {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/pipe.h"
 #include "runtime/straw.h"
 
 // (?) The interface of the Blowfish cipher the game uses for the keys of
@@ -98,3 +99,45 @@ public:
 	int Counter = 0;                   // +0x18 (?) bytes of the block not handed out yet (its last ones)
 	int Control;                       // +0x1C (?) 1 deciphers, else enciphers
 };
+
+// The pipe form of BlowStraw: the bytes put through it go to the next pipe
+// eight at a time through the Blowfish cipher, and a tail of fewer than
+// eight waits in the block until more come or the pipe is flushed (then it
+// passes as it is). Without a key it is a plain pipe. Class name from the
+// executable's RTTI (vtable 0x7EFDC8: the destructor, Flush, Pipe::End,
+// Pipe::Put_To, Put); the fields are named by behavior, as BlowStraw's.
+// The constructor is inlined into its one user (the PKPipe constructor,
+// 0x632DC0) and carries no marker. Its destructor (0x632F90, another
+// range's; MERGE) deletes the cipher holder; until it is converted the
+// implicit one leaves the holder alone.
+class BlowPipe : public Pipe
+{
+public:
+	// 1 deciphers, anything else enciphers.
+	explicit BlowPipe(int control)
+		: Control(control)
+	{
+	}
+
+	// (?) Puts the block's waiting tail through (not ciphered) when there
+	// is a cipher, empties the block, then flushes the pipes after it;
+	// answers the bytes both passed on.
+	int Flush() override;
+
+	// (?) With a cipher, fills the waiting block first (sent on when it
+	// reaches eight bytes), then ciphers and sends each whole block of the
+	// rest, and keeps the tail in the block; answers what the next pipe
+	// took. Without a source, a positive length or a cipher, Pipe::Put.
+	int Put(void const * source, int length) override;
+
+	// (?) Makes the cipher on the first call (left without one when the
+	// holder cannot be allocated) and hands it the key, `length` bytes; as
+	// BlowStraw::Key.
+	void Key(void const * key, int length);
+
+	BlowfishEngine * Engine = nullptr; // +0x0C (?) made by the first Key
+	unsigned char Buffer[8] = {};      // +0x10 (?) the block being filled
+	int Counter = 0;                   // +0x18 (?) bytes waiting in the block
+	int Control;                       // +0x1C (?) 1 deciphers, else enciphers
+};
+

@@ -2,6 +2,7 @@
 
 #include "layer/layerclass.h"
 #include "map/mapclass.h"
+#include "map/waypointpathclass.h"
 #include "runtime/timer.h"
 
 class GadgetClass;
@@ -165,6 +166,15 @@ public:
 	// (?) Makes the view follow `object`; null stops following. Named by
 	// behavior.
 	void SetObjectToFollow(ObjectClass * object);
+
+	// (?) The lighting of the whole map from scratch: the light converts
+	// are made again (LightConvertClass::ResetAll), the stand-in cell
+	// (MapClass::InvalidCell) forgets its own, and every cell of the
+	// global map takes plain numbers (CellClass::InitLightConvert with
+	// none, scale 0x10000, 0, and 1000 three times); then the sidebar is
+	// redrawn (RedrawSidebar(1)). Scenario lighting changes (0x4E1DE0,
+	// 0x55FAA0) call it on the map object. Named by behavior.
+	void ResetAllLighting();
 
 	// Slot 37 of the map object's vtable as DisplayClass has it (the
 	// layers above answer through RadarClass::RevealFogShroud, which
@@ -387,6 +397,62 @@ public:
 	// (unknown_11D4, unknown_11DC) become `point`. Otherwise nothing.
 	void LeftMouseButtonClick(Point2D const * point);
 
+	// Slot 47 (+0xBC; YRpp LeftMouseButtonDown): the left button is held at
+	// `point` (view pixels). While a band is being dragged (and not in
+	// planning or beacon mode): the point held to the view (0 ..
+	// DSurface::ViewBounds' width and height less one) becomes the band's
+	// end (TacticalClass::SetBandEnd, with Redrawing set) when it differs
+	// from unknown_11DC. Otherwise, while a band may start: once the point
+	// is more than 4 pixels from the band's start (the distance truncated;
+	// Math::sqrt) dragging begins (DraggingRectangle set, unknown_bool_11D0
+	// cleared), and outside planning and beacon mode the tactical view's
+	// band starts at the start point (SetBandStart, Redrawing set) and the
+	// map's cursor becomes the default one (DisplayClass::Instance's
+	// UpdateCursor(0, false)).
+	void LeftMouseButtonDown(Point2D const & point);
+
+	// Slot 49 (+0xC4; YRpp RightMouseButtonUp, ScrollClass 0x693840 calls
+	// it when no scroll drag was under way): the right button lets go of
+	// the first of these, in this order: a techno being placed
+	// (CurrentBuilding with AbstractFlag::Techno: building, type and house
+	// forgotten, the house index -1, no foundation), the repair, sell and
+	// power toggle modes, a superweapon being aimed (CurrentSWTypeIndex
+	// back to -1), the planning mode (SetWaypointMode(0, false)) and the
+	// beacon mode; with none of them the selection is dropped
+	// (MapClass::UnselectAll). Then the default cursor (SetCursor(0)).
+	// `unused` is not looked at.
+	void RightMouseButtonUp(unsigned unused);
+
+	// (?) The object after `object` that the player may pick (the TS++
+	// name Next_Object): the Top, Air and Ground layers (the order at
+	// 0x82003C) are each walked from their last object to their first,
+	// and a techno counts when IsSelectable and CanBeSelectedNow say yes.
+	// Answers the first one after `object` (the first of all for a null
+	// one), else, past the end or with `object` not among them, the first
+	// of all; null when none counts. Named after TS++.
+	ObjectClass * NextObject(ObjectClass * object) const;
+
+	// Slot 5 (+0x14, One_Time) as DisplayClass has it: MapClass's first,
+	// then PLACE.SHP and SHADOW.SHP are taken from the mix files
+	// (MixFileClass::Retrieve, not as shapes) into PlaceShape and
+	// ShadowShape, and the battlefield is set to the tactical view's
+	// rectangle (TacticalClass::ViewBounds, a copy handed to slot 42,
+	// Set_View_Dimensions). RadarClass::One_Time calls it first.
+	void One_Time();
+
+	// Slot 7 (+0x1C, Init_Clear) as DisplayClass has it: MapClass's first,
+	// then no building is being placed (CurrentBuilding, its type and the
+	// foundation offsets forgotten, not freed; the owner -1), no
+	// superweapon aimed (-1), the repair, sell and power toggle modes off,
+	// no band dragged or about to start, and every drawing layer emptied
+	// (LayerArray, slot 3 Clear). RadarClass::Init_Clear calls it first.
+	void Init_Clear();
+
+	// The placement grid's and the shadow's shapes (0x8A03FC, 0x8A072C):
+	// One_Time loads them. Named by behavior (?).
+	static void * PlaceShape;
+	static void * ShadowShape;
+
 	// Slots 30 and 31 (+0x78, +0x7C; YRpp Load / Save) as DisplayClass has
 	// them: the five drawing layers (LayerArray) loaded from or saved to
 	// `stream` in order. Load reads all five and answers what the last
@@ -445,6 +511,21 @@ public:
 	// off. The other modes go off, the default cursor is set (slot 18);
 	// on: everything is deselected; off: the cursor is restored (slot 20).
 	void SetPlaceBeaconMode(int mode);
+
+	// The planning (waypoint) mode (YRpp MapClass::SetWaypointMode): the
+	// mode is worked out from PlanningMode as for the sell mode; nothing
+	// happens when that changes nothing or while a building is being
+	// placed. The other four modes go off (no cursor is set) and the
+	// player's house is asked for a free planning path
+	// (HouseClass::FindFreePlanningPath). On: without a free path, unless
+	// `keepPath` and the house has a path selected, the mode stays off (the
+	// cursor restored, slot 20, no waypoint being moved); otherwise it is
+	// on, the free path becomes the house's selected one unless
+	// `keepPath`, and everything is deselected. Off: the cursor is
+	// restored, and a waypoint being moved is put back where it stood
+	// (MovedWaypointStart), forgotten, and the mouse shown again
+	// (WWMouseClass slot 4).
+	void SetWaypointMode(int mode, bool keepPath);
 
 	// (?) Every techno on the map looks around again, for the player.
 	// TechnoClass::Array is walked up to the count it had at the start;
@@ -520,6 +601,9 @@ public:
 	// YRpp's name (a DWORD there): (?) the planning waypoint being moved;
 	// ConvertAction puts it on the cell under the mouse in planning mode.
 	WaypointClass * unknown_11BC = nullptr;             // +0x11BC
+	// (?) Where that waypoint stood when its move began (SetWaypointMode
+	// puts it back there when planning ends).
+	WaypointClass MovedWaypointStart{};                 // +0x11C0
 	// (?) The mouse palette's colour 1 as ConvertAction first found it
 	// (red, green, blue: YRpp's unknown_bool_11CC, 11CD and 11CE); all
 	// three zero until then.
@@ -555,6 +639,26 @@ public:
 	// discovered them (slot 72 See(0, `seen`)); with [General] AllyReveal
 	// an ally's building (See(`seen`, 0)). Named by behavior.
 	void SeeGroundObjects(bool skipBuildings, unsigned seen);
+	// (?) The fog grows back by one step (LogicClass::AI every FogRate
+	// minutes with fog of war; the middle range's seam calls it Fog_Step):
+	// every cell of the map walk (CellIteratorReset / Next) that is
+	// EdgeRevealed but not CenterRevealed is marked IsPlot (0x40); the
+	// ground layer's objects are seen again (SeeGroundObjects(false, 1));
+	// then each marked cell is unmarked and fogged (FogCell at its
+	// MapCoords). Named by behavior.
+	void GrowFog();
+	// (?) `cell` (when legal) is fogged: its Foggedness becomes -2 and it
+	// loses CenterRevealed and EdgeRevealed (noted for the tactical view
+	// when Mapped). Each of its eight neighbours takes its fog edge picture
+	// again (TacticalClass::GetOcclusion of the neighbour's MapCoords with
+	// fog): one now hidden completely (-2) that was not is fogged the same
+	// way (recursively); otherwise a picture (0 or more) that differs, or
+	// any picture of a CenterRevealed neighbour, is taken when the
+	// neighbour's Foggedness is -1 or more, with CenterRevealed cleared,
+	// EdgeRevealed set and the neighbour noted. A cell that was revealed
+	// (either bit) then falls under the fog (CellClass::FogCell). Named by
+	// behavior.
+	void FogCell(CellStruct const & cell);
 
 	// The screen's button list, the gadgets input goes to (YRpp
 	// GScreenClass::Buttons, the global at 0xA8EF54).
@@ -641,4 +745,27 @@ public:
 	// (?) 0x8A0704: a copy of the battlefield's rectangle Set_View_Dimensions
 	// keeps; nothing converted reads it. Named by behavior.
 	static RectangleStruct ViewBoundsCopy;
+
+	// GScreenClass slot 9 (+0x24), one body for every layer of the map
+	// object: `x` and `y` become the mouse's position (WWMouseClass slots
+	// 11 and 12). Without a button list the key is the next one of the
+	// input queue, taken (InputManagerClass Check, then Get; each cut to
+	// its low word; 0 for an empty queue). With one, a list that needs
+	// drawing asks for a redraw first (slot 23; RedrawSidebar(0)), and the
+	// key is what the list's input round answers (GadgetClass slot 10,
+	// Input; the whole value), DSurface::Temp being DSurface::Hidden
+	// meanwhile. Last the map object's update (slot 10) gets the key and
+	// the position. A plain member: the hierarchy has no virtuals here.
+	void GetInputAndUpdate(unsigned & key, int & x, int & y);
+
+	// Slot 10 (+0x28, Update) as DisplayClass has it: the GScreen part's
+	// (MapClass::GScreenUpdate). RadarClass::Update calls it last.
+	void Update(int const & key, Point2D const & mouse);
+
+	// Slot 41 (+0xA4): scrolls the tactical view `*distance` leptons in
+	// `direction` (0 to 7) when `really` is set, answering true. Otherwise
+	// only whether it could: false for a distance of 0, else whether the
+	// view can go that way (TacticalClass::ScrollDirection is not -1).
+	// The map object is not read.
+	bool ScrollMap(int direction, int * distance, bool really);
 };

@@ -109,9 +109,29 @@ void Frame_Wait();
 // on it), copied into `*result` as well. Named by behavior.
 void Unpack_Target(TargetClass * target, TargetClass * result, unsigned packed);
 
-// YRpp Game::KeyboardProcess(DWORD &), not converted: the key read for
-// the frame acted on.
+// YRpp Game::KeyboardProcess(DWORD &): the key read for the frame acted
+// on. First the chat line has its turn (Message_Input, which may take the
+// key: then `input` is 0 and nothing more happens). The command bound to
+// the key without its modifiers (CommandClass::Hotkeys, bits 0x1F00
+// stripped) is taken when there is one and its PreventCombinationOverride
+// (slot 5) answers true for the key less its release bit (0x800); else
+// the command bound to the key less its release bit. While the user's
+// input is locked (Unsorted::UserInputLocked) only a command of the
+// category "Debug" (slot 3, compared without case) counts. A command
+// runs (Execute, slot 8) when its ExtraTriggerCondition (slot 6) answers
+// true for `input`; when its CheckLoop55E020 (slot 7) does, the same key
+// waiting in the input queue (InputManagerClass::Check, low 16 bits) is
+// taken off it (Get), at most ten times. Without a command: Escape (0x1B)
+// queues the options event (0x647040), Tab (9) asks for the special dialog
+// 8 (0x6ABC40), and the arrow keys set (going down) or clear (released,
+// 0x800 in `input`) their bit of ScrollFlags: left 0x100, right 0x1000,
+// up 0x1, down 0x10.
 void KeyboardProcess(unsigned & input);
+
+// (?) The chat line's handling of the key read (thiscall on `input`,
+// 3,507 bytes), not converted: a pending seam (runtime/pending.h) whose
+// test handler has the signature void(unsigned *). Named by behavior.
+void Message_Input(unsigned & input);
 
 // (?) The frame's events: OutList moved over to the events to execute
 // (the queue at 0x8B41F8), the recording written, the network's queues

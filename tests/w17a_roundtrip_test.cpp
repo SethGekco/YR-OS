@@ -23,6 +23,7 @@
 #include "housetype/housetypeclass.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
+#include "planning/planningtokenclass.h"
 #include "platform/com.h"
 #include "platform/storage.h"
 #include "runtime/classfactories.h"
@@ -43,6 +44,7 @@
 #include "w15a_cellmap.h"
 #include "w15a_videostage.h"
 #include "w15u_memstorage.h"
+#include "w17u_closedseams.h"
 
 #include <cstdio>
 #include <cstring>
@@ -81,6 +83,15 @@ long OpenStorage(WideChar const *, unsigned long, Platform::Storage ** out)
 	*out = Made;
 	return 0;
 }
+
+// The saved lights: their deaths counted (the image is the fields', the
+// same as a plain light's).
+struct CountedLight : LightSourceClass
+{
+	using LightSourceClass::LightSourceClass;
+	~CountedLight() override { ++Deaths; }
+	static inline int Deaths = 0;
+};
 
 // A light made for the reader (no class object of LightSourceClass is
 // converted): the light's constructor lists it, the reader loads it.
@@ -132,7 +143,9 @@ struct Seen
 {
 	int Clears = 0;
 	bool TagTypesAlive = false; // the tag types still there for the deletion of everything
-	int Campaigns = 0;
+	bool LightsAlive = false;   // and the lights
+	int InitAtClear = -1;       // Unsorted::ScenarioInit then
+	bool MapCleared = false;
 };
 Seen seen;
 HouseClass * Player = nullptr;
@@ -148,21 +161,31 @@ void InstallSeams(W15aVideo::Stage & stage)
 		unsigned char bytes[4] = {};
 		return stream->Read(bytes, 4, nullptr);
 	});
-	stage.On(0x534FA0, [](int) { return true; });
+	// The side's mixfiles (0x534FA0) are real since wave 17b: the files
+	// and the pending callees are W17uClosed::SideFiles's.
 	// Theater::Init (0x5349C0) is real: the test marks the saved theater
 	// as loaded already (Theater::LastTheater), so it sets the scenario's
-	// theater and reports 8 % (the progress-screen seam) only.
-	stage.On(0x643C50, [](ProgressScreenClass *, int, double, int, int) {});
+	// theater and reports 8 % only (SessionClass::SetProgress; the
+	// progress screen, started for no players, has the whole as its share,
+	// so nothing is raised).
 	stage.On(0x48D080, [] {}); // Game::CallBack, which SetProgress calls
-	stage.On(0x534450, [] {
+	// The object clear (Game::Clear_All_Objects, 0x534450) is real since
+	// wave 17b: it is counted at its first pending callee, the SHP
+	// references' clear (0x69E210), before it deletes anything, with the
+	// "scenario is being set up" counter raised.
+	stage.On(0x69E210, [] {
 		++seen.Clears;
 		seen.TagTypesAlive = TagTypeClass::Array.Count == 2;
+		seen.LightsAlive = LightSourceClass::Array.Count == 2;
+		seen.InitAtClear = Unsorted::ScenarioInit;
 		// The player's house as its own load would announce it.
 		SwizzleManagerClass::Instance.Here_I_Am(static_cast<long>(TriggerImage::IdOf(Player)), Player);
 	});
-	stage.On(0x6370B0, [] {});
-	stage.On(0x5BDF50, [](DisplayClass *) {});
-	stage.On(0x52CB90, [] { ++seen.Campaigns; });
+	// (The planning mode's clear, 0x6370B0, is real since wave 17b; so are
+	// the map's Init_Clear, 0x5BDF50, whose first call is the sidebar's
+	// Init_Clear, and the campaigns, 0x52CB90, counted by their search,
+	// W17uClosed::CampaignSearch.)
+	stage.On(0x6A5030, [](MapClass * self) { seen.MapCleared = self == &MapClass::Instance; });
 }
 
 Bytes ScenarioImage(ScenarioClass const & scenario)
@@ -205,6 +228,8 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 	ZoneTables zones;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
+	W17uClosed::SideFiles sides("w17a_roundtrip.d");
+	W17uClosed::CampaignSearch campaigns;
 	GameOptionsClass::Instance.ScreenWidth = 800; // the window's size: no mode change
 	GameOptionsClass::Instance.ScreenHeight = 600;
 	AudioLevelsTag levels{};
@@ -224,8 +249,8 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 	once->Persistence = 1;
 	persistent->GetClassID(&id);
 	Platform_RegisterComClass(id, TClassFactory<TagTypeClass>::Create_Instance);
-	LightSourceClass * const lamp = new LightSourceClass(256, 512, 16, 1024, 300, 10, 20, 30);
-	LightSourceClass * const torch = new LightSourceClass(768, 128, 0, 512, 150, -5, 0, 5);
+	LightSourceClass * const lamp = new CountedLight(256, 512, 16, 1024, 300, 10, 20, 30);
+	LightSourceClass * const torch = new CountedLight(768, 128, 0, 512, 150, -5, 0, 5);
 	torch->DetailLevel = 1;
 	lamp->GetClassID(&id);
 	Platform_RegisterComClass(id, MakeLight);
@@ -258,10 +283,22 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 
 	DSurface::Hidden = new BSurface(8, 8); // the progress screen clears it
 	Theater::LastTheater = 2; // loaded already: Theater::Init loads nothing
+	Planning::HintCounts[3] = 1; // the planning mode's clear (0x6370B0) zeroes it
+	ProgressScreenClass::Instance.PlayerProgresses[0] = 0.0;
+	int const initBefore = Unsorted::ScenarioInit;
 	bool const loaded = ScenarioClass::LoadGame("SAVE0107.SAV");
 	Check("round trip: loaded", loaded);
-	Check("round trip: cleared once, the tag types deleted by the clear itself (after the seam)",
-		seen.Clears == 1 && seen.TagTypesAlive && seen.Campaigns == 1);
+	Check("round trip: the progress screen's share whole, the 8 % raises nothing",
+		ProgressScreenClass::Instance.TotalPlayers == 0 && ProgressScreenClass::Instance.PlayerProgresses[0] == 0.0);
+	Check("round trip: cleared once, the tag types and lights deleted by the object clear (after its seam)",
+		seen.Clears == 1 && seen.TagTypesAlive && seen.LightsAlive && seen.MapCleared
+		&& W17uClosed::CampaignSearches() == 1);
+	Check("round trip: the object clear with the setup counter raised, lowered again",
+		seen.InitAtClear == initBefore + 1 && Unsorted::ScenarioInit == initBefore);
+	Check("round trip: the side's mixfiles opened for the saved side 1 (0x534FA0)", W17uClosed::ColorSide() == 1
+		&& MixFileClass::SideC != nullptr && std::strcmp(MixFileClass::SideC->FileName, "SIDEC02.MIX") == 0);
+	Check("round trip: the planning mode cleared by the clear", Planning::HintCounts[3] == 0
+		&& Planning::PendingRefusal == -1);
 	Check("round trip: the player swizzled back", HouseClass::CurrentPlayer == &player);
 
 	// The scenario: every field the image holds as it was.
@@ -282,8 +319,10 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 		&& std::strcmp(TagTypeClass::Array.Items[0]->ID, "W17AONE") == 0
 		&& std::strcmp(TagTypeClass::Array.Items[1]->ID, "W17ATWO") == 0);
 
-	// The lights: the clear deleted the first and only unlisted the second
-	// (LightSourceClass::DeleteAll's quirk); both read back.
+	// The lights: the object clear deleted both (its list's front entry
+	// until the list is empty), so LightSourceClass::DeleteAll, which
+	// deletes the first and only unlists the second, found none; both read
+	// back.
 	Check("round trip: two lights again", LightSourceClass::Array.Count == 2);
 	for (int i = 0; i < LightSourceClass::Array.Count && i < 2; ++i) {
 		LightSourceClass const * const light = LightSourceClass::Array.Items[i];
@@ -291,7 +330,7 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 		Check("round trip: light " + std::to_string(i) + " as saved" + FirstDifference(lightImages[i], image),
 			image == lightImages[i]);
 	}
-	Check("round trip: the second light was left alive by the clear", torch->LightIntensity == 150);
+	Check("round trip: both saved lights deleted by the clear", CountedLight::Deaths == 2);
 	Check("round trip: everything let go", saved->References == 0 && saved->LiveStreams == 0);
 
 	// Tidy up.
@@ -301,7 +340,6 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 	while (LightSourceClass::Array.Count != 0) {
 		delete LightSourceClass::Array.Items[0];
 	}
-	delete torch;
 	delete saved;
 	Made = nullptr;
 	delete TacticalClass::Instance;
@@ -318,6 +356,7 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 	(void)persistent;
 	(void)once;
 	(void)lamp;
+	(void)torch;
 }
 
 } // namespace
@@ -337,10 +376,16 @@ int main()
 
 	HouseTypeClass * const country = new HouseTypeClass("Russians");
 	country->UIName = u"Russia";
-	// Not among the saved objects: the reader would need its class.
+	// Not among the saved objects: the reader would need its class. Nor
+	// among the types the scenario's object clear deletes (0x534450, real
+	// since wave 17b): the player, not read back, keeps its type.
 	int const countryIndex = HouseTypeClass::Array.FindItemIndex(country);
 	if (countryIndex != -1) {
 		HouseTypeClass::Array.RemoveItem(countryIndex);
+	}
+	int const countryType = AbstractTypeClass::Array.FindItemIndex(country);
+	if (countryType != -1) {
+		AbstractTypeClass::Array.RemoveItem(countryType);
 	}
 	player.Type = country;
 	static unsigned char veinMap[16];

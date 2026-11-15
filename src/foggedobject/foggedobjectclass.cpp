@@ -429,6 +429,30 @@ ObjectTypeClass * FoggedObjectClass::GetFirstPictureType() const
 	return nullptr;
 }
 
+// gamemd 0x4D2370 FoggedObjectClass::MarkFoggedCells() (?)
+void FoggedObjectClass::MarkFoggedCells()
+{
+	for (int i = 0; i < Array.Count; ++i) { // 0x8B3D20
+		FoggedObjectClass * const object = Array.Items[i]; // 0x8B3D14
+		// GetFoundationData inlined, twice (the second for the list read);
+		// both answer the same. The executable reads the first picture
+		// without its count; GetFoundationData answers none for no picture,
+		// so such a building takes the Location path here.
+		CellStruct const * offset = object->GetFoundationData();
+		if (offset != nullptr) {
+			CellStruct origin;
+			object->GetMapCoords(&origin); // slot 24 (+0x60)
+			for (; !(offset->X == 0x7FFF && offset->Y == 0x7FFF); ++offset) {
+				CellStruct const cell{static_cast<short>(origin.X + offset->X), static_cast<short>(origin.Y + offset->Y)};
+				MapClass::Instance.GetCellAt(cell)->Flags |= static_cast<unsigned>(CellFlag::Fogged); // 0x5657A0; +0x140
+			}
+		} else {
+			Point2D const where{object->Location.X, object->Location.Y}; // +0x34; the executable hands the whole CoordStruct
+			MapClass::Instance.GetTargetCell(where)->Flags |= static_cast<unsigned>(CellFlag::Fogged); // 0x565730
+		}
+	}
+}
+
 #include "animtype/animtypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "drawing/drawing.h"

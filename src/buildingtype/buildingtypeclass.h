@@ -489,6 +489,14 @@ public:
 	// calls it.
 	static void Init_Cloak_And_ToTile();
 
+	// (?) The ToTile= tiles alone, as Init_Cloak_And_ToTile reads them:
+	// each type reads ToTile= from its rules section (CCINIClass::
+	// INI_Rules, 60 bytes, no default) and takes that tile when its index
+	// (IsometricTileTypeClass::FindIndex) lies in the tile array, keeping
+	// its ToTile otherwise. The scenario start (0x686B20) calls it. Named
+	// by behavior.
+	static void Init_ToTile();
+
 	// (?) GetRubbleImage for the damaged look: without a Rubble shape the
 	// type's own shape at half its frames plus 3, provided half its
 	// frames are more than 3. Quirk kept: with a Rubble shape, the shape

@@ -20,6 +20,7 @@ class BulletClass;
 class CaptureManagerClass;
 class EBolt;
 class EventClass;
+enum class EventType : unsigned char; // event/eventclass.h
 class FootClass;
 class HouseClass;
 class InfantryTypeClass;
@@ -1411,6 +1412,15 @@ public:
 	// ones for an elite techno. A voice of -1 falls back on one of the
 	// type's VoiceAttack list at random (nothing for an empty list).
 	virtual void VoiceAttack(AbstractClass * target);
+
+	// Slot 221 (+0x374, YRpp's name): the player asked this techno for an
+	// event of `type` (Idle, Scatter, Deploy ...) by a command. An event of
+	// that type for this techno (TargetClass of it) from the current
+	// player's house; while planning mode is on (Planning::IsActive) it is
+	// refused with a warning (Planning::WarnEventKind) and the answer is
+	// false; otherwise it is queued on EventClass::OutList (nothing when
+	// the queue is full) and the answer is true.
+	virtual bool ClickedEvent(EventType type);
 
 	// Slot 222 (+0x378): the player gave this techno `mission` with a
 	// click (YRpp's name; YRpp types `target` ObjectClass * and the two

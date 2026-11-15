@@ -4,6 +4,39 @@
 
 #include "runtime/vectorbuilt.h"
 
+// The (capacity, items) constructor: the template's, with every element
+// of the storage built as zeroes (both fields; ScoutStruct's flag as one
+// byte), the caller's buffer as well as a new block. A new block is counted
+// as owned even when the allocator returned null.
+
+// gamemd 0x5106E0 VectorClass<AngerStruct>::VectorClass(int, AngerStruct *)
+template<>
+VectorClass<AngerStruct>::VectorClass(int capacity, AngerStruct * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity != 0) {
+		Items = Vector_NewBuiltBlock(capacity, items);
+		IsAllocated = (items == nullptr);
+	}
+}
+
+// gamemd 0x510780 VectorClass<ScoutStruct>::VectorClass(int, ScoutStruct *)
+template<>
+VectorClass<ScoutStruct>::VectorClass(int capacity, ScoutStruct * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity != 0) {
+		Items = Vector_NewBuiltBlock(capacity, items);
+		IsAllocated = (items == nullptr);
+	}
+}
+
 // SetCapacity: every element of the new storage is built as zeroes first
 // (runtime/vectorbuilt.h).
 
@@ -53,3 +86,8 @@ template bool VectorClass<ScoutStruct>::operator==(VectorClass<ScoutStruct> cons
 template int VectorClass<ScoutStruct>::FindItemIndex(ScoutStruct const &) const;
 // gamemd 0x50F4A0 DynamicVectorClass<ScoutStruct>::FindItemIndex(ScoutStruct const &) const
 template int DynamicVectorClass<ScoutStruct>::FindItemIndex(ScoutStruct const &) const;
+
+// The house's connection points (HouseClass's constructor; vtable 0x7E5D08):
+// the template's body of runtime/vectorclass.h again.
+// gamemd 0x5105F0 VectorClass<IConnectionPoint *>::VectorClass(int, IConnectionPoint * *)
+template VectorClass<IConnectionPoint *>::VectorClass(int, IConnectionPoint * *);

@@ -2,8 +2,10 @@
 // (ScenarioClass::Clear_Scenario) and the three clears it calls that wave
 // 17a converted: the lights, the weather superweapons' state and the
 // scenario particle system's particles (wave 17a, foundation pass).
-// Expected values by hand from the disassembly; the four callees still
-// pending are seams whose handlers note when they ran.
+// Expected values by hand from the disassembly; the callees still pending
+// are seams whose handlers note when they ran (the object clear, the map's
+// Init_Clear and Init_Campaigns, real since wave 17b, are seen through
+// their effects and their own pending callees).
 //
 // VERIFIES 0x6851F0
 // VERIFIES 0x5549A0
@@ -15,6 +17,7 @@
 
 #include "abstracttype/abstracttypeclass.h"
 #include "audio/volumestruct.h"
+#include "campaign/campaignclass.h"
 #include "display/displayclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
@@ -24,6 +27,8 @@
 #include "object/pointerexpirednotification.h"
 #include "particle/particleclass.h"
 #include "particle/particlesystemclass.h"
+#include "planning/planningtokenclass.h"
+#include "platform/findfile.h"
 #include "radar/radareventclass.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
@@ -258,7 +263,11 @@ struct ClearSeen
 	bool MapRectZero = false;
 	bool MapSelf = false;
 	bool WaypointsCleared = false;
+	bool CampaignPattern = false;
 	bool LightningCleared = false;
+	bool PlanningLeft = false;
+	bool PlanningCleared = false;
+	int InitAtClear = -1;
 };
 ClearSeen clearSeen;
 
@@ -275,27 +284,45 @@ bool HoldsTile(DynamicVectorClass<AbstractTypeClass *> const & types)
 void TestClearScenario(W10a::World & world)
 {
 	W15aMap::NoCells cells;
-	Pending::Handler all(0x534450, [] {
+	// The object clear (Game::Clear_All_Objects, 0x534450) is real since
+	// wave 17b: it is seen at its first pending callee, the SHP
+	// references' clear (0x69E210, after the destroyed list, before any
+	// deletion), with the "scenario is being set up" counter raised; then
+	// by the deaths of what it deletes.
+	Pending::Handler all(0x69E210, [] {
 		Order += 'O';
+		clearSeen.InitAtClear = Unsorted::ScenarioInit;
 		clearSeen.TilesOut = !HoldsTile(AbstractTypeClass::Array);
 		clearSeen.RandomOff = ScenarioClass::Instance->Random.Disabled;
 		clearSeen.GlobalsLeft = ScenarioClass::Instance->GlobalVariables[3].Value; // cleared after
+		clearSeen.PlanningLeft = PlanningNodeClass::PlanningModeActive && Planning::PendingRefusal == 2;
 	});
-	Pending::Handler planning(0x6370B0, [] {
-		Order += 'P';
-		clearSeen.LightningCleared = LightningStorm::StartTime == -1;
-	});
-	Pending::Handler map(0x5BDF50, [](DisplayClass * self) {
+	// The planning mode's clear (0x6370B0) is real since wave 17b: it ran
+	// once the map's Init_Clear runs. The map's Init_Clear (0x5BDF50) and
+	// Init_Campaigns (0x52CB90) are real too since wave 17b (no longer
+	// seams): the first is seen through the sidebar's Init_Clear it calls
+	// first (0x6A5030, still pending) and its cursor fields, the second
+	// through its search for "BATTLEMD*.INI" (answered with no match, so
+	// that only the missing BATTLEMD.INI is read: no campaign).
+	Pending::Handler map(0x6A5030, [](MapClass * self) {
 		Order += 'M';
-		clearSeen.MapSelf = self == &DisplayClass::Instance;
+		clearSeen.LightningCleared = LightningStorm::StartTime == -1;
+		clearSeen.PlanningCleared = !PlanningNodeClass::PlanningModeActive && Planning::PendingRefusal == -1;
+		clearSeen.MapSelf = self == &MapClass::Instance;
 		RectangleStruct const & rect = MapClass::Instance.MapRect;
 		clearSeen.MapRectZero = rect.X == 0 && rect.Y == 0 && rect.Width == 0 && rect.Height == 0;
 	});
-	Pending::Handler campaigns(0x52CB90, [] {
+	auto const savedFirst = Platform::FindFirstHandler;
+	Platform::FindFirstHandler = [](char const * pattern, Platform::FindData *) {
 		Order += 'C';
+		clearSeen.CampaignPattern = std::strcmp(pattern, "BATTLEMD*.INI") == 0;
 		clearSeen.WaypointsCleared = ScenarioClass::Instance->Waypoints[5].X == UndefinedWaypointCell.X
 			&& ScenarioClass::Instance->Waypoints[5].Y == UndefinedWaypointCell.Y;
-	});
+		return Platform::Find_Invalid();
+	};
+	DisplayClass::Instance.MouseCursorIsMini = true;
+	DisplayClass::Instance.MouseCursorLastIndex = 7;
+	int const campaignsBefore = CampaignClass::Array.Count;
 
 	ScenarioClass & scenario = world.Scenario;
 	Order.clear();
@@ -346,11 +373,15 @@ void TestClearScenario(W10a::World & world)
 	LogicClass::LogicTags.AddItem(fakeTag);
 	MapClass::Instance.MapRect = RectangleStruct{0, 0, 4, 11};
 
-	// The objects: one deleted, a bullet still referenced (released,
-	// kept by the guard), a null entry.
+	// The objects: a unit and an object of the bullet kind (not in the
+	// bullets' list), both deleted by the object clear, the list's front
+	// entry until it is empty (slot 8: the bullet kind is not released
+	// there). (A null entry would hang that loop, as in the executable;
+	// Clear_Scenario's own loop, whose guard removes one, then finds the
+	// list empty.)
 	Mortal * const unit = new Mortal('u', AbstractType::Unit);
 	Mortal * const bullet = new Mortal('b', AbstractType::Bullet);
-	objects.AddItem(nullptr);
+	(void)bullet;
 	LogicClass::Instance.AddItem(unit);
 	ObjectClass::CurrentObjects.AddItem(unit);
 
@@ -369,18 +400,26 @@ void TestClearScenario(W10a::World & world)
 	int const systemDeaths = System::Deaths;
 
 	LightningStorm::StartTime = 5;
+	PlanningNodeClass::PlanningModeActive = true;
+	Planning::PendingRefusal = 2;
 	TechnoClass::TeamSelectNumber = 4;
 	TechnoClass::SidebarTabObjects[1] = reinterpret_cast<TechnoClass *>(0x60);
 	RadarEventClass::LastEventIndex = 2;
 
+	int const initBefore = Unsorted::ScenarioInit;
 	ScenarioClass::Clear_Scenario();
 
-	Check("clear: the seams in order (objects, planning, map, campaigns), the objects and tag types between",
-		Order == "OutPMC");
-	Check("clear: the unit deleted with relighting off", Order.find('u') != std::string::npos && Mortal::DarkDeath
+	Check("clear: the seams in order (objects, map, campaigns), the objects and the tag type deleted by the "
+		"object clear", Order == "OubtMC");
+	Check("clear: the object clear with the setup counter raised, lowered again",
+		clearSeen.InitAtClear == initBefore + 1 && Unsorted::ScenarioInit == initBefore);
+	Check("clear: the planning mode cleared (0x6370B0) after the objects, before the map's Init_Clear",
+		clearSeen.PlanningLeft && clearSeen.PlanningCleared);
+	// Clear_Scenario switches relighting off for its own deletion loop
+	// only, which finds the list empty after the object clear.
+	Check("clear: the objects deleted by the object clear, relighting on", !Mortal::DarkDeath
 		&& LightSourceClass::LightingEnabled);
-	Check("clear: a referenced bullet released and only unlisted", Order.find('b') == std::string::npos
-		&& objects.Count == 0);
+	Check("clear: the object list empty", objects.Count == 0);
 	Check("clear: the unique id 1,000,000, the random generator on again (off meanwhile)",
 		scenario.UniqueID == 1000000 && !scenario.Random.Disabled && clearSeen.RandomOff);
 	Check("clear: the volume asked for at full", ScenarioClass::VolumeBeforePause == 0x4000
@@ -402,19 +441,23 @@ void TestClearScenario(W10a::World & world)
 	Check("clear: the par times 3,600 and no par texts", scenario.ParTimeEasy == 3600 && scenario.ParTimeMedium == 3600
 		&& scenario.ParTimeDifficult == 3600 && scenario.UnderParTitle[0] == '\0' && scenario.OverParMessage[0] == '\0'
 		&& std::strcmp(scenario.UnderParTitle + 1, "nder") == 0);
-	Check("clear: the weather cleared before the planning tokens", clearSeen.LightningCleared);
+	Check("clear: the weather cleared before the map's Init_Clear", clearSeen.LightningCleared);
 	Check("clear: the map's rectangle zero for its Init_Clear, on the display", clearSeen.MapRectZero
 		&& clearSeen.MapSelf);
 	Check("clear: the logic layer and the selection emptied", LogicClass::Instance.Count == 0
 		&& ObjectClass::CurrentObjects.Count == 0 && ObjectClass::CurrentObjects.Items == nullptr);
 	Check("clear: the waypoints undefined before the campaigns", clearSeen.WaypointsCleared);
+	Check("clear: the map's Init_Clear (0x5BDF50) reset the cursor after the sidebar's",
+		!DisplayClass::Instance.MouseCursorIsMini && DisplayClass::Instance.MouseCursorLastIndex == 0);
+	Check("clear: Init_Campaigns (0x52CB90) searched for BATTLEMD*.INI, no campaign read",
+		clearSeen.CampaignPattern && CampaignClass::Array.Count == campaignsBefore);
+	Platform::FindFirstHandler = savedFirst;
 	Check("clear: the particle system deleted and forgotten", System::Deaths == systemDeaths + 1
 		&& Game::ScenarioParticleSystem == nullptr);
 	Check("clear: hotkeys, tab objects and the ring reset", TechnoClass::TeamSelectNumber == -1
 		&& TechnoClass::SidebarTabObjects[1] == nullptr && RadarEventClass::LastEventIndex == -1);
 
 	// Tidy up.
-	delete bullet;
 	IsometricTileTypeClass::Array.Count = tilesBefore;
 	types.RemoveItem(types.Count - 1);
 	types.RemoveItem(types.Count - 1);

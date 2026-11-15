@@ -68,6 +68,66 @@ void DisplayClass::ShroudCell(CellStruct const & at)
 	}
 }
 
+// gamemd 0x4ACBC0 DisplayClass::GrowFog() (?)
+void DisplayClass::GrowFog()
+{
+	unsigned const center = static_cast<unsigned>(CellFlag::CenterRevealed);
+	unsigned const edge = static_cast<unsigned>(CellFlag::EdgeRevealed);
+	unsigned const mark = static_cast<unsigned>(CellFlag::IsPlot);
+	CellIteratorReset(); // 0x578350
+	for (CellClass * cell = CellIteratorNext(); cell != nullptr; cell = CellIteratorNext()) { // 0x578290
+		if ((cell->Flags & center) == 0 && (cell->Flags & edge) != 0) { // +0x140
+			cell->Flags |= mark;
+		}
+	}
+	SeeGroundObjects(false, 1); // 0x4ADFF0
+	CellIteratorReset();
+	for (CellClass * cell = CellIteratorNext(); cell != nullptr; cell = CellIteratorNext()) {
+		if ((cell->Flags & mark) != 0) {
+			cell->Flags &= ~mark;
+			CellStruct const at = cell->MapCoords; // +0x24, copied to the stack
+			FogCell(at); // 0x4ACC50
+		}
+	}
+}
+
+// gamemd 0x4ACC50 DisplayClass::FogCell(CellStruct const &) (?)
+void DisplayClass::FogCell(CellStruct const & at)
+{
+	if (!CoordinatesLegal(at)) { // 0x568300
+		return;
+	}
+	CellClass * const cell = GetCellAt(at); // 0x5657A0
+	unsigned const revealed = static_cast<unsigned>(CellFlag::CenterRevealed) | static_cast<unsigned>(CellFlag::EdgeRevealed);
+	bool const wasRevealed = (cell->Flags & revealed) != 0; // kept in the argument's stack slot
+	cell->Foggedness = -2; // +0x121
+	cell->Flags &= ~revealed; // +0x140
+	if ((cell->AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) != 0) { // +0x12C
+		TacticalClass::Instance->RegisterCellAsVisible(cell); // 0x887324; 0x6DA7D0
+	}
+	for (int i = 0; i < 8; ++i) {
+		CellStruct const next{static_cast<short>(at.X + Unsorted::AdjacentCell[i & 7].X), // 0x89F688
+			static_cast<short>(at.Y + Unsorted::AdjacentCell[i & 7].Y)};
+		CellClass * const neighbour = GetCellAt(next);
+		CellStruct const coords = neighbour->MapCoords; // +0x24: the cell's own, not `next`
+		int const occlusion = TacticalClass::Instance->GetOcclusion(coords, true); // 0x6D8700
+		int const foggedness = static_cast<signed char>(neighbour->Foggedness); // +0x121, movsx
+		if (occlusion == -2 && foggedness != -2) {
+			FogCell(next);
+		} else if (((neighbour->Flags & static_cast<unsigned>(CellFlag::CenterRevealed)) != 0
+				|| occlusion != foggedness)
+			&& occlusion >= 0 && foggedness >= -1) {
+			neighbour->Foggedness = static_cast<char>(occlusion);
+			neighbour->Flags = (neighbour->Flags & ~static_cast<unsigned>(CellFlag::CenterRevealed))
+				| static_cast<unsigned>(CellFlag::EdgeRevealed);
+			TacticalClass::Instance->RegisterCellAsVisible(neighbour);
+		}
+	}
+	if (wasRevealed) {
+		cell->FogCell(); // 0x486A70
+	}
+}
+
 // gamemd 0x4ADFF0 DisplayClass::SeeGroundObjects(bool, unsigned) (?)
 void DisplayClass::SeeGroundObjects(bool skipBuildings, unsigned seen)
 {

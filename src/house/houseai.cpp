@@ -11,6 +11,7 @@
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/math.h"
+#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "super/superclass.h"
@@ -143,4 +144,10 @@ void HouseClass::DefendAgainstSuperWeapon(SuperClass * super, CellStruct const &
 	}
 	PreferredDefensiveCell = defend;                         // +0x54F4
 	PreferredDefensiveCellStartTime = Unsorted::CurrentFrame; // +0x54FC, 0xA8ED84
+}
+
+// pending 0x4F8440 HouseClass::Update()
+void HouseClass::Update()
+{
+	Pending::Call<void>(0x4F8440, this);
 }
