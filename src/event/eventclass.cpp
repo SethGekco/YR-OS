@@ -5,6 +5,7 @@
 #include "game/globals.h"
 #include "ipx/ipxaddressclass.h"
 #include "scenario/scenarioclass.h"
+#include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 #include "ui/ownerdraw.h"
@@ -391,11 +392,33 @@ bool EventClass::Queue_Options()
 	return OutList.Add(event); // inlined
 }
 
-// pending 0x64C380 EventClass::Execute_DoList(int, int, void *, void *, void *) (?)
-int EventClass::Execute_DoList(int players, int houseIndex, void * connections, void * table1, void * table2)
+// gamemd 0x6470F0 EventClass::Queue_PageUser() (?)
+bool EventClass::Queue_PageUser()
 {
-	return Pending::Call<int>(0x64C380, players, houseIndex, connections, table1, table2);
+	HouseClass const * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	if (player->IsWinner || player->IsLoser || player->IsGameOver) { // +0x1F7, +0x1F8, +0x1F6
+		return false;
+	}
+	EventClass const event(player->ArrayIndex, EventType::PageUser); // +0x30; 0x4C66C0
+	return OutList.Add(event); // inlined: the copy, timeGetTime, Count and Tail
 }
+
+// gamemd 0x6471A0 EventClass::Queue_Exit() (?)
+bool EventClass::Queue_Exit()
+{
+	EventType type = EventType::Exit;
+	// The kind's byte is set in a stack dword and the whole dword pushed;
+	// the constructor reads the byte.
+	if (SessionClass::Instance.GameMode == 4 && Game::Network::UseRouteServer // 0xA8B238; 0xA8DBA0
+		&& NodeNameType::Array.Count > 2                                      // 0xA8DA84
+		&& SessionClass::Instance.Am_I_Master(nullptr)) {                     // 0x697E70
+		type = EventType::AboutToExit;
+	}
+	EventClass const event(HouseClass::CurrentPlayer->ArrayIndex, type); // 0xA83D4C, +0x30; 0x4C66C0
+	return OutList.Add(event); // inlined
+}
+
+// EventClass::Execute_DoList (0x64C380): event/eventdolist.cpp.
 
 // pending 0x64DEA0 EventClass::Print_CRCs_Current_Player(EventClass*)
 void EventClass::Print_CRCs_Current_Player(EventClass * event)

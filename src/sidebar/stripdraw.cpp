@@ -31,8 +31,7 @@
 #include <cstdarg>
 #include <cstddef>
 
-// The map object's diplomacy rows (MERGE: TabClass::Instance is the map
-// object's tab layer).
+// The map object's diplomacy rows, read by their addresses.
 HouseClass * (&SidebarClass::ObserverHouses)[8] = ScrollClass::Instance.DiplomacyHouses;    // 0x884B94
 int (&SidebarClass::ObserverKills)[8] = ScrollClass::Instance.DiplomacyKills;               // 0x884BB4
 int (&SidebarClass::ObserverUnits)[8] = ScrollClass::Instance.DiplomacyOwned;               // 0x884BD4

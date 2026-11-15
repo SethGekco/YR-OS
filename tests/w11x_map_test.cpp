@@ -966,8 +966,11 @@ void TestZoom()
 	Check("ZoomIn answers true", action.ZoomIn(nullptr, nullptr, nullptr, NoCell));
 	Check("ZoomIn: the input manager, the cursor hidden, the screen drawn", calls.size() == 4
 		&& Was(0, 0x53E770, {0}) && Was(1, 0x53E770, {0}) && Was(2, 0x7B9610, {}) && Was(3, 0x4F45B0, {Map()}));
-	Check("ZoomIn: input locked, a redraw asked for, one second slept", Unsorted::UserInputLocked && world.Tactical.Redrawing
-		&& slept == 1000);
+	// The redraw ZoomIn asks for (RedrawSidebar(0) sets the view's
+	// Redrawing) is drawn by the screen drawn after it: the last tactical
+	// pass (TacticalClass::Render, real since wave 19g) clears it again.
+	Check("ZoomIn: input locked, the redraw drawn, one second slept", Unsorted::UserInputLocked
+		&& !world.Tactical.Redrawing && slept == 1000);
 	if (declared) {
 		Check("ZoomIn: the view takes the rules' factor", ZoomOf(&world.Tactical) == 0.85);
 	}
@@ -981,8 +984,8 @@ void TestZoom()
 	Check("ZoomOut: the input manager, the cursor shown, the screen drawn", calls.size() == 4
 		&& Was(0, 0x53E770, {0}) && Was(1, 0x53E770, {0}) && Was(2, 0x7B9750, {}) && Was(3, 0x4F45B0, {Map()}));
 	Game::hWnd = pumpWindow;
-	Check("ZoomOut: the lock is the scenario's own (off), a redraw, no sleep", !Unsorted::UserInputLocked
-		&& world.Tactical.Redrawing && slept == 0);
+	Check("ZoomOut: the lock is the scenario's own (off), the redraw drawn, no sleep", !Unsorted::UserInputLocked
+		&& !world.Tactical.Redrawing && slept == 0);
 	if (declared) {
 		Check("ZoomOut: factor 1", ZoomOf(&world.Tactical) == 1.0);
 	}

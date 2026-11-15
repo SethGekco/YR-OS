@@ -35,6 +35,12 @@ template<>
 bool VectorClass<WaypointClass>::SetCapacity(int capacity, WaypointClass * items);
 template<>
 bool DynamicVectorClass<WaypointClass>::SetCapacity(int capacity, WaypointClass * items);
+// The constructor: as the template's, but the storage is built all zero
+// in the same way (the caller's buffer, not owned, or a new block that
+// counts as owned even when none could be had), with the same deliberate
+// change for a caller's buffer.
+template<>
+VectorClass<WaypointClass>::VectorClass(int capacity, WaypointClass * items);
 
 // A path of waypoints (waypoint-mode planning): an AbstractClass (0x24
 // bytes), the index the path loops back to, and the waypoints. Names from
@@ -107,6 +113,11 @@ public:
 	// Whether a waypoint in the same cell as `waypoint` exists; its index is
 	// left in CurrentWaypointIndex when one does.
 	bool WaypointExistsAt(WaypointClass const * waypoint);
+
+	// (?) The path emptied: Waypoints cleared (its slot 3) and
+	// CurrentWaypointIndex back to -1. Nothing in the executable calls it
+	// (no call or vtable entry reaches 0x763BE0). Named by behavior.
+	void Clear();
 
 	int CurrentWaypointIndex = -1;                 // +0x24 YRpp: "seems that way"
 	DynamicVectorClass<WaypointClass> Waypoints;   // +0x28

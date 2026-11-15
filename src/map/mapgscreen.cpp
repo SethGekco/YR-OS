@@ -7,6 +7,7 @@
 #include "graphics/abuffer.h"
 #include "graphics/zbuffer.h"
 #include "platform/com.h"
+#include "sidebar/sidebarclass.h"
 
 // The GScreenClass part of the map object (vtable 0x7EA6FC) and MapClass's
 // Init_Clear. See map/mapclass.h.
@@ -46,6 +47,16 @@ unsigned long MapClass::Release()
 void MapClass::GScreenOneTime()
 {
 	DisplayClass::Buttons = nullptr; // 0xA8EF54
+}
+
+// gamemd 0x4F42B0 GScreenClass::Init(int)
+void MapClass::GScreenInit(int theater)
+{
+	(void)theater; // not read
+	// Slots 7 and 8 on `this`, the one map object: MouseClass's
+	// Init_Clear (0x5BDF50) and ScrollClass's Init_IO (0x40D270).
+	MouseInitClear();
+	ScrollClass::Instance.Init_IO();
 }
 
 // gamemd 0x4F42D0 GScreenClass::Init_Clear()

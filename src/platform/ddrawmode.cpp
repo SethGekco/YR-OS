@@ -37,6 +37,18 @@ int NoPalette(IDirectDraw * object, unsigned flags, PaletteEntry * entries, IDir
 	return DD_OK;
 }
 
+int NoRestoreDisplayMode(IDirectDraw * object)
+{
+	(void)object;
+	return DD_OK;
+}
+
+unsigned NoRelease(IDirectDraw * object)
+{
+	(void)object;
+	return 0;
+}
+
 } // namespace
 
 int (*DirectDrawCreate)(IDirectDraw ** object) = NoDirectDraw;
@@ -44,5 +56,7 @@ int (*SetCooperativeLevel)(IDirectDraw * object, void * window, unsigned flags) 
 int (*SetDisplayMode)(IDirectDraw * object, int width, int height, int bits) = NoDisplayMode;
 int (*CreatePalette)(IDirectDraw * object, unsigned flags, PaletteEntry * entries, IDirectDrawPalette ** palette,
 	void * outer) = NoPalette;
+int (*RestoreDisplayMode)(IDirectDraw * object) = NoRestoreDisplayMode;
+unsigned (*ReleaseDirectDraw)(IDirectDraw * object) = NoRelease;
 
 } // namespace Platform

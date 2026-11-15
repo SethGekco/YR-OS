@@ -7,7 +7,6 @@
 
 #include <cstdarg>
 
-PowerClass PowerClass::Instance;
 WideChar PowerClass::PowerTipBuffer[0x80] = {}; // 0xAC4D30
 
 namespace {
@@ -28,7 +27,7 @@ void FormatPowerTip(WideChar const * format, ...)
 WideChar const * PowerClass::GetToolTip(unsigned id)
 {
 	if (id != 999) {
-		return RadarClass::Instance.GetToolTip(id); // 0x658770 (MERGE: this object)
+		return RadarClass::GetToolTip(id); // 0x658770 on `this`
 	}
 	HouseClass const * const player = HouseClass::CurrentPlayer; // 0xA83D4C
 	FormatPowerTip(StringTable::LoadString("TXT_POWER_DRAIN", nullptr, "D:\\ra2mdpost\\Power.CPP", 0x29E), // 0x836DA8, 0x836DB8
@@ -82,8 +81,8 @@ void DrawPowerPiece(int frame, int x, int y, RectangleStruct const & bounds)
 // gamemd 0x63FB20 PowerClass::Draw(bool)
 void PowerClass::Draw(bool full)
 {
-	// 0x884B8D is the Map object's +0x53A5, its sidebar layer's
-	// IsSidebarActive (MERGE: this object).
+	// 0x884B8D is the map object's +0x53A5, its sidebar layer's
+	// IsSidebarActive, read by its address.
 	if ((full || PowerNeedRedraw) && TabClass::Instance.IsSidebarActive) { // +0x150C
 		PowerNeedRedraw = false;
 		SidebarClass::ActiveStripChanged = true; // 0xB0B518
@@ -128,7 +127,7 @@ void PowerClass::Draw(bool full)
 			}
 		}
 	}
-	RadarClass::Instance.Draw(full); // 0x653100 on the map object (MERGE: this object)
+	RadarClass::Draw(full); // 0x653100 on `this`
 }
 
 #include "building/buildingclass.h"
@@ -231,7 +230,7 @@ void StartSystemTimer(CDTimerClass & timer, int duration)
 // gamemd 0x63FEA0 PowerClass::Update(int const &, Point2D const &)
 void PowerClass::Update(int const & key, Point2D const & mouse)
 {
-	if (TabClass::Instance.IsSidebarActive) { // 0x884B8D (MERGE: this object's +0x53A5)
+	if (TabClass::Instance.IsSidebarActive) { // 0x884B8D, the map object's +0x53A5 read by its address
 		if (!unknown_bool_1538 && unknown_151C > 0 && SystemTimeLeft(unknown_timer_1510) == 0) { // +0x1538, +0x151C, +0x1510
 			PowerNeedRedraw = true; // +0x150C
 			--unknown_151C;
@@ -319,7 +318,7 @@ void PowerClass::Update(int const & key, Point2D const & mouse)
 			}
 		}
 	}
-	RadarClass::Instance.Update(key, mouse); // 0x653850 (MERGE: this object)
+	RadarClass::Update(key, mouse); // 0x653850 on `this`
 }
 
 #include "file/filesystem.h"
@@ -332,13 +331,13 @@ bool PowerClass::PowerBarShapeOwned = false; // 0xAC4E78
 // gamemd 0x63F7B0 PowerClass::One_Time()
 void PowerClass::One_Time()
 {
-	RadarClass::Instance.One_Time(); // a jump to 0x652CF0 (MERGE: this object)
+	RadarClass::One_Time(); // a jump to 0x652CF0, on `this`
 }
 
 // gamemd 0x63F730 PowerClass::Init_Clear()
 void PowerClass::Init_Clear()
 {
-	RadarClass::Instance.Init_Clear(); // 0x652DE0 (MERGE: this object)
+	RadarClass::Init_Clear(); // 0x652DE0 on `this`
 	PowerOutput = -1; // +0x153C
 	PowerDrain = -1;  // +0x1540
 	// Each timer is copied from a stack timer started on the system clock
@@ -359,7 +358,7 @@ void PowerClass::Init_Clear()
 // gamemd 0x63F7E0 PowerClass::DisposeOfArt()
 void PowerClass::DisposeOfArt()
 {
-	RadarClass::Instance.DisposeOfArt(); // 0x652D90 (MERGE: this object)
+	RadarClass::DisposeOfArt(); // 0x652D90 on `this`
 	if (PowerBarShapeOwned) { // 0xAC4E78
 		::operator delete(PowerBarShape); // 0xAC4E74; 0x7C8B3D
 		PowerBarShapeOwned = false;
@@ -370,6 +369,6 @@ void PowerClass::DisposeOfArt()
 // gamemd 0x63F7C0 PowerClass::Init_For_House()
 void PowerClass::Init_For_House()
 {
-	RadarClass::Instance.Init_For_House(); // 0x652E90 (MERGE: this object)
+	RadarClass::Init_For_House(); // 0x652E90 on `this`
 	PowerBarShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("POWERP.SHP", PowerBarShapeOwned)); // 0x836D9C; 0x4A38D0
 }

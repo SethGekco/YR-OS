@@ -149,7 +149,7 @@ void TabClass::Update(int const & key, Point2D const & mouse)
 		VocClass::PlayGlobal(RulesClass::Instance->GUICloseSound, 0x2000, 1.0f, nullptr); // +0x198; 0x750920
 		if (ThumbActive) { // +0x5544
 			RemoveCommandButtons(); // 0x6D04D0
-			DisplayClass::Instance.RemoveButton(&InitialValues::g_b0ccb0); // slot 13 (+0x34) of `this` (MERGE)
+			RemoveButton(&InitialValues::g_b0ccb0); // slot 13 (+0x34) of `this`
 			for (int i = 0; i < 25; ++i) {
 				if (ShapeButtonClass * const button = ShapeButtonClass::GetButton(i)) { // 0x6CFD40
 					ToolTipManager::GameInstance->Remove(button->ID); // 0x887368; 0x724730; +0x24
@@ -157,7 +157,7 @@ void TabClass::Update(int const & key, Point2D const & mouse)
 			}
 			ToolTipManager::GameInstance->Remove(0xF0);
 			ThumbActive = false;
-			DisplayClass::Instance.AddButton(&InitialValues::g_b0cc40); // slot 12 (+0x30)
+			AddButton(&InitialValues::g_b0cc40); // slot 12 (+0x30) of `this`
 			ShapeButtonClass::SetToolTip(&InitialValues::g_b0cc40, "Tip:ThumbClosed"); // 0x6D09C0; 0x842838
 			MissionTimerPinged = true;
 			MapClass::Instance.RedrawSidebar(0);
@@ -168,7 +168,7 @@ void TabClass::Update(int const & key, Point2D const & mouse)
 		if (SessionClass::Instance.MultiplayerObserver == 0) { // 0xA8B538
 			VocClass::PlayGlobal(RulesClass::Instance->GUIOpenSound, 0x2000, 1.0f, nullptr); // +0x194
 			if (!ThumbActive) {
-				DisplayClass::Instance.RemoveButton(&InitialValues::g_b0cc40);
+				RemoveButton(&InitialValues::g_b0cc40); // slot 13 of `this`
 				ToolTipManager::GameInstance->Remove(0xF1);
 				ThumbActive = true;
 				AddCommandButtons(); // 0x6D1200

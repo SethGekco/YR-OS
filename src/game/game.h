@@ -1,6 +1,7 @@
 #pragma once
 
 #include "runtime/structures.h"
+#include "runtime/timer.h"
 
 // Free functions of the game that YRpp lists under Game:: (Unsorted.h). The
 // variables are in game/globals.h.
@@ -93,12 +94,120 @@ void FreeGameData();
 // by behavior.
 void InitEncryptionKeys();
 
-// The game's idle work while something waits on the clock (YRpp's name):
-// the sound and the network sessions are serviced (323 bytes, with the
-// 2,352 bytes of 0x48D1E0 for an internet game). Not converted: a pending
-// seam (runtime/pending.h) whose test handler has the signature void().
-// Fade_Palette_To gets its address from NukeStrikeAt (0x4251F0).
+// The game's idle work while something waits on the clock (YRpp's name;
+// wave 19a, network pass): the sound is serviced (0x406F70, the audio
+// code's, a seam: tests that count idle calls answer that address), the
+// first in-game movie asked whether it waits (InGameMovies, slot 2, the
+// answer dropped, when the list has one and it is not null); a LAN or
+// internet game (GameMode 3 or 4) services its global channel
+// (Service_Global_Channel). A modem game (GameMode 1 with ModemFlags bit
+// 1, or GameMode 2; GameMode 1 without the bit ends here) services the
+// null-modem connection (NullModemClass::Instance.Service) and, while the
+// scenario's byte +0x3598 is set (the loading screen of a modem game),
+// reads every message waiting there (Get_Message): a progress message
+// (its first word 0x6C) of another player (its byte +0x18 not the
+// session's +0x28F8) puts that player's percentage (the int at +0x19) on
+// the loading screen as player 1 (ProgressScreenClass::SetPlayerProgress,
+// position -1, -1; quirk kept: the player's number is not used). An
+// internet game (GameMode 4) without WOL::PumpHeld lets the online
+// objects pump their messages (WOL::Chat slot 3 while WOL::ChatHeld is
+// clear, WOL::NetUtil slot 7) once a second: when the clock in seconds
+// (the C runtime's time) differs from WOL::LastPumpTime, which then
+// becomes it. Fade_Palette_To gets its address from NukeStrikeAt
+// (0x4251F0).
 void CallBack();
+
+// (?) CallBack, then false: a callback with a byte answer (no caller in
+// the call graph; its address is taken). Named by behavior.
+bool CallBack_False();
+
+// (?) CallBack's modem part alone: in a GameMode 2 game, or with the
+// session's ModemFlags bit 1 (whatever the mode), the null-modem
+// connection is serviced and the loading screen's progress messages read
+// as CallBack does. No caller in the call graph (its address is taken).
+// Named by behavior.
+void Service_Modem_Progress();
+
+// (?) The global channel of a LAN or internet game serviced; CallBack
+// calls it in GameMode 3 and 4. The port probes' countdown (PortProbeTimer)
+// is made the first time (1,200 system clock ticks, the word at
+// 0x81D4E4). Then the message pump (Message_Pump) and the IPX manager's
+// Service run. An internet game (GameMode 4) does nothing more while the
+// lobby runs (SessionClass::InLobby); otherwise, once the countdown has
+// run out (or with the session's unknown_306C set) and while there are
+// nodes, after another pump and Service and with nothing waiting to go
+// out on the global channel (Global_Num_Send 0), it probes the other
+// players' ports (NET_PORT_PROBE, by the debug texts): a 0x5B-byte packet
+// of command 0x29 with the first node's name (narrowed) at +4; the route
+// off (NetQueue::Route_Off_Online); to each node from the second on with
+// a port (SessionClass::Ports, not 0) the packet without an
+// acknowledgement to its address and port, a pump and Service; when the
+// node is in a player row (PlayerRowNodes, by the narrowed names compared
+// without case) and its row's last probe answer (PortProbeTimes, on
+// TickStopwatch) is more than 2,400 ticks old (40 seconds), the packet
+// again to its "mangled port from pserver" (the word at the node's +0x83)
+// when that is not the port and at least 0x400. Then up to 120 ticks
+// while the global channel has packets to send, a pump and Service each
+// round; the countdown restarts (1,200), unknown_306C is cleared and the
+// route on again (Global_Route_On). Unless the lobby runs, every packet
+// waiting on the global channel (Get_Global_Message into the session's
+// GlobalReceivePacket, GlobalReceiveLength, GlobalReceiveAddress and
+// GlobalReceiveProductID) of this game's product (0xAA04) is handled by
+// its command, a pump and Service after each (whatever its product):
+// - 10: every connection whose address equals the sender's
+//   (IPXAddressClass::operator==) is destroyed (SessionClass::
+//   Destroy_Connection, error 0; quirk kept: the connection after a
+//   destroyed one is passed over);
+// - 0xC (a chat): with the session's unknown_23D5 clear or the packet's
+//   NameCRC Game::NetworkText's (Name_CRC), and through the route server
+//   (Network::UseRouteServer) only when its channels (ChatMask) include
+//   the first node's house's (OwnerTalkClass::GetChannel): the line on
+//   the message list (the sender's name widened, its colour as the id and
+//   the scheme, style 0x4046, ChatTimeout), the incoming message sound
+//   (RulesClass::IncomingMessage, panning 0x2000, full volume), the
+//   sidebar redrawn (2) and the text copied to SessionClass::LastMessage;
+// - 0xF (NET_PROGRESS_REPORT): the first node of the sender's computer
+//   (IPXAddressClass::IsSameNode) and name (without case) gets the
+//   packet's int at +0x2F on the loading screen (ProgressScreenClass::
+//   SetPlayerProgress, that node's index, position -1, -1);
+// - 0x10, 0x13: nothing;
+// - 0x1C: the packet kept (NetQueue::Keep_Packet);
+// - 0x1D (a taunt): checked as a chat (its CRC at +0x35), then played
+//   (VoxClass::PlayTaunt with the byte at +0x30) with LANTaunts in a LAN
+//   game (3) or WOLTaunts in an internet game (4);
+// - 0x20, 0x21, 0x22: a beacon placed (BeaconManagerClass::PlaceBeacon:
+//   the house the byte at +0x3C, the position at +0x2F, the slot the byte
+//   at +0x3B), deleted (the same house and slot) or given its text (the
+//   text at +0x31, the house the byte at +0x30, the slot the byte at
+//   +0x2F, not sent on); the bytes read as signed;
+// - 0x27 (NET_IM_STILL_HERE): in an internet game through the route
+//   server, the first connection whose id is the int at +0x2F is marked
+//   heard (NetQueue::Mark_Heard with its index);
+// - 0x29 (NET_PORT_PROBE): every node of the sender's computer and name
+//   gets its row's PortProbeTimes set to the stopwatch's reading (when it
+//   is in a row), and when the sender's port (the address's first word)
+//   is not both the node's address's and its Ports entry, that port (1234
+//   for 0) becomes its Ports entry and its address's port;
+// - 0x2F (NET_PORT_UNREACHABLE): in an internet game with a network
+//   interface, the address OwnerTalkClass::Address_Of gives for the
+//   sender's name is marked unreachable (UDPInterfaceClass slot 30);
+// - any other command: the network dialogs' query answer
+//   (Seam::NetShare_Answer_Query, with the sender's address).
+// The debug prints are compiled out. Named by behavior.
+void Service_Global_Channel();
+
+// (?) Service_Global_Channel's countdown to its next port probes (its
+// function-local static at 0x89E920, on the system clock; made the first
+// time, PortProbeTimerMade, bit 0 of 0x89E950, its destructor registered
+// with atexit, nothing to undo here). Named by behavior.
+extern CDTimerClass PortProbeTimer; // 0x89E920
+extern bool PortProbeTimerMade;
+
+// (?) The placeholder nodes deleted (NetShare::DeletePlaceholders), then
+// FreeNetworkInterface's work in line: NetworkText emptied and the
+// network interface deleted (slot 0), its pointer cleared. Named by
+// behavior.
+void FreeNetworkAndPlaceholders();
 
 // (?) Switches the game's window and display to `width` x `height` (a
 // __fastcall: width in ECX, height in EDX); named by behavior after its log

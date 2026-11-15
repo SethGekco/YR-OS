@@ -647,10 +647,14 @@ struct Stage
 		world.At(7, 7).AltFlags = static_cast<unsigned>(AltCellFlag::Mapped);
 		// The witness is off the map until a kind that blasts it puts it
 		// there (the real callees that walk TechnoClass::Array pass over a
-		// techno in limbo; this one has no owner).
+		// techno in limbo). It belongs to house B: the tactical passes of
+		// the screen ZoomIn and ZoomOut draw (real since wave 19g) ask every
+		// techno's owner whether the player controls it, as the executable,
+		// whose technos all have one.
 		witness.InLimbo = true;
 		witness.IsOnMap = false;
 		witness.NextObject = nullptr;
+		witness.Owner = &b;
 		// Ore only for kind 0x3B; an index for BuildingClass::EjectOccupants
 		// (converted) to reset.
 		f.crateType.Tiberium = false;

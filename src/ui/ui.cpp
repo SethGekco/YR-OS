@@ -3,17 +3,22 @@
 #include "game/game.h"
 #include "game/globals.h"
 #include "game/mainloop.h"
+#include "graphics/surface.h"
+#include "platform/keyboard.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
-#include "runtime/pending.h"
+#include "platform/wprintf.h"
 #include "shell/gamewindow.h"
 #include "sidebar/sidebarclass.h"
 #include "session/sessionclass.h"
+#include "text/stringtable.h"
 #include "ui/dialogcontrolclass.h"
+#include "ui/dialogshims.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/ownerdraw.h"
 #include "ui/titlepicture.h"
 
+#include <cstdarg>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -382,8 +387,262 @@ std::intptr_t UI::StatusDialogProc(void * dialog, unsigned message, std::uintptr
 	return 0;
 }
 
-// pending 0x622B50 UI::StandardWndProc(HWND, UINT, WPARAM, LPARAM)
+// gamemd 0x622B50 UI::StandardWndProc(HWND, UINT, WPARAM, LPARAM)
 std::intptr_t UI::StandardWndProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x622B50, window, message, wParam, lParam);
+	// A __fastcall: the window in ECX, the message in EDX, wParam and lParam
+	// on the stack. No message reads wParam.
+	static_cast<void>(wParam);
+	switch (message) {
+	case 0x2: // WM_DESTROY
+		RemoveModelessDialog(window); // 0x5D4ED0
+		--Unsorted::WSDialogCount;    // 0xA8ED8C
+		Platform::Set_Focus(Game::hWnd); // 0x7E13CC; 0xB73550
+		return 0;
+
+	case 0xF: { // WM_PAINT
+		// The lookup of 0xAC1B00 inline (its KeyHash, 0x625070).
+		OwnerDrawDialogElement * const element = OwnerDraw::Dialogs.Find(window);
+		if (element == nullptr) {
+			return 0;
+		}
+		if (element->SkipDraw()) { // +0xBC
+			Platform::Validate_Rect(window, nullptr); // 0x7E1478
+			return 1;
+		}
+		OwnerDraw::Paint(window); // 0x621E90
+		OwnerDrawDialogElement * fading = nullptr;
+		OwnerDraw::Dialogs.FindValue(window, &fading); // 0x624760
+		if (fading != nullptr && fading->HasFadeAnimation()) { // +0xBE
+			void * const control = Platform::Get_Dialog_Item(window, 0x71A); // 0x7E14A8
+			if (control != nullptr) {
+				Platform::Send_Message(control, 0x4E2, 0, 0); // 0x7E14A4
+			}
+			OwnerDraw::DrawCampaignMenuTransition(window, false); // 0x6071E0
+			// Deliberate: cleared only while the element is still the
+			// window's (the executable writes through its pointer).
+			if (OwnerDraw::Dialogs.Find(window) == fading) {
+				fading->SetHasFadeAnimation(false);
+			}
+		}
+		Platform::Validate_Rect(window, nullptr);
+		return 0;
+	}
+
+	case 0x14: // WM_ERASEBKGND
+		return 1;
+
+	case 0x2B: // WM_DRAWITEM
+		OwnerDraw::DrawItem(reinterpret_cast<OwnerDraw::DrawItemStruct const *>(lParam)); // 0x6213A0
+		return 1;
+
+	case 0x84: { // WM_NCHITTEST: the tooltip's text for the control under the mouse
+		void * const tooltip = Platform::Get_Dialog_Item(window, 0x695); // 0x7E14A8
+		if (tooltip == nullptr) {
+			return 0;
+		}
+		// Quirk kept: the coordinates unsigned (LOWORD, HIWORD), the point
+		// taken from the window's corner (not its client area's).
+		auto const packed = static_cast<std::uint32_t>(lParam);
+		std::uint32_t const x = packed & 0xFFFF;
+		std::uint32_t const y = packed >> 16;
+		// Deliberate: zero when GetWindowRect fails (the executable reads the
+		// stack).
+		LTRBStruct rect{};
+		Platform::Get_Window_Rect(window, &rect); // 0x7E13BC
+		WideWstring text; // 0x7B66C0
+		Point2D const point{static_cast<int>(x) - rect.Left, static_cast<int>(y) - rect.Top};
+		void * const control = Platform::Child_Window_From_Point(window, point, 1); // 0x7E13B8; CWP_SKIPINVISIBLE
+		if (control != nullptr) {
+			auto const position = static_cast<std::intptr_t>(y << 16 | x);
+			auto const value = static_cast<int>(Platform::Send_Message(control, 0x4E8, 0, position));
+			text = OwnerDraw::GetTooltipText(window, control, value); // 0x603F00; 0x7B6720, 0x7B68E0
+			if (text.PeekBuffer()[0] == 0) { // wcscmp against u"" (0x7CA5D3; 0x887734)
+				// GetTooltipText inline, the value -1.
+				OwnerDraw::TooltipTextRequest request;
+				request.Control = control;
+				request.Value = -1;
+				Platform::Send_Message(window, 0x4E9, 0, reinterpret_cast<std::intptr_t>(&request));
+				text = WideWstring(request.Text);
+				if (text.PeekBuffer()[0] == 0) {
+					char const * const label = OwnerDraw::GetTooltipStringLabel(window, control); // 0x6040B0
+					WideChar const * const found = label != nullptr
+						? StringTable::LoadString(label, nullptr, "D:\\ra2mdpost\\ownrdraw.cpp", 0x7A5) // 0x734E60; 0x833730
+						: u"";
+					text = WideWstring(found); // 0x7B66D0
+				}
+			}
+		}
+		Platform::Send_Message(tooltip, 0x4B2, 0, reinterpret_cast<std::intptr_t>(text.PeekBuffer())); // 0x7B7140
+		return 0;
+	}
+
+	case 0x110: { // WM_INITDIALOG
+		++Unsorted::WSDialogCount; // 0xA8ED8C
+		if (lParam != 0) {
+			// lParam points at the dialog's id (a word).
+			int const dialogID = *reinterpret_cast<std::uint16_t const *>(lParam);
+			RegisterComboDropAndNewEditClasses(); // 0x60D450
+			OwnerDraw::PositionedDialog = window; // 0xAC48A8
+			Platform::Enum_Child_Windows(window, &OwnerDraw::SetNeedsControlImage, 1); // 0x7E14E4; 0x60F760
+			OwnerDraw::SetNeedsControlImage(window, 1);
+			Platform::Enum_Child_Windows(window, &OwnerDraw::ReplaceEditWithListboxProc, 1); // 0x60F320
+			Platform::Enum_Child_Windows(window, &OwnerDraw::RegisterChildControlProc, 0); // 0x60F9A0
+			OwnerDraw::RegisterChildControlProc(window, 0);
+			Platform::Enum_Child_Windows(window, &OwnerDraw::SetNeedsControlImage, 0);
+			OwnerDraw::SetNeedsControlImage(window, 0);
+			OwnerDraw::ScaleControls(window); // 0x775BA0
+			OwnerDraw::SetDialogID(window, dialogID); // 0x60D2C0
+		} else {
+			OwnerDraw::PrepareDialogChildControls(window, 0); // 0x60F4B0
+			OwnerDraw::ScaleControls(window);
+			OwnerDrawDialogElement * element = nullptr;
+			OwnerDraw::Dialogs.FindValue(window, &element); // 0x624760
+			if (element != nullptr) {
+				element->DialogID = 0; // +0x6C
+			}
+		}
+		if (!SessionClass::Instance.IsInGameFrameActive()) { // 0xA8B238; 0x69BBE0
+			OwnerDraw::LoadNotInGameResources(window); // 0x60CF00
+		}
+		OwnerDraw::UpdateTopPanelAnimationFlag(window);   // 0x60CAF0
+		OwnerDraw::UpdateButtonAnimationFlag(window);     // 0x60C930
+		OwnerDraw::UpdateMainScreenAnimationFlag(window); // 0x60CCC0
+		OwnerDraw::UpdateFlagD8FromDialogID(window);      // 0x60CDB0
+		Platform::Enum_Child_Windows(window, &OwnerDraw::InitCompactDialogControlsProc, 0); // 0x60AAB0
+		if (OwnerDraw::TrySetDialogLayoutBand1(window)) { // 0x60C540
+			OwnerDrawLayoutSize size{0x280, 0x1E0}; // 0x7F5BE0, 0x7F5BEC
+			OwnerDraw::UpdateControlPosition(window, &size); // 0x60C4A0
+		} else {
+			OwnerDraw::TrySetDialogLayoutBand2(window); // 0x60C7D0
+		}
+		Platform::Enum_Child_Windows(window, &OwnerDraw::ClassifyLayoutBand, 0); // 0x60A330
+		Platform::Enum_Child_Windows(window, &OwnerDraw::ResetControlDrawModeAndTimerProc, 0); // 0x60A5B0
+		CenterWindow(window); // 0x777060
+		Platform::Set_Focus(window);
+		return 0;
+	}
+
+	case 0x497:
+		Platform::Send_Message(window, 0x4A9, reinterpret_cast<std::uintptr_t>(window), 1);
+		return 0;
+
+	case 0x4EC:
+		Platform::Enum_Child_Windows(window, &OwnerDraw::SendTransitionCompleteToCustomTextChildProc, 0); // 0x60AA60
+		return 0;
+
+	default:
+		break;
+	}
+	if (message >= 0x132 && message <= 0x138) { // WM_CTLCOLORMSGBOX .. WM_CTLCOLORSTATIC
+		return reinterpret_cast<std::intptr_t>(Platform::Get_Stock_Object(4)); // 0x7E1094; BLACK_BRUSH
+	}
+	return 0;
+}
+
+namespace {
+
+// swprintf (0x7CA564) into the caller's buffer, which the executable does
+// not bound; the longest text it can be given here (four names of 31 bytes
+// and three "+") fits 128 units with the NUL.
+void FormatKeyName(WideChar * out, WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(out, 128, format, args);
+	va_end(args);
+}
+
+} // namespace
+
+// gamemd 0x61EF70 UI::GetKeyboardKeyString(unsigned short, wchar_t *)
+void UI::GetKeyboardKeyString(unsigned short key, WideChar * buffer)
+{
+	char name[32] = {}; // +0x1C on the stack; uninitialized in the original
+	char text[500];     // +0x3C
+	text[0] = '\0';
+	*buffer = 0;
+	if ((key & 0x800) != 0) {
+		return;
+	}
+	// One name appended: GetKeyNameTextA (0x7E1454) of the scan code
+	// MapVirtualKeyA (0x7E13E8) gives for `virtualKey`, in bits 16-23, with
+	// bit 0 (a repeat count of 1) and bit 25 set.
+	auto const append = [&](unsigned virtualKey) {
+		unsigned const scan = Platform::Keyboard_MapVirtualKey(virtualKey, 0);
+		Platform::Keyboard_GetKeyNameText(static_cast<long>((scan << 16) | 0x2000001), name, 32);
+		std::strcat(text, name);
+	};
+	if ((key & 0x400) != 0) {
+		append(0x12); // VK_MENU
+		std::strcat(text, "+"); // 0x835A34
+	}
+	if ((key & 0x200) != 0) {
+		append(0x11); // VK_CONTROL
+		std::strcat(text, "+");
+	}
+	if ((key & 0x100) != 0) {
+		append(0x10); // VK_SHIFT
+		std::strcat(text, "+");
+	}
+	append(key & 0xFF);
+	FormatKeyName(buffer, u"%hs", text); // 0x835874 L"%hs"
+}
+
+namespace {
+
+// The movie names at 0x825CE0 and 0x825CE8 (the executable passes their
+// addresses).
+char const DialogMovieLarge[] = "Ra2ts_l"; // 0x825CE0
+char const DialogMovieSmall[] = "Ra2ts_s"; // 0x825CE8
+
+} // namespace
+
+// gamemd 0x52B9B0 UI::StartDialogMovie(HWND) (?)
+void UI::StartDialogMovie(void * dialog)
+{
+	void * const control = Platform::Get_Dialog_Item(dialog, 0x71A); // 0x7E14A8
+	if (control == nullptr) {
+		return;
+	}
+	int const width = Drawing::RenderWidth;   // 0x8A00A4
+	int const x = width > 800 ? (width - 800) / 2 : 0;
+	int const height = Drawing::RenderHeight; // 0x8A00A8
+	int const y = height > 600 ? (height - 600) / 2 : 0;
+	Platform::Set_Window_Pos(control, nullptr, x, y, -1, -1, 0xD); // 0x7E13F0; SWP_NOSIZE | NOZORDER | NOREDRAW
+	Platform::Send_Message(control, 0x4E3, 1, 0);                  // 0x7E14A4
+	char const * const movie = Drawing::RenderWidth == 640 ? DialogMovieSmall : DialogMovieLarge; // read again
+	Platform::Send_Message(control, 0x4E4, 0, reinterpret_cast<std::intptr_t>(movie));
+}
+
+// gamemd 0x60D380 UI::RunModalDialog(LPCTSTR, DLGPROC, bool) (?)
+int UI::RunModalDialog(char const * name, Platform::DialogProc proc, bool startMovie)
+{
+	void * const dialog = BeginDialog(name, proc, 0); // 0x622650
+	int answer = 0;
+	if (dialog == nullptr) {
+		return 0;
+	}
+	Platform::Set_Window_Long(dialog, 8, reinterpret_cast<std::intptr_t>(&answer)); // 0x7E1470; DWL_USER
+	// FocusOnWindow (0x622800) in line.
+	Platform::Show_Window(dialog, 1);        // 0x7E1498; SW_SHOWNORMAL
+	Platform::Set_Foreground_Window(dialog); // 0x7E14D0
+	if (InputManagerClass::Instance != nullptr) { // 0x87F770; deliberate guard
+		InputManagerClass::Instance->DoSomething(); // 0x54F720
+	}
+	if (startMovie) {
+		StartDialogMovie(dialog); // 0x52B9B0
+	}
+	while (answer == 0) {
+		Message_Pump(); // 0x5D4D50
+		SessionClass const & session = SessionClass::Instance; // read again each round
+		if (session.GameMode == 0 || session.GameMode == 5 || session.InLobby // 0xA8B238, 0xA8D60E
+			|| session.Suspended != 0) { // 0xA8DAB4
+			Game::CallBack(); // 0x48D080
+		} else if (!Game::IsInMainLoop() && Game::MainLoop()) { // 0x55CBF0, 0x55D360
+			break;
+		}
+	}
+	EndDialog(dialog); // 0x622720
+	return answer;
 }

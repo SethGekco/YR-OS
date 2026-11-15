@@ -11,11 +11,12 @@
 
 int SpotlightClass::PixelLayout = -1; // 0x833588
 
-signed char SpotlightClass::RadiusScale[80] = { // 0x83358C
+signed char SpotlightClass::RadiusScale[90] = { // 0x83358C (90 bytes, then 2 of padding)
 	5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 61, 62, 63, 63, 63, 62, 61, 60,
 	59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49, 48, 47, 46, 45, 44, 43, 42, 41, 40,
 	39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20,
 	19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0,
+	64, 65, 66, 67, 68, 69, 70, 71, 72, 73, // the building lights' radii 80..89
 };
 
 namespace {
@@ -70,9 +71,9 @@ void SpotlightClass::Draw()
 	RectangleStruct destRect(client.X - 0x80, client.Y - 0x40, 0xFF, 0x7F);
 	RectangleStruct const destClip = DSurface::ViewBounds; // 0x886FA0
 	Surface * const dest = DSurface::Temp;                  // 0x887314
-	// Deliberate guard: a radius outside the table's 80 bytes reads the
+	// Deliberate guard: a radius outside the table's 90 bytes reads the
 	// data after it in the original; nothing is drawn.
-	if (MovementRadius < 0 || MovementRadius >= 80) { // +0x0C
+	if (MovementRadius < 0 || MovementRadius >= 90) { // +0x0C
 		return;
 	}
 	int index = RadiusScale[MovementRadius];

@@ -5,7 +5,10 @@
 
 #include <cstring>
 
-Dictionary<void *, OwnerDrawDialogElement> OwnerDraw::Dialogs; // 0xAC1B00
+// The start-up constructor: 128 buckets and HashWindow (its atexit
+// destructor 0x600AF0 is not converted).
+// gamemd 0x600A50 OwnerDraw::Dialogs initializer (?)
+Dictionary<void *, OwnerDrawDialogElement> OwnerDraw::Dialogs(0x80, &OwnerDraw::HashWindow); // 0xAC1B00
 
 // The dialogs' dictionary's out-of-line members (wave 15a).
 // gamemd 0x625070 Dictionary<HWND, OwnerDrawDialogElement>::KeyHash(HWND const &) const

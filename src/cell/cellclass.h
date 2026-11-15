@@ -203,7 +203,7 @@ public:
 	LandType Land = LandType::Clear;            // +0xEC  YRpp: LandType
 	double RadLevel = 0.0;                      // +0xF0
 	RadSiteClass * RadSite = nullptr;           // +0xF8
-	PixelFXClass * PixelFX = nullptr;           // +0xFC  YRpp's name; nothing in the executable makes one (the constructor and the loading code clear it)
+	PixelFXClass * PixelFX = nullptr;           // +0xFC  YRpp's name; TacticalClass::DrawPixelEffects makes it, the destructor deletes it (the constructor and the loading code clear it)
 	int OccupyHeightsCoveringMe = 0;            // +0x100 buildings up the screen tall enough to hide what stands here (MapClass::AddContentAt counts them)
 	unsigned Intensity;                         // +0x104 YRpp's name; the tint scale as 16.16 (InitLightConvert)
 	unsigned short Ambient = 0;                 // +0x108 YRpp's name; the light sources' share

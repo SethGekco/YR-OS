@@ -559,10 +559,53 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	AudioController * Controller = nullptr; // +0x278 (?) the handle that holds it
 };
 
+struct AudioDriverNodeTag;
+
+// (?) A device driver of the mixer: the DirectSound one is the table at
+// 0x816358 (its name, two words, the tag 'AUDm' at +0x10, then Open
+// 0x409470, Close 0x409FF0, StartDevice 0x40A090, StopDevice 0x40A210
+// and the channel driver 0x816328 at +0x24). Only the words the
+// converted functions use are declared, named by behavior.
+struct AudioDeviceDriverTag
+{
+	unsigned Flags = 0; // +0x08 (?) bit 1 (2): Audio::OpenDriver sets Audio::unknown_87DE28
+	unsigned State = 0; // +0x0C (?) bit 0 while a node holds it open
+	int (*Open)(AudioDriverNodeTag * node) = nullptr;       // +0x14 0 when it opened
+	void (*Close)(AudioDriverNodeTag * node) = nullptr;     // +0x18
+	void (*StopDevice)(AudioDeviceTag * device) = nullptr;  // +0x20
+};
+
+// (?) An open device driver: the 0x60-byte node Audio::OpenDriver makes
+// (zeroed) and puts in the ring Audio::Drivers; the devices made on it
+// point at it (+0x18) and are listed here by their NodeIndex. Named by
+// behavior.
+struct AudioDriverNodeTag : AudioListNode // +0x00  its place in Audio::Drivers
+{
+	AudioDeviceDriverTag * Driver = nullptr; // +0x0C
+	int DeviceCount = 0;                     // +0x10 (?) the devices made on it
+	int unknown_14 = 0;                      // +0x14
+	int Opened = 0;                          // +0x18 (?) 1 once DirectSoundDriver::Open made the DirectSound object
+	AudioDeviceTag * Devices[17] = {};       // +0x1C (?) by the device's NodeIndex
+};
+
 // (?) The sound device the system's start (0x406B10) opens. Only the
 // fields the converted functions touch are declared, named by behavior.
-struct AudioDeviceTag
+struct AudioDeviceTag : AudioListNode // +0x00  its place in Audio::Devices
 {
+	// (?) The device closed and deleted (in ECX; made by operator new):
+	// taken out of Audio::Devices with the mixer busy meanwhile
+	// (MixerBusy, never below 0), every channel freed
+	// (AudioChannelTag::Free, the next read first), the driver's
+	// StopDevice called, its slot in the node cleared and the node's
+	// count one less (never below 0). Named by behavior; the system's
+	// shutdown (0x406D40) calls it.
+	void Close();
+
+	// (?) As Close without leaving Audio::Devices: the device's
+	// creation (0x402C70) calls it when the device cannot be started.
+	// Named by behavior.
+	void Discard();
+
 	// (?) A channel of `group` (-1 means 1; it arrives in EDX) to play
 	// something new through: the first one that neither plays nor is
 	// paused nor held (flags 1, 4, 0x10); else, of the ones that do not
@@ -616,7 +659,8 @@ struct AudioDeviceTag
 	// full. Named by behavior.
 	int AddNewChannels(int count);
 
-	int unknown_18 = 0;                    // +0x18  (?) 1 once DirectSoundDriver::Open made the DirectSound object
+	AudioDriverNodeTag * Node = nullptr;   // +0x18  (?) the open driver it was made on
+	int NodeIndex = 0;                     // +0x1C  (?) its slot in the node's Devices
 	// (?) The format the device mixes in (the primary buffer's: Rate,
 	// channels and bytes a sample are read as 16-bit numbers there), which
 	// the primary buffer is given back after a movie
@@ -672,6 +716,31 @@ extern int MixerStarted;
 // ChannelLevels pointed at MixerLevels and those started afresh
 // (AudioLevelsTag::Init), MixerStarted 1. 0. Named by behavior.
 int StartMixer();
+
+// (?) Stops a started mixer (MixerStarted; nothing otherwise): with the
+// mixer busy, every device of Audio::Devices goes as
+// AudioDeviceTag::Close has it (in line, the next read first); then
+// every driver node goes as CloseDriver has it (in line); MixerStarted
+// 0. Named by behavior.
+void StopMixer();
+
+// (?) Opens `driver` (in ECX): a new node (0x60 bytes, zeroed, a node of
+// no ring) on it, the driver's Open called with the node; when it opens
+// (0), the driver's State gets bit 0, the node goes at the end of
+// Audio::Drivers, a driver with Flags bit 2 sets unknown_87DE28, and the
+// node is the answer. Otherwise the driver's Close is called with the
+// node, State loses bit 0, the node is freed and the answer is null.
+// Named by behavior.
+AudioDriverNodeTag * OpenDriver(AudioDeviceDriverTag * driver);
+
+// (?) Closes `node` (in ECX): out of Audio::Drivers, the driver's Close
+// called with it, the driver's State without bit 0, the node freed,
+// unknown_87DE28 0. Named by behavior.
+void CloseDriver(AudioDriverNodeTag * node);
+
+// (?) 1 once a driver with Flags bit 2 opened (OpenDriver); 0 again when
+// a node is closed. Nothing in the executable reads it.
+extern int unknown_87DE28;
 
 // (?) The sound system's clock without a performance counter (0x4093F0):
 // timeGetTime's milliseconds as the low word of a 64-bit time whose high

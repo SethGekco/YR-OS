@@ -3,6 +3,7 @@
 
 #include "ini/iniclass.h"
 
+#include "abstract/abstractclass.h"
 #include "convert/colorscheme.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -131,4 +132,14 @@ int INIClass::ReadArmorType(char const * section, char const * key, int defaultV
 	char buffer[0x80];
 	ReadString(section, key, defaultName, buffer, sizeof(buffer)); // 0x528A10
 	return ArmorType_FindIndex(buffer); // 0x772A50
+}
+
+// gamemd 0x474FF0 INIClass::ReadRTTIName(const char*, const char*, AbstractType)
+AbstractType INIClass::ReadRTTIName(char const * section, char const * key, AbstractType defaultValue)
+{
+	// YRpp: ReadFactory. GetRTTIName takes the kind in ECX alone; the two
+	// words pushed before that call are ReadString's buffer and size.
+	char buffer[0x20];
+	ReadString(section, key, AbstractClass::GetRTTIName(defaultValue), buffer, sizeof(buffer)); // 0x40DCB0, 0x528A10
+	return AbstractClass::GetRTTIType(buffer); // 0x40DCE0
 }

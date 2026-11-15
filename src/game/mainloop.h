@@ -183,8 +183,9 @@ void Message_Input(unsigned & input);
 // else MPlayerMax and 0) as above. Named by behavior.
 void Process_Events();
 
-// (?) A network game's events: sent, received and executed (3,371 bytes,
-// not converted; a wave 18a seam). Named by behavior.
+// (?) A network game's events: sent, received and executed (wave 19a,
+// network pass; the queue's network side is event/netqueue.h). See
+// mainloop.cpp. Named by behavior.
 void Process_Network_Events();
 
 // (?) The mouse's place (WWMouseClass slots 11, 12) when the last frame

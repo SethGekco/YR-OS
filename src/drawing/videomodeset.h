@@ -77,3 +77,18 @@ void Check_Video_Capabilities();
 // (?) The report of a check's result: an empty function in the executable
 // (its log is compiled out). Named by behavior.
 void Report_Video_Check(char const * format, ...);
+
+// YRpp's DirectDrawWrap (there the DirectDraw object's own class): here
+// only its static functions; the object is Platform::DirectDraw.
+class DirectDrawWrap
+{
+public:
+	// The display mode given back and the DirectDraw object let go, when
+	// there is one: RestoreDisplayMode (a failure reported as
+	// Report_DirectDraw_Error reports it), Drawing::RenderWidth,
+	// RenderHeight and RenderBitsPerPixel zeroed, Release (a nonzero
+	// answer reported the same way: quirk kept, the references still held
+	// are reported as an error code), and Platform::DirectDraw set to null
+	// either way. Nothing without an object.
+	static void Restore();
+};

@@ -348,12 +348,13 @@ void TestMouseClear()
 	display.MouseCursorLastIndex = 7;
 	// The sidebar's clear (0x6A5030) is real since wave 18g: it clears the
 	// layers below it down to the map's, whose idle work (Game::CallBack,
-	// 0x48D080, three calls) is a pending seam counted here with the
+	// 0x48D080, three calls; real since wave 19a) is counted here by its
+	// audio service (0x406F70, a pending seam) with the
 	// cursor as it is then; the tab showing back to 0 and the power
 	// layer's output -1 (3 and 7 before) show the sidebar's and power's.
 	int idle = 0;
 	bool cursorThen = true;
-	Pending::Handler callBack{0x48D080, [&] {
+	Pending::Handler callBack{0x406F70, [&] {
 		++idle;
 		cursorThen = cursorThen && DisplayClass::Instance.MouseCursorIsMini
 			&& DisplayClass::Instance.MouseCursorLastIndex == 7;

@@ -100,6 +100,11 @@ public:
 	// it); ReadCCFile's body is this one, inlined over a FileStraw.
 	int ReadCCData(Straw & straw, bool digest, bool loadComments);
 
+	// The CRC-32 (runtime/crc.h) of the 20-byte digest. Without Digested
+	// the digest is made first: everything in the INI hashed (Save through
+	// a SHAPipe, that answer dropped) into Digest, and Digested set.
+	unsigned GetCRC();
+
 	bool Digested = false;          // +0x40  YRpp: a one-bit field
 	unsigned char Digest[20] = {};  // +0x41
 };

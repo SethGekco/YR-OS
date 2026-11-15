@@ -1,8 +1,8 @@
 // The main menu's animation engine (MSEngine, wave 17b, middle range): its
 // lists of animations and sounds, the dirty rectangles it keeps (merged
 // when they overlap or touch, the cheapest union when all twenty are
-// used), the frame it runs (the game's callback 0x48D080, a handler that
-// waits for the next 16 ms tick so that each frame is one pass), the
+// used), the frame it runs (the game's callback 0x48D080, real since wave
+// 19a: a handler on its audio service 0x406F70 that waits for the next 16 ms tick so that each frame is one pass), the
 // redraw from the background, the copy to the screen and the pause while
 // the window has no focus (the sleep shim's handler gives it back).
 // Expected values by hand from the pseudocode and the disassembly.
@@ -621,7 +621,7 @@ int main()
 
 	// The game's callback: logs, and waits for the next tick so that each
 	// frame of Run is one pass.
-	Pending::Handler callback{0x48D080, []() {
+	Pending::Handler callback{0x406F70, []() {
 		Log.push_back("callback");
 		unsigned const now = SystemTimer::GetTime();
 		while (SystemTimer::GetTime() == now) {

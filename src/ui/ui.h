@@ -165,8 +165,39 @@ public:
 	// (the original calls through null) skips the key. Named by behavior.
 	static std::intptr_t StatusDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
-	// The dialogs' common message handling (YRpp UI::StandardWndProc), not
-	// converted: nonzero when it handled the message.
+	// YRpp's name: the ComboDropWin class (style 3, OwnerDraw::
+	// ComboDropWindowHandler, its menu name its class name) and the NewEdit
+	// class (style 0x83, OwnerDraw::NewEditDefaultHandler, no menu)
+	// registered with the game's module (Game::hInstance), once
+	// (OwnerDraw::ExtraClassesRegistered; RegisterClassA's answers are not
+	// looked at).
+	static void RegisterComboDropAndNewEditClasses();
+
+	// The dialogs' common message handling (YRpp UI::StandardWndProc; a
+	// __fastcall): nonzero when it handled the message. WM_DESTROY: the
+	// dialog off the modeless list, Unsorted::WSDialogCount one less, the
+	// focus to the game's window. WM_PAINT (a window in OwnerDraw::Dialogs):
+	// SkipDraw only validates (1); otherwise OwnerDraw::Paint, and while
+	// HasFadeAnimation is set control 0x71A is sent 0x4E2, the menu slides
+	// out (DrawCampaignMenuTransition, closing) and the flag is cleared;
+	// validated, 0. WM_ERASEBKGND 1; WM_DRAWITEM OwnerDraw::DrawItem, 1.
+	// WM_NCHITTEST with a tooltip control (0x695): the text of the child
+	// under the point (ChildWindowFromPointEx, skipping hidden ones; the
+	// point unsigned and taken from the window's corner) asked of the
+	// dialog with the child's answer to 0x4E8, then with -1, then its
+	// string table label (GetTooltipStringLabel) read, and sent to the
+	// tooltip (0x4B2), "" without a child. WM_INITDIALOG: WSDialogCount one
+	// more; with an id (lParam points at a word) the controls are prepared
+	// for drawing (the extra classes registered, PositionedDialog, the
+	// NeedsControlImage, listbox and registration passes, ScaleControls,
+	// SetDialogID), without one PrepareDialogChildControls, ScaleControls
+	// and the element's DialogID 0; then the not-in-game resources (out of
+	// the in-game frame), the four flags, the compact controls, layout band
+	// 1 (its controls placed from 640 x 480) or band 2, the layout band and
+	// draw-mode passes over the children, CenterWindow and the focus. 0x497:
+	// 0x4A9 to itself (wParam the window, lParam 1). 0x4EC: the children's
+	// transition-complete pass. WM_CTLCOLOR* (0x132-0x138): the black stock
+	// brush. Everything else 0.
 	static std::intptr_t StandardWndProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// (?) The dialog under `window` on the dialog stack: the stack is
@@ -175,6 +206,45 @@ public:
 	// `window` is not there or only at the bottom. A __fastcall. Named by
 	// behavior.
 	static void * GetDialogBelow(void * window);
+
+	// The name of key word `key` written into `buffer`, as the keyboard
+	// layout names it: `buffer` is made empty first, and with bit 0x800 of
+	// `key` set nothing more. Otherwise "Alt" (bit 0x400), "Ctrl" (0x200)
+	// and "Shift" (0x100), in that order, each followed by "+", then the
+	// key (the low byte, a virtual key), and the whole widened byte by byte
+	// into `buffer` (swprintf L"%hs"). Each name is GetKeyNameTextA of the
+	// scan code (MapVirtualKeyA, type 0, of VK_MENU, VK_CONTROL, VK_SHIFT or
+	// the key) moved to bits 16-23, with bits 0 and 25 set, into a buffer
+	// of 32 bytes. Quirk kept: that buffer is shared by the asks and never
+	// cleared, so an ask that writes nothing repeats the name before it
+	// (the first such ask: empty here, the original's uninitialized stack).
+	// A __fastcall (`key` in CX, `buffer` in EDX).
+	static void GetKeyboardKeyString(unsigned short key, WideChar * buffer);
+
+	// (?) Dialog `name` run to its end with procedure `proc` (a __fastcall:
+	// `name` in ECX, `proc` in EDX, `startMovie` on the stack): BeginDialog
+	// with parameter 0 (0 answered, nothing else, when no dialog is made);
+	// the address of the answer word (0 to start) in the dialog's DWL_USER
+	// (SetWindowLongA index 8), the dialog shown (SW_SHOWNORMAL) and
+	// brought to the front, the input manager's DoSomething; with
+	// `startMovie` StartDialogMovie on it. Then, until the word is not 0:
+	// the message pump (Message_Pump), and in a campaign or skirmish
+	// (SessionClass GameMode 0 or 5), in the lobby (InLobby) or while
+	// Suspended the game's callback (Game::CallBack); otherwise, unless
+	// the main loop is running already (Game::IsInMainLoop), one round of
+	// it (Game::MainLoop), whose true answer also ends the wait. Last
+	// EndDialog and the word answered. Deliberate guard as in
+	// FocusOnWindow: no input manager, no DoSomething. Named by behavior.
+	static int RunModalDialog(char const * name, Platform::DialogProc proc, bool startMovie);
+
+	// (?) `dialog`'s movie control (item 0x71A; nothing without one)
+	// placed at the centre of a screen larger than 800 x 600 (x: half of
+	// what RenderWidth is above 800, signed, else 0; y the same with
+	// RenderHeight and 600; SetWindowPos with no size, z-order or redraw,
+	// flags 0xD), sent 0x4E3 (wParam 1) and then 0x4E4 with the movie's
+	// name in lParam: "Ra2ts_s" at a render width of exactly 640, else
+	// "Ra2ts_l". A __fastcall (`dialog` in ECX). Named by behavior.
+	static void StartDialogMovie(void * dialog);
 
 	// (?) One open dialog of the dialog stack the dialog code keeps (the
 	// window pushed by 0x775700, popped by 0x7757E0): its window and the

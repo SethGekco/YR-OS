@@ -6,13 +6,9 @@
 #include "house/houseclass.h"
 #include "object/objectclass.h"
 #include "platform/com.h"
-#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "sidebar/sidebarclass.h"
 #include "tactical/tacticalclass.h"
-
-DisplayClass DisplayClass::Instance;
-MapClass & MapClass::Instance = DisplayClass::Instance;
 
 // gamemd 0x4A94F0 DisplayClass::FoundationBoundsSize(CellStruct &, CellStruct const * const)
 void DisplayClass::FoundationBoundsSize(CellStruct * result, CellStruct const * foundation)
@@ -699,6 +695,18 @@ void DisplayClass::CancelBand()
 	SetCursor(0, false); // slot 18
 }
 
+// gamemd 0x4AAD20 DisplayClass::RightMouseButtonClick(Point2D *)
+void DisplayClass::RightMouseButtonClick(Point2D const * point)
+{
+	(void)point;
+}
+
+// gamemd 0x40D250 DisplayClass::vt_entry_AC(DWORD)
+void DisplayClass::vt_entry_AC(int unknown)
+{
+	(void)unknown;
+}
+
 // gamemd 0x4AC310 DisplayClass::LeftMouseButtonClick(Point2D *)
 void DisplayClass::LeftMouseButtonClick(Point2D const * point)
 {
@@ -724,10 +732,22 @@ long DisplayClass::Load(IStream * stream)
 	return result;
 }
 
-// pending 0x5BE6D0 MouseClass::Save(IStream *)
+#include "map/mouseclass.h"
+
+// No marker: not a game function (display/displayclass.h).
 long DisplayClass::Save_Mouse(IStream * stream)
 {
-	return Pending::Call<long>(0x5BE6D0, this, stream);
+	return MouseClass::Instance.Save(stream); // 0x5BE6D0 on 0x87F7E8
+}
+
+// gamemd 0x6AC840 DisplayClass::DisplayClass(NoInitClass const &) (?)
+void DisplayClass::ConstructNoInit()
+{
+	MapClass::ConstructNoInit(); // 0x565190
+	SavedMouseColor.R = 0;       // +0x11CC
+	SavedMouseColor.G = 0;       // +0x11CD
+	SavedMouseColor.B = 0;       // +0x11CE
+	// The vtable (0x7E6114) is the language's part.
 }
 
 // gamemd 0x4AE720 DisplayClass::Save(IStream *)
@@ -1005,7 +1025,10 @@ WideChar const * DisplayClass::GetCellToolTip(unsigned id)
 	if (which < 500 || which > 900) {
 		return nullptr;
 	}
-	if (ScrollClass::Instance.DraggingInProgress()) { // slot 26 (MERGE: this object)
+	// Slot 26 (+0x68) of `this`: ScrollClass's entry (0x693060), reached
+	// through the scroll layer's Instance, the one map object (no virtuals
+	// in this tree; map/mouseclass.h).
+	if (ScrollClass::Instance.DraggingInProgress()) {
 		return nullptr;
 	}
 	Point2D mouse;

@@ -6,12 +6,18 @@
 #include "house/houseclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "platform/process.h"
 #include "platform/stricmp.h"
+#include "platform/windowops.h"
 #include "runtime/systemtimer.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "text/convert.h"
+#include "ipx/ipxconnclass.h"
+#include "winsock/udpinterfaceclass.h"
+#include "winsock/winsockinterfaceclass.h"
 
+#include <cstdio>
 #include <cstring>
 
 OwnerTalkClass OwnerTalkClass::Instance; // 0xB052D0
@@ -300,6 +306,145 @@ void OwnerTalkClass::Remove_Player(int id)
 		// "Sending TALK_REMOVE_PLAYER to router"
 		IPXManagerClass::Instance.Send_Second_Message(packet, TalkPacketSize, true);
 	}
+}
+
+// gamemd 0x663DB0 OwnerTalkClass::Start_Router(unsigned char const *) (?)
+bool OwnerTalkClass::Start_Router(unsigned char const * address)
+{
+	// A countdown and an address the executable makes and never reads
+	// (0x6C8C40, 0x53ECB0) and the start-up information (GetStartupInfoA)
+	// leave nothing behind.
+	if (WinsockInterfaceClass::Instance->Slot_18() == 0) { // 0x887628 slot 18
+		return false;
+	}
+	char command[256] = {};
+	if (address == nullptr) {
+		if (NodeNameType::Array.Count == 0) { // 0xA8DA84
+			unsigned char const * const local = WinsockInterfaceClass::Instance->Slot_19(0); // slot 19
+			std::snprintf(command, sizeof(command), "mphmd.exe %d.%d.%d.%d", local[0], local[1], local[2],
+				local[3]); // sprintf 0x7C8EF4 with 0x839B84
+		} else {
+			IPXAddressClass const & first =
+				*reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[0]->Address); // +0x28
+			unsigned char network[4];
+			unsigned char node[6];
+			first.Get(network, node); // 0x53EDA0
+			std::snprintf(command, sizeof(command), "mphmd.exe %d.%d.%d.%d", node[0], node[1], node[2], node[3]);
+			UDPInterfaceClass::LoopbackAddress = first; // 0xA8DBB0, 12 bytes
+			RouteServer::OwnPort &= ~0xFFFF;            // the word at 0xA8DBBC
+		}
+	} else {
+		std::snprintf(command, sizeof(command), "mphmd.exe %d.%d.%d.%d", address[0], address[1], address[2],
+			address[3]);
+		IPXAddressClass const & first =
+			*reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[0]->Address); // +0x28
+		unsigned char network[4];
+		unsigned char node[6];
+		first.Get(network, node); // 0x53EDA0
+		std::memcpy(node, address, 4);
+		UDPInterfaceClass::LoopbackAddress.Set(network, node, 0); // 0x53ED20
+		unsigned short port;
+		std::memcpy(&port, NodeNameType::Array.Items[0]->Address, 2); // the address's first word
+		UDPInterfaceClass::LoopbackAddress.SetPort(port); // 0x53F200
+		RouteServer::OwnPort = (RouteServer::OwnPort & ~0xFFFF) | port; // the word at 0xA8DBBC
+		RouteServer::Address = first; // 0xA8DBA4, 12 bytes
+	}
+	// The address's text (AsString) feeds a compiled-out print.
+	void * const process = Platform::Process_Create("mphmd.exe", command); // CreateProcessA 0x7E10DC, 0x8399EC
+	if (process == nullptr) {
+		return false; // GetLastError feeds a compiled-out print
+	}
+	RouterProcess = process; // +0x1C
+	Platform::Set_Focus(Game::hWnd); // SetFocus 0x7E13CC; 0xB73550
+	// A countdown of 1800 ticks of SystemTimer (CDTimerClass on the system
+	// clock, inlined).
+	int const start = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+	int const duration = 0x708;
+	for (;;) {
+		int left = duration;
+		if (start != -1) {
+			int const elapsed = static_cast<int>(SystemTimer::GetTime()) - start;
+			if (elapsed >= left) {
+				return false;
+			}
+			left -= elapsed;
+		}
+		if (left == 0) {
+			return false;
+		}
+		Game::CallBack(); // 0x48D080
+		unsigned char packet[0x400];
+		int length = 0;
+		IPXAddressClass from;
+		unsigned short product = 0;
+		if (IPXManagerClass::Instance.Get_Second_Message(packet, &length, &from, &product) != 0 // 0x541480
+			&& packet[0] == TalkHello) {
+			unknown_18 = true; // +0x18
+			return true;
+		}
+	}
+}
+
+// gamemd 0x664440 OwnerTalkClass::Choose_Host() (?)
+int OwnerTalkClass::Choose_Host()
+{
+	int host = SessionClass::Instance.unknown_3094; // 0xA8E2CC
+	if (host == -1) {
+		for (int i = 0; i < Connections.Count; ++i) { // +0x10
+			ConnectionListStruct * const record = Connections.Items[i]; // +0x04
+			if (record->IsActive && !record->IsHost) { // +0x29, +0x27
+				host = record->ID;
+				record->IsHost = true;
+			}
+		}
+	} else {
+		for (int i = 0; i < Connections.Count; ++i) {
+			ConnectionListStruct * const record = Connections.Items[i];
+			record->IsHost = record->ID == host;
+		}
+	}
+	if (SessionClass::Instance.Am_I_Master(nullptr) || host == -1 // 0x697E70
+		|| host != HouseClass::CurrentPlayer->ArrayIndex || NodeNameType::Array.Count < 3) { // 0xA83D4C +0x30; 0xA8DA84
+		return host;
+	}
+	NodeNameType const * node = nullptr;
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+		if (NodeNameType::Array.Items[i]->HouseIndex == host) { // +0x6F
+			node = NodeNameType::Array.Items[i];
+			break;
+		}
+	}
+	if (node == nullptr) {
+		// The executable reads the address of a null node here (the host is
+		// this computer's player, whose node the lobby always has); no
+		// router is started instead.
+		return host;
+	}
+	unsigned char network[4];
+	unsigned char address[6];
+	reinterpret_cast<IPXAddressClass const *>(node->Address)->Get(network, address); // +0x28; 0x53EDA0
+	Start_Router(address);
+	return host;
+}
+
+// gamemd 0x664610 OwnerTalkClass::Wait_For_Router(unsigned, bool) (?)
+bool OwnerTalkClass::Wait_For_Router(unsigned milliseconds, bool terminate)
+{
+	if (RouterProcess == nullptr) { // +0x1C
+		return true;
+	}
+	if (Platform::Process_Wait(RouterProcess, milliseconds) == 0x102) { // WaitForMultipleObjects 0x7E113C; WAIT_TIMEOUT
+		if (!terminate) {
+			return false;
+		}
+		if (Platform::Process_Terminate(RouterProcess, 0) == 0) { // TerminateProcess 0x7E11B0
+			return false; // GetLastError feeds a compiled-out print
+		}
+		RouterProcess = nullptr;
+		return true;
+	}
+	RouterProcess = nullptr;
+	return true;
 }
 
 // gamemd 0x663D60 OwnerTalkClass::GetChannel(int) const (?)

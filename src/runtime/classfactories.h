@@ -325,6 +325,15 @@ struct TClassFactory_Make<OverlayTypeClass>
 	static OverlayTypeClass * Make();
 };
 
+// CreateInstance 0x6C3E90: 0x160B8 bytes,
+// HouseClass::HouseClass(HouseTypeClass *) 0x4F54A0 with a null type
+// (wave 19a).
+template<>
+struct TClassFactory_Make<HouseClass>
+{
+	static HouseClass * Make();
+};
+
 // CreateInstance 0x6C3590: 0x720 bytes,
 // BuildingClass::BuildingClass(BuildingTypeClass *, HouseClass *) 0x43B740
 // with a null type and owner.

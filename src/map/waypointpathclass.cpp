@@ -29,6 +29,27 @@ WaypointClass * New_Waypoints(int capacity, WaypointClass * items)
 
 } // namespace
 
+// (Ghidra's FUN_00764760; its one caller is WaypointPathClass::Load.)
+// gamemd 0x764760 VectorClass<WaypointClass>::VectorClass(int, WaypointClass *)
+template<>
+VectorClass<WaypointClass>::VectorClass(int capacity, WaypointClass * items)
+	: Items(nullptr)       // +0x04
+	, Capacity(capacity)   // +0x08
+	, IsInitialized(true)  // +0x0C
+	, IsAllocated(false)   // +0x0D
+{
+	if (capacity == 0) {
+		return;
+	}
+	if (items != nullptr) {
+		Items = New_Waypoints(capacity, items);
+		return;
+	}
+	Items = New_Waypoints(capacity, nullptr); // the allocator 0x7C8E17
+	// Recorded as owned even when the block was not had.
+	IsAllocated = true;
+}
+
 // gamemd 0x764110 VectorClass<WaypointClass>::SetCapacity(int, WaypointClass *)
 template<>
 bool VectorClass<WaypointClass>::SetCapacity(int capacity, WaypointClass * items)
@@ -166,6 +187,13 @@ bool WaypointPathClass::WaypointExistsAt(WaypointClass const * waypoint)
 #include "platform/com.h"
 #include "runtime/crc.h"
 #include "trigger/triggerimage.h"
+
+// gamemd 0x763BE0 WaypointPathClass::Clear() (?)
+void WaypointPathClass::Clear()
+{
+	Waypoints.Clear(); // slot 3 (+0x0C) on +0x28
+	CurrentWaypointIndex = -1; // +0x24
+}
 
 // gamemd 0x763E20 WaypointPathClass::~WaypointPathClass() (deleting)
 WaypointPathClass::~WaypointPathClass()

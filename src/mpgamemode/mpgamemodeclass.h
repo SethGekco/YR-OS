@@ -2,11 +2,13 @@
 
 #include "core/basicstructures.h"
 #include "mpgamemode/mpteam.h"
+#include "runtime/gamenew.h"
 #include "runtime/vectorclass.h"
 #include "runtime/wstring.h"
 
 class CCINIClass;
 class HouseClass;
+class MultiMission;
 
 // The base of the multiplayer game modes (YRpp MPGameModeClass.h; RTTI name
 // MultiplayerGameMode, vtable 0x7EED60 with 52 slots). Slot names are
@@ -46,9 +48,12 @@ public:
 	};
 
 	// One per mode. Slot 1 (0x5D8170, 0x5D81B0, 0x5D81F0, 0x5D8230,
-	// 0x5D8270, 0x5D82B0) is `new Mode(the six arguments)` and waits for
-	// the modes' constructors (0x5C0DD0 and its siblings over 0x5D5B60),
-	// so it is pure here.
+	// 0x5D8270, 0x5D82B0) is `new Mode(the six arguments)` (operator new
+	// of 0x40 bytes, null without a block; the strings by address): the
+	// body at the end of this header. The cooperative mode is still
+	// abstract here (its constructor 0x5C1640 and most slots are not
+	// converted), so its maker answers null, GameNew's out-of-memory
+	// answer.
 	template<class Mode>
 	class Initializer : public InitializerBase
 	{
@@ -56,7 +61,7 @@ public:
 		~Initializer() override;
 
 		MPGameModeClass * Allocate(WideWstring * name, WideWstring * tooltip,
-			Wstring * iniFilename, Wstring * mapFilter, bool aiAllowed, int index) override = 0;
+			Wstring * iniFilename, Wstring * mapFilter, bool aiAllowed, int index) override;
 	};
 
 	// Slot 0 (+0x00): deletes the teams and the INI.
@@ -158,10 +163,17 @@ public:
 	// gamemd 0x5D6360 MPGameModeClass::vt_entry_40()
 	virtual bool vt_entry_40() { return false; }
 
-	// Slot 17 (+0x44): 0x5D6370, not converted: it reads MultiMission
-	// +0x17C (a flag the WOL tournament test skips maps by; not declared
-	// in session/multimission.h, another range's header).
-	virtual int FirstValidMapIndex() = 0;
+	// Slot 17 (+0x44): the index of the first of the session's maps
+	// (SessionClass::MultiMission, its count read once) Is_Valid_Map
+	// accepts (inlined in the original), -1 with none.
+	virtual int FirstValidMapIndex();
+
+	// (?) Whether `mission` may be played in this mode: the random map when
+	// the mode allows computer players (slot 15, through the vtable); a map
+	// without TournamentMap not in a WOL tournament game
+	// (WOL::IsTournamentGame); otherwise when the map lists this mode's
+	// MapFilter (MultiMission::Allows_Mode). Named by behavior.
+	bool Is_Valid_Map(::MultiMission const * mission);
 
 	// Slot 18 (+0x48): the combo box `window` (an HWND) emptied
 	// (UI::ClearComboBox), then each of `teams` added as an item whose
@@ -643,4 +655,17 @@ public:
 template<class Mode>
 MPGameModeClass::Initializer<Mode>::~Initializer()
 {
+}
+
+// gamemd 0x5D8170 MPGameModeClass::Initializer<MPBattleClass>::Allocate(WideWstring *, WideWstring *, Wstring *, Wstring *, bool, int) (?)
+// gamemd 0x5D81B0 MPGameModeClass::Initializer<MPManBattleClass>::Allocate(WideWstring *, WideWstring *, Wstring *, Wstring *, bool, int) (?)
+// gamemd 0x5D81F0 MPGameModeClass::Initializer<MPSiegeClass>::Allocate(WideWstring *, WideWstring *, Wstring *, Wstring *, bool, int) (?)
+// gamemd 0x5D8230 MPGameModeClass::Initializer<MPUnholyAllianceClass>::Allocate(WideWstring *, WideWstring *, Wstring *, Wstring *, bool, int) (?)
+// gamemd 0x5D8270 MPGameModeClass::Initializer<MPFreeForAllClass>::Allocate(WideWstring *, WideWstring *, Wstring *, Wstring *, bool, int) (?)
+// gamemd 0x5D82B0 MPGameModeClass::Initializer<MPCooperativeClass>::Allocate(WideWstring *, WideWstring *, Wstring *, Wstring *, bool, int) (?)
+template<class Mode>
+MPGameModeClass * MPGameModeClass::Initializer<Mode>::Allocate(WideWstring * name, WideWstring * tooltip,
+	Wstring * iniFilename, Wstring * mapFilter, bool aiAllowed, int index)
+{
+	return GameNew<Mode>(*name, *tooltip, *iniFilename, *mapFilter, aiAllowed, index); // 0x7C8E17 (0x40)
 }

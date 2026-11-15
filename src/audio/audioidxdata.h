@@ -49,8 +49,7 @@ static_assert(sizeof(AudioSampleData) == 0x20);
 
 // The audio.idx index: the sorted sample entries and the files behind them
 // (YRpp Audio.h, class AudioIDXData), 0x124 bytes; the one instance is at
-// 0x87E294. YRpp's field names for +0x110 and +0x118 do not match what
-// the converted functions do with them; those are named by behavior (?).
+// 0x87E294.
 class AudioIDXData
 {
 public:
@@ -81,8 +80,29 @@ public:
 	// equivalent here is `delete data`, which runs this and frees it.
 	~AudioIDXData();
 
-	// Forgets the current sample's size and deletes its file.
+	// Forgets the file the current sample is read from and deletes the
+	// sample's own file (ExternalFile).
 	void ClearCurrentSample();
+
+	// (?) Makes entry `index` (in EDX; not range-checked) the current
+	// sample: ExternalFile deleted, the sample read from BagFile (seeked
+	// to the entry's Offset) with the entry's Size left to read; false
+	// when the seek does not land there or the entry is empty. With
+	// PathFound, Path + the entry's name + ".wav" (0x815E90) is looked
+	// for as a file of its own (RawFileClass): when it is there, opens for
+	// reading and has a WAV header (Audio::ReadWAVFile), the entry takes
+	// its format (Flags 2, 6 for 16-bit, | 1 for stereo; SampleRate) and
+	// the sample is read from that file, its data size left: true. A file
+	// that does not work out is deleted and the bag's answer stands.
+	// Named by behavior.
+	bool StartSample(int index);
+
+	// (?) Up to `size` bytes of the current sample (no more than
+	// CurrentSampleSize) read into `buffer` (in EDX) from
+	// CurrentSampleFile: how many were read (a failed read, below 0, and
+	// a size of 0 or less read nothing), taken off CurrentSampleSize; 0
+	// without a file. Named by behavior.
+	int ReadSample(void * buffer, int size);
 
 	// The index of the entry named `name` (case-insensitive binary search
 	// over the sorted entries), or -1.
@@ -104,9 +124,9 @@ public:
 	int SampleCount = 0;                      // +0x04
 	char Path[260] = {};                      // +0x08
 	FileClass * BagFile = nullptr;            // +0x10C
-	FileClass * CurrentSampleFile = nullptr;  // +0x110 (?) YRpp: ExternalFile
+	FileClass * ExternalFile = nullptr;       // +0x110  a sample's own .wav file (StartSample)
 	int PathFound = 0;                        // +0x114
-	int CurrentSampleSize = 0;                // +0x118 (?) YRpp: CurrentSampleFile
-	int unknown_11C = 0;                      // +0x11C  YRpp: CurrentSampleSize
+	FileClass * CurrentSampleFile = nullptr;  // +0x118  the file the current sample is read from: BagFile or ExternalFile
+	int CurrentSampleSize = 0;                // +0x11C  the bytes of it left to read
 	int unknown_120 = 0;                      // +0x120
 };

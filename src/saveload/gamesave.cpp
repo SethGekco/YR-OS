@@ -42,6 +42,7 @@
 #include "layer/logicclass.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
+#include "map/mouseclass.h"
 #include "map/waypointpathclass.h"
 #include "mission/missioncontrolclass.h"
 #include "object/objectclass.h"
@@ -51,7 +52,6 @@
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "particle/particletypeclass.h"
-#include "pending/seams_upper.h"
 #include "radar/radareventclass.h"
 #include "radsite/radsiteclass.h"
 #include "rules/powerups.h"
@@ -316,7 +316,7 @@ bool Save_All(IStream * stream)
 	if (Failed(Save_Vector(stream, AnimTypeClass::Array))) { // 0x8B4150, inline
 		return false;
 	}
-	DisplayClass::Instance.Save_Mouse(stream); // 0x5BE6D0, a seam; its answer dropped
+	MouseClass::Instance.Save(stream); // 0x5BE6D0 on 0x87F7E8, its answer dropped
 	if (Failed(Save_Vector(stream, TubeClass::Array))) { // 0x8B4138, inline
 		return false;
 	}
@@ -643,7 +643,7 @@ bool Load_All(IStream * stream)
 	if (Failed(Load_Objects(stream))) { // the animation types, inline
 		return false;
 	}
-	Seam::MouseClass_Load(&DisplayClass::Instance, stream); // 0x5BDF70 on 0x87F7E8, its answer dropped
+	MouseClass::Instance.Load(stream); // 0x5BDF70 on 0x87F7E8, its answer dropped
 	if (Failed(Load_Objects(stream))) { // the tubes, inline
 		return false;
 	}

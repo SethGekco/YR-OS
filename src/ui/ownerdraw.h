@@ -1,6 +1,7 @@
 #pragma once
 
 #include "runtime/structures.h"
+#include "runtime/wstring.h"
 
 #include <cstdint>
 
@@ -223,7 +224,8 @@ ConvertClass * GetRadarConvert();
 
 // (?) The animated shapes of four shell controls with their palettes'
 // converts, named by the files their loaders read (wave 17a, shell pass;
-// the loaders 0x72D9A0, 0x72D460 and 0x72CBA0 are not converted):
+// the loaders 0x72D9A0 and 0x72CBA0 are not converted; the third is
+// LoadScoreShapes with LoadScoreArt):
 // FSASM/FSALG.SHP and FSALG.PAL, FSSSM/FSSLG.SHP and FSSLG.PAL, the
 // side's ?SCRA??.SHP (ASCRAMD.SHP and others) and WAITCYLO.SHP with
 // WAITCYLO.PAL. Each getter answers its convert.
@@ -507,6 +509,38 @@ void DrawMainScreen(Surface * surface, RectangleStruct const * bounds, ConvertCl
 // screen shapes. Named by behavior.
 void DrawFrameAndScreen(Surface * surface, RectangleStruct const * bounds, bool withoutButtons);
 
+// (?) One more piece of the frame drawn within `bounds` (as given: not
+// cut at the frame's ends as DrawFrame's are) at its rectangle's corner,
+// each a __fastcall (the surface in ECX, `bounds` in EDX): the map button
+// (SDMPBTN.SHP, frame 0) at MapButtonRect, the side top's frame 1
+// (SDTP.SHP) at SideTopRect, both with SHELL.PAL; the screen's top piece
+// (ScreenTopShape) with ScreenAnimConvert at MainScreenRect, 0x50 pixels
+// further right at a RenderWidth of 800 or more. Named by behavior.
+void DrawMapButton(Surface * surface, RectangleStruct const * bounds);
+void DrawSideTopLit(Surface * surface, RectangleStruct const * bounds);
+void DrawScreenTop(Surface * surface, RectangleStruct const * bounds);
+
+// (?) The in-game sidebar's art drawn on `surface` (a __fastcall: the
+// surface in ECX, `bounds` in EDX; `commandBarOpen` on the stack), as
+// Paint does on a dialog while the in-game frame is up. The side art is
+// loaded first when it is not (TabClass::unknown_B0FC0C clear:
+// LoadSideShapes, LoadSidePalettes and LayoutSideArt for
+// GameOptionsClass's screen size, without freeing anything first, then
+// the flag set). The surface is filled with 0 (slot 6), then each piece
+// is drawn (frame 0, flag 0x400, brightness 1000) within `bounds` at its
+// rectangle's corner: the background by RenderWidth (640, 800, else the
+// large one) with its convert, the credits, the top piece, the radar's
+// opening animation (RadarConvert), SIDE1, a SIDE2B per button slot
+// (SideButtonSlotCount, read again each time) down from the first slot by
+// its height, SIDE3 and ADDON, all but the background and the radar with
+// SideButtonConvert; then the left spacer within `bounds` cut to
+// WindowBounds' width less 0xA8; with `commandBarOpen` the left end cap's
+// frame 2 at TabClass::unknown_B0FC60 and a button background per
+// TabClass::unknown_B0F9E4 rightward from TabClass::unknown_B0FC68 by its
+// width, otherwise the end cap's frame 2 at the closed place
+// (unknown_B0FC64); last the right end cap. Named by behavior.
+void DrawSideArt(Surface * surface, RectangleStruct const * bounds, bool commandBarOpen);
+
 // ---- The owner-drawn dialogs' painting (wave 13a, surface pass;
 // src/ui/ownerdrawpaint.cpp). Colours named COLORREF are Win32's
 // 0x00BBGGRR; the bodies turn them into pixels with the Drawing shifts
@@ -520,12 +554,13 @@ extern unsigned short ColorShiftBlue;  // 0xAC48BC
 
 // The weights of the last blended pixel (out of 255): the colour's and
 // the old pixel's. The blending bodies store them for every pixel.
-// MERGE: also written by 0x4C3E30 and 0x6214B0 (not converted).
+// MERGE: also written by 0x4C3E30 (not converted) and
+// CopyDimmedBackground.
 extern int BlendAlpha;   // 0xB78834
 extern int BlendInverse; // 0xB78838
 
 // COLORREFs of the dialog style (YRpp's names; zero until the style is
-// set up, which is not converted).
+// set up: InitCommonDialogStuff, RegisterChildControlProc).
 extern unsigned DefaultBorderColor; // 0xAC4624
 extern unsigned BevelLightColor;    // 0xAC1B98
 extern unsigned BevelShadowColor;   // 0xAC1B94
@@ -567,10 +602,23 @@ extern WideChar IMECompositionString[0x101]; // 0xB73318
 extern int IMECompositionStringLength;       // 0xB73564
 extern int IMECompositionCursorPos;          // 0xB73568
 extern int IMEComposing;                     // 0xB7356C
-// (?) The text of the last finished composition (ServiceIMEMessage
-// 0x778030 fills it); CancelIMEComposition empties it. The size is not
-// known: 0x116 characters lie between it and IMECompositionString.
+// (?) The text of the last finished composition; ServiceIMEMessage
+// empties it when a composition starts, CancelIMEComposition when one is
+// dropped (nothing converted fills it). The size is not known: 0x116
+// characters lie between it and IMECompositionString.
 extern WideChar IMEResultString[0x116];      // 0xB730EC
+
+// YRpp's name: an input method message of `window` handled (a
+// __fastcall: `window` in ECX, `message` in EDX). WM_IME_STARTCOMPOSITION
+// (0x10D): the composition string read again (UpdateIMECompositionString),
+// IMEResultString emptied (its first unit), IMEComposing set;
+// WM_IME_ENDCOMPOSITION (0x10E): read again, IMEComposing cleared;
+// WM_IME_COMPOSITION (0x10F): read again. Those three and
+// WM_IME_SETCONTEXT (0x281), WM_IME_NOTIFY (0x282), WM_IME_SELECT (0x285),
+// WM_IME_KEYDOWN (0x290) and WM_IME_KEYUP (0x291) then go to
+// DefWindowProcA, whose answer is kept in IMEResult, and answer true.
+// Every other message: false, nothing done.
+bool ServiceIMEMessage(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The composition is dropped: the string, its length, the cursor, the
 // composing flag and IMEResultString emptied, and the input method told to
@@ -653,7 +701,8 @@ void BlendGradientRect(RectangleStruct * rect, Surface * surface, unsigned short
 bool RestoreTooltipBackground();
 
 // COLORREFs of the dialog style (YRpp's names; zero until the style is
-// set up, which is not converted): the text, and the tooltip's background
+// set up: InitCommonDialogStuff, RegisterChildControlProc): the text, and
+// the tooltip's background
 // (-1: the fill is given the pixel 0xFFFFFFFF as it is).
 extern unsigned PrimaryTextColor;       // 0xAC18A4
 extern unsigned TooltipBackgroundColor; // 0xAC48B0
@@ -821,7 +870,11 @@ struct OwnerDrawDialogElement
 	bool FlagD8() const { return Unknown_094[0xD8 - 0x94] != 0; }
 	void SetFlagD8(bool value) { Unknown_094[0xD8 - 0x94] = value ? 1 : 0; }
 
-	unsigned char Unknown_000[0x10] = {};     // +0x00
+	// YRpp's name (wave 19a): the parameter RegisterChildControlProc was
+	// given for the control (0 for a dialog's own entry unless the dialog
+	// was set up with one).
+	int EnumParam = 0;                        // +0x00
+	unsigned char Unknown_004[0x0C] = {};     // +0x04
 	// YRpp's name: the picture the painting code keeps of a dialog (a
 	// 16-bit BSurface of its client area, made by 0x6214B0 and 0x621E90,
 	// each counted in OwnerDraw::CacheSurfaceCount).
@@ -829,7 +882,11 @@ struct OwnerDrawDialogElement
 	// YRpp's name: the picture a static control in PCX mode shows
 	// (SetStaticPCX stores it).
 	Surface * ControlImage = nullptr;         // +0x14
-	unsigned char Unknown_018[0x10] = {};     // +0x18
+	unsigned char Unknown_018[0x08] = {};     // +0x18
+	// YRpp's name (wave 19a): set on a dialog and its controls while the
+	// dialog's controls are set up (SetNeedsControlImage, 1 then 0).
+	int NeedsControlImage = 0;                // +0x20
+	unsigned char Unknown_024[0x04] = {};     // +0x24
 	WideChar * TextBuffer = nullptr;          // +0x28  operator new
 	int HasText = 0;                          // +0x2C
 	int NewEditAsciiOnly = 0;                 // +0x30
@@ -837,7 +894,12 @@ struct OwnerDrawDialogElement
 	int HasFocus = 0;                         // +0x38
 	WideWstring * NewEditText = nullptr;      // +0x3C
 	int NewEditCaretIndex = 0;                // +0x40
-	unsigned char Unknown_044[0x18] = {};     // +0x44
+	unsigned char Unknown_044[0x10] = {};     // +0x44
+	// YRpp's name (wave 19a): the style (GWL_STYLE) of the edit control a
+	// list box stands in for (ReplaceEditWithListboxProc), taken over by
+	// RegisterChildControlProc.
+	int NewEditStyleFlags = 0;                // +0x54
+	unsigned char Unknown_058[0x04] = {};     // +0x58
 	int StaticLoopMovie = 0;                  // +0x5C
 	void * StaticMovieAuxHandle = nullptr;    // +0x60
 	BitFont * Font = nullptr;                 // +0x64
@@ -903,6 +965,21 @@ struct OwnerDrawDialogElement
 	int Alpha() const { return IntAt(0xC8); }
 	void SetAlpha(int value) { SetIntAt(0xC8, value); }
 
+	// (?) An owner-drawn button's last DRAWITEMSTRUCT itemState (+0xE8, an
+	// int in Unknown_094; DrawItem stores it). YRpp leaves +0xE8 to each
+	// control type (TypeSpecific_0E8). Named by behavior.
+	int DrawItemState() const { return IntAt(0xE8); }
+	void SetDrawItemState(int value) { SetIntAt(0xE8, value); }
+
+	// YRpp's names (wave 19a): the dialog's background shapes
+	// (LoadNotInGameResources stores them; YRpp declares them Surface *,
+	// the code stores shapes). In the executable they are the words at
+	// +0xE0 and +0xE4 (inside Unknown_094, whose bytes there are unused
+	// here); pointers do not fit there on the host, so they are members of
+	// their own, copied with the rest by operator=.
+	SHPStruct * DialogBackground = nullptr;   // +0xE0
+	SHPStruct * DialogBackgroundEx = nullptr; // +0xE4
+
 private:
 	// The int at `offset` (from the element's start) within Unknown_094.
 	int IntAt(int offset) const;
@@ -914,9 +991,9 @@ private:
 namespace OwnerDraw {
 
 // YRpp OwnerDraw::Dialogs: what the owner-drawn dialogs keep for each
-// window, keyed by its HWND. Its start-up constructor (0x600A50: 32
-// buckets and the hash function 0x600660) is not converted: empty here
-// until it is (tests fill it).
+// window, keyed by its HWND. Built by its start-up constructor (0x600A50:
+// 128 buckets and HashWindow, declared below); tests put tables of their
+// own in.
 extern Dictionary<void *, OwnerDrawDialogElement> Dialogs; // 0xAC1B00
 
 // (?) How many dialog pictures (OwnerDrawDialogElement::CacheSurface) the
@@ -1033,6 +1110,68 @@ extern void * PositionedDialog; // 0xAC48A8
 // nothing for a dialog not in Dialogs or without one. The dictionary
 // lookup is inline. A __fastcall. Named by behavior.
 void FreeCacheSurface(void * dialog);
+
+// YRpp's name: `dialog` painted (WM_PAINT's work for the owner-drawn
+// dialogs; a __fastcall, the window in ECX). Nothing for a window not in
+// Dialogs or whose element has NeedsControlImage set. The dialog's place
+// is its display rectangle's corner (UI::GetDisplayRect; zero when that
+// fails, where the executable reads the stack), as wide and as high as
+// the display rectangle or the client area, whichever is larger. Its
+// picture (CacheSurface) is made the first time: 16-bit, the client
+// area's size (CacheSurfaceCount one more). Then by LayoutBand: 1, while
+// the in-game frame is up the in-game sidebar's art (DrawSideArt, the
+// command bar closed); otherwise, when the frame is loaded, the frame
+// (DrawFrame, its buttons only when Unknown0D4 is set), the main screen
+// (DrawMainScreen with the element's StaticShapeDrawer, DialogBackground
+// and DialogBackgroundEx, each looked up again: null when not there),
+// DrawSideTopLit when HasTopPanelAnimation, DrawMapButton when
+// HasButtonAnimation and DrawScreenTop when the element (looked up again)
+// has HasMainScreenAnimation, each within the dialog's place. 2: the
+// screen (DSurface::Alternate) under the dialog copied into the picture
+// (slot 2), then the dialog background of the player's side drawn at the
+// picture's corner when it and its convert are there (in game: Allied and
+// Soviet with GetDialogConvert, the rest the Yuri one; out of game the
+// neutral one). Any other band: the PCX picture DialogBackgroundPicture
+// copied in, its corner moved left and up by half of what the screen
+// (RenderWidth, RenderHeight) is larger than it. Last the picture is
+// copied onto the screen at the dialog's place. Every copy is of the
+// dialog's size.
+void Paint(void * dialog);
+
+// YRpp's name: the part `rect` of `window`'s picture copied onto the screen
+// (DSurface::Alternate, slot 2: to `rect`, from `rect` less the window's
+// display corner, UI::GetDisplayRect), the picture made the first time and
+// dimmed (a __fastcall: `rect` in ECX, `window` in EDX, `alpha` on the
+// stack). The client and display rectangles are asked first. Made: a
+// 16-bit BSurface one pixel wider and higher than the client area
+// (CacheSurfaceCount one more), filled from the parent window's picture
+// (GetParent; its CacheSurface, from the window's display corner less the
+// parent's) or, when the parent has none, from DSurface::Primary (from
+// the display corner; nothing without Primary), the display rectangle's
+// size plus one, at the picture's corner; then every pixel (Lock(0, 0);
+// nothing without pixels) dimmed: each channel (ColorShiftRed, Green,
+// Blue) times 255 less the low byte of `alpha`, over 256, the red and
+// green results masked again (blue is not: quirk kept, the same with the
+// real masks), BlendAlpha and BlendInverse stored for every pixel; the
+// count of pixels asked again each time (GetHeight times GetWidth).
+// Already made: only the copy onto the screen. Deliberate guards: nothing
+// for a window not in Dialogs, a parent not in Dialogs taken as having no
+// picture, and no copy onto a missing screen (the original reads through
+// the nulls).
+void CopyDimmedBackground(RectangleStruct const * rect, void * window, unsigned alpha);
+
+// The shell's slide of the menu buttons, the top panel, the map button
+// and the main screen's top piece, in (`opening`) or out, on the screen
+// (DSurface::Alternate, copied to Primary every tick); a __fastcall, the
+// window in ECX, `opening` in DL. Each piece waits for its own entry in a
+// table (button row i: i + 1; the map button and the screen 0; the top
+// panel the row count + 3), then plays six frames; the table's largest
+// entry plus 6 ticks in all, each followed by the sound serviced
+// (0x406F70) and a 30 ms sleep. Opening ends with ShellButtonSlideSound,
+// the cursor shown until its count is 0 and message 0x4EC to the dialog;
+// closing with message 0x4ED. Named by behavior (StandardWndProc's
+// WM_PAINT slides it out while the element has HasFadeAnimation).
+void DrawCampaignMenuTransition(void * dialog, bool opening);
 
 // The string table label of the tooltip of control `control` (its id from
 // GetDlgCtrlID) on dialog `dialog` (its DialogID from Dialogs, 0 when the
@@ -1254,6 +1393,290 @@ int SkipAnimatedControlDrawProc(void * control, std::intptr_t skip);
 // told, false at once: it stays disabled.
 bool FadeDialog(void * dialog);
 
+// ---- The dialogs' set-up (wave 19a, foundation;
+// src/ui/ownerdrawcontrols.cpp). Window procedures the executable names
+// are code addresses (std::uintptr_t): they are not converted.
+
+// (?) The hash of a window handle in the dictionaries keyed by HWND
+// (0x600660, `mov eax, [ecx]`; not in the ledger's index: converted
+// without a marker): the handle's value (its low 32 bits on the host).
+unsigned HashWindow(void * const & window);
+
+// YRpp's names: the original window procedure of every control and
+// dialog the owner-draw code subclassed (DialogProcs: what SetWindowLongA
+// answered when DefaultHandler went in) and the owner-draw procedure of
+// each control (SubclassProcs), keyed by window. Each built by its
+// start-up constructor (128 buckets, HashWindow); the atexit destructors
+// are not converted.
+using WindowProcDict = Dictionary<void *, std::uintptr_t>;
+extern WindowProcDict DialogProcs;   // 0xAC1B48
+extern WindowProcDict SubclassProcs; // 0xAC18C0
+
+// YRpp's names: the owner-draw window procedures (not converted), by the
+// control types RegisterChildControlProc gives them (YRpp WWControlType).
+enum : std::uintptr_t
+{
+	DefaultHandler = 0x610CA0,          // every subclassed window's
+	ScrollBarHandler = 0x61C690,        // type 8
+	ListBoxHandler = 0x618D40,          // type 4
+	ComboBoxHandler = 0x617250,         // type 3
+	TrackBarHandler = 0x61D950,         // type 7
+	ProgressHandler = 0x61D6D0,         // type 6
+	NewEditHandler = 0x614B30,          // type 1
+	EditHandler = 0x614190,             // type 1
+	StaticHandler = 0x6153E0,           // type 2
+	SysTabHandler = 0x6137D0,           // type 0xA
+	GroupBoxButtonHandler = 0x61E700,   // type 0
+	OwnerDrawButtonHandler = 0x612B70,  // type 0
+	CheckBoxButtonHandler = 0x6163A0,   // type 0
+	AutoRadioButtonHandler = 0x616980,  // type 0
+	HotkeyHandler = 0x61ECA0,           // type 9
+	SysListViewHandler = 0x612A60,      // type 0xB (any other class)
+	ComboDropWindowHandler = 0x60D540,  // the ComboDropWin class's
+	NewEditDefaultHandler = 0x60D520,   // the NewEdit class's (DefWindowProcA)
+};
+
+// (?) Whether the ComboDropWin and NewEdit classes are registered. Named
+// by behavior.
+extern int ExtraClassesRegistered; // 0xAC48CC
+
+// The colours and measures of the dialogs' controls (YRpp's names; each
+// set by InitCommonDialogStuff and by RegisterChildControlProc, COLORREFs
+// unless said otherwise; the others are declared above).
+extern unsigned DisabledTextColor;        // 0xAC1CB4
+extern unsigned DisabledBorderColor;      // 0xAC1CA8
+extern int ControlInsetPx;                // 0xAC1DF0
+extern int ScrollButtonBevelAlpha;        // 0xAC1890
+extern unsigned AltComboTextColor;        // 0xAC1CB0
+extern unsigned ImeCompositionTextColor;  // 0xAC4618
+extern unsigned CaretColor;               // 0xAC184C
+extern unsigned UnusedMidGrayColor;       // 0xAC4628
+extern unsigned ListSelectionFillColor;   // 0xAC4604
+extern unsigned AltSelectionFillColor;    // 0xAC4880
+extern unsigned AltBorderColor;           // 0xAC1DD8
+extern unsigned AltDisabledTextColor;     // 0xAC1AF8
+extern unsigned AltDisabledBorderColor;   // 0xAC4620
+extern int DisabledOverlayAlpha;          // 0xAC4898
+extern unsigned SelectedTabTextColor;     // 0xAC4608
+extern unsigned UnusedDarkAccentColor;    // 0xAC1B90
+
+// (?) The tooltip text request a dialog is sent (message 0x4E9, WM_USER +
+// 0xE9; the dialog procedure fills Text): the control, a value (the
+// control's own answer to message 0x4E8, or -1) and the text. Named by
+// behavior.
+struct TooltipTextRequest
+{
+	void * Control = nullptr; // +0x00
+	int Value = 0;            // +0x04
+	WideWstring Text;         // +0x08
+};
+
+// (?) The tooltip text of `control` on `dialog` for `value`: a
+// TooltipTextRequest sent to `dialog` (message 0x4E9, wParam 0) with an
+// empty text, and a copy of the text it holds after. A __fastcall (the
+// result in ECX, `dialog` in EDX). Named by behavior.
+WideWstring GetTooltipText(void * dialog, void * control, int value);
+
+// The owner-drawn item `drawItem` (a DRAWITEMSTRUCT, WM_DRAWITEM's
+// lParam) noted, while there are a primary and an alternate surface
+// (DSurface::Primary and Alternate): its control's display rectangle, its
+// client rectangle and style are asked (the answers are not used; a
+// bordered one, WS_BORDER, asks the border's size from GetSystemMetrics 5
+// and 6 too); an owner-drawn button (CtlType 4) in Dialogs keeps its
+// itemState (DrawItemState) and its item rectangle is repainted
+// (InvalidateRect without erase, UpdateWindow). A __fastcall.
+struct DrawItemStruct
+{
+	unsigned CtlType = 0;   // +0x00
+	unsigned CtlID = 0;     // +0x04
+	unsigned ItemID = 0;    // +0x08
+	unsigned ItemAction = 0; // +0x0C
+	unsigned ItemState = 0; // +0x10
+	void * HwndItem = nullptr; // +0x14
+	void * Hdc = nullptr;   // +0x18
+	LTRBStruct RcItem{};    // +0x1C
+	std::uintptr_t ItemData = 0; // +0x2C
+};
+void DrawItem(DrawItemStruct const * drawItem);
+
+// The edit control's stand-in: what ReplaceEditWithListboxProc puts in
+// the list box's GWL_USERDATA (operator new, never freed): the class name
+// RegisterChildControlProc treats the list box as ("NewEdit") and the edit
+// control's style. Named by behavior (?).
+struct EditStandIn
+{
+	char const * ClassName = nullptr; // +0x00
+	int Style = 0;                    // +0x04
+};
+
+// YRpp's name, an EnumChildWindows callback (__stdcall): `control`'s
+// GWL_USERDATA cleared; a visible (WS_VISIBLE), enabled edit control
+// (class "Edit") gets a list box in its place: one of the parent's (its
+// display rectangle measured from the parent's), style 0x40000110
+// (WS_CHILD, LBS_NOTIFY, LBS_OWNERDRAWFIXED) with WS_TABSTOP when the
+// edit has it, its GWL_USERDATA an EditStandIn; the edit is disabled and
+// hidden, the list box enabled and shown, and the two swap their ids
+// (GWL_ID). Always 1 (go on).
+int ReplaceEditWithListboxProc(void * control, std::intptr_t param);
+
+// YRpp's name, an EnumChildWindows callback (__stdcall; also called for
+// the dialog itself): `window`'s NeedsControlImage set to `value`, its
+// entry made first (a default element, Insert) when it is not in Dialogs.
+// Always 1 (go on).
+int SetNeedsControlImage(void * window, std::intptr_t value);
+
+// YRpp's name: the dialog's controls made owner-drawn (a __fastcall:
+// `dialog` in ECX, `param` in EDX): the classes registered
+// (UI::RegisterComboDropAndNewEditClasses), the dialog noted (PositionedDialog),
+// NeedsControlImage set on its controls and on itself, its edit controls
+// replaced (ReplaceEditWithListboxProc), each control and then the dialog
+// registered with `param` (RegisterChildControlProc), NeedsControlImage
+// cleared on its controls and on itself. 1.
+int PrepareDialogChildControls(void * dialog, std::intptr_t param);
+
+// YRpp's name, an EnumChildWindows callback (__stdcall; also called for
+// the dialog itself): `window` subclassed for the owner-draw code. Its
+// class name (GetClassNameA; an EditStandIn's in GWL_USERDATA takes its
+// place), style, display and client rectangles are asked (the
+// rectangles are not used), it is registered with the session's window
+// list (SessionIpb::RegisterHwnd) and the control style set (the colours
+// above, PrimaryTextColor, TooltipBackgroundColor, DefaultBorderColor and
+// the bevel's); the first time also the colour masks (InitUIColorShifts,
+// inline) and the PCX pictures (LoadPCXFiles; Unsorted::PCXInitialized).
+// The class picks the owner-draw procedure and control type (unknown
+// classes SysListViewHandler and type 0xB; a "Button" by its style: group
+// box, owner-drawn, check box, radio button, or no procedure). Its
+// window procedure becomes DefaultHandler (SetWindowLongA GWLP_WNDPROC);
+// the owner-draw procedure goes into SubclassProcs and the old one into
+// DialogProcs, each only when the window is not there yet. Its element
+// (made when missing) gets the control type, EnumParam `param` and, for
+// a stand-in, NewEditStyleFlags. Its text (WM_GETTEXT through its old
+// procedure, CallWindowProcA, at most 0x800 bytes) is a string table label
+// (StringTable::LoadString) for the element's text (SetTextBuffer; none
+// for an empty text), HasText cleared; then message 0x497 is sent to it.
+// Always 1 (go on).
+int RegisterChildControlProc(void * window, std::intptr_t param);
+
+// YRpp's name: the dialog's controls (EnumChildWindows) and then the
+// dialog itself scaled from the dialog units of template 0xC6 to 300 by
+// 163 (ScaleControl). A __fastcall.
+void ScaleControls(void * dialog);
+
+// (?) ScaleControls' EnumChildWindows callback (__stdcall; `child` 0 for
+// the dialog itself): `window`'s rectangle (GetWindowRect; a combo box's
+// from CB_GETDROPPEDCONTROLRECT, 0x152), for a child measured from its
+// owner's (GetWindowLongA GWL_HWNDPARENT, GetWindowRect), scaled by 300 /
+// ScaleBaseWidth across and 163 / ScaleBaseHeight down (the size from
+// the rectangle plus one, each product divided toward zero) and moved
+// there (MoveWindow, repainted). The base size is template 0xC6's client
+// size, measured once (CreateDialogParamA with NullDialogProc,
+// GetClientRect, DestroyWindow) while ScaleBaseWidth is 0. Always 1.
+// Deliberate guard: a base of 0 (no measure; the executable divides by
+// it and faults) moves nothing. Named by behavior.
+int ScaleControl(void * window, std::intptr_t child);
+
+// (?) The dialog procedure of ScaleControl's measuring dialog (0x775B40,
+// not in the ledger's index: converted without a marker): 0 for every
+// message. Named by behavior.
+std::intptr_t NullDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The client size of dialog template 0xC6, ScaleControl's base
+// (0xB72F54, 0xB72F58), and the size it scales to (0x849DE0, 0x849DE4:
+// 300 by 163). Named by behavior.
+extern int ScaleBaseWidth;   // 0xB72F54
+extern int ScaleBaseHeight;  // 0xB72F58
+extern int ScaleTargetWidth;  // 0x849DE0
+extern int ScaleTargetHeight; // 0x849DE4
+
+// (?) The art behind the shell screens out of game, named by behavior
+// after the files their loaders read: FSBKGDSM or FSBKGDLG.SHP with
+// FSBKGDLG.PAL's convert (0x72D9A0, not converted), the multiplayer
+// screen's MP?SCRN?.SHP with MPASCRN.PAL's convert (LoadEndScoreShape,
+// LoadEndScoreArt) and the side's ?SCRBK??.SHP (LoadScoreShapes, beside
+// ScreenAnimShape).
+extern SHPStruct * FSBackgroundShape;      // 0xB0FA6C
+extern ConvertClass * FSBackgroundConvert; // 0xB0FCC4
+extern SHPStruct * MPScreenShape;          // 0xB0FB1C
+extern ConvertClass * MPScreenConvert;     // 0xB0FBB4
+extern SHPStruct * ScreenBackgroundShape;  // 0xB0FB34
+// (?) The same loader's ?SCRTSM or ?SCRTMD.SHP (the screen's top piece,
+// DrawScreenTop's). Named by behavior.
+extern SHPStruct * ScreenTopShape;         // 0xB0FB00
+
+// ---- The score screens' art (wave 19a, foundation pass) -------------------
+//
+// (?) Whether each shape's block is the loader's own (FileSystem::
+// LoadWholeFileEx's flag), the two palettes CreateFromFile made for the
+// score screens' converts (ScreenAnimConvert, MPScreenConvert), and
+// whether each screen's art is loaded. Named by behavior.
+extern bool ScreenBackgroundAllocated; // 0xB0FC70
+extern bool ScreenTopAllocated;        // 0xB0FC71
+extern bool ScreenAnimAllocated;       // 0xB0FC72
+extern bool MPScreenAllocated;         // 0xB0FC7D
+extern BytePalette * ScorePalette;     // 0xB0FBA4
+extern BytePalette * EndScorePalette;  // 0xB0FBB0
+extern bool ScoreArtLoaded;            // 0xB0FBAC
+extern bool EndScoreArtLoaded;         // 0xB0FBB8
+
+// (?) The side's score screen shapes read (a __fastcall, `side` in ECX):
+// ScreenBackgroundShape, ScreenTopShape and ScreenAnimShape (with their
+// Allocated flags) from ?SCRBK, ?SCRT and ?SCRA + SM.SHP at a render
+// width of exactly 640, else + MD.SHP; ? is A for side 0, S for side 1.
+// Any other side: quirk kept, at 640 the Soviet files (SSCRBKSM, SSCRTSM,
+// SSCRASM), else SYCRBKMD, SYCRTMD and SYCRAMD (sic). Named by behavior.
+void LoadScoreShapes(int side);
+
+// (?) The closing score screen's shape read (a __fastcall, `side` in
+// ECX): MPScreenShape (with MPScreenAllocated) from MPASCRN (side 0) or
+// MPSSCRN (side 1) + S.SHP at a render width of exactly 640, else + L.SHP;
+// any other side MPYSCRNL.SHP, at 640 MPSSCRNS.SHP (quirk kept). Named by
+// behavior.
+void LoadEndScoreShape(int side);
+
+// (?) The score screen's art for `side` (a __fastcall, `side` in ECX):
+// nothing when ScoreArtLoaded; else LoadScoreShapes, then ASCORE.PAL (side
+// 0), SSCORE.PAL (1) or YSCORE.PAL (any other) into ScorePalette and
+// ScreenAnimConvert (ConvertClass::CreateFromFile), and ScoreArtLoaded
+// set. CampaignScoreClass::Show and CampaignEndScoreClass::Show load it
+// with the player's side. Named by behavior.
+void LoadScoreArt(int side);
+
+// (?) The score screen's art let go when loaded: ScoreArtLoaded cleared;
+// ScreenBackgroundShape, ScreenTopShape and ScreenAnimShape each freed
+// when its block is the loader's own (its flag cleared) and cleared
+// either way; ScorePalette freed and ScreenAnimConvert deleted (slot 0),
+// both cleared. Not loaded: nothing. Named by behavior.
+void UnloadScoreArt();
+
+// (?) As LoadScoreArt for the closing score screen: EndScoreArtLoaded,
+// LoadEndScoreShape, MPASCRN.PAL, MPSSCRN.PAL or MPYSCRN.PAL into
+// EndScorePalette and MPScreenConvert. Named by behavior.
+void LoadEndScoreArt(int side);
+
+// (?) As UnloadScoreArt for the closing score screen: MPScreenShape,
+// EndScorePalette and MPScreenConvert. Named by behavior.
+void UnloadEndScoreArt();
+
+// (?) Getters: MPASCRN.PAL's and FSBKGDLG.PAL's converts and DialogConvert
+// (DIALOG.PAL's). Named by behavior.
+ConvertClass * GetMPScreenConvert();
+ConvertClass * GetFSBackgroundConvert();
+ConvertClass * GetDialogConvert();
+
+// YRpp's name: the art of `dialog` out of game (a __fastcall; nothing for
+// a window not in Dialogs) by its DialogID: its StaticShapeDrawer, its
+// DialogBackground and DialogBackgroundEx. 0x94: FSBackgroundConvert and
+// FSBackgroundShape twice; 0x108: MPScreenConvert and MPScreenShape twice;
+// 0x103, 0xBC6 and 0xBC7: GetScreenAnimConvert and ScreenBackgroundShape
+// twice; the rest MainScreenSmallShape and a screen's own shape with its
+// convert: 0x6B CustomizeBattle; 0x102, 0xBC, 0xBD, 0xC2 and 0xC9
+// CoopGameSetup; 0x113 CustomMatchLobby; 0x114 MyInformation; 0x10E and
+// 0x11C MultiplaySelection; 0x10F and 0x11D Login; 0xE6, 0xF3 and 0xF4
+// Registration; 0xE7 NewNick; 0x116 BuddyList; 0x117 QuickMatch; 0x112
+// AutoLoginQuery; 0x2BC WOLOptions; 0xD6 WOLSoundOptions; any other
+// GetShellConvert and MainScreenLargeShape.
+void LoadNotInGameResources(void * dialog);
+
 } // namespace OwnerDraw
 
 namespace Unsorted {
@@ -1262,6 +1685,10 @@ namespace Unsorted {
 // context (HIMC); null until the IME code (not converted) sets it.
 // Declared here until the game globals declare it.
 extern void * hIMC; // 0xB7355C
+
+// YRpp Unsorted::PCXInitialized (a bool there; the code compares the
+// dword): set once RegisterChildControlProc has loaded the PCX pictures.
+extern int PCXInitialized; // 0xAC48D4
 
 } // namespace Unsorted
 
@@ -1273,3 +1700,9 @@ namespace Game {
 extern int ObserverMode; // 0xAC10C8
 
 } // namespace Game
+
+// YRpp's name (a comment in Unsorted.h's InitUIStuff): the dialog style's
+// 21 colours and measures (the OwnerDraw globals above) set to the values
+// RegisterChildControlProc also gives them, before the PCX pictures are
+// loaded. The executable shows no direct caller of it.
+void InitCommonDialogStuff();

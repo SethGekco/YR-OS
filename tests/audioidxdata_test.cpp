@@ -82,11 +82,15 @@ int main()
 	data.GetSampleInformation(2, &info);
 	Check("adpcm is 16-bit mono", info.Format == 1 && info.NumChannels == 1 && info.BytesPerSample == 2 && info.BlockAlign == 512);
 
-	data.CurrentSampleFile = new CountedFile;
+	// The sample's own file is deleted; the file it is read from (+0x118)
+	// is forgotten; the size left (+0x11C) stays.
+	data.ExternalFile = new CountedFile;
+	data.CurrentSampleFile = data.ExternalFile;
 	data.CurrentSampleSize = 50;
 	destroyed = 0;
 	data.ClearCurrentSample();
-	Check("clear current sample", destroyed == 1 && data.CurrentSampleFile == nullptr && data.CurrentSampleSize == 0);
+	Check("clear current sample", destroyed == 1 && data.ExternalFile == nullptr && data.CurrentSampleFile == nullptr
+		&& data.CurrentSampleSize == 50);
 	data.ClearCurrentSample();
 	Check("clear again is harmless", destroyed == 1);
 	data.Samples = nullptr; // not ours to free
@@ -95,7 +99,7 @@ int main()
 	{
 		AudioIDXData * owned = new AudioIDXData;
 		owned->BagFile = new CountedFile;
-		owned->CurrentSampleFile = new CountedFile;
+		owned->ExternalFile = new CountedFile;
 		owned->Samples = static_cast<AudioIDXEntry *>(::operator new(sizeof(AudioIDXEntry) * 2));
 		destroyed = 0;
 		delete owned;

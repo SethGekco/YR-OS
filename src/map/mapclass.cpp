@@ -19,7 +19,10 @@
 
 #include <new>
 
-CellClass MapClass::InvalidCell;
+// gamemd 0x565060 MapClass::InvalidCell initializer (?)
+// The cell made by CellClass's constructor (0x47BBF0), its destructor
+// (0x47BB60, through the stub 0x565080) registered with atexit.
+CellClass MapClass::InvalidCell; // 0xABDC50
 int MapClass::LevelHeight = 104;
 
 // gamemd 0x5657A0 MapClass::GetCellAt(CellStruct const &) const
@@ -571,8 +574,8 @@ void MapClass::Render()
 		// The composite surface is read again for each pass.
 		TacticalClass::Instance->Render(DSurface::Composite, any, 0); // 0x6D3D10 on 0x887324
 		TacticalClass::Instance->Render(DSurface::Composite, any, 1);
-		// Slot 16 (+0x40) on this object: TabClass's override, the same
-		// object here (MERGE).
+		// Slot 16 (+0x40) of `this`: TabClass's override, reached through
+		// the tab layer's Instance, the one map object (map/mouseclass.h).
 		TabClass::Instance.Draw(full); // 0x6D0A20
 		TacticalClass::Instance->Render(DSurface::Composite, any, 2);
 	}

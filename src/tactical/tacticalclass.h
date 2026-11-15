@@ -69,8 +69,7 @@ public:
 
 	// Slot 5 (+0x14), IPersistStream: AbstractClass::Internal_Load (a
 	// failure answered as it is, nothing more done), then the loading
-	// constructor (0x6D1E30: the vtables, and StartTime started on
-	// SystemTimer's clock with 0 left); SelectableCount 0; each of the
+	// constructor (ConstructNoInit); SelectableCount 0; each of the
 	// VisibleCellCount saved cells handed to the swizzle manager; the view
 	// moved to TacticalCoord1 as SetTacticalCoord does (clamped unless in
 	// Armageddon mode; both coordinates, UpdateViewOrigin, Redrawing); 0.
@@ -97,6 +96,17 @@ public:
 	// rows (4.2667, 8.5333, 0, 0 / -4.2667, 8.5333, 0, 0 / 0, 0, 1, 0).
 	// Instance becomes this object.
 	TacticalClass();
+
+	// The executable's only destructor (slot 8, the deleting one, 0x6DC470,
+	// the memory freed under the flag): Instance becomes null, whichever
+	// view it named; then AbstractClass's part.
+	~TacticalClass() override;
+
+	// The loading constructor (TacticalClass(NoInitClass), 0x6D1E30) run
+	// over a view a saved image was read into: AbstractClass's loading
+	// part (the vtables, which the compiler keeps here) and StartTime
+	// started on SystemTimer's clock with nothing left. Load calls it.
+	void ConstructNoInit();
 
 	// Slot 23 (+0x5C), once a logic frame (LastAIFrame): nothing while a
 	// recording plays back (RecordingFlag 2). After the scenario has
@@ -629,10 +639,182 @@ public:
 	// edge inclusive, at that point less TacticalPos.
 	void AddSelectableBuildingsIn(int x, int y, int width, int height);
 
-	// (YRpp: Render) Draws one pass (`pass` 0 to 2) of the view onto
-	// `surface`; `redraw` when a redraw was asked. A pending seam (3,643
-	// bytes, 47 callees); GScreenClass::Render calls it three times.
+	// (YRpp: Render) Draws one pass of the view; GScreenClass::Render
+	// calls passes 0, 1 and 2 with DSurface::Composite. SelectableCount
+	// is cleared and IsBuildingToRedrawIn asked of DSurface::ViewBounds.
+	// The scroll is LastTacticalPos less TacticalPos. Pass 0 asks for a
+	// whole redraw (RedrawAll set, `redraw` true) when the scroll is at
+	// least the view's size either way, else clears RedrawAll; later
+	// passes take `redraw` true while RedrawAll is set. A whole redraw
+	// counts as no scroll. Nothing is drawn (on to the last step) for
+	// pass 2, nor without `redraw`, a building to redraw, Redrawing and
+	// dirty areas while TacticalPos is LastTacticalPos (or, with
+	// field_D7C clear, TacticalCoord1 is field_D6C / field_D70).
+	// Otherwise, for passes 0 and 3: without a scroll a redraw fills the
+	// depth buffer with 0xFFFF and the alpha buffer with 0x7F; with one
+	// the composite surface copies the part that stays (view_bound less
+	// the scroll) from TileSurface, both buffers move by it
+	// (BlitAt), and Composite and TileSurface trade places (Temp and
+	// `surface` the new Composite). Pass 0 ends there. Unless in
+	// Armageddon mode the buildings within 64 pixels of the view are
+	// registered (RegisterBuildingsIn); then on TileSurface (Temp, locked)
+	// passes 1 and 3 draw the strips the scroll uncovered (the left or
+	// right strip as `first`, the top or bottom one less the first's
+	// width as `second`, each cut by ViewBounds) and the dirty areas:
+	// ClearDirtyAreas, RedrawShroud, RedrawTiles, RedrawFoggedObjects,
+	// RedrawOverlays, RedrawTerrain, RedrawTileExtras and RedrawBuildings,
+	// then every dirty area is taken out (last to first), TileSurface
+	// unlocked, Temp put back and VisibleCellCount cleared. The last step
+	// keeps TacticalCoord1 in field_D6C / field_D70 and TacticalPos in
+	// LastTacticalPos; passes 1 and 3 copy TileSurface's ViewBounds to
+	// Temp (CopyFromPart), pass 1 ending there. Passes 2 and 3 then draw
+	// over `surface` (locked, as Temp): the buildings are entered as
+	// selectable (AddSelectableBuildingsIn), the waypoint paths, rally
+	// points and placement grid (alpha false), the ion blasts, the
+	// objects (forced), spotlights, laser draws, electric bolts, line
+	// trails, rad beams, range rings, beacons and the band, the waypoint
+	// paths, rally points and placement grid again (alpha true), the
+	// planning underlays and overlays (planning mode), and for each techno
+	// (TechnoClass::Array): one the player controls, outside planning
+	// mode, draws its action lines (slot 270, unforced and undashed) when
+	// selected and Flag_843108 is set; another sensed by a psychic sensor
+	// (0x43B150) draws its pulsing action line when it is a foot not in
+	// limbo; outside planning mode, each alive draws its own and its
+	// controller's mind-control links when they need it, and the caller of
+	// an airstrike whose target is a building draws a flicker line from
+	// its first weapon's FLH to a point circling the target's centre
+	// (15 leptons; X by the cosine of 0.37 times the clock, Z by its sine,
+	// the clock timeGetTime >> FlickerClockShift). Then the planning
+	// highlights (planning mode) and the pixel effects (DrawPixelEffects);
+	// Temp is put back and `surface` unlocked. Last, the timers in the
+	// bottom right (DrawTimer): the mission timer (while started) on line
+	// 0 in the player's scheme with the scenario's caption, then each
+	// superweapon of SuperClass::ShowTimers whose time left is not its
+	// recharge time (or that is not suspended, or in a multiplayer game)
+	// with its owner's scheme, its type's UIName and its blink timer and
+	// state, then each house whose power blackout has time left with the
+	// string table's MSG:BlackoutTimer; the screen text
+	// (DrawScreenText); field_D7C and Redrawing cleared.
 	void Render(Surface * surface, bool redraw, int pass);
+
+	// (?) Render's first pass over the dirty areas: unless `whole`, each
+	// dirty area from the last to the first is moved by (dx, dy) and cut
+	// to the view's size at (0, 0) (kept in the area); an empty one is
+	// taken out of the list, another clears the depth buffer there
+	// (ZBuffer::BlitRect). Then, unless `whole` and with a window, each
+	// visible cell draws its blank tile (0x480180, a pending seam) at its
+	// centre on the screen less TacticalPos, moved by the view's corner,
+	// 30 left and 15 up, within `clip`. Named by behavior.
+	void ClearDirtyAreas(bool whole, int dx, int dy, RectangleStruct const * clip);
+
+	// (?) Render's tile pass: DrawTilesIn (the area its own clip) for the
+	// whole view when `whole`, else for each of `first` and `second` that
+	// is not empty; unless `whole`, DrawTilesAround for each visible cell
+	// whose 60 by 30 box (as RedrawBuildings has it) meets the view; and
+	// unless `whole`, DrawTilesIn for each dirty area from the last to the
+	// first (moved down by the view's Y, cut by the view, skipped when
+	// empty). Named by behavior.
+	void RedrawTiles(RectangleStruct const * first, RectangleStruct const * second, bool whole);
+
+	// (?) The tiles of the cells under `area` (surface pixels): the area's
+	// corner taken back to the map (IsoTransformMatrix, no lower bound)
+	// and divided by 256 toward zero names a cell; from it, moved 2 left,
+	// height / 15 + 17 rows (as DrawShroudIn) of width / 60 + 4 cells. A
+	// legal cell whose tile rectangle (GetTileRect) is not empty and meets
+	// `area` draws its tile (0x480350, a pending seam, not as a shadow)
+	// at its corner as CoordsToClient has it, 30 to the left, within
+	// `clip`. Named by behavior.
+	void DrawTilesIn(RectangleStruct const * area, RectangleStruct const * clip);
+
+	// (?) The tiles around the visible cell at `cell` that rise into its
+	// box: the cell's own (at its corner on the screen less TacticalPos,
+	// 30 to the left, within DSurface::ViewBounds) when its Level is below
+	// 2; then, for levels 0, 2, ..., 22 (each step one cell further down
+	// and right), the three cells below, below right and right of the
+	// diagonal: one whose Level is one above the step's (two to three
+	// above for the middle one), or that a tall picture (unknown_11D)
+	// makes reach it, or at the step's level whose tile picture has its
+	// extra part (bit 0 of IsoTileCellImage::Flags), draws its tile at
+	// its corner (ProjectLeptons / 256, less AdjustForZ(0) and
+	// TacticalPos, 30 to the left) within ViewBounds. `box` is not read.
+	// Named by behavior.
+	void DrawTilesAround(CellStruct const * cell, RectangleStruct const * box);
+
+	// (?) Render's pass of the fogged objects: FoggedObjectClass's drawing
+	// of an area (0x4D1890, a pending seam) for the whole view when
+	// `whole`, else for each of `first` and `second` that is not empty;
+	// unless `whole`, for each visible cell's 60 by 30 box (uncut); then
+	// for each dirty area from the last to the first (moved down by the
+	// view's Y, cut by the view, skipped when empty), `whole` or not.
+	// Named by behavior.
+	void RedrawFoggedObjects(RectangleStruct const * first, RectangleStruct const * second, bool whole);
+
+	// (?) Render's pass of the tiles' extra pictures, as RedrawTiles
+	// through DrawTileExtrasIn, but each visible cell's box is cut by the
+	// view and drawn as an area of its own, and the dirty areas are drawn
+	// `whole` or not. Named by behavior.
+	void RedrawTileExtras(RectangleStruct const * first, RectangleStruct const * second, bool whole);
+
+	// (?) The extra pictures of the cells under `area`: the cell under its
+	// corner (taken back to the map and asked of MapClass::GetTargetCell),
+	// moved 2 left and 3 down, height / 15 + 20 rows of width / 60 + 7
+	// cells; each legal cell draws its extra picture (0x4802A0, a pending
+	// seam) at its corner as CoordsToClient has it, 30 to the left, within
+	// `clip`. Named by behavior.
+	void DrawTileExtrasIn(RectangleStruct const * area, RectangleStruct const * clip);
+
+	// (?) The pixel effects (the glints of ore and of water): only at a
+	// frame rate not below Detail::GetMinFrameRate, on a 16-bit Temp, at
+	// DetailLevel above 0, and when Temp locks. The time since the last
+	// call (PixelFXClock, timeGetTime, at most 1,000 ms) is the step. Over
+	// the cells under `area` (as DrawTilesIn walks them), each legal one
+	// that is out of the fog (AltCellFlag::NoFog), not shrouded, holds ore
+	// or is water, holds no object and lacks bit 12 of Flags keeps a
+	// PixelFXClass (made for it, of kind 1 with ore, the first
+	// time; reset once its phase reached 0x2000); one whose wait ran out
+	// (Wait) and whose point (the tile rectangle's middle, moved by the
+	// effect's offset) lies inside `clip` steps (Update) and puts its
+	// colour (packed for the display) at that pixel of Temp. Temp is then
+	// unlocked. Named by behavior.
+	void DrawPixelEffects(RectangleStruct const * area, RectangleStruct const * clip);
+
+	// (?) The player's planning paths (`alpha` false: the waypoints not
+	// under the shroud; true: those under it), outside Armageddon mode.
+	// The mouse palette's colours 1 to 8 are kept and put back at the end.
+	// MOUSE.SHA is loaded once (WaypointShape). For each of the twelve
+	// paths (made when missing) with waypoints, the palette takes the
+	// path's colours (DisplayClass::ColorMouseForPath); each waypoint
+	// whose point (ProjectLeptons / 256, less AdjustForZ of its height and
+	// TacticalPos) lies within 360 and 180 pixels of view_bound and whose
+	// shroud matches `alpha` draws the waypoint cursor's frame (cursor 60,
+	// MouseFrameIndex on) at that point, one up, moved down by the view's
+	// Y, and its number (from 0, "%d") 26 up and one left in scheme 14 (12
+	// in the snow theater); with a waypoint after it, a line to that one's
+	// point (its height in pixels rounded, one more from 728 leptons up)
+	// cut to ViewBounds in the palette's colour 3: dashed (the pattern
+	// at 0x842940, the phase carried from line to line) for the selected
+	// path, plain for the others. Named by behavior.
+	void DrawWaypoints(bool alpha);
+
+	// (?) Render's whole-redraw flag (0xB0E63C): set by pass 0 when the
+	// view scrolled by its size or more. Named by behavior.
+	static bool RedrawAll;
+
+	// (?) The shift of the airstrike flicker line's clock (0x842900,
+	// .data 7). Named by behavior.
+	static int FlickerClockShift;
+
+	// (?) The last timeGetTime DrawPixelEffects stepped from (0xB0E640,
+	// .bss). Named by behavior.
+	static unsigned PixelFXClock;
+
+	// (?) MOUSE.SHA as DrawWaypoints loaded it (0xB0E644, .bss; null
+	// until then). Named by behavior.
+	static SHPStruct * WaypointShape;
+
+	// (?) The waypoint number DrawWaypoints prints (0xB0CD80, .bss: 0x58
+	// bytes up to the next variable). Named by behavior.
+	static WideChar WaypointText[0x2C];
 
 	// (?) Sets the text shown over the view and the frame that goes with
 	// it: `text` is copied into ScreenText (null empties it) and `frame`

@@ -157,10 +157,8 @@ inline bool operator==(SubzoneTrackingStruct const & left, SubzoneTrackingStruct
 
 // The vector members the executable has of its own for this element type:
 // they build and destroy the elements (an array new with its count in
-// front, here new[] and delete[]); defined in mapclass.cpp. A vector of
-// these must start empty (capacity 0) and be filled through SetCapacity or
-// AddItem: the constructors are the template's, which do not build
-// elements.
+// front, here new[] and delete[]); defined in map/mapzones.cpp. The (capacity, items) constructor below builds its
+// elements; the template's other constructors build none.
 template<>
 VectorClass<SubzoneTrackingStruct>::~VectorClass();
 template<>
@@ -171,6 +169,12 @@ template<>
 bool DynamicVectorClass<SubzoneTrackingStruct>::SetCapacity(int capacity, SubzoneTrackingStruct * items);
 template<>
 void DynamicVectorClass<SubzoneTrackingStruct>::Clear();
+// The (capacity, items) constructor (0x58AE60): no storage for a capacity
+// of 0; otherwise the elements built (SubzoneTrackingStruct's constructor,
+// in line) in new[] storage of its own, or in the caller's buffer, which
+// stays the caller's. Defined in map/mapzones.cpp.
+template<>
+VectorClass<SubzoneTrackingStruct>::VectorClass(int capacity, SubzoneTrackingStruct * items);
 
 // The path finder's own view of a cell (YRpp MapClass.h), 10 bytes: one
 // entry per CellLevelPassabilityStruct, in the same order.
@@ -236,6 +240,9 @@ public:
 	// RedrawSidebar records while it is not 2. The map object begins with
 	// the GScreenClass part in the executable.
 	int RedrawBitfield = 2;                      // +0x0C
+	// YRpp's name (a DWORD there): nothing converted reads it; the loading
+	// constructor (ConstructNoInit) clears its low byte.
+	unsigned unknown_10 = 0;                     // +0x10
 	// YRpp's name. Which zones touch: one entry per pair, its key and its
 	// value both (lower zone << 16 | higher zone), in the bucket
 	// ZoneConnectionBucket names (256 buckets). Update_Pathfinding_1
@@ -334,6 +341,12 @@ public:
 	void GScreenInitIO();
 	// Slot 7 (Init_Clear): RedrawBitfield back to 2 (a full redraw).
 	void GScreenInitClear();
+	// Slot 6 (YRpp GScreenClass::Init; no layer overrides it): the map
+	// object's slot 7 (MouseClass's Init_Clear, MouseInitClear) and slot 8
+	// (ScrollClass's Init_IO). The executable's entry takes one argument,
+	// the theater (`ret 4`; DisplayClass::LoadFromINI passes it), and does
+	// not read it.
+	void GScreenInit(int theater);
 	// Slot 10 (YRpp GScreenClass::Update(keyCode, mouseCoords); slot 9
 	// hands it the input it read): on even frames (Unsorted::CurrentFrame
 	// bit 0 clear) each screen shake offset swings back past zero one
@@ -389,10 +402,9 @@ public:
 	// (104). Named after that variable.
 	static int LevelHeight; // 0xABDE88
 
-	// The one map. In the game this object is the most derived of the
-	// GScreen/Display/Radar/... hierarchy; here it is DisplayClass::Instance
-	// (display/displayclass.h, which defines the reference) seen as its
-	// MapClass part.
+	// The one map: MouseClass::Instance (map/mouseclass.h, which defines
+	// the reference), the most derived of the GScreen/Display/Radar/...
+	// hierarchy, seen as its MapClass part.
 	static MapClass & Instance; // 0x87F7E8
 
 	// Returned for positions off the map; its MapCoords are set to the
@@ -419,6 +431,24 @@ public:
 	// its capacity and not null) constructed afresh in place
 	// (CellClass::CellClass on the old storage). Named by behavior.
 	void InitCells();
+
+	// The loading constructor's part of MapClass (0x565190, YRpp
+	// MapClass(NoInitClass)), run over the object a saved image was read
+	// into (MouseClass::Load): the low byte of unknown_10 cleared, the zone connection
+	// table pointer (+0x14), the 13 MovementZones arrays and the three
+	// subzone tables (+0x80) forgotten (null; not freed), the vectors
+	// ZoneConnections, SubzoneTracking, CellStructs1 and CellClass::
+	// TaggedCells (+0x115C) made anew empty (no storage, a step of 10; the
+	// subzone trackers cleared again, slot 3), every crate's Location the
+	// zero cell (its timer kept). Cells keeps its words (AllocateCells makes
+	// it anew). The executable drops the vectors' storage without freeing
+	// it; it is freed here.
+	void ConstructNoInit();
+
+	// Slot 28 (+0x70; YRpp MapClass::CreateEmptyMap(mapRect, reuse,
+	// nLevel, bUnk2)): the map's cells made for `rect`. Not converted
+	// (0x565C10).
+	void CreateEmptyMap(RectangleStruct const & rect, bool reuse, char level, bool unknown);
 
 	// The constructor (0x47BBF0) run again over a live cell, without its
 	// destructor, as InitCells and the IsoMapPack readers do. The
@@ -1464,6 +1494,40 @@ public:
 	// set. Then every foot moving onto a cell that blew up is killed
 	// (CellClass::KillFeetMovingHere) and the list emptied again.
 	bool DamageBridgeAt(CellStruct const * cell);
+	// (?) Repair...Span: from `start` in `direction` (2 along X, 4 along
+	// Y) to the centre cell of the head that ends the bridge (given up
+	// after 29 cells: then nothing more, not even the zones). On the way
+	// every middle piece's centre cell gets the whole tile again
+	// (ReplaceTile) and joins the zones (ConnectBridgeAt); a gap filled
+	// so also raises its three cells across by 4 and lists the ten cells
+	// around. The head loses flag 0x2000 and the cell before it joins the
+	// zones. Then the bridge overlay (0xED / 0xEE wood, 0x18 / 0x19
+	// concrete, by direction) is laid on every cell from `start` to the
+	// one before the head, but the even tile cells of a middle piece
+	// along X and tile cells 0 to 4 of one along Y. With `rect`, the
+	// stretch's place on the screen (each end at its own height, a 64
+	// pixel margin) replaces it. Then Update_Pathfinding_1 when a
+	// connection was joined that split zones, and Update_Pathfinding_2
+	// for the cells listed. Named by behavior; "Wood" is the wood set,
+	// the plain name the concrete one.
+	void RepairWoodBridgeSpan(CellClass * start, int direction, RectangleStruct * rect);
+	void RepairBridgeSpan(CellClass * start, int direction, RectangleStruct * rect);
+	// YRpp's names: a bridge repair hut was entered by an engineer at
+	// `cell`. A low bridge of the kind within two cells is restored
+	// (RestoreWoodBridge / RestoreConcreteBridge; columns of X from the
+	// west, each from the north). Otherwise a high bridge at the cell or
+	// up to three cells away (a head or body cell, the eight directions
+	// from the north round) is walked from its owner cell (or two cells
+	// before the end of a body) toward the north (the west for 0x800)
+	// while on the map (the wood function the global map's playable
+	// diamond, the concrete one this map's MapCoordBounds) to the tile
+	// cell that starts the bridge: a head loses flag 0x2000 and its
+	// stretch is repaired (Repair...Span); a middle piece (a gap is first
+	// filled as the span does it) has the bridge two cells before it
+	// repaired first (this function again), then its own stretch. The
+	// stretch's rectangle is registered for a redraw.
+	void RepairWoodBridgeAt(CellStruct const & cell);
+	void RepairConcreteBridgeAt(CellStruct const & cell);
 
 	// (?) The zone connections (ZoneConnections) are made afresh from the
 	// map: one for every tunnel, from the mouth with the lower surface
@@ -1484,6 +1548,19 @@ public:
 	// that are in use are taken apart (UnlinkSubzonesAcross) and flagged
 	// out of use; whether there was one. Named by behavior.
 	bool DisconnectBridgeAt(CellStruct const * cell);
+	// (?) UnlinkSubzonesAcross the other way: at all three levels the
+	// subzones of the connection's two ends become each other's
+	// neighbours, and so do those of the cells on either side of each end
+	// (added again even when already there). Named by behavior.
+	void RelinkSubzonesAcross(ZoneConnectionClass const * connection);
+	// (?) DisconnectBridgeAt the other way: the zone connections through
+	// `cell` (FindZoneConnection with tolerance 3; when there is none the
+	// connections are first rebuilt) that are out of use are flagged in
+	// use and their subzones linked (RelinkSubzonesAcross). Whether the two
+	// ends of one of them still lie in different zones for zone 0
+	// (AreCellsInSameZone): then the zones are out of date. Named by
+	// behavior.
+	bool ConnectBridgeAt(CellStruct const * cell);
 
 	// (?) Gives the cell at `cell` the tile type `tile`, and with it every
 	// cell reached from there through neighbours (all eight) that have the
@@ -1821,11 +1898,13 @@ public:
 	// its answer dropped).
 	void UpdateCrates();
 
-	// The MouseClass layer of the map object (map/mapmouse.cpp). Its fields
-	// are DisplayClass's (display/displayclass.h, the lower range's), so its
-	// functions are plain members here, reaching them through the map
-	// object (MERGE: MouseClass members once the map object is declared
-	// with its full type).
+	// The MouseClass layer of the map object (map/mapmouse.cpp). The map
+	// object is a MouseClass now (map/mouseclass.h), but its fields stay
+	// DisplayClass's (display/displayclass.h) and these bodies MapClass's,
+	// because the other ranges' callers (scenario/scenariosave.cpp,
+	// game/typeselecting.cpp) reach them through DisplayClass::Instance and
+	// MapClass; they reach the layers above through the one object
+	// (`this` is MouseClass::Instance in the game).
 	//
 	// MouseClass::Init_Clear (slot 7 of the map object's own vtable, 0x5BDF50):
 	// the sidebar's Init_Clear (0x6A5030, down through the layers below),

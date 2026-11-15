@@ -58,7 +58,7 @@ void RadarClass::One_Time()
 	unknown_1204 = 0x6C; // +0x1204
 	unknown_11FC = 0x6C; // +0x11FC
 	unknown_11F4 = 0x31; // +0x11F4
-	DisplayClass::Instance.One_Time(); // 0x4A8850 (MERGE: this object)
+	DisplayClass::One_Time(); // 0x4A8850 on `this`
 	RTacticalClass::Instance.Y = unknown_11F4;      // 0xB04A20
 	RTacticalClass::Instance.Width = unknown_1200;  // 0xB04A24
 	RTacticalClass::Instance.Height = unknown_1204; // 0xB04A28
@@ -69,7 +69,7 @@ void RadarClass::One_Time()
 // gamemd 0x652DE0 RadarClass::Init_Clear()
 void RadarClass::Init_Clear()
 {
-	DisplayClass::Instance.Init_Clear(); // 0x4A88C0 (MERGE: this object)
+	DisplayClass::Init_Clear(); // 0x4A88C0 on `this`
 	// The two debug-log lines (0x4068E0) are not kept.
 	unknown_14AC = 0;            // +0x14AC
 	unknown_14B0 = 0;            // +0x14B0
@@ -93,7 +93,10 @@ void RadarClass::DisposeOfArt()
 void RadarClass::Init_For_House()
 {
 	// The debug-log line (0x4068E0) is not kept.
-	TabClass::Instance.DisposeOfArt(); // slot 50 (+0xC8) of the map object: 0x6D0270 (MERGE: this object)
+	// Slot 50 (+0xC8) of `this`: TabClass's entry (0x6D0270), reached
+	// through the tab layer's Instance, the one map object (no virtuals in
+	// this tree; map/mouseclass.h).
+	TabClass::Instance.DisposeOfArt();
 	// Quirk kept: the side is compared with 1 as well, and the answer is
 	// not used: every side but 0 takes the second layout.
 	if (ScenarioClass::Instance->PlayerSideIndex == 0) { // 0xA8B230; +0x34B8

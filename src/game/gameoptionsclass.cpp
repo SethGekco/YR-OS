@@ -7,6 +7,7 @@
 #include "display/displayclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "map/mouseclass.h"
 #include "movie/movie.h"
 #include "platform/window.h"
 #include "rules/rulesclass.h"
@@ -21,7 +22,50 @@
 #include <cstring>
 #include <string>
 
-GameOptionsClass GameOptionsClass::Instance;
+GameOptionsClass GameOptionsClass::Instance; // 0xA8EB60 (initializer 0x4E7E20)
+
+// gamemd 0x5FA350 GameOptionsClass::GameOptionsClass()
+GameOptionsClass::GameOptionsClass()
+{
+	GameSpeed = 3;             // +0x00
+	Difficulty = 1;            // +0x04
+	ScrollMethod = 0;          // +0x0C
+	ScrollRate = 3;            // +0x10
+	AutoScroll = true;         // +0x14
+	DetailLevel = 2;           // +0x18
+	SidebarMode = true;        // +0x1C
+	SidebarCameoText = true;   // +0x1D
+	UnitActionLines = true;    // +0x1E
+	Tooltips = true;           // +0x20
+	InGameMusic = true;        // +0x45
+	KeyForceMove1 = 0x12;      // +0x98  VK_MENU
+	KeyForceMove2 = 0x12;      // +0x9C
+	KeyForceFire1 = 0x11;      // +0xA0  VK_CONTROL
+	KeyForceFire2 = 0x11;      // +0xA4
+	ScreenWidth = -1;          // +0x24
+	KeyForceSelect1 = 0x10;    // +0xA8  VK_SHIFT
+	KeyForceSelect2 = 0x10;    // +0xAC
+	ScreenHeight = -1;         // +0x28
+	LastUnlockedSovMovie = -1; // +0x4C
+	LastUnlockedAllMovie = -1; // +0x50
+	ShowHidden = false;        // +0x1F
+	ShellWidth = 800;          // +0x2C
+	ShellHeight = 600;         // +0x30
+	StretchMovies = false;     // +0x34
+	AllowHiResModes = false;   // +0x35
+	AllowVRAMSidebar = false;  // +0x36
+	SoundVolume = 0.7f;        // +0x38  0x3F333333
+	VoiceVolume = 0.7f;        // +0x3C  0x3F333333
+	MovieVolume = 0.4f;        // +0x40  0x3ECCCCCD
+	IsScoreRepeat = false;     // +0x44
+	IsScoreShuffle = false;    // +0x46
+	SoundLatency = 9;          // +0x48
+	Socket = -1;               // +0x4A  0xFFFF
+	NetCard = 0;               // +0x54
+	KeyQueueMove1 = 0x51;      // +0xB0  'Q'
+	KeyQueueMove2 = 0x51;      // +0xB4
+	NetID[0] = '\0';           // +0x58  only the first byte
+}
 
 namespace {
 
@@ -79,8 +123,7 @@ void GameOptionsClass::Set()
 	ThemeClass::Instance.IsScoreShuffle = IsScoreShuffle; // 0xA83D22; +0x46
 	Debug::Log("ScoreShuffle is %s\n", IsScoreShuffle ? "ON" : "OFF");
 
-	// 0x6A4FF0 on the Map object with SidebarCameoText (+0x1D): an empty
-	// function (ret 4), dropped.
+	MouseClass::Instance.SetCameoTextShown(SidebarCameoText); // 0x6A4FF0 on 0x87F7E8; +0x1D
 	TechnoClass::Set_843108(UnitActionLines); // +0x1E; 0x70D180, the value in CL
 }
 

@@ -62,9 +62,12 @@ int const TalkSize = 0x152;
 
 // The manager's second global connection, a peer's connection (id 3) and
 // the houses and lobby nodes the list is built from; everything set back
-// when the world goes.
+// when the world goes. The global channel is there and empty: Game::
+// CallBack services it in a LAN game (Game::Service_Global_Channel, real
+// since wave 19a, reads its packets unchecked).
 struct World
 {
+	IPXGlobalConnClass Global{4, 4, 0x200, Product, 0x1111};
 	IPXGlobalConnClass Second{4, 4, 0x200, Product, Magic};
 	IPXConnClass Peer;
 	HouseClass * Houses[4] = {};
@@ -75,6 +78,8 @@ struct World
 	World()
 	{
 		IPXManagerClass & manager = IPXManagerClass::Instance;
+		Global.Init();
+		manager.GlobalChannel = &Global;
 		Second.Init();
 		manager.IPXGlobalConn2 = &Second;
 		manager.IPXStatus = 1;
@@ -115,6 +120,7 @@ struct World
 	~World()
 	{
 		IPXManagerClass & manager = IPXManagerClass::Instance;
+		manager.GlobalChannel = nullptr;
 		manager.IPXGlobalConn2 = nullptr;
 		manager.IPXStatus = 0;
 		manager.Listening = 0;
@@ -241,7 +247,10 @@ void TestSend()
 	World world;
 	OwnerTalkClass talk;
 	talk.Build_Player_List();
-	Pending::Handler callback{0x48D080, [&world]() {
+	// Game::CallBack (real since wave 19a) also services the global channel
+	// in GameMode 3 and 4 (Game::Service_Global_Channel, 0x48D1E0, real
+	// since wave 19a: the world's empty channel).
+	Pending::Handler callback{0x406F70, [&world]() {
 		++world.Callbacks;
 		world.Captured = world.Last_Sent();
 		world.Second.Queue->Init(); // the router took it

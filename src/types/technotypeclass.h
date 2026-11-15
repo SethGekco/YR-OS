@@ -260,6 +260,13 @@ public:
 	// TurretCount > 0: the type's art has per-turret voxels (%sTUR, %sBARL).
 	bool HasMultipleTurrets() const;
 
+	// (?) Whether the type's guns fire more than once a turn: a primary
+	// weapon that is also the secondary, or a primary or secondary with a
+	// Burst above 1; false without a primary. Named by behavior
+	// (BuildingClass::Mission_Attack asks a building's first upgrade before
+	// firing both of the building's weapons).
+	bool FiresRepeatedly() const;
+
 	// &Weapon[index] / &EliteWeapon[index]; the index is not checked.
 	WeaponStruct * GetWeapon(int index);
 	WeaponStruct * GetEliteWeapon(int index);

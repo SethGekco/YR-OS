@@ -370,6 +370,24 @@ long TacticalClass::Save(IStream * stream, int clearDirty)
 	return result < 0 ? result : 0;
 }
 
+// gamemd 0x6D1E30 TacticalClass::TacticalClass(NoInitClass const &) (?)
+void TacticalClass::ConstructNoInit()
+{
+	// AbstractClass(NoInit) (0x4101C0) and the four vtables are the
+	// compiler's part here.
+	StartTime.StartTime = static_cast<int>(SystemTimer::GetTime()); // +0xDA4; 0x6C8C40 on +0xDA8
+	StartTime.TimeLeft = 0; // +0xDAC
+}
+
+// gamemd 0x6DC470 TacticalClass::~TacticalClass() (deleting)
+TacticalClass::~TacticalClass()
+{
+	// The vtables put back, then the global cleared whichever view it
+	// named; AbstractClass's destructor (0x4101F0) and the free (under the
+	// flag) are the compiler's.
+	Instance = nullptr; // 0x887324
+}
+
 // gamemd 0x6DBD20 TacticalClass::Load(IStream*)
 long TacticalClass::Load(IStream * stream)
 {
@@ -377,12 +395,7 @@ long TacticalClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	// The loading constructor 0x6D1E30 (called on `this`, under a null
-	// test that cannot fail): AbstractClass(NoInit) and the vtables, which
-	// the compiler keeps here, and the countdown started on its clock
-	// (0x6C8C40) with nothing left.
-	StartTime.StartTime = static_cast<int>(SystemTimer::GetTime()); // +0xDA4
-	StartTime.TimeLeft = 0; // +0xDAC
+	ConstructNoInit(); // 0x6D1E30, on `this` under a null test that cannot fail
 	SelectableCount = 0; // +0xDB0
 	for (int i = 0; i < VisibleCellCount; ++i) { // +0xE0
 		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&VisibleCells[i])); // +0xE4; 0xB0C110, 0x6CF240
@@ -1044,10 +1057,4 @@ CellStruct * TacticalClass::GetPlacementCell(CellStruct * result, CellStruct con
 	return result;
 }
 
-#include "runtime/pending.h"
-
-// pending 0x6D3D10 TacticalClass::Render(DSurface*, bool, int)
-void TacticalClass::Render(Surface * surface, bool redraw, int pass)
-{
-	Pending::Call<void>(0x6D3D10, this, surface, redraw, pass);
-}
+// TacticalClass::Render (0x6D3D10) and its passes: tactical/tacticalrender.cpp.

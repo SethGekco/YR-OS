@@ -48,6 +48,7 @@
 #include "w15u_memstorage.h"
 #include "w17u_closedseams.h"
 #include "w18a_clearprobe.h"
+#include "w19g_mapready.h"
 
 #include <cstdio>
 #include <cstring>
@@ -149,23 +150,24 @@ struct Seen
 	bool LightsAlive = false;   // and the lights
 	int InitAtClear = -1;       // Unsorted::ScenarioInit then
 	bool MapCleared = false;
+	bool MapBack = false;       // the map's reader ran over what its writer wrote
 };
 Seen seen;
 HouseClass * Player = nullptr;
+// What the map's writer (MouseClass::Save, real since wave 19g) puts out
+// for the game saved (W19gMap::Saved).
+Bytes MapBytes;
 
 void InstallSeams(W15aVideo::Stage & stage)
 {
-	// The map's own reader and writer: four bytes.
-	stage.On(0x5BE6D0, [](DisplayClass *, IStream * stream) -> long {
-		unsigned char const bytes[4] = {'M', 'A', 'P', '!'};
-		return stream->Write(bytes, 4, nullptr);
+	// The map's reader (MouseClass::Load, 0x5BDF70) is real since wave 19g
+	// and Game::Load_All calls it since wave 19a: it reads back what its
+	// writer (real since wave 19g) wrote, seen through its two pending
+	// callees, the cell maker (0x565C10) and the tile loader (0x545150).
+	stage.On(0x565C10, [](MapClass * self, RectangleStruct const *, bool, char, bool) {
+		seen.MapBack = self == &MapClass::Instance;
 	});
-	stage.On(0x5BDF70, [](DisplayClass *, IStream * stream) -> long {
-		unsigned char bytes[4] = {};
-		// The map's Init_Clear ran before its load (see below).
-		seen.MapCleared = PowerClass::Instance.PowerOutput == -1 && ScrollClass::Instance.ActiveTabIndex == 0;
-		return stream->Read(bytes, 4, nullptr);
-	});
+	stage.On(0x545150, [](int, bool flag) { seen.MapBack = seen.MapBack && flag; });
 	// The side's mixfiles (0x534FA0) are real since wave 17b: the files
 	// and the pending callees are W17uClosed::SideFiles's.
 	// Theater::Init (0x5349C0) is real: the test marks the saved theater
@@ -173,7 +175,11 @@ void InstallSeams(W15aVideo::Stage & stage)
 	// theater and reports 8 % only (SessionClass::SetProgress; the
 	// progress screen, started for no players, has the whole as its share,
 	// so nothing is raised).
-	stage.On(0x48D080, [] {}); // Game::CallBack, which SetProgress calls
+	// Game::CallBack, which SetProgress calls: the map's Init_Clear ran
+	// before it (the theater's load comes before the map's reader).
+	stage.On(0x406F70, [] {
+		seen.MapCleared = PowerClass::Instance.PowerOutput == -1 && ScrollClass::Instance.ActiveTabIndex == 0;
+	});
 	// The object clear (Game::Clear_All_Objects, 0x534450) is real since
 	// wave 17b: it is counted by the probe it deletes first (OnClear,
 	// W18aClear), before anything else is deleted, with the "scenario is
@@ -237,7 +243,12 @@ std::string FirstDifference(Bytes const & before, Bytes const & after)
 void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 {
 	W15aMap::NoCells cells;
+	// The map's reader (real since wave 19a here) makes the cell array
+	// anew for MaxNumCells (saved in the image) and walks the map's cells
+	// for the tiles: the whole array, as a loaded map has.
+	MapClass::Instance.MaxNumCells = 0x40000; // +0x154
 	ZoneTables zones;
+	W19gMap::Ready map;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
 	W18aClear::Watch clears(&OnClear);
@@ -288,6 +299,7 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 	Bytes const scenarioImage = ScenarioImage(scenario);
 
 	WideChar const description[] = u"Round trip";
+	MapBytes = W19gMap::Saved();
 	Check("round trip: saved", ScenarioClass::SaveGame("SAVE0107.SAV", description, false));
 	if (Made == nullptr) {
 		return;
@@ -314,6 +326,7 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 	Check("round trip: the planning mode cleared by the clear", Planning::HintCounts[3] == 0
 		&& Planning::PendingRefusal == -1);
 	Check("round trip: the player swizzled back", HouseClass::CurrentPlayer == &player);
+	Check("round trip: the map read back by its reader", seen.MapBack && !MapBytes.empty());
 
 	// The scenario: every field the image holds as it was.
 	Bytes const scenarioAfter = ScenarioImage(scenario);

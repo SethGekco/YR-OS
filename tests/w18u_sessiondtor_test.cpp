@@ -51,8 +51,8 @@ void TestTeardown()
 	SessionClass * const session = new SessionClass();
 	char * const first = static_cast<char *>(::operator new(16));
 	char * const second = static_cast<char *>(::operator new(24));
-	session->unknown_vector_2914.AddItem(first);
-	session->unknown_vector_2914.AddItem(second);
+	session->InitStrings.AddItem(first);
+	session->InitStrings.AddItem(second);
 	// The texts in a size class nothing else here uses.
 	constexpr std::size_t TextBytes = 200;
 	WideChar * texts[3];
@@ -61,8 +61,8 @@ void TestTeardown()
 		text[0] = 0;
 		session->WaitTexts.AddItem(text);
 	}
-	bool const filled = session->unknown_vector_2914.Count == 2 && session->WaitTexts.Count == 3;
-	void * const stringStorage = session->unknown_vector_2914.Items;
+	bool const filled = session->InitStrings.Count == 2 && session->WaitTexts.Count == 3;
+	void * const stringStorage = session->InitStrings.Items;
 	void * const textStorage = session->WaitTexts.Items;
 
 	DeletedCount = 0;

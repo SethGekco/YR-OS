@@ -90,6 +90,7 @@
 #include "w15u_memstorage.h"
 #include "w17u_closedseams.h"
 #include "w18a_clearprobe.h"
+#include "w19g_mapready.h"
 
 #include <cstdio>
 #include <cstring>
@@ -778,7 +779,8 @@ struct Seen
 	bool Map = false;
 	bool ClearedBeforeScenario = false;
 	bool MapCleared = false;
-	bool CursorReset = false; // the map's Init_Clear (0x5BDF50) seen by the map's load after it
+	bool CursorReset = false; // the map's Init_Clear (0x5BDF50) seen by the theater's callback after it
+	bool Tiles = false;       // the map's reader loaded the theater's tiles
 };
 Seen seen;
 int VocWritten = 0;
@@ -804,21 +806,21 @@ bool LayersCleared()
 	return PowerClass::Instance.PowerOutput == -1 && ScrollClass::Instance.ActiveTabIndex == 0;
 }
 
+// What the map's writer (MouseClass::Save, real since wave 19g) puts out
+// for the game saved (W19gMap::Saved).
+std::vector<unsigned char> MapBytes;
+
 void InstallSeams(W15aVideo::Stage & stage)
 {
-	stage.On(0x5BE6D0, [](DisplayClass *, IStream * stream) -> long {
-		unsigned char const bytes[4] = {'M', 'A', 'P', '!'};
-		return stream->Write(bytes, 4, nullptr);
+	// The map's reader (MouseClass::Load, 0x5BDF70) is real since wave 19g
+	// and Game::Load_All calls it since wave 19a: it reads back what its
+	// writer wrote, and is seen through its two pending callees, the cell
+	// maker (0x565C10, on the map with its rectangle) and the tile loader
+	// (0x545150, with the scenario's theater read back before it).
+	stage.On(0x565C10, [](MapClass * self, RectangleStruct const * rect, bool reuse, char level, bool unknown) {
+		seen.Map = self == &MapClass::Instance && rect == &MapClass::Instance.MapRect && reuse && level == 0 && !unknown;
 	});
-	stage.On(0x5BDF70, [](DisplayClass * self, IStream * stream) -> long {
-		unsigned char bytes[4] = {};
-		long const result = stream->Read(bytes, 4, nullptr);
-		seen.Map = self == &DisplayClass::Instance && std::memcmp(bytes, "MAP!", 4) == 0;
-		seen.CursorReset = !self->MouseCursorIsMini && self->MouseCursorLastIndex == 0;
-		seen.MapCleared = LayersCleared();
-		MarkLayers();
-		return result;
-	});
+	stage.On(0x545150, [](int theater, bool flag) { seen.Tiles = theater == 3 && flag; });
 	// Clear_Scenario (0x6851F0) is real since wave 17a. The deletion of
 	// every object (0x534450), the planning tokens' clear (0x6370B0), the
 	// map's Init_Clear (0x5BDF50, seen through the sidebar's Init_Clear it
@@ -839,7 +841,13 @@ void InstallSeams(W15aVideo::Stage & stage)
 	// load: it records the theater asked). The tests mark the theater as
 	// loaded already (Theater::LastTheater), so no archive or palette is
 	// loaded here.
-	stage.On(0x48D080, [] { seen.Theater = ScenarioClass::Instance->Theater; });
+	// The map's Init_Clear seen here too (the load runs the theater's
+	// before the map's reader): the layers' marks cleared, the cursor reset.
+	stage.On(0x406F70, [] {
+		seen.Theater = ScenarioClass::Instance->Theater;
+		seen.CursorReset = !DisplayClass::Instance.MouseCursorIsMini && DisplayClass::Instance.MouseCursorLastIndex == 0;
+		seen.MapCleared = LayersCleared();
+	});
 }
 
 // The object clear seen begin (Game::Clear_All_Objects, before it deletes
@@ -890,7 +898,12 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	// Post_Load_Game (real since wave 17a) walks the map's cells for the
 	// radar: a map without cells.
 	W15aMap::NoCells cells;
+	// The map's reader (real since wave 19a here) makes the cell array
+	// anew for MaxNumCells (saved in the image) and walks the map's cells
+	// for the tiles: the whole array, as a loaded map has.
+	MapClass::Instance.MaxNumCells = 0x40000; // +0x154
 	ZoneTables zones;
+	W19gMap::Ready map;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
 	W18aClear::Watch clears(&OnClear);
@@ -929,6 +942,7 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	TacticalClass::Instance->EndGameGraphicsFrame = 1234; // the view as saved
 	LoadOptionsClass dialog;
 	WideChar const description[] = u"Lost in Moscow";
+	MapBytes = W19gMap::Saved();
 	Check("load mission: saved first", dialog.SaveMission("SAVE0101.SAV", description));
 	if (Made == nullptr) {
 		return;
@@ -991,7 +1005,7 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 		&& ProgressScreenClass::Instance.PlayerProgresses[0] == 0.0);
 	Check("load mission: the carry-over read back (0x4C6320, real since wave 17a)",
 		EvadeClass::Instance.CarryOverMoney == 4321 && EvadeClass::Instance.CarryOverStage == 2);
-	Check("load mission: the map read by its seam", seen.Map);
+	Check("load mission: the map read back (its cells made, the theater's tiles loaded)", seen.Map && seen.Tiles);
 	// 0x751710 (VocClass::LoadTracked) is real since wave 17a: the count
 	// SaveTracked wrote (none tracked) read back, nothing tracked.
 	Check("load mission: the tracked sounds read back", VocWritten == 4 && VocClass::TrackedCount == 0);

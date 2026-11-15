@@ -1,21 +1,20 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "radar/radarclass.h"
 #include "runtime/timer.h"
 
-// The power layer of the map object (YRpp PowerClass.h: PowerClass derives
-// from RadarClass, and SidebarClass from it; the one object is the Map
-// object at 0x87F7E8). As with RadarClass a standalone class (MERGE: the
-// layer between RadarClass and SidebarClass once the Map object is
-// declared with its full type). Only the fields the converted functions
+// The power layer of the map object (YRpp PowerClass.h): the layer above
+// RadarClass, below SidebarClass. Only the fields the converted functions
 // use are declared (YRpp's names; the offsets are the Map object's).
 struct SHPStruct;
 
-class PowerClass
+class PowerClass : public RadarClass
 {
 public:
-	// The Map object seen as its power layer.
-	static PowerClass Instance; // 0x87F7E8
+	// The one map object (MouseClass::Instance, map/mouseclass.h) seen as
+	// its power layer.
+	static PowerClass & Instance; // 0x87F7E8
 
 	// The map's tip for gadget `id` as PowerClass has it (slot 33, +0x84;
 	// YRpp's name, a virtual of DisplayClass there): for the power bar

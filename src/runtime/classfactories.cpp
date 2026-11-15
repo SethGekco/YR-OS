@@ -2,9 +2,10 @@
 // instantiations of locomotion/classfactory.h's TClassFactory, each
 // member marked with its address (the six of a class lie together: the
 // constructor 0x10 bytes before QueryInterface). A class whose
-// constructor the factory calls is not converted yet (HouseClass and
-// LightSourceClass now) has only the four members that do not need it:
-// its constructor would emit the vtable and with it CreateInstance.
+// constructor the factory calls was not converted yet had only the four
+// members that do not need it (its constructor would emit the vtable and
+// with it CreateInstance); HouseClass and LightSourceClass have all six
+// since wave 19a.
 // TerrainClass, ParticleClass, ParticleSystemClass, AnimClass and
 // DiskLaserClass have all six since wave 18a; SuperClass, TemporalClass,
 // SlaveManagerClass, ParasiteClass and VoxelAnimClass since wave 18b.
@@ -318,6 +319,12 @@ InfantryClass * TClassFactory_Make<InfantryClass>::Make()
 AnimTypeClass * TClassFactory_Make<AnimTypeClass>::Make()
 {
 	return GameNew<AnimTypeClass>(static_cast<char const *>(nullptr));
+}
+
+// Wave 19a.
+HouseClass * TClassFactory_Make<HouseClass>::Make()
+{
+	return GameNew<HouseClass>(static_cast<HouseTypeClass *>(nullptr)); // 0x7C8E17 with 0x160B8
 }
 
 HouseTypeClass * TClassFactory_Make<HouseTypeClass>::Make()
@@ -838,24 +845,21 @@ template class TClassFactory<FoggedObjectClass>;
 // gamemd 0x6C6190 TClassFactory<AlphaShapeClass>::LockServer(BOOL)
 template class TClassFactory<AlphaShapeClass>;
 
-// The class factory's constructor (LightSourceClass::LightSourceClass() 0x554830, 0x4C bytes) is not converted: the
-// four members that do not need it.
+// (0x4C bytes, LightSourceClass::LightSourceClass() 0x554830; the
+// template's own TClassFactory_Make: the constructor takes nothing.)
+// gamemd 0x6BFBC0 TClassFactory<LightSourceClass>::TClassFactory()
 // gamemd 0x6BFBD0 TClassFactory<LightSourceClass>::QueryInterface(REFIID, void **)
-template long TClassFactory<LightSourceClass>::QueryInterface(ClassID const &, void **);
 // gamemd 0x6BFC40 TClassFactory<LightSourceClass>::AddRef()
-template unsigned long TClassFactory<LightSourceClass>::AddRef();
 // gamemd 0x6BFC60 TClassFactory<LightSourceClass>::Release()
-template unsigned long TClassFactory<LightSourceClass>::Release();
+// gamemd 0x6BFC90 TClassFactory<LightSourceClass>::CreateInstance(IUnknown *, REFIID, void **)
 // gamemd 0x6BFD10 TClassFactory<LightSourceClass>::LockServer(BOOL)
-template long TClassFactory<LightSourceClass>::LockServer(int);
+template class TClassFactory<LightSourceClass>;
 
-// The class factory's constructor (HouseClass::HouseClass() 0x4F54A0, 0x160B8 bytes) is not converted: the
-// four members that do not need it.
+// (0x160B8 bytes, HouseClass::HouseClass(HouseTypeClass *) 0x4F54A0.)
+// gamemd 0x6C3DC0 TClassFactory<HouseClass>::TClassFactory()
 // gamemd 0x6C3DD0 TClassFactory<HouseClass>::QueryInterface(REFIID, void **)
-template long TClassFactory<HouseClass>::QueryInterface(ClassID const &, void **);
 // gamemd 0x6C3E40 TClassFactory<HouseClass>::AddRef()
-template unsigned long TClassFactory<HouseClass>::AddRef();
 // gamemd 0x6C3E60 TClassFactory<HouseClass>::Release()
-template unsigned long TClassFactory<HouseClass>::Release();
+// gamemd 0x6C3E90 TClassFactory<HouseClass>::CreateInstance(IUnknown *, REFIID, void **)
 // gamemd 0x6C3F10 TClassFactory<HouseClass>::LockServer(BOOL)
-template long TClassFactory<HouseClass>::LockServer(int);
+template class TClassFactory<HouseClass>;

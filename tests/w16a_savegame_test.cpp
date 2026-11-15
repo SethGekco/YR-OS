@@ -64,8 +64,9 @@
 // the veinhole monsters, the aircraft tracker, the kamikaze and bomb lists,
 // the sound, speech and theme state) are converted and tested elsewhere;
 // their bytes here are what each writes on its own into a scratch stream.
-// The map object's writer (0x5BE6D0) is a pending seam: a handler writes a
-// marker. The skirmish options' writer (0x69B560) is converted since wave
+// The map object's writer (0x5BE6D0) is real since wave 19g (its own test
+// is tests/w19g_mousesave_test.cpp): its bytes here are what it writes on
+// its own (W19gMap::Saved), over a map without cells. The skirmish options' writer (0x69B560) is converted since wave
 // 16b (its own test is tests/w16u_loadgame_test.cpp).
 #include "aircraft/aircrafttrackerclass.h"
 #include "audio/vocclass.h"
@@ -109,7 +110,9 @@
 #include "ui/wwmouseclass.h"
 
 #include "w12a_typerules.h"
+#include "w15a_cellmap.h"
 #include "w15u_memstorage.h"
+#include "w19g_mapready.h"
 
 #include <cstdio>
 #include <cstring>
@@ -132,14 +135,15 @@ void Check(std::string const & what, bool ok)
 }
 
 // A stream that keeps what is written to it; the writes after the first
-// `Allowed` fail with E_FAIL (nothing kept).
+// `Allowed` fail with E_FAIL (nothing kept), and so does the write
+// numbered `FailOnly` (from 1; 0 for none).
 struct Sink final : IStream
 {
 	long Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(static_cast<int>(0x80004005u)); }
 	long Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		++Writes;
-		if (Writes > Allowed) {
+		if (Writes > Allowed || Writes == FailOnly) {
 			return static_cast<long>(static_cast<int>(0x80004005u));
 		}
 		unsigned char const * const at = static_cast<unsigned char const *>(buffer);
@@ -152,6 +156,7 @@ struct Sink final : IStream
 	Bytes Data;
 	int Writes = 0;
 	int Allowed = 1 << 30;
+	int FailOnly = 0;
 };
 
 unsigned Word(Bytes const & bytes, std::size_t at)
@@ -591,7 +596,7 @@ Bytes ExpectedObjects(ScenarioClass & scenario, RulesClass & rules, HouseTypeCla
 	Append(bytes, Scratch([&](IStream * s) { EvadeClass::Instance.Save(s); }));
 	Append(bytes, Scratch([&](IStream * s) { rules.Save(s); }));
 	Put(bytes, 0);                                  // animation types
-	Append(bytes, Bytes{'M', 'A', 'P', '!'});      // the map object (the seam)
+	Append(bytes, W19gMap::Saved());               // the map object (0x5BE6D0)
 	Put(bytes, 0);                                  // tubes
 	Append(bytes, Scratch([&](IStream * s) { Game::Save_Globals(s); }));
 	Put(bytes, 0);                                  // the logic layer
@@ -667,13 +672,6 @@ void FixedTime(unsigned * time)
 	time[1] = 0x01D2E3F4u;
 }
 
-long SaveMap(DisplayClass *, IStream * stream)
-{
-	unsigned char const bytes[4] = {'M', 'A', 'P', '!'};
-	stream->Write(bytes, 4, nullptr);
-	return 0;
-}
-
 // A mouse that only counts (the save dialog hides and shows it).
 class QuietMouse final : public WWMouseClass
 {
@@ -687,7 +685,6 @@ void TestSaveGame(ScenarioClass & scenario, RulesClass & rules, HouseTypeClass *
 	Platform::StgCreateDocfileHandler = &MakeStorage;
 	Platform::FileTimeNowHandler = &FixedTime;
 	Platform_RegisterComClass(CStreamClass::CLSID, TClassFactory<CStreamClass>::Create_Instance);
-	Pending::Install(0x5BE6D0, &SaveMap);
 	SessionClass::Instance.GameMode = 0;
 	int const objects = LocomotionClass::LocomotorCount;
 
@@ -809,17 +806,15 @@ void TestSaveGame(ScenarioClass & scenario, RulesClass & rules, HouseTypeClass *
 	delete Made;
 	Made = nullptr;
 
-	// The object writer failing (the map seam's answer is dropped, so the
-	// animation types' count write is the first it checks; a stream that
-	// fails is not at hand here): see TestObjectWriterFailing.
+	// The object writer failing (the map's answer is dropped, so the
+	// animation types' count write is the first it checks): see
+	// TestObjectWriterFailing.
 	Platform::StgCreateDocfileHandler = nullptr;
 	Platform::FileTimeNowHandler = nullptr;
-	Pending::Remove(0x5BE6D0);
 }
 
 void TestObjectWriterFailing()
 {
-	Pending::Install(0x5BE6D0, [](DisplayClass *, IStream *) { return static_cast<long>(static_cast<int>(0x80004005u)); });
 	// Every write failing: the scenario (an image, three counts, three
 	// entries), the carry-over, the rules (an image, 106 counts, 16
 	// colours) go on regardless; the animation types' count is the first
@@ -828,10 +823,16 @@ void TestObjectWriterFailing()
 	sink.Allowed = 0;
 	Check("object writer: every write failing, false", !Game::Save_All(&sink));
 	Check("object writer: stopped at the animation types' count", sink.Writes == 7 + 1 + 123 + 1);
-	// The map seam failing is dropped: the tubes' count after it.
+	// The map's writer failing at its first write (the display layers'
+	// first) is dropped: nothing more of the map, the tubes' count after
+	// it, the rest as without the failure.
+	Bytes const map = W19gMap::Saved();
 	Sink fine;
-	Check("object writer: the map's failure dropped", Game::Save_All(&fine));
-	Pending::Remove(0x5BE6D0);
+	Check("object writer: fine", Game::Save_All(&fine));
+	Sink failing;
+	failing.FailOnly = 7 + 1 + 123 + 1 + 1;
+	Check("object writer: the map's failure dropped", Game::Save_All(&failing)
+		&& !map.empty() && failing.Data.size() == fine.Data.size() - map.size());
 }
 
 void TestComPointers()
@@ -935,8 +936,13 @@ int main()
 	static unsigned char veinMap[16];
 	unsigned char * const savedVeins = VeinholeMonsterClass::SharedVeinMap;
 	VeinholeMonsterClass::SharedVeinMap = veinMap;
-	TestSaveGame(scenario, rules, country);
-	TestObjectWriterFailing();
+	{
+		// The map as a game has it (W19gMap::Ready), without cells.
+		W15aMap::NoCells cells;
+		W19gMap::Ready map;
+		TestSaveGame(scenario, rules, country);
+		TestObjectWriterFailing();
+	}
 
 	VeinholeMonsterClass::SharedVeinMap = savedVeins;
 	TacticalClass::Instance = nullptr;

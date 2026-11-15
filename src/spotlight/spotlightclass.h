@@ -78,10 +78,12 @@ public:
 	// (0 555, 1 556, 2 565, 3 655); -1 in the executable's data, which
 	// leaves Draw on its plain loops. Named by behavior.
 	static int PixelLayout;            // 0x833588
-	// (?) The picture of each movement radius 0..79 (the executable's
-	// data: 5 to 60 in fives, 61, 62, 63, 63, 63, then 62 down to 0).
+	// (?) The picture of each movement radius 0..89 (the executable's
+	// data: 5 to 60 in fives, 61, 62, 63, 63, 63, then 62 down to 0 for
+	// the radii a spotlight grows through, then 64 to 73 for 80..89, the
+	// building lights' circles (BuildingLightClass::DrawIt), unscaled).
 	// Named by behavior.
-	static signed char RadiusScale[80]; // 0x83358C
+	static signed char RadiusScale[90]; // 0x83358C
 
 	CoordStruct Coords;       // +0x00
 	int MovementRadius = 0;   // +0x0C

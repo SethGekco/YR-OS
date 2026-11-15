@@ -16,6 +16,7 @@
 // VERIFIES 0x6AC7A0
 // VERIFIES 0x6ABA40
 #include "display/displayclass.h"
+#include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
@@ -312,6 +313,9 @@ void TestActivate()
 
 int main()
 {
+	// The layout here was worked out with the sidebar on the left; the
+	// GameOptionsClass constructor (0x5FA350) puts it on the right.
+	GameOptionsClass::Instance.SidebarMode = false;
 	TestInitializers();
 	TestGadgets();
 	TestActivate();

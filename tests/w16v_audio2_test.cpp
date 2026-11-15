@@ -89,7 +89,7 @@ void TestWait()
 	Waited = &level;
 	Clock = 7;
 	{
-		Pending::Handler callback{0x48D080, []() {
+		Pending::Handler callback{0x406F70, []() {
 			++CallBacks;
 			Clock += 10;
 			if (CallBacks == 2) {
@@ -103,7 +103,7 @@ void TestWait()
 		Check("wait: no wait at the target", CallBacks == 0);
 	}
 	{
-		Pending::Handler callback{0x48D080, []() {
+		Pending::Handler callback{0x406F70, []() {
 			++CallBacks;
 			Clock += 10;
 		}};

@@ -1020,3 +1020,50 @@ void TechnoClass::StartDraining(TechnoClass * target)
 		static_cast<FootClass *>(this)->Team->LiberateMember(static_cast<FootClass *>(this), -1, true); // 0x6EA870
 	}
 }
+
+// gamemd 0x6FDA00 TechnoClass::vt_entry_2C8(DirStruct *, AbstractClass *)
+DirStruct * TechnoClass::vt_entry_2C8(DirStruct * result, AbstractClass * target)
+{
+	// The type's FireAngle (+0x3D0) is read as a byte into the high byte
+	// of the default; the stack word above it is never written (here 0).
+	unsigned const fireAngle = static_cast<unsigned char>(GetTechnoType()->FireAngle); // slot 33
+	DirStruct direction{static_cast<unsigned short>(fireAngle << 8), 0};
+	if (target == nullptr) {
+		*result = direction;
+		return result;
+	}
+	CoordStruct aimBuffer;
+	CoordStruct const aim = *GetLeadAimCoords(&aimBuffer); // 0x70BCB0
+	int const weaponIndex = GetTechnoType()->HasMultipleTurrets() ? CurrentWeaponNumber : 0; // 0x717880; +0x138
+	CoordStruct launchBuffer;
+	CoordStruct const * const launch = vt_entry_300(&launchBuffer, weaponIndex); // slot 192
+	int const dx = aim.X - launch->X;
+	int const dy = aim.Y - launch->Y;
+	int const dz = aim.Z - launch->Z;
+	WeaponTypeClass * const weapon = GetWeapon(weaponIndex)->WeaponType; // slot 254
+	if (weapon == nullptr) {
+		// The executable reads through the missing weapon and faults;
+		// here the default is answered.
+		*result = direction;
+		return result;
+	}
+	double gravity = static_cast<double>(RulesClass::Instance->Gravity); // +0x16B8
+	if (weapon->Projectile != nullptr && weapon->Projectile->Floater) { // +0xA0; +0x295
+		gravity = Game::GetFloaterGravity(); // 0x48ACF0
+	}
+	// pow(d, 2.0) (0x7C8FB0, std::pow per library.tsv; the squares of
+	// map distances are exact), X's then Y's, added.
+	double const squares = FPU::Chop_Add(std::pow(static_cast<double>(dx), 2.0), std::pow(static_cast<double>(dy), 2.0));
+	int const distance = FPU::Ftol(Math::sqrt(squares)); // 0x4CAC40, 0x7C5F00
+	int const speed = weapon->GetSpeed(distance); // 0x773070
+	bool const high = UseHighArc(weaponIndex); // 0x70D590
+	if (!Ballistics::FindDirection(high, speed, distance, dz, gravity, &direction)) { // 0x48A8D0
+		// Assembled in the target argument's slot, where the weapon index
+		// was kept: its high half is the padding.
+		result->Raw = 0xE000;
+		result->Padding = static_cast<unsigned short>(static_cast<unsigned>(weaponIndex) >> 16);
+		return result;
+	}
+	*result = direction;
+	return result;
+}

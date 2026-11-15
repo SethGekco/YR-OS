@@ -317,6 +317,13 @@ public:
 	// in for a missing key. A name not in the list gives 0 (none).
 	int ReadArmorType(char const * section, char const * key, int defaultValue);
 
+	// The kind of object a key names (YRpp: ReadFactory): the value (31
+	// characters at most; the default is the name of `defaultValue`,
+	// AbstractClass::GetRTTIName) looked up among the kind names
+	// (AbstractClass::GetRTTIType, without case); a name not in the table
+	// gives AbstractType::None.
+	AbstractType ReadRTTIName(char const * section, char const * key, AbstractType defaultValue);
+
 	// Writes a country under the key: "<random>" for -2 and -3, the
 	// multiplayer slot name for 4475 .. 4482 (HouseClass::GetPlayerAtName),
 	// the country's ID for a valid index, and "<none>" for anything else

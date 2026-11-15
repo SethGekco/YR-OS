@@ -587,6 +587,104 @@ void LoadLoadScreenPlayerPalette(int country)
 	LoadScreenPlayerPaletteKind = 1;
 }
 
+bool ScreenBackgroundAllocated = false; // 0xB0FC70
+bool ScreenTopAllocated = false;        // 0xB0FC71
+bool ScreenAnimAllocated = false;       // 0xB0FC72
+bool MPScreenAllocated = false;         // 0xB0FC7D
+BytePalette * ScorePalette = nullptr;    // 0xB0FBA4
+BytePalette * EndScorePalette = nullptr; // 0xB0FBB0
+bool ScoreArtLoaded = false;            // 0xB0FBAC
+bool EndScoreArtLoaded = false;         // 0xB0FBB8
+
+// gamemd 0x72D460 OwnerDraw::LoadScoreShapes(int) (?)
+void LoadScoreShapes(int side)
+{
+	// The name table at 0x844C58: per side the small and the medium name
+	// of each shape. The third side's small names are the Soviet ones (the
+	// same strings, 0x84528C, 0x845270, 0x845258).
+	static char const * const names[3][3][2] = {
+		{{"ASCRBKSM.SHP", "ASCRBKMD.SHP"}, {"ASCRTSM.SHP", "ASCRTMD.SHP"}, {"ASCRASM.SHP", "ASCRAMD.SHP"}},
+		{{"SSCRBKSM.SHP", "SSCRBKMD.SHP"}, {"SSCRTSM.SHP", "SSCRTMD.SHP"}, {"SSCRASM.SHP", "SSCRAMD.SHP"}},
+		{{"SSCRBKSM.SHP", "SYCRBKMD.SHP"}, {"SSCRTSM.SHP", "SYCRTMD.SHP"}, {"SSCRASM.SHP", "SYCRAMD.SHP"}},
+	};
+	int const row = side == 0 ? 0 : side == 1 ? 1 : 2;
+	int const size = Drawing::RenderWidth == 640 ? 0 : 1; // 0x8A00A4
+	ScreenBackgroundShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(names[row][0][size],
+		ScreenBackgroundAllocated)); // 0x4A38D0; 0xB0FB34
+	ScreenTopShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(names[row][1][size],
+		ScreenTopAllocated)); // 0xB0FB00
+	ScreenAnimShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(names[row][2][size],
+		ScreenAnimAllocated)); // 0xB0FB30
+}
+
+// gamemd 0x72D830 OwnerDraw::LoadEndScoreShape(int) (?)
+void LoadEndScoreShape(int side)
+{
+	// 0x844CA0: per side the small and the large name; the third side's
+	// small name is the Soviet one (0x8451F4).
+	static char const * const names[3][2] = {
+		{"MPASCRNS.SHP", "MPASCRNL.SHP"},
+		{"MPSSCRNS.SHP", "MPSSCRNL.SHP"},
+		{"MPSSCRNS.SHP", "MPYSCRNL.SHP"},
+	};
+	int const row = side == 0 ? 0 : side == 1 ? 1 : 2;
+	int const size = Drawing::RenderWidth == 640 ? 0 : 1; // 0x8A00A4
+	MPScreenShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(names[row][size],
+		MPScreenAllocated)); // 0x4A38D0; 0xB0FB1C
+}
+
+// gamemd 0x72D300 OwnerDraw::LoadScoreArt(int) (?)
+void LoadScoreArt(int side)
+{
+	if (ScoreArtLoaded) { // 0xB0FBAC
+		return;
+	}
+	LoadScoreShapes(side); // 0x72D460
+	// 0x844BC8: ASCORE.PAL, SSCORE.PAL, YSCORE.PAL.
+	char const * const name = side == 0 ? "ASCORE.PAL" : side == 1 ? "SSCORE.PAL" : "YSCORE.PAL";
+	ConvertClass::CreateFromFile(name, ScorePalette, ScreenAnimConvert); // 0x72ADE0; 0xB0FBA4, 0xB0FBA8
+	ScoreArtLoaded = true;
+}
+
+// gamemd 0x72D350 OwnerDraw::UnloadScoreArt() (?)
+void UnloadScoreArt()
+{
+	if (!ScoreArtLoaded) {
+		return;
+	}
+	ScoreArtLoaded = false;
+	Free_Shape(ScreenBackgroundShape, ScreenBackgroundAllocated); // 0x69E500, 0x7C8B3D
+	Free_Shape(ScreenTopShape, ScreenTopAllocated);
+	Free_Shape(ScreenAnimShape, ScreenAnimAllocated);
+	Free_Palette(ScorePalette);
+	Delete_Convert(ScreenAnimConvert); // slot 0 with 1
+}
+
+// gamemd 0x72D730 OwnerDraw::LoadEndScoreArt(int) (?)
+void LoadEndScoreArt(int side)
+{
+	if (EndScoreArtLoaded) { // 0xB0FBB8
+		return;
+	}
+	LoadEndScoreShape(side); // 0x72D830
+	// 0x844BD4: MPASCRN.PAL, MPSSCRN.PAL, MPYSCRN.PAL.
+	char const * const name = side == 0 ? "MPASCRN.PAL" : side == 1 ? "MPSSCRN.PAL" : "MPYSCRN.PAL";
+	ConvertClass::CreateFromFile(name, EndScorePalette, MPScreenConvert); // 0x72ADE0; 0xB0FBB0, 0xB0FBB4
+	EndScoreArtLoaded = true;
+}
+
+// gamemd 0x72D780 OwnerDraw::UnloadEndScoreArt() (?)
+void UnloadEndScoreArt()
+{
+	if (!EndScoreArtLoaded) {
+		return;
+	}
+	EndScoreArtLoaded = false;
+	Free_Shape(MPScreenShape, MPScreenAllocated); // 0x69E500, 0x7C8B3D
+	Free_Palette(EndScorePalette);
+	Delete_Convert(MPScreenConvert);
+}
+
 // gamemd 0x72A9C0 OwnerDraw::CopyPoint(Point2D*, Point2D const*) (?)
 Point2D * CopyPoint(Point2D * to, Point2D const * from)
 {

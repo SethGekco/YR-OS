@@ -11,6 +11,7 @@
 // VERIFIES 0x6D04F0
 // VERIFIES 0x6D1200
 #include "display/displayclass.h"
+#include "game/gameoptionsclass.h"
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
@@ -115,6 +116,9 @@ void Place(GadgetClass & gadget, unsigned id, int x)
 
 void Test()
 {
+	// The layout here was worked out with the sidebar on the left; the
+	// GameOptionsClass constructor (0x5FA350) puts it on the right.
+	GameOptionsClass::Instance.SidebarMode = false;
 	BSurface sidebarSurface(168, 400);
 	Surface * const savedSurface = DSurface::Sidebar;
 	DSurface::Sidebar = &sidebarSurface;

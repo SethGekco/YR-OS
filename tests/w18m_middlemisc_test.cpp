@@ -19,8 +19,9 @@
 // The AI's thinking is run in a campaign: the AI modes by money and
 // attack time, a defeated enemy forgiven, the delay drawn.
 //
-// Not covered: the raising of money (0x4FDD10) and the thinking's
-// multiplayer parts (the enemy pick, the fire sale and money urgencies).
+// Not covered: the thinking's multiplayer parts (the enemy pick, the fire
+// sale and money urgencies). The raising of money (0x4FDD10) is pinned by
+// tests/w19a_raisemoney_test.cpp.
 // VERIFIES 0x5F6810
 // VERIFIES 0x554830
 // VERIFIES 0x5FE620

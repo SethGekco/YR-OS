@@ -49,4 +49,18 @@ int Keyboard_ToAscii(unsigned key, unsigned scanCode, unsigned char const * keyS
 	return Keyboard_ToAsciiHandler(key, scanCode, keyStates, characters, flags);
 }
 
+int (*Keyboard_GetKeyNameTextHandler)(long keyWord, char * buffer, int size) = nullptr;
+
+int Keyboard_GetKeyNameText(long keyWord, char * buffer, int size)
+{
+	if (Keyboard_GetKeyNameTextHandler == nullptr) {
+		return 0;
+	}
+	int const length = Keyboard_GetKeyNameTextHandler(keyWord, buffer, size);
+	if (buffer != nullptr && size > 0) {
+		buffer[size - 1] = '\0';
+	}
+	return length;
+}
+
 } // namespace Platform

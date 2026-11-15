@@ -1,22 +1,203 @@
-// BuildingClass's scenario writer (wave 18b): the [Structures] section.
+// BuildingClass's scenario reader (wave 19a) and writer (wave 18b): the
+// [Structures] section.
 #include "building/buildingclass.h"
 
+#include "anim/animclass.h"
 #include "buildinglight/buildinglightclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "runtime/fpu.h"
+#include "runtime/gamenew.h"
+#include "scenario/scenarioclass.h"
+#include "session/sessionclass.h"
 #include "trigger/tagclass.h"
 #include "trigger/tagtypeclass.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace {
 
 char const Section[] = "Structures"; // 0x7E3E88 -> 0x818CE8
 
+// The next comma-separated token of the line strtok holds (0x7C9CC2,
+// delimiters at 0x817F70).
+char * Next_Token()
+{
+	return std::strtok(nullptr, ",");
+}
+
+// atoi (0x7C9BFD) of a token the executable passes unchecked: a line too
+// short for it faults there; here a missing token reads as 0.
+int Number(char const * token)
+{
+	return token != nullptr ? std::atoi(token) : 0;
+}
+
+// The turret picture's frame for each of the 32 facings: the table at
+// 0x7F4890 (BuildingClass::Place and UpdateAnimations read it too).
+int const TurretFrames[32] = {
+	28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13,
+	12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 31, 30, 29,
+};
+
 } // namespace
+
+// gamemd 0x44F820 BuildingClass::ReadINI(CCINIClass*)
+void BuildingClass::ReadINI(CCINIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	// Quirk kept: the three upgrade indices start at -1 once, before the
+	// first line; a line without an upgrade name keeps the index the
+	// line before left there.
+	int upgrades[3] = {-1, -1, -1};
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int line = 0; line < count; ++line) {
+		char buffer[0x80];
+		ini->ReadString(Section, ini->GetKeyName(Section, line), nullptr, buffer, sizeof(buffer)); // 0x526CC0; 0x528A10
+		char const * const houseName = std::strtok(buffer, ",");
+		// The executable looks a null name (an empty line) up and faults;
+		// such a line is skipped here.
+		int const houseIndex = houseName != nullptr ? HouseClass::FindIndexByName(houseName) : -1; // 0x50C170
+		if (houseIndex == -1) {
+			continue;
+		}
+		HouseClass * const house = HouseClass::ArrayItems[houseIndex]; // 0xA8022C
+		if (house == nullptr) {
+			continue;
+		}
+		// A multiplayer game leaves out the player's own buildings.
+		if (SessionClass::Instance.GameMode != 0 && house == HouseClass::CurrentPlayer) { // 0xA8B238; 0xA83D4C
+			continue;
+		}
+		int const typeIndex = BuildingTypeClass::FindIndex(Next_Token()); // 0x45E7B0
+		if (typeIndex == -1) {
+			continue;
+		}
+		int health = Number(Next_Token());
+		CellStruct cell;
+		if (ScenarioClass::NewINIFormat < 4) { // 0xA8ED7C
+			// One number: x in its low seven bits (the remainder keeps the
+			// sign), y the quotient by 128 toward zero.
+			int const packed = Number(Next_Token());
+			cell.X = static_cast<short>(packed % 128);
+			cell.Y = static_cast<short>(packed / 128);
+		} else {
+			cell.X = static_cast<short>(Number(Next_Token()));
+			cell.Y = static_cast<short>(Number(Next_Token()));
+		}
+		int const facing = Number(Next_Token());
+		char const * const tagName = Next_Token();
+		bool sellable = false; // AI_SELLABLE
+		if (char const * const token = Next_Token(); token != nullptr) {
+			sellable = std::atoi(token) != 0;
+		}
+		bool rebuildable = false; // AI_REBUILDABLE
+		if (char const * const token = Next_Token(); token != nullptr) {
+			rebuildable = std::atoi(token) != 0;
+		}
+		bool powered = true;
+		if (char const * const token = Next_Token(); token != nullptr) {
+			powered = std::atoi(token) != 0;
+		}
+		int upgradeCount = 0;
+		if (char const * const token = Next_Token(); token != nullptr) {
+			upgradeCount = std::atoi(token);
+		}
+		int spotlight = 1; // Sweep
+		if (char const * const token = Next_Token(); token != nullptr) {
+			spotlight = std::atoi(token);
+		}
+		for (int & upgrade : upgrades) {
+			if (char const * const token = Next_Token(); token != nullptr) {
+				upgrade = BuildingTypeClass::FindIndex(token);
+			}
+		}
+		bool repairable = false; // AI_REPAIRABLE
+		if (char const * const token = Next_Token(); token != nullptr) {
+			repairable = std::atoi(token) != 0;
+		}
+		bool nominal = false; // ShowRealName
+		if (char const * const token = Next_Token(); token != nullptr) {
+			nominal = std::atoi(token) != 0;
+		}
+
+		// operator new(0x720) (0x7C8E17), then the constructor (0x43B740).
+		BuildingClass * const building = GameNew<BuildingClass>(BuildingTypeClass::ArrayItems[typeIndex], house); // 0xA83C6C
+		if (building == nullptr) {
+			continue;
+		}
+		TagTypeClass * const tagType = TagTypeClass::FindByNameOrID(tagName); // 0x6E5E70
+		if (tagType != nullptr) {
+			TagClass * const tag = TagClass::GetInstance(tagType); // 0x6E52A0
+			if (tag != nullptr) {
+				building->AttachTrigger(tag); // 0x5F5B50
+			}
+		}
+		building->AI_Sellable = sellable;      // +0x6DC
+		building->BeingProduced = rebuildable; // +0x6CA
+		building->ShouldRebuild = repairable;  // +0x6CB
+		building->ShowRealName = nominal;      // +0x6C9
+		if (health >= 0x100) {
+			health = 0x100;
+		}
+		// fild health; fmul 1/256 (0x7E1740); fimul Strength; _ftol. No
+		// floor of 1 here (the other [Units]-style readers have one).
+		BuildingTypeClass const * const type = building->Type; // +0x520
+		building->Health = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(static_cast<double>(health), 0x1p-8),
+			static_cast<double>(type->Strength))); // +0x6C; +0xA0
+		if (building->Health > type->Strength - 3) {
+			building->Health = type->Strength;
+		}
+		building->EstimatedHealth = building->Health; // +0x70
+		CoordStruct const coords{cell.X * 256 + 0x80, cell.Y * 256 + 0x80, 0};
+		if (!building->Unlimbo(coords, static_cast<DirType>(facing))) { // slot 54
+			delete building; // slot 8 with 1
+			continue;
+		}
+		if (building->Spotlight != nullptr) { // +0x600
+			building->Spotlight->SetBehaviour(static_cast<SpotlightBehaviour>(spotlight)); // 0x436BE0
+		}
+		if (powered) {
+			building->GoOnline(); // 0x452260, inlined
+		} else {
+			building->GoOffline(); // 0x452360
+		}
+		building->unknown_bool_41D = false; // +0x41D
+		if (building->Type->NeedsEngineer && !building->HasEngineer) { // +0x1552; +0x6CC
+			building->DisableStuff(); // 0x452480
+		}
+		// Each upgrade the count asks for, at the same place and facing;
+		// one that does not go down is left in limbo (not deleted). The
+		// executable takes `upgradeCount` indices from the three on the
+		// stack and reads the words after them (the coordinates) as more
+		// indices for a count above 3; here at most three are taken. A
+		// null block from operator new is used unchecked there (a fault);
+		// nothing is made here.
+		for (int i = 0; i < upgradeCount && i < 3; ++i) {
+			if (upgrades[i] == -1) {
+				continue;
+			}
+			BuildingTypeClass * const upgradeType = BuildingTypeClass::ArrayItems[upgrades[i]];
+			BuildingClass * const upgrade = GameNew<BuildingClass>(upgradeType, house);
+			if (upgrade != nullptr) {
+				upgrade->Unlimbo(coords, static_cast<DirType>(facing)); // slot 54; the answer is not used
+			}
+		}
+		// The turret picture stands on the frame of the building's facing
+		// (32 steps) and does not step on its own. HasTurret is asked
+		// twice.
+		if (building->HasTurret() && building->HasTurret() // slot 255
+			&& building->Anims[static_cast<int>(BuildingAnimSlot::Turret)] != nullptr) { // +0x580
+			DirStruct const current = building->PrimaryFacing.Current(); // +0x388; 0x4C93D0
+			AnimClass * const turret = building->Anims[static_cast<int>(BuildingAnimSlot::Turret)];
+			turret->Animation.Value = TurretFrames[(((current.Raw >> 10) + 1) >> 1) & 0x1F]; // +0xAC
+			turret->Animation.Step = 0; // +0xC4
+		}
+	}
+}
 
 // gamemd 0x44FE60 BuildingClass::WriteINI(CCINIClass*)
 void BuildingClass::WriteINI(CCINIClass * ini)

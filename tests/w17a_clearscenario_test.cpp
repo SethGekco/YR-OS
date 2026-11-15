@@ -306,14 +306,15 @@ void TestClearScenario(W10a::World & world)
 	// seams): the first through the sidebar's Init_Clear it calls first
 	// (0x6A5030, real since wave 18g), which goes down the layers to the
 	// map's own Init_Clear (0x5659F0), whose first step is the game's idle
-	// work (Game::CallBack 0x48D080, a pending seam: its first call marks
+	// work (Game::CallBack 0x48D080, real since wave 19a; its audio service
+	// 0x406F70 is a pending seam: its first call marks
 	// the map's Init_Clear), the layers' own steps after it (the tab
 	// showing 0 and the power layer's output -1, 3 and 7 until then), and
 	// its cursor fields; the second through its search for "BATTLEMD*.INI"
 	// (answered with no match, so that only the missing BATTLEMD.INI is
 	// read: no campaign).
 	int idle = 0;
-	Pending::Handler map(0x48D080, [&idle] {
+	Pending::Handler map(0x406F70, [&idle] {
 		if (idle++ != 0) {
 			return;
 		}

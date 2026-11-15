@@ -1,11 +1,14 @@
 #include "audio/audioidxdata.h"
 
+#include "audio/audiostream.h"
 #include "file/ccfileclass.h"
 #include "file/fileclass.h"
+#include "file/rawfileclass.h"
 #include "platform/findfile.h"
 #include "platform/stricmp.h"
 #include "runtime/qsort.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -135,8 +138,8 @@ AudioIDXData * AudioIDXData::Create(char const * name, char const * path)
 		// without its destructor, which then finds nothing left here).
 		delete data->BagFile;
 		data->BagFile = nullptr;
-		delete data->CurrentSampleFile;
-		data->CurrentSampleFile = nullptr;
+		delete data->ExternalFile;
+		data->ExternalFile = nullptr;
 		::operator delete(static_cast<void *>(data->Samples));
 		data->Samples = nullptr;
 		delete data;
@@ -155,8 +158,8 @@ AudioIDXData::~AudioIDXData()
 	if (BagFile != nullptr) {
 		delete BagFile;
 	}
-	if (CurrentSampleFile != nullptr) {
-		delete CurrentSampleFile;
+	if (ExternalFile != nullptr) {
+		delete ExternalFile;
 	}
 	if (Samples != nullptr) {
 		::operator delete(static_cast<void *>(Samples));
@@ -166,11 +169,91 @@ AudioIDXData::~AudioIDXData()
 // gamemd 0x401910 AudioIDXData::ClearCurrentSample()
 void AudioIDXData::ClearCurrentSample()
 {
-	CurrentSampleSize = 0;
-	if (CurrentSampleFile != nullptr) {
-		delete CurrentSampleFile;
-		CurrentSampleFile = nullptr;
+	CurrentSampleFile = nullptr; // +0x118
+	if (ExternalFile != nullptr) { // +0x110
+		delete ExternalFile;
+		ExternalFile = nullptr;
 	}
+}
+
+// gamemd 0x4016F0 AudioIDXData::StartSample(int) (?)
+bool AudioIDXData::StartSample(int index)
+{
+	AudioIDXEntry & entry = Samples[index]; // +0x00
+	bool result = true;
+	CurrentSampleFile = nullptr;
+	if (ExternalFile != nullptr) {
+		delete ExternalFile;
+		ExternalFile = nullptr;
+	}
+	CurrentSampleFile = BagFile; // +0x10C
+	CurrentSampleSize = entry.Size; // +0x14
+	if (BagFile->Seek(entry.Offset, FileSeekMode::Set) != entry.Offset) { // slot 10; +0x10
+		result = false;
+	}
+	if (entry.Size == 0) {
+		result = false;
+	}
+	if (PathFound == 0) { // +0x114
+		return result;
+	}
+	// strcpy, strcat, strcat into a stack buffer the executable does not
+	// bound (Path is 260 bytes); a name of all 16 bytes, which runs on
+	// into Offset there, is cut at 16 here.
+	char name[0x104 + sizeof(entry.Name) + 8];
+	std::snprintf(name, sizeof(name), "%s%.*s.wav", Path, static_cast<int>(sizeof(entry.Name)), entry.Name); // 0x815E90
+	// operator new(0x24), then the constructor (0x65CA80); the executable
+	// uses the answer unchecked. The constructor keeps the pointer to the
+	// stack buffer, which dangles once this returns (only an error report
+	// or a reopen would read it); here the file keeps a copy of the name
+	// (SetFileName: the same fresh position and size).
+	ExternalFile = new RawFileClass(name);
+	ExternalFile->SetFileName(name);
+	if (ExternalFile->Exists(false) && ExternalFile->Open(FileAccessMode::Read)) { // slots 5 and 7
+		AudioSampleData format;
+		format.Clear(); // 0x4085A0
+		int dataSize = 0;
+		if (Audio::ReadWAVFile(ExternalFile, &format, &dataSize)) { // 0x408610
+			entry.Flags = 2; // +0x1C
+			if (format.BytesPerSample == 2) {
+				entry.Flags = 6;
+			}
+			if (format.NumChannels == 2) {
+				entry.Flags |= 1;
+			}
+			entry.SampleRate = format.SampleRate; // +0x18
+			CurrentSampleSize = dataSize;
+			CurrentSampleFile = ExternalFile;
+			return true;
+		}
+	}
+	if (ExternalFile != nullptr) {
+		delete ExternalFile;
+		ExternalFile = nullptr;
+	}
+	return result;
+}
+
+// gamemd 0x4018C0 AudioIDXData::ReadSample(void *, int) (?)
+int AudioIDXData::ReadSample(void * buffer, int size)
+{
+	// The executable takes the buffer in EDX and the size on the stack
+	// (ret 4); the order of the parameters here is the caller's meaning.
+	if (CurrentSampleFile == nullptr) {
+		return 0;
+	}
+	if (size > CurrentSampleSize) {
+		size = CurrentSampleSize;
+	}
+	int read = 0;
+	if (size > 0) {
+		read = CurrentSampleFile->ReadBytes(buffer, size); // slot 9
+		if (read < 0) {
+			read = 0;
+		}
+	}
+	CurrentSampleSize -= read;
+	return read;
 }
 
 // gamemd 0x4015C0 AudioIDXData::FindSampleIndex(const char*)

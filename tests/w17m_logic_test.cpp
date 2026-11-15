@@ -491,7 +491,8 @@ void TestLists()
 	DisplayClass::Instance.SetObjectToFollow(&followed);
 	view->TacticalCoord1 = Point2D{1, 1};
 	view->Redrawing = false;
-	TacticalClass twin{};
+	// Kept (static): its destructor (0x6DC470, wave 19g) clears Instance.
+	static TacticalClass twin{};
 	TacticalClass::Instance = view; // the constructor made the twin the instance
 	twin.TacticalPos = view->TacticalPos;
 	twin.view_bound = view->view_bound;

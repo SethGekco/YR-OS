@@ -12,11 +12,14 @@
 #include "convert/palettefade.h"
 #include "display/displayclass.h"
 #include "event/eventclass.h"
+#include "event/netqueue.h"
 #include "file/ccfileclass.h"
 #include "foggedobject/foggedobjectclass.h"
+#include "game/debugpages.h"
 #include "game/fpscounter.h"
 #include "game/game.h"
 #include "game/gameoptionsclass.h"
+#include "game/gametime.h"
 #include "game/globals.h"
 #include "game/synclog.h"
 #include "house/houseclass.h"
@@ -58,10 +61,12 @@
 #include "ui/inputmanagerclass.h"
 #include "ui/ownerdraw.h"
 #include "ui/textlabelclass.h"
+#include "ui/wwmessagebox.h"
 #include "ui/wwmouseclass.h"
 
 #include <cstdarg>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <string_view>
 
@@ -274,10 +279,21 @@ bool IsRecipient(SessionClass const & session, int index)
 	if (index == 9) {
 		return session.WOLTaunts; // 0xA8D111
 	}
-	int const byte = index - 10;
+	int byte = index - 10;
 	if (byte < static_cast<int>(sizeof(session.LastMessage))) {
 		WideChar const unit = session.LastMessage[byte / 2]; // 0xA8D112, little-endian
 		return ((byte % 2 == 0 ? unit : unit >> 8) & 0xFF) != 0;
+	}
+	// Then the flag word at +0x1FBC and the two animation bytes.
+	byte -= static_cast<int>(sizeof(session.LastMessage));
+	if (byte < 4) {
+		return ((session.unknown_1FBC >> (8 * byte)) & 0xFF) != 0; // 0xA8D1F4
+	}
+	if (byte == 4) {
+		return session.AnimateLanMessages; // 0xA8D1F8
+	}
+	if (byte == 5) {
+		return session.AnimateInternetMessages; // 0xA8D1F9
 	}
 	return false;
 }
@@ -435,7 +451,7 @@ void Game::Message_Input(unsigned & input)
 		// wcscpy (0x7CA489) of the packet's text.
 		WideChar sent[(0xFA - 0x19) / 2] = {};
 		std::memcpy(sent, packet + 0x19, (i + 1) * 2);
-		WideCopy(session.LastMessage, 115, sent); // 0xA8D112
+		WideCopy(session.LastMessage, sizeof(session.LastMessage) / sizeof(WideChar), sent); // 0xA8D112
 	} else if (mode == 3 || mode == 4) {
 		if (beacons.SelectedBeacon(HouseClass::CurrentPlayer->ArrayIndex) != nullptr) {
 			// The line was a beacon's: its text goes to the others.
@@ -443,11 +459,10 @@ void Game::Message_Input(unsigned & input)
 		} else {
 			if (mode == 4) {
 				// An Internet game: the commands of the online service
-				// first (not converted).
+				// first (session/wol.cpp).
 				WideChar text[224] = {};
 				WideCopy(text, 224, SentText(result));
-				// pending 0x78A6B0 WOL::Page_Command(wchar_t const *) (?)
-				int const page = Pending::Call<int>(0x78A6B0, static_cast<WideChar const *>(text));
+				int const page = WOL::Page_Command(text); // 0x78A6B0
 				if (page != 0) {
 					if (page != 1) {
 						list.OverflowBuffer[0] = 0;
@@ -501,13 +516,11 @@ void Game::Message_Input(unsigned & input)
 					list.OverflowBuffer[0] = 0;
 					return;
 				}
-				// pending 0x78A470 WOL::Online_Command(wchar_t const *) (?)
-				if (Pending::Call<int>(0x78A470, static_cast<WideChar const *>(text)) != 0) {
+				if (WOL::Online_Command(text) != 0) { // 0x78A470
 					list.OverflowBuffer[0] = 0;
 					return;
 				}
-				// pending 0x78A8F0 WOL::Reply_Command(wchar_t const *) (?)
-				int const reply = Pending::Call<int>(0x78A8F0, static_cast<WideChar const *>(text));
+				int const reply = WOL::Reply_Command(text); // 0x78A8F0
 				if (reply != 0) {
 					if (reply != 1) {
 						list.OverflowBuffer[0] = 0;
@@ -638,7 +651,7 @@ void Game::Message_Input(unsigned & input)
 			}
 			list.AddMessage(CharToWideRing(packet.Name), packet.Color, packet.Message,
 				PlayerColorToColorScheme(packet.Color), 0x4046, ChatTimeout(), false);
-			WideCopy(session.LastMessage, 115, packet.Message);
+			WideCopy(session.LastMessage, sizeof(session.LastMessage) / sizeof(WideChar), packet.Message);
 		}
 	}
 	MapClass::Instance.RedrawSidebar(2);
@@ -781,10 +794,486 @@ void Game::Process_Events()
 	}
 }
 
-// pending 0x6475F0 Game::Process_Network_Events() (?)
+namespace {
+
+// The source lines Process_Network_Events' message boxes name (the
+// executable's two copies of the failure code), for the reasons 7, 2, 3
+// and 9.
+int const FirstWaitLines[4] = {0x40C, 0x40F, 0x412, 0x418};
+int const FrameWaitLines[4] = {0x4AA, 0x4AE, 0x4B2, 0x4BA};
+
+// (?) Process_Network_Events' end when the wait for the players failed
+// (0x647963 .. 0x647B04 and 0x648081 .. 0x648209 in the executable, the
+// second ending in the first): an Internet game's end time noted; with
+// the session suspended the box of the reason (7 "TXT_SYSTEM_NOT_RESPONDING",
+// 2 "TXT_SCENARIOS_DO_NOT_MATCH", 3 "TXT_QUEUE_FULL", 9 "TXT_DISCON_ABORT";
+// 8 and any other none); the load and save requests cleared, the game no
+// longer active, the debug pages hidden (DebugView); an Internet game is
+// marked as ended abnormally, seen to completion (not for 8 and 9), out of
+// sync, its end time noted again and its statistics sent; the frame
+// reloaded and the display mode set back. Named by behavior.
+void Wait_Failed(int result, int const (&lines)[4])
+{
+	SessionClass & session = SessionClass::Instance;
+	if (session.GameMode == 4) {
+		Game::RegisterGameEndTime(); // 0x6C8820
+	}
+	bool completion = true;
+	char const * message = nullptr;
+	int line = 0;
+	++session.Suspended; // 0xA8DAB4
+	switch (result) {
+	case 7:
+		message = "TXT_SYSTEM_NOT_RESPONDING";
+		line = lines[0];
+		break;
+	case 2:
+		message = "TXT_SCENARIOS_DO_NOT_MATCH";
+		line = lines[1];
+		break;
+	case 3:
+		message = "TXT_QUEUE_FULL";
+		line = lines[2];
+		break;
+	case 9:
+		message = "TXT_DISCON_ABORT";
+		line = lines[3];
+		completion = false;
+		break;
+	case 8:
+		completion = false;
+		break;
+	default:
+		break;
+	}
+	if (message != nullptr) {
+		WWMessageBox box(u" "); // the caption at 0x82083C
+		WideChar const * const ok = StringTable::LoadString("TXT_OK", nullptr, "D:\\ra2mdpost\\Queue.CPP", line); // 0x734E60
+		WideChar const * const text = StringTable::LoadString(message, nullptr, "D:\\ra2mdpost\\Queue.CPP", line);
+		box.Process(text, ok, nullptr, nullptr, false); // 0x5D3490
+	}
+	--session.Suspended;
+	session.LoadGame = 0;      // 0xA8B8B8
+	session.SaveGame = 0;      // 0xA8B8BC
+	Game::IsActive = false;    // 0xA8E9A0
+	if (Game::Network::DebugView != 0) { // 0xB04874
+		DebugPages::Hide();    // 0x5BC400
+	}
+	if (session.GameMode == 4) {
+		Game::Network::AbnormalEnd = true; // 0xB0BD78
+		if (completion) {
+			session.SawCompletion = true;  // 0xA8B8C1
+		}
+		session.OutOfSync = true;          // 0xA8B8C2
+		Game::RegisterGameEndTime();
+		Game::SendStatisticsPacket(false); // 0x6C6F50
+	}
+	OwnerDraw::LoadFrame();                  // 0x72DDB0
+	ScenarioClass::ToggleDisplayMode(false); // 0x6842F0
+}
+
+// (?) Process_Network_Events' timing event ("Generate_Real_Timing_Event",
+// 0x647B82 .. 0x647F30): see the function's description. Named by
+// behavior.
+void Timing_Event(void * manager)
+{
+	SessionClass & session = SessionClass::Instance;
+	// Deliberate: the event's bytes the code does not write are a stack
+	// buffer's leftovers in the executable; 0 here.
+	unsigned char event[sizeof(EventClass)] = {};
+	auto put16 = [&event](int at, unsigned value) {
+		std::uint16_t const word = static_cast<std::uint16_t>(value);
+		std::memcpy(event + at, &word, 2);
+	};
+	auto put32 = [&event](int at, unsigned value) { std::memcpy(event + at, &value, 4); };
+	unsigned const sent = NetQueue::MySent; // 0xAFA400
+	if (session.PrecalcMaxAhead != 0 || session.PrecalcDesiredFrameRate != 0) { // +0x334, +0x338
+		// "Sending precalculated network timings on frame %d" (compiled
+		// out; the frame is not passed).
+		unsigned const rate = static_cast<unsigned>(session.PrecalcDesiredFrameRate);
+		event[0x00] = static_cast<unsigned char>(EventType::Timing); // 0x20
+		put16(0x07, rate);                                          // RequestedFPS
+		put16(0x09, static_cast<unsigned>(session.PrecalcMaxAhead)); // MaxAhead
+		event[0x0B] = rate > 30 ? 10 : 5;                            // FrameSendRate (unsigned compare)
+		event[0x02] = static_cast<unsigned char>(HouseClass::CurrentPlayer->ArrayIndex); // 0xA83D4C, +0x30
+		put32(0x03, static_cast<unsigned>(Unsorted::CurrentFrame));
+		EventClass::OutList.Add(*reinterpret_cast<EventClass const *>(event)); // inlined
+		session.PrecalcMaxAhead = 0;
+		session.PrecalcDesiredFrameRate = 0;
+		return;
+	}
+	if (sent < 5) {
+		return;
+	}
+	// The frame rate: 1,000 over the slowest lobby node's Time (at least
+	// 1); 60 without nodes or times; none while a node's Time is -1.
+	int slowest = 0;
+	DynamicVectorClass<NodeNameType *> const & nodes = NodeNameType::Array; // 0xA8DA74
+	for (int i = 0; i < nodes.Count; ++i) { // 0xA8DA84
+		int const time = nodes.Items[i]->Time; // +0x73
+		if (time == -1) {
+			return;
+		}
+		if (time > slowest) {
+			slowest = time;
+		}
+	}
+	int fps = 60;
+	if (nodes.Count > 0 && slowest != 0) {
+		fps = 1000 / slowest;
+		if (fps < 1) {
+			fps = 1;
+		}
+	}
+	int const speed = GameOptionsClass::Instance.GameSpeed; // 0xA8EB60
+	int const cap = speed == 0 ? 60 : speed == 1 ? 45 : 60 / speed;
+	if (fps >= cap) {
+		fps = cap;
+	}
+	// The response time: over the route server the multicast connection's
+	// plus the largest of the records' (as many as the manager's
+	// connections, unsigned); otherwise the manager's (slot 12). The
+	// manager's is asked again for the timeouts.
+	unsigned response = 0;
+	if (session.GameMode == 4 && Game::Network::UseRouteServer) { // 0xA8DBA0
+		response = IPXManagerClass::Instance.Multicast_Response_Time(); // 0x542500 on the manager
+		unsigned longest = 0;
+		for (int i = 0; i < NetQueue::Manager_Num_Connections(manager); ++i) { // slot 4, asked each time
+			if (longest <= NetQueue::Timings[i].Response) {
+				longest = NetQueue::Timings[i].Response;
+			}
+		}
+		response += longest;
+	} else {
+		response = NetQueue::Manager_Response_Time(manager);
+	}
+	int timing = static_cast<int>(NetQueue::Manager_Response_Time(manager));
+	int rate = static_cast<unsigned char>(Game::Network::FrameSendRate); // 0xA8B554, its low byte
+	if (session.GameMode == 4) {
+		rate = fps <= 30 ? 5 : 10;
+	}
+	int fudge = 0;
+	if (response != 0) {
+		switch (Game::Network::LatencyFudge) { // 0xA8DB9C
+		case 1:
+			response += response >> 1;
+			timing += timing / 2;
+			fudge = 10;
+			break;
+		case 2:
+			response *= 2;
+			timing *= 2;
+			fudge = 20;
+			break;
+		case 3:
+			response *= 3;
+			timing *= 3;
+			fudge = 30;
+			break;
+		default:
+			break;
+		}
+		// "Response time = %d" for 0 .. 3 (compiled out).
+	}
+	// The frames ahead: the response (unsigned) times the rate over 120
+	// plus the fudge; above MaxAhead no more than MaxAhead plus the send
+	// rate; rounded up to a multiple of the send rate (signed), at least
+	// three of them and no more than the multiple of 249 plus the rate.
+	int ahead = static_cast<int>(response * static_cast<unsigned>(fps) / 120u) + fudge;
+	int const maxAhead = Game::Network::MaxAhead; // 0xA8B550
+	if (ahead > maxAhead && ahead >= maxAhead + rate) {
+		ahead = maxAhead + rate;
+	}
+	// Deliberate: a send rate of 0 (a LAN or modem game whose FrameSendRate
+	// is a multiple of 256) divides by zero in the executable; 0 here.
+	ahead = rate != 0 ? (ahead + rate - 1) / rate * rate : 0;
+	if (ahead <= rate * 3) {
+		ahead = rate * 3;
+	}
+	int const most = rate != 0 ? (rate + 249) / rate * rate : 0;
+	if (ahead >= most) {
+		ahead = most;
+	}
+	event[0x00] = static_cast<unsigned char>(EventType::Timing);
+	put32(0x03, static_cast<unsigned>(Unsorted::CurrentFrame));
+	put16(0x07, static_cast<unsigned>(fps));
+	event[0x02] = static_cast<unsigned char>(HouseClass::CurrentPlayer->ArrayIndex);
+	event[0x0B] = static_cast<unsigned char>(rate);
+	// Ten frames more under fog of war (EventClass::Execute takes them off).
+	bool const fog = (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::FogOfWar)) != 0; // 0xA8B230
+	put16(0x09, static_cast<unsigned>(ahead + (fog ? 10 : 0)));
+	EventClass::OutList.Add(*reinterpret_cast<EventClass const *>(event));
+	int timeout = timing * 8 + 15; // signed
+	if (timeout < 120) {
+		timeout = 120;
+	}
+	NetQueue::Manager_Set_Timing(manager, timing + 10, -1, timeout, false); // slot 13
+}
+
+} // namespace
+
+// gamemd 0x6475F0 Game::Process_Network_Events() (?)
+//
+// Nothing in a skirmish (GameMode 5). The manager is the IPX one in a LAN
+// or Internet game (3, 4) with the session's packet buffer and its length,
+// else the null-modem one with its buffer and its packet length less 14.
+// The frame's check value is computed (ComputeFrameCRC) and kept in
+// EventClass::LatestFramesCRC (frame & 0xFF). Then:
+// - on frame 0 or while a game is loaded (LoadGame), the queue starts
+//   over: the seven records reset (-1, 0, 0, 0, 20, 0), CrcWait started
+//   (the frame, TimeLeft the frame plus 256), MySent 0, LatestFramesCRC,
+//   the run caches and the stall bookkeeping cleared (the value just kept
+//   too, quirk kept), SyncKey set while loading (0 when SaveGame is set,
+//   else the check value), FrameSyncCount 0 and FrameSyncStart now
+//   (SystemTimer); a FrameSync sent and the first wait made
+//   (Wait_For_Players(1, ...) with the mode's interval, timeout and abort
+//   delay). A failed wait ends the game (Wait_Failed). After one that went
+//   well the first seven PlayerFrames and the records' first words are 0,
+//   the response times start over (slot 11, reset), under CommProtocol 2
+//   on a frame that is not a multiple of FrameSendRate the manager is
+//   served (and the debug pages hidden), and a load request clears both
+//   requests;
+// - otherwise every 128 frames the manager's timing is set from its
+//   response time (with LatencyFudge 1, 2, 3 half again, twice, three
+//   times): retry delta the time plus 10, no retry limit, timeout eight
+//   times it plus 15 and at least 120 (unsigned); under DebugView page 4
+//   of the debug pages shows "Processing Ticks:%03d Frames:%03d"; a
+//   ProcessTime event (the average milliseconds a frame, ProcessTicks over
+//   ProcessFrames, signed; a word) is queued on OutList (unless full), both
+//   counts start over, and an Internet game's response times start over
+//   (slot 11, not reset) every 2,048 frames.
+// Then the master (SessionClass::Am_I_Master) queues a Timing event when
+// precalculated timings are set (those sent and cleared) or on a frame
+// whose low byte is 0 (Timing_Event: after five commands sent, from the
+// lobby nodes' times, the game speed and the response times; the
+// manager's timing set from them). Under CommProtocol 2 a frame that is
+// not a multiple of FrameSendRate only serves the manager (and hides the
+// debug pages twice under DebugView, quirk kept). Otherwise the events go
+// out (Send_Packets, added to MySent); frame 0 ends there; then the wait
+// between frames (Wait_For_Players(0, ...) with 180, the mode's timeout or
+// three times the response time when longer, and its abort delay; a failed
+// one ends the game), the frame recorded under RecordingFlag 1, and DoList
+// executed (EventClass::Execute_DoList(MPlayerMax, 0, the manager,
+// CrcWait, the records)): when that answers 1 the events at DoList's head
+// that are executed or due before this frame are dropped; when 0 the game
+// ends as for a failed wait without a box (an Internet game's end time
+// noted first, then the same marks with completion).
 void Game::Process_Network_Events()
 {
-	Pending::Call<void>(0x6475F0);
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	if (session.GameMode == 5) {
+		return;
+	}
+	if (!NetQueue::CrcWaitMade) { // 0xAFA268, bit 0
+		NetQueue::CrcWaitMade = true;
+		NetQueue::CrcWait.StartTime = Unsorted::CurrentFrame; // 0xAFA450
+		NetQueue::CrcWait.TimeLeft = 0;
+		// Its destructor registered (atexit, 0x648340): nothing to undo here.
+	}
+	void * manager = nullptr;
+	char * buffer = nullptr;
+	int maxlen = 0;
+	if (session.GameMode >= 3 && session.GameMode <= 4) {
+		maxlen = session.PacketBufferLength; // +0x2808  0xA8DA40
+		buffer = session.PacketBuffer;       // +0x25DA  0xA8D812
+		manager = &IPXManagerClass::Instance; // 0xA8E9C0
+	} else {
+		maxlen = NullModemClass::Instance.MaxPacketLen - 14; // 0xA8EA78
+		buffer = NullModemClass::Instance.unknown_04;       // 0xA8EA74
+		manager = &NullModemClass::Instance;                // 0xA8EA70
+	}
+	ComputeFrameCRC(); // 0x64DAB0
+	int const frame = Unsorted::CurrentFrame;       // 0xA8ED84
+	unsigned const crc = EventClass::CurrentFrameCRC; // 0xAC51FC
+	int const loading = session.LoadGame;           // 0xA8B8B8
+	EventClass::LatestFramesCRC[frame & 0xFF] = crc; // 0xB04474
+
+	if (frame == 0 || loading != 0) {
+		for (NetQueue::PlayerTiming & timing : NetQueue::Timings) {
+			timing.unknown_00 = -1;
+			timing.unknown_04 = 0;
+			timing.unknown_08 = 0;
+			timing.RoundTrip = 0;
+			timing.LastTime = 0;
+			timing.Response = 20;
+		}
+		NetQueue::CrcWait.StartTime = frame;
+		NetQueue::CrcWait.TimeLeft = frame + 256; // quirk kept: the frame plus 256
+		NetQueue::MySent = 0;
+		std::memset(EventClass::LatestFramesCRC, 0, sizeof(EventClass::LatestFramesCRC));
+		std::memset(NetQueue::RunFrames, 0, sizeof(NetQueue::RunFrames));
+		NetQueue::unknown_B04884 = 0;
+		NetQueue::unknown_B04888 = 0;
+		NetQueue::unknown_B0488C = false;
+		NetQueue::unknown_B0488D = false;
+		NetQueue::unknown_B04878 = false;
+		std::memset(NetQueue::RunCounts, 0, sizeof(NetQueue::RunCounts));
+		std::memset(EventClass::MegaMissionTargetNum, 0, sizeof(EventClass::MegaMissionTargetNum)); // 0xAC50FC
+		if (loading != 0) {
+			NetQueue::SyncKey = session.SaveGame != 0 ? 0 : crc; // 0xA8E7A8; 0xA8B8BC
+		}
+		Network::FrameSyncCount = 0;                // 0xB0487C
+		Network::FrameSyncStart = static_cast<int>(SystemTimer::GetTime()); // 0xAC6648; 0x6C8C40
+		NetQueue::Send_FrameSync(manager, NetQueue::MySent); // 0x64A000
+		NetQueue::WaitTimes const & waits = NetQueue::Waits[session.GameMode]; // 0x837340
+		int const result = NetQueue::Wait_For_Players(1, manager, waits.SyncInterval, waits.Timeout, waits.AbortDelay, buffer,
+			NetQueue::MySent, NetQueue::Timings); // 0x648710
+		if (result != 0) {
+			Wait_Failed(result, FirstWaitLines);
+			return;
+		}
+		for (int i = 0; i < 7; ++i) {
+			Network::PlayerFrames[i] = 0; // 0xA8DB7C: seven of the eight
+		}
+		for (NetQueue::PlayerTiming & timing : NetQueue::Timings) {
+			timing.unknown_00 = 0;
+		}
+		NetQueue::Manager_Reset_Response_Time(manager, true); // slot 11
+		if (session.CommProtocol == 2) { // 0xA8B24C
+			unsigned const rate = static_cast<unsigned>(Network::FrameSendRate);
+			unsigned const now = static_cast<unsigned>(Unsorted::CurrentFrame);
+			// Deliberate: a rate of 0 divides by zero in the executable;
+			// here every frame counts as a multiple.
+			if (rate != 0 && now != (rate - 1 + now) / rate * rate) {
+				NetQueue::Manager_Service(manager); // slot 1
+				if (Network::DebugView != 0) {
+					DebugPages::Hide();
+				}
+			}
+		}
+		if (session.LoadGame != 0) {
+			session.SaveGame = 0;
+			session.LoadGame = 0;
+		}
+	} else if ((frame & 0x7F) == 0) {
+		unsigned response = NetQueue::Manager_Response_Time(manager); // slot 12
+		switch (Network::LatencyFudge) { // 0xA8DB9C
+		case 1:
+			response += response >> 1;
+			break;
+		case 2:
+			response *= 2;
+			break;
+		case 3:
+			response *= 3;
+			break;
+		default:
+			break;
+		}
+		// "Response time = %d" for 0 .. 3 (compiled out).
+		unsigned timeout = response * 8 + 15;
+		if (timeout < 120) { // unsigned
+			timeout = 120;
+		}
+		NetQueue::Manager_Set_Timing(manager, static_cast<int>(response + 10), -1, static_cast<int>(timeout), false); // slot 13
+		if (Network::DebugView != 0) {
+			Seam::DebugPages_Show();                        // 0x5BC3C0
+			void * const page = Seam::DebugPages_Page(4);   // 0x5BC450
+			Seam::DebugPages_Set_Cursor(page, 0, 0x17);     // 0x5BCC40
+			Seam::DebugPages_Print(page, "Processing Ticks:%03d Frames:%03d\n", session.ProcessTicks, session.ProcessFrames); // 0x5BD1F0
+			DebugPages::Hide();
+		}
+		// Deliberate: the event's bytes the code does not write are a stack
+		// buffer's leftovers in the executable; 0 here.
+		unsigned char event[sizeof(EventClass)] = {};
+		event[0x00] = static_cast<unsigned char>(EventType::ProcessTime); // 0x21
+		std::memcpy(event + 0x03, &frame, 4);
+		// Deliberate: no frames counted (a division by zero in the
+		// executable) gives 0 here.
+		std::uint16_t const time = static_cast<std::uint16_t>(
+			session.ProcessFrames != 0 ? session.ProcessTicks / session.ProcessFrames : 0); // +0x328, +0x32C
+		std::memcpy(event + 0x07, &time, 2);
+		event[0x02] = static_cast<unsigned char>(HouseClass::CurrentPlayer->ArrayIndex); // 0xA83D4C, +0x30
+		EventClass::OutList.Add(*reinterpret_cast<EventClass const *>(event)); // inlined
+		session.ProcessTicks = 0;
+		session.ProcessFrames = 0;
+		if (session.GameMode == 4 && (Unsorted::CurrentFrame & 0x7FF) == 0) {
+			NetQueue::Manager_Reset_Response_Time(manager, false);
+		}
+	}
+
+	if (session.Am_I_Master(nullptr)) { // 0x697E70
+		if (session.PrecalcMaxAhead != 0 || session.PrecalcDesiredFrameRate != 0
+			|| (Unsorted::CurrentFrame & 0xFF) == 0) {
+			// "Generate_Real_Timing_Event" (compiled out).
+			Timing_Event(manager);
+		}
+	}
+
+	if (session.CommProtocol == 2) {
+		unsigned const rate = static_cast<unsigned>(Network::FrameSendRate);
+		unsigned const now = static_cast<unsigned>(Unsorted::CurrentFrame);
+		if (rate != 0 && now != (rate - 1 + now) / rate * rate) { // as above
+			NetQueue::Manager_Service(manager);
+			if (Network::DebugView != 0) {
+				DebugPages::Hide();
+				if (Network::DebugView != 0) {
+					DebugPages::Hide();
+				}
+			}
+			return;
+		}
+	}
+	int const added = NetQueue::Send_Packets(manager, buffer, maxlen, Network::MaxAhead, NetQueue::MySent); // 0x649CA0
+	NetQueue::MySent = static_cast<unsigned short>(NetQueue::MySent + added);
+	// "Frame %d, my sent = %d" when any were added (compiled out).
+	if (Unsorted::CurrentFrame == 0) {
+		if (Network::DebugView != 0) {
+			DebugPages::Hide();
+		}
+		return;
+	}
+	int timeout = NetQueue::Waits[session.GameMode].FrameTimeout; // 0x837348
+	if (static_cast<int>(NetQueue::Manager_Response_Time(manager)) * 3 > timeout) {
+		timeout = static_cast<int>(NetQueue::Manager_Response_Time(manager)) * 3; // asked again
+	}
+	int const result = NetQueue::Wait_For_Players(0, manager, 180, timeout, NetQueue::Waits[session.GameMode].AbortDelay,
+		buffer, NetQueue::MySent, NetQueue::Timings);
+	if (result != 0) {
+		// "Wait_For_Players returned %d" (compiled out).
+		Wait_Failed(result, FrameWaitLines);
+		return;
+	}
+	if ((Unsorted::RecordingFlag & 1) != 0) { // 0xA8D5F8
+		EventClass::Record_Frame(); // 0x64D9E0
+	}
+	if (EventClass::Execute_DoList(session.MPlayerMax, 0, manager, &NetQueue::CrcWait, NetQueue::Timings) != 0) { // 0x64C380
+		EventQueue<0x4000> & done = EventClass::DoList;
+		int const now = Unsorted::CurrentFrame;
+		while (done.Count != 0) {
+			unsigned char const * const event = done.List[done.Head]; // 0x8B4204
+			int due = 0;
+			std::memcpy(&due, event + 0x03, 4); // Frame, signed here
+			if ((event[0x01] & 1) == 0 && due >= now) { // IsExecuted, bit 0
+				break;
+			}
+			done.Head = (done.Head + 1) & 0x3FFF;
+			--done.Count;
+		}
+		if (Network::DebugView != 0) {
+			DebugPages::Hide();
+		}
+		return;
+	}
+	// "Failure executing DoList" (compiled out).
+	if (session.GameMode == 4) {
+		RegisterGameEndTime();
+	}
+	session.LoadGame = 0;
+	session.SaveGame = 0;
+	IsActive = false;
+	if (Network::DebugView != 0) {
+		DebugPages::Hide();
+	}
+	if (session.GameMode == 4) {
+		Network::AbnormalEnd = true;
+		session.SawCompletion = true;
+		session.OutOfSync = true;
+		RegisterGameEndTime();
+		SendStatisticsPacket(false);
+	}
+	OwnerDraw::LoadFrame();
+	ScenarioClass::ToggleDisplayMode(false);
 }
 
 // gamemd 0x55F690 Game::Unpack_Target(TargetClass *, unsigned) (?)

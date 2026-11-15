@@ -380,13 +380,13 @@ int MakeSound(void const * guid, Platform::IDirectSound ** object, void * outer)
 void TestOpenClose()
 {
 	using namespace DirectSoundDriver;
-	static AudioDeviceTag device;
-	device.Channels.InitHead();
+	// The driver node Audio::OpenDriver hands over (0x60 bytes).
+	static AudioDriverNodeTag device;
 	void * const savedWindow = Game::hWnd;
 	Game::hWnd = &device;
 
-	// No DirectSound: Failed, the device untouched.
-	Check("open: no DirectSound", Open(&device) == Failed && device.unknown_18 == 0 && Platform::DirectSound == nullptr);
+	// No DirectSound: Failed, the node untouched.
+	Check("open: no DirectSound", Open(&device) == Failed && device.Opened == 0 && Platform::DirectSound == nullptr);
 
 	FakeSound sound;
 	soundToMake = &sound;
@@ -396,7 +396,7 @@ void TestOpenClose()
 	ThreadBlock.Interval = 5;
 	ThreadBlock.Stopped = 9;
 	ThreadUsers = 4;
-	Check("open: no thread", Open(&device) == Failed && Platform::DirectSound == &sound && device.unknown_18 == 1
+	Check("open: no thread", Open(&device) == Failed && Platform::DirectSound == &sound && device.Opened == 1
 		&& sound.Calls == std::vector<std::string>{"level"} && sound.Window == &device
 		&& sound.Level == Platform::DSSCL_PRIORITY && ThreadBlock.Interval == 0x21 && ThreadBlock.Stopped == 0
 		&& ThreadUsers == 0 && ThreadRunning == 0 && ThreadHandle == nullptr);

@@ -364,7 +364,7 @@ void TestClearAndWait()
 	CallBacks = 0;
 	Clock = 1000;
 	{
-		Pending::Handler callback{0x48D080, []() {
+		Pending::Handler callback{0x406F70, []() {
 			++CallBacks;
 			Clock += 10;
 			if (CallBacks == 3) {
@@ -379,7 +379,7 @@ void TestClearAndWait()
 	CallBacks = 0;
 	Clock = 1000;
 	{
-		Pending::Handler callback{0x48D080, []() {
+		Pending::Handler callback{0x406F70, []() {
 			++CallBacks;
 			Clock += 10;
 		}};

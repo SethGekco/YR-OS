@@ -8,8 +8,15 @@
 // Game::Process_Events: a campaign's OutList moved over, the network's
 // turn, and a recording played back (the keys and the attract mouse, the
 // frame's CRC slot, the frames read, short reads). Execute_DoList
-// (0x64C380), the network's events (0x6475F0) and the player's CRC
-// printer (0x64DEA0) are seams with handlers that log; the all-players
+// (0x64C380, converted in wave 19a: w19n_dolist_test.cpp) runs for real:
+// with no house listed it executes nothing and answers 1, its run seen by
+// the leaving host's window it closes (armed by each case, Ran); an
+// out-of-sync FrameInfo of the player's house (listed for it) prints the
+// player's CRCs and puts up the box (no dialog resource: drawn on a
+// stand-in hidden surface, answered at once), so it answers 0. The
+// network's events (0x6475F0) are real since wave 19a (a frame between two
+// sends: the check value kept, the manager served); the player's CRC
+// printer (0x64DEA0) is a seam with a handler that logs; the all-players
 // printer (0x6516F0, converted: w18a_printcrcs_test.cpp) writes its file,
 // its product version (0x74FDC0, converted in wave 18b) logging from the
 // version resource it reads. The printers' path ends
@@ -24,12 +31,14 @@
 // VERIFIES 0x64D9E0
 // VERIFIES 0x647260
 // VERIFIES 0x637550
+#include "drawing/drawing.h"
 #include "event/eventclass.h"
 #include "file/ccfileclass.h"
 #include "game/game.h"
 #include "game/globals.h"
 #include "game/mainloop.h"
 #include "game/synclog.h"
+#include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "planning/planningtokenclass.h"
@@ -38,6 +47,7 @@
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "ui/inputmanagerclass.h"
+#include "ui/ownerdraw.h"
 #include "ui/wwmouseclass.h"
 
 #include <cstdio>
@@ -70,15 +80,45 @@ struct Mouse : WWMouseClass
 Mouse * mouse = nullptr;
 InputManagerClass * input = nullptr;
 std::vector<std::string> Log;
-int ExecuteAnswer = 1;
-int ExecutePlayers = -1;
-int ExecuteHouse = -1;
+HouseClass * Player = nullptr;
+HouseClass * PlayerList[1] = {};
+
+// The hidden surface the out-of-sync box's frame is drawn on.
+struct Hidden : BSurface
+{
+	Hidden() : BSurface(32, 20) {}
+	bool Fill(unsigned) override { return true; }
+	bool CopyFromWhole(Surface *, bool, bool) override { return true; }
+};
 
 EventClass Make(int house, EventType type, unsigned frame, bool executed = false)
 {
 	EventClass event(house, type);
 	event.Frame = frame;
 	reinterpret_cast<unsigned char *>(&event)[1] = executed ? 1 : 0;
+	return event;
+}
+
+// Execute_DoList ran: the leaving host's window ResetEvents arms (its end
+// before any frame) closed.
+bool Ran()
+{
+	return SessionClass::Instance.unknown_30A8 == -1;
+}
+
+// A FrameInfo of the player's house (5) at frame 100 whose CRC (1) is not
+// slot 99's (0); the player's house listed, so Execute_DoList looks at it
+// and answers 0.
+EventClass Out_Of_Sync()
+{
+	PlayerList[0] = Player;
+	HouseClass::ArrayItems = PlayerList;
+	HouseClass::ArrayCount = 1;
+	EventClass event = Make(5, EventType::FrameInfo, 100);
+	std::memset(event.DataBuffer, 0, sizeof(event.DataBuffer));
+	event.FrameInfo.CRC = 1;
+	event.FrameInfo.Delay = 1;
+	EventClass::LatestFramesCRC[99] = 0;
 	return event;
 }
 
@@ -315,8 +355,10 @@ void ResetEvents()
 	SessionClass & session = SessionClass::Instance;
 	ClearLists();
 	Log.clear();
-	ExecuteAnswer = 1;
-	ExecutePlayers = ExecuteHouse = -1;
+	HouseClass::ArrayCount = 0;
+	session.unknown_30A0 = -2; // 0xA8E2D8
+	session.unknown_30A4 = -1; // 0xA8E2DC: closed once the frame is past it
+	session.unknown_30A8 = 0;  // 0xA8E2E0
 	Game::IsActive = true;
 	Unsorted::RecordingFlag = 0;
 	Unsorted::CurrentFrame = 100;
@@ -335,8 +377,9 @@ void ResetEvents()
 void TestCampaign()
 {
 	// Two events on OutList (the second marked executed there) moved over
-	// with their bit cleared, OutList emptied; Execute_DoList for the
-	// country 7; Drop_Done after (the late event at the head dropped).
+	// with their bit cleared, OutList emptied; Execute_DoList run (no house
+	// listed: nothing executed); Drop_Done after (the late event at the
+	// head dropped).
 	ResetEvents();
 	EventQueue<128> & out = EventClass::OutList;
 	out.Head = 126;
@@ -350,48 +393,57 @@ void TestCampaign()
 	EventQueue<0x4000> const & list = EventClass::DoList;
 	Check("campaign: OutList emptied", out.Count == 0 && out.Head == 0);
 	Check("campaign: the bit cleared in OutList", ExecutedByte(out[127]) == 0);
-	Check("campaign: executed for the player's country", Log == std::vector<std::string>{"execute"}
-		&& ExecutePlayers == 1 && ExecuteHouse == 7);
+	Check("campaign: Execute_DoList run", Ran() && Log.empty());
 	Check("campaign: the late one dropped after", list.Count == 1 && list.Head == 1 && list.Tail == 2
 		&& DoAt(0).HouseIndex == 2 && ExecutedByte(DoAt(0)) == 0);
 	Check("campaign: the game goes on", Game::IsActive);
 
-	// Execute_DoList answers 0: the game stops, nothing dropped.
+	// Execute_DoList answers 0 (the player's house out of sync): the game
+	// stops, nothing dropped.
 	ResetEvents();
-	EventClass::DoList.Count = 1;
-	EventClass::DoList.Tail = 1;
+	EventClass::DoList.Count = 2;
+	EventClass::DoList.Tail = 2;
 	Put(0, late);
-	ExecuteAnswer = 0;
+	Put(1, Out_Of_Sync());
 	SessionClass::Instance.GameMode = 5;
 	Game::Process_Events();
-	Check("skirmish: stopped, the late event kept", !Game::IsActive && EventClass::DoList.Count == 1
-		&& ExecutePlayers == 1 && ExecuteHouse == 7);
+	Check("skirmish: stopped, the late event kept", !Game::IsActive && EventClass::DoList.Count == 2
+		&& EventClass::DoList.Head == 0 && Log == std::vector<std::string>{"current event"});
+	HouseClass::ArrayCount = 0;
 
-	// DoList full: OutList emptied all the same; recorded under flag 1.
+	// DoList full: OutList emptied all the same, nothing added; recorded
+	// under flag 1. The full list's slots hold zeros (frame 0), all late:
+	// Drop_Done takes them all off.
 	ResetEvents();
 	EventClass::DoList.Count = 0x4000;
 	out.Count = 1;
 	out.Tail = 1;
 	std::memcpy(out.List[0], &now, sizeof(EventClass));
 	Unsorted::RecordingFlag = 1;
-	ExecuteAnswer = 0;
 	SessionClass::Instance.RecordFile.OpenEx(RecordName, FileAccessMode::Write);
 	Game::Process_Events();
 	SessionClass::Instance.RecordFile.Close();
-	Check("campaign, full: OutList emptied, nothing added", out.Count == 0 && EventClass::DoList.Count == 0x4000
-		&& EventClass::DoList.Tail == 0);
-	// The full list's slots hold zeros (frame 0): none is this frame's.
+	Check("campaign, full: OutList emptied, nothing added", out.Count == 0 && EventClass::DoList.Count == 0
+		&& EventClass::DoList.Head == 0 && EventClass::DoList.Tail == 0 && Ran());
+	// None of the full list's events is this frame's.
 	Check("campaign, recorded", Recorded(ReadRecord(), 0, {}));
 	std::remove(RecordName);
 
-	// The network modes have the network's turn, OutList untouched; other
-	// modes nothing.
+	// The network modes have the network's turn (wave 19a: the real
+	// Game::Process_Network_Events, which keeps the frame's check value
+	// and, over protocol 2 on a frame between two sends, only serves the
+	// manager), OutList untouched; other modes nothing.
 	for (int mode : {1, 2, 3, 4}) {
 		ResetEvents();
 		SessionClass::Instance.GameMode = mode;
+		SessionClass::Instance.CommProtocol = 2;
+		Game::Network::FrameSendRate = 3; // frame 100 is not a multiple
+		EventClass::LatestFramesCRC[100] = 0xDEADBEEFu;
 		EventClass::OutList.Count = 1;
 		Game::Process_Events();
-		Check("network: its turn", Log == std::vector<std::string>{"network"} && EventClass::OutList.Count == 1);
+		Check("network: its turn", Log.empty() && EventClass::OutList.Count == 1
+			&& EventClass::LatestFramesCRC[100] == EventClass::CurrentFrameCRC
+			&& EventClass::CurrentFrameCRC != 0xDEADBEEFu);
 	}
 	for (int mode : {6, -1}) {
 		ResetEvents();
@@ -452,17 +504,16 @@ void TestPlayback(ScenarioClass & scenario)
 		&& EventClass::LatestFramesCRC[100] == crc);
 	Check("playback: both read", ReadPosition() == both && EventClass::DoList.Count == 2
 		&& DoAt(0).HouseIndex == 1 && ExecutedByte(DoAt(0)) == 0 && DoAt(1).HouseIndex == 2);
-	Check("playback: executed for the country", Log == std::vector<std::string>{"execute"} && ExecutePlayers == 1
-		&& ExecuteHouse == 7 && Game::IsActive);
+	Check("playback: Execute_DoList run", Ran() && Log.empty() && Game::IsActive);
 
-	// A LAN game: MPlayerMax and 0.
+	// A LAN game (Execute_DoList is given MPlayerMax and 0, not read).
 	ResetEvents();
 	SessionClass::Instance.GameMode = 3;
 	Unsorted::CurrentFrame = 356; // slot 100 again
 	Play(Frame(1, {b}));
 	Game::Process_Events();
 	// (The event's frame 100 is late at 356: Drop_Done takes it off.)
-	Check("playback, LAN: executed for the players", ExecutePlayers == 4 && ExecuteHouse == 0
+	Check("playback, LAN: Execute_DoList run", Ran()
 		&& EventClass::DoList.Count == 0 && EventClass::DoList.Tail == 1
 		&& ReadPosition() == 4 + static_cast<int>(sizeof(EventClass)));
 	Check("playback: the slot by frame & 0xFF", EventClass::LatestFramesCRC[100] == EventClass::CurrentFrameCRC);
@@ -475,11 +526,11 @@ void TestPlayback(ScenarioClass & scenario)
 	Game::Network::FrameSendRate = 3;
 	Play(Frame(1, {b}));
 	Game::Process_Events();
-	Check("playback, protocol 2: not this frame", ReadPosition() == 0 && Log.empty() && Game::PlaybackMouseX == 10);
+	Check("playback, protocol 2: not this frame", ReadPosition() == 0 && !Ran() && Game::PlaybackMouseX == 10);
 	Unsorted::CurrentFrame = 99;
 	Game::Process_Events();
 	Check("playback, protocol 2: a multiple", ReadPosition() == 4 + static_cast<int>(sizeof(EventClass))
-		&& Log.size() == 1);
+		&& Ran());
 	// A skirmish under protocol 2 reads any frame.
 	ResetEvents();
 	SessionClass::Instance.GameMode = 5;
@@ -487,7 +538,7 @@ void TestPlayback(ScenarioClass & scenario)
 	Game::Network::FrameSendRate = 3;
 	Play(Frame(0, {}));
 	Game::Process_Events();
-	Check("playback, skirmish: read", ReadPosition() == 4 && ExecutePlayers == 4);
+	Check("playback, skirmish: read", ReadPosition() == 4 && Ran());
 
 	// Frame 0: a network game reads nothing, a campaign does.
 	ResetEvents();
@@ -495,44 +546,45 @@ void TestPlayback(ScenarioClass & scenario)
 	Unsorted::CurrentFrame = 0;
 	Play(Frame(0, {}));
 	Game::Process_Events();
-	Check("playback, frame 0 of a network game", ReadPosition() == 0 && Log.empty());
+	Check("playback, frame 0 of a network game", ReadPosition() == 0 && !Ran());
 	ResetEvents();
 	Unsorted::CurrentFrame = 0;
 	Play(Frame(0, {}));
 	Game::Process_Events();
-	Check("playback, frame 0 of a campaign", ReadPosition() == 4 && Log.size() == 1);
+	Check("playback, frame 0 of a campaign", ReadPosition() == 4 && Ran());
 
 	// Short reads stop the game: the count, then an event (the first one
 	// kept, nothing executed).
 	ResetEvents();
 	Play(std::vector<unsigned char>{2, 0});
 	Game::Process_Events();
-	Check("playback: a short count", !Game::IsActive && Log.empty() && EventClass::DoList.Count == 0);
+	Check("playback: a short count", !Game::IsActive && !Ran() && EventClass::DoList.Count == 0);
 	ResetEvents();
 	std::vector<unsigned char> cut = Frame(2, {a, b});
 	cut.resize(cut.size() - 1);
 	Play(cut);
 	Game::Process_Events();
-	Check("playback: a short event", !Game::IsActive && Log.empty() && EventClass::DoList.Count == 1);
+	Check("playback: a short event", !Game::IsActive && !Ran() && EventClass::DoList.Count == 1);
 
-	// Execute_DoList answers 0: stopped, nothing dropped.
+	// Execute_DoList answers 0 (the player's house out of sync): stopped,
+	// nothing dropped.
 	ResetEvents();
-	ExecuteAnswer = 0;
 	EventClass::DoList.Count = 1;
 	EventClass::DoList.Tail = 1;
-	Put(0, Make(5, EventType::Idle, 10));
+	Put(0, Out_Of_Sync());
 	Play(Frame(0, {}));
 	Game::Process_Events();
-	Check("playback: Execute_DoList refuses", !Game::IsActive && EventClass::DoList.Count == 1);
-	// A full DoList: the events are read and dropped (Execute_DoList
-	// refuses, so Drop_Done leaves the list as it is).
+	Check("playback: Execute_DoList refuses", !Game::IsActive && EventClass::DoList.Count == 1
+		&& Log == std::vector<std::string>{"current event"});
+	HouseClass::ArrayCount = 0;
+	// A full DoList: the event is read and not added; the list's zeros
+	// (frame 0, late) all dropped after.
 	ResetEvents();
-	ExecuteAnswer = 0;
 	EventClass::DoList.Count = 0x4000;
 	Play(Frame(1, {b}));
 	Game::Process_Events();
 	Check("playback: a full DoList", ReadPosition() == 4 + static_cast<int>(sizeof(EventClass))
-		&& EventClass::DoList.Count == 0x4000 && EventClass::DoList.Tail == 0);
+		&& EventClass::DoList.Count == 0 && EventClass::DoList.Head == 0 && EventClass::DoList.Tail == 0 && Ran());
 
 	// The keys: Escape stops (nothing else done); another key with the
 	// attract flag stops too; without it the frame goes on, the mouse not
@@ -687,6 +739,12 @@ int main()
 	auto * const player = new HouseClass;
 	player->ArrayIndex = 5;
 	player->Type = country;
+	player->IsHumanPlayer = true; // looked at by Execute_DoList when listed
+	Player = player;
+	HouseClass ** const savedItems = HouseClass::ArrayItems;
+	int const savedCount = HouseClass::ArrayCount;
+	SessionClass & session = SessionClass::Instance;
+	int const savedWindow[3] = {session.unknown_30A0, session.unknown_30A4, session.unknown_30A8};
 	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
 	HouseClass::CurrentPlayer = player;
 	mouse = new Mouse;
@@ -695,14 +753,29 @@ int main()
 	InputManagerClass * const savedInput = InputManagerClass::Instance;
 	InputManagerClass::Instance = input;
 
-	Pending::Handler execute{0x64C380, [](int players, int house, void * a, void * b, void * c) -> int {
-		Check("Execute_DoList: no tables", a == nullptr && b == nullptr && c == nullptr);
-		ExecutePlayers = players;
-		ExecuteHouse = house;
-		Log.push_back("execute");
-		return ExecuteAnswer;
+	// The out-of-sync box: its frame drawn on a stand-in, no dialog
+	// resource (the box answers at once); no string table (its texts read
+	// the fatal text).
+	Drawing::RenderWidth = 640;
+	Drawing::RenderHeight = 480;
+	static RectangleStruct none{0, 0, 0, 0};
+	OwnerDraw::MainScreenRect = &none;
+	OwnerDraw::SideTopRect = &none;
+	OwnerDraw::ButtonBackgroundRect = &none;
+	OwnerDraw::SmallButtonAnimRect = &none;
+	OwnerDraw::SideBottomRect = &none;
+	OwnerDraw::LowerScreenRect = &none;
+	OwnerDraw::ButtonBackgroundCount = 0;
+	OwnerDraw::FrameLoaded = true;
+	Hidden hidden;
+	Surface * const savedHidden = DSurface::Hidden;
+	DSurface::Hidden = &hidden;
+
+	// The player's CRC printer (the child processes of TestPrint put their
+	// own in its place).
+	Pending::Handler current{0x64DEA0, [](EventClass * event) {
+		Log.push_back(event == nullptr ? "current null" : "current event");
 	}};
-	Pending::Handler network{0x6475F0, []() { Log.push_back("network"); }};
 
 	TestQueueOptions(*player);
 	TestNext();
@@ -725,6 +798,12 @@ int main()
 	Game::IsActive = false;
 	Unsorted::CurrentFrame = 0;
 	HouseClass::CurrentPlayer = savedPlayer;
+	HouseClass::ArrayItems = savedItems;
+	HouseClass::ArrayCount = savedCount;
+	session.unknown_30A0 = savedWindow[0];
+	session.unknown_30A4 = savedWindow[1];
+	session.unknown_30A8 = savedWindow[2];
+	DSurface::Hidden = savedHidden;
 	InputManagerClass::Instance = savedInput;
 	WWMouseClass::Instance = nullptr;
 	ScenarioClass::Instance = savedScenario;

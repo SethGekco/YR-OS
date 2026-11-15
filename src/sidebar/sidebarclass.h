@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abstract/abstractclass.h"
+#include "power/powerclass.h"
 #include "runtime/structures.h"
 #include "runtime/timer.h"
 #include "stage/stageclass.h"
@@ -22,6 +23,15 @@ struct StripClass;
 // behavior; a free function because StageClass (stage/stageclass.h) keeps
 // its member defaults (MERGE).
 void ConstructStage(StageClass & stage);
+
+// (?) A timer on the system clock started with `timeLeft` left (0x4F1B00,
+// a __thiscall constructor on `timer`): StartTime the SystemTimer's time
+// (0x6C8C40, asked with the clock word), TimeLeft `timeLeft`; the clock
+// word is not touched. Named by behavior; a free function because the
+// timer type (runtime/timer.h) keeps its member defaults. The map
+// object's loading constructor (SidebarClass::ConstructNoInit) is its one
+// caller.
+void ConstructSystemTimer(CDTimerClass & timer, int timeLeft);
 
 // One cameo of a sidebar strip: what can be built there and how far its
 // production is. 0x34 bytes. Names and offsets from YRpp's SidebarClass.h
@@ -148,6 +158,20 @@ struct StripClass
 	// static (name in ECX, where in EDX). Named by behavior.
 	static void DrawCameoName(WideChar const * name, Point2D const * where, RectangleStruct const * bounds, int width);
 
+	// What the executable's constructor (0x6A80A0; SidebarClass's
+	// constructor builds the four strips with it) does to a strip's
+	// memory: its progress stage started this frame (value 0, unchanged,
+	// nothing left, rate 0, step 1), Location (0, 0), Bounds the empty
+	// rectangle at 0xB07DC8, Index 0, NeedsRedraw set, the bytes +0x3D to
+	// +0x3F cleared, unknown_40 -1, TopRowIndex, unknown_48, unknown_4C,
+	// unknown_50 and CameoCount 0; then each of the 75 cameos' stages
+	// (BuildType::Construct) and, in a second pass, each cameo's ItemIndex
+	// 0, ItemType None, the IsAlt dword (the flag and its three pad bytes)
+	// 0 and no factory. AllowedToDraw, the cameos' unknown_10 and
+	// FlashEndFrame keep what the memory held. A member here because the
+	// struct keeps its member defaults for the loading path and the tests.
+	void Construct();
+
 	// (?) The strip emptied for a new game: the bytes +0x3D to +0x3F
 	// cleared, unknown_40 -1, TopRowIndex, unknown_4C and CameoCount 0,
 	// and every one of the 75 slots cleared (item 0 of kind None, not
@@ -271,15 +295,12 @@ struct StripClass
 	BuildType Cameos[75];            // +0x58
 };
 
-// The sidebar layer of the map object (YRpp SidebarClass.h: SidebarClass
-// derives from PowerClass, RadarClass, DisplayClass ..., and
-// SidebarClass::Instance is the Map object at 0x87F7E8). As with
-// RadarClass, a standalone class with only the fields the converted
-// functions touch, at their original offsets as documentation (MERGE: the
-// layer above PowerClass once the Map object is declared with its full
-// type). Its redraw requests go to MapClass::Instance (GScreenClass slot
-// 14, 0x4F42F0), the same object in the executable.
-class SidebarClass
+// The sidebar layer of the map object (YRpp SidebarClass.h): the layer
+// above PowerClass, below TabClass. Only the fields the converted
+// functions touch are declared, at their original offsets as
+// documentation. Its redraw requests go to MapClass::Instance (GScreenClass
+// slot 14, 0x4F42F0), the one map object.
+class SidebarClass : public PowerClass
 {
 public:
 	// Asks for tab `tab` to be drawn again when it is the one showing: the
@@ -731,6 +752,25 @@ public:
 	long Load(IStream * stream);
 	long Save(IStream * stream);
 
+	// The loading constructor's SidebarClass part (0x6A4F20, YRpp
+	// SidebarClass(NoInitClass)), run over the object a saved image was
+	// read into (MouseClass::Load): DisplayClass's (ConstructNoInit), the
+	// radar's three redraw lists and the 22 FoundationTypePixels vectors
+	// made anew empty (what RadarClass::Load read into them is dropped),
+	// the radar's step timer (unknown_timer_1500) started on the system
+	// clock with nothing left, its sound handle made anew (the last word
+	// kept), the power bar's step timer (unknown_timer_1520) started on
+	// the system clock with nothing left; each strip's progress stage
+	// restarted this frame (value 0, unchanged, rate 0, step 1; the
+	// clock word kept) and its 75 cameos' stages too (BuildType::
+	// Construct). Nothing else: the image's words stay.
+	void ConstructNoInit();
+
+	// (?) What the option setter (GameOptionsClass::Set, 0x5FB160) and
+	// 0x5FA620 hand the SidebarCameoText option to, on the map object:
+	// nothing (a bare `ret 4`). Named after that argument.
+	void SetCameoTextShown(bool shown);
+
 	StripClass Tabs[4];                         // +0x1544
 	int unknown_5394 = 0;                       // +0x5394  the animation's frame
 	int unknown_5398 = 0;                       // +0x5398  the animation's way: 1, -1 or 0
@@ -832,14 +872,13 @@ struct TabDataClass
 	int ValueDelta = 0;           // +0x0C
 };
 
-// The layer above the sidebar (YRpp MouseClass.h: TabClass). The one
-// object is the Map object at 0x87F7E8 (MERGE as for SidebarClass).
+// The layer above the sidebar (YRpp MouseClass.h: TabClass), below
+// ScrollClass.
 class TabClass : public SidebarClass
 {
 public:
-	// The Map object seen as its tab layer: the scroll layer's object
-	// (ScrollClass::Instance), so that the tab and scroll layers are one
-	// object as in the executable (MERGE: MapClass::Instance).
+	// The one map object (MouseClass::Instance, map/mouseclass.h) seen as
+	// its tab layer.
 	static TabClass & Instance; // 0x87F7E8
 
 	// Slot 5 (+0x14) as TabClass and ScrollClass have it (0x6D0260): a jump
@@ -1096,14 +1135,14 @@ public:
 };
 
 // The layer above the tabs (YRpp MouseClass.h: ScrollClass; vtable
-// 0x7F1094). The one object is the Map object at 0x87F7E8 (MERGE as for
-// SidebarClass); its fields are YRpp's, at the code's offsets (YRpp's
-// names for the last three bytes repeat +0x5548..+0x554A).
+// 0x7F1094), below MouseClass; its fields are YRpp's, at the code's
+// offsets (YRpp's names for the last three bytes repeat +0x5548..+0x554A).
 class ScrollClass : public TabClass
 {
 public:
-	// The Map object seen as its scroll layer.
-	static ScrollClass Instance; // 0x87F7E8
+	// The one map object (MouseClass::Instance, map/mouseclass.h) seen as
+	// its scroll layer.
+	static ScrollClass & Instance; // 0x87F7E8
 
 	// (?) Slot 35 of the map object's vtable (ScrollClass and MouseClass;
 	// the layers below hold DisplayClass's 0x4AEAD0): DisplayClass's

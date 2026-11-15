@@ -9,6 +9,7 @@
 #include "w10a_world.h"
 #include "w15a_peek.h"
 #include "w15g_tabstage.h"
+#include "w19g_view.h"
 
 #include "animtype/animtypeclass.h"
 #include "bullet/bulletclass.h"
@@ -160,11 +161,12 @@ struct Seams
 	{
 		// The screen drawn (GScreenClass::Render, 0x4F4480, converted in
 		// wave 14a): its last step, the map object's slot 17 (0x4F45B0), is
-		// noted; the tactical passes drawn before it are silent. The tab
+		// noted; the tactical passes drawn before it (TacticalClass::Render,
+		// 0x6D3D10, converted in wave 19g) run on the stage of
+		// tests/w19g_view.h (View, below), silent. The tab
 		// layer (TabClass::Draw 0x6D0A20, converted in wave 15g) runs on the
 		// stage of tests/w15g_tabstage.h (Tab, below): its strip and radar
 		// seams are silent.
-		On(0x6D3D10, [](TacticalClass *, Surface *, bool, int) {});
 		// The map object's slot 17 (0x4F45B0) is converted since wave 14b
 		// (DisplayClass::vt_entry_44): unless the chrono effect draws its
 		// snapshot it shows DSurface::Composite on the screen, asking the
@@ -248,6 +250,7 @@ struct Seams
 
 	std::vector<std::unique_ptr<Pending::Handler>> Guards;
 	W15gTabStage Tab;
+	W19gView::Stage View;
 	std::unique_ptr<W15aPeek::Queue> Peek;
 	BSurface CompositeStandIn{4, 4};
 	Surface * SavedComposite = nullptr;

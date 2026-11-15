@@ -16,6 +16,7 @@ AudioListNode Audio::Devices;     // 0x87DD94
 int Audio::MixerBusy = 0;         // 0x87DDA0
 AudioLevelsTag Audio::MixerLevels; // 0x87DDA8
 int Audio::MixerStarted = 0;      // 0x87DE2C
+int Audio::unknown_87DE28 = 0;    // 0x87DE28
 
 unsigned Audio::ClockLow = 0;      // 0x816320
 unsigned Audio::ClockHigh = 1;     // 0x816324
@@ -269,6 +270,114 @@ int Audio::StartMixer()
 	MixerLevels.Init(); // 0x401000
 	MixerStarted = 1;   // 0x87DE2C
 	return 0;
+}
+
+namespace {
+
+// Every channel of `device` freed, the next one read before each
+// (AudioListNode::First / Next_; StopMixer walks with Step, which reads
+// the same).
+void FreeAllChannels(AudioDeviceTag * device)
+{
+	AudioListNode * channel = AudioListNode::First(&device->Channels); // +0xF8; 0x4073C0
+	while (channel != nullptr) {
+		AudioListNode * const next = AudioListNode::Next_(channel); // 0x4073E0
+		static_cast<AudioChannelTag *>(channel)->Free(); // 0x402550
+		channel = next;
+	}
+}
+
+// The device's driver told to stop it, its slot in the node cleared and
+// the node's count one less (never below 0), then the device freed.
+void ReleaseDevice(AudioDeviceTag * device)
+{
+	AudioDriverNodeTag * const node = device->Node; // +0x18
+	node->Driver->StopDevice(device); // +0x0C, +0x20
+	device->Node->Devices[device->NodeIndex] = nullptr; // +0x1C + 4 x +0x1C
+	Unbusy(device->Node->DeviceCount); // +0x10
+	delete device; // 0x7C8B3D
+}
+
+} // namespace
+
+// gamemd 0x4033C0 AudioDeviceTag::Close() (?)
+void AudioDeviceTag::Close()
+{
+	// The mixer's block through the pointer at 0x815E98.
+	++Audio::MixerBusy; // +0x18
+	Remove(); // 0x407450
+	Unbusy(Audio::MixerBusy);
+	FreeAllChannels(this);
+	ReleaseDevice(this);
+}
+
+// gamemd 0x402EF0 AudioDeviceTag::Discard() (?)
+void AudioDeviceTag::Discard()
+{
+	FreeAllChannels(this);
+	ReleaseDevice(this);
+}
+
+// gamemd 0x402990 Audio::StopMixer() (?)
+void Audio::StopMixer()
+{
+	if (MixerStarted == 0) { // 0x87DE2C
+		return;
+	}
+	++MixerBusy;
+	AudioListNode * device = AudioListNode::First(&Devices); // +0xC
+	while (device != nullptr) {
+		AudioListNode * const next = AudioListNode::Next_(device);
+		// AudioDeviceTag::Close in line.
+		++MixerBusy;
+		device->Remove();
+		Unbusy(MixerBusy);
+		AudioDeviceTag * const tag = static_cast<AudioDeviceTag *>(device);
+		FreeAllChannels(tag);
+		ReleaseDevice(tag);
+		device = next;
+	}
+	Unbusy(MixerBusy);
+	AudioListNode * node = AudioListNode::First(&Drivers); // 0x815E98
+	while (node != nullptr) {
+		AudioListNode * const next = AudioListNode::Next_(node);
+		CloseDriver(static_cast<AudioDriverNodeTag *>(node)); // in line
+		node = next;
+	}
+	MixerStarted = 0;
+}
+
+// gamemd 0x402AF0 Audio::OpenDriver(AudioDeviceDriverTag *) (?)
+AudioDriverNodeTag * Audio::OpenDriver(AudioDeviceDriverTag * driver)
+{
+	// operator new(0x60), zeroed (rep stosd), unchecked before the zeroing
+	// (a null block faults there); InitNode (0x4072D0).
+	AudioDriverNodeTag * const node = new AudioDriverNodeTag;
+	node->InitNode();
+	node->DeviceCount = 0; // +0x10
+	node->Driver = driver; // +0x0C
+	if (driver->Open(node) != 0) { // +0x14
+		node->Driver->Close(node); // +0x18
+		node->Driver->State &= ~1u; // +0x0C
+		delete node;
+		return nullptr;
+	}
+	driver->State |= 1u;
+	Drivers.AddTail(node); // 0x407420
+	if ((driver->Flags & 2u) != 0) { // +0x08
+		unknown_87DE28 = 1;
+	}
+	return node;
+}
+
+// gamemd 0x402B80 Audio::CloseDriver(AudioDriverNodeTag *) (?)
+void Audio::CloseDriver(AudioDriverNodeTag * node)
+{
+	node->Remove(); // 0x407450
+	node->Driver->Close(node); // +0x0C, +0x18
+	node->Driver->State &= ~1u;
+	delete node;
+	unknown_87DE28 = 0;
 }
 
 // gamemd 0x4093F0 Audio::MillisecondClock() (?)

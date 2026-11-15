@@ -139,7 +139,7 @@ void TestCreate()
 			&& data->Samples[0].Offset == 2 && data->Samples[0].Size == 4 && data->Samples[2].SampleRate == 22050
 			&& data->Samples[1].Flags == 4 && data->Samples[0].ChunkSize == 0 && data->Samples[2].ChunkSize == 0);
 		Check("create: the bag", data->BagFile != nullptr && std::strcmp(data->BagFile->GetFileName(), BagName) == 0
-			&& data->BagFile->HasHandle() && data->CurrentSampleFile == nullptr);
+			&& data->BagFile->HasHandle() && data->ExternalFile == nullptr && data->CurrentSampleFile == nullptr);
 		Check("create: the path", std::strcmp(data->Path, "w16l_dir\\") == 0 && data->PathFound == 1
 			&& patterns == std::vector<std::string>{"w16l_dir"} && closes == 1 && nextMatch == 2);
 		Check("create: found by name", data->FindSampleIndex("BETA") == 1);

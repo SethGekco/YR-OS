@@ -101,6 +101,19 @@ public:
 	// static (`red` in ECX, `green` in EDX).
 	static void RecalcLighting(int red, int green, int blue, bool tint);
 
+	// Relights the extra palettes only: the first GetNumberOfSchemes
+	// schemes of each palette of the scheme table, walked with one
+	// HashIterator until the walk answers null (the first palette without
+	// schemes ends it), each scheme's LightConvert updated with (`red`,
+	// `green`, `blue`, `tint`) (slot 1). The same walk RecalcLighting has
+	// in line; nothing in the executable calls this copy. Quirk kept: the
+	// count is the colour table's, not the palette's; deliberate guard as
+	// in RecalcLighting: a palette's list holding fewer schemes (made
+	// before colours were added) has only those relit, where the original
+	// reads past its end. A __fastcall static (`red` in ECX, `green` in
+	// EDX).
+	static void UpdateHashPalLighting(int red, int green, int blue, bool tint);
+
 	// The map's light for the effect under way: during a nuke flash fading
 	// in (status 1) or a chrono screen effect, NukeAmbient and NukeLighting;
 	// else during a lightning storm IonAmbient and IonLighting; else while
@@ -292,6 +305,39 @@ public:
 	// the point (TacticalClass::SetTacticalPosition). A free function in
 	// the executable (0x686890 calls it), named by behavior.
 	static void Center_Views();
+
+	// (?) The last steps of starting a scenario (a __fastcall without
+	// arguments; callers 0x684620 and 0x599650, not converted), with
+	// ScenarioInit raised around the first part: every building's
+	// construction options (slot 312); the sidebar redrawn (mode 2);
+	// outside Armageddon mode the sidebar shown (TabClass::Activate(1))
+	// and, in a campaign (SessionClass GameMode 0), the four views set to
+	// the home waypoint (AltHomeCell when the carried-over record's first
+	// global, EvadeClass's first byte, is set, else HomeCell) and the
+	// radar centred on that cell's middle at the ground's height
+	// (GetZPos, RadarClass::CenterView); every tag type's instance
+	// (TagClass::GetInstance, asked again for each flag) put on
+	// MapClass::MapTags for flag 4, LogicClass::LogicTags for flag 0x10
+	// and, for flag 8, the RelatedTags of the house of its first trigger's
+	// house type (ArrayIndex, +0xB8). Then each tag type with an AllowWin
+	// action adds one to AllowWinBlocks of the house of its first
+	// trigger's house type (TypeIndex, +0xB4). With FillSilos each house's
+	// money, while more than the first tiberium's Value and storage is
+	// left, buys a unit of it (GiveTiberium(1, 0)) for that Value. Then
+	// all sight (UpdateAllSight(true, false)), the wave tables, every
+	// cell's attributes (RecalcAttributes(-1)), the zones, the path
+	// finder's numbering, the subzones and the bridge bodies; the scenario
+	// particle system (a GasCloudSys at 0xA80, 0xA80) when there is none;
+	// with an OreTwinkle anim type, one twinkle (loop 1, flags 0x600) on
+	// each cell with ore that wins a 1 in OreTwinkleChance draw from the
+	// scenario's numbers; last the detail rates from the rules
+	// (DetailMinFrameRateNormal, DetailBufferZoneWidth). Deliberate
+	// guards: a home waypoint outside the table is the zero cell; a tag
+	// whose type has no first trigger or house type, or whose house is
+	// not found, is passed over; no tiberium kinds, no silos filled (the
+	// original reads through null or stray pointers there). Named by
+	// behavior.
+	static void Finish_Start();
 
 	static void LockUserInput();
 	static void UnlockUserInput();

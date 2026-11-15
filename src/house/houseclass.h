@@ -135,6 +135,24 @@ public:
 	// {D9D4A910-87C6-11D1-B707-00A024DDAFD1}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
 
+	// Not a game function: a blank house, every field its initializer (the
+	// tests' houses).
+	HouseClass() = default;
+
+	// 0x4F54A0 (house/houseconstruct.cpp), the class factory's and the
+	// scenario's constructor: every field its first value (the multipliers
+	// 1.0, the timers started now, TechLevel 1, the AI ratios 100 and 75,
+	// SideIndex from the type's side 0, 1 or 2, else -1); listed with the
+	// five notification lists (type, factory, waypoint, tag, object) and,
+	// with a type, given an anger and a scout node for every house there
+	// is (and each of those one for it); appended to HouseClass::Array at
+	// ArrayIndex; one superweapon per superweapon type; the type's ID as
+	// PlainName and its UIName; the ten trackers sized to the type counts;
+	// AttackTimer started for a random 450..1800 times Rules' AttackDelay;
+	// and its connection point (unknown_1607C) made and listed in
+	// WaypointPath.
+	explicit HouseClass(HouseTypeClass * type);
+
 	// Slot 11 (+0x2C): mov eax, 0xD.
 	// gamemd 0x50E360 HouseClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::House; }
@@ -435,14 +453,22 @@ public:
 	bool SpySatActive = false;           // +0x577A  YRpp's name: a spy satellite lifts the shroud for this house
 	bool IsBeingDrained = false;         // +0x577B
 	int Edge = 0;                        // +0x577C  YRpp Edge, the side reinforcements come from
+	CellStruct EMPTarget{};              // +0x5780  YRpp's name: the cell an EMPulseCannon was told to fire at
 	CellStruct NukeTarget{};             // +0x5784  YRpp's name: the cell a nuclear silo was told to fire at (SuperClass::Launch)
 	unsigned Allies = 0;                 // +0x5788 one bit per house ArrayIndex (YRpp IndexBitfield)
+	// YRpp's name; the constructor starts it for Rules' DamageDelay times
+	// 900 frames (wave 19a). Nothing converted reads it yet.
+	CDTimerClass DamageDelayTimer;       // +0x578C
 	CDTimerClass TeamDelayTimer;         // +0x5798
 	// YRpp's names. Update restarts TriggerDelayTimer for 90 frames
 	// whenever it runs out or something was built; the two speech timers
 	// space the player's low power and low money announcements.
 	CDTimerClass TriggerDelayTimer;      // +0x57A4
+	// YRpp's name; the constructor starts it with 1 frame (wave 19a).
+	CDTimerClass SpeakAttackDelayTimer;  // +0x57B0
 	CDTimerClass SpeakPowerDelayTimer;   // +0x57BC
+	// YRpp's name; the constructor starts it with 1 frame (wave 19a).
+	CDTimerClass SpeakMoneyDelayTimer;   // +0x57C8
 	CDTimerClass SpeakMaxedDelayTimer;   // +0x57D4  (the insufficient-funds and full-silo waits)
 	// YRpp IAIHouse * AIGeneral: an outside AI's interface. Nothing in the
 	// game sets it (the constructors and 0x501080 clear it, the destructor
@@ -477,13 +503,18 @@ public:
 	// interface's code reads it at +0x1603C / +0x16048: Items and Count).
 	// The model has no connection points yet; nothing adds to it.
 	DynamicVectorClass<IConnectionPoint *> WaypointPath; // +0x16064
-	// YRpp unknown_1607C: the connection point the constructor (0x4F54A0,
-	// not converted) makes (0x4A0870) and adds to WaypointPath; the
-	// destructor clears it. Nothing in the model sets it.
+	// YRpp unknown_1607C: the connection point the constructor (0x4F54A0)
+	// makes (ConnectionPointClass, 0x4A0870) and adds to WaypointPath; the
+	// destructor clears it.
 	IConnectionPoint * unknown_1607C = nullptr; // +0x1607C
+	// YRpp's names (unused_16088, unused_16090): two doubles the
+	// constructor sets to 1.0 and nothing converted reads (wave 19a).
+	double unused_16088 = 1.0;           // +0x16088
+	double unused_16090 = 1.0;           // +0x16090
 	// YRpp's names: the shares of vehicles, aircraft and infantry the AI
 	// expects of its enemy's forces (UpdateEnemyPrediction writes them,
-	// 0x506EF0 reads them). The constructor leaves them unwritten.
+	// 0x506EF0 reads them). The constructor sets each to 0.33f (YRpp:
+	// "defaults to 0.33"); a blank house has 0.
 	float PredictionEnemyArmor = 0.0f;     // +0x1609C
 	float PredictionEnemyAir = 0.0f;       // +0x160A0
 	float PredictionEnemyInfantry = 0.0f;  // +0x160A4
@@ -494,7 +525,7 @@ public:
 	int TotalOwnedAircraftCost = 0;      // +0x160B0
 	// YRpp's name: the power the AI keeps spare (the building pick,
 	// 0x4FE3E0, and 0x50A5C0 take it off PowerOutput). Nothing in the
-	// executable writes it; the constructor leaves it unwritten.
+	// executable but the constructor writes it (0).
 	int PowerSurplus = 0;                // +0x160B4
 
 	// The house of the player at this computer.
@@ -513,6 +544,12 @@ public:
 	// HouseClass::Array at 0xA80228 (MERGE when the vector exists).
 	static HouseClass ** ArrayItems; // 0xA8022C
 	static int ArrayCount;           // 0xA80238
+	// The same vector's Capacity and IsAllocated, which only the
+	// constructor's append looks at (wave 19a). Whoever lends ArrayItems
+	// sets ArrayCapacity with it; a block the constructor grew is the
+	// array's own (ArrayAllocated).
+	static int ArrayCapacity;        // 0xA80230
+	static bool ArrayAllocated;      // 0xA80235
 
 	// Whether the player at this computer may give this house orders.
 	bool IsControlledByCurrentPlayer() const;

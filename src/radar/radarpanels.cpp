@@ -70,7 +70,7 @@ int Length(WideChar const * text)
 // From the disassembly (the pseudocode loses the stack places).
 void RadarClass::DrawKillBoard()
 {
-	if (!TabClass::Instance.IsSidebarActive) { // 0x884B8D (MERGE: this object's +0x53A5)
+	if (!TabClass::Instance.IsSidebarActive) { // 0x884B8D, the map object's +0x53A5 read by its address
 		return;
 	}
 	DrawRadarFrame(*this);

@@ -101,6 +101,12 @@ SHPStruct * DisplayClass::MouseShape = nullptr; // 0xABF294
 bool DisplayClass::CursorShown = false;         // 0xABF2DD
 CDTimerClass DisplayClass::CursorTimer;         // 0xABF2A0
 
+// gamemd 0x40D280 MouseClass::GetLastMouseCursor()
+int DisplayClass::GetLastMouseCursor() const
+{
+	return MouseCursorLastIndex; // +0x5564
+}
+
 // gamemd 0x5BDA80 DisplayClass::SetCursor(MouseCursorType, bool) (?)
 bool DisplayClass::SetCursor(int cursor, bool miniMap)
 {

@@ -2,6 +2,7 @@
 
 #include "audio/audiocontroller.h"
 #include "core/basicstructures.h"
+#include "display/displayclass.h"
 #include "runtime/structures.h"
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
@@ -14,19 +15,15 @@ class TechnoClass;
 class Surface;
 struct SHPStruct;
 
-// The radar layer of the map object (YRpp RadarClass.h: RadarClass derives
-// from DisplayClass, and RadarClass::Instance is the Map object at
-// 0x87F7E8, which this tree declares as MapClass::Instance). A standalone
-// class with only the fields the converted functions touch, at their
-// original offsets as documentation (MERGE: make it the layer above
-// DisplayClass once the Map object is declared with its full type; the
-// fields then move there unchanged).
-class RadarClass
+// The radar layer of the map object (YRpp RadarClass.h): the layer above
+// DisplayClass, below PowerClass. Only the fields the converted functions
+// touch are declared, at their original offsets as documentation.
+class RadarClass : public DisplayClass
 {
 public:
-	// The Map object seen as its radar layer (MERGE: the same object as
-	// MapClass::Instance).
-	static RadarClass Instance; // 0x87F7E8
+	// The one map object (MouseClass::Instance, map/mouseclass.h) seen as
+	// its radar layer.
+	static RadarClass & Instance; // 0x87F7E8
 
 	// (?) The radar pixels a building of `type` covers, relative to its
 	// own pixel: the entry of FoundationTypePixels for the type's
@@ -97,8 +94,7 @@ public:
 	// Slot 37 of the map object's vtable as RadarClass and every layer
 	// above it (PowerClass, SidebarClass, TabClass, ScrollClass,
 	// MouseClass) have it: hands on to DisplayClass's body and answers
-	// whether it changed the cell. (MERGE: the same object as
-	// DisplayClass::Instance, which the call goes to here.)
+	// whether it changed the cell.
 	bool RevealFogShroud(CellStruct const * cell, HouseClass * house, bool increase);
 
 	// Slot 33 (+0x84) as RadarClass has it (YRpp's GetToolTip): hands on to
@@ -111,7 +107,6 @@ public:
 	// when TacticalClass::ClientToCoords answers its "nowhere" coordinates
 	// (0, 0, 0 at 0xB04900); otherwise TacticalClass::CoordsToCell of the
 	// pixel (asked the same way whether or not ArmageddonMode is set).
-	// (MERGE: a plain method of the merged map object here.)
 	CellStruct * CellAtPixel(CellStruct * result, Point2D const * pixel) const;
 
 	// The radar layer's MapCell slot (YRpp: DisplayClass::MapCell): the
@@ -186,8 +181,8 @@ public:
 	// 2 V.Width - 1, is one wide), its row Y - unknown_1498 + X.
 	// Quirk kept: a column (or row) left of (or above) the rectangle moves
 	// its X (or Y) there without widening it, so its far edge comes in.
-	// MERGE: the map's fields and the cell walk are MapClass::Instance's,
-	// the same object as this one in the executable.
+	// The map's fields and the cell walk are this object's; the
+	// iterator's reset goes to MapClass::Instance (0x87F7E8) by address.
 	void SetVisibleRect(RectangleStruct const & rect);
 
 	// (?) The radar's pictures made anew for the playable area. Nothing
@@ -256,9 +251,9 @@ public:
 	// one). Each such pixel is drawn into the picture (sub_6547C0, the
 	// whole buffer and the cell's pixels, not filled) and what it drew is
 	// gathered (Drawing::Union's arithmetic, inlined) into
-	// unknown_rect_1248. MERGE: the usable area, the cell and the map's
-	// VisibleRect are MapClass::Instance's, the same object as this one in
-	// the executable. Named by behavior.
+	// unknown_rect_1248. The usable area and VisibleRect are this
+	// object's, the cell is looked up on MapClass::Instance (0x87F7E8) by
+	// address. Named by behavior.
 	void DrawQueuedCells();
 
 	// (?) The kill board in the radar's place, while the sidebar is shown:
@@ -559,6 +554,11 @@ public:
 	// (the counts and the vectors' items, the four words). The first
 	// failure is answered at once; otherwise 0.
 	long Save(IStream * stream);
+
+	// Slot 28 (+0x70; YRpp CreateEmptyMap) as RadarClass has it: the map
+	// layer's (MapClass::CreateEmptyMap, 0x565C10) with the same
+	// arguments, nothing else.
+	void CreateEmptyMap(RectangleStruct const & rect, bool reuse, char level, bool unknown);
 
 	// (?) Opens (`on`) or closes the radar. Opening only happens from
 	// state 0 or 2 (unknown_14AC): the state becomes 3, the sound handle's

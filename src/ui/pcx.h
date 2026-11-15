@@ -23,9 +23,38 @@ public:
 		BytePalette Palette;          // +0x004
 	};
 
-	// The one cache of pictures. Its start-up constructor is not converted:
-	// empty here until it is (tests fill it).
+	// (?) An empty cache: Pictures with 128 buckets and HashName (the
+	// Dictionary's sizing inline), ShrinkThreshold 0.2, ExpandThreshold
+	// 0.8, MinTableSize 128. Named by behavior.
+	PCX();
+
+	// The one cache of pictures, built by its start-up constructor (its
+	// atexit destructor 0x600550, PCX's 0x6B9530, is not converted).
 	static PCX Instance; // 0xAC4848
+
+	// (?) The hash of a picture's name (a __fastcall, the name in ECX):
+	// its length, then for each character (signed) at index i, plus the
+	// character and i, the sum rotated left by eight bits
+	// ((h << 8) ^ (h >> 24)). Named by behavior.
+	static unsigned HashName(Wstring const & name);
+
+	// The picture file `name` read (CCFileClass, Read_PCX_File with the
+	// file's palette) and cached under the name in lower case; false (the
+	// cache as it was) when it cannot be read. `mode` 2: the picture made
+	// 16-bit, each pixel its palette colour packed with the Drawing shifts
+	// (the 8-bit surface deleted); the entry's palette is not set (the
+	// executable leaves the stack's bytes there: black here). `mode` 1:
+	// the picture kept as it is, the entry's palette the file's; with
+	// `remap` too, each pixel becomes the red byte of its palette colour.
+	// Any other mode: the picture as read, no palette (black here). A
+	// picture cached under the name before is taken out (Remove) and its
+	// surface deleted. The new entry goes in at the head of its bucket
+	// (Insert inline, the table growing past ExpandThreshold). True.
+	bool ForceLoadFile(char const * name, int mode, int remap);
+
+	// (?) ForceLoadFile(`name`, 1, 1): an 8-bit picture with its pixels
+	// remapped to its palette's red bytes. Named by behavior.
+	bool LoadRemappedFile(char const * name);
 
 	// The picture loaded under `name` (compared as a Wstring), null when
 	// there is none; with `palette` its palette is copied there too (only
@@ -50,3 +79,15 @@ public:
 
 	Dictionary<Wstring, Entry> Pictures; // +0x00
 };
+
+// The shell's 192 PCX pictures loaded into PCX::Instance in a fixed order
+// (the dialog background DialogBackgroundPicture, the countries' flags,
+// the scroll bar and frame pieces, the lobby's buttons and bars,
+// ForceLoadFile's answers not looked at), all made 16-bit (mode 2) but
+// dlgsysi.pcx (mode 1) and dlgsysa.pcx (LoadRemappedFile).
+// OwnerDraw::RegisterChildControlProc calls it once. YRpp's name.
+void LoadPCXFiles();
+
+// (?) The name of the dialogs' background picture, "dbak6440.pcx" (a
+// pointer in the data). Named by behavior.
+extern char const * DialogBackgroundPicture; // 0x833654

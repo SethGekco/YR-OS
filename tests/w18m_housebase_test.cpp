@@ -563,6 +563,8 @@ void TestPlanBaseWalls()
 	Check("walls: the walls, then the gates, after the plan", all);
 	Check("walls: the base area grown", house.Base.BaseAreaX == 3 && house.Base.BaseAreaY == 3
 		&& house.Base.BaseAreaWidth == 8 && house.Base.BaseAreaHeight == 7);
+	Check("walls: kept as the wall area (+0x5764)", house.Base.WallAreaX == 3 && house.Base.WallAreaY == 3
+		&& house.Base.WallAreaWidth == 8 && house.Base.WallAreaHeight == 7);
 
 	// Columns get north-south gates; a column of five clear cells.
 	world.Reset();

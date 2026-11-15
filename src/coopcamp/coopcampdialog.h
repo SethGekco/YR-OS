@@ -91,4 +91,53 @@ void EnableOwnRow(void * dialog, int enable);
 // 0x71C the other way (SW_SHOW 1 for SW_HIDE 0, else SW_HIDE); 0x468 last.
 void ShowControls(void * dialog, int command);
 
+// (?) The accept button (control 0x6D1) and control 0x5C0: while the lobby
+// (NodeNameType::Array) holds fewer players than the score table
+// (SessionClass ScoreCount) the button is disabled and 0x5C0 enabled;
+// otherwise the button is enabled unless this computer's row (OwnRow,
+// unchecked) has Accepted. Nothing without the button.
+void Enable_Accept(void * dialog);
+
+// (?) The host's options sent to each player (command 0x32, "Sending
+// Campaign Options", CampaignOptionsPacket) when the session's handle is
+// the network name (NetShare::IsHandleNetworkName): the campaign
+// difficulty, each row's start point, country and colour (-1 each for an
+// empty, open or closed row) and the computer players' settings
+// (Config.AISlots); then the packet goes to the node of each of rows 1 to
+// 7 that holds a player (IPXManagerClass::Send_Named_Message with an
+// acknowledgement, then Service). The packet's other bytes are zeros here
+// (the original's stack).
+void Send_Options();
+
+// (?) The host's options taken from the global channel's received packet
+// (SessionClass GlobalReceivePacket) when it is command 0x32 ("Decoding
+// Campaign Options"): the campaign difficulty (posted to control 0x732
+// of the dialog pushed with 0xBC6, message 0x405, wParam 1), each player
+// row's start point, country and colour (rows that hold no node or the
+// open or closed placeholder are passed over) and the computer players'
+// settings. True when any of them changed; false for another command.
+bool Decode_Options();
+
+// (?) A player's own choices (command 0x33, PlayerOptionsPacket) applied
+// to the player row whose node's name is the sender's (false when none
+// is): the country when the game mode takes it (slot 7), else kept when
+// the mode takes the node's own, else the mode's fallback (slot 10); none
+// without a game mode. The colour unless another row holds it
+// (GDlgSupp::ColorTaken): then random (-2) when it is not the node's own.
+// The start point likewise (GDlgSupp::StartTaken). True when the country
+// or colour differed, or the colour differed from the start point asked
+// for (the original compares GetColor there; quirk kept), or a taken
+// colour became random; a taken start point turned random does not count.
+bool Decode_Player_Options();
+
+// (?) The score table (SessionClass Scores, ScoreCount, ScoreSurvivor)
+// made afresh: a line for each house that exists, whose country is not
+// MultiplayPassive and that a human controls (HouseClass::
+// IsControlledByHuman), in house order. Each line: the house's name and
+// colour scheme, Survived 1 for a house not defeated (that line also
+// becomes ScoreSurvivor), Lost, Kills, Built and Score as
+// CampaignScoreType tells. More than eight such houses would write past
+// the table in the original; here the ninth and later are left out.
+void Fill_Score_Table();
+
 } // namespace CoopCampaignDialog

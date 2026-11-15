@@ -43,6 +43,7 @@ public:
 	WideChar Description[0x2C] = {};    // +0x00   the map's description
 	char FileName[0x104] = {};          // +0x58   the map's file name
 	char Digest[0x20] = {};             // +0x15C
+	bool TournamentMap = false;         // +0x17C  (?) may be played in a WOL tournament game (MPGameModeClass::Is_Valid_Map); the random map has it (the constructor 0x69A980's fourth argument)
 	DynamicVectorClass<int> Players;    // +0x188  (?) the player counts it takes; -1 any (vtable 0x7F1274)
 	DynamicVectorClass<Wstring> Modes;  // +0x1A4  (?) the game modes it is played in (vtable 0x7F1294)
 };

@@ -227,7 +227,7 @@ bool StripClass::Recalc()
 		--i; // the slot is looked at again
 	}
 
-	SidebarClass & map = TabClass::Instance; // 0x87F7E8 (MERGE: the map object's layers)
+	SidebarClass & map = TabClass::Instance; // 0x87F7E8, by its address
 	if (map.Tabs[Index].CameoCount > 0) { // 0x880D80 + Index * 0xF94
 		map.UpdateScrollButtons(); // 0x6A6610
 	} else {
@@ -304,7 +304,7 @@ void SidebarClass::Recalc()
 	}
 	if (redraw) {
 		SidebarNeedsRedraw = true; // +0x53A6
-		MapClass::Instance.RedrawSidebar(0); // slot 14 (+0x38) of `this` (MERGE)
+		RedrawSidebar(0); // slot 14 (+0x38) of `this`
 	}
 }
 
@@ -313,7 +313,7 @@ void SidebarClass::RepaintActiveSoon()
 {
 	SidebarNeedsRedraw = true;             // +0x53A6
 	Tabs[ActiveTabIndex].NeedsRedraw = true; // +0x1580 + ActiveTabIndex * 0xF94
-	MapClass::Instance.RedrawSidebar(0);   // 0x4F42F0 on `this` (MERGE)
+	RedrawSidebar(0);                      // 0x4F42F0 on `this`
 	if (unknown_53A0 <= Unsorted::CurrentFrame) { // 0xA8ED84
 		unknown_53A0 = Unsorted::CurrentFrame + 2;
 	}

@@ -9,6 +9,7 @@ unsigned GameStartTime = 0;
 unsigned GameStartTimeHigh = 0;
 unsigned GameDuration = 0;
 bool GameRunning = false;
+bool StatisticsSent = false;
 
 // gamemd 0x6C87F0 Game::RegisterGameStartTime()
 void RegisterGameStartTime()

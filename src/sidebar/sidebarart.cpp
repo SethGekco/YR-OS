@@ -67,7 +67,7 @@ char const * const ObserverNames[15] = {
 // gamemd 0x6A5000 SidebarClass::One_Time()
 void SidebarClass::One_Time()
 {
-	PowerClass::Instance.One_Time(); // 0x63F7B0 (MERGE: this object)
+	PowerClass::One_Time(); // 0x63F7B0 on `this`
 	// Quirk kept: the same shape is taken four times.
 	for (int i = 0; i < 4; ++i) {
 		FileSystem::DARKEN_SHP = static_cast<SHPStruct *>(MixFileClass::Retrieve("DARKEN.SHP", false)); // 0x83F92C; 0x5B40B0; 0xB07BC0
@@ -77,7 +77,7 @@ void SidebarClass::One_Time()
 // gamemd 0x6A5030 SidebarClass::Init_Clear()
 void SidebarClass::Init_Clear()
 {
-	PowerClass::Instance.Init_Clear(); // 0x63F730 (MERGE: this object)
+	PowerClass::Init_Clear(); // 0x63F730 on `this`
 	SidebarNeedsRedraw = true;  // +0x53A6
 	unknown_bool_5515 = false;  // +0x5515
 	unknown_bool_5514 = false;  // +0x5514
@@ -86,13 +86,16 @@ void SidebarClass::Init_Clear()
 	}
 	ActiveTabIndex = 0; // +0x539C
 	unknown_53A0 = 0;   // +0x53A0
-	TabClass::Instance.Activate(0); // slot 54 (+0xD8) of the map object: 0x6D04F0 (MERGE: this object)
+	// Slot 54 (+0xD8) of `this`: TabClass's entry (0x6D04F0), reached
+	// through the tab layer's Instance, the one map object (no virtuals in
+	// this tree; map/mouseclass.h).
+	TabClass::Instance.Activate(0);
 }
 
 // gamemd 0x6A5BF0 SidebarClass::DisposeOfArt()
 void SidebarClass::DisposeOfArt()
 {
-	PowerClass::Instance.DisposeOfArt(); // 0x63F7E0 (MERGE: this object)
+	PowerClass::DisposeOfArt(); // 0x63F7E0 on `this`
 	void * const art[8] = {GDIShapes[0], GDIShapes[1], GDIShapes[2], unknown_B0B474, // 0xB0B468 ..
 		unknown_B0B478, unknown_B0B47C, unknown_B0B480, FileSystem::GCLOCK2_SHP};     // .. 0xB0B484
 	for (int i = 0; i < 8; ++i) {
@@ -115,7 +118,7 @@ void SidebarClass::DisposeOfArt()
 // gamemd 0x6A5840 SidebarClass::Init_For_House()
 void SidebarClass::Init_For_House()
 {
-	PowerClass::Instance.Init_For_House(); // 0x63F7C0 (MERGE: this object)
+	PowerClass::Init_For_House(); // 0x63F7C0 on `this`
 	RemakeDrawer(FileSystem::SIDEBAR_PAL, OwnerDraw::GetSidebarPalette()); // 0x87F6CC; 0x72F4A0
 	FileSystem::GCLOCK2_SHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("GCLOCK2.SHP", ArtOwned[7])); // 0xB0B484
 	// One ownership flag for the buttons (a stack byte, cleared once

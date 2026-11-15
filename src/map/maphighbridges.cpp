@@ -28,6 +28,8 @@
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "overlay/overlayclass.h"
+#include "overlaytype/overlaytypeclass.h"
 #include "radar/radarclass.h"
 #include "tactical/tacticalclass.h"
 
@@ -831,4 +833,374 @@ bool MapClass::DamageBridgeAt(CellStruct const * cell)
 	}
 	CellStructs1.Clear();
 	return result;
+}
+
+// The repair of a high bridge (a bridge repair hut's engineer): the
+// reverse of the collapse above.
+
+namespace {
+
+// Whether `offset` (tile - set + 1) is one of the middle pieces from
+// `middle`: whole, damaged near, far or both, or the gap.
+bool IsMiddleOrGap(int offset, int middle)
+{
+	return offset == middle || offset == middle + 3 || offset == middle + 4 || offset == middle + 1
+		|| offset == middle + 2;
+}
+
+// 0x569760 and 0x568E40 (the same text but for the set and the two
+// overlay types; the disassemblies differ in nothing else). See
+// MapClass::RepairWoodBridgeSpan.
+void RepairSpan(MapClass * map, bool concrete, CellClass * start, int direction, RectangleStruct * rect)
+{
+	int const set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet; // 0xAA0E28, 0xABAD1C
+	CellClass * walk = MapClass::Instance.GetCellAt(start->MapCoords); // in line, the global map's
+	bool relink = false;
+	// The cells around each gap filled, worked out afresh at the end (a
+	// local vector, growing by 10).
+	DynamicVectorClass<CellStruct> changed;
+
+	// To the centre cell of the head that ends the bridge, at most 29
+	// cells on; the gaps and middle pieces met on the way are made whole.
+	int count = 1;
+	CellStruct next{0, 0}; // the zero cell, 0xABD480
+	for (; count < 0x1E; ++count) {
+		next = Step(walk->MapCoords, direction); // +0x24
+		walk = MapClass::Instance.GetCellAt(next);
+		int const offset = walk->IsoTileTypeIndex - set + 1;                     // +0x38
+		unsigned char const tileCell = static_cast<unsigned char>(walk->SubTileIndex); // +0x11A
+		if (direction != 2 && direction != 4) {
+			continue;
+		}
+		bool const alongX = direction == 2;
+		int const middle = alongX ? IsometricTileTypeClass::BridgeMiddle1 : IsometricTileTypeClass::BridgeMiddle2; // 0xABAD30, 0xAA1028
+		unsigned char const centre = alongX ? 4 : 2;
+		bool const head = alongX
+			? offset == IsometricTileTypeClass::BridgeBottomRight1 || offset == IsometricTileTypeClass::BridgeBottomRight2 // 0xABC1E8, 0xAA0E38
+			: offset == IsometricTileTypeClass::BridgeBottomLeft1 || offset == IsometricTileTypeClass::BridgeBottomLeft2;   // 0xABC1D0, 0xAA1540
+		if (head && tileCell == centre) {
+			// The end: the head is whole again (flag 0x2000 off), and the
+			// cell before it joins the zones.
+			map->SetTileFlag2000(&next, false, false);
+			CellStruct before = Step(next, alongX ? 6 : 0);
+			relink |= map->ConnectBridgeAt(&before);
+			break;
+		}
+		if (IsMiddleOrGap(offset, middle) && tileCell == centre) {
+			map->ReplaceTile(&next, set + middle - 1, -1, -1, false); // the whole piece
+			relink |= map->ConnectBridgeAt(&next);
+			// The middle number is read again here.
+			int const gap = (alongX ? IsometricTileTypeClass::BridgeMiddle1 : IsometricTileTypeClass::BridgeMiddle2) + 4;
+			if (offset == gap) {
+				// A gap filled: the piece's three cells across come up
+				// to the bridge's height again, and the ten cells around
+				// (two columns of five along X, two rows along Y) are
+				// listed.
+				int const sideA = alongX ? 0 : 2;
+				CellClass * const here = MapClass::Instance.GetCellAt(next);
+				here->Level = static_cast<char>(here->Level + 4); // +0x11B
+				CellClass * const a = MapClass::Instance.GetCellAt(Step(next, sideA));
+				a->Level = static_cast<char>(a->Level + 4);
+				CellClass * const b = MapClass::Instance.GetCellAt(Step(next, sideA + 4));
+				b->Level = static_cast<char>(b->Level + 4);
+				for (int outer = 0; outer < 2; ++outer) {
+					for (int inner = -2; inner < 3; ++inner) {
+						changed.AddItem(alongX ? Offset(next, outer, inner) : Offset(next, inner, outer));
+					}
+				}
+			}
+		}
+	}
+	if (count == 0x1E) {
+		// Quirk kept: no end found, and whatever was already joined or
+		// filled on the way is left without the zones made afresh.
+		return;
+	}
+
+	// Deliberate: without a tactical view the rectangle is left alone
+	// (the original calls through the null pointer).
+	bool const view = rect != nullptr && TacticalClass::Instance != nullptr; // 0x887324
+	if (view) {
+		CoordStruct here{start->MapCoords.X * 256 + 128, start->MapCoords.Y * 256 + 128,
+			start->Level * MapClass::LevelHeight}; // 0xABDE88
+		Point2D point{0, 0};
+		TacticalClass::Instance->CoordsToClient(&here, &point);
+		rect->X = point.X;
+		rect->Y = point.Y;
+	}
+
+	// The bridge overlay laid along the stretch, from the first cell to
+	// the one before the head; not on the even tile cells of a middle
+	// piece along X, nor on tile cells 0 to 4 of one along Y.
+	OverlayTypeClass * const type = OverlayTypeClass::ArrayItems[concrete ? (direction == 2 ? 0x18 : 0x19)
+		: (direction == 2 ? 0xED : 0xEE)]; // 0xA83D84
+	CellClass * cursor = MapClass::Instance.GetCellAt(start->MapCoords);
+	CellStruct last = next;
+	for (int i = count; i > 0; --i) {
+		int const offset = cursor->IsoTileTypeIndex - set + 1;
+		unsigned char const tileCell = static_cast<unsigned char>(cursor->SubTileIndex);
+		bool const bare = (offset == IsometricTileTypeClass::BridgeMiddle1 && (tileCell & 1) == 0)
+			|| (offset == IsometricTileTypeClass::BridgeMiddle2 && tileCell <= 4);
+		if (!bare) {
+			new OverlayClass(type, cursor->MapCoords, -1); // operator new(0xB0), 0x5FC380
+		}
+		last = Step(cursor->MapCoords, direction);
+		cursor = MapClass::Instance.GetCellAt(last);
+	}
+
+	if (view) {
+		// The stretch on the screen, from the first cell to the head at
+		// its own height, with a margin of 64 pixels; it replaces what
+		// `rect` held.
+		CoordStruct there{last.X * 256 + 128, last.Y * 256 + 128,
+			MapClass::Instance.GetCellAt(last)->Level * MapClass::LevelHeight};
+		Point2D point{0, 0};
+		TacticalClass::Instance->CoordsToClient(&there, &point);
+		int const x = rect->X;
+		int const y = rect->Y;
+		int const dx = x - point.X;
+		int const dy = y - point.Y;
+		rect->X = (point.X <= x ? point.X : x) - 0x40;
+		rect->Y = (point.Y <= y ? point.Y : y) - 0x40;
+		rect->Width = (dx < 0 ? -dx : dx) + 0x80;
+		rect->Height = (dy < 0 ? -dy : dy) + 0x80;
+	}
+
+	if (relink) {
+		map->Update_Pathfinding_1(); // 0x56C510
+	}
+	if (changed.Count != 0) {
+		map->Update_Pathfinding_2(changed); // 0x586990
+	}
+}
+
+// 0x570050 and 0x573540. See MapClass::RepairWoodBridgeAt.
+void RepairAt(MapClass * map, bool concrete, CellStruct const & cell)
+{
+	// A low bridge of the kind within two cells (columns of X from the
+	// west, each from the north) is made whole, and that is all.
+	int const low = concrete ? 0xCD : 0x4A;
+	for (int dx = -2; dx < 3; ++dx) {
+		for (int dy = -2; dy < 3; ++dy) {
+			CellStruct at = Offset(cell, dx, dy);
+			int const overlay = MapClass::Instance.GetCellAt(at)->OverlayTypeIndex; // 0x5657A0; +0x44
+			if (overlay >= low && overlay <= low + 0x1B) {
+				if (concrete) {
+					map->RestoreConcreteBridge(&at); // 0x57F440
+				} else {
+					map->RestoreWoodBridge(&at); // 0x57F200
+				}
+				return;
+			}
+		}
+	}
+
+	// Otherwise a high bridge at the cell, or one to three cells away in
+	// the eight directions from the north round: the first cell with a
+	// bridge overlay (0x100) or a laid-down bridge (0x400); the last one
+	// tried when there is none.
+	CellClass * found = MapClass::Instance.GetCellAt(cell);
+	if ((found->Flags & 0x500u) == 0) { // +0x140
+		bool met = false;
+		for (int face = 0; face < 8 && !met; ++face) {
+			CellStruct at = cell;
+			for (int distance = 0; distance < 3; ++distance) {
+				at = Step(at, face);
+				found = MapClass::Instance.GetCellAt(at);
+				if ((found->Flags & 0x500u) != 0) {
+					met = true;
+					break;
+				}
+			}
+		}
+	}
+	unsigned const flags = found->Flags;
+	if ((flags & 0x100u) == 0 && (flags & 0x400u) == 0) {
+		return;
+	}
+	CellStruct start;
+	if ((flags & 0x100u) != 0) {
+		if ((flags & 0x80u) != 0) {
+			start = found->MapCoords;
+		} else {
+			// Deliberate: an overlay cell without an owner starts nowhere
+			// (the original reads through the null pointer).
+			if (found->BridgeOwnerCell == nullptr) { // +0x2C
+				return;
+			}
+			start = found->BridgeOwnerCell->MapCoords;
+		}
+	} else {
+		// A laid-down bridge: past its body (at most four cells), then two
+		// cells back.
+		int const face = (flags & 0x800u) != 0 ? 4 : 2;
+		CellStruct at = found->MapCoords;
+		int tries = 0;
+		for (;;) {
+			at = Step(at, face);
+			if ((MapClass::Instance.GetCellAt(at)->Flags & 0x400u) == 0) {
+				break;
+			}
+			if (++tries >= 4) {
+				return;
+			}
+		}
+		start = Step(Step(at, face - 4), face - 4);
+	}
+
+	// From there toward the north (the west for a bridge with flag 0x800)
+	// while on the map, to the first head or middle piece met by the tile
+	// cell that starts it; the stretch from there is repaired.
+	int const walkFace = (found->Flags & 0x800u) != 0 ? 6 : 0;
+	int const set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+	bool relink = false;
+	DynamicVectorClass<CellStruct> changed; // growing by 10
+	// Deliberate: the original leaves the rectangle as its stack had it,
+	// and a span that finds no end does not write it; it starts as the
+	// zero rectangle here.
+	RectangleStruct area{0, 0, 0, 0};
+	auto const span = [&](CellStruct const & at, int direction) {
+		CellClass * const from = MapClass::Instance.GetCellAt(at);
+		if (concrete) {
+			map->RepairBridgeSpan(from, direction, &area); // 0x568E40
+		} else {
+			map->RepairWoodBridgeSpan(from, direction, &area); // 0x569760
+		}
+		// Deliberate: no tactical view, nothing to redraw (unchecked in
+		// the original).
+		if (TacticalClass::Instance != nullptr) { // 0x887324
+			TacticalClass::Instance->RegisterDirtyArea(area, false); // 0x6D2790
+		}
+	};
+	auto const again = [&](CellStruct const & at) {
+		if (concrete) {
+			map->RepairConcreteBridgeAt(at);
+		} else {
+			map->RepairWoodBridgeAt(at);
+		}
+	};
+	CellStruct at = start;
+	for (;; at = Step(at, walkFace)) {
+		int const x = at.X;
+		int const y = at.Y;
+		if (!concrete) {
+			// The wood function tests the global map's playable diamond.
+			int const width = MapClass::Instance.MapRect.Width;   // 0x87F8DC
+			int const height = MapClass::Instance.MapRect.Height; // 0x87F8E0
+			if (x + y <= width || x - y >= width || y - x >= width || x + y > width + height * 2) {
+				break;
+			}
+		} else {
+			// The concrete one this map's coordinate bounds.
+			LTRBStruct const & bounds = map->MapCoordBounds; // +0x124
+			if (x < bounds.Left || x > bounds.Left + bounds.Right || y < bounds.Top || y > bounds.Top + bounds.Bottom) {
+				break;
+			}
+		}
+		int const index = y * 0x200 + x;
+		// This map's own cell array, unchecked in the original.
+		if (!(index >= 0 && index < map->CellCapacity && map->CellItems != nullptr && map->CellItems[index] != nullptr)) { // +0x13C
+			continue;
+		}
+		CellClass const * const here = MapClass::Instance.GetCellAt(at);
+		int const offset = here->IsoTileTypeIndex - set + 1;                           // +0x38
+		unsigned char const tileCell = static_cast<unsigned char>(here->SubTileIndex); // +0x11A
+		int const middle1 = IsometricTileTypeClass::BridgeMiddle1;
+		int const middle2 = IsometricTileTypeClass::BridgeMiddle2;
+		if ((offset == IsometricTileTypeClass::BridgeTopLeft1 || offset == IsometricTileTypeClass::BridgeTopLeft2) // 0xABC2B4, 0xAA1130
+			&& tileCell == 8) {
+			map->SetTileFlag2000(&at, false, false);
+			span(at, 2);
+			break;
+		}
+		if (IsMiddleOrGap(offset, middle1) && tileCell == 5) {
+			if (offset == middle1 + 4) {
+				// The bridge starts at a gap: it is filled, its three cells
+				// across (from the cell to the west) come up again, that
+				// cell joins the zones, and the ten cells around it are
+				// worked out afresh.
+				map->ReplaceTile(&at, middle1 - 1 + set, -1, -1, false);
+				CellStruct const side = Step(at, 6);
+				CellClass * const a = MapClass::Instance.GetCellAt(side);
+				a->Level = static_cast<char>(a->Level + 4); // +0x11B
+				CellClass * const b = MapClass::Instance.GetCellAt(Step(side, 0));
+				b->Level = static_cast<char>(b->Level + 4);
+				CellClass * const c = MapClass::Instance.GetCellAt(Step(side, 4));
+				c->Level = static_cast<char>(c->Level + 4);
+				relink = map->ConnectBridgeAt(&side);
+				for (int dx = 0; dx < 2; ++dx) {
+					for (int dy = -2; dy < 3; ++dy) {
+						changed.AddItem(Offset(side, dx, dy));
+					}
+				}
+			}
+			// The bridge before it is repaired first.
+			again(Offset(at, -2, 0));
+			span(at, 2);
+			if (relink) {
+				map->Update_Pathfinding_1(); // 0x56C510
+			}
+			break;
+		}
+		if ((offset == IsometricTileTypeClass::BridgeTopRight1 || offset == IsometricTileTypeClass::BridgeTopRight2) // 0xAA1548, 0xAA0740
+			&& tileCell == 0xC) {
+			map->SetTileFlag2000(&at, false, false);
+			span(at, 4);
+			break;
+		}
+		if (IsMiddleOrGap(offset, middle2) && tileCell == 7) {
+			if (offset == middle2 + 4) {
+				// The same along Y, from the cell to the north.
+				map->ReplaceTile(&at, middle2 - 1 + set, -1, -1, false);
+				CellStruct const side = Step(at, 0);
+				CellClass * const a = MapClass::Instance.GetCellAt(side);
+				a->Level = static_cast<char>(a->Level + 4);
+				CellClass * const b = MapClass::Instance.GetCellAt(Step(side, 2));
+				b->Level = static_cast<char>(b->Level + 4);
+				CellClass * const c = MapClass::Instance.GetCellAt(Step(side, 6));
+				c->Level = static_cast<char>(c->Level + 4);
+				relink = map->ConnectBridgeAt(&side);
+				for (int dy = 0; dy < 2; ++dy) {
+					for (int dx = -2; dx < 3; ++dx) {
+						changed.AddItem(Offset(side, dx, dy));
+					}
+				}
+			}
+			again(Offset(at, 0, -2));
+			span(at, 4);
+			if (relink) {
+				map->Update_Pathfinding_1();
+			}
+			break;
+		}
+	}
+	if (changed.Count > 0) {
+		map->Update_Pathfinding_2(changed); // 0x586990
+	}
+}
+
+} // namespace
+
+// gamemd 0x569760 MapClass::RepairWoodBridgeSpan(CellClass *, int, RectangleStruct *) (?)
+void MapClass::RepairWoodBridgeSpan(CellClass * start, int direction, RectangleStruct * rect)
+{
+	RepairSpan(this, false, start, direction, rect);
+}
+
+// gamemd 0x568E40 MapClass::RepairBridgeSpan(CellClass *, int, RectangleStruct *) (?)
+void MapClass::RepairBridgeSpan(CellClass * start, int direction, RectangleStruct * rect)
+{
+	RepairSpan(this, true, start, direction, rect);
+}
+
+// gamemd 0x570050 MapClass::RepairWoodBridgeAt(CellStruct const &)
+void MapClass::RepairWoodBridgeAt(CellStruct const & cell)
+{
+	RepairAt(this, false, cell);
+}
+
+// gamemd 0x573540 MapClass::RepairConcreteBridgeAt(CellStruct const &)
+void MapClass::RepairConcreteBridgeAt(CellStruct const & cell)
+{
+	RepairAt(this, true, cell);
 }

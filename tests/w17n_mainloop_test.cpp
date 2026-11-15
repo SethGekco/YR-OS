@@ -7,8 +7,8 @@
 // running ahead) and of a campaign (speed 2 unless SpeedControl), a pause
 // timer run out, the scroll keys (boosted by a force-select key, the map's
 // larger side for a force-fire key), the order of the steps and the end of
-// the game. The callee that is a seam (Game::CallBack 0x48D080) writes to
-// a log; the scroll layer's update that the map's input reaches (0x6922E0)
+// the game. The audio service of Game::CallBack (0x406F70, a seam;
+// CallBack 0x48D080 is real since wave 19a) writes to a log; the scroll layer's update that the map's input reaches (0x6922E0)
 // is real since wave 18g, held to its mouse tracking's first look at the
 // mouse (W18gLayers::Quiet with the mouse not tracked, for the whole run),
 // which the fake mouse logs as "input".
@@ -42,10 +42,15 @@
 // Wave 18a: Process_Events 0x647260 and the planned packets' step
 // (Planning::Queue_Taken_Packets 0x637550) are real. Every case starts
 // with one packet in PlanningTokenClass::TakenPackets; a network game's
-// events (0x6475F0) and a campaign's Execute_DoList (0x64C380) log
-// "plan550" when it was put in front of DoList before them, then
-// "events", and take a second packet, which the callback logs as
-// "plan550" once the second step has put it in front.
+// events (0x6475F0) log "plan550" when it was put in front of DoList
+// before them, then "events", and take a second packet, which the
+// callback logs as "plan550" once the second step has put it in front.
+// Wave 19a: a campaign's Execute_DoList (0x64C380) is real; the campaign
+// case sees it run through a timing window over the packet in front. The
+// network game's events (0x6475F0) are real too: the hook is the wait
+// between frames inside them (0x648710, pending), on frame 10, a multiple
+// of the send rate (5), so that protocol 2 waits as well; DoList's packet
+// stays (no house executes it, its frame is ahead).
 // VERIFIES 0x55D360 (Game::MainLoop())
 // VERIFIES 0x55E160 (Game::Frame_Wait())
 // VERIFIES 0x55F690 (Game::Unpack_Target(TargetClass *, unsigned))
@@ -54,12 +59,15 @@
 #include "abstract/abstractclass.h"
 #include "display/displayclass.h"
 #include "event/eventclass.h"
+#include "event/netqueue.h"
 #include "game/fpscounter.h"
 #include "game/game.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "game/mainloop.h"
 #include "graphics/surface.h"
+#include "ipx/commbufferclass.h"
+#include "ipx/ipxconnclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ipx/ipxmanagerclass.h"
@@ -208,7 +216,8 @@ bool FrontIs(int house)
 
 bool SecondTaken = false;
 
-// The events step (0x6475F0 or 0x64C380, see the top).
+// The network game's events step (the wait between frames inside
+// 0x6475F0, see the top).
 void Events()
 {
 	if (PlanningTokenClass::TakenPackets.Count == 0 && FrontIs(1)) {
@@ -231,7 +240,7 @@ void Reset()
 	packets.AddItem(Packet(1));
 	SecondTaken = false;
 	EventClass::DoList.Count = EventClass::DoList.Head = EventClass::DoList.Tail = 0;
-	Game::Network::FrameSendRate = 4;
+	Game::Network::FrameSendRate = 5; // frame 10 is a multiple: the network step waits
 	Log.clear();
 	Sleeps.clear();
 	OnSleep = nullptr;
@@ -411,6 +420,14 @@ void TestInternet()
 	Game::Network::PlayerFrames[0] = 12;
 	Game::Network::PlayerFrames[1] = 25;
 	Game::Network::PlayerFrames[2] = 39; // past the connections' count
+	// Two connections with queues (the network step asks their response
+	// times).
+	static IPXConnClass players[2];
+	static CommBufferClass queues[2];
+	for (int i = 0; i < 2; ++i) {
+		players[i].Queue = &queues[i];
+		IPXManagerClass::Instance.Connection[i] = &players[i];
+	}
 	IPXManagerClass::Instance.NumConnections = 2;
 	int delay = -1;
 	OnCallback = [&delay]() {
@@ -461,6 +478,10 @@ void TestInternet()
 	Check("MainLoop: LAN over protocol 2", Game::FrameTimer.TimeLeft == 6 && delay == 100);
 
 	IPXManagerClass::Instance.NumConnections = 0;
+	for (int i = 0; i < 2; ++i) {
+		IPXManagerClass::Instance.Connection[i] = nullptr;
+		players[i].Queue = nullptr; // the queues are the test's own
+	}
 	for (int & frames : Game::Network::PlayerFrames) {
 		frames = 0;
 	}
@@ -504,12 +525,21 @@ void TestCampaign()
 	scenario.IsGamePaused = true;
 	scenario.PauseTimer = CDTimerClass{};
 	OnSleep = []() { Game::FrameTimer.TimeLeft = 0; };
+	// Execute_DoList is real (wave 19a): a timing window over the packet
+	// put in front shows it ran (the packet moved to the window's end and
+	// kept, no house listed to execute it).
+	EventClass::TimingFrame = 0;
+	EventClass::TimingDeferFrame = 1000;
 	Check("MainLoop: campaign", !Game::MainLoop());
 	Check("MainLoop: campaign, speed 2", GameOptionsClass::Instance.GameSpeed == 2 && Unsorted::CurrentFrame == 11);
 	Check("MainLoop: campaign, the frame timer slept on", Sleeps.size() <= 1);
 	Check("MainLoop: campaign, the pause over", !scenario.IsGamePaused);
-	Check("MainLoop: campaign, the steps", Log == V{"input", "chat ended", "render", "logic", "tactical", "plan550",
-		"events", "plan550", "callback", "inactive"});
+	Check("MainLoop: campaign, the steps", Log == V{"input", "chat ended", "render", "logic", "tactical", "callback",
+		"inactive"});
+	Check("MainLoop: campaign, the events executed", FrontIs(1) && EventClass::DoList.Count == 1
+		&& EventClass::DoList[EventClass::DoList.Head].Frame == 1000);
+	EventClass::TimingFrame = 0;
+	EventClass::TimingDeferFrame = 0;
 
 	// SpeedControl keeps the options' speed (0: no wait); a pause with
 	// time left goes on.
@@ -568,7 +598,10 @@ int main()
 	ChronoScreenEffect::Status = 1; // the map drawn without the tactical passes
 	Platform::ClientRectHandler = [](void *, LTRBStruct *) { return 0; };
 
-	Pending::Handler callback{0x48D080, []() {
+	// Game::CallBack (real since wave 19a) also services the global channel
+	// in GameMode 3 and 4 (Game::Service_Global_Channel, 0x48D1E0, real
+	// since wave 19a; with the IPX manager idle it only pumps).
+	Pending::Handler callback{0x406F70, []() {
 		if (SecondTaken && PlanningTokenClass::TakenPackets.Count == 0 && FrontIs(2)) {
 			Log.push_back("plan550");
 			SecondTaken = false;
@@ -605,12 +638,14 @@ int main()
 	static RulesClass logicRules;
 	RulesClass * const savedRules = RulesClass::Instance;
 	RulesClass::Instance = &logicRules;
-	Pending::Handler network{0x6475F0, []() { Events(); }};
-	Pending::Handler execute{0x64C380, [](int players, int house, void * a, void * b, void * c) -> int {
-		Check("Execute_DoList: a campaign's arguments", players == 1 && house == 7 && a == nullptr && b == nullptr
-			&& c == nullptr);
+	// Wave 19a: the network game's events (Game::Process_Network_Events,
+	// 0x6475F0) and the packets' compressed events (0x64B660; OutList is
+	// empty, they add none) are real. Their pending callee, the wait
+	// between frames (0x648710), is the step's hook (Events, see the top)
+	// and answers 0.
+	Pending::Handler wait{0x648710, [](int, void *, int, int, int, char *, int, NetQueue::PlayerTiming *) {
 		Events();
-		return 1;
+		return 0;
 	}};
 	// The player's house and country, for a campaign's events (left
 	// alive: their destructors would announce them to the rules gone by

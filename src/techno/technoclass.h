@@ -1339,6 +1339,16 @@ public:
 	// gamemd 0x459D90 TechnoClass::IsInSameZoneAs(AbstractClass *)
 	virtual bool IsInSameZoneAs(AbstractClass * /*target*/) { return true; }
 
+	// Slot 178 (+0x2C8), YRpp vt_entry_2C8: the pitch to fire at `target`
+	// with. Without a target, the type's FireAngle as the high byte.
+	// Otherwise the ballistic direction (Ballistics::FindDirection) from
+	// the muzzle (slot 192) of the current weapon (a type with multiple
+	// turrets) or the first, to the target's lead-aim coordinates: the
+	// weapon's speed for the level distance, under the rules' gravity (the
+	// floater gravity for a Floater projectile); 0xE000 when no arc
+	// reaches. Its one caller is BuildingClass::Mission_Missile.
+	virtual DirStruct * vt_entry_2C8(DirStruct * result, AbstractClass * target);
+
 	// Slot 179 (+0x2CC), YRpp's name: whether the type's MovementZone lets
 	// the object get from the cell it is heading for (slot 19) to the cell
 	// of `coords` (MapClass::AreCellsInSameZone, with the object's bridge
@@ -2292,6 +2302,18 @@ public:
 	// Whether the object is switched off (YRpp lists this as
 	// UnitClass::IsDeactivated; it reads only this field).
 	bool IsDeactivated() const;
+
+	// (?) Whether the current player's psychic detectors sense what this
+	// object is after: never for an owner the player is allied with;
+	// otherwise each of the player's PsychicDetectionBuildings that works
+	// (IsPowerOnline, slot 212) is asked, in order, whether its type's
+	// PsychicDetectionRadius (cells, x 256) reaches from its coordinates
+	// to the Target (a techno's coordinates, a cell's centre; any other
+	// target is skipped) or, for a foot, to where it is going (the last of
+	// the array at +0x588, Destination when that is empty; a cell or a
+	// techno). TacticalClass::Render asks it of the objects the player
+	// does not control. Named by behavior.
+	bool IsPsychicSensed() const;
 
 	// Whether the object may pick targets on its own: not while its
 	// temporal weapon holds something, not a slave, only with the type's

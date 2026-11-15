@@ -104,15 +104,14 @@ void ScrollClass::TrackMouse()
 		}
 		return;
 	}
-	// MERGE: the next two run on `this` in the executable (the map object).
-	DisplayClass & display = DisplayClass::Instance;
+	// The next two on `this`, ConvertAction on 0x87F7E8.
 	CellStruct cell;
 	CoordStruct coords;
 	ObjectClass * object;
 	bool fogged;
 	bool shrouded;
-	if (display.ProcessClickCoords(&point, &cell, &coords, &object, &fogged, &shrouded)) { // 0x692300
-		int const action = display.DecideAction(cell, object, 1); // 0x692610
+	if (ProcessClickCoords(&point, &cell, &coords, &object, &fogged, &shrouded)) { // 0x692300
+		int const action = DecideAction(cell, object, 1); // 0x692610
 		DisplayClass::Instance.ConvertAction(cell, shrouded, object, action, false); // 0x4AAE90 on 0x87F7E8
 	}
 	if (unknown_byte_5559 && !Unsorted::ArmageddonMode) { // +0x5559; 0xA8ED6B
@@ -193,15 +192,14 @@ void ScrollClass::EdgeScroll(Point2D const * point)
 				speed = 8;
 			}
 		}
-		// MERGE: slots 41 and 19 of `this` (the map object).
-		DisplayClass & display = DisplayClass::Instance;
+		// Slots 41 and 19 of `this`.
 		int distance = 1;
-		if (!display.ScrollMap(way, &distance, false)) { // slot 41 (+0xA4): 0x4A9840
-			display.UpdateCursor(way + 9, false); // slot 19 (+0x4C)
+		if (!ScrollMap(way, &distance, false)) { // slot 41 (+0xA4): 0x4A9840
+			UpdateCursor(way + 9, false); // slot 19 (+0x4C)
 		} else {
-			display.UpdateCursor(way + 1, false);
+			UpdateCursor(way + 1, false);
 			distance = FPU::Ftol(FPU::Chop_Multiply(EdgeScrollSteps[speed], RulesClass::Instance->ScrollMultiplier)); // +0x5B8
-			display.ScrollMap(way, &distance, true);
+			ScrollMap(way, &distance, true);
 			// The timer's time left on the system clock (inlined; the
 			// arithmetic of 0x4F1B20).
 			if (EdgeScrollTimer.GetSystemTimeLeft() == 0) {
@@ -254,7 +252,7 @@ void ScrollClass::DragScroll(Point2D const * point)
 		return;
 	}
 	if (!unknown_byte_554C) { // +0x554C
-		if (DisplayClass::Instance.DraggingRectangle) { // +0x11CF (MERGE: this object)
+		if (DraggingRectangle) { // +0x11CF
 			// Slot 49 (+0xC4) on `this` with a point (-1, -1), which the
 			// slot does not read.
 			RightMouseButtonUp(0);
@@ -327,7 +325,7 @@ void ScrollClass::DragScroll(Point2D const * point)
 		if (method != 0 && across + down > 0) {
 			Point2D corner{0, 0};
 			Platform::Client_To_Screen(Game::hWnd, &corner); // ClientToScreen 0x7E14B8; 0xB73550
-			SetCursorPos(DSurface::ViewBounds.X + corner.X + unknown_int_5550,
+			::SetCursorPos(DSurface::ViewBounds.X + corner.X + unknown_int_5550,
 				unknown_int_5554 + DSurface::ViewBounds.Y + corner.Y);
 		}
 	}
@@ -350,7 +348,7 @@ void ScrollClass::DragScroll(Point2D const * point)
 	} else if (dy < 0) {
 		display.ScrollMap(0, &down, true);
 	}
-	display.SetCursor(DragCursors[blocked], true); // slot 18 (+0x48) of `this` (MERGE)
+	SetCursor(DragCursors[blocked], true); // slot 18 (+0x48) of `this`
 }
 
 // gamemd 0x693840 ScrollClass::RightMouseButtonUp(DWORD)
@@ -358,12 +356,12 @@ void ScrollClass::RightMouseButtonUp(unsigned unused)
 {
 	if (unknown_byte_5558) { // +0x5558
 		// Slot 18 (+0x48) of `this` with the mouse layer's MouseCursorIsMini
-		// (0x884D44; MERGE).
-		DisplayClass::Instance.SetCursor(0, DisplayClass::Instance.MouseCursorIsMini);
+		// read by its address (0x884D44).
+		SetCursor(0, DisplayClass::Instance.MouseCursorIsMini);
 		unknown_byte_5558 = false;
 		return;
 	}
-	DisplayClass::Instance.RightMouseButtonUp(unused); // 0x4AAD30 (MERGE: this object)
+	DisplayClass::RightMouseButtonUp(unused); // 0x4AAD30 on `this`
 }
 
 // gamemd 0x693880 ScrollClass::RightMouseButtonClick(Point2D *)
@@ -372,7 +370,7 @@ void ScrollClass::RightMouseButtonClick(Point2D const * point)
 	if (Unsorted::UserInputLocked) { // 0xA8ED9C
 		return;
 	}
-	// DisplayClass's slot 44 (0x4AAD20), called first, is a bare `ret 4`.
+	DisplayClass::RightMouseButtonClick(point); // 0x4AAD20, nothing
 	unknown_int_5550 = point->X; // +0x5550
 	unknown_int_5554 = point->Y; // +0x5554
 	unknown_byte_5558 = false;   // +0x5558
@@ -396,8 +394,8 @@ void ScrollClass::WindowMessage(void * window, unsigned const & message, unsigne
 	if (Unsorted::UserInputLocked && message != WM_CAPTURECHANGED) { // 0xA8ED9C
 		return;
 	}
-	// MERGE: ProcessClickCoords and DecideAction run on `this` in the
-	// executable (the map object); the rest on 0x87F7E8 directly.
+	// ProcessClickCoords and DecideAction run on `this`, the rest on
+	// 0x87F7E8 directly.
 	DisplayClass & display = DisplayClass::Instance;
 	CellStruct cell;
 	CoordStruct coords;
@@ -407,13 +405,13 @@ void ScrollClass::WindowMessage(void * window, unsigned const & message, unsigne
 	switch (message) {
 	case WM_LBUTTONDOWN: {
 		Point2D point = MessagePoint(lParam);
-		if (!display.ProcessClickCoords(&point, &cell, &coords, &object, &fogged, &shrouded)) { // 0x692300
+		if (!ProcessClickCoords(&point, &cell, &coords, &object, &fogged, &shrouded)) { // 0x692300
 			return;
 		}
 		if (Planning::PickNodeAt(point.X, point.Y) || unknown_byte_555A) { // 0x63A5A0; +0x555A
 			return;
 		}
-		int const action = display.DecideAction(cell, object, 1); // 0x692610
+		int const action = DecideAction(cell, object, 1); // 0x692610
 		display.ConvertAction(cell, shrouded, object, action, false); // 0x4AAE90
 		display.LeftMouseButtonClick(&point); // 0x4AC310
 		SetCapture(Game::hWnd); // 0xB73550
@@ -426,8 +424,8 @@ void ScrollClass::WindowMessage(void * window, unsigned const & message, unsigne
 			return;
 		}
 		// The answer is not looked at: the outputs are written either way.
-		display.ProcessClickCoords(&point, &cell, &coords, &object, &fogged, &shrouded);
-		int const action = display.DecideAction(cell, object, 0);
+		ProcessClickCoords(&point, &cell, &coords, &object, &fogged, &shrouded);
+		int const action = DecideAction(cell, object, 0);
 		display.LeftMouseButtonUp(coords, cell, object, action, 0); // 0x4AB9B0
 		unknown_byte_555A = false;
 		Platform::Mouse_ReleaseCapture(); // ReleaseCapture 0x7E13F8
@@ -439,13 +437,14 @@ void ScrollClass::WindowMessage(void * window, unsigned const & message, unsigne
 		if (unknown_byte_555A) {
 			return;
 		}
-		if (!display.ProcessClickCoords(&point, &cell, &coords, &object, &fogged, &shrouded)) {
+		if (!ProcessClickCoords(&point, &cell, &coords, &object, &fogged, &shrouded)) {
 			return;
 		}
 		if (!Unsorted::UserInputLocked) {
 			// RightMouseButtonClick in line, the fields by their addresses
-			// (0x884D38, 0x884D3C, 0x884D40); DisplayClass's slot 44
-			// (0x4AAD20, called first) is a bare `ret 4`.
+			// (0x884D38, 0x884D3C, 0x884D40), DisplayClass's slot 44
+			// (nothing) first.
+			Instance.DisplayClass::RightMouseButtonClick(&point); // 0x4AAD20
 			Instance.unknown_int_5550 = point.X;
 			Instance.unknown_int_5554 = point.Y;
 			Instance.unknown_byte_5558 = false;
@@ -469,7 +468,7 @@ void ScrollClass::WindowMessage(void * window, unsigned const & message, unsigne
 			// Given a stack point nothing wrote; the slot does not read it.
 			display.RightMouseButtonUp(0); // 0x4AAD30
 		}
-		display.CancelBand(); // 0x4AEAD0 on `this`, called directly (MERGE)
+		DisplayClass::CancelBand(); // 0x4AEAD0 on `this`, called directly
 		unknown_byte_555A = false;
 		Platform::Mouse_ReleaseCapture();
 		return;

@@ -168,3 +168,24 @@ bool Set_Video_Mode(void * window, int width, int height, int bits)
 	// "Display mode set" (dropped).
 	return true;
 }
+
+// gamemd 0x4A44F0 DirectDrawWrap::Restore()
+void DirectDrawWrap::Restore()
+{
+	if (Platform::DirectDraw == nullptr) { // 0x8A0094
+		return;
+	}
+	int const restored = Platform::RestoreDisplayMode(Platform::DirectDraw); // +0x4C
+	if (restored != Platform::DD_OK) {
+		Report_DirectDraw_Error(restored); // the handler (0x8A00B0) or the box, in line
+	}
+	Drawing::RenderWidth = 0;        // 0x8A00A4
+	Drawing::RenderHeight = 0;       // 0x8A00A8
+	Drawing::RenderBitsPerPixel = 0; // 0x8A00AC
+	// Release (+0x08) answers the references left; any is reported.
+	auto const left = static_cast<int>(Platform::ReleaseDirectDraw(Platform::DirectDraw));
+	if (left != 0) {
+		Report_DirectDraw_Error(left);
+	}
+	Platform::DirectDraw = nullptr;
+}

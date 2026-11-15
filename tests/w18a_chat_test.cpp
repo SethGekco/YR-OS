@@ -16,7 +16,10 @@
 // multiplayer country: "me" (the player, 0, colour 3: scheme 29), "you"
 // (1, allied both ways) and "them" (2, no ally); the nodes in that order;
 // two connections, "you" (id 1) and "them" (id 2), on a global channel
-// that records what it is asked to send (as w18a_beacondelete_test).
+// that records what it is asked to send (as w18a_beacondelete_test). In
+// an Internet game the online service's commands are the converted ones
+// (wave 19a, session/wol.cpp) asking a stand-in chat object
+// (w19n_fakechat.h); tests/w19n_wolcommands_test.cpp pins them.
 // VERIFIES 0x5D4210
 // VERIFIES 0x5D4390
 // VERIFIES 0x5D4510
@@ -54,6 +57,7 @@
 #include "ui/ownerdraw.h"
 #include "ui/textlabelclass.h"
 #include "w15a_ownedfont.h"
+#include "w19n_fakechat.h"
 
 #include <algorithm>
 #include <cctype>
@@ -128,7 +132,9 @@ void Load_Strings()
 		{"TXT_FROM", u"from %s:"},
 		{"TXT_NAME_NOT_SPECIFIED", u"no pager"},
 		{"TXT_NO_NAME_SPECIFIED", u"no name"},
+		{"TXT_NO_ONE_WHOM_TO_REPLY", u"no one"},
 		{"TXT_OBSERVER_CANT_SEND", u"observer"},
+		{"TXT_ONLINE_COMMAND", u"/who "},
 		{"TXT_PAGE_COMMAND", u"/page "},
 		{"TXT_REPLY_COMMAND", u"/reply "},
 		{"TXT_REPLY_COMMAND_SHORT", u"/r "},
@@ -803,33 +809,23 @@ void TestBeaconChat()
 	delete beacon;
 }
 
-std::vector<std::u16string> Commands;
-
-bool Begins(WideChar const * text, char16_t const * prefix)
-{
-	return Starts(text, prefix);
-}
-
 void TestInternet()
 {
 	MessageListClass & list = MessageListClass::Instance;
 	SessionClass & session = SessionClass::Instance;
 	session.GameMode = 4;
-	int online = 0;
-	Pending::Handler page{0x78A6B0, [](WideChar const * text) -> int {
-		Commands.emplace_back(text);
-		return Begins(text, u"/page") ? 1 : 0;
-	}};
-	Pending::Handler onlineCommand{0x78A470, [&online](WideChar const *) -> int { return online; }};
-	Pending::Handler reply{0x78A8F0, [](WideChar const * text) -> int {
-		return Begins(text, u"/r") ? 1 : 0;
-	}};
+	// The online service's commands (WOL::Page_Command, Online_Command,
+	// Reply_Command, session/wol.cpp) ask a stand-in chat object.
+	W19nFakeChat chat;
+	WOL::IChat * const savedChat = WOL::Chat;
+	WOL::Chat = &chat;
+	using Page = std::pair<std::string, std::u16string>;
 
 	// A page: the name, the message.
 	Fresh_List(40);
 	Key(0x0D);
 	Key(0x0D, u"/page  bob  hello there");
-	Check("page: the text asked", !Commands.empty() && Commands.back() == u"/page  bob  hello there ");
+	Check("page: paged to bob", chat.Pages.size() == 1 && chat.Pages.back() == Page("bob", u"hello there "));
 	Check("page: shown, nothing sent", Lines() == 1 && Starts(Line(0), u"me > bob:hello there")
 		&& Global->Packets.empty());
 	Check("page: no sidebar redraw, the audience kept", MapClass::Instance.Redraws == 0 && Game::ChatAudience == 1);
@@ -837,7 +833,8 @@ void TestInternet()
 	Fresh_List(40);
 	Key(0x0D);
 	Key(0x0D, u"/page abcdefghijklmn hi");
-	Check("page: the name cut at eleven", Lines() == 1 && Starts(Line(0), u"me > abcdefghijk:lmn hi"));
+	Check("page: the name cut at eleven", Lines() == 1 && Starts(Line(0), u"me > abcdefghijk:lmn hi")
+		&& chat.Pages.size() == 1);
 	// No name; no message.
 	Fresh_List(40);
 	Key(0x0D);
@@ -846,7 +843,7 @@ void TestInternet()
 	Fresh_List(40);
 	Key(0x0D);
 	Key(0x0D, u"/page bob");
-	Check("page: no message", Lines() == 1 && Starts(Line(0), u"blank page"));
+	Check("page: no message", Lines() == 1 && Starts(Line(0), u"blank page") && chat.Pages.size() == 1);
 	// Overflowing: the front "/page " is the page (no name); the rest is
 	// typed on in a new line behind "/page " and the name (the colour as
 	// its scheme, quirk).
@@ -863,35 +860,42 @@ void TestInternet()
 	Fresh_List(40);
 	Key(0x0D);
 	Key(0x0D, u"/r  thanks");
-	Check("reply: shown", Lines() == 1 && Starts(Line(0), u"me > zed:thanks") && Global->Packets.empty());
+	Check("reply: shown", Lines() == 1 && Starts(Line(0), u"me > zed:thanks") && Global->Packets.empty()
+		&& chat.Pages.size() == 2 && chat.Pages.back() == Page("zed", u"thanks "));
 	Fresh_List(40);
 	Key(0x0D);
 	Key(0x0D, u"/reply yes");
-	Check("reply: the long command", Lines() == 1 && Starts(Line(0), u"me > zed:yes"));
+	Check("reply: the long command", Lines() == 1 && Starts(Line(0), u"me > zed:yes")
+		&& chat.Pages.size() == 3 && chat.Pages.back() == Page("zed", u"yes "));
 	Fresh_List(40);
 	Key(0x0D);
 	Key(0x0D, u"/r");
-	Check("reply: no message", Lines() == 1 && Starts(Line(0), u"blank page"));
+	Check("reply: no message", Lines() == 1 && Starts(Line(0), u"blank page") && chat.Pages.size() == 3);
+	// No pager: the reply command says so itself (on the message list with
+	// the in-game frame up) and the line ends there.
 	WOL::LastPagerName[0] = 0;
+	bool const savedFrame = session.InGameFrameActive;
+	session.InGameFrameActive = true;
 	Fresh_List(40);
 	Key(0x0D);
 	Key(0x0D, u"/r hi");
-	Check("reply: no pager", Lines() == 1 && Starts(Line(0), u"no pager"));
+	Check("reply: no pager", Lines() == 1 && Starts(Line(0), u"no one") && chat.Pages.size() == 3);
+	session.InGameFrameActive = savedFrame;
 
-	// An online command: nothing more.
-	online = 1;
+	// An online command: the player looked for, nothing more.
 	Fresh_List(40);
 	Key(0x0D);
-	Key(0x0D, u"who");
-	Check("online command: nothing", Lines() == 0 && Global->Packets.empty() && MapClass::Instance.Redraws == 0);
-	online = 0;
+	Key(0x0D, u"/who bob");
+	Check("online command: nothing", Lines() == 0 && Global->Packets.empty() && MapClass::Instance.Redraws == 0
+		&& chat.Finds == std::vector<std::string>{"bob"});
 	// None of them: a chat as in a LAN game.
 	Fresh_List(40);
 	Key(0x23);
 	Key(0x0D, u"hello");
 	Check("Internet chat: to both", Global->Packets.size() == 2 && Lines() == 1 && Starts(Line(0), u"me:hello")
-		&& MapClass::Instance.Redraws == 1);
+		&& MapClass::Instance.Redraws == 1 && chat.Pages.size() == 3 && chat.Finds.size() == 1);
 	session.GameMode = 3;
+	WOL::Chat = savedChat;
 }
 
 } // namespace

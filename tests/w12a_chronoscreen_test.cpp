@@ -4,8 +4,10 @@
 //
 // Expected values by hand from the disassembly. GScreenClass::Render
 // (0x4F4480, converted in wave 14a) runs for real: the tactical passes
-// (0x6D3D10) are a pending seam whose handler records the surface, the
-// flags and the state it saw; the tab layer (0x6D0A20, converted in wave
+// (0x6D3D10, converted in wave 19g) run on the stage of tests/w19g_view.h,
+// whose notes (a redraw's fogged objects in pass 1, the laser draws and
+// rad beams of pass 2) are recorded with the surface they were drawn on;
+// pass 2 locks and unlocks the surface it draws on; the tab layer (0x6D0A20, converted in wave
 // 15g) runs on the w15g_tabstage.h stage, whose radar seam, reached once a
 // render, counts the renders. Its last step (the map
 // object's slot 17, 0x4F45B0, converted in wave 14b) shows nothing while
@@ -24,6 +26,7 @@
 #include "w10a_world.h"
 #include "w15a_peek.h"
 #include "w15g_tabstage.h"
+#include "w19g_view.h"
 
 #include "audio/audiocontroller.h"
 #include "audio/audioidxdata.h"
@@ -292,18 +295,19 @@ int main()
 	composite.Pixels.assign(300 * 200, 0);
 	ChronoScreenEffect::FullDuration = 3;
 	float const step = OneStep();
-	int passes = 0;
-	bool passesSaw = true;
-	Pending::Handler pass(0x6D3D10, [&](TacticalClass * view, Surface * surface, bool redraw, int which) {
-		passesSaw = passesSaw && view == &world.Tactical && surface == snap && redraw && which == passes;
-		++passes;
+	// The tactical passes' notes, each with the surface drawn on (Temp):
+	// the snapshot, the tile surface (pass 1 draws the battlefield there)
+	// or another.
+	std::vector<std::string> notes;
+	W19gView::Stage stage([&](std::string const & what) {
+		notes.push_back(what + (DSurface::Temp == snap ? " snap" : DSurface::Temp == Game::TileSurface ? " tiles" : " other"));
 	});
 	bool tabSaw = false;
 	// The tab layer (TabClass::Draw, converted in wave 15g) runs on the
 	// w15g_tabstage.h stage; its radar seam, reached through the sidebar
 	// layer (which draws with the sidebar surface as Temp), sees its `full`.
 	W15gTabStage tab([&](bool full) {
-		tabSaw = full && passes == 2;
+		tabSaw = full && notes.size() == 1;
 		++renders;
 		renderSaw = DSurface::Composite == snap && DSurface::Temp == DSurface::Sidebar
 			&& ChronoScreenEffect::Status == 0 && ChronoScreenEffect::DrawingSnapshot
@@ -354,14 +358,26 @@ int main()
 		&& composite.FillClip == &DSurface::ViewBounds && composite.FillArea == &DSurface::ViewBounds);
 	Check("update 2: the game paused a frame before the end", world.Scenario.PauseCount == 1
 		&& ChronoScreenEffect::Duration == 1 && ChronoScreenEffect::Status == 2 && renders == 0);
+	// The fogged objects are drawn (and noted) only with a game window
+	// (FoggedObjectClass::DrawIn, real since wave 19a): one is lent for
+	// the drawing update.
+	void * const drawWindow = Game::hWnd;
+	int drawWindowStandIn = 0;
+	Game::hWnd = &drawWindowStandIn;
 	ChronoScreenEffect::Update();
+	Game::hWnd = drawWindow;
 	Check("update 2: at the end the snapshot filled black and the view drawn into it", snap->Wholes == 1
 		&& snap->WholeColor == 0 && renders == 1 && renderSaw && ScreenShows == 0);
+	// A full redraw: pass 1 draws the whole view (its fogged objects on the
+	// tile surface), the tab layer, then pass 2 on the snapshot: locked
+	// for the pass, locked again and unlocked by the pixel effects (detail
+	// level 2, a 16-bit surface), unlocked at the end: two unlocks more.
 	Check("update 2: the three tactical passes and the tab layer drawn into the snapshot, a full redraw",
-		passes == 3 && passesSaw && tabSaw && DSurface::Temp != snap);
+		notes == std::vector<std::string>{"fogged tiles", "lasers snap", "beams snap"} && tabSaw
+		&& DSurface::Temp != snap);
 	Check("update 2: the composite back, phase 3 for the full duration", DSurface::Composite == &composite
 		&& !ChronoScreenEffect::DrawingSnapshot && ChronoScreenEffect::Status == 3 && ChronoScreenEffect::Duration == 30
-		&& composite.Fills == 2 && snap->Unlocks == 2);
+		&& composite.Fills == 2 && snap->Unlocks == 4);
 	Check("update 2: the sidebar redrawn, voices off again", MapClass::Instance.Redraws == static_cast<decltype(MapClass::Instance.Redraws)>(redraws + 1)
 		&& !VocClass::VoicesEnabled && world.Scenario.PauseCount == 1);
 
@@ -371,7 +387,7 @@ int main()
 	int const copies = composite.Copies;
 	ChronoScreenEffect::Update();
 	// Back: Duration (2) steps of the twist.
-	Check("update 3: twisted back, a frame less", snap->Unlocks == 3 && ChronoScreenEffect::TwistSpeed == 2 * step
+	Check("update 3: twisted back, a frame less", snap->Unlocks == 5 && ChronoScreenEffect::TwistSpeed == 2 * step
 		&& ChronoScreenEffect::Duration == 1 && ChronoScreenEffect::Status == 3);
 	int const deletedBefore = deleted;
 	ChronoScreenEffect::Update();

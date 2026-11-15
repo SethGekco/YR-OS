@@ -434,11 +434,15 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	image[0x577A] = SpySatActive ? 1 : 0;
 	image[0x577B] = IsBeingDrained ? 1 : 0;
 	Put32(image, 0x577C, static_cast<unsigned>(Edge));
+	PutCell(image, 0x5780, EMPTarget);
 	PutCell(image, 0x5784, NukeTarget);
 	Put32(image, 0x5788, Allies);
+	PutTimer(image, 0x578C, DamageDelayTimer);
 	PutTimer(image, 0x5798, TeamDelayTimer);
 	PutTimer(image, 0x57A4, TriggerDelayTimer);
+	PutTimer(image, 0x57B0, SpeakAttackDelayTimer);
 	PutTimer(image, 0x57BC, SpeakPowerDelayTimer);
+	PutTimer(image, 0x57C8, SpeakMoneyDelayTimer);
 	PutTimer(image, 0x57D4, SpeakMaxedDelayTimer);
 	for (int y = 0; y < 130; ++y) {
 		for (int x = 0; x < 130; ++x) {
@@ -454,6 +458,8 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	Put32(image, 0x1605C, static_cast<unsigned>(Team));
 	PutVector(image, 0x16064, WaypointPath);
 	Put32(image, 0x1607C, IdOf(unknown_1607C));
+	std::memcpy(image + 0x16088, &unused_16088, 8);
+	std::memcpy(image + 0x16090, &unused_16090, 8);
 	std::memcpy(image + 0x1609C, &PredictionEnemyArmor, 4);
 	std::memcpy(image + 0x160A0, &PredictionEnemyAir, 4);
 	std::memcpy(image + 0x160A4, &PredictionEnemyInfantry, 4);
@@ -660,11 +666,15 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	SpySatActive = image[0x577A] != 0;
 	IsBeingDrained = image[0x577B] != 0;
 	Edge = static_cast<int>(Get32(image, 0x577C));
+	EMPTarget = GetCell(image, 0x5780);
 	NukeTarget = GetCell(image, 0x5784);
 	Allies = Get32(image, 0x5788);
+	DamageDelayTimer = GetTimer(image, 0x578C);
 	TeamDelayTimer = GetTimer(image, 0x5798);
 	TriggerDelayTimer = GetTimer(image, 0x57A4);
+	SpeakAttackDelayTimer = GetTimer(image, 0x57B0);
 	SpeakPowerDelayTimer = GetTimer(image, 0x57BC);
+	SpeakMoneyDelayTimer = GetTimer(image, 0x57C8);
 	SpeakMaxedDelayTimer = GetTimer(image, 0x57D4);
 	for (int y = 0; y < 130; ++y) {
 		for (int x = 0; x < 130; ++x) {
@@ -679,6 +689,8 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	StartPoint = static_cast<int>(Get32(image, 0x16058));
 	Team = static_cast<int>(Get32(image, 0x1605C));
 	unknown_1607C = FromId<IConnectionPoint>(Get32(image, 0x1607C)); // the saved word, never swizzled
+	std::memcpy(&unused_16088, image + 0x16088, 8);
+	std::memcpy(&unused_16090, image + 0x16090, 8);
 	std::memcpy(&PredictionEnemyArmor, image + 0x1609C, 4);
 	std::memcpy(&PredictionEnemyAir, image + 0x160A0, 4);
 	std::memcpy(&PredictionEnemyInfantry, image + 0x160A4, 4);

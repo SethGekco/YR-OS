@@ -150,7 +150,8 @@ void AnimSpeed()
 	Check("speed 8, rate 9 still divides", options.GetAnimSpeed(9) == 8);
 	options.GameSpeed = 3;
 	Check("negative rate", options.GetAnimSpeed(-1) == 0);
-	Check("the options are not written", options.GameSpeed == 3 && options.DetailLevel == 0);
+	// DetailLevel is the constructor's 2 (0x5FA350), untouched.
+	Check("the options are not written", options.GameSpeed == 3 && options.DetailLevel == 2);
 }
 
 void Spotlights()

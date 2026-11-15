@@ -392,7 +392,7 @@ void TestFadeNot()
 {
 	SessionClass & session = SessionClass::Instance;
 	session.GameMode = 0;
-	Pending::Handler callback{0x48D080, []() { CallBack(); }};
+	Pending::Handler callback{0x406F70, []() { CallBack(); }};
 
 	Setup();
 	session.InGameFrameActive = true;
@@ -434,7 +434,7 @@ void TestFadeRuns()
 	static char gameWindow;
 	Game::hWnd = &gameWindow; // so each pump counts (MessagePumpCount)
 	bool const savedActive = Game::IsActive;
-	Pending::Handler callback{0x48D080, []() { CallBack(); }};
+	Pending::Handler callback{0x406F70, []() { CallBack(); }};
 	std::vector<std::string> const called{"callback", "tick"};
 
 	// A campaign: the callback runs until the painting code clears the flag

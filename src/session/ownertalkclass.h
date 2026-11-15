@@ -16,9 +16,9 @@ class IPXAddressClass;
 // player removed, 3 shut down; the router answers 4 (hello) and 5 (a
 // player's address changed). Wave 17a (network pass) converted the class
 // but for the router process's start (0x663DB0), its shutdown wait
-// (0x664610) and the host choice that may start it (0x664440): they run
-// a program (CreateProcessA, TerminateProcess), which the host has no
-// stand-in for.
+// (0x664610) and the host choice that may start it (0x664440), which run
+// a program; wave 19a converted those over the process shim
+// (platform/process.h).
 class OwnerTalkClass
 {
 public:
@@ -123,6 +123,45 @@ public:
 	// any search). Named by behavior; IPXConnClass::Send_To and
 	// IPXGlobalConnClass::Send_To ask it.
 	char GetChannel(int id) const;
+
+	// (?) The route server started on this computer: nothing (false) when
+	// the network interface (WinsockInterfaceClass::Instance) has no local
+	// address (slot 18). The program mphmd.exe is given an internet
+	// address as its command line ("mphmd.exe %d.%d.%d.%d"): `address`'s
+	// four bytes; without one, the first lobby node's (whose address
+	// becomes UDPInterfaceClass::LoopbackAddress, RouteServer::OwnPort's
+	// low word 0), or this computer's first local address (slot 19) when
+	// there is no node. With `address` the first node's address is kept
+	// as LoopbackAddress with `address` as its internet address and the
+	// node's port (SetPort; that port also into OwnPort's low word), and
+	// the node's address becomes RouteServer::Address. The program started
+	// (Platform::Process_Create; false when it does not), its handle kept
+	// in RouterProcess, the focus given to the game's window; then up to
+	// 1800 ticks of SystemTimer the game's callback runs and the second
+	// global connection's messages are read (IPXManagerClass::
+	// Get_Second_Message): a hello (kind 4) sets unknown_18 and answers
+	// true; false when none comes. Named by behavior.
+	bool Start_Router(unsigned char const * address);
+
+	// (?) The host after the old one left: SessionClass's unknown_3094
+	// (+0x3094), or with -1 there the ID of the last record that is active
+	// and not the host (each such record is marked the host on the way:
+	// quirk kept, the mark is not taken from the others). With an id, the
+	// record with it is marked the host and every other record unmarked.
+	// When this computer's player is the new host (HouseClass::
+	// CurrentPlayer's index), is not the master already (SessionClass::
+	// Am_I_Master) and the lobby has three nodes or more, the route server
+	// is started (Start_Router) with the internet address of the new
+	// host's node. Answers the host's id (-1 for none). Named by behavior.
+	int Choose_Host();
+
+	// (?) Waits up to `milliseconds` for the route server to end
+	// (Platform::Process_Wait on RouterProcess): true when there is none
+	// (RouterProcess null) or it ended (RouterProcess then cleared); when it
+	// still runs, false unless `terminate`, in which case it is stopped
+	// (Platform::Process_Terminate; false when that fails, else
+	// RouterProcess cleared and true). Named by behavior.
+	bool Wait_For_Router(unsigned milliseconds, bool terminate);
 
 	DynamicVectorClass<ConnectionListStruct *> Connections; // +0x00
 	bool unknown_18 = false;      // +0x18  (?) a route server is in use: the player-list senders test it

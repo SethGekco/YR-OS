@@ -498,6 +498,42 @@ public:
 	// the building idles. The delay: Rate plus 0 to 2.
 	int Mission_Unload() override;
 
+	// Slot 132 (+0x210): attacking. A SAM site (SAM) works in two steps
+	// against aircraft in the air only (any other target, or none, is
+	// dropped; without an aircraft the building guards again): step 0
+	// waits for full power when the type is Powered and drains, turns its
+	// facing (PrimaryFacing) toward the target (FireAngleTo, slot 314) and
+	// goes to step 1 once within 0x2000; step 1 asks weapon 0's fire
+	// error with range: OK fires both weapons (slot 243, 0 then 1) and
+	// goes back to step 0, FACING goes back to step 0, ILLEGAL / CANT /
+	// RANGE drop the target (step 0), any other error stays in step 1;
+	// another step waits the mission control's AARate plus 0 to 2 frames. Any other building: without a target it drops
+	// the target (slot 242), forgets its supporting prisms, takes the next
+	// planning node when not warping in and, unless waiting (Wait), queues
+	// Guard. With one it picks its weapon (slot 185), is ready to commence
+	// and asks the fire error with range; FACING with a voxel turret
+	// (TurretAnimIsVoxel, slot 255) snaps the facing to the target when
+	// the turn left is within the type's ROT (its low byte times 256 as a
+	// signed short; ROT 0 always) and asks again. Then: OK fires
+	// (below), FACING and REARM turn to the target and speed a gattling up
+	// (REARM otherwise counts TurretAnimFrame up) answering 2, BUSY slows
+	// a gattling down, CLOAKED uncloaks (not silent) and slows a gattling
+	// down before turning, ROTATING and MOVING turn; AMMO, ILLEGAL, CANT
+	// and RANGE drop the target as with none (a gattling slowing down
+	// before Guard) and turn to whatever target is left. Turning clears
+	// MissionAccumulateTime. Firing: a building with an upgrade placed
+	// fires both weapons when its first upgrade fires repeatedly
+	// (TechnoTypeClass::FiresRepeatedly) and nothing otherwise; a prism
+	// tower (Rules PrismType) below PrismSupportMax supporters recruits the
+	// nearest idle prism of its owner within its secondary weapon's range
+	// (its rearm timer and delay run out, not drained, not attacking, not
+	// itself) to fire at its weapon's firing point (StartDelayedFire stage
+	// 2), else charges itself (stage 1, weapon 0); an IsAnimDelayedFire
+	// type charges itself with its weapon (stage 1); anything else fires
+	// its weapon. After firing a gattling speeds up, anything else counts
+	// TurretAnimFrame up. Mostly 1.
+	int Mission_Attack() override;
+
 	// Slot 136 (+0x220): guarding an area is plain guarding for a
 	// building: a jump through slot 135 (Mission_Guard).
 	int Mission_AreaGuard() override;
@@ -513,6 +549,60 @@ public:
 	// build-up shape released and the sound's loop ended. Both statuses
 	// ask for a redraw. Always 1.
 	int Mission_Construction() override;
+
+	// Slot 147 (+0x24C): the repair mission (a bunker's state is updated
+	// first). A construction yard: status 0 plays the active state and
+	// the pre-production animation (status 2); status 2 queues Guard and
+	// drops that animation once no link is left; 1. A hospital or an
+	// armory: status 0 starts RepairProgress (rate 1, one frame) and
+	// spends one Ammo (a hospital only when its type's Ammo is not -1),
+	// then status 2, where the progress steps until it reaches IRepairRate
+	// minutes: then a hospital asks its first link RequestRepair (Blocked:
+	// the passenger kicked out; Negative or Done: kicked out with Guard
+	// queued, Done for the player's house with a radar event, the
+	// "EVA_UnitRepaired" voice and the rules' HealCrateSound), an armory
+	// makes the first link veteran (elite unless its veterancy is
+	// negative) and kicks the passenger out with Guard queued. A service
+	// depot (UnitRepair): status 0 lets the first link in when it stopped
+	// within 100 leptons of the dock (200 for a hover or ship locomotor;
+	// status 1, answer 3) and otherwise powers its locomotor (unless ion
+	// storms keep it off); status 1 switches the locomotor of a unit on
+	// the pad off, starts the repair (status 2, the special animation,
+	// "EVA_Repairing" for the player) while RequestRepair is answered for
+	// a damaged or ManualReload unit, sells a useless computer unit, and
+	// sends a unit at full health away (back to its archive target for a
+	// computer house, else to the exit cell or the building's archive
+	// target's cell); status 2 steps the progress and each URepairRate
+	// minutes asks RequestRepair: Blocked closes (and says
+	// "EVA_InsufficientFunds" to a player without money), anything other
+	// than positive closes and sends the unit away. An airfield
+	// (UnitReload): every docked craft is rearmed and repaired or, once
+	// done, sent on (idle, Guard, its next planning waypoint); ReloadRate
+	// minutes while any waits, else Guard queued and 3. Anything else: 15.
+	// Otherwise the mission control's Rate in frames.
+	int Mission_Repair() override;
+
+	// Slot 148 (+0x250): a superweapon building's launch. A NukeSilo, by
+	// MissionStatus: 0 starts the launch state (BeginMode(2)) and puts a
+	// PSIWARN animation (owned by the house, invisible, kept in
+	// PsiWarnAnim) on the house's NukeTarget, falling into 1, which moves
+	// to the open state (BeginMode(4), status 2) once IsReadyToCommence,
+	// falling into 2: the FiringSWType's weapon makes its projectile at
+	// the target (speed 255, bright), the PSIWARN animation follows it,
+	// and it leaves straight up from the firing point (slot 44) with the
+	// NukeTakeOff animation (ZAdjust -100), status 3 (answer 1); 3 closes
+	// (BeginMode(5), status 4, answer 6); 4 goes idle with Guard queued
+	// (60). After a silo's other statuses, and for anything else, a set
+	// FiringSWType fires weapon 0 at the NukeTarget cell and queues Guard.
+	// An EMPulseCannon, by status: 0 turns the body (FireAngleTo), then
+	// the barrel (slot 178), at the house's EMPTarget, status 1 when both
+	// point there; 1 plays PULSBALL at the firing point (32); 2 fires the
+	// first weapon at the EMPTarget (not in Armageddon or for the zero
+	// cell: idle and Guard, 60) at 3/4 of the speed for the range, along
+	// the barrel's pitch, with the recoil and a Report sound (not for a
+	// Gattling type), status 3; 3 levels the barrel and goes idle with
+	// Guard queued (60). Otherwise the mission control's Rate in frames.
+	int Mission_Missile() override;
 
 	// Slot 161 (+0x284): a factory for anything but infantry and vehicles,
 	// unless it repairs or clones units.
@@ -561,6 +651,19 @@ public:
 	// is looked at, so every unchanged building costs one number.
 	// Otherwise TechnoClass's crew.
 	InfantryTypeClass * GetCrew() const override;
+
+	// Slot 178 (+0x2C8), YRpp vt_entry_2C8: the pitch to fire at `target`
+	// with. A laser first weapon (IsLaser): without a target the barrel's
+	// facing; otherwise from the turret's place (render coordinates moved
+	// by the turret animation's pixel position, at the first weapon's FLH
+	// height) to the lead-aim coordinates: level 0x4000 when at the same
+	// height, else asin(level / full distance) as a facing, mirrored
+	// (0x8000 less it) when aiming down. An EMPulseCannon: the ballistic
+	// direction from the muzzle (slot 192) to the target's centre at the
+	// speed for its 3D distance, tried again at 10/8 of that speed. Any
+	// other building: TechnoClass's. `target` is a cell for the EMP (the
+	// one caller, Mission_Missile, never passes null).
+	DirStruct * vt_entry_2C8(DirStruct * result, AbstractClass * target) override;
 
 	// Slot 180 (+0x2D0): how many survivors leave the wreck. None with
 	// NoCrew or a type that is not Crewed; otherwise the refund (the
@@ -1753,6 +1856,21 @@ public:
 	// FoggedObjects, a vector made on demand with room for one and a step
 	// of one.
 	void FreezeInFog(DynamicVectorClass<FoggedObjectClass *> * list, CellClass * cell, bool flag);
+
+	// The scenario's [Structures] lines (the reader the scenario load
+	// calls; ini in ECX): for each line whose house exists (in a
+	// multiplayer game not the player's own) and whose type is known, a
+	// building of that type and house with the line's tag, AI_SELLABLE,
+	// AI_REBUILDABLE, AI_REPAIRABLE and ShowRealName, its health (256ths
+	// of Strength, 256 at most, truncated; within 3 of Strength counts as
+	// full) put down at the centre of the line's cell (one packed number
+	// before NewINIFormat 4) with the line's facing (deleted when it does
+	// not go down); then the spotlight's behaviour (1, Sweep, by default),
+	// online or offline (online by default), a building needing an
+	// engineer without one disabled, as many of the three upgrades as the
+	// count asks for put down on it (an absent name keeps the previous
+	// line's upgrade), and a turret's picture set to its facing.
+	static void ReadINI(CCINIClass * ini);
 
 	// The scenario's [Structures] section, emptied, then one line per
 	// building on the map (not in limbo) whose type is not a laser fence

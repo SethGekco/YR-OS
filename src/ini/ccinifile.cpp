@@ -2,6 +2,7 @@
 
 #include "file/filepipe.h"
 #include "file/filestraw.h"
+#include "runtime/crc.h"
 #include "runtime/shapipe.h"
 
 #include <cstring>
@@ -68,4 +69,18 @@ int CCINIClass::WriteCCFile(FileClass * file, bool digest)
 	int const result = Save(pipe);
 	Clear("Digest", nullptr);
 	return result;
+}
+
+// gamemd 0x476D80 CCINIClass::GetCRC()
+unsigned CCINIClass::GetCRC()
+{
+	if (!Digested) { // +0x40
+		SHAPipe sha; // vtable 0x7E4D78, inlined
+		Save(sha);   // 0x526470, its answer dropped
+		sha.Result(Digest); // 0x69E9E0 into +0x41
+		Digested = true;
+		// ~Pipe 0x631C80
+	}
+	CRCEngine crc; // three zero words on the stack
+	return crc(Digest, 20); // 0x4A1DE0
 }

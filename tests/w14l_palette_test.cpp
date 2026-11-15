@@ -11,7 +11,8 @@
 // two reads, (199, 99, 49) (each channel moves (to - from) * ratio >> 8),
 // and ends on (200, 100, 50). The clock is the host's (16 ms ticks): the
 // fades take 2 and 30 ticks. The pending call the test answers:
-// Game::CallBack (0x48D080), the fade's callback for the nuke.
+// the audio service (0x406F70), the first step of Game::CallBack (0x48D080,
+// real since wave 19a), the fade's callback for the nuke.
 #include "w12n_common.h"
 
 #include "anim/nukestrike.h"
@@ -255,7 +256,7 @@ void TestNukeStrike()
 	FileSystem::TEMPERAT_PAL = Uniform(30, 60, 90);
 	CurrentPalette = BytePalette();
 	int idles = 0;
-	Pending::Handler idle(0x48D080, [&]() { ++idles; });
+	Pending::Handler idle(0x406F70, [&]() { ++idles; });
 
 	// Not a campaign: the blast only.
 	SessionClass::Instance.GameMode = 1;

@@ -119,6 +119,32 @@ public:
 	// GetStrayStep x 5.97 (truncated) + 30 + SpotlightRadius leptons.
 	void Update() override;
 
+	// Slot 69 (+0x114): the light's circle on the ground and its beam from
+	// the building; `location` and `bounds` are not read. Nothing without
+	// a behaviour or an owner, for an owner that is not a living, powered,
+	// unfogged (+0x6E7) building, or, with fog of war, where the light's
+	// Location is fogged (MapClass::IsLocationFogged). The circle: a new
+	// SpotlightClass (size 0x10) at Location whose MovementRadius is 80, or
+	// for a following light farther from the owner (both GetCoords, the
+	// table square root) than SpotlightLocationRadius, 80 plus the stray
+	// step (worked out again in line, 0 inside the radius) held to 0..89;
+	// it is drawn (SpotlightClass::Draw) and deleted. The beam, when the
+	// light is at least w = GetStrayStep x 5.97 (truncated) +
+	// SpotlightRadius from the owner (Math::Length): two lines on
+	// DSurface::Temp (DrawMultiplyingLine_AZ, slot 14, clipped to the
+	// surface's GetRect, slot 30, and first to DSurface::ViewBounds by
+	// Line_In_Bounds) from the owner's GetCoords 430 leptons up to its
+	// Location turned by +a and by -a about the owner (a = the table asin
+	// of w over that distance; Matrix3D floats, the second end's base the
+	// owner's coordinates as floats), each point through CoordsToClient
+	// moved by the corner of ViewBounds; the brightening 0x4B - 6 x the
+	// stray step, the depths -AdjustForZ(owner Z + 400) and
+	// -AdjustForZ(Location Z + 250), the depth not written. Deliberate
+	// guards: without DSurface::Temp nothing is drawn (the original calls
+	// through null), and radii fewer than ten leptons apart give a stray
+	// step of 0 (the original divides by zero).
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
+
 	// Starts a behaviour: the speed is zeroed; Follow picks the nearest
 	// enemy infantry or vehicle in the 3x3 cells around the light (the
 	// owner's house decides who is an enemy) as the object to follow.

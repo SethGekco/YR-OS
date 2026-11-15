@@ -595,13 +595,15 @@ bool HouseClass::PlanBaseDefense(int nodeIndex, DynamicVectorClass<CellStruct> *
 void HouseClass::PlanBaseWalls()
 {
 	RulesClass const & rules = *RulesClass::Instance;
-	// The base area grown by a cell each way. NEEDS: the original also
-	// keeps it in the BaseClass words +0x64 .. +0x70 (HouseClass +0x5764),
-	// which BaseClass does not declare, so a save carries them as zero.
+	// The base area grown by a cell each way, kept as the wall area.
 	int const left = Base.BaseAreaX - 1; // +0x5754
 	int const top = Base.BaseAreaY - 1;
 	int const width = Base.BaseAreaWidth + 2;
 	int const height = Base.BaseAreaHeight + 2;
+	Base.WallAreaX = left; // +0x5764
+	Base.WallAreaY = top;
+	Base.WallAreaWidth = width;
+	Base.WallAreaHeight = height;
 
 	// The sides, in 16 bits: top and bottom walk east, left and right
 	// south; each ends before its end cell (the corners belong to the top
@@ -711,10 +713,11 @@ void HouseClass::PlanBaseWalls()
 	for (int i = 0; i < gateNodes.Count; ++i) {
 		Base.BaseNodes.AddItem(gateNodes.Items[i]);
 	}
-	Base.BaseAreaX = left;
-	Base.BaseAreaY = top;
-	Base.BaseAreaWidth = width;
-	Base.BaseAreaHeight = height;
+	// The wall area becomes the base area (read back from the house).
+	Base.BaseAreaX = Base.WallAreaX;
+	Base.BaseAreaY = Base.WallAreaY;
+	Base.BaseAreaWidth = Base.WallAreaWidth;
+	Base.BaseAreaHeight = Base.WallAreaHeight;
 }
 
 // gamemd 0x50C340 HouseClass::PlanWallAroundBuilding(int) (?)

@@ -155,5 +155,12 @@ public:
 	int BaseAreaY = 0;                           // +0x58
 	int BaseAreaWidth = 0;                       // +0x5C
 	int BaseAreaHeight = 0;                      // +0x60
+	// (?) The base area grown by a cell each way, where the wall plan
+	// (HouseClass::PlanBaseWalls) runs; it becomes the base area when the
+	// plan is done. Named by behavior (YRpp: part of unknown_54).
+	int WallAreaX = 0;                           // +0x64
+	int WallAreaY = 0;                           // +0x68
+	int WallAreaWidth = 0;                       // +0x6C
+	int WallAreaHeight = 0;                      // +0x70
 	HouseClass * Owner = nullptr;                // +0x74
 };

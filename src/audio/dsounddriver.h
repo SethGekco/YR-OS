@@ -23,6 +23,7 @@
 
 struct AudioChannelTag;
 struct AudioDeviceTag;
+struct AudioDriverNodeTag;
 
 namespace Platform {
 class IDirectSoundBuffer;
@@ -123,10 +124,11 @@ extern unsigned ThreadId;          // 0x87E874
 extern int ThreadUsers;            // 0x87E878  (?) how many devices opened the thread
 extern int ThreadRunning;          // 0x87E898  (?) 1 while the thread exists
 
-// (?) Opens DirectSound for `device` (in ECX): the DirectSound object
+// (?) Opens DirectSound for the driver node `node` (in ECX; Audio::
+// OpenDriver calls it through the driver's +0x14): the DirectSound object
 // (Platform::DirectSound_Create; Failed when there is none), the priority
-// level for the game's window (its answer not looked at), the device's
-// +0x18 set to 1, and the sound thread: started (stack 0x1000, priority 15)
+// level for the game's window (its answer not looked at), the node's
+// Opened (+0x18) set to 1, and the sound thread: started (stack 0x1000, priority 15)
 // the first time, with its block cleared and an interval of 0x21; one more
 // user otherwise. Failed when the thread cannot be made. 0 otherwise; a
 // priority that cannot be set is logged (dropped).
@@ -134,7 +136,7 @@ extern int ThreadRunning;          // 0x87E898  (?) 1 while the thread exists
 // InitializeCriticalSection of 0x87E880 at the start is left out (the
 // host's sound has no thread of its own; Lock and Unlock below leave the
 // section out too).
-int Open(AudioDeviceTag * device);
+int Open(AudioDriverNodeTag * node);
 
 // (?) The DirectSound object released and forgotten; with the thread
 // running one user less (never below 0), and with none left the thread is

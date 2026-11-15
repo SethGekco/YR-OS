@@ -5,6 +5,7 @@
 #include "map/waypointpathclass.h"
 #include "runtime/timer.h"
 
+class CCINIClass;
 class GadgetClass;
 class HouseClass;
 class Surface;
@@ -27,11 +28,12 @@ extern LayerClass LayerArray[5];
 class DisplayClass : public MapClass
 {
 public:
-	// The one map object (YRpp: MapClass::Instance, a MouseClass; this tree
-	// declares the hierarchy as far as DisplayClass). MapClass::Instance is
-	// a reference to it, so the cells and the placement state are one
-	// object as in the executable.
-	static DisplayClass Instance; // 0x87F7E8
+	// The one map object seen as its display layer: MouseClass::Instance
+	// (map/mouseclass.h), whose class chain is GScreenClass, MapClass,
+	// DisplayClass, RadarClass, PowerClass, SidebarClass, TabClass,
+	// ScrollClass, MouseClass as in the executable. Every layer's Instance
+	// is a reference to that object.
+	static DisplayClass & Instance; // 0x87F7E8
 
 	// Marks (or unmarks) the cells of the foundation being placed, centred
 	// on `center`, as holding a building; cells off the map are skipped and
@@ -397,6 +399,65 @@ public:
 	// (unknown_11D4, unknown_11DC) become `point`. Otherwise nothing.
 	void LeftMouseButtonClick(Point2D const * point);
 
+	// Slot 44 (+0xB0; YRpp RightMouseButtonClick) as the layers up to
+	// TabClass have it: nothing (a bare `ret 4`). ScrollClass's
+	// (0x693880) calls it first.
+	void RightMouseButtonClick(Point2D const * point);
+
+	// Slot 43 (+0xAC; YRpp vt_entry_AC) as every layer has it: nothing (a
+	// bare `ret 4`).
+	void vt_entry_AC(int unknown);
+
+	// MouseClass's slot 40 (+0xA0; YRpp GetLastMouseCursor, pure in
+	// DisplayClass): the cursor asked for last (MouseCursorLastIndex).
+	int GetLastMouseCursor() const;
+
+	// Slot 32 (+0x80; YRpp LoadFromINI; no layer above overrides it): the
+	// map of a scenario file (display/displayini.cpp). The file's read
+	// position goes back to the start. [Map] Size (the default 1, 1, 50,
+	// 50 is handed over, but INIClass::Read4Integers answers 0, 0, 0, 0
+	// for a missing entry) becomes the map: the cell vector set up (InitCells, slot 24) and the
+	// cells made (CreateEmptyMap(size, true, 0, true), slot 28, RadarClass's).
+	// Every cell of the walk gets a tile drawn by the scenario's randomizer
+	// (the clear tile; Fill=Water, case ignored: WaterSet and the three
+	// after it), [Map] Level (default 0) more on its level (a byte, it
+	// wraps) and SubTileIndex 0. [Map] Theater (default 0) becomes the
+	// scenario's theater and is handed to GScreenInit (slot 6). Progress 63
+	// and the game's idle work (Game::CallBack). The theater's types: the
+	// terrain types; the theater's tiles read (0x545150) unless it is the
+	// theater last loaded (then their use counts cleared); the scenario's
+	// UniqueID is then the value it had before the terrain types plus
+	// 10,000 (what those two counted is dropped); the overlay, building and
+	// animation types and the smudge types. Progress 65. The scenario's
+	// waypoints; when the home waypoint (HomeCell) is not defined it is set
+	// to the cell (W + H) / 2 on both axes (MapRect, toward zero). The
+	// cell of the home waypoint (the alternate one, AltHomeCell, when
+	// global variable 0 is set) becomes View4, View3, View2 and View1 and
+	// the view is centred on it (the cell's centre, height 0). Each key of
+	// [CellTags] is a cell number (X = n % 128, Y = n / 128 for
+	// ScenarioClass::NewINIFormat below 4, else X = n % 1000, Y = n /
+	// 1000; C division) and its value a tag type's name (made when not
+	// known): when the cell has no tag yet, the type's tag (TagClass::
+	// GetInstance; none: nothing) is given the cell as its default
+	// coordinates and attached to the cell. Progress 67. The map's
+	// packs IsoMapPack, IsoMapPack2 .. IsoMapPack5 (uuencoded, read into
+	// a 640 x 400 two-byte scratch surface's block, at most its size) each
+	// read when present (Read_IsoMapPack .. Read_IsoMapPack5). Progress 68.
+	// The tiles the map shows (LoadMapTiles(all: ArmageddonMode or
+	// unknown_A8ED5D, rmg: the scenario's IsRandom)). Progress 69. [Map]
+	// LocalSize (MapRect handed over as the default; missing: 0, 0, 0, 0)
+	// becomes VisibleRect and is handed to the radar (SetVisibleRect); the lowest cell level worked out
+	// (LowestCellLevel); the theater the last loaded.
+	void LoadFromINI(CCINIClass & ini);
+
+	// (?) The byte at 0xA8ED5D (no name in YRpp): while it is set, the
+	// main menu (0x52D9A0) goes straight to its case 8 and the scenario
+	// start (0x683AB0) takes the scenario name from 0xA83E48; LoadFromINI
+	// hands LoadMapTiles `all` (as in Armageddon mode). MERGE: a game global
+	// (beside Unsorted::ArmageddonMode, 0xA8ED6B); declared here until its
+	// owner names it.
+	static bool unknown_A8ED5D; // 0xA8ED5D
+
 	// Slot 47 (+0xBC; YRpp LeftMouseButtonDown): the left button is held at
 	// `point` (view pixels). While a band is being dragged (and not in
 	// planning or beacon mode): the point held to the view (0 ..
@@ -461,15 +522,17 @@ public:
 	long Load(IStream * stream);
 	long Save(IStream * stream);
 
-	// Slot 31 of the map object's own vtable (MouseClass, 0x7E1964; 0x5BE6D0),
-	// not converted: the whole map object into a saved game (the
-	// sidebar's and radar's parts first, the scenario's theater, the
-	// object's 0x556C-byte image, which covers the layers this tree
-	// declares as separate classes, the per-cell and zone arrays, the
-	// crates, every allocated cell through OleSaveToStream, the tagged
-	// cells and the destroyed bridges). Reached through Pending until the
-	// map object's layers are one class; Game::Save_All calls it and drops
-	// its answer.
+	// The loading constructor's DisplayClass part (0x6AC840, YRpp
+	// DisplayClass(NoInitClass)): MapClass's (MapClass::ConstructNoInit)
+	// and the saved mouse colour (SavedMouseColor, +0x11CC .. +0x11CE)
+	// zero. MouseClass::Load runs it (through SidebarClass's) over the
+	// object its image was read into.
+	void ConstructNoInit();
+
+	// Not a game function: the map object's writer (MouseClass::Save,
+	// 0x5BE6D0, slot 31 of its own vtable 0x7E1964) for the callers that
+	// reach the object as a DisplayClass (Game::Save_All, which drops its
+	// answer). Forwards to MouseClass::Instance.Save.
 	long Save_Mouse(IStream * stream);
 
 	// Slot 34 (+0x88; YRpp InitGUI): the window InfoWindow names, when

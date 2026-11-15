@@ -1,14 +1,16 @@
 #pragma once
 
+#include "runtime/fpu.h"
+
 #include <cstddef>
 #include <new>
 
 // The game's hashed dictionary (YRpp Dictionary.h; 0x38 bytes): TableSize
 // buckets of linked nodes, a key's bucket its hash (HashFunction, a
 // __fastcall) masked to TableBits bits. The layout, the lookups, the
-// insertion and the growth are declared; removal and shrinking are not
-// converted. The executable's own copies for the owner-drawn dialogs'
-// dictionary are instantiated in ui/ownerdrawtooltip.cpp.
+// insertion, the growth, the removal and the shrinking are declared. The executable's own copies for the owner-drawn dialogs'
+// dictionary are instantiated in ui/ownerdrawtooltip.cpp, those of the
+// window procedure dictionaries in ui/ownerdrawcontrols.cpp.
 template<class K, class V>
 struct Dictionary
 {
@@ -20,6 +22,37 @@ struct Dictionary
 		V Value;
 		Node * Next = nullptr;
 	};
+
+	// No table (every field zero): what a test fills in.
+	Dictionary() = default;
+
+	// (?) An empty table of `size` buckets rounded down to a power of two
+	// (TableBits: how many times `size` halves before it is 0, less one;
+	// one bucket for a size of 0 or 1), the buckets zeroed (operator new),
+	// `hash` as HashFunction, ShrinkThreshold 0.2, ExpandThreshold 0.8 and
+	// MinTableSize `size`; Count and KeepSize clear, Log2Size 0 (the
+	// halving's last value). Inline in the executable's start-up
+	// constructors (0x600A50 and others). Named by behavior.
+	Dictionary(unsigned size, unsigned (*hash)(K const & key)) :
+		ShrinkThreshold(0.2), ExpandThreshold(0.8), MinTableSize(static_cast<int>(size))
+	{
+		unsigned halves = 0;
+		unsigned rest = size;
+		do {
+			++halves;
+			rest >>= 1;
+		} while (rest != 0);
+		Log2Size = rest;
+		TableBits = halves - 1;
+		TableSize = 1u << (TableBits & 31);
+		Count = 0;
+		KeepSize = false;
+		Table = static_cast<Node **>(::operator new(static_cast<std::size_t>(TableSize) * sizeof(Node *))); // 0x7C8E17
+		for (unsigned i = 0; i < TableSize; ++i) {
+			Table[i] = nullptr;
+		}
+		HashFunction = hash;
+	}
 
 	// The bucket of `key`: HashFunction(key) & ((1 << TableBits) - 1) (shl
 	// by cl: the count masked to five bits). YRpp's key_hash.
@@ -79,6 +112,81 @@ struct Dictionary
 			Expand();
 		}
 		return true;
+	}
+
+	// (?) `key` taken out: false at once while Count is 0 or when its
+	// bucket is empty. Otherwise the chain is walked from its head; the
+	// node holding `key` (the first, as Find sees it) is unlinked, its value
+	// copied into `*value` and the node freed (the key's destructor), Count
+	// one less: true; false when no node holds it. Either way the table then
+	// halves (Shrink) when the load before the removal, (Count - 1) /
+	// TableSize as a float (x87: chopped to double, then to float), is at
+	// most ShrinkThreshold, TableSize is above MinTableSize and KeepSize is
+	// clear. Quirk kept: a key that is not there can shrink the table too.
+	// Named by behavior.
+	bool Remove(K const & key, V * value)
+	{
+		if (Count == 0) {
+			return false;
+		}
+		float const load = FPU::Chop_To_Float(FPU::Chop_Divide(static_cast<double>(Count - 1), static_cast<double>(TableSize)));
+		Node *& bucket = Table[KeyHash(key)];
+		Node * node = bucket;
+		if (node == nullptr) {
+			return false;
+		}
+		bool removed = false;
+		if (node->Key == key) {
+			*value = node->Value; // rep movsd over the value
+			bucket = node->Next;
+			delete node; // the key's destructor, then 0x7C8B3D
+			--Count;
+			removed = true;
+		} else {
+			Node * previous = node;
+			for (node = node->Next; node != nullptr; previous = node, node = node->Next) {
+				if (node->Key == key) {
+					*value = node->Value;
+					previous->Next = node->Next;
+					--Count;
+					delete node;
+					removed = true;
+					break;
+				}
+			}
+		}
+		if (static_cast<double>(load) <= ShrinkThreshold && TableSize > static_cast<unsigned>(MinTableSize)
+			&& !KeepSize) { // fcomp against the double; cmp byte 1
+			Shrink();
+		}
+		return removed;
+	}
+
+	// (?) The table halves (TableBits one less), the new one zeroed, every
+	// node moved to the head of its new bucket (the old buckets in order,
+	// each chain from its head) and the old table freed. Inline (twice) in
+	// Remove. Named by behavior.
+	void Shrink()
+	{
+		unsigned const oldSize = TableSize;
+		Node ** const old = Table;
+		TableSize = oldSize >> 1;
+		--TableBits;
+		Table = static_cast<Node **>(::operator new(static_cast<std::size_t>(TableSize) * sizeof(Node *))); // 0x7C8E17
+		for (unsigned i = 0; i < TableSize; ++i) {
+			Table[i] = nullptr;
+		}
+		for (int i = 0; i < static_cast<int>(oldSize); ++i) {
+			Node * node = old[i];
+			while (node != nullptr) {
+				Node *& bucket = Table[KeyHash(node->Key)];
+				Node * const next = node->Next;
+				node->Next = bucket;
+				bucket = node;
+				node = next;
+			}
+		}
+		::operator delete(old); // 0x7C8B3D
 	}
 
 	// (?) Nothing while KeepSize is set; else the table doubles (TableBits

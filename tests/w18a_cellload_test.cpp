@@ -208,6 +208,7 @@ void TestImage()
 	Check("image: RadLevel's eight bytes", rad == 123.25);
 	Check("image: the tail", view.Word(4 + 0x148) == 2 && view.Word(4 + 0x14C) == 0x1110 && view.Word(4 + 0x150) == 0x2220);
 	source.FoggedObjects = nullptr;
+	source.PixelFX = nullptr; // an id, not a glint: the destructor deletes one (wave 19a)
 }
 
 void TestLoad()
@@ -221,6 +222,7 @@ void TestLoad()
 	ByteStream stream;
 	stream.Bytes = Saved(source);
 	source.FoggedObjects = nullptr;
+	source.PixelFX = nullptr; // an id, not a glint: the destructor deletes one (wave 19a)
 
 	// The cell in the map's place is deleted and replaced.
 	auto * const old = new Counted;
@@ -283,6 +285,7 @@ void TestFailures()
 	Fill(source);
 	std::vector<unsigned char> const bytes = Saved(source);
 	source.FoggedObjects = nullptr;
+	source.PixelFX = nullptr; // an id, not a glint: the destructor deletes one (wave 19a)
 
 	// The address read failing: its answer, the cell as it was.
 	Failing first;

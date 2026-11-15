@@ -3752,6 +3752,81 @@ tests.
   (0x505F80, the co-op accept-flag helpers, BrainClass 0x43A700 and
   0x43A7E0).
 
+## Decisions of wave 19a (2026-11-15)
+
+Three subsystem agents at once, each on its own files: foundation (100
+functions, 50,530 bytes, `tests/w19a_*`), layers (45, about 28,800 bytes,
+`tests/w19g_*`) and network (71, 37,290 bytes, `tests/w19n_*`). Pending
+seams went from 14 to 24. The ledger stands at 14,756 converted or verified
+functions, 71.6% of code bytes, and 1,124 tests.
+
+- Foundation: the GameOptionsClass constructor 0x5FA350; BuildingClass
+  Mission_Attack 0x44ACF0, Mission_Repair 0x44B780, Mission_Missile 0x44C980
+  and ReadINI 0x44F820 with TechnoClass slot 178; UI::StandardWndProc
+  0x622B50 and its OwnerDraw callees (Paint, DrawItem, the child-control
+  setup, ScaleControls, the campaign-menu transition); the PCX loader; the
+  score art; the audio driver node (AudioDeviceTag as an AudioListNode,
+  AudioIDXData +0x110..+0x11C) with the mixer start / stop; the HouseClass
+  constructor 0x4F54A0 and the House and LightSource class factories;
+  ConnectionPointClass and EnumConnectionsClass; FoggedObjectClass::DrawIn
+  0x4D1890; BuildingLightClass::DrawIt; TechnoClass::IsPsychicSensed;
+  ScenarioClass::Finish_Start 0x684C30; INIClass::ReadRTTIName and
+  CCINIClass::GetCRC.
+- Layers: the map layers are one object, as in the executable (no "MERGE:
+  this object" note is left); MouseClass Load 0x5BDF70, Save 0x5BE6D0 and
+  its no-init constructor with the no-init chain of Sidebar, Display and Map
+  (Game::Load_All and Save_All call them); TacticalClass::Render 0x6D3D10
+  with the tile, fog, extra, pixel-effect and waypoint passes;
+  GScreenClass::Render reworked; DisplayClass::LoadFromINI 0x4ACE70; the
+  bridge repair (RepairBridgeSpan, RepairAt for wood and concrete, the
+  subzone relink); PixelFXClass.
+- Network: EventClass::Execute_DoList 0x64C380 and Group_MegaMissions;
+  Game::Process_Network_Events 0x6475F0; EventClass::Execute 0x4C6CB0; the
+  SessionClass constructor 0x6970A0; Game::CallBack 0x48D080 and the global
+  channel service; the WOL Online, Page and Reply commands; the co-op
+  options packet and score table; the campaign score screens; NetQueue send,
+  cache and build; PacketClass; FirewallHelperClass; OwnerTalkClass router
+  start; MPGameModeClass::FirstValidMapIndex and the mode Allocate slots.
+- Modelling: COM connection points are AbstractClass-based with cookie 0;
+  window procedures are code addresses (`uintptr_t`); the HWND dictionaries'
+  start-up constructors build real 128-bucket tables;
+  FirewallHelperClass::Instance is at 0xABFEC8; the NetQueue globals
+  (Timings at 0xAFA358, EventSizes, the run cache) are declared;
+  SpotlightClass::RadiusScale is 90 bytes.
+- Deliberate changes, each commented: stale stack words of Mission_Attack
+  and Mission_Missile are 0; the bridge repair's uninitialized rectangle and
+  side cells are zero; Send_Public_Game_Options bounds its strcpy to 400
+  bytes and its online strncpy to 1,023 characters; the uninitialized
+  mangler-query bytes are zeroed; UDP interface reads are skipped when there
+  is no UDP interface; null guards in Paint, DrawSideArt, DrawIn,
+  Finish_Start, RunModalDialog and DirectDrawWrap::Restore.
+- Quirks kept: BuildingClass::ReadINI caps the upgrade count at 3;
+  Dictionary::Remove shrinks even on a miss; GetKeyboardKeyString shares one
+  name buffer between keys; the Yuri small score shapes are the Soviet ones;
+  FirewallHelperClass::Read_Settings fills only the saved behaviour and
+  delta, so detection runs again every session; Mission_Missile launches on
+  its first call.
+- Test rules: the real GameOptionsClass defaults include SidebarMode = true,
+  so tests whose layout assumes a left sidebar set it false; tests that
+  write fixed-name files chdir into their own `<test>.d` directory (ctest's
+  parallel tests share one working directory); fogged drawing is tested with
+  `tests/w19a_fogprobe.h`; chat output is faked with
+  `tests/w19n_fakechat.h`; the TacticalClass destructor nulls Instance, so
+  tests keep their views static.
+- Owed to the next pass: MapClass::CreateEmptyMap 0x565C10 (5,374 bytes,
+  needs a CellClass image copy); the layer constructor and destructor
+  chains; CellClass DrawBlankTile 0x480180, DrawTile 0x480350 and
+  DrawTileExtra 0x4802A0 after 0x547CF0 and 0x547230;
+  IsometricTileTypeClass::LoadTiles 0x545150; LaserDrawClass::DrawAll
+  0x550240 and RadBeam::DrawAll 0x6591B0; HouseClass Place_Object 0x4FB0E0
+  and Become_Computer 0x50A5C0; Audio::Service 0x406F70 (30 tests answer
+  it); Print_CRCs_Current_Player 0x64DEA0, Wait_For_Players 0x648710 and
+  SendStatisticsPacket 0x6C6F50; FirewallHelperClass Detect_Behavior
+  0x5D9410; 0x519630 (calls the bridge repair); the unledgered helpers the
+  reports list (0x600660, 0x775B40, the score dialog procedures 0x46DFD0 and
+  0x470D30, the PacketClass field getters 0x625D20..0x625EF0, the
+  FirewallHelperClass constructor 0x5D8FB0).
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

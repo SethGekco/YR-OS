@@ -19,6 +19,11 @@ void RegisterGameEndTime();
 // caller.
 void SendStatisticsPacket(bool flag);
 
+// (?) Set once the game's statistics have been sent (SendStatisticsPacket
+// sets it); Execute_DoList sends them only while it is clear. Named by
+// behavior.
+extern bool StatisticsSent; // 0xA8F900
+
 // (?) The three words, named by behavior.
 extern unsigned GameStartTime;        // 0xB0BD28
 extern unsigned GameStartTimeHigh;    // 0xB0BD2C what the original stores here is an uninitialized stack word

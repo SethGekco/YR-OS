@@ -207,7 +207,7 @@ void TestRefreshCell()
 	// The right edge of the playable area (column 2 * 6 - 1): one wide.
 	{
 		RadarRig rig(64, 48);
-		MapClass::Instance.VisibleRect.Width = 6;
+		rig.Radar.VisibleRect.Width = 6; // the radar's own map part (+0x104; wave 19g merge)
 		rig.Radar.unknown_1490 = 10;
 		rig.Radar.unknown_1498 = 5;
 		rig.Radar.unknown_1240 = 40;

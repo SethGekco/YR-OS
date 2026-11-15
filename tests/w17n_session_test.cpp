@@ -12,8 +12,8 @@
 // multiplayer map's checks (MultiMission); the options read back
 // (SessionOptionsClass::Read, with the rules' defaults), the chat settings
 // written, the lobby's random sides and colours made (Process_Random_
-// Assignments, with and without a game mode). The callback (0x48D080) and
-// Sleep are recorders; the loading screen's progress (0x643C50, real since
+// Assignments, with and without a game mode). The callback (0x48D080, real
+// since wave 19a: its audio service 0x406F70) and Sleep are recorders; the loading screen's progress (0x643C50, real since
 // wave 17b) is checked by its effect on ProgressScreenClass::Instance.
 // Expected values by hand from the pseudocode; the random draws replayed
 // from a captured Randomizer twin.
@@ -826,7 +826,10 @@ void TestRandomAssignments()
 int main()
 {
 	Platform::SleepHandler = Record_Sleep;
-	Pending::Handler callback{0x48D080, []() {
+	// Game::CallBack (real since wave 19a) also services the global channel
+	// in GameMode 3 and 4 (Game::Service_Global_Channel, 0x48D1E0, real
+	// since wave 19a; with the IPX manager idle it only pumps).
+	Pending::Handler callback{0x406F70, []() {
 		++Callbacks;
 		if (OnCallback) {
 			OnCallback();

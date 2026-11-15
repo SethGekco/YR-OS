@@ -5,15 +5,348 @@
 SessionClass SessionClass::Instance;
 
 #include <cstdlib>
+#include <cstring>
+
+#include "game/globals.h"
+#include "game/initialvalues.h"
+#include "ipx/ipxconnclass.h"
+#include "runtime/systemtimer.h"
+#include "session/wol.h"
+
+// gamemd 0x6970A0 SessionClass::SessionClass()
+SessionClass::SessionClass()
+{
+	// The members' own constructors ran first in the executable, in the
+	// order of their offsets: the three option sets (below), the eight
+	// MPStats addresses, the vectors (DynamicVectorClass's defaults), the
+	// addresses (IPXAddressClass(): the broadcast address; the route
+	// server's at +0x296C is RouteServer::Address and the one at +0x2978
+	// UDPInterfaceClass::LoopbackAddress here, statics with their own
+	// constructors), the message list (+0xA28; MessageListClass::Instance
+	// here), RecordFile
+	// (CCFileClass(), 0x473A80) and the eight system-clock countdowns.
+	MPGameMode = nullptr; // +0x04
+	SessionOptionsClass * const options[3] = {&Skirmish, &LAN, &WOL}; // +0x18C, +0x208, +0x284
+	for (SessionOptionsClass * const set : options) {
+		set->MPGameMode = 0;   // +0x00
+		set->ScenIndex = 0;    // +0x04
+		set->GameSpeed = 1;    // +0x08
+		set->Credits = 10000;  // +0x0C
+		set->UnitCount = 10;   // +0x10
+		set->ShortGame = true; // +0x14 .. +0x18
+		set->SuperWeaponsAllowed = true;
+		set->BuildOffAlly = true;
+		set->MCVRepacks = true;
+		set->CratesAppear = true;
+		for (int slot = 0; slot < 8; ++slot) { // +0x1C
+			set->SlotData[slot][0] = 0;
+			set->SlotData[slot][1] = 0;
+			set->SlotData[slot][2] = 0;
+		}
+	}
+	for (CDTimerClass & timer : unknown_2F8C) { // +0x2F8C, 0xC apart
+		timer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+		timer.TimeLeft = 0;
+	}
+	unknown_30C8 = false; // +0x30C8 (written again below)
+	GameMode = 0;         // +0x00
+	CommProtocol = 2;     // +0x14
+	// The game options (+0x18): MPModeIndex (+0x18) is not written, nor are
+	// the difficulties, starts and allies of the AI slots. The bytes at
+	// +0x10 .. +0x14 and MCVRedeploy are also read through Unsorted's
+	// globals (Crates, SWAllowed, BuildOffAlly, MCVRedeploy), which start
+	// at 0 as these do.
+	Config.ScenarioIndex = 0;          // +0x1C
+	Config.Bases = true;               // +0x20
+	Config.Money = 0;                  // +0x24
+	Config.BridgeDestruction = false;  // +0x28
+	Config.Crates = false;             // +0x29
+	Config.unknown_1D = false;         // +0x35
+	Config.UnitCount = 0;              // +0x38
+	Config.ShortGame = false;          // +0x2A
+	Config.SWAllowed = false;          // +0x2B
+	Config.BuildOffAlly = false;       // +0x2C
+	Config.GameSpeed = 0;              // +0x30
+	Config.MultiEngineer = false;      // +0x34
+	Config.AlliesAllowed = false;      // +0xE4 .. +0xE8
+	Config.HarvesterTruce = false;
+	Config.CaptureTheFlag = false;
+	Config.FogOfWar = false;
+	Config.MCVRedeploy = false;
+	Config.AIDifficulty = 1;           // +0x40
+	UniqueID = 0;                      // +0x144
+	Handle[0] = 0;                     // +0x148
+	idxSide = 0;                       // +0x174
+	idxSide2 = -1;                     // +0x178
+	PlayerColor = 2;                   // +0x15C
+	unknown_160 = -1;                  // +0x160
+	Side = idxSide;                    // +0x184
+	Side2 = idxSide2;                  // +0x188
+	Color = PlayerColor;               // +0x17C
+	Color2 = unknown_160;              // +0x180
+	WOLTaunts = true;                  // +0x1ED9
+	LANTaunts = true;                  // +0x1ED8
+	AnimateInternetMessages = true;    // +0x1FC1
+	AnimateLanMessages = true;         // +0x1FC0
+	std::memset(Ports, 0, sizeof(Ports)); // +0x307A, 16 bytes
+	unknown_3078 = false;              // +0x3078
+	unknown_306C = false;              // +0x306C
+	unknown_306E = 0;                  // +0x306E
+	unknown_3070 = 0;                  // +0x3070
+	unknown_2FF0 = 0x4E2;              // +0x2FF0
+	unknown_2FF4 = 0;                  // +0x2FF4
+	unknown_3018 = true;               // +0x3018
+	unknown_2F48 = false;              // +0x2F48
+	unknown_301C = 0;                  // +0x301C
+	// Two globals of the online code are cleared too (rep stos of 0x800 and
+	// 0x40 dwords).
+	std::memset(WOL::ManglerHosts, 0, sizeof(WOL::ManglerHosts)); // 0xB73E44
+	std::memset(WOL::ManglerPorts, 0, sizeof(WOL::ManglerPorts)); // 0xB76338
+	MultiplayerObserver = 0;           // +0x300
+	Unknown_304 = 0;                   // +0x304
+	LastNickSlot = -1;                 // +0x30C
+	WOLLimitResolution = false;        // +0x308
+	Game::Network::UseRouteServer = false; // +0x2968 (0xA8DBA0, a global here: MERGE)
+	std::memset(MasterPlayerName, 0, sizeof(MasterPlayerName)); // +0x3020, 42 bytes
+	MasterPlayerID = -1;               // +0x3074
+	unknown_308C = 0;                  // +0x308C
+	UseRouter = true;                  // +0x3090
+	unknown_3094 = -1;                 // +0x3094
+	ChoosingHost = false;              // +0x3098
+	Game::Network::RouteResponse = 20; // +0x309C (0xA8E2D4, a global here: MERGE)
+	unknown_30A0 = 0;                  // +0x30A0
+	unknown_30A4 = 0;                  // +0x30A4
+	unknown_30A8 = -1;                 // +0x30A8
+	RouteServer::OwnPort &= ~0xFFFF;   // +0x2984 (0xA8DBBC, a global here: MERGE): its low word
+	field_688 = false;                 // +0x688
+	SawCompletion = false;             // +0x689
+	OutOfSync = false;                 // +0x68A
+	MPlayerMax = 8;                    // +0x310
+	Game::Network::MaxAhead = 15;      // +0x318 (0xA8B550, a global here: MERGE)
+	MaxMaxAhead = 15;                  // +0x330
+	MPlayerCount = 0;                  // +0x314
+	Game::Network::FrameSendRate = 5;  // +0x31C (0xA8B554, a global here: MERGE)
+	// DesiredFrameRate (+0x320, Game::Network::RequestedFPS) is not written.
+	// MPStats (+0x33C, 0xD0 dwords) zeroed after their addresses were made:
+	// the addresses end up all zero, not the broadcast address.
+	for (MPStatsType & stats : MPStats) {
+		std::memset(stats.Name, 0, sizeof(stats.Name));
+		stats.MaxRoundTrip = 0;
+		stats.Resends = 0;
+		stats.Lost = 0;
+		stats.PercentLost = 0;
+		stats.MaxAvgRoundTrip = 0;
+		stats.FrameSyncStalls = 0;
+		stats.CommandCoundStalls = 0;
+		std::memset(stats.Address.NetworkNumber, 0, sizeof(stats.Address.NetworkNumber));
+		std::memset(stats.Address.NodeAddress, 0, sizeof(stats.Address.NodeAddress));
+	}
+	PrecalcMaxAhead = 0;               // +0x334
+	PrecalcDesiredFrameRate = 0;       // +0x338
+	Unsorted::EnableMPDebug = false;   // +0x67C (0xA8B8B4, a global here: MERGE)
+	Unsorted::DrawMPDebugStats = false; // +0x67D (0xA8B8B5, a global here: MERGE)
+	LoadGame = 0;                      // +0x680
+	SaveGame = 0;                      // +0x684
+	LastMessage[0] = 0;                // +0x1EDA
+	unknown_1FBC &= ~1u;               // +0x1FBC: bit 0 cleared
+	RecordFile.SetFileName("RECORD.BIN"); // +0x2354, slot 2; the string at 0x83EEAC
+	Unsorted::RecordingFlag &= ~7u;    // +0x23C0 (0xA8D5F8, a global here: MERGE): Record, Play, Attract
+	HasDestNet = 0;                    // +0x23C4
+	unknown_23D4 = false;              // +0x23D4
+	unknown_23D5 = true;               // +0x23D5
+	InLobby = false;                   // +0x23D6
+	Game::NetworkText[0] = 0;          // +0x23D8 (0xA8D610, a global here: MERGE)
+	GlobalReceiveProductID = 0;        // +0x25D8
+	Suspended = 0;                     // +0x287C
+	Game::Network::LatencyFudge = 1;   // +0x2964 (0xA8DB9C, a global here: MERGE)
+	PacketBufferLength = 0x22E;        // +0x2808
+	for (int & word : unknown_908) {   // +0x908, 8 dwords
+		word = 0;
+	}
+	for (int & word : unknown_928) {   // +0x928, 0x40 dwords
+		word = -1;
+	}
+	ModemFlags |= 1;                   // +0x2880
+	PhoneIndex = 0;                    // +0x2884
+	SerialDefaults.Port = 0x2F8;       // +0x2888
+	SerialDefaults.IRQ = 3;            // +0x288C
+	SerialDefaults.Baud = 9600;        // +0x2890
+	SerialDefaults.DialMethod = 0;     // +0x2894
+	SerialDefaults.InitStringIndex = -1;    // +0x2898
+	SerialDefaults.CallWaitStringIndex = 0; // +0x289C
+	SerialDefaults.CallWaitString[0] = 0;   // +0x28A8 strcpy of "" (0x889F64)
+	unknown_28F8 = 0;                  // +0x28F8
+	unknown_30AC = 0x7FFFFFFF;         // +0x30AC
+	unknown_30B0 = 0;                  // +0x30B0
+	unknown_30B4 = 0;                  // +0x30B4
+	unknown_30B8[0] = InitialValues::g_b07740; // +0x30B8 .. +0x30C0
+	unknown_30B8[1] = InitialValues::g_b07744;
+	unknown_30B8[2] = InitialValues::g_b07748;
+	unknown_30C8 = false;              // +0x30C8
+	unknown_30CC = 0;                  // +0x30CC
+	unknown_30D0 = 0;                  // +0x30D0
+	PrintCRCFrame = 0;                 // +0x30D4
+	unknown_2878 = false;              // +0x2878
+	Config.AIPlayers = 0;              // +0x3C
+	for (int i = 0; i < 8; ++i) {
+		Config.AISlots.Countries[i] = -1; // +0x64
+		Config.AISlots.Colors[i] = -1;    // +0x84
+	}
+	unknown_0C = 0;                    // +0x0C
+	unknown_10 = 0;                    // +0x10
+	ScenarioFilename[0] = 0;           // +0x6A8
+	unknown_8CC = 0;                   // +0x8CC
+	unknown_8D0 = false;               // +0x8D0
+	ScenarioMaxPlayers = 0;            // +0x8D4
+}
+
+#include "event/eventclass.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "session/nodenametype.h"
+#include "ipx/ipxmanagerclass.h"
+#include "map/mapclass.h"
+#include "messagelist/messagelistclass.h"
+#include "platform/wprintf.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "session/ownertalkclass.h"
+#include "text/stringtable.h"
+#include "ui/netshare.h"
+
+#include <cstdarg>
+
+namespace {
+
+char const NetDlgSource[] = "D:\\ra2mdpost\\NetDlg.CPP"; // 0x831214
+
+// swprintf (0x7CA564) into a stack buffer of `capacity` characters; the
+// executable does not bound it (cut here).
+void Format_Text(WideChar * out, std::size_t capacity, WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(out, capacity, format, args);
+	va_end(args);
+}
+
+} // namespace
+
+// gamemd 0x5DA750 SessionClass::Destroy_Connection(int, int)
+void SessionClass::Destroy_Connection(int id, int error)
+{
+	SessionClass & session = Instance;
+	HouseClass * const house = HouseClass::ArrayItems[id]; // 0xA8022C, unchecked
+	if (house == nullptr || !house->IsHumanPlayer) { // +0x1EC
+		return;
+	}
+	WideChar text[136];
+	text[0] = 0;
+	if (error == 1) {
+		Format_Text(text, 136, StringTable::LoadString("TXT_CONNECTION_LOST", nullptr, NetDlgSource, 0x1D0),
+			house->UIName); // 0x83122C; +0x1602A
+	} else if (error == 0) {
+		Format_Text(text, 136, StringTable::LoadString("TXT_LEFT_GAME", nullptr, NetDlgSource, 0x1D2),
+			house->UIName); // 0x831204
+	}
+	if (text[0] != 0) { // wcslen 0x7CA405
+		int const timeout = FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->MessageDelay, 900.0)); // +0x14C0; 0x7E27F8
+		MessageListClass::Instance.AddMessage(nullptr, 0, text, house->Type->ColorSchemeIndex, 0x4046, timeout,
+			false); // 0x5D3BA0; +0x34 +0xC0
+		MapClass::Instance.RedrawSidebar(0); // 0x4F42F0
+	}
+	IPXManagerClass::Instance.Delete_Connection(id); // 0x540F00 on 0xA8E9C0
+	bool chooseHost = true;
+	if (error != 0) {
+		if (Unsorted::CurrentFrame == 0) { // 0xA8ED84
+			house->MarkGameOver(); // 0x4FC980
+		} else {
+			EventClass const event(HouseClass::CurrentPlayer->ArrayIndex, EventType::RemovePlayer, id); // 0x4C6720
+			EventClass::OutList.Add(event); // inlined; dropped when full
+		}
+	} else {
+		chooseHost = false;
+		if (session.GameMode == 4) {
+			if (WOL::Tournament != 0) { // 0xB779C4
+				house->MarkGameOver();
+			}
+			if (session.GameMode == 4 && Game::Network::UseRouteServer) { // 0xA8DBA0
+				OwnerTalkClass::Instance.Remove_Player(id); // 0x6646C0
+				chooseHost = true;
+			}
+		}
+	}
+	if (chooseHost && session.GameMode == 4 && Game::Network::UseRouteServer && session.Am_I_Master(house)) {
+		session.ChoosingHost = true; // 0xA8E2D0
+		int const host = OwnerTalkClass::Instance.Choose_Host(); // 0x664440
+		HouseClass const * const hostHouse = host != -1 ? HouseClass::ArrayItems[host] : nullptr;
+		if (hostHouse != nullptr) {
+			if (NodeNameType::Array.Count > 2) { // 0xA8DA84
+				IPXAddressClass const * address = nullptr;
+				for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+					if (NodeNameType::Array.Items[i]->HouseIndex == host) { // +0x6F
+						address = reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[i]->Address); // +0x28
+						RouteServer::OwnPort = (RouteServer::OwnPort & ~0xFFFF) | session.Ports[i]; // 0xA8DBBC; 0xA8E2B2
+						break;
+					}
+				}
+				// The executable reads the address of a null node when no
+				// node has the host's index; the route server's address is
+				// left as it is then.
+				if (address != nullptr) {
+					unsigned char network[4];
+					unsigned char node[6];
+					address->Get(network, node);              // 0x53EDA0
+					RouteServer::Address.Set(network, node, 0); // 0x53ED20 on 0xA8DBA4
+				}
+				IPXManagerClass::Instance.Set_Second_Address(&RouteServer::Address); // 0x543050
+			}
+			for (int i = 0; i < 21; ++i) { // wcscpy 0x7CA489 to 0xA8E258 (unbounded there)
+				session.MasterPlayerName[i] = hostHouse->UIName[i];
+				if (hostHouse->UIName[i] == 0) {
+					break;
+				}
+			}
+			session.MasterPlayerID = host; // 0xA8E2AC
+			if (session.Am_I_Master(nullptr)) {
+				OwnerTalkClass::Instance.Send_Player_List(); // 0x6639D0
+			}
+		}
+	}
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+		NodeNameType * const node = NodeNameType::Array.Items[i];
+		if (node->HouseIndex != id) { // +0x6F
+			continue;
+		}
+		for (NodeNameType *& row : session.PlayerRowNodes) { // 0xA8DA90 .. 0xA8DAB0
+			if (row == node) {
+				row = NetShare::OpenSlot; // 0xAC119C
+				break;
+			}
+		}
+		// The node deleted (0x7C8B3D), then its pointer looked for (slot 4,
+		// FindItemIndex: `i`, the first equal) and that entry taken out
+		// (inlined).
+		int const index = NodeNameType::Array.FindItemIndex(node);
+		::operator delete(node);
+		NodeNameType::Array.RemoveItem(index);
+		session.Remove_Port(i); // 0x69BBF0
+		if (session.GameMode == 4 && Game::Network::UseRouteServer) {
+			OwnerTalkClass::Instance.Remove_Player(id);
+		}
+		break;
+	}
+	--session.MPlayerCount; // 0xA8B54C
+}
 
 // gamemd 0x697840 SessionClass::~SessionClass()
 SessionClass::~SessionClass()
 {
 	// Each entry freed and taken out from the front (DynamicVectorClass::
 	// RemoveItem(0) inlined: the rest moved down a slot).
-	while (unknown_vector_2914.Count != 0) {
-		::operator delete(unknown_vector_2914.Items[0]); // 0x7C8B3D
-		unknown_vector_2914.RemoveItem(0);
+	while (InitStrings.Count != 0) {
+		::operator delete(InitStrings.Items[0]); // 0x7C8B3D
+		InitStrings.RemoveItem(0);
 	}
 	while (WaitTexts.Count != 0) {
 		std::free(WaitTexts.Items[0]); // 0x7C93E8
@@ -350,6 +683,7 @@ void GameOptionsType::Pack_Image(unsigned char * image) const
 	image[0x14] = BuildOffAlly ? 1 : 0;
 	Put32(image, 0x18, static_cast<unsigned>(GameSpeed));
 	image[0x1C] = MultiEngineer ? 1 : 0;
+	image[0x1D] = unknown_1D ? 1 : 0;
 	Put32(image, 0x20, static_cast<unsigned>(UnitCount));
 	Put32(image, 0x24, static_cast<unsigned>(AIPlayers));
 	Put32(image, 0x28, static_cast<unsigned>(AIDifficulty));
@@ -384,6 +718,7 @@ void GameOptionsType::Unpack_Image(unsigned char const * image)
 	BuildOffAlly = image[0x14] != 0;
 	GameSpeed = static_cast<int>(Get32(image, 0x18));
 	MultiEngineer = image[0x1C] != 0;
+	unknown_1D = image[0x1D] != 0;
 	UnitCount = static_cast<int>(Get32(image, 0x20));
 	AIPlayers = static_cast<int>(Get32(image, 0x24));
 	AIDifficulty = static_cast<int>(Get32(image, 0x28));

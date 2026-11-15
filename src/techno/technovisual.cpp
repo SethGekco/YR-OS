@@ -1,11 +1,15 @@
 #include "techno/technoclass.h"
 
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
+#include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
+#include "runtime/math.h"
 #include "session/sessionclass.h"
 #include "types/technotypeclass.h"
 
@@ -87,4 +91,75 @@ int TechnoClass::VisualCharacter(short specificOwner, HouseClass * whoIsAsking) 
 		return 3;
 	}
 	return share >= 0xFF ? 5 : 4;
+}
+
+// gamemd 0x43B150 TechnoClass::IsPsychicSensed() const (?)
+bool TechnoClass::IsPsychicSensed() const
+{
+	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C, read again each time
+	if (player->IsAlliedWith(Owner)) { // 0x4F9A50; +0x21C
+		return false;
+	}
+	int const count = player->PsychicDetectionBuildings.Count; // +0x138, read once
+	for (int i = 0; i < count; ++i) {
+		BuildingClass * const detector = HouseClass::CurrentPlayer->PsychicDetectionBuildings.Items[i]; // +0x12C
+		if (!detector->IsPowerOnline()) { // slot 212
+			continue;
+		}
+		int const reach = detector->Type->PsychicDetectionRadius * 256; // +0x520, +0x170C
+		CoordStruct from{};
+		CoordStruct to{};
+		// The target: a techno, else a cell (no other kind).
+		AbstractClass const * const target = Target; // +0x2B4
+		if (target != nullptr) {
+			if ((target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) { // +0x14
+				detector->GetCoords(&from); // slot 18
+				target->GetCoords(&to);
+				Vector3D<int> const gap(from.X - to.X, from.Y - to.Y, from.Z - to.Z); // 0x41C230
+				if (Math::Length(gap) <= reach) { // 0x41C380
+					return true;
+				}
+			} else if (target->WhatAmI() == AbstractType::Cell) { // slot 11
+				detector->GetCoords(&from);
+				static_cast<CellClass const *>(target)->GetCellCoords(&to); // 0x480A30
+				Vector3D<int> const gap(from.X - to.X, from.Y - to.Y, from.Z - to.Z);
+				if (Math::Length(gap) <= reach) {
+					return true;
+				}
+			}
+		}
+		if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+			continue;
+		}
+		auto const * const foot = static_cast<FootClass const *>(this);
+		int const queued = foot->unknown_abstract_array_588.Count; // +0x598
+		AbstractClass const * const going = queued == 0 ? foot->Destination // +0x5A4
+			: foot->unknown_abstract_array_588.Items[queued - 1]; // +0x58C
+		if (going == nullptr) {
+			continue;
+		}
+		// Where it is going: a cell first, then a techno.
+		if (going->WhatAmI() == AbstractType::Cell) {
+			detector->GetCoords(&from);
+			static_cast<CellClass const *>(going)->GetCellCoords(&to);
+			Vector3D<int> const gap(from.X - to.X, from.Y - to.Y, from.Z - to.Z);
+			// The length inline: the x87 sum x * x + z * z + y * y (exact
+			// for map coordinates), the table square root, rounded toward
+			// zero (0x7C5F00).
+			double const x = gap.X;
+			double const y = gap.Y;
+			double const z = gap.Z;
+			if (FPU::Ftol(Math::sqrt(x * x + z * z + y * y)) <= reach) { // 0x4CAC40
+				return true;
+			}
+		} else if ((going->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
+			detector->GetCoords(&from);
+			going->GetCoords(&to);
+			Vector3D<int> const gap(from.X - to.X, from.Y - to.Y, from.Z - to.Z);
+			if (Math::Length(gap) <= reach) {
+				return true;
+			}
+		}
+	}
+	return false;
 }

@@ -17,6 +17,7 @@
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+#include "tactical/pixelfxclass.h"
 #include "techno/technoclass.h"
 #include "techno/veterancystruct.h"
 #include "terrain/terrainclass.h"
@@ -112,10 +113,11 @@ CellClass::~CellClass()
 		delete FoggedObjects;       // slot 0, flag 1
 		FoggedObjects = nullptr;
 	}
-	// +0xFC goes the same way (slot 0, flag 1); no code of the executable
-	// sets it, so there is never anything to delete and no class here to
-	// delete it as: it is only cleared.
-	PixelFX = nullptr;
+	// The glint TacticalClass::DrawPixelEffects made goes the same way.
+	if (PixelFX != nullptr) { // +0xFC
+		delete PixelFX;       // slot 0, flag 1
+		PixelFX = nullptr;
+	}
 	FirstObject = nullptr; // +0xE4
 	// The palette's count is lowered (in a game only) and the pointer
 	// cleared, except for a cell at the zero cell (0x89E748), whose palette

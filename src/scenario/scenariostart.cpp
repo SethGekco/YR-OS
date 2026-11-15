@@ -153,3 +153,162 @@ void ScenarioClass::Center_Views()
 		TacticalClass::Instance->SetTacticalPosition(&center); // 0x6D6070
 	}
 }
+
+#include "anim/animclass.h"
+#include "building/buildingclass.h"
+#include "cell/cellclass.h"
+#include "display/displayclass.h"
+#include "evade/evadeclass.h"
+#include "game/fpscounter.h"
+#include "game/globals.h"
+#include "housetype/housetypeclass.h"
+#include "layer/logicclass.h"
+#include "particle/particlesystemclass.h"
+#include "particle/particlesystemtypeclass.h"
+#include "radar/radarclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/gamenew.h"
+#include "sidebar/sidebarclass.h"
+#include "trigger/tagclass.h"
+#include "trigger/tagtypeclass.h"
+#include "trigger/triggertypeclass.h"
+#include "types/tiberiumclass.h"
+#include "wave/waveclass.h"
+
+namespace {
+
+// The house type of a tag type's first trigger; null when either link is
+// missing (a deliberate guard: the original reads through them).
+HouseTypeClass const * FirstTriggerHouse(TagTypeClass const * type)
+{
+	TriggerTypeClass const * const trigger = type->FirstTrigger; // +0xA0
+	return trigger != nullptr ? trigger->House : nullptr;     // +0xA4
+}
+
+// The zero coordinates at 0xB05488 (its initializer 0x683220 stores 0, 0,
+// 0; only this function reads them).
+CoordStruct const ZeroCoords{0, 0, 0};
+
+} // namespace
+
+// gamemd 0x684C30 ScenarioClass::Finish_Start() (?)
+void ScenarioClass::Finish_Start()
+{
+	++Unsorted::ScenarioInit; // 0xA8E7AC
+	for (int i = 0; i < BuildingClass::Array.Count; ++i) { // 0xA8EB50, read again
+		BuildingClass::Array.Items[i]->UpdateConstructionOptions(); // 0xA8EB44; slot 312
+	}
+	MapClass::Instance.RedrawSidebar(2); // 0x87F7E8; 0x4F42F0
+	if (!Unsorted::ArmageddonMode) { // 0xA8ED6B
+		TabClass::Instance.TabClass::Activate(1); // 0x6D04F0, called directly
+		if (SessionClass::Instance.GameMode == 0) { // 0xA8B238: a campaign
+			ScenarioClass * const scenario = Instance; // 0xA8B230, read again for each store
+			int const home = EvadeClass::Instance.CarryOverGlobals[0] != 0 // 0x8A38E0
+				? scenario->AltHomeCell                                    // +0x210
+				: scenario->HomeCell;                                      // +0x20C
+			CellStruct cell{0, 0};
+			if (home >= 0 && home < WaypointCount) {
+				cell = scenario->Waypoints[home]; // +0x632
+			}
+			scenario->View4 = cell;            // +0x349A
+			scenario->View3 = scenario->View4; // +0x3496
+			scenario->View2 = scenario->View3; // +0x3492
+			scenario->View1 = scenario->View2; // +0x348E
+			CoordStruct centre{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+			centre.Z = MapClass::Instance.GetZPos(centre); // 0x578080
+			RadarClass::Instance.CenterView(&centre);     // 0x653F70
+		}
+	}
+
+	// The tags the map, the logic and the houses hold. (The vectors' AddItem
+	// is in line; a list that cannot grow keeps nothing.)
+	for (int i = 0; i < TagTypeClass::ArrayCount; ++i) { // 0xB0E790, read again
+		TagTypeClass * const type = TagTypeClass::ArrayItems[i]; // 0xB0E784
+		if ((type->GetFlags() & 4) != 0) { // 0x6E61F0
+			MapClass::MapTags.AddItem(TagClass::GetInstance(type)); // 0x6E52A0; 0x8B41A8
+		}
+		if ((type->GetFlags() & 0x10) != 0) {
+			LogicClass::LogicTags.AddItem(TagClass::GetInstance(type)); // 0x8B40C8
+		}
+		if ((type->GetFlags() & 8) != 0) {
+			TagClass * const tag = TagClass::GetInstance(type);
+			HouseTypeClass const * const country = FirstTriggerHouse(tag->Type); // +0x24
+			HouseClass * const house = country != nullptr
+				? HouseClass::FindByCountryIndex(country->ArrayIndex) // +0xB8; 0x502D30
+				: nullptr;
+			if (house != nullptr) {
+				house->RelatedTags.AddItem(tag); // +0x38
+			}
+		}
+	}
+	--Unsorted::ScenarioInit;
+	for (int i = 0; i < TagTypeClass::ArrayCount; ++i) {
+		TagTypeClass const * const type = TagTypeClass::ArrayItems[i];
+		if (type->HasAllowWinAction()) { // 0x6E6220
+			HouseTypeClass const * const country = FirstTriggerHouse(type);
+			HouseClass * const house = country != nullptr
+				? HouseClass::FindByCountryIndex(country->TypeIndex) // +0xB4 here
+				: nullptr;
+			if (house != nullptr) {
+				++house->AllowWinBlocks; // +0x27C
+			}
+		}
+	}
+
+	if (Instance->FillSilos && TiberiumClass::Array.Count > 0) { // +0x34B2
+		for (int i = 0; i < HouseClass::ArrayCount; ++i) { // 0xA80238, read again
+			HouseClass * const house = HouseClass::ArrayItems[i]; // 0xA8022C
+			if (house == nullptr) {
+				continue;
+			}
+			long money = house->Available_Money(); // IHouse slot 6
+			TiberiumClass const * const ore = TiberiumClass::Array.Items[0]; // 0xB0F4EC
+			if (money > ore->Value) { // +0xB8
+				do {
+					if (house->Available_Storage() <= 0) { // IHouse slot 7
+						break;
+					}
+					house->GiveTiberium(1.0f, 0); // 0x4F9610; the answer dropped
+					money -= ore->Value;
+				} while (money > ore->Value);
+			}
+		}
+	}
+
+	DisplayClass::Instance.UpdateAllSight(true, false); // 0x4ADCD0
+	WaveClass::MakeTables();                            // 0x75F020
+	MapClass & map = MapClass::Instance;
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		cell->RecalcAttributes(-1); // 0x47D2B0
+	}
+	map.RebuildZoneConnections(); // 0x56D6E0
+	map.Update_Pathfinding_1();   // 0x56C510
+	map.RebuildAllSubzones();     // 0x581F50
+	map.MarkBridgeBodies();       // 0x586BF0
+
+	if (Game::ScenarioParticleSystem == nullptr) { // 0xA8ED78
+		if (GameNewWorks<ParticleSystemClass>) {
+			CoordStruct const corner{0xA80, 0xA80, 0};
+			int const index = ParticleSystemTypeClass::FindIndexOrAllocate("GasCloudSys"); // 0x83DA90; 0x644630
+			Game::ScenarioParticleSystem = GameNew<ParticleSystemClass>(ParticleSystemTypeClass::Array.Items[index],
+				corner, nullptr, nullptr, ZeroCoords, nullptr); // 0x7C8E17 (0x100 bytes), 0x62DC50
+		} else {
+			Game::ScenarioParticleSystem = nullptr; // what a failed allocation leaves
+		}
+	}
+
+	if (RulesClass::Instance->OreTwinkle != nullptr) { // 0x8871E0; +0x1870
+		map.CellIteratorReset();
+		for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) {
+			if (cell->GetContainedTiberiumValue() != 0 // 0x485020
+				&& Instance->Random.RandomRanged(0, RulesClass::Instance->OreTwinkleChance - 1) == 0) { // +0x218; 0x65C7E0; +0x186C
+				CoordStruct buffer;
+				GameNew<AnimClass>(RulesClass::Instance->OreTwinkle, *cell->GetCoords(&buffer), 0, 1, 0x600u, 0,
+					false); // 0x7C8E17 (0x1C8 bytes); slot 18; 0x421EA0
+			}
+		}
+	}
+	Detail::SetMinFrameRate(static_cast<unsigned>(RulesClass::Instance->DetailMinFrameRateNormal)); // +0x0; 0x55AF40
+	Detail::SetBufferZoneWidth(static_cast<unsigned>(RulesClass::Instance->DetailBufferZoneWidth)); // +0x8; 0x55AF50
+}

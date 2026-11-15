@@ -2,7 +2,8 @@
 // SetWaypointMode, RightMouseButtonUp and NextObject (wave 17b, lower
 // range). Expected values by hand from
 // the disassembly. The game's idle work (Game::CallBack 0x48D080, which
-// MapClass::Init_Clear calls) is a pending call; its handler counts.
+// MapClass::Init_Clear calls; real since wave 19a) is counted by its audio
+// service (0x406F70, a pending call).
 // VERIFIES 0x4A8850
 // VERIFIES 0x4A88C0
 // VERIFIES 0x4AC380
@@ -109,7 +110,7 @@ void TestInitClear()
 {
 	DisplayClass & map = Map();
 	int idle = 0;
-	Pending::Handler callBack(0x48D080, [&]() { ++idle; });
+	Pending::Handler callBack(0x406F70, [&]() { ++idle; });
 	ZBuffer * const savedDepth = ZBuffer::Instance;
 	ABuffer * const savedAlpha = ABuffer::Instance;
 	ZBuffer::Instance = nullptr;

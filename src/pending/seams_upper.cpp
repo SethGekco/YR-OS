@@ -4,10 +4,7 @@
 
 namespace Seam {
 
-// pending 0x5BDF70 MouseClass::Load(IStream *)
-long MouseClass_Load(DisplayClass * self, IStream * stream)
-{
-	return Pending::Call<long>(0x5BDF70, self, stream);
-}
+// (0x5BDF70 MouseClass::Load had a forwarder here; converted in wave
+// 19g.)
 
 } // namespace Seam

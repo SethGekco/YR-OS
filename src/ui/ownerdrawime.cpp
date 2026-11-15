@@ -1,6 +1,7 @@
 #include "ui/ownerdraw.h"
 
 #include "game/globals.h"
+#include "platform/com.h"
 #include "platform/ime.h"
 #include "ui/webbrowser.h"
 
@@ -97,6 +98,36 @@ void OwnerDraw::UpdateIMECompositionString()
 	} else if (cursor < 0) {
 		IMECompositionCursorPos = 0;
 	}
+}
+
+// gamemd 0x778030 OwnerDraw::ServiceIMEMessage(HWND, UINT, WPARAM, LPARAM)
+bool OwnerDraw::ServiceIMEMessage(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	switch (message) {
+	case 0x10D: // WM_IME_STARTCOMPOSITION
+		UpdateIMECompositionString(); // 0x777EA0
+		IMEResultString[0] = 0;       // 0xB730EC, a word
+		IMEComposing = 1;             // 0xB7356C
+		break;
+	case 0x10E: // WM_IME_ENDCOMPOSITION
+		UpdateIMECompositionString();
+		IMEComposing = 0;
+		break;
+	case 0x10F: // WM_IME_COMPOSITION
+		UpdateIMECompositionString();
+		break;
+	case 0x281: // WM_IME_SETCONTEXT
+	case 0x282: // WM_IME_NOTIFY
+	case 0x285: // WM_IME_SELECT
+	case 0x290: // WM_IME_KEYDOWN
+	case 0x291: // WM_IME_KEYUP
+		break;
+	default:
+		return false;
+	}
+	IMEResult = static_cast<int>(Platform_DefWindowProc(window, message, static_cast<unsigned long>(wParam),
+		static_cast<long>(lParam))); // 0x7E1394; 0xB73570
+	return true;
 }
 
 // gamemd 0x778170 OwnerDraw::IMEStub() (?)

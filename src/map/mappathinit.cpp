@@ -1,4 +1,5 @@
 #include "map/mapclass.h"
+#include "map/mapzonetables.h"
 
 #include "astar/astarclass.h"
 
@@ -97,32 +98,6 @@ unsigned MapClass::ZoneConnectionHash(unsigned const & key)
 	return ((key >> 12) & 0xF) | (key & 0xF);
 }
 
-namespace {
-
-// A connection table as One_Time makes it: 0x100 buckets (new[], each
-// default-constructed with growth 10, then set to 20), the hash function
-// and the table's growth step 20. Null when the table cannot be had.
-template<class V>
-HashTable<unsigned, V> * MakeConnectionTable()
-{
-	auto * const table = new (std::nothrow) HashTable<unsigned, V>; // 0x7C8E17, 0x10 bytes
-	if (table == nullptr) {
-		return nullptr;
-	}
-	table->BucketHashFunction = &MapClass::ZoneConnectionHash; // 0x56CB80
-	table->BucketCount = 0x100;
-	table->BucketGrowthStep = 0x14;
-	table->Buckets = new (std::nothrow) DynamicVectorClass<HashObject<unsigned, V>>[0x100]; // 0x1804 bytes
-	if (table->Buckets != nullptr) {
-		for (int i = 0; i < table->BucketCount; ++i) {
-			table->Buckets[i].CapacityIncrement = 0x14; // +0x14
-		}
-	}
-	return table;
-}
-
-} // namespace
-
 // gamemd 0x565800 MapClass::One_Time()
 void MapClass::One_Time()
 {
@@ -132,11 +107,11 @@ void MapClass::One_Time()
 	MaxNumCells = 0x40000; // +0x154
 	AllocateCells();      // slot 22
 	if (unknown_pointer_14 == nullptr) { // +0x14
-		unknown_pointer_14 = MakeConnectionTable<unsigned>();
+		unknown_pointer_14 = MapZoneTables::Make<unsigned>();
 	}
 	for (int level = 0; level < 3; ++level) {
 		SubzoneTracking[level].Clear(); // +0x8C + 0x18 * level, slot 3
-		unknown_80[level] = MakeConnectionTable<SubzoneConnectionStruct>(); // +0x80
+		unknown_80[level] = MapZoneTables::Make<SubzoneConnectionStruct>(); // +0x80
 	}
 	for (unsigned short *& zones : MovementZones) { // +0x18, rep stosd 13
 		zones = nullptr;

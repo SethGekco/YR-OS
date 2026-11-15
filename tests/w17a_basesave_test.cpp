@@ -149,6 +149,10 @@ void Fill(BaseClass & base)
 	base.BaseAreaY = 12;
 	base.BaseAreaWidth = 13;
 	base.BaseAreaHeight = 14;
+	base.WallAreaX = 15;
+	base.WallAreaY = 16;
+	base.WallAreaWidth = 17;
+	base.WallAreaHeight = 18;
 	base.Owner = FakeOwner;
 }
 
@@ -170,7 +174,8 @@ void TestBaseSave()
 		&& Word(bytes, 0x30) == 1 && Word(bytes, 0x48) == 2 && Word(bytes, 0x4C) == 10);
 	Check("base save: the image's fields", Word(bytes, 0x1C) == 40 && Half(bytes, 0x50) == 9 && Half(bytes, 0x52) == 0xFFF6
 		&& Word(bytes, 0x54) == 11 && Word(bytes, 0x58) == 12 && Word(bytes, 0x5C) == 13 && Word(bytes, 0x60) == 14
-		&& Word(bytes, 0x64) == 0 && Word(bytes, 0x74) == 0x1234);
+		&& Word(bytes, 0x64) == 15 && Word(bytes, 0x68) == 16 && Word(bytes, 0x6C) == 17 && Word(bytes, 0x70) == 18
+		&& Word(bytes, 0x74) == 0x1234);
 	std::size_t at = 0x78;
 	Check("base save: the nodes", Word(bytes, at) == 2 && Word(bytes, at + 4) == 5 && Half(bytes, at + 8) == 7
 		&& Half(bytes, at + 10) == 0xFFF8 && bytes[at + 12] == 1 && Word(bytes, at + 16) == 3
@@ -229,7 +234,8 @@ void TestBaseLoad()
 		&& stream.Position == SavedSize);
 	Free(old);
 	Check("base load: the fields", loaded.PercentBuilt == 40 && loaded.Center.X == 9 && loaded.Center.Y == -10
-		&& loaded.BaseAreaX == 11 && loaded.BaseAreaY == 12 && loaded.BaseAreaWidth == 13 && loaded.BaseAreaHeight == 14);
+		&& loaded.BaseAreaX == 11 && loaded.BaseAreaY == 12 && loaded.BaseAreaWidth == 13 && loaded.BaseAreaHeight == 14
+		&& loaded.WallAreaX == 15 && loaded.WallAreaY == 16 && loaded.WallAreaWidth == 17 && loaded.WallAreaHeight == 18);
 	Check("base load: the nodes", loaded.BaseNodes.Count == 2 && loaded.BaseNodes.Items[0].BuildingTypeIndex == 5
 		&& loaded.BaseNodes.Items[0].MapCoords.X == 7 && loaded.BaseNodes.Items[0].MapCoords.Y == -8
 		&& loaded.BaseNodes.Items[0].Placed && loaded.BaseNodes.Items[0].Attempts == 3

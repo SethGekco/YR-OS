@@ -117,6 +117,7 @@ HouseClass & Filled()
 	house.Base.PercentBuilt = 64;
 	house.Base.Center = CellStruct{50, 60};
 	house.Base.BaseAreaHeight = 9;
+	house.Base.WallAreaHeight = 11; // +0x5770
 	house.Base.Owner = &house;
 	house.Allies = 0x8001u;
 	house.ThreatPosedEstimates[2][3] = 0xABCDEF01u;
@@ -170,7 +171,7 @@ void TestImage()
 	Check("image: colour", image[0x56F9] == 10 && image[0x56FA] == 20 && image[0x56FB] == 30);
 	Check("image: the base plan", Word(image, 0x5700) == 0 && Word(image, 0x5700 + 0x1C) == 64
 		&& Half(image, 0x5750) == 50 && Half(image, 0x5752) == 60 && Word(image, 0x5760) == 9
-		&& Word(image, 0x5774) == IdOf(&house) && Word(image, 0x5764) == 0);
+		&& Word(image, 0x5774) == IdOf(&house) && Word(image, 0x5764) == 0 && Word(image, 0x5770) == 11);
 	Check("image: allies, threat", Word(image, 0x5788) == 0x8001u && Word(image, 0x57E4 + 4 * (2 * 130 + 3)) == 0xABCDEF01u);
 	Check("image: the names", std::memcmp(image.data() + 0x15FF4, "Americans", 10) == 0
 		&& Half(image, 0x1602A) == 0x41 && Half(image, 0x1602C) == 0xE9);
@@ -528,7 +529,7 @@ void TestLoad()
 		&& loaded.FirepowerMultiplier == 1.25 && std::strcmp(loaded.PlainName, "Americans") == 0
 		&& loaded.Color.B == 30 && loaded.Base.Center.Y == 60);
 	Check("load: the base plan's and the counters' loads ran after the image", loaded.Base.PercentBuilt == 64
-		&& loaded.Base.Center.X == 50 && Fresh(loaded.Base.BaseNodes) && loaded.OwnedBuildingTypes.Total == 0
+		&& loaded.Base.Center.X == 50 && loaded.Base.WallAreaHeight == 11 && Fresh(loaded.Base.BaseNodes) && loaded.OwnedBuildingTypes.Total == 0
 		&& loaded.OwnedBuildingTypes.Capacity == 0 && loaded.FactoryProducedAircraftTypes.Total == 111
 		&& loaded.FactoryProducedAircraftTypes.Capacity == 12 && loaded.FactoryProducedAircraftTypes.Items[2] == 1
 		&& loaded.FactoryProducedAircraftTypes.Items[11] == 0);

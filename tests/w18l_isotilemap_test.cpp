@@ -118,7 +118,7 @@ void TestTiles()
 	int const savedClear = IsometricTileTypeClass::ClearTile;
 	IsometricTileTypeClass::ClearTile = 0;
 	int callbacks = 0;
-	Pending::Handler callback(0x48D080, [&]() { ++callbacks; });
+	Pending::Handler callback(0x406F70, [&]() { ++callbacks; });
 
 	// The visited cells.
 	MapClass & map = MapClass::Instance;

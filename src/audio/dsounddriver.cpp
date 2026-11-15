@@ -104,15 +104,15 @@ void PutSample(DirectSoundChannelTag const * state, std::size_t at, short sample
 
 } // namespace
 
-// gamemd 0x409470 DirectSoundDriver::Open(AudioDeviceTag *) (?)
-int DirectSoundDriver::Open(AudioDeviceTag * device)
+// gamemd 0x409470 DirectSoundDriver::Open(AudioDriverNodeTag *) (?)
+int DirectSoundDriver::Open(AudioDriverNodeTag * node)
 {
 	// InitializeCriticalSection(0x87E880): left out.
 	if (Platform::DirectSound_Create(nullptr, &Platform::DirectSound, nullptr) != Platform::DS_OK) { // 0x7C89DA
 		return Failed;
 	}
 	Platform::DirectSound->SetCooperativeLevel(Game::hWnd, Platform::DSSCL_PRIORITY); // +0x18, 0xB73550
-	device->unknown_18 = 1;
+	node->Opened = 1; // +0x18
 	if (ThreadRunning != 0) { // 0x87E898
 		++ThreadUsers;
 		return 0;

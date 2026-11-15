@@ -9,7 +9,8 @@
 // real since wave 17b) are seen where the screen is redrawn: the screen has
 // a window, sent WM_PAINT (Platform::SendMessageHandler records the own
 // progress then); a report below the progress shown raises nothing.
-// Game::CallBack (0x48D080) is counted. Not exercised: the
+// Game::CallBack (0x48D080, real since wave 19a) is counted by its audio
+// service (0x406F70). Not exercised: the
 // colour schemes' light tables (no schemes are listed, so neither the
 // remake nor the progress over them runs).
 // VERIFIES 0x5349C0
@@ -101,7 +102,7 @@ int main()
 	static ScenarioClass scenario;
 	ScenarioClass * const savedScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &scenario;
-	Pending::Handler breathe(0x48D080, [] { ++callbacks; });
+	Pending::Handler breathe(0x406F70, [] { ++callbacks; });
 	// One player whose whole is 100: a report of p per cent sets p (100 x
 	// 0.01 chops to 1.0 exactly).
 	ProgressScreenClass & screen = ProgressScreenClass::Instance;

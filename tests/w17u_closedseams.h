@@ -28,8 +28,9 @@
 //
 // (The map's Init_Clear, 0x5BDF50, needs no file: its first call, the
 // sidebar's Init_Clear 0x6A5030, real since wave 18g, goes down the
-// layers to the map's, whose idle work, Game::CallBack 0x48D080, is still
-// pending: a test that reaches it handles it.)
+// layers to the map's, whose idle work, Game::CallBack 0x48D080 (real
+// since wave 19a), calls the audio service 0x406F70, still pending: a test
+// that reaches it handles that.)
 //
 // Game::Clear_All_Objects (0x534450): every object and type deleted. The
 // tests see it begin themselves, at the probe it deletes first

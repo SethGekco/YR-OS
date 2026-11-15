@@ -39,4 +39,14 @@ int Keyboard_ToAscii(unsigned key, unsigned scanCode, unsigned char const * keyS
 extern int (*Keyboard_ToAsciiHandler)(unsigned key, unsigned scanCode, unsigned char const * keyStates,
 	unsigned short * characters, unsigned flags);
 
+// GetKeyNameTextA (user32, 0x7E1454): the name of the key whose message
+// word (the scan code in bits 16-23, flags above) is `keyWord`, written
+// into `buffer` (at most `size` bytes with the NUL); answers the length.
+// There is no keyboard layout on the host, so it answers what the handler
+// a test installs answers; without one it writes nothing and answers 0.
+// After a handler the buffer is ended at its last byte, as Windows ends
+// it.
+int Keyboard_GetKeyNameText(long keyWord, char * buffer, int size);
+extern int (*Keyboard_GetKeyNameTextHandler)(long keyWord, char * buffer, int size);
+
 } // namespace Platform

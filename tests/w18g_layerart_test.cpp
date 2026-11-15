@@ -23,7 +23,8 @@
 // two palettes of the side's art (0x72F4A0, 0x72F4E0, OwnerDraw's getters,
 // real since wave 18a) are the test's, set in OwnerDraw's statics; the
 // game's idle work
-// (0x48D080, which MapClass::Init_Clear calls) is a seam that counts. The
+// (0x48D080, which MapClass::Init_Clear calls; real since wave 19a) is
+// counted by its audio service, a seam (0x406F70). The
 // shapes are loose files in the test's own directory (found and kept by
 // MixFileClass::Retrieve, so none is a block of its own); the blocks of
 // their own are made here with operator new.
@@ -173,7 +174,7 @@ void TestInitClear()
 {
 	W15aVideo::Stage stage;
 	int idle = 0;
-	Pending::Handler callBack(0x48D080, [&]() { ++idle; });
+	Pending::Handler callBack(0x406F70, [&]() { ++idle; });
 	ZBuffer * const savedDepth = ZBuffer::Instance;
 	ABuffer * const savedAlpha = ABuffer::Instance;
 	ZBuffer::Instance = nullptr;

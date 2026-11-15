@@ -171,14 +171,96 @@ public:
 	// by behavior.
 	static bool Queue_Options();
 
-	// YRpp's name (?): the events of DoList due this frame executed (2,474
-	// bytes, not converted; wave 18a seam): nonzero when the game may go
-	// on. A __fastcall whose ECX and EDX (the callers pass the player count
-	// and a house index) the body never reads, then three stack words (0
-	// from Process_Events; 0x6475F0 passes the connection manager and the
-	// tables at 0xAFA450 and 0xAFA358). Named by YRpp's comment on the CRC
-	// printers.
+	// (?) A PageUser event (EventType 0x22) of the player's house queued on
+	// OutList, unless the house has won, lost or is out, as Queue_Options
+	// does; whether it was queued. A __fastcall without arguments; the
+	// keyboard command at 0x537E50 calls it. Named by behavior.
+	static bool Queue_PageUser();
+
+	// (?) The player's leaving queued on OutList: an Exit event (EventType
+	// 0x13) of the player's house (HouseClass::CurrentPlayer's ArrayIndex;
+	// no check of won or lost), or an AboutToExit (0x27) in an Internet game
+	// (GameMode 4) through the route server (Game::Network::UseRouteServer)
+	// with more than two lobby nodes when this computer is the host
+	// (SessionClass::Am_I_Master(nullptr)); whether it was queued (not when
+	// OutList holds 128). Game::ShowSpecialDialog calls it (three times).
+	// Named by behavior.
+	static bool Queue_Exit();
+
+	// YRpp's name (?): the events of DoList due this frame executed (wave
+	// 19a); 0 when the game cannot go on (out of sync), else 1. A
+	// __fastcall whose ECX and EDX (the callers pass the player count and a
+	// house index) the body never reads, then three stack words: the
+	// connection manager (Game::Process_Network_Events passes the IPX
+	// manager in a LAN or Internet game, the null-modem one otherwise;
+	// Process_Events none), a frame countdown before which the FrameInfo
+	// events are not compared, and the per-connection records (0x18 bytes
+	// each; both at 0xAFA450 and 0xAFA358 from Process_Network_Events, null
+	// from Process_Events). The steps, DoList's count read once:
+	// - the events due inside the timing window (TimingFrame ..
+	//   TimingDeferFrame, exclusive, signed) but FrameInfo move to its end;
+	//   the leaving host's Exit events inside the session's window (+0x30A0
+	//   .. +0x30A4, the host +0x30A8) to its end, the window closed once
+	//   the game is past it;
+	// - for each human house (IsHumanPlayer or IsInPlayerControl), its
+	//   events due (Frame up to the current frame) and not executed, in
+	//   order. A late one (Frame below) in a network game (GameMode neither
+	//   0 nor 5), FrameInfo aside, is skipped (the manager's count asked).
+	//   Exit: the leaving house (the first with the index) marked
+	//   IsGiverUpper; when one side is left (NetShare::Count_Sides without
+	//   it) an Internet game whose statistics are not sent notes
+	//   SawCompletion and its end time and sends them; one whose player at
+	//   this computer quit sends them too; a house with no human left
+	//   (NetShare::Count_Human_Players) is out (MarkGameOver). Exit,
+	//   Options and PageUser execute for this computer's player only; an
+	//   Exit of another player ends its connection (Destroy_Null_Connection
+	//   in a modem game; in a LAN or Internet game, when the manager has a
+	//   connection for the house's index, the records after it move up and
+	//   Destroy_Connection), and while a recording plays back (RecordingFlag
+	//   2) the house becomes a computer house ("Computer", TXT_COMPUTER,
+	//   the rules' highest IQ, the computer houses allied, one player
+	//   fewer). FrameInfo: when the countdown is over, an event of the
+	//   current frame whose CRC is not LatestFramesCRC of its frame less its
+	//   Delay prints the sync dump (Print_CRCs_All_Players for the 256
+	//   slots under Game::EnableMPSyncDebug, else Print_CRCs_Current_Player),
+	//   puts up TXT_OUT_OF_SYNC with TXT_STOP while the session counts
+	//   itself Suspended and answers 0. MegaMission events go to
+	//   MegaMissionList (dropped when full); every other kind executes.
+	//   Each event done (and each FrameInfo looked at) is marked executed;
+	//   Game::Network::LastEventAge takes the time since the queued event's
+	//   own;
+	// - after each house's events, MegaMissionList's runs of two or more
+	//   orders with the same mission, target and destination are grouped
+	//   (Group_MegaMissions), then every order is executed and taken off.
+	// Named by YRpp's comment on the CRC printers.
 	static int Execute_DoList(int players, int houseIndex, void * connections, void * table1, void * table2);
+
+	// YRpp MegaMissionList (a QueueClass<EventClass, 256>): the MegaMission
+	// events of the house being executed, kept by Execute_DoList for the
+	// grouping. Count at 0xA83ED0, Head 0xA83ED4, Tail 0xA83ED8, the events
+	// from 0xA83EDC, their times from 0xA8ADDC.
+	static EventQueue<256> MegaMissionList;
+
+	// YRpp's names (wave 19a): the receiving side of the MegaMission run
+	// cache (NetQueue::Run_Cache is the sending side's), by the sending
+	// player's house index times 8 plus the slot: the orders of each run
+	// and their Whoms. The counts are 0 when the queue starts over.
+	static unsigned MegaMissionTargetNum[8 * 8];          // 0xAC50FC
+	static EventTarget MegaMissionTargets[8 * 8][128];    // 0xAFA468
+
+	// (?) The `count` MegaMission orders of MegaMissionList from `start`
+	// (counted from its Head) that share a mission, a target and a cell
+	// destination (not the zero cell 0xAC6640, not off the map) spread
+	// over the cells around that destination: their foot units out of the
+	// tunnels, ordered by their distance from the one nearest their
+	// average place, which keeps the destination; each other one steps
+	// from the destination away from that unit's cell toward its own goal
+	// (GetDestination), a cell at a time, at most six, for a cell in the
+	// destination's zone not handed out yet (marked 0x8000 meanwhile), at
+	// most two levels off and free to enter; units on one cell share one.
+	// Their orders' destinations are rewritten. A __fastcall. Named by
+	// behavior.
+	static void Group_MegaMissions(int start, int count);
 
 	// YRpp's names: the out-of-sync dumps; `event` is the event that showed
 	// the difference (null from the playback). __fastcall.
@@ -204,6 +286,36 @@ public:
 	// random number; with an event, its kind, frame, house (in hex, sign
 	// extended), and FrameInfo's CRC, command count and delay.
 	static void Print_CRCs_All_Players(int frameSlot, EventClass * event);
+
+	// (?) The frames of a timing change (wave 19a): a Timing event that
+	// raised MaxAhead or FrameSendRate sets TimingFrame to its Frame and
+	// TimingDeferFrame to the first frame the new rates allow (the event's
+	// frame and MaxAhead rounded up to a multiple of its FrameSendRate);
+	// one that raised neither clears both. Execute_DoList moves the events
+	// due between the two to TimingDeferFrame. Named by behavior.
+	static int TimingFrame;      // 0xA8B1F8
+	static int TimingDeferFrame; // 0xA8B1DC
+
+	// (?) A copy of the scenario's special flags (0xA8E960) that a Special
+	// event sets with ScenarioClass::SpecialFlags; the recording code (not
+	// converted) writes and reads it. Named by behavior.
+	static unsigned SpecialFlags;
+
+	// (?) This event carried out (5,220 bytes; a __fastcall on the event).
+	// See the body for each kind; in short: the house is the house of
+	// HouseIndex (HouseClass::ArrayItems, read for every kind); the
+	// object kinds (PowerOn, PowerOff, MegaMission, Idle, Scatter, Deploy,
+	// Detonate, Primary, Repair, Sell, Archive) first let the object's
+	// planning tokens go (TechnoClass::ClearPlanningTokens, with the event
+	// only for MegaMission) and act only on a live object; the production
+	// kinds go to the house's production; Exit asks the game to end
+	// (ExitRequested); SaveGame saves "SAVEGAME.NET"; the network kinds
+	// (Timing, ProcessTime, ResponseTime, LatencyFudge, RemovePlayer,
+	// AboutToExit, FallbackHost, AddressChange) change the session. The
+	// kinds 25, 26, 28, 37 and 38 (FrameSync, Message, FrameInfo,
+	// MegaFrameInfo, PacketTiming) and any kind beyond 46 do nothing.
+	// Execute_DoList calls it for each event due. Named by behavior.
+	void Execute();
 
 	// Empty, type only.
 	EventClass(int houseIndex, EventType type);
@@ -334,6 +446,42 @@ public:
 		EventTarget Whom1; // +0x07
 		EventTarget Whom2; // +0x0C
 	};
+	// The one-word events (YRpp's names; wave 19a): the game speed, the
+	// house to remove, the latency fudge, the fallback host.
+	struct GAMESPEED
+	{
+		int GameSpeed; // +0x07
+	};
+	struct REMOVEPLAYER
+	{
+		int HouseID; // +0x07
+	};
+	struct LATENCYFUDGE
+	{
+		int LatencyFudge; // +0x07
+	};
+	struct FALLBACKHOST
+	{
+		int FallbackHost; // +0x07
+	};
+	// AddPlayer: a pointer of the sending computer's memory (YRpp
+	// unknownPointer), 32 bits in the executable.
+	struct ADDPLAYER
+	{
+		int Pointer; // +0x07
+	};
+	// Timing: the rates the game is to run at (YRpp's names).
+	struct TIMING
+	{
+		unsigned short RequestedFPS; // +0x07
+		unsigned short MaxAhead;     // +0x09
+		unsigned char FrameSendRate; // +0x0B
+	};
+	// ProcessTime: a player's time per frame (YRpp's name).
+	struct PROCESSTIME
+	{
+		unsigned short Time; // +0x07
+	};
 
 	union
 	{
@@ -351,6 +499,13 @@ public:
 		ARCHIVE Archive;
 		ADDRESSCHANGE AddressChange;
 		FRAMEINFO FrameInfo;
+		GAMESPEED GameSpeed;
+		REMOVEPLAYER RemovePlayer;
+		LATENCYFUDGE LatencyFudge;
+		FALLBACKHOST FallbackHost;
+		ADDPLAYER AddPlayer;
+		TIMING Timing;
+		PROCESSTIME ProcessTime;
 	};
 };
 

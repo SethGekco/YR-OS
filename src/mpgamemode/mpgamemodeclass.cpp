@@ -4,8 +4,10 @@
 #include "map/mapclass.h"
 #include "platform/window.h"
 #include "scenario/scenarioclass.h"
+#include "session/multimission.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
+#include "session/wol.h"
 #include "text/stringtable.h"
 #include "ui/ui.h"
 
@@ -866,6 +868,31 @@ MPUnholyAllianceClass::MPUnholyAllianceClass(WideWstring const & name, WideWstri
 	Wstring const & iniFilename, Wstring const & mapFilter, bool aiAllowed, int index)
 	: MPGameModeClass(name, tooltip, iniFilename, mapFilter, aiAllowed, index)
 {
+}
+
+// gamemd 0x5D6370 MPGameModeClass::FirstValidMapIndex()
+int MPGameModeClass::FirstValidMapIndex()
+{
+	DynamicVectorClass< ::MultiMission *> const & missions = SessionClass::Instance.MultiMission; // 0xA8B8C8
+	int const count = missions.Count; // 0xA8B8D8, read once
+	for (int i = 0; i < count; ++i) {
+		if (Is_Valid_Map(missions.Items[i])) { // 0xA8B8CC, read each time; 0x5D63E0 inlined
+			return i;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x5D63E0 MPGameModeClass::Is_Valid_Map(MultiMission const *) (?)
+bool MPGameModeClass::Is_Valid_Map(::MultiMission const * mission)
+{
+	if (mission->Is_Random_Map()) { // 0x69ADF0
+		return IsAIAllowed();       // slot 15 (+0x3C)
+	}
+	if (!mission->TournamentMap && WOL::IsTournamentGame()) { // +0x17C; 0x77D940
+		return false;
+	}
+	return mission->Allows_Mode(MapFilter); // 0x69AE10; +0x30
 }
 
 // gamemd 0x5D6430 MPGameModeClass::RandomHumanCountryIndex()

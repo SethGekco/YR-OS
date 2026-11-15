@@ -34,4 +34,11 @@ extern int (*SetDisplayMode)(IDirectDraw * object, int width, int height, int bi
 extern int (*CreatePalette)(IDirectDraw * object, unsigned flags, PaletteEntry * entries,
 	IDirectDrawPalette ** palette, void * outer);
 
+// IDirectDraw::RestoreDisplayMode (+0x4C) and IUnknown::Release (+0x08,
+// the references left), for DirectDrawWrap::Restore (0x4A44F0). As above:
+// by default RestoreDisplayMode answers DD_OK and Release 0, and neither
+// does anything (the object is not freed). MERGE: as above.
+extern int (*RestoreDisplayMode)(IDirectDraw * object);
+extern unsigned (*ReleaseDirectDraw)(IDirectDraw * object);
+
 } // namespace Platform

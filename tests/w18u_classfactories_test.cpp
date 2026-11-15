@@ -7,11 +7,12 @@
 // owner for the building light; the zero cell 0xB0BC68 and 0 for the
 // tube; five zeros for the tile type; no arguments for the others). A
 // made object is listed where its constructor lists it and is deleted
-// again; a class still abstract here answers out of memory. The house and
-// the light source, whose constructors are not converted, have only the
-// four members that do not need them. The five upper-range classes whose
-// class objects had only those four (the super weapon, the temporal
-// weapon, the slave manager, the parasite and the voxel animation) are
+// again; a class still abstract here answers out of memory. The house's
+// and the light source's class objects are w19a_housefactory_test's since
+// wave 19a. The five upper-range classes whose class objects had only the
+// four members that do not need the constructor (the super weapon, the
+// temporal weapon, the slave manager, the parasite and the voxel
+// animation) are
 // made through their loading constructors (0x6CAEC0, 0x71A450, 0x6AF360,
 // 0x629210, 0x7498D0), whose fields are checked against the disassembly.
 // VERIFIES 0x6BF140
@@ -164,14 +165,6 @@
 // VERIFIES 0x6C60E0
 // VERIFIES 0x6C6110
 // VERIFIES 0x6C6190
-// VERIFIES 0x6BFBD0
-// VERIFIES 0x6BFC40
-// VERIFIES 0x6BFC60
-// VERIFIES 0x6BFD10
-// VERIFIES 0x6C3DD0
-// VERIFIES 0x6C3E40
-// VERIFIES 0x6C3E60
-// VERIFIES 0x6C3F10
 // VERIFIES 0x6BF5C0
 // VERIFIES 0x6BF690
 // VERIFIES 0x6CAEC0
@@ -231,17 +224,6 @@
 
 #include <cstdio>
 #include <cstring>
-
-// The test's own: LightSourceClass's argument-free constructor (0x554830,
-// the one its CreateInstance calls) is not converted, so the class object
-// the test makes to run the four converted members has a CreateInstance
-// that makes nothing. It is not called. (No other translation unit uses
-// TClassFactory_Make<LightSourceClass>.)
-template<>
-struct TClassFactory_Make<LightSourceClass>
-{
-	static LightSourceClass * Make() { return nullptr; }
-};
 
 namespace {
 
@@ -536,18 +518,6 @@ int main()
 		Finish("Super", factory);
 	}
 	Unsorted::CurrentFrame = 0;
-
-	// The constructors not converted: the four members.
-	{
-		auto * const factory = new TClassFactory<HouseClass>(); // the test's own constructor call
-		Own("House", factory);
-		Finish("House", factory);
-	}
-	{
-		auto * const factory = new TClassFactory<LightSourceClass>(); // the test's own constructor call
-		Own("LightSource", factory);
-		Finish("LightSource", factory);
-	}
 
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

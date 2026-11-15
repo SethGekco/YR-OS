@@ -37,11 +37,9 @@ namespace Seam {
 // (0x534FA0 Game::Prepare_Side_Mixfiles was a seam here; converted in wave
 // 17b by the middle range, game/sidemixfiles.h; Game::Load_All calls it.)
 
-// 0x5BDF70 MouseClass::Load(IStream *) (the map object's layers, thiscall
-// on 0x87F7E8; MouseClass::Save 0x5BE6D0 is its partner): the map read
-// back. Game::Load_All calls it on the display after the animation types
-// and drops the answer.
-long MouseClass_Load(DisplayClass * self, IStream * stream);
+// (0x5BDF70 MouseClass::Load was a seam here; converted in wave 19g by
+// the map-layers pass, map/mouseclass.h; Game::Load_All calls it, and
+// Game::Save_All its partner MouseClass::Save, 0x5BE6D0, since wave 19a.)
 
 // The scenario's clear (wave 17a), ScenarioClass::Clear_Scenario
 // (0x6851F0):

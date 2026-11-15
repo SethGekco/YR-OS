@@ -39,7 +39,6 @@
 #include <cstddef>
 #include <cstdint>
 
-TabClass & TabClass::Instance = ScrollClass::Instance; // 0x87F7E8, the same object
 
 // gamemd 0x6AC7C0 BuildType::BuildType(int, AbstractType)
 void BuildType::Construct()
@@ -50,6 +49,40 @@ void BuildType::Construct()
 	Progress.Timer.TimeLeft = 0;
 	Progress.Rate = 0;
 	Progress.Step = 1;
+}
+
+// gamemd 0x6A80A0 StripClass::StripClass() (?)
+void StripClass::Construct()
+{
+	Progress.Value = 0;                                // +0x00
+	Progress.HasChanged = false;                       // +0x04
+	Progress.Timer.StartTime = Unsorted::CurrentFrame; // +0x08; 0xA8ED84
+	Progress.Timer.TimeLeft = 0;                       // +0x10
+	Progress.Rate = 0;                                 // +0x14
+	Progress.Step = 1;                                 // +0x18
+	Location = Point2D{0, 0};                          // +0x20
+	Bounds = RectangleStruct{InitialValues::g_b07dc8, InitialValues::g_b07dcc, InitialValues::g_b07dd0,
+		InitialValues::g_b07dd4}; // +0x28; 0xB07DC8
+	Index = 0;            // +0x38
+	NeedsRedraw = true;   // +0x3C
+	unknown_3D = 0;       // +0x3D
+	unknown_3E = 0;       // +0x3E
+	unknown_3F = 0;       // +0x3F
+	unknown_40 = 0xFFFFFFFFu; // +0x40
+	TopRowIndex = 0;      // +0x44
+	unknown_48 = 0;       // +0x48
+	unknown_4C = 0;       // +0x4C
+	unknown_50 = 0;       // +0x50
+	CameoCount = 0;       // +0x54
+	for (BuildType & cameo : Cameos) { // +0x58, 75 of 0x34 bytes
+		cameo.Construct();
+	}
+	for (BuildType & cameo : Cameos) {
+		cameo.ItemIndex = 0;                   // +0x00
+		cameo.ItemType = AbstractType::None;   // +0x04 (0)
+		cameo.IsAlt = false;                   // +0x08, a dword store in the executable
+		cameo.CurrentFactory = nullptr;        // +0x0C
+	}
 }
 
 // gamemd 0x6ABAC0 StripClass::HasCameos() const (?)
@@ -164,13 +197,11 @@ void SidebarClass::OnTechnoDestroyed(TechnoClass * techno)
 	}
 }
 
-ScrollClass ScrollClass::Instance;
 
 // gamemd 0x6938C0 ScrollClass::CancelBand() (?)
 void ScrollClass::CancelBand()
 {
-	// MERGE: `this` in the executable (the Map object).
-	DisplayClass::Instance.CancelBand(); // 0x4AEAD0
+	DisplayClass::CancelBand(); // 0x4AEAD0 on `this`
 	unknown_byte_555A = false;
 	if (Platform::Mouse_GetCapture() == Game::hWnd) { // GetCapture() == 0xB73550
 		Platform::Mouse_ReleaseCapture();
@@ -1219,7 +1250,7 @@ void SidebarClass::BlitSidebar(bool full)
 		Point2D corner{client.Left, client.Top};
 		Platform::Client_To_Screen(Game::hWnd, &corner); // 0x7E14B8
 		int const shift = GameOptionsClass::Instance.SidebarMode ? DSurface::ViewBounds.Width : 0; // 0xA8EB7C; 0x886FA8
-		// MERGE: the radar's rectangle is this object's (+0x120C).
+		// The radar's rectangle, the map object's +0x120C by its address.
 		RectangleStruct const & radar = RadarClass::Instance.unknown_rect_120C; // 0x8809F4
 		bool const radarEmpty = radar.X == InitialValues::g_b07dc8 && radar.Y == InitialValues::g_b07dcc // 0xB07DC8
 			&& radar.Width == InitialValues::g_b07dd0 && radar.Height == InitialValues::g_b07dd4;
@@ -1681,7 +1712,7 @@ WideChar const * StripClass::GetTip(int slot)
 // gamemd 0x6AC210 SidebarClass::GetToolTip(unsigned int)
 WideChar const * SidebarClass::GetToolTip(unsigned id)
 {
-	WideChar const * tip = PowerClass::Instance.GetToolTip(id); // 0x640450 (MERGE: this object)
+	WideChar const * tip = PowerClass::GetToolTip(id); // 0x640450 on `this`
 	if (tip != nullptr) {
 		return tip;
 	}
@@ -1746,7 +1777,7 @@ void TakeDrawn(ShapeButtonClass & button)
 // From the disassembly (the pseudocode keeps the rectangles on the stack).
 void SidebarClass::Draw(bool full)
 {
-	// MERGE: the radar's rectangle is this object's (+0x120C).
+	// The radar's rectangle, the map object's +0x120C by its address.
 	RadarClass::Instance.unknown_rect_120C = RectangleStruct{InitialValues::g_b07dc8, InitialValues::g_b07dcc, // 0x8809F4
 		InitialValues::g_b07dd0, InitialValues::g_b07dd4}; // 0xB07DC8
 	Surface * const savedTemp = DSurface::Temp; // 0x887314
@@ -1790,7 +1821,7 @@ void SidebarClass::Draw(bool full)
 		ActiveStripChanged = true; // 0xB0B518
 	}
 	Tabs[ActiveTabIndex].Draw(SidebarBackgroundNeedsRedraw); // +0x539C, +0x1544; 0x6A9540
-	PowerClass::Instance.Draw(full || drewBackground);       // 0x63FB20 on the map object (MERGE: this object)
+	PowerClass::Draw(full || drewBackground);                // 0x63FB20 on `this`
 	TakeDrawn(InitialValues::g_b07df8);
 	TakeDrawn(InitialValues::SidebarClass_ToggleRepairButton);
 	for (ShapeButtonClass & tab : TabButtons) {
@@ -2090,7 +2121,7 @@ void TabDataClass::Update(bool force)
 	}
 	NeedsRedraw = true;
 	MapClass::Instance.RedrawSidebar(0); // 0x4F42F0
-	TabClass::Instance.unknown_bool_53A8 = true; // 0x884B90 (MERGE: the map object's +0x53A8)
+	TabClass::Instance.unknown_bool_53A8 = true; // 0x884B90: the map object's +0x53A8 by its address
 }
 
 // gamemd 0x6D0EC0 TabClass::StartFundsBlink() (?)
@@ -2228,7 +2259,7 @@ void StripClass::Init_IO(int index)
 				continue;
 			}
 			SelectClass & button = SelectClass::Buttons[which]; // 0xB07E80
-			StripClass const & tab = TabClass::Instance.Tabs[Index]; // 0x880D4C (MERGE: the map object's Tabs)
+			StripClass const & tab = TabClass::Instance.Tabs[Index]; // 0x880D4C: the map object's Tabs by their address
 			button.ID = 0xCA;                                                   // +0x24
 			button.X = tab.Location.X + SidebarClass::CameoColumnSpacing * column; // +0x0C; 0xB0B4FC
 			button.Slot = slot;                                                 // +0x30

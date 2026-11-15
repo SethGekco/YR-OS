@@ -95,7 +95,9 @@ void SidebarClass::Update(int const & key, Point2D const & mouse)
 	// The mouse in the sidebar's frame.
 	Point2D const local{mouse.X - DSurface::SidebarBounds.X, mouse.Y}; // 0x886F90
 	if (!Unsorted::ArmageddonMode) { // 0xA8ED6B
-		TabClass::Instance.Activate(1); // slot 54 (+0xD8) of `this` (MERGE: the map object)
+		// Slot 54 (+0xD8) of `this`: TabClass's entry, reached through the
+		// tab layer's Instance, the one map object (map/mouseclass.h).
+		TabClass::Instance.Activate(1);
 		for (StripClass & strip : Tabs) { // +0x1544, 0xF94 each
 			strip.AI(key, local); // 0x6A8B30; its answer not looked at
 		}
@@ -123,14 +125,14 @@ void SidebarClass::Update(int const & key, Point2D const & mouse)
 			MapClass::Instance.RedrawSidebar(0); // slot 14 (+0x38)
 			SidebarNeedsRedraw = true; // +0x53A6
 			if (!unknown_bool_5514) {
-				DisplayClass::Instance.SetCursor(0, false); // slot 18 (+0x48) (MERGE)
+				SetCursor(0, false); // slot 18 (+0x48) of `this`
 			}
 		}
 		int const code = key;
 		if (code == 0x8066) {
 			// The sell button released.
 			PlaySound(RulesClass::Instance->GUIMainButtonSound); // +0x188
-			DisplayClass::Instance.SetSellMode(-1); // 0x4AC660 on `this` (MERGE)
+			SetSellMode(-1); // 0x4AC660 on `this`
 		} else if (code == 0x8065) {
 			// The repair button released.
 			PlaySound(RulesClass::Instance->GUIMainButtonSound);
@@ -215,7 +217,7 @@ void SidebarClass::Update(int const & key, Point2D const & mouse)
 	if (!DisplayClass::Instance.RepairMode && InitialValues::SidebarClass_ToggleRepairButton.IsOn) { // +0x11B0; 0xB0B3CD
 		InitialValues::SidebarClass_ToggleRepairButton.TurnOff();
 	}
-	PowerClass::Instance.Update(key, mouse); // 0x63FEA0 (MERGE: this object)
+	PowerClass::Update(key, mouse); // 0x63FEA0 on `this`
 }
 
 // gamemd 0x6A8B30 StripClass::AI(int const &, Point2D const &) (?)
@@ -304,7 +306,7 @@ bool StripClass::AI(int const & key, Point2D const & mouse)
 			Progress.HasChanged = false;
 		}
 	}
-	if (TabClass::Instance.unknown_53A0 > Unsorted::CurrentFrame) { // 0x884B88: the map object's +0x53A0 (MERGE)
+	if (TabClass::Instance.unknown_53A0 > Unsorted::CurrentFrame) { // 0x884B88: the map object's +0x53A0 by its address
 		changed = true;
 	}
 	// The first two tabs flash while one of their superweapons is ready or
@@ -327,7 +329,7 @@ bool StripClass::AI(int const & key, Point2D const & mouse)
 			int const frame = Unsorted::CurrentFrame;
 			int const first = 10 - frame % 10;
 			SidebarClass::TabButtons[Index].StartFlashing(10, first, (first + frame) / 10 % 2 == 0); // 0x69DFC0
-			TabClass::Instance.SidebarBackgroundNeedsRedraw = true; // 0x884B8F (MERGE)
+			TabClass::Instance.SidebarBackgroundNeedsRedraw = true; // 0x884B8F, by its address
 			MapClass::Instance.RedrawSidebar(0); // 0x4F42F0 on 0x87F7E8, called directly
 		} else {
 			SidebarClass::TabButtons[Index].StopFlashing(); // 0x69DFF0
@@ -398,7 +400,7 @@ bool StripClass::AI(int const & key, Point2D const & mouse)
 	}
 	// The observer's table, while this strip is the one drawn.
 	if (AllowedToDraw && HouseClass::CurrentPlayer == HouseClass::Observer) { // +0x1C
-		SidebarClass & sidebar = TabClass::Instance; // the rows are the map object's (0x884B94 ..; MERGE)
+		SidebarClass & sidebar = TabClass::Instance; // the rows are the map object's, by their addresses (0x884B94 ..)
 		for (int row = 0; row < SidebarClass::ObserverRowCount; ++row) { // 0x884CF8, read each step
 			HouseClass * const house = sidebar.DiplomacyHouses[row]; // 0x884B94
 			if (house == nullptr) {
@@ -434,7 +436,7 @@ bool StripClass::AI(int const & key, Point2D const & mouse)
 		sidebar.unknown_550C = 0;
 	}
 	if (changed) {
-		SidebarClass & sidebar = TabClass::Instance; // by its addresses (MERGE)
+		SidebarClass & sidebar = TabClass::Instance; // by its addresses
 		// Quirk kept (as a comment): the strip's index is compared with
 		// itself (ActiveTabIndex against ActiveTabIndex), so this always runs.
 		sidebar.SidebarNeedsRedraw = true;                      // 0x884B8E
@@ -451,11 +453,11 @@ bool StripClass::AI(int const & key, Point2D const & mouse)
 // gamemd 0x6AC5D0 SidebarClass::Load(IStream *)
 long SidebarClass::Load(IStream * stream)
 {
-	return RadarClass::Instance.Load(stream); // 0x6568A0 on `this` (MERGE: the map object)
+	return RadarClass::Load(stream); // 0x6568A0 on `this`
 }
 
 // gamemd 0x6AC5E0 SidebarClass::Save(IStream *)
 long SidebarClass::Save(IStream * stream)
 {
-	return RadarClass::Instance.Save(stream); // 0x656AC0 (MERGE)
+	return RadarClass::Save(stream); // 0x656AC0 on `this`
 }

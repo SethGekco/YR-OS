@@ -1,6 +1,12 @@
 // The screen drawn for a frame, GScreenClass::Render (wave 14a). Expected
-// values by hand from the disassembly. The tactical passes (0x6D3D10) are a
-// pending seam whose handler writes to a log; the multiplayer debug text
+// values by hand from the disassembly. The tactical passes (0x6D3D10) are
+// real since wave 19g and run on the stage of tests/w19g_view.h over an
+// empty map: a redraw's pass 1 draws the fogged objects of the whole view
+// (0x4D1890, real since wave 19a, seen through the stage's probe and
+// logged "fogged"; it draws only with a game window, which is lent for
+// the stage's life), pass 2 the laser draws and the rad beams
+// (0x550240, 0x6591B0, logged "lasers" and "beams"); pass 0 and an
+// unasked pass 1 leave no entry. The multiplayer debug text
 // (0x55F1E0, converted in wave 15a) logs through the fake mouse it hides
 // first; the tab layer (0x6D0A20, converted in wave 15g) runs on
 // the w15g_tabstage.h stage, whose radar seam logs it; the mouse, the button list
@@ -25,6 +31,7 @@
 #include "ui/tooltipmanager.h"
 #include "ui/wwmouseclass.h"
 #include "w15g_tabstage.h"
+#include "w19g_view.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -114,25 +121,25 @@ void TestPlain()
 	V const full = Render(2);
 	Check("render: a full redraw", full == V{
 		"restore composite 0 temp=composite",
-		"pass 0 composite 1",
-		"pass 1 composite 1",
+		"fogged",
 		"tab 1",
-		"pass 2 composite 1",
+		"lasers",
+		"beams",
 		"cursor composite 0",
 		"slot17 temp=composite",
 	});
 	Check("render: the bitfield cleared, the temporary surface back",
 		MapClass::Instance.RedrawBitfield == 0 && DSurface::Temp == Temp);
 	Check("render: a partial redraw", Render(1) == V{
-		"restore composite 0 temp=composite", "pass 0 composite 1", "pass 1 composite 1", "tab 0",
-		"pass 2 composite 1", "cursor composite 0", "slot17 temp=composite"});
+		"restore composite 0 temp=composite", "fogged", "tab 0", "lasers", "beams", "cursor composite 0",
+		"slot17 temp=composite"});
 	Check("render: no redraw asked", Render(0) == V{
-		"restore composite 0 temp=composite", "pass 0 composite 0", "pass 1 composite 0", "tab 0",
-		"pass 2 composite 0", "cursor composite 0", "slot17 temp=composite"});
+		"restore composite 0 temp=composite", "tab 0", "lasers", "beams", "cursor composite 0",
+		"slot17 temp=composite"});
 	// Any other value is a redraw, not a full one.
 	Check("render: another mode", Render(5) == V{
-		"restore composite 0 temp=composite", "pass 0 composite 1", "pass 1 composite 1", "tab 0",
-		"pass 2 composite 1", "cursor composite 0", "slot17 temp=composite"});
+		"restore composite 0 temp=composite", "fogged", "tab 0", "lasers", "beams", "cursor composite 0",
+		"slot17 temp=composite"});
 	Check("render: cleared again", MapClass::Instance.RedrawBitfield == 0);
 
 	// The chrono screen effect: no tactical pass, no tab layer; the
@@ -193,10 +200,12 @@ int main()
 	WWMouseClass::Instance = &mouse;
 	TacticalClass view{};
 	TacticalClass::Instance = &view;
-	Pending::Handler pass(0x6D3D10, [&view](TacticalClass * self, Surface * surface, bool redraw, int which) {
-		Check("pass: the tactical view", self == &view);
-		events.push_back("pass " + std::to_string(which) + " " + Name(surface) + " " + Flag(redraw));
-	});
+	// The view the tactical passes draw: the composite surface's size.
+	DSurface::ViewBounds = RectangleStruct{0, 0, 4, 4};
+	void * const savedWindow = Game::hWnd;
+	int windowStandIn = 0;
+	Game::hWnd = &windowStandIn;
+	W19gView::Stage stage([](std::string const & what) { events.push_back(what); });
 	// The tab layer (TabClass::Draw, converted in wave 15g) runs on the
 	// stage; with the sidebar inactive its radar seam (0x653100) gets the
 	// layer's own `full`, which is logged as the layer's entry.
@@ -210,6 +219,8 @@ int main()
 	TestExtras();
 
 	Platform::ClientRectHandler = nullptr;
+	Game::hWnd = savedWindow;
+	DSurface::ViewBounds = RectangleStruct{};
 	TacticalClass::Instance = nullptr;
 	WWMouseClass::Instance = nullptr;
 	DSurface::Composite = nullptr;

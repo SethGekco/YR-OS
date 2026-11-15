@@ -17,8 +17,7 @@ void RadarClass::DrawQueuedCells()
 	RectangleStruct drawn{0, 0, 0, 0};
 	for (int i = unknown_cells_1224.Count - 1; i >= 0; --i) { // +0x1234
 		CellStruct const cell = unknown_cells_1224.Items[i]; // +0x1228
-		// MERGE: called on `this` in the executable, the map object.
-		if (!MapClass::Instance.IsWithinUsableArea(cell, true)) { // 0x578460
+		if (!IsWithinUsableArea(cell, true)) { // 0x578460 on `this`
 			continue;
 		}
 		int column = unknown_1490 - cell.Y + cell.X; // +0x1490
@@ -27,7 +26,7 @@ void RadarClass::DrawQueuedCells()
 		if (column == -1) {
 			column = 0;
 			width = 1;
-		} else if (column == MapClass::Instance.VisibleRect.Width * 2 - 1) { // +0x104 on the map object
+		} else if (column == VisibleRect.Width * 2 - 1) { // +0x104
 			width = 1;
 		}
 		RectangleStruct const place{column, row, width, 1};

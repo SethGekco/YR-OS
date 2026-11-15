@@ -9,7 +9,6 @@
 #include "runtime/fpu.h"
 #include "tactical/tacticalclass.h"
 
-RadarClass RadarClass::Instance;
 
 // gamemd 0x6562D0 RadarClass::RefreshCrd(Point2D*)
 void RadarClass::RefreshCrd(Point2D const * point)
@@ -66,7 +65,7 @@ void RadarClass::RefreshCell(CellStruct const * cell)
 	// The cell in radar coordinates: two wide, except at the left edge
 	// (column -1 is drawn as column 0) and at the right edge (column
 	// 2 * width - 1 of the playable area), where one column is left.
-	// MERGE: the playable area is this object's own field at +0x104.
+	// The playable area is this object's own field (+0x104).
 	RectangleStruct area;
 	area.X = unknown_1490 - cell->Y + cell->X;
 	area.Y = cell->Y - unknown_1498 + cell->X;
@@ -75,7 +74,7 @@ void RadarClass::RefreshCell(CellStruct const * cell)
 		area.X = 0;
 		area.Width = 1;
 	}
-	else if (area.X == MapClass::Instance.VisibleRect.Width * 2 - 1) {
+	else if (area.X == VisibleRect.Width * 2 - 1) { // +0x104
 		area.Width = 1;
 	}
 	area.Height = 1;
@@ -165,23 +164,22 @@ CellStruct * RadarClass::CellAtPixel(CellStruct * result, Point2D const * pixel)
 // gamemd 0x653830 RadarClass::RevealFogShroud(CellStruct *, HouseClass *, bool)
 bool RadarClass::RevealFogShroud(CellStruct const * cell, HouseClass * house, bool increase)
 {
-	// DisplayClass's body, called by address (not through the vtable) on
-	// the same object; the answer is normalized to a bool.
-	return DisplayClass::Instance.RevealFogShroud(cell, house, increase) != false;
+	// DisplayClass's body (0x4A9CA0), called by address (not through the
+	// vtable) on `this`; the answer is normalized to a bool.
+	return DisplayClass::RevealFogShroud(cell, house, increase) != false;
 }
 
 // gamemd 0x658770 RadarClass::GetToolTip(unsigned int)
 WideChar const * RadarClass::GetToolTip(unsigned id)
 {
-	// DisplayClass's entry, called by address on the same object.
-	return DisplayClass::Instance.GetCellToolTip(id); // 0x4AE4F0
+	// DisplayClass's entry, called by address on `this`.
+	return GetCellToolTip(id); // 0x4AE4F0
 }
 
 // gamemd 0x653810 RadarClass::MapCell(CellStruct *, HouseClass *)
 bool RadarClass::MapCell(CellStruct * cell, HouseClass * house)
 {
-	// MERGE: `this` in the executable (the Map object).
-	return DisplayClass::Instance.MapCell(cell, house) != false; // 0x4A9890
+	return DisplayClass::MapCell(cell, house) != false; // 0x4A9890 on `this`
 }
 
 #include "runtime/fpu.h"
@@ -555,9 +553,9 @@ unsigned RadarClass::TrackHash(TrackedObject const & key)
 // gamemd 0x654490 RadarClass::SetVisibleRect(RectangleStruct const &)
 void RadarClass::SetVisibleRect(RectangleStruct const & rect)
 {
-	// MERGE: the map layer's body and fields are MapClass::Instance's, the
-	// same object as this one in the executable.
-	MapClass & map = MapClass::Instance;
+	// The map layer's body and fields on `this`; only the iterator's reset
+	// goes to 0x87F7E8 by its address.
+	MapClass & map = *this;
 	map.SetVisibleRect(rect); // 0x567230
 	unknown_rect_149C.Height = 0;     // +0x14A8
 	unknown_rect_149C.Y = 10000;      // +0x14A0
@@ -571,7 +569,7 @@ void RadarClass::SetVisibleRect(RectangleStruct const & rect)
 	unknown_1498 = -1;                // +0x1498
 	unknown_1494 = static_cast<short>(a + lessOne) - static_cast<short>(b + oneLess); // +0x1494
 	unknown_1490 = b - a;             // +0x1490
-	map.CellIteratorReset(); // 0x578350, on the global map
+	MapClass::Instance.CellIteratorReset(); // 0x578350, on the global map (0x87F7E8)
 	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
 		CellStruct const where = cell->MapCoords; // +0x24
 		if (!map.IsWithinUsableArea(where, true)) { // 0x578460
@@ -893,11 +891,11 @@ void RadarClass::sub_654EA0(RectangleStruct const * rect, RectangleStruct const 
 	// them in.
 	ColorStruct leftColor{0, 0, 0};
 	ColorStruct rightColor{0, 0, 0};
-	// MERGE: the cell walk and the map's rectangles are this object's
-	// (MapClass::Instance in this tree).
+	// The iterator is reset on `this`; the walk and the map's rectangles
+	// are 0x87F7E8's, by its address.
 	MapClass & map = MapClass::Instance;
-	map.CellIteratorReset(); // 0x578350
-	CellClass * cell = map.CellIteratorNext(); // 0x578290
+	CellIteratorReset(); // 0x578350 on `this`
+	CellClass * cell = map.CellIteratorNext(); // 0x578290 on 0x87F7E8
 	// The column of a cell is X - Y less this (2 * VisibleRect.X -
 	// MapRect.Width + 1, read from the map, 0x87F8E4 and 0x87F8DC).
 	int const shift = map.VisibleRect.X * 2 - map.MapRect.Width + 1; // +0xFC, +0xF4
@@ -1562,7 +1560,7 @@ void RadarClass::Draw(bool full)
 // gamemd 0x653850 RadarClass::Update(int const &, Point2D const &)
 void RadarClass::Update(int const & key, Point2D const & mouse)
 {
-	DisplayClass::Instance.Update(key, mouse); // 0x4A9700 on `this` (MERGE: the map object)
+	DisplayClass::Update(key, mouse); // 0x4A9700 on `this`
 	// The buttons' places shifted by the view's width with the sidebar on
 	// the right.
 	int const shift = GameOptionsClass::Instance.SidebarMode ? DSurface::ViewBounds.Width : 0; // 0xA8EB7C; 0x886FA8
@@ -1649,7 +1647,7 @@ bool Failed(long result)
 // gamemd 0x6568A0 RadarClass::Load(IStream *)
 long RadarClass::Load(IStream * stream)
 {
-	long result = DisplayClass::Instance.Load(stream); // 0x4AE6F0 on `this` (MERGE: the map object)
+	long result = DisplayClass::Load(stream); // 0x4AE6F0 on `this`
 	if (Failed(result)) {
 		return result;
 	}
@@ -1697,7 +1695,7 @@ long RadarClass::Load(IStream * stream)
 // gamemd 0x656AC0 RadarClass::Save(IStream *)
 long RadarClass::Save(IStream * stream)
 {
-	long result = DisplayClass::Instance.Save(stream); // 0x4AE720 (MERGE: the map object)
+	long result = DisplayClass::Save(stream); // 0x4AE720 on `this`
 	if (Failed(result)) {
 		return result;
 	}
@@ -1730,6 +1728,12 @@ long RadarClass::Save(IStream * stream)
 		}
 	}
 	return 0;
+}
+
+// gamemd 0x653F50 RadarClass::CreateEmptyMap(RectangleStruct const &, bool, char, bool)
+void RadarClass::CreateEmptyMap(RectangleStruct const & rect, bool reuse, char level, bool unknown)
+{
+	MapClass::CreateEmptyMap(rect, reuse, level, unknown); // 0x565C10
 }
 
 // gamemd 0x6578F0 RadarClass::UpdateTransmission() (?)

@@ -32,6 +32,13 @@ template bool DynamicVectorClass<FootClass *>::RemoveItem(int);
 // and after shares the same body.)
 // gamemd 0x413A70 DynamicVectorClass<TechnoClass *>::AddItem(TechnoClass * const &)
 template bool DynamicVectorClass<TechnoClass *>::AddItem(TechnoClass * const &);
+// (The type selection's lists, wave 19a: the techno list Game::TypeSelect
+// 0x732950 collects into and the name list of Game::SelectedTypeNames
+// 0x732D10, both made with operator new.)
+// gamemd 0x7342D0 DynamicVectorClass<TechnoClass *>::DynamicVectorClass(int, TechnoClass * *)
+template DynamicVectorClass<TechnoClass *>::DynamicVectorClass(int, TechnoClass * *);
+// gamemd 0x7343E0 VectorClass<char const *>::VectorClass(int, char const * *)
+template VectorClass<char const *>::VectorClass(int, char const * *);
 
 // (The list MapClass::DamageArea collects its victims in; the element is a
 // pointer, so the type itself is not needed here.)

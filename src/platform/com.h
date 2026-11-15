@@ -58,8 +58,10 @@ protected:
 
 // A connection point ({B196B286-BAB4-101A-B69C-00AA00341D07}) as far as
 // the game calls one: IUnknown, then GetConnectionInterface (slot 3,
-// +0x0C), which names the event interface it connects. Nothing in the
-// game makes one yet (HouseClass::WaypointPath holds them).
+// +0x0C), which names the event interface it connects. The game's own is
+// ConnectionPointClass (house/connectionpointclass.h), which declares the
+// interface's other four slots; a house makes one (HouseClass::
+// WaypointPath holds them).
 struct IConnectionPoint
 {
 	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
@@ -69,6 +71,27 @@ struct IConnectionPoint
 
 protected:
 	~IConnectionPoint() = default;
+};
+
+// A connection point's sink record (runtime/lowervectors.h).
+struct ConnectionData;
+
+// The enumerator of a connection point's sinks (IEnumConnections,
+// {B196B287-BAB4-101A-B69C-00AA00341D07}): IUnknown, then Next (slot 3,
+// +0x0C), Skip (4), Reset (5) and Clone (6). The game's own is
+// EnumConnectionsClass (house/connectionpointclass.h).
+struct IEnumConnections
+{
+	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0;                    // +0x00
+	virtual unsigned long AddRef() = 0;                                                          // +0x04
+	virtual unsigned long Release() = 0;                                                         // +0x08
+	virtual long Next(unsigned long count, ConnectionData * connections, unsigned long * fetched) = 0; // +0x0C
+	virtual long Skip(unsigned long count) = 0;                                                  // +0x10
+	virtual long Reset() = 0;                                                                    // +0x14
+	virtual long Clone(IEnumConnections ** out) = 0;                                             // +0x18
+
+protected:
+	~IEnumConnections() = default;
 };
 
 // The enumerator of a container's connection points

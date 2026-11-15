@@ -113,6 +113,22 @@ void ScenarioClass::RecalcLighting(int red, int green, int blue, bool tint)
 	MapClass::Instance.RedrawSidebar(1); // 0x87F7E8; 0x4F42F0
 }
 
+// gamemd 0x53AC80 ScenarioClass::UpdateHashPalLighting(int, int, int, bool)
+void ScenarioClass::UpdateHashPalLighting(int red, int green, int blue, bool tint)
+{
+	HashIterator it; // all zero
+	for (DynamicVectorClass<ColorScheme *> * schemes = ColorScheme::GetPaletteSchemesFromIterator(&it); // 0x626690
+		 schemes != nullptr; schemes = ColorScheme::GetPaletteSchemesFromIterator(&it)) {
+		int const count = ColorScheme::GetNumberOfSchemes(); // 0x626C60, asked again for each palette
+		for (int i = 0; i < count; ++i) {
+			// The original reads Items[i] unchecked (see the declaration).
+			if (i < schemes->Count) {
+				schemes->Items[i]->LightConvert->UpdateColors(red, green, blue, tint); // +0x30C, slot 1
+			}
+		}
+	}
+}
+
 // gamemd 0x53C280 ScenarioClass::UpdateLighting()
 void ScenarioClass::UpdateLighting()
 {

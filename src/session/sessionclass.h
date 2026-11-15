@@ -5,6 +5,7 @@ struct IStream;
 #include "core/basicstructures.h"
 #include "file/ccfileclass.h"
 #include "ipx/ipxaddressclass.h"
+#include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 #include "session/globalpackettype.h"
 
@@ -14,7 +15,6 @@ struct NodeNameType;
 class HouseClass;
 class MPGameModeClass;
 class MultiMission;
-class PhoneEntryClass;
 
 // The kinds of game (YRpp GameMode); SessionClass::GameMode holds one.
 enum class GameMode : int
@@ -59,6 +59,9 @@ struct GameOptionsType
 	bool BuildOffAlly = false;   // +0x14
 	int GameSpeed = 0;           // +0x18
 	bool MultiEngineer = false;  // +0x1C
+	// (?) The byte after MultiEngineer, which YRpp leaves as padding; the
+	// session's constructor (0x6970A0) clears it. Named after its offset.
+	bool unknown_1D = false;     // +0x1D
 	int UnitCount = 0;           // +0x20
 	int AIPlayers = 0;           // +0x24  0xA8B274: how many computer players the game adds
 	int AIDifficulty = 0;        // +0x28
@@ -96,6 +99,23 @@ struct GameOptionsType
 	void Clear_AI_Players();
 	void Unpack_Image(unsigned char const * image);
 };
+
+// (?) A line of the co-operative campaign's score table (0x70 bytes; the
+// session's eight at +0x1FC4, filled by CoopCampaignDialog::
+// Fill_Score_Table 0x46DA70 and read by the score dialogs). Only the first
+// entry of each four-word column is written there. Named by behavior
+// after the debug text "Lost", "Kills", "Built", "Score" (0x81B3D8).
+struct CampaignScoreType
+{
+	WideChar Name[20] = {}; // +0x00  the house's UIName (wcscpy)
+	int Color = 0;          // +0x28  the house's ColorSchemeIndex
+	int Survived = 0;       // +0x2C  1 for a house not defeated (shown "Winner"), else 0 ("Loser")
+	int Lost[4] = {};       // +0x30  its units and buildings destroyed (TotalKilledUnits + TotalKilledBuildings)
+	int Kills[4] = {};      // +0x40  what it destroyed of every house (KilledUnitsOfHouses and KilledBuildingsOfHouses)
+	int Built[4] = {};      // +0x50  Lost and the four active counters' totals
+	int Score[4] = {};      // +0x60  PointTotal, when above 0
+};
+static_assert(sizeof(CampaignScoreType) == 0x70);
 
 class CCINIClass;
 class INIClass;
@@ -171,9 +191,24 @@ struct PhoneEntryType
 class SessionClass
 {
 public:
-	SessionClass() = default;
+	// The session's defaults (the static Instance's; the executable makes
+	// it before main). See sessionclass.cpp for each field's value. The
+	// message list (+0xA28) and the lobby's node list (+0x283C) are
+	// MessageListClass::Instance and NodeNameType::Array here, statics of
+	// their own whose constructors run by themselves; MaxAhead (+0x318),
+	// FrameSendRate (+0x31C), EnableMultiplayerDebug (+0x67C),
+	// DrawMPDebugStats (+0x67D), the record bits (+0x23C0), the network
+	// text (+0x23D8), LatencyFudge (+0x2964), the route server's flag
+	// (+0x2968), address (+0x296C), own port (+0x2984) and response
+	// (+0x309C) and the loopback address (+0x2978) are globals here
+	// (Game::Network::MaxAhead, FrameSendRate, LatencyFudge, UseRouteServer
+	// and RouteResponse, Unsorted::EnableMPDebug, DrawMPDebugStats and
+	// RecordingFlag, Game::NetworkText, RouteServer::Address and OwnPort,
+	// UDPInterfaceClass::LoopbackAddress), which the constructor sets or
+	// whose own constructors run (MERGE: these members).
+	SessionClass();
 
-	// The session's teardown: every string in unknown_vector_2914 is
+	// The session's teardown: every string in InitStrings is
 	// freed (operator delete) and taken out from the front, then every
 	// text in WaitTexts (the runtime's free, as LoadWaitTexts took them
 	// with _wcsdup); then the members' destructors (inlined in the
@@ -332,9 +367,8 @@ public:
 	// global packets (vtable 0x7F11D4), the phone entries (0x7F11B4) and
 	// strings whose entries the destructor deletes (0x7E5BC4,
 	// DynamicVectorClass<char *>). Nothing converted fills them yet.
+	// (PhoneBook and InitStrings, below, are the other two.)
 	DynamicVectorClass<GlobalPacketType *> unknown_vector_8F0; // +0x8F0   0xA8BB28
-	DynamicVectorClass<PhoneEntryClass *> unknown_vector_28FC; // +0x28FC  0xA8DB34
-	DynamicVectorClass<char *> unknown_vector_2914;            // +0x2914  0xA8DB4C
 	WideChar MasterPlayerName[21]; // +0x3020  the host's name
 	bool InGameFrameActive;       // +0x30D8
 	int MasterPlayerID;           // +0x3074  the host's house index, -1 when none
@@ -368,6 +402,53 @@ public:
 	// down one, the last (the eighth) keeps its value. Nothing for an index
 	// of 7 or more. Named by behavior.
 	void Remove_Port(int index);
+
+	// YRpp's name (a static __fastcall: `id` in ECX, `error` in EDX): the
+	// player of house `id` leaves the network game. Nothing unless the
+	// house (HouseClass::Array's entry, the index unchecked) exists and is
+	// human. A message for `error` 1 (TXT_CONNECTION_LOST) or 0
+	// (TXT_LEFT_GAME), with the house's name, goes to the message list in
+	// the colour of the house's country (style 0x4046, for the rules'
+	// MessageDelay x 900 frames) and the sidebar is redrawn; then the
+	// connection is deleted (IPXManagerClass::Instance.Delete_Connection).
+	// A lost connection (`error` not 0): on frame 0 the house is out at
+	// once (HouseClass::MarkGameOver), later a RemovePlayer event of the
+	// player's house for `id` is queued on EventClass::OutList (dropped
+	// when it holds 128). A player who left (0) in an Internet game: a
+	// tournament marks the house out; then with the route server
+	// (Game::Network::UseRouteServer) the route server is told
+	// (OwnerTalkClass::Remove_Player). After either (but not after a player
+	// who left without the route server, or in another kind of game): in
+	// an Internet game with the route server whose master was this house
+	// (Am_I_Master), ChoosingHost is set and a new host chosen
+	// (OwnerTalkClass::Choose_Host); for a house that exists, with more
+	// than two lobby nodes, the route server's port (RouteServer::OwnPort's
+	// low word) becomes the host node's Ports entry and RouteServer::Address
+	// the host node's address (port 0), given to the second global
+	// connection (IPXManagerClass::Set_Second_Address); MasterPlayerName
+	// takes the host's name, MasterPlayerID its id, and when this computer
+	// is now the master the player list goes to the route server
+	// (Send_Player_List). Last the lobby node of house `id`, when there is
+	// one: its player row (PlayerRowNodes) shows NetShare::OpenSlot, the
+	// node is deleted and taken out of NodeNameType::Array, its port taken
+	// out (Remove_Port) and, in an Internet game with the route server, the
+	// route server told again (Remove_Player). MPlayerCount one less
+	// (whenever the house was a human one).
+	static void Destroy_Connection(int id, int error);
+
+	// (?) The modem game's Destroy_Connection (0x5F0180, from the null-modem
+	// dialog code; a __fastcall: `id` in ECX, `error` in EDX): nothing
+	// while MPlayerCount is 1, nor for a house that is missing or not a
+	// human player's. Error -1 shuts the null-modem connection down
+	// (NullModemClass::Shutdown); 0 and 1 put "TXT_LEFT_GAME" and
+	// "TXT_CONNECTION_LOST" with the player's name into the message list
+	// (in the house type's colour, RulesClass::MessageDelay minutes) and
+	// redraw the sidebar. The lobby node named as the house (compared
+	// without regard to case) is deleted and taken out of
+	// NodeNameType::Array, the house is handed to the computer (0x50A5C0,
+	// a seam), MPlayerCount drops by one and, when one player is left,
+	// "TXT_JUST_YOU_AND_ME" is put up the same way. Named by behavior.
+	static void Destroy_Null_Connection(int id, int error);
 
 	// (?) The player row (PlayerRowNodes) whose node has the name of node
 	// `node` of NodeNameType::Array (compared without regard to case after
@@ -451,13 +532,24 @@ public:
 	// sets them. Named by behavior.
 	bool ChatRecipients[8] = {};   // +0x1ED0  0xA8D108
 	// (?) The text of the last chat sent (the chat line copies each one
-	// here); the room up to AnimateLanMessages. Named by behavior.
-	WideChar LastMessage[115] = {}; // +0x1EDA  0xA8D112
+	// here); the room up to unknown_1FBC (113 characters; the longest text
+	// copied in is a packet's 112). Named by behavior.
+	WideChar LastMessage[113] = {}; // +0x1EDA  0xA8D112
+	// (?) A word of flags after LastMessage whose bit 0 the constructor
+	// clears; nothing converted reads it. Named after its offset.
+	unsigned unknown_1FBC = 0;     // +0x1FBC  0xA8D1F4
 	// The global channel's packet buffer (YRpp: SessionClass::
 	// GlobalReceivePacket, a static reference there): the received packet
 	// (IPXManagerClass::Get_Global_Message, not converted) and the chat line's
 	// outgoing chat (Game::Message_Input).
 	GlobalPacketType GlobalReceivePacket; // +0x2400  0xA8D638
+	// (?) The co-operative campaign's score table (0x70 bytes a line; the
+	// pseudocode steps 0x38 two-byte words), how many lines it holds and
+	// the last line whose house was not defeated (left as it was when
+	// every house was). Named by behavior.
+	CampaignScoreType Scores[8];   // +0x1FC4  0xA8D1FC
+	int ScoreCount = 0;            // +0x2348  0xA8D580
+	int ScoreSurvivor = 0;         // +0x234C  0xA8D584
 	// (?) Whether the taunts are on in a LAN game and in an Internet game
 	// (in YRpp's unknown_8AA), by their RA2MD.INI keys LANTaunts and
 	// WOLTaunts. Named by behavior.
@@ -560,6 +652,79 @@ public:
 	int LastNickSlot = 0;             // +0x30C  (YRpp)
 	int PhoneIndex = 0;               // +0x2884 (?) by its INI key
 	SerialSettingsType SerialDefaults; // +0x2888 (?) by its INI section
-	DynamicVectorClass<PhoneEntryType *> PhoneBook; // +0x28FC (?) vtable 0x7F11B4
-	DynamicVectorClass<char *> InitStrings;          // +0x2914 (?) vtable 0x7E5BC4; malloc'd texts
+	// The executable's vector is DynamicVectorClass<PhoneEntryClass *> (its
+	// RTTI name); the entries are PhoneEntryType here (MERGE: one name).
+	DynamicVectorClass<PhoneEntryType *> PhoneBook; // +0x28FC  0xA8DB34 (?) vtable 0x7F11B4
+	// The destructor frees each entry with operator delete.
+	DynamicVectorClass<char *> InitStrings;          // +0x2914  0xA8DB4C (?) vtable 0x7E5BC4
+
+	// The fields only the constructor (0x6970A0) is known to write; names
+	// from YRpp where it has them, otherwise after their offsets (YRpp's
+	// style). The constructor's values are on each.
+	int unknown_10 = 0;               // +0x10    0
+	int UniqueID = 0;                 // +0x144   0 (YRpp)
+	int Unknown_304 = 0;              // +0x304   0 (YRpp)
+	int MPlayerCount = 0;             // +0x314   0 (YRpp)
+	int PrecalcMaxAhead = 0;          // +0x334   0 (YRpp)
+	int PrecalcDesiredFrameRate = 0;  // +0x338   0 (YRpp)
+	bool field_688 = false;           // +0x688   0 (YRpp)
+	int unknown_8CC = 0;              // +0x8CC   0
+	bool unknown_8D0 = false;         // +0x8D0   0
+	int unknown_908[8] = {};          // +0x908   0 each
+	int unknown_928[64] = {};         // +0x928   -1 each
+	IPXAddressClass unknown_1EC4;     // +0x1EC4  the broadcast address
+	bool unknown_23D4 = false;        // +0x23D4  0
+	// Game::Service_Global_Channel takes a chat or a taunt only with the
+	// CRC of Game::NetworkText while this is set.
+	bool unknown_23D5 = false;        // +0x23D5  1
+	// (?) The length of the packet in GlobalReceivePacket (0xA8D800; the
+	// constructor does not write it): CampaignScoreClass::Show receives
+	// into it. Named by behavior.
+	int GlobalReceiveLength = 0;      // +0x25C8
+	// YRpp's name (a static reference there, 0xA8D804): where the packet in
+	// GlobalReceivePacket came from.
+	IPXAddressClass GlobalReceiveAddress; // +0x25CC  the broadcast address
+	// (?) The product id the packet in GlobalReceivePacket came with
+	// (0xA8D810; 0xAA04 for this game's): CampaignScoreClass::Show reads
+	// it. Named by behavior.
+	unsigned short GlobalReceiveProductID = 0; // +0x25D8  0
+	// (?) The packet buffer of a LAN or Internet game's events and its
+	// length (the constructor: 0x22E, the buffer's size):
+	// Game::Process_Network_Events sends and waits with them. Named by
+	// behavior.
+	char PacketBuffer[0x22E] = {};    // +0x25DA
+	int PacketBufferLength = 0;       // +0x2808  0x22E
+	bool unknown_2878 = false;        // +0x2878  0
+	IPXAddressClass unknown_2988;     // +0x2988  the broadcast address
+	IPXAddressClass unknown_2994[8];  // +0x2994  the broadcast address each (0xC apart)
+	bool unknown_2F48 = false;        // +0x2F48  0
+	// Eight countdowns on the system clock (0xC apart): StartTime the
+	// clock's time as the session is made (SystemTimer::GetTime), TimeLeft
+	// 0 (the Clock words are not written).
+	CDTimerClass unknown_2F8C[8];     // +0x2F8C
+	int unknown_2FF0 = 0;             // +0x2FF0  0x4E2 (1250)
+	int unknown_2FF4 = 0;             // +0x2FF4  0
+	bool unknown_3018 = false;        // +0x3018  1
+	int unknown_301C = 0;             // +0x301C  0
+	// Game::Service_Global_Channel probes the ports at its next run while
+	// this is set (and clears it then), the countdown run out or not.
+	bool unknown_306C = false;        // +0x306C  0
+	// (?) Per player row (PlayerRowNodes) the time of the row's player's
+	// last port probe (command 0x29), on TickStopwatch (Game::
+	// Service_Global_Channel); not written by the constructor. Named by
+	// behavior.
+	int PortProbeTimes[8] = {};       // +0x304C  0xA8E284
+	unsigned short unknown_306E = 0;  // +0x306E  0
+	unsigned short unknown_3070 = 0;  // +0x3070  0
+	bool unknown_3078 = false;        // +0x3078  0
+	int unknown_308C = 0;             // +0x308C  0
+	int unknown_3094 = 0;             // +0x3094  -1
+	int unknown_30A0 = 0;             // +0x30A0  0
+	int unknown_30A4 = 0;             // +0x30A4  0
+	int unknown_30A8 = 0;             // +0x30A8  -1
+	int unknown_30B0 = 0;             // +0x30B0  0
+	int unknown_30B4 = 0;             // +0x30B4  0
+	int unknown_30B8[3] = {};         // +0x30B8  copied from the three words at 0xB07740 (0 each)
+	bool unknown_30C8 = false;        // +0x30C8  0
+	int unknown_30CC = 0;             // +0x30CC  0
 };

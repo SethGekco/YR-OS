@@ -482,6 +482,9 @@ void TestNothing()
 
 int main()
 {
+	// The clicks were worked out with the sidebar on the left; the
+	// GameOptionsClass constructor (0x5FA350) puts it on the right.
+	GameOptionsClass::Instance.SidebarMode = false;
 	static World world;
 	RadarClass & radar = RadarClass::Instance;
 	WWMouseClass * const savedMouse = WWMouseClass::Instance;

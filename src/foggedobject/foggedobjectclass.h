@@ -17,7 +17,7 @@ struct IStream;
 // name here is chosen by behavior (?).
 //
 // Not converted: the constructors from the other kinds of object (the
-// siblings of 0x4D0EF0) and the drawing.
+// siblings of 0x4D0EF0).
 class FoggedObjectClass : public AbstractClass
 {
 public:
@@ -123,6 +123,45 @@ public:
 	// the object's cell (slot 24), for anything else the cell of Location.
 	// The main loop runs it before drawing the map. Named by behavior.
 	static void MarkFoggedCells();
+
+	// (?) The fogged objects that lie in `area` (a rectangle of the
+	// screen) drawn onto DSurface::Temp; TacticalClass::RedrawFoggedObjects
+	// runs it for the view and for each dirty rectangle. Nothing without a
+	// game window. For each entry of `Index` in turn (sorted first, again
+	// on every pass, unless it is sorted already; the count re-read on
+	// every pass) whose flag at +0x74 is set and whose Bounds, moved from
+	// the map onto the screen (less TacticalPos, plus ViewBounds' corner),
+	// overlap `area`, by kind:
+	//  - an overlay: the cell under Location briefly holds the object's
+	//    overlay (+0x24) and frame (+0x2C, a byte) and draws its overlay
+	//    and then its shadow (CellClass::DrawOverlay, DrawOverlayShadow)
+	//    at the client point of the cell's corner, 30 pixels left; the
+	//    cell's own overlay and frame are put back;
+	//  - a terrain object: the first picture's type and frame at Location,
+	//    through the cell's light (made first when missing) at its terrain
+	//    light, 4 closer than the height's, gradient 2, flags 0x4E00; with
+	//    TechnoClass::DrawShadows its shadow (frame plus half the shape's
+	//    frames) 2 closer, gradient 0, 1000, flags 0x4601;
+	//  - a smudge: SmudgeTypeClass number +0x54's picture, frame +0x58, at
+	//    Bounds' corner on the screen 30 pixels right, through the cell's
+	//    light as it is at its terrain light, the height's depth, gradient
+	//    2, flags 0xE00;
+	//  - a building: the first picture is the building type's (see the
+	//    definition), the others are its animations, each drawn when the
+	//    type is an AnimType at most GameOptions' detail level and has a
+	//    shape, at the client point of Location less (128, 128), through
+	//    the owner's colour scheme's light when ShouldUseCellDrawer (else
+	//    ANIM.PAL), at 1000 with UseNormalLight (else the cell's normal
+	//    light), ZAdjust - height - 2 closer, gradient 2 (0 when Flat),
+	//    flags 0x2E00.
+	// Points are relative to `area`'s corner, as CC_Draw_Shape takes them.
+	// Kept: an InvisibleInGame building type ends the object's drawing,
+	// its animations too. Guards (the original reads through them): no
+	// tactical view, an empty entry, a record without a type, a terrain
+	// object without pictures, a smudge number out of range, an owner or
+	// colour scheme missing (no house palette), no DSurface::Temp, a null
+	// palette or a building picture without a shape draws nothing there.
+	static void DrawIn(RectangleStruct const & area);
 
 	// (?) The key an object of `kind` at `cell` has in `Index`:
 	// 0x7FFFFFFF - 37962 * x - 37814 * y - kind, in wrapping arithmetic.

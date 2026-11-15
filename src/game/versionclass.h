@@ -5,8 +5,8 @@
 // (the RA1 VersionClass); the global instance is at 0xA8ECE0. Converted
 // methods: gamemd 0x74F730 / 0x74FD20 / 0x74FD50 / 0x74FD60 / 0x74FDA0 /
 // 0x74FDB0, Read_Text_String 0x74FC80, Major_Version 0x74F960,
-// Minor_Version 0x74FA20, Version_Number 0x74F760 and Version_Name
-// 0x74FAE0.
+// Minor_Version 0x74FA20, Version_Number 0x74F760, Version_Name
+// 0x74FAE0 and the destructor 0x4E7DE0.
 class VersionClass
 {
 public:
@@ -21,7 +21,10 @@ public:
 	// Zeroes the version fields, the clip range and the Init flags; the
 	// text buffers get an empty string.
 	VersionClass();
-	virtual ~VersionClass() = default;  // 0x4E7DE0, not converted
+	// Nothing to let go: the executable's copy (0x4E7DE0, the exit
+	// destructor of Instance) only puts back the class's vtable
+	// (0x7EA57C) in Instance; every field is left as it is.
+	virtual ~VersionClass();
 
 	// The protocol a version number uses: the highest table entry whose
 	// version is not above `version`, MultiEventCompression when none is.

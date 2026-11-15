@@ -8,8 +8,11 @@
 // TXT_QUEUE_FULL while the session counts itself suspended, the game
 // stopped, an Internet game's end noted and its statistics sent). The
 // Win32 dialog calls go to recorders (platform/window.h, windowops.h);
-// StandardWndProc (0x622B50), Game::CallBack (0x48D080) and
-// SendStatisticsPacket (0x6C6F50) are pending, with handlers that log
+// the audio service of Game::CallBack (0x406F70; CallBack 0x48D080 is real
+// since wave 19a) and SendStatisticsPacket (0x6C6F50) are pending, with
+// handlers that log; StandardWndProc (0x622B50, real since wave 19a)
+// answers WM_COMMAND and WM_MOVING with 0, WM_ERASEBKGND with 1 and the
+// WM_CTLCOLOR messages with the stock brush
 // (the callback presses the box's buttons through the procedure). The
 // dialog frame is drawn as in tests/w17s_dialogframe_test.cpp (its hidden
 // surface logs the clear). The string table has no labels, so a text
@@ -34,6 +37,7 @@
 #include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
+#include "ui/dialogshims.h"
 #include "ui/ownerdraw.h"
 #include "ui/titlepicture.h"
 #include "ui/ui.h"
@@ -114,8 +118,6 @@ char gameWindow = 0;
 bool templateMissing = false;
 std::intptr_t userValue = 0;
 std::function<void()> OnCallback;
-std::intptr_t StandardAnswer = 0;
-bool LogStandard = false;
 int CallbackRounds = 0;
 Mouse * mouse = nullptr;
 
@@ -182,12 +184,15 @@ void Reset()
 	templateMissing = false;
 	userValue = 0;
 	OnCallback = nullptr;
-	StandardAnswer = 0;
 	CallbackRounds = 0;
 	SessionClass & session = SessionClass::Instance;
 	session.GameMode = 0;
 	session.InLobby = false;
 	session.Suspended = 0;
+	// The session's constructor (0x6970A0) starts with CommProtocol 2,
+	// under which Queue_Front rounds the frame to FrameSendRate; these
+	// cases take the frame as it is.
+	session.CommProtocol = 0;
 	Game::IsActive = true;
 	DialogFrameDirty = false;
 	if (mouse != nullptr) {
@@ -304,20 +309,23 @@ void TestProcess()
 void TestProc()
 {
 	Reset();
-	LogStandard = true;
 	int answer = -1;
 	userValue = reinterpret_cast<std::intptr_t>(&answer);
-	// StandardWndProc's answer first.
-	StandardAnswer = 5;
-	Check("proc: StandardWndProc's answer", WWMessageBox::DialogProc(&dialog, 0x111, 0x5AE, 0) == 5 && answer == -1);
-	StandardAnswer = 0;
+	// StandardWndProc's answer first: WM_ERASEBKGND's 1, a WM_CTLCOLOR's
+	// stock brush (with 0x5AE in wParam: not a press).
+	Check("proc: StandardWndProc's answer", WWMessageBox::DialogProc(&dialog, 0x14, 0x5AE, 0) == 1 && answer == -1);
+	static char brush = 0;
+	Platform::StockObjectHandler = [](int index) -> void * { return index == 4 ? &brush : nullptr; };
+	Check("proc: StandardWndProc's brush", WWMessageBox::DialogProc(&dialog, 0x138, 0x5AE, 0)
+		== reinterpret_cast<std::intptr_t>(&brush) && answer == -1);
+	Platform::StockObjectHandler = nullptr;
 	Check("proc: an unknown control", WWMessageBox::DialogProc(&dialog, 0x111, 3, 0) == 0 && answer == -1);
 	Check("proc: control 0", WWMessageBox::DialogProc(&dialog, 0x111, 0, 0) == 0 && answer == -1);
 	Check("proc: 0x5AE", WWMessageBox::DialogProc(&dialog, 0x111, 0x5AE, 0) == 0 && answer == 0);
 	Check("proc: IDCANCEL", WWMessageBox::DialogProc(&dialog, 0x111, 2, 0) == 0 && answer == 1);
 	Check("proc: 0x5AF", WWMessageBox::DialogProc(&dialog, 0x111, 0x5AF, 0) == 0 && answer == 2);
 	Check("proc: a notification", WWMessageBox::DialogProc(&dialog, 0x111, 0x10001, 0) == 0 && answer == 2);
-	Check("proc: another message", WWMessageBox::DialogProc(&dialog, 0x110, 1, 0) == 0 && answer == 2);
+	Check("proc: another message", WWMessageBox::DialogProc(&dialog, 0x200, 1, 0) == 0 && answer == 2);
 	userValue = 0;
 	Check("proc: no value (guard)", WWMessageBox::DialogProc(&dialog, 0x111, 1, 0) == 0);
 
@@ -328,9 +336,6 @@ void TestProc()
 	LTRBStruct on{5, 10, 100, 50};
 	Check("proc: WM_MOVING inside", WWMessageBox::DialogProc(&dialog, 0x216, 0, reinterpret_cast<std::intptr_t>(&on))
 		== 0 && on.Left == 5);
-	Check("proc: StandardWndProc asked each time", Log.size() == 11 && Log[0] == "standard 0x111"
-		&& Log[10] == "standard 0x216");
-	LogStandard = false;
 }
 
 void TestUpdated()
@@ -459,14 +464,10 @@ int main()
 	WWMouseClass::Instance = mouse;
 	Install();
 
-	Pending::Handler standard{0x622B50, [](void * window, unsigned message, std::uintptr_t, std::intptr_t) -> std::intptr_t {
-		Check("StandardWndProc: the dialog", window == &dialog);
-		if (LogStandard) {
-			Log.push_back("standard " + Hex(message));
-		}
-		return StandardAnswer;
-	}};
-	Pending::Handler callback{0x48D080, []() {
+	// Game::CallBack (real since wave 19a) also services the global channel
+	// in GameMode 3 and 4 (Game::Service_Global_Channel, 0x48D1E0, real
+	// since wave 19a; with the IPX manager idle it only pumps).
+	Pending::Handler callback{0x406F70, []() {
 		++CallbackRounds;
 		Log.push_back("callback");
 		if (OnCallback) {

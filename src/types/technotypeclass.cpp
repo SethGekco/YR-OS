@@ -611,6 +611,23 @@ int TechnoTypeClass::GetRepairStep() const
 	return RulesClass::Instance->RepairStep;
 }
 
+// gamemd 0x712130 TechnoTypeClass::FiresRepeatedly() const (?)
+bool TechnoTypeClass::FiresRepeatedly() const
+{
+	WeaponTypeClass const * const primary = Weapon[0].WeaponType;   // +0x898
+	if (primary == nullptr) {
+		return false;
+	}
+	WeaponTypeClass const * const secondary = Weapon[1].WeaponType; // +0x8B4
+	if (primary == secondary) {
+		return true;
+	}
+	if (primary->Burst > 1) { // +0x9C
+		return true;
+	}
+	return secondary != nullptr && secondary->Burst > 1;
+}
+
 // gamemd 0x711F60 TechnoTypeClass::GetRefund(HouseClass *, bool) const
 int TechnoTypeClass::GetRefund(HouseClass * house, bool fullPrice) const
 {

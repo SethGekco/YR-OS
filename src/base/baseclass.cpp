@@ -189,6 +189,10 @@ void BaseClass::Pack_Image(unsigned char * image) const
 	Put32(image, 0x58, static_cast<unsigned>(BaseAreaY));
 	Put32(image, 0x5C, static_cast<unsigned>(BaseAreaWidth));
 	Put32(image, 0x60, static_cast<unsigned>(BaseAreaHeight));
+	Put32(image, 0x64, static_cast<unsigned>(WallAreaX));
+	Put32(image, 0x68, static_cast<unsigned>(WallAreaY));
+	Put32(image, 0x6C, static_cast<unsigned>(WallAreaWidth));
+	Put32(image, 0x70, static_cast<unsigned>(WallAreaHeight));
 	Put32(image, 0x74, IdOf(Owner));
 }
 
@@ -200,6 +204,10 @@ void BaseClass::Unpack_Image(unsigned char const * image)
 	BaseAreaY = static_cast<int>(Get32(image, 0x58));
 	BaseAreaWidth = static_cast<int>(Get32(image, 0x5C));
 	BaseAreaHeight = static_cast<int>(Get32(image, 0x60));
+	WallAreaX = static_cast<int>(Get32(image, 0x64));
+	WallAreaY = static_cast<int>(Get32(image, 0x68));
+	WallAreaWidth = static_cast<int>(Get32(image, 0x6C));
+	WallAreaHeight = static_cast<int>(Get32(image, 0x70));
 	Owner = FromId<HouseClass>(Get32(image, 0x74));
 }
 
@@ -209,7 +217,7 @@ BaseClass::BaseClass()
 	// The lists by VectorClass's constructor (0x42FC40 for the nodes,
 	// 0x42FCB0 for the cells), then DynamicVectorClass's vtable, Count 0
 	// and CapacityIncrement 10 in line; the other fields by their
-	// initializers (the words at +0x64 .. +0x70 are not declared here).
+	// initializers (every word from +0x50 to +0x74 is zeroed).
 }
 
 // gamemd 0x42F1E0 BaseClass::BaseClass(NoInit) (?)

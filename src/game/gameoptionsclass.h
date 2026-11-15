@@ -7,6 +7,17 @@
 class GameOptionsClass
 {
 public:
+	// The defaults before the options are read (the static initializer
+	// 0x4E7E20 builds Instance with it): normal speed (3), difficulty 1,
+	// scroll rate 3 with auto-scroll, detail level 2, the sidebar on the
+	// right with its cameo texts, action lines, tooltips and in-game music
+	// on, no screen size yet (-1 x -1), the 800 x 600 shell, volumes 0.7,
+	// 0.7 and 0.4, latency 9, socket -1, no campaign movie seen (-1), the
+	// keys Alt / Ctrl / Shift for force move / fire / select and Q for the
+	// queued move. CampDifficulty (+0x08), the NetID bytes after the first
+	// and +0x78..+0x97 are left alone (zero here).
+	GameOptionsClass();
+
 	// (?) Everything the options stand for passed on: each volume capped
 	// at 1.0 and given to its level set (as SetSoundVolume,
 	// SetVoiceVolume and SetScoreVolume do, nothing played, the same

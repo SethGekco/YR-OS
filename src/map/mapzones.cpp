@@ -296,6 +296,36 @@ void DynamicVectorClass<SubzoneTrackingStruct>::Clear()
 	Capacity = 0;
 }
 
+// gamemd 0x58AE60 VectorClass<SubzoneTrackingStruct>::VectorClass(int, SubzoneTrackingStruct *)
+template<>
+VectorClass<SubzoneTrackingStruct>::VectorClass(int capacity, SubzoneTrackingStruct * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity == 0) {
+		return;
+	}
+	if (items != nullptr) {
+		// The executable writes the count into the caller's first word and
+		// builds the elements after it (an array new in place, running four
+		// bytes past the buffer), and keeps the address after the count.
+		// Replaced by its observable result: the elements built in the
+		// buffer, which stays the caller's.
+		for (int i = 0; i < capacity; ++i) {
+			new (&items[i]) SubzoneTrackingStruct(); // 0x589BD0's body, in line
+		}
+		Items = items;
+		return;
+	}
+	// Each element built in line: its connections empty with a step of 10
+	// and cleared (slot 3), the three numbers 0. A failed allocation
+	// leaves no storage, still counted as the vector's own.
+	Items = new (std::nothrow) SubzoneTrackingStruct[capacity]; // 0x7C8E17, count word in front
+	IsAllocated = true;
+}
+
 namespace {
 
 // The new storage of the two SetCapacity bodies. With a caller's buffer the
@@ -1726,6 +1756,90 @@ bool MapClass::DisconnectBridgeAt(CellStruct const * cell)
 		}
 	}
 	return any;
+}
+
+// (Ghidra's FUN_005851B0; the cells from the disassembly.)
+// gamemd 0x5851B0 MapClass::RelinkSubzonesAcross(ZoneConnectionClass const *) (?)
+void MapClass::RelinkSubzonesAcross(ZoneConnectionClass const * connection)
+{
+	CellStruct const from = connection->FromMapCoords;
+	CellStruct const to = connection->ToMapCoords;
+	CellClass const * const cell = Instance.GetCellAt(from); // in line, the global map's
+
+	// The cells beside the two ends, across the bridge's direction, as
+	// UnlinkSubzonesAcross has them. For a first cell that is no bridge
+	// tile the original sets only the last (farB) to the zero cell
+	// (0xABD480) and leaves the other three as its stack had them; all
+	// four are the zero cell here.
+	CellStruct sideA{0, 0};
+	CellStruct farA{0, 0};
+	CellStruct sideB{0, 0};
+	CellStruct farB{0, 0};
+	if (cell->Tile_Is_Bridge() || cell->Tile_Is_WoodBridge()) { // 0x486750, 0x486770
+		int const first = cell->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet; // 0xAA0E28, 0xABAD1C
+		int const tile = cell->IsoTileTypeIndex - first; // +0x38
+		// Deliberate: a tile outside the set's sixteen reads as the first
+		// (the original reads past the table at 0x82A944).
+		unsigned const face = static_cast<unsigned>(BridgeSideFaces[tile >= 0 && tile < 16 ? tile : 0]);
+		sideA = Neighbour(from, face);
+		sideB = Neighbour(from, face - 4);
+		farA = Neighbour(to, face);
+		farB = Neighbour(to, face - 4);
+	}
+	if (LevelAndPassabilityStruct2pointer_70 == nullptr) { // +0x70
+		return; // deliberate: no entries, no subzones to link
+	}
+
+	for (int level = 0; level < 3; ++level) {
+		DynamicVectorClass<SubzoneTrackingStruct> & tracking = SubzoneTracking[level]; // +0x8C, Items +0x90
+		auto const numberOf = [&](CellStruct const & at) -> int {
+			return LevelAndPassabilityStruct2pointer_70[GetLevelAndPassabilityIndex(at)].word_0[level]; // 0x56D3F0
+		};
+		// Each subzone gains the other as a neighbour (no test whether it
+		// has it already; the additions in line, the flag byte 0).
+		// Deliberate: a number outside the tracking vector is passed over
+		// (the original indexes with it unchecked).
+		auto const join = [&](int first, int second) {
+			if (first < 0 || first >= tracking.Count || second < 0 || second >= tracking.Count) {
+				return;
+			}
+			SubzoneConnectionStruct link;
+			link.unknown_dword_0 = static_cast<unsigned>(second);
+			link.unknown_byte_4 = 0;
+			tracking.Items[first].SubzoneConnections.AddItem(link);
+			link.unknown_dword_0 = static_cast<unsigned>(first);
+			tracking.Items[second].SubzoneConnections.AddItem(link);
+		};
+		join(numberOf(from), numberOf(to));
+		join(numberOf(sideA), numberOf(farA));
+		join(numberOf(sideB), numberOf(farB));
+	}
+}
+
+// (Ghidra's FUN_0056DB70.)
+// gamemd 0x56DB70 MapClass::ConnectBridgeAt(CellStruct const *) (?)
+bool MapClass::ConnectBridgeAt(CellStruct const * cell)
+{
+	int index = FindZoneConnection(*cell, 3, 0);
+	if (index == -1) {
+		RebuildZoneConnections();
+		index = FindZoneConnection(*cell, 3, 0);
+		if (index == -1) {
+			return false;
+		}
+	}
+	bool split = false;
+	for (; index != -1; index = FindZoneConnection(*cell, 3, index + 1)) {
+		if (!ZoneConnections.Items[index].unknown_bool_08) { // +0x54, +0x08
+			ZoneConnections.Items[index].unknown_bool_08 = true;
+			RelinkSubzonesAcross(&ZoneConnections.Items[index]);
+			ZoneConnectionClass const & connection = ZoneConnections.Items[index];
+			if (!AreCellsInSameZone(&connection.FromMapCoords, &connection.ToMapCoords, 0, false, false, false)) { // 0x56D100
+				split = true;
+			}
+		}
+	}
+	return split;
 }
 
 // ---------------------------------------------------------------------------

@@ -8,8 +8,9 @@
 // through UI::GetResource (FindResourceA, LoadResource, LockResource);
 // CreateDialogIndirectParamA, DestroyWindow, SetForegroundWindow, SetFocus,
 // SetWindowLongA, GetDlgItem, SendMessageA, EnableWindow and ShowWindow are
-// the handlers below; the dialogs' common procedure (0x622B50) is a
-// pending seam answered here. The owner-draw fade (0x608070, real since
+// the handlers below; the dialogs' common procedure (0x622B50, real since
+// wave 19a) answers WM_COMMAND with 0 and WM_ERASEBKGND with 1. The
+// owner-draw fade (0x608070, real since
 // wave 17a) finds none of these windows in OwnerDraw::Dialogs and does
 // nothing. No input
 // manager exists, so its message pump is skipped (the deliberate guard).
@@ -18,7 +19,6 @@
 #include "game/globals.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
-#include "runtime/pending.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/ui.h"
 
@@ -301,11 +301,7 @@ void TestStatus()
 	Platform::WindowLongHandler = [](void *, int index) -> std::intptr_t {
 		return index == 8 ? reinterpret_cast<std::intptr_t>(flag) : 0;
 	};
-	static std::intptr_t standard = 0;
-	Pending::Handler common(0x622B50, [](void *, unsigned, std::uintptr_t, std::intptr_t) { return standard; });
-	standard = 3;
-	Check("proc: the common answer", UI::StatusDialogProc(dialog, 0x111, 0x5C0, 0) == 3 && !cancelled);
-	standard = 0;
+	Check("proc: the common answer", UI::StatusDialogProc(dialog, 0x14, 0x5C0, 0) == 1 && !cancelled);
 	Check("proc: another control: 0, no flag", UI::StatusDialogProc(dialog, 0x111, 0x5B0, 0) == 0 && !cancelled);
 	Check("proc: the button with a high word: no flag", UI::StatusDialogProc(dialog, 0x111, 0x105C0, 0) == 0
 		&& !cancelled);
