@@ -23,6 +23,7 @@
 #include "ui/ui.h"
 
 #include "w19a_windowworld.h"
+#include "w19l_callbackprobe.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -270,7 +271,9 @@ void TestPaint()
 	SideBottomRect = &none;
 	ButtonBackgroundCount = 0;
 	int idles = 0;
-	Pending::Handler idle(0x406F70, [&idles]() { ++idles; });
+	// The slide's sound service each tick (Audio::Service, 0x406F70, real
+	// since wave 19b) seen through its clock (tests/w19l_callbackprobe.h).
+	CallBackProbe::ClockProbe idle([&idles]() { ++idles; });
 	element->SetHasFadeAnimation(true);
 	sleeps = 0;
 	mark = W19a::Log.size();

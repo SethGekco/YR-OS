@@ -702,7 +702,7 @@ public:
 	// to the view's size at (0, 0) (kept in the area); an empty one is
 	// taken out of the list, another clears the depth buffer there
 	// (ZBuffer::BlitRect). Then, unless `whole` and with a window, each
-	// visible cell draws its blank tile (0x480180, a pending seam) at its
+	// visible cell draws its blank tile (CellClass::DrawBlankTile) at its
 	// centre on the screen less TacticalPos, moved by the view's corner,
 	// 30 left and 15 up, within `clip`. Named by behavior.
 	void ClearDirtyAreas(bool whole, int dx, int dy, RectangleStruct const * clip);
@@ -721,7 +721,7 @@ public:
 	// and divided by 256 toward zero names a cell; from it, moved 2 left,
 	// height / 15 + 17 rows (as DrawShroudIn) of width / 60 + 4 cells. A
 	// legal cell whose tile rectangle (GetTileRect) is not empty and meets
-	// `area` draws its tile (0x480350, a pending seam, not as a shadow)
+	// `area` draws its tile (CellClass::DrawTile, not as a shadow)
 	// at its corner as CoordsToClient has it, 30 to the left, within
 	// `clip`. Named by behavior.
 	void DrawTilesIn(RectangleStruct const * area, RectangleStruct const * clip);
@@ -741,7 +741,7 @@ public:
 	void DrawTilesAround(CellStruct const * cell, RectangleStruct const * box);
 
 	// (?) Render's pass of the fogged objects: FoggedObjectClass's drawing
-	// of an area (0x4D1890, a pending seam) for the whole view when
+	// of an area (FoggedObjectClass::DrawIn) for the whole view when
 	// `whole`, else for each of `first` and `second` that is not empty;
 	// unless `whole`, for each visible cell's 60 by 30 box (uncut); then
 	// for each dirty area from the last to the first (moved down by the
@@ -758,8 +758,8 @@ public:
 	// (?) The extra pictures of the cells under `area`: the cell under its
 	// corner (taken back to the map and asked of MapClass::GetTargetCell),
 	// moved 2 left and 3 down, height / 15 + 20 rows of width / 60 + 7
-	// cells; each legal cell draws its extra picture (0x4802A0, a pending
-	// seam) at its corner as CoordsToClient has it, 30 to the left, within
+	// cells; each legal cell draws its extra picture
+	// (CellClass::DrawTileExtra) at its corner as CoordsToClient has it, 30 to the left, within
 	// `clip`. Named by behavior.
 	void DrawTileExtrasIn(RectangleStruct const * area, RectangleStruct const * clip);
 

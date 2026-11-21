@@ -31,6 +31,7 @@
 #include "ui/wwmouseclass.h"
 
 #include "w19a_windowworld.h"
+#include "w19l_callbackprobe.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -674,7 +675,9 @@ Slide RunSlide(void * handle, bool opening, int renderWidth)
 		tickEnds.push_back(draws.size());
 	};
 	Slide slide;
-	Pending::Handler idle(0x406F70, [&slide]() { ++slide.Idles; });
+	// The sound service each tick (Audio::Service, 0x406F70, real since
+	// wave 19b) seen through its clock (tests/w19l_callbackprobe.h).
+	CallBackProbe::ClockProbe idle([&slide]() { ++slide.Idles; });
 	draws.clear();
 	tickEnds.clear();
 	std::size_t const from = W19a::Log.size();

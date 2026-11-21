@@ -23,6 +23,7 @@
 #include "housetype/housetypeclass.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
+#include "mapseed/rmgcells.h"
 #include "planning/planningtokenclass.h"
 #include "power/powerclass.h"
 #include "platform/com.h"
@@ -49,6 +50,8 @@
 #include "w17u_closedseams.h"
 #include "w18a_clearprobe.h"
 #include "w19g_mapready.h"
+#include "w19l_callbackprobe.h"
+#include "w19l_tileloader.h"
 
 #include <cstdio>
 #include <cstring>
@@ -158,16 +161,23 @@ HouseClass * Player = nullptr;
 // for the game saved (W19gMap::Saved).
 Bytes MapBytes;
 
-void InstallSeams(W15aVideo::Stage & stage)
+// What Game::CallBack sees (through tests/w19l_callbackprobe.h; see
+// InstallSeams).
+void IdleSeen()
+{
+	seen.MapCleared = PowerClass::Instance.PowerOutput == -1 && ScrollClass::Instance.ActiveTabIndex == 0;
+}
+
+void InstallSeams(W15aVideo::Stage &)
 {
 	// The map's reader (MouseClass::Load, 0x5BDF70) is real since wave 19g
 	// and Game::Load_All calls it since wave 19a: it reads back what its
-	// writer (real since wave 19g) wrote, seen through its two pending
-	// callees, the cell maker (0x565C10) and the tile loader (0x545150).
-	stage.On(0x565C10, [](MapClass * self, RectangleStruct const *, bool, char, bool) {
-		seen.MapBack = self == &MapClass::Instance;
-	});
-	stage.On(0x545150, [](int, bool flag) { seen.MapBack = seen.MapBack && flag; });
+	// writer (real since wave 19g) wrote, seen through its cell maker
+	// (MapClass::CreateEmptyMap, 0x565C10, real since wave 19b: the marks
+	// MarkCellMaker sets, which it undoes) and through the tile loader
+	// (IsometricTileTypeClass::LoadTiles, 0x545150, real since wave 19b:
+	// the urban theater's INI, written for the trip, sets RampBase and
+	// makes one tile loading on demand; tests/w19l_tileloader.h).
 	// The side's mixfiles (0x534FA0) are real since wave 17b: the files
 	// and the pending callees are W17uClosed::SideFiles's.
 	// Theater::Init (0x5349C0) is real: the test marks the saved theater
@@ -177,9 +187,8 @@ void InstallSeams(W15aVideo::Stage & stage)
 	// so nothing is raised).
 	// Game::CallBack, which SetProgress calls: the map's Init_Clear ran
 	// before it (the theater's load comes before the map's reader).
-	stage.On(0x406F70, [] {
-		seen.MapCleared = PowerClass::Instance.PowerOutput == -1 && ScrollClass::Instance.ActiveTabIndex == 0;
-	});
+	// (Seen through the sound service's clock since wave 19b, when the
+	// service became real: IdleSeen, tests/w19l_callbackprobe.h.)
 	// The object clear (Game::Clear_All_Objects, 0x534450) is real since
 	// wave 17b: it is counted by the probe it deletes first (OnClear,
 	// W18aClear), before anything else is deleted, with the "scenario is
@@ -193,6 +202,28 @@ void InstallSeams(W15aVideo::Stage & stage)
 	// power layer's output -1 and the tab showing 0 (7 and 3 set here).
 	PowerClass::Instance.PowerOutput = 7;     // +0x153C
 	ScrollClass::Instance.ActiveTabIndex = 3; // +0x539C
+}
+
+// Marks the map's cell maker (MapClass::CreateEmptyMap, 0x565C10) undoes:
+// the generator's copy of the map's size (RMG::MapWidth, MapLimit) and the
+// invalid cell's tile (its constructor puts 0xFFFF back).
+void MarkCellMaker()
+{
+	RMG::MapWidth = -1;
+	RMG::MapLimit = -1;
+	MapClass::InvalidCell.IsoTileTypeIndex = 7;
+}
+
+// The cell maker's effects on the map's own rectangle: the size copied for
+// the generator, the bounds 1, 1 and Height - 1 + Width, the invalid cell
+// made anew.
+bool CellMakerRan()
+{
+	MapClass const & map = MapClass::Instance;
+	int const extent = map.MapRect.Height - 1 + map.MapRect.Width;
+	return RMG::MapWidth == map.MapRect.Width && RMG::MapLimit == map.MapRect.Width + map.MapRect.Height * 2
+		&& map.MapCoordBounds.Left == 1 && map.MapCoordBounds.Top == 1 && map.MapCoordBounds.Right == extent
+		&& map.MapCoordBounds.Bottom == extent && MapClass::InvalidCell.IsoTileTypeIndex == 0xFFFF;
 }
 
 // The object clear seen begin.
@@ -251,8 +282,14 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 	W19gMap::Ready map;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
+	CallBackProbe::ClockProbe idle(IdleSeen);
+	TileLoader::DeleteWatch tileDeletes;
+	IsometricTileTypeClass::RampBase = -1;
 	W18aClear::Watch clears(&OnClear);
 	W17uClosed::SideFiles sides("w17a_roundtrip.d");
+	// Written in the side files' directory, where the load runs.
+	TileLoader::TheaterFile urbanIni("URBANMD.INI",
+		"[General]\nClearTile=0\nRampBase=0\n[TileSet0000]\nTilesInSet=1\nFileName=W17ART\n");
 	W17uClosed::CampaignSearch campaigns;
 	GameOptionsClass::Instance.ScreenWidth = 800; // the window's size: no mode change
 	GameOptionsClass::Instance.ScreenHeight = 600;
@@ -312,7 +349,9 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 	ProgressScreenClass::Instance.PlayerProgresses[0] = 0.0;
 	int const initBefore = Unsorted::ScenarioInit;
 	clears.Arm();
+	MarkCellMaker();
 	bool const loaded = ScenarioClass::LoadGame("SAVE0107.SAV");
+	seen.MapBack = CellMakerRan();
 	Check("round trip: loaded", loaded);
 	Check("round trip: the progress screen's share whole, the 8 % raises nothing",
 		ProgressScreenClass::Instance.TotalPlayers == 0 && ProgressScreenClass::Instance.PlayerProgresses[0] == 0.0);
@@ -326,12 +365,22 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 	Check("round trip: the planning mode cleared by the clear", Planning::HintCounts[3] == 0
 		&& Planning::PendingRefusal == -1);
 	Check("round trip: the player swizzled back", HouseClass::CurrentPlayer == &player);
-	Check("round trip: the map read back by its reader", seen.MapBack && !MapBytes.empty());
+	DynamicVectorClass<IsometricTileTypeClass *> const & tiles = IsometricTileTypeClass::Array;
+	bool const tilesRead = IsometricTileTypeClass::RampBase == 0 && tiles.Count == 1
+		&& std::strcmp(tiles.Items[0]->ID, "W17ART01") == 0 && tiles.Items[0]->DemandLoad;
+	Check("round trip: the map read back by its reader (the theater's tiles read anew)", seen.MapBack && tilesRead
+		&& !MapBytes.empty());
 
-	// The scenario: every field the image holds as it was.
+	// The scenario: every field the image holds as it was, but the last id
+	// given out (UniqueID, +0x214) one more: the map's reader runs after
+	// the scenario's and its cell maker (0x565C10) makes the invalid cell
+	// anew, whose constructor (0x47BBF0) takes the next id; the map has no
+	// size (MapRect 0 x 0), so no cell of a diamond takes one.
 	Bytes const scenarioAfter = ScenarioImage(scenario);
-	Check("round trip: the scenario as saved" + FirstDifference(scenarioImage, scenarioAfter),
-		scenarioAfter == scenarioImage);
+	Bytes scenarioExpected = scenarioImage;
+	TriggerImage::Put32(scenarioExpected.data(), 0x214, TriggerImage::Get32(scenarioImage.data(), 0x214) + 1);
+	Check("round trip: the scenario as saved, one id more" + FirstDifference(scenarioExpected, scenarioAfter),
+		scenarioAfter == scenarioExpected);
 
 	// The tag types: deleted by the clear, made again by their class and
 	// read back, in their order.

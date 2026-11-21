@@ -176,6 +176,31 @@ public:
 	// ground's.
 	void MarkAllOccupationBits(CoordStruct const & coords) override;
 
+	// Slot 53 (+0xD4): FootClass's body (0x4DB260); when it took the
+	// vehicle off the map, a vehicle carrying a flag (FlagHouseIndex not
+	// -1) drops it where it stands: the flag's house (HouseClass::Array at
+	// that index, unchecked) is told DroppedFlag with the vehicle's cell
+	// (slot 110) and no home clearing, and the vehicle carries none from
+	// then on. Answers FootClass's answer. Wave 19b.
+	bool Limbo() override;
+
+	// Slot 56 (+0xE0): the death events TechnoClass's body leaves out for
+	// a vehicle, then that body (0x702D40). With a tag (+0x34) - unless a
+	// hijacker is inside (HijackerInfantryType, +0x338, not -1) and the
+	// tag is to be carried on (TagClass::ShouldReplace) - the tag hears
+	// event 7 (only with a destroyer), 0x30 and 0x1D, each on the vehicle
+	// at the empty cell (0xB1CFB8), the tag asked for again before each.
+	// Unlike TechnoClass's body, the object's IsAlive is not asked. Wave
+	// 19b.
+	void RegisterDestruction(TechnoClass * destroyer) override;
+
+	// Slot 151 (+0x25C), Mission_Patrol: the vehicle stops harvesting
+	// (IsHarvesting, +0x6D2); an unload timer (+0x350) that is not idle
+	// (AreStates00) is started again for the type's DeployTime (+0x3C8,
+	// StartTimer10); then FootClass's patrol (0x4D4280) and its answer.
+	// Wave 19b.
+	int Mission_Patrol() override;
+
 	// Slots 303 and 304 (+0x4AC, +0x4B0): the class's own vtable entries
 	// are five-byte jumps to TechnoClass's bodies (0x70F070, 0x70F090).
 	// gamemd 0x746CB0 UnitClass::CanUseWaypoint() const (?)

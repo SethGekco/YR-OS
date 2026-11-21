@@ -2,34 +2,40 @@
 
 #include "pending/seams_layers.h"
 
+#include "cell/cellclass.h"
 #include "foggedobject/foggedobjectclass.h"
+#include "isotiletype/isometrictiletypeclass.h"
+#include "laserdraw/laserdrawclass.h"
+#include "radbeam/radbeam.h"
 #include "runtime/pending.h"
 #include "techno/technoclass.h"
 
 namespace Seam {
 
-// pending 0x545150 IsometricTileTypeClass::LoadTiles(TheaterType, bool) (?)
+// The real call: IsometricTileTypeClass::LoadTiles (0x545150), converted
+// in wave 19b (isotiletype/isotileload.cpp).
 void IsometricTileTypeClass_LoadTiles(int theater, bool flag)
 {
-	Pending::Call<void>(0x545150, theater, flag);
+	IsometricTileTypeClass::LoadTiles(theater, flag);
 }
 
-// pending 0x480180 CellClass::DrawBlankTile(Point2D const *, RectangleStruct const *) (?)
+// The real call: CellClass::DrawBlankTile (0x480180), converted in wave
+// 19b (cell/celltiledraw.cpp).
 void CellClass_DrawBlankTile(CellClass * self, Point2D const * where, RectangleStruct const * clip)
 {
-	Pending::Call<void>(0x480180, self, where, clip);
+	self->DrawBlankTile(where, clip);
 }
 
-// pending 0x480350 CellClass::DrawTile(Point2D const *, RectangleStruct const *, bool) (?)
+// The real call: CellClass::DrawTile (0x480350), converted in wave 19b.
 void CellClass_DrawTile(CellClass * self, Point2D const * where, RectangleStruct const * clip, bool skip)
 {
-	Pending::Call<void>(0x480350, self, where, clip, skip);
+	self->DrawTile(where, clip, skip);
 }
 
-// pending 0x4802A0 CellClass::DrawTileExtra(Point2D const *, RectangleStruct const *) (?)
+// The real call: CellClass::DrawTileExtra (0x4802A0), converted in wave 19b.
 void CellClass_DrawTileExtra(CellClass * self, Point2D const * where, RectangleStruct const * clip)
 {
-	Pending::Call<void>(0x4802A0, self, where, clip);
+	self->DrawTileExtra(where, clip);
 }
 
 // The real call: FoggedObjectClass::DrawIn (0x4D1890) was converted in
@@ -46,16 +52,18 @@ bool TechnoClass_IsPsychicSensed(TechnoClass * self)
 	return self->IsPsychicSensed();
 }
 
-// pending 0x550240 LaserDrawClass::DrawAll() (?)
+// The real call: LaserDrawClass::DrawAll (0x550240) was converted in wave
+// 19b (laserdraw/laserdrawclass.cpp).
 void LaserDrawClass_DrawAll()
 {
-	Pending::Call<void>(0x550240);
+	LaserDrawClass::DrawAll();
 }
 
-// pending 0x6591B0 RadBeam::DrawAll() (?)
+// The real call: RadBeam::DrawAll (0x6591B0) was converted in wave 19b
+// (radbeam/radbeam.cpp). TacticalClass::Render calls it directly now.
 void RadBeam_DrawAll()
 {
-	Pending::Call<void>(0x6591B0);
+	RadBeam::DrawAll();
 }
 
 // pending 0x7CB4AA _rand()

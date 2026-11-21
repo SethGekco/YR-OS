@@ -12,12 +12,17 @@
 class RefCounted
 {
 public:
-	// Slot 0 (the deleting form 0x65D6A0 is the compiler's): nothing but
-	// the vtable store.
+	// Slot 0, the deleting destructor: nothing but the vtable store.
 	virtual ~RefCounted();
-	// Slot 1. The base's body (0x65D690) takes one argument and answers
-	// false; kept pure here (no caller converted yet).
-	virtual void Unknown_04() = 0;
+	// Slot 1 (?): takes one argument and answers false (0x65D690: xor al,
+	// al; ret 4). Every class of the ledger's vtable list derived from it
+	// (PlayerProfile and the WorldDominationTour classes) keeps this body.
+	// gamemd 0x65D690 RefCounted::Unknown_04(int) (?)
+	virtual bool Unknown_04(int argument)
+	{
+		(void)argument;
+		return false;
+	}
 	// Slot 2: drops one reference; at 0 the object deletes itself (slot 0
 	// with 1).
 	virtual void Release();

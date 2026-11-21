@@ -163,24 +163,106 @@ static void ConstructSchemeEntry(SchemeEntry & entry, HashString const & key, Sc
 	entry.Value = value;
 }
 
+// gamemd 0x628ED0 VectorClass<HashObject<HashString, SchemeNode *>>::VectorClass(int, HashObject<HashString, SchemeNode *> *)
+template<>
+VectorClass<SchemeEntry>::VectorClass(int capacity, SchemeEntry * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity == 0) {
+		return;
+	}
+	SchemeEntry * block = items;
+	if (block == nullptr) {
+		// operator new(capacity * 0x104); the block counts as the vector's
+		// own also when it could not be had.
+		block = static_cast<SchemeEntry *>(::operator new(static_cast<std::size_t>(capacity) * sizeof(SchemeEntry), std::nothrow));
+		IsAllocated = true;
+	}
+	if (block != nullptr) {
+		for (int i = 0; i < capacity; ++i) {
+			new (&block[i].Key) HashString(); // 0x4F4C20: the first byte cleared
+		}
+	}
+	Items = block;
+}
+
+// gamemd 0x627170 PaletteSchemeTable::PaletteSchemeTable() (?)
+PaletteSchemeTable::PaletteSchemeTable()
+{
+	Theater = -1; // +0x00
+	// VectorClass<char *>(0, nullptr) inline, the DynamicVectorClass vtable
+	// (0x7E5BC4), growing by 10, Count 0. The original keeps null when a
+	// block cannot be had.
+	Names = new (std::nothrow) DynamicVectorClass<char *>(); // +0x04
+	if (Names != nullptr) {
+		Names->CapacityIncrement = 10;
+		Names->Count = 0;
+	}
+	// The same for the colours (vtable 0x7EF750).
+	Colors = NewPaletteColorList(0, nullptr); // +0x08
+	// The hash table inline: 31 buckets (new[] with its count word, each
+	// 0x628ED0 with nothing, the DynamicVectorClass vtable 0x7EF770,
+	// growing by 10, Count 0), the hash 0x626660, the step 10, then each
+	// bucket given the step again.
+	Palettes = new (std::nothrow) HashTable<HashString, SchemeNode *>(); // +0x0C
+	if (Palettes != nullptr) {
+		InitSchemeHashTable(Palettes, 10, 31, SchemeNameHash); // 0x628070's body
+	}
+}
+
+// gamemd 0x6272A0 PaletteSchemeTable::~PaletteSchemeTable() (?)
+PaletteSchemeTable::~PaletteSchemeTable()
+{
+	if (Palettes == nullptr) { // +0x0C
+		return;
+	}
+	// ColorScheme::ClearPaletteColors inlined: Instance's names, made
+	// first when there is none.
+	ColorScheme::ClearPaletteColors(); // 0x6269A0's body
+	delete Names;  // +0x04, slot 0 with 1
+	delete Colors; // +0x08
+	// Every node, the walk of NextSchemeEntry inlined; each entry's value
+	// is looked up again by its key (FindSchemeNode inlined). The
+	// original reads through the null an entry not found again gives; one
+	// such is passed over here (deliberate).
+	HashIterator it;
+	for (SchemeEntry * entry = NextSchemeEntry(Palettes, &it); entry != nullptr;
+		entry = NextSchemeEntry(Palettes, &it)) {
+		SchemeNode ** const value = FindSchemeNode(Palettes, entry->Key);
+		SchemeNode * const node = value != nullptr ? *value : nullptr;
+		if (node != nullptr) {
+			node->DeleteSchemes(); // 0x626370
+			delete node; // 0x7C8B3D
+		}
+	}
+	for (int i = 0; i < Palettes->BucketCount; ++i) {
+		Palettes->Buckets[i].Clear(); // slot 3
+	}
+	delete[] Palettes->Buckets; // the vector deleting destructor with 3
+	::operator delete(Palettes); // 0x7C8B3D
+}
+
 PaletteSchemeTable * PaletteSchemeTable::Get()
 {
 	if (Instance == nullptr) {
-		// operator new(0x10); the original stores null and goes on when
-		// a block cannot be had.
-		PaletteSchemeTable * const table = new PaletteSchemeTable();
-		table->Theater = -1;
-		// VectorClass<char *>(0, nullptr) (0x5AD6F0, the lower range's),
-		// the DynamicVectorClass vtable, growing by 10, Count 0.
-		table->Names = new DynamicVectorClass<char *>();
-		table->Names->CapacityIncrement = 10;
-		table->Names->Count = 0;
-		table->Colors = NewPaletteColorList(0, nullptr); // 0x628240
-		table->Palettes = new HashTable<HashString, SchemeNode *>();
-		InitSchemeHashTable(table->Palettes, 10, 31, SchemeNameHash); // 0x628070, 0x626660
-		Instance = table;
+		// operator new(0x10) and the constructor (0x627170) inlined.
+		Instance = new PaletteSchemeTable();
 	}
 	return Instance;
+}
+
+// gamemd 0x626FF0 PaletteSchemeTable::Destroy() (?)
+void PaletteSchemeTable::Destroy()
+{
+	PaletteSchemeTable * const table = Instance; // 0xAC48F0
+	if (table != nullptr) {
+		table->~PaletteSchemeTable(); // 0x6272A0
+		::operator delete(table);     // 0x7C8B3D
+		Instance = nullptr;
+	}
 }
 
 // gamemd 0x627590 PaletteSchemeTable::MakeSchemes(char const *) const (?)

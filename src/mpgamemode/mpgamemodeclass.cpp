@@ -374,8 +374,12 @@ void MPGameModeClass::CreateMPTeams(DynamicVectorClass<MPTeam *> * teams)
 	}
 }
 
-// The three appends are DynamicVectorClass::AddItem inlined.
+// The three appends are DynamicVectorClass::AddItem inlined. The ledger
+// cuts the body in two: 0x5CAA50 (its "MPSiegeClass::SpawnBaseUnits", the
+// bytes from inside an instruction on) is the attackers' team made and
+// appended, through the closing ret 4.
 // gamemd 0x5CA9B0 MPSiegeClass::CreateMPTeams(DynamicVectorClass<MPTeam>*)
+// gamemd 0x5CAA50 MPSiegeClass::CreateMPTeams(DynamicVectorClass<MPTeam>*) (no function starts there: the tail of the one above)
 void MPSiegeClass::CreateMPTeams(DynamicVectorClass<MPTeam *> * teams)
 {
 	MPTeam * team = new MPObserverTeam;
@@ -970,6 +974,126 @@ bool MPGameModeClass::GenerateStartingUnits(HouseClass * house, int & amountToSp
 			techno->Veterancy.SetElite(true); // +0x150; 0x7500B0
 		}
 		techno->ForceMission(house->IsControlledByHuman() ? Mission::Guard : Mission::Area_Guard); // 0x50B730; slot 124
+	}
+	return true;
+}
+
+// Wave 19b (middle range): the mode list's helpers, the free-for-all
+// dropdown and the siege's start points.
+
+#include "ui/netshare.h"
+
+// gamemd 0x5D7E50 MPGameModeClass::DeleteModes() (?)
+void MPGameModeClass::DeleteModes()
+{
+	// The list is made on first use (the function-local static's guard,
+	// 0xABFD70, tested before each read).
+	for (int i = 0; i < ModeList()->Count; ++i) { // 0xABFDB0
+		MPGameModeClass * const mode = ModeList()->Items[i]; // 0xABFDA4
+		if (mode != nullptr) {
+			delete mode; // slot 0 with 1
+		}
+	}
+}
+
+// gamemd 0x5D6130 MPGameModeClass::FillModeList(HWND, int) (?)
+void MPGameModeClass::FillModeList(void * window, int modeIndex)
+{
+	Platform::Send_Message(window, 0x184, 0, 0); // LB_RESETCONTENT; SendMessageA (0x7E14A4)
+	bool const mode5 = SessionClass::Instance.GameMode == 5; // 0xA8B238, read once
+	for (int i = 0; i < ModeList()->Count; ++i) { // the count read again each time
+		MPGameModeClass * const mode = ModeList()->Items[i];
+		if (!mode->wolTourney && SessionClass::Instance.GameMode == 4 && WOL::IsTournamentGame()) { // +0x3D; 0x77D940
+			continue;
+		}
+		if (!mode->wolClanTourney && SessionClass::Instance.GameMode == 4 && WOL::IsTeamLockedGame()) { // +0x3E; 0x77D970
+			continue;
+		}
+		// The first player row's node is read unchecked in the original;
+		// deliberate: without one the player is not taken for an observer.
+		NodeNameType const * const self = SessionClass::Instance.PlayerRowNodes[0]; // 0xA8DA90
+		if (NetShare::ObserverRow == 0 && self != nullptr && self->SpectatorFlag == 0xFFFFFFFFu // 0x8316A4; +0x6B
+			&& !mode->vt_entry_BC()) { // slot 47
+			continue;
+		}
+		if (mode5 && !mode->vt_entry_40()) { // slot 16
+			continue;
+		}
+		std::intptr_t const item = Platform::Send_Message(window, 0x4CD, 0,
+			reinterpret_cast<std::intptr_t>(mode->UIName.PeekBuffer())); // +0x20; 0x7B7140
+		if (mode->MPModeIndex == modeIndex) { // +0x28
+			Platform::Send_Message(window, 0x186, static_cast<std::uintptr_t>(item), 0); // LB_SETCURSEL
+		}
+		Platform::Send_Message(window, 0x19A, static_cast<std::uintptr_t>(item), reinterpret_cast<std::intptr_t>(mode)); // LB_SETITEMDATA
+	}
+}
+
+// gamemd 0x5D67B0 MPGameModeClass::GetINI() (?)
+CCINIClass * MPGameModeClass::GetINI()
+{
+	if (INI == nullptr) { // +0x38
+		INI = new CCINIClass; // operator new(0x58), the INIClass fields and the vtable 0x7E1AF4 inline
+		CCFileClass file(INIFilename); // +0x2C; 0x473A30
+		if (file.Exists(false)) {      // 0x473C50
+			INI->ReadCCFile(&file, false, false); // 0x4741F0
+		}
+	} // ~CCFileClass in line (0x43AE50, 0x431B80)
+	return INI;
+}
+
+// gamemd 0x5C5DD0 MPFreeForAllClass::PopulateTeamDropdownForPlayer(HWND, int)
+void MPFreeForAllClass::PopulateTeamDropdownForPlayer(void * window, int index)
+{
+	UI::ClearComboBox(window); // 0x623840
+	if (MPTeam * const team = FindMPTeam(index)) { // 0x5D6620
+		team->AddToList(window); // 0x5D8D10
+	}
+	if (MPTeam * const observers = FindMPTeam(-1)) {
+		observers->AddToList(window);
+	}
+	Platform::Send_Message(window, 0x14E, 0, 0); // CB_SETCURSEL
+}
+
+// gamemd 0x5CA800 MPSiegeClass::StartingPositionsToHouseBaseCells2(bool)
+bool MPSiegeClass::StartingPositionsToHouseBaseCells2(bool arg)
+{
+	(void)arg; // loaded into DL for 0x688380, which does not read it
+	DynamicVectorClass<CellStruct> cells;
+	ScenarioClass::StartingCells(&cells); // 0x688380
+	unsigned char taken[16] = {};
+	int node = 0;
+	while (node < NodeNameType::Array.Count && NodeNameType::Array.Items[node]->SpectatorFlag != 1) { // 0xA8DA84; +0x6B
+		++node;
+	}
+	if (node >= NodeNameType::Array.Count) {
+		return false;
+	}
+	int const index = NodeNameType::Array.Items[node]->HouseIndex; // +0x6F
+	if (index < 0 || index >= HouseClass::ArrayCount) { // 0xA80238
+		return false;
+	}
+	HouseClass * const defender = HouseClass::ArrayItems[index]; // 0xA8022C
+	if (defender->Type->MultiplayPassive) { // +0x34 -> +0x1A6
+		return false;
+	}
+	// (The compiled-out debug print 0x4068E0, "Assigning Starting Points
+	// for Defender %d (%s)".)
+	taken[0] = 1;
+	// The first point is read whatever the count in the executable;
+	// deliberate: without one the defender's spawn cell is left alone.
+	if (cells.Count > 0) {
+		defender->SetBaseSpawnCell(cells.Items[0]); // 0x50E000
+	}
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) { // the count read again each time
+		HouseClass * const house = HouseClass::ArrayItems[i];
+		if (house->Type->MultiplayPassive || house == defender) {
+			continue;
+		}
+		// ("Assigning Starting Points for Attacker %d (%s)".) The
+		// executable's result buffer is its own argument's stack word, as
+		// in the base's slot; here it starts as cell 0,0.
+		CellStruct cell{0, 0};
+		house->SetBaseSpawnCell(*AssignStartingPositionsToHouse(&cell, i, &cells, taken)); // slot 49 (+0xC4)
 	}
 	return true;
 }

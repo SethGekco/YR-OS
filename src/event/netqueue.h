@@ -2,6 +2,8 @@
 
 #include "runtime/timer.h"
 
+#include <cstdint>
+
 struct GlobalPacketType;
 
 // (?) The network side of the event queue (the executable's Queue.CPP, by
@@ -87,7 +89,8 @@ struct WaitTimes
 	int FrameTimeout; // +0x08
 	int AbortDelay;   // +0x0C
 };
-extern WaitTimes const Waits[6]; // 0x837340
+// In the executable's .data (writable): tests shorten a mode's waits.
+extern WaitTimes Waits[6]; // 0x837340
 
 // Not game functions: the slots of the connection manager the code is
 // handed (the executable calls through its table). Neither manager is
@@ -95,7 +98,10 @@ extern WaitTimes const Waits[6]; // 0x837340
 // the object, else to NullModemClass::Instance.
 void Manager_Service(void * manager);                                                 // slot 1
 int Manager_Send(void * manager, void const * buf, int buflen, int ack_req, int id);  // slot 2
+int Manager_Get_Private_Message(void * manager, void * buf, int * buflen, int * id);  // slot 3
 int Manager_Num_Connections(void * manager);                                          // slot 4
+int Manager_Connection_ID(void * manager, int index);                                 // slot 5
+int Manager_Connection_Index(void * manager, int id);                                 // slot 6
 void Manager_Reset_Response_Time(void * manager, bool reset);                         // slot 11
 unsigned Manager_Response_Time(void * manager);                                       // slot 12
 void Manager_Set_Timing(void * manager, int retrydelta, int maxretries, int timeout, bool global); // slot 13
@@ -139,15 +145,107 @@ int Build_Send_Packet(char * buffer, int maxlen, int maxAhead, int offset, int b
 // goes in byte +6; false. Named by behavior.
 bool Run_Cache(unsigned char * run, int * offset, unsigned char * first, unsigned char const * rest, bool save);
 
-// (?) The wait for the other players' packets of the frame (5,519 bytes,
-// not converted): 0 when they came, else the reason (2 the scenarios
-// differ, 3 the queue is full, 7 a player does not answer, 8 the game was
-// left, 9 the abort box ended it). A __fastcall: whether it is the wait of
-// a new queue (1) or between frames (0) in ECX, the manager in EDX; then
-// the FrameSync interval, the timeout, the abort box's delay, the packet
-// buffer, MySent and the records.
+// (?) The wait for the other players' packets of the frame: 0 when they
+// came, else the reason (2 the scenarios differ, 3 the queue is full, 7 a
+// player does not answer, 8 the game was left, 9 the abort box ended it).
+// A __fastcall: whether it is the wait of a new queue (1) or between
+// frames (0) in ECX, the manager in EDX; then the FrameSync interval, the
+// timeout, the abort box's delay, the packet buffer, MySent and the
+// records. Named by behavior; see netqueue.cpp for the steps.
 int Wait_For_Players(int first, void * manager, int syncInterval, int timeout, int abortDelay, char * buffer, int mySent,
 	PlayerTiming * timings);
+
+// (?) The frames player `slot` (in EDX) is reckoned behind, into
+// Game::Network::PlayerFrames: 0 outside an Internet game; else the frame
+// less the frames of half its response time (the record's Response
+// halved, less half of -60 / (RequestedFPS / FrameSendRate) truncated,
+// plus half of RouteResponse, through a route server; otherwise half of
+// the connection's response, IPXManagerClass::Connection_Response) at
+// the current frame rate (FPSCounter::CurrentFrameRate times it over 60,
+// unsigned), less the record's unknown_00. A __fastcall (the records in
+// ECX). Named by behavior.
+void Update_Player_Frame(PlayerTiming * timings, int slot);
+
+// (?) In an Internet game (nothing in any other): the global channel's
+// route turned off, a NET_PORT_UNREACHABLE packet (command 0x2F, this
+// computer's player's name narrowed at +4; 0x2F bytes, acknowledged) sent
+// to every OwnerTalkClass record whose name is not that player's (compared
+// without case), to its address and port; then up to 300 system clock
+// ticks the game's callback while the channel holds more packets to send
+// than it did before; the route turned on again. Named by behavior.
+void Send_Port_Unreachable();
+
+// (?) The compressed events of the packet `packet` (ECX) of `length`
+// bytes (EDX) appended to DoList: the number added, -1 when DoList was
+// full (an AddPlayer event's data freed then), 0 for a packet shorter
+// than 14 bytes. Named by behavior; see netqueue.cpp.
+int Unpack_Packet(unsigned char * packet, int length);
+
+// (?) One packet another player sent (`packet`, `length` bytes, from
+// connection `id`) taken in: 0, 1 when it showed the player ready (the
+// first frame heard from it), 2 when its FrameSync's key is not SyncKey,
+// 3 when DoList was full. A __fastcall (the manager in ECX, the packet in
+// EDX; then the id, the length, the records and the round-trip clock, a
+// timer whose StartTime the wait set). Named by behavior; see
+// netqueue.cpp.
+int Process_Receive_Packet(void * manager, char * packet, int id, int length, PlayerTiming * timings,
+	CDTimerClass const * roundTrip);
+
+// (?) A packet of the null-modem link looked at before the events in it
+// (a __fastcall: the packet in ECX, whether it is the first wait in EDX):
+// 5 when the other side left (packet 0x66, and 0x69 or 0x6A between
+// frames: SessionClass::Destroy_Null_Connection with its +0x1D, error
+// 0); 4 for a chat (0x68: shown in the message list, LastMessage),
+// a taunt (0x78: played when that kind's taunts are on) or another
+// link packet (100 .. 108, 110 .. 116), or when nothing is to be taken
+// from it (MPlayerCount 1, a first byte of 0 or 0x2F and more); else 6
+// when its house (+2) is this computer's player's, 0 when not. Named by
+// behavior.
+int Process_Serial(char * packet, int first);
+
+// (?) `voter` (ECX) votes to kick `target` (EDX): a vote not cast before
+// is recorded (SessionClass::unknown_908 counts them, unknown_928 the
+// voters, eight a target); in a LAN or Internet game the abort box's
+// list (item 0x651 of the top dialog) shows TXT_RECONNECT_KICK_RECEIVED
+// with the two names (the voter's connection name, else the first
+// node's; the target's), at most 50 lines kept, scrolled to the last.
+// Named by behavior.
+void Vote_Kick(int voter, int target);
+
+// (?) Player slot `slot` (EDX) kicked from the game (a __fastcall with
+// the manager in ECX; the records and `flag` behind, the callee pops
+// them). See netqueue.cpp. Named by behavior.
+void Kick_Player(void * manager, int slot, PlayerTiming * timings, int flag);
+
+// (?) Whether the game can go on when a player does not answer (a
+// __fastcall: the manager in ECX, the records in EDX): a modem game asks
+// the link to reconnect (only with connections; Suspended one more during
+// it) and answers what it got; a LAN or Internet game kicks the player
+// slot heard from least recently (the first of the least unknown_00;
+// Kick_Player, flag 1) and goes on; true in any other mode. Named by
+// behavior.
+bool Can_Continue(void * manager, PlayerTiming * timings);
+
+// (?) The abort box's dialog procedure (0x64AE50, a DLGPROC; not
+// converted): its buttons kick players (0x64AAE0), its paint draws their
+// response bars (0x64A7B0), Abort sets AbortDialogResult to 2.
+std::intptr_t Abort_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The wait's state kept in globals (named by behavior): the abort box
+// (template 0xEA) while it is up; the value its procedure sets (the
+// dialog's DWL_USER points at it; -1 as the box opens, 2 for Abort);
+// whether the mouse was captured and the battlefield active when it
+// opened; the seconds left it last showed; the time of the last kick
+// (time(), seconds); the clock ticks of the wait when the box was last
+// updated and a copy of the records then (for its paint).
+extern void * AbortDialog;          // 0xAC6658
+extern int AbortDialogResult;       // 0xB04468
+extern bool MouseWasCaptured;       // 0xB04470
+extern bool TacticalWasActive;      // 0xB04894
+extern int SecondsShown;            // 0xB04898
+extern int LastKickTime;            // 0xB0489C
+extern int WaitTicks;               // 0xAFA418
+extern PlayerTiming WaitTimings[7]; // 0xAFA278
 
 // (?) In an internet game (GameMode 4) the global channel's route turned
 // off (IPXManagerClass::Global_Route_Off); nothing in any other. Game::

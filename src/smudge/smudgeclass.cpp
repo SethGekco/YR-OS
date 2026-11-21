@@ -2,6 +2,8 @@
 
 #include "game/globals.h"
 #include "smudge/smudgetypeclass.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
 
 #include <cstdint>
 
@@ -55,6 +57,19 @@ long SmudgeClass::GetClassID(ClassID * id) const
 	return 0;
 }
 
+// gamemd 0x6B4EA0 SmudgeClass::Load(IStream *)
+long SmudgeClass::Load(IStream * stream)
+{
+	long const result = ObjectClass::Load(stream); // 0x5F5E80
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (0x5F3B50, then the four vtable words) sets
+	// nothing the object does not have.
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Type)); // 0xB0C110; 0x6CF240; +0xAC
+	return result;
+}
+
 // gamemd 0x6B4F00 SmudgeClass::Save(IStream *, BOOL)
 long SmudgeClass::Save(IStream * stream, int clearDirty)
 {
@@ -85,30 +100,20 @@ bool SmudgeClass::Mark(MarkType mark)
 	return true;
 }
 
-namespace {
-
-void Put32(unsigned char * image, int offset, unsigned value)
-{
-	image[offset] = static_cast<unsigned char>(value);
-	image[offset + 1] = static_cast<unsigned char>(value >> 8);
-	image[offset + 2] = static_cast<unsigned char>(value >> 16);
-	image[offset + 3] = static_cast<unsigned char>(value >> 24);
-}
-
-} // namespace
-
 void SmudgeClass::Pack_Image(unsigned char * image) const
 {
-	AbstractClass::Pack_Image(image);
+	using namespace TriggerImage;
+	ObjectClass::Pack_Image(image);
 	// The pointer as a four-byte id: the low 32 bits of the host address.
-	Put32(image, 0xAC, static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(Type)));
+	Put32(image, 0xAC, IdOf(Type));
 }
 
 void SmudgeClass::Unpack_Image(unsigned char const * image)
 {
-	AbstractClass::Unpack_Image(image);
-	// The type's id cannot be turned back into a pointer here; Load (slot
-	// 5, 0x6B4EA0, not converted) hands it to the swizzle manager.
+	using namespace TriggerImage;
+	ObjectClass::Unpack_Image(image);
+	// The saving process's id; Load hands it to the swizzle manager.
+	Type = FromId<SmudgeTypeClass>(Get32(image, 0xAC));
 }
 
 #include "runtime/vectorclass.h"

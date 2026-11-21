@@ -10,9 +10,13 @@
 //
 // Wave 14b, middle range: the GScreenClass part of the map object and
 // MapClass's Init_Clear. Expected values by hand from the disassembly. The
-// game's idle work (Game::CallBack 0x48D080, real since wave 19a) runs its
-// first step, the audio service (0x406F70, a pending call); that handler
-// notes what was done by each of the three calls.
+// game's idle work (Game::CallBack 0x48D080, real since wave 19a) is seen
+// at its in-game movie question (tests/w19l_callbackprobe.h; its first
+// step, the audio service 0x406F70, is real since wave 19b and does
+// nothing without a sound device); the probe notes what was done by each
+// of the three calls.
+#include "w19l_callbackprobe.h"
+
 #include "map/mapclass.h"
 
 #include "display/displayclass.h"
@@ -148,7 +152,7 @@ void TestInitClear()
 	// What each idle call saw: the depth buffer filled, the alpha buffer
 	// filled, the redraw mode back to 2.
 	std::vector<std::string> seen;
-	Pending::Handler idle(0x406F70, [&]() {
+	CallBackProbe::Probe idle([&]() {
 		seen.push_back(std::string(AllWords(depth.BufferHead, 8, 0xFFFF) ? "Z" : "-")
 			+ (AllWords(alpha.BufferHead, 8, 0x7F) ? "A" : "-") + (map.RedrawBitfield == 2 ? "R" : "-"));
 	});

@@ -7,7 +7,29 @@
 #include "map/mapclass.h"
 #include "game/initialvalues.h"
 #include "runtime/fpu.h"
+#include "runtime/systemtimer.h"
 #include "tactical/tacticalclass.h"
+
+// gamemd 0x652960 RadarClass::RadarClass()
+RadarClass::RadarClass()
+{
+	// Every field the original stores 0 into (+0x11E8 .. +0x1204, the
+	// rectangles, the pointers, the counters and flags) has that default
+	// already; the vectors are built empty, growing by 10 (VectorClass
+	// constructors 0x42FCB0 and 0x658D60, the 22 foundation vectors in a
+	// loop). The words it does not store (+0x1208, +0x14B8, +0x14EC ..
+	// +0x14F8) keep their defaults here (0).
+	unknown_int_148C = 1;                            // +0x148C
+	unknown_int_14D4 = -1;                           // +0x14D4
+	unknown_timer_1500.StartTime = static_cast<int>(SystemTimer::GetTime()); // +0x1500; 0x6C8C40
+	unknown_timer_1500.TimeLeft = 0;                 // +0x1508
+	// The track table, built in line exactly as NewTrackTable (0x6558D0)
+	// builds it: a null table when its block cannot be had.
+	NewTrackTable();                                 // +0x1258
+	unknown_points_125C.CapacityIncrement = 500;     // +0x1270
+	// Then the sound handle (+0x14C0) is built: AudioController's own
+	// constructor (0x405BE0), run here as the member's.
+}
 
 
 // gamemd 0x6562D0 RadarClass::RefreshCrd(Point2D*)

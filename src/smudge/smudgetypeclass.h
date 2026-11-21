@@ -10,11 +10,6 @@ class SmudgeClass;
 // fields, 0x2A4 bytes in all. The vtable (0x7F3528) is ObjectTypeClass's
 // 40 slots and one more, with twelve entries of its own: 3, 5, 6, 8, 11,
 // 12, 13, 16, 25, 32, 35 and 40.
-//
-// Not converted: LoadFromINI 0x6B56D0 (slot 25; ObjectTypeClass's
-// answer meanwhile, as the type classes stay concrete) and the class's own
-// slot 40 (0x6B55F0, YRpp DrawIt: draws a smudge frame on a cell), which
-// is not declared.
 class SmudgeTypeClass : public ObjectTypeClass
 {
 public:
@@ -70,6 +65,27 @@ public:
 	// Slot 13 (+0x34): AbstractTypeClass's part (ObjectTypeClass adds
 	// nothing), then ArrayIndex, Crater, Burn, Width and Height.
 	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 25 (+0x64): the INI's lookup state is reset (once more:
+	// ObjectTypeClass's reader resets it too), then ObjectTypeClass's
+	// reader; false when that is. Then the type's section: Crater, Burn,
+	// Width and Height (the current values the defaults), and the shape
+	// is fetched again: "<ImageFile>.<theater extension>" for a Theater
+	// type, else "<ImageFile>.SHP" (MixFileClass::Retrieve, not as a
+	// shape), whatever Image held before (not freed). True. The argument
+	// is a CCINIClass in the executable.
+	bool LoadFromINI(INIClass * ini) override;
+
+	// Slot 40 (+0xA0), the class's own (YRpp DrawIt): draws frame 0 of the
+	// type's shape (GetImage, slot 39; nothing without one) on
+	// DSurface::Temp through the light palette of the cell `mapCoords`,
+	// at `point` moved back to the smudge's first cell: for the part
+	// `smudgeData` (row * Width + column, see PlaceAt) by 30 pixels per
+	// row less column across and 15 per row and column up. Clipped to
+	// `bounds`, flags 0xE00, Z adjusted by -1 - AdjustForZ(`height`), the
+	// cell's Intensity_Terrain as the brightness.
+	virtual void DrawIt(Point2D const * point, RectangleStruct const * bounds, int smudgeData, int height,
+		CellStruct const * mapCoords) const;
 
 	// Slot 16 (+0x40).
 	// gamemd 0x6B6150 SmudgeTypeClass::GetArrayIndex() const

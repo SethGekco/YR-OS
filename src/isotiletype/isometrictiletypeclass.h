@@ -4,20 +4,28 @@
 #include "types/objecttypeclass.h"
 
 enum class LandType : int;
+class LightConvertClass;
+class Surface;
 
 // (?) One cell's picture in a tile file, as far as converted code reads it
-// (0x34 bytes of header before the pixels). Named by behavior. The file's
+// (0x34 bytes of header before the pixels: the diamond's 900 pixels, one
+// byte each, row by row, then whatever the offsets name). Named by
+// behavior. The file's
 // cells lie at any byte offset, so the struct is packed to an alignment of
 // 1 (its fields keep their offsets).
 #pragma pack(push, 1)
 struct IsoTileCellImage
 {
-	int unknown_00 = 0;        // +0x00
+	int X = 0;                 // +0x00  (?) the picture's left within the tile
 	int Y = 0;                 // +0x04  (?) the picture's top within the tile
-	int unknown_08[4] = {};    // +0x08
+	int ExtraOffset = 0;       // +0x08  (?) the extra picture's pixels, from the cell's start
+	int DepthOffset = 0;       // +0x0C  (?) the diamond's depth bytes, from the cell's start
+	int ExtraDepthOffset = 0;  // +0x10  (?) the extra picture's depth bytes, from the cell's start
+	int ExtraX = 0;            // +0x14  (?) the left of the extra picture
 	int ExtraY = 0;            // +0x18  (?) the top of the extra picture (what rises above the diamond)
-	int unknown_1C[2] = {};    // +0x1C
-	unsigned Flags = 0;        // +0x24  bit 0: (?) the cell has an extra picture
+	int ExtraWidth = 0;        // +0x1C  (?) the extra picture's width
+	int ExtraHeight = 0;       // +0x20  (?) and height
+	unsigned Flags = 0;        // +0x24  bit 0: (?) the cell has an extra picture; bit 1: (?) depth bytes
 	char unknown_28 = 0;       // +0x28
 	signed char LandKind = 0;  // +0x29  (?) the ground kind, an index into IsometricTileTypeClass::LandKinds
 	signed char RampKind = 0;  // +0x2A  (?) the ramp kind (CellClass::SlopeIndex)
@@ -55,9 +63,9 @@ struct IsoTileFile
 
 // The theater's tile sets: for each named set, the index of its first tile
 // in the tile type array, or -1 (DestroyableCliffs: -2) when the theater
-// has none. The tile loader (gamemd 0x545150, not converted) reads them
-// from [General] of the theater INI; each name here is that INI key, which
-// is also how the executable's strings name them. Addresses are the
+// has none. The tile loader (LoadTiles, gamemd 0x545150) reads them from
+// [General] of the theater INI; each name here is that INI key, which is
+// also how the executable's strings name them. Addresses are the
 // executable's globals. The class itself is an ObjectTypeClass (YRpp
 // IsometricTileTypeClass.h); of its instance fields only those converted
 // code reads are declared (MERGE).
@@ -86,8 +94,8 @@ public:
 
 	// A struct the executable keeps vectors of pointers to (RTTI
 	// "TileInsertType", vtables 0x7ECBFC and 0x7ECBDC; their functions
-	// are in runtime/lowervectors.cpp). The tile loader (0x545150, not
-	// converted) makes one (operator new(8)) for each tile set whose
+	// are in runtime/lowervectors.cpp). The tile loader (LoadTiles,
+	// 0x545150) makes one (operator new(8)) for each tile set whose
 	// [TileSetNN] LastTilesInSet= is given and differs from the set's
 	// tile count: the tiles past that many were added after maps were
 	// saved, so a saved tile index at or past Position stands Count tiles
@@ -102,6 +110,93 @@ public:
 	// (?) The loader's inserts, in tile order (0x545150 frees and empties
 	// it before it reads the theater). Named by behavior.
 	static DynamicVectorClass<TileInsertType *> TileInserts; // 0xAA1078
+
+	// (?) The theater's tiles read anew (a static: `theater` in ECX,
+	// `demandLoad` in DL; MouseClass::Load and DisplayClass's scenario
+	// reader call it with the scenario's theater and true). Named by
+	// behavior. In order:
+	// - ShadowCasterSets emptied; ShadowShape freed and read again whole
+	//   from C_SHADOW.SHP; TileInserts' entries freed and the vector
+	//   emptied; the four SlopeDepthShapes freed and read again from
+	//   SLOP01Z.<ext> .. SLOP04Z.<ext> (the theater's Extension);
+	// - every tile type in Array deleted, the first of the array each time
+	//   (the deleting destructor, DeleteThis, which takes it out);
+	// - ISO<ext>.PAL, when it exists, read into FileSystem::ISOx_PAL (0x300
+	//   bytes, each shifted left by 2); LightConvertClass::ResetAll;
+	// - the theater INI, <ControlFileName>MD.INI, read: of [General] the
+	//   forty-seven set keys (default -1, DestroyableCliffs -2) and the ten
+	//   Bridge* keys (straight into their globals); every set global -1
+	//   (DestroyableCliffs -2) meanwhile;
+	// - then [TileSet0000], [TileSet0001], ... in turn until one has no
+	//   TilesInSet (or it is -1). For set n first SetStarts[SetCount++]
+	//   gets the tiles made so far, and each set global whose key is n
+	//   gets it as well (also for the missing set that ends the walk).
+	//   LastTilesInSet, when given and not TilesInSet, adds a
+	//   TileInsertType {saved count + LastTilesInSet, TilesInSet -
+	//   LastTilesInSet} and the saved count grows by LastTilesInSet only
+	//   (else by TilesInSet). The set's keys: SetName (default "No Name",
+	//   64 bytes), FileName (64), MarbleMadness and NonMarbleMadness
+	//   (0xFFFF), Morphable, AllowToPlace (true), AllowBurrowing (true),
+	//   AllowTiberium, RequiredForRMG, ToSnowTheater and
+	//   ToTemperateTheater (-1), ShadowCaster (which puts the set's first
+	//   tile in ShadowCasterSets) and, for a ShadowCaster, ShadowTiles;
+	// - each tile t (1 on) of the set is a chain of look-alikes: the files
+	//   <FileName><tt> (tt "%02d"), then <FileName><tt>a, b, ... with the
+	//   theater's Extension, else (unless NonMarbleMadness is 0) with the
+	//   theater's MMExtension (".MMT" for theater -1), ".TEM", ".URB".
+	//   With `demandLoad` a file is only asked whether it exists
+	//   (CCFileClass) and its name kept in FileName for a later read;
+	//   without, it is taken from the archives (MixFileClass::Retrieve)
+	//   and becomes the image. The first tile is made whether a file is
+	//   found or not and joins Array; the chain goes on while files are
+	//   found, each further tile made only for a file found, unlisted, with
+	//   the first tile's ArrayIndex, hung on the previous one's
+	//   NextVariant. A tile's ID is the file's base name, its Name "%.28s
+	//   %02d" of SetName and t; the set's keys go into its fields
+	//   (ToSnowTheater and ToTemperateTheater, and the animation, only the
+	//   first's), ShadowCaster only when ShadowTiles is not 0, DemandLoad
+	//   with `demandLoad`, unknown_2A0 the set's first tile, CellColors
+	//   emptied; a [SetName] section gives the first tile its animation
+	//   (Tile<tt>Anim through AnimTypeClass::FindOrAllocate, then
+	//   Tile<tt>XOffset, YOffset, AttachesTo, ZAdjust over the fields' own
+	//   values). The first tile without an image has no cells across or
+	//   down. A chain of n tiles has VariantCount n, n - 1, .. 2 along it
+	//   and the last keeps 1 (quirk kept: n is taken as a signed char);
+	// - at the end every tile of Array has a MarbleMadness and a
+	//   NonMarbleMadness other than 0xFFFF turned from a set number into
+	//   SetStarts[that set] + (ArrayIndex - unknown_2A0); for the lunar
+	//   theater (5) ShorePieces, WaterSet, CliffSet, WaterCliffs,
+	//   WaterBridge, BridgeSet and WoodBridgeSet become -1 again.
+	// Game::CallBack runs before a set whenever the system clock's
+	// countdown (four ticks) has run out.
+	//
+	// Deliberate changes: a null first entry of Array (the original loops
+	// for ever) is taken out; a theater outside 0 to 5 (the original reads
+	// beside the theater table) names its files with empty theater parts;
+	// SetStarts takes at most 256 sets and ShadowCasterSets 5 (the
+	// original writes on past both), and a MarbleMadness or
+	// NonMarbleMadness outside 0 to 255 is left as it is (the original
+	// reads beside the table); a tile file the archives hold is used
+	// through a host block (see IsoTileFile, LoadTileFile) made once per
+	// file and kept, where the original turns the archive's own offsets
+	// into pointers in place; a file shorter than its header or its table
+	// gives no image.
+	static void LoadTiles(int theater, bool demandLoad);
+
+	// (?) The tile type destroyed and freed: its deleting destructor
+	// (slot 8, 0x54A170, around the destructor 0x544A70: the expired
+	// pointer announced, the NextVariant chain deleted, the type taken out
+	// of Array and of the invalid-type notification list, the CellColors
+	// blocks freed, ObjectTypeClass's destructor). Not converted (a pending
+	// seam; handler signature void(IsometricTileTypeClass *)); LoadTiles
+	// calls it. Named by behavior.
+	void DeleteThis();
+
+	// (?) The first tile of each tile set in the order the loader met the
+	// sets ([TileSet%04d] n at place n), and how many it met, the missing
+	// set that ends the walk included. Named by behavior.
+	static int SetStarts[256]; // 0xAA1140
+	static int SetCount;       // 0xABC558
 
 	// (?) A tile index as a map saved it, in the numbering of the tiles
 	// loaded now: 0xFFFF (no tile) as it is; otherwise the index plus the
@@ -403,9 +498,76 @@ public:
 	// no shadow or belongs to no such set. Named by behavior.
 	CellStruct const * GetShadowCells() const;
 
+	// (?) Cell `subTile` (modulo the tile's cell count) of the tile
+	// `variant` steps along the NextVariant chain (GetVariant's code)
+	// drawn on the 16-bit `surface` with its top left corner at (`x`,
+	// `y`), within `clip`; nothing without `convert`, on a surface of
+	// another depth, without a picture or without that cell. A pixel is
+	// FullColorData of `convert` at the alpha table of its ShadeCount
+	// (AlphaLightingRemapClass, row `intensity` * 261 / 2048, at most 254)
+	// at the alpha buffer's word, or'd with the picture's byte. The
+	// diamond is 60 x 29 pixels, its rows cut by a mask table made on the
+	// first call. With `depth` and a cell with depth bytes, a pixel is
+	// drawn only where its depth (the byte plus an adjust from the depth
+	// buffer's top, `y`, the cell height and `level`) is not greater than
+	// the depth buffer's word, which it then takes; and the diamond can be
+	// drawn otherwise: `fill` writes depth 0 and the colour `color` / 2
+	// (half-bright) everywhere, `blank` only depth 0xFFFF, `shroud` depth 0
+	// and, without the rules' BlendedFog, `color` / 2 on every other pixel
+	// (a checker board), with it each pixel already nearer than 0 darkened
+	// to half plus that colour. Last, without those three, the cell's extra
+	// picture (bit 0 of its flags) is drawn where its pixels are not 0, at
+	// its place relative to the cell's picture, depth tested like the
+	// diamond. The alpha and depth buffers are walked as rings when the
+	// area reaches their end. CellClass::DrawTile passes (true, variant,
+	// false, false, false, 0) for the last six, CellClass::DrawBlankTile
+	// (true, 0, false, true, false, 0). Named by behavior.
+	void DrawCell(LightConvertClass * convert, int subTile, Surface * surface, int x, int y, RectangleStruct clip,
+		int level, int intensity, bool depth, int variant, bool fill, bool blank, bool shroud, int color);
+
+	// (?) Whether DrawCell's mask tables are made (0xABC55D; set by its
+	// first call). Named by behavior.
+	static bool CellTablesMade;
+
+	// (?) DrawCell's mask tables, made from the diamond's rows (start
+	// column s and width w of row r, and the row's first pixel o in the
+	// picture), for a first visible column c and a last visible column l:
+	// [r * 60 + c] the pixels of the row left out before the first drawn
+	// one, max(s - c, 0); the drawn pixel's offset in the picture, o +
+	// max(c - s, 0); [l][r * 60 + c] the count drawn, min(s + w - 1, l) -
+	// max(c, s) + 1, at least 0. Named by behavior.
+	static unsigned char CellColumnSkip[29 * 60];    // 0xAA074C
+	static unsigned short CellPixelOffset[29 * 60];  // 0xABB120
+	static unsigned char CellRuns[60][29 * 60];      // 0xAA154C
+
+	// (?) The cliff shadow that goes with cell `subTile` of the tile, drawn
+	// from ShadowShape on `surface` within `clip`. A tile among the ten of
+	// either slope set (SlopeSetPieces, then SlopeSetPieces2) takes its
+	// entry of the slope sets' table (two of the ten have a shadow: tile 4
+	// for cell 6, tile 6 for cell 1); any other tile only when it is a
+	// ShadowCaster, its entry of the shadow sets' table (as GetShadowCells
+	// finds it; every entry is empty). An entry draws only for its own cell
+	// and when it names a frame: frame - 1 of the shape at (`x` + the
+	// entry's x + 30, `y` + the entry's y + 15), moved by the view's corner
+	// and made relative to `clip`'s corner, flags 0x4601, depth adjust
+	// `zAdjust`, through the first LightConvertClass. Deliberate change:
+	// with no LightConvertClass at all (the executable reads the first
+	// place of the empty vector) nothing is drawn. Named by behavior.
+	void DrawCliffShadow(int subTile, Surface * surface, int x, int y, RectangleStruct clip, int zAdjust) const;
+
+	// (?) The cliff shadows' shape, C_SHADOW.SHP as the tile loader
+	// (LoadTiles, 0x545150) reads it whole; null until then. Named by
+	// behavior.
+	static SHPStruct * ShadowShape; // 0xABC554
+
+	// (?) The first tile of the second slope set ([General] key read by
+	// the tile loader, -1 when the theater has none): DrawCliffShadow
+	// treats its ten tiles as SlopeSetPieces'. Named by behavior.
+	static int SlopeSetPieces2; // 0xAA1098
+
 	// (?) The first tile of each tile set with ShadowCaster=yes, in the
 	// theater INI's order, 0 for the places not used (five ints at
-	// 0xAA102C; the tile loader 0x545150, not converted, fills them).
+	// 0xAA102C; the tile loader LoadTiles, 0x545150, fills them).
 	// Named by behavior.
 	static int ShadowCasterSets[5]; // 0xAA102C
 
@@ -414,7 +576,7 @@ public:
 	static LandType const LandKinds[16]; // 0x8288E4
 
 	// (?) The depth shapes of the four plain ramps (slopes 1 to 4), made
-	// by the tile loader 0x545150 (not converted) and freed at shutdown;
+	// by the tile loader (LoadTiles, 0x545150) and freed at shutdown;
 	// CellClass::DrawOverlay cuts ore and veins on a ramp with them. Null
 	// until made. Named by behavior.
 	static SHPStruct * SlopeDepthShapes[4]; // 0xAA1060
@@ -460,6 +622,14 @@ public:
 	static int TrackTunnels;      // 0xABB108
 	static int DirtTunnels;       // 0xAA10B4
 	static int DirtTrackTunnels;  // 0xABAD2C
+	// The sets only the loader names so far.
+	static int MMRampBase;        // 0xAA109C
+	static int HeightBase;        // 0xAA0744
+	static int BlackTile;         // 0xABC2CC
+	static int MonorailSlopes;    // 0xAA1024
+	static int RoughGround;       // 0xAA0E1C
+	static int DirtRoadSlopes;    // 0xABBEC0
+	static int Rocks;             // 0xABB10C
 
 	// The theater INI's [General] BridgeTopLeft1 .. BridgeMiddle2: the
 	// tile sets the high bridges are laid and taken apart with (the loader

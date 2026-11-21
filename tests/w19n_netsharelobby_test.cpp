@@ -9,9 +9,10 @@
 // acknowledgement asked for, one Game::CallBack after each send; options
 // of 399, 400 and 450 characters; a lobby of one). The dialog calls go to
 // recorders; the IPX manager is up (protocol 2) with a stand-in global
-// channel that records what it is asked to send; Game::CallBack's audio
-// service (pending 0x406F70) has a handler that counts, and the game mode
-// is 0 so CallBack does nothing else. Expected values by hand from the
+// channel that records what it is asked to send; Game::CallBack is
+// counted at its in-game movie question (tests/w19l_callbackprobe.h; its
+// audio service 0x406F70 is real since wave 19b and does nothing without
+// a sound device), and the game mode is 0 so CallBack does nothing else. Expected values by hand from the
 // disassembly; the CRC at +0x1C3 is Game::Name_CRC's (its own test
 // verifies it).
 // VERIFIES 0x5E26C0
@@ -20,6 +21,7 @@
 // VERIFIES 0x5E2FA0
 // VERIFIES 0x5E3720
 #include "w19n_fakechat.h"
+#include "w19l_callbackprobe.h"
 
 #include "game/globals.h"
 #include "ipx/ipxaddressclass.h"
@@ -364,7 +366,7 @@ int main()
 	manager.GlobalChannel = channel;
 	manager.IPXStatus = 1;
 	manager.Listening = 1;
-	Pending::Handler audio{0x406F70, []() { ++CallBacks; }};
+	CallBackProbe::Probe audio{[]() { ++CallBacks; }};
 
 	TestLobbyDialog();
 	TestShowText();

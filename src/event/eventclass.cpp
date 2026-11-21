@@ -1,18 +1,82 @@
 #include "event/eventclass.h"
 
+#include "aircraft/aircraftclass.h"
+#include "aircrafttype/aircrafttypeclass.h"
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
+#include "building/buildingclass.h"
+#include "buildinglight/buildinglightclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "bullet/bulletclass.h"
+#include "bullettype/bullettypeclass.h"
+#include "convert/colorscheme.h"
+#include "display/displayclass.h"
+#include "empulse/empulseclass.h"
+#include "factory/factoryclass.h"
+#include "game/buildinfo.h"
 #include "game/debugpages.h"
+#include "game/fpscounter.h"
+#include "game/game.h"
+#include "game/gameoptionsclass.h"
 #include "game/gametime.h"
 #include "game/globals.h"
+#include "game/versionclass.h"
+#include "housetype/housetypeclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "ipx/ipxaddressclass.h"
+#include "layer/layerclass.h"
+#include "layer/logicclass.h"
+#include "lighting/lightsourceclass.h"
+#include "locomotion/locomotionclass.h"
+#include "map/waypointpathclass.h"
+#include "overlaytype/overlaytypeclass.h"
+#include "particle/particleclass.h"
+#include "particle/particlesystemclass.h"
+#include "particle/particlesystemtypeclass.h"
+#include "particle/particletypeclass.h"
+#include "pending/seams_net.h"
+#include "pending/seams_upper.h"
+#include "platform/cpu.h"
+#include "runtime/crc.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
+#include "side/sideclass.h"
+#include "smudge/smudgetypeclass.h"
+#include "team/scriptclass.h"
+#include "team/scripttypeclass.h"
+#include "team/taskforceclass.h"
+#include "team/teamclass.h"
+#include "team/teamtypeclass.h"
+#include "text/convert.h"
 #include "text/stringtable.h"
+#include "trigger/tactionclass.h"
+#include "trigger/tagclass.h"
+#include "trigger/tagtypeclass.h"
+#include "trigger/teventclass.h"
+#include "trigger/triggerclass.h"
+#include "trigger/triggertypeclass.h"
+#include "tube/tubeclass.h"
+#include "types/tiberiumclass.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
 #include "ui/ownerdraw.h"
 #include "ui/wwmessagebox.h"
 #include "target/targetclass.h"
 #include "house/houseclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
+#include "voxelanim/voxelanimclass.h"
+#include "voxelanim/voxelanimtypeclass.h"
+#include "winsock/winsockinterfaceclass.h"
 #include "runtime/pending.h"
+
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <type_traits>
 
 // The executable's table at 0x82091C, in EventType order.
 char const * const EventClass::EventNames[47] = {
@@ -420,10 +484,484 @@ bool EventClass::Queue_Exit()
 
 // EventClass::Execute_DoList (0x64C380): event/eventdolist.cpp.
 
-// pending 0x64DEA0 EventClass::Print_CRCs_Current_Player(EventClass*)
+namespace {
+
+// The sync file of Print_CRCs_Current_Player. The executable opens it in
+// the C runtime's text mode ("wt", 0x81D988), which writes each line feed
+// as a carriage return and a line feed (the build line's own "\r\n"
+// becomes "\r\r\n"). Here the file is opened in binary and that
+// translation done on the way out, so its bytes are the executable's (as
+// Print_CRCs_All_Players does, event/eventcrcprint.cpp).
+class PlayerSyncFile
+{
+public:
+	explicit PlayerSyncFile(std::FILE * file) : File(file) {}
+
+	// fprintf (0x7CA7D8).
+	__attribute__((format(printf, 2, 3))) void Print(char const * format, ...)
+	{
+		va_list args;
+		va_start(args, format);
+		va_list again;
+		va_copy(again, args);
+		int const length = std::vsnprintf(nullptr, 0, format, args);
+		va_end(args);
+		if (length > 0) {
+			std::string text(static_cast<std::size_t>(length) + 1, '\0');
+			std::vsnprintf(text.data(), text.size(), format, again);
+			text.resize(static_cast<std::size_t>(length));
+			std::string bytes;
+			bytes.reserve(text.size() * 2);
+			for (char const c : text) {
+				if (c == '\n') {
+					bytes += '\r';
+				}
+				bytes += c;
+			}
+			std::fwrite(bytes.data(), 1, bytes.size(), File);
+		}
+		va_end(again);
+	}
+
+private:
+	std::FILE * File;
+};
+
+// A facing as the dump prints and hashes it: Current()'s value (0x4C93D0)
+// to eight bits, rounded: ((raw >> 7) + 1) >> 1, the low byte.
+int Facing_Byte(FacingClass const & facing)
+{
+	DirStruct const direction = facing.Current();
+	return static_cast<int>((((static_cast<unsigned>(direction.Raw) >> 7) + 1) >> 1) & 0xFF);
+}
+
+// A position in tenths of a lepton: X / 10 + (Y / 10 << 16), the divisions
+// toward zero (imul 0x66666667).
+unsigned Tenths(CoordStruct const & where)
+{
+	return static_cast<unsigned>(where.X / 10) + (static_cast<unsigned>(where.Y / 10) << 16);
+}
+
+// The running value of the dump (EventClass::CurrentFrameCRC, 0xAC51FC):
+// rotated left by one, then `value` added.
+void Mix(unsigned value)
+{
+	unsigned const crc = EventClass::CurrentFrameCRC;
+	EventClass::CurrentFrameCRC = ((crc << 1) | (crc >> 31)) + value;
+}
+
+// A techno's target or navigation target as the dump names it: the kind's
+// name (0x40DCB0 on slot 11) and the X and Y of its coordinates (slot 18,
+// asked twice); "None" (0x8373A4) and zeros without one.
+struct Aim
+{
+	char const * Name = "None";
+	int X = 0;
+	int Y = 0;
+};
+
+Aim Aim_Of(AbstractClass const * target)
+{
+	Aim aim;
+	if (target != nullptr) {
+		CoordStruct coords;
+		aim.X = target->GetCoords(&coords)->X;
+		aim.Y = target->GetCoords(&coords)->Y;
+		aim.Name = AbstractClass::GetRTTIName(target->WhatAmI());
+	}
+	return aim;
+}
+
+// An animation whose id (the IRTTITypeInfo's Fetch_ID, slot 4 of the
+// interface at +0x4) is -2 is left out of the layers, the logic list and
+// the animation table.
+bool Is_Left_Out(AbstractClass const * object)
+{
+	return object->WhatAmI() == AbstractType::Anim && object->Fetch_ID() == -2;
+}
+
+// "Object %d: %x " and the running value for one object of a layer or of
+// the logic list: its Location (+0x9C) in tenths, plus its kind.
+void Print_Object_Head(PlayerSyncFile & out, int index, ObjectClass const * object)
+{
+	Mix(Tenths(object->Location) + static_cast<unsigned>(object->WhatAmI()));
+	out.Print("Object %d: %x ", index, Tenths(object->Location)); // 0x838AC4
+}
+
+// One CRC table: the heading, then each object's ComputeCRC (slot 13) into
+// one engine that runs on through the table, printed by index. The
+// executable passes the 12-byte engine to fprintf by value, so "%08x"
+// reads its first word, the CRC field as it stands (not the value
+// operator() would answer with bytes staged). The engine is made zeroed
+// for the table (operator new of 12 bytes) and deleted after it.
+template<typename T>
+void Print_Table(PlayerSyncFile & out, char const * heading, T * const * items, int count, bool skipLeftOut = false)
+{
+	out.Print("%s", heading);
+	out.Print("Index     CRC\n");                                      // 0x838828
+	out.Print("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");     // 0x8387F8
+	CRCEngine engine;
+	for (int i = 0; i < count; ++i) {
+		AbstractClass const * const object = items[i];
+		if (skipLeftOut && Is_Left_Out(object)) {
+			continue;
+		}
+		object->ComputeCRC(engine);
+		unsigned crc;
+		static_assert(sizeof(CRCEngine) == 12 && std::is_trivially_copyable_v<CRCEngine>);
+		std::memcpy(&crc, &engine, sizeof(crc));
+		out.Print("%05d      %08x\n", i, crc); // 0x8387E8
+	}
+}
+
+template<typename T>
+void Print_Table(PlayerSyncFile & out, char const * heading, DynamicVectorClass<T *> const & array, bool skipLeftOut = false)
+{
+	Print_Table(out, heading, array.Items, array.Count, skipLeftOut);
+}
+
+} // namespace
+
+// gamemd 0x64DEA0 EventClass::Print_CRCs_Current_Player(EventClass*)
 void EventClass::Print_CRCs_Current_Player(EventClass * event)
 {
-	Pending::Call<void>(0x64DEA0, event);
+	char filename[0x200];
+	std::sprintf(filename, "SYNC%01d.TXT", HouseClass::CurrentPlayer->ArrayIndex); // 0x7C8EF4; 0x838EB0; 0xA83D4C, +0x30
+	// Debug::Log "Writing sync data to file %s\n" (0x838E90): compiled out.
+	void * const page = Seam::DebugPages_Page(4); // 0x5BC450
+	Seam::DebugPage_Clear(page);                  // 0x5BCC90
+	Seam::DebugPages_Set_Cursor(page, 0, 0);      // 0x5BCC40
+	std::FILE * const file = std::fopen(filename, "wb"); // 0x7CA845, "wt": see PlayerSyncFile
+	if (file == nullptr) {
+		// GetLastError (0x7E1200) for Debug::Log's "Error - failed to open
+		// sync file for writing. Error code %d - %s\n" (0x838E4C):
+		// compiled out.
+		return;
+	}
+	PlayerSyncFile out(file);
+	out.Print("RA2 Sync\n");                                                     // 0x838E40
+	out.Print("\nVersion %s\n", Product_Version_Text());                         // 0x838E30; 0x74FDC0
+	out.Print("Internal Version %s\n", VersionClass::Instance.Version_Name());   // 0x838E18; 0xA8ECE0
+	char date[0x80];
+	date[0] = '\0';
+	BuildInfo::Date(date, 0x80); // left empty when the time cannot be converted
+	// Deliberate: zeroed (the executable's are not), so a builder text of
+	// 32 characters (strncpy leaves it unterminated) ends at the buffer.
+	char builder[0x80] = {};
+	char number[0x80];
+	char const * const by = BuildInfo::Builder_Name(builder, 0x80);
+	char const * const build = BuildInfo::Number_Text(number, 0x80);
+	out.Print("Release Build: %s by %s - %s\r\n", build, by, date); // 0x821F0C
+	int family = 5; // overwritten
+	bool hasMMX = false;
+	Game::IdentifyProcessor(&family, &hasMMX, nullptr, 0); // 0x4E6150
+	char const * const mmx = hasMMX ? "Yes" : "No";         // 0x821F08, 0x821F04
+	out.Print("CPU %s, MMX %s, Vendor: %s\r\n", Game::Processor_Name(), mmx, CPU::Vendor); // 0x821EE4; 0x4E62B0; 0x84E865
+	out.Print("Frames: %d\n", Unsorted::CurrentFrame); // 0x81D970; 0xA8ED84
+	unsigned const seconds = FPSCounter::TotalTimeElapsed; // 0xABCD4C
+	out.Print("Average FPS: %d\n", static_cast<int>(seconds == 0 ? 0 : FPSCounter::TotalFramesElapsed / seconds)); // 0xABCD48
+	out.Print("Max MaxAhead: %d\n", SessionClass::Instance.MaxMaxAhead);         // 0x81D948; 0xA8B568
+	out.Print("Latency setting: %d\n", Game::Network::LatencyFudge);            // 0x81D930; 0xA8DB9C
+	out.Print("Game speed setting: %d\n", GameOptionsClass::Instance.GameSpeed); // 0x81D918; 0xA8EB60
+	out.Print("FrameSendRate: %d\n", Game::Network::FrameSendRate);             // 0x838E04; 0xA8B554
+
+	// This computer's addresses (the count asked again each round).
+	if (WinsockInterfaceClass::Instance != nullptr) { // 0x887628
+		for (int i = 0; i < WinsockInterfaceClass::Instance->Slot_18(); ++i) { // slot 18 (+0x48)
+			unsigned char const * const address = WinsockInterfaceClass::Instance->Slot_19(i); // slot 19 (+0x4C)
+			if (address != nullptr) {
+				out.Print("Local address: %d.%d.%d.%d\n", address[0], address[1], address[2], address[3]); // 0x81D8FC
+			}
+		}
+	}
+
+	// The connections' statistics, those with a name.
+	for (SessionClass::MPStatsType const & stats : SessionClass::Instance.MPStats) { // 0xA8B574, 0x68 each
+		if (stats.Name[0] == '\0') {
+			continue;
+		}
+		unsigned char network[4];
+		unsigned char node[6];
+		stats.Address.Get(network, node); // 0x53EDA0; +0x5C
+		// Deliberate: the name is cut at its field (the executable reads
+		// on into the address without a terminator).
+		out.Print("\nName: %s\n", std::string(stats.Name, strnlen(stats.Name, sizeof(stats.Name))).c_str()); // 0x81D8F0
+		out.Print("Address: %d.%d.%d.%d\n", node[0], node[1], node[2], node[3]);  // 0x838DEC
+		out.Print("Max avg round trip: %d\n", stats.MaxAvgRoundTrip);    // 0x81D8C8; +0x50
+		out.Print("Max round trip: %d\n", stats.MaxRoundTrip);           // 0x81D8B4; +0x40
+		out.Print("Resends: %d\n", stats.Resends);                       // 0x81D8A4; +0x44
+		out.Print("Frame sync stalls: %d\n", stats.FrameSyncStalls);     // 0x81D88C; +0x54
+		out.Print("Command cound stalls: %d\n", stats.CommandCoundStalls); // 0x81D870; +0x58
+		out.Print("Lost: %d\n", stats.Lost);                             // 0x81D864; +0x48
+		out.Print("Percent lost: %d\n", stats.PercentLost);              // 0x81D850; +0x4C
+	}
+
+	// Every frame slot's check value.
+	for (int i = 0; i < 256; ++i) {
+		out.Print("CRC[%d]=%x\n", i, EventClass::LatestFramesCRC[i]); // 0x838DE0; 0xB04474
+	}
+
+	// The players. The running value is cleared for each and printed on
+	// the debug page as it is (0).
+	out.Print("\n---Player Details---\n"); // 0x838DC8
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) { // 0xA80238
+		EventClass::CurrentFrameCRC = 0;
+		HouseClass const * const house = HouseClass::ArrayItems[i]; // 0xA8022C
+		out.Print("%s: IsHuman:%d  Color:%s  ID:%d  HouseType:%s  Edge:%d  Startallies:%d  Startspot:%d "
+				  "Visionary:%d MapIsClear:%d\n",
+			WideToCharRing(house->UIName),                                   // 0x7350C0; +0x1602A
+			static_cast<unsigned char>(house->IsHumanPlayer),                // +0x1EC
+			ColorScheme::Array.Items[house->ColorSchemeIndex]->ID,           // 0xB054D4; +0x16054; +0x304
+			house->ArrayIndex,                                               // +0x30
+			HouseTypeClass::Array.Items[house->Type->TypeIndex]->Name,       // 0xA83C9C; +0x34, +0xB4; +0x64
+			house->Edge,                                                     // +0x577C
+			house->Team,                                                     // +0x1605C
+			house->StartPoint,                                               // +0x16058
+			static_cast<unsigned char>(house->Visionary),                    // +0x240
+			static_cast<unsigned char>(house->MapIsClear));                  // +0x241; 0x838D54
+		Seam::DebugPage_Printf(page, "House %s:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x5BD1F0; 0x838D44
+	}
+
+	// The technos by house, kind after kind; each house's running value
+	// mixes its technos' positions and facings and goes to the debug page.
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i];
+		EventClass::CurrentFrameCRC = 0;
+		out.Print("-------------------- %s (%d) Infantry -------------------\n", house->Type->ID, house->ArrayIndex); // 0x838D08
+		for (int j = 0; j < InfantryClass::Array.Count; ++j) { // 0xA83DE8
+			InfantryClass * const infantry = InfantryClass::Array.Items[j];
+			if (infantry->Owner != house) { // +0x21C
+				continue;
+			}
+			Mix(Tenths(infantry->Location) + static_cast<unsigned>(Facing_Byte(infantry->PrimaryFacing))); // +0x9C; +0x388
+			Aim const target = Aim_Of(infantry->Target);         // +0x2B4
+			Aim const navigation = Aim_Of(infantry->Destination); // +0x5A4
+			int const facing = Facing_Byte(infantry->PrimaryFacing);
+			InfantryTypeClass const * const type = infantry->Type; // +0x6C0
+			// fild of SpeedPercentage * 256.0 (0x7E1710), truncated
+			// (0x7C5F00).
+			int const speed = static_cast<int>(static_cast<long long>(infantry->SpeedPercentage * 256.0)); // +0x578
+			int const mission = static_cast<int>(infantry->GetCurrentMission()); // slot 97
+			CoordStruct coords;
+			int const y = infantry->GetCoords(&coords)->Y; // slot 18
+			int const x = infantry->GetCoords(&coords)->X;
+			out.Print("COORD:%d,%d  Facing:%d  Mission:%d  Type:%d(%s)  TarCom:%s(%d,%d)  Speed:%d  NavCom:%s(%d,%d)\n",
+				x, y, facing, mission, type->ArrayIndex, type->ID, target.Name, target.X, target.Y, speed,
+				navigation.Name, navigation.X, navigation.Y); // 0x838CA8; +0xDF8, +0x24
+		}
+		Seam::DebugPage_Printf(page, "%s Infantry:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838C98
+	}
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i];
+		EventClass::CurrentFrameCRC = 0;
+		out.Print("-------------------- %s (%d) Units -------------------\n", house->Type->ID, house->ArrayIndex); // 0x838C60
+		for (int j = 0; j < UnitClass::Array.Count; ++j) { // 0x8B4108
+			UnitClass * const unit = UnitClass::Array.Items[j];
+			if (unit->Owner != house) {
+				continue;
+			}
+			Mix(Tenths(unit->Location) + static_cast<unsigned>(Facing_Byte(unit->PrimaryFacing))
+				+ static_cast<unsigned>(Facing_Byte(unit->SecondaryFacing))); // +0x388, +0x3A0
+			Aim const target = Aim_Of(unit->Target);
+			Aim const navigation = Aim_Of(unit->Destination);
+			// Deliberate change: the original raises a COM error (0x7DC720
+			// with E_POINTER, three times) for a missing locomotor (+0x674);
+			// here its three values print as 0.
+			LocomotionClass * const locomotor = unit->Locomotor;
+			int const facing2 = Facing_Byte(unit->SecondaryFacing);
+			int const facing = Facing_Byte(unit->PrimaryFacing);
+			int const accumulated = locomotor != nullptr ? locomotor->Get_Speed_Accum() : 0; // ILocomotion slot 49
+			int const trackIndex = locomotor != nullptr ? locomotor->Get_Track_Index() : 0;  // slot 48
+			int const track = locomotor != nullptr ? locomotor->Get_Track_Number() : 0;      // slot 47
+			UnitTypeClass const * const type = unit->Type; // +0x6C4
+			int const mission = static_cast<int>(unit->GetCurrentMission());
+			CoordStruct coords;
+			int const y = unit->GetCoords(&coords)->Y;
+			int const x = unit->GetCoords(&coords)->X;
+			out.Print("COORD:%d,%d  Facing:%d  Facing2:%d  Mission:%d  Type:%d(%s)  TarCom:%s(%d,%d)  "
+					  "NavCom:%s(%d,%d)  TrkNum:%d  TrkInd:%d  SpdAcc:%d\n",
+				x, y, facing, facing2, mission, type->ArrayIndex, type->ID, target.Name, target.X, target.Y,
+				navigation.Name, navigation.X, navigation.Y, track, trackIndex, accumulated); // 0x838BDC
+		}
+		Seam::DebugPage_Printf(page, "%s Units:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838BCC
+	}
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i];
+		EventClass::CurrentFrameCRC = 0;
+		out.Print("-------------------- %s (%d) Buildings -------------------\n", house->Type->ID, house->ArrayIndex); // 0x838B90
+		for (int j = 0; j < BuildingClass::Array.Count; ++j) { // 0xA8EB40
+			BuildingClass * const building = BuildingClass::Array.Items[j];
+			if (building->Owner != house) {
+				continue;
+			}
+			Mix(Tenths(building->Location) + static_cast<unsigned>(Facing_Byte(building->PrimaryFacing)));
+			Aim const target = Aim_Of(building->Target);
+			int const facing = Facing_Byte(building->PrimaryFacing);
+			BuildingTypeClass const * const type = building->Type; // +0x520
+			int const mission = static_cast<int>(building->GetCurrentMission());
+			CoordStruct coords;
+			int const y = building->GetCoords(&coords)->Y;
+			int const x = building->GetCoords(&coords)->X;
+			out.Print("COORD:%d,%d  Facing:%d  Mission:%d  Type:%d(%s)  TarCom:%s(%d,%d)\n", x, y, facing, mission,
+				type->ArrayIndex, type->ID, target.Name, target.X, target.Y); // 0x838B4C
+		}
+		Seam::DebugPage_Printf(page, "%s Buildings:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838B38
+	}
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i];
+		EventClass::CurrentFrameCRC = 0;
+		out.Print("-------------------- %s (%d) Aircraft -------------------\n", house->Type->ID, house->ArrayIndex); // 0x838AFC
+		for (int j = 0; j < AircraftClass::Array.Count; ++j) { // 0xA8E390
+			AircraftClass * const aircraft = AircraftClass::Array.Items[j];
+			if (aircraft->Owner != house) {
+				continue;
+			}
+			Mix(Tenths(aircraft->Location) + static_cast<unsigned>(Facing_Byte(aircraft->PrimaryFacing)));
+			Aim const target = Aim_Of(aircraft->Target);
+			int const facing = Facing_Byte(aircraft->PrimaryFacing);
+			AircraftTypeClass const * const type = aircraft->Type; // +0x6C4
+			int const mission = static_cast<int>(aircraft->GetCurrentMission());
+			CoordStruct coords;
+			int const y = aircraft->GetCoords(&coords)->Y;
+			int const x = aircraft->GetCoords(&coords)->X;
+			out.Print("COORD:%d,%d  Facing:%d  Mission:%d  Type:%d(%s)  TarCom:%s(%d,%d)\n", x, y, facing, mission,
+				type->ArrayIndex, type->ID, target.Name, target.X, target.Y); // 0x838B4C
+		}
+		Seam::DebugPage_Printf(page, "%s Aircraft:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838AEC
+	}
+
+	// The five display layers (0x8A0360, 0x18 each), one running value.
+	EventClass::CurrentFrameCRC = 0;
+	for (int layer = 0; layer < 5; ++layer) {
+		out.Print(">>>> MAP LAYER %d <<<<\n", layer); // 0x838AD4
+		LayerClass const & objects = LayerArray[layer];
+		for (int i = 0; i < objects.Count; ++i) {
+			ObjectClass const * const object = objects.Items[i];
+			if (Is_Left_Out(object)) {
+				continue;
+			}
+			Print_Object_Head(out, i, object);
+			AbstractType const kind = object->WhatAmI();
+			if (kind == AbstractType::Wave || kind == AbstractType::BuildingLight) { // 0x2B, 0x13: no type
+				out.Print("%s\t(Type:%d) ", AbstractClass::GetRTTIName(object->WhatAmI()), 0); // 0x40DCB0; 0x838AA0
+			} else {
+				char const * const id = object->GetType()->ID; // slot 34; +0x24
+				int const index = object->GetType()->GetArrayIndex(); // slot 16
+				out.Print("%s\t(Type:%d(%s)) ", AbstractClass::GetRTTIName(object->WhatAmI()), index, id); // 0x838AB0
+			}
+			HouseClass const * const owner = object->GetOwningHouse(); // slot 15
+			if (owner == nullptr) {
+				out.Print("Owner: NONE\n"); // 0x838A80
+			} else {
+				out.Print("Owner: %s(%d)\n", owner->Type->ID, owner->ArrayIndex); // 0x838A90
+			}
+		}
+	}
+	Seam::DebugPage_Printf(page, "Map Layers:%x  \n", nullptr, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838A6C
+
+	// The logic list (LogicClass, 0x87F778), its own running value.
+	EventClass::CurrentFrameCRC = 0;
+	out.Print(">>>> LOGIC LAYER <<<<\n"); // 0x838A54
+	for (int i = 0; i < LogicClass::Instance.Count; ++i) {
+		ObjectClass const * const object = LogicClass::Instance.Items[i];
+		if (Is_Left_Out(object)) {
+			continue;
+		}
+		Print_Object_Head(out, i, object);
+		char const * label = nullptr; // a kind not named here prints no type
+		switch (object->WhatAmI()) {
+		case AbstractType::Aircraft: label = "Aircraft  (Type:%d(%s)) "; break; // 0x838A38
+		case AbstractType::Anim: label = "Anim      (Type:%d(%s)) "; break;     // 0x838A1C
+		case AbstractType::Building: label = "Building  (Type:%d(%s)) "; break; // 0x838A00
+		case AbstractType::Bullet: label = "Bullet    (Type:%d(%s)) "; break;   // 0x8389E4
+		case AbstractType::Infantry: label = "Infantry  (Type:%d(%s)) "; break; // 0x8389C8
+		case AbstractType::Overlay: label = "Overlay   (Type:%d(%s)) "; break;  // 0x8389AC
+		case AbstractType::Smudge: label = "Smudge    (Type:%d(%s)) "; break;   // 0x838990
+		case AbstractType::Terrain: label = "Terrain   (Type:%d(%s)) "; break;  // 0x838974
+		case AbstractType::Unit: label = "Unit      (Type:%d(%s)) "; break;     // 0x838958
+		default: break;
+		}
+		if (label != nullptr) {
+			char const * const id = object->GetType()->ID;
+			int const index = object->GetType()->GetArrayIndex();
+			out.Print(label, index, id);
+		}
+		HouseClass const * const owner = object->GetOwningHouse();
+		if (owner == nullptr) {
+			out.Print("Owner: NONE\n"); // 0x838A80
+		} else {
+			out.Print("Owner: %s\n", owner->Type->ID); // 0x83894C
+		}
+	}
+	Seam::DebugPage_Printf(page, "Logic:%x  \n", nullptr, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838940
+
+	// Quirk kept: the dump draws a number from the scenario's generator
+	// (+0x218, 0x65C780), so writing it changes the game's random sequence.
+	int const random = ScenarioClass::Instance->Random.Random(); // 0xA8B230
+	Seam::DebugPage_Printf(page, "Random Number:%x  \n", nullptr, random); // 0x83892C
+	out.Print("\nRandom Number:%d\n", random);                             // 0x838918
+	Seam::DebugPage_Printf(page, "My Frame:%d  \n", nullptr, Unsorted::CurrentFrame); // 0x838908
+	out.Print("My Frame:%d\n", Unsorted::CurrentFrame);                               // 0x8388F8
+
+	if (event != nullptr) {
+		out.Print("Offending event:\n");                                         // 0x8388E4
+		out.Print("Type:         %d\n", static_cast<int>(event->Type));          // 0x8388D0; +0x00
+		out.Print("Frame:        %d\n", static_cast<int>(event->Frame));         // 0x8388BC; +0x03
+		out.Print("ID:           %x\n", static_cast<unsigned>(static_cast<int>(event->HouseIndex))); // 0x8388A8; +0x02, movsx
+		unsigned const crc = event->FrameInfo.CRC;
+		unsigned short const commands = event->FrameInfo.CommandCount;
+		unsigned char const delay = event->FrameInfo.Delay;
+		out.Print("CRC:          %x\n", crc);           // 0x838894; +0x07
+		out.Print("CommandCount: %d\n", commands);      // 0x838880; +0x0B
+		out.Print("Delay:        %d\n", delay);         // 0x83886C; +0x0D
+	}
+
+	// The objects' and types' check values, table by table (the headings
+	// at 0x838838 .. 0x837FA8, in the executable's order).
+	Print_Table(out, "\n\n*************** House Type CRCs**************\n\n", HouseTypeClass::Array);
+	Print_Table(out, "\n\n*************** House CRCs*******************\n\n", HouseClass::ArrayItems, HouseClass::ArrayCount);
+	Print_Table(out, "\n\n*************** Unit Type CRCs**************\n\n", UnitTypeClass::Array);
+	Print_Table(out, "\n\n*************** Unit CRCs**************\n\n", UnitClass::Array);
+	Print_Table(out, "\n\n*************** Infantry Type CRCs**************\n\n", InfantryTypeClass::Array);
+	Print_Table(out, "\n\n*************** Infantry CRCs**************\n\n", InfantryClass::Array);
+	Print_Table(out, "\n\n*************** BuildingType CRCs**************\n\n", BuildingTypeClass::Array);
+	Print_Table(out, "\n\n*************** Building CRCs**************\n\n", BuildingClass::Array);
+	Print_Table(out, "\n\n*************** Aircraft Type CRCs**************\n\n", AircraftTypeClass::Array);
+	Print_Table(out, "\n\n*************** Aircraft CRCs**************\n\n", AircraftClass::Array);
+	Print_Table(out, "\n\n*************** Anim CRCs**************\n\n", AnimClass::Array, true);
+	Print_Table(out, "\n\n*************** Anim Type CRCs**************\n\n", AnimTypeClass::Array);
+	Print_Table(out, "\n\n*************** Task Force CRCs**************\n\n", TaskForceClass::Array);
+	Print_Table(out, "\n\n*************** Team Type CRCs**************\n\n", TeamTypeClass::Array);
+	Print_Table(out, "\n\n*************** Team CRCs**************\n\n", TeamClass::Array);
+	Print_Table(out, "\n\n*************** Script Type CRCs**************\n\n", ScriptTypeClass::Array);
+	Print_Table(out, "\n\n*************** Script CRCs**************\n\n", ScriptClass::Array);
+	Print_Table(out, "\n\n*************** Tag Type CRCs**************\n\n", TagTypeClass::Array);
+	Print_Table(out, "\n\n*************** Tag CRCs**************\n\n", TagClass::Array);
+	Print_Table(out, "\n\n*************** Trigger Type CRCs**************\n\n", TriggerTypeClass::Array);
+	Print_Table(out, "\n\n*************** Trigger CRCs**************\n\n", TriggerClass::Array);
+	Print_Table(out, "\n\n*************** Action CRCs**************\n\n", TActionClass::Array);
+	Print_Table(out, "\n\n*************** Event CRCs**************\n\n", TEventClass::Array);
+	Print_Table(out, "\n\n*************** Factory CRCs**************\n\n", FactoryClass::Array);
+	Print_Table(out, "\n\n*************** Voxel Anim Type CRCs**************\n\n", VoxelAnimTypeClass::Array);
+	Print_Table(out, "\n\n*************** Voxel Anim CRCs**************\n\n", VoxelAnimClass::Array);
+	Print_Table(out, "\n\n*************** Warhead CRCs**************\n\n", WarheadTypeClass::Array);
+	Print_Table(out, "\n\n*************** Weapon CRCs**************\n\n", WeaponTypeClass::Array);
+	Print_Table(out, "\n\n*************** Particle Type CRCs**************\n\n", ParticleTypeClass::Array);
+	Print_Table(out, "\n\n*************** Particle CRCs**************\n\n", ParticleClass::Array);
+	Print_Table(out, "\n\n*************** Particle System CRCs**************\n\n", ParticleSystemClass::Array);
+	Print_Table(out, "\n\n*************** Particle System Type CRCs**************\n\n", ParticleSystemTypeClass::Array);
+	Print_Table(out, "\n\n*************** Bullet Type's**************\n\n", BulletTypeClass::Array);
+	Print_Table(out, "\n\n*************** Bullet CRCs**************\n\n", BulletClass::Array);
+	Print_Table(out, "\n\n*************** Waypoint Path CRCs**************\n\n", WaypointPathClass::Array);
+	Print_Table(out, "\n\n*************** Smudge Type CRCs**************\n\n", SmudgeTypeClass::Array);
+	Print_Table(out, "\n\n*************** Overlay Type CRCs**************\n\n", OverlayTypeClass::Array);
+	Print_Table(out, "\n\n*************** Light Source CRCs**************\n\n", LightSourceClass::Array);
+	Print_Table(out, "\n\n*************** Building Light CRCs**************\n\n", BuildingLightClass::Array);
+	Print_Table(out, "\n\n*************** Tube CRCs**************\n\n", TubeClass::Array);
+	Print_Table(out, "\n\n*************** Sides CRCs**************\n\n", SideClass::Array);
+	Print_Table(out, "\n\n*************** Tiberium CRCs**************\n\n", TiberiumClass::Array);
+	Print_Table(out, "\n\n*************** Em Pulse CRCs**************\n\n", EMPulseClass::Array);
+	std::fclose(file); // 0x7CA75B
 }
 
 // EventClass::Print_CRCs_All_Players (0x6516F0): event/eventcrcprint.cpp.

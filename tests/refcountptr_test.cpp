@@ -22,7 +22,6 @@ void Check(char const * what, bool ok)
 class Counted : public RefCounted
 {
 public:
-	void Unknown_04() override {}
 	void Release() override { --RefCount; ++Releases; }
 	int Releases = 0;
 };

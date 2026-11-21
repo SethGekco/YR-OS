@@ -2,6 +2,7 @@
 
 #include "pending/seams_net.h"
 
+#include "audio/audiocontroller.h"
 #include "ini/cciniclass.h"
 #include "runtime/pending.h"
 #include "ui/ownerdraw.h"
@@ -13,22 +14,11 @@ void Seam::ModemRegistryEntry_Construct(ModemRegistryEntry * self, int index)
 	Pending::Call<void>(0x5BB6E0, self, index);
 }
 
-// pending 0x406F70 Audio::Service() (?)
+// The sound serviced: Audio::Service (0x406F70) is real since wave 19b
+// (audio/audioservice.cpp), so the forwarder is the real call.
 void Seam::Audio_Service()
 {
-	Pending::Call<void>(0x406F70);
-}
-
-// pending 0x4FB0E0 HouseClass::Place_Object(AbstractType, int, bool, CellStruct const*) (?)
-bool Seam::HouseClass_Place_Object(HouseClass * self, int kind, int heapID, bool naval, CellStruct const * cell)
-{
-	return Pending::Call<bool>(0x4FB0E0, self, kind, heapID, naval, cell);
-}
-
-// pending 0x50A5C0 HouseClass::Become_Computer() (?)
-void Seam::HouseClass_Become_Computer(HouseClass * self)
-{
-	Pending::Call<void>(0x50A5C0, self);
+	Audio::Service(); // 0x406F70
 }
 
 // pending 0x5E2700 FUN_005E2700(int, wchar_t const*, ...)

@@ -13,7 +13,8 @@
 // (SessionOptionsClass::Read, with the rules' defaults), the chat settings
 // written, the lobby's random sides and colours made (Process_Random_
 // Assignments, with and without a game mode). The callback (0x48D080, real
-// since wave 19a: its audio service 0x406F70) and Sleep are recorders; the loading screen's progress (0x643C50, real since
+// since wave 19a: seen at its in-game movie question,
+// tests/w19l_callbackprobe.h) and Sleep are recorders; the loading screen's progress (0x643C50, real since
 // wave 17b) is checked by its effect on ProgressScreenClass::Instance.
 // Expected values by hand from the pseudocode; the random draws replayed
 // from a captured Randomizer twin.
@@ -35,6 +36,8 @@
 // VERIFIES 0x699450 (SessionClass::Write_Chat_Settings())
 // VERIFIES 0x69B8C0 (SessionClass::Process_Random_Assignments())
 // VERIFIES 0x69ACD0 (MultiMission::Set_Description(wchar_t const *))
+#include "w19l_callbackprobe.h"
+
 #include "game/globals.h"
 #include "ini/cciniclass.h"
 #include "ipx/commbufferclass.h"
@@ -829,7 +832,7 @@ int main()
 	// Game::CallBack (real since wave 19a) also services the global channel
 	// in GameMode 3 and 4 (Game::Service_Global_Channel, 0x48D1E0, real
 	// since wave 19a; with the IPX manager idle it only pumps).
-	Pending::Handler callback{0x406F70, []() {
+	CallBackProbe::Probe callback{[]() {
 		++Callbacks;
 		if (OnCallback) {
 			OnCallback();

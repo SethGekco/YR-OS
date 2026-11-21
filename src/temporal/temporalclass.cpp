@@ -1,7 +1,9 @@
 #include "temporal/temporalclass.h"
 
 #include "game/globals.h"
+#include "swizzle/swizzlemanagerclass.h"
 #include "techno/technoclass.h"
+#include "trigger/triggerimage.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
 
@@ -311,6 +313,60 @@ template int DynamicVectorClass<TemporalClass *>::FindItemIndex(TemporalClass * 
 template int VectorClass<TemporalClass *>::GetItemIndex(TemporalClass * const *) const;
 // gamemd 0x71B290 VectorClass<TemporalClass *>::GetItem(int) const
 template TemporalClass * VectorClass<TemporalClass *>::GetItem(int) const;
+
+// gamemd 0x71A660 TemporalClass::Load(IStream *)
+long TemporalClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (0x4101C0, then the four vtable words) sets
+	// nothing the object does not have; LifeTimer keeps the image's words.
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
+	swizzle.Swizzle(reinterpret_cast<void **>(&Owner));        // +0x24
+	swizzle.Swizzle(reinterpret_cast<void **>(&Target));       // +0x28
+	swizzle.Swizzle(reinterpret_cast<void **>(&NextTemporal)); // +0x40
+	swizzle.Swizzle(reinterpret_cast<void **>(&PrevTemporal)); // +0x44
+	swizzle.Swizzle(&unknown_pointer_38);                      // +0x38
+	swizzle.Swizzle(reinterpret_cast<void **>(&SourceSW));     // +0x3C
+	return result;
+}
+
+void TemporalClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, IdOf(Owner));
+	Put32(image, 0x28, IdOf(Target));
+	Put32(image, 0x2C, static_cast<unsigned>(LifeTimer.StartTime));
+	Put32(image, 0x30, static_cast<unsigned>(LifeTimer.Clock));
+	Put32(image, 0x34, static_cast<unsigned>(LifeTimer.TimeLeft));
+	Put32(image, 0x38, IdOf(unknown_pointer_38));
+	Put32(image, 0x3C, IdOf(SourceSW));
+	Put32(image, 0x40, IdOf(NextTemporal));
+	Put32(image, 0x44, IdOf(PrevTemporal));
+	Put32(image, 0x48, static_cast<unsigned>(WarpRemaining));
+	Put32(image, 0x4C, static_cast<unsigned>(WarpPerStep));
+}
+
+void TemporalClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	// The saved game's ids; Load hands them to the swizzle manager.
+	Owner = FromId<TechnoClass>(Get32(image, 0x24));
+	Target = FromId<TechnoClass>(Get32(image, 0x28));
+	LifeTimer.StartTime = static_cast<int>(Get32(image, 0x2C));
+	LifeTimer.Clock = static_cast<int>(Get32(image, 0x30));
+	LifeTimer.TimeLeft = static_cast<int>(Get32(image, 0x34));
+	unknown_pointer_38 = FromId<void>(Get32(image, 0x38));
+	SourceSW = FromId<SuperClass>(Get32(image, 0x3C));
+	NextTemporal = FromId<TemporalClass>(Get32(image, 0x40));
+	PrevTemporal = FromId<TemporalClass>(Get32(image, 0x44));
+	WarpRemaining = static_cast<int>(Get32(image, 0x48));
+	WarpPerStep = static_cast<int>(Get32(image, 0x4C));
+}
 
 // gamemd 0x71A700 TemporalClass::Save(IStream *, BOOL)
 long TemporalClass::Save(IStream * stream, int clearDirty)

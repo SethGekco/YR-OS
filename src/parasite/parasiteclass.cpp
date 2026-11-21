@@ -5,6 +5,8 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "runtime/crc.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
 #include "types/technotypeclass.h"
 
 DynamicVectorClass<ParasiteClass *> ParasiteClass::Array;
@@ -591,6 +593,68 @@ template int DynamicVectorClass<ParasiteClass *>::FindItemIndex(ParasiteClass * 
 template int VectorClass<ParasiteClass *>::GetItemIndex(ParasiteClass * const *) const;
 // gamemd 0x62B0C0 VectorClass<ParasiteClass *>::GetItem(int) const
 template ParasiteClass * VectorClass<ParasiteClass *>::GetItem(int) const;
+
+// gamemd 0x6295B0 ParasiteClass::Load(IStream *)
+long ParasiteClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor's stores, inline (0x4101C0, then the
+	// timers and the four vtable words).
+	SuppressionTimer.TimeLeft = 0;                          // +0x34
+	SuppressionTimer.StartTime = Unsorted::CurrentFrame;    // +0x2C; 0xA8ED84
+	DamageDeliveryTimer.StartTime = Unsorted::CurrentFrame; // +0x38
+	DamageDeliveryTimer.TimeLeft = 0;                       // +0x40
+	if (GrappleAnim != nullptr) { // +0x44, still the saved game's id
+		PointerExpiredNotification::NotifyInvalidAnim.Array.AddItem(this); // 0xB0F5B8, inlined
+	}
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
+	swizzle.Swizzle(reinterpret_cast<void **>(&Owner));       // +0x24
+	swizzle.Swizzle(reinterpret_cast<void **>(&Victim));      // +0x28
+	swizzle.Swizzle(reinterpret_cast<void **>(&GrappleAnim)); // +0x44
+	return result;
+}
+
+void ParasiteClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, IdOf(Owner));
+	Put32(image, 0x28, IdOf(Victim));
+	Put32(image, 0x2C, static_cast<unsigned>(SuppressionTimer.StartTime));
+	Put32(image, 0x30, static_cast<unsigned>(SuppressionTimer.Clock));
+	Put32(image, 0x34, static_cast<unsigned>(SuppressionTimer.TimeLeft));
+	Put32(image, 0x38, static_cast<unsigned>(DamageDeliveryTimer.StartTime));
+	Put32(image, 0x3C, static_cast<unsigned>(DamageDeliveryTimer.Clock));
+	Put32(image, 0x40, static_cast<unsigned>(DamageDeliveryTimer.TimeLeft));
+	Put32(image, 0x44, IdOf(GrappleAnim));
+	Put32(image, 0x48, static_cast<unsigned>(GrappleState));
+	Put32(image, 0x4C, static_cast<unsigned>(GrappleAnimFrame));
+	Put32(image, 0x50, static_cast<unsigned>(GrappleAnimDelay));
+	image[0x54] = GrappleAnimGotInvalid ? 1 : 0;
+}
+
+void ParasiteClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	// The saved game's ids; Load hands them to the swizzle manager.
+	Owner = FromId<FootClass>(Get32(image, 0x24));
+	Victim = FromId<FootClass>(Get32(image, 0x28));
+	SuppressionTimer.StartTime = static_cast<int>(Get32(image, 0x2C));
+	SuppressionTimer.Clock = static_cast<int>(Get32(image, 0x30));
+	SuppressionTimer.TimeLeft = static_cast<int>(Get32(image, 0x34));
+	DamageDeliveryTimer.StartTime = static_cast<int>(Get32(image, 0x38));
+	DamageDeliveryTimer.Clock = static_cast<int>(Get32(image, 0x3C));
+	DamageDeliveryTimer.TimeLeft = static_cast<int>(Get32(image, 0x40));
+	GrappleAnim = FromId<AnimClass>(Get32(image, 0x44));
+	GrappleState = static_cast<int>(Get32(image, 0x48));
+	GrappleAnimFrame = static_cast<int>(Get32(image, 0x4C));
+	GrappleAnimDelay = static_cast<int>(Get32(image, 0x50));
+	GrappleAnimGotInvalid = image[0x54] != 0;
+}
 
 // gamemd 0x6296B0 ParasiteClass::Save(IStream *, BOOL)
 long ParasiteClass::Save(IStream * stream, int clearDirty)

@@ -95,8 +95,7 @@ void FreeGameData();
 void InitEncryptionKeys();
 
 // The game's idle work while something waits on the clock (YRpp's name;
-// wave 19a, network pass): the sound is serviced (0x406F70, the audio
-// code's, a seam: tests that count idle calls answer that address), the
+// wave 19a, network pass): the sound is serviced (Audio::Service), the
 // first in-game movie asked whether it waits (InGameMovies, slot 2, the
 // answer dropped, when the list has one and it is not null); a LAN or
 // internet game (GameMode 3 or 4) services its global channel

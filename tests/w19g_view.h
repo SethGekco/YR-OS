@@ -17,12 +17,32 @@
 //   HouseClass::CurrentPlayer (the waypoint pass makes and reads its
 //   twelve planning paths) are lent while there are none; the lent house
 //   and its paths live on, as the executable's houses do;
+// - the laser draws (LaserDrawClass::DrawAll, 0x550240, real since wave
+//   19b) are seen through a probe laser the stage puts in LaserDrawClass::
+//   Array: a house-coloured one that never runs out (Duration 0x7FFFFFFF,
+//   no blinking), so each frame its Draw (0x550260) hands it to the
+//   house-colour draw (0x5509F0, a pending seam), whose handler the stage
+//   installs unless the test has one: the probe's turn is noted "lasers".
+//   The probe is taken out and freed with the stage (unless the code under
+//   test deleted the lasers, LaserDrawClass::DeleteAll);
 // - the pending seams the passes reach get a handler unless the test has
-//   one: the laser draws (0x550240) and the rad beams (0x6591B0), noted
-//   "lasers" and "beams"; a cell's tile, extra picture and blank tile
-//   (0x480350, 0x4802A0, 0x480180) silent; rand (0x7CB4AA) answers 0.
+//   one: rand (0x7CB4AA) answers 0;
+// - the cells' tile draws (CellClass::DrawTile, DrawTileExtra and
+//   DrawBlankTile, real since wave 19b, as are the tile types' cell
+//   picture, 0x547CF0, and the smudges' drawing, 0x6B55F0) read the tile
+//   type array at the clear tile: while it is empty it is lent one tile
+//   type without a picture (so no tile is drawn), and a negative
+//   ClearTile is 0 meanwhile.
 //   (The psychic sensor question, 0x43B150, is real since wave 19a: the
 //   lent player has no detectors.)
+// - the rad beams' frame (RadBeam::DrawAll, 0x6591B0, real since wave
+//   19b) is counted by a probe beam the stage puts in RadBeam::Array: a
+//   RadBeam-kind beam that draws nothing and never ends (it follows no
+//   owner, its frame count bounces), so its frame count (+0x7C) is the
+//   number of frames drawn (BeamFrames); the count when the lasers were
+//   last noted is kept too (BeamFramesAtLasers), so a test can tell the
+//   beams came after them. The probe is taken out and freed with the
+//   stage.
 // - the fogged objects of an area (FoggedObjectClass::DrawIn, 0x4D1890,
 //   real since wave 19a) are watched by a probe (tests/w19a_fogprobe.h)
 //   and noted "fogged" each time they are drawn; DrawIn draws only with a
@@ -40,8 +60,13 @@
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
 #include "house/houseclass.h"
+#include "radbeam/radbeam.h"
+#include "isotiletype/isometrictiletypeclass.h"
+#include "laserdraw/laserdrawclass.h"
+#include "lighting/lightconvertclass.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
+#include "smudge/smudgetypeclass.h"
 #include "ui/wwmouseclass.h"
 
 #include <functional>
@@ -104,11 +129,37 @@ public:
 		if (HouseClass::CurrentPlayer == nullptr) {
 			HouseClass::CurrentPlayer = &LentPlayer();
 		}
-		On(0x550240, [this]() { Say("lasers"); });
-		On(0x6591B0, [this]() { Say("beams"); });
-		On(0x480350, [](CellClass *, Point2D const *, RectangleStruct const *, bool) {});
-		On(0x4802A0, [](CellClass *, Point2D const *, RectangleStruct const *) {});
-		On(0x480180, [](CellClass *, Point2D const *, RectangleStruct const *) {});
+		LaserProbe = new LaserDrawClass(CoordStruct{0, 0, 0}, CoordStruct{0, 0, 0}, 0, 0, ColorStruct{0, 0, 0},
+			ColorStruct{0, 0, 0}, ColorStruct{0, 0, 0}, 0x7FFFFFFF, false, false, 1.0f, 1.0f);
+		LaserProbe->IsHouseColor = true; // +0x20: Draw goes to DrawHouseColor (0x5509F0)
+		On(0x5509F0, [this](LaserDrawClass * laser) {
+			if (laser == LaserProbe) {
+				BeamsAtLasers = BeamFrames();
+				Say("lasers");
+			}
+		});
+		BeamProbe = new RadBeam(RadBeamType::RadBeam);
+		BeamProbe->unknown_8 = true;  // measured: a line of 0
+		BeamProbe->unknown_9 = false; // draws nothing
+		BeamProbe->unknown_58 = true; // the bouncing count: never done
+		BeamProbe->Period = 0x7FFFFFFF;
+		RadBeam::Array.AddItem(BeamProbe);
+		SavedTileItems = IsometricTileTypeClass::Array.Items;
+		SavedTileCount = IsometricTileTypeClass::Array.Count;
+		SavedTileCapacity = IsometricTileTypeClass::Array.Capacity;
+		SavedTileAllocated = IsometricTileTypeClass::Array.IsAllocated;
+		if (IsometricTileTypeClass::Array.Count == 0) {
+			LentTile = std::make_unique<IsometricTileTypeClass>();
+			LentTileItems[0] = LentTile.get();
+			IsometricTileTypeClass::Array.Items = LentTileItems;
+			IsometricTileTypeClass::Array.Count = 1;
+			IsometricTileTypeClass::Array.Capacity = 1;
+			IsometricTileTypeClass::Array.IsAllocated = false;
+		}
+		SavedClearTile = IsometricTileTypeClass::ClearTile;
+		if (IsometricTileTypeClass::ClearTile < 0) {
+			IsometricTileTypeClass::ClearTile = 0;
+		}
 		On(0x7CB4AA, []() { return 0; });
 	}
 
@@ -116,6 +167,21 @@ public:
 	{
 		for (unsigned address : Installed) {
 			Pending::Remove(address);
+		}
+		if (LaserDrawClass::Array.FindItemIndex(LaserProbe) != -1) {
+			delete LaserProbe; // leaves the array
+		}
+		int const index = RadBeam::Array.FindItemIndex(BeamProbe);
+		if (index != -1) {
+			RadBeam::Array.RemoveItem(index);
+		}
+		delete BeamProbe;
+		IsometricTileTypeClass::ClearTile = SavedClearTile;
+		if (LentTile != nullptr && IsometricTileTypeClass::Array.Items == LentTileItems) {
+			IsometricTileTypeClass::Array.Items = SavedTileItems;
+			IsometricTileTypeClass::Array.Count = SavedTileCount;
+			IsometricTileTypeClass::Array.Capacity = SavedTileCapacity;
+			IsometricTileTypeClass::Array.IsAllocated = SavedTileAllocated;
 		}
 		if (HouseClass::CurrentPlayer == &LentPlayer()) {
 			HouseClass::CurrentPlayer = SavedPlayer;
@@ -155,6 +221,11 @@ public:
 	// The surface the passes draw the battlefield on while it is lent.
 	BSurface * LentTiles() const { return Tiles.get(); }
 
+	// The rad beams' frames drawn while the stage lives (RadBeam::DrawAll
+	// calls), and their number when the lasers were last noted.
+	int BeamFrames() const { return BeamProbe->unknown_7C; }
+	int BeamFramesAtLasers() const { return BeamsAtLasers; }
+
 private:
 	template<class F>
 	void On(unsigned address, F handler)
@@ -173,6 +244,9 @@ private:
 	}
 
 	Note Noted;
+	LaserDrawClass * LaserProbe = nullptr;
+	RadBeam * BeamProbe = nullptr;
+	int BeamsAtLasers = -1;
 	FogProbe::Probe Fog{[this](RectangleStruct const &) { Say("fogged"); }};
 	std::vector<unsigned> Installed;
 	PaletteSurface PaletteOwner;
@@ -186,6 +260,13 @@ private:
 	ConvertClass * SavedPalette = nullptr;
 	ScenarioClass * SavedScenario = nullptr;
 	HouseClass * SavedPlayer = nullptr;
+	std::unique_ptr<IsometricTileTypeClass> LentTile;
+	IsometricTileTypeClass * LentTileItems[1] = {};
+	IsometricTileTypeClass ** SavedTileItems = nullptr;
+	int SavedTileCount = 0;
+	int SavedTileCapacity = 0;
+	bool SavedTileAllocated = false;
+	int SavedClearTile = -1;
 };
 
 } // namespace W19gView

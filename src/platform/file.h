@@ -59,4 +59,10 @@ unsigned File_Time(int handle);
 // way; false for a closed handle or a date DosDateTimeToFileTime rejects.
 bool File_SetTime(int handle, unsigned dosDateTime);
 
+// GetFileTime's last-write time of an open file (the executable passes
+// null for the creation and access times): the FILETIME, 100-nanosecond
+// steps since 1 January 1601 UTC, its low and high words. False for a bad
+// handle (the words untouched). Wave 19b, for Game::SendStatisticsPacket.
+bool File_WriteTime(int handle, unsigned & low, unsigned & high);
+
 } // namespace Platform

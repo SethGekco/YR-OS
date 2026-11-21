@@ -1,6 +1,14 @@
 #include "laserdraw/laserdrawclass.h"
 
+#include "drawing/drawing.h"
+#include "game/gameoptionsclass.h"
 #include "game/globals.h"
+#include "graphics/surface.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "runtime/pending.h"
+#include "runtime/randomizer.h"
+#include "tactical/tacticalclass.h"
 
 DynamicVectorClass<LaserDrawClass *> LaserDrawClass::Array;
 
@@ -123,4 +131,161 @@ void LaserDrawClass::UpdateAll()
 			delete laser; // the destructor in line (leaves Array), then the free
 		}
 	}
+}
+
+namespace {
+
+// The steps the two outer lines are moved by (both ends alike), per
+// eighth of the beam's direction (a function-local static at 0xABC738
+// that the first Draw fills, guard bit 0 of 0xABC8B8, its destructor
+// 0x5509E0 registered with atexit; constant here). As the executable has
+// them: eighths 0 and 5 are the same, eighth 6 steps the second line left.
+struct OuterSteps
+{
+	Point2D First;  // 0xABC738 + eighth * 16
+	Point2D Second; // 0xABC740 + eighth * 16
+};
+
+OuterSteps const OuterLines[8] = {
+	{{0, -1}, {1, 0}},
+	{{0, -1}, {0, 1}},
+	{{1, 0}, {0, 1}},
+	{{-1, 0}, {1, 0}},
+	{{-1, 0}, {0, 1}},
+	{{0, -1}, {1, 0}},
+	{{0, -1}, {-1, 0}},
+	{{-1, 0}, {1, 0}},
+};
+
+Point2D Moved(Point2D const & point, Point2D const & step)
+{
+	return Point2D{point.X + step.X, point.Y + step.Y};
+}
+
+// A channel of the outer colour: the colour's own plus the draw, at
+// least 0 and at most 255.
+unsigned char Outer_Channel(unsigned char color, int draw)
+{
+	int value = color + draw;
+	if (value < 0) {
+		value = 0;
+	}
+	if (value > 0xFF) {
+		value = 0xFF;
+	}
+	return static_cast<unsigned char>(value);
+}
+
+} // namespace
+
+// gamemd 0x550240 LaserDrawClass::DrawAll() (?)
+void LaserDrawClass::DrawAll()
+{
+	int const count = Array.Count; // 0xABC888, read once
+	for (int i = count - 1; i >= 0; --i) {
+		Array.Items[i]->Draw(); // 0x550260
+	}
+}
+
+// gamemd 0x550260 LaserDrawClass::Draw() (?)
+void LaserDrawClass::Draw()
+{
+	if (Duration <= 0) { // +0x4C
+		return;
+	}
+	if (IsHouseColor) { // +0x20
+		DrawHouseColor(); // 0x5509F0
+		return;
+	}
+	if (BlinkState) { // +0x51
+		return;
+	}
+
+	// The direction in eighths: atan2 (0x4CAE30) less pi/2 (0x7E2820)
+	// times -32768/pi (0x7E2818), truncated (_ftol) and kept as 16 bits,
+	// then rounded to eighths. (The original reloads the 16 bits as a
+	// dword whose upper half is a stack word; the eighth never depends
+	// on it.)
+	double const angle = Math::atan2(static_cast<double>(Source.Y) - static_cast<double>(Target.Y),
+		static_cast<double>(Target.X) - static_cast<double>(Source.X));
+	double const scaled = FPU::Chop_Multiply(FPU::Chop_Subtract(angle, 1.5707963267948966), -10430.060040584269);
+	unsigned const facing = static_cast<unsigned short>(FPU::Ftol(scaled));
+	int const eighth = static_cast<int>(((facing >> 12) + 1) >> 1 & 7);
+
+	TacticalClass const * const tactical = TacticalClass::Instance; // 0x887324
+	Point2D start{};
+	tactical->CoordsToClient(&Source, &start); // 0x6D2140
+	Point2D end{};
+	tactical->CoordsToClient(&Target, &end);
+	unsigned const startZ = static_cast<unsigned>(ZAdjust - TacticalClass::AdjustForZ(Source.Z) - 2); // +0x3C; 0x6D20E0
+	unsigned const endZ = static_cast<unsigned>(-TacticalClass::AdjustForZ(Target.Z) - 2);
+
+	// The outer colour, moved at random.
+	bool outer = true;
+	ColorStruct outerColor{0, 0, 0};
+	unsigned outerPixel = 0;
+	if (OuterColor.R == 0 && OuterColor.G == 0 && OuterColor.B == 0) { // +0x44
+		outer = false;
+	} else {
+		Randomizer & random = Randomizer::Global; // 0x886B88
+		int const red = random.RandomRanged(-OuterSpread.R, OuterSpread.R); // +0x47; 0x65C7E0
+		int const green = random.RandomRanged(-OuterSpread.G, OuterSpread.G);
+		int const blue = random.RandomRanged(-OuterSpread.B, OuterSpread.B);
+		outerColor.R = Outer_Channel(OuterColor.R, red);
+		outerColor.G = Outer_Channel(OuterColor.G, green);
+		outerColor.B = Outer_Channel(OuterColor.B, blue);
+		outerPixel = Drawing::RGB_To_Int(outerColor.R, outerColor.G, outerColor.B); // the shifts at 0x8A0DD0, in line
+	}
+
+	float intensity = 1.0f;
+	if (Fades) { // +0x52
+		// (Start - End) * (Duration - Value) / Duration + End, on the x87.
+		double value = FPU::Chop_Subtract(StartIntensity, EndIntensity); // +0x54, +0x58
+		value = FPU::Chop_Multiply(value, static_cast<double>(Duration - Progress.Value));
+		value = FPU::Chop_Divide(value, static_cast<double>(Duration));
+		intensity = FPU::Chop_To_Float(FPU::Chop_Add(value, EndIntensity));
+	}
+
+	Surface * const surface = DSurface::Temp;                 // 0x887314
+	RectangleStruct const * const clip = &DSurface::ViewBounds; // 0x886FA0
+	OuterSteps const & steps = OuterLines[eighth];
+	Point2D const firstStart = Moved(start, steps.First);
+	Point2D const firstEnd = Moved(end, steps.First);
+	Point2D const secondStart = Moved(start, steps.Second);
+	Point2D const secondEnd = Moved(end, steps.Second);
+
+	if (GameOptionsClass::Instance.DetailLevel == 0) { // 0xA8EB78
+		unsigned const innerPixel = Drawing::RGB_To_Int(InnerColor.R, InnerColor.G, InnerColor.B); // +0x41
+		surface->DrawLineColor_AZ(clip, &start, &end, innerPixel, startZ, endZ, false); // slot 13
+		if (outer) {
+			surface->DrawLineColor_AZ(clip, &firstStart, &firstEnd, outerPixel, startZ, endZ, false);
+			surface->DrawLineColor_AZ(clip, &secondStart, &secondEnd, outerPixel, startZ, endZ, false);
+		}
+		return;
+	}
+	if (Blinks) { // +0x50
+		surface->DrawSubtractiveLine_AZ(clip, &start, &end, &InnerColor, startZ, endZ, false, true, true, true,
+			intensity); // slot 15
+		if (outer) {
+			surface->DrawSubtractiveLine_AZ(clip, &firstStart, &firstEnd, &outerColor, startZ, endZ, false, true, true,
+				true, 1.0f);
+			surface->DrawSubtractiveLine_AZ(clip, &secondStart, &secondEnd, &outerColor, startZ, endZ, false, true,
+				true, true, 1.0f);
+		}
+		return;
+	}
+	if (outer) {
+		surface->DrawRGBMultiplyingLine_AZ(clip, &firstStart, &firstEnd, &outerColor, intensity, startZ, endZ); // slot 16
+		surface->DrawRGBMultiplyingLine_AZ(clip, &secondStart, &secondEnd, &outerColor, intensity, startZ, endZ);
+		surface->DrawRGBMultiplyingLine_AZ(clip, &start, &end, &InnerColor, intensity, startZ, endZ);
+		return;
+	}
+	surface->DrawSubtractiveLine_AZ(clip, &start, &end, &InnerColor, startZ, endZ, false, InnerColor.R != 0,
+		InnerColor.G != 0, InnerColor.B != 0, intensity);
+}
+
+// pending 0x5509F0 LaserDrawClass::DrawHouseColor() (?)
+void LaserDrawClass::DrawHouseColor()
+{
+	Pending::Call<void>(0x5509F0, this);
 }

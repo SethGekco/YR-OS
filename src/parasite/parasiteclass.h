@@ -14,16 +14,33 @@ class FootClass;
 // by the fields below. The vtable at 0x7EF890 has AbstractClass's 24 slots.
 // Converted from gamemd 0x6292B0 / 0x6296D0 / 0x6294D0 / 0x62AF50 / 0x62AF60
 // / 0x629720 / 0x62A8E0 / 0x62AB40 / 0x62AF70 / 0x62A4A0 / 0x62A980 /
-// 0x6297F0. Not converted, answering AbstractClass's bodies meanwhile
-// (MERGE): Load 0x6295B0 (slot 5), Save 0x6296B0 (slot 6), PointerExpired
-// 0x62A260 (slot 10) and Update 0x629FD0 (slot 23).
+// 0x6297F0 / 0x6295B0 / 0x6296B0. Not converted, answering AbstractClass's
+// bodies meanwhile (MERGE): PointerExpired 0x62A260 (slot 10) and Update
+// 0x629FD0 (slot 23).
 class ParasiteClass : public AbstractClass
 {
 public:
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load), a failure
+	// answered as it is; then the no-init constructor's stores in place
+	// (both timers started at the current frame with no time left, their
+	// Clock words kept), the object added to
+	// PointerExpiredNotification::NotifyInvalidAnim when it holds a
+	// grapple animation (AddItem inlined: left out when the list cannot
+	// grow), and Owner, Victim and GrappleAnim handed to the swizzle
+	// manager. Internal_Load's answer. The no-init constructor's own
+	// AddItem to Array is not made here (the loading constructor of the
+	// class factory adds the object).
+	long Load(IStream * stream) override;
+
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
-	// nothing else. (No class of the chain packs fields of its own yet:
-	// MERGE.)
+	// nothing else.
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: the fields at their offsets in the saved image
+	// (see AbstractClass::Pack_Image), pointers as the saving process's
+	// addresses.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Every parasite: the DynamicVectorClass<ParasiteClass*> at 0xAC4910.
 	static DynamicVectorClass<ParasiteClass *> Array;

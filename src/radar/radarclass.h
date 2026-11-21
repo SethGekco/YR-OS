@@ -25,6 +25,20 @@ public:
 	// its radar layer.
 	static RadarClass & Instance; // 0x87F7E8
 
+	// The radar layer built (0x652960; its DisplayClass part first, by the
+	// base's own constructor, 0x4A8730, not converted). The fields keep
+	// their defaults (0, empty vectors growing by 10, null pointers, zero
+	// rectangles) except: unknown_int_148C 1, unknown_int_14D4 -1 (no
+	// voice), the step timer started now on the system clock
+	// (SystemTimer::GetTime) with nothing left, the queued pixels growing
+	// by 500, and a new empty track table (256 buckets growing by 10,
+	// TrackHash; NewTrackTable's table, made in line here). Wave 19b: the
+	// one map object (MouseClass::Instance) runs it through the implicit
+	// constructors of the layers above (PowerClass .. MouseClass), so no
+	// generated initializer is involved. The destructor (0x652C00) is not
+	// converted: see docs/PLAN.md (wave 19b).
+	RadarClass();
+
 	// (?) The radar pixels a building of `type` covers, relative to its
 	// own pixel: the entry of FoundationTypePixels for the type's
 	// foundation shape (BuildingTypeClass::Shape, +0xEF0), unchecked.
@@ -679,6 +693,7 @@ public:
 	unsigned char * unknown_1274 = nullptr;            // +0x1274  one bit per radar pixel: already queued
 	DynamicVectorClass<Point2D> FoundationTypePixels[22]; // +0x1278  YRpp's name: per foundation shape, the radar pixels it covers
 	float RadarSizeFactor = 0.0f;                      // +0x1488  radar pixels per radar coordinate
+	int unknown_int_148C = 0;                          // +0x148C  YRpp's name; 1 from the constructor, read by nothing converted
 	int unknown_1490 = 0;                              // +0x1490  added to a cell's X - Y for its radar column
 	int unknown_1494 = 0;                              // +0x1494  the radar's height (?) in its own rows: set by SetVisibleRect
 	int unknown_1498 = 0;                            // +0x1498  subtracted from a cell's X + Y for its radar row

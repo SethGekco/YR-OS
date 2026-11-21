@@ -21,9 +21,16 @@
 // writes and reads, the image's offsets, what the loading constructors
 // reset. The writers of other classes (the layers' Save, 0x6AC5E0, and the
 // cells' OleSaveToStream) are converted and tested elsewhere: their bytes
-// here are what each writes on its own. Two callees are pending seams:
-// the map's cell maker (0x565C10, MapClass::CreateEmptyMap) and the tile
-// loader (0x545150); handlers record their calls. The cells the save walks
+// here are what each writes on its own. The map's cell maker (0x565C10,
+// MapClass::CreateEmptyMap) is real since wave 19b (its own test is
+// tests/w19m_emptymap_test.cpp); here it is seen by its effects: the
+// bounds it sets, the invalid cell it makes anew, the cells it makes in a
+// lent table. The tile loader (IsometricTileTypeClass::LoadTiles, 0x545150) is
+// real since wave 19b: the theater's INI (URBANNMD.INI, theater 4, written
+// for the load; tests/w19l_tileloader.h) names one tile set, the clear
+// tile, so the loader leaves one tile of the set's FileName, loading on
+// demand, ClearTile 0, after taking the lent clear tile out (its deleting
+// destructor, 0x54A170, is a pending seam: the watch notes it). The cells the save walks
 // are the ones MapClass::CellIteratorNext visits for a map 2 cells wide:
 // (1,2), (2,1), (2,2), then (2,3), which is empty and ends the walk (worked
 // out by hand from 0x578290).
@@ -32,10 +39,10 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapzonetables.h"
 #include "map/mouseclass.h"
+#include "mapseed/rmgcells.h"
 #include "platform/com.h"
 #include "platform/storage.h"
 #include "runtime/classfactories.h"
-#include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
 #include "swizzle/swizzlemanagerclass.h"
@@ -43,6 +50,8 @@
 #include "trigger/triggerimage.h"
 
 #include "w12a_typerules.h"
+#include "w19l_callbackprobe.h"
+#include "w19l_tileloader.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -143,21 +152,6 @@ CellClass *& Slot(int x, int y)
 {
 	return Map().Cells.Items[y * 0x200 + x];
 }
-
-// The calls of the two seams.
-struct Calls
-{
-	int Empty = 0;
-	MapClass * EmptySelf = nullptr;
-	RectangleStruct EmptyRect{};
-	bool EmptyReuse = false;
-	int EmptyLevel = -1;
-	bool EmptyUnknown = true;
-	int Tiles = 0;
-	int TilesTheater = -1;
-	bool TilesFlag = false;
-};
-Calls calls;
 
 // Objects the swizzle manager hands back.
 int TargetA = 0;
@@ -487,22 +481,19 @@ void TestRoundTrip()
 	map.Crates[5].CrateTimer.Clock = 0;
 	map.Tabs[2].Progress.Timer.Clock = 0;
 	Unsorted::CurrentFrame = 1234;
-	calls = Calls{};
 	SwizzleManagerClass::Instance.Swizzles_Old.Clear();
 	SwizzleManagerClass::Instance.Swizzles_New.Clear();
-	Pending::Handler empty(0x565C10, [](MapClass * self, RectangleStruct const * rect, bool reuse, char level, bool unknown) {
-		++calls.Empty;
-		calls.EmptySelf = self;
-		calls.EmptyRect = *rect;
-		calls.EmptyReuse = reuse;
-		calls.EmptyLevel = level;
-		calls.EmptyUnknown = unknown;
-	});
-	Pending::Handler tiles(0x545150, [](int theater, bool flag) {
-		++calls.Tiles;
-		calls.TilesTheater = theater;
-		calls.TilesFlag = flag;
-	});
+	// Marks CreateEmptyMap (0x565C10) undoes: the invalid cell's tile (its
+	// constructor puts 0xFFFF back) and the generator's copy of the size.
+	MapClass::InvalidCell.IsoTileTypeIndex = 7;
+	RMG::MapWidth = -1;
+	RMG::MapLimit = -1;
+	TileLoader::WorkDir workDir("w19g_mousesave.d");
+	TileLoader::TheaterFile theaterIni("URBANNMD.INI",
+		"[General]\nClearTile=0\n[TileSet0000]\nTilesInSet=1\nFileName=W19GMS\n");
+	TileLoader::DeleteWatch tileDeletes;
+	TileLoader::Screen screen; // for the plain light the loader makes
+	IsometricTileTypeClass * const lentClear = IsometricTileTypeClass::Array.Items[0];
 
 	unsigned const before = SystemTimer::GetTime();
 	Check("load: 0", map.Load(&saved) == 0);
@@ -515,6 +506,12 @@ void TestRoundTrip()
 	Bytes savedImage(saved.Data.begin() + static_cast<long>(imageAt), saved.Data.begin() + static_cast<long>(imageAt) + MouseClass::ImageSize);
 	Mask(savedImage);
 	Mask(again);
+	// MapCoordBounds (+0x124) as CreateEmptyMap sets them: 1, 1 and
+	// Height - 1 + Width = 4 twice (the saved 13 .. 16 dropped).
+	Check("load: the map's bounds from its rectangle (0x565C10)", map.MapCoordBounds.Left == 1
+		&& map.MapCoordBounds.Top == 1 && map.MapCoordBounds.Right == 4 && map.MapCoordBounds.Bottom == 4);
+	std::memset(savedImage.data() + 0x124, 0, 0x10);
+	std::memset(again.data() + 0x124, 0, 0x10);
 	std::size_t first = 0;
 	while (first < again.size() && again[first] == savedImage[first]) {
 		++first;
@@ -523,12 +520,19 @@ void TestRoundTrip()
 	std::snprintf(where, sizeof where, " (first at +0x%zX)", first);
 	Check(std::string("load: the image as saved") + (first < again.size() ? where : ""), first == again.size());
 
-	// The seams.
-	Check("load: the cells made for the map's rectangle (slot 28, 0x653F50, 0x565C10)", calls.Empty == 1
-		&& calls.EmptySelf == &MapClass::Instance && calls.EmptyRect.X == 0 && calls.EmptyRect.Width == 2
-		&& calls.EmptyRect.Height == 3 && calls.EmptyReuse && calls.EmptyLevel == 0 && !calls.EmptyUnknown);
-	Check("load: the tiles read anew for the scenario's theater (0x545150)", calls.Tiles == 1
-		&& calls.TilesTheater == 4 && calls.TilesFlag);
+	// CreateEmptyMap (slot 28, 0x653F50, 0x565C10) on the map's own
+	// rectangle: the size copied for the generator (2, 2 + 2 x 3), the
+	// invalid cell made anew; the cells it made (the 2 x 3 diamond) are
+	// deleted by the load before the saved ones are read (checked below:
+	// only the three, (2,3) empty).
+	Check("load: the cells made for the map's rectangle (slot 28, 0x653F50, 0x565C10)", map.MapRect.X == 0
+		&& map.MapRect.Y == 0 && map.MapRect.Width == 2 && map.MapRect.Height == 3 && RMG::MapWidth == 2
+		&& RMG::MapLimit == 8 && MapClass::InvalidCell.IsoTileTypeIndex == 0xFFFF);
+	DynamicVectorClass<IsometricTileTypeClass *> const & tileTypes = IsometricTileTypeClass::Array;
+	Check("load: the tiles read anew for the scenario's theater (0x545150): the lent tile out, the set's tile in",
+		tileDeletes.Deleted.size() == 1 && tileDeletes.Deleted[0] == lentClear && tileTypes.Count == 1
+		&& std::strcmp(tileTypes.Items[0]->ID, "W19GMS01") == 0 && tileTypes.Items[0]->DemandLoad
+		&& IsometricTileTypeClass::ClearTile == 0);
 	Check("load: the scenario's theater the last loaded", Theater::LastTheater == 4);
 
 	// The loading constructors.
@@ -643,10 +647,11 @@ void TestFailures()
 	Tape reading;
 	reading.Data = layers.Data;
 	Put(reading.Data, 2);
-	Pending::Handler empty(0x565C10, [](MapClass *, RectangleStruct const *, bool, char, bool) { ++calls.Empty; });
-	calls = Calls{};
-	Check("load: the image's read failing answered", map.Load(&reading) == Fail && calls.Empty == 0
-		&& reading.Position == reading.Data.size());
+	// CreateEmptyMap (0x565C10) not reached: the invalid cell's mark kept.
+	MapClass::InvalidCell.IsoTileTypeIndex = 7;
+	Check("load: the image's read failing answered", map.Load(&reading) == Fail
+		&& MapClass::InvalidCell.IsoTileTypeIndex == 7 && reading.Position == reading.Data.size());
+	MapClass::InvalidCell.IsoTileTypeIndex = 0xFFFF;
 	// The layers' load failing: its answer, nothing more read.
 	Tape nothing;
 	Check("load: the layers' read failing answered", map.Load(&nothing) == Fail && nothing.Position == 0);
@@ -683,20 +688,49 @@ void TestTimerAndVector()
 		&& own.Items[2].unknown_word_18 == 0 && own.Items[2].SubzoneConnections.Count == 0
 		&& own.Items[2].SubzoneConnections.CapacityIncrement == 10);
 
-	// 0x653F50: the map layer's CreateEmptyMap with the same arguments.
-	calls = Calls{};
-	Pending::Handler empty(0x565C10, [](MapClass * self, RectangleStruct const * rect, bool reuse, char level, bool unknown) {
-		++calls.Empty;
-		calls.EmptySelf = self;
-		calls.EmptyRect = *rect;
-		calls.EmptyReuse = reuse;
-		calls.EmptyLevel = level;
-		calls.EmptyUnknown = unknown;
-	});
-	RadarClass::Instance.CreateEmptyMap(RectangleStruct{1, 2, 30, 40}, false, 3, true);
-	Check("radar's CreateEmptyMap: the map's with the same arguments", calls.Empty == 1
-		&& calls.EmptySelf == &MapClass::Instance && calls.EmptyRect.Y == 2 && calls.EmptyRect.Height == 40
-		&& !calls.EmptyReuse && calls.EmptyLevel == 3 && calls.EmptyUnknown);
+	// 0x653F50: the map layer's CreateEmptyMap (0x565C10, real since wave
+	// 19b) with the same arguments, seen by its effects on a lent cell
+	// table (the map has none yet, nor a size: the old walk finds no cell):
+	// the rectangle {1, 2, 2, 3} kept as {0, 0, 2, 3}, the bounds 1, 1, 4,
+	// 4 (3 - 1 + 2); the diamond's nine cells (X + Y 3 .. 8, |X - Y| < 2)
+	// made at level 3; not reused, so the band at the edges made blank
+	// (here every cell: X - Y > 1 + (0 - 1 - 2) x 2) and the sidebar
+	// redrawn (Redraws one more, the bitfield 2); unknown false, so no
+	// pathfinding (the passability array as it was).
+	MouseClass & map = Map();
+	std::vector<CellClass *> table(0x40000, nullptr);
+	CellClass ** const lentItems = map.Cells.Items;
+	int const lentCapacity = map.Cells.Capacity;
+	map.Cells.Items = table.data();
+	map.Cells.Capacity = 0x40000;
+	map.MapRect = RectangleStruct{0, 0, 0, 0};
+	map.Redraws = 0;
+	map.RedrawBitfield = 0;
+	CellLevelPassabilityStruct * const passability = map.LevelAndPassability;
+	RadarClass::Instance.CreateEmptyMap(RectangleStruct{1, 2, 2, 3}, false, 3, false);
+	Check("radar's CreateEmptyMap: the map's rectangle and bounds", map.MapRect.X == 0 && map.MapRect.Y == 0
+		&& map.MapRect.Width == 2 && map.MapRect.Height == 3 && map.MapCoordBounds.Left == 1
+		&& map.MapCoordBounds.Top == 1 && map.MapCoordBounds.Right == 4 && map.MapCoordBounds.Bottom == 4);
+	int const diamond[9][2] = {{1, 2}, {2, 1}, {2, 2}, {2, 3}, {3, 2}, {3, 3}, {3, 4}, {4, 3}, {4, 4}};
+	bool made = true;
+	for (auto const & at : diamond) {
+		CellClass const * const cell = table[static_cast<std::size_t>(at[1] * 0x200 + at[0])];
+		made = made && cell != nullptr && cell->MapCoords.X == at[0] && cell->MapCoords.Y == at[1]
+			&& cell->Level == 3 && cell->IsoTileTypeIndex == 0xFFFF && cell->OverlayTypeIndex == -1;
+	}
+	int count = 0;
+	for (CellClass * cell : table) {
+		count += cell != nullptr ? 1 : 0;
+	}
+	Check("radar's CreateEmptyMap: the nine cells at level 3, blank", made && count == 9);
+	Check("radar's CreateEmptyMap: not reused (the sidebar redrawn), no pathfinding", map.Redraws == 1
+		&& map.RedrawBitfield == 2 && map.LevelAndPassability == passability);
+	for (CellClass *& cell : table) {
+		delete cell;
+		cell = nullptr;
+	}
+	map.Cells.Items = lentItems;
+	map.Cells.Capacity = lentCapacity;
 }
 
 } // namespace
@@ -731,8 +765,9 @@ int main()
 	int const savedClear = IsometricTileTypeClass::ClearTile;
 	IsometricTileTypeClass::ClearTile = 0;
 	// LoadMapTiles runs Game::CallBack when the system clock says so;
-	// its sound service (0x406F70) is a seam.
-	Pending::Handler sound(0x406F70, [] {});
+	// its sound service (0x406F70) is real since wave 19b; the probe
+	// (tests/w19l_callbackprobe.h) only watches.
+	CallBackProbe::Probe sound([] {});
 
 	TestTimerAndVector();
 	Prepare();

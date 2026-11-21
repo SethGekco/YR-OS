@@ -217,6 +217,16 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 
 struct AudioSampleCacheTag;
 
+// Not in the executable: a second list node of an object, which knows the
+// object. The executable finds the object by taking the node's offset
+// off its address (0x0C in an event, 0xA4 in an event's description);
+// the host's node keeps a pointer, set when the node is linked.
+template<class Owner>
+struct AudioOwnedNode : AudioListNode
+{
+	Owner * Of = nullptr;
+};
+
 // (?) A loaded sample an event refers to (the pointers at +0x28 of the
 // event): a node of its cache's ring, 0x64 bytes from the cache's sample
 // pool. Only the fields the converted functions touch are declared.
@@ -239,8 +249,11 @@ struct AudioSampleTag : AudioListNode // +0x00  the cache's ring (AudioSampleCac
 	void Free();
 
 	int UseCount = 0;    // +0x0C (?)
+	int ID = 0;          // +0x14 (?) the index's entry it was read from (Fetch)
+	int Loaded = 0;      // +0x18 (?) 1 once all of it was read (Fetch)
 	AudioSoundTag Sound; // +0x1C (?)
 	AudioSampleCacheTag * Cache = nullptr; // +0x3C (?) the cache it came from
+	AudioSampleData Info; // +0x40 (?) its format (the index's GetSampleInformation); Sound.Format points here
 };
 
 // (?) The cache the loaded samples live in, 0xE8 bytes: two pools, one of
@@ -270,6 +283,26 @@ struct AudioSampleCacheTag
 	// frees the cache. Named by behavior.
 	void Destroy();
 
+	// (?) The sample of the index's entry `id` (in EDX), read into the
+	// cache when it is not there. A loaded sample of the ring (Loaded set)
+	// is moved to the ring's front. Otherwise the owner (an AudioIDXData)
+	// starts the entry (StartSample; null when it cannot); a sample block
+	// is taken, or, when the pool has none, the ring's last sample nobody
+	// uses (UseCount 0, walking back from the end) is freed first
+	// (AudioSampleTag::Free, in line) and the pool asked once more (none:
+	// the owner's current sample cleared, null). The new sample (its ID,
+	// its cache, in no ring, no users, an empty sound whose format is
+	// Info) gets the entry's bytes in fragments of FragmentSize (the last
+	// one smaller), each from the fragment pool, freeing unused samples
+	// from the end of the ring as long as the pool has none, and read
+	// (ReadSample) into the fragment's bytes after its header. Then it
+	// takes the entry's format, goes to the ring's front, is Loaded and
+	// the owner's current sample is cleared. Quirk kept: when no fragment
+	// can be had, or a read comes short, the new sample is freed and the
+	// answer is null with the owner's current sample left as it is. Named
+	// by behavior.
+	AudioSampleTag * Fetch(int id);
+
 	void * Owner = nullptr;               // +0x00 (?) the sound system's start gives the index (AudioIDXData)
 	AudioPoolTag * FragmentPool = nullptr; // +0x04
 	AudioPoolTag * SamplePool = nullptr;  // +0x08
@@ -293,8 +326,11 @@ struct AudioEventClassTag : AudioListNode // +0x00  the ring's node
 		ControlLoop = 0x1,   // Control=loop
 		ControlRandom = 0x2, // Control=random: the samples in a random order
 		ControlAll = 0x4,    // Control=all: every sample a round
+		ControlPredelay = 0x8,   // Control=predelay: a random delay before the sound
+		ControlInterrupt = 0x10, // Control=interrupt: a new event goes before the started ones of a volume
 		ControlAttack = 0x20, // Control=attack: the first sample is an intro
 		ControlDecay = 0x40,  // Control=decay: the last sample is an outro
+		ControlAmbient = 0x80, // Control=ambient: a delay of at least 0x21 ticks before the sound
 	};
 
 	// Bits of Type (YRpp SoundType); only the ones the converted code
@@ -378,11 +414,25 @@ struct AudioEventClassTag : AudioListNode // +0x00  the ring's node
 	// 0x87E250; the sound system's start makes it a head).
 	static AudioListNode List;
 
+	// (?) The rings the events' service files the descriptions in (their
+	// CullNode), 7 priorities of 10 volume buckets (0x87DE38, 0x78 bytes
+	// a priority): ring priority x 10 + bucket. Named by behavior.
+	static AudioListNode CullTable[70];
+
+	// (?) The description to silence to make room for a sound of
+	// `priority` (in ECX): the first entry of the rings of CullTable for
+	// priorities 0 .. `priority` - 1, each row's 10 rings in order (null
+	// for none). Deliberate change: rows past the table's 7 are not read
+	// (the executable reads on into the memory after it). Named by
+	// behavior.
+	static AudioEventClassTag * FindCull(int priority);
+
 	int SamplesOK = 0;        // +0x0C  0 once a sample was not found
 	unsigned Control = 0;     // +0x10  the Control= keywords as SoundControl bits
 	unsigned Type = 0;        // +0x14  the Type= keywords as SoundType bits
 	VolumeStruct Volume;      // +0x18
 	int Priority = 0;         // +0x40
+	int PlayingCount = 0;     // +0x44  (?) the events in Playing (AudioEventTag::ServiceAll)
 	int Limit = 0;            // +0x48
 	int Loop = 0;             // +0x4C  Loop=: how many times a looping sound repeats, 0 for until it is ended
 	int Range = 0;            // +0x50
@@ -393,6 +443,20 @@ struct AudioEventClassTag : AudioListNode // +0x00  the ring's node
 	int MaxFDelta = 0;        // +0x64
 	int VShift = 0;           // +0x68
 	char Name[0x20] = {};     // +0x6C
+	// (?) What the events' service (AudioEventTag::ServiceAll) keeps per
+	// description. Playing: a ring of this round's events of the
+	// description that are not stopped, loudest first (their PlayingNode),
+	// made afresh in the first round an event of it is seen in
+	// (PlayingRound). The cull fields: the highest priority (the
+	// description's plus the event's) and, at it, the loudest volume
+	// bucket of the events that play, and CullNode filed under the two in
+	// CullTable, made afresh in each pass (CullPass).
+	AudioListNode Playing;    // +0x8C  a ring head
+	unsigned PlayingRound = 0; // +0x98
+	unsigned CullPass = 0;    // +0x9C
+	int CullPriority = 0;     // +0xA0
+	AudioOwnedNode<AudioEventClassTag> CullNode; // +0xA4  a node of CullTable
+	unsigned CullLoudness = 0; // +0xB0  the volume's whole part / 0x666: 0 .. 10
 	int SampleIndex[0x20] = {}; // +0xB4  indexes into the sound system's index
 	int NumSamples = 0;       // +0x134
 	int Attack = 0;           // +0x138
@@ -456,6 +520,133 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	// with flag 0x80); `Count` goes down with each. Named by behavior.
 	static void DestroyAll();
 
+	// (?) The events' service; Audio::Service runs it. Nothing while the
+	// sound system is not started or while it runs already (Servicing).
+	// Named by behavior. A new round (ServiceRound one more), then:
+	//
+	// 1. Each event of `List`: its description's Playing ring is made
+	//    afresh (no events) in the first round one of its events is seen
+	//    in; the event's levels are updated (AudioLevelsTag::Update); an
+	//    event that is not stopped (state 4) goes into its description's
+	//    ring before the first one that is quieter by a tenth of the
+	//    description's volume or more, or, within that much, the first
+	//    one that has not started (state 0; with Control=interrupt the
+	//    first one that has); with more than Limit (when there is one)
+	//    the ring's last event leaves it and is stopped (Stop, in line).
+	// 2. Each event is updated (Update).
+	// 3. A new cull pass (CullPass one more, CullTable's rings empty); an
+	//    event its channel no longer plays is stopped (in line), and each
+	//    stopped event leaves `List` and is freed (Free, in line). Each
+	//    other one adds its description's volume x 20 / 0x4000 to a sum
+	//    unless it is paused, and files its description in CullTable
+	//    under the event's priority (the description's plus the event's
+	//    unknown_154) and volume bucket (the event's volume / 0x666) when
+	//    the priority is above the description's CullPriority of this
+	//    pass (or the first of the pass), or equal with a louder bucket.
+	//    Deliberate change: a ring past the table (a priority of 7 or
+	//    more, or 6 at full volume) is not linked (the executable links
+	//    the node into the memory after the table, the head of `List`).
+	// 4. SharedLevels fades to 0x4000, or 0x190000 / the sum when the sum
+	//    is above 100 (unsigned), and is updated.
+	// 5. Each event waiting for its sound (state 1, not paused) loads its
+	//    samples (LoadSamples) and starts a round (StartRound, the sound
+	//    to play next); while it has none, the description FindCull gives
+	//    for the event's priority leaves CullTable and every event of it
+	//    is stopped and freed (Stop, Free), then the event loads and
+	//    starts again (up to a description of which there was no event,
+	//    or none). Then the round is started once more (quirk kept: the
+	//    order is made again) and the sound played (PlayNextSound); with
+	//    none, or when it does not play, the event is stopped (in line)
+	//    and freed.
+	static void ServiceAll();
+
+	// (?) One step of the event, by its state (all states 4 while the
+	// event system is not Enabled). Named by behavior.
+	// 0 (new): a description without samples or with SamplesOK 0, or no
+	//    channel (GetChannel for the event's priority, flags 0), stops the
+	//    event (in line). Otherwise LoopRounds is 0, the channel's, the
+	//    random Frequency (100 plus MinFDelta .. MaxFDelta) and VolumeCut
+	//    (0 .. VShift) are set, the channel is held (SetFlag10), plays the
+	//    event, gets the three callbacks (SoundDone, Finished, Halted) and
+	//    the level sets (the event's, SharedLevels, the paused ones,
+	//    +0x90, +0x98, +0x9C), and the event is at state 1. With
+	//    Control=predelay or ambient a delay of MinDelay (0x21 for
+	//    ambient) .. MaxDelay ticks of 0x21 or more makes it wait (state
+	//    2, then 1): DueTime is the clock plus the delay, or the delay
+	//    itself while paused (the time left).
+	// 1: nothing (the service plays it).
+	// 2 (waiting): ending (flag 0x40) goes to the end below; paused, or
+	//    not due yet (the clock not past DueTime, 64-bit unsigned), it
+	//    waits; then it takes NextState and that state's step at once.
+	// 3 (playing): a sound that loops until it is ended and is not ending
+	//    is stopped (in line) unless a handle (Controller, GetEvent in
+	//    line) still holds it; then, when ending (flag 0x40): without a
+	//    channel only the flag is cleared; otherwise, between Lock and
+	//    Unlock of the channel, the flag is cleared, the channel halted,
+	//    and with Control=decay and no decay sample played yet (flag
+	//    0x10) the event goes back to state 1 with the round's next sound
+	//    (NextRoundSound), played at once unless paused (stopped in line
+	//    when that fails).
+	// 4: stopped (in line) unless it is already.
+	void Update();
+
+	// (?) The samples the event plays, from the sample cache
+	// (AudioSampleCacheTag::Instance, not checked). Each one asked for
+	// (Fetch) is added when the cache gives it, one more user (Use).
+	// With MinDelay below 0x21 the samples are loaded once (an event that
+	// has some keeps them): a random attack sample (when the description
+	// has some), then every sample between attack and decay ones
+	// (Control=all), or a random one of them (Control=random), or the
+	// first one; then a random decay sample (when it has some). Otherwise
+	// the samples are released first and NextSample picks one, followed
+	// by a random decay sample with Control=decay; when the sound is over
+	// (none picked) the decay sample alone, once (flag 0x10). Deliberate
+	// change: a sample number outside the description's 32, or a 33rd
+	// sample, adds nothing (the executable reads, and writes, past the
+	// arrays). Named by behavior.
+	void LoadSamples();
+
+	// (?) A new round of the loaded samples: the sound to play first, null
+	// when there is none. Order is made of the samples between the
+	// attack and decay ones (unknown_1E0 of them, from SampleCount; with
+	// none the description's SamplesOK becomes 0); CurrentSample is the
+	// attack sample's place 0 (or -1 without one). The first sound is the
+	// attack sample's while the event has not started (flag 8), else
+	// NextRoundSound's. With MinDelay of 0x21 or more the round is the
+	// first sample alone. Null when nothing is loaded or the event is
+	// ending (flag 0x20). Named by behavior.
+	AudioSoundTag * StartRound();
+
+	// (?) The round's next sound (for MinDelay below 0x21, or while the
+	// event ends): one taken out of Order at random (Control=random) or the
+	// next in order; when the round is used up, a new round for a sound
+	// that loops (Control=loop, not ending, LoopRounds below Loop - 1 or
+	// no Loop count; LoopRounds one more); else the last loaded sample once
+	// for Control=decay (flag 0x10); else null. Named by behavior.
+	AudioSoundTag * NextRoundSound();
+
+	// (?) The event's three channel callbacks (Update hands them to the
+	// channel; each takes the channel in ECX and answers 0). Named by
+	// behavior.
+	// SoundDone (+0xB4): the round's next sound (NextRoundSound) is the
+	// channel's (SetSound) at once with MaxDelay below 0x21; otherwise the
+	// channel's sound is cleared and, unless a predelay or ambient sound
+	// has nothing more (no next sound, NextSample's list used up), a
+	// random delay of MinDelay .. MaxDelay below 0x21 plays the next sound
+	// at once, and 0x21 or more keeps it (NextSound) with the delay
+	// (Delay).
+	static int SoundDone(AudioChannelTag * channel);
+	// Finished (+0xB8; 0x405A00, no function of the ledger): flag 2
+	// cleared; a stopped event stays so. Otherwise the next state is 1
+	// while there is more to play (a NextSound, NextSample's list not used
+	// up, or a Delay) and 4 when not; with a Delay the event waits for it
+	// first (state 2 with that next state, DueTime as in Update, the delay
+	// zero-extended; Delay cleared).
+	static int Finished(AudioChannelTag * channel);
+	// Halted (+0xBC; 0x4059F0, no function of the ledger): the event is at
+	// state 4.
+	static void Halted(AudioChannelTag * channel);
+
 	// Every event (the ring head at 0x87E180; the sound system's start
 	// makes it a head).
 	static AudioListNode List;
@@ -471,6 +662,9 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	static unsigned NextStamp; // 0x81610C  starts at 1
 	static int Enabled;      // 0x816108  (?) starts at 1
 	static int Ready;        // 0x87E2A4  (?) set once device, index, mixer and pool exist
+	static int Servicing;    // 0x87E2B4  (?) set while ServiceAll runs
+	static unsigned ServiceRound; // 0x87E2AC  (?) ServiceAll's rounds
+	static unsigned CullPass;     // 0x87E2B0  (?) ServiceAll's cull passes
 	// (?) The device the events play on (0x87E29C; the sound system's
 	// start 0x403ED0 sets it). Named by behavior.
 	static AudioDeviceTag * EventDevice;
@@ -536,21 +730,27 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	// event. The channel is not checked for null. Named by behavior.
 	int PlayNextSound();
 
-	unsigned Flags = 0;                    // +0x18   (?) 1: stopped, 2: its channel is halted on Stop, 0x20|0x40: ending, 0x80: its block came from the heap
-	int State = 0;                         // +0x1C   (?) 2: waiting, 3: playing, Stop stores 4
+	AudioOwnedNode<AudioEventTag> PlayingNode; // +0x0C (?) its place in its description's Playing ring (ServiceAll)
+	unsigned Flags = 0;                    // +0x18   (?) 1: stopped, 2: its channel is halted on Stop, 8: started, 0x10: the decay sample was taken, 0x20|0x40: ending, 0x80: its block came from the heap
+	int State = 0;                         // +0x1C   (?) 0: new, 1: to play, 2: waiting, 3: playing, 4: stopped
+	int NextState = 0;                     // +0x20   (?) the state a wait (state 2) ends in
 	AudioEventClassTag * Type = nullptr;   // +0x24   (?) the sound it plays
 	AudioSampleTag * Samples[32] = {};     // +0x28   (?) SampleCount of them are in use
 	int SampleCount = 0;                   // +0xA8   (?)
+	int CurrentSample = 0;                 // +0xAC   (?) the place in Samples of the round's sound (StartRound)
 	AudioChannelTag * Channel = nullptr;   // +0xB0   (?) what it plays through
 	AudioLevelsTag Levels;                 // +0xB8   volume, +0xE0, panning (+0x108)
 	unsigned Stamp = 0;                    // +0x138  (?) which use of this slot it is
+	int Delay = 0;                         // +0x13C  (?) ticks to wait before the next sound (SoundDone, Finished)
 	long long DueTime = 0;                 // +0x140  (?) when a waiting event starts; the time left while paused
 	AudioSoundTag * NextSound = nullptr;   // +0x148  (?) the sound PlayNextSound plays
 	int Frequency = 0;                     // +0x14C  (?) 100 plus the type's random FDelta: the channel's middle level
 	int VolumeCut = 0;                     // +0x150  (?) a random part of the type's VShift, in percent
 	int unknown_154 = 0;                   // +0x154
 	int PauseCount = 0;                    // +0x158  (?)
-	int unknown_1E0 = 0;                   // +0x1E0
+	int Order[32] = {};                    // +0x160  (?) the places in Samples a round has left (StartRound)
+	int unknown_1E0 = 0;                   // +0x1E0  (?) how many of Order are left
+	int LoopRounds = 0;                    // +0x1E4  (?) the rounds a looping sound made (NextRoundSound)
 	int SampleList[32] = {};               // +0x1E8  (?) the sample numbers of a round (NextSample)
 	int unknown_268 = 0;                   // +0x268  (?) how many of SampleList are in use
 	int Rounds = 0;                        // +0x26C  (?) the rounds NextSample has made
@@ -855,6 +1055,19 @@ void Resume();
 // (?) The DirectSound object (0x87E89C, Platform::DirectSound): null
 // without sound. Named by behavior.
 void * DirectSound();
+
+// (?) The sound system's service, which the game's idle work runs first
+// (Game::CallBack): nothing while it runs already (ServiceBusy) or
+// without a device; otherwise, busy meanwhile, it reads the sound clock
+// (Game::AudioGetTime) and, when more than 33 ticks have passed since
+// LastService (the 64-bit difference: any high word, or a low word above
+// 0x21), services the events (AudioEventTag::ServiceAll), the tracked
+// sounds (VocClass::UpdateTracked), the announcer (VoxClass::PlayNext),
+// the music (ThemeClass::AI) and the active mouse (0x7B84D0), and
+// LastService becomes the reading. Named by behavior.
+void Service();
+extern int ServiceBusy;                // 0x87E75C
+extern unsigned long long LastService; // 0x87E760
 
 // (?) The primary buffer stopped, set to PCM at `rate` samples a second,
 // `bits` bits a sample and `channels` channels, and played again

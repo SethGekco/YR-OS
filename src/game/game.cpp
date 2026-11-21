@@ -22,6 +22,7 @@
 #include "scenario/scenarioclass.h"
 #include "session/wol.h"
 #include "ui/progressscreenclass.h"
+#include "audio/audiocontroller.h"
 #include "audio/vocclass.h"
 #include "audio/voxclass.h"
 #include "beacon/beaconmanagerclass.h"
@@ -213,7 +214,7 @@ void Read_Modem_Progress()
 // gamemd 0x48D080 Game::CallBack()
 void CallBack()
 {
-	Seam::Audio_Service(); // 0x406F70
+	Audio::Service(); // 0x406F70
 	if (InGameMovies.Count > 0 && InGameMovies.Items[0] != nullptr) { // 0xB45B68, 0xB45B5C
 		InGameMovies.Items[0]->Waiting(); // slot 2; the answer dropped
 	}

@@ -19,10 +19,22 @@ class TechnoClass;
 class TemporalClass : public AbstractClass
 {
 public:
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load), a failure
+	// answered as it is; then the no-init constructor in place (the
+	// vtables only) and the six pointers handed to the swizzle manager:
+	// Owner, Target, NextTemporal, PrevTemporal, the +0x38 pointer and
+	// SourceSW. Internal_Load's answer.
+	long Load(IStream * stream) override;
+
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
-	// nothing else. (No class of the chain packs fields of its own yet:
-	// MERGE.)
+	// nothing else.
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: the fields at their offsets in the saved image
+	// (see AbstractClass::Pack_Image), pointers as the saving process's
+	// addresses.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 13 (+0x34): only the base's words.
 	void ComputeCRC(CRCEngine & crc) const override;

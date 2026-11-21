@@ -5,8 +5,11 @@
 // (0x4D1890, real since wave 19a, seen through the stage's probe and
 // logged "fogged"; it draws only with a game window, which is lent for
 // the stage's life), pass 2 the laser draws and the rad beams
-// (0x550240, 0x6591B0, logged "lasers" and "beams"); pass 0 and an
-// unasked pass 1 leave no entry. The multiplayer debug text
+// (LaserDrawClass::DrawAll, 0x550240, real since wave 19b, seen through
+// the stage's probe laser and logged "lasers"; RadBeam::DrawAll, 0x6591B0,
+// real since wave 19b, is counted by the stage's probe beam, and a frame
+// of it drawn after the lasers is logged "beams" after their entry); pass
+// 0 and an unasked pass 1 leave no entry. The multiplayer debug text
 // (0x55F1E0, converted in wave 15a) logs through the fake mouse it hides
 // first; the tab layer (0x6D0A20, converted in wave 15g) runs on
 // the w15g_tabstage.h stage, whose radar seam logs it; the mouse, the button list
@@ -33,6 +36,7 @@
 #include "w15g_tabstage.h"
 #include "w19g_view.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -106,12 +110,23 @@ struct Tips : ToolTipManager
 
 Mouse mouse;
 
+W19gView::Stage * beamStage = nullptr;
+
 std::vector<std::string> Render(int bitfield)
 {
 	events.clear();
 	MapClass::Instance.RedrawBitfield = bitfield;
 	DSurface::Temp = Temp;
+	int const beams = beamStage->BeamFrames();
 	MapClass::Instance.Render();
+	// The rad beams' frames this render, seen through the stage's probe:
+	// one drawn after the lasers' note is logged right after it.
+	if (beamStage->BeamFrames() != beams) {
+		auto const lasers = std::find(events.begin(), events.end(), std::string("lasers"));
+		bool const inPlace = lasers != events.end() && beamStage->BeamFramesAtLasers() == beams
+			&& beamStage->BeamFrames() == beams + 1;
+		events.insert(inPlace ? lasers + 1 : events.end(), inPlace ? "beams" : "beams out of place");
+	}
 	return events;
 }
 
@@ -206,6 +221,7 @@ int main()
 	int windowStandIn = 0;
 	Game::hWnd = &windowStandIn;
 	W19gView::Stage stage([](std::string const & what) { events.push_back(what); });
+	beamStage = &stage;
 	// The tab layer (TabClass::Draw, converted in wave 15g) runs on the
 	// stage; with the sidebar inactive its radar seam (0x653100) gets the
 	// layer's own `full`, which is logged as the layer's entry.

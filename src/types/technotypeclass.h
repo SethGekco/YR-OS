@@ -155,6 +155,15 @@ public:
 	void Pack_Image(unsigned char * image) const override;
 	void Unpack_Image(unsigned char const * image) override;
 
+	// Slot 7 (+0x1C), IPersistStream: ObjectTypeClass's answer (its
+	// failure answered as it is), then for each of the 18 lists Save
+	// writes after the image four bytes of count and four per entry (the
+	// voice and sound lists, Explosion, DestroyAnim, DebrisTypes,
+	// DebrisAnims, Dock, DebrisMaximums and the two particle system
+	// lists), added to the low 32 bits only (they wrap; the high half is
+	// left as it is). 0.
+	long GetSizeMax(unsigned long long * size) const override;
+
 	// Slot 25 (+0x64): ObjectTypeClass's part first (its failure is the
 	// answer), then some 250 keys of the type's section in the rules INI,
 	// each with the field as its default: sounds and types by name (an

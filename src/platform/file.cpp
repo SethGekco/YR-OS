@@ -150,4 +150,18 @@ bool File_SetTime(int handle, unsigned dosDateTime)
 	return ::futimens(handle, times) == 0;
 }
 
+bool File_WriteTime(int handle, unsigned & low, unsigned & high)
+{
+	struct stat info;
+	if (::fstat(handle, &info) != 0) {
+		return false;
+	}
+	// 11,644,473,600 seconds from 1601 to 1970, in 100-nanosecond steps.
+	unsigned long long const steps = (static_cast<unsigned long long>(info.st_mtim.tv_sec) + 11644473600ull) * 10000000ull
+		+ static_cast<unsigned long long>(info.st_mtim.tv_nsec) / 100u;
+	low = static_cast<unsigned>(steps);
+	high = static_cast<unsigned>(steps >> 32);
+	return true;
+}
+
 } // namespace Platform

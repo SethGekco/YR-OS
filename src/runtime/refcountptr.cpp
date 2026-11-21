@@ -37,6 +37,7 @@ void RefCountPtr::Assign(RefCounted * object)
 }
 
 // gamemd 0x65D660 RefCounted::~RefCounted() (?)
+// gamemd 0x65D6A0 RefCounted::~RefCounted() (deleting)
 RefCounted::~RefCounted()
 {
 	// Only the store of the vtable (0x7F0954), which the compiler makes.

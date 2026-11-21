@@ -147,6 +147,41 @@ public:
 	// window). A __fastcall.
 	static void EndDialog(void * window);
 
+	// (?) Opens the modeless dialog whose template is the resource `id` of
+	// type 5 (RT_DIALOG; GetResource, only the id's low word counts) from
+	// module `instance`, owned by `parent`, its messages to `proc`
+	// (CreateDialogIndirectParamA, lParam 0). The dialog stack's next entry
+	// is cleared first; the dialog is pushed with `id` as its value,
+	// Unsorted::WSDialogCount counts it, it joins ModelessDialogs, its
+	// controls and itself are scaled (OwnerDraw::ScaleControl, 1 for the
+	// controls, 0 for it), it is shown (SW_SHOWNORMAL) only with `show`,
+	// brought to the front, given the focus and becomes TopDialog. Null
+	// (the stack as it was) when the template is not found or the dialog is
+	// not made. A __fastcall (`instance` in ECX, `id` in EDX; the callee
+	// pops the rest). Named by behavior.
+	static void * OpenDialog(void * instance, int id, void * parent, Platform::DialogProc proc, bool show);
+
+	// The dialog `window` (ECX) made owner-drawn and laid out, its
+	// DialogID `id` (EDX): the classes registered
+	// (RegisterComboDropAndNewEditClasses), the window noted in
+	// OwnerDraw::PositionedDialog; NeedsControlImage set on its controls and
+	// itself, its edits replaced (ReplaceEditWithListboxProc), its controls
+	// and itself registered (RegisterChildControlProc, 0), NeedsControlImage
+	// cleared again; scaled (ScaleControls). Its element in OwnerDraw::
+	// Dialogs gets the id; out of game the out-of-game art is loaded
+	// (LoadNotInGameResources); its HasTopPanelAnimation (+0xD5),
+	// HasButtonAnimation (+0xD6), HasMainScreenAnimation (+0xD7) and FlagD8
+	// (+0xD8) set by its DialogID (lists in ui.cpp). Its controls set up
+	// compact (InitCompactDialogControlsProc); then, when it takes the
+	// first layout band (TrySetDialogLayoutBand1), laid out for the screen
+	// from 640 x 480 (OwnerDraw::UpdateControlPosition, inlined); else 19
+	// dialogs get LayoutBand 2. Last its controls' bands classified
+	// (ClassifyLayoutBand), their draw mode and timer reset
+	// (ResetControlDrawModeAndTimerProc) and it is centred (CenterWindow).
+	// Each element lookup is the dictionary's (FindValue), nothing for a
+	// window that has none.
+	static void RegisterWindow(void * window, int id);
+
 	// (?) Opens the status dialog (template 0xF0) the long operations show
 	// (TXT_LOADING, TXT_SAVING_GAME): `text` goes to its control 0x5B0 as
 	// the lParam of message 0x4B2; with `button`, the control 0x5C0 gets

@@ -15,6 +15,7 @@
 // VERIFIES 0x546DA0
 // VERIFIES 0x547110
 #include "w12n_common.h"
+#include "w19l_callbackprobe.h"
 
 #include "cell/cellclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
@@ -118,7 +119,7 @@ void TestTiles()
 	int const savedClear = IsometricTileTypeClass::ClearTile;
 	IsometricTileTypeClass::ClearTile = 0;
 	int callbacks = 0;
-	Pending::Handler callback(0x406F70, [&]() { ++callbacks; });
+	CallBackProbe::Probe callback([&]() { ++callbacks; });
 
 	// The visited cells.
 	MapClass & map = MapClass::Instance;

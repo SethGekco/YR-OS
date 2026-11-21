@@ -2,7 +2,9 @@
 // lists of animations and sounds, the dirty rectangles it keeps (merged
 // when they overlap or touch, the cheapest union when all twenty are
 // used), the frame it runs (the game's callback 0x48D080, real since wave
-// 19a: a handler on its audio service 0x406F70 that waits for the next 16 ms tick so that each frame is one pass), the
+// 19a: a probe at its in-game movie question, tests/w19l_callbackprobe.h,
+// that waits for the next 16 ms tick so that each frame is one pass; its
+// audio service 0x406F70 is real since wave 19b), the
 // redraw from the background, the copy to the screen and the pause while
 // the window has no focus (the sleep shim's handler gives it back).
 // Expected values by hand from the pseudocode and the disassembly.
@@ -25,6 +27,8 @@
 // VERIFIES 0x5D26C0
 // VERIFIES 0x5D5820
 // VERIFIES 0x5D5850
+#include "w19l_callbackprobe.h"
+
 #include "audio/audiocontroller.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
@@ -621,7 +625,7 @@ int main()
 
 	// The game's callback: logs, and waits for the next tick so that each
 	// frame of Run is one pass.
-	Pending::Handler callback{0x406F70, []() {
+	CallBackProbe::Probe callback{[]() {
 		Log.push_back("callback");
 		unsigned const now = SystemTimer::GetTime();
 		while (SystemTimer::GetTime() == now) {

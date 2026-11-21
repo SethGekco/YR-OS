@@ -446,8 +446,12 @@ public:
 	void ConstructNoInit();
 
 	// Slot 28 (+0x70; YRpp MapClass::CreateEmptyMap(mapRect, reuse,
-	// nLevel, bUnk2)): the map's cells made for `rect`. Not converted
-	// (0x565C10).
+	// nLevel, bUnk2)): the map's cells made for `rect` (X and Y zeroed),
+	// every cell of the diamond made or made anew in place with `level`;
+	// with `reuse` unset the old cells' content, the waypoints, tubes,
+	// base nodes and objects are moved onto the new map and what falls
+	// off it is deleted; with `unknown` the path finder's tables are made
+	// (the steps at the definition, map/mapnoinit.cpp).
 	void CreateEmptyMap(RectangleStruct const & rect, bool reuse, char level, bool unknown);
 
 	// The constructor (0x47BBF0) run again over a live cell, without its

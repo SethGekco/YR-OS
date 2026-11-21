@@ -909,6 +909,44 @@ long TechnoTypeClass::Save(IStream * stream, int clearDirty)
 	return 0;
 }
 
+// gamemd 0x7170A0 TechnoTypeClass::GetSizeMax(ULARGE_INTEGER *) const
+long TechnoTypeClass::GetSizeMax(unsigned long long * size) const
+{
+	long const result = ObjectTypeClass::GetSizeMax(size); // 0x5F9970
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// Only the low dword is read and written, in this order. Quirk kept:
+	// Prerequisite and PrerequisiteOverride, which Save writes too, are not
+	// counted.
+	int const counts[] = {
+		VoiceSelect.Count,            // +0x424
+		VoiceSelectEnslaved.Count,    // +0x440
+		VoiceSelectDeactivated.Count, // +0x45C
+		VoiceMove.Count,              // +0x478
+		VoiceAttack.Count,            // +0x494
+		VoiceSpecialAttack.Count,     // +0x4B0
+		VoiceDie.Count,               // +0x4CC
+		VoiceFeedback.Count,          // +0x4E8
+		MoveSound.Count,              // +0x504
+		DieSound.Count,               // +0x520
+		Explosion.Count,              // +0x73C
+		DestroyAnim.Count,            // +0x758
+		DebrisTypes.Count,            // +0x324
+		DebrisAnims.Count,            // +0x5D4
+		Dock.Count,                   // +0x3F8
+		DebrisMaximums.Count,         // +0x340
+		DamageParticleSystems.Count,  // +0x788
+		DestroyParticleSystems.Count, // +0x7A4
+	};
+	unsigned low = static_cast<unsigned>(*size);
+	for (int const count : counts) {
+		low += static_cast<unsigned>(count) * 4u + 4u;
+	}
+	*size = (*size & 0xFFFFFFFF00000000ull) | low;
+	return 0;
+}
+
 #include "convert/colorscheme.h"
 #include "ini/cciniclass.h"
 #include "mix/mixfileclass.h"

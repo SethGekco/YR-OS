@@ -249,6 +249,22 @@ public:
 	// by behavior.
 	void ReadWaypoints(INIClass & ini);
 
+	// (?) The other way: [Waypoints] emptied (INIClass::Clear of the whole
+	// section), then every waypoint that is not UndefinedWaypointCell
+	// written under the key "n" as y * 1000 + x (WriteInteger, plain).
+	// Named by behavior; the map writer (0x4AD7E0) calls it. Wave 19b.
+	void WriteWaypoints(INIClass & ini);
+
+	// (?) The global variables' names from [VariableNames] (the rules'):
+	// at most 50 keys, each key's number the variable's index and its
+	// value, up to 39 characters, the name (ReadString with no default
+	// into the 40-byte name: an entry without a value empties the name).
+	// The values are left alone. Answers true. Deliberate guard: the
+	// original indexes the array with the key's number unchecked; an
+	// index outside 0..49 skips the entry here. Named by behavior; the
+	// scenario's start (0x599650) calls it. Wave 19b.
+	bool ReadGlobalVariableNames(INIClass & ini);
+
 	// (?) The four functions that stop and restart the game for a
 	// scripted pause, named by behavior. They read the scenario through
 	// Instance (statics in the executable too; PauseFor is a __fastcall

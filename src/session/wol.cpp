@@ -32,6 +32,18 @@ WOL::IChat * WOL::Chat = nullptr;       // 0xAC116C
 WOL::INetUtil * WOL::NetUtil = nullptr; // 0xAC1170
 bool WOL::PumpHeld = false;             // 0xB77DC2
 int WOL::ChatHeld = 0;                  // 0xB77DCC
+int WOL::PingsAsked = 0;                // 0xB77780
+int WOL::PingsAnswered = 0;             // 0xB77CE0
+unsigned WOL::WOLGameID = 0;            // 0xB779D4
+int WOL::PlanetWestwoodStartTime = 0;   // 0xB77788
+int WOL::GameStockKeepingUnit = 0;      // 0xB73814
+int WOL::ResultsSKU = 0;                // 0xB77D6C
+char WOL::PlayerName[16] = {};          // 0xB77830
+char WOL::HostName[16] = {};            // 0xB779E0
+char WOL::GameresHost[128] = {};        // 0xB77930
+int WOL::GameresPort = 0;               // 0xB76184
+char WOL::AltGameresHost[128] = {};     // 0xB77CE8
+int WOL::AltGameresPort = 0;            // 0xB75F5C
 int WOL::LastPumpTime = 0;              // 0x89E9B0
 Dictionary<Wstring, WOL::TLadder> WOL::Ladders;           // 0xB77D80
 Dictionary<Wstring, WOL::TLadder> WOL::TournamentLadders; // 0xB768C0

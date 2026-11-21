@@ -24,7 +24,6 @@ class Thing final : public RefCounted
 {
 public:
 	~Thing() override { ++destroyed; }
-	void Unknown_04() override {}
 };
 
 } // namespace

@@ -162,7 +162,7 @@ void SidebarClass::Update(int const & key, Point2D const & mouse)
 				SidebarBackgroundNeedsRedraw = true; // +0x53A7
 			}
 			PlaySound(RulesClass::Instance->GUITabSound); // +0x190
-		} else if ((code & ~0x4000) == (InitialValues::g_b0b328.ID | 0x8000)) { // 0xB0B34C
+		} else if ((code & ~0x4000) == static_cast<int>(InitialValues::g_b0b328.ID | 0x8000)) { // 0xB0B34C
 			// The scroll-down button released (Shift or not): the strip
 			// scrolls a page (one row for the observer) while the rows
 			// below hold something.
@@ -183,7 +183,7 @@ void SidebarClass::Update(int const & key, Point2D const & mouse)
 			} else {
 				PlaySound(RulesClass::Instance->ScoldSound); // +0x700
 			}
-		} else if ((code & ~0x4000) == (InitialValues::g_b0b408.ID | 0x8000)) { // 0xB0B42C
+		} else if ((code & ~0x4000) == static_cast<int>(InitialValues::g_b0b408.ID | 0x8000)) { // 0xB0B42C
 			// The scroll-up button released: a page up (a row for the
 			// observer) unless at the top.
 			InitialValues::g_b0b408.IsPressed = false; // 0xB0B434

@@ -11,7 +11,6 @@
 #include "ini/cciniclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_layers.h"
 #include "platform/stricmp.h"
 #include "radar/radarclass.h"
 #include "runtime/bufferstraw.h"
@@ -92,7 +91,7 @@ void DisplayClass::LoadFromINI(CCINIClass & ini)
 	int const uniqueId = ScenarioClass::Instance->UniqueID; // +0x214
 	TerrainTypeClass::Init(ScenarioClass::Instance->Theater); // 0x71DCA0
 	if (ScenarioClass::Instance->Theater != Theater::LastTheater) { // 0x822CF8
-		Seam::IsometricTileTypeClass_LoadTiles(ScenarioClass::Instance->Theater, true); // 0x545150
+		IsometricTileTypeClass::LoadTiles(ScenarioClass::Instance->Theater, true); // 0x545150
 	} else {
 		IsometricTileTypeClass::ClearUseCounts(); // 0x547110
 	}

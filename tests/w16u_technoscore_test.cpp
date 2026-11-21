@@ -341,10 +341,14 @@ int main()
 	Check("events: a vehicle with a culprit raises 6", Raises(tank, 6, [&] { tank.RegisterDestruction(&hunter); }));
 	ready(tank);
 	Check("events: and 4", Raises(tank, 4, [&] { tank.RegisterDestruction(&hunter); }));
+	// TechnoClass's body leaves 7 and 0x30 out for a vehicle; UnitClass's
+	// own slot 56 (0x744720, converted in wave 19b and pinned in
+	// w19u_unitslots_test) raises them before calling it, so the body is
+	// called by name here.
 	ready(tank);
-	Check("events: a vehicle raises no 7", !Raises(tank, 7, [&] { tank.RegisterDestruction(&hunter); }));
+	Check("events: a vehicle raises no 7", !Raises(tank, 7, [&] { tank.TechnoClass::RegisterDestruction(&hunter); }));
 	ready(tank);
-	Check("events: nor 0x30", !Raises(tank, 0x30, [&] { tank.RegisterDestruction(&hunter); }));
+	Check("events: nor 0x30", !Raises(tank, 0x30, [&] { tank.TechnoClass::RegisterDestruction(&hunter); }));
 	ready(grunt);
 	Check("events: a soldier with a culprit raises 7", Raises(grunt, 7, [&] { grunt.RegisterDestruction(&hunter); }));
 	ready(grunt);

@@ -7,17 +7,33 @@
 // what is sent: no interface, so nothing leaves it); the modem one is
 // NullModemClass::Instance with no port (it sends nothing). The packets'
 // compressed events (0x64B660) are real: the events built are read back
-// from DoList (w19n_buildpacket_test checks the packets). Pending: the
-// wait for the players (0x648710; its handler keeps the call and answers
-// as asked),
-// the statistics (0x6C6F50), the player's CRC printer (0x64DEA0) and the
-// debug pages (0x5BC3C0, 0x5BC450, 0x5BCC40, 0x5BD1F0): handlers that log.
+// from DoList (w19n_buildpacket_test checks the packets). The statistics
+// (0x6C6F50) are real since wave 19b: their send through the online
+// object of tests/w19u_resultsworld.h logs. Pending: the debug pages
+// (0x5BC3C0, 0x5BC450, 0x5BCC40, 0x5BD1F0): handlers that log. The player's CRC printer
+// (0x64DEA0) is real since wave 19b: the out-of-sync dump is SYNC1.TXT,
+// written in w19n_netevents_test.d and read back (tests/w19u_crcworld.h).
+// Wave 19b: the wait for the players (0x648710) is real. The peer (and,
+// in the modem case, the null modem's connection) is scripted: each read
+// alternately gives one 14-byte packet and nothing, so every wait takes
+// one packet the first time round: by default a FrameSync of house 0 for
+// the current frame with the current key (the wait ends well: the player
+// ready in the first wait, its frame heard between frames); a wrong key
+// (2), or a FrameInfo packet that finds DoList full (3). The waits that
+// end on their countdowns (7, 8, 9) get a mode's waits shortened in
+// NetQueue::Waits, and the abort box's Abort pressed through the recorder
+// that hands it AbortDialogResult's address. The wait's arguments are
+// seen through their effects: the buffer read into, the timeout of the
+// response, the records stamped.
 // The message boxes get a dialog from recorders whose answer is set as the
 // box is made; the string table is empty, so a text reads
 // "MISSING:'label'". Expected values by hand from the disassembly.
 // VERIFIES 0x6475F0
 // VERIFIES 0x64A000
 // VERIFIES 0x649CA0
+#include "w19u_crcworld.h"
+#include "w19u_resultsworld.h"
+
 #include "drawing/drawing.h"
 #include "event/eventclass.h"
 #include "event/netqueue.h"
@@ -32,8 +48,10 @@
 #include "ipx/commbufferclass.h"
 #include "ipx/connectionclass.h"
 #include "ipx/ipxconnclass.h"
+#include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/nullmodemclass.h"
+#include "platform/time.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
@@ -70,24 +88,67 @@ void Check(char const * what, bool ok)
 	}
 }
 
+struct ScriptedPeer;
+
 HouseClass * Houses[3] = {};
-IPXConnClass * Peer = nullptr;
+ScriptedPeer * Peer = nullptr;
 ConnectionClass * Multicast = nullptr;
 
-// The wait's calls.
-struct WaitCall
+// What the scripted side of the wait gives (see the top).
+enum class Script
 {
-	int First;
-	void * Manager;
-	int Interval;
-	int Timeout;
-	int Abort;
-	char * Buffer;
-	int Sent;
-	NetQueue::PlayerTiming * Timings;
+	Silent,
+	Sync,
+	BadKey,
+	Full,
 };
-std::vector<WaitCall> Waits;
-int WaitAnswer = 0;
+Script PeerScript = Script::Sync;
+bool Owed = false;          // the next read gives nothing
+int Reads = 0;              // the reads asked
+int Delivered = 0;          // the packets given
+void * ReadInto = nullptr;  // the buffer of the last one
+bool AbortPressed = false;  // the abort box answers Abort (2)
+
+void Put32(unsigned char * at, std::uint32_t value)
+{
+	std::memcpy(at, &value, 4);
+}
+
+int Scripted_Packet(void * buf, int * buflen)
+{
+	++Reads;
+	if (Owed || PeerScript == Script::Silent) {
+		Owed = false;
+		return 0;
+	}
+	Owed = true;
+	unsigned char packet[14] = {};
+	packet[0] = PeerScript == Script::Full ? 0x1C : 0x19; // FrameInfo, FrameSync
+	packet[2] = 0;                                         // house 0
+	Put32(packet + 3, static_cast<std::uint32_t>(Unsorted::CurrentFrame));
+	Put32(packet + 7, PeerScript == Script::BadKey ? NetQueue::SyncKey ^ 1u : NetQueue::SyncKey);
+	if (PeerScript == Script::Full) {
+		EventClass::DoList.Count = 0x4000;
+		EventClass::DoList.Head = EventClass::DoList.Tail = 0;
+	}
+	std::memcpy(buf, packet, sizeof(packet));
+	*buflen = sizeof(packet);
+	ReadInto = buf;
+	++Delivered;
+	return 1;
+}
+
+struct ScriptedPeer : IPXConnClass
+{
+	using IPXConnClass::IPXConnClass;
+	int Get_Packet(void * buf, int * buflen) override { return Scripted_Packet(buf, buflen); }
+};
+
+struct ScriptedLink : ConnectionClass
+{
+	using ConnectionClass::ConnectionClass;
+	int Get_Packet(void * buf, int * buflen) override { return Scripted_Packet(buf, buflen); }
+};
 
 // The events built into packets: DoList's, from its head.
 std::vector<EventClass> Built()
@@ -138,7 +199,14 @@ void Install_Dialogs()
 												std::intptr_t) -> void * { return &dialog; };
 	Platform::SetWindowLongHandler = [](void * window, int index, std::intptr_t value) -> std::intptr_t {
 		if (window == &dialog && index == 8) {
-			*reinterpret_cast<int *>(value) = 0;
+			// The message boxes' answer 0; the abort box (handed the
+			// wait's AbortDialogResult) answers Abort when pressed.
+			int * const answer = reinterpret_cast<int *>(value);
+			if (answer != &NetQueue::AbortDialogResult) {
+				*answer = 0;
+			} else if (AbortPressed) {
+				*answer = 2;
+			}
 		}
 		return 0;
 	};
@@ -282,8 +350,13 @@ void Fresh()
 	Peer->NumSendNoAck = 0;
 	Multicast->Queue->Init();
 	Log.clear();
-	Waits.clear();
-	WaitAnswer = 0;
+	PeerScript = Script::Sync;
+	Owed = false;
+	Reads = 0;
+	Delivered = 0;
+	ReadInto = nullptr;
+	AbortPressed = false;
+	NetQueue::unknown_B04878 = false;
 	std::memset(NetQueue::RunFrames, 0, sizeof(NetQueue::RunFrames));
 	std::memset(NetQueue::RunCounts, 0, sizeof(NetQueue::RunCounts));
 }
@@ -420,7 +493,7 @@ void TestSkirmish()
 	SessionClass::Instance.GameMode = 5;
 	EventClass::LatestFramesCRC[50] = 0x1111;
 	Game::Process_Network_Events();
-	Check("skirmish: nothing", EventClass::LatestFramesCRC[50] == 0x1111 && Waits.empty() && Sent_Count() == 0);
+	Check("skirmish: nothing", EventClass::LatestFramesCRC[50] == 0x1111 && Reads == 0 && Sent_Count() == 0);
 }
 
 void TestStart()
@@ -457,17 +530,28 @@ void TestStart()
 	Game::Network::FrameSyncCount = 12;
 	Peer->Queue->AverageResponseTime = 33;
 	unsigned const before = SystemTimer::GetTime();
+	unsigned const msBefore = Platform_TimeGetTime();
 	Game::Process_Network_Events();
+	unsigned const msAfter = Platform_TimeGetTime();
 	unsigned const after = SystemTimer::GetTime();
 	SessionClass & session = SessionClass::Instance;
-	Check("start: one wait, the first", Waits.size() == 1 && Waits[0].First == 1
-		&& Waits[0].Manager == &IPXManagerClass::Instance && Waits[0].Interval == 60 && Waits[0].Timeout == 900
-		&& Waits[0].Abort == 2400 && Waits[0].Buffer == session.PacketBuffer && Waits[0].Sent == 0
-		&& Waits[0].Timings == NetQueue::Timings);
+	// The first wait: the peer's FrameSync read into the session's buffer
+	// makes it ready (its record held -1), and the wait ends well.
+	Check("start: the first wait, the peer ready", Reads == 2 && Delivered == 1 && ReadInto == session.PacketBuffer
+		&& Game::IsActive);
+	// The records started over, then the first words 0 after the wait. The
+	// wait stamped the peer's (LastTime, the round trip of its FrameSync).
 	bool records = true;
-	for (NetQueue::PlayerTiming const & timing : NetQueue::Timings) {
+	for (int i = 0; i < 7; ++i) {
+		NetQueue::PlayerTiming const & timing = NetQueue::Timings[i];
 		records = records && timing.unknown_00 == 0 && timing.unknown_04 == 0 && timing.unknown_08 == 0
-			&& timing.RoundTrip == 0 && timing.Response == 20 && timing.LastTime == 0;
+			&& timing.Response == 20;
+		if (i == 0) {
+			records = records && timing.LastTime - msBefore <= msAfter - msBefore
+				&& static_cast<unsigned>(timing.RoundTrip) <= after - before;
+		} else {
+			records = records && timing.RoundTrip == 0 && timing.LastTime == 0;
+		}
 	}
 	Check("start: the records", records);
 	bool cleared = true;
@@ -513,8 +597,10 @@ void TestLoad()
 		&& EventClass::LatestFramesCRC[300 & 0xFF] == 0);
 	Check("load: the requests cleared", session.LoadGame == 0 && session.SaveGame == 0);
 	Check("load: CrcWait", NetQueue::CrcWait.StartTime == 300 && NetQueue::CrcWait.TimeLeft == 556);
-	Check("load: two waits", Waits.size() == 2 && Waits[0].First == 1 && Waits[1].First == 0
-		&& Waits[1].Interval == 180 && Waits[1].Timeout == 420 && Waits[1].Abort == 2400);
+	// Two waits, a packet each: the first wait's made the peer ready; the
+	// one between frames heard frame 300 (the first words were 0 after the
+	// first wait).
+	Check("load: two waits", Delivered == 2 && Reads == 4 && NetQueue::Timings[0].unknown_00 == 300 && Game::IsActive);
 
 	// Saved in the session as well: the key 0.
 	Fresh();
@@ -525,67 +611,106 @@ void TestLoad()
 	Check("load and save: the key 0", NetQueue::SyncKey == 0 && session.LoadGame == 0 && session.SaveGame == 0);
 
 	// The wait between frames: three times the response time when longer.
+	// With the mode's timeout 0, a response of 150 gives 450: no abort box
+	// opens and the peer's packet ends the wait well. With a response of 0
+	// the timeout is 0: the box opens at once and Abort ends the game (8,
+	// no box in a LAN game).
+	NetQueue::WaitTimes const saved = NetQueue::Waits[3];
+	NetQueue::Waits[3].FrameTimeout = 0;
 	Fresh();
+	AbortPressed = true;
 	Peer->Queue->AverageResponseTime = 150;
 	Game::Process_Network_Events();
 	Check("frame: the frame's check value kept", EventClass::LatestFramesCRC[50] == EventClass::CurrentFrameCRC);
-	Check("frame: the timeout of the response", Waits.size() == 1 && Waits[0].First == 0 && Waits[0].Timeout == 450);
+	Check("frame: the timeout of the response", Delivered == 1 && Game::IsActive && Log.empty()
+		&& NetQueue::Timings[0].unknown_00 == 50);
+	Fresh();
+	AbortPressed = true;
+	Game::Process_Network_Events();
+	Check("frame: the mode's timeout", Delivered == 0 && !Game::IsActive && Log.empty() && UI::FindDialog(0xEA) == nullptr);
+	NetQueue::Waits[3] = saved;
 }
 
 void TestWaitFailed()
 {
 	SessionClass & session = SessionClass::Instance;
-	// An Internet game's first wait: a player does not answer.
+	// The Internet exits turn the global channel's route off and on again:
+	// a channel with nothing queued.
+	IPXManagerClass & manager = IPXManagerClass::Instance;
+	auto * const global = new IPXGlobalConnClass(2, 2, 700, 0x1234, 0x4321);
+	global->Init();
+	manager.GlobalChannel = global;
+	NetQueue::WaitTimes const saved = NetQueue::Waits[4];
+
+	// An Internet game's first wait: a player does not answer (a silent
+	// peer) before the abort countdown (0 here) is up.
 	Fresh();
 	session.GameMode = 4;
 	Unsorted::CurrentFrame = 0;
 	session.SaveGame = 1;
 	Game::Network::DebugView = 1;
-	WaitAnswer = 7;
+	PeerScript = Script::Silent;
+	NetQueue::Waits[4].AbortDelay = 0;
+	global->unknown_C8 = false;
 	Game::Process_Network_Events();
+	NetQueue::Waits[4] = saved;
 	Check("7: the box", Log == V{"box MISSING:'TXT_SYSTEM_NOT_RESPONDING' suspended 1", "button MISSING:'TXT_OK'",
 		"statistics"});
+	Check("7: the results marked sent and kept", Game::StatisticsSent && Game::KeptResultsQueue.Count >= 1
+		&& Game::KeptResultsQueue.Items[Game::KeptResultsQueue.Count - 1].Size > 0);
 	Check("7: the game ended", session.Suspended == 0 && session.SaveGame == 0 && !Game::IsActive && !DebugPages::Shown
 		&& Game::Network::AbnormalEnd && session.SawCompletion && session.OutOfSync && !Game::GameRunning);
 	Check("7: nothing sent after", Peer->NumSendNoAck == 1 && Game::Network::FrameSyncCount == 1);
+	// The countdown is looked at before the reads: the peer is not asked.
+	Check("7: the peer not read, the route on again", Reads == 0 && global->unknown_C8);
 
-	// Left the game: no box, not seen to completion.
+	// Left the game: the abort box (the timeout 0 opens it at once) answers
+	// Abort; no box after, not seen to completion.
 	Fresh();
 	session.GameMode = 4;
 	Unsorted::CurrentFrame = 0;
-	WaitAnswer = 8;
+	PeerScript = Script::Silent;
+	AbortPressed = true;
+	NetQueue::Waits[4].Timeout = 0;
 	Game::Process_Network_Events();
+	NetQueue::Waits[4] = saved;
 	Check("8: no box", Log == V{"statistics"} && !session.SawCompletion && session.OutOfSync
 		&& Game::Network::AbnormalEnd && !Game::IsActive);
+	Check("8: the abort box closed", UI::FindDialog(0xEA) == nullptr && NetQueue::AbortDialogResult == 2);
 
-	// The abort box: not seen to completion.
+	// The abort box between frames with unknown_B04878 set: not seen to
+	// completion.
 	Fresh();
 	session.GameMode = 4;
-	Unsorted::CurrentFrame = 0;
-	WaitAnswer = 9;
+	PeerScript = Script::Silent;
+	AbortPressed = true;
+	NetQueue::unknown_B04878 = true;
+	NetQueue::Waits[4].FrameTimeout = 0;
 	Game::Process_Network_Events();
+	NetQueue::Waits[4] = saved;
 	Check("9: the box", Log == V{"box MISSING:'TXT_DISCON_ABORT' suspended 1", "button MISSING:'TXT_OK'", "statistics"}
 		&& !session.SawCompletion && session.OutOfSync);
 
-	// A LAN game's wait between frames: the scenarios differ; no Internet
-	// marks.
+	manager.GlobalChannel = nullptr;
+	delete global;
+
+	// A LAN game's wait between frames: the peer's FrameSync has another
+	// key, the scenarios differ; no Internet marks.
 	Fresh();
-	WaitAnswer = 2;
+	PeerScript = Script::BadKey;
 	Game::Process_Network_Events();
 	Check("2: the box", Log == V{"box MISSING:'TXT_SCENARIOS_DO_NOT_MATCH' suspended 1", "button MISSING:'TXT_OK'"});
 	Check("2: the LAN game ended", !Game::IsActive && !Game::Network::AbnormalEnd && !session.OutOfSync
-		&& Game::GameRunning && Waits.size() == 1);
+		&& Game::GameRunning && Delivered == 1);
 
+	// The peer's events find DoList full.
 	Fresh();
-	WaitAnswer = 3;
+	PeerScript = Script::Full;
 	Game::Process_Network_Events();
-	Check("3: the box", Log == V{"box MISSING:'TXT_QUEUE_FULL' suspended 1", "button MISSING:'TXT_OK'"});
+	Check("3: the box", Log == V{"box MISSING:'TXT_QUEUE_FULL' suspended 1", "button MISSING:'TXT_OK'"} && Delivered == 1);
 
-	// Any other reason: no box.
-	Fresh();
-	WaitAnswer = 5;
-	Game::Process_Network_Events();
-	Check("5: no box", Log.empty() && !Game::IsActive);
+	// (Wave 19b: the wait answers 0, 2, 3, 7, 8 or 9 only; the case of any
+	// other answer, no box, is not reachable.)
 }
 
 void TestEvery128()
@@ -608,7 +733,7 @@ void TestEvery128()
 	Check("128: the ProcessTime event", Built().size() == 1 && Built()[0].Type == EventType::ProcessTime
 		&& Built()[0].HouseIndex == 1 && Built()[0].Frame == 392 && Built()[0].ProcessTime.Time == 31);
 	Check("128: the counts start over", session.ProcessTicks == 0 && session.ProcessFrames == 0 && NetQueue::MySent == 1);
-	Check("128: the wait between frames", Waits.size() == 1 && Waits[0].Timeout == 420 && Waits[0].Sent == 1);
+	Check("128: the wait between frames", Delivered == 1 && NetQueue::Timings[0].unknown_00 == 384 && Game::IsActive);
 
 	// A response of 0: the timeout at least 120; no frames counted gives 0.
 	Fresh();
@@ -755,7 +880,7 @@ void TestProtocol2()
 	SessionClass::Instance.CommProtocol = 2;
 	Game::Network::DebugView = 1;
 	Game::Process_Network_Events();
-	Check("protocol 2, between sends", Waits.empty() && Sent_Count() == 0 && Game::Network::FrameSyncCount == 0
+	Check("protocol 2, between sends", Reads == 0 && Sent_Count() == 0 && Game::Network::FrameSyncCount == 0
 		&& !DebugPages::Shown && EventClass::LatestFramesCRC[50] == EventClass::CurrentFrameCRC);
 
 	// Frame 52 is: the packets and the wait.
@@ -763,29 +888,38 @@ void TestProtocol2()
 	SessionClass::Instance.CommProtocol = 2;
 	Unsorted::CurrentFrame = 52;
 	Game::Process_Network_Events();
-	Check("protocol 2, a send frame", Waits.size() == 1 && Sent_Count() == 1);
+	Check("protocol 2, a send frame", Delivered == 1 && Sent_Count() == 1);
 }
 
 void TestModem()
 {
-	// A modem game: the null-modem manager, its buffer and its packet
-	// length less 14: 19 bytes hold one Ally event (14 + 5), so two go in
-	// two packets.
+	// A modem game: the null-modem manager (connected through a scripted
+	// connection), its buffer and its packet length less 14: 19 bytes hold
+	// one Ally event (14 + 5), so two go in two packets. The wait reads the
+	// connection's FrameSync into the same buffer (over the second packet's
+	// first 14 bytes); Process_Serial passes it on (another house's).
 	Fresh();
 	SessionClass::Instance.GameMode = 1;
 	char buffer[200] = {};
-	NullModemClass::Instance.unknown_04 = buffer;
-	NullModemClass::Instance.MaxPacketLen = 33;
+	auto * const link = new ScriptedLink(4, 4, 700, 0x1234, 2, 3, 60, 0);
+	link->Init();
+	NullModemClass & modem = NullModemClass::Instance;
+	modem.unknown_04 = buffer;
+	modem.MaxPacketLen = 33;
+	modem.Connection = link;
+	modem.Connected = 1;
 	Fill_Out({Make(0, EventType::Ally, 3), Make(0, EventType::Ally, 3)});
 	EventClass::OutList.List[1][7] = 0x22;
 	Game::Process_Network_Events();
-	Check("modem: the manager and the buffer", Waits.size() == 1 && Waits[0].Manager == &NullModemClass::Instance
-		&& Waits[0].Buffer == buffer && Waits[0].Interval == 180 && Waits[0].Timeout == 420
-		&& Waits[0].Abort == 3600);
-	Check("modem: two packets", static_cast<unsigned char>(buffer[0]) == 0x1C && buffer[14] == 3 && buffer[15] == 0x22
+	Check("modem: the manager and the buffer", Delivered == 1 && ReadInto == buffer && Game::IsActive
+		&& NetQueue::Timings[0].unknown_00 == 50 && static_cast<unsigned char>(buffer[0]) == 0x19);
+	Check("modem: two packets", buffer[14] == 3 && buffer[15] == 0x22 && link->NumSendAck + link->NumSendNoAck == 2
 		&& Game::Network::FrameSyncCount == 2 && Built().size() == 2 && NetQueue::MySent == 2 && Sent_Count() == 0);
-	NullModemClass::Instance.unknown_04 = nullptr;
-	NullModemClass::Instance.MaxPacketLen = 0;
+	modem.Connected = 0;
+	modem.Connection = nullptr;
+	delete link;
+	modem.unknown_04 = nullptr;
+	modem.MaxPacketLen = 0;
 }
 
 void TestDoList()
@@ -819,9 +953,21 @@ void TestDoList()
 	bad.FrameInfo.CRC = 0x9999;
 	bad.FrameInfo.Delay = 2;
 	done.Add(bad);
-	Game::Process_Network_Events();
-	Check("out of sync: the steps", Log == V{"dump 0x9999", "box MISSING:'TXT_OUT_OF_SYNC' suspended 1",
+	std::string const back = W19uCrcWorld::Enter("w19n_netevents_test");
+	std::string sync;
+	{
+		// The dump's debug-page handlers take the place of the test's own
+		// (the last use of those).
+		W19uCrcWorld::Scope world;
+		Game::Process_Network_Events();
+		sync = W19uCrcWorld::Take("SYNC1.TXT");
+	}
+	W19uCrcWorld::Leave(back);
+	Check("out of sync: the steps", Log == V{"box MISSING:'TXT_OUT_OF_SYNC' suspended 1",
 		"button MISSING:'TXT_STOP'", "statistics"});
+	Check("out of sync: the dump", sync.rfind("RA2 Sync\r\n", 0) == 0
+		&& W19uCrcWorld::Has(sync, "Offending event:\r\n") && W19uCrcWorld::Has(sync, "CRC:          9999\r\n")
+		&& W19uCrcWorld::Has(sync, "Delay:        2\r\n"));
 	Check("out of sync: the game ended", !Game::IsActive && session.SaveGame == 0 && Game::Network::AbnormalEnd
 		&& session.SawCompletion && session.OutOfSync && !Game::GameRunning && done.Count == 1);
 }
@@ -871,7 +1017,7 @@ int main()
 
 	// The LAN manager's connection and the multicast connection.
 	IPXManagerClass & manager = IPXManagerClass::Instance;
-	Peer = new IPXConnClass(4, 4, 700, 0x1234, nullptr, 5, u"bob", 0);
+	Peer = new ScriptedPeer(4, 4, 700, 0x1234, nullptr, 5, u"bob", 0);
 	Peer->Init();
 	Multicast = new ConnectionClass(2, 2, 700, 0x1234, 2, 3, 60, 0);
 	Multicast->Init();
@@ -880,17 +1026,7 @@ int main()
 	manager.IPXStatus = 1;
 	manager.Listening = 1;
 
-	Pending::Handler wait{0x648710, [](int first, void * manager, int interval, int timeout, int abort, char * buffer,
-										int sent, NetQueue::PlayerTiming * timings) {
-		Waits.push_back(WaitCall{first, manager, interval, timeout, abort, buffer, sent, timings});
-		return WaitAnswer;
-	}};
-	Pending::Handler statistics{0x6C6F50, [](bool) { Log.push_back("statistics"); }};
-	Pending::Handler dump{0x64DEA0, [](EventClass * event) {
-		char text[32];
-		std::snprintf(text, sizeof text, "dump 0x%X", event != nullptr ? event->FrameInfo.CRC : 0u);
-		Log.push_back(text);
-	}};
+	W19uResults::Scope results([] { Log.push_back("statistics"); });
 	Pending::Handler show{0x5BC3C0, []() { Log.push_back("show"); }};
 	Pending::Handler pages{0x5BC450, [](int index) -> void * {
 		Log.push_back("page " + std::to_string(index));

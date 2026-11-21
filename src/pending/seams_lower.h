@@ -9,10 +9,13 @@
 // aborts unless a test installed a handler of that exact signature. When
 // the owner converts the function, the forwarder's callers call the real
 // member and the forwarder goes.
-//
-// None is open: MouseClass::Update (0x5BDDC0), the one wave 17b opened, is
-// converted (MapClass::MouseUpdate) and GScreenClass::GetInputAndUpdate
-// calls it.
 
 namespace Seam {
+
+// (?) The active mouse kept up (0x7B84D0, WWMouseClass's; a free
+// function: unless the flag at 0xB7816C is set, WWMouseClass::ActiveMouse,
+// when there is one, is updated by 0x7BA090). Handler signature void().
+// Audio::Service (0x406F70) calls it last.
+void WWMouseClass_UpdateActive();
+
 } // namespace Seam

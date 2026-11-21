@@ -598,6 +598,32 @@ public:
 	// `result`; the zero cell when nothing was found.
 	CellStruct * NearbyLocation(CellStruct * result, AbstractClass * near) const;
 
+	// (?) The techno waiting to enter QueueUpToEnter (+0x500) tries to get
+	// in. Without one: false. A dead one (IsAlive, +0x90) is forgotten:
+	// false. Not a techno (AbstractFlags): false. The object asks it for a
+	// link (slot 158, RequestLink); linked (AnswerPositive), it asks
+	// whether it may enter (QueryCanEnter): yes, the Enter mission is
+	// queued and started (slot 122), the queued techno becomes the
+	// destination (slot 288, second argument true) and is forgotten:
+	// true; no, no mission is queued (None, not started), the destination
+	// is cleared (slot 288 with null, true), the techno is forgotten and
+	// told NotifyUnlink: true. Not linked: an aircraft (slot 11, 2) waiting
+	// for a building (6) whose type has UnitReload and not UnitRepair
+	// (+0x16AA, +0x16A9) asks it for RequestLoading; false either way.
+	// Named by behavior; FootClass's per-frame update (0x4DA530) calls it
+	// when slot 118 says no.
+	bool EnterQueued();
+
+	// (?) The techno waiting to enter QueueUpToEnter (+0x500) heads for a
+	// free cell near it. Without one: false. One that is not a techno or
+	// is dead is forgotten: false. The place is NearbyLocation's; the zero
+	// cell (0xB0EA50) answers false with the techno kept. Otherwise that
+	// cell (MapClass::GetCellAt) becomes the destination (slot 288, second
+	// argument true) and the Move mission is queued, not started (slot
+	// 122): true. Named by behavior; AircraftClass (0x419C80) and
+	// FootClass (0x4D9290) call it.
+	bool ApproachQueued();
+
 	// Slot 235 (+0x3AC), YRpp IsCloseEnoughToAttack: whether the weapon
 	// this object would pick against `target` (slot 185) reaches it (slot
 	// 234). No class overrides it.

@@ -3,11 +3,14 @@
 // BeginDialog's parameter (pointer-sized since this wave, at +4 of the
 // WM_INITDIALOG block). Expected values by hand from the disassembly. The
 // Win32 dialog calls go to recorders (platform/window.h, windowops.h);
-// Game::CallBack (0x48D080, real since wave 19a) is counted by its audio
-// service (0x406F70, pending); there is no game window,
+// Game::CallBack (0x48D080, real since wave 19a) is counted at its
+// in-game movie question (tests/w19l_callbackprobe.h); there is no game
+// window,
 // so the message pump does nothing, and the dialog frame is clean, so
 // Refresh_Dialog_Frame does nothing either.
 // VERIFIES 0x6241F0
+#include "w19l_callbackprobe.h"
+
 #include "game/game.h"
 #include "game/globals.h"
 #include "game/mainloop.h"
@@ -137,7 +140,7 @@ int main()
 	// Game::CallBack (real since wave 19a) also services the global channel
 	// in GameMode 3 and 4 (Game::Service_Global_Channel, 0x48D1E0, real
 	// since wave 19a: with the IPX manager down it reads no packets).
-	Pending::Handler callback(0x406F70, [&callbacks] { ++callbacks; calls.push_back("callback"); });
+	CallBackProbe::Probe callback([&callbacks] { ++callbacks; calls.push_back("callback"); });
 	SessionClass & session = SessionClass::Instance;
 	char const * const name = reinterpret_cast<char const *>(std::uintptr_t{0x123});
 

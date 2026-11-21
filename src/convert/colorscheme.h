@@ -182,6 +182,13 @@ struct SchemeNode
 	DynamicVectorClass<ColorScheme *> * Schemes = nullptr; // +0x100
 };
 
+// The bucket vector's constructor for the palette table's entries
+// (0x628ED0): VectorClass's, with each element's key made empty (the
+// HashString constructor 0x4F4C20) in the block it uses, the caller's or a
+// new one. Declared here, before any use, so every bucket is made by it.
+template<>
+VectorClass<HashObject<HashString, SchemeNode *>>::VectorClass(int capacity, HashObject<HashString, SchemeNode *> * items);
+
 // (?) The table of the extra palettes' schemes, 0x10 bytes, made by the
 // first function that needs it (Instance stays null before). For every
 // colour of the list and every palette asked for, two schemes are made
@@ -190,12 +197,34 @@ struct SchemeNode
 // ColorScheme::Array). Named by behavior.
 struct PaletteSchemeTable
 {
-	// (?) The table, made when there is none yet: theater -1, both lists
-	// empty (growing by 10), and a hash table of 31 buckets (growing by
-	// 10) hashed by SchemeNameHash. Inlined into every function that
-	// reads the table (0x6263D0, 0x6267A0, 0x6269A0, 0x626AB0, 0x626C60,
-	// 0x626DA0). Named by behavior.
+	// (?) The table: theater -1, both lists empty (growing by 10), and a
+	// hash table of 31 buckets (growing by 10) hashed by SchemeNameHash.
+	// A list or the hash table that cannot be had stays null. Named by
+	// behavior.
+	PaletteSchemeTable();
+
+	// (?) Nothing without the hash table. Else, as ClearPaletteColors does
+	// (inlined): the colours' names of Instance - made first when there is
+	// none (quirk kept: the one being destroyed is Instance at its only
+	// caller) - freed and Instance's two lists emptied; then this table's
+	// lists deleted; every node of the hash table (walked as
+	// NextSchemeEntry walks it, each found again by its key) has its
+	// schemes deleted (SchemeNode::DeleteSchemes) and is freed; every
+	// bucket is emptied, the bucket array deleted and the hash table
+	// freed. The pointers are not cleared. Named by behavior.
+	~PaletteSchemeTable();
+
+	PaletteSchemeTable(PaletteSchemeTable const &) = delete;
+	PaletteSchemeTable & operator=(PaletteSchemeTable const &) = delete;
+
+	// (?) The table, made when there is none yet (the constructor, inlined
+	// into every function that reads the table: 0x6263D0, 0x6267A0,
+	// 0x6269A0, 0x626AB0, 0x626C60, 0x626DA0). Named by behavior.
 	static PaletteSchemeTable * Get();
+
+	// (?) Destroys and frees Instance and clears it; nothing without one.
+	// Named by behavior.
+	static void Destroy();
 
 	// (?) The schemes made over the palette `name` + the theater's
 	// extension + ".PAL" (upper-cased; a MIX member of 768 bytes of

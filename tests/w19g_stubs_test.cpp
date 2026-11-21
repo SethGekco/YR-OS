@@ -14,6 +14,8 @@
 // VERIFIES 0x6DC470
 // VERIFIES 0x763BE0
 // VERIFIES 0x565060
+#include "w19l_callbackprobe.h"
+
 #include "display/displayclass.h"
 #include "display/displaytacticalclass.h"
 #include "game/globals.h"
@@ -72,7 +74,7 @@ void TestGScreenInit()
 	map.MouseCursorIsMini = true;
 	// The game's idle work between MapClass::Init_Clear's steps services
 	// the sound (a pending seam of the network pass).
-	Pending::Handler sound(0x406F70, [] {});
+	CallBackProbe::Probe sound([] {});
 	map.GScreenInit(3);
 	Check("init: the cursor forgotten", map.MouseCursorLastIndex == 0 && !map.MouseCursorIsMini);
 	Check("init: the buttons laid out", DisplayClass::Buttons == &DisplayTacticalClass::Instance);

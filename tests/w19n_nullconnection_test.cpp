@@ -5,8 +5,9 @@
 // player is left or the house is a computer one; otherwise the line for
 // the error (0 "left", 1 "lost"; -1 shuts the null-modem connection down,
 // no line), the house's node name deleted, the house handed to the
-// computer (the seam 0x50A5C0, answered here) and, when the count drops to
-// one, the "just you" line. The lines go in the colour of the house's
+// computer (HouseClass::Become_Computer 0x50A5C0, wave 19b: not human any
+// more, named Computer and TXT_COMPUTER; no buildings here, so nothing
+// else) and, when the count drops to one, the "just you" line. The lines go in the colour of the house's
 // country for MessageDelay minutes (0.5 here: 450 frames). Expected values
 // by hand from the disassembly.
 // VERIFIES 0x5F0180
@@ -18,7 +19,6 @@
 #include "ipx/nullmodemclass.h"
 #include "messagelist/messagelistclass.h"
 #include "rules/rulesclass.h"
-#include "runtime/pending.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <new>
 #include <vector>
 
@@ -43,7 +44,7 @@ void Check(char const * what, bool ok)
 }
 
 HouseClass * Houses[3] = {};
-std::vector<HouseClass *> Handed; // the houses given to the computer (0x50A5C0)
+char16_t const * const HouseNames[3] = {u"alpha", u"beta", u"gamma"};
 
 // A font with a glyph for a .. z and the space, as tests/w18m_housedefeat_test.cpp.
 std::vector<unsigned short> symbols(0x10000, 0);
@@ -71,12 +72,13 @@ void Make_Font(BitFont & font)
 // The string table: the three labels the function asks for.
 void Load_Strings()
 {
-	static char const * const labels[3] = {"TXT_CONNECTION_LOST", "TXT_JUST_YOU_AND_ME", "TXT_LEFT_GAME"};
-	static char16_t const * const texts[3] = {u"%s lost", u"just you", u"%s left"};
-	StringTable::Labels = new CSFLabel[3]{};
-	StringTable::Values = new WideChar *[3];
-	StringTable::ExtraValues = new char *[3];
-	for (int i = 0; i < 3; ++i) {
+	static char const * const labels[4] = {"TXT_COMPUTER", "TXT_CONNECTION_LOST", "TXT_JUST_YOU_AND_ME",
+		"TXT_LEFT_GAME"};
+	static char16_t const * const texts[4] = {u"computer", u"%s lost", u"just you", u"%s left"};
+	StringTable::Labels = new CSFLabel[4]{};
+	StringTable::Values = new WideChar *[4];
+	StringTable::ExtraValues = new char *[4];
+	for (int i = 0; i < 4; ++i) {
 		std::strcpy(StringTable::Labels[i].Name, labels[i]);
 		StringTable::Labels[i].NumValues = 1;
 		StringTable::Labels[i].FirstValueIndex = i;
@@ -90,8 +92,8 @@ void Load_Strings()
 		}
 		StringTable::ExtraValues[i] = nullptr;
 	}
-	StringTable::LabelCount = 3;
-	StringTable::ValueCount = 3;
+	StringTable::LabelCount = 4;
+	StringTable::ValueCount = 4;
 	StringTable::IsLoaded = true;
 }
 
@@ -138,6 +140,43 @@ void Add_Node(char16_t const * name)
 	NodeNameType::Array.AddItem(node);
 }
 
+// Every house human again, its name, IQ and handicap as at the start (a
+// house handed over before would otherwise be handed the handicap of
+// 2 - 2 = 0 the second time).
+void Reset_Houses()
+{
+	for (int i = 0; i < 3; ++i) {
+		Houses[i]->IsHumanPlayer = true;
+		Houses[i]->PlainName[0] = 0;
+		Copy(Houses[i]->UIName, HouseNames[i]);
+		Houses[i]->IQLevel2 = 0;
+		Houses[i]->AIDifficulty = 0;
+		Houses[i]->TeamDelayTimer.TimeLeft = 0;
+	}
+}
+
+// Become_Computer's mark on a house: not human, named Computer and the
+// TXT_COMPUTER text, the top IQ (MaxIQLevels 7 here), the handicap of
+// difficulty 2 (AIDifficulty 0) with its team delay (30 plus 175 per index).
+bool Handed_Over(int i)
+{
+	HouseClass const & house = *Houses[i];
+	return !house.IsHumanPlayer && std::strcmp(house.PlainName, "Computer") == 0 && Same(house.UIName, u"computer")
+		&& house.IQLevel2 == 7 && house.AIDifficulty == 2 && house.TeamDelayTimer.TimeLeft == 30 + 175 * i;
+}
+
+// Only house `i` (-1: none) was handed to the computer.
+bool Only_Handed(int i)
+{
+	for (int k = 0; k < 3; ++k) {
+		bool const handed = !Houses[k]->IsHumanPlayer && Houses[k]->PlainName[0] != 0;
+		if (handed != (k == i)) {
+			return false;
+		}
+	}
+	return i < 0 || Handed_Over(i);
+}
+
 bool Node_Names(std::vector<char16_t const *> const & names)
 {
 	if (NodeNameType::Array.Count != static_cast<int>(names.size())) {
@@ -155,15 +194,16 @@ void TestNothing()
 {
 	SessionClass & session = SessionClass::Instance;
 	Clear_Messages();
-	Handed.clear();
+	Reset_Houses();
 	session.MPlayerCount = 1;
 	SessionClass::Destroy_Null_Connection(1, 0);
-	Check("one player: nothing", Lines().empty() && Handed.empty() && session.MPlayerCount == 1);
+	Check("one player: nothing", Lines().empty() && Only_Handed(-1) && session.MPlayerCount == 1);
 
 	session.MPlayerCount = 3;
 	Houses[2]->IsHumanPlayer = false;
 	SessionClass::Destroy_Null_Connection(2, 1);
-	Check("a computer house: nothing", Lines().empty() && Handed.empty() && session.MPlayerCount == 3
+	Check("a computer house: nothing", Lines().empty() && Houses[2]->PlainName[0] == 0 && Houses[0]->IsHumanPlayer
+		&& Houses[1]->IsHumanPlayer && Houses[1]->PlainName[0] == 0 && session.MPlayerCount == 3
 		&& Node_Names({u"beta", u"gamma"}));
 	Houses[2]->IsHumanPlayer = true;
 }
@@ -172,7 +212,7 @@ void TestLeft()
 {
 	SessionClass & session = SessionClass::Instance;
 	Clear_Messages();
-	Handed.clear();
+	Reset_Houses();
 	session.MPlayerCount = 3;
 	SessionClass::Destroy_Null_Connection(1, 0);
 	std::vector<TextLabelClass *> const lines = Lines();
@@ -184,7 +224,7 @@ void TestLeft()
 		Check("left: the deadline", reinterpret_cast<std::intptr_t>(lines[0]->UserData1) == 1450);
 	}
 	Check("left: the node name gone", Node_Names({u"gamma"}));
-	Check("left: the house to the computer", Handed.size() == 1 && Handed[0] == Houses[1]);
+	Check("left: the house to the computer", Only_Handed(1));
 	Check("left: one player fewer", session.MPlayerCount == 2);
 }
 
@@ -192,7 +232,7 @@ void TestLost()
 {
 	SessionClass & session = SessionClass::Instance;
 	Clear_Messages();
-	Handed.clear();
+	Reset_Houses();
 	session.MPlayerCount = 2;
 	SessionClass::Destroy_Null_Connection(2, 1);
 	std::vector<TextLabelClass *> const lines = Lines();
@@ -202,7 +242,7 @@ void TestLost()
 		Check("lost: just the two of us", Same(lines[1]->Text, u"just you") && lines[1]->ColorSchemeIndex == 9);
 	}
 	Check("lost: the node name gone", Node_Names({}));
-	Check("lost: the house to the computer", Handed.size() == 1 && Handed[0] == Houses[2]);
+	Check("lost: the house to the computer", Only_Handed(2));
 	Check("lost: one player left", session.MPlayerCount == 1);
 }
 
@@ -212,20 +252,20 @@ void TestShutdown()
 	Add_Node(u"beta");
 	Add_Node(u"gamma");
 	Clear_Messages();
-	Handed.clear();
+	Reset_Houses();
 	session.MPlayerCount = 3;
 	NullModemClass::Instance.SerialBuffer = static_cast<char *>(::operator new(16));
 	SessionClass::Destroy_Null_Connection(1, -1);
 	Check("-1: the connection shut down", NullModemClass::Instance.SerialBuffer == nullptr);
 	Check("-1: no line", Lines().empty());
-	Check("-1: the node name gone, the house handed over", Node_Names({u"gamma"}) && Handed.size() == 1
-		&& Handed[0] == Houses[1] && session.MPlayerCount == 2);
+	Check("-1: the node name gone, the house handed over", Node_Names({u"gamma"}) && Only_Handed(1)
+		&& session.MPlayerCount == 2);
 
 	// Another error: no line, the rest as for the others.
-	Handed.clear();
+	Reset_Houses();
 	SessionClass::Destroy_Null_Connection(2, 7);
 	Check("7: no line but the last one", Lines().size() == 1 && Same(Lines()[0]->Text, u"just you"));
-	Check("7: handed over", Handed.size() == 1 && Handed[0] == Houses[2] && session.MPlayerCount == 1
+	Check("7: handed over", Only_Handed(2) && session.MPlayerCount == 1
 		&& Node_Names({}));
 }
 
@@ -233,9 +273,12 @@ void TestShutdown()
 
 int main()
 {
-	Pending::Handler computer{0x50A5C0, [](HouseClass * house) { Handed.push_back(house); }};
 	static RulesClass rules;
 	rules.MessageDelay = 0.5;
+	rules.MaxIQLevels = 7;
+	for (int delay : {10, 20, 30}) {
+		rules.TeamDelays.AddItem(delay);
+	}
 	RulesClass::Instance = &rules;
 	static BitFont font;
 	Make_Font(font);
@@ -246,14 +289,13 @@ int main()
 
 	auto * const country = new HouseTypeClass; // left alive (see w17n_mainloop_test)
 	country->ColorSchemeIndex = 9;
-	char16_t const * const names[3] = {u"alpha", u"beta", u"gamma"};
 	for (int i = 0; i < 3; ++i) {
 		Houses[i] = new HouseClass; // left alive
 		Houses[i]->ArrayIndex = i;
 		Houses[i]->Type = country;
 		Houses[i]->ColorSchemeIndex = 5 + i; // not the colour used
 		Houses[i]->IsHumanPlayer = true;
-		Copy(Houses[i]->UIName, names[i]);
+		Copy(Houses[i]->UIName, HouseNames[i]);
 	}
 	HouseClass ** const savedItems = HouseClass::ArrayItems;
 	int const savedCount = HouseClass::ArrayCount;

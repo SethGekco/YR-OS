@@ -91,6 +91,46 @@ namespace Seam {
 // in wave 15b, display/displayclass.h; its caller Game::ChangeVideoMode,
 // 0x560BF0, calls it.)
 
+// (?) `text` added to the list box `list` in colour `color` (0x5E2820,
+// 384 bytes, the network dialogs' code; a __fastcall: `color` in ECX,
+// `text` in EDX, `list` behind; handler signature void(int, WideChar
+// const *, void *)): broken into lines that fit the box's width (at a
+// line feed or by words). NetQueue::Wait_For_Players (0x648710) and
+// NetQueue::Vote_Kick (0x64AD10) call it with colour -1.
+void List_Add_Text(int color, WideChar const * text, void * list);
+
+// (?) The null-modem game's reconnection (0x5F0120, 80 bytes, the modem
+// code; handler signature bool()): by the link's kind (the int at
+// 0xA8DB30) the modem's or the serial line's redial; whether the link is
+// back. NetQueue::Can_Continue (0x64B410) calls it.
+bool NullModem_Reconnect();
+
+// (?) A debug page cleared (0x5BCC90, 72 bytes, game/debugpages, thiscall;
+// handler signature void(void *)): its 80 by 25 characters spaces, their
+// colours 0, the page marked changed (+0x2734) and repainted (0x5BD490).
+// EventClass::Print_CRCs_Current_Player (0x64DEA0) clears page 4.
+void DebugPage_Clear(void * page);
+
+// (?) A line printed on a debug page (0x5BD1F0, 76 bytes, cdecl with the
+// arguments behind the format; handler signature void(void *, char const *,
+// char const *, int)). EventClass::Print_CRCs_Current_Player (0x64DEA0)
+// prints a house's name and a value ("House %s:%x\n", "%s Infantry:%x\n",
+// ...) or a value alone ("Logic:%x  \n", "My Frame:%d  \n", ...); the
+// executable's variadic call has (name, value) or (value), and here a value
+// alone comes with a null name. (game/debugpages' own forwarder,
+// Seam::DebugPages_Print in seams_net, takes two ints, which cannot carry
+// the name.)
+void DebugPage_Printf(void * page, char const * format, char const * name, int value);
+
+// (?) The processor's speed as the game measures it (0x5CAFC0, 450 bytes,
+// the middle range's; handler signature int()): 0 without a performance
+// counter (QueryPerformanceFrequency), else rounds of
+// QueryPerformanceCounter against rdtsc (50 and 1,000 counts long) until
+// three agree within 3, at most 20 rounds; the answer in MHz (?).
+// Game::SendStatisticsPacket (0x6C6F50) reports it for the sending player
+// ("CPS").
+int CPU_Speed();
+
 // (0x60C4A0 OwnerDraw::UpdateControlPosition was a seam here; converted
 // in wave 16a, ui/ownerdraw.h; its caller Game::ChangeVideoMode, 0x560BF0,
 // calls it. Its callback 0x60C0C0 is a seam in ui/ownerdrawposition.cpp.)

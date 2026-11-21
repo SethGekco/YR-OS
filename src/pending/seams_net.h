@@ -72,19 +72,6 @@ void ModemRegistryEntry_Construct(ModemRegistryEntry * self, int index);
 // it first, every time, so tests that count the idle calls answer it.
 void Audio_Service();
 
-// (?) The finished object of `self`'s factory for the kind (0x4FB0E0,
-// HouseClass, 1,426 bytes on the frontier; the kind, the heap index, the
-// naval flag and the cell; handler signature bool(HouseClass *, int, int,
-// bool, CellStruct const *)) placed at the cell: the Place event's work.
-// EventClass::Execute calls it.
-bool HouseClass_Place_Object(HouseClass * self, int kind, int heapID, bool naval, CellStruct const * cell);
-
-// (?) `self` handed to the computer (0x50A5C0, HouseClass, 2,375 bytes on
-// the frontier; handler signature void(HouseClass *)): a human house that
-// lost its player becomes a computer one ("Computer", the rules' IQ, its
-// objects' orders reset). SessionClass::Destroy_Null_Connection calls it.
-void HouseClass_Become_Computer(HouseClass * self);
-
 // (?) A line printed to the chat output (control 0x53F: the lobby's, host's
 // and guest's "EditOutput") of the topmost dialog that has one, the dialog
 // stack walked down (0x5E2700, 135 bytes, the network dialogs' code; cdecl

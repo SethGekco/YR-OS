@@ -94,6 +94,39 @@ bool ScenarioClass::ReadVariableNames(INIClass & ini)
 	return true;
 }
 
+// gamemd 0x689880 ScenarioClass::ReadGlobalVariableNames(INIClass &) (?)
+bool ScenarioClass::ReadGlobalVariableNames(INIClass & ini)
+{
+	char const * const section = "VariableNames"; // 0x83D824
+	// The key count is asked twice when it is below 50.
+	int const count = ini.GetKeyCount(section) < GlobalVariableCount ? ini.GetKeyCount(section) : GlobalVariableCount; // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char const * const key = ini.GetKeyName(section, i); // 0x526CC0
+		int const index = std::atoi(key);                    // 0x7C9BFD
+		if (index < 0 || index >= GlobalVariableCount) {
+			continue; // deliberate guard: unchecked in the original
+		}
+		ini.ReadString(section, key, nullptr, GlobalVariables[index].Name, 0x28); // +0x1C88; 0x528A10
+	}
+	return true;
+}
+
+// gamemd 0x68BE90 ScenarioClass::WriteWaypoints(INIClass &) (?)
+void ScenarioClass::WriteWaypoints(INIClass & ini)
+{
+	char const * const section = "Waypoints"; // through the pointer at 0x7F0E60
+	ini.Clear(section, nullptr);              // 0x5257C0
+	for (int i = 0; i < WaypointCount; ++i) {
+		CellStruct const & waypoint = Waypoints[i]; // +0x632
+		if (waypoint.X == UndefinedWaypointCell.X && waypoint.Y == UndefinedWaypointCell.Y) { // 0xB05458
+			continue;
+		}
+		char key[32];
+		std::snprintf(key, sizeof key, "%d", i); // wsprintfA (0x7E14B0); 0x817F6C
+		ini.WriteInteger(section, key, waypoint.X + waypoint.Y * 1000, 0); // 0x5275C0
+	}
+}
+
 // gamemd 0x68BDC0 ScenarioClass::ReadWaypoints(INIClass &) (?)
 void ScenarioClass::ReadWaypoints(INIClass & ini)
 {

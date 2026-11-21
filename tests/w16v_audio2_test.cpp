@@ -22,6 +22,8 @@
 // VERIFIES 0x4031F0
 // VERIFIES 0x40A9A0
 // VERIFIES 0x405E80
+#include "w19l_callbackprobe.h"
+
 #include "audio/audiobuffer.h"
 #include "audio/audiocontroller.h"
 #include "audio/dsounddriver.h"
@@ -89,7 +91,7 @@ void TestWait()
 	Waited = &level;
 	Clock = 7;
 	{
-		Pending::Handler callback{0x406F70, []() {
+		CallBackProbe::Probe callback{[]() {
 			++CallBacks;
 			Clock += 10;
 			if (CallBacks == 2) {
@@ -103,7 +105,7 @@ void TestWait()
 		Check("wait: no wait at the target", CallBacks == 0);
 	}
 	{
-		Pending::Handler callback{0x406F70, []() {
+		CallBackProbe::Probe callback{[]() {
 			++CallBacks;
 			Clock += 10;
 		}};

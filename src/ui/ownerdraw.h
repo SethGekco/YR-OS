@@ -353,6 +353,13 @@ void ReleaseDialogPalettes();
 ConvertClass * GetDialogYConvert();
 ConvertClass * GetDialogNConvert();
 
+// (?) Releases all the shell's art at the game's end (Game::FreeGameData):
+// the dialog shapes and palettes, the frame (UnloadFrame, inlined: only
+// when it is loaded), the in-game sidebar's shapes, palettes and
+// rectangles, and clears TabClass's art-loaded flag (0xB0FC0C).
+// Named by behavior.
+void ReleaseAllArt();
+
 // ---- The loading screen's palettes (wave 17a, shell pass) -------------------
 //
 // (?) LDSCRN.PAL, the side's (LDSCRNA.PAL or LDSCRNS.PAL, or one named by

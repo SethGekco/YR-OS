@@ -1,6 +1,7 @@
 // The game's idle work (wave 19a, network pass): Game::CallBack services
-// the sound first, every time (the audio service 0x406F70, a seam counted
-// here), asks the first in-game movie whether it waits (none, a null entry,
+// the sound first, every time (the audio service, Audio::Service 0x406F70,
+// real since wave 19b: with a stand-in device it reads the sound clock
+// once, which counts here, and finds no time passed), asks the first in-game movie whether it waits (none, a null entry,
 // a movie), services the global channel in a LAN or internet game
 // (Game::Service_Global_Channel 0x48D1E0, real since wave 19a: seen here by
 // the port probes' countdown it makes; tests/w19n_globalchannel_test.cpp
@@ -28,6 +29,8 @@
 #include "session/sessionclass.h"
 #include "session/wol.h"
 #include "w19n_fakechat.h"
+#include "audio/audiocontroller.h"
+#include "game/globals.h"
 
 #include <cstdio>
 #include <cstring>
@@ -48,6 +51,14 @@ void Check(char const * what, bool ok)
 }
 
 int AudioCalls = 0;
+
+// The sound clock: each reading counted, always the time of the last
+// service, so nothing is due.
+unsigned long long CountedClock()
+{
+	++AudioCalls;
+	return Audio::LastService;
+}
 
 // Whether the global channel was serviced since the last call: its first
 // run makes the port probes' countdown.
@@ -301,10 +312,18 @@ void TestModem()
 
 int main()
 {
-	Pending::Handler audio{0x406F70, []() { ++AudioCalls; }};
+	// A stand-in device (only its presence is asked) and the counting clock.
+	AudioDeviceTag * const savedDevice = Audio::Device;
+	auto const savedClock = Game::AudioGetTimeCallback;
+	alignas(8) static unsigned char deviceBytes[8];
+	Audio::Device = reinterpret_cast<AudioDeviceTag *>(deviceBytes);
+	Game::AudioGetTimeCallback = CountedClock;
 	TestPlain();
 	TestNetwork();
 	TestModem();
+	Check("the sound service not left busy", Audio::ServiceBusy == 0);
+	Game::AudioGetTimeCallback = savedClock;
+	Audio::Device = savedDevice;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

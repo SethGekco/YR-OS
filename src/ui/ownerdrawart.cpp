@@ -8,6 +8,7 @@
 #include "file/filesystem.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
+#include "sidebar/sidebarclass.h"
 
 #include <new>
 
@@ -436,6 +437,20 @@ void ReleaseDialogPalettes()
 	Delete_Convert(DialogNConvert);
 	Free_Palette(MainButtonPalette);
 	Delete_Convert(CloseButtonConvert);
+}
+
+// gamemd 0x72AC40 OwnerDraw::ReleaseAllArt() (?)
+void ReleaseAllArt()
+{
+	ReleaseDialogShapes();   // 0x72B130
+	ReleaseDialogPalettes(); // 0x72B230
+	// UnloadFrame (0x72DEF0) inlined: the same steps, the eight
+	// rectangles freed in their order.
+	UnloadFrame();
+	FreeSideShapes();   // 0x730100
+	FreeSidePalettes(); // 0x730400
+	FreeSideRects();    // 0x730530
+	TabClass::unknown_B0FC0C = false; // 0xB0FC0C
 }
 
 // ---- the loading screen's palettes -------------------------------------------

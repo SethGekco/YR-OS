@@ -8,11 +8,14 @@
 // `startMovie`; then the wait: each round the message pump (watched
 // through PeekMessageA, which sets the word on a chosen round) and, in a
 // campaign, a skirmish, the lobby or a suspended session, the game's
-// callback (watched through its first call, the pending audio service
-// 0x406F70); otherwise nothing while the main loop runs already. The
+// callback (watched at its in-game movie question,
+// tests/w19l_callbackprobe.h; its audio service 0x406F70 is real since
+// wave 19b); otherwise nothing while the main loop runs already. The
 // branch that runs a round of the main loop (Game::MainLoop, when it is
 // not running) is not driven here: it is the whole game's loop. Expected
 // values by hand from the disassembly.
+#include "w19l_callbackprobe.h"
+
 #include "game/globals.h"
 #include "game/mainloop.h"
 #include "graphics/surface.h"
@@ -312,7 +315,7 @@ void TestMovie()
 int main()
 {
 	Install();
-	Pending::Handler audio{0x406F70, []() {
+	CallBackProbe::Probe audio{[]() {
 		++Callbacks;
 		Log.push_back("callback");
 	}};

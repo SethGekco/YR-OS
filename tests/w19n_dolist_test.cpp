@@ -6,12 +6,18 @@
 // events due and not executed are carried out in order (Options of the
 // player opens its dialog, another player's not; Exit of the player asks
 // the game to end; another player's Exit ends its connection: the modem's
-// house handed to the computer through 0x50A5C0, the LAN's records moved
+// house handed to the computer (HouseClass::Become_Computer 0x50A5C0, wave
+// 19b: not human, the top IQ, named Computer, the handicap of difficulty
+// 2; no buildings, so nothing else), the LAN's records moved
 // up and its IPX connection deleted; while a recording plays back the
 // house becomes a computer house), late events of a network game are
 // skipped, FrameInfo compares the frame's CRC (a mismatch prints the dump,
-// 0x64DEA0 answered here, puts up the box with no dialog resource and
-// answers 0), the Internet game's statistics (0x6C6F50 answered here) and
+// EventClass::Print_CRCs_Current_Player 0x64DEA0, real since wave 19b:
+// SYNC0.TXT written in w19n_dolist_test.d with the offending event, see
+// tests/w19u_crcworld.h; puts up the box with no dialog resource and
+// answers 0), the Internet game's statistics (0x6C6F50, real since wave
+// 19b: their send through tests/w19u_resultsworld.h's online object logs,
+// and the send marks them sent) and
 // the giver-up and game-over marks; the MegaMission orders gathered and
 // grouped by runs (the real grouping, 0x64CDA0, wave 19a: its units, foot
 // units out of play on one cell of a two-cell map, count the grouping's
@@ -20,6 +26,8 @@
 // but the queue emptied). Expected values by hand from the disassembly.
 // VERIFIES 0x64C380
 #include "fakes.h"
+#include "w19u_crcworld.h"
+#include "w19u_resultsworld.h"
 
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
@@ -47,6 +55,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 #include <utility>
 #include <vector>
@@ -67,7 +76,6 @@ HouseClass * Houses[3] = {};
 std::vector<std::string> Log;
 std::vector<int> Asked;     // the members whose place the grouping asked, in order
 int GroupQueueCount = -1;  // MegaMissionList.Count at the first ask
-bool SendMarksSent = false;              // the statistics handler sets StatisticsSent
 
 // The hidden surface the out-of-sync box's frame is drawn on.
 struct Target : BSurface
@@ -181,7 +189,6 @@ void Fresh()
 	Log.clear();
 	Asked.clear();
 	GroupQueueCount = -1;
-	SendMarksSent = false;
 }
 
 int Run(void * connections = nullptr, void * timer = nullptr, void * records = nullptr)
@@ -375,8 +382,17 @@ void TestFrameInfo()
 	// Over: the dump, the box, 0; the events after it not looked at.
 	wait.TimeLeft = 5;
 	Fill({bad, Make(0, EventType::Options, 50)});
-	Check("CRC: out of sync, answered 0", Run(nullptr, &wait) == 0);
-	Check("CRC: the dump and the box", Log == (std::vector<std::string>{"dump 0x9999", "frame"}));
+	std::string const back = W19uCrcWorld::Enter("w19n_dolist_test");
+	std::string sync;
+	{
+		W19uCrcWorld::Scope world;
+		Check("CRC: out of sync, answered 0", Run(nullptr, &wait) == 0);
+		sync = W19uCrcWorld::Take("SYNC0.TXT");
+	}
+	W19uCrcWorld::Leave(back);
+	Check("CRC: the box", Log == (std::vector<std::string>{"frame"}));
+	Check("CRC: the dump with the event", sync.rfind("RA2 Sync\r\n", 0) == 0
+		&& W19uCrcWorld::Has(sync, "Offending event:\r\n") && W19uCrcWorld::Has(sync, "CRC:          9999\r\n"));
 	Check("CRC: not suspended after", SessionClass::Instance.Suspended == 0);
 	Check("CRC: nothing after it", !Executed(0) && !Executed(1) && Game::SpecialDialog == 0);
 
@@ -397,7 +413,23 @@ void TestConnections()
 	session.GameMode = 1;
 	Fill({Make(1, EventType::Exit, 50)});
 	Run(&IPXManagerClass::Instance);
-	Check("modem: to the computer", Log == std::vector<std::string>{"computer 1"} && session.MPlayerCount == 2);
+	{
+		HouseClass & handed = *Houses[1];
+		char16_t const cut[] = u"computer player name"; // 20 of the 22 characters
+		bool same = true;
+		for (int i = 0; i < 21; ++i) {
+			same = same && handed.UIName[i] == cut[i];
+		}
+		Check("modem: to the computer", Log.empty() && !handed.IsHumanPlayer && handed.IQLevel2 == 5
+			&& std::strcmp(handed.PlainName, "Computer") == 0 && same && session.MPlayerCount == 2);
+		// Difficulty 2 (AIDifficulty 0): TeamDelays[2] plus 175 for index 1.
+		Check("modem: the handicap", handed.AIDifficulty == 2 && handed.TeamDelayTimer.TimeLeft == 30 + 175);
+		// The names and the IQ cleared again for the playback case below.
+		handed.PlainName[0] = 0;
+		handed.UIName[0] = 0;
+		handed.IQLevel2 = 0;
+		handed.AIDifficulty = 0;
+	}
 
 	// A LAN game: the connection with the house's index; the records after
 	// it move up a place (up to the count less one); the connection
@@ -489,20 +521,14 @@ void TestStatistics()
 	Check("the player quits: sent", Log == std::vector<std::string>{"statistics"} && !session.SawCompletion
 		&& Game::ExitRequested);
 	// The player quits, one side left (house 1): sent, and again unless
-	// the first send marked it.
+	// the first send marked it; the real send marks it: once.
 	Fresh();
 	session.GameMode = 4;
 	Houses[2]->Defeated = true;
 	Fill({Make(0, EventType::Exit, 50)});
 	Run();
-	Check("the player quits last: sent twice", Log == (std::vector<std::string>{"statistics", "statistics"}));
-	Fresh();
-	session.GameMode = 4;
-	Houses[2]->Defeated = true;
-	SendMarksSent = true;
-	Fill({Make(0, EventType::Exit, 50)});
-	Run();
-	Check("the player quits last, marked: once", Log == std::vector<std::string>{"statistics"});
+	Check("the player quits last, marked by the send: once", Log == std::vector<std::string>{"statistics"}
+		&& Game::StatisticsSent);
 }
 
 } // namespace
@@ -515,6 +541,9 @@ int main()
 	static RulesClass rules;
 	rules.MaxIQLevels = 5;
 	rules.AlliesAllowed = false;
+	for (int delay : {10, 20, 30}) {
+		rules.TeamDelays.AddItem(delay);
+	}
 	RulesClass::Instance = &rules;
 	auto * const country = new HouseTypeClass; // left alive (see w17n_mainloop_test)
 	for (int i = 0; i < 3; ++i) {
@@ -562,20 +591,7 @@ int main()
 	Surface * const savedHidden = DSurface::Hidden;
 	DSurface::Hidden = &hidden;
 
-	Pending::Handler dump{0x64DEA0, [](EventClass * event) {
-		char text[32];
-		std::snprintf(text, sizeof text, "dump 0x%X", event != nullptr ? event->FrameInfo.CRC : 0u);
-		Log.push_back(text);
-	}};
-	Pending::Handler toComputer{0x50A5C0, [](HouseClass * house) {
-		Log.push_back("computer " + std::to_string(house->ArrayIndex));
-	}};
-	Pending::Handler statistics{0x6C6F50, [](bool) {
-		Log.push_back("statistics");
-		if (SendMarksSent) {
-			Game::StatisticsSent = true;
-		}
-	}};
+	W19uResults::Scope results([] { Log.push_back("statistics"); });
 
 	TestWindows();
 	TestExecute();

@@ -82,6 +82,31 @@ public:
 	// a null entry (the original reads its +0x28) is passed over.
 	static MPGameModeClass * Get(int modeIndex);
 
+	// (?) Every mode of the list deleted (slot 0 with 1, null entries
+	// passed over; the count read again each time). The list keeps its
+	// entries (quirk kept: they point at freed modes). WinMain's shutdown
+	// calls it. Named by behavior.
+	static void DeleteModes();
+
+	// (?) The lobby's list box of modes (`window`, an HWND in ECX) filled:
+	// LB_RESETCONTENT (0x184), then each mode of the list (the count read
+	// again each time) added (the owner-drawn list's add 0x4CD, its UIName)
+	// unless it is left out: in an internet game (GameMode 4) a mode
+	// without wolTourney when WOL::IsTournamentGame, and one without
+	// wolClanTourney when WOL::IsTeamLockedGame; when NetShare::ObserverRow
+	// is 0 and the first player row's node is an observer, a mode whose
+	// slot 47 says false; in a game of GameMode 5 (read once) a mode whose
+	// slot 16 says false. The mode numbered `modeIndex` (EDX) is selected
+	// (LB_SETCURSEL 0x186) and each added mode is its item's data
+	// (LB_SETITEMDATA 0x19A). Named by behavior.
+	static void FillModeList(void * window, int modeIndex);
+
+	// (?) The mode's INI, made on first use when the constructor's is gone:
+	// a new CCINIClass that reads INIFilename (+0x2C) when that file exists
+	// (CCINIClass::ReadCCFile, no digest check). RulesClass::Init reads the
+	// mode's rules from it. Named by behavior.
+	CCINIClass * GetINI();
+
 	// (?) Deletes every team (each through its deleting destructor; the
 	// count is read again each time) and clears the list through its
 	// vtable. Named by behavior.
@@ -434,8 +459,7 @@ public:
 	~MPManBattleClass() override;
 };
 
-// Free for all (RTTI name FreeForAll, vtable 0x7EE424). Slot 20 (0x5C5DD0)
-// is the dropdown, not converted.
+// Free for all (RTTI name FreeForAll, vtable 0x7EE424).
 class MPFreeForAllClass : public MPGameModeClass
 {
 public:
@@ -457,6 +481,14 @@ public:
 	// again: his team number is his index. True.
 	bool vt_entry_14(WideWstring * message) override;
 	bool vt_entry_18() override;
+
+	// Slot 20 (+0x50): the combo box `window` (an HWND) emptied
+	// (UI::ClearComboBox), then given two teams only: the one numbered
+	// `index` (the player's index is his team number in this mode) and the
+	// observers' (-1), each found by FindMPTeam (the teams made afresh when
+	// fewer than three) and added by MPTeam::AddToList when there is one;
+	// the first item selected (CB_SETCURSEL 0x14E with 0).
+	void PopulateTeamDropdownForPlayer(void * window, int index) override;
 
 	// Slot 16 (+0x40).
 	// gamemd 0x5C5E30 MPFreeForAllClass::vt_entry_40()
@@ -517,8 +549,7 @@ public:
 
 // Siege (RTTI name MultiplayerSiege, vtable 0x7EE6FC): one defender (team
 // number 1) against the attackers (team number 2); team number 0 is the
-// observers' as the mode reads it (in each player's SpectatorFlag). Slot
-// 33 (0x5CA800) is not converted.
+// observers' as the mode reads it (in each player's SpectatorFlag).
 class MPSiegeClass : public MPGameModeClass
 {
 public:
@@ -568,6 +599,16 @@ public:
 	// 0x5D6790).
 	// gamemd 0x5CA7F0 MPSiegeClass::UnfixAlliances() (?)
 	bool UnfixAlliances() override { return MPGameModeClass::UnfixAlliances(); }
+
+	// Slot 33 (+0x84): the start points (ScenarioClass::StartingCells) go
+	// to the defender first: the house of the first player node with team
+	// number 1 takes point 0 (marked taken); every other house that takes
+	// part (its country not MultiplayPassive) takes the cell slot 49
+	// (AssignStartingPositionsToHouse, through the vtable) picks for it,
+	// in house order. False, nothing set, without such a node, with its
+	// HouseIndex outside the houses, or with a passive defender; true
+	// otherwise. The argument is not read.
+	bool StartingPositionsToHouseBaseCells2(bool arg) override;
 
 	// Slot 48 (+0xC0): the mode's three teams appended to `teams`, in the
 	// order observers, defender, attackers. A team the list cannot take

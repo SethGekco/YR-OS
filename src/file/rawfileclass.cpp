@@ -45,6 +45,7 @@ RawFileClass::RawFileClass(char const * fileName)
 }
 
 // gamemd 0x65CA00 RawFileClass::~RawFileClass()
+// gamemd 0x65D3A0 RawFileClass::~RawFileClass() (deleting)
 RawFileClass::~RawFileClass()
 {
 	// Close, with HasHandle called directly rather than through the vtable

@@ -14,6 +14,7 @@
 // The fade by hand from the disassembly.
 #include "w17s_dialogworld.h"
 #include "w17s_gridids.h"
+#include "w19l_callbackprobe.h"
 
 #include "game/globals.h"
 #include "game/mainloop.h"
@@ -392,7 +393,7 @@ void TestFadeNot()
 {
 	SessionClass & session = SessionClass::Instance;
 	session.GameMode = 0;
-	Pending::Handler callback{0x406F70, []() { CallBack(); }};
+	CallBackProbe::Probe callback{[]() { CallBack(); }};
 
 	Setup();
 	session.InGameFrameActive = true;
@@ -434,7 +435,7 @@ void TestFadeRuns()
 	static char gameWindow;
 	Game::hWnd = &gameWindow; // so each pump counts (MessagePumpCount)
 	bool const savedActive = Game::IsActive;
-	Pending::Handler callback{0x406F70, []() { CallBack(); }};
+	CallBackProbe::Probe callback{[]() { CallBack(); }};
 	std::vector<std::string> const called{"callback", "tick"};
 
 	// A campaign: the callback runs until the painting code clears the flag

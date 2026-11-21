@@ -5,27 +5,35 @@
 // event's own MaxAhead first, MaxMaxAhead only grows), ProcessTime,
 // FallbackHost, LatencyFudge and GameSpeed (the player's own: no line),
 // Special, Destruct, RemovePlayer (a human, a computer, an internet
-// tournament), Place (the house's seam 0x4FB0E0, answered here), AddPlayer
-// (nothing), AddressChange (the node's address), AboutToExit (the master
-// queues its Exit; a fallback host becomes the master), and the object
-// kinds with no object. Expected values by hand from the disassembly.
+// tournament), Place (HouseClass::Place_Object 0x4FB0E0, real since wave
+// 19b and pinned by tests/w19m_houseplace_test.cpp: seen here through the
+// probe products of the house's finished lines), AddPlayer (nothing),
+// AddressChange (the node's address), AboutToExit (the master queues its
+// Exit; a fallback host becomes the master), and the object kinds with no
+// object. Expected values by hand from the disassembly.
 // VERIFIES 0x4C6CB0
 #include "event/eventclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "factory/factoryclass.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "game/mainloop.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ipx/ipxaddressclass.h"
-#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
 #include "target/targetclass.h"
+#include "unittype/unittypeclass.h"
+
+#include "fakes.h"
 
 #include <cstdio>
 #include <cstring>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -40,6 +48,59 @@ void Check(char const * what, bool ok)
 }
 
 HouseClass * Houses[3] = {};
+
+// A finished product HouseClass::Place_Object (0x4FB0E0) reaches: its
+// FindFactory (slot 100) keeps what it was asked and answers no factory,
+// so nothing is placed and the answer is false.
+class Product final : public FakeTechno
+{
+public:
+	BuildingClass * FindFactory(bool allowOccupied, bool requirePower) const override
+	{
+		Asked.emplace_back(allowOccupied, requirePower);
+		return nullptr;
+	}
+	mutable std::vector<std::pair<bool, bool>> Asked;
+};
+
+// A production line holding `product`, finished (the stage at 54), owned
+// by `house`.
+FactoryClass * Done_Line(Product & product, HouseClass & house)
+{
+	auto * const line = new FactoryClass;
+	line->Object = &product;
+	line->Production.Value = FactoryClass::StepCount;
+	line->Owner = &house;
+	return line;
+}
+
+// A type array lent for a scope.
+template<class T>
+struct Lent
+{
+	Lent(DynamicVectorClass<T *> & vector, T ** items, int count)
+		: Vector(vector), Items(vector.Items), Count(vector.Count), Capacity(vector.Capacity), Allocated(vector.IsAllocated)
+	{
+		vector.Items = items;
+		vector.Count = count;
+		vector.Capacity = count;
+		vector.IsAllocated = false;
+	}
+	~Lent()
+	{
+		Vector.Items = Items;
+		Vector.Count = Count;
+		Vector.Capacity = Capacity;
+		Vector.IsAllocated = Allocated;
+	}
+	Lent(Lent const &) = delete;
+	Lent & operator=(Lent const &) = delete;
+	DynamicVectorClass<T *> & Vector;
+	T ** Items;
+	int Count;
+	int Capacity;
+	bool Allocated;
+};
 
 EventClass Make(int house, EventType type)
 {
@@ -207,24 +268,58 @@ void TestHouses()
 	Check("RemovePlayer: no tournament, a computer house stays", !other.IsGameOver);
 	session.GameMode = 0;
 
-	// Place goes to the house's seam with the event's words.
-	HouseClass * placer = nullptr;
-	int placed[3] = {};
-	bool naval = false;
-	CellStruct cell{};
-	Pending::Handler place{0x4FB0E0, [&](HouseClass * self, int kind, int heap, bool isNaval, CellStruct const * where) {
-		placer = self;
-		placed[0] = kind;
-		placed[1] = heap;
-		placed[2] = 1;
-		naval = isNaval;
-		cell = *where;
-		return true;
-	}};
-	EventClass build(1, EventType::Place, AbstractType::BuildingType, 12, 7, CellStruct{40, 51});
-	build.Execute();
-	Check("Place: the house's seam", placer == &computer && placed[0] == 7 && placed[1] == 12 && placed[2] == 1
-		&& naval && cell.X == 40 && cell.Y == 51);
+	// Place: the event's house puts out the finished object of its line
+	// for the kind (HouseClass::Place_Object, 0x4FB0E0), seen through the
+	// probe products of the computer house's lines. A building type's
+	// BuildCat picks the line: 12 is a defense (5), the defenses' line; 11
+	// is not, the buildings' line. A unit's naval flag picks the ships'
+	// line over the vehicles' (none here: nothing asked). A cell other than
+	// the zero cell asks the product for a free factory without power
+	// (false, false), once; it answers none, so the placement ends there.
+	// The types are left alive, as the executable's are.
+	BuildingTypeClass * buildingTypes[13] = {};
+	buildingTypes[11] = new BuildingTypeClass;
+	buildingTypes[12] = new BuildingTypeClass;
+	buildingTypes[12]->BuildCat = 5; // +0xE08
+	UnitTypeClass * unitTypes[4] = {};
+	{
+		Lent<BuildingTypeClass> lentBuildings(BuildingTypeClass::Array, buildingTypes, 13);
+		Lent<UnitTypeClass> lentUnits(UnitTypeClass::Array, unitTypes, 4);
+		Product building;
+		Product defense;
+		Product ship;
+		computer.Primary_ForBuildings = Done_Line(building, computer);
+		computer.Primary_ForDefenses = Done_Line(defense, computer);
+		computer.Primary_ForShips = Done_Line(ship, computer);
+		using Asks = std::vector<std::pair<bool, bool>>;
+		Asks const once{{false, false}};
+
+		EventClass place(1, EventType::Place, AbstractType::BuildingType, 12, 7, CellStruct{40, 51});
+		place.Execute();
+		Check("Place: a defense type, the defenses' line, a cell: a free factory without power asked",
+			defense.Asked == once && building.Asked.empty() && ship.Asked.empty());
+		EventClass plain(1, EventType::Place, AbstractType::BuildingType, 11, 0, CellStruct{40, 51});
+		plain.Execute();
+		Check("Place: another building type, the buildings' line", building.Asked == once && defense.Asked == once);
+		EventClass vessel(1, EventType::Place, AbstractType::UnitType, 3, 7, CellStruct{40, 51});
+		vessel.Execute();
+		Check("Place: a naval unit, the ships' line", ship.Asked == once && building.Asked == once
+			&& defense.Asked == once);
+		EventClass vehicle(1, EventType::Place, AbstractType::UnitType, 3, 0, CellStruct{40, 51});
+		vehicle.Execute();
+		Check("Place: a vehicle, its line (none): nothing asked", ship.Asked == once && building.Asked == once
+			&& defense.Asked == once);
+		EventClass otherHouse(2, EventType::Place, AbstractType::BuildingType, 12, 0, CellStruct{40, 51});
+		otherHouse.Execute();
+		Check("Place: another house's (no lines): nothing asked", defense.Asked == once);
+
+		delete computer.Primary_ForBuildings;
+		delete computer.Primary_ForDefenses;
+		delete computer.Primary_ForShips;
+		computer.Primary_ForBuildings = nullptr;
+		computer.Primary_ForDefenses = nullptr;
+		computer.Primary_ForShips = nullptr;
+	}
 
 	// Special: the flags kept twice.
 	ScenarioClass * const scenario = ScenarioClass::Instance;

@@ -7,7 +7,6 @@
 #include "ipx/nullmodemclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
-#include "pending/seams_net.h"
 #include "platform/wcsicmp.h"
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
@@ -82,7 +81,7 @@ void SessionClass::Destroy_Null_Connection(int id, int error)
 		NodeNameType::Array.RemoveItem(index);
 		break;
 	}
-	Seam::HouseClass_Become_Computer(house); // 0x50A5C0
+	house->Become_Computer(); // 0x50A5C0
 	if (--session.MPlayerCount == 1) {
 		Format(text, 80, u"%s", StringTable::LoadString("TXT_JUST_YOU_AND_ME", nullptr, NullDlgSource, 0x1935)); // 0x8240B4, 0x831EA0
 		Put_Up(house, text);

@@ -14,8 +14,12 @@
 //    view; the dirty area {100, 100, 10, 10} moves with the scroll
 //    (ClearDirtyAreas: {110, 95, 10, 10}) and then down by the view's 20:
 //    {110, 115, 10, 10}.
-// The lasers (0x550240) and the rad beams (0x6591B0) are pending seams
-// whose handlers record their calls; the fogged objects' drawing
+// The lasers (LaserDrawClass::DrawAll, 0x550240, real since wave 19b) are
+// seen through the view stage's probe laser, recorded "lasers" when it is
+// drawn (tests/w19g_view.h); the rad beams' frame (RadBeam::DrawAll,
+// 0x6591B0, real since wave 19b) is counted by the view stage's probe beam
+// (a frame drawn after the lasers is recorded after them); the fogged
+// objects' drawing
 // (0x4D1890, real since wave 19a) is seen through tests/w19a_fogprobe.h,
 // which records the area of each run; the
 // psychic sensor question (0x43B150, real since wave 19a) is seen through
@@ -39,6 +43,7 @@
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -106,6 +111,7 @@ bool InOrder(std::vector<std::string> const & wanted)
 }
 
 World * world = nullptr;
+W19gView::Stage * beamStage = nullptr;
 LogSurface * screen = nullptr;
 LogSurface * tiles = nullptr;
 LogSurface * composite = nullptr;
@@ -140,7 +146,16 @@ void TestOverlayPass()
 	tactical.Redrawing = true;
 	tactical.field_D7C = true;
 	tactical.TacticalCoord1 = Point2D{1100, 2200};
+	int const beams = beamStage->BeamFrames();
 	tactical.Render(screen, false, 2);
+	// The rad beams' frame, seen through the stage's probe: one drawn
+	// after the lasers' entry is recorded right after it.
+	if (beamStage->BeamFrames() != beams) {
+		auto const lasers = std::find(events.begin(), events.end(), std::string("lasers"));
+		bool const inPlace = lasers != events.end() && beamStage->BeamFramesAtLasers() == beams
+			&& beamStage->BeamFrames() == beams + 1;
+		events.insert(inPlace ? lasers + 1 : events.end(), inPlace ? "beams" : "beams out of place");
+	}
 	std::vector<std::string> const wanted{"screen lock", "lasers", "beams", "screen lock", "screen unlock",
 		"screen unlock"};
 	Check("overlay pass: the surface's locks and the seams", events == wanted);
@@ -313,6 +328,7 @@ int main()
 				events.push_back(what);
 			}
 		});
+		beamStage = &stage;
 		TestOverlayPass();
 		TestScroll();
 		TestLongScroll();

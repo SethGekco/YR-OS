@@ -215,6 +215,44 @@ extern INetUtil * NetUtil; // 0xAC1170
 extern bool PumpHeld; // 0xB77DC2
 extern int ChatHeld;  // 0xB77DCC
 
+// (?) The pings of the abort box (wave 19b): how many it asked the
+// NetUtil object for (RequestPing, at most five; 0xB77780) and a count
+// the online code (not converted) keeps of their answers (0xB77CE0); the
+// box's procedure (0x64AE50) reads them, NetQueue::Wait_For_Players
+// clears both when a wait with connections ends well. Named by behavior.
+extern int PingsAsked;    // 0xB77780
+extern int PingsAnswered; // 0xB77CE0
+
+// Wave 19b, for Game::SendStatisticsPacket (0x6C6F50) and the kept
+// results (game/gametime.h): what the internet code (not converted) sets
+// when a game starts (0x7A7B60) and when it reads the servers list
+// (0x7A41C0). Zero / empty until it does.
+// YRpp's names (Unsorted.h; MERGE: YRpp keeps them with the game's
+// globals): the game's number on the service, the time it started (the C
+// runtime's time) and the product number of the game (0x2300).
+extern unsigned WOLGameID;              // 0xB779D4
+extern int PlanetWestwoodStartTime;     // 0xB77788
+extern int GameStockKeepingUnit;        // 0xB73814
+// (?) The product number the results carry (the constant at 0x84A234
+// copied); a world domination game played from this program with the flag
+// clear carries GameStockKeepingUnit instead. Named by behavior.
+extern int ResultsSKU;                  // 0xB77D6C
+// (?) This player's name on the service (narrow), and the name of the
+// game's first player (its host) (+0x24 of the channel's first entry).
+// Sizes not known: 16 bytes each, up to the next global the code uses.
+// Named by behavior.
+extern char PlayerName[16];             // 0xB77830
+extern char HostName[16];               // 0xB779E0
+// (?) The game results servers: the address and port the results go to
+// (and are sent again to, Send_First_Results), and a second pair the
+// results go to when SendStatisticsPacket's flag is set (no converted
+// caller sets it). Sizes not known: 128 bytes each, up to the next global
+// the code uses. Named by behavior.
+extern char GameresHost[128];           // 0xB77930
+extern int GameresPort;                 // 0xB76184
+extern char AltGameresHost[128];        // 0xB77CE8
+extern int AltGameresPort;              // 0xB75F5C
+
 // (?) The clock in seconds (the C runtime's time) when Game::CallBack
 // last pumped the online objects (0x89E9B0, zero in the image). Named by
 // behavior.

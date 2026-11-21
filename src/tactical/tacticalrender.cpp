@@ -14,6 +14,7 @@
 #include "drawing/shapedraw.h"
 #include "drawing/textprint.h"
 #include "ebolt/ebolt.h"
+#include "foggedobject/foggedobjectclass.h"
 #include "foot/footclass.h"
 #include "game/fpscounter.h"
 #include "game/gameoptionsclass.h"
@@ -32,6 +33,7 @@
 #include "mix/mixfileclass.h"
 #include "pending/seams_layers.h"
 #include "planning/planningtokenclass.h"
+#include "radbeam/radbeam.h"
 #include "platform/time.h"
 #include "platform/wprintf.h"
 #include "runtime/fpu.h"
@@ -181,7 +183,7 @@ void TacticalClass::ClearDirtyAreas(bool whole, int dx, int dy, RectangleStruct 
 			Point2D const at{screen.X - TacticalPos.X + DSurface::ViewBounds.X - 30,
 				DSurface::ViewBounds.Y - 15 + (screen.Y - TacticalPos.Y)};
 			if (Game::hWnd != nullptr) { // 0xB73550
-				Seam::CellClass_DrawBlankTile(cell, &at, clip); // 0x480180
+				cell->DrawBlankTile(&at, clip); // 0x480180
 			}
 		}
 	}
@@ -244,7 +246,7 @@ void TacticalClass::DrawTilesIn(RectangleStruct const * area, RectangleStruct co
 				CoordsToClient(&corner, &client); // 0x6D2140, its answer not read
 				client.X -= 30;
 				if (NotEmpty(tile) && NotEmpty(cut)) {
-					Seam::CellClass_DrawTile(here, &client, clip, false); // 0x480350
+					here->DrawTile(&client, clip, false); // 0x480350
 				}
 			}
 			++cell.X;
@@ -263,7 +265,7 @@ void TacticalClass::DrawTilesAround(CellStruct const * cell, RectangleStruct con
 	CoordsToScreen(&screen, &corner); // 0x6D1F10
 	if (own->Level < 2) { // +0x11B
 		Point2D const at{screen.X - TacticalPos.X - 30, screen.Y - TacticalPos.Y};
-		Seam::CellClass_DrawTile(own, &at, &DSurface::ViewBounds, false); // 0x480350
+		own->DrawTile(&at, &DSurface::ViewBounds, false); // 0x480350
 	}
 	int baseX = cell->X;
 	int baseY = cell->Y;
@@ -335,7 +337,7 @@ void TacticalClass::DrawTilesAround(CellStruct const * cell, RectangleStruct con
 			int const px = projected.X / 256;
 			int const py = projected.Y / 256 - AdjustForZ(0); // 0x6D20E0
 			Point2D const at{px - TacticalPos.X - 30, py - TacticalPos.Y};
-			Seam::CellClass_DrawTile(MapClass::Instance.GetCellAt(there), &at, &DSurface::ViewBounds, false);
+			MapClass::Instance.GetCellAt(there)->DrawTile(&at, &DSurface::ViewBounds, false);
 		}
 		++baseX;
 		++baseY;
@@ -346,19 +348,19 @@ void TacticalClass::DrawTilesAround(CellStruct const * cell, RectangleStruct con
 void TacticalClass::RedrawFoggedObjects(RectangleStruct const * first, RectangleStruct const * second, bool whole)
 {
 	if (whole) {
-		Seam::FoggedObjectClass_DrawIn(&DSurface::ViewBounds); // 0x4D1890
+		FoggedObjectClass::DrawIn(DSurface::ViewBounds); // 0x4D1890
 	} else {
 		if (NotEmpty(*first)) {
-			Seam::FoggedObjectClass_DrawIn(first);
+			FoggedObjectClass::DrawIn(*first);
 		}
 		if (NotEmpty(*second)) {
-			Seam::FoggedObjectClass_DrawIn(second);
+			FoggedObjectClass::DrawIn(*second);
 		}
 	}
 	if (VisibleCellCount > 0 && !whole) { // +0xE0
 		for (int i = 0; i < VisibleCellCount; ++i) {
 			RectangleStruct const box = VisibleCellBox(*this, VisibleCells[i]);
-			Seam::FoggedObjectClass_DrawIn(&box);
+			FoggedObjectClass::DrawIn(box);
 		}
 	}
 	// The dirty areas whether `whole` or not.
@@ -366,7 +368,7 @@ void TacticalClass::RedrawFoggedObjects(RectangleStruct const * first, Rectangle
 		for (int i = Drawing::DirtyAreas.Count - 1; i >= 0; --i) {
 			RectangleStruct const cut = DirtyInView(Drawing::DirtyAreas.Items[i]);
 			if (NotEmpty(cut)) {
-				Seam::FoggedObjectClass_DrawIn(&cut);
+				FoggedObjectClass::DrawIn(cut);
 			}
 		}
 	}
@@ -425,7 +427,7 @@ void TacticalClass::DrawTileExtrasIn(RectangleStruct const * area, RectangleStru
 				Point2D client;
 				CoordsToClient(&corner, &client); // 0x6D2140, its answer not read
 				client.X -= 30;
-				Seam::CellClass_DrawTileExtra(MapClass::Instance.GetCellAt(cell), &client, clip); // 0x4802A0
+				MapClass::Instance.GetCellAt(cell)->DrawTileExtra(&client, clip); // 0x4802A0
 			}
 			++cell.X;
 			--cell.Y;
@@ -662,7 +664,7 @@ void TacticalClass::Render(Surface * surface, bool redraw, int pass)
 	Seam::LaserDrawClass_DrawAll();      // 0x550240
 	EBolt::DrawAll();                    // 0x4C2830
 	LineTrail::UpdateAll();              // 0x556D40
-	Seam::RadBeam_DrawAll();             // 0x6591B0
+	RadBeam::DrawAll();                  // 0x6591B0
 	DrawRadialIndicators();              // 0x6DBE20
 	BeaconManagerClass::Instance.Draw(DSurface::Temp, bounds); // 0x89C3B0; 0x430AC0
 	DrawBand();                          // 0x6DA180
@@ -690,7 +692,7 @@ void TacticalClass::Render(Surface * surface, bool redraw, int pass)
 				}
 			}
 		} else {
-			if (Seam::TechnoClass_IsPsychicSensed(techno) // 0x43B150
+			if (techno->IsPsychicSensed() // 0x43B150
 				&& techno != nullptr
 				&& (techno->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0 // +0x14
 				&& !techno->InLimbo) { // +0x81

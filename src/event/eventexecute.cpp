@@ -22,7 +22,6 @@
 #include "ipx/ipxmanagerclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
-#include "pending/seams_net.h"
 #include "planning/planningtokenclass.h"
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
@@ -356,7 +355,7 @@ void EventClass::Execute()
 	case EventType::Place:
 		if (house != nullptr) { // called through unchecked in the executable
 			CellStruct const cell = Place.Location; // +0x13, copied to the stack
-			Seam::HouseClass_Place_Object(house, Place.RTTIType, Place.HeapID, Place.IsNaval != 0, &cell); // 0x4FB0E0
+			house->Place_Object(static_cast<AbstractType>(Place.RTTIType), Place.HeapID, Place.IsNaval != 0, &cell); // 0x4FB0E0
 		}
 		return;
 	case EventType::Options:

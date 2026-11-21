@@ -10,12 +10,12 @@ The `.CRT$XCU` list at 0x812004 holds 3944 function pointers, run in order by th
 |---|---:|---:|---|
 | constant | 1862 | 4206 | `inline constexpr` in initialvalues.h |
 | computed | 1767 | 1799 | dynamic initializers in initialvalues.cpp (the game's math at startup) |
-| constructor | 232 | 232 | 70 defined in initialvalues.cpp, 162 listed there as a comment table |
+| constructor | 232 | 232 | 71 defined in initialvalues.cpp, 161 listed there as a comment table |
 | other | 65 | 82 | not generated (notes in the TSV) |
 | empty | 18 | 18 | a marker each (nothing to convert) |
 | **total** | **3944** | **6337** | |
 
-Globals that got a constant: 4206 (17 named from YRpp); computed at startup: 1799 (2 named); constructed: 70 (33 named). Constant initializers storing to more than one global: 1100 (the largest 40 stores).
+Globals that got a constant: 4206 (17 named from YRpp); computed at startup: 1799 (2 named); constructed: 71 (33 named). Constant initializers storing to more than one global: 1100 (the largest 40 stores).
 
 Types of the constants: int 2883, double 758, short 507, unsigned char 30, bool 28.
 
@@ -79,6 +79,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 | `DynamicVectorClass<SuperClass *>` | 1 |
 | `DynamicVectorClass<TechnoTypeClass *>` | 1 |
 | `DynamicVectorClass<ObjectClass *>` | 1 |
+| `GameOptionsClass::GameOptionsClass` | 1 |
 | `DynamicVectorClass<EventClass *>` | 1 |
 | `DynamicVectorClass<PlanningTokenClass *>` | 1 |
 | `DynamicVectorClass<SlaveManagerClass *>` | 1 |
@@ -92,28 +93,27 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 120 |
-| inlined constructor of an unnamed class | 26 |
+| declared in src/ already | 122 |
+| inlined constructor of an unnamed class | 25 |
 | the constructor builds a base or member of the object; the object's own constructor is inlined | 7 |
-| the constructor is not named (FUN_) | 2 |
+| the constructor is not named (FUN_) | 1 |
 | argument &stack[-4] is not a constant | 1 |
 | element class EgoClass not defined under src/ | 1 |
 | inlined constructor of TiberianSunClassFactory | 1 |
 | element class HouseClass::BuildChoiceClass is nested or a template; a forward declaration cannot name it | 1 |
-| element UndoInfoStruct is held by value and needs its complete type (game headers are not included here) | 1 |
 | element class ShadowControlClass not defined under src/ | 1 |
 | element rc_ptr<WorldDominationTour::GameOption> is held by value and needs its complete type (game headers are not included here) | 1 |
 
 ## Globals declared under src/ already
 
-169 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 242 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+172 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 246 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886f90 (constant DSurface::SidebarBounds): src/graphics/surface.h, src/power/powerclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
 - 0x886f94 (constant): src/power/powerclass.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
 - 0x886f98 (constant): src/sidebar/sidebarclass.cpp, src/sidebar/sidebarlayout.cpp
 - 0x886f9c (constant): src/sidebar/sidebarclass.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
-- 0x886fa0 (constant DSurface::ViewBounds): src/alphashape/alphashapeclass.cpp, src/anim/animdraw.cpp, src/building/buildingclass.cpp, src/building/buildingdestroy.cpp, src/building/buildingdraw.cpp, src/buildinglight/buildinglightdraw.cpp, src/cell/cellclass.cpp, src/display/displayclass.cpp, src/display/displayslots.cpp, src/display/displaytacticalclass.cpp, src/display/displayview.cpp, src/ebolt/ebolt.cpp, src/foggedobject/foggeddraw.cpp, src/foot/footlines.cpp, src/graphics/surface.h, src/ionblast/ionblastclass.cpp, src/linetrail/linetrail.cpp, src/map/mapbridges.cpp, src/object/objectclass.cpp, src/overlaytype/overlaytypeclass.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.cpp, src/planning/planningupdate.cpp, src/radar/radarpanels.cpp, src/shell/radialindicator.cpp, src/sidebar/scrollclass.cpp, src/sidebar/sidebarlayout.cpp, src/spotlight/spotlightdraw.cpp, src/super/supereffects.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalobjects.cpp, src/tactical/tacticaloverlay.cpp, src/tactical/tacticalplace.cpp, src/tactical/tacticalrender.cpp, src/tactical/tacticalscan.cpp, src/tactical/tacticaltimer.cpp, src/techno/technolines.cpp, src/terrain/terrainclass.cpp, src/terrain/veinholemonsterclass.cpp
-- 0x886fa4 (constant): src/anim/animupdate.cpp, src/building/buildingdestroy.cpp, src/cell/cellclass.cpp, src/cell/cellshroud.cpp, src/display/displayclass.cpp, src/display/displaytacticalclass.cpp, src/foggedobject/foggeddraw.cpp, src/foot/footlines.cpp, src/map/mapclass.cpp, src/overlay/overlayclass.cpp, src/overlaytype/overlaytypeclass.cpp, src/particle/particledraw.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.cpp, src/planning/planningupdate.cpp, src/sidebar/scrollclass.cpp, src/sidebar/sidebarlayout.cpp, src/tactical/tacticaloverlay.cpp, src/tactical/tacticalrender.cpp, src/tactical/tacticalscan.cpp, src/techno/technolines.cpp, src/terrain/veinholemonsterclass.cpp, src/voxelanim/voxelanimupdate.cpp, src/wave/wavedraw.cpp
+- 0x886fa0 (constant DSurface::ViewBounds): src/alphashape/alphashapeclass.cpp, src/anim/animdraw.cpp, src/building/buildingclass.cpp, src/building/buildingdestroy.cpp, src/building/buildingdraw.cpp, src/buildinglight/buildinglightdraw.cpp, src/cell/cellclass.cpp, src/display/displayclass.cpp, src/display/displayslots.cpp, src/display/displaytacticalclass.cpp, src/display/displayview.cpp, src/ebolt/ebolt.cpp, src/foggedobject/foggeddraw.cpp, src/foot/footlines.cpp, src/graphics/surface.h, src/house/houseplacing.cpp, src/ionblast/ionblastclass.cpp, src/isotiletype/isotiledraw.cpp, src/laserdraw/laserdrawclass.cpp, src/linetrail/linetrail.cpp, src/map/mapbridges.cpp, src/object/objectclass.cpp, src/overlaytype/overlaytypeclass.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.cpp, src/planning/planningupdate.cpp, src/radar/radarpanels.cpp, src/radbeam/radbeam.cpp, src/shell/radialindicator.cpp, src/sidebar/scrollclass.cpp, src/sidebar/sidebarlayout.cpp, src/spotlight/spotlightdraw.cpp, src/super/supereffects.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalobjects.cpp, src/tactical/tacticaloverlay.cpp, src/tactical/tacticalplace.cpp, src/tactical/tacticalrender.cpp, src/tactical/tacticalscan.cpp, src/tactical/tacticaltimer.cpp, src/techno/technolines.cpp, src/terrain/terrainclass.cpp, src/terrain/veinholemonsterclass.cpp
+- 0x886fa4 (constant): src/anim/animupdate.cpp, src/building/buildingdestroy.cpp, src/cell/cellclass.cpp, src/cell/cellshroud.cpp, src/cell/celltiledraw.cpp, src/display/displayclass.cpp, src/display/displaytacticalclass.cpp, src/foggedobject/foggeddraw.cpp, src/foot/footlines.cpp, src/house/houseplacing.cpp, src/isotiletype/isotiledraw.cpp, src/map/mapclass.cpp, src/overlay/overlayclass.cpp, src/overlaytype/overlaytypeclass.cpp, src/particle/particledraw.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.cpp, src/planning/planningupdate.cpp, src/sidebar/scrollclass.cpp, src/sidebar/sidebarlayout.cpp, src/tactical/tacticaloverlay.cpp, src/tactical/tacticalrender.cpp, src/tactical/tacticalscan.cpp, src/techno/technolines.cpp, src/terrain/veinholemonsterclass.cpp, src/voxelanim/voxelanimupdate.cpp, src/wave/wavedraw.cpp
 - 0x886fa8 (constant): src/audio/vocclass.cpp, src/radar/radarclass.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/tabclass.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalobjects.cpp, src/tactical/tacticalposition.cpp, src/tactical/tacticaltimer.cpp, src/techno/technovoxel.cpp, src/ui/wwmouseclass.cpp
 - 0x886fac (constant): src/audio/vocclass.cpp, src/radar/radarclass.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalobjects.cpp, src/tactical/tacticalposition.cpp, src/tactical/tacticaltimer.cpp
 - 0x886fb0 (constant DSurface::WindowBounds): src/game/videomode.cpp, src/graphics/surface.h, src/movie/movie.cpp, src/scenario/scenarioclass.cpp
@@ -144,7 +144,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89c870 (constant): src/building/buildingslots.cpp
 - 0x89c8a0 (constant): src/buildingtype/buildingtypeclass.cpp, src/buildingtype/buildingtypeimage.cpp
 - 0x89c8b0 (constant): src/buildingtype/buildingtypesmall.cpp
-- 0x89c8d0 (constant): src/buildingtype/buildingtypeclass.cpp, src/buildingtype/buildingtypesmall.cpp
+- 0x89c8d0 (constant): src/buildingtype/buildingtypeclass.cpp, src/buildingtype/buildingtypeini.cpp, src/buildingtype/buildingtypesmall.cpp
 - 0x89ddb8 (computed): src/buildingtype/buildingtypeclass.cpp
 - 0x89ddf0 (constant): src/bullet/bulletclass.cpp, src/bullet/bulletclass.h, src/bullet/bulletdetonate.cpp
 - 0x89de30 (constant): src/bullet/bulletexplode.cpp, src/bullet/bulletmove.cpp, src/bullet/bulletupdate.cpp
@@ -156,7 +156,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89e748 (constant): src/cell/cellclass.cpp, src/cell/cellcrate.cpp
 - 0x89e778 (constant): src/cell/cellclass.cpp
 - 0x89e7b4 (computed): src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/game/globals.h
-- 0x89e7c0 (computed): src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/game/globals.h
+- 0x89e7c0 (computed): src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/celltiledraw.cpp, src/game/globals.h
 - 0x89e830 (constant): src/map/mapclass.cpp
 - 0x89e864 (computed): src/map/mapclass.cpp
 - 0x89e870 (computed): src/map/mapclass.cpp
@@ -196,7 +196,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x8b4028 (constant): src/coopcamp/coopcampoptions.cpp
 - 0xa80220 (constant RGBClass::White): src/bitfont/bitfont.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.h
 - 0xa83cd9 (constant): src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.h, src/tactical/tacticaldraw.cpp, src/ui/loadprogressmanager.cpp, src/ui/loadprogressmanager.h
-- 0xa8ef98 (constant): src/house/houseai.cpp, src/house/houseaithink.cpp, src/house/housebaseplan.cpp, src/house/houseclass.cpp, src/house/houseclass.h, src/house/houseconstruct.cpp, src/house/housediplomacy.cpp, src/house/houseendgame.cpp, src/house/houseenemy.cpp, src/house/houseevents.cpp, src/house/houseproduction.cpp, src/house/housesupertargets.cpp, src/house/houseupdate.cpp, src/house/housezones.cpp
+- 0xa8ef98 (constant): src/house/houseai.cpp, src/house/houseaithink.cpp, src/house/housebaseplan.cpp, src/house/houseclass.cpp, src/house/houseclass.h, src/house/houseconstruct.cpp, src/house/housediplomacy.cpp, src/house/houseendgame.cpp, src/house/houseenemy.cpp, src/house/houseevents.cpp, src/house/houseplacing.cpp, src/house/houseproduction.cpp, src/house/housesupertargets.cpp, src/house/houseupdate.cpp, src/house/housezones.cpp
 - 0xa8eff8 (constant): src/house/houseai.cpp, src/house/houseaithink.cpp, src/house/housebaseplan.cpp, src/house/houseclass.cpp, src/house/housediplomacy.cpp, src/house/houseupdate.cpp, src/house/housezones.cpp
 - 0xa8f160 (constant): src/locomotion/hoverlocomotionclass.cpp
 - 0xa8f180 (constant): src/locomotion/hoverlocomotionclass.cpp, src/locomotion/hoverlocomotionclass.h
@@ -206,6 +206,9 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xa8f234 (computed): src/infantry/infantryclass.cpp
 - 0xa8f280 (constant): src/infantrytype/infantrytypeclass.cpp
 - 0xa8f2cc (computed): src/infantrytype/infantrytypeclass.cpp, src/infantrytype/infantrytypeclass.h
+- 0xa8f2f8 (constant): src/command/commandkeys.cpp
+- 0xa8f638 (constant): src/command/commandkeys.cpp
+- 0xa8f758 (constant): src/command/commandkeys.cpp
 - 0xa9f9cc (constant LightningStorm::Coords): src/super/lightningstorm.h, src/super/supereffects.cpp
 - 0xa9f9f8 (constant): src/super/supereffects.cpp
 - 0xa9fa48 (constant PsyDom::Coords): src/super/psydom.h, src/super/supereffects.cpp
@@ -214,6 +217,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xaa013c (computed): src/ionblast/ionblastclass.cpp
 - 0xaa06d0 (constant): src/isotile/isometrictileclass.cpp, src/isotile/isometrictileclass.h
 - 0xaa105c (constant): src/cell/cellclass.cpp, src/isotiletype/isometrictiletypeclass.cpp
+- 0xabc210 (constant): src/isotiletype/isotiledraw.cpp
 - 0xabc5a8 (constant): src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
 - 0xabc5dc (computed): src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
 - 0xabc5e8 (computed): src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
@@ -223,7 +227,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xabccd8 (constant): src/layer/logicclass.cpp, src/layer/logicclass.h
 - 0xabd460 (constant): src/map/mapclass.h
 - 0xabd470 (constant): src/map/maphighbridges.cpp
-- 0xabd480 (constant): src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/mapclass.h, src/map/mapgscreen.cpp, src/map/maphighbridges.cpp, src/map/mapisopack.cpp, src/map/mapmouse.cpp, src/map/mapsearch.cpp, src/map/mapzones.cpp
+- 0xabd480 (constant): src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/mapclass.h, src/map/mapgscreen.cpp, src/map/maphighbridges.cpp, src/map/mapisopack.cpp, src/map/mapmouse.cpp, src/map/mapnoinit.cpp, src/map/mapsearch.cpp, src/map/mapzones.cpp
 - 0xabdc10 (constant): src/map/mapclass.cpp
 - 0xabde88 (computed): src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/mapclass.h, src/map/maphighbridges.cpp, src/map/mapshroud.cpp
 - 0xabee10 (constant): src/locomotion/mechlocomotionclass.cpp, src/locomotion/mechlocomotionclass.h
@@ -312,7 +316,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb0e99c (computed): src/team/teamai.cpp
 - 0xb0e9a8 (computed): src/team/teamai.cpp
 - 0xb0e9c8 (constant): src/team/teamtypeclass.h
-- 0xb0ea50 (constant): src/techno/technoclass.cpp, src/techno/technodiscover.cpp, src/techno/technoscore.cpp, src/techno/technoslots13.cpp, src/techno/technothreat.cpp
+- 0xb0ea50 (constant): src/techno/technoclass.cpp, src/techno/technoclass.h, src/techno/technodiscover.cpp, src/techno/technoenterqueue.cpp, src/techno/technoscore.cpp, src/techno/technoslots13.cpp, src/techno/technothreat.cpp
 - 0xb0ea90 (constant): src/techno/technoautotarget.cpp, src/techno/technoclass.cpp, src/techno/technocloak13.cpp, src/techno/technodeath.cpp, src/techno/technofire.cpp, src/techno/technolocomotor.cpp, src/techno/technotargeting.cpp, src/techno/technothreat.cpp, src/techno/technoupdate.cpp, src/techno/technoweapon.cpp
 - 0xb0eb24 (computed): src/techno/technoclass.cpp
 - 0xb0eb34 (computed): src/techno/technoclass.cpp, src/techno/technofire.cpp, src/techno/technoweapon.cpp
@@ -333,7 +337,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb0fe10 (constant): src/tactical/tacticalposition.cpp
 - 0xb0fe38 (constant): src/tactical/tacticalposition.cpp
 - 0xb1cfa8 (constant): src/unit/unitclass.cpp, src/unit/unitdrawshp.cpp
-- 0xb1cfb8 (constant): src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp
+- 0xb1cfb8 (constant): src/unit/unitclass.h, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp, src/unit/unitslots19.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp
 - 0xb1cfc0 (constant): src/techno/technodraw.cpp, src/techno/technovoxel.cpp, src/unit/unitclass.h, src/unit/unitdrawshp.cpp, src/unit/unitslots.cpp
 - 0xb1cfe8 (constant): src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp
 - 0xb1d0ac (computed): src/unit/unitclass.cpp, src/unit/unitini.cpp, src/unit/unitmouse.cpp
@@ -373,7 +377,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 | `inline DynamicVectorClass<SuperClass*>` | 2 |
 | `inline DynamicVectorClass<TechnoClass*>` | 2 |
 | `inline DynamicVectorClass<ObjectClass*>` | 2 |
-| `0x5fa350 FUN_005fa350` | 2 |
+| `0x5fa350 GameOptionsClass::GameOptionsClass` | 2 |
 | `inline DynamicVectorClass<AbstractClass*>` | 2 |
 
 ## Oddities

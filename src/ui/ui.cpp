@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
 
 // The static constructor builds the empty list (vtable 0x7EEC8C; no items,
 // IsInitialized set, growth 10); its atexit destructor is 0x5D4C90.
@@ -218,6 +219,114 @@ void * UI::GetDialogBelow(void * window)
 		}
 	}
 	return nullptr;
+}
+
+// gamemd 0x775700 UI::OpenDialog(HINSTANCE, int, HWND, DLGPROC, BOOL) (?)
+void * UI::OpenDialog(void * instance, int id, void * parent, Platform::DialogProc proc, bool show)
+{
+	// The entry is the one at the count as it was on entry.
+	int const index = DialogCount; // 0xB72F50
+	DialogStack[index] = DialogStackEntry{}; // 0xB72D28
+	void const * const dialogTemplate = GetResource(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(id)),
+		reinterpret_cast<char const *>(static_cast<std::uintptr_t>(5))); // 0x4A3B40; RT_DIALOG
+	if (dialogTemplate == nullptr) {
+		return nullptr;
+	}
+	++DialogCount;
+	void * const dialog = Platform::Create_Dialog_Indirect(instance, dialogTemplate, parent, proc, 0); // 0x7E1450
+	if (dialog == nullptr) {
+		--DialogCount; // read again
+		return nullptr;
+	}
+	++Unsorted::WSDialogCount; // 0xA8ED8C
+	AddModelessDialog(dialog); // 0x5D4E70
+	Platform::Enum_Child_Windows(dialog, &OwnerDraw::ScaleControl, 1); // 0x7E14E4; 0x775BC0
+	OwnerDraw::ScaleControl(dialog, 0);
+	DialogStack[index].Window = dialog;
+	DialogStack[index].Value = id;
+	if (show) {
+		Platform::Show_Window(dialog, 1); // 0x7E1498; SW_SHOWNORMAL
+	}
+	Platform::Set_Foreground_Window(dialog); // 0x7E14D0
+	Platform::Set_Focus(dialog);             // 0x7E13CC
+	TopDialog = dialog; // 0xB72F44
+	TopDialogValue = id; // 0xB72F48
+	return dialog;
+}
+
+namespace {
+
+// The element of `window` in OwnerDraw::Dialogs (FindValue 0x624760 on
+// 0xAC1B00), null when it has none.
+OwnerDrawDialogElement * Element_Of(void * window)
+{
+	OwnerDrawDialogElement * element = nullptr;
+	OwnerDraw::Dialogs.FindValue(window, &element);
+	return element;
+}
+
+bool Is_One_Of(int value, std::initializer_list<int> list)
+{
+	for (int const item : list) {
+		if (value == item) {
+			return true;
+		}
+	}
+	return false;
+}
+
+} // namespace
+
+// gamemd 0x622820 UI::RegisterWindow(HWND, LPARAM)
+void UI::RegisterWindow(void * window, int id)
+{
+	RegisterComboDropAndNewEditClasses(); // 0x60D450
+	OwnerDraw::PositionedDialog = window; // 0xAC48A8
+	// OwnerDraw::PrepareDialogChildControls(window, 0) inlined.
+	Platform::Enum_Child_Windows(window, &OwnerDraw::SetNeedsControlImage, 1); // 0x7E14E4; 0x60F760
+	OwnerDraw::SetNeedsControlImage(window, 1);
+	Platform::Enum_Child_Windows(window, &OwnerDraw::ReplaceEditWithListboxProc, 1); // 0x60F320
+	Platform::Enum_Child_Windows(window, &OwnerDraw::RegisterChildControlProc, 0); // 0x60F9A0
+	OwnerDraw::RegisterChildControlProc(window, 0);
+	Platform::Enum_Child_Windows(window, &OwnerDraw::SetNeedsControlImage, 0);
+	OwnerDraw::SetNeedsControlImage(window, 0);
+	OwnerDraw::ScaleControls(window); // 0x775BA0
+
+	if (OwnerDrawDialogElement * const element = Element_Of(window)) {
+		element->DialogID = id; // +0x6C
+	}
+	if (!SessionClass::Instance.IsInGameFrameActive()) { // 0x69BBE0
+		OwnerDraw::LoadNotInGameResources(window); // 0x60CF00
+	}
+	// The element is looked up again for each flag.
+	if (OwnerDrawDialogElement * const element = Element_Of(window)) {
+		element->SetHasTopPanelAnimation(
+			Is_One_Of(element->DialogID, {0xBC, 0xBD, 0x102, 0xC2, 0xC9, 0xBC6, 0x105, 0x6B, 0x113})); // +0xD5
+	}
+	if (OwnerDrawDialogElement * const element = Element_Of(window)) {
+		element->SetHasButtonAnimation(Is_One_Of(element->DialogID, {0xBC, 0xBD, 0x102, 0xC2, 0xC9, 0xBC6})); // +0xD6
+	}
+	if (OwnerDrawDialogElement * const element = Element_Of(window)) {
+		element->SetHasMainScreenAnimation(Is_One_Of(element->DialogID, {0x103, 0xBC7})); // +0xD7
+	}
+	if (OwnerDrawDialogElement * const element = Element_Of(window)) {
+		element->SetFlagD8(Is_One_Of(element->DialogID, {0x108, 0xBC6})); // +0xD8
+	}
+	Platform::Enum_Child_Windows(window, &OwnerDraw::InitCompactDialogControlsProc, 0); // 0x60AAB0
+	if (OwnerDraw::TrySetDialogLayoutBand1(window)) { // 0x60C540
+		// UpdateControlPosition inlined, from the executable's 640 x 480
+		// (the words at 0x7F5BE0 and 0x7F5BEC).
+		OwnerDrawLayoutSize base{640, 480};
+		OwnerDraw::UpdateControlPosition(window, &base);
+	} else if (OwnerDrawDialogElement * const element = Element_Of(window)) {
+		if (Is_One_Of(element->DialogID, {0x10D, 0xD9, 0xF0, 0xCE, 0x120, 0x121, 0x115, 0xD3, 0xCF, 0x11F, 0xC3, 0x11B,
+				0xE1, 0x11E, 0xC4, 0x130, 0xD0, 0xFC, 0x126})) {
+			element->SetLayoutBand(2); // +0xB0
+		}
+	}
+	Platform::Enum_Child_Windows(window, &OwnerDraw::ClassifyLayoutBand, 0);               // 0x60A330
+	Platform::Enum_Child_Windows(window, &OwnerDraw::ResetControlDrawModeAndTimerProc, 0); // 0x60A5B0
+	CenterWindow(window); // 0x777060
 }
 
 // gamemd 0x622650 UI::BeginDialog(LPCTSTR, Callback, DWORD)

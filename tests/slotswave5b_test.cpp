@@ -58,8 +58,11 @@ static void Check(char const * what, bool ok)
 }
 
 // Size and class id of one object against the pseudocode's constants.
+// `extra`: the bytes a class's own GetSizeMax adds (wave 19b:
+// TechnoTypeClass's, 0x7170A0, adds 4 and 4 an item for each of its 18
+// lists; the types made here have them empty: 72).
 static void CheckKind(char const * what, AbstractClass const & object, int size, unsigned a, unsigned b, unsigned c,
-	unsigned d)
+	unsigned d, int extra = 0)
 {
 	char text[96];
 	std::snprintf(text, sizeof text, "%s: Size", what);
@@ -75,10 +78,11 @@ static void CheckKind(char const * what, AbstractClass const & object, int size,
 	std::snprintf(text, sizeof text, "%s: GetClassID(null) is E_POINTER", what);
 	Check(text, object.GetClassID(nullptr) == static_cast<long>(0x80004003u));
 
-	// GetSizeMax goes through the Size slot: four bytes more, high half 0.
+	// GetSizeMax goes through the Size slot: four bytes more, high half 0
+	// (and the class's own bytes).
 	unsigned long long max = ~0ull;
 	std::snprintf(text, sizeof text, "%s: GetSizeMax", what);
-	Check(text, object.GetSizeMax(&max) == 0 && max == static_cast<unsigned long long>(size) + 4);
+	Check(text, object.GetSizeMax(&max) == 0 && max == static_cast<unsigned long long>(size) + 4 + extra);
 }
 
 // The smallest concrete AbstractClass: nothing overridden but the kind.
@@ -138,7 +142,7 @@ int main()
 		FakeAircraft aircraft;
 		CheckKind("Aircraft", aircraft, 0x6D8, 0x0E272DC2, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24);
 		AircraftTypeClass aircraftType;
-		CheckKind("AircraftType", aircraftType, 0xE10, 0xAE8B33D9, 0x11D2061C, 0x6000A4AC, 0xB55B0508);
+		CheckKind("AircraftType", aircraftType, 0xE10, 0xAE8B33D9, 0x11D2061C, 0x6000A4AC, 0xB55B0508, 72);
 		AITriggerTypeClass trigger;
 		CheckKind("AITriggerType", trigger, 0x110, 0xBA093524, 0x11D24CF4, 0x100026BC, 0x4DB08F4B);
 		FakeAnim anim;
@@ -157,7 +161,7 @@ int main()
 		FakeBuilding building;
 		CheckKind("Building", building, 0x720, 0x0E272DC6, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24);
 		BuildingTypeClass buildingType;
-		CheckKind("BuildingType", buildingType, 0x1798, 0xAE8B33DB, 0x11D2061C, 0x6000A4AC, 0xB55B0508);
+		CheckKind("BuildingType", buildingType, 0x1798, 0xAE8B33DB, 0x11D2061C, 0x6000A4AC, 0xB55B0508, 72);
 		TypedFakeBullet bullet;
 		CheckKind("Bullet", bullet, 0x160, 0x0E272DC9, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24);
 		// ~BulletTypeClass tells the rules: they stay installed.

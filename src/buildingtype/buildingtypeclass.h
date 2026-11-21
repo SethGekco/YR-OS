@@ -135,6 +135,23 @@ public:
 	// when its ".VXL" exists. Named by behavior.
 	void LoadTurretBarrelVoxels();
 
+	// Slot 25 (+0x64): the INI reader. The INI is reset and
+	// TechnoTypeClass's reader (0x712170) runs first; its failure is the
+	// answer. Then the rules' keys of the type's section (the field of
+	// each, its present value the default; types and sounds by name,
+	// kept when the key has none), the art's in the ImageFile section (a
+	// few elsewhere, as the original: CanHideThings and the second
+	// Foundation in the art's section of the type's ID, the turret's
+	// animation in the rules), FoundationData and FoundationOutside
+	// pointed at the shape's lists, the art loaded for the scenario's
+	// theater (LoadArt; ScenarioClass::Instance not checked), the state
+	// frames, the 21 animations, the voxel barrel, the upgrades' pictures
+	// and the docks (the offsets' vector grown when it is too small).
+	// WaterBound makes the speed type 5 or -1; Power and ExtraPower are
+	// split into a bonus and a drain; InvisibleInGame sets Invisible and
+	// clears RadarVisible; RotCount is 32 with a turret, else 1. True.
+	bool LoadFromINI(INIClass * ini) override;
+
 	// (?) The type's art for `theater` (-1 for none): the build-up shape
 	// unless DemandLoadBuildup (BuildupFile, ".SHP", the theater's letter,
 	// else the generic one; its frames as LoadBuildup counts them); the

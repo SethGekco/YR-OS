@@ -16,10 +16,11 @@
 // stand-in hidden surface, answered at once), so it answers 0. The
 // network's events (0x6475F0) are real since wave 19a (a frame between two
 // sends: the check value kept, the manager served); the player's CRC
-// printer (0x64DEA0) is a seam with a handler that logs; the all-players
-// printer (0x6516F0, converted: w18a_printcrcs_test.cpp) writes its file,
-// its product version (0x74FDC0, converted in wave 18b) logging from the
-// version resource it reads. The printers' path ends
+// printer (0x64DEA0, real since wave 19b) writes SYNC5.TXT (its lists and
+// debug pages from tests/w19u_crcworld.h), the all-players printer
+// (0x6516F0, converted: w18a_printcrcs_test.cpp) SYNC5_<slot>.TXT, both in
+// w18a_events_test.d and read back. The
+// printers' path ends
 // the program, so it runs in a child process (fork) that reports through a
 // pipe. The frame's CRC with every list empty is the
 // scenario randomizer's first draw (a captured twin). Expected values by
@@ -31,6 +32,8 @@
 // VERIFIES 0x64D9E0
 // VERIFIES 0x647260
 // VERIFIES 0x637550
+#include "w19u_crcworld.h"
+
 #include "drawing/drawing.h"
 #include "event/eventclass.h"
 #include "file/ccfileclass.h"
@@ -42,7 +45,6 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "planning/planningtokenclass.h"
-#include "platform/versionresource.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -58,6 +60,14 @@
 #include <vector>
 
 namespace {
+
+// The player's dump with the offending event (SYNC5.TXT, the player's
+// index 5), the file then removed.
+bool Dumped()
+{
+	std::string const text = W19uCrcWorld::Take("SYNC5.TXT");
+	return text.rfind("RA2 Sync\r\n", 0) == 0 && W19uCrcWorld::Has(text, "Offending event:\r\n");
+}
 
 int failures = 0;
 
@@ -406,9 +416,12 @@ void TestCampaign()
 	Put(0, late);
 	Put(1, Out_Of_Sync());
 	SessionClass::Instance.GameMode = 5;
-	Game::Process_Events();
+	{
+		W19uCrcWorld::Scope world;
+		Game::Process_Events();
+	}
 	Check("skirmish: stopped, the late event kept", !Game::IsActive && EventClass::DoList.Count == 2
-		&& EventClass::DoList.Head == 0 && Log == std::vector<std::string>{"current event"});
+		&& EventClass::DoList.Head == 0 && Log.empty() && Dumped());
 	HouseClass::ArrayCount = 0;
 
 	// DoList full: OutList emptied all the same, nothing added; recorded
@@ -573,9 +586,12 @@ void TestPlayback(ScenarioClass & scenario)
 	EventClass::DoList.Tail = 1;
 	Put(0, Out_Of_Sync());
 	Play(Frame(0, {}));
-	Game::Process_Events();
+	{
+		W19uCrcWorld::Scope world;
+		Game::Process_Events();
+	}
 	Check("playback: Execute_DoList refuses", !Game::IsActive && EventClass::DoList.Count == 1
-		&& Log == std::vector<std::string>{"current event"});
+		&& Log.empty() && Dumped());
 	HouseClass::ArrayCount = 0;
 	// A full DoList: the event is read and not added; the list's zeros
 	// (frame 0, late) all dropped after.
@@ -647,23 +663,13 @@ int PrintChild(int frame, int printFrame, bool syncDebug, std::string & said)
 		close(pipeEnds[0]);
 		static int out;
 		out = pipeEnds[1];
-		// The all-players printer's product version (it writes
-		// SYNC5_<slot>.TXT, read back by the parent): Product_Version_Text
-		// is converted (wave 18b), so the version resource it reads once
-		// per process (the child's first) logs instead.
-		Platform::GetVersionResourceHandler = [](Platform::VersionResource * resource) {
-			(void)!write(out, "all", 3);
-			*resource = Platform::VersionResource();
-			resource->Found = true;
-			resource->HasTranslation = true;
-			resource->Language = 0x0409;
-			resource->CodePage = 0x04B0;
-			resource->Strings.push_back({"\\StringFileInfo\\10331200\\ProductVersion", "1.0"});
-		};
-		Pending::Handler current{0x64DEA0, [](EventClass * event) {
-			std::string const text = std::string("current") + (event == nullptr ? " null" : " event");
-			(void)!write(out, text.data(), text.size());
-		}};
+		// The printers write SYNC5_<slot>.TXT and SYNC5.TXT, read back by
+		// the parent. (Wave 19b: the pipe stays empty; it used to carry
+		// the player's printer's handler and the version resource's read,
+		// which the in-process dumps now make first, once per process.)
+		(void)out;
+		// The player's printer's lists and debug pages.
+		(void)new W19uCrcWorld::Scope; // left alive: the child ends in Game::Exit
 		// Game::ShutDown's last callee, the game's data freed (not
 		// converted).
 		Pending::Handler data{0x6BE1C0, []() {}};
@@ -705,22 +711,29 @@ void TestPrint()
 {
 	std::string said;
 	std::remove("SYNC5_044.TXT");
+	std::remove("SYNC5.TXT");
 	int status = PrintChild(300, 300, true, said);
 	std::string const sync = ReadAll("SYNC5_044.TXT");
 	std::remove("SYNC5_044.TXT");
-	Check("print: all players, the frame's slot", status == 0 && said == "all"
+	Check("print: all players, the frame's slot", status == 0 && said.empty()
 		&& sync.find("\r\nSlot: 44\r\n") != std::string::npos && sync.find("CRC[44]=") != std::string::npos
-		&& sync.find("Offending") == std::string::npos);
+		&& sync.find("Offending") == std::string::npos && W19uCrcWorld::Take("SYNC5.TXT").empty());
+	// The player's printer: frame 301, no event.
 	status = PrintChild(301, 300, false, said);
-	Check("print: the current player", status == 0 && said == "current null");
+	std::string current = W19uCrcWorld::Take("SYNC5.TXT");
+	Check("print: the current player", status == 0 && said.empty() && current.rfind("RA2 Sync\r\n", 0) == 0
+		&& W19uCrcWorld::Has(current, "My Frame:301\r\n") && !W19uCrcWorld::Has(current, "Offending")
+		&& ReadAll("SYNC5_044.TXT").empty());
 	// The comparison is signed: a negative PrintCRCFrame is reached. (A
 	// negative frame, which the game never has, would index the sync log
 	// before its start under EnableMPSyncDebug; not tried.)
 	status = PrintChild(301, -5, false, said);
-	Check("print: a negative print frame", status == 0 && said == "current null");
+	current = W19uCrcWorld::Take("SYNC5.TXT");
+	Check("print: a negative print frame", status == 0 && said.empty()
+		&& W19uCrcWorld::Has(current, "My Frame:301\r\n"));
 	// Below the frame: nothing printed (the child goes on to its own exit).
 	status = PrintChild(299, 300, true, said);
-	Check("print: not yet", status == 99 && said.empty());
+	Check("print: not yet", status == 99 && said.empty() && W19uCrcWorld::Take("SYNC5.TXT").empty());
 	if (failures != 0) {
 		std::printf("last child: %d '%s'\n", status, said.c_str());
 	}
@@ -730,6 +743,9 @@ void TestPrint()
 
 int main()
 {
+	// The printers write SYNC5.TXT and SYNC5_<slot>.TXT, the recording its
+	// file: in this test's own directory.
+	std::string const back = W19uCrcWorld::Enter("w18a_events_test");
 	static ScenarioClass scenario;
 	ScenarioClass * const savedScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &scenario;
@@ -771,12 +787,6 @@ int main()
 	Surface * const savedHidden = DSurface::Hidden;
 	DSurface::Hidden = &hidden;
 
-	// The player's CRC printer (the child processes of TestPrint put their
-	// own in its place).
-	Pending::Handler current{0x64DEA0, [](EventClass * event) {
-		Log.push_back(event == nullptr ? "current null" : "current event");
-	}};
-
 	TestQueueOptions(*player);
 	TestNext();
 	TestQueueFront();
@@ -807,6 +817,7 @@ int main()
 	InputManagerClass::Instance = savedInput;
 	WWMouseClass::Instance = nullptr;
 	ScenarioClass::Instance = savedScenario;
+	W19uCrcWorld::Leave(back);
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

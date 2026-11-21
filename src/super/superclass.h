@@ -91,6 +91,12 @@ public:
 	// gamemd 0x6CE200 SuperClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Super; }
 
+	// Slot 3 (+0x0C) of the interface vtable at +0x04 (YRpp What_Am_I),
+	// the class's own copy: 0x39 directly, not through WhatAmI (0x6CE1F0:
+	// mov eax, 0x39; ret 4).
+	// gamemd 0x6CE1F0 SuperClass::What_Am_I() const
+	AbstractType What_Am_I() const override { return AbstractType::Super; }
+
 	// Slot 10 (+0x28): `object` has died. A dead owner or type is forgotten;
 	// a dead Animation is forgotten and AnimationGotInvalid set. `removed`
 	// is not read.

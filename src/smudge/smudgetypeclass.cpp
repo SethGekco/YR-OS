@@ -1,13 +1,19 @@
 #include "smudge/smudgetypeclass.h"
 
 #include "cell/cellclass.h"
+#include "drawing/shapedraw.h"
+#include "graphics/surface.h"
 #include "file/ccfileclass.h"
+#include "ini/iniclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
+#include "mix/mixfileclass.h"
 #include "platform/stricmp.h"
 #include "runtime/crc.h"
 #include "scenario/scenarioclass.h"
 #include "smudge/smudgeclass.h"
+#include "tactical/tacticalclass.h"
 #include "theater/theater.h"
 #include "trigger/triggerimage.h"
 
@@ -146,6 +152,62 @@ void SmudgeTypeClass::ComputeCRC(CRCEngine & crc) const
 	crc(Burn);       // +0x2A1
 	crc(Width);      // +0x298
 	crc(Height);     // +0x29C
+}
+
+// gamemd 0x6B56D0 SmudgeTypeClass::LoadFromINI(CCINIClass *)
+bool SmudgeTypeClass::LoadFromINI(INIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	if (!ObjectTypeClass::LoadFromINI(ini)) { // 0x5F92D0
+		return false;
+	}
+	Crater = ini->ReadBool(ID, "Crater", Crater); // +0x2A0, +0x24
+	Burn = ini->ReadBool(ID, "Burn", Burn);       // +0x2A1
+	Width = ini->ReadInteger(ID, "Width", Width);    // +0x298
+	Height = ini->ReadInteger(ID, "Height", Height); // +0x29C
+	// _makepath(name, null, null, ImageFile, extension) (0x7C9FF0): the
+	// file name, a dot unless the extension brings one, the extension.
+	char name[0x200] = {};
+	std::strcpy(name, ImageFile); // +0x1F8
+	if (Theater) { // +0x22C
+		// The theater's extension (0x7E1BC6 + theater * 0x70). The
+		// original indexes the table with whatever the scenario holds; an
+		// index outside the six theaters reads foreign bytes there and
+		// gives the bare ImageFile here (deliberate).
+		int const theater = ScenarioClass::Instance->Theater; // +0x1258
+		if (theater >= 0 && theater < 6) {
+			std::strcat(name, ".");
+			std::strcat(name, ::Theater::Array[theater].Extension);
+		}
+	} else {
+		std::strcat(name, ".SHP"); // 0x81834C
+	}
+	// Whatever Image held is overwritten, not freed (quirk kept).
+	Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false)); // +0xA4; 0x5B40B0
+	return true;
+}
+
+// gamemd 0x6B55F0 SmudgeTypeClass::DrawIt(Point2D const &, RectangleStruct const &, int, int, CellStruct const &) const
+void SmudgeTypeClass::DrawIt(Point2D const * point, RectangleStruct const * bounds, int smudgeData, int height,
+	CellStruct const * mapCoords) const
+{
+	SHPStruct * const image = GetImage(); // slot 39 (+0x9C)
+	if (image == nullptr) {
+		return;
+	}
+	Point2D at = *point;
+	// Deliberate change: a zero Width traps (integer division) in the
+	// original; here the part's offset is left out then.
+	if (smudgeData != 0 && Width != 0) {
+		int const column = smudgeData % Width; // +0x298
+		int const row = smudgeData / Width;
+		at.Y += (row + column) * -15;
+		at.X += ((row - column) * 60) / 2; // signed halving, toward zero
+	}
+	CellClass const * const cell = MapClass::Instance.GetCellAt(*mapCoords); // 0x87F7E8; 0x5657A0
+	int const zAdjust = -1 - TacticalClass::AdjustForZ(height); // 0x6D20E0
+	CC_Draw_Shape(DSurface::Temp, cell->LightConvert, image, 0, &at, bounds, 0xE00, nullptr, zAdjust, 0,
+		static_cast<short>(cell->Intensity_Terrain), 0, nullptr, 0, 0, 0); // 0x887314; +0x34, +0x10C signed; 0x4AED70
 }
 
 // gamemd 0x6B5550 SmudgeTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)

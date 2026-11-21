@@ -8,9 +8,10 @@
 // TXT_QUEUE_FULL while the session counts itself suspended, the game
 // stopped, an Internet game's end noted and its statistics sent). The
 // Win32 dialog calls go to recorders (platform/window.h, windowops.h);
-// the audio service of Game::CallBack (0x406F70; CallBack 0x48D080 is real
-// since wave 19a) and SendStatisticsPacket (0x6C6F50) are pending, with
-// handlers that log; StandardWndProc (0x622B50, real since wave 19a)
+// Game::CallBack (0x48D080, real since wave 19a; seen at its in-game movie
+// question, tests/w19l_callbackprobe.h) logs; SendStatisticsPacket
+// (0x6C6F50, real since wave 19b) logs its send through the online object
+// of tests/w19u_resultsworld.h; StandardWndProc (0x622B50, real since wave 19a)
 // answers WM_COMMAND and WM_MOVING with 0, WM_ERASEBKGND with 1 and the
 // WM_CTLCOLOR messages with the stock brush
 // (the callback presses the box's buttons through the procedure). The
@@ -22,6 +23,9 @@
 // VERIFIES 0x623120
 // VERIFIES 0x5BC400
 // VERIFIES 0x652230
+#include "w19l_callbackprobe.h"
+#include "w19u_resultsworld.h"
+
 #include "drawing/drawing.h"
 #include "event/eventclass.h"
 #include "game/debugpages.h"
@@ -425,10 +429,15 @@ void TestQueueFull()
 	DebugPages::Shown = true;
 	Game::GameRunning = true;
 	OnCallback = []() { Press(0x5AE); };
-	Pending::Handler statistics{0x6C6F50, [](bool flag) { Log.push_back(flag ? "statistics 1" : "statistics 0"); }};
-	event.Queue_Front();
-	Check("full, Internet: the steps", Log == V{"frame", "template 0xCE", "0x5B0 MISSING:'TXT_QUEUE_FULL'",
-		"0x5AE MISSING:'TXT_OK'", "show 1", "callback", "destroy", "statistics 0"});
+	{
+		W19uResults::Scope results([] { Log.push_back("statistics"); });
+		Game::StatisticsSent = false;
+		event.Queue_Front();
+		Check("full, Internet: the steps", Log == V{"frame", "template 0xCE", "0x5B0 MISSING:'TXT_QUEUE_FULL'",
+			"0x5AE MISSING:'TXT_OK'", "show 1", "callback", "destroy", "statistics"});
+		Check("full, Internet: the results sent once and kept", results.Sends() == 1 && Game::StatisticsSent
+			&& Game::KeptResultsQueue.Count == 1 && Game::KeptResultsQueue.Items[0].Size == results.LastLength);
+	}
 	Check("full, Internet: the marks", session.SawCompletion && session.OutOfSync && Game::Network::AbnormalEnd
 		&& !Game::GameRunning && !DebugPages::Shown && !Game::IsActive);
 
@@ -467,7 +476,7 @@ int main()
 	// Game::CallBack (real since wave 19a) also services the global channel
 	// in GameMode 3 and 4 (Game::Service_Global_Channel, 0x48D1E0, real
 	// since wave 19a; with the IPX manager idle it only pumps).
-	Pending::Handler callback{0x406F70, []() {
+	CallBackProbe::Probe callback{[]() {
 		++CallbackRounds;
 		Log.push_back("callback");
 		if (OnCallback) {

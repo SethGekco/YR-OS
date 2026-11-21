@@ -1,8 +1,10 @@
 // The internet game's firewall helper (wave 19a, network pass):
 // FirewallHelperClass::Reset, Detect_Once (already found: nothing; found
 // now, unchanged: no INI; changed: the INI's two keys and RA2MD.INI
-// written, in a directory of the test's own; the detection, pending
-// 0x5D9410, has a handler that answers a scripted behaviour), Read_Settings
+// written, in a directory of the test's own; the detection is real since
+// wave 19b: a source port given by the user answers 1 unchanged, and a
+// mangler that sees the port as it is answers 1 with Delta 0, changed),
+// Read_Settings
 // (the keys, their defaults; Behavior and Delta untouched), the two
 // behaviour scores, Reach_Cost and Contact_Retries (every bit, mixes, the
 // high bits and the bits they ignore), Send_Mangler_Query (the packet,
@@ -12,9 +14,9 @@
 // (the first packet of the product, command and id, later in the list;
 // the index back to 0; no answer by the time; the 60-tick default). The
 // IPX manager is up with a stand-in global channel that records its sends
-// and serves a list of received packets; Game::CallBack's audio service
-// (pending 0x406F70) has a handler that counts the rounds and may change
-// the world; the game mode is 0 so CallBack does nothing else. Expected
+// and serves a list of received packets; Game::CallBack is watched at its
+// in-game movie question (tests/w19l_callbackprobe.h), which counts the
+// rounds and may change the world; the game mode is 0 so CallBack does nothing else. Expected
 // values by hand from the disassembly.
 // VERIFIES 0x5D8FC0
 // VERIFIES 0x5D8FD0
@@ -28,11 +30,12 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
-#include "runtime/pending.h"
+#include "platform/winsock.h"
 #include "session/sessionclass.h"
 #include "winsock/firewallhelperclass.h"
 #include "winsock/udpinterfaceclass.h"
 #include "winsock/winsockinterfaceclass.h"
+#include "w19l_callbackprobe.h"
 
 #include <cstdio>
 #include <cstring>
@@ -59,10 +62,6 @@ bool Holds(std::string const & text, char const * part)
 	return text.find(part) != std::string::npos;
 }
 
-int Detections = 0;
-unsigned DetectedBehavior = 0;
-int DetectedDelta = 0;
-bool DetectedChange = false;
 
 // Runs Detect_Once in a directory of its own and answers what it wrote to
 // RA2MD.INI ("" for no file).
@@ -90,40 +89,6 @@ std::string Detect_Written()
 		rmdir("w19n_firewall.d");
 	}
 	return text;
-}
-
-void TestDetect()
-{
-	FirewallHelperClass & helper = FirewallHelperClass::Instance;
-	CCINIClass::INI_RA2MD.Clear(nullptr, nullptr);
-
-	helper.Behavior = 6;
-	Detections = 0;
-	Check("detect: already found, not asked, nothing written", Detect_Written().empty() && Detections == 0
-		&& helper.Behavior == 6);
-
-	helper.Reset();
-	Check("reset: Behavior 0", helper.Behavior == 0);
-
-	DetectedBehavior = 0x22;
-	DetectedChange = false;
-	Check("detect: unchanged, nothing written", Detect_Written().empty() && Detections == 1
-		&& helper.Behavior == 0x22);
-	Check("detect: unchanged, the INI untouched",
-		CCINIClass::INI_RA2MD.ReadInteger("MultiPlayer", "FirewallSettings", -5) == -5);
-
-	helper.Reset();
-	DetectedBehavior = 0x25;
-	DetectedDelta = 3;
-	DetectedChange = true;
-	std::string const written = Detect_Written();
-	Check("detect: changed, asked once more", Detections == 2 && helper.Behavior == 0x25 && helper.Delta == 3);
-	Check("detect: changed, RA2MD.INI written", Holds(written, "[MultiPlayer]")
-		&& Holds(written, "FirewallSettings=37") && Holds(written, "FirewallDelta=3"));
-	Check("detect: changed, the INI object holds them",
-		CCINIClass::INI_RA2MD.ReadInteger("MultiPlayer", "FirewallSettings", -5) == 0x25
-			&& CCINIClass::INI_RA2MD.ReadInteger("MultiPlayer", "FirewallDelta", -5) == 3);
-	CCINIClass::INI_RA2MD.Clear(nullptr, nullptr);
 }
 
 void TestRead()
@@ -276,6 +241,66 @@ std::vector<unsigned char> Query(unsigned short port, unsigned char flag)
 	return bytes;
 }
 
+// The detection's lookups (three different addresses for the built-in
+// names).
+Platform::WinsockHost * Three_Manglers(char const * name)
+{
+	static unsigned char bytes[4][4] = {{10, 0, 0, 1}, {10, 0, 0, 2}, {10, 0, 0, 3}, {10, 0, 0, 3}};
+	static unsigned char * addresses[2] = {nullptr, nullptr};
+	static Platform::WinsockHost host;
+	char const * const names[4] = {"mangler1.westwood.com", "mangler2.westwood.com", "mangler3.westwood.com",
+		"mangler.westwood.com"};
+	for (int i = 0; i < 4; ++i) {
+		if (std::strcmp(name, names[i]) == 0) {
+			addresses[0] = bytes[i];
+			host.Addresses = addresses;
+			return &host;
+		}
+	}
+	return nullptr;
+}
+
+void TestDetect()
+{
+	FirewallHelperClass & helper = FirewallHelperClass::Instance;
+	CCINIClass::INI_RA2MD.Clear(nullptr, nullptr);
+
+	helper.Behavior = 6;
+	SessionClass::Instance.unknown_301C = 0x1234; // the user's source port
+	Check("detect: already found, not asked, nothing written", Detect_Written().empty() && helper.Behavior == 6);
+
+	helper.Reset();
+	Check("reset: Behavior 0", helper.Behavior == 0);
+
+	Check("detect: the user's port, 1 unchanged, nothing written", Detect_Written().empty() && helper.Behavior == 1);
+	Check("detect: unchanged, the INI untouched",
+		CCINIClass::INI_RA2MD.ReadInteger("MultiPlayer", "FirewallSettings", -5) == -5);
+	SessionClass::Instance.unknown_301C = 0;
+
+	// Three manglers; the first sees the spare socket's port (the pool's
+	// next, 0x3001) as it is: 1, Delta 0, changed.
+	helper.Reset();
+	helper.Delta = 3;
+	helper.PortPool = 0x3000;
+	auto * const udp = new UDPInterfaceClass();
+	WinsockInterfaceClass::Instance = udp;
+	Platform::GetHostByNameHandler = &Three_Manglers;
+	Fresh_Channel({Answer(0x2C, 0xAA04, 0x7F000000, 0x3001, 0x3001)});
+	std::string const written = Detect_Written();
+	Check("detect: changed, found and written", helper.Behavior == 1 && helper.Delta == 0
+		&& Holds(written, "[MultiPlayer]") && Holds(written, "FirewallSettings=1") && Holds(written, "FirewallDelta=0"));
+	Check("detect: changed, the first mangler asked from the port, the socket closed", channel->Sends.size() == 1
+		&& channel->Sends[0].Host == 1 && channel->Sends[0].Port == 0x10E1 && channel->Sends[0].Id == 0x7F000000
+		&& channel->Sends[0].SocketThen != -1 && udp->NextSpareSocket == 0 && helper.PortPool == 0x3001);
+	Check("detect: changed, the INI object holds them",
+		CCINIClass::INI_RA2MD.ReadInteger("MultiPlayer", "FirewallSettings", -5) == 1
+			&& CCINIClass::INI_RA2MD.ReadInteger("MultiPlayer", "FirewallDelta", -5) == 0);
+	Platform::GetHostByNameHandler = nullptr;
+	WinsockInterfaceClass::Instance = nullptr;
+	delete udp;
+	CCINIClass::INI_RA2MD.Clear(nullptr, nullptr);
+}
+
 void TestQuery()
 {
 	FirewallHelperClass & helper = FirewallHelperClass::Instance;
@@ -389,19 +414,12 @@ int main()
 	manager.GlobalChannel = channel;
 	manager.IPXStatus = 1;
 	manager.Listening = 1;
-	Pending::Handler audio{0x406F70, []() {
+	CallBackProbe::Probe audio{[]() {
 		++Rounds;
 		if (OnRound) {
 			OnRound();
 		}
 	}};
-	Pending::Handler detect{0x5D9410, [](FirewallHelperClass * helper, bool * changed) -> unsigned {
-		++Detections;
-		helper->Delta = DetectedDelta;
-		*changed = DetectedChange;
-		return DetectedBehavior;
-	}};
-
 	TestDetect();
 	TestRead();
 	TestScores();

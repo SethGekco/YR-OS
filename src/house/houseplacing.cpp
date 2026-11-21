@@ -1,16 +1,214 @@
-// HouseClass: the start of a building's placement (wave 15b, middle range).
+// HouseClass: the start of a building's placement (wave 15b, middle range)
+// and the finished object put out (wave 19b).
 
 #include "house/houseclass.h"
 
+#include "audio/vocclass.h"
+#include "audio/voxclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "display/displayclass.h"
+#include "factory/factoryclass.h"
 #include "game/globals.h"
+#include "graphics/surface.h"
 #include "map/mapclass.h"
+#include "overlaytype/overlaytypeclass.h"
+#include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
 #include "session/sessionclass.h"
+#include "spawn/slavemanagerclass.h"
+#include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+#include "ui/wwmouseclass.h"
+
+// gamemd 0x4FB0E0 HouseClass::Place_Object(AbstractType, int, bool, CellStruct const*) (?)
+bool HouseClass::Place_Object(AbstractType kind, int index, bool naval, CellStruct const * cell)
+{
+	int buildCat = 0;
+	if (index >= 0) {
+		// The type is looked up for every kind; only a building's is read.
+		TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(kind, index); // 0x48DCD0
+		if (kind == AbstractType::Building || kind == AbstractType::BuildingType) {
+			// An index with no type is taken as no defense (deliberate: the
+			// original reads +0xE08 of null), as AbandonProduction does.
+			if (type != nullptr) {
+				buildCat = static_cast<BuildingTypeClass *>(type)->BuildCat; // +0xE08
+			}
+		}
+	}
+	FactoryClass * factory = nullptr;
+	switch (kind) {
+	case AbstractType::Unit:
+	case AbstractType::UnitType:
+		factory = naval ? Primary_ForShips : Primary_ForVehicles; // +0x53B8, +0x53B4
+		break;
+	case AbstractType::Aircraft:
+	case AbstractType::AircraftType:
+		factory = Primary_ForAircraft; // +0x53AC
+		break;
+	case AbstractType::Building:
+	case AbstractType::BuildingType:
+		factory = buildCat == 5 ? Primary_ForDefenses : Primary_ForBuildings; // +0x53CC, +0x53BC
+		break;
+	case AbstractType::Infantry:
+	case AbstractType::InfantryType:
+		factory = Primary_ForInfantry; // +0x53B0
+		break;
+	default:
+		return false;
+	}
+	if (factory == nullptr || !factory->IsDone()) { // 0x4CA130
+		return false;
+	}
+	TechnoClass * const techno = factory->GetObject(); // 0x4CA160
+	// The display's placement state is the map object's (0x87F7E8).
+	DisplayClass & map = DisplayClass::Instance;
+
+	if (!(cell->X == 0 && cell->Y == 0) && !(cell->X == -1 && cell->Y == -1)) { // the zero cell 0xA8EF98
+		// The original copies the cell over its own argument.
+		CellStruct const where = *cell;
+		if (techno == nullptr) {
+			return false;
+		}
+		BuildingClass * const building = techno->FindFactory(false, false); // slot 100
+		if (building == nullptr) {
+			return false;
+		}
+		building->SendCommand(RadioCommand::RequestLink, techno); // slot 158
+		CoordStruct const centre{where.X * 256 + 0x80, where.Y * 256 + 0x80, 0};
+		bool placed = false;
+		if (techno->Unlimbo(centre, DirType::North)) { // slot 54
+			if (techno->WhatAmI() == AbstractType::Building) { // slot 11
+				if (techno->SlaveManager != nullptr) { // +0x2D8
+					techno->SlaveManager->Deploy2(); // 0x6B0D60
+				}
+				BuildingTypeClass * const type = static_cast<BuildingClass *>(techno)->Type; // +0x520
+				if (type->FirestormWall) { // +0x16C0
+					MapClass::BuildingToFirestormWall(where, this, type); // 0x588570
+				} else if (type->ToOverlay != nullptr && type->ToOverlay->Wall) { // +0xE54, +0x2A8
+					MapClass::BuildingToWall(where, this, type); // 0x588750
+				}
+			}
+			factory->CompletedProduction(); // 0x4CA1A0
+			techno->SendCommand(RadioCommand::RequestEndProduction, building); // slot 158 with 12
+			AbandonProduction(kind, index, naval, false); // 0x4FAA10
+			placed = true;
+			if (this == CurrentPlayer) { // 0xA83D4C
+				if (techno->IsAlive && !techno->DiscoveredByCurrentPlayer) { // +0x90, +0x41B
+					techno->DiscoveredBy(this); // slot 102
+				}
+				VocClass::PlayGlobal(RulesClass::Instance->BuildingSlam, 0x2000, 1.0f, nullptr); // +0x6EC; 0x750920
+				if (!Unsorted::ArmageddonMode) { // 0xA8ED6B
+					map.SetActiveFoundationCopy(nullptr); // 0x4A8D50
+					map.CurrentBuildingCopy = nullptr;     // +0x1190
+					map.CurrentBuildingTypeCopy = nullptr; // +0x1194
+				}
+				map.SetActiveFoundation(nullptr); // 0x4A8BF0
+				map.CurrentBuilding = nullptr;              // +0x11A4
+				map.CurrentBuildingType = nullptr;          // +0x11A8
+				map.CurrentBuildingOwnerArrayIndex = -1;    // +0x11AC
+			}
+		} else {
+			if (this == CurrentPlayer) {
+				VoxClass::Play("EVA_CannotDeployHere"); // 0x82012C; 0x752700
+			}
+			if (!Unsorted::ArmageddonMode && this == CurrentPlayer) {
+				// The kept placement taken back, field by field.
+				map.CurrentBuilding = map.CurrentBuildingCopy;                                   // +0x1190
+				map.CurrentBuildingOwnerArrayIndex = map.CurrentBuildingOwnerArrayIndexCopy;     // +0x1198
+				map.CurrentFoundation_CenterCell = map.CurrentFoundationCopy_CenterCell;         // +0x1182
+				map.CurrentBuildingType = map.CurrentBuildingTypeCopy;                           // +0x1194
+				map.CurrentFoundation_TopLeftOffset = map.CurrentFoundationCopy_TopLeftOffset;   // +0x1186
+				map.CurrentFoundation_Data = map.CurrentFoundationCopy_Data;                     // +0x118C
+				if (map.CurrentBuildingTypeCopy != nullptr) {
+					map.SetActiveFoundation(map.CurrentBuildingTypeCopy->GetFoundationData(true)); // slot 36
+					Point2D point{0, 0};
+					WWMouseClass::Instance->GetCoords(&point); // 0x887640; slot 13
+					// 0x6D2280 on the tactical view (0x887324); its answer is
+					// not read. The original calls it without a null check;
+					// without a view the call is skipped (it changes nothing).
+					if (TacticalClass::Instance != nullptr) {
+						CoordStruct unused;
+						TacticalClass::Instance->ClientToCoords(&unused, point);
+					}
+					point.X -= DSurface::ViewBounds.X; // 0x886FA0
+					point.Y -= DSurface::ViewBounds.Y; // 0x886FA4
+					CellStruct clicked;
+					CoordStruct coords;
+					ObjectClass * object = nullptr; // the original zeroes the `index` argument's slot for it
+					// The original has the two flags written over its `naval`
+					// and `kind` argument slots; neither is read again on
+					// this path.
+					bool fogged;
+					bool shrouded;
+					map.ProcessClickCoords(&point, &clicked, &coords, &object, &fogged, &shrouded); // 0x692300
+					CellStruct result;
+					map.SetCursorPos(&result, &clicked); // 0x4A91B0
+				}
+				map.SetActiveFoundationCopy(nullptr);
+				map.CurrentBuildingCopy = nullptr;
+				map.CurrentBuildingTypeCopy = nullptr;
+			}
+		}
+		building->SendToFirstLink(RadioCommand::NotifyUnlink); // slot 157
+		if (!placed) {
+			return false;
+		}
+	} else {
+		if (techno == nullptr) {
+			return false;
+		}
+		BuildingClass * building = techno->FindFactory(false, true); // slot 100
+		if (building == nullptr) {
+			// An aircraft may leave from an occupied factory.
+			if (techno->WhatAmI() != AbstractType::Aircraft) {
+				return false;
+			}
+			building = techno->FindFactory(true, true);
+			if (building == nullptr) {
+				return false;
+			}
+		}
+		int const exit = building->KickOutUnit(techno, CellStruct{0, 0}); // slot 64; the zero cell 0xA8EF98
+		bool const out = exit == 2
+			|| (exit == 1 && building->WhatAmI() == AbstractType::Building && building->Factory != nullptr); // +0x524
+		if (!out) {
+			if (techno->WhatAmI() != AbstractType::Building) {
+				// Debug::Log (0x4068E0, a lone ret) of "Failed to exit object
+				// from factory - refunding money" (0x8249B0) is dropped.
+				AbandonProduction(kind, index, naval, false);
+			}
+			return false;
+		}
+		bool const announce = SessionClass::Instance.GameMode == 0 // 0xA8B238
+			? (IsHumanPlayer || IsInPlayerControl) // +0x1EC, +0x1ED
+			: this == CurrentPlayer;
+		if (announce) {
+			CoordStruct buffer;
+			CoordStruct const & at = *building->GetCoords(&buffer); // slot 18
+			// Each lepton coordinate divided by 256 toward zero (cdq, and 0xFF, sar 8).
+			CellStruct const where{static_cast<short>(at.X / 256), static_cast<short>(at.Y / 256)};
+			if (RadarEventClass::Create(6, where)) { // 0x65FA70
+				VoxClass::Play("EVA_UnitReady"); // 0x8249A0
+			}
+		}
+		factory->CompletedProduction();
+		AbandonProduction(kind, index, naval, false);
+	}
+
+	RegisterJustBuilt(techno); // 0x4FB6B0
+	BuildingClass * const maker = techno->FindFactory(false, true); // slot 100
+	if (maker != nullptr && maker->WhatAmI() == AbstractType::Building) {
+		int const sound = maker->Type->CreateUnitSound; // +0x520, +0xE74
+		if (sound != -1) {
+			CoordStruct const at = techno->Location; // +0x9C
+			VocClass::PlayAtPos(sound, at, 0); // 0x750E20
+		}
+	}
+	return true;
+}
 
 // gamemd 0x4FB840 HouseClass::BeginPlacement(BuildingClass *, TechnoClass *) (?)
 bool HouseClass::BeginPlacement(BuildingClass * factory, TechnoClass * building)

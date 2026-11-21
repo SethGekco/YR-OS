@@ -17,6 +17,8 @@
 // VERIFIES 0x721010
 // VERIFIES 0x721040
 // VERIFIES 0x4080F0
+#include "w19l_callbackprobe.h"
+
 #include "audio/audiocontroller.h"
 #include "audio/audiostream.h"
 #include "file/cdfileclass.h"
@@ -364,7 +366,7 @@ void TestClearAndWait()
 	CallBacks = 0;
 	Clock = 1000;
 	{
-		Pending::Handler callback{0x406F70, []() {
+		CallBackProbe::Probe callback{[]() {
 			++CallBacks;
 			Clock += 10;
 			if (CallBacks == 3) {
@@ -379,7 +381,7 @@ void TestClearAndWait()
 	CallBacks = 0;
 	Clock = 1000;
 	{
-		Pending::Handler callback{0x406F70, []() {
+		CallBackProbe::Probe callback{[]() {
 			++CallBacks;
 			Clock += 10;
 		}};

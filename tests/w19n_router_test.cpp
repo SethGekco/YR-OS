@@ -4,7 +4,8 @@
 // installed here) and a network interface that answers its local address.
 // The router's hello arrives on the manager's second global connection (a
 // real queue, as tests/w17n_ownertalk_test.cpp); the game's callback runs
-// while the host waits for it (the sound seam 0x406F70 answered here; the
+// while the host waits for it (seen at its in-game movie question,
+// tests/w19l_callbackprobe.h; the
 // global channel's service, Game::Service_Global_Channel 0x48D1E0, real
 // since wave 19a, finds the manager's empty global channel). Not covered:
 // the 1,800-tick wait that
@@ -29,6 +30,7 @@
 #include "session/sessionclass.h"
 #include "winsock/udpinterfaceclass.h"
 #include "winsock/winsockinterfaceclass.h"
+#include "w19l_callbackprobe.h"
 
 #include <cstdio>
 #include <cstring>
@@ -331,7 +333,7 @@ void TestWait()
 
 int main()
 {
-	Pending::Handler audio{0x406F70, []() { ++Callbacks; }};
+	CallBackProbe::Probe audio{[]() { ++Callbacks; }};
 	Platform::CreateProcessHandler = [](char const * application, char const * commandLine) -> void * {
 		if (std::strcmp(application, "mphmd.exe") == 0) {
 			Started.emplace_back(commandLine);

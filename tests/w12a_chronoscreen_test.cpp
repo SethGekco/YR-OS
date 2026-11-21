@@ -5,8 +5,10 @@
 // Expected values by hand from the disassembly. GScreenClass::Render
 // (0x4F4480, converted in wave 14a) runs for real: the tactical passes
 // (0x6D3D10, converted in wave 19g) run on the stage of tests/w19g_view.h,
-// whose notes (a redraw's fogged objects in pass 1, the laser draws and
-// rad beams of pass 2) are recorded with the surface they were drawn on;
+// whose notes (a redraw's fogged objects in pass 1, the laser draws of
+// pass 2) are recorded with the surface they were drawn on, and whose
+// probe beam counts the rad beams' frames (RadBeam::DrawAll, 0x6591B0,
+// real since wave 19b);
 // pass 2 locks and unlocks the surface it draws on; the tab layer (0x6D0A20, converted in wave
 // 15g) runs on the w15g_tabstage.h stage, whose radar seam, reached once a
 // render, counts the renders. Its last step (the map
@@ -353,6 +355,7 @@ int main()
 	ChronoScreenEffect::FullDuration = 30;
 	world.Scenario.PauseCount = 0;
 	int const redraws = MapClass::Instance.Redraws;
+	int const beamFrames = stage.BeamFrames();
 	ChronoScreenEffect::Update();
 	Check("update 2: the view filled white", composite.Fills == 1 && composite.FillColor == 0xFFFFu
 		&& composite.FillClip == &DSurface::ViewBounds && composite.FillArea == &DSurface::ViewBounds);
@@ -373,8 +376,12 @@ int main()
 	// for the pass, locked again and unlocked by the pixel effects (detail
 	// level 2, a 16-bit surface), unlocked at the end: two unlocks more.
 	Check("update 2: the three tactical passes and the tab layer drawn into the snapshot, a full redraw",
-		notes == std::vector<std::string>{"fogged tiles", "lasers snap", "beams snap"} && tabSaw
+		notes == std::vector<std::string>{"fogged tiles", "lasers snap"} && tabSaw
 		&& DSurface::Temp != snap);
+	// The rad beams' frame once, after the lasers (the pass draws both on
+	// the snapshot).
+	Check("update 2: the rad beams drawn once, after the lasers", stage.BeamFrames() == beamFrames + 1
+		&& stage.BeamFramesAtLasers() == beamFrames);
 	Check("update 2: the composite back, phase 3 for the full duration", DSurface::Composite == &composite
 		&& !ChronoScreenEffect::DrawingSnapshot && ChronoScreenEffect::Status == 3 && ChronoScreenEffect::Duration == 30
 		&& composite.Fills == 2 && snap->Unlocks == 4);

@@ -3827,6 +3827,77 @@ functions, 71.6% of code bytes, and 1,124 tests.
   0x470D30, the PacketClass field getters 0x625D20..0x625EF0, the
   FirewallHelperClass constructor 0x5D8FB0).
 
+## Decisions of wave 19b (2026-11-15)
+
+Three range agents at once, each on its own files: lower (16 functions,
+39,288 bytes, `tests/w19l_*`), middle (211, 196 of them command-class slots,
+21,689 bytes, `tests/w19m_*`) and upper (108, 43 of them vector instances,
+41,863 bytes, `tests/w19u_*`). Pending seams went from 24 to 25. The ledger
+stands at 15,092 converted or verified functions, 74.6% of code bytes, and
+1,150 tests.
+
+- Lower: IsometricTileTypeClass LoadTiles 0x545150, DrawCell 0x547CF0 and
+  DrawCliffShadow 0x547230; CellClass DrawTile, DrawTileExtra and
+  DrawBlankTile (the TacticalClass tile passes call them); Audio::Service
+  0x406F70 with the sound-event service (ServiceAll, Update, LoadSamples,
+  the rounds, the cull table, the sample cache fetch);
+  BuildingTypeClass::LoadFromINI 0x45FE50 (19,475 bytes).
+- Middle: MapClass::CreateEmptyMap 0x565C10; HouseClass Place_Object
+  0x4FB0E0 and Become_Computer 0x50A5C0; LaserDrawClass DrawAll and Draw;
+  FirewallHelperClass Detect_Behavior, Port_Allocation_Delta and
+  Next_Mangled_Port; the MPGameModeClass mode list, INI and team helpers;
+  196 command-class slots in `command/commandkeys.cpp`.
+- Upper: NetQueue::Wait_For_Players 0x648710 with the receive, serial, kick
+  and unpack helpers; EventClass::Print_CRCs_Current_Player 0x64DEA0 (11,242
+  bytes); Game::SendStatisticsPacket 0x6C6F50 with the kept results and
+  PlayerProfile counters; the RadarClass constructor 0x652960; RadBeam
+  DrawAll and the beam and eruption updates; PaletteSchemeTable;
+  StaticButtonClass and TextButtonClass (dead in gamemd, converted as
+  frontier functions); the vector instances of DiskID, UndoInfoStruct and
+  the WorldDominationTour types in `runtime/uppervectors.*`.
+- Modelling: CreateEmptyMap copies cells field by field into a CellImage
+  (Pack truncates pointers on the 64-bit host) and takes over each old
+  cell's FoggedObjects and PixelFX; `AudioOwnedNode<Owner>` replaces
+  container-of (owner = node - 0x0C for events, - 0xA4 for descriptions);
+  WorldDominationTour is a namespace with Map a class; a 12-byte vector
+  element whose constructor zeroes its words gets SetCapacity
+  specializations next to the type; the RadarClass constructor runs at
+  static init through the layer constructors.
+- Deliberate changes, each commented: MuzzleFlash and Upgrades are capped at
+  their array sizes in BuildingTypeClass::LoadFromINI; a cull-table ring
+  outside 0..69, a sample number outside 0..31 or a 33rd sample adds
+  nothing; CreateEmptyMap's unchecked first walk cell falls back to the zero
+  cell; ReadGlobalVariableNames skips an index outside the array; kept
+  statistics results are zeroed beyond Size.
+- Quirks kept: AddOccupy= and RemoveOccupy= are read into each other's
+  fields; the 0xABC55C tile flag is written and never read; SetCapacity of
+  the 12-byte types zeroes the whole new block, a caller's block included.
+- Test rules: tests that need Game::CallBack or Audio::Service observe them
+  through `tests/w19l_callbackprobe.h` (Probe, ClockProbe) instead of
+  handlers; theater tiles come from `tests/w19l_tileloader.h`; render tests
+  see lasers through the probe laser of `tests/w19g_view.h`; tests of the
+  real CreateEmptyMap on the W10a world null LevelAndPassability and the
+  second per-cell array first and keep the 4 x 11 Size (smaller maps crash
+  RebuildSubzones); CRC and statistics tests use `tests/w19u_crcworld.h` and
+  `tests/w19u_resultsworld.h`.
+- Owed to the next pass: the HouseClass fields IPAddress +0x200,
+  TournamentTeamID +0x204, LostConnection +0x208, IsResigner +0x247 and
+  HarvestedCredits +0x2E0 (seven `requires` guards in gametime and
+  netqueue); RadarClass +0x148C (a guard in mapnoinit); Game::FreeGameData
+  0x6BE1C0 after its globals; 0x519630 after an
+  InfantryClass::UpdatePosition override; the layer destructors (0x5652C0,
+  0x652C00 and the slot-0 deleting destructors) and the static-init
+  constructors (0x4F4220, 0x4A8730, 0x565090, 0x5BDA40); the open seams
+  List_Add_Text 0x5E2820, NullModem_Reconnect 0x5F0120, the DebugPage
+  functions 0x5BCC90 / 0x5BD1F0, CPU_Speed 0x5CAFC0, PlayerProfile Load
+  0x778A20 / Save 0x77A080, the net wait dialog procedure 0x64AE50,
+  WWMouseClass 0x7B84D0, IsometricTileTypeClass DeleteThis 0x54A170,
+  LaserDrawClass DrawHouseColor 0x5509F0 and the Game_* forwarders of
+  `seams_middle` (0x732280, 0x733380, 0x7336C0, 0x732CA0, 0x732CC0); the
+  device creation 0x402C70 and stream thread 0x407550 / 0x407780; the
+  GraphicMenu item family 0x4F3A50..0x4F4000; the stale MERGE note in
+  `ui/tooltipmanager.h` (0x537EF0 is converted).
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

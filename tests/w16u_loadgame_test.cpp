@@ -52,6 +52,7 @@
 #include "kamikaze/kamikaze.h"
 #include "layer/logicclass.h"
 #include "map/mapclass.h"
+#include "mapseed/rmgcells.h"
 #include "mission/missioncontrolclass.h"
 #include "object/objectclass.h"
 #include "planning/planningtokenclass.h"
@@ -91,6 +92,8 @@
 #include "w17u_closedseams.h"
 #include "w18a_clearprobe.h"
 #include "w19g_mapready.h"
+#include "w19l_callbackprobe.h"
+#include "w19l_tileloader.h"
 
 #include <cstdio>
 #include <cstring>
@@ -810,17 +813,48 @@ bool LayersCleared()
 // for the game saved (W19gMap::Saved).
 std::vector<unsigned char> MapBytes;
 
-void InstallSeams(W15aVideo::Stage & stage)
+// What Game::CallBack sees (through tests/w19l_callbackprobe.h; see
+// InstallSeams).
+void IdleSeen()
+{
+	seen.Theater = ScenarioClass::Instance->Theater;
+	seen.CursorReset = !DisplayClass::Instance.MouseCursorIsMini && DisplayClass::Instance.MouseCursorLastIndex == 0;
+	seen.MapCleared = LayersCleared();
+}
+
+// Marks the map's cell maker (MapClass::CreateEmptyMap, 0x565C10) undoes:
+// the generator's copy of the map's size (RMG::MapWidth, MapLimit) and the
+// invalid cell's tile (its constructor puts 0xFFFF back).
+void MarkCellMaker()
+{
+	RMG::MapWidth = -1;
+	RMG::MapLimit = -1;
+	MapClass::InvalidCell.IsoTileTypeIndex = 7;
+}
+
+// The cell maker's effects on the map's own rectangle: the size copied for
+// the generator, the bounds 1, 1 and Height - 1 + Width, the invalid cell
+// made anew.
+bool CellMakerRan()
+{
+	MapClass const & map = MapClass::Instance;
+	int const extent = map.MapRect.Height - 1 + map.MapRect.Width;
+	return RMG::MapWidth == map.MapRect.Width && RMG::MapLimit == map.MapRect.Width + map.MapRect.Height * 2
+		&& map.MapCoordBounds.Left == 1 && map.MapCoordBounds.Top == 1 && map.MapCoordBounds.Right == extent
+		&& map.MapCoordBounds.Bottom == extent && MapClass::InvalidCell.IsoTileTypeIndex == 0xFFFF;
+}
+
+void InstallSeams(W15aVideo::Stage &)
 {
 	// The map's reader (MouseClass::Load, 0x5BDF70) is real since wave 19g
 	// and Game::Load_All calls it since wave 19a: it reads back what its
-	// writer wrote, and is seen through its two pending callees, the cell
-	// maker (0x565C10, on the map with its rectangle) and the tile loader
-	// (0x545150, with the scenario's theater read back before it).
-	stage.On(0x565C10, [](MapClass * self, RectangleStruct const * rect, bool reuse, char level, bool unknown) {
-		seen.Map = self == &MapClass::Instance && rect == &MapClass::Instance.MapRect && reuse && level == 0 && !unknown;
-	});
-	stage.On(0x545150, [](int theater, bool flag) { seen.Tiles = theater == 3 && flag; });
+	// writer wrote, and is seen through its cell maker (MapClass::
+	// CreateEmptyMap, 0x565C10, real since wave 19b, on the map with its
+	// rectangle: the marks MarkCellMaker sets, which it undoes) and through
+	// the tile loader (IsometricTileTypeClass::LoadTiles, 0x545150, real
+	// since wave 19b: the desert theater's INI, written for the load, sets
+	// RampBase and makes one tile loading on demand, which the scenario's
+	// theater read back before it must have chosen; tests/w19l_tileloader.h).
 	// Clear_Scenario (0x6851F0) is real since wave 17a. The deletion of
 	// every object (0x534450), the planning tokens' clear (0x6370B0), the
 	// map's Init_Clear (0x5BDF50, seen through the sidebar's Init_Clear it
@@ -843,11 +877,8 @@ void InstallSeams(W15aVideo::Stage & stage)
 	// loaded here.
 	// The map's Init_Clear seen here too (the load runs the theater's
 	// before the map's reader): the layers' marks cleared, the cursor reset.
-	stage.On(0x406F70, [] {
-		seen.Theater = ScenarioClass::Instance->Theater;
-		seen.CursorReset = !DisplayClass::Instance.MouseCursorIsMini && DisplayClass::Instance.MouseCursorLastIndex == 0;
-		seen.MapCleared = LayersCleared();
-	});
+	// (Seen through the sound service's clock since wave 19b, when the
+	// service became real: IdleSeen, tests/w19l_callbackprobe.h.)
 }
 
 // The object clear seen begin (Game::Clear_All_Objects, before it deletes
@@ -906,8 +937,14 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	W19gMap::Ready map;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
+	CallBackProbe::ClockProbe idle(IdleSeen);
+	TileLoader::DeleteWatch tileDeletes;
+	IsometricTileTypeClass::RampBase = -1;
 	W18aClear::Watch clears(&OnClear);
 	W17uClosed::SideFiles sides("w16u_loadgame.d");
+	// Written in the side files' directory, where the load runs.
+	TileLoader::TheaterFile desertIni("DESERTMD.INI",
+		"[General]\nClearTile=0\nRampBase=0\n[TileSet0000]\nTilesInSet=1\nFileName=W16ULG\n");
 	W17uClosed::CampaignSearch campaigns;
 	GameOptionsClass::Instance.ScreenWidth = 800; // the window's size: no mode change
 	GameOptionsClass::Instance.ScreenHeight = 600;
@@ -981,7 +1018,9 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	new W17uClosed::DoomedType; // after the save: the clear's to delete
 	int const initBefore = Unsorted::ScenarioInit;
 	clears.Arm();
+	MarkCellMaker();
 	bool const loaded = dialog.LoadMission("SAVE0101.SAV");
+	seen.Map = CellMakerRan();
 	Check("load mission: true", loaded);
 	Check("load mission: the file opened twice by its wide name, 0x12 then 0x20", OpenName == u"SAVE0101.SAV"
 		&& OpenModes == std::vector<unsigned long>{0x12, 0x20});
@@ -1005,6 +1044,11 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 		&& ProgressScreenClass::Instance.PlayerProgresses[0] == 0.0);
 	Check("load mission: the carry-over read back (0x4C6320, real since wave 17a)",
 		EvadeClass::Instance.CarryOverMoney == 4321 && EvadeClass::Instance.CarryOverStage == 2);
+	{
+		DynamicVectorClass<IsometricTileTypeClass *> const & tiles = IsometricTileTypeClass::Array;
+		seen.Tiles = IsometricTileTypeClass::RampBase == 0 && tiles.Count == 1
+			&& std::strcmp(tiles.Items[0]->ID, "W16ULG01") == 0 && tiles.Items[0]->DemandLoad;
+	}
 	Check("load mission: the map read back (its cells made, the theater's tiles loaded)", seen.Map && seen.Tiles);
 	// 0x751710 (VocClass::LoadTracked) is real since wave 17a: the count
 	// SaveTracked wrote (none tracked) read back, nothing tracked.
@@ -1089,6 +1133,7 @@ void TestObjectReaderFailing()
 	SessionClass::PausedLevels = &levels;
 	W15aVideo::Stage stage(true);
 	InstallSeams(stage);
+	CallBackProbe::ClockProbe idle(IdleSeen);
 	W18aClear::Watch clears(&OnClear);
 	W17uClosed::SideFiles sides("w16u_loadgame.d");
 	W17uClosed::CampaignSearch campaigns;

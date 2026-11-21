@@ -420,6 +420,45 @@ public:
 	// See the definition.
 	void DrawOverlay(Point2D const & location, RectangleStruct const & bounds);
 
+	// (?) The cell's tile on DSurface::Temp at `where` (its corner, 15 up
+	// a level, moved down by the view's top) within `clip`, then its
+	// smudge; nothing when `skip`. A cell without a light gets the plain
+	// one first (InitLightConvert(null, 0x10000, 0, 1000, 1000, 1000)).
+	// The tile is the cell's (cell SubTileIndex of it), or the clear tile
+	// (ClearTile, cell 0) when it has none; its variant: for the clear
+	// tile GetTileVariant's; for the cell's own tile 0 when its chain has
+	// one tile, bit 13 of Flags when the tile's cell picture has flag 4
+	// (GetCellFlag4), else GetTileVariant's. TilesDrawn counts one; the
+	// tile is drawn when it has a picture (slot 39): DrawCell with the
+	// cell's light, level and Intensity_Terrain. A smudge (SmudgeTypeIndex
+	// not -1) is drawn by its type (slot 40) at the tile's point, 30 right,
+	// relative to `clip`'s corner, with SmudgeData and the level in
+	// leptons. The indexes are not checked. Named by behavior;
+	// TacticalClass::DrawTilesIn and DrawTilesAround draw with it.
+	void DrawTile(Point2D const * where, RectangleStruct const * clip, bool skip);
+
+	// (?) The cliff shadow of the cell's tile (IsometricTileTypeClass::
+	// DrawCliffShadow) when the tile (the cell's or the clear tile, as
+	// DrawTile picks it) is a ShadowCaster: on DSurface::Temp at `where`
+	// 15 up a level, within `clip`, depth adjust 0x3A less 15 a level. A
+	// tile whose chain has more than one tile is first asked GetCellFlag4
+	// of the cell (the answer dropped). Named by behavior;
+	// TacticalClass::DrawTileExtrasIn calls it.
+	void DrawTileExtra(Point2D const * where, RectangleStruct const * clip);
+
+	// (?) The first tile type's cell 0 drawn as a blank tile (DrawCell's
+	// blank flag) on DSurface::Temp at `where` as it is, within `clip`,
+	// through the first LightConvertClass, at the cell's level and
+	// Intensity_Terrain. Deliberate change: with no tile type or no
+	// LightConvertClass at all (the executable reads the first place of
+	// the empty vector) nothing is drawn. Named by behavior;
+	// TacticalClass::ClearDirtyAreas calls it for the visible cells.
+	void DrawBlankTile(Point2D const * where, RectangleStruct const * clip);
+
+	// (?) How many tiles DrawTile has drawn (0xA83ECC; nothing else reads
+	// it). Named by behavior.
+	static int TilesDrawn;
+
 	// The rectangle the cell's overlay picture covers on the screen (all
 	// zero without an overlay or without a picture): ore takes the picture
 	// of the ore's overlay type chosen by the cell's position (and ramp),

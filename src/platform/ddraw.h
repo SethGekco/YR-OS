@@ -93,8 +93,12 @@ struct DDCaps
 {
 	unsigned Size = 0;          // +0x00 dwSize
 	unsigned Caps = 0;          // +0x04 dwCaps
-	unsigned Rest[0x4D] = {};   // +0x08 .. +0x13B
+	unsigned Rest[0xD] = {};    // +0x08 .. +0x3B
+	// Game::SendStatisticsPacket (0x6C6F50) reports it (wave 19b).
+	unsigned VidMemTotal = 0;   // +0x3C dwVidMemTotal
+	unsigned Rest2[0x3F] = {};  // +0x40 .. +0x13B
 };
+static_assert(sizeof(DDCaps) == 0x13C);
 
 // The Windows RECT DirectDraw takes: right and bottom exclusive.
 struct DDRect

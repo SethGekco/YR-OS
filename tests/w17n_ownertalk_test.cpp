@@ -33,6 +33,7 @@
 // VERIFIES 0x6647E0 (VectorClass<OwnerTalkClass::ConnectionListStruct *>::GetItemIndex, the DynamicVectorClass vtable copy)
 // VERIFIES 0x664800 (VectorClass<OwnerTalkClass::ConnectionListStruct *>::GetItem)
 #include "w9v_vectors.h"
+#include "w19l_callbackprobe.h"
 
 #include "event/eventclass.h"
 #include "game/globals.h"
@@ -250,7 +251,7 @@ void TestSend()
 	// Game::CallBack (real since wave 19a) also services the global channel
 	// in GameMode 3 and 4 (Game::Service_Global_Channel, 0x48D1E0, real
 	// since wave 19a: the world's empty channel).
-	Pending::Handler callback{0x406F70, [&world]() {
+	CallBackProbe::Probe callback{[&world]() {
 		++world.Callbacks;
 		world.Captured = world.Last_Sent();
 		world.Second.Queue->Init(); // the router took it

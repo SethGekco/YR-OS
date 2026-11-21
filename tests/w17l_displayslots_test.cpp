@@ -2,8 +2,8 @@
 // SetWaypointMode, RightMouseButtonUp and NextObject (wave 17b, lower
 // range). Expected values by hand from
 // the disassembly. The game's idle work (Game::CallBack 0x48D080, which
-// MapClass::Init_Clear calls; real since wave 19a) is counted by its audio
-// service (0x406F70, a pending call).
+// MapClass::Init_Clear calls; real since wave 19a) is counted at its
+// in-game movie question (tests/w19l_callbackprobe.h).
 // VERIFIES 0x4A8850
 // VERIFIES 0x4A88C0
 // VERIFIES 0x4AC380
@@ -11,6 +11,7 @@
 // VERIFIES 0x4AAD30
 // VERIFIES 0x4AA380
 #include "w15a_videostage.h"
+#include "w19l_callbackprobe.h"
 
 #include "display/displayclass.h"
 
@@ -110,7 +111,7 @@ void TestInitClear()
 {
 	DisplayClass & map = Map();
 	int idle = 0;
-	Pending::Handler callBack(0x406F70, [&]() { ++idle; });
+	CallBackProbe::Probe callBack([&]() { ++idle; });
 	ZBuffer * const savedDepth = ZBuffer::Instance;
 	ABuffer * const savedAlpha = ABuffer::Instance;
 	ZBuffer::Instance = nullptr;

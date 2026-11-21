@@ -1117,6 +1117,47 @@ public:
 	// next, else the house's pointer to it is cleared and it is deleted.
 	int AbandonProduction(AbstractType kind, int index, bool naval, bool all);
 
+	// (?) Puts the finished object of `kind`'s production line out (the
+	// line chosen as AbandonProduction chooses it; false without one, for
+	// another kind, or when the line is not done or holds nothing). With
+	// a `cell` (neither the zero cell nor -1, -1) the object is a building
+	// placed there: its factory building links to it, the object is
+	// unlimboed at the cell's centre facing north; placed, a building's
+	// slaves deploy and a firestorm or wall type turns into its overlay,
+	// the line completes, the object tells the factory it is finished and
+	// the production is given up (AbandonProduction, one order); the
+	// player's object is discovered, the BuildingSlam sound plays and the
+	// display forgets the placement. Not placed, the player hears
+	// EVA_CannotDeployHere and the display takes the kept placement back
+	// (the cursor set again from the mouse). The factory unlinks either
+	// way. Without a cell the factory (any, or for an aircraft an occupied
+	// one) kicks the object out: on failure a unit is refunded (the
+	// production given up) and the answer is false; on success the house
+	// that is the player's hears EVA_UnitReady with a radar event at the
+	// factory, the line completes and the production is given up. A
+	// placed object is registered as just built and a factory building's
+	// CreateUnitSound plays at it. Named by behavior (EventClass::Execute's
+	// Place event calls it).
+	bool Place_Object(AbstractType kind, int index, bool naval, CellStruct const * cell);
+
+	// (?) A house a human played is handed to the computer (a player who
+	// left): not human or in the player's control any more, the rules'
+	// top IQ, named "Computer" and TXT_COMPUTER, its production lines
+	// suspended, given up and deleted, the handicap of its difficulty
+	// (2 less AIDifficulty). With a construction yard of the rules'
+	// BuildConst on the map (the last in its list), the base is planned
+	// around it: the spawn cell and the base centre at the yard, allies
+	// among the computer houses (AllyAIHouses, outside a campaign), a
+	// base plan generated when there is none, its first node moved to the
+	// yard, production, the AI triggers and base building on; the nodes
+	// of types it has take the cells of its buildings, its walls are
+	// offered for sale (SellWall, silently; refused, the house being no
+	// longer human), its defenses fill the free nodes (a WallTower with
+	// upgrades adds a node for its upgrade first) and its power plants
+	// are put in where the plan's power would fall short. Named by
+	// behavior (SessionClass::Destroy_Null_Connection calls it).
+	void Become_Computer();
+
 	// Grants the house every superweapon one of its buildings gives
 	// (YRpp's name): for each superweapon that is not present yet (or is
 	// one-time), a building on the map that names it (the type of one of
