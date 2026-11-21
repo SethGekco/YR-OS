@@ -8,6 +8,7 @@
 
 class AbstractClass;
 class Surface;
+template<class T> class DynamicVectorClass;
 struct CDTimerClass;
 struct SHPStruct;
 
@@ -117,6 +118,11 @@ extern bool TacticalActive; // 0xA8E378
 // Drawing::SetupVoxelSingleLighting. Set at start-up by the voxel set-up
 // code (0x754C00, not converted); zero until then.
 extern Vector3D<float> VoxelLightSource; // 0x887470
+
+// YRpp Unsorted::TechLevel: the tech level of the game being set up (10
+// in the executable's data); ScenarioClass::AssignHouses gives it to every
+// player's and computer's house.
+extern int TechLevel; // 0x822CF4
 
 } // namespace Unsorted
 
@@ -264,5 +270,37 @@ extern bool MouseShapeAllocated; // 0xB0BCF4
 // then. Named after its log lines; declared here as DSurface's neighbours
 // are in graphics/surface.h (MERGE: DSurface::Tile there).
 extern Surface * TileSurface; // 0x8872FC
+
+// The class objects WinMain registers with the COM library
+// (CoRegisterClassObject), their registration numbers (YRpp
+// Game::COMClasses; its static constructor is generated,
+// src/game/initialvalues.*). Game::FreeGameData revokes each and empties
+// it.
+extern DynamicVectorClass<unsigned long> & COMClasses; // 0xB0BC88
+
+// (?) The second number of the game's automation object on the
+// running-object table: WinMain registers Application again under
+// another class id (0x7E9520, RegisterActiveObject flags 1) and keeps the
+// number here; Game::FreeGameData revokes it unchecked. Zero until then.
+// Named by behavior.
+extern unsigned long ApplicationRegistration; // 0xB0BCEC
+
+// The mutex that marks the game as running (YRpp Game::AppMutex, a
+// HANDLE), made by the start-up code; Game::FreeGameData closes it. Null
+// until then.
+extern void * AppMutex; // 0xB0BCE4
+
+// (?) The autoplay mutex ("01AF9993-3492-11d3-8F6F-0060089C05B1", the
+// log lines' AutoPlayMutex): opened and waited on, else made, by the
+// start-up code (0x6BBED6); Game::FreeGameData closes it. Null until then.
+// Named after its log lines.
+extern void * AutoPlayMutex; // 0xB0BCE8
+
+// (?) A pointer nothing in the executable sets: Game::FreeGameData
+// deletes it when not null (slot 0 with 1). It lies among DSurface's
+// pointers (0x8872FC .. 0x88731C) and is taken for a surface. Null always;
+// named by behavior. (Its neighbour in that function, Game::UnusedBuffer,
+// is declared with Buffer in runtime/buffer.h.)
+extern Surface * UnusedSurface; // 0x887320
 
 } // namespace Game

@@ -1,9 +1,10 @@
 // The chat line's online service commands (wave 19a, network pass):
 // WOL::Online_Command (TXT_ONLINE_COMMAND compared case sensitively; the
 // name, at most 10 characters, looked for; with none, TXT_NO_NAME used as
-// a format goes to the top dialog's chat outputs, seams 0x5E2700 and
-// 0x5E2790 recorded here, and to the message list with the in-game frame
-// up), WOL::Page_Command (case insensitively; a name of 11 characters or
+// a format goes to the top dialog's chat outputs, 0x5E2700 and 0x5E2790,
+// real since wave 20a (WOL pass) and read off the stand-in list boxes of
+// w20w_chatlist.h: formatted a second time there, so a lone "%" at the end
+// is dropped), and to the message list with the in-game frame up), WOL::Page_Command (case insensitively; a name of 11 characters or
 // none sends nothing; an observer may not page a player of the game) and
 // WOL::Reply_Command (the long command case insensitively, the short one
 // case sensitively, the message cut at the short one's length unless the
@@ -18,7 +19,6 @@
 #include "messagelist/messagelistclass.h"
 #include "platform/window.h"
 #include "rules/rulesclass.h"
-#include "runtime/pending.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -27,6 +27,7 @@
 #include "ui/ui.h"
 #include "w15a_ownedfont.h"
 #include "w19n_fakechat.h"
+#include "w20w_chatlist.h"
 
 #include <algorithm>
 #include <cctype>
@@ -138,29 +139,49 @@ bool HasOutput = false;
 bool HasOutput5B5 = false;
 int Dialog = 0;
 
+// The chat outputs (stand-in list boxes, 1,000 pixels wide).
+W20wChat::Box Output;
+W20wChat::Box Output5B5;
+
 void * Item(void * dialog, int id)
 {
 	if (dialog != &Dialog) {
 		return nullptr;
 	}
 	if (id == 0x53F && HasOutput) {
-		return &HasOutput;
+		return &Output;
 	}
 	if (id == 0x5B5 && HasOutput5B5) {
-		return &HasOutput5B5;
+		return &Output5B5;
 	}
 	return nullptr;
 }
 
 // What the chat outputs were given: the control (0x53F, 0x5B5), the
-// colour and the text.
+// colour and the text, read off the boxes' log.
 struct Printed
 {
 	int Control;
 	int Color;
 	std::u16string Text;
 };
-std::vector<Printed> Prints;
+
+struct PrintLog
+{
+	std::size_t size() const { return W20wChat::Log().size(); }
+	bool empty() const { return W20wChat::Log().empty(); }
+	Printed operator[](std::size_t i) const
+	{
+		W20wChat::Added const & added = W20wChat::Log()[i];
+		return Printed{added.Where == &Output ? 0x53F : 0x5B5, added.Color, added.Text};
+	}
+	void clear()
+	{
+		W20wChat::Log().clear();
+		Output.Items.clear();
+		Output5B5.Items.clear();
+	}
+} Prints;
 
 std::u16string Text(WideChar const * text)
 {
@@ -225,14 +246,15 @@ void TestOnline()
 		&& chat->Finds.back() == "abcdefghij" && std::strcmp(WOL::FindName, "abcdefghij") == 0);
 
 	// No name: TXT_NO_NAME (formatted: "%%" is one "%") to both chat
-	// outputs (colour -1) and the message list (colour 0).
+	// outputs (colour -1; formatted again there, so the lone "%" at the
+	// end goes) and the message list (colour 0).
 	HasOutput = true;
 	HasOutput5B5 = true;
 	Fresh(true, &Dialog);
 	Check("online: no name", Online(u"/find   ") == 1 && chat->Finds.empty());
 	Check("online, no name: both outputs", Prints.size() == 2 && Prints[0].Control == 0x53F && Prints[0].Color == -1
-		&& Prints[0].Text == u"no name 100%" && Prints[1].Control == 0x5B5 && Prints[1].Color == -1
-		&& Prints[1].Text == u"no name 100%");
+		&& Prints[0].Text == u"no name 100" && Prints[1].Control == 0x5B5 && Prints[1].Color == -1
+		&& Prints[1].Text == u"no name 100");
 	Check("online, no name: the message list", Lines() == 1 && Line(0) == u"no name 100%"
 		&& static_cast<TextLabelClass *>(MessageListClass::Instance.MessageList)->UserData2 == nullptr);
 	// Only the outputs the top dialog has; none without a top dialog; the
@@ -342,12 +364,10 @@ int main()
 	auto * const savedItems = Platform::DialogItemHandler;
 	Platform::DialogItemHandler = &Item;
 	{
-		Pending::Handler output{0x5E2700, [](int color, WideChar const * text, WideChar const *, WideChar const *) {
-			Prints.push_back({0x53F, color, Text(text)});
-		}};
-		Pending::Handler output5B5{0x5E2790, [](int color, WideChar const * text) {
-			Prints.push_back({0x5B5, color, Text(text)});
-		}};
+		W20wChat::Scope boxes;
+		Output.Rect = LTRBStruct{0, 0, 1000, 100};
+		Output5B5.Rect = LTRBStruct{0, 0, 1000, 100};
+		W20wChat::Boxes() = {&Output, &Output5B5};
 		TestOnline();
 		TestPage();
 		TestReply();

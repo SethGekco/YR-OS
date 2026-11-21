@@ -9,8 +9,11 @@
 // players, a defeated one, one who gave up, a computer house and an
 // observer), the first player's vehicles, soldiers (one a civilian),
 // aircraft and buildings, its counters of what it built and destroyed.
-// Not converted and answered here: the processor's speed (0x5CAFC0) and
-// the profile's load and save (0x778A20, 0x77A080); the platform shims
+// Converted since wave 20a: the processor's speed (CPU::Speed 0x5CAFC0),
+// measured on a performance counter and a time stamp counter of this
+// test's (each read moves them on by a fixed step), and the profile's
+// load and save (0x778A20, 0x77A080) through wolinfoMD.ini, a file of
+// this test's read back after the game; the platform shims
 // for the game's file name and the computer's memory get handlers, and
 // the game's file is a file of this test with a set time (1,000,000,000
 // seconds after 1970: FILETIME 0x01C138D1'44FF8000 by
@@ -39,15 +42,18 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "game/versionclass.h"
+#include "file/rawfileclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/iniclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "packet/packetclass.h"
 #include "platform/byteorder.h"
 #include "platform/cpu.h"
 #include "platform/ddraw.h"
+#include "platform/perfcounter.h"
 #include "platform/systeminfo.h"
 #include "runtime/pending.h"
 #include "runtime/randomizer.h"
@@ -171,6 +177,45 @@ unsigned ModuleName(char * buffer, unsigned size)
 unsigned Memory()
 {
 	return 0x1F000000;
+}
+
+// The processor's speed (CPU::Speed): a counter of 10 MHz moving 1,000
+// counts a read and a time stamp moving 240,000 ticks a read. Each round
+// reads the counter once for the 50 counts and once for the 1,000: 1,000
+// counts are 100 microseconds (1,000 * 100,000 / (10,000,000 / 10)),
+// against the 240,000 ticks between the two stamps: 2,400 a microsecond,
+// three rounds alike, 2,400 (by hand).
+int frequencies = 0;
+long long counter = 0;
+unsigned long long stamp = 0;
+
+bool Frequency(long long * frequency)
+{
+	++frequencies;
+	*frequency = 10000000;
+	return true;
+}
+
+bool Counter(long long * count)
+{
+	counter += 1000;
+	*count = counter;
+	return true;
+}
+
+unsigned long long Stamp()
+{
+	stamp += 240000;
+	return stamp;
+}
+
+// A file of this test's with `text`.
+void Write_File(char const * name, char const * text)
+{
+	if (std::FILE * const file = std::fopen(name, "wb")) {
+		std::fputs(text, file);
+		std::fclose(file);
+	}
 }
 
 // The fields of a wire form, in the order they were added.
@@ -593,28 +638,14 @@ int main()
 	Game::StatisticsSent = false;
 	Empty_Queue();
 
-	int speeds = 0;
-	Pending::Handler speed(0x5CAFC0, [&speeds]() -> int {
-		++speeds;
-		return 2400;
-	});
-	PlayerProfile profile;
-	profile.RefCount = 1; // held here
-	profile.Wins = 4;
-	profile.Losses = 6;
-	profile.Disconnects = 1;
-	int loads = 0;
-	int saves = 0;
-	bool namesRight = true;
-	Pending::Handler load(0x778A20, [&](RefCountPtr * held, Wstring const * name) {
-		++loads;
-		namesRight = namesRight && name == &InitialValues::g_b73e40;
-		held->Assign(&profile);
-	});
-	Pending::Handler save(0x77A080, [&](PlayerProfile * which, Wstring const * name) {
-		++saves;
-		namesRight = namesRight && which == &profile && name == &InitialValues::g_b73e40 && profile.Changed;
-	});
+	Platform::QueryPerformanceFrequencyHandler = Frequency;
+	Platform::QueryPerformanceCounterHandler = Counter;
+	Platform::ProcessorShim const savedProcessor = Platform::Processor;
+	Platform::Processor.TimeStamp = Stamp;
+	// The profile: kept under "Bob", section [bob] (lowercased).
+	InitialValues::g_b73e40 = "Bob";
+	Write_File("wolinfoMD.ini", "[bob]\nServer=west\nLocale=3\nLocaleVerified=yes\nCountry=2\nColor=5\nRank=10\n"
+		"Points=900\nWins=4\nLosses=6\nDisconnects=1\nMatchByRes=no\nUpdateTime=10:00\nUpdateDate=2003-01-02\n");
 
 	// --- A world domination game, seen to its end, sent from Bob. ---
 	Game::SendStatisticsPacket(false);
@@ -624,10 +655,19 @@ int main()
 	Check("one send to the results server", net.Calls.size() == 1 && net.Calls[0].Host == "results.test"
 		&& net.Calls[0].Port == 4005 && static_cast<int>(net.Calls[0].Data.size()) == Game::StatisticsPacketSize);
 	Check("statistics sent", Game::StatisticsSent);
-	Check("the profile: Bob (defeated) lost one more, saved under the profile name; the reference let go",
-		loads == 1 && saves == 1 && namesRight && profile.Losses == 7 && profile.Wins == 4 && profile.Disconnects == 1
-			&& profile.RefCount == 1);
-	Check("the processor's speed asked once (the sender only)", speeds == 1);
+	{
+		INIClass back;
+		RawFileClass file("wolinfoMD.ini");
+		back.Load(file, false);
+		char server[16] = {};
+		back.ReadString("bob", "Server", "", server, sizeof server);
+		Check("the profile: Bob (defeated) lost one more, saved under the profile's name, the rest kept",
+			back.ReadInteger("bob", "Losses", 0) == 7 && back.ReadInteger("bob", "Wins", 0) == 4
+				&& back.ReadInteger("bob", "Disconnects", 0) == 1 && back.ReadInteger("bob", "Rank", 0) == 10
+				&& back.ReadInteger("bob", "Points", 0) == 900 && std::strcmp(server, "west") == 0
+				&& back.ReadBool("bob", "LocaleVerified", false) && !back.ReadBool("bob", "MatchByRes", true));
+	}
+	Check("the processor's speed asked once (the sender only): one QueryPerformanceFrequency", frequencies == 1);
 	Check("GetCaps asked once with the size 0x13C and no emulation caps", draw.Calls == 1 && draw.SizeGiven == 0x13C && !draw.HelGiven);
 	Check("the wire form kept: Tries 0, its length and bytes, in a block of 10",
 		Game::KeptResultsQueue.Count == 1 && Game::KeptResultsQueue.Capacity == 10
@@ -715,10 +755,12 @@ int main()
 	// --- The flag set: the alternate server, the plain product number;
 	// the tournament ended (0) before the profile would be looked at. ---
 	net.Calls.clear();
+	unlink("wolinfoMD.ini"); // a load would make it again
 	Game::SendStatisticsPacket(true);
 	Check("flag: sent to the alternate server", net.Calls.size() == 1 && net.Calls[0].Host == "ladder.test"
 		&& net.Calls[0].Port == 4006);
-	Check("flag: the tournament ended, the profile not loaded", WOL::Tournament == 0 && loads == 1 && saves == 1);
+	Check("flag: the tournament ended, the profile not loaded (no file made)", WOL::Tournament == 0
+		&& access("wolinfoMD.ini", F_OK) != 0);
 	{
 		Fields const fields(net.Calls[0].Data);
 		Check("flag: GSKU the results' product number, TRNY still 1", fields.Is("GSKU", DWORD, 0x2100) && fields.Is("TRNY", DWORD, 1));
@@ -804,6 +846,11 @@ int main()
 	Platform::DirectDraw = nullptr;
 	Platform::ModuleFileNameHandler = nullptr;
 	Platform::TotalPhysicalMemoryHandler = nullptr;
+	Platform::QueryPerformanceFrequencyHandler = nullptr;
+	Platform::QueryPerformanceCounterHandler = nullptr;
+	Platform::Processor = savedProcessor;
+	InitialValues::g_b73e40.ReleaseBuffer();
+	unlink("wolinfoMD.ini");
 	session.MPGameMode = nullptr;
 	HouseClass::Observer = nullptr;
 	HouseClass::CurrentPlayer = nullptr;

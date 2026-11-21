@@ -730,7 +730,7 @@ void TestSoundThread()
 
 	static AudioDeviceTag device;
 	device.Channels.InitHead();
-	device.Mix = [](AudioDeviceTag *) { ++mixes; };
+	device.Mix = [](AudioDeviceTag *) { ++mixes; return 0; };
 	device.Format.BytesPerSample = 2;
 	MixDevice = &device;
 

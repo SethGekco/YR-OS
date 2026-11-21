@@ -60,6 +60,19 @@ struct LightingStruct
 };
 static_assert(sizeof(LightingStruct) == 0x14);
 
+// The bits of ScenarioClass::SpecialFlags (and of the copy
+// EventClass::SpecialFlags keeps) a fresh scenario starts with.
+namespace ScenarioFlags {
+
+// (?) Bits 3, 7 (TiberiumSpreads) and 15 (DestroyableBridges) set, bits 19
+// and up kept, the rest (CTFMode, Inert, TiberiumGrows, MCVDeploy ..
+// TiberiumExplosive, Meteorites, IonStorms, Visceroids) cleared: `flags &
+// 0xFFF88088 | 0x8088`. Named by behavior (thiscall on the flags word;
+// the scenario's constructor and 0x52F620 call it).
+void Reset(unsigned & flags);
+
+} // namespace ScenarioFlags
+
 class ScenarioClass
 {
 public:
@@ -69,6 +82,35 @@ public:
 
 	// The one scenario; YRpp's ScenarioClass::Instance.
 	static ScenarioClass * Instance;  // 0xA8B230
+
+	// The tests' double and the loading path's start: the declared
+	// fields' own initial values (the executable's constructor is the
+	// tagged one below).
+	ScenarioClass() = default;
+
+	// Selects the executable's constructor (0x6832C0).
+	struct InitTag
+	{
+	};
+
+	// The scenario as the executable makes one (YRpp's ScenarioClass()):
+	// Random seeded with 0, ElapsedTimer and PauseTimer started now on the
+	// system clock with nothing left, the mission timer, ShroudRegrowTimer,
+	// FogTimer, IceTimer, unknown_timer_123c, AmbientTimer and
+	// unknown_timer_34C0 started at the current frame with nothing left,
+	// MissionTimerText emptied, the three unit lists empty (growth 10),
+	// Set_Defaults run, the low byte of unknown_3598 and IsRandom cleared,
+	// SpecialFlags reset (ScenarioFlags::Reset), TechLevel 1, CampaignIndex
+	// -1, NextScenario and AltNextScenario empty, every waypoint
+	// UndefinedWaypointCell, Name, UINameLoaded and the briefing text
+	// (+0x1450) empty (wcscpy of the empty string 0x887734), FileName,
+	// +0x1C50 and UIName empty; every global and local variable's name
+	// emptied and, when it was set, cleared with VariablesChanged set and
+	// the tags told (TagClass::NotifyGlobalChanged / NotifyLocalChanged
+	// with its index); the four views 0. The member initializers have
+	// made the generator and the lists already; the body repeats what the
+	// executable stores.
+	explicit ScenarioClass(InitTag);
 
 	// Copies waypoint `index` to `dest`. The index is not checked.
 	void GetWaypointCoords(CellStruct * dest, int index) const;
@@ -173,6 +215,8 @@ public:
 	// (YRpp ScenarioFlags, a bit-field struct there); ScenarioFlag names
 	// the bits.
 	unsigned SpecialFlags = 0;            // +0x00
+	char NextScenario[0x104] = {};        // +0x04   YRpp's name; the constructor empties it
+	char AltNextScenario[0x104] = {};     // +0x108  YRpp's name; the constructor empties it
 	int UniqueID = 0;                     // +0x214  YRpp: "defaults to 1,000,000" (by the constructor, not converted); the last number NextUniqueID gave out
 	Randomizer Random{0u};                // +0x218
 	int Difficulty1 = 0;                  // +0x60C  YRpp's name: the difficulty the triggers are filtered by (0 easy, 1 normal, 2 hard)
@@ -309,6 +353,79 @@ public:
 	// as in the original. Named by behavior; the multiplayer modes place
 	// the houses' bases with it.
 	static void StartingCells(DynamicVectorClass<CellStruct> * out);
+
+	// The houses of a multiplayer game made (YRpp's name; a static, ECX is
+	// not read). First every lobby player (NodeNameType::Array, its count
+	// read once) whose Country is -3 gets SetCountry(0) and Observer is
+	// cleared. Then the players, lowest Color first (the earlier slot on a
+	// tie; a player once taken is skipped): a new HouseClass of the
+	// player's country (HouseTypeClass::ArrayItems, unchecked), named
+	// "<human player>" (in an Internet game, GameMode 4, the player's Name
+	// narrowed through Wstring::FromWide, up to 20 characters; empty for a
+	// null text), its UIName the player's Name (wcsncpy of 21 characters,
+	// the last cleared), human, SetColorSchemeAndCredits(Color, Country,
+	// the session's Money), ColorSchemeIndex from PlayerColorToColorScheme,
+	// SetColorFromScheme and UpdateLaserColor, StartPoint from
+	// GetStartPoint, Team from the node; the first slot's house becomes
+	// HouseClass::CurrentPlayer (IsInPlayerControl set), an observer's
+	// (SpectatorFlag -1) HouseClass::Observer; TechLevel is
+	// Unsorted::TechLevel, AssignHandicap(1), and the node's HouseIndex the
+	// house's ArrayIndex. Then the session's AI slots in order while fewer
+	// than AIPlayers were made, skipping a country of -1 or -3: a computer
+	// house of that country (TechLevel, SetColorSchemeAndCredits(color,
+	// country, Money), the colour's scheme, StartPoint and Team from the
+	// slot; a Team other than -1 sets TeamsPresent), named "Computer" and
+	// TXT_COMPUTER (wcscpy, bounded to 21 here), IQLevel2 the rules'
+	// MaxIQLevels outside a campaign, AssignHandicap(difficulty), the
+	// difficulty one easier (above 0) with CompEasyBonus when more than one
+	// player is in the lobby. Last the houses "Neutral" and "Special" (the
+	// HouseTypeClass names), each with the scheme "LightGrey" (53 shades)
+	// and SetColorFromScheme. Quirk kept: a player whose Color is -1 resets
+	// the search, so the next untaken slot wins.
+	static void AssignHouses();
+
+	// YRpp's StartScenario (a __fastcall static: `name` in ECX, `briefing`
+	// in DL, `campaign` on the stack). A null or empty name with a
+	// campaign other than -1 is the name at 0xA83E48 while
+	// DisplayClass::unknown_A8ED5D is set, else that campaign's first
+	// scenario (CampaignClass +0x9C). CampaignIndex takes `campaign`, the
+	// name goes into FileName (upper-cased, _strupr). The required CD:
+	// none (-1), then in a campaign (GameMode 0) the campaign's disc when
+	// there is one; in another game the chosen map's (ScenarioIndex of
+	// the session's options, when not -1) first CD unless the disc in the
+	// drive (asked with a timeout of 60) is one of the map's. Then
+	// SessionClass's Suspended goes up and the CD is asked for
+	// (CD::ForceAvailable, platform/cd.h); without it: false, Suspended
+	// left raised. With it Suspended goes down again, the mouse is hidden
+	// (slot 3), and a scenario file of that name (CCINIClass over a
+	// CCFileClass) with a [Basic] Intro movie (else Brief) stops the theme
+	// at once and plays that movie (PlayMovieByIndex with 1, 1, 1). The
+	// LOADING theme plays and the scenario is read (Read_Scenario); when
+	// that fails the mouse is shown (slot 4) and the answer is false.
+	// Otherwise: the dropship loadout screen when StartingDropships is
+	// above 0; with `briefing` the ActionMovie (PlayMovieByIndex); the
+	// video mode changed to the options' ScreenWidth x ScreenHeight when
+	// the window is of another size; the owner-drawn frame unloaded
+	// (OwnerDraw::UnloadFrame); the options applied (GameOptionsClass::
+	// Set); the hidden surface cleared (slot 6, colour 0) and put on the
+	// screen (UpdatePrimarySurface(true, Hidden, null)); ElapsedTimer
+	// started when stopped; the scenario's theme queued (ThemeIndex) or,
+	// with -1, the theme stopped with a fade; the IME off; ScenarioStarted
+	// and TacticalActive set; true. Leaving, an Internet game (GameMode 4)
+	// clears WOL's away state (WOL::Set_Away(false, "")) on both answers.
+	//
+	// The original formats "<BriefMovie's name>.VQA" (wsprintfA into a
+	// stack buffer of 28 bytes) when BriefMovie is set and never reads
+	// it: left out. Deliberate guards: a null name with campaign -1 counts
+	// as the empty name (the original reads through null); the name is
+	// cut at FileName's end (strcpy there).
+	static bool StartScenario(char const * name, bool briefing, int campaign);
+
+	// (?) The scenario file read and the scenario set up (a __fastcall
+	// static, the name in ECX; called by StartScenario). Not converted:
+	// its closure is about 125 functions (126 KB) beyond the frontier.
+	// Named by behavior.
+	static bool Read_Scenario(char const * name);
 
 	// (?) The views centred on the player's forces: the average Location of
 	// every techno (TechnoClass::Array) that is not InLimbo and is
@@ -530,6 +647,11 @@ public:
 	// [Units] line gives its cell as one number (x + 128 * y); from 4 on
 	// as two (UnitClass::ReadINI).
 	static int NewINIFormat; // 0xA8ED7C
+	// (?) The scenario name StartScenario takes (for a null or empty name
+	// with a campaign) while DisplayClass::unknown_A8ED5D is set; 0x80
+	// bytes up to the next global (0xA83EC8). Nothing converted writes it.
+	// Named after its address.
+	static char unknown_A83E48[0x80]; // 0xA83E48
 	// YRpp's name (a guess there too): set by the main loop (0x55D360) when
 	// it makes a campaign mission's first save, cleared when a campaign
 	// mission starts (0x5AE100), set by the saved game's reader
@@ -656,6 +778,8 @@ public:
 	int ActionMovie = 0;                  // +0x1444
 	int PostScoreMovie = 0;               // +0x1448
 	int PreMapSelectMovie = 0;            // +0x144C
+	WideChar Briefing[0x400] = {};        // +0x1450  YRpp's name: the briefing text
+	char BriefingCSF[0x20] = {};          // +0x1C50  YRpp's name: the briefing's string table label
 	int ThemeIndex = 0;                   // +0x1C70
 	int HumanPlayerHouseTypeIndex = 0;    // +0x1C74
 	int Percent = 0;                      // +0x1C84
@@ -671,6 +795,10 @@ public:
 	bool TiberiumDeathToVisceroid = false; // +0x34B3
 	bool MultiplayerOnly = false;         // +0x34BC
 	bool IsRandom = false;                // +0x34BD  YRpp's name: a generated (random) map; the constructor clears it, Set_Defaults leaves it
+	// YRpp unknown_3598 (a DWORD): its low byte is set while a modem
+	// game's loading screen is up (Game::CallBack's modem part reads it,
+	// game/game.cpp); the constructor clears that byte only.
+	int unknown_3598 = 0;                 // +0x3598
 	CDTimerClass unknown_timer_34C0;      // +0x34C0
 	int StartingDropships = 0;            // +0x34D0
 	int InitTime = 0;                     // +0x359C

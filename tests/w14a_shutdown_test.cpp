@@ -3,14 +3,16 @@
 // while a window exists, so it is not reached. Of the two frees at the end
 // the network interface's (Game::FreeNetworkInterface, 0x5DA720, converted
 // in wave 15a and pinned in w15a_winsock_test) deletes a recording
-// interface; 0x6BE1C0 is a pending call the test answers and records.
-// Expected values by hand from the disassembly.
+// interface; Game::FreeGameData (0x6BE1C0, converted in wave 20a and
+// pinned in w20a_freegamedata_test) runs for real on the empty state, its
+// run seen when it closes the application mutex (Game::AppMutex), one of
+// its last steps. Expected values by hand from the disassembly.
 // VERIFIES 0x6BEC60
 #include "game/game.h"
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "platform/com.h"
-#include "runtime/pending.h"
+#include "platform/window.h"
 #include "ui/wwmouseclass.h"
 #include "winsock/winsockinterfaceclass.h"
 
@@ -55,6 +57,19 @@ struct Interface : WinsockInterfaceClass
 
 ClassID const NoId{0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0}};
 
+// The application mutex FreeGameData closes: its close logged with the
+// length of the posted-message queue then.
+int appMutex = 0;
+std::size_t postedAtData = 0;
+
+void CloseHandle(void * handle)
+{
+	if (handle == &appMutex) {
+		Log += "data;";
+		postedAtData = Platform_PostedMessages().size();
+	}
+}
+
 void TestShutDown()
 {
 	Game::hWnd = nullptr;
@@ -70,12 +85,9 @@ void TestShutDown()
 	Game::MouseShapeAllocated = true;
 	Log.clear();
 
-	std::size_t postedAtData = 0;
 	WinsockInterfaceClass::Instance = new Interface;
-	Pending::Handler data(0x6BE1C0, [&]() {
-		Log += "data;";
-		postedAtData = Platform_PostedMessages().size();
-	});
+	Platform::CloseHandleHandler = CloseHandle;
+	Game::AppMutex = &appMutex;
 
 	Game::ShutDown();
 
@@ -93,6 +105,7 @@ void TestShutDown()
 	Check("mouse shape no longer allocated, pointer kept", !Game::MouseShapeAllocated && Game::MouseShape == shape);
 	Check("the frees after WM_QUIT", postedAtNetwork == 2 && postedAtData == 2);
 	Check("the network interface pointer cleared", WinsockInterfaceClass::Instance == nullptr);
+	Check("the mutex cleared", Game::AppMutex == nullptr);
 
 	// Again, with nothing left: no revocation (another registration
 	// survives), no mouse, no shape freed (the pointer now names a local),
@@ -105,6 +118,7 @@ void TestShutDown()
 	Platform_PostedMessages().clear();
 	Log.clear();
 	WinsockInterfaceClass::Instance = new Interface;
+	Game::AppMutex = &appMutex;
 	Game::ShutDown();
 	Check("again: the other registration stays", Platform_IsActiveObjectRegistered(other)
 		&& Game::ActiveObjectRegistration == 0xFFFFFFFFul);
@@ -120,6 +134,7 @@ void TestShutDown()
 	Game::ShutDown();
 	Check("allocated without a shape: flag cleared", !Game::MouseShapeAllocated && Game::MouseShape == nullptr);
 	Platform_PostedMessages().clear();
+	Platform::CloseHandleHandler = nullptr;
 }
 
 } // namespace

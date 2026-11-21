@@ -13,8 +13,11 @@
 // dialog 0xBC7 run, the art unloaded). The Win32 dialog calls go to
 // recorders; the global channel is a stand-in that records what is sent
 // and hands out scripted packets (closing the dialog when the script is
-// done); the query answer and the chat output are pending (0x5DFE00,
-// 0x5E2700) with handlers that log. The closing screen's modal run is
+// done); the query answer is pending (0x5DFE00) with a handler that logs.
+// The chat output (NetShare::Print_To_Chat_Output 0x5E2700, real since
+// wave 20a, WOL pass) formats the line and adds it to the top dialog's
+// control 0x53F: what that box is given (0x4CD between the redraw
+// switches 0x49D, the colour 0x498) is logged as "<colour> <text>". The closing screen's modal run is
 // real since wave 19a (UI::RunModalDialog, tests/w19a_modaldialog_test):
 // its dialog answers as soon as it is brought to the front. The score art is
 // real since wave 19a (OwnerDraw::LoadScoreArt and the rest, verified by
@@ -83,6 +86,7 @@ using V = std::vector<std::string>;
 V Log;    // the steps around the dialog
 V Texts;  // message 0x4B2 to the score lines' controls
 V Prints; // the chat output
+bool InListAdd = false; // between List_Add_Line's two 0x49D messages
 
 // The score art's state as last noted: the side whose palette is loaded,
 // -1 when not loaded.
@@ -483,7 +487,7 @@ void TestGuest()
 	CampaignScoreClass score;
 	score.Show(List(2), 0, true, 0, u"Two");
 	Check("guest: the steps", Logged() == Around);
-	Check("guest: the chat lines", Prints == V{"6 [%s] %s guest hi", "-1 MISSING:'GUI:PlayerLeftCoop' guest -"});
+	Check("guest: the chat lines", Prints == V{"6 [guest] hi", "-1 MISSING:'GUI:PlayerLeftCoop'"});
 	Check("guest: the line texts", Texts == V{"0x70A MISSING:'TXT_WAITING'", "0x70A MISSING:'TXT_ABORTED'"});
 	Check("guest: the query answer asked", QueryAsks == 8);
 	Check("guest: routing off for the dialog, on after", !RouteSeen && channel.unknown_C8);
@@ -674,6 +678,19 @@ void Install()
 	Platform::DialogItemHandler = [](void *, int id) { return Item(id); };
 	Platform::SendMessageHandler = [](void * window, unsigned message, std::uintptr_t, std::intptr_t lParam)
 		-> std::intptr_t {
+		if (message == 0x49D) { // List_Add_Line's redraw switch: off (1), then back
+			InListAdd = lParam == 1;
+			return 0;
+		}
+		if (InListAdd) {
+			if (message == 0x4CD) {
+				Prints.push_back((Id(window) == 0x53F ? "-1 " : "? -1 ") + Narrow(reinterpret_cast<WideChar const *>(lParam)));
+			} else if (message == 0x498 && !Prints.empty()) {
+				std::string & line = Prints.back();
+				line = std::to_string(lParam) + line.substr(line.find(' '));
+			}
+			return 0;
+		}
 		if (message == 0x4E3) {
 			++MovieStarts;
 		}
@@ -700,6 +717,14 @@ void Install()
 	};
 	Platform::FocusHandler = [](void *) -> void * { return nullptr; };
 	Platform::ClientRectHandler = [](void *, LTRBStruct *) { return 0; };
+	// The chat output is 400 pixels wide: every line fits.
+	Platform::WindowRectHandler = [](void * window, LTRBStruct * rect) {
+		if (Id(window) != 0x53F) {
+			return 0;
+		}
+		*rect = LTRBStruct{0, 0, 400, 100};
+		return 1;
+	};
 	Platform::SystemMetricsHandler = [](int index) { return index == 0x10 ? 640 : 480; };
 }
 
@@ -771,10 +796,6 @@ int main()
 		++QueryAsks;
 		RouteSeen = RouteSeen && channel.unknown_C8;
 		return QueryTakes;
-	}};
-	Pending::Handler print{0x5E2700, [](int color, WideChar const * format, WideChar const * first,
-										  WideChar const * second) {
-		Prints.push_back(std::to_string(color) + " " + Narrow(format) + " " + Narrow(first) + " " + Narrow(second));
 	}};
 
 	TestHostGoesOn();

@@ -11,12 +11,12 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "game/synclog.h"
+#include "game/typeselecting.h"
 #include "game/uicommands.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "object/objectclass.h"
-#include "pending/seams_middle.h"
 #include "platform/wprintf.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -545,7 +545,7 @@ bool CombatantSelectCommandClass::PreventCombinationOverride(unsigned key) const
 // gamemd 0x5367F0 CombatantSelectCommandClass::Execute(WWKey) const
 void CombatantSelectCommandClass::Execute(unsigned key) const
 {
-	Seam::Game_CombatantSelect((key >> 8 & 1) == 0); // 0x732280
+	Game::CombatantSelect((key >> 8 & 1) == 0); // 0x732280
 }
 
 // gamemd 0x538360 TypeSelectCommandClass::~TypeSelectCommandClass()
@@ -599,9 +599,9 @@ bool TypeSelectCommandClass::CheckLoop55E020(unsigned key) const
 void TypeSelectCommandClass::Execute(unsigned key) const
 {
 	if ((key & 0x800) != 0) { // released
-		Seam::Game_EndTypeSelect(); // 0x732CC0
+		Game::EndTypeSelect(); // 0x732CC0
 	} else {
-		Seam::Game_BeginTypeSelect(); // 0x732CA0
+		Game::BeginTypeSelect(); // 0x732CA0
 	}
 }
 
@@ -643,7 +643,7 @@ bool HealthNavCommandClass::PreventCombinationOverride(unsigned key) const
 // gamemd 0x536950 HealthNavCommandClass::Execute(WWKey) const
 void HealthNavCommandClass::Execute(unsigned key) const
 {
-	Seam::Game_HealthNav((key >> 8 & 1) == 0); // 0x733380
+	Game::HealthNav((key >> 8 & 1) == 0); // 0x733380
 }
 
 // gamemd 0x5383A0 VeterancyNavCommandClass::~VeterancyNavCommandClass()
@@ -684,7 +684,7 @@ bool VeterancyNavCommandClass::PreventCombinationOverride(unsigned key) const
 // gamemd 0x5369F0 VeterancyNavCommandClass::Execute(WWKey) const
 void VeterancyNavCommandClass::Execute(unsigned key) const
 {
-	Seam::Game_VeterancyNav((key >> 8 & 1) == 0); // 0x7336C0
+	Game::VeterancyNav((key >> 8 & 1) == 0); // 0x7336C0
 }
 
 // gamemd 0x538180 BeaconPlacementCommandClass::~BeaconPlacementCommandClass()

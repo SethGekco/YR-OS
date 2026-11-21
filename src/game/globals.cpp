@@ -1,6 +1,8 @@
 #include "game/globals.h"
 
+#include "game/initialvalues.h"
 #include "runtime/timer.h"
+#include "runtime/vectorclass.h"
 
 namespace Unsorted {
 
@@ -24,6 +26,7 @@ bool TacticalActive = false;
 bool EnableMPDebug = false;
 bool DrawMPDebugStats = false;
 Vector3D<float> VoxelLightSource{};
+int TechLevel = 10; // 0x822CF4, from the data section
 
 } // namespace Unsorted
 
@@ -62,6 +65,11 @@ ApplicationObject Application;
 SHPStruct * MouseShape = nullptr;
 bool MouseShapeAllocated = false;
 Surface * TileSurface = nullptr; // 0x8872FC
+DynamicVectorClass<unsigned long> & COMClasses = InitialValues::Game_COMClasses; // 0xB0BC88
+unsigned long ApplicationRegistration = 0; // 0xB0BCEC
+void * AppMutex = nullptr;       // 0xB0BCE4
+void * AutoPlayMutex = nullptr;  // 0xB0BCE8
+Surface * UnusedSurface = nullptr; // 0x887320
 WideChar NetworkText[20] = {};   // 0xA8D610
 
 } // namespace Game

@@ -72,27 +72,10 @@ void ModemRegistryEntry_Construct(ModemRegistryEntry * self, int index);
 // it first, every time, so tests that count the idle calls answer it.
 void Audio_Service();
 
-// (?) A line printed to the chat output (control 0x53F: the lobby's, host's
-// and guest's "EditOutput") of the topmost dialog that has one, the dialog
-// stack walked down (0x5E2700, 135 bytes, the network dialogs' code; cdecl
-// with the arguments behind the format; handler signature void(int,
-// WideChar const *, WideChar const *, WideChar const *)): `format` and the
-// arguments behind it through vswprintf into 1,024 characters, added in
-// colour `color` (0x5E2820). The callers pass at most two texts behind
-// the format; the ones they do not pass are null here. WOL::
-// Online_Command and WOL::Reply_Command call it with colour -1 (0x7EEF28)
-// and a text that is used as the format (quirk kept), none behind it;
-// CampaignScoreClass::Show (0x46FC00) with colour -1, GUI:PlayerLeftCoop
-// and the leaving player's name, and with a chat packet's colour,
-// "[%s] %s" (0x81B460), the sender's name and the message;
-// NetShare::Ask_Guest_To_Accept (0x5E2340) with colour -1 and
-// GUI:HostGameStartJoiner as the format.
-void Print_To_Chat_Output(int color, WideChar const * format, WideChar const * first = nullptr,
-	WideChar const * second = nullptr);
-
-// (?) As Print_To_Chat_Output, to control 0x5B5 (0x5E2790, 135 bytes;
-// handler signature void(int, WideChar const *)). The same callers.
-void Print_To_Chat_Output_5B5(int color, WideChar const * format);
+// (0x5E2700 Print_To_Chat_Output and 0x5E2790 Print_To_Chat_Output_5B5
+// were seams here; converted in wave 20 by the WOL pass,
+// session/netsharechat.h: NetShare::Print_To_Chat_Output and _5B5.
+// CampaignScoreClass::Show (0x46FC00) calls the first.)
 
 // (?) The debug pages' window shown when the pages are to be (0x5BC3C0,
 // 58 bytes, game/debugpages; handler signature void()): made first when
@@ -101,22 +84,9 @@ void Print_To_Chat_Output_5B5(int color, WideChar const * format);
 // Game::Network::DebugView.
 void DebugPages_Show();
 
-// (?) Debug page `index` (0x5BC450, 8 bytes, a __fastcall; handler
-// signature void *(int)): the page's block from the table at 0xABF168.
-// The same caller asks for page 4.
-void * DebugPages_Page(int index);
-
-// (?) A page's cursor set to column `x`, line `y` (0x5BCC40, 23 bytes,
-// thiscall: +0x271C, +0x2720; handler signature void(void *, int, int)).
-// The same caller: column 0, line 23.
-void DebugPages_Set_Cursor(void * page, int x, int y);
-
-// (?) A line printed on a page while the window is up (0x5BD1F0, 76
-// bytes, cdecl with the arguments behind the format: vsprintf into 255
-// characters, then 0x5BD0D0; handler signature void(void *, char const *,
-// int, int)). The same caller prints "Processing Ticks:%03d
-// Frames:%03d\n" with SessionClass::ProcessTicks and ProcessFrames.
-void DebugPages_Print(void * page, char const * format, int first, int second);
+// (0x5BC450 DebugPages::Page, 0x5BCC40 DebugPage::Set_Cursor and 0x5BD1F0
+// DebugPage::Printf were seams here; converted in wave 20a,
+// game/debugpages.h. Game::Process_Network_Events calls them.)
 
 // Wave 19a: the co-operative campaign's score screens' callees of other
 // classes (coopcamp/campscore.cpp).

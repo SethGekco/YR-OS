@@ -35,6 +35,7 @@
 #include "w19u_crcworld.h"
 
 #include "drawing/drawing.h"
+#include "drawing/videomodeset.h"
 #include "event/eventclass.h"
 #include "file/ccfileclass.h"
 #include "game/game.h"
@@ -45,7 +46,6 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "planning/planningtokenclass.h"
-#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "ui/inputmanagerclass.h"
@@ -53,6 +53,7 @@
 #include "ui/wwmouseclass.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <sys/wait.h>
@@ -664,15 +665,37 @@ int PrintChild(int frame, int printFrame, bool syncDebug, std::string & said)
 		static int out;
 		out = pipeEnds[1];
 		// The printers write SYNC5_<slot>.TXT and SYNC5.TXT, read back by
-		// the parent. (Wave 19b: the pipe stays empty; it used to carry
-		// the player's printer's handler and the version resource's read,
-		// which the in-process dumps now make first, once per process.)
-		(void)out;
+		// the parent. (Wave 19b: the pipe no longer carries the player's
+		// printer's handler and the version resource's read, which the
+		// in-process dumps now make first, once per process.)
 		// The player's printer's lists and debug pages.
 		(void)new W19uCrcWorld::Scope; // left alive: the child ends in Game::Exit
-		// Game::ShutDown's last callee, the game's data freed (not
-		// converted).
-		Pending::Handler data{0x6BE1C0, []() {}};
+		// Game::ShutDown's last callee, the game's data freed
+		// (Game::FreeGameData, converted in wave 20a), runs for real. What
+		// it deletes must be blocks of its own: the debug page, the
+		// scenario and the shell frame's rectangles become heap copies of
+		// the Scope's and main's statics, and the stand-in surfaces
+		// (statics and locals) count as disposed of already
+		// (DirectDrawWrap::Disposed: DisposeOfStuff leaves them). At exit
+		// (Game::Exit ends in exit) the pipe carries whether the frees
+		// ran: "freed" for the page freed, the scenario deleted and the
+		// game no longer active.
+		auto * const page = static_cast<DebugPage *>(::operator new(sizeof(DebugPage)));
+		*page = W19uCrcWorld::Page;
+		DebugPages::Pages[4] = page;
+		ScenarioClass::Instance = new ScenarioClass(*ScenarioClass::Instance);
+		RectangleStruct ** const rects[] = {&OwnerDraw::SmallButtonAnimRect, &OwnerDraw::MainScreenRect,
+			&OwnerDraw::SideTopRect, &OwnerDraw::ButtonBackgroundRect, &OwnerDraw::SideBottomRect,
+			&OwnerDraw::LowerScreenRect}; // main's `none`, freed with the frame
+		for (RectangleStruct ** const rect : rects) {
+			*rect = new RectangleStruct(**rect);
+		}
+		DirectDrawWrap::Disposed = true;
+		std::atexit(+[]() {
+			bool const freed = DebugPages::Pages[4] == nullptr && ScenarioClass::Instance == nullptr && !Game::IsActive;
+			char const * const text = freed ? "freed" : "kept";
+			(void)!write(out, text, std::strlen(text));
+		});
 		ResetEvents();
 		WWMouseClass::Instance = new Mouse; // ShutDown deletes it
 		Unsorted::CurrentFrame = frame;
@@ -715,13 +738,13 @@ void TestPrint()
 	int status = PrintChild(300, 300, true, said);
 	std::string const sync = ReadAll("SYNC5_044.TXT");
 	std::remove("SYNC5_044.TXT");
-	Check("print: all players, the frame's slot", status == 0 && said.empty()
+	Check("print: all players, the frame's slot", status == 0 && said == "freed"
 		&& sync.find("\r\nSlot: 44\r\n") != std::string::npos && sync.find("CRC[44]=") != std::string::npos
 		&& sync.find("Offending") == std::string::npos && W19uCrcWorld::Take("SYNC5.TXT").empty());
 	// The player's printer: frame 301, no event.
 	status = PrintChild(301, 300, false, said);
 	std::string current = W19uCrcWorld::Take("SYNC5.TXT");
-	Check("print: the current player", status == 0 && said.empty() && current.rfind("RA2 Sync\r\n", 0) == 0
+	Check("print: the current player", status == 0 && said == "freed" && current.rfind("RA2 Sync\r\n", 0) == 0
 		&& W19uCrcWorld::Has(current, "My Frame:301\r\n") && !W19uCrcWorld::Has(current, "Offending")
 		&& ReadAll("SYNC5_044.TXT").empty());
 	// The comparison is signed: a negative PrintCRCFrame is reached. (A
@@ -729,7 +752,7 @@ void TestPrint()
 	// before its start under EnableMPSyncDebug; not tried.)
 	status = PrintChild(301, -5, false, said);
 	current = W19uCrcWorld::Take("SYNC5.TXT");
-	Check("print: a negative print frame", status == 0 && said.empty()
+	Check("print: a negative print frame", status == 0 && said == "freed"
 		&& W19uCrcWorld::Has(current, "My Frame:301\r\n"));
 	// Below the frame: nothing printed (the child goes on to its own exit).
 	status = PrintChild(299, 300, true, said);

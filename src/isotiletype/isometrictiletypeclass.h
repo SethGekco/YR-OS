@@ -120,7 +120,7 @@ public:
 	//   emptied; the four SlopeDepthShapes freed and read again from
 	//   SLOP01Z.<ext> .. SLOP04Z.<ext> (the theater's Extension);
 	// - every tile type in Array deleted, the first of the array each time
-	//   (the deleting destructor, DeleteThis, which takes it out);
+	//   (the deleting destructor, which takes it out);
 	// - ISO<ext>.PAL, when it exists, read into FileSystem::ISOx_PAL (0x300
 	//   bytes, each shifted left by 2); LightConvertClass::ResetAll;
 	// - the theater INI, <ControlFileName>MD.INI, read: of [General] the
@@ -183,14 +183,15 @@ public:
 	// gives no image.
 	static void LoadTiles(int theater, bool demandLoad);
 
-	// (?) The tile type destroyed and freed: its deleting destructor
-	// (slot 8, 0x54A170, around the destructor 0x544A70: the expired
-	// pointer announced, the NextVariant chain deleted, the type taken out
-	// of Array and of the invalid-type notification list, the CellColors
-	// blocks freed, ObjectTypeClass's destructor). Not converted (a pending
-	// seam; handler signature void(IsometricTileTypeClass *)); LoadTiles
-	// calls it. Named by behavior.
-	void DeleteThis();
+	// The destructor (slot 8, the deleting variant 0x54A170 around the
+	// destructor 0x544A70): the expired pointer is announced
+	// (AbstractClass::AnnounceExpiredPointer, `removed`; a type, so the
+	// rules hear of it too), the next variant deleted (and with it the
+	// rest of the chain), the type taken out of Array and of the
+	// invalid-type notification list, the CellColors blocks freed, then
+	// the list itself and ObjectTypeClass's part go. LoadTiles deletes
+	// every tile of Array this way.
+	~IsometricTileTypeClass() override;
 
 	// (?) The first tile of each tile set in the order the loader met the
 	// sets ([TileSet%04d] n at place n), and how many it met, the missing

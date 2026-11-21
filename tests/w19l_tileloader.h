@@ -10,11 +10,15 @@
 //   for its life (the theater INI <ControlFileName>MD.INI, a tile file, a
 //   palette, ...) and removes it after. Each test also uses a theater of
 //   its own.
-// - DeleteWatch answers the tile types' deleting destructor (0x54A170, a
-//   pending seam), which the loader calls for each type left in Array: the
-//   type is taken out of Array (as the destructor does) and noted, never
-//   freed (the tests lend types they own). The types the loader makes are
-//   left to the program's end.
+// - DeleteWatch hears the tile types' destructor (0x544A70, real since
+//   wave 20a; the loader deletes each type left in Array through slot 8,
+//   0x54A170): it listens on the invalid-type notification list, which
+//   the destructor announces the type to first (removed), and notes each
+//   tile type announced, in order (a type's next variant follows it: the
+//   destructor deletes the chain). The noted pointers are only compared
+//   (the types are freed). A test lends the loader types made with new;
+//   the announcement reaches the rules, so RulesClass::Instance must be
+//   set. The types the loader makes are left to the program's end.
 // - Screen puts a stand-in primary surface in place for its life: the
 //   loader resets the lights (LightConvertClass::ResetAll, 0x545000),
 //   which makes the theater's plain light for the primary surface. The
@@ -27,7 +31,7 @@
 #include "graphics/surface.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
-#include "runtime/pending.h"
+#include "object/pointerexpirednotification.h"
 
 #include <cstdio>
 #include <string>
@@ -85,23 +89,62 @@ private:
 class DeleteWatch
 {
 public:
-	DeleteWatch()
-		: Handler(0x54A170, [this](IsometricTileTypeClass * tile) {
-			  Deleted.push_back(tile);
-			  DynamicVectorClass<IsometricTileTypeClass *> & array = IsometricTileTypeClass::Array;
-			  int const index = array.FindItemIndex(tile);
-			  if (index != -1) {
-				  array.RemoveItem(index);
-			  }
-		  })
+	DeleteWatch() : Ear(this)
 	{
+		AbstractClass * const listener = &Ear;
+		PointerExpiredNotification::NotifyInvalidType.Array.AddItem(listener);
 	}
 
+	~DeleteWatch()
+	{
+		DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidType.Array;
+		AbstractClass * const listener = &Ear;
+		int const index = listeners.FindItemIndex(listener);
+		if (index != -1) {
+			listeners.RemoveItem(index);
+		}
+	}
+
+	DeleteWatch(DeleteWatch const &) = delete;
+	DeleteWatch & operator=(DeleteWatch const &) = delete;
+
+	// The tile types announced as removed, in order.
 	std::vector<IsometricTileTypeClass *> Deleted;
 
 private:
-	Pending::Handler Handler;
+	class Listener : public AbstractClass
+	{
+	public:
+		explicit Listener(DeleteWatch * watch) : Watch(watch) {}
+		AbstractType WhatAmI() const override { return AbstractType::None; }
+		// The announcement comes while the type is whole (the first thing
+		// its destructor does), so its kind can be asked.
+		void PointerExpired(AbstractClass * object, bool removed) override
+		{
+			if (removed && object != nullptr && object->WhatAmI() == AbstractType::IsotileType) {
+				Watch->Deleted.push_back(static_cast<IsometricTileTypeClass *>(object));
+			}
+		}
+
+	private:
+		DeleteWatch * Watch;
+	};
+
+	Listener Ear;
 };
+
+// The order DeleteWatch notes `tiles` in when the loader deletes them:
+// each, then its NextVariant chain.
+inline std::vector<IsometricTileTypeClass *> DeletionOrder(std::vector<IsometricTileTypeClass *> const & tiles)
+{
+	std::vector<IsometricTileTypeClass *> order;
+	for (IsometricTileTypeClass * tile : tiles) {
+		for (IsometricTileTypeClass * link = tile; link != nullptr; link = link->NextVariant) {
+			order.push_back(link);
+		}
+	}
+	return order;
+}
 
 class Screen
 {

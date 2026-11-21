@@ -9,8 +9,10 @@
 // compressed events (0x64B660) are real: the events built are read back
 // from DoList (w19n_buildpacket_test checks the packets). The statistics
 // (0x6C6F50) are real since wave 19b: their send through the online
-// object of tests/w19u_resultsworld.h logs. Pending: the debug pages
-// (0x5BC3C0, 0x5BC450, 0x5BCC40, 0x5BD1F0): handlers that log. The player's CRC printer
+// object of tests/w19u_resultsworld.h logs. Pending: the debug pages'
+// window shown (0x5BC3C0): a handler that logs and puts the window up
+// (DebugPages::Visible); the page itself (0x5BC450, 0x5BCC40, 0x5BD1F0) is
+// real since wave 20a: page 4 is this test's, read back. The player's CRC printer
 // (0x64DEA0) is real since wave 19b: the out-of-sync dump is SYNC1.TXT,
 // written in w19n_netevents_test.d and read back (tests/w19u_crcworld.h).
 // Wave 19b: the wait for the players (0x648710) is real. The peer (and,
@@ -180,7 +182,31 @@ struct Target : BSurface
 
 char dialogTemplate = 0;
 char dialog = 0;
-char page = 0;
+// Debug page 4, as 0x5BC180 makes it (Fresh_Page).
+DebugPage page;
+
+void Fresh_Page()
+{
+	std::memset(page.Text, ' ', sizeof page.Text);
+	std::memset(page.Colors, 0, sizeof page.Colors);
+	page.Color = page.DrawnColor = 0;
+	page.Index = 4;
+	page.CursorX = page.CursorY = page.WindowX = page.WindowY = 0;
+	page.Width = DebugPage::Columns;
+	page.Height = DebugPage::Rows;
+	page.Changed = false;
+}
+
+// Line `row` of the page, without its trailing spaces.
+std::string Page_Line(int row)
+{
+	std::string line;
+	for (int column = 0; column < DebugPage::Columns; ++column) {
+		line += page.Text[column * DebugPage::Rows + row];
+	}
+	line.erase(line.find_last_not_of(' ') + 1);
+	return line;
+}
 
 void * Item(int id)
 {
@@ -725,11 +751,16 @@ void TestEvery128()
 	Peer->Queue->AverageResponseTime = 12;
 	session.ProcessTicks = 4000;
 	session.ProcessFrames = 128;
+	Fresh_Page();
 	Game::Process_Network_Events();
 	IPXManagerClass const & manager = IPXManagerClass::Instance;
 	Check("128: the timing", manager.RetryDelta == 28 && manager.MaxRetries == 0xFFFFFFFFu && manager.Timeout == 159);
-	Check("128: the debug page", Log == V{"show", "page 4", "cursor 0 23", "print Processing Ticks:%03d Frames:%03d\n 4000 128"}
-		&& !DebugPages::Shown);
+	Check("128: the window shown, then the pages hidden (no window: still up)", Log == V{"show"} && !DebugPages::Shown
+		&& DebugPages::Visible);
+	Check("128: the debug page's line 23 (%03d of 4000 is 4000), the cursor on line 24",
+		Page_Line(23) == "Processing Ticks:4000 Frames:128" && Page_Line(22).empty() && Page_Line(24).empty()
+			&& page.CursorX == 0 && page.CursorY == 24);
+	DebugPages::Visible = false;
 	Check("128: the ProcessTime event", Built().size() == 1 && Built()[0].Type == EventType::ProcessTime
 		&& Built()[0].HouseIndex == 1 && Built()[0].Frame == 392 && Built()[0].ProcessTime.Time == 31);
 	Check("128: the counts start over", session.ProcessTicks == 0 && session.ProcessFrames == 0 && NetQueue::MySent == 1);
@@ -956,8 +987,8 @@ void TestDoList()
 	std::string const back = W19uCrcWorld::Enter("w19n_netevents_test");
 	std::string sync;
 	{
-		// The dump's debug-page handlers take the place of the test's own
-		// (the last use of those).
+		// The dump's debug page takes the place of the test's own for the
+		// scope.
 		W19uCrcWorld::Scope world;
 		Game::Process_Network_Events();
 		sync = W19uCrcWorld::Take("SYNC1.TXT");
@@ -1027,19 +1058,12 @@ int main()
 	manager.Listening = 1;
 
 	W19uResults::Scope results([] { Log.push_back("statistics"); });
-	Pending::Handler show{0x5BC3C0, []() { Log.push_back("show"); }};
-	Pending::Handler pages{0x5BC450, [](int index) -> void * {
-		Log.push_back("page " + std::to_string(index));
-		return &page;
+	Pending::Handler show{0x5BC3C0, []() {
+		Log.push_back("show");
+		DebugPages::Visible = true; // what Show does once there is a window
 	}};
-	Pending::Handler cursor{0x5BCC40, [](void * at, int x, int y) {
-		Log.push_back(at == &page ? "cursor " + std::to_string(x) + " " + std::to_string(y) : "cursor?");
-	}};
-	Pending::Handler print{0x5BD1F0, [](void * at, char const * format, int first, int second) {
-		Log.push_back(at == &page ? "print " + std::string(format) + " " + std::to_string(first) + " "
-				+ std::to_string(second)
-								  : "print?");
-	}};
+	Fresh_Page();
+	DebugPages::Pages[4] = &page;
 
 	TestFrameSync();
 	TestSendPackets();
@@ -1067,6 +1091,8 @@ int main()
 	DSurface::Hidden = savedHidden;
 	StringTable::Labels = savedLabels;
 	StringTable::LabelCount = savedLabelCount;
+	DebugPages::Pages[4] = nullptr;
+	DebugPages::Visible = false;
 	ScenarioClass::Instance = savedScenario;
 	RulesClass::Instance = nullptr;
 	SessionClass::Instance.GameMode = 0;

@@ -4,8 +4,10 @@
 // (LUNARMD.INI, SLOP01Z.LUN .. SLOP04Z.LUN, ISOLUN.PAL, tile files .LUN,
 // .MML, .TEM), the temperate theater's for the files asked on demand, the
 // empty names of a theater outside the table, and C_SHADOW.SHP. The tile
-// types' deleting destructor (0x54A170) is a pending seam: the watch takes
-// each out of the array and notes it. Game::CallBack runs when the system
+// types' destructor (0x544A70, deleting 0x54A170) is real since wave 20a:
+// the watch hears each announced (a tile, then its variants) and the
+// array is seen emptied of them; the announcement reaches the rules, so
+// the test has a RulesClass. Game::CallBack runs when the system
 // clock says so (not checked). The display surface is a stand-in for the
 // plain light LightConvertClass::ResetAll makes, and the map has no cells
 // for it to walk (TileLoader::Screen, NoCells).
@@ -39,7 +41,7 @@
 #include "graphics/surface.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "lighting/lightconvertclass.h"
-#include "runtime/pending.h"
+#include "rules/rulesclass.h"
 
 #include "w19l_tileloader.h"
 
@@ -245,7 +247,10 @@ void TestOnDemand(TileLoader::DeleteWatch & watch)
 {
 	using TileLoader::TheaterFile;
 	DynamicVectorClass<IsometricTileTypeClass *> const & tiles = IsometricTileTypeClass::Array;
-	std::vector<IsometricTileTypeClass *> const before(tiles.Items, tiles.Items + tiles.Count);
+	std::vector<IsometricTileTypeClass *> const listed(tiles.Items, tiles.Items + tiles.Count);
+	// Each listed tile, then its variants (the destructor deletes the
+	// chain: a1, a1a, a2, a2a, ...).
+	std::vector<IsometricTileTypeClass *> const before = TileLoader::DeletionOrder(listed);
 	TheaterFile ini("TEMPERATMD.INI", "[TileSet0000]\nSetName=Plain\nFileName=w19ld\nTilesInSet=1\n");
 	TheaterFile d01("w19ld01.TEM", TileFile(201));
 	TheaterFile d01a("w19ld01a.MMT", TileFile(202));
@@ -253,7 +258,8 @@ void TestOnDemand(TileLoader::DeleteWatch & watch)
 
 	IsometricTileTypeClass::LoadTiles(0, true);
 
-	Check("on demand: the lunar tiles deleted in order", watch.Deleted == before);
+	Check("on demand: the lunar tiles and their variants deleted in order", watch.Deleted == before
+		&& before.size() > listed.size());
 	Check("on demand: one tile", tiles.Count == 1);
 	if (tiles.Count != 1) {
 		return;
@@ -294,6 +300,9 @@ void TestNoTheater(TileLoader::DeleteWatch & watch)
 
 int main()
 {
+	// The rules the tiles' destructor tells of them (0x678850).
+	static RulesClass rules;
+	RulesClass::Instance = &rules;
 	TileLoader::WorkDir workDir("w19l_loadtiles.d");
 	TileLoader::Screen screen;
 	TileLoader::NoCells noCells;

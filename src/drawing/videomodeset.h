@@ -91,4 +91,18 @@ public:
 	// are reported as an error code), and Platform::DirectDraw set to null
 	// either way. Nothing without an object.
 	static void Restore();
+
+	// YRpp's name: the screen's surfaces deleted and the display given
+	// back, once. Unless Disposed is set: DSurface::Hidden, Alternate,
+	// Game::TileSurface, DSurface::Sidebar, Composite and Primary in that
+	// order, each that is not null deleted (slot 0 with 1) and cleared,
+	// then Restore, and Disposed set. Game::FreeGameData calls it. The
+	// executable first tears down the Direct3D device when
+	// DSurface::AllowDirect3D (0x8A0DEF) is set (0x4C19B0); that flag is
+	// only ever cleared (WinMain, 0x6BB9A0), so the branch is left out.
+	static void DisposeOfStuff();
+
+	// (?) Set once DisposeOfStuff has run (its only reader and writer).
+	// Named by behavior.
+	static bool Disposed; // 0xB0BCF5
 };

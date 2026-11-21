@@ -1,0 +1,35 @@
+// The online code's growable arrays (wol/lists.h), wave 20a (WOL pass).
+
+#include "wol/lists.h"
+
+WOL::List<WOL::TUser> WOL::Users;  // 0xB77900
+WOL::TUser WOL::FlaggedUser;       // 0xB777B0
+
+// The executable's out-of-line copies: of TUser (0x6C bytes), Wstring and
+// a 4-byte element (an int: the caller 0x7AA870 tests it against 0).
+// gamemd 0x7AD9D0 List<TUser>::Grow() (?)
+template bool WOL::List<WOL::TUser>::Grow();
+// gamemd 0x7ACA00 List<TUser>::Insert(TUser const &, int) (?)
+template bool WOL::List<WOL::TUser>::Insert(WOL::TUser const &, int);
+// gamemd 0x7ACB90 List<TUser>::Get(TUser *, int) const (?)
+template bool WOL::List<WOL::TUser>::Get(WOL::TUser *, int) const;
+// gamemd 0x7AE5D0 List<Wstring>::Insert(Wstring const &, int) (?)
+template bool WOL::List<Wstring>::Insert(Wstring const &, int);
+// gamemd 0x7ACE30 List<Wstring>::Get(Wstring *, int) const (?)
+template bool WOL::List<Wstring>::Get(Wstring *, int) const;
+// gamemd 0x7ACD30 List<Wstring>::Clear() (?)
+template void WOL::List<Wstring>::Clear();
+// gamemd 0x7AEE90 List<int>::Get(int *, int) const (?)
+template bool WOL::List<int>::Get(int *, int) const;
+
+// gamemd 0x7931A0 WOL::First_Flagged_User() (?)
+WOL::TUser * WOL::First_Flagged_User()
+{
+	for (int i = 0; i < Users.Count; ++i) { // 0xB77900
+		Users.Get(&FlaggedUser, i); // inline: the 0x1B words copied
+		if ((FlaggedUser.flags & 1) != 0) {
+			return &FlaggedUser;
+		}
+	}
+	return nullptr;
+}

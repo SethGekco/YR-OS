@@ -167,12 +167,13 @@ int RecordClose(AudioChannelTag * channel)
 int Mixes = 0;
 bool ChangedAtMix = false;
 AudioDeviceTag * MixedDevice = nullptr;
-void RecordMix(AudioDeviceTag * device)
+int RecordMix(AudioDeviceTag * device)
 {
 	++Mixes;
 	MixedDevice = device;
 	ChangedAtMix = Audio::MusicLevels != nullptr && Audio::EffectLevels != nullptr
 		&& Audio::MusicLevels->AnyChanged() && Audio::EffectLevels->AnyChanged();
+	return 0; // the mix routine answers an HRESULT-like word (wave 20a)
 }
 
 void TestChannels()

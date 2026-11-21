@@ -35,8 +35,6 @@
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "particle/particletypeclass.h"
-#include "pending/seams_net.h"
-#include "pending/seams_upper.h"
 #include "platform/cpu.h"
 #include "runtime/crc.h"
 #include "scenario/scenarioclass.h"
@@ -628,9 +626,14 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 	char filename[0x200];
 	std::sprintf(filename, "SYNC%01d.TXT", HouseClass::CurrentPlayer->ArrayIndex); // 0x7C8EF4; 0x838EB0; 0xA83D4C, +0x30
 	// Debug::Log "Writing sync data to file %s\n" (0x838E90): compiled out.
-	void * const page = Seam::DebugPages_Page(4); // 0x5BC450
-	Seam::DebugPage_Clear(page);                  // 0x5BCC90
-	Seam::DebugPages_Set_Cursor(page, 0, 0);      // 0x5BCC40
+	DebugPage * const page = DebugPages::Page(4); // 0x5BC450
+	// Deliberate: without the pages (0x5BC180 makes them at start-up in
+	// the executable, nothing here) the page is neither cleared nor its
+	// cursor set, and the prints below go nowhere.
+	if (page != nullptr) {
+		page->Clear();          // 0x5BCC90
+		page->Set_Cursor(0, 0); // 0x5BCC40
+	}
 	std::FILE * const file = std::fopen(filename, "wb"); // 0x7CA845, "wt": see PlayerSyncFile
 	if (file == nullptr) {
 		// GetLastError (0x7E1200) for Debug::Log's "Error - failed to open
@@ -719,7 +722,7 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 			house->StartPoint,                                               // +0x16058
 			static_cast<unsigned char>(house->Visionary),                    // +0x240
 			static_cast<unsigned char>(house->MapIsClear));                  // +0x241; 0x838D54
-		Seam::DebugPage_Printf(page, "House %s:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x5BD1F0; 0x838D44
+		DebugPage::Printf(page, "House %s:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x5BD1F0; 0x838D44
 	}
 
 	// The technos by house, kind after kind; each house's running value
@@ -749,7 +752,7 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 				x, y, facing, mission, type->ArrayIndex, type->ID, target.Name, target.X, target.Y, speed,
 				navigation.Name, navigation.X, navigation.Y); // 0x838CA8; +0xDF8, +0x24
 		}
-		Seam::DebugPage_Printf(page, "%s Infantry:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838C98
+		DebugPage::Printf(page, "%s Infantry:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838C98
 	}
 	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
 		HouseClass * const house = HouseClass::ArrayItems[i];
@@ -783,7 +786,7 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 				x, y, facing, facing2, mission, type->ArrayIndex, type->ID, target.Name, target.X, target.Y,
 				navigation.Name, navigation.X, navigation.Y, track, trackIndex, accumulated); // 0x838BDC
 		}
-		Seam::DebugPage_Printf(page, "%s Units:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838BCC
+		DebugPage::Printf(page, "%s Units:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838BCC
 	}
 	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
 		HouseClass * const house = HouseClass::ArrayItems[i];
@@ -805,7 +808,7 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 			out.Print("COORD:%d,%d  Facing:%d  Mission:%d  Type:%d(%s)  TarCom:%s(%d,%d)\n", x, y, facing, mission,
 				type->ArrayIndex, type->ID, target.Name, target.X, target.Y); // 0x838B4C
 		}
-		Seam::DebugPage_Printf(page, "%s Buildings:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838B38
+		DebugPage::Printf(page, "%s Buildings:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838B38
 	}
 	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
 		HouseClass * const house = HouseClass::ArrayItems[i];
@@ -827,7 +830,7 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 			out.Print("COORD:%d,%d  Facing:%d  Mission:%d  Type:%d(%s)  TarCom:%s(%d,%d)\n", x, y, facing, mission,
 				type->ArrayIndex, type->ID, target.Name, target.X, target.Y); // 0x838B4C
 		}
-		Seam::DebugPage_Printf(page, "%s Aircraft:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838AEC
+		DebugPage::Printf(page, "%s Aircraft:%x\n", house->Type->ID, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838AEC
 	}
 
 	// The five display layers (0x8A0360, 0x18 each), one running value.
@@ -857,7 +860,7 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 			}
 		}
 	}
-	Seam::DebugPage_Printf(page, "Map Layers:%x  \n", nullptr, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838A6C
+	DebugPage::Printf(page, "Map Layers:%x  \n", static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838A6C
 
 	// The logic list (LogicClass, 0x87F778), its own running value.
 	EventClass::CurrentFrameCRC = 0;
@@ -893,14 +896,14 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 			out.Print("Owner: %s\n", owner->Type->ID); // 0x83894C
 		}
 	}
-	Seam::DebugPage_Printf(page, "Logic:%x  \n", nullptr, static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838940
+	DebugPage::Printf(page, "Logic:%x  \n", static_cast<int>(EventClass::CurrentFrameCRC)); // 0x838940
 
 	// Quirk kept: the dump draws a number from the scenario's generator
 	// (+0x218, 0x65C780), so writing it changes the game's random sequence.
 	int const random = ScenarioClass::Instance->Random.Random(); // 0xA8B230
-	Seam::DebugPage_Printf(page, "Random Number:%x  \n", nullptr, random); // 0x83892C
+	DebugPage::Printf(page, "Random Number:%x  \n", random); // 0x83892C
 	out.Print("\nRandom Number:%d\n", random);                             // 0x838918
-	Seam::DebugPage_Printf(page, "My Frame:%d  \n", nullptr, Unsorted::CurrentFrame); // 0x838908
+	DebugPage::Printf(page, "My Frame:%d  \n", Unsorted::CurrentFrame); // 0x838908
 	out.Print("My Frame:%d\n", Unsorted::CurrentFrame);                               // 0x8388F8
 
 	if (event != nullptr) {

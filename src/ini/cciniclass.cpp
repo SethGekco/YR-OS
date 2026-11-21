@@ -252,3 +252,5 @@ CCINIClass CCINIClass::INI_Art;
 CCINIClass CCINIClass::INI_RA2MD;
 CCINIClass * CCINIClass::INI_Rules = nullptr; // 0x887048
 CCINIClass CCINIClass::INI_UIMD; // 0x887208
+CCINIClass CCINIClass::INI_AI; // 0x887128
+CCINIClass CCINIClass::INI_Unused; // 0x887058

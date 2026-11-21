@@ -4,7 +4,7 @@
 #include "session/netsharemarks.h"
 
 #include "game/globals.h"
-#include "pending/seams_net.h"
+#include "session/netsharechat.h"
 #include "platform/stricmp.h"
 #include "platform/window.h"
 #include "session/nodenametype.h"
@@ -47,5 +47,12 @@ void NetShare::Ask_Guest_To_Accept()
 	Platform::Send_Message(button, 0x4DC, 0, 1); // SendMessageA 0x7E14A4
 	WideChar const * const text = StringTable::LoadString("GUI:HostGameStartJoiner", nullptr,
 		"D:\\ra2mdpost\\netdlg2.cpp", 0x14B4); // 0x83168C; 0x831288; 0x734E60
-	Seam::Print_To_Chat_Output(-1, text); // 0x5E2700
+	Print_To_Chat_Output(-1, text); // 0x5E2700 (the text is the format)
+}
+
+// gamemd 0x5E23A0 NetShare::Clear_Accept_Button() (?)
+void NetShare::Clear_Accept_Button()
+{
+	void * const button = Platform::Get_Dialog_Item(UI::GetTopDialog(), 0x59F); // 0x775B10; GetDlgItem 0x7E14A8
+	Platform::Send_Message(button, 0x4DC, 0, 0); // SendMessageA 0x7E14A4
 }

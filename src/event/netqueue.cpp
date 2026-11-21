@@ -34,6 +34,7 @@
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
 #include "session/globalpackettype.h"
+#include "session/netsharechat.h"
 #include "session/netsharehouses.h"
 #include "session/nodenametype.h"
 #include "session/ownertalkclass.h"
@@ -239,29 +240,6 @@ void Close_Abort_Box()
 	MapClass::Instance.RedrawSidebar(2); // 0x4F42F0
 	if (Unsorted::TacticalActive) {
 		MapClass::Instance.Render(); // 0x4F4480
-	}
-}
-
-// HouseClass's LostConnection (+0x208) and IsResigner (+0x247), YRpp's
-// names. MERGE: neither is declared in house/houseclass.h yet (another
-// range's header; NEEDS); until they are, these set nothing.
-template<class House>
-void Set_Lost_Connection(House * house)
-{
-	if constexpr (requires { house->LostConnection; }) {
-		house->LostConnection = true; // +0x208
-	} else {
-		(void)house;
-	}
-}
-
-template<class House>
-void Set_Resigner(House * house)
-{
-	if constexpr (requires { house->IsResigner; }) {
-		house->IsResigner = true; // +0x247
-	} else {
-		(void)house;
 	}
 }
 
@@ -949,16 +927,16 @@ int NetQueue::Wait_For_Players(int first, void * manager, int syncInterval, int 
 								WideChar const * const name = NodeNameType::Array.Count > 1 ? NodeNameType::Array.Items[1]->Name : EmptyText;
 								Format(text, 512, StringTable::LoadString("TXT_RECONNECTING_TO", nullptr, QueueSource, 0xF4A), name);
 							}
-							Seam::List_Add_Text(-1, text, list); // 0x5E2820
-							Seam::List_Add_Text(-1, EmptyText, list);
+							NetShare::List_Add_Text(-1, text, list); // 0x5E2820
+							NetShare::List_Add_Text(-1, EmptyText, list);
 							if (session.GameMode == 4) {
 								Copy_Text(text, 512, StringTable::LoadString("TXT_RECONNECT_HELP3", nullptr, QueueSource, 0xF58));
 								Append_Text(text, 512, SpaceText);
 								Append_Text(text, 512, StringTable::LoadString("TXT_RECONNECT_HELP3B", nullptr, QueueSource, 0xF5A));
 								Append_Text(text, 512, SpaceText);
 								Append_Text(text, 512, StringTable::LoadString("TXT_RECONNECT_HELP3C", nullptr, QueueSource, 0xF5C));
-								Seam::List_Add_Text(-1, text, list);
-								Seam::List_Add_Text(-1, EmptyText, list);
+								NetShare::List_Add_Text(-1, text, list);
+								NetShare::List_Add_Text(-1, EmptyText, list);
 							}
 							if (session.GameMode == 4 || session.GameMode == 3) {
 								Copy_Text(text, 512, StringTable::LoadString("TXT_RECONNECT_HELP2", nullptr, QueueSource, 0xF63));
@@ -968,16 +946,16 @@ int NetQueue::Wait_For_Players(int first, void * manager, int syncInterval, int 
 								} else if (session.GameMode == 3) {
 									Append_Text(text, 512, StringTable::LoadString("TXT_RECONNECT_HELP4", nullptr, QueueSource, 0xF69));
 								}
-								Seam::List_Add_Text(-1, text, list);
-								Seam::List_Add_Text(-1, EmptyText, list);
+								NetShare::List_Add_Text(-1, text, list);
+								NetShare::List_Add_Text(-1, EmptyText, list);
 							}
-							Seam::List_Add_Text(-1, EmptyText, list);
-							Seam::List_Add_Text(-1, StringTable::LoadString("TXT_RECONNECT_HELP5", nullptr, QueueSource, 0xF73), list);
-							Seam::List_Add_Text(-1, StringTable::LoadString("TXT_RECONNECT_HELP1", nullptr, QueueSource, 0xF78), list);
-							Seam::List_Add_Text(-1, EmptyText, list);
+							NetShare::List_Add_Text(-1, EmptyText, list);
+							NetShare::List_Add_Text(-1, StringTable::LoadString("TXT_RECONNECT_HELP5", nullptr, QueueSource, 0xF73), list);
+							NetShare::List_Add_Text(-1, StringTable::LoadString("TXT_RECONNECT_HELP1", nullptr, QueueSource, 0xF78), list);
+							NetShare::List_Add_Text(-1, EmptyText, list);
 						} else {
 							Format(text, 512, StringTable::LoadString("TXT_WAITING_FOR_CONNECTIONS", nullptr, QueueSource, 0xF7B));
-							Seam::List_Add_Text(-1, text, list);
+							NetShare::List_Add_Text(-1, text, list);
 						}
 					}
 				}
@@ -1694,7 +1672,7 @@ void NetQueue::Vote_Kick(int voter, int target)
 	Format(text, 256, StringTable::LoadString("TXT_RECONNECT_KICK_RECEIVED", nullptr, QueueSource, 0xD9D), name,
 		ipx.Connection_Name(target));
 	void * const list = Platform::Get_Dialog_Item(UI::GetTopDialog(), 0x651); // 0x775B10; 0x7E14A8
-	Seam::List_Add_Text(-1, text, list); // 0x5E2820
+	NetShare::List_Add_Text(-1, text, list); // 0x5E2820
 	std::intptr_t lines = Platform::Send_Message(list, 0x18B, 0, 0); // LB_GETCOUNT
 	if (lines > 50) {
 		Platform::Send_Message(list, 0x182, 0, 0); // LB_DELETESTRING
@@ -1732,7 +1710,7 @@ void NetQueue::Kick_Player(void * manager, int slot, PlayerTiming * timings, int
 	// executable reads past the array).
 	HouseClass * const house = id >= 0 && id < HouseClass::ArrayCount ? HouseClass::ArrayItems[id] : nullptr; // 0xA8022C
 	if (house != nullptr) {
-		Set_Lost_Connection(house);
+		house->LostConnection = true; // +0x208
 		if (NetShare::Count_Sides(house) == 1 && session.GameMode == 4 && !Game::StatisticsSent) { // 0x5E2BE0; 0xA8F900
 			Game::RegisterGameEndTime(); // 0x6C8820
 			Game::Network::AbnormalEnd = true; // 0xB0BD78
@@ -1742,13 +1720,13 @@ void NetQueue::Kick_Player(void * manager, int slot, PlayerTiming * timings, int
 			for (int i = 0; i < HouseClass::ArrayCount; ++i) { // 0xA80238
 				HouseClass * const other = HouseClass::ArrayItems[i];
 				if (other != nullptr && !other->Defeated && other->IsHumanPlayer) { // +0x1F5, +0x1EC
-					Set_Lost_Connection(other);
+					other->LostConnection = true; // +0x208
 				}
 			}
 			Game::SendStatisticsPacket(false); // 0x6C6F50
 		}
 		if (NetShare::Count_Sides(house) > 1 && !recent) {
-			Set_Resigner(house);
+			house->IsResigner = true; // +0x247
 		}
 	}
 	// Deliberate guard: the vote rows hold eight.

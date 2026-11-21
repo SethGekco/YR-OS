@@ -80,10 +80,25 @@ void ShutDown();
 // pointer. Named by behavior.
 void FreeNetworkInterface();
 
-// (?) Frees the game's data at the end (2,697 bytes, 42 callees, among
-// them 0x5DA720). Not converted: a pending seam whose test handler has
-// the signature void(). Named by behavior.
+// (?) Frees the game's data at the end (Game::ShutDown's last call): the
+// game marked inactive, then in the executable's order the loaded files,
+// shapes, drawers and palettes deleted and their pointers cleared, the
+// object, colour-scheme, movie, command and light vectors emptied (the
+// colour schemes and movies from the front), the INIs cleared, the map's
+// cells, zones and radar pictures freed, the screen's surfaces disposed of
+// (DirectDrawWrap::DisposeOfStuff), every archive closed (MixFileClass::
+// Array and Array_Alt from the front), the many subsystems' own frees, the
+// rules, the scenario (its destructor inlined) and the COM class objects
+// let go, the automation object's second registration revoked, the
+// resource module freed and the two mutexes closed, then the session's
+// IPB, the theme, the audio, the string table and the copy protection shut
+// down, and the mouse thread stopped last. Named by behavior.
 void FreeGameData();
+
+// (?) An empty routine (a lone `ret`) in the dialog code's range,
+// FreeGameData's counterpart of the start-up loader's 0x60D430 (also a
+// lone `ret`); whatever it once freed is compiled out. Named by behavior.
+void FreeDataStub();
 
 // (?) WinMain's "Init Encryption Keys" step (0x6BD71D .. 0x6BD7C5 inside
 // WinMain 0x6BB9A0, not a function of its own; WinMain is not converted):

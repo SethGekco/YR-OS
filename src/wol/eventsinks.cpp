@@ -1,0 +1,484 @@
+// The online service's event sinks (wol/eventsinks.h), wave 20a (WOL
+// pass).
+
+#include "wol/eventsinks.h"
+
+#include "game/gametime.h"
+#include "platform/com.h"
+#include "platform/window.h"
+#include "platform/windowops.h"
+#include "platform/wprintf.h"
+#include "runtime/debuglog.h"
+#include "session/netsharechat.h"
+#include "session/sessionclass.h"
+#include "text/convert.h"
+#include "ui/ui.h"
+#include "wol/dictionaries.h"
+
+#include <cstdarg>
+#include <cstddef>
+#include <cstring>
+#include <ctime>
+#include <new>
+#include <string>
+
+int WOL::SinkModuleLocks = 0;  // 0xB7649C
+bool WOL::ChatMuted = false;   // 0xB77DC1
+unsigned WOL::AwaitedAnswers = 0; // 0xB77DC8
+int WOL::AgeCheckResult = 0;   // 0xB77DF4
+int WOL::AgeCheckYears = 0;    // 0xB77E60
+int WOL::AgeCheckConsent = 0;  // 0xB77E64
+int WOL::LastProgressTime = 0; // 0xB77EA8
+
+namespace {
+
+// The chat output's colour (the constant -1 at 0x7EEF28).
+int const ChatColor = -1;
+
+// swprintf (0x7CA564) into `capacity` characters (unbounded there).
+void Format(WideChar * out, std::size_t capacity, WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(out, capacity, format, args);
+	va_end(args);
+}
+
+WideChar const * W(char16_t const * text)
+{
+	return reinterpret_cast<WideChar const *>(text);
+}
+
+// ATL's AtlInternalQueryInterface over a map of one entry (`own` at offset
+// 0, the entry's function 1: the object itself): E_POINTER without `out`,
+// `*out` cleared; IUnknown (compared field by field, answered by the
+// map's first entry) or `own`: AddRef through the vtable, `*out` the
+// object, S_OK; otherwise the map's terminator ends the walk:
+// E_NOINTERFACE. The walk's blind entries (a null id) and function entries
+// do not occur in these maps.
+template<class T>
+long Query(T * self, ClassID const & own, ClassID const & interfaceId, void ** out)
+{
+	if (out == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	*out = nullptr;
+	if (Platform_SameId(interfaceId, WOL::IID_IUnknown) || Platform_SameId(interfaceId, own)) {
+		self->AddRef(); // slot 1
+		*out = self;
+		return 0;
+	}
+	return static_cast<long>(0x80004002u); // E_NOINTERFACE
+}
+
+// A sink's Release: the count one less (InterlockedDecrement); at none
+// (and a non-null object) the CComObject destructor, inline: the count set
+// to 1, the module lock count one less (InterlockedDecrement of
+// 0xB7649C), the lock deleted (DeleteCriticalSection 0x7E11E4, left out),
+// then operator delete (0x7C8B3D) without a destructor call.
+template<class T>
+unsigned long Drop(T * self)
+{
+	long const count = --self->RefCount;
+	if (count == 0 && self != nullptr) {
+		self->RefCount = 1;
+		--WOL::SinkModuleLocks;
+		::operator delete(static_cast<void *>(self));
+	}
+	return static_cast<unsigned long>(count);
+}
+
+// The top dialog's control `id` sent `message` (GetDlgItem 0x7E14A8,
+// SendMessageA 0x7E14A4).
+void Tell_Control(int id, unsigned message, std::intptr_t lParam)
+{
+	void * const control = Platform::Get_Dialog_Item(UI::GetTopDialog(), id); // 0x775B10
+	Platform::Send_Message(control, message, 0, lParam);
+}
+
+} // namespace
+
+// ---- the chat sink -------------------------------------------------------
+
+// gamemd 0x7A41A0 CChatEventSink::CChatEventSink()
+WOL::CChatEventSink::CChatEventSink() :
+	RefCount(0)
+{
+	// InitializeCriticalSection (0x7E11F0) of Lock: left out.
+}
+
+// gamemd 0x7A5240 CChatEventSink::OnServerError(HRESULT, LPSTR)
+long WOL::CChatEventSink::OnServerError(int, char *)
+{
+	if (!ChatMuted) { // 0xB77DC1
+		WideChar text[0x200] = {};
+		Format(text, 0x200, W(u"%s"), Wonline_Text("TXT_SERVER_ERROR", 0x1617)); // 0x8240B4
+		NetShare::Print_To_Chat_Output(ChatColor, text); // 0x5E2700; the text as the format
+	}
+	return 0;
+}
+
+// gamemd 0x7A55F0 CChatEventSink::OnMessageOfTheDay(HRESULT, LPSTR)
+long WOL::CChatEventSink::OnMessageOfTheDay(int res, char * motd)
+{
+	if (res < 0) {
+		return 0;
+	}
+	// Deliberate change: no text gives no lines (the executable's _strdup
+	// reads through null).
+	std::string copy = motd != nullptr ? motd : ""; // _strdup 0x7D5408; freed (0x7C93E8) at the end
+	WideChar line[0x400] = {};
+	for (char * token = std::strtok(copy.data(), "\n"); token != nullptr; token = std::strtok(nullptr, "\n")) { // 0x7C9CC2; 0x83F328
+		// Deliberate change: at most 1,023 characters (the frame's 2,048
+		// bytes; the executable widens without a limit).
+		CharToWideString(line, token, 0x3FF); // 0x735060
+		NetShare::Print_To_Chat_Output(ChatColor, line); // the line as the format
+	}
+	NetShare::Print_To_Chat_Output(ChatColor, W(u"\n")); // 0x830174
+	return 0;
+}
+
+// gamemd 0x7AB330 CChatEventSink::OnChannelTopic(HRESULT, TChannel *, LPSTR)
+long WOL::CChatEventSink::OnChannelTopic(int, TChannel *, char *)
+{
+	return 0;
+}
+
+// gamemd 0x7AA6A0 CChatEventSink::OnSystemMessage(HRESULT, LPSTR)
+long WOL::CChatEventSink::OnSystemMessage(int res, char * message)
+{
+	if (!ChatMuted && res >= 0) {
+		NetShare::Print_To_Chat_Output(ChatColor, W(u">>> %hs"), message); // 0x84B128
+	}
+	return 0;
+}
+
+// gamemd 0x7AB340 CChatEventSink::OnUserIP(HRESULT, TUser *)
+long WOL::CChatEventSink::OnUserIP(int, TUser *)
+{
+	return 0;
+}
+
+// gamemd 0x7A9800 CChatEventSink::OnPageSend(HRESULT)
+long WOL::CChatEventSink::OnPageSend(int res)
+{
+	if (res == 0) {
+		NetShare::Print_To_Chat_Output_5B5(ChatColor, Wonline_Text("TXT_PAGESENT", 0x1FFD)); // 0x5E2790
+		return 0;
+	}
+	WideChar const * reason = nullptr;
+	if (res == 0x40134) {
+		reason = Wonline_Text("TXT_PAGEDISABLED", 0x2001);
+	} else if (res == 0x40133) {
+		reason = Wonline_Text("TXT_PAGEUSERGONE", 0x2003);
+	} else {
+		reason = Wonline_Text("TXT_PAGEFAILED", 0x2005);
+	}
+	WideChar text[0x80] = {};
+	Format(text, 0x80, reason); // the text as the format, no arguments
+	void * const top = UI::GetTopDialog(); // 0x775B10
+	if (top != nullptr) {
+		if (Platform::Get_Dialog_Item(top, 0x53F) != nullptr) { // GetDlgItem 0x7E14A8
+			NetShare::Print_To_Chat_Output(ChatColor, text);
+			return 0;
+		}
+		if (Platform::Get_Dialog_Item(top, 0x5B5) != nullptr) {
+			NetShare::Print_To_Chat_Output_5B5(ChatColor, text);
+			return 0;
+		}
+	}
+	if (SessionClass::Instance.IsInGameFrameActive()) { // 0x69BBE0
+		Chat_List_Message(text); // AddMessage 0x5D3BA0
+	}
+	return 0;
+}
+
+// gamemd 0x7AB3C0 CChatEventSink::OnChannelBan(HRESULT, LPSTR, int)
+long WOL::CChatEventSink::OnChannelBan(int, char * name, int banned)
+{
+	if (ChatMuted) {
+		return 0;
+	}
+	WideChar const * const who = CharToWideRing(name); // 0x735120
+	if (banned != 0) {
+		NetShare::Print_To_Chat_Output(ChatColor, Wonline_Text("TXT_CHAN_BAN", 0x2276), who);
+	} else {
+		NetShare::Print_To_Chat_Output(ChatColor, Wonline_Text("TXT_CHAN_UNBAN", 0x2279), who);
+	}
+	return 0;
+}
+
+// gamemd 0x7AC4A0 CChatEventSink::OnBuddyAdd(HRESULT, TUser *)
+long WOL::CChatEventSink::OnBuddyAdd(int, TUser *)
+{
+	return 0;
+}
+
+// gamemd 0x7AC4B0 CChatEventSink::OnBuddyDelete(HRESULT, TUser *)
+long WOL::CChatEventSink::OnBuddyDelete(int, TUser *)
+{
+	return 0;
+}
+
+// gamemd 0x7AC4C0 CChatEventSink::OnServerTime(HRESULT, long)
+long WOL::CChatEventSink::OnServerTime(int, int)
+{
+	return 0;
+}
+
+// gamemd 0x7AC4D0 CChatEventSink::OnInsiderStatus(HRESULT, TUser *)
+long WOL::CChatEventSink::OnInsiderStatus(int, TUser *)
+{
+	return 0;
+}
+
+// gamemd 0x7AC4E0 CChatEventSink::OnSetLocalIP(HRESULT, LPSTR)
+long WOL::CChatEventSink::OnSetLocalIP(int, char *)
+{
+	return 0;
+}
+
+WOL::ChatEventSinkObject::ChatEventSinkObject()
+{
+	++SinkModuleLocks; // InterlockedIncrement of 0xB7649C, in 0x785370
+}
+
+// gamemd 0x7AC700 ATL::CComObject<CChatEventSink>::QueryInterface(IID const &, void * *)
+long WOL::ChatEventSinkObject::QueryInterface(ClassID const & interfaceId, void ** out)
+{
+	return Query(this, IID_IChatEvent, interfaceId, out); // the map at 0x7F7698
+}
+
+// gamemd 0x7AC690 ATL::CComObject<CChatEventSink>::AddRef()
+unsigned long WOL::ChatEventSinkObject::AddRef()
+{
+	return static_cast<unsigned long>(++RefCount); // InterlockedIncrement 0x7E11C8
+}
+
+// gamemd 0x7AC6B0 ATL::CComObject<CChatEventSink>::Release()
+unsigned long WOL::ChatEventSinkObject::Release()
+{
+	return Drop(this); // InterlockedDecrement 0x7E11CC
+}
+
+// ---- the net-util sink ---------------------------------------------------
+
+// gamemd 0x7A2FC0 CNetUtilEventSink::CNetUtilEventSink()
+WOL::CNetUtilEventSink::CNetUtilEventSink() :
+	RefCount(0)
+{
+	// InitializeCriticalSection of Lock: left out.
+}
+
+// gamemd 0x7A30D0 CNetUtilEventSink::OnGameresSent(HRESULT)
+long WOL::CNetUtilEventSink::OnGameresSent(int res)
+{
+	Debug::Log("OnGameresSent %d", res); // 0x4068E0; 0x84A9E0
+	if (res == 0) {
+		Game::Drop_First_Results(); // 0x6C6D00
+	}
+	Game::Send_First_Results(); // 0x6C6DE0
+	return 0;
+}
+
+// gamemd 0x7A4070 CNetUtilEventSink::OnAgeCheck(HRESULT, int, int)
+long WOL::CNetUtilEventSink::OnAgeCheck(int res, int years, int consent)
+{
+	Debug::Log("OnAgeCheck"); // 0x84AACC
+	AgeCheckResult = res; // 0xB77DF4
+	if (res == 0) {
+		AgeCheckYears = years;     // 0xB77E60
+		AgeCheckConsent = consent; // 0xB77E64
+	}
+	void * const wait = UI::FindDialog(0xC4); // 0x775940
+	if (wait != nullptr) {
+		AwaitedAnswers &= ~0x100u; // 0xB77DC8
+		if (AwaitedAnswers == 0) {
+			UI::CloseDialog(wait, 0); // 0x7757E0
+		}
+	}
+	void * const field = Platform::Get_Dialog_Item(UI::GetTopDialog(), 0x540); // 0x775B10; GetDlgItem 0x7E14A8
+	if (field != nullptr) {
+		Platform::Set_Focus(field); // 0x7E13CC
+	}
+	return 0;
+}
+
+WOL::NetUtilEventSinkObject::NetUtilEventSinkObject()
+{
+	++SinkModuleLocks; // in 0x785370
+}
+
+// gamemd 0x7AC870 ATL::CComObject<CNetUtilEventSink>::QueryInterface(IID const &, void * *)
+long WOL::NetUtilEventSinkObject::QueryInterface(ClassID const & interfaceId, void ** out)
+{
+	return Query(this, IID_INetUtilEvent, interfaceId, out); // the map at 0x7F7650
+}
+
+// gamemd 0x7AC800 ATL::CComObject<CNetUtilEventSink>::AddRef()
+unsigned long WOL::NetUtilEventSinkObject::AddRef()
+{
+	return static_cast<unsigned long>(++RefCount);
+}
+
+// gamemd 0x7AC820 ATL::CComObject<CNetUtilEventSink>::Release()
+unsigned long WOL::NetUtilEventSinkObject::Release()
+{
+	return Drop(this);
+}
+
+// ---- the download sink ---------------------------------------------------
+
+// gamemd 0x7AD410 ATL::CComObject<CDownloadEventSink>::CComObject<CDownloadEventSink>()
+WOL::DownloadEventSinkObject::DownloadEventSinkObject() :
+	RefCount(0)
+{
+	// InitializeCriticalSection of Lock: left out.
+	++SinkModuleLocks; // InterlockedIncrement 0xB7649C
+}
+
+// gamemd 0x7AD690 ATL::CComObject<CDownloadEventSink>::QueryInterface(IID const &, void * *)
+long WOL::DownloadEventSinkObject::QueryInterface(ClassID const & interfaceId, void ** out)
+{
+	return Query(this, IID_IDownloadEvent, interfaceId, out); // the map at 0x7F7638
+}
+
+// gamemd 0x7AD620 ATL::CComObject<CDownloadEventSink>::AddRef()
+unsigned long WOL::DownloadEventSinkObject::AddRef()
+{
+	return static_cast<unsigned long>(++RefCount);
+}
+
+// gamemd 0x7AD640 ATL::CComObject<CDownloadEventSink>::Release()
+unsigned long WOL::DownloadEventSinkObject::Release()
+{
+	return Drop(this);
+}
+
+// gamemd 0x7AD440 CDownloadEventSink::OnEnd()
+long WOL::DownloadEventSinkObject::OnEnd()
+{
+	Platform::Send_Message(UI::GetTopDialog(), 0x5F4, 0, 0); // SendMessageA 0x7E14A4
+	return 0;
+}
+
+// gamemd 0x7AD460 CDownloadEventSink::OnError(int)
+long WOL::DownloadEventSinkObject::OnError(int error)
+{
+	Platform::Send_Message(UI::GetTopDialog(), 0x5F5, 0, error);
+	return 0;
+}
+
+// gamemd 0x7AD480 CDownloadEventSink::OnProgressUpdate(int, int, int, int)
+long WOL::DownloadEventSinkObject::OnProgressUpdate(int bytesread, int totalsize, int, int timeleft)
+{
+	WideChar text[200] = {};
+	// Deliberate change: a total of 0 sets 0 (the executable divides by
+	// it).
+	unsigned const total = static_cast<unsigned>(totalsize);
+	unsigned const percent = total != 0 ? static_cast<unsigned>(bytesread) * 100u / total : 0u;
+	Platform::Send_Dialog_Item_Message(UI::GetTopDialog(), 0x5C6, 0x402, percent, 0); // SendDlgItemMessageA 0x7E1490; PBM_SETPOS
+	if (timeleft > 0) {
+		Format(text, 200, Wonline_Text("TXT_BYTES_W_TIME", 0x142F), bytesread, totalsize, timeleft);
+	} else {
+		Format(text, 200, Wonline_Text("TXT_BYTES_WO_TIME", 0x1434), bytesread, totalsize);
+	}
+	if (static_cast<int>(std::time(nullptr)) != LastProgressTime) { // 0x7CA67F; 0xB77EA8
+		Tell_Control(0x5C8, 0x4B2, reinterpret_cast<std::intptr_t>(text));
+		LastProgressTime = static_cast<int>(std::time(nullptr));
+	}
+	return 0;
+}
+
+// gamemd 0x7AD610 CDownloadEventSink::OnQueryResume()
+long WOL::DownloadEventSinkObject::OnQueryResume()
+{
+	return 0;
+}
+
+// gamemd 0x7AD580 CDownloadEventSink::OnStatusUpdate(int)
+long WOL::DownloadEventSinkObject::OnStatusUpdate(int status)
+{
+	WideChar text[200] = {};
+	if (status == 2) {
+		Format(text, 200, Wonline_Text("TXT_CONNECTING", 0x1447));
+	} else if (status == 4) {
+		Format(text, 200, Wonline_Text("TXT_FINDING_PATCH", 0x144B));
+	}
+	Tell_Control(0x5C8, 0x4B2, reinterpret_cast<std::intptr_t>(text));
+	return 0;
+}
+
+// ---- the dictionaries' slots ---------------------------------------------
+
+namespace {
+
+// The session's handle as a key: copied (strcpy inline) into 64
+// characters, set into a Wstring and lower-cased.
+Wstring HandleKey()
+{
+	char name[64];
+	std::strcpy(name, SessionClass::Instance.Handle); // 0xA8B380 (+0x148), 20 characters
+	Wstring key; // 0x7B4620
+	key.Set(name); // 0x7B5A40
+	key.ToLower(); // 0x7B5B30
+	return key;
+}
+
+// `value` kept under `key`: an earlier entry removed (the bucket walked
+// for it first, then the template's Remove inline: the shrink test and
+// Shrink_Table), then a new node (operator new 0xC bytes) inserted at the
+// head of its bucket and the table grown (the Expand copy) past the
+// threshold.
+template<class V>
+void Keep(Dictionary<Wstring, V> & table, Wstring const & key, V const & value)
+{
+	if (table.Find(key) != nullptr) {
+		V removed{};
+		table.Remove(key, &removed);
+	}
+	table.Insert(key, value);
+}
+
+} // namespace
+
+// gamemd 0x7ABAF0 CChatEventSink::OnSetLocale(HRESULT, Locale)
+long WOL::CChatEventSink::OnSetLocale(int res, int newlocale)
+{
+	(void)res; // not read
+	Keep(Locales, HandleKey(), newlocale); // 0xB76530
+	return 0;
+}
+
+// gamemd 0x7ABFA0 CChatEventSink::OnSetTeam(HRESULT, int)
+long WOL::CChatEventSink::OnSetTeam(int res, int newteam)
+{
+	if (res != 0) {
+		Debug::Log("OnSetTeam FAILED: %d", newteam); // 0x84B2E4; quirk kept: the team
+		return 0;
+	}
+	SessionClass::Instance.idxSide = newteam; // 0xA8B3AC (+0x174)
+	Keep(Teams, HandleKey(), newteam); // 0xB76680
+	return 0;
+}
+
+// gamemd 0x7A3B30 CNetUtilEventSink::OnHighscore(HRESULT, THighscore *, int, int, int)
+long WOL::CNetUtilEventSink::OnHighscore(int res, THighscore * list, int totalCount, int timeStamp, int keyRung)
+{
+	(void)totalCount;
+	(void)timeStamp;
+	(void)keyRung;
+	if (res != 0) {
+		Debug::Log("There was a problem with getting a high score."); // 0x84AA08
+		return 0;
+	}
+	Wstring key(""); // 0x7B4630 with 0x889F64
+	for (THighscore const * record = list; record != nullptr; record = record->next) { // +0x18
+		key.Set(record->login_name); // +0x1C
+		key.ToLower();
+		Debug::Log("Hey, I just got %s's high score, which happens to be %d. Guess what, his all-time highest rank is %d",
+			key.PeekBuffer(), record->points, record->rank); // 0x84AA38; +0x0C, +0x10
+		Keep(Highscores, key, *record); // 0xB76640; the 0x44 bytes copied (rep movsd, 0x11 words)
+	}
+	return 0;
+}

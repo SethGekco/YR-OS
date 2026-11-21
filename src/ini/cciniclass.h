@@ -76,6 +76,16 @@ public:
 	// Empty until then.
 	static CCINIClass INI_UIMD;
 
+	// The AI INI (YRpp CCINIClass::INI_AI; the object at 0x887128, made by
+	// the start-up initializer 0x40E110). Empty until the game loads it
+	// (not converted).
+	static CCINIClass INI_AI; // 0x887128
+
+	// (?) An INI object nothing loads or reads: only its start-up
+	// initializer (0x40E1C0), its exit destructor and Game::FreeGameData
+	// (two INIClass::Clear calls) name it. Named by behavior.
+	static CCINIClass INI_Unused; // 0x887058
+
 	// Writes the INI to `file` through a FilePipe (INIClass::Save). With
 	// `digest` the [Digest] section is dropped first, everything left is
 	// hashed (Save through a SHAPipe; that answer dropped), the SHA-1

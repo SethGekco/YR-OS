@@ -9,6 +9,7 @@
 #include <cstdint>
 
 struct AudioController;
+class MixFileClass;
 
 struct AudioChannelTag;
 
@@ -28,6 +29,10 @@ struct AudioDriverTag
 	void (*Again)(AudioChannelTag * channel) = nullptr;  // +0x24  (?) called when a channel's sound ended and starts over or goes on
 	int (*Open)(AudioChannelTag * channel) = nullptr;    // +0x04  (?) a new channel's own state made; 0 when that worked
 	int (*Close)(AudioChannelTag * channel) = nullptr;   // +0x08  (?) and freed
+	// (?) The channel's mixed levels handed to the device (DirectSound:
+	// SetChannelLevels 0x40A6D0); the device's mix routine calls it for a
+	// playing channel whose levels changed.
+	int (*SetLevels)(AudioChannelTag * channel) = nullptr; // +0x20
 };
 
 struct AudioEventTag;
@@ -773,6 +778,12 @@ struct AudioDeviceDriverTag
 	int (*Open)(AudioDriverNodeTag * node) = nullptr;       // +0x14 0 when it opened
 	void (*Close)(AudioDriverNodeTag * node) = nullptr;     // +0x18
 	void (*StopDevice)(AudioDeviceTag * device) = nullptr;  // +0x20
+	// (?) The device started (in ECX): 0 when it was (DirectSound:
+	// StartDevice 0x40A090). The device's creation (0x402C70) calls it.
+	int (*StartDevice)(AudioDeviceTag * device) = nullptr;  // +0x1C
+	// (?) The channel driver a device made on it gives its channels
+	// (DirectSound's table at 0x816328).
+	AudioDriverTag * ChannelDriver = nullptr;               // +0x24
 };
 
 // (?) An open device driver: the 0x60-byte node Audio::OpenDriver makes
@@ -784,7 +795,10 @@ struct AudioDriverNodeTag : AudioListNode // +0x00  its place in Audio::Drivers
 	AudioDeviceDriverTag * Driver = nullptr; // +0x0C
 	int DeviceCount = 0;                     // +0x10 (?) the devices made on it
 	int unknown_14 = 0;                      // +0x14
-	int Opened = 0;                          // +0x18 (?) 1 once DirectSoundDriver::Open made the DirectSound object
+	// (?) 1 once DirectSoundDriver::Open made the DirectSound object; the
+	// device's creation (0x402C70) reads it as the number of device slots
+	// the node has (a device index walks the nodes by it).
+	int Opened = 0;                          // +0x18
 	AudioDeviceTag * Devices[17] = {};       // +0x1C (?) by the device's NodeIndex
 };
 
@@ -859,6 +873,40 @@ struct AudioDeviceTag : AudioListNode // +0x00  its place in Audio::Devices
 	// full. Named by behavior.
 	int AddNewChannels(int count);
 
+	// (?) The device at `index` (in ECX; -1 means 0) of the open drivers,
+	// counted over the ring Audio::Drivers by each node's slots (Opened):
+	// the node's device there when it has one (one more use), else a new
+	// one (0x1E8 bytes, zeroed: here a value-initialized AudioDeviceTag)
+	// made in that slot (the node one device more) with the node driver's
+	// channel driver, an empty channel ring, its own levels started
+	// afresh, Mix the mix routine (MixChannels), MixTiming expecting 0x21
+	// ticks with a threshold and peak limit of 0xA5, Timing expecting
+	// 0x21, both formats cleared and Format a copy of `format` (in EDX)
+	// when one is given. The node driver's StartDevice must answer 0, or
+	// the device is discarded (Discard) and the answer is null; a started
+	// device notes `index` (CreatedIndex), joins Audio::Devices (the mixer
+	// busy meanwhile, never below 0) and is answered with one use. Null
+	// when the walk runs out of nodes. Named by behavior; the sound
+	// system's start (0x406B10) makes its device with it.
+	static AudioDeviceTag * Create(int index, AudioSampleData const * format);
+
+	// (?) The device's mix routine (0x402F60, a label the ledger does not
+	// list: written from the disassembly, without a marker; the device's
+	// creation puts it into Mix and CallMix jumps to it): 0x80120000 while
+	// the device is busy (unknown_104). Otherwise, when at least
+	// MixTiming.Expected ticks of the sound clock (Game::AudioGetTime)
+	// have passed since MixTiming.Last, a round is counted on MixTiming
+	// (ThreadTimingType::Update in line), the device's levels (and the
+	// extra set at unknown_E8) are updated, and every playing channel
+	// (flag 1) with a sound has its own levels updated and, when the
+	// device's levels changed (the extra set's, else its own) or any of
+	// the channel's own, +0x94, +0x98, +0x9C or +0x90 sets did, mixed
+	// again (MixLevels) and handed to its driver (SetLevels); then the
+	// changed marks of the extra set and the device's set are cleared.
+	// 0 in both those cases. Named by behavior.
+	static int MixChannels(AudioDeviceTag * device);
+
+	int UseCount = 0;                      // +0x10  (?) one more each time Create answers the device
 	AudioDriverNodeTag * Node = nullptr;   // +0x18  (?) the open driver it was made on
 	int NodeIndex = 0;                     // +0x1C  (?) its slot in the node's Devices
 	// (?) The format the device mixes in (the primary buffer's: Rate,
@@ -866,23 +914,29 @@ struct AudioDeviceTag : AudioListNode // +0x00  its place in Audio::Devices
 	// the primary buffer is given back after a movie
 	// (Audio::RestorePrimaryFormat) and which a new channel starts with.
 	// Named by behavior.
+	AudioSampleData unknown_24;            // +0x24  (?) cleared by Create, read by nothing converted
 	AudioSampleData Format;                // +0x44
 
 	AudioLevelsTag Levels;                 // +0x68  (?) the device's own levels (the pointer at 0x87E73C points here once it is open)
 	AudioLevelsTag * unknown_E8 = nullptr; // +0xE8  (?) one more level set for every channel
+	int CreatedIndex = 0;                  // +0xEC  (?) the index Create was asked for (-1 made 0)
 	int ChannelCount = 0;                  // +0xF0  (?) the channels in the ring (AddChannel, LeaveDevice)
 	int unknown_F4 = 0;                    // +0xF4  (?) the most channels (AddNewChannel); 100 once DirectSoundDriver::StartDevice ran
 	AudioListNode Channels;                // +0xF8  a ring head
 	int unknown_104 = 0;                   // +0x104 (?) busy: counted up while the ring changes; while set the sound thread only sleeps (5 ms a round)
+	// (?) The timing of the mix routine's rounds (Create: 0x21 ticks a
+	// round, threshold and peak limit 0xA5; MixChannels skips a call that
+	// comes before Expected ticks have passed).
+	SessionIpb::ThreadTimingType MixTiming; // +0x110
 	// (?) The timing of the sound thread's rounds (StartDevice: 0x21 ticks
 	// a round, threshold 0x420, peak limit 0xC60).
 	SessionIpb::ThreadTimingType Timing;   // +0x170
 	int unknown_1D8 = 0;                   // +0x1D8 (?) StartDevice: 4
 	int unknown_1DC = 0;                   // +0x1DC (?) StartDevice: 8
 	int unknown_1E0 = 0;                   // +0x1E0 (?) StartDevice: 0
-	// (?) The routine that mixes the device's channels (0x402F60, not
-	// converted; the device's creation 0x402C70 puts it here).
-	void (*Mix)(AudioDeviceTag * device) = nullptr; // +0x10C
+	// (?) The routine that mixes the device's channels (MixChannels,
+	// 0x402F60; the device's creation 0x402C70 puts it here).
+	int (*Mix)(AudioDeviceTag * device) = nullptr; // +0x10C
 	// (?) The channel driver every new channel gets (the DirectSound
 	// one's table is at 0x816328).
 	AudioDriverTag * ChannelDriver = nullptr;       // +0x1D0
@@ -1027,9 +1081,30 @@ int StartSoundSystem(AudioDeviceTag * device, AudioIDXData * index);
 void StopSoundSystem();
 
 // (?) How many ticks pass between two services of the streams (the 64-bit
-// number at 0x87E780; the stream service's start 0x407550 stores 1000).
-// Named by behavior.
-extern unsigned long long StreamInterval;
+// number at 0x87E780; the stream service's start 0x407550 stores 1000):
+// the Interval of AudioStream::ServiceState. Named by behavior.
+extern unsigned long long & StreamInterval;
+
+// (?) The sound index the system's start made for the bag (the pointer
+// at 0x87E724, AudioIDXData::Create; AudioIDXData::Instance points at it
+// too once the events are started), and the archives it and the theme
+// code opened: AUDIOMD.MIX or AUDIO.MIX (0x87E734) and THEMEMD.MIX or
+// THEME.MIX (0x87E738). Null when not made. Named by behavior.
+extern AudioIDXData * SoundIndex;
+extern MixFileClass * AudioMix;
+extern MixFileClass * ThemeMix;
+
+// (?) The sound system's shutdown: the device's channels of group 1
+// halted (when there is a device), every event ended
+// (AudioEventTag::DestroyAll), the streams halted (AudioStream::HaltAll),
+// the announcer and the taunt stream shut down (VoxClass::Shutdown,
+// ShutdownTauntStream), the events stopped (StopSoundSystem), the stream
+// service stopped (AudioStream::StopService); then the sound index, the
+// audio archive and the theme archive are deleted, the device closed
+// (AudioDeviceTag::Close), each pointer cleared, and the mixer stopped
+// (StopMixer, a tail jump). Named by behavior; Game::FreeGameData
+// (0x6BE1C0) calls it.
+void ShutDown();
 
 // (?) Pauses the sound effects: the device's channels of group 1, every
 // event (AudioEventTag::PauseAll) and the tracked sounds

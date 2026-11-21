@@ -17,8 +17,13 @@ int Node_Mark(char const * name);
 // the Handle, not 1) asked to: the top dialog's accept button (control
 // 0x59F, STT:GuestButtonAccept) is sent message 0x4DC (wParam 0, lParam
 // 1) and the text GUI:HostGameStartJoiner goes to the chat output
-// (Seam::Print_To_Chat_Output, colour -1, the text as the format). Named
+// (Print_To_Chat_Output, colour -1, the text as the format). Named
 // by behavior.
 void Ask_Guest_To_Accept();
+
+// (?) The top dialog's accept button (control 0x59F) sent message 0x4DC
+// with wParam 0 and lParam 0 (Ask_Guest_To_Accept's with 1). Wave 20a.
+// Named by behavior.
+void Clear_Accept_Button();
 
 } // namespace NetShare

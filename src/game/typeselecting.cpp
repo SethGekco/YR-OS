@@ -7,6 +7,8 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
+#include "platform/time.h"
+#include "platform/wprintf.h"
 #include "object/objectclass.h"
 #include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
@@ -16,6 +18,8 @@
 #include "ui/inputmanagerclass.h"
 #include "unittype/unittypeclass.h"
 
+#include <cstdarg>
+#include <cstddef>
 #include <cstring>
 
 namespace Game {
@@ -405,6 +409,352 @@ void TypeSelect()
 	SelectionCommandFlag = false; // 0xB0FE58
 	delete names;
 	delete found;
+}
+
+unsigned TypeSelectTime = 0;  // 0xB0FE68
+
+// gamemd 0x732CA0 Game::BeginTypeSelect() (?)
+void BeginTypeSelect()
+{
+	if (!TypeSelecting) { // 0xB0FE65
+		TypeSelecting = true;
+		TypeSelectTime = Platform_TimeGetTime(); // 0x7E1530
+	}
+}
+
+// gamemd 0x732CC0 Game::EndTypeSelect() (?)
+void EndTypeSelect()
+{
+	if (!TypeSelecting) { // 0xB0FE65
+		return;
+	}
+	TypeSelecting = false;
+	// The difference taken as a signed number and its magnitude
+	// (cdq, xor, sub): a clock that went back counts as well.
+	int const held = static_cast<int>(Platform_TimeGetTime() - TypeSelectTime); // 0x7E1530; 0xB0FE68
+	int const magnitude = held < 0 ? -held : held;
+	if (magnitude <= 0x1F4) {
+		TypeSelect(); // 0x732950
+		MapClass::Instance.RedrawSidebar(1); // 0x87F7E8; 0x4F42F0
+	}
+}
+
+// gamemd 0x7325C0 Game::IsSelectableCombatant(TechnoClass *) (?)
+bool IsSelectableCombatant(TechnoClass * techno)
+{
+	if (techno->WhatAmI() == AbstractType::Building) { // slot 11
+		return false;
+	}
+	return techno->GetTechnoType()->IsSelectableCombatant // slot 33; +0xDBC
+		&& techno->CanBeSelectedNow(); // slot 79
+}
+
+// gamemd 0x732280 Game::CombatantSelect(bool) (?)
+void CombatantSelect(bool shiftUp)
+{
+	if (SessionClass::Instance.MultiplayerObserver != 0) { // 0xA8B538
+		return;
+	}
+	TacticalClass::Instance->DeselectForeignSingle(); // 0x887324; 0x6DA770
+	// The executable allocates the lists (operator new, 0x18 bytes; a
+	// failed allocation is not handled) and deletes them through their
+	// vtables at the end.
+	DynamicVectorClass<TechnoClass *> * found = nullptr;
+	bool wholeMap = false;
+	if (LastSelectionCommand == 1 && TypeSelectWholeMap) { // 0xB0FE54, 0xB0FE64
+		found = new DynamicVectorClass<TechnoClass *>; // 0x40BD00 in line
+		CollectPlayersLiving(*found);
+	} else {
+		if (LastSelectionCommand != 1) {
+			TypeSelectWholeMap = false;
+		}
+		found = new DynamicVectorClass<TechnoClass *>;
+		int const count = TacticalClass::Instance->GetSelectableCount(); // 0x6DC420
+		for (int i = 0; i < count; ++i) {
+			ObjectClass * const object = TacticalClass::GetSelectable(i); // 0x6DC430
+			if (IsTechno(object) && IsPlayersLiving(static_cast<TechnoClass *>(object))) { // 0x7342C0, 0x732580
+				found->AddItem(static_cast<TechnoClass *>(object)); // 0x413A70
+			}
+		}
+		// An unselected combatant on the screen keeps the selection there
+		// (or, with TypeSelectWholeMap, which cannot be set here, widens
+		// it); none widens it to the whole map.
+		bool unselected = false;
+		int const listed = found->Count; // read once
+		for (int i = 0; i < listed; ++i) {
+			TechnoClass * const techno = found->Items[i];
+			// IsSelectableCombatant's three questions in line.
+			if (techno->WhatAmI() != AbstractType::Building && techno->GetTechnoType()->IsSelectableCombatant
+				&& techno->CanBeSelectedNow() && !techno->IsSelected) { // slots 11, 33, 79; +0xDBC, +0x83
+				unselected = true;
+				break;
+			}
+		}
+		if (!unselected) {
+			TypeSelectWholeMap = true;
+			wholeMap = true;
+		} else if (TypeSelectWholeMap) {
+			wholeMap = true;
+		}
+	}
+	if (wholeMap) {
+		delete found;
+		found = new DynamicVectorClass<TechnoClass *>; // 0x7342D0
+		CollectPlayersLiving(*found);
+	}
+	if (shiftUp) {
+		TacticalClass::Instance->UnselectAll(); // 0x887324; 0x6DA740
+	}
+	int const count = found->Count; // read once
+	for (int i = 0; i < count; ++i) {
+		TechnoClass * const techno = found->Items[i];
+		if (IsSelectableCombatant(techno)) { // 0x7325C0
+			techno->Select(); // slot 83
+		}
+	}
+
+	WideChar text[256]; // 0x200 bytes
+	WideChar const * message;
+	if (ObjectClass::CurrentObjects.Count == 0) { // 0xA8ECC8
+		message = StringTable::LoadString("MSG:NothingSelected", nullptr, UICommandsSource, 0x3F1); // 0x845584; 0x734E60
+	} else if (TypeSelectWholeMap) {
+		message = StringTable::LoadString("MSG:SelAcrossMap", nullptr, UICommandsSource, 0x3F3); // 0x8455C8
+	} else {
+		message = StringTable::LoadString("MSG:SelAcrossScreen", nullptr, UICommandsSource, 0x3F5); // 0x8455B4
+	}
+	CopyText(text, message);
+	int const scheme = HouseClass::CurrentPlayer != nullptr ? HouseClass::CurrentPlayer->ColorSchemeIndex : 3; // 0xA83D4C; +0x16054
+	MessageListClass::Instance.AddMessage(nullptr, 0, text, scheme, 0x4046, 0xF0, true); // 0xA8BC60; 0x5D3BA0
+	delete found;
+	LastSelectionCommand = 1;     // 0xB0FE54
+	SelectionCommandFlag = false; // 0xB0FE58
+}
+
+// gamemd 0x7335F0 Game::IsPlayersLivingUnit(TechnoClass *, int) (?)
+bool IsPlayersLivingUnit(TechnoClass * techno, int unused)
+{
+	(void)unused;
+	if (techno == nullptr || !techno->IsAlive) { // +0x90
+		return false;
+	}
+	bool const players = SessionClass::Instance.GameMode == 0 // 0xA8B238
+		? techno->Owner->IsInPlayerControl // +0x21C, +0x1ED
+		: techno->Owner->IsControlledByCurrentPlayer(); // 0x50B6F0
+	return players && techno->WhatAmI() != AbstractType::Building; // slot 11
+}
+
+// gamemd 0x731F70 Game::ScreenTechnos(bool (*)(TechnoClass *, int), int) (?)
+DynamicVectorClass<ObjectClass *> * ScreenTechnos(bool (*filter)(TechnoClass *, int), int parameter)
+{
+	auto * const list = new DynamicVectorClass<ObjectClass *>; // 0x7E17AC; the fields in line
+	int const count = TacticalClass::Instance->GetSelectableCount(); // 0x887324; 0x6DC420
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = TacticalClass::GetSelectable(i); // 0x6DC430
+		if (IsTechno(object) && filter(static_cast<TechnoClass *>(object), parameter)) { // +0x14 bit 0
+			list->AddItem(object); // AddItem's body in line
+		}
+	}
+	return list;
+}
+
+// gamemd 0x732050 Game::SelectedTechnos() (?)
+DynamicVectorClass<ObjectClass *> * SelectedTechnos()
+{
+	auto * const list = new DynamicVectorClass<ObjectClass *>; // 0x7E17AC; the fields in line
+	int const count = ObjectClass::CurrentObjects.Count; // 0xA8ECC8, read once
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = ObjectClass::CurrentObjects.Items[i]; // 0xA8ECBC
+		if (IsTechno(object)) { // +0x14 bit 0
+			list->AddItem(object); // AddItem's body in line
+		}
+	}
+	return list;
+}
+
+namespace {
+
+// wcscpy (0x7CA489) cut at `capacity` characters with the NUL (the
+// original has no bound).
+void CopyBounded(WideChar * out, std::size_t capacity, WideChar const * text)
+{
+	std::size_t i = 0;
+	for (; i + 1 < capacity && text[i] != 0; ++i) {
+		out[i] = text[i];
+	}
+	out[i] = 0;
+}
+
+// swprintf (0x7CA564) into the 256 characters of a message.
+void FormatMessage(WideChar * out, WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(out, 256, format, args);
+	va_end(args);
+}
+
+} // namespace
+
+// gamemd 0x731D90 Game::NavigationMessage(WideChar *, WideChar const *) (?)
+void NavigationMessage(WideChar * out, WideChar const * label)
+{
+	// Deliberate guard: a null CommandSelection reads as empty.
+	if (CommandSelection == nullptr || CommandSelection->Count == 0 || label == nullptr) { // 0xB0FE6C, +0x10
+		CopyBounded(out, 256, StringTable::LoadString("MSG:NavEmpty", nullptr, UICommandsSource, 0x3FE)); // 0x8455DC
+		return;
+	}
+	WideChar name[100]; // 200 bytes on the stack
+	CopyBounded(name, 100, label); // 0x7CA489
+	// _wcsupr (0x7DDCD6): the C locale's fast path, a to z only.
+	for (int i = 0; name[i] != 0; ++i) {
+		if (name[i] >= 'a' && name[i] <= 'z') {
+			name[i] = static_cast<WideChar>(name[i] - ('a' - 'A'));
+		}
+	}
+	int const count = ObjectClass::CurrentObjects.Count; // 0xA8ECC8, read once
+	if (count == 0) {
+		FormatMessage(out, StringTable::LoadString("MSG:NoUnitsSel", nullptr, UICommandsSource, 0x408), name); // 0x8455FC
+		return;
+	}
+	int worth = 0;
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = ObjectClass::CurrentObjects.Items[i]; // 0xA8ECBC
+		if (IsTechno(object)) { // +0x14 bit 0
+			HouseClass * const owner = static_cast<TechnoClass *>(object)->Owner; // +0x21C
+			worth += object->GetType()->GetActualCost(owner); // slot 34, type slot 33
+		}
+	}
+	FormatMessage(out, StringTable::LoadString("MSG:UnitsWorth", nullptr, UICommandsSource, 0x41C), count, name, worth); // 0x8455EC
+}
+
+int LastHealthLevel = -1;     // 0x845560
+int LastVeterancyLevel = -1;  // 0x845564
+
+namespace {
+
+// The band after `last` (-1 to 0, 0 to 1, 1 to 2, anything else to 0:
+// the neg / sbb / and 0xFE / add 2 of the executable).
+int NextLevel(int last)
+{
+	if (last == -1) {
+		return 0;
+	}
+	if (last == 0) {
+		return 1;
+	}
+	return last == 1 ? 2 : 0;
+}
+
+// What the health and veterancy navigation share (0x733380 and 0x7336C0
+// are the same instructions around their band's question); `command` is
+// the LastSelectionCommand they keep (3, 4), `labels` the three labels'
+// names and string-table lines, `mixedLine` the line of MSG:Mixed.
+struct NavigationKind
+{
+	int Command;
+	int & LastLevel;
+	int (*Level)(ObjectClass * object);
+	char const * Labels[3];
+	int Lines[3];
+	int MixedLine;
+};
+
+void Navigate(NavigationKind const & kind, bool shiftUp)
+{
+	if (SessionClass::Instance.MultiplayerObserver != 0) { // 0xA8B538
+		return;
+	}
+	int level = 0;
+	if (LastSelectionCommand != kind.Command) { // 0xB0FE54
+		if (CommandSelection != nullptr) { // 0xB0FE6C
+			delete CommandSelection; // slot 0 with 1
+			CommandSelection = nullptr;
+		}
+		CommandSelection = SelectedTechnos(); // 0x732050
+		if (CommandSelection->Count == 0) {
+			delete CommandSelection;
+			CommandSelection = nullptr;
+			CommandSelection = ScreenTechnos(IsPlayersLivingUnit, 0); // 0x731F70 with 0x7335F0
+		}
+		TacticalClass::Instance->UnselectAll(); // 0x887324; 0x6DA740
+		level = 0;
+	} else {
+		level = NextLevel(kind.LastLevel); // 0x845560 / 0x845564
+		if (shiftUp) {
+			TacticalClass::Instance->UnselectAll();
+		}
+	}
+	// Deliberate guard: a null CommandSelection (DeleteCommandSelection
+	// ran since) reads as empty; the original reads through it.
+	DynamicVectorClass<ObjectClass *> * const list = CommandSelection;
+	int const listed = list != nullptr ? list->Count : 0; // read once
+	for (int i = 0; i < listed; ++i) {
+		ObjectClass * const object = list->Items[i];
+		if (kind.Level(object) == level) {
+			object->Select(); // slot 83
+		}
+	}
+	WideChar const * label = u""; // 0x887734
+	if (level >= 0 && level <= 2) {
+		label = StringTable::LoadString(kind.Labels[level], nullptr, UICommandsSource, kind.Lines[level]); // 0x734E60
+	}
+	DynamicVectorClass<TechnoClass *> * const selected = new DynamicVectorClass<TechnoClass *>; // 0x7342D0
+	int const count = ObjectClass::CurrentObjects.Count; // 0xA8ECC8, read once
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = ObjectClass::CurrentObjects.Items[i]; // 0xA8ECBC
+		if (IsTechno(object)) { // +0x14 bit 0
+			selected->AddItem(static_cast<TechnoClass *>(object)); // 0x413A70
+		}
+	}
+	int const technos = selected->Count; // read once
+	for (int i = 0; i < technos; ++i) {
+		if (kind.Level(selected->Items[i]) != level) {
+			label = StringTable::LoadString("MSG:Mixed", nullptr, UICommandsSource, kind.MixedLine); // 0x84560C
+			break;
+		}
+	}
+	delete selected;
+	WideChar text[256]; // 0x200 bytes
+	NavigationMessage(text, label); // 0x731D90
+	int const scheme = HouseClass::CurrentPlayer != nullptr ? HouseClass::CurrentPlayer->ColorSchemeIndex : 3; // 0xA83D4C; +0x16054
+	MessageListClass::Instance.AddMessage(nullptr, 0, text, scheme, 0x4046, 0xF0, true); // 0xA8BC60; 0x5D3BA0
+	kind.LastLevel = level;
+	LastSelectionCommand = 0;
+	if (CommandSelection != nullptr && CommandSelection->Count != 0) { // read unchecked in the original
+		LastSelectionCommand = kind.Command;
+	}
+	SelectionCommandFlag = false; // 0xB0FE58
+}
+
+int HealthLevel(ObjectClass * object)
+{
+	return static_cast<int>(object->GetHealthStatus()); // 0x5F5DD0
+}
+
+int VeterancyLevel(ObjectClass * object)
+{
+	// The objects are technos (the lists take only those); +0x150.
+	return static_cast<TechnoClass *>(object)->Veterancy.GetRemainingLevel(); // 0x750030
+}
+
+} // namespace
+
+// gamemd 0x733380 Game::HealthNav(bool) (?)
+void HealthNav(bool shiftUp)
+{
+	NavigationKind const kind{3, LastHealthLevel, HealthLevel,
+		{"MSG:Critical", "MSG:HeavilyDamaged", "MSG:Healthy"}, // 0x845638, 0x845624, 0x845618
+		{0x644, 0x646, 0x648}, 0x62F};
+	Navigate(kind, shiftUp);
+}
+
+// gamemd 0x7336C0 Game::VeterancyNav(bool) (?)
+void VeterancyNav(bool shiftUp)
+{
+	NavigationKind const kind{4, LastVeterancyLevel, VeterancyLevel,
+		{"MSG:Elite", "MSG:Veteran", "MSG:LittleExperience"}, // 0x84566C, 0x845660, 0x845648
+		{0x68E, 0x690, 0x692}, 0x67A};
+	Navigate(kind, shiftUp);
 }
 
 // gamemd 0x734250 Game::SetSidebarTabObject(BuildingClass *) (?)

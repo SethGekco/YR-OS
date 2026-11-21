@@ -16,9 +16,9 @@ namespace FileSystem {
 
 // GRFXTXT.SHP, the end-game graphics TacticalClass::DrawScreenText draws a
 // frame of, and its drawer (YRpp FileSystem::GRFXTXT_SHP and
-// GRFXTXT_Convert). Null until loaded (0x52BA60 loads them; 0x6BE1C0 and
-// 0x6BB9A0 free them, all unconverted). Declared here until the file
-// system's loaders take them (MERGE).
+// GRFXTXT_Convert). Null until loaded (0x52BA60 loads them, not
+// converted; Game::FreeGameData 0x6BE1C0 and 0x6BB9A0, not converted, free
+// them). Declared here until the file system's loaders take them (MERGE).
 extern SHPStruct * GRFXTXT_SHP;         // 0xA8F794
 extern ConvertClass * GRFXTXT_Convert;  // 0xA8F798
 

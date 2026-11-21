@@ -159,6 +159,13 @@ long Platform_RevokeActiveObject(unsigned long registration, void * reserved);
 // Whether `registration` is on the table (the tests).
 bool Platform_IsActiveObjectRegistered(unsigned long registration);
 
+// CoRevokeClassObject (ole32, 0x7E15CC): the class object WinMain
+// registered as `registration` (CoRegisterClassObject) taken back. Nothing
+// registers class objects on the host: the number is remembered, in
+// order, for the tests, and the answer is 0 (S_OK).
+long Platform_CoRevokeClassObject(unsigned long registration);
+std::vector<unsigned long> & Platform_RevokedClassObjects();
+
 // CoDisconnectObject (ole32, 0x7E15DC): no other process ever holds one of
 // this process's objects, so nothing is cut; answers 0 (S_OK), 0x80070057
 // (E_INVALIDARG) for null. The object is remembered for the tests.

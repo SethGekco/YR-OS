@@ -198,6 +198,10 @@ void TestTiles()
 		cell->Flags = 0;
 	}
 	IsometricTileTypeClass::ClearTile = savedClear;
+	// The variants are locals: cut the links, or the first tile's
+	// destructor (real since wave 20a) deletes them.
+	rock.NextVariant = nullptr;
+	sand.NextVariant = nullptr;
 	std::remove(Plain);
 	std::remove(Flagged);
 }

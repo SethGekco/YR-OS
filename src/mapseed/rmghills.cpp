@@ -1,0 +1,514 @@
+#include "mapseed/rmgcells.h"
+
+#include "astar/astarclass.h"
+#include "cell/cellclass.h"
+#include "isotiletype/isometrictiletypeclass.h"
+#include "map/mapclass.h"
+#include "mapseed/mapseedclass.h"
+#include "mapseed/mapseedrandom.h"
+#include "runtime/fpu.h"
+#include "runtime/uppervectors.h"
+#include "runtime/vectorclass.h"
+
+#include <cstdlib>
+
+// The random-map generator's hills (wave 20a): a random walk of heights
+// over the grid, then the map's cell corners (a grid of corner heights, 15
+// a level, the one the corner tools at 0x6B2A70 .. 0x6B4240 keep) raised or
+// lowered towards them, the slopes worked out again from the corners.
+// Ghidra FUN_ functions, named by behavior.
+
+RMGCornerStruct * RMG::Corners = nullptr;               // 0xB0B6EC
+int RMG::CornerRows = 0;                                // 0x8759A0
+int RMG::CornerColumns = 0;                             // 0x8759A4
+int RMG::CornerLeft = 0;                                // 0x8759A8
+int RMG::CornerTop = 0;                                 // 0x8759AC
+DynamicVectorClass<UndoInfoStruct> RMG::CornerUndo;     // 0xB0B650 (static initializer 0x6B23B0)
+
+namespace {
+
+// The corner heights of each slope (0x83FF18: 19 pointers to four ints;
+// slope 0's points at four zeros at 0xB0B6DC): the cell's top corner, then
+// clockwise (right, bottom, left), 15 a level.
+int const SlopeCorners[19][4] = {
+	{0, 0, 0, 0}, {0, 15, 15, 0}, {0, 0, 15, 15}, {15, 0, 0, 15}, {15, 15, 0, 0},
+	{0, 0, 15, 0}, {0, 0, 0, 15}, {15, 0, 0, 0}, {0, 15, 0, 0},
+	{0, 15, 15, 15}, {15, 0, 15, 15}, {15, 15, 0, 15}, {15, 15, 15, 0},
+	{0, 15, 30, 15}, {15, 0, 15, 30}, {30, 15, 0, 15}, {15, 30, 15, 0},
+	{0, 15, 0, 15}, {15, 0, 15, 0},
+};
+
+RMGCornerStruct & CornerAt(int x, int y)
+{
+	return RMG::Corners[RMG::CornerColumns * y + x];
+}
+
+// The four corners of `cell` in SlopeCorners' order: (x, y), (x + 1, y),
+// (x + 1, y + 1), (x, y + 1) of the corner grid.
+void CellCorners(CellStruct const & cell, RMGCornerStruct * corners[4])
+{
+	int const x = cell.X - RMG::CornerLeft;
+	int const y = cell.Y - RMG::CornerTop;
+	corners[0] = &CornerAt(x, y);
+	corners[1] = &CornerAt(x + 1, y);
+	corners[2] = &CornerAt(x + 1, y + 1);
+	corners[3] = &CornerAt(x, y + 1);
+}
+
+RMGCellDataStruct & Record(CellStruct const & cell)
+{
+	return RMG::Cells[cell.Y * AStarClass::MapCellDimension + cell.X]; // 0xABED10, 0x89C2DC
+}
+
+// The undo list's changes taken back, the last first (the heights only),
+// and the list emptied (in line: Count 0, its storage freed).
+void Undo()
+{
+	for (int i = RMG::CornerUndo.Count - 1; i >= 0; --i) {
+		UndoInfoStruct const & entry = RMG::CornerUndo.Items[i];
+		CornerAt(entry.unknown_00, entry.unknown_04).Height = entry.unknown_08;
+	}
+	RMG::CornerUndo.Clear();
+}
+
+} // namespace
+
+// gamemd 0x6B2520 RMG::CanReshape(CellClass const *) (?)
+bool RMG::CanReshape(CellClass const * cell)
+{
+	if (!IsInsideMap(cell->MapCoords) || cell->OverlayTypeIndex != -1 || cell->FirstObject != nullptr) { // in line; +0x44, +0xE4
+		return false;
+	}
+	if (CellAt(cell->MapCoords)->unknown_bool_45) { // 0x58C2A0; +0x45
+		return false;
+	}
+	int const tile = cell->IsoTileTypeIndex; // +0x38
+	if (tile < IsometricTileTypeClass::Array.Count && tile != 0xFFFF) { // 0xA8ED38
+		return IsometricTileTypeClass::Array.Items[tile]->Morphable; // 0xA8ED2C; +0x2E0
+	}
+	return true;
+}
+
+// gamemd 0x6B2A70 RMG::BuildCorners() (?)
+void RMG::BuildCorners()
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	delete[] Corners;
+	Corners = nullptr;
+	int const count = (map.MapCoordBounds.Bottom + 1) * (map.MapCoordBounds.Right + 1); // +0x130, +0x12C
+	// Height, Locked and Changed zeroed; +0x06 is left as operator new gave
+	// it in the original (only a forced move reads it, and the generator
+	// never forces one): zero here.
+	Corners = new RMGCornerStruct[count]();
+	CornerLeft = map.MapCoordBounds.Left; // +0x124
+	CornerTop = map.MapCoordBounds.Top;   // +0x128
+	CornerRows = map.MapCoordBounds.Bottom + 1;
+	CornerColumns = map.MapCoordBounds.Right + 1;
+	static CellStruct const Search[3] = {{0, -1}, {-1, -1}, {-1, 0}};
+	for (int gy = 0; gy < CornerRows; ++gy) {
+		for (int gx = 0; gx < CornerColumns; ++gx) {
+			RMGCornerStruct & corner = CornerAt(gx, gy);
+			corner.Locked = false;
+			corner.Changed = false;
+			CellStruct const at{static_cast<short>(gx + CornerLeft), static_cast<short>(gy + CornerTop)};
+			// The first of the corner's cell and the ones north, north west
+			// and west of it that is inside the generator's map gives the
+			// height: its slope's top corner (quirk: [0] whichever cell it
+			// is) and its level.
+			CellStruct found = at;
+			for (int tries = 0; !IsInsideMap(found) && tries <= 2; ++tries) {
+				found = CellStruct{static_cast<short>(at.X + Search[tries].X), static_cast<short>(at.Y + Search[tries].Y)};
+			}
+			int height = 0;
+			if (IsInsideMap(found)) {
+				CellClass const * const cell = map.GetCellAt(found); // 0x5657A0
+				height = SlopeCorners[cell->SlopeIndex][0] + cell->Level * 15; // +0x11C, +0x11B
+				// Locked when a cell round the corner that is inside the
+				// map may not be reshaped.
+				CellStruct const around[3] = {
+					{at.X, static_cast<short>(at.Y - 1)},
+					{static_cast<short>(at.X - 1), static_cast<short>(at.Y - 1)},
+					{static_cast<short>(at.X - 1), at.Y},
+				};
+				for (CellStruct const & near : around) {
+					if (IsInsideMap(near) && !CanReshape(map.GetCellAt(near))) { // 0x6B2520 (the first two in line)
+						corner.Locked = true;
+					}
+				}
+				if (IsInsideMap(at) && !CanReshape(map.GetCellAt(at))) { // 0x5AC230
+					corner.Locked = true;
+				}
+			} else {
+				corner.Locked = true;
+			}
+			corner.Height = height;
+		}
+	}
+}
+
+// gamemd 0x6B4100 RMG::CornerBase(CellClass const *) (?)
+int RMG::CornerBase(CellClass const * cell)
+{
+	RMGCornerStruct * corners[4];
+	CellCorners(cell->MapCoords, corners);
+	int lowest = 1000;
+	for (RMGCornerStruct const * corner : corners) {
+		if (corner->Height < lowest) {
+			lowest = corner->Height;
+		}
+	}
+	// The original tests CanReshape's conditions in line.
+	if (CanReshape(cell)) {
+		return lowest / 15;
+	}
+	return cell->Level; // +0x11B
+}
+
+// gamemd 0x6B4240 RMG::CornerMask(CellClass const *, int) (?)
+unsigned RMG::CornerMask(CellClass const * cell, int direction)
+{
+	RMGCornerStruct * corners[4];
+	CellCorners(cell->MapCoords, corners);
+	int lowest = 1000;
+	int highest = -1;
+	for (RMGCornerStruct const * corner : corners) {
+		if (corner->Height < lowest) {
+			lowest = corner->Height;
+		}
+		if (highest < corner->Height) {
+			highest = corner->Height;
+		}
+	}
+	// The unlocked corners to move: all on a flat cell, else the low ones
+	// going up or the high ones going down.
+	unsigned mask = 0;
+	for (int i = 0; i < 4; ++i) {
+		bool const pick = highest == lowest ? true : direction > 0 ? corners[i]->Height < highest : lowest < corners[i]->Height;
+		if (pick && !corners[i]->Locked) {
+			mask += 1u << i;
+		}
+	}
+	return mask;
+}
+
+// gamemd 0x6B3A80 RMG::SpreadCorner(int, int, int, bool) (?)
+bool RMG::SpreadCorner(int x, int y, int direction, bool force)
+{
+	int const base = CornerAt(x, y).Height;
+	for (int dy = -1; dy <= 1; ++dy) {
+		for (int dx = -1; dx <= 1; ++dx) {
+			if (dx == 0 && dy == 0) {
+				continue;
+			}
+			int const nx = x + dx;
+			int const ny = y + dy;
+			if (nx < 0 || ny < 0 || nx >= CornerColumns || ny >= CornerRows) {
+				if (!force) {
+					return false;
+				}
+				continue;
+			}
+			RMGCornerStruct & near = CornerAt(nx, ny);
+			int const height = near.Height;
+			if (near.Locked && !(force && near.unknown_06)) {
+				if (std::abs(height - base) > 15) {
+					return false;
+				}
+				continue;
+			}
+			if (std::abs(height - base) <= 15) {
+				continue;
+			}
+			// A neighbour more than a level away on the side the move goes
+			// is brought to a level from this corner (the old height kept
+			// for Undo), and spreads in its turn.
+			if (direction == 1 ? height < base : base < height) {
+				CornerUndo.AddItem(UndoInfoStruct{nx, ny, height}); // in line
+				near.Height = direction == 1 ? base - 15 : base + 15;
+				near.Changed = true;
+			}
+			if (!near.Locked && !SpreadCorner(nx, ny, direction, force) && !force) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6B3E60 RMG::MoveCorners(CellStruct, unsigned, int, bool) (?)
+bool RMG::MoveCorners(CellStruct cell, unsigned mask, int direction, bool force)
+{
+	CornerUndo.Clear(); // in line
+	// The mask's corner order (top, right, bottom, left) turned into the
+	// grid's (row by row: top, right, left, bottom).
+	unsigned const rows = ((mask >> 1) & 4) | ((mask & 4) << 1) | (mask & 3);
+	int const left = cell.X - CornerLeft;
+	int const top = cell.Y - CornerTop;
+	unsigned bit = 1;
+	for (int y = top; y < top + 2; ++y) {
+		for (int x = left; x < left + 2; ++x, bit <<= 1) {
+			if ((bit & rows) == 0) {
+				continue;
+			}
+			RMGCornerStruct & corner = CornerAt(x, y);
+			if (corner.Locked) {
+				if (!force) {
+					Undo();
+					return false;
+				}
+				continue;
+			}
+			int const height = corner.Height + direction * 15;
+			corner.Height = height;
+			if (height < 0 || height > 180) {
+				corner.Height = height - direction * 15; // out of range: back, not listed
+			} else {
+				CornerUndo.AddItem(UndoInfoStruct{x, y, height - direction * 15}); // in line
+			}
+			corner.Changed = true;
+			if (!SpreadCorner(x, y, direction, force) && !force) { // 0x6B3A80
+				Undo();
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6B3850 RMG::ApplyCorners() (?)
+bool RMG::ApplyCorners()
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		RMGCornerStruct * corners[4];
+		CellCorners(cell->MapCoords, corners);
+		if (!corners[0]->Changed && !corners[1]->Changed && !corners[2]->Changed && !corners[3]->Changed) { // +0x05
+			continue;
+		}
+		int heights[4];
+		int lowest = 1000;
+		int highest = 0;
+		for (int i = 0; i < 4; ++i) {
+			heights[i] = corners[i]->Height;
+			if (heights[i] < lowest) {
+				lowest = heights[i];
+			}
+			if (highest < heights[i]) {
+				highest = heights[i];
+			}
+		}
+		// A cell whose corners lie within a level that may be reshaped
+		// takes the lowest corner's level and the slope of its corners
+		// (the clear tile when flat, else the ramp tile); no match, no
+		// slope change.
+		if (highest - lowest >= 16 || !CanReshape(cell)) { // in line
+			continue;
+		}
+		cell->Level = static_cast<char>(lowest / 15); // +0x11B
+		for (int & height : heights) {
+			height -= lowest;
+		}
+		for (int slope = 0; slope < 19; ++slope) {
+			if (SlopeCorners[slope][0] == heights[0] && SlopeCorners[slope][1] == heights[1]
+				&& SlopeCorners[slope][2] == heights[2] && SlopeCorners[slope][3] == heights[3]) {
+				cell->SlopeIndex = static_cast<unsigned char>(slope); // +0x11C
+				cell->IsoTileTypeIndex = slope == 0 ? IsometricTileTypeClass::ClearTile // 0xAA10B0
+					: IsometricTileTypeClass::RampBase - 1 + slope; // 0xABC1D8
+				break;
+			}
+		}
+	}
+	delete[] Corners; // operator delete
+	Corners = nullptr;
+	return true;
+}
+
+// gamemd 0x5A33F0 MapSeedClass::MarkHillEdges() (?)
+void MapSeedClass::MarkHillEdges()
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		bool const shore = cell->Tile_Is_Shore(); // 0x4865B0
+		if (!shore && !cell->Tile_Is_Cliff()) { // 0x4863D0
+			continue;
+		}
+		// The first blank neighbour inside the generator's map is kept
+		// out of the hills (+0x45); beside a shore its height is 0.5.
+		for (int facing = 0; facing < 8; ++facing) {
+			CellStruct const near = cell->MapCoords + Unsorted::AdjacentCell[facing & 7]; // 0x89F688
+			if (!RMG::IsInsideMap(near) || !map.GetCellAt(near)->Tile_Is_Blank()) { // in line; 0x5657A0, 0x486380
+				continue;
+			}
+			if (shore) {
+				Record(near).unknown_08 = 0.5;
+			}
+			Record(near).unknown_bool_45 = true;
+			break;
+		}
+	}
+}
+
+// gamemd 0x5A2F50 MapSeedClass::WalkHeights() (?)
+void MapSeedClass::WalkHeights()
+{
+	double const rugged = static_cast<double>(Ruggedness); // +0x44
+	double const step = FPU::Chop_Add(FPU::Chop_Multiply(rugged, 0.0001), 0.1); // 0x7EDAA8, 0x7E3860
+	double const slope = FPU::Chop_Multiply(rugged, 0.0025); // 0x7EDAA0
+	double const steep = FPU::Chop_Multiply(rugged, 0.005);  // 0x7E44E8
+	if (slope < 0.025) { // 0x7ED7C8
+		return;
+	}
+	int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+	// Each record from its west (+0x08 height, +0x10 slope) and north
+	// neighbours (averaged; the north west one for the rise), then a slope
+	// and a height drawn round them (MapSeedGaussian, redrawn until inside
+	// the bounds).
+	for (int i = 0; i < count; ++i) {
+		RMGCellDataStruct & record = RMG::Cells[i]; // 0xABED10
+		if (record.Coords.X == 0 && record.Coords.Y == 0) {
+			continue;
+		}
+		short const x = record.Coords.X;
+		short const y = record.Coords.Y;
+		CellStruct const northWest{static_cast<short>(x - 1), static_cast<short>(y - 1)};
+		CellStruct const west{static_cast<short>(x - 1), y};
+		CellStruct const north{x, static_cast<short>(y - 1)};
+		record.unknown_10 = 0.0;
+		double corner = 0.0;
+		double rise = 0.0;
+		if (RMG::IsInsideMap(northWest)) { // in line
+			corner = Record(northWest).unknown_08;
+		}
+		if (RMG::IsInsideMap(west)) {
+			RMGCellDataStruct const & from = Record(west);
+			record.unknown_08 = FPU::Chop_Add(record.unknown_08, from.unknown_08);
+			record.unknown_10 = from.unknown_10;
+			rise = FPU::Chop_Subtract(from.unknown_08, corner);
+		} else {
+			record.unknown_10 = slope;
+		}
+		if (RMG::IsInsideMap(north)) {
+			RMGCellDataStruct const & from = Record(north);
+			record.unknown_08 = FPU::Chop_Add(from.unknown_08, record.unknown_08);
+			record.unknown_10 = FPU::Chop_Add(from.unknown_10, record.unknown_10);
+			rise = FPU::Chop_Add(FPU::Chop_Subtract(from.unknown_08, corner), rise);
+		} else {
+			record.unknown_10 = FPU::Chop_Add(slope, record.unknown_10);
+		}
+		double const height = FPU::Chop_Multiply(record.unknown_08, 0.5); // 0x7E1738
+		record.unknown_08 = height;
+		record.unknown_10 = FPU::Chop_Multiply(record.unknown_10, 0.5);
+		if (rise > 0.0) { // 0x7E2800
+			rise = step;
+		} else if (rise < 0.0) {
+			rise = -step;
+		}
+		if (record.unknown_bool_45) {
+			record.unknown_08 = height > 0.0 ? height : 0.0;
+			record.unknown_10 = 0.0025;
+		}
+		double low = -record.unknown_10;
+		double high = FPU::Chop_Subtract(steep, record.unknown_10);
+		double spread = 0.025;
+		double middle = 0.0;
+		if (-0.025 > high || 0.025 < low) {
+			spread = FPU::Chop_Multiply(FPU::Chop_Subtract(high, low), 0.5);
+			middle = FPU::Chop_Add(spread, low);
+		}
+		double draw;
+		do {
+			draw = FPU::Chop_Add(FPU::Chop_Multiply(MapSeedGaussian.Next(), spread), middle); // 0xABDFB8, 0x5980C0
+		} while (draw < low || draw > high);
+		double const newSlope = FPU::Chop_Add(draw, record.unknown_10);
+		record.unknown_10 = newSlope;
+		low = FPU::Chop_Subtract(-2.0, record.unknown_08); // 0x7EDA98
+		high = FPU::Chop_Subtract(2.0, record.unknown_08); // 0x7E1708
+		double const target = rise < low ? low : rise <= high ? rise : high;
+		spread = newSlope;
+		middle = target;
+		if (FPU::Chop_Subtract(target, newSlope) > high || FPU::Chop_Add(newSlope, target) < low) {
+			spread = FPU::Chop_Multiply(FPU::Chop_Subtract(high, low), 0.5);
+			middle = FPU::Chop_Add(spread, low);
+		}
+		do {
+			draw = FPU::Chop_Add(FPU::Chop_Multiply(MapSeedGaussian.Next(), spread), middle);
+		} while (draw < low || draw > high);
+		record.unknown_08 = FPU::Chop_Add(draw, record.unknown_08);
+	}
+	// The heights rounded half away from zero.
+	for (int i = 0; i < count; ++i) {
+		double & height = RMG::Cells[i].unknown_08;
+		if (height < 0.0) {
+			height = static_cast<double>(FPU::Ftol(FPU::Chop_Subtract(height, 0.5))); // 0x7C5F00
+		} else if (height > 0.0) {
+			height = static_cast<double>(FPU::Ftol(FPU::Chop_Add(height, 0.5)));
+		}
+	}
+}
+
+// gamemd 0x5A35F0 MapSeedClass::CreateHills() (?)
+void MapSeedClass::CreateHills()
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	MarkHillEdges(); // 0x5A33F0
+	WalkHeights();   // 0x5A2F50
+	RMG::BuildCorners(); // 0x6B2A70
+	// Each record's cell moved, a level a step, towards its level plus the
+	// walked height.
+	int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+	for (int i = 0; i < count; ++i) {
+		RMGCellDataStruct const & record = RMG::Cells[i]; // 0xABED10
+		if (record.Coords.X == 0 && record.Coords.Y == 0) {
+			continue;
+		}
+		CellClass * const cell = map.GetCellAt(record.Coords); // 0x5657A0
+		double const target = FPU::Chop_Add(static_cast<double>(cell->Level), record.unknown_08); // +0x11B
+		int const base = RMG::CornerBase(cell); // 0x6B4100
+		int const delta = FPU::Ftol(FPU::Chop_Subtract(target, static_cast<double>(base))); // 0x7C5F00
+		int const direction = delta >= 0 ? 1 : -1;
+		for (int steps = std::abs(delta); steps > 0; --steps) {
+			unsigned const mask = RMG::CornerMask(cell, direction); // 0x6B4240
+			RMG::MoveCorners(record.Coords, mask, direction, false); // 0x6B3E60
+		}
+	}
+	RMG::ApplyCorners(); // 0x6B3850
+	// Four ramp cells that make a dip (slopes 5 .. 8 round a square) or a
+	// hump (11, 12, 9, 10) are flattened: no tile, no slope, the hump's a
+	// level up.
+	static CellStruct const Square[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+	static unsigned const Hump[4] = {11, 12, 9, 10};
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		char rise;
+		bool all = true;
+		if (cell->SlopeIndex == 5) { // +0x11C
+			rise = 0;
+			for (int k = 0; k < 4; ++k) {
+				if (map.GetCellAt(cell->MapCoords + Square[k])->SlopeIndex != static_cast<unsigned>(k + 5)) {
+					all = false;
+				}
+			}
+		} else if (cell->SlopeIndex == 11) {
+			rise = 1;
+			for (int k = 0; k < 4; ++k) {
+				if (map.GetCellAt(cell->MapCoords + Square[k])->SlopeIndex != Hump[k]) {
+					all = false;
+				}
+			}
+		} else {
+			continue;
+		}
+		if (!all) {
+			continue;
+		}
+		for (CellStruct const & offset : Square) {
+			CellClass * const near = map.GetCellAt(cell->MapCoords + offset);
+			near->IsoTileTypeIndex = 0xFFFF; // +0x38
+			near->SubTileIndex = 0;          // +0x11A
+			near->SlopeIndex = 0;            // +0x11C
+			near->Level = static_cast<char>(near->Level + rise); // +0x11B
+		}
+	}
+}

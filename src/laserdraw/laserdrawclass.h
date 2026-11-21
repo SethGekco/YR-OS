@@ -6,8 +6,8 @@
 
 // A laser beam being drawn (YRpp LaserDrawClass.h), 0x5C bytes. Converted
 // from gamemd 0x54FE60 / 0x54FFB0, the update and deletion from 0x550150 /
-// 0x550000, the drawing from 0x550240 / 0x550260 (wave 19b; the
-// house-coloured beam 0x5509F0 is pending).
+// 0x550000, the drawing from 0x550240 / 0x550260 (wave 19b) and the
+// house-coloured beam 0x5509F0 (wave 20a).
 class LaserDrawClass
 {
 public:
@@ -63,10 +63,24 @@ public:
 	// non-zero channels. No depth is written. Named by behavior.
 	void Draw();
 
-	// (?) The house-coloured beam (IsHouseColor; Thickness lines), 0x5509F0:
-	// pending (it draws through three line helpers of the lower range,
-	// 0x4A35A0, 0x4A35F0 and 0x4A3840, not converted). Handler signature
-	// void(LaserDrawClass *). Named by behavior.
+	// (?) The house-coloured beam (IsHouseColor), on DSurface::Temp within
+	// DSurface::ViewBounds, with Draw's ends, depths and direction eighth
+	// (blinking does not stop it). Additive lines (slot 16) while the frame
+	// rate is not below Detail::GetMinFrameRate (asked every time) and the
+	// detail level is not 0; solid lines (slot 13) otherwise, each colour
+	// moved toward white by the intensity times 255 (truncated) / 256 and
+	// packed. The intensity is Draw's. First up to Thickness pairs of side
+	// lines, the pairs' ends stepping outward by one of eight fixed pairs of
+	// steps (by the eighth: an odd eighth moves both coordinates every
+	// line, an even one alternates them); the first pair in the inner
+	// colour doubled (IsSupported; each channel at most 255) or halved,
+	// then the inner colour after a supported beam's first pair and half
+	// the previous colour after any other, until every channel of that half
+	// would be below 8 (additive) or 0x40 (solid). Then the core line from
+	// start to end in the inner colour (doubled when supported). No depth
+	// is written. The executable's Direct3D variant (its helpers 0x4A35A0,
+	// 0x4A35F0 and 0x4A3840) is behind a flag that is never set: left out.
+	// Named by behavior.
 	void DrawHouseColor();
 
 	static DynamicVectorClass<LaserDrawClass *> Array; // 0xABC878

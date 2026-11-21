@@ -224,6 +224,15 @@ public:
 	SessionClass(SessionClass const &) = delete;
 	SessionClass & operator=(SessionClass const &) = delete;
 
+	// (?) The session's lists emptied at shutdown (Game::FreeGameData):
+	// every map of MultiMission deleted (its destructor inlined in the
+	// executable: Modes cleared, 0x69CB00, then Players' storage freed)
+	// and the vector cleared (slot 3); every string of InitStrings freed
+	// (operator delete, unchecked: null is harmless there) and the vector
+	// cleared; every entry of PhoneBook that is not null freed (operator
+	// delete) and the vector cleared. Named by behavior.
+	void Free_Lists();
+
 	// Non-zero while an in-game frame is running (set by the resume routine
 	// at 0x69BAB0, cleared by Pause, 0x69BB40); the owner-draw
 	// painter uses it to pick the dialog backdrop.
@@ -234,6 +243,53 @@ public:
 	// MasterPlayerName when no id is set; otherwise the first human house
 	// that is not defeated.
 	bool Am_I_Master(HouseClass * who) const;
+
+	// The connections of a network game made (YRpp's name): false at once
+	// outside a LAN or Internet game (GameMode 3, 4). For each lobby player
+	// (NodeNameType::Array, its count read anew each turn): false (with the
+	// connections made so far kept) unless the player's Name is the
+	// UIName of the house its HouseIndex names (_wcsicmp, the house not
+	// checked); the player named MasterPlayerName becomes MasterPlayerID
+	// and its address, port 0, RouteServer::Address, IPXManagerClass's
+	// second address; the house gets the player's Clan as
+	// TournamentTeamID, the first four node bytes of its address (high
+	// byte first) as IPAddress and LostConnection cleared; every player
+	// but the first gets a connection (IPXManagerClass::Create_Connection
+	// with its house index, Name and address) and Time -1. Then the eight
+	// PortProbeTimes are the TickStopwatch's reading. In an Internet game
+	// with UseRouter the loopback address is cleared (port 0),
+	// UseRouteServer set, unknown_308C 0, RouteResponse 20, unknown_3094
+	// -1, the multicast connection made and the router's player list
+	// built (OwnerTalkClass::Build_Player_List); when this computer is the
+	// master (Am_I_Master(null)) and the router does not start
+	// (Start_Router(null)) or the list is not sent, UseRouteServer is
+	// cleared again. Outside that case UseRouteServer is cleared. True.
+	// The log lines (entering, each player, each house's address, the
+	// router's flag, leaving) go to the compiled-out log.
+	bool CreateConnections();
+
+	// YRpp's name: the multiplayer maps the session offers, read again.
+	// MultiMission is emptied (slot 3; the old records are not deleted, a
+	// leak kept). Then, as MultiMission records (the INI overload of
+	// the constructor) appended to it: every map named under [MultiMaps]
+	// of MISSIONSMD.PKT when that file exists; of every other *.PKT found
+	// (the INI is not emptied between these files, so a later file's
+	// count takes in the earlier files' keys again, a quirk kept); and of
+	// the PKT of the same name inside every *.YRO archive but MISSIONS.YRO
+	// (the archive opened with MixFileClass::ArchiveKey and appended to
+	// MixFileClass::Array_Alt; the required CD -2 meanwhile, its old value
+	// set back after; "Can't see .pkt inside .yro!" logged when the PKT is
+	// not found), each of these with " (min-max)" ("(n)" for one count)
+	// added to its description. Last a record of its own (the other
+	// constructor) for every *.YRM: Name, Digest and Official read first
+	// from the emptied INI (so "No Name", "No Digest" and false, the
+	// defaults), then MultiMission::Read_Map_Header with 2 and 4 players.
+	// The names found are the short (8.3) ones when there are any;
+	// directories and hidden, system or temporary files (attributes
+	// 0x116) are passed over, the names compared without regard to case.
+	// A record that cannot be allocated is appended as null in the PKT
+	// and YRM passes (not in the YRO pass), as in the original.
+	void ReadScenarioDescriptions();
 
 	// (?) The player's side for the next game: `side` (Side2 -1), or for
 	// -2, random, a side 0 to 9 from the scenario's generator (0 when

@@ -22,3 +22,15 @@ template VectorClass<CellClass *>::VectorClass(int, CellClass * *);
 template VectorClass<_WIN32_FIND_DATAA *>::VectorClass(int, _WIN32_FIND_DATAA * *);
 // gamemd 0x5ADAB0 VectorClass<double>::VectorClass(int, double *)
 template VectorClass<double>::VectorClass(int, double *);
+
+// The double vector's slots no other file instantiates (wave 20a): the
+// template bodies again, as for the rest of VectorClass<double> in
+// runtime/vectorclass.cpp.
+// gamemd 0x5AD0F0 VectorClass<double>::operator==(VectorClass<double> const &) const
+template bool VectorClass<double>::operator==(VectorClass<double> const &) const;
+// gamemd 0x5AD220 VectorClass<double>::FindItemIndex(double const &) const
+template int VectorClass<double>::FindItemIndex(double const &) const;
+// gamemd 0x5AD350 DynamicVectorClass<double>::FindItemIndex(double const &) const
+template int DynamicVectorClass<double>::FindItemIndex(double const &) const;
+// gamemd 0x5AC640 VectorClass<double>::GetItem(int) const
+template double VectorClass<double>::GetItem(int) const;

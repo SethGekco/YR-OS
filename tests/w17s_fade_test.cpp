@@ -20,6 +20,7 @@
 #include "game/mainloop.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
+#include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "ui/dialogshims.h"
 #include "ui/inputmanagerclass.h"
@@ -548,12 +549,18 @@ int main()
 {
 	static RulesClass rules; // GUIMoveOutSound read; no voices: nothing heard
 	RulesClass::Instance = &rules;
+	// A modem game's idle work reads the scenario's byte +0x3598 (declared
+	// in wave 20a; 0 here: no progress messages read).
+	static ScenarioClass scenario;
+	ScenarioClass * const savedScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &scenario;
 	int const savedMode = SessionClass::Instance.GameMode;
 	TestSkipGrid();
 	TestSkipEdges();
 	TestFadeNot();
 	TestFadeRuns();
 	SessionClass::Instance.GameMode = savedMode;
+	ScenarioClass::Instance = savedScenario;
 	RulesClass::Instance = nullptr;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

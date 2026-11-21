@@ -20,10 +20,15 @@
 // - the laser draws (LaserDrawClass::DrawAll, 0x550240, real since wave
 //   19b) are seen through a probe laser the stage puts in LaserDrawClass::
 //   Array: a house-coloured one that never runs out (Duration 0x7FFFFFFF,
-//   no blinking), so each frame its Draw (0x550260) hands it to the
-//   house-colour draw (0x5509F0, a pending seam), whose handler the stage
-//   installs unless the test has one: the probe's turn is noted "lasers".
-//   The probe is taken out and freed with the stage (unless the code under
+//   no blinking) and has no side lines (Thickness 0), so each frame its
+//   Draw (0x550260) hands it to the house-colour draw (0x5509F0, real
+//   since wave 20a), which draws its core line on DSurface::Temp (slot
+//   13, or slot 16 for additive lines) with a start depth ProbeDepth more
+//   than its end's (the probe's ZAdjust; both ends at height 0). A surface
+//   made SeesLasers<...> (below) tells the stage of each line it is asked
+//   to draw, and the probe's is noted "lasers"; on another surface the
+//   line goes unseen (an XSurface or BSurface draws no such line). The
+//   probe is taken out and freed with the stage (unless the code under
 //   test deleted the lasers, LaserDrawClass::DeleteAll);
 // - the pending seams the passes reach get a handler unless the test has
 //   one: rand (0x7CB4AA) answers 0;
@@ -31,8 +36,9 @@
 //   DrawBlankTile, real since wave 19b, as are the tile types' cell
 //   picture, 0x547CF0, and the smudges' drawing, 0x6B55F0) read the tile
 //   type array at the clear tile: while it is empty it is lent one tile
-//   type without a picture (so no tile is drawn), and a negative
-//   ClearTile is 0 meanwhile.
+//   type without a picture (so no tile is drawn; kept after the stage:
+//   its destructor, real since wave 20a, tells the rules, which a test
+//   may not have), and a negative ClearTile is 0 meanwhile.
 //   (The psychic sensor question, 0x43B150, is real since wave 19a: the
 //   lent player has no detectors.)
 // - the rad beams' frame (RadBeam::DrawAll, 0x6591B0, real since wave
@@ -129,15 +135,12 @@ public:
 		if (HouseClass::CurrentPlayer == nullptr) {
 			HouseClass::CurrentPlayer = &LentPlayer();
 		}
-		LaserProbe = new LaserDrawClass(CoordStruct{0, 0, 0}, CoordStruct{0, 0, 0}, 0, 0, ColorStruct{0, 0, 0},
-			ColorStruct{0, 0, 0}, ColorStruct{0, 0, 0}, 0x7FFFFFFF, false, false, 1.0f, 1.0f);
+		LaserProbe = new LaserDrawClass(CoordStruct{0, 0, 0}, CoordStruct{0, 0, 0}, ProbeDepth, 0,
+			ColorStruct{0, 0, 0}, ColorStruct{0, 0, 0}, ColorStruct{0, 0, 0}, 0x7FFFFFFF, false, false, 1.0f, 1.0f);
 		LaserProbe->IsHouseColor = true; // +0x20: Draw goes to DrawHouseColor (0x5509F0)
-		On(0x5509F0, [this](LaserDrawClass * laser) {
-			if (laser == LaserProbe) {
-				BeamsAtLasers = BeamFrames();
-				Say("lasers");
-			}
-		});
+		LaserProbe->Thickness = 0;       // +0x1C: the core line only
+		SavedActive = Active;
+		Active = this;
 		BeamProbe = new RadBeam(RadBeamType::RadBeam);
 		BeamProbe->unknown_8 = true;  // measured: a line of 0
 		BeamProbe->unknown_9 = false; // draws nothing
@@ -149,8 +152,8 @@ public:
 		SavedTileCapacity = IsometricTileTypeClass::Array.Capacity;
 		SavedTileAllocated = IsometricTileTypeClass::Array.IsAllocated;
 		if (IsometricTileTypeClass::Array.Count == 0) {
-			LentTile = std::make_unique<IsometricTileTypeClass>();
-			LentTileItems[0] = LentTile.get();
+			LentTile = new IsometricTileTypeClass; // kept (see above)
+			LentTileItems[0] = LentTile;
 			IsometricTileTypeClass::Array.Items = LentTileItems;
 			IsometricTileTypeClass::Array.Count = 1;
 			IsometricTileTypeClass::Array.Capacity = 1;
@@ -168,6 +171,7 @@ public:
 		for (unsigned address : Installed) {
 			Pending::Remove(address);
 		}
+		Active = SavedActive;
 		if (LaserDrawClass::Array.FindItemIndex(LaserProbe) != -1) {
 			delete LaserProbe; // leaves the array
 		}
@@ -226,6 +230,21 @@ public:
 	int BeamFrames() const { return BeamProbe->unknown_7C; }
 	int BeamFramesAtLasers() const { return BeamsAtLasers; }
 
+	// The probe laser's ZAdjust: its core line starts this much deeper
+	// than it ends.
+	static constexpr int ProbeDepth = 0x3A5;
+
+	// A line drawn on a watching surface with the depths `startZ` and
+	// `endZ` (SeesLasers): the probe's is noted "lasers" by the stage
+	// living now, the rad beams' frames counted at that moment.
+	static void LineDrawn(unsigned startZ, unsigned endZ)
+	{
+		if (Active != nullptr && static_cast<int>(startZ - endZ) == ProbeDepth) {
+			Active->BeamsAtLasers = Active->BeamFrames();
+			Active->Say("lasers");
+		}
+	}
+
 private:
 	template<class F>
 	void On(unsigned address, F handler)
@@ -260,13 +279,40 @@ private:
 	ConvertClass * SavedPalette = nullptr;
 	ScenarioClass * SavedScenario = nullptr;
 	HouseClass * SavedPlayer = nullptr;
-	std::unique_ptr<IsometricTileTypeClass> LentTile;
+	IsometricTileTypeClass * LentTile = nullptr;
 	IsometricTileTypeClass * LentTileItems[1] = {};
 	IsometricTileTypeClass ** SavedTileItems = nullptr;
 	int SavedTileCount = 0;
 	int SavedTileCapacity = 0;
 	bool SavedTileAllocated = false;
 	int SavedClearTile = -1;
+	Stage * SavedActive = nullptr;
+
+	// The stage living now (the last made), which SeesLasers tells.
+	static inline Stage * Active = nullptr;
+};
+
+// A surface that tells the living stage of each solid (slot 13) or
+// additive (slot 16) line it is asked to draw, then draws it as `Base`
+// does: so the probe laser's draw is seen where it lands.
+template<class Base>
+class SeesLasers : public Base
+{
+public:
+	using Base::Base;
+
+	bool DrawLineColor_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end, unsigned color,
+		unsigned startZ, unsigned endZ, bool writeDepth) override
+	{
+		Stage::LineDrawn(startZ, endZ);
+		return Base::DrawLineColor_AZ(clip, start, end, color, startZ, endZ, writeDepth);
+	}
+	bool DrawRGBMultiplyingLine_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
+		ColorStruct const * color, float intensity, unsigned startZ, unsigned endZ) override
+	{
+		Stage::LineDrawn(startZ, endZ);
+		return Base::DrawRGBMultiplyingLine_AZ(clip, start, end, color, intensity, startZ, endZ);
+	}
 };
 
 } // namespace W19gView

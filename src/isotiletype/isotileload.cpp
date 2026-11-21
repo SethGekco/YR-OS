@@ -9,7 +9,6 @@
 #include "ini/cciniclass.h"
 #include "lighting/lightconvertclass.h"
 #include "mix/mixfileclass.h"
-#include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
 #include "theater/theater.h"
@@ -28,12 +27,6 @@ int IsometricTileTypeClass::MonorailSlopes = -1; // 0xAA1024
 int IsometricTileTypeClass::RoughGround = -1;    // 0xAA0E1C
 int IsometricTileTypeClass::DirtRoadSlopes = -1; // 0xABBEC0
 int IsometricTileTypeClass::Rocks = -1;          // 0xABB10C
-
-// pending 0x54A170 IsometricTileTypeClass::~IsometricTileTypeClass() (deleting)
-void IsometricTileTypeClass::DeleteThis()
-{
-	Pending::Call<void>(0x54A170, this);
-}
 
 namespace {
 
@@ -217,7 +210,7 @@ void IsometricTileTypeClass::LoadTiles(int theater, bool demandLoad)
 	while (Array.Count != 0) { // 0xA8ED38
 		IsometricTileTypeClass * const first = Array.Items[0]; // 0xA8ED2C
 		if (first != nullptr) {
-			first->DeleteThis();
+			delete first; // slot 8 with 1 (0x54A170)
 		} else {
 			Array.RemoveItem(0);
 		}

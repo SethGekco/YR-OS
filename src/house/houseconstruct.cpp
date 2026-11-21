@@ -68,11 +68,9 @@ bool Append_To_Array(HouseClass * house)
 } // namespace
 
 // gamemd 0x4F54A0 HouseClass::HouseClass(HouseTypeClass *)
-// The words the model does not declare are zeroed there too: +0x200,
-// +0x204 and the byte +0x208 (YRpp IPAddress, TournamentTeamID,
-// LostConnection), the bytes +0x243 and +0x247 (HasBeenSpied,
-// IsResigner), +0x2E0 and +0x2E4 (HarvestedCredits,
-// StolenBuildingsCredits), the bytes +0x53D5..+0x53D7, +0x56F4
+// The words the model does not declare are zeroed there too: the byte
+// +0x243 (HasBeenSpied), +0x2E4 (StolenBuildingsCredits), the bytes
+// +0x53D5..+0x53D7, +0x56F4
 // (CurrentDropshipIndex) and +0x16080; the timers' clock words but
 // AttackTimer's, ZoneInfos (+0x549C), StartPoint and Team are not written.
 HouseClass::HouseClass(HouseTypeClass * type)
@@ -125,6 +123,9 @@ HouseClass::HouseClass(HouseTypeClass * type)
 	FirestormActive = false;       // +0x1FA
 	HasThreatNode = false;         // +0x1FB
 	RecheckTechTree = true;        // +0x1FC
+	IPAddress = 0;                 // +0x200
+	TournamentTeamID = 0;          // +0x204
+	LostConnection = false;        // +0x208
 	SelectedPathIndex = -1;        // +0x20C
 	Visionary = 0;                 // +0x240
 	MapIsClear = false;            // +0x241
@@ -132,6 +133,7 @@ HouseClass::HouseClass(HouseTypeClass * type)
 	HasBeenThieved = false;        // +0x244
 	Repairing = false;             // +0x245
 	IsBuiltSomething = false;      // +0x246
+	IsResigner = false;            // +0x247
 	IsGiverUpper = false;          // +0x248
 	AllToHunt = false;             // +0x249
 	IsParanoid = false;            // +0x24A
@@ -166,6 +168,7 @@ HouseClass::HouseClass(HouseTypeClass * type)
 	AirportDocks = 0;              // +0x2D4
 	PoweredUnitCenters = 0;        // +0x2D8
 	CreditsSpent = 0;              // +0x2DC
+	HarvestedCredits = 0;          // +0x2E0
 	OwnedUnits = 0;                // +0x2E8
 	OwnedNavy = 0;                 // +0x2EC
 	OwnedBuildings = 0;            // +0x2F0

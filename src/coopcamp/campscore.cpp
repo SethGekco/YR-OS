@@ -8,6 +8,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "pending/seams_net.h"
+#include "session/netsharechat.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
@@ -509,7 +510,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, int 
 				Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x5C0), 1);
 				WideChar const * const who = CharToWideRing(packet.Name); // 0x735120
 				WideChar const * const format = StringTable::LoadString("GUI:PlayerLeftCoop", nullptr, CampScorSource, 0x66F); // 0x81B470
-				Seam::Print_To_Chat_Output(-1, format, who); // 0x5E2700
+				NetShare::Print_To_Chat_Output(-1, format, who); // 0x5E2700
 				break;
 			}
 			case 0x25: {
@@ -530,7 +531,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, int 
 			case 0x0C:
 				if (packet.NameCRC == Game::Name_CRC(Game::NetworkText)) { // 0x5DAC00; 0xA8D610
 					static WideChar const format[] = u"[%s] %s"; // 0x81B460
-					Seam::Print_To_Chat_Output(packet.Color, format, CharToWideRing(packet.Name), packet.Message);
+					NetShare::Print_To_Chat_Output(packet.Color, format, CharToWideRing(packet.Name), packet.Message);
 				}
 				break;
 			case 0x32:

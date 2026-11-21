@@ -78,4 +78,15 @@ bool DetectCMOV();
 // to `high`.
 unsigned ReadTimeStamp(unsigned * high);
 
+// The processor's speed in MHz as the game measures it (450 bytes, a
+// __cdecl without arguments): 0 without a performance counter
+// (QueryPerformanceFrequency); else rounds of 50 then 1,000 counter counts
+// against the time stamp counter's low half, at least 3 and at most 20,
+// until the last three rounds are within 3 of their average; the ticks a
+// microsecond over all the rounds, rounded. Game::SendStatisticsPacket
+// (0x6C6F50) reports it for the sending player ("CPS?"). Quirks and the
+// deliberate zero answers (where the executable divides by zero) are at
+// the definition.
+int Speed();
+
 } // namespace CPU

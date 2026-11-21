@@ -10,8 +10,8 @@
 // line names the country at the house's country's TypeIndex), two colour
 // schemes, one soldier, vehicle, building and aircraft; a left-out
 // animation (id -2) and a wave-kind object in the layers and the logic
-// list. The debug pages (not converted) are answered by
-// tests/w19u_crcworld.h. Expected values by hand from the disassembly
+// list. Debug page 4 is a real page put in place by tests/w19u_crcworld.h
+// (the pages converted in wave 20a), read back. Expected values by hand from the disassembly
 // (the running values: rotated left by one, then X / 10 + (Y / 10 << 16)
 // plus the facings or the kind added; the facings ((raw >> 7) + 1) >> 1 to
 // a byte); the version and build lines and the CRC tables' rows are
@@ -353,16 +353,20 @@ int main()
 	EventClass::CurrentFrameCRC = 0x5555;
 	std::string sync;
 	std::vector<std::string> lines;
-	int pages = 0, clears = 0, cursors = 0;
+	int cursorX = -1, cursorY = -1;
+	bool changed = true;
 	{
 		W19uCrcWorld::Scope world(false); // the lists are this test's
+		// Leftovers, which the clear must take away.
+		std::memset(W19uCrcWorld::Page.Text, 'x', sizeof W19uCrcWorld::Page.Text);
+		W19uCrcWorld::Page.Set_Cursor(7, 9);
 		std::remove("SYNC1.TXT");
 		EventClass::Print_CRCs_Current_Player(&event);
 		sync = W19uCrcWorld::Take("SYNC1.TXT");
-		lines = W19uCrcWorld::Lines;
-		pages = W19uCrcWorld::PagesAsked;
-		clears = W19uCrcWorld::Clears;
-		cursors = W19uCrcWorld::Cursors;
+		lines = W19uCrcWorld::PageLines();
+		cursorX = W19uCrcWorld::Page.CursorX;
+		cursorY = W19uCrcWorld::Page.CursorY;
+		changed = W19uCrcWorld::Page.Changed;
 	}
 	int const random = twin.Random();
 
@@ -466,22 +470,26 @@ int main()
 	}
 	Check("the rows are there", W19uCrcWorld::Has(got, "Unit CRCs**************\r\n\r\nIndex     CRC\r\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n00000      "));
 
-	// The debug page: each house's running values, the layers' and the
-	// logic list's, the random number and the frame.
+	// The debug page, cleared, the cursor at the top: each house's running
+	// values, the layers' and the logic list's, the random number and the
+	// frame, a line each (the line feed ends each print: a space cell, the
+	// cursor on the next line); the last print left Changed clear.
 	std::vector<std::string> const page = {
-		"House Americans:0\n", "House Russians:0\n",
-		"Americans Infantry:fdc900bc\n", "Russians Infantry:0\n",
-		"Americans Units:0\n", "Russians Units:10101c0\n",
-		"Americans Buildings:0\n", "Russians Buildings:1ffff\n",
-		"Americans Aircraft:a0029\n", "Russians Aircraft:0\n",
-		"Map Layers:fce302ea  \n", "Logic:2160237  \n",
-		Format("Random Number:%x  \n", random), "My Frame:345  \n"};
-	Check("the debug page", lines == page && pages == 1 && clears == 1 && cursors == 1);
+		"House Americans:0", "House Russians:0",
+		"Americans Infantry:fdc900bc", "Russians Infantry:0",
+		"Americans Units:0", "Russians Units:10101c0",
+		"Americans Buildings:0", "Russians Buildings:1ffff",
+		"Americans Aircraft:a0029", "Russians Aircraft:0",
+		"Map Layers:fce302ea", "Logic:2160237",
+		Format("Random Number:%x", random), "My Frame:345"};
+	Check("the debug page", lines == page);
 	if (lines != page) {
 		for (std::string const & line : lines) {
-			std::printf("  page: %s", line.c_str());
+			std::printf("  page: '%s'\n", line.c_str());
 		}
 	}
+	Check("the page's cursor at the start of line 14, Changed cleared by the prints", cursorX == 0 && cursorY == 14
+		&& !changed);
 	Check("the running value left: the logic list's", EventClass::CurrentFrameCRC == 0x02160237u);
 
 	// No event: no event lines; a file that cannot be opened: nothing
@@ -493,13 +501,15 @@ int main()
 		Check("no event", W19uCrcWorld::Has(text, "My Frame:345\r\n\r\n\r\n*************** House Type CRCs")
 			&& !W19uCrcWorld::Has(text, "Offending"));
 		mkdir("SYNC1.TXT", 0755); // a directory: fopen fails
-		W19uCrcWorld::Lines.clear();
-		W19uCrcWorld::PagesAsked = W19uCrcWorld::Clears = W19uCrcWorld::Cursors = 0;
+		std::memset(W19uCrcWorld::Page.Text, 'x', sizeof W19uCrcWorld::Page.Text);
+		W19uCrcWorld::Page.Set_Cursor(3, 4);
+		W19uCrcWorld::Page.Changed = false;
 		EventClass::CurrentFrameCRC = 7;
 		EventClass::Print_CRCs_Current_Player(&event);
 		rmdir("SYNC1.TXT");
-		Check("no file: the page cleared, nothing else", W19uCrcWorld::PagesAsked == 1 && W19uCrcWorld::Clears == 1
-			&& W19uCrcWorld::Cursors == 1 && W19uCrcWorld::Lines.empty() && EventClass::CurrentFrameCRC == 7);
+		Check("no file: the page cleared (Changed set), the cursor at 0, 0, nothing printed",
+			W19uCrcWorld::PageLines().empty() && W19uCrcWorld::Page.CursorX == 0 && W19uCrcWorld::Page.CursorY == 0
+				&& W19uCrcWorld::Page.Changed && EventClass::CurrentFrameCRC == 7);
 	}
 
 	stats = SessionClass::MPStatsType();

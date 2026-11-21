@@ -5,14 +5,16 @@
 // events here, so a round is all it leaves; the mouse's note says how many
 // rounds ran before it), the tracked sounds, the announcer, the music (all
 // three real and idle here: nothing tracked, no announcer stream, no
-// scores) and the active mouse (0x7B84D0, pending: noted) run and the
+// scores) and the active mouse (WWMouseClass::UpdateActive 0x7B84D0, real
+// since wave 20a: its surface notes the mouse's slot-26 question) run and the
 // reading becomes the last service. The clock is noted only outside the
 // events' service, whose shared level reads it as well. Expected values by
 // hand from the disassembly.
 // VERIFIES 0x406F70
 #include "audio/audiocontroller.h"
 #include "game/globals.h"
-#include "runtime/pending.h"
+#include "graphics/surface.h"
+#include "ui/wwmouseclass.h"
 
 #include <cstdio>
 #include <string>
@@ -41,6 +43,16 @@ unsigned long long Clock()
 	return Now;
 }
 
+// The active mouse's surface: WWMouseClass::Update asks its slot 26 once a
+// call, which is where the mouse's service is noted.
+struct MouseSurface : Surface
+{
+	MouseSurface() : Surface(8, 8) {}
+	void * Lock(int, int) override { return nullptr; }
+	bool Unlock() override { return true; }
+	bool vt_entry_68(unsigned, unsigned) override;
+};
+
 // Audio::Service with the events' round noted first.
 void Service()
 {
@@ -48,14 +60,21 @@ void Service()
 	Audio::Service();
 }
 
+bool MouseSurface::vt_entry_68(unsigned, unsigned)
+{
+	seen += Audio::ServiceBusy == 1 ? "mouse(busy" : "mouse(";
+	seen += ", events " + std::to_string(AudioEventTag::ServiceRound - roundBefore) + ") ";
+	return false;
+}
+
 } // namespace
 
 int main()
 {
-	Pending::Handler mouse(0x7B84D0, []() {
-		seen += Audio::ServiceBusy == 1 ? "mouse(busy" : "mouse(";
-		seen += ", events " + std::to_string(AudioEventTag::ServiceRound - roundBefore) + ") ";
-	});
+	static MouseSurface mouseSurface;
+	static WWMouseClass mouse;
+	mouse.DrawSurface = &mouseSurface; // +0x24
+	WWMouseClass::ActiveMouse = &mouse; // 0xB78164
 	int const savedStarted = AudioController::SystemStarted;
 	AudioController::SystemStarted = 1;
 	AudioEventTag::List.InitHead();
@@ -112,6 +131,7 @@ int main()
 
 	Audio::Device = nullptr;
 	Audio::LastService = 0;
+	WWMouseClass::ActiveMouse = nullptr;
 	AudioController::SystemStarted = savedStarted;
 	Game::AudioGetTimeCallback = savedClock;
 	if (failures != 0) {

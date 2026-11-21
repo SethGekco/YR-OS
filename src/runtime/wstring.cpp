@@ -1,5 +1,7 @@
 #include "runtime/wstring.h"
 
+#include "platform/wcsstr.h"
+
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -1217,6 +1219,64 @@ void WideWstring::FromNarrow(Wstring const & narrow)
 	delete[] wide;
 }
 
+// gamemd 0x7B73F0 WideWstring::ReplaceAll(WideChar const * what, WideChar const * with)
+// (?) named by behavior, see the header (wave 20a)
+bool WideWstring::ReplaceAll(WideChar const * what, WideChar const * with)
+{
+	WideChar const * cursor = Buffer != nullptr ? Buffer : EmptyWide; // 0x887734
+	// The accumulated result; the original rebuilds it with a fresh block
+	// for every piece (operator new of twice the characters needed,
+	// wcscpy and wcsncat or wcscat, operator delete).
+	WideChar * result = nullptr;
+	auto append = [&result](WideChar const * piece, std::size_t limit) {
+		std::size_t const have = result != nullptr ? WideLength(result) : 0;
+		std::size_t length = 0;
+		while (length < limit && piece[length] != 0) {
+			++length;
+		}
+		WideChar * grown = new WideChar[have + length + 1];
+		if (result != nullptr) {
+			WideCopy(grown, result);
+			delete[] result;
+		}
+		std::memcpy(grown + have, piece, length * sizeof(WideChar));
+		grown[have + length] = 0;
+		result = grown;
+	};
+	std::size_t const whatLength = WideLength(what);
+	while (*cursor != 0) {
+		// The runtime's wcsstr (0x7CC682). Deliberate change, as in the
+		// narrow ReplaceAll (0x7B57A0): an empty `what` is never found (the
+		// original finds it at the cursor without advancing, forever).
+		WideChar const * const found = whatLength != 0 ? Platform_Wcsstr(cursor, what) : nullptr;
+		if (found == nullptr) {
+			append(cursor, static_cast<std::size_t>(-1)); // wcscat
+			break;
+		}
+		std::size_t const prefix = static_cast<std::size_t>(found - cursor);
+		if (prefix != 0) {
+			// Quirk kept: the text before the match is appended with
+			// wcsncat (0x7CB504) given the pointer difference in bytes,
+			// twice its characters: the match and what follows it are
+			// copied too, up to twice the prefix's length or the string's
+			// end, before `with`.
+			append(cursor, prefix * sizeof(WideChar));
+		}
+		if (with != nullptr) {
+			append(with, static_cast<std::size_t>(-1)); // wcscat
+		}
+		cursor = found + whatLength;
+	}
+	WideChar const * const text = result != nullptr ? result : EmptyWide;
+	if (Buffer != nullptr) {
+		delete[] Buffer;
+	}
+	Buffer = new WideChar[WideLength(text) + 1];
+	WideCopy(Buffer, text);
+	delete[] result;
+	return true;
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for Wstring: each is a template
@@ -1226,3 +1286,154 @@ void WideWstring::FromNarrow(Wstring const & narrow)
 // gamemd 0x69CBA0 VectorClass<Wstring>::GetItemIndex(Wstring const *) const
 // gamemd 0x69C560 VectorClass<Wstring>::GetItemIndex(Wstring const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<Wstring>::GetItemIndex(Wstring const *) const;
+
+// The storage of the Wstring vectors (runtime/wstring.h). The executable's
+// block is an array new (operator new 0x7C8E17 of count * 4 + 4, the count
+// in the first word, Items one word in, each item made by 0x7B4620); its
+// release runs ~Wstring (0x7B46F0) on every item, from the last, and frees
+// the block (0x7C8B3D). Here that is the host's array new and delete. A
+// failed allocation is null as there (nothrow). With a caller's block the
+// original's placement array new writes the count into the block's first
+// word and builds the items from the second; here the items are built from
+// the block's start (a deliberate difference: the host has no count word
+// to place).
+namespace {
+
+Wstring * NewWstrings(int count, Wstring * items)
+{
+	if (items == nullptr) {
+		return new (std::nothrow) Wstring[count];
+	}
+	for (int i = 0; i < count; ++i) {
+		new (&items[i]) Wstring(); // 0x7B4620
+	}
+	return items;
+}
+
+} // namespace
+
+// gamemd 0x69D7C0 VectorClass<Wstring>::VectorClass(int, Wstring *)
+template<>
+VectorClass<Wstring>::VectorClass(int capacity, Wstring * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity != 0) {
+		if (items != nullptr) {
+			Items = NewWstrings(capacity, items);
+		} else {
+			// Owned also when the allocation failed (Items null).
+			Items = NewWstrings(capacity, nullptr);
+			IsAllocated = true;
+		}
+	}
+}
+
+// DynamicVectorClass<Wstring>'s destructor (0x69D520) has the same body
+// (VectorClass's inlined, nothing of its own).
+// gamemd 0x69D4B0 VectorClass<Wstring>::~VectorClass()
+// gamemd 0x69D520 DynamicVectorClass<Wstring>::~DynamicVectorClass()
+template<>
+VectorClass<Wstring>::~VectorClass()
+{
+	if (Items != nullptr && IsAllocated) {
+		delete[] Items;
+		Items = nullptr;
+	}
+	IsAllocated = false;
+	Capacity = 0;
+}
+
+// gamemd 0x69CB00 VectorClass<Wstring>::Clear()
+template<>
+void VectorClass<Wstring>::Clear()
+{
+	if (Items != nullptr && IsAllocated) {
+		delete[] Items;
+		Items = nullptr;
+	}
+	// A caller's block stays in Items with Capacity 0, as in the template.
+	IsAllocated = false;
+	Capacity = 0;
+}
+
+// gamemd 0x69C500 DynamicVectorClass<Wstring>::Clear()
+template<>
+void DynamicVectorClass<Wstring>::Clear()
+{
+	this->Count = 0;
+	if (this->Items != nullptr && this->IsAllocated) {
+		delete[] this->Items;
+		this->Items = nullptr;
+	}
+	this->IsAllocated = false;
+	this->Capacity = 0;
+}
+
+// gamemd 0x69C9C0 VectorClass<Wstring>::SetCapacity(int, Wstring *)
+template<>
+bool VectorClass<Wstring>::SetCapacity(int capacity, Wstring * items)
+{
+	if (capacity == 0) {
+		Clear(); // through the vtable
+		return true;
+	}
+	IsInitialized = false;
+	Wstring * const block = NewWstrings(capacity, items);
+	IsInitialized = true;
+	if (block == nullptr) {
+		return false;
+	}
+	if (Items != nullptr) {
+		// The items that fit (min of old and new capacity) are assigned
+		// over (0x7B4940); an old block that is not the vector's own is
+		// left as it is.
+		int const kept = (Capacity <= capacity) ? Capacity : capacity;
+		for (int i = 0; i < kept; ++i) {
+			block[i] = Items[i];
+		}
+		if (IsAllocated) {
+			delete[] Items;
+			Items = nullptr;
+		}
+	}
+	Items = block;
+	Capacity = capacity;
+	IsAllocated = (items == nullptr);
+	return true;
+}
+
+// gamemd 0x69CBC0 DynamicVectorClass<Wstring>::SetCapacity(int, Wstring *)
+template<>
+bool DynamicVectorClass<Wstring>::SetCapacity(int capacity, Wstring * items)
+{
+	if (capacity == 0) {
+		Clear(); // through the vtable
+	} else {
+		this->IsInitialized = false;
+		Wstring * const block = NewWstrings(capacity, items);
+		this->IsInitialized = true;
+		if (block == nullptr) {
+			return false; // the Count is not cut then
+		}
+		if (this->Items != nullptr) {
+			int const kept = (this->Capacity <= capacity) ? this->Capacity : capacity;
+			for (int i = 0; i < kept; ++i) {
+				block[i] = this->Items[i]; // 0x7B4940
+			}
+			if (this->IsAllocated) {
+				delete[] this->Items; // 0x40AFD0 over ~Wstring, then 0x7C8B3D
+				this->Items = nullptr;
+			}
+		}
+		this->Items = block;
+		this->Capacity = capacity;
+		this->IsAllocated = (items == nullptr);
+	}
+	if (this->Capacity < this->Count) {
+		this->Count = this->Capacity;
+	}
+	return true;
+}

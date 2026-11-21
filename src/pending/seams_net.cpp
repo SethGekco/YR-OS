@@ -21,41 +21,14 @@ void Seam::Audio_Service()
 	Audio::Service(); // 0x406F70
 }
 
-// pending 0x5E2700 FUN_005E2700(int, wchar_t const*, ...)
-void Seam::Print_To_Chat_Output(int color, WideChar const * format, WideChar const * first, WideChar const * second)
-{
-	Pending::Call<void>(0x5E2700, color, format, first, second);
-}
-
-// pending 0x5E2790 FUN_005E2790(int, wchar_t const*, ...)
-void Seam::Print_To_Chat_Output_5B5(int color, WideChar const * format)
-{
-	Pending::Call<void>(0x5E2790, color, format);
-}
-
 // pending 0x5BC3C0 DebugPages::Show() (?)
 void Seam::DebugPages_Show()
 {
 	Pending::Call<void>(0x5BC3C0);
 }
 
-// pending 0x5BC450 DebugPages::Page(int) (?)
-void * Seam::DebugPages_Page(int index)
-{
-	return Pending::Call<void *>(0x5BC450, index);
-}
-
-// pending 0x5BCC40 DebugPage::Set_Cursor(int, int) (?)
-void Seam::DebugPages_Set_Cursor(void * page, int x, int y)
-{
-	Pending::Call<void>(0x5BCC40, page, x, y);
-}
-
-// pending 0x5BD1F0 DebugPage::Printf(char const *, ...) (?)
-void Seam::DebugPages_Print(void * page, char const * format, int first, int second)
-{
-	Pending::Call<void>(0x5BD1F0, page, format, first, second);
-}
+// (0x5BC450 DebugPages::Page, 0x5BCC40 DebugPage::Set_Cursor and 0x5BD1F0
+// DebugPage::Printf had forwarders here; converted in wave 20a.)
 
 // The real call: OwnerDraw::LoadScoreArt (0x72D300), converted in wave
 // 19a (ui/ownerdrawart.cpp).

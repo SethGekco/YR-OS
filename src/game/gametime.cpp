@@ -66,65 +66,6 @@ int StatisticsPacketSize = 0;      // 0xB0BD90
 
 namespace {
 
-// HouseClass's IPAddress (+0x200), TournamentTeamID (+0x204),
-// LostConnection (+0x208), IsResigner (+0x247) and HarvestedCredits
-// (+0x2E0), YRpp's names. MERGE: none is declared in house/houseclass.h
-// yet (another range's header; NEEDS); until they are, they read 0.
-template<class House>
-int House_IPAddress(House const * house)
-{
-	if constexpr (requires { house->IPAddress; }) {
-		return house->IPAddress; // +0x200
-	} else {
-		(void)house;
-		return 0;
-	}
-}
-
-template<class House>
-int House_TournamentTeamID(House const * house)
-{
-	if constexpr (requires { house->TournamentTeamID; }) {
-		return house->TournamentTeamID; // +0x204
-	} else {
-		(void)house;
-		return 0;
-	}
-}
-
-template<class House>
-bool House_LostConnection(House const * house)
-{
-	if constexpr (requires { house->LostConnection; }) {
-		return house->LostConnection; // +0x208
-	} else {
-		(void)house;
-		return false;
-	}
-}
-
-template<class House>
-bool House_IsResigner(House const * house)
-{
-	if constexpr (requires { house->IsResigner; }) {
-		return house->IsResigner; // +0x247
-	} else {
-		(void)house;
-		return false;
-	}
-}
-
-template<class House>
-int House_HarvestedCredits(House const * house)
-{
-	if constexpr (requires { house->HarvestedCredits; }) {
-		return house->HarvestedCredits; // +0x2E0
-	} else {
-		(void)house;
-		return 0;
-	}
-}
-
 // A block for `count` kept results, zeroed (the grow path's rep stos; the
 // shrink path leaves its new block as it comes: zeroed here too, nothing
 // reads past Count). operator new (0x7C8E17).
@@ -367,9 +308,9 @@ void SendStatisticsPacket(bool flag)
 		// write through null).
 		if (!flag && profile != nullptr) {
 			HouseClass const * const player = HouseClass::CurrentPlayer;
-			if (!session.SawCompletion || House_LostConnection(player)) {
+			if (!session.SawCompletion || player->LostConnection /* +0x208 */) {
 				profile->Add_Disconnects(1);
-			} else if (player->Defeated || player->IsGiverUpper || House_IsResigner(player)) { // +0x1F5, +0x248, +0x247
+			} else if (player->Defeated || player->IsGiverUpper || player->IsResigner) { // +0x1F5, +0x248, +0x247
 				profile->Add_Losses(1);
 			} else {
 				profile->Add_Wins(1);
@@ -383,9 +324,9 @@ void SendStatisticsPacket(bool flag)
 		HouseClass const * const house = players[j];
 		if (!session.SawCompletion) {
 			outcomes[j] = 8;
-		} else if (House_LostConnection(house)) {
+		} else if (house->LostConnection) { // +0x208
 			outcomes[j] = 2;
-		} else if (house->IsGiverUpper || House_IsResigner(house)) {
+		} else if (house->IsGiverUpper || house->IsResigner) { // +0x248, +0x247
 			outcomes[j] = 0x210;
 		} else if (house->Defeated) {
 			outcomes[j] = 0x200;
@@ -443,13 +384,13 @@ void SendStatisticsPacket(bool flag)
 		HouseClass * const house = players[j];
 		char const digit = static_cast<char>(j + '0');
 		packet.AddField(new FieldClass(Tag("NAM?", digit).Text, static_cast<char const *>(house->PlainName)));
-		packet.AddField(new FieldClass(Tag("IPA?", digit).Text, static_cast<unsigned long>(House_IPAddress(house))));
-		packet.AddField(new FieldClass(Tag("CID?", digit).Text, static_cast<unsigned long>(House_TournamentTeamID(house))));
+		packet.AddField(new FieldClass(Tag("IPA?", digit).Text, static_cast<unsigned long>(house->IPAddress))); // +0x200
+		packet.AddField(new FieldClass(Tag("CID?", digit).Text, static_cast<unsigned long>(house->TournamentTeamID))); // +0x204
 		packet.AddField(new FieldClass(Tag("SID?", digit).Text, static_cast<unsigned long>(house->SideIndex))); // +0x1E8
-		int const team = WOL::Tournament == 2 ? House_TournamentTeamID(house) : static_cast<int>(j);
+		int const team = WOL::Tournament == 2 ? house->TournamentTeamID : static_cast<int>(j);
 		packet.AddField(new FieldClass(Tag("TID?", digit).Text, static_cast<unsigned long>(team)));
 		packet.AddField(new FieldClass(Tag("CMP?", digit).Text, static_cast<unsigned long>(outcomes[j])));
-		bool const lost = House_LostConnection(house) && !House_IsResigner(house);
+		bool const lost = house->LostConnection && !house->IsResigner; // +0x208, +0x247
 		packet.AddField(new FieldClass(Tag("LCN?", digit).Text, static_cast<unsigned char>(lost ? 1 : 0)));
 		packet.AddField(new FieldClass(Tag("COL?", digit).Text, static_cast<unsigned long>(house->ColorSchemeIndex))); // +0x16054
 		packet.AddField(new FieldClass(Tag("CTY?", digit).Text, static_cast<unsigned long>(house->Type->ArrayIndex))); // +0x34, +0xB8
@@ -518,14 +459,14 @@ void SendStatisticsPacket(bool flag)
 		packet.AddField(Counters_Field(Tag("BLC?", digit).Text, house->CapturedBuildings));
 		house->CollectedCrates.ToNetworkFormat(); // +0x4B70
 		packet.AddField(Counters_Field(Tag("CRA?", digit).Text, house->CollectedCrates));
-		packet.AddField(new FieldClass(Tag("HRV?", digit).Text, static_cast<unsigned long>(House_HarvestedCredits(house))));
+		packet.AddField(new FieldClass(Tag("HRV?", digit).Text, static_cast<unsigned long>(house->HarvestedCredits))); // +0x2E0
 
 		// The sending player's computer.
 		bool const sending = j == sender;
 		if (sending) {
 			long const family = static_cast<signed char>(CPU::Family); // 0x84E863, movsx
 			packet.AddField(new FieldClass(Tag("CPT?", digit).Text, static_cast<unsigned long>(family)));
-			packet.AddField(new FieldClass(Tag("CPS?", digit).Text, static_cast<long>(Seam::CPU_Speed()))); // 0x5CAFC0
+			packet.AddField(new FieldClass(Tag("CPS?", digit).Text, static_cast<long>(CPU::Speed()))); // 0x5CAFC0
 			packet.AddField(new FieldClass(Tag("MEM?", digit).Text, static_cast<long>(Platform::Total_Physical_Memory()))); // GlobalMemoryStatus 0x7E10D8, dwTotalPhys
 		} else {
 			packet.AddField(new FieldClass(Tag("CPT?", digit).Text, -1L));

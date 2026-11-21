@@ -1168,9 +1168,13 @@ void Game::Process_Network_Events()
 		NetQueue::Manager_Set_Timing(manager, static_cast<int>(response + 10), -1, static_cast<int>(timeout), false); // slot 13
 		if (Network::DebugView != 0) {
 			Seam::DebugPages_Show();                        // 0x5BC3C0
-			void * const page = Seam::DebugPages_Page(4);   // 0x5BC450
-			Seam::DebugPages_Set_Cursor(page, 0, 0x17);     // 0x5BCC40
-			Seam::DebugPages_Print(page, "Processing Ticks:%03d Frames:%03d\n", session.ProcessTicks, session.ProcessFrames); // 0x5BD1F0
+			DebugPage * const page = DebugPages::Page(4);   // 0x5BC450
+			// Deliberate: without the pages (0x5BC180, start-up in the
+			// executable) no cursor is set and nothing printed.
+			if (page != nullptr) {
+				page->Set_Cursor(0, 0x17);                  // 0x5BCC40
+			}
+			DebugPage::Printf(page, "Processing Ticks:%03d Frames:%03d\n", session.ProcessTicks, session.ProcessFrames); // 0x5BD1F0
 			DebugPages::Hide();
 		}
 		// Deliberate: the event's bytes the code does not write are a stack

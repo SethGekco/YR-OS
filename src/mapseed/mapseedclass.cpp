@@ -35,7 +35,27 @@ WideChar const * MapSeedClass::GetUIString_GameSaved()
 	return StringTable::LoadString("GUI:MapSaved", nullptr, "D:\\ra2mdpost\\MapGen.cpp", 0x15D6);
 }
 
-MapSeedClass MapSeedClass::Instance;
+// gamemd 0x58B740 MapSeedClass::Instance initializer (?)
+MapSeedClass MapSeedClass::Instance(MapSeedClass::GeneratorTag::Generator); // 0xABDFD8; the destructor through atexit
+
+// gamemd 0x595740 MapSeedClass::MapSeedClass(GeneratorTag) (?)
+MapSeedClass::MapSeedClass(GeneratorTag)
+	: MapSeedClass() // 0x595680
+{
+	LastSettings = nullptr; // +0x178
+	Preview = nullptr;      // +0x17C
+	unknown_180 = 0;        // +0x180
+	unknown_184 = 0;        // +0x184
+	// The eleven int lists and the two lamp lists: empty (VectorClass(0,
+	// null), no count, a growth of 10), by their member constructors.
+	RMGMinimumTiberium = 2500; // +0x2BC
+	RMGMaximumTiberium = 5500; // +0x2C0
+	MaxTrees = 500;            // +0x2FC
+	unknown_bool_300 = true;   // +0x300
+	unknown_304 = 0;           // +0x304
+	Level = 4;                 // +0x30C
+	unknown_bool_310 = false;  // +0x310
+}
 
 // gamemd 0x595680 MapSeedClass::MapSeedClass()
 MapSeedClass::MapSeedClass()

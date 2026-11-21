@@ -177,10 +177,19 @@ public:
 	// executable raises E_POINTER; here it counts as not moving.
 	bool IsItTimeForIdleActionYet() const override;
 
-	// Slot 286 (+0x478), YRpp UpdateIdleAction: pure here, InfantryClass's
-	// body (0x51CDB0, 760 bytes) is not converted. tests/fakes.h records
-	// the call.
-	bool UpdateIdleAction() override = 0;
+	// Slot 286 (+0x478), YRpp UpdateIdleAction: false while it is not time
+	// for an idle action (slot 285). Otherwise the idle timer restarts at
+	// a random span between IdleActionFrequency times 450 and times 1800
+	// frames (the scenario's generator, chopped arithmetic), and true is
+	// answered after one of: a panicking fraidycat of a house no human
+	// controls scatters (Scatter, slot 93, to nowhere, ignoring the
+	// mission); else a draw of 0..10 (8 for a COW half the time): 1, 2, 7
+	// play Idle2 (slot 342) and, one global draw in three, the first
+	// VoiceComment of an unselected soldier of the player's; 3..5 play
+	// Idle1; 6, 9, 10 turn to a random eighth (PrimaryFacing.SetCurrent);
+	// 8 turns and then scatters a cow, or a fraidycat of a house no human
+	// controls; 0 does nothing.
+	bool UpdateIdleAction() override;
 
 	// Slot 289 (+0x484): FootClass's body (its answer is returned), then,
 	// without a mega mission (slot 299) and unless waiting, a mission is
@@ -211,6 +220,23 @@ public:
 	// are read unless `ignoreForce`; force fire keeps a soldier out of a
 	// garrison or a hospital (not while force select is held too).
 	int MouseOverObject(ObjectClass const * object, bool ignoreForce) const override;
+
+	// Slot 28 (+0x70): nothing (0) for a soldier not of the player's;
+	// else FootClass's answer, with GuardArea for Attack for a healer
+	// (negative CombatDamage), nothing for a jumpjet's Move or NoMove at a
+	// tunnel mouth or near a tunnel; a deployed Deployer (Deploy ..
+	// DeployedIdle) answers NoMove for Move, and for Attack unless it is a
+	// DeployFire type whose weapon (slot 185, no target) reaches the
+	// middle of the cell (slot 89); otherwise a Move into a tunnel answers
+	// 0x23 when the soldier may enter it, 0x24 when not (and nothing more
+	// is asked). An Engineer over a building under the fog of war (the
+	// scenario's FogOfWar and `checkFog`; the first fogged building of the
+	// cell and its first picture's type) answers GRepair (0x1D) for a
+	// BridgeRepairHut whose bridge is down, NoGRepair (0x20) for one whose
+	// bridge stands, Capture (9) for a Repairable type. An unarmed soldier's
+	// Attack is 0x3B. Last, nothing becomes NoMove for a controllable
+	// (slot 40) soldier of the player's that is not a jumpjet.
+	int MouseOverCell(CellStruct const * cell, bool checkFog, bool ignoreForce) const override;
 
 	// Slot 81 (+0x144): `action` is not read; the infantry asks its own
 	// MouseOverObject (slot 29) for `target`. Capture, Damage and GRepair
@@ -487,6 +513,76 @@ public:
 	// anything but its own cell, or an Ivan bomb weapon at an object that
 	// carries a bomb; at last the locomotor's Can_Fire when it objects.
 	int GetFireError(AbstractClass * target, int weaponIndex, bool checkRange) override;
+
+	// Slot 99 (+0x18C), arriving: for any `how` but 2 only FootClass's
+	// body (while alive). Arrived (2), by the mission (slot 97) and what
+	// stands in the soldier's cell (GetTargetCell of Location):
+	//  - Capture as an Assaulter or Occupier whose destination is the
+	//    building there: one it cannot take (CanBeOccupiedBy) is left
+	//    (no destination, slot 288 with true; scattered from the
+	//    building's coordinates, slot 93, both flags); else the building's
+	//    tag hears event 1 and OccupyBuilding takes over.
+	//  - Eaten by the building there (its destination or target): the
+	//    building's tag hears 1; the type's VoiceDie (for the player's own
+	//    soldier) and DieSound play a random entry at Location; the
+	//    building's owner is paid the refund (slot 175); the soldier's tag
+	//    hears 0x30; a Grinding building plays EnterGrinderSound and, with
+	//    an Active animation, swaps it for Special (damaged at or below
+	//    ConditionYellow); the soldier is gone (UnInit, slot 62).
+	//  - Capture, Area_Guard or Patrol: a strange building (slot 32) that
+	//    is the destination is hijacked once the soldier stands in its
+	//    cell (Disappear(false), the soldier's owner with announcement,
+	//    HijackerInfantryType, GotHijacked, the tag handed over when it
+	//    should be replaced, the soldier's tag hears 0x30, UnInit); before
+	//    that, a locomotor going nowhere or to the soldier's cell gets the
+	//    destination again. Then the building in the cell, when it is the
+	//    destination or the target (its tag hears 1): an Engineer repairs a
+	//    BridgeRepairHut's bridge (EVA_BridgeRepaired with a radar event
+	//    for the player, RepairBridgeSound, a wooden bridge when a cell of
+	//    the 5 x 5 around has a WoodBridgeSet tile or overlay 0x4A..0x65,
+	//    else concrete; every soldier, last first, forgets the hut, then
+	//    the hut's GotHijacked); an enemy building (not a passive country's
+	//    occupiable one) is damaged with the C4 warhead in a MultiEngineer
+	//    game while above ConditionRed, else captured when Capturable
+	//    (left when selling or warping out); a friendly one is left at full
+	//    health, else its OnFinishRepair (slot 259) runs. An Agent
+	//    infiltrates it; anyone else leaves it. Each but the leaving ends
+	//    with the tag event 0x30 and UnInit. No such building and no
+	//    destination: idle (slot 289, not initial, unless in Area_Guard)
+	//    and scattered from the zero position when a building stands there.
+	//  - Enter: the object in the cell (a vehicle thief looks for a unit,
+	//    an aircraft, a building; anyone else the other way round) that is
+	//    the destination, the target or what stands in a destination cell:
+	//    its tag hears 1; a building that answers RequestCompleteEnter takes
+	//    the soldier in (bio reactor sound and Absorbed for InfantryAbsorb,
+	//    Limbo, counted out of the owner's infantry, the radio link or the
+	//    power recheck, its passengers, AbortMotion); a transport in the
+	//    same cell that is the destination takes it in on QueryCanEnter,
+	//    else the soldier gives up (Guard, scattered from the zero position).
+	//  - Sabotage as a C4 soldier: at the destination building not being
+	//    sold nor iron curtained it plants C4 (Flash for C4Delay x 450,
+	//    C4Timer for C4Delay x 900, C4AppliedBy) or, already planted, only
+	//    leaves; then it stops moving, uncloaks, rearms (GetROF(1)) and
+	//    scatters from the building. At a destination cell it is standing
+	//    in, BridgeStrength damage goes off there three times (credited to
+	//    the soldier the first), it steps one cell the way it faces and
+	//    moves on (Mark(Down) without a destination or one over water).
+	// Then a tethered soldier tells its link NotifyUnloaded, says its
+	// second VoiceComment and scatters a full cell; one with nothing to do
+	// goes idle; the next mission, sight and RevealArea3 by LastSightRange +
+	// 3; a soldier standing still on water or rock (not on a bridge's
+	// head), not C4 nor ability 14, takes its Health in C4 damage and
+	// stops there; else FootClass's body (while alive).
+	void UpdatePosition(int how) override;
+
+	// (?) A soldier at the building it was sent to capture: an Occupier
+	// leaves the map (Limbo) into the building's Occupants (the threat of
+	// its cell updated; the first occupant marks the building changed and,
+	// for the player, EVA_StructureGarrisoned and BuildingGarrisonedSound);
+	// a human player's soldier forgets both garrison orders. An Assaulter
+	// kills the occupants and leaves (no destination, scattered from the
+	// building). Named by behavior; UpdatePosition calls it.
+	void OccupyBuilding(BuildingClass * building);
 
 	// Slot 91 (+0x16C). Pure: InfantryClass's body (0x517FA0) is not
 	// converted.

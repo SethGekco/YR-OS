@@ -7,18 +7,21 @@
 // TypeIndex in HouseTypeClass::Array and the colour scheme at its
 // ColorSchemeIndex in ColorScheme::Array, draws a number from
 // ScenarioClass::Instance->Random, and writes to debug page 4 (0x5BC450
-// page, 0x5BCC90 clear, 0x5BCC40 cursor, 0x5BD1F0 print; not converted).
-// W19uCrcWorld::Scope puts the countries and schemes the houses name into
-// those lists for its length (unless told not to) (taking out what it added, putting the
-// TypeIndex values back) and answers the debug pages; the page's lines are
-// kept, formatted, in Lines. The printer writes SYNC<player>.TXT in the
-// working directory: Enter / Leave move into the test's own `<test>.d`
-// directory and back; Take reads the file and removes it.
-//
-// The Scope's handlers replace a test's own for those addresses and are
-// removed when it ends (Pending::Handler does not put an earlier one back).
+// page, 0x5BCC90 clear, 0x5BCC40 cursor, 0x5BD1F0 print; converted in wave
+// 20a, game/debugpages.h). W19uCrcWorld::Scope puts the countries and
+// schemes the houses name into those lists for its length (unless told
+// not to) (taking out what it added, putting the TypeIndex values back)
+// and puts a real page in the table as page 4 with the window up
+// (DebugPages::Visible, so that the page prints; no current page, so
+// nothing is drawn), as 0x5BC180 makes it (spaces, colour 0, the cursor
+// at 0, 0, the window 80 x 25), and the table and flags back when it
+// ends; PageLines() reads the page's lines back. The printer writes
+// SYNC<player>.TXT in the working directory: Enter / Leave move into the
+// test's own `<test>.d` directory and back; Take reads the file and
+// removes it.
 
 #include "convert/colorscheme.h"
+#include "game/debugpages.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "runtime/pending.h"
@@ -35,14 +38,44 @@
 
 namespace W19uCrcWorld {
 
-// The debug page's lines (0x5BD1F0), formatted; a null name is a line
-// with the value alone.
-inline std::vector<std::string> Lines;
-// The page block handed out for page 4, and the calls on it.
-inline char Page[16];
-inline int PagesAsked = 0;
-inline int Clears = 0;
-inline int Cursors = 0;
+// Debug page 4 while a Scope lasts.
+inline DebugPage Page;
+
+// The page as 0x5BC180 makes it.
+inline void Reset_Page()
+{
+	std::memset(Page.Text, ' ', sizeof Page.Text);
+	std::memset(Page.Colors, 0, sizeof Page.Colors);
+	Page.Color = 0;
+	Page.DrawnColor = 0;
+	Page.Index = 4;
+	Page.CursorX = 0;
+	Page.CursorY = 0;
+	Page.WindowX = 0;
+	Page.WindowY = 0;
+	Page.Width = DebugPage::Columns;
+	Page.Height = DebugPage::Rows;
+	Page.Changed = false;
+}
+
+// The page's lines (the cells are column * 25 + row), each without its
+// trailing spaces, the empty lines at the bottom left out.
+inline std::vector<std::string> PageLines()
+{
+	std::vector<std::string> lines;
+	for (int row = 0; row < DebugPage::Rows; ++row) {
+		std::string line;
+		for (int column = 0; column < DebugPage::Columns; ++column) {
+			line += Page.Text[column * DebugPage::Rows + row];
+		}
+		line.erase(line.find_last_not_of(' ') + 1);
+		lines.push_back(line);
+	}
+	while (!lines.empty() && lines.back().empty()) {
+		lines.pop_back();
+	}
+	return lines;
+}
 
 class Scope
 {
@@ -50,24 +83,13 @@ public:
 	// With `fillLists` false only the debug pages are answered (a test
 	// that sets the lists up itself).
 	explicit Scope(bool fillLists = true)
-		: PageHandler(0x5BC450, [](int index) -> void * {
-			  ++PagesAsked;
-			  return index == 4 ? Page : nullptr;
-		  }),
-		  ClearHandler(0x5BCC90, [](void * page) { Clears += page == Page ? 1 : 100; }),
-		  CursorHandler(0x5BCC40, [](void * page, int x, int y) { Cursors += page == Page && x == 0 && y == 0 ? 1 : 100; }),
-		  PrintHandler(0x5BD1F0, [](void * page, char const * format, char const * name, int value) {
-			  char text[256];
-			  if (name != nullptr) {
-				  std::snprintf(text, sizeof text, format, name, value);
-			  } else {
-				  std::snprintf(text, sizeof text, format, value);
-			  }
-			  Lines.push_back(page == Page ? text : std::string("?") + text);
-		  })
+		: EarlierPage(DebugPages::Pages[4]), EarlierVisible(DebugPages::Visible),
+		  EarlierCurrent(DebugPages::CurrentPage)
 	{
-		Lines.clear();
-		PagesAsked = Clears = Cursors = 0;
+		Reset_Page();
+		DebugPages::Pages[4] = &Page;
+		DebugPages::Visible = true;
+		DebugPages::CurrentPage = nullptr;
 		for (int i = 0; fillLists && i < HouseClass::ArrayCount; ++i) {
 			HouseClass * const house = HouseClass::ArrayItems[i];
 			HouseTypeClass * const country = house->Type;
@@ -92,6 +114,9 @@ public:
 
 	~Scope()
 	{
+		DebugPages::Pages[4] = EarlierPage;
+		DebugPages::Visible = EarlierVisible;
+		DebugPages::CurrentPage = EarlierCurrent;
 		for (auto it = TypeIndexes.rbegin(); it != TypeIndexes.rend(); ++it) {
 			it->first->TypeIndex = it->second;
 		}
@@ -110,10 +135,9 @@ public:
 	Scope & operator=(Scope const &) = delete;
 
 private:
-	Pending::Handler PageHandler;
-	Pending::Handler ClearHandler;
-	Pending::Handler CursorHandler;
-	Pending::Handler PrintHandler;
+	DebugPage * EarlierPage;
+	bool EarlierVisible;
+	DebugPage * EarlierCurrent;
 	std::vector<HouseTypeClass *> Countries;
 	std::vector<std::pair<HouseTypeClass *, int>> TypeIndexes;
 	std::vector<ColorScheme *> Schemes;

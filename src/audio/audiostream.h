@@ -3,6 +3,7 @@
 #include "audio/audiobuffer.h"
 #include "audio/audioidxdata.h"
 #include "audio/audiolist.h"
+#include "ui/sessionipb.h"
 
 #include <cstdint>
 
@@ -176,6 +177,63 @@ public:
 	// also makes the head a head). Named by behavior (?).
 	static AudioListNode List;
 	static int ListReady;
+
+	// (?) The stream service's thread block (0x87E770, the thread's
+	// parameter), the shape of SessionIpb's streamer block with a 64-bit
+	// interval: StopRequest is set by StopService, Stopped and Started by
+	// the thread, Rounds counts its rounds, Interval (Audio::StreamInterval
+	// refers to it) is its sleep a round in milliseconds (the low word),
+	// and Timing times its rounds. Named by behavior.
+	struct ServiceBlock
+	{
+		int StopRequest = 0;                     // +0x00  0x87E770
+		int Rounds = 0;                          // +0x04  0x87E774
+		int Stopped = 0;                         // +0x08  0x87E778
+		int unknown_0C = 0;                      // +0x0C
+		unsigned long long Interval = 0;         // +0x10  0x87E780
+		int Started = 0;                         // +0x18  0x87E788
+		int unknown_1C = 0;                      // +0x1C
+		SessionIpb::ThreadTimingType Timing;     // +0x20  0x87E790
+	};
+	static ServiceBlock ServiceState;            // 0x87E770
+	static void * ServiceThread;                 // 0x87E7F0  the thread's handle
+	static unsigned ServiceThreadID;             // 0x87E7F4
+	static int ServiceRunning;                   // 0x87E820  the thread started
+
+	// (?) Starts the stream service: List made an empty head, the
+	// service block's requests and counts cleared and Interval 1000, its
+	// timing expecting that with a threshold and peak limit of four
+	// intervals, and the service thread (Service_Thread on ServiceState,
+	// 0x1000 bytes of stack, Platform::Thread_Create) started at priority
+	// 2. 0 when no thread is made (ListReady stays 0); otherwise 1 with
+	// ServiceRunning and ListReady set (a failed SetThreadPriority only
+	// writes a debug line, compiled out). The critical section the
+	// executable makes first (0x87E7F8) is left out: one thread here.
+	// Named by behavior; the sound system's start (0x406B10) calls it.
+	static int StartService();
+
+	// (?) The service thread (0x407680, a label the ledger does not list:
+	// a stdcall thread routine written from the disassembly, without a
+	// marker): Started set, Stopped cleared; until StopRequest, each round
+	// updates Timing with the audio clock (Game::AudioGetTime) and, for
+	// every stream of List with flag 4, reads up to DataLeft bytes of its
+	// file into its buffer (In->Transfer, IsReadingAudioFile set
+	// meanwhile), takes what was read off DataLeft, and clears flag 4 when
+	// nothing is left, the read met the file's end (2) or failed (0); then
+	// sleeps the low word of Interval and counts the round. A request
+	// seen before the first round sets Stopped at once. Stopped is set as
+	// it ends; answers 0. The critical section is left out.
+	static unsigned Service_Thread(void * parameter);
+
+	// (?) Stops a started stream service (ListReady; nothing otherwise): a
+	// running thread is asked to stop (StopRequest), waited for (Sleep(0)
+	// until Stopped, then up to five seconds for the thread) and its
+	// handle closed (ServiceRunning cleared); then every stream of List,
+	// the first one each time, is halted when it is not busy and has a
+	// channel (AudioChannelTag::Halt) and destroyed (Destroy, which takes
+	// it out of List); ListReady 0. Named by behavior; the sound system's
+	// shutdown (0x406D40) calls it.
+	static void StopService();
 
 	unsigned Flags = 0;                  // +0x0C  (?) 1: playing, 2: paused while playing, 4: set by a successful start
 	AudioDeviceTag * Device = nullptr;   // +0x10

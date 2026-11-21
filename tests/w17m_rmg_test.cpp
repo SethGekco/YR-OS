@@ -48,8 +48,9 @@ void TestRecord()
 	RMGCellDataStruct * const record = new (block) RMGCellDataStruct();
 	bool zero = record->Coords.X == 0 && record->Coords.Y == 0 && record->MapRegionIndex == 0
 		&& record->unknown_3C == 0;
-	for (int value : record->unknown_08) {
-		zero = zero && value == 0;
+	for (double value : {record->unknown_08, record->unknown_10, record->unknown_18, record->unknown_20,
+		     record->unknown_28, record->unknown_30}) {
+		zero = zero && value == 0.0;
 	}
 	Check("record: zeroed", zero);
 	Check("record: +0x40 is -1, +0x4A true", record->unknown_40 == -1 && record->unknown_bool_4A

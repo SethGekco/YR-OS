@@ -6,7 +6,9 @@
 // logged "fogged"; it draws only with a game window, which is lent for
 // the stage's life), pass 2 the laser draws and the rad beams
 // (LaserDrawClass::DrawAll, 0x550240, real since wave 19b, seen through
-// the stage's probe laser and logged "lasers"; RadBeam::DrawAll, 0x6591B0,
+// the stage's probe laser, whose house-colour line (0x5509F0, real since
+// wave 20a) the composite surface is asked to draw and tells the stage of:
+// logged "lasers"; RadBeam::DrawAll, 0x6591B0,
 // real since wave 19b, is counted by the stage's probe beam, and a frame
 // of it drawn after the lasers is logged "beams" after their entry); pass
 // 0 and an unasked pass 1 leave no entry. The multiplayer debug text
@@ -18,7 +20,8 @@
 // vt_entry_44) shows the composite surface, asking the window's client
 // rectangle first: that ask writes the log entry and answers 0 (no
 // window), so nothing is drawn. The surfaces are only compared, never drawn
-// on (the composite one is a real surface, which slot 17 asks for its size).
+// on (the composite one is a real surface, which slot 17 asks for its size;
+// a BSurface draws no laser line).
 // VERIFIES 0x4F4480
 #include "display/displayclass.h"
 #include "game/globals.h"
@@ -61,7 +64,7 @@ Surface * Fake(unsigned id)
 	return reinterpret_cast<Surface *>(static_cast<std::uintptr_t>(id));
 }
 
-BSurface CompositeSurface(4, 4);
+W19gView::SeesLasers<BSurface> CompositeSurface(4, 4);
 Surface * const Composite = &CompositeSurface;
 Surface * const Temp = Fake(0x2000);
 // A real surface since wave 15g: the tab layer (converted) asks it its

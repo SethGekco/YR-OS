@@ -2,6 +2,7 @@
 
 #include "file/ccfileclass.h"
 #include "game/globals.h"
+#include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -16,6 +17,7 @@
 #include "text/convert.h"
 #include "text/stringtable.h"
 #include "ui/gdlgsupp.h"
+#include "ui/ownerdraw.h"
 #include "ui/ui.h"
 
 #include <cstdio>
@@ -735,4 +737,199 @@ int NetShare::MapPlayerCount(int index)
 		}
 	}
 	return count; // ~INIClass 0x5256F0, then the file's destructor
+}
+
+// ---- the rows for the online game's options (wave 20a, WOL pass) ---------
+
+namespace {
+
+NodeNameType * RowNode(int row)
+{
+	return SessionClass::Instance.PlayerRowNodes[row]; // +0x2858, 0xA8DA90
+}
+
+// A computer row's node (inline in each caller).
+bool IsComputerRowNode(NodeNameType const * node)
+{
+	return node != nullptr
+		&& (node == NetShare::EasyAISlot || node == NetShare::NormalAISlot || node == NetShare::HardAISlot); // 0xAC11A4 ..
+}
+
+// The open, closed and waiting placeholders (0xAC119C, 0xAC11A0, 0xAC11B0).
+bool IsEmptyRowNode(NodeNameType const * node)
+{
+	return node == NetShare::OpenSlot || node == NetShare::ClosedSlot || node == NetShare::WaitingSlot;
+}
+
+// The value of a row for RowColor, RowStart and RowTeam: `slots` for a
+// computer row, -2 for the placeholders, else `own` of the node.
+int RowValue(int row, int const * slots, int (NodeNameType::*own)() const)
+{
+	NodeNameType const * const node = RowNode(row);
+	if (IsComputerRowNode(node)) {
+		return slots[row];
+	}
+	if (IsEmptyRowNode(node) || node == NodeNameType::OpenObserverSlot) { // 0xAC11B4
+		return -2;
+	}
+	// Deliberate change: an empty row (null) gives -2 (the executable
+	// calls through null).
+	return node != nullptr ? (node->*own)() : -2;
+}
+
+// The rows' values as "%d," each, appended (sprintf 0x7C8EF4 with
+// 0x831D44; strcat inline). The executable formats each into a 4-byte
+// local (its push ecx), enough for the values the rows hold (-3 to 99);
+// a longer one overruns its stack. Memory-unsafe: here a 16-byte local
+// gives the text that overrun would have appended.
+void RowValuesText(char * out, int (*value)(int))
+{
+	out[0] = '\0';
+	for (int row = 0; row < 8; ++row) {
+		char text[16];
+		std::snprintf(text, sizeof(text), "%d,", value(row));
+		std::strcat(out, text);
+	}
+}
+
+} // namespace
+
+// gamemd 0x5EA8E0 NetShare::RowIsSettled(int) (?)
+bool NetShare::RowIsSettled(int row)
+{
+	NodeNameType const * const node = RowNode(row);
+	if (IsComputerRowNode(node)) {
+		return true;
+	}
+	return node != nullptr && node->unknown_int_77 == 1; // +0x77
+}
+
+// gamemd 0x5EA920 NetShare::RowCountry(int) (?)
+int NetShare::RowCountry(int row)
+{
+	int country = -2;
+	NodeNameType const * const node = RowNode(row);
+	SessionClass const & session = SessionClass::Instance;
+	if (session.MPGameMode != nullptr && (session.GameMode == 3 || session.GameMode == 4)) { // +0x04, +0x00
+		country = session.MPGameMode->vt_entry_28(); // slot 10
+	}
+	if (IsComputerRowNode(node)) {
+		return session.Config.AISlots.Countries[row]; // +0x64
+	}
+	if (!IsEmptyRowNode(node)) {
+		if (node == NodeNameType::OpenObserverSlot) {
+			return -3;
+		}
+		// Deliberate change: an empty row (null) keeps the value so far
+		// (the executable calls through null).
+		if (node != nullptr) {
+			country = node->GetCountry(); // 0x696F10
+		}
+	}
+	return country;
+}
+
+// gamemd 0x5EA9B0 NetShare::RowColor(int) (?)
+int NetShare::RowColor(int row)
+{
+	return RowValue(row, SessionClass::Instance.Config.AISlots.Colors, &NodeNameType::GetColor); // +0x84; 0x696F20
+}
+
+// gamemd 0x5EAA10 NetShare::RowStart(int) (?)
+int NetShare::RowStart(int row)
+{
+	return RowValue(row, SessionClass::Instance.Config.AISlots.Starts, &NodeNameType::GetStartPoint); // +0xA4; 0x696F50
+}
+
+// gamemd 0x5EAA70 NetShare::RowTeam(int) (?)
+int NetShare::RowTeam(int row)
+{
+	return RowValue(row, SessionClass::Instance.Config.AISlots.Allies, &NodeNameType::GetTeam); // +0xC4; 0x696F70
+}
+
+// gamemd 0x5EAAD0 NetShare::RowAcceptControl(int) (?)
+int NetShare::RowAcceptControl(int row)
+{
+	if (row >= 0 && row <= 7) {
+		return 0x6D2 + row;
+	}
+	return -1;
+}
+
+// gamemd 0x5EAB30 NetShare::RowColorsText(char *) (?)
+void NetShare::RowColorsText(char * out)
+{
+	RowValuesText(out, &RowColor);
+}
+
+// gamemd 0x5EAC00 NetShare::RowStartsText(char *) (?)
+void NetShare::RowStartsText(char * out)
+{
+	RowValuesText(out, &RowStart);
+}
+
+// gamemd 0x5EACD0 NetShare::RowTeamsText(char *) (?)
+void NetShare::RowTeamsText(char * out)
+{
+	RowValuesText(out, &RowTeam);
+}
+
+// gamemd 0x5EADA0 NetShare::SelectRowStarts(HWND) (?)
+void NetShare::SelectRowStarts(void * dialog)
+{
+	for (int row = 0; row < 8; ++row) {
+		int const id = GDlgSupp::ControlCId(row); // 0x4E4E60
+		GDlgSupp::SelectStart(dialog, id, RowStart(row)); // 0x4E5480
+	}
+}
+
+// gamemd 0x5EAE40 NetShare::SelectRowTeams(HWND) (?)
+void NetShare::SelectRowTeams(void * dialog)
+{
+	for (int row = 0; row < 8; ++row) {
+		int const id = GDlgSupp::ControlDId(row); // 0x4E5940
+		GDlgSupp::SelectTeam(dialog, id, RowTeam(row)); // 0x4E5ED0
+	}
+}
+
+char NetShare::OldColorsText[0x24] = {};  // 0xAC0AC8
+char NetShare::ColorsText[0x24] = {};     // 0xAC0AEC
+char NetShare::OptionsText[0x38] = {};    // 0xAC0B10
+char NetShare::OldOptionsText[0x38] = {}; // 0xAC0EA4
+
+// gamemd 0x5E8B40 NetShare::ClearOptionTexts() (?)
+void NetShare::ClearOptionTexts()
+{
+	OldColorsText[0] = '\0';
+	ColorsText[0] = '\0';
+	OldOptionsText[0] = '\0';
+	OptionsText[0] = '\0';
+}
+
+// gamemd 0x5EE190 NetShare::ReadObserverMode() (?)
+void NetShare::ReadObserverMode()
+{
+	Game::ObserverMode = CCINIClass::INI_RA2MD.ReadInteger("MultiPlayer", "ObserverMode", 0); // 0x5276D0; 0xAC10C8
+}
+
+// gamemd 0x5E2620 NetShare::HashName(Wstring const &) (?)
+unsigned NetShare::HashName(Wstring const & name)
+{
+	unsigned hash = static_cast<unsigned>(name.Length()); // 0x7B54B0
+	for (unsigned i = 0; i < name.Length(); ++i) {
+		hash += static_cast<unsigned>(static_cast<int>(static_cast<signed char>(name.PeekBuffer()[i])) + static_cast<int>(i)); // movsbl
+		hash = (hash << 8) ^ (hash >> 24);
+	}
+	return hash;
+}
+
+// gamemd 0x5E2670 NetShare::HashWideName(WideWstring const &) (?)
+unsigned NetShare::HashWideName(WideWstring const & name)
+{
+	unsigned hash = static_cast<unsigned>(name.Length()); // 0x7B71B0
+	for (unsigned i = 0; i < name.Length(); ++i) {
+		hash += static_cast<unsigned>(name.PeekBuffer()[i]) + i; // 0x7B7100; movzwl
+		hash = (hash << 8) ^ (hash >> 24);
+	}
+	return hash;
 }

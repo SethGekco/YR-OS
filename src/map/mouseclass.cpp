@@ -319,6 +319,7 @@ void Fields(MouseClass & map, IO & io)
 		io.Dynamic(0x1278 + i * 0x18, map.FoundationTypePixels[i]);
 	}
 	io.Float(0x1488, map.RadarSizeFactor);
+	io.Word(0x148C, map.unknown_int_148C);
 	io.Word(0x1490, map.unknown_1490);
 	io.Word(0x1494, map.unknown_1494);
 	io.Word(0x1498, map.unknown_1498);

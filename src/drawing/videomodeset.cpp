@@ -169,6 +169,33 @@ bool Set_Video_Mode(void * window, int width, int height, int bits)
 	return true;
 }
 
+bool DirectDrawWrap::Disposed = false; // 0xB0BCF5
+
+// gamemd 0x6BB8E0 DirectDrawWrap::DisposeOfStuff()
+void DirectDrawWrap::DisposeOfStuff()
+{
+	// if (DSurface::AllowDirect3D) 0x4C19B0: left out, see the header.
+	if (Disposed) { // 0xB0BCF5
+		return;
+	}
+	Surface ** const surfaces[] = {
+		&DSurface::Hidden,    // 0x88730C
+		&DSurface::Alternate, // 0x887310
+		&Game::TileSurface,   // 0x8872FC
+		&DSurface::Sidebar,   // 0x887300
+		&DSurface::Composite, // 0x88731C
+		&DSurface::Primary,   // 0x887308
+	};
+	for (Surface ** const surface : surfaces) {
+		if (*surface != nullptr) {
+			delete *surface; // slot 0 with 1
+			*surface = nullptr;
+		}
+	}
+	Restore(); // 0x4A44F0
+	Disposed = true;
+}
+
 // gamemd 0x4A44F0 DirectDrawWrap::Restore()
 void DirectDrawWrap::Restore()
 {

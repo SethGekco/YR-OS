@@ -287,6 +287,9 @@ public:
 	bool FirestormActive = false;        // +0x1FA  the firestorm defense is switched on
 	bool HasThreatNode = false;          // +0x1FB
 	bool RecheckTechTree = false;        // +0x1FC
+	int IPAddress = 0;                   // +0x200  YRpp's name: the player's address, sent in the statistics packet (IPA?)
+	int TournamentTeamID = 0;            // +0x204  YRpp's name: the tournament team (CID?)
+	bool LostConnection = false;         // +0x208  YRpp's name: the player's connection was lost (NetQueue sets it)
 	int SelectedPathIndex = 0;           // +0x20C  the planning path being edited
 	WaypointPathClass * PlanningPaths[12] = {};  // +0x210  made on demand
 	char Visionary = 0;                  // +0x240  YRpp's name ("exe says so"); TActionClass 0x6E0FE0 sets it
@@ -295,6 +298,7 @@ public:
 	bool HasBeenThieved = false;         // +0x244  a thief entered something of this house
 	bool Repairing = false;              // +0x245  YRpp's name; Update clears it once RepairTimer has run out
 	bool IsBuiltSomething = false;       // +0x246  YRpp's name: RegisterJustBuilt sets it
+	bool IsResigner = false;             // +0x247  YRpp's name: the player resigned (NetQueue sets it)
 	bool IsGiverUpper = false;           // +0x248  YRpp's name: the house's player left the game (an Exit event, EventClass::Execute_DoList 0x64C380, sets it)
 	bool AllToHunt = false;              // +0x249  YRpp's name: All_To_Hunt was run for this house
 	bool IsParanoid = false;             // +0x24A  YRpp's name: AllyAIHouses sets it for every computer house
@@ -324,6 +328,7 @@ public:
 	int AirportDocks = 0;                // +0x2D4  YRpp's name: the aircraft the house's airports hold
 	int PoweredUnitCenters = 0;          // +0x2D8
 	int CreditsSpent = 0;                // +0x2DC  everything TakeMoney took
+	int HarvestedCredits = 0;            // +0x2E0  YRpp's name: sent in the statistics packet (HRV?)
 	int OwnedUnits = 0;                  // +0x2E8
 	int OwnedNavy = 0;                   // +0x2EC  the naval part of OwnedUnits
 	int OwnedBuildings = 0;              // +0x2F0  buildings the house has on the map

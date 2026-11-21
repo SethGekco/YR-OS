@@ -138,6 +138,107 @@ DynamicVectorClass<char const *> * SelectedTypeNames();
 // Named by behavior.
 void TypeSelect();
 
+// (?) When the select-by-type key went down (0xB0FE68, timeGetTime's
+// milliseconds; BeginTypeSelect notes it). Named by behavior.
+extern unsigned TypeSelectTime;  // 0xB0FE68
+
+// (?) The select-by-type key going down (0x732CA0): unless
+// TypeSelecting is set already, it is set and the time noted
+// (TypeSelectTime). TypeSelectCommandClass::Execute calls it. Named by
+// behavior.
+void BeginTypeSelect();
+
+// (?) The select-by-type key let go (0x732CC0): when TypeSelecting is
+// set, it is cleared and, when the key was held at most 500 ms (the
+// magnitude of the time since TypeSelectTime, as a signed number), the
+// selection by type runs (TypeSelect) and the sidebar is redrawn
+// (MapClass::RedrawSidebar(1) on the map object). Named by behavior.
+void EndTypeSelect();
+
+// (?) Whether `techno` is a combatant the combatant selection selects
+// (0x7325C0, thiscall): not a building (slot 11), its techno type (slot
+// 33) is IsSelectableCombatant (+0xDBC) and it may be selected now (slot
+// 79). Named by behavior.
+bool IsSelectableCombatant(TechnoClass * techno);
+
+// (?) The select-combatants command (0x732280; `shiftUp` in CL, the
+// command key's Shift bit clear; nothing for a multiplayer observer). The
+// player's other selected objects are dropped
+// (TacticalClass::DeselectForeignSingle). After this command
+// (LastSelectionCommand 1) with TypeSelectWholeMap set, the player's
+// living technos of the whole map (TechnoClass::Array, IsPlayersLiving)
+// are the candidates; otherwise (TypeSelectWholeMap cleared unless the
+// last command was this one) the player's living technos drawn this frame
+// are, unless none of them is an unselected selectable combatant
+// (IsSelectableCombatant, IsSelected +0x83 clear): then TypeSelectWholeMap
+// is set and the whole map's are. With `shiftUp` the selection is dropped
+// first (TacticalClass::UnselectAll); every candidate that
+// IsSelectableCombatant takes is selected (slot 83). The message line
+// says MSG:NothingSelected, MSG:SelAcrossMap or MSG:SelAcrossScreen as
+// TypeSelect's does; LastSelectionCommand becomes 1 and
+// SelectionCommandFlag is cleared. Named by behavior.
+void CombatantSelect(bool shiftUp);
+
+// (?) Whether `techno` exists, is alive (+0x90), is the player's (as
+// IsPlayersLiving decides) and is not a building (slot 11): the filter the
+// navigation commands hand ScreenTechnos (0x7335F0, a __fastcall whose
+// EDX is not read). Named by behavior.
+bool IsPlayersLivingUnit(TechnoClass * techno, int unused);
+
+// (?) The technos drawn this frame (TacticalClass's selectables, the
+// count read once; an object only with the techno flag, AbstractFlags bit
+// 0) that `filter` takes (called with `parameter`), in a new list the
+// caller deletes (0x731F70, a __fastcall: `filter` in ECX, `parameter` in
+// EDX). Named by behavior.
+DynamicVectorClass<ObjectClass *> * ScreenTechnos(bool (*filter)(TechnoClass *, int), int parameter);
+
+// (?) The selected objects (ObjectClass::CurrentObjects, the count read
+// once) that are technos (AbstractFlags bit 0), in a new list the caller
+// deletes (0x732050). Named by behavior.
+DynamicVectorClass<ObjectClass *> * SelectedTechnos();
+
+// (?) The navigation commands' message (0x731D90, a __fastcall: `out` in
+// ECX, 256 characters, `label` in EDX): MSG:NavEmpty when
+// CommandSelection is empty or there is no label; otherwise the label
+// upper-cased (_wcsupr) into MSG:NoUnitsSel when nothing is selected, or
+// into MSG:UnitsWorth with the number of selected objects and the sum of
+// what the selected technos' types (slot 34) cost their owners (slot 33,
+// GetActualCost). Deliberate guard: a null CommandSelection reads as empty
+// (the original reads through it). Named by behavior.
+void NavigationMessage(WideChar * out, WideChar const * label);
+
+// (?) The bands the health and veterancy navigation stepped to last
+// (0x845560 and 0x845564, -1 in the executable's data): the commands
+// cycle 0, 1, 2 from there. Named by behavior.
+extern int LastHealthLevel;     // 0x845560
+extern int LastVeterancyLevel;  // 0x845564
+
+// (?) The health navigation (0x733380; `shiftUp` in CL; nothing for a
+// multiplayer observer). Unless it ran last (LastSelectionCommand 3), the
+// old CommandSelection is deleted and the selected technos become it
+// (SelectedTechnos), or, when none is selected, the player's living units
+// drawn this frame (ScreenTechnos with IsPlayersLivingUnit); the selection
+// is dropped (TacticalClass::UnselectAll) and the band is 0 (Red). After
+// itself the band steps from LastHealthLevel (-1 to 0, 0 to 1, 1 to 2,
+// anything else to 0) and `shiftUp` drops the selection. Every object of
+// CommandSelection (its count read once) whose GetHealthStatus is the band
+// is selected (slot 83). The label is MSG:Critical, MSG:HeavilyDamaged or
+// MSG:Healthy for the band, MSG:Mixed when a selected techno (now) is in
+// another band; the message line shows NavigationMessage's text for 0xF0
+// frames in the player's colour scheme (3 without a player).
+// LastHealthLevel keeps the band, LastSelectionCommand becomes 3 while
+// CommandSelection has objects (0 otherwise), and SelectionCommandFlag is
+// cleared. Deliberate guard: a null CommandSelection reads as empty.
+// Named by behavior.
+void HealthNav(bool shiftUp);
+
+// (?) The veterancy navigation (0x7336C0): HealthNav's body with the
+// rank (VeterancyStruct::GetRemainingLevel of +0x150: 0 elite, 1 veteran,
+// 2 rookie) in place of the health band, LastVeterancyLevel, the labels
+// MSG:Elite, MSG:Veteran and MSG:LittleExperience, and
+// LastSelectionCommand 4. Named by behavior.
+void VeterancyNav(bool shiftUp);
+
 // (?) Keeps `building` as the object a sidebar tab follows
 // (TechnoClass::SidebarTabObjects): [1] for a defense (its type's BuildCat
 // 5), [0] otherwise. A thiscall on the building (its type read

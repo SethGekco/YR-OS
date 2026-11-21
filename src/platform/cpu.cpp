@@ -1,8 +1,10 @@
 #include "platform/cpu.h"
 
 #include "graphics/paletteblitters.h"
+#include "platform/perfcounter.h"
 
 #include <chrono>
+#include <cstdint>
 #include <cstring>
 
 #if defined(__x86_64__) || defined(__i386__)
@@ -157,6 +159,113 @@ unsigned ReadTimeStamp(unsigned * high)
 	unsigned long long const stamp = Platform::Processor.TimeStamp();
 	*high = static_cast<unsigned>(stamp >> 32);
 	return static_cast<unsigned>(stamp);
+}
+
+// gamemd 0x5CAFC0 CPU::Speed() (?)
+int Speed()
+{
+	// Only the counters' low halves take part (LowPart), so the counts are
+	// 32-bit and wrap.
+	long long frequencyCount = 0;
+	if (!Platform::Query_Performance_Frequency(&frequencyCount)) { // 0x7E11D8
+		return 0; // QueryPerformanceFrequency's 0 is the answer
+	}
+	unsigned const frequency = static_cast<unsigned>(frequencyCount);
+	unsigned const tenth = frequency / 10;
+	int round = 0;            // -0x4
+	unsigned current = 0;     // EBX: this round's ticks a microsecond
+	unsigned last = 0;        // -0x8: the round before
+	unsigned beforeLast = 0;  // -0x14: the one before that
+	unsigned sumTicks = 0;    // -0xC
+	unsigned sumMicros = 0;   // -0x10
+	unsigned sum = 0;         // ECX: the three rounds' sum
+	auto off_by_more_than_3 = [&sum](unsigned value) {
+		// |3 * value - sum| as a signed 32-bit number (cdq, xor, sub: the
+		// most negative number stays negative).
+		std::int32_t const difference = static_cast<std::int32_t>(3u * value - sum);
+		std::int32_t const sign = difference >> 31;
+		std::int32_t const magnitude = static_cast<std::int32_t>(
+			(static_cast<std::uint32_t>(difference) ^ static_cast<std::uint32_t>(sign)) - static_cast<std::uint32_t>(sign));
+		return magnitude > 3;
+	};
+	for (;;) {
+		beforeLast = last;
+		last = current;
+		++round;
+		long long countA = 0;
+		long long countB = 0;
+		Platform::Query_Performance_Counter(&countA); // 0x7E11D4
+		// Quirk kept: the first wait asks the counter at least once (the
+		// loop's first test compares a zeroed byte), then until 50 counts
+		// passed; the second until 1,000 counts passed from there.
+		do {
+			Platform::Query_Performance_Counter(&countB);
+		} while (static_cast<unsigned>(countB) - static_cast<unsigned>(countA) < 0x32);
+		unsigned const ticks0 = static_cast<unsigned>(Platform::Processor.TimeStamp()); // rdtsc, EAX
+		countA = countB;
+		do {
+			Platform::Query_Performance_Counter(&countB);
+		} while (static_cast<unsigned>(countB) - static_cast<unsigned>(countA) < 1000);
+		unsigned const ticks1 = static_cast<unsigned>(Platform::Processor.TimeStamp());
+		unsigned const ticks = ticks1 - ticks0;
+		// The counts times 100,000 (wrapping) over a tenth of the frequency:
+		// microseconds.
+		unsigned const span = static_cast<unsigned>(countB) * 100000u - static_cast<unsigned>(countA) * 100000u;
+		if (tenth == 0) {
+			// Deliberate: a frequency under 10 divides by zero in the
+			// executable (a divide fault); answered 0 here.
+			return 0;
+		}
+		unsigned micros = span / tenth;
+		sumMicros += micros;
+		sumTicks += ticks;
+		// Quirk kept: "rounded" by the remainder against the frequency
+		// (micros mod frequency over half the frequency), not against
+		// anything micros was divided by.
+		if (micros % frequency > (frequency >> 1)) {
+			++micros;
+		}
+		if (micros == 0) {
+			// Deliberate: the executable divides by zero here (a counter
+			// so fast that 1,000 counts are under a microsecond); answered
+			// 0 here.
+			return 0;
+		}
+		current = ticks / micros;
+		if (ticks % micros > (micros >> 1)) { // rounded to nearest
+			++current;
+		}
+		sum = beforeLast + last + current;
+		if (round < 3) {
+			continue;
+		}
+		if (round >= 20) {
+			break;
+		}
+		// Three rounds in a row within 3 of their average end it.
+		if (off_by_more_than_3(current) || off_by_more_than_3(last) || off_by_more_than_3(beforeLast)) {
+			continue;
+		}
+		break;
+	}
+	if (sumMicros == 0) {
+		// Deliberate: a divide fault in the executable (cannot happen once
+		// every round's micros was nonzero, kept for the wrap of the sum).
+		return 0;
+	}
+	// Ticks a microsecond over all the rounds, rounded by tenths: the
+	// tenths rounded by the hundredths first, then the whole number by
+	// those tenths, each up at a digit of 6 or more (quirk kept: 5 rounds
+	// down).
+	unsigned tenths = sumTicks * 10 / sumMicros;
+	if (sumTicks * 100 / sumMicros - tenths * 10 >= 6) {
+		++tenths;
+	}
+	unsigned result = sumTicks / sumMicros;
+	if (tenths - result * 10 >= 6) {
+		++result;
+	}
+	return static_cast<int>(result);
 }
 
 } // namespace CPU

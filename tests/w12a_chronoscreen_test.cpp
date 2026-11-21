@@ -6,7 +6,9 @@
 // (0x4F4480, converted in wave 14a) runs for real: the tactical passes
 // (0x6D3D10, converted in wave 19g) run on the stage of tests/w19g_view.h,
 // whose notes (a redraw's fogged objects in pass 1, the laser draws of
-// pass 2) are recorded with the surface they were drawn on, and whose
+// pass 2: the probe's line, 0x5509F0, real since wave 20a, which the
+// snapshot tells the stage of) are recorded with the surface they were
+// drawn on, and whose
 // probe beam counts the rad beams' frames (RadBeam::DrawAll, 0x6591B0,
 // real since wave 19b);
 // pass 2 locks and unlocks the surface it draws on; the tab layer (0x6D0A20, converted in wave
@@ -62,9 +64,11 @@ int deleted = 0;
 int ScreenShows = 0;
 
 // A surface that notes the size questions and the copy it is asked for.
-struct Picture : Surface
+// (It tells the view stage of the lines it is asked to draw: the probe
+// laser's, tests/w19g_view.h.)
+struct Picture : W19gView::SeesLasers<Surface>
 {
-	Picture(int width, int height) : Surface(width, height) {}
+	Picture(int width, int height) : W19gView::SeesLasers<Surface>(width, height) {}
 	~Picture() override { ++deleted; }
 	void * Lock(int, int) override { return Pixels.empty() ? nullptr : Pixels.data(); }
 	bool Unlock() override

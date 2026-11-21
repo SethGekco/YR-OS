@@ -3,20 +3,21 @@
 // none, the last node of the name without case, none) and
 // Ask_Guest_To_Accept (a host or an accepted guest: nothing; a guest who
 // has not accepted: the accept button sent 0x4DC and the chat output told
-// GUI:HostGameStartJoiner, pending 0x5E2700 with a handler that logs). The
-// dialog calls go to recorders; the string table has no labels, so the
-// text reads "MISSING:'GUI:HostGameStartJoiner'". Expected values by hand
-// from the disassembly.
+// GUI:HostGameStartJoiner, 0x5E2700, real since wave 20a (WOL pass): the
+// line read off a stand-in list box of w20w_chatlist.h). The dialog calls
+// go to recorders; the string table has no labels, so the text reads
+// "MISSING:'GUI:HostGameStartJoiner'". Expected values by hand from the
+// disassembly.
 // VERIFIES 0x5DBEC0
 // VERIFIES 0x5E2340
 #include "game/globals.h"
 #include "platform/window.h"
-#include "runtime/pending.h"
 #include "session/netsharemarks.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 #include "ui/ui.h"
+#include "w20w_chatlist.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -44,15 +45,6 @@ void Copy(WideChar * out, char16_t const * text)
 			break;
 		}
 	}
-}
-
-std::string Narrow(WideChar const * text)
-{
-	std::string out;
-	for (; text != nullptr && *text != 0; ++text) {
-		out += static_cast<char>(*text);
-	}
-	return out;
 }
 
 std::vector<std::string> Log;
@@ -90,6 +82,7 @@ void TestMark()
 }
 
 char topDialog = 0;
+W20wChat::Box ChatOutput; // control 0x53F
 
 void TestAsk()
 {
@@ -97,7 +90,10 @@ void TestAsk()
 	Fresh();
 	NetShare::Ask_Guest_To_Accept();
 	Check("ask: the button, then the chat output", Log == std::vector<std::string>{"item 0x59F",
-		"message 0x4DC to 0x59F 0 1", "print -1 MISSING:'GUI:HostGameStartJoiner'"});
+		"message 0x4DC to 0x59F 0 1", "item 0x53F"});
+	Check("ask: the chat output's line", ChatOutput.Items.size() == 1
+		&& ChatOutput.Items[0].Text == u"MISSING:'GUI:HostGameStartJoiner'" && ChatOutput.Items[0].Color == -1);
+	ChatOutput.Items.clear();
 
 	// Accepted (mark 1), or the host: the button looked up, nothing more.
 	Fresh();
@@ -122,6 +118,9 @@ int main()
 		char text[32];
 		std::snprintf(text, sizeof text, "item 0x%X", static_cast<unsigned>(id));
 		Log.emplace_back(dialog == &topDialog ? text : "item of another dialog");
+		if (id == 0x53F) {
+			return &ChatOutput;
+		}
 		return reinterpret_cast<void *>(static_cast<std::uintptr_t>(0x10000 + id));
 	};
 	Platform::SendMessageHandler = [](void * window, unsigned message, std::uintptr_t wParam,
@@ -133,14 +132,12 @@ int main()
 		Log.emplace_back(text);
 		return 0;
 	};
-	Pending::Handler print{0x5E2700, [](int color, WideChar const * format, WideChar const * first,
-										 WideChar const * second) {
-		Log.push_back("print " + std::to_string(color) + " " + Narrow(format) + (first != nullptr ? " +" : "")
-			+ (second != nullptr ? " +" : ""));
-	}};
-
-	TestMark();
-	TestAsk();
+	{
+		W20wChat::Scope boxes;
+		W20wChat::Boxes() = {&ChatOutput};
+		TestMark();
+		TestAsk();
+	}
 
 	Platform::DialogItemHandler = nullptr;
 	Platform::SendMessageHandler = nullptr;

@@ -180,6 +180,60 @@ public:
 	// function.
 	void PlaceCursor();
 
+	// (?) What lay under the cursor is saved (0x7B8F30; PlaceCursor's
+	// first half, without the mutex of its own): with the three pictures
+	// (AllocateBuffers) and a DrawSurface, SavedRect becomes the image
+	// frame's bounds moved by Unknown_14 - XY2 (GetCursorRect, in line;
+	// it takes the mouse mutex while an image is read) and that part of
+	// the DrawSurface, moved by ConfiningRect's corner, is copied into
+	// SavedBackground (slot 2 with false, true). Named by behavior.
+	void SaveUnderCursor();
+
+	// (?) The saved picture put back (0x7B9040; EraseCursor's body
+	// without the mutex): SavedBackground copied to SavedRect moved by
+	// ConfiningRect's corner on the DrawSurface, when SavedRect has a
+	// width and height and both surfaces exist. Named by behavior.
+	void RestoreUnderCursor();
+
+	// (?) The cursor kept up (0x7BA090), once a round of the mouse thread
+	// or of the sound service. Nothing without a DrawSurface. Under the
+	// mouse mutex: the position is the one the session recorder plays
+	// back (XY1, while SessionIpb::Get_Mode answers non-zero) or the
+	// system cursor's (GetCursorPos, made relative by slot 17 and kept as
+	// XY1). When the DrawSurface's slot 26 answers false and no redraw is
+	// due (NeedsRedraw), Unknown_14 becomes the position, NeedsRedraw is
+	// set, and that is all (one release). Otherwise, under the mutex a
+	// second time, a position other than Unknown_14 or a due redraw takes
+	// the cursor off (RestoreUnderCursor, under the mutex) when the mouse
+	// is captured (slot 7), not hidden (slot 2) and the game window has
+	// the focus (DSurface::IsFocused), moves Unknown_14 there, and puts the
+	// cursor back on the same conditions (SaveUnderCursor and DrawCursorOn
+	// the DrawSurface at (0, 0), under the mutex); then both holds are
+	// released and NeedsRedraw cleared. Named by behavior.
+	void Update();
+
+	// (?) The active mouse kept up (0x7B84D0): ActiveMouse's Update,
+	// unless the mouse thread runs (MouseThreadRunning) or there is no
+	// active mouse. Named by behavior; Audio::Service (0x406F70) calls it
+	// last.
+	static void UpdateActive();
+
+	// (?) The mouse thread stopped (0x7B86B0): when it runs
+	// (MouseThreadRunning), it is asked to end (Game::MouseThread.
+	// IsInactive), waited for (Sleep(0) until IsStopped, then up to five
+	// seconds for the thread) and its handle closed, MouseThreadRunning
+	// cleared; then the mouse mutex is closed (CloseHandle) and forgotten.
+	// Named by behavior; Game::FreeGameData calls it last.
+	static void StopMouseThread();
+
+	// (?) Whether the mouse thread runs (0xB7816C; its start 0x7B84F0, not
+	// converted, sets it), the mouse mutex's handle (0xB78168; null on the
+	// host, where Platform::Mouse_Lock stands for it) and the redraw
+	// flag Update keeps (0xB78170). Named by behavior.
+	static int MouseThreadRunning;
+	static void * MutexHandle;
+	static bool NeedsRedraw;
+
 	// The cursor's palette (YRpp FileSystem::MOUSE_PAL). MERGE: belongs in
 	// a FileSystem header.
 	static ConvertClass * MousePalette; // 0x87F6C8

@@ -2,7 +2,11 @@
 
 #include "core/basicstructures.h"
 
+class CellClass;
+class MapClass;
 class MapRegionClass;
+struct UndoInfoStruct; // runtime/uppervectors.h
+template<class T> class DynamicVectorClass; // runtime/vectorclass.h
 
 // The random-map generator's view of the map (wave 17b, middle range): a
 // grid of RMGCellDataStruct records over the map's cells, the map's size as
@@ -13,6 +17,8 @@ class MapRegionClass;
 
 // The generator's record of one cell (0x50 bytes). Only the fields the
 // converted code touches are named.
+enum class MovementZone : int; // map/mapclass.h
+
 struct RMGCellDataStruct
 {
 	// (?) What the grid's builders (0x578E60, 0x57A0C0) run on each record
@@ -22,7 +28,14 @@ struct RMGCellDataStruct
 
 	CellStruct Coords;      // +0x00
 	int unknown_04;         // +0x04  left as it was
-	int unknown_08[12];     // +0x08
+	// Six doubles (YRpp lists twelve dwords; the generator's passes read
+	// and write them as doubles, wave 20a). The constructor zeroes them.
+	double unknown_08;      // +0x08
+	double unknown_10;      // +0x10
+	double unknown_18;      // +0x18
+	double unknown_20;      // +0x20
+	double unknown_28;      // +0x28
+	double unknown_30;      // +0x30
 	int MapRegionIndex;     // +0x38  YRpp: the region the cell belongs to
 	int unknown_3C;         // +0x3C
 	int unknown_40;         // +0x40  -1 at start
@@ -37,6 +50,18 @@ struct RMGCellDataStruct
 	int unknown_4C;         // +0x4C  left as it was
 };
 static_assert(sizeof(RMGCellDataStruct) == 0x50, "the generator's cell record");
+
+// The hills' corner grid (src/mapseed/rmghills.cpp), named by behavior:
+// one entry for each corner of the map's cells, (Right + 1) by (Bottom + 1)
+// of MapClass::MapCoordBounds, a cell's corners at (x, y), (x + 1, y),
+// (x + 1, y + 1) and (x, y + 1) less (Left, Top). 8 bytes.
+struct RMGCornerStruct
+{
+	int Height;       // +0x00  15 a level
+	bool Locked;      // +0x04  may not move (a cell round it may not be reshaped)
+	bool Changed;     // +0x05  moved: its cells get their slopes again
+	bool unknown_06;  // +0x06  lets a forced spread move a locked corner; never set
+};
 
 namespace RMG {
 
@@ -84,6 +109,17 @@ int Region(CellStruct const & cell);
 void SetRegion2(CellStruct const * cell, int region);
 int Region2(CellStruct const * cell);
 
+// (?) Finds the players' start positions (0x58B820): the count to 0;
+// without a scenario or a tactical view nothing more. Otherwise the
+// scenario's waypoints 0 .. 7, up to the first one not defined, each its
+// cell and its cell centre's pixel position in tiles (x / 60, y / 30,
+// TacticalClass::LeptonsToPixels); then the box round every cell of the
+// map's usable area (with the level check) in the same tiles: TileLeft
+// and TileTop the smallest (from 10000), TileWidth and TileHeight the
+// largest (from 0) less them; then the scenario takes them
+// (StartsToScenario, in line).
+void FindStarts();
+
 // (?) Forgets the start positions (the count to 0).
 void ClearStarts();
 // (?) The count of start positions.
@@ -125,5 +161,286 @@ void PlaceTile(int tileIndex, CellStruct const & origin, int region, int level);
 // A __fastcall (`rect` in ECX, `roads` in DL, `roadEnds` on the stack);
 // the pavement placers (0x58F2C0, 0x594870, 0x5A5B50, ...) call it.
 bool CanPaveRect(RectangleStruct const * rect, bool roads, bool roadEnds);
+
+// --- The cliff and shore passes (wave 20a, rmggrid.cpp) -------------------
+//
+// Masks of the eight neighbours of a cell, one bit each: (X - 1, Y - 1)
+// 0x40, (X, Y - 1) 0x80, (X + 1, Y - 1) 0x01, (X - 1, Y) 0x20, (X + 1, Y)
+// 0x02, (X - 1, Y + 1) 0x10, (X, Y + 1) 0x08, (X + 1, Y + 1) 0x04.
+
+// (?) The tiles of the cliff set (40) and of the shore pieces (40), each
+// number's place relative to the cell the pass works on (the cliff pieces
+// all at the cell but number 32, one cell on in X; the shore pieces up to
+// two cells back in X and Y). Index 0 is not used. The static initializers
+// 0x579320 (1 .. 40) and 0x57A9C0 (1 .. 42) fill them; the pseudocode's
+// values.
+extern CellStruct const CliffOffsets[41]; // 0xABDDA4
+extern CellStruct const ShoreOffsets[43]; // 0xABDB64
+// (?) Two numbers for each of the 42 shore pieces (0x82A7F4: the piece's
+// group, 0 .. 25; 0x82A89C: its direction, 0 .. 7), constants of the
+// executable's data section.
+extern int const ShoreGroups[42];     // 0x82A7F4
+extern int const ShoreDirections[42]; // 0x82A89C
+
+// (?) The cliff mask of `cell` (0x579B70): a neighbour's bit is set when it
+// lies on the map (MapClass::CoordinatesLegal; for (X - 1, Y - 1) the same
+// test in line) four levels above `cell` and is no cliff
+// (CellClass::Tile_Is_Cliff). 0 when `cell` is not on the map or its record
+// is closed (unknown_bool_4A false). A __thiscall whose `this` is not read.
+unsigned CliffMask(CellClass const * cell);
+
+// (?) The shore mask of `cell` (0x57B210, a MapClass __thiscall: `map`):
+// 0 when `cell` is not inside the generator's map (IsInsideMap's test), or
+// with `mode` 0 has a tile (CellClass::Tile_Is_Blank false), or with `mode`
+// 1 is a water tile (WaterSet .. WaterSet + 13), or its record is closed;
+// the record's unknown_40 when that is not negative; otherwise each
+// neighbour's bit is set when the neighbour is water (Tile_Is_Water), a
+// missing neighbour counting as `cell`'s own water.
+unsigned ShoreMask(MapClass const & map, CellClass const * cell, int mode);
+
+// (?) Lays the tile DisplayClass::CurrentBuildingType names (an
+// IsometricTileTypeClass; nothing otherwise) with its first cell at
+// CurrentFoundation_CenterCell (0x57B440, a MapClass __thiscall). Each cell
+// of the tile that lies on the map and has a picture is checked against
+// the generator's regions and the tile already there, and laid
+// (IsoTileTypeIndex, SubTileIndex, Level = the picture's height + `level`)
+// when it is blank or its tile lies in `low` .. `high`. A conflict ends the
+// walk with false (and *ok false for most of them; see the body). True
+// when every cell passed, or at once for a cell of another region whose
+// shore piece is of the same group. With `anyRegion` the region is not
+// read and taken as 0.
+bool LayTile(MapClass & map, int low, int high, int level, int region, bool * ok, bool anyRegion);
+
+// (?) Raises `cell` by four levels when its cliff mask says it is a gap in
+// a cliff (0x579010): two opposite sides, or one of the shapes the body
+// lists, or a neighbour on the same line that is the same; the record
+// takes `region`, and the eight neighbours are looked at again
+// (recursively). False when the cell belongs to another region (and
+// `region` is not -1); true otherwise.
+bool RaiseCliffGap(CellClass * cell, int region);
+
+// (?) Lays a cliff piece at `cell` for its cliff mask (0x579620, a MapClass
+// __thiscall): the piece is chosen from the mask, the masks of two
+// neighbours and a draw MapSeed_RandomRanged(0, 5); LayTile lays it at
+// `cell`'s level. True when no piece fits or it was laid.
+bool PlaceCliffPiece(MapClass & map, CellClass * cell, int region);
+
+// (?) The cliff pass (0x578E60, a MapClass __thiscall; `unused` is not
+// read): with a grid of its own while there is none (freed again at the
+// end), every record open (unknown_bool_4A), no foundation shown; first
+// every cell gets RaiseCliffGap, then every flat blank cell
+// PlaceCliffPiece, each walk stopping at the first false. The placement
+// state is cleared at the end (CurrentBuildingType null, CurrentBuilding
+// deleted). Returns the last answer.
+bool BuildCliffs(MapClass & map, int unused, int region);
+
+// (?) Fills `cell` with water when its shore mask says it is a gap in a
+// shore (0x57A430, a MapClass __thiscall; the same shapes as
+// RaiseCliffGap's, read from shore masks): the cell takes the first water
+// tile, the record `region` (0 with `anyRegion`), and the eight neighbours
+// are looked at again (recursively). False when the cell belongs to another
+// region (without `anyRegion`).
+bool FillShoreGap(MapClass & map, CellClass * cell, int region, bool anyRegion);
+
+// (?) Takes a lone water tile out again (0x57A320, a MapClass __thiscall):
+// a cell of the water set whose shore mask is one of eight thin shapes
+// gets no tile (0xFFFF), its record `region` when `setRegion`, and its
+// neighbours' masks worked out again.
+void ClearThinWater(MapClass & map, CellClass * cell, int region, bool setRegion);
+
+// (?) Lays a shore piece at `cell` (0x57ACF0, a MapClass __thiscall):
+// `mode` 1 for a blank cell beside water (ShoreMask mode 0; the piece laid
+// over blank cells only), 2 for any cell that is not a water tile
+// (ShoreMask mode 1; the piece may replace shore pieces); the piece is chosen from the shore mask, the
+// water along the coast and a draw MapSeed_RandomRanged(0, 5). True when no
+// piece fits or it was laid.
+bool PlaceShorePiece(MapClass & map, CellClass * cell, int mode, int region, bool anyRegion);
+
+// (?) The shore pass (0x57A0C0, a MapClass __thiscall): with a grid of its
+// own while there is none, every record's shore mask forgotten, no
+// foundation shown; then FillShoreGap, ClearThinWater, and PlaceShorePiece
+// in modes 1 and 2 over every cell, each walk stopping at the first false
+// (and the later walks not run after one). The placement state is cleared
+// at the end. Returns the last answer.
+bool BuildShores(MapClass & map, int region, bool anyRegion);
+
+// --- The regions (wave 20a, rmgregions.cpp) -------------------------------
+
+// (?) The level a merged cell gets when its neighbour's level is -1
+// (0xABE2E4; nothing in the executable writes it, so 0).
+extern int DefaultLevel;
+
+// (?) Grows a region from `start` (0x58C800, a CellClass __thiscall): the
+// cells reachable through the eight neighbours that are inside the
+// generator's map, in no region yet, at `start`'s level and of its kind
+// (wet or green, or neither) take the next region number (each record's
+// region and unknown_3C). More than 74 cells, or a wet or green area,
+// make a new MapRegionClass (its Level and Wet those of `start`, its
+// NumValidCells the records of the region but the one at (0, 0)), which
+// is returned. A smaller dry area is merged instead and null returned:
+// region 0 (the first) has its cells put back to no region at the level
+// of a lower or higher dry neighbour of a random border cell (a region is
+// made after all when there is none); a later one goes to the region of
+// the cell west of `start` (or north, when that is outside), its cells
+// without a tile at that cell's level.
+MapRegionClass * GrowRegion(CellClass * start);
+
+// (?) Grows a region (GrowRegion) from every wet or green cell in no
+// region yet, in record order, the record at (0, 0) passed over (0x58CF90;
+// a __thiscall whose `this` is not read).
+void GrowWetRegions();
+
+// (?) Grows a region from every cell still in no region, in record order,
+// the record at (0, 0) passed over; each region made gets
+// unknown_bool_1A = `flag` (0x58D010, a __fastcall: `flag` in CL).
+void GrowAllRegions(bool flag);
+
+// (?) The cost of a cut through a region stepping from `from` to `to`
+// (0x58C6F0, __stdcall): 0.15 times the distance (Math::sqrt), plus 1.5
+// times how far the direction from `from` to `to` turns from `heading`
+// (radians, folded into 0 .. pi), plus a draw in [0, 2.5] from
+// MapSeedRandomizer (a raw draw times about 1 / (2^32 - 1)); every step rounded toward zero (FPU). The direction
+// is atan(-dY / dX), pi more when dX < 0; with dX = 0 it is pi / 2 for
+// either sign of dY (quirk: straight down counts as straight up).
+double CutCost(CellStruct const * from, CellStruct const * to, double heading);
+
+// (?) Whether at least `count` cells of `rect` (X and Y as shorts) inside
+// the generator's map belong to `region` by the grid (-1 without one),
+// row by row (0x5A1E50, a __fastcall: `rect` in ECX, `region` in EDX;
+// `unused` is a stack argument it does not read).
+bool RectHasRegionCells(RectangleStruct const * rect, int region, int unused, int count);
+
+// (?) Whether `rect`'s four corners are inside the generator's map and
+// every cell of it is at the level of its top left cell and either a
+// paved road or road end (only when `paved`), or blank, other paving
+// (Tile_Is_MiscPave) or pave (0x5A7440, a __fastcall: `rect` in ECX,
+// `paved` in DL).
+bool IsFlatRect(RectangleStruct const * rect, bool paved);
+
+// (?) Whether a building may stand on `rect` (0x5902C0): its four corners
+// inside the generator's map, and every cell of it and of one row and one
+// column more (quirk) without overlay, at the level of its top left cell,
+// and blank or wet.
+bool CanBuildOn(RectangleStruct const * rect);
+
+// (?) Puts a "CABHUT" of house "Neutral" (a bridge repair hut) on the
+// first cell of `rect` and one row and column more (row by row) that has
+// no overlay, is blank and has no object; false when there is none
+// (0x5904B0). The hut is unlimboed at the cell's centre facing 0.
+bool PlaceRepairHut(RectangleStruct const * rect);
+
+// (?) Joins the regions (0x58EF10): DisplayClass::SetActiveFoundation
+// (nullptr), RaiseCliffGap(cell, -1) over the map's cells while it
+// succeeds, every region dropped (as MapRegionClass::DeleteAll) and grown
+// again (GrowRegion, unknown_bool_1A cleared) from the cells left without
+// one; then, when every gap was raised, the neighbours found (Find
+// Neighbours), the regions connected (Connect) and the lists deleted.
+// Always true.
+bool ConnectRegions();
+
+// The passes between the generator's larger stages (src/mapseed/
+// rmgstages.cpp), named by behavior.
+// (?) Water variety (0x59C630): each first cell of a WaterSet tile whose
+// east, south and south-east cells are also first WaterSet cells becomes,
+// nine times in ten (a draw of 1 .. 10 other than 1), a 2 x 2 water piece
+// (WaterSet + 0 .. 5, + 6 or + 7 rarely) laid with PlaceTile; any other
+// first WaterSet cell gets a single-cell piece WaterSet + 8 .. 13. A
+// __thiscall on the seed whose `this` is not read.
+void VaryWater();
+// (?) A cliff piece's variant (0x5A1350, __stdcall): CliffSet pieces
+// 4 .. 6, 8 .. 10, 11 .. 13, 14 .. 16, 22 .. 24 and 34 .. 36 become another
+// of their three at random, 28 and 29 swap, any other tile stays.
+int CliffVariant(int tile);
+// (?) Cliff variety (0x5A17F0): a CliffSet cell whose south, then east,
+// neighbour is a smaller cell of the same tile has that tile laid again
+// as its variant (CliffVariant) from the tile's first cell.
+void VaryCliffs();
+// (?) Single-cell cliff fixes (0x5A19E0): by CliffMask, a blank east (0x83)
+// or west (0x38) cell beside two cliff cells in a row goes down 4 into the
+// cell's region half the time; a blank notch cell (0xE0 with its south-west
+// and north-east neighbours) goes up 4 into its west neighbour's region.
+void FixCliffCorners();
+// (?) Spreads green ground (0x59B740): the blank cells beside green ones
+// listed; a third of them (at most 1000), each picked at random and taken
+// out, turn GreenTile and add their own blank neighbours.
+void SpreadGreen();
+
+// The starting points (src/mapseed/rmgstarts.cpp), named by behavior.
+// (?) The cell the starting positions of the scenario are cleared to
+// (0xABE300; its static initializer, 0x58B6D0, makes it 0, 0).
+extern CellStruct NoCell; // 0xABE300
+// (?) A new region from `start` (0x594420, a __fastcall: `start` in ECX,
+// `zoneType` in EDX): every cell reachable through the eight neighbours
+// that is inside the generator's map, passable (CellClass::Passability 0)
+// and in zone `zone` of `zoneType` (MapClass::GetMovementZoneType without
+// the bridge) joins it (the record's +0x38, the region's count and cells),
+// +0x3C marking the cells met; the last cell met is visited first.
+void GrowZoneRegion(CellClass * start, MovementZone zoneType, int zone);
+// (?) The starting points (0x594B50): the regions remade from the largest
+// zone of the MapType's ground zone type (GrowZoneRegion from every cell
+// of it in no region), those under 3 % of the map's cells (at least 400)
+// dropped, NumPlayers shared out over the rest by size (the largest first,
+// each its rounded part by the running total of cells, the last the
+// rest; MapRegionClass::unknown_20), each region's starts placed
+// (PlaceStarts, the waypoints numbered on), half the regions without one
+// given a tech building on MapType 0 (PlaceTechBuilding), and the starts
+// found again (FindStarts). Always true.
+bool CreateStarts();
+
+// The hills' corner grid (RMGCornerStruct above).
+extern RMGCornerStruct * Corners;  // 0xB0B6EC  (?)
+extern int CornerRows;             // 0x8759A0  (?) Bottom + 1
+extern int CornerColumns;          // 0x8759A4  (?) Right + 1
+extern int CornerLeft;             // 0x8759A8  (?) MapCoordBounds.Left
+extern int CornerTop;              // 0x8759AC  (?) MapCoordBounds.Top
+// (?) The corners a move changed, {x, y, old height}, to take it back.
+extern DynamicVectorClass<UndoInfoStruct> CornerUndo; // 0xB0B650
+
+// (?) Whether the hills may reshape `cell` (0x6B2520, a thiscall on the
+// cell): inside the generator's map, no overlay, no object, its record's
+// +0x45 clear, and a tile that is none, out of the tile list, or Morphable.
+bool CanReshape(CellClass const * cell);
+// (?) The corner grid made again (0x6B2A70) from the map's cells: each
+// corner's height from the first of its cell and the cells north, north
+// west and west of it inside the generator's map (that cell's slope's top
+// corner plus 15 a level), locked when none is inside or one of those
+// inside may not be reshaped.
+void BuildCorners();
+// (?) The level `cell` stands at by its corners (0x6B4100): the lowest
+// corner's level when it may be reshaped, else its own Level.
+int CornerBase(CellClass const * cell);
+// (?) The corners of `cell` to move one level (0x6B4240, a fastcall:
+// `direction` in EDX): bit k for SlopeCorners' corner k, unlocked ones
+// only: all on a flat cell, else the low ones going up (`direction` > 0)
+// or the high ones going down.
+unsigned CornerMask(CellClass const * cell, int direction);
+// (?) Brings the eight corners round (x, y) to within a level of it
+// (0x6B3A80, `direction` in ECX, `force` in DL; recursive), each one moved
+// listed in CornerUndo. False when a neighbour is off the grid or locked
+// more than a level away (unless forced).
+bool SpreadCorner(int x, int y, int direction, bool force);
+// (?) Moves the corners of `cell` in `mask` a level up (`direction` 1) or
+// down (-1), heights kept within 0 .. 180, and spreads each (0x6B3E60,
+// `direction` in ECX, `force` in DL); a locked corner or a failed spread
+// takes the whole move back (CornerUndo) and gives false.
+bool MoveCorners(CellStruct cell, unsigned mask, int direction, bool force);
+// (?) The cells with a changed corner reshaped from the grid (0x6B3850):
+// those whose corners lie within a level (and that may be reshaped) take
+// the lowest corner's level and the matching slope and ramp tile; then the
+// grid is freed. Always true.
+bool ApplyCorners();
+
+// (?) What the generator calls between its stages to let the game breathe
+// (0x82AF14, a function pointer; Game::CallBack_False, 0x48D1D0, at start;
+// the generator's dialog sets it, 0x595BC0 and 0x595FB0). Null calls
+// nothing.
+extern bool (*IdleCallBack)();
+
+// (?) A new grid (not a game function: the builders' allocation, inline):
+// Dim * Dim records (AStarClass::MapCellDimension) from operator new, each
+// constructed.
+RMGCellDataStruct * NewGrid();
+// (?) Frees a grid NewGrid made (operator delete, 0x7C8B3D).
+void DeleteGrid(RMGCellDataStruct * grid);
 
 } // namespace RMG

@@ -8,6 +8,8 @@
 namespace FileSystem {
 
 ConvertClass * x_PAL = nullptr; // 0x87F6B8
+ConvertClass * UNITx_PAL = nullptr; // 0x87F6B4
+BytePalette * GRFXTXT_PAL = nullptr; // 0xA8F790
 
 // gamemd 0x4A38D0 FileSystem::LoadWholeFileEx(const char*, bool&)
 void * LoadWholeFileEx(char const * name, bool & allocated)

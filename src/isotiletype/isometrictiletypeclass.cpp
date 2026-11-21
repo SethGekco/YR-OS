@@ -106,6 +106,50 @@ IsometricTileTypeClass::IsometricTileTypeClass(int arrayIndex, int minus65, int 
 	AllowCellContent = false;       // +0x235
 }
 
+// The destructor and, in the vtable (slot 8), its deleting variant
+// (destructor, then the block when bit 0 of the argument is set).
+// gamemd 0x544A70 IsometricTileTypeClass::~IsometricTileTypeClass()
+// gamemd 0x54A170 IsometricTileTypeClass::~IsometricTileTypeClass() (deleting)
+IsometricTileTypeClass::~IsometricTileTypeClass()
+{
+	// The four vtables (0x7ECC48, 0x7ECC2C, 0x7ECC24, 0x7ECC1C) first.
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// The next variant goes with this one: the field cleared, then its
+	// deleting destructor (slot 8 with 1), which takes the rest of the
+	// chain.
+	if (NextVariant != nullptr) { // +0x2BC
+		IsometricTileTypeClass * const next = NextVariant;
+		NextVariant = nullptr;
+		delete next;
+	}
+	// Array's search (its slot 4, an equality scan from the first) and
+	// DynamicVectorClass::RemoveItem inlined (0xA8ED28).
+	IsometricTileTypeClass * const self = this;
+	int index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// The invalid-type notification list (0xB0F670) likewise.
+	DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidType.Array;
+	AbstractClass * const listener = this;
+	index = listeners.FindItemIndex(listener);
+	if (index != -1 && index < listeners.Count) {
+		listeners.RemoveItem(index);
+	}
+	// CellColors from its last place down: the block freed (operator
+	// delete, 0x7C8B3D) unless null, the place removed (RemoveItem's body
+	// inlined; the count read again each step).
+	for (int i = CellColors.Count - 1; i >= 0; --i) { // +0x2B4
+		if (CellColors.Items[i] != nullptr) { // +0x2A8
+			::operator delete(CellColors.Items[i]);
+		}
+		CellColors.RemoveItem(i);
+	}
+	// CellColors' own destructor (inlined: its vtable 0x7ECD0C, the items
+	// block freed when the list owns it, the words cleared), then
+	// ObjectTypeClass::~ObjectTypeClass (0x5F7400).
+}
+
 // gamemd 0x544E30 IsometricTileTypeClass::Adjust_Tile_Index(int index) (?)
 int IsometricTileTypeClass::Adjust_Tile_Index(int index)
 {

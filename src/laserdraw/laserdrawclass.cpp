@@ -1,12 +1,13 @@
 #include "laserdraw/laserdrawclass.h"
 
+#include "color/colorstruct.h"
 #include "drawing/drawing.h"
+#include "game/fpscounter.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
-#include "runtime/pending.h"
 #include "runtime/randomizer.h"
 #include "tactical/tacticalclass.h"
 
@@ -284,8 +285,169 @@ void LaserDrawClass::Draw()
 		InnerColor.G != 0, InnerColor.B != 0, intensity);
 }
 
-// pending 0x5509F0 LaserDrawClass::DrawHouseColor() (?)
+namespace {
+
+// The steps the side lines of a house-coloured beam are moved by, per
+// eighth of its direction: First for the line between the start's and the
+// end's first copies, Second for the other (a function-local static at
+// 0xABC7F8 that the first DrawHouseColor fills, guard bit 0 of 0xABC7C8,
+// its destructor 0x5512C0 registered with atexit; constant here). As the
+// executable has them: eighths 4 to 7 repeat 0 to 3.
+struct SideSteps
+{
+	Point2D First;  // 0xABC7F8 + eighth * 16
+	Point2D Second; // 0xABC800 + eighth * 16
+};
+
+SideSteps const SideLines[8] = {
+	{{-1, -1}, {1, 1}},
+	{{0, -1}, {0, 1}},
+	{{-1, 1}, {1, -1}},
+	{{-1, 0}, {1, 0}},
+	{{-1, -1}, {1, 1}},
+	{{0, -1}, {0, 1}},
+	{{-1, 1}, {1, -1}},
+	{{-1, 0}, {1, 0}},
+};
+
+// A channel twice as bright, at most 255.
+unsigned char Doubled(unsigned char channel)
+{
+	unsigned const value = static_cast<unsigned>(channel) * 2;
+	return static_cast<unsigned char>(value > 0xFF ? 0xFF : value);
+}
+
+// Each channel halved (shr 1).
+ColorStruct Halved(ColorStruct const & color)
+{
+	return ColorStruct{static_cast<unsigned char>(color.R >> 1), static_cast<unsigned char>(color.G >> 1),
+		static_cast<unsigned char>(color.B >> 1)};
+}
+
+// A copy of `color` moved `level`/256 of the way to white (0x6612C0 toward
+// the white on the stack) and packed with the Drawing shifts (in line).
+unsigned Whitened(ColorStruct color, int level)
+{
+	ColorStruct const white{0xFF, 0xFF, 0xFF};
+	AdjustColor(color, level, white);
+	return Drawing::RGB_To_Int(color.R, color.G, color.B);
+}
+
+} // namespace
+
+// gamemd 0x5509F0 LaserDrawClass::DrawHouseColor() (?)
 void LaserDrawClass::DrawHouseColor()
 {
-	Pending::Call<void>(0x5509F0, this);
+	// The direction in eighths, as Draw takes it (the 16 bits reloaded as
+	// a dword whose upper half is that of Target.X, which the stack slot
+	// held before; the eighth never depends on it).
+	double const angle = Math::atan2(static_cast<double>(Source.Y) - static_cast<double>(Target.Y),
+		static_cast<double>(Target.X) - static_cast<double>(Source.X)); // 0x4CAE30
+	double const scaled = FPU::Chop_Multiply(FPU::Chop_Subtract(angle, 1.5707963267948966), -10430.060040584269);
+	unsigned const facing = static_cast<unsigned short>(FPU::Ftol(scaled));
+	int const eighth = static_cast<int>(((facing >> 12) + 1) >> 1 & 7);
+
+	TacticalClass const * const tactical = TacticalClass::Instance; // 0x887324
+	Point2D start{};
+	tactical->CoordsToClient(&Source, &start); // 0x6D2140
+	Point2D end{};
+	tactical->CoordsToClient(&Target, &end);
+	unsigned const startZ = static_cast<unsigned>(ZAdjust - TacticalClass::AdjustForZ(Source.Z) - 2); // +0x3C; 0x6D20E0
+	unsigned const endZ = static_cast<unsigned>(-TacticalClass::AdjustForZ(Target.Z) - 2);
+
+	// Additive lines while the frame rate keeps up (the minimum asked
+	// first) and the detail is not the lowest; solid ones otherwise.
+	unsigned const minimum = Detail::GetMinFrameRate(); // 0x55AF60
+	bool const additive = !(FPSCounter::CurrentFrameRate < minimum) // 0xABCD44, unsigned
+		&& GameOptionsClass::Instance.DetailLevel != 0; // 0xA8EB78
+
+	float intensity = 1.0f;
+	if (Fades) { // +0x52
+		// (Start - End) * (Duration - Value) / Duration + End, on the x87.
+		double value = FPU::Chop_Subtract(StartIntensity, EndIntensity); // +0x54, +0x58
+		value = FPU::Chop_Multiply(value, static_cast<double>(Duration - Progress.Value)); // +0x4C, +0x00
+		value = FPU::Chop_Divide(value, static_cast<double>(Duration));
+		intensity = FPU::Chop_To_Float(FPU::Chop_Add(value, EndIntensity));
+	}
+	// The solid lines' share of white: the intensity times the float 255
+	// (0x7E2220), truncated (_ftol).
+	int const level = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(intensity), 255.0));
+
+	// The core line's colour and the first side lines': a supported beam
+	// twice as bright (each channel at most 255) for both; otherwise the
+	// inner colour, and half of it at the sides.
+	ColorStruct full;
+	ColorStruct current;
+	if (IsSupported) { // +0x21
+		full = ColorStruct{Doubled(InnerColor.R), Doubled(InnerColor.G), Doubled(InnerColor.B)}; // +0x41
+		current = full;
+	} else {
+		full = InnerColor;
+		current = Halved(InnerColor);
+	}
+
+	// Thickness pairs of side lines, from the core outward: each pair's
+	// ends move one more step a line, by the eighth's steps (an odd eighth
+	// both coordinates every line; an even one x of the first and y of the
+	// second on odd lines, the other coordinates on even lines). Each pair
+	// is drawn in `current`, which then becomes the inner colour after a
+	// supported beam's first pair, and is halved after any other; the
+	// pairs stop when every halved channel is below 8 (additive) or 0x40
+	// (solid). The Direct3D scene's flag (0x8A0DF0) would skip the drawing
+	// and the colour's step; it is only ever cleared (WinMain, 0x6BB9A0;
+	// see DisplayClass::vt_entry_44), so that branch is left out.
+	Surface * const surface = DSurface::Temp;                   // 0x887314
+	RectangleStruct const * const clip = &DSurface::ViewBounds; // 0x886FA0
+	SideSteps const & steps = SideLines[eighth];
+	bool const oddEighth = (eighth & 1) != 0;
+	Point2D firstStart = start;
+	Point2D firstEnd = end;
+	Point2D secondStart = start;
+	Point2D secondEnd = end;
+	for (int line = 1; line <= Thickness; ++line) { // +0x1C, read each time
+		if (oddEighth) {
+			firstStart = Moved(firstStart, steps.First);
+			firstEnd = Moved(firstEnd, steps.First);
+			secondStart = Moved(secondStart, steps.Second);
+			secondEnd = Moved(secondEnd, steps.Second);
+		} else if ((line & 1) != 0) {
+			firstStart.X += steps.First.X;
+			firstEnd.X += steps.First.X;
+			secondStart.Y += steps.Second.Y;
+			secondEnd.Y += steps.Second.Y;
+		} else {
+			firstStart.Y += steps.First.Y;
+			firstEnd.Y += steps.First.Y;
+			secondStart.X += steps.Second.X;
+			secondEnd.X += steps.Second.X;
+		}
+		if (additive) {
+			surface->DrawRGBMultiplyingLine_AZ(clip, &firstStart, &firstEnd, &current, intensity, startZ, endZ); // slot 16
+			surface->DrawRGBMultiplyingLine_AZ(clip, &secondStart, &secondEnd, &current, intensity, startZ, endZ);
+		} else {
+			unsigned const pixel = Whitened(current, level);
+			surface->DrawLineColor_AZ(clip, &firstStart, &firstEnd, pixel, startZ, endZ, false); // slot 13
+			surface->DrawLineColor_AZ(clip, &secondStart, &secondEnd, pixel, startZ, endZ, false);
+		}
+		if (IsSupported && line == 1) {
+			current = InnerColor;
+			continue;
+		}
+		ColorStruct const next = Halved(current);
+		int const faint = additive ? 8 : 0x40;
+		if (next.R < faint && next.G < faint && next.B < faint) {
+			break;
+		}
+		current = next;
+	}
+
+	// The core line, in the full colour. (With the Direct3D scene, its
+	// triangle list (0x8A0E10) and a ZBuffer the executable makes two
+	// shaded triangles of the beam instead, through 0x4A35A0, 0x4A35F0 and
+	// 0x4A3840; never there, left out as above.)
+	if (additive) {
+		surface->DrawRGBMultiplyingLine_AZ(clip, &start, &end, &full, intensity, startZ, endZ); // slot 16
+		return;
+	}
+	surface->DrawLineColor_AZ(clip, &start, &end, Whitened(full, level), startZ, endZ, false); // slot 13
 }

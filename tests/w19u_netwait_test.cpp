@@ -17,9 +17,12 @@
 // modem gets a scripted connection where a case needs one. The windows are
 // recorders: the dialog made from any template, its items made-up
 // pointers, the messages that matter logged. The string table holds the
-// wait's texts (short stand-ins with the formats' arguments). Pending:
-// the list box's text (0x5E2820) and the modem's reconnection (0x5F0120),
-// handlers that log. The statistics (0x6C6F50) are real since wave 19b:
+// wait's texts (short stand-ins with the formats' arguments). The list
+// box's text (NetShare::List_Add_Text 0x5E2820, real since wave 20a, WOL
+// pass) reaches the box 0x651 through its messages: what it adds (0x4CD,
+// between its two redraw switches 0x49D) is logged as "list -1 <text>"
+// (no colour given: no 0x498); an empty text adds nothing. Pending: the
+// modem's reconnection (0x5F0120), a handler that logs. The statistics (0x6C6F50) are real since wave 19b:
 // their send through tests/w19u_resultsworld.h's online object logs. The system clock is real:
 // the countdowns the cases do not want to run out are long, those they
 // want up are 0, and the seconds shown are chosen so that half a second
@@ -296,6 +299,7 @@ std::intptr_t UserPointer = 0;
 std::intptr_t ListLines = 0;
 bool MakeDialogs = true;
 std::vector<std::pair<void *, std::intptr_t>> Enums;
+bool InListAdd = false; // between List_Add_Line's two 0x49D messages
 
 void * Item(int id)
 {
@@ -330,6 +334,19 @@ void Install_Dialogs()
 	Platform::SendMessageHandler = [](void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 		-> std::intptr_t {
 		int const id = Item_Id(window);
+		if (message == 0x49D) { // List_Add_Line's redraw switch: off (1), then back
+			InListAdd = lParam == 1;
+			return 0;
+		}
+		if (InListAdd) {
+			if (message == 0x4CD) {
+				std::string const text = Narrow(reinterpret_cast<WideChar const *>(lParam));
+				Log.push_back((id == 0x651 ? "list -1 " : "list? -1 ") + text);
+			} else if (message == 0x498) {
+				Log.back() += " colour " + std::to_string(lParam);
+			}
+			return message == 0x18B && id == 0x651 ? ListLines : 0;
+		}
 		if (window == &dialog && message == 0x4A9) {
 			Log.push_back("message 0x4A9 " + std::to_string(lParam));
 		} else if (id == 0x650 && message == 0x4B2) {
@@ -365,6 +382,14 @@ void Install_Dialogs()
 		return 1;
 	};
 	Platform::FocusHandler = [](void *) -> void * { return nullptr; };
+	// The list box is 400 pixels wide: every stand-in line fits.
+	Platform::WindowRectHandler = [](void * window, LTRBStruct * rect) {
+		if (Item_Id(window) != 0x651) {
+			return 0;
+		}
+		*rect = LTRBStruct{0, 0, 400, 100};
+		return 1;
+	};
 	Platform::ClientRectHandler = [](void *, LTRBStruct *) { return 0; };
 	Platform::SystemMetricsHandler = [](int index) { return index == 0x10 ? 640 : 480; };
 }
@@ -708,8 +733,8 @@ void TestAbortBox()
 	time_t const after = std::time(nullptr);
 	Check("box between frames: ended well", result == 0);
 	Check("box between frames: the steps", Log == V{"show 1", "message 0x4A9 1", "mouse release", "mouse show",
-		"text 105 seconds", "list -1 Reconnecting to bob", "list -1 ", "list -1 H2 H4", "list -1 ", "list -1 ",
-		"list -1 H5", "list -1 H1", "list -1 ", "list -1 me votes bob", "delete 0", "top 49", "mouse capture", "destroy"});
+		"text 105 seconds", "list -1 Reconnecting to bob", "list -1 H2 H4", "list -1 H5", "list -1 H1",
+		"list -1 me votes bob", "delete 0", "top 49", "mouse capture", "destroy"});
 	Check("box between frames: the stall", session.MPStats[0].FrameSyncStalls == 1 && session.MPStats[0].CommandCoundStalls == 0);
 	Check("box between frames: the vote", session.unknown_908[2] == 1 && session.unknown_928[16] == 1
 		&& session.unknown_vector_8F0.Count == 0);
@@ -738,8 +763,8 @@ void TestAbortBox()
 	PeerScript = {Sync(50, 0x5555)};
 	result = Wait(0, 600, 0, 6330);
 	Check("Internet box: the lines", result == 0 && Log == V{"show 1", "message 0x4A9 1", "mouse release", "mouse show",
-		"text 105 seconds", "list -1 Reconnecting to bob", "list -1 ", "list -1 H3 H3B H3C", "list -1 ",
-		"list -1 H2 H2B", "list -1 ", "list -1 ", "list -1 H5", "list -1 H1", "list -1 ", "mouse capture", "destroy"});
+		"text 105 seconds", "list -1 Reconnecting to bob", "list -1 H3 H3B H3C", "list -1 H2 H2B", "list -1 H5",
+		"list -1 H1", "mouse capture", "destroy"});
 }
 
 void TestModem()
@@ -1220,9 +1245,6 @@ int main()
 	Global = new ScriptedGlobal(2, 2, 700, 0x1234, 0x4321);
 	Global->Init();
 
-	Pending::Handler list{0x5E2820, [](int color, WideChar const * text, void * box) {
-		Log.push_back((box == Item(0x651) ? "list " : "list? ") + std::to_string(color) + " " + Narrow(text));
-	}};
 	Pending::Handler reconnect{0x5F0120, []() {
 		Log.push_back("reconnect");
 		ReconnectSuspended = SessionClass::Instance.Suspended;

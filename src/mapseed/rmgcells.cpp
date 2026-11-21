@@ -6,9 +6,11 @@
 #include "map/mapclass.h"
 #include "mapseed/mapregionclass.h"
 #include "scenario/scenarioclass.h"
+#include "tactical/tacticalclass.h"
 
 RMGCellDataStruct * RMG::Cells = nullptr; // 0xABED10
 int RMG::MapWidth = 0;                    // 0xABED04
+CellStruct RMG::NoCell{0, 0};             // 0xABE300 (static initializer 0x58B6D0)
 int RMG::MapLimit = 0;                    // 0xABED08
 int RMG::StartCount = 0;                  // 0xABED0C
 CellStruct RMG::StartCells[9] = {};       // 0xABE304
@@ -39,9 +41,13 @@ bool Inside(int x, int y)
 // gamemd 0x58BDC0 RMGCellDataStruct::RMGCellDataStruct() (?)
 RMGCellDataStruct::RMGCellDataStruct()
 {
-	for (int & value : unknown_08) {
-		value = 0;
-	}
+	// Twelve zero dwords in the original: the six doubles are 0.0.
+	unknown_08 = 0.0;
+	unknown_10 = 0.0;
+	unknown_18 = 0.0;
+	unknown_20 = 0.0;
+	unknown_28 = 0.0;
+	unknown_30 = 0.0;
 	Coords = CellStruct{0, 0};
 	MapRegionIndex = 0;
 	unknown_3C = 0;
@@ -131,6 +137,81 @@ void RMG::StartTile(Point2D * tile, int index)
 	}
 	tile->X = 0;
 	tile->Y = 0;
+}
+
+namespace {
+
+// A cell's centre (slot 18, asked twice: the Y of the first answer, the X
+// of the second) as a pixel position (TacticalClass::LeptonsToPixels).
+void CellPixels(CellClass const * cell, int * px, int * py)
+{
+	CoordStruct first;
+	int const y = cell->GetCoords(&first)->Y;
+	CoordStruct second;
+	int const x = cell->GetCoords(&second)->X;
+	TacticalClass::Instance->LeptonsToPixels(x, y, px, py); // 0x887324; 0x6D62E0
+}
+
+} // namespace
+
+// gamemd 0x58B820 RMG::FindStarts() (?)
+void RMG::FindStarts()
+{
+	StartCount = 0; // 0xABED0C
+	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230
+	if (scenario == nullptr || TacticalClass::Instance == nullptr) {
+		return;
+	}
+	for (int i = 0; i < 8; ++i) {
+		if (!scenario->IsDefinedWaypoint(i)) { // 0x68BD80
+			break;
+		}
+		CellStruct waypoint;
+		scenario->GetWaypointCoords(&waypoint, i); // 0x68BCC0
+		CellClass const * const cell = MapClass::Instance.GetCellAt(waypoint); // 0x5657A0
+		int px = 0;
+		int py = 0;
+		CellPixels(cell, &px, &py);
+		CellStruct again; // the waypoint is asked for again
+		scenario->GetWaypointCoords(&again, i);
+		StartCells[StartCount] = again; // 0xABE304
+		StartTiles[StartCount][0] = px / 60; // 0xABE328
+		StartTiles[StartCount][1] = py / 30;
+		++StartCount;
+	}
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	int left = 10000;
+	int top = 10000;
+	int right = 0;
+	int bottom = 0;
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		if (!map.IsWithinUsableArea(cell->MapCoords, true)) { // 0x578460; +0x24
+			continue;
+		}
+		int px = 0;
+		int py = 0;
+		CellPixels(cell, &px, &py);
+		int const tileX = px / 60;
+		int const tileY = py / 30;
+		if (tileX < left) {
+			left = tileX;
+		}
+		if (right < tileX) {
+			right = tileX;
+		}
+		if (tileY < top) {
+			top = tileY;
+		}
+		if (bottom < tileY) {
+			bottom = tileY;
+		}
+	}
+	TileWidth = right - left;   // 0xABEC90
+	TileHeight = bottom - top;  // 0xABECD0
+	TileTop = top;              // 0xABDFD0
+	TileLeft = left;            // 0xABDFD4
+	StartsToScenario(); // in line (the scenario is asked for again)
 }
 
 // gamemd 0x58BB30 RMG::StartsToScenario() (?)

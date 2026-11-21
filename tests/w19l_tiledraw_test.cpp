@@ -20,6 +20,7 @@
 // VERIFIES 0x480180
 // VERIFIES 0x547230
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 #include "w12u_shapespy.h"
 #include "w19l_cellprobe.h"
 
@@ -94,6 +95,11 @@ struct Chain
 	}
 	~Chain()
 	{
+		// The links point into the vector: cut them, or each type's
+		// destructor (real since wave 20a) deletes the next.
+		for (IsometricTileTypeClass & type : Types) {
+			type.NextVariant = nullptr;
+		}
 		for (CellProbe::Picture * picture : Pictures) {
 			delete picture;
 		}
@@ -422,6 +428,7 @@ void TestShadows()
 
 int main()
 {
+	RulesToTheEnd(); // type destructors announce themselves (wave 20a)
 	TestTile();
 	TestBlank();
 	TestShadows();

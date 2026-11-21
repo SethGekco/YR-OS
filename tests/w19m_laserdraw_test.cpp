@@ -10,7 +10,9 @@
 // the +X/-Y diagonal), and the outer steps are the table's. Colours are
 // packed with 5-6-5 shifts. The random outer channels are replayed from a
 // copy of the global randomizer taken before the draw. The house-coloured
-// beam (0x5509F0) is a pending seam whose handler notes the beam.
+// beam (0x5509F0) is real since wave 20a (its own test is
+// tests/w20a_laser_test.cpp): DrawAll is seen handing it over by its
+// lines (one pair of side lines and the core line, all nearly white).
 // VERIFIES 0x550240
 // VERIFIES 0x550260
 #include "fakes.h"
@@ -19,7 +21,6 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "laserdraw/laserdrawclass.h"
-#include "runtime/pending.h"
 #include "runtime/randomizer.h"
 #include "tactical/tacticalclass.h"
 
@@ -283,13 +284,24 @@ void TestDrawAll()
 	house->IsHouseColor = true;
 	LaserDrawClass * const over = Beam(source, CoordStruct{100, 1000, 0}, NoColor, NoColor, false, false);
 	over->Duration = 0; // over: nothing
-	std::vector<LaserDrawClass *> houses;
-	Pending::Handler handler(0x5509F0, [&houses](LaserDrawClass * laser) { houses.push_back(laser); });
 	canvas->Lines.clear();
 	LaserDrawClass::DrawAll();
-	Check("draw all: from the last", canvas->Lines.size() == 2 && canvas->Lines[0].Pixel == (1u << 11)
-		&& canvas->Lines[1].Pixel == InnerPixel);
-	Check("draw all: the house-coloured beam to its own drawing", houses.size() == 1 && houses[0] == house);
+	std::vector<Line> const & lines = canvas->Lines;
+	Check("draw all: from the last", lines.size() == 5 && lines[3].Pixel == (1u << 11) && lines[4].Pixel == InnerPixel);
+	// The house-coloured beam (along -X: eighth 6, whose side steps are
+	// (-1, 1) and (1, -1); the first line moves x, the second y): the
+	// inner colour halved, (100, 50, 25), for the sides, then halved again
+	// below 0x40 everywhere, so one pair; each colour moved 255/256 of the
+	// way to white, 254 a channel, 0xFFFF in 5-6-5.
+	Point2D const start = Screen(source);
+	Point2D const end = Screen(CoordStruct{100, 1000, 0});
+	unsigned const startZ = 3;
+	unsigned const endZ = static_cast<unsigned>(-2);
+	Check("draw all: the house-coloured beam to its own drawing (0x5509F0)", lines.size() == 5
+		&& lines[0].Slot == 13 && lines[1].Slot == 13 && lines[2].Slot == 13
+		&& Ends(lines[0], Plus(start, -1, 0), Plus(end, -1, 0), startZ, endZ) && lines[0].Pixel == 0xFFFFu
+		&& Ends(lines[1], Plus(start, 0, -1), Plus(end, 0, -1), startZ, endZ) && lines[1].Pixel == 0xFFFFu
+		&& Ends(lines[2], start, end, startZ, endZ) && lines[2].Pixel == 0xFFFFu);
 	delete over;
 	delete house;
 	delete second;

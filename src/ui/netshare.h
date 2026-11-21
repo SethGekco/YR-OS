@@ -2,6 +2,7 @@
 
 #include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
+#include "runtime/wstring.h"
 
 #include <cstdint>
 
@@ -226,5 +227,78 @@ void TeamCombosChanged(void * dialog);
 // when none [RandomMap] NumPlayers, or 8 when that is 0 or missing. 0 for
 // an index outside the list or a file that does not load. A __fastcall.
 int MapPlayerCount(int index);
+
+// The player rows as the online game's options read them (wave 20a, WOL
+// pass; helpers of 0x5EA3E0, not converted). Each takes the row in ECX
+// (__fastcall); a row's node is SessionClass PlayerRowNodes[row]. A
+// computer row is one whose node is not null and is one of the three
+// computer placeholders (inline; unlike IsAINode a null node is none).
+
+// (?) Whether row `row` is a computer row or its player has accepted
+// (the node's mark, +0x77, is 1). Deliberate change: an empty row (null
+// node) is not (the executable reads the mark through null).
+bool RowIsSettled(int row);
+
+// (?) Row `row`'s country: a computer row's Config.AISlots Countries
+// entry; the open, closed and waiting rows -2, or in a LAN or Internet
+// game (GameMode 3 or 4) with a game mode its slot 10 (vt_entry_28); the
+// open observer row -3; a player's its node's GetCountry (deliberate
+// change: an empty row, a null node, keeps the value before; the
+// executable calls through null).
+int RowCountry(int row);
+
+// (?) Row `row`'s colour, start position and team: a computer row's
+// AISlots Colors, Starts or Allies entry; -2 for the open, closed,
+// waiting and open observer rows; otherwise the node's GetColor,
+// GetStartPoint or GetTeam (deliberate change: -2 for an empty row, a
+// null node, which the executable calls through).
+int RowColor(int row);
+int RowStart(int row);
+int RowTeam(int row);
+
+// (?) The accept mark control of row `row`: 0x6D2 + row for 0 to 7, else
+// -1.
+int RowAcceptControl(int row);
+
+// (?) The eight rows' colours, start positions or teams (as RowColor,
+// RowStart, RowTeam) as text: each "%d," (sprintf into 4 bytes, appended
+// with strcat) after `out` is emptied. Quirk kept: a value of three or more
+// characters (with the comma, -10 and below or 100 and up) overruns the
+// four bytes in the executable; here the text is whole (Deliberate).
+void RowColorsText(char * out);
+void RowStartsText(char * out);
+void RowTeamsText(char * out);
+
+// (?) Each row's start position (as RowStart) selected in its start combo
+// (GDlgSupp::ControlCId, SelectStart) of `dialog`; the same for the teams
+// (ControlDId, SelectTeam).
+void SelectRowStarts(void * dialog);
+void SelectRowTeams(void * dialog);
+
+// (?) Texts of the game's options the online lobby builds and compares
+// (0x5EA3E0, not converted): the rows' colours (RowColorsText) and the
+// text they were before, and a text built at 0xAC0B10 with its copy at
+// 0xAC0EA4. Sizes up to the next global the code uses (the last as the
+// one it copies). Named by behavior.
+extern char OldColorsText[0x24];   // 0xAC0AC8
+extern char ColorsText[0x24];      // 0xAC0AEC
+extern char OptionsText[0x38];     // 0xAC0B10
+extern char OldOptionsText[0x38];  // 0xAC0EA4
+
+// (?) The four texts emptied (their first byte 0), so that the next
+// options are all sent.
+void ClearOptionTexts();
+
+// (?) Game::ObserverMode read from the settings INI (CCINIClass::
+// INI_RA2MD): [MultiPlayer] ObserverMode, 0 by default. Called through a
+// pointer.
+void ReadObserverMode();
+
+// (?) The hash of a name for the online code's dictionaries (their
+// HashFunction, a __fastcall with the key in ECX): the length, then for
+// each character (signed, as char) the character and its index added and
+// the sum rotated left by 8 bits. The wide one reads 16-bit characters.
+unsigned HashName(Wstring const & name);
+unsigned HashWideName(WideWstring const & name);
 
 } // namespace NetShare

@@ -357,6 +357,38 @@ SessionClass::~SessionClass()
 	// 0x43AE50 and 0x431B80), by the language here.
 }
 
+#include "session/multimission.h"
+
+// gamemd 0x69A1F0 SessionClass::Free_Lists() (?)
+void SessionClass::Free_Lists()
+{
+	for (int i = 0; i < MultiMission.Count; ++i) { // +0x6A0
+		::MultiMission * const mission = MultiMission.Items[i]; // +0x694
+		if (mission != nullptr) {
+			// The destructor inlined: Modes (+0x1A4, VectorClass<Wstring>'s
+			// vtable 0x7F1294 stored) cleared by VectorClass<Wstring>::Clear
+			// (0x69CB00), Players (+0x188, 0x7F1274 stored) by its Clear's
+			// work in line, then the free (0x7C8B3D). Here the members'
+			// destructors do it: the Wstring vectors' own storage functions
+			// (wstring.cpp) delete[] the block as 0x69CB00 does, so the
+			// names' buffers are freed too.
+			delete mission;
+		}
+	}
+	MultiMission.Clear(); // slot 3
+	for (int i = 0; i < InitStrings.Count; ++i) { // +0x2924
+		::operator delete(InitStrings.Items[i]); // +0x2918; 0x7C8B3D, unchecked
+	}
+	InitStrings.Clear(); // slot 3
+	for (int i = 0; i < PhoneBook.Count; ++i) { // +0x290C
+		PhoneEntryType * const entry = PhoneBook.Items[i]; // +0x2900
+		if (entry != nullptr) {
+			::operator delete(entry); // 0x7C8B3D
+		}
+	}
+	PhoneBook.Clear(); // slot 3
+}
+
 // gamemd 0x69BBE0 SessionClass::IsInGameFrameActive() const
 bool SessionClass::IsInGameFrameActive() const
 {

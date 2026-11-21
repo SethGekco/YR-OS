@@ -19,6 +19,9 @@ struct FindData
 {
 	unsigned Attributes = 0;  // +0x00  dwFileAttributes
 	char FileName[260] = {};  // +0x2C  cFileName
+	// The 8.3 name, empty when the long name is one already (and always
+	// from the host default: the host has no short names).
+	char AlternateFileName[14] = {}; // +0x130  cAlternateFileName
 };
 
 // INVALID_HANDLE_VALUE, what Find_First answers when nothing matches.

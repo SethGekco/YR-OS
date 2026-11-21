@@ -114,28 +114,11 @@ namespace Seam {
 // radar/radarpanels.cpp; HouseClass::AcceptDefeat calls it on
 // RadarClass::Instance. No forwarder is open here.)
 
-// Wave 19b: the selection commands of UICmnds.cpp (upper range) that the
-// keyboard commands of command/commandkeys.cpp call; handler signatures
-// void(bool) and void(). `shiftUp` is the command key's Shift bit (0x100)
-// clear, passed in CL.
-//
-// (?) 0x732280, the combatant selection: CombatantSelectCommandClass::
-// Execute (0x5367F0) calls it.
-void Game_CombatantSelect(bool shiftUp);
-
-// (?) 0x733380, the health navigation: HealthNavCommandClass::Execute
-// (0x536950) calls it.
-void Game_HealthNav(bool shiftUp);
-
-// (?) 0x7336C0, the veterancy navigation: VeterancyNavCommandClass::
-// Execute (0x5369F0) calls it.
-void Game_VeterancyNav(bool shiftUp);
-
-// (?) The select-by-type key going down (0x732CA0: Game::TypeSelecting set
-// and the time noted) and up (0x732CC0: cleared; within 500 ms the
-// selection by type, 0x732950, and the sidebar redrawn).
-// TypeSelectCommandClass::Execute (0x5368B0) calls them.
-void Game_BeginTypeSelect();
-void Game_EndTypeSelect();
+// (Wave 19b opened five for the selection commands of UICmnds.cpp:
+// 0x732280 Game::CombatantSelect, 0x733380 Game::HealthNav, 0x7336C0
+// Game::VeterancyNav, 0x732CA0 Game::BeginTypeSelect and 0x732CC0
+// Game::EndTypeSelect; converted in wave 20a, game/typeselecting.cpp; the
+// keyboard commands of command/commandkeys.cpp call them directly. No
+// forwarder is open here.)
 
 } // namespace Seam

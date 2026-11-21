@@ -5,6 +5,7 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
+#include "foggedobject/foggedobjectclass.h"
 #include "game/gameoptionsclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -381,4 +382,104 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 		}
 	}
 	return action;
+}
+
+// gamemd 0x51F800 InfantryClass::MouseOverCell(CellStruct const *, bool, bool) const
+int InfantryClass::MouseOverCell(CellStruct const * cell, bool checkFog, bool ignoreForce) const
+{
+	if (!Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
+		return 0;
+	}
+	InfantryClass * const self = const_cast<InfantryClass *>(this);
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	int action = FootClass::MouseOverCell(cell, checkFog, ignoreForce); // 0x4DDDE0
+	// The last step of every answer but the tunnel's: nothing to do for a
+	// controllable soldier of the player's (not a jumpjet) is NoMove.
+	auto last = [&](int answer) {
+		if (Owner->IsControlledByCurrentPlayer() && answer == 0 && !Type->JumpJet && IsControllable()) { // slot 40
+			answer = 2;
+		}
+		return answer;
+	};
+	// A healer (negative combat damage) of the player's: GuardArea for Attack.
+	if (self->CombatDamage(-1) < 0 && Owner->IsControlledByCurrentPlayer() && action == 5) { // 0x6F3970
+		action = 0x1A;
+	}
+	// A jumpjet soldier neither moves nor fails to move at a tunnel mouth
+	// or near a tunnel: no action.
+	if (Type->JumpJet && (action == 1 || action == 2)) { // +0x6C0; +0xD94
+		if (map.GetCellAt(*cell)->IsAtTunnelMouth() || map.GetCellAt(*cell)->IsNearTunnel()) { // 0x5657A0; 0x484AE0, 0x484D60
+			action = 0;
+		}
+	}
+	bool deployed = false;
+	if (Owner->IsControlledByCurrentPlayer() && Type->Deployer) { // +0xEC8
+		Sequence const now = SequenceAnim; // +0x6C4
+		deployed = now == Sequence::Deploy || now == Sequence::Deployed || now == Sequence::DeployedFire
+			|| now == Sequence::DeployedIdle;
+	}
+	if (deployed && (action == 1 || action == 5)) {
+		// A deployed soldier does not move (NoMove) and fires only as a
+		// DeployFire type at a cell its weapon reaches (the middle of the
+		// cell on the ground); other answers stay.
+		bool fires = false;
+		if (action == 5 && Type->DeployFire) { // +0x6AC
+			int const weapon = SelectWeapon(nullptr); // slot 185
+			CoordStruct const middle{cell->X * 256 + 128, cell->Y * 256 + 128, 0};
+			fires = IsCloseEnough3D(&middle, weapon); // slot 89
+		}
+		if (!fires) {
+			action = 2;
+		}
+	} else if (action == 1 && map.GetCellAt(*cell)->Tile_Is_Tunnel()) { // 0x484AB0
+		// Into a tunnel: 0x23 when the soldier may enter it, else 0x24.
+		return map.GetCellAt(*cell)->CanEnterTunnel(this) ? 0x23 : 0x24; // 0x484F10
+	}
+
+	// Under the fog (the scenario's FogOfWar, with `checkFog`): the first
+	// fogged building of the cell (its flag at +0x74 set) and the type of
+	// its first picture. When none is found the scan leaves its last
+	// entry, which only matters with a type.
+	CellClass * const target = map.GetCellAt(*cell);
+	FoggedObjectClass * fogged = nullptr;
+	BuildingTypeClass * foggedType = nullptr;
+	if ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::FogOfWar)) != 0 && checkFog // 0xA8B230 +0x00
+		&& target->FoggedObjects != nullptr) { // +0x28
+		DynamicVectorClass<FoggedObjectClass *> const & list = *target->FoggedObjects;
+		for (int i = 0; i < list.Count; ++i) {
+			FoggedObjectClass * const entry = list.Items[i];
+			if (entry->unknown_74 && entry->CoveredType == AbstractType::Building) { // +0x74, +0x30
+				fogged = entry;
+				// Deliberate change: the original reads the first picture
+				// (DrawRecords.Items, +0x60) without looking at the count; a
+				// fogged building without one counts as having no type.
+				if (entry->DrawRecords.Count > 0) {
+					foggedType = static_cast<BuildingTypeClass *>(entry->DrawRecords.Items[0].Type);
+				}
+				break;
+			}
+		}
+	}
+	if (Type->Engineer && foggedType != nullptr && Owner->IsControlledByCurrentPlayer()) { // +0xEC3
+		if (foggedType->BridgeRepairHut) { // +0x16B6
+			// GRepair (0x1D) when the hut's bridge is down, else NoGRepair
+			// (0x20). Quirk kept: FoggedObjectClass does not override
+			// slot 18 (its entry is AbstractClass's 0x4104C0), so the
+			// position is (0, 0, 0) and the bridge looked for is the one
+			// near cell (0, 0), not the hut's.
+			CoordStruct buffer;
+			CoordStruct const & where = *fogged->GetCoords(&buffer); // slot 18
+			CellStruct const hut{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
+			action = map.IsLinkedBridgeDestroyed(hut) ? 0x1D : 0x20; // 0x587410
+			return last(action);
+		}
+		if (foggedType->Repairable) { // +0xCCC
+			action = 9;
+			return last(action);
+		}
+	}
+	if (action == 5 && !IsArmed()) { // slot 171
+		action = 0x3B;
+	}
+	return last(action);
 }

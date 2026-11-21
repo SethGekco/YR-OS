@@ -9,10 +9,6 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x50fbd0	36	0x7eaa7c	4	DynamicVectorClass<bool>	bool	differs	yes	builtin	DynamicVectorClass::FindItemIndex	-	bool	1	src/runtime/vectorclass.cpp	-	-
 0x58a630	163	0x7ed540	0	DynamicVectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x658c60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
 0x58a840	163	0x7ed520	0	DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x658c60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	12	-	-	-
-0x5ac640	13	0x7eda4c	6	VectorClass<double>	double	differs	yes	builtin	VectorClass::GetItem	-	double	8	src/runtime/vectorclass.cpp	0x7eda6c:6	-
-0x5ad0f0	62	0x7eda4c	1	VectorClass<double>	double	differs	yes	builtin	VectorClass::operator==	-	double	8	src/runtime/vectorclass.cpp	0x7eda6c:1	-
-0x5ad220	66	0x7eda4c	4	VectorClass<double>	double	differs	yes	builtin	VectorClass::FindItemIndex	-	double	8	src/runtime/vectorclass.cpp	-	-
-0x5ad350	52	0x7eda6c	4	DynamicVectorClass<double>	double	differs	yes	builtin	DynamicVectorClass::FindItemIndex	-	double	8	src/runtime/vectorclass.cpp	-	-
 0x5d5080	42	0x7eec8c	3	DynamicVectorClass<HWND__*>	HWND__*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
 0x5d50b0	27	0x7eec8c	5	DynamicVectorClass<HWND__*>	HWND__*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
 0x5d50d0	13	0x7eecac	6	VectorClass<HWND__*>	HWND__*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7eec8c:6	-
@@ -35,16 +31,10 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x628bb0	339	0x7ef770	2	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	260	-	-	-
 0x628d80	70	0x7ef770	4	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	260	-	-	-
 0x658c60	163	0x7f042c	0	DynamicVectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	16	-	-	src/radar/radarclass.cpp
-0x69c500	83	0x7f12b4	3	DynamicVectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	DynamicVectorClass::Clear	-	Wstring	4	src/runtime/wstring.cpp	-	-
 0x69c580	29	0x7f1294	6	VectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	VectorClass::GetItem	-	Wstring	4	src/runtime/wstring.cpp	0x7f12b4:6	-
 0x69c970	76	0x7f1294	1	VectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	VectorClass::operator==	-	Wstring	4	src/runtime/wstring.cpp	0x7f12b4:1	-
-0x69c9c0	320	0x7f1294	2	VectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	VectorClass::SetCapacity	-	Wstring	4	src/runtime/wstring.cpp	-	-
-0x69cb00	80	0x7f1294	3	VectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	VectorClass::Clear	-	Wstring	4	src/runtime/wstring.cpp	-	-
 0x69cb50	74	0x7f1294	4	VectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	VectorClass::FindItemIndex	-	Wstring	4	src/runtime/wstring.cpp	-	-
-0x69cbc0	313	0x7f12b4	2	DynamicVectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	DynamicVectorClass::SetCapacity	-	Wstring	4	src/runtime/wstring.cpp	-	-
 0x69cd00	59	0x7f12b4	4	DynamicVectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	DynamicVectorClass::FindItemIndex	-	Wstring	4	src/runtime/wstring.cpp	-	-
-0x69d4b0	111	0x7f1294	0	VectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	VectorClass::~VectorClass	-	Wstring	4	src/runtime/wstring.cpp	-	-
-0x69d520	111	0x7f12b4	0	DynamicVectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	DynamicVectorClass::~DynamicVectorClass	-	Wstring	4	src/runtime/wstring.cpp	-	-
 0x74bf90	13	0x7f65f4	6	VectorClass<unsigned char>	unsigned char	differs	yes	builtin	VectorClass::GetItem	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
 0x74bff0	60	0x7f65f4	1	VectorClass<unsigned char>	unsigned char	differs	yes	builtin	VectorClass::operator==	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
 0x74c030	167	0x7f65f4	2	VectorClass<unsigned char>	unsigned char	differs	yes	builtin	VectorClass::SetCapacity	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-

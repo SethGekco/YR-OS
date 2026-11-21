@@ -6,7 +6,13 @@
 #include "graphics/shpstruct.h"
 #include "drawing/shapedraw.h"
 #include "platform/mouse.h"
+#include "platform/sleep.h"
+#include "platform/thread.h"
+#include "platform/window.h"
+#include "platform/wintimer.h"
 #include "platform/windowops.h"
+#include "ui/mousethreadclass.h"
+#include "ui/sessionipb.h"
 
 // gamemd 0x7BA320 WWMouseClass::IsRefCountNegative()
 bool WWMouseClass::IsRefCountNegative() const
@@ -56,16 +62,23 @@ WWMouseClass * WWMouseClass::Instance = nullptr; // 0x887640
 
 bool WWMouseClass::unknown_B78160 = false; // 0xB78160
 
-// Not a game function: the block 0x7B9930 and 0x7B9C30 carry inlined.
+// Not a game function: the block 0x7B9930 and 0x7B9C30 carry inlined
+// (RestoreUnderCursor's body under the mutex).
 void WWMouseClass::EraseCursor()
 {
 	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
+	RestoreUnderCursor(); // 0x7B9040, inlined there
+	Platform::Mouse_Unlock(); // ReleaseMutex
+}
+
+// gamemd 0x7B9040 WWMouseClass::RestoreUnderCursor() (?)
+void WWMouseClass::RestoreUnderCursor()
+{
 	if (SavedRect.Width > 0 && SavedRect.Height > 0 && DrawSurface != nullptr && SavedBackground != nullptr) { // +0x50, +0x54, +0x24, +0x44
 		RectangleStruct const to{SavedRect.X + ConfiningRect.X, SavedRect.Y + ConfiningRect.Y, SavedRect.Width, SavedRect.Height};
 		RectangleStruct const from{0, 0, SavedRect.Width, SavedRect.Height};
 		DrawSurface->CopyFromPart(&to, SavedBackground, &from, false, true); // slot 2
 	}
-	Platform::Mouse_Unlock(); // ReleaseMutex
 }
 
 // gamemd 0x7B9930 WWMouseClass::HideCursor()
@@ -144,20 +157,110 @@ void WWMouseClass::DrawCursorOn(Surface * surface, int x, int y)
 	Drawing::DrawSurface(surface, MousePalette, &source, &part, &where, clip, nullptr, nullptr, 0, 0, 1000, 0, 0); // 0x4AF2A0
 }
 
-// Not a game function: the block 0x7B9750 and 0x7B9A60 carry inlined.
+// Not a game function: the block 0x7B9750 and 0x7B9A60 carry inlined
+// (SaveUnderCursor's body and the draw, under the mutex).
 void WWMouseClass::PlaceCursor()
 {
 	LockMutex(); // inlined
+	SaveUnderCursor(); // 0x7B8F30, inlined there
+	DrawCursorOn(DrawSurface, 0, 0); // 0x7B93F0
+	Platform::Mouse_Unlock();
+}
+
+// gamemd 0x7B8F30 WWMouseClass::SaveUnderCursor() (?)
+void WWMouseClass::SaveUnderCursor()
+{
 	if (AllocateBuffers() && DrawSurface != nullptr) { // 0x7B8C60; +0x24
 		RectangleStruct bounds;
-		GetCursorRect(&bounds); // 0x7B8E80 (inlined in ShowCursor and CaptureMouse)
+		GetCursorRect(&bounds); // 0x7B8E80, inlined: the frame's bounds under the mutex when there is an image
 		SavedRect = bounds; // +0x48
 		RectangleStruct const from{ConfiningRect.X + bounds.X, bounds.Y + ConfiningRect.Y, bounds.Width, bounds.Height}; // +0x2C, +0x30
 		RectangleStruct const to{0, 0, bounds.Width, bounds.Height};
 		SavedBackground->CopyFromPart(&to, DrawSurface, &from, false, true); // +0x44, slot 2
 	}
-	DrawCursorOn(DrawSurface, 0, 0); // 0x7B93F0
+}
+
+int WWMouseClass::MouseThreadRunning = 0;  // 0xB7816C
+void * WWMouseClass::MutexHandle = nullptr; // 0xB78168
+bool WWMouseClass::NeedsRedraw = false;     // 0xB78170
+
+MouseThreadClass Game::MouseThread; // 0xB78138
+
+// gamemd 0x7BA090 WWMouseClass::Update() (?)
+void WWMouseClass::Update()
+{
+	if (DrawSurface == nullptr) { // +0x24
+		return;
+	}
+	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
+	int x = 0;
+	int y = 0;
+	if (SessionIpb::Get_Mode() != 0) { // 0x53E720
+		x = XY1.X; // +0x1C
+		y = XY1.Y; // +0x20
+	} else {
+		Point2D cursor{};
+		Platform::Get_Cursor_Pos(&cursor); // 0x7E13C0
+		x = cursor.X;
+		y = cursor.Y;
+		func_44(&x, &y); // slot 17
+		XY1.X = x;
+		XY1.Y = y;
+	}
+	bool const ready = DrawSurface->vt_entry_68(0, 0); // slot 26
+	bool const redraw = NeedsRedraw; // 0xB78170, read after the slot
+	if (!ready && !redraw) {
+		Unknown_14.X = x; // +0x14
+		Unknown_14.Y = y; // +0x18
+		NeedsRedraw = true;
+		Platform::Mouse_Unlock(); // ReleaseMutex (0x7E1198)
+		return;
+	}
+	Platform::Mouse_Lock(); // a second hold
+	if (x != Unknown_14.X || y != Unknown_14.Y || redraw) {
+		if (IsCaptured() && !IsRefCountNegative() && DSurface::IsFocused) { // slots 7, 2; 0xA8ED80
+			Platform::Mouse_Lock();
+			RestoreUnderCursor(); // 0x7B9040
+			Platform::Mouse_Unlock();
+		}
+		Unknown_14.X = x;
+		Unknown_14.Y = y;
+		if (IsCaptured() && !IsRefCountNegative() && DSurface::IsFocused) {
+			Platform::Mouse_Lock();
+			SaveUnderCursor(); // 0x7B8F30
+			DrawCursorOn(DrawSurface, 0, 0); // 0x7B93F0
+			Platform::Mouse_Unlock();
+		}
+	}
 	Platform::Mouse_Unlock();
+	NeedsRedraw = false;
+	Platform::Mouse_Unlock();
+}
+
+// gamemd 0x7B84D0 WWMouseClass::UpdateActive() (?)
+void WWMouseClass::UpdateActive()
+{
+	if (MouseThreadRunning == 0 && ActiveMouse != nullptr) { // 0xB7816C, 0xB78164
+		ActiveMouse->Update(); // 0x7BA090, a tail jump
+	}
+}
+
+// gamemd 0x7B86B0 WWMouseClass::StopMouseThread() (?)
+void WWMouseClass::StopMouseThread()
+{
+	if (MouseThreadRunning != 0) { // 0xB7816C
+		Game::MouseThread.IsInactive = 1; // 0xB78138
+		while (Game::MouseThread.IsStopped == 0) { // 0xB78140, read anew each time round
+			Platform::Sleep_For(0); // 0x7E11F0
+		}
+		Platform::Thread_Wait(Game::MouseThread.ThreadHandle, 5000); // 0x7E11DC; 0xB78154
+		Platform::Thread_Close(Game::MouseThread.ThreadHandle);      // 0x7E11E0
+		MouseThreadRunning = 0;
+	}
+	if (MutexHandle != nullptr) { // 0xB78168
+		Platform::Close_Handle(MutexHandle); // 0x7E11E0
+		MutexHandle = nullptr;
+	}
 }
 
 // gamemd 0x7B9750 WWMouseClass::ShowCursor()

@@ -17,6 +17,7 @@
 // VERIFIES 0x543A90
 // VERIFIES 0x543990
 // VERIFIES 0x5439F0
+#include "w12a_typerules.h"
 #include "w15u_memstorage.h"
 
 #include "abstracttype/abstracttypeclass.h"
@@ -329,6 +330,7 @@ void TestSaveLoad()
 		unread.Load(&failing) == static_cast<long>(0x80030003u) && unread.CellColors.Count == 1);
 	unread.CellColors.Clear();
 	tile.CellColors.Clear();
+	tile.NextVariant = nullptr; // the destructor deletes its variant (real since wave 20a)
 	LightConvertClass::Array.Clear();
 	SwizzleManagerClass::Instance.Swizzles_Old.Clear();
 	SwizzleManagerClass::Instance.Swizzles_New.Clear();
@@ -386,6 +388,7 @@ void TestTile()
 
 int main()
 {
+	RulesToTheEnd(); // type destructors announce themselves (wave 20a)
 	TestSmallSlots();
 	TestPointerExpired();
 	TestCrc();

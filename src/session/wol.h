@@ -41,9 +41,8 @@ extern int Tournament; // 0xB779C4
 
 // (?) The ladder records the internet code keeps, keyed by the lower-case
 // login name: Ladders (0xB77D80) normally, TournamentLadders (0xB768C0)
-// while Tournament is 2. Empty until the internet code (not converted)
-// fills them; their start-up constructors are not converted. Named by
-// behavior.
+// while Tournament is 2. Empty (128 buckets, NetShare::HashName) until the
+// internet code (not converted) fills them. Named by behavior.
 extern Dictionary<Wstring, TLadder> Ladders;           // 0xB77D80
 extern Dictionary<Wstring, TLadder> TournamentLadders; // 0xB768C0
 
@@ -63,6 +62,13 @@ extern unsigned GameFlags; // 0xB76B30
 // (?) Whether the game is an internet one (SessionClass GameMode 4) with
 // GameFlags bit 0x100 set. Named by behavior.
 bool IsTeamLockedGame();
+
+// (?) The online code's pump (0x77F900, 2051 bytes, not converted): up to
+// 100 window messages dispatched, the connection's timers and the online
+// objects serviced; its answer's low byte is always clear (false). The
+// online dialogs' controls call it as their ShouldStop (slot 4, the jump
+// 0x77D200). A pending seam (wave 20a). Named by behavior.
+bool Pump();
 
 // (?) The tournament kind of the internet game being set up (0xB76B24);
 // the game's start copies it into Tournament (2 when the teams are
@@ -271,7 +277,8 @@ extern char FindName[64]; // 0xB76E28
 // narrowed into a player's name and FindName, the chat object asked to
 // find him (RequestFind). With no name, TXT_NO_NAME (0x2E6C, used as a
 // format with no arguments) goes to the top dialog's chat lists (controls
-// 0x53F and 0x5B5, colour -1: 0x5E2700, 0x5E2790, not converted) and,
+// 0x53F and 0x5B5, colour -1: NetShare::Print_To_Chat_Output and
+// Print_To_Chat_Output_5B5, which format it again) and,
 // with the in-game frame up, to the message list (colour 0, style 0x16).
 // 1 either way. A __fastcall (`text` in ECX). Named by behavior.
 int Online_Command(WideChar const * text);
@@ -298,5 +305,13 @@ int Page_Command(WideChar const * text);
 // online command's TXT_NO_NAME goes: 2. Otherwise a message, when there is
 // one, is paged to the pager: 1. A __fastcall. Named by behavior.
 int Reply_Command(WideChar const * text);
+
+// Not game functions: what the online code shares. Wonline_Text is the
+// string table's text of `label` as wonline.cpp asks for it (its file name
+// 0x84A430 and `line`; 0x734E60); Chat_List_Message puts `text` on the
+// message list as the online code does (no name, colour 0, the gadgets'
+// colour scheme, style 0x16, MessageDelay * 900 frames chopped).
+WideChar const * Wonline_Text(char const * label, int line);
+void Chat_List_Message(WideChar const * text);
 
 } // namespace WOL

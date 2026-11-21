@@ -3898,6 +3898,90 @@ stands at 15,092 converted or verified functions, 74.6% of code bytes, and
   GraphicMenu item family 0x4F3A50..0x4F4000; the stale MERGE note in
   `ui/tooltipmanager.h` (0x537EF0 is converted).
 
+## Decisions of wave 20a (2026-11-21)
+
+Three subsystem agents at once, each on its own files: foundation (65
+functions with its StartScenario fork, `tests/w20a_*`), random map generator
+(89 functions, 75,623 bytes, `tests/w20r_*`) and WOL (78 functions, 9,936
+bytes, `tests/w20w_*`). Pending seams went from 25 to 18. The ledger stands
+at 15,325 converted or verified functions, 78.1% of code bytes, and 1,180
+tests.
+
+- Foundation: Game::FreeGameData 0x6BE1C0 with
+  DirectDrawWrap::DisposeOfStuff, SessionClass::Free_Lists, the pip shapes
+  and the debug pages; CPU::Speed; PlayerProfile (constructor, Default,
+  Load, Save, the month names); the type-select and health / veterancy
+  navigation (commandkeys calls them directly now); the
+  IsometricTileTypeClass destructor 0x544A70; LaserDrawClass::DrawHouseColor
+  0x5509F0; WWMouseClass Save / RestoreUnderCursor, Update and
+  StopMouseThread; AudioDeviceTag::Create and the stream service start /
+  stop; the ScenarioClass constructor 0x6832C0, AssignHouses 0x687F10 and
+  StartScenario 0x683AB0; SessionClass CreateConnections 0x697B70 and
+  ReadScenarioDescriptions 0x699980 with MultiMission; the Wstring vector
+  storage functions; InfantryClass UpdatePosition 0x519630, MouseOverCell
+  and UpdateIdleAction.
+- Random map generator: MapSeedClass::Generate 0x598960, InitMap 0x599650
+  and ReadGeneratorRules 0x5981F0 with every stage of a land map: the region
+  grow and split (MapRegionClass), the region connection with bridges and
+  ramps, starts and tech buildings, tiberium, hills (the corner grid), the
+  temperate LATs, rock and tree patches, cliffs and shores. Land maps
+  (MapType 3 and 4 without water) run end to end in
+  `tests/w20r_generate_test.cpp`; the water layouts 0x59AD10, 0x59AFA0,
+  0x59B200 and the sea and lake builders 0x59D510, 0x59C920 (about 24 KB
+  with their callees) are its own pending calls.
+- WOL: the chat output list (List_Add_Line, List_Add_Text,
+  Print_To_Chat_Output; the foundation's forwarders are closed); the network
+  lobby row helpers; the chat, net-util and download event sinks as COM
+  objects (14 of 48 chat slots, 3 of 10 net-util slots, every download
+  slot); the WOL dictionaries and lists; the dialog controls.
+- Modelling: a heap's slot block is sized by the host pointer size (the
+  executable's n * 4 + 4 is noted); the Wstring vectors store their items
+  with array new through their own storage functions in
+  `runtime/wstring.cpp` and cannot be copied; ReadScenarioDescriptions uses
+  CCINIClass where the executable has a plain INIClass, calling the INIClass
+  Load and Clear explicitly; the random map draws go through
+  MapSeed_DrawScaled and MapSeed_DrawIndex (DrawIndex(0) is 0, as the
+  unsigned compare gives); Direct3D branches gated on 0x8A0DEF or 0x8A0DF0
+  stay out with their helpers; a function the ledger does not list is tested
+  without a VERIFIES line.
+- Deliberate changes, each commented: a null debug page or bad index is
+  skipped and Printf uses vsnprintf(256); CPU::Speed returns 0 where the
+  executable divides by zero; AudioDeviceTag::Create rejects slots outside
+  0..16; AssignHouses marks only the first 8 players taken; the computer
+  player's name is capped at 20 characters; an infantry with no locomotor
+  counts as not moving; MouseOverCell checks DrawRecords.Count; the YRO
+  description buffer is 0x2D characters; Read_Map_Header frees the block the
+  executable leaks; the generator's lighting-list reads give 0 outside the
+  list, the NumPlayers row is clamped to 0..6 and the description copy is
+  bounded at 127 characters.
+- Quirks kept: the wide ReplaceAll's doubled wcsncat count; a colour of -1
+  restarts AssignHouses' colour search; FreeGameData deletes from the front,
+  clears 0x8870C0 twice and keeps the module pointer after FreeLibrary;
+  MouseOverCell takes the fogged hut's position from slot 18; the PKT pass
+  does not clear the INI between files and the YRM modes buffer is never
+  cleared; SetRequiredCD maps any disc >= 0 to 2; the map size's 1.2 clamp
+  chops (91, not 92).
+- Test rules: tests that reach Game::ShutDown run FreeGameData for real, so
+  everything it deletes is on the heap (static surfaces set
+  DirectDrawWrap::Disposed); tile types have a real destructor, so tests
+  that destroy them need Rules and cut NextVariant links to stack or static
+  types; tests that reach the command keys or the navigation lend an empty
+  or typed TechnoClass::Array; chat and list output is observed through the
+  list-box stand-in (0x49D, 0x4CD, 0x498); DSurface fills need
+  DSurface::IsFocused; random map tests swap the Uniform draw when the
+  randomizer is Disabled (GaussianRandom loops forever otherwise) and set
+  MapCoordBounds on the W10a world.
+- Owed to the next pass: the generator's water (0x59AD10, 0x59AFA0,
+  0x59B200, 0x59D510, 0x59C920 and their callees 0x59A8F0, 0x59BBC0,
+  0x59B940, 0x59BAB0, 0x59E740, 0x5A0160, 0x5A0410, 0x5A08D0);
+  ScenarioClass::Read_Scenario 0x684620 and Dropship_Loadout 0x4B6C30
+  (StartScenario calls them); NullModem_Reconnect 0x5F0120; the net wait
+  dialog procedure 0x64AE50; DebugPages::Show 0x5BC3C0;
+  NetShare::Answer_Query 0x5DFE00; the WOL message pump (2,051 bytes); the
+  generator's forwarders TerrainTypeClass::FindIndex 0x71DD80,
+  PreviewClass::SendPreview 0x5E7EB0, RulesClass::Init 0x6686C0 and
+  ScenarioClass::ReadScenarioINI 0x686B20.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

@@ -13,7 +13,6 @@
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
 #include "rules/rulesclass.h"
-#include "runtime/pending.h"
 #include "runtime/pkey.h"
 #include "ipx/nullmodemclass.h"
 #include "movie/movie.h"
@@ -23,6 +22,45 @@
 #include "session/wol.h"
 #include "ui/progressscreenclass.h"
 #include "audio/audiocontroller.h"
+#include "building/buildingclass.h"
+#include "command/commandclass.h"
+#include "convert/colorscheme.h"
+#include "convert/convertclass.h"
+#include "copyprotection/copyprotection.h"
+#include "drawing/videomodeset.h"
+#include "file/cdfileclass.h"
+#include "file/filesystem.h"
+#include "game/debugpages.h"
+#include "game/gameclear.h"
+#include "game/uicommands.h"
+#include "graphics/abuffer.h"
+#include "graphics/pipshapes.h"
+#include "graphics/shpstruct.h"
+#include "graphics/sidebarpalette.h"
+#include "graphics/surface.h"
+#include "graphics/zbuffer.h"
+#include "ini/cciniclass.h"
+#include "ionblast/ionblastclass.h"
+#include "isotiletype/isometrictiletypeclass.h"
+#include "lighting/lightconvertclass.h"
+#include "particle/particleclass.h"
+#include "planning/planningtokenclass.h"
+#include "platform/module.h"
+#include "platform/window.h"
+#include "radar/radarclass.h"
+#include "radar/radareventclass.h"
+#include "runtime/buffer.h"
+#include "sidebar/sidebarclass.h"
+#include "spotlight/spotlightclass.h"
+#include "tactical/tacticalclass.h"
+#include "text/stringtable.h"
+#include "theme/themeclass.h"
+#include "ui/loadprogressmanager.h"
+#include "ui/ownerdraw.h"
+#include "ui/sessionipb.h"
+#include "ui/shapebuttonclass.h"
+#include "ui/ui.h"
+#include "unit/unitclass.h"
 #include "audio/vocclass.h"
 #include "audio/voxclass.h"
 #include "beacon/beaconmanagerclass.h"
@@ -161,27 +199,232 @@ bool Network::Init()
 	return true;
 }
 
-// pending 0x6BE1C0 Game::FreeGameData() (?)
+Buffer * UnusedBuffer = nullptr; // 0xA83DB8 (runtime/buffer.h)
+
+namespace {
+
+// One object freed as FreeGameData frees each: deleted when not null
+// (through its slot 0 with 1, or its destructor and the free, as its
+// class has it), the pointer cleared either way.
+template<class T>
+void Delete_And_Clear(T *& object)
+{
+	if (object != nullptr) {
+		delete object;
+		object = nullptr;
+	}
+}
+
+// A block freed with operator delete (0x7C8B3D, no destructor run) when not
+// null, the pointer cleared.
+template<class T>
+void Free_And_Clear(T *& block)
+{
+	if (block != nullptr) {
+		::operator delete(block);
+		block = nullptr;
+	}
+}
+
+// Every archive of `vector` deleted (slot 0 with 1) from the front, each
+// slot taken out after its archive (DynamicVectorClass::RemoveItem(0) in
+// line, the rest moved down); the storage is kept. MixFileClass::Array and
+// Array_Alt, the same code twice.
+void Delete_Archives_From_Front(DynamicVectorClass<MixFileClass *> & vector)
+{
+	while (vector.Count > 0) {
+		if (vector.Items[0] != nullptr) {
+			delete vector.Items[0];
+		}
+		vector.RemoveItem(0);
+	}
+}
+
+} // namespace
+
+// gamemd 0x6BE1C0 Game::FreeGameData() (?)
 void FreeGameData()
 {
-	Pending::Call<void>(0x6BE1C0);
+	IsActive = false; // 0xA8E9A0
+	Delete_And_Clear(FileSystem::GRFXTXT_SHP);     // 0xA8F794; 0x69E500, then the free
+	Delete_And_Clear(FileSystem::GRFXTXT_Convert); // 0xA8F798; slot 0
+	Free_And_Clear(FileSystem::GRFXTXT_PAL);       // 0xA8F790
+	SessionClass::Instance.Free_Lists(); // 0x69A1F0 on 0xA8B238
+	// The first scheme destroyed (0x68C8D0) and freed until none is left:
+	// its destructor takes it out of the vector. Quirk kept: a null first
+	// item would loop forever (only constructed schemes are listed).
+	while (ColorScheme::Array.Count != 0) { // 0xB054E0
+		ColorScheme * const scheme = ColorScheme::Array.Items[0]; // 0xB054D4
+		if (scheme != nullptr) {
+			delete scheme;
+		}
+	}
+	ColorScheme::Array.Clear(); // in line
+	Clear_All_Objects();          // 0x534450
+	SHPReference::Delete_All();   // 0x69E180
+	SHPReference::Clear_All();    // 0x69E210
+	MixFileClass::DestroyCache(); // 0x5B4310
+	// Each movie name freed (the runtime's free: _strdup copies) and taken
+	// out from the front.
+	while (MovieInfo::Array.Count != 0) { // 0xABF3A0
+		std::free(const_cast<char *>(MovieInfo::Array.Items[0])); // 0xABF394; 0x7C93E8
+		MovieInfo::Array.RemoveItem(0); // in line
+	}
+	MovieInfo::Array.Clear(); // in line
+	for (int i = 0; i < CommandClass::Array.Count; ++i) { // 0x87F668
+		if (CommandClass::Array.Items[i] != nullptr) {
+			delete CommandClass::Array.Items[i]; // slot 0
+		}
+	}
+	CommandClass::Array.Clear(); // 0x87F658, in line
+	Delete_And_Clear(CCINIClass::INI_Rules); // 0x887048; slot 0
+	CCINIClass::INI_AI.Clear(nullptr, nullptr);     // 0x887128; 0x5257C0
+	CCINIClass::INI_Art.Clear(nullptr, nullptr);    // 0x887180
+	CCINIClass::INI_UIMD.Clear(nullptr, nullptr);   // 0x887208
+	CCINIClass::INI_Unused.Clear(nullptr, nullptr); // 0x887058
+	CCINIClass::INI_RA2MD.Clear(nullptr, nullptr);  // 0x8870C0
+	CCINIClass::INI_RA2MD.Clear(nullptr, nullptr);  // 0x8870C0 again
+	SpotlightClass::FreeCache();   // 0x5FF800
+	IonBlastClass::Free_Ripples(); // 0x53D550
+	Delete_And_Clear(WWMouseClass::Instance); // 0x887640; slot 0
+	MapClass::Instance.DestructCells();  // 0x565B00 on 0x87F7E8
+	RadarClass::Instance.FreePictures(); // 0x655A90 on 0x87F7E8
+	DirectDrawWrap::DisposeOfStuff();    // 0x6BB8E0
+	if (ZBuffer::Instance != nullptr) { // 0x887644
+		ZBuffer::Instance->ReleaseSurface(); // 0x7BCAE0, then the free
+		delete ZBuffer::Instance;
+		ZBuffer::Instance = nullptr;
+	}
+	if (ABuffer::Instance != nullptr) { // 0x87E8A4
+		ABuffer::Instance->ReleaseSurface(); // 0x410E50, then the free
+		delete ABuffer::Instance;
+		ABuffer::Instance = nullptr;
+	}
+	// The BitText pointer at 0x89C4B8 (deleted through slot 0 and cleared
+	// there): the printer is an object here with nothing to free
+	// (bitfont/bitfont.h).
+	Delete_And_Clear(FileSystem::x_PAL);             // 0x87F6B8
+	Delete_And_Clear(ParticleClass::AnimPalette);    // 0x87F6C0 (YRpp ANIM_PAL)
+	Delete_And_Clear(ShapeButtonClass::PalettePal);  // 0x87F6C4 (YRpp PALETTE_PAL)
+	Delete_And_Clear(FileSystem::UNITx_PAL);         // 0x87F6B4
+	Delete_And_Clear(WWMouseClass::MousePalette);    // 0x87F6C8 (YRpp MOUSE_PAL)
+	Delete_And_Clear(FileSystem::SIDEBAR_PAL);       // 0x87F6CC
+	Delete_And_Clear(FileSystem::OBSERVER_PAL);      // 0x87F6D0
+	Delete_And_Clear(FileSystem::CAMEO_PAL);         // 0x87F6B0
+	Delete_And_Clear(UnitClass::TerrainPaletteConvert); // 0xB1D140; slot 0
+	Delete_And_Clear(UnitClass::TerrainPaletteSurface); // 0xB1D13C; slot 0
+	Delete_And_Clear(BuildingClass::CloakMask);         // 0x89DDC0; slot 0
+	Free_And_Clear(BuildingClass::BuildingZShape);      // 0x89DDBC
+	MapClass::Instance.FreeZoneTables(); // 0x581090 on 0x87F7E8
+	for (int i = 0; i < LightConvertClass::Array.Count; ++i) { // 0x87F6A8
+		if (LightConvertClass::Array.Items[i] != nullptr) {
+			delete LightConvertClass::Array.Items[i]; // slot 0
+		}
+	}
+	LightConvertClass::Array.Clear(); // 0x87F698, in line
+	Delete_And_Clear(MixFileClass::THEATER_TEMPERAT);   // 0x884E08
+	Delete_And_Clear(MixFileClass::THEATER_TEMPERATMD); // 0x884E0C
+	Delete_And_Clear(MixFileClass::THEATER_TEM);        // 0x884E10
+	Delete_And_Clear(MixFileClass::GENERIC);            // 0x884E14
+	Delete_And_Clear(MixFileClass::GENERMD);            // 0x884E18
+	Delete_And_Clear(MixFileClass::THEATER_ISOTEMP);    // 0x884E1C
+	Delete_And_Clear(MixFileClass::THEATER_ISOTEM);     // 0x884E20
+	Delete_And_Clear(MixFileClass::ISOGEN);             // 0x884E24
+	Delete_And_Clear(MixFileClass::ISOGENMD);           // 0x884E28
+	Free_And_Clear(IsometricTileTypeClass::ShadowShape); // 0xABC554
+	for (SHPStruct *& shape : IsometricTileTypeClass::SlopeDepthShapes) { // 0xAA1060 .. 0xAA106C
+		Free_And_Clear(shape);
+	}
+	Delete_And_Clear(UnusedSurface);           // 0x887320; slot 0
+	Delete_And_Clear(MixFileClass::MOVIES02D); // 0x884E2C
+	Delete_And_Clear(MixFileClass::UNKNOWN_1); // 0x884E30
+	Delete_And_Clear(MixFileClass::MAIN);      // 0x884E34
+	Delete_And_Clear(MixFileClass::CONQUER);   // 0x884E3C
+	Delete_And_Clear(MixFileClass::CONQMD);    // 0x884E38
+	Delete_And_Clear(MixFileClass::CAMEO);     // 0x884E44
+	Delete_And_Clear(MixFileClass::CAMEOMD);   // 0x884E40
+	Delete_Archives_From_Front(MixFileClass::Array); // 0x884D90
+	Delete_And_Clear(MixFileClass::CACHE);      // 0x884E4C
+	Delete_And_Clear(MixFileClass::CACHEMD);    // 0x884E48
+	Delete_And_Clear(MixFileClass::LOCAL);      // 0x884E54
+	Delete_And_Clear(MixFileClass::LOCALMD);    // 0x884E50
+	Delete_And_Clear(MixFileClass::Neutral);    // 0x884E5C
+	Delete_And_Clear(MixFileClass::NeutralMD);  // 0x884E58
+	Delete_And_Clear(MixFileClass::SideUnused); // 0x884E68
+	Delete_And_Clear(MixFileClass::UNKNOWN_3);  // 0x884E6C
+	Delete_Archives_From_Front(MixFileClass::Array_Alt); // 0x884DC0
+	Delete_And_Clear(MixFileClass::MAPS02D);   // 0x884E64
+	Delete_And_Clear(MixFileClass::MAPSMD02D); // 0x884E60
+	Delete_And_Clear(MixFileClass::MULTI);     // 0x884DDC
+	Delete_And_Clear(MixFileClass::MULTIMD);   // 0x884DD8
+	Delete_And_Clear(MixFileClass::SideC);     // 0x884E74
+	Delete_And_Clear(MixFileClass::SideCMD);   // 0x884E70
+	Delete_And_Clear(MixFileClass::SideNC);    // 0x884E78
+	Delete_And_Clear(MixFileClass::RA2);       // 0x884DFC
+	Delete_And_Clear(MixFileClass::RA2MD);     // 0x884DF8
+	Delete_And_Clear(MixFileClass::LANGUAGE);  // 0x884E00
+	Delete_And_Clear(MixFileClass::LANGMD);    // 0x884E04
+	Delete_And_Clear(TacticalClass::Instance); // 0x887324; slot 8 with 1
+	RadarEventClass::FreeAll();                  // 0x65FD50
+	TabClass::Instance.TabClass::DisposeOfArt(); // 0x6D0270 on 0x87F7E8
+	PaletteSchemeTable::Destroy();               // 0x626FF0
+	DebugPages::Destroy();                       // 0x5BC300
+	FileSystem::Free_Pip_Shapes();               // 0x5F77F0
+	FreeDataStub();                              // 0x60D440
+	PlanningTokenClass::Clear_All();             // through the jump at 0x6370A0
+	OwnerDraw::ReleaseAllArt();                  // 0x72AC40
+	DeleteCommandSelection();                    // 0x730970
+	LoadProgressManager::Delete_Instance();      // 0x552AA0 (ECX whatever is left there: not read)
+	MapClass::FreeMouseShape();                  // 0x5BE940
+	FreeNetworkAndPlaceholders();                // 0x5DB6F0
+	VocClass::DeleteAll();                       // 0x7513F0
+	VoxClass::DeleteAll();                       // 0x7531A0
+	CDFileClass::ClearSearchPaths();             // 0x47ADC0
+	Free_And_Clear(InputManagerClass::Instance); // 0x87F770; no destructor run
+	FreeNetworkInterface();                      // 0x5DA720
+	Delete_And_Clear(UnusedBuffer);              // 0xA83DB8; 0x43AE50, then the free
+	Delete_And_Clear(RulesClass::Instance);      // 0x8871E0; 0x667A30, then the free
+	// The scenario's destructor is inlined: its three vectors (+0x350C,
+	// +0x34F0, then +0x34D4) give up their storage, then the free. The
+	// members' destructors do that here.
+	Delete_And_Clear(ScenarioClass::Instance); // 0xA8B230
+	for (int i = 0; i < COMClasses.Count; ++i) { // 0xB0BC98
+		Platform_CoRevokeClassObject(COMClasses.Items[i]); // 0xB0BC8C; 0x7E15CC
+	}
+	COMClasses.Clear(); // 0xB0BC88, in line
+	Platform_RevokeActiveObject(ApplicationRegistration, nullptr); // 0xB0BCEC; OLEAUT32 ordinal 34, unchecked
+	if (UI::ResourceModule != nullptr) { // 0x89F974
+		Platform::Free_Library(UI::ResourceModule); // 0x7E1224; the pointer is kept
+	}
+	if (AutoPlayMutex != nullptr) { // 0xB0BCE8
+		Platform::Close_Handle(AutoPlayMutex); // 0x7E11E0
+		AutoPlayMutex = nullptr;
+	}
+	if (AppMutex != nullptr) { // 0xB0BCE4
+		Platform::Close_Handle(AppMutex);
+		AppMutex = nullptr;
+	}
+	SessionIpb::Take_Down();      // 0x53E1D0
+	ThemeClass::Instance.Clear(); // 0x720770 on 0xA83D10
+	::Audio::ShutDown();          // 0x406D40
+	StringTable::Unload();        // 0x734D30
+	::CopyProtection::ShutDown(); // 0x49F8B0
+	WWMouseClass::StopMouseThread(); // a jump to 0x7B86B0
+}
+
+// gamemd 0x60D440 Game::FreeDataStub() (?)
+void FreeDataStub()
+{
 }
 
 namespace {
 
 // The scenario's byte +0x3598 (YRpp ScenarioClass::unknown_3598, a DWORD
 // whose low byte the callers test): set while a modem game's loading
-// screen is up. MERGE: ScenarioClass +0x3598 is not declared yet (NEEDS);
-// until it is, this answers false and the progress messages stay unread.
-template<class Scenario>
-bool ScenarioShowsProgress(Scenario const * scenario)
+// screen is up.
+bool ScenarioShowsProgress(ScenarioClass const * scenario)
 {
-	if constexpr (requires { scenario->unknown_3598; }) {
-		return static_cast<unsigned char>(scenario->unknown_3598) != 0;
-	} else {
-		(void)scenario;
-		return false;
-	}
+	return static_cast<unsigned char>(scenario->unknown_3598) != 0; // +0x3598
 }
 
 // The modem part of CallBack and Service_Modem_Progress: the null-modem

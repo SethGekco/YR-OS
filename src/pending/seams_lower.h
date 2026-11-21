@@ -10,12 +10,5 @@
 // the owner converts the function, the forwarder's callers call the real
 // member and the forwarder goes.
 
-namespace Seam {
-
-// (?) The active mouse kept up (0x7B84D0, WWMouseClass's; a free
-// function: unless the flag at 0xB7816C is set, WWMouseClass::ActiveMouse,
-// when there is one, is updated by 0x7BA090). Handler signature void().
-// Audio::Service (0x406F70) calls it last.
-void WWMouseClass_UpdateActive();
-
-} // namespace Seam
+// (0x7B84D0 WWMouseClass::UpdateActive had a forwarder here; converted in
+// wave 20a, Audio::Service calls it directly.)

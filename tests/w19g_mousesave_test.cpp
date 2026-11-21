@@ -29,8 +29,9 @@
 // real since wave 19b: the theater's INI (URBANNMD.INI, theater 4, written
 // for the load; tests/w19l_tileloader.h) names one tile set, the clear
 // tile, so the loader leaves one tile of the set's FileName, loading on
-// demand, ClearTile 0, after taking the lent clear tile out (its deleting
-// destructor, 0x54A170, is a pending seam: the watch notes it). The cells the save walks
+// demand, ClearTile 0, after deleting the lent clear tile (made with new;
+// its destructor, 0x544A70 through slot 8, 0x54A170, is real since wave
+// 20a: the watch hears it announced). The cells the save walks
 // are the ones MapClass::CellIteratorNext visits for a map 2 cells wide:
 // (1,2), (2,1), (2,2), then (2,3), which is empty and ends the walk (worked
 // out by hand from 0x578290).
@@ -249,6 +250,7 @@ void Prepare()
 	map.unknown_11E4 = 21;
 	map.unknown_rect_120C = RectangleStruct{22, 23, 24, 25};
 	map.RadarSizeFactor = 1.5f;
+	map.unknown_int_148C = 30; // +0x148C, declared in wave 20a
 	map.unknown_14AC = 31;
 	map.unknown_14B0 = 32;
 	map.unknown_14B4 = 33;
@@ -399,7 +401,7 @@ void TestImage()
 		&& Word(image, 0x11BC) == 0x9990 && Word(image, 0x11C0) == 5 && Word(image, 0x11C8) == 7
 		&& image[0x11CC] == 1 && image[0x11CE] == 3 && image[0x11CF] == 1 && Word(image, 0x11D4) == 8);
 	Check("image: RadarClass's", Word(image, 0x11E4) == 21 && Word(image, 0x120C) == 22
-		&& Word(image, 0x1218) == 25 && Word(image, 0x1488) == 0x3FC00000u && Word(image, 0x14AC) == 31
+		&& Word(image, 0x1218) == 25 && Word(image, 0x1488) == 0x3FC00000u && Word(image, 0x148C) == 30 && Word(image, 0x14AC) == 31
 		&& Word(image, 0x14B8) == 34 && image[0x14D8] == 1 && Word(image, 0x14D0) == 0x77
 		&& Word(image, 0x1500) == 41 && Word(image, 0x1504) == 42 && Word(image, 0x1508) == 43
 		&& Word(image, 0x126C) == 1 && Word(image, 0x1234) == 1);
@@ -421,7 +423,7 @@ void TestImage()
 		&& image[0x5544] == 1 && Word(image, 0x5548) == 91 && Word(image, 0x5554) == 92 && image[0x5559] == 1);
 	Check("image: the cursor", image[0x555C] == 1 && Word(image, 0x5560) == 10 && Word(image, 0x5564) == 11
 		&& Word(image, 0x5568) == 12);
-	Check("image: undeclared bytes 0", image[0x5C + 2] == 0 && image[0x146] == 0 && image[0x148C] == 0
+	Check("image: undeclared bytes 0", image[0x5C + 2] == 0 && image[0x146] == 0
 		&& image[0x14BE] == 0 && image[0x5547] == 0 && image[0x556B] == 0);
 }
 
@@ -748,11 +750,12 @@ int main()
 	}
 	Platform_RegisterComClass(cellId, TClassFactory<CellClass>::Create_Instance);
 	// The map's tiles (LoadMapTiles at the end of the load) count each
-	// visited cell for its tile: one clear tile, nothing to read.
-	IsometricTileTypeClass clear;
-	clear.VariantCount = 1;
-	clear.DemandLoad = false;
-	IsometricTileTypeClass * tiles[1] = {&clear};
+	// visited cell for its tile: one clear tile, nothing to read. The
+	// load's tile loader deletes it.
+	IsometricTileTypeClass * const clear = new IsometricTileTypeClass;
+	clear->VariantCount = 1;
+	clear->DemandLoad = false;
+	IsometricTileTypeClass * tiles[1] = {clear};
 	DynamicVectorClass<IsometricTileTypeClass *> & array = IsometricTileTypeClass::Array;
 	IsometricTileTypeClass ** const savedItems = array.Items;
 	int const savedCount = array.Count;

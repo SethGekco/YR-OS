@@ -308,6 +308,10 @@ void TestTilesAndCells()
 	Check("GetVariant: no count, no modulo", a.GetVariant(2) == &c);
 	b.VariantCount = 1;
 	Check("GetVariant: a count of one", b.GetVariant(5) == &b);
+	// The variants are statics: cut the links, or a's destructor (real
+	// since wave 20a) deletes them at exit.
+	a.NextVariant = nullptr;
+	b.NextVariant = nullptr;
 
 	// Bit 2 of a cell's flags.
 	static IsoTileCellImage set{};

@@ -182,6 +182,14 @@ public:
 	// (0x7B7600).
 	bool Set(WideChar const * text);
 
+	// (?) Every occurrence of `what` replaced with `with` (null `with`
+	// removes them); the result is never a null string. Answers true. The
+	// wide twin of Wstring::ReplaceAll, with a quirk of its own: the text
+	// before each match is appended at twice its length (see the
+	// definition). An empty `what` makes the original loop forever; here
+	// nothing is replaced. Named by behavior (0x7B73F0, wave 20a).
+	bool ReplaceAll(WideChar const * what, WideChar const * with);
+
 	// (?) Inserts `text` at `position` (clamped to the length); a null
 	// string just takes a copy of `text`. Answers true. Named by behavior
 	// (0x7B71D0).
@@ -206,3 +214,25 @@ public:
 
 	WideChar * Buffer;  // +0x00
 };
+
+#include "runtime/vectorclass.h"
+
+// The vectors of Wstring (MultiMission's game modes): the executable's
+// VectorClass<Wstring> and DynamicVectorClass<Wstring> (vtables 0x7F1294,
+// 0x7F12B4) hold their items in an array new block (the count in the word
+// before the first item, each item built by Wstring::Wstring 0x7B4620 and
+// destroyed by ~Wstring 0x7B46F0), not in the raw block of the template
+// bodies, so their storage functions are their own (ledger/vectors.tsv:
+// "differs"), defined in wstring.cpp. Nothing in the game copies these
+// vectors: the copy constructors and assignments are deleted here, since
+// the template bodies' raw blocks would not pair with these frees.
+template<> VectorClass<Wstring>::VectorClass(VectorClass<Wstring> const & other) = delete;
+template<> VectorClass<Wstring> & VectorClass<Wstring>::operator=(VectorClass<Wstring> const & other) = delete;
+template<> DynamicVectorClass<Wstring>::DynamicVectorClass(DynamicVectorClass<Wstring> const & other) = delete;
+template<> DynamicVectorClass<Wstring> & DynamicVectorClass<Wstring>::operator=(DynamicVectorClass<Wstring> const & other) = delete;
+template<> VectorClass<Wstring>::VectorClass(int capacity, Wstring * items);
+template<> VectorClass<Wstring>::~VectorClass();
+template<> bool VectorClass<Wstring>::SetCapacity(int capacity, Wstring * items);
+template<> void VectorClass<Wstring>::Clear();
+template<> bool DynamicVectorClass<Wstring>::SetCapacity(int capacity, Wstring * items);
+template<> void DynamicVectorClass<Wstring>::Clear();

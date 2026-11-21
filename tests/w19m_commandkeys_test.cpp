@@ -5,8 +5,8 @@
 // Expected values by hand from the disassembly. The string table holds
 // TXT_CREATE_TEAM and its description (formatted with the team number);
 // every other label gives its own "missing" text, asked of the table again
-// here. The five selection commands of the upper range are seams
-// (pending/seams_middle.h): handlers note what they are told.
+// here. The five selection commands of UICmnds.cpp are real (wave 20a):
+// their effects are checked.
 //
 // Not covered: the placement the structure and defense tabs start when
 // the followed building has a factory (HouseClass::BeginPlacement, tested
@@ -217,6 +217,8 @@
 #include "event/eventclass.h"
 #include "game/globals.h"
 #include "game/synclog.h"
+#include "game/typeselecting.h"
+#include "game/uicommands.h"
 #include "object/objectclass.h"
 #include "planning/planningtokenclass.h"
 #include "platform/time.h"
@@ -695,25 +697,68 @@ void TestModes()
 	Check("cursor: off", !ToolTipManager::DebugCellTips);
 }
 
-// The selection commands of the upper range, reached through the seams.
+// The selection commands of UICmnds.cpp, real since wave 20a
+// (game/typeselecting.cpp; their own test is w20a_nav_test): each command
+// reaches its body with Shift from the key (bit 0x100 clear: the
+// selection is dropped first). A selected non-techno object shows the
+// drop; the world has no technos, so nothing else is selected.
 void TestSelection()
 {
-	std::vector<int> calls;
-	Pending::Handler combatants(0x732280, [&calls](bool shiftUp) { calls.push_back(shiftUp ? 11 : 10); });
-	Pending::Handler health(0x733380, [&calls](bool shiftUp) { calls.push_back(shiftUp ? 21 : 20); });
-	Pending::Handler veterancy(0x7336C0, [&calls](bool shiftUp) { calls.push_back(shiftUp ? 31 : 30); });
-	Pending::Handler begin(0x732CA0, [&calls]() { calls.push_back(40); });
-	Pending::Handler end(0x732CC0, [&calls]() { calls.push_back(41); });
-	CombatantSelectCommandClass().Execute(0);
+	// No techno on the screen or on the map: the combatant selection finds
+	// none to select (the whole map's walk asks each techno's type, which
+	// the other tests' technos need not have).
+	LentArray<TechnoClass *> noTechnos(TechnoClass::Array, nullptr, 0);
+	int const drawn = TacticalClass::Instance->SelectableCount;
+	TacticalClass::Instance->SelectableCount = 0;
+	static FakeObject selected(AbstractType::Terrain); // static: objects stay listed
+	auto Select = [] {
+		if (!selected.IsSelected) {
+			ObjectClass::CurrentObjects.AddItem(&selected);
+			selected.IsSelected = true; // +0x83
+		}
+	};
+	Select();
+	Game::LastSelectionCommand = 0;
 	CombatantSelectCommandClass().Execute(0x100);
-	HealthNavCommandClass().Execute(0x400);
+	Check("combatants, Shift down: kept, the command noted", selected.IsSelected && Game::LastSelectionCommand == 1);
+	CombatantSelectCommandClass().Execute(0);
+	Check("combatants, Shift up: dropped", !selected.IsSelected && ObjectClass::CurrentObjects.Count == 0
+		&& Game::LastSelectionCommand == 1);
+
+	// The navigation after itself steps its band; Shift up drops the
+	// selection there. An empty list leaves LastSelectionCommand 0.
+	Game::DeleteCommandSelection();
+	Game::CommandSelection = new DynamicVectorClass<ObjectClass *>;
+	Select();
+	Game::LastSelectionCommand = 3;
+	Game::LastHealthLevel = 0;
 	HealthNavCommandClass().Execute(0x1FF);
-	VeterancyNavCommandClass().Execute(0);
+	Check("health, Shift down: band 1, kept", Game::LastHealthLevel == 1 && selected.IsSelected
+		&& Game::LastSelectionCommand == 0);
+	Game::LastSelectionCommand = 3;
+	HealthNavCommandClass().Execute(0x400);
+	Check("health, Shift up: band 2, dropped", Game::LastHealthLevel == 2 && !selected.IsSelected);
+	Select();
+	Game::LastSelectionCommand = 4;
+	Game::LastVeterancyLevel = -1;
 	VeterancyNavCommandClass().Execute(0x300);
+	Check("veterancy, Shift down: rank 0, kept", Game::LastVeterancyLevel == 0 && selected.IsSelected
+		&& Game::LastSelectionCommand == 0);
+	Game::LastSelectionCommand = 4;
+	VeterancyNavCommandClass().Execute(0);
+	Check("veterancy, Shift up: rank 1, dropped", Game::LastVeterancyLevel == 1 && !selected.IsSelected);
+	Game::DeleteCommandSelection();
+
+	// Select by type: the key down notes it, up (at once) selects by type.
+	Game::TypeSelecting = false;
 	TypeSelectCommandClass().Execute(0x100);
+	Check("type select: down", Game::TypeSelecting);
 	TypeSelectCommandClass().Execute(0x900);
-	std::vector<int> const expected{11, 10, 21, 20, 31, 30, 40, 41};
-	Check("selection: the seams with Shift up or down", calls == expected);
+	Check("type select: up, the selection by type run", !Game::TypeSelecting && Game::LastSelectionCommand == 2);
+	Game::LastSelectionCommand = 0;
+	Game::LastHealthLevel = -1;
+	Game::LastVeterancyLevel = -1;
+	TacticalClass::Instance->SelectableCount = drawn;
 }
 
 bool ViewAt(Point2D const & expected)

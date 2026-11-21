@@ -1,17 +1,19 @@
 #include "session/wol.h"
 
 #include "messagelist/messagelistclass.h"
-#include "pending/seams_net.h"
+#include "session/netsharechat.h"
 #include "platform/wcsicmp.h"
 #include "platform/window.h"
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
+#include "runtime/pending.h"
 #include "runtime/fpu.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "text/convert.h"
 #include "text/stringtable.h"
 #include "ui/gadgetclass.h"
+#include "ui/netshare.h"
 #include "ui/ui.h"
 
 #include <cstdarg>
@@ -45,8 +47,13 @@ int WOL::GameresPort = 0;               // 0xB76184
 char WOL::AltGameresHost[128] = {};     // 0xB77CE8
 int WOL::AltGameresPort = 0;            // 0xB75F5C
 int WOL::LastPumpTime = 0;              // 0x89E9B0
-Dictionary<Wstring, WOL::TLadder> WOL::Ladders;           // 0xB77D80
-Dictionary<Wstring, WOL::TLadder> WOL::TournamentLadders; // 0xB768C0
+// The start-up constructors (wave 20a): 128 buckets and NetShare::HashName
+// (0x5E2620) each (their atexit destructors 0x77BE80 and 0x77BAE0 are not
+// converted).
+// gamemd 0x77BDE0 WOL::Ladders initializer (?)
+Dictionary<Wstring, WOL::TLadder> WOL::Ladders(0x80, &NetShare::HashName); // 0xB77D80
+// gamemd 0x77BA40 WOL::TournamentLadders initializer (?)
+Dictionary<Wstring, WOL::TLadder> WOL::TournamentLadders(0x80, &NetShare::HashName); // 0xB768C0
 
 // gamemd 0x77DA50 WOL::FindLadder(WideChar const *) (?)
 WOL::TLadder * WOL::FindLadder(WideChar const * name)
@@ -220,10 +227,10 @@ void TellNobody(WideChar const * text)
 	void * const top = UI::GetTopDialog(); // 0x775B10
 	if (top != nullptr) {
 		if (Platform::Get_Dialog_Item(top, 0x53F) != nullptr) { // GetDlgItem 0x7E14A8
-			Seam::Print_To_Chat_Output(-1, text);
+			NetShare::Print_To_Chat_Output(-1, text); // 0x5E2700 (the text is the format: a % in it formats)
 		}
 		if (Platform::Get_Dialog_Item(top, 0x5B5) != nullptr) {
-			Seam::Print_To_Chat_Output_5B5(-1, text);
+			NetShare::Print_To_Chat_Output_5B5(-1, text); // 0x5E2790
 		}
 	}
 	if (SessionClass::Instance.IsInGameFrameActive()) { // 0x69BBE0
@@ -370,4 +377,20 @@ int WOL::Reply_Command(WideChar const * text)
 		result = 1;
 	}
 	return result; // the copy freed (0x7C8B3D)
+}
+
+WideChar const * WOL::Wonline_Text(char const * label, int line)
+{
+	return WolText(label, line);
+}
+
+void WOL::Chat_List_Message(WideChar const * text)
+{
+	ListMessage(text);
+}
+
+// pending 0x77F900 WOL::Pump() (?)
+bool WOL::Pump()
+{
+	return Pending::Call<bool>(0x77F900);
 }

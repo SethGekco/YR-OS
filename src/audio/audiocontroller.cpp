@@ -1,4 +1,5 @@
 #include "audio/audiocontroller.h"
+#include "audio/audiostream.h"
 
 #include "audio/vocclass.h"
 #include "audio/voxclass.h"
@@ -806,7 +807,10 @@ AudioLevelsTag * Audio::MusicLevels2 = nullptr;    // 0x87E754
 AudioLevelsTag * Audio::DeviceLevels = nullptr;    // 0x87E73C
 AudioLevelsTag * Audio::EffectLevels = nullptr;    // 0x87E748
 AudioLevelsTag * Audio::OtherLevels = nullptr;     // 0x87E74C
-unsigned long long Audio::StreamInterval = 0;      // 0x87E780
+unsigned long long & Audio::StreamInterval = AudioStream::ServiceState.Interval; // 0x87E780
+AudioIDXData * Audio::SoundIndex = nullptr;        // 0x87E724
+MixFileClass * Audio::AudioMix = nullptr;          // 0x87E734
+MixFileClass * Audio::ThemeMix = nullptr;          // 0x87E738
 
 // What SetSound (0x402790) and SoundDone (0x402330) both do with a sound
 // that is there: the same instructions in the executable.

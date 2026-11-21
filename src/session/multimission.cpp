@@ -1,11 +1,18 @@
 #include "session/multimission.h"
 
+#include "file/ccfileclass.h"
 #include "file/rawfileclass.h"
+#include "ini/cciniclass.h"
 #include "platform/stricmp.h"
+#include "runtime/bufferstraw.h"
+#include "runtime/debuglog.h"
+#include "text/convert.h"
 #include "text/stringtable.h"
 
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
+#include <new>
 
 // gamemd 0x69ADF0 MultiMission::Is_Random_Map() const (?)
 bool MultiMission::Is_Random_Map() const
@@ -89,4 +96,248 @@ bool MultiMission::Allows_Mode(Wstring const & mode) const
 		}
 	}
 	return false;
+}
+
+namespace {
+
+// A bounded copy for the unbounded strcpy / strcat of the executable: the
+// text stops at the field's end (`size` bytes with the NUL).
+void CopyBounded(char * field, std::size_t size, char const * text)
+{
+	std::size_t i = 0;
+	for (; i + 1 < size && text[i] != '\0'; ++i) {
+		field[i] = text[i];
+	}
+	field[i] = '\0';
+}
+
+void AppendBounded(char * field, std::size_t size, char const * text)
+{
+	std::size_t const length = std::strlen(field);
+	CopyBounded(field + length, size - length, text);
+}
+
+// The game modes of a text (both constructors, inlined there): each token
+// between "," (0x817F70; Wstring::GetToken 0x7B5F10) with spaces (0x830A14)
+// trimmed from its front (TrimToFirstDifference 0x7B51D0) and back
+// (TrimTrailingCharacters 0x7B5230), appended (DynamicVectorClass's
+// AddItem inlined: a full vector grows by its increment through slot 2
+// when it may; the token's copy is Wstring's assignment 0x7B4940).
+void AddModes(DynamicVectorClass<Wstring> & modes, Wstring const & text)
+{
+	Wstring token; // 0x7B4620
+	for (int at = text.GetToken(0, ",", token); at != -1; at = text.GetToken(at, ",", token)) {
+		token.TrimToFirstDifference(Wstring(" "));
+		token.TrimTrailingCharacters(Wstring(" "));
+		modes.AddItem(token);
+	}
+}
+
+} // namespace
+
+// gamemd 0x69A3B0 MultiMission::MultiMission(CCINIClass &, char const *) (?)
+MultiMission::MultiMission(CCINIClass & ini, char const * section)
+	// Players: VectorClass<DiskID>'s constructor (0x69D770) with nothing,
+	// Count 0, CapacityIncrement 10, vtable 0x7F12D4; Modes:
+	// VectorClass<Wstring>'s (0x69D7C0), Count 0, CapacityIncrement 10,
+	// vtable 0x7F12B4.
+{
+	Description[0] = 0;               // +0x00 (a word)
+	FileName[0x103] = '\0';           // +0x15B
+	std::strcpy(Digest, "No Digest"); // +0x15C; 0x83F3E4
+	TournamentMap = true;             // +0x17C
+	MinPlayers = 2;                   // +0x180
+	MaxPlayers = 4;                   // +0x184
+	Players.Clear();                  // slot 3
+	if (section == nullptr) {
+		return;
+	}
+
+	CopyBounded(FileName, sizeof(FileName), section); // strcpy
+	AppendBounded(FileName, sizeof(FileName), ".MAP"); // strcat; 0x82DF18
+
+	// INIClass::Is_Present inlined with a constant key: only its GetEntry
+	// branch is reached.
+	if (ini.GetEntry(section, "DescriptionText") != nullptr) { // 0x526B10; 0x83F648
+		char text[0x2C];
+		ini.ReadString(section, "DescriptionText", "", text, sizeof(text)); // 0x528A10; 0x889F64
+		CharToWideString(Description, text, -1);                             // 0x735060
+	} else {
+		ini.ReadStringtableEntry(section, "Description", Description, 0x2C); // 0x529160; 0x81B1A4
+	}
+	MinPlayers = ini.ReadInteger(section, "MinPlayers", MinPlayers); // 0x5276D0; 0x83F3FC
+	MaxPlayers = ini.ReadInteger(section, "MaxPlayers", MaxPlayers); // 0x83F3F0
+
+	char cds[0x80];
+	if (ini.ReadString(section, "CD", "", cds, sizeof(cds)) != 0) { // 0x81B1D4
+		// strtok (0x7C9CC2) over ","; an empty token would end the list.
+		for (char const * token = std::strtok(cds, ","); token != nullptr && *token != '\0'; token = std::strtok(nullptr, ",")) {
+			Players.AddItem(std::atoi(token)); // 0x7C9BFD; AddItem inlined
+		}
+	}
+
+	Wstring modes; // 0x7B4620
+	{
+		Wstring empty("");             // 0x889F64
+		Wstring key("GameMode");       // 0x83EFD0
+		Wstring name(section);
+		if (ini.ReadString(name, key, empty, modes) > 0) { // 0x528C00
+			AddModes(Modes, modes);
+		}
+	}
+
+	CCFileClass file(FileName); // 0x4739F0
+	if (!file.Exists(false)) {  // 0x473C50
+		Debug::Log("Unable to locate scenario %s - No digest info will be loaded\n", FileName); // 0x83F608
+	} else if (file.Open(FileAccessMode::Read)) { // 0x473D10
+		file.Seek(-100, FileSeekMode::End); // 0x473BA0
+		char tail[0x80] = {};               // 0x20 words cleared
+		file.ReadBytes(tail, 100);          // 0x473B10
+		file.Close();                       // 0x473CE0
+		if (std::strstr(tail, "[Digest]") != nullptr) { // 0x7CA4B0; 0x83F440
+			CCINIClass digest;           // vtable 0x7E1AF4, its constructor inlined
+			BufferStraw straw(tail, 100); // vtable 0x7E61E0; Buffer::Buffer 0x43AD00
+			digest.ReadCCData(straw, false, false); // 0x474320
+			digest.ReadString("Digest", "1", nullptr, tail, sizeof(tail)); // 0x81BFE0, 0x831898
+			Set_Digest(tail); // inlined (the null test of the block's address never fails)
+		}
+	}
+}
+
+// gamemd 0x69A980 MultiMission::MultiMission(char const *, wchar_t const *, char const *, bool, char const *, int, int) (?)
+MultiMission::MultiMission(char const * file, WideChar const * description, char const * digest, bool official,
+	char const * modes, int minPlayers, int maxPlayers)
+	// The two vectors as in the other constructor (0x69D770, 0x69D7C0).
+{
+	if (file != nullptr) {
+		std::strncpy(FileName, file, 0x104); // 0x7C91D0
+		FileName[0x103] = '\0';              // +0x15B
+	} else {
+		std::strcpy(FileName, "No File Name"); // 0x83F658
+	}
+	Set_Description(description); // inlined
+	Set_Digest(digest);           // inlined
+	MinPlayers = minPlayers;      // +0x180
+	TournamentMap = official;     // +0x17C
+	MaxPlayers = maxPlayers;      // +0x184
+	Players.Clear();              // slot 3
+	Players.AddItem(-2);          // inlined
+	if (modes != nullptr) {
+		Wstring text(modes); // 0x7B4630
+		if (text.Length() != 0) { // 0x7B54B0
+			AddModes(Modes, text);
+		}
+	}
+}
+
+namespace {
+
+// One part of a map file (Read_Map_Header): `percent` of its size (a 32-bit
+// product, divided rounding toward zero), read from its start or, with
+// `fromEnd`, its end, NUL-ended. Null when the block cannot be had.
+char * ReadPart(CCFileClass & file, int percent, bool fromEnd, int * length)
+{
+	int const size = static_cast<int>(static_cast<unsigned>(file.GetFileSize()) * static_cast<unsigned>(percent)) / 100; // 0x473C00
+	*length = size;
+	char * const block = size < 0 ? nullptr : static_cast<char *>(::operator new(static_cast<std::size_t>(size) + 1, std::nothrow)); // 0x7C8E17
+	if (block == nullptr) {
+		return nullptr;
+	}
+	std::memset(block, 0, static_cast<std::size_t>(size) + 1);
+	if (fromEnd) {
+		file.Seek(-size, FileSeekMode::End); // 0x473BA0
+	} else {
+		file.Seek(0, FileSeekMode::Set);
+	}
+	file.ReadBytes(block, size); // 0x473B10
+	block[size] = '\0';
+	return block;
+}
+
+} // namespace
+
+// gamemd 0x6994F0 MultiMission::Read_Map_Header(char const *, wchar_t *, char *, char *, bool *, int *, int *) (?)
+void MultiMission::Read_Map_Header(char const * file, WideChar * name, char * digest, char * modes,
+	bool * official, int * minPlayers, int * maxPlayers)
+{
+	CCFileClass map(file); // 0x4739F0
+	if (!map.Exists(false) || !map.Open(FileAccessMode::Read)) { // 0x473C50, 0x473D10
+		return;
+	}
+
+	char * head = nullptr;
+	char * headEnd = nullptr;
+	int percent = 0;
+	for (;;) {
+		percent += 5;
+		if (head != nullptr) {
+			::operator delete(head); // 0x7C8B3D
+		}
+		int size = 0;
+		head = ReadPart(map, percent, false, &size);
+		if (head == nullptr) {
+			return;
+		}
+		char * const basic = std::strstr(head, "[Basic]"); // 0x7CA4B0; 0x83F488
+		if (basic != nullptr) {
+			char * const next = std::strstr(basic + 5, "\n["); // 0x83F484
+			if (next > basic) { // an unsigned compare: a missing one is null
+				next[1] = '\0';
+				headEnd = next;
+				break;
+			}
+		}
+		if (percent >= 100) {
+			::operator delete(head);
+			return;
+		}
+	}
+	Debug::Log("Read first %d%% of file looking for [Basic] section\n", percent); // 0x83F44C
+
+	char * tail = nullptr;
+	percent = 0;
+	for (;;) {
+		++percent;
+		if (tail != nullptr) {
+			::operator delete(tail);
+		}
+		int size = 0;
+		tail = ReadPart(map, percent, true, &size);
+		if (tail == nullptr) {
+			::operator delete(head); // deliberate: the original leaks it
+			return;
+		}
+		if (std::strstr(tail, "[Digest]") != nullptr) { // 0x83F440
+			break;
+		}
+		if (percent >= 100) {
+			::operator delete(head);
+			::operator delete(tail);
+			return;
+		}
+	}
+	Debug::Log("Read last  %d%% of file looking for [Digest] section\n", percent); // 0x83F408
+
+	// Two INIs (vtable 0x7E1AF4, the constructors inlined) over block
+	// straws: the first part up to the newline before the next section,
+	// the last part with its NUL.
+	CCINIClass basicINI;
+	BufferStraw basicStraw(head, static_cast<int>(headEnd - head));
+	basicINI.ReadCCData(basicStraw, false, false); // 0x474320
+	CCINIClass digestINI;
+	BufferStraw digestStraw(tail, static_cast<int>(std::strlen(tail) + 1));
+	digestINI.ReadCCData(digestStraw, false, false);
+
+	*minPlayers = basicINI.ReadInteger("Basic", "MinPlayers", *minPlayers); // 0x5276D0; 0x82BF9C, 0x83F3FC
+	*maxPlayers = basicINI.ReadInteger("Basic", "MaxPlayers", *maxPlayers); // 0x83F3F0
+	basicINI.ReadString("Basic", "GameMode", "", modes, 0x100);            // 0x528A10; 0x83EFD0
+	char text[0x40];
+	basicINI.ReadString("Basic", "Name", "No Name", text, sizeof(text));   // 0x817854, 0x829284
+	CharToWideString(name, text, -1);                                      // 0x735060
+	digestINI.ReadString("Digest", "1", "No Digest", digest, 0x20);         // 0x81BFE0, 0x831898, 0x83F3E4
+	*official = basicINI.ReadBool("Basic", "Official", false);             // 0x5295F0; 0x83DC5C
+	Debug::Log("MPR %s (%d/%d): official: %d, desc: %s\n", file, *minPlayers, *maxPlayers, *official ? 1 : 0, text); // 0x83F3BC
+	Debug::Log("\t\tGameModes: %s\n", modes); // 0x83F3A8
+	::operator delete(head);
+	::operator delete(tail);
 }

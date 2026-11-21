@@ -1,7 +1,12 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/vectorclass.h"
 #include "ui/loadoptionsclass.h"
+
+class BuildingTypeClass;
+class CellClass;
+class PreviewClass;
 
 // The random-map generator's dialog (YRpp MapSeedClass, a LoadOptionsClass;
 // vtable 0x7ED8E4): the generator's sixteen settings, saved to and loaded
@@ -16,6 +21,23 @@ public:
 	// (emptied) and, when the string table is loaded, the description text
 	// copied in (LoadDescription's body, inlined).
 	MapSeedClass();
+
+	// (?) What tells the generator's own object's constructor apart (not
+	// in the original, which has two constructors of one class).
+	enum class GeneratorTag
+	{
+		Generator,
+	};
+
+	// (?) The constructor of the generator's object (0x595740, what
+	// Instance is built with): MapSeedClass() (0x595680), then the fields
+	// YRpp lists after the description (the original object is 0x318
+	// bytes; the dialog's own copies, 0x5961D2, are plain 0x178-byte
+	// MapSeedClass objects): no settings snapshot nor preview, empty
+	// lists, RMGMinimumTiberium 2500, RMGMaximumTiberium 5500, MaxTrees
+	// 500, unknown_bool_300 true, Level 4. The lists and fields exist in
+	// every object here (the plain ones never read them).
+	explicit MapSeedClass(GeneratorTag);
 
 	// Slot 0: LoadOptionsClass's destructor (0x558790, called), nothing of
 	// its own.
@@ -55,6 +77,145 @@ public:
 	// the table is in memory). Named by behavior.
 	void LoadDescription();
 
+	// (?) Reads the generator's rules (0x5981F0): RMGMD.INI's [General]
+	// RMGMinimumTiberium, RMGMaximumTiberium, the integer lists (cleared
+	// first, each its own default) RMGLevelLightSettings,
+	// RMGVegetationMinimums / Maximums and the ambient light and tint lists,
+	// MaxTrees, and the ore patch lamp building types.
+	void ReadGeneratorRules();
+	// (?) Keeps the ground round each start clear (0x5A1FB0): for each of
+	// the NumPlayers waypoints, the grid's +0x3C cleared and up to 400
+	// cells, the nearest to the waypoint first (straight line, a heap of
+	// 800), reached from it through blank cells inside the generator's
+	// map, get the record's +0x45 set. Always true.
+	bool ClearStartAreas();
+	// (?) The tech buildings (0x5A95B0): on MapType 2, 0 .. 2 rounds of
+	// MapRegionClass::PlaceTechBuilding in every region with a start;
+	// otherwise 0 .. 4 of the rules' NeutralTechBuildings, owned by
+	// "Neutral", each tried up to 100 times on a random blank cell of the
+	// grid (a record other than (0, 0); (0, 0) after 200 records) with the
+	// fit PlaceTechBuilding asks, and deleted when it never fits.
+	void PlaceTechBuildings();
+	// (?) The ore and gems (0x5A23A0, src/mapseed/rmgtiberium.cpp): for
+	// each region with SpareStarts, Tiberium % of the way from
+	// RMGMinimumTiberium to RMGMaximumTiberium times its starts (at least
+	// half) shared over the spare spots, each patch its part plus a
+	// deviate times 50 within -100 .. 100 (PlaceTiberiumPatch; the spot
+	// nearest the starts' mean cell told apart, by MapType and Resources),
+	// then a patch of 500 + 15 * (its mean distance to the spots less the
+	// smallest) at each start (gems when Resources is 3 on MapType 1, 3, 4).
+	void CreateTiberium();
+	// (?) One patch of `amount` cells of ore (TIB01 .. TIB12) or `gems`
+	// (GEM01 .. GEM12) round `at` (0x5A28C0; `this` is not read): from
+	// `at`, through the usable area's blank cells by distance (plus a draw
+	// of 0 .. 5), the first cell not kept clear for a start becomes the
+	// patch's origin (a TIBTRE01 .. 03 tree there for ore) and the walk
+	// starts again from it; each cell not kept clear gets a random piece
+	// or one more growth step (OverlayData, up to 11), and cells of ore or
+	// gems are walked through again. `mark` tags the cells met (+0x3C);
+	// up to 10 fresh starts when the walk runs dry.
+	void PlaceTiberiumPatch(CellStruct const * at, int amount, int mark, bool gems);
+
+	// (?) The hills' edges (0x5A33F0): beside each shore or cliff cell,
+	// the first blank neighbour inside the generator's map (AdjacentCell
+	// order) is kept out of the hills (+0x45), a shore's at height 0.5.
+	void MarkHillEdges();
+	// (?) A random walk of heights over the grid (0x5A2F50): Ruggedness
+	// sets a step, a slope and a steepness (none below Ruggedness 10);
+	// each record's height (+0x08) and slope (+0x10) are the mean of its
+	// west and north neighbours', the slope then the height moved by a
+	// Gaussian draw within bounds; then the heights rounded half away
+	// from zero.
+	void WalkHeights();
+	// (?) The hills (0x5A35F0): MarkHillEdges, WalkHeights, the corner
+	// grid built, each record's cell moved a level at a time towards its
+	// level plus the walked height (RMG::MoveCorners), the slopes applied,
+	// and squares of four ramps that make a dip or a hump flattened.
+	void CreateHills();
+
+	// The generation itself (src/mapseed/mapseedgenerate.cpp), named by
+	// behavior.
+	// (?) Generates the map from the settings (0x598960, the top level;
+	// "RMG: ..." in the debug log at each stage): the generator's
+	// randomizer seeded with Seed and its deviates reset, the progress
+	// screen shown (without the scenario's unknown_3598), InitMap, the
+	// generator's rules read again, the water (SeedWater, or on MapType 3
+	// and 4 SeedWaterBodies when there is water), VaryWater, the regions
+	// grown (and on MapType 3 and 4 split, connected and given cliffs),
+	// SpreadGreen, the cells' attributes worked out, the starts (until
+	// both CreateStarts and ClearStartAreas answer true), tech buildings
+	// (not on MapType 0), ore, hills and LATs, then the grid and regions
+	// freed, the map's overpasses and the radar image made. `preview`:
+	// each stage also redraws the preview into `dialog` (and sends it to
+	// the other players in a world domination game).
+	void Generate(bool preview, void * dialog);
+	// (?) The map made ready for the generator (0x599650): its size from
+	// Width, Height and NumPlayers (unknown_180, unknown_184), an INI of
+	// the map's [Map] and [Lighting] keys, and then either (not `preview`)
+	// the scenario read from that INI or (`preview`) the world cleared and
+	// set up by hand: the theater's types, the empty map, the houses, the
+	// waypoints; then a fresh grid (every cell at Level), no regions,
+	// unknown_bool_310 a quarter of the time, the radar and the scenario's
+	// lighting.
+	void InitMap(bool preview);
+	// (?) The water of MapType 0 .. 2 (0x59A6C0): every cell water first,
+	// the MapType's layout (WaterLayout0 .. 2), lone water cells between
+	// clear ones cleared, the shores built (RMG::BuildShores), the regions
+	// gone, and the clear cells beside a shore turned green.
+	void SeedWater();
+	// (?) The water of MapType 3 and 4 (0x59C580): with WaterAmount over
+	// 20 a sea (SeedSea, up to 10 tries), then a lake (SeedLake, up to 10
+	// tries); unknown_308 counts the call and each success.
+	void SeedWaterBodies();
+	// The water layouts, not converted yet (own-class seams).
+	// (?) MapType 0's (0x59AD10).
+	void WaterLayout0();
+	// (?) MapType 1's (0x59AFA0).
+	void WaterLayout1();
+	// (?) MapType 2's (0x59B200).
+	void WaterLayout2();
+	// (?) A sea from `at` (0x59D510).
+	bool SeedSea(CellStruct * at, int unknown2, int unknown3, bool unknown4);
+	// (?) A lake from `at` (0x59C920).
+	bool SeedLake(CellStruct * at);
+
+	// The LATs, rocks and trees (src/mapseed/rmglats.cpp), named by
+	// behavior.
+	// (?) The patch chances of each record (0x5A38C0): off the shores, when
+	// +0x28 is still 0, sand (+0x28) and green (+0x20) 0.005 and rough
+	// (+0x18) Vegetation % of 0.02; a shore cell's own record (a quirk:
+	// the 5 by 5 square round it is walked but not looked up) sand 0.005,
+	// no green and ten times the rough chance.
+	void SetPatchChances();
+	// (?) The temperate LATs (0x5A3AE0, Theater 0): rough, sand and green
+	// patches by each record's chances (LayTilePatch, sizes round a mean
+	// of 20 .. 40 drawn for each), the LATs set up, the trees in clumps
+	// ((Width * 0.1 + 0.7) * Vegetation % of MaxTrees, PlaceTreePatch) and
+	// up to a two-hundredth of the map's surface cells of rocks.
+	void CreateTemperateLATs();
+	// (?) The other theaters' LATs (0x5A4280): rough patches by +0x28
+	// (the caller sets 0.005), the LATs set up, and the trees in clumps.
+	void CreateRockPatches();
+	// (?) Up to `count` trees (TREE01 .. TREE25) round `start` (0x5A45E0):
+	// from it by distance (plus a draw of 0 .. 5) through the grid's cells
+	// not met by a tree patch before (+0x47) or kept clear (+0x45), each
+	// clear cell without object, overlay or rock gets one with chance
+	// `density`; at most count * 25 cells are walked. Answers the trees
+	// planted.
+	int PlaceTreePatch(CellClass * start, int count, double density);
+	// (?) A patch of `size` cells of `tile` from `start` (0x5A4B60): by
+	// distance (plus a draw of 0 .. 5) through flat cells without overlay
+	// or object that are clear (or, when `paved`, pavement) and not marked
+	// `mark` (+0x3C) yet; each gets the tile's index (+0x38).
+	void LayTilePatch(CellClass * start, int tile, int size, int mark, bool paved);
+
+	// (?) The cells of `region` (by the generator's grid, records in order,
+	// the one at (0, 0) passed over) with a neighbour inside the
+	// generator's map in another region (0x5A0700): a new list (the
+	// caller deletes it) whose growth is unknown_184 * unknown_180, so
+	// that with a product of 0 or less it stays empty. Named by behavior.
+	DynamicVectorClass<CellStruct> * RegionBorder(int region) const;
+
 	static MapSeedClass Instance; // 0xABDFD8
 
 	// The settings, named by the keys the files hold them under.
@@ -75,4 +236,37 @@ public:
 	int RegionSize = 0;     // +0x70
 	int Seed = 0;           // +0x74
 	WideChar DescriptionBuffer[0x80] = {}; // +0x78
+
+	// The generator's fields (YRpp: "a class extending MapSeedClass"; its
+	// names where it has them).
+	// (?) A copy of the settings of the last map made (0x599650 compares
+	// its Width, Height, Theater and NumPlayers). YRpp: unknown178.
+	MapSeedClass * LastSettings = nullptr; // +0x178
+	// (?) The preview being drawn (0x599650 makes one). YRpp: unknown17C.
+	PreviewClass * Preview = nullptr;      // +0x17C
+	int unknown_180 = 0;                   // +0x180
+	int unknown_184 = 0;                   // +0x184
+	// YRpp TypeList<int> (a DynamicVectorClass<int> and a dword more,
+	// 0x1C bytes each; the dword is not read by converted code).
+	DynamicVectorClass<int> RMGLevelLightSettings; // +0x188
+	DynamicVectorClass<int> TemperateAmbientLight; // +0x1A4
+	DynamicVectorClass<int> SnowAmbientLight;      // +0x1C0
+	DynamicVectorClass<int> TemperateAmbientRed;   // +0x1DC
+	DynamicVectorClass<int> TemperateAmbientGreen; // +0x1F8
+	DynamicVectorClass<int> TemperateAmbientBlue;  // +0x214
+	DynamicVectorClass<int> SnowAmbientRed;        // +0x230
+	DynamicVectorClass<int> SnowAmbientGreen;      // +0x24C
+	DynamicVectorClass<int> SnowAmbientBlue;       // +0x268
+	DynamicVectorClass<int> RMGVegetationMinimums; // +0x284
+	DynamicVectorClass<int> RMGVegetationMaximums; // +0x2A0
+	int RMGMinimumTiberium = 0;            // +0x2BC
+	int RMGMaximumTiberium = 0;            // +0x2C0
+	DynamicVectorClass<BuildingTypeClass const *> TemperateOrePatchLamps; // +0x2C4
+	DynamicVectorClass<BuildingTypeClass const *> SnowOrePatchLamps;      // +0x2E0
+	int MaxTrees = 0;                      // +0x2FC
+	bool unknown_bool_300 = false;         // +0x300
+	int unknown_304 = 0;                   // +0x304
+	int unknown_308 = 0;                   // +0x308  not set by the constructor
+	int Level = 0;                         // +0x30C
+	bool unknown_bool_310 = false;         // +0x310
 };

@@ -241,22 +241,6 @@ void Set_Map_Coords(CellClass * cell, CellStruct const & at)
 	cell->SetMapCoords(CoordStruct{static_cast<int>(word), 0, 0});
 }
 
-// RadarClass +0x148C (YRpp unknown_int_148C), which CreateEmptyMap sets to
-// 2 for a map wider or taller than 63 cells, on the one map object by its
-// address (0x880C74). MERGE: radar/radarclass.h (the upper range's) does
-// not declare the field yet (NEEDS RadarClass::unknown_int_148C, +0x148C);
-// until it does, the write is dropped.
-template<class Radar>
-void Set_Radar_148C(Radar & radar, int value)
-{
-	if constexpr (requires { radar.unknown_int_148C = value; }) {
-		radar.unknown_int_148C = value;
-	} else {
-		(void)radar;
-		(void)value;
-	}
-}
-
 } // namespace
 
 // The cells of the map made for `rect` (its X and Y zeroed). Named
@@ -359,7 +343,7 @@ void MapClass::CreateEmptyMap(RectangleStruct const & rect, bool reuse, char lev
 	MapRect.X = 0;
 	MapRect.Y = 0;
 	if (MapRect.Width > 0x3F || MapRect.Height > 0x3F) {
-		Set_Radar_148C(RadarClass::Instance, 2); // 0x880C74
+		RadarClass::Instance.unknown_int_148C = 2; // 0x880C74 +0x148C
 	}
 	RMG::MapWidth = Instance.MapRect.Width; // 0xABED04; 0x87F8DC
 	RMG::MapLimit = Instance.MapRect.Width + Instance.MapRect.Height * 2; // 0xABED08; 0x87F8E0

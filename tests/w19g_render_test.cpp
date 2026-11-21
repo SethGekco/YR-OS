@@ -15,8 +15,9 @@
 //    (ClearDirtyAreas: {110, 95, 10, 10}) and then down by the view's 20:
 //    {110, 115, 10, 10}.
 // The lasers (LaserDrawClass::DrawAll, 0x550240, real since wave 19b) are
-// seen through the view stage's probe laser, recorded "lasers" when it is
-// drawn (tests/w19g_view.h); the rad beams' frame (RadBeam::DrawAll,
+// seen through the view stage's probe laser, recorded "lasers" when its
+// line (0x5509F0, real since wave 20a) is drawn on the surface of the pass,
+// which tells the stage (tests/w19g_view.h); the rad beams' frame (RadBeam::DrawAll,
 // 0x6591B0, real since wave 19b) is counted by the view stage's probe beam
 // (a frame drawn after the lasers is recorded after them); the fogged
 // objects' drawing
@@ -61,11 +62,12 @@ std::string Text(RectangleStruct const & rect)
 	return buffer;
 }
 
-// A 16-bit surface that records what is done to it.
-class LogSurface : public BSurface
+// A 16-bit surface that records what is done to it (and tells the view
+// stage of the lines it is asked to draw).
+class LogSurface : public W19gView::SeesLasers<BSurface>
 {
 public:
-	LogSurface(char const * name, int width, int height) : BSurface(width, height), Name(name) {}
+	LogSurface(char const * name, int width, int height) : W19gView::SeesLasers<BSurface>(width, height), Name(name) {}
 
 	void * Lock(int x, int y) override
 	{

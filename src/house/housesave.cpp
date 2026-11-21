@@ -279,6 +279,9 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	image[0x1FA] = FirestormActive ? 1 : 0;
 	image[0x1FB] = HasThreatNode ? 1 : 0;
 	image[0x1FC] = RecheckTechTree ? 1 : 0;
+	Put32(image, 0x200, static_cast<unsigned>(IPAddress));
+	Put32(image, 0x204, static_cast<unsigned>(TournamentTeamID));
+	image[0x208] = LostConnection ? 1 : 0;
 	Put32(image, 0x20C, static_cast<unsigned>(SelectedPathIndex));
 	for (int i = 0; i < 12; ++i) {
 		Put32(image, 0x210 + 4 * i, IdOf(PlanningPaths[i]));
@@ -289,6 +292,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	image[0x244] = HasBeenThieved ? 1 : 0;
 	image[0x245] = Repairing ? 1 : 0;
 	image[0x246] = IsBuiltSomething ? 1 : 0;
+	image[0x247] = IsResigner ? 1 : 0;
 	image[0x248] = IsGiverUpper ? 1 : 0;
 	image[0x249] = AllToHunt ? 1 : 0;
 	image[0x24A] = IsParanoid ? 1 : 0;
@@ -318,6 +322,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	Put32(image, 0x2D4, static_cast<unsigned>(AirportDocks));
 	Put32(image, 0x2D8, static_cast<unsigned>(PoweredUnitCenters));
 	Put32(image, 0x2DC, static_cast<unsigned>(CreditsSpent));
+	Put32(image, 0x2E0, static_cast<unsigned>(HarvestedCredits));
 	Put32(image, 0x2E8, static_cast<unsigned>(OwnedUnits));
 	Put32(image, 0x2EC, static_cast<unsigned>(OwnedNavy));
 	Put32(image, 0x2F0, static_cast<unsigned>(OwnedBuildings));
@@ -514,6 +519,9 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	FirestormActive = image[0x1FA] != 0;
 	HasThreatNode = image[0x1FB] != 0;
 	RecheckTechTree = image[0x1FC] != 0;
+	IPAddress = static_cast<int>(Get32(image, 0x200));
+	TournamentTeamID = static_cast<int>(Get32(image, 0x204));
+	LostConnection = image[0x208] != 0;
 	SelectedPathIndex = static_cast<int>(Get32(image, 0x20C));
 	for (int i = 0; i < 12; ++i) {
 		PlanningPaths[i] = FromId<WaypointPathClass>(Get32(image, 0x210 + 4 * i));
@@ -524,6 +532,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	HasBeenThieved = image[0x244] != 0;
 	Repairing = image[0x245] != 0;
 	IsBuiltSomething = image[0x246] != 0;
+	IsResigner = image[0x247] != 0;
 	IsGiverUpper = image[0x248] != 0;
 	AllToHunt = image[0x249] != 0;
 	IsParanoid = image[0x24A] != 0;
@@ -552,6 +561,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	AirportDocks = static_cast<int>(Get32(image, 0x2D4));
 	PoweredUnitCenters = static_cast<int>(Get32(image, 0x2D8));
 	CreditsSpent = static_cast<int>(Get32(image, 0x2DC));
+	HarvestedCredits = static_cast<int>(Get32(image, 0x2E0));
 	OwnedUnits = static_cast<int>(Get32(image, 0x2E8));
 	OwnedNavy = static_cast<int>(Get32(image, 0x2EC));
 	OwnedBuildings = static_cast<int>(Get32(image, 0x2F0));

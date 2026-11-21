@@ -12,9 +12,10 @@
 // theater's tile loader (IsometricTileTypeClass::LoadTiles, 0x545150) is
 // real since wave 19b: the snow theater's INI (SNOWMD.INI, written for the
 // test; tests/w19l_tileloader.h) names a clear set of one tile and a water
-// set of four, so the loader takes the five lent tiles out (the deleting
-// destructor, 0x54A170, a pending seam the watch answers) and leaves five
-// tiles of its own, 0 clear and 1 to 4 water, as the lent ones were.
+// set of four, so the loader deletes the five lent tiles (made with new;
+// their destructor, 0x544A70 through slot 8, 0x54A170, is real since wave
+// 20a: the watch hears each announced) and leaves five tiles of its own,
+// 0 clear and 1 to 4 water, as the lent ones were.
 //
 // Expected values by hand from the disassembly:
 //  - the cells the map's walk visits are collected with the walk itself
@@ -143,13 +144,15 @@ int main()
 	int const savedFormat = ScenarioClass::NewINIFormat;
 	CallBackProbe::Probe sound([] {});
 
-	// The tiles: 0 clear, 1 to 4 water; none loads on demand.
-	IsometricTileTypeClass tiles[5];
+	// The tiles: 0 clear, 1 to 4 water; none loads on demand. The loader
+	// deletes them (see above).
+	IsometricTileTypeClass * tiles[5];
 	IsometricTileTypeClass * items[5];
 	for (int i = 0; i < 5; ++i) {
-		tiles[i].VariantCount = 1;
-		tiles[i].DemandLoad = false;
-		items[i] = &tiles[i];
+		tiles[i] = new IsometricTileTypeClass;
+		tiles[i]->VariantCount = 1;
+		tiles[i]->DemandLoad = false;
+		items[i] = tiles[i];
 	}
 	LentArray<IsometricTileTypeClass *> lent(IsometricTileTypeClass::Array, items, 5);
 	int const savedClear = IsometricTileTypeClass::ClearTile;
@@ -232,8 +235,8 @@ int main()
 		world.At(1, 1).IsoTileTypeIndex = 77;
 		offWalk->Level = 9;
 		offWalk->SubTileIndex = 5;
-		for (IsometricTileTypeClass & tile : tiles) {
-			tile.unknown_308 = 0;
+		for (IsometricTileTypeClass * tile : tiles) {
+			tile->unknown_308 = 0;
 		}
 		markEmpty();
 
@@ -259,7 +262,7 @@ int main()
 			&& DisplayClass::Buttons == &DisplayTacticalClass::Instance);
 		bool lentOut = tileDeletes.Deleted.size() == 5;
 		for (std::size_t i = 0; lentOut && i < 5; ++i) {
-			lentOut = tileDeletes.Deleted[i] == &tiles[i];
+			lentOut = tileDeletes.Deleted[i] == tiles[i];
 		}
 		bool const loaded = tileTypes.Count == 5 && std::strcmp(tileTypes.Items[0]->ID, "W19GLC01") == 0
 			&& std::strcmp(tileTypes.Items[4]->ID, "W19GLW04") == 0 && tileTypes.Items[0]->DemandLoad

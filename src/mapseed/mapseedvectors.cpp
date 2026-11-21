@@ -35,6 +35,8 @@ template int DynamicVectorClass<MapRegionClass *>::FindItemIndex(MapRegionClass 
 template int VectorClass<MapRegionClass *>::GetItemIndex(MapRegionClass * const *) const;
 // gamemd 0x5AC3F0 VectorClass<MapRegionClass *>::GetItem(int) const
 template MapRegionClass * VectorClass<MapRegionClass *>::GetItem(int) const;
+// gamemd 0x5AD790 DynamicVectorClass<MapRegionClass *>::RemoveItem(int)
+template bool DynamicVectorClass<MapRegionClass *>::RemoveItem(int);
 
 // gamemd 0x5AD430 VectorClass<_WIN32_FIND_DATAA *>::~VectorClass() (deleting)
 // gamemd 0x5AD480 DynamicVectorClass<_WIN32_FIND_DATAA *>::~DynamicVectorClass() (deleting)

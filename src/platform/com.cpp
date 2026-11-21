@@ -213,6 +213,18 @@ long Platform_RevokeActiveObject(unsigned long registration, void * /*reserved*/
 	return static_cast<long>(0x80070057u); // E_INVALIDARG
 }
 
+long Platform_CoRevokeClassObject(unsigned long registration)
+{
+	Platform_RevokedClassObjects().push_back(registration);
+	return 0;
+}
+
+std::vector<unsigned long> & Platform_RevokedClassObjects()
+{
+	static std::vector<unsigned long> revoked;
+	return revoked;
+}
+
 bool Platform_IsActiveObjectRegistered(unsigned long registration)
 {
 	for (ActiveObject const & entry : ActiveObjects()) {

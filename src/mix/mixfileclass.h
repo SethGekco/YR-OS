@@ -109,6 +109,38 @@ public:
 	static MixFileClass * LOCALMD; // 0x884E50
 	static MixFileClass * LOCAL;   // 0x884E54
 
+	// The other archives of YRpp's GenericMixFiles (0x884DF8), opened by
+	// start-up code that is not converted; null until then. Game::
+	// FreeGameData deletes each (slot 0 with 1) and clears it.
+	static MixFileClass * LANGUAGE;  // 0x884E00
+	static MixFileClass * LANGMD;    // 0x884E04
+	static MixFileClass * GENERIC;   // 0x884E14
+	static MixFileClass * GENERMD;   // 0x884E18
+	static MixFileClass * ISOGEN;    // 0x884E24
+	static MixFileClass * ISOGENMD;  // 0x884E28
+	static MixFileClass * MOVIES02D; // 0x884E2C
+	static MixFileClass * UNKNOWN_1; // 0x884E30
+	static MixFileClass * MAIN;      // 0x884E34
+	static MixFileClass * CONQMD;    // 0x884E38
+	static MixFileClass * CONQUER;   // 0x884E3C
+	static MixFileClass * CAMEOMD;   // 0x884E40
+	static MixFileClass * CAMEO;     // 0x884E44
+	static MixFileClass * MAPSMD02D; // 0x884E60
+	static MixFileClass * MAPS02D;   // 0x884E64
+	static MixFileClass * UNKNOWN_3; // 0x884E6C
+
+	// The multiplayer archives (YRpp MULTIMD and MULTI; YRpp types them as
+	// objects, the executable keeps pointers there: Game::FreeGameData
+	// deletes them through slot 0). Null until opened.
+	static MixFileClass * MULTIMD; // 0x884DD8
+	static MixFileClass * MULTI;   // 0x884DDC
+
+	// YRpp's second archive vector (Array_Alt; its static constructor is
+	// generated, src/game/initialvalues.*). SessionClass::
+	// ReadScenarioDescriptions appends each *.YRO archive it opens;
+	// Game::FreeGameData empties it from the front.
+	static DynamicVectorClass<MixFileClass *> & Array_Alt; // 0x884DC0
+
 	// The archives the game starts with (YRpp's name), with the required
 	// CD set to -2 meanwhile (CDDriveManagerClass::SetRequiredCD, the old
 	// value set again at the end): every EXPANDMD<nn>.MIX from 99 down to

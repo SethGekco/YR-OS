@@ -30,3 +30,14 @@ public:
 	int Size;          // +0x04
 	bool IsAllocated;  // +0x08
 };
+
+namespace Game {
+
+// (?) A buffer pointer nothing in the executable sets: Game::FreeGameData
+// destroys (0x43AE50) and frees it when not null, and clears it. Null
+// always; named by behavior. Declared here rather than in game/globals.h:
+// a global Buffer there would clash with SessionIpb::Buffer where that
+// namespace is used whole.
+extern Buffer * UnusedBuffer; // 0xA83DB8
+
+} // namespace Game

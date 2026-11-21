@@ -11,8 +11,9 @@
 // services the null-modem manager (a modem game, or ModemFlags bit 0 in a
 // GameMode 1 game for CallBack and in any mode for Service_Modem_Progress):
 // a connected manager with a stand-in serial device takes the device's
-// bytes into its buffer. Its progress messages depend on the scenario's
-// byte +0x3598, not declared yet (a requires guard): not exercised.
+// bytes into its buffer. Its progress messages are read only while the
+// scenario's byte +0x3598 is set (declared in wave 20a; 0 here: not
+// exercised).
 // Expected values by hand from the disassembly.
 // VERIFIES 0x48D080
 // VERIFIES 0x48D1D0
@@ -260,8 +261,6 @@ void TestModem()
 	modem.SerialBuffer = static_cast<char *>(::operator new(0x100));
 	std::memset(modem.SerialBuffer, 0, 0x100);
 	modem.SerialBufferUsed = 0;
-	ScenarioClass * const savedScenario = ScenarioClass::Instance;
-	ScenarioClass::Instance = nullptr;
 
 	session.ModemFlags = 0;
 	session.GameMode = 0;
@@ -295,7 +294,6 @@ void TestModem()
 	Game::CallBack();
 	Check("callback: GameMode 0", Taken() == 0);
 
-	ScenarioClass::Instance = savedScenario;
 	modem.Connection = nullptr;
 	modem.Connected = 0;
 	::operator delete(modem.SerialBuffer);
@@ -318,10 +316,16 @@ int main()
 	alignas(8) static unsigned char deviceBytes[8];
 	Audio::Device = reinterpret_cast<AudioDeviceTag *>(deviceBytes);
 	Game::AudioGetTimeCallback = CountedClock;
+	// The modem part reads the scenario's byte +0x3598 (0: no progress
+	// messages read).
+	static ScenarioClass scenario;
+	ScenarioClass * const savedScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &scenario;
 	TestPlain();
 	TestNetwork();
 	TestModem();
 	Check("the sound service not left busy", Audio::ServiceBusy == 0);
+	ScenarioClass::Instance = savedScenario;
 	Game::AudioGetTimeCallback = savedClock;
 	Audio::Device = savedDevice;
 	if (failures != 0) {

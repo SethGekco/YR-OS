@@ -6,7 +6,20 @@
 
 #include <cmath>
 
+// gamemd 0x58B770 MapSeedRandomizer initializer (?)
 Randomizer MapSeedRandomizer(0u);
+
+// Not a game function's marker: 0x598000 is a label without pseudocode,
+// written from the disassembly (fildll of the raw draw, fmull 0x7ED898).
+double MapSeed_Uniform()
+{
+	double const draw = static_cast<double>(static_cast<unsigned>(MapSeedRandomizer.Random())); // 0xABE890; 0x65C780
+	return FPU::Chop_Multiply(draw, 2.3283064370807974e-10); // 0x7ED898
+}
+
+// The stores of the initializer at 0x58B780 (its values also in
+// src/game/initialvalues.h): no spare, the uniform source 0x598000.
+GaussianRandom MapSeedGaussian{false, 0.0, &MapSeed_Uniform}; // 0xABDFB8
 
 // gamemd 0x5980C0 GaussianRandom::Next() (?)
 double GaussianRandom::Next()
@@ -52,5 +65,31 @@ int MapSeed_RandomRanged(int min, int max)
 		value = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Multiply(draw, range), Scale), base));
 		// An unsigned compare: a negative result also counts as past max.
 	} while (static_cast<unsigned>(value) > static_cast<unsigned>(max));
+	return value;
+}
+
+int MapSeed_DrawScaled(double scale, double base, unsigned max)
+{
+	int value;
+	do {
+		double const draw = static_cast<double>(static_cast<unsigned>(MapSeedRandomizer.Random())); // 0x65C780
+		double product = FPU::Chop_Multiply(draw, scale);
+		if (base != 0.0) {
+			product = FPU::Chop_Add(product, base);
+		}
+		value = FPU::Ftol(product); // 0x7C5F00
+	} while (static_cast<unsigned>(value) > max);
+	return value;
+}
+
+int MapSeed_DrawIndex(int count)
+{
+	int value;
+	do {
+		double const draw = static_cast<double>(static_cast<unsigned>(MapSeedRandomizer.Random())); // 0x65C780
+		double const product = FPU::Chop_Multiply(FPU::Chop_Multiply(draw, static_cast<double>(static_cast<unsigned>(count))),
+			2.3283064370807974e-10); // 0x7ED898
+		value = FPU::Ftol(product); // 0x7C5F00
+	} while (static_cast<unsigned>(value) > static_cast<unsigned>(count - 1));
 	return value;
 }

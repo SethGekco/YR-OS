@@ -166,6 +166,13 @@ void ScenarioClass::Pack_Image(unsigned char * image) const
 	Put32(image, 0x1254, static_cast<unsigned>(TechLevel));
 	Put32(image, 0x1258, static_cast<unsigned>(Theater));
 	std::memcpy(image + 0x125C, FileName, sizeof FileName);
+	std::memcpy(image + 0x04, NextScenario, sizeof NextScenario);
+	std::memcpy(image + 0x108, AltNextScenario, sizeof AltNextScenario);
+	for (int i = 0; i < 0x400; ++i) {
+		Put16(image, 0x1450 + 2 * i, static_cast<unsigned short>(Briefing[i]));
+	}
+	std::memcpy(image + 0x1C50, BriefingCSF, sizeof BriefingCSF);
+	Put32(image, 0x3598, static_cast<unsigned>(unknown_3598));
 	std::memcpy(image + 0x1C78, &CarryOverMoney, 8);
 	Put32(image, 0x1C80, static_cast<unsigned>(CarryOverCap));
 	PackVariables(image, 0x1C88, GlobalVariables, GlobalVariableCount);
@@ -491,6 +498,13 @@ void ScenarioClass::Unpack_Image(unsigned char const * image)
 	GetWord(TechLevel, image, 0x1254);
 	GetWord(Theater, image, 0x1258);
 	std::memcpy(FileName, image + 0x125C, sizeof FileName);
+	std::memcpy(NextScenario, image + 0x04, sizeof NextScenario);
+	std::memcpy(AltNextScenario, image + 0x108, sizeof AltNextScenario);
+	for (int i = 0; i < 0x400; ++i) {
+		Briefing[i] = static_cast<WideChar>(Get16(image, 0x1450 + 2 * i));
+	}
+	std::memcpy(BriefingCSF, image + 0x1C50, sizeof BriefingCSF);
+	GetWord(unknown_3598, image, 0x3598);
 	std::memcpy(&CarryOverMoney, image + 0x1C78, 8);
 	GetWord(CarryOverCap, image, 0x1C80);
 	UnpackVariables(image, 0x1C88, GlobalVariables, GlobalVariableCount);

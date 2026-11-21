@@ -128,10 +128,10 @@ public:
 	// manager: nothing.
 	void ProcessMessage(WindowMessage const * message);
 
-	// (?) A debug switch (the bool at 0xA8F7D8, toggled by 0x537EF0, read by
-	// 0x4AE4F0 which then shows the cursor's cell coordinates as the map's
-	// tip): tips are looked for on every mouse move, without the delay.
-	// Named by behavior. MERGE: owned by whoever converts 0x537EF0.
+	// (?) A debug switch (the bool at 0xA8F7D8, toggled by
+	// CursorPositionCommandClass::Execute 0x537EF0, read by 0x4AE4F0 which
+	// then shows the cursor's cell coordinates as the map's tip): tips are
+	// looked for on every mouse move, without the delay. Named by behavior.
 	static bool DebugCellTips;
 
 	// The game's tool tip manager (YRpp: CCToolTip::Instance; a CCToolTip,

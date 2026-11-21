@@ -25,6 +25,8 @@
 //     | 3 = 0x0883.
 #include "isotiletype/isometrictiletypeclass.h"
 
+#include "w12a_typerules.h"
+
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
 
@@ -175,6 +177,7 @@ struct HandFile
 
 int main()
 {
+	RulesToTheEnd(); // the static types die announcing themselves (wave 20a)
 	int const savedShifts[6] = {Drawing::RedShiftLeft, Drawing::RedShiftRight, Drawing::GreenShiftLeft,
 		Drawing::GreenShiftRight, Drawing::BlueShiftLeft, Drawing::BlueShiftRight};
 	Drawing::RedShiftLeft = 11;

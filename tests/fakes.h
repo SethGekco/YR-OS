@@ -291,8 +291,9 @@ public:
 		return nullptr;
 	}
 	// Slot 286: counts; then FootClass's body (TechnoClass's answer, false)
-	// for a unit or an aircraft, false for infantry (0x51CDB0 is not
-	// converted).
+	// for a unit or an aircraft, false for infantry (InfantryClass's body,
+	// 0x51CDB0, draws from the scenario's generator and scatters; its own
+	// test calls it directly).
 	virtual bool UpdateIdleAction()
 	{
 		++IdleActionUpdates;
