@@ -113,6 +113,11 @@ private:
 // an unnamed class). Named by behavior.
 extern List<TUser> Users; // 0xB77900
 
+// (?) The player's buddies' names (0xB73AA8; zeroed by the start-up
+// initializer 0x77C8E0, not converted). Shows_Talk_From reads it. Named by
+// behavior.
+extern List<Wstring> Buddies; // 0xB73AA8
+
 // (?) The copy First_Flagged_User leaves (0xB777B0, 0x6C bytes). Named by
 // behavior.
 extern TUser FlaggedUser; // 0xB777B0

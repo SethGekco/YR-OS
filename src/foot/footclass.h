@@ -199,6 +199,31 @@ public:
 	// ObjectClass's body (0x5F6B90).
 	bool IsInAir() const override;
 
+	// Slot 23 (+0x5C), YRpp Update (AI): one logic frame of a foot
+	// (foot/footupdate.cpp); the Unit, Infantry and Aircraft bodies call
+	// it first. TechnoClass's frame (a death ends this one too); every
+	// RadApplicationDelay frames a foot on the ground and the map that is
+	// not ImmuneToRadiation takes its cell's level times RadLevelFactor as
+	// RadSiteWarhead damage (a death ends the frame); a BalloonHover type
+	// joins the playfield once its cell is in the usable area; a moving
+	// foot in the air of a house allied with the player renews its sight
+	// every 15 frames (slots 291 and 290, then RevealArea3); every 16th
+	// frame in the air its cell's tag hears EnteredOrOverflownBy (0x3B);
+	// the locomotor runs (not while sinking, falling, held by a rocker
+	// that is not Pushy, or in limbo; a death ends the frame) and
+	// WalkedFramesSoFar counts walk frames (WalkRate) and idle ones
+	// (IdleRate, or every frame for a lifted DeployToLand type); the move
+	// sound starts, lingers 3 frames and ends; the falling, sinking and
+	// crashing sounds play as those states start; every 64th frame a foot
+	// without a destination on flat ground under another cell's picture
+	// scatters; a piggy-back locomotor whose ride may end hands back the
+	// one beneath; EnterQueued unless phasing in; and the parasite inside
+	// runs its frame. Deliberate changes: a missing locomotor counts as
+	// not moving (the executable raises E_POINTER), a RadApplicationDelay
+	// or WalkRate of 0 is never due (a division by zero there), and a
+	// parasite without its own half is not called.
+	void Update() override;
+
 	// Slot 245 (+0x3D4), also Aircraft's and Infantry's entry: the
 	// sensors (a type with SensorsSight) come off the foot's cell, then
 	// TechnoClass's body, always told to announce (`announce` is not read).
@@ -407,6 +432,24 @@ public:
 	// layer the locomotor says the object is in (ILocomotion slot 29).
 	// Ground without a locomotor, where the original raises a COM error.
 	Layer InWhichLayer() const override;
+
+	// Slot 69 (+0x114): draws nothing (`ret 8`). AircraftClass's and
+	// InfantryClass's bodies (0x4144B0, 0x518F90) call it directly.
+	// gamemd 0x4DB250 FootClass::DrawIt(Point2D const *, RectangleStruct const *) const
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override
+	{
+		(void)location;
+		(void)bounds;
+	}
+
+	// (?) The voxel shadow at `location` moved by the locomotor's shadow
+	// point (ILocomotion slot 12): TechnoClass::DrawVoxelShadow with the
+	// other arguments as given, when there is a locomotor and it says the
+	// object has a shadow (Is_To_Have_Shadow, slot 8); else nothing. Named
+	// by behavior (foot/footshadow.cpp); AircraftClass::DrawIt calls it.
+	void DrawLocomotorShadow(VoxelStruct const * voxel, int section, int key, IndexClass<VoxelCacheStruct *> * cache,
+		RectangleStruct const * bounds, Point2D const * location, Matrix3D const * matrix, bool draw,
+		Surface * surface, Point2D point);
 
 	// Slot 73 (+0x124), shared with the Unit, Infantry and Aircraft
 	// vtables: Change does nothing and answers true; otherwise TechnoClass's
@@ -766,6 +809,23 @@ public:
 	// AircraftClass's 0x4166C0.)
 	int Mission_Move() override;
 
+	// Slot 144 (+0x240), Mission_Enter, also the Unit and Infantry
+	// vtables' entry: the partner is the first radio contact, else the
+	// ArchiveTarget when it is a techno. Without one: unless someone is
+	// queued to enter this foot (TechnoClass::ApproachQueued), a foot whose
+	// Destination is not a unit or an aircraft enters idle mode (slot 289
+	// with false, true); the queued mission is started (slot 123) either
+	// way. With one it is asked for loading (RequestLoading, slot 158):
+	// granted, or the foot tethered (IsTether), a foot with no Destination
+	// and entries at +0x588 lets a piggy-back locomotor that may end do so
+	// (IPiggyback slots 5 and 4) and heads for the first entry (slot 288
+	// with false), which leaves the list; with a Destination (or nothing
+	// queued) a Teleporter type heads for its Destination afresh (cleared,
+	// with unknown_5A0, then slot 288 with true). Refused: NotifyUnlink to
+	// the first link (slot 157) and idle mode. The answer: Rate x 900 plus
+	// 0 to 2. (AircraftClass's own is 0x419C80.)
+	int Mission_Enter() override;
+
 	// Slot 143 (+0x23C), Mission_Unload: the vtable holds a jump thunk to
 	// MissionClass's body (450).
 	int Mission_Unload() override;
@@ -796,8 +856,8 @@ public:
 	// A computer player's soldier that plants C4 queues Sabotage against a
 	// building target. The answer: the rearm frames left while rearming,
 	// 0 for a DistributedFire type with current targets, else Rate x 900
-	// plus 0 to 2. (Infantry and aircraft use this body; UnitClass's own
-	// is 0x740810.)
+	// plus 0 to 2. (InfantryClass's own, 0x51F620, falls back on this
+	// body; AircraftClass's is 0x41A5C0, UnitClass's 0x740810.)
 	int Mission_Guard() override;
 
 	// Slot 150 (+0x258), MissionClass::Mission_Rescue: in step 0 a foot
@@ -897,18 +957,14 @@ public:
 	// aircraft on the map may head for the same destination.
 	virtual bool IsLandZoneClear(AbstractClass * destination);
 
-	// Slot 335 (+0x53C), YRpp ApproachTarget. Pure: FootClass's body
-	// (0x4D5690, 5,126 bytes; also AircraftClass's entry), InfantryClass's
-	// (0x522340) and UnitClass's (0x7414E0) are not converted.
-	// tests/fakes.h records the call.
+	// Slot 335 (+0x53C), YRpp ApproachTarget. FootClass's body (0x4D5690,
+	// 5,126 bytes; also AircraftClass's entry) is not converted, so the
+	// slot stays pure (the slot rule keeps UnitClass and AircraftClass
+	// abstract); the out-of-line definition in footclass.cpp is a pending
+	// seam that InfantryClass's body (0x522340) calls by its qualified
+	// name. UnitClass's (0x7414E0) is not converted. tests/fakes.h records
+	// the call.
 	virtual AbstractClass * ApproachTarget(bool unknown) = 0;
-
-	// TechnoClass slot 286 (+0x478), YRpp UpdateIdleAction. TechnoClass
-	// does not declare the slot yet (MERGE: it moves there): TechnoClass's
-	// body (0x41C040, every class's entry but InfantryClass's) answers
-	// false, so this body is written from it without a marker.
-	// InfantryClass overrides it.
-	virtual bool UpdateIdleAction() { return false; }
 
 	// Slot 331 (+0x52C); also Unit, Infantry and Aircraft's entry. Null
 	// when the owner has no building of `type` (OwnedBuildingTypes);

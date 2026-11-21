@@ -21,16 +21,15 @@
 #include "mapseed/mapseedrandom.h"
 #include "mapseed/rmgcells.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_mapseed.h"
 #include "platform/window.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
 #include "runtime/fpu.h"
-#include "runtime/pending.h"
 #include "runtime/randomizer.h"
 #include "scenario/previewclass.h"
 #include "scenario/scenarioclass.h"
+#include "session/netsharelobby.h"
 #include "session/sessionclass.h"
 #include "smudge/smudgetypeclass.h"
 #include "tactical/tacticalclass.h"
@@ -157,7 +156,7 @@ void Redraw(bool preview, void * dialog)
 	MapSeedClass::Instance.Preview->GeneratePreviewImage(); // 0x641140
 	Platform::Send_Message(dialog, 0x0F, 0, 0); // WM_PAINT; SendMessageA 0x7E14A4
 	if (SessionClass::Instance.GameMode == 4 && SessionClass::Instance.unknown_0C == 3) { // 0xA8B238, 0xA8B244
-		Seam::PreviewClass_SendPreview(MapSeedClass::Instance.Preview); // 0x5E7EB0
+		NetShare::Send_Preview(MapSeedClass::Instance.Preview); // 0x5E7EB0
 	}
 }
 
@@ -261,7 +260,7 @@ void MapSeedClass::InitMap(bool preview)
 		if (Unsorted::ArmageddonMode) { // 0xA8ED6B
 			ScenarioClass::Clear_Scenario(); // 0x6851F0
 		}
-		Seam::ScenarioClass_ReadScenarioINI(&ini, true); // 0x686B20
+		ScenarioClass::ReadScenarioINI(ini, true); // 0x686B20
 		ScenarioClass::Finish_Start(); // 0x684C30
 		// Waypoint 700 at the map's middle ((W / 2 + H / 2) + 1, W / 2 + H / 2),
 		// the home waypoint at it too, its cell flagged (4) and the view
@@ -388,7 +387,7 @@ void MapSeedClass::InitMap(bool preview)
 		Progress(0x81, 30.0);
 		Breathe();
 		if (fresh) {
-			Seam::RulesClass_Init(RulesClass::Instance, CCINIClass::INI_Rules); // 0x8871E0, 0x887048; 0x6686C0
+			RulesClass::Instance->Init(CCINIClass::INI_Rules); // 0x8871E0, 0x887048; 0x6686C0
 			ScenarioClass::Instance->ReadGlobalVariableNames(*CCINIClass::INI_Rules); // 0x689880
 		}
 		Progress(0x86, 35.0);
@@ -538,7 +537,7 @@ void MapSeedClass::SeedWaterBodies()
 	if ((MapType == 3 || MapType == 4) && WaterAmount > 20) { // +0x3C, +0x4C
 		for (int tries = 0; tries < 10; ++tries) {
 			CellStruct at{0, 0};
-			if (SeedSea(&at, 0, 0, false)) { // 0x59D510
+			if (SeedSea(&at, 0.0, false)) { // 0x59D510 (the heading's two words pushed as 0)
 				++unknown_308;
 				break;
 			}
@@ -553,35 +552,8 @@ void MapSeedClass::SeedWaterBodies()
 	}
 }
 
-// pending 0x59AD10 MapSeedClass::WaterLayout0() (?)
-void MapSeedClass::WaterLayout0()
-{
-	Pending::Call<void>(0x59AD10, this);
-}
-
-// pending 0x59AFA0 MapSeedClass::WaterLayout1() (?)
-void MapSeedClass::WaterLayout1()
-{
-	Pending::Call<void>(0x59AFA0, this);
-}
-
-// pending 0x59B200 MapSeedClass::WaterLayout2() (?)
-void MapSeedClass::WaterLayout2()
-{
-	Pending::Call<void>(0x59B200, this);
-}
-
-// pending 0x59D510 MapSeedClass::SeedSea(CellStruct *, int, int, bool) (?)
-bool MapSeedClass::SeedSea(CellStruct * at, int unknown2, int unknown3, bool unknown4)
-{
-	return Pending::Call<bool>(0x59D510, this, at, unknown2, unknown3, unknown4);
-}
-
-// pending 0x59C920 MapSeedClass::SeedLake(CellStruct *) (?)
-bool MapSeedClass::SeedLake(CellStruct * at)
-{
-	return Pending::Call<bool>(0x59C920, this, at);
-}
+// The water layouts, GrowLand, SeedSea and SeedLake are in
+// src/mapseed/rmgwater.cpp.
 
 // gamemd 0x598960 MapSeedClass::Generate(bool, HWND) (?)
 void MapSeedClass::Generate(bool preview, void * dialog)

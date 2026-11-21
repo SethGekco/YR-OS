@@ -181,12 +181,15 @@ void TestInfantryType()
 {
 	static InfantryTypeClass type;
 
-	// InfantryClass is still abstract here: the allocation answers null,
-	// and so nothing is placed (the placement is MERGE with the
-	// allocation).
-	Check("create: null while InfantryClass is abstract", !GameNewWorks<InfantryClass> && type.CreateObject(nullptr) == nullptr);
-	CellStruct cell{5, 6};
-	Check("spawn: no soldier made, false", !type.SpawnAtMapCoords(&cell, nullptr));
+	// InfantryClass is concrete since wave 20b (slot 91 converted): the
+	// allocation makes a soldier of this type, with no owner, listed in
+	// InfantryClass::Array (kept: its destructor needs a running world).
+	// SpawnAtMapCoords is not run here: its placement draws from the
+	// scenario's randomizer, which this test does not set up.
+	int const before = InfantryClass::Array.Count;
+	auto * const made = static_cast<InfantryClass *>(type.CreateObject(nullptr));
+	Check("create: a soldier of this type, no owner, listed", GameNewWorks<InfantryClass> && made != nullptr
+		&& made->Type == &type && made->Owner == nullptr && InfantryClass::Array.Count == before + 1);
 
 	static SequenceStruct sequences;
 	for (int i = 0; i < 42; ++i) {

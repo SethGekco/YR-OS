@@ -31,14 +31,10 @@ public:
 	long OnChannelList(int, WOL::TChannel *) override { return Stub(); }
 	long OnChannelCreate(int, WOL::TChannel *) override { return Stub(); }
 	long OnChannelJoin(int, WOL::TChannel *, WOL::TUser *) override { return Stub(); }
-	long OnChannelLeave(int, WOL::TChannel *, WOL::TUser *) override { return Stub(); }
-	long OnPrivateAction(int, WOL::TUser *, char *) override { return Stub(); }
-	long OnPublicAction(int, WOL::TChannel *, WOL::TUser *, char *) override { return Stub(); }
 	long OnUserList(int, WOL::TChannel *, WOL::TUser *) override { return Stub(); }
 	long OnPublicMessage(int, WOL::TChannel *, WOL::TUser *, char *) override { return Stub(); }
 	long OnPrivateMessage(int, WOL::TUser *, char *) override { return Stub(); }
 	long OnNetStatus(int) override { return Stub(); }
-	long OnLogout(int, WOL::TUser *) override { return Stub(); }
 	long OnPrivateGameOptions(int, WOL::TUser *, char *) override { return Stub(); }
 	long OnPublicGameOptions(int, WOL::TChannel *, WOL::TUser *, char *) override { return Stub(); }
 	long OnGameStart(int, WOL::TChannel *, WOL::TUser *, int) override { return Stub(); }
@@ -51,10 +47,6 @@ public:
 	long OnUserLocale(int, WOL::TUser *) override { return Stub(); }
 	long OnUserTeam(int, WOL::TUser *) override { return Stub(); }
 	long OnBuddyList(int, WOL::TUser *) override { return Stub(); }
-	long OnPublicUnicodeMessage(int, WOL::TChannel *, WOL::TUser *, WideChar *) override { return Stub(); }
-	long OnPrivateUnicodeMessage(int, WOL::TUser *, WideChar *) override { return Stub(); }
-	long OnPrivateUnicodeAction(int, WOL::TUser *, WideChar *) override { return Stub(); }
-	long OnPublicUnicodeAction(int, WOL::TChannel *, WOL::TUser *, WideChar *) override { return Stub(); }
 	long OnPagedUnicode(int, WOL::TUser *, WideChar *) override { return Stub(); }
 };
 

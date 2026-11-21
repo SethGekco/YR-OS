@@ -314,4 +314,12 @@ int Reply_Command(WideChar const * text);
 WideChar const * Wonline_Text(char const * label, int line);
 void Chat_List_Message(WideChar const * text);
 
+// (?) The two squads of a clan (tournament) game: house names joined by
+// commas, built by the internet code when the game starts (0x794BA0, not
+// converted) and emptied with the session's options (0x5C46E0).
+// SessionClass::Ally_Tournament_Squads reads them. Sizes not known: up to
+// the next global the code uses (0xB77A88, 0xB765F0). Named by behavior.
+extern char Squad1[0x84];               // 0xB77A04
+extern char Squad2[0x88];               // 0xB76568
+
 } // namespace WOL

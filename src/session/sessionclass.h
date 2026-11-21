@@ -244,6 +244,15 @@ public:
 	// that is not defeated.
 	bool Am_I_Master(HouseClass * who) const;
 
+	// (?) The clan game's squads allied (a thiscall; Read_Scenario calls
+	// it on the Internet): field_688 cleared; on the Internet the
+	// scenario's FixedAlliance flag cleared and, when both squad strings
+	// (WOL::Squad1, Squad2) are given, each one's comma-separated names
+	// matched (case-blind) to the human houses' PlainName, each house
+	// made an ally (MakeAlly, not announced) of every other house of its
+	// squad, field_688 set and FixedAlliance set again. Named by behavior.
+	void Ally_Tournament_Squads();
+
 	// The connections of a network game made (YRpp's name): false at once
 	// outside a LAN or Internet game (GameMode 3, 4). For each lobby player
 	// (NodeNameType::Array, its count read anew each turn): false (with the
@@ -723,7 +732,7 @@ public:
 	int MPlayerCount = 0;             // +0x314   0 (YRpp)
 	int PrecalcMaxAhead = 0;          // +0x334   0 (YRpp)
 	int PrecalcDesiredFrameRate = 0;  // +0x338   0 (YRpp)
-	bool field_688 = false;           // +0x688   0 (YRpp)
+	bool field_688 = false;           // +0x688   0 (YRpp); set once the squads are allied (Ally_Tournament_Squads)
 	int unknown_8CC = 0;              // +0x8CC   0
 	bool unknown_8D0 = false;         // +0x8D0   0
 	int unknown_908[8] = {};          // +0x908   0 each
@@ -753,6 +762,9 @@ public:
 	bool unknown_2878 = false;        // +0x2878  0
 	IPXAddressClass unknown_2988;     // +0x2988  the broadcast address
 	IPXAddressClass unknown_2994[8];  // +0x2994  the broadcast address each (0xC apart)
+	// (?) Per player row the firewall behaviour the player reported
+	// (FirewallHelperClass's bit flags; 0 not known). Named by behavior.
+	unsigned PlayerFirewall[8] = {};  // +0x29F4  0xA8DC2C
 	bool unknown_2F48 = false;        // +0x2F48  0
 	// Eight countdowns on the system clock (0xC apart): StartTime the
 	// clock's time as the session is made (SystemTimer::GetTime), TimeLeft

@@ -206,6 +206,45 @@ public:
 	// Slot 27 (+0x6C): a jump thunk to FootClass's body (0x4DED70).
 	SHPStruct * GetImage() const override;
 
+	// Slot 69 (+0x114), YRpp DrawIt (infantry/infantrydraw.cpp). In a
+	// tunnel the soldier is only entered as selectable at `location`
+	// (TacticalClass::AddSelectable). A drop-pod locomotor above the
+	// ground draws POD.SHP: its shadow at the locomotor's shadow point
+	// (CC_Draw_Shape, flags 0x2E01, tinted) and the pod in the locomotor's
+	// drawing frame through slot 323. Otherwise, with an image (slot 27;
+	// none: nothing at all), the soldier is entered as selectable; the
+	// brightness is the cell's Intensity_Normal (less 500 under a
+	// DrawDarkenIfInAir cell) or, on a bridge or high over such a cell,
+	// that plus the height over twice a level times the ambient level
+	// (ion storm, psychic dominator, nuke flash or normal lighting), plus
+	// ExtraInfantryLight; above the ground (less a bridge's height over a
+	// bridge head) INFSHDW.SHP frame 1 is drawn as the shadow, then the
+	// soldier in DrawFrame's frame through slot 323. A berzerk soldier is
+	// tinted with [ColorAdd] BerserkColor unless the cell under its centre
+	// is shrouded. FootClass's DrawIt ends every path that drew. Deliberate
+	// changes: an unknown locomotor class (no locomotor, a failed query)
+	// is no drop pod where the executable raises a COM error; the tint's
+	// upper half, where the executable leaves register leftovers, is 0.
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
+
+	// (?) The frame of the soldier's image to draw: the sequence playing
+	// (none: Tread in the water off a bridge, else Ready) of the type the
+	// player sees (GetDisguise when not clearly visible to the player),
+	// its StartFrame plus the animation stage modulo CountFrames (at
+	// least 1) plus, for a FacingMultiplier above 0, the eighth of the
+	// facing (0x7EAEFC, counted the other way round from the north-east)
+	// times the multiplier. The facing is the body's, or the direction to
+	// the target for a jumpjet locomotor without JumpJetTurn. Deliberate
+	// changes: a disguise that is no infantry type (or none) draws the own
+	// type where the executable reads the sequences of whatever it is; an
+	// unknown locomotor class is no jumpjet's. Named by behavior; DrawIt
+	// calls it.
+	int DrawFrame() const;
+
+	// (?) INFSHDW.SHP, loaded by DrawIt the first time a shadow is drawn
+	// (0xA8F244; nothing else reads it). Named by behavior.
+	static SHPStruct * ShadowShape;
+
 	// Slot 29 (+0x74): the action the cursor offers over `object`
 	// (infantry/infantrymouse.cpp). FootClass's answer first (ToggleSelect
 	// stays), then in order: an Engineer disarms a visible bomb, repairs a
@@ -356,6 +395,72 @@ public:
 	// (slot 288); the answer is that delay, or FootClass's when none was
 	// found. FootClass's body for any other type.
 	int Mission_Unload() override;
+
+	// MissionClass slot 135 (+0x21C), Mission_Guard: Guard_Deployer's
+	// delay, or FootClass's body when it has none (-1).
+	int Mission_Guard() override;
+
+	// MissionClass slot 136 (+0x220), Mission_AreaGuard: Guard_Deployer's
+	// delay, or FootClass's body when it has none (-1).
+	int Mission_AreaGuard() override;
+
+	// MissionClass slot 137 (+0x224), Mission_Harvest: a type that stores
+	// tiberium (Storage), standing on tiberium land and not full (a load
+	// fraction, slot 173, neither 1.0 nor NaN), plays Shovel (slot 342, not
+	// forced, unless it plays already) and takes from the cell the room it
+	// has left, at most 1 (chopped to an int), adding what the cell gave
+	// to its load as the cell's tiberium; the answer is the type's
+	// HarvestRate. Otherwise Ready (not forced), Guard queued (slot 122,
+	// not started), and 1.
+	int Mission_Harvest() override;
+
+	// Slot 319 (+0x4FC): the soldier heads for the free sub-position of
+	// the cell under `coords` nearest the spot 124 leptons from it on the
+	// line turned from the soldier's way there (the facing between them,
+	// plus 0x7FFF as a short, less 0x3FFF, as radians; X plus the cosine,
+	// Y less the sine), the bridge head bit of the cell as the search's
+	// `alt`. Without one, when the cell may be entered (slot 107: no
+	// facing, any level, no source, alt), the search runs again 128
+	// leptons out toward the zero position the first left (taking any
+	// position). The position found is written back to `coords` (the
+	// executable's pointer is not const); none (the zero position) is
+	// false. Then FootClass's MoveTo; when that moves and the soldier is
+	// alive, its occupation bits move from Location to the new position
+	// (slots 61, 60) and the answer is true.
+	bool MoveTo(CoordStruct const * coords) override;
+
+	// Slot 335 (+0x53C), ApproachTarget: no target, null. A soldier not
+	// playing a deployed sequence (Deploy to DeployedIdle): FootClass's
+	// body, asked with false whatever `unknown` is. Deployed: null for a
+	// human player's (slot 15), a type that is not a Deployer or not
+	// DeployFire, or a DeployFireWeapon that is missing or AreaFire;
+	// otherwise, with `unknown` off, a deployed soldier whose weapon does
+	// not reach the target (slot 234) plays Undeploy (not forced); one
+	// that is in reach stays. (Another sequence when asked again, a path
+	// only another sequence by then would take: in reach and standing, it
+	// plays Deploy; moving, its locomotor is stopped, unknown_bool_6E4
+	// set and the scenario's generator drawn, 0 to 2, unused.) Always
+	// null after the deployed check.
+	AbstractClass * ApproachTarget(bool unknown) override;
+
+	// (?) What a guarding soldier does about deploying; -1 is "nothing",
+	// any other answer is the delay. Playing a deployed sequence (Deploy
+	// to DeployedIdle): a type with an UndeployDelay (above -1) plays
+	// Undeploy (slot 342, not forced) and waits its frames; a DeployFire
+	// type that is not ImmuneToRadiation looks for something to shoot
+	// (slot 266) and waits Rate x 900 plus 0 to 2; one that is fires its
+	// secondary weapon at its own cell (slots 242, 240, 243, then no
+	// target, and DeployedFire is played for its frames) unless the
+	// cell's radiation site already holds a third of that weapon's
+	// RadLevel, then waits Rate x 900 plus 10 to 20. Not deployed: a
+	// computer player's Deployer type that is DeployFire, has no
+	// UndeployDelay, is not ImmuneToRadiation, has no destination, is
+	// still in the cell of its ArchiveTarget (when it has one) and has
+	// been on this mission longer than the rules' AIAutoDeployFrameDelay
+	// for its owner's difficulty deploys: a moving locomotor is stopped
+	// (ILocomotion slot 18) and unknown_bool_6E4 set, waiting Rate x 900
+	// plus 0 to 2; a standing soldier plays Deploy and waits its frames.
+	int Guard_Deployer();
 
 	// Slot 241 (+0x3C4): the greatest threat for a soldier. A computer
 	// player's engineer goes for its house's ToCapture when that is less
@@ -584,10 +689,89 @@ public:
 	// building). Named by behavior; UpdatePosition calls it.
 	void OccupyBuilding(BuildingClass * building);
 
-	// Slot 91 (+0x16C). Pure: InfantryClass's body (0x517FA0) is not
-	// converted.
+	// Slot 91 (+0x16C), YRpp ReceiveDamage (infantry/infantrydamage.cpp).
+	// First a crawling soldier takes the warhead's ProneDamage share of a
+	// hit (chopped, at least 1) unless the defenses are ignored, and a
+	// soldier above the ground takes nothing from an InfDeath 9 warhead.
+	// Then FootClass's body, whose answer is returned. Hurt but alive: a
+	// computer player's Engineer on Guard or Area_Guard is sent hunting
+	// (slot 122); with an attacker the soldier scatters from it (slot 93)
+	// and, with less than 100 frames of panic, a Fraidycat panics for
+	// 300, anyone else not Fearless (nor of ability 13) for 100; otherwise
+	// such a soldier's panic grows by 50 (25 above ConditionRed, halved
+	// above ConditionYellow), to at most 300. Killed: its slave owner's
+	// manager loses it, a Gunner IFV carrying it lets it go (slot 310),
+	// Destroyed (slot 238), StopMoving, Stun, no mission queued then Guard
+	// and NextMission, its passengers killed; then the death animation:
+	// InfantryExplode for a dropped Cyborg killed with the defenses
+	// ignored, a Wake and the first SplashList animation for a bomb that
+	// lands on water, InfantryExplode for a crawling Cyborg or a JumpJet
+	// type; else by the warhead's InfDeath (3 while paradropping, the
+	// InfantryVirus particle let out for 8 first; 5 from a LaserFence):
+	// the type's DeathAnims, or for a NotHuman type Die1, or 1 Die1, 2
+	// Die2, 3 InfantryExplode, 4 FlamingInfantry, 5 the second animation
+	// type, 6 InfantryHeadPop, 7 InfantryNuked, 8 InfantryVirus (in the
+	// killer's colours), 9 InfantryMutate where a free sub-position on
+	// walkable ground without a building is found (Die2 otherwise), 10
+	// InfantryBrute. A soldier left playing Die1 or Die2 stays (NowDead);
+	// any other is gone (UnInit), unless a Crashable type's Crash (slot
+	// 247) took it.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
-		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override;
+
+	// Slot 93 (+0x174), YRpp Scatter (infantry/infantryscatter.cpp). A
+	// soldier playing a deployed sequence undeploys (slot 342) when both
+	// flags are set; a human player's deployed soldier does not scatter
+	// otherwise. A moving locomotor cancels `ignoreMission`. Without it
+	// the mission must allow scattering, a soldier that is not a
+	// Fraidycat must have no target, and only a Fraidycat goes (and not
+	// even one of a human player's without a team, unless PlayerScatter,
+	// ability 3 or `ignoreDestination`). The sequence playing must be
+	// interruptible (or none, or Undeploy). The first way to try: away
+	// from `coords` (atan2), or for the zero position from the soldier's
+	// spot in its cell (its facing at the centre), give or take a random
+	// quarter turn; for the zero position the nearest free cell around
+	// its destination (NearByLocation) is taken first and its locomotor
+	// processed at once. Else the eight neighbours of its destination's
+	// cell from that way round: the first usable, enterable (slot 107)
+	// one that the tactical view shows as itself and is no bridge head,
+	// or the first enterable one, becomes its Move destination.
+	// Deliberate change: without a locomotor the executable raises
+	// E_POINTER; here the soldier does not scatter.
+	void Scatter(CoordStruct const & coords, bool ignoreMission, bool ignoreDestination) override;
+
+	// Slot 107 (+0x1AC), YRpp Move (infantry/infantryoccupy.cpp): what
+	// stands in the way of the soldier entering `destination` (0 free, 1
+	// a cloaked enemy, 2 something moving, 3 a closed allied gate, 4 a
+	// friendly wall, 5 an enemy in the way, 6 something standing, 7 no).
+	// Tunnels: facing 8 is the way in (7 without a tube or with one that
+	// ends where it starts); a tube at the cell or behind it facing more
+	// than a quarter turn off is 7. More than 4 levels up is free; then
+	// the level step (slot 108) and, in the playfield, the usable area
+	// (unless the soldier may leave, slot 200). A crate stops a computer
+	// player's soldier; a standing wall takes an armed soldier with a
+	// wall-destroying primary weapon (4 or 5). Each object in the cell
+	// (the bridge's when the step says so): the parasite's victim's cell
+	// is free; the slave miner's home cell does not count the vehicle
+	// bit; an entering, capturing, eaten or C4 soldier, or a guarding or
+	// patrolling Engineer, may stand where its destination or target is
+	// (7 only on iron-curtained objects or unwalkable ground). Buildings:
+	// invisible ones and open laser fences are ignored, an active
+	// firestorm wall is 7, a gate is passable when open, 3 when allied,
+	// else 5 for an armed soldier. Enemies (outside the scenario's set-up)
+	// are 1 when cloaked, else 7 for an unarmed soldier (but terrain), 7
+	// for a bridge repair hut, 6 for a soldier disguised to it, 5 for the
+	// rest but terrain; friends: a standing unit without a destination 6,
+	// a moving or frozen one 2, aircraft and buildings 7; standing allied
+	// soldiers are counted. Then unwalkable ground (off a bridge, not
+	// tethered) is 7, an empty answer with the vehicle bit 2; the cell's
+	// infantry owner, when allied, with all three outer spots taken makes
+	// 6 for three standing soldiers, else 2; when an enemy's, 7 for an
+	// unarmed soldier, at least 5 otherwise. Three outer spots taken with
+	// nothing else is 7. `alt` is not read. Deliberate changes: a missing
+	// wall weapon type counts as not destroying walls, a unit or soldier
+	// without a locomotor as standing.
+	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override;
 
 	// Slot 5 (+0x14): AircraftClass's order (the soldier leaves
 	// TargetIndex, FootClass's Load, the loading constructor, the loaded

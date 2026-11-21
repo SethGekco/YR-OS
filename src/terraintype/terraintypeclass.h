@@ -27,6 +27,11 @@ public:
 	// FindOrAllocate. The name is not checked for null.
 	static TerrainTypeClass * FindOrAllocate(char const * name);
 
+	// The index in Array of the type named `name` (case-insensitive, the
+	// name first to _stricmp); -1 for a null name or none found. YRpp's
+	// FindIndex (fastcall, the name in ECX).
+	static int FindIndex(char const * name);
+
 	// (?) The theater's images loaded again (a static with the theater in
 	// ECX): every type marked Theater frees the image it allocated
 	// (ImageAllocated), then reads the whole file ID.EXT (the theater's

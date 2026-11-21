@@ -144,6 +144,10 @@ extern ShadowEntry Shadows[MaxEntries];         // 0xB3FF78
 // The extent of every queued corner (Z only from the sections).
 extern Vector3D<float> Min;                     // 0xB2D5E0
 extern Vector3D<float> Max;                     // 0xB2D948
+// (?) The shift the technos' shadows are queued with (AddShadow's `shift`,
+// TechnoClass::RenderVoxelShadow): X set by the lighting set-up at
+// 0x754C00 (not converted), Y and Z 0. Named by behavior (wave 20b).
+extern Vector3D<float> ShadowShift;             // 0x887420
 
 // The span drawers' step table: per skip count the (U, V) offset, U in the
 // low word.

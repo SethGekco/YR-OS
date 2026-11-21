@@ -15,6 +15,7 @@
 
 class AbstractClass;
 class BuildingClass;
+class CCINIClass;
 class CellClass;
 class ConvertClass;
 class DisplayClass;
@@ -22,6 +23,8 @@ class EvadeClass;
 class FootClass;
 class HouseClass;
 class MapClass;
+class MapSeedClass;
+class MPGameModeClass;
 class ObjectClass;
 class Surface;
 class TechnoClass;
@@ -95,11 +98,9 @@ namespace Seam {
 // WOL pass, session/netsharechat.h: NetShare::List_Add_Text. Its callers
 // NetQueue::Wait_For_Players and NetQueue::Vote_Kick call it.)
 
-// (?) The null-modem game's reconnection (0x5F0120, 80 bytes, the modem
-// code; handler signature bool()): by the link's kind (the int at
-// 0xA8DB30) the modem's or the serial line's redial; whether the link is
-// back. NetQueue::Can_Continue (0x64B410) calls it.
-bool NullModem_Reconnect();
+// (0x5F0120, the null-modem game's reconnection, was a seam here;
+// converted in wave 20b as NullModemDialogs::Reconnect,
+// ipx/nullmodemdialogs.h. NetQueue::Can_Continue (0x64B410) calls it.)
 
 // (0x5BCC90 DebugPage::Clear and 0x5BD1F0 DebugPage::Printf were seams
 // here; converted in wave 20a, game/debugpages.h. Their caller
@@ -137,5 +138,33 @@ bool NullModem_Reconnect();
 // (0x525430 was a seam here; converted in wave 14b as
 // INIClass::ReadSoundList; its caller RulesClass::Read_AudioVisual,
 // 0x6691E0, calls it.)
+
+// The scenario reader (wave 20b), ScenarioClass::Read_Scenario (0x684620),
+// ReadScenarioINI (0x686B20) and Prepare_Houses (0x686890):
+
+// (0x597A10 MapSeedClass::Load and 0x5009B0 HouseClass::LoadFromINIList
+// were seams here; converted in wave 20b, mapseed/mapseedclass.h and
+// house/houseclass.h. Read_Scenario calls the first for a .SED name,
+// ReadScenarioINI the second.)
+
+// (?) InfantryClass's reader of the map's [Infantry] (0x51FB00, 993
+// bytes; ini in ECX; handler signature void(CCINIClass *)).
+// ReadScenarioINI calls it.
+void InfantryClass_ReadINI(CCINIClass * ini);
+
+// (?) The starting points handed to the houses ("Assigning Starting
+// Points", 0x5EE9D0, 475 bytes; `official` in CL; handler signature
+// void(bool)). ReadScenarioINI calls it when the session's unknown_0C is
+// 2.
+void Assign_Starting_Points(bool official);
+
+// (0x7283C0 was a seam here in wave 20b; converted as TubeClass::Read_INI,
+// in tube/tubeclass.cpp.)
+
+// (?) The game mode's starting units ("Creating %d units"-like work of
+// MPGameModeClass, 0x5D6D80, 677 bytes; thiscall; handler signature
+// void(MPGameModeClass *)). ScenarioClass::Prepare_Houses calls it when
+// the session has a game mode.
+void MPGameModeClass_CreateUnits(MPGameModeClass * self);
 
 } // namespace Seam

@@ -246,6 +246,7 @@ HouseClass::HouseClass(HouseTypeClass * type)
 	BaseDefenseTeamCount = 0;      // +0x566C
 	// The three drop ships (+0x5670): DropshipStruct's constructor
 	// (0x4B69B0), the members' own.
+	CurrentDropshipIndex = 0;               // +0x56F4
 	HasCloakingRanges = 0;                  // +0x56F8
 	Color = ColorStruct{0, 0, 0};           // +0x56F9
 	LaserColor = ColorStruct{255, 255, 255}; // +0x56FC

@@ -121,4 +121,12 @@ namespace Seam {
 // keyboard commands of command/commandkeys.cpp call them directly. No
 // forwarder is open here.)
 
+// Wave 20b (middle range): the file sender the random map's preview
+// uses.
+// (?) A file sent to the other players of a network game (0x694760, a
+// __fastcall: the name in ECX, `kind` in EDX, two flags on the stack;
+// "Calling Send_Remote_File to send the preview"). Caller:
+// NetShare::Send_Preview (0x5E7EB0: "Preview.bin", 3, true, false).
+bool Send_Remote_File(char const * name, int kind, bool first, bool second);
+
 } // namespace Seam

@@ -88,6 +88,11 @@ public:
 	// (0xB8) when it is AG.
 	unsigned AllowedThreats() const;
 
+	// (?) Whether the weapon breaks walls: it has a warhead and the
+	// warhead's Wall is set. Named by behavior (InfantryClass's 0x51BF90
+	// asks it).
+	bool IsWallDestroyer() const;
+
 	// An arcing weapon (a projectile that does not home in, ROT 0) gets the
 	// speed it needs to cover its Range under [AudioVisual] Gravity, or
 	// under the floater gravity for a Floater projectile

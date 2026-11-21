@@ -160,8 +160,4 @@ bool ScenarioClass::StartScenario(char const * name, bool briefing, int campaign
 	return true;
 }
 
-// pending 0x684620 ScenarioClass::Read_Scenario(char const *) (?)
-bool ScenarioClass::Read_Scenario(char const * name)
-{
-	return Pending::Call<bool>(0x684620, name);
-}
+// Read_Scenario (0x684620) is in readscenario.cpp.

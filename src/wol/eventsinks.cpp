@@ -13,6 +13,9 @@
 #include "session/sessionclass.h"
 #include "text/convert.h"
 #include "ui/ui.h"
+#include "text/stricmp.h"
+#include "wol/channelusers.h"
+#include "wol/chatfilter.h"
 #include "wol/dictionaries.h"
 
 #include <cstdarg>
@@ -96,6 +99,89 @@ void Tell_Control(int id, unsigned message, std::intptr_t lParam)
 	Platform::Send_Message(control, message, 0, lParam);
 }
 
+// (?) Whether talk from `user` is shown at all (the sinks' own test,
+// before Shows_Talk_From): not without a user; a flagged user's (flags bit
+// 0) always; else with the dialog of value 0xC2 or 0xC9 up (FindDialog,
+// 0x775940); else by DisplayLatin, or for wide text that cannot be
+// narrowed (WideWstring::IsNarrowable, 0x7B7D90) DisplayAsian. Named by
+// behavior.
+bool Talk_Shown(WOL::TUser const * user, WideWstring const * text)
+{
+	if (user == nullptr) {
+		return false;
+	}
+	if ((user->flags & 1) != 0) {
+		return true;
+	}
+	if (UI::FindDialog(0xC2) != nullptr || UI::FindDialog(0xC9) != nullptr) {
+		return true;
+	}
+	bool const latin = text == nullptr || text->IsNarrowable();
+	return (latin ? WOL::DisplayLatin : WOL::DisplayAsian) != 0; // 0xB779C0, 0xB779DC
+}
+
+// Whether `user` is the player (the session's Handle, 0xA8B380, against
+// the user's name, _stricmp).
+bool Is_Player(WOL::TUser const * user)
+{
+	return Game_stricmp(SessionClass::Instance.Handle, user->name) == 0; // 0x7C8D20; +0x24
+}
+
+// A narrow action (slots 13 and 14). A copy of the action is made first
+// and dropped unread (in the `res` argument's slot, 0x7B4630 / 0x7B46F0).
+void Narrow_Action(int res, WOL::TUser * user, char const * action, int color)
+{
+	if (WOL::ChatMuted || res < 0) { // 0xB77DC1
+		return;
+	}
+	if (!Talk_Shown(user, nullptr) || !WOL::Shows_Talk_From(user)) { // 0x77D4C0
+		return;
+	}
+	// The wide copy is built in the `action` argument's slot without a
+	// constructor (FromNarrow, 0x7B7ED0, leaves the old bits unfreed);
+	// constructed empty here.
+	WideWstring wide;
+	wide.FromNarrow(Wstring(action)); // 0x7B4630
+	if (!Is_Player(user)) {
+		NetShare::Print_To_Chat_Output(color, W(u"%hs %s"), user->name, wide.PeekBuffer()); // 0x84B224; 0x5E2700
+	}
+}
+
+// A wide message (slots 40 and 41): the copy (0x7B66D0) is what goes out.
+void Wide_Message(int res, WOL::TUser * user, WideChar const * message, int color, WideChar const * format)
+{
+	if (WOL::ChatMuted || res < 0) {
+		return;
+	}
+	WideWstring const text(message);
+	if (!Talk_Shown(user, &text) || !WOL::Shows_Talk_From(user)) {
+		return;
+	}
+	if ((user->flags & 1) != 0) {
+		color = 0xFFFF00; // 0x7EEF3C
+	}
+	if (!Is_Player(user)) {
+		NetShare::Print_To_Chat_Output(color, format, user->name, text.PeekBuffer());
+	}
+}
+
+// A wide action (slots 42 and 43): the copy only decides the script; the
+// argument itself goes out.
+void Wide_Action(int res, WOL::TUser * user, WideChar const * action, int color)
+{
+	if (WOL::ChatMuted || res < 0) {
+		return;
+	}
+	bool shown = false;
+	{
+		WideWstring const text(action);
+		shown = Talk_Shown(user, &text);
+	}
+	if (shown && WOL::Shows_Talk_From(user) && !Is_Player(user)) {
+		NetShare::Print_To_Chat_Output(color, W(u"%hs %s"), user->name, action);
+	}
+}
+
 } // namespace
 
 // ---- the chat sink -------------------------------------------------------
@@ -138,6 +224,26 @@ long WOL::CChatEventSink::OnMessageOfTheDay(int res, char * motd)
 	return 0;
 }
 
+// gamemd 0x7A70E0 CChatEventSink::OnChannelLeave(HRESULT, TChannel *, TUser *)
+long WOL::CChatEventSink::OnChannelLeave(int res, TChannel *, TUser * User)
+{
+	if (res < 0) {
+		Debug::Log("OnChannelLeave with error!\n"); // 0x84AD84; 0x4068E0
+		return 0;
+	}
+	User_Left(User); // 0x785740
+	return 0;
+}
+
+// gamemd 0x7A5220 CChatEventSink::OnLogout(HRESULT, TUser *)
+long WOL::CChatEventSink::OnLogout(int status, TUser * User)
+{
+	if (status >= 0) {
+		User_Left(User); // 0x785740
+	}
+	return 0;
+}
+
 // gamemd 0x7AB330 CChatEventSink::OnChannelTopic(HRESULT, TChannel *, LPSTR)
 long WOL::CChatEventSink::OnChannelTopic(int, TChannel *, char *)
 {
@@ -150,6 +256,48 @@ long WOL::CChatEventSink::OnSystemMessage(int res, char * message)
 	if (!ChatMuted && res >= 0) {
 		NetShare::Print_To_Chat_Output(ChatColor, W(u">>> %hs"), message); // 0x84B128
 	}
+	return 0;
+}
+
+// gamemd 0x7AAFB0 CChatEventSink::OnPrivateAction(HRESULT, TUser *, LPSTR)
+long WOL::CChatEventSink::OnPrivateAction(int res, TUser * User, char * action)
+{
+	Narrow_Action(res, User, action, 0xFF00FF); // 0x7EEF34
+	return 0;
+}
+
+// gamemd 0x7AB170 CChatEventSink::OnPublicAction(HRESULT, TChannel *, TUser *, LPSTR)
+long WOL::CChatEventSink::OnPublicAction(int res, TChannel *, TUser * User, char * action)
+{
+	Narrow_Action(res, User, action, 0x3050FF); // 0x7EEF38
+	return 0;
+}
+
+// gamemd 0x7A8ED0 CChatEventSink::OnPublicUnicodeMessage(HRESULT, TChannel *, TUser *, wchar_t *)
+long WOL::CChatEventSink::OnPublicUnicodeMessage(int res, TChannel *, TUser * User, WideChar * message)
+{
+	Wide_Message(res, User, message, 0xF0F0, W(u"[%hs] : %s")); // 0x7EEF2C; 0x84AFB0
+	return 0;
+}
+
+// gamemd 0x7A9110 CChatEventSink::OnPrivateUnicodeMessage(HRESULT, TUser *, wchar_t *)
+long WOL::CChatEventSink::OnPrivateUnicodeMessage(int res, TUser * User, WideChar * message)
+{
+	Wide_Message(res, User, message, 0xFF8080, W(u"%hs : %s")); // 0x7EEF30; 0x84AFC8
+	return 0;
+}
+
+// gamemd 0x7AB0A0 CChatEventSink::OnPrivateUnicodeAction(HRESULT, TUser *, wchar_t *)
+long WOL::CChatEventSink::OnPrivateUnicodeAction(int res, TUser * User, WideChar * action)
+{
+	Wide_Action(res, User, action, 0xFF00FF); // 0x7EEF34
+	return 0;
+}
+
+// gamemd 0x7AB260 CChatEventSink::OnPublicUnicodeAction(HRESULT, TChannel *, TUser *, wchar_t *)
+long WOL::CChatEventSink::OnPublicUnicodeAction(int res, TChannel *, TUser * User, WideChar * action)
+{
+	Wide_Action(res, User, action, 0x3050FF); // 0x7EEF38
 	return 0;
 }
 

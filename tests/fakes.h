@@ -193,8 +193,8 @@ public:
 	// 0x5F5390, VeinholeMonsterClass's 0x74D5D0, TechnoClass's 0x701900,
 	// FootClass's 0x4D7330, BuildingClass's 0x442230, AircraftClass's
 	// 0x4165C0 and UnitClass's 0x737C90, are tested by their qualified
-	// names; InfantryClass's 0x517FA0 and TerrainClass's 0x71B920 are not
-	// converted.)
+	// names, as is InfantryClass's 0x517FA0 since wave 20b; TerrainClass's
+	// 0x71B920 is not converted.)
 	virtual DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
 	{
@@ -282,16 +282,18 @@ public:
 	}
 	virtual void RadarTrackingFlash() { ++RadarFlashes; }
 	virtual BuildingClass * FindCloserDockBuilding(BuildingTypeClass *, int, int, int *) const { return nullptr; }
-	// FootClass slot 335 (pure: 0x4D5690, 0x522340 and 0x7414E0 are not
-	// converted): counts and remembers what it was told; nothing moves.
+	// FootClass slot 335 (pure: FootClass's 0x4D5690 is a pending seam and
+	// UnitClass's 0x7414E0 is not converted; InfantryClass's 0x522340 is
+	// tested by its own name): counts and remembers what it was told;
+	// nothing moves.
 	virtual AbstractClass * ApproachTarget(bool unknown)
 	{
 		++Approaches;
 		LastApproachUnknown = unknown;
 		return nullptr;
 	}
-	// Slot 286: counts; then FootClass's body (TechnoClass's answer, false)
-	// for a unit or an aircraft, false for infantry (InfantryClass's body,
+	// Slot 286: counts; then TechnoClass's body (0x41C040, false) for a
+	// unit or an aircraft, false for infantry (InfantryClass's body,
 	// 0x51CDB0, draws from the scenario's generator and scatters; its own
 	// test calls it directly).
 	virtual bool UpdateIdleAction()

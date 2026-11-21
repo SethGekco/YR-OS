@@ -123,6 +123,70 @@ int FootClass::Mission_Attack()
 	return delay;
 }
 
+// gamemd 0x4D9290 FootClass::Mission_Enter()
+int FootClass::Mission_Enter()
+{
+	TechnoClass * partner = GetNthLink(0); // 0x65AD30
+	if (partner == nullptr) {
+		partner = AbstractClass::AsTechno(ArchiveTarget); // +0x218; 0x40DD70
+	}
+	if (partner == nullptr) {
+		if (!ApproachQueued() // 0x70D8F0
+			&& (Destination == nullptr // +0x5A4
+				|| (Destination->WhatAmI() != AbstractType::Unit && Destination->WhatAmI() != AbstractType::Aircraft))) { // slot 11, asked twice
+			EnterIdleMode(false, true); // slot 289
+		}
+		NextMission(); // slot 123
+	} else if (SendCommand(RadioCommand::RequestLoading, partner) == RadioCommand::AnswerPositive || IsTether) { // slot 158; +0x418
+		if (Destination == nullptr && unknown_abstract_array_588.Count > 0) { // +0x598
+			IPiggyback * piggy = nullptr;
+			if (Locomotor != nullptr) { // +0x674
+				long const result = LocomotionClass::TryPiggyback(&piggy, &Locomotor); // 0x45AF20
+				if (static_cast<int>(result) < 0 && result != static_cast<long>(0x80004002u)) {
+					// Deliberate change: the original raises the COM error
+					// (0x7DC720); here the piggy-back is just not used.
+					if (piggy != nullptr) {
+						piggy->Release();
+						piggy = nullptr;
+					}
+				}
+				if (piggy != nullptr && piggy->Is_Ok_To_End()) { // IPiggyback slot 5
+					if (Locomotor != nullptr) {
+						Locomotor->Release();
+					}
+					Locomotor = nullptr;
+					piggy->End_Piggyback(&Locomotor); // IPiggyback slot 4
+				}
+			}
+			DynamicVectorClass<AbstractClass *> & queue = unknown_abstract_array_588; // +0x588
+			if (queue.Count > 0) {
+				SetDestination(queue.Items[0], false); // slot 288; +0x58C
+				// The first entry leaves the list (in line: the count lowered,
+				// the others moved down one).
+				if (queue.Count > 0) {
+					--queue.Count;
+					for (int i = 1; i <= queue.Count; ++i) {
+						queue.Items[i - 1] = queue.Items[i];
+					}
+				}
+			}
+			if (piggy != nullptr) {
+				piggy->Release();
+			}
+		} else if (GetTechnoType()->Teleporter) { // slot 33; +0xCD4
+			AbstractClass * const destination = Destination;
+			unknown_5A0 = nullptr;  // +0x5A0
+			Destination = nullptr;
+			SetDestination(destination, true); // slot 288
+		}
+	} else {
+		SendToFirstLink(RadioCommand::NotifyUnlink); // slot 157
+		EnterIdleMode(false, true);                  // slot 289
+	}
+	int const delay = RateFrames(*this);
+	return ScenarioClass::Instance->Random.RandomRanged(0, 2) + delay; // 0x65C7E0
+}
+
 // gamemd 0x4D5350 FootClass::Mission_Hunt()
 int FootClass::Mission_Hunt()
 {

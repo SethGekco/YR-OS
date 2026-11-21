@@ -1400,6 +1400,32 @@ int SkipAnimatedControlDrawProc(void * control, std::intptr_t skip);
 // told, false at once: it stays disabled.
 bool FadeDialog(void * dialog);
 
+// The opening counterpart (wave 20b; YRpp's name, a __fastcall with the
+// dialog in ECX): false while the in-game frame is up, for a dialog not
+// in Dialogs, or unless it has an open animation in layout band 1
+// (HasOpenAnimation, LayoutBand) and is visible (IsWindowVisible, asked
+// before the test). Otherwise RulesClass::GUIMoveInSound plays (panning
+// 0x2000, volume 1), the dialog is disabled while its animating controls
+// skip drawing (SkipAnimatedControlDrawProc 1) and the transition runs
+// (DrawCampaignMenuTransition, opening), then the controls draw again
+// (SkipAnimatedControlDrawProc 0), the dialog is enabled as it was and
+// repainted (InvalidateRect, no erase); true.
+bool RunOpenAnimationIfNeeded(void * dialog);
+
+// (?) A window's SkipDraw (+0xBC) by its handle (wave 20b; __fastcall, the
+// window in ECX, the value in DL): SetWindowSkipDraw writes it into the
+// window's element in Dialogs, nothing for a window not there;
+// WindowSkipDraw reads it, false for a window not there.
+void SetWindowSkipDraw(void * window, bool skip);
+bool WindowSkipDraw(void * window);
+
+// (?) The slide-out a dialog's WM_PAINT runs (UI::StandardWndProc), out of
+// line (wave 20b; __fastcall, the dialog in ECX): when the dialog's element
+// has HasFadeAnimation (+0xBE) set, its control 0x71A (when there is one) is
+// sent 0x4E2, the menu slides out (DrawCampaignMenuTransition, closing) and
+// the flag is cleared; nothing otherwise.
+void RunPendingFadeOut(void * dialog);
+
 // ---- The dialogs' set-up (wave 19a, foundation;
 // src/ui/ownerdrawcontrols.cpp). Window procedures the executable names
 // are code addresses (std::uintptr_t): they are not converted.

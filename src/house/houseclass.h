@@ -447,6 +447,7 @@ public:
 	int RatioTeamBuildings = 0;          // +0x5668
 	int BaseDefenseTeamCount = 0;        // +0x566C  the base-defense teams alive (the TeamClass constructor counts them)
 	DropshipStruct DropshipData[3];      // +0x5670  YRpp's name (0x2C bytes each)
+	int CurrentDropshipIndex = 0;        // +0x56F4  YRpp's name: the drop ship being loaded
 	unsigned char HasCloakingRanges = 0; // +0x56F8  YRpp's name ("don't ask"): a count kept by the cloak generators' Unlimbo / Limbo
 	// The house's colour on the radar and in drawing (YRpp: Color, then
 	// LaserColor), three bytes each.
@@ -1905,6 +1906,18 @@ public:
 	// at +0x5700) and Base.Owner set to the house. Two quirks around the name
 	// and the timer are kept (see the definition). Named by behavior.
 	void Read_INI(CCINIClass & ini);
+
+	// The map's houses (YRpp; the INI in ECX, a __fastcall): for each key
+	// of [Houses] a house of the country its section's Country= names (-1
+	// as 0) is made, PlainName the key's value (20 characters); then every
+	// house reads its section (Read_INI) and, outside a network game
+	// (SessionClass::GameMode 0), gets the scenario's Difficulty1 as its
+	// handicap when a human controls it (IsHumanPlayer or
+	// IsInPlayerControl), Difficulty2 otherwise (AssignHandicap). Without
+	// any house one is made for every country and reads its section.
+	// Deliberate: a house that could not be made is skipped (the executable
+	// writes the name through null).
+	static void LoadFromINIList(CCINIClass * ini);
 
 	// (?) Color from the house's colour scheme: an index below 0 becomes
 	// 5 and a scheme that is missing is replaced by scheme 5 (the

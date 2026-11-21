@@ -14,6 +14,7 @@
 #include "object/pointerexpirednotification.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "runtime/pending.h"
 #include "tube/tubeclass.h"
 
 CellStruct Jumpjet_NoCell = {0, 0};
@@ -250,6 +251,12 @@ bool FootClass::MoveTo(CoordStruct const * coords)
 	}
 	Locomotor->Move_To(to);          // ILocomotion slot 17
 	return Locomotor->Is_Moving();   // ILocomotion slot 4
+}
+
+// pending 0x4D5690 FootClass::ApproachTarget(bool)
+AbstractClass * FootClass::ApproachTarget(bool unknown)
+{
+	return Pending::Call<AbstractClass *>(0x4D5690, this, unknown);
 }
 
 // gamemd 0x4D55C0 FootClass::StopMoving()

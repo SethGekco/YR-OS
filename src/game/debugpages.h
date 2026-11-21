@@ -1,15 +1,19 @@
 #pragma once
 
+#include <cstdint>
+
+struct AudioController;
+class AudioStream;
+
 // (?) The game's debug pages: eight text pages of 80 x 25 characters (the
 // blocks at 0xABF168) shown in a dialog window in Courier (template 0xF8,
 // made by 0x5BC530), page 4 filled by the network event code while
 // Game::Network::DebugView is set. Wave 18a (foundation pass) declared what
 // the converted code reached; wave 20a converts the page itself (cursor,
-// clear, print, repaint) and the shutdown's free (Destroy). Not converted: the pages made (0x5BC180, called
-// once at start-up from 0x6BDD6B, so the executable always has its pages;
-// here nothing makes them, the table stays null until a test fills it),
-// the window made (0x5BC530) and shown (0x5BC3C0, still a seam in
-// pending/seams_net.h) and its dialog procedure (0x5BC6E0). Named by
+// clear, print, repaint) and the shutdown's free (Destroy); wave 20b the
+// rest: the pages made (Init, 0x5BC180, called once at start-up from
+// 0x6BDD6B), the window made (Make_Window) and shown (Show), and its dialog
+// procedure (Dialog_Proc, 0x5BC6E0, with the sound test keys). Named by
 // behavior: YRpp names none of this.
 
 // (?) One debug page (0x2738 bytes, operator new in 0x5BC180): 80 columns
@@ -71,12 +75,13 @@ static_assert(sizeof(DebugPage) == 0x2738, "DebugPage is 0x2738 bytes");
 
 namespace DebugPages {
 
-// (?) The eight pages (0x5BC180 makes them; null here until a test
-// installs one). Named by behavior.
+// (?) The eight pages (Init makes them; null until it runs). Named by
+// behavior.
 extern DebugPage * Pages[8]; // 0xABF168
 
-// (?) Whether the pages are to be shown (0x5BC3C0 shows the window, 0x5BC400
-// clears it). Named by behavior.
+// (?) Whether the pages are asked for (Request sets it, Hide and the
+// window's WM_COMMAND clear it; Init shows the window when it is set).
+// Named by behavior.
 extern bool Shown; // 0xABF239
 
 // (?) Whether the window is up (ShowWindow called with SW_SHOWNORMAL or
@@ -127,5 +132,96 @@ void Destroy();
 // Deliberate: an index outside 0 .. 7 answers null (the executable reads
 // past the table).
 DebugPage * Page(int index);
+
+// (?) The module and the main window the pages' window is made for (and
+// gives the focus back to), and whether the pages may be shown at all:
+// Init's three arguments. Named by behavior.
+extern void * Instance; // 0xABF230  an HINSTANCE
+extern void * Parent;   // 0xABF234  an HWND
+extern bool Enabled;    // 0xABF238
+
+// (?) The sound test keys of the window (Dialog_Proc): the sound handle
+// (the AudioController at 0xABF198, made on the first key), the next
+// announcement asked for (Q, W, E, O), the priority keys 1 .. 4 set (0 ..
+// 3), the streams [ starts and ] ends (at most five), and a flag N turns
+// over that nothing reads. Named by behavior.
+extern AudioController * Sound;   // 0xABF224
+extern int NextAnnouncement;      // 0xABF220
+extern int AnnouncementPriority;  // 0xABF22C
+extern int StreamCount;           // 0xABF228
+extern AudioStream * Streams[5];  // 0xABF114
+extern int Flag;                  // 0xABF21C
+
+// (?) The pages made at start-up (a __fastcall: `instance` in ECX, `parent`
+// in EDX, `enabled` on the stack): the three arguments kept, eight pages
+// made (Index 0 .. 7, the cursor and window at 0, the window 80 x 25,
+// cleared) and the first made the current one; every page cleared once
+// more, and the window shown (as Show) when Shown and `enabled`.
+// Deliberate: the colours Color and DrawnColor start at 0 (the executable
+// leaves them as operator new found them), and a page that could not be
+// made is skipped by the second clear (the executable writes through
+// null).
+void Init(void * instance, void * parent, bool enabled);
+
+// (?) The pages asked for: without a main window only Shown is set (Init
+// shows them later); otherwise shown as Show does. No caller in the
+// executable.
+void Request();
+
+// (?) The window shown when the pages may be (Enabled): made first when
+// there is none (Make_Window), marked Visible, shown (SW_SHOWNORMAL) and
+// the focus given back to the main window. Game::Process_Network_Events
+// calls it every 128 frames under Game::Network::DebugView.
+void Show();
+
+// (?) Whether the window is up or the pages are asked for (Visible or
+// Shown). No caller in the executable.
+bool Wanted();
+
+// (?) The page the window shows (CurrentPage). No caller in the
+// executable.
+DebugPage * Current();
+
+// (?) Page `index` made the one the window shows, cleared (Clear in line)
+// and drawn again (a __fastcall, ECX = index). No caller in the
+// executable. Deliberate: an index outside 0 .. 7 does nothing and a page
+// that was never made is only made current (the executable reads past the
+// table and writes through null).
+void Select(int index);
+
+// (?) Every page cleared (Clear in line, each drawn when it is the one
+// shown). Deliberate: a page that was never made is skipped. No caller in
+// the executable.
+void Clear_All();
+
+// (?) The window made: the dialog (template 0xF8 of Instance, owned by
+// Parent, Dialog_Proc its procedure) given to the session's window list
+// (SessionIpb::RegisterHwnd); the font Courier 8 points high for the
+// screen's LOGPIXELSY (MulDiv), its metrics read into CharHeight,
+// CharLeading and CharWidth; the colours from GetSysColor; the window
+// sized for 79 characters by 25 lines plus 20 pixels each way (as
+// AdjustWindowRect grows it for a caption) and moved 5 pixels right of the
+// main window at the top of the screen; then hidden and the focus given
+// back to Parent.
+void Make_Window();
+
+// (?) The window's dialog procedure (stdcall in the executable):
+// WM_PAINT (0x0F) invalidates the whole window, paints the current page
+// when Visible (Repaint between BeginPaint and EndPaint) and answers 1;
+// WM_COMMAND (0x111) hides the window as Hide does and answers 1; WM_CHAR
+// (0x102) makes the sound handle on the first key and acts on the keys
+// ',' to 'w' (every other answers 0 as well): '1' .. '4' set
+// AnnouncementPriority 0 .. 3; Q, W, E and O ask for NextAnnouncement
+// (VoxClass::PlayIndex with type 1, 0, 2 and with the priority set; O
+// with -1 and -1), NextAnnouncement starting again at 0 past 16 or the
+// announcement count, then counted on; L ends the sound handle's sound or
+// plays "TestEnvelope" on it (VocClass::PlayGlobal, 0x2000, 1.0); T plays
+// "TestEffect" without a handle; [ starts a stream (Audio::GetDevice,
+// AudioStream::Create of 5000) playing "intro.wav" (destroyed when it does
+// not play), at most five; ] halts and destroys the last; N turns Flag
+// over; S stops every sound (Audio::StopAll); A, M and I show pages 5, 6
+// and 7, ',' and '<' the next page, '.' and '>' the one before (around the
+// eight), each cleared. Upper and lower case act alike.
+std::intptr_t Dialog_Proc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace DebugPages

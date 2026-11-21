@@ -262,6 +262,13 @@ public:
 	// range-checked. Named by behavior.
 	int GetTurretWeapon(int index) const;
 
+	// (?) Weapon `weapon` given turret `turret` (a thiscall, `ret 8`):
+	// TurretWeapon[weapon] = turret. UnitTypeClass's reader (0x747620)
+	// calls it with each [<type>] NormalTurret, RepairTurret and
+	// MachineGunTurret pair, whose weapon is -1 by default. Named by
+	// behavior.
+	void SetTurretWeapon(int turret, int weapon);
+
 	// Slot 47 (+0xBC): FlightLevel, or [General] FlightLevel for a type
 	// without one (-1).
 	virtual int GetFlightLevel() const;

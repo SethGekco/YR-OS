@@ -1,19 +1,27 @@
-// A scenario started (wave 20a): ScenarioClass::StartScenario over the
-// pending scenario reader (0x684620) and dropship loadout (0x4B6C30),
-// which handlers stand in for. Expected values by hand from the
+// A scenario started (wave 20a): ScenarioClass::StartScenario. Since
+// wave 20b the scenario reader (0x684620) and the random map's load
+// (MapSeedClass::Load, 0x597A10) are real: the maps here are random-map
+// settings files (.sed) that do not exist, so the load reads nothing and
+// fails (a file that exists is read whatever its sections and the map is
+// generated, which needs a whole generator world: tests/w20m_loader.h),
+// in Armageddon mode (no load screen); the reader's
+// failure path then fades the palette (a 16-bit primary surface: no fade)
+// and shows TXT_UNABLE_READ_SCENARIO (no dialog resource here: the box
+// draws its frame, shown once through the client rectangle, and answers
+// at once). The success half of StartScenario (the dropship loadout
+// 0x4B6C30, the ActionMovie, the hidden surface shown, the timer, the
+// theme, the IME, the started flags) is no longer reached here. Expected values by hand from the
 // disassembly of 0x683AB0: the name from the campaign (or the saved
 // name at 0xA83E48), FileName upper-cased; the required CD -1, the
 // campaign's (any disc counts as 2) or, in a multiplayer game, the map's
 // first CD when the current disc (-1 here: no drive answers) is not on
-// its list; the scenario file's [Basic] Intro, else Brief, played before
-// the read (seen through GameOptionsClass::UnlockMovie, which every movie
-// asked for passes: S03_F00e is Soviet 2, A05_F00e Allied 4, A07_F00e
-// Allied 6); then, after a read that worked, the loadout when
-// StartingDropships > 0, the ActionMovie with `briefing`, the hidden
-// surface cleared and shown, the elapsed timer started when stopped, the
-// theme queued (or the music stopped for -1), the IME detached and the
-// two started flags set. An Internet game (GameMode 4) clears WOL's away
-// flag on both exits. The CD shim always answers true here, so the
+// its list; no file, so no [Basic] Intro or Brief movie (seen through
+// GameOptionsClass::UnlockMovie, which every movie asked for passes; the
+// choice between the two needs a file the load then reads: not covered
+// here since the load is real); the generator's branch copies the name as
+// given into FileName after its load and leaves the generator's settings
+// as they were; a failed read shows the cursor again and leaves. An Internet
+// game (GameMode 4) clears WOL's away flag. The CD shim always answers true here, so the
 // failing CD path (Suspended left raised) is not reached.
 // VERIFIES 0x683AB0
 #include "scenario/scenarioclass.h"
@@ -24,23 +32,23 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
-#include "movie/movie.h"
+#include "mapseed/mapseedclass.h"
 #include "platform/cd.h"
 #include "platform/ime.h"
 #include "platform/windowops.h"
-#include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "session/multimission.h"
 #include "session/sessionclass.h"
 #include "session/wolaway.h"
 #include "theme/themeclass.h"
+#include "ui/ownerdraw.h"
 #include "ui/wwmouseclass.h"
+#include "w13a_lastingrules.h"
 #include "w13s_ddraw.h"
 
 #include <cstdio>
 #include <cstring>
 #include <memory>
-#include <string>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -65,22 +73,9 @@ struct Mouse : WWMouseClass
 	void ShowCursor() override { ++Shows; }
 };
 
-void WriteFile(char const * name, char const * text)
-{
-	std::FILE * file = std::fopen(name, "wb");
-	std::fwrite(text, 1, std::strlen(text), file);
-	std::fclose(file);
-}
-
 // What the handlers saw.
 struct Seen
 {
-	int Reads = 0;
-	std::string Name;
-	int ThemeAtRead = 0;
-	int SuspendedAtRead = 0;
-	bool Answer = true;
-	int Loadouts = 0;
 	int ImeCalls = 0;
 	void * ImeContext = reinterpret_cast<void *>(1);
 	int ClientRects = 0;
@@ -156,34 +151,48 @@ void TestStart()
 	Platform::ImeAssociateHandler = Ime;
 	Platform::ClientRectHandler = ClientRect;
 	session.Suspended = 5;
-
-	MovieInfo::Array.Clear();
-	MovieInfo::Array.AddItem("S03_F00e");
-	MovieInfo::Array.AddItem("A05_F00e");
-	MovieInfo::Array.AddItem("A07_F00e");
-	WriteFile("w20aintro.map", "[Basic]\nIntro=S03_F00e\nBrief=A05_F00e\n");
-	WriteFile("w20abrief.map", "[Basic]\nBrief=A05_F00e\n");
+	// The reader's failure path: Armageddon mode (no load screen), the
+	// rules (Shroud on: the map stays shrouded), a 16-bit primary surface
+	// (the palette fade answers at once).
+	bool const savedArmageddon = Unsorted::ArmageddonMode;
+	Unsorted::ArmageddonMode = true;
+	RulesClass * const savedRules = RulesClass::Instance;
+	W13a::UseLastingRules();
+	Surface * const savedPrimary = DSurface::Primary;
+	FakeDDSurface primaryFake(16, 8);
+	DSurface primary(&primaryFake);
+	DSurface::Primary = &primary;
+	// The box's frame laid out empty, as in tests/w18a_messagebox_test.cpp.
+	static RectangleStruct none{0, 0, 0, 0};
+	RectangleStruct * const savedRects[6] = {OwnerDraw::MainScreenRect, OwnerDraw::SideTopRect,
+		OwnerDraw::ButtonBackgroundRect, OwnerDraw::SmallButtonAnimRect, OwnerDraw::SideBottomRect,
+		OwnerDraw::LowerScreenRect};
+	int const savedBackgrounds = OwnerDraw::ButtonBackgroundCount;
+	bool const savedFrameLoaded = OwnerDraw::FrameLoaded;
+	OwnerDraw::MainScreenRect = &none;
+	OwnerDraw::SideTopRect = &none;
+	OwnerDraw::ButtonBackgroundRect = &none;
+	OwnerDraw::SmallButtonAnimRect = &none;
+	OwnerDraw::SideBottomRect = &none;
+	OwnerDraw::LowerScreenRect = &none;
+	OwnerDraw::ButtonBackgroundCount = 0;
+	OwnerDraw::FrameLoaded = true;
+	int const cdRequests = Platform::CD_Requests;
 
 	// Left undeleted (taken out of Array at the end): its destructor
 	// announces the pointer gone to the rules, which this test does not
 	// have.
 	CampaignClass & campaign = *new CampaignClass("W20ACAMP");
 	campaign.idxCD = 0;
-	std::strcpy(campaign.Scenario, "w20aintro.map");
+	std::strcpy(campaign.Scenario, "w20aintro.sed");
 	int const campaignIndex = CampaignClass::Array.Count - 1;
 
-	Pending::Handler read(0x684620, [](char const * name) -> bool {
-		++seen.Reads;
-		seen.Name = name;
-		seen.ThemeAtRead = ThemeClass::Instance.CurrentTheme;
-		seen.SuspendedAtRead = SessionClass::Instance.Suspended;
-		// A theme as the scenario's reading would start one.
-		ThemeClass::Instance.CurrentTheme = 9;
-		ThemeClass::Instance.LastTheme = 9;
-		ThemeClass::Instance.QueuedTheme = 9;
-		return seen.Answer;
-	});
-	Pending::Handler loadout(0x4B6C30, []() { ++seen.Loadouts; });
+	// The generator's settings, which a load that reads nothing leaves.
+	MapSeedClass & generator = MapSeedClass::Instance;
+	int const savedSeed = generator.Seed;
+	int const savedWidth = generator.Width;
+	generator.Seed = 1234;
+	generator.Width = 3;
 
 	// 1. A campaign: the campaign's scenario, its CD, the Intro movie.
 	ResetState(*scenario);
@@ -192,102 +201,84 @@ void TestStart()
 	scenario->ThemeIndex = 3;
 	scenario->StartingDropships = 1;
 	scenario->ActionMovie = 2;
-	hiddenFake.FillWords(0x1234);
-	unsigned const before = SystemTimer::GetTime();
-	bool const started = ScenarioClass::StartScenario(nullptr, false, campaignIndex);
-	unsigned const after = SystemTimer::GetTime();
-	Check("campaign: started", started);
-	Check("campaign: the campaign's scenario read, as named", seen.Reads == 1 && seen.Name == "w20aintro.map");
-	Check("campaign: CampaignIndex, FileName upper-cased", scenario->CampaignIndex == campaignIndex
-		&& std::strcmp(scenario->FileName, "W20AINTRO.MAP") == 0);
-	Check("campaign: the campaign's CD (0 counts as 2), asked for", Game::RequiredCD == 2 && Platform::CD_LastRequested == 2);
-	Check("campaign: Suspended back before the read", seen.SuspendedAtRead == 5 && session.Suspended == 5);
-	Check("campaign: the cursor hidden once, not shown", mouse.Hides == 1 && mouse.Shows == 0);
-	Check("campaign: the Intro movie asked for, not Brief", GameOptionsClass::Instance.LastUnlockedSovMovie == 2
+	int const initBefore = Unsorted::ScenarioInit;
+	Check("campaign: the read fails", !ScenarioClass::StartScenario(nullptr, false, campaignIndex));
+	Check("campaign: the campaign's scenario read on the generator, nothing read", scenario->IsRandom
+		&& generator.Seed == 1234 && generator.Width == 3);
+	// StartScenario upper-cases the name into FileName; the random map's
+	// reader then keeps the name as given.
+	Check("campaign: CampaignIndex, FileName the name read", scenario->CampaignIndex == campaignIndex
+		&& std::strcmp(scenario->FileName, "w20aintro.sed") == 0);
+	Check("campaign: a random map", scenario->IsRandom);
+	Check("campaign: the campaign's CD (0 counts as 2), asked for once", Game::RequiredCD == 2
+		&& Platform::CD_LastRequested == 2 && Platform::CD_Requests == cdRequests + 1);
+	Check("campaign: Suspended back before the read", session.Suspended == 5);
+	Check("campaign: the cursor hidden, then shown again", mouse.Hides == 1 && mouse.Shows == 1);
+	Check("campaign: no file, no movie", GameOptionsClass::Instance.LastUnlockedSovMovie == -1
 		&& GameOptionsClass::Instance.LastUnlockedAllMovie == -1);
-	Check("campaign: the music stopped before the read", seen.ThemeAtRead == -1);
-	Check("campaign: the loadout once", seen.Loadouts == 1);
-	bool cleared = true;
-	for (int y = 0; y < 8; ++y) {
-		for (int x = 0; x < 16; ++x) {
-			cleared = cleared && hiddenFake.Word(x, y) == 0;
-		}
-	}
-	Check("campaign: the hidden surface cleared", cleared);
-	Check("campaign: the hidden surface shown", seen.ClientRects == 1);
-	Check("campaign: the timer started now", scenario->ElapsedTimer.StartTime != -1
-		&& static_cast<unsigned>(scenario->ElapsedTimer.StartTime) >= before
-		&& static_cast<unsigned>(scenario->ElapsedTimer.StartTime) <= after);
-	Check("campaign: theme 3 queued, the read's theme kept", ThemeClass::Instance.QueuedTheme == 3
-		&& ThemeClass::Instance.CurrentTheme == 9);
-	Check("campaign: the IME detached", seen.ImeCalls == 1 && seen.ImeContext == nullptr);
-	Check("campaign: started flags", Game::ScenarioStarted && Unsorted::TacticalActive);
+	Check("campaign: the music stopped (the loading theme asked for: none here)", ThemeClass::Instance.CurrentTheme == -1);
+	Check("campaign: the reader's count and loading byte given back", Unsorted::ScenarioInit == initBefore
+		&& (scenario->unknown_3598 & 0xFF) == 0);
+	// The message box's frame is shown once (UpdatePrimarySurface asks
+	// for the client rectangle); nothing of the success half runs.
+	Check("campaign: the box's frame shown, nothing after the read", seen.ClientRects == 1 && seen.ImeCalls == 0
+		&& !Game::ScenarioStarted && !Unsorted::TacticalActive && scenario->ElapsedTimer.StartTime == -1);
 	Check("campaign: not an Internet game, away kept", WOL::IsAway);
 
-	// 2. The saved name (0xA83E48), a campaign without a CD, the briefing
-	// movie, no theme (the music stopped), the timer running already.
+	// 2. The saved name (0xA83E48), a campaign without a CD: no file, no
+	// movie (the ActionMovie belongs to the success half).
 	ResetState(*scenario);
 	DisplayClass::unknown_A8ED5D = true;
-	std::strcpy(ScenarioClass::unknown_A83E48, "w20asaved.map");
+	std::strcpy(ScenarioClass::unknown_A83E48, "w20asaved.sed");
 	campaign.idxCD = -1;
-	scenario->ThemeIndex = -1;
-	scenario->StartingDropships = 0;
 	scenario->ElapsedTimer.StartTime = 77;
-	Check("saved: started", ScenarioClass::StartScenario("", true, campaignIndex));
-	Check("saved: the saved name", seen.Name == "w20asaved.map" && std::strcmp(scenario->FileName, "W20ASAVED.MAP") == 0);
+	Check("saved: the read fails", !ScenarioClass::StartScenario("", true, campaignIndex));
+	Check("saved: the saved name, read on the generator", scenario->IsRandom
+		&& std::strcmp(scenario->FileName, "w20asaved.sed") == 0);
 	Check("saved: no CD", Game::RequiredCD == -1);
-	Check("saved: no file, no Intro; the ActionMovie", GameOptionsClass::Instance.LastUnlockedSovMovie == -1
-		&& GameOptionsClass::Instance.LastUnlockedAllMovie == 6);
-	Check("saved: no loadout", seen.Loadouts == 0);
+	Check("saved: no file, no movie", GameOptionsClass::Instance.LastUnlockedSovMovie == -1
+		&& GameOptionsClass::Instance.LastUnlockedAllMovie == -1);
 	Check("saved: the timer kept", scenario->ElapsedTimer.StartTime == 77);
-	Check("saved: theme -1 stops the music", ThemeClass::Instance.CurrentTheme == -1
-		&& ThemeClass::Instance.LastTheme == -1 && ThemeClass::Instance.QueuedTheme == -1);
 	DisplayClass::unknown_A8ED5D = false;
 
-	// 3. A name given: Brief when there is no Intro; a LAN game without a
-	// map index keeps the CD at -1.
+	// 3. A name given; a LAN game without a map index keeps the CD at -1.
 	ResetState(*scenario);
 	session.GameMode = 3;
 	session.Config.ScenarioIndex = -1;
-	scenario->ThemeIndex = 3;
-	Check("brief: started", ScenarioClass::StartScenario("w20abrief.map", false, -1));
-	Check("brief: the name given, campaign -1", seen.Name == "w20abrief.map" && scenario->CampaignIndex == -1);
+	Check("brief: the read fails", !ScenarioClass::StartScenario("w20abrief.sed", false, -1));
+	Check("brief: the name given, campaign -1", std::strcmp(scenario->FileName, "w20abrief.sed") == 0
+		&& scenario->CampaignIndex == -1);
 	Check("brief: CD -1", Game::RequiredCD == -1);
-	Check("brief: the Brief movie", GameOptionsClass::Instance.LastUnlockedAllMovie == 4
+	Check("brief: no file, no movie", GameOptionsClass::Instance.LastUnlockedAllMovie == -1
 		&& GameOptionsClass::Instance.LastUnlockedSovMovie == -1);
 	Check("brief: a LAN game keeps the away flag", WOL::IsAway);
 
 	// 4. An Internet game whose map is not on the current disc: its first
-	// CD; the read fails.
+	// CD.
 	MultiMission mission(nullptr, u"Net", nullptr, false, nullptr, 2, 4); // CD list {-2}
 	session.MultiMission.Clear();
 	session.MultiMission.AddItem(&mission);
 	ResetState(*scenario);
 	session.GameMode = 4;
 	session.Config.ScenarioIndex = 0;
-	seen.Answer = false;
 	mouse.Hides = 0;
 	mouse.Shows = 0;
-	Check("internet: the read fails", !ScenarioClass::StartScenario("w20anet.map", false, -1));
+	Check("internet: the read fails", !ScenarioClass::StartScenario("w20anet.sed", false, -1));
 	Check("internet: the map's first CD", Game::RequiredCD == -2);
 	Check("internet: the cursor hidden, then shown again", mouse.Hides == 1 && mouse.Shows == 1);
 	Check("internet: away cleared", !WOL::IsAway);
-	Check("internet: nothing after the read", !Game::ScenarioStarted && !Unsorted::TacticalActive && seen.ImeCalls == 0
-		&& seen.ClientRects == 0 && scenario->ElapsedTimer.StartTime == -1);
 	// A map that takes any disc (-1) leaves the CD at -1.
 	mission.Players.Clear();
 	mission.Players.AddItem(-1);
 	ResetState(*scenario);
-	seen.Answer = true;
-	Check("internet, any disc: started", ScenarioClass::StartScenario("w20anet.map", false, -1));
+	Check("internet, any disc: the read fails", !ScenarioClass::StartScenario("w20anet.sed", false, -1));
 	Check("internet, any disc: CD -1", Game::RequiredCD == -1);
-	Check("internet, any disc: away cleared on success too", !WOL::IsAway && Game::ScenarioStarted);
+	Check("internet, any disc: away cleared", !WOL::IsAway);
 	session.MultiMission.Clear();
 
 	CampaignClass::Array.RemoveItem(campaignIndex);
-	std::remove("w20aintro.map");
-	std::remove("w20abrief.map");
-	MovieInfo::Array.Clear();
+	generator.Seed = savedSeed;
+	generator.Width = savedWidth;
 	Platform::ImeAssociateHandler = nullptr;
 	Platform::ClientRectHandler = nullptr;
 	ScenarioClass::unknown_A83E48[0] = '\0';
@@ -307,6 +298,17 @@ void TestStart()
 	DisplayClass::unknown_A8ED5D = savedRestored;
 	Game::ScenarioStarted = false;
 	Unsorted::TacticalActive = false;
+	Unsorted::ArmageddonMode = savedArmageddon;
+	RulesClass::Instance = savedRules;
+	DSurface::Primary = savedPrimary;
+	OwnerDraw::MainScreenRect = savedRects[0];
+	OwnerDraw::SideTopRect = savedRects[1];
+	OwnerDraw::ButtonBackgroundRect = savedRects[2];
+	OwnerDraw::SmallButtonAnimRect = savedRects[3];
+	OwnerDraw::SideBottomRect = savedRects[4];
+	OwnerDraw::LowerScreenRect = savedRects[5];
+	OwnerDraw::ButtonBackgroundCount = savedBackgrounds;
+	OwnerDraw::FrameLoaded = savedFrameLoaded;
 }
 
 } // namespace

@@ -38,6 +38,7 @@ struct WeaponStruct;
 class LaserDrawClass;
 class WeaponTypeClass;
 struct Matrix3D;
+class Surface;
 struct VoxelCacheStruct;
 struct VoxelStruct;
 template<class T>
@@ -916,6 +917,11 @@ public:
 	// overrides it.
 	virtual bool IsNotWarpingIn() const;
 
+	// Slot 269 (+0x434), YRpp vt_entry_434: false (its one argument not
+	// read). No class overrides it.
+	// gamemd 0x41BFF0 TechnoClass::vt_entry_434(DWORD) const
+	virtual bool vt_entry_434(unsigned unknown) const { (void)unknown; return false; }
+
 	// Slot 9 (+0x24): what an object gets once its type and owner are
 	// known. IsOwnedByCurrentPlayer is set from the owner (left alone
 	// without one). Nothing more without a type (slot 33). Otherwise: a
@@ -1559,6 +1565,15 @@ public:
 	// is asked and not used. Every class keeps TechnoClass's entry.
 	virtual void DrawVeterancyPips(Point2D const * location, RectangleStruct const * bounds) const;
 
+	// (?) Two short lines on the tactical view (a __fastcall, `from` in
+	// ECX, `to` in EDX, `color` on the stack): from each end a quarter of
+	// the way toward the other ((3 * end + other) / 4 per axis, toward
+	// zero), each drawn from its higher end (the end first when its Z is
+	// above the quarter point's, else the quarter point first) through
+	// TacticalClass::DrawLineAZ without writing depth. The two callers
+	// (0x6F5190, 0x6F60D0) draw brackets with it. Named by behavior.
+	static void Draw_Quarter_Lines(CoordStruct const & from, CoordStruct const & to, unsigned color);
+
 	// Slot 281 (+0x464): the brightness to draw with: while the flash
 	// count has bit 1 set, 2000 for a brightness up to 1500 and 500 above
 	// it; otherwise the brightness given.
@@ -1594,6 +1609,12 @@ public:
 
 	// Slot 285 (+0x474): IdleActionTimer has run out (or was never set).
 	virtual bool IsItTimeForIdleActionYet() const;
+
+	// Slot 286 (+0x478), YRpp UpdateIdleAction: false for a TechnoClass
+	// (every class's entry but InfantryClass's, which looks for an idle
+	// action).
+	// gamemd 0x41C040 TechnoClass::UpdateIdleAction()
+	virtual bool UpdateIdleAction() { return false; }
 
 	// Slot 287 (+0x47C), YRpp's name: nothing for a TechnoClass; FootClass
 	// keeps the value.
@@ -1804,6 +1825,37 @@ public:
 	// UnitClass::TerrainPaletteArea. Named by behavior.
 	void DrawCachedVoxel(VoxelCacheStruct const * entry, Point2D const * location, RectangleStruct const * bounds,
 		unsigned flags, int brightness, int tint) const;
+
+	// YRpp's name (wave 20b): the shadow of section `section` of `voxel`.
+	// Nothing while not uncloaked (CloakState, +0x220), for a NoShadow
+	// type or a body not read (VoxLib::Initialized). With a key (not -1),
+	// a cache and a type without DisableShadowCache, the picture cached
+	// under the key (the cache's operator[] inlined) is drawn
+	// (DrawCachedVoxel, flags 0x2001, brightness 1000, tint 0) and that is
+	// all; without one nothing more unless `draw`. Otherwise the shadow is
+	// rendered (RenderVoxelShadow; blitted only without a key) and, with a
+	// key, stored in VoxelCachePool::Instance and added to the cache under
+	// the key (when the pool is full every type's caches go first, as in
+	// DrawVoxel), then drawn by asking again (`draw` false, no ground
+	// surface, a zero point). `surface` and `point` are the ground the
+	// shadow falls on (VoxelDraw::AddShadow).
+	void DrawVoxelShadow(VoxelStruct const * voxel, int section, int key, IndexClass<VoxelCacheStruct *> * cache,
+		RectangleStruct const * bounds, Point2D const * location, Matrix3D const * matrix, bool draw,
+		Surface * surface, Point2D point);
+
+	// (?) DrawVoxelShadow's drawing: `section`'s motion transform of frame
+	// 0 under `matrix` (no motion check), the view
+	// Drawing::VoxelTransformMatrix scaled by a half for a
+	// ConsideredAircraft type, one shadow queued (VoxelDraw::AddShadow,
+	// shifted by VoxelDraw::ShadowShift, onto `ground` at `x`, `y`) and
+	// drawn into the voxel buffer (UseBuffer set for a UseBuffer type).
+	// Unless `keyed` the buffer is blitted onto DSurface::Temp at
+	// `location` moved by the buffer's offset, cut to `bounds`, through
+	// PALETTE_PAL's plain blitter for `flags`, at slots 187 and 188's
+	// depth, brightness 1000. Answers the area drawn. Named by behavior.
+	VoxelDraw::DrawnArea RenderVoxelShadow(VoxelStruct const * voxel, Matrix3D const * matrix,
+		Point2D const * location, RectangleStruct const * bounds, int section, unsigned flags, bool keyed,
+		Surface * ground, int x, int y);
 
 	// (?) Whether the object is close enough to `target` for an attack
 	// it starts by itself: with a NeverUse weapon in the slot

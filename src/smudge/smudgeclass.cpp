@@ -4,6 +4,10 @@
 #include "smudge/smudgetypeclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
+#include "ini/cciniclass.h"
+#include "runtime/gamenew.h"
+#include <cstdlib>
+#include <cstring>
 
 #include <cstdint>
 
@@ -144,3 +148,43 @@ template int DynamicVectorClass<SmudgeClass *>::FindItemIndex(SmudgeClass * cons
 template int VectorClass<SmudgeClass *>::GetItemIndex(SmudgeClass * const *) const;
 // gamemd 0x4E87D0 VectorClass<SmudgeClass *>::GetItem(int) const
 template SmudgeClass * VectorClass<SmudgeClass *>::GetItem(int) const;
+
+// gamemd 0x6B4C80 SmudgeClass::Read_INI(CCINIClass &) (?)
+void SmudgeClass::Read_INI(CCINIClass & ini)
+{
+	ini.Reset(); // 0x526B00
+	int const count = ini.GetKeyCount("Smudge"); // 0x81732C; 0x526960
+	for (int i = 0; i < count; ++i) {
+		char line[0x80];
+		ini.ReadString("Smudge", ini.GetKeyName("Smudge", i), nullptr, line, sizeof(line)); // 0x526CC0, 0x528A10
+		// strtok (0x7C9CC2) over "," (0x817F70); atoi (0x7C9BFD).
+		char const * const name = std::strtok(line, ",");
+		if (name == nullptr) {
+			// An empty entry: the executable looks the null up (a read
+			// through it); skipped here.
+			continue;
+		}
+		int const type = SmudgeTypeClass::FindIndex(name); // 0x6B5440
+		if (type == -1) {
+			continue;
+		}
+		char const * const xText = std::strtok(nullptr, ",");
+		if (xText == nullptr) {
+			continue;
+		}
+		short const x = static_cast<short>(std::atoi(xText));
+		char const * const yText = std::strtok(nullptr, ",");
+		if (yText == nullptr) {
+			// The executable hands the null to atoi here (a read through
+			// it); the entry is skipped instead.
+			continue;
+		}
+		short const y = static_cast<short>(std::atoi(yText));
+		char const * const flag = std::strtok(nullptr, ",");
+		if (flag != nullptr && std::atoi(flag) != 0) {
+			continue;
+		}
+		CoordStruct const where{x * 0x100 + 0x80, y * 0x100 + 0x80, 0};
+		GameNew<SmudgeClass>(SmudgeTypeClass::Array.Items[type], where, -1); // operator new 0xB0; 0x6B4A50; 0xA8EC1C
+	}
+}

@@ -66,6 +66,14 @@ public:
 	virtual WideChar const * GetUIString_Delete();
 	virtual WideChar const * GetUIString_GameSaved();
 
+	// Opens the dialog to load (YRpp's LoadDialog): Mode 1 (load) and no
+	// description, then the dialog run (Process); answers what it answered.
+	bool LoadDialog();
+	// (?) Runs the dialog for Mode (1 load, 2 save, 3 delete): pending
+	// (0x558DD0, 2080 bytes, the Win32 dialog and its file list). Named by
+	// behavior.
+	bool Process();
+
 	unsigned Mode = 0;                          // +0x04  LoadOptionsMode
 	char const * Extension = nullptr;           // +0x08  "SAV", "SED" for MapSeedClass
 	WideChar const * Description = nullptr;     // +0x0C

@@ -73,6 +73,7 @@
 #include "runtime/systemtimer.h"
 #include "session/framecrc.h"
 #include "session/globalpackettype.h"
+#include "session/netsharequery.h"
 #include "session/nodenametype.h"
 #include "session/ownertalkclass.h"
 #include "text/convert.h"
@@ -859,7 +860,7 @@ void Service_Global_Channel()
 				Take_Port_Unreachable();
 				break;
 			default:
-				Seam::NetShare_Answer_Query(&packet, &session.GlobalReceiveAddress); // 0x5DFE00
+				NetShare::Answer_Query(&packet, &session.GlobalReceiveAddress); // 0x5DFE00
 				break;
 			}
 		}

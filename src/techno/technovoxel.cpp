@@ -1,6 +1,7 @@
 // TechnoClass's voxel drawing (wave 14b, upper range): DrawVoxel (slot
 // 273), the drawing it does without a cached picture, and the cached
-// picture's blit.
+// picture's blit; the shadows' (wave 20b): DrawVoxelShadow and its
+// drawing.
 #include "techno/technoclass.h"
 
 #include "airstrike/airstrikeclass.h"
@@ -24,6 +25,7 @@
 #include "tactical/tacticalclass.h"
 #include "types/objecttypeclass.h"
 #include "types/technotypeclass.h"
+#include "ui/shapebuttonclass.h"
 #include "unit/unitclass.h"
 
 namespace {
@@ -272,4 +274,104 @@ void TechnoClass::DrawCachedVoxel(VoxelCacheStruct const * entry, Point2D const 
 	int const depth = GetZAdjustment(); // slot 187
 	Drawing::BitBlitRLE(DSurface::Temp, bounds, &where, &picture, &whole, &whole, blitter, depth, gradient,
 		brightness, phase, nullptr, 0, 0, tint); // 0x437A10; 0x887314
+}
+
+// gamemd 0x707280 TechnoClass::RenderVoxelShadow(VoxelStruct const *, Matrix3D const *, Point2D const *, RectangleStruct const *, int, unsigned, bool, Surface *, int, int) (?)
+VoxelDraw::DrawnArea TechnoClass::RenderVoxelShadow(VoxelStruct const * voxel, Matrix3D const * matrix,
+	Point2D const * location, RectangleStruct const * bounds, int section, unsigned flags, bool keyed,
+	Surface * ground, int x, int y)
+{
+	MotLib const * const motion = voxel->HVA; // +0x04, not checked
+	// Frame 0 as 0 modulo the frame count (+0x08): the executable divides,
+	// faulting for a count of 0; 0 here.
+	Matrix3D const own = motion->Matrixes[0 * motion->LayerCount + section]; // +0x04 sections a frame, +0x0C
+	Matrix3D placed;
+	Matrix3D_MatrixMultiply(&placed, matrix, &own); // 0x5AF980
+	if (GetTechnoType()->UseBuffer) { // slot 33; +0xDAC
+		VoxelDraw::UseBuffer = 1; // 0xB43180
+	}
+	Matrix3D scale;
+	Matrix3D_MakeIdentity(&scale); // 0x5AE860
+	if (GetTechnoType()->ConsideredAircraft) { // +0xD96
+		Matrix3D_Scale(&scale, 0.5f); // 0x5AEA10
+	}
+	VoxelDraw::Begin(); // 0x753E00
+	Matrix3D view;
+	Matrix3D_MatrixMultiply(&view, &Drawing::VoxelTransformMatrix, &scale); // 0x887430
+	VoxelDraw::AddShadow(voxel->VXL, section, 0, &view, &placed, &VoxelDraw::ShadowShift, ground, x, y); // 0x753F90; 0x887420
+	VoxelDraw::DrawnArea const area = VoxelDraw::Draw(); // 0x754510
+	if (!keyed) {
+		// The buffer's rectangle is asked for (Surface slot 30) and not
+		// used: the point is written over it.
+		RectangleStruct unused;
+		VoxelDraw::GetSurface()->GetRect(&unused); // 0x753C70
+		Point2D const where{location->X + area.Offset.X, location->Y + area.Offset.Y};
+		int const gradient = GetZGradient(); // slot 188
+		int const depth = GetZAdjustment(); // slot 187
+		Blitter * const blitter = ShapeButtonClass::PalettePal->SelectPlainBlitter(static_cast<BlitterFlags>(flags)); // 0x87F6C4; 0x490B90
+		Drawing::DrawSurface(DSurface::Temp, ShapeButtonClass::PalettePal, VoxelDraw::GetSurface(), &area.Rect, &where,
+			bounds, nullptr, blitter, depth, gradient, 1000, 0, 0); // 0x4AF2A0; 0x887314
+	}
+	// Quirk kept: the executable sets UseBuffer again here rather than
+	// clearing it (RenderVoxel clears it), so it stays set.
+	if (GetTechnoType()->UseBuffer) {
+		VoxelDraw::UseBuffer = 1;
+	}
+	return area;
+}
+
+// gamemd 0x706BD0 TechnoClass::DrawVoxelShadow(VoxelStruct*, int, VoxelIndexKey, IndexClass<ShadowVoxelIndexKey, VoxelCacheStruct*>*, RectangleStruct*, Point2D*, Matrix3D*, bool, Surface*, Point2D)
+void TechnoClass::DrawVoxelShadow(VoxelStruct const * voxel, int section, int key,
+	IndexClass<VoxelCacheStruct *> * cache, RectangleStruct const * bounds, Point2D const * location,
+	Matrix3D const * matrix, bool draw, Surface * surface, Point2D point)
+{
+	if (CloakState != 0) { // +0x220
+		return;
+	}
+	if (GetTechnoType()->NoShadow) { // slot 33; +0xD98
+		return;
+	}
+	if (voxel->VXL->Initialized) { // +0x00: set when the file could not be read
+		return;
+	}
+	if (key != -1) {
+		if (cache != nullptr && !GetTechnoType()->DisableShadowCache) { // +0xDBF
+			// IndexClass::operator[] inlined (this instantiation's copies:
+			// the compare 0x710860, the search 0x710890; its zero 0xB78824).
+			VoxelCacheStruct * const cached = (*cache)[key];
+			if (cached != nullptr) {
+				DrawCachedVoxel(cached, location, bounds, 0x2001, 1000, 0); // 0x707480
+				return;
+			}
+			if (!draw) {
+				return;
+			}
+		} else {
+			key = -1;
+		}
+	}
+	VoxelDraw::DrawnArea const area = RenderVoxelShadow(voxel, matrix, location, bounds, section, 0x2001,
+		key != -1, surface, point.X, point.Y); // 0x707280
+	if (key == -1) {
+		return;
+	}
+	// The pool and the table's growth (Add_Index inlined; the second time
+	// its growth is the instantiation's Increase_Table_Size, 0x710750).
+	VoxelCacheStruct * entry = VoxelCachePool::Instance.Store(VoxelDraw::GetSurface(), area); // 0x887460; 0x6C89E0
+	if (entry == nullptr || !cache->Add_Index(key, entry)) {
+		// The pool is full (or the table could not grow): every type's
+		// caches go and the pool starts over. GetType (slot 34) is asked
+		// and its answer not used.
+		(void)GetType();
+		ObjectTypeClass::DestroyVoxelCaches(); // 0x5F99E0
+		if (entry == nullptr) {
+			entry = VoxelCachePool::Instance.Store(VoxelDraw::GetSurface(), area);
+		}
+		// Quirk kept: added even when the second store failed too (a null
+		// entry, which the next ask takes for no picture).
+		cache->Add_Index(key, entry);
+	}
+	// Drawn by asking again: now from the cache (nothing when it could
+	// not be added).
+	DrawVoxelShadow(voxel, section, key, cache, bounds, location, matrix, false, nullptr, Point2D{0, 0});
 }

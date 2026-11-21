@@ -430,6 +430,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	for (int i = 0; i < 3; ++i) {
 		PutShip(image, 0x5670 + 0x2C * i, DropshipData[i]);
 	}
+	Put32(image, 0x56F4, static_cast<unsigned>(CurrentDropshipIndex));
 	image[0x56F8] = static_cast<unsigned char>(HasCloakingRanges);
 	PutColor(image, 0x56F9, Color);
 	PutColor(image, 0x56FC, LaserColor);
@@ -667,6 +668,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	for (int i = 0; i < 3; ++i) {
 		GetShip(image, 0x5670 + 0x2C * i, DropshipData[i]);
 	}
+	CurrentDropshipIndex = static_cast<int>(Get32(image, 0x56F4));
 	HasCloakingRanges = static_cast<unsigned char>(image[0x56F8]);
 	Color = GetColor(image, 0x56F9);
 	LaserColor = GetColor(image, 0x56FC);

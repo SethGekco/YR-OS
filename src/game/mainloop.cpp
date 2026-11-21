@@ -1167,7 +1167,7 @@ void Game::Process_Network_Events()
 		}
 		NetQueue::Manager_Set_Timing(manager, static_cast<int>(response + 10), -1, static_cast<int>(timeout), false); // slot 13
 		if (Network::DebugView != 0) {
-			Seam::DebugPages_Show();                        // 0x5BC3C0
+			DebugPages::Show();                             // 0x5BC3C0
 			DebugPage * const page = DebugPages::Page(4);   // 0x5BC450
 			// Deliberate: without the pages (0x5BC180, start-up in the
 			// executable) no cursor is set and nothing printed.

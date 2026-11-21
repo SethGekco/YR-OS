@@ -206,7 +206,7 @@ void Service_Modem_Progress();
 //   interface, the address OwnerTalkClass::Address_Of gives for the
 //   sender's name is marked unreachable (UDPInterfaceClass slot 30);
 // - any other command: the network dialogs' query answer
-//   (Seam::NetShare_Answer_Query, with the sender's address).
+//   (NetShare::Answer_Query, with the sender's address).
 // The debug prints are compiled out. Named by behavior.
 void Service_Global_Channel();
 

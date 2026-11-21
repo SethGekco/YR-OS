@@ -156,12 +156,30 @@ public:
 	// (colour -1), then a line of "\n" (an empty line). 0 either way.
 	long OnMessageOfTheDay(int res, char * motd) override;
 
+	// Slot 11 (wave 20b): on failure (`res` negative) "OnChannelLeave with
+	// error!" logged; otherwise the user has left (User_Left). 0.
+	long OnChannelLeave(int res, TChannel * Channel, TUser * User) override;
+
 	// Slot 12: nothing. 0.
 	long OnChannelTopic(int res, TChannel * Channel, char * topic) override;
+
+	// Slots 13 and 14 (wave 20b): unless ChatMuted or on failure, an
+	// action of a user shown at all (Talk_Shown: flagged, or the dialog of
+	// value 0xC2 or 0xC9 up, or DisplayLatin) and whose talk shows
+	// (Shows_Talk_From), unless it is the player's own (the session's
+	// Handle, _stricmp), goes to the chat output as "%hs %s" with the
+	// user's name and the action widened: colour 0xFF00FF private,
+	// 0x3050FF public. 0.
+	long OnPrivateAction(int res, TUser * User, char * action) override;
+	long OnPublicAction(int res, TChannel * Channel, TUser * User, char * action) override;
 
 	// Slot 18: unless ChatMuted, on success ">>> " and the (narrow)
 	// message to the chat output (colour -1). 0.
 	long OnSystemMessage(int res, char * message) override;
+
+	// Slot 20 (wave 20b): unless `status` is negative, the user has left
+	// (User_Left). 0.
+	long OnLogout(int status, TUser * User) override;
 
 	// Slot 25: nothing. 0.
 	long OnUserIP(int res, TUser * User) override;
@@ -193,6 +211,16 @@ public:
 	// session's idxSide set to `newteam` and the team kept in Teams as
 	// OnSetLocale keeps the locale. 0.
 	long OnSetTeam(int res, int newteam) override;
+
+	// Slots 40 to 43 (wave 20b): as slots 13 and 14 for wide text, shown
+	// at all by DisplayLatin when it is narrowable, else DisplayAsian. A
+	// message goes out as "[%hs] : %s" public (colour 0xF0F0) or "%hs : %s"
+	// private (0xFF8080), a flagged user's in 0xFFFF00; an action as "%hs
+	// %s" (0x3050FF public, 0xFF00FF private). 0.
+	long OnPublicUnicodeMessage(int res, TChannel * Channel, TUser * User, WideChar * message) override;
+	long OnPrivateUnicodeMessage(int res, TUser * User, WideChar * message) override;
+	long OnPrivateUnicodeAction(int res, TUser * User, WideChar * action) override;
+	long OnPublicUnicodeAction(int res, TChannel * Channel, TUser * User, WideChar * action) override;
 
 	// Slots 38, 39, 45, 46 and 47: nothing. 0.
 	long OnBuddyAdd(int res, TUser * buddy_added) override;

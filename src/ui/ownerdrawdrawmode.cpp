@@ -390,6 +390,69 @@ int OwnerDraw::SkipAnimatedControlDrawProc(void * control, std::intptr_t skip)
 	return 1;
 }
 
+// gamemd 0x608260 OwnerDraw::RunOpenAnimationIfNeeded(HWND)
+bool OwnerDraw::RunOpenAnimationIfNeeded(void * dialog)
+{
+	if (SessionClass::Instance.IsInGameFrameActive()) { // 0x69BBE0
+		return false;
+	}
+	OwnerDrawDialogElement const * const element = Dialogs.Find(dialog); // inline: 0xAC1B00, its hash 0xAC1B18
+	if (element == nullptr) {
+		return false;
+	}
+	bool const opens = element->HasOpenAnimation() && element->LayoutBand() == 1; // +0xBD, +0xB0
+	bool const visible = Platform::Is_Window_Visible(dialog) != 0; // 0x7E14E0, asked before the test
+	if (!opens || !visible) {
+		return false;
+	}
+	VocClass::PlayGlobal(RulesClass::Instance->GUIMoveInSound, 0x2000, 1.0f, nullptr); // +0x1A0; 0x750920
+	bool const wasEnabled = Platform::Is_Window_Enabled(dialog) != 0; // 0x7E14E8
+	Platform::Enable_Window(dialog, 0); // 0x7E14A0
+	Platform::Enum_Child_Windows(dialog, &SkipAnimatedControlDrawProc, 1); // 0x7E14E4
+	DrawCampaignMenuTransition(dialog, true); // 0x6071E0
+	Platform::Enum_Child_Windows(dialog, &SkipAnimatedControlDrawProc, 0);
+	Platform::Enable_Window(dialog, wasEnabled ? 1 : 0);
+	Platform::Invalidate_Rect(dialog, nullptr, 0); // 0x7E149C
+	return true;
+}
+
+// gamemd 0x606740 OwnerDraw::SetWindowSkipDraw(HWND, bool) (?)
+void OwnerDraw::SetWindowSkipDraw(void * window, bool skip)
+{
+	OwnerDrawDialogElement * const element = Dialogs.Find(window); // inline: 0xAC1B00, its hash 0xAC1B18
+	if (element != nullptr) {
+		element->SetSkipDraw(skip); // +0xBC
+	}
+}
+
+// gamemd 0x6067A0 OwnerDraw::WindowSkipDraw(HWND) (?)
+bool OwnerDraw::WindowSkipDraw(void * window)
+{
+	OwnerDrawDialogElement const * const element = Dialogs.Find(window); // inline
+	return element != nullptr && element->SkipDraw(); // +0xBC
+}
+
+// gamemd 0x607FD0 OwnerDraw::RunPendingFadeOut(HWND) (?)
+void OwnerDraw::RunPendingFadeOut(void * dialog)
+{
+	OwnerDrawDialogElement * const element = Dialogs.Find(dialog); // inline
+	if (element == nullptr || !element->HasFadeAnimation()) { // +0xBE
+		return;
+	}
+	void * const control = Platform::Get_Dialog_Item(dialog, 0x71A); // 0x7E14A8
+	if (control != nullptr) {
+		Platform::Send_Message(control, 0x4E2, 0, 0); // 0x7E14A4
+	}
+	DrawCampaignMenuTransition(dialog, false); // 0x6071E0, closing
+	// The executable clears the flag through the element it found before
+	// the transition; should the dialog leave Dialogs meanwhile, that is
+	// freed memory. Cleared here only while the element is still the
+	// dialog's.
+	if (Dialogs.Find(dialog) == element) {
+		element->SetHasFadeAnimation(false); // +0xBE
+	}
+}
+
 // gamemd 0x608070 OwnerDraw::FadeDialog(HWND) (?)
 bool OwnerDraw::FadeDialog(void * dialog)
 {

@@ -19,6 +19,7 @@
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/nullmodemclass.h"
+#include "ipx/nullmodemdialogs.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "pending/seams_upper.h"
@@ -1746,7 +1747,7 @@ bool NetQueue::Can_Continue(void * manager, PlayerTiming * timings)
 	if (mode == 1 || mode == 2) {
 		if (Manager_Num_Connections(manager) != 0) {
 			++session.Suspended; // 0xA8DAB4
-			bool const back = Seam::NullModem_Reconnect(); // 0x5F0120
+			bool const back = NullModemDialogs::Reconnect(); // 0x5F0120
 			--session.Suspended;
 			if (!back) {
 				return false;
@@ -1768,11 +1769,7 @@ bool NetQueue::Can_Continue(void * manager, PlayerTiming * timings)
 	return true;
 }
 
-// pending 0x64AE50 FUN_0064ae50(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t NetQueue::Abort_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
-{
-	return Pending::Call<std::intptr_t>(0x64AE50, dialog, message, wParam, lParam);
-}
+// (0x64AE50 Abort_Dialog_Proc, with 0x64AAE0 and 0x64A7B0: event/netabortbox.cpp.)
 
 // The session's packet list (SessionClass::unknown_vector_8F0) as the
 // executable holds its RemoveItem: byte for byte the template body of

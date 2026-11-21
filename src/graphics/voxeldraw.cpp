@@ -51,6 +51,7 @@ int ShadowCount = 0;
 ShadowEntry Shadows[MaxEntries];
 Vector3D<float> Min{0.0f, 0.0f, 0.0f};
 Vector3D<float> Max{0.0f, 0.0f, 0.0f};
+Vector3D<float> ShadowShift{0.0f, 0.0f, 0.0f};
 
 unsigned Steps[256] = {};
 unsigned char Shades[256] = {};

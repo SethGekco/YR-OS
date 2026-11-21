@@ -72,6 +72,11 @@ public:
 	WideChar const * GetUIString_Delete() override;
 	WideChar const * GetUIString_GameSaved() override;
 
+	// (?) Loads a random map's settings: from the file `name` through the
+	// vtable's LoadMission (slot 1), or, without a name, through the load
+	// dialog (LoadOptionsClass::LoadDialog). Named by behavior.
+	bool Load(char const * name);
+
 	// (?) Copies the string table's TXT_RANDOM_MAP_DESCRIPTION into
 	// DescriptionBuffer (StringTable::LoadFile calls it on Instance once
 	// the table is in memory). Named by behavior.
@@ -167,17 +172,106 @@ public:
 	// 20 a sea (SeedSea, up to 10 tries), then a lake (SeedLake, up to 10
 	// tries); unknown_308 counts the call and each success.
 	void SeedWaterBodies();
-	// The water layouts, not converted yet (own-class seams).
-	// (?) MapType 0's (0x59AD10).
+	// The water layouts (src/mapseed/rmgwater.cpp, wave 20b), named by
+	// behavior. The map starts as water (SeedWater); each layout carves
+	// land out of it with GrowLand, counting the land masses in
+	// unknown_308 (from 1).
+	// (?) MapType 0's islands (0x59AD10): the visible area split into
+	// NumPlayers plus 1 .. max(NumPlayers / 2, 2) rectangles
+	// (RMG::SplitArea), and in each, from its centre, an elliptical
+	// island of 0.45 .. 0.5 of twice its surface (up to 10 tries, each
+	// failure counted in unknown_308).
 	void WaterLayout0();
-	// (?) MapType 1's (0x59AFA0).
+	// (?) MapType 1's continent (0x59AFA0): land grown from the map's
+	// centre towards (100 - WaterAmount) % of 0.45 .. 0.5 of
+	// SurfaceDataCount, at most 0.03 of it a try and 100 tries, each new
+	// try from the land-free cell nearest the centre.
 	void WaterLayout1();
-	// (?) MapType 2's (0x59B200).
+	// (?) MapType 2's two halves (0x59B200): the visible area cut in two
+	// (across or down, at random) and each half grown as WaterLayout1's
+	// land towards 0.15 .. 0.2 of SurfaceDataCount from its centre, the
+	// next try from the nearest land-free cell of its ellipse; the 100
+	// tries are shared by both halves (a quirk).
 	void WaterLayout2();
-	// (?) A sea from `at` (0x59D510).
-	bool SeedSea(CellStruct * at, int unknown2, int unknown3, bool unknown4);
-	// (?) A lake from `at` (0x59C920).
+	// (?) A land mass (0x59BBC0): from `start` (X, Y as ints; a random
+	// wet cell of no region when both are 0, 200 tries) the wet cells of
+	// no region inside the generator's map and inside `rect` (an ellipse
+	// of it with `ellipse`; any cell for RMG::NoRect) are taken in order
+	// of a cost (the distance to a point that drifts by Gaussian steps
+	// times `drift`, plus a draw of 0 .. 5; or with `directional`
+	// RMG::LandCost round `centre`), up to `size` (at least 400) cells
+	// and those still queued; each becomes clear ground (tile 0) of
+	// region unknown_308. When the shores then fit (RMG::BuildShores with
+	// any region) the shore pieces are taken out again, unknown_308 goes
+	// up and the count is returned; otherwise the cells go back to water
+	// at Level and 0 is returned (also after 200 tries).
+	int GrowLand(int size, RectangleStruct const * rect, int const * start, bool ellipse,
+		CellStruct const * centre, double drift, bool directional);
+	// (?) A sea from `at` (0x59D510, src/mapseed/rmgwater.cpp; (0, 0) for
+	// a random cell on one of the map's edges, heading into it): a course
+	// laid as lines of water (region unknown_308) across it, whose width
+	// and heading change by Gaussian steps within bounds; at most one cliff
+	// where a line is straight (SeaCliff), at most one branch (recursively,
+	// `branch` true), a lake where the course runs out (SeedLake); then
+	// (not for a branch) its shores, a green ring and two rings more, and
+	// on a map of Level 4 now and then everything else lowered. `heading`
+	// is the course's direction when `at` is given. True when it fits (40
+	// steps or more); unknown_304 counts its steps. Otherwise its cells go
+	// back to clear ground at Level.
+	bool SeedSea(CellStruct * at, double heading, bool branch);
+	// (?) A lake (0x59C920): from `at` (or a random blank cell of no region
+	// away from the land's border, 200 tries) the blank cells of no
+	// region become water of region unknown_308 by distance and a draw of
+	// 0 .. 10, less 0.02 a step, up to a Gaussian size between 75 and the
+	// water still owed (WaterAmount % of 0.8 % of the map's cells plus
+	// 100, less unknown_304). True when it fits (more than 75 cells and a
+	// quarter of its size, its shores, a green ring round a lake of its
+	// own); unknown_304 counts its cells. Otherwise its cells go back to
+	// clear ground at Level.
 	bool SeedLake(CellStruct * at);
+	// (?) A step down across the sea's course (0x59E740,
+	// src/mapseed/rmgseacliff.cpp): `from` and `to` end the cliff line
+	// across the course, which heads `direction` (0 -Y, 2 +X, 4 +Y, 6 -X;
+	// any other has no ground, water or waterfalls, the raise still
+	// runs). When the ground for it (12 cells
+	// deep, 2 past each end) is blank and of no region inside the
+	// generator's map, 4 cells of water against the line join `region`;
+	// the side the course came from is raised a cliff level (a band of
+	// region unknown_308 grown inside it, GrowBand 0.003; the shores; two
+	// rings more, SpreadRegion; every unknown_308 cell Level + 4); 8
+	// cells of water beyond join `region`; and the Waterfall* tiles are
+	// laid along the drop (the last piece stays the tile being placed).
+	// `placed` (and the answer) is true when the band, the shores and the
+	// rings all fit, and then `x` and `y` (the course's position) move 12
+	// cells on; blocked ground answers true with `placed` false and
+	// nothing changed. Named by behavior.
+	bool SeaCliff(int region, CellStruct * from, CellStruct * to, int direction, bool * placed,
+		double * x, double * y);
+	// (?) A band of region `region` grown from the cells of its border
+	// inside `rect` (0x5A08D0, src/mapseed/rmgseacliff.cpp) through the
+	// four straight neighbours, blank, of no region and inside `rect`,
+	// smallest key first: 1.5 times how far the heading from `from` turns
+	// from the band's heading (set by where `rect` lies, then turned by
+	// Gaussian steps of pi / 4), plus a draw of 0 .. 2. `rate` sets the
+	// length: 0.5 / (rate / max(ln(border cells), 1)) steps and a draw of
+	// 0 .. half of them more; the cell taken
+	// at the end of the last step is dropped. With `drain` the cells still
+	// queued join too. False when it meets another region. Named by
+	// behavior.
+	bool GrowBand(int region, float rate, RectangleStruct const * rect, CellStruct const * from, bool drain);
+	// (?) Region `region` spread `steps` rings out from its border
+	// (RegionBorder) through the eight neighbours inside the generator's
+	// map and inside `rect` (0x5A0160): cells of no region (or, with
+	// `merge`, of region - 1) that are blank (or, with `merge`, wet of
+	// region - 1) join it, a blank one taking `level` with `merge`; any
+	// other cell of another region ends it with false.
+	bool SpreadRegion(int region, int steps, RectangleStruct rect, bool merge, char level) const;
+	// (?) Region `region` worn down `steps` rings from its border
+	// (0x5A0410): each ring's cells become clear ground (tile 0) at Level
+	// in region `into`, the next ring the region's cells beside them
+	// (+0x3C marking each ring, cleared before and after when `steps` is
+	// more than 1). Always true.
+	bool ShrinkRegion(int region, int steps, int into);
 
 	// The LATs, rocks and trees (src/mapseed/rmglats.cpp), named by
 	// behavior.

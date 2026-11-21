@@ -3,11 +3,62 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "map/mapclass.h"
+#include "ini/cciniclass.h"
 #include "runtime/crc.h"
+#include "runtime/gamenew.h"
+
+#include <cstdlib>
+#include <cstring>
 
 DynamicVectorClass<TubeClass *> & TubeClass::Array = InitialValues::TubeClass_Array; // 0x8B4138
 TubeClass **& TubeClass::ArrayItems = InitialValues::TubeClass_Array.Items;
 int & TubeClass::ArrayCount = InitialValues::TubeClass_Array.Count;
+
+namespace {
+
+// atoi (0x7C9BFD) of the next token (strtok, 0x7C9CC2, over the ","
+// at 0x817F70), passed unchecked by the executable: a value too short
+// faults there; here a missing token reads as 0.
+int Next_Number(char * line)
+{
+	char const * const token = std::strtok(line, ",");
+	return token != nullptr ? std::atoi(token) : 0;
+}
+
+} // namespace
+
+// gamemd 0x7283C0 TubeClass::Read_INI(CCINIClass &) (?)
+void TubeClass::Read_INI(CCINIClass & ini)
+{
+	char const * const section = "Tubes"; // 0x844A60
+	ini.Reset(); // 0x526B00
+	int const count = ini.GetKeyCount(section); // 0x526960
+	for (int line = 0; line < count; ++line) {
+		char buffer[512];
+		ini.ReadString(section, ini.GetKeyName(section, line), nullptr, buffer, sizeof(buffer)); // 0x526CC0; 0x528A10
+		CellStruct const zero{0, 0};
+		TubeClass * const tube = GameNew<TubeClass>(&zero, 0); // 0x1C4 bytes; 0x727FD0
+		if (tube == nullptr) {
+			// The executable writes through the null pointer (a fault);
+			// here a failed allocation skips the line.
+			continue;
+		}
+		tube->EnterCell.X = static_cast<short>(Next_Number(buffer)); // +0x24
+		tube->EnterCell.Y = static_cast<short>(Next_Number(nullptr)); // +0x26
+		tube->ExitFace = Next_Number(nullptr);                        // +0x2C
+		tube->ExitCell.X = static_cast<short>(Next_Number(nullptr));  // +0x28
+		tube->ExitCell.Y = static_cast<short>(Next_Number(nullptr));  // +0x2A
+		tube->FaceCount = -1; // +0x1C0
+		for (int step = 0; step < 100; ++step) {
+			tube->Faces[step] = Next_Number(nullptr); // +0x30
+			++tube->FaceCount;
+			if (tube->Faces[step] == -1) {
+				break;
+			}
+		}
+		MapClass::Instance.GetCellAt(tube->EnterCell)->TubeIndex = static_cast<short>(line); // 0x87F7E8; 0x5657A0; +0x116
+	}
+}
 
 // gamemd 0x727FD0 TubeClass::TubeClass(CellStruct const *, int)
 TubeClass::TubeClass(CellStruct const * cell, int exitFace)

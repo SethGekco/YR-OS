@@ -739,6 +739,23 @@ template int VectorClass<TechnoTypeClass const *>::GetItemIndex(TechnoTypeClass 
 // gamemd 0x4CA8E0 VectorClass<TechnoTypeClass const *>::GetItem(int) const
 template TechnoTypeClass const * VectorClass<TechnoTypeClass const *>::GetItem(int) const;
 
+// gamemd 0x717890 TechnoTypeClass::SetTurretWeapon(int, int) (?)
+void TechnoTypeClass::SetTurretWeapon(int turret, int weapon)
+{
+	if (weapon == -1) {
+		// TurretWeapon[-1] is the dword at +0x810: IsChargeTurret is its
+		// low byte, the other three bytes padding. The executable's store
+		// as its observable result: IsChargeTurret takes the turret's low
+		// byte (any non-zero byte reads as true).
+		IsChargeTurret = (turret & 0xFF) != 0; // +0x810
+		return;
+	}
+	if (weapon < 0 || weapon >= MaxWeapons) {
+		return; // deliberate guard: the executable writes past the array
+	}
+	TurretWeapon[weapon] = turret; // +0x814
+}
+
 // gamemd 0x7178B0 TechnoTypeClass::GetTurretWeapon(int) const (?)
 int TechnoTypeClass::GetTurretWeapon(int index) const
 {

@@ -9,6 +9,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 #include "pending/seams_net.h"
 #include "session/netsharechat.h"
+#include "session/netsharequery.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
@@ -443,7 +444,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, int 
 			if (session.GlobalReceiveProductID != 0xAA04) {
 				continue;
 			}
-			if (Seam::NetShare_Answer_Query(&packet, &session.GlobalReceiveAddress)) { // 0x5DFE00
+			if (NetShare::Answer_Query(&packet, &session.GlobalReceiveAddress)) { // 0x5DFE00
 				continue;
 			}
 			bool check = false; // the host's end test of the commands below

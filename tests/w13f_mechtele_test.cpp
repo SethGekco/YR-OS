@@ -22,7 +22,9 @@
 
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "ground/groundtype.h"
 #include "housetype/housetypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "locomotion/hoverlocomotionclass.h"
 #include "locomotion/mechlocomotionclass.h"
 #include "locomotion/teleportlocomotionclass.h"
@@ -205,7 +207,14 @@ void TestTeleport()
 	// An infantry being unlimboed: the cell's content scattered (an empty
 	// cell: nothing to see), then the search: a sub-position in the cell
 	// (the south-east one for that spot).
+	// The soldier's own cell question is InfantryClass's (0x51BF90, wave
+	// 20b): it reads the soldier's type and the ground's cost for its
+	// speed type (Foot), set walkable for clear ground here.
+	float & footCost = GroundType::Array[static_cast<int>(LandType::Clear)].Cost[0];
+	float const savedFootCost = footCost;
+	footCost = 1.0f;
 	FakeInfantry soldier;
+	soldier.Type = new InfantryTypeClass; // never deleted
 	Place(soldier, Centre(5, 6));
 	soldier.UnlimboingInfantry = true;
 	loco.Owner = &soldier;
@@ -214,6 +223,7 @@ void TestTeleport()
 	loco.Move_To(CoordStruct{7 * 256 + 230, 7 * 256 + 230, 0});
 	Check("move: an infantry, searched", loco.Moving && loco.MovingDestination.X == 7 * 256 + 192
 		&& loco.MovingDestination.Y == 7 * 256 + 192);
+	footCost = savedFootCost;
 	loco.Owner = &foot;
 	loco.LinkedTo = &foot;
 	loco.Moving = false;

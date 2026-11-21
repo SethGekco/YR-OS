@@ -1,5 +1,6 @@
 #pragma once
 
+#include "runtime/structures.h"
 #include "runtime/timer.h"
 
 #include <cstdint>
@@ -226,10 +227,63 @@ void Kick_Player(void * manager, int slot, PlayerTiming * timings, int flag);
 // behavior.
 bool Can_Continue(void * manager, PlayerTiming * timings);
 
-// (?) The abort box's dialog procedure (0x64AE50, a DLGPROC; not
-// converted): its buttons kick players (0x64AAE0), its paint draws their
-// response bars (0x64A7B0), Abort sets AbortDialogResult to 2.
+// (?) The abort box's dialog procedure (a DLGPROC; event/netabortbox.cpp,
+// wave 20b). The dialog's DWL_USER (Get_Window_Long 8, asked first for
+// every message) points at the value the wait reads (AbortDialogResult).
+//   2 (WM_DESTROY): the box leaves the modeless list; 0.
+//   0xF (WM_PAINT): the owner-drawn frame (OwnerDraw::Paint), the response
+//     bars (Paint_Bars), the whole client area validated; 0.
+//   0x14 (WM_ERASEBKGND): 1. 0x2B (WM_DRAWITEM): OwnerDraw::DrawItem; 1.
+//   0x111 (WM_COMMAND): the kick buttons 0x640 .. 0x647 propose to kick
+//     node 0, 2, 1, 3, 4, 5, 6, 7 (Propose_Kick); Abort (2) sets the value
+//     to 2; 0.
+//   0x132 .. 0x138 (WM_CTLCOLOR*): the black brush (Get_Stock_Object 4).
+//   0x113 (WM_TIMER), timer 1 in an Internet game with the NetUtil object:
+//     a ping of the results server asked while fewer than five were
+//     (RequestPing, 1,000 ms), StallTicks one more; in a tournament the
+//     first stall past 5 ticks with no ping answered counts once in
+//     unknown_B04884, else the first past 10 once in unknown_B04888; when
+//     either passes its limit (5, 2) unknown_B04878 is set and the value
+//     becomes 2 (0, the timer not set again), else the timer is set again
+//     (1,000 ms); 0.
+//   0x497 (the box's own start message): the box joins the modeless list;
+//     the eight name buttons and bars are disabled, then each with a node
+//     is handed its node (message 0x4B2) and enabled, the rest destroyed;
+//     an Internet game zeroes the pings and stall bookkeeping and starts
+//     timer 1 (1,000 ms); the mouse is shown (WWMouseClass slot 4); 0.
+//   Anything else: 0.
 std::intptr_t Abort_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The abort box's kick button for node `slot` (a __fastcall: the box
+// in ECX, the slot in EDX). Nothing for a slot outside the nodes. The
+// player's own row (0), or any row in an Internet tournament, adds
+// TXT_RECONNECT_KICK_SELF or TXT_CANT_KICK to the box's list (item 0x651:
+// at most 50 lines kept, scrolled to the last). Otherwise a kick proposal
+// (global packet 0x1C: the player's name narrowed, the target's house
+// +0x2F, the player's own +0x33; 0x1C7 bytes, acknowledged) goes to every
+// other node's address, and the player votes for it (Vote_Kick). Named
+// by behavior.
+void Propose_Kick(void * dialog, int slot);
+
+// (?) The abort box's response bars (a __fastcall, the box in ECX): per
+// node (its bar control 0x648 + row, at most eight; the display rectangle
+// UI::GetDisplayRect) the time since its FrameSync came back (the wait's
+// ticks less WaitTimings[connection].RoundTrip; 0 for the player's own
+// row; connection 0 in a modem or serial game) picks the colour: green, past
+// 240 yellow, past 480 red, unless the player was heard (LastTime) less
+// than 420 sixtieths of a second ago: blue, the time those sixtieths. The
+// bar is 100 - time / 12 percent of the control's width (at least 0; at
+// least 6 pixels), framed in BarFrameColor over the whole control on
+// DSurface::Alternate, filled 2 pixels in. Named by behavior.
+void Paint_Bars(void * dialog);
+
+// (?) The abort box's timer ticks in an Internet game (zeroed as it
+// starts; Abort_Dialog_Proc). Named by behavior.
+extern int StallTicks; // 0xB04890
+
+// (?) The colour Paint_Bars frames the bars in (three bytes, red, green,
+// blue; its initializer 0x4E8180 stores pure red). Named by behavior.
+extern ColorStruct BarFrameColor; // 0xA8EAE4
 
 // (?) The wait's state kept in globals (named by behavior): the abort box
 // (template 0xEA) while it is up; the value its procedure sets (the

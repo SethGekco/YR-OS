@@ -35,6 +35,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "ground/groundtype.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
@@ -745,6 +746,12 @@ void TestInfantry()
 	// StopMoving: the rest sequence through slot 342 (the fake records
 	// it), then the cell test and the locomotor.
 	{
+		// The cell test is InfantryClass's own (0x51BF90, wave 20b): it
+		// reads the ground's cost for the soldier's speed type, set
+		// walkable here so that the clear cell is free.
+		float & clearCost = GroundType::Array[static_cast<int>(LandType::Clear)].Cost[type.SpeedType];
+		float const savedCost = clearCost;
+		clearCost = 1.0f;
 		FakeInfantry soldier;
 		soldier.Type = &type;
 		soldier.Location = CoordStruct{20 * 256 + 128, 30 * 256 + 128, 0};
@@ -768,6 +775,7 @@ void TestInfantry()
 		soldier.InfantryClass::StopMoving();
 		Check("StopMoving: Undeploy is not a deployed sequence", soldier.LastAnimPlayed == Sequence::Prone);
 		soldier.Locomotor = nullptr;
+		clearCost = savedCost;
 	}
 
 	ScenarioClass::Instance = oldScenario;

@@ -6,7 +6,6 @@
 #include "mapseed/mapregionclass.h"
 #include "mapseed/mapseedrandom.h"
 #include "mapseed/rmgcells.h"
-#include "pending/seams_mapseed.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/priorityqueue.h"
@@ -135,7 +134,7 @@ void MapSeedClass::PlaceTiberiumPatch(CellStruct const * at, int amount, int mar
 					char name[24];
 					std::snprintf(name, sizeof(name), "TIBTRE0%d", kind % 10); // 0x7C8EF4, 0x82C090
 					// 0xE0 bytes; 0x71BB90 (only when operator new answers)
-					new TerrainClass(TerrainTypeClass::Array.Items[Seam::TerrainTypeClass_FindIndex(name)], origin); // 0xA8E31C
+					new TerrainClass(TerrainTypeClass::Array.Items[TerrainTypeClass::FindIndex(name)], origin); // 0xA8E31C
 				}
 			}
 			if (cell->OverlayTypeIndex == -1) { // +0x44

@@ -4,6 +4,8 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+class CCINIClass;
+
 // A tunnel tube (YRpp TubeClass.h): the way a unit takes from a tunnel's
 // entrance cell to its exit, 0x1C4 bytes: an AbstractClass, the two cells,
 // the facing at the exit and up to 100 steps. The constructor, the
@@ -29,6 +31,19 @@ public:
 	// there (MapClass::GetCellAt) takes the tube's index in Array as its
 	// TubeIndex (-1 when the array did not take the tube).
 	TubeClass(CellStruct const * cell, int exitFace);
+
+	// (?) The map's [Tubes] (ini in ECX): the INI's reader reset, then for
+	// every key in order a new tube (at the zero cell, exit facing 0: no
+	// map cell told) read from the key's value (511 characters at most;
+	// strtok over ",", each token atoi'd): EnterCell X and Y, ExitFace,
+	// ExitCell X and Y, then up to 100 Faces, FaceCount from -1 counting
+	// every one read, the first -1 too, which ends the list (so the steps
+	// before it). The entrance's map cell
+	// then takes the key's position in the section as its TubeIndex (quirk
+	// kept: the line, not the tube's index in Array, which differ when
+	// Array held tubes before). Named by behavior (YRpp has no name);
+	// ReadScenarioINI calls it.
+	static void Read_INI(CCINIClass & ini);
 
 	// The death is announced (AbstractClass::AnnounceExpiredPointer with
 	// "removed"); the entrance's map cell forgets the tube when its

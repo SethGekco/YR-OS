@@ -129,6 +129,12 @@ unsigned WeaponTypeClass::AllowedThreats() const
 	return threats;
 }
 
+// gamemd 0x772AC0 WeaponTypeClass::IsWallDestroyer() const (?)
+bool WeaponTypeClass::IsWallDestroyer() const
+{
+	return Warhead != nullptr && Warhead->Wall; // +0xAC; +0x144
+}
+
 // gamemd 0x772AE0 WeaponTypeClass::ComputeCRC(CRCEngine &) const
 void WeaponTypeClass::ComputeCRC(CRCEngine & crc) const
 {

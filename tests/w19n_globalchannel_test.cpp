@@ -16,7 +16,10 @@
 // text, deleted; the house and slot bytes signed), the still-here mark,
 // the connections of a computer that left (the next one passed over), an
 // unreachable port, a kept packet, another product's packet and the query
-// answer (pending 0x5DFE00, a handler that logs). Not covered: a taunt's
+// answer (NetShare::Answer_Query 0x5DFE00, real since wave 20b: commands
+// 0x11, 9 and 0x30 are no queries and answer nothing; a game query,
+// command 0, from ann is answered to her with command 1, this computer's
+// name and no lobby flag, 0x1C7 bytes acknowledged). Not covered: a taunt's
 // playing (no taunt stream: VoxClass::PlayTaunt answers before it looks at
 // the packet), the chat's sound and the sidebar redraw (no audio, no
 // sidebar), the 120-tick wait's end by time (the system clock is not the
@@ -199,9 +202,6 @@ void Put_Int(std::vector<unsigned char> & bytes, int offset, int value)
 	Put(bytes, offset, &value, sizeof value);
 }
 
-std::vector<std::string> Queries; // the query answer's calls
-bool QueryAnswer = false;
-
 NodeNameType Nodes[3] = {};
 HouseClass * Houses[3] = {};
 
@@ -305,8 +305,6 @@ void Fresh()
 	channel->Queue->SendQueued = 0;
 	channel->unknown_C8 = true;
 	WinsockInterfaceClass::Instance = nullptr;
-	Queries.clear();
-	QueryAnswer = false;
 	MessageListClass::Instance.Init(10, 20, 4, 100, 0, 5, 5, 0, 0, 0, 2000);
 	Pumps();
 }
@@ -709,20 +707,35 @@ void TestKeptAndOthers()
 	Step other{Packet(0x1C, "ann"), Address(2, 0x1001)};
 	other.Product = 0x1234;
 	channel->Script.push_back(other);
-	// 0x10 and 0x13: nothing; 0x11 and 9 (below the table): the query
-	// answer.
+	// 0x10 and 0x13: nothing; 0x11, 9 (below the table) and 0x30: the
+	// query answer, which takes none of them; 0 (a game query, this
+	// computer's handle its network name): answered to ann.
 	channel->Script.push_back({Packet(0x10, "ann"), Address(2, 0x1001)});
 	channel->Script.push_back({Packet(0x13, "ann"), Address(2, 0x1001)});
 	channel->Script.push_back({Packet(0x11, "ann"), Address(2, 0x1001)});
 	channel->Script.push_back({Packet(9, "ann"), Address(2, 0x1001)});
 	channel->Script.push_back({Packet(0x30, "ann"), Address(2, 0x1001)});
+	channel->Script.push_back({Packet(0, "ann"), Address(2, 0x1001)});
+	char savedHandle[sizeof session.Handle];
+	std::memcpy(savedHandle, session.Handle, sizeof savedHandle);
+	std::strcpy(session.Handle, "me");
+	session.unknown_23D4 = false;
 	Game::Service_Global_Channel();
+	std::memcpy(session.Handle, savedHandle, sizeof savedHandle);
 	DynamicVectorClass<GlobalPacketType *> & list = session.unknown_vector_8F0;
 	Check("kept: one copy of 0x1C", list.Count == 1 && list.Items[0] != &session.GlobalReceivePacket
 		&& list.Items[0]->Command == 0x1C && reinterpret_cast<unsigned char const *>(list.Items[0])[0x1C6] == 0x5A);
-	Check("others: the query answer for 0x11, 9 and 0x30", Queries == std::vector<std::string>{"17 host 2", "9 host 2",
-		"48 host 2"});
-	Check("others: a pump after each of the seven", Pumps() == 8 && channel->Asks == 8);
+	Check("others: one answer, to the game query", channel->Sends.size() == 1);
+	if (channel->Sends.size() == 1) {
+		Sent const & sent = channel->Sends[0];
+		bool rest = true;
+		for (std::size_t b = 4 + 3; b < sent.Bytes.size(); ++b) { // past "me" and its terminator: zero
+			rest = rest && sent.Bytes[b] == 0;
+		}
+		Check("others: command 1 to ann, this computer's name, no lobby flag, acknowledged", sent.Command == 1
+			&& sent.Length == 0x1C7 && sent.Name == "me" && sent.Host == 2 && sent.Ack == 1 && rest);
+	}
+	Check("others: a pump after each of the eight", Pumps() == 9 && channel->Asks == 9);
 	for (int i = 0; i < list.Count; ++i) {
 		::operator delete(list.Items[i]);
 	}
@@ -808,14 +821,6 @@ int main()
 		}
 		return 0;
 	};
-	Pending::Handler query{0x5DFE00, [](GlobalPacketType * packet, IPXAddressClass * address) {
-		char text[64];
-		std::snprintf(text, sizeof text, "%d %s %d", packet->Command,
-			address == &SessionClass::Instance.GlobalReceiveAddress ? "host" : "other", address->NodeAddress[3]);
-		Queries.emplace_back(text);
-		return QueryAnswer;
-	}};
-
 	TestFirstRun();
 	TestProbes();
 	TestProbeIn();

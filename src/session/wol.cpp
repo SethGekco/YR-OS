@@ -47,6 +47,8 @@ int WOL::GameresPort = 0;               // 0xB76184
 char WOL::AltGameresHost[128] = {};     // 0xB77CE8
 int WOL::AltGameresPort = 0;            // 0xB75F5C
 int WOL::LastPumpTime = 0;              // 0x89E9B0
+char WOL::Squad1[0x84] = {};            // 0xB77A04
+char WOL::Squad2[0x88] = {};            // 0xB76568
 // The start-up constructors (wave 20a): 128 buckets and NetShare::HashName
 // (0x5E2620) each (their atexit destructors 0x77BE80 and 0x77BAE0 are not
 // converted).

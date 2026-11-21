@@ -77,12 +77,9 @@ void Audio_Service();
 // session/netsharechat.h: NetShare::Print_To_Chat_Output and _5B5.
 // CampaignScoreClass::Show (0x46FC00) calls the first.)
 
-// (?) The debug pages' window shown when the pages are to be (0x5BC3C0,
-// 58 bytes, game/debugpages; handler signature void()): made first when
-// there is none (0x5BC530), shown and given the focus.
-// Game::Process_Network_Events calls it every 128 frames under
-// Game::Network::DebugView.
-void DebugPages_Show();
+// (0x5BC3C0 DebugPages::Show was a seam here; converted in wave 20b,
+// game/debugpages.h. Game::Process_Network_Events calls it every 128
+// frames under Game::Network::DebugView.)
 
 // (0x5BC450 DebugPages::Page, 0x5BCC40 DebugPage::Set_Cursor and 0x5BD1F0
 // DebugPage::Printf were seams here; converted in wave 20a,
@@ -111,15 +108,10 @@ void OwnerDraw_Unload_End_Score_Art();
 // false.
 int UI_Run_Modal_Dialog(char const * name, Platform::DialogProc proc, bool flag);
 
-// (?) A global channel packet answered when it is a query of the
-// network dialogs (0x5DFE00, 682 bytes, a __fastcall: the packet in ECX,
-// its sender in EDX; handler signature bool(GlobalPacketType *,
-// IPXAddressClass *)): true when it was such a packet (the queries of
-// commands 0 and 2 answered to the sender) and the caller is to pass it
-// over.
-// CampaignScoreClass::Show (0x46FC00) asks it for every packet of
-// product 0xAA04; Game::Service_Global_Channel (0x48D1E0) for every
-// packet of that product whose command it does not handle itself.
-bool NetShare_Answer_Query(GlobalPacketType * packet, IPXAddressClass * address);
+// (0x5DFE00 NetShare::Answer_Query was a seam here; converted in wave
+// 20b, session/netsharequery.h. CampaignScoreClass::Show (0x46FC00) asks
+// it for every packet of product 0xAA04; Game::Service_Global_Channel
+// (0x48D1E0) for every packet of that product whose command it does not
+// handle itself.)
 
 } // namespace Seam

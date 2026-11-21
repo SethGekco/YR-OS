@@ -21,8 +21,12 @@
 // box's text (NetShare::List_Add_Text 0x5E2820, real since wave 20a, WOL
 // pass) reaches the box 0x651 through its messages: what it adds (0x4CD,
 // between its two redraw switches 0x49D) is logged as "list -1 <text>"
-// (no colour given: no 0x498); an empty text adds nothing. Pending: the
-// modem's reconnection (0x5F0120), a handler that logs. The statistics (0x6C6F50) are real since wave 19b:
+// (no colour given: no 0x498); an empty text adds nothing. The null
+// modem's reconnection (NullModemDialogs::Reconnect 0x5F0120) is real since
+// wave 20b: the link a cable (SessionClass +0x28F8 is 0), it clears its
+// cancel flag and asks for its status dialog (0xF0), which the resource
+// shim never gives here: logged as "status dialog" with the Suspended count
+// then; without the dialog the link is not back. The statistics (0x6C6F50) are real since wave 19b:
 // their send through tests/w19u_resultsworld.h's online object logs. The system clock is real:
 // the countdowns the cases do not want to run out are long, those they
 // want up are 0, and the seconds shown are chosen so that half a second
@@ -59,6 +63,7 @@
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/nullmodemclass.h"
+#include "ipx/nullmodemdialogs.h"
 #include "platform/postmessage.h"
 #include "platform/time.h"
 #include "platform/window.h"
@@ -298,6 +303,7 @@ bool AbortPressed = false;
 std::intptr_t UserPointer = 0;
 std::intptr_t ListLines = 0;
 bool MakeDialogs = true;
+int ReconnectSuspended = -1; // Suspended as the status dialog was asked for
 std::vector<std::pair<void *, std::intptr_t>> Enums;
 bool InListAdd = false; // between List_Add_Line's two 0x49D messages
 
@@ -313,7 +319,13 @@ int Item_Id(void * window)
 
 void Install_Dialogs()
 {
-	Platform::FindResourceHandler = [](void *, char const *, char const *) -> void * {
+	Platform::FindResourceHandler = [](void *, char const * name, char const *) -> void * {
+		if (name == reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xF0))) {
+			// The null modem's status dialog (Reconnect_Cable): never made.
+			Log.push_back("status dialog");
+			ReconnectSuspended = SessionClass::Instance.Suspended;
+			return nullptr;
+		}
 		return MakeDialogs ? &dialogTemplate : nullptr;
 	};
 	Platform::LoadResourceHandler = [](void *, void * resource) -> void * { return resource; };
@@ -454,8 +466,6 @@ Screen screen;
 NodeNameType Nodes[2] = {};
 NetQueue::PlayerTiming Records[7] = {};
 char Buffer[0x400] = {};
-bool Reconnects = false;
-int ReconnectSuspended = -1;
 
 void Clear_Queue(EventQueue<128> & queue)
 {
@@ -559,8 +569,9 @@ void Fresh()
 	UserPointer = 0;
 	ListLines = 0;
 	MakeDialogs = true;
-	Reconnects = false;
 	ReconnectSuspended = -1;
+	NullModemDialogs::Cancelled = true; // the reconnection clears it
+	SessionClass::Instance.unknown_28F8 = 0; // a cable
 	mouse.Captured = true;
 	WOL::PingsAsked = 5;
 	WOL::PingsAnswered = 6;
@@ -797,13 +808,13 @@ void TestModem()
 	session.GameMode = 1;
 	Bytes mine = Sync(50, 0x5555, 0, 0, 1);
 	PeerScript = {mine};
-	Check("modem: its own house, no reconnection: 7", Wait(0, 600, 900, 2400, &modem) == 7 && Log == V{"reconnect"}
-		&& ReconnectSuspended == 1 && session.Suspended == 0);
+	Check("modem: its own house, no reconnection: 7", Wait(0, 600, 900, 2400, &modem) == 7
+		&& Log == V{"status dialog"} && !NullModemDialogs::Cancelled && ReconnectSuspended == 1 && session.Suspended == 0);
 
 	// The abort countdown up between frames: the same question.
 	Fresh();
 	session.GameMode = 1;
-	Check("modem: the countdown up, no reconnection: 7", Wait(0, 600, 900, 0, &modem) == 7 && Log == V{"reconnect"}
+	Check("modem: the countdown up, no reconnection: 7", Wait(0, 600, 900, 0, &modem) == 7 && Log == V{"status dialog"}
 		&& PeerReads == 0);
 
 	modem.Connected = 0;
@@ -1096,9 +1107,8 @@ void TestVotes()
 	NullModemClass & modem = NullModemClass::Instance;
 	Check("continue: modem, not connected", NetQueue::Can_Continue(&modem, Records) && Log.empty());
 	modem.Connected = 1;
-	Reconnects = true;
-	Check("continue: modem, reconnected", NetQueue::Can_Continue(&modem, Records) && Log == V{"reconnect"}
-		&& ReconnectSuspended == 1 && session.Suspended == 0);
+	Check("continue: modem, the link not back", !NetQueue::Can_Continue(&modem, Records)
+		&& Log == V{"status dialog"} && !NullModemDialogs::Cancelled && ReconnectSuspended == 1 && session.Suspended == 0);
 	modem.Connected = 0;
 	session.GameMode = 5;
 	Check("continue: skirmish", NetQueue::Can_Continue(&modem, Records));
@@ -1245,11 +1255,6 @@ int main()
 	Global = new ScriptedGlobal(2, 2, 700, 0x1234, 0x4321);
 	Global->Init();
 
-	Pending::Handler reconnect{0x5F0120, []() {
-		Log.push_back("reconnect");
-		ReconnectSuspended = SessionClass::Instance.Suspended;
-		return Reconnects;
-	}};
 	W19uResults::Scope results([] { Log.push_back("statistics"); });
 
 	TestFirstWait();

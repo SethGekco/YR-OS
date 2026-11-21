@@ -40,6 +40,51 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 23 (+0x5C): one logic frame of an aircraft. The lock drops
+	// outside Attack, ParadropOverfly and the spy plane missions; the
+	// temporal weapon warping it runs its frame; while warped out or
+	// phasing in a ChronoSparkle1 every 24th frame, the locomotor runs
+	// when phasing in (or warped out while immobilized), and phasing in
+	// under a temporal weapon or warped out it only loses its target and
+	// destination. Otherwise a target in the air, or a cloaked techno its
+	// owner can neither overpower nor sense, is dropped; FootClass's frame
+	// runs; a sinking aircraft goes down 5 leptons a frame (destroyed and
+	// removed 400 under the ground) with a Wake spark every 4th frame;
+	// the Trailer every SpawnDelay frames; one off the usable area (not
+	// FlyBy or FlyBack) or off the map that is leaving the map is
+	// removed; an invalid-cell destination or target is let go (idle);
+	// the queued mission starts when ready; a spent round is taken off
+	// once the attack is over; SGRYSMK1 smoke below ConditionRed in the
+	// air; a Carryall's cargo takes its facing and position. Deliberate
+	// changes: a missing locomotor processes nothing (the executable
+	// raises E_POINTER), a SpawnDelay of 0 leaves no trailer (a division
+	// by zero there), and a missing SGRYSMK1 type makes an untyped
+	// animation (the executable reads before AnimTypeClass's array).
+	void Update() override;
+
+	// Slot 69 (+0x114), YRpp DrawIt (aircraft/aircraftdraw.cpp). Under fog
+	// of war (a window, not Armageddon mode) an aircraft whose heading
+	// (with its own height) and position are both fogged and which the
+	// player does not control is not drawn (MapClass::IsLocationFogged
+	// answers false, so never). The point is `location` moved by the
+	// locomotor's draw point; a Carryall's first passenger is drawn there
+	// first (slot 69). A voxel type (Voxel, a body) draws its shadow
+	// (FootClass::DrawLocomotorShadow, unless sinking) at the screen point
+	// of the ground under it moved by the locomotor's shadow point (added
+	// once more there, kept), through the shadow matrix keyed by the
+	// motion frame (the stage WalkedFramesSoFar modulo the frame count of
+	// the type the player sees), set for the moment at a bridge's height
+	// over a bridge head (else on the ground) and not standing still;
+	// then the aircraft is selectable at the point and drawn (slot 324)
+	// with the draw matrix at the cell's light plus ExtraAircraftLight
+	// plus the height over twice a level times the ambient level (the ion
+	// storm's or the normal lighting's). FootClass's DrawIt ends it.
+	// Deliberate changes: without a locomotor (where the executable
+	// raises E_POINTER) nothing is drawn; without a disguise the own
+	// type's frame count is used, and without motion data or frames the
+	// motion frame is 0.
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
+
 	// Slot 101 (+0x194): on a run (Retreat, the paradrop and spy plane
 	// missions) without an airstrike every message answers AnswerInvalid.
 	// Otherwise FootClass's answer (0x4D8FB0), except: NotifyUnloaded, to
@@ -180,6 +225,28 @@ public:
 	// target it queues Attack (1), without one FootClass's area guard
 	// (0x4D6AA0) answers.
 	int Mission_AreaGuard() override;
+
+	// Slot 135 (+0x21C): at its type's flight level a team aircraft with
+	// a destination queues Move, not landing (answer Rate x 900); an
+	// armed one idles, not landing, an unarmed one heads for the cell
+	// under it and queues Move (1). Elsewhere an armed aircraft short of
+	// ammunition (see RearmOnlyWhenEmpty, RearmBelowHalf) without a radio
+	// contact docks at the nearest building of its type's Dock list
+	// (Enter, no target; 1); below half its rounds on a UnitReload pad it
+	// waits (1); with a target it queues Attack (1); unarmed, or on the
+	// ground without a contact, 45. A computer player's aircraft then
+	// attacks the house's nearest enemy vehicle around it (0x500300, a
+	// seam); a human player's not in the air answers Rate x 900 plus 0
+	// to 2, everything else FootClass's guard (0x4D5070).
+	int Mission_Guard() override;
+
+	// (?) 0x889ECC and 0x889ECD: flags no code of the executable writes
+	// (zero in its image), read by Mission_Guard only: with the first an
+	// aircraft rearms only when out of rounds, with the second below half
+	// its type's Ammo, with neither below its type's Ammo. Named by
+	// behavior.
+	static bool RearmOnlyWhenEmpty;
+	static bool RearmBelowHalf;
 
 	// Slot 152 (+0x260): without a target the aircraft drops its
 	// destination and queues Retreat; without a destination it heads for
@@ -366,6 +433,29 @@ public:
 	// a missing locomotor counts as not moving with status 0 and is not
 	// told to move (the original raises a COM error). Named by behavior.
 	int Mission_Move_Carryall();
+
+	// MissionClass slot 144 (+0x240), Mission_Enter: an airport-bound
+	// aircraft on the ground whose destination is not the building under
+	// it heads for it (DockNowHeadingTo the destination when a building),
+	// lets its radio contact go and starts Move; 1. In the air a building
+	// destination becomes DockNowHeadingTo. With no destination, off the
+	// ground, refused loading by the contact and nobody queued to enter
+	// (TechnoClass::ApproachQueued): idle, 1. Then by MissionStatus: 0
+	// becomes 6; 0 to 5 set IsCarryallNotLanding, 1. 6: an airport-bound
+	// one in the air asks its contact for loading; with a contact the
+	// answer is 3, and 7 follows when the locomotor's status (slot 36) is
+	// 1 or an airport-bound one is on the ground (IsCarryallNotLanding
+	// cleared); without one and nobody queued, status 1 gives 7, and no
+	// queued mission drops the destination and idles; 1. 7: status 1
+	// steps at most 5 leptons in X and Y toward the destination (a
+	// building's dock); 1. Otherwise RequestCompleteEnter: unknown_5 puts
+	// the aircraft into the contact's passengers (after Limbo); a refusal
+	// idles; granted, a Carryall with cargo lets the contact go and its
+	// cargo asks the contact for a link (set down here when granted, else
+	// a spot near a dock), then Move; any other queues Guard; 1. The
+	// answer is 1 for statuses above 7. Deliberate change: a missing
+	// locomotor has status 0 (the original raises a COM error).
+	int Mission_Enter() override;
 
 	// (?) A Carryall's cargo set down (the log line says "Dropping off
 	// cargo"): the first passenger, at the aircraft's place on the ground

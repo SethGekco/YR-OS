@@ -13,7 +13,11 @@
 // dialog 0xBC7 run, the art unloaded). The Win32 dialog calls go to
 // recorders; the global channel is a stand-in that records what is sent
 // and hands out scripted packets (closing the dialog when the script is
-// done); the query answer is pending (0x5DFE00) with a handler that logs.
+// done); the query answer (NetShare::Answer_Query 0x5DFE00) is real since
+// wave 20b: it takes a game query (command 0) and answers it with command
+// 1 when this computer's handle is its network name; every other command
+// is left to the screen. The routing is looked at as the channel hands
+// out each packet.
 // The chat output (NetShare::Print_To_Chat_Output 0x5E2700, real since
 // wave 20a, WOL pass) formats the line and adds it to the top dialog's
 // control 0x53F: what that box is given (0x4CD between the redraw
@@ -222,6 +226,8 @@ struct Sent
 	unsigned char Node;
 };
 
+bool RouteSeen = true; // the routing as each packet was handed out (and'ed)
+
 // The global channel: records the sends, hands out the script; with the
 // script done it closes the dialog (the answer word 7) and has nothing.
 struct Channel : IPXGlobalConnClass
@@ -254,6 +260,7 @@ struct Channel : IPXGlobalConnClass
 		if (step.Bytes.empty()) {
 			return 0;
 		}
+		RouteSeen = RouteSeen && unknown_C8;
 		std::memcpy(buf, step.Bytes.data(), step.Bytes.size());
 		*buflen = static_cast<int>(step.Bytes.size());
 		*productid = step.Product;
@@ -289,9 +296,6 @@ Mode mode;
 
 NodeNameType Nodes[4] = {}; // 0 this computer's ("host"), 1 the guest, 2 open, 3 closed
 NodeNameType * Guest = nullptr;
-int QueryAsks = 0;
-bool QueryTakes = false;
-bool RouteSeen = true; // the routing as the query answer saw it (and'ed)
 
 HouseClass * House(HouseTypeClass * type, char16_t const * name, int points)
 {
@@ -360,8 +364,6 @@ void Fresh(int gameMode, char const * handle, char16_t const * networkName)
 	Texts.clear();
 	Prints.clear();
 	Enabled.clear();
-	QueryAsks = 0;
-	QueryTakes = false;
 	RouteSeen = true;
 	templateMissing = false;
 	Answer = nullptr;
@@ -440,13 +442,14 @@ void TestHostGoesOn()
 	Check("host: every row accepted", AllAccepted(true));
 	Check("host: gone on", CampaignScoreClass::unknown_89E058 == 2 && CampaignScoreClass::unknown_89E04C);
 	Check("host: random assignments", session.PlayerColor == 2);
-	Check("host: three packets asked", channel.Asks == 3 && QueryAsks == 2);
+	Check("host: three packets asked", channel.Asks == 3);
 	Check("host: no route change in a LAN game", channel.unknown_C8);
 }
 
-// A player of an Internet game: chat lines, another product's packet, one
-// the query answer takes, waiting, the start, the host's options (then
-// 0x23), the guest leaving, the end.
+// A player of an Internet game: chat lines, another product's packet, a
+// game query the query answer takes and answers (this computer's handle
+// made its network name for it), waiting, the start, the host's options
+// (then 0x23), the guest leaving, the end.
 void TestGuest()
 {
 	SessionClass & session = SessionClass::Instance;
@@ -470,9 +473,9 @@ void TestGuest()
 		Step{Bytes(chat), nullptr},
 		Step{Bytes(other), nullptr},
 		foreign,
-		Step{Packet(0x26, "guest"), [] { QueryTakes = true; }},
+		Step{Packet(0, "guest"), [] { std::strcpy(SessionClass::Instance.Handle, "game"); }},
 		Step{Packet(0x25, "guest"), [] {
-			QueryTakes = false;
+			std::strcpy(SessionClass::Instance.Handle, "host");
 			CoopCampaignDialog::Accepted[1] = true;
 		}},
 		Step{Packet(0x34, "x"), nullptr},
@@ -489,11 +492,12 @@ void TestGuest()
 	Check("guest: the steps", Logged() == Around);
 	Check("guest: the chat lines", Prints == V{"6 [guest] hi", "-1 MISSING:'GUI:PlayerLeftCoop'"});
 	Check("guest: the line texts", Texts == V{"0x70A MISSING:'TXT_WAITING'", "0x70A MISSING:'TXT_ABORTED'"});
-	Check("guest: the query answer asked", QueryAsks == 8);
+	Check("guest: the game query answered: command 1, this computer's name, 0x1C7 bytes", channel.Sends.size() == 2
+		&& channel.Sends[0].Command == 1 && channel.Sends[0].Length == 0x1C7 && channel.Sends[0].Name == "game");
 	Check("guest: routing off for the dialog, on after", !RouteSeen && channel.unknown_C8);
 	Check("guest: the options taken", GameOptionsClass::Instance.CampDifficulty == 2
 		&& !CampaignScoreClass::unknown_89E05C && !CoopCampaignDialog::Accepted[0]);
-	Check("guest: 0x23 after the start", Commands() == std::vector<int>{0x23});
+	Check("guest: 0x23 after the start", Commands() == std::vector<int>{1, 0x23});
 	bool disabled = false;
 	for (std::pair<int, int> const & entry : Enabled) {
 		disabled = disabled || entry == std::pair<int, int>{0x5C0, 0};
@@ -789,14 +793,6 @@ int main()
 	BSurface alternate(8, 8);
 	Surface * const savedAlternate = ScreenSurface::Alternate;
 	ScreenSurface::Alternate = &alternate;
-	Pending::Handler query{0x5DFE00, [](GlobalPacketType * packet, IPXAddressClass * address) {
-		SessionClass & session = SessionClass::Instance;
-		Check("query: the received packet", packet == &session.GlobalReceivePacket
-			&& address == &session.GlobalReceiveAddress);
-		++QueryAsks;
-		RouteSeen = RouteSeen && channel.unknown_C8;
-		return QueryTakes;
-	}};
 
 	TestHostGoesOn();
 	TestGuest();

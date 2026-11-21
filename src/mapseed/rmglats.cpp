@@ -6,7 +6,6 @@
 #include "map/mapclass.h"
 #include "mapseed/mapseedrandom.h"
 #include "mapseed/rmgcells.h"
-#include "pending/seams_mapseed.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/priorityqueue.h"
@@ -345,7 +344,7 @@ int MapSeedClass::PlaceTreePatch(CellClass * start, int count, double density)
 					char name[24];
 					std::snprintf(name, sizeof(name), "TREE%d%d", kind / 10, kind % 10); // 0x7C8EF4, 0x82C09C
 					// 0xE0 bytes; 0x71BB90 (only when operator new answers)
-					new TerrainClass(TerrainTypeClass::Array.Items[Seam::TerrainTypeClass_FindIndex(name)], cell->MapCoords); // 0xA8E31C
+					new TerrainClass(TerrainTypeClass::Array.Items[TerrainTypeClass::FindIndex(name)], cell->MapCoords); // 0xA8E31C
 					++planted;
 				}
 			}

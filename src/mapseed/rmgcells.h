@@ -430,6 +430,41 @@ bool MoveCorners(CellStruct cell, unsigned mask, int direction, bool force);
 // grid is freed. Always true.
 bool ApplyCorners();
 
+// The water layouts' geometry (src/mapseed/rmgwater.cpp, wave 20b), named
+// by behavior. Their rectangles are in the map's screen frame: a cell
+// (X, Y) lies at X - Y + MapRect.Width - 1 across and X + Y down (both
+// in half cells), so a rectangle's centre cell is
+// (W / 2 + H / 2 + X + Y + 1, H / 2 - W / 2 - X + MapRect.Width + Y).
+
+// (?) NoRect, the rectangle that means "anywhere" to the layouts
+// (0xABE2F0 .. 0xABE2FC; its static initializer, 0x58B720, makes it all
+// zero and nothing writes it: InitialValues::g_abe2f0 .. g_abe2fc).
+
+// (?) Whether `cell` lies in `rect` (0x59BAB0, __stdcall): always for
+// NoRect; with `ellipse`, inside the ellipse the rectangle bounds (the
+// cell's place in the screen frame against the rectangle's centre, the
+// squares weighted by `inverseWidth2` and `inverseHeight2`, below 1);
+// otherwise X in X .. X + Width - 1 and Y in Y .. Y + Height - 1 as
+// cell coordinates.
+bool InLayoutRect(CellStruct const * cell, RectangleStruct const * rect, bool ellipse,
+	double inverseWidth2, double inverseHeight2);
+
+// (?) The cost of `cell` for land grown round `centre` (0x59B940,
+// __stdcall): the straight-line distance from `drift` for NoRect;
+// otherwise 0 at `centre`'s own place, else the larger of `cell`'s X and
+// Y distances from `drift` times the direction from `centre` to `cell`
+// (in the screen frame, made a unit) weighted by `across` and `along`.
+double LandCost(CellStruct const * drift, CellStruct const * cell, RectangleStruct const * rect,
+	CellStruct const * centre, float across, float along);
+
+// (?) Splits `area` into `count` rectangles in rows (0x59A8F0, __stdcall):
+// n by n or n by n + 1 or (n + 1) by (n + 1) cells for n the square root
+// of `count` truncated, the rows running across or down at random, rows
+// drawn at random one rectangle short until the count fits, a short row
+// moved half a rectangle on; each is added to `rects` 2 in from its slot
+// on every side.
+void SplitArea(DynamicVectorClass<RectangleStruct> & rects, int count, RectangleStruct const * area);
+
 // (?) What the generator calls between its stages to let the game breathe
 // (0x82AF14, a function pointer; Game::CallBack_False, 0x48D1D0, at start;
 // the generator's dialog sets it, 0x595BC0 and 0x595FB0). Null calls

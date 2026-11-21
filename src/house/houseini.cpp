@@ -18,6 +18,7 @@
 #include <bit>
 #include <cstdint>
 #include <cstring>
+#include <new>
 
 int Campaign::Difficulty = 0; // 0xA8EB64
 
@@ -314,4 +315,46 @@ void HouseClass::UpdateLaserColor()
 	LaserColor.R = static_cast<unsigned char>(FPU::Ftol(red)); // +0x56FC
 	LaserColor.G = static_cast<unsigned char>(FPU::Ftol(green));
 	LaserColor.B = static_cast<unsigned char>(FPU::Ftol(blue));
+}
+
+// gamemd 0x5009B0 HouseClass::LoadFromINIList(CCINIClass*)
+void HouseClass::LoadFromINIList(CCINIClass * ini)
+{
+	char const * const section = "Houses"; // 0x824D54
+	int const count = ini->GetKeyCount(section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x14] = {};
+		ini->ReadString(section, ini->GetKeyName(section, i), "", name, sizeof name); // 0x526CC0, 0x528A10; 0x889F64
+		int type = ini->ReadHouseType(name, "Country", -1); // 0x475540; 0x824D4C
+		if (type == -1) {
+			type = 0;
+		}
+		HouseClass * const house = new (std::nothrow) HouseClass(HouseTypeClass::ArrayItems[type]); // 0x7C8E17, 0x160B8; 0x4F54A0
+		if (house == nullptr) {
+			continue; // deliberate, see the header
+		}
+		// strncpy of 20 characters into a 21-byte copy, ended; then the
+		// copy into PlainName (unless it is that very buffer).
+		char plain[21] = {};
+		std::strncpy(plain, name, 0x14); // 0x7C91D0
+		std::memcpy(house->PlainName, plain, sizeof plain); // +0x15FF4
+	}
+	SessionClass const & session = SessionClass::Instance; // 0xA8B238
+	for (int i = 0; i < ArrayCount; ++i) { // 0xA80238, read each turn
+		HouseClass * const house = ArrayItems[i]; // 0xA8022C
+		house->Read_INI(*ini); // 0x500B40
+		if (session.GameMode == 0) {
+			ScenarioClass const * const scenario = ScenarioClass::Instance; // 0xA8B230
+			house->AssignHandicap(house->IsHumanPlayer || house->IsInPlayerControl ? scenario->Difficulty1 // +0x1EC, +0x1ED; +0x60C
+				: scenario->Difficulty2); // +0x610; 0x4F6EC0
+		}
+	}
+	if (ArrayCount == 0) {
+		for (int i = 0; i < HouseTypeClass::ArrayCount; ++i) { // 0xA83CA8
+			HouseClass * const house = new (std::nothrow) HouseClass(HouseTypeClass::ArrayItems[i]);
+			if (house != nullptr) { // deliberate, see the header
+				house->Read_INI(*ini);
+			}
+		}
+	}
 }

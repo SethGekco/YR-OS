@@ -2,6 +2,7 @@
 
 #include "game/globals.h"
 #include "pending/seams_foundation.h"
+#include "runtime/pending.h"
 #include "platform/file.h"
 #include "platform/stricmp.h"
 #include "scenario/savegameinformation.h"
@@ -175,4 +176,18 @@ WideChar const * LoadOptionsClass::GetUIString_Delete()
 WideChar const * LoadOptionsClass::GetUIString_GameSaved()
 {
 	return StringTable::LoadString("TXT_GAME_WAS_SAVED", nullptr, "D:\\ra2mdpost\\LoadDlg.CPP", 0x4D2);
+}
+
+// gamemd 0x5587F0 LoadOptionsClass::LoadDialog()
+bool LoadOptionsClass::LoadDialog()
+{
+	Mode = 1;               // +0x04  load
+	Description = nullptr;  // +0x0C
+	return Process();       // a jump to 0x558DD0
+}
+
+// pending 0x558DD0 LoadOptionsClass::Process() (?)
+bool LoadOptionsClass::Process()
+{
+	return Pending::Call<bool>(0x558DD0, this);
 }

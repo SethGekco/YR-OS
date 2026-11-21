@@ -135,6 +135,19 @@ TerrainTypeClass * TerrainTypeClass::FindOrAllocate(char const * name)
 	return GameNew<TerrainTypeClass>(name); // 700 bytes; 0x71DA80
 }
 
+// gamemd 0x71DD80 TerrainTypeClass::FindIndex(char const *)
+int TerrainTypeClass::FindIndex(char const * name)
+{
+	if (name != nullptr) {
+		for (int i = 0; i < Array.Count; ++i) { // 0xA8E328
+			if (Platform_Stricmp(name, Array.Items[i]->ID) == 0) { // +0x24; 0x7C8D20
+				return i;
+			}
+		}
+	}
+	return -1;
+}
+
 // The ones RulesClass::Read_General uses for its terrain lists (wave 15a):
 // each body equals the reference named in its line (objdump compared by
 // hand, only jump targets and vtables differ). A TypeList is the

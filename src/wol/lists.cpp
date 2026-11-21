@@ -4,6 +4,7 @@
 
 WOL::List<WOL::TUser> WOL::Users;  // 0xB77900
 WOL::TUser WOL::FlaggedUser;       // 0xB777B0
+WOL::List<Wstring> WOL::Buddies;   // 0xB73AA8
 
 // The executable's out-of-line copies: of TUser (0x6C bytes), Wstring and
 // a 4-byte element (an int: the caller 0x7AA870 tests it against 0).

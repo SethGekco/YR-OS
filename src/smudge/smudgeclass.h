@@ -10,6 +10,8 @@ class SmudgeTypeClass;
 // the map: marking it down writes the type into the cells and removes the
 // object again. The vtable (0x7F32FC) is ObjectClass's 122 slots with
 // nine entries of its own: 3, 5, 6, 8, 11, 12, 34, 69 and 73.
+class CCINIClass;
+
 class SmudgeClass : public ObjectClass
 {
 public:
@@ -88,6 +90,14 @@ public:
 	// +0xAC.
 	void Pack_Image(unsigned char * image) const override;
 	void Unpack_Image(unsigned char const * image) override;
+
+	// (?) The map's [Smudge] (a __fastcall static, the INI in ECX; the
+	// section looked up afresh, INIClass::Reset first): each entry
+	// "type,x,y[,flag]" (read into 128 bytes) whose type is known and
+	// whose flag is missing or 0 makes a smudge of that type at the
+	// cell's centre (x and y cut to 16 bits; level 0) for no house.
+	// Named by behavior.
+	static void Read_INI(CCINIClass & ini);
 
 	SmudgeTypeClass * Type = nullptr; // +0xAC
 };

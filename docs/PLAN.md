@@ -3982,6 +3982,81 @@ tests.
   PreviewClass::SendPreview 0x5E7EB0, RulesClass::Init 0x6686C0 and
   ScenarioClass::ReadScenarioINI 0x686B20.
 
+## Decisions of wave 20b (2026-11-21)
+
+Three range agents at once: lower (27 functions with two helpers,
+`tests/w20l_*`), middle (29 functions, about 29,450 bytes, `tests/w20m_*`)
+and upper (44 functions, 24,511 bytes, `tests/w20u_*`). The random map
+generator runs end to end for every map type. Pending seams went from 18 to
+14. The ledger stands at 15,420 converted or verified functions, 80.5% of
+code bytes, and 1,215 tests.
+
+- Lower: Dropship_Loadout 0x4B6C30 with its counter and unit-info drawing;
+  InfantryClass Guard_Deployer, Mission_Guard, Mission_AreaGuard,
+  ApproachTarget, Mission_Harvest, MoveTo, ReceiveDamage 0x517FA0 (slot 91,
+  its last pure slot: InfantryClass is concrete now), Scatter,
+  IsCellOccupied and DrawIt; AircraftClass Mission_Enter, Update,
+  Mission_Guard and DrawIt; FootClass Update 0x4DA530, Mission_Enter and the
+  locomotor shadow; the interface-holder copies in `runtime/comholder`.
+- Middle: the generator's water (SplitArea, the three water layouts,
+  LandCost, GrowLand, SeedLake 0x59C920, SeedSea 0x59D510, SpreadRegion,
+  ShrinkRegion) and the sea cliffs (SeaCliff 0x59E740, GrowBand);
+  MapSeedClass::Load 0x597A10; NetShare Send_Preview 0x5E7EB0 and
+  Answer_Query 0x5DFE00; the null-modem reconnection; the debug pages'
+  window; HouseClass::LoadFromINIList 0x5009B0. Generate runs through the
+  real scenario reader for MapType 0 to 4 with water
+  (`tests/w20m_generate_test.cpp`, fixture `tests/w20m_loader.h`).
+- Upper: ScenarioClass Read_Scenario 0x684620, Read_Scenario_INI,
+  ReadScenarioINI 0x686B20, Prepare_Houses, Create_Units, Read_Basic
+  0x689E90, Assign_Secret_Labs and Wait_For_Players_Loaded;
+  ScenarioFlags::Read; RulesClass::Init 0x6686C0; the INI CRCs; the net
+  abort box (Abort_Dialog_Proc 0x64AE50, Paint_Bars, Propose_Kick); 8 more
+  chat event slots and the chat filter; TechnoClass DrawVoxelShadow 0x706BD0
+  and RenderVoxelShadow; the owner-draw open animation;
+  TerrainTypeClass::FindIndex; SessionClass tournament squads; Smudge and
+  Tube INI reads.
+- Modelling: a slot whose own body is a pending seam stays `= 0` (a
+  pure-with-body definition called by its qualified name), so seams do not
+  make classes concrete; with InfantryClass concrete, GameNew builds real
+  soldiers (survivors, CreateObject, the class factory); the
+  interface-holder copies at lower-range addresses are ComHolder free
+  functions, an empty holder's E_POINTER becoming a null answer; the
+  generator's SeedSea and GrowBand node blocks grow as needed; missing
+  tokens in strtok INI lines read as 0 (Tube, Smudge).
+- Deliberate changes, each commented: null and out-of-range guards in
+  ReceiveDamage, Scatter and IsCellOccupied where the original raises
+  E_POINTER or reads past a list; an aircraft with no locomotor draws
+  nothing; the tint's upper 16 bits are 0; RenderVoxelShadow uses frame 0
+  for a zero FrameCount; Send_Preview guards a null WOL chat; the abort box
+  keeps to 8 rows; the debug pages ignore a null page or an index outside 0
+  to 7.
+- Quirks kept: MapType 4 makes MapType 3's map; SeedSea truncates its turn
+  before the pi/4 test; LoadProgressManager::Draw leaks a 640x480 surface
+  per call; the dropship screen reads narrow names as wide strings; the
+  berzerk tint switch falls through; the aircraft shadow point is added
+  twice; TubeIndex is the key's line number; ReceiveDamage queues None, then
+  Guard, then NextMission on death.
+- Test rules: generator tests use a screen of at least 640x480
+  (LoadProgressManager::Draw blends a box at row 436 unclipped) and the
+  `tests/w20m_loader.h` fixture; tests that eject survivors or create
+  infantry now get real soldiers (give the house allocated counters, or no
+  crew type); real-clock dialog loops are fed input from CallBackProbe;
+  HouseTypeClass::LoadFromINI is not converted, so generator tests set
+  MultiplayPassive by hand.
+- Coverage given up: the choice between the [Basic] Intro and Brief movies
+  in StartScenario (a .sed file now runs the whole generator); the "modem
+  reconnected, continue" case of the net wait (the cable reconnection itself
+  is in `tests/w20m_nullreconnect_test.cpp`).
+- Owed to the next pass: FootClass::ApproachTarget 0x4D5690 (5,126 bytes);
+  HouseClass Nearest_Enemy_Unit 0x500300; InfantryClass 0x521EB0,
+  SetDestination 0x51AA40 after 0x5221D0, and its own Update 0x51BAB0;
+  UnitClass::UpdatePosition 0x739EC0 and its callees; WOL::Pump 0x77F900 and
+  WOL::User_Left 0x785740; InfantryClass_ReadINI 0x51FB00,
+  Assign_Starting_Points 0x5EE9D0 and MPGameModeClass::CreateUnits 0x5D6D80;
+  the modem registry entry 0x5BB6E0; HouseTypeClass::LoadFromINI;
+  Send_Remote_File 0x694760, LoadOptionsClass::Process 0x558DD0,
+  Send_Game_Options 0x5E32D0 and the modem dial and answer.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

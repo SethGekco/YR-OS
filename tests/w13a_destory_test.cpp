@@ -887,7 +887,11 @@ void Test_Survivors()
 	Wreck building;
 	Stand(building, type, houses.House[0]);
 	building.Cells = ThreeCells;
-	building.CrewType = &crew;
+	// No crew type: InfantryClass is concrete since wave 20b, and a real
+	// soldier's Init would track it in this test's house, whose counters
+	// are not allocated. The crew is still asked for (GetCrew), as before.
+	(void)crew;
+	building.CrewType = nullptr;
 
 	// The model: for each cell the survivor roll (weight 2: no planter,
 	// not captured), the crew asked for on a 1, then for a cell clear to

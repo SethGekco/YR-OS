@@ -9,9 +9,11 @@
 // compressed events (0x64B660) are real: the events built are read back
 // from DoList (w19n_buildpacket_test checks the packets). The statistics
 // (0x6C6F50) are real since wave 19b: their send through the online
-// object of tests/w19u_resultsworld.h logs. Pending: the debug pages'
-// window shown (0x5BC3C0): a handler that logs and puts the window up
-// (DebugPages::Visible); the page itself (0x5BC450, 0x5BCC40, 0x5BD1F0) is
+// object of tests/w19u_resultsworld.h logs. The debug pages' window shown
+// (DebugPages::Show, 0x5BC3C0) is real since wave 20b: with the pages
+// enabled it makes the window (no dialog resource here: none made), puts
+// the pages up (DebugPages::Visible) and shows the window, which the
+// ShowWindow shim logs as "show"; the page itself (0x5BC450, 0x5BCC40, 0x5BD1F0) is
 // real since wave 20a: page 4 is this test's, read back. The player's CRC printer
 // (0x64DEA0) is real since wave 19b: the out-of-sync dump is SYNC1.TXT,
 // written in w19n_netevents_test.d and read back (tests/w19u_crcworld.h).
@@ -1058,10 +1060,17 @@ int main()
 	manager.Listening = 1;
 
 	W19uResults::Scope results([] { Log.push_back("statistics"); });
-	Pending::Handler show{0x5BC3C0, []() {
-		Log.push_back("show");
-		DebugPages::Visible = true; // what Show does once there is a window
-	}};
+	// The pages enabled (0x5BC180 at start-up in the executable); the
+	// pages' window shown (SW_SHOWNORMAL; none is made here, so it is
+	// null) logged, its hiding when it is made and the boxes' windows not.
+	bool const savedEnabled = DebugPages::Enabled;
+	DebugPages::Enabled = true;
+	Platform::ShowWindowHandler = [](void * window, int command) -> int {
+		if (window == DebugPages::Window && command == 1) {
+			Log.push_back("show");
+		}
+		return 0;
+	};
 	Fresh_Page();
 	DebugPages::Pages[4] = &page;
 
@@ -1093,6 +1102,8 @@ int main()
 	StringTable::LabelCount = savedLabelCount;
 	DebugPages::Pages[4] = nullptr;
 	DebugPages::Visible = false;
+	DebugPages::Enabled = savedEnabled;
+	Platform::ShowWindowHandler = [](void *, int) { return 0; }; // as Install_Dialogs left it
 	ScenarioClass::Instance = savedScenario;
 	RulesClass::Instance = nullptr;
 	SessionClass::Instance.GameMode = 0;

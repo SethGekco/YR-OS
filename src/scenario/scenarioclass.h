@@ -36,6 +36,7 @@ struct ScenarioVariable
 	bool Value = false;  // +0x28
 };
 
+class CCINIClass;
 class CellClass;
 class CRCEngine;
 class INIClass;
@@ -70,6 +71,26 @@ namespace ScenarioFlags {
 // 0xFFF88088 | 0x8088`. Named by behavior (thiscall on the flags word;
 // the scenario's constructor and 0x52F620 call it).
 void Reset(unsigned & flags);
+
+// (?) Does nothing (a lone `ret`, thiscall on a flags word):
+// ReadScenarioINI calls it on EventClass::SpecialFlags once the map's
+// [Basic] is read. Named by behavior.
+void Nothing(unsigned & flags);
+
+// (?) Whether two flags words agree in the flags' bits, 0 .. 18 (a
+// thiscall on the first, the second by pointer; bits 19 and up are not
+// compared). The saved game's options check (0x5B67F0) asks it of the
+// session's flags. Named by behavior.
+bool Same(unsigned const & flags, unsigned const & other);
+
+// (?) The flags from the [SpecialFlags] section of `ini` (a thiscall on
+// the flags word; the section is looked up afresh, INIClass::Reset
+// first): TiberiumExplosive, MCVDeploy, InitialVeteran, IonStorms,
+// Meteorites and Visceroids always; TiberiumGrows, TiberiumSpreads,
+// DestroyableBridges, FixedAlliance, FogOfWar, Inert and HarvesterImmune
+// only in a campaign or in Armageddon mode. Each key defaults to its
+// bit's current state. Named by behavior.
+void Read(unsigned & flags, INIClass & ini);
 
 } // namespace ScenarioFlags
 
@@ -422,10 +443,121 @@ public:
 	static bool StartScenario(char const * name, bool briefing, int campaign);
 
 	// (?) The scenario file read and the scenario set up (a __fastcall
-	// static, the name in ECX; called by StartScenario). Not converted:
-	// its closure is about 125 functions (126 KB) beyond the frontier.
-	// Named by behavior.
+	// static, the name in ECX; called by StartScenario). The name (copied
+	// to the stack, unbounded there: cut at 0x103 characters here) ends
+	// in ".SED" (compared without case) for a generated map: IsRandom.
+	// CurrentFrame is 0, the low byte of unknown_3598 set and ScenarioInit
+	// counted up for the read. Outside Armageddon mode the progress screen
+	// is started for 100 (one player in a campaign or skirmish, else every
+	// node), with the game id caption (TXT_GAME_ID with WOLGameID) in an
+	// Internet tournament; the load-progress manager made, laid out and
+	// handed to the screen; the player's side (the campaign's idxCD, else
+	// the first node's country's side, country -3 counting as 0) kept in
+	// PlayerSideIndex and given to the screen; the manager's archives
+	// loaded; the bar shape (SPLDBR.SHP with the splash convert in a
+	// campaign, else PROGBARM.SHP) and layout set; and in an Internet game
+	// of more than one player the UDP broadcast addresses reset and every
+	// other node's added with its port (WinsockInterfaceClass slots 12 and
+	// 11). A random map is loaded (MapSeedClass::Load) and, when that
+	// worked, generated and its houses prepared (Prepare_Houses(true)),
+	// its name kept in FileName; any other map is read by
+	// Read_Scenario_INI. Without the rules' Shroud the map is unshrouded.
+	// A failed read fades the palette, shows TXT_UNABLE_READ_SCENARIO and
+	// gives everything back (false). Otherwise the message list is set
+	// up, Finish_Start run, the LAN and Internet progress raised (99, and
+	// the route server awaited 15 seconds in an Internet game that uses
+	// one), the progress 100 (200 for a random map), SawCompletion and
+	// OutOfSync cleared, the other players awaited
+	// (Wait_For_Players_Loaded) and the Internet squads allied; with all
+	// there (outside Armageddon mode) every player's bar is pushed to the
+	// end until the screen's mean share reaches 1. Then the screen
+	// stopped, the manager's destructor run and every house's starting
+	// forces recorded (last house first). True.
 	static bool Read_Scenario(char const * name);
+
+	// (?) In a networked game (not a campaign or skirmish): the wait for
+	// the other players to finish loading. Two timers on the system clock
+	// (300 ticks for the progress resend, 3600 for giving up); the input
+	// checked and the game's callback run each round; a modem game with no
+	// carrier ends the wait (false). When the give-up timer runs out,
+	// every node whose share is below 0.999 is dropped (the house its
+	// HouseIndex names disconnected; the host's name and id forgotten when
+	// it was the host) and the answer is false. A mean share of 0.9995 or
+	// more sends the progress once more (100, 200 for a random map) and
+	// answers true; a changed share restarts the give-up timer at 7200;
+	// the resend timer, run out, sends the progress and restarts at 60.
+	// True at once in a campaign or skirmish. Named by behavior.
+	static bool Wait_For_Players_Loaded();
+
+	// (?) The scenario file `name` read (its log line names it; a
+	// __fastcall static, the name in ECX and a flag in DL that it never
+	// reads): false when the required CD is not there or the file does
+	// not load as an INI (CCINIClass::ReadCCFile with the digest); else
+	// the name copied to FileName (unbounded there: cut at its end here)
+	// and the answer of ReadScenarioINI(ini, false). CurrentFrame is 0.
+	static bool Read_Scenario_INI(char const * name, bool unused);
+
+	// The scenario set up from `ini` (a __fastcall static: the INI in ECX,
+	// `random` in DL; YRpp's name). See readscenario.cpp for the order of
+	// its steps. A campaign runs the first part twice: once with
+	// MISSIONMD.INI alone, then, after Clear_Scenario, with the map's own
+	// <name>.INI read into the rules first. `random` (the generator's
+	// call) leaves the houses' preparation (Prepare_Houses) to the
+	// caller. False when the side's archives or the [Basic] part fail.
+	static bool ReadScenarioINI(CCINIClass & ini, bool random);
+
+	// (?) The houses readied once the map is read (a __fastcall static,
+	// `official` in CL): the computer houses left out of a game with
+	// fewer players than the rules' Players lose their objects and
+	// triggers (when no computer players were asked for); outside
+	// Armageddon mode the starting units made (by the game mode when
+	// there is one, else Create_Units) with ScenarioInit 0; the progress
+	// 0x5D; the crates placed when crates are on (the session's count
+	// held between the rules' minimum and maximum); the views centred;
+	// every house's base owned by it, each computer house given its
+	// difficulty's first-attack delay (the timer at +0x5640 from the
+	// current frame; its clock word, an uninitialized stack word in the
+	// original, is 0 here) and its money times its difficulty's
+	// MultiplayerAICM percentage, each country's WallOwner set unless
+	// it is MultiplayPassive, each house and Special made allies; the game
+	// mode's alliances; the secret labs; every chat recipient on. Named
+	// by behavior.
+	static void Prepare_Houses(bool official);
+
+	// (?) The [Basic] part of the map (a thiscall with the INI): the
+	// special flags, [Header] (the rectangle, the starting points
+	// Waypoint1..N, eight kept), [Basic] (the next maps, the movies, the
+	// flags, the theme, NewINIFormat, the carry-over money capped at 1.0,
+	// the allowable units and their maximums, half the missing maximums
+	// padded with -1, a dropship count of 0 per maximum appended), the
+	// variable names, [Ranking] (par times and texts), [Lighting]
+	// (percentages kept in hundredths or thousandths, chopped), and the
+	// player's house ([Basic] Player in a campaign, else AssignHouses),
+	// marked human and in control with dropship 0; the progress 55, 58
+	// and 60, with LightConvertClass::ResetAll in Armageddon mode. Always
+	// true. Named by behavior.
+	bool Read_Basic(CCINIClass & ini);
+
+	// (?) The multiplayer starting units (a __fastcall static, `official`
+	// in CL; "Creating %d units"): see readscenario.cpp. Named by behavior.
+	static void Create_Units(bool official);
+
+	// (?) Every secret lab given its boon (a thiscall the executable makes
+	// on the scenario, which it never reads): when there are labs and
+	// they are no more than the rules' SecretSum, a list of the indices
+	// 0 .. SecretSum - 1 (CanBuild's growth path: AddItem) from which
+	// each lab draws one at random (the scenario's randomizer between 0
+	// and the count - 1), the drawn index taken out of the list (when it
+	// was in it); the index picks a type of SecretInfantry, then
+	// SecretUnits, then SecretBuildings (an index past all three gives
+	// none), which becomes the lab's SecretProduction when there is one.
+	// Named by behavior.
+	void Assign_Secret_Labs();
+
+	// (?) A byte nothing in the executable writes (0 in its data): with
+	// it set a skirmish also reads TMCJ4F.INI into the rules once its
+	// map's objects are read (ReadScenarioINI). Named by behavior.
+	static bool ReadSkirmishRules; // 0xA8ED91
 
 	// (?) The views centred on the player's forces: the average Location of
 	// every techno (TechnoClass::Array) that is not InLimbo and is

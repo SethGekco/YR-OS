@@ -97,6 +97,15 @@ char const Section[] = "RandomMap"; // 0x82BB24
 
 } // namespace
 
+// gamemd 0x597A10 MapSeedClass::Load(char const *) (?)
+bool MapSeedClass::Load(char const * name)
+{
+	if (name != nullptr) {
+		return LoadMission(name); // slot 1 (+0x04), through the vtable
+	}
+	return LoadDialog(); // 0x5587F0
+}
+
 // gamemd 0x597A30 MapSeedClass::LoadMission(char const *)
 bool MapSeedClass::LoadMission(char const * name)
 {

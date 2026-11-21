@@ -1,6 +1,7 @@
 #pragma once
 
 class MPGameModeClass;
+class PreviewClass;
 
 // The lobby dialogs' small helpers and the public game options' send
 // (wave 19a, network pass); the executable keeps them with the network
@@ -43,5 +44,22 @@ void Run_Mode_Slot_37();
 // (IPXManagerClass::Send_Global_Message), each send followed by
 // Game::CallBack. Named by behavior.
 void Send_Public_Game_Options(char const * options);
+
+// (?) The random map's preview sent to the other players of a network
+// game (0x5E7EB0, a thiscall on the preview; src/session/netsharepreview.cpp;
+// nothing without a preview or with no other player): the scenario's
+// map settings and the eight starts sent as public game options
+// (Send_Public_Game_Options); on the internet (GameMode 4) with a
+// firewall in the way (this machine's, or a player's NAT or different
+// local and external addresses) "Z3" told to the chat object instead and
+// nothing sent; otherwise every other player asked (command 0x19, the
+// player's Handle) to get ready, the sends waited for (1,200 ticks), the
+// players' ready answers (command 0x1A) waited for (1,800 ticks), and
+// when all answered the preview made with 64 colours
+// (PreviewClass::CreatePalettedPreview), LZO-packed (blocks of 0x2000)
+// into Preview.bin after its size, and the file sent
+// (Send_Remote_File). Named by behavior (ledger: PreviewClass::
+// SendPreview).
+void Send_Preview(PreviewClass * preview);
 
 } // namespace NetShare

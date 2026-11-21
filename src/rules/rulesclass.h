@@ -228,6 +228,19 @@ public:
 	// campaign or a skirmish), whose answer is the answer.
 	bool Read_File(CCINIClass * ini);
 
+	// (?) The rules made afresh from `ini` (YRpp RulesClass::Init; a
+	// thiscall on the rules): every colour scheme deleted (and the
+	// schemes' vector and palette colours cleared), then every team type,
+	// task force, script, overlay, smudge, terrain, infantry, vehicle,
+	// aircraft, bullet, building, superweapon, animation, weapon, warhead,
+	// voxel animation, particle, particle system type, house and country
+	// deleted, each list's count set to 0 after it (not the countries');
+	// [Maximums] Players; Read_File; the ColorAdd table zeroed; LANGRULE.INI
+	// read over the rules when it exists (a load answering more than 1
+	// ends the work there: quirk kept); [ColorAdd] again; in a network
+	// game with a game mode its own INI read over the rules.
+	void Init(CCINIClass * ini);
+
 	// (?) The rules into a saved game (thiscall, the stream the one
 	// argument): the object's image (ImageSize bytes, Pack_Image), the 106
 	// type lists (each its count and 4 bytes per entry, a type as its id;
