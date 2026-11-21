@@ -14,6 +14,7 @@
 #include "trigger/tagclass.h"
 #include "trigger/tagtypeclass.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -137,5 +138,57 @@ void InfantryClass::ReadINI(CCINIClass * ini)
 		soldier->EstimatedHealth = soldier->Health; // +0x70
 		soldier->QueueMission(mission, false); // slot 122
 		soldier->NextMission();                // slot 123, whether ready or not
+	}
+}
+
+// gamemd 0x51FEF0 InfantryClass::WriteINI(CCINIClass *) (?)
+void InfantryClass::WriteINI(CCINIClass * ini)
+{
+	ini->Clear(Section, nullptr); // 0x5257C0
+	for (int i = 0; i < Array.Count; ++i) { // 0xA83DF8, the count re-read each pass
+		InfantryClass * const soldier = Array.Items[i]; // 0xA83DEC
+		// Only InLimbo is asked (not IsAlive, unlike the aircraft's); a
+		// null entry, read unchecked by the original, is passed over here.
+		if (soldier == nullptr || soldier->InLimbo) { // +0x81
+			continue;
+		}
+		char key[12];
+		std::snprintf(key, sizeof(key), "%d", i); // 0x7C8EF4; 0x817F6C
+		char const * tag = "None"; // 0x817F64
+		if (soldier->AttachedTag != nullptr) { // +0x34
+			// The executable takes the tag type's name (+0x24, +0x24)
+			// unchecked; a tag without a type writes "None" here.
+			if (soldier->AttachedTag->Type != nullptr) {
+				tag = soldier->AttachedTag->Type->ID;
+			}
+		}
+		// The current mission (slot 97, asked twice), the queued one when
+		// that is None.
+		Mission mission = soldier->GetCurrentMission();
+		if (mission == Mission::None) {
+			mission = soldier->QueuedMission; // +0xB4
+		} else {
+			mission = soldier->GetCurrentMission();
+		}
+		// The facing in 256 steps, rounded (the word read as a dword; the
+		// mask drops what the high half adds).
+		unsigned const raw = soldier->PrimaryFacing.Current().Raw; // +0x388; 0x4C93D0
+		int const facing = static_cast<int>((((raw >> 7) + 1) >> 1) & 0xFF);
+		CoordStruct const where = soldier->Location; // +0x9C, a copy
+		int const veterancy = soldier->Veterancy.GetPercent(); // +0x150; 0x7500D0
+		char const * const missionName = MissionControlClass::GetNameOf(mission); // 0x5B3950
+		int const position = CellClass::OccupationBitOfPosition(where); // 0x4810A0
+		CellStruct cell;
+		short const y = soldier->GetMapCoords(&cell)->Y; // slot 110
+		short const x = soldier->GetMapCoords(&cell)->X;
+		int const health = FPU::Ftol(FPU::Chop_Multiply(soldier->GetHealthPercentage(), 256.0)); // 0x5F5C60; 0x7E1710
+		char value[0x80];
+		// The executable's sprintf has no size; every field fits the 128
+		// bytes for names of their lengths.
+		std::snprintf(value, sizeof(value), "%s,%s,%d,%d,%d,%d,%s,%d,%s,%d,%d,%d,%d,%d", // 0x825584
+			soldier->Owner->PlainName, soldier->Type->ID, health, x, y, position, missionName, facing, tag, // +0x21C; +0x15FF4; +0x6C0
+			veterancy, soldier->Group, soldier->OnBridge ? 1 : 0, // +0x214; +0x8C
+			soldier->RecruitableA ? 1 : 0, soldier->RecruitableB ? 1 : 0); // +0x421; +0x422
+		ini->WriteString(Section, key, value); // 0x528660
 	}
 }

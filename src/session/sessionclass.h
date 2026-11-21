@@ -425,6 +425,12 @@ public:
 	// debug text calls it Session.ScenarioMaxPlayers (in YRpp's
 	// unknown_8AA). Named after that text (wave 18a).
 	int ScenarioMaxPlayers = 0;   // +0x8D4   0xA8BB0C
+	// (?) The players a file goes to when it is not sent to every other
+	// node (Send_Remote_File, 0x694760, wave 21b): their places in
+	// NodeNameType::Array (a signed byte each) and how many. Nothing
+	// converted fills them yet. Named after their offsets.
+	signed char unknown_8D8[8] = {}; // +0x8D8  0xA8BB10
+	int unknown_8E0 = 0;            // +0x8E0  0xA8BB18
 	DynamicVectorClass<WideChar *> WaitTexts; // +0x292C (?) malloc'd; the destructor frees them with free
 	// YRpp's names: two lists of lobby nodes (vtable 0x7EE370,
 	// DynamicVectorClass<NodeNameType *>; the third, YRpp's StartSpots at
@@ -629,6 +635,16 @@ public:
 	// goes into the progress packets (SetProgress); the callback (0x48D080)
 	// ignores packets carrying its own.
 	int unknown_28F8 = 0;          // +0x28F8  0xA8DB30
+	// Wave 21b (middle range): the tables the internet game's network
+	// set-up (NetShare::Init_Network, 0x52F3F0) resets; the constructor
+	// does not write them (0 in the executable's BSS). Their readers are
+	// the WOL code (unknown_2FF8: wol/options.cpp, a word per player row).
+	// Named after their offsets.
+	int unknown_2A14[0x80] = {};   // +0x2A14  0xA8DC4C  0 each
+	int unknown_2C14[0x80] = {};   // +0x2C14  0xA8DE4C  -1 each (0 before the first set-up)
+	int unknown_2E14 = 0;          // +0x2E14  0xA8E04C  0
+	int unknown_2E18[4] = {};      // +0x2E18  0xA8E050  0 each
+	int unknown_2FF8[8] = {};      // +0x2FF8  0xA8E230  0 each
 
 	// YRpp's Game::SetProgress (0x69AE90 with ECX the session; "actually is
 	// SessionClass::Callback", YRpp says). The loading screen's own share

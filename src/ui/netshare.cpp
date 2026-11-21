@@ -1,6 +1,7 @@
 #include "ui/netshare.h"
 
 #include "file/ccfileclass.h"
+#include "file/rawfileclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
@@ -1642,6 +1643,46 @@ void NetShare::ShowObserverChoice(void * dialog)
 	Platform::Invalidate_Rect(button, nullptr, 0);
 }
 
+// gamemd 0x5EE350 NetShare::ShowObserverChoices(void*) (?)
+void NetShare::ShowObserverChoices(void * dialog)
+{
+	if (dialog != nullptr) {
+		ShowObserverChoice(dialog); // 0x5EE200
+	}
+	// The dialogs pushed with 0x116, 0x113 and 0xBB, each when there.
+	for (int const value : {0x116, 0x113, 0xBB}) {
+		if (void * const other = UI::FindDialog(value)) { // 0x775940
+			ShowObserverChoice(other);
+		}
+	}
+}
+
+// gamemd 0x5EE1B0 NetShare::SaveObserverMode() (?)
+void NetShare::SaveObserverMode()
+{
+	RawFileClass file("RA2MD.INI"); // 0x65CA80; 0x826444
+	CCINIClass & ini = CCINIClass::INI_RA2MD; // 0x8870C0
+	ini.WriteInteger("MultiPlayer", "ObserverMode", Game::ObserverMode, false); // 0x5275C0; 0x82642C, 0x831DA4; 0xAC10C8
+	ini.WriteCCFile(&file, false); // 0x474430, its answer dropped
+} // ~RawFileClass 0x65CA00
+
+// gamemd 0x5EE6A0 NetShare::TakeSelectedStarts(void*) (?)
+void NetShare::TakeSelectedStarts(void * dialog)
+{
+	if (dialog == nullptr) {
+		return;
+	}
+	for (int row = 0; row < 8; ++row) {
+		int const id = GDlgSupp::ControlCId(row); // 0x4E4E60
+		GDlgSupp::TakeSelectedStart(dialog, id); // 0x4E5700
+		int const start = GDlgSupp::SelectedStart(dialog, id, -1); // 0x4E5900, asked whether or not the row has a node
+		NodeNameType * const node = SessionClass::Instance.PlayerRowNodes[row]; // +0x2858, 0xA8DA90
+		if (node != nullptr) {
+			node->SetStartPoint(start); // 0x696FF0
+		}
+	}
+}
+
 // gamemd 0x5EC880 NetShare::RowsInUse(HWND, int, bool, bool) (?)
 bool NetShare::RowsInUse(void * dialog, int start, bool ignoreComputers, bool ignoreObservers)
 {
@@ -1681,6 +1722,25 @@ bool NetShare::RowsInUse(void * dialog, int start, bool ignoreComputers, bool ig
 std::intptr_t NetShare::SelectedMapItem()
 {
 	return Platform::Send_Dialog_Item_Message(MapDialog, 0x553, 0x188, 0, 0); // 0x7E1490, LB_GETCURSEL
+}
+
+// gamemd 0x5E70D0 NetShare::SelectMapByData(void*, int) (?)
+int NetShare::SelectMapByData(void * dialog, std::intptr_t data)
+{
+	if (data == 0) {
+		return -1;
+	}
+	int found = 0;
+	int const count = static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x553, 0x18B, 0, 0)); // LB_GETCOUNT
+	for (int i = 0; i < count; ++i) {
+		// Every item is asked; the last match wins.
+		if (Platform::Send_Dialog_Item_Message(dialog, 0x553, 0x199, static_cast<std::uintptr_t>(i), 0) == data) { // LB_GETITEMDATA
+			found = i;
+		}
+	}
+	Platform::Send_Dialog_Item_Message(dialog, 0x553, 0x186, static_cast<std::uintptr_t>(found), 0); // LB_SETCURSEL
+	Platform::Send_Dialog_Item_Message(dialog, 0x553, 0x197, static_cast<std::uintptr_t>(found), 0); // LB_SETTOPINDEX
+	return found;
 }
 
 // The executable's own copy of DynamicVectorClass<NodeNameType *>'s

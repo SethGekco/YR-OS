@@ -409,3 +409,56 @@ void OverlayTypeClass::Draw(Point2D const * point, RectangleStruct const * bound
 	CC_Draw_Shape(DSurface::Temp, FileSystem::x_PAL, GetImage(), frame, &where, bounds, 0x600, nullptr, 0, 0, 1000, 0, nullptr, 0,
 		0, 0); // 0x4AED70; 0x887314, 0x87F6B8; slot 39
 }
+
+#include "ini/cciniclass.h"
+
+// gamemd 0x5FE770 OverlayTypeClass::LoadFromINI(CCINIClass *)
+bool OverlayTypeClass::LoadFromINI(INIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	if (!ObjectTypeClass::LoadFromINI(ini)) { // 0x5F92D0
+		return false;
+	}
+	char const * const section = ID; // +0x24
+	Land = static_cast<LandType>(ini->ReadLandType(section, "Land", static_cast<int>(Land))); // 0x4754B0; +0x298
+	Strength = ini->ReadInteger(section, "Strength", Strength); // 0x5276D0; +0x2A4
+	Wall = ini->ReadBool(section, "Wall", Wall); // 0x5295F0; +0x2A8
+	Tiberium = ini->ReadBool(section, "Tiberium", Tiberium); // +0x2A9
+	Crate = ini->ReadBool(section, "Crate", Crate); // +0x2AA
+	CrateTrigger = ini->ReadBool(section, "CrateTrigger", CrateTrigger); // +0x2AB
+	Explodes = ini->ReadBool(section, "Explodes", Explodes); // +0x2B0
+	Overrides = ini->ReadBool(section, "Overrides", Overrides); // +0x2B2
+	char value[0x80];
+	if (ini->ReadString(section, "CellAnim", "", value, sizeof(value)) != 0) { // 0x528A10; "" at 0x889F64
+		CellAnim = AnimTypeClass::FindOrAllocate(value); // 0x428B80; +0x29C
+	}
+	// Quirk kept: DamageLevels comes from the art INI under the image's name.
+	DamageLevels = CCINIClass::INI_Art.ReadInteger(ImageFile, "DamageLevels", DamageLevels); // 0x887180; +0x1F8, +0x2A0
+	if (Tiberium) {
+		Armor = 6; // +0x9C
+		if (Land == LandType::Clear) {
+			Land = LandType::Tiberium;
+		}
+	}
+	if (!Theater && !ImageLoaded) { // +0x22C, +0x2AF
+		// _makepath(name, null, null, ImageFile, ".SHP") (0x7C9FF0; 0x81834C).
+		char name[0x200];
+		std::strcpy(name, ImageFile);
+		std::strcat(name, ".SHP");
+		Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, true)); // 0x5B40B0; +0xA4
+	}
+	unsigned char color[3];
+	unsigned char const old[3] = {RadarColor.R, RadarColor.G, RadarColor.B};
+	static_cast<CCINIClass *>(ini)->Read3Bytes(color, section, "RadarColor", old); // 0x474B50; +0x2B6
+	RadarColor.R = color[0];
+	RadarColor.G = color[1];
+	RadarColor.B = color[2];
+	NoUseTileLandType = ini->ReadBool(section, "NoUseTileLandType", NoUseTileLandType); // +0x2AC
+	IsVeinholeMonster = ini->ReadBool(section, "IsVeinholeMonster", IsVeinholeMonster); // +0x2AD
+	IsVeins = ini->ReadBool(section, "IsVeins", IsVeins); // +0x2AE
+	ChainReaction = ini->ReadBool(section, "ChainReaction", ChainReaction); // +0x2B1
+	DrawFlat = ini->ReadBool(section, "DrawFlat", DrawFlat); // +0x2B3
+	IsARock = ini->ReadBool(section, "IsARock", IsARock); // +0x2B5
+	IsRubble = ini->ReadBool(section, "IsRubble", IsRubble); // +0x2B4
+	return true;
+}

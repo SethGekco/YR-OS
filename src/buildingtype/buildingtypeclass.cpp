@@ -4,6 +4,7 @@
 #include "platform/stricmp.h"
 #include "types/technotypeclass.h"  // ClassID
 
+// gamemd 0x4E7360 BuildingTypeClass::Array initializer (?)
 DynamicVectorClass<BuildingTypeClass *> BuildingTypeClass::Array;
 BuildingTypeClass **& BuildingTypeClass::ArrayItems = BuildingTypeClass::Array.Items;
 int & BuildingTypeClass::ArrayCount = BuildingTypeClass::Array.Count;

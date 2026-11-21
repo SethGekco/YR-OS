@@ -358,3 +358,35 @@ void HouseClass::LoadFromINIList(CCINIClass * ini)
 		}
 	}
 }
+
+#include "base/baseclass.h"
+
+// gamemd 0x501210 HouseClass::Write_INI(CCINIClass &) (?)
+void HouseClass::Write_INI(CCINIClass & ini)
+{
+	// The executable copies the name into 20 bytes on the stack (an
+	// unbounded strcpy); PlainName holds at most 20 characters, so room
+	// for 21 here.
+	char section[sizeof(PlainName) + 1] = {};
+	std::memcpy(section, PlainName, sizeof(PlainName)); // +0x15FF4
+	ini.Clear(section, nullptr); // 0x5257C0
+	ini.WriteString(section, "Country", Type->ID); // 0x528660; +0x34, +0x24
+	ini.WriteInteger(section, "TechLevel", TechLevel, false); // 0x5275C0; +0x1D4
+	ini.WriteInteger(section, "Credits", StartingCredits / 100, false); // +0x1DC
+	ini.WriteInteger(section, "IQ", IQLevel, false); // +0x1D0
+	ini.WriteEdge(section, "Edge", StartingEdge); // 0x4759D0; +0x1E0
+	ini.WriteBool(section, "PlayerControl", IsInPlayerControl); // 0x529560; +0x1ED
+	ini.WriteColorString(section, "Color", ColorSchemeIndex); // 0x474B20; +0x16054
+	unsigned allies = 0;
+	for (int i = 0; i < ArrayCount; ++i) { // 0xA80238
+		unsigned const bit = 1u << (ArrayItems[i]->ArrayIndex & 31); // 0xA8022C; +0x30
+		if ((bit & AltAllies) != 0) { // +0x1D8
+			allies |= bit;
+		}
+	}
+	ini.WriteHousesList(section, "Allies", allies); // 0x4752E0
+	if (UINameString[0] != '\0') { // +0x16009
+		ini.WriteString(section, "UIName", UINameString);
+	}
+	Base.Write_INI(ini, section); // 0x42ED60; +0x5700
+}

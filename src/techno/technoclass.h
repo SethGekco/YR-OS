@@ -1528,9 +1528,14 @@ public:
 	virtual WeaponStruct * GetDeployWeapon() const;
 
 	// Slot 274 (+0x448), YRpp's name: nothing for a TechnoClass (two
-	// words are taken).
+	// words are taken: DrawExtras, 0x6F5190, passes its location and
+	// bounds).
 	// gamemd 0x6F60C0 TechnoClass::vt_entry_448(DWORD, DWORD)
-	virtual void vt_entry_448(int unknown1, int unknown2) { (void)unknown1; (void)unknown2; }
+	virtual void vt_entry_448(Point2D const * location, RectangleStruct const * bounds) const
+	{
+		(void)location;
+		(void)bounds;
+	}
 
 	// Slot 275 (+0x44C), YRpp DrawHealthBar: the health pips over the
 	// object at `location` (its screen point), cut to `bounds`, drawn on
@@ -2486,6 +2491,29 @@ public:
 	// `location` and `bounds` are not read. Every techno class keeps this
 	// entry.
 	void DrawBehind(Point2D const * location, RectangleStruct const * bounds) const override;
+
+	// Slot 68 (+0x110): what is drawn over a techno at `location` (its
+	// screen point), cut to `bounds`; nothing while sinking (+0x3CD). The
+	// Ivan bomb's cursor (BOMBCURS.SHP, the bomb's flicker frame) while
+	// the bomb is in sight, and the wrench (WRENCH.SHP; frame (frame
+	// count % rate) * 6 / (rate - 1), rate a quarter of the game speed's
+	// for 14, at least 2) over a building being repaired: each at the
+	// screen point of its drawing place (slot 43) unless its cell is
+	// shrouded, through the mouse's palette, the bomb's cut to the view.
+	// The veterancy chevron (slot 277) unless disguised to the player
+	// (slot 50) or hidden (VisualCharacter(0, null) 5). A selected
+	// object: a building gets the front of its bracket box (DrawBehind
+	// draws the back) - Draw_Quarter_Lines from the near ground corner
+	// along X and along Y and up the two side corners, slot 274 while
+	// alive and allied to the player (or with EnemyHealth), then three
+	// quarter lines toward the near top corner from below and from its
+	// two neighbours - and then the health bar (slot 275 with false). An
+	// unselected object under the mouse (+0x431): the health bar with
+	// true unless disguised to the player without a house to show (slot
+	// 52 with true). Last the talk bubble (TALKBUBL.SHP, frame kind - 1)
+	// over the object SetTalkBubble chose while its timer runs. Every
+	// techno class keeps this entry.
+	void DrawExtras(Point2D const * location, RectangleStruct const * bounds) const override;
 
 	// (?) The mark of a techno behind something, at `location` (`bounds`
 	// is not read): nothing for an object not drawn plainly

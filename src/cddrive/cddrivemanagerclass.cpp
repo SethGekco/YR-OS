@@ -13,6 +13,7 @@
 
 #include <cstring>
 
+// gamemd 0x4E80F0 CDDriveManagerClass::Instance initializer (?)
 CDDriveManagerClass CDDriveManagerClass::Instance; // 0xA8E8E8
 
 // gamemd 0x4E6070 CDDriveManagerClass::CDDriveManagerClass()

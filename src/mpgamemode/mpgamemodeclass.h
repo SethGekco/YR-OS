@@ -7,6 +7,7 @@
 #include "runtime/wstring.h"
 
 class CCINIClass;
+class CoopCampaignClass;
 class HouseClass;
 class MultiMission;
 
@@ -669,13 +670,49 @@ public:
 	// gamemd 0x5C4F00 MPCooperativeClass::vt_entry_BC()
 	bool vt_entry_BC() override { return false; }
 
-	// The mode's other overrides, not converted (slots 5 to 8, 10, 14, 22
-	// to 26, 28 to 30, 36, 37, 39 to 46: 0x5C1D80, 0x5C1DC0, 0x5C17B0,
-	// 0x5C1A10, 0x5C1FA0, 0x5C2640, 0x5C2040, 0x5C2100, 0x5C2680, 0x5C2710,
-	// 0x5C30C0, 0x5C35F0, 0x5C2A60, 0x5C21A0, 0x5C3F80, 0x5C4110, 0x5C3F30,
-	// 0x5C3710, 0x5C44E0, 0x5C42D0, 0x5C46E0, 0x5C4CA0, 0x5C4E90, 0x5C4670).
-	// Pure again here so that the base's answers do not stand in for them.
-	bool vt_entry_14(WideWstring * message) override = 0;
+	// Slot 5 (+0x14): with exactly two players in the lobby and a
+	// campaign, the campaign gets their names (CoopCampaignClass::
+	// SetPlayerNames, the nodes' names); then the base's answer (true).
+	bool vt_entry_14(WideWstring * message) override;
+
+	// Slot 20 (+0x50): the base's body (0x5D6540), called directly.
+	void PopulateTeamDropdownForPlayer(void * window, int index) override;
+
+	// Slot 30 (+0x78): the dialog's difficulty bar (0x732) set
+	// (TBM_SETPOS, 0x405, redrawn) to GameOptionsClass::CampDifficulty
+	// through PostMessage.
+	void vt_entry_78(void * dialog) override;
+
+	// Slot 45 (+0xB4): `result` 0; whether there is a campaign. The list
+	// is not read (destroyed on the way out, as every by-value list).
+	bool vt_entry_B4(DynamicVectorClass<int> list, int * result) override;
+
+	// Slot 46 (+0xB8): with a campaign at its last map (the map index
+	// equal to the map count, both asked of the campaign), the bit of its
+	// campaign index (1 << index); 0 otherwise.
+	int vt_entry_B8() override;
+
+	// (?) A fresh campaign: the one there deleted, a new one made, set to
+	// campaign 0 (SetCampaign) and, with exactly two players
+	// (NodeNameType::Array), given their names (SetPlayerNames). Answers
+	// whether there is a campaign. Called by slot 10 (0x5C1FA0). Named by
+	// behavior.
+	bool MakeCampaign();
+
+	// (?) The campaign (COOPCAMPMD.INI's list, CoopCampaignINIClass) whose
+	// first map has, among its three names, one the session's chosen map's
+	// file name starts with (case folded, the length of the campaign's
+	// name): the last such campaign, -1 for none. With the first map of
+	// the list chosen (Config.ScenarioIndex 0) nothing is compared. The list
+	// is not loaded here. Called by slot 8 (0x5C1A10). Named by behavior.
+	static int CampaignOfChosenMap();
+
+	// The mode's other overrides, not converted (slots 6 to 8, 10, 14, 22
+	// to 26, 28, 29, 36, 37, 39 to 44: 0x5C1DC0, 0x5C17B0, 0x5C1A10,
+	// 0x5C1FA0, 0x5C2640, 0x5C2040, 0x5C2100, 0x5C2680, 0x5C2710, 0x5C30C0,
+	// 0x5C35F0, 0x5C2A60, 0x5C3F80, 0x5C4110, 0x5C3F30, 0x5C3710, 0x5C44E0,
+	// 0x5C42D0, 0x5C46E0, 0x5C4CA0). Pure again here so that the base's
+	// answers do not stand in for them.
 	bool vt_entry_18() override = 0;
 	bool vt_entry_1C(unsigned unknown) override = 0;
 	void vt_entry_20() override = 0;
@@ -688,7 +725,6 @@ public:
 	bool vt_entry_68() override = 0;
 	int RandomAICountryIndex() override = 0;
 	void vt_entry_74(unsigned unknown1, unsigned unknown2) override = 0;
-	void vt_entry_78(void * dialog) override = 0;
 	void vt_entry_90() override = 0;
 	void vt_entry_94() override = 0;
 	void vt_entry_9C() override = 0;
@@ -697,9 +733,9 @@ public:
 	bool vt_entry_A8() override = 0;
 	void vt_entry_AC() override = 0;
 	void vt_entry_B0() override = 0;
-	bool vt_entry_B4(DynamicVectorClass<int> list, int * result) override = 0;
-	int vt_entry_B8() override = 0;
-
+	// (?) The campaign being played (made and deleted by the mode; the
+	// destructor 0x5C1640 deletes it). Named by behavior.
+	CoopCampaignClass * Campaign = nullptr; // +0x40
 	bool Unknown_340 = false;  // +0x340  (?) raised by slot 9 and by slot 22 (0x5C2040) when the list changed
 };
 

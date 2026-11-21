@@ -13,6 +13,7 @@
 
 #include <cstring>
 
+// gamemd 0x752210 VoxClass::Array initializer (?)
 DynamicVectorClass<VoxClass *> VoxClass::Array; // 0xB1D4A0
 int VoxClass::EVAIndex = 0;                     // 0xB1D4C8
 AudioListNode VoxClass::QueuedInterrupts;       // 0xB1D3C8

@@ -121,6 +121,11 @@ public:
 	int Connection_ID(int index);
 	int Connection_Index(int id);
 
+	// (?) 0 for any argument (wave 21b). The null-modem dialog's code
+	// calls it with 0 on its ways out (0x5EF74A, 0x5EF86A, 0x5EFE0E).
+	// Named by behavior.
+	int Change_Priority(int rank);
+
 	// (?) The non-virtual copy: the connection's send queue count
 	// (SendQueued), 0 without a connection.
 	int Num_Send();

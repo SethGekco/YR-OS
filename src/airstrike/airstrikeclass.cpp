@@ -15,6 +15,7 @@
 #include "trigger/triggerimage.h"
 #include "types/technotypeclass.h"
 
+// gamemd 0x41D280 AirstrikeClass::Array initializer (?)
 DynamicVectorClass<AirstrikeClass *> AirstrikeClass::Array;
 
 // gamemd 0x41D380 AirstrikeClass::AirstrikeClass(TechnoClass*)

@@ -2,6 +2,7 @@
 
 #include "platform/stricmp.h"
 
+// gamemd 0x4E7560 InfantryTypeClass::Array initializer (?)
 DynamicVectorClass<InfantryTypeClass *> InfantryTypeClass::Array;
 
 // gamemd 0x5236A0 InfantryTypeClass::InfantryTypeClass(char const *)

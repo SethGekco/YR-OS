@@ -52,7 +52,7 @@ bool Answer_Query(GlobalPacketType * packet, IPXAddressClass * address);
 // name (its first 13, without case), the session's +0x8AA string (its
 // first 32), +0x8CC and +0x8D0. Sending: the time and the copies kept, the
 // options written as text (WOL's builder with a WOL chat, the LAN's
-// otherwise: pending seams) into a zeroed 0x208-byte buffer and sent
+// otherwise, LAN_Options_Text) into a zeroed 0x208-byte buffer and sent
 // (Send_Public_Game_Options). Answer_Query and the lobby call it. Named by
 // behavior.
 void Send_Game_Options(bool force, bool now);
@@ -77,5 +77,31 @@ extern unsigned short SentDescription[45]; // 0xAC10F0
 extern char SentNames[0x10 + 0x202];     // 0xAC0CF0
 extern int Sent8CC;                      // 0x8316E8 (-1)
 extern unsigned char Sent8D0;            // 0x8316E4 (1)
+
+// (?) The LAN lobby's game options as text (0x5DBB60, 689 bytes, `buffer`
+// in ECX; wave 21b, middle range), WOL::Options_Text's LAN twin: into
+// `buffer` (sprintf over it) the seed (Unsorted::Seed), the game's speed
+// (GameOptionsClass) and the session's, Money, UnitCount, ShortGame,
+// SWAllowed, BuildOffAlly, MCVRedeploy, Crates, MPModeIndex, the
+// campaign's difficulty, the map's description (narrowed through the
+// packed Wstring, Seam::Wstring_From_Wide_Packed), ScenarioMaxPlayers,
+// the low byte of +0x8D0, +0x8CC, ScenarioFilename and the +0x8AA name,
+// ending in ':' (format 0x831360). Then LANOptionsPlayerText zeroed and
+// filled: for each lobby node its narrowed name (WideToCharRing), country,
+// colour, start and team, and three zeros (the address, firewall and the
+// +0x2FF8 word WOL sends), each ending in ','; the last ',' made ':'
+// (with no nodes the executable writes it into the byte before the text,
+// padding after Serial; here nothing is written); "@:"; the eight AI
+// slots' difficulty, country (-3 sent as -1, a LAN quirk), colour, start
+// and ally, each ending in ','. That text is added to `buffer` (strcat).
+// The prints ("Size of options string is %d bytes", "Options: %s") are
+// compiled out. Deliberate change: the writes stop at the caller's 0x208
+// bytes (Send_Game_Options's buffer; the executable's are unbounded).
+// Named by behavior.
+void LAN_Options_Text(char * buffer);
+
+// (?) The players' part of the text LAN_Options_Text last built (0x200
+// bytes, zeroed each time). Named by behavior.
+extern char LANOptionsPlayerText[0x200]; // 0xABFF94
 
 } // namespace NetShare

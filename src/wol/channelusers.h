@@ -95,14 +95,119 @@ void Kick_User(WideChar const * name);
 // user list and counts. Named by behavior.
 void Refresh_Lobby_Lists(int keep, bool flag);
 
+// (?) The channel list's order (0xB77E44): 0 as Channels lists them, 1
+// reversed, 15 by ping highest first, any other by ping lowest first with
+// no ping (-1) last; 2 to 13 also show the channels in two groups (see
+// Channel_Hidden). Set to 0 when the sort's block cannot be had. Named by
+// behavior.
+extern int ChannelSortMode; // 0xB77E44
+
+// (?) Set (a byte) when Refresh_Channel_List empties the list; no
+// converted code clears it. Named by behavior.
+extern bool ChannelListRefreshed; // 0xB77E74
+
+// (?) The columns of the channel list (the owner-draw cell message 0x4A8's
+// low word): the name with its player count, the game's kind (clan,
+// tournament or plain), the password lock, the resource lock or open
+// observer seat, and the ping. Set where the dialog is made (not
+// converted). Named by behavior.
+extern int ChannelNameColumn;     // 0xB77A8C
+extern int ChannelKindColumn;     // 0xB778D0
+extern int ChannelPasswordColumn; // 0xB778CC
+extern int ChannelLockColumn;     // 0xB76AF4
+extern int ChannelPingColumn;     // 0xB7643C
+
+// (?) Whether `channel` stays out of `group` (0 or 1) of the channel list
+// (a __fastcall: `channel` in ECX, `group` in EDX, the observer flags its
+// ExInfo gives on the stack; ret 8). The sort modes pair up on one test:
+// 2 and 3 the channel's flags bit 0x100 (a password), 4 and 5 an observer
+// seat open or taken, 6 and 7 the reserved bits 0x600 (a resource lock),
+// 8 and 9 a tournament, 10 and 11 the reserved bit 0x100 (a clan game) in
+// an internet session (GameMode 4), 12 and 13 a tournament or a clan game
+// there. From 2 to 11 the even mode shows the channels that pass the
+// test in group 0 and the others in group 1, the odd mode the other way
+// round; 12 and 13 are the other way round again (12 shows the ones that
+// fail first). Any other mode or group: false. Named by behavior.
+bool Channel_Hidden(TChannel const * channel, int group, int observerOpen, int observerTaken);
+
 // (?) The channel list of the lobby dialog (0x113, list 0x6EE) filled
-// again (0x781480, 2,109 bytes; not converted). Named by behavior.
+// again from Channels: nothing without the dialog or the list. The texts
+// of the selected and the top items are kept (Get_List_Item_Text), the
+// list's drawing held (0x49D, 1), ChannelListRefreshed set and the list
+// emptied. The channels are taken in ChannelSortMode's order (a sort of
+// their places by ping, CRT qsort) in two rounds: first the ones not full
+// (users, the ExInfo's computers added and a taken observer seat taken
+// off, below the limit, one less with an observer seat), in observer mode
+// the ones with an observer seat open and not taken; then the others.
+// Each round runs once, or for modes 2 to 13 twice (groups 0 and 1,
+// Channel_Hidden). Internet channels with the reserved bits 0x800 or
+// 0x1000 are left out. A row ("%hs %d/%d": the name, the users, the
+// limit; its item data the channel's place) gets five cells (0x4A8):
+// the name greyed (0x808080) when full (in observer mode: unless an
+// observer seat is open); the kind's picture (wolclan.pcx with
+// TXT_BATTLECLAN_GAME, woltrny.pcx with TXT_TOURNAMENT_GAME on the
+// internet, else gt18.pcx); wolpriv.pcx with TXT_GAME_PASSWORD for a
+// password; wolreslk.pcx (wolrslkob.pcx with an observer seat open) for a
+// resource lock, else wolob.pcx with an observer seat open; the ping in
+// WOL:GamePing's format ("???" as the cell's other text without a ping).
+// Then the kept items found again (0x4C5): the selected one selected
+// (LB_SETCURSEL, also -1), the top one at the top when found, the drawing
+// let go (0x49D, 0), the list repainted and, when the dialog is on top,
+// the focus to its control 0x540. Named by behavior.
 void Refresh_Channel_List();
 
-// (?) The best quick lobby chosen (0x788180) and joined with the key
-// "zotclot9" (0x788800); the focus to the lobby's input on success, the
-// channel list refreshed either way; the lobby's index or -1 (0x788A30,
-// 208 bytes; not converted). Named by behavior.
+// (?) The channel last asked to be joined (0xB73BE8, 0x10C bytes):
+// Join_Channel copies its channel there before asking. Named by behavior.
+extern TChannel JoiningChannel; // 0xB73BE8
+
+// (?) The place in LobbyChannels of the quick lobby to join, or -1
+// (0x788180, 1,412 bytes, `full` in CL: pending). Named by behavior.
+int Choose_Best_Lobby(bool full);
+
+// (?) The waiting dialog (0xC4) told `text` (its control 0x5B2, message
+// 0x4B2) with `bit` added to AwaitedAnswers, opened first when it is not
+// up and `bit` is not 0; with `wait` a modal wait while answers are
+// awaited (0x792BE0, 268 bytes, a __fastcall: `bit` in ECX, `text` in
+// EDX, `wait` on the stack: pending). Named by behavior.
+void Show_Wait_Message(unsigned bit, WideWstring const & text, bool wait);
+
+// (?) `channel` joined with `key` (a __fastcall: `channel` in ECX, `key`
+// in EDX, `text` by value on the stack, destroyed here; ret 4). Nothing
+// (0) for the channel the player is in (Channel) or last asked to join
+// (JoiningChannel), compared by name. While a join is awaited
+// (ChannelJoinPending) the channel left first ("Leave_Channel ..." logged,
+// Chat slot +0x24) with WOL:LeavingChannel shown (Show_Wait_Message bit
+// 0x40, waiting), then up to 150 pumps of 100 ms (Sleep, WOL::Pump) for
+// the answer; bit 0x40 of AwaitedAnswers cleared with the waiting dialog
+// (0xC4) up, that dialog closed (0) when none is left; the focus to the
+// top dialog's input (0x540) when it has one; still awaited: 1. Then
+// `key` copied into the channel's key, the channel into JoiningChannel,
+// `text` shown (bit 2, not waiting), "Requesting channel join" logged and
+// the chat object asked (slot +0x20): its answer. Named by behavior.
+int Join_Channel(TChannel * channel, Wstring const & key, WideWstring text);
+
+// (?) The best quick lobby (Choose_Best_Lobby, false: every caller zeroes
+// the CL it passes on) joined with the key "zotclot9" and TXT_JOINLOB
+// shown (Join_Channel; a place outside LobbyChannels joins a zeroed
+// channel); on success (0) the focus to the lobby dialog's (0x113) input
+// and the place answered; the channel list refreshed either way; -1 when
+// none was chosen or the join failed (0x788A30, 208 bytes). Named by
+// behavior.
 int Join_Best_Lobby();
+
+// (?) Refresh_Lobby_Lists(0, false): the form the dialog code keeps as a
+// callback (0x785360, 9 bytes). Named by behavior.
+void Refresh_Lobby_Lists_Plain();
+
+// (?) With a chat server (Chat), the game channel's user limit sent as
+// the raw message "mode #<channel> +l <n>\r\n" (RequestRawMessage), its
+// ExInfo (Build_ExInfo, cut to 40 characters) set and its player count
+// told (+0xFC, 1 and the count). The rows counted: below the map's
+// MaxPlayers (one more in observer mode) the open and open-observer rows,
+// the players and the computers; from there to row 7 the open-observer
+// rows and the players. The limit is the open rows, the players and the
+// host (row 0, not counted); the count adds the computers. Named by
+// behavior.
+void Update_Channel_Limit();
 
 } // namespace WOL

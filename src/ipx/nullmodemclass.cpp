@@ -186,6 +186,12 @@ int NullModemClass::Get_Private_Message(void * buf, int * buflen, int *)
 	return Connection->Get_Packet(buf, buflen); // slot 4
 }
 
+// gamemd 0x5F3440 NullModemClass::Change_Priority(int) (?)
+int NullModemClass::Change_Priority(int)
+{
+	return 0;
+}
+
 // gamemd 0x5F3520 NullModemClass::Connection_ID(int) (?)
 int NullModemClass::Connection_ID(int)
 {

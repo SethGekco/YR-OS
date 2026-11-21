@@ -696,6 +696,16 @@ public:
 	// AircraftClass's are ReadINI).
 	static void ReadINI(CCINIClass * ini);
 
+	// (?) The [Infantry] section written: cleared, then one line per
+	// soldier of Array not in limbo (dead ones not in limbo included; a
+	// null entry is read unchecked in the original), keyed by its index:
+	// house name, type id, health in 256ths, cell X and Y, sub-position
+	// (CellClass::OccupationBitOfPosition of Location), mission name (the
+	// current one, QueuedMission when that is None), facing in 256 steps,
+	// tag type or "None", veterancy percent, group, OnBridge,
+	// RecruitableA, RecruitableB. Named by behavior, as ReadINI.
+	static void WriteINI(CCINIClass * ini);
+
 	// (?) The type's Deployer flag. Named by behavior.
 	bool IsDeployer() const;
 
@@ -711,6 +721,21 @@ public:
 	void QueueHarvest();
 	void QueueGuard();
 	bool IsHarvesting() const;
+
+	// (?) Whether the soldier's load is full: GetStoragePercentage (slot
+	// 173) equal to 1.0 (fcomp; a NaN answer counts as full too). Named
+	// by behavior; asked by the slave manager (0x6AF6C0).
+	bool IsFullyLoaded() const;
+
+	// (?) A slave's load delivered to its master's house: every used
+	// tiberium slot of Tiberium (+0x33C) is emptied (RemoveAmount of the
+	// whole amount) and given to the master's Owner (GiveTiberium); the
+	// house's purifier bonus (NumOrePurifiers, plus the AI's virtual
+	// purifiers for its difficulty outside campaigns, times PurifierBonus
+	// times the amount) is given on top when it is above 0. Once
+	// anything was given, the master's slot 282 runs. Named by behavior;
+	// the slave manager (0x6AF6C0) calls it with its Owner.
+	void UnloadTiberiumTo(TechnoClass * master);
 
 	// (?) What PlayAnim knows about each sequence (four bytes each at
 	// 0x7EAF7C): whether one that is playing may be replaced without

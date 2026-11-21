@@ -23,6 +23,7 @@ Surface * Alternate = nullptr; // 0x887310
 
 // Defined by value until the generator emits its initializer (0x48E6A0: the
 // empty vector growing by 10).
+// gamemd 0x48E6A0 ConvertClass::Array initializer (?)
 DynamicVectorClass<ConvertClass *> ConvertClass::Array; // 0x89ECF8
 
 namespace {

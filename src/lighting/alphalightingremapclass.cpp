@@ -2,6 +2,7 @@
 
 #include <new>
 
+// gamemd 0x420080 AlphaLightingRemapClass::Array initializer (?)
 DynamicVectorClass<AlphaLightingRemapClass *> AlphaLightingRemapClass::Array;
 
 // gamemd 0x4202F0 AlphaLightingRemapClass::AlphaLightingRemapClass(int)

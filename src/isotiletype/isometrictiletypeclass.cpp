@@ -35,6 +35,7 @@ unsigned short PixelOf(ColorStruct const & color)
 
 } // namespace
 
+// gamemd 0x4E76E0 IsometricTileTypeClass::Array initializer (?)
 DynamicVectorClass<IsometricTileTypeClass *> IsometricTileTypeClass::Array;
 
 // Made by the static initializer 0x543E70 (an empty list, increment 10).
@@ -588,4 +589,27 @@ int IsometricTileTypeClass::FindIndex(char const * name)
 		}
 	}
 	return 0xFFFF;
+}
+
+#include "game/initialvalues.h"
+#include "isotile/isometrictileclass.h"
+#include "runtime/gamenew.h"
+
+// gamemd 0x549AA0 IsometricTileTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
+bool IsometricTileTypeClass::SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner)
+{
+	(void)owner;
+	return GameNew<IsometricTileClass>(ArrayIndex, *mapCoords) != nullptr; // 0xB0 bytes; 0x543780; +0x294
+}
+
+// gamemd 0x549AE0 IsometricTileTypeClass::CreateObject(HouseClass *)
+ObjectClass * IsometricTileTypeClass::CreateObject(HouseClass * owner)
+{
+	(void)owner;
+	if (Image == nullptr && DemandLoad) { // +0xA4; +0x2F4
+		LoadTileFile(); // 0x547020
+	}
+	// The zero cell at 0xAA105C, which only its own initializer writes.
+	CellStruct const nowhere{InitialValues::g_aa105c, InitialValues::g_aa105e};
+	return GameNew<IsometricTileClass>(ArrayIndex, nowhere);
 }

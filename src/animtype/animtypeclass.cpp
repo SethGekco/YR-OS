@@ -16,6 +16,7 @@
 #include <cstring>
 #include <new>
 
+// gamemd 0x4E74E0 AnimTypeClass::Array initializer (?)
 DynamicVectorClass<AnimTypeClass *> AnimTypeClass::Array; // 0x8B4150
 AnimTypeClass **& AnimTypeClass::ArrayItems = AnimTypeClass::Array.Items; // 0x8B4154
 int & AnimTypeClass::ArrayCount = AnimTypeClass::Array.Count;              // 0x8B4160

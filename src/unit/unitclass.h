@@ -213,6 +213,37 @@ public:
 	// `unknown`: kept).
 	AbstractClass * ApproachTarget(bool unknown) override;
 
+	// Slot 99 (+0x18C), UpdatePosition (unit/unitposition.cpp). A deploying
+	// vehicle tries to deploy first (`how` 0 and 2). For `how` 2 (a cell
+	// reached): eaten by a grinder (paid out with its passengers and
+	// parasite), absorbed by a bio reactor, docking with a repair
+	// building, boarding a transport in its cell, the tether's
+	// NotifyUnloaded and its answer, a guard off the map removed, the
+	// sight, a harvester or weeder leaving its dock, the rearm timer,
+	// blowing up where it may not stand. Then a crusher crushes the
+	// overlay, TryCrushCell (slot 333), and FootClass's body (0x4D85D0)
+	// while alive.
+	void UpdatePosition(int how) override;
+
+	// Slot 288 (+0x480), SetDestination (unit/unitdestination.cpp). A
+	// BalloonHover type told to stop near its target attacks instead; the
+	// same destination again does nothing (unless the flag at +0x1F8 asks);
+	// a deployed unit not held by a magnetron, or one deploying, stops. On
+	// the way: a transport lets its soldier go, a carryall holding the unit
+	// lets go, a harvester unloading takes the west building's Special
+	// animation off; entering without contact queues up for a vehicle or
+	// a bio reactor, takes on a free building (RequestLoading) or a techno;
+	// a digging unit (IsSubterranean) plans its stops (slot 113, the
+	// navigation queue, AssignDestination_7447B0) and surfaces; a chrono
+	// vehicle (Teleporter) teleports to an empty refinery dock and drives
+	// elsewhere on a Drive locomotor carrying its own; a tunneling one on
+	// the ground drives too unless a dig is worth it; a repair depot or
+	// bunker in contact takes it at once; leaving a weapons factory goes
+	// through its exit cell first; a harvester sent to its dock enters it
+	// or heads for a cell near it; a locomotor switched off comes on in a
+	// depot's or bunker's cell. Then FootClass's body (0x4D94B0).
+	void SetDestination(AbstractClass * destination, bool unknown) override;
+
 	// Slot 53 (+0xD4): FootClass's body (0x4DB260); when it took the
 	// vehicle off the map, a vehicle carrying a flag (FlagHouseIndex not
 	// -1) drops it where it stands: the flag's house (HouseClass::Array at

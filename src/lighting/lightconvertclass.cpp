@@ -16,6 +16,7 @@
 
 // Defined by value until the generator emits its initializer (0x40C1B0: the
 // empty vector growing by 10).
+// gamemd 0x40C1B0 LightConvertClass::Array initializer (?)
 DynamicVectorClass<LightConvertClass *> LightConvertClass::Array; // 0x87F698
 
 int LightConvertClass::ColorMode = -1; // 0x829D20

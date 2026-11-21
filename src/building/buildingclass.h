@@ -292,6 +292,23 @@ public:
 	// UnderRoofDoorAnim), frame 1 when damaged.
 	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
 
+	// Slot 70 (+0x118): the building drawn again in two bands (the shape
+	// cut at its middle row), each through DrawObject at the frame of
+	// GetShapeNumber, brightness the cell's Intensity_Normal: nothing
+	// without an image (slot 27), for InvisibleInGame, or while a gate opens
+	// (mission Open) with its UnloadTimer under way (not AreStates00). The
+	// image is the shape, or while unloading (mission Unload) the type's
+	// DeployingAnim when it has one (RoofDeployingAnim when the factory's
+	// object is a JumpJet type). With `split` the location's Y less half
+	// the image's height (toward zero): the top band in `bounds` cut to
+	// `split` rows (quirk kept: compared with the height, not with the
+	// rectangle's bottom), depth -2 - AdjustForZ(GetZ()), gradient 2; the
+	// bottom band from bounds.Y + split, the image's height tall, held to
+	// the bottom of `bounds` and to its top (the point moved down as
+	// much), at the location less `split` rows, depth -AdjustForZ(GetZ()),
+	// gradient 0. A band of no rows is not drawn.
+	void DrawAgain(Point2D const & location, RectangleStruct const & bounds) const override;
+
 	// Slot 54 (+0xD8): the building is put on the map at `coords`.
 	//
 	// Walls first: when the cell is free (slot 107) a wall tower sells the
@@ -549,6 +566,40 @@ public:
 	// build-up shape released and the sound's loop ended. Both statuses
 	// ask for a redraw. Always 1.
 	int Mission_Construction() override;
+
+	// Slot 146 (+0x248), YRpp Mission_Selling: the sale, or the pack-up of
+	// a building that may turn back into its vehicle (CanUndeploy). Every
+	// call first drops the repair (SetRepairState(0)). Status 0: an
+	// Artillary or TickTank that may pack up drops its target; one that
+	// may pack up says VoiceDeploy and plays its DeploySound; a slave
+	// miner's base sent to an ore cell moves its slave manager on; a
+	// bunker lets its vehicle out. A building with upgrades sells only the
+	// last one (its refund paid, the upgrade taken off, power and radar
+	// rechecked, "EVA_StructureSold" for the player's own) and goes back
+	// to Guard. Otherwise: not ready, NotifyLeave to each link, a laser
+	// fence post loses its fences, the damage fires go out; status 1.
+	// Status 1 (nothing while tethered): NotifyUnlink to each link. When
+	// selling (no ArchiveTarget or no UndeploysInto): a bio reactor's
+	// passengers come out at the building (each counted once more as the
+	// house's infantry, scattered, hunting for a computer house; dead when
+	// the building has NoCrew), the occupants are ejected and the crew
+	// (GetCrewCount soldiers of GetCrew, at most one Engineer) is put down
+	// at random foundation cells and scattered. The player hears the
+	// rules' SellSound (unless packing up) and the type's PackupSound;
+	// the construction state plays backwards (BeginMode(0)), status 2,
+	// and a selected building is selected again. Status 2: the sound
+	// follows the building; once IsReadyToCommence the owner rechecks its
+	// tech tree, the target goes and the player's sale says
+	// "EVA_StructureSold". Packing up: an Artillary turns barrel and body
+	// to their start first; then the UndeploysInto vehicle is made at the
+	// building (one cell down and right of the location's cell for a
+	// foundation wider or taller than 2), with the same share of health,
+	// the slave manager, group, veterancy, barrel facing, tag, queued
+	// voice and selection; whoever targeted the building targets it; the
+	// building disappears (no vehicle: the refund is paid). Selling: the
+	// owner gets the refund and the stored ore, the building leaves the
+	// map (UnInit) and a cloak generator takes its cloak back. Always 1.
+	int Mission_Selling() override;
 
 	// Slot 147 (+0x24C): the repair mission (a bunker's state is updated
 	// first). A construction yard: status 0 plays the active state and

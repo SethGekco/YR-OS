@@ -236,6 +236,16 @@ struct IChat
 	virtual long RequestPublicUnicodeAction(WideChar * action) = 0;        // +0xF0
 	virtual long RequestPrivateUnicodeAction(TUser * users, WideChar * action) = 0; // +0xF4
 	virtual long RequestUnicodePage(TUser * User, WideChar * message) = 0; // +0xF8
+	// (?) +0xFC: the channel's player count told to the server (a flag, 1
+	// from WOL::Update_Channel_Limit, and the count). Not pure: as the
+	// library does with no server to ask, E_FAIL (0x80004005); the earlier
+	// test fakes implement only the slots above. Named by behavior.
+	virtual long RequestChannelPlayerCount(int flag, int count)
+	{
+		(void)flag;
+		(void)count;
+		return static_cast<long>(0x80004005u);
+	}
 };
 
 // The online utility object (WOLAPI's INetUtil, as IChat). The slots up

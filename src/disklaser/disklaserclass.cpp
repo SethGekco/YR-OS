@@ -6,6 +6,7 @@
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"  // ClassID
 
+// gamemd 0x4A6C70 DiskLaserClass::Array initializer (?)
 DynamicVectorClass<DiskLaserClass *> DiskLaserClass::Array;
 
 // gamemd 0x4A7A30 DiskLaserClass::DiskLaserClass()

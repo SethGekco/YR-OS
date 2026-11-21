@@ -442,6 +442,23 @@ bool IsPlaceholderCode(Wstring const & text);
 // 0x113 (UI::FindDialog), else GUI:Join; each text control redrawn.
 void ShowObserverChoice(void * dialog);
 
+// (?) ShowObserverChoice on `dialog` (ECX) when it is not null, then on
+// each of the dialogs pushed with 0x116, 0x113 and 0xBB (UI::FindDialog)
+// that is there.
+void ShowObserverChoices(void * dialog);
+
+// (?) Game::ObserverMode written to RA2MD.INI ([MultiPlayer]
+// ObserverMode in CCINIClass::INI_RA2MD, then the whole INI written to
+// the file).
+void SaveObserverMode();
+
+// (?) For each of the eight player rows of `dialog` (ECX; nothing for
+// null): the start position chosen in its column C combo taken
+// (GDlgSupp::TakeSelectedStart) and read (SelectedStart of the selection),
+// then given to the row's node (SessionClass::PlayerRowNodes) when there
+// is one.
+void TakeSelectedStarts(void * dialog);
+
 // (?) Whether the rows' name combos on `dialog` (ECX) hold someone from
 // row `start` (EDX; one further when ObserverRow is 0) on: each combo's
 // selected item's data is its node (CB_ERR read as none). A computer
@@ -467,5 +484,236 @@ extern void * MapDialog; // 0xAC0D40
 
 // (?) The selected item of MapDialog's list 0x553 (LB_GETCURSEL).
 std::intptr_t SelectedMapItem();
+
+// (?) In `dialog`'s map list 0x553, the last item whose data
+// (LB_GETITEMDATA) is `data` (item 0 when none) is selected
+// (LB_SETCURSEL) and scrolled to the top (LB_SETTOPINDEX); answers that
+// index. -1, the list untouched, for a `data` of 0. A __fastcall (the
+// dialog in ECX, `data` in EDX).
+int SelectMapByData(void * dialog, std::intptr_t data);
+
+} // namespace NetShare
+
+// ---- Wave 21b (middle range): the LAN lobby's packets and set-up. Named
+// by behavior.
+namespace NetShare {
+
+// (?) The LAN lobby's slot list sent to every other player: a global
+// packet (0x1C7 bytes, zeroed) of command 0x16 with the session's Handle
+// (strcpy) at +0x04 and the rows' text (BuildRowsText) at +0x2F, sent with
+// acknowledgement to each node of NodeNameType::Array but the first
+// (IPXManagerClass::Send_Global_Message to the node's address, +0x28),
+// Game::CallBack after each. WOL::Send_Slot_List (0x77DB90) is the
+// internet game's.
+void Send_Slot_List();
+
+// (?) The player of `node` (ECX) told to leave the LAN lobby: the session's
+// GlobalReceivePacket (+0x2400, 0xA8D638) zeroed and used as the packet,
+// command 8 with the byte 4 at +0x2F, sent with acknowledgement to the
+// node's address. WOL::Kick_User (0x7A28B0) is the internet game's.
+void Send_Kick(NodeNameType * node);
+
+// (?) RowsInUse on the dialog pushed with 0xBC (UI::FindDialog, null when
+// none): `start` in ECX, `ignoreComputers` in EDX, `ignoreObservers` on
+// the stack.
+bool LobbyRowsInUse(int start, bool ignoreComputers, bool ignoreObservers);
+
+// (?) The network started for the LAN lobby: false when IPXManagerClass::
+// Init fails; else, outside an internet game and with a destination
+// network (HasDestNet), the global channel's translation cleared with the
+// DestNet's network number (as Game::Network::Init does), then the
+// placeholders made (MakePlaceholders), the option texts cleared
+// (ClearOptionTexts) and the rows reset (ResetRowsAndAI): true.
+bool Init_Lobby_Network();
+
+// (?) The LAN lobby's periodic broadcasts (each a global packet of 0x1C7
+// bytes, zeroed, sent without acknowledgement to everyone and, with a
+// destination network (HasDestNet), to DestNet too), each paced by its own
+// countdown on the system clock (three function statics, started expired
+// on the first call; `restart` (stack) starts them at 120, 35 and 83
+// ticks): the query for games (command 0, the session's Handle) when its
+// countdown ran out or `announce` (ECX), unless the top dialog is 0xBC
+// and not `announce` (the countdown restarts at 120 either way); the join
+// request for the game PlayerListMode selects (command 2, that game's
+// name, from the session's list at +0x2824) when its countdown ran out
+// and the selection is one of that list's entries past the first, or
+// whenever `join` (EDX), whatever the selection (35 ticks); the player's presence (command 4, the
+// Handle, the session's UniqueID at +0x2F and PlayerColor at +0x33) when
+// its countdown ran out and LobbyState is below 2, or whenever `present`
+// (stack; 83 ticks). Deliberate change: `join` with a selection outside
+// the list restarts its countdown but sends nothing (the executable reads
+// past the list).
+void Broadcast_Lobby_Packets(bool announce, bool join, bool present, bool restart);
+
+// (?) The game list (control 0x549) of the top dialog refreshed, when that
+// dialog was pushed with 0xBB: a PlayerListMode past the list of games
+// (the session's vector at +0x2824) becomes its last entry (and the join
+// request goes out at once: Broadcast_Lobby_Packets(false, true, false,
+// false)), one below 0 becomes 0; the top index kept, drawing held
+// (0x49D), the list emptied and filled (0x4CD): TXT_LOBBY, then each game
+// past the first through TXT_THATGUYS_GAME_BRACKET, or TXT_THATGUYS_GAME
+// when its byte at +0x34 is set, as the format of its name (swprintf into
+// 80 characters); PlayerListMode selected, the top index restored,
+// drawing released and the list redrawn.
+void Refresh_Game_List();
+
+// (?) The session's unknown_2878 (+0x2878) set, then the host's accept
+// request: the internet game's (0x7A2750) with a WOL chat, else
+// Ask_Guest_To_Accept.
+void Request_Accept();
+
+} // namespace NetShare
+
+// ---- Wave 21b (middle range): the lobby's player list (list box 0x53E).
+// Named by behavior.
+class BSurface;
+template<class K, class V>
+struct Dictionary;
+
+namespace NetShare {
+
+// (?) A cell of an owner-drawn list's row, as message 0x4A8 takes it
+// (wParam: the column in the low word, the row in the high word). 0x18
+// bytes in the executable (its constructor is 0x600630, the upper range's;
+// pointers are host-sized here): what to draw (0 nothing, 2 a picture
+// with a text, 4 a colour swatch), two texts, the swatch's COLORREF, the
+// picture and a last word the lobby never sets.
+struct ListCell
+{
+	int Kind;            // +0x00
+	WideWstring Label;   // +0x04  (?) never set by the lobby
+	WideWstring Text;    // +0x08
+	int Color;           // +0x0C
+	BSurface * Image;    // +0x10
+	int Extra;           // +0x14
+};
+
+// (?) The set of names Remember_Selection fills: a Dictionary of wide
+// names (the value is always true), its hash HashWideName.
+using NameSet = Dictionary<WideWstring, bool>;
+
+// (?) The texts of the items selected in list box `list` (ECX) put in
+// `selected` (EDX; Insert with true, the table growing as Insert grows it):
+// nothing for an empty list; in a multiple-selection list (LBS_MULTIPLESEL)
+// every item whose LB_GETSEL is not 0, else, unless the list has
+// LBS_NOSEL, the item of LB_GETCURSEL when there is one. An item's text is
+// its wide text (0x4B6) when message 0x4CF says it has one, else its narrow
+// text (0x4B7) widened (CharToWideString).
+void Remember_Selection(void * list, NameSet * selected);
+
+// (?) The selection Remember_Selection kept put back on `list` (ECX):
+// nothing for an empty list. In a multiple-selection list every item
+// whose text (as Remember_Selection reads it) `selected` holds is selected
+// (LB_SETSEL; the bucket is walked even while the set is empty). Else,
+// unless LBS_NOSEL, the first name of the set (the head of its first
+// bucket that is not empty) is taken out (the set shrinking as Remove
+// would let it) and the item with that text (0x4CA, the text copied with
+// wcscpy) made the current one (LB_SETCURSEL).
+void Restore_Selection(void * list, NameSet * selected);
+
+// (?) The "column" words of the three cells message 0x4A8 sets in the
+// lobby's player list: never written (BSS), so each is column 0 - quirk
+// kept.
+extern int PlayerListColorColumn; // 0xAC01A0
+extern int PlayerListSideColumn;  // 0xAC01D0
+extern int PlayerListMarkColumn;  // 0xAC01E0
+
+// (?) Whether the player list shows the game's players (not 0) or the
+// channel's (0): set by the dialogs that show it (0x5DB720, 0x5DB9B0,
+// 0x5DC350, 0x5DF9E0, 0x5E00B0).
+extern int PlayerListMode; // 0xAC0260
+
+// (?) The lobby's player list refreshed. When the top dialog (UI::
+// GetTopDialogValue) or one below it (UI::GetDialogBelow, each asked
+// through OwnerDraw's dialog value) was pushed with 0xBC or 0xBD, that
+// dialog's rows are refreshed instead (RefreshRows with `full`, in CL)
+// and nothing else is done. Otherwise, on the top dialog's list 0x53E
+// (nothing without both): its top index kept, drawing held (0x49D, 1),
+// the selection remembered (a 128-bucket NameSet), the list emptied
+// (LB_RESETCONTENT) and filled again (0x4CC): with PlayerListMode 0 the
+// session's handle (widened) as line 0, then each node of the session's
+// vector at +0x280C past the first (its name); else each player of
+// NodeNameType::Array, with three cells: its colour swatch, its country's
+// side name (TXT_GDI for 0 to 4, TXT_NOD for 5 to 8; another country keeps
+// the text of the row before - quirk kept) with its flag (GDlgSupp::
+// SideIcon), and a mark (wolhost.pcx for the player named Game::
+// NetworkText, whose node's accept mark +0x77 is set to 1; wolacpt.pcx for
+// an accepted player; none otherwise), then the game mode's slot 30 given
+// the dialog. Then the selection put back, the top index restored,
+// drawing released, the list redrawn (InvalidateRect, UpdateWindow) and
+// the set emptied and freed.
+void Refresh_Player_List(bool full);
+
+} // namespace NetShare
+
+// ---- Wave 21b (middle range): the rows' updates from the other players.
+// Named by behavior.
+namespace NetShare {
+
+// (?) The accept mark (NodeNameType +0x77) of the player named `name`
+// (ECX; narrow, compared without regard to case with each node's name
+// narrowed) set to `accepted` (EDX); a name that is Game::NetworkText
+// (wcscmp of the name widened) always sets 1. A null `name` stands for the
+// session's handle, and when `accepted` is 0 this computer's row on the
+// dialog pushed with 0xBD is enabled first (EnableOwnRow with true). Then
+// the player list refreshed (Refresh_Player_List with false), whether a
+// player was found or not.
+void Set_Accepted(char const * name, int accepted);
+
+// (?) The options of the player named `name` (ECX; the first of the rows'
+// nodes, SessionClass::PlayerRowNodes, whose name narrowed is `name`
+// without regard to case; false when none) set: its country (`country`,
+// EDX), start position and team each changed when they differ (the
+// answer: whether one of the three changed), its column A to D combos on
+// the dialog pushed with 0xBC (or else 0xBD) turned into an observer's
+// row when the country becomes -3 (side combo FillObserverCombo, start
+// and team combos the random and no-team ones, the name combo sent 0x4F1
+// with 1, the colour combo the random one with colour 8 selected) or back
+// into a player's when it was -3 (the side, start, team and colour
+// combos filled again, 0x4F1 with 0, colour -2 selected); then its colour
+// set when it differs (not counted), the session's PlayerColor set when
+// the row is this computer's (the first node of NodeNameType::Array), and
+// the player list refreshed (Refresh_Player_List with false).
+// Deliberate change: an empty row (null node) is passed over (the
+// executable widens through null).
+bool Apply_Player_Options(char const * name, int country, int color, int start, int team);
+
+// (?) The rows shown on `dialog` (ECX) follow a change of the number of
+// players from `oldCount` (EDX) to `newCount` (stack). Each count is first
+// cut to the most the game takes (8; in an internet game 6, or 2 in a
+// tournament that does not lock the teams): the old one when the session
+// has a game mode whose slot 16 says no and the game is no tournament,
+// the new one when `newMode` is a mode whose slot 16 says no or the game
+// is a tournament. More rows are then shown (ShowRows from `oldCount`),
+// fewer hidden (HideRowsFrom `newCount`), and the observer row shown again
+// either way (ShowObserverRow).
+void Change_Row_Count(void * dialog, int oldCount, int newCount, MPGameModeClass * newMode);
+
+// (?) The random map's settings as text: the 0x140 bytes of MapSeedClass::
+// Instance from Theater (+0x38, 0xABE010) on, with the description
+// (+0x78, 0x100 bytes) zeroed meanwhile, hashed four bytes at a time (the
+// hash rotated left by one bit, the word added), printed "%08X" into a new
+// block of 12 bytes (operator new; the caller frees it).
+char * Settings_Hash_Text();
+
+// (?) The host's rows' text (BuildRowsText's, ECX) applied to the rows:
+// nothing for an empty text. Which rows held an observer is noted (the
+// open observer placeholder, or a node that is not null, open, closed or
+// waiting with SpectatorFlag -1); the rows are reset (open up to the most
+// players, 8 or in an internet game 6, 2 in a tournament that does not
+// lock the teams; closed after); then each comma-separated item (wcstok on
+// a copy) in turn fills the next row: a placeholder's code
+// (PlaceholderOfCode), else the node of that name (FindNode), else the
+// waiting placeholder. On the lobby dialog (Lobby_Dialog, inline) a row
+// that turns into an observer's (the open observer placeholder, or a
+// player's node with SpectatorFlag -1) gets the observer's side combo,
+// its name combo sent 0x4F1 with 1 and the random colour combo with
+// colour 8; a row that was an observer's and is no more, when its side
+// combo still shows -3, gets the side combo, 0x4F1 with 0 and the colour
+// combo with -2 selected. Deliberate change: items past the eighth are
+// not read (the executable writes past the rows and reads past its eight
+// marks); the copy is cut at 169 characters (the executable's 340-byte
+// buffer is unbounded).
+void Apply_Rows_Text(WideChar const * text);
 
 } // namespace NetShare

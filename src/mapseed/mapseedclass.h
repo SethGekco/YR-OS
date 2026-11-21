@@ -154,6 +154,13 @@ public:
 	// each stage also redraws the preview into `dialog` (and sends it to
 	// the other players in a world domination game).
 	void Generate(bool preview, void * dialog);
+	// (?) The cliff stage of Generate on its own (Generate has the same
+	// code in line, its 0x598D55): on MapType 3 and 4 the regions split
+	// (MapRegionClass::SplitAll), connected (RMG::ConnectRegions), the
+	// cliff corners fixed, the cliffs built on the map (RMG::BuildCliffs(
+	// map, 0, -1)) and varied; nothing on the other map types. No caller
+	// in the executable. Named by behavior (mapseed/mapseedcliffs.cpp).
+	void MakeCliffRegions();
 	// (?) The map made ready for the generator (0x599650): its size from
 	// Width, Height and NumPlayers (unknown_180, unknown_184), an INI of
 	// the map's [Map] and [Lighting] keys, and then either (not `preview`)

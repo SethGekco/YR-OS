@@ -64,6 +64,22 @@ public:
 	// own (0xAC1640 in the executable, made on the first call).
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
+	// Slot 25 (+0x64): the INI's lookup state is reset and ObjectTypeClass's
+	// reader runs; false when it fails. Then from the type's section (ID):
+	// Land (ReadLandType), Strength, Wall, Tiberium, Crate, CrateTrigger,
+	// Explodes, Overrides, CellAnim (AnimTypeClass::FindOrAllocate of a
+	// value that is not empty; the old one kept otherwise); DamageLevels
+	// from the art INI (CCINIClass::INI_Art) under the image's name
+	// (ImageFile, +0x1F8). A tiberium gets Armor 6 and, while Land is 0
+	// (clear), Land 5 (tiberium). Without a theater picture (Theater) and
+	// not loaded yet (ImageLoaded), Image is ImageFile + ".SHP" from the
+	// MIX files (MixFileClass::Retrieve, as a shape). Then RadarColor
+	// (CCINIClass::Read3Bytes, the old colour the default),
+	// NoUseTileLandType, IsVeinholeMonster, IsVeins, ChainReaction,
+	// DrawFlat, IsARock and IsRubble. True. Every value's default is the
+	// field's own.
+	bool LoadFromINI(INIClass * ini) override;
+
 	// Slot 35 (+0x8C): a new overlay of this type, off the map (the
 	// zero cell, a static of this class's own at 0xAC1608) for no house
 	// (owner index -1; `owner` is not used). Null only when the

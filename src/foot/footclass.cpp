@@ -18,6 +18,7 @@
 
 CellStruct Jumpjet_NoCell = {0, 0};
 
+// gamemd 0x4D3160 FootClass::Array initializer (?)
 DynamicVectorClass<FootClass *> FootClass::Array;
 DynamicVectorClass<AbstractClass *> & FootClass::NotifyInvalidTeam = PointerExpiredNotification::NotifyInvalidTeam.Array; // 0xB0F5D8
 

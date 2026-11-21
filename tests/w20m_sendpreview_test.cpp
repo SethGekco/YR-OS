@@ -1,4 +1,5 @@
 // VERIFIES 0x5E7EB0
+// VERIFIES 0x694760
 //
 // NetShare::Send_Preview (ledger: PreviewClass::SendPreview), wave 20b,
 // middle range. Expected values by hand from the disassembly:
@@ -17,9 +18,18 @@
 //   the ready answers (0x1A) counted once a player (a stray command 0x33
 //   and a second answer of "ann" are not counted); Preview.bin holds the
 //   picture's size and its LZO packing, which unpacks to what
-//   CreatePalettedPreview(64) makes; Send_Remote_File gets
-//   ("Preview.bin", 3, true, false); the manager's timing ends at 0x1E,
+//   CreatePalettedPreview(64) makes; the manager's timing ends at 0x1E,
 //   -1, 600.
+// - The upload (Send_Remote_File, 0x694760, wave 21b: "Preview.bin", mode
+//   3, to every other node, no progress screen), scripted on the channel:
+//   the announcement (command 0x11, 0x1C7 bytes: "me" at +4, the file's
+//   size at +0xAF, its name at +0xB3) to "ann" and "bob" (acknowledged);
+//   their answers 0x15 read (a stray 0x33 not counted); then each chunk of
+//   0xC0 bytes (command 0x12, 0xDC bytes: "me", the chunk's index and
+//   length words at +0x18 and +0x1A, the bytes at +0x1C; the last chunk's
+//   unread tail keeps the chunk before's bytes, the buffer being reused)
+//   to "ann", then to "bob". The channel sends nothing it queues, so every
+//   wait ends at once.
 // - On the internet (GameMode 4), "Z3" goes to the chat object after the
 //   options and nothing else is sent when this machine's firewall
 //   behaviour is known without bit 0, when a player's row reports such a
@@ -52,6 +62,7 @@
 #include "session/wol.h"
 #include "winsock/firewallhelperclass.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -249,7 +260,7 @@ std::string const Options = std::string("W80,88,2,5,2,10,11,30,31,20,21,0,0") + 
 // The request every other player is sent: command 0x19 and "me".
 bool Requests(std::vector<Sent> const & sends)
 {
-	if (sends.size() != 2) {
+	if (sends.size() < 2) {
 		return false;
 	}
 	std::vector<unsigned char> expected(0x1C7, 0);
@@ -296,14 +307,50 @@ bool File_Holds(std::vector<unsigned char> const & file, std::vector<unsigned ch
 	return sink.Index == size && std::equal(picture.begin(), picture.end(), out.begin());
 }
 
-struct Upload
+// The upload after the two requests: the announcement to "ann" and "bob",
+// then each chunk to "ann" and "bob" in turn, as Send_Remote_File builds
+// them from `file` (its chunk buffer reused: a short last chunk keeps the
+// earlier chunk's bytes past its length).
+bool Uploaded(std::vector<Sent> const & sends, std::vector<unsigned char> const & file)
 {
-	int Calls = 0;
-	std::string Name;
-	int Kind = 0;
-	bool First = false;
-	bool Second = true;
-};
+	std::size_t const chunks = (file.size() + 0xBF) / 0xC0;
+	if (sends.size() != 2 + 2 + chunks * 2) {
+		std::printf("  %zu sends, expected %zu\n", sends.size(), 4 + chunks * 2);
+		return false;
+	}
+	std::vector<unsigned char> info(0x1C7, 0);
+	info[0] = 0x11;
+	std::memcpy(info.data() + 4, "me", 3);
+	int const size = static_cast<int>(file.size());
+	std::memcpy(info.data() + 0xAF, &size, 4);
+	std::memcpy(info.data() + 0xB3, "Preview.bin", 12);
+	for (int k = 0; k < 2; ++k) {
+		if (sends[2 + k].Bytes != info || sends[2 + k].Host != 2 + k || sends[2 + k].Ack != 1) {
+			std::printf("  announcement %d differs\n", k);
+			return false;
+		}
+	}
+	std::vector<unsigned char> chunk(0xDC, 0);
+	chunk[0] = 0x12;
+	std::memcpy(chunk.data() + 4, "me", 3);
+	for (std::size_t c = 0; c < chunks; ++c) {
+		std::size_t const offset = c * 0xC0;
+		std::size_t const length = std::min<std::size_t>(0xC0, file.size() - offset);
+		chunk[0x18] = static_cast<unsigned char>(c);
+		chunk[0x19] = static_cast<unsigned char>(c >> 8);
+		chunk[0x1A] = static_cast<unsigned char>(length);
+		chunk[0x1B] = static_cast<unsigned char>(length >> 8);
+		std::memcpy(chunk.data() + 0x1C, file.data() + offset, length);
+		for (int k = 0; k < 2; ++k) {
+			Sent const & sent = sends[4 + c * 2 + static_cast<std::size_t>(k)];
+			if (sent.Bytes != chunk || sent.Host != 2 + k || sent.Ack != 1) {
+				std::printf("  chunk %zu to %d differs\n", c, k);
+				return false;
+			}
+		}
+	}
+	return true;
+}
 
 void TestNothing(PreviewClass & preview, Chat & chat)
 {
@@ -320,46 +367,32 @@ void TestLan(PreviewClass & preview, Chat & chat)
 {
 	Fresh_Lobby(3);
 	SessionClass::Instance.GameMode = 0;
-	channel->Answers = {{0x33, 1}, {0x1A, 1}, {0x1A, 1}, {0x1A, 2}};
-	Upload upload;
-	Pending::Handler sender(0x694760, [&upload](char const * name, int kind, bool first, bool second) -> bool {
-		++upload.Calls;
-		upload.Name = name;
-		upload.Kind = kind;
-		upload.First = first;
-		upload.Second = second;
-		return true;
-	});
+	channel->Answers = {{0x33, 1}, {0x1A, 1}, {0x1A, 1}, {0x1A, 2}, {0x33, 2}, {0x15, 1}, {0x15, 2}};
 	std::filesystem::remove("Preview.bin");
 	chat.Options.clear();
 	NetShare::Send_Preview(&preview);
 	Check("players: the options", chat.Options == std::vector<std::string>{Options});
 	Check("players: the requests", Requests(channel->Sends));
-	Check("players: every answer read", channel->Answers.empty() && channel->Asked.size() == 4
-		&& channel->Asked[0] == 0x1C7);
-	Check("players: the file", File_Holds(Read_File("Preview.bin"), Paletted(preview)));
-	Check("players: the file sent", upload.Calls == 1 && upload.Name == "Preview.bin" && upload.Kind == 3 && upload.First
-		&& !upload.Second);
+	Check("players: every answer read", channel->Answers.empty() && channel->Asked.size() == 7
+		&& channel->Asked[0] == 0x1C7 && channel->Asked[6] == 0x1C7);
+	std::vector<unsigned char> const file = Read_File("Preview.bin");
+	Check("players: the file", File_Holds(file, Paletted(preview)));
+	Check("players: the file sent", Uploaded(channel->Sends, file));
 	IPXManagerClass const & manager = IPXManagerClass::Instance;
 	Check("players: the timing", manager.RetryDelta == 0x1E && manager.MaxRetries == -1 && manager.Timeout == 600);
 
-	// Only "ann" answers: the wait goes on until "bob" does too.
+	// Only "ann" answers: the wait goes on until "bob" does too, then the
+	// upload's acknowledgements.
 	Fresh_Lobby(3);
-	channel->Answers = {{0x1A, 1}, {0x1A, 1}, {0x1A, 2}};
-	upload.Calls = 0;
+	channel->Answers = {{0x1A, 1}, {0x1A, 1}, {0x1A, 2}, {0x15, 2}, {0x15, 1}};
 	chat.Options.clear();
 	NetShare::Send_Preview(&preview);
-	Check("players: the second answer waited for", upload.Calls == 1 && channel->Answers.empty());
+	Check("players: the second answer waited for", Uploaded(channel->Sends, file) && channel->Answers.empty());
 }
 
 void TestInternet(PreviewClass & preview, Chat & chat)
 {
 	SessionClass & session = SessionClass::Instance;
-	Upload upload;
-	Pending::Handler sender(0x694760, [&upload](char const *, int, bool, bool) -> bool {
-		++upload.Calls;
-		return true;
-	});
 	struct Case
 	{
 		char const * Name;
@@ -381,11 +414,10 @@ void TestInternet(PreviewClass & preview, Chat & chat)
 			session.unknown_2994[2].NodeAddress[3] = 9;
 		}
 		channel->Answers = {{0x1A, 1}, {0x1A, 2}};
-		upload.Calls = 0;
 		chat.Options.clear();
 		NetShare::Send_Preview(&preview);
 		Check(c.Name, chat.Options == std::vector<std::string>{Options, "Z3"} && channel->Sends.empty()
-			&& upload.Calls == 0 && channel->Answers.size() == 2);
+			&& channel->Answers.size() == 2);
 	}
 	FirewallHelperClass::Instance.Behavior = 0;
 	session.GameMode = 0;

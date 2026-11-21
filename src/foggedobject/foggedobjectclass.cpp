@@ -13,7 +13,9 @@
 #include <cstdint>
 #include <new>
 
+// gamemd 0x4D0750 FoggedObjectClass::Array initializer (?)
 DynamicVectorClass<FoggedObjectClass *> FoggedObjectClass::Array; // 0x8B3D10
+// gamemd 0x4D07F0 FoggedObjectClass::Index initializer (?)
 IndexClass<FoggedObjectClass *> FoggedObjectClass::Index;         // 0x8B3CC0
 
 // The table's growth and its binary search have their own copies for this

@@ -5,6 +5,7 @@
 #include "runtime/fpu.h"
 #include "types/technotypeclass.h"  // ClassID
 
+// gamemd 0x4E64E0 AITriggerTypeClass::Array initializer (?)
 DynamicVectorClass<AITriggerTypeClass *> AITriggerTypeClass::Array;
 
 // gamemd 0x41E350 AITriggerTypeClass::AITriggerTypeClass(const char*)

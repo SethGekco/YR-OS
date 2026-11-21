@@ -14,10 +14,14 @@
 // chat dialog's selected mode in its place); a guest whose host left
 // leaves the channel; without a channel only the list and the refresh.
 // Got_Ping: every row of the name (case-sensitive) keeps the ping and
-// shows its level (-1, 0 below 300, 1 below 500, 2). The seams it reaches
-// (the lists' refresh 0x783C80, the channel list 0x781480, the lobby join
-// 0x788A30, and the map description's packing 0x7B82E0 that
-// WOL::Options_Text reaches, answered "DESC") are answered by handlers;
+// shows its level (-1, 0 below 300, 1 below 500, 2). The channel list's
+// refresh (0x781480, converted in wave 21b) is counted by the emptyings
+// (LB_RESETCONTENT) of the lobby's channel list (0x6EE, a stand-in box);
+// it gives the lobby's input the focus when the lobby is on top. The
+// seams it reaches (the lists' refresh 0x783C80, the lobby choice
+// 0x788180 that the converted lobby join 0x788A30 reaches, answered -1,
+// and the map description's packing 0x7B82E0 that WOL::Options_Text
+// reaches, answered "DESC") are answered by handlers;
 // the slots' tokens are NetShare::PlaceholderCode's (converted). Expected
 // values by hand from the disassembly.
 // VERIFIES 0x785740
@@ -51,6 +55,7 @@
 #include "wol/lists.h"
 #include "wol/options.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -90,6 +95,7 @@ char Ready = 0;   // control 0x59F
 char ModeList = 0; // control 0x6EB
 char PingWindows[8] = {}; // controls 0x754..0x75B
 W20wChat::Box Output; // control 0x53F
+W20wChat::Box ChannelBox; // the lobby's channel list (0x6EE)
 
 std::vector<std::pair<void *, int>> Asked; // GetDlgItem's questions
 std::vector<int> PingRows;                 // the ping controls asked, by row
@@ -106,6 +112,8 @@ void * Item(void * dialog, int id)
 		return &Ready;
 	case 0x6EB:
 		return &ModeList;
+	case 0x6EE:
+		return &ChannelBox;
 	default:
 		break;
 	}
@@ -273,24 +281,34 @@ struct Mode : MPGameModeClass
 };
 
 // The seams' handlers for a test's life: the refreshes (keep, flag)
-// recorded, the channel lists and joins counted, the map description
+// recorded, the channel lists and lobby choices counted, the map description
 // packed for WOL::Options_Text answered "DESC" (counted).
 struct Seams
 {
 	std::vector<std::pair<int, bool>> Refreshes;
-	int ChannelLists = 0;
 	int Joins = 0;
 	Pending::Handler Refresh{0x783C80, [this](int keep, bool flag) { Refreshes.emplace_back(keep, flag); }};
-	Pending::Handler Channels{0x781480, [this]() { ++ChannelLists; }};
-	Pending::Handler Join{0x788A30, [this]() {
+	// The lobby join (0x788A30, converted in wave 21b) reaches the choice
+	// of a lobby (0x788180, pending): none chosen (-1), so the join only
+	// refreshes the channel list.
+	Pending::Handler Join{0x788180, [this](bool) {
 		++Joins;
-		return 3;
+		return -1;
 	}};
 	int Descriptions = 0;
 	Pending::Handler Description{0x7B82E0, [this](WideWstring const *) {
 		++Descriptions;
 		return Wstring("DESC");
 	}};
+	Seams()
+	{
+		ChannelBox.Messages.clear();
+	}
+	// The channel list's refreshes: its emptyings.
+	int ChannelLists() const
+	{
+		return static_cast<int>(std::count(ChannelBox.Messages.begin(), ChannelBox.Messages.end(), 0x184u));
+	}
 };
 
 void Reset_Online()
@@ -424,7 +442,7 @@ void TestLocalLeft()
 	Seams seams;
 	W20wStrings::Scope strings({{"TXT_YOULEFT", u"You left %s"}});
 	W20wChat::Scope boxes;
-	W20wChat::Boxes() = {&Output};
+	W20wChat::Boxes() = {&Output, &ChannelBox};
 	WOL::LobbyNames[2] = u"Gamma";
 	WOL::LobbyNames[3] = u"Delta";
 	WOL::TUser me = W21w::User("Me", 0x8000);
@@ -448,11 +466,13 @@ void TestLocalLeft()
 	Check("local: the answers dialog and the guest's closed", WOL::AwaitedAnswers == 0
 		&& Destroyed == std::vector<void *>{&Wait, &Guest} && UI::DialogCount == 1);
 	// The closes give the focus to the dialog below (Guest, then Lobby).
-	Check("local: the focus to the input", Focused == std::vector<void *>{&Guest, &Input, &Lobby});
+	// The channel list's refreshes (the join's, then the last), the lobby
+	// on top: the input again each time.
+	Check("local: the focus to the input", Focused == std::vector<void *>{&Guest, &Input, &Lobby, &Input, &Input});
 	Check("local: guest hidden, lobby shown", Shown == std::vector<std::pair<void *, int>>{{&Guest, 0}, {&Lobby, 5}}
 		&& Needs_Image(&Guest, 1) && Needs_Image(&Lobby, 0));
 	Check("local: lobby joined and told", seams.Joins == 1 && Posted.size() == 1 && Posted[0].Window == &Lobby
-		&& Posted[0].Message == 0x593 && seams.ChannelLists == 1 && WOL::JoinLobbyNow == 0);
+		&& Posted[0].Message == 0x593 && seams.ChannelLists() == 2 && WOL::JoinLobbyNow == 0);
 	Check("local: no lists' refresh", seams.Refreshes.empty());
 
 	// Mode 5, muted: a channel of its own name; the lobby hidden first and
@@ -470,7 +490,7 @@ void TestLocalLeft()
 	Check("muted: lobby hidden, both dialogs hidden", Shown == std::vector<std::pair<void *, int>>{{&Lobby, 0},
 		{&Guest, 0}, {&Host, 0}} && Needs_Image(&Lobby, 1));
 	Check("muted: the guest's flag, no join", WOL::JoinLobbyNow == 1 && seams.Joins == 1 && Posted.empty()
-		&& seams.ChannelLists == 2);
+		&& seams.ChannelLists() == 3);
 
 	// Mode 2: no text; the first round of lobby 3; a negative number keeps
 	// the channel's name; no lobby: nothing shown, no refresh (the chat
@@ -478,7 +498,7 @@ void TestLocalLeft()
 	Setup_Local("Lob_41_3", 2);
 	Stack({{&Talk, 0x6B}});
 	WOL::User_Left(&me);
-	Check("mode 2: no text, nothing shown", Output.Items.empty() && Shown.empty() && seams.ChannelLists == 2);
+	Check("mode 2: no text, nothing shown", Output.Items.empty() && Shown.empty() && seams.ChannelLists() == 3);
 	Setup_Local("Lob_41_3", 0);
 	Stack({{&Talk, 0x6B}});
 	WOL::User_Left(&me);

@@ -1,23 +1,32 @@
 // TechnoClass's line drawings (wave 17a): the flickering line, the action
-// line with its end boxes, and the mark of a techno behind something.
+// line with its end boxes, and the mark of a techno behind something; the
+// extras drawn over a techno (DrawExtras, wave 21b).
 
 #include "techno/technoclass.h"
 
 #include "anim/animclass.h"
+#include "bomb/bombclass.h"
+#include "building/buildingclass.h"
+#include "cell/cellclass.h"
 #include "convert/colorscheme.h"
 #include "convert/convertclass.h"
 #include "drawing/clip.h"
 #include "drawing/drawing.h"
+#include "drawing/shapedraw.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
+#include "graphics/pipshapes.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/color.h"
 #include "runtime/randomizer.h"
+#include "runtime/timer.h"
 #include "tactical/tacticalclass.h"
 #include "types/technotypeclass.h"
 #include "ui/shapebuttonclass.h"
+#include "ui/wwmouseclass.h"
 
 namespace {
 
@@ -296,4 +305,132 @@ void TechnoClass::DrawBehind(Point2D const * location, RectangleStruct const * b
 	Draw_Quarter_Lines(low, CoordStruct{centre.X - halfX, centre.Y + halfY, centre.Z}, color);
 	Draw_Quarter_Lines(high, CoordStruct{centre.X - halfX, centre.Y + halfY, centre.Z + extent.Z}, color);
 	Draw_Quarter_Lines(high, CoordStruct{centre.X + halfX, centre.Y - halfY, centre.Z + extent.Z}, color);
+}
+
+namespace {
+
+// The screen point of the object's drawing place (slot 43) for a marker
+// over it, or false when the cell under it (slot 110, MapClass::GetCellAt)
+// is shrouded. The point is written into the cell's buffer in the
+// executable; CoordsToClient's answer is dropped.
+bool Marker_Point(TechnoClass const & techno, Point2D & point)
+{
+	CellStruct cell;
+	if (MapClass::Instance.GetCellAt(*techno.GetMapCoords(&cell))->IsShrouded()) { // 0x87F7E8; 0x5657A0, 0x487950
+		return false;
+	}
+	CoordStruct coords;
+	TacticalClass::Instance->CoordsToClient(techno.GetRenderCoords(&coords), &point); // 0x887324; 0x6D2140
+	return true;
+}
+
+// A marker shape over the object on DSurface::Temp through the mouse's
+// palette (0x887314, 0x87F6C8): flags 0xE00, brightness 1000.
+void Draw_Marker(SHPStruct * shape, int frame, Point2D const & point, RectangleStruct const * bounds)
+{
+	CC_Draw_Shape(DSurface::Temp, WWMouseClass::MousePalette, shape, frame, &point, bounds, 0xE00, nullptr, 0, 0,
+		1000, 0, nullptr, 0, 0, 0); // 0x4AED70
+}
+
+} // namespace
+
+// gamemd 0x6F5190 TechnoClass::DrawExtras(Point2D *, RectangleStruct *) const
+void TechnoClass::DrawExtras(Point2D const * location, RectangleStruct const * bounds) const
+{
+	if (IsSinking) { // +0x3CD
+		return;
+	}
+	// The Ivan bomb's cursor over a bomb the player's units see.
+	if (BombVisible && AttachedBomb != nullptr) { // +0x68, +0x38
+		Point2D point;
+		if (Marker_Point(*this, point)) {
+			// The shape is read before the frame is asked (0x438A00).
+			Draw_Marker(RulesClass::Instance->BOMBCURS_SHP, AttachedBomb->GetCurrentFlickerFrame(), point,
+				&DSurface::ViewBounds); // +0xFE0; 0x886FA0
+		}
+	}
+	// The wrench over a building being repaired. The class is asked twice;
+	// the second answer makes the building pointer (null for anything but
+	// a building), read unchecked: it is this one after the first.
+	if (WhatAmI() == AbstractType::Building && WhatAmI() == AbstractType::Building // slot 11
+		&& static_cast<BuildingClass const *>(this)->IsBeingRepaired) { // +0x6E8
+		Point2D point;
+		if (Marker_Point(*this, point)) {
+			int rate = GameOptionsClass::Instance.GetAnimSpeed(14) / 4; // 0xA8EB60; 0x5FB2E0, toward zero
+			if (rate < 2) {
+				rate = 2;
+			}
+			int const frame = Unsorted::CurrentFrame % rate * 6 / (rate - 1); // 0xA8ED84
+			Draw_Marker(BuildingClass::WrenchShape, frame, point, bounds); // 0x89DDC8
+		}
+	}
+	// The veterancy chevron, unless disguised to the player or hidden.
+	if (!IsDisguisedAs(HouseClass::CurrentPlayer) && VisualCharacter(0, nullptr) != 5) { // slots 50, 26; 0xA83D4C
+		DrawVeterancyPips(location, bounds); // slot 277
+	}
+	if (IsSelected) { // +0x83
+		if (WhatAmI() == AbstractType::Building) {
+			// The front of the bracket box (DrawBehind draws the back).
+			int const colour = GetHeight() < -4 ? 12 : 15; // slot 114
+			// Deliberate change: the executable asks the type unchecked;
+			// without one no bracket is drawn here.
+			TechnoTypeClass const * const type = GetTechnoType(); // slot 33
+			CoordStruct extent{};
+			if (type != nullptr) {
+				type->Dimension2(&extent); // type slot 31
+			}
+			int const halfX = extent.X / 2;
+			int const halfY = extent.Y / 2;
+			unsigned const color = PaletteEntry(ShapeButtonClass::PalettePal, colour); // 0x87F6C4
+			CoordStruct where;
+			CoordStruct const centre = *GetCoords(&where); // slot 18
+			int const left = centre.X - halfX;
+			int const right = centre.X + halfX;
+			int const back = centre.Y - halfY;
+			int const front = centre.Y + halfY;
+			int const top = centre.Z + extent.Z;
+			// The class is asked again: the infantry variants of both line
+			// sets (0x6F59FE..0x6F5E0B) follow an answer of Building and
+			// are never reached.
+			bool const lines = type != nullptr;
+			if (WhatAmI() != AbstractType::Infantry && lines) {
+				// Each corner made with Vector3D<int>'s constructor
+				// (0x41C230); the near corner twice.
+				CoordStruct const nearCorner{right, front, centre.Z};
+				Draw_Quarter_Lines(nearCorner, CoordStruct{left, front, centre.Z}, color); // 0x6F5EF0
+				Draw_Quarter_Lines(nearCorner, CoordStruct{right, back, centre.Z}, color);
+				Draw_Quarter_Lines(CoordStruct{left, front, centre.Z}, CoordStruct{left, front, top}, color);
+				Draw_Quarter_Lines(CoordStruct{right, back, centre.Z}, CoordStruct{right, back, top}, color);
+			}
+			// slot 274 with the location and bounds: nothing for every class.
+			if (Health > 0 && (Owner->IsAlliedWith(HouseClass::CurrentPlayer) || RulesClass::Instance->EnemyHealth)) { // +0x6C, +0x21C; 0x4F9A50; +0x17E6
+				vt_entry_448(location, bounds);
+			}
+			if (WhatAmI() != AbstractType::Infantry && lines) {
+				// Three lines from the top's near corner's neighbours, each a
+				// quarter of the way toward a corner: inline here (the point
+				// as three CoordStruct sums, 0x6CE240, and a division by 4,
+				// 0x710700; drawn from its higher end), the same as
+				// Draw_Quarter_Line (0x6F6030).
+				CoordStruct const topCorner{right, front, top};
+				Draw_Quarter_Line(CoordStruct{right, front, centre.Z}, topCorner, color);
+				Draw_Quarter_Line(CoordStruct{right, back, top}, topCorner, color);
+				Draw_Quarter_Line(CoordStruct{left, front, top}, topCorner, color);
+			}
+		}
+		DrawHealthBar(location, bounds, false); // slot 275
+	}
+	// The health of the object under the mouse, unless selected: shown
+	// when not disguised to the player, or disguised with a house to show
+	// (slot 52 with true).
+	if (IsMouseHovering && !IsSelected) { // +0x431
+		if (!IsDisguisedAs(HouseClass::CurrentPlayer) || GetDisguiseHouse(true) != nullptr) {
+			DrawHealthBar(location, bounds, true);
+		}
+	}
+	// The talk bubble over its object while its timer runs.
+	if (TalkBubbleObject == this && TalkBubbleKind > 0 && TalkBubbleTimer.GetSystemTimeLeft() > 0) { // 0xB0EB38, 0xB0EB3C; 0xB0EA70, 0x4F1B20
+		CC_Draw_Shape(DSurface::Temp, ShapeButtonClass::PalettePal, FileSystem::TALKBUBL_SHP, TalkBubbleKind - 1, location, bounds,
+			0x600, nullptr, 0, 0, 1000, 0, nullptr, 0, 0, 0); // 0x87F6C4; 0xAC1484
+	}
 }

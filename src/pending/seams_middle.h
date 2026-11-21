@@ -38,6 +38,9 @@ class CCFileClass;
 class CCINIClass;
 class FileClass;
 class VoxLib;
+namespace NetShare {
+struct ListCell;
+}
 struct StorageClass;
 
 namespace Seam {
@@ -121,12 +124,21 @@ namespace Seam {
 // keyboard commands of command/commandkeys.cpp call them directly. No
 // forwarder is open here.)
 
-// Wave 20b (middle range): the file sender the random map's preview
-// uses.
-// (?) A file sent to the other players of a network game (0x694760, a
-// __fastcall: the name in ECX, `kind` in EDX, two flags on the stack;
-// "Calling Send_Remote_File to send the preview"). Caller:
-// NetShare::Send_Preview (0x5E7EB0: "Preview.bin", 3, true, false).
-bool Send_Remote_File(char const * name, int kind, bool first, bool second);
+// (Wave 20b's file sender, 0x694760 Send_Remote_File, was closed in wave
+// 21b: session/sendfile.cpp.)
+
+// Wave 21b (middle range): the lobby's player list.
+// (The list cell's constructor 0x600630 was closed in wave 21b:
+// OwnerDraw::Construct_List_Cell in ui/ownerdraw.h.)
+// (?) The value an owner-drawn dialog `window` was pushed with (the
+// element of OwnerDraw's dialog dictionary (0xAC1B00) keyed by the window,
+// its +0x6C), 0 for a window it does not hold (0x60D320, `window` in ECX).
+// Caller: NetShare::Refresh_Player_List (0x5DAFE0).
+int OwnerDraw_Dialog_Value(void * window);
+// (?) The internet game's accept request: unless this computer's player
+// accepted (0x77EBA0), the top dialog's start button (0x59F) sent 0x4DC
+// with 1 and GUI text 0x7212 of wonline.cpp printed (0x7A2750). Caller:
+// NetShare::Request_Accept (0x5E36E0).
+void WOL_Ask_Guest_To_Accept();
 
 } // namespace Seam

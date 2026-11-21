@@ -9,7 +9,12 @@
 // host with a bad ping), the squads (clan and world domination games), the
 // events, and the failure path (the message box for mismatched
 // scenarios, the reports, EV_EXIT, the away state). The seams it reaches
-// are answered by handlers; the online objects are the recorders of
+// are answered by handlers; the network's set-up (NetShare::Init_Network,
+// 0x52F3F0) and the pregame set-up (NetShare::Pregame_Setup, 0x5E7460),
+// converted in wave 21b, run for real and are seen by their effects (the
+// session's InLobby and a UDP interface; the scenario's TechLevel, RA2MD.INI
+// written in this test's own directory w21w_gamestart.d). The online
+// objects are the recorders of
 // w21w_fakes.h, the chat output the stand-in list boxes of
 // w20w_chatlist.h, the strings a table of w20w_strings.h. Expected values
 // by hand from the disassembly. The dialog procedure (0x793280) is not in
@@ -21,6 +26,7 @@
 // VERIFIES 0x794BA0
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
+#include "event/eventclass.h"
 #include "game/initialvalues.h"
 #include "ipx/commbufferclass.h"
 #include "ipx/ipxaddressclass.h"
@@ -31,11 +37,14 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
+#include "scenario/scenarioclass.h"
 #include "session/globalpackettype.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
 #include "session/wolaway.h"
+#include "winsock/udpinterfaceclass.h"
+#include "winsock/winsockinterfaceclass.h"
 #include "ui/dialogshims.h"
 #include "ui/ui.h"
 #include "w20w_chatlist.h"
@@ -44,10 +53,13 @@
 #include "wol/eventsinks.h"
 #include "wol/gamestart.h"
 #include "wol/lists.h"
+#include "ui/ownerdraw.h"
 
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 
 namespace {
@@ -201,8 +213,23 @@ void TestProc()
 	Messages.clear();
 	Destroyed.clear();
 	Shown.clear();
-	std::vector<void *> marked;
-	Pending::Handler mark(0x608440, [&marked](void * window) { marked.push_back(window); });
+	// The mark (OwnerDraw::MarkDialog, 0x608440, converted in wave 21b)
+	// sets the byte at +0xD4 of the dialog's entry in OwnerDraw::Dialogs:
+	// a one-bucket dictionary holds the verification dialog.
+	using Dict = Dictionary<void *, OwnerDrawDialogElement>;
+	static Dict::Node entry;
+	static Dict::Node * buckets[1];
+	entry.Key = &Verify;
+	entry.Value.SetUnknown0D4(false);
+	entry.Next = nullptr;
+	buckets[0] = &entry;
+	Dict & dialogs = OwnerDraw::Dialogs;
+	Dict const saved = dialogs;
+	dialogs.Table = buckets;
+	dialogs.TableSize = 1;
+	dialogs.TableBits = 0;
+	dialogs.HashFunction = [](void * const &) -> unsigned { return 0; };
+	dialogs.Count = 1;
 	WOL::NodeConnected[0] = 1;
 	WOL::NodeConnected[5] = 1;
 	Check("proc: erase", WOL::Verify_Dialog_Proc(&Verify, 0x14, 0, 0) == 1);
@@ -217,7 +244,7 @@ void TestProc()
 		&& Messages[1].Window == &Boxes[0] && Messages[1].Message == 0xF1 && Messages[1].WParam == 0
 		&& Messages[2].Window == &Boxes[1] && Messages[2].LParam == reinterpret_cast<std::intptr_t>(&Nodes[1])
 		&& Messages[4].Window == &Verify && Messages[4].Message == 0x4A9 && Messages[4].LParam == 1);
-	Check("proc: start: marked and shown", marked == std::vector<void *>{&Verify} && Shown.size() == 1
+	Check("proc: start: marked and shown", entry.Value.Unknown0D4() && Shown.size() == 1
 		&& Shown[0].first == &Verify && Shown[0].second == 5);
 
 	// WM_COMMAND: the box keeps the state of its byte (SendDlgItemMessage:
@@ -242,6 +269,7 @@ void TestProc()
 	Check("proc: other ids", Messages.empty());
 	Checked = 0;
 	std::memset(WOL::NodeConnected, 0, sizeof(WOL::NodeConnected));
+	dialogs = saved;
 }
 
 void TestUsersToSession()
@@ -394,13 +422,9 @@ struct StartSeams
 	bool Verified = true;
 	int Negotiated = 0;
 	bool VerifiedSeen = false;
-	int Networks = 0;
-	int Pregames = 0;
 	std::vector<std::u16string> Boxes;
 	Pending::Handler VerifyH;
 	Pending::Handler NegotiateH;
-	Pending::Handler NetworkH;
-	Pending::Handler PregameH;
 	Pending::Handler BoxH;
 
 	StartSeams()
@@ -409,11 +433,6 @@ struct StartSeams
 			VerifiedSeen = verified;
 			return Negotiated;
 		})
-		, NetworkH(0x52F3F0, [this]() -> bool {
-			++Networks;
-			return true;
-		})
-		, PregameH(0x5E7460, [this]() { ++Pregames; })
 		, BoxH(0x5E2CD0, [this](WideChar const * text, int kind, bool (*service)(), bool flag) -> int {
 			Boxes.push_back(std::u16string(text) + (kind == 0 && service != nullptr && !flag ? u"" : u"?"));
 			return 0;
@@ -422,9 +441,40 @@ struct StartSeams
 	}
 };
 
+// The network brought up again (NetShare::Init_Network, wave 21b): the
+// session in the lobby, a UDP interface made, the IPX manager's timing
+// (every 30 ticks, a 600-tick time-out). The interface is deleted and the
+// marks cleared after the look.
+bool Networked()
+{
+	SessionClass & session = SessionClass::Instance;
+	IPXManagerClass const & ipx = IPXManagerClass::Instance;
+	bool const ok = session.InLobby && dynamic_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance) != nullptr
+		&& ipx.RetryDelta == 0x1E && ipx.Timeout == 600;
+	delete WinsockInterfaceClass::Instance;
+	WinsockInterfaceClass::Instance = nullptr;
+	session.InLobby = false;
+	return ok;
+}
+
+// The pregame set-up run (NetShare::Pregame_Setup, wave 21b): the
+// scenario's TechLevel the session's ScenarioIndex (6 from FreshStart),
+// the players counted, bits 6 and 7 of the special flags set.
+bool Pregamed()
+{
+	SessionClass const & session = SessionClass::Instance;
+	return ScenarioClass::Instance->TechLevel == 6 && session.MPlayerCount == NodeNameType::Array.Count
+		&& (EventClass::SpecialFlags & 0xC0u) == 0xC0u;
+}
+
 void FreshStart()
 {
 	SessionClass & session = SessionClass::Instance;
+	session.InLobby = false;
+	session.Config.ScenarioIndex = 6;
+	session.MPlayerCount = -1;
+	ScenarioClass::Instance->TechLevel = -1;
+	EventClass::SpecialFlags = 0;
 	session.GameMode = 4;
 	session.unknown_0C = 0;
 	session.UseRouter = false;
@@ -473,7 +523,7 @@ void TestStartGuest()
 	Check("guest: statistics cleared, options, frame", session.MPStats[3].Resends == 0 && RouteServer::Port == 1237
 		&& GameOptionsClass::Instance.GameSpeed == 2 && Unsorted::CurrentFrame == 0);
 	Check("guest: clan squads", std::strcmp(WOL::Squad1, "Me,") == 0 && std::strcmp(WOL::Squad2, "Host,") == 0);
-	Check("guest: started", seams.VerifiedSeen && seams.Pregames == 1 && seams.Networks == 0 && chat.Leaves == 1
+	Check("guest: started", seams.VerifiedSeen && Pregamed() && !session.InLobby && chat.Leaves == 1
 		&& WOL::ChatMuted && !WOL::StartRequested && !WOL::StartingGame && WOL::ChatHeld == 1);
 	Check("guest: EV_STARTGAME", Events == std::vector<void *>{WOL::Events[WOL::EventStartGame]});
 	Check("guest: verify results reset", WOL::ConnectResults[0] == -1 && WOL::ConnectResults[7] == -1);
@@ -541,7 +591,8 @@ void TestStartFails()
 	WOL::Start_Game_Now();
 	Check("fail: mismatch told", seams.Boxes == std::vector<std::u16string>{u"no match"} && !seams.VerifiedSeen);
 	Check("fail: reset", WOL::GamePhase == 0 && !WOL::GameStartSent && !WOL::StartRequested && !WOL::StartingGame
-		&& WOL::ChatMuted && WOL::ChatHeld == 0 && seams.Networks == 1 && seams.Pregames == 0);
+		&& WOL::ChatMuted && WOL::ChatHeld == 0 && !Pregamed());
+	Check("fail: the network brought up again", Networked());
 	Check("fail: reported", Texts(Output) == std::vector<std::u16string>{u"failed to talk"});
 	Check("fail: EV_EXIT, channel left", Events == std::vector<void *>{WOL::Events[WOL::EventExit]} && chat.Leaves == 1);
 	Check("fail: not away", !WOL::IsAway && WOL::AwayMessage == u"");
@@ -554,6 +605,7 @@ void TestStartFails()
 	seams.Verified = true;
 	WOL::Start_Game_Now();
 	Check("fail: no box for 1", seams.Boxes.size() == 1 && seams.VerifiedSeen);
+	Check("fail: verified, the network brought up again", Networked() && !Pregamed());
 	Check("fail: quick match: away, match reset", WOL::IsAway && WOL::AwayMessage == u"in a quick match"
 		&& WOL::MatchState == 0xB && WOL::ChatHeld == 1);
 	WOL::IsAway = false;
@@ -594,6 +646,15 @@ int main()
 	WOL::Events[WOL::EventExit] = &exitEvent;
 	WOL::Events[WOL::EventStartGame] = &startEvent;
 	WOL::PumpHeld = true;
+	// Init_Network writes RA2MD.INI where the test runs: a directory of its own.
+	mkdir("w21w_gamestart.d", 0755);
+	if (chdir("w21w_gamestart.d") != 0) {
+		std::printf("FAIL cannot enter w21w_gamestart.d\n");
+		return 1;
+	}
+	ScenarioClass scenario;
+	ScenarioClass * const savedScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &scenario; // Pregame_Setup writes its TechLevel
 	{
 		W20wChat::Scope boxes;
 		W20wChat::Boxes() = {&Output};
@@ -607,6 +668,11 @@ int main()
 		TestStartHost();
 		TestStartDefaults();
 		TestStartFails();
+	}
+	ScenarioClass::Instance = savedScenario;
+	if (chdir("..") != 0) {
+		std::printf("FAIL cannot leave w21w_gamestart.d\n");
+		return 1;
 	}
 	WOL::PumpHeld = false;
 	WOL::Events[WOL::EventExit] = nullptr;

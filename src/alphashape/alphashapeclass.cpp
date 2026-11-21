@@ -7,6 +7,7 @@
 #include "types/objecttypeclass.h"
 #include "types/technotypeclass.h"  // ClassID
 
+// gamemd 0x4208E0 AlphaShapeClass::Array initializer (?)
 DynamicVectorClass<AlphaShapeClass *> AlphaShapeClass::Array;
 unsigned char AlphaShapeClass::BlendTable[0x10000];
 bool AlphaShapeClass::BlendTableBuilt = false;

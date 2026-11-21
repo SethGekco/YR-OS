@@ -4121,6 +4121,70 @@ from 14 to 16. The ledger stands at 15,512 converted or verified functions,
   (0x52F3F0, 0x5E2CD0, 0x5E7460, 0x5E7920, 0x608440, 0x7B82E0); the modem
   registry entry 0x5BB6E0; `_rand` 0x7CB4AA.
 
+## Decisions of wave 21b (2026-11-21)
+
+Three range agents at once: lower (40 functions, 9,425 bytes,
+`tests/w21l_*`), middle (88 functions, 17,287 bytes, `tests/w21m_*`) and
+upper (17 functions, 21,320 bytes, `tests/w21u_*`). Pending seams went from
+16 to 15. The ledger stands at 15,657 converted or verified functions, 83.8%
+of code bytes, and 1,276 tests.
+
+- Lower: the CD functions (ForceAvailable, InsertCDDialog, SwapToDisk
+  0x4791F0, IsAvailable, VolumeCheck) and Game::Free_Disk_Space behind a
+  `platform/disk` shim; BuildingClass DrawAgain 0x43D030 and Mission_Selling
+  0x449C30; IsometricTileTypeClass slots 32 and 35; InfantryClass
+  IsFullyLoaded, UnloadTiberiumTo and WriteINI 0x51FEF0; 26 static
+  initializers; the InfantryClass Update paths of wave 21a pinned.
+- Middle: HouseClass::Write_INI 0x501210 and the owner alliance pair;
+  NetShare::Init_Network 0x52F3F0 and Pregame_Setup 0x5E7460; BitArray and
+  Primes; MapSeedClass::MakeCliffRegions, RMG CellsRect and MarkTile; the
+  modem lobby (ModemGuest and ModemHost readers, Process, Send_Options,
+  Send_Chat); MPCooperativeClass slots; MSBinkAnim and MSVQAnim; the lobby
+  packets, player list (Refresh_Player_List 0x5DAFE0), rows and observer
+  helpers; LAN_Options_Text 0x5DBB60; OverlayTypeClass::LoadFromINI
+  0x5FE770.
+- Upper: UnitClass SetDestination 0x741970 and UpdatePosition 0x739EC0;
+  TechnoClass::DrawExtras 0x6F5190; Send_Remote_File 0x694760 (a scripted
+  packet exchange); the WOL channel list (Refresh_Channel_List 0x781480,
+  Channel_Hidden, Update_Channel_Limit), Join_Channel and Join_Best_Lobby
+  0x788A30; the OwnerDraw flags, list cell and item text; the seams_wol
+  forwarders 0x608440, 0x52F3F0 and 0x5E7460 closed. The central pass closed
+  the list cell forwarder 0x600630.
+- Modelling: the ModemHost and ModemGuest names come from the trace texts,
+  and host and guest share one packet layout; TechnoClass vt_entry_448 takes
+  the health-bar area (location, bounds); a constructor of a struct declared
+  in another range's header is a placement function in the owning range's
+  header; CCFileClass::CDCheck still goes through
+  Platform::CD_ForceAvailable, the real CD::ForceAvailable is ready for its
+  callers.
+- Deliberate changes, each commented: the unbounded strcpy, wcscpy and
+  sprintf copies are bounded (Write_INI's section buffer, the ExInfo copy,
+  Join_Channel's key); Send_Remote_File zeroes its packets and receives a
+  whole packet (the executable overruns a 0x1B8-byte buffer);
+  Refresh_Channel_List sorts a vector (the executable writes through a
+  failed new); null guards in MSBinkAnim, MSVQAnim, CampaignOfChosenMap,
+  UnloadTiberiumTo and WriteINI; Mission_Selling drops a dead per-passenger
+  "where" that read past the foundation list.
+- Quirks kept: a sold vehicle that cannot be put down stays in limbo, and a
+  sold cloak generator ends with CloakRadius 1; InfantryClass WriteINI asks
+  only InLimbo; IsFullyLoaded counts NaN as full; overlay DamageLevels is
+  read from the art INI under ImageFile; Write_INI takes the house index
+  modulo 32; Channel_Hidden orders modes 12 and 13 the other way round;
+  DrawExtras' infantry branch is unreachable.
+- Test rules: W10a's Clear ground has Cost[0] = 0, so a real vehicle of
+  SpeedType 0 needs it set to 1 to Unlimbo; World::Reset keeps the cells'
+  occupation flags, so clear them between cases that put soldiers down;
+  global type and house objects in a test are `*new` and never deleted;
+  tests that reach Init_Network write RA2MD.INI and so run in their own
+  `<test>.d`; the random-map grid fixture allocates 18 x 18 records.
+- Owed to the next pass: the sound system start 0x406B10 (with the
+  DirectSound driver tables); the lobby dialog procedures 0x5E3D10,
+  0x5E00B0, 0x5EC9F0 and 0x5ED5A0; LoadOptionsClass::Process 0x558DD0; the
+  WOL refreshes 0x783C80 and 0x795CD0 with Choose_Best_Lobby 0x788180; the
+  open seams 0x5E2CD0, 0x5E7920, 0x5BB6E0, 0x60D320, 0x7A2750, 0x623CD0,
+  0x6B0DB0 and 0x7B82E0; the vector instantiations the middle range listed;
+  `_rand` 0x7CB4AA.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

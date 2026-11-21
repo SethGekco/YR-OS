@@ -10,7 +10,10 @@
 // 5 and the rest), the team and locale queries (due rules, ten from the
 // back, the cut at 9 characters, over 200 dropped), the world domination
 // state every 30 seconds, the objects' pumps, the channel's extra
-// information every 10 seconds, the users' pings and the start. The online
+// information every 10 seconds, the users' pings and the start (with no
+// users the network brought up again: NetShare::Init_Network, 0x52F3F0,
+// converted in wave 21b, runs for real and is seen by its effects; it
+// writes RA2MD.INI in this test's own directory w21w_pump.d). The online
 // objects are the recorders of w21w_fakes.h, the chat output the stand-in
 // list boxes of w20w_chatlist.h, the strings a table of w20w_strings.h.
 // Expected values by hand from the disassembly.
@@ -24,6 +27,7 @@
 // VERIFIES 0x77F900
 #include "game/buildinfo.h"
 #include "game/initialvalues.h"
+#include "ipx/ipxmanagerclass.h"
 #include "platform/com.h"
 #include "platform/registry.h"
 #include "platform/window.h"
@@ -36,12 +40,16 @@
 #include "w20w_chatlist.h"
 #include "w20w_strings.h"
 #include "w21w_fakes.h"
+#include "winsock/udpinterfaceclass.h"
+#include "winsock/winsockinterfaceclass.h"
 #include "wol/lists.h"
 
 #include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <string>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 
 namespace {
@@ -456,27 +464,47 @@ void TestPings()
 	InitialValues::g_b73e40 = Wstring();
 }
 
+// The network brought up again (NetShare::Init_Network, wave 21b): the
+// session in the lobby, a UDP interface made, the IPX manager's timing
+// (every 30 ticks, a 600-tick time-out). The interface is deleted and the
+// marks cleared after the look.
+bool Networked()
+{
+	SessionClass & session = SessionClass::Instance;
+	IPXManagerClass & ipx = IPXManagerClass::Instance;
+	bool const ok = session.InLobby && dynamic_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance) != nullptr
+		&& ipx.RetryDelta == 0x1E && ipx.Timeout == 600;
+	delete WinsockInterfaceClass::Instance;
+	WinsockInterfaceClass::Instance = nullptr;
+	session.InLobby = false;
+	ipx.RetryDelta = 0;
+	ipx.Timeout = 0;
+	return ok;
+}
+
 void TestStart()
 {
-	int networks = 0;
-	Pending::Handler network(0x52F3F0, [&networks]() -> bool {
-		++networks;
-		return true;
-	});
+	SessionClass & session = SessionClass::Instance;
+	IPXManagerClass & ipx = IPXManagerClass::Instance;
+	session.InLobby = false;
+	ipx.RetryDelta = 0;
+	ipx.Timeout = 0;
 	WOL::Users.Clear();
 	WOL::GamePhase = 2;
 	WOL::StartRequested = true;
 	WOL::StartingGame = true;
 	Pump();
-	Check("start: already starting", networks == 0 && WOL::StartRequested);
+	Check("start: already starting", !session.InLobby && WinsockInterfaceClass::Instance == nullptr
+		&& WOL::StartRequested);
 	WOL::StartingGame = false;
 	WOL::GameStartSent = true;
 	Pump();
-	Check("start: no users: back to phase 0", networks == 1 && WOL::GamePhase == 0 && !WOL::StartRequested
+	Check("start: no users: back to phase 0", WOL::GamePhase == 0 && !WOL::StartRequested
 		&& !WOL::StartingGame && !WOL::GameStartSent);
+	Check("start: no users: the network brought up again", Networked());
 	WOL::StartRequested = true;
 	Pump();
-	Check("start: phase 0: not asked", networks == 1);
+	Check("start: phase 0: not asked", !session.InLobby && WinsockInterfaceClass::Instance == nullptr);
 	WOL::StartRequested = false;
 }
 
@@ -485,6 +513,12 @@ void TestStart()
 int main()
 {
 	TestInitializers();
+	// Init_Network writes RA2MD.INI where the test runs: a directory of its own.
+	mkdir("w21w_pump.d", 0755);
+	if (chdir("w21w_pump.d") != 0) {
+		std::printf("FAIL cannot enter w21w_pump.d\n");
+		return 1;
+	}
 	W20wStrings::Scope strings({{"WOL:MatchTimeout", u"match timed out"}});
 	auto * const savedItems = Platform::DialogItemHandler;
 	Platform::DialogItemHandler = &Item;
@@ -505,6 +539,10 @@ int main()
 		TestExInfoSent();
 		TestPings();
 		TestStart();
+	}
+	if (chdir("..") != 0) {
+		std::printf("FAIL cannot leave w21w_pump.d\n");
+		return 1;
 	}
 	WOL::PumpHeld = false;
 	Platform::DialogItemHandler = savedItems;

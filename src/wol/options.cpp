@@ -23,33 +23,17 @@ namespace {
 // The caller's buffer (NetShare::Send_Game_Options: 0x208 bytes).
 std::size_t const BufferSize = 0x208;
 
-// The session's string at +0x8AA (0xA8BAE2). MERGE: that member is not
-// declared in session/sessionclass.h yet (another agent's header; NEEDS);
-// until it is, the text is empty.
-template<class Session>
-char const * Session_8AA(Session const & session)
+// The session's string at +0x8AA (0xA8BAE2).
+char const * Session_8AA(SessionClass const & session)
 {
-	if constexpr (requires { session.unknown_8AA[0]; }) {
-		return session.unknown_8AA;
-	} else {
-		(void)session;
-		return "";
-	}
+	return session.unknown_8AA;
 }
 
 // The session's word at +0x2FF8 for row `row` (0xA8E230, eight words in
-// YRpp's unknown_2854 run). MERGE: not declared in session/sessionclass.h
-// yet (NEEDS: unknown_2FF8[8]); until it is, 0.
-template<class Session>
-unsigned Session_2FF8(Session const & session, int row)
+// YRpp's unknown_2854 run).
+unsigned Session_2FF8(SessionClass const & session, int row)
 {
-	if constexpr (requires { session.unknown_2FF8[0]; }) {
-		return static_cast<unsigned>(session.unknown_2FF8[row]);
-	} else {
-		(void)session;
-		(void)row;
-		return 0;
-	}
+	return static_cast<unsigned>(session.unknown_2FF8[row]);
 }
 
 // sprintf (0x7C8EF4) at the end of OptionsPlayerText (unbounded there;

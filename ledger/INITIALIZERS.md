@@ -93,8 +93,8 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 131 |
-| inlined constructor of an unnamed class | 18 |
+| declared in src/ already | 133 |
+| inlined constructor of an unnamed class | 16 |
 | the constructor builds a base or member of the object; the object's own constructor is inlined | 5 |
 | the constructor is not named (FUN_) | 1 |
 | argument &stack[-4] is not a constant | 1 |
@@ -106,7 +106,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-185 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 259 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+187 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 260 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886f90 (constant DSurface::SidebarBounds): src/graphics/surface.h, src/power/powerclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
 - 0x886f94 (constant): src/power/powerclass.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
@@ -141,7 +141,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89c808 (constant): src/building/buildingctor.cpp
 - 0x89c818 (constant): src/building/buildingclass.cpp, src/building/buildingclass.h, src/building/buildingdestroy.cpp, src/building/buildingexit.cpp, src/building/buildingkickout.cpp, src/building/buildingmissile.cpp, src/building/buildingoccupants.cpp, src/building/buildingplace.cpp, src/building/buildingrally.cpp, src/building/buildingrepair.cpp, src/building/buildingsmall.cpp, src/building/buildingupdate.cpp, src/techno/technoclass.cpp, src/techno/technoclass.h
 - 0x89c820 (computed): src/building/buildingrepairstation.cpp
-- 0x89c848 (constant): src/building/buildingbib.cpp, src/building/buildingclass.cpp, src/building/buildingclass.h, src/building/buildingcloak.cpp, src/building/buildingctor.cpp, src/building/buildingdestroy.cpp, src/building/buildingfires.cpp, src/building/buildingkickout.cpp, src/building/buildingreceive.cpp, src/building/buildingslots.cpp, src/building/buildingunlimbo.cpp
+- 0x89c848 (constant): src/building/buildingbib.cpp, src/building/buildingclass.cpp, src/building/buildingclass.h, src/building/buildingcloak.cpp, src/building/buildingctor.cpp, src/building/buildingdestroy.cpp, src/building/buildingfires.cpp, src/building/buildingkickout.cpp, src/building/buildingreceive.cpp, src/building/buildingselling.cpp, src/building/buildingslots.cpp, src/building/buildingunlimbo.cpp
 - 0x89c870 (constant): src/building/buildingslots.cpp
 - 0x89c8a0 (constant): src/buildingtype/buildingtypeclass.cpp, src/buildingtype/buildingtypeimage.cpp
 - 0x89c8b0 (constant): src/buildingtype/buildingtypesmall.cpp
@@ -167,9 +167,10 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89f694 (constant): src/cell/cellclass.cpp
 - 0x89f698 (constant): src/building/buildingkickout.cpp, src/building/buildingplace.cpp, src/cell/cellclass.cpp, src/map/mapbridges.cpp, src/techno/technodeploy.cpp
 - 0x89f69c (constant): src/building/buildingkickout.cpp
-- 0x89f6a0 (constant): src/anim/animflaming.cpp, src/map/mapbridges.cpp, src/techno/technodeploy.cpp, src/unit/unitunload.cpp
+- 0x89f6a0 (constant): src/anim/animflaming.cpp, src/map/mapbridges.cpp, src/techno/technodeploy.cpp, src/unit/unitdestination.cpp, src/unit/unitunload.cpp
 - 0x89f6a4 (constant): src/unit/unitdeploy.cpp, src/unit/unitmouse.cpp, src/unit/unittrydeploy.cpp
 - 0x89f6d8 (constant Unsorted::AdjacentCoord): src/cell/cellclass.cpp, src/cell/cellclass.h, src/infantry/infantryposition.cpp, src/infantry/infantryupdate.cpp, src/locomotion/hoverlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/walklocomotionclass.cpp, src/map/mapclass.cpp, src/unit/unittube.cpp
+- 0x89f6f0 (constant): src/building/buildingselling.cpp
 - 0x89f7f8 (constant): src/crate/crate.cpp, src/crate/crate.h
 - 0x8a0180 (computed DiskLaserClass::DrawCoords): src/disklaser/disklaserclass.cpp
 - 0x8a03f8 (constant): src/display/displayaction.cpp, src/display/displayclass.cpp, src/map/mapclass.h, src/map/mapsearch.cpp
@@ -222,7 +223,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xa9fa90 (computed): src/super/supereffects.cpp
 - 0xaa013c (computed): src/ionblast/ionblastclass.cpp
 - 0xaa06d0 (constant): src/isotile/isometrictileclass.cpp, src/isotile/isometrictileclass.h
-- 0xaa105c (constant): src/cell/cellclass.cpp, src/isotiletype/isometrictiletypeclass.cpp
+- 0xaa105c (constant): src/cell/cellclass.cpp, src/isotiletype/isometrictiletypeclass.cpp, src/isotiletype/isometrictiletypeclass.h
 - 0xabc210 (constant): src/isotiletype/isotiledraw.cpp
 - 0xabc5a8 (constant): src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
 - 0xabc5dc (computed): src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
@@ -348,9 +349,9 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb0fe10 (constant): src/tactical/tacticalposition.cpp
 - 0xb0fe38 (constant): src/tactical/tacticalposition.cpp
 - 0xb1cfa8 (constant): src/unit/unitclass.cpp, src/unit/unitdrawshp.cpp, src/unit/unitdrawvxl.cpp
-- 0xb1cfb8 (constant): src/unit/unitclass.h, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp, src/unit/unitslots19.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp
+- 0xb1cfb8 (constant): src/unit/unitclass.h, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitdestination.cpp, src/unit/unitposition.cpp, src/unit/unitslots13.cpp, src/unit/unitslots19.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp
 - 0xb1cfc0 (constant): src/techno/technodraw.cpp, src/techno/technovoxel.cpp, src/unit/unitclass.h, src/unit/unitdrawshp.cpp, src/unit/unitdrawvxl.cpp, src/unit/unitslots.cpp
-- 0xb1cfe8 (constant): src/unit/unitai.cpp, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp
+- 0xb1cfe8 (constant): src/unit/unitai.cpp, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitposition.cpp, src/unit/unitslots13.cpp
 - 0xb1d008 (computed): src/unit/unitdrawvxl.cpp
 - 0xb1d0ac (computed): src/unit/unitclass.cpp, src/unit/unitdraw.cpp, src/unit/unitdrawvxl.cpp, src/unit/unitini.cpp, src/unit/unitmouse.cpp
 - 0xb1d0b8 (computed): src/unit/unitdeploy.cpp

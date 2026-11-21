@@ -178,7 +178,7 @@ int main()
 
 	// Slots 184, 274, 287, 298, 307: nothing happens.
 	techno.GotHijacked();
-	techno.vt_entry_448(1, 2);
+	techno.vt_entry_448(nullptr, nullptr);
 	techno.vt_entry_47C(reinterpret_cast<AbstractClass *>(&bystander));
 	techno.ClearMegaMissionData();
 	techno.UpdateAttackMove();

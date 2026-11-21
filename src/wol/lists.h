@@ -176,6 +176,16 @@ extern int LastLocaleQueryTime;     // 0xB7617C
 // not converted) reads them. Named by behavior.
 extern List<int> ChannelListRequests; // 0xB76520
 
+// (?) The channels the chat object last listed (0xB76AE0, TChannel
+// elements of 0x10C bytes; zeroed by the start-up initializer 0x77B980).
+// Refresh_Channel_List shows them. Named by behavior.
+extern List<TChannel> Channels; // 0xB76AE0
+
+// (?) The quick lobbies the chat object listed (0xB73E10; zeroed by the
+// start-up initializer 0x77B940); WOL::LobbyNames follows it in the
+// executable. Choose_Best_Lobby picks from them. Named by behavior.
+extern List<TChannel> LobbyChannels; // 0xB73E10
+
 // (?) The copy First_Flagged_User leaves (0xB777B0, 0x6C bytes). Named by
 // behavior.
 extern TUser FlaggedUser; // 0xB777B0

@@ -782,6 +782,60 @@ bool InfantryClass::IsHarvesting() const
 	return GetCurrentMission() == Mission::Harvest; // slot 97
 }
 
+// gamemd 0x522D30 InfantryClass::IsFullyLoaded() const (?)
+bool InfantryClass::IsFullyLoaded() const
+{
+	// fcompl 1.0 (0x7E1718), then C3 alone is tested: equal, or unordered
+	// (a NaN answer counts as full).
+	double const share = GetStoragePercentage(); // slot 173
+	return share == 1.0 || share != share;
+}
+
+#include "runtime/fpu.h"
+#include "session/sessionclass.h"
+
+// gamemd 0x522D50 InfantryClass::UnloadTiberiumTo(TechnoClass *) (?)
+void InfantryClass::UnloadTiberiumTo(TechnoClass * master)
+{
+	bool gave = false;
+	int slot = Tiberium.FirstUsedSlot(); // +0x33C; 0x6C9820
+	while (slot != -1) {
+		HouseClass * const house = master->Owner; // +0x21C
+		int purifiers = house->NumOrePurifiers; // +0x538C
+		if (!house->IsHumanPlayer && SessionClass::Instance.GameMode != 0) { // +0x1EC; 0xA8B238
+			// The AI's virtual purifiers for its difficulty. The original
+			// reads the entry unchecked; an index outside the list adds
+			// nothing here.
+			DynamicVectorClass<int> const & virtuals = RulesClass::Instance->AIVirtualPurifiers; // +0x1320
+			int const difficulty = house->AIDifficulty; // +0x184
+			if (difficulty >= 0 && difficulty < virtuals.Count) {
+				purifiers += virtuals.Items[difficulty];
+			}
+		}
+		// The loop only runs for a used slot; the original still tests
+		// it for -1 each time.
+		float const amount = Tiberium.GetAmount(slot); // 0x6C9680
+		// fild purifiers, fmul PurifierBonus, fmul amount, fstp DWORD.
+		float const bonus = FPU::Chop_To_Float(FPU::Chop_Multiply(
+			FPU::Chop_Multiply(static_cast<double>(purifiers), RulesClass::Instance->PurifierBonus), amount)); // +0xF3C
+		float const removed = Tiberium.RemoveAmount(amount, slot); // 0x6C96B0
+		if (removed > 0.0f) {
+			gave = true;
+			house->GiveTiberium(removed, slot); // 0x4F9610
+			if (bonus > 0.0f) {
+				house->GiveTiberium(bonus, slot);
+			}
+		}
+		// Quirk kept: a used slot whose whole amount comes off as 0 or
+		// less would be found again for ever (RemoveAmount of a slot's
+		// own amount always takes it).
+		slot = Tiberium.FirstUsedSlot();
+	}
+	if (gave) {
+		master->UpdateRefinerySmokeSystems(); // slot 282
+	}
+}
+
 // gamemd 0x521C10 InfantryClass::Panic()
 // (Ghidra's FUN_00521C10; slot 326.)
 void InfantryClass::Panic()

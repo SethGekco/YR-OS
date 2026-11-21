@@ -18,6 +18,7 @@
 #include "runtime/pending.h"
 #include "session/globalpackettype.h"
 #include "session/netsharechat.h"
+#include "session/netsharesetup.h"
 #include "session/nodenametype.h"
 #include "session/ownertalkclass.h"
 #include "session/sessionclass.h"
@@ -182,7 +183,7 @@ std::intptr_t WOL::Verify_Dialog_Proc(void * dialog, unsigned message, std::uint
 			Platform::Send_Message(box, 0xF1, 0, 0); // BM_SETCHECK
 		}
 		Platform::Send_Message(dialog, 0x4A9, 0, 1);
-		Seam::OwnerDraw_Mark_Dialog(dialog); // 0x608440
+		OwnerDraw::MarkDialog(dialog); // 0x608440
 		Platform::Show_Window(dialog, 5); // 0x7E1498; SW_SHOW
 		return 0;
 	}
@@ -387,7 +388,7 @@ void WOL::Start_Game_Now()
 			ResetMatch();
 		}
 		GameStartSent = false; // 0xB77DEC
-		Seam::Init_Network(); // 0x52F3F0
+		NetShare::Init_Network(); // 0x52F3F0, its answer dropped
 		StartRequested = false; // 0xB77E27
 		StartingGame = false;
 		return;
@@ -431,7 +432,7 @@ void WOL::Start_Game_Now()
 		}
 		GameStartSent = false;
 		Report_Connection_Failures(); // 0x793490
-		Seam::Init_Network();
+		NetShare::Init_Network();
 		StartRequested = false;
 		StartingGame = false;
 		ChatMuted = true; // 0xB77DC1
@@ -625,7 +626,7 @@ void WOL::Start_Game_Now()
 	if (Chat != nullptr) {
 		Chat->RequestChannelLeave();
 	}
-	Seam::NetShare_Pregame_Setup(); // 0x5E7460
+	NetShare::Pregame_Setup(); // 0x5E7460
 	StartRequested = false;
 	StartingGame = false;
 	Debug::Log("Leaving Start_Game_Now\n"); // 0x84C4BC

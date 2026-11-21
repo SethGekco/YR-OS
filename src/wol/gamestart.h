@@ -31,7 +31,7 @@ void Mark_Node_Connected(int node);
 // message 0x497: NodeConnected cleared (two words), the check boxes of
 // missing nodes destroyed, each node's name to its box (0x4B2) and the
 // box unchecked, 0x4A9 (1) to the dialog, the dialog marked
-// (Seam::OwnerDraw_Mark_Dialog) and shown (SW_SHOW). 0 otherwise.
+// (OwnerDraw::MarkDialog) and shown (SW_SHOW). 0 otherwise.
 std::intptr_t Verify_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The players of the channel moved into the session (0x792F10; ECX, a
@@ -81,7 +81,7 @@ int Negotiate_Scenario_Transfer(bool verified);
 
 // (?) The internet game started (0x794BA0, 2684 bytes; named by its log):
 // StartingGame set. With no users: GamePhase 0, the match reset, the
-// network brought up again (Seam::Init_Network), the flags cleared.
+// network brought up again (NetShare::Init_Network), the flags cleared.
 // Otherwise the interface's buffers discarded, ConnectResults -1, the
 // verification dialog (template 0x130) opened, the game's callback run
 // 100 times, old global packets dropped (300), the paths verified and the
@@ -95,7 +95,7 @@ int Negotiate_Scenario_Transfer(bool verified);
 // PrecalcMaxAhead, PrecalcDesiredFrameRate, LatencyFudge), the statistics
 // cleared, the squads written (Squad1, Squad2), EV_STARTGAME signalled,
 // the match reset, the channel left and the pregame setup run
-// (Seam::NetShare_Pregame_Setup). The flags cleared last.
+// (NetShare::Pregame_Setup). The flags cleared last.
 void Start_Game_Now();
 
 // Not a game function: the online pump as a message box's service (the

@@ -10,6 +10,9 @@ class ConvertClass;
 class SHPStruct;
 class Surface;
 struct BytePalette;
+namespace NetShare {
+struct ListCell;
+}
 
 // The art of the owner-drawn shell dialogs (YRpp OwnerDraw.h). Only the
 // frame the in-game dialogs are drawn in is declared so far: ten shapes,
@@ -1199,6 +1202,33 @@ char const * GetTooltipStringLabel(void * dialog, void * control);
 // (InvalidateRect with erase); nothing otherwise. A __fastcall (`window`
 // in ECX, `picture` in EDX). Named by behavior.
 void SetStaticPCX(void * window, Surface * picture);
+
+// (?) `window`'s entry in Dialogs gets its HasOpenAnimation flag (+0xBD)
+// set; nothing for a window not in Dialogs. The dictionary lookup is
+// inline (0xAC1B00, hash 0xAC1B18). A __fastcall. Named by behavior.
+void EnableOpenAnimation(void * window);
+
+// (?) The same lookup; the flag is cleared. Named by behavior.
+void DisableOpenAnimation(void * window);
+
+// (?) The same lookup; the entry's byte at +0xD4 (YRpp Unknown_0D4) is
+// set. Named by behavior (WOL's game-start dialog calls it on its window).
+void MarkDialog(void * window);
+
+// (?) A cell of an owner-drawn list's row (NetShare::ListCell, 0x18 bytes
+// in the executable) made in the storage at `self`: kind 0, both texts
+// empty wide strings, Color -1, Image null, Extra -1 (a __thiscall; the
+// cell answered). The lobby's player list and the online channel list
+// fill their cells from it (wave 21b, upper range). Named by behavior.
+NetShare::ListCell * Construct_List_Cell(void * self);
+
+// (?) The text of item `index` of the owner-drawn list `list` into `*out`
+// (a __fastcall: `list` in ECX, `index` in EDX; ret 4): the length asked
+// (LB_GETTEXTLEN 0x18A) and, when it is not above 0, `out` released
+// first (Wstring::ReleaseBuffer); then a block of length + 2 bytes takes
+// the narrow text (message 0x4B7), which `out` is set to before the
+// block is freed. Answers 0x4B7's answer. Named by behavior.
+std::intptr_t Get_List_Item_Text(void * list, int index, Wstring * out);
 
 // (?) Sends the control `window` the owner-draw message 0x4E6 (WM_USER +
 // 0xE6) with `flag` (0 or 1) as lParam and wParam 0; the window

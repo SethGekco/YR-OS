@@ -2,6 +2,7 @@
 
 #include "bomb/bombclass.h"
 
+// gamemd 0x40B540 BombListClass::Instance initializer (?)
 BombListClass BombListClass::Instance;
 
 // gamemd 0x439080 BombListClass::AddDetector(TechnoClass *)

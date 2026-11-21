@@ -1040,7 +1040,7 @@ inline constexpr short g_89c818 = 0; // gamemd 0x43b0e0
 inline constexpr short g_89c81a = 0; // gamemd 0x43b0e0
 // 0x89c830 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7e3e80]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_89c830 = 0x1.0c152382d7365p+0; // gamemd 0x43afd0
-// 0x89c848: also declared in src/building/buildingbib.cpp, src/building/buildingclass.cpp, src/building/buildingclass.h, src/building/buildingcloak.cpp, src/building/buildingctor.cpp, src/building/buildingdestroy.cpp, src/building/buildingfires.cpp, src/building/buildingkickout.cpp, src/building/buildingreceive.cpp, src/building/buildingslots.cpp, src/building/buildingunlimbo.cpp
+// 0x89c848: also declared in src/building/buildingbib.cpp, src/building/buildingclass.cpp, src/building/buildingclass.h, src/building/buildingcloak.cpp, src/building/buildingctor.cpp, src/building/buildingdestroy.cpp, src/building/buildingfires.cpp, src/building/buildingkickout.cpp, src/building/buildingreceive.cpp, src/building/buildingselling.cpp, src/building/buildingslots.cpp, src/building/buildingunlimbo.cpp
 inline constexpr int g_89c848 = 0; // gamemd 0x43b0f0
 // 0x89c84c
 inline constexpr int g_89c84c = 0; // gamemd 0x43b0f0
@@ -1642,7 +1642,7 @@ inline constexpr int g_89f694 = 65537; // gamemd 0x49f2f0
 inline constexpr int g_89f698 = 65536; // gamemd 0x49f2f0
 // 0x89f69c: also declared in src/building/buildingkickout.cpp
 inline constexpr int g_89f69c = 131071; // gamemd 0x49f2f0
-// 0x89f6a0: also declared in src/anim/animflaming.cpp, src/map/mapbridges.cpp, src/techno/technodeploy.cpp, src/unit/unitunload.cpp
+// 0x89f6a0: also declared in src/anim/animflaming.cpp, src/map/mapbridges.cpp, src/techno/technodeploy.cpp, src/unit/unitdestination.cpp, src/unit/unitunload.cpp
 inline constexpr int g_89f6a0 = 65535; // gamemd 0x49f2f0
 // 0x89f6a4: also declared in src/unit/unitdeploy.cpp, src/unit/unitmouse.cpp, src/unit/unittrydeploy.cpp
 inline constexpr int g_89f6a4 = static_cast<int>(0xffffffff); // gamemd 0x49f2f0
@@ -1672,7 +1672,7 @@ inline constexpr int g_89f6e4 = static_cast<int>(0xffffff00); // gamemd 0x49f3a0
 inline constexpr int g_89f6e8 = 256; // gamemd 0x49f3a0
 // 0x89f6ec
 inline constexpr int g_89f6ec = 0; // gamemd 0x49f3a0
-// 0x89f6f0
+// 0x89f6f0: also declared in src/building/buildingselling.cpp
 inline constexpr int g_89f6f0 = 256; // gamemd 0x49f3a0
 // 0x89f6f4
 inline constexpr int g_89f6f4 = 256; // gamemd 0x49f3a0
@@ -3226,7 +3226,7 @@ inline constexpr int g_aa1044 = 0; // gamemd 0x543c40
 inline constexpr int g_aa1048 = 0; // gamemd 0x543c40
 // 0xaa104c
 inline constexpr int g_aa104c = 0; // gamemd 0x543c40
-// 0xaa105c: also declared in src/cell/cellclass.cpp, src/isotiletype/isometrictiletypeclass.cpp
+// 0xaa105c: also declared in src/cell/cellclass.cpp, src/isotiletype/isometrictiletypeclass.cpp, src/isotiletype/isometrictiletypeclass.h
 inline constexpr short g_aa105c = 0; // gamemd 0x543e00
 // 0xaa105e
 inline constexpr short g_aa105e = 0; // gamemd 0x543e00
@@ -7394,7 +7394,7 @@ inline constexpr int g_b1cfac = 0; // gamemd 0x735370
 inline constexpr int g_b1cfb0 = 0; // gamemd 0x735370
 // 0xb1cfb4
 inline constexpr int g_b1cfb4 = 0; // gamemd 0x735370
-// 0xb1cfb8: also declared in src/unit/unitclass.h, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp, src/unit/unitslots19.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp
+// 0xb1cfb8: also declared in src/unit/unitclass.h, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitdestination.cpp, src/unit/unitposition.cpp, src/unit/unitslots13.cpp, src/unit/unitslots19.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp
 inline constexpr short g_b1cfb8 = 0; // gamemd 0x735320
 // 0xb1cfba
 inline constexpr short g_b1cfba = 0; // gamemd 0x735320
@@ -7408,7 +7408,7 @@ inline constexpr int g_b1cfc8 = 0; // gamemd 0x735390
 inline constexpr int g_b1cfcc = 0; // gamemd 0x735390
 // 0xb1cfd8 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f5c30]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b1cfd8 = 0x1.0c152382d7365p+0; // gamemd 0x735210
-// 0xb1cfe8: also declared in src/unit/unitai.cpp, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp
+// 0xb1cfe8: also declared in src/unit/unitai.cpp, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitposition.cpp, src/unit/unitslots13.cpp
 inline constexpr int g_b1cfe8 = 0; // gamemd 0x735330
 // 0xb1cfec
 inline constexpr int g_b1cfec = 0; // gamemd 0x735330

@@ -3382,3 +3382,9 @@ long CellClass::Save(IStream * stream, int clearDirty)
 	}
 	return 0;
 }
+
+// gamemd 0x489270 CellClass::ChainReaction(CellStruct const *)
+void CellClass::ChainReaction(CellStruct const * cell)
+{
+	(void)cell; // a bare `ret` in the executable
+}

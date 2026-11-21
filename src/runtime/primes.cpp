@@ -1,0 +1,44 @@
+#include "runtime/primes.h"
+
+#include <array>
+
+namespace {
+
+constexpr int PrimeCount = 0xDB7;
+
+// The executable's table is data; here it is computed once by a sieve
+// (the same 3,511 numbers: every prime below 32,720).
+constexpr std::array<unsigned short, PrimeCount> Build()
+{
+	std::array<unsigned short, PrimeCount> table{};
+	int found = 0;
+	for (int n = 2; found < PrimeCount; ++n) {
+		bool prime = true;
+		for (int i = 0; i < found && static_cast<int>(table[i]) * table[i] <= n; ++i) {
+			if (n % table[i] == 0) {
+				prime = false;
+				break;
+			}
+		}
+		if (prime) {
+			table[found++] = static_cast<unsigned short>(n);
+		}
+	}
+	return table;
+}
+
+constexpr std::array<unsigned short, PrimeCount> PrimeTable = Build(); // 0x82E174
+
+} // namespace
+
+// gamemd 0x5C61D0 Primes::Table() (?)
+unsigned short const * Primes::Table()
+{
+	return PrimeTable.data();
+}
+
+// gamemd 0x5C61E0 Primes::Count() (?)
+int Primes::Count()
+{
+	return PrimeCount;
+}

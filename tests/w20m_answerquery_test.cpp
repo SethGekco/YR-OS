@@ -9,8 +9,10 @@
 // observer +0x57), 0x1C7 bytes sent to the asker with an acknowledgement
 // asked for. The send goes through IPXManagerClass to a channel of this
 // test's. The options' send (0x5E32D0, converted in wave 21a) writes its
-// text through the LAN builder 0x5DBB60, a handler here, and sends it to
-// the other nodes (command 0x17, kept apart from the answers): a forced
+// text through the LAN builder (NetShare::LAN_Options_Text 0x5DBB60,
+// converted in wave 21b; its map description packed by the seam 0x7B82E0,
+// a handler here that counts the texts built) and sends it to the other
+// nodes (command 0x17, kept apart from the answers): a forced
 // send is seen within the second of the last one only with `now`, and
 // with nothing changed only when forced.
 #include "game/globals.h"
@@ -19,6 +21,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "runtime/pending.h"
+#include "runtime/wstring.h"
 #include "session/netsharelobby.h"
 #include "session/framecrc.h"
 #include "session/globalpackettype.h"
@@ -166,7 +169,7 @@ void Fresh(char const * handle, bool observer)
 	session.unknown_160 = 0;
 	session.OwnRow = 2;
 	NetShare::ObserverRow = 2;
-	if (Pending::Installed(0x5DBB60)) {
+	if (Pending::Installed(0x7B82E0)) {
 		// The options sent once as they stand, so the copies match and
 		// the time is this second: only a forced send with `now` goes out.
 		NetShare::Send_Game_Options(true, true);
@@ -176,12 +179,17 @@ void Fresh(char const * handle, bool observer)
 	OptionCalls = 0;
 }
 
-// The options text the LAN builder wrote, as the packet to "ann" carries
-// it (+0x2F).
+// The options text the LAN builder wrote (built again here; nothing it
+// reads changed), as the packet to "ann" carries it (+0x2F).
 bool Options_Sent()
 {
-	return OptionCalls == 1 && channel->OptionSends.size() == 1 && channel->OptionSends[0].Node == 0
-		&& std::strcmp(reinterpret_cast<char const *>(channel->OptionSends[0].Bytes.data()) + 0x2F, "opts") == 0;
+	int const calls = OptionCalls;
+	char expected[0x208] = {};
+	NetShare::LAN_Options_Text(expected);
+	OptionCalls = calls;
+	return calls == 1 && channel->OptionSends.size() == 1 && channel->OptionSends[0].Node == 0
+		&& std::strcmp(reinterpret_cast<char const *>(channel->OptionSends[0].Bytes.data()) + 0x2F, expected) == 0
+		&& std::strstr(expected, "opts") != nullptr;
 }
 
 void TestGameQuery()
@@ -241,9 +249,9 @@ void TestGameQuery()
 void TestJoinQuery()
 {
 	IPXAddressClass asker = Asker();
-	Pending::Handler options(0x5DBB60, [](char * text) {
+	Pending::Handler options(0x7B82E0, [](WideWstring const *) {
 		++OptionCalls;
-		std::strcpy(text, "opts");
+		return Wstring("opts");
 	});
 	Mode mode;
 	SessionClass::Instance.MPGameMode = &mode;

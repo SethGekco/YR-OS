@@ -590,6 +590,12 @@ public:
 	// named by behavior. AnimClass and InfantryClass clear that bit.
 	static int OccupationBitOfPosition(CoordStruct const & coords);
 
+	// YRpp ChainReaction: the chain reaction of tiberium at a cell (the
+	// cell's MapCoords in ECX, as YRpp passes them). An empty function in
+	// this executable (a bare `ret`); TerrainClass::ReceiveDamage and
+	// WaveClass::DamageArea call it.
+	static void ChainReaction(CellStruct const * cell);
+
 	// Gap generator bookkeeping: one more / one less generator covers the
 	// cell; Unshroud reveals it to the player. See the definitions for the
 	// flags each one sets.

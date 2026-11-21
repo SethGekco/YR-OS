@@ -258,6 +258,19 @@ public:
 		return dest;
 	}
 
+	// Slot 32 (+0x80), YRpp SpawnAtMapCoords: a new tile of this type at
+	// `mapCoords` (IsometricTileClass's constructor puts it there unless
+	// that is the zero cell); true when one was made. The owner is not
+	// read.
+	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override;
+
+	// Slot 35 (+0x8C), YRpp CreateObject: a type without its file
+	// (Image null) that loads on demand reads it first (LoadTileFile);
+	// then a new tile of this type at the zero cell (the CellStruct at
+	// 0xAA105C), so in limbo; null when out of memory. The owner is not
+	// read.
+	ObjectClass * CreateObject(HouseClass * owner) override;
+
 	// Slot 36 (+0x90): the cells of the tile that have a picture, as
 	// offsets (index % CellsAcross, index / CellsAcross) in the file's
 	// order, over the CellsAcross * CellsDown cells the type holds (the

@@ -372,6 +372,109 @@ private:
 	int CentreLine(unsigned start);
 };
 
+class BinkPlayer;
+
+// (?) A Bink movie played within a rectangle of the main menu (vtable
+// 0x7EE988, 0x3C bytes; the RTTI name MSBinkAnim). The movie draws itself
+// onto `Target` (BinkPlayer's own drawing); Draw copies the rectangle
+// back from the background copy. Field names by behavior.
+class MSBinkAnim : public MSAnim
+{
+public:
+	// gamemd 0x5CC760 (see the .cpp): the movie `name` (none for an empty
+	// name) opened onto `target` at the rectangle's corner; shown, the
+	// timer started now with no time.
+	MSBinkAnim(Wstring const & name, Surface * target, DynamicVectorClass<MSAnim *> * others,
+		RectangleStruct const & rect, bool keep);
+
+	// Slot 0 (deleting 0x5CEC70, plain 0x5CC820): the movie closed and
+	// deleted.
+	~MSBinkAnim() override;
+
+	// Slot 4: with a movie still running whose next frame was drawn
+	// (BinkPlayer::Update), the rectangle is drawn on `surface` (slot 5),
+	// `dirty` set to it and the other animations redrawn within it. Then:
+	// true once the movie is over and it is not kept. Without a movie:
+	// true; for a null `surface`: false.
+	bool Update(Surface * surface, RectangleStruct * dirty) override;
+
+	// Slot 5: the rectangle copied onto `surface` from the background
+	// copy (DSurface::Alternate), whatever `clip` says.
+	void Draw(Surface * surface, RectangleStruct const * clip) override;
+
+	// Slot 6: the rectangle.
+	RectangleStruct * GetRect(RectangleStruct * result) override;
+
+	// Slot 7: no movie, or its movie is over.
+	bool IsDone() override;
+
+	// Slot 8: nothing (0x5CCA10).
+	void DrawToBackground(int unused) override;
+
+	BinkPlayer * Player = nullptr;                   // +0x1C  owned
+	Surface * Target = nullptr;                      // +0x20
+	RectangleStruct Rect{0, 0, 0, 0};                // +0x24
+	DynamicVectorClass<MSAnim *> * Others = nullptr; // +0x34
+	bool Keep = false;                               // +0x38  Update never answers true
+};
+
+class VQAPlayer;
+
+// The main menu's VQA movie (RTTI MSVQAnim, vtable 0x7EE9B0, 0x30 bytes):
+// a VQAPlayer playing onto a surface of the caller's and, when the movie
+// is over, the picture of the same name with ".PCX" in its place.
+class MSVQAnim : public MSAnim
+{
+public:
+	// gamemd 0x5CCC30 (see the .cpp): not shown, at (0, 0), the timer
+	// started now with no time. For a name that is not null and a target,
+	// the movie `name` (VQAPlayer::Create with all-zero rectangles, the
+	// sound volume times 255 cut toward zero, no flip) whose Source is a
+	// 640 x 400 rectangle centred on the target and Area one centred on
+	// DSurface::Hidden (halves rounded toward zero); then, made or not,
+	// the picture of the text before the first '.' and ".PCX" when that
+	// file exists (Read_PCX_File).
+	MSVQAnim(Wstring const & name, Surface * target, DynamicVectorClass<MSAnim *> * others, bool keep);
+
+	// Slot 0 (deleting 0x5CECB0, plain 0x5CCE40): the picture deleted (its
+	// slot 0), the movie freed (VQAPlayer::Free) and deleted.
+	~MSVQAnim() override;
+
+	// Slot 4: with a movie not over: its next frame (AdvanceFrame); a frame
+	// drawn is shown on `surface` (slot 5), `dirty` set to Area and the
+	// other animations redrawn within it. At the movie's end the picture,
+	// if any, is copied onto the target at Source (and shown, `dirty` set,
+	// the others redrawn the same way); then it is over. Without a movie
+	// it is over at once: the picture, if any, is copied onto the target at
+	// its own rectangle, slot 5 runs (and draws nothing), `dirty` is set to
+	// the picture's rectangle and the others redrawn within it. Answers
+	// whether it is over and not kept.
+	bool Update(Surface * surface, RectangleStruct * dirty) override;
+
+	// Slot 5: with a movie not over whose Area overlaps `clip` (any for a
+	// null `clip`), Area of the background copy (DSurface::Alternate)
+	// copied onto `surface` at Source.
+	void Draw(Surface * surface, RectangleStruct const * clip) override;
+
+	// Slot 6: the movie's Area; all zero without a movie (a function-local
+	// static, 0xABFBA0).
+	RectangleStruct * GetRect(RectangleStruct * result) override;
+
+	// Slot 7: whether it is over.
+	bool IsDone() override;
+
+	// Slot 8: once over, with a movie and a picture, the picture copied
+	// onto the target at Source.
+	void DrawToBackground(int unused) override;
+
+	VQAPlayer * Player = nullptr;                    // +0x1C  owned
+	Surface * Target = nullptr;                      // +0x20
+	DynamicVectorClass<MSAnim *> * Others = nullptr; // +0x24
+	Surface * Image = nullptr;                       // +0x28  owned; the ".PCX" picture
+	bool Keep = false;                               // +0x2C  Update never answers true
+	bool Done = false;                               // +0x2D
+};
+
 // MERGE: belongs to file/filesystem.h (not this pass's file), beside the
 // char const * overload.
 namespace FileSystem {

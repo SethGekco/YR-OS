@@ -10,6 +10,7 @@
 #include <cstring>
 #include <new>
 
+// gamemd 0x4E6EE0 CampaignClass::Array initializer (?)
 DynamicVectorClass<CampaignClass *> CampaignClass::Array;
 CampaignClass **& CampaignClass::ArrayItems = CampaignClass::Array.Items;
 int & CampaignClass::ArrayCount = CampaignClass::Array.Count;

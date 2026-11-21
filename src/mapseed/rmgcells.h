@@ -151,6 +151,22 @@ MapRegionClass * FindRegion(int index);
 // stack).
 void PlaceTile(int tileIndex, CellStruct const & origin, int region, int level);
 
+// (?) PlaceTile's walk without laying anything: for each cell of the tile
+// type `tileIndex` at `origin` that is inside the map (IsInsideMap's
+// test) and that the tile file has a picture for, the grid record's flag
+// +0x46 takes `value` (the grid is not tested). Nothing without a tile
+// file. A __fastcall (`tileIndex` in ECX, `origin` in EDX, `value` on the
+// stack). Named by behavior.
+void MarkTile(int tileIndex, CellStruct const & origin, bool value);
+
+// (?) The box round `cells`: X and Y the smallest coordinates, Width and
+// Height the largest less the smallest plus one, as signed 16-bit words
+// against a start of 999 for the smallest and 0 for the largest (an empty
+// list gives 999, 999, -998, -998; coordinates below 0 never raise the
+// largest above 0). Written into `result`, which is the answer. A
+// __fastcall (`result` in ECX, `cells` in EDX). Named by behavior.
+RectangleStruct * CellsRect(RectangleStruct * result, DynamicVectorClass<CellStruct> const & cells);
+
 // (?) Whether the rectangle `rect` (the cells X .. X + Width - 1 by
 // Y .. Y + Height - 1) can be paved over: its four corners are inside the
 // map (IsInsideMap's test, inline: top left, top right, bottom left, bottom

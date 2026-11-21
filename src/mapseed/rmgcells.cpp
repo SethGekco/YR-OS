@@ -280,6 +280,59 @@ void RMG::PlaceTile(int tileIndex, CellStruct const & origin, int region, int le
 	}
 }
 
+// gamemd 0x5A7FA0 RMG::MarkTile(int, CellStruct const &, bool) (?)
+void RMG::MarkTile(int tileIndex, CellStruct const & origin, bool value)
+{
+	IsometricTileTypeClass * const type = IsometricTileTypeClass::Array.Items[tileIndex]; // 0xA8ED2C
+	IsoTileFile const * const file = type->GetTileFile(); // slot 39 (+0x9C)
+	if (file == nullptr) {
+		return;
+	}
+	for (int y = 0; y < type->CellsDown; ++y) { // +0x2E8
+		for (int x = 0; x < type->CellsAcross; ++x) { // +0x2E4
+			// The cell's words wrap at 16 bits; the test reads them sign
+			// extended.
+			CellStruct const at{static_cast<short>(origin.X + x), static_cast<short>(origin.Y + y)};
+			if (!Inside(at.X, at.Y) || file->Cell(type->CellsAcross * y + x) == nullptr) {
+				continue;
+			}
+			Cells[RecordIndex(at)].unknown_bool_46 = value; // 0xABED10; +0x46
+		}
+	}
+}
+
+#include "runtime/vectorclass.h"
+
+// gamemd 0x5A7640 RMG::CellsRect(RectangleStruct *, DynamicVectorClass<CellStruct> const &) (?)
+RectangleStruct * RMG::CellsRect(RectangleStruct * result, DynamicVectorClass<CellStruct> const & cells)
+{
+	short left = 999;
+	short top = 999;
+	short right = 0;
+	short bottom = 0;
+	// From the last cell to the first.
+	for (int i = cells.Count - 1; i >= 0; --i) {
+		CellStruct const cell = cells.Items[i];
+		if (cell.X < left) {
+			left = cell.X;
+		}
+		if (cell.Y < top) {
+			top = cell.Y;
+		}
+		if (cell.X > right) {
+			right = cell.X;
+		}
+		if (cell.Y > bottom) {
+			bottom = cell.Y;
+		}
+	}
+	result->X = left;
+	result->Y = top;
+	result->Width = right - left + 1;
+	result->Height = bottom - top + 1;
+	return result;
+}
+
 // gamemd 0x5A7250 RMG::CanPaveRect(RectangleStruct const *, bool, bool) (?)
 bool RMG::CanPaveRect(RectangleStruct const * rect, bool roads, bool roadEnds)
 {

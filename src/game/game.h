@@ -256,6 +256,17 @@ void FreeNetworkAndPlaceholders();
 // is neither hidden nor shown (the original calls through null).
 bool ChangeVideoMode(int width, int height);
 
+// (?) The free space of the current directory's disk in KB
+// (0x48DD50): GetDiskFreeSpaceExA's bytes free to the caller when
+// kernel32 has it and it answers (only the answer's low byte is tested),
+// worked out as (high * 2^32 + low) / 1024 in chopped doubles with the low
+// dword added as a SIGNED number (quirk kept: 4 GB short when its top bit
+// is set) and truncated to its low 32 bits (_ftol). Otherwise
+// GetDiskFreeSpaceA's ((sectors per cluster * bytes per sector) >> 10) *
+// free clusters in unsigned 32-bit arithmetic; 0 when that fails too. The
+// prints ("Free disk space is %d Mb") are dropped. Named by behavior.
+unsigned Free_Disk_Space();
+
 namespace Network {
 
 // YRpp's name: the network set up for a game. False when the IPX manager

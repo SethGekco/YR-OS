@@ -9,7 +9,6 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "mapseed/rmgcells.h"
-#include "pending/seams_middle.h"
 #include "runtime/bufferpipe.h"
 #include "runtime/debuglog.h"
 #include "runtime/lzopipe.h"
@@ -17,6 +16,7 @@
 #include "scenario/previewclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
+#include "session/sendfile.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
 #include "text/convert.h"
@@ -209,7 +209,7 @@ void NetShare::Send_Preview(PreviewClass * preview)
 	file.Close(); // 0x65CCA0
 	::operator delete(block);
 	Debug::Log("Calling Send_Remote_File to send the preview\n"); // 0x82CC20
-	Seam::Send_Remote_File("Preview.bin", 3, true, false); // 0x694760
+	Send_Remote_File("Preview.bin", 3, true, false); // 0x694760, its answer dropped
 	manager.SetTiming(0x1E, -1, 600, true);
 	// The file (0x65CA00), the packer (0x55C310), the block pipe's buffer
 	// (0x43AE50) and the pipe (0x631C80) are destroyed on the way out.

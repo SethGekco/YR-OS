@@ -604,3 +604,65 @@ void BuildingClass::RadarTrackingStop()
 	}
 	IsRadarTracked = false;
 }
+
+// gamemd 0x43D030 BuildingClass::DrawAgain(Point2D const &, RectangleStruct const &) const
+void BuildingClass::DrawAgain(Point2D const & location, RectangleStruct const & bounds) const
+{
+	CellStruct buffer;
+	CellStruct const cell = *GetMapCoords(&buffer); // slot 110
+	SHPStruct * image = GetImage(); // slot 27
+	if (image == nullptr || Type->InvisibleInGame) { // +0x520; +0x1701
+		return;
+	}
+	if (GetCurrentMission() == Mission::Open && !UnloadTimer.AreStates00()) { // slot 97; +0x350; 0x4A51D0
+		return;
+	}
+	if (GetCurrentMission() == Mission::Unload && Type->DeployingAnim != nullptr) { // +0x14E4
+		// Deliberate guard: no factory reads as no object (the original
+		// calls GetObject on null).
+		TechnoClass const * const object = Factory != nullptr ? Factory->GetObject() : nullptr; // +0x524; 0x4CA160
+		if (object != nullptr && object->GetTechnoType()->JumpJet) { // slot 33; +0xD94
+			image = Type->RoofDeployingAnim; // +0x14FC
+		} else {
+			image = Type->DeployingAnim;
+		}
+	}
+	int const height = image->Height; // +0x04, a signed word
+	// Half the height toward zero (cdq; sub; sar).
+	int const split = location.Y - height / 2;
+
+	// The top band.
+	Point2D top = location;
+	RectangleStruct band = bounds;
+	if (band.Height > split) {
+		band.Height = split;
+	}
+	if (band.Height > 0) {
+		int const brightness = static_cast<short>(MapClass::Instance.GetCellAt(cell)->Intensity_Normal); // 0x5657A0; +0x10A, sign-extended
+		int const zAdjust = -2 - TacticalClass::AdjustForZ(GetZ()); // slot 116; 0x6D20E0
+		DrawObject(image, GetShapeNumber(), &top, &band, 0, 0x100, zAdjust, 2, false, brightness, 0, nullptr, 0, 0, 0, 0); // 0x43EF90; 0x705E00
+	}
+
+	// The bottom band.
+	Point2D bottom{location.X, location.Y - split};
+	band.X = bounds.X;
+	band.Y = bounds.Y + split;
+	band.Width = bounds.Width;
+	band.Height = height;
+	int const end = bounds.Y + bounds.Height;
+	if (band.Y + height > end) {
+		band.Height = end - band.Y;
+	}
+	if (band.Y < bounds.Y) {
+		int const above = band.Y - bounds.Y;
+		band.Y = bounds.Y;
+		band.Height += above;
+		bottom.Y += above;
+	}
+	if (band.Height <= 0) {
+		return;
+	}
+	int const brightness = static_cast<short>(MapClass::Instance.GetCellAt(cell)->Intensity_Normal);
+	int const zAdjust = -TacticalClass::AdjustForZ(GetZ());
+	DrawObject(image, GetShapeNumber(), &bottom, &band, 0, 0x100, zAdjust, 0, false, brightness, 0, nullptr, 0, 0, 0, 0);
+}

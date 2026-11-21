@@ -22,6 +22,7 @@
 #include <new>
 #include <utility>
 
+// gamemd 0x40AFA0 AStarClass::Instance initializer (?)
 AStarClass AStarClass::Instance; // 0x87E8B8
 int AStarClass::MapCellDimension = 0;       // 0x89C2DC
 int AStarClass::CellIndexOffsets[8] = {};   // 0x89A304

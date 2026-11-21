@@ -8,6 +8,7 @@
 #include "graphics/readpcx.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
+#include "movie/binkplayer.h"
 #include "runtime/systemtimer.h"
 #include "runtime/wstring.h"
 
@@ -816,3 +817,227 @@ template int DynamicVectorClass<MSAnim *>::FindItemIndex(MSAnim * const &) const
 template int VectorClass<MSAnim *>::GetItemIndex(MSAnim * const *) const;
 // gamemd 0x5D2770 VectorClass<MSAnim *>::GetItem(int) const
 template MSAnim * VectorClass<MSAnim *>::GetItem(int) const;
+
+// --- MSBinkAnim ---------------------------------------------------------
+
+// gamemd 0x5CC760 MSBinkAnim::MSBinkAnim(Wstring const&, Surface*, DynamicVectorClass<MSAnim*>*, RectangleStruct const&, bool) (?)
+MSBinkAnim::MSBinkAnim(Wstring const & name, Surface * target, DynamicVectorClass<MSAnim *> * others,
+	RectangleStruct const & rect, bool keep)
+{
+	X = rect.X;
+	Y = rect.Y;
+	Visible = true;
+	Timer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+	Timer.TimeLeft = 0;
+	Player = nullptr;
+	Target = target;
+	Rect = rect;
+	Others = others;
+	Keep = keep;
+	if (name.Length() > 0) { // 0x7B54B0
+		Player = new BinkPlayer(name.PeekBuffer(), target); // 0x7C8E17 (0x34 bytes); 0x7B5440; 0x4326C0
+		// The executable calls SetPosition on whatever the allocation gave
+		// (null when it failed); the allocation does not fail here.
+		Player->SetPosition(rect.X, rect.Y); // 0x432AB0
+	}
+}
+
+// gamemd 0x5CEC70 MSBinkAnim::~MSBinkAnim() (deleting)
+// gamemd 0x5CC820 MSBinkAnim::~MSBinkAnim()
+MSBinkAnim::~MSBinkAnim()
+{
+	delete Player; // 0x432700, 0x7C8B3D
+}
+
+// gamemd 0x5CC8A0 MSBinkAnim::Update(Surface*, RectangleStruct*) (?)
+bool MSBinkAnim::Update(Surface * surface, RectangleStruct * dirty)
+{
+	if (surface == nullptr) {
+		return false;
+	}
+	if (Player == nullptr) {
+		return true;
+	}
+	if (!Player->IsDone() && Player->Update()) { // 0x432C50; 0x433040
+		Draw(surface, nullptr); // slot 5
+		*dirty = Rect;
+		// The list is read without a test; a null one is not looked at
+		// here (deliberate guard).
+		if (Others != nullptr) {
+			RedrawOthers(Others, this, surface, &Rect);
+		}
+	}
+	return Player->IsDone() && !Keep;
+}
+
+// gamemd 0x5CC970 MSBinkAnim::Draw(Surface*, RectangleStruct const*) (?)
+void MSBinkAnim::Draw(Surface * surface, RectangleStruct const * clip)
+{
+	// The overlap with `clip` is computed inline and not used: the whole
+	// rectangle is copied whatever `clip` is.
+	static_cast<void>(clip);
+	surface->CopyFromPart(&Rect, DSurface::Alternate, &Rect, false, true); // slot 2; 0x887310
+}
+
+// gamemd 0x5CC850 MSBinkAnim::GetRect(RectangleStruct*) (?)
+RectangleStruct * MSBinkAnim::GetRect(RectangleStruct * result)
+{
+	*result = Rect;
+	return result;
+}
+
+// gamemd 0x5CC880 MSBinkAnim::IsDone() (?)
+bool MSBinkAnim::IsDone()
+{
+	return Player == nullptr || Player->IsDone(); // 0x432C50
+}
+
+// gamemd 0x5CCA10 MSBinkAnim::DrawToBackground(int) (?)
+void MSBinkAnim::DrawToBackground(int)
+{
+}
+
+// --- MSVQAnim -----------------------------------------------------------
+
+#include "game/gameoptionsclass.h"
+#include "movie/vqaplayer.h"
+
+// gamemd 0x5CCC30 MSVQAnim::MSVQAnim(Wstring const&, Surface*, DynamicVectorClass<MSAnim*>*, bool) (?)
+MSVQAnim::MSVQAnim(Wstring const & name, Surface * target, DynamicVectorClass<MSAnim *> * others, bool keep)
+{
+	X = 0;
+	Y = 0;
+	Visible = false;
+	Timer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+	Timer.TimeLeft = 0;
+	Keep = keep;
+	Player = nullptr;
+	Target = target;
+	Others = others;
+	Image = nullptr;
+	Done = false;
+	if (!(name != nullptr) || target == nullptr) { // 0x7B47F0
+		return;
+	}
+	// The sound volume (GameOptionsClass +0x38, 0xA8EB98) times 255.0
+	// (0x7EAA50), cut toward zero (_ftol); the product of a float and 255
+	// is exact in a double.
+	int const volume = static_cast<int>(
+		static_cast<long long>(static_cast<double>(GameOptionsClass::Instance.SoundVolume) * 255.0));
+	RectangleStruct const none{0, 0, 0, 0};
+	Player = VQAPlayer::Create(name.PeekBuffer(), target, none, none, volume, 0); // 0x7B5440; 0x5BFAA0
+	if (Player != nullptr) {
+		// cdq; sub; sar 1: the signed halves round toward zero.
+		Player->Source = RectangleStruct{(target->GetWidth() - 640) / 2, (target->GetHeight() - 400) / 2, 640,
+			400}; // +0x24; slots 31, 32
+		Surface * const hidden = DSurface::Hidden; // 0x88730C
+		Player->Area = RectangleStruct{(hidden->GetWidth() - 640) / 2, (hidden->GetHeight() - 400) / 2, 640,
+			400}; // +0x34
+	}
+	Wstring token;                // 0x7B4620
+	name.GetToken(0, ".", token); // 0x7B5F10; "." at 0x826598
+	// token + ".PCX" (0x8241AC) is built into storage of the caller's
+	// (0x7B4DA0 constructs its answer there) and destroyed once the file
+	// has its name.
+	alignas(Wstring) unsigned char storage[sizeof(Wstring)];
+	Wstring * const fileName = new (storage) Wstring(token + ".PCX"); // 0x7B4DA0
+	CCFileClass file(*fileName); // 0x473A30
+	fileName->~Wstring();        // 0x7B46F0
+	if (file.Exists(false)) {    // 0x473C50
+		Image = ::Read_PCX_File(&file, nullptr, nullptr, 0); // 0x630310
+	}
+}
+
+// gamemd 0x5CECB0 MSVQAnim::~MSVQAnim() (deleting)
+// gamemd 0x5CCE40 MSVQAnim::~MSVQAnim()
+MSVQAnim::~MSVQAnim()
+{
+	delete Image; // slot 0 with 1
+	if (Player != nullptr) {
+		VQAPlayer::Free(Player); // 0x5BFF00
+		delete Player;           // 0x5C01F0, 0x7C8B3D
+	}
+}
+
+// gamemd 0x5CCE90 MSVQAnim::Update(Surface*, RectangleStruct*) (?)
+bool MSVQAnim::Update(Surface * surface, RectangleStruct * dirty)
+{
+	if (Player != nullptr) {
+		if (!Done) {
+			char done = 0;
+			if (Player->AdvanceFrame(&done)) { // 0x5C0080
+				Draw(surface, nullptr); // slot 5
+				*dirty = Player->Area;  // +0x34
+				// The list is read without a test; a null one is not
+				// looked at here (deliberate guard), as below.
+				if (Others != nullptr) {
+					RedrawOthers(Others, this, surface, &Player->Area);
+				}
+			}
+			if (done == 1 && Image != nullptr) {
+				RectangleStruct from;
+				Target->CopyFromPart(&Player->Source, Image, Image->GetRect(&from), false, true); // slots 2, 30
+				Draw(surface, nullptr);
+				*dirty = Player->Area;
+				if (Others != nullptr) {
+					RedrawOthers(Others, this, surface, &Player->Area);
+				}
+			}
+			// The byte itself is stored; AdvanceFrame only writes 0 and 1.
+			if (done != 0) {
+				Done = true; // +0x2D
+			}
+		}
+	} else {
+		if (!Done && Image != nullptr) {
+			RectangleStruct from;
+			RectangleStruct const rect = *Image->GetRect(&from); // slot 30
+			Target->CopyFromPart(&rect, Image, &rect, false, true);
+			Draw(surface, nullptr); // draws nothing without a movie
+			*dirty = rect;
+			if (Others != nullptr) {
+				RedrawOthers(Others, this, surface, &rect);
+			}
+		}
+		Done = true;
+	}
+	return Done && !Keep;
+}
+
+// gamemd 0x5CD0E0 MSVQAnim::Draw(Surface*, RectangleStruct const*) (?)
+void MSVQAnim::Draw(Surface * surface, RectangleStruct const * clip)
+{
+	if (Player == nullptr || Done) {
+		return;
+	}
+	// The overlap is inlined against a zeroed rectangle (0x54A120).
+	if (clip != nullptr && !Overlaps(*clip, Player->Area)) {
+		return;
+	}
+	surface->CopyFromPart(&Player->Source, DSurface::Alternate, &Player->Area, false, true); // slot 2; 0x887310
+}
+
+// gamemd 0x5CD290 MSVQAnim::GetRect(RectangleStruct*) (?)
+RectangleStruct * MSVQAnim::GetRect(RectangleStruct * result)
+{
+	// A function-local static (0xABFBA0, guard bit 0 of 0xABFB98, its
+	// atexit 0x5CD310), all zero.
+	static RectangleStruct const none{0, 0, 0, 0};
+	*result = Player != nullptr ? Player->Area : none;
+	return result;
+}
+
+// gamemd 0x5CD320 MSVQAnim::IsDone() (?)
+bool MSVQAnim::IsDone()
+{
+	return Done;
+}
+
+// gamemd 0x5CD240 MSVQAnim::DrawToBackground(int) (?)
+void MSVQAnim::DrawToBackground(int)
+{
+	if (Done && Player != nullptr && Image != nullptr) {
+		RectangleStruct from;
+		Target->CopyFromPart(&Player->Source, Image, Image->GetRect(&from), false, true); // slots 2, 30
+	}
+}

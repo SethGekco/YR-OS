@@ -15,8 +15,20 @@
 // (The five forwarders of wave 19b, 0x732280, 0x733380, 0x7336C0,
 // 0x732CA0 and 0x732CC0, were closed in wave 20a: game/typeselecting.cpp.)
 
-// pending 0x694760 FUN_00694760(char const *, int, bool, bool)
-bool Seam::Send_Remote_File(char const * name, int kind, bool first, bool second)
+// (0x694760 Send_Remote_File, opened in wave 20b, was closed in wave 21b:
+// session/sendfile.cpp.)
+
+// (0x600630, the list cell's constructor, opened in wave 21b, was closed
+// in wave 21b: OwnerDraw::Construct_List_Cell in ui/ownerdrawdialogs.cpp.)
+
+// pending 0x60D320 FUN_0060d320()
+int Seam::OwnerDraw_Dialog_Value(void * window)
 {
-	return Pending::Call<bool>(0x694760, name, kind, first, second);
+	return Pending::Call<int>(0x60D320, window);
+}
+
+// pending 0x7A2750 FUN_007a2750()
+void Seam::WOL_Ask_Guest_To_Accept()
+{
+	Pending::Call<void>(0x7A2750);
 }

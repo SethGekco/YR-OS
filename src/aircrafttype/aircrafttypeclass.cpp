@@ -5,6 +5,7 @@
 
 #include <new>
 
+// gamemd 0x4E73E0 AircraftTypeClass::Array initializer (?)
 DynamicVectorClass<AircraftTypeClass *> AircraftTypeClass::Array;
 
 // gamemd 0x41CAA0 AircraftTypeClass::FindIndex(char const *)

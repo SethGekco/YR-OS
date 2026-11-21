@@ -1180,3 +1180,110 @@ bool MPSiegeClass::StartingPositionsToHouseBaseCells2(bool arg)
 	}
 	return true;
 }
+
+// --- MPCooperativeClass (wave 21b) -------------------------------------------
+
+#include "coopcamp/coopcampaignclass.h"
+#include "game/gameoptionsclass.h"
+#include "platform/postmessage.h"
+
+// gamemd 0x5C1D80 MPCooperativeClass::vt_entry_14(DWORD)
+bool MPCooperativeClass::vt_entry_14(WideWstring * message)
+{
+	if (NodeNameType::Array.Count == 2 && Campaign != nullptr) { // 0xA8DA84; +0x40
+		Campaign->SetPlayerNames(NodeNameType::Array.Items[0]->Name, NodeNameType::Array.Items[1]->Name); // 0x49B760
+	}
+	return MPGameModeClass::vt_entry_14(message); // 0x5D6310
+}
+
+// gamemd 0x5C2CE0 MPCooperativeClass::PopulateTeamDropdownForPlayer(HWND, int)
+void MPCooperativeClass::PopulateTeamDropdownForPlayer(void * window, int index)
+{
+	MPGameModeClass::PopulateTeamDropdownForPlayer(window, index); // 0x5D6540
+}
+
+// gamemd 0x5C21A0 MPCooperativeClass::vt_entry_78(DWORD)
+void MPCooperativeClass::vt_entry_78(void * dialog)
+{
+	if (void * const bar = Platform::Get_Dialog_Item(dialog, 0x732)) { // GetDlgItem 0x7E14A8
+		Platform::Post_Message(bar, 0x405, 1, GameOptionsClass::Instance.CampDifficulty); // TBM_SETPOS; 0xA8EB68
+	}
+}
+
+// gamemd 0x5C4E90 MPCooperativeClass::vt_entry_B4(DynamicVectorClass<int>, int*)
+bool MPCooperativeClass::vt_entry_B4(DynamicVectorClass<int> list, int * result)
+{
+	static_cast<void>(list);
+	*result = 0;
+	return Campaign != nullptr; // +0x40
+}
+
+// gamemd 0x5C4670 MPCooperativeClass::vt_entry_B8()
+int MPCooperativeClass::vt_entry_B8()
+{
+	if (Campaign == nullptr) { // +0x40
+		return 0;
+	}
+	// The answers are read whether the getters answered or not: for a
+	// campaign not yet set the executable compares two stack words it
+	// never wrote. Deliberate: here they differ (0 and -1), so such a
+	// campaign answers 0.
+	int count = 0;
+	int index = -1;
+	Campaign->GetMapCount(count); // 0x49BCA0
+	Campaign->GetMapIndex(index); // 0x49BCC0
+	if (count != index) {
+		return 0;
+	}
+	int campaign = 0;
+	Campaign->GetCampaignIndex(campaign); // 0x49BC80
+	// The shift is the processor's (shl by the low five bits); logged
+	// (0x4068E0, 0x82DFDC, dropped).
+	return static_cast<int>(1u << (static_cast<unsigned>(campaign) & 31u));
+}
+
+// gamemd 0x5C3EC0 MPCooperativeClass::MakeCampaign() (?)
+bool MPCooperativeClass::MakeCampaign()
+{
+	delete Campaign; // 0x49B720, 0x7C8B3D; +0x40
+	Campaign = nullptr;
+	// 0x70 bytes (0x7C8E17), 0x49B610. The executable goes on with a null
+	// campaign when the allocation fails; it does not fail here.
+	Campaign = new CoopCampaignClass;
+	Campaign->SetCampaign(0); // 0x49CAF0, its answer dropped
+	if (NodeNameType::Array.Count == 2) { // 0xA8DA84
+		Campaign->SetPlayerNames(NodeNameType::Array.Items[0]->Name, NodeNameType::Array.Items[1]->Name); // 0x49B760
+	}
+	return Campaign != nullptr;
+}
+
+#include "coopcamp/coopcampaignini.h"
+#include "text/stricmp.h"
+
+#include <cstring>
+
+// gamemd 0x5C1980 MPCooperativeClass::CampaignOfChosenMap() (?)
+int MPCooperativeClass::CampaignOfChosenMap()
+{
+	CoopCampaignINIClass & list = CoopCampaignINIClass::Instance; // 0x89F518
+	int found = -1;
+	// The count (+0x5C, 0x89F574) is read again after each campaign.
+	for (int i = 0; i < list.Count; ++i) {
+		CoopCampaignINIClass::Entry * entry = nullptr;
+		list.GetEntry(i, &entry); // 0x49E3B0
+		for (int part = 0; part < 3; ++part) {
+			int const index = SessionClass::Instance.Config.ScenarioIndex; // 0xA8B254
+			// Deliberate guard: the executable reads the first map's names
+			// whether or not the campaign has a map list.
+			if (index == 0 || entry == nullptr || entry->Maps == nullptr) {
+				continue;
+			}
+			char const * const fileName = SessionClass::Instance.MultiMission.Items[index]->FileName; // 0xA8B8CC; +0x58
+			char const * const mapName = entry->Maps[0][part]; // +0x0C, 0x104 bytes a name
+			if (Game_strnicmp(fileName, mapName, std::strlen(mapName)) == 0) { // 0x7CD680
+				found = i;
+			}
+		}
+	}
+	return found;
+}

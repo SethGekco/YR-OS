@@ -287,6 +287,17 @@ void TestHover()
 	// slot 99, converted in wave 17b, asks it for SensorsSight).
 	UnitTypeClass hoverType;
 	foot.Type = &hoverType;
+	// UnitClass's slot 99 (converted in wave 21b) asks the owner's
+	// country (the sight slots 290 and 291) and the first radio link: an
+	// owner and an empty one-entry link vector.
+	HouseTypeClass hoverCountry;
+	HouseClass hoverHouse;
+	hoverHouse.Type = &hoverCountry;
+	foot.Owner = &hoverHouse;
+	TechnoClass * hoverLinks[1] = {nullptr};
+	foot.RadioLinks.Items = hoverLinks;
+	foot.RadioLinks.Capacity = 1;
+	foot.RadioLinks.IsAllocated = false;
 	FakeHover loco;
 	loco.Owner = &foot;
 	loco.LinkedTo = &foot;
@@ -369,7 +380,13 @@ void TestHover()
 	loco.HoverLocomotionClass::Move_To(Centre(8, 8));
 	CoordStruct const east = Centre(6, 5, MapClass::Instance.GetZPos(Centre(6, 5)));
 	Check("hover with a path: headed east", Same(loco.HeadToCoord, east) && !probe.HasCrate(world->At(6, 5))
-		&& foot.ZoneAsked == 0 && foot.OccupiedAsked == 1 && foot.LastOccupiedCell == &world->At(6, 5));
+		&& foot.ZoneAsked == 0);
+	// Slot 107 asked for the cell east, then once more by the position
+	// update (UnitClass's slot 99, converted in wave 21b: a vehicle
+	// standing still where it may not stand blows up) for the cell it
+	// still stands in.
+	CheckIs("hover with a path: slot 107 twice", foot.OccupiedAsked, 2);
+	Check("hover with a path: the last ask its own cell", foot.LastOccupiedCell == &world->At(5, 5));
 	Check("hover with a path: claimed, the path up a step", foot.MarksSet == marks + 1 && Same(foot.LastMarked, east)
 		&& foot.PathDirections[0] == 2 && foot.PathDirections[1] == 0 && foot.PathDirections[23] == -1);
 	foot.OccupiedScripted = false;
@@ -377,6 +394,9 @@ void TestHover()
 	loco.MovingDestination = CoordStruct{0, 0, 0};
 	RulesClass::Instance->PathDelay = savedDelay;
 	foot.Type = nullptr;
+	foot.Owner = nullptr;
+	foot.RadioLinks.Items = nullptr;
+	foot.RadioLinks.Capacity = 0;
 	loco.Owner = nullptr;
 	loco.LinkedTo = nullptr;
 }

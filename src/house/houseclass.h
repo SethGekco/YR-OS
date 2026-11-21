@@ -1899,6 +1899,16 @@ public:
 	// MakeEnemy with the house of ArrayIndex `index` (unchecked).
 	void MakeEnemy(int index, bool announce);
 
+	// (?) MakeAlly with the house that owns `object` (its slot 15,
+	// GetOwningHouse); nothing for a null object. No caller in the
+	// executable. Named by behavior (house/houseowner.cpp).
+	void MakeAllyOfOwner(AbstractClass * object, bool announce);
+
+	// (?) MakeEnemy with the house that owns `object` (its slot 15,
+	// GetOwningHouse); nothing for a null object. No caller in the
+	// executable. Named by behavior (house/houseowner.cpp).
+	void MakeEnemyOfOwner(AbstractClass * object, bool announce);
+
 	// (?) Reads the house's section of a scenario (named PlainName):
 	// TechLevel (the scenario's by default), Credits (times 100 into
 	// StartingCredits), PlayerControl; Balance is StartingCredits, plus the
@@ -1917,6 +1927,15 @@ public:
 	// at +0x5700) and Base.Owner set to the house. Two quirks around the name
 	// and the timer are kept (see the definition). Named by behavior.
 	void Read_INI(CCINIClass & ini);
+
+	// (?) Read_INI's counterpart: the house's section (PlainName) emptied
+	// (INIClass::Clear), then Country (the type's ID), TechLevel, Credits
+	// (StartingCredits / 100, toward zero), IQ (IQLevel), Edge
+	// (StartingEdge), PlayerControl, Color (the scheme's name), Allies (the
+	// AltAllies bits of the houses that exist, by ArrayIndex), UIName when
+	// it is not empty, and the base plan's keys (BaseClass::Write_INI at
+	// +0x5700). Named by behavior.
+	void Write_INI(CCINIClass & ini);
 
 	// The map's houses (YRpp; the INI in ECX, a __fastcall): for each key
 	// of [Houses] a house of the country its section's Country= names (-1

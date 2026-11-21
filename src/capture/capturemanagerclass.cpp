@@ -2,6 +2,7 @@
 
 #include "runtime/crc.h"
 
+// gamemd 0x471750 CaptureManagerClass::Array initializer (?)
 DynamicVectorClass<CaptureManagerClass *> CaptureManagerClass::Array;
 
 // gamemd 0x4717D0 CaptureManagerClass::CaptureManagerClass(TechnoClass*, int, bool)

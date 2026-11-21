@@ -8,7 +8,6 @@
 #include "ipx/ipxmanagerclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/stricmp.h"
-#include "pending/seams_lobby.h"
 #include "session/framecrc.h"
 #include "session/globalpackettype.h"
 #include "session/netsharelobby.h"
@@ -133,21 +132,6 @@ unsigned char NetShare::Sent8D0 = 1;     // 0x8316E4 (a dword of the data, read 
 
 namespace {
 
-// SessionClass +0x8AA: a string of 0x21 bytes (0x5E50E0 copies it with
-// strncpy(0x21)); YRpp's unknown_8AA. MERGE: not declared in
-// session/sessionclass.h yet (another agent's header; NEEDS); until it is,
-// this reads an empty string.
-template<class Session>
-char const * Session_8AA(Session const & session)
-{
-	if constexpr (requires { session.unknown_8AA[0]; }) {
-		return session.unknown_8AA;
-	} else {
-		(void)session;
-		return "";
-	}
-}
-
 // The 16-bit compare of _wcsicmp (0x7DD0F8): ASCII case folded, as
 // Platform_Wcsicmp does, over the description's unsigned shorts.
 int Description_Compare(unsigned short const * left, unsigned short const * right)
@@ -257,7 +241,7 @@ void NetShare::Send_Game_Options(bool force, bool now)
 		send = true;
 	}
 	SentNames[0x30] = 0;
-	if (Platform_Stricmp(SentNames + 0x10, Session_8AA(session)) != 0) { // 0xA8BAE2
+	if (Platform_Stricmp(SentNames + 0x10, session.unknown_8AA) != 0) { // 0xA8BAE2
 		send = true;
 	}
 	if (Sent8CC != session.unknown_8CC) { // 0xA8BB04
@@ -286,7 +270,7 @@ void NetShare::Send_Game_Options(bool force, bool now)
 	SentDescription[i] = 0;
 	// Both names by strcpy, the +0x8AA string first: a file name of 16
 	// characters or more runs on over it (kept: they share SentNames).
-	Copy_Name(0x10, Session_8AA(session));
+	Copy_Name(0x10, session.unknown_8AA);
 	Sent8CC = session.unknown_8CC;
 	Copy_Name(0, session.ScenarioFilename);
 	Sent8D0 = static_cast<unsigned char>(session.unknown_8D0);
@@ -295,7 +279,7 @@ void NetShare::Send_Game_Options(bool force, bool now)
 	if (WOL::Chat != nullptr) {
 		WOL::Options_Text(text); // 0x77E430
 	} else {
-		Seam::NetShare_LAN_Options_Text(text); // 0x5DBB60
+		LAN_Options_Text(text); // 0x5DBB60
 	}
 	Send_Public_Game_Options(text); // 0x5E3720
 }

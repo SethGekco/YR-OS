@@ -15,6 +15,10 @@ WOL::List<Wstring> WOL::TeamQueries;   // 0xB777A0
 WOL::List<Wstring> WOL::LocaleQueries; // 0xB765F8
 // gamemd 0x77BA00 WOL::ChannelListRequests initializer (?)
 WOL::List<int> WOL::ChannelListRequests; // 0xB76520
+// gamemd 0x77B980 WOL::Channels initializer (?)
+WOL::List<WOL::TChannel> WOL::Channels; // 0xB76AE0
+// gamemd 0x77B940 WOL::LobbyChannels initializer (?)
+WOL::List<WOL::TChannel> WOL::LobbyChannels; // 0xB73E10
 int WOL::LastTeamQueryTime = 0;        // 0xB76180
 int WOL::LastLocaleQueryTime = 0;      // 0xB7617C
 

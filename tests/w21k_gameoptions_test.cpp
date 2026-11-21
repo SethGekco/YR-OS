@@ -2,16 +2,17 @@
 //
 // Wave 21a (lobby pass): NetShare::Send_Game_Options (?), the lobby's game
 // options sent when they changed. Expected values by hand from the
-// disassembly. The LAN's text builder is a seam (0x5DBB60) whose handler
-// writes "lan"; the WOL one is WOL::Options_Text (0x77E430), its map
-// description packed by the seam 0x7B82E0, answered "DESC" here (WolCalls
-// counts it). The LAN text goes to the other node through IPXManagerClass
+// disassembly. The LAN's text builder is NetShare::LAN_Options_Text
+// (0x5DBB60, converted in wave 21b; its text checked by
+// w21m_lanoptions_test), the WOL one WOL::Options_Text (0x77E430); both
+// pack the map description through the seam 0x7B82E0, answered "DESC"
+// here (PackCalls counts it: one for each text built). The LAN text goes to the other node through IPXManagerClass
 // to a channel of this test's (command 0x17, the text at +0x2F,
 // NetShare::Send_Public_Game_Options); the WOL text to a stand-in chat
 // (slot 15). The clock is the C runtime's time():
 // a case that needs the call to fall in the second of the last send is run
 // again when the second turned during it. The session's +0x8AA string is
-// read through a `requires` guard (not declared yet): an empty string here.
+// empty here.
 #include "w19n_fakechat.h"
 
 #include "game/globals.h"
@@ -74,8 +75,7 @@ struct Chat : W19nFakeChat
 
 Channel * channel = nullptr;
 NodeNameType Nodes[2] = {};
-int LanCalls = 0;
-int WolCalls = 0;
+int PackCalls = 0;
 
 int Now()
 {
@@ -86,8 +86,7 @@ int Now()
 void Clear()
 {
 	channel->Texts.clear();
-	LanCalls = 0;
-	WolCalls = 0;
+	PackCalls = 0;
 }
 
 // The options sent once as they stand (the copies match them), then the
@@ -100,15 +99,21 @@ void Settle(int ago)
 	Clear();
 }
 
-// Sent through the LAN builder (once) to the other node.
+// Sent through the LAN builder (once) to the other node: the text
+// LAN_Options_Text builds (built again here; nothing it reads changed).
 bool Lan_Sent()
 {
-	return LanCalls == 1 && WolCalls == 0 && channel->Texts == std::vector<std::string>{"lan"};
+	int const packs = PackCalls;
+	char expected[0x208] = {};
+	NetShare::LAN_Options_Text(expected);
+	PackCalls = packs;
+	return packs == 1 && channel->Texts == std::vector<std::string>{expected}
+		&& std::strstr(expected, "DESC") != nullptr;
 }
 
 bool Nothing_Sent()
 {
-	return LanCalls == 0 && WolCalls == 0 && channel->Texts.empty();
+	return PackCalls == 0 && channel->Texts.empty();
 }
 
 // Checks made inside Stable, counted only when the clock held.
@@ -289,7 +294,7 @@ void TestWol()
 	// changed), the packed description in it.
 	char expected[0x208] = {};
 	WOL::Options_Text(expected);
-	Check("WOL: five seconds, WOL's text to the chat", WolCalls == 2 && LanCalls == 0 && channel->Texts.empty()
+	Check("WOL: five seconds, WOL's text to the chat", PackCalls == 2 && channel->Texts.empty()
 		&& chat.Texts == std::vector<std::string>{expected} && std::strstr(expected, "DESC") != nullptr);
 	WOL::Chat = saved;
 }
@@ -312,16 +317,8 @@ int main()
 	}
 	std::strcpy(SessionClass::Instance.Handle, "me");
 
-	Pending::Handler lan(0x5DBB60, [](char * text) {
-		++LanCalls;
-		bool zero = true;
-		for (int i = 0; i < 0x208; ++i) {
-			zero = zero && text[i] == 0;
-		}
-		std::strcpy(text, zero ? "lan" : "lan, not zeroed");
-	});
-	Pending::Handler wol(0x7B82E0, [](WideWstring const *) {
-		++WolCalls;
+	Pending::Handler pack(0x7B82E0, [](WideWstring const *) {
+		++PackCalls;
 		return Wstring("DESC");
 	});
 

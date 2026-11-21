@@ -21,6 +21,7 @@
 
 // 0x8A3870; its initializer (0x4C5210) leaves the defaults: no storage,
 // a growth step of 10.
+// gamemd 0x4C5210 EMPulseClass::Array initializer (?)
 DynamicVectorClass<EMPulseClass *> EMPulseClass::Array;
 
 // gamemd 0x4C52B0 EMPulseClass::EMPulseClass(CellStruct, int, int, TechnoClass*)
