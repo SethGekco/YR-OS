@@ -1,5 +1,6 @@
 #pragma once
 
+class NullModemClass;
 struct SerialSettingsType;
 
 // The null-modem and modem connection's dialogs the game runs while it
@@ -37,11 +38,96 @@ bool Reconnect();
 // dialog is ended either way. False when it could not be made.
 bool Reconnect_Cable();
 
-// (?) The modem dialled (0x5F0690, 1,706 bytes) or the call answered
-// (0x5F0D60, 1,480 bytes) with `settings`, kept in Settings; `reconnect`
-// asks to keep a line that is up. Pending (a __fastcall: `settings` in
-// ECX, `reconnect` in DL). Named by behavior.
+// (?) The number the modem dials (the call-waiting prefix and the phone
+// book entry's number, written by the modem connection code 0x5EF5xx; the
+// space up to Settings). Named by behavior.
+extern char DialNumber[0x4C]; // 0xAC11E8
+
+// (?) The modem's connect message ("CONNECT 28800", up to 0x4F
+// characters), kept by the dial and the answer; "Connected" when the line
+// came up without one. Named by behavior.
+extern char ConnectText[0x50]; // 0xAC1288
+
+// (?) The modem dialled (Dial_Modem) or the call answered (Answer_Modem)
+// with `settings` (a __fastcall: `settings` in ECX, `reconnect` in DL),
+// kept in Settings. Bit 0 of SessionClass::ModemFlags is cleared while
+// the modem is talked to. The modem's lines are read
+// (NullModemClass::Get_Modem_Status): with the carrier up a reconnection
+// answers true at once (the flag set again); otherwise a line that is up
+// is hung up first. The echo function (Echo) is set and the modem found
+// (Detect_Modem); when it does not answer, its echo is marked and emptied
+// and, at 14,400 or 28,800 baud only, the port opened again one speed up
+// (19,200, 38,400; Settings' Baud changed), the modem hung up first
+// unless a recording plays back in a modem game, the echo set and the
+// modem looked for again. A modem not found shows TXT_UNABLE_FIND_MODEM
+// (an OK box) and answers false. Then the call (Modem_Dial with
+// DialNumber and Settings' DialMethod, or Modem_Answer) and its result:
+// 0 true; otherwise a box naming it and false (see the definitions).
+// After a dial with `reconnect` the sidebar is redrawn (RedrawSidebar(2))
+// and the map drawn. At the end the echo is marked and emptied and the
+// flag set again. Named by behavior.
 bool Dial_Modem(SerialSettingsType * settings, bool reconnect);
 bool Answer_Modem(SerialSettingsType * settings, bool reconnect);
+
+// Wave 21a (lobby pass): NullModemClass's modem dialogs, converted here
+// (MERGE: they are thiscall members of NullModemClass, 0xA8EA70 in every
+// call; the class's file is another agent's). `modem` is the manager.
+
+// (?) The modem found and set up (NullModemClass 0x5F1FA0) behind a status
+// dialog (TXT_INITIALIZING_MODEM, no button): the port in failsafe mode
+// (WinModemClass::Enter_Failsafe_Mode; false when it cannot be), echo on,
+// quiet off, verbal answers on ("ATE1", "ATQ0", "ATV1"), unknown_1C and
+// unknown_20 set, then "AT" must answer OK. The init string chosen
+// (InitStringIndex; -1 sends an empty command) sent token by token
+// (split at '|'); a token not answered OK asks (TXT_ERROR_NO_INIT:
+// Ignore, Cancel) whether to go on without the rest. For a modem by name
+// (Port 1) with a registry description (unknown_34): "AT" and its flow
+// control, compression on or off, error control on or off strings, each
+// answered by a box (Ignore, Cancel) when the answer is not OK or "0" -
+// quirk kept: the compression and error control checks look at the flow
+// control's answer (or the init string's), not their own. "ATS0=0" (no
+// auto answer): not OK asks again (TXT_ERROR_NO_DISABLE). Cancel ends the
+// dialog, leaves failsafe mode and answers false; otherwise the dialog is
+// ended, failsafe mode left and "AT" decides. `reconnect` is not read.
+bool Detect_Modem(NullModemClass & modem, SerialSettingsType * settings, bool reconnect);
+
+// (?) `number` dialled (NullModemClass 0x5F2950) behind a status dialog
+// (TXT_DIALING, or TXT_MODEM_CONNERR_REDIALING with `reconnect`; a
+// TXT_CANCEL button setting Cancelled): the dial method set, the modem's
+// talk read off, the number dialled and the abort function (Abort) set;
+// then the modem's answers are read (up to unknown_24 ticks) until one
+// starts "BUSY" (2), "NO C" (1, no carrier), "NO D" (4, no dial tone) or
+// "ERRO" (3), or has "CON" in it (0, kept in ConnectText). The dialog
+// closed, Cancel or the abort function's -1000: 6, a carriage return
+// written. Time up: 5 and a carriage return - quirk kept: also when the
+// last answer had decided. 3 when the dialog cannot be made. The abort
+// function is cleared, Cancelled too, and the dialog ended.
+int Modem_Dial(NullModemClass & modem, char const * number, int dialMethod, bool reconnect);
+
+// (?) A call waited for and answered (NullModemClass 0x5F2CE0) behind a
+// status dialog (TXT_WAITING_FOR_CALL, or TXT_MODEM_CONNERR_WAITING with
+// `reconnect`; Cancel as for the dial). The abort function set; answers
+// read 3,600 ticks at a time (the time restarted while no call came):
+// "RING" turns the status to TXT_ANSWERING, writes "ATA" and a carriage
+// return and gives the modem unknown_24 ticks; "CONNECT" anywhere answers
+// 0 (ConnectText); "BUSY" 2, "NO C" 1, "ERRO" 3 with a TXT_ERROR_ERROR
+// box. Time up after the ring: the carrier (the port's slot 3, bit 0x80)
+// answers 0 with ConnectText "Connected", else a TXT_ERROR_TIMEOUT box and
+// 5. Closed, cancelled or aborted: 6 and a carriage return written. 3 when
+// the dialog cannot be made. Ends as the dial does.
+int Modem_Answer(NullModemClass & modem, bool reconnect);
+
+// (?) The modem's echo (0x5F1350, a __fastcall: the character in CL): kept
+// in the game's manager's echo buffer (unknown_0C, its size unknown_10, its
+// count unknown_14) while there is room for it and a terminating zero.
+// Named by behavior.
+void Echo(char character);
+
+// (?) The abort function the dial and the answer give the port (0x5F33B0):
+// the game's callback and the message pump run; a key waiting (the input
+// manager's Check) is taken (DoSomething) and Escape sets Cancelled and
+// answers -1000; otherwise -1000 while Cancelled is set, else 0. Named by
+// behavior.
+int Abort();
 
 } // namespace NullModemDialogs

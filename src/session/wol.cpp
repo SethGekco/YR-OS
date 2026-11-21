@@ -1,6 +1,17 @@
 #include "session/wol.h"
 
+#include "game/buildinfo.h"
+#include "game/game.h"
+#include "game/initialvalues.h"
 #include "messagelist/messagelistclass.h"
+#include "platform/com.h"
+#include "platform/registry.h"
+#include "runtime/debuglog.h"
+#include "session/netsharequery.h"
+#include "ui/inputmanagerclass.h"
+#include "ui/titlepicture.h"
+#include "wol/gamestart.h"
+#include "wol/lists.h"
 #include "session/netsharechat.h"
 #include "platform/wcsicmp.h"
 #include "platform/window.h"
@@ -18,13 +29,42 @@
 
 #include <cstdarg>
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <vector>
 
 static_assert(sizeof(void *) != 4 || sizeof(WOL::TUser) == 0x6C, "TUser is 0x6C bytes");
+static_assert(sizeof(void *) != 4 || sizeof(WOL::TChannel) == 0x10C, "TChannel is 0x10C bytes");
+static_assert(sizeof(WOL::GameSeat) == 0x94, "GameSeat is 0x94 bytes");
 
-unsigned WOL::GameFlags = 0; // 0xB76B30
-int WOL::GameTournament = 0; // 0xB76B24
+WOL::TChannel WOL::Channel;                         // 0xB76B10
+unsigned & WOL::GameFlags = WOL::Channel.reserved;    // 0xB76B30
+int & WOL::GameTournament = WOL::Channel.tournament;  // 0xB76B24
+WOL::GameSeat WOL::GameSeats[16];                     // 0xB76E40
+WOL::IDownload * WOL::Download = nullptr;             // 0xAC1174
+int WOL::MatchState = 0;                              // 0xB73A20
+int WOL::MatchStateTime = 0;                          // 0xB77A88
+int WOL::MatchTimeout = 0;                            // 0xB77D70
+int WOL::MatchResult = 0;                             // 0xB77E14
+void * WOL::Events[18] = {};                          // 0xB73684
+int WOL::NextWDTStateTime = 0;                        // 0xB7646C
+int WOL::HostingGame = 0;                             // 0xB77E4C
+int WOL::LastExInfoTime = 0;                          // 0xB77E6C
+int WOL::LastPingTime = 0;                            // 0xB77E70
+int WOL::GamePhase = 0;                               // 0xB77E28
+bool WOL::StartRequested = false;                     // 0xB77E27
+bool WOL::StartingGame = false;                       // 0xB77E26
+bool WOL::GameStartSent = false;                      // 0xB77DEC
+unsigned WOL::RulesCRC = 0;                           // 0xB77E00
+unsigned WOL::ArtCRC = 0;                             // 0xB77E04
+unsigned WOL::AICRC = 0;                              // 0xB77E08
+char WOL::WDTHost[0x80] = {};                         // 0xB73B34
+int WOL::WDTPort = 0;                                 // 0xB76B0C
+unsigned WOL::SKUByte = 0;                            // 0xB77E50
+int WOL::PingTimes[8] = {};                           // 0xB7790C
+bool WOL::PreviewDownloading = false;                 // 0xB77E2C
+int WOL::ConnectResults[8] = {};                      // 0xB73BB4
 int WOL::Tournament = 0;     // 0xB779C4
 char WOL::LastPagerName[64] = {}; // 0xB77E30
 char WOL::FindName[64] = {};      // 0xB76E28
@@ -391,8 +431,254 @@ void WOL::Chat_List_Message(WideChar const * text)
 	ListMessage(text);
 }
 
-// pending 0x77F900 WOL::Pump() (?)
+// The INetUtil slots behind PumpMessages (wave 21w): the library with no
+// server to ask (wol.h).
+long WOL::INetUtil::GetAvgPing(unsigned long, int *)
+{
+	return static_cast<long>(0x80004005u); // E_FAIL
+}
+
+long WOL::INetUtil::RequestNewNick(char *, char *, char *, char *, int, int)
+{
+	return static_cast<long>(0x80004005u);
+}
+
+long WOL::INetUtil::RequestAgeCheck(int, int, int, char *)
+{
+	return static_cast<long>(0x80004005u);
+}
+
+long WOL::INetUtil::RequestWDTState(char *, int, unsigned char)
+{
+	return static_cast<long>(0x80004005u);
+}
+
+long WOL::INetUtil::RequestLocaleLadderList(char *, int, char *, unsigned long, int, int, int, int)
+{
+	return static_cast<long>(0x80004005u);
+}
+
+long WOL::INetUtil::RequestLocaleLadderSearch(char *, int, char *, unsigned long, int, int, int, int, int, int)
+{
+	return static_cast<long>(0x80004005u);
+}
+
+long WOL::INetUtil::RequestHighscore(char *, int, char *, unsigned long)
+{
+	return static_cast<long>(0x80004005u);
+}
+
+// Not a game function: inet_ntoa (WSOCK32 ordinal 11, the import thunk
+// 0x7C8986): the four bytes of the address in memory order, dotted, in
+// one static buffer.
+char const * WOL::Address_Text(unsigned long address)
+{
+	static char text[16];
+	unsigned const value = static_cast<unsigned>(address);
+	std::snprintf(text, sizeof(text), "%u.%u.%u.%u", value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF,
+		(value >> 24) & 0xFF);
+	return text;
+}
+
+// gamemd 0x77E7A0 WOL::Build_ExInfo(char *) (?)
+void WOL::Build_ExInfo(char * buffer)
+{
+	// A loop over the channel's users (Channel.currentUsers, 0xB76B1C)
+	// reads each seat's Side (0xB76E58) into a local never used: dropped.
+	unsigned const check = RulesCRC ^ ArtCRC ^ AICRC; // 0xB77E00, 0xB77E04, 0xB77E08
+	// The arguments are evaluated right to left as the executable calls
+	// them (0x5E9560, 0x5E9580, 0x5E94D0, 0x777B50).
+	int const open = NetShare::NoOpenObserverRow() ? 0 : 1;
+	int const taken = static_cast<unsigned char>(NetShare::ObserverRowTaken());
+	int const ai = NetShare::CountAIRows();
+	int const build = BuildInfo::Number_Value();
+	// sprintf (0x7C8EF4) into the caller's 0x50 bytes.
+	std::snprintf(buffer, 0x50, "%d,%d,%d,%d,%d,%s", build, static_cast<int>(check), ai, taken, open,
+		SessionClass::Instance.ScenarioFilename); // 0x84A540; 0xA8B8E0
+}
+
+// gamemd 0x786270 WOL::Get_WDT_State_Silent() (?)
+bool WOL::Get_WDT_State_Silent()
+{
+	// The key name is copied onto the stack first (its length tested: a
+	// constant, never empty).
+	unsigned sku = 0;
+	void * key = nullptr;
+	if (Platform::Registry_Open_Key(Platform::RegistryLocalMachine, "SOFTWARE\\Westwood\\Yuri's Revenge", 0x20019,
+			&key) == 0) { // 0x7E100C; 0x8313B0
+		unsigned type = 0;
+		unsigned size = 4;
+		Platform::Registry_Query_Value(key, "SKU", &type, &sku, &size); // 0x7E1008; 0x84A940 (type not checked)
+		Platform::Registry_Close_Key(key); // 0x7E1004
+	}
+	SKUByte = sku & 0xFF; // 0xB77E50
+	if (Chat != nullptr) { // 0xAC116C
+		Chat->SetProductSKU(sku); // slot +0x8C
+	}
+	if (NetUtil == nullptr) { // 0xAC1170
+		return false;
+	}
+	Debug::Log("Get_WDT_State_Silent: WDTHost is %s, port is %d\n", WDTHost, WDTPort); // 0x84B3EC; 0xB73B34; 0xB76B0C
+	NetUtil->RequestWDTState(WDTHost, WDTPort, 3); // slot +0x2C
+	return true;
+}
+
+namespace {
+
+// The C runtime's time (0x7CA67F), 32 bits as in the executable.
+int Now()
+{
+	return static_cast<int>(std::time(nullptr));
+}
+
+// One of the pump's two query lists served (inline twice): with more than
+// 200 names they are all dropped. When the list is due (the last ask
+// more than 2 seconds ago with more than 65 waiting, more than 3 with
+// more than 10, more than 15 with any; unsigned compares), up to ten names
+// come off its back, each into a new zeroed TUser (operator new, 0x6C
+// bytes; the name cut at 9 characters in the string's own buffer, then
+// strcpy'd) linked in order; the chat object is asked about the chain
+// (`ask`, also with none), the chain freed and the time stamped.
+void ServeQueries(WOL::List<Wstring> & list, int & lastTime, long (WOL::IChat::*ask)(WOL::TUser *))
+{
+	if (list.Count > 200) {
+		for (int i = 0; i < list.Count; ++i) {
+			list.Items[i].~Wstring(); // 0x7B46F0
+		}
+		list.Count = 0;
+	}
+	unsigned const last = static_cast<unsigned>(lastTime);
+	bool const due = (last < static_cast<unsigned>(Now() - 2) && list.Count > 0x41)
+		|| (last < static_cast<unsigned>(Now() - 3) && list.Count > 10)
+		|| (last < static_cast<unsigned>(Now() - 15) && list.Count > 0);
+	if (!due) {
+		return;
+	}
+	WOL::TUser * head = nullptr;
+	WOL::TUser * tail = nullptr;
+	for (int n = 0; n < 10 && list.Count > 0; ++n) {
+		WOL::TUser * const user = new WOL::TUser(); // 0x7C8E17; rep stosd 0x1B words
+		Wstring name; // 0x7B4620
+		int const index = list.Count - 1;
+		if (index >= 0 && index < list.Count) {
+			name = list.Items[index]; // 0x7B4940
+			list.Remove(index); // 0x7ACD60 (inline for the locale list)
+		}
+		char * const text = name.PeekBuffer(); // 0x7B5400
+		if (std::strlen(text) > 9) {
+			text[9] = 0;
+		}
+		std::strcpy(user->name, text); // +0x24 (10 bytes: room for the cut name)
+		if (tail == nullptr) {
+			head = user;
+		} else {
+			tail->next = user; // +0x20
+		}
+		tail = user;
+	} // ~Wstring 0x7B46F0
+	if (WOL::Chat != nullptr) { // 0xAC116C
+		(WOL::Chat->*ask)(head);
+	}
+	while (head != nullptr) {
+		WOL::TUser * const next = head->next;
+		delete head; // 0x7C8B3D
+		head = next;
+	}
+	lastTime = Now();
+}
+
+} // namespace
+
+// gamemd 0x77F900 WOL::Pump() (?)
 bool WOL::Pump()
 {
-	return Pending::Call<bool>(0x77F900);
+	Refresh_Dialog_Frame(false); // 0x532100
+	++MessagePumpCount; // 0xAA0430
+	Platform::Message message{};
+	for (int i = 0; i < 100 && Peek_Message(&message, nullptr, 0, 0, 1) != 0; ++i) { // 0x53E770; PM_REMOVE
+		Platform_TranslateMessage(&message); // 0x7E14BC
+		Platform_DispatchMessage(&message);  // 0x7E14C0
+	}
+	SessionClass const & session = SessionClass::Instance;
+	bool const quickMatch = session.unknown_0C == 3 || session.unknown_0C == 1 || session.unknown_0C == 2; // 0xA8B244
+	if (quickMatch && MatchTimeout != -1 && MatchState != 1 && MatchState != 0 && MatchState != 0xB) { // 0xB77D70; 0xB73A20
+		// Unsigned: a stamp in the future counts as long ago.
+		if (static_cast<unsigned>(Now() - MatchStateTime) > static_cast<unsigned>(MatchTimeout)) { // 0xB77A88
+			if (MatchState == 5) {
+				MatchResult = 0; // 0xB77E14
+				MatchState = 5;
+				MatchTimeout = 0xB4;
+				MatchStateTime = Now();
+			} else if (MatchState >= 2 && MatchState <= 4) {
+				MatchResult = 2;
+				MatchState = 0;
+				MatchTimeout = -1;
+				MatchStateTime = Now();
+				Platform::Set_Event(Events[EventError]); // 0x7E1234; 0xB73698
+			} else {
+				NetShare::Print_To_Chat_Output(0x20C0FF, Wonline_Text("WOL:MatchTimeout", 0x97A)); // 0x5E2700; 0x84A5E4
+				MatchResult = 0;
+				MatchState = 2;
+				MatchTimeout = 0x1E;
+				MatchStateTime = Now();
+				Platform::Set_Event(Events[EventError]);
+			}
+		}
+	}
+	UI::GetTopDialogValue(); // 0x775B20 (the answer is not used)
+	ServeQueries(TeamQueries, LastTeamQueryTime, &IChat::RequestUserTeam); // 0xB777A0; 0xB76180; slot +0xC0
+	ServeQueries(LocaleQueries, LastLocaleQueryTime, &IChat::RequestUserLocale); // 0xB765F8; 0xB7617C; slot +0xBC
+	if (session.GameMode == 4 && session.unknown_0C == 3 && Now() > NextWDTStateTime) { // 0xA8B238; 0xB7646C
+		NextWDTStateTime = Now() + 30;
+		Get_WDT_State_Silent(); // 0x786270
+	}
+	if (Chat != nullptr && ChatHeld == 0) { // 0xAC116C; 0xB77DCC
+		Chat->PumpMessages(); // slot +0x0C
+	}
+	if (NetUtil != nullptr) { // 0xAC1170
+		NetUtil->PumpMessages(); // slot +0x1C
+	}
+	if (Download != nullptr) { // 0xAC1174
+		Download->PumpMessages(); // slot +0x14
+	}
+	Game::CallBack(); // 0x48D080
+	if (Channel.name[0] != 0 && Channel.type == 0x29 && HostingGame != 0) { // 0xB76B44; 0xB76B10; 0xB77E4C
+		NetShare::Send_Game_Options(false, false); // 0x5E32D0
+	}
+	if (Chat != nullptr && Channel.type != 0 && HostingGame != 0 && Now() - LastExInfoTime > 10) { // 0xB77E6C
+		char info[0x50] = {}; // rep stosd 0x14 words
+		Build_ExInfo(info); // 0x77E7A0
+		info[0x28] = 0;
+		Chat->SetChannelExInfo(info); // slot +0xA8
+		LastExInfoTime = Now();
+	}
+	if (GamePhase != 2) { // 0xB77E28
+		if (Chat != nullptr && Channel.type != 0 && Now() - LastPingTime > 10) { // 0xB77E70
+			Wstring const me = InitialValues::g_b73e40.LowerCopy(); // 0xB73E40; 0x7B5B80
+			if (!quickMatch) {
+				for (int i = 0; i < Users.Count; ++i) { // 0xB77900
+					TUser user;
+					Users.Get(&user, i); // inline: the 0x1B words copied
+					Wstring const name(user.name); // 0x7B4630; +0x24
+					bool const self = me == name.LowerCopy(); // 0x7B4780
+					if (!self && user.ipaddr != 0) { // +0x18
+						int handle = 0;
+						// Deliberate guard: the executable calls through a
+						// null NetUtil here.
+						if (NetUtil != nullptr) {
+							NetUtil->RequestPing(Address_Text(user.ipaddr), 1000, &handle); // slot +0x18; 0x7C8986
+						}
+					}
+				}
+			}
+			LastPingTime = Now();
+		}
+	}
+	if (GamePhase == 2 && StartRequested && !StartingGame) { // 0xB77E27; 0xB77E26
+		Start_Game_Now(); // 0x794BA0
+	}
+	Check_Preview_Mode(); // 0x796710
+	// xor al, al: the low byte cleared, the rest of EAX as the last call
+	// left it.
+	return false;
 }

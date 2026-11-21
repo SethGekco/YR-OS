@@ -52,6 +52,7 @@ ShadowEntry Shadows[MaxEntries];
 Vector3D<float> Min{0.0f, 0.0f, 0.0f};
 Vector3D<float> Max{0.0f, 0.0f, 0.0f};
 Vector3D<float> ShadowShift{0.0f, 0.0f, 0.0f};
+float LightAngle = 0.0f;
 
 unsigned Steps[256] = {};
 unsigned char Shades[256] = {};
@@ -1286,3 +1287,28 @@ void SetupVoxelDoubleLighting(VoxLib const * voxel, int headerIndex, int offset,
 }
 
 } // namespace Drawing
+
+#include "game/globals.h"
+
+namespace VoxelDraw {
+
+// gamemd 0x754C00 VoxelDraw::SetLightAngle(float) (?)
+void SetLightAngle(float angle)
+{
+	Matrix3D turn;
+	Matrix3D_MakeIdentity(&turn); // 0x5AE860
+	LightAngle = angle;           // 0x88746C
+	Matrix3D_RotateY(&turn, angle); // 0x5AF080
+	// -0.70710599 is the float 0xBF3504E6.
+	Vector3D<float> const down{-0x1.6a09ccp-1f, -0x1.6a09ccp-1f, 0.0f};
+	Vector3D<float> light;
+	Matrix3D_MatrixApply(&light, &turn, &down); // 0x5AFB80
+	Unsorted::VoxelLightSource = light; // 0x887470
+	// fld / fmul by the float -6.0 (0x7F6950) / fstp: the product of two
+	// floats is exact before the store, which rounds toward zero.
+	ShadowShift.Y = 0.0f;
+	ShadowShift.Z = 0.0f;
+	ShadowShift.X = FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(light.X), -6.0));
+}
+
+} // namespace VoxelDraw

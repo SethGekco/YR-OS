@@ -1,7 +1,7 @@
 // InfantryClass::Mission_Guard, Mission_AreaGuard, the deployer logic
 // they share (Guard_Deployer) and ApproachTarget (wave 20b, lower range),
 // run by their qualified names on the wave 10a world; FootClass's
-// ApproachTarget (0x4D5690) is a pending seam answered by a handler. Expected values by hand from the
+// ApproachTarget (0x4D5690, converted in wave 21a) runs for real. Expected values by hand from the
 // disassembly of 0x51F620, 0x51F640 and 0x521320: the delays are Rate x 900
 // (Rate 0.5: 450, exact) plus the scenario draw read from a copy of the
 // generator, the sequence frames are the type's CountFrames, and the cell
@@ -17,7 +17,6 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "mission/missioncontrolclass.h"
 #include "radsite/radsiteclass.h"
-#include "runtime/pending.h"
 #include "rules/rulesclass.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
@@ -419,31 +418,33 @@ void TestMissions()
 }
 
 
-// ApproachTarget: FootClass's body (a pending seam here) for a soldier not
-// deployed, else the deployer's checks.
+// ApproachTarget: FootClass's body for a soldier not deployed, else the
+// deployer's checks.
 void TestApproach()
 {
 	Fresh();
 	static Mark target;
-	static Mark answer;
-	int calls = 0;
-	bool told = true;
-	FootClass * asked = nullptr;
-	Pending::Handler foot(0x4D5690, [&](FootClass * self, bool unknown) -> AbstractClass * {
-		++calls;
-		asked = self;
-		told = unknown;
-		return &answer;
-	});
 
 	Soldier * const soldier = Trooper(enemy);
 	// VERIFIES 0x522340
-	Check("no target: null, FootClass's body not asked", soldier->InfantryClass::ApproachTarget(true) == nullptr && calls == 0);
+	Check("no target: null, FootClass's body not asked", soldier->InfantryClass::ApproachTarget(true) == nullptr
+		&& soldier->CloseEnoughAsked == 0 && soldier->DestinationsSet == 0);
 	soldier->Target = &target;
 	soldier->SequenceAnim = Sequence::Ready;
+	// FootClass's body, asked with false (it acts): a soldier out of reach
+	// on a Sticky mission drops its target and destination.
+	soldier->CurrentMission = Mission::Sticky;
+	soldier->CloseEnough = false;
 	// VERIFIES 0x522340
-	Check("not deployed: FootClass's answer, asked with false", soldier->InfantryClass::ApproachTarget(true) == &answer
-		&& calls == 1 && asked == soldier && !told);
+	Check("not deployed: FootClass's answer, asked with false (it acts)", soldier->InfantryClass::ApproachTarget(true) == nullptr
+		&& soldier->CloseEnoughAsked == 1 && soldier->Targets == "0;" && soldier->Target == nullptr
+		&& soldier->DestinationsSet == 1 && soldier->LastDestinationSet == nullptr);
+	soldier->Target = &target;
+	soldier->CurrentMission = Mission::Guard;
+	soldier->CloseEnoughAsked = 0;
+	soldier->WeaponsAsked.clear();
+	soldier->Targets.clear();
+	int const calls = soldier->DestinationsSet; // FootClass's body sets one; not asked again below
 
 	// Deployed: the deployer's checks; FootClass's body is not asked again.
 	soldier->SequenceAnim = Sequence::Deployed;
@@ -454,7 +455,7 @@ void TestApproach()
 	// VERIFIES 0x522340
 	Check("deployed, out of reach: Undeploy (not forced), null", soldier->InfantryClass::ApproachTarget(false) == nullptr
 		&& soldier->Anims == "31;" && soldier->CloseEnoughAsked == 1 && soldier->LastCloseEnoughTarget == &target
-		&& soldier->LastCloseEnoughWeapon == 1 && soldier->WeaponsAsked == "1;" && calls == 1);
+		&& soldier->LastCloseEnoughWeapon == 1 && soldier->WeaponsAsked == "1;" && soldier->DestinationsSet == calls);
 	soldier->Anims.clear();
 	// VERIFIES 0x522340
 	Check("deployed, out of reach, asked with true: stays", soldier->InfantryClass::ApproachTarget(true) == nullptr
@@ -485,7 +486,7 @@ void TestApproach()
 		one.set(soldier);
 		soldier->Anims.clear();
 		// VERIFIES 0x522340
-		Check(one.label, soldier->InfantryClass::ApproachTarget(false) == nullptr && soldier->Anims.empty() && calls == 1);
+		Check(one.label, soldier->InfantryClass::ApproachTarget(false) == nullptr && soldier->Anims.empty() && soldier->DestinationsSet == calls);
 		one.undo(soldier);
 	}
 }

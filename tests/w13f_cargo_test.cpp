@@ -15,9 +15,9 @@
 // converted callees) picks, the test asks the map the same question and
 // expects that cell; the cells of rings and drop points come from a model
 // of the formula (the runtime's sin and cos, the same rounding) written
-// out below. AircraftClass is still abstract, so ReadINI makes no aircraft
-// (GameNew answers null): its test pins that each line is read up to the
-// making and nothing more.
+// out below. AircraftClass is concrete since wave 21a: ReadINI makes the
+// aircraft, which cannot be put down (Game::IsActive is off, so
+// ObjectClass::Unlimbo refuses) and is deleted again.
 #include "w13f_common.h"
 #include "w12a_typerules.h"
 
@@ -629,8 +629,11 @@ void TestIni(Things & t)
 		// Health 100 of 200: 128; cell (5, 6); facing 0x4000: 64.
 		Check("write: the line", Read(ini, "Aircraft", "3") == "Americans,ORCA,128,5,6,64,Guard,None,0,2,0,1");
 	}
-	// Read: no aircraft is made while the class is abstract; lines with
-	// unknown houses or types are skipped before that.
+	// Read: the first line's aircraft is made and deleted again (it cannot
+	// be put down); lines with unknown houses or types, or empty, are
+	// skipped before the making. The type needs an index so the house can
+	// count the aircraft (HouseClass::AddTracking 0x4FF700).
+	t.Type.ArrayIndex = 0;
 	HouseClass * houses[1] = {&t.House};
 	HouseClass ** const savedHouses = HouseClass::ArrayItems;
 	int const savedHouseCount = HouseClass::ArrayCount;
@@ -647,8 +650,8 @@ void TestIni(Things & t)
 		ini.WriteString("Aircraft", "2", "Americans,NOPE,256,5,5,64,Guard,None,0,-1,0,0");
 		ini.WriteString("Aircraft", "3", "");
 		AircraftClass::ReadINI(&ini);
-		CheckIs("read: no aircraft made", AircraftClass::Array.Count, 1);
-		Check("read: GameNew still answers null for AircraftClass", !GameNewWorks<AircraftClass>);
+		CheckIs("read: the aircraft made is deleted again", AircraftClass::Array.Count, 1);
+		Check("read: the list keeps what it held", AircraftClass::Array.Items[0] == &jet);
 	}
 	HouseClass::ArrayItems = savedHouses;
 	HouseClass::ArrayCount = savedHouseCount;

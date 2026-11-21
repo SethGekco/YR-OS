@@ -98,7 +98,7 @@ public:
 	int GetCurrentSpeed() const override { return Speed; }
 	void vt_entry_548() override { ++Waits; }
 	void vt_entry_4F4() override { ++HuntsEnded; }
-	bool vt_entry_4F8() const override
+	bool vt_entry_4F8() override
 	{
 		++Founds;
 		return false;

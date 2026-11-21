@@ -1,0 +1,141 @@
+// The [Infantry] section of a scenario: read (wave 21a).
+#include "infantry/infantryclass.h"
+
+#include "cell/cellclass.h"
+#include "game/initialvalues.h"
+#include "house/houseclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "map/mapclass.h"
+#include "mission/missioncontrolclass.h"
+#include "runtime/fpu.h"
+#include "runtime/gamenew.h"
+#include "scenario/scenarioclass.h"
+#include "trigger/tagclass.h"
+#include "trigger/tagtypeclass.h"
+
+#include <cstdlib>
+#include <cstring>
+
+namespace {
+
+char const Section[] = "Infantry"; // 0x7EAEF8 -> 0x8173D0
+
+// The next comma-separated token of the line strtok holds (0x7C9CC2,
+// delimiters at 0x817F70).
+char * Next_Token()
+{
+	return std::strtok(nullptr, ",");
+}
+
+// atoi (0x7C9BFD) of a token the executable passes unchecked: a line too
+// short for it faults there; here a missing token reads as 0.
+int Number(char const * token)
+{
+	return token != nullptr ? std::atoi(token) : 0;
+}
+
+} // namespace
+
+// gamemd 0x51FB00 InfantryClass::ReadINI(CCINIClass *) (?)
+void InfantryClass::ReadINI(CCINIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int line = 0; line < count; ++line) {
+		char buffer[0x80];
+		ini->ReadString(Section, ini->GetKeyName(Section, line), nullptr, buffer, sizeof(buffer)); // 0x526CC0; 0x528A10
+		char const * const houseName = std::strtok(buffer, ",");
+		// The executable looks a null name (an empty line) up and faults;
+		// such a line is skipped here.
+		int const houseIndex = houseName != nullptr ? HouseClass::FindIndexByName(houseName) : -1; // 0x50C170
+		if (houseIndex == -1) {
+			continue;
+		}
+		HouseClass * const house = HouseClass::ArrayItems[houseIndex]; // 0xA8022C
+		int const typeIndex = InfantryTypeClass::FindIndex(Next_Token()); // 0x523C90
+		if (typeIndex == -1) {
+			continue;
+		}
+		// operator new(0x6F0) (0x7C8E17), then the constructor (0x517A50);
+		// GameNew answers null when nothing could be made.
+		InfantryClass * const soldier = GameNew<InfantryClass>(InfantryTypeClass::Array.Items[typeIndex], house); // 0xA8E34C
+		if (soldier == nullptr) {
+			continue;
+		}
+		int const health = Number(Next_Token());
+		CellStruct cell;
+		if (ScenarioClass::NewINIFormat < 4) { // 0xA8ED7C
+			// One number: x in its low seven bits (the remainder keeps the
+			// sign), y the quotient by 128 toward zero.
+			int const packed = Number(Next_Token());
+			cell.X = static_cast<short>(packed % 128);
+			cell.Y = static_cast<short>(packed / 128);
+		} else {
+			cell.X = static_cast<short>(Number(Next_Token()));
+			cell.Y = static_cast<short>(Number(Next_Token()));
+		}
+		// The cell's centre, taken back to its corner (toward zero) and
+		// moved to the sub-position. Deliberate change: the executable
+		// reads the table at 0x89E9F0 at any index; one outside 0 to 4 is
+		// the centre here.
+		int spot = Number(Next_Token());
+		if (spot < 0 || spot > 4) {
+			spot = 0;
+		}
+		int const centreX = cell.X * 256 + 128;
+		int const centreY = cell.Y * 256 + 128;
+		CoordStruct coords{((centreX + ((centreX >> 31) & 0xFF)) >> 8) * 256 + CellClass::SubpositionOffset[spot].X,
+			((centreY + ((centreY >> 31) & 0xFF)) >> 8) * 256 + CellClass::SubpositionOffset[spot].Y,
+			CellClass::SubpositionOffset[spot].Z};
+		Mission const mission = static_cast<Mission>(MissionControlClass::FindIndex(Next_Token())); // 0x5B3910
+		char const * token = Next_Token();
+		int const facing = token != nullptr ? std::atoi(token) : 0;
+		if (token = Next_Token(); token != nullptr) {
+			if (TagTypeClass * const tagType = TagTypeClass::FindByNameOrID(token)) { // 0x6E5E70
+				if (TagClass * const tag = TagClass::GetInstance(tagType)) { // 0x6E52A0
+					soldier->AttachTrigger(tag); // 0x5F5B50
+				}
+			}
+		}
+		if (token = Next_Token(); token != nullptr) {
+			soldier->Veterancy.SetPercent(std::atoi(token)); // +0x150; 0x7500E0
+		}
+		if (token = Next_Token(); token != nullptr) {
+			soldier->Group = std::atoi(token); // +0x214
+		}
+		if (token = Next_Token(); token != nullptr) {
+			// With the field the soldier stands on the ground, or a bridge's
+			// height above it.
+			soldier->OnBridge = std::atoi(token) != 0; // +0x8C
+			coords.Z = MapClass::Instance.GetZPos(coords); // 0x578080
+			if (soldier->OnBridge) {
+				coords.Z += InitialValues::g_a8f234; // 0xA8F234, a bridge's height
+			}
+		}
+		if (token = Next_Token(); token != nullptr) {
+			soldier->RecruitableA = std::atoi(token) != 0; // +0x421
+		}
+		if (token = Next_Token(); token != nullptr) {
+			soldier->RecruitableB = std::atoi(token) != 0; // +0x422
+		}
+		if (MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}) == &MapClass::InvalidCell // 0x565730; 0xABDC50
+			|| !soldier->Unlimbo(coords, static_cast<DirType>(facing))) { // slot 54
+			delete soldier; // slot 8 with 1
+			continue;
+		}
+		// fild health; fmul 1/256 (0x7E1740); fimul Strength; _ftol.
+		InfantryTypeClass const * const type = soldier->Type; // +0x6C0
+		soldier->Health = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(static_cast<double>(health), 0x1p-8),
+			static_cast<double>(type->Strength))); // +0x6C; +0xA0
+		if (soldier->Health > type->Strength - 3) {
+			soldier->Health = type->Strength;
+		}
+		if (soldier->Health < 1) {
+			soldier->Health = 1;
+		}
+		soldier->EstimatedHealth = soldier->Health; // +0x70
+		soldier->QueueMission(mission, false); // slot 122
+		soldier->NextMission();                // slot 123, whether ready or not
+	}
+}

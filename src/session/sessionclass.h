@@ -397,6 +397,11 @@ public:
 	// ::MultiMission (wave 18a).
 	DynamicVectorClass< ::MultiMission *> MultiMission; // +0x690  0xA8B8C8
 	char ScenarioFilename[0x202] = {}; // +0x6A8  0xA8B8E0 (YRpp)
+	// (?) A name of 0x21 bytes just after ScenarioFilename, where YRpp's
+	// unknown_8AA run begins: the lobby's code copies it with
+	// strncpy(0x21) (0x5E50E0) and compares the names it sent with it
+	// (wave 21a, for the lobby pass's NetShare code).
+	char unknown_8AA[0x21] = {};       // +0x8AA  0xA8BAE2
 	// (?) Whether a new chat line types itself out in a LAN game
 	// (GameMode 3) and in an Internet game (4): two bytes YRpp does not
 	// name (inside its unknown_8AA), read by MessageListClass::AddMessage.

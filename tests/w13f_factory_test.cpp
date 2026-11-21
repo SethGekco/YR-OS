@@ -21,8 +21,8 @@
 // w12n_factory_test. Expected values by hand from the disassembly: the
 // bodies are the locomotors' but for the size and the constructor (the
 // spawn manager's own, the type's with a null name, the aircraft's with a
-// null type and owner). AircraftClass is still abstract here, so its
-// factory reports out of memory (runtime/gamenew.h).
+// null type and owner). AircraftClass is concrete since wave 21a, so its
+// factory makes one.
 #include "fakes.h"
 #include "w12a_typerules.h"
 
@@ -53,7 +53,6 @@ constexpr long Pointer = static_cast<long>(0x80004003u);
 constexpr long NoInterface = static_cast<long>(0x80004002u);
 constexpr long InvalidArg = static_cast<long>(0x80070057u);
 constexpr long NoAggregation = static_cast<long>(0x80040110u);
-constexpr long OutOfMemory = static_cast<long>(0x8007000Eu);
 
 // The class object's own part: references, interfaces, locks, the
 // refusals of CreateInstance.
@@ -149,11 +148,7 @@ void TestAircraft()
 	TClassFactory<AircraftClass> * const factory = Common<AircraftClass>(name);
 	void * out = &out;
 	long const made = factory->CreateInstance(nullptr, LocomotionClass::IID_IUnknown, &out);
-	if constexpr (GameNewWorks<AircraftClass>) {
-		Check(name, "create: made", made == Ok && out != nullptr);
-	} else {
-		Check(name, "create: abstract, out of memory", made == OutOfMemory && out == nullptr);
-	}
+	Check(name, "create: made", GameNewWorks<AircraftClass> && made == Ok && out != nullptr);
 	Finish(name, factory);
 }
 

@@ -62,7 +62,7 @@ void UnitClass::ReadINI(CCINIClass * ini)
 			continue;
 		}
 		// operator new(0x8E8) (0x7C8E17), then the constructor (0x7353C0);
-		// GameNew answers null (nothing made) while UnitClass is abstract.
+		// GameNew answers null when nothing could be made.
 		UnitClass * const unit = GameNew<UnitClass>(UnitTypeClass::Array.Items[typeIndex], house); // 0xA83CE4
 		if (unit == nullptr) {
 			continue;

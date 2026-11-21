@@ -426,3 +426,126 @@ void HouseTypeClass::Unpack_Image(unsigned char const * image)
 	WallOwner = image[0x1A7] != 0;
 	SmartAI = image[0x1A8] != 0;
 }
+
+#include "aircrafttype/aircrafttypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "ini/iniclass.h"
+#include "runtime/fpu.h"
+#include "side/sideclass.h"
+#include "unittype/unittypeclass.h"
+
+namespace {
+
+// A veteran list (the pattern stands inline three times): with a value
+// (127 characters at most), a new list (DynamicVectorClass(0, null)) of
+// the types named (strtok over ",", T::FindOrAllocate, the unknown ones
+// passed over, an empty name ends it) copied in; without one, a copy of
+// the list itself assigned back. Either copy goes through the TypeList's
+// copy constructor and VectorClass's operator=, then the counts. Not
+// modelled: the TypeList's word at +0x18, copied from the temporary's.
+template<class T>
+void ReadVeterans(INIClass * ini, char const * section, char const * key, DynamicVectorClass<T *> & list)
+{
+	char value[0x80];
+	if (ini->ReadString(section, key, "", value, sizeof(value)) != 0) { // 0x889F64; 0x528A10
+		DynamicVectorClass<T *> named(0, nullptr);
+		for (char * token = std::strtok(value, ","); token != nullptr && *token != '\0';
+			token = std::strtok(nullptr, ",")) {
+			T * const type = T::FindOrAllocate(token);
+			if (type != nullptr) {
+				named.AddItem(type);
+			}
+		}
+		list = DynamicVectorClass<T *>(named);
+	} else {
+		list = DynamicVectorClass<T *>(list);
+	}
+}
+
+// A float multiplier: the field widened to the default, the double read
+// stored back as a float (fstp, toward zero).
+float ReadFloat(INIClass * ini, char const * section, char const * key, float current)
+{
+	return FPU::Chop_To_Float(ini->ReadDouble(section, key, static_cast<double>(current))); // 0x5283D0
+}
+
+} // namespace
+
+// gamemd 0x511850 HouseTypeClass::LoadFromINI(CCINIClass *)
+bool HouseTypeClass::LoadFromINI(INIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	if (!AbstractTypeClass::LoadFromINI(ini)) { // 0x410A60
+		return false;
+	}
+	char const * const section = ID; // +0x24
+	char buffer[0x80];
+	ini->ReadString(section, "Suffix", "", buffer, 4); // 0x8254AC
+	if (std::strlen(buffer) != 0) {
+		std::strcpy(Suffix, buffer); // +0x1A0
+	}
+	// A 25-byte name: the first 24 characters (strncpy, zero filled),
+	// terminated.
+	ini->ReadString(section, "ParentCountry", ID, buffer, 0x19); // 0x82549C
+	char parent[25];
+	std::strncpy(parent, buffer, 0x18);
+	parent[24] = '\0';
+	std::memcpy(ParentCountry, parent, sizeof(parent)); // +0x98
+	ColorSchemeIndex = ini->ReadColorString(section, "Color", ColorSchemeIndex); // +0xC0; 0x474A90
+	char const prefix[2] = {Prefix, '\0'}; // +0x1A4
+	char read[2];
+	ini->ReadString(section, "Prefix", prefix, read, sizeof(read)); // 0x825494
+	Prefix = read[0];
+	FirepowerMult = ini->ReadDouble(section, "Firepower", FirepowerMult);       // +0xC8; 0x5283D0
+	GroundspeedMult = ini->ReadDouble(section, "Groundspeed", GroundspeedMult); // +0xD0
+	AirspeedMult = ini->ReadDouble(section, "Airspeed", AirspeedMult);          // +0xD8
+	ArmorMult = ini->ReadDouble(section, "Armor", ArmorMult);                   // +0xE0
+	ROFMult = ini->ReadDouble(section, "ROF", ROFMult);                         // +0xE8
+	CostMult = ini->ReadDouble(section, "Cost", CostMult);                      // +0xF0
+	BuildtimeMult = ini->ReadDouble(section, "BuildTime", BuildtimeMult);       // +0xF8
+	Multiplay = ini->ReadBool(section, "Multiplay", Multiplay);                       // +0x1A5; 0x5295F0
+	MultiplayPassive = ini->ReadBool(section, "MultiplayPassive", MultiplayPassive);  // +0x1A6
+	WallOwner = ini->ReadBool(section, "WallOwner", WallOwner);                       // +0x1A7
+	SmartAI = ini->ReadBool(section, "SmartAI", SmartAI);                             // +0x1A8
+	ArmorInfantryMult = ReadFloat(ini, section, "ArmorInfantryMult", ArmorInfantryMult);             // +0x100
+	ArmorUnitsMult = ReadFloat(ini, section, "ArmorUnitsMult", ArmorUnitsMult);                      // +0x104
+	ArmorAircraftMult = ReadFloat(ini, section, "ArmorAircraftMult", ArmorAircraftMult);             // +0x108
+	ArmorBuildingsMult = ReadFloat(ini, section, "ArmorBuildingsMult", ArmorBuildingsMult);          // +0x10C
+	ArmorDefensesMult = ReadFloat(ini, section, "ArmorDefensesMult", ArmorDefensesMult);             // +0x110
+	CostInfantryMult = ReadFloat(ini, section, "CostInfantryMult", CostInfantryMult);                // +0x114
+	CostUnitsMult = ReadFloat(ini, section, "CostUnitsMult", CostUnitsMult);                         // +0x118
+	CostAircraftMult = ReadFloat(ini, section, "CostAircraftMult", CostAircraftMult);                // +0x11C
+	CostBuildingsMult = ReadFloat(ini, section, "CostBuildingsMult", CostBuildingsMult);             // +0x120
+	CostDefensesMult = ReadFloat(ini, section, "CostDefensesMult", CostDefensesMult);                // +0x124
+	SpeedInfantryMult = ReadFloat(ini, section, "SpeedInfantryMult", SpeedInfantryMult);             // +0x128
+	SpeedUnitsMult = ReadFloat(ini, section, "SpeedUnitsMult", SpeedUnitsMult);                      // +0x12C
+	SpeedAircraftMult = ReadFloat(ini, section, "SpeedAircraftMult", SpeedAircraftMult);             // +0x130
+	BuildtimeInfantryMult = ReadFloat(ini, section, "BuildTimeInfantryMult", BuildtimeInfantryMult);    // +0x134
+	BuildtimeUnitsMult = ReadFloat(ini, section, "BuildTimeUnitsMult", BuildtimeUnitsMult);             // +0x138
+	BuildtimeAircraftMult = ReadFloat(ini, section, "BuildTimeAircraftMult", BuildtimeAircraftMult);    // +0x13C
+	BuildtimeBuildingsMult = ReadFloat(ini, section, "BuildTimeBuildingsMult", BuildtimeBuildingsMult); // +0x140
+	BuildtimeDefensesMult = ReadFloat(ini, section, "BuildTimeDefensesMult", BuildtimeDefensesMult);    // +0x144
+	IncomeMult = ReadFloat(ini, section, "IncomeMult", IncomeMult);                                     // +0x148
+	ReadVeterans(ini, section, "VeteranInfantry", VeteranInfantry); // +0x14C; 0x524CB0
+	ReadVeterans(ini, section, "VeteranUnits", VeteranUnits);       // +0x168; 0x7480D0
+	ReadVeterans(ini, section, "VeteranAircraft", VeteranAircraft); // +0x184; 0x41CEF0
+
+	int const old = SideIndex; // +0xBC
+	SideIndex = ini->ReadSide(section, "Side", old); // 0x4756F0
+	if (SideIndex != old) {
+		if (old != -1) {
+			// RemoveItem(int) inlined, at the country's ArrayIndex (+0xB8).
+			// Deliberate change: a negative index (a country out of Array)
+			// removes nothing here; the executable shortens the list by
+			// one, moving each entry down and writing one before it.
+			DynamicVectorClass<int> & houses = SideClass::Array.Items[old]->HouseTypes; // 0x8B4124; +0x98
+			if (ArrayIndex >= 0) {
+				houses.RemoveItem(ArrayIndex);
+			}
+		}
+		if (SideIndex != -1) {
+			SideClass::Array.Items[SideIndex]->HouseTypes.AddItem(ArrayIndex); // AddItem inlined
+		}
+	}
+	return true;
+}

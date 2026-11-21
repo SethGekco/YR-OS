@@ -13,22 +13,5 @@
 // (0x7B84D0 WWMouseClass::UpdateActive had a forwarder here; converted in
 // wave 20a, Audio::Service calls it directly.)
 
-#include "runtime/structures.h"
-
-class HouseClass;
-class UnitClass;
-
-namespace Seam {
-
-// (?) HouseClass's nearest enemy vehicle around `coords` (0x500300, 471
-// bytes; the house in ECX; handler signature
-// UnitClass *(HouseClass *, CoordStruct const *)): among the 369 cells of
-// the spiral table at 0xABD490 around the cell of `coords`, the vehicle
-// (CellClass::GetUnit) out of limbo, without an owner or owned by a house
-// not allied with this one, outside this house's zones (WhichZone -1),
-// above -21 leptons and not cloaked, nearest to `coords`; null for none.
-// AircraftClass::Mission_Guard (0x41A5C0) calls it for a computer
-// player's aircraft.
-UnitClass * HouseClass_Nearest_Enemy_Unit(HouseClass * self, CoordStruct const & coords);
-
-} // namespace Seam
+// (0x500300 HouseClass::Nearest_Enemy_Unit had a forwarder here; converted
+// in wave 21a, AircraftClass::Mission_Guard calls it directly.)

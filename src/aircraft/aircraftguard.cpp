@@ -8,7 +8,6 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
-#include "pending/seams_lower.h"
 #include "runtime/fpu.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
@@ -109,7 +108,7 @@ int AircraftClass::Mission_Guard()
 	// it as its target and attacks.
 	if (!Owner->IsControlledByHuman()) { // +0x21C; 0x50B730
 		CoordStruct const where = Location;
-		if (UnitClass * const unit = Seam::HouseClass_Nearest_Enemy_Unit(Owner, where)) { // 0x500300
+		if (UnitClass * const unit = Owner->Nearest_Enemy_Unit(where)) { // 0x500300
 			SetTarget(unit);
 			QueueMission(Mission::Attack, false);
 		}

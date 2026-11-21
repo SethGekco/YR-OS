@@ -18,9 +18,9 @@
 //   Special, [General] TeamDelays (AssignHandicap's timer) and 250
 //   [OverlayTypes] (the rocks are 0xA8 .. 0xB1);
 // - the countries made before the reader and kept out of the types' list
-//   so Clear_Scenario leaves them, Neutral and Special MultiplayPassive
-//   (the game's rules say so; HouseTypeClass::LoadFromINI, which would
-//   read it, is not converted) - PrepareCountries, before each run;
+//   so Clear_Scenario leaves them - PrepareCountries, before each run;
+//   Neutral and Special MultiplayPassive in the rules (as the game's say),
+//   read by HouseTypeClass::LoadFromINI in ReadScenarioINI;
 // - clear ground passable to every speed (the game's [Clear] section read
 //   at startup) for StartingCells;
 // - a theater of 3600 tile types of one cell each (Theater): water 20 ..
@@ -224,16 +224,15 @@ struct Mode : MPGameModeClass
 
 char const * const CountryNames[3] = {"Americans", "Neutral", "Special"};
 
-// The countries as the reader is to find them: made when missing, Neutral
-// and Special passive, all out of the types' list (Clear_Scenario deletes
-// that list's types; RulesClass::Init deletes the countries and Read_File
-// makes them again, listed, so this runs before every generation).
+// The countries as the reader is to find them: made when missing, all out
+// of the types' list (Clear_Scenario deletes that list's types;
+// RulesClass::Init deletes the countries and Read_File makes them again,
+// listed, so this runs before every generation).
 inline void PrepareCountries()
 {
 	for (char const * name : CountryNames) {
 		int const index = HouseTypeClass::FindIndexOfName(name);
 		HouseTypeClass * const type = index >= 0 ? HouseTypeClass::ArrayItems[index] : new HouseTypeClass(name);
-		type->MultiplayPassive = std::strcmp(name, "Americans") != 0;
 		AbstractTypeClass * const abstract = type;
 		int const listed = AbstractTypeClass::Array.FindItemIndex(abstract);
 		if (listed >= 0) {
@@ -271,6 +270,8 @@ struct Loader
 		RulesIni.WriteString("Countries", "0", CountryNames[0]);
 		RulesIni.WriteString("Countries", "1", CountryNames[1]);
 		RulesIni.WriteString("Countries", "2", CountryNames[2]);
+		RulesIni.WriteString("Neutral", "MultiplayPassive", "yes");
+		RulesIni.WriteString("Special", "MultiplayPassive", "yes");
 		RulesIni.WriteString("General", "TeamDelays", "100,200,300");
 		RulesIni.WriteString("BuildingTypes", "0", "TECH01");
 		RulesIni.WriteString("AI", "NeutralTechBuildings", "TECH01");

@@ -57,7 +57,7 @@ void AircraftClass::ReadINI(CCINIClass * ini)
 		}
 		HouseClass * const house = HouseClass::ArrayItems[houseIndex]; // 0xA8022C
 		// operator new(0x6D8) (0x7C8E17), then the constructor (0x413D20);
-		// GameNew answers null (nothing made) while AircraftClass is abstract.
+		// GameNew answers null when nothing could be made.
 		AircraftClass * const aircraft = GameNew<AircraftClass>(AircraftTypeClass::Array.Items[typeIndex], house); // 0xA8B21C
 		if (aircraft == nullptr) {
 			continue;

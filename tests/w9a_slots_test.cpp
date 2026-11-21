@@ -716,6 +716,7 @@ void TestSensors()
 		(void)soldier;
 		Retire(plain); // the destructor is real (tests/fakes.h)
 		Retire(array);
+		RetireVehicle(scout);
 	}
 	for (int y = 0; y < 7; ++y) {
 		for (int x = 0; x < 7; ++x) {

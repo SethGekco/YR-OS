@@ -308,6 +308,63 @@ UnitClass::UnitClass(UnitTypeClass * type, HouseClass * owner)
 	TargetIndex.Add_Index(Fetch_ID(), this); // 0x410220
 }
 
+#include "ebolt/ebolt.h"
+
+// gamemd 0x735780 UnitClass::~UnitClass()
+// gamemd 0x746E80 UnitClass::~UnitClass() (deleting)
+UnitClass::~UnitClass()
+{
+	// The bolt lets go of the unit (EBolt's destructor body, 0x4C2C10, run
+	// on it without the free: the same body as ClearOwner).
+	if (ElectricBolt != nullptr) { // +0x6DC
+		ElectricBolt->ClearOwner();
+		ElectricBolt = nullptr;
+	}
+	if (Game::IsActive && Type != nullptr) { // 0xA8E9A0; +0x6C4
+		// The owner is not checked for null here.
+		if (Owner->CanBuild(Type, false, false) == CanBuildResult::TemporarilyUnbuildable) { // +0x21C; 0x4F7870
+			Owner->RecheckTechTree = true; // +0x1FC
+		}
+		if (Team != nullptr) { // +0x5D4
+			Team->LiberateMember(this, -1, false); // 0x6EA870
+			Team = nullptr;
+		}
+		Owner->RemoveTracking(this); // 0x4FF550
+		// Outside a scenario's setup the passengers are deleted with it.
+		if (Unsorted::ScenarioInit == 0) { // 0xA8E7AC
+			while (Passengers.NumPassengers != 0) { // +0x118
+				FootClass * const passenger = Passengers.RemoveFirstPassenger(); // +0x114; 0x473430
+				if (passenger == nullptr) {
+					// Deliberate change: a count without a list (never in
+					// the game) loops forever in the executable.
+					break;
+				}
+				delete passenger; // slot 8 with 1
+			}
+		}
+		// FootClass::Limbo called directly (not UnitClass::Limbo); the flag
+		// a vehicle carries is dropped on its cell as UnitClass::Limbo does.
+		if (FootClass::Limbo() && FlagHouseIndex != -1) { // 0x4DB260; +0x6CC
+			HouseClass * const house = HouseClass::ArrayItems[FlagHouseIndex]; // 0xA8022C, unchecked
+			CellStruct cell;
+			house->DroppedFlag(*GetMapCoords(&cell), false); // slot 110; 0x4FBF60
+			FlagHouseIndex = -1;
+		}
+	}
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// The removal is inlined: the index through slot 4, and when it is
+	// found (not -1, below Count) the items after it move down.
+	int const index = Array.FindItemIndex(this);
+	if (index != -1) {
+		Array.RemoveItem(index);
+	}
+	// IndexClass::Remove_Index inlined on TargetIndex (0xB0E840), the
+	// table sorted first when it is not (qsort, 0x7C8B48).
+	TargetIndex.Remove_Index(Fetch_ID()); // 0x410220
+	IsAlive = false; // +0x90
+	// FootClass's destructor (0x4D3590) follows.
+}
+
 #include "housetype/housetypeclass.h"
 
 // gamemd 0x746810 UnitClass::Init()

@@ -41,9 +41,41 @@ extern int LobbyState; // 0xAC0264
 // product whose command it does not handle itself.
 bool Answer_Query(GlobalPacketType * packet, IPXAddressClass * address);
 
-// (?) The lobby's game options sent when they changed (0x5E32D0, 715
-// bytes, a __fastcall: `force` in CL, `now` in DL): pending. Named by
+// (?) The lobby's game options sent when they changed (a __fastcall:
+// `force` in CL, `now` in DL). Within the second of the last send a
+// `force` is kept for the next call and nothing more is done unless
+// `now`. They are sent when forced (now or kept), when 2 seconds have
+// passed (5 with a WOL chat), or when any of these differs from the copy
+// the last send kept: the game speed, money, unit count, short game,
+// superweapons, build off ally, MCV redeploy, crates, the map's
+// description (its first 43 characters, without case), the scenario's file
+// name (its first 13, without case), the session's +0x8AA string (its
+// first 32), +0x8CC and +0x8D0. Sending: the time and the copies kept, the
+// options written as text (WOL's builder with a WOL chat, the LAN's
+// otherwise: pending seams) into a zeroed 0x208-byte buffer and sent
+// (Send_Public_Game_Options). Answer_Query and the lobby call it. Named by
 // behavior.
 void Send_Game_Options(bool force, bool now);
+
+// (?) What Send_Game_Options keeps: the time of the last send (seconds of
+// the C runtime's time()), the forced send waiting, and the copies it
+// compares. SentNames holds the scenario's file name at 0 and the
+// session's +0x8AA string at 0x10 (0xAC0CF0 and 0xAC0D00 in the
+// executable, written with strcpy: a long file name runs on over the
+// other). Named by behavior; the starting values are the executable's.
+extern int OptionsSentTime;              // 0xAC11B8
+extern bool OptionsForcePending;         // 0xAC11BC
+extern int SentGameSpeed;                // 0x8316D8 (-1)
+extern int SentMoney;                    // 0x8316DC (-1)
+extern int SentUnitCount;                // 0x8316E0 (-1)
+extern unsigned char SentShortGame;      // 0xAC11BD
+extern unsigned char SentSWAllowed;      // 0xAC11BE
+extern unsigned char SentBuildOffAlly;   // 0xAC11BF
+extern unsigned char SentMCVRedeploy;    // 0xAC11C0
+extern unsigned char SentCrates;         // 0xAC11C1
+extern unsigned short SentDescription[45]; // 0xAC10F0
+extern char SentNames[0x10 + 0x202];     // 0xAC0CF0
+extern int Sent8CC;                      // 0x8316E8 (-1)
+extern unsigned char Sent8D0;            // 0x8316E4 (1)
 
 } // namespace NetShare

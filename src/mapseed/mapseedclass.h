@@ -312,7 +312,10 @@ public:
 
 	static MapSeedClass Instance; // 0xABDFD8
 
-	// The settings, named by the keys the files hold them under.
+	// The settings, named by the keys the files hold them under. With
+	// DescriptionBuffer they are one block of 0x140 bytes (+0x38 to +0x178,
+	// 0xABE010 to 0xABE150 in Instance), the random map's settings the
+	// lobby's code handles as a whole.
 	int Theater = 0;        // +0x38
 	int MapType = 0;        // +0x3C
 	int Resources = 0;      // +0x40

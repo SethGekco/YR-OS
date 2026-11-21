@@ -1,8 +1,8 @@
 // AbstractClass::RemoveAllInactive (wave 17a): DestroyedObjects drained of
 // its dead objects. Expected values by hand from the disassembly. Not
 // exercised: IsAlive set for an object of exactly BuildingClass, UnitClass,
-// InfantryClass or AircraftClass (the four are abstract here, so no object
-// has one of them as its exact class).
+// InfantryClass or AircraftClass (the tests' objects are fakes derived
+// from them, never of exactly one of the four).
 // VERIFIES 0x725C70
 #include "abstract/abstractclass.h"
 #include "trigger/destroyedobjects.h"

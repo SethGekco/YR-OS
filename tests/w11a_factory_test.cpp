@@ -30,6 +30,9 @@ namespace {
 // says about its factories and its price.
 struct Makeable : UnitTypeClass
 {
+	// An index: a unit deleted in a running game is counted down by its
+	// owner (the UnitClass destructor 0x735780, HouseClass::RemoveTracking).
+	Makeable() { ArrayIndex = 0; }
 	ObjectClass * CreateObject(HouseClass * owner) override
 	{
 		++Made;

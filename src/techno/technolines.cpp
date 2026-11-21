@@ -16,6 +16,7 @@
 #include "runtime/color.h"
 #include "runtime/randomizer.h"
 #include "tactical/tacticalclass.h"
+#include "types/technotypeclass.h"
 #include "ui/shapebuttonclass.h"
 
 namespace {
@@ -40,15 +41,21 @@ unsigned PaletteEntry(ConvertClass const * palette, int index)
 }
 
 // A 3 x 3 box at `point` less 2 each way, cut to DSurface::ViewBounds and
-// filled on DSurface::Composite (slot 5).
-void FillEndBox(Point2D const & point, unsigned color)
+// filled on `surface` (slot 5), DSurface::Composite unless given.
+void FillEndBox(Point2D const & point, unsigned color, Surface * surface = nullptr)
 {
 	Point2D const corner = Point2D{-2, -2} + point; // 0x437F10
 	RectangleStruct const box(corner, 3, 3);        // 0x45A130
 	RectangleStruct cut;
 	Drawing::Intersect(&cut, DSurface::ViewBounds, box, nullptr, nullptr); // 0x421B60; 0x886FA0
-	DSurface::Composite->FillRect(cut, color); // 0x88731C
+	(surface != nullptr ? surface : DSurface::Composite)->FillRect(cut, color); // 0x88731C
 }
+
+// The alternating dash pattern at 0x84310C: on, off, eight times.
+bool const DotPattern[16] = {
+	true, false, true, false, true, false, true, false,
+	true, false, true, false, true, false, true, false,
+};
 
 } // namespace
 
@@ -224,4 +231,69 @@ void TechnoClass::DrawBehindMark(Point2D const * location, RectangleStruct const
 		hsv.ToRgb(&rgb); // 0x517440
 		color = PackColor(rgb);
 	}
+}
+
+// gamemd 0x6FF960 TechnoClass::DrawTargetLine() (?)
+void TechnoClass::DrawTargetLine()
+{
+	if (Target == nullptr) { // +0x2B4
+		return;
+	}
+	CoordStruct turret;
+	CoordStruct const from = *vt_entry_300(&turret, 0); // slot 192
+	CoordStruct aim;
+	CoordStruct const to = *GetLeadAimCoords(&aim); // 0x70BCB0
+	Point2D start;
+	Point2D end;
+	TacticalClass::Instance->CoordsToClient(&from, &start); // 0x887324, 0x6D2140
+	TacticalClass::Instance->CoordsToClient(&to, &end);
+	start.Y += DSurface::ViewBounds.Y; // 0x886FA4; X is not moved
+	end.Y += DSurface::ViewBounds.Y;
+	// The corners inline here (no Point2D addition); the palette entry is
+	// read again for each box and for the line.
+	FillEndBox(start, PaletteEntry(ShapeButtonClass::PalettePal, 8), DSurface::Temp); // 0x87F6C4; 0x887314
+	FillEndBox(end, PaletteEntry(ShapeButtonClass::PalettePal, 8), DSurface::Temp);
+	RectangleStruct const bounds = DSurface::ViewBounds; // a copy
+	if (Line_In_Bounds(&start, &end, &bounds)) { // 0x7BC2B0
+		// The frame times 7 (lea / sub, wrapping), its signed remainder
+		// by 16.
+		int const offset = static_cast<int>(static_cast<unsigned>(Unsorted::CurrentFrame) * 7u) % 16; // 0xA8ED84
+		DSurface::Temp->DrawDashedLine(&start, &end, static_cast<int>(PaletteEntry(ShapeButtonClass::PalettePal, 8)),
+			DotPattern, offset); // slot 18
+	}
+}
+
+// gamemd 0x6F60D0 TechnoClass::DrawBehind(Point2D *, RectangleStruct *) const
+void TechnoClass::DrawBehind(Point2D const * location, RectangleStruct const * bounds) const
+{
+	(void)location;
+	(void)bounds;
+	// The class is asked twice; the second test (not infantry) always
+	// passes after the first.
+	if (WhatAmI() != AbstractType::Building || !IsSelected || WhatAmI() == AbstractType::Infantry) { // slot 11; +0x83
+		return;
+	}
+	int const colour = GetHeight() < -4 ? 12 : 15; // slot 114
+	// Deliberate change: the executable asks the type unchecked; without
+	// one nothing is drawn here.
+	TechnoTypeClass const * const type = GetTechnoType(); // slot 33
+	if (type == nullptr) {
+		return;
+	}
+	CoordStruct extent;
+	type->Dimension2(&extent); // type slot 31
+	int const halfX = extent.X / 2;
+	int const halfY = extent.Y / 2;
+	unsigned const color = PaletteEntry(ShapeButtonClass::PalettePal, colour); // 0x87F6C4
+	CoordStruct where;
+	CoordStruct const centre = *GetCoords(&where); // slot 18
+	// Each corner made with Vector3D<int>'s constructor (0x41C230), the
+	// offset first, then the sum.
+	CoordStruct const low{centre.X - halfX, centre.Y - halfY, centre.Z};
+	CoordStruct const high{centre.X - halfX, centre.Y - halfY, centre.Z + extent.Z};
+	Draw_Quarter_Lines(low, high, color); // 0x6F5EF0
+	Draw_Quarter_Lines(low, CoordStruct{centre.X + halfX, centre.Y - halfY, centre.Z}, color);
+	Draw_Quarter_Lines(low, CoordStruct{centre.X - halfX, centre.Y + halfY, centre.Z}, color);
+	Draw_Quarter_Lines(high, CoordStruct{centre.X - halfX, centre.Y + halfY, centre.Z + extent.Z}, color);
+	Draw_Quarter_Lines(high, CoordStruct{centre.X + halfX, centre.Y - halfY, centre.Z + extent.Z}, color);
 }

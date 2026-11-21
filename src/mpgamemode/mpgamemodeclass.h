@@ -107,6 +107,23 @@ public:
 	// mode's rules from it. Named by behavior.
 	CCINIClass * GetINI();
 
+	// (?) The starting units of every house in the game (ScenarioClass::
+	// Prepare_Houses, with a game mode). The budget: with a UnitCount
+	// (SessionClass Config) above 0, the average cost, rounded to nearest
+	// (half up), of the vehicle types (BaseUnit ones left out) and then the
+	// infantry types that may start in multiplayer, that a country of a
+	// non-passive house may own (the OwnerFlags bit of its TypeIndex,
+	// modulo 32) and whose TechLevel the game's (Unsorted::TechLevel)
+	// reaches, times UnitCount; else 0. Then each house that is not of a
+	// MultiplayPassive country and not an observer gets its base unit
+	// (slot 50) and starting units bought with the budget (slot 51); what
+	// is left of the budget (above 0) is given to it, and its four
+	// FactoryProduced counters are cleared. False at the first house
+	// either slot fails for (the houses after it get nothing); else a debug
+	// line with a random number (the scenario's generator, 0 to 0xFFFF)
+	// and true. Named by behavior.
+	bool CreateUnits();
+
 	// (?) Deletes every team (each through its deleting destructor; the
 	// count is read again each time) and clears the list through its
 	// vtable. Named by behavior.
@@ -259,9 +276,10 @@ public:
 	// gamemd 0x5C0EF0 MPGameModeClass::vt_entry_74(DWORD, DWORD)
 	virtual void vt_entry_74(unsigned unknown1, unsigned unknown2) { (void)unknown1; (void)unknown2; }
 
-	// Slot 30 (+0x78).
+	// Slot 30 (+0x78): given the lobby's dialog (its HWND in the
+	// executable; YRpp declares a DWORD). Nothing here.
 	// gamemd 0x5C0F00 MPGameModeClass::vt_entry_78(DWORD)
-	virtual void vt_entry_78(unsigned unknown) { (void)unknown; }
+	virtual void vt_entry_78(void * dialog) { (void)dialog; }
 
 	// Slot 31 (+0x7C): clears bit 10 (0x400) of the scenario's special
 	// flags. True.
@@ -670,7 +688,7 @@ public:
 	bool vt_entry_68() override = 0;
 	int RandomAICountryIndex() override = 0;
 	void vt_entry_74(unsigned unknown1, unsigned unknown2) override = 0;
-	void vt_entry_78(unsigned unknown) override = 0;
+	void vt_entry_78(void * dialog) override = 0;
 	void vt_entry_90() override = 0;
 	void vt_entry_94() override = 0;
 	void vt_entry_9C() override = 0;

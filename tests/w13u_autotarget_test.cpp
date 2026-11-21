@@ -393,6 +393,9 @@ void TestCanAutoTarget()
 	fx->gun.Supress = false;
 	theWorld->At(11, 2).FirstObject = nullptr;
 	MapClass::Instance.MapCoordBounds = savedBounds;
+	// The UnitClass destructor is real (tests/fakes.h).
+	RetireVehicle(them);
+	RetireVehicle(me);
 }
 
 // TryAutoTargetObject over the objects of cell (10, 2).
@@ -472,6 +475,9 @@ void TestTryAutoTarget()
 	ally.NextObject = nullptr;
 	me.NextObject = nullptr;
 	rock.NextObject = nullptr;
+	RetireVehicle(them);
+	RetireVehicle(ally);
+	RetireVehicle(me);
 }
 
 void TestWallTargetMargin()
@@ -550,6 +556,7 @@ void TestWallTargetMargin()
 	fx->Rules().Difficulties[0].DestroyWalls = false;
 	fx->Rules().Difficulties[1].DestroyWalls = false;
 	HouseClass::ArrayItems = savedHouses;
+	RetireVehicle(me);
 }
 
 } // namespace

@@ -38,6 +38,20 @@ public:
 	// SideIndex, ColorSchemeIndex, the seven double multipliers, Suffix's
 	// characters, Prefix and Multiplay.
 	void ComputeCRC(CRCEngine & crc) const override;
+	// Slot 25 (+0x64): the country's section (its ID): false when
+	// AbstractTypeClass's part finds none. Then Suffix (when not empty),
+	// ParentCountry (the ID by default, 24 characters at most), Color,
+	// Prefix (its first character), the seven double multipliers
+	// (Firepower, Groundspeed, Airspeed, Armor, ROF, Cost, BuildTime), the
+	// four flags (Multiplay, MultiplayPassive, WallOwner, SmartAI), the
+	// nineteen float multipliers, and the three veteran lists (each,
+	// with a value, the types named, FindOrAllocate, the unknown ones
+	// passed over, an empty name ending it; else kept). Last Side: a new
+	// side index takes the country out of the old side's list and adds it
+	// to the new one's. Quirk kept: the old side's list loses the entry
+	// at the position of the country's ArrayIndex, not the entry holding
+	// it. True.
+	bool LoadFromINI(INIClass * ini) override;
 	// Slot 0 (+0x00), IUnknown: answers the object for IUnknown, IPersist,
 	// IPersistStream and IRTTITypeInfo (the interface at +0x04; one object
 	// stands for both pointers here) and counts it (AddRef through the

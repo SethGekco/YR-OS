@@ -86,6 +86,7 @@
 #include "trigger/teventclass.h"
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
+#include "housetype/housetypeclass.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -267,16 +268,18 @@ void TestSaves()
 
 	// UnitTypeClass.
 	{
+		// UnitClass is concrete since wave 21a. The type needs an index so
+		// the house can count the vehicle (HouseClass::AddTracking 0x4FF700).
 		static UnitTypeClass unitType;
+		static HouseTypeClass country; // the constructor reads the owner's country (VeteranUnits)
 		static HouseClass house;
+		house.Type = &country;
+		unitType.ArrayIndex = 0;
 		Check("UnitTypeClass::WhatAmI", unitType.WhatAmI() == AbstractType::UnitType);
 		ObjectClass * const made = unitType.CreateObject(&house);
-		if (GameNewWorks<UnitClass>) {
-			Check("UnitTypeClass::CreateObject: a vehicle of the type", made != nullptr && made->WhatAmI() == AbstractType::Unit);
-		} else {
-			std::printf("note: UnitClass is still abstract; UnitTypeClass::CreateObject makes nothing\n");
-			Check("UnitTypeClass::CreateObject: nothing while UnitClass is abstract", made == nullptr);
-		}
+		Check("UnitTypeClass::CreateObject: a vehicle of the type for the house", GameNewWorks<UnitClass> && made != nullptr
+			&& made->WhatAmI() == AbstractType::Unit && static_cast<UnitClass *>(made)->Type == &unitType
+			&& static_cast<UnitClass *>(made)->Owner == &house);
 	}
 }
 

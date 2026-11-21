@@ -1100,3 +1100,105 @@ int InfantryClass::GetCurrentSpeed() const
 	}
 	return speed;
 }
+
+#include "runtime/comholder.h"
+
+namespace {
+
+// The jumpjet locomotor's class id, {92612C46-F71F-11D1-AC9F-006008055BB5}
+// (0x7E9AC0), and the walking one's, {4A582744-9839-11D1-B709-
+// 00A024DDAFD1} (0x7E9A60).
+ClassID const JumpjetID{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+ClassID const WalkID{0x4A582744u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+
+} // namespace
+
+// gamemd 0x521EB0 InfantryClass::vt_entry_4F8()
+bool InfantryClass::vt_entry_4F8()
+{
+	// With a destination, a path of four steps or more (counted up to the
+	// first -1 or 8, at most 24) keeps the flight.
+	if (Destination != nullptr) { // +0x5A4
+		int steps = 0;
+		for (int i = 0; i < 24; ++i) {
+			int const step = PathDirections[i]; // +0x5E0
+			if (step == -1 || step == 8) {
+				break;
+			}
+			++steps;
+		}
+		if (steps >= 4) {
+			return false;
+		}
+	}
+	if (!Type->JumpJet) { // +0x6C0; +0xD94
+		return false;
+	}
+	// The locomotor's class id through IPersist (0x5233D0, then IPersist
+	// slot 3, the holder let go through 0x4B4D50). Deliberate change: the
+	// executable raises E_POINTER (0x7DC720) without a locomotor or its
+	// IPersist; here that counts as no jumpjet.
+	LocomotionClass * persist = nullptr;
+	ComHolder::Construct_Persist(&persist, &Locomotor); // +0x674
+	bool jumpjet = false;
+	if (persist != nullptr) {
+		ClassID id;
+		persist->GetClassID(&id);
+		jumpjet = Platform_SameId(id, JumpjetID); // repe cmpsb over the 16 bytes
+	}
+	LocomotionClass::ReleaseHolder(&persist);
+	if (!jumpjet || Locomotor == nullptr) {
+		return false;
+	}
+	// The jumpjet's IPiggyback; one already carrying a locomotor is left
+	// alone. (A query failure other than E_NOINTERFACE raises a COM error
+	// in the executable; here it leaves the holder empty: false.)
+	IPiggyback * piggy = nullptr;
+	LocomotionClass::TryPiggyback(&piggy, &Locomotor); // 0x45AF20
+	if (piggy == nullptr) {
+		return false;
+	}
+	if (piggy->Is_Piggybacking()) { // IPiggyback slot 7
+		piggy->Release();
+		return false;
+	}
+	// A walking locomotor (CLSCTX 7), linked to the soldier, takes over;
+	// the jumpjet rides on it. Deliberate change: the executable raises a
+	// COM error for a failed creation other than E_NOINTERFACE and
+	// E_POINTER without the walker; here the swap is given up (false), as
+	// it is when the walker has no IPiggyback. The game registers the
+	// walking locomotor, which has IPiggyback, so neither happens there.
+	LocomotionClass * walker = nullptr;
+	LocomotionClass::CreateInstance(&walker, &WalkID, nullptr, 7); // 0x41C250
+	if (walker == nullptr) {
+		piggy->Release();
+		return false;
+	}
+	walker->Link_To_Object(static_cast<ObjectClass *>(this)); // ILocomotion slot 3
+	// The holder takes the walker's IPiggyback in place of the jumpjet's
+	// (0x45AF20 into a second holder, 0x5233A0, that holder let go).
+	IPiggyback * walkerPiggy = nullptr;
+	LocomotionClass::TryPiggyback(&walkerPiggy, &walker);
+	LocomotionClass::AssignPiggyback(&piggy, walkerPiggy);
+	if (walkerPiggy != nullptr) {
+		walkerPiggy->Release(); // 0x45A160
+	}
+	if (piggy == nullptr) {
+		walker->Release();
+		return false;
+	}
+	PathDirections[0] = -1; // +0x5E0
+	piggy->Begin_Piggyback(Locomotor); // IPiggyback slot 3, the jumpjet
+	ComHolder::Assign(&Locomotor, walker); // 0x523370
+	// The walker heads for the destination's coordinates (ILocomotion
+	// slot 17). Deliberate change: without a destination the executable
+	// reads the null's vtable and faults; here the walker is not told.
+	if (Destination != nullptr) {
+		CoordStruct to;
+		Destination->GetCoords(&to); // slot 18
+		Locomotor->Move_To(to);
+	}
+	walker->Release();
+	piggy->Release();
+	return true;
+}

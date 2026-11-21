@@ -282,9 +282,9 @@ public:
 	}
 	virtual void RadarTrackingFlash() { ++RadarFlashes; }
 	virtual BuildingClass * FindCloserDockBuilding(BuildingTypeClass *, int, int, int *) const { return nullptr; }
-	// FootClass slot 335 (pure: FootClass's 0x4D5690 is a pending seam and
-	// UnitClass's 0x7414E0 is not converted; InfantryClass's 0x522340 is
-	// tested by its own name): counts and remembers what it was told;
+	// FootClass slot 335 (the converted bodies, FootClass's 0x4D5690,
+	// UnitClass's 0x7414E0 and InfantryClass's 0x522340, are tested by
+	// their qualified names): counts and remembers what it was told;
 	// nothing moves.
 	virtual AbstractClass * ApproachTarget(bool unknown)
 	{
@@ -629,6 +629,18 @@ inline void Retire(BuildingClass & building)
 	building.InLimbo = true; // +0x81
 	building.Type = nullptr; // +0x520
 	building.Owner = nullptr; // +0x21C
+}
+// The UnitClass destructor (0x735780) is real too: in a running game
+// (Game::IsActive) a vehicle with a type asks its owner (CanBuild, which
+// reads the owner's country, and RemoveTracking, which counts the type's
+// index down), leaves its team and the map and deletes its passengers. A
+// test vehicle that stood with a made-up owner or an unlisted type leaves
+// through RetireVehicle first (named apart from the tests' own Retire helpers).
+inline void RetireVehicle(UnitClass & unit)
+{
+	unit.InLimbo = true; // +0x81
+	unit.Type = nullptr; // +0x6C4
+	unit.Owner = nullptr; // +0x21C
 }
 // The CellClass constructor (0x47BBF0) is real: a cell starts with the
 // executable's values, shrouded and fogged (pictures -2), one shroud count,

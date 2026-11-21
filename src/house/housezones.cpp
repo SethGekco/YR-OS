@@ -352,3 +352,80 @@ void HouseClass::RecalcCenter()
 		}
 	}
 }
+
+#include "cell/cellclass.h"
+#include "map/cellspread.h"
+#include "unit/unitclass.h"
+
+// gamemd 0x500300 HouseClass::Nearest_Enemy_Unit(CoordStruct const &) (?)
+UnitClass * HouseClass::Nearest_Enemy_Unit(CoordStruct const & coords) const
+{
+	// The cell of `coords`, each coordinate divided by 256 toward zero.
+	short const cellX = static_cast<short>((coords.X + ((coords.X >> 31) & 0xFF)) >> 8);
+	short const cellY = static_cast<short>((coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8);
+	UnitClass * nearest = nullptr;
+	int best = 0;
+	// The whole spread table: CellSpread::NumCells[11] entries (0x7ED3FC).
+	int const count = CellSpread::NumCells[11];
+	for (int i = 0; i < count; ++i) {
+		CellStruct const & offset = Unsorted::CellSpreadTable[i]; // 0xABD490
+		CellStruct const cell{static_cast<short>(cellX + offset.X), static_cast<short>(cellY + offset.Y)};
+		// Quirk kept: the bridge-level occupants only (GetUnit(true), the
+		// cell's AltObject list); nothing while no game is running.
+		UnitClass * const unit
+			= static_cast<UnitClass *>(MapClass::Instance.GetCellAt(cell)->GetUnit(true)); // 0x5657A0; 0x47EBA0
+		if (unit == nullptr || unit->InLimbo) { // +0x81
+			continue;
+		}
+		HouseClass const * const house = unit->GetOwningHouse(); // slot 15
+		if (house != nullptr) {
+			if (house == this) {
+				continue;
+			}
+			// The alliance test inlined: the same index, or the house's bit
+			// of Allies (the shift takes the index modulo 32, as the
+			// executable's shl does); a house without an index is no ally.
+			bool allied;
+			if (house->ArrayIndex == ArrayIndex) { // +0x30
+				allied = true;
+			} else if (house->ArrayIndex == -1) {
+				allied = false;
+			} else {
+				allied = ((1u << (static_cast<unsigned>(house->ArrayIndex) & 31u)) & Allies) != 0; // +0x5788
+			}
+			if (allied) {
+				continue;
+			}
+		}
+		// Quirk kept: the zone is asked of the vehicle's own owner (+0x21C,
+		// unchecked), not of this house: a vehicle inside its own base is
+		// passed over.
+		CoordStruct where;
+		if (unit->Owner->WhichZone(*unit->GetCoords(&where)) != -1) { // slot 18; 0x4FFB20
+			continue;
+		}
+		if (unit->GetHeight() < -20) { // slot 114
+			continue;
+		}
+		if (unit->CloakState == 2) { // +0x220, cloaked
+			continue;
+		}
+		CoordStruct at;
+		unit->GetCoords(&at);
+		int const dx = coords.X - at.X;
+		int const dy = coords.Y - at.Y;
+		int const dz = coords.Z - at.Z;
+		// fild/fmul/faddp in the order dx*dx + dz*dz + dy*dy; 0x4CAC40; _ftol.
+		double const sum = FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(dx), static_cast<double>(dx)),
+			FPU::Chop_Multiply(static_cast<double>(dz), static_cast<double>(dz))),
+			FPU::Chop_Multiply(static_cast<double>(dy), static_cast<double>(dy)));
+		int const distance = FPU::Ftol(Math::sqrt(sum));
+		// Quirk kept: 0 stands for "none yet", so a vehicle at distance 0
+		// is replaced by the next one found.
+		if (best == 0 || distance < best) {
+			best = distance;
+			nearest = unit;
+		}
+	}
+	return nearest;
+}

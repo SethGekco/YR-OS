@@ -3,12 +3,16 @@
 // VERIFIES 0x5CB440
 // VERIFIES 0x5CAAC0
 //
-// Expected values by hand from the disassembly. UnitClass and BuildingClass
-// are still abstract here, so GameNew makes nothing (the executable's
-// out-of-memory answer): the paths that place a unit are not reached (a
-// note says when they become reachable); the answers before them, the
-// order of the tests and the siege's choice between its own yard and the
-// base's units are pinned.
+// Expected values by hand from the disassembly. UnitClass is concrete since
+// wave 21a: the unit is made on the wave 10a ground but cannot be put down
+// (Game::IsActive is off, so ObjectClass::Unlimbo refuses, at the base
+// centre and at every cell ScenarioClass::PlaceNear tries), so it is
+// deleted again and the answer is the one for "nothing made"; the answers
+// before the making, the order of the tests and the siege's choice between
+// its own yard and the base's units are pinned. The placing paths that
+// succeed are not reached.
+#include "w10a_world.h"
+
 #include "mpgamemode/mpgamemodeclass.h"
 
 #include "house/houseclass.h"
@@ -72,12 +76,12 @@ void TestBase(HouseClass * house, UnitTypeClass * owned, UnitTypeClass * foreign
 	units.AddItem(foreign);
 	Check("base: nothing owned", !mode.SpawnBaseUnits(house, 0));
 
-	// An owned type: the unit (nothing made here, false).
+	// An owned type: the unit, made and deleted again (it cannot be put
+	// down), false.
 	units.AddItem(owned);
-	Check("base: owned, nothing made", !mode.SpawnBaseUnits(house, 0));
-	if (GameNewWorks<UnitClass>) {
-		std::printf("note: UnitClass can be made now; the placing paths of 0x5D7030 are not pinned\n");
-	}
+	int const made = UnitClass::Array.Count;
+	Check("base: owned, cannot be put down", !mode.SpawnBaseUnits(house, 0));
+	Check("base: the unit is deleted again", GameNewWorks<UnitClass> && UnitClass::Array.Count == made);
 	units.Clear();
 	Bases(false);
 }
@@ -100,7 +104,9 @@ void TestUnholy(HouseClass * house, UnitTypeClass * owned)
 	Check("unholy: a null entry", !mode.SpawnBaseUnits(house, 0));
 	units.Clear();
 	units.AddItem(owned);
-	Check("unholy: nothing made", !mode.SpawnBaseUnits(house, 0));
+	int const made = UnitClass::Array.Count;
+	Check("unholy: cannot be put down", !mode.SpawnBaseUnits(house, 0));
+	Check("unholy: the unit is deleted again", UnitClass::Array.Count == made);
 	units.Clear();
 	Bases(false);
 }
@@ -135,7 +141,7 @@ void TestSiege(HouseClass * house, UnitTypeClass * owned)
 	nodes[1].SpectatorFlag = 2;
 	Check("siege: an attacker, bases, nothing listed", !mode.SpawnBaseUnits(house, 0));
 	RulesClass::Instance->BaseUnit.AddItem(owned);
-	Check("siege: an attacker, bases, nothing made", !mode.SpawnBaseUnits(house, 0));
+	Check("siege: an attacker, bases, cannot be put down", !mode.SpawnBaseUnits(house, 0));
 
 	// The defender (team 1): a construction yard, whatever the bases
 	// option; none buildable, false.
@@ -163,7 +169,9 @@ void TestSiege(HouseClass * house, UnitTypeClass * owned)
 
 int main()
 {
-	RulesClass::Instance = new RulesClass;
+	// The ground the made units fail to be put down on (it also sets
+	// RulesClass::Instance and ScenarioClass::Instance).
+	static W10a::World world;
 	// The country's ParentCountry names no house type (-1): bit 31 of
 	// OwnerFlags is the one tested (as the executable's shift does).
 	auto * const country = new HouseTypeClass;
@@ -172,6 +180,7 @@ int main()
 	house->ArrayIndex = 5;
 	auto * const owned = new UnitTypeClass;
 	owned->OwnerFlags = 0x80000000u;
+	owned->ArrayIndex = 0; // so the house can count the unit (HouseClass::AddTracking 0x4FF700)
 	auto * const foreign = new UnitTypeClass;
 	foreign->OwnerFlags = 0x7FFFFFFFu;
 

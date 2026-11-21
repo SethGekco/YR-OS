@@ -191,8 +191,10 @@ bool IndexClass<T>::Remove_Index(int id)
 // gamemd 0x52B4D0 IndexClass<T>::Is_Archive_Same(int const &) const
 // gamemd 0x52B600 IndexClass<T>::Is_Archive_Same(int const &) const
 // gamemd 0x55F6C0 IndexClass<T>::Is_Archive_Same(int const &) const
+// gamemd 0x746EA0 IndexClass<T>::Is_Archive_Same(int const &) const
 // (0x55F6C0: the keyboard's command index's copy, CommandClass::Hotkeys,
-// which Game::KeyboardProcess calls.)
+// which Game::KeyboardProcess calls. 0x746EA0: the voxel caches' copy
+// (ObjectTypeClass +0x258, +0x280), which UnitClass's drawing code calls.)
 template<class T>
 bool IndexClass<T>::Is_Archive_Same(int id) const
 {

@@ -64,6 +64,17 @@ Vector3D<int> operator+(Vector3D<int> const & left, Vector3D<int> const & right)
 	return Vector3D<int>(right.X + left.X, right.Y + left.Y, right.Z + left.Z);
 }
 
+// gamemd 0x710700 CoordStruct::operator/(int) const
+Vector3D<int> operator/(Vector3D<int> const & coords, int divisor)
+{
+	// A thiscall with a hidden result: X, Y and Z each divided; the zero
+	// divisor is tested first and gives the zero vector.
+	if (divisor == 0) {
+		return Vector3D<int>(0, 0, 0);
+	}
+	return Vector3D<int>(coords.X / divisor, coords.Y / divisor, coords.Z / divisor);
+}
+
 // gamemd 0x4C1B50 Point2D::Magnitude() const (?)
 int Magnitude(Point2D const & point)
 {

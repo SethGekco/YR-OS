@@ -88,6 +88,51 @@ struct List
 		Count = 0;
 	}
 
+	// (?) Element `index` (clamped to 0 to Count - 1) destroyed and the ones
+	// behind it moved down (memmove), Count one less: true; false for an
+	// empty list. When three times the new Count is at most Capacity, the
+	// block shrinks to half of Capacity (at least 10; nothing when that is
+	// not smaller): a new block (not zeroed), the Count elements copied
+	// into it as bytes and the old one freed. Named by behavior.
+	bool Remove(int index)
+	{
+		if (Count == 0) {
+			return false;
+		}
+		if (index < 0) {
+			index = 0;
+		}
+		if (index >= Count) {
+			index = Count - 1;
+		}
+		Items[index].~T();
+		std::memmove(static_cast<void *>(Items + index), static_cast<void const *>(Items + index + 1),
+			static_cast<std::size_t>(Count - (index + 1)) * sizeof(T)); // 0x7CA090
+		--Count;
+		if (Count * 3 <= Capacity) {
+			int size = Capacity / 2;
+			if (size < 10) {
+				size = 10;
+			}
+			if (size < Capacity) {
+				T * const block = static_cast<T *>(::operator new(static_cast<std::size_t>(size) * sizeof(T))); // 0x7C8E17
+				if (Items != nullptr) {
+					std::memcpy(static_cast<void *>(block), static_cast<void const *>(Items),
+						static_cast<std::size_t>(Count) * sizeof(T)); // rep movsd
+				}
+				::operator delete(static_cast<void *>(Items)); // 0x7C8B3D
+				Items = block;
+				Capacity = size;
+			}
+		}
+		return true;
+	}
+
+	// The globals' atexit destructors (0x77B9E0, 0x77C370, 0x77C5A0,
+	// 0x77C900; not ledger functions: each element destroyed, Count 0, the
+	// block freed) are left out: a List stays trivially destructible, its
+	// block freed by whoever owns it (the process exit for the globals).
+
 private:
 	void Regrow()
 	{
@@ -109,14 +154,27 @@ private:
 };
 
 // (?) The users the chat object last listed (0xB77900; zeroed by the
-// start-up initializer 0x77B9C0, not converted: InitialValues lists it as
-// an unnamed class). Named by behavior.
+// start-up initializer 0x77B9C0). Named by behavior.
 extern List<TUser> Users; // 0xB77900
 
 // (?) The player's buddies' names (0xB73AA8; zeroed by the start-up
-// initializer 0x77C8E0, not converted). Shows_Talk_From reads it. Named by
-// behavior.
+// initializer 0x77C8E0). Shows_Talk_From reads it. Named by behavior.
 extern List<Wstring> Buddies; // 0xB73AA8
+
+// (?) The names whose teams (0xB777A0) and locales (0xB765F8) the pump
+// asks the chat object for, at most ten at a time from the back (zeroed
+// by the start-up initializers 0x77C350 and 0x77C580), and the times it
+// last asked (0xB76180, 0xB7617C). Named by behavior.
+extern List<Wstring> TeamQueries;   // 0xB777A0
+extern List<Wstring> LocaleQueries; // 0xB765F8
+extern int LastTeamQueryTime;       // 0xB76180
+extern int LastLocaleQueryTime;     // 0xB7617C
+
+// (?) The channel list types asked of the chat object, oldest first
+// (0xB76520; zeroed by the start-up initializer 0x77BA00):
+// Request_Channel_List appends; the chat sink's OnChannelList (0x7AA870,
+// not converted) reads them. Named by behavior.
+extern List<int> ChannelListRequests; // 0xB76520
 
 // (?) The copy First_Flagged_User leaves (0xB777B0, 0x6C bytes). Named by
 // behavior.

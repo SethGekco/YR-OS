@@ -1,17 +1,16 @@
 address	size	name	callers	callee_count	callees_converted	class	callees_pending	seam
 0x600630	45	FUN_00600630	8	1	1		0	
-0x52f3f0	539	FUN_0052f3f0	7	9	9		0	
+0x52f3f0	539	FUN_0052F3F0()	7	9	9		0	pending
 0x76bfe0	15	FUN_0076bfe0	7	0	0		0	
 0x4f3a70	32	FUN_004f3a70	6	2	1		0	
 0x76ea20	198	FUN_0076ea20	6	8	8		0	
 0x7759e0	300	FUN_007759e0	6	3	3		0	
-0x52aec0	19	FUN_0052aec0	5	0	0		0	
 0x54a900	78	FUN_0054a900	5	0	0		0	
+0x5c21d0	469	FUN_005c21d0	5	6	5		0	
 0x5fad10	821	FUN_005fad10	5	12	11		0	
 0x694760	2691	FUN_00694760(char const *, int, bool, bool)	5	29	29		0	pending
 0x76eaf0	225	FUN_0076eaf0	5	8	8		0	
 0x76f0b0	14	FUN_0076f0b0	5	0	0		0	
-0x77e7a0	114	FUN_0077e7a0	5	5	4		0	
 0x781fb0	877	FUN_00781fb0	5	4	2		0	
 0x782bb0	1201	FUN_00782bb0	5	2	1		0	
 0x7ad330	30	FUN_007ad330	5	2	1		0	
@@ -22,12 +21,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5cb590	292	FUN_005cb590	4	8	7		0	
 0x5d0470	271	FUN_005d0470	4	8	8		0	
 0x5df9e0	1006	FUN_005df9e0	4	5	4		0	
-0x5e9e70	593	FUN_005e9e70	4	11	11		0	
-0x5ebc00	464	FUN_005ebc00	4	5	5		0	
 0x76bfa0	14	FUN_0076bfa0	4	0	0		0	
-0x792f10	398	FUN_00792f10	4	9	8		0	
-0x7a0ea0	158	FUN_007a0ea0	4	4	4		0	
-0x7acd60	207	FUN_007acd60	4	3	1		0	
 0x48dd50	284	FUN_0048dd50	3	2	1		0	
 0x4a35a0	65	FUN_004a35a0	3	0	0		0	
 0x4a35f0	53	FUN_004a35f0	3	0	0		0	
@@ -36,10 +30,9 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x54a950	50	FUN_0054a950	3	0	0		0	
 0x597260	282	FUN_00597260	3	1	1		0	
 0x5db680	97	FUN_005db680	3	6	6		0	
-0x5e7460	126	FUN_005e7460	3	2	2		0	
+0x5e7460	126	FUN_005E7460()	3	2	2		0	pending
 0x5e84d0	177	FUN_005e84d0	3	1	0		0	
-0x5eba00	502	FUN_005eba00	3	6	6		0	
-0x5edef0	199	FUN_005edef0	3	1	1		0	
+0x5ee350	73	FUN_005ee350	3	2	2		0	
 0x6980c0	3047	FUN_006980c0	3	27	20		0	
 0x6adc20	453	FUN_006adc20	3	8	8		0	
 0x7693f0	69	FUN_007693f0	3	3	3		0	
@@ -48,10 +41,9 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x76f600	77	FUN_0076f600	3	0	0		0	
 0x76f670	75	FUN_0076f670	3	0	0		0	
 0x771620	229	FUN_00771620	3	6	6		0	
-0x77e820	217	FUN_0077e820	3	3	1		0	
-0x77ef90	399	FUN_0077ef90	3	3	1		0	
+0x785360	9	FUN_00785360	3	1	0		1	
 0x789500	304	FUN_00789500	3	0	0		0	
-0x79d110	471	FUN_0079d110	3	9	7		0	
+0x79ba60	539	FUN_0079ba60	3	6	6		0	
 0x7ace60	267	FUN_007ace60	3	2	1		0	
 0x7ad310	30	FUN_007ad310	3	2	1		0	
 0x7adc60	107	FUN_007adc60	3	1	1		0	
@@ -59,7 +51,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x7aec00	174	FUN_007aec00	3	1	0		0	
 0x40b070	163	FUN_0040b070	2	1	0		0	
 0x4a33a0	501	FUN_004a33a0	2	2	2		0	
-0x4d5690	5126	FootClass::ApproachTarget(bool)	2	27	25	FootClass	0	pending
 0x4f28b0	14	FUN_004f28b0	2	0	0		0	
 0x4f2b40	6	FUN_004f2b40	2	0	0		0	
 0x5355d0	1129	FUN_005355d0	2	5	4		0	
@@ -80,11 +71,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5cf810	30	FUN_005cf810	2	0	0		0	
 0x5cf830	13	FUN_005cf830	2	0	0		0	
 0x5d0380	232	FUN_005d0380	2	7	7		0	
-0x5eb7b0	592	FUN_005eb7b0	2	6	6		0	
-0x5ec880	357	FUN_005ec880	2	1	1		0	
-0x5edfc0	319	FUN_005edfc0	2	4	4		0	
-0x5ee510	398	FUN_005ee510	2	4	4		0	
-0x5f1fa0	2476	FUN_005f1fa0	2	10	8		0	
+0x5e8ea0	920	FUN_005e8ea0	2	17	15		0	
 0x5fbef0	115	FUN_005fbef0	2	5	5		0	
 0x623f00	94	FUN_00623f00	2	3	2		0	
 0x623f60	95	FUN_00623f60	2	3	2		0	
@@ -110,7 +97,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x76f0c0	25	FUN_0076f0c0	2	0	0		0	
 0x76f160	6	FUN_0076f160	2	0	0		0	
 0x76ff30	11	FUN_0076ff30	2	0	0		0	
-0x770ce0	130	FUN_00770ce0	2	4	4		0	
+0x7714b0	361	FUN_007714b0	2	8	8		0	
 0x7741c0	328	FUN_007741c0	2	2	0		0	
 0x779b50	318	FUN_00779b50	2	12	12		0	
 0x779c90	317	FUN_00779c90	2	13	13		0	
@@ -118,12 +105,13 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x77a700	96	FUN_0077a700	2	0	0		0	
 0x77a9f0	1585	FUN_0077a9f0	2	14	11		0	
 0x77d1f0	11	FUN_0077d1f0	2	1	1		0	
-0x780a00	132	FUN_00780a00	2	8	8		0	
-0x786270	278	FUN_00786270	2	1	1		0	
+0x77dc90	569	FUN_0077dc90	2	9	2		1	
+0x77e900	666	FUN_0077e900	2	15	11		1	
+0x77ed00	645	FUN_0077ed00	2	31	30		1	
+0x78f000	507	FUN_0078f000	2	9	9		0	
 0x793bb0	279	FUN_00793bb0	2	5	5		0	
+0x797640	433	FUN_00797640	2	6	5		1	
 0x798340	32	FUN_00798340	2	0	0		0	
-0x79c520	297	FUN_0079c520	2	9	9		0	
-0x7a0430	593	FUN_007a0430	2	8	5		0	
 0x7acf70	276	FUN_007acf70	2	2	1		0	
 0x7ad350	30	FUN_007ad350	2	2	1		0	
 0x7adb00	346	FUN_007adb00	2	2	0		0	
@@ -170,7 +158,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4f3ff0	6	FUN_004f3ff0	1	0	0		0	
 0x4f4220	24	FUN_004f4220	1	0	0		0	
 0x4f4d90	11	FUN_004f4d90	1	1	0		0	
-0x500300	471	HouseClass::Nearest_Enemy_Unit(CoordStruct const &) (?)	1	5	4	HouseClass	0	pending
 0x501210	395	FUN_00501210	1	8	8		0	
 0x50e830	136	FUN_0050e830	1	1	1		0	
 0x50ff50	87	FUN_0050ff50	1	0	0		0	
@@ -179,15 +166,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x511650	76	FUN_00511650	1	1	1		0	
 0x5137d0	136	FUN_005137d0	1	1	1		0	
 0x513860	136	FUN_00513860	1	1	1		0	
-0x51b350	1881	FUN_0051b350	1	14	11		0	
-0x51fb00	993	FUN_0051fb00()	1	17	14		0	pending
 0x51fef0	444	FUN_0051fef0	1	9	7		0	
-0x5200b0	428	FUN_005200b0	1	2	1		0	
-0x5202f0	955	FUN_005202f0	1	7	6		0	
-0x5206b0	1071	FUN_005206b0	1	9	8		0	
-0x520ae0	1052	FUN_00520ae0	1	6	5		0	
-0x520f40	979	FUN_00520f40	1	4	3		0	
-0x5221d0	355	FUN_005221d0	1	7	7		0	
 0x522d30	27	FUN_00522d30	1	0	0		0	
 0x522d50	276	FUN_00522d50	1	4	4		0	
 0x523980	73	FUN_00523980	1	1	1		0	
@@ -240,25 +219,17 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5c61d0	6	FUN_005c61d0	1	0	0		0	
 0x5c61e0	6	FUN_005c61e0	1	0	0		0	
 0x5d0070	281	FUN_005d0070	1	3	2		0	
-0x5d6d80	677	FUN_005d6d80()	1	5	4		0	pending
 0x5d7590	1849	FUN_005d7590	1	27	24		0	
+0x5daf30	152	FUN_005daf30	1	3	3		0	
 0x5db600	72	FUN_005db600	1	1	1		0	
+0x5db650	36	FUN_005db650	1	2	2		0	
+0x5dbb60	689	FUN_005dbb60()	1	13	11		1	pending
 0x5dc170	466	FUN_005dc170	1	3	0		0	
+0x5df410	1193	FUN_005df410	1	14	14		0	
 0x5df8c0	281	FUN_005df8c0	1	6	6		0	
-0x5e23d0	49	FUN_005e23d0	1	0	0		0	
-0x5e39c0	231	FUN_005e39c0	1	6	4		0	
-0x5e64c0	91	FUN_005e64c0	1	3	3		0	
-0x5e66d0	27	FUN_005e66d0	1	0	0		0	
-0x5eaee0	375	FUN_005eaee0	1	4	3		0	
-0x5eb060	1523	FUN_005eb060	1	9	8		0	
-0x5ee100	135	FUN_005ee100	1	1	1		0	
-0x5ee200	328	FUN_005ee200	1	4	4		0	
-0x5ee3a0	361	FUN_005ee3a0	1	5	4		0	
-0x5ee6f0	721	FUN_005ee6f0	1	3	2		0	
+0x5ebdd0	225	FUN_005ebdd0	1	5	5		0	
 0x5eef60	168	FUN_005eef60	1	1	0		0	
 0x5ef010	156	FUN_005ef010	1	1	0		0	
-0x5f2950	903	FUN_005f2950	1	10	8		0	
-0x5f2ce0	1155	FUN_005f2ce0	1	13	10		0	
 0x5f76b0	319	FUN_005f76b0	1	4	4		0	
 0x5f9e80	578	FUN_005f9e80	1	3	1		0	
 0x5fa620	1776	FUN_005fa620	1	15	12		0	
@@ -316,9 +287,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6f26e0	59	FUN_006f26e0	1	1	0		0	
 0x6f2780	108	FUN_006f2780	1	0	0		0	
 0x6f27f0	162	FUN_006f27f0	1	0	0		0	
-0x6f6030	144	FUN_006f6030	1	0	0		0	
-0x6ff960	638	FUN_006ff960	1	5	5		0	
-0x710700	77	FUN_00710700	1	0	0		0	
 0x710750	134	FUN_00710750	1	1	0		0	
 0x710890	68	FUN_00710890	1	0	0		0	
 0x717bc0	11	FUN_00717bc0	1	0	0		0	
@@ -339,11 +307,8 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x734f50	36	FUN_00734f50	1	2	2		0	
 0x734f80	36	FUN_00734f80	1	2	2		0	
 0x734fe0	115	FUN_00734fe0	1	1	0		0	
-0x735780	622	FUN_00735780	1	11	11		0	
-0x746ea0	27	FUN_00746ea0	1	0	0		0	
 0x7473e0	204	FUN_007473e0	1	3	3		0	
 0x74bb20	128	FUN_0074bb20	1	2	1		0	
-0x754c00	167	FUN_00754c00	1	3	3		0	
 0x75e690	11	FUN_0075e690	1	0	0		0	
 0x75e6a0	11	FUN_0075e6a0	1	0	0		0	
 0x7632d0	93	FUN_007632d0	1	0	0		0	
@@ -406,21 +371,23 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x781130	590	FUN_00781130	1	0	0		0	
 0x783a90	199	FUN_00783a90	1	1	1		0	
 0x783b80	245	FUN_00783b80	1	1	1		0	
+0x791aa0	102	FUN_00791aa0	1	3	2		1	
 0x792ec0	74	FUN_00792ec0	1	3	3		0	
 0x7930a0	114	FUN_007930a0	1	2	1		0	
-0x793490	612	FUN_00793490	1	6	4		0	
 0x7937b0	383	FUN_007937b0	1	3	3		0	
 0x793930	219	FUN_00793930	1	3	2		0	
 0x793a10	88	FUN_00793a10	1	3	2		0	
+0x796960	441	FUN_00796960	1	12	11		0	
 0x7982a0	45	FUN_007982a0	1	2	1		0	
 0x798de0	366	FUN_00798de0	1	10	10		0	
 0x799cd0	62	FUN_00799cd0	1	0	0		0	
 0x799d10	28	FUN_00799d10	1	2	2		0	
+0x7a0f40	278	FUN_007a0f40	1	4	3		0	
 0x7a19e0	455	FUN_007a19e0	1	9	8		0	
 0x7a2230	245	FUN_007a2230	1	4	2		0	
 0x7a2730	21	FUN_007a2730	1	0	0		0	
 0x7a27d0	34	FUN_007a27d0	1	1	1		0	
-0x7a28b0	181	FUN_007a28b0	1	6	5		0	
+0x7a2800	36	FUN_007a2800	1	2	2		0	
 0x7a2ea0	130	FUN_007a2ea0	1	0	0		0	
 0x7a2f30	136	FUN_007a2f30	1	0	0		0	
 0x7ac500	193	FUN_007ac500	1	1	0		0	
@@ -646,7 +613,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x50fb00	24	FUN_0050fb00	0	0	0		0	
 0x50fb20	169	FUN_0050fb20	0	1	0		0	
 0x50fbd0	36	FUN_0050fbd0	0	0	0		0	
-0x521eb0	575	FUN_00521eb0	0	4	3		0	
 0x522550	161	FUN_00522550	0	4	2		0	
 0x52ae20	69	FUN_0052ae20	0	1	0		0	
 0x531960	147	FUN_00531960	0	1	1		0	
@@ -781,7 +747,9 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5de360	447	FUN_005de360	0	7	5		0	
 0x5e3850	367	FUN_005e3850	0	7	6		0	
 0x5e70d0	133	FUN_005e70d0	0	0	0		0	
+0x5ea180	285	FUN_005ea180	0	1	1		0	
 0x5ea2a0	313	FUN_005ea2a0	0	3	2		0	
+0x5eb660	330	FUN_005eb660	0	3	3		0	
 0x5ed400	409	FUN_005ed400	0	4	4		0	
 0x5ee1b0	75	FUN_005ee1b0	0	4	4		0	
 0x5ee6a0	75	FUN_005ee6a0	0	4	4		0	
@@ -804,7 +772,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x603e40	96	FUN_00603e40	0	0	0		0	
 0x603f60	84	FUN_00603f60	0	3	3		0	
 0x604060	71	FUN_00604060	0	3	3		0	
-0x608440	92	FUN_00608440	0	0	0		0	
+0x608440	92	FUN_00608440(HWND)	0	0	0		0	pending
 0x60cba0	92	FUN_0060cba0	0	0	0		0	
 0x60cc00	92	FUN_0060cc00	0	0	0		0	
 0x6149b0	373	FUN_006149b0	0	5	0		0	
@@ -914,7 +882,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6f1320	546	TeamTypeClass::CanRecruitUnit(FootClass*, HouseClass*)	0	8	8	TeamTypeClass	0	
 0x6f2ab0	32	FUN_006f2ab0	0	1	0		0	
 0x6f2af0	37	FUN_006f2af0	0	2	1		0	
-0x6f60d0	974	FUN_006f60d0	0	2	2		0	
+0x6f5190	3423	FUN_006f5190	0	13	13		0	
 0x71a3d0	61	FUN_0071a3d0	0	1	0		0	
 0x71acd0	93	FUN_0071acd0	0	1	1		0	
 0x71e620	61	FUN_0071e620	0	1	0		0	
@@ -938,9 +906,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x7321d0	56	FUN_007321d0	0	0	0		0	
 0x733c60	99	FUN_00733c60	0	0	0		0	
 0x734390	80	FUN_00734390	0	0	0		0	
-0x7360c0	2249	FUN_007360c0	0	24	23		0	
 0x739ec0	4591	FUN_00739ec0	0	43	42		0	
-0x7414e0	435	FUN_007414e0	0	5	4		1	
 0x741970	6167	FUN_00741970	0	37	34		0	
 0x747620	2188	FUN_00747620	0	13	11		0	
 0x749b70	902	FUN_00749b70	0	15	15		0	
@@ -1113,11 +1079,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x77b900	29	FUN_0077b900	0	1	0		0	
 0x77b940	29	FUN_0077b940	0	1	0		0	
 0x77b980	29	FUN_0077b980	0	1	0		0	
-0x77b9c0	29	FUN_0077b9c0	0	1	0		0	
-0x77ba00	29	FUN_0077ba00	0	1	0		0	
 0x77bc10	148	FUN_0077bc10	0	1	0		0	
-0x77c350	29	FUN_0077c350	0	1	0		0	
-0x77c580	29	FUN_0077c580	0	1	0		0	
 0x77c5e0	29	FUN_0077c5e0	0	1	0		0	
 0x77c640	29	FUN_0077c640	0	1	0		0	
 0x77c6a0	29	FUN_0077c6a0	0	1	0		0	
@@ -1126,19 +1088,15 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x77c7c0	29	FUN_0077c7c0	0	1	0		0	
 0x77c820	29	FUN_0077c820	0	1	0		0	
 0x77c880	29	FUN_0077c880	0	1	0		0	
-0x77c8e0	29	FUN_0077c8e0	0	1	0		0	
 0x77c940	29	FUN_0077c940	0	1	0		0	
-0x77c9a0	29	FUN_0077c9a0	0	1	0		0	
 0x77ca60	148	FUN_0077ca60	0	1	0		0	
 0x77cc30	148	FUN_0077cc30	0	1	0		0	
-0x77ce50	29	FUN_0077ce50	0	1	0		0	
 0x77ceb0	29	FUN_0077ceb0	0	1	0		0	
 0x77d120	32	FUN_0077d120	0	2	1		0	
 0x77d160	37	FUN_0077d160	0	2	1		0	
 0x77d1d0	18	FUN_0077d1d0	0	1	1		0	
 0x77e1d0	296	FUN_0077e1d0	0	3	2		0	
 0x77e300	296	FUN_0077e300	0	3	2		0	
-0x780d90	157	FUN_00780d90	0	4	3		0	
 0x781d20	655	FUN_00781d20	0	5	3		0	
 0x783800	654	FUN_00783800	0	5	3		0	
 0x786e70	117	FUN_00786e70	0	3	2		0	
@@ -1146,8 +1104,9 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x7896a0	702	FUN_007896a0	0	20	20		0	
 0x78f5c0	230	FUN_0078f5c0	0	3	2		0	
 0x792e90	39	FUN_00792e90	0	1	1		0	
-0x7931f0	86	FUN_007931f0	0	1	1		0	
+0x798f50	290	FUN_00798f50	0	10	10		0	
 0x7a2600	303	FUN_007a2600	0	10	9		0	
+0x7aa6d0	413	FUN_007aa6d0	0	9	6		1	
 0x7af540	244	FUN_007af540	0	0	0		0	
 0x7b0090	22	FUN_007b0090	0	1	0		0	
 0x7b00d0	22	FUN_007b00d0	0	1	0		0	

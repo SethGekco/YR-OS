@@ -57,8 +57,7 @@ public:
 	// for `owner` (operator new, the UnitClass constructor 0x7353C0) put on
 	// the map at the centre of `cell` (slot 54, Unlimbo) facing a random
 	// direction (one of the eight, the scenario's generator); what Unlimbo
-	// answers. False when nothing was made; while UnitClass is abstract
-	// here nothing is (GameNew, runtime/gamenew.h).
+	// answers. False when nothing was made (GameNew, runtime/gamenew.h).
 	bool SpawnAtMapCoords(CellStruct * cell, HouseClass * owner) override;
 
 	// The index in Array of the type named `name` (case-insensitive), -1
@@ -83,8 +82,7 @@ public:
 
 	// Slot 35 (+0x8C): a new vehicle of this type for `owner` (operator
 	// new and the UnitClass constructor 0x7353C0); null when the
-	// allocation fails. While UnitClass is still abstract here nothing is
-	// made (GameNew, runtime/gamenew.h).
+	// allocation fails (GameNew, runtime/gamenew.h).
 	ObjectClass * CreateObject(HouseClass * owner) override;
 
 	// Slot 16 (+0x40): mov eax, [ecx+0xDF8].

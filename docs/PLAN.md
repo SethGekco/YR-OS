@@ -4057,6 +4057,70 @@ code bytes, and 1,215 tests.
   Send_Remote_File 0x694760, LoadOptionsClass::Process 0x558DD0,
   Send_Game_Options 0x5E32D0 and the modem dial and answer.
 
+## Decisions of wave 21a (2026-11-21)
+
+Three subsystem agents at once: foundation (28 functions, about 31,400
+bytes, `tests/w21a_*`), WOL (37 functions, 16,141 bytes, `tests/w21w_*`) and
+lobby (29 functions, about 20,700 bytes, `tests/w21k_*`). Pending seams went
+from 14 to 16. The ledger stands at 15,512 converted or verified functions,
+82.4% of code bytes, and 1,243 tests.
+
+- Foundation: FootClass::ApproachTarget 0x4D5690 and UnitClass's 0x7414E0;
+  the UnitClass destructor (UnitClass and AircraftClass are concrete);
+  UnitClass Update 0x7360C0, DrawIt 0x73CEC0 and DrawAsVXL 0x73B470;
+  InfantryClass Update 0x51BAB0 with its tube, panic, vehicle theft, firing,
+  sequence and movement steps, SetDestination 0x51AA40, vt_entry_4F8 and
+  ReadINI 0x51FB00; TechnoClass DrawBehind, DrawTargetLine and
+  Draw_Quarter_Line; HouseClass Nearest_Enemy_Unit 0x500300;
+  HouseTypeClass::LoadFromINI 0x511850 (MultiplayPassive is read);
+  MPGameModeClass::CreateUnits 0x5D6D80; the voxel light angle.
+- WOL: WOL::Pump 0x77F900 with Build_ExInfo and Get_WDT_State_Silent; the
+  online game start (Start_Game_Now 0x794BA0, the session players, preview
+  mode, connection failures); User_Left 0x785740, Send_Slot_List, the pings
+  and Kick_User; Match_Server_Message and chat slots 9, 16, 17, 24 and 29;
+  the names, ladders and options text (Options_Text 0x77E430); the remaining
+  WOL list initializers.
+- Lobby: NetShare Pick_Starting_Cell 0x5EE6F0 and Assign_Starting_Points
+  0x5EE9D0; Send_Game_Options 0x5E32D0; the modem detect, dial and answer
+  (0x5F1FA0, 0x5F2950, 0x5F2CE0, Dial_Modem 0x5F0690, Answer_Modem
+  0x5F0D60); the lobby row helpers (refresh, combos, show, enable, observer
+  row, teams, map status). The four lobby dialog procedures (0x5E3D10,
+  0x5E00B0, 0x5EC9F0, 0x5ED5A0) wait on about 8 callees.
+- Modelling: MPGameModeClass slot 30 takes `void *` (the executable passes
+  an HWND); 0xABE010 is `&MapSeedClass::Instance.Theater` (the 0x140 bytes
+  of settings fields), 0xA8E960 is EventClass::SpecialFlags; template copies
+  inside the executable are explicit instantiations with a marker in the
+  user's file; Unsorted::Seed 0xA8ED94 lives in `wol/options.h` until
+  `game/globals.h` takes it.
+- Deliberate changes, each commented: a missing locomotor or IPersist counts
+  as not moving or not a jumpjet; an empty DeadBodies list leaves no body; a
+  null passenger ends the UnitClass destructor's loop; ReadINI puts a
+  sub-position outside 0 to 4 at the centre; null-node guards in the lobby
+  row helpers; null Chat, NetUtil and Winsock objects in WOL;
+  KickedChannelName and Options_Text are bounded where the executable's
+  sprintf and strcat are not.
+- Quirks kept: UpdateVehicleTheft checks the money-thief flag (+0xEC5);
+  Nearest_Enemy_Unit looks only at the bridge level; JumpjetShouldFly asks
+  for the height twice; LoadFromINI removes the old side's entry at position
+  ArrayIndex; EnableRow treats observer row 0 as an observer's row;
+  OnUserKick prints wide lobby names through a narrow %s; Locale_Name
+  ignores its 0x25 test.
+- Test rules: UnitClass and AircraftClass are concrete: tests that make them
+  need a type with ArrayIndex >= 0 and owners with a country, and retire
+  vehicles with `RetireVehicle` (tests/fakes.h); InfantryClass overrides
+  Update, so FakeInfantry tests that call it virtually run the real body; a
+  stack Motor passed through LocomotorIs needs a RefCount above 1; deleting
+  a HouseTypeClass or SideClass needs RulesClass::Instance; WOL tests use
+  `tests/w21w_fakes.h`.
+- Owed to the next pass: UnitClass SetDestination 0x741970 and slot 99
+  0x739EC0; TechnoClass::DrawExtras 0x6F5190; Send_Remote_File 0x694760 (a
+  scripted exchange in w20m_sendpreview); LoadOptionsClass::Process
+  0x558DD0; the lobby dialog procedures and NetShare_LAN_Options_Text
+  0x5DBB60; the WOL refreshes 0x783C80, 0x781480, Join_Best_Lobby 0x788A30
+  and the start helpers 0x7947B0, 0x795CD0; the WOL seams into other files
+  (0x52F3F0, 0x5E2CD0, 0x5E7460, 0x5E7920, 0x608440, 0x7B82E0); the modem
+  registry entry 0x5BB6E0; `_rand` 0x7CB4AA.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

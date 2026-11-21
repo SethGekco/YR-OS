@@ -145,8 +145,8 @@ NodeNameType * FindNode(WideChar const * name);
 // (+0x2854) and ScenarioMaxPlayers (+0x8D4) unblocked. Named by behavior.
 
 // (?) The rows' texts the lobby compares to see whether a row changed
-// (0x5E8DC0, not converted, writes RowsText; the lobby copies it into
-// LastRowsText first). The sizes are the room up to the next global
+// (BuildRowsText writes RowsText; the lobby copies it into LastRowsText
+// first). The sizes are the room up to the next global
 // the executable uses.
 extern WideChar RowsText[0xD8];     // 0xAC0B94
 extern WideChar LastRowsText[0xB0]; // 0xAC0D44
@@ -229,7 +229,7 @@ void TeamCombosChanged(void * dialog);
 int MapPlayerCount(int index);
 
 // The player rows as the online game's options read them (wave 20a, WOL
-// pass; helpers of 0x5EA3E0, not converted). Each takes the row in ECX
+// pass; helpers of RefreshRows, 0x5EA3E0). Each takes the row in ECX
 // (__fastcall); a row's node is SessionClass PlayerRowNodes[row]. A
 // computer row is one whose node is not null and is one of the three
 // computer placeholders (inline; unlike IsAINode a null node is none).
@@ -276,14 +276,21 @@ void SelectRowStarts(void * dialog);
 void SelectRowTeams(void * dialog);
 
 // (?) Texts of the game's options the online lobby builds and compares
-// (0x5EA3E0, not converted): the rows' colours (RowColorsText) and the
-// text they were before, and a text built at 0xAC0B10 with its copy at
-// 0xAC0EA4. Sizes up to the next global the code uses (the last as the
+// (RefreshRows, 0x5EA3E0): the rows' colours (RowColorsText) and the text
+// they were before, and the rows' countries ("%d," each, as RowCountry)
+// built at 0xAC0B10 with its copy at 0xAC0EA4. Sizes up to the next global the code uses (the last as the
 // one it copies). Named by behavior.
 extern char OldColorsText[0x24];   // 0xAC0AC8
 extern char ColorsText[0x24];      // 0xAC0AEC
 extern char OptionsText[0x38];     // 0xAC0B10
 extern char OldOptionsText[0x38];  // 0xAC0EA4
+// (?) The rows' start positions (RowStartsText) and teams (RowTeamsText)
+// and the texts they were before (wave 21a). Sizes up to the next global
+// the code uses (the last as the text it copies).
+extern char StartsText[0x28];     // 0xAC0B6C
+extern char OldStartsText[0x2C];  // 0xAC0A9C
+extern char TeamsText[0x24];      // 0xAC0B48
+extern char OldTeamsText[0x24];   // 0xAC0278
 
 // (?) The four texts emptied (their first byte 0), so that the next
 // options are all sent.
@@ -300,5 +307,165 @@ void ReadObserverMode();
 // the sum rotated left by 8 bits. The wide one reads 16-bit characters.
 unsigned HashName(Wstring const & name);
 unsigned HashWideName(WideWstring const & name);
+
+// ---- Wave 21a (lobby pass): the rows' combos and the lobby's refresh.
+// Named by behavior.
+
+// (?) The player name combo of each of the eight rows (RowControlId) of
+// `dialog` (ECX) filled again, hidden meanwhile (shown again when it was
+// visible) and emptied (CB_RESETCONTENT). Its row's text is a
+// placeholder's label (GUI:Open, GUI:Closed, GUI:AIEasy, GUI:AINormal,
+// GUI:AIHard, GUI:Waiting, GUI:OpenObserver) or the node's name, and a
+// computer player's row reads GUI:Open where computer players are not
+// offered (a game mode whose slot 16 says no, or a tournament). While the
+// session's handle is not Game::NetworkText (IsHandleNetworkName) the row's
+// text is the one item (message 0x4C2, the node as its data). Otherwise a
+// player's row keeps its node as the first item and, unless the text is
+// the handle (this computer's own row), the choices follow: GUI:Open
+// (OpenSlot) for the open rows (OpenRowCount, one further when
+// ObserverRow is 0 and computer players are offered or the count is below
+// its most), GUI:OpenObserver on ObserverRow, GUI:Closed, and the three
+// computer players when offered - except on the observer row when it lies
+// past the map's players (the session map's MapPlayerCount, cut to the
+// mode's slot 38, a team-locked game's even, a tournament's 2) and holds
+// no computer player or open placeholder: there neither the computers nor
+// the open item. The observer row also calls the mode's slot 47. The
+// row's text is selected at the end (message 0x4C0, wParam -1).
+void FillRowCombos(void * dialog);
+
+// (?) The code of a placeholder node in the rows' text: "@Open@",
+// "@Closed@", "@Waiting@", "@EasyAI@", "@MediumAI@", "@HardAI@" or
+// "@OpenObserver@"; "@Waiting@" for any other node. (The result is built
+// through a hidden pointer in ECX, the node in EDX.)
+Wstring PlaceholderCode(NodeNameType const * node);
+
+// (?) The rows' text into `out` (ECX): for each row its node's name, or
+// PlaceholderCode for an empty row or a placeholder, each followed by a
+// comma. RefreshRows compares it with the text before (RowsText).
+void BuildRowsText(WideChar * out);
+
+// (?) Each row's colour (RowColor) selected in its column B combo
+// (GDlgSupp::SelectColor), this computer's row (RowOfFirstNode) first.
+void SelectRowColors(void * dialog);
+
+// (?) The lobby's rows shown again on `dialog` (ECX), `full` in DL. Full:
+// the name combos filled (FillRowCombos), each row's flag on its column E
+// control (GDlgSupp::SideIcon of RowCountry), the countries, colours
+// (SelectRowColors), starts and teams selected, the accept marks shown
+// (a player named Game::NetworkText: wolhost.pcx; a settled row:
+// wolacpt.pcx; else none), in an internet game the rows' pings shown
+// again (WOL::Show_Row_Pings), and the game mode's slot 30 given the
+// dialog. Otherwise:
+// slot 30 first, the accept marks, the rows' text rebuilt (LastRowsText,
+// BuildRowsText into RowsText) and on a change the combos filled again
+// (and WOL::Show_Row_Pings in an internet game), the flags; then for the countries
+// (OptionsText), colours, starts and teams each text kept, rebuilt, and on
+// a change its combos selected again.
+void RefreshRows(void * dialog, bool full);
+
+// (?) The most players the map of list index `index` (ECX) takes: 8 for
+// -1 (no map); else MapPlayerCount, lowered to the game mode's slot 38
+// unless that is -1; in an internet game a team-locked game's count made
+// even, a tournament's 2. 0x5EB060 and 0x5E9E70 hold the same steps
+// inline for Config.ScenarioIndex.
+int MapMaxPlayers(int index);
+
+// (?) Rows `row` (EDX) to 7 hidden on `dialog` (ECX), the observer row
+// (ObserverRow) skipped: each row's accept mark, name combo and columns
+// E, A, B, C and D (ShowWindow 0, in that order, after GetDlgItem of all
+// seven).
+void HideRowsFrom(void * dialog, int row);
+
+// (?) Row `row` (EDX)'s columns A to D on `dialog` (ECX) enabled or not
+// (`enable`, on the stack). The observer row (ObserverRow, when it holds
+// the open observer placeholder, is row 0 - quirk kept: any node there -
+// or holds an observer, SpectatorFlag -1) gets side -3 and -2 elsewhere,
+// column A disabled and B to D disabled and hidden. Otherwise: disabled
+// rows get -2 in all four; A to C follow `enable`, D too unless the game
+// mode allows no allies; B, C and D (D not in a team-locked internet
+// game) are shown for a row within the map's players (MapMaxPlayers of
+// the session's map, one more when ObserverRow is 0 and fewer than 7) or
+// on the observer row. Deliberate change: an empty observer row (null
+// node) is not an observer's (the executable reads through null).
+void EnableRow(void * dialog, int row, bool enable);
+
+// (?) The observer row shown on `dialog` (ECX): with ObserverRow -1
+// nothing; row ObserverRow, or for 0 the session's ScenarioMaxPlayers,
+// when below 8, shown as ShowRows shows a row. Deliberate guard: a
+// negative row reads no node.
+void ShowObserverRow(void * dialog);
+
+// (?) Rows `first` (EDX; 0 when negative) to `first` + `count` (on the
+// stack; at most 8) shown on `dialog` (ECX): each row's accept mark, name
+// combo and column E shown; an observer's row (the open observer
+// placeholder, or a node that is not null, open, closed or waiting with
+// SpectatorFlag -1) hides B, C and D, any other shows B and C, and D
+// unless a team-locked internet game; A is shown last.
+void ShowRows(void * dialog, int first, int count);
+
+// (?) The team (column D) of row `row` (ECX; every row when outside 0 to
+// 7) reset on the lobby dialog (the first of the dialogs pushed with
+// 0xC2, 0xC9, 0xBC, 0xBD; nothing without one or without a game mode),
+// rows without a column D control skipped: a computer row gets the
+// mode's slot 12 (Config.AISlots.Allies and SelectTeam), an open, open
+// observer or closed row slot 11, a player's row slot 11 and its node's
+// SetTeam(slot 11). Deliberate guard: an empty row's (null) node is not
+// written.
+void ResetRowTeams(int row);
+
+// (?) The team combos (column D) of the lobby dialog (as ResetRowTeams;
+// nothing without one) enabled as the game mode's AlliesAllowed says
+// (true without a mode): on the host (the handle is the network name) a
+// computer row's combo follows it, its Allies entry -2 when disabled;
+// the open and closed rows' combos disabled; this computer's row
+// (OwnRow) follows it; with allies not allowed the host sets the team of
+// every other row's node to -2 (SetTeam; never a computer row's, and the
+// open and closed rows are passed by). Deliberate guard: an empty row's
+// (null) node is not written.
+void EnableTeamCombos();
+
+// (?) The placeholder node of a rows' text code (the reverse of
+// PlaceholderCode): "@Open@", "@Closed@", "@Waiting@", "@EasyAI@",
+// "@MediumAI@", "@HardAI@" or "@OpenObserver@"; null for any other text
+// and for a text that is not narrowable (a code unit above 0xFF).
+NodeNameType * PlaceholderOfCode(WideWstring const & code);
+
+// (?) Whether `text` (ECX) is one of the seven placeholder codes
+// (PlaceholderCode's "@Open@" .. "@OpenObserver@"), compared exactly.
+bool IsPlaceholderCode(Wstring const & text);
+
+// (?) The observer choice on `dialog` (ECX; nothing for null) shown as
+// Game::ObserverMode says: check box 0x760 checked or not (BM_SETCHECK),
+// the picture of control 0x75F wolob.pcx or wolnob.pcx (SetStaticPCX),
+// control 0x6CD's text (message 0x4B2) GUI:Observe or GUI:Join, and
+// control 0x62D's GUI:Observe, or GUI:JoinGame on the dialog pushed with
+// 0x113 (UI::FindDialog), else GUI:Join; each text control redrawn.
+void ShowObserverChoice(void * dialog);
+
+// (?) Whether the rows' name combos on `dialog` (ECX) hold someone from
+// row `start` (EDX; one further when ObserverRow is 0) on: each combo's
+// selected item's data is its node (CB_ERR read as none). A computer
+// player in any row answers true when there is a game mode and not
+// `ignoreComputers`; from the start row a player or computer (a node not
+// null, open, closed, waiting or the open observer) answers true unless
+// its country is -3 (an observer's), and an observer with a game mode
+// unless `ignoreObservers`.
+bool RowsInUse(void * dialog, int start, bool ignoreComputers, bool ignoreObservers);
+
+// (?) The map status (NodeNameType +0x7F) of the player named `name`
+// (ECX; the session's handle for null) set to `status` (EDX; 1 when
+// `name` is the network name, this computer's player): the first node of
+// NodeNameType::Array whose name, narrowed, is `name` without regard to
+// case; nothing without one. Status 0 prints GUI:HostNoMap, 2
+// GUI:HostMapTransfer to the chat output (Print_To_Chat_Output, colour
+// -1) with the player's name and the map's (Config.MapDescription).
+void SetMapStatus(char const * name, int status);
+
+// (?) The map list dialog (made by 0x5E68A0, its procedure 0x5E6920; not
+// converted), null before. Named by behavior.
+extern void * MapDialog; // 0xAC0D40
+
+// (?) The selected item of MapDialog's list 0x553 (LB_GETCURSEL).
+std::intptr_t SelectedMapItem();
 
 } // namespace NetShare

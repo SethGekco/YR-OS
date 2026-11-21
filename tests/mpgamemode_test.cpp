@@ -182,7 +182,7 @@ struct Cooperative : Playable<MPCooperativeClass>
 	bool vt_entry_68() override { return false; }
 	int RandomAICountryIndex() override { return 0; }
 	void vt_entry_74(unsigned, unsigned) override {}
-	void vt_entry_78(unsigned) override {}
+	void vt_entry_78(void *) override {}
 	void vt_entry_90() override {}
 	void vt_entry_94() override {}
 	void vt_entry_9C() override {}
@@ -298,7 +298,7 @@ void BaseSlots()
 	Check("AI country follows the override", mode.RandomAICountryIndex() == 3);
 
 	mode.vt_entry_74(1, 2);
-	mode.vt_entry_78(1);
+	mode.vt_entry_78(nullptr);
 	Check("slot 35 is true", mode.vt_entry_8C());
 	mode.vt_entry_90();
 	mode.vt_entry_94();

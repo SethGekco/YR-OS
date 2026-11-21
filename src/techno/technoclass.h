@@ -1574,6 +1574,12 @@ public:
 	// (0x6F5190, 0x6F60D0) draw brackets with it. Named by behavior.
 	static void Draw_Quarter_Lines(CoordStruct const & from, CoordStruct const & to, unsigned color);
 
+	// (?) One of those lines: from `from` a quarter of the way toward `to`
+	// ((3 * from + to) / 4 per axis, toward zero), drawn from its higher
+	// end the same way (a __fastcall: `from` in ECX, `to` in EDX). Named
+	// by behavior.
+	static void Draw_Quarter_Line(CoordStruct const & from, CoordStruct const & to, unsigned color);
+
 	// Slot 281 (+0x464): the brightness to draw with: while the flash
 	// count has bit 1 set, 2000 for a brightness up to 1500 and 500 above
 	// it; otherwise the brightness given.
@@ -2458,6 +2464,28 @@ public:
 	// the executable whose body does not read `this`; static here. Named
 	// by behavior.
 	static void DrawActionLine(CoordStruct from, CoordStruct to, ColorStruct color, bool dashed, bool shadow);
+
+	// (?) With a target (+0x2B4): a dotted line from where the turret sits
+	// (slot 192, weapon 0) to where it aims (GetLeadAimCoords) on
+	// DSurface::Temp. Both ends as the view shows them (TacticalClass::
+	// CoordsToClient) moved down by DSurface::ViewBounds' Y; a 3 x 3 box
+	// at each (at the point less 2, cut to ViewBounds) in PALETTE_PAL's
+	// colour 8; then the line, clipped to ViewBounds (Line_In_Bounds) and
+	// drawn only when some of it is left, through the alternating pattern
+	// at 0x84310C from (frame * 7) % 16 (DrawDashedLine, slot 18). Named
+	// by behavior; UnitClass's drawing code (0x73CEC0) calls it.
+	void DrawTargetLine();
+
+	// Slot 67 (+0x10C): a building that is selected (+0x83) gets a box of
+	// bracket corners: from the corner at its coordinates (slot 18) less
+	// half the type's extent across and along (Dimension2, type slot 31;
+	// halves toward zero), on the ground of those coordinates, five edges
+	// drawn as Draw_Quarter_Lines: up the extent's height, along X, along
+	// Y, and from the top corner along Y and along X; in PALETTE_PAL's
+	// colour 15, or 12 below the ground by more than 4 (slot 114).
+	// `location` and `bounds` are not read. Every techno class keeps this
+	// entry.
+	void DrawBehind(Point2D const * location, RectangleStruct const * bounds) const override;
 
 	// (?) The mark of a techno behind something, at `location` (`bounds`
 	// is not read): nothing for an object not drawn plainly

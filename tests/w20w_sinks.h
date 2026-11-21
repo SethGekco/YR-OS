@@ -29,19 +29,14 @@ public:
 	long OnUpdateList(int, WOL::TUpdate *) override { return Stub(); }
 	long OnConnection(int, char *) override { return Stub(); }
 	long OnChannelList(int, WOL::TChannel *) override { return Stub(); }
-	long OnChannelCreate(int, WOL::TChannel *) override { return Stub(); }
 	long OnChannelJoin(int, WOL::TChannel *, WOL::TUser *) override { return Stub(); }
 	long OnUserList(int, WOL::TChannel *, WOL::TUser *) override { return Stub(); }
-	long OnPublicMessage(int, WOL::TChannel *, WOL::TUser *, char *) override { return Stub(); }
-	long OnPrivateMessage(int, WOL::TUser *, char *) override { return Stub(); }
 	long OnNetStatus(int) override { return Stub(); }
 	long OnPrivateGameOptions(int, WOL::TUser *, char *) override { return Stub(); }
 	long OnPublicGameOptions(int, WOL::TChannel *, WOL::TUser *, char *) override { return Stub(); }
 	long OnGameStart(int, WOL::TChannel *, WOL::TUser *, int) override { return Stub(); }
-	long OnUserKick(int, WOL::TChannel *, WOL::TUser *, WOL::TUser *) override { return Stub(); }
 	long OnFind(int, WOL::TChannel *) override { return Stub(); }
 	long OnPaged(int, WOL::TUser *, char *) override { return Stub(); }
-	long OnServerBannedYou(int, int) override { return Stub(); }
 	long OnUserFlags(int, char *, unsigned, unsigned) override { return Stub(); }
 	long OnSquadInfo(int, unsigned, WOL::TSquad *) override { return Stub(); }
 	long OnUserLocale(int, WOL::TUser *) override { return Stub(); }

@@ -114,8 +114,15 @@ void TestType()
 	Check("dimension: one cell, two heights", type->Dimension2(&size) == &size && size.X == 0x100 && size.Y == 0x100
 		&& size.Z == InitialValues::g_889f58 * 2);
 	Check("no waypoints, no attack-move", !type->CanUseWaypoint() && !type->CanAttackMove());
-	// AircraftClass is still abstract here: the allocation answers null.
-	Check("create: null while AircraftClass is abstract", !GameNewWorks<AircraftClass> && type->CreateObject(nullptr) == nullptr);
+	// AircraftClass is concrete since wave 21a: an aircraft of the type
+	// for the house (left allocated, as the executable's objects are).
+	static HouseTypeClass country; // Init reads the owner's country
+	static HouseClass owner;
+	owner.Type = &country;
+	ObjectClass * const aircraft = type->CreateObject(&owner);
+	Check("create: an aircraft of the type for the house", GameNewWorks<AircraftClass> && aircraft != nullptr
+		&& aircraft->WhatAmI() == AbstractType::Aircraft && static_cast<AircraftClass *>(aircraft)->Type == type
+		&& static_cast<AircraftClass *>(aircraft)->Owner == &owner);
 
 	// The rotor shapes: no mix files in a test, so both come back null.
 	AircraftTypeClass::LeftRotor = type;

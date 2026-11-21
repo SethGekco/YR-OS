@@ -713,9 +713,10 @@ public:
 	// destination (named by behavior: it ends a hunt).
 	virtual void vt_entry_4F4();
 
-	// Slot 318 (+0x4F8), YRpp's name.
-	// gamemd 0x41C080 FootClass::vt_entry_4F8() const
-	virtual bool vt_entry_4F8() const { return false; }
+	// Slot 318 (+0x4F8), YRpp's name (not const: InfantryClass's body
+	// changes the locomotor).
+	// gamemd 0x41C080 FootClass::vt_entry_4F8()
+	virtual bool vt_entry_4F8() { return false; }
 
 	// Slot 319 (+0x4FC): tells the locomotor to head for `coords`; whether
 	// it is then moving.
@@ -957,14 +958,32 @@ public:
 	// aircraft on the map may head for the same destination.
 	virtual bool IsLandZoneClear(AbstractClass * destination);
 
-	// Slot 335 (+0x53C), YRpp ApproachTarget. FootClass's body (0x4D5690,
-	// 5,126 bytes; also AircraftClass's entry) is not converted, so the
-	// slot stays pure (the slot rule keeps UnitClass and AircraftClass
-	// abstract); the out-of-line definition in footclass.cpp is a pending
-	// seam that InfantryClass's body (0x522340) calls by its qualified
-	// name. UnitClass's (0x7414E0) is not converted. tests/fakes.h records
-	// the call.
-	virtual AbstractClass * ApproachTarget(bool unknown) = 0;
+	// Slot 335 (+0x53C), YRpp ApproachTarget; also AircraftClass's entry
+	// (foot/footapproach.cpp). With `unknown` the body only answers:
+	// nothing is ordered. Null when the locomotor already follows the
+	// target or there is none. Out of reach on a Sticky mission, or out of
+	// reach for a type that may not approach (CanApproachTarget off,
+	// draining, bunkered, in an open-topped transport) unless attacking,
+	// area-guarding for a human or hunting for the computer: the target
+	// and destination are dropped, null. A DeployToFire vehicle off
+	// buildable ground keeps within its distance plus 2 cells. A
+	// destination stands unless CanRecalcApproachTarget finds the target
+	// moved more than ApproachTargetResetMultiplier ranges from it; a foot
+	// on the ground with a destination, or one close enough in the
+	// playfield, gets null. A queued destination (+0x588) is taken first
+	// and answered. A destroyable cliff is approached through its tile's
+	// nearest cell; a building's foundation widens the range. Then spots
+	// on rings around the target (from the range less 281.6 for a soldier
+	// or 179.2, down by cells while wider than 204.8) at 25 turns from the
+	// foot's side: in range, inside the usable area, clear to stand in
+	// (vehicles walk the 8 neighbours), with a path of at most 8 cells
+	// more than the distance (not asked for an aircraft or jumpjet); the
+	// spot's cell is the destination and the answer. A CloseRange type
+	// next to its target moves to a soldier spot of its own cell and takes
+	// the target's cell. No spot: a HunterSeeker or VehicleThief heads for
+	// the target (the answer), anything else drops the target for a cell
+	// nearby (null).
+	virtual AbstractClass * ApproachTarget(bool unknown);
 
 	// Slot 331 (+0x52C); also Unit, Infantry and Aircraft's entry. Null
 	// when the owner has no building of `type` (OwnedBuildingTypes);

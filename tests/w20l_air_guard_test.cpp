@@ -6,8 +6,10 @@
 // missions queued (slot 122), its destination (slot 288), its target (slot
 // 242) and idling (slot 289); its armament (slot 171), flight (slot 21),
 // first weapon (slot 254) and dock search (slot 330) are scripted. The
-// house's nearest enemy vehicle (0x500300) is a seam: its handler answers
-// as the test says and records what it was asked. FootClass's guard
+// house's nearest enemy vehicle (HouseClass::Nearest_Enemy_Unit 0x500300)
+// is real since wave 21a: a vehicle of another house stands on the bridge
+// level of the next cell while Game::IsActive is on (CellClass::GetUnit
+// finds nothing otherwise). FootClass's guard
 // (0x4D5070, real) answers the last cases: the idle action counted, the
 // rate and a draw.
 // VERIFIES 0x41A5C0
@@ -15,12 +17,12 @@
 #include "w12a_typerules.h"
 
 #include "aircraft/aircraftclass.h"
+#include "game/globals.h"
 #include "aircrafttype/aircrafttypeclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "mission/missioncontrolclass.h"
-#include "runtime/pending.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -131,22 +133,31 @@ FakeBuilding * Pad(BuildingTypeClass * type)
 	return pad;
 }
 
-// The nearest-enemy seam answers `unit` and records what it was asked.
-struct Nearest
+// An enemy vehicle (of another house, not allied with the computer) on the
+// bridge level of cell (6, 5), next to the aircraft's, for the length of a
+// scope, with Game::IsActive on (CellClass::GetUnit answers nothing
+// otherwise).
+struct EnemyNearby
 {
-	explicit Nearest(UnitClass * unit)
-		: Guard(0x500300, [this, unit](HouseClass * house, CoordStruct const * coords) {
-			  ++Asked;
-			  House = house;
-			  At = *coords;
-			  return unit;
-		  })
+	EnemyNearby()
 	{
+		static HouseClass * const enemy = [] {
+			HouseClass * const house = new HouseClass; // never deleted
+			house->ArrayIndex = 1;
+			return house;
+		}();
+		Truck->Owner = enemy;
+		Truck->InLimbo = false;
+		Truck->Location = Centre(6, 5);
+		world->At(6, 5).AltObject = Truck;
+		Game::IsActive = true;
 	}
-	int Asked = 0;
-	HouseClass * House = nullptr;
-	CoordStruct At{0, 0, 0};
-	Pending::Handler Guard;
+	~EnemyNearby()
+	{
+		Game::IsActive = false;
+		world->At(6, 5).AltObject = nullptr;
+	}
+	Vehicle * const Truck = new Vehicle; // never deleted
 };
 
 void TestFlightLevel()
@@ -246,7 +257,7 @@ void TestRearm()
 			false},
 	};
 	for (Case const & one : cases) {
-		Nearest none(nullptr); // reached with a contact (no target found)
+		// (Reached with a contact: no vehicle on the map, no target.)
 		Plane * const plane = Fresh();
 		plane->Dock = dock;
 		plane->Height = 0; // and then 45 (or FootClass's guard with a contact) when no dock is asked
@@ -349,12 +360,10 @@ void TestRest()
 	{
 		Plane * const plane = Fresh();
 		plane->Ammo = 4;
-		Vehicle * const truck = new Vehicle; // never deleted
-		Nearest nearest(truck);
+		EnemyNearby nearby;
+		Vehicle * const truck = nearby.Truck;
 		int const expected = RateAndDraw();
 		int const answer = plane->AircraftClass::Mission_Guard();
-		Check("computer: the house asked around the aircraft", nearest.Asked == 1 && nearest.House == computer
-			&& nearest.At.X == 5 * 256 + 128 && nearest.At.Y == 5 * 256 + 128 && nearest.At.Z == 100);
 		Check("computer, a vehicle found: targeted, Attack queued", plane->Log == "T+;Q1;" && plane->Target == truck);
 		CheckIs("computer, a vehicle found: FootClass's guard answers", answer, expected);
 		CheckIs("computer, a vehicle found: no idle action", plane->IdleActionUpdates, 0);
@@ -362,10 +371,9 @@ void TestRest()
 	{
 		Plane * const plane = Fresh();
 		plane->Ammo = 4;
-		Nearest nearest(nullptr);
 		int const expected = RateAndDraw();
 		int const answer = plane->AircraftClass::Mission_Guard();
-		Check("computer, none found: nothing targeted", nearest.Asked == 1 && plane->Log.empty());
+		Check("computer, none found: nothing targeted", plane->Log.empty());
 		Check("computer, none found: FootClass's guard (the idle action)", answer == expected
 			&& plane->IdleActionUpdates == 1);
 	}
@@ -399,6 +407,7 @@ int main()
 	computer = new HouseClass; // never deleted
 	computer->IsHumanPlayer = false;
 	computer->IsInPlayerControl = false;
+	computer->ArrayIndex = 0; // apart from the enemy's 1
 	human = new HouseClass; // never deleted
 	human->IsHumanPlayer = true;
 	gun = new WeaponTypeClass; // never deleted

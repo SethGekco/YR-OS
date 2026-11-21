@@ -147,24 +147,20 @@ namespace Seam {
 // house/houseclass.h. Read_Scenario calls the first for a .SED name,
 // ReadScenarioINI the second.)
 
-// (?) InfantryClass's reader of the map's [Infantry] (0x51FB00, 993
-// bytes; ini in ECX; handler signature void(CCINIClass *)).
-// ReadScenarioINI calls it.
-void InfantryClass_ReadINI(CCINIClass * ini);
+// (0x51FB00, InfantryClass's reader of the map's [Infantry], was a seam
+// here; converted in wave 21a as InfantryClass::ReadINI,
+// infantry/infantryini.cpp.)
 
-// (?) The starting points handed to the houses ("Assigning Starting
-// Points", 0x5EE9D0, 475 bytes; `official` in CL; handler signature
-// void(bool)). ReadScenarioINI calls it when the session's unknown_0C is
-// 2.
-void Assign_Starting_Points(bool official);
+// (0x5EE9D0, the starting points handed to the houses, was a seam here;
+// converted in wave 21a by the lobby pass as
+// NetShare::Assign_Starting_Points, session/netsharestarts.h.
+// ReadScenarioINI calls it when the session's unknown_0C is 2.)
 
 // (0x7283C0 was a seam here in wave 20b; converted as TubeClass::Read_INI,
 // in tube/tubeclass.cpp.)
 
-// (?) The game mode's starting units ("Creating %d units"-like work of
-// MPGameModeClass, 0x5D6D80, 677 bytes; thiscall; handler signature
-// void(MPGameModeClass *)). ScenarioClass::Prepare_Houses calls it when
-// the session has a game mode.
-void MPGameModeClass_CreateUnits(MPGameModeClass * self);
+// (0x5D6D80, the game mode's starting units, was a seam here; converted
+// in wave 21a as MPGameModeClass::CreateUnits,
+// mpgamemode/mpgamemodeclass.cpp.)
 
 } // namespace Seam

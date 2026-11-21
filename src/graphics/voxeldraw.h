@@ -145,9 +145,23 @@ extern ShadowEntry Shadows[MaxEntries];         // 0xB3FF78
 extern Vector3D<float> Min;                     // 0xB2D5E0
 extern Vector3D<float> Max;                     // 0xB2D948
 // (?) The shift the technos' shadows are queued with (AddShadow's `shift`,
-// TechnoClass::RenderVoxelShadow): X set by the lighting set-up at
-// 0x754C00 (not converted), Y and Z 0. Named by behavior (wave 20b).
+// TechnoClass::RenderVoxelShadow): X set by SetLightAngle, Y and Z 0.
+// Named by behavior (wave 20b). YRpp: Unsorted::VoxelShadowLightSource.
 extern Vector3D<float> ShadowShift;             // 0x887420
+// (?) The angle the voxel light was last turned by (SetLightAngle's
+// argument; the start-up lighting set-up 0x754CB0 reads it). Named by
+// behavior (wave 21a).
+extern float LightAngle;                        // 0x88746C
+
+// (?) Turns the voxel light: the direction (-0.70710599, -0.70710599, 0)
+// rotated by `angle` about Y (an identity matrix through
+// Matrix3D_RotateY, the game's sine and cosine tables) becomes
+// Unsorted::VoxelLightSource; ShadowShift becomes (its X times -6, 0, 0),
+// Y and Z written first, X stored to a float toward zero. The angle is
+// kept in LightAngle. Called by the start-up lighting set-up (0x52BA60)
+// with 0.785375 (the float at 0x7E1E68, about pi / 4). Named by behavior
+// (wave 21a).
+void SetLightAngle(float angle);
 
 // The span drawers' step table: per skip count the (U, V) offset, U in the
 // low word.

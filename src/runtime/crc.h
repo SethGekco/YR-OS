@@ -14,6 +14,12 @@ class CRCEngine
 public:
 	CRCEngine() = default;
 
+	// gamemd 0x52AEC0 CRCEngine::CRCEngine(unsigned) (?)
+	// The engine started from `initial` (the stored, finished form) with
+	// nothing staged: the staging dword cleared. INIClass's readers build
+	// one with 0 on the stack before running a name through it.
+	explicit CRCEngine(unsigned initial) : CRC(initial), Index(0) {}
+
 	// Feeds `length` bytes and returns the value so far (see above).
 	unsigned operator()(void const * buffer, int length);
 

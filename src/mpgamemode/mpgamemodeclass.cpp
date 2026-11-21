@@ -694,7 +694,7 @@ bool MPGameModeClass::SpawnBaseUnits(HouseClass * house, unsigned)
 		return false;
 	}
 	// operator new(0x8E8) (0x7C8E17), then the constructor (0x7353C0);
-	// GameNew answers null (nothing made) while UnitClass is abstract.
+	// GameNew answers null when nothing could be made.
 	UnitClass * const unit = GameNew<UnitClass>(static_cast<UnitTypeClass *>(found), house);
 	if (unit == nullptr) {
 		return false;
@@ -723,7 +723,7 @@ bool MPUnholyAllianceClass::SpawnBaseUnits(HouseClass * house, unsigned)
 			continue;
 		}
 		// operator new(0x8E8) (0x7C8E17), then the constructor (0x7353C0);
-		// GameNew answers null (nothing made) while UnitClass is abstract.
+		// GameNew answers null when nothing could be made.
 		UnitClass * const unit = GameNew<UnitClass>(type, house);
 		if (unit == nullptr) {
 			failed = true;
@@ -980,6 +980,89 @@ bool MPGameModeClass::GenerateStartingUnits(HouseClass * house, int & amountToSp
 
 // Wave 19b (middle range): the mode list's helpers, the free-for-all
 // dropdown and the siege's start points.
+
+#include "game/globals.h"
+#include "runtime/debuglog.h"
+
+// gamemd 0x5D6D80 MPGameModeClass::CreateUnits() (?)
+bool MPGameModeClass::CreateUnits()
+{
+	SessionClass & session = SessionClass::Instance;
+	int budget = 0;
+	if (session.Config.UnitCount > 0) { // 0xA8B270
+		// The countries in the game: each house's country bit, the shift
+		// count taken modulo 32 by `shl` (quirk kept), passive countries
+		// left out.
+		unsigned countries = 0;
+		for (int i = 0; i < HouseClass::ArrayCount; ++i) { // 0xA80238
+			HouseTypeClass const * const country = HouseClass::ArrayItems[i]->Type; // 0xA8022C; +0x34
+			if (!country->MultiplayPassive) { // +0x1A6
+				countries |= 1u << (static_cast<unsigned>(country->TypeIndex) & 31u); // +0xB4
+			}
+		}
+		int total = 0;
+		int kinds = 0;
+		for (int i = 0; i < UnitTypeClass::Array.Count; ++i) { // 0xA83CF0
+			UnitTypeClass * const type = UnitTypeClass::Array.Items[i]; // 0xA83CE4
+			if (!type->AllowedToStartInMultiplayer || (countries & type->OwnerFlags) == 0 // +0x6D5; +0x6CC
+				|| type->TechLevel > Unsorted::TechLevel) { // +0x634; 0x822CF4
+				continue;
+			}
+			// The rules' BaseUnit list (RulesClass::Instance read again
+			// after each cost).
+			DynamicVectorClass<UnitTypeClass *> const & base = RulesClass::Instance->BaseUnit; // +0xB20
+			bool isBase = false;
+			for (int j = 0; j < base.Count; ++j) {
+				if (base.Items[j] == type) {
+					isBase = true;
+					break;
+				}
+			}
+			if (isBase) {
+				continue;
+			}
+			++kinds;
+			total += type->GetCost(); // slot 43
+		}
+		for (int i = 0; i < InfantryTypeClass::Array.Count; ++i) { // 0xA8E358
+			InfantryTypeClass * const type = InfantryTypeClass::Array.Items[i]; // 0xA8E34C
+			if (type->AllowedToStartInMultiplayer && (countries & type->OwnerFlags) != 0
+				&& type->TechLevel <= Unsorted::TechLevel) {
+				++kinds;
+				total += type->GetCost();
+			}
+		}
+		if (kinds == 0) {
+			kinds = 1;
+		}
+		budget = (kinds / 2 + total) / kinds * session.Config.UnitCount;
+	}
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i];
+		if (house->Type->MultiplayPassive || Is_Observer(house)) { // +0x34, +0x1A6
+			continue;
+		}
+		int amount = budget;
+		// The executable pushes the amount's address as the second
+		// argument, which no SpawnBaseUnits reads; 0 here.
+		if (!SpawnBaseUnits(house, 0)) { // slot 50
+			return false;
+		}
+		if (!GenerateStartingUnits(house, amount)) { // slot 51
+			return false;
+		}
+		if (amount > 0) {
+			house->GiveMoney(amount); // 0x4F9950
+		}
+		house->FactoryProducedBuildingTypes.Clear(); // +0x55A0, slot 3
+		house->FactoryProducedAircraftTypes.Clear(); // +0x55DC
+		house->FactoryProducedInfantryTypes.Clear(); // +0x55C8
+		house->FactoryProducedUnitTypes.Clear();     // +0x55B4
+	}
+	Debug::Log("Finished unit generation. Random number is %d\n",
+		ScenarioClass::Instance->Random.RandomRanged(0, 0xFFFF)); // 0x830990; 0xA8B230 +0x218; 0x65C7E0
+	return true;
+}
 
 #include "ui/netshare.h"
 

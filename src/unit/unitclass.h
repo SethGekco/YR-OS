@@ -134,6 +134,30 @@ public:
 	// not -1) counts as under EMP; else TechnoClass's answer.
 	bool IsUnderEMP() const override;
 
+	// Slot 23 (+0x5C), YRpp Update (AI): one logic frame of a vehicle. In
+	// order: a switched-off vehicle (IsDeactivated) throws the rules'
+	// DefaultSparkSystem now and then, within 100 leptons; a drain that
+	// lost its building (checked on frame 2 of 16), or an anim left
+	// without a target, stops; the temporal weapon warping it updates; a
+	// vehicle warping in or out sparkles (ChronoSparkle1, every 24
+	// frames) and, warping in or held while warped out, its locomotor
+	// processes (stopping when that killed it); warping in under a
+	// temporal weapon, or out, it drops its target and destination and
+	// stops. A death counter running out explodes it (Explode, Up,
+	// UnInit). In a tunnel only UpdateTube and the radar. Then the firing
+	// frame counts down, a computer's MCV (the type deploying into one of
+	// the rules' BuildConst) without construction yards hunts, the queued
+	// mission starts, FootClass::Update runs, a disguise updates; a
+	// sinking vehicle drops 5 leptons (gone below -400, with wakes every 4
+	// frames); a dead one stops here. A live one: harvesting flag kept
+	// only for Harvest, firing and rotation, a guard off the map leaves
+	// (its team told), visceroids, reloading, a transport's door, the next
+	// mission, a cloaked flag carrier revealed; every 16 frames a damaged
+	// computer vehicle guarding goes to a repair depot; a computer's
+	// harvester idle 300 frames at a refinery's dock (3, 1 from its cell)
+	// moves off next to it.
+	void Update() override;
+
 	// Slot 185 (+0x2E4): a deployed unit of a DeployFire type uses the
 	// type's DeployFireWeapon; else TechnoClass's choice. tests/fakes.h
 	// still answers 0.
@@ -175,6 +199,19 @@ public:
 	// height over the ground and the cell is a bridge head, else the
 	// ground's.
 	void MarkAllOccupationBits(CoordStruct const & coords) override;
+
+	// Slot 335 (+0x53C), ApproachTarget (unit/unitapproach.cpp): a
+	// computer's vehicle with a target and no destination drives over a
+	// crushable techno target (Crusher or veteran ability 17, nearer than
+	// Rules Crush, the victim IsCrushable by it, AutoCrush or a computer
+	// owner asked again); a BalloonHover type whose weapon against the
+	// target fires a Vertical projectile heads for the target; an
+	// OmniCrusher with an object target that is crushable by it (not for a
+	// human's vehicle with ShouldLoseTargetNow) drives over it. Those set
+	// the target as the destination (forced; not when `unknown`) and
+	// answer it. Anything else is FootClass's body asked with false (not
+	// `unknown`: kept).
+	AbstractClass * ApproachTarget(bool unknown) override;
 
 	// Slot 53 (+0xD4): FootClass's body (0x4DB260); when it took the
 	// vehicle off the map, a vehicle carrying a flag (FlagHouseIndex not
@@ -272,6 +309,20 @@ public:
 	// Nothing for anything else, an undisguised unit among it.
 	void DisguiseAs(AbstractClass * target) override;
 
+	// Slot 341 (+0x554), YRpp DrawAsVXL: a vehicle drawn from its voxels
+	// (the type, or the disguise against allies when the player does not
+	// see it clearly, or a deployed unit's UnloadingClass), composed on
+	// TerrainPaletteSurface about its centre: the body (a NoSpawnAlt
+	// type's WO voxel while no spawn is docked), then a barrel on the
+	// body, or the turret (a multi-turret type's current charger turret)
+	// with its barrel before or after it by facing; each through the
+	// type's voxel caches under keys the locomotor starts (VPLRead). Then
+	// DrawObject (slot 343) to `location` within `bounds`, cut at the
+	// sinking line (a sinking unit sets it), flashing, Iron Curtain and
+	// berzerk colours, half as bright deactivated; and, not sinking, the
+	// shadow from the locomotor's shadow matrix (DrawLocomotorShadow).
+	virtual void DrawAsVXL(Point2D location, RectangleStruct bounds, int brightness, int tint);
+
 	// Slot 342 (+0x558), YRpp DrawAsSHP: a vehicle drawn from its shape
 	// (GetImage, slot 27). The frame: the body's facing as one of eight
 	// (types with 8 Facings, not disguised; 0 otherwise) picks the firing
@@ -288,7 +339,7 @@ public:
 	virtual void DrawAsSHP(Point2D location, RectangleStruct bounds, int brightness, int tint);
 
 	// Slot 343 (+0x55C), YRpp DrawObject (the last of UnitClass's three
-	// own slots; 341 DrawAsVXL, a caller, is not declared): copies TerrainPaletteArea of DSurface::Temp to
+	// own slots): copies TerrainPaletteArea of DSurface::Temp to
 	// `location` less 128 pixels each way on `surface`, clipped by
 	// `bounds`, through the owner's colour scheme. No tint over a shrouded
 	// cell. Flags 0x2800, 0x2802 Indistinct, 0x2804 Darken or Shadowy,
@@ -369,6 +420,19 @@ public:
 	// LargeVisceroid type, at a random stage 0 .. 29 (the scenario's
 	// generator) stepping every frame.
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
+
+	// Slot 69 (+0x114): the vehicle's picture. Nothing while hidden
+	// (VisualCharacter 5) or deploying or undeploying; else it joins the
+	// selectable objects (14 pixels lower on a carryall), a harvester
+	// harvesting at rest shows OREGATH.SHP ahead of it, the body is drawn
+	// as voxels (slot 341) or a shape (slot 342) out of a tunnel (a
+	// harvester unloading as its UnloadingClass for the moment), a flag
+	// carrier FLAGFLY.SHP in the flag house's colours, then FootClass's
+	// body and, while TargetLaserTimer runs, the target line. The light:
+	// the cell's, on a bridge four times the ambient level more, on a
+	// DrawDarkenIfInAir cell 500 less unless in the air, plus
+	// ExtraUnitLight.
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
 
 	// Slot 65 (+0x104): a unit tethered to a building that is unloading
 	// (its mission, current or queued, is Unload) while that building's
@@ -758,6 +822,15 @@ public:
 	// infiltrated, starts as a veteran; a Gunner type takes weapon 0; and
 	// the unit is entered in TargetIndex under its id.
 	UnitClass(UnitTypeClass * type, HouseClass * owner);
+
+	// The vehicle's bolt lets go of it. During a game (and with a type)
+	// its owner rechecks the tech tree when the type is now temporarily
+	// unbuildable, its team lets it go, the owner stops counting it, its
+	// passengers are deleted (outside a scenario's setup), it leaves the
+	// map (FootClass::Limbo) dropping a flag it carries. Then every
+	// pointer to it expires, it leaves Array and TargetIndex, and IsAlive
+	// is cleared before FootClass's destructor.
+	~UnitClass() override;
 
 	// One frame of a vehicle in a tunnel tube (TubeIndex 0 or more; the
 	// AI asks it): the unit goes, at its type's Speed times 1.5 a frame,

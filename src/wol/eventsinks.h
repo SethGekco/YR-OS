@@ -156,6 +156,19 @@ public:
 	// (colour -1), then a line of "\n" (an empty line). 0 either way.
 	long OnMessageOfTheDay(int res, char * motd) override;
 
+	// Slot 9 (wave 21w): on failure (`res` negative) TXT_CHANCREATE_FAILED
+	// to the chat output (colour -1), not hosting, the channel's name
+	// emptied. Otherwise a chat channel (type 0) told (TXT_CREATED_CHAN
+	// with its name widened); a game channel's seats cleared and the
+	// first one this player's (the nick, the session's PlayerColor and
+	// idxSide, accepted). The channel kept (all 0x10C bytes), hosting,
+	// ChannelJoinPending one more, "Created channel" logged and, for a game
+	// channel with a chat object, the extra information sent (Build_ExInfo,
+	// cut at 40). Either way bit 4 of AwaitedAnswers cleared (the dialog
+	// of value 0xC4 closed when none is left) and the keyboard focus to
+	// control 0x540 of the top dialog. 0.
+	long OnChannelCreate(int res, TChannel * Channel) override;
+
 	// Slot 11 (wave 20b): on failure (`res` negative) "OnChannelLeave with
 	// error!" logged; otherwise the user has left (User_Left). 0.
 	long OnChannelLeave(int res, TChannel * Channel, TUser * User) override;
@@ -172,6 +185,17 @@ public:
 	// 0x3050FF public. 0.
 	long OnPrivateAction(int res, TUser * User, char * action) override;
 	long OnPublicAction(int res, TChannel * Channel, TUser * User, char * action) override;
+
+	// Slots 16 and 17 (wave 21w): unless ChatMuted or on failure. In a
+	// quick match mode (the session's unknown_0C 1, 2 or 3) a flagged
+	// user's (flags bit 0) message is the match server's
+	// (Match_Server_Message, private for slot 17); slot 17 logs any other
+	// ("Received message from non-channel owner %s: %s"). Otherwise as
+	// slots 13 and 14 (a copy made and dropped around the test): a message
+	// goes out as "[%hs] : %s" public (colour 0xF0F0) or "%hs : %s" private
+	// (0xFF8080), a flagged user's in 0xFFFF00. 0.
+	long OnPublicMessage(int res, TChannel * Channel, TUser * User, char * message) override;
+	long OnPrivateMessage(int res, TUser * User, char * message) override;
 
 	// Slot 18: unless ChatMuted, on success ">>> " and the (narrow)
 	// message to the chat output (colour -1). 0.
@@ -193,6 +217,26 @@ public:
 	// to the message list while the in-game frame is up (as the online
 	// command's). 0.
 	long OnPageSend(int res) override;
+
+	// Slot 24 (wave 21w): unless ChatMuted or failed (`res` negative),
+	// KickedChannelName made (a quick lobby's shown name, else the
+	// channel's). The player kicked (flags bit 0x8000): TXT_CHANNEL_FULL
+	// (line 0x22D0) in a game channel that is full, else TXT_YOURE_KICKED
+	// (line 0x22D4, into 1,024 characters) with the channel's and the
+	// kicker's names widened; in a chat channel (the channel's type 0)
+	// shown in NetShare's message box (the online pump as its service) and
+	// LobbyNumber one more, else added to the lobby's (0x113) chat output
+	// (0x53F; colour -1). Another user: TXT_USER_KICKED (line 0x22EC) with
+	// the kicked user's, the channel's and the kicker's names to the chat
+	// output (colour -1) unless the rows are full. Then User_Left of the
+	// kicked user and the lobby's lists and the channel list refreshed. 0.
+	long OnUserKick(int res, TChannel * Channel, TUser * kicked, TUser * kicker) override;
+
+	// Slot 29 (wave 21w): unless ChatMuted, on success (`res` 0)
+	// TXT_BANNEDTILL (line 0x2269) formatted with the time `bannedTill`
+	// as ctime writes it (local time) into 200 characters and shown in
+	// NetShare's message box (kind 0, the online pump as its service). 0.
+	long OnServerBannedYou(int res, int bannedTill) override;
 
 	// Slot 31: unless ChatMuted, TXT_CHAN_BAN (line 0x2276) when `banned`,
 	// else TXT_CHAN_UNBAN (line 0x2279), formatted with the widened `name`,

@@ -2,9 +2,21 @@
 
 #include "wol/lists.h"
 
+// The start-up initializers (wave 21w): the three words zeroed and the
+// destructor registered (atexit 0x7C978A).
+// gamemd 0x77B9C0 WOL::Users initializer (?)
 WOL::List<WOL::TUser> WOL::Users;  // 0xB77900
 WOL::TUser WOL::FlaggedUser;       // 0xB777B0
+// gamemd 0x77C8E0 WOL::Buddies initializer (?)
 WOL::List<Wstring> WOL::Buddies;   // 0xB73AA8
+// gamemd 0x77C350 WOL::TeamQueries initializer (?)
+WOL::List<Wstring> WOL::TeamQueries;   // 0xB777A0
+// gamemd 0x77C580 WOL::LocaleQueries initializer (?)
+WOL::List<Wstring> WOL::LocaleQueries; // 0xB765F8
+// gamemd 0x77BA00 WOL::ChannelListRequests initializer (?)
+WOL::List<int> WOL::ChannelListRequests; // 0xB76520
+int WOL::LastTeamQueryTime = 0;        // 0xB76180
+int WOL::LastLocaleQueryTime = 0;      // 0xB7617C
 
 // The executable's out-of-line copies: of TUser (0x6C bytes), Wstring and
 // a 4-byte element (an int: the caller 0x7AA870 tests it against 0).
@@ -20,6 +32,8 @@ template bool WOL::List<Wstring>::Insert(Wstring const &, int);
 template bool WOL::List<Wstring>::Get(Wstring *, int) const;
 // gamemd 0x7ACD30 List<Wstring>::Clear() (?)
 template void WOL::List<Wstring>::Clear();
+// gamemd 0x7ACD60 List<Wstring>::Remove(int) (?)
+template bool WOL::List<Wstring>::Remove(int);
 // gamemd 0x7AEE90 List<int>::Get(int *, int) const (?)
 template bool WOL::List<int>::Get(int *, int) const;
 

@@ -903,15 +903,15 @@ void CellClass::PointerGotInvalid(AbstractClass * pointer)
 	}
 }
 
-namespace {
-
 // The offset of each infantry sub-position from the cell's corner (the five
 // CoordStructs at 0x89E9F0, stored by the static initializer 0x48E480): the
 // centre, then the four quarters' centres in the order north-west,
 // north-east, south-west, south-east.
-CoordStruct const SubpositionOffset[5] = {
+CoordStruct const CellClass::SubpositionOffset[5] = {
 	{128, 128, 0}, {64, 64, 0}, {192, 64, 0}, {64, 192, 0}, {192, 192, 0},
 };
+
+namespace {
 
 // The order the other sub-positions are tried in when the wanted one is
 // taken, by wanted sub-position (the bytes at 0x81CC84) ...

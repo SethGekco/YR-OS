@@ -1,0 +1,630 @@
+// The internet game's start (wave 21w, WOL pass): the verification
+// dialog's node marks and its procedure (paint, erase, colours, the start
+// message, the check boxes kept to the node bytes with the quirk of the
+// wrong byte), the users moved into the session (squads onto the nodes,
+// the host's address as the route server's, the average pings), the
+// host's preview packet (the early outs; the download between two
+// timings), the connection failures told, and Start_Game_Now: the
+// timing from the game speed and the worst ping (defaults, a guest, a
+// host with a bad ping), the squads (clan and world domination games), the
+// events, and the failure path (the message box for mismatched
+// scenarios, the reports, EV_EXIT, the away state). The seams it reaches
+// are answered by handlers; the online objects are the recorders of
+// w21w_fakes.h, the chat output the stand-in list boxes of
+// w20w_chatlist.h, the strings a table of w20w_strings.h. Expected values
+// by hand from the disassembly. The dialog procedure (0x793280) is not in
+// the ledger.
+// VERIFIES 0x7931F0
+// VERIFIES 0x792F10
+// VERIFIES 0x796710
+// VERIFIES 0x793490
+// VERIFIES 0x794BA0
+#include "game/gameoptionsclass.h"
+#include "game/globals.h"
+#include "game/initialvalues.h"
+#include "ipx/commbufferclass.h"
+#include "ipx/ipxaddressclass.h"
+#include "ipx/ipxconnclass.h"
+#include "ipx/ipxglobalconnclass.h"
+#include "ipx/ipxmanagerclass.h"
+#include "platform/postmessage.h"
+#include "platform/window.h"
+#include "platform/windowops.h"
+#include "runtime/pending.h"
+#include "session/globalpackettype.h"
+#include "session/nodenametype.h"
+#include "session/sessionclass.h"
+#include "session/wol.h"
+#include "session/wolaway.h"
+#include "ui/dialogshims.h"
+#include "ui/ui.h"
+#include "w20w_chatlist.h"
+#include "w20w_strings.h"
+#include "w21w_fakes.h"
+#include "wol/eventsinks.h"
+#include "wol/gamestart.h"
+#include "wol/lists.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void Check(char const * what, bool ok)
+{
+	if (!ok) {
+		std::printf("FAIL %s\n", what);
+		++failures;
+	}
+}
+
+std::vector<std::u16string> Texts(W20wChat::Box const & box)
+{
+	std::vector<std::u16string> texts;
+	for (auto const & item : box.Items) {
+		texts.push_back(item.Text);
+	}
+	return texts;
+}
+
+// ---- windows ---------------------------------------------------------------
+
+char Top = 0;         // the top dialog with the chat output
+char Verify = 0;      // the verification dialog (0x130)
+W20wChat::Box Output; // its chat output 0x53F
+char Boxes[8] = {};   // the verification dialog's check boxes
+
+void * Item(void * dialog, int id)
+{
+	if (dialog == &Top && id == 0x53F) {
+		return &Output;
+	}
+	if (dialog == &Verify) {
+		for (int i = 0; i < 8; ++i) {
+			if (WOL::NodeCheckIds[i] == id) {
+				return &Boxes[i];
+			}
+		}
+	}
+	return nullptr;
+}
+
+struct Sent
+{
+	void * Window;
+	unsigned Message;
+	std::uintptr_t WParam;
+	std::intptr_t LParam;
+};
+std::vector<Sent> Messages;
+std::vector<Sent> Posted;
+std::vector<void *> Destroyed;
+std::vector<std::pair<void *, int>> Shown;
+std::intptr_t Checked = 0; // BM_GETCHECK's answer
+
+std::intptr_t Send(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	if (W20wChat::Find(window) != nullptr) {
+		return W20wChat::Send(window, message, wParam, lParam);
+	}
+	if (message == 0xF0) { // BM_GETCHECK: answered, not kept
+		return Checked;
+	}
+	Messages.push_back(Sent{window, message, wParam, lParam});
+	return 0;
+}
+
+int Post(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	Posted.push_back(Sent{window, message, wParam, lParam});
+	return 1;
+}
+
+std::vector<void *> Events;
+
+bool Event(void * event)
+{
+	Events.push_back(event);
+	return true;
+}
+
+// ---- the players -----------------------------------------------------------
+
+NodeNameType Nodes[3]{};
+unsigned char const Network[4] = {0, 0, 0, 0};
+unsigned char const NodeAddresses[3][6] = {{1, 1, 1, 1, 1, 1}, {2, 2, 2, 2, 2, 2}, {3, 3, 3, 3, 3, 3}};
+
+IPXAddressClass & AddressOf(NodeNameType & node)
+{
+	return *reinterpret_cast<IPXAddressClass *>(node.Address);
+}
+
+void Name(WideChar * to, char16_t const * text)
+{
+	for (int i = 0;; ++i) {
+		to[i] = text[i];
+		if (text[i] == 0) {
+			break;
+		}
+	}
+}
+
+// Nodes "Me", "Host" and "Guest" (`count` of them), users of the same
+// names: `hostUser` gets flags bit 0.
+void Players(int count, int hostUser)
+{
+	NodeNameType::Array.Clear();
+	char16_t const * const wide[3] = {u"Me", u"Host", u"Guest"};
+	char const * const narrow[3] = {"Me", "Host", "Guest"};
+	WOL::Users.Clear();
+	for (int i = 0; i < count; ++i) {
+		Nodes[i] = NodeNameType{};
+		Name(Nodes[i].Name, wide[i]);
+		AddressOf(Nodes[i]).Set(Network, NodeAddresses[i], static_cast<unsigned short>(5000 + i));
+		NodeNameType::Array.AddItem(&Nodes[i]);
+		WOL::Users.Insert(W21w::User(narrow[i], i == hostUser ? 1u : 0u, static_cast<unsigned>(10 + i),
+			0x0A000000u + static_cast<unsigned>(i)), i);
+	}
+	InitialValues::g_b73e40 = "Me";
+}
+
+// ---- tests -----------------------------------------------------------------
+
+void TestMarks()
+{
+	Players(3, 1);
+	UI::DialogCount = 0;
+	Messages.clear();
+	Posted.clear();
+	WOL::Mark_Node_Connected(1);
+	Check("mark: no dialog", Messages.empty() && WOL::NodeConnected[1] == 0);
+	UI::DialogStack[0] = UI::DialogStackEntry{&Verify, 0x130};
+	UI::DialogCount = 1;
+	WOL::Mark_Node_Connected(3);
+	WOL::Mark_Node_Connected(-1);
+	Check("mark: out of range", Messages.empty() && Posted.empty());
+	WOL::Mark_Node_Connected(1);
+	Check("mark: node 1", WOL::NodeConnected[1] == 1 && Messages.size() == 1 && Messages[0].Window == &Boxes[1]
+		&& Messages[0].Message == 0xF1 && Messages[0].WParam == 1 && Posted.size() == 1
+		&& Posted[0].Window == &Verify && Posted[0].Message == 0xF);
+	UI::DialogCount = 0;
+	UI::DialogStack[0] = UI::DialogStackEntry{};
+}
+
+void TestProc()
+{
+	Players(2, 1);
+	Messages.clear();
+	Destroyed.clear();
+	Shown.clear();
+	std::vector<void *> marked;
+	Pending::Handler mark(0x608440, [&marked](void * window) { marked.push_back(window); });
+	WOL::NodeConnected[0] = 1;
+	WOL::NodeConnected[5] = 1;
+	Check("proc: erase", WOL::Verify_Dialog_Proc(&Verify, 0x14, 0, 0) == 1);
+	Check("proc: colours", WOL::Verify_Dialog_Proc(&Verify, 0x135, 0, 0)
+		== reinterpret_cast<std::intptr_t>(Platform::Get_Stock_Object(4)));
+	Check("proc: start", WOL::Verify_Dialog_Proc(&Verify, 0x497, 0, 0) == 0);
+	Check("proc: start: bytes cleared", WOL::NodeConnected[0] == 0 && WOL::NodeConnected[5] == 0);
+	std::vector<void *> const destroyed{&Boxes[2], &Boxes[3], &Boxes[4], &Boxes[5], &Boxes[6], &Boxes[7]};
+	Check("proc: start: missing nodes' boxes destroyed", Destroyed == destroyed);
+	Check("proc: start: names and unchecked", Messages.size() == 5 && Messages[0].Window == &Boxes[0]
+		&& Messages[0].Message == 0x4B2 && Messages[0].LParam == reinterpret_cast<std::intptr_t>(&Nodes[0])
+		&& Messages[1].Window == &Boxes[0] && Messages[1].Message == 0xF1 && Messages[1].WParam == 0
+		&& Messages[2].Window == &Boxes[1] && Messages[2].LParam == reinterpret_cast<std::intptr_t>(&Nodes[1])
+		&& Messages[4].Window == &Verify && Messages[4].Message == 0x4A9 && Messages[4].LParam == 1);
+	Check("proc: start: marked and shown", marked == std::vector<void *>{&Verify} && Shown.size() == 1
+		&& Shown[0].first == &Verify && Shown[0].second == 5);
+
+	// WM_COMMAND: the box keeps the state of its byte (SendDlgItemMessage:
+	// the control, then SendMessage).
+	Messages.clear();
+	WOL::NodeConnected[0] = 1;
+	Checked = 0;
+	WOL::Verify_Dialog_Proc(&Verify, 0x111, 0x769, 0);
+	Check("proc: node 0 reached: checked", Messages.size() == 1 && Messages[0].Window == &Boxes[0]
+		&& Messages[0].Message == 0xF1 && Messages[0].WParam == 1);
+	Messages.clear();
+	Checked = 1;
+	WOL::Verify_Dialog_Proc(&Verify, 0x111, 0x769, 0);
+	Check("proc: node 0 already checked", Messages.empty());
+	WOL::NodeConnected[1] = 1;
+	WOL::Verify_Dialog_Proc(&Verify, 0x111, 0x761, 0);
+	Check("proc: node 1's box reads another byte (quirk): unchecked", Messages.size() == 1
+		&& Messages[0].Window == &Boxes[1] && Messages[0].Message == 0xF1 && Messages[0].WParam == 0);
+	Messages.clear();
+	WOL::Verify_Dialog_Proc(&Verify, 0x111, 0x763, 0);
+	WOL::Verify_Dialog_Proc(&Verify, 0x111, 0x770, 0);
+	Check("proc: other ids", Messages.empty());
+	Checked = 0;
+	std::memset(WOL::NodeConnected, 0, sizeof(WOL::NodeConnected));
+}
+
+void TestUsersToSession()
+{
+	Players(3, 1);
+	W21w::NetUtil net;
+	net.Averages[0x0A000001u] = 120;
+	net.Averages[0x0A000002u] = -5;
+	SessionClass & session = SessionClass::Instance;
+	session.MPlayerCount = 7;
+	WOL::PingTimes[0] = 99;
+	WOL::User_List_To_Session_Players();
+	Check("users: three players", session.MPlayerCount == 3);
+	Check("users: pings (negative 0, [0] kept)", WOL::PingTimes[0] == 99 && WOL::PingTimes[1] == 120
+		&& WOL::PingTimes[2] == 0 && net.AverageAsks == std::vector<unsigned long>{0x0A000001ul, 0x0A000002ul});
+	Check("users: squads on the nodes", Nodes[0].Clan == 10 && Nodes[1].Clan == 11 && Nodes[2].Clan == 12);
+	unsigned char network[4] = {9, 9, 9, 9};
+	unsigned char node[6] = {};
+	unsigned short port = 7;
+	session.RouterAddress.Get(network, node, &port);
+	// Protocol 1 (the data's): the network bytes copied both ways, the port
+	// left as it was.
+	Check("users: the host's address", std::memcmp(node, NodeAddresses[1], 6) == 0 && port == 7
+		&& std::memcmp(network, Network, 4) == 0);
+	WOL::PingTimes[0] = 0;
+	WOL::PingTimes[1] = 0;
+}
+
+// A global channel with packets to peek and take.
+struct Global : IPXGlobalConnClass
+{
+	struct Packet
+	{
+		GlobalPacketType Bytes;
+		IPXAddressClass From;
+		unsigned short Product;
+	};
+	std::vector<Packet> Packets;
+
+	Global()
+	{
+		Queue = new CommBufferClass();
+		Queue->ReceiveQueued = 1;
+	}
+	int Get_Packet(void * buf, int * buflen, IPXAddressClass * address, unsigned short * productid) override
+	{
+		if (Packets.empty()) {
+			return 0;
+		}
+		Packet const packet = Packets.front();
+		Packets.erase(Packets.begin());
+		std::memcpy(buf, &packet.Bytes, sizeof(packet.Bytes));
+		*buflen = static_cast<int>(sizeof(packet.Bytes));
+		*address = packet.From;
+		*productid = packet.Product;
+		return 1;
+	}
+	int Get_Packet(int index, void * buf, int * buflen, IPXAddressClass * address, unsigned short * productid,
+		int *) override
+	{
+		if (index != 0 || Packets.empty()) {
+			return 0;
+		}
+		std::memcpy(buf, &Packets.front().Bytes, sizeof(GlobalPacketType));
+		*buflen = static_cast<int>(sizeof(GlobalPacketType));
+		*address = Packets.front().From;
+		*productid = Packets.front().Product;
+		return 1;
+	}
+};
+
+void TestPreview()
+{
+	Players(2, 1);
+	Global global;
+	IPXManagerClass & ipx = IPXManagerClass::Instance;
+	ipx.IPXStatus = 1;
+	ipx.Listening = 1;
+	ipx.GlobalChannel = &global;
+	WOL::Channel.type = 0x29;
+	int downloads = 0;
+	bool downloading = false;
+	Pending::Handler download(0x5E7920, [&]() {
+		++downloads;
+		downloading = WOL::PreviewDownloading;
+	});
+	auto packet = [&](int command, char const * name, int node, unsigned short product) {
+		Global::Packet p{};
+		p.Bytes.Command = command;
+		std::strcpy(p.Bytes.Name, name);
+		p.From.Set(Network, NodeAddresses[node], 1234);
+		p.Product = product;
+		global.Packets.push_back(p);
+	};
+	Check("preview: no packet", !WOL::Check_Preview_Mode() && downloads == 0);
+	packet(0x19, "Host", 1, 0xAA04);
+	WOL::GamePhase = 1;
+	Check("preview: phase 1", !WOL::Check_Preview_Mode() && global.Packets.size() == 1);
+	WOL::GamePhase = 0;
+	InitialValues::g_b73e40 = "host";
+	Check("preview: the host is this player", !WOL::Check_Preview_Mode() && global.Packets.size() == 1);
+	InitialValues::g_b73e40 = "Me";
+	Check("preview: downloaded", WOL::Check_Preview_Mode() && downloads == 1 && downloading
+		&& !WOL::PreviewDownloading && global.Packets.empty() && ipx.RetryDelta == 0x1E && ipx.Timeout == 600
+		&& global.RetryDelta == 0x1E && SessionClass::Instance.MPlayerCount == 2);
+	packet(0x19, "Host", 1, 0xAA05);
+	Check("preview: another product, taken", !WOL::Check_Preview_Mode() && downloads == 1 && global.Packets.empty());
+	packet(0x19, "Guest", 1, 0xAA04);
+	Check("preview: another name", !WOL::Check_Preview_Mode() && downloads == 1);
+	packet(0x19, "Host", 0, 0xAA04);
+	Check("preview: not the host's node", !WOL::Check_Preview_Mode() && downloads == 1);
+	packet(0x18, "Host", 1, 0xAA04);
+	Check("preview: another command, left", !WOL::Check_Preview_Mode() && global.Packets.size() == 1);
+	global.Packets.clear();
+	Players(1, 0);
+	packet(0x19, "Host", 1, 0xAA04);
+	Check("preview: one user", !WOL::Check_Preview_Mode() && global.Packets.size() == 1);
+	ipx.IPXStatus = 0;
+	ipx.Listening = 0;
+	ipx.GlobalChannel = nullptr;
+	WOL::Channel = WOL::TChannel{};
+}
+
+void TestReports()
+{
+	Players(3, 1);
+	auto report = [](int a, int b, int c) {
+		WOL::ConnectResults[0] = a;
+		WOL::ConnectResults[1] = b;
+		WOL::ConnectResults[2] = c;
+		Output.Items.clear();
+		WOL::Report_Connection_Failures();
+		return Texts(Output);
+	};
+	Check("reports: the host's forwarder, a local problem",
+		report(-1, 2, 1) == std::vector<std::u16string>{u"forwarder", u"no link to Guest"});
+	Check("reports: reported, host aborted",
+		report(0, -1, 3) == std::vector<std::u16string>{u"Me reported", u"host aborted"});
+	Check("reports: a guest's forwarder", report(2, -1, -1) == std::vector<std::u16string>{u"Me no forwarder"});
+	Check("reports: nothing: failed to talk", report(-1, 7, -1) == std::vector<std::u16string>{u"failed to talk"});
+	Players(3, -1);
+	Check("reports: no host: nothing", report(0, 1, 2).empty());
+	for (int & result : WOL::ConnectResults) {
+		result = 0;
+	}
+}
+
+struct StartSeams
+{
+	bool Verified = true;
+	int Negotiated = 0;
+	bool VerifiedSeen = false;
+	int Networks = 0;
+	int Pregames = 0;
+	std::vector<std::u16string> Boxes;
+	Pending::Handler VerifyH;
+	Pending::Handler NegotiateH;
+	Pending::Handler NetworkH;
+	Pending::Handler PregameH;
+	Pending::Handler BoxH;
+
+	StartSeams()
+		: VerifyH(0x7947B0, [this]() -> bool { return Verified; })
+		, NegotiateH(0x795CD0, [this](bool verified) -> int {
+			VerifiedSeen = verified;
+			return Negotiated;
+		})
+		, NetworkH(0x52F3F0, [this]() -> bool {
+			++Networks;
+			return true;
+		})
+		, PregameH(0x5E7460, [this]() { ++Pregames; })
+		, BoxH(0x5E2CD0, [this](WideChar const * text, int kind, bool (*service)(), bool flag) -> int {
+			Boxes.push_back(std::u16string(text) + (kind == 0 && service != nullptr && !flag ? u"" : u"?"));
+			return 0;
+		})
+	{
+	}
+};
+
+void FreshStart()
+{
+	SessionClass & session = SessionClass::Instance;
+	session.GameMode = 4;
+	session.unknown_0C = 0;
+	session.UseRouter = false;
+	session.idxSide = 3;
+	for (unsigned short & port : session.Ports) {
+		port = 0;
+	}
+	for (int & ping : WOL::PingTimes) {
+		ping = 0;
+	}
+	session.MPStats[3].Resends = 5;
+	WOL::GameFlags = 0;
+	WOL::StartRequested = true;
+	WOL::StartingGame = false;
+	WOL::ChatMuted = false;
+	WOL::ChatHeld = 1;
+	WOL::Squad1[0] = 'x';
+	WOL::Squad2[0] = 'y';
+	Events.clear();
+	Output.Items.clear();
+	RouteServer::Port = 0;
+	Unsorted::CurrentFrame = 77;
+}
+
+void TestStartGuest()
+{
+	Players(2, 1);
+	FreshStart();
+	SessionClass & session = SessionClass::Instance;
+	session.Ports[1] = 1300;
+	session.Config.GameSpeed = 2;
+	WOL::PingTimes[1] = 300;
+	WOL::GameFlags = 0x100;
+	RouteServer::OwnPort = 0x12340000;
+	W21w::Chat chat;
+	StartSeams seams;
+	WOL::Start_Game_Now();
+	Check("guest: ports", session.Ports[0] == 1234 && session.Ports[1] == 1300 && RouteServer::OwnPort == 0x12340514);
+	Check("guest: side reset", session.idxSide == 0);
+	Check("guest: timing", Game::Network::MaxAhead == 30 && Game::Network::FrameSendRate == 5
+		&& session.PrecalcDesiredFrameRate == 0 && session.PrecalcMaxAhead == 0 && Game::Network::LatencyFudge == 1
+		&& session.MaxMaxAhead == 30);
+	IPXManagerClass const & ipx = IPXManagerClass::Instance;
+	Check("guest: the worst ping's timing (18 + 21 frames)", ipx.RetryDelta == 39 && ipx.MaxRetries == 0xFFFFFFFFu
+		&& ipx.Timeout == 312);
+	Check("guest: statistics cleared, options, frame", session.MPStats[3].Resends == 0 && RouteServer::Port == 1237
+		&& GameOptionsClass::Instance.GameSpeed == 2 && Unsorted::CurrentFrame == 0);
+	Check("guest: clan squads", std::strcmp(WOL::Squad1, "Me,") == 0 && std::strcmp(WOL::Squad2, "Host,") == 0);
+	Check("guest: started", seams.VerifiedSeen && seams.Pregames == 1 && seams.Networks == 0 && chat.Leaves == 1
+		&& WOL::ChatMuted && !WOL::StartRequested && !WOL::StartingGame && WOL::ChatHeld == 1);
+	Check("guest: EV_STARTGAME", Events == std::vector<void *>{WOL::Events[WOL::EventStartGame]});
+	Check("guest: verify results reset", WOL::ConnectResults[0] == -1 && WOL::ConnectResults[7] == -1);
+}
+
+void TestStartHost()
+{
+	Players(3, 0);
+	FreshStart();
+	SessionClass & session = SessionClass::Instance;
+	session.Config.GameSpeed = 0;
+	session.unknown_0C = 3;
+	WOL::PingTimes[2] = 1200;
+	WOL::GameSeats[0].Side = 0;
+	WOL::GameSeats[1].Side = 1;
+	WOL::GameSeats[2].Side = 0;
+	WOL::MatchState = 4;
+	W21w::Chat chat;
+	StartSeams seams;
+	WOL::Start_Game_Now();
+	Check("host: side kept in a world domination match", session.idxSide == 3);
+	Check("host: timing", Game::Network::MaxAhead == 40 && Game::Network::FrameSendRate == 10
+		&& session.PrecalcDesiredFrameRate == 60 && Game::Network::LatencyFudge == 2 && session.PrecalcMaxAhead == 60);
+	IPXManagerClass const & ipx = IPXManagerClass::Instance;
+	Check("host: the worst ping's timing (72 + 86 frames)", ipx.RetryDelta == 158 && ipx.Timeout == 1264);
+	Check("host: squads by side", std::strcmp(WOL::Squad1, "Me,Guest,") == 0 && std::strcmp(WOL::Squad2, "Host,") == 0);
+	Check("host: match reset", WOL::MatchState == 0xB && WOL::MatchTimeout == -1 && WOL::MatchResult == 0);
+	WOL::GameSeats[1].Side = 0;
+	WOL::MatchState = 0;
+	WOL::MatchTimeout = 0;
+}
+
+void TestStartDefaults()
+{
+	Players(2, 0);
+	FreshStart();
+	SessionClass & session = SessionClass::Instance;
+	session.Config.GameSpeed = 4;
+	StartSeams seams;
+	W21w::Chat chat;
+	WOL::Start_Game_Now();
+	Check("defaults: speed 4", Game::Network::MaxAhead == 20 && session.PrecalcDesiredFrameRate == 15
+		&& session.PrecalcMaxAhead == 20 && Game::Network::LatencyFudge == 1);
+	FreshStart();
+	session.Config.GameSpeed = 9;
+	WOL::PingTimes[1] = 1000;
+	WOL::Start_Game_Now();
+	Check("defaults: other speed, ping 1000", Game::Network::MaxAhead == 10 && session.PrecalcDesiredFrameRate == 10
+		&& session.PrecalcMaxAhead == 10);
+	Check("defaults: no squads outside the flags", WOL::Squad1[0] == 0 && WOL::Squad2[0] == 0);
+	session.Config.GameSpeed = 0;
+}
+
+void TestStartFails()
+{
+	Players(2, 1);
+	FreshStart();
+	SessionClass & session = SessionClass::Instance;
+	WOL::GamePhase = 2;
+	WOL::GameStartSent = true;
+	W21w::Chat chat;
+	StartSeams seams;
+	seams.Verified = false;
+	seams.Negotiated = 2;
+	WOL::Start_Game_Now();
+	Check("fail: mismatch told", seams.Boxes == std::vector<std::u16string>{u"no match"} && !seams.VerifiedSeen);
+	Check("fail: reset", WOL::GamePhase == 0 && !WOL::GameStartSent && !WOL::StartRequested && !WOL::StartingGame
+		&& WOL::ChatMuted && WOL::ChatHeld == 0 && seams.Networks == 1 && seams.Pregames == 0);
+	Check("fail: reported", Texts(Output) == std::vector<std::u16string>{u"failed to talk"});
+	Check("fail: EV_EXIT, channel left", Events == std::vector<void *>{WOL::Events[WOL::EventExit]} && chat.Leaves == 1);
+	Check("fail: not away", !WOL::IsAway && WOL::AwayMessage == u"");
+	Check("fail: the session untouched", session.idxSide == 3);
+
+	FreshStart();
+	session.unknown_0C = 2;
+	WOL::MatchState = 3;
+	seams.Negotiated = 1;
+	seams.Verified = true;
+	WOL::Start_Game_Now();
+	Check("fail: no box for 1", seams.Boxes.size() == 1 && seams.VerifiedSeen);
+	Check("fail: quick match: away, match reset", WOL::IsAway && WOL::AwayMessage == u"in a quick match"
+		&& WOL::MatchState == 0xB && WOL::ChatHeld == 1);
+	WOL::IsAway = false;
+	WOL::MatchState = 0;
+	WOL::MatchTimeout = 0;
+	session.unknown_0C = 0;
+}
+
+} // namespace
+
+int main()
+{
+	W20wStrings::Scope strings({
+		{"TXT_TALK_REPORTED_PROBLEM", u"%s reported"},
+		{"TXT_TALK_LOCAL_PROBLEM", u"no link to %s"},
+		{"TXT_TALK_FORWARDER_PROBLEM_GUES", u"forwarder"},
+		{"TXT_TALK_FORWARDER_PROBLEM_HOST", u"%s no forwarder"},
+		{"TXT_TALK_HOST_ABORTED", u"host aborted"},
+		{"TXT_FAILED_TO_TALK", u"failed to talk"},
+		{"TXT_SCENARIOS_DO_NOT_MATCH", u"no match"},
+		{"TXT_AWAY_QUICKMATCH", u"in a quick match"},
+	});
+	auto * const savedItems = Platform::DialogItemHandler;
+	Platform::DialogItemHandler = &Item;
+	Platform::SendMessageHandler = &Send;
+	Platform::PostMessageHandler = &Post;
+	Platform::DestroyWindowHandler = [](void * window) {
+		Destroyed.push_back(window);
+		return 1;
+	};
+	Platform::ShowWindowHandler = [](void * window, int command) {
+		Shown.emplace_back(window, command);
+		return 1;
+	};
+	Platform::SetEventHandler = &Event;
+	static char exitEvent = 0;
+	static char startEvent = 0;
+	WOL::Events[WOL::EventExit] = &exitEvent;
+	WOL::Events[WOL::EventStartGame] = &startEvent;
+	WOL::PumpHeld = true;
+	{
+		W20wChat::Scope boxes;
+		W20wChat::Boxes() = {&Output};
+		UI::TopDialog = &Top;
+		TestMarks();
+		TestProc();
+		TestUsersToSession();
+		TestPreview();
+		TestReports();
+		TestStartGuest();
+		TestStartHost();
+		TestStartDefaults();
+		TestStartFails();
+	}
+	WOL::PumpHeld = false;
+	WOL::Events[WOL::EventExit] = nullptr;
+	WOL::Events[WOL::EventStartGame] = nullptr;
+	Platform::DialogItemHandler = savedItems;
+	Platform::SendMessageHandler = nullptr;
+	Platform::PostMessageHandler = nullptr;
+	Platform::DestroyWindowHandler = nullptr;
+	Platform::ShowWindowHandler = nullptr;
+	Platform::SetEventHandler = nullptr;
+	UI::TopDialog = nullptr;
+	NodeNameType::Array.Clear();
+	WOL::Users.Clear();
+	InitialValues::g_b73e40 = Wstring();
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

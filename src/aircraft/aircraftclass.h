@@ -235,8 +235,8 @@ public:
 	// (Enter, no target; 1); below half its rounds on a UnitReload pad it
 	// waits (1); with a target it queues Attack (1); unarmed, or on the
 	// ground without a contact, 45. A computer player's aircraft then
-	// attacks the house's nearest enemy vehicle around it (0x500300, a
-	// seam); a human player's not in the air answers Rate x 900 plus 0
+	// attacks the house's nearest enemy vehicle around it
+	// (HouseClass::Nearest_Enemy_Unit); a human player's not in the air answers Rate x 900 plus 0
 	// to 2, everything else FootClass's guard (0x4D5070).
 	int Mission_Guard() override;
 

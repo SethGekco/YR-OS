@@ -1218,6 +1218,17 @@ public:
 	// behavior.
 	int WhichZone(CoordStruct const & coords) const;
 
+	// (?) The nearest enemy vehicle around `coords`: among the 369 cells of
+	// the spread table around the cell of `coords` (on the bridge level:
+	// CellClass::GetUnit(true)), a vehicle out of limbo, without an owning
+	// house or owned by one neither this house nor allied with it, outside
+	// its own owner's zones (WhichZone -1), not more than 20 leptons below
+	// the ground and not cloaked; the one nearest to `coords` (a vehicle at
+	// distance 0 is replaced by the next found). Null for none. Named by
+	// behavior (AircraftClass::Mission_Guard asks it for a computer
+	// player's aircraft).
+	UnitClass * Nearest_Enemy_Unit(CoordStruct const & coords) const;
+
 	// (?) Works out the base centre and its radius from the buildings on
 	// the map: BaseSpawnCell becomes a free cell (MapClass::NearByLocation)
 	// near the average position of the buildings, each weighted by one

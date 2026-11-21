@@ -22,6 +22,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "ipx/ipxaddressclass.h"
@@ -32,7 +33,6 @@
 #include "messagelist/messagelistclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "overlay/overlayclass.h"
-#include "pending/seams_upper.h"
 #include "platform/cd.h"
 #include "platform/wprintf.h"
 #include "radar/radarclass.h"
@@ -48,6 +48,7 @@
 #include "serial/winmodemclass.h"
 #include "session/nodenametype.h"
 #include "session/ownertalkclass.h"
+#include "session/netsharestarts.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
 #include "swizzle/swizzlemanagerclass.h"
@@ -599,7 +600,7 @@ void Read_Remaining(CCINIClass & ini, bool random, CCINIClass & mission, CCFileC
 	session.SetProgress(0x4A);
 	AircraftClass::ReadINI(&ini); // 0x41B110
 	Game::CallBack();
-	Seam::InfantryClass_ReadINI(&ini); // 0x51FB00
+	InfantryClass::ReadINI(&ini); // 0x51FB00
 	Game::CallBack();
 	session.SetProgress(0x4C);
 	// The buildings are read with relighting off (0x829AE4), then it is on.
@@ -672,7 +673,8 @@ void Read_Remaining(CCINIClass & ini, bool random, CCINIClass & mission, CCFileC
 //     default 1,1,50,50), the start points (not for a random map), the
 //     visible rectangle ([Map] LocalSize), the game mode's start
 //     positions (slot 32, `official`) and its house base cells
-//     (FUN_005EE9D0 for game mode kind 2, else slot 33).
+//     (NetShare::Assign_Starting_Points, 0x5EE9D0, for game mode kind 2,
+//     else slot 33).
 //  6. The load-progress manager drawn, the progress 3.
 //  7. The swizzle manager reset, a new tactical view (its bounds the
 //     view's), the theater ([Map] Theater) set up, the advanced command
@@ -774,7 +776,7 @@ bool ScenarioClass::ReadScenarioINI(CCINIClass & ini, bool random)
 			RadarClass::Instance.SetVisibleRect(RectangleStruct{local[0], local[1], local[2], local[3]}); // 0x654490
 			session.MPGameMode->StartingPositionsToHouseBaseCells(official); // 0xA8B23C; slot 32
 			if (session.unknown_0C == 2) { // 0xA8B244
-				Seam::Assign_Starting_Points(official); // 0x5EE9D0
+				NetShare::Assign_Starting_Points(official); // 0x5EE9D0
 			} else {
 				session.MPGameMode->StartingPositionsToHouseBaseCells2(official); // slot 33
 			}
@@ -894,7 +896,7 @@ void ScenarioClass::Prepare_Houses(bool official)
 			Create_Units(official); // 0x6886B0
 		} else {
 			session.MPGameMode->StartingPositionsToHouseBaseCells2(official); // slot 33 (+0x84)
-			Seam::MPGameModeClass_CreateUnits(session.MPGameMode); // 0x5D6D80
+			session.MPGameMode->CreateUnits(); // 0x5D6D80
 		}
 	}
 	Unsorted::ScenarioInit = init;

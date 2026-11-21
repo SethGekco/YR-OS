@@ -12,9 +12,10 @@
 // value read as a float stays itself through the chopping float store; a
 // percentage does not: "30%" reads as 30 * 0.01, the double just below
 // 0.3, which the store chops to the float just below 0.3f (0.3f lies
-// above 0.3). UnitClass is still abstract, so ReadINI makes no
-// vehicle (GameNew answers null, the out-of-memory answer): its test pins
-// the link pass over Array, which runs on whatever Array holds.
+// above 0.3). UnitClass is concrete since wave 21a: ReadINI makes the
+// vehicle, which cannot be put down (Game::IsActive is off, so
+// ObjectClass::Unlimbo refuses) and is deleted again; its line's follower
+// index is kept, and the link pass over Array runs on whatever Array holds.
 #include "w10a_world.h"
 
 #include "ground/groundtype.h"
@@ -154,6 +155,10 @@ struct UnitsFixture
 		russians.ArrayIndex = 1;
 		std::strcpy(mtnk.ID, "MTNK");
 		mtnk.Strength = 300;
+		// Indexes, so a house can count a vehicle made of them
+		// (HouseClass::AddTracking 0x4FF700).
+		mtnk.ArrayIndex = 0;
+		htnk.ArrayIndex = 1;
 		std::strcpy(htnk.ID, "HTNK");
 		htnk.Strength = 200;
 		std::strcpy(tagType->ID, "01000003");
@@ -244,11 +249,20 @@ void TestReadUnits(UnitsFixture & fx)
 		ini.WriteString("Units", "0", "Americans,MTNK,256,5,5,64,Guard,None,0,-1,0,1,0,0");
 		ini.WriteString("Units", "1", "Nobody,MTNK,256,5,5,64,Guard,None,0,-1,0,2,0,0");
 		ini.WriteString("Units", "2", "Russians,NOPE,256,5,5,64,Guard,None,0,-1,0,0,0,0");
+		// The lines are in the new format (x and y apart, then the
+		// follower index as the eleventh field).
+		int const savedFormat = ScenarioClass::NewINIFormat;
+		ScenarioClass::NewINIFormat = 4;
 		UnitClass::ReadINI(&ini);
-		CheckIs("read: no vehicle made", UnitClass::Array.Count, 3);
-		Check("read: no line gave an index, so none is followed", a.FollowerCar == nullptr && b.FollowerCar == nullptr
-			&& c.FollowerCar == nullptr);
-		Check("read: nobody is marked a follower", !a.IsFollowerCar && !b.IsFollowerCar && !c.IsFollowerCar);
+		ScenarioClass::NewINIFormat = savedFormat;
+		// Line 0 makes a vehicle that cannot be put down; line 1 names no
+		// house and line 2 no type, so they read nothing more.
+		CheckIs("read: the vehicle made is deleted again", UnitClass::Array.Count, 3);
+		// Line 0's follower index (1) was read before the vehicle was
+		// deleted: Array's first vehicle takes Array's second.
+		Check("read: the first follows the second", a.FollowerCar == &b && b.IsFollowerCar);
+		Check("read: no index for the others", b.FollowerCar == nullptr && c.FollowerCar == nullptr);
+		Check("read: only the followed one is marked", !a.IsFollowerCar && !c.IsFollowerCar);
 	}
 	HouseClass::ArrayItems = savedHouses;
 	HouseClass::ArrayCount = savedHouseCount;

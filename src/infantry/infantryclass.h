@@ -2,6 +2,7 @@
 
 #include "foot/footclass.h"
 
+class CCINIClass;
 class InfantryTypeClass;
 
 // A soldier (YRpp InfantryClass.h): a FootClass (0x6C0 bytes) followed by
@@ -302,6 +303,41 @@ public:
 	// asked then.
 	void vt_entry_4F4() override;
 
+	// Slot 318 (+0x4F8), YRpp's name: a jumpjet soldier (a JumpJet type
+	// whose locomotor is the jumpjet one, not already carrying another)
+	// lands to walk: unless its destination is four path steps or more
+	// away, a walking locomotor linked to it takes over with the jumpjet
+	// riding on it (IPiggyback), the path's first step is cleared and the
+	// walker heads for the destination. Whether it changed over.
+	bool vt_entry_4F8() override;
+
+	// Slot 288 (+0x480). A human's soldier in a deploy sequence, or a
+	// jumpjet soldier sent to its own cell, takes nothing. Otherwise the
+	// rocker link is cut; a moving soldier on a cell it may stand in
+	// stops (StopMoving) unless it walks, attacks and is given its
+	// destination again; a human's crawling soldier given its destination
+	// again stands up (Up) unless a Fraidycat or a Cyborg. Entering
+	// without a radio contact: a busy vehicle or building to enter is
+	// queued up for (QueueUpToEnter) and the soldier stays put, any other
+	// busy techno becomes the archive target, a free one is asked for a
+	// link and then for loading (an answer of loading ends here, nothing
+	// more done); otherwise the path's first step is cleared. A walking
+	// jumpjet soldier puts the new place first in its NavQueue and goes to
+	// its own cell instead. A jumpjet soldier at rest then flies or walks
+	// as JumpjetShouldFly says (always flies with HoverAttack), changing
+	// its locomotor: a walker takes over with the jumpjet riding on it, or
+	// the walker hands the jumpjet back. Then FootClass's body.
+	void SetDestination(AbstractClass * destination, bool unknown) override;
+
+	// (?) Whether a jumpjet soldier flies from cell `from` to cell `to`
+	// rather than walks: never in an ion storm, always when in the air;
+	// a human's soldier at a tunnel mouth walks; flies when the cells lie
+	// in different infantry zones, walks to its own or a next cell, flies
+	// four cells or more away or when either cell is outside the usable
+	// area, else flies when the walk takes more than 7 path steps. Named
+	// by behavior.
+	bool JumpjetShouldFly(CellStruct * from, CellStruct * to);
+
 	// Slot 334 (+0x538): FootClass's speed; a crawling soldier goes a third
 	// slower (by integer division toward zero) when its type Crawls, half
 	// again as fast when it does not.
@@ -568,6 +604,97 @@ public:
 	// Deployed, DeployedFire, DeployedIdle), whatever the type. Named by
 	// behavior.
 	bool IsInDeploySequence() const;
+
+	// (?) The panic countdown of Update (infantry/infantryupdate.cpp):
+	// panic runs down by a frame unless Fearless; at 0 an armed soldier
+	// with no ammunition gets the type's Ammo back. Outside a deploy
+	// sequence, a crawling soldier under 50 gets up and a standing one at
+	// 50 or more goes down (not a Fraidycat, nor a human player's soldier
+	// on its way). A Fraidycat above 50, still, not falling and with no
+	// destination scatters from the zero position. Named by behavior.
+	void UpdatePanic();
+
+	// (?) A soldier of a Thief type (+0xEC5, the money thief's flag) sent
+	// at a strange vehicle: within a level's height and 0x80 leptons of it,
+	// the vehicle changes hands (its tag hears 1, NotifyUnlink, Disappear,
+	// the soldier's tag, SetOwningHouse with announcement,
+	// HijackerInfantryType) and the soldier is gone (UnInit): true. Else
+	// the destination is set again (slot 288) unless the locomotor already
+	// goes to (near) the vehicle: false. Named by behavior.
+	bool UpdateVehicleTheft();
+
+	// (?) The firing of Update: with no target IsFiring is cleared. Not
+	// firing yet, the fire error decides: OK starts the firing sequence
+	// (FireFly for a jumpjet soldier on its jumpjet locomotor,
+	// DeployedFire deployed, the secondary sequence started over while
+	// calling in an air strike, else SecondaryProne / SecondaryFire /
+	// FireProne / FireUp), sets IsFiring, turns at once to the target and
+	// stops when the target is the destination; ILLEGAL makes a healer
+	// drop a target it cannot heal; CLOAKED uncloaks. On the sequence's
+	// fire frame the shot goes off (or the firing ends: Prone, Deployed or
+	// Ready), and a primary weapon slower than the rules' Incoming
+	// scatters what stands in the target's cell. Named by behavior.
+	void UpdateFiring();
+
+	// (?) The sequence of Update: one that has run through (or none)
+	// decides what comes next: a death leaves a body (the type's
+	// DeadBodies, else the rules' unless NotHuman) and the soldier goes; a
+	// wet or air death ends; Deploy becomes Deployed (Uncrushable unless
+	// DeployedCrushable, the targeting timer hurried) and Undeploy Ready;
+	// AirDeathStart falls; Shovel shovels on while harvesting; any other
+	// takes its facing and goes on as Crawl / Walk (moving faster than
+	// 0.1), the secondary sequence again (calling in an air strike), or
+	// Deployed / Prone / Ready. A paradropping soldier no longer falling
+	// stands; the sequence's sounds play on their frames. Named by
+	// behavior.
+	void UpdateSequence();
+
+	// (?) The movement of Update: on Move with the locomotor still, idle
+	// without a destination or the destination again at full speed; a
+	// destination out of the soldier's zone dropped (not for a soldier that
+	// infiltrates or is on Enter); then the movement sequence: Walk / Fly /
+	// Hover end in Ready, Crawl in Prone, Swim in Tread when not really
+	// moving; moving, Fly / Hover (a jumpjet soldier, not firing) or Crawl
+	// / Walk. Named by behavior.
+	void UpdateMovement();
+
+	// (?) A soldier in a tunnel (TubeIndex 0 or more): UnitClass::
+	// UpdateTube's walk along the tube's steps at the type's Speed; at the
+	// end, out at a free sub-position of the exit cell once IsCellOccupied
+	// lets it (else whatever stands still there scatters and the soldier
+	// waits). Named after UnitClass::UpdateTube.
+	void UpdateTube();
+
+	// Slot 23 (+0x5C), YRpp Update (infantry/infantryupdate.cpp): a
+	// soldier in a tunnel only walks it (UpdateTube, then
+	// RadarTrackingUpdate(false)). Else: the chrono sparkle while warping;
+	// the temporal weapon on it updated; the locomotor processed while
+	// warping in (or out and immobilized); warped out it drops target and
+	// destination and stops there. Then the next mission (idle first with
+	// nothing current nor queued), Health back to 1 outside a death
+	// sequence, FootClass::Update; alive, a guard on the map scatters off
+	// a building that counts (not its slave owner's home cell), the layer
+	// is marked changed off the ground, firing ends with a stopped
+	// sequence, a team member in the playfield sets the team's
+	// IsLeavingMap, a guard with no team off the map's diamond goes; then
+	// UpdateVehicleTheft (true ends the frame), the next mission again,
+	// UpdatePanic, unknown_bool_6DA's timer, UpdateFiring and, while
+	// alive, UpdateSequence and UpdateMovement.
+	void Update() override;
+
+	// (?) The scenario's [Infantry] (a static in the executable, the file
+	// in ECX). Each line is house, type, health (of 256), cell x and y (one
+	// packed number before NewINIFormat 4), sub-position (0 the centre,
+	// 1 to 4 the quarters), mission, facing (of 256), tag, veterancy
+	// (percent), group, on a bridge and two recruitable flags, comma
+	// separated. A soldier is made of each line with a known house and
+	// type, put at the sub-position of the cell (on the ground, or a
+	// bridge's height above it, when the bridge field is there) with its
+	// tag, veterancy, group and flags, its health set and its mission
+	// queued and begun; one off the map or that the map does not take is
+	// deleted. Named by behavior (YRpp has no name; UnitClass's and
+	// AircraftClass's are ReadINI).
+	static void ReadINI(CCINIClass * ini);
 
 	// (?) The type's Deployer flag. Named by behavior.
 	bool IsDeployer() const;

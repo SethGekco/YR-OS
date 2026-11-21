@@ -88,8 +88,8 @@ public:
 	CoordStruct * Dimension2(CoordStruct * result) const override;
 
 	// Slot 35 (+0x8C): a new aircraft of the type for `owner`
-	// (operator new(0x6D8), AircraftClass(type, owner)). Null meanwhile:
-	// AircraftClass is still abstract here (GameNew).
+	// (operator new(0x6D8), AircraftClass(type, owner)); null when the
+	// allocation fails (GameNew).
 	ObjectClass * CreateObject(HouseClass * owner) override;
 
 	// Slots 40 and 41 (+0xA0, +0xA4): aircraft are neither sent along

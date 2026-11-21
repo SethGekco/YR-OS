@@ -8,8 +8,10 @@
 // zero cell plus two) is checked against the converted
 // MapClass::NearByLocation asked with SetRallypoint's arguments (a model).
 // The animations are real (the wave 10a world). UnitClass and AircraftClass
-// are still abstract here, so the free unit is refunded and the pad
-// aircraft is not made (GameNew's out-of-memory answer); the EVA voices are
+// are concrete since wave 21a: the free unit is made but cannot be put down
+// (Game::IsActive is off, so ObjectClass::Unlimbo refuses), so it is
+// refunded and deleted; the pad aircraft is made and stays in limbo for the
+// same reason. The EVA voices are
 // not observable (no VoxClass entries) and RevealToAll is left off
 // (RadarEventClass::Kinds has 6 of the executable's 16 kinds, NEEDS).
 #include "w11y_common.h"
@@ -26,7 +28,6 @@
 #include "infantry/infantryclass.h"
 #include "lighting/lightsourceclass.h"
 #include "object/pointerexpirednotification.h"
-#include "runtime/gamenew.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
 #include "super/superclass.h"
@@ -628,24 +629,27 @@ void Test_PlaceFreeUnit(World & world)
 	Owner owner;
 	HouseClass & house = owner.House;
 	house.CostUnitsMult = 0.5f;
-	UnitTypeClass harvester;
+	// Static (types die announcing themselves to the rules) and with an
+	// index, so the house can count the unit while it exists
+	// (HouseClass::AddTracking 0x4FF700).
+	static UnitTypeClass harvester;
+	harvester.ArrayIndex = 0;
 	harvester.Cost = 300;
 	BuildingTypeClass & type = FreshType();
 	type.Cost = 2000;
 	type.FreeUnit = &harvester;
 	CheckIs("free unit: the building's price less the unit's", type.GetCost(), 1700);
-	if (GameNewWorks<UnitClass>) {
-		Check("free unit: UnitClass is concrete now, the refund checks need a unit fake", false);
-		return;
-	}
-	// The unit cannot be made: its refund, 300 at half the plant price
-	// (a computer house: no RefundPercent; the full price asked anyway).
+	// The unit cannot be put down, south of the building or near it: its
+	// refund, 300 at half the plant price (a computer house: no
+	// RefundPercent; the full price asked anyway), and the unit is deleted.
+	int const units = UnitClass::Array.Count;
 	auto place = [&](bool captured, int value) {
 		Placed building;
 		Stand(building, type, house);
 		building.Value = value;
 		house.Balance = 1000;
 		building.BuildingClass::Place(captured);
+		CheckIs("free unit: no unit left behind", UnitClass::Array.Count, units);
 		return house.Balance;
 	};
 	CheckIs("free unit: refunded", place(false, 0), 1150);
@@ -668,8 +672,12 @@ void Test_PlaceFreeUnit(World & world)
 void Test_PlaceHoverPad(World & world)
 {
 	world.Reset();
-	Owner owner;
-	AircraftTypeClass pad;
+	// Static: the aircraft made below stays in AircraftClass::Array with
+	// this house as its owner; the pad type has an index so the house can
+	// count it (HouseClass::AddTracking 0x4FF700).
+	static Owner owner;
+	static AircraftTypeClass pad;
+	pad.ArrayIndex = 0;
 	BuildingTypeClass & type = FreshType();
 	type.HoverPad = true;
 	world.Rules.PadAircraft.AddItem(&pad);
@@ -680,9 +688,11 @@ void Test_PlaceHoverPad(World & world)
 		Stand(building, type, owner.House);
 		building.BuildingClass::Place(false);
 		CheckIs("hover pad: setup mode ended again", Unsorted::ScenarioInit, 0);
-		if (!GameNewWorks<AircraftClass>) {
-			CheckIs("hover pad: no aircraft while AircraftClass is abstract", AircraftClass::Array.Count, aircraft);
-		}
+		// AircraftClass is concrete since wave 21a: one aircraft of the
+		// first pad type, for the building's owner.
+		CheckIs("hover pad: one aircraft made", AircraftClass::Array.Count, aircraft + 1);
+		AircraftClass * const made = AircraftClass::Array.Count > aircraft ? AircraftClass::Array.Items[aircraft] : nullptr;
+		Check("hover pad: of the pad type, for the owner", made != nullptr && made->Type == &pad && made->Owner == &owner.House);
 	}
 	world.Rules.PadAircraft.Clear();
 	{

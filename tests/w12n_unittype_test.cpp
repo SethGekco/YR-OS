@@ -8,8 +8,9 @@
 // vehicle type's INI constructor (0x7470D0) and its defaults, the search by
 // name (0x747370) and find-or-make (0x7480D0), the class id (0x747F30), the
 // position on the ground (0x747EB0, against MapClass::GetZPos, converted)
-// and SpawnAtMapCoords (0x7474B0), whose allocation answers null while
-// UnitClass is abstract here (the false path). The types stay allocated
+// and SpawnAtMapCoords (0x7474B0), whose vehicle (UnitClass is concrete
+// since wave 21a) is made and listed but not put down outside a game (the
+// false path). The types stay allocated
 // (their destructor, 0x748190, is not converted) and the list is shortened
 // again.
 #include "w10a_world.h"
@@ -111,13 +112,17 @@ void TestGroundPosition(World & world)
 
 void TestSpawn()
 {
-	UnitTypeClass type;
+	static UnitTypeClass type; // outlives the vehicle made below
 	CellStruct cell{5, 5};
 	int const units = UnitClass::Array.Count;
-	// UnitClass still has pure slots here, so GameNew answers null, which
-	// is the original's failed allocation: false, nothing made.
-	Check("spawn: no unit to make", !type.SpawnAtMapCoords(&cell, nullptr));
-	CheckIs("spawn: none listed", UnitClass::Array.Count, units);
+	// The vehicle is made (UnitClass is concrete since wave 21a) and
+	// listed; outside a game (Game::IsActive false) ObjectClass::Unlimbo
+	// refuses to put it down: false. It stays allocated, as in the
+	// executable.
+	Check("spawn: not put down outside a game", !type.SpawnAtMapCoords(&cell, nullptr));
+	CheckIs("spawn: made and listed", UnitClass::Array.Count, units + 1);
+	Check("spawn: the vehicle is of the type, in limbo", UnitClass::Array.Items[units]->Type == &type
+		&& UnitClass::Array.Items[units]->InLimbo);
 }
 
 } // namespace

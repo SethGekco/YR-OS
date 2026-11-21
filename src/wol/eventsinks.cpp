@@ -4,22 +4,29 @@
 #include "wol/eventsinks.h"
 
 #include "game/gametime.h"
+#include "game/initialvalues.h"
 #include "platform/com.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "pending/seams_wol.h"
 #include "platform/wprintf.h"
 #include "runtime/debuglog.h"
 #include "session/netsharechat.h"
 #include "session/sessionclass.h"
 #include "text/convert.h"
+#include "ui/netshare.h"
 #include "ui/ui.h"
 #include "text/stricmp.h"
 #include "wol/channelusers.h"
 #include "wol/chatfilter.h"
 #include "wol/dictionaries.h"
+#include "wol/gamestart.h"
+#include "wol/quickmatch.h"
 
 #include <cstdarg>
 #include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <new>
@@ -147,6 +154,58 @@ void Narrow_Action(int res, WOL::TUser * user, char const * action, int color)
 	}
 }
 
+// A narrow message outside the quick match (slots 16 and 17): a copy of
+// the message is made and dropped around the test (0x7B4630 / 0x7B46F0);
+// the wide copy goes out.
+void Narrow_Message(int res, WOL::TUser * user, char const * message, int color, WideChar const * format)
+{
+	if (WOL::ChatMuted || res < 0) { // 0xB77DC1
+		return;
+	}
+	bool shown = false;
+	{
+		Wstring const copy(message);
+		shown = Talk_Shown(user, nullptr);
+	}
+	if (!shown || !WOL::Shows_Talk_From(user)) { // 0x77D4C0
+		return;
+	}
+	// As Narrow_Action's: built in an argument's slot without a constructor
+	// there (FromNarrow, 0x7B7ED0); constructed empty here.
+	WideWstring wide;
+	wide.FromNarrow(Wstring(message)); // 0x7B4630
+	if ((user->flags & 1) != 0) {
+		color = 0xFFFF00; // 0x7EEF3C
+	}
+	if (!Is_Player(user)) {
+		NetShare::Print_To_Chat_Output(color, format, user->name, wide.PeekBuffer()); // 0x7B7100; 0x5E2700
+	}
+}
+
+// Whether the session is in a quick match mode (unknown_0C 3, 1 or 2;
+// 0xA8B244).
+bool Quick_Match_Mode()
+{
+	int const mode = SessionClass::Instance.unknown_0C;
+	return mode == 3 || mode == 1 || mode == 2;
+}
+
+// An awaited answer came (slot 9): its bit of AwaitedAnswers cleared with
+// the dialog of value 0xC4 up, that dialog closed when none is left; then
+// the keyboard focus to control 0x540 of the top dialog.
+void Answered(unsigned bit)
+{
+	if (void * const wait = UI::FindDialog(0xC4)) { // 0x775940
+		WOL::AwaitedAnswers &= ~bit; // 0xB77DC8
+		if (WOL::AwaitedAnswers == 0) {
+			UI::CloseDialog(wait, 0); // 0x7757E0
+		}
+	}
+	if (void * const field = Platform::Get_Dialog_Item(UI::GetTopDialog(), 0x540)) { // 0x775B10; 0x7E14A8
+		Platform::Set_Focus(field); // 0x7E13CC
+	}
+}
+
 // A wide message (slots 40 and 41): the copy (0x7B66D0) is what goes out.
 void Wide_Message(int res, WOL::TUser * user, WideChar const * message, int color, WideChar const * format)
 {
@@ -270,6 +329,181 @@ long WOL::CChatEventSink::OnPrivateAction(int res, TUser * User, char * action)
 long WOL::CChatEventSink::OnPublicAction(int res, TChannel *, TUser * User, char * action)
 {
 	Narrow_Action(res, User, action, 0x3050FF); // 0x7EEF38
+	return 0;
+}
+
+// gamemd 0x7A5690 CChatEventSink::OnChannelCreate(HRESULT, TChannel *)
+long WOL::CChatEventSink::OnChannelCreate(int res, TChannel * channel)
+{
+	if (res < 0) {
+		NetShare::Print_To_Chat_Output(ChatColor, Wonline_Text("TXT_CHANCREATE_FAILED", 0x16C1)); // 0x84ACC8; 0x5E2700
+		HostingGame = 0;          // 0xB77E4C
+		Channel.name[0] = 0;      // 0xB76B44
+		Answered(0x4);
+		return 0;
+	}
+	if (channel->type == 0) {
+		NetShare::Print_To_Chat_Output(ChatColor, Wonline_Text("TXT_CREATED_CHAN", 0x16CB),
+			CharToWideRing(channel->name)); // 0x84ACB4; 0x735120; +0x34
+	} else {
+		SessionClass const & session = SessionClass::Instance;
+		std::memset(static_cast<void *>(GameSeats), 0, sizeof(GameSeats)); // 0x250 words at 0xB76E40
+		// strcpy of the nick (0xB73E40, 0x7B5400), unbounded there.
+		// Deliberate guard: at most the seat's 19 characters.
+		std::strncpy(GameSeats[0].Name, InitialValues::g_b73e40.PeekBuffer(), sizeof(GameSeats[0].Name) - 1);
+		GameSeats[0].Side = session.idxSide;        // 0xB76E58; 0xA8B3AC
+		GameSeats[0].unknown_1C = 0;                // 0xB76E5C
+		GameSeats[0].Color = session.PlayerColor;   // 0xB76E54; 0xA8B394
+		GameSeats[0].Accepted = 1;                  // 0xB76E60
+	}
+	std::memcpy(static_cast<void *>(&Channel), channel, sizeof(Channel)); // 0x43 words to 0xB76B10
+	HostingGame = 1;
+	++ChannelJoinPending; // 0xB77DD0
+	Debug::Log("Created channel\n"); // 0x84ACA0
+	if (Chat != nullptr && channel->type != 0) { // 0xAC116C
+		char info[0x50] = {}; // 0x14 words
+		Build_ExInfo(info);   // 0x77E7A0
+		info[0x28] = 0;
+		Chat->SetChannelExInfo(info); // slot +0xA8
+	}
+	Answered(0x4);
+	return 0;
+}
+
+// gamemd 0x7A8DA0 CChatEventSink::OnPublicMessage(HRESULT, TChannel *, TUser *, LPSTR)
+long WOL::CChatEventSink::OnPublicMessage(int res, TChannel *, TUser * User, char * message)
+{
+	if (ChatMuted || res < 0) { // 0xB77DC1
+		return 0;
+	}
+	if (Quick_Match_Mode()) {
+		// The user is read unchecked here in the executable.
+		if ((User->flags & 1) != 0) {
+			Match_Server_Message(message, false); // 0x7A16B0
+		}
+		return 0;
+	}
+	Narrow_Message(res, User, message, 0xF0F0, W(u"[%hs] : %s")); // 0x7EEF2C; 0x84AFB0
+	return 0;
+}
+
+// gamemd 0x7A8FC0 CChatEventSink::OnPrivateMessage(HRESULT, TUser *, LPSTR)
+long WOL::CChatEventSink::OnPrivateMessage(int res, TUser * User, char * message)
+{
+	if (ChatMuted || res < 0) {
+		return 0;
+	}
+	if (Quick_Match_Mode()) {
+		if ((User->flags & 1) != 0) {
+			Match_Server_Message(message, true); // 0x7A16B0
+		} else {
+			Debug::Log("Received message from non-channel owner %s: %s\n", User->name, message); // 0x84AFDC
+		}
+		return 0;
+	}
+	Narrow_Message(res, User, message, 0xFF8080, W(u"%hs : %s")); // 0x7EEF30; 0x84AFC8
+	return 0;
+}
+
+// gamemd 0x7AB350 CChatEventSink::OnServerBannedYou(HRESULT, time_t)
+long WOL::CChatEventSink::OnServerBannedYou(int res, int bannedTill)
+{
+	if (!ChatMuted && res == 0) { // 0xB77DC1
+		std::time_t const until = bannedTill; // the executable's 32-bit time_t
+		WideChar text[200] = {};             // 400 bytes
+		Format(text, 200, Wonline_Text("TXT_BANNEDTILL", 0x2269), std::ctime(&until)); // 0x7CD662; 0x84B234; 0x7CA564
+		Seam::NetShare_Message_Box(text, 0, &Service_Pump, false); // 0x5E2CD0; 0x77D710
+	}
+	return 0;
+}
+
+namespace {
+
+// What the narrow sprintf's "%s" (0x7C8EF4) makes of a wide text: its
+// bytes up to the first zero byte (for a text in ASCII its first
+// character alone), "(null)" for none as the C library writes it.
+std::string Wide_Bytes(WideChar const * text)
+{
+	if (text == nullptr) {
+		return "(null)";
+	}
+	std::string bytes;
+	for (WideChar const * c = text;; ++c) {
+		char const low = static_cast<char>(*c & 0xFF);
+		if (low == 0) {
+			break;
+		}
+		bytes += low;
+		char const high = static_cast<char>((*c >> 8) & 0xFF);
+		if (high == 0) {
+			break;
+		}
+		bytes += high;
+	}
+	return bytes;
+}
+
+// KickedChannelName for `name` (OnUserKick's start, inline there).
+void Name_Kicked_Channel(char const * name)
+{
+	char * const out = WOL::KickedChannelName; // 0xB785C0
+	std::memset(out, 0, sizeof(WOL::KickedChannelName)); // 0x10 words
+	// Deliberate guard: the sprintf calls are unbounded there; here the
+	// text is cut at 63 characters.
+	std::size_t const size = sizeof(WOL::KickedChannelName);
+	if (Game_strnicmp(name, "Lob_41_", 7) != 0) { // 0x7CD680; 0x84A214
+		std::snprintf(out, size, "%s", name); // 0x832904
+		return;
+	}
+	int const number = std::atoi(name + 7); // 0x7C9B72
+	int const lobby = number / 8; // C division, toward zero
+	int const index = number % 8; // C remainder, negative for a negative number
+	// Deliberate guard: a negative number reads the words before
+	// LobbyNames in the executable; here the name stays empty.
+	if (index < 0) {
+		return;
+	}
+	// Quirk kept: the lobby's wide name goes through the narrow "%s".
+	std::string const shown = Wide_Bytes(WOL::LobbyNames[index]); // 0xB73E1C
+	if (lobby == 0) {
+		std::snprintf(out, size, "%s", shown.c_str());
+	} else {
+		std::snprintf(out, size, "%s %d", shown.c_str(), lobby + 1); // 0x84B120
+	}
+}
+
+} // namespace
+
+// gamemd 0x7AB670 CChatEventSink::OnUserKick(HRESULT, TChannel *, TUser *, TUser *)
+long WOL::CChatEventSink::OnUserKick(int res, TChannel * channel, TUser * kicked, TUser * kicker)
+{
+	if (ChatMuted || res < 0) { // 0xB77DC1
+		return 0;
+	}
+	Name_Kicked_Channel(channel->name); // +0x34
+	if ((kicked->flags & 0x8000) != 0) {
+		WideWstring text; // 0x7B66C0
+		if (Channel.type != 0 && NetShare::IsChannelFull()) { // 0xB76B10; 0x5E95E0
+			text = Wonline_Text("TXT_CHANNEL_FULL", 0x22D0); // 0x84AD60; 0x7B6880
+		} else {
+			WideChar kickedText[0x400] = {}; // 0x200 words
+			Format(kickedText, 0x400, Wonline_Text("TXT_YOURE_KICKED", 0x22D4), // 0x84B274
+				CharToWideRing(channel->name), CharToWideRing(kicker->name)); // 0x735120 (the kicker's first)
+			text = kickedText;
+		}
+		if (Channel.type == 0) {
+			Seam::NetShare_Message_Box(text.PeekBuffer(), 0, &Service_Pump, false); // 0x7B7100; 0x5E2CD0; 0x77D710
+			++LobbyNumber; // 0xB77DD4
+		} else if (void * const lobby = UI::FindDialog(0x113)) { // 0x775940
+			NetShare::List_Add_Text(ChatColor, text.PeekBuffer(), Platform::Get_Dialog_Item(lobby, 0x53F)); // 0x7E14A8; 0x5E2820
+		}
+	} else if (!NetShare::AreRowsFull()) { // 0x5E9510
+		NetShare::Print_To_Chat_Output(ChatColor, Wonline_Text("TXT_USER_KICKED", 0x22EC), // 0x84B264; 0x5E2700
+			CharToWideRing(kicked->name), CharToWideRing(channel->name), CharToWideRing(kicker->name));
+	}
+	User_Left(kicked);            // 0x785740
+	Refresh_Lobby_Lists(0, false); // 0x783C80
+	Refresh_Channel_List();       // 0x781480
 	return 0;
 }
 

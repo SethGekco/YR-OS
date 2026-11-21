@@ -8,13 +8,18 @@
 // text's CRC +0x37 (Game::Name_CRC, verified elsewhere), row +0x53,
 // observer +0x57), 0x1C7 bytes sent to the asker with an acknowledgement
 // asked for. The send goes through IPXManagerClass to a channel of this
-// test's; the options' send 0x5E32D0 is a handler.
+// test's. The options' send (0x5E32D0, converted in wave 21a) writes its
+// text through the LAN builder 0x5DBB60, a handler here, and sends it to
+// the other nodes (command 0x17, kept apart from the answers): a forced
+// send is seen within the second of the last one only with `now`, and
+// with nothing changed only when forced.
 #include "game/globals.h"
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "runtime/pending.h"
+#include "session/netsharelobby.h"
 #include "session/framecrc.h"
 #include "session/globalpackettype.h"
 #include "session/netsharequery.h"
@@ -53,12 +58,15 @@ struct Channel : IPXGlobalConnClass
 		int) override
 	{
 		unsigned char const * const bytes = static_cast<unsigned char const *>(buf);
-		Sends.push_back(Sent{std::vector<unsigned char>(bytes, bytes + buflen),
+		int command = 0;
+		std::memcpy(&command, bytes, sizeof command);
+		(command == 0x17 ? OptionSends : Sends).push_back(Sent{std::vector<unsigned char>(bytes, bytes + buflen),
 			address != nullptr ? address->NodeAddress[3] : -1, ack_req});
 		return 1;
 	}
 
 	std::vector<Sent> Sends;
+	std::vector<Sent> OptionSends; // the game options (command 0x17)
 };
 
 struct Mode : MPGameModeClass
@@ -82,8 +90,6 @@ struct Mode : MPGameModeClass
 Channel * channel = nullptr;
 NodeNameType Nodes[2] = {};
 int OptionCalls = 0;
-bool OptionForce = false;
-bool OptionNow = false;
 
 void Copy(WideChar * to, char16_t const * from)
 {
@@ -160,8 +166,22 @@ void Fresh(char const * handle, bool observer)
 	session.unknown_160 = 0;
 	session.OwnRow = 2;
 	NetShare::ObserverRow = 2;
+	if (Pending::Installed(0x5DBB60)) {
+		// The options sent once as they stand, so the copies match and
+		// the time is this second: only a forced send with `now` goes out.
+		NetShare::Send_Game_Options(true, true);
+	}
 	channel->Sends.clear();
+	channel->OptionSends.clear();
 	OptionCalls = 0;
+}
+
+// The options text the LAN builder wrote, as the packet to "ann" carries
+// it (+0x2F).
+bool Options_Sent()
+{
+	return OptionCalls == 1 && channel->OptionSends.size() == 1 && channel->OptionSends[0].Node == 0
+		&& std::strcmp(reinterpret_cast<char const *>(channel->OptionSends[0].Bytes.data()) + 0x2F, "opts") == 0;
 }
 
 void TestGameQuery()
@@ -221,10 +241,9 @@ void TestGameQuery()
 void TestJoinQuery()
 {
 	IPXAddressClass asker = Asker();
-	Pending::Handler options(0x5E32D0, [](bool force, bool now) {
+	Pending::Handler options(0x5DBB60, [](char * text) {
 		++OptionCalls;
-		OptionForce = force;
-		OptionNow = now;
+		std::strcpy(text, "opts");
 	});
 	Mode mode;
 	SessionClass::Instance.MPGameMode = &mode;
@@ -245,7 +264,7 @@ void TestJoinQuery()
 		Check("join query: the rest zero", Zero_Except(bytes, {{0, 1}, {4, 2}, {0x18, 22}, {0x2F, 4}, {0x33, 4},
 			{0x37, 4}, {0x53, 4}, {0x57, 4}}));
 	}
-	Check("join query: from the first node, options sent and slot 24", OptionCalls == 1 && OptionForce && OptionNow
+	Check("join query: from the first node, options sent (forced, now) and slot 24", Options_Sent()
 		&& mode.Slot24 == 1);
 
 	// The first node not an observer: the flag cleared.
@@ -275,7 +294,7 @@ void TestJoinQuery()
 		&& OptionCalls == 0 && mode.Slot24 == 0);
 	Fresh("me", true);
 	SessionClass::Instance.MPGameMode = nullptr;
-	Check("join query: no game mode", NetShare::Answer_Query(&packet, &asker) && OptionCalls == 1);
+	Check("join query: no game mode", NetShare::Answer_Query(&packet, &asker) && Options_Sent());
 	SessionClass::Instance.MPGameMode = &mode;
 
 	// No nodes: true, nothing sent.

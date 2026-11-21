@@ -528,6 +528,10 @@ public:
 	// `coords` is given whatever stands there. See the definition for the
 	// search order.
 	CoordStruct * FindInfantrySubposition(CoordStruct * result, CoordStruct const & coords, bool ignoreContents, bool alt, bool useCellCoords);
+	// The offset of each infantry sub-position from a cell's corner: the
+	// centre, then the north-west, north-east, south-west and south-east
+	// quarters' centres (Z 0). InfantryClass::ReadINI reads it too.
+	static CoordStruct const SubpositionOffset[5]; // 0x89E9F0
 
 	// Whether something moving as `speedType` (YRpp SpeedType; 4, Winged,
 	// always may) can enter this cell: the path-finder zone must be `zone`

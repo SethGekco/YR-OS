@@ -115,8 +115,8 @@ extern bool TacticalActive; // 0xA8E378
 
 // YRpp Unsorted::VoxelLightSource: the direction the voxels are lit from,
 // which the single-light voxel drawers hand to
-// Drawing::SetupVoxelSingleLighting. Set at start-up by the voxel set-up
-// code (0x754C00, not converted); zero until then.
+// Drawing::SetupVoxelSingleLighting. Set at start-up by
+// VoxelDraw::SetLightAngle (0x754C00); zero until then.
 extern Vector3D<float> VoxelLightSource; // 0x887470
 
 // YRpp Unsorted::TechLevel: the tech level of the game being set up (10

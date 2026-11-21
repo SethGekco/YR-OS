@@ -54,10 +54,11 @@ extern Dictionary<Wstring, TLadder> TournamentLadders; // 0xB768C0
 // sidebar's Init_IO calls it for each human player of an internet game.
 TLadder * FindLadder(WideChar const * name);
 
-// (?) A word of flags of the internet game being set up (0xB76B30): bit
-// 0x100 locks the teams (the team combos and control 0x794 are hidden).
-// Zero until the internet code (not converted) sets it.
-extern unsigned GameFlags; // 0xB76B30
+// (?) A word of flags of the internet game being set up (0xB76B30, the
+// channel's reserved word: Channel.reserved, wave 21w): bit 0x100 locks
+// the teams (the team combos and control 0x794 are hidden). Zero until
+// the internet code sets it.
+extern unsigned & GameFlags; // 0xB76B30
 
 // (?) Whether the game is an internet one (SessionClass GameMode 4) with
 // GameFlags bit 0x100 set. Named by behavior.
@@ -70,11 +71,11 @@ bool IsTeamLockedGame();
 // 0x77D200). A pending seam (wave 20a). Named by behavior.
 bool Pump();
 
-// (?) The tournament kind of the internet game being set up (0xB76B24);
-// the game's start copies it into Tournament (2 when the teams are
-// locked). Zero until the internet code (not converted) sets it. Named by
-// behavior.
-extern int GameTournament; // 0xB76B24
+// (?) The tournament kind of the internet game being set up (0xB76B24,
+// the channel's tournament word: Channel.tournament, wave 21w); the
+// game's start copies it into Tournament (2 when the teams are locked).
+// Zero until the internet code sets it. Named by behavior.
+extern int & GameTournament; // 0xB76B24
 
 // (?) Whether the game is an internet one (SessionClass GameMode 4) that
 // is a tournament (GameTournament not 0) or has its teams locked
@@ -117,7 +118,50 @@ struct TUser
 };
 
 struct TServer;
-struct TChannel;
+
+// A chat channel (YRpp WOLAPIInterfaces.h: WOL::TChannel, 0x10C bytes):
+// a lobby or a game the chat object lists, makes or joins.
+struct TChannel
+{
+	int type = 0;              // +0x00  0x29 (41): this program's games
+	int minUsers = 0;          // +0x04
+	int maxUsers = 0;          // +0x08
+	int currentUsers = 0;      // +0x0C
+	unsigned official = 0;     // +0x10
+	int tournament = 0;        // +0x14  (YRpp unsigned)
+	unsigned ingame = 0;       // +0x18
+	unsigned flags = 0;        // +0x1C
+	unsigned reserved = 0;     // +0x20  the game's flags (GameFlags)
+	unsigned long ipaddr = 0;  // +0x24
+	int latency = 0;           // +0x28
+	int hidden = 0;            // +0x2C
+	TChannel * next = nullptr; // +0x30
+	char name[17] = {};        // +0x34
+	char topic[81] = {};       // +0x45
+	char location[65] = {};    // +0x96
+	char key[9] = {};          // +0xD7
+	char exInfo[41] = {};      // +0xE0
+};
+
+// (?) The channel this player is in (0xB76B10, 0x10C bytes; zero in the
+// image): GameTournament and GameFlags are its words +0x14 and +0x20.
+// Named by behavior.
+extern TChannel Channel; // 0xB76B10
+
+// (?) A seat of the game channel's table (0x94 bytes, 16 of them at
+// 0xB76E40, zero in the image): the player's narrow name, the colour and
+// side he chose (SessionClass +0x15C and +0x174 for this player) and
+// whether he accepted the options. Named by behavior.
+struct GameSeat
+{
+	char Name[20] = {};                  // +0x00
+	int Color = 0;                       // +0x14
+	int Side = 0;                        // +0x18
+	int unknown_1C = 0;                  // +0x1C
+	int Accepted = 0;                    // +0x20
+	unsigned char unknown_24[0x70] = {}; // +0x24
+};
+extern GameSeat GameSeats[16]; // 0xB76E40
 
 // The online chat object (WOLAPI's IChat, a COM interface the WOLAPI
 // library implements, not the executable; YRpp WOLAPIInterfaces.h). The
@@ -194,8 +238,10 @@ struct IChat
 	virtual long RequestUnicodePage(TUser * User, WideChar * message) = 0; // +0xF8
 };
 
-// The online utility object (WOLAPI's INetUtil, as IChat). Only the slots
-// up to PumpMessages are declared.
+// The online utility object (WOLAPI's INetUtil, as IChat). The slots up
+// to PumpMessages are pure; the ones behind it (wave 21w) answer as the
+// library does with no server to ask (E_FAIL 0x80004005, nothing written):
+// the earlier test fakes fill only the first eight.
 struct INetUtil
 {
 	virtual long QueryInterface(void const * interfaceId, void ** out) = 0; // +0x00
@@ -208,12 +254,38 @@ struct INetUtil
 		int cond, int sort) = 0;                                           // +0x14
 	virtual long RequestPing(char const * host, int timeout, int * handle) = 0; // +0x18
 	virtual long PumpMessages() = 0;                                       // +0x1C
+	virtual long GetAvgPing(unsigned long ip, int * avg);                  // +0x20
+	virtual long RequestNewNick(char * nick, char * pass, char * email, char * parentEmail, int newsletter,
+		int shareinfo);                                                    // +0x24
+	virtual long RequestAgeCheck(int month, int day, int year, char * email); // +0x28
+	virtual long RequestWDTState(char * host, int port, unsigned char request); // +0x2C
+	virtual long RequestLocaleLadderList(char * host, int port, char * keys, unsigned long SKU, int team, int cond,
+		int sort, int Locale);                                             // +0x30
+	virtual long RequestLocaleLadderSearch(char * host, int port, char * key, unsigned long SKU, int team, int cond,
+		int sort, int number, int leading, int Locale);                    // +0x34
+	virtual long RequestHighscore(char * host, int port, char * keys, unsigned long SKU); // +0x38
+};
+
+// The download object (WOLAPI's IDownload, as IChat; YRpp
+// WOLAPIInterfaces.h): all pure.
+struct IDownload
+{
+	virtual long QueryInterface(void const * interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long AddRef() = 0;                                    // +0x04
+	virtual unsigned long Release() = 0;                                   // +0x08
+	virtual long DownloadFile(char * server, char * login, char * password, char * file, char * localfile,
+		char * regkey) = 0;                                                // +0x0C
+	virtual long Abort() = 0;                                              // +0x10
+	virtual long PumpMessages() = 0;                                       // +0x14
 };
 
 // (?) The online objects (0xAC116C, 0xAC1170): null until the internet
 // code (not converted) makes them. Named by behavior.
 extern IChat * Chat;       // 0xAC116C
 extern INetUtil * NetUtil; // 0xAC1170
+// (?) The download object (0xAC1174), null until the internet code makes
+// it. Named by behavior.
+extern IDownload * Download; // 0xAC1174
 
 // (?) Bytes the internet code (not converted) sets: PumpHeld (0xB77DC2)
 // stops Game::CallBack's once-a-second pumping of both objects, ChatHeld
@@ -321,5 +393,100 @@ void Chat_List_Message(WideChar const * text);
 // the next global the code uses (0xB77A88, 0xB765F0). Named by behavior.
 extern char Squad1[0x84];               // 0xB77A04
 extern char Squad2[0x88];               // 0xB76568
+
+// Wave 21w: the state the pump (Pump) and the game start read. Zero in the
+// image unless said; names by behavior.
+
+// (?) The quick match (world domination) state machine: its state
+// (0xB73A20; 0, 1 and 11 (0xB) are idle, 5 waits, 2 to 4 and 9 run), the
+// time (the C runtime's, seconds) it entered it (0xB77A88), the seconds it
+// may stay there (0xB77D70, -1: forever) and the result it ended with
+// (0xB77E14; 2 after a time-out in states 2 to 4).
+extern int MatchState;     // 0xB73A20
+extern int MatchStateTime; // 0xB77A88
+extern int MatchTimeout;   // 0xB77D70
+extern int MatchResult;    // 0xB77E14
+
+// (?) The internet code's eighteen events (0xB73684): the waiting loops
+// wait on all of them at once (WaitForMultipleObjects of 0x12) and reset
+// the one that came. Named after the executable's log texts where it
+// gives them (EV_ABORT, EV_ERROR, EV_EXIT, EV_STARTGAME, EV_CHAN_JOIN_FAIL),
+// else by behavior. Null until the internet code opens them.
+enum
+{
+	EventAbort = 0,         // 0xB73684  EV_ABORT
+	EventError = 5,         // 0xB73698  EV_ERROR (also a quick match state's end)
+	EventExit = 6,          // 0xB7369C  EV_EXIT (the start failed)
+	EventStartGame = 7,     // 0xB736A0  EV_STARTGAME
+	EventChannelJoinFail = 10, // 0xB736AC  EV_CHAN_JOIN_FAIL
+	EventMatchStart = 16,   // 0xB736C4  the quick match server's "Start "
+	EventMatchFail = 17,    // 0xB736C8  the quick match server's failures
+};
+extern void * Events[18]; // 0xB73684
+
+// (?) The time the pump next asks the world domination state (0xB7646C).
+extern int NextWDTStateTime; // 0xB7646C
+
+// (?) Whether this player hosts the game channel he is in (0xB77E4C).
+extern int HostingGame; // 0xB77E4C
+
+// (?) The times the pump last sent the channel's extra information
+// (0xB77E6C) and last asked the users' pings (0xB77E70).
+extern int LastExInfoTime; // 0xB77E6C
+extern int LastPingTime;   // 0xB77E70
+
+// (?) The game channel's phase (0xB77E28; 2: starting), whether the start
+// was asked for (0xB77E27), whether Start_Game_Now runs (0xB77E26) and
+// whether the chat object was asked to start the game (0xB77DEC).
+extern int GamePhase;       // 0xB77E28
+extern bool StartRequested; // 0xB77E27
+extern bool StartingGame;   // 0xB77E26
+extern bool GameStartSent;  // 0xB77DEC
+
+// (?) The rules, art and AI files' checks (RulesClass::Rules_INI_CRC,
+// Art_INI_CRC and AI_INI_CRC as 0x780110 reads them); their exclusive or
+// goes into the channel's extra information.
+extern unsigned RulesCRC; // 0xB77E00
+extern unsigned ArtCRC;   // 0xB77E04
+extern unsigned AICRC;    // 0xB77E08
+
+// (?) The world domination server (narrow host name of 128 bytes, port)
+// and the product number's low byte (a word at 0xB77E50) as
+// Get_WDT_State_Silent read it from the registry.
+extern char WDTHost[0x80]; // 0xB73B34
+extern int WDTPort;        // 0xB76B0C
+extern unsigned SKUByte;   // 0xB77E50
+
+// (?) The other players' average pings in milliseconds (0xB7790C, index
+// 1 to 7 by SessionClass MPlayerCount; [0] stays as it was), as
+// User_List_To_Session_Players asks them.
+extern int PingTimes[8]; // 0xB7790C
+
+// (?) Set while the host's map preview downloads (0xB77E2C).
+extern bool PreviewDownloading; // 0xB77E2C
+
+// (?) Each node's connection result as the start's verification leaves
+// it (0xB73BB4; -1 before it, 0 to 3 failures reported by
+// Report_Connection_Failures).
+extern int ConnectResults[8]; // 0xB73BB4
+
+// (?) The channel's extra information (0x77E7A0, a __fastcall: `buffer` in
+// ECX): sprintf "%d,%d,%d,%d,%d,%s" of the build number, the three files'
+// checks exclusive-ored, the AI rows, whether an observer row is taken,
+// whether an observer row is open and the scenario's file name. Named by
+// behavior.
+void Build_ExInfo(char * buffer);
+
+// (?) The world domination state asked without a word to the player
+// (0x786270): the product number read from the registry (HKLM
+// "SOFTWARE\Westwood\Yuri's Revenge", value "SKU"; 0 without it), its low
+// byte kept (SKUByte) and given to the chat object (SetProductSKU); with
+// the utility object, RequestWDTState(WDTHost, WDTPort, 3): true; false
+// without it. Named by behavior (its log says Get_WDT_State_Silent).
+bool Get_WDT_State_Silent();
+
+// (?) inet_ntoa (WSOCK32 ordinal 11, 0x7C8986): the dotted text of an
+// address in network order, in one static buffer. Not a game function.
+char const * Address_Text(unsigned long address);
 
 } // namespace WOL

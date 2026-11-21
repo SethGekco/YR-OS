@@ -20,7 +20,9 @@
 // user's 0xFFFF00; an action "bob hi" 0xFF00FF private, 0x3050FF public.
 // Text that cannot be narrowed (U+4F60) shows by DisplayAsian.
 // OnChannelLeave (0x7A70E0) and OnLogout (0x7A5220): the user has left
-// (User_Left, the pending 0x785740) unless the result is negative.
+// (User_Left 0x785740, converted in wave 21w: a user of no channel, not in
+// the list, ends in the lists' refresh, the pending 0x783C80) unless the
+// result is negative.
 // Expected values by hand from the disassembly.
 // VERIFIES 0x77D4C0
 // VERIFIES 0x7AAFB0
@@ -208,15 +210,19 @@ void TestSlots()
 	WOL::ChatMuted = false;
 	Check("wide: muted", Lines().empty());
 
-	std::vector<WOL::TUser *> left;
+	int refreshes = 0;
+	int const users = WOL::Users.Count;
 	{
-		Pending::Handler leaving(0x785740, [&left](WOL::TUser * user) { left.push_back(user); });
+		Pending::Handler refresh(0x783C80, [&refreshes](int keep, bool flag) {
+			refreshes += (keep == 0 && !flag) ? 1 : 100;
+		});
 		Check("leave: 0", chat->OnChannelLeave(0, nullptr, &bob) == 0);
 		chat->OnChannelLeave(-1, nullptr, &self);
 		Check("logout: 0", chat->OnLogout(0, &flagged) == 0);
 		chat->OnLogout(-1, &self);
 	}
-	Check("leave and logout: the user left unless failed", left == std::vector<WOL::TUser *>{&bob, &flagged});
+	Check("leave and logout: the user left unless failed (one refresh each)",
+		refreshes == 2 && WOL::Users.Count == users);
 	Check("no slot that is not converted", W20wSinks::Unconverted() == 0);
 	chat->Release();
 }

@@ -20,22 +20,13 @@ namespace Seam {
 // had forwarders here; converted in wave 20b, mapseed/mapseedclass.h and
 // house/houseclass.h.)
 
-// pending 0x51FB00 FUN_0051fb00()
-void InfantryClass_ReadINI(CCINIClass * ini)
-{
-	Pending::Call<void>(0x51FB00, ini);
-}
+// (0x51FB00 InfantryClass::ReadINI had a forwarder here; converted in
+// wave 21a, infantry/infantryini.cpp.)
 
-// pending 0x5EE9D0 FUN_005ee9d0()
-void Assign_Starting_Points(bool official)
-{
-	Pending::Call<void>(0x5EE9D0, official);
-}
+// (0x5EE9D0 Assign_Starting_Points had a forwarder here; converted in
+// wave 21a by the lobby pass, session/netsharestarts.h.)
 
-// pending 0x5D6D80 FUN_005d6d80()
-void MPGameModeClass_CreateUnits(MPGameModeClass * self)
-{
-	Pending::Call<void>(0x5D6D80, self);
-}
+// (0x5D6D80 MPGameModeClass::CreateUnits had a forwarder here; converted
+// in wave 21a, mpgamemode/mpgamemodeclass.cpp.)
 
 } // namespace Seam

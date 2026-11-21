@@ -1,4 +1,4 @@
-// TechnoClass's bracket lines (0x6F5EF0).
+// TechnoClass's bracket lines (0x6F5EF0, 0x6F6030).
 
 #include "techno/technoclass.h"
 
@@ -35,4 +35,11 @@ void TechnoClass::Draw_Quarter_Lines(CoordStruct const & from, CoordStruct const
 	CoordStruct const nearTo = Quarter_Point(to, from);
 	Draw_From_Higher(from, nearFrom, color);
 	Draw_From_Higher(to, nearTo, color);
+}
+
+// gamemd 0x6F6030 TechnoClass::Draw_Quarter_Line(CoordStruct const &, CoordStruct const &, unsigned) (?)
+void TechnoClass::Draw_Quarter_Line(CoordStruct const & from, CoordStruct const & to, unsigned color)
+{
+	// The point inline here (no constructor call); the same arithmetic.
+	Draw_From_Higher(from, Quarter_Point(from, to), color);
 }

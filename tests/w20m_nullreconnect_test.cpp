@@ -10,7 +10,9 @@
 // player's own colour a "not responding" box, 900 ticks without a message
 // the end. The stopwatch stands (TickStopwatch::Instance.Started -1): each
 // serial port read the connection's service makes moves it on one tick.
-// The modem's dial and answer (0x5F0690, 0x5F0D60) are handlers.
+// The modem's dial and answer (0x5F0690, 0x5F0D60) are converted (wave
+// 21a): the port reports the carrier when they read the line again, so a
+// reconnection is back at once.
 #include "w19l_callbackprobe.h"
 
 #include "drawing/drawing.h"
@@ -135,12 +137,21 @@ public:
 	unsigned Last_Error() override { return 0; }
 };
 
-// The modem's status lines.
+// The modem's status lines: Statuses in turn, then Status.
 struct Port : WinModemClass
 {
-	unsigned Get_Modem_Status() override { return Status; }
+	unsigned Get_Modem_Status() override
+	{
+		if (!Statuses.empty()) {
+			unsigned const status = Statuses.front();
+			Statuses.erase(Statuses.begin());
+			return status;
+		}
+		return Status;
+	}
 	int Send_Command_To_Modem(char const *, char, char *, int, int, int, int) override { return 0; }
 	unsigned Status = 0;
+	std::vector<unsigned> Statuses;
 };
 
 // The hidden surface the box's frame is drawn on.
@@ -352,67 +363,55 @@ void TestOwnHello()
 	Check("own hello: no answer sent", connection->Sends.empty());
 }
 
-SerialSettingsType * SeenSettings = nullptr;
-bool SeenReconnect = false;
-V Calls;
-
 void TestReconnect()
 {
-	Pending::Handler dial(0x5F0690, [](SerialSettingsType * settings, bool reconnect) {
-		Calls.push_back("dial");
-		SeenSettings = settings;
-		SeenReconnect = reconnect;
-		return true;
-	});
-	Pending::Handler answer(0x5F0D60, [](SerialSettingsType * settings, bool reconnect) {
-		Calls.push_back("answer");
-		SeenSettings = settings;
-		SeenReconnect = reconnect;
-		return false;
-	});
 	Port port;
 	WinModemClass * const saved = WinModemClass::Instance;
 	WinModemClass::Instance = &port;
-	SerialSettingsType * const settings = reinterpret_cast<SerialSettingsType *>(&dialogTemplate);
-	NullModemDialogs::Settings = settings;
+	SerialSettingsType settings;
+	NullModemDialogs::Settings = &settings;
 	SessionClass & session = SessionClass::Instance;
 
 	// Kinds 0 and 1: the cable (no dialog here: false).
 	for (int kind : {0, 1}) {
 		Fresh();
 		noDialog = true;
-		Calls.clear();
 		session.unknown_28F8 = kind;
 		NullModemDialogs::Cancelled = true;
-		Check("reconnect: a cable", !NullModemDialogs::Reconnect() && Calls.empty() && !NullModemDialogs::Cancelled);
+		Check("reconnect: a cable", !NullModemDialogs::Reconnect() && !NullModemDialogs::Cancelled);
 	}
-	// Kind 2: the carrier there, the cable's way; else dialled again.
+	// Kind 2: the carrier there, the cable's way; else dialled again
+	// (Dial_Modem with Settings and `reconnect`, which finds the carrier
+	// up on its own read of the line and answers true at once, the modem
+	// flag set).
 	Fresh();
 	noDialog = true;
-	Calls.clear();
 	session.unknown_28F8 = 2;
 	port.Status = 0x80;
 	NullModemDialogs::Cancelled = true;
-	Check("reconnect: dialled, carrier", !NullModemDialogs::Reconnect() && Calls.empty() && !NullModemDialogs::Cancelled);
-	port.Status = 0x30;
-	Check("reconnect: dialled, no carrier", NullModemDialogs::Reconnect() && Calls == V{"dial"}
-		&& SeenSettings == settings && SeenReconnect);
+	Check("reconnect: dialled, carrier", !NullModemDialogs::Reconnect() && !NullModemDialogs::Cancelled);
+	port.Statuses = {0x30, 0xB0};
+	session.ModemFlags = 0;
+	NullModemDialogs::Settings = &settings;
+	Check("reconnect: dialled, no carrier", NullModemDialogs::Reconnect() && port.Statuses.empty()
+		&& NullModemDialogs::Settings == &settings && session.ModemFlags == 1 && Log.empty());
 	// Kind 3: answered.
-	Calls.clear();
 	session.unknown_28F8 = 3;
 	port.Status = 0x80;
 	NullModemDialogs::Cancelled = true;
-	Check("reconnect: answered, carrier", !NullModemDialogs::Reconnect() && Calls.empty() && !NullModemDialogs::Cancelled);
-	port.Status = 0;
-	Check("reconnect: answered, no carrier", !NullModemDialogs::Reconnect() && Calls == V{"answer"}
-		&& SeenSettings == settings && SeenReconnect);
+	Check("reconnect: answered, carrier", !NullModemDialogs::Reconnect() && !NullModemDialogs::Cancelled);
+	port.Statuses = {0, 0x80};
+	session.ModemFlags = 0;
+	Check("reconnect: answered, no carrier", NullModemDialogs::Reconnect() && port.Statuses.empty()
+		&& NullModemDialogs::Settings == &settings && session.ModemFlags == 1 && Log.empty());
 	// Any other kind: false.
-	Calls.clear();
 	for (int kind : {4, -1}) {
 		session.unknown_28F8 = kind;
-		Check("reconnect: another kind", !NullModemDialogs::Reconnect() && Calls.empty());
+		port.Statuses = {0, 0x80};
+		Check("reconnect: another kind", !NullModemDialogs::Reconnect() && port.Statuses.size() == 2);
 	}
 	session.unknown_28F8 = 0;
+	session.ModemFlags = 0;
 	NullModemDialogs::Settings = nullptr;
 	WinModemClass::Instance = saved;
 }

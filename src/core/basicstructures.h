@@ -109,6 +109,10 @@ Vector3D<int> operator-(Vector3D<int> const & left, Vector3D<int> const & right)
 // animation is placed with it).
 Vector3D<int> operator+(Vector3D<int> const & left, Vector3D<int> const & right);
 
+// A coordinate divided by a number, component by component, toward zero
+// (idiv); dividing by 0 gives (0, 0, 0).
+Vector3D<int> operator/(Vector3D<int> const & coords, int divisor);
+
 // (?) The length of a Point2D as the game's table square root, truncated;
 // named by behavior (YRpp's Vector2D::Magnitude returns a double).
 int Magnitude(Point2D const & point);
