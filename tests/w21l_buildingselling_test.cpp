@@ -259,20 +259,27 @@ void Test_StartSale()
 	CheckIs("start: status 1", building.MissionStatus, 1);
 }
 
-SlaveManagerClass * relocated = nullptr;
-int relocations = 0;
+// The slave manager's move (SlaveManagerClass::Relocate, 0x6B0DB0, real
+// since wave 22a) is seen on a manager without an owner: it turns Ready
+// with its last scan at the current frame (the deliberate guard skips the
+// owner's Guard); otherwise it stays Working with its last scan at 7.
+SlaveManagerClass * const manager = new SlaveManagerClass;
 
-void Relocate(SlaveManagerClass * manager)
+void ArmManager()
 {
-	relocated = manager;
-	++relocations;
+	manager->State = SlaveManagerClass::Working;
+	manager->LastScanFrame = 7;
+}
+
+bool Moved()
+{
+	return manager->State == SlaveManagerClass::Ready && manager->LastScanFrame == Unsorted::CurrentFrame;
 }
 
 void Test_StartPackUp()
 {
-	Pending::Handler handler{0x6B0DB0, Relocate};
-	alignas(8) static unsigned char managerBytes[0x100] = {};
-	SlaveManagerClass * const manager = reinterpret_cast<SlaveManagerClass *>(managerBytes);
+	int const savedFrame = Unsorted::CurrentFrame;
+	Unsorted::CurrentFrame = 123;
 
 	// An Artillary that may pack up: its target goes, it says VoiceDeploy
 	// (no DeploySound: -1). A slave miner's base sent to an ore cell (7, 7):
@@ -283,11 +290,11 @@ void Test_StartPackUp()
 	building.SlaveManager = manager;
 	world->At(7, 7).Land = LandType::Tiberium;
 	building.ArchiveTarget = &world->At(7, 7);
-	relocations = 0;
+	ArmManager();
 	building.BuildingClass::Mission_Selling();
 	Check("pack-up: Artillary drops its target", building.TargetsSet == 1 && building.LastTargetSet == nullptr);
 	CheckIs("pack-up: VoiceDeploy", building.Voices, 1);
-	Check("pack-up: the slave manager moves on", relocations == 1 && relocated == manager);
+	Check("pack-up: the slave manager moves on", Moved());
 	Check("pack-up: then as a sale (NotifyLeave, status 1)", building.Sent == std::vector<int>{23}
 		&& building.MissionStatus == 1);
 
@@ -298,28 +305,28 @@ void Test_StartPackUp()
 	building.SlaveManager = manager;
 	world->At(5, 5).Land = LandType::Tiberium;
 	building.ArchiveTarget = &world->At(5, 5);
-	relocations = 0;
+	ArmManager();
 	building.BuildingClass::Mission_Selling();
 	Check("pack-up: TickTank drops its target", building.TargetsSet == 1);
-	CheckIs("pack-up: its own cell: no move", relocations, 0);
+	Check("pack-up: its own cell: no move", !Moved());
 
 	// Neither: the target kept; a cell that is not ore: no move.
 	Prepare(0);
 	type.UndeploysInto = &vehicleType;
 	building.SlaveManager = manager;
 	building.ArchiveTarget = &world->At(7, 7);
-	relocations = 0;
+	ArmManager();
 	building.BuildingClass::Mission_Selling();
 	Check("pack-up: no Artillary, no TickTank: target kept", building.TargetsSet == 0 && building.Voices == 1);
-	CheckIs("pack-up: clear ground: no move", relocations, 0);
+	Check("pack-up: clear ground: no move", !Moved());
 
 	// No slave manager: no move.
 	Prepare(0);
 	world->At(7, 7).Land = LandType::Tiberium;
 	building.ArchiveTarget = &world->At(7, 7);
-	relocations = 0;
+	ArmManager();
 	building.BuildingClass::Mission_Selling();
-	CheckIs("no manager: no move", relocations, 0);
+	Check("no manager: no move", !Moved());
 
 	// A construction yard in the campaign may not pack up: no target
 	// dropped, no voice.
@@ -335,6 +342,7 @@ void Test_StartPackUp()
 	SessionClass::Instance.GameMode = savedMode;
 	building.SlaveManager = nullptr;
 	building.ArchiveTarget = nullptr;
+	Unsorted::CurrentFrame = savedFrame;
 }
 
 void Test_UpgradeSale()

@@ -1259,6 +1259,10 @@ bool UpdateMainScreenAnimationFlag(void * window);
 bool UpdateFlagD8FromDialogID(void * window);
 // Stores `dialogID` (EDX) as the window's DialogID.
 void SetDialogID(void * window, int dialogID);
+// (?) The window's DialogID (+0x6C of its entry in Dialogs), 0 for a
+// window not in Dialogs (`window` in ECX). Named by behavior (YRpp leaves
+// it unnamed).
+int GetDialogID(void * window);
 
 // ---- The owner-drawn buttons the layout code picks out (wave 14b,
 // upper; src/ui/ownerdrawlayout.cpp). Each of the three is a __fastcall

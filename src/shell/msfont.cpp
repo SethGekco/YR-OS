@@ -7,12 +7,39 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "mix/mixfileclass.h"
+#include "runtime/wstring.h"
 
 #include <new>
 
 int MSFont::InstanceCount = 0;           // 0xABFBE0
 MSFont::Slot MSFont::Slots[3] = {};      // 0xABFBE8
 BytePalette MSFont::Palette;             // 0x886080
+
+// gamemd 0x5CB590 MSFont::Load_Palette(Wstring const &) (?)
+ConvertClass * MSFont::Load_Palette(Wstring const & name)
+{
+	if (name == nullptr) { // 0x7B4710
+		return nullptr;
+	}
+	CCFileClass file(name); // 0x473A30
+	if (!file.Exists(false)) { // 0x473C50
+		return nullptr;
+	}
+	auto * const data = static_cast<unsigned char *>(file.ReadWholeFile()); // 0x4A3890
+	if (data == nullptr) {
+		return nullptr;
+	}
+	for (int index = 0; index < 0x100; ++index) {
+		// The index as the original takes it: index & 0x800000FF with the
+		// sign's correction (a remainder by 256), the index itself here.
+		unsigned char const * const entry = data + index * 3;
+		Palette.Entries[index].R = static_cast<unsigned char>(entry[0] << 2);
+		Palette.Entries[index].G = static_cast<unsigned char>(entry[1] << 2);
+		Palette.Entries[index].B = static_cast<unsigned char>(entry[2] << 2);
+	}
+	operator delete(data); // 0x7C8B3D
+	return new ConvertClass(Palette, Palette, DSurface::Primary, 1, false); // 0x7C8E17 (0x188 bytes), 0x48E740; 0x887308
+}
 
 namespace {
 

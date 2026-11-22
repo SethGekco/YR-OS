@@ -104,6 +104,9 @@ template int DynamicVectorClass<CellStruct>::FindItemIndex(CellStruct const &) c
 template int VectorClass<CellStruct>::GetItemIndex(CellStruct const *) const;
 // gamemd 0x42F470 VectorClass<CellStruct>::GetItem(int) const
 template CellStruct VectorClass<CellStruct>::GetItem(int) const;
+// (The zone code's local cell lists, 0x583C60 and 0x585930; wave 22a.)
+// gamemd 0x589C50 DynamicVectorClass<CellStruct>::AddItem(CellStruct const &) (as 0x477EC0)
+template bool DynamicVectorClass<CellStruct>::AddItem(CellStruct const &);
 
 // Reestablish *
 // gamemd 0x45ACE0 VectorClass<Reestablish *>::~VectorClass() (deleting)
@@ -468,6 +471,9 @@ template int DynamicVectorClass<MPlayerScoreType *>::FindItemIndex(MPlayerScoreT
 template int VectorClass<MPlayerScoreType *>::GetItemIndex(MPlayerScoreType * const *) const;
 // gamemd 0x5C5060 VectorClass<MPlayerScoreType *>::GetItem(int) const
 template MPlayerScoreType * VectorClass<MPlayerScoreType *>::GetItem(int) const;
+// (Wave 22a.)
+// gamemd 0x5C4F30 DynamicVectorClass<MPlayerScoreType *>::DynamicVectorClass(DynamicVectorClass<MPlayerScoreType *> const &) (as 0x4779E0)
+template DynamicVectorClass<MPlayerScoreType *>::DynamicVectorClass(DynamicVectorClass<MPlayerScoreType *> const &);
 
 // MSAnimEntry *
 // gamemd 0x5D1940 VectorClass<MSAnimEntry *>::~VectorClass() (deleting)
@@ -588,6 +594,9 @@ template int DynamicVectorClass<MultiMission const *>::FindItemIndex(MultiMissio
 template int VectorClass<MultiMission const *>::GetItemIndex(MultiMission const * const *) const;
 // gamemd 0x5EEC00 VectorClass<MultiMission const *>::GetItem(int) const
 template MultiMission const * VectorClass<MultiMission const *>::GetItem(int) const;
+// (The lobby's mission list, 0x5E6920 and after; wave 22a.)
+// gamemd 0x5EEE40 DynamicVectorClass<MultiMission const *>::AddItem(MultiMission const * const &) (as 0x477EC0)
+template bool DynamicVectorClass<MultiMission const *>::AddItem(MultiMission const * const &);
 
 // MultiMission *
 // gamemd 0x69D590 VectorClass<MultiMission *>::~VectorClass() (deleting)

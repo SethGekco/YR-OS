@@ -1,8 +1,9 @@
 #include "file/ccfileclass.h"
 
+#include "cddrive/cd.h"
+
 #include "game/globals.h"
 #include "mix/mixfileclass.h"
-#include "platform/cd.h"
 #include "runtime/wstring.h"
 
 #include <cstdlib>
@@ -130,9 +131,10 @@ CCFileClass::CCFileClass()
 void CCFileClass::CDCheck(unsigned, bool, char const *)
 {
 	if (!SkipCDCheck) {
-		// The original builds a CD object (vtable 0x7E4C30) on the stack
-		// and calls its ForceAvailable (0x4790E0); the answer is not read.
-		Platform::CD_ForceAvailable(Game::RequiredCD);
+		// A CD object (vtable 0x7E4C30) on the stack and its ForceAvailable
+		// (0x4790E0); the answer is not read.
+		CD cd;
+		cd.ForceAvailable(Game::RequiredCD); // 0x81C1D0
 	}
 }
 

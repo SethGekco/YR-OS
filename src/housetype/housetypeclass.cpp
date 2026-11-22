@@ -305,6 +305,13 @@ template DynamicVectorClass<InfantryTypeClass const *>::DynamicVectorClass(int, 
 template bool DynamicVectorClass<InfantryTypeClass const *>::AddItem(InfantryTypeClass const * const &);
 // gamemd 0x5136C0 DynamicVectorClass<AircraftTypeClass const *>::AddItem(AircraftTypeClass const * const &) (as 0x477EC0)
 template bool DynamicVectorClass<AircraftTypeClass const *>::AddItem(AircraftTypeClass const * const &);
+// The copy constructors (wave 22a; the VectorClass vtable first, then the
+// derived one: 0x7EABC8, which the vtable list calls TypeList's, and
+// 0x7EAC88).
+// gamemd 0x5137D0 TypeList<AircraftTypeClass const *>::TypeList(TypeList<AircraftTypeClass const *> const &) (as 0x4779E0)
+template DynamicVectorClass<AircraftTypeClass const *>::DynamicVectorClass(DynamicVectorClass<AircraftTypeClass const *> const &);
+// gamemd 0x513860 DynamicVectorClass<InfantryTypeClass const *>::DynamicVectorClass(DynamicVectorClass<InfantryTypeClass const *> const &) (as 0x4779E0)
+template DynamicVectorClass<InfantryTypeClass const *>::DynamicVectorClass(DynamicVectorClass<InfantryTypeClass const *> const &);
 
 // gamemd 0x512290 HouseTypeClass::Load(IStream *)
 long HouseTypeClass::Load(IStream * stream)

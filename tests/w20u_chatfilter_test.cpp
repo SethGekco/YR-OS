@@ -21,8 +21,9 @@
 // Text that cannot be narrowed (U+4F60) shows by DisplayAsian.
 // OnChannelLeave (0x7A70E0) and OnLogout (0x7A5220): the user has left
 // (User_Left 0x785740, converted in wave 21w: a user of no channel, not in
-// the list, ends in the lists' refresh, the pending 0x783C80) unless the
-// result is negative.
+// the list, ends in the lists' refresh 0x783C80, converted in wave 22w and
+// counted by the emptyings, LB_RESETCONTENT, of the user list 0x53E of the
+// dialog 0x113, a stand-in box) unless the result is negative.
 // Expected values by hand from the disassembly.
 // VERIFIES 0x77D4C0
 // VERIFIES 0x7AAFB0
@@ -35,7 +36,6 @@
 // VERIFIES 0x7A5220
 #include "game/initialvalues.h"
 #include "platform/window.h"
-#include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "ui/ui.h"
 #include "w20w_chatlist.h"
@@ -45,6 +45,7 @@
 #include "wol/eventsinks.h"
 #include "wol/lists.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -65,9 +66,13 @@ void Check(char const * what, bool ok)
 char Dialog = 0;
 char Other = 0;
 W20wChat::Box Output;
+W20wChat::Box UserList; // the user list (0x53E) of the dialog 0x113 Up puts up
 
 void * Item(void * dialog, int id)
 {
+	if (dialog == &Other && id == 0x53E) {
+		return &UserList;
+	}
 	return dialog == &Dialog && id == 0x53F ? &Output : nullptr;
 }
 
@@ -210,17 +215,15 @@ void TestSlots()
 	WOL::ChatMuted = false;
 	Check("wide: muted", Lines().empty());
 
-	int refreshes = 0;
 	int const users = WOL::Users.Count;
-	{
-		Pending::Handler refresh(0x783C80, [&refreshes](int keep, bool flag) {
-			refreshes += (keep == 0 && !flag) ? 1 : 100;
-		});
-		Check("leave: 0", chat->OnChannelLeave(0, nullptr, &bob) == 0);
-		chat->OnChannelLeave(-1, nullptr, &self);
-		Check("logout: 0", chat->OnLogout(0, &flagged) == 0);
-		chat->OnLogout(-1, &self);
-	}
+	Up({0x113});
+	UserList.Messages.clear();
+	Check("leave: 0", chat->OnChannelLeave(0, nullptr, &bob) == 0);
+	chat->OnChannelLeave(-1, nullptr, &self);
+	Check("logout: 0", chat->OnLogout(0, &flagged) == 0);
+	chat->OnLogout(-1, &self);
+	int const refreshes = static_cast<int>(std::count(UserList.Messages.begin(), UserList.Messages.end(), 0x184u));
+	Up({});
 	Check("leave and logout: the user left unless failed (one refresh each)",
 		refreshes == 2 && WOL::Users.Count == users);
 	Check("no slot that is not converted", W20wSinks::Unconverted() == 0);
@@ -242,7 +245,7 @@ int main()
 	WOL::Buddies.Insert(Wstring("Pal"), 0);
 	{
 		W20wChat::Scope boxes;
-		W20wChat::Boxes() = {&Output};
+		W20wChat::Boxes() = {&Output, &UserList};
 		TestFilter();
 		TestSlots();
 	}

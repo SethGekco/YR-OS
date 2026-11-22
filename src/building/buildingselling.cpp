@@ -14,7 +14,6 @@
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
-#include "pending/seams_lower.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
@@ -73,7 +72,7 @@ int BuildingClass::Mission_Selling()
 		if (SlaveManager != nullptr && ArchiveTarget != GetCell() && ArchiveTarget != nullptr // +0x2D8; +0x218; slot 111
 			&& ArchiveTarget->WhatAmI() == AbstractType::Cell // slot 11
 			&& static_cast<CellClass *>(ArchiveTarget)->Land == LandType::Tiberium) { // +0xEC
-			Seam::SlaveManagerClass_Relocate(SlaveManager); // 0x6B0DB0
+			SlaveManager->Relocate(); // 0x6B0DB0
 		}
 		if (BunkerLinkedItem != nullptr) { // +0x2E4
 			UnloadBunker(); // 0x4593A0

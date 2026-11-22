@@ -10,7 +10,7 @@
 // (ReadBytes), VERIFIES 0x473BA0 (Seek), VERIFIES 0x473AE0 (WriteBytes),
 // VERIFIES 0x473CE0 (Close), VERIFIES 0x473E50 (GetFileTime),
 // VERIFIES 0x473F00 (SetFileTime) and VERIFIES 0x473AB0 (CDCheck, seen through the
-// platform shim's request counter). Expected values worked out by hand from the
+// drive search: the label asked). Expected values worked out by hand from the
 // pseudocode (the disassembly for Cache), exercised on scratch files the
 // test makes in its working directory (the build tree) and deletes again;
 // no game file is read.
@@ -18,6 +18,7 @@
 
 #include "game/globals.h"
 #include "mix/mixfileclass.h"
+#include "file/cdfileclass.h"
 #include "platform/cd.h"
 #include "runtime/crc.h"
 #include "runtime/wstring.h"
@@ -25,10 +26,28 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
+#include <string>
 
 namespace {
 
 int failures = 0;
+
+// The CD check's drive search sees no drive: every label asked fails
+// (ERROR_PATH_NOT_FOUND), the first root asked kept.
+int LabelsAsked = 0;
+std::string FirstRoot;
+bool CountLabel(char const * root, char *, unsigned, unsigned * lastError)
+{
+	if (LabelsAsked++ == 0) {
+		FirstRoot = root;
+	}
+	*lastError = 3;
+	return false;
+}
+std::string DriveRoot(int drive)
+{
+	return std::string(1, static_cast<char>('A' + drive)) + ":\\";
+}
 
 void Check(char const * what, bool ok)
 {
@@ -326,16 +345,27 @@ int main()
 		Check("the time of an open file", file.SetFileTime(0x2B3B5BC0u) && file.GetFileTime() == 0x2B3B5BC0u);
 		file.Close();
 		Check("closed", !file.HasHandle());
-		// CDCheck asks for the CD the game needs, unless the file skips it.
+		// CDCheck asks the CD check (CD::ForceAvailable, real since wave
+		// 22a) for the CD the game needs, unless the file skips it: the
+		// drive in use is asked for its label first (no drive answers
+		// here, and the "insert the disc" dialog finds no template, so the
+		// check gives up). The CD -2 (none needed) asks nothing.
 		int const savedCD = Game::RequiredCD;
 		Game::RequiredCD = 2;
-		int const asked = Platform::CD_Requests;
+		LabelsAsked = 0;
+		Platform::VolumeLabelHandler = CountLabel;
 		file.SkipCDCheck = false;
 		file.CCFileClass::CDCheck(5, true, SmallName);
-		Check("CDCheck asks for the required CD", Platform::CD_Requests == asked + 1 && Platform::CD_LastRequested == 2);
+		Check("CDCheck asks for the required CD", LabelsAsked >= 1 && FirstRoot == DriveRoot(CDFileClass::CurrentDrive));
+		int const asked = LabelsAsked;
 		file.SkipCDCheck = true;
 		file.CCFileClass::CDCheck(5, true, SmallName);
-		Check("CDCheck asks nothing when the file skips it", Platform::CD_Requests == asked + 1);
+		Check("CDCheck asks nothing when the file skips it", LabelsAsked == asked);
+		file.SkipCDCheck = false;
+		Game::RequiredCD = -2;
+		file.CCFileClass::CDCheck(5, true, SmallName);
+		Check("CDCheck asks nothing when no CD is needed", LabelsAsked == asked);
+		Platform::VolumeLabelHandler = nullptr;
 		Game::RequiredCD = savedCD;
 	}
 

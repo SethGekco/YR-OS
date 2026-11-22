@@ -12,7 +12,9 @@
 // owner-drawn list's 0x4CC (an item added), 0x4CA (an item found by its
 // text) and 0x4A8 (a cell set: its kind, text, colour and picture copied
 // out). The cell's constructor is the real 0x600630 (closed in wave
-// 21b); the OwnerDraw dialog value is the seam 0x60D320. The string table holds TXT_GDI and TXT_NOD.
+// 21b); the OwnerDraw dialog value is the real OwnerDraw::GetDialogID
+// (0x60D320, wave 22a): the lobby below is an entry of OwnerDraw::Dialogs.
+// The string table holds TXT_GDI and TXT_NOD.
 // VERIFIES 0x5EF010
 // VERIFIES 0x5EEF60
 // VERIFIES 0x5E5F10
@@ -28,6 +30,7 @@
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
+#include "ui/ownerdraw.h"
 #include "ui/netshare.h"
 #include "ui/ui.h"
 
@@ -403,8 +406,6 @@ void Set_Player(NodeNameType & node, char16_t const * name, int country, int col
 	node.InitialColor = -1;
 }
 
-int ValueAsks = 0;
-
 void TestPlayerList()
 {
 	SessionClass & session = SessionClass::Instance;
@@ -489,9 +490,13 @@ void TestPlayerList()
 	UI::DialogStack[1] = UI::DialogStackEntry{Dialog, 0x99};
 	UI::DialogCount = 2;
 	session.MPGameMode = nullptr;
-	int const asks = ValueAsks;
+	OwnerDrawDialogElement lobbyEntry;
+	lobbyEntry.DialogID = 0xBD;
+	OwnerDraw::Dialogs.Insert(&lobby, lobbyEntry);
 	NetShare::Refresh_Player_List(false);
-	Check("player list: the lobby below, its rows instead", ValueAsks == asks + 1 && box.Log.empty());
+	Check("player list: the lobby below, its rows instead", box.Log.empty());
+	OwnerDrawDialogElement gone;
+	OwnerDraw::Dialogs.Remove(&lobby, &gone);
 	// No dialog: nothing.
 	UI::DialogCount = 0;
 	UI::TopDialog = nullptr;
@@ -509,10 +514,6 @@ int main()
 {
 	Install();
 	Load_Strings();
-	Pending::Handler value(0x60D320, [](void * window) {
-		++ValueAsks;
-		return window == Dialog ? 0x99 : 0xBD;
-	});
 
 	TestRemember();
 	TestRestore();

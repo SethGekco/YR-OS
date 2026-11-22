@@ -6,7 +6,6 @@
 #include "file/cdfileclass.h"
 #include "game/globals.h"
 #include "mix/mixfileclass.h"
-#include "pending/seams_lower.h"
 #include "pending/seams_media.h"
 #include "platform/cd.h"
 #include "platform/disk.h"
@@ -15,6 +14,7 @@
 #include "text/stricmp.h"
 #include "theme/themeclass.h"
 #include "ui/inputmanagerclass.h"
+#include "ui/ui.h"
 #include "ui/wwmouseclass.h"
 
 #include <cstdio>
@@ -96,7 +96,7 @@ bool CD::InsertCDDialog(int)
 		InputManagerClass::Instance->DoSomething(); // 0x54F720
 	}
 	WideChar const * const text = StringTable::LoadString("TXT_INSERT_CD_DIALOG", nullptr, "D:\\ra2mdpost\\CD.CPP", 0xA4); // 0x81C1D4; 0x81C1EC; 0x734E60
-	bool const ok = Seam::UI_InsertCDDialog(text); // 0x623CD0
+	bool const ok = UI::InsertCDDialog(text); // 0x623CD0
 	if (InputManagerClass::Instance != nullptr) {
 		InputManagerClass::Instance->DoSomething();
 	}

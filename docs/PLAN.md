@@ -4185,6 +4185,75 @@ of code bytes, and 1,276 tests.
   0x6B0DB0 and 0x7B82E0; the vector instantiations the middle range listed;
   `_rand` 0x7CB4AA.
 
+## Decisions of wave 22a (2026-11-21)
+
+Three subsystem agents at once: foundation (64 functions, 13,796 bytes,
+`tests/w22a_*`), WOL (87 functions, about 23,475 bytes, `tests/w22w_*`) and
+lobby (26 functions, 37,018 bytes, `tests/w22k_*`). Pending seams went from
+15 to 7. The ledger stands at 15,834 converted or verified functions, 86.0%
+of code bytes, and 1,306 tests.
+
+- Foundation: the sound system start Audio::Start 0x406B10 (the DirectSound
+  driver tables are data with adapters); CRT rand and srand (0x7CB4AA,
+  0x7CB49D); UI::InsertCDDialog 0x623CD0; SlaveManagerClass NearByDeployCell
+  and Relocate 0x6B0DB0; LoadOptionsClass::Process 0x558DD0, FillList
+  0x5596A0 and the load, save and delete dialogs (a date/time platform shim,
+  WIN32_FIND_DATA times in Platform::FindData); UnitClass::Mission_Harvest
+  0x73E5E0; the Wstring seven-bit packing; the vector instantiations wave
+  21b listed; TechnoClass small slots; GameOptionsClass::Save_Settings;
+  MapSeedClass::Clamp_Settings.
+- WOL: the map transfer (Get_Scenario_From_Host 0x693B70,
+  Receive_Remote_File, Find_Scenario_File, Negotiate_Scenario_Transfer
+  0x795CD0); Refresh_Lobby_Lists 0x783C80, Choose_Best_Lobby 0x788180,
+  Verify_Connection_Paths 0x7947B0 and the connection helpers;
+  Set_User_Accepted 0x77E900 and Apply_Player_Options 0x77ED00; the wait
+  dialog (Run_Modal_Dialog 0x7759E0, Show_Wait_Message); the World
+  Domination Tour templates (VectorCursor, rc_ptr vectors, Conflict,
+  GameOption, Territory, WDTTerritory); the WOL dictionaries and lists.
+- Lobby: the four lobby procedures wave 21b skipped (Decode_Game_Options
+  0x5E3D10, Process_Lobby_Packets 0x5E00B0, Row_Node_Changed 0x5EC9F0,
+  Apply_Session_Options 0x5ED5A0); Choose_Scenario, Fetch_Preview,
+  Show_Game_Options, Withdraw_Accept; Message_Box 0x5E2CD0 and
+  Download_Preview 0x5E7920; the modem host and guest (InitDialog,
+  ReadDialog, Process, Read_Options, Handle_Message, Start_Game, Sign_Off,
+  Send_Preview); the modem registry (ModemRegistry::Construct 0x5BB6E0 over
+  a `lobby/registrykeys` shim).
+- Modelling: a constructor of a static object is a `Construct()` member; INI
+  writers are split into `X_To(CCINIClass&)` and a wrapper that writes the
+  file; TechnoClass slot 270 is DrawActionLines (FootClass overrides it);
+  `rand` is real and per thread; Refresh_Player_List_Jump 0x5DAFD0 always
+  passes false; undeclared SessionClass words (+0x2F4C, +0x2F6C, +0x2FEC,
+  GameVersion +0x68C) go through `requires` stand-ins until the header
+  declares them; the per-row send ports are written bytewise over +0x2E18
+  (really unsigned short[8]).
+- Deliberate changes, each commented: the unbounded strcpy, wcscpy and
+  sprintf copies are bounded (MapDescription at 44 characters, the packet
+  text fields); null guards in the LoadOptions procs, Relocate,
+  InsertCDDialogProc, the lobby rows and WOL (ActiveLadders, NetUtil); the
+  preview download allocates 4 extra zeroed bytes; the seven-bit unpack
+  reads within bounds; `new` throws instead of the executable's null checks.
+- Quirks kept: Fetch_Preview leaves an online loose map without a preview;
+  the LAN path waits forever when no user is flagged; Apply_Session_Options
+  turns kind 7 into 2; Choose_Scenario reads the file size twice; the packet
+  loop skips the entry after a removed one; the download unpacks `count`
+  bytes into a buffer of `count*2`; locale text is formatted with "%hs";
+  Get_Channel_List never resets its wait counter.
+- Test rules: dialog-loop tests idle through CallBackProbe::Probe; EndDialog
+  focuses Game::hWnd when the stack empties; the date/time and find-file
+  shims take test handlers; the real modal box is observed with
+  `tests/w22w_box.h`, the WOL user list with `tests/w22w_userlist.h`; lobby
+  dialog stand-ins answer GetDlgItem with 0x10000 + id; CD tests share
+  `tests/w22a_cddialog.h`; Track searches in the W10a world need Clear
+  Cost[1] set and the cell's OccupationFlags freed; harvest tests reset
+  Animation.Rate between cases.
+- Owed to the next pass: the guest lobby procedure 0x5E1CA0 (no ledger
+  entry); the modem dialog procedures 0x5B49B0 and 0x5B77E0, the decoder
+  helpers 0x5B82F0, 0x5B5BC0, 0x5B9A60, 0x5B7360 and 0x5B6020; LoadDlg
+  0x559C20; the user sort 0x782BB0; SessionClass settings read 0x6980C0; the
+  open seams 0x7B0390, 0x7B7740, 0x69BD60, 0x79AF10, 0x76AFC0, 0x773E90 and
+  0x793D20; the SessionClass fields above; tests for Download_Preview's
+  global channel and the packet loop's commands 0x17, 0x19, 0x1B and 0x28.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

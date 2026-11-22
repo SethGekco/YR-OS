@@ -1028,9 +1028,8 @@ public:
 	// gamemd 0x4DBA40 FootClass::vt_entry_54C()
 	virtual void vt_entry_54C() {}
 
-	// Slot 270 (+0x438), declared here first: src/techno/technoclass.h
-	// does not declare it yet, and TechnoClass's own entry (0x459E60) is a
-	// bare `ret 8` (MERGE: this becomes its override). With a target or a
+	// Slot 270 (+0x438); TechnoClass's own entry (0x459E60) is a bare
+	// `ret 8`. With a target or a
 	// destination, and `force` or the action line timer
 	// (TechnoClass::Timer_B0EA80) still running: a line to the target
 	// (from the turret, slot 192 with weapon 0, to the lead aim point,
@@ -1039,7 +1038,7 @@ public:
 	// destination without one; slot 18), raised to the bridge height over
 	// a legal bridge-head cell, in colour 3 and dashed as `dashed` says
 	// (TechnoClass::DrawActionLine, without a shadow).
-	virtual void DrawActionLines(bool force, bool dashed);
+	void DrawActionLines(bool force, bool dashed) override;
 
 	// (?) The pulsing line TacticalClass::Render draws for a selected foot
 	// the player does not control: from the turret to the lead aim point

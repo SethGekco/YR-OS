@@ -91,9 +91,7 @@ struct List
 	// (?) Element `index` (clamped to 0 to Count - 1) destroyed and the ones
 	// behind it moved down (memmove), Count one less: true; false for an
 	// empty list. When three times the new Count is at most Capacity, the
-	// block shrinks to half of Capacity (at least 10; nothing when that is
-	// not smaller): a new block (not zeroed), the Count elements copied
-	// into it as bytes and the old one freed. Named by behavior.
+	// block shrinks (Shrink). Named by behavior.
 	bool Remove(int index)
 	{
 		if (Count == 0) {
@@ -109,22 +107,35 @@ struct List
 		std::memmove(static_cast<void *>(Items + index), static_cast<void const *>(Items + index + 1),
 			static_cast<std::size_t>(Count - (index + 1)) * sizeof(T)); // 0x7CA090
 		--Count;
-		if (Count * 3 <= Capacity) {
-			int size = Capacity / 2;
-			if (size < 10) {
-				size = 10;
-			}
-			if (size < Capacity) {
-				T * const block = static_cast<T *>(::operator new(static_cast<std::size_t>(size) * sizeof(T))); // 0x7C8E17
-				if (Items != nullptr) {
-					std::memcpy(static_cast<void *>(block), static_cast<void const *>(Items),
-						static_cast<std::size_t>(Count) * sizeof(T)); // rep movsd
-				}
-				::operator delete(static_cast<void *>(Items)); // 0x7C8B3D
-				Items = block;
-				Capacity = size;
-			}
+		Shrink(); // inline in the executable's Remove
+		return true;
+	}
+
+	// (?) Nothing (false) while three times Count is above Capacity;
+	// otherwise the block shrinks to half of Capacity (rounded toward zero,
+	// at least 10; false when that is not smaller): a new block (not
+	// zeroed), the Count elements copied into it as bytes and the old one
+	// freed: true. Named by behavior.
+	bool Shrink()
+	{
+		if (Count * 3 > Capacity) {
+			return false;
 		}
+		int size = Capacity / 2;
+		if (size < 10) {
+			size = 10;
+		}
+		if (size >= Capacity) {
+			return false;
+		}
+		T * const block = static_cast<T *>(::operator new(static_cast<std::size_t>(size) * sizeof(T))); // 0x7C8E17
+		if (Items != nullptr) {
+			std::memcpy(static_cast<void *>(block), static_cast<void const *>(Items),
+				static_cast<std::size_t>(Count) * sizeof(T)); // rep movsd
+		}
+		::operator delete(static_cast<void *>(Items)); // 0x7C8B3D
+		Items = block;
+		Capacity = size;
 		return true;
 	}
 

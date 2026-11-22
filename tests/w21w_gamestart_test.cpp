@@ -4,12 +4,19 @@
 // wrong byte), the users moved into the session (squads onto the nodes,
 // the host's address as the route server's, the average pings), the
 // host's preview packet (the early outs; the download between two
-// timings), the connection failures told, and Start_Game_Now: the
+// timings: the lobby pass's NetShare::Download_Preview run for real over
+// the scripted channel, the host's file a one-colour 2 by 1 picture packed
+// as the host side packs it), the connection failures told, and Start_Game_Now: the
 // timing from the game speed and the worst ping (defaults, a guest, a
 // host with a bad ping), the squads (clan and world domination games), the
 // events, and the failure path (the message box for mismatched
-// scenarios, the reports, EV_EXIT, the away state). The seams it reaches
-// are answered by handlers; the network's set-up (NetShare::Init_Network,
+// scenarios, the reports, EV_EXIT, the away state). The scenario's
+// negotiation (0x795CD0, converted in wave 22w) runs for real over a
+// scripted global channel (the other players' answers queued, the
+// packets sent recorded; the guest's scenario file written in the test's
+// directory). The message box (0x5E2CD0) is the lobby pass's real one,
+// watched through w22w_box.h. The seams it reaches are answered by
+// handlers; the network's set-up (NetShare::Init_Network,
 // 0x52F3F0) and the pregame set-up (NetShare::Pregame_Setup, 0x5E7460),
 // converted in wave 21b, run for real and are seen by their effects (the
 // session's InLobby and a UDP interface; the scenario's TechLevel, RA2MD.INI
@@ -24,8 +31,10 @@
 // VERIFIES 0x796710
 // VERIFIES 0x793490
 // VERIFIES 0x794BA0
+// VERIFIES 0x5E7920
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
+#include "graphics/surface.h"
 #include "event/eventclass.h"
 #include "game/initialvalues.h"
 #include "ipx/commbufferclass.h"
@@ -33,12 +42,17 @@
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "ipx/modemlobby.h"
 #include "platform/postmessage.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/bufferpipe.h"
+#include "runtime/lzopipe.h"
 #include "runtime/pending.h"
+#include "scenario/previewclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/globalpackettype.h"
+#include "session/multimission.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -50,14 +64,17 @@
 #include "w20w_chatlist.h"
 #include "w20w_strings.h"
 #include "w21w_fakes.h"
+#include "w22w_box.h"
 #include "wol/eventsinks.h"
 #include "wol/gamestart.h"
 #include "wol/lists.h"
 #include "ui/ownerdraw.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
@@ -298,6 +315,13 @@ void TestUsersToSession()
 	WOL::PingTimes[1] = 0;
 }
 
+// What the global channels sent: the packet's command and the node it went
+// to (by the first byte of its address, 1 for "Me" to 3 for "Guest").
+// Kept outside the channel, which the failure path deletes. Nothing is
+// queued, so a channel's send count stays 0.
+std::vector<std::pair<int, int>> Sends;
+std::vector<bool> SentDownloading; // WOL::PreviewDownloading at each send
+
 // A global channel with packets to peek and take.
 struct Global : IPXGlobalConnClass
 {
@@ -313,6 +337,14 @@ struct Global : IPXGlobalConnClass
 	{
 		Queue = new CommBufferClass();
 		Queue->ReceiveQueued = 1;
+	}
+	int Send_Packet(void const * buf, int buflen, IPXAddressClass const * address, int, unsigned short, int) override
+	{
+		GlobalPacketType packet{};
+		std::memcpy(&packet, buf, static_cast<std::size_t>(buflen) < sizeof packet ? buflen : sizeof packet);
+		Sends.emplace_back(packet.Command, address != nullptr ? address->NodeAddress[0] : -1);
+		SentDownloading.push_back(WOL::PreviewDownloading);
+		return 1;
 	}
 	int Get_Packet(void * buf, int * buflen, IPXAddressClass * address, unsigned short * productid) override
 	{
@@ -350,12 +382,14 @@ void TestPreview()
 	ipx.Listening = 1;
 	ipx.GlobalChannel = &global;
 	WOL::Channel.type = 0x29;
-	int downloads = 0;
-	bool downloading = false;
-	Pending::Handler download(0x5E7920, [&]() {
-		++downloads;
-		downloading = WOL::PreviewDownloading;
-	});
+	Sends.clear();
+	SentDownloading.clear();
+	// The downloads (NetShare::Download_Preview, the lobby pass's, run for
+	// real): each asks the host first (0x1A).
+	auto downloads = [] {
+		return static_cast<int>(std::count_if(Sends.begin(), Sends.end(),
+			[](std::pair<int, int> const & sent) { return sent.first == 0x1A; }));
+	};
 	auto packet = [&](int command, char const * name, int node, unsigned short product) {
 		Global::Packet p{};
 		p.Bytes.Command = command;
@@ -364,7 +398,58 @@ void TestPreview()
 		p.Product = product;
 		global.Packets.push_back(p);
 	};
-	Check("preview: no packet", !WOL::Check_Preview_Mode() && downloads == 0);
+	// Raw bytes from the host's node.
+	auto raw = [&](std::vector<unsigned char> const & bytes) {
+		Global::Packet p{};
+		std::memcpy(&p.Bytes, bytes.data(), bytes.size() < sizeof(p.Bytes) ? bytes.size() : sizeof(p.Bytes));
+		p.From.Set(Network, NodeAddresses[1], 1234);
+		p.Product = 0xAA04;
+		global.Packets.push_back(p);
+	};
+	// The host's preview file as NetShare's host side writes it (the
+	// picture's size, then its LZO packing): a 2 by 1 picture of one
+	// colour.
+	std::vector<unsigned char> picture(16, 0);
+	int const sizes[3] = {2, 1, 1};
+	std::memcpy(picture.data(), sizes, sizeof sizes);
+	picture[12] = 0x00;
+	picture[13] = 0x0F;
+	std::vector<unsigned char> block(256, 0);
+	BufferPipe sink(block.data(), static_cast<int>(block.size()));
+	LZOPipe packer(0, 0x2000);
+	packer.Put_To(&sink);
+	int packed = packer.Put(picture.data(), static_cast<int>(picture.size()));
+	packed += packer.Flush();
+	std::vector<unsigned char> file(4 + static_cast<std::size_t>(packed), 0);
+	int const pictureSize = static_cast<int>(picture.size());
+	std::memcpy(file.data(), &pictureSize, 4);
+	std::memcpy(file.data() + 4, block.data(), static_cast<std::size_t>(packed));
+	// Its announcement (0x11: "Host" at +4, the size at +0xAF, the name at
+	// +0xB3) and its one chunk (0x12: index and length at +0x18 and +0x1A,
+	// the bytes at +0x1C).
+	auto send_file = [&] {
+		std::vector<unsigned char> info(0x1C7, 0);
+		int const command = 0x11;
+		std::memcpy(info.data(), &command, 4);
+		std::strcpy(reinterpret_cast<char *>(info.data() + 4), "Host");
+		int const size = static_cast<int>(file.size());
+		std::memcpy(info.data() + 0xAF, &size, 4);
+		std::strcpy(reinterpret_cast<char *>(info.data() + 0xB3), "W21WPREV.BIN");
+		raw(info);
+		std::vector<unsigned char> chunk(0x1C7, 0);
+		int const chunkCommand = 0x12;
+		std::memcpy(chunk.data(), &chunkCommand, 4);
+		std::strcpy(reinterpret_cast<char *>(chunk.data() + 4), "Host");
+		unsigned short const index = 0;
+		unsigned short const length = static_cast<unsigned short>(file.size());
+		std::memcpy(chunk.data() + 0x18, &index, 2);
+		std::memcpy(chunk.data() + 0x1A, &length, 2);
+		std::memcpy(chunk.data() + 0x1C, file.data(), file.size());
+		raw(chunk);
+	};
+	delete ModemLobby::Preview;
+	ModemLobby::Preview = nullptr;
+	Check("preview: no packet", !WOL::Check_Preview_Mode() && downloads() == 0);
 	packet(0x19, "Host", 1, 0xAA04);
 	WOL::GamePhase = 1;
 	Check("preview: phase 1", !WOL::Check_Preview_Mode() && global.Packets.size() == 1);
@@ -372,15 +457,27 @@ void TestPreview()
 	InitialValues::g_b73e40 = "host";
 	Check("preview: the host is this player", !WOL::Check_Preview_Mode() && global.Packets.size() == 1);
 	InitialValues::g_b73e40 = "Me";
-	Check("preview: downloaded", WOL::Check_Preview_Mode() && downloads == 1 && downloading
+	send_file();
+	// The download: the ask (0x1A), REQ_SCENARIO (0x10) and the
+	// announcement's acknowledgement (0x15) to the host (node 2 2 2 2 2 2),
+	// all while PreviewDownloading holds; the picture made the lobby's
+	// preview.
+	Check("preview: downloaded", WOL::Check_Preview_Mode() && downloads() == 1
+		&& Sends == std::vector<std::pair<int, int>>{{0x1A, 2}, {0x10, 2}, {0x15, 2}}
+		&& SentDownloading == std::vector<bool>{true, true, true}
 		&& !WOL::PreviewDownloading && global.Packets.empty() && ipx.RetryDelta == 0x1E && ipx.Timeout == 600
 		&& global.RetryDelta == 0x1E && SessionClass::Instance.MPlayerCount == 2);
+	Check("preview: the picture", ModemLobby::Preview != nullptr && ModemLobby::Preview->ImageSurface != nullptr
+		&& ModemLobby::Preview->ImageSurface->GetWidth() == 2 && ModemLobby::Preview->ImageSurface->GetHeight() == 1);
+	delete ModemLobby::Preview;
+	ModemLobby::Preview = nullptr;
+	std::remove("W21WPREV.BIN");
 	packet(0x19, "Host", 1, 0xAA05);
-	Check("preview: another product, taken", !WOL::Check_Preview_Mode() && downloads == 1 && global.Packets.empty());
+	Check("preview: another product, taken", !WOL::Check_Preview_Mode() && downloads() == 1 && global.Packets.empty());
 	packet(0x19, "Guest", 1, 0xAA04);
-	Check("preview: another name", !WOL::Check_Preview_Mode() && downloads == 1);
+	Check("preview: another name", !WOL::Check_Preview_Mode() && downloads() == 1);
 	packet(0x19, "Host", 0, 0xAA04);
-	Check("preview: not the host's node", !WOL::Check_Preview_Mode() && downloads == 1);
+	Check("preview: not the host's node", !WOL::Check_Preview_Mode() && downloads() == 1);
 	packet(0x18, "Host", 1, 0xAA04);
 	Check("preview: another command, left", !WOL::Check_Preview_Mode() && global.Packets.size() == 1);
 	global.Packets.clear();
@@ -417,27 +514,121 @@ void TestReports()
 	}
 }
 
+// The guest's scenario (GUEST.MAP, ten bytes, no digest asked): listed in
+// the session's maps and, with `present`, written in the test's directory.
+MultiMission GuestMap;
+
+void Guest_Scenario(bool present)
+{
+	SessionClass & session = SessionClass::Instance;
+	std::strcpy(GuestMap.FileName, "GUEST.MAP");
+	session.MultiMission.Clear();
+	session.MultiMission.AddItem(&GuestMap);
+	std::strcpy(session.ScenarioFilename, "GUEST.MAP");
+	session.unknown_8CC = 10;
+	session.unknown_8AA[0] = 0;
+	session.unknown_8D0 = false;
+	std::remove("GUEST.MAP");
+	if (present) {
+		if (std::FILE * const file = std::fopen("GUEST.MAP", "wb")) {
+			std::fputs("0123456789", file);
+			std::fclose(file);
+		}
+	}
+}
+
+// The scenario's negotiation (0x795CD0) is converted (wave 22w): it runs
+// for real over a global channel whose packets the test queues. The other
+// players' answers are queued before Start_Game_Now: the session stays in
+// the lobby (as NetShare::Init_Network leaves it), so the idle work
+// (Game::CallBack) does not read the global channel and the answers wait
+// for the negotiation.
+//
+// The connection paths' check (0x7947B0) is converted too (wave 22w): one
+// pair, rows 0 ("Me") and 1 ("Host"), so this player talks to the host;
+// Start_Talking_To (0x793D20, pending) answers `Verified` and, when it
+// holds, marks the host's side connected (0x0B), as the real one would.
 struct StartSeams
 {
 	bool Verified = true;
-	int Negotiated = 0;
-	bool VerifiedSeen = false;
-	std::vector<std::u16string> Boxes;
-	Pending::Handler VerifyH;
-	Pending::Handler NegotiateH;
-	Pending::Handler BoxH;
+	W22wBox::Scope Box{0, 1}; // the real box, answered 0; its service run once
+	// The boxes' texts, each with "?" unless the box was kind 0 (its dialog
+	// 0xD0 with the OK button) and its service pumped.
+	std::vector<std::u16string> Boxes() const
+	{
+		std::vector<std::u16string> texts;
+		for (W22wBox::Shown const & box : Box.Boxes) {
+			bool const plain = box.Dialog == 0xD0 && box.Buttons == std::vector<int>{1} && box.Pumped;
+			texts.push_back(box.Text + (plain ? u"" : u"?"));
+		}
+		return texts;
+	}
+	// The channel is the manager's once installed: the failure path's
+	// NetShare::Init_Network deletes it (IPXManagerClass::Init) and makes
+	// its own, so a test that goes on afterwards installs a new one.
+	Global * global = nullptr;
+	Pending::Handler PortsH;
+	Pending::Handler TalkH;
 
 	StartSeams()
-		: VerifyH(0x7947B0, [this]() -> bool { return Verified; })
-		, NegotiateH(0x795CD0, [this](bool verified) -> int {
-			VerifiedSeen = verified;
-			return Negotiated;
-		})
-		, BoxH(0x5E2CD0, [this](WideChar const * text, int kind, bool (*service)(), bool flag) -> int {
-			Boxes.push_back(std::u16string(text) + (kind == 0 && service != nullptr && !flag ? u"" : u"?"));
-			return 0;
+		: PortsH(0x69BD60, [](SessionClass *) {})
+		, TalkH(0x793D20, [this](int other, int slot, int) -> bool {
+			if (Verified && other == 1 && slot == 1) {
+				SessionClass::Instance.unknown_2C14[slot] = 0x0B;
+			}
+			return Verified;
 		})
 	{
+		Install();
+		Guest_Scenario(true);
+		Sends.clear();
+	}
+
+	~StartSeams()
+	{
+		IPXManagerClass & ipx = IPXManagerClass::Instance;
+		if (ipx.GlobalChannel == global) {
+			delete global;
+			ipx.GlobalChannel = nullptr;
+		}
+		ipx.IPXStatus = 0;
+		ipx.Listening = 0;
+		SessionClass::Instance.unknown_2E14 = 0;
+		SessionClass::Instance.PlayerRowNodes[0] = nullptr;
+		SessionClass::Instance.PlayerRowNodes[1] = nullptr;
+		SessionClass::Instance.MultiMission.Clear();
+		std::remove("GUEST.MAP");
+	}
+
+	void Install()
+	{
+		SessionClass & session = SessionClass::Instance;
+		session.unknown_2E14 = 1;
+		session.unknown_2A14[0] = 0;
+		session.unknown_2A14[1] = 1;
+		session.unknown_2C14[0] = 0;
+		session.unknown_2C14[1] = 0;
+		session.PlayerRowNodes[0] = &Nodes[0];
+		session.PlayerRowNodes[1] = &Nodes[1];
+		IPXManagerClass & ipx = IPXManagerClass::Instance;
+		if (global != nullptr && ipx.GlobalChannel == global) {
+			delete global;
+		}
+		global = new Global();
+		ipx.IPXStatus = 1;
+		ipx.Listening = 1;
+		ipx.GlobalChannel = global;
+	}
+
+	// A packet from node `node` named `name` (this product's).
+	void Answer(int command, char const * name, int node)
+	{
+		Global::Packet p{};
+		p.Bytes.Command = command;
+		std::strcpy(p.Bytes.Name, name);
+		p.From.Set(Network, NodeAddresses[node], 1234);
+		p.Product = 0xAA04;
+		global->Packets.push_back(p);
 	}
 };
 
@@ -470,7 +661,9 @@ bool Pregamed()
 void FreshStart()
 {
 	SessionClass & session = SessionClass::Instance;
-	session.InLobby = false;
+	// In the lobby, as NetShare::Init_Network leaves the session: the idle
+	// work then leaves the global channel to the negotiation.
+	session.InLobby = true;
 	session.Config.ScenarioIndex = 6;
 	session.MPlayerCount = -1;
 	ScenarioClass::Instance->TechLevel = -1;
@@ -511,7 +704,11 @@ void TestStartGuest()
 	RouteServer::OwnPort = 0x12340000;
 	W21w::Chat chat;
 	StartSeams seams;
+	seams.Answer(0x0B, "Host", 1); // the host's GO
 	WOL::Start_Game_Now();
+	Check("guest: READY_TO_GO to the host, its GO taken",
+		Sends == std::vector<std::pair<int, int>>{{0x13, 2}} && seams.global->Packets.empty()
+		&& std::strcmp(ScenarioClass::Instance->FileName, "GUEST.MAP") == 0);
 	Check("guest: ports", session.Ports[0] == 1234 && session.Ports[1] == 1300 && RouteServer::OwnPort == 0x12340514);
 	Check("guest: side reset", session.idxSide == 0);
 	Check("guest: timing", Game::Network::MaxAhead == 30 && Game::Network::FrameSendRate == 5
@@ -523,8 +720,9 @@ void TestStartGuest()
 	Check("guest: statistics cleared, options, frame", session.MPStats[3].Resends == 0 && RouteServer::Port == 1237
 		&& GameOptionsClass::Instance.GameSpeed == 2 && Unsorted::CurrentFrame == 0);
 	Check("guest: clan squads", std::strcmp(WOL::Squad1, "Me,") == 0 && std::strcmp(WOL::Squad2, "Host,") == 0);
-	Check("guest: started", seams.VerifiedSeen && Pregamed() && !session.InLobby && chat.Leaves == 1
-		&& WOL::ChatMuted && !WOL::StartRequested && !WOL::StartingGame && WOL::ChatHeld == 1);
+	Check("guest: started", Pregamed() && WinsockInterfaceClass::Instance == nullptr && chat.Leaves == 1
+		&& WOL::ChatMuted && !WOL::StartRequested && !WOL::StartingGame
+		&& WOL::ChatHeld == 0); // cleared by the paths' check (0x7947B0)
 	Check("guest: EV_STARTGAME", Events == std::vector<void *>{WOL::Events[WOL::EventStartGame]});
 	Check("guest: verify results reset", WOL::ConnectResults[0] == -1 && WOL::ConnectResults[7] == -1);
 }
@@ -543,7 +741,11 @@ void TestStartHost()
 	WOL::MatchState = 4;
 	W21w::Chat chat;
 	StartSeams seams;
+	seams.Answer(0x13, "Host", 1); // READY_TO_GO from both
+	seams.Answer(0x13, "Guest", 2);
 	WOL::Start_Game_Now();
+	Check("host: GO to both", Sends == std::vector<std::pair<int, int>>{{0x0B, 2}, {0x0B, 3}}
+		&& seams.global->Packets.empty() && Pregamed());
 	Check("host: side kept in a world domination match", session.idxSide == 3);
 	Check("host: timing", Game::Network::MaxAhead == 40 && Game::Network::FrameSendRate == 10
 		&& session.PrecalcDesiredFrameRate == 60 && Game::Network::LatencyFudge == 2 && session.PrecalcMaxAhead == 60);
@@ -564,16 +766,19 @@ void TestStartDefaults()
 	session.Config.GameSpeed = 4;
 	StartSeams seams;
 	W21w::Chat chat;
+	seams.Answer(0x13, "Host", 1);
 	WOL::Start_Game_Now();
 	Check("defaults: speed 4", Game::Network::MaxAhead == 20 && session.PrecalcDesiredFrameRate == 15
 		&& session.PrecalcMaxAhead == 20 && Game::Network::LatencyFudge == 1);
 	FreshStart();
 	session.Config.GameSpeed = 9;
 	WOL::PingTimes[1] = 1000;
+	seams.Answer(0x13, "Host", 1);
 	WOL::Start_Game_Now();
 	Check("defaults: other speed, ping 1000", Game::Network::MaxAhead == 10 && session.PrecalcDesiredFrameRate == 10
 		&& session.PrecalcMaxAhead == 10);
 	Check("defaults: no squads outside the flags", WOL::Squad1[0] == 0 && WOL::Squad2[0] == 0);
+	Check("defaults: GO each time", Sends == std::vector<std::pair<int, int>>{{0x0B, 2}, {0x0B, 2}});
 	session.Config.GameSpeed = 0;
 }
 
@@ -587,9 +792,18 @@ void TestStartFails()
 	W21w::Chat chat;
 	StartSeams seams;
 	seams.Verified = false;
-	seams.Negotiated = 2;
+	// The dialog with the output on the stack, so it is the top one again
+	// once the real message box is closed.
+	UI::DialogStack[0] = UI::DialogStackEntry{&Top, 0};
+	UI::DialogCount = 1;
+	// No such scenario, and it is not to be fetched (unknown_8D0, not the
+	// random map): NO_SCENARIO to the host, 2. The host's GO ends the wait.
+	std::strcpy(session.ScenarioFilename, "OTHER.MAP");
+	session.unknown_8D0 = true;
+	seams.Answer(0x0B, "Host", 1);
 	WOL::Start_Game_Now();
-	Check("fail: mismatch told", seams.Boxes == std::vector<std::u16string>{u"no match"} && !seams.VerifiedSeen);
+	Check("fail: mismatch told", seams.Boxes() == std::vector<std::u16string>{u"no match"}
+		&& Sends == std::vector<std::pair<int, int>>{{0x14, 2}});
 	Check("fail: reset", WOL::GamePhase == 0 && !WOL::GameStartSent && !WOL::StartRequested && !WOL::StartingGame
 		&& WOL::ChatMuted && WOL::ChatHeld == 0 && !Pregamed());
 	Check("fail: the network brought up again", Networked());
@@ -601,17 +815,26 @@ void TestStartFails()
 	FreshStart();
 	session.unknown_0C = 2;
 	WOL::MatchState = 3;
-	seams.Negotiated = 1;
+	// The scenario found, READY_TO_GO sent; the host's DONT_GO gives 1.
+	Guest_Scenario(true);
+	seams.Install();
+	Sends.clear();
 	seams.Verified = true;
+	seams.Answer(0x2A, "Host", 1);
 	WOL::Start_Game_Now();
-	Check("fail: no box for 1", seams.Boxes.size() == 1 && seams.VerifiedSeen);
+	Check("fail: no box for 1", seams.Boxes().size() == 1
+		&& Sends == std::vector<std::pair<int, int>>{{0x13, 2}});
+	Check("fail: the host's node marked aborted", WOL::ConnectResults[1] == 3 && WOL::ConnectResults[0] == -1);
 	Check("fail: verified, the network brought up again", Networked() && !Pregamed());
 	Check("fail: quick match: away, match reset", WOL::IsAway && WOL::AwayMessage == u"in a quick match"
-		&& WOL::MatchState == 0xB && WOL::ChatHeld == 1);
+		&& WOL::MatchState == 0xB && WOL::ChatHeld == 0); // the paths' check cleared it
 	WOL::IsAway = false;
 	WOL::MatchState = 0;
 	WOL::MatchTimeout = 0;
 	session.unknown_0C = 0;
+	UI::DialogCount = 0;
+	UI::DialogStack[0] = UI::DialogStackEntry{};
+	UI::TopDialog = &Top;
 }
 
 } // namespace

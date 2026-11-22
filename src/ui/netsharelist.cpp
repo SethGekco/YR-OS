@@ -296,3 +296,9 @@ void NetShare::Refresh_Player_List(bool full)
 	selected.Table = nullptr;
 	cell->~ListCell(); // the two texts (0x7B6760 twice)
 }
+
+// gamemd 0x5DAFD0 NetShare::Refresh_Player_List_Jump() (?)
+void NetShare::Refresh_Player_List_Jump()
+{
+	Refresh_Player_List(false); // xor cl, cl; jmp 0x5DAFE0
+}

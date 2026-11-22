@@ -131,6 +131,15 @@ void OwnerDraw::SetDialogID(void * window, int dialogID)
 	}
 }
 
+// gamemd 0x60D320 OwnerDraw::GetDialogID(HWND) (?)
+int OwnerDraw::GetDialogID(void * window)
+{
+	// The lookup of 0xAC1B00 inline (hash function 0xAC1B18); `window` in
+	// ECX.
+	OwnerDrawDialogElement const * const element = Dialogs.Find(window);
+	return element != nullptr ? element->DialogID : 0; // +0x6C
+}
+
 #include "platform/dialogcontrol.h"
 #include "platform/windowops.h"
 #include "platform/windowtree.h"

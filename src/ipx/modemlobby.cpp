@@ -4,10 +4,12 @@
 #include "event/eventclass.h"
 #include "file/ccfileclass.h"
 #include "game/buildinfo.h"
+#include "game/game.h"
 #include "game/globals.h"
 #include "game/versionclass.h"
 #include "housetype/housetypeclass.h"
 #include "ipx/nullmodemclass.h"
+#include "ipx/nullmodemdialogs.h"
 #include "messagelist/messagelistclass.h"
 #include "platform/wcsicmp.h"
 #include "platform/window.h"
@@ -18,11 +20,32 @@
 #include "session/netsharechat.h"
 #include "session/sessionclass.h"
 #include "text/convert.h"
+#include "text/stringtable.h"
+#include "ui/combodata.h"
+#include "ui/inputmanagerclass.h"
+#include "ui/netshare.h"
+#include "ui/ui.h"
 #include "wol/options.h"
 
+#include "game/gameoptionsclass.h"
+#include "ipx/ipxaddressclass.h"
+#include "file/rawfileclass.h"
+#include "platform/stricmp.h"
+#include "runtime/bufferpipe.h"
+#include "runtime/lzopipe.h"
+#include "runtime/systemtimer.h"
+#include "scenario/previewclass.h"
+#include "scenario/scenarioclass.h"
+#include "session/nodenametype.h"
+#include "session/sendfile.h"
+#include "ui/wwmessagebox.h"
+
+#include <algorithm>
 #include <cstdarg>
 #include <cstdint>
 #include <cstring>
+#include <new>
+#include <string>
 
 namespace {
 
@@ -489,4 +512,882 @@ void ModemGuest::Show_Chat(WideChar const * name, int color, WideChar const * te
 		Format(shown, 0x100, u"[%s] %s", name, text); // 0x81B460
 		NetShare::List_Add_Text(Color_Value(color), shown, list); // 0x5E2820
 	}
+}
+
+// ---- Wave 22a (lobby pass): the sign-offs.
+
+namespace {
+
+// Both sign-offs (0x5B6F30, 0x5BAB00): they differ only in the source
+// file's name (and its line) passed to the string lookup.
+void Sign_Off_From(char const * file, int line)
+{
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	NullModemClass & modem = NullModemClass::Instance; // 0xA8EA70
+	ModemPacketType packet; // zeroed (0x3E words and a short)
+	packet.Command = 0x66;
+	packet.Stamp = static_cast<unsigned char>(session.unknown_28F8); // 0xA8DB30, its low byte
+	packet.Color = static_cast<unsigned char>(session.PlayerColor);  // 0xA8B394, its low byte
+	modem.Send_Message(&packet, sizeof packet, 1); // 0x5F1BF0
+	WideChar const * const text = StringTable::LoadString("TXT_SIGNING_OFF", nullptr, file, line); // 0x82C7BC; 0x734E60
+	void * const dialog = UI::BeginStatusDialog(text, nullptr, nullptr); // 0x623230
+	if (dialog != nullptr) {
+		UI::FocusOnWindow(dialog); // 0x622800
+	}
+	int const start = TickStopwatch::Instance.Value(); // 0x887338, read in line
+	while (modem.Num_Send() != 0) { // 0x5F1EA0
+		// The elapsed ticks are compared unsigned.
+		if (static_cast<unsigned>(TickStopwatch::Instance.Value() - start) >= 300) {
+			break;
+		}
+		unsigned char reply[0x100] = {};
+		int length = 0;
+		if (modem.Get_Message(reply, &length) > 0) { // 0x5F1C30
+			int command = 0;
+			std::memcpy(&command, reply, sizeof command);
+			unsigned stamp = 0;
+			std::memcpy(&stamp, reply + 0x18, sizeof stamp);
+			// The reply's low byte against the session's whole word.
+			if (command == 0x66 && static_cast<int>(stamp & 0xFF) == session.unknown_28F8) {
+				break;
+			}
+		}
+		Game::CallBack(); // 0x48D080
+		Message_Pump();   // 0x5D4D50
+		modem.Service();  // 0x5F1C60
+	}
+	NullModemClass::Close_Modem(); // 0x5F0040
+	if (dialog != nullptr) {
+		UI::EndDialog(dialog); // 0x622720
+	}
+}
+
+} // namespace
+
+// gamemd 0x5BAB00 ModemHost::Sign_Off() (?)
+void ModemHost::Sign_Off()
+{
+	Sign_Off_From("D:\\ra2mdpost\\ModemHst.cpp", 0x95E); // 0x82C9A4
+}
+
+// gamemd 0x5B6F30 ModemGuest::Sign_Off() (?)
+void ModemGuest::Sign_Off()
+{
+	Sign_Off_From("D:\\ra2mdpost\\ModemGst.cpp", 0x693); // 0x82C534
+}
+
+// ---- Wave 22a (lobby pass): the guest's loop, its options and its start.
+
+PreviewClass * ModemLobby::Preview = nullptr; // 0xAC1154
+
+namespace {
+
+// A text of a packet from `offset` to its NUL, read no further than the
+// packet's end. The executable's strcpy and _stricmp read on past a text
+// that fills its field (into the packet's next fields, and past the
+// packet's end into the stack); deliberate: bounded at the packet's end.
+std::string Packet_Text(ModemPacketType const & packet, std::size_t offset)
+{
+	char const * const bytes = reinterpret_cast<char const *>(&packet);
+	std::size_t end = offset;
+	while (end < sizeof packet && bytes[end] != 0) {
+		++end;
+	}
+	return std::string(bytes + offset, end - offset);
+}
+
+// The executable's inline strcmp (a byte compare).
+bool Same_Text(char const * left, char const * right)
+{
+	return std::strcmp(left, right) == 0;
+}
+
+} // namespace
+
+// gamemd 0x5B5EF0 ModemGuest::Process(bool) (?)
+void ModemGuest::Process(bool force)
+{
+	NullModemClass & modem = NullModemClass::Instance; // 0xA8EA70
+	modem.Service(); // 0x5F1C60
+	// The elapsed ticks are compared unsigned.
+	if ((OptionsChanged && static_cast<unsigned>(TickStopwatch::Instance.Value() - OptionsSentAt) > 0x1E) || force) {
+		Send_Options(); // 0x5B6CD0
+		OptionsSentAt = TickStopwatch::Instance.Value(); // +0x0C
+		OptionsChanged = false;                          // +0x09
+	}
+	if (static_cast<unsigned>(TickStopwatch::Instance.Value() - HeartbeatAt) > 0x28) { // +0x1C
+		ModemPacketType packet; // zeroed (0x3E words and a short)
+		packet.Command = 0x69;
+		packet.ResponseTime = modem.Response_Time(); // 0x5F1EE0
+		packet.Stamp = static_cast<unsigned char>(SessionClass::Instance.unknown_28F8); // 0xA8DB30
+		modem.Send_Message(&packet, sizeof(packet), 0); // 0x5F1BF0
+		HeartbeatAt = TickStopwatch::Instance.Value();
+	}
+}
+
+// gamemd 0x5B67F0 ModemGuest::Read_Options(ModemPacketType const &) (?)
+bool ModemGuest::Read_Options(ModemPacketType const & packet)
+{
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	GameOptionsType & config = session.Config;       // 0xA8B250
+	unsigned const flags1 = packet.Flags1; // +0x82
+	unsigned const flags2 = packet.Flags2; // +0x8E
+	auto bit = [](unsigned flags, int at) { return ((flags >> at) & 1u) != 0; };
+	std::string const fileName = Packet_Text(packet, 0xA3);
+	std::string const digest = Packet_Text(packet, 0xB0);
+	// The bytes are compared as the executable does (a bool against the
+	// bit, an int against the packet's byte widened). The debug print
+	// "Decoding game options" (0x82C7A4) is compiled out.
+	bool const same = config.Bases == bit(flags1, 0) && config.MCVRedeploy == bit(flags2, 2)
+		&& config.HarvesterTruce == bit(flags2, 1) && config.BridgeDestruction == bit(flags1, 1)
+		&& config.Crates == bit(flags1, 2) && config.FogOfWar == bit(flags2, 3) && config.AIPlayers == packet.AIPlayers
+		&& config.AIDifficulty == packet.AIDifficulty && Unsorted::TechLevel == packet.TechLevel // 0x822CF4
+		&& config.Money == packet.Money && config.UnitCount == packet.UnitCount
+		&& Unsorted::Seed == packet.Seed // 0xA8ED94
+		&& ScenarioFlags::Same(EventClass::SpecialFlags, packet.SpecialFlags) // 0x6B8AF0 on 0xA8E960
+		&& config.GameSpeed == packet.GameSpeed && config.ShortGame == bit(flags2, 4)
+		&& config.SWAllowed == bit(flags2, 5) && config.BuildOffAlly == bit(flags2, 6)
+		&& config.MultiEngineer == bit(flags2, 7)
+		&& Platform_Stricmp(session.ScenarioFilename, fileName.c_str()) == 0 // 0xA8B8E0; _stricmp 0x7C8D20
+		&& Same_Text(session.unknown_8AA, digest.c_str())                     // 0xA8BAE2, an inline strcmp
+		&& session.unknown_8CC == packet.FileSize;                              // 0xA8BB04
+	if (same) {
+		return false;
+	}
+	config.Bases = bit(flags1, 0);
+	config.MCVRedeploy = bit(flags2, 2);
+	config.BridgeDestruction = bit(flags1, 1);
+	config.Crates = bit(flags1, 2);
+	config.FogOfWar = bit(flags2, 3);
+	config.HarvesterTruce = bit(flags2, 1);
+	config.AIPlayers = packet.AIPlayers;
+	config.AIDifficulty = packet.AIDifficulty;
+	Unsorted::TechLevel = packet.TechLevel;
+	config.Money = packet.Money;
+	config.UnitCount = packet.UnitCount;
+	Unsorted::Seed = packet.Seed;
+	config.GameSpeed = packet.GameSpeed;
+	// The executable first stores the flags with DestroyableBridges (bit
+	// 15) from BridgeDestruction, then overwrites them whole: only the
+	// last store is seen.
+	EventClass::SpecialFlags = packet.SpecialFlags | 0xC0; // TiberiumGrows, TiberiumSpreads
+	config.ShortGame = bit(flags2, 4);
+	config.SWAllowed = bit(flags2, 5);
+	config.BuildOffAlly = bit(flags2, 6);
+	config.MultiEngineer = bit(flags2, 7);
+	GameOptionsClass::Instance.GameSpeed = config.GameSpeed; // 0xA8EB60
+	ScenarioClass::Instance->SpecialFlags &= ~static_cast<unsigned>(ScenarioFlag::FixedAlliance); // 0xA8B230
+	config.AlliesAllowed = true; // 0xA8B31C
+	// ScenarioFlags::Nothing (0x6B8B10) on the flags: an empty function.
+	bool const tournament = bit(flags1, 4);
+	if (Platform_Stricmp(session.ScenarioFilename, fileName.c_str()) != 0
+		|| Platform_Stricmp(session.unknown_8AA, digest.c_str()) != 0 // _stricmp here, not strcmp
+		|| session.unknown_8D0 != tournament                         // 0xA8BB08
+		|| session.unknown_8CC != packet.FileSize || config.MapDescription[0] == 0) { // 0xA8B322
+		// "Scenario has changed" (0x82C78C), compiled out.
+		// strcpy of the packet's texts. Deliberate: bounded by the fields
+		// (the digest's strcpy runs on past unknown_8AA's 0x21 bytes when
+		// the packet's digest fills its 0x20).
+		std::size_t const nameLength = std::min(fileName.size(), sizeof session.ScenarioFilename - 1);
+		std::memcpy(session.ScenarioFilename, fileName.data(), nameLength);
+		session.ScenarioFilename[nameLength] = 0;
+		std::size_t const digestLength = std::min(digest.size(), sizeof session.unknown_8AA - 1);
+		std::memcpy(session.unknown_8AA, digest.data(), digestLength);
+		session.unknown_8AA[digestLength] = 0;
+		session.unknown_8D0 = tournament;
+		session.unknown_8CC = packet.FileSize;
+		// The packet's description (+0x26, unaligned there) copied out
+		// first; the executable's wcscpy reads on past one that fills its
+		// 0x2C characters (deliberate: cut there).
+		WideChar fromPacket[0x2D] = {};
+		std::memcpy(fromPacket, packet.Description, sizeof packet.Description);
+		WideChar const * description = fromPacket;
+		// The random map's file (RandMap.Sed, 0x82BC30, an inline strcmp)
+		// with TournamentMap set takes the packet's description; any
+		// other map the description of the setup's map of that file name
+		// (_stricmp against MultiMission +0x58), the packet's when none.
+		if (!Same_Text(session.ScenarioFilename, "RandMap.Sed") || !tournament) {
+			for (int i = 0; i < session.MultiMission.Count; ++i) { // 0xA8B8D8
+				::MultiMission const * const mission = session.MultiMission.Items[i]; // 0xA8B8CC
+				if (Platform_Stricmp(session.ScenarioFilename, mission->FileName) == 0) {
+					description = mission->Description; // +0x00
+					break;
+				}
+			}
+		}
+		// wcscpy (0x7CA489); bounded by the field here.
+		std::size_t const room = sizeof config.MapDescription / sizeof config.MapDescription[0];
+		std::size_t length = 0;
+		for (; length + 1 < room && description[length] != 0; ++length) {
+			config.MapDescription[length] = description[length];
+		}
+		config.MapDescription[length] = 0;
+		if (ModemLobby::Preview != nullptr) { // 0xAC1154
+			delete ModemLobby::Preview;   // ~PreviewClass 0x6406F0, operator delete 0x7C8B3D
+			ModemLobby::Preview = nullptr;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x5B7090 ModemGuest::Start_Game(bool) (?)
+bool ModemGuest::Start_Game(bool cancelled)
+{
+	if (cancelled) {
+		return false;
+	}
+	ReadDialog(); // 0x5B56F0
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	session.MPlayerCount = 0; // 0xA8B54C
+	// The two players: operator new (0x7C8E17) of 0x85 bytes, the address
+	// constructed (0x53ECB0 on +0x28). The other bytes are left as the
+	// allocator gave them in the original; deliberate: zero here. A failed
+	// allocation is passed over there (not counted); new throws here. A
+	// node the full list does not take (AddItem inline) is leaked and
+	// still counted (quirk kept).
+	NodeNameType * const self = new NodeNameType();
+	new (self->Address) IPXAddressClass();
+	WideChar handle[20] = {};
+	// 0x735060 from 0xA8B380 into the node's +0x00 with no limit (-1);
+	// deliberate: at most the node's 19 characters.
+	CharToWideString(handle, session.Handle, 19);
+	std::memcpy(self->Name, handle, sizeof handle);
+	self->Country = session.idxSide;     // +0x4B from 0xA8B3AC
+	self->Color = session.PlayerColor;   // +0x53 from 0xA8B394
+	self->Time = -1;                     // +0x73
+	NodeNameType::Array.AddItem(self);   // 0xA8DA74
+	++session.MPlayerCount;
+	NodeNameType * const host = new NodeNameType();
+	new (host->Address) IPXAddressClass();
+	// wcscpy (0x7CA489) of HostName (+0x20); bounded by the node's name
+	// here (both are 20 characters).
+	WideChar name[20] = {};
+	Copy_Wide(name, 20, HostName);
+	std::memcpy(host->Name, name, sizeof name);
+	host->Country = HostCountry; // +0x4C
+	host->Color = HostColor;     // +0x48
+	host->Time = -1;
+	NodeNameType::Array.AddItem(host);
+	++session.MPlayerCount;
+	if (session.MPlayerCount != 2) {
+		return false;
+	}
+	WideChar const * const text = StringTable::LoadString("TXT_SENDING_GO_ACK", nullptr,
+		"D:\\ra2mdpost\\ModemGst.cpp", 0x6F3); // 0x82C7CC, 0x82C534; 0x734E60
+	void * const dialog = UI::BeginStatusDialog(text, nullptr, nullptr); // 0x623230
+	if (dialog != nullptr) {
+		UI::FocusOnWindow(dialog); // 0x622800
+	}
+	NullModemClass & modem = NullModemClass::Instance; // 0xA8EA70
+	int const start = TickStopwatch::Instance.Value(); // 0x887338, read in line
+	for (;;) {
+		// The elapsed ticks are compared unsigned: while packets wait,
+		// until 1,800 ticks; then until 60 in all.
+		unsigned elapsed = 0;
+		if (modem.Num_Send() != 0) { // 0x5F1EA0
+			elapsed = static_cast<unsigned>(TickStopwatch::Instance.Value() - start);
+			if (elapsed < 0x708) {
+				Game::CallBack(); // 0x48D080
+				Message_Pump();   // 0x5D4D50
+				modem.Service();  // 0x5F1C60
+				continue;
+			}
+		}
+		elapsed = static_cast<unsigned>(TickStopwatch::Instance.Value() - start);
+		if (elapsed >= 0x3C) {
+			break;
+		}
+		Game::CallBack();
+		Message_Pump();
+		modem.Service();
+	}
+	if (dialog != nullptr) {
+		UI::EndDialog(dialog); // 0x622720
+	}
+	modem.Init_Send_Queue(); // 0x5F19C0
+	session.InLobby = false;  // 0xA8D60E
+	ScenarioClass::Instance->TechLevel = session.Config.ScenarioIndex; // +0x1254 from 0xA8B254
+	session.MPlayerCount = NodeNameType::Array.Count; // 0xA8DA84
+	// DestroyableBridges (bit 15) from BridgeDestruction, HarvesterImmune
+	// (bit 11) from HarvesterTruce (each the byte's low bit), TiberiumGrows
+	// and TiberiumSpreads set.
+	unsigned const bridges = static_cast<unsigned>(session.Config.BridgeDestruction) & 1u; // 0xA8B260
+	unsigned const truce = static_cast<unsigned>(session.Config.HarvesterTruce) & 1u;      // 0xA8B31D
+	EventClass::SpecialFlags = ((bridges << 4 | truce) << 11) | (EventClass::SpecialFlags & 0xFFFF77FFu) | 0xC0u;
+	Unsorted::CurrentFrame = 0;    // 0xA8ED84
+	session.CommProtocol = 2;      // 0xA8B24C
+	// ScenarioFlags::Nothing (0x6B8B10) on the flags: an empty function.
+	return true;
+}
+
+// ---- Wave 22a (lobby pass): the host's messages and its preview.
+
+namespace {
+
+// The host's boxes (0x5BA060): an empty caption (u" ", 0x82083C) and one
+// button, TXT_OK (0x825FB0, loaded first), the text after it; the source
+// file ModemHst.cpp (0x82C9A4) at `line`.
+void Host_Ok_Box(char const * label, int line)
+{
+	WideChar const * const ok = StringTable::LoadString("TXT_OK", nullptr, "D:\\ra2mdpost\\ModemHst.cpp", line); // 0x734E60
+	WideChar const * const text = StringTable::LoadString(label, nullptr, "D:\\ra2mdpost\\ModemHst.cpp", line);
+	WWMessageBox box(u" ");
+	box.Process(text, ok, nullptr, nullptr, false); // 0x5D3490
+}
+
+// A countdown on the system clock, as the executable inlines its
+// CDTimerClass<SystemTimer> (started now): the ticks left, 0 once they
+// are used up (the elapsed ticks compared signed).
+struct Countdown
+{
+	unsigned Start;
+	int Ticks;
+
+	int Left() const
+	{
+		if (Start == 0xFFFFFFFFu) {
+			return Ticks;
+		}
+		int const elapsed = static_cast<int>(SystemTimer::GetTime() - Start); // 0x6C8C40
+		if (elapsed >= Ticks) {
+			return 0;
+		}
+		return Ticks - elapsed;
+	}
+};
+
+} // namespace
+
+// gamemd 0x5BA060 ModemHost::Handle_Message(bool) (?)
+bool ModemHost::Handle_Message(bool quiet)
+{
+	NullModemClass & modem = NullModemClass::Instance; // 0xA8EA70
+	SessionClass & session = SessionClass::Instance;   // 0xA8B238
+	// The executable's buffer (0xFC bytes) is not cleared; here it is, and
+	// the packet is read from it.
+	alignas(4) unsigned char buffer[0xFC] = {};
+	int length = 0;
+	if (modem.Get_Message(buffer, &length) > 0) { // 0x5F1C30
+		ModemPacketType packet;
+		std::memcpy(&packet, buffer, sizeof packet);
+		HeardAt = TickStopwatch::Instance.Value(); // +0x14
+		Timeout = 0x4B0;                           // +0x18
+		int const command = packet.Command;
+		// Our own packet come back: its stamp's low byte against the
+		// session's whole word. "Received our own packet back" (0x82CACC)
+		// is compiled out.
+		if (command >= 100 && command < 0x6D && command != 0x68
+			&& static_cast<int>(packet.Stamp) == session.unknown_28F8) { // 0xA8DB30
+			if (!quiet) {
+				Host_Ok_Box("TXT_SYSTEM_NOT_RESPONDING", 0x7E2); // 0x82C754
+			}
+			return true;
+		}
+		switch (command) {
+		case 0x65: { // "Received game options" (0x82C714)
+			unsigned const version = VersionClass::Instance.Clip_Version(packet.MinVersion, packet.MaxVersion); // 0xA8ECE0; 0x74FD60
+			char const * failure = nullptr;
+			int line = 0;
+			if (version == 0) {
+				failure = "TXT_DESTGAME_OUTDATED"; // 0x82C6FC
+				line = 0x80B;
+			} else if (version == 0xFFFFFFFFu) {
+				failure = "TXT_YOURGAME_OUTDATED"; // 0x82C6E4
+				line = 0x814;
+			} else if (packet.RulesCRC != RulesCRC || packet.AICRC != AICRC || packet.ArtCRC != ArtCRC) { // +0x54, +0x5C, +0x58
+				failure = "TXT_MISMATCH"; // 0x82C6D4
+				line = 0x851;
+			}
+			if (failure != nullptr) {
+				if (!quiet) {
+					Host_Ok_Box(failure, line);
+				}
+				HeardAt = TickStopwatch::Instance.Value();
+				return true;
+			}
+			session.CommProtocol = VersionClass::Version_Protocol(version); // 0xA8B24C; 0x74FD20
+			char name[sizeof packet.Name + 1] = {};
+			std::memcpy(name, packet.Name, sizeof packet.Name);
+			// The colour as a signed byte, the side the packet's int at +0x19.
+			Set_Guest(CharToWideRing(name), static_cast<signed char>(packet.Color), packet.Side); // 0x735120; 0x5B9550
+			GuestJoined = true; // +0x20
+			break;
+		}
+		case 0x66: { // "Received SignOff" (0x82CAB8)
+			int const start = TickStopwatch::Instance.Value();
+			// The elapsed ticks are compared unsigned.
+			while (static_cast<unsigned>(TickStopwatch::Instance.Value() - start) < 0x3C) {
+				Game::CallBack(); // 0x48D080
+				modem.Service();  // 0x5F1C60
+			}
+			if (!quiet) {
+				Host_Ok_Box("TXT_USER_SIGNED_OFF", 0x7F6); // 0x82C72C
+			}
+			HeardAt = TickStopwatch::Instance.Value();
+			NullModemClass::Close_Modem(); // 0x5F0040
+			return true;
+		}
+		case 0x68: { // "Received serial message" (0x82C660)
+			char name[sizeof packet.Name + 1] = {};
+			std::memcpy(name, packet.Name, sizeof packet.Name);
+			WideChar const * const sender = CharToWideRing(name); // 0x735120
+			int const color = packet.Stamp; // the chat line's colour, +0x18
+			// The text (wide, unaligned at +0x19): copied out, bounded by
+			// the packet's end here (the executable's swprintf reads on).
+			WideChar text[(sizeof(ModemPacketType) - 0x19) / 2 + 1] = {};
+			std::memcpy(text, reinterpret_cast<unsigned char const *>(&packet) + 0x19, sizeof text - sizeof(WideChar));
+			if (void * const list = Platform::Get_Dialog_Item(Window, 0x53F)) { // GetDlgItem 0x7E14A8
+				WideChar shown[0x100];
+				Format(shown, 0x100, u"[%s] %s", sender, text); // 0x81B460; swprintf 0x7CA564
+				NetShare::List_Add_Text(Color_Value(color), shown, list); // 0x5E2820
+			}
+			if (!quiet) {
+				VocClass::PlayGlobal(RulesClass::Instance->IncomingMessage, 0x2000, 1.0f); // +0x6AC; 0x750920
+			}
+			break;
+		}
+		case 0x69: // "Received timing packet" (0x82C648)
+			GuestResponseTime = static_cast<int>(packet.ResponseTime); // +0x10 from +0x9A
+			if (!GuestJoined) {
+				OptionsChanged = true; // +0x09
+			}
+			break;
+		case 0x74: // "Received Accept Options" (0x82CA9C)
+			// The OK button enabled (EnableWindow 0x7E14A0; the item not
+			// checked).
+			Platform::Enable_Window(Platform::Get_Dialog_Item(Window, 1), 1);
+			break;
+		case 0x77:
+			Send_Preview(); // 0x5BB290
+			HeardAt = TickStopwatch::Instance.Value();
+			break;
+		default: // 0x6A "Received score screen packet" (0x82C628), others "Received packet" (0x82C5EC)
+			break;
+		}
+	}
+	// The elapsed ticks are compared unsigned. "Timeout: %d ticks since
+	// last incoming packet" (0x82C67C) is compiled out.
+	if (static_cast<unsigned>(TickStopwatch::Instance.Value() - HeardAt) > static_cast<unsigned>(Timeout)) {
+		if (!quiet) {
+			Host_Ok_Box("TXT_SYSTEM_NOT_RESPONDING", 0x895);
+		}
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x5BB290 ModemHost::Send_Preview() (?)
+void ModemHost::Send_Preview()
+{
+	if (Platform_Stricmp(SessionClass::Instance.ScenarioFilename, "RandMap.Sed") != 0) { // 0xA8B8E0, 0x82BC30; _stricmp
+		return;
+	}
+	// The debug prints (0x4068E0) are compiled out: "Starting map preview
+	// upload", the sizes, "Failed to get SERIAL_PREVIEW_ACK".
+	NullModemClass & modem = NullModemClass::Instance; // 0xA8EA70
+	ModemPacketType offer; // zeroed
+	offer.Command = 0x75;
+	modem.Send_Message(&offer, sizeof offer, 1); // 0x5F1BF0
+	Countdown sending{SystemTimer::GetTime(), 600};
+	while (modem.Num_Send() > 0) { // 0x5F1EA0
+		if (sending.Left() == 0) {
+			break;
+		}
+		Game::CallBack(); // 0x48D080
+	}
+	Countdown waiting{SystemTimer::GetTime(), 0x708};
+	do {
+		Game::CallBack();
+		int reply[0xFC / 4] = {}; // the executable's 0xFC bytes are not cleared
+		int length = 0;
+		if (modem.Get_Message(reply, &length) > 0 && reply[0] == 0x76) { // 0x5F1C30
+			int bytes = 0;
+			// Deliberate guard: without a preview (the executable calls
+			// through null) there is no picture (as for a preview without
+			// one: null, 0 bytes).
+			void * const image = ModemLobby::Preview != nullptr
+				? ModemLobby::Preview->CreatePalettedPreview(0x40, bytes) // 0xAC1154; 0x642130
+				: nullptr;
+			// The packed picture goes into a block of four times its size
+			// (operator new 0x7C8E17) through an LZO pipe of 0x2000-byte
+			// blocks. Quirk kept: `image` is never freed.
+			void * const block = ::operator new(static_cast<std::size_t>(bytes) * 4);
+			BufferPipe sink(block, bytes * 4); // vtable 0x7E6200, in line; Buffer 0x43AD00
+			LZOPipe packer(0, 0x2000); // 0x55C2B0
+			packer.Put_To(&sink); // 0x631CC0
+			int packed = packer.Put(image, bytes); // 0x55C350
+			packed += packer.Flush(); // slot 1
+			RawFileClass file("Preview.bin"); // 0x82CC50; 0x65CA80
+			if (file.Exists(false)) { // 0x65CBF0
+				file.DeleteFile(); // 0x65D190
+			}
+			file.Open(FileAccessMode::Write); // 0x65CB50
+			file.WriteBytes(&bytes, 4); // 0x65CDD0
+			file.WriteBytes(block, packed);
+			file.Close(); // 0x65CCA0
+			::operator delete(block); // 0x7C8B3D
+			Send_Remote_File("Preview.bin", 1, false, false); // 0x694760, its answer dropped
+			// The file (0x65CA00), the packer (0x55C310), the block pipe's
+			// buffer (0x43AE50) and the pipe (0x631C80) are destroyed on
+			// the way out.
+			return;
+		}
+	} while (waiting.Left() != 0);
+}
+
+// gamemd 0x5BAC60 ModemHost::Start_Game(bool) (?)
+bool ModemHost::Start_Game(bool load)
+{
+	// "ModemHost::StartGame enter" and "LoadGame = %s" (0x82CC04,
+	// 0x82CBF4) are compiled out, as the other debug prints here.
+	if (load) {
+		return false;
+	}
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	ScenarioClass & scenario = *ScenarioClass::Instance; // 0xA8B230
+	scenario.TechLevel = session.Config.ScenarioIndex; // +0x1254 from 0xA8B254
+	// strcpy of the chosen map's file name (MultiMission +0x58, the vector
+	// read unchecked) into the scenario's (+0x125C); both are 0x104 bytes,
+	// bounded here.
+	::MultiMission const * const map = session.MultiMission.Items[session.Config.ScenarioIndex]; // 0xA8B8CC
+	std::strncpy(scenario.FileName, map->FileName, sizeof scenario.FileName - 1);
+	scenario.FileName[sizeof scenario.FileName - 1] = 0;
+	scenario.Difficulty2 = 1; // +0x610
+	scenario.Difficulty1 = 1; // +0x60C
+	session.MPlayerCount = 0; // 0xA8B54C
+	// The two players, as ModemGuest::Start_Game makes them (the bytes the
+	// executable leaves as the allocator gave them are zero here; a node
+	// the full list does not take is leaked, quirk kept).
+	NodeNameType * const self = new NodeNameType(); // 0x7C8E17
+	new (self->Address) IPXAddressClass(); // 0x53ECB0
+	WideChar name[20] = {};
+	// wcscpy (0x7CA489) of CharToWideRing (0x735120) of the handle;
+	// bounded by the node's 20 characters here.
+	Copy_Wide(name, 20, CharToWideRing(session.Handle));
+	std::memcpy(self->Name, name, sizeof name);
+	self->Country = session.idxSide;   // +0x4B from 0xA8B3AC
+	self->Color = session.PlayerColor; // +0x53 from 0xA8B394
+	self->Time = -1;                   // +0x73
+	NodeNameType::Array.AddItem(self); // 0xA8DA74
+	NodeNameType * const guest = new NodeNameType();
+	new (guest->Address) IPXAddressClass();
+	Copy_Wide(name, 20, GuestName); // +0x22
+	std::memcpy(guest->Name, name, sizeof name);
+	guest->Country = GuestCountry; // +0x50
+	guest->Color = GuestColor;     // +0x4C
+	guest->Time = -1;
+	NodeNameType::Array.AddItem(guest);
+	if (NodeNameType::Array.Count != 2) { // 0xA8DA84
+		return false;
+	}
+	NullModemClass & modem = NullModemClass::Instance; // 0xA8EA70
+	ModemPacketType go; // zeroed
+	go.Command = 0x67;
+	unsigned response = modem.Response_Time(); // 0x5F1EE0
+	// The guest's (+0x10) when it heard one (not the 10000 the dialog
+	// starts with) and it is larger (compared unsigned).
+	if (GuestResponseTime != 10000 && response < static_cast<unsigned>(GuestResponseTime)) {
+		response = static_cast<unsigned>(GuestResponseTime);
+	}
+	go.ResponseTime = response; // +0x9A
+	GameOptionsClass::Instance.GameSpeed = session.Config.GameSpeed; // 0xA8EB60 from 0xA8B268
+	Game::Network::FrameSendRate = 5;  // 0xA8B554
+	Game::Network::LatencyFudge = 0;   // 0xA8DB9C
+	session.PrecalcMaxAhead = 0;        // 0xA8B56C
+	session.PrecalcDesiredFrameRate = 0; // 0xA8B570
+	if (session.CommProtocol == 2) { // 0xA8B24C
+		unsigned const ahead = ((response >> 3) + 4) / 5 * 5; // compared unsigned
+		Game::Network::MaxAhead = ahead > 10 ? static_cast<int>(ahead) : 10; // 0xA8B550
+	} else {
+		int const ahead = static_cast<int>(response >> 3); // compared signed
+		Game::Network::MaxAhead = ahead > 5 ? ahead : 5;
+	}
+	go.Stamp = static_cast<unsigned char>(session.unknown_28F8); // 0xA8DB30
+	modem.Send_Message(&go, sizeof go, 1); // 0x5F1BF0
+	char const * const file = "D:\\ra2mdpost\\ModemHst.cpp"; // 0x82C9A4
+	WideChar const * const text = StringTable::LoadString("TXT_SENDING_GO", nullptr, file, 0x9EC); // 0x82CBE4; 0x734E60
+	void * const dialog = UI::BeginStatusDialog(text, nullptr, nullptr); // 0x623230
+	if (dialog != nullptr) {
+		UI::FocusOnWindow(dialog); // 0x622800
+	}
+	int start = TickStopwatch::Instance.Value(); // 0x887338, read in line
+	for (;;) {
+		// The elapsed ticks are compared unsigned: while packets wait,
+		// until 1,800 ticks; then until 60 in all.
+		if (modem.Num_Send() != 0) { // 0x5F1EA0
+			if (static_cast<unsigned>(TickStopwatch::Instance.Value() - start) < 0x708) {
+				Game::CallBack(); // 0x48D080
+				Message_Pump();   // 0x5D4D50
+				modem.Service();  // 0x5F1C60
+				continue;
+			}
+		}
+		if (static_cast<unsigned>(TickStopwatch::Instance.Value() - start) >= 0x3C) {
+			break;
+		}
+		Game::CallBack();
+		Message_Pump();
+		modem.Service();
+	}
+	if (dialog != nullptr) {
+		UI::SetDialogStatus(dialog, StringTable::LoadString("TXT_WAITING_GO", nullptr, file, 0x9FD)); // 0x82CBD4; 0x623310
+	}
+	start = TickStopwatch::Instance.Value();
+	do {
+		Game::CallBack();
+		Message_Pump();
+		modem.Service();
+		alignas(4) unsigned char reply[0xFC] = {}; // the executable's are not cleared
+		int length = 0;
+		if (modem.Get_Message(reply, &length) > 0) { // 0x5F1C30
+			int command = 0;
+			std::memcpy(&command, reply, sizeof command);
+			if (command == 0x72) { // "Received GO message"
+				break;
+			}
+			if (command == 0x73) {
+				WideChar const * const cancel = StringTable::LoadString("TXT_CANCEL", nullptr, file, 0xA16); // 0x825FD0
+				WideChar const * const message = StringTable::LoadString("TXT_NO_EXPANSION_SCENARIO", nullptr, file, 0xA16); // 0x82CB70
+				WWMessageBox box(u" "); // 0x82083C
+				box.Process(message, cancel, nullptr, nullptr, false); // 0x5D3490
+				HeardAt = TickStopwatch::Instance.Value(); // +0x14
+				// "*** Guest doesn't have scenario!" Quirk kept: the status
+				// dialog is left open.
+				return false;
+			}
+			if (command == 0x6E) { // "About to call Send_Remote_File"
+				Send_Remote_File(scenario.FileName, 1, false, false); // 0x694760, its answer dropped
+				break;
+			}
+		}
+	} while (static_cast<unsigned>(TickStopwatch::Instance.Value() - start) < 0x4B0);
+	if (dialog != nullptr) {
+		UI::EndDialog(dialog); // 0x622720
+	}
+	modem.Init_Send_Queue(); // 0x5F19C0
+	session.InLobby = false;  // 0xA8D60E
+	scenario.TechLevel = session.Config.ScenarioIndex;
+	session.MPlayerCount = NodeNameType::Array.Count;
+	unsigned const bridges = static_cast<unsigned>(session.Config.BridgeDestruction) & 1u; // 0xA8B260
+	unsigned const truce = static_cast<unsigned>(session.Config.HarvesterTruce) & 1u;      // 0xA8B31D
+	EventClass::SpecialFlags = ((bridges << 4 | truce) << 11) | (EventClass::SpecialFlags & 0xFFFF77FFu) | 0xC0u;
+	Unsorted::CurrentFrame = 0; // 0xA8ED84
+	session.CommProtocol = 2;   // 0xA8B24C
+	scenario.SpecialFlags &= ~static_cast<unsigned>(ScenarioFlag::FixedAlliance);
+	session.Config.AlliesAllowed = true; // 0xA8B31C
+	// ScenarioFlags::Nothing (0x6B8B10): an empty function.
+	return true;
+}
+
+// gamemd 0x5B8CE0 ModemHost::ReadDialog() (?)
+bool ModemHost::ReadDialog()
+{
+	// The debug prints (0x4068E0) of each value are compiled out.
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	GameOptionsType & config = session.Config;
+	int const players = NetShare::MapPlayerCount(config.ScenarioIndex); // 0xA8B254; 0x5E6520
+	int needed = 2;
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x552)) {
+		needed = Position(bar) + 2;
+	}
+	if (players < needed) {
+		char const * const file = "D:\\ra2mdpost\\ModemHst.cpp"; // 0x82C9A4
+		WideChar const * const format = StringTable::LoadString("TXT_SCENARIO_TOO_SMALL", nullptr, file, 0x2F7); // 0x82C9FC
+		WideChar text[0x100];
+		Format(text, 0x100, format, players); // swprintf 0x7CA564
+		WideChar const * const ok = StringTable::LoadString("TXT_OK", nullptr, file, 0x2F8); // 0x825FB0
+		WWMessageBox box(u" "); // 0x82083C
+		box.Process(text, ok, nullptr, nullptr, false); // 0x5D3490
+		return false;
+	}
+	if (void * const box = Platform::Get_Dialog_Item(Window, 0x5C1)) {
+		// The executable's buffer is not cleared; a box that writes
+		// nothing leaves an empty name here.
+		WideChar name[0x15] = {};
+		Platform::Send_Message(box, 0x4B3, 0x14, reinterpret_cast<std::intptr_t>(name));
+		// WideToCharString with no limit (-1) into the 20-byte Handle;
+		// bounded here to 19 characters and the NUL.
+		WideToCharString(session.Handle, name, 0x13); // 0xA8B380; 0x735090
+	}
+	if (void * const combo = Platform::Get_Dialog_Item(Window, 0x405)) {
+		session.PlayerColor = static_cast<int>(Platform::Send_Message(combo, 0x147, 0, 0)); // CB_GETCURSEL; 0xA8B394
+	}
+	if (void * const combo = Platform::Get_Dialog_Item(Window, 0x667)) {
+		std::intptr_t const selected = Platform::Send_Message(combo, 0x147, 0, 0);
+		session.idxSide = static_cast<int>(Platform::Send_Message(combo, 0x150, static_cast<std::uintptr_t>(selected), 0)); // CB_GETITEMDATA; 0xA8B3AC
+	}
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x669)) {
+		config.UnitCount = Position(bar); // TBM_GETPOS; 0xA8B270
+	}
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x550)) {
+		Unsorted::TechLevel = Position(bar); // 0x822CF4
+	}
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x402)) {
+		config.Money = Position(bar); // 0xA8B25C
+	}
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x552)) {
+		config.AIPlayers = Position(bar); // 0xA8B274
+	}
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x529)) {
+		config.GameSpeed = 6 - Position(bar); // 0xA8B268
+	}
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x553)) {
+		config.AIDifficulty = Position(bar); // 0xA8B278
+	}
+	struct Box
+	{
+		int Id;
+		bool GameOptionsType::* Option;
+	};
+	// In the executable's order. The debug lines of SWAllowed and
+	// BuildOffAlly print ShortGame (compiled out).
+	static Box const boxes[] = {
+		{0x66B, &GameOptionsType::MCVRedeploy},       // 0xA8B320
+		{0x66A, &GameOptionsType::Bases},             // 0xA8B258
+		{0x54C, &GameOptionsType::Crates},            // 0xA8B261
+		{0x54D, &GameOptionsType::FogOfWar},          // 0xA8B31F
+		{0x624, &GameOptionsType::BridgeDestruction}, // 0xA8B260
+		{0x596, &GameOptionsType::HarvesterTruce},    // 0xA8B31D
+		{0x54E, &GameOptionsType::ShortGame},         // 0xA8B262
+		{0x69A, &GameOptionsType::SWAllowed},         // 0xA8B263
+		{0x69D, &GameOptionsType::BuildOffAlly},      // 0xA8B264
+		{0x551, &GameOptionsType::MultiEngineer},     // 0xA8B26C
+	};
+	for (Box const & entry : boxes) {
+		if (void * const box = Platform::Get_Dialog_Item(Window, entry.Id)) {
+			config.*entry.Option = Checked(box); // BM_GETCHECK is 1
+		}
+	}
+	return true;
+}
+
+namespace {
+
+// A trackbar given its range (TBM_SETRANGE 0x406, redrawn; `range` is the
+// maximum << 16 | the minimum) and position (TBM_SETPOS 0x405, redrawn).
+void Set_Bar(void * bar, std::uint32_t range, int position)
+{
+	Platform::Send_Message(bar, 0x406, 1, static_cast<std::intptr_t>(range));
+	Platform::Send_Message(bar, 0x405, 1, position);
+}
+
+// The trackbar range of `minimum`..`maximum`: the executable reads the low
+// word of each (a 16-bit load).
+std::uint32_t Range(int minimum, int maximum)
+{
+	return (static_cast<std::uint32_t>(maximum) & 0xFFFFu) << 16 | (static_cast<std::uint32_t>(minimum) & 0xFFFFu);
+}
+
+} // namespace
+
+// gamemd 0x5B4EE0 ModemGuest::InitDialog() (?)
+void ModemGuest::InitDialog()
+{
+	// The debug prints (0x4068E0) of each value are compiled out.
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	GameOptionsType & config = session.Config;
+	if (void * const box = Platform::Get_Dialog_Item(Window, 0x5C1)) { // GetDlgItem 0x7E14A8
+		Platform::Send_Message(box, 0xC5, 0x13, 0); // EM_LIMITTEXT; SendMessageA 0x7E14A4
+		Platform::Send_Message(box, 0x4B2, 0, reinterpret_cast<std::intptr_t>(CharToWideRing(session.Handle))); // 0xA8B380; 0x735120
+	}
+	if (void * const combo = Platform::Get_Dialog_Item(Window, 0x405)) {
+		Platform::Send_Message(combo, 0x14B, 0, 0); // CB_RESETCONTENT
+		static char const * const names[8] = {"TXT_GOLD", "TXT_RED", "TXT_BLUE", "TXT_GREEN", "TXT_ORANGE",
+			"TXT_SKY_BLUE", "TXT_PURPLE", "TXT_PINK"}; // 0x82C528 .. 0x82C4D4
+		for (int i = 0; i < 8; ++i) {
+			WideChar const * const name = StringTable::LoadString(names[i], nullptr, "D:\\ra2mdpost\\ModemGst.cpp",
+				0x118 + i); // 0x82C534; 0x734E60
+			Platform::Send_Message(combo, 0x4C1, static_cast<std::uintptr_t>(-1), reinterpret_cast<std::intptr_t>(name));
+		}
+		for (int i = 0; i < 8; ++i) {
+			Platform::Send_Message(combo, 0x498, static_cast<std::uintptr_t>(i), ColorValues[i]); // the swatches, 0x8316A8
+		}
+		session.PlayerColor = session.Color; // 0xA8B394 = 0xA8B3B4
+		Platform::Send_Message(combo, 0x14E, static_cast<std::uintptr_t>(session.PlayerColor), 0); // CB_SETCURSEL
+	}
+	if (void * const combo = Platform::Get_Dialog_Item(Window, 0x667)) {
+		Platform::Send_Message(combo, 0x14B, 0, 0); // CB_RESETCONTENT
+		for (int i = 0; i < HouseTypeClass::Array.Count; ++i) { // 0xA83C9C, the count read each turn
+			HouseTypeClass const * const house = HouseTypeClass::Array.Items[i];
+			if (house->Multiplay) { // +0x1A5
+				std::intptr_t const index = Platform::Send_Message(combo, 0x4C2, 0,
+					reinterpret_cast<std::intptr_t>(house->UIName)); // +0x60
+				Platform::Send_Message(combo, 0x151, static_cast<std::uintptr_t>(index), i); // CB_SETITEMDATA
+			}
+		}
+		int const selected = ComboData::Find(combo, -1, session.idxSide); // 0xA8B3AC; 0x776E10
+		Platform::Send_Message(combo, 0x14E, static_cast<std::uintptr_t>(static_cast<unsigned>(selected)), 0);
+	}
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x669)) {
+		RulesClass const & rules = *RulesClass::Instance; // 0x8871E0
+		Set_Bar(bar, Range(rules.MinUnitCount, rules.MaxUnitCount), config.UnitCount); // +0x1490, +0x1498; 0xA8B270
+	}
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x550)) {
+		Set_Bar(bar, 0xA0001, Unsorted::TechLevel); // 1..10; 0x822CF4
+	}
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x402)) {
+		RulesClass const & rules = *RulesClass::Instance;
+		Set_Bar(bar, Range(rules.MinMoney, rules.MaxMoney), config.Money); // +0x1480, +0x1488; 0xA8B25C
+	}
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x552)) {
+		Set_Bar(bar, 0x60000, config.AIPlayers); // 0..6; 0xA8B274
+	}
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x529)) {
+		Set_Bar(bar, 0x60000, 6 - config.GameSpeed); // 0xA8B268
+	}
+	if (void * const bar = Platform::Get_Dialog_Item(Window, 0x553)) {
+		Set_Bar(bar, 0x20000, config.AIDifficulty); // 0..2; 0xA8B278
+	}
+	struct Box
+	{
+		int Id;
+		bool GameOptionsType::* Option;
+	};
+	// In the executable's order (not ReadDialog's).
+	static Box const boxes[] = {
+		{0x66B, &GameOptionsType::MCVRedeploy},       // 0xA8B320
+		{0x66A, &GameOptionsType::Bases},             // 0xA8B258
+		{0x54E, &GameOptionsType::ShortGame},         // 0xA8B262
+		{0x69A, &GameOptionsType::SWAllowed},         // 0xA8B263
+		{0x69D, &GameOptionsType::BuildOffAlly},      // 0xA8B264
+		{0x551, &GameOptionsType::MultiEngineer},     // 0xA8B26C
+		{0x54C, &GameOptionsType::Crates},            // 0xA8B261
+		{0x54D, &GameOptionsType::FogOfWar},          // 0xA8B31F
+		{0x624, &GameOptionsType::BridgeDestruction}, // 0xA8B260
+		{0x596, &GameOptionsType::HarvesterTruce},    // 0xA8B31D
+	};
+	for (Box const & entry : boxes) {
+		if (void * const box = Platform::Get_Dialog_Item(Window, entry.Id)) {
+			Platform::Send_Message(box, 0xF1, config.*entry.Option ? 1 : 0, 0); // BM_SETCHECK: the byte is 1
+		}
+	}
+	VersionClass::Instance.Init_Clipping(); // 0xA8ECE0; 0x74FD50
+	if (ModemLobby::Preview != nullptr) { // 0xAC1154
+		delete ModemLobby::Preview; // ~PreviewClass 0x6406F0, operator delete 0x7C8B3D
+		ModemLobby::Preview = nullptr;
+	}
+	char * const connect = NullModemDialogs::ConnectText; // 0xAC1288
+	// strlen in the executable; bounded here to the 80-byte array (the
+	// same length for any text that ends inside it).
+	if (strnlen(connect, sizeof NullModemDialogs::ConnectText) > 0x4E) {
+		connect[0x4F] = 0; // 0xAC12D7
+	}
+	if (connect[0] != 0) {
+		// Show_Chat (0x5B6EB0) inlined with the empty wide string (0x887734)
+		// as the text: its null test always passes.
+		WideChar wide[0x400]; // the executable's 2,048-byte buffer
+		// CharToWideString (0x735060) with no limit (-1); bounded here to
+		// the buffer (the text is at most 79 characters).
+		CharToWideString(wide, connect, 0x3FF);
+		if (void * const list = Platform::Get_Dialog_Item(Window, 0x53F)) {
+			WideChar shown[0x100];
+			Format(shown, 0x100, u"[%s] %s", wide, u""); // 0x81B460; swprintf 0x7CA564
+			NetShare::List_Add_Text(NoColorValue, shown, list); // 0x7EEF44; 0x5E2820
+		}
+	}
+	connect[0] = 0;
+	NullModemClass::Instance.Reset_Response_Time(true); // 0xA8EA70; 0x5F1F00
+	session.InLobby = true;                              // 0xA8D60E
+	NetShare::DeleteNodes(NodeNameType::Array);          // 0xA8DA74; 0x5C6120
+	config.MapDescription[0] = 0;                        // 0xA8B322
 }

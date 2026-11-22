@@ -4,11 +4,13 @@
 // Wave 20b, middle range: MapSeedClass::Load (?) and
 // LoadOptionsClass::LoadDialog. Expected values by hand from the
 // disassembly: a name goes to the vtable's slot 1, no name to the load
-// dialog (Mode 1, no description, then the dialog run 0x558DD0, here a
-// handler).
+// dialog (Mode 1, no description, then the dialog run 0x558DD0, real
+// since wave 22a, seen asking for its template).
 #include "mapseed/mapseedclass.h"
 
-#include "runtime/pending.h"
+#include "platform/windowops.h"
+
+#include <cstdint>
 
 #include <cstdio>
 #include <cstring>
@@ -41,24 +43,38 @@ public:
 	bool Answer = false;
 };
 
+// The dialog run (LoadOptionsClass::Process, 0x558DD0, converted in wave
+// 22a) is seen where it asks for its template: what it asked and the
+// fields then. No template is found, so it makes no dialog and answers
+// false (a whole run is tests/w22a_loadprocess_test.cpp).
 struct DialogSeen
 {
 	int Calls = 0;
-	LoadOptionsClass * Self = nullptr;
+	unsigned Template = 0;
 	unsigned Mode = 0;
 	WideChar const * Description = nullptr;
-	unsigned Answer = 0;
 } dialog;
+
+LoadOptionsClass * Watched = nullptr;
+
+void Install()
+{
+	Platform::FindResourceHandler = [](void *, char const * name, char const *) -> void * {
+		++dialog.Calls;
+		dialog.Template = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(name) & 0xFFFF);
+		if (Watched != nullptr) {
+			dialog.Mode = Watched->Mode;
+			dialog.Description = Watched->Description;
+		}
+		return nullptr;
+	};
+}
 
 void TestLoadWithName()
 {
-	Pending::Handler run(0x558DD0, [](LoadOptionsClass * self) -> bool {
-		++dialog.Calls;
-		dialog.Self = self;
-		return true;
-	});
 	dialog = {};
 	Probe seed;
+	Watched = &seed;
 	char const name[] = "W20M.SED";
 	seed.Answer = true;
 	Check("name: slot 1's answer (true)", seed.Load(name));
@@ -67,59 +83,48 @@ void TestLoadWithName()
 	Check("name: slot 1's answer (false)", !seed.Load(name) && seed.Calls == 2);
 	Check("name: no dialog", dialog.Calls == 0);
 	Check("name: the mode left", seed.Mode == 0 && seed.Description == seed.DescriptionBuffer);
+	Watched = nullptr;
 }
 
 void TestLoadWithoutName()
 {
-	Pending::Handler run(0x558DD0, [](LoadOptionsClass * self) -> bool {
-		++dialog.Calls;
-		dialog.Self = self;
-		dialog.Mode = self->Mode;
-		dialog.Description = self->Description;
-		return dialog.Answer != 0;
-	});
 	dialog = {};
 	Probe seed;
+	Watched = &seed;
 	seed.Mode = 3;
-	dialog.Answer = 1;
-	Check("no name: the dialog's answer (true)", seed.Load(nullptr));
+	Check("no name: the dialog's answer (no dialog: false)", !seed.Load(nullptr));
 	Check("no name: slot 1 not called", seed.Calls == 0);
-	Check("no name: the dialog run on this one", dialog.Calls == 1 && dialog.Self == &seed);
+	Check("no name: the load dialog's template asked", dialog.Calls == 1 && dialog.Template == 0xB7);
 	Check("no name: Mode 1 and no description when it runs", dialog.Mode == 1 && dialog.Description == nullptr);
-	Check("no name: the fields left so", seed.Mode == 1 && seed.Description == nullptr);
-	dialog.Answer = 0;
-	Check("no name: the dialog's answer (false)", !seed.Load(nullptr) && dialog.Calls == 2);
+	Check("no name: the fields left so", seed.Mode == 1 && seed.Description == nullptr && seed.Result == -1);
+	Watched = nullptr;
 }
 
 void TestLoadDialog()
 {
-	Pending::Handler run(0x558DD0, [](LoadOptionsClass * self) -> bool {
-		++dialog.Calls;
-		dialog.Self = self;
-		dialog.Mode = self->Mode;
-		dialog.Description = self->Description;
-		return dialog.Answer != 0;
-	});
 	dialog = {};
 	LoadOptionsClass options;
+	Watched = &options;
 	options.Mode = 2;
 	static WideChar const text[] = u"x";
 	options.Description = text;
-	dialog.Answer = 1;
-	Check("dialog: the run's answer", options.LoadDialog());
-	Check("dialog: Mode 1, no description", dialog.Calls == 1 && dialog.Self == &options && dialog.Mode == 1
+	Check("dialog: the run's answer (no dialog: false)", !options.LoadDialog());
+	Check("dialog: Mode 1, no description", dialog.Calls == 1 && dialog.Template == 0xB7 && dialog.Mode == 1
 		&& dialog.Description == nullptr);
 	Check("dialog: the other fields left", std::strcmp(options.Extension, "SAV") == 0
 		&& options.SpaceRequirement == 0x800);
+	Watched = nullptr;
 }
 
 } // namespace
 
 int main()
 {
+	Install();
 	TestLoadWithName();
 	TestLoadWithoutName();
 	TestLoadDialog();
+	Platform::FindResourceHandler = nullptr;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

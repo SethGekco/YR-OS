@@ -9,11 +9,12 @@
 // manager's deletes the serial port object). The serial port object is a
 // WinModemClass whose virtual slots a test records and scripts (its
 // non-virtual port close and write go through a stand-in Platform::Comm
-// device that records them); the registry's modem (0x5BB6E0) is a
-// recorder that gives each modem strings of its own, the last one a tag
-// telling the modems apart; the modem's destructor (0x5BBEE0, converted in
-// wave 17b) frees them, and the test's own operator delete reports the tags
-// freed; the delay is the real Delay_Ticks (0x4A50A0, converted in
+// device that records them); the registry's modem (0x5BB6E0, converted
+// in wave 22a by the lobby pass) is read for real from the lobby's key tree
+// (lobby/registrykeys) set up with Windows 95's layout, each modem's
+// FlowControl_Hard a tag telling the modems apart; the modem's destructor
+// (0x5BBEE0, converted in wave 17b) frees them, and the test's own
+// operator new and delete report the tags freed; the delay is the real Delay_Ticks (0x4A50A0, converted in
 // wave 17b: its 53 ticks are timed on the system clock). Expected values
 // by hand from the pseudocode and the disassembly.
 // VERIFIES 0x5F16E0 (NullModemClass::Init(int, int, char *, int, char, int, int))
@@ -33,9 +34,10 @@
 #include "ipx/connectionclass.h"
 #include "ipx/nullmodemclass.h"
 #include "ipx/nullmodemconnclass.h"
+#include "lobby/registrykeys.h"
 #include "messagelist/messagelistclass.h"
 #include "platform/comm.h"
-#include "runtime/pending.h"
+#include "platform/osversion.h"
 #include "runtime/systemtimer.h"
 #include "serial/winmodemclass.h"
 #include "session/sessionclass.h"
@@ -50,7 +52,8 @@
 #include <vector>
 
 // The test's own operator new and delete (plain malloc and free): every
-// block freed is shown to the watcher a test installs.
+// block made and freed is shown to the watchers a test installs.
+void (*NewWatcher)(void *, std::size_t) = nullptr;
 void (*FreeWatcher)(void *) = nullptr;
 
 void * operator new(std::size_t size)
@@ -58,6 +61,9 @@ void * operator new(std::size_t size)
 	void * const block = std::malloc(size != 0 ? size : 1);
 	if (block == nullptr) {
 		throw std::bad_alloc();
+	}
+	if (NewWatcher != nullptr) {
+		NewWatcher(block, size);
 	}
 	return block;
 }
@@ -221,9 +227,12 @@ struct Port
 	}
 };
 
-// The registry's modems (0x5BB6E0): index 0 "Hayes" on COM3, index 1
-// none, index 2 "Rockwell" on COM5, the rest "Other" on COM9. Each gets a
-// tag block of its own (FlowControlHard, +0x18); the destructor (0x5BBEE0)
+// The registry's modems, read by the real 0x5BB6E0 from the lobby's key
+// tree with Windows 95's layout (System\CurrentControlSet\Services\Class
+// \Modem\NNNN): modem 0000 "Hayes" on COM3, no 0001, 0002 "Rockwell" on
+// COM5, the rest "Other" on COM9. Each modem's Settings FlowControl_Hard is
+// a tag "t<index>" (a block of 4 bytes: the value's 3 and the NUL added;
+// the test's own tags 3) telling the modems apart; the destructor (0x5BBEE0)
 // freeing a tag records the modem as unmade.
 char * Copy(char const * text)
 {
@@ -235,27 +244,56 @@ char * Copy(char const * text)
 struct Registry
 {
 	static inline Registry * Active = nullptr;
-	std::vector<int> Made;
 	std::vector<std::string> Unmade;
-	std::map<ModemRegistryEntry const *, int> Index;
-	std::map<void const *, int> Tags;
+	std::map<void const *, std::size_t> Small;
 	bool Inside = false;
+	bool WasWin9x = false;
 
 	Registry()
 	{
+		WasWin9x = OSVersionClass::Instance.IsWin9x;
+		OSVersionClass::Instance.IsWin9x = true;
+		RegistryKeys::Clear();
+		std::string const base = "System\\CurrentControlSet\\Services\\Class\\Modem\\";
+		for (int index = 0; index < 10; ++index) {
+			if (index == 1) {
+				continue;
+			}
+			char number[8];
+			std::snprintf(number, sizeof number, "%04d", index);
+			std::string const modem = base + number;
+			char const * const name = index == 0 ? "Hayes" : index == 2 ? "Rockwell" : "Other";
+			char const * const port = index == 0 ? "COM3" : index == 2 ? "COM5" : "COM9";
+			RegistryKeys::Set_String(RegistryKeys::LocalMachine, modem.c_str(), "Model", name);
+			RegistryKeys::Set_String(RegistryKeys::LocalMachine, modem.c_str(), "AttachedTo", port);
+			std::string const tag = "t" + std::to_string(index);
+			RegistryKeys::Set_String(RegistryKeys::LocalMachine, (modem + "\\Settings").c_str(), "FlowControl_Hard",
+				tag.c_str());
+		}
 		Active = this;
+		NewWatcher = [](void * block, std::size_t size) { Active->Made(block, size); };
 		FreeWatcher = [](void * block) { Active->Freed(block); };
 	}
 	~Registry()
 	{
+		NewWatcher = nullptr;
 		FreeWatcher = nullptr;
 		Active = nullptr;
+		RegistryKeys::Clear();
+		OSVersionClass::Instance.IsWin9x = WasWin9x;
 	}
 	char * Tag(int index)
 	{
-		char * const tag = Copy("t");
-		Tags[tag] = index;
-		return tag;
+		return Copy(("t" + std::to_string(index)).c_str());
+	}
+	void Made(void * block, std::size_t size)
+	{
+		if (Inside || size > 4) {
+			return;
+		}
+		Inside = true;
+		Small[block] = size;
+		Inside = false;
 	}
 	void Freed(void * block)
 	{
@@ -263,32 +301,17 @@ struct Registry
 			return;
 		}
 		Inside = true;
-		auto const found = Tags.find(block);
-		if (found != Tags.end()) {
+		auto const found = Small.find(block);
+		if (found != Small.end()) {
+			char const * const text = static_cast<char const *>(block);
+			if (found->second >= 3 && text[0] == 't' && text[1] >= '0' && text[1] <= '9' && text[2] == 0) {
+				Unmade.push_back(std::string(1, text[1]));
+			}
 			// Forgotten at once: the block may come back for another string.
-			Unmade.push_back(std::to_string(found->second));
-			Tags.erase(found);
+			Small.erase(found);
 		}
 		Inside = false;
 	}
-	Pending::Handler make{0x5BB6E0, [this](ModemRegistryEntry * self, int index) {
-		Made.push_back(index);
-		Index[self] = index;
-		if (index == 0) {
-			self->Name = Copy("Hayes");
-			self->Port = Copy("COM3");
-		} else if (index == 1) {
-			self->Name = nullptr;
-			self->Port = nullptr;
-		} else if (index == 2) {
-			self->Name = Copy("Rockwell");
-			self->Port = Copy("COM5");
-		} else {
-			self->Name = Copy("Other");
-			self->Port = Copy("COM9");
-		}
-		self->FlowControlHard = Tag(index);
-	}};
 };
 
 void TestInit()
@@ -340,18 +363,19 @@ void TestInit()
 		Calls.clear();
 		m.Init(1, 0, "Rockwell", 19200, 0, 8, 1);
 		Check("Init: a modem by name", Calls == std::vector<std::string>{"open COM5 19200 0 8 1"});
-		Check("Init: the modems looked at", registry.Made == std::vector<int>{0, 1, 2}
-			&& registry.Unmade == std::vector<std::string>{"0", "1"} && m.unknown_34 != nullptr
-			&& registry.Index[m.unknown_34] == 2);
-		// Not found: the one kept first unmade, all ten looked at, the name
-		// itself the port.
-		registry.Made.clear();
+		// Modem 0 unmade, 0001 (no key, every string null) unmade with no tag,
+		// 0002 kept.
+		Check("Init: the modems looked at", registry.Unmade == std::vector<std::string>{"0"}
+			&& m.unknown_34 != nullptr && Text(m.unknown_34->Name) == "Rockwell"
+			&& Text(m.unknown_34->FlowControlHard) == "t2");
+		// Not found: the one kept first unmade, all ten looked at (0001 with
+		// no tag), the name itself the port.
 		registry.Unmade.clear();
 		Calls.clear();
 		m.Init(1, 0, "Nobody", 19200, 0, 8, 1);
 		Check("Init: no such modem", Calls == std::vector<std::string>{"open Nobody 19200 0 8 1"});
-		Check("Init: all ten unmade", registry.Made.size() == 10 && registry.Unmade.size() == 11
-			&& registry.Unmade[0] == "2" && registry.Unmade[10] == "9" && m.unknown_34 == nullptr);
+		Check("Init: all ten unmade", registry.Unmade == std::vector<std::string>{"2", "0", "2", "3", "4", "5", "6",
+			"7", "8", "9"} && m.unknown_34 == nullptr);
 	}
 
 	// Without a port object one is made (a real one: the device refuses).
@@ -391,8 +415,8 @@ void TestDetectPort()
 	port.modem->OpenResult = 3;
 	Check("Detect_Port: a modem", m.Detect_Port(&settings) == 0
 		&& Calls == std::vector<std::string>{"open COM3 38400 0 8 1", "device close 3"});
-	Check("Detect_Port: the modem kept", registry.Made == std::vector<int>{0} && registry.Unmade.empty()
-		&& m.unknown_34 != nullptr);
+	Check("Detect_Port: the modem kept", registry.Unmade.empty() && m.unknown_34 != nullptr
+		&& Text(m.unknown_34->Name) == "Hayes" && Text(m.unknown_34->FlowControlHard) == "t0");
 	delete m.unknown_34;
 	m.unknown_34 = nullptr;
 
@@ -530,7 +554,6 @@ void TestDestructor()
 		port.modem->PortHandle = 6;
 		NullModemClass * m = new NullModemClass(2, 2, 20, Magic);
 		m->unknown_34 = new ModemRegistryEntry;
-		registry.Index[m->unknown_34] = 4;
 		m->unknown_34->FlowControlHard = registry.Tag(4);
 		m->Connection = new NullModemConnClass(2, 2, 20, Magic);
 		m->PortHandle = 3;

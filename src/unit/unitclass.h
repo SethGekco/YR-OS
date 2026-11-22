@@ -784,6 +784,17 @@ public:
 	// x 900 plus 0 to 2. Anything else hunts as a foot (0x4D5350).
 	int Mission_Hunt() override;
 
+	// Slot 137 (+0x224), Mission_Harvest (wave 22a; unit/unitharvest.cpp).
+	// A slave miner (ResourceGatherer and ResourceDestination with a slave
+	// manager) relocates (0x6B0DB0). A vehicle that is neither Harvester
+	// nor Weeder answers 450. Otherwise, without a building of a Dock type
+	// owned by its house it queues Guard (1); with one it runs the harvest
+	// steps of MissionStatus: 0 look for ore or weeds, 1 load (the load
+	// animation's 9 stages, then Harvesting), 2 head for a dock, 3 Enter
+	// it, 4 no ore found: Repair or Hunt when useless, off a refinery, then
+	// Guard. See the definition.
+	int Mission_Harvest() override;
+
 	// Slot 93 (+0x174), YRpp Scatter: a unit that may scatter (not
 	// teleporting, its mission allows it unless `ignoreMission`, not
 	// turning, not heading anywhere unless `ignoreDestination`, not

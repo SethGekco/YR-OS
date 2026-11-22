@@ -1,0 +1,165 @@
+// The online code's waiting dialog and the modal loop (wol/waitdialog.h),
+// wave 22w.
+
+#include "wol/waitdialog.h"
+
+#include "convert/convertclass.h"
+#include "file/filesystem.h"
+#include "platform/com.h"
+#include "platform/sleep.h"
+#include "platform/window.h"
+#include "platform/wintimer.h"
+#include "platform/windowops.h"
+#include "runtime/pending.h"
+#include "session/wol.h"
+#include "ui/dialogshims.h"
+#include "ui/inputmanagerclass.h"
+#include "ui/ownerdraw.h"
+#include "ui/titlepicture.h"
+#include "ui/ui.h"
+#include "wol/eventsinks.h"
+
+bool OwnerDraw::WaitCycloAllocated = false;          // 0xB0FC73
+BytePalette * OwnerDraw::WaitCycloPalette = nullptr; // 0xB0FC74
+bool OwnerDraw::WaitCycloLoaded = false;             // 0xB0FC7C
+
+int WOL::WaitDialogDelay = 7000; // 0x84A248
+
+// gamemd 0x72CBA0 OwnerDraw::Load_Wait_Cyclo() (?)
+void OwnerDraw::Load_Wait_Cyclo()
+{
+	if (!WaitCycloLoaded) {
+		WaitCycloShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("WAITCYLO.SHP", WaitCycloAllocated)); // 0x845540; 0x4A38D0
+		ConvertClass::CreateFromFile("WAITCYLO.PAL", WaitCycloPalette, WaitCycloConvert); // 0x845530; 0x72ADE0
+		WaitCycloLoaded = true;
+	}
+}
+
+namespace {
+
+bool On_Stack(void * dialog)
+{
+	for (int i = 0; i < UI::DialogCount; ++i) { // 0xB72F50
+		if (UI::DialogStack[i].Window == dialog) { // 0xB72D28
+			return true;
+		}
+	}
+	return false;
+}
+
+} // namespace
+
+// gamemd 0x7759E0 WOL::Run_Modal_Dialog(void *, bool (*)(), int, bool, bool) (?)
+int WOL::Run_Modal_Dialog(void * dialog, bool (*service)(), int unused, bool foreground, bool show)
+{
+	(void)unused;
+	if (foreground) {
+		Platform::Set_Foreground_Window(dialog);
+		Platform::Send_Message(dialog, 0x4A9, 0, 1);
+	}
+	if (show) {
+		Platform::Show_Window(dialog, 1); // SW_SHOWNORMAL
+	}
+	while (On_Stack(dialog)) {
+		if (service != nullptr && service()) { // `cmp al, 1`
+			UI::CloseDialog(dialog, 2); // 0x7757E0
+		}
+		if (!ChatMuted) { // 0xB77DC1
+			Refresh_Dialog_Frame(false); // 0x532100
+		}
+		++MessagePumpCount; // 0xAA0430
+		Platform::Message message{};
+		if (Peek_Message(&message, nullptr, 0, 0, 1) != 0) { // 0x53E770; PM_REMOVE
+			for (;;) {
+				Platform_TranslateMessage(&message); // 0x7E14BC
+				Platform_DispatchMessage(&message);  // 0x7E14C0
+				if (!On_Stack(dialog) || Peek_Message(&message, nullptr, 0, 0, 1) == 0) {
+					break;
+				}
+			}
+		}
+		Platform::Sleep_For(0); // 0x7E11F0
+	}
+	if (foreground) {
+		Platform::Send_Message(dialog, 0x4A9, 0, 0);
+	}
+	return UI::DialogResult; // 0xB72F4C
+}
+
+// The executable's 0x792CF0 (not in the ledger, no marker).
+std::intptr_t WOL::Wait_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	switch (message) {
+	case 0x2: // WM_DESTROY
+		Platform::Timer_Kill(dialog, 0x45); // 0x7E148C
+		return 0;
+	case 0xF: // WM_PAINT
+		OwnerDraw::Paint(dialog);             // 0x621E90
+		OwnerDraw::RunPendingFadeOut(dialog); // 0x607FD0
+		Platform::Validate_Rect(dialog, nullptr); // 0x7E1478
+		return 0;
+	case 0x14: // WM_ERASEBKGND
+		return 1;
+	case 0x2B: // WM_DRAWITEM
+		OwnerDraw::DrawItem(reinterpret_cast<OwnerDraw::DrawItemStruct const *>(lParam)); // 0x6213A0
+		return 1;
+	case 0x111: // WM_COMMAND
+		switch (wParam & 0xFFFF) {
+		case 0x58D:
+			Platform::Set_Event(Events[EventAbort]); // 0x7E1234; 0xB73684
+			UI::CloseDialog(dialog, 1);              // 0x7757E0
+			return 0;
+		case 0x58E:
+			Open_Browser_Dialog("NetStatus"); // 0x84BBF8; 0x773E90
+			return 0;
+		default:
+			return 0;
+		}
+	case 0x113: // WM_TIMER
+		if (wParam == 0x45) {
+			Platform::Show_Window(dialog, 5); // SW_SHOW; 0x7E1498
+			Platform::Timer_Kill(dialog, 0x45);
+		}
+		return 0;
+	case 0x497:
+		Platform::Send_Message(dialog, 0x4A9, 0, 1);
+		Platform::Timer_Set(dialog, 0x45, static_cast<unsigned>(WaitDialogDelay)); // 0x7E1494; 0x84A248
+		OwnerDraw::MarkDialog(dialog); // 0x608440
+		{
+			void * const control = Platform::Get_Dialog_Item(dialog, 0x7A9); // 0x7E14A8
+			Platform_PostMessage(control, 0x4D5, 0, 0); // 0x7E14AC
+			Platform_PostMessage(control, 0x4D3, 0, 0);
+		}
+		return 0;
+	default: // WM_INITDIALOG included
+		return 0;
+	}
+}
+
+// gamemd 0x792E90 WOL::Set_Wait_Text(WideChar const *) (?)
+void WOL::Set_Wait_Text(WideChar const * text)
+{
+	if (void * const dialog = UI::FindDialog(0xC4)) { // 0x775940
+		Platform::Send_Dialog_Item_Message(dialog, 0x5B2, 0x4B2, 0, reinterpret_cast<std::intptr_t>(text)); // 0x7E1490
+	}
+}
+
+// gamemd 0x792EC0 WOL::Answer_Arrived(unsigned) (?)
+void WOL::Answer_Arrived(unsigned bit)
+{
+	if (void * const dialog = UI::FindDialog(0xC4)) { // 0x775940
+		AwaitedAnswers &= ~bit; // 0xB77DC8
+		if (AwaitedAnswers == 0) {
+			UI::CloseDialog(dialog, 0); // 0x7757E0
+		}
+	}
+	if (void * const field = Platform::Get_Dialog_Item(UI::GetTopDialog(), 0x540)) { // 0x775B10; 0x7E14A8
+		Platform::Set_Focus(field); // 0x7E13CC
+	}
+}
+
+// pending 0x773E90 WOL::Open_Browser_Dialog(char const *) (?)
+void WOL::Open_Browser_Dialog(char const * topic)
+{
+	Pending::Call<void>(0x773E90, topic);
+}

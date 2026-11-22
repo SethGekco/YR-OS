@@ -4652,7 +4652,7 @@ inline constexpr int g_abfeb8 = 128; // gamemd 0x5d8f50
 inline constexpr int g_abfebc = 128; // gamemd 0x5d8f50
 // 0xabfec0
 inline constexpr int g_abfec0 = 0; // gamemd 0x5d8f50
-// 0xabfec8: also declared in src/session/netsharepreview.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h
+// 0xabfec8: also declared in src/session/netsharepreview.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp
 inline constexpr int g_abfec8 = 0; // gamemd 0x5d8f90
 // 0xabfecc: also declared in src/winsock/firewallhelperclass.h
 inline constexpr int g_abfecc = 0; // gamemd 0x5d8f90
@@ -6042,7 +6042,7 @@ inline constexpr int g_b0b5ac = 0; // gamemd 0x6af100
 inline constexpr int g_b0b5b0 = 0; // gamemd 0x6af100
 // 0xb0b5b4
 inline constexpr int g_b0b5b4 = 0; // gamemd 0x6af100
-// 0xb0b5b8: also declared in src/spawn/slavemanagerclass.cpp
+// 0xb0b5b8: also declared in src/spawn/slavemanagerclass.cpp, src/spawn/slavemanagerclass.h
 inline constexpr short g_b0b5b8 = 0; // gamemd 0x6af0b0
 // 0xb0b5ba
 inline constexpr short g_b0b5ba = 0; // gamemd 0x6af0b0
@@ -7394,9 +7394,9 @@ inline constexpr int g_b1cfac = 0; // gamemd 0x735370
 inline constexpr int g_b1cfb0 = 0; // gamemd 0x735370
 // 0xb1cfb4
 inline constexpr int g_b1cfb4 = 0; // gamemd 0x735370
-// 0xb1cfb8: also declared in src/unit/unitclass.h, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitdestination.cpp, src/unit/unitposition.cpp, src/unit/unitslots13.cpp, src/unit/unitslots19.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp
+// 0xb1cfb8: also declared in src/unit/unitclass.h, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitdestination.cpp, src/unit/unitharvest.cpp, src/unit/unitposition.cpp, src/unit/unitslots13.cpp, src/unit/unitslots19.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp
 inline constexpr short g_b1cfb8 = 0; // gamemd 0x735320
-// 0xb1cfba
+// 0xb1cfba: also declared in src/unit/unitharvest.cpp
 inline constexpr short g_b1cfba = 0; // gamemd 0x735320
 // 0xb1cfc0: from [0xb1cfa8]=0; also declared in src/techno/technodraw.cpp, src/techno/technovoxel.cpp, src/unit/unitclass.h, src/unit/unitdrawshp.cpp, src/unit/unitdrawvxl.cpp, src/unit/unitslots.cpp
 inline constexpr int g_b1cfc0 = 0; // gamemd 0x735390

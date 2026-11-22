@@ -130,4 +130,12 @@ void Echo(char character);
 // behavior.
 int Abort();
 
+// (?) The connection dialog's three port buttons (0x653, 0x654, 0x655)
+// enabled when the session's serial settings (SerialDefaults) name a port,
+// an IRQ and a baud rate (Port not 0, IRQ and Baud not -1) and that port
+// can be used (NullModemClass::Detect_Port answers 0); disabled otherwise
+// (0x5EFF70, the dialog in ECX; wave 22a). Each only when the dialog has
+// it. Named by behavior.
+void Enable_Port_Buttons(void * dialog);
+
 } // namespace NullModemDialogs

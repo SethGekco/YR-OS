@@ -2019,6 +2019,25 @@ template void DynamicVectorClass<ScoutStruct>::Clear();
 template void VectorClass<bool>::Clear();
 // gamemd 0x50E700 DynamicVectorClass<bool>::Clear()
 template void DynamicVectorClass<bool>::Clear();
+// The rest of the bool vectors' functions (wave 22a): the templates'
+// bodies with one-byte elements.
+// gamemd 0x50F9A0 VectorClass<bool>::operator==(VectorClass<bool> const &) const
+template bool VectorClass<bool>::operator==(VectorClass<bool> const &) const;
+// gamemd 0x50F9E0 VectorClass<bool>::SetCapacity(int, bool *)
+template bool VectorClass<bool>::SetCapacity(int, bool *);
+// gamemd 0x50FB20 DynamicVectorClass<bool>::SetCapacity(int, bool *)
+template bool DynamicVectorClass<bool>::SetCapacity(int, bool *);
+// gamemd 0x50FAC0 VectorClass<bool>::FindItemIndex(bool const &) const
+template int VectorClass<bool>::FindItemIndex(bool const &) const;
+// gamemd 0x50FBD0 DynamicVectorClass<bool>::FindItemIndex(bool const &) const
+template int DynamicVectorClass<bool>::FindItemIndex(bool const &) const;
+// gamemd 0x50FB00 VectorClass<bool>::GetItemIndex(bool const *) const
+// gamemd 0x50E730 VectorClass<bool>::GetItemIndex(bool const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<bool>::GetItemIndex(bool const *) const;
+// gamemd 0x50E750 VectorClass<bool>::GetItem(int) const
+template bool VectorClass<bool>::GetItem(int) const;
+// gamemd 0x50E830 DynamicVectorClass<TeamTypeClass const *>::DynamicVectorClass(DynamicVectorClass<TeamTypeClass const *> const &) (as 0x4779E0)
+template DynamicVectorClass<TeamTypeClass const *>::DynamicVectorClass(DynamicVectorClass<TeamTypeClass const *> const &);
 // gamemd 0x510550 VectorClass<BuildingClass *>::VectorClass(int, BuildingClass * *)
 template VectorClass<BuildingClass *>::VectorClass(int, BuildingClass * *);
 // gamemd 0x510500 VectorClass<SuperClass *>::VectorClass(int, SuperClass * *)

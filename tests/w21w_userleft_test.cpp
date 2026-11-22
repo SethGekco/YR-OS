@@ -18,10 +18,14 @@
 // refresh (0x781480, converted in wave 21b) is counted by the emptyings
 // (LB_RESETCONTENT) of the lobby's channel list (0x6EE, a stand-in box);
 // it gives the lobby's input the focus when the lobby is on top. The
-// seams it reaches (the lists' refresh 0x783C80, the lobby choice
-// 0x788180 that the converted lobby join 0x788A30 reaches, answered -1,
-// and the map description's packing 0x7B82E0 that WOL::Options_Text
-// reaches, answered "DESC") are answered by handlers;
+// lists' refresh it reaches (0x783C80, real since wave 22w) is seen by
+// what it does: with a setup dialog up (0xC2, 0xC9) that dialog's rows
+// refreshed without `full` (the options text kept first: OldOptionsText
+// is the one the test put in OptionsText exactly when that ran once);
+// with the chat dialog (0x6B) up nothing; else the user list (0x53E) of
+// the lobby (0x113) emptied (LB_RESETCONTENT counted on a stand-in);
+// the map description's packing (0x7B82E0, real since wave 22w)
+// is looked for in the options text;
 // the slots' tokens are NetShare::PlaceholderCode's (converted). Expected
 // values by hand from the disassembly.
 // VERIFIES 0x785740
@@ -37,7 +41,6 @@
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
 #include "runtime/dictionary.h"
-#include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -96,6 +99,8 @@ char ModeList = 0; // control 0x6EB
 char PingWindows[8] = {}; // controls 0x754..0x75B
 W20wChat::Box Output; // control 0x53F
 W20wChat::Box ChannelBox; // the lobby's channel list (0x6EE)
+char UserList = 0; // the lobby's user list (0x53E)
+int UserListResets = 0; // its LB_RESETCONTENTs
 
 std::vector<std::pair<void *, int>> Asked; // GetDlgItem's questions
 std::vector<int> PingRows;                 // the ping controls asked, by row
@@ -116,6 +121,9 @@ void * Item(void * dialog, int id)
 		return &ChannelBox;
 	default:
 		break;
+	}
+	if (dialog == &Lobby && id == 0x53E) {
+		return &UserList;
 	}
 	if (id >= 0x754 && id <= 0x75B) {
 		PingRows.push_back(id - 0x754);
@@ -146,6 +154,9 @@ std::intptr_t Send(void * window, unsigned message, std::uintptr_t, std::intptr_
 	}
 	if (window == &ModeList && message == 0x199) {
 		return SelectedMode;
+	}
+	if (window == &UserList && message == 0x184) {
+		++UserListResets;
 	}
 	return 0;
 }
@@ -280,29 +291,40 @@ struct Mode : MPGameModeClass
 	void vt_entry_90() override { ++Calls; }
 };
 
-// The seams' handlers for a test's life: the refreshes (keep, flag)
-// recorded, the channel lists and lobby choices counted, the map description
-// packed for WOL::Options_Text answered "DESC" (counted).
+// The map description packed as WOL::Options_Text packs it.
+std::string Packed()
+{
+	WideWstring const wide(reinterpret_cast<WideChar const *>(SessionClass::Instance.Config.MapDescription));
+	Wstring const packed = Wstring::PackedFromWide(wide);
+	return packed.PeekBuffer() != nullptr ? packed.PeekBuffer() : "";
+}
+
+// What the refreshes did, for a test's life: the channel lists counted,
+// the lobby's user lists counted, the setup dialog's rows' refresh seen
+// (the map description packing, 0x7B82E0, Wstring::PackedFromWide since
+// wave 22w, and the lists' refresh, 0x783C80, since wave 22w, are real;
+// seams answered them before).
 struct Seams
 {
-	std::vector<std::pair<int, bool>> Refreshes;
-	int Joins = 0;
-	Pending::Handler Refresh{0x783C80, [this](int keep, bool flag) { Refreshes.emplace_back(keep, flag); }};
-	// The lobby join (0x788A30, converted in wave 21b) reaches the choice
-	// of a lobby (0x788180, pending): none chosen (-1), so the join only
-	// refreshes the channel list.
-	Pending::Handler Join{0x788180, [this](bool) {
-		++Joins;
-		return -1;
-	}};
-	int Descriptions = 0;
-	Pending::Handler Description{0x7B82E0, [this](WideWstring const *) {
-		++Descriptions;
-		return Wstring("DESC");
-	}};
 	Seams()
 	{
 		ChannelBox.Messages.clear();
+		UserListResets = 0;
+		std::strcpy(NetShare::OptionsText, "seen");
+		NetShare::OldOptionsText[0] = 0;
+	}
+	// The lobby's lists' refreshes that found the lobby: its user list's
+	// emptyings.
+	int UserLists() const
+	{
+		return UserListResets;
+	}
+	// The lists' refresh found a setup dialog once: its rows refreshed
+	// without `full` (RefreshRows keeps OptionsText in OldOptionsText,
+	// then writes the rows' countries over it).
+	bool RowsRefreshed() const
+	{
+		return std::strcmp(NetShare::OldOptionsText, "seen") == 0;
 	}
 	// The channel list's refreshes: its emptyings.
 	int ChannelLists() const
@@ -471,9 +493,12 @@ void TestLocalLeft()
 	Check("local: the focus to the input", Focused == std::vector<void *>{&Guest, &Input, &Lobby, &Input, &Input});
 	Check("local: guest hidden, lobby shown", Shown == std::vector<std::pair<void *, int>>{{&Guest, 0}, {&Lobby, 5}}
 		&& Needs_Image(&Guest, 1) && Needs_Image(&Lobby, 0));
-	Check("local: lobby joined and told", seams.Joins == 1 && Posted.size() == 1 && Posted[0].Window == &Lobby
+	// The lobby join (0x788A30) chooses among no quick lobbies (0x788180,
+	// converted in wave 22w: LobbyChannels is empty, -1), so it only
+	// refreshes the channel list.
+	Check("local: lobby joined and told", WOL::LobbyChannels.Count == 0 && Posted.size() == 1 && Posted[0].Window == &Lobby
 		&& Posted[0].Message == 0x593 && seams.ChannelLists() == 2 && WOL::JoinLobbyNow == 0);
-	Check("local: no lists' refresh", seams.Refreshes.empty());
+	Check("local: no lists' refresh", seams.UserLists() == 0 && !seams.RowsRefreshed());
 
 	// Mode 5, muted: a channel of its own name; the lobby hidden first and
 	// not shown again; both setup dialogs closed, the guest's flag set.
@@ -489,7 +514,7 @@ void TestLocalLeft()
 		&& Destroyed == std::vector<void *>{&Wait, &Guest, &Host});
 	Check("muted: lobby hidden, both dialogs hidden", Shown == std::vector<std::pair<void *, int>>{{&Lobby, 0},
 		{&Guest, 0}, {&Host, 0}} && Needs_Image(&Lobby, 1));
-	Check("muted: the guest's flag, no join", WOL::JoinLobbyNow == 1 && seams.Joins == 1 && Posted.empty()
+	Check("muted: the guest's flag, no join", WOL::JoinLobbyNow == 1 && Posted.empty()
 		&& seams.ChannelLists() == 3);
 
 	// Mode 2: no text; the first round of lobby 3; a negative number keeps
@@ -602,9 +627,9 @@ void TestOtherLeftHost()
 	WOL::Options_Text(options);
 	Check("host: the slot list, then the options", chat.PublicOptions == std::vector<std::string>{
 		"LMe,@Open@,Cat,@Waiting@,@Waiting@,@Waiting@,@Waiting@,@Waiting@,", options}
-		&& seams.Descriptions == 2 && std::strstr(options, "DESC") != nullptr);
-	Check("host: the mode's slot, one refresh", mode.Calls == 1 && seams.Refreshes.size() == 1
-		&& seams.Refreshes[0] == std::make_pair(0, false) && chat.Leaves == 0);
+		&& std::strstr(options, Packed().c_str()) != nullptr);
+	Check("host: the mode's slot, the host's rows refreshed once", mode.Calls == 1 && seams.RowsRefreshed()
+		&& chat.Leaves == 0);
 	session.MPGameMode = nullptr;
 	Stack({});
 }
@@ -618,23 +643,24 @@ void TestOtherLeftChatDialog()
 	Channel channel(true);
 	SessionClass & session = SessionClass::Instance;
 	session.MPGameMode = &mode;
-	Stack({{&Talk, 0x6B}});
+	Stack({{&Lobby, 0x113}, {&Talk, 0x6B}});
 	WOL::TUser nobody = W21w::User("Nobody");
 
 	// The chat dialog on top: the selected mode's slot in the session's
-	// place.
+	// place. The lists' refresh stops at the chat dialog: the lobby below
+	// it not refreshed.
 	Selected = 0;
 	SelectedMode = reinterpret_cast<std::intptr_t>(&selected);
 	WOL::User_Left(&nobody);
 	Check("chat dialog: the selected mode's slot", selected.Calls == 1 && mode.Calls == 0
-		&& seams.Refreshes.size() == 1 && WOL::Users.Count == 3 && NodeNameType::Array.Count == 3);
+		&& seams.UserLists() == 0 && WOL::Users.Count == 3 && NodeNameType::Array.Count == 3);
 	Selected = -1;
 	WOL::User_Left(&nobody);
 	SelectedMode = 0;
 	Selected = 2;
 	WOL::User_Left(&nobody);
 	Check("chat dialog: none selected, no mode", selected.Calls == 1 && mode.Calls == 0
-		&& seams.Refreshes.size() == 3);
+		&& seams.UserLists() == 0 && !seams.RowsRefreshed());
 	Selected = -1;
 	session.MPGameMode = nullptr;
 	Stack({});
@@ -658,8 +684,8 @@ void TestOtherLeftGuest()
 	for (auto const & asked : Asked) {
 		askedGuest = askedGuest || (asked.first == &Guest && asked.second == GDlgSupp::ControlAId(0));
 	}
-	Check("guest: the host gone, the channel left", chat.Leaves == 1 && WOL::Users.Count == 2
-		&& NodeNameType::Array.Count == 2 && seams.Refreshes.size() == 1);
+	Check("guest: the host gone, the channel left, the guest's rows refreshed once", chat.Leaves == 1
+		&& WOL::Users.Count == 2 && NodeNameType::Array.Count == 2 && seams.RowsRefreshed());
 	Check("guest: its own row enabled again", askedGuest);
 	Check("guest: no slot list, the host's node deleted", chat.PublicOptions.empty()
 		&& NodeNameType::Array.Items[0] == channel.Bob);
@@ -673,24 +699,25 @@ void TestOtherLeftNoChannel()
 	W21w::Chat chat;
 	Channel channel(false);
 	WOL::Channel.type = 0;
-	Stack({});
+	Stack({{&Lobby, 0x113}});
 	WOL::TUser me = W21w::User("me"); // the list compared without case
 	WOL::User_Left(&me);
 	Check("no channel: the entry removed, refresh, return", WOL::Users.Count == 2
 		&& std::strcmp(WOL::GameSeats[0].Name, "Me") == 0 && NodeNameType::Array.Count == 3 && chat.Leaves == 0
-		&& seams.Refreshes.size() == 1 && Enabled.empty());
+		&& seams.UserLists() == 1 && Enabled.empty());
 
 	// After the game started: nothing.
 	WOL::GamePhase = 2;
 	WOL::TUser cat = W21w::User("Cat");
 	WOL::User_Left(&cat);
-	Check("started: nothing", WOL::Users.Count == 2 && seams.Refreshes.size() == 1);
+	Check("started: nothing", WOL::Users.Count == 2 && seams.UserLists() == 1);
 	WOL::GamePhase = 0;
 
 	// Not in the list: the rows still refreshed, the list kept.
 	WOL::TUser ghost = W21w::User("Ghost");
 	WOL::User_Left(&ghost);
-	Check("unknown: the list kept, a refresh", WOL::Users.Count == 2 && seams.Refreshes.size() == 2);
+	Check("unknown: the list kept, a refresh", WOL::Users.Count == 2 && seams.UserLists() == 2);
+	Stack({});
 }
 
 } // namespace

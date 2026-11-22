@@ -13,7 +13,12 @@
 // (TXT_YOULEFT). The lobby's lists (0, false) and the channel list
 // refreshed after every kick. A kick asked for by name (narrowed): the
 // first user of the name without case, nothing for no name or no match.
-// The seams 0x783C80 and 0x5E2CD0 are handlers; the channel list's
+// The lobby's lists' refresh is the real one (0x783C80, converted in wave
+// 22w), counted by the emptyings (LB_RESETCONTENT) of the lobby's user
+// list (0x53E, a stand-in box; no lobby, nothing emptied); the message
+// box is the lobby pass's
+// real one (0x5E2CD0, watched through w22w_box.h: its dialog 0xD0 with the
+// OK button, the text, the pump its service run once); the channel list's
 // refresh (0x781480, converted in wave 21b) is counted by the emptyings
 // (LB_RESETCONTENT) of the lobby's channel list (0x6EE, another stand-in
 // box; no lobby, no refresh); the output the stand-in list box of
@@ -25,7 +30,6 @@
 #include "game/initialvalues.h"
 #include "platform/window.h"
 #include "rules/rulesclass.h"
-#include "runtime/pending.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -35,6 +39,7 @@
 #include "w20w_sinks.h"
 #include "w20w_strings.h"
 #include "w21w_fakes.h"
+#include "w22w_box.h"
 #include "wol/channelusers.h"
 #include "wol/eventsinks.h"
 #include "wol/gamestart.h"
@@ -63,6 +68,7 @@ char Lobby = 0;
 char Input = 0;
 W20wChat::Box Output;
 W20wChat::Box ChannelBox; // the lobby's channel list (0x6EE)
+W20wChat::Box UserBox;    // the lobby's user list (0x53E)
 NodeNameType OpenNode{};
 
 void * Item(void * dialog, int id)
@@ -72,6 +78,9 @@ void * Item(void * dialog, int id)
 	}
 	if (dialog == &Lobby && id == 0x6EE) {
 		return &ChannelBox;
+	}
+	if (dialog == &Lobby && id == 0x53E) {
+		return &UserBox;
 	}
 	return dialog == &Lobby && id == 0x540 ? &Input : nullptr;
 }
@@ -102,18 +111,16 @@ std::vector<Line> Lines()
 // The seams' handlers for a test's life.
 struct Seams
 {
-	std::vector<std::pair<int, bool>> Refreshes;
-	std::vector<std::u16string> Boxes;
-	bool (*Service)() = nullptr;
-	Pending::Handler Refresh{0x783C80, [this](int keep, bool flag) { Refreshes.emplace_back(keep, flag); }};
-	Pending::Handler Box{0x5E2CD0, [this](WideChar const * text, int kind, bool (*pump)(), bool flag) {
-		Boxes.emplace_back(reinterpret_cast<char16_t const *>(text));
-		Service = kind == 0 && !flag ? pump : nullptr;
-		return 1;
-	}};
+	W22wBox::Scope Box{1, 1}; // the real box; its service run once
 	Seams()
 	{
 		ChannelBox.Messages.clear();
+		UserBox.Messages.clear();
+	}
+	// The lobby's lists' refreshes: the user list's emptyings.
+	int UserLists() const
+	{
+		return static_cast<int>(std::count(UserBox.Messages.begin(), UserBox.Messages.end(), 0x184u));
 	}
 	// The channel list's refreshes: its emptyings.
 	int ChannelLists() const
@@ -188,7 +195,7 @@ void TestSilent()
 	WOL::ChatMuted = false;
 	Check("failed: 0", sink->OnUserKick(-1, &channel, &bob, &op) == 0);
 	Check("muted, failed: nothing", std::strcmp(WOL::KickedChannelName, "x") == 0 && WOL::Users.Count == 2
-		&& seams.Refreshes.empty() && seams.ChannelLists() == 0 && Lines().empty());
+		&& seams.UserLists() == 0 && seams.ChannelLists() == 0 && Lines().empty());
 	WOL::Users.Clear();
 	sink->Release();
 }
@@ -211,15 +218,15 @@ void TestOtherKicked()
 	Check("other: told", Lines() == std::vector<Line>{{u"Bob kicked from #Lobby by Op", -1}});
 	Check("other: the channel's name", std::strcmp(WOL::KickedChannelName, "#Lobby") == 0);
 	Check("other: removed, refreshed", WOL::Users.Count == 1 && std::strcmp(WOL::Users.Items[0].name, "Al") == 0
-		&& seams.Refreshes == std::vector<std::pair<int, bool>>{{0, false}, {0, false}} && seams.ChannelLists() == 1);
-	Check("other: no box, the lobby number kept", seams.Boxes.empty() && WOL::LobbyNumber == 4);
+		&& seams.UserLists() == 2 && seams.ChannelLists() == 1);
+	Check("other: no box, the lobby number kept", seams.Box.Boxes.empty() && WOL::LobbyNumber == 4);
 
 	// The rows full (the open row taken): not told, the rest the same.
 	SessionClass::Instance.PlayerRowNodes[0] = nullptr;
 	WOL::TUser al = W21w::User("Al");
 	sink->OnUserKick(0, &channel, &al, &op);
 	Check("rows full: not told", Lines().empty());
-	Check("rows full: removed, refreshed", WOL::Users.Count == 0 && seams.Refreshes.size() == 4
+	Check("rows full: removed, refreshed", WOL::Users.Count == 0 && seams.UserLists() == 4
 		&& seams.ChannelLists() == 2);
 	WOL::Users.Clear();
 	sink->Release();
@@ -272,13 +279,13 @@ void TestPlayerKicked()
 		WOL::TChannel channel = Channel_Named("#Lobby");
 		std::strcpy(WOL::Channel.name, "#Lobby");
 		Check("chat: 0", sink->OnUserKick(0, &channel, &me, &op) == 0);
-		Check("chat: the box", seams.Boxes == std::vector<std::u16string>{u"kicked from #Lobby by Op"}
-			&& seams.Service == &WOL::Service_Pump);
+		Check("chat: the box", seams.Box.Texts() == std::vector<std::u16string>{u"kicked from #Lobby by Op"}
+			&& seams.Box.Boxes[0].Dialog == 0xD0 && seams.Box.Boxes[0].Buttons == std::vector<int>{1}
+			&& seams.Box.Boxes[0].Pumped);
 		Check("chat: the lobby number", WOL::LobbyNumber == 5);
 		Check("chat: left", Lines() == std::vector<Line>{{u"you left #Lobby", -1}});
 		Check("chat: the channel and the users cleared", WOL::Users.Count == 0 && WOL::Channel.name[0] == 0);
-		Check("chat: refreshed", seams.Refreshes == std::vector<std::pair<int, bool>>{{0, false}}
-			&& seams.ChannelLists() == 2);
+		Check("chat: refreshed", seams.UserLists() == 1 && seams.ChannelLists() == 2);
 	}
 
 	// A game channel with room: the text added to the lobby's output
@@ -292,8 +299,8 @@ void TestPlayerKicked()
 		sink->OnUserKick(0, &channel, &me, &op);
 		Check("game: added, then left", Lines() == std::vector<Line>{{u"kicked from game1 by Op", -1},
 			{u"you left game1", -1}});
-		Check("game: no box", seams.Boxes.empty() && WOL::LobbyNumber == 4);
-		Check("game: refreshed", seams.Refreshes.size() == 1 && seams.ChannelLists() == 2);
+		Check("game: no box", seams.Box.Boxes.empty() && WOL::LobbyNumber == 4);
+		Check("game: refreshed", seams.UserLists() == 1 && seams.ChannelLists() == 2);
 	}
 
 	// A full game channel (three players for two rows): TXT_CHANNEL_FULL.
@@ -309,7 +316,7 @@ void TestPlayerKicked()
 		std::strcpy(WOL::Channel.name, "game2");
 		sink->OnUserKick(0, &channel, &me, &op);
 		Check("full: added, then left", Lines() == std::vector<Line>{{u"channel full", -1}, {u"you left game2", -1}});
-		Check("full: no box", seams.Boxes.empty() && WOL::LobbyNumber == 4);
+		Check("full: no box", seams.Box.Boxes.empty() && WOL::LobbyNumber == 4);
 		NodeNameType::Array.Clear();
 	}
 
@@ -325,10 +332,9 @@ void TestPlayerKicked()
 		WOL::Channel.type = 0x29;
 		std::strcpy(WOL::Channel.name, "game3");
 		sink->OnUserKick(0, &channel, &me, &op);
-		Check("no lobby: nothing added", Lines().empty() && seams.Boxes.empty());
-		// The channel list's refresh finds no lobby: nothing emptied.
-		Check("no lobby: the lists refreshed, no channel list", seams.Refreshes.size() == 1
-			&& seams.ChannelLists() == 0);
+		Check("no lobby: nothing added", Lines().empty() && seams.Box.Boxes.empty());
+		// Neither refresh finds the lobby: nothing emptied.
+		Check("no lobby: no list emptied", seams.UserLists() == 0 && seams.ChannelLists() == 0);
 	}
 	session.unknown_0C = 0;
 	sink->Release();
@@ -364,7 +370,7 @@ int main()
 	});
 	{
 		W20wChat::Scope boxes;
-		W20wChat::Boxes() = {&Output, &ChannelBox};
+		W20wChat::Boxes() = {&Output, &ChannelBox, &UserBox};
 		TestSilent();
 		TestOtherKicked();
 		TestLobbyNames();

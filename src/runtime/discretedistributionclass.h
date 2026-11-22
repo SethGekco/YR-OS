@@ -73,6 +73,10 @@ void DynamicVectorClass<CellDistributionObject>::Clear();
 
 template<>
 VectorClass<BuildingTypeDistributionObject>::~VectorClass();
+// The building types' constructor is one of the executable's own too
+// (0x510970): it builds the elements.
+template<>
+VectorClass<BuildingTypeDistributionObject>::VectorClass(int capacity, BuildingTypeDistributionObject * items);
 template<>
 bool VectorClass<BuildingTypeDistributionObject>::SetCapacity(int capacity, BuildingTypeDistributionObject * items);
 template<>

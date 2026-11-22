@@ -6,7 +6,9 @@
 // the marker file "<letter>:\YR1.dsk" (a plain file name on the host) opens
 // (CDDriveManagerClass::GetCDNumber, real since wave 14l). The test uses
 // drives Q:, R: and A:; it works in its own directory (w21l_cd.d). The dialog
-// (0x623CD0) is the seam's handler; the music is off (no scores), so
+// (0x623CD0, real since wave 22a) runs through the platform handlers of
+// tests/w22a_cddialog.h, which press OK or cancel as Dialog answers; the
+// music is off (no scores), so
 // ThemeClass's Stop and Queue do nothing but the theme noted on the CD
 // shows. Expected values by hand from the disassembly of each function.
 // VERIFIES 0x4790E0
@@ -14,6 +16,8 @@
 // VERIFIES 0x479110
 // VERIFIES 0x4791F0
 // VERIFIES 0x751C30
+#include "w22a_cddialog.h"
+
 #include "audio/audiocontroller.h"
 #include "cddrive/cd.h"
 #include "cddrive/cddrivemanagerclass.h"
@@ -516,7 +520,7 @@ int main()
 	int const savedLast = CDFileClass::LastDrive;
 	Seam::Media_NoCD = false;
 	Platform::VolumeLabelHandler = Label;
-	Pending::Handler dialog{0x623CD0, Dialog};
+	W22aCD::Install([] { return Dialog(W22aCD::Text) ? 0x5C1 : 0x5C0; });
 
 	TestForceAvailable();
 	TestLastDrive();
@@ -525,6 +529,7 @@ int main()
 	TestVolumeCheck();
 	TestSwap();
 
+	W22aCD::Remove();
 	Platform::VolumeLabelHandler = nullptr;
 	Platform::LogicalDriveStringsHandler = nullptr;
 	Platform::DriveTypeHandler = nullptr;

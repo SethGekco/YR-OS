@@ -26,3 +26,39 @@
 //   3,600) the global channel's timing is 0xF0, -1, 0x4B0 meanwhile.
 // True once every chunk went and no send waits.
 bool Send_Remote_File(char const * name, int gameMode, bool toEveryone, bool showProgress);
+
+// (?) The local scenario file named `fileName` (a __fastcall: `fileName`
+// in ECX, also where the found name goes; `size` in EDX), looked for among
+// the session's maps (MultiMission, the name compared without case; never
+// RandMap.Sed): one of `size` bytes whose [Digest] 1 is `digest` (any
+// digest when it is null or empty) is copied into `fileName`: true. A map
+// whose file is missing asks for its CD first when `checkCD` (the CD that
+// allows the players, else the map's first; Suspended raised meanwhile):
+// false when it cannot be had. `unused` (the session's +0x8D0 at the one
+// call here) is not read. False when none matches.
+bool Find_Scenario_File(char * fileName, int size, char const * digest, bool unused, bool checkCD);
+
+// (?) The file `name` of `size` bytes received from the host into a new
+// file of that name (any old one deleted first): chunks of 0xC0 bytes, on
+// the serial line command 0x70 (gameMode 1 and 2), else 0x12 from the host
+// (From the session's route address; on the internet the first flagged
+// user's name, without case). Each new chunk restarts the countdown (the
+// serial line 1,800 ticks, the channel half of its 10,800 in mode 4, else
+// of 3,600); with `showProgress` the progress screen as Send_Remote_File's.
+// On the internet the global channel's timing is 0x78, -1, 0x4B0
+// meanwhile. The file is written whether or not every chunk came, and
+// deleted when not: true once every chunk came. A __fastcall (`name` in
+// ECX, `size` in EDX).
+bool Receive_Remote_File(char const * name, unsigned size, int gameMode, bool showProgress);
+
+// (?) The scenario file fetched from the host ("Getting file from host"):
+// the request (0x6E on the serial line; 0x10 with the first node's name
+// on the channel, to the route address in GameMode 3, else to the host by
+// name) and its sends waited for; the announcement (0x6F, or 0x11 from the
+// host) waited for and its name copied into `fileName`; the
+// acknowledgement (0x71, or 0x15 with the first node's name, to the host
+// by name on the internet, else the route address) and its sends waited
+// for; each step 3,600 ticks, false with its log line when one runs out.
+// Then Receive_Remote_File of the announced size: its answer. A
+// __fastcall (`fileName` in ECX, `gameMode` in EDX).
+bool Get_Scenario_From_Host(char * fileName, int gameMode, bool showProgress);

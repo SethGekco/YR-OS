@@ -53,9 +53,7 @@ void LaserDrawClass_DrawAll();
 // (converted in wave 19b); TacticalClass::Render calls that directly.
 void RadBeam_DrawAll();
 
-// The runtime's rand (0x7CB4AA, _rand: the C library's generator kept per
-// thread; handler signature int()). PixelFXClass::Reset (0x631D40)
-// calls it.
-int CRT_rand();
+// (The runtime's rand, 0x7CB4AA, had a forwarder here; converted in wave
+// 22a: CRT_rand in runtime/crtrand.h, which PixelFXClass::Reset calls.)
 
 } // namespace Seam

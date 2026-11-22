@@ -200,6 +200,31 @@ public:
 	// (the original calls through null) skips the key. Named by behavior.
 	static std::intptr_t StatusDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
+	// (?) The "insert the disc" dialog (0x623CD0, a __fastcall with `text`
+	// in ECX; wave 22a): the answer starts at -1; the dialog 0x10D opened
+	// (BeginDialog with InsertCDDialogProc, 0); without one false. Otherwise
+	// `text` is sent to its control 0x5B0 (message 0x4B2), the dialog's
+	// value (SetWindowLongA index 8) points at the answer, the dialog is
+	// shown (SW_SHOWNORMAL) and brought to the front, the input manager
+	// pumps (InputManagerClass::DoSomething; deliberate guard as in
+	// FocusOnWindow). Then while the answer is negative: the message pump
+	// (Message_Pump), and outside a campaign, a skirmish (GameMode 0 or 5),
+	// the lobby (SessionClass::InLobby) and a suspended session one round of
+	// the main loop when it is not running already; the wait ends when
+	// Game::MainLoop answers true. The dialog is ended (EndDialog). True
+	// when the answer is the OK button, 0x5C1. Named by behavior; the CD
+	// check's InsertCDDialog (0x479110) calls it.
+	static bool InsertCDDialog(WideChar const * text);
+
+	// (?) That dialog's procedure (0x623DA0, a label the ledger does not
+	// list: converted without a marker): StandardWndProc first, its answer
+	// when nonzero; otherwise a WM_COMMAND whose low word is 0x5C0 (cancel)
+	// or 0x5C1 (OK) stores that word through the dialog's value (index 8;
+	// deliberate guard: a dialog without one stores nothing). 0. Named by
+	// behavior.
+	static std::intptr_t InsertCDDialogProc(void * dialog, unsigned message, std::uintptr_t wParam,
+		std::intptr_t lParam);
+
 	// YRpp's name: the ComboDropWin class (style 3, OwnerDraw::
 	// ComboDropWindowHandler, its menu name its class name) and the NewEdit
 	// class (style 0x83, OwnerDraw::NewEditDefaultHandler, no menu)

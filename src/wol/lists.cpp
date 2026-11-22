@@ -40,6 +40,12 @@ template void WOL::List<Wstring>::Clear();
 template bool WOL::List<Wstring>::Remove(int);
 // gamemd 0x7AEE90 List<int>::Get(int *, int) const (?)
 template bool WOL::List<int>::Get(int *, int) const;
+// gamemd 0x7AF000 List<int>::Grow() (?)
+template bool WOL::List<int>::Grow();
+// gamemd 0x7ADB00 List<int>::Insert(int const &, int) (?)
+template bool WOL::List<int>::Insert(int const &, int);
+// gamemd 0x7AE730 List<int>::Shrink() (?)
+template bool WOL::List<int>::Shrink();
 
 // gamemd 0x7931A0 WOL::First_Flagged_User() (?)
 WOL::TUser * WOL::First_Flagged_User()

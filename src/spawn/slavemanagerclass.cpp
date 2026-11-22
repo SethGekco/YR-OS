@@ -604,3 +604,127 @@ bool SlaveManagerClass::IsHomeCell(InfantryClass * slave, CellClass * cell) cons
 	}
 	return false;
 }
+
+#include "foot/footclass.h"
+#include "mission/missioncontrolclass.h"
+#include "types/technotypeclass.h"
+
+namespace {
+
+// The cell 0xB0B5B8 holds: (0, 0), "none".
+CellStruct NoCell()
+{
+	return CellStruct{static_cast<short>(InitialValues::g_b0b5b8), static_cast<short>(InitialValues::g_b0b5ba)};
+}
+
+// A coordinate's cell: each coordinate over 256, toward zero (the cdq,
+// and 0xFF, add, sar 8 of the disassembly).
+CellStruct CellOfCoords(CoordStruct const & coords)
+{
+	return CellStruct{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)}; // 0x42D470
+}
+
+// Every living slave guards (slot 244), the last node first: a node that
+// is not Dead and has a slave.
+void AllSlavesGuard(DynamicVectorClass<SlaveControl *> const & nodes)
+{
+	for (int i = nodes.Count - 1; i >= 0; --i) { // +0x48, +0x3C
+		SlaveControl const * const node = nodes.Items[i];
+		InfantryClass * const slave = node->Slave;
+		if (node->State != SlaveControl::Dead && slave != nullptr) {
+			slave->Guard(); // slot 244
+		}
+	}
+}
+
+} // namespace
+
+// gamemd 0x6B0300 SlaveManagerClass::NearByDeployCell(CellStruct *, CellStruct) const (?)
+CellStruct * SlaveManagerClass::NearByDeployCell(CellStruct * result, CellStruct cell) const
+{
+	int width = 1;
+	int height = 1;
+	if (Owner != nullptr && Owner->WhatAmI() == AbstractType::Building) { // +0x24; slot 11
+		// The owner is asked again for each cast (null unless a building).
+		BuildingTypeClass const * const type = static_cast<BuildingClass const *>(Owner)->Type; // +0x520
+		width = type->GetFoundationWidth();        // 0x45EC90
+		height = type->GetFoundationHeight(false); // 0x45ECA0
+	} else {
+		// No owner is not expected: the original reads the type through
+		// null here.
+		BuildingTypeClass const * const deploysInto = Owner->GetTechnoType()->DeploysInto; // slot 33; +0x404
+		if (deploysInto != nullptr) {
+			width = deploysInto->GetFoundationWidth();
+			height = deploysInto->GetFoundationHeight(false); // the type asked again for each
+		}
+	}
+	CellStruct at;
+	CellStruct const * const ownerCell = Owner->GetMapCoords(&at); // slot 110
+	MapClass const & map = MapClass::Instance; // 0x87F7E8
+	int const zone = map.GetMovementZoneType(*ownerCell, static_cast<MovementZone>(0), false); // 0x56D230
+	CellStruct found;
+	map.NearByLocation(found, cell, 1, zone, static_cast<MovementZone>(0), false, width, height, true, false, false,
+		false, cell, false, true); // 0x56DC20
+	CellStruct const none = NoCell();
+	if (found.X == none.X && found.Y == none.Y) {
+		*result = none;
+		return result;
+	}
+	if (width > 2) {
+		++found.X;
+	}
+	if (height > 2) {
+		++found.Y;
+	}
+	*result = found;
+	return result;
+}
+
+// gamemd 0x6B0DB0 SlaveManagerClass::Relocate() (?)
+void SlaveManagerClass::Relocate()
+{
+	if (Owner != nullptr && Owner->WhatAmI() == AbstractType::Unit) { // +0x24; slot 11
+		// The owner is asked again for each cast (null unless a vehicle).
+		FootClass * const unit = static_cast<FootClass *>(Owner);
+		if (unit->Destination != nullptr) { // +0x5A4
+			CoordStruct where;
+			CellStruct const cell = CellOfCoords(*unit->Destination->GetCoords(&where)); // slot 18
+			CellStruct drop;
+			NearByDeployCell(&drop, cell); // 0x6B0300
+			CellStruct const none = NoCell();
+			if (drop.X == none.X && drop.Y == none.Y) {
+				State = Ready;                          // +0x5C
+				LastScanFrame = Unsorted::CurrentFrame; // +0x60; 0xA8ED84
+				Owner->QueueMission(Mission::Guard, false); // slot 122
+				return;
+			}
+			Owner->SetDestination(MapClass::Instance.GetCellAt(drop), true); // 0x5657A0; slot 288
+			Owner->QueueMission(Mission::Move, false);
+			State = Travelling;
+			LastScanFrame = 0x7FFFFFFF;
+			AllSlavesGuard(SlaveNodes);
+			return;
+		}
+	}
+	if (Owner == nullptr || Owner->WhatAmI() != AbstractType::Building || Owner->ArchiveTarget == nullptr) { // +0x218
+		// Deliberate guard: the original queues Guard through a null owner.
+		if (Owner != nullptr) {
+			Owner->QueueMission(Mission::Guard, false);
+		}
+		State = Ready;
+		LastScanFrame = Unsorted::CurrentFrame;
+		return;
+	}
+	CoordStruct where;
+	CellStruct const cell = CellOfCoords(*Owner->ArchiveTarget->GetCoords(&where));
+	CellStruct drop;
+	NearByDeployCell(&drop, cell);
+	CellStruct const none = NoCell();
+	if (drop.X == none.X && drop.Y == none.Y) {
+		return;
+	}
+	Owner->SetArchiveTarget(MapClass::Instance.GetCellAt(drop)); // 0x70C610
+	State = PackingUp;
+	LastScanFrame = 0x7FFFFFFF;
+	AllSlavesGuard(SlaveNodes);
+}

@@ -89,10 +89,30 @@ void Show_Row_Pings();
 // NetShare's 0x5EC9F0 calls it. Named by behavior.
 void Kick_User(WideChar const * name);
 
+// (?) `user` (ECX, a __fastcall; `ascending` in DL) copied into Users at
+// its place by name: the operators (flags bit 0) first, each group in
+// name order without case (_strcmpi), ascending or descending; a user
+// goes before the first of his group whose name is at or after his
+// (ascending) or at or before it (descending), or at the group's end.
+// Into an empty list at 0. The chat sink's user and join handlers call it
+// (0x7A3100, 0x7A4EC0, 0x7A5890, 0x7A7110, 0x7AB440; descending under
+// the user sort 1, ascending under any other but 4 and 5, which go to
+// 0x782BB0). Named by behavior.
+void Add_User_Sorted(TUser const * user, bool ascending);
+
 // (?) The lists of the current game dialog redrawn (0x783C80, 5,806 bytes,
-// a __fastcall: `keep` in ECX, `flag` in DL; not converted): with the
-// lobby open its rows (NetShare 0x5EA3E0), else the chat dialog's (0x6B)
-// user list and counts. Named by behavior.
+// a __fastcall: `keep` in ECX, `flag` in DL; wol/lobbylist.cpp): with the
+// LAN lobby open its rows (NetShare::RefreshRows with `flag`); nothing
+// while the dialog 0x6B is up; else the user list 0x53E of the buddy
+// dialog (0x116, whose own list is redrawn first) or of the chat dialog
+// (0x113) made again from Users, the selection kept by name (put back
+// unless `keep`), the top row kept and the counts written to control
+// 0x60B. In a chat channel each row is the user's name (his team's colour
+// in a quick match; the locale and ladder rank the tooltip), clan, ladder
+// rung, operator or voice mark and, with a high-score record, the rank's
+// digits, insignia and co-operative mark; in a game channel the lowered
+// name with the seat's colour, the clan or rung, the side, the acceptance
+// mark and the ping. Named by behavior.
 void Refresh_Lobby_Lists(int keep, bool flag);
 
 // (?) The channel list's order (0xB77E44): 0 as Channels lists them, 1
@@ -161,14 +181,21 @@ void Refresh_Channel_List();
 extern TChannel JoiningChannel; // 0xB73BE8
 
 // (?) The place in LobbyChannels of the quick lobby to join, or -1
-// (0x788180, 1,412 bytes, `full` in CL: pending). Named by behavior.
+// (`full` in CL): the lobby tried last (LobbyNumber) when it has room,
+// else the first quick lobby with room (its number then LobbyNumber),
+// else with `full` the least crowded of the full ones. In the World
+// Domination Tour's quick lobby the territory's name (WDTMAPMD.INI of
+// WDT.MIX) picks the lobbies instead and is kept in WDTTerritoryName.
+// Named by behavior.
 int Choose_Best_Lobby(bool full);
 
 // (?) The waiting dialog (0xC4) told `text` (its control 0x5B2, message
 // 0x4B2) with `bit` added to AwaitedAnswers, opened first when it is not
 // up and `bit` is not 0; with `wait` a modal wait while answers are
-// awaited (0x792BE0, 268 bytes, a __fastcall: `bit` in ECX, `text` in
-// EDX, `wait` on the stack: pending). Named by behavior.
+// awaited (Run_Modal_Dialog with the online pump as its service, to the
+// front, not shown: the dialog shows itself after WaitDialogDelay). A
+// __fastcall: `bit` in ECX, `text` in EDX, `wait` on the stack. Named by
+// behavior.
 void Show_Wait_Message(unsigned bit, WideWstring const & text, bool wait);
 
 // (?) `channel` joined with `key` (a __fastcall: `channel` in ECX, `key`
@@ -209,5 +236,23 @@ void Refresh_Lobby_Lists_Plain();
 // host (row 0, not counted); the count adds the computers. Named by
 // behavior.
 void Update_Channel_Limit();
+
+// (?) A word set to 1 by Reset_Channel_State and by the channel join
+// (0x787770), cleared by the online dialog procedure (0x79F140, game kind
+// 4); nothing converted reads it (0x84A210, 1 at start). Named after its
+// address.
+extern int unknown_84A210; // 0x84A210
+
+// (?) The channel state forgotten (0x799CD0): Channel and JoiningChannel
+// zeroed (0x10C bytes each), unknown_84A210 1, the counts of
+// LobbyChannels, Channels and Users 0 (their blocks kept), no join
+// pending. Its caller is the online code's shutdown (0x77B2A0, not
+// converted). Named by behavior.
+void Reset_Channel_State();
+
+// (?) Every dialog closed (0x799D10): while there is a top dialog
+// (UI::GetTopDialog) it is closed with 0 (UI::CloseDialog). Its caller is
+// the online code's shutdown (0x77B2A0). Named by behavior.
+void Close_All_Dialogs();
 
 } // namespace WOL

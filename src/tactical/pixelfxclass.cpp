@@ -1,6 +1,6 @@
 #include "tactical/pixelfxclass.h"
 
-#include "pending/seams_layers.h"
+#include "runtime/crtrand.h"
 
 // The executable's table at 0x8367C8.
 PixelFXClass::Kind const PixelFXClass::Kinds[2] = {
@@ -24,7 +24,7 @@ PixelFXClass::PixelFXClass(int kind)
 void PixelFXClass::Reset(int kind)
 {
 	Kind const & from = Kinds[kind]; // 0x8367C8 + 0x28 kind
-	unsigned const place = static_cast<unsigned>(Seam::CRT_rand()); // 0x7CB4AA
+	unsigned const place = static_cast<unsigned>(CRT_rand()); // 0x7CB4AA
 	OffsetX = static_cast<int>((place & 0x3F) - 0x1F);        // +0x30
 	OffsetY = static_cast<int>((place >> 5 & 0x1F) - 0xF);    // +0x34
 	Peak[0] = from.Peak[0]; // +0x18
@@ -33,7 +33,7 @@ void PixelFXClass::Reset(int kind)
 	if (from.PeakJitter != 0) {
 		unsigned const bits = static_cast<unsigned>(from.PeakJitter) & 0x1F; // shl / shr by CL
 		unsigned const mask = (1u << bits) - 1;
-		unsigned jitter = static_cast<unsigned>(Seam::CRT_rand());
+		unsigned jitter = static_cast<unsigned>(CRT_rand());
 		Peak[0] -= static_cast<int>(mask & jitter);
 		jitter >>= bits;
 		Peak[1] -= static_cast<int>(mask & jitter);
@@ -45,8 +45,8 @@ void PixelFXClass::Reset(int kind)
 	Phase = 0;                         // +0x10
 	Base[2] = Color[2] = from.Base[2]; // +0x2C, +0x0C
 	unsigned const range = static_cast<unsigned>(from.RateMax - from.RateMin + 1);
-	Rate = static_cast<int>(static_cast<unsigned>(Seam::CRT_rand()) % range + static_cast<unsigned>(from.RateMin)); // +0x14
-	Delay = static_cast<int>(static_cast<unsigned>(Seam::CRT_rand()) & static_cast<unsigned>(from.WaitMask)); // +0x38
+	Rate = static_cast<int>(static_cast<unsigned>(CRT_rand()) % range + static_cast<unsigned>(from.RateMin)); // +0x14
+	Delay = static_cast<int>(static_cast<unsigned>(CRT_rand()) & static_cast<unsigned>(from.WaitMask)); // +0x38
 }
 
 // gamemd 0x631E50 PixelFXClass::Update(int) (?)

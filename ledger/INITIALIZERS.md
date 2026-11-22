@@ -93,9 +93,9 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 133 |
+| declared in src/ already | 134 |
 | inlined constructor of an unnamed class | 16 |
-| the constructor builds a base or member of the object; the object's own constructor is inlined | 5 |
+| the constructor builds a base or member of the object; the object's own constructor is inlined | 4 |
 | the constructor is not named (FUN_) | 1 |
 | argument &stack[-4] is not a constant | 1 |
 | element class EgoClass not defined under src/ | 1 |
@@ -106,7 +106,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-187 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 260 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+188 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 261 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886f90 (constant DSurface::SidebarBounds): src/graphics/surface.h, src/power/powerclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
 - 0x886f94 (constant): src/power/powerclass.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
@@ -248,7 +248,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xabef44 (computed): src/runtime/homingstep.cpp
 - 0xabef50 (computed): src/runtime/homingstep.cpp
 - 0xabfc00 (constant): src/shell/msfont.h
-- 0xabfec8 (constant): src/session/netsharepreview.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h
+- 0xabfec8 (constant): src/session/netsharepreview.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp
 - 0xabfecc (constant): src/winsock/firewallhelperclass.h
 - 0xabfed0 (constant): src/winsock/firewallhelperclass.h
 - 0xabfed4 (constant): src/winsock/firewallhelperclass.h
@@ -296,7 +296,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb07838 (computed): src/locomotion/drivetrack.h, src/locomotion/shiplocomotionclass.cpp
 - 0xb07dc8 (constant): src/sidebar/sidebarclass.cpp, src/sidebar/sidebarclass.h, src/sidebar/sidebarupdate.cpp
 - 0xb07dd8 (constant): src/sidebar/sidebarclass.cpp, src/sidebar/sidebarupdate.cpp
-- 0xb0b5b8 (constant): src/spawn/slavemanagerclass.cpp
+- 0xb0b5b8 (constant): src/spawn/slavemanagerclass.cpp, src/spawn/slavemanagerclass.h
 - 0xb0b728 (constant): src/smudge/smudgeclass.cpp, src/smudge/smudgeclass.h
 - 0xb0b788 (constant): src/smudge/smudgetypeclass.cpp
 - 0xb0b7a8 (constant): src/smudge/smudgetypeclass.cpp, src/smudge/smudgetypeclass.h
@@ -349,7 +349,8 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb0fe10 (constant): src/tactical/tacticalposition.cpp
 - 0xb0fe38 (constant): src/tactical/tacticalposition.cpp
 - 0xb1cfa8 (constant): src/unit/unitclass.cpp, src/unit/unitdrawshp.cpp, src/unit/unitdrawvxl.cpp
-- 0xb1cfb8 (constant): src/unit/unitclass.h, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitdestination.cpp, src/unit/unitposition.cpp, src/unit/unitslots13.cpp, src/unit/unitslots19.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp
+- 0xb1cfb8 (constant): src/unit/unitclass.h, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitdestination.cpp, src/unit/unitharvest.cpp, src/unit/unitposition.cpp, src/unit/unitslots13.cpp, src/unit/unitslots19.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp
+- 0xb1cfba (constant): src/unit/unitharvest.cpp
 - 0xb1cfc0 (constant): src/techno/technodraw.cpp, src/techno/technovoxel.cpp, src/unit/unitclass.h, src/unit/unitdrawshp.cpp, src/unit/unitdrawvxl.cpp, src/unit/unitslots.cpp
 - 0xb1cfe8 (constant): src/unit/unitai.cpp, src/unit/unitdamage.cpp, src/unit/unitdeploy.cpp, src/unit/unitposition.cpp, src/unit/unitslots13.cpp
 - 0xb1d008 (computed): src/unit/unitdrawvxl.cpp

@@ -2,7 +2,22 @@
 
 // The templates above are header-only; these instantiations put the
 // converted members into the library so they compile with it.
+// The executable's own copies for HWND__ * (UI::ModelessDialogs, ui/ui.cpp,
+// vtables 0x7EECAC and 0x7EEC8C) are these, marked here (wave 22a) since
+// the whole class is instantiated here once.
+// gamemd 0x5D56E0 VectorClass<HWND__ *>::~VectorClass() (deleting)
+// gamemd 0x5D5150 VectorClass<HWND__ *>::operator==(VectorClass<HWND__ *> const &) const
+// gamemd 0x5D5190 VectorClass<HWND__ *>::SetCapacity(int, HWND__ * *)
+// gamemd 0x5D5240 VectorClass<HWND__ *>::Clear()
+// gamemd 0x5D5270 VectorClass<HWND__ *>::FindItemIndex(HWND__ * const &) const
+// gamemd 0x5D52B0 VectorClass<HWND__ *>::GetItemIndex(HWND__ * const *) const
+// gamemd 0x5D50B0 VectorClass<HWND__ *>::GetItemIndex(HWND__ * const *) const (the DynamicVectorClass vtable copy)
+// gamemd 0x5D50D0 VectorClass<HWND__ *>::GetItem(int) const
 template class VectorClass<void *>;
+// gamemd 0x5D5730 DynamicVectorClass<HWND__ *>::~DynamicVectorClass() (deleting)
+// gamemd 0x5D52D0 DynamicVectorClass<HWND__ *>::SetCapacity(int, HWND__ * *)
+// gamemd 0x5D5080 DynamicVectorClass<HWND__ *>::Clear()
+// gamemd 0x5D5380 DynamicVectorClass<HWND__ *>::FindItemIndex(HWND__ * const &) const
 template class DynamicVectorClass<void *>;
 
 // Instantiations the executable holds as functions of their own; the bodies

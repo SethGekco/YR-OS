@@ -20,7 +20,9 @@
 // join count one more, the extra information sent for a game channel; the
 // awaited bit 4 cleared (the 0xC4 dialog closed with none left) and the
 // focus to the input. The message box is
-// the seam 0x5E2CD0 (a handler); the output the stand-in list box of
+// the lobby pass's real one (0x5E2CD0, watched through w22w_box.h: kind 0
+// is its dialog 0xD0 with the OK button; the pump its service, run once);
+// the output the stand-in list box of
 // w20w_chatlist.h, the strings a table of w20w_strings.h. Expected values
 // by hand from the disassembly.
 // VERIFIES 0x7A16B0
@@ -39,6 +41,7 @@
 #include "w20w_sinks.h"
 #include "w20w_strings.h"
 #include "w21w_fakes.h"
+#include "w22w_box.h"
 #include "wol/channelusers.h"
 #include "wol/chatfilter.h"
 #include "wol/eventsinks.h"
@@ -136,18 +139,12 @@ void Server(char const * text, bool fromPrivate)
 void TestServer()
 {
 	W21w::Chat chat;
-	struct Box
-	{
-		std::u16string Text;
-		int Kind;
-		bool (*Service)();
-		bool Flag;
-	};
-	std::vector<Box> boxes;
-	Pending::Handler box(0x5E2CD0, [&boxes](WideChar const * text, int kind, bool (*service)(), bool flag) {
-		boxes.push_back(Box{std::u16string(reinterpret_cast<char16_t const *>(text)), kind, service, flag});
-		return 1;
-	});
+	W22wBox::Scope box(1, 1); // the real box; its service run once
+	std::vector<W22wBox::Shown> const & boxes = box.Boxes;
+	// The dialog with the output on the stack, so it is the top one again
+	// once the box is closed.
+	UI::DialogStack[0] = UI::DialogStackEntry{&Dialog, 0};
+	UI::DialogCount = 1;
 
 	Server("Fail now", true);
 	Server("pingFAIL", true);
@@ -162,8 +159,8 @@ void TestServer()
 	Server("exit", false);
 	Check("exit: the text", Lines() == std::vector<Line>{{u"you were dropped", 0x40FFFF}});
 	Check("exit: left, the box with the pump, EventAbort", chat.Leaves == 1 && boxes.size() == 1
-		&& boxes[0].Text == u"you were dropped" && boxes[0].Kind == 0 && boxes[0].Service == &WOL::Service_Pump
-		&& !boxes[0].Flag && Taken() == std::vector<int>{0});
+		&& boxes[0].Text == u"you were dropped" && boxes[0].Dialog == 0xD0 && boxes[0].Buttons == std::vector<int>{1}
+		&& boxes[0].Pumped && Taken() == std::vector<int>{0});
 
 	WOL::MatchState = 4;
 	WOL::MatchResult = 3;
@@ -204,6 +201,9 @@ void TestServer()
 	Check("unknown: private only", Lines() == std::vector<Line>{{u"unknown command", 0x40FFFF},
 		{u"unknown command", 0x40FFFF}});
 	Check("nothing else signalled", Taken().empty() && chat.Leaves == 1 && boxes.size() == 1);
+	UI::DialogCount = 0;
+	UI::DialogStack[0] = UI::DialogStackEntry{};
+	UI::TopDialog = &Dialog;
 }
 
 void TestSlots()
@@ -261,13 +261,9 @@ void TestBanned()
 {
 	auto * const sink = new W20wSinks::ChatSink;
 	sink->AddRef();
-	std::vector<std::u16string> texts;
-	bool (*service)() = nullptr;
-	Pending::Handler box(0x5E2CD0, [&texts, &service](WideChar const * text, int kind, bool (*pump)(), bool flag) {
-		texts.emplace_back(reinterpret_cast<char16_t const *>(text));
-		service = kind == 0 && !flag ? pump : nullptr;
-		return 1;
-	});
+	W22wBox::Scope box(1, 1); // the real box; its service run once
+	UI::DialogStack[0] = UI::DialogStackEntry{&Dialog, 0}; // the top one again after the box
+	UI::DialogCount = 1;
 	int const until = 1000000000;
 	Check("banned: 0", sink->OnServerBannedYou(0, until) == 0);
 	sink->OnServerBannedYou(1, until);
@@ -276,8 +272,11 @@ void TestBanned()
 	WOL::ChatMuted = false;
 	std::time_t const model = until;
 	std::string const when = std::string("banned till ") + std::ctime(&model);
-	Check("banned: once, the time as ctime writes it", texts.size() == 1
-		&& texts[0] == std::u16string(when.begin(), when.end()) && service == &WOL::Service_Pump);
+	Check("banned: once, the time as ctime writes it", box.Texts() == std::vector<std::u16string>{
+		std::u16string(when.begin(), when.end())} && box.Boxes[0].Dialog == 0xD0 && box.Boxes[0].Pumped);
+	UI::DialogCount = 0;
+	UI::DialogStack[0] = UI::DialogStackEntry{};
+	UI::TopDialog = &Dialog;
 	sink->Release();
 }
 

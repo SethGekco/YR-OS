@@ -128,16 +128,114 @@ public:
 	// null text.
 	void Send_Chat(WideChar const * text);
 
+	// 0x5BAB00 Sign_Off() (?) (wave 22a)
+	// The host leaves: a sign-off (command 0x66, acknowledged, the
+	// session's +0x28F8 low byte at +0x18 and the player's colour at +0x1D)
+	// sent, a status dialog TXT_SIGNING_OFF (no button) opened and brought
+	// to the front when it is made; then, while packets wait to be sent
+	// (NullModemClass::Num_Send) and fewer than 300 ticks of the tick
+	// stopwatch passed, the game's callback, the message pump and the modem
+	// served - until a sign-off comes back whose +0x18 word, low byte, is
+	// the session's whole +0x28F8 word. Then the modem closed
+	// (NullModemClass::Close_Modem) and the dialog ended. A free function
+	// (no object). The same as ModemGuest::Sign_Off but for the source
+	// file's name.
+	static void Sign_Off();
+
+	// 0x5BA060 Handle_Message(bool) (?) (wave 22a)
+	// One packet taken from the modem (NullModemClass::Get_Message), if
+	// any: the guest is heard (HeardAt now, Timeout 0x4B0). A packet of a
+	// command 100..0x6C but 0x68 whose +0x18 low byte is the session's
+	// whole +0x28F8 word is our own come back: true (TXT_SYSTEM_NOT_
+	// RESPONDING shown first unless `quiet`). Then by command: 0x65 the
+	// guest's options: the versions clipped (VersionClass::Clip_Version;
+	// 0 TXT_DESTGAME_OUTDATED, -1 TXT_YOURGAME_OUTDATED) and the three
+	// CRCs compared (any other TXT_MISMATCH): on a failure the box (unless
+	// `quiet`), HeardAt now and true; else the protocol of the clipped
+	// version (CommProtocol), the guest set (Set_Guest with the packet's
+	// name, colour as a signed byte, side) and GuestJoined. 0x66 the guest
+	// left: 60 ticks of the game's callback and the modem served,
+	// TXT_USER_SIGNED_OFF (unless `quiet`), HeardAt now, the modem closed
+	// (Close_Modem), true. 0x68 a chat line shown in the chat list (0x53F)
+	// as "[name] text" in the colour at +0x18 and, unless `quiet`, the
+	// RulesClass IncomingMessage sound. 0x69 the heartbeat: its response
+	// time kept (GuestResponseTime) and, before the guest joined, the
+	// options marked for sending. 0x74 the guest accepted the options: the
+	// OK button (1) enabled. 0x77 the preview asked for: Send_Preview and
+	// HeardAt now. Others (0x6A included) nothing. Last, more than Timeout
+	// ticks without the guest: TXT_SYSTEM_NOT_RESPONDING (unless `quiet`)
+	// and true. False otherwise. Every box has an empty caption and TXT_OK.
+	bool Handle_Message(bool quiet);
+
+	// 0x5BB290 Send_Preview() (?) (wave 22a)
+	// Nothing unless the map is the random map (ScenarioFilename
+	// "RandMap.Sed", without case; the guest has no other way to see it).
+	// Then the preview offered (command 0x75, acknowledged) and
+	// up to 600 ticks of the game's callback while packets wait to be sent;
+	// then, for up to 1,800 ticks, the game's callback and a packet taken
+	// each turn until the answer (0x76) comes: the lobby's preview
+	// (ModemLobby::Preview) made paletted (CreatePalettedPreview of 0x40
+	// colours), packed (LZOPipe, blocks of 0x2000) into a block of four
+	// times its size and written to Preview.bin (deleted first when it
+	// exists): its size (4 bytes), then the packed bytes. The file sent
+	// (Send_Remote_File with game mode 1, to the other player, no
+	// progress). Quirk kept: the paletted block is never freed. A thiscall
+	// that does not use its object; static here.
+	static void Send_Preview();
+
+	// 0x5BAC60 Start_Game(bool) (?) (wave 22a)
+	// False at once for a loaded game (`load`). Otherwise the scenario's
+	// TechLevel word the setup's ScenarioIndex and its FileName the chosen
+	// map's (SessionClass::MultiMission, read unchecked), both difficulty
+	// words 1, MPlayerCount 0; the two players made (NodeNameType::Array):
+	// this one (the handle, side, colour) and the guest (GuestName,
+	// GuestCountry, GuestColor), Time -1 each. Without exactly two in the
+	// list, false. The go (0x67, acknowledged) sent with the larger of the
+	// modem's and the guest's response time (the guest's while it is not
+	// 10000) and the session's +0x28F8 low byte; GameOptionsClass's
+	// GameSpeed the setup's, FrameSendRate 5, LatencyFudge and the
+	// session's precalculated MaxAhead and frame rate 0, MaxAhead from the
+	// response time (protocol 2: it over 8, plus 4, rounded down to a
+	// multiple of 5, at least 10; else it over 8, at least 5). A status
+	// dialog TXT_SENDING_GO waits as Start_Game of the guest; then reads
+	// TXT_WAITING_GO while, for 1,200 ticks, the game's callback, the
+	// message pump and the modem run and a packet is taken each turn: 0x72
+	// (the guest's go) and 0x6E (the guest asks for the map: the scenario's
+	// FileName sent, Send_Remote_File game mode 1) end the wait; 0x73 (the
+	// guest lacks the map) shows TXT_NO_EXPANSION_SCENARIO (TXT_CANCEL),
+	// HeardAt now and false (quirk kept: the status dialog is not ended).
+	// Then the dialog ended and the start as the guest's (send queue,
+	// InLobby, TechLevel, MPlayerCount, special flags, frame, protocol 2),
+	// also the scenario's FixedAlliance cleared and AlliesAllowed set. True.
+	bool Start_Game(bool load);
+
+	// 0x5B8CE0 ReadDialog() (?) (wave 22a)
+	// The setup read from the dialog, when the chosen map
+	// (NetShare::MapPlayerCount of the setup's ScenarioIndex) takes the two
+	// players and the computer players (the 0x552 bar's position, when the
+	// dialog has it): the handle (0x5C1, 20 characters, narrowed), the
+	// colour (0x405's selection), the side (0x667's selected item's data),
+	// UnitCount (0x669), the tech level (0x550), Money (0x402), AIPlayers
+	// (0x552), GameSpeed (6 less 0x529's position), AIDifficulty (0x553)
+	// and the boxes MCVRedeploy (0x66B), Bases (0x66A), Crates (0x54C),
+	// FogOfWar (0x54D), BridgeDestruction (0x624), HarvesterTruce (0x596),
+	// ShortGame (0x54E), SWAllowed (0x69A), BuildOffAlly (0x69D; the
+	// handler Read_Short_Game_Box puts that box in ShortGame - both kept)
+	// and MultiEngineer (0x551): each only when its control is there. True.
+	// A map too small shows TXT_SCENARIO_TOO_SMALL with its player count
+	// (an empty caption, TXT_OK) and answers false, nothing read.
+	bool ReadDialog();
+
 	void * Window = nullptr;        // +0x00  the dialog
 	int Result = -1;                // +0x04  -1 while it runs, 1 start, 2 cancel (the Dialog loop)
 	bool SettingsChanged = false;   // +0x08  (?) the colour changed: the Dialog writes the settings on its way out
 	bool OptionsChanged = false;    // +0x09  (?) the options must be sent again
 	int OptionsSentAt = 0;          // +0x0C  (?) the tick stopwatch at the last options packet
-	int unknown_10 = 0;             // +0x10  10000 (Dialog)
-	int unknown_14 = 0;             // +0x14  the tick stopwatch (Dialog)
-	int unknown_18 = 0;             // +0x18  0x4B0 (Dialog)
+	int GuestResponseTime = 0;      // +0x10  (?) the guest's heartbeat's response time (Handle_Message); 10000 (Dialog)
+	int HeardAt = 0;                // +0x14  (?) the tick stopwatch when the guest was last heard (Dialog, Handle_Message)
+	int Timeout = 0;                // +0x18  (?) the ticks without a word before the guest is gone: 0x4B0 (Dialog, Handle_Message)
 	int HeartbeatAt = 0;            // +0x1C  (?) the tick stopwatch at the last heartbeat
-	char unknown_20 = 0;            // +0x20
+	bool GuestJoined = false;       // +0x20  (?) the guest's options were accepted (Handle_Message)
 	WideChar GuestName[0x15] = {};  // +0x22  (?) the guest's name (wcscpy, unaligned in the executable)
 	int GuestColor = -1;            // +0x4C  (?)
 	int GuestCountry = -1;          // +0x50  (?)
@@ -186,6 +284,74 @@ public:
 	// "[name] text" in `color`'s COLORREF. Nothing for a null text.
 	void Show_Chat(WideChar const * name, int color, WideChar const * text);
 
+	// 0x5B6F30 Sign_Off() (?) (wave 22a)
+	// The guest leaves: as ModemHost::Sign_Off (the source file
+	// ModemGst.cpp in the string lookup).
+	static void Sign_Off();
+
+	// 0x5B5EF0 Process(bool) (?) (wave 22a)
+	// As ModemHost::Process: the modem served; the guest's choices sent
+	// (Send_Options) when they changed and more than 30 ticks passed since
+	// the last send, or when `force` is true; a heartbeat (0x69 with the
+	// response time and the session's +0x28F8 low byte, not acknowledged)
+	// once more than 40 ticks passed since the last (HeartbeatAt).
+	void Process(bool force);
+
+	// 0x5B67F0 Read_Options(ModemPacketType const &) (?) (wave 22a)
+	// The host's options packet taken into the setup. False (nothing
+	// written) when every option already agrees: Bases, MCVRedeploy,
+	// HarvesterTruce, BridgeDestruction, Crates, FogOfWar, AIPlayers,
+	// AIDifficulty, the tech level, Money, UnitCount, the seed, the special
+	// flags (ScenarioFlags::Same, bits 0..18), GameSpeed, ShortGame,
+	// SWAllowed, BuildOffAlly, MultiEngineer, the map's file name (without
+	// case), its digest (with case) and its file size. Otherwise every
+	// option is written (EventClass::SpecialFlags the packet's with
+	// TiberiumGrows and TiberiumSpreads, GameOptionsClass's GameSpeed too),
+	// the scenario's FixedAlliance cleared and AlliesAllowed set; and when
+	// the map's file name or digest (both without case), its TournamentMap,
+	// its file size differ or the setup has no map description, the map is
+	// taken: name, digest, size, TournamentMap, the description of the
+	// setup's map of that file name (RandMap.Sed with TournamentMap set
+	// takes the packet's own), and the lobby's preview deleted. True. A
+	// thiscall that does not use its object.
+	bool Read_Options(ModemPacketType const & packet);
+
+	// 0x5B7090 Start_Game(bool) (?) (wave 22a)
+	// False at once when `cancelled`. Otherwise the dialog read
+	// (ReadDialog) and the two players made (NodeNameType::Array): this
+	// one (the handle, side and colour) and the host (HostName,
+	// HostCountry, HostColor), Time -1 each; the session's MPlayerCount
+	// counts them. With two, the status dialog TXT_SENDING_GO_ACK (no
+	// button) waits while packets wait to be sent (NullModemClass::
+	// Num_Send) and fewer than 1,800 ticks passed, then until 60 ticks
+	// passed in all (the game's callback, the message pump and the modem
+	// served each turn). Then the dialog ended, the send queue emptied
+	// (Init_Send_Queue), the lobby left (InLobby), the scenario's
+	// TechLevel word the setup's ScenarioIndex, MPlayerCount the players
+	// listed, the special flags given DestroyableBridges from
+	// BridgeDestruction, HarvesterImmune from HarvesterTruce, TiberiumGrows
+	// and TiberiumSpreads, the frame 0 and the protocol 2. True.
+	bool Start_Game(bool cancelled);
+
+	// 0x5B4EE0 InitDialog() (?) (wave 22a)
+	// The guest's dialog filled from the setup (each control only when it
+	// is there): the name box limited to 19 characters and given the
+	// handle; the colour combo emptied and given the eight colour names
+	// (TXT_GOLD .. TXT_PINK) and their swatches, the player's colour
+	// (PlayerColor) taken from Color and selected; the side combo emptied
+	// and given each multiplayer country's UIName with its index as item
+	// data, the item of idxSide selected (ComboData::Find from -1); the
+	// six trackbars given their ranges and positions (UnitCount and Money
+	// between Rules' minimum and maximum, the tech level 1..10, AIPlayers
+	// 0..6, the speed 6 - GameSpeed on 0..6, AIDifficulty 0..2); the ten
+	// option boxes checked from the setup. Then the version clipping
+	// reset, the lobby's preview deleted, the modem's connect message
+	// (ConnectText, cut to 79 characters) shown in the chat list as
+	// "[text] " in the no-colour value and cleared, the modem's response
+	// times reset, the lobby entered (InLobby), the players deleted
+	// (NetShare::DeleteNodes) and the map description emptied.
+	void InitDialog();
+
 	void * Window = nullptr;        // +0x00
 	int Result = -1;                // +0x04
 	bool SettingsChanged = false;   // +0x08  (?)
@@ -194,7 +360,7 @@ public:
 	int unknown_10 = 0;             // +0x10
 	int unknown_14 = 0;             // +0x14
 	int unknown_18 = 0;             // +0x18
-	int unknown_1C = 0;             // +0x1C
+	int HeartbeatAt = 0;            // +0x1C  (?) the tick stopwatch at the last heartbeat (Process)
 	WideChar HostName[0x14] = {};   // +0x20  (?) the host's name (wcscpy)
 	int HostColor = -1;             // +0x48  (?)
 	int HostCountry = -1;           // +0x4C  (?)
@@ -202,3 +368,15 @@ public:
 	unsigned ArtCRC = 0;            // +0x54
 	unsigned AICRC = 0;             // +0x58
 };
+
+class PreviewClass;
+
+namespace ModemLobby {
+
+// (?) The lobby's map preview picture (a PreviewClass *, 0xAC1154): the
+// guest's Read_Options deletes it when the map changes. MERGE: the lobby
+// pass's own dialogs (0x5E74E0, 0x5E7920, 0x5ED370) use the same global;
+// one declaration should stay (NEEDS, wave 22a). Named by behavior.
+extern PreviewClass * Preview;
+
+} // namespace ModemLobby

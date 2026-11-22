@@ -16,7 +16,9 @@
 // before a pause of 0.7 s, have run out; the others are blocked by the
 // top dialog 0xBC or by LobbyState 2 where a slow machine could let them
 // run out. The rows' text in the slot list is BuildRowsText's (verified
-// by w21k_lobbyrows_test), built again here.
+// by w21k_lobbyrows_test), built again here. The accept request's
+// internet path runs the real WOL::Ask_Guest_To_Accept (converted in wave
+// 22w; checked by its effects here), its lower-casing seam 0x7B7740 handled.
 // VERIFIES 0x5DAF30
 // VERIFIES 0x5DB600
 // VERIFIES 0x5DB650
@@ -27,12 +29,14 @@
 #include "w19n_fakechat.h"
 
 #include "game/globals.h"
+#include "game/initialvalues.h"
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
+#include "runtime/wstring.h"
 #include "session/globalpackettype.h"
 #include "session/netsharequery.h"
 #include "session/nodenametype.h"
@@ -570,15 +574,44 @@ void TestAccept()
 	Check("accept: LAN, the accept button sent 0x4DC with 1",
 		Messages == std::vector<std::string>{"1439 1244 0 1"});
 
-	// With a WOL chat: the internet game's request (0x7A2750) instead.
+	// With a WOL chat: the internet game's request (WOL::Ask_Guest_To_Accept,
+	// 0x7A2750) instead. The nickname (empty here) is not the game's name
+	// and names no node, so its mark is -1: the start button (0x59F) is
+	// sent 0x4DC with 1 and the joiner text printed to the chat output,
+	// which is looked for on the top dialog (0x53F, none here) and so not
+	// printed. The wide lower-casing (0x7B7740) is a seam: ASCII here.
 	W19nFakeChat chat;
 	WOL::Chat = &chat;
-	int asked = 0;
-	Pending::Handler wol(0x7A2750, [&asked] { ++asked; });
+	int lowered = 0;
+	Pending::Handler lower(0x7B7740, [&lowered](WideWstring const * text) -> WideWstring {
+		++lowered;
+		std::u16string copy(WideWstring(*text).PeekBuffer());
+		for (char16_t & c : copy) {
+			if (c > 0x40 && c < 0x5B) {
+				c = static_cast<char16_t>(c + 0x20);
+			}
+		}
+		return WideWstring(copy.c_str());
+	});
+	Wstring const nickname(InitialValues::g_b73e40);
+	InitialValues::g_b73e40 = "";
 	Messages.clear();
+	ItemDialogs.clear();
 	session.unknown_2878 = false;
 	NetShare::Request_Accept();
-	Check("accept: WOL", session.unknown_2878 && asked == 1 && Messages.empty());
+	Check("accept: WOL, a guest: the start button sent 0x4DC with 1", session.unknown_2878 && lowered == 1
+		&& Messages == std::vector<std::string>{"1439 1244 0 1"});
+	Check("accept: WOL, the button then the chat output looked for on the top dialog",
+		ItemDialogs == std::vector<void *>{Lobby, Lobby});
+	// The nickname is the game's name (by case): the mark is 1, nothing sent.
+	InitialValues::g_b73e40 = "HOST";
+	Messages.clear();
+	ItemDialogs.clear();
+	session.unknown_2878 = false;
+	NetShare::Request_Accept();
+	Check("accept: WOL, the host: nothing sent", session.unknown_2878 && lowered == 2 && Messages.empty()
+		&& ItemDialogs == std::vector<void *>{Lobby});
+	InitialValues::g_b73e40 = nickname;
 	WOL::Chat = nullptr;
 	Game::NetworkText[0] = 0;
 	No_Dialog();

@@ -56,8 +56,9 @@ namespace Seam {
 // lower range, runtime/timer.cpp; NullModemClass::Hangup_Modem calls it.)
 
 // (?) The modem description `index` (0 to 9) read from the registry into
-// `self` (0x5BB6E0, thiscall; handler signature void(ModemRegistryEntry *,
-// int)); the block itself is operator new, and it is unmade by `delete`
+// `self` (0x5BB6E0, thiscall; converted in wave 22a by the lobby pass,
+// ModemRegistry::Construct in lobby/modemregistry.cpp, so this forwards to
+// it); the block itself is operator new, and it is unmade by `delete`
 // (its destructor 0x5BBEE0 was a seam here too, converted in wave 17b:
 // ipx/nullmodemclass.cpp). NullModemClass::Find_Modem_Port (Init 0x5F16E0,
 // Detect_Port 0x5F19E0).

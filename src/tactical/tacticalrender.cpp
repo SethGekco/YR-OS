@@ -687,9 +687,7 @@ void TacticalClass::Render(Surface * surface, bool redraw, int pass)
 			if (techno->IsSelected && TechnoClass::Flag_843108) { // +0x83; 0x843108
 				// Slot 270; every techno that is not a foot has the bare
 				// return at 0x459E60 there.
-				if ((techno->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) {
-					static_cast<FootClass *>(techno)->DrawActionLines(false, false);
-				}
+				techno->DrawActionLines(false, false);
 			}
 		} else {
 			if (techno->IsPsychicSensed() // 0x43B150

@@ -3,12 +3,14 @@
 // Platform shim, not a conversion: Windows' FindFirstFileA (the import at
 // 0x7E1208), FindNextFileA (0x7E120C) and FindClose (0x7E1300), which the
 // sound system's index (AudioIDXData::Create) calls to ask whether its
-// path is a directory. Of WIN32_FIND_DATAA only the attributes and the
-// name are declared (the executable reads only the attributes). A test
-// installs handlers; without them the pattern is taken as a literal path
-// of the host (no wildcards; backslashes count as separators): one match
-// when it exists, a directory's attributes FILE_ATTRIBUTE_DIRECTORY, a
-// file's FILE_ATTRIBUTE_NORMAL.
+// path is a directory. Of WIN32_FIND_DATAA the attributes, the times
+// (since wave 22a: the load and save dialog's list reads them), the size
+// and the names are declared. A test installs handlers; without them the
+// pattern is taken as a literal path of the host (no wildcards;
+// backslashes count as separators): one match when it exists, a
+// directory's attributes FILE_ATTRIBUTE_DIRECTORY, a file's
+// FILE_ATTRIBUTE_NORMAL, its last write time (each time the host's
+// modification time) and size.
 namespace Platform {
 
 constexpr unsigned FILE_ATTRIBUTE_DIRECTORY = 0x10;
@@ -18,6 +20,12 @@ constexpr unsigned FILE_ATTRIBUTE_NORMAL = 0x80;
 struct FindData
 {
 	unsigned Attributes = 0;  // +0x00  dwFileAttributes
+	// FILETIMEs (100 ns steps since 1601 UTC, low word first).
+	unsigned CreationTime[2] = {};   // +0x04  ftCreationTime
+	unsigned LastAccessTime[2] = {}; // +0x0C  ftLastAccessTime
+	unsigned LastWriteTime[2] = {};  // +0x14  ftLastWriteTime
+	unsigned FileSizeHigh = 0;       // +0x1C  nFileSizeHigh
+	unsigned FileSizeLow = 0;        // +0x20  nFileSizeLow
 	char FileName[260] = {};  // +0x2C  cFileName
 	// The 8.3 name, empty when the long name is one already (and always
 	// from the host default: the host has no short names).

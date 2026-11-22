@@ -334,6 +334,16 @@ long InfantryTypeClass::Save(IStream * stream, int clearDirty)
 
 #include "swizzle/swizzlemanagerclass.h"
 
+// gamemd 0x523980 InfantryTypeClass::InfantryTypeClass(noinit_t)
+void InfantryTypeClass::ConstructNoInit()
+{
+	TechnoTypeClass::ConstructNoInit(); // 0x711840
+	// The no-init vtables of DeadBodies, DeathAnims and VoiceComment
+	// (+0xE50, +0xE6C, +0xE88: 0x7EB6D4, 0x7EB6D4, 0x7E4DD8) and the type's
+	// own four (0x7EB610, 0x7EB5F4, 0x7EB5EC, 0x7EB5E4): the lists keep what
+	// Load read into them.
+}
+
 // gamemd 0x524960 InfantryTypeClass::Load(IStream *)
 long InfantryTypeClass::Load(IStream * stream)
 {
@@ -345,7 +355,7 @@ long InfantryTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	ConstructNoInit(); // 0x523980: 0x711840, then the lists' and the four vtable words
+	ConstructNoInit(); // 0x523980
 	LoadVoxel();        // 0x5F8110
 	LoadTheaterImage(); // 0x5F9070
 	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240

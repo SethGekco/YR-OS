@@ -9,9 +9,13 @@
 // asked: its answer. Join_Best_Lobby: the lobby chosen (0x788180, false)
 // joined with "zotclot9" and TXT_JOINLOB; on success the focus to the
 // lobby's input and the place; else -1; the channel list refreshed each
-// time (counted by its emptyings). The waiting dialog's text (0x792BE0)
-// and the lobby choice (0x788180) are pending handlers; the chat object a
-// fake. Expected values by hand from the disassembly.
+// time (counted by its emptyings). The waiting dialog's texts (0x792BE0
+// and the lobby choice 0x788180, converted in wave 22w) are seen as the
+// 0x4B2 messages to its control 0x5B2 (a null control when the dialog
+// could not be made: there are no dialog resources here) and the lobby
+// picked by its name; an awaited answer comes in the modal wait's Sleep(0)
+// (the sink's Answer_Arrived). The chat object is a fake. Expected values
+// by hand from the disassembly.
 // VERIFIES 0x788800
 // VERIFIES 0x788A30
 // VERIFIES 0x77B940
@@ -23,11 +27,12 @@
 #include "platform/windowops.h"
 #include "runtime/pending.h"
 #include "session/wol.h"
+#include "ui/ownerdraw.h"
 #include "ui/ui.h"
 #include "wol/channelusers.h"
 #include "wol/eventsinks.h"
 #include "wol/lists.h"
-
+#include "wol/waitdialog.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -77,13 +82,13 @@ struct FakeChat : W19nFakeChat
 };
 
 FakeChat chat;
-using Shown = std::tuple<unsigned, std::string, bool>;
+using Shown = std::pair<void *, std::string>; // the text's control, the text
 std::vector<Shown> waits;
 int sleeps = 0;
+int modalSleeps = 0;
+bool answerInModal = false; // the awaited answers come in the modal wait
 int answerAfter = 0; // sleeps until the join's answer; 0: never
 std::vector<void *> focused;
-int lobbyPlace = -1;
-std::vector<int> choices;
 int emptied = 0;
 
 char lobbyWindow = 0;
@@ -91,20 +96,23 @@ char listWindow = 0;
 char inputWindow = 0;
 char waitWindow = 0;
 char waitInput = 0;
-
+char waitText = 0;
 void * Item(void * dialog, int id)
 {
 	if (dialog == &lobbyWindow) {
 		return id == 0x6EE ? &listWindow : id == 0x540 ? &inputWindow : nullptr;
 	}
 	if (dialog == &waitWindow) {
-		return id == 0x540 ? &waitInput : nullptr;
+		return id == 0x540 ? &waitInput : id == 0x5B2 ? &waitText : nullptr;
 	}
 	return nullptr;
 }
 
-std::intptr_t Send(void * window, unsigned message, std::uintptr_t, std::intptr_t)
+std::intptr_t Send(void * window, unsigned message, std::uintptr_t, std::intptr_t lParam)
 {
+	if (message == 0x4B2) {
+		waits.emplace_back(window, Narrow(reinterpret_cast<WideChar const *>(lParam)));
+	}
 	if (window == &listWindow && message == 0x184) {
 		++emptied;
 	}
@@ -129,9 +137,10 @@ void Fresh()
 	chat.Leaves = 0;
 	waits.clear();
 	sleeps = 0;
+	modalSleeps = 0;
+	answerInModal = false;
 	answerAfter = 0;
 	focused.clear();
-	choices.clear();
 	emptied = 0;
 	std::memset(static_cast<void *>(&WOL::Channel), 0, sizeof WOL::Channel);
 	std::memset(static_cast<void *>(&WOL::JoiningChannel), 0, sizeof WOL::JoiningChannel);
@@ -170,23 +179,29 @@ void TestJoinChannel()
 	Check("plain: asked with the key", chat.Joins == std::vector<std::string>{"game8/zotclot9"} && chat.Asked == &game);
 	Check("plain: kept as the one joined", std::strcmp(WOL::JoiningChannel.name, "game8") == 0
 		&& std::strcmp(WOL::JoiningChannel.key, "zotclot9") == 0 && WOL::JoiningChannel.maxUsers == 8);
-	Check("plain: the text shown", waits == std::vector<Shown>{Shown{2, "joining", false}});
+	// No waiting dialog: one is asked for (none made here), the text sent
+	// to its (null) control, bit 2 the only one awaited.
+	Check("plain: the text shown", waits == std::vector<Shown>{Shown{nullptr, "joining"}} && WOL::AwaitedAnswers == 2);
 	Check("plain: no leave, no sleep", chat.Leaves == 0 && sleeps == 0 && focused.empty());
 
-	// A join awaited: the channel left, the answer after three sleeps; the
-	// waiting dialog up (0x41: 0x01 left, so it stays), the focus to its
-	// input (it is on top).
+	// A join awaited with the waiting dialog up: the channel left, the
+	// text to the dialog's control, then the modal wait until both awaited
+	// answers (0x41) come in its first Sleep(0) and close the dialog
+	// (Answer_Arrived: the close gives the lobby the focus, then its
+	// input). No 100 ms sleeps follow; the input the focus again; the new
+	// text asks for a new waiting dialog (none made), the focus to the
+	// input once more.
 	Fresh();
 	Stack({{&lobbyWindow, 0x113}, {&waitWindow, 0xC4}});
 	WOL::ChannelJoinPending = 1;
 	WOL::AwaitedAnswers = 0x41;
-	answerAfter = 3;
+	answerInModal = true;
 	WOL::TChannel next = Named("game9");
 	Check("awaited: then joined", WOL::Join_Channel(&next, key, WideWstring(u"joining")) == 0);
-	Check("awaited: left first", chat.Leaves == 1 && sleeps == 3);
-	Check("awaited: both texts", waits == std::vector<Shown>{Shown{0x40, "leaving", true}, Shown{2, "joining", false}});
-	Check("awaited: bit 0x40 cleared", WOL::AwaitedAnswers == 0x01 && UI::DialogCount == 2);
-	Check("awaited: the focus to the top's input", focused == std::vector<void *>{&waitInput});
+	Check("awaited: left first, one modal round", chat.Leaves == 1 && sleeps == 0 && modalSleeps == 1);
+	Check("awaited: both texts", waits == std::vector<Shown>{Shown{&waitText, "leaving"}, Shown{nullptr, "joining"}});
+	Check("awaited: the dialog closed, bit 2 awaited", WOL::AwaitedAnswers == 2 && UI::DialogCount == 1);
+	Check("awaited: the focus", focused == std::vector<void *>{&lobbyWindow, &inputWindow, &inputWindow, &inputWindow});
 	Check("awaited: joined", chat.Joins == std::vector<std::string>{"game9/zotclot9"});
 
 	// Never answered: 150 sleeps, 1, nothing asked; no waiting dialog: the
@@ -199,8 +214,12 @@ void TestJoinChannel()
 	Check("never answered: 1", WOL::Join_Channel(&late, key, WideWstring(u"joining")) == 1);
 	Check("never answered: 150 sleeps, no join", sleeps == 150 && chat.Joins.empty() && late.key[0] == 0
 		&& WOL::JoiningChannel.name[0] == 0);
+	// The waiting dialog asked for (none made: the modal wait on the null
+	// window ends at once), the lobby's input the focus after it and after
+	// the sleeps.
 	Check("never answered: the bits kept, the lobby's input", WOL::AwaitedAnswers == 0x40
-		&& focused == std::vector<void *>{&inputWindow});
+		&& focused == std::vector<void *>{&inputWindow, &inputWindow}
+		&& waits == std::vector<Shown>{Shown{nullptr, "leaving"}});
 	WOL::ChannelJoinPending = 0;
 }
 
@@ -211,23 +230,26 @@ void TestJoinBestLobby()
 	WOL::LobbyChannels.Count = 2;
 	WOL::LobbyChannels.Capacity = 2;
 
-	// None chosen: -1, the list refreshed.
+	// No quick lobby listed: none chosen, -1, the list refreshed.
 	Fresh();
 	Stack({{&lobbyWindow, 0x113}});
-	lobbyPlace = -1;
+	WOL::LobbyChannels.Count = 0;
 	Check("none: -1", WOL::Join_Best_Lobby() == -1);
-	Check("none: chosen once (false), refreshed, nothing joined", choices == std::vector<int>{0} && emptied == 1
-		&& chat.Joins.empty());
+	Check("none: refreshed, nothing joined", emptied == 1 && chat.Joins.empty());
+	WOL::LobbyChannels.Count = 2;
 
-	// The second lobby: joined, the focus to the lobby's input, its place.
+	// The lobby tried last is Lob_41_1 (LobbyNumber 1): chosen though it
+	// is crowded (the join asks without `full`), joined, its place.
 	Fresh();
-	lobbyPlace = 1;
+	WOL::LobbyNumber = 1;
+	lobbies[1].currentUsers = 30;
 	Check("joined: the place", WOL::Join_Best_Lobby() == 1);
 	Check("joined: with the key", chat.Joins == std::vector<std::string>{"Lob_41_1/zotclot9"});
-	Check("joined: TXT_JOINLOB shown", waits == std::vector<Shown>{Shown{2, "join lobby", false}});
-	// The focus twice: the join's, then the channel list's (the lobby on
-	// top).
-	Check("joined: focus, refreshed", focused == std::vector<void *>{&inputWindow, &inputWindow} && emptied == 1);
+	Check("joined: TXT_JOINLOB shown", waits == std::vector<Shown>{Shown{nullptr, "join lobby"}});
+	// The focus three times: the new waiting dialog's (the lobby's input,
+	// as it was on top), the join's, then the channel list's.
+	Check("joined: focus, refreshed", focused == std::vector<void *>{&inputWindow, &inputWindow, &inputWindow}
+		&& emptied == 1);
 	Check("joined: the list's copy kept", lobbies[1].key[0] == 0);
 
 	// The chat refuses: -1, refreshed, no focus but the list's.
@@ -236,7 +258,9 @@ void TestJoinBestLobby()
 	Stack({{&lobbyWindow, 0x113}, {&waitWindow, 0xC4}});
 	Check("refused: -1", WOL::Join_Best_Lobby() == -1);
 	Check("refused: refreshed, no focus", emptied == 1 && focused.empty());
-
+	Check("refused: the text to the waiting dialog", waits == std::vector<Shown>{Shown{&waitText, "join lobby"}}
+		&& WOL::AwaitedAnswers == 2);
+	WOL::LobbyNumber = 0;
 	WOL::LobbyChannels.Items = nullptr;
 	WOL::LobbyChannels.Count = 0;
 	WOL::LobbyChannels.Capacity = 0;
@@ -262,18 +286,19 @@ int main()
 		if (milliseconds == 100) {
 			++sleeps;
 		}
+		if (milliseconds == 0) {
+			++modalSleeps;
+			if (answerInModal) {
+				WOL::ChannelJoinPending = 0;
+				WOL::Answer_Arrived(WOL::AwaitedAnswers);
+			}
+		}
 		if (answerAfter != 0 && sleeps >= answerAfter) {
 			WOL::ChannelJoinPending = 0;
 		}
 	};
-	Pending::Handler wait(0x792BE0, [](unsigned bit, WideWstring const * text, bool waiting) {
-		waits.emplace_back(bit, Narrow(text->PeekBuffer()), waiting);
-	});
-	Pending::Handler choose(0x788180, [](bool full) {
-		choices.push_back(full ? 1 : 0);
-		return lobbyPlace;
-	});
-
+	// The waiting dialog's art counts as loaded (no files read here).
+	OwnerDraw::WaitCycloLoaded = true;
 	TestJoinChannel();
 	TestJoinBestLobby();
 

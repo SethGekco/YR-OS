@@ -394,18 +394,17 @@ void TechnoClass::Reveal()
 	Uncloak(false);
 }
 
-// TechnoClass::IsIronCurtained() const at 0x41BF40: no pseudocode
-// (vtable-only); from the disassembly, the frames left on IronCurtainTimer
-// (TimeLeft less the frames since StartTime while it runs, 0 once those
-// exceed it) are compared with zero.
+// gamemd 0x41BF40 TechnoClass::IsIronCurtained() const
+// The frames left on IronCurtainTimer (+0x18C; TimeLeft +0x194 less the
+// frames since StartTime while it runs, 0 once those reach it) compared
+// with zero.
 bool TechnoClass::IsIronCurtained() const
 {
 	return FramesLeft(IronCurtainTimer) > 0;
 }
 
-// TechnoClass::GetLastFlightMapCoords(CellStruct *) const at 0x459DB0: no
-// pseudocode (vtable-only); the disassembly copies the dword at 0x89C818,
-// uninitialized storage nothing in the pseudocode writes.
+// gamemd 0x459DB0 TechnoClass::GetLastFlightMapCoords(CellStruct *) const
+// Copies the dword at 0x89C818, the zero cell nothing writes.
 CellStruct * TechnoClass::GetLastFlightMapCoords(CellStruct * result) const
 {
 	*result = CellStruct{0, 0};
@@ -948,8 +947,9 @@ bool TechnoClass::IsVoxel() const
 	return *reinterpret_cast<char const *>(GetTechnoType()->MainVoxel.VXL) == 0;
 }
 
-// 0x4E0150 (vtable-only, 29 bytes): add ecx, 0x388; FacingClass::Current
-// into a local; the dword copied to the caller's buffer.
+// gamemd 0x4E0150 TechnoClass::TurretFacing(DirStruct *) const
+// FacingClass::Current (0x4C93D0) of PrimaryFacing (+0x388) into a local;
+// the dword copied to the caller's buffer.
 DirStruct * TechnoClass::TurretFacing(DirStruct * buffer) const
 {
 	*buffer = PrimaryFacing.Current();

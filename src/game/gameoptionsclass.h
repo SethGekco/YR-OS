@@ -4,6 +4,8 @@
 // 0xA8EB60). Only the leading fields are declared; the rest (screen sizes,
 // volumes, keys) comes with the functions that read them. Converted from
 // gamemd 0x5FB2E0.
+class CCINIClass;
+
 class GameOptionsClass
 {
 public:
@@ -36,6 +38,24 @@ public:
 	// node FF FF FF FF FF FF and port 0 (IPXAddressClass), HasDestNet
 	// set. Named by behavior.
 	void Set_Network();
+
+	// (?) The options written to the settings INI (CCINIClass::INI_RA2MD)
+	// and that saved as RA2MD.INI (CCFileClass, WriteCCFile without a
+	// digest, its answer dropped); then the network settings passed on
+	// (Set_Network). Named by behavior.
+	void Save_Settings();
+
+	// (?) What Save_Settings writes, in its order: [Options] GameSpeed,
+	// Difficulty, CampDifficulty, ScrollMethod, ScrollRate, AutoScroll,
+	// DetailLevel, SidebarCameoText, UnitActionLines, ShowHidden,
+	// ToolTips; [Video] ScreenWidth, ScreenHeight, StretchMovies; [Audio]
+	// SoundVolume, VoiceVolume, ScoreVolume (MovieVolume, +0x40; doubles
+	// of the floats), IsScoreRepeat, IsScoreShuffle, SoundLatency (its 16
+	// bits unsigned), InGameMusic; [Network] Socket (unsigned 16 bits),
+	// NetCard, DestNet (NetID's text) and NetID: the two movies unlocked
+	// plus one each as "%d %d", every character complemented (one that
+	// becomes 0 written as 0xFFFF). Integers in decimal (format 0).
+	void Save_Settings_To(CCINIClass & ini) const;
 
 	// How many frames one step of an animation of `rate` lasts at the
 	// current game speed: 0 for rate 0, the table at 0x832D0C for rates 1

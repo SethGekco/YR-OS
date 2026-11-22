@@ -156,6 +156,29 @@ VectorClass<BuildingTypeDistributionObject>::~VectorClass()
 	ClearDistribution(*this);
 }
 
+// The template's constructor with the elements built (wave 22a): a new
+// block of `capacity` (the count in front, each weight zeroed: new[] here)
+// that counts as owned even when there was no memory, or the caller's
+// `items` with their weights zeroed (the executable writes the count into
+// the buffer's first four bytes and builds the elements behind it; see
+// NewDistributionBlock), not owned. HouseClass::PlanBaseDefense builds its
+// choices with capacity 0: no block.
+// gamemd 0x510970 VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::VectorClass(int, DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *> *)
+template<>
+VectorClass<BuildingTypeDistributionObject>::VectorClass(int capacity, BuildingTypeDistributionObject * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity != 0) {
+		Items = NewDistributionBlock(capacity, items);
+		if (items == nullptr) {
+			IsAllocated = true;
+		}
+	}
+}
+
 // gamemd 0x50FD70 VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::Clear()
 template<>
 void VectorClass<BuildingTypeDistributionObject>::Clear()
@@ -209,6 +232,9 @@ template int DynamicVectorClass<BuildingTypeDistributionObject>::FindItemIndex(B
 // gamemd 0x50FE00 VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::GetItemIndex(DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *> const *) const
 // gamemd 0x50E7A0 VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::GetItemIndex(DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *> const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<BuildingTypeDistributionObject>::GetItemIndex(BuildingTypeDistributionObject const *) const;
+// (HouseClass::PlanBaseDefense's choices; wave 22a.)
+// gamemd 0x50FF50 DynamicVectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::AddItem(DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *> const &) (as 0x477EC0)
+template bool DynamicVectorClass<BuildingTypeDistributionObject>::AddItem(BuildingTypeDistributionObject const &);
 
 // ---------------------------------------------------------------------------
 // DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>

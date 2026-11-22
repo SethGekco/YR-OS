@@ -30,8 +30,9 @@
 //   line goes unseen (an XSurface or BSurface draws no such line). The
 //   probe is taken out and freed with the stage (unless the code under
 //   test deleted the lasers, LaserDrawClass::DeleteAll);
-// - the pending seams the passes reach get a handler unless the test has
-//   one: rand (0x7CB4AA) answers 0;
+// - (rand, 0x7CB4AA, which the glints of water and ore take, is real
+//   since wave 22a: the stage's cells are clear ground without ore, so no
+//   glint is made);
 // - the cells' tile draws (CellClass::DrawTile, DrawTileExtra and
 //   DrawBlankTile, real since wave 19b, as are the tile types' cell
 //   picture, 0x547CF0, and the smudges' drawing, 0x6B55F0) read the tile
@@ -163,7 +164,6 @@ public:
 		if (IsometricTileTypeClass::ClearTile < 0) {
 			IsometricTileTypeClass::ClearTile = 0;
 		}
-		On(0x7CB4AA, []() { return 0; });
 	}
 
 	~Stage()

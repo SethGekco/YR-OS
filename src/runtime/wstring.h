@@ -118,6 +118,24 @@ public:
 	// buffer; it is freed here.
 	Wstring & FromWide(WideWstring const & wide);
 
+	// (?) The text of `wide` (its UTF-16 code units and terminator, as the
+	// bytes lie in memory: (length + 1) * 16 bits; a null wide string
+	// packs its "") packed seven bits a byte by PackSevenBits into a
+	// block of (bits + 6) / 7 bytes, then copied twice (strlen each time)
+	// into the answer. Every byte but the last has its top bit set, so the
+	// copies stop at the last, which holds only bits of the terminator
+	// (0). A __fastcall (the answer in ECX, `wide` in EDX). Named by
+	// behavior (0x7B82E0).
+	static Wstring PackedFromWide(WideWstring const & wide);
+
+	// (?) `bits` bits of `source` (bit i is bit i % 8 of byte i / 8) put
+	// into `packed` seven to a byte: bits 0 to 6 of each byte, bit 7 a 1
+	// before each further seven; each byte zeroed as it is reached. The
+	// answer is the number of bytes reached (1 plus the 1 bits put in). A
+	// __fastcall (`source` in ECX, `packed` in EDX, `bits` on the stack).
+	// Named by behavior (0x4335E0).
+	static int PackSevenBits(unsigned char const * source, unsigned char * packed, int bits);
+
 	// The buffer, or "" when null.
 	char const * PeekBuffer() const;
 	char * PeekBuffer();

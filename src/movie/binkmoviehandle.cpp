@@ -27,11 +27,13 @@ BinkMovieHandle::BinkMovieHandle(BinkPlayer * player)
 	}
 }
 
-// gamemd 0x5C0A30 BinkMovieHandle::~BinkMovieHandle() (?)
+// The destructor's body (0x5C0600) and the deleting destructor that has
+// it in line (0x5C0A30, which then frees the object with its flag bit 0).
+// gamemd 0x5C0600 BinkMovieHandle::~BinkMovieHandle() (?)
+// gamemd 0x5C0A30 BinkMovieHandle::~BinkMovieHandle() (deleting) (?)
 BinkMovieHandle::~BinkMovieHandle()
 {
-	// The body 0x5C0600 in line.
-	delete PlayerOf(this); // 0x432700, 0x7C8B3D
+	delete PlayerOf(this); // +0x10; 0x432700, 0x7C8B3D
 }
 
 // gamemd 0x5C0580 BinkMovieHandle::AdvanceFrame() (?)

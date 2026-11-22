@@ -85,7 +85,7 @@ void TestLoadOptions()
 {
 	LoadOptionsClass dialog;
 	Check("load options: mode and texts", dialog.Mode == 0 && dialog.Description == nullptr
-		&& std::strcmp(dialog.Extension, "SAV") == 0 && dialog.SpaceRequirement == 0x800 && dialog.unknown_14 == 0);
+		&& std::strcmp(dialog.Extension, "SAV") == 0 && dialog.SpaceRequirement == 0x800 && dialog.Callback == nullptr);
 	Check("load options: no entries", dialog.FileEntries.Count == 0 && dialog.FileEntries.Items == nullptr
 		&& dialog.FileEntries.Capacity == 0 && dialog.FileEntries.IsInitialized && !dialog.FileEntries.IsAllocated
 		&& dialog.FileEntries.CapacityIncrement == 10);

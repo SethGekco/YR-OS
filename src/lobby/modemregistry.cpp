@@ -1,0 +1,278 @@
+// The modem descriptions in the registry (lobby/modemregistry.h), wave 22a.
+
+#include "lobby/modemregistry.h"
+
+#include "ipx/nullmodemclass.h"
+#include "lobby/registrykeys.h"
+#include "platform/osversion.h"
+#include "platform/stricmp.h"
+
+#include <cstdio>
+#include <cstring>
+#include <new>
+#include <string>
+
+namespace {
+
+constexpr unsigned KeyRead = 0x20019; // KEY_READ
+
+void * Local_Machine()
+{
+	return RegistryKeys::Root(RegistryKeys::LocalMachine); // HKEY_LOCAL_MACHINE, 0x80000002
+}
+
+// A value's bytes in a new block (operator new 0x7C8E17) of `size` + 1
+// bytes: the executable copies `size` bytes and leaves the last byte as
+// the heap gave it. Deliberate change: that byte is 0 (a REG_SZ value
+// carries its own NUL, so the text is the same).
+char * Copy_Value(unsigned char const * data, unsigned size)
+{
+	char * const block = static_cast<char *>(::operator new(size + 1));
+	std::memcpy(block, data, size);
+	block[size] = 0;
+	return block;
+}
+
+// strcpy of `text` into a new block of its length + 1 (operator new).
+char * Copy_Text(char const * text)
+{
+	std::size_t const size = std::strlen(text) + 1;
+	char * const block = static_cast<char *>(::operator new(size));
+	std::memcpy(block, text, size);
+	return block;
+}
+
+// The executable's inline strcmp (a byte compare).
+bool Same(char const * left, char const * right)
+{
+	return std::strcmp(left, right) == 0;
+}
+
+} // namespace
+
+// gamemd 0x7741C0 ModemRegistry::Open_Subkey(void *, char const *, bool) (?)
+void * ModemRegistry::Open_Subkey(void * key, char const * name, bool close)
+{
+	char className[0x400]; // the executable's 1,024-byte class buffer for RegQueryInfoKeyA
+	unsigned classSize = 0x400;
+	unsigned subKeys = 0;
+	unsigned longestName = 0;
+	unsigned longestClass = 0;
+	if (RegistryKeys::Query_Info_Key(key, className, &classSize, &subKeys, &longestName, &longestClass) != 0) {
+		return nullptr; // quirk kept: `key` is not closed here, whatever `close` says
+	}
+	unsigned const nameRoom = longestName + 0x10;
+	char * const subName = static_cast<char *>(::operator new(nameRoom)); // 0x7C8E17
+	char * const subClass = static_cast<char *>(::operator new(longestClass + 1));
+	for (unsigned index = 0; index < subKeys; ++index) {
+		*subName = 0;
+		unsigned nameSize = nameRoom;
+		// Quirk kept: the class size is `longestClass`, overwritten by each
+		// enumeration and never restored. The answer is not checked (a
+		// failed enumeration leaves the empty name).
+		RegistryKeys::Enum_Key(key, index, subName, &nameSize, subClass, &longestClass);
+		if (Platform_Stricmp(name, subName) == 0) { // _stricmp 0x7C8D20
+			void * opened = nullptr;
+			if (RegistryKeys::Open_Key(key, subName, KeyRead, &opened) == 0) {
+				if (close) {
+					RegistryKeys::Close_Key(key);
+				}
+				::operator delete(subName); // 0x7C8B3D
+				::operator delete(subClass);
+				return opened;
+			}
+		}
+	}
+	if (close) {
+		RegistryKeys::Close_Key(key);
+	}
+	::operator delete(subName);
+	::operator delete(subClass);
+	return nullptr;
+}
+
+// gamemd 0x5BB580 ModemRegistry::Find_Key_With_Value(void *, char const *, char const *) (?)
+void * ModemRegistry::Find_Key_With_Value(void * key, char const * valueName, char const * value)
+{
+	char * const subName = static_cast<char *>(::operator new(0x100)); // 0x7C8E17
+	unsigned char * const data = static_cast<unsigned char *>(::operator new(0x101));
+	data[0x100] = 0; // not in the executable: the compare below stays inside the block
+	for (unsigned index = 0;; ++index) {
+		unsigned nameSize = 0x100;
+		if (RegistryKeys::Enum_Key(key, index, subName, &nameSize, nullptr, nullptr) != 0) { // RegEnumKeyExA
+			::operator delete(subName); // 0x7C8B3D
+			::operator delete(data);
+			return nullptr;
+		}
+		void * const sub = Open_Subkey(key, subName, false); // 0x7741C0
+		if (sub == nullptr) {
+			continue;
+		}
+		unsigned type = 0;
+		unsigned size = 0x100;
+		if (RegistryKeys::Query_Value(sub, valueName, &type, data, &size) == 0 && type == RegistryKeys::String
+			&& Same(reinterpret_cast<char const *>(data), value)) {
+			::operator delete(subName);
+			::operator delete(data);
+			return sub; // left open
+		}
+		void * const found = Find_Key_With_Value(sub, valueName, value);
+		RegistryKeys::Close_Key(sub);
+		if (found != nullptr) {
+			::operator delete(subName);
+			::operator delete(data);
+			return found;
+		}
+	}
+}
+
+// gamemd 0x5BB6E0 ModemRegistryEntry::ModemRegistryEntry(int) (?)
+// Every string cleared, then the modem's key found: on Windows 95/98/Me
+// (OSVersionClass IsWin9x, 0x887624) the key NNNN (the index, "%04d")
+// below System\CurrentControlSet\Services\Class\Modem; on NT the first class key
+// under System\CurrentControlSet\Control\Class whose value Class is
+// "Modem" (ignoring case), then its NNNN. Its value Model is the Name;
+// AttachedTo (on NT also PnPAttachedTo) the Port, else the Port is a copy
+// of the Name and the modem is a plug-and-play one; its subkey Settings
+// gives ErrorControl_On, ErrorControl_Off, Compression_On,
+// Compression_Off and FlowControl_Hard (each only when there). A
+// plug-and-play modem's port is then looked for below HKLM\Enum: the key
+// whose Driver is "Modem\NNNN" gives PORTNAME as the Port; without one, a
+// Port that is the Name drops both (the modem has no port). Every string
+// is a block of operator new, as the destructor 0x5BBEE0 frees them. Each
+// step that fails ends the reading. The debug prints are compiled out.
+// Quirks kept: the handles of the class keys looked at, of the Modem
+// class key and of the key Driver was found in are never closed.
+// Deliberate changes: the index text is bounded to the executable's 8
+// bytes; the key paths are built whole (the executable's 256-byte buffer
+// overflows for a class name past about 210 characters).
+ModemRegistryEntry * ModemRegistry::Construct(ModemRegistryEntry * self, int index)
+{
+	self->Name = nullptr;            // +0x00
+	self->Port = nullptr;            // +0x04
+	self->ErrorControlOn = nullptr;  // +0x08
+	self->ErrorControlOff = nullptr; // +0x0C
+	self->CompressionOn = nullptr;   // +0x10
+	self->CompressionOff = nullptr;  // +0x14
+	self->FlowControlHard = nullptr; // +0x18
+	char number[8];
+	std::snprintf(number, sizeof number, "%04d", index); // wsprintfA 0x82CFEC
+	bool const win9x = OSVersionClass::Instance.IsWin9x; // +0x8C
+	void * key = nullptr;
+	if (win9x) {
+		void * modems = nullptr;
+		if (RegistryKeys::Open_Key(Local_Machine(), "System\\CurrentControlSet\\Services\\Class\\Modem", KeyRead,
+				&modems) != 0) { // 0x82CFBC
+			return self;
+		}
+		// The class key's handle is lost here (never closed).
+		if (RegistryKeys::Open_Key(modems, number, KeyRead, &key) != 0) {
+			// "Unable to find System\CurrentControlSet\Services\Class\Modem in registry"
+			return self;
+		}
+	} else {
+		void * classes = nullptr;
+		if (RegistryKeys::Open_Key(Local_Machine(), "System\\CurrentControlSet\\Control\\Class", KeyRead, &classes)
+			!= 0) { // 0x82CF48
+			// "Unable to find System\CurrentControlSet\Control\Class in registry"
+			return self;
+		}
+		char name[0x100];
+		char className[0x100];
+		unsigned nameSize = 0x100;
+		unsigned classSize = 0x100;
+		unsigned classIndex = 0;
+		if (RegistryKeys::Enum_Key(classes, classIndex, name, &nameSize, className, &classSize) != 0) {
+			return self;
+		}
+		for (;;) {
+			std::string const path = std::string("System\\CurrentControlSet\\Control\\Class\\") + name; // 0x82CEDC
+			void * kind = nullptr;
+			if (RegistryKeys::Open_Key(Local_Machine(), path.c_str(), KeyRead, &kind) == 0) {
+				unsigned char data[0x101] = {};
+				unsigned size = 0x100;
+				if (RegistryKeys::Query_Value(kind, "Class", nullptr, data, &size) == 0
+					&& Platform_Stricmp(reinterpret_cast<char const *>(data), "Modem") == 0) { // _stricmp 0x7C8D20
+					std::string const modem = path + "\\" + number; // 0x815E74
+					if (RegistryKeys::Open_Key(Local_Machine(), modem.c_str(), KeyRead, &key) != 0) {
+						return self;
+					}
+					break;
+				}
+			}
+			++classIndex;
+			nameSize = 0x100;
+			classSize = 0x100;
+			if (RegistryKeys::Enum_Key(classes, classIndex, name, &nameSize, className, &classSize) != 0) {
+				return self;
+			}
+		}
+	}
+	unsigned char data[0x100];
+	unsigned size = 0x100;
+	if (RegistryKeys::Query_Value(key, "Model", nullptr, data, &size) == 0) {
+		self->Name = Copy_Value(data, size);
+		// "Modem name is %s"
+		bool plugAndPlay = false;
+		size = 0x100;
+		bool attached = RegistryKeys::Query_Value(key, "AttachedTo", nullptr, data, &size) == 0;
+		if (!attached) {
+			size = 0x100;
+			attached = !win9x && RegistryKeys::Query_Value(key, "PnPAttachedTo", nullptr, data, &size) == 0;
+		}
+		if (attached) {
+			self->Port = Copy_Value(data, size);
+		} else {
+			plugAndPlay = true;
+			self->Port = Copy_Text(self->Name);
+		}
+		// "Modem attached to %s"
+		key = Open_Subkey(key, "Settings", true); // 0x7741C0; the modem's key closed
+		if (key == nullptr) {
+			return self;
+		}
+		char * ModemRegistryEntry::* const fields[5] = {&ModemRegistryEntry::ErrorControlOn,
+			&ModemRegistryEntry::ErrorControlOff, &ModemRegistryEntry::CompressionOn,
+			&ModemRegistryEntry::CompressionOff, &ModemRegistryEntry::FlowControlHard};
+		char const * const names[5] = {"ErrorControl_On", "ErrorControl_Off", "Compression_On", "Compression_Off",
+			"FlowControl_Hard"};
+		for (int i = 0; i < 5; ++i) {
+			size = 0x100;
+			if (RegistryKeys::Query_Value(key, names[i], nullptr, data, &size) == 0) {
+				self->*fields[i] = Copy_Value(data, size);
+				// "Modem ... string: %s"
+			}
+		}
+		RegistryKeys::Close_Key(key);
+		if (!plugAndPlay) {
+			return self;
+		}
+		char driver[0x100] = "Modem\\"; // 0x82CD40, the rest zeroed
+		std::strncat(driver, number, sizeof driver - std::strlen(driver) - 1);
+		key = Open_Subkey(Local_Machine(), "Enum", false); // 0x7741C0
+		if (key == nullptr) {
+			return self;
+		}
+		void * const found = Find_Key_With_Value(key, "Driver", driver); // 0x5BB580
+		if (found == nullptr) {
+			if (self->Port != nullptr && self->Name != nullptr && Same(self->Name, self->Port)) {
+				// "Failed to find port for device %s"
+				::operator delete(self->Name); // 0x7C8B3D
+				self->Name = nullptr;
+				::operator delete(self->Port);
+				self->Port = nullptr;
+			}
+		} else {
+			size = 0x100;
+			if (RegistryKeys::Query_Value(found, "PORTNAME", nullptr, data, &size) == 0) {
+				if (self->Port != nullptr) {
+					::operator delete(self->Port);
+				}
+				self->Port = Copy_Value(data, size);
+				// "PNP Modem attached to %s"
+			}
+		}
+	}
+	RegistryKeys::Close_Key(key);
+	return self;
+}

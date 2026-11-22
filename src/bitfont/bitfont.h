@@ -233,5 +233,13 @@ public:
 	bool DrawText(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int width, int height,
 		char flags, int maxChars, int fade);
 
+	// What the executable's constructor does (the printer is an object
+	// here, made with the program; the executable news it once at start-up,
+	// 0x52BA60): its vtable (0x7E3A80) aside, the game font made from
+	// GAME.FNT (0x818B98; BitFont(char const *)) into BitFont::Instance,
+	// null when the allocation fails (only in the executable). A font held
+	// before is not freed.
+	static void Construct();
+
 	static BitText Instance; // 0x89C4B8
 };

@@ -33,6 +33,10 @@ struct AudioDriverTag
 	// SetChannelLevels 0x40A6D0); the device's mix routine calls it for a
 	// playing channel whose levels changed.
 	int (*SetLevels)(AudioChannelTag * channel) = nullptr; // +0x20
+	// (?) Whether the channel's device still plays it (DirectSound:
+	// IsChannelPlaying 0x40A6A0). No converted code calls it.
+	int (*IsPlaying)(AudioChannelTag * channel) = nullptr; // +0x1C
+	unsigned unknown_00 = 0;                               // +0x00  0 in DirectSound's table
 };
 
 struct AudioEventTag;
@@ -773,6 +777,9 @@ struct AudioDriverNodeTag;
 // converted functions use are declared, named by behavior.
 struct AudioDeviceDriverTag
 {
+	char const * Name = nullptr; // +0x00 (?) "Direct Sound Driver" (0x8166BC) for DirectSound's
+	unsigned unknown_04 = 0;     // +0x04
+	unsigned Tag = 0;            // +0x10 (?) 'AUDm' (the bytes "AUDm") for DirectSound's
 	unsigned Flags = 0; // +0x08 (?) bit 1 (2): Audio::OpenDriver sets Audio::unknown_87DE28
 	unsigned State = 0; // +0x0C (?) bit 0 while a node holds it open
 	int (*Open)(AudioDriverNodeTag * node) = nullptr;       // +0x14 0 when it opened
@@ -1040,7 +1047,7 @@ extern AudioLevelsTag * ChannelLevels;
 // (?) Two of the eight level sets the system's start (0x406B10) makes: the
 // ones the announcer's stream gets at +0x94 (the pointer at 0x87E740, the
 // set at 0x87E578) and at +0x9C (0x87E750, the set at 0x87E5F8). Null
-// until the unconverted start points them at their sets. Named by
+// until the start (Audio::Start) points them at their sets. Named by
 // behavior.
 extern AudioLevelsTag * SpeechLevels;
 extern AudioLevelsTag * SpeechLevels2;
@@ -1048,7 +1055,7 @@ extern AudioLevelsTag * SpeechLevels2;
 // (?) Two more of them: the ones the music stream gets at +0x94 (the
 // pointer at 0x87E744, the set at 0x87E4E0) and at +0x9C (0x87E754, the
 // set at 0x87E6A0); ThemeClass::Init hands them over. Null until the
-// unconverted start points them at their sets. Named by behavior.
+// start (Audio::Start) points them at their sets. Named by behavior.
 extern AudioLevelsTag * MusicLevels;
 extern AudioLevelsTag * MusicLevels2;
 
@@ -1060,6 +1067,50 @@ extern AudioLevelsTag * MusicLevels2;
 extern AudioLevelsTag * DeviceLevels;
 extern AudioLevelsTag * EffectLevels;
 extern AudioLevelsTag * OtherLevels;
+
+// (?) The sound system's start (0x406B10, `enable` in ECX; Game::Init's
+// caller 0x52BA60 passes SoundAllowed): the sound clock installed
+// (StartClock); the eight level sets started afresh (AudioLevelsTag::Init)
+// and their pointers pointed at them (DeviceLevels, MusicLevels,
+// SpeechLevels, EffectLevels, OtherLevels, MusicLevels2, SpeechLevels2,
+// SessionClass::PausedLevels). With `enable`: the mixer started, the
+// driver StartDriver points at opened (OpenDriver; its node not kept), the
+// device made (AudioDeviceTag::Create(-1) with the format 22,050 samples a
+// second, two channels, two bytes a sample, PCM, its Data word 4) and given
+// 16 channels; with all 16, DeviceLevels points at the device's own levels,
+// the audio archive opened (AUDIOMD.MIX when that file exists, else
+// AUDIO.MIX, with MixFileClass::ArchiveKey; null when the allocation
+// fails) and the sound index made (AudioIDXData::Create("audio", null)).
+// Without a device, with fewer channels or without an index `enable`
+// becomes 0 (the device is kept). In every case the stream service is
+// started, then the sound events (StartSoundSystem with the device and
+// the index; its failure makes `enable` 0), the announcer (VoxClass::Init)
+// and the taunt stream; SoundStarted becomes `enable`. Answers 1. Named
+// by behavior.
+int Start(int enable);
+
+// (?) Whether the game may have sound (0x840A70): 1, cleared by the
+// command line's -NOAUDIO (0x52F620). Named by behavior.
+extern int SoundAllowed;
+
+// (?) What the start made of its `enable` (0x87E72C); nothing in the
+// executable reads it. Named by behavior.
+extern int SoundStarted;
+
+// (?) The device driver the start opens (the pointer at 0x816514):
+// DirectSound's (DirectSoundDriver::DeviceDriver). Named by behavior.
+extern AudioDeviceDriverTag * StartDriver;
+
+// (?) The eight level sets the start makes (0x87E2C0 .. 0x87E6A0), named
+// after the pointers it points at them. Named by behavior.
+extern AudioLevelsTag DeviceLevelSet;  // 0x87E2C0
+extern AudioLevelsTag OtherLevelSet;   // 0x87E340
+extern AudioLevelsTag PausedLevelSet;  // 0x87E3C0
+extern AudioLevelsTag EffectLevelSet;  // 0x87E450
+extern AudioLevelsTag MusicLevelSet;   // 0x87E4E0
+extern AudioLevelsTag SpeechLevelSet;  // 0x87E578
+extern AudioLevelsTag SpeechLevelSet2; // 0x87E5F8
+extern AudioLevelsTag MusicLevelSet2;  // 0x87E6A0
 
 // (?) Starts the sound events (device in ECX, index in EDX): the event
 // and event-type rings made empty heads, AudioIDXData::Instance `index`,

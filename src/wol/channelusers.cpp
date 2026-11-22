@@ -4,7 +4,11 @@
 #include "wol/channelusers.h"
 
 #include "audio/vocclass.h"
+#include "game/globals.h"
 #include "game/initialvalues.h"
+#include "mix/mixfileclass.h"
+#include "ini/cciniclass.h"
+#include "file/ccfileclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/postmessage.h"
 #include "platform/sleep.h"
@@ -13,7 +17,6 @@
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
-#include "runtime/pending.h"
 #include "runtime/qsort.h"
 #include "runtime/wstring.h"
 #include "session/netsharechat.h"
@@ -30,17 +33,24 @@
 #include "ui/pcx.h"
 #include "ui/ui.h"
 #include "wol/eventsinks.h"
+#include "wol/gamestart.h"
 #include "wol/lists.h"
+#include "wol/waitdialog.h"
+#include "wol/wdt.h"
 
 #include <cstdarg>
+#include <cstdio>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <new>
 #include <vector>
 
 WideChar const * WOL::LobbyNames[8] = {};
 int WOL::RowPings[8] = {};
 int WOL::ChannelJoinPending = 0;
+int WOL::unknown_84A210 = 1; // 0x84A210
 int WOL::JoinLobbyNow = 0;
 int WOL::LobbyNumber = 0;          // 0xB77DD4
 char WOL::KickedChannelName[64] = {}; // 0xB785C0
@@ -417,12 +427,6 @@ void WOL::Kick_User(WideChar const * name)
 	}
 }
 
-// pending 0x783C80 WOL::Refresh_Lobby_Lists(int, bool) (?)
-void WOL::Refresh_Lobby_Lists(int keep, bool flag)
-{
-	Pending::Call<void>(0x783C80, keep, flag);
-}
-
 int WOL::ChannelSortMode = 0;          // 0xB77E44
 bool WOL::ChannelListRefreshed = false; // 0xB77E74
 int WOL::ChannelNameColumn = 0;        // 0xB77A8C
@@ -587,7 +591,8 @@ void WOL::Refresh_Channel_List()
 				// ExInfo (strncpy 0x7C91D0), reading past the copy's end
 				// when the field has no NUL; the field alone here.
 				char text[0x84] = {};
-				std::strncpy(text, channel.exInfo, sizeof channel.exInfo);
+				constexpr std::size_t field = sizeof channel.exInfo; // the source's size on purpose (above)
+				std::strncpy(text, channel.exInfo, field);
 				int build = 0;
 				int checks = 0;
 				int computers = 0;
@@ -768,16 +773,219 @@ void WOL::Update_Channel_Limit()
 
 WOL::TChannel WOL::JoiningChannel; // 0xB73BE8
 
-// pending 0x788180 WOL::Choose_Best_Lobby(bool) (?)
-int WOL::Choose_Best_Lobby(bool full)
+namespace {
+
+// The C runtime's wcscmp (0x7CA5D3) on the game's 16-bit characters: only
+// equality is asked here.
+bool Same_Wide(WideChar const * a, WideChar const * b)
 {
-	return Pending::Call<int>(0x788180, full);
+	while (*a == *b) {
+		if (*a == 0) {
+			return true;
+		}
+		++a;
+		++b;
+	}
+	return false;
 }
 
-// pending 0x792BE0 WOL::Show_Wait_Message(unsigned, WideWstring const &, bool) (?)
+// wcsncmp (0x7CB4CC) asked for equality of the first `count` characters.
+bool Same_Wide_Prefix(WideChar const * a, WideChar const * b, std::size_t count)
+{
+	for (std::size_t i = 0; i < count; ++i) {
+		if (a[i] != b[i]) {
+			return false;
+		}
+		if (a[i] == 0) {
+			return true;
+		}
+	}
+	return true;
+}
+
+std::size_t Wide_Length(WideChar const * text)
+{
+	std::size_t length = 0; // wcslen 0x7CA405
+	while (text[length] != 0) {
+		++length;
+	}
+	return length;
+}
+
+// The name LobbyNames holds for place `index`. The executable reads the
+// word at 0xB73E1C + 4 * index for every place of LobbyChannels, also past
+// the eight names (whatever globals follow), and hands it to wcscmp, which
+// faults on null. Deliberate change: past the eight names, and for a null
+// name, there is no name, which matches no territory.
+WideChar const * Lobby_Name(int index)
+{
+	if (index < 0 || index >= 8) {
+		return nullptr;
+	}
+	return WOL::LobbyNames[index]; // 0xB73E1C
+}
+
+} // namespace
+
+// gamemd 0x788180 WOL::Choose_Best_Lobby(bool) (?)
+// `full` arrives in CL. The quick lobbies are named "Lob_41_<n>"; the
+// number of the one tried last is LobbyNumber.
+int WOL::Choose_Best_Lobby(bool full)
+{
+	// The count is read once, before anything else; the loops below run
+	// to it even if the list changed meanwhile.
+	int const count = LobbyChannels.Count; // 0xB73E10
+	// The stack copy of the place being looked at (0x43 words, zeroed).
+	// A place outside the list leaves the previous copy, never reached
+	// here as the loops stay below the count.
+	TChannel lobby;
+	SessionClass const & session = SessionClass::Instance;
+	// The World Domination Tour's quick lobby (GameMode 4, unknown_0C 3):
+	// the lobbies are those named after the territory.
+	WideChar territory[32] = {}; // the 64-byte stack buffer, zeroed
+	if (session.GameMode == 4 && session.unknown_0C == 3) { // 0xA8B238; 0xA8B244
+		char section[32] = {};
+		char key[32] = {};
+		char defaultKey[32] = {};
+		char name[32];
+		// 0x28 bytes (0x7C8E17); a failed allocation gives null, deleted
+		// below only when not null.
+		MixFileClass * const mix = new (std::nothrow) MixFileClass("WDT.MIX", &MixFileClass::ArchiveKey); // 0x84B63C; 0x5B3C20
+		CCINIClass ini;
+		CCFileClass file("WDTMAPMD.INI"); // 0x848E18; 0x4739F0
+		ini.Load(file, false);           // 0x525A10
+		std::snprintf(key, sizeof key, "Territory%02d", session.unknown_08); // 0x84B62C; 0xA8B240
+		std::strcpy(defaultKey, key);
+		// The tour state's +0x14 picks the map half. The executable reads
+		// through the state pointer without a test (a fault when no state
+		// came); kept.
+		WDTState const * const state = static_cast<WDTState const *>(Current_WDT_State()->Pointer); // 0x7B0210
+		char const * const half = state->Europe != 0 ? "Europe" : "NorthAmerica"; // +0x14; 0x84B614, 0x84B61C
+		ini.ReadString(half, key, defaultKey, section, 0x20);              // 0x528A10
+		ini.ReadString(section, "Name", "A territory", name, 0x20);        // 0x817854, 0x84B608
+		CharToWideString(territory, name, -1);                             // 0x735060
+		// _wcsdup (0x7DDE13): wcslen, malloc, wcscpy; null when malloc
+		// fails. The previous copy is not freed (kept).
+		std::size_t const length = Wide_Length(territory);
+		WideChar * const copy = static_cast<WideChar *>(std::malloc((length + 1) * sizeof(WideChar)));
+		if (copy != nullptr) {
+			std::memcpy(copy, territory, (length + 1) * sizeof(WideChar));
+		}
+		WDTTerritoryName = copy; // 0xB75E50
+		// The archive goes before the file and the INI (slot 0 with 1).
+		delete mix;
+	}
+	bool const tour = session.GameMode == 4 && session.unknown_0C == 3;
+
+	// "Lob_41_" and the lobby number with at least one digit
+	// (0x84A214; 0x7B6320 with LobbyNumber in EDX; 0x7B4ED0).
+	Wstring number;
+	number.FromInteger(LobbyNumber, 1); // 0xB77DD4
+	Wstring const wanted = Wstring("Lob_41_") + number;
+	std::size_t const prefix = std::strlen("Lob_41_");
+
+	// First the lobby tried last, when it has room: the territory's lobby
+	// in the tour (its name equal to the territory's), otherwise the one
+	// named "Lob_41_<LobbyNumber>". A full tour lobby (over 25 users with
+	// `full`) is then judged by its channel name like any other.
+	for (int place = 0; place < count; ++place) {
+		if (place < LobbyChannels.Count) { // the executable also tests place >= 0
+			lobby = LobbyChannels.Items[place]; // 0xB73E18, 0x10C bytes each
+		}
+		if (tour) {
+			WideChar const * const named = Lobby_Name(place);
+			if (named == nullptr || !Same_Wide(named, territory)) { // 0x7CA5D3
+				continue;
+			}
+			if (!full || lobby.currentUsers <= 25) { // +0x0C
+				return place;
+			}
+		}
+		Wstring const channel(lobby.name); // +0x34; 0x7B4630
+		if (channel == wanted && (!full || lobby.currentUsers < 26)) { // 0x7B4780
+			return place;
+		}
+	}
+
+	// Then any lobby: the first with room, its number taken as
+	// LobbyNumber; with `full`, failing that, the one with the fewest
+	// users (compared unsigned, from 10000) among those over 25.
+	int best = -1;
+	unsigned fewest = 10000;
+	for (int place = 0; place < count; ++place) {
+		if (place < LobbyChannels.Count) {
+			lobby = LobbyChannels.Items[place];
+		}
+		unsigned const users = static_cast<unsigned>(lobby.currentUsers);
+		if (tour) {
+			WideChar const * const named = Lobby_Name(place);
+			bool const territoryLobby = named != nullptr
+				&& Same_Wide_Prefix(named, territory, Wide_Length(territory)); // 0x7CB4CC
+			if (!territoryLobby) {
+				continue;
+			}
+			if (!full || lobby.currentUsers <= 25) {
+				LobbyNumber = std::atol(lobby.name + prefix); // 0x7C9B72
+				return place;
+			}
+			// A full territory lobby counts as a candidate, then is
+			// judged again by its channel name below (and may count twice;
+			// the second test is the same, so it changes nothing).
+			if (users < fewest) {
+				fewest = users;
+				best = place;
+			}
+		}
+		if (std::strncmp(lobby.name, "Lob_41_", prefix) == 0) { // 0x7CA610 (_strncmp)
+			if (!full || lobby.currentUsers < 26) {
+				LobbyNumber = std::atol(lobby.name + prefix);
+				return place;
+			}
+			if (users < fewest) {
+				fewest = users;
+				best = place;
+			}
+		}
+	}
+	if (best != -1) {
+		if (best >= 0 && best < LobbyChannels.Count) {
+			lobby = LobbyChannels.Items[best];
+		}
+		LobbyNumber = std::atol(lobby.name + prefix);
+	}
+	return best;
+}
+
+// gamemd 0x792BE0 WOL::Show_Wait_Message(unsigned, WideWstring const &, bool) (?)
 void WOL::Show_Wait_Message(unsigned bit, WideWstring const & text, bool wait)
 {
-	Pending::Call<void>(0x792BE0, bit, &text, wait);
+	void * dialog = UI::FindDialog(0xC4); // 0x775940
+	if (dialog != nullptr) {
+		AwaitedAnswers |= bit; // 0xB77DC8
+		if (text.Length() != 0) { // 0x7B71B0, compared unsigned
+			Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x5B2), 0x4B2, 0,
+				reinterpret_cast<std::intptr_t>(text.PeekBuffer())); // 0x7E14A8; 0x7B7140; 0x7E14A4
+		}
+	} else if (bit != 0) {
+		// The focus field is looked up before the dialog opens, and given
+		// the focus back after.
+		void * const field = Platform::Get_Dialog_Item(UI::GetTopDialog(), 0x540); // 0x775B10
+		OwnerDraw::Load_Wait_Cyclo(); // 0x72CBA0
+		dialog = UI::OpenDialog(Game::hInstance, 0xC4, Game::hWnd, &Wait_Dialog_Proc, false); // 0xB732F0, 0xB73550; 0x775700; 0x792CF0
+		UI::RegisterWindow(dialog, 0xC4); // 0x622820
+		// Sent whatever its length.
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x5B2), 0x4B2, 0,
+			reinterpret_cast<std::intptr_t>(text.PeekBuffer()));
+		AwaitedAnswers = bit;
+		if (field != nullptr) {
+			Platform::Set_Focus(field); // 0x7E13CC
+		}
+	}
+	// With no dialog up and `bit` 0 the wait still runs on the null
+	// window: it is not on the stack, so the loop ends at once (kept).
+	if (wait && AwaitedAnswers != 0) {
+		Run_Modal_Dialog(dialog, &Service_Pump, 0, true, false); // 0x7759E0; 0x77D710
+	}
 }
 
 // gamemd 0x788800 WOL::Join_Channel(TChannel *, Wstring const &, WideWstring) (?)
@@ -855,4 +1063,56 @@ int WOL::Join_Best_Lobby()
 	}
 	Refresh_Channel_List();
 	return -1;
+}
+
+// gamemd 0x799CD0 WOL::Reset_Channel_State() (?)
+void WOL::Reset_Channel_State()
+{
+	Channel = TChannel{}; // 0xB76B10, 0x43 words zeroed (every field defaults to 0)
+	unknown_84A210 = 1;
+	JoiningChannel = TChannel{}; // 0xB73BE8, 0x43 words zeroed
+	LobbyChannels.Count = 0; // 0xB73E10
+	Channels.Count = 0;      // 0xB76AE0
+	Users.Count = 0;         // 0xB77900
+	ChannelJoinPending = 0;  // 0xB77DD0
+}
+
+// gamemd 0x799D10 WOL::Close_All_Dialogs() (?)
+void WOL::Close_All_Dialogs()
+{
+	for (void * top = UI::GetTopDialog(); top != nullptr; top = UI::GetTopDialog()) { // 0x775B10
+		UI::CloseDialog(top, 0); // 0x7757E0
+	}
+}
+
+// gamemd 0x781FB0 WOL::Add_User_Sorted(TUser const *, bool) (?)
+void WOL::Add_User_Sorted(TUser const * user, bool ascending)
+{
+	if (Users.Count == 0) {
+		Users.Insert(*user, 0); // 0x7ACA00
+		return;
+	}
+	// The first non-operator (Count when all are). The executable walks
+	// a copy of each entry (27 words); the loops below read each entry
+	// while it is in range, which the bounds keep it.
+	int firstUser = 0;
+	while (firstUser < Users.Count && (Users.Items[firstUser].flags & 1) != 0) {
+		++firstUser;
+	}
+	int begin = firstUser; // the user's group: the users ...
+	int end = Users.Count;
+	if ((user->flags & 1) != 0) {
+		begin = 0; // ... or the operators
+		end = firstUser;
+	}
+	int at = begin;
+	for (; at < end; ++at) {
+		int const order = Game_stricmp(Users.Items[at].name, user->name); // 0x7C8D20
+		if (ascending ? order >= 0 : order <= 0) {
+			break;
+		}
+	}
+	// The executable's insert is inline here, the same as List::Insert
+	// (Grow 0x7AD9D0 twice, the memmove 0x7CA090, 27 words copied).
+	Users.Insert(*user, at);
 }

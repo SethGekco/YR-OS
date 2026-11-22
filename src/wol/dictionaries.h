@@ -47,5 +47,18 @@ extern Dictionary<Wstring, THighscore> Highscores; // 0xB76640
 void Shrink_Table(Dictionary<Wstring, TLadder> & table);
 void Shrink_Table(Dictionary<Wstring, int> & table);
 void Shrink_Table(Dictionary<Wstring, THighscore> & table);
+// The channel table's copy (0x7AEC00; the node's next field at +0x110):
+// the table at 0xB76608 (not declared here) holds TChannel records.
+void Shrink_Table(Dictionary<Wstring, TChannel> & table);
+
+// (?) The executable's out-of-line clear of a table (0x7ACE60 for the
+// int tables, the node's next field at +0x08, its callers clear the table
+// at 0xB76990; 0x7ACF70 for the channel table at 0xB76608): every
+// bucket's nodes freed (the key's destructor, then operator delete) and
+// the bucket emptied, Count 0; then the table halved (the template's
+// Shrink) while TableSize is above MinTableSize, unless KeepSize is set
+// (looked at before each halving). Named by behavior.
+void Clear_Table(Dictionary<Wstring, int> & table);
+void Clear_Table(Dictionary<Wstring, TChannel> & table);
 
 } // namespace WOL

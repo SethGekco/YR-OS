@@ -8,14 +8,6 @@
 // (0x500300 HouseClass::Nearest_Enemy_Unit had a forwarder here; converted
 // in wave 21a.)
 
-// pending 0x623CD0 FUN_00623cd0()
-bool Seam::UI_InsertCDDialog(WideChar const * text)
-{
-	return Pending::Call<bool>(0x623CD0, text);
-}
+// (0x623CD0 had a forwarder here; converted in wave 22a.)
 
-// pending 0x6B0DB0 FUN_006b0db0()
-void Seam::SlaveManagerClass_Relocate(SlaveManagerClass * self)
-{
-	Pending::Call<void>(0x6B0DB0, self);
-}
+// (0x6B0DB0 had a forwarder here; converted in wave 22a.)

@@ -77,8 +77,9 @@ public:
 	// gamemd 0x5B3A10 MissionClass::MissionIsOverriden() const
 	virtual bool MissionIsOverriden() const { return SuspendedMission != Mission::None; }
 
-	// Slot 128 (+0x200). MissionClass's entry (0x4E0140) is `mov al, 1`;
-	// BuildingClass answers IsReadyToCommence.
+	// Slot 128 (+0x200): mov al, 1. BuildingClass answers
+	// IsReadyToCommence.
+	// gamemd 0x4E0140 MissionClass::ReadyToNextMission() const
 	virtual bool ReadyToNextMission() const { return true; }
 
 	// Slots 129 to 156 (+0x204 .. +0x270), in vtable order: the handlers

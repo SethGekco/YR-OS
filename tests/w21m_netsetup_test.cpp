@@ -10,7 +10,8 @@
 // settings file RA2MD.INI is written in this test's own directory
 // (w21m_netsetup.d). The house types' reread (slot 25 of each) is not
 // observed: HouseTypeClass::Array is empty here. The map description is
-// packed through the seam 0x7B82E0 (a handler answering "Desc").
+// packed by Wstring::PackedFromWide (0x7B82E0; a seam answered "Desc"
+// until wave 22w), the expected text built around its answer.
 // VERIFIES 0x52F3F0
 // VERIFIES 0x5E7460
 // VERIFIES 0x5DBB60
@@ -271,19 +272,17 @@ void TestLanOptions()
 		slots.Starts[i] = 30 + i;
 		slots.Allies[i] = -1;
 	}
-	int packs = 0;
-	Pending::Handler pack(0x7B82E0, [&packs](WideWstring const *) {
-		++packs;
-		return Wstring("Desc");
-	});
+	WideWstring const wide(reinterpret_cast<WideChar const *>(config.MapDescription));
+	Wstring const packed = Wstring::PackedFromWide(wide);
+	std::string const description = packed.PeekBuffer() != nullptr ? packed.PeekBuffer() : "";
 
 	char text[0x208] = {};
 	NetShare::LAN_Options_Text(text);
-	std::string const expected = "11,2,3,10000,5,1,0,1,1,0,1,1,Desc,4,1,9,map.map,seed:"
+	std::string const expected = "11,2,3,10000,5,1,0,1,1,0,1,1," + description + ",4,1,9,map.map,seed:"
 		"Me,1,2,3,0,0,0,0,Ann,-3,5,6,1,0,0,0:@:"
 		"0,10,20,30,-1,1,11,21,31,-1,2,-1,22,32,-1,3,13,23,33,-1,"
 		"4,14,24,34,-1,5,15,25,35,-1,6,16,26,36,-1,7,17,27,37,-1,";
-	Check("LAN options: the text", text == expected && packs == 1);
+	Check("LAN options: the text", text == expected && !description.empty());
 	if (text != expected) {
 		std::printf("  got      [%s]\n  expected [%s]\n", text, expected.c_str());
 	}

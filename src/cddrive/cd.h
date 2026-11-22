@@ -29,7 +29,7 @@ public:
 	// the dialog is up (ShowCursor until the count is not negative; one
 	// HideCursor afterwards when it was hidden); the input is pumped
 	// (InputManagerClass::DoSomething) before and after the dialog with
-	// TXT_INSERT_CD_DIALOG (Seam::UI_InsertCDDialog, 0x623CD0), whose
+	// TXT_INSERT_CD_DIALOG (UI::InsertCDDialog, 0x623CD0), whose
 	// answer this is (OK pressed). When the player cancels, the noted
 	// theme is queued again and ResumeTheme cleared. Deliberate guards:
 	// without a mouse or an input manager (the original calls through

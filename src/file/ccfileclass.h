@@ -6,8 +6,8 @@
 // The game's file: a CDFileClass that may instead be served from a memory
 // block (a member of a MIX archive held in memory) or from a stretch of an
 // archive's file (YRpp CCFileClass.h, class CCFileClass; the vtable at
-// 0x7E16B0), 0x6C bytes. CDCheck's CD prompt is the platform shim
-// platform/cd.h.
+// 0x7E16B0), 0x6C bytes. CDCheck's CD prompt is the CD check
+// (cddrive/cd.h; since wave 22a, the platform shim platform/cd.h before).
 class CCFileClass : public CDFileClass
 {
 public:

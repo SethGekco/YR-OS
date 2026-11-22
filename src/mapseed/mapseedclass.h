@@ -82,6 +82,15 @@ public:
 	// the table is in memory). Named by behavior.
 	void LoadDescription();
 
+	// (?) The settings brought into their ranges (each one below its
+	// lowest set to that, above its highest set to that; signed): MapType
+	// 0 to 4, Resources, Time, Width and Height 0 to 3, Ruggedness,
+	// WaterAmount, TiberiumLayout, Vegetation, UrbanPresence,
+	// Accessibility and RegionSize 0 to 100, NumPlayers 2 to 8, Tiberium 1
+	// to 100, Seed 0 to 0xFFFF. Theater is left as it is. Named by
+	// behavior; the random map dialog calls it.
+	void Clamp_Settings();
+
 	// (?) Reads the generator's rules (0x5981F0): RMGMD.INI's [General]
 	// RMGMinimumTiberium, RMGMaximumTiberium, the integer lists (cleared
 	// first, each its own default) RMGLevelLightSettings,

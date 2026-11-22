@@ -64,11 +64,11 @@ extern unsigned & GameFlags; // 0xB76B30
 // GameFlags bit 0x100 set. Named by behavior.
 bool IsTeamLockedGame();
 
-// (?) The online code's pump (0x77F900, 2051 bytes, not converted): up to
-// 100 window messages dispatched, the connection's timers and the online
-// objects serviced; its answer's low byte is always clear (false). The
-// online dialogs' controls call it as their ShouldStop (slot 4, the jump
-// 0x77D200). A pending seam (wave 20a). Named by behavior.
+// (?) The online code's pump (0x77F900, 2051 bytes; session/wol.cpp): up
+// to 100 window messages dispatched, the connection's timers and the
+// online objects serviced; its answer's low byte is always clear (false).
+// The online dialogs' controls call it as their ShouldStop (slot 4, the
+// jump 0x77D200). Named by behavior.
 bool Pump();
 
 // (?) The tournament kind of the internet game being set up (0xB76B24,
@@ -425,6 +425,7 @@ extern int MatchResult;    // 0xB77E14
 enum
 {
 	EventAbort = 0,         // 0xB73684  EV_ABORT
+	EventChannelList = 3,   // 0xB73690  the channel list came (set by the chat sink's 0x7AA870)
 	EventError = 5,         // 0xB73698  EV_ERROR (also a quick match state's end)
 	EventExit = 6,          // 0xB7369C  EV_EXIT (the start failed)
 	EventStartGame = 7,     // 0xB736A0  EV_STARTGAME

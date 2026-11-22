@@ -644,6 +644,11 @@ extern int PlayerListMode; // 0xAC0260
 // the set emptied and freed.
 void Refresh_Player_List(bool full);
 
+// (?) The jump into Refresh_Player_List (0x5DAFD0, 7 bytes: CL cleared,
+// so always Refresh_Player_List with false), as the lobby code calls it
+// (wave 22a).
+void Refresh_Player_List_Jump();
+
 } // namespace NetShare
 
 // ---- Wave 21b (middle range): the rows' updates from the other players.

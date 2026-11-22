@@ -66,10 +66,7 @@ void RadBeam_DrawAll()
 	RadBeam::DrawAll();
 }
 
-// pending 0x7CB4AA _rand()
-int CRT_rand()
-{
-	return Pending::Call<int>(0x7CB4AA);
-}
+// (0x7CB4AA _rand had a forwarder here; converted in wave 22a:
+// runtime/crtrand.cpp.)
 
 } // namespace Seam

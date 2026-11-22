@@ -9,18 +9,24 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "mapseed/rmgcells.h"
 #include "pending/seams_wol.h"
 #include "platform/postmessage.h"
+#include "platform/sleep.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
 #include "runtime/debuglog.h"
 #include "runtime/pending.h"
+#include "runtime/systemtimer.h"
+#include "runtime/timer.h"
+#include "scenario/scenarioclass.h"
 #include "session/globalpackettype.h"
 #include "session/netsharechat.h"
 #include "session/netsharesetup.h"
 #include "session/nodenametype.h"
 #include "session/ownertalkclass.h"
+#include "session/sendfile.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
 #include "session/wolaway.h"
@@ -30,6 +36,7 @@
 #include "ui/netshare.h"
 #include "ui/ownerdraw.h"
 #include "ui/ui.h"
+#include "winsock/firewallhelperclass.h"
 #include "winsock/udpinterfaceclass.h"
 #include "winsock/winsockinterfaceclass.h"
 #include "wol/eventsinks.h"
@@ -39,6 +46,7 @@
 #include <cstddef>
 #include <cstring>
 #include <ctime>
+#include <vector>
 
 unsigned char WOL::NodeConnected[8] = {}; // 0xB75F54
 int const WOL::NodeCheckIds[8] = {0x769, 0x761, 0x764, 0x762, 0x765, 0x768, 0x766, 0x767}; // 0x84A1F0
@@ -364,16 +372,625 @@ void WOL::Report_Connection_Failures()
 	}
 }
 
-// pending 0x7947B0 WOL::Verify_Connection_Paths() (?)
-bool WOL::Verify_Connection_Paths()
+namespace {
+
+// MERGE: SessionClass's int unknown_2F4C[8] (+0x2F4C, 0xA8E184),
+// unknown_2F6C[8] (+0x2F6C, 0xA8E1A4) and unknown_2FEC (+0x2FEC, 0xA8E224)
+// are not declared yet: read through these guards, which take the
+// session's fields once they exist and a stand-in of the same shape until
+// then (NEEDS in the wave 22w report).
+template<class S>
+int * Pair_Words_Of(S & session)
 {
-	return Pending::Call<bool>(0x7947B0);
+	if constexpr (requires { session.unknown_2F4C; }) {
+		return session.unknown_2F4C;
+	} else {
+		static int words[8] = {};
+		return words;
+	}
 }
 
-// pending 0x795CD0 WOL::Negotiate_Scenario_Transfer(bool) (?)
+template<class S>
+int * Keepalive_Rows_Of(S & session)
+{
+	if constexpr (requires { session.unknown_2F6C; }) {
+		return session.unknown_2F6C;
+	} else {
+		static int rows[8] = {};
+		return rows;
+	}
+}
+
+template<class S>
+int & Keepalive_Count_Of(S & session)
+{
+	if constexpr (requires { session.unknown_2FEC; }) {
+		return session.unknown_2FEC;
+	} else {
+		static int count = 0;
+		return count;
+	}
+}
+
+// The narrow name of the player in lobby row `row` (0xA8DA90; 0x7350C0).
+char const * Row_Name(int row)
+{
+	return WideToCharRing(SessionClass::Instance.PlayerRowNodes[row]->Name);
+}
+
+} // namespace
+
+int * WOL::Session_Pair_Words()
+{
+	return Pair_Words_Of(SessionClass::Instance);
+}
+
+int * WOL::Keepalive_Rows()
+{
+	return Keepalive_Rows_Of(SessionClass::Instance);
+}
+
+int & WOL::Keepalive_Count()
+{
+	return Keepalive_Count_Of(SessionClass::Instance);
+}
+
+unsigned short WOL::Row_Send_Port(int row)
+{
+	unsigned short port = 0;
+	std::memcpy(&port, reinterpret_cast<unsigned char const *>(SessionClass::Instance.unknown_2E18) + row * 2, 2);
+	return port;
+}
+
+void WOL::Set_Row_Send_Port(int row, unsigned short port)
+{
+	// The words at 0xA8E050 (+0x2E18, a word per row): SessionClass
+	// declares the sixteen bytes as four ints.
+	std::memcpy(reinterpret_cast<unsigned char *>(SessionClass::Instance.unknown_2E18) + row * 2, &port, 2);
+}
+
+// gamemd 0x793BB0 WOL::Send_Keepalives() (?)
+void WOL::Send_Keepalives()
+{
+	SessionClass & session = SessionClass::Instance;
+	for (int i = 0; i < Keepalive_Count(); ++i) { // 0xA8E224, read each round
+		CDTimerClass & timer = session.unknown_2F8C[i]; // +0x2F8C, 0xA8E1C4
+		if (timer.GetSystemTimeLeft() != 0) {
+			continue;
+		}
+		// NET_PING (0x0D) with this player's nickname, 0x2F bytes without
+		// an acknowledgement, to the row's player by name; the countdown
+		// started again (1,200 ticks; its Clock word gets an unset stack
+		// word in the executable).
+		GlobalPacketType packet{};
+		packet.Command = 0x0D;
+		std::strcpy(packet.Name, InitialValues::g_b73e40.PeekBuffer()); // 0xB73E40; 0x7B5400
+		int const row = Keepalive_Rows()[i]; // 0xA8E1A4
+		Debug::Log("Sending keepalive NET_PING packet to %s\n", Row_Name(row)); // 0x84BED8
+		IPXManagerClass::Instance.Send_Named_Message(&packet, 0x2F, 0, session.PlayerRowNodes[row]->Name); // 0x541260
+		timer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+		timer.TimeLeft = 0x4B0;
+	}
+}
+
+// pending 0x793D20 WOL::Start_Talking_To(int, int, int) (?)
+bool WOL::Start_Talking_To(int other, int slot, int retries)
+{
+	return Pending::Call<bool>(0x793D20, other, slot, retries);
+}
+
+// gamemd 0x7947B0 WOL::Verify_Connection_Paths() (?)
+bool WOL::Verify_Connection_Paths()
+{
+	SessionClass & session = SessionClass::Instance;
+	// A countdown is read off the clock first; its value is not used.
+	SystemTimer::GetTime(); // 0x6C8C40
+	Keepalive_Count() = 0; // 0xA8E224
+	std::memset(Session_Pair_Words(), 0, 8 * sizeof(int)); // 0xA8E184
+	ChatHeld = 0; // 0xB77DCC
+	if (session.unknown_2E14 == 0) { // 0xA8E04C, the connection pairs
+		return false;
+	}
+	Seam::SessionClass_Allocate_Ports(&session); // 0x69BD60
+	if (NodeNameType::Array.Count > 0) { // 0xA8DA84
+		// This player's own box ticked on the verification dialog.
+		if (void * const dialog = UI::FindDialog(0x130)) { // 0x775940
+			void * const box = Platform::Get_Dialog_Item(dialog, NodeCheckIds[0]); // 0x84A1F0; GetDlgItem 0x7E14A8
+			NodeConnected[0] = 1; // 0xB75F54
+			Platform::Send_Message(box, 0xF1, 1, 0); // BM_SETCHECK; SendMessageA 0x7E14A4
+			Platform::Post_Message(dialog, 0x0F, 0, 0); // WM_PAINT; PostMessageA 0x7E14AC
+		}
+	}
+	Debug::Log("Session.NumConnectionPairs = %d\n", session.unknown_2E14); // 0x84C498
+	for (int pair = 0; pair < session.unknown_2E14; ++pair) { // read each round
+		int const first = session.unknown_2A14[pair * 2]; // +0x2A14, 0xA8DC4C: the pair's two rows
+		int const second = session.unknown_2A14[pair * 2 + 1];
+		int * const results = &session.unknown_2C14[pair * 2]; // +0x2C14, 0xA8DE4C
+		Debug::Log("Connecting pair %d, %s and %s\n", pair, Row_Name(first), Row_Name(second)); // 0x84C478
+		// This player in the pair: its own result connected (0x0B), the
+		// other row to talk to, and the result slot of the other side.
+		int other = -1;
+		int slot = 0;
+		if (Game_stricmp(Row_Name(first), InitialValues::g_b73e40.PeekBuffer()) == 0) { // 0x7C8D20
+			results[0] = 0x0B;
+			other = second;
+			slot = pair * 2 + 1;
+		}
+		if (Game_stricmp(Row_Name(second), InitialValues::g_b73e40.PeekBuffer()) == 0) {
+			results[1] = 0x0B;
+			other = first;
+			slot = pair * 2;
+		}
+		if (other != -1) {
+			// The retries of the player whose firewall wants more (the
+			// second's on a tie), asked a third time for that player.
+			FirewallHelperClass const & firewall = FirewallHelperClass::Instance; // 0xABFEC8
+			int const firstRetries = firewall.Contact_Retries(static_cast<unsigned char>(session.PlayerFirewall[first])); // 0x5DA080; 0xA8DC2C
+			int const secondRetries = firewall.Contact_Retries(static_cast<unsigned char>(session.PlayerFirewall[second]));
+			unsigned const chosen = firstRetries > secondRetries ? session.PlayerFirewall[first] : session.PlayerFirewall[second];
+			int const retries = firewall.Contact_Retries(static_cast<unsigned char>(chosen));
+			Debug::Log("About to enter Start_Talking_To, retries = %d", retries); // 0x84C448
+			if (!Start_Talking_To(other, slot, retries)) { // 0x793D20
+				Debug::Log("Something went horribly wrong\n"); // 0x84C350
+				return false;
+			}
+		} else {
+			// Another pair: its results waited for (each 0x0B or 0),
+			// 960 ticks, 840 again whenever a side reports a later try
+			// (results 1 to 10 are tries), the keepalives sent meanwhile.
+			Debug::Log("Waiting for other guys to connect\n"); // 0x84C424
+			CDTimerClass timer;
+			timer.StartTime = static_cast<int>(SystemTimer::GetTime());
+			timer.TimeLeft = 0x3C0;
+			int tried = 0;
+			do {
+				Platform::Sleep_For(5); // Sleep 0x7E11F0
+				Pump(); // 0x77F900
+				Send_Keepalives(); // 0x793BB0
+				int const one = results[0];
+				int const two = results[1];
+				if ((one == 0x0B || one == 0) && (two == 0x0B || two == 0)) {
+					Debug::Log("Got both results - woohoo!\n"); // 0x84C3A0
+					break;
+				}
+				if (one > 0 && one < 0x0B && one - 1 > tried) {
+					Debug::Log("Connecting player 1 is trying again - try_now = %d\n", one - 1); // 0x84C3F0
+					timer.StartTime = static_cast<int>(SystemTimer::GetTime());
+					timer.TimeLeft = 0x348;
+					tried = one - 1;
+				}
+				if (two > 0 && two < 0x0B && two - 1 > tried) {
+					Debug::Log("Connecting player 2 is trying again - try_now = %d\n", two - 1); // 0x84C3BC
+					timer.StartTime = static_cast<int>(SystemTimer::GetTime());
+					timer.TimeLeft = 0x348;
+					tried = two - 1;
+				}
+			} while (timer.GetSystemTimeLeft() != 0);
+		}
+		if (results[0] != 0x0B) {
+			Debug::Log("res1 != CONNRESULT_CONNECTED\n"); // 0x84C330
+			return false;
+		}
+		if (results[1] != 0x0B) {
+			Debug::Log("res2 != CONNRESULT_CONNECTED\n"); // 0x84C310
+			return false;
+		}
+		Debug::Log("Connection good, next pair\n"); // 0x84C384
+	}
+	Debug::Log("Everyones happy\n"); // 0x84C370
+	return true;
+}
+
+// gamemd 0x7930A0 WOL::Is_Channel_Host() (?)
+bool WOL::Is_Channel_Host()
+{
+	// First_Flagged_User inline (each user copied into FlaggedUser).
+	return First_Flagged_User() != nullptr // 0xB77900, 0xB77908; 0xB777B0
+		&& Game_stricmp(FlaggedUser.name, InitialValues::g_b73e40.PeekBuffer()) == 0; // 0xB777D4; 0x7B5440; 0x7C8D20
+}
+
+// gamemd 0x7937B0 WOL::Build_Connection_Pairs(int *) (?)
+int WOL::Build_Connection_Pairs(int * pairs)
+{
+	SessionClass const & session = SessionClass::Instance;
+	FirewallHelperClass const & firewall = FirewallHelperClass::Instance; // 0xABFEC8
+	// The rows of the players (NetShare::IsPlayerNode), in row order; the
+	// eight words zeroed first.
+	int order[8] = {};
+	int found = 0;
+	for (int row = 0; row < 8; ++row) {
+		if (NetShare::IsPlayerNode(session.PlayerRowNodes[row])) { // 0x5E93F0; 0xA8DA90
+			order[found++] = row;
+		}
+	}
+	// Bubble sort by the reach cost of each row's firewall, the larger
+	// first (a pair swapped when the first's cost is below the second's).
+	// The passes and the compared length go by the node count (0xA8DA84,
+	// read again after each step), not by the players found: zeroed words
+	// past them take part as row 0.
+	for (int pass = 0; pass < NodeNameType::Array.Count; ++pass) {
+		for (int j = 0; j < NodeNameType::Array.Count - 1; ++j) {
+			int const first = order[j];
+			int const second = order[j + 1];
+			int const secondCost = firewall.Reach_Cost(static_cast<unsigned char>(session.PlayerFirewall[second])); // 0x5DA040; 0xA8DC2C
+			int const firstCost = firewall.Reach_Cost(static_cast<unsigned char>(session.PlayerFirewall[first]));
+			if (firstCost < secondCost) {
+				order[j] = second;
+				order[j + 1] = first;
+			}
+		}
+	}
+	Debug::Log("Connection order = %d, %d, %d, %d, %d, %d\n", order[0], order[1], order[2], order[3], order[4],
+		order[5]); // 0x84BE4C
+	Debug::Log("Connection pairs....\n"); // 0x84BE34
+	// Every two of the first node-count entries, in order: the pairs'
+	// row words into `pairs`, two each.
+	int count = 0;
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+		for (int j = i + 1; j < NodeNameType::Array.Count; ++j) {
+			pairs[count * 2] = order[i];
+			pairs[count * 2 + 1] = order[j];
+			Debug::Log("\t%d & %d\n", order[i], order[j]); // 0x84BE28
+			++count;
+		}
+	}
+	return count;
+}
+
+// gamemd 0x793930 WOL::Register_Connection_State(char const *, char const *, int) (?)
+void WOL::Register_Connection_State(char const * from, char const * to, int state)
+{
+	SessionClass & session = SessionClass::Instance;
+	Debug::Log("Registering connection state from %s to %s. conn_state = %d\n", from, to, state); // 0x84BE78
+	// The last row of each name, without case (every row holds a node:
+	// NetShare::OpenSlot while open).
+	int fromRow = -1;
+	int toRow = -1;
+	for (int row = 0; row < 8; ++row) {
+		if (Game_stricmp(Row_Name(row), from) == 0) { // 0x7350C0; 0x7C8D20
+			fromRow = row;
+		}
+		if (Game_stricmp(Row_Name(row), to) == 0) {
+			toRow = row;
+		}
+	}
+	// The first pair of the two rows: the result of the side `from` talks
+	// from (+0x2C14: the first word when `from` is the pair's first row,
+	// else the second).
+	for (int pair = 0; pair < session.unknown_2E14; ++pair) { // 0xA8E04C
+		int const first = session.unknown_2A14[pair * 2]; // 0xA8DC4C
+		int const second = session.unknown_2A14[pair * 2 + 1];
+		if (first == fromRow && second == toRow) {
+			session.unknown_2C14[pair * 2] = state; // 0xA8DE4C
+			return;
+		}
+		if (first == toRow && second == fromRow) {
+			session.unknown_2C14[pair * 2 + 1] = state; // 0xA8DE50
+			return;
+		}
+	}
+}
+
+// gamemd 0x793A10 WOL::Set_Player_Send_Port(char const *, unsigned short) (?)
+void WOL::Set_Player_Send_Port(char const * name, unsigned short port)
+{
+	Debug::Log("Player %s is telling us we should send to port %d\n", name, static_cast<int>(port)); // 0x84AF4C
+	for (int row = 0; row < 8; ++row) {
+		if (Game_stricmp(Row_Name(row), name) == 0) { // 0x7350C0; 0x7C8D20
+			Set_Row_Send_Port(row, port);
+			return;
+		}
+	}
+}
+
+namespace {
+
+// A countdown on the system clock started now (the executable inlines the
+// CDTimerClass arithmetic over two stack words).
+CDTimerClass System_Countdown(int ticks)
+{
+	CDTimerClass timer;
+	timer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+	timer.TimeLeft = ticks;
+	return timer;
+}
+
+// A scenario negotiation packet: 0x1C7 bytes zeroed, the command, and
+// with `named` the first node's name narrowed into it.
+GlobalPacketType Negotiation_Packet(int command, bool named)
+{
+	GlobalPacketType packet{};
+	packet.Command = command;
+	if (named) {
+		WideToCharString(packet.Name, NodeNameType::Array.Items[0]->Name, -1); // 0x735090; 0xA8DA78
+	}
+	return packet;
+}
+
+// The packet (0x2F bytes) to the first user with bit 0 of its flags (the
+// host), each user copied into FlaggedUser on the way as
+// WOL::First_Flagged_User does (inlined here); nothing without one.
+void Send_To_Host(GlobalPacketType const & packet)
+{
+	for (int i = 0; i < WOL::Users.Count; ++i) { // 0xB77900
+		WOL::Users.Get(&WOL::FlaggedUser, i); // 0xB777B0, the 0x1B words copied
+		if ((WOL::FlaggedUser.flags & 1) != 0) {
+			IPXManagerClass::Instance.Send_Named_Message(&packet, 0x2F, 1, CharToWideRing(WOL::FlaggedUser.name)); // 0x735120; 0x541260
+			return;
+		}
+	}
+}
+
+// The global channel's queued sends waited for, `ticks` at most.
+void Wait_For_Sends(int ticks)
+{
+	CDTimerClass const timer = System_Countdown(ticks);
+	while (IPXManagerClass::Instance.Global_Num_Send() > 0 && timer.GetSystemTimeLeft() != 0) { // 0x5422D0
+		Game::CallBack(); // 0x48D080
+	}
+}
+
+// Every dialog closed, the top one each time, until none is left.
+void Close_All_Dialogs()
+{
+	while (UI::CloseDialog(nullptr, 0)) { // 0x7757E0
+	}
+}
+
+// A received global packet from this product (0xAA04), or none.
+bool Receive_YR_Packet()
+{
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	if (IPXManagerClass::Instance.Get_Global_Message(&session.GlobalReceivePacket, &session.GlobalReceiveLength,
+			&session.GlobalReceiveAddress, &session.GlobalReceiveProductID) == 0 // 0x541370; 0xA8D638, 0xA8D800, 0xA8D804, 0xA8D810
+		|| session.GlobalReceiveProductID != 0xAA04) {
+		return false;
+	}
+	Debug::Log("Packet is YR packet\n"); // 0x84CB88
+	return true;
+}
+
+// (?) The four words a ConnectResults entry is compared with before an
+// answer overwrites it (0x84A1E0). The executable reads them by node
+// index, so nodes 4 to 7 read the NodeCheckIds that follow (0x84A1F0).
+int const ConnectLimits[4] = {1, 2, 0, 1}; // 0x84A1E0
+
+int Connect_Limit(int node)
+{
+	return node < 4 ? ConnectLimits[node] : WOL::NodeCheckIds[node - 4];
+}
+
+// ConnectResults[node] set to `value` when it is below its limit (signed).
+// Deliberate guard: a node past the eighth reads past both arrays in the
+// executable; here it is left alone.
+void Lower_Connect_Result(int node, int value)
+{
+	if (node >= 0 && node < 8 && WOL::ConnectResults[node] < Connect_Limit(node)) { // 0xB73BB4
+		WOL::ConnectResults[node] = value;
+	}
+}
+
+// A node's address (its sockaddr bytes, +0x28) as an IPXAddressClass; the
+// executable calls IsSameNode on the bytes in place.
+IPXAddressClass Address_Of_Node(NodeNameType const * node)
+{
+	IPXAddressClass address;
+	std::memcpy(&address, node->Address, sizeof address);
+	return address;
+}
+
+} // namespace
+
+// gamemd 0x795CD0 WOL::Negotiate_Scenario_Transfer(bool) (?)
 int WOL::Negotiate_Scenario_Transfer(bool verified)
 {
-	return Pending::Call<int>(0x795CD0, verified);
+	SessionClass & session = SessionClass::Instance;
+	IPXManagerClass & manager = IPXManagerClass::Instance; // 0xA8E9C0
+	GlobalPacketType const & received = session.GlobalReceivePacket; // 0xA8D638
+	bool failed = !verified;
+	bool noScenario = false;
+	int result = 0;
+	manager.Global_Route_Off(); // 0x543080
+	manager.SetTiming(0x32, -1, 5000, true); // 0x540C60
+	TUser const * const host = First_Flagged_User(); // 0x7931A0
+	if (host != nullptr && Game_stricmp(host->name, InitialValues::g_b73e40.PeekBuffer()) == 0) { // +0x24; 0xB73E40, 0x7B5440
+		// The host: each other node's first answer (matched by address and
+		// name), until every one answered or 900 ticks (300 when not
+		// verified) ran out.
+		int const others = NodeNameType::Array.Count - 1; // 0xA8DA84
+		// The executable keeps eight answer words; a ninth node's lands in
+		// the zeroed packet after them and is read back the same way, so
+		// the observable result is one word a node.
+		std::vector<int> answers(NodeNameType::Array.Count > 8 ? NodeNameType::Array.Count : 8, 0);
+		int answered = 0;
+		bool requested = false;
+		Debug::Log("About to wait for 'GO' response.\n"); // 0x831414
+		CDTimerClass const timer = System_Countdown(failed ? 300 : 900);
+		do {
+			Game::CallBack(); // 0x48D080
+			if (Receive_YR_Packet()) {
+				for (int i = 1; i < NodeNameType::Array.Count; ++i) {
+					NodeNameType const * const node = NodeNameType::Array.Items[i];
+					if (!Address_Of_Node(node).IsSameNode(session.GlobalReceiveAddress) // +0x28; 0x53EF30
+						|| Game_stricmp(WideToCharRing(node->Name), received.Name) != 0 // 0x7350C0; 0xA8D63C
+						|| answers[i] != 0) {
+						continue;
+					}
+					int const command = received.Command;
+					if (command == 0x10) {
+						Debug::Log("Packet type is NET_REQ_SCENARIO\n"); // 0x84CB64
+						answers[i] = command;
+						requested = true;
+						++answered;
+					}
+					if (command == 0x13) {
+						Debug::Log("Packet type is NET_READY_TO_GO\n"); // 0x84CB44
+						answers[i] = command;
+						++answered;
+					}
+					if (command == 0x2A) {
+						Debug::Log("Packet type is NET_DONT_GO\n"); // 0x84CB28
+						++answered;
+						answers[i] = command;
+						failed = true;
+						Lower_Connect_Result(i, 0);
+					}
+					if (command == 0x14) {
+						Debug::Log("Packet type is NET_NO_SCENARIO\n"); // 0x84CB08
+						answers[i] = command;
+						result = 2;
+						failed = true;
+						noScenario = true;
+						++answered;
+					}
+				}
+			}
+			if (answered >= others) {
+				break;
+			}
+		} while (timer.GetSystemTimeLeft() != 0);
+		if (noScenario) {
+			result = 2;
+		}
+		if (!failed && !noScenario && requested && answered == others) {
+			// The nodes that asked for the scenario listed in the session,
+			// then the scenario sent (and RandMap.img for a random map); a
+			// failed send gives 2 and clears the failure.
+			Close_All_Dialogs();
+			std::memset(session.unknown_8D8, 0, sizeof session.unknown_8D8); // 0xA8BB10, two words
+			session.unknown_8E0 = 0; // 0xA8BB18
+			for (int i = 1; i < NodeNameType::Array.Count; ++i) {
+				if (answers[i] == 0x10) {
+					// Deliberate guard: past eight requesters the executable
+					// writes past unknown_8D8 into unknown_8E0.
+					if (session.unknown_8E0 >= 0 && session.unknown_8E0 < 8) {
+						session.unknown_8D8[session.unknown_8E0] = static_cast<signed char>(i);
+					}
+					++session.unknown_8E0;
+				}
+			}
+			if (!Send_Remote_File(ScenarioClass::Instance->FileName, 4, false, true)) { // 0x694760; 0xA8B230 +0x125C
+				result = 2;
+				failed = false;
+			}
+			if (session.IsRandomMap() && !Send_Remote_File("RandMap.img", 4, false, true)) { // 0x69AE70; 0x829ABC
+				result = 2;
+				failed = false;
+			}
+		}
+		// GO (0x0B) to each other node, or DONT_GO (0x2A) when anything went
+		// wrong (the result then at least 1); each sent until it is queued
+		// or 600 ticks (300 for DONT_GO) ran out.
+		int command = 0x0B;
+		if (failed || answered != others || noScenario) {
+			command = 0x2A;
+			failed = true;
+			if (result == 0) {
+				result = 1;
+			}
+		} else {
+			failed = false;
+		}
+		GlobalPacketType const packet = Negotiation_Packet(command, true);
+		for (int i = 1; i < NodeNameType::Array.Count; ++i) {
+			CDTimerClass const send = System_Countdown(failed ? 300 : 600);
+			do {
+				Game::CallBack();
+				if (manager.Send_Named_Message(&packet, 0x2F, 1, NodeNameType::Array.Items[i]->Name) != 0) { // 0x541260
+					break;
+				}
+			} while (send.GetSystemTimeLeft() != 0);
+		}
+	} else {
+		// A player: the scenario looked for by name, size and digest (its
+		// CD asked for when it is missing).
+		bool ready = true;
+		if (!Find_Scenario_File(session.ScenarioFilename, session.unknown_8CC, session.unknown_8AA, session.unknown_8D0,
+				true)) { // 0x6951F0; 0xA8B8E0, 0xA8BB04, 0xA8BAE2, 0xA8BB08
+			ready = false;
+			bool const fetchable = session.unknown_0C == 3 || (session.unknown_0C != 1 && session.unknown_0C != 2); // 0xA8B244
+			if (fetchable && (!session.unknown_8D0 || session.IsRandomMap())) {
+				// Fetched from the host, then (verified, random map) the
+				// host's second file. The executable passes an unset stack
+				// word as the second file's name buffer: the name the host
+				// announces lands in 16 bytes of locals and the answer words
+				// after them, none of which the player's path reads again.
+				// Here it lands in a buffer of its own.
+				Close_All_Dialogs();
+				RMG::ClearStarts(); // 0x58BC20
+				char second[0x104] = {};
+				if (Get_Scenario_From_Host(session.ScenarioFilename, 4, true) // 0x693B70
+					&& (failed || !session.IsRandomMap() || Get_Scenario_From_Host(second, 4, true))) {
+					ready = true;
+				}
+			} else {
+				// NO_SCENARIO (0x14, no name) to the host; its send waited
+				// for, 1,200 ticks at most.
+				Send_To_Host(Negotiation_Packet(0x14, false));
+				Debug::Log("Sent NET_NO_SCENARIO\n"); // 0x84CAF0
+				Wait_For_Sends(0x4B0);
+			}
+			if (!ready) {
+				result = 2;
+				failed = true;
+			}
+		} else {
+			// READY_TO_GO (0x13), or DONT_GO (0x2A) when not verified, to the
+			// host; its send waited for, 1,200 ticks (300) at most.
+			Send_To_Host(Negotiation_Packet(failed ? 0x2A : 0x13, true));
+			Wait_For_Sends(failed ? 300 : 0x4B0);
+		}
+		// The scenario's file name kept, then the host's GO or DONT_GO
+		// waited for, 1,200 ticks (300 after a failure) at most. Only a
+		// packet named after the first flagged user counts.
+		std::strcpy(ScenarioClass::Instance->FileName, session.ScenarioFilename); // 0xA8B230 +0x125C
+		Debug::Log("About to wait for 'GO' from host.\n"); // 0x84CACC
+		CDTimerClass const timer = System_Countdown(failed ? 300 : 0x4B0);
+		bool go = false;
+		bool dontGo = false;
+		do {
+			Game::CallBack();
+			if (Receive_YR_Packet()) {
+				for (int i = 0; i < Users.Count; ++i) {
+					Users.Get(&FlaggedUser, i);
+					if ((FlaggedUser.flags & 1) == 0) {
+						continue;
+					}
+					if (Game_stricmp(received.Name, FlaggedUser.name) == 0) { // 0xB777D4
+						if (received.Command == 0x0B) {
+							Debug::Log("Got NET_GO from host\n"); // 0x84CAB4
+							go = true;
+						} else if (received.Command == 0x2A) {
+							Debug::Log("Got NET_DONT_GO from host\n"); // 0x84CA98
+							failed = true;
+							dontGo = true;
+							// The host's node marked 3 (the host aborted).
+							for (int n = 0; n < NodeNameType::Array.Count; ++n) {
+								if (Game_stricmp(WideToCharRing(NodeNameType::Array.Items[n]->Name), FlaggedUser.name) == 0) {
+									Lower_Connect_Result(n, 3);
+									break;
+								}
+							}
+						}
+					}
+					break;
+				}
+			}
+		} while (!go && !dontGo && timer.GetSystemTimeLeft() != 0);
+		if (!go && timer.GetSystemTimeLeft() == 0) {
+			// Nothing in time (a DONT_GO already failed).
+			failed = true;
+		}
+	}
+	// The channel's timing back from its response time: a timeout of eight
+	// response times, at least 120 ticks, compared unsigned.
+	int const timeout = manager.Global_Response_Time() * 8 < 0x78 ? 0x78 : static_cast<int>(manager.Global_Response_Time() * 8); // 0x5424C0
+	manager.SetTiming(static_cast<int>(manager.Global_Response_Time()) + 2, -1, timeout, true);
+	manager.Global_Route_On(); // 0x543090
+	if (result != 2 && failed) {
+		result = 1;
+	}
+	return result;
 }
 
 // gamemd 0x794BA0 WOL::Start_Game_Now() (?)

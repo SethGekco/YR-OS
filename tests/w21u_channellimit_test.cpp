@@ -7,18 +7,25 @@
 // computers; beyond it open-observer rows and players only. The limit is
 // open + 1 + players, the count adds the computers. The chat fake records
 // the raw message, the ExInfo and the count (+0xFC). Refresh_Lobby_Lists
-// (0x783C80, pending) is a handler.
+// (0x783C80, real since wave 22w) is seen by what it does: with the lobby
+// (0x113) up its user list (0x53E, a stand-in with one item selected)
+// emptied once and its selection put back (LB_SETCURSEL: `keep` 0); with
+// a setup dialog (0xBC) up that dialog's rows refreshed without `full`
+// (RefreshRows keeps OptionsText in OldOptionsText first).
 #include "w19n_fakechat.h"
 
 #include "game/globals.h"
-#include "runtime/pending.h"
+#include "platform/window.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
 #include "ui/netshare.h"
 #include "ui/ownerdraw.h"
+#include "ui/ui.h"
 #include "wol/channelusers.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -60,6 +67,41 @@ struct LimitChat : W19nFakeChat
 
 NodeNameType Nodes[4];
 
+// The lobby (0x113) and its user list (0x53E) for the plain refresh: the
+// list says it has one item, the first selected, its narrow text "al"
+// (0x4CF says no wide text) found again at 0 (0x4CA); its messages kept.
+char Lobby = 0;
+char Setup = 0;
+char UserList = 0;
+std::vector<unsigned> ListMessages;
+
+void * Lobby_Item(void * dialog, int id)
+{
+	return dialog == &Lobby && id == 0x53E ? &UserList : nullptr;
+}
+
+std::intptr_t List_Send(void * window, unsigned message, std::uintptr_t, std::intptr_t lParam)
+{
+	if (window != &UserList) {
+		return 0;
+	}
+	ListMessages.push_back(message);
+	switch (message) {
+	case 0x18B: // LB_GETCOUNT
+		return 1;
+	case 0x4B7:
+		std::strcpy(reinterpret_cast<char *>(lParam), "al");
+		return 2;
+	default: // LB_GETCURSEL 0, 0x4CF 0, 0x4CA 0
+		return 0;
+	}
+}
+
+int Sent(unsigned message)
+{
+	return static_cast<int>(std::count(ListMessages.begin(), ListMessages.end(), message));
+}
+
 void Rows(std::initializer_list<NodeNameType *> rows)
 {
 	int i = 0;
@@ -77,10 +119,26 @@ int main()
 {
 	// The plain refresh: (0, false).
 	{
-		std::vector<std::pair<int, bool>> asked;
-		Pending::Handler refresh(0x783C80, [&asked](int keep, bool flag) { asked.emplace_back(keep, flag); });
+		auto * const items = Platform::DialogItemHandler;
+		auto * const send = Platform::SendMessageHandler;
+		Platform::DialogItemHandler = &Lobby_Item;
+		Platform::SendMessageHandler = &List_Send;
+		UI::DialogStack[0] = UI::DialogStackEntry{&Lobby, 0x113};
+		UI::DialogCount = 1;
 		WOL::Refresh_Lobby_Lists_Plain();
-		Check("plain: once with 0, false", asked.size() == 1 && asked[0].first == 0 && !asked[0].second);
+		Check("plain: the lobby's user list emptied once, redrawn", Sent(0x184) == 1 && Sent(0x49D) == 2);
+		Check("plain: keep 0, the selection put back", Sent(0x186) == 1);
+		ListMessages.clear();
+		UI::DialogStack[0] = UI::DialogStackEntry{&Setup, 0xBC};
+		std::strcpy(NetShare::OptionsText, "seen");
+		NetShare::OldOptionsText[0] = 0;
+		WOL::Refresh_Lobby_Lists_Plain();
+		Check("plain: a setup dialog's rows refreshed without full", std::strcmp(NetShare::OldOptionsText, "seen") == 0
+			&& ListMessages.empty());
+		UI::DialogStack[0] = UI::DialogStackEntry{};
+		UI::DialogCount = 0;
+		Platform::DialogItemHandler = items;
+		Platform::SendMessageHandler = send;
 	}
 
 	NodeNameType open;

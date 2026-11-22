@@ -2,7 +2,9 @@
 
 #include "pending/seams_middle.h"
 
-#include "runtime/pending.h"
+#include "ui/ownerdraw.h"
+
+#include "wol/accept.h"
 
 // (Wave 18g closed the last four: 0x6A5030 SidebarClass::Init_Clear,
 // 0x6D02B0 TabClass::Load_Command_Bar, 0x6A5000 SidebarClass::One_Time and
@@ -21,14 +23,15 @@
 // (0x600630, the list cell's constructor, opened in wave 21b, was closed
 // in wave 21b: OwnerDraw::Construct_List_Cell in ui/ownerdrawdialogs.cpp.)
 
-// pending 0x60D320 FUN_0060d320()
+// The real call: OwnerDraw::GetDialogID (0x60D320), converted in wave
+// 22a (ui/ownerdrawlayout.cpp); the forwarder stays for its caller in the
+// lobby's files.
 int Seam::OwnerDraw_Dialog_Value(void * window)
 {
-	return Pending::Call<int>(0x60D320, window);
+	return OwnerDraw::GetDialogID(window); // 0x60D320
 }
 
-// pending 0x7A2750 FUN_007a2750()
 void Seam::WOL_Ask_Guest_To_Accept()
 {
-	Pending::Call<void>(0x7A2750);
+	WOL::Ask_Guest_To_Accept(); // 0x7A2750
 }

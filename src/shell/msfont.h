@@ -17,6 +17,8 @@ struct SHPStruct;
 // Characters go through the Win32 ANSI-to-OEM conversion (CharToOemBuffA,
 // the import at 0x7E14FC) before they are looked up; see OemOf in the
 // source for this port's reading of it.
+class Wstring;
+
 class MSFont
 {
 public:
@@ -76,8 +78,20 @@ public:
 	static Slot Slots[3];
 
 	// The font's palette (0x886080). MERGE: also read by 0x52FF90 and
-	// 0x5CB590 (not converted).
+	// written by Load_Palette (0x5CB590).
 	static BytePalette Palette;
+
+	// (?) The palette file `name` read into Palette and a drawer made for
+	// it: null for a name with no text (Wstring == null), a file that is
+	// not there or cannot be read whole. Each of the file's first 0x300
+	// bytes is moved up two bits (8-bit arithmetic: the top bits are
+	// lost) into Palette's entries (its own rule for the index, which
+	// is the plain index for 0 to 255), the data freed, then a new
+	// ConvertClass of Palette for both palettes, on DSurface::Primary,
+	// one shade, blitters made. The file's own destructor either way.
+	// Named by behavior (the name arrives in ECX); the WDT and the
+	// graphic menu screens call it.
+	static ConvertClass * Load_Palette(Wstring const & name);
 
 private:
 	// 0x5D2E90: the loading, done by the first font only (answers true

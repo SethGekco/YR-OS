@@ -1,0 +1,21 @@
+// The multiplayer layer's small dialogs (lobby/modemdialogs.h), wave 22a.
+
+#include "lobby/modemdialogs.h"
+
+#include "text/stringtable.h"
+#include "ui/wwmessagebox.h"
+
+namespace {
+
+char const SourceFile[] = "D:\\ra2mdpost\\MPLayer.CPP"; // 0x82E134
+
+} // namespace
+
+// gamemd 0x5C60D0 MPLayer::OK_Cancel_Box(WideChar const *) (?)
+bool MPLayer::OK_Cancel_Box(WideChar const * message)
+{
+	WWMessageBox box(u" "); // the caption at 0x82083C
+	WideChar const * const cancel = StringTable::LoadString("TXT_CANCEL", nullptr, SourceFile, 0x6C); // 0x825FD0; 0x734E60
+	WideChar const * const ok = StringTable::LoadString("TXT_OK", nullptr, SourceFile, 0x6C);         // 0x825FB0
+	return box.Process(message, ok, cancel, nullptr, false) == 0; // 0x5D3490
+}

@@ -1142,6 +1142,58 @@ Wstring & Wstring::FromWide(WideWstring const & wide)
 	return *this;
 }
 
+// gamemd 0x4335E0 Wstring::PackSevenBits(unsigned char const *, unsigned char *, int) (?)
+int Wstring::PackSevenBits(unsigned char const * source, unsigned char * packed, int bits)
+{
+	unsigned outBit = 0;   // BL
+	unsigned inBit = 0;    // [esp+0x20]
+	unsigned counted = 0;  // [esp+0x10]
+	int reached = 1;       // EBP
+	*packed = static_cast<unsigned char>(*source & 1);
+	while (--bits != 0) {
+		++counted;
+		if (counted % 7 == 0) {
+			// A 1 bit before the next seven (bit 7 of the byte).
+			if (++outBit == 8) {
+				outBit = 0;
+				++packed;
+				*packed = 0;
+			}
+			*packed = static_cast<unsigned char>(*packed | (1u << outBit));
+			++reached;
+		}
+		if (++inBit == 8) {
+			inBit = 0;
+			++source;
+		}
+		unsigned const bit = (*source & (1u << inBit)) != 0 ? 1u : 0u;
+		if (++outBit == 8) {
+			outBit = 0;
+			++packed;
+			*packed = 0;
+		}
+		*packed = static_cast<unsigned char>(*packed | (bit << outBit));
+	}
+	return reached;
+}
+
+// gamemd 0x7B82E0 Wstring::PackedFromWide(WideWstring const &) (?)
+Wstring Wstring::PackedFromWide(WideWstring const & wide)
+{
+	int const length = wide.Buffer != nullptr ? static_cast<int>(WideLength(wide.Buffer)) : 0; // 0x7CA405
+	int const bits = (length + 1) * 16;
+	auto * const packed = static_cast<unsigned char *>(::operator new(static_cast<std::size_t>((bits + 6) / 7))); // 0x7C8E17
+	WideChar const * const text = wide.Buffer != nullptr ? wide.Buffer : EmptyWide; // 0x887734
+	PackSevenBits(reinterpret_cast<unsigned char const *>(text), packed, bits); // 0x4335E0
+	// The two copies (each a block of strlen + 1, 0x7C8E17) are one here.
+	char const * const narrow = reinterpret_cast<char const *>(packed);
+	Wstring result;
+	result.Buffer = new char[std::strlen(narrow) + 1];
+	std::strcpy(result.Buffer, narrow);
+	::operator delete(packed); // 0x7C8B3D
+	return result;
+}
+
 // gamemd 0x7B7600 WideWstring::Set(WideChar const * text)
 // (?) named by behavior, see the header
 bool WideWstring::Set(WideChar const * text)

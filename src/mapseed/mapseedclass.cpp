@@ -234,6 +234,41 @@ bool MapSeedClass::GetFileEntry(FileEntryClass & entry, void const * findData)
 	return true;
 }
 
+namespace {
+
+// One setting brought into [low, high], tested against the top first as
+// the original does.
+void Clamp(int & value, int low, int high)
+{
+	if (value > high) {
+		value = high;
+	} else if (value < low) {
+		value = low;
+	}
+}
+
+} // namespace
+
+// gamemd 0x5975E0 MapSeedClass::Clamp_Settings() (?)
+void MapSeedClass::Clamp_Settings()
+{
+	Clamp(Resources, 0, 3);        // +0x40
+	Clamp(MapType, 0, 4);          // +0x3C
+	Clamp(Time, 0, 3);             // +0x48
+	Clamp(Ruggedness, 0, 100);     // +0x44
+	Clamp(WaterAmount, 0, 100);    // +0x4C
+	Clamp(NumPlayers, 2, 8);       // +0x50
+	Clamp(Tiberium, 1, 100);       // +0x54
+	Clamp(TiberiumLayout, 0, 100); // +0x58
+	Clamp(Vegetation, 0, 100);     // +0x5C
+	Clamp(UrbanPresence, 0, 100);  // +0x60
+	Clamp(Width, 0, 3);            // +0x64
+	Clamp(Height, 0, 3);           // +0x68
+	Clamp(Accessibility, 0, 100);  // +0x6C
+	Clamp(RegionSize, 0, 100);     // +0x70
+	Clamp(Seed, 0, 0xFFFF);        // +0x74
+}
+
 // gamemd 0x595710 MapSeedClass::LoadDescription() (?)
 void MapSeedClass::LoadDescription()
 {

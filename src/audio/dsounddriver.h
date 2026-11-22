@@ -16,14 +16,18 @@
 // (0x409880), the decoder set-up (0x409C40), the two IMA ADPCM decoders it
 // points at (0x409DE0 and 0x40AA70, which the ledger does not list: from
 // the disassembly, without markers) and the sound thread (0x4095B0).
-// Not converted: the tables themselves (their user, the sound system's
-// start 0x403ED0, is not converted).
+// Wave 22a: the tables themselves, as data (DeviceDriver, ChannelDriver;
+// src/audio/audiostart.cpp), with adapters where an entry's shape differs
+// from the converted function's (Close and StopDevice take no argument;
+// the channel entries the mixer calls as void drop the answer).
 
 #include "audio/audioidxdata.h"
 
 struct AudioChannelTag;
+struct AudioDeviceDriverTag;
 struct AudioDeviceTag;
 struct AudioDriverNodeTag;
+struct AudioDriverTag;
 
 namespace Platform {
 class IDirectSoundBuffer;
@@ -302,5 +306,15 @@ void MixRound(AudioDeviceTag * device);
 // is queued or the filling failed. Then the mixing round (MixRound).
 // Answers 0. The critical section of 0x87E880 is left out (see Open).
 unsigned SoundThread(void * block);
+
+// The device driver's table (0x816358): "Direct Sound Driver", the tag
+// 'AUDm', Open, Close, StartDevice, StopDevice and ChannelDriver; Flags
+// and State start 0. Audio::StartDriver points at it.
+extern AudioDeviceDriverTag DeviceDriver;
+
+// The channels' table (0x816328): OpenChannel, CloseChannel, Start,
+// StopChannel, PauseChannel, ResumeChannel, IsChannelPlaying,
+// SetChannelLevels, Again, Lock and Unlock.
+extern AudioDriverTag ChannelDriver;
 
 } // namespace DirectSoundDriver

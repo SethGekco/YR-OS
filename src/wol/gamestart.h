@@ -70,13 +70,90 @@ bool Check_Preview_Mode();
 // each, the formatted text used as the format again. Named by behavior.
 void Report_Connection_Failures();
 
-// (?) The connection paths between the players checked (0x7947B0, 996
-// bytes): pending. Named by behavior (Start_Game_Now's log).
+// (?) The connection paths between the players checked (0x7947B0): the
+// keepalives and the session's eight pair words (+0x2F4C) cleared,
+// ChatHeld 0; false at once without connection pairs (+0x2E14). The ports
+// allocated (SessionClass 0x69BD60, a seam); this player's box on the
+// verification dialog (0x130) ticked. Then each pair (+0x2A14, two rows;
+// results +0x2C14, two words): a pair with this player (by nickname,
+// without case) marks its own result 0x0B and talks to the other row
+// (Start_Talking_To, with the larger firewall retries; false when it
+// fails); any other pair is waited for (Sleep 5, the online pump and the
+// keepalives each round) until both results are 0x0B or 0, 960 ticks, 840
+// again whenever a side reports a later try (1 to 10). Each pair must end
+// with both results 0x0B, else false. True. Named by behavior (Start_Game_Now's
+// log).
 bool Verify_Connection_Paths();
 
+// (?) The keepalives (0x793BB0): each of the Keepalive_Count entries whose
+// session countdown (+0x2F8C, 0xC apart) ran out sends NET_PING (0x0D,
+// this player's nickname, 0x2F bytes, no acknowledgement) to the player of
+// its row (Keepalive_Rows) and restarts the countdown at 1,200 ticks.
+// Named by behavior (its log).
+void Send_Keepalives();
+
+// (?) The connection to the player of lobby row `other` set up (0x793D20,
+// 2,699 bytes, a __fastcall: `other` in ECX, the result slot of the other
+// side (+0x2C14 index) in EDX, `retries` on the stack): pending. Named
+// after Verify_Connection_Paths' log.
+bool Start_Talking_To(int other, int slot, int retries);
+
+// (?) Whether this player is the game channel's host (0x7930A0): the
+// first user with flags bit 0 (First_Flagged_User, inline) found and its
+// name this player's nickname, without case. The lobby's option decoder
+// (0x5E3D10) asks it for "Z3". Named by behavior.
+bool Is_Channel_Host();
+
+// (?) The connection pairs built into `pairs` (0x7937B0, a thiscall with
+// `pairs` in ECX; its caller 0x7A7B60 passes the session's +0x2A14): the
+// rows of the players (NetShare::IsPlayerNode) taken in order, bubble
+// sorted by their firewall's reach cost (FirewallHelperClass::Reach_Cost),
+// the larger first, then every two of the first node-count rows paired in
+// order, two words a pair; the number of pairs. The sort and the pairing
+// count by NodeNameType::Array's count, not by the players found (the
+// eight words start zeroed). Logs the order and the pairs. Named by
+// behavior.
+int Build_Connection_Pairs(int * pairs);
+
+// (?) A connection state reported by the player `from` about `to`
+// (0x793930, a __fastcall: `from` in ECX, `to` in EDX, `state` on the
+// stack): the last rows of the two names (without case) found, then the
+// first pair of those rows gets `state` as the result of the side of
+// `from` (the pair's first result when `from` is its first row, else the
+// second); nothing when no pair matches. The lobby's option decoder
+// (0x5E3D10, "Z1") calls it. Named by behavior (its log).
+void Register_Connection_State(char const * from, char const * to, int state);
+
+// (?) The port to send to the player `name` (0x793A10, a __fastcall:
+// `name` in ECX, `port` in DX): the first row of that name (without
+// case) gets it in the session's word per row at +0x2E18 (0xA8E050);
+// nothing for an unknown name. The lobby's option decoder (0x5E3D10,
+// "Z2") calls it. Named by behavior (its log).
+void Set_Player_Send_Port(char const * name, unsigned short port);
+
+// The word of row `row` at the session's +0x2E18 (0xA8E050), which
+// SessionClass declares as four ints (unknown_2E18): read and written
+// bytewise, the executable's little-endian order.
+unsigned short Row_Send_Port(int row);
+void Set_Row_Send_Port(int row, unsigned short port);
+
+// The session words these read that SessionClass does not declare yet
+// (MERGE; requires guards in gamestart.cpp, stand-ins until then): the
+// eight pair words +0x2F4C (0xA8E184), the keepalives' rows +0x2F6C
+// (0xA8E1A4, eight) and their count +0x2FEC (0xA8E224).
+int * Session_Pair_Words();
+int * Keepalive_Rows();
+int & Keepalive_Count();
+
 // (?) The scenario agreed with the other players (0x795CD0, 2618 bytes, a
-// __fastcall: `verified` in CL): 0 when it went well, 2 when the
-// scenarios do not match. Pending. Named by its log.
+// __fastcall: `verified` in CL), with the global channel's routing off.
+// The host (the first flagged user is this player) waits for each other
+// node's REQ_SCENARIO, READY_TO_GO, DONT_GO or NO_SCENARIO, sends the
+// scenario to those that asked, then GO or DONT_GO to every node. A
+// player finds the scenario (or fetches it from the host), answers
+// READY_TO_GO, DONT_GO or NO_SCENARIO, and waits for the host's GO. 0 when
+// it went well, 2 when a scenario was missing or did not travel, 1 for any
+// other failure. Named by its log.
 int Negotiate_Scenario_Transfer(bool verified);
 
 // (?) The internet game started (0x794BA0, 2684 bytes; named by its log):

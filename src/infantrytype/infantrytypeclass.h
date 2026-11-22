@@ -86,6 +86,10 @@ public:
 	// at); the two occupy weapons' types to the swizzle manager. The
 	// TechnoTypeClass part's answer.
 	long Load(IStream * stream) override;
+	// The no-init constructor run in place on a loaded type (wave 22a):
+	// TechnoTypeClass's (0x711840), then the three lists' and the type's
+	// four vtable words, which C++ keeps itself: nothing more.
+	void ConstructNoInit();
 
 	// Slot 25 (+0x64): DamageSparks cleared, TechnoTypeClass's part (false
 	// when it fails; the reader's current section forgotten first), then

@@ -8,6 +8,8 @@
 #include "ipx/nullmodemclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
+#include "platform/window.h"
+#include "platform/windowops.h"
 #include "serial/winmodemclass.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
@@ -639,4 +641,19 @@ bool NullModemDialogs::Answer_Modem(SerialSettingsType * settings, bool reconnec
 	Echo_Done();
 	SessionClass::Instance.ModemFlags |= 1;
 	return connected;
+}
+
+// gamemd 0x5EFF70 NullModemDialogs::Enable_Port_Buttons(void *) (?)
+void NullModemDialogs::Enable_Port_Buttons(void * dialog)
+{
+	SerialSettingsType & settings = SessionClass::Instance.SerialDefaults; // +0x2888, 0xA8DAC0
+	bool enable = false;
+	if (settings.Port != 0 && settings.IRQ != -1 && settings.Baud != -1) {
+		enable = NullModemClass::Instance.Detect_Port(&settings) == 0; // 0xA8EA70; 0x5F19E0
+	}
+	for (int id = 0x653; id <= 0x655; ++id) {
+		if (void * const button = Platform::Get_Dialog_Item(dialog, id)) { // GetDlgItem 0x7E14A8
+			Platform::Enable_Window(button, enable ? 1 : 0);              // EnableWindow 0x7E14A0
+		}
+	}
 }

@@ -10,7 +10,9 @@
 // description zeroed). The dialogs' controls are stand-ins: GetDlgItem
 // answers 0x10000 + the id (none for the player list 0x53E, so the
 // player list's refresh stops once it has looked for the lobby: the
-// OwnerDraw dialog value, seam 0x60D320, is counted), the side combos
+// lookups of the OwnerDraw dialog value (OwnerDraw::GetDialogID, 0x60D320,
+// real since wave 22a) are counted through the hash function of
+// OwnerDraw::Dialogs, which holds one stand-in entry), the side combos
 // answer the item data set per id, the 0x4F1 messages and the
 // ShowWindow calls are recorded.
 // VERIFIES 0x5DBE20
@@ -28,6 +30,7 @@
 #include "session/sessionclass.h"
 #include "session/wol.h"
 #include "ui/gdlgsupp.h"
+#include "ui/ownerdraw.h"
 #include "ui/netshare.h"
 #include "ui/ui.h"
 
@@ -71,7 +74,13 @@ std::map<int, std::intptr_t> SideData;      // CB_GETITEMDATA per combo id (-1 w
 std::vector<std::string> Observers;         // "row lParam" of each 0x4F1 to a name combo
 std::map<int, int> Shown;                   // the last ShowWindow command per id
 std::vector<void *> ItemDialogs;
-int ValueAsks = 0;                          // the seam 0x60D320
+int ValueAsks = 0;                          // lookups of OwnerDraw::Dialogs (0x60D320)
+unsigned (*RealHash)(void * const &) = nullptr;
+unsigned CountingHash(void * const & window)
+{
+	++ValueAsks;
+	return RealHash(window);
+}
 
 void Install()
 {
@@ -463,10 +472,12 @@ void TestRowsText()
 int main()
 {
 	Install();
-	Pending::Handler value(0x60D320, [](void * window) {
-		++ValueAsks;
-		return window == Lobby ? 0 : 0x99;
-	});
+	// One entry that is none of the dialogs (no DialogID: no lobby), so
+	// that a lookup hashes; the hash counts.
+	static char standIn = 0;
+	OwnerDraw::Dialogs.Insert(&standIn, OwnerDrawDialogElement{});
+	RealHash = OwnerDraw::Dialogs.HashFunction;
+	OwnerDraw::Dialogs.HashFunction = &CountingHash;
 
 	TestAccepted();
 	TestOptions();
@@ -476,6 +487,9 @@ int main()
 
 	NodeNameType::Array.Clear();
 	Game::NetworkText[0] = 0;
+	OwnerDraw::Dialogs.HashFunction = RealHash;
+	OwnerDrawDialogElement gone;
+	OwnerDraw::Dialogs.Remove(&standIn, &gone);
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

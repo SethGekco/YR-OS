@@ -132,13 +132,15 @@ namespace Seam {
 // OwnerDraw::Construct_List_Cell in ui/ownerdraw.h.)
 // (?) The value an owner-drawn dialog `window` was pushed with (the
 // element of OwnerDraw's dialog dictionary (0xAC1B00) keyed by the window,
-// its +0x6C), 0 for a window it does not hold (0x60D320, `window` in ECX).
-// Caller: NetShare::Refresh_Player_List (0x5DAFE0).
+// its +0x6C), 0 for a window it does not hold: OwnerDraw::GetDialogID
+// (0x60D320, real since wave 22a). Caller: NetShare::Refresh_Player_List
+// (0x5DAFE0).
 int OwnerDraw_Dialog_Value(void * window);
 // (?) The internet game's accept request: unless this computer's player
 // accepted (0x77EBA0), the top dialog's start button (0x59F) sent 0x4DC
-// with 1 and GUI text 0x7212 of wonline.cpp printed (0x7A2750). Caller:
-// NetShare::Request_Accept (0x5E36E0).
+// with 1 and GUI text 0x7212 of wonline.cpp printed: WOL::Ask_Guest_To_
+// Accept (0x7A2750, real since wave 22w; a forwarder now, kept because
+// the lobby's file calls it). Caller: NetShare::Request_Accept (0x5E36E0).
 void WOL_Ask_Guest_To_Accept();
 
 } // namespace Seam

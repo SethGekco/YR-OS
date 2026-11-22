@@ -369,8 +369,7 @@ public:
 	// not converted (they need ReceiveDamage, slot 91) and are pure there.
 	void IronCurtain(int duration, HouseClass * source, bool forceShield) override;
 
-	// Slot 88 (+0x160). 0x41BF40 is vtable-only: frames left on the iron
-	// curtain timer.
+	// Slot 88 (+0x160): frames left on the iron curtain timer.
 	bool IsIronCurtained() const override;
 
 	// Slot 89 (+0x164): whether weapon `weaponIndex` reaches the cell at
@@ -395,7 +394,8 @@ public:
 	// the original).
 	LightConvertClass * GetRemapColour() const override;
 
-	// Slot 161 (+0x284). 0x41BEE0 is vtable-only: xor al, al.
+	// Slot 161 (+0x284): xor al, al (YRpp's name).
+	// gamemd 0x41BEE0 TechnoClass::IsUnitFactory() const
 	virtual bool IsUnitFactory() const { return false; }
 
 	// Slot 171 (+0x2AC): the turret weapon exists and has a type.
@@ -479,20 +479,21 @@ public:
 	static int ZAdjustNearSlope;  // 0x843120 (?)
 	static int ZAdjustOnSlope;    // 0x84311C (?)
 
-	// Slot 189 (+0x2F4). 0x459DB0 is vtable-only: copies the CellStruct at
-	// 0x89C818, storage nothing initializes, so (0, 0). FootClass keeps a
-	// real one.
+	// Slot 189 (+0x2F4): copies the CellStruct at 0x89C818, the zero cell
+	// nothing writes, so (0, 0). FootClass keeps a real one.
 	virtual CellStruct * GetLastFlightMapCoords(CellStruct * result) const;
 
-	// Slot 190 (+0x2F8). 0x459DC0 is vtable-only: ret 4 (nothing kept).
+	// Slot 190 (+0x2F8): ret 4 (nothing kept).
+	// gamemd 0x459DC0 TechnoClass::SetLastFlightMapCoords(CellStruct)
 	virtual void SetLastFlightMapCoords(CellStruct cell) { (void)cell; }
 
 	// Slot 204 (+0x330). 0x41BF30 answers false; InfantryClass answers its
 	// type's Engineer.
 	virtual bool IsEngineer() const;
 
-	// Slot 205 (+0x334), YRpp ProceedToNextPlanningWaypoint. 0x459DE0 is
-	// vtable-only: ret. FootClass follows its planning path (0x4DE580).
+	// Slot 205 (+0x334), YRpp ProceedToNextPlanningWaypoint: ret. FootClass
+	// follows its planning path (0x4DE580).
+	// gamemd 0x459DE0 TechnoClass::ProceedToNextPlanningWaypoint()
 	virtual void ProceedToNextPlanningWaypoint() {}
 
 	// Slot 206 (+0x338), 0x70F8F0: the object's own cell when it is ore
@@ -874,8 +875,15 @@ public:
 	// gamemd 0x41BFC0 TechnoClass::GetOccupyRangeBonus() const
 	virtual int GetOccupyRangeBonus() const { return 0; }
 
-	// Slot 258 (+0x408). 0x41BFD0 is vtable-only: xor eax, eax.
+	// Slot 258 (+0x408): xor eax, eax.
+	// gamemd 0x41BFD0 TechnoClass::GetOccupantCount() const
 	virtual int GetOccupantCount() const { return 0; }
+
+	// Slot 270 (+0x438): the action lines of a selected techno (YRpp
+	// leaves the slot unnamed; the name is FootClass's override's,
+	// 0x4DC060): ret 8, nothing drawn.
+	// gamemd 0x459E60 TechnoClass::DrawActionLines(bool, bool)
+	virtual void DrawActionLines(bool force, bool dashed) { (void)force; (void)dashed; }
 
 	// Slot 192 (+0x300), YRpp vt_entry_300: where the turret sits: the
 	// type's TurretOffset ahead, turned by the turret facing (-pi/16 per
@@ -1336,8 +1344,9 @@ public:
 	virtual bool CanScatter() const;
 
 	// Slot 164 (+0x290): whether the object belongs to a team. Never for a
-	// techno (0x459D80 is vtable-only: xor al, al); FootClass's answer
-	// (BelongsToATeam, whether it has a Team) overrides it.
+	// techno (xor al, al); FootClass's answer (BelongsToATeam, whether it
+	// has a Team) overrides it.
+	// gamemd 0x459D80 TechnoClass::BelongsToATeam() const
 	virtual bool BelongsToATeam() const { return false; }
 
 	// Slot 166 (+0x298): the type has a main voxel and that voxel loaded
@@ -1350,9 +1359,9 @@ public:
 	// gamemd 0x41BEF0 TechnoClass::IsDoorClosed() const (?)
 	virtual bool IsDoorClosed() const { return true; }
 
-	// Slot 170 (+0x2A8), YRpp's name: where the body points. 0x4E0150 is
-	// vtable-only: PrimaryFacing's current direction. UnitClass and
-	// BuildingClass answer the turret's.
+	// Slot 170 (+0x2A8), YRpp's name: where the body points:
+	// PrimaryFacing's current direction. UnitClass and BuildingClass
+	// answer the turret's.
 	virtual DirStruct * TurretFacing(DirStruct * buffer) const;
 
 	// Slot 173 (+0x2B4): the stored tiberium as a fraction of the type's

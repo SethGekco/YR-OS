@@ -8,7 +8,9 @@
 // rows matched by name without case, empty rows skipped), the last ','
 // made ':', then "@:" and the eight computer slots. No nodes: "@:" at
 // once. A long file name cut at the caller's 0x208 bytes (deliberate).
-// The packing 0x7B82E0 is a handler (it is given the description).
+// The packing 0x7B82E0 is Wstring::PackedFromWide (a seam answered
+// "packed" until wave 22w): the expected texts carry its packing of the
+// description "Map!".
 // Expected values by hand from the disassembly.
 // VERIFIES 0x77E430
 #include "game/gameoptionsclass.h"
@@ -69,11 +71,8 @@ std::string const Slots = "1,2,3,4,5,0,-1,-1,0,0,0,-1,-1,0,0,0,-1,-1,0,0,0,-1,-1
 
 void TestOptions()
 {
-	std::u16string packedFrom;
-	Pending::Handler pack(0x7B82E0, [&packedFrom](WideWstring const * wide) {
-		packedFrom = reinterpret_cast<char16_t const *>(wide->PeekBuffer());
-		return Wstring("packed");
-	});
+	Wstring const packing = Wstring::PackedFromWide(WideWstring(u"Map!"));
+	std::string const packed = packing.PeekBuffer() != nullptr ? packing.PeekBuffer() : "";
 	SessionClass & session = SessionClass::Instance;
 	GameOptionsType & config = session.Config;
 	Unsorted::Seed = 12345;
@@ -109,10 +108,10 @@ void TestOptions()
 	// No nodes: the players' part is "@:" and the slots.
 	char text[0x208] = {};
 	WOL::Options_Text(text);
-	std::string const header = "12345,4,2,10000,5,1,0,1,1,0,3,1,packed,4,1,7,map.yrm,:";
+	std::string const header = "12345,4,2,10000,5,1,0,1,1,0,3,1," + packed + ",4,1,7,map.yrm,:";
 	Check_Text("no nodes", text, header + "@:" + Slots);
 	Check_Text("no nodes: the players' part", WOL::OptionsPlayerText, "@:" + Slots);
-	Check("the description packed", packedFrom == u"Map!");
+	Check("the description packed", !packed.empty() && std::string(text).find(packed) != std::string::npos);
 
 	// Three nodes: Me in row 0, Bob in row 2 (its row's node named "BOB"),
 	// Cy in no row; row 1 empty.
@@ -147,8 +146,8 @@ void TestOptions()
 	session.ScenarioFilename[0x201] = 0;
 	std::memset(text, 0, sizeof(text));
 	WOL::Options_Text(text);
-	Check("cut at the buffer", std::strlen(text) == 0x207
-		&& std::string(text, 41) == "12345,4,2,10000,5,1,0,1,1,0,3,1,packed,4,");
+	std::string const start = "12345,4,2,10000,5,1,0,1,1,0,3,1," + packed + ",4,";
+	Check("cut at the buffer", std::strlen(text) == 0x207 && std::string(text, start.size()) == start);
 
 	NodeNameType::Array.Clear();
 	for (NodeNameType *& node : session.PlayerRowNodes) {

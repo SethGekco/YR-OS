@@ -114,6 +114,8 @@ void IndexClass<T>::Clear()
 }
 
 // gamemd 0x52B570 IndexClass<T>::Increase_Table_Size(int)
+// (The voxel shadow cache's copy, TechnoClass::DrawVoxelShadow's table.)
+// gamemd 0x710750 IndexClass<T>::Increase_Table_Size(int)
 template<class T>
 bool IndexClass<T>::Increase_Table_Size(int amount)
 {
@@ -284,6 +286,7 @@ typename IndexClass<T>::NodeElement * IndexClass<T>::Search_For_Node(int id)
 // gamemd 0x52B6D0 IndexClass<T>::Search_For_Node(int const &) (?) sorted part
 // gamemd 0x52B750 IndexClass<T>::Search_For_Node(int const &) (?) sorted part
 // gamemd 0x523440 IndexClass<T>::Search_For_Node(int const &) (?) sorted part
+// gamemd 0x710890 IndexClass<T>::Search_For_Node(int const &) (?) sorted part
 // (a third copy of the same search in another translation unit; __fastcall:
 // the table in ECX, the count in EDX, a pointer to the id on the stack)
 // A binary search that stops at the first equal id it lands on (not

@@ -468,6 +468,12 @@ int BitFont::PrintFaded(WideChar const * text, int x, int y, int maxChars, int f
 
 BitText BitText::Instance; // 0x89C4B8
 
+// gamemd 0x434AD0 BitText::BitText()
+void BitText::Construct()
+{
+	BitFont::Instance = new BitFont("GAME.FNT"); // 0x7C8E17 (0x44 bytes), 0x433880; 0x89C4D0
+}
+
 // gamemd 0x434B90 BitText::Print(BitFont *, Surface *, wchar_t const *, int, int, int, int)
 int BitText::Print(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int maxChars, int fade)
 {

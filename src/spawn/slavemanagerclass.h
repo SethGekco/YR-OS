@@ -140,6 +140,37 @@ public:
 	// manager's (the nodes searched from the last). Named by behavior.
 	bool IsHomeCell(InfantryClass * slave, CellClass * cell) const;
 
+	// (?) A cell near `cell` where the owner, the size of what it deploys
+	// to, can be put down (0x6B0300): the size is the owner's foundation
+	// for a building owner (width, then the height without the bib), the
+	// foundation of the type's DeploysInto otherwise (1 x 1 without one);
+	// the place is the map's NearByLocation around `cell` for speed type 1
+	// in the zone the owner's cell has for movement zone 0 (not on a
+	// bridge), with no overlay, any level, no bridge head, nearest `cell`,
+	// and the block buildable. The zero cell (0xB0B5B8) when none is found;
+	// otherwise one cell more east when the width is above 2 and one more
+	// south when the height is. Written through `result`, which is
+	// answered. The owner is not checked for null on the second path (the
+	// original reads its type through null). Named by behavior.
+	CellStruct * NearByDeployCell(CellStruct * result, CellStruct cell) const;
+
+	// (?) The manager moves on with its miner (0x6B0DB0): for a vehicle
+	// owner with a Destination, the deploy cell near the destination's
+	// cell (NearByDeployCell); none: the manager turns Ready, its last
+	// scan now, and the owner queues Guard; else the owner is sent to that
+	// cell (slot 288, true), queues Move, the manager turns Travelling with
+	// no further scan planned (LastScanFrame 0x7FFFFFFF) and every living
+	// slave guards (slot 244, the last node first). For a building owner
+	// with an ArchiveTarget the same search around the archive target's
+	// cell: found, the owner's ArchiveTarget becomes that cell, the
+	// manager turns PackingUp with no further scan planned and the slaves
+	// guard; none, nothing changes. Any other owner queues Guard and the
+	// manager turns Ready, its last scan now. Deliberate guard: without an
+	// owner (the original queues the mission through null) only the
+	// manager's state and last scan change. Named by behavior; a slave
+	// miner's base being sold (BuildingClass::Mission_Selling) calls it.
+	void Relocate();
+
 	// Hands the manager, with its slaves, to `owner`: the old owner
 	// forgets it; a slave manager `owner` had of its own is told its
 	// owner died (Killed(null, null)) and deleted; `owner` takes this

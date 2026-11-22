@@ -10,8 +10,9 @@
 // asked for. The send goes through IPXManagerClass to a channel of this
 // test's. The options' send (0x5E32D0, converted in wave 21a) writes its
 // text through the LAN builder (NetShare::LAN_Options_Text 0x5DBB60,
-// converted in wave 21b; its map description packed by the seam 0x7B82E0,
-// a handler here that counts the texts built) and sends it to the other
+// converted in wave 21b; its map description packed by
+// Wstring::PackedFromWide 0x7B82E0, a seam whose handler counted the texts
+// built until wave 22w; the sends are counted now) and sends it to the other
 // nodes (command 0x17, kept apart from the answers): a forced
 // send is seen within the second of the last one only with `now`, and
 // with nothing changed only when forced.
@@ -92,7 +93,8 @@ struct Mode : MPGameModeClass
 
 Channel * channel = nullptr;
 NodeNameType Nodes[2] = {};
-int OptionCalls = 0;
+// Whether Fresh sends the options once first (the join queries).
+bool PreSend = false;
 
 void Copy(WideChar * to, char16_t const * from)
 {
@@ -169,27 +171,26 @@ void Fresh(char const * handle, bool observer)
 	session.unknown_160 = 0;
 	session.OwnRow = 2;
 	NetShare::ObserverRow = 2;
-	if (Pending::Installed(0x7B82E0)) {
+	if (PreSend) {
 		// The options sent once as they stand, so the copies match and
 		// the time is this second: only a forced send with `now` goes out.
 		NetShare::Send_Game_Options(true, true);
 	}
 	channel->Sends.clear();
 	channel->OptionSends.clear();
-	OptionCalls = 0;
 }
 
 // The options text the LAN builder wrote (built again here; nothing it
 // reads changed), as the packet to "ann" carries it (+0x2F).
 bool Options_Sent()
 {
-	int const calls = OptionCalls;
 	char expected[0x208] = {};
 	NetShare::LAN_Options_Text(expected);
-	OptionCalls = calls;
-	return calls == 1 && channel->OptionSends.size() == 1 && channel->OptionSends[0].Node == 0
+	WideWstring const wide(reinterpret_cast<WideChar const *>(SessionClass::Instance.Config.MapDescription));
+	Wstring const packed = Wstring::PackedFromWide(wide);
+	return channel->OptionSends.size() == 1 && channel->OptionSends[0].Node == 0
 		&& std::strcmp(reinterpret_cast<char const *>(channel->OptionSends[0].Bytes.data()) + 0x2F, expected) == 0
-		&& std::strstr(expected, "opts") != nullptr;
+		&& packed.PeekBuffer() != nullptr && std::strstr(expected, packed.PeekBuffer()) != nullptr;
 }
 
 void TestGameQuery()
@@ -249,10 +250,7 @@ void TestGameQuery()
 void TestJoinQuery()
 {
 	IPXAddressClass asker = Asker();
-	Pending::Handler options(0x7B82E0, [](WideWstring const *) {
-		++OptionCalls;
-		return Wstring("opts");
-	});
+	PreSend = true;
 	Mode mode;
 	SessionClass::Instance.MPGameMode = &mode;
 
@@ -299,7 +297,7 @@ void TestJoinQuery()
 	Copy(Nodes[0].Name, u"host");
 	mode.Slot24 = 0;
 	Check("join query: another first node", NetShare::Answer_Query(&packet, &asker) && channel->Sends.size() == 1
-		&& OptionCalls == 0 && mode.Slot24 == 0);
+		&& channel->OptionSends.empty() && mode.Slot24 == 0);
 	Fresh("me", true);
 	SessionClass::Instance.MPGameMode = nullptr;
 	Check("join query: no game mode", NetShare::Answer_Query(&packet, &asker) && Options_Sent());
@@ -309,7 +307,7 @@ void TestJoinQuery()
 	Fresh("me", true);
 	NodeNameType::Array.Clear();
 	Check("join query: no nodes", NetShare::Answer_Query(&packet, &asker) && channel->Sends.empty()
-		&& OptionCalls == 0);
+		&& channel->OptionSends.empty());
 
 	// Not answered (false): another game's name, no network text, +0x23D4,
 	// the lobby not far enough.
@@ -326,7 +324,7 @@ void TestJoinQuery()
 	Fresh("me", true);
 	NetShare::LobbyState = 1;
 	Check("join query: lobby state 1", !NetShare::Answer_Query(&packet, &asker));
-	Check("join query: none of them sent", channel->Sends.empty() && OptionCalls == 0);
+	Check("join query: none of them sent", channel->Sends.empty() && channel->OptionSends.empty());
 
 	// Other commands: false.
 	Fresh("me", true);
@@ -335,6 +333,7 @@ void TestJoinQuery()
 	Check("other commands: false", !NetShare::Answer_Query(&chat, &asker) && !NetShare::Answer_Query(&answer, &asker)
 		&& channel->Sends.empty());
 	SessionClass::Instance.MPGameMode = nullptr;
+	PreSend = false;
 }
 
 } // namespace
