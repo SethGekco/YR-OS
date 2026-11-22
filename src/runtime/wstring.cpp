@@ -1237,6 +1237,30 @@ bool WideWstring::Insert(WideChar const * text, unsigned position)
 	return true;
 }
 
+// gamemd 0x7B7740 WideWstring::LowerCopy() const
+// (?) named by behavior, see the header; returns through a hidden result
+// object.
+WideWstring WideWstring::LowerCopy() const
+{
+	WideChar * copy = nullptr;
+	if (Buffer != nullptr) {
+		copy = Duplicate(Buffer); // wcslen 0x7CA405, operator new, wcscpy 0x7CA489
+	}
+	// The length is measured again each step (wcslen 0x7CA405); only 'A' to
+	// 'Z' go through tolower (0x7CAFF4), whose ASCII path adds 0x20.
+	for (std::size_t i = 0; copy != nullptr && i < WideLength(copy); ++i) {
+		if (copy[i] >= 0x41 && copy[i] <= 0x5A) {
+			copy[i] = static_cast<WideChar>(copy[i] + 0x20);
+		}
+	}
+	WideWstring result;
+	if (copy != nullptr) {
+		result.Buffer = Duplicate(copy);
+		delete[] copy; // 0x7C8B3D
+	}
+	return result;
+}
+
 // gamemd 0x7B7D90 WideWstring::IsNarrowable() const
 // (?) named by behavior, see the header
 bool WideWstring::IsNarrowable() const
@@ -1338,6 +1362,17 @@ bool WideWstring::ReplaceAll(WideChar const * what, WideChar const * with)
 // gamemd 0x69CBA0 VectorClass<Wstring>::GetItemIndex(Wstring const *) const
 // gamemd 0x69C560 VectorClass<Wstring>::GetItemIndex(Wstring const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<Wstring>::GetItemIndex(Wstring const *) const;
+// Wave 22u: the template bodies again, each item through Wstring's own
+// operators (== 0x7B4780, != 0x7B4860, the copy constructor 0x7B4690).
+// gamemd 0x69C580 VectorClass<Wstring>::GetItem(int) const
+// (one function in both vtables; the copy returned through a hidden result)
+template Wstring VectorClass<Wstring>::GetItem(int) const;
+// gamemd 0x69C970 VectorClass<Wstring>::operator==(VectorClass<Wstring> const &) const
+template bool VectorClass<Wstring>::operator==(VectorClass<Wstring> const &) const;
+// gamemd 0x69CB50 VectorClass<Wstring>::FindItemIndex(Wstring const &) const
+template int VectorClass<Wstring>::FindItemIndex(Wstring const &) const;
+// gamemd 0x69CD00 DynamicVectorClass<Wstring>::FindItemIndex(Wstring const &) const
+template int DynamicVectorClass<Wstring>::FindItemIndex(Wstring const &) const;
 
 // The storage of the Wstring vectors (runtime/wstring.h). The executable's
 // block is an array new (operator new 0x7C8E17 of count * 4 + 4, the count
@@ -1488,4 +1523,243 @@ bool DynamicVectorClass<Wstring>::SetCapacity(int capacity, Wstring * items)
 		this->Count = this->Capacity;
 	}
 	return true;
+}
+
+// --- WideWstring, wave 22u ------------------------------------------------
+
+// gamemd 0x7B7660 WideWstring::SetChar(WideChar, unsigned) (?)
+bool WideWstring::SetChar(WideChar ch, unsigned index)
+{
+	// Deliberate guard: a null string fails (wcslen 0x7CA405 reads
+	// through null in the executable).
+	if (Buffer == nullptr || WideLength(Buffer) <= index) {
+		return false;
+	}
+	Buffer[index] = ch;
+	return true;
+}
+
+// gamemd 0x7B7690 WideWstring::Replace(unsigned size, WideChar const * text)
+bool WideWstring::Replace(unsigned size, WideChar const * text)
+{
+	if (Buffer != nullptr) {
+		delete[] Buffer; // 0x7C8B3D
+	}
+	Buffer = nullptr;
+	Buffer = new WideChar[size + 1];
+	Buffer[0] = 0;
+	if (text != nullptr) {
+		WideCopyN(Buffer, text, size); // 0x7CA422
+	}
+	Buffer[size] = 0;
+	return true;
+}
+
+// gamemd 0x7B76F0 WideWstring::ToLower()
+void WideWstring::ToLower()
+{
+	// tolower 0x7CAFF4 on 'A' to 'Z' (its ASCII path adds 0x20).
+	for (std::size_t i = 0; Buffer != nullptr && i < WideLength(Buffer); ++i) {
+		if (Buffer[i] > 0x40 && Buffer[i] < 0x5B) {
+			Buffer[i] = static_cast<WideChar>(Buffer[i] + 0x20);
+		}
+	}
+}
+
+// gamemd 0x7B77E0 WideWstring::ToUpper()
+void WideWstring::ToUpper()
+{
+	// toupper 0x7C97D3 on 'a' to 'z' (its ASCII path takes 0x20 off).
+	for (std::size_t i = 0; Buffer != nullptr && i < WideLength(Buffer); ++i) {
+		if (Buffer[i] > 0x60 && Buffer[i] < 0x7B) {
+			Buffer[i] = static_cast<WideChar>(Buffer[i] - 0x20);
+		}
+	}
+}
+
+// gamemd 0x7B7830 WideWstring::UpperCopy() const
+// Returns through a hidden result object.
+WideWstring WideWstring::UpperCopy() const
+{
+	WideChar * copy = nullptr;
+	if (Buffer != nullptr) {
+		copy = Duplicate(Buffer); // wcslen 0x7CA405, operator new, wcscpy 0x7CA489
+	}
+	for (std::size_t i = 0; copy != nullptr && i < WideLength(copy); ++i) {
+		if (copy[i] > 0x60 && copy[i] < 0x7B) {
+			copy[i] = static_cast<WideChar>(copy[i] - 0x20);
+		}
+	}
+	WideWstring result;
+	if (copy != nullptr) {
+		result.Buffer = Duplicate(copy);
+		delete[] copy; // 0x7C8B3D
+	}
+	return result;
+}
+
+// gamemd 0x7B78D0 WideWstring::Resize(unsigned length)
+bool WideWstring::Resize(unsigned length)
+{
+	// The first `length` characters (zero-padded by wcsncpy) through a
+	// temporary, then assigned back (inline); a null string becomes u"".
+	WideChar const * source = Buffer != nullptr ? Buffer : EmptyWide;
+	WideChar * temp = new WideChar[length + 1];
+	temp[0] = 0;
+	WideCopyN(temp, source, length); // 0x7CA422
+	temp[length] = 0;
+	*this = temp;
+	delete[] temp;
+	return true;
+}
+
+// gamemd 0x7B7980 WideWstring::ResizeToChar(WideChar ch)
+bool WideWstring::ResizeToChar(WideChar ch)
+{
+	if (Buffer == nullptr) {
+		return false;
+	}
+	WideChar const * const found = WideFind(Buffer, ch); // wcschr 0x7CA8C6
+	if (found == nullptr) {
+		return false;
+	}
+	// A 0 finds the terminator: the whole string is kept. Resize inline.
+	Resize(static_cast<unsigned>(found - Buffer));
+	return true;
+}
+
+// gamemd 0x7B72F0 WideWstring::InsertChar(WideChar, unsigned) (?)
+bool WideWstring::InsertChar(WideChar ch, unsigned position)
+{
+	WideChar const single[2] = {ch, 0};
+	if (Buffer == nullptr) {
+		*this = single; // inline
+		return true;
+	}
+	std::size_t const length = WideLength(Buffer); // 0x7CA405
+	if (length < position) {
+		position = static_cast<unsigned>(length);
+	}
+	// A block of the length plus two; the head copied (the string cut at
+	// `position` for the wcscpy and mended), the character and the tail
+	// catted on (wcscat 0x7CA45F).
+	WideChar * const grown = new WideChar[length + 2];
+	WideChar const saved = Buffer[position];
+	Buffer[position] = 0;
+	WideCopy(grown, Buffer); // 0x7CA489
+	Buffer[position] = saved;
+	WideConcat(grown, single);
+	WideConcat(grown, Buffer + position);
+	delete[] Buffer; // 0x7C8B3D
+	Buffer = grown;
+	return true;
+}
+
+// gamemd 0x7B7A60 WideWstring::GetToken(int start, WideChar const * delimiters, WideWstring & token) const
+int WideWstring::GetToken(int start, WideChar const * delimiters, WideWstring & token) const
+{
+	if (start < 0) {
+		return -1;
+	}
+	// The length is recomputed before every character test (wcslen of a
+	// null buffer counts as 0); the delimiters searched with wcschr
+	// (0x7CA8C6).
+	auto length = [this]() { return Buffer != nullptr ? static_cast<int>(WideLength(Buffer)) : 0; };
+	while (start < length() && WideFind(delimiters, Buffer[start]) != nullptr) {
+		++start;
+	}
+	if (length() <= start) {
+		return -1;
+	}
+	int end = start;
+	while (end < length() && WideFind(delimiters, Buffer[end]) == nullptr) {
+		++end;
+	}
+	// The rest of the string copied into `token`, then cut to the token
+	// through a second copy: the characters [start, end).
+	int const tokenLength = (end - 1) - start + 1;
+	WideChar * cut = new WideChar[tokenLength + 1];
+	WideCopyN(cut, Buffer + start, static_cast<std::size_t>(tokenLength));
+	cut[tokenLength] = 0;
+	token = cut;
+	delete[] cut;
+	return end;
+}
+
+// gamemd 0x7B7D80 WideWstring::ToInteger() const
+int WideWstring::ToInteger() const
+{
+	// Deliberate guard: a null string gives 0 (the executable hands wcstol
+	// a null pointer).
+	if (Buffer == nullptr) {
+		return 0;
+	}
+	// wcstol base 10 (0x7CB9B8): blanks, a sign and the digits; out of
+	// range saturates as the runtime's does.
+	WideChar const * text = Buffer;
+	while (*text == u' ' || (*text >= 0x09 && *text <= 0x0D)) {
+		++text;
+	}
+	bool negative = false;
+	if (*text == u'-' || *text == u'+') {
+		negative = *text == u'-';
+		++text;
+	}
+	long long value = 0;
+	bool overflow = false;
+	for (; *text >= u'0' && *text <= u'9'; ++text) {
+		value = value * 10 + (*text - u'0');
+		if (value > 0x80000000LL) {
+			overflow = true;
+			value = 0x80000000LL;
+		}
+	}
+	if (overflow || (!negative && value > 0x7FFFFFFFLL)) {
+		return negative ? static_cast<int>(-0x7FFFFFFF - 1) : 0x7FFFFFFF;
+	}
+	return static_cast<int>(negative ? -value : value);
+}
+
+// gamemd 0x7B7E40 WideWstring::FromInteger(int, int) (?)
+void WideWstring::FromInteger(int value, int leadingZeros)
+{
+	// Deliberate change: the executable formats the text into the
+	// 32-character buffer that holds the format ("%0Nd", swprintf 0x7CA564
+	// twice); that works while the text is no longer than the format (four
+	// characters for a one-digit width, as its caller asks) and runs away
+	// past the buffer otherwise. Two buffers here.
+	char format[32];
+	std::snprintf(format, sizeof(format), "%%0%dd", leadingZeros);
+	char digits[32];
+	std::snprintf(digits, sizeof(digits), format, value);
+	WideChar text[32];
+	std::size_t length = 0;
+	for (; digits[length] != '\0'; ++length) {
+		text[length] = static_cast<WideChar>(static_cast<unsigned char>(digits[length]));
+	}
+	text[length] = 0;
+	Buffer = nullptr;
+	Buffer = new WideChar[length + 1];
+	Buffer[0] = 0;
+	WideCopy(Buffer, text);
+}
+
+// gamemd 0x7B8090
+// operator+(WideChar const *, WideWstring const &) (the ledger regex does not take +)
+// The result object arrives in ECX, `left` in EDX, `right` on the stack.
+WideWstring operator+(WideChar const * left, WideWstring const & right)
+{
+	// A copy of `left` (u"" for null) copied once more, the right-hand text
+	// (u"" for a null string) catted on (0x7B6970), and that copied into
+	// the result.
+	WideChar * const temp = Duplicate(left != nullptr ? left : EmptyWide);
+	WideWstring joined;
+	joined.Buffer = Duplicate(temp);
+	joined.Concat(right.Buffer != nullptr ? right.Buffer : EmptyWide);
+	WideWstring result;
+	if (joined.Buffer != nullptr) {
+		result.Buffer = Duplicate(joined.Buffer);
+	}
+	delete[] temp;
+	return result;
 }

@@ -2,13 +2,29 @@
 
 // (?) The in-game "Game Controls" options dialog (its log line, "GameControls:
 // GameSpeed ...", names it): an object holding the dialog's window, which
-// the dialog run (0x4E1D00, not converted) opens and closes. Named by
+// the dialog run (Run, 0x4E1D00, wave 22b) opens and closes. Named by
 // behavior; not in YRpp. Wave 18, lower range.
 class GameControlsDialog
 {
 public:
-	// (?) The dialog's controls read back into the options (0x4E1D00 calls
-	// it when the dialog closed with OK). Each control is asked only when
+	// (?) Runs the dialog (a __thiscall): the answer starts at -1; Window
+	// becomes the dialog BeginDialog makes of resource 0xBBB while a game
+	// runs (Game::IsActive), 0xF5 otherwise, with the procedure 0x4E1FE0
+	// (not converted: a seam) and the value 0. Without a dialog nothing
+	// more. Otherwise the dialog's value (SetWindowLongA index 8) points at
+	// the answer and the dialog is focused (UI::FocusOnWindow); while the
+	// answer is -1 the dialogs' wait round runs (UI::Updated; when it says
+	// the game is over the answer is 2) and, outside a game, the dialog
+	// frame is redrawn when dirty (Refresh_Dialog_Frame(false)). An answer
+	// of 1 (OK) applies the controls (Apply) and saves the options
+	// (GameOptionsClass::Save_Settings). The dialog is ended (UI::
+	// EndDialog); Window keeps its old value. The options' speed, scroll
+	// rate and detail go to the compiled-out debug print before and after.
+	// Named by behavior.
+	void Run();
+
+	// (?) The dialog's controls read back into the options (Run calls it
+	// when the dialog closed with OK). Each control is asked only when
 	// GetDlgItem finds it:
 	// - the speed slider (0x529, TBM_GETPOS 0x400): the game speed becomes
 	//   6 less its position. When it changed during a network game in

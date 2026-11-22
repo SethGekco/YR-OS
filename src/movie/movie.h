@@ -14,8 +14,8 @@ class SubTitle;
 
 // The movie names (YRpp MovieInfo::Array; the executable's vector is a
 // DynamicVectorClass<char const *>, vtable 0x7EE0B4, filled from the rules'
-// [Movies] list with _strdup copies). Its initializer (0x5BF7D0) and atexit
-// destructor (0x5BF810) are not ledger functions.
+// [Movies] list with _strdup copies). Its initializer is 0x5BF7D0 (wave
+// 22b); its atexit destructor (0x5BF810) is not a ledger function.
 class MovieInfo
 {
 public:

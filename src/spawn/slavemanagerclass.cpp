@@ -728,3 +728,22 @@ void SlaveManagerClass::Relocate()
 	LastScanFrame = 0x7FFFFFFF;
 	AllSlavesGuard(SlaveNodes);
 }
+
+// gamemd 0x6B0490 SlaveManagerClass::All_Slaves_Guard() (?)
+void SlaveManagerClass::All_Slaves_Guard()
+{
+	AllSlavesGuard(SlaveNodes); // the last node first; slot 244
+}
+
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+
+// gamemd 0x6B1A70 CellStruct::Magnitude() const (?)
+int Magnitude(CellStruct const & cell)
+{
+	// X squared first, then Y squared, summed (shorts: the products are
+	// exact in a double).
+	double const x = static_cast<double>(cell.X);
+	double const y = static_cast<double>(cell.Y);
+	return FPU::Ftol(Math::sqrt(FPU::Chop_Add(FPU::Chop_Multiply(x, x), FPU::Chop_Multiply(y, y)))); // 0x4CAC40; 0x7C5F00
+}

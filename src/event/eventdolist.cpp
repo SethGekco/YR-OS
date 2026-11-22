@@ -30,6 +30,9 @@
 
 #include <cstring>
 
+// The initializer as OutList's (Count, Head, Tail and each event's first
+// byte zeroed).
+// gamemd 0x4E7F00 EventClass::MegaMissionList initializer (?)
 EventQueue<256> EventClass::MegaMissionList;
 unsigned EventClass::MegaMissionTargetNum[8 * 8] = {};
 EventTarget EventClass::MegaMissionTargets[8 * 8][128] = {};

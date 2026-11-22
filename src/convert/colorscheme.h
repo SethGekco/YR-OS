@@ -189,6 +189,15 @@ struct SchemeNode
 template<>
 VectorClass<HashObject<HashString, SchemeNode *>>::VectorClass(int capacity, HashObject<HashString, SchemeNode *> * items);
 
+// The buckets' resizes (0x6288F0, 0x628BB0; wave 22u): the templates' with
+// each element of the new block (the caller's or a new one) made by the
+// key's constructor first, as the constructor above makes them. Declared
+// here, before any use, for the same reason.
+template<>
+bool VectorClass<HashObject<HashString, SchemeNode *>>::SetCapacity(int capacity, HashObject<HashString, SchemeNode *> * items);
+template<>
+bool DynamicVectorClass<HashObject<HashString, SchemeNode *>>::SetCapacity(int capacity, HashObject<HashString, SchemeNode *> * items);
+
 // (?) The table of the extra palettes' schemes, 0x10 bytes, made by the
 // first function that needs it (Instance stays null before). For every
 // colour of the list and every palette asked for, two schemes are made

@@ -176,46 +176,22 @@ std::string Slots_Text()
 	return text;
 }
 
-// Slots 22, 23 and 29 take pointers in the executable (two of the line's
-// tokens; the score lines; the rest of the line) where MPGameModeClass
-// declares integers. MERGE: once mpgamemode/mpgamemodeclass.h declares
-// them as pointers (NEEDS, wave 22a), the first branch of each helper is
-// taken; until then each pointer is handed on as its low 32 bits (the
-// executable's whole pointer; no converted override reads them).
-template<typename T>
-unsigned Low_Bits(T const * pointer)
+// Slots 22, 23 and 29 of the game mode (MPGameModeClass vt_entry_58,
+// vt_entry_5C and vt_entry_74; wave 22b declares their pointers): two of
+// the line's tokens, the score lines, the rest of the line.
+bool Mode_Campaign_Maps(MPGameModeClass * mode, int index, DynamicVectorClass<int> const & maps, char * first, char * second)
 {
-	return static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(pointer));
+	return mode->vt_entry_58(index, maps, first, second);
 }
 
-template<typename Mode>
-bool Mode_Campaign_Maps(Mode * mode, int index, DynamicVectorClass<int> const & maps, char * first, char * second)
+bool Mode_Campaign_Scores(MPGameModeClass * mode, int first, int second, CampaignScoreType * scores)
 {
-	if constexpr (requires { mode->vt_entry_58(index, maps, first, second); }) {
-		return mode->vt_entry_58(index, maps, first, second);
-	} else {
-		return mode->vt_entry_58(index, maps, static_cast<int>(Low_Bits(first)), static_cast<int>(Low_Bits(second)));
-	}
+	return mode->vt_entry_5C(first, second, scores);
 }
 
-template<typename Mode>
-bool Mode_Campaign_Scores(Mode * mode, int first, int second, CampaignScoreType * scores)
+void Mode_Campaign_Text(MPGameModeClass * mode, int digit, char * text)
 {
-	if constexpr (requires { mode->vt_entry_5C(static_cast<unsigned>(first), static_cast<unsigned>(second), scores); }) {
-		return mode->vt_entry_5C(static_cast<unsigned>(first), static_cast<unsigned>(second), scores);
-	} else {
-		return mode->vt_entry_5C(static_cast<unsigned>(first), static_cast<unsigned>(second), Low_Bits(scores));
-	}
-}
-
-template<typename Mode>
-void Mode_Campaign_Text(Mode * mode, int digit, char * text)
-{
-	if constexpr (requires { mode->vt_entry_74(static_cast<unsigned>(digit), text); }) {
-		mode->vt_entry_74(static_cast<unsigned>(digit), text);
-	} else {
-		mode->vt_entry_74(static_cast<unsigned>(digit), Low_Bits(text));
-	}
+	mode->vt_entry_74(digit, text);
 }
 
 // ---- The kinds of line (all of 0x5E3D10; split here by its branches).

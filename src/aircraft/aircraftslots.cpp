@@ -4,6 +4,7 @@
 #include "anim/animclass.h"
 #include "audio/vocclass.h"
 #include "building/buildingclass.h"
+#include "bullet/bulletclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
@@ -1069,4 +1070,52 @@ DamageState AircraftClass::ReceiveDamage(int * damage, int distance, WarheadType
 bool AircraftClass::ClickedMission(Mission mission, AbstractClass * target, AbstractClass * targetCell, AbstractClass * nearestCell)
 {
 	return TechnoClass::ClickedMission(mission, target, targetCell, nearestCell); // 0x6FFBE0
+}
+
+// gamemd 0x41BC30 AircraftClass::Receive_Notice(int, int) (?)
+bool AircraftClass::Receive_Notice(int code, int value)
+{
+	// The executable never reads its two stack arguments.
+	(void)code;
+	(void)value;
+	if (!IsAttackedByLocomotor) { // +0x6AD
+		return false;
+	}
+	RulesClass * const rules = RulesClass::Instance; // 0x8871E0
+	int const strength = rules->CurrentStrengthDamage ? Health : Type->Strength; // +0xF68; +0x6C; +0x6C4, +0xA0
+	// fild, fmul DWORD (the float multiplier), _ftol.
+	int damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(strength), rules->FallingDamageMultiplier)); // +0xF64
+	if (damage < 0) {
+		damage = 0;
+	}
+	TechnoClass * const firer = BeingManipulatedBy != nullptr ? BeingManipulatedBy : this; // +0x428
+	// The first bullet (CreateBullet takes the target in EDX: the
+	// aircraft; the projectile of DeathWeapon, +0xFDC, +0xA0, is read
+	// unchecked).
+	BulletClass * bullet = rules->DeathWeapon->Projectile->CreateBullet(this, firer, damage, rules->C4Warhead, 0,
+		true); // +0xFA8; 0x46B050
+	CoordStruct center;
+	CoordStruct ground = *GetCoords(&center); // slot 18
+	ground.Z -= GetHeight();                  // slot 114
+	if (bullet != nullptr) {
+		bullet->Limbo();          // slot 53
+		bullet->Detonate(ground); // 0x4690B0
+		bullet->Release();        // IUnknown slot 2
+	}
+	if (BeingManipulatedBy != nullptr) {
+		RegisterDestruction(BeingManipulatedBy); // slot 56
+	} else if (ChronoWarpedByHouse != nullptr) { // +0x42C
+		RegisterKill(ChronoWarpedByHouse); // slot 57
+	}
+	CoordStruct const at = *GetCoords(&center);
+	// The rules read again for the second.
+	bullet = RulesClass::Instance->DeathWeapon->Projectile->CreateBullet(this, firer, damage,
+		RulesClass::Instance->C4Warhead, 0, true);
+	if (bullet != nullptr) {
+		bullet->Limbo();
+		bullet->Detonate(at);
+		bullet->Release();
+	}
+	UnInit(); // slot 62
+	return true;
 }

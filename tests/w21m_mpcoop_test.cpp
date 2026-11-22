@@ -45,26 +45,12 @@ void Check(char const * what, bool ok)
 
 struct Coop : MPCooperativeClass
 {
-	bool vt_entry_18() override { return false; }
-	bool vt_entry_1C(unsigned) override { return false; }
-	void vt_entry_20() override {}
-	int vt_entry_28() override { return 0; }
-	void vt_entry_38(unsigned) override {}
-	bool vt_entry_58(int, DynamicVectorClass<int>, int, int) override { return true; }
-	bool vt_entry_5C(unsigned, unsigned, unsigned) override { return false; }
+	// The slots still pure (wave 22b).
 	bool vt_entry_60() override { return false; }
-	bool vt_entry_64() override { return false; }
-	bool vt_entry_68() override { return false; }
-	int RandomAICountryIndex() override { return 0; }
-	void vt_entry_74(unsigned, unsigned) override {}
-	void vt_entry_90() override {}
-	void vt_entry_94() override {}
-	void vt_entry_9C() override {}
 	void vt_entry_A0(unsigned) override {}
 	void vt_entry_A4(unsigned) override {}
 	bool vt_entry_A8() override { return true; }
 	void vt_entry_AC() override {}
-	void vt_entry_B0() override {}
 	void CreateMPTeams(DynamicVectorClass<MPTeam *> *) override { ++Made; }
 
 	int Made = 0;

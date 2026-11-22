@@ -1435,3 +1435,27 @@ void ScenarioFlags::Read(unsigned & flags, INIClass & ini)
 		Read_Flag(flags, ini, "HarvesterImmune", ScenarioFlag::HarvesterImmune);       // 0x84020C
 	}
 }
+
+// gamemd 0x6B8B30 ScenarioFlags::Write(unsigned const &, INIClass &) (?)
+void ScenarioFlags::Write(unsigned const & flags, INIClass & ini)
+{
+	// The section's name read through the pointer at 0x8401C8 each time;
+	// each bit as (flags >> n) & 1.
+	char const * const section = "SpecialFlags";
+	auto const write = [&](char const * key, ScenarioFlag flag) {
+		ini.WriteBool(section, key, (flags & static_cast<unsigned>(flag)) != 0); // 0x529560
+	};
+	write("TiberiumGrows", ScenarioFlag::TiberiumGrows);           // 0x83D000, bit 6
+	write("TiberiumSpreads", ScenarioFlag::TiberiumSpreads);       // 0x84025C, bit 7
+	write("TiberiumExplosive", ScenarioFlag::TiberiumExplosive);   // 0x83AD2C, bit 14
+	write("DestroyableBridges", ScenarioFlag::DestroyableBridges); // 0x840248, bit 15
+	write("MCVDeploy", ScenarioFlag::MCVDeploy);                   // 0x84023C, bit 8
+	write("InitialVeteran", ScenarioFlag::InitialVeteran);         // 0x84022C, bit 9
+	write("FixedAlliance", ScenarioFlag::FixedAlliance);           // 0x84021C, bit 10
+	write("HarvesterImmune", ScenarioFlag::HarvesterImmune);       // 0x84020C, bit 11
+	write("FogOfWar", ScenarioFlag::FogOfWar);                     // 0x83CF78, bit 12
+	write("Inert", ScenarioFlag::Inert);                           // 0x840204, bit 5
+	write("IonStorms", ScenarioFlag::IonStorms);                   // 0x8401F8, bit 17
+	write("Meteorites", ScenarioFlag::Meteorites);                 // 0x8401EC, bit 16
+	write("Visceroids", ScenarioFlag::Visceroids);                 // 0x8401E0, bit 18
+}

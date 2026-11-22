@@ -9,6 +9,8 @@
 // the netshare.cpp code the earlier waves left, kept with the rest of
 // NetShare. Names by behavior (YRpp names none of them).
 class MPGameModeClass;
+class WideWstring;
+struct CDTimerClass;
 struct NodeNameType;
 struct SessionOptionsClass;
 
@@ -140,5 +142,81 @@ bool Choose_Scenario(int index);
 // game speed, money, unit count and the five switches. The kind 7 branch
 // is unreachable (quirk kept: 7 becomes 2 first).
 void Apply_Session_Options(void * dialog, SessionOptionsClass * options);
+
+// (?) Only row `row` (EDX; ECX the dialog) of the lobby's player rows
+// usable: every name combo (0x411 .. 0x418) and row disabled (EnableRow),
+// then the name combo of `row` (RowControlId in line: -1 outside 0..7)
+// and the row enabled. Wave 22b.
+void Enable_Name_Row(void * dialog, int row);
+
+// (?) The chat box `edit`'s text (0x623EA0 into a WideWstring), cut to fit:
+// at most 120 characters when every character narrows (none above 0xFF),
+// else to one less than the index of the first character above 0x100, at
+// least 40 (a text that begins with one is not cut: an unsigned 0 - 1);
+// a text that was cut is put back into the box (message 0x4B2). Answers
+// the text, cut, with its trailing line breaks ("\n", "\r") removed. The
+// guest dialog calls it for every command of the box and drops the
+// answer. A __fastcall (the answer in ECX, `edit` in EDX). Named by
+// behavior. Wave 22b.
+WideWstring Fit_Chat_Text(void * edit);
+
+// (?) The chat line typed in `dialog`'s chat box (0x540, at most 111
+// characters) sent: the box emptied and the dialog repainted; a line of
+// more than two characters shown in the chat output ("[handle] text" in
+// `color`, EDX) and sent as a global channel chat message (command 0xC:
+// the handle, the text at +0x30, `packetColor` (stack) at +0x110 and the
+// network text's CRC at +0x114) to every player but the first: those of
+// the lobby's list while LobbyState is 2, else of the session's list at
+// +0x280C. Wave 22b.
+void Send_Chat_Line(void * dialog, int color, int packetColor);
+
+// (?) The private game options `options` (EDX) sent to the player named
+// `name` (ECX): online through the chat object (RequestPrivateGameOptions
+// with a user of that name); else command 0x18 with the handle and the
+// options at +0x2F to each player but the first whose narrowed name it
+// is. Wave 22b.
+void Send_Private_Game_Options(char const * name, char const * options);
+
+// (?) The map list dialog run (0x5E68A0, a thiscall on `parent`, the
+// window that owns it): the dialog frame drawn (Draw_Dialog_Frame(null,
+// true)) and the battle art loaded; dialog 0x6B opened on `parent`
+// (UI::OpenDialog with the game's module, Map_Dialog_Proc, not shown) as
+// MapDialog, registered with 0x6B, sent 0x4A9 (0, 1) and shown; run
+// (WOL::Run_Modal_Dialog with Map_Dialog_Service, foreground, shown); the
+// battle art unloaded: the button that closed it (2 cancels). Wave 22b.
+int Map_Dialog(void * parent);
+
+// (?) The map list's procedure (0x5E6920, not in the ledger; pending:
+// Pending::Call without a marker). Named by behavior.
+std::intptr_t Map_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The map list's idle work (0x5E66F0, not in the ledger; pending:
+// Pending::Call without a marker): the selected map previewed, then the
+// game mode's own idle work. Named by behavior.
+bool Map_Dialog_Service();
+
+// (?) The LAN join request's timer (0xAC0230, a system clock countdown):
+// started with 600 ticks when a join request goes out (0x5DF410), read by
+// the lobby's procedure (0x5DC350), which drops the request once it has
+// run out. Its initializer (0x5DAEE0) starts it on the system clock with
+// no time left. Named by behavior. Wave 22b.
+extern CDTimerClass JoinTimer;
+
+// (?) The map's preview shown in `window` (0x5ED370, ECX): for the random
+// map (the session's chosen MultiMission, Is_Random_Map) the preview made
+// anew (the old one deleted) from RandMap.img (ReadPCXPreview, its answer
+// dropped), fetched (Fetch_Preview) when that gave no picture, and the
+// window redrawn (InvalidateRect without erase); any other map fetched
+// (Fetch_Preview). Wave 22b.
+void Show_Map_Preview(void * window);
+
+// (?) This player leaves the LAN game at `game` (ECX, an index into the
+// session's game list +0x2824): the sign-off (command 0x0A with the
+// handle) to each player but the first (the count read each round, the
+// idle work after each); while joining or joined (LobbyState 1 or 2) to
+// the game's address unless it is the broadcast one; then broadcast
+// without acknowledgement. The option texts cleared, the rows reset, the
+// players deleted and the network name emptied. Wave 22b.
+void Leave_Game(int game);
 
 } // namespace NetShare

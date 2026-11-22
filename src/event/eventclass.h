@@ -531,7 +531,10 @@ struct EventQueue
 
 	// Queues a copy of `event` at the tail with the time, unless the queue
 	// holds Size events already; whether it was queued. (YRpp
-	// QueueClass::Add; every caller has it inlined.)
+	// QueueClass::Add. OutList's copy is 0x4F1AA0, called three times by
+	// the dialog code at 0x4F13F0 .. 0x4F167A; every other caller has it
+	// inlined. The count is compared signed, Count < Size.)
+	// gamemd 0x4F1AA0 EventQueue<128>::Add(EventClass const &)
 	bool Add(EventClass const & event)
 	{
 		if (Count >= Size) {

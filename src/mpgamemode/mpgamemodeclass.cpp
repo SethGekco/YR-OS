@@ -210,9 +210,9 @@ bool MPGameModeClass::vt_entry_54(int unknown, DynamicVectorClass<int> list)
 }
 
 // gamemd 0x5C0E90 MPGameModeClass::vt_entry_58(int, int, void*, int, __int16, int, int, int, int)
-bool MPGameModeClass::vt_entry_58(int unknown, DynamicVectorClass<int> list, int unknown8, int unknown9)
+bool MPGameModeClass::vt_entry_58(int index, DynamicVectorClass<int> list, char * player2, char * player1)
 {
-	(void)unknown; (void)list; (void)unknown8; (void)unknown9;
+	(void)index; (void)list; (void)player2; (void)player1;
 	return false;
 }
 
@@ -1286,4 +1286,136 @@ int MPCooperativeClass::CampaignOfChosenMap()
 		}
 	}
 	return found;
+}
+
+// Wave 22b: reading the modes from MPModesMD.ini.
+
+namespace {
+
+char const MultiplayerFile[] = "D:\\ra2mdpost\\Multiplayer.cpp"; // 0x8309F4
+
+// The next comma-separated piece of `value` from `start` into `piece`,
+// the blanks (0x830A14) cut from both its ends; answers where the next
+// piece starts (Wstring::GetToken 0x7B5F10, TrimToFirstDifference
+// 0x7B51D0, TrimTrailingCharacters 0x7B5230).
+int Next_Piece(Wstring const & value, int start, Wstring & piece)
+{
+	int const next = value.GetToken(start, ",", piece); // 0x817F70
+	piece.TrimToFirstDifference(Wstring(" "));
+	piece.TrimTrailingCharacters(Wstring(" "));
+	return next;
+}
+
+} // namespace
+
+// gamemd 0x5D7590 MPGameModeClass::Load_Modes(Wstring &, MPGameModeClass::InitializerBase *) (?)
+void MPGameModeClass::Load_Modes(Wstring & section, InitializerBase * maker)
+{
+	CCFileClass file("MPModesMD.ini"); // 0x4739F0; 0x830A18
+	if (!file.Exists(false)) { // 0x473C50
+		return;
+	}
+	INIClass ini; // vtable 0x7EA5F4
+	if (!ini.Load(file, false)) { // 0x525A10
+		return;
+	}
+	int const keys = ini.GetKeyCount(section); // 0x526A30
+	for (int k = 0; k < keys; ++k) {
+		Wstring key = ini.GetKeyName(section, k); // 0x526D90
+		int const index = key.ToInteger();        // 0x7B6280
+		Wstring value;
+		Wstring empty(""); // 0x889F64
+		if (ini.ReadString(section, key, empty, value) <= 0) { // 0x528C00
+			continue;
+		}
+		// The first two pieces are checked before they are trimmed.
+		Wstring label;
+		int at = value.GetToken(0, ",", label);
+		if (label.Length() == 0) {
+			continue;
+		}
+		label.TrimToFirstDifference(Wstring(" "));
+		label.TrimTrailingCharacters(Wstring(" "));
+		WideWstring name(StringTable::LoadString(label.PeekBuffer(), nullptr, MultiplayerFile, 0x406)); // 0x734E60, 0x7B66D0
+		Wstring tipLabel;
+		at = value.GetToken(at, ",", tipLabel);
+		if (tipLabel.Length() == 0) {
+			continue;
+		}
+		tipLabel.TrimToFirstDifference(Wstring(" "));
+		tipLabel.TrimTrailingCharacters(Wstring(" "));
+		WideWstring tooltip(StringTable::LoadString(tipLabel.PeekBuffer(), nullptr, MultiplayerFile, 0x411));
+		Wstring iniName;
+		at = value.GetToken(at, ",", iniName);
+		if (iniName.Length() == 0) {
+			continue;
+		}
+		iniName.TrimToFirstDifference(Wstring(" "));
+		iniName.TrimTrailingCharacters(Wstring(" "));
+		Wstring filter;
+		at = Next_Piece(value, at, filter);
+		Wstring computers;
+		Next_Piece(value, at, computers);
+		bool aiAllowed = true;
+		if (computers.Length() != 0) {
+			aiAllowed = Game_stricmp(computers.PeekBuffer(), "false") != 0; // 0x7C8D20; 0x81C5E8
+		}
+		if (name.Length() == 0 || iniName.Length() == 0 || filter.Length() == 0) { // 0x7B71B0, 0x7B54B0
+			continue;
+		}
+		MPGameModeClass * const mode = maker->Allocate(&name, &tooltip, &iniName, &filter, aiAllowed, index); // slot 1
+		// Deliberate: a maker that makes no mode adds nothing; the
+		// executable reads the null mode's index.
+		if (mode == nullptr) {
+			continue;
+		}
+		// After every mode whose index is not above this one's.
+		DynamicVectorClass<MPGameModeClass *> & modes = *ModeList(); // 0xABFDA0
+		int place = 0;
+		while (place < modes.Count && modes.Items[place]->MPModeIndex <= mode->MPModeIndex) { // +0x28
+			++place;
+		}
+		// Deliberate: a mode the list cannot take is freed; the executable
+		// drops it.
+		if (!modes.InsertAfter(mode, place - 1)) {
+			delete mode;
+		}
+	}
+}
+
+// gamemd 0x5D7CE0 MPGameModeClass::Init_Modes() (?)
+void MPGameModeClass::Init_Modes()
+{
+	DynamicVectorClass<MPGameModeClass *> & modes = *ModeList();
+	for (int i = 0; i < modes.Count; ++i) {
+		delete modes.Items[i]; // slot 0 (1); a null entry passed over
+		modes.Items[i] = nullptr;
+	}
+	// Deliberate: the list is emptied; the executable leaves the deleted
+	// modes counted in it (it runs once at startup, on an empty list).
+	modes.Count = 0;
+	// Each maker on the stack (vtables 0x7EEEBC to 0x7EEE80).
+	struct Section
+	{
+		char const * Name;
+		InitializerBase * Maker;
+	};
+	Initializer<MPBattleClass> battle;
+	Initializer<MPManBattleClass> manBattle;
+	Initializer<MPSiegeClass> siege;
+	Initializer<MPUnholyAllianceClass> unholy;
+	Initializer<MPFreeForAllClass> freeForAll;
+	Initializer<MPCooperativeClass> cooperative;
+	Section const sections[6] = {
+		{"Battle", &battle},           // 0x830C00
+		{"ManBattle", &manBattle},     // 0x830BF4
+		{"Siege", &siege},             // 0x830BEC
+		{"Unholy", &unholy},           // 0x830BE4
+		{"FreeForAll", &freeForAll},   // 0x830BD8
+		{"Cooperative", &cooperative}, // 0x830BCC
+	};
+	for (Section const & entry : sections) {
+		Wstring name(entry.Name); // 0x7B4630
+		Load_Modes(name, entry.Maker);
+	}
 }

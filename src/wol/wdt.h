@@ -11,6 +11,9 @@
 #include "runtime/uppervectors.h"
 #include "runtime/vectorclass.h"
 #include "runtime/wstring.h"
+#include "shell/msengine.h"
+
+class MSBitPrintAnim;
 
 class MSSfxEntry;
 class MSAnim;
@@ -72,9 +75,63 @@ public:
 	// destructor (0x7667A0, deleting).
 	~Conflict() override;
 
+	// (?) The key of what the conflict refers to (wave 22u): the word at
+	// +0x08 of unknown_08's pointee (ConflictTarget::Key), 0 when it
+	// refers to nothing. Named by behavior.
+	int Key() const;
+
 	// (?) A reference whose pointee type is not known (an rc_ptr whose
-	// vtable, 0x7EBFA4, has no RTTI name).
+	// vtable, 0x7EBFA4, has no RTTI name; ConflictTarget below).
 	rc_ptr<RefCounted> unknown_08; // +0x08
+};
+
+// (?) What a conflict refers to (wave 22u): the RefCounted pointee of its
+// unknown_08, whose word at +0x08 is the key Campaign::Find_Conflict
+// matches. The lobby reads the same object's option switches at +0x3C as
+// NetShare::LadderRules (lobby/lobby.h; MERGE: one class). Named by
+// behavior.
+class ConflictTarget : public RefCounted
+{
+public:
+	int Key = 0; // +0x08
+};
+
+// (?) What the selection screen's +0x45C points to (its constructor
+// 0x76C290, not converted, reads it): the screen's boxes, the name's at
+// +0x7C and the hint's at +0x8C (more at +0x9C and +0xAC, not declared).
+// Wave 22u; named by behavior.
+struct SelectionLayout
+{
+	unsigned char unknown_00[0x7C] = {}; // +0x00
+	RectangleStruct NameBox;             // +0x7C
+	RectangleStruct HintBox;             // +0x8C
+};
+
+// The tour's selection screen (RTTI WorldDominationTour::Selection,
+// vtable 0x7F72B4: slot 0 the deleting destructor 0x76EFE0, slots 1 and 2
+// MSEngine's stubs), an MSEngine. Wave 22u declares only what its two
+// text setters use; nothing converted builds one (its constructor
+// 0x76C290 is not converted).
+class Selection : public MSEngine
+{
+public:
+	// (?) The name text: the old one, if shown, taken out of the engine
+	// (MSEngine::Remove deletes it), its box restored on DSurface::Hidden
+	// from DSurface::Alternate (Hidden's slot 2) and added to the dirty
+	// rectangles, NameText cleared. Then, unless `text` is empty (Length
+	// 0), a copy of it shown in NameBox (an MSBitPrintAnim, 0x34 bytes,
+	// centred, kept) and added to the engine. The second argument (0 from
+	// every caller) is not read. Named by behavior.
+	void Set_Name(WideWstring const & text, int unused);
+
+	// (?) The same for the hint text (HintText, HintBox read into a copy
+	// first, not centred). The callers pass the tooltips of the string
+	// table (WDT:TerritorySelectToolTip and the like). Named by behavior.
+	void Set_Hint(WideWstring const & text);
+
+	SelectionLayout * Layout = nullptr;  // +0x45C
+	MSBitPrintAnim * NameText = nullptr; // +0x47C
+	MSBitPrintAnim * HintText = nullptr; // +0x480
 };
 
 } // namespace WorldDominationTour
@@ -150,6 +207,41 @@ template<> ConflictCursor::~VectorCursor();
 template<> bool ConflictCursor::IsValid() const;
 template<> void ConflictCursor::Next();
 template<> void ConflictCursor::Previous();
+
+namespace WorldDominationTour
+{
+
+// The tour's campaign (RTTI WorldDominationTour::Campaign, vtable
+// 0x7F6F3C: slot 0 the deleting destructor 0x765600, slots 1 and 2
+// RefCounted's). Wave 22u declares its conflicts for the lookups below;
+// nothing converted builds one.
+class Campaign : public RefCounted
+{
+public:
+	Campaign() : unknown_08{} {}
+	// The executable's (0x765600) is not converted: nothing is freed here.
+	~Campaign() override;
+
+	// (?) A cursor on Conflicts at the first conflict whose Key is `key`
+	// (the cursor past the last, index Count, when none is): walked with
+	// the cursor's own IsValid and Next (slots 1 and 2, 0x765700 and
+	// 0x765B40). The executable returns it through a hidden result
+	// object. Named by behavior.
+	ConflictCursor Find_Conflict(int key);
+
+	unsigned char unknown_08[0x10]; // +0x08
+	// The conflicts (DynamicVectorClass<rc_ptr<Conflict>>, vtable
+	// 0x7F6F4C, 0x18 bytes). In a union, never constructed or destroyed
+	// here: its rc_ptr items are not copyable, so the vector's slots
+	// cannot be instantiated; its Count and Items are set directly (as
+	// tests/w22w_woltemplates_test.cpp's cursors do).
+	union {
+		unsigned char unknown_18[0x18];
+		DynamicVectorClass<rc_ptr<Conflict>> Conflicts; // +0x18
+	};
+};
+
+} // namespace WorldDominationTour
 template<> OptionCursor::~VectorCursor();
 template<> bool OptionCursor::IsValid() const;
 template<> void OptionCursor::Next();
@@ -166,16 +258,21 @@ class WDTState : public RefCounted
 {
 public:
 	WDTState() = default;
-	// Slot 0 is the deleting destructor 0x76B6F0 around 0x76AFC0 (the
-	// state's blocks and its list freed); 0x76AFC0 is not converted.
+	// Slot 0 is the deleting destructor 0x76B6F0 around 0x76AFC0 (wave
+	// 22u): the territory vector cleared (+0x2C; its Clear 0x76B710, see
+	// unknown_2C), the blocks at +0x0C, +0x08 and +0x10 freed in that
+	// order (operator delete, each when not null), then when the grid was
+	// built each of its unknown_24 rows (the count read each round; null
+	// rows skipped) and the row table; RefCounted's destructor after.
 	~WDTState() override;
 
 	// The packet's SDSC, LDSC and WURL blocks (operator new, zeroed, then
 	// filled), freed by the destructor (0x76AFC0) in the order +0x0C,
-	// +0x08, +0x10.
-	int unknown_08 = 0;    // +0x08
-	int unknown_0C = 0;    // +0x0C
-	int unknown_10 = 0;    // +0x10
+	// +0x08, +0x10. Wave 22u: pointers (they were ints), so the destructor
+	// frees them on this host too.
+	unsigned char * unknown_08 = nullptr; // +0x08
+	unsigned char * unknown_0C = nullptr; // +0x0C
+	unsigned char * unknown_10 = nullptr; // +0x10
 	// (?) Nonzero when the tour is the European one: Choose_Best_Lobby
 	// then reads the territory names of [Europe], otherwise
 	// [NorthAmerica]. Zeroed by the packet constructor before the packet's
@@ -211,6 +308,18 @@ public:
 	// "Previous cycle data" when set, "Current cycle data" otherwise.
 	// Named by behavior.
 	bool Is_Previous_Cycle() const;
+
+	// (?) The map grid built from the packet's `length` bytes at `bits`
+	// (wave 22u; the packet constructor 0x76AC90, not converted, calls it):
+	// false, nothing made, when length * 4 (32-bit, unsigned) is below
+	// unknown_20 * unknown_24 (cells). Else a table of unknown_24 row
+	// pointers (operator new; the earlier table, if any, is not freed) and
+	// a block of unknown_20 bytes per row (operator new, not zeroed), each
+	// cell two bits from `bits`, the low two of a byte first; every row
+	// starts on a fresh byte (a part-used byte is skipped). True. The
+	// counts are taken unsigned; bytes past `length` read as 0 (the
+	// executable reads on into the packet). Named by behavior.
+	bool Build_Grid(unsigned char const * bits, unsigned length);
 };
 
 namespace WOL
@@ -223,6 +332,22 @@ extern rc_ptr<WDTState> CurrentWDTState; // 0xB77F58
 
 // (?) The address of CurrentWDTState. Named by behavior.
 rc_ptr<WDTState> * Current_WDT_State();
+
+// (?) The tour's campaign the online code holds (0xB77F68, an
+// rc_ptr<WorldDominationTour::Campaign> with vtable 0x7F6F24, its pointer
+// at 0xB77F6C; built by the start-up initializer 0x7B0190). Wave 22u.
+// Named by behavior.
+extern rc_ptr<WorldDominationTour::Campaign> CurrentCampaign; // 0xB77F68
+
+// (?) The ladder rules an internet ladder game looks up (a __fastcall:
+// `result` ECX, `key` EDX): what the campaign's conflict of key `key`
+// refers to (its unknown_08's pointee), or nothing, put in `result`
+// (Assign; the executable constructs `result`, here the caller's is
+// already constructed and empty); answers `result`. Caller: NetShare::
+// Show_Game_Options 0x5E3010 (through Seam::WOL_Ladder_Rules). Deliberate
+// change: no campaign (CurrentCampaign null, where the executable reads
+// through address 0x18) answers nothing. Wave 22u; named by behavior.
+RefCountPtr * Ladder_Rules(RefCountPtr * result, int key);
 
 // (?) The wide name of the World Domination Tour territory picked for the
 // quick lobby (0xB75E50): Choose_Best_Lobby stores a _wcsdup of it (the

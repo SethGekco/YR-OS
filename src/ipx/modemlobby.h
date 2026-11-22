@@ -2,14 +2,16 @@
 
 #include "core/basicstructures.h"
 
+#include <cstdint>
+
 // The modem game's two setup dialogs (wave 21b, middle range): the host's
 // (ModemHst.cpp in the executable's assertion texts, 0x5B77E0-0x5BB290)
 // and the guest's (ModemGst.cpp, 0x5B49B0-0x5B7360). Neither is in YRpp;
 // the class names are the executable's trace texts' ("ModemHost::Dialog
 // enter", "ModemGuest::ReadDialog enter"), the method names are those
 // texts' where one exists, else chosen by behavior (?). Each dialog is an
-// object on the stack of its Dialog function (0x5B77E0 / 0x5B49B0, not
-// converted): the window first, then the result, the change flags, the
+// object on the stack of its Dialog function (0x5B77E0 / 0x5B49B0,
+// converted in wave 22b): the window first, then the result, the change flags, the
 // two send timers, the other player's name, colour and country and the
 // three INI CRCs both sides compare. Only the methods below are converted;
 // the dialog loops, the init and read functions, the packet decoders and
@@ -226,6 +228,77 @@ public:
 	// (an empty caption, TXT_OK) and answers false, nothing read.
 	bool ReadDialog();
 
+	// 0x5B77E0 Dialog() (?) (wave 22b)
+	// The host's setup run: Result -1, the dialog 0xF1 opened (Dialog_Proc,
+	// UI::BeginDialog; none: false) with this object in its window long 8,
+	// filled (InitDialog) and focused; the flags, timers (GuestResponseTime
+	// 10000, Timeout 0x4B0), the guest (none: colour and country -1) and the
+	// three INI CRCs (the art INI read first) set up; Active this object.
+	// Then, from Result -1 each time: until the game's UI asks to stop
+	// (UI::Updated), a message ends the wait (Handle_Message) or a Result is
+	// set: Process, the dialog frame refreshed. A start (Result 1) hides the
+	// dialog and starts the game (Start_Game(false)): true when it started,
+	// else the dialog shown again (SW_SHOW) and the wait run again. At the
+	// end the dialog ended, Active null, the settings written when they
+	// changed and a cancel (Result 2) signs off.
+	bool Dialog();
+
+	// 0x5B82F0 InitDialog() (?) (wave 22b)
+	// The host's dialog filled. The first time only (the flag at 0x82C938)
+	// the options take the rules' multiplayer defaults (Money, Bases,
+	// BridgeDestruction, Crates, UnitCount, SWAllowed, BuildOffAlly; no
+	// computer players, short game or multi engineer; the speed the game
+	// options'). Then as ModemGuest::InitDialog (the source file
+	// ModemHst.cpp, lines 0x197..0x19E for the colour names): the name box,
+	// the colour and side combos, the six trackbars (the speed bar 6 less
+	// the game options' speed; the money bar also gets message 0x4AB with
+	// 0xFA) and the ten boxes in this order: 0x66B, 0x66A, 0x54C, 0x54D,
+	// 0x624, 0x596, 0x54E, 0x69A, 0x69D, 0x551. Then the version clipping
+	// reset, the C library's generator seeded from the global one
+	// (RandomRanged(1, 0x7FFF)) and Unsorted::Seed its first number, the
+	// special flags' bit 4 (CaptureTheFlag) from the rules, the lobby's
+	// preview deleted, the players deleted, the first map chosen
+	// (Choose_Scenario(0), ScenarioIndex 0) and its description shown
+	// (0x5A8, not checked), the lobby entered; when the map file is there
+	// (CCFileClass::Exists) a new preview read from it (ReadPreview) and the
+	// dialog told to paint (WM_PAINT posted). The connect message shown as
+	// the guest's InitDialog shows it; the OK button disabled; the modem's
+	// response times reset.
+	void InitDialog();
+
+	// 0x5B9A60 Select_Map() (?) (wave 22b)
+	// The map list run over the hidden dialog (NetShare::Map_Dialog on the
+	// game's window). Cancelled (2): the kept ScenarioIndex chosen again
+	// (Choose_Scenario) and its preview fetched, the dialog shown; the
+	// random map (the chosen map's file RandMap.Sed) gets a new preview
+	// read from RandMap.img (ReadPCXPreview; fetched when it has no
+	// picture) and the dialog repainted twice; any other map its preview
+	// fetched again and one repaint. Otherwise the dialog shown; when the
+	// map is chosen (Choose_Scenario of ScenarioIndex) its description
+	// shown (0x5A8, not checked) and the random map's preview made as
+	// above (one repaint) or another map's fetched (no repaint); when it
+	// is not, the kept ScenarioIndex back. OptionsChanged in every case.
+	void Select_Map();
+
+	// (?) The host's dialog procedure (0x5B7970, not in the ledger;
+	// pending: Pending::Call without a marker). Named by behavior.
+	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+	// (?) The host's idle work while a lobby box or the map list is up
+	// (0x5BB260, not in the ledger, no marker): with an Active dialog, its
+	// Process(false) and Handle_Message(true); then the game's callback.
+	// False (the box goes on). Named by behavior.
+	static bool Lobby_Service();
+
+	// (?) The host's dialog while its Dialog runs (0xABF10C), null
+	// otherwise; Lobby_Service serves it. Named by behavior.
+	static ModemHost * Active;
+
+	// (?) Whether the host's dialog was never filled (0x82C938, 1 at the
+	// start): InitDialog then takes the rules' defaults and clears it.
+	// Named by behavior.
+	static bool FirstInit;
+
 	void * Window = nullptr;        // +0x00  the dialog
 	int Result = -1;                // +0x04  -1 while it runs, 1 start, 2 cancel (the Dialog loop)
 	bool SettingsChanged = false;   // +0x08  (?) the colour changed: the Dialog writes the settings on its way out
@@ -352,14 +425,81 @@ public:
 	// (NetShare::DeleteNodes) and the map description emptied.
 	void InitDialog();
 
+	// 0x5B49B0 Dialog() (?) (wave 22b)
+	// The guest's setup run: Result -1, the dialog 0xF2 opened (Dialog_Proc,
+	// UI::BeginDialog; none: false) with this object in its window long 8,
+	// filled (InitDialog) and focused; the flags, timers (unknown_10 10000,
+	// Timeout 0x4B0), the host (none: colour and country -1) and the three
+	// INI CRCs (the art INI read first) set up. While Result is negative:
+	// until the game's UI asks to stop (UI::Updated) or a message ends the
+	// wait (Handle_Message): Process(false), the dialog frame refreshed.
+	// Then the dialog ended and the settings written when they changed;
+	// true for a start (Result 1), a cancel (2) signs off; false otherwise.
+	bool Dialog();
+
+	// 0x5B5BC0 Show_Options() (?) (wave 22b)
+	// The setup's options shown (each control only when it is there): the
+	// six trackbars' positions (TBM_SETPOS with redraw: UnitCount, the tech
+	// level, Money, AIPlayers, 6 less GameSpeed, AIDifficulty), the ten
+	// boxes checked (0x66B, 0x66A, 0x551, 0x54E, 0x69A, 0x69D, 0x54C,
+	// 0x54D, 0x624, 0x596, in that order) and the map's description
+	// (0x5A8). Without a preview picture (no preview, or one
+	// without its surface) the preview fetched (NetShare::Fetch_Preview).
+	// The OK button enabled and the options sound played
+	// (RulesClass::OptionsChanged).
+	void Show_Options();
+
+	// 0x5B6020 Handle_Message() (?) (wave 22b)
+	// As ModemHost::Handle_Message (never quiet; the source file
+	// ModemGst.cpp): one packet, if any: the host heard (HeardAt now,
+	// Timeout 0x4B0); our own come back (the stamp against the session's
+	// +0x28F8, commands 100..0x6C but 0x68): TXT_SYSTEM_NOT_RESPONDING
+	// (line 0x499), true. 0x65 the host's options: the versions clipped (0
+	// TXT_DESTGAME_OUTDATED, -1 TXT_YOURGAME_OUTDATED) and the CRCs
+	// compared (TXT_MISMATCH): the box, HeardAt now, true; else the
+	// protocol taken (Version_Protocol), the host set (Set_Host with the
+	// name, the colour as a signed byte, the side) and, when the options
+	// changed (Read_Options), shown (Show_Options). 0x66 the sign-off (60
+	// ticks of callbacks, TXT_USER_SIGNED_OFF, HeardAt now, the modem
+	// closed): true. 0x67 (go) and 0x6B (go, cancelled): a map that is
+	// here (Find_Scenario_File) acknowledged (0x72, acknowledged); else a
+	// tournament map that is not the random map refused (0x73, the
+	// callback and the modem served, TXT_UNABLE_PLAY_WAAUGH, HeardAt now):
+	// true; else fetched from the host (Get_Scenario_From_Host, game mode
+	// 1; false: true at once) and HeardAt now. Then the scenario's
+	// FileName the map's, the network timing set as the host's Start_Game
+	// sets it from the packet's response time, and Result 1 when the game
+	// starts (Start_Game of "cancelled" for 0x6B), else 2. 0x68 a chat
+	// line shown (0x53F, "[name] text" in the stamp's colour) and the
+	// incoming message sound played. 0x6A the options marked to be sent
+	// again (OptionsSentAt now). 0x75 the preview received
+	// (Receive_Preview), HeardAt now. Others (0x69 too) nothing. Last, more
+	// than Timeout ticks without the host: TXT_SYSTEM_NOT_RESPONDING (line
+	// 0x56F), true; else false.
+	bool Handle_Message();
+
+	// 0x5B7360 Receive_Preview() (?) (wave 22b)
+	// The host's preview offer answered (0x76, acknowledged) and the send
+	// queue waited for (600 ticks of the system clock at most, the game's
+	// callback meanwhile); the file fetched (Get_Scenario_From_Host, game
+	// mode 1, its name filled in): nothing more when it did not come.
+	// Otherwise as NetShare::Download_Preview: its first word the
+	// picture's size, the rest an LZO stream unpacked into a new preview's
+	// surface (the old one deleted) and this dialog repainted.
+	void Receive_Preview();
+
+	// (?) The guest's dialog procedure (0x5B4B10, not in the ledger;
+	// pending: Pending::Call without a marker). Named by behavior.
+	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
 	void * Window = nullptr;        // +0x00
 	int Result = -1;                // +0x04
 	bool SettingsChanged = false;   // +0x08  (?)
 	bool OptionsChanged = false;    // +0x09  (?)
 	int OptionsSentAt = 0;          // +0x0C  (?)
-	int unknown_10 = 0;             // +0x10
-	int unknown_14 = 0;             // +0x14
-	int unknown_18 = 0;             // +0x18
+	int unknown_10 = 0;             // +0x10  10000 (Dialog); nothing converted reads it
+	int HeardAt = 0;                // +0x14  (?) the tick stopwatch when the host was last heard (Dialog, Handle_Message)
+	int Timeout = 0;                // +0x18  (?) the ticks without a word before the host is gone: 0x4B0
 	int HeartbeatAt = 0;            // +0x1C  (?) the tick stopwatch at the last heartbeat (Process)
 	WideChar HostName[0x14] = {};   // +0x20  (?) the host's name (wcscpy)
 	int HostColor = -1;             // +0x48  (?)

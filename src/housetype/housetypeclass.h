@@ -91,6 +91,14 @@ public:
 	// into as it was), then every entry handed to the swizzle manager. 0.
 	long Load(IStream * stream) override;
 
+	// The loading constructor (YRpp's noinit_t; 0x511650), run in place by
+	// Load: AbstractTypeClass's (0x410960: the UI name resolved again from
+	// its label), then the vtables of the three veteran lists (+0x14C,
+	// +0x168, +0x184: 0x7EAC08, 0x7EABE8, 0x7EABC8) and the type's own four
+	// (0x7EAB58, 0x7EAB3C, 0x7EAB34, 0x7EAB2C), the compiler's part here:
+	// the lists keep what they hold. Nothing else changes.
+	void ConstructNoInit();
+
 	// The saved image of the fields from +0x98 (see
 	// AbstractClass::Pack_Image): the lists and gaps zero.
 	void Pack_Image(unsigned char * image) const override;

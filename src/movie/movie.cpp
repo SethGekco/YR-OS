@@ -20,6 +20,7 @@
 
 #include <cstring>
 
+// gamemd 0x5BF7D0 MovieInfo::Array initializer (?)
 DynamicVectorClass<char const *> MovieInfo::Array;
 
 // The tables at 0x832C20, 0x832C30 and 0x832CA0 (each entry 12 bytes; the

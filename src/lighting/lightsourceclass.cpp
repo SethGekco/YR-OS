@@ -11,8 +11,10 @@
 #include "runtime/millisecondtimerclass.h"
 #include "trigger/triggerimage.h"
 
-DynamicVectorClass<LightSourceClass *> LightSourceClass::Array;
-DynamicVectorClass<LightSourceClass::PendingCellClass *> LightSourceClass::PendingCells; // 0xABCA40 (initializer 0x5546C0)
+// gamemd 0x554640 LightSourceClass::Array initializer (?)
+DynamicVectorClass<LightSourceClass *> LightSourceClass::Array; // 0xABCA10
+// gamemd 0x5546C0 LightSourceClass::PendingCells initializer (?)
+DynamicVectorClass<LightSourceClass::PendingCellClass *> LightSourceClass::PendingCells; // 0xABCA40
 bool LightSourceClass::LightingEnabled = true; // 0x829AE4
 unsigned LightSourceClass::UpdateCount = 0;    // 0xABCA74
 unsigned LightSourceClass::LastOfferCount = 0; // 0xABCA78

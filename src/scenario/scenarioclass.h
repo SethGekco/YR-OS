@@ -92,6 +92,15 @@ bool Same(unsigned const & flags, unsigned const & other);
 // bit's current state. Named by behavior.
 void Read(unsigned & flags, INIClass & ini);
 
+// (?) The flags written to the [SpecialFlags] section of `ini` (0x6B8B30;
+// wave 22u, a thiscall on the flags word): each as a boolean
+// (INIClass::WriteBool), in the order TiberiumGrows, TiberiumSpreads,
+// TiberiumExplosive, DestroyableBridges, MCVDeploy, InitialVeteran,
+// FixedAlliance, HarvesterImmune, FogOfWar, Inert, IonStorms, Meteorites,
+// Visceroids. The scenario's INI writer (0x68AD70) calls it. Named by
+// behavior.
+void Write(unsigned const & flags, INIClass & ini);
+
 } // namespace ScenarioFlags
 
 class ScenarioClass

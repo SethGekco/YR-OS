@@ -76,6 +76,12 @@ public:
 	// vtable's LoadMission (slot 1), or, without a name, through the load
 	// dialog (LoadOptionsClass::LoadDialog). Named by behavior.
 	bool Load(char const * name);
+	// (?) Saves the random map's settings: to the file `name` through the
+	// vtable's SaveMission (slot 2) with DescriptionBuffer as the
+	// description, or, without a name, through the save dialog
+	// (LoadOptionsClass::SaveDialog with DescriptionBuffer). Named by
+	// behavior; Load's counterpart.
+	bool Save(char const * name);
 
 	// (?) Copies the string table's TXT_RANDOM_MAP_DESCRIPTION into
 	// DescriptionBuffer (StringTable::LoadFile calls it on Instance once
@@ -90,6 +96,14 @@ public:
 	// to 100, Seed 0 to 0xFFFF. Theater is left as it is. Named by
 	// behavior; the random map dialog calls it.
 	void Clamp_Settings();
+
+	// (?) Fills the random map dialog's controls from the settings (named
+	// by behavior; src/mapseed/mapseeddialog.cpp): Clamp_Settings, then
+	// the time (0x3EA), map size (0x406, by Width), map type (0x405, types
+	// 1 to 4), theater (0x407, the first two theaters) and resources
+	// (0x408) lists emptied, filled and set, the seed's text (0x3FB) and
+	// the players' slider (0x3EB, 2 to 8).
+	void Init_Dialog(void * dialog);
 
 	// (?) Reads the generator's rules (0x5981F0): RMGMD.INI's [General]
 	// RMGMinimumTiberium, RMGMaximumTiberium, the integer lists (cleared

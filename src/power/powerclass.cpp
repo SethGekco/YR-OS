@@ -334,6 +334,25 @@ void PowerClass::One_Time()
 	RadarClass::One_Time(); // a jump to 0x652CF0, on `this`
 }
 
+// gamemd 0x63F6B0 PowerClass::PowerClass()
+PowerClass::PowerClass()
+	: RadarClass() // 0x652960
+{
+	PowerNeedRedraw = false; // +0x150C
+	unknown_timer_1510.StartTime = static_cast<int>(SystemTimer::GetTime()); // +0x1510; 0x6C8C40
+	unknown_timer_1510.TimeLeft = 0; // +0x1518
+	unknown_151C = 0;                // +0x151C
+	unknown_timer_1520.StartTime = static_cast<int>(SystemTimer::GetTime()); // +0x1520
+	unknown_timer_1520.TimeLeft = 0; // +0x1528
+	PowerOutput = -1;          // +0x153C
+	PowerDrain = -1;           // +0x1540
+	unknown_152C = 0;          // +0x152C
+	unknown_1530 = 0;          // +0x1530
+	unknown_1534 = 0;          // +0x1534
+	unknown_bool_1538 = false; // +0x1538
+	// Then the vtable (0x7EFF54).
+}
+
 // gamemd 0x63F730 PowerClass::Init_Clear()
 void PowerClass::Init_Clear()
 {

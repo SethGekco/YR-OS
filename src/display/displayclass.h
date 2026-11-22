@@ -35,6 +35,13 @@ public:
 	// is a reference to that object.
 	static DisplayClass & Instance; // 0x87F7E8
 
+	// MapClass's constructor (0x565090) first; then the foundation centres
+	// (+0x1174, +0x1182) the zero cell 0x8A03F8, the owner indexes
+	// (+0x1198, +0x11AC) and the aimed superweapon (+0x11B8) -1, every other
+	// field from +0x1178 to +0x11E0 zero; PlaceShape and ShadowShape null
+	// and the word at 0x8A0418 (nothing reads it) zero.
+	DisplayClass();
+
 	// Marks (or unmarks) the cells of the foundation being placed, centred
 	// on `center`, as holding a building; cells off the map are skipped and
 	// the zero cell means no placement.

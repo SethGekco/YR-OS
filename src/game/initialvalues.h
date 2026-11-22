@@ -1630,7 +1630,7 @@ inline constexpr int g_89f664 = 128; // gamemd 0x49b350
 inline constexpr int g_89f668 = 0; // gamemd 0x49b350
 // 0x89f680 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7e5c48]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_89f680 = 0x1.921fb54442d18p+0; // gamemd 0x49f190
-// 0x89f688 Unsorted::AdjacentCell: YRpp declares CellStruct[]; also declared in src/aircraft/aircraftslots.cpp, src/anim/animflaming.cpp, src/anim/animupdate.cpp, src/astar/astarclass.cpp, src/building/buildingdestroy.cpp, src/building/buildingkickout.cpp, src/building/buildinglaserfence.cpp, src/building/buildingmissions.cpp, src/building/buildingunlimbo.cpp, src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h, src/cell/cellveins.cpp, src/display/displayclass.cpp, src/display/displayshroud.cpp, src/foot/footapproach.cpp, src/foot/footclass.cpp, src/foot/footclick.cpp, src/foot/footguard.cpp, src/foot/footmissions.cpp, src/foot/footposition.cpp, src/infantry/infantrymouse.cpp, src/infantry/infantryscatter.cpp, src/locomotion/flylocomotionclass.cpp, src/locomotion/hoverlocomotionclass.cpp, src/locomotion/mechlocomotionclass.cpp, src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/maphighbridges.cpp, src/map/mapplaces.cpp, src/mapseed/mapregionclass.cpp, src/mapseed/mapregionsplit.cpp, src/mapseed/rmgconnect.cpp, src/mapseed/rmghills.cpp, src/mapseed/rmglats.cpp, src/mapseed/rmgregions.cpp, src/mapseed/rmgseacliff.cpp, src/mapseed/rmgstarts.cpp, src/mapseed/rmgtiberium.cpp, src/mapseed/rmgwater.cpp, src/overlay/overlayclass.cpp, src/parasite/parasiteclass.cpp, src/tactical/tacticalplace.cpp, src/team/reinforcements.cpp, src/techno/technodeploy.cpp, src/terrain/veinholemonsterclass.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp, src/unit/unitupdate.cpp, src/voxelanim/voxelanimupdate.cpp
+// 0x89f688 Unsorted::AdjacentCell: YRpp declares CellStruct[]; also declared in src/aircraft/aircraftslots.cpp, src/anim/animflaming.cpp, src/anim/animupdate.cpp, src/astar/astarclass.cpp, src/building/buildingdestroy.cpp, src/building/buildingkickout.cpp, src/building/buildinglaserfence.cpp, src/building/buildingmissions.cpp, src/building/buildingunlimbo.cpp, src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h, src/cell/cellveins.cpp, src/display/displayclass.cpp, src/display/displayshroud.cpp, src/foot/footapproach.cpp, src/foot/footclass.cpp, src/foot/footclick.cpp, src/foot/footguard.cpp, src/foot/footmissions.cpp, src/foot/footposition.cpp, src/infantry/infantrymouse.cpp, src/infantry/infantryscatter.cpp, src/locomotion/flylocomotionclass.cpp, src/locomotion/hoverlocomotionclass.cpp, src/locomotion/mechlocomotionclass.cpp, src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/maphighbridges.cpp, src/map/mapplaces.cpp, src/mapseed/mapregionclass.cpp, src/mapseed/mapregionsplit.cpp, src/mapseed/rmgconnect.cpp, src/mapseed/rmghills.cpp, src/mapseed/rmglats.cpp, src/mapseed/rmgpave.cpp, src/mapseed/rmgregions.cpp, src/mapseed/rmgseacliff.cpp, src/mapseed/rmgstarts.cpp, src/mapseed/rmgtiberium.cpp, src/mapseed/rmgwater.cpp, src/overlay/overlayclass.cpp, src/parasite/parasiteclass.cpp, src/tactical/tacticalplace.cpp, src/team/reinforcements.cpp, src/techno/technodeploy.cpp, src/terrain/veinholemonsterclass.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp, src/unit/unitupdate.cpp, src/voxelanim/voxelanimupdate.cpp
 inline constexpr int Unsorted_AdjacentCell = static_cast<int>(0xffff0000); // gamemd 0x49f2f0
 // 0x89f68c
 inline constexpr int g_89f68c = static_cast<int>(0xffff0001); // gamemd 0x49f2f0
@@ -1906,7 +1906,7 @@ inline constexpr int g_8a03ec = 0; // gamemd 0x4a8420
 inline constexpr int g_8a03f0 = 0; // gamemd 0x4a8420
 // 0x8a03f4
 inline constexpr int g_8a03f4 = 0; // gamemd 0x4a8420
-// 0x8a03f8: also declared in src/display/displayaction.cpp, src/display/displayclass.cpp, src/map/mapclass.h, src/map/mapsearch.cpp
+// 0x8a03f8: also declared in src/display/displayaction.cpp, src/display/displayclass.cpp, src/display/displayclass.h, src/map/mapclass.h, src/map/mapsearch.cpp
 inline constexpr short g_8a03f8 = 0; // gamemd 0x4a85e0
 // 0x8a03fa
 inline constexpr short g_8a03fa = 0; // gamemd 0x4a85e0
@@ -3870,7 +3870,7 @@ inline constexpr int g_abdf74 = 128; // gamemd 0x58b510
 inline constexpr int g_abdf78 = 0; // gamemd 0x58b510
 // 0xabdfa8 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7ed628]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_abdfa8 = 0x1.921fb54442d18p+0; // gamemd 0x58b5e0
-// 0xabdfb8: also declared in src/mapseed/mapregionsplit.cpp, src/mapseed/mapseedgenerate.cpp, src/mapseed/mapseedrandom.cpp, src/mapseed/mapseedrandom.h, src/mapseed/rmghills.cpp, src/mapseed/rmglats.cpp, src/mapseed/rmgseacliff.cpp, src/mapseed/rmgtiberium.cpp, src/mapseed/rmgwater.cpp
+// 0xabdfb8: also declared in src/mapseed/mapregionsplit.cpp, src/mapseed/mapseedgenerate.cpp, src/mapseed/mapseedrandom.cpp, src/mapseed/mapseedrandom.h, src/mapseed/rmghills.cpp, src/mapseed/rmglats.cpp, src/mapseed/rmgpave.cpp, src/mapseed/rmgseacliff.cpp, src/mapseed/rmgtiberium.cpp, src/mapseed/rmgwater.cpp
 inline constexpr bool g_abdfb8 = false; // gamemd 0x58b780
 // 0xabdfc0
 inline constexpr int g_abdfc0 = 0; // gamemd 0x58b780
@@ -4652,7 +4652,7 @@ inline constexpr int g_abfeb8 = 128; // gamemd 0x5d8f50
 inline constexpr int g_abfebc = 128; // gamemd 0x5d8f50
 // 0xabfec0
 inline constexpr int g_abfec0 = 0; // gamemd 0x5d8f50
-// 0xabfec8: also declared in src/session/netsharepreview.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp
+// 0xabfec8: also declared in src/session/netsharepreview.cpp, src/session/sessionsettings.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp
 inline constexpr int g_abfec8 = 0; // gamemd 0x5d8f90
 // 0xabfecc: also declared in src/winsock/firewallhelperclass.h
 inline constexpr int g_abfecc = 0; // gamemd 0x5d8f90
@@ -5884,9 +5884,9 @@ inline constexpr int g_b057d4 = 0; // gamemd 0x696d00
 inline constexpr int g_b057d8 = 0; // gamemd 0x696d00
 // 0xb057dc
 inline constexpr int g_b057dc = 0; // gamemd 0x696d00
-// 0xb057e0
+// 0xb057e0: also declared in src/session/sessionsettings.cpp
 inline constexpr short g_b057e0 = 0; // gamemd 0x696ec0
-// 0xb057e2
+// 0xb057e2: also declared in src/session/sessionsettings.cpp
 inline constexpr short g_b057e2 = 0; // gamemd 0x696ec0
 // 0xb057f0 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f1198]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b057f0 = 0x1.0c152382d7365p+0; // gamemd 0x696db0

@@ -11,6 +11,14 @@ BytePalette ISOx_PAL;     // 0xABBED0
 BytePalette WAYPOINT_PAL; // 0x885180
 // gamemd 0x40D940 FileSystem::TEMPERAT_PAL_Copy initializer (?)
 BytePalette TEMPERAT_PAL_Copy; // 0x885A80
+// gamemd 0x40D900 FileSystem::BlackPalette initializer (?)
+BytePalette BlackPalette{ColorStruct{0, 0, 0}}; // 0x884E80, BytePalette(ColorStruct const &) 0x626020
+// gamemd 0x40D920 FileSystem::WhitePalette initializer (?)
+BytePalette WhitePalette{ColorStruct{0xFF, 0xFF, 0xFF}}; // 0x885D80, likewise
+// gamemd 0x40D960 FileSystem::Palette_885480 initializer (?)
+BytePalette Palette_885480; // 0x885480
+// gamemd 0x40D980 FileSystem::VOXELS_PAL initializer (?)
+BytePalette VOXELS_PAL; // 0x886680
 
 } // namespace FileSystem
 

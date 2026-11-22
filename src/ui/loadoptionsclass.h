@@ -110,6 +110,18 @@ public:
 	// row. Entries the vector cannot take are left allocated (quirk kept).
 	// Named by behavior.
 	void FillList(void * list);
+	// (?) Whether a file of the dialog's kind can be loaded: the files
+	// *.Extension ("*.%3s") searched for the first that is not hidden,
+	// system, a directory or temporary (attributes & 0x116), is not
+	// SAVEGAME.NET (any case) and that GetFileEntry (slot 4, through the
+	// vtable) accepts as of this version. One local entry (a fresh
+	// FileEntryClass with no write time) is filled again for each file.
+	// FindClose is called even
+	// when nothing was found (with INVALID_HANDLE_VALUE; quirk kept). The
+	// skirmish and random map dialogs enable their load buttons with it.
+	// Named by behavior.
+	bool HasLoadableFile();
+
 	// Opens the dialog to save (YRpp's SaveDialog): Mode 2 and
 	// `description` as the description, the scenario's shown name
 	// (ScenarioClass::Name, +0x1360) when null; then Process.

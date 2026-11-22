@@ -19,7 +19,8 @@
 
 #include <cmath>
 
-DynamicVectorClass<IonBlastClass *> IonBlastClass::Array;
+// gamemd 0x53CA70 IonBlastClass::Array initializer (?)
+DynamicVectorClass<IonBlastClass *> IonBlastClass::Array; // 0xAA0118
 BSurface * IonBlastClass::Ripples[80] = {};
 bool IonBlastClass::RipplesMade = false;
 int IonBlastClass::PixelOffsets[289] = {};

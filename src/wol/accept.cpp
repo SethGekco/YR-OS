@@ -27,7 +27,7 @@ int WOL::Node_Mark(Wstring const & name)
 	WideWstring wide;
 	wide.FromNarrow(lower); // 0x7B7ED0
 	WideWstring const game(Game::NetworkText); // 0xA8D610; 0x7B66D0
-	if (wide == Seam::WideWstring_Lower_Copy(&game)) { // 0x7B7740; 0x7B67C0
+	if (wide == game.LowerCopy()) { // 0x7B7740; 0x7B67C0
 		return 1;
 	}
 	int found = -1;

@@ -4254,6 +4254,75 @@ of code bytes, and 1,306 tests.
   0x793D20; the SessionClass fields above; tests for Download_Preview's
   global channel and the packet loop's commands 0x17, 0x19, 0x1B and 0x28.
 
+## Decisions of wave 22b (2026-11-21)
+
+Three range agents at once: lower (100 functions, 15,361 bytes,
+`tests/w22l_*`), middle (96 functions, about 42,200 bytes, `tests/w22m_*`)
+and upper (91 functions, 29,582 bytes, `tests/w22u_*`); the middle and upper
+agents worked with forks. Pending seams went from 7 to 3. The ledger stands
+at 16,118 converted or verified functions, 88.5% of code bytes, and 1,352
+tests.
+
+- Lower: the GraphicMenu family (GraphicMenu Load, Read_INI and Run, the
+  item classes and their INI readers, two VectorCursor specializations); the
+  crash code (Exception_Handler 0x4C8FE0, Dump_Exception_Info 0x4C85E0, the
+  dialog and its procedure) over a `platform/crashprobe` shim; Dial8Class;
+  ApplicationClass and TiberianSunClassFactory;
+  AircraftClass::Receive_Notice 0x41BC30; the DisplayClass constructor
+  0x4A8730; small dialogs, destructors and static initializers.
+- Middle: the guest lobby procedure 0x5E1CA0 and its helpers; the modem
+  dialogs (ModemGuest and ModemHost Dialog, InitDialog, Handle_Message,
+  Show_Options, Receive_Preview, Select_Map); MPCooperativeClass (most
+  slots) and MPScore; Load_Modes 0x5D7590; the random-map roads
+  (RMGRoadPiece, DirtRoadPieces) and paving, PruneMapCache,
+  MapSeedClass::Init_Dialog, MapClass::FindWaterSpots; MenuSound; HouseClass
+  ZoneCenterCell 0x4FFDD0 and Write_INI_List;
+  LoadOptionsClass::HasLoadableFile.
+- Upper: WOL Start_Talking_To 0x793D20, the buddy list (Refresh_Buddy_List
+  0x79AF10 and its helpers), the user sorts by rung and clan, Ladder_Rules
+  and the WDT state and selection; SessionClass Read_Settings 0x6980C0 and
+  Allocate_Ports 0x69BD60 with the fields the earlier waves read through
+  stand-ins; the skirmish dialog helpers; the phone book list; the
+  WideWstring functions; the OwnerDraw text, tooltip and list-cell helpers;
+  the HSV colour and scheme vectors; the PowerClass constructor.
+- Modelling: an object's +0x08 notice interface is a virtual
+  ObjectClass::Receive_Notice; a static object whose initializer only stores
+  a vtable is a real class with a defaulted constructor, and static
+  initializers take their marker on the static's definition; a fixed-size
+  operator new followed by a constructor is a plain `new T`; MenuSoundSize
+  is `sizeof(MenuSound)`; `rc_ptr` vectors live in an anonymous union;
+  SessionClass +0x2E18 is a union of int[4] and SendPorts[8]; a `;` in a `//
+  gamemd` marker hides it from the ledger (two were fixed in the central
+  pass).
+- Deliberate changes, each commented: HSVClass::operator== 0x5175D0 is `jmp
+  $` (an endless loop) in the executable and compares the three bytes here;
+  the null guards of the abort dialog, WholeFile::Read, Start_Talking_To and
+  Allocate_Ports; bounded name and line copies in the lobby, MPCooperative,
+  Read_Settings and the buddy list; random redraws stop after 0x1000 rounds.
+- Quirks kept: MenuSound stores the key's text, Play is empty; Fit_Chat_Text
+  stops above 0x100 but tests above 0xFF; PruneMapCache deletes the bare
+  file name, so the cache is never pruned; TileFits compares a zero-extended
+  slope with a sign-extended value; Build_Grid does not free the old table;
+  PhoneEntryType::Name prints its first letter; Any_Computer_From asks
+  control -1 first on row 0.
+- Test rules: lobby tests set SessionClass::InLobby (at game mode 3
+  Game::CallBack takes the global packets first);
+  `CallBackProbe::ClockProbe` lends a sound device for MenuSound; the crash
+  code is tested through `platform/crashprobe.h` handlers; static
+  initializers are tested as an empty vector at the start of main; the
+  PowerClass constructor sets PowerOutput to -1; struct size checks on
+  pointer-holding structs apply to 32-bit builds only.
+- Owed to the next pass: WOL Open_Browser_Dialog 0x773E90 with the
+  WebBrowser COM class and 0x773600; the game controls procedure 0x4E1FE0
+  and Game::ShowSpecialDialog 0x48C8B0; the options dialog procedure
+  0x4F10E0; Mouse_Release_Hold 0x622610; MapClass::~MapClass 0x5652C0 and
+  the DisplayClass deleting destructor 0x4AEBF0; the MapSelect classes
+  0x5CEDD0 to 0x5CF830; MPCooperative slots 19, 24, 40 and 43; the RMG
+  placement functions 0x5A6920, 0x5A8720, 0x5A6510, 0x5A82E0, 0x5A91E0 and
+  0x5A5360; the game init functions 0x52CD70, 0x530460, 0x5312A0 and
+  0x5355D0; merging NetShare::LadderRules with
+  WorldDominationTour::ConflictTarget.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

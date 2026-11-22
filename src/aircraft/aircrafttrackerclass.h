@@ -17,6 +17,11 @@ class AircraftTrackerClass
 public:
 	static AircraftTrackerClass Instance; // 0x887888
 
+	AircraftTrackerClass() = default;
+	// Every list cleared and given back a block of its old capacity (an
+	// empty one), which the members' destructors then free.
+	~AircraftTrackerClass();
+
 	// The cell the tracker gives an object that is in no list: Remove
 	// stores it as the object's last flight cell. The word at 0x887850,
 	// set to (0, 0) by the static initializer at 0x412800 and never

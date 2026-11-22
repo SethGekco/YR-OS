@@ -15,9 +15,9 @@
 // scripted global channel (the other players' answers queued, the
 // packets sent recorded; the guest's scenario file written in the test's
 // directory). The message box (0x5E2CD0) is the lobby pass's real one,
-// watched through w22w_box.h. The seams it reaches are answered by
-// handlers; the network's set-up (NetShare::Init_Network,
-// 0x52F3F0) and the pregame set-up (NetShare::Pregame_Setup, 0x5E7460),
+// watched through w22w_box.h. No seam is answered by a handler any more
+// (Start_Talking_To, 0x793D20, runs for real since wave 22u); the
+// network's set-up (NetShare::Init_Network, 0x52F3F0) and the pregame set-up (NetShare::Pregame_Setup, 0x5E7460),
 // converted in wave 21b, run for real and are seen by their effects (the
 // session's InLobby and a UDP interface; the scenario's TechLevel, RA2MD.INI
 // written in this test's own directory w21w_gamestart.d). The online
@@ -48,7 +48,6 @@
 #include "platform/windowops.h"
 #include "runtime/bufferpipe.h"
 #include "runtime/lzopipe.h"
-#include "runtime/pending.h"
 #include "scenario/previewclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/globalpackettype.h"
@@ -371,6 +370,14 @@ struct Global : IPXGlobalConnClass
 		*productid = Packets.front().Product;
 		return 1;
 	}
+	// The packet peeked at index 0 read (Start_Talking_To marks the probe
+	// it takes): taken out.
+	void Mark_Read(int index) override
+	{
+		if (index == 0 && !Packets.empty()) {
+			Packets.erase(Packets.begin());
+		}
+	}
 };
 
 void TestPreview()
@@ -545,12 +552,14 @@ void Guest_Scenario(bool present)
 // for the negotiation.
 //
 // The connection paths' check (0x7947B0) is converted too (wave 22w): one
-// pair, rows 0 ("Me") and 1 ("Host"), so this player talks to the host;
-// Start_Talking_To (0x793D20, pending) answers `Verified` and, when it
-// holds, marks the host's side connected (0x0B), as the real one would.
+// pair, rows 0 ("Me") and 1 ("Host"), so this player talks to the host
+// through Start_Talking_To (0x793D20, converted in wave 22u), for real:
+// the host's NET_PORT_PROBE queued first (taken and marked read by the
+// talk) and its side connected (0x0B), so the talk sends one probe (0x29
+// to node 2) and holds. Refuse() instead has the host report a try (3)
+// past this player's two retries, so the talk fails at once.
 struct StartSeams
 {
-	bool Verified = true;
 	W22wBox::Scope Box{0, 1}; // the real box, answered 0; its service run once
 	// The boxes' texts, each with "?" unless the box was kind 0 (its dialog
 	// 0xD0 with the OK button) and its service pumped.
@@ -567,17 +576,8 @@ struct StartSeams
 	// NetShare::Init_Network deletes it (IPXManagerClass::Init) and makes
 	// its own, so a test that goes on afterwards installs a new one.
 	Global * global = nullptr;
-	Pending::Handler PortsH;
-	Pending::Handler TalkH;
 
 	StartSeams()
-		: PortsH(0x69BD60, [](SessionClass *) {})
-		, TalkH(0x793D20, [this](int other, int slot, int) -> bool {
-			if (Verified && other == 1 && slot == 1) {
-				SessionClass::Instance.unknown_2C14[slot] = 0x0B;
-			}
-			return Verified;
-		})
 	{
 		Install();
 		Guest_Scenario(true);
@@ -607,7 +607,7 @@ struct StartSeams
 		session.unknown_2A14[0] = 0;
 		session.unknown_2A14[1] = 1;
 		session.unknown_2C14[0] = 0;
-		session.unknown_2C14[1] = 0;
+		session.unknown_2C14[1] = 0x0B; // the host's side connected
 		session.PlayerRowNodes[0] = &Nodes[0];
 		session.PlayerRowNodes[1] = &Nodes[1];
 		IPXManagerClass & ipx = IPXManagerClass::Instance;
@@ -618,6 +618,28 @@ struct StartSeams
 		ipx.IPXStatus = 1;
 		ipx.Listening = 1;
 		ipx.GlobalChannel = global;
+		Probe();
+	}
+
+	// The host's NET_PORT_PROBE, first in the queue.
+	void Probe()
+	{
+		Global::Packet p{};
+		p.Bytes.Command = 0x29;
+		std::strcpy(p.Bytes.Name, "Host");
+		p.From.Set(Network, NodeAddresses[1], 1234);
+		p.Product = 0xAA04;
+		global->Packets.insert(global->Packets.begin(), p);
+	}
+
+	// The talk refused: no probe, and the host at its try 3 (result 4),
+	// past this player's two retries (no firewalls).
+	void Refuse()
+	{
+		if (!global->Packets.empty() && global->Packets.front().Bytes.Command == 0x29) {
+			global->Packets.erase(global->Packets.begin());
+		}
+		SessionClass::Instance.unknown_2C14[1] = 4;
 	}
 
 	// A packet from node `node` named `name` (this product's).
@@ -697,7 +719,11 @@ void TestStartGuest()
 	Players(2, 1);
 	FreshStart();
 	SessionClass & session = SessionClass::Instance;
-	session.Ports[1] = 1300;
+	// The host's port word (protocol 1: the first two network bytes), which
+	// the paths' check puts into Ports (SessionClass::Allocate_Ports,
+	// 0x69BD60, converted in wave 22u; 1234 for this player's zero word).
+	Nodes[1].Address[0] = 0x14;
+	Nodes[1].Address[1] = 0x05; // 1300
 	session.Config.GameSpeed = 2;
 	WOL::PingTimes[1] = 300;
 	WOL::GameFlags = 0x100;
@@ -706,8 +732,8 @@ void TestStartGuest()
 	StartSeams seams;
 	seams.Answer(0x0B, "Host", 1); // the host's GO
 	WOL::Start_Game_Now();
-	Check("guest: READY_TO_GO to the host, its GO taken",
-		Sends == std::vector<std::pair<int, int>>{{0x13, 2}} && seams.global->Packets.empty()
+	Check("guest: the probe, READY_TO_GO to the host, its GO taken",
+		Sends == std::vector<std::pair<int, int>>{{0x29, 2}, {0x13, 2}} && seams.global->Packets.empty()
 		&& std::strcmp(ScenarioClass::Instance->FileName, "GUEST.MAP") == 0);
 	Check("guest: ports", session.Ports[0] == 1234 && session.Ports[1] == 1300 && RouteServer::OwnPort == 0x12340514);
 	Check("guest: side reset", session.idxSide == 0);
@@ -744,7 +770,7 @@ void TestStartHost()
 	seams.Answer(0x13, "Host", 1); // READY_TO_GO from both
 	seams.Answer(0x13, "Guest", 2);
 	WOL::Start_Game_Now();
-	Check("host: GO to both", Sends == std::vector<std::pair<int, int>>{{0x0B, 2}, {0x0B, 3}}
+	Check("host: the probe, GO to both", Sends == std::vector<std::pair<int, int>>{{0x29, 2}, {0x0B, 2}, {0x0B, 3}}
 		&& seams.global->Packets.empty() && Pregamed());
 	Check("host: side kept in a world domination match", session.idxSide == 3);
 	Check("host: timing", Game::Network::MaxAhead == 40 && Game::Network::FrameSendRate == 10
@@ -773,12 +799,14 @@ void TestStartDefaults()
 	FreshStart();
 	session.Config.GameSpeed = 9;
 	WOL::PingTimes[1] = 1000;
+	seams.Probe();
 	seams.Answer(0x13, "Host", 1);
 	WOL::Start_Game_Now();
 	Check("defaults: other speed, ping 1000", Game::Network::MaxAhead == 10 && session.PrecalcDesiredFrameRate == 10
 		&& session.PrecalcMaxAhead == 10);
 	Check("defaults: no squads outside the flags", WOL::Squad1[0] == 0 && WOL::Squad2[0] == 0);
-	Check("defaults: GO each time", Sends == std::vector<std::pair<int, int>>{{0x0B, 2}, {0x0B, 2}});
+	Check("defaults: the probe and GO each time",
+		Sends == std::vector<std::pair<int, int>>{{0x29, 2}, {0x0B, 2}, {0x29, 2}, {0x0B, 2}});
 	session.Config.GameSpeed = 0;
 }
 
@@ -791,7 +819,7 @@ void TestStartFails()
 	WOL::GameStartSent = true;
 	W21w::Chat chat;
 	StartSeams seams;
-	seams.Verified = false;
+	seams.Refuse();
 	// The dialog with the output on the stack, so it is the top one again
 	// once the real message box is closed.
 	UI::DialogStack[0] = UI::DialogStackEntry{&Top, 0};
@@ -803,7 +831,7 @@ void TestStartFails()
 	seams.Answer(0x0B, "Host", 1);
 	WOL::Start_Game_Now();
 	Check("fail: mismatch told", seams.Boxes() == std::vector<std::u16string>{u"no match"}
-		&& Sends == std::vector<std::pair<int, int>>{{0x14, 2}});
+		&& Sends == std::vector<std::pair<int, int>>{{0x29, 2}, {0x14, 2}});
 	Check("fail: reset", WOL::GamePhase == 0 && !WOL::GameStartSent && !WOL::StartRequested && !WOL::StartingGame
 		&& WOL::ChatMuted && WOL::ChatHeld == 0 && !Pregamed());
 	Check("fail: the network brought up again", Networked());
@@ -819,11 +847,10 @@ void TestStartFails()
 	Guest_Scenario(true);
 	seams.Install();
 	Sends.clear();
-	seams.Verified = true;
 	seams.Answer(0x2A, "Host", 1);
 	WOL::Start_Game_Now();
 	Check("fail: no box for 1", seams.Boxes().size() == 1
-		&& Sends == std::vector<std::pair<int, int>>{{0x13, 2}});
+		&& Sends == std::vector<std::pair<int, int>>{{0x29, 2}, {0x13, 2}});
 	Check("fail: the host's node marked aborted", WOL::ConnectResults[1] == 3 && WOL::ConnectResults[0] == -1);
 	Check("fail: verified, the network brought up again", Networked() && !Pregamed());
 	Check("fail: quick match: away, match reset", WOL::IsAway && WOL::AwayMessage == u"in a quick match"

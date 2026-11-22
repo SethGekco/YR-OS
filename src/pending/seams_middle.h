@@ -130,17 +130,8 @@ namespace Seam {
 // Wave 21b (middle range): the lobby's player list.
 // (The list cell's constructor 0x600630 was closed in wave 21b:
 // OwnerDraw::Construct_List_Cell in ui/ownerdraw.h.)
-// (?) The value an owner-drawn dialog `window` was pushed with (the
-// element of OwnerDraw's dialog dictionary (0xAC1B00) keyed by the window,
-// its +0x6C), 0 for a window it does not hold: OwnerDraw::GetDialogID
-// (0x60D320, real since wave 22a). Caller: NetShare::Refresh_Player_List
-// (0x5DAFE0).
-int OwnerDraw_Dialog_Value(void * window);
-// (?) The internet game's accept request: unless this computer's player
-// accepted (0x77EBA0), the top dialog's start button (0x59F) sent 0x4DC
-// with 1 and GUI text 0x7212 of wonline.cpp printed: WOL::Ask_Guest_To_
-// Accept (0x7A2750, real since wave 22w; a forwarder now, kept because
-// the lobby's file calls it). Caller: NetShare::Request_Accept (0x5E36E0).
-void WOL_Ask_Guest_To_Accept();
+// (The forwarders to 0x60D320 OwnerDraw::GetDialogID and 0x7A2750
+// WOL::Ask_Guest_To_Accept were closed in wave 22b: their callers in
+// ui/netsharelist.cpp and ui/netsharepackets.cpp call them directly.)
 
 } // namespace Seam

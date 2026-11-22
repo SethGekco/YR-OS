@@ -211,7 +211,8 @@ void TestNoInterface()
 {
 	World world;
 	WinsockInterfaceClass::Instance = nullptr;
-	IPXManagerClass::Instance.Service();
+	// The answer (wave 22b): 1, nothing failed.
+	Check("Service: no interface, answered 1", IPXManagerClass::Instance.Service() == 1);
 	Check("Service: no interface, nothing read", world.Winsock->Reads == 0);
 	Check("Service: no interface, all fine", IPXManagerClass::Instance.BadConnection == -1);
 }
@@ -225,7 +226,7 @@ void TestSorting()
 	winsock.Arrive(Private(1, 0, 0, "x", 0x7777), world.B);
 	winsock.Arrive(Private(1, 0, 0, "b"), world.B);
 	winsock.Arrive(Private(1, 0, 0, "c"), world.C);
-	IPXManagerClass::Instance.Service();
+	Check("Service: answered 1", IPXManagerClass::Instance.Service() == 1);
 	Check("Service: read to the end", winsock.Reads == 6 && winsock.Queue.empty());
 	Check("Service: the global channel's", Received(world.Global) == 1);
 	Check("Service: no route server, the second connection's dropped", Received(world.Second) == 0);

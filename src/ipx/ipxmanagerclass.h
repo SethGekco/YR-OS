@@ -149,7 +149,9 @@ public:
 	// the session is choosing its host (SessionClass::ChoosingHost), and
 	// the multicast connection; then each connection: one failing sets
 	// BadConnection to its ID. BadConnection is -1 when nothing failed.
-	void Service();
+	// The answer: 1 when nothing failed, else 0 (EAX, the flag kept on the
+	// stack; answering since wave 22b).
+	int Service();
 
 	// The longest average response time (CommBufferClass::AverageResponse,
 	// unsigned) among the NumConnections connections and the multicast
@@ -390,3 +392,13 @@ public:
 	int ReceiveOverflows = 0;                // +0xA4
 	int BadConnection = 0;                   // +0xA8
 };
+
+// (?) "Disconnect Gracefully" (0x55CF10): in an Internet game with a
+// network interface over the route server, the route server told to shut
+// down (OwnerTalkClass::Send_Shutdown) when the second global connection
+// exists, then up to 480 system clock ticks of the game's callback until
+// the router process has ended (OwnerTalkClass::Wait_For_Router(10,
+// false)); then, unless the game mode's slot 2 answers true (no mode:
+// sent), the port-unreachable packets sent (Send_Port_Unreachable).
+// Nothing in any other game. Named after its debug text. Wave 22b.
+void Disconnect_Gracefully();

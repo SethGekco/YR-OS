@@ -30,6 +30,11 @@ public:
 	// Multiplies the translation column of every transform by `scale`.
 	void Scale(float scale);
 
+	// (?) The transforms freed and the pointer emptied, as the destructor
+	// does (0x5BD7C0; nothing in the executable calls it). Named by
+	// behavior.
+	void Free_Transforms();
+
 	bool LoadedFailed = false;     // +0x00
 	unsigned LayerCount = 0;       // +0x04
 	unsigned FrameCount = 0;       // +0x08

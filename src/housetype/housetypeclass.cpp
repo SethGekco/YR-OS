@@ -313,6 +313,13 @@ template DynamicVectorClass<AircraftTypeClass const *>::DynamicVectorClass(Dynam
 // gamemd 0x513860 DynamicVectorClass<InfantryTypeClass const *>::DynamicVectorClass(DynamicVectorClass<InfantryTypeClass const *> const &) (as 0x4779E0)
 template DynamicVectorClass<InfantryTypeClass const *>::DynamicVectorClass(DynamicVectorClass<InfantryTypeClass const *> const &);
 
+// gamemd 0x511650 HouseTypeClass::HouseTypeClass(noinit_t)
+void HouseTypeClass::ConstructNoInit()
+{
+	AbstractTypeClass::ConstructNoInit(); // 0x410960
+	// The seven vtable stores are the compiler's (see the declaration).
+}
+
 // gamemd 0x512290 HouseTypeClass::Load(IStream *)
 long HouseTypeClass::Load(IStream * stream)
 {
@@ -323,9 +330,8 @@ long HouseTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	// The no-init constructor in place (0x511650): AbstractTypeClass's
-	// (0x410960), then the lists' and the object's vtables.
-	ConstructNoInit();
+	// The no-init constructor in place.
+	ConstructNoInit(); // 0x511650
 	using TriggerImage::FromId;
 	using TriggerImage::Get32;
 	using TriggerImage::Put32;

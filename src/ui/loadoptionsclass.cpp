@@ -494,6 +494,46 @@ void Widen(char const * narrow, WideChar (&wide)[0x80])
 
 } // namespace
 
+// gamemd 0x559C20 LoadOptionsClass::HasLoadableFile() (?)
+bool LoadOptionsClass::HasLoadableFile()
+{
+	FileEntryClass entry;
+	entry.LastWriteTime[0] = 0; // the stack entry's two words cleared
+	entry.LastWriteTime[1] = 0;
+	bool found = false;
+	char pattern[0x40];
+	std::snprintf(pattern, sizeof pattern, "*.%3s", Extension); // 0x829F7C; 0x7C8EF4; +0x08
+	Platform::FindData data;
+	void * const search = Platform::Find_First(pattern, &data); // 0x7E1208
+	if (search != Platform::Find_Invalid()) {
+		do {
+			if ((data.Attributes & 0x116) != 0) {
+				continue;
+			}
+			if (Platform_Stricmp(data.FileName, "SAVEGAME.NET") == 0) { // 0x7C8D20, 0x820DAC
+				continue;
+			}
+			// The found data in the layout GetFileEntry reads (the
+			// executable hands it the WIN32_FIND_DATAA itself).
+			FindFileData copy;
+			copy.FileAttributes = data.Attributes;
+			std::memcpy(copy.CreationTime, data.CreationTime, sizeof copy.CreationTime);
+			std::memcpy(copy.LastAccessTime, data.LastAccessTime, sizeof copy.LastAccessTime);
+			std::memcpy(copy.LastWriteTime, data.LastWriteTime, sizeof copy.LastWriteTime);
+			copy.FileSizeHigh = data.FileSizeHigh;
+			copy.FileSizeLow = data.FileSizeLow;
+			std::memcpy(copy.FileName, data.FileName, sizeof copy.FileName);
+			std::memcpy(copy.AlternateFileName, data.AlternateFileName, sizeof copy.AlternateFileName);
+			if (GetFileEntry(entry, &copy) && !entry.IsWrongVersion) { // slot 4 (+0x10); +0x1B5
+				found = true;
+				break;
+			}
+		} while (Platform::Find_Next(search, &data) != 0); // 0x7E120C
+	}
+	Platform::Find_Close(search); // 0x7E1300, also for INVALID_HANDLE_VALUE
+	return found;
+}
+
 // gamemd 0x5596A0 LoadOptionsClass::FillList(HWND) (?)
 void LoadOptionsClass::FillList(void * list)
 {

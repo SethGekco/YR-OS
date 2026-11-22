@@ -2,9 +2,9 @@
 
 #include "pending/seams_lobby.h"
 
-#include "runtime/pending.h"
 #include "wol/packedtext.h"
 #include "wol/playerrows.h"
+#include "wol/wdt.h"
 
 // ---- Wave 22a: the lobby dialog procedures' callees of other classes.
 
@@ -15,10 +15,11 @@ void Seam::WOL_Set_User_Accepted(Wstring const * name, int accepted)
 	WOL::Set_User_Accepted(name, accepted); // 0x77E900
 }
 
-// pending 0x7B0390 FUN_007b0390(RefCountPtr *, int)
+// Not a seam any more: wave 22u converted it (WOL::Ladder_Rules,
+// wol/wdt.cpp).
 RefCountPtr * Seam::WOL_Ladder_Rules(RefCountPtr * result, int key)
 {
-	return Pending::Call<RefCountPtr *>(0x7B0390, result, key);
+	return WOL::Ladder_Rules(result, key); // 0x7B0390
 }
 
 // ---- Wave 22a: the modem dialogs' callees of other classes.

@@ -9,6 +9,7 @@
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "pending/seams_middle.h"
+#include "wol/accept.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
@@ -237,7 +238,7 @@ void NetShare::Request_Accept()
 {
 	SessionClass::Instance.unknown_2878 = true; // +0x2878, 0xA8DAB0
 	if (WOL::Chat != nullptr) { // 0xAC116C
-		Seam::WOL_Ask_Guest_To_Accept(); // 0x7A2750
+		WOL::Ask_Guest_To_Accept(); // 0x7A2750
 		return;
 	}
 	Ask_Guest_To_Accept(); // 0x5E2340

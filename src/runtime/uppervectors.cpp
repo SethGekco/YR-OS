@@ -185,3 +185,30 @@ bool VectorClass<WorldDominationTour::Centroid>::SetCapacity(int capacity, World
 	}
 	return Set_Constructed_Capacity(*this, capacity, items);
 }
+
+// Wave 22u: out-of-line template bodies of 0x600000-0x6DFFFF over element
+// types of other ranges, each the template body again (compared by hand
+// with the converted instantiation named).
+#include "core/basicstructures.h"
+#include "runtime/indexclass.h"
+
+class HouseClass;
+class ObjectClass;
+
+// The index the event code's group missions sort their members by
+// distance with (EventClass::Group_MegaMissions holds Add_Index in line
+// and calls this growth); 0x52B570's body.
+// gamemd 0x6525A0 IndexClass<ObjectClass *>::Increase_Table_Size(int)
+template bool IndexClass<ObjectClass *>::Increase_Table_Size(int);
+// The copy ScenarioClass::StartingCells answers its list through
+// (DynamicVectorClass's assignment, this body in line); 0x478720's body.
+// gamemd 0x68C2B0 VectorClass<CellStruct>::operator=(VectorClass<CellStruct> const &)
+template VectorClass<CellStruct> & VectorClass<CellStruct>::operator=(VectorClass<CellStruct> const &);
+// SessionClass::Ally_Tournament_Squads' house list (its DynamicVectorClass
+// constructor in line, vtable 0x7E9F04); 0x5138F0's body.
+// gamemd 0x69D870 VectorClass<HouseClass *>::VectorClass(int, HouseClass * *)
+template VectorClass<HouseClass *>::VectorClass(int, HouseClass * *);
+// The program's start-up list of words (System::WinMain); 0x477EC0's body
+// (the vtable's SetCapacity, slot 2, to grow).
+// gamemd 0x6C6400 DynamicVectorClass<unsigned long>::AddItem(unsigned long const &)
+template bool DynamicVectorClass<unsigned long>::AddItem(unsigned long const &);

@@ -2045,6 +2045,6 @@ template bool VectorClass<RadarClass::TrackedObject>::operator==(VectorClass<Rad
 template int VectorClass<RadarClass::TrackedObject>::FindItemIndex(RadarClass::TrackedObject const &) const;
 // gamemd 0x658C20 DynamicVectorClass<TrackedObject>::FindItemIndex(TrackedObject const &) const
 template int DynamicVectorClass<RadarClass::TrackedObject>::FindItemIndex(RadarClass::TrackedObject const &) const;
-// gamemd 0x658C60 DynamicVectorClass<TrackedObject>::~DynamicVectorClass() (deleting; also the array form)
+// gamemd 0x658C60 DynamicVectorClass<TrackedObject>::~DynamicVectorClass() (deleting, also the array form)
 // gamemd 0x658D10 VectorClass<TrackedObject>::~VectorClass() (deleting)
 template VectorClass<RadarClass::TrackedObject>::~VectorClass();

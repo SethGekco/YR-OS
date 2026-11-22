@@ -4,7 +4,29 @@
 #include "map/mapclass.h"
 #include "techno/technoclass.h"
 
+// The 401 vectors empty (VectorClass(0, null) 0x40BD00 on each, Count 0, a
+// growth of 10); the destructor registered with atexit.
+// gamemd 0x412870 AircraftTrackerClass::Instance initializer (?)
 AircraftTrackerClass AircraftTrackerClass::Instance;
+
+// gamemd 0x4128F0 AircraftTrackerClass::~AircraftTrackerClass() (?)
+AircraftTrackerClass::~AircraftTrackerClass()
+{
+	// Each list (row by row) and then CurrentVector: Clear (slot 3) and
+	// SetCapacity (slot 2) back to the capacity it had, a fresh empty
+	// block. The members' destructors then free those blocks
+	// (CurrentVector first, then the 400 from the last).
+	for (auto & row : TrackerVectors) {
+		for (DynamicVectorClass<TechnoClass *> & vector : row) {
+			int const capacity = vector.Capacity; // +0x08
+			vector.Clear();
+			vector.SetCapacity(capacity, nullptr);
+		}
+	}
+	int const capacity = CurrentVector.Capacity; // +0x2588
+	CurrentVector.Clear();
+	CurrentVector.SetCapacity(capacity, nullptr);
+}
 CellStruct const AircraftTrackerClass::NoCell{0, 0};
 
 // gamemd 0x412AC0 AircraftTrackerClass::GetVectorIndex(CellStruct)

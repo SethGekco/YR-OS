@@ -2,7 +2,8 @@
 // 16a network pass: the constructor and destructor body, the buffers
 // handed out, the packets written, broadcast and read through the in-memory
 // queues, the socket calls over the platform's loopback, the stub slots and
-// the packet CRC (its step 0x64DE80 a pending seam the test answers).
+// the packet CRC (its step Game::Add_CRC, 0x64DE80, converted: the
+// rotate-left-and-add the expected values assume).
 // Expected values by hand from the disassembly.
 // VERIFIES 0x7B19C0
 // VERIFIES 0x7B1AB0
@@ -32,7 +33,6 @@
 #include "game/globals.h"
 #include "platform/window.h"
 #include "platform/winsock.h"
-#include "runtime/pending.h"
 #include "winsock/winsockinterfaceclass.h"
 
 #include <cstdint>
@@ -304,9 +304,6 @@ void TestCRC()
 
 int main()
 {
-	Pending::Handler crc(0x64DE80, [](unsigned * value, int word) {
-		*value = ((*value << 1) | (*value >> 31)) + static_cast<unsigned>(word);
-	});
 	Record();
 	TestConstruction();
 	TestBuffers();

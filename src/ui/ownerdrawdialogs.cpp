@@ -103,3 +103,209 @@ std::intptr_t OwnerDraw::Get_List_Item_Text(void * list, int index, Wstring * ou
 	::operator delete(block); // 0x7C8B3D
 	return answer;
 }
+
+namespace {
+
+// The block the item and window texts are read into (operator new
+// 0x7C8E17 of `bytes`). Deliberate changes, as in Get_List_Item_Text: a
+// size below 1 (a length below LB_ERR) takes one unit's room, and the
+// block's first character is zeroed (the executable does not clear it),
+// so a control that writes nothing gives an empty text.
+template<class Char>
+Char * TextBlock(int bytes)
+{
+	std::size_t const size = bytes >= static_cast<int>(sizeof(Char)) ? static_cast<std::size_t>(bytes) : sizeof(Char);
+	Char * const block = static_cast<Char *>(::operator new(size));
+	block[0] = 0;
+	return block;
+}
+
+// The item text of a list or combo box (`lengthMessage` LB_GETTEXTLEN or
+// CB_GETLBTEXTLEN, `textMessage` the owner-draw read): `out` released when
+// the length is not above 0, the text read in all the same.
+template<class Char, class Text>
+std::intptr_t ItemText(void * control, int index, Text * out, unsigned lengthMessage, unsigned textMessage)
+{
+	int const length = static_cast<int>(Platform::Send_Message(control, lengthMessage, static_cast<std::uintptr_t>(index), 0)); // 0x7E14A4
+	if (length <= 0) {
+		out->ReleaseBuffer(); // 0x7B5340 / 0x7B7040
+	}
+	// length + 2 bytes narrow, 2 length + 4 wide.
+	Char * const block = TextBlock<Char>(static_cast<int>(sizeof(Char)) * (length + 2));
+	std::intptr_t const answer = Platform::Send_Message(control, textMessage, static_cast<std::uintptr_t>(index),
+		reinterpret_cast<std::intptr_t>(block));
+	*out = block; // 0x7B48D0 / 0x7B6880
+	::operator delete(block); // 0x7C8B3D
+	return answer;
+}
+
+// A control's own text: nothing read (0 answered) when the length is not
+// above 0.
+template<class Char, class Text>
+std::intptr_t WindowText(void * window, Text * out, unsigned textMessage)
+{
+	int const length = static_cast<int>(Platform::Send_Message(window, 0x0E, 0, 0)); // WM_GETTEXTLENGTH; 0x7E14A4
+	if (length <= 0) {
+		out->ReleaseBuffer(); // 0x7B5340 / 0x7B7040
+		return 0;
+	}
+	Char * const block = TextBlock<Char>(static_cast<int>(sizeof(Char)) * (length + 2));
+	std::intptr_t const answer = Platform::Send_Message(window, textMessage, static_cast<std::uintptr_t>(length + 1),
+		reinterpret_cast<std::intptr_t>(block));
+	*out = block; // 0x7B48D0 / 0x7B6880
+	::operator delete(block); // 0x7C8B3D
+	return answer;
+}
+
+} // namespace
+
+// gamemd 0x623F60 OwnerDraw::Get_List_Item_Wide_Text(HWND, int, WideWstring *) (?)
+std::intptr_t OwnerDraw::Get_List_Item_Wide_Text(void * list, int index, WideWstring * out)
+{
+	return ItemText<WideChar>(list, index, out, 0x18A, 0x4B6); // LB_GETTEXTLEN
+}
+
+// gamemd 0x623FC0 OwnerDraw::Get_Combo_Item_Text(HWND, int, Wstring *) (?)
+std::intptr_t OwnerDraw::Get_Combo_Item_Text(void * combo, int index, Wstring * out)
+{
+	return ItemText<char>(combo, index, out, 0x149, 0x4BD); // CB_GETLBTEXTLEN
+}
+
+// gamemd 0x624020 OwnerDraw::Get_Combo_Item_Wide_Text(HWND, int, WideWstring *) (?)
+std::intptr_t OwnerDraw::Get_Combo_Item_Wide_Text(void * combo, int index, WideWstring * out)
+{
+	return ItemText<WideChar>(combo, index, out, 0x149, 0x4C3);
+}
+
+// gamemd 0x623E40 OwnerDraw::Get_Window_Text(HWND, Wstring *) (?)
+std::intptr_t OwnerDraw::Get_Window_Text(void * window, Wstring * out)
+{
+	return WindowText<char>(window, out, 0x4B5);
+}
+
+// gamemd 0x623EA0 OwnerDraw::Get_Window_Wide_Text(HWND, WideWstring *) (?)
+std::intptr_t OwnerDraw::Get_Window_Wide_Text(void * window, WideWstring * out)
+{
+	return WindowText<WideChar>(window, out, 0x4B3);
+}
+
+// gamemd 0x603DB0 OwnerDraw::SendFlag4E5(HWND, bool) (?)
+void OwnerDraw::SendFlag4E5(void * window, bool flag)
+{
+	Platform::Send_Message(window, 0x4E5, 0, flag ? 1 : 0); // 0x7E14A4
+}
+
+// gamemd 0x603E40 OwnerDraw::SetTooltipVariant(HWND, int) (?)
+void OwnerDraw::SetTooltipVariant(void * window, int variant)
+{
+	// The lookup of 0xAC1B00 inline (hash function 0xAC1B18).
+	OwnerDrawDialogElement * const element = Dialogs.Find(window);
+	if (element != nullptr) {
+		element->SetTooltipVariant(variant); // +0xC0
+	}
+}
+
+// gamemd 0x60CBA0 OwnerDraw::EnableTopPanelAnimation(HWND) (?)
+void OwnerDraw::EnableTopPanelAnimation(void * window)
+{
+	OwnerDrawDialogElement * const element = Dialogs.Find(window);
+	if (element != nullptr) {
+		element->SetHasTopPanelAnimation(true); // +0xD5
+	}
+}
+
+// gamemd 0x60CC00 OwnerDraw::DisableTopPanelAnimation(HWND) (?)
+void OwnerDraw::DisableTopPanelAnimation(void * window)
+{
+	OwnerDrawDialogElement * const element = Dialogs.Find(window);
+	if (element != nullptr) {
+		element->SetHasTopPanelAnimation(false);
+	}
+}
+
+#include "text/stringtable.h"
+
+// gamemd 0x603F60 OwnerDraw::GetDialogTooltip(HWND, HWND) (?)
+WideWstring OwnerDraw::GetDialogTooltip(void * dialog, void * control)
+{
+	TooltipQuery query{control, -1, WideWstring()}; // the text first (0x7B66C0)
+	Platform::Send_Message(dialog, 0x4E9, 0, reinterpret_cast<std::intptr_t>(&query)); // 0x7E14A4
+	return query.Text; // 0x7B6720, then 0x7B6760 on the query's
+}
+
+// gamemd 0x604060 OwnerDraw::GetTooltipString(HWND, HWND) (?)
+WideWstring OwnerDraw::GetTooltipString(void * dialog, void * control)
+{
+	char const * const label = GetTooltipStringLabel(dialog, control); // 0x6040B0
+	if (label != nullptr) {
+		return WideWstring(StringTable::LoadString(label, nullptr, "D:\\ra2mdpost\\ownrdraw.cpp", 0x7A5)); // 0x734E60; 0x7B66D0
+	}
+	return WideWstring(u""); // 0x887734
+}
+
+// gamemd 0x6247D0 OwnerDraw::Copy_List_Cell(NetShare::ListCell *, NetShare::ListCell const &) (?)
+NetShare::ListCell * OwnerDraw::Copy_List_Cell(void * self, NetShare::ListCell const & other)
+{
+	// Kind, Label and Text (0x7B6720 each), Color, Image, Extra: the
+	// member-wise copy.
+	return new (self) NetShare::ListCell(other);
+}
+
+// gamemd 0x624460 OwnerDraw::Destroy_List_Cell(NetShare::ListCell *) (?)
+void OwnerDraw::Destroy_List_Cell(NetShare::ListCell * cell)
+{
+	// Text (+0x08), then Label (+0x04): 0x7B6760 each.
+	cell->~ListCell();
+}
+
+#include <cstring>
+
+// gamemd 0x6244E0 OwnerDraw::ListCellArray::Clear() (?)
+void OwnerDraw::ListCellArray::Clear()
+{
+	for (int i = 0; i < Count; ++i) {
+		Items[i].~ListCell(); // +0x08, then +0x04 (0x7B6760)
+	}
+	Count = 0;
+}
+
+// gamemd 0x624810 OwnerDraw::ListCellArray::Grow() (?)
+bool OwnerDraw::ListCellArray::Grow()
+{
+	if (Count < Capacity) {
+		return false;
+	}
+	int const capacity = Count * 2 >= 10 ? Count * 2 : 10;
+	std::size_t const bytes = static_cast<std::size_t>(capacity) * sizeof(NetShare::ListCell);
+	void * const block = ::operator new(bytes); // 0x7C8E17 (not checked)
+	std::memset(block, 0, bytes);
+	if (Items != nullptr) {
+		// The cells moved bytewise; the old block freed without destructors.
+		std::memcpy(block, static_cast<void const *>(Items), static_cast<std::size_t>(Count) * sizeof(NetShare::ListCell));
+	}
+	::operator delete(static_cast<void *>(Items)); // 0x7C8B3D
+	Capacity = capacity;
+	Items = static_cast<NetShare::ListCell *>(block);
+	return true;
+}
+
+// gamemd 0x6248A0 OwnerDraw::ListCellArray::Shrink() (?)
+bool OwnerDraw::ListCellArray::Shrink()
+{
+	if (Count * 3 > Capacity) {
+		return false;
+	}
+	int const half = Capacity / 2; // cdq; sub; sar: toward zero
+	int const capacity = half >= 10 ? half : 10;
+	if (capacity >= Capacity) {
+		return false;
+	}
+	void * const block = ::operator new(static_cast<std::size_t>(capacity) * sizeof(NetShare::ListCell)); // 0x7C8E17
+	if (Items != nullptr) {
+		std::memcpy(block, static_cast<void const *>(Items), static_cast<std::size_t>(Count) * sizeof(NetShare::ListCell));
+	}
+	::operator delete(static_cast<void *>(Items)); // 0x7C8B3D
+	Items = static_cast<NetShare::ListCell *>(block);
+	Capacity = capacity;
+	return true;
+}

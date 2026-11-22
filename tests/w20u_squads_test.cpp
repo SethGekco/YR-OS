@@ -22,7 +22,8 @@
 // 2500); WallOwner set unless the country is MultiplayPassive; every house
 // and the Special house (the country named "Special") allied both ways;
 // the chat recipients all on; no lab, no secret boon. The starting units
-// (Create_Units, 0x6886B0, a handler counting calls) are not made.
+// (Create_Units, 0x6886B0, converted) are not made: no foot object comes
+// to be.
 // Expected values by hand from the disassembly.
 // VERIFIES 0x69B170
 // VERIFIES 0x686890
@@ -30,10 +31,10 @@
 #include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
+#include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
-#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -135,8 +136,6 @@ void TestSquads(World & world)
 	Unsorted::ScenarioInit = 0;
 }
 
-int CreateUnitCalls = 0;
-
 void TestPrepareHouses(World & world)
 {
 	world.Reset();
@@ -174,12 +173,11 @@ void TestPrepareHouses(World & world)
 	BuildingClass::SecretLabs.Clear();
 	Unsorted::ScenarioInit = 1;
 	Unsorted::CurrentFrame = 1234;
-	CreateUnitCalls = 0;
-	Pending::Handler units(0x6886B0, [](bool) { ++CreateUnitCalls; });
+	int const feet = FootClass::Array.Count;
 
 	ScenarioClass::Prepare_Houses(true);
 
-	Check("no starting units in Armageddon mode", CreateUnitCalls == 0);
+	Check("no starting units in Armageddon mode", FootClass::Array.Count == feet);
 	Check("ScenarioInit kept", Unsorted::ScenarioInit == 1);
 	bool owners = true;
 	for (HouseClass & house : four.House) {

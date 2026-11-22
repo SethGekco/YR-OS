@@ -7,7 +7,8 @@
 
 #include <new>
 
-DynamicVectorClass<LineTrail *> LineTrail::Array;
+// gamemd 0x5569A0 LineTrail::Array initializer (?)
+DynamicVectorClass<LineTrail *> LineTrail::Array; // 0xABCB78
 
 namespace {
 

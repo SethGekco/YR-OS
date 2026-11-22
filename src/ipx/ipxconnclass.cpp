@@ -49,7 +49,10 @@ IPXConnClass::IPXConnClass(int numsend, int numreceive, int maxlen, unsigned sho
 	unknown_60 = 0;
 }
 
-// gamemd 0x53F850 IPXConnClass::~IPXConnClass() (the deleting one, slot 0; the body is that of ConnectionClass, 0x48BEE0)
+// The deleting destructor (slot 0): IPXConnClass's vtable, then the body
+// of ConnectionClass's (0x48BEE0). (Its marker carried a ';' before wave
+// 22b, which the ledger's pattern does not take.)
+// gamemd 0x53F850 IPXConnClass::~IPXConnClass()
 IPXConnClass::~IPXConnClass() = default;
 
 // gamemd 0x53F4F0 IPXConnClass::Configure(unsigned short, int, int, int, int, int, int) (?)

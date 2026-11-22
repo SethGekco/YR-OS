@@ -44,6 +44,7 @@
 
 #include <cstdarg>
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <vector>
@@ -374,44 +375,6 @@ void WOL::Report_Connection_Failures()
 
 namespace {
 
-// MERGE: SessionClass's int unknown_2F4C[8] (+0x2F4C, 0xA8E184),
-// unknown_2F6C[8] (+0x2F6C, 0xA8E1A4) and unknown_2FEC (+0x2FEC, 0xA8E224)
-// are not declared yet: read through these guards, which take the
-// session's fields once they exist and a stand-in of the same shape until
-// then (NEEDS in the wave 22w report).
-template<class S>
-int * Pair_Words_Of(S & session)
-{
-	if constexpr (requires { session.unknown_2F4C; }) {
-		return session.unknown_2F4C;
-	} else {
-		static int words[8] = {};
-		return words;
-	}
-}
-
-template<class S>
-int * Keepalive_Rows_Of(S & session)
-{
-	if constexpr (requires { session.unknown_2F6C; }) {
-		return session.unknown_2F6C;
-	} else {
-		static int rows[8] = {};
-		return rows;
-	}
-}
-
-template<class S>
-int & Keepalive_Count_Of(S & session)
-{
-	if constexpr (requires { session.unknown_2FEC; }) {
-		return session.unknown_2FEC;
-	} else {
-		static int count = 0;
-		return count;
-	}
-}
-
 // The narrow name of the player in lobby row `row` (0xA8DA90; 0x7350C0).
 char const * Row_Name(int row)
 {
@@ -422,31 +385,27 @@ char const * Row_Name(int row)
 
 int * WOL::Session_Pair_Words()
 {
-	return Pair_Words_Of(SessionClass::Instance);
+	return SessionClass::Instance.unknown_2F4C; // +0x2F4C, 0xA8E184
 }
 
 int * WOL::Keepalive_Rows()
 {
-	return Keepalive_Rows_Of(SessionClass::Instance);
+	return SessionClass::Instance.unknown_2F6C; // +0x2F6C, 0xA8E1A4
 }
 
 int & WOL::Keepalive_Count()
 {
-	return Keepalive_Count_Of(SessionClass::Instance);
+	return SessionClass::Instance.unknown_2FEC; // +0x2FEC, 0xA8E224
 }
 
 unsigned short WOL::Row_Send_Port(int row)
 {
-	unsigned short port = 0;
-	std::memcpy(&port, reinterpret_cast<unsigned char const *>(SessionClass::Instance.unknown_2E18) + row * 2, 2);
-	return port;
+	return SessionClass::Instance.SendPorts[row]; // +0x2E18, 0xA8E050
 }
 
 void WOL::Set_Row_Send_Port(int row, unsigned short port)
 {
-	// The words at 0xA8E050 (+0x2E18, a word per row): SessionClass
-	// declares the sixteen bytes as four ints.
-	std::memcpy(reinterpret_cast<unsigned char *>(SessionClass::Instance.unknown_2E18) + row * 2, &port, 2);
+	SessionClass::Instance.SendPorts[row] = port; // +0x2E18, 0xA8E050
 }
 
 // gamemd 0x793BB0 WOL::Send_Keepalives() (?)
@@ -473,10 +432,296 @@ void WOL::Send_Keepalives()
 	}
 }
 
-// pending 0x793D20 WOL::Start_Talking_To(int, int, int) (?)
+namespace {
+
+// A node's address (+0x28) as the IPX code reads it.
+IPXAddressClass & Node_Address(NodeNameType * node)
+{
+	return *reinterpret_cast<IPXAddressClass *>(node->Address); // +0x28
+}
+
+// A countdown on the system clock started now with `ticks` (the
+// executable copies a stack temporary's StartTime and Clock words).
+void Restart(CDTimerClass & timer, int ticks)
+{
+	timer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+	timer.TimeLeft = ticks;
+}
+
+// The public game options the chat object is sent (slot +0x3C), logged
+// first. Deliberate change: nothing without a chat object (the executable
+// calls through it unchecked; it is there whenever the internet game
+// starts).
+void Send_Public_Options(char * text)
+{
+	Debug::Log("Sending public options string %s\n", text); // 0x831B60
+	if (WOL::Chat != nullptr) { // 0xAC116C
+		WOL::Chat->RequestPublicGameOptions(text);
+	}
+}
+
+// "Z1", the result character ('0' + result) and `name` (narrow; nothing
+// for a null name), into `text` of 0x100 bytes. Deliberate change: the
+// name is cut to the buffer (strcpy in the executable).
+void Result_Text(char * text, char result, char const * name)
+{
+	text[0] = 'Z';
+	text[1] = '1';
+	text[2] = result;
+	text[3] = 0;
+	if (name != nullptr) {
+		std::strncpy(text + 3, name, 0x100 - 4);
+		text[0xFF] = 0;
+	}
+}
+
+} // namespace
+
+// gamemd 0x793D20 WOL::Start_Talking_To(int, int, int) (?)
 bool WOL::Start_Talking_To(int other, int slot, int retries)
 {
-	return Pending::Call<bool>(0x793D20, other, slot, retries);
+	SessionClass & session = SessionClass::Instance;
+	IPXManagerClass & ipx = IPXManagerClass::Instance; // 0xA8E9C0
+	FirewallHelperClass & firewall = FirewallHelperClass::Instance; // 0xABFEC8
+	int * const results = session.unknown_2C14; // +0x2C14, 0xA8DE4C: the connection results
+	// The try's countdown and the probe's, read off the clock with nothing
+	// left.
+	CDTimerClass tryTimer;
+	Restart(tryTimer, 0);
+	CDTimerClass probeTimer;
+	Restart(probeTimer, 0);
+	bool mangling = true;
+	int length = 0;
+	IPXAddressClass from; // 0x53ECB0
+	int index = 0;        // the global message looked at
+	Debug::Log("Start_Talking_To player %d, retries = %d\n", other, retries); // 0x84C2E4
+	bool gotIt = false;
+	char text[0x100];
+
+	// The node of the other player's row: the last of its name (without
+	// case; the count read each round).
+	int found = -1;
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) { // 0xA8DA84
+		char const * const node = WideToCharRing(NodeNameType::Array.Items[i]->Name); // 0x7350C0
+		if (Game_stricmp(node, Row_Name(other)) == 0) { // 0x7C8D20
+			found = i;
+		}
+	}
+	if (found == -1) {
+		Result_Text(text, '0', nullptr); // "Z10"
+		Send_Public_Options(text);
+		Debug::Log("session_players_index == %d, returning false from Start_Talking_To.\n", found); // 0x84C29C
+		return false;
+	}
+
+	// No port mangling behind the same NAT (Allocate_Ports' names), nor
+	// when both firewalls are of no kind or of the plain kind (bit 0).
+	for (int i = 0; i < 8 && session.SameNatNames[i][0] != 0; ++i) { // +0x2E28, 0xA8E060, 0x24 apart
+		if (Game_stricmp(session.SameNatNames[i], Row_Name(other)) == 0) {
+			Debug::Log("Behind the same NAT, mangling == false\n"); // 0x84C274
+			mangling = false;
+			break;
+		}
+	}
+	unsigned const theirs = session.PlayerFirewall[other]; // +0x29F4, 0xA8DC2C
+	unsigned const mine = firewall.Behavior & 0xFFFF;    // its low word
+	if (mangling && (theirs == 0 || (theirs & 1) != 0) && (mine == 0 || (mine & 1) != 0)) {
+		Debug::Log("Both have crap firewalls, or modems, or somesuch. mangling = false\n"); // 0x84C230
+		mangling = false;
+	}
+
+	int trying = 0;
+	unsigned short seen = 0;     // the other side's port as last seen
+	unsigned short told = 0;     // the port told to the other side
+	for (;;) {
+		Debug::Log("Sending keep alive packets\n"); // 0x84C214
+		Send_Keepalives(); // 0x793BB0
+		if (!mangling) {
+			unsigned short const port = session.Ports[found]; // +0x307A, 0xA8E2B2
+			Debug::Log("Easy mangling, Session.OtherPlayersMangledPorts[%d] = %d\n", other, port); // 0x84C1D8
+			session.SendPorts[other] = port; // +0x2E18, 0xA8E050
+		} else {
+			unsigned const behavior = firewall.Behavior & 0xFFFF;
+			unsigned short port = 0;
+			Debug::Log("Raw firewall behavior is %d\n", behavior); // 0x84C1B8
+			bool workOut = true;
+			if ((behavior & 0x40) == 0) {
+				// No destination port delta: the port of an earlier
+				// connection to the same address (the last keepalive row
+				// there), if any.
+				Debug::Log("No destination port delta - looking for earlier connections at the same address\n"); // 0x84C164
+				for (int k = 0; k < Keepalive_Count(); ++k) { // 0xA8E224, read each round
+					int const row = Keepalive_Rows()[k]; // 0xA8E1A4
+					IPXAddressClass const copy = Node_Address(session.PlayerRowNodes[row]); // a 12-byte copy
+					if (copy.IsSameNode(Node_Address(session.PlayerRowNodes[other]))) { // 0x53EF30
+						port = static_cast<unsigned short>(Session_Pair_Words()[row]); // 0xA8E184, the low word
+						Debug::Log("Found old connection port number to use - port number %d\n", port); // 0x84C128
+					}
+				}
+				workOut = port == 0;
+			}
+			if (workOut) {
+				// This player's next mangled port from its own node's.
+				Debug::Log("Work out what my port will be.\n"); // 0x84C108
+				for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+					char const * const node = WideToCharRing(NodeNameType::Array.Items[i]->Name);
+					if (Game_stricmp(node, InitialValues::g_b73e40.PeekBuffer()) == 0) { // 0xB73E40; 0x7B5400
+						unsigned short const own = session.Ports[i];
+						Debug::Log("My default port = %d\n", own); // 0x84C0F0
+						port = firewall.Next_Mangled_Port(own); // 0x5DA0B0
+						Debug::Log("My mangled port = %d\n", port); // 0x84C0D8
+						break;
+					}
+				}
+			}
+			// "Z4" and the port, privately to each listed user of the other
+			// player's name.
+			char const * const name = Row_Name(other);
+			for (int u = 0; u < Users.Count; ++u) { // 0xB77900, read each round
+				TUser & user = Users.Items[u]; // 0x6C bytes each
+				if (Game_stricmp(name, user.name) == 0) { // +0x24
+					char portText[0x100];
+					portText[0] = 'Z';
+					portText[1] = '4';
+					std::sprintf(portText + 2, "%d", port); // 0x7C8EF4; 0x817F6C
+					Debug::Log("Sending string %s to user %s\n", portText, name); // 0x84BEB8
+					if (Chat != nullptr) { // see Send_Public_Options
+						Chat->RequestPrivateGameOptions(&user, portText); // slot +0x38
+					}
+				}
+			}
+			told = port;
+		}
+
+		// The other side's port awaited (360 ticks, 240 from the second try
+		// on): with mangling a word other than the one seen last; without,
+		// any word but 0.
+		Restart(tryTimer, trying > 0 ? 0xF0 : 0x168);
+		while (tryTimer.GetSystemTimeLeft() != 0) {
+			bool const arrived = mangling ? session.SendPorts[other] != seen : session.SendPorts[other] != 0;
+			if (arrived) {
+				break;
+			}
+			Pump(); // 0x77F900
+		}
+		seen = session.SendPorts[other];
+		if (seen != 0) {
+			Debug::Log("Session.OtherPlayersMangledPorts[%d] != 0\n", other); // 0x84C0AC
+			session.Ports[found] = session.SendPorts[other];
+			Node_Address(NodeNameType::Array.Items[found]).SetPort(session.SendPorts[other]); // 0x53F200
+			Node_Address(session.PlayerRowNodes[other]).SetPort(session.SendPorts[other]);
+			// NET_PORT_PROBE (0x29) with this player's nickname, 0x2F bytes.
+			GlobalPacketType probe{};
+			probe.Command = 0x29;
+			std::strncpy(probe.Name, InitialValues::g_b73e40.PeekBuffer(), sizeof(probe.Name) - 1); // strcpy (bounded here)
+			if ((firewall.Behavior & 8) != 0 && (session.PlayerFirewall[other] & 8) == 0) {
+				Debug::Log("Doing the netgear sleep thing\n"); // 0x84C08C
+				CDTimerClass sleep;
+				Restart(sleep, 0xF0);
+				while (sleep.GetSystemTimeLeft() != 0) {
+					Pump();
+				}
+			}
+			Debug::Log("Sending NET_PORT_PROBE packet to %s at port %d\n", Row_Name(other), session.Ports[found]); // 0x84C05C
+			Restart(tryTimer, 0x168);
+			Restart(probeTimer, 0);
+			for (;;) {
+				// The probe every 30 ticks.
+				if (probeTimer.GetSystemTimeLeft() == 0) {
+					Debug::Log("Sending NET_PORT_PROBE packet to player %S\n", session.PlayerRowNodes[other]->Name); // 0x84C030
+					ipx.Send_Named_Message(&probe, 0x2F, 0, session.PlayerRowNodes[other]->Name); // 0x541260
+					Restart(probeTimer, 0x1E);
+				}
+				Pump();
+				bool look = gotIt;
+				if (!gotIt) {
+					if (index >= ipx.Global_Num_Receive()) { // 0x5422F0
+						index = 0;
+					}
+					// The executable's buffer is 0x1C8 bytes.
+					struct
+					{
+						GlobalPacketType Packet;
+						unsigned char Slack;
+					} in{};
+					unsigned short product = 0;
+					if (ipx.Get_Global_Message(index, &in, &length, &from, &product, nullptr) != 0 // 0x5413B0
+						&& product == 0xAA04) {
+						bool mark = true;
+						if (in.Packet.Command == 0x29) {
+							Debug::Log("Got NET_PORT_PROBE packet\n"); // 0x84C014
+							if (Node_Address(NodeNameType::Array.Items[found]).IsSameNode(from)
+								&& Game_stricmp(Row_Name(other), in.Packet.Name) == 0) {
+								// The other side's probe got through: told
+								// (result 0x0B, ';'), its box ticked, a
+								// keepalive to it set up.
+								Debug::Log("Got NET_PORT_PROBE packet from %s\n", in.Packet.Name); // 0x84BFF0
+								char got[0x100];
+								in.Packet.Name[sizeof(in.Packet.Name) - 1] = 0; // deliberate: the name ended
+								Result_Text(got, ';', in.Packet.Name);
+								Send_Public_Options(got);
+								// Deliberate change: past the eight boxes nothing
+								// (the executable indexes on).
+								if (found >= 0 && found < NodeNameType::Array.Count && found < 8) {
+									if (void * const dialog = UI::FindDialog(0x130)) { // 0x775940
+										void * const box = Platform::Get_Dialog_Item(dialog, NodeCheckIds[found]); // 0x84A1F0; 0x7E14A8
+										NodeConnected[found] = 1; // 0xB75F54
+										Platform::Send_Message(box, 0xF1, 1, 0); // BM_SETCHECK; 0x7E14A4
+										Platform::Post_Message(dialog, 0x0F, 0, 0); // WM_PAINT; 0x7E14AC
+									}
+								}
+								// Deliberate change: a ninth keepalive is not kept
+								// (the executable writes past the eight).
+								if (Keepalive_Count() < 8) {
+									Keepalive_Rows()[Keepalive_Count()] = other;
+									Restart(session.unknown_2F8C[Keepalive_Count()], 0x4B0); // +0x2F8C, 0xA8E1C4
+									++Keepalive_Count();
+								}
+								gotIt = true;
+								Session_Pair_Words()[other] = told; // 0xA8E184
+							}
+						} else if (in.Packet.Command != 0x0D) {
+							mark = false; // left for its reader, not marked read
+						}
+						if (mark) {
+							ipx.Mark_Global_Read(index); // 0x5413F0
+							look = gotIt;
+						}
+					}
+				}
+				if (look && results[slot] == 0x0B) {
+					Debug::Log("Got connection result - my packet must have got through\n"); // 0x84BFB4
+					break;
+				}
+				// A later try reported by the other side (results 1 to 10
+				// are tries): this side goes on from the try before it.
+				int const result = results[slot];
+				if (result >= 1 && result < 0x0B && result - 1 > trying) {
+					Debug::Log("Other player is trying again - their_try = %d\n", result - 1); // 0x84BF84
+					trying = result - 2;
+					break;
+				}
+				++index;
+				if (tryTimer.GetSystemTimeLeft() == 0) {
+					break;
+				}
+			}
+		}
+
+		if (gotIt && results[slot] == 0x0B) {
+			Debug::Log("gotit && Session.ConnectionResults[completion_index] == CONNRESULT_CONNECTED\n"); // 0x84BF18
+			return true;
+		}
+		if (trying >= retries) {
+			Debug::Log("trying >= retries\n"); // 0x84BF04
+			return gotIt;
+		}
+		// The next try announced: "Z1", '1' + the try, the other's name.
+		++trying;
+		Result_Text(text, static_cast<char>(trying + '1'), Row_Name(other));
+		Send_Public_Options(text);
+		Debug::Log("Trying again - trying = %d\n", trying); // 0x84BF68
+	}
 }
 
 // gamemd 0x7947B0 WOL::Verify_Connection_Paths() (?)
@@ -491,7 +736,7 @@ bool WOL::Verify_Connection_Paths()
 	if (session.unknown_2E14 == 0) { // 0xA8E04C, the connection pairs
 		return false;
 	}
-	Seam::SessionClass_Allocate_Ports(&session); // 0x69BD60
+	session.Allocate_Ports(); // 0x69BD60
 	if (NodeNameType::Array.Count > 0) { // 0xA8DA84
 		// This player's own box ticked on the verification dialog.
 		if (void * const dialog = UI::FindDialog(0x130)) { // 0x775940

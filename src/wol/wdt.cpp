@@ -3,9 +3,12 @@
 
 #include "wol/wdt.h"
 
-#include "runtime/pending.h"
+#include "graphics/surface.h"
+#include "shell/msanim.h"
+
 
 rc_ptr<WDTState> WOL::CurrentWDTState; // 0xB77F58
+rc_ptr<WorldDominationTour::Campaign> WOL::CurrentCampaign; // 0xB77F68
 WideChar * WOL::WDTTerritoryName = nullptr; // 0xB75E50
 
 // gamemd 0x76F020 rc_ptr<WorldDominationTour::GameOption>::operator->() const (?)
@@ -259,10 +262,70 @@ Wstring const & WOL::WDT_Side_Code(int side)
 	}
 }
 
-// pending 0x76AFC0 WDTState::~WDTState()
+// gamemd 0x76AFC0 WDTState::~WDTState()
 WDTState::~WDTState()
 {
-	Pending::Call<void>(0x76AFC0, this);
+	// The vtable store (0x7F7250), then the territory vector's Clear
+	// (+0x2C, its slot 3, 0x76B710: Count 0, the item block deleted
+	// through its first item's vtable when the vector owns it, Items,
+	// IsAllocated and Capacity cleared). The vector is kept as bytes here
+	// and no converted code fills it, so there is nothing to free.
+	if (unknown_0C != nullptr) {
+		::operator delete(unknown_0C); // 0x7C8B3D
+	}
+	if (unknown_08 != nullptr) {
+		::operator delete(unknown_08);
+	}
+	if (unknown_10 != nullptr) {
+		::operator delete(unknown_10);
+	}
+	if (Grid != nullptr) { // +0x44
+		for (int row = 0; row < unknown_24; ++row) { // +0x24, read each round
+			if (Grid[row] != nullptr) {
+				::operator delete(Grid[row]);
+			}
+		}
+		::operator delete(static_cast<void *>(Grid));
+	}
+	// VectorClass's destructor for the vector (its vtable 0x7F7230; with
+	// the block already gone it only clears Items, IsAllocated and
+	// Capacity), then RefCounted's (0x65D660).
+}
+
+// gamemd 0x76B0A0 WDTState::Build_Grid(unsigned char const *, unsigned) (?)
+bool WDTState::Build_Grid(unsigned char const * bits, unsigned length)
+{
+	unsigned const width = static_cast<unsigned>(unknown_20);  // +0x20
+	unsigned const height = static_cast<unsigned>(unknown_24); // +0x24
+	if (length * 4u < width * height) { // shl 2; imul; unsigned compare
+		return false;
+	}
+	// The row table: height * 4 bytes in the executable, a pointer per row
+	// here. The table already there (if any) is not freed (quirk kept).
+	Grid = static_cast<unsigned char **>(::operator new(height * sizeof(unsigned char *))); // 0x7C8E17
+	for (unsigned row = 0; row < static_cast<unsigned>(unknown_24); ++row) { // read each round
+		Grid[row] = static_cast<unsigned char *>(::operator new(unknown_20)); // not zeroed
+	}
+	unsigned byte = 0;
+	unsigned phase = 0; // which two bits of the byte, from the low end
+	for (unsigned row = 0; row < static_cast<unsigned>(unknown_24); ++row) {
+		for (unsigned cell = 0; cell < static_cast<unsigned>(unknown_20); ++cell) {
+			// Deliberate change: the check above counts cells, not the
+			// skipped part-bytes, so the executable can read past `length`
+			// (the packet's following bytes); those read as 0 here.
+			unsigned char const source = byte < length ? bits[byte] : 0;
+			Grid[row][cell] = static_cast<unsigned char>((source >> (phase * 2)) & 3);
+			if (++phase == 4) {
+				phase = 0;
+				++byte;
+			}
+		}
+		if (phase != 0) { // the next row on a fresh byte
+			phase = 0;
+			++byte;
+		}
+	}
+	return true;
 }
 
 // gamemd 0x7B0210 WOL::Current_WDT_State() (?)
@@ -329,3 +392,94 @@ template int VectorClass<rc_ptr<WorldDominationTour::Territory>>::GetItemIndex(r
 // gamemd 0x76BA50 VectorClass<rc_ptr<WDTTerritory>>::GetItemIndex(rc_ptr<WDTTerritory> const *) const
 // gamemd 0x76B740 VectorClass<rc_ptr<WDTTerritory>>::GetItemIndex(rc_ptr<WDTTerritory> const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<rc_ptr<WDTTerritory>>::GetItemIndex(rc_ptr<WDTTerritory> const *) const;
+
+// gamemd 0x76EA20 WorldDominationTour::Selection::Set_Name(WideWstring const &, int) (?)
+void WorldDominationTour::Selection::Set_Name(WideWstring const & text, int unused)
+{
+	(void)unused; // pushed as 0 by every caller; `ret 8`
+	if (NameText != nullptr) { // +0x47C
+		Remove(NameText); // 0x5D1D80; it deletes the text
+		DSurface::Hidden->CopyFromPart(&Layout->NameBox, DSurface::Alternate, &Layout->NameBox, false, true); // 0x88730C slot 2; 0x887310; +0x45C, +0x7C
+		AddDirtyRect(&Layout->NameBox); // 0x5D1FD0
+		NameText = nullptr;
+	}
+	if (text.Length() != 0) { // 0x7B71B0; unsigned above 0
+		WideWstring const copy(text); // 0x7B6720, in the argument's own slot
+		// operator new (0x34 bytes, 0x7C8E17), then 0x5CD330 when it is
+		// not null (the executable keeps null and calls SetKeep on it).
+		NameText = new MSBitPrintAnim(copy, Layout->NameBox, true);
+		NameText->SetKeep(true); // 0x5CD3C0
+		Add(NameText); // 0x5D1C20
+	} // ~WideWstring 0x7B6760
+}
+
+// gamemd 0x76EAF0 WorldDominationTour::Selection::Set_Hint(WideWstring const &) (?)
+void WorldDominationTour::Selection::Set_Hint(WideWstring const & text)
+{
+	RectangleStruct box = Layout->HintBox; // +0x45C, +0x8C, copied first
+	if (HintText != nullptr) { // +0x480
+		Remove(HintText); // 0x5D1D80
+		DSurface::Hidden->CopyFromPart(&box, DSurface::Alternate, &box, false, true); // 0x88730C slot 2
+		AddDirtyRect(&box); // 0x5D1FD0
+		HintText = nullptr;
+	}
+	if (text.Length() != 0) { // 0x7B71B0
+		WideWstring const copy(text); // 0x7B6720
+		HintText = new MSBitPrintAnim(copy, box, false); // 0x7C8E17, 0x5CD330; not centred
+		HintText->SetKeep(true); // 0x5CD3C0
+		Add(HintText); // 0x5D1C20
+	} // 0x7B6760
+}
+
+// gamemd 0x766060 WorldDominationTour::Conflict::Key() const (?)
+int WorldDominationTour::Conflict::Key() const
+{
+	if (unknown_08.Pointer == nullptr) { // +0x0C
+		return 0;
+	}
+	return static_cast<ConflictTarget const *>(unknown_08.Pointer)->Key; // the pointee's +0x08
+}
+
+// Not a game function here: the executable's 0x765600 frees the campaign's
+// parts, which nothing converted builds.
+WorldDominationTour::Campaign::~Campaign()
+{
+}
+
+// gamemd 0x765380 WorldDominationTour::Campaign::Find_Conflict(int) (?)
+ConflictCursor WorldDominationTour::Campaign::Find_Conflict(int key)
+{
+	ConflictCursor cursor(&Conflicts, 0); // vtable 0x7F6F9C; the vector at +0x18
+	while (cursor.IsValid()) { // slot 1 (0x7F6FA0)
+		if (cursor.Vector->Items[cursor.Index].Pointer == nullptr) {
+			// Deliberate change: an empty item (where the executable reads
+			// its +0x0C through null) does not match.
+			cursor.Next();
+			continue;
+		}
+		if (static_cast<Conflict const *>(cursor.Vector->Items[cursor.Index].Pointer)->Key() == key) { // 0x766060
+			break;
+		}
+		cursor.Next(); // slot 2
+	}
+	return cursor;
+}
+
+// gamemd 0x7B0390 WOL::Ladder_Rules(RefCountPtr *, int) (?)
+RefCountPtr * WOL::Ladder_Rules(RefCountPtr * result, int key)
+{
+	RefCounted * target = nullptr;
+	auto * const campaign = static_cast<WorldDominationTour::Campaign *>(CurrentCampaign.Pointer); // 0xB77F6C
+	if (campaign != nullptr) {
+		ConflictCursor const cursor = campaign->Find_Conflict(key); // 0x765380
+		if (cursor.IsValid()) { // slot 1
+			auto const * const conflict =
+				static_cast<WorldDominationTour::Conflict const *>(cursor.Vector->Items[cursor.Index].Pointer);
+			target = conflict->unknown_08.Pointer; // +0x0C
+		}
+		// Otherwise an empty pointer (0x65D430, vtable 0x7EBFA4) is the
+		// source, destroyed after (0x65D460).
+	}
+	result->Assign(target); // 0x65D480
+	return result;
+}

@@ -18,7 +18,8 @@
 // run out. The rows' text in the slot list is BuildRowsText's (verified
 // by w21k_lobbyrows_test), built again here. The accept request's
 // internet path runs the real WOL::Ask_Guest_To_Accept (converted in wave
-// 22w; checked by its effects here), its lower-casing seam 0x7B7740 handled.
+// 22w; checked by its effects here), with the real lower-casing 0x7B7740
+// (wave 22u).
 // VERIFIES 0x5DAF30
 // VERIFIES 0x5DB600
 // VERIFIES 0x5DB650
@@ -579,27 +580,16 @@ void TestAccept()
 	// and names no node, so its mark is -1: the start button (0x59F) is
 	// sent 0x4DC with 1 and the joiner text printed to the chat output,
 	// which is looked for on the top dialog (0x53F, none here) and so not
-	// printed. The wide lower-casing (0x7B7740) is a seam: ASCII here.
+	// printed. The wide lower-casing (0x7B7740) is real (wave 22u).
 	W19nFakeChat chat;
 	WOL::Chat = &chat;
-	int lowered = 0;
-	Pending::Handler lower(0x7B7740, [&lowered](WideWstring const * text) -> WideWstring {
-		++lowered;
-		std::u16string copy(WideWstring(*text).PeekBuffer());
-		for (char16_t & c : copy) {
-			if (c > 0x40 && c < 0x5B) {
-				c = static_cast<char16_t>(c + 0x20);
-			}
-		}
-		return WideWstring(copy.c_str());
-	});
 	Wstring const nickname(InitialValues::g_b73e40);
 	InitialValues::g_b73e40 = "";
 	Messages.clear();
 	ItemDialogs.clear();
 	session.unknown_2878 = false;
 	NetShare::Request_Accept();
-	Check("accept: WOL, a guest: the start button sent 0x4DC with 1", session.unknown_2878 && lowered == 1
+	Check("accept: WOL, a guest: the start button sent 0x4DC with 1", session.unknown_2878
 		&& Messages == std::vector<std::string>{"1439 1244 0 1"});
 	Check("accept: WOL, the button then the chat output looked for on the top dialog",
 		ItemDialogs == std::vector<void *>{Lobby, Lobby});
@@ -609,7 +599,7 @@ void TestAccept()
 	ItemDialogs.clear();
 	session.unknown_2878 = false;
 	NetShare::Request_Accept();
-	Check("accept: WOL, the host: nothing sent", session.unknown_2878 && lowered == 2 && Messages.empty()
+	Check("accept: WOL, the host: nothing sent", session.unknown_2878 && Messages.empty()
 		&& ItemDialogs == std::vector<void *>{Lobby});
 	InitialValues::g_b73e40 = nickname;
 	WOL::Chat = nullptr;

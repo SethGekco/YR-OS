@@ -4,9 +4,13 @@
 #include "house/houseclass.h"
 #include "ipx/commbufferclass.h"
 #include "ipx/ipxconnclass.h"
+#include "event/netqueue.h"
+#include "game/game.h"
 #include "ipx/ipxglobalconnclass.h"
+#include "mpgamemode/mpgamemodeclass.h"
 #include "platform/stricmp.h"
 #include "platform/wcsicmp.h"
+#include "runtime/systemtimer.h"
 #include "session/nodenametype.h"
 #include "session/ownertalkclass.h"
 #include "session/sessionclass.h"
@@ -466,7 +470,7 @@ void Follow_Router(IPXManagerClass & manager, IPXAddressClass const & from)
 } // namespace
 
 // gamemd 0x541820 IPXManagerClass::Service()
-void IPXManagerClass::Service()
+int IPXManagerClass::Service()
 {
 	bool fine = true;
 	IPXAddressClass from; // 0x53ECB0
@@ -629,6 +633,7 @@ void IPXManagerClass::Service()
 	if (fine) {
 		BadConnection = -1;
 	}
+	return fine ? 1 : 0; // the flag at +0x24 of the frame
 }
 
 // gamemd 0x542450 IPXManagerClass::ResponseTime()
@@ -1206,5 +1211,45 @@ void IPXManagerClass::Discard_Old_Global(unsigned age)
 {
 	if (GlobalChannel != nullptr) {
 		GlobalChannel->Discard_Old_Receives(age); // its slot 17
+	}
+}
+
+// gamemd 0x55CF10 Disconnect_Gracefully() (?)
+void Disconnect_Gracefully()
+{
+	// "Disconnect Gracefully" (0x82A044) goes to 0x4068E0, which prints
+	// nothing.
+	SessionClass const & session = SessionClass::Instance; // 0xA8B238
+	if (session.GameMode != 4 || WinsockInterfaceClass::Instance == nullptr // 0x887628
+		|| !Game::Network::UseRouteServer) { // 0xA8DBA0
+		return;
+	}
+	if (IPXManagerClass::Instance.IPXGlobalConn2 != nullptr) { // 0xA8EA0C (+0x4C)
+		OwnerTalkClass & owner = OwnerTalkClass::Instance; // 0xB052D0
+		owner.Send_Shutdown(); // 0x664530
+		// A countdown of 0x1E0 ticks on the system clock (its start never -1
+		// in practice; the arithmetic of CDTimerClass in line).
+		int const start = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+		int left = 0x1E0;
+		for (;;) {
+			if (start != -1) {
+				int const elapsed = static_cast<int>(SystemTimer::GetTime()) - start;
+				if (elapsed >= 0x1E0) {
+					break;
+				}
+				left = 0x1E0 - elapsed;
+			}
+			if (left == 0) {
+				break;
+			}
+			Game::CallBack(); // 0x48D080
+			if (owner.Wait_For_Router(10, false)) { // 0x664610
+				break;
+			}
+		}
+	}
+	MPGameModeClass * const mode = session.MPGameMode; // 0xA8B23C
+	if (mode == nullptr || !mode->vt_entry_08()) { // slot 2
+		NetQueue::Send_Port_Unreachable(); // 0x6523A0
 	}
 }

@@ -93,20 +93,18 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 134 |
+| declared in src/ already | 137 |
 | inlined constructor of an unnamed class | 16 |
-| the constructor builds a base or member of the object; the object's own constructor is inlined | 4 |
+| the constructor builds a base or member of the object; the object's own constructor is inlined | 3 |
 | the constructor is not named (FUN_) | 1 |
-| argument &stack[-4] is not a constant | 1 |
 | element class EgoClass not defined under src/ | 1 |
-| inlined constructor of TiberianSunClassFactory | 1 |
 | element class HouseClass::BuildChoiceClass is nested or a template; a forward declaration cannot name it | 1 |
 | element class ShadowControlClass not defined under src/ | 1 |
 | element rc_ptr<WorldDominationTour::GameOption> is held by value and needs its complete type (game headers are not included here) | 1 |
 
 ## Globals declared under src/ already
 
-188 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 261 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+192 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 263 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886f90 (constant DSurface::SidebarBounds): src/graphics/surface.h, src/power/powerclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
 - 0x886f94 (constant): src/power/powerclass.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
@@ -162,7 +160,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89e864 (computed): src/map/mapclass.cpp
 - 0x89e870 (computed): src/map/mapclass.cpp
 - 0x89e9f0 (constant): src/cell/cellclass.cpp, src/cell/cellclass.h, src/infantry/infantryini.cpp
-- 0x89f688 (constant Unsorted::AdjacentCell): src/aircraft/aircraftslots.cpp, src/anim/animflaming.cpp, src/anim/animupdate.cpp, src/astar/astarclass.cpp, src/building/buildingdestroy.cpp, src/building/buildingkickout.cpp, src/building/buildinglaserfence.cpp, src/building/buildingmissions.cpp, src/building/buildingunlimbo.cpp, src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h, src/cell/cellveins.cpp, src/display/displayclass.cpp, src/display/displayshroud.cpp, src/foot/footapproach.cpp, src/foot/footclass.cpp, src/foot/footclick.cpp, src/foot/footguard.cpp, src/foot/footmissions.cpp, src/foot/footposition.cpp, src/infantry/infantrymouse.cpp, src/infantry/infantryscatter.cpp, src/locomotion/flylocomotionclass.cpp, src/locomotion/hoverlocomotionclass.cpp, src/locomotion/mechlocomotionclass.cpp, src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/maphighbridges.cpp, src/map/mapplaces.cpp, src/mapseed/mapregionclass.cpp, src/mapseed/mapregionsplit.cpp, src/mapseed/rmgconnect.cpp, src/mapseed/rmghills.cpp, src/mapseed/rmglats.cpp, src/mapseed/rmgregions.cpp, src/mapseed/rmgseacliff.cpp, src/mapseed/rmgstarts.cpp, src/mapseed/rmgtiberium.cpp, src/mapseed/rmgwater.cpp, src/overlay/overlayclass.cpp, src/parasite/parasiteclass.cpp, src/tactical/tacticalplace.cpp, src/team/reinforcements.cpp, src/techno/technodeploy.cpp, src/terrain/veinholemonsterclass.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp, src/unit/unitupdate.cpp, src/voxelanim/voxelanimupdate.cpp
+- 0x89f688 (constant Unsorted::AdjacentCell): src/aircraft/aircraftslots.cpp, src/anim/animflaming.cpp, src/anim/animupdate.cpp, src/astar/astarclass.cpp, src/building/buildingdestroy.cpp, src/building/buildingkickout.cpp, src/building/buildinglaserfence.cpp, src/building/buildingmissions.cpp, src/building/buildingunlimbo.cpp, src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h, src/cell/cellveins.cpp, src/display/displayclass.cpp, src/display/displayshroud.cpp, src/foot/footapproach.cpp, src/foot/footclass.cpp, src/foot/footclick.cpp, src/foot/footguard.cpp, src/foot/footmissions.cpp, src/foot/footposition.cpp, src/infantry/infantrymouse.cpp, src/infantry/infantryscatter.cpp, src/locomotion/flylocomotionclass.cpp, src/locomotion/hoverlocomotionclass.cpp, src/locomotion/mechlocomotionclass.cpp, src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/maphighbridges.cpp, src/map/mapplaces.cpp, src/mapseed/mapregionclass.cpp, src/mapseed/mapregionsplit.cpp, src/mapseed/rmgconnect.cpp, src/mapseed/rmghills.cpp, src/mapseed/rmglats.cpp, src/mapseed/rmgpave.cpp, src/mapseed/rmgregions.cpp, src/mapseed/rmgseacliff.cpp, src/mapseed/rmgstarts.cpp, src/mapseed/rmgtiberium.cpp, src/mapseed/rmgwater.cpp, src/overlay/overlayclass.cpp, src/parasite/parasiteclass.cpp, src/tactical/tacticalplace.cpp, src/team/reinforcements.cpp, src/techno/technodeploy.cpp, src/terrain/veinholemonsterclass.cpp, src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp, src/unit/unitstate.cpp, src/unit/unitunload.cpp, src/unit/unitupdate.cpp, src/voxelanim/voxelanimupdate.cpp
 - 0x89f690 (constant): src/cell/cellclass.cpp, src/map/mapbridges.cpp, src/techno/technodeploy.cpp, src/unit/unitcell.cpp
 - 0x89f694 (constant): src/cell/cellclass.cpp
 - 0x89f698 (constant): src/building/buildingkickout.cpp, src/building/buildingplace.cpp, src/cell/cellclass.cpp, src/map/mapbridges.cpp, src/techno/technodeploy.cpp
@@ -173,7 +171,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89f6f0 (constant): src/building/buildingselling.cpp
 - 0x89f7f8 (constant): src/crate/crate.cpp, src/crate/crate.h
 - 0x8a0180 (computed DiskLaserClass::DrawCoords): src/disklaser/disklaserclass.cpp
-- 0x8a03f8 (constant): src/display/displayaction.cpp, src/display/displayclass.cpp, src/map/mapclass.h, src/map/mapsearch.cpp
+- 0x8a03f8 (constant): src/display/displayaction.cpp, src/display/displayclass.cpp, src/display/displayclass.h, src/map/mapclass.h, src/map/mapsearch.cpp
 - 0x8a0730 (computed): src/display/displayaction.cpp
 - 0x8a0740 (computed): src/display/displayaction.cpp, src/map/mapclass.h
 - 0x8a0748 (constant): src/drawing/shapedraw.cpp
@@ -237,7 +235,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xabd480 (constant): src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/mapclass.h, src/map/mapgscreen.cpp, src/map/maphighbridges.cpp, src/map/mapisopack.cpp, src/map/mapmouse.cpp, src/map/mapnoinit.cpp, src/map/mapsearch.cpp, src/map/mapzones.cpp
 - 0xabdc10 (constant): src/map/mapclass.cpp
 - 0xabde88 (computed): src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/mapclass.h, src/map/maphighbridges.cpp, src/map/mapshroud.cpp
-- 0xabdfb8 (constant): src/mapseed/mapregionsplit.cpp, src/mapseed/mapseedgenerate.cpp, src/mapseed/mapseedrandom.cpp, src/mapseed/mapseedrandom.h, src/mapseed/rmghills.cpp, src/mapseed/rmglats.cpp, src/mapseed/rmgseacliff.cpp, src/mapseed/rmgtiberium.cpp, src/mapseed/rmgwater.cpp
+- 0xabdfb8 (constant): src/mapseed/mapregionsplit.cpp, src/mapseed/mapseedgenerate.cpp, src/mapseed/mapseedrandom.cpp, src/mapseed/mapseedrandom.h, src/mapseed/rmghills.cpp, src/mapseed/rmglats.cpp, src/mapseed/rmgpave.cpp, src/mapseed/rmgseacliff.cpp, src/mapseed/rmgtiberium.cpp, src/mapseed/rmgwater.cpp
 - 0xabe2f0 (constant): src/mapseed/rmgcells.h, src/mapseed/rmgwater.cpp
 - 0xabe2fc (constant): src/mapseed/rmgcells.h, src/mapseed/rmgwater.cpp
 - 0xabe300 (constant): src/mapseed/rmgcells.cpp, src/mapseed/rmgcells.h, src/mapseed/rmgstarts.cpp
@@ -248,7 +246,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xabef44 (computed): src/runtime/homingstep.cpp
 - 0xabef50 (computed): src/runtime/homingstep.cpp
 - 0xabfc00 (constant): src/shell/msfont.h
-- 0xabfec8 (constant): src/session/netsharepreview.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp
+- 0xabfec8 (constant): src/session/netsharepreview.cpp, src/session/sessionsettings.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp
 - 0xabfecc (constant): src/winsock/firewallhelperclass.h
 - 0xabfed0 (constant): src/winsock/firewallhelperclass.h
 - 0xabfed4 (constant): src/winsock/firewallhelperclass.h
@@ -289,6 +287,8 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb05658 (constant): src/display/displayclass.cpp
 - 0xb05678 (constant): src/display/displayclass.cpp
 - 0xb056c0 (computed): src/display/displayaction.cpp
+- 0xb057e0 (constant): src/session/sessionsettings.cpp
+- 0xb057e2 (constant): src/session/sessionsettings.cpp
 - 0xb07740 (constant): src/session/sessionclass.h
 - 0xb077a0 (constant): src/graphics/shpstruct.cpp
 - 0xb077f8 (constant): src/locomotion/drivetrack.h, src/locomotion/shiplocomotionclass.cpp, src/locomotion/shiplocomotionclass.h

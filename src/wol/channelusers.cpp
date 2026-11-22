@@ -35,6 +35,7 @@
 #include "wol/eventsinks.h"
 #include "wol/gamestart.h"
 #include "wol/lists.h"
+#include "wol/lobbylist.h"
 #include "wol/waitdialog.h"
 #include "wol/wdt.h"
 
@@ -1114,5 +1115,144 @@ void WOL::Add_User_Sorted(TUser const * user, bool ascending)
 	}
 	// The executable's insert is inline here, the same as List::Insert
 	// (Grow 0x7AD9D0 twice, the memmove 0x7CA090, 27 words copied).
+	Users.Insert(*user, at);
+}
+
+namespace {
+
+// The ladder rung of the user named `name` in ActiveLadders (0xB77E0C):
+// `key` set to the name and lowered (0x7B5A40, 0x7B5B30), the record found
+// (the bucket walked, Wstring::operator== 0x7B4780; none while the table's
+// Count is 0) and its rung (+0x1C, read as a signed int) answered; -1 for
+// no table or no record. The executable reuses one key string for every
+// lookup of a sort, each one inline (the first through FindValue 0x7ADC60,
+// the others through KeyHash 0x7AE0C0 or the hash function itself).
+int Ladder_Rung(Wstring & key, char const * name)
+{
+	key.Set(name); // 0x7B5A40
+	key.ToLower(); // 0x7B5B30
+	Dictionary<Wstring, WOL::TLadder> * const table = WOL::ActiveLadders; // 0xB77E0C
+	if (table == nullptr) {
+		return -1;
+	}
+	WOL::TLadder const * const ladder = table->Find(key);
+	return ladder != nullptr ? static_cast<int>(ladder->rung) : -1;
+}
+
+// The first entry of Users that is not an operator (flags bit 0); Count
+// when all are. The sorts walk a copy of each entry (27 words), refreshed
+// only while the index is in range; the bounds below keep every read in
+// range, so the entries are read in place.
+int First_Non_Operator()
+{
+	int first = 0;
+	while (first < WOL::Users.Count && (WOL::Users.Items[first].flags & 1) != 0) {
+		++first;
+	}
+	return first;
+}
+
+// Whether the clan abbreviation `text` (TUser +0x57) is empty.
+bool No_Clan(char const * text)
+{
+	return text[0] == '\0';
+}
+
+} // namespace
+
+// gamemd 0x782320 WOL::Add_User_By_Rung(TUser const *, bool) (?)
+void WOL::Add_User_By_Rung(TUser const * user, bool ascending)
+{
+	Wstring key; // 0x7B4620
+	int const userRung = Ladder_Rung(key, user->name);
+	if (Users.Count == 0) {
+		Users.Insert(*user, 0); // 0x7ACA00
+		return; // the key freed (0x7B46F0)
+	}
+	int const count = Users.Count;
+	int const firstUser = First_Non_Operator();
+	int begin = firstUser; // the user's group: the users ...
+	int end = count;
+	if ((user->flags & 1) != 0) {
+		begin = 0; // ... or the operators
+		end = firstUser;
+	}
+	int at = begin;
+	// The first entry of the group with no rung (below 1) or one at or
+	// past the user's in the order: at or below it descending; at or
+	// above it ascending. A user with no record (-1) passes every ranked
+	// entry. A rung of 0 counts as none for an entry, not for the user.
+	// (Each entry's rung is looked up once in the executable; looking it
+	// up again changes nothing.)
+	for (; at < end; ++at) {
+		int const rung = Ladder_Rung(key, Users.Items[at].name);
+		bool const reached = ascending ? userRung <= rung : rung <= userRung;
+		if ((reached || rung < 1) && (userRung != -1 || rung < 1)) {
+			break;
+		}
+	}
+	// Then on past the entries of the user's rung whose names are before
+	// his (_strcmpi, ascending in both orders).
+	for (; at < end; ++at) {
+		int const rung = Ladder_Rung(key, Users.Items[at].name);
+		if (userRung != rung || Game_stricmp(Users.Items[at].name, user->name) >= 0) { // 0x7C8D20
+			break;
+		}
+	}
+	// The executable's insert is inline here, the same as List::Insert
+	// (Grow 0x7AD9D0 twice, the memmove 0x7CA090, 27 words copied).
+	Users.Insert(*user, at);
+}
+
+// gamemd 0x782BB0 WOL::Add_User_By_Clan(TUser const *, bool) (?)
+void WOL::Add_User_By_Clan(TUser const * user, bool ascending)
+{
+	if (Users.Count == 0) {
+		Users.Insert(*user, 0); // 0x7ACA00
+		return;
+	}
+	int const count = Users.Count;
+	int const firstUser = First_Non_Operator();
+	int begin = firstUser; // the user's group: the users ...
+	int end = count;
+	if ((user->flags & 1) != 0) {
+		begin = 0; // ... or the operators
+		end = firstUser;
+	}
+	char const * const clan = user->squadabbrev;
+	int at = begin;
+	// The first entry of the group with no clan or whose clan is at or
+	// past the user's in the order (_strcmpi: at or after it ascending, at
+	// or before it descending); a user with no clan passes every entry
+	// with one.
+	for (; at < end; ++at) {
+		char const * const other = Users.Items[at].squadabbrev;
+		if (No_Clan(other)) {
+			break;
+		}
+		if (No_Clan(clan)) {
+			continue;
+		}
+		int const order = ascending ? Game_stricmp(other, clan) : Game_stricmp(clan, other); // 0x7C8D20
+		if (order >= 0) {
+			break;
+		}
+	}
+	// Then on past the entries of the user's clan (the same without case,
+	// or both none) whose names are before his (_strcmpi, ascending in
+	// both orders).
+	for (; at < end; ++at) {
+		TUser const & entry = Users.Items[at];
+		if (No_Clan(entry.squadabbrev) != No_Clan(clan)) {
+			break;
+		}
+		if (!No_Clan(clan) && Game_stricmp(clan, entry.squadabbrev) != 0) { // 0x7C8D20
+			break;
+		}
+		if (Game_stricmp(entry.name, user->name) >= 0) {
+			break;
+		}
+	}
+	// The executable's insert is inline here, the same as List::Insert.
 	Users.Insert(*user, at);
 }

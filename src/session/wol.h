@@ -461,6 +461,12 @@ extern unsigned RulesCRC; // 0xB77E00
 extern unsigned ArtCRC;   // 0xB77E04
 extern unsigned AICRC;    // 0xB77E08
 
+// (?) The player's own clan (squad) number as the chat sink's squad
+// answer (0x7A4EC0, not converted) last set it; zeroed by 0x780110 (not
+// converted). Below 1: no clan (Can_Join_Game refuses clan games).
+// Named by behavior.
+extern int PlayerSquadID; // 0xB77DE4
+
 // (?) The world domination server (narrow host name of 128 bytes, port)
 // and the product number's low byte (a word at 0xB77E50) as
 // Get_WDT_State_Silent read it from the registry.

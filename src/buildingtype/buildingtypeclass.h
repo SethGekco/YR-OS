@@ -496,6 +496,11 @@ public:
 	// behavior.
 	static int FindIndexByName(char const * name);
 
+	// (?) Nothing: an empty function the one-time startup (0x531680) calls
+	// among the type classes' one-time loaders (after the first of
+	// ObjectTypeClass's, 0x5F76B0). Named by its place there.
+	static void One_Time();
+
 	// (?) Reads the depth shape BUILDNGZ.SHA (MixFileClass::Retrieve) into
 	// BuildingClass::BuildingZShape, once, and takes 0x41 off every pixel
 	// of its first frame that is not 0. Named by behavior.

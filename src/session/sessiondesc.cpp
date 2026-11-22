@@ -225,3 +225,26 @@ void SessionClass::ReadScenarioDescriptions()
 	}
 	// The file's destructor (0x43AE50, 0x431B80) and the INI's (0x5256F0).
 }
+
+#include "game/game.h"
+#include "platform/time.h"
+#include "session/framecrc.h"
+
+#include <cstdlib>
+
+// gamemd 0x697AD0 SessionClass::One_Time() (?)
+void SessionClass::One_Time()
+{
+	ReadScenarioDescriptions(); // 0x699980
+	unsigned id = Platform_TimeGetTime(); // timeGetTime 0x7E1530
+	Game::Add_CRC(&id, static_cast<int>(Game::Free_Disk_Space())); // 0x48DD50; 0x64DE80
+	char const * const path = std::getenv("PATH"); // 0x7CBC11; 0x83EF00
+	if (path != nullptr) {
+		// The length is taken again each round (repnz scasb).
+		for (std::size_t i = 0; i < std::strlen(path); ++i) {
+			Game::Add_CRC(&id, static_cast<signed char>(path[i])); // movsx
+		}
+	}
+	UniqueID = static_cast<int>(id); // +0x144
+	Debug::Log("Session one time init. UniqueID is %08x\n", id); // 0x83EED4
+}

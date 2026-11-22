@@ -22,8 +22,8 @@ struct HashRandom
 // buffer or a positive length). The game's one, CryptRandom, makes the
 // Blowfish keys of what the game enciphers. Class name from the
 // executable's RTTI (vtable 0x7F0AFC: the destructor, Straw::Get_From,
-// Get); the fields are named by behavior. Seeding (0x661770 and its
-// neighbours) is not converted.
+// Get); the fields are named by behavior. Seeding is in
+// randomstrawseed.cpp (wave 22u, upper range).
 class RandomStraw : public Straw
 {
 public:
@@ -42,6 +42,18 @@ public:
 	// initializer 0x4E7D10, destroyed at exit by 0x4E7D30). PKStraw's
 	// enciphering draws its keys from it.
 	static RandomStraw CryptRandom;
+
+	// (?) One seed bit (bit 0 of `seed`) flipped into the generators'
+	// bytes: bit SeedBits % 8 of byte SeedBits / 8 (both from the count
+	// before it is advanced; the byte index taken modulo 256). When the
+	// count reaches 0x800 the bytes are scrambled once: a new SHA-1 engine
+	// hashes all 256 bytes 256 times, the digest of the i-th run
+	// overwriting bytes i to i + 19 (fewer at the end). Named by behavior.
+	void Seed_Bit(int seed);
+
+	// (?) The eight bits of `seed`, lowest first, each as Seed_Bit
+	// (inline). Named by behavior.
+	void Seed_Byte(char seed);
 
 	int SeedBits = 0;          // +0x0C (?) seed bits taken (the seeding code counts to 0x800)
 	int Current = 0;           // +0x10 (?) the generator the next byte comes from

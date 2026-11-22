@@ -73,7 +73,7 @@ void Report_Connection_Failures();
 // (?) The connection paths between the players checked (0x7947B0): the
 // keepalives and the session's eight pair words (+0x2F4C) cleared,
 // ChatHeld 0; false at once without connection pairs (+0x2E14). The ports
-// allocated (SessionClass 0x69BD60, a seam); this player's box on the
+// allocated (SessionClass::Allocate_Ports 0x69BD60); this player's box on the
 // verification dialog (0x130) ticked. Then each pair (+0x2A14, two rows;
 // results +0x2C14, two words): a pair with this player (by nickname,
 // without case) marks its own result 0x0B and talks to the other row
@@ -94,8 +94,24 @@ void Send_Keepalives();
 
 // (?) The connection to the player of lobby row `other` set up (0x793D20,
 // 2,699 bytes, a __fastcall: `other` in ECX, the result slot of the other
-// side (+0x2C14 index) in EDX, `retries` on the stack): pending. Named
-// after Verify_Connection_Paths' log.
+// side (+0x2C14 index) in EDX, `retries` on the stack; wave 22u). The
+// row's node (the last of its name) found, or "Z10" sent with the public
+// game options and false. Port mangling is off behind the same NAT
+// (SameNatNames) or when both firewalls are of no kind or of the plain kind
+// (bit 0). Each try: the keepalives sent; without mangling the other
+// side's send port (+0x2E18) is its node's port (+0x307A); with it, this
+// side's port (an earlier connection's to the same address unless the
+// firewall has a port delta, bit 0x40, else Next_Mangled_Port of its own)
+// is told privately as "Z4<port>" to the listed users of that name. Then
+// the other side's port is awaited (360 ticks, 240 from the second try);
+// once known both nodes take it and NET_PORT_PROBE (0x29) is sent every 30
+// ticks until the other's probe arrives (product 0xAA04, the same node and
+// name: "Z1;<name>" sent, the dialog box ticked, a keepalive set up, the
+// pair word set), the other side's result (`slot`) is 0x0B, it reports a
+// later try (results 1 to 10), or 360 ticks pass. True once the probe got
+// through and the result is 0x0B; after `retries` tries what was got;
+// otherwise "Z1<'1' + try><name>" announces the next. Named after
+// Verify_Connection_Paths' log.
 bool Start_Talking_To(int other, int slot, int retries);
 
 // (?) Whether this player is the game channel's host (0x7930A0): the
@@ -131,16 +147,15 @@ void Register_Connection_State(char const * from, char const * to, int state);
 // "Z2") calls it. Named by behavior (its log).
 void Set_Player_Send_Port(char const * name, unsigned short port);
 
-// The word of row `row` at the session's +0x2E18 (0xA8E050), which
-// SessionClass declares as four ints (unknown_2E18): read and written
-// bytewise, the executable's little-endian order.
+// Not game functions: the word of row `row` at the session's +0x2E18
+// (SessionClass::SendPorts, 0xA8E050).
 unsigned short Row_Send_Port(int row);
 void Set_Row_Send_Port(int row, unsigned short port);
 
-// The session words these read that SessionClass does not declare yet
-// (MERGE; requires guards in gamestart.cpp, stand-ins until then): the
-// eight pair words +0x2F4C (0xA8E184), the keepalives' rows +0x2F6C
-// (0xA8E1A4, eight) and their count +0x2FEC (0xA8E224).
+// Not game functions: the session words the connection set-up keeps (wave
+// 22u declared them): the eight pair words +0x2F4C (0xA8E184), the
+// keepalives' rows +0x2F6C (0xA8E1A4, eight) and their count +0x2FEC
+// (0xA8E224).
 int * Session_Pair_Words();
 int * Keepalive_Rows();
 int & Keepalive_Count();

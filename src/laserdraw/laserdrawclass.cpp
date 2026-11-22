@@ -11,7 +11,8 @@
 #include "runtime/randomizer.h"
 #include "tactical/tacticalclass.h"
 
-DynamicVectorClass<LaserDrawClass *> LaserDrawClass::Array;
+// gamemd 0x54FDC0 LaserDrawClass::Array initializer (?)
+DynamicVectorClass<LaserDrawClass *> LaserDrawClass::Array; // 0xABC878
 
 // gamemd 0x54FE60 LaserDrawClass::LaserDrawClass(CoordStruct, CoordStruct, int, BYTE, ColorStruct, ColorStruct, ColorStruct, int, bool, bool, float, float)
 LaserDrawClass::LaserDrawClass(CoordStruct source, CoordStruct target, int zAdjust, unsigned char unknown,

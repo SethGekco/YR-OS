@@ -152,6 +152,12 @@ class WideWstring;
 Wstring operator+(char const * left, Wstring const & right);
 Wstring operator+(Wstring const & left, Wstring const & right);
 
+class WideWstring;
+// `left` + `right` as a new wide string (0x7B8090, the wide twin of
+// operator+(char const *, Wstring const &)): a null `left` reads as u"",
+// a null right string as u"".
+WideWstring operator+(WideChar const * left, WideWstring const & right);
+
 // The 16-bit-character counterpart (Wstring_base<wchar_t> in YRpp); the
 // empty string it hands out for a null buffer is at 0x887734. Converted
 // from gamemd 0x7B66C0-0x7B71B0.
@@ -224,11 +230,50 @@ public:
 	// a method on a live string it leaks, kept). Named by behavior.
 	void FromInteger(int value);
 
+	// (?) A lower-cased copy (0x7B7740, a thiscall with the result object
+	// on the stack): the buffer copied, each code unit 'A' to 'Z' lowered
+	// through the runtime's tolower (0x7CAFF4: the ASCII fast path, so
+	// plus 0x20) while the copy's length is re-measured every step, the
+	// copy copied again into the result and freed; a null string gives a
+	// null result. The wide twin of Wstring::LowerCopy. Named by behavior.
+	WideWstring LowerCopy() const;
+
 	// (?) Replaces the buffer with the wide form of `narrow` (each byte
 	// widened, through CharToWideString); a null narrow string gives u"".
 	// Named by behavior (0x7B7ED0). The original leaks the old buffer; it
 	// is freed here.
 	void FromNarrow(Wstring const & narrow);
+
+	// The wide twins of Wstring's members of the same names (wave 22u):
+	// Replace keeps the first `size` characters of `text` (none for null)
+	// in a block of size + 1; ToLower / ToUpper fold 'A' to 'Z' / 'a' to
+	// 'z' in place (the length measured every step); UpperCopy leaves this
+	// alone (a null string gives a null result); Resize keeps the first
+	// `length` characters (a null string becomes u""); ResizeToChar keeps
+	// what precedes the first `ch` (false for a null string or no `ch`);
+	// GetToken as Wstring's; ToInteger is wcstol base 10 (0 for a null
+	// string); FromInteger pads to `leadingZeros` digits ("%0Nd"), leaking
+	// the old buffer like FromInteger(int).
+	bool Replace(unsigned size, WideChar const * text);
+	void ToLower();
+	void ToUpper();
+	WideWstring UpperCopy() const;
+	bool Resize(unsigned length);
+	bool ResizeToChar(WideChar ch);
+	int GetToken(int start, WideChar const * delimiters, WideWstring & token) const;
+	int ToInteger() const;
+	void FromInteger(int value, int leadingZeros);
+
+	// (?) Character `index` set to `ch`: false (nothing done) at or past
+	// the end (wcslen; a null string is not tested and fails in the
+	// original). Named by behavior (0x7B7660).
+	bool SetChar(WideChar ch, unsigned index);
+
+	// (?) `ch` inserted at `position` (clamped to the length); a null
+	// string takes the one-character string. `ch` 0 inserts nothing (it is
+	// appended with wcscat), but the buffer is made again. Answers true.
+	// Named by behavior (0x7B72F0).
+	bool InsertChar(WideChar ch, unsigned position);
 
 	WideChar * Buffer;  // +0x00
 };

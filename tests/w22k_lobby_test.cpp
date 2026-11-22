@@ -45,6 +45,7 @@
 #include "ui/netshare.h"
 #include "ui/ownerdraw.h"
 #include "ui/ui.h"
+#include "wol/wdt.h"
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -677,15 +678,13 @@ void Test_Withdraw_Accept()
 	// WOL clear (the same 0x4DC to the top dialog's button).
 	static char chat = 0;
 	WOL::Chat = reinterpret_cast<WOL::IChat *>(&chat);
+	// The game's name is lowered by the real WideWstring::LowerCopy
+	// (0x7B7740, wave 22u) now; no WOL call is made.
 	WolCalls.clear();
-	Pending::Handler lower(0x7B7740, [](WideWstring const * text) {
-		WolCalls.push_back("lower");
-		return WideWstring(*text);
-	});
 	Events.clear();
 	WindowEnabled = 0;
 	NetShare::Withdraw_Accept();
-	Check("online: the WOL mark compared the game's name", WolCalls == V{"lower"});
+	Check("online: the WOL mark made no other WOL call", WolCalls.empty());
 	Check_Events("online: enabled", {"msg 1439 4dc 0 0", "enable 1439 1", "redraw 1439"});
 	WOL::Chat = nullptr;
 	std::strcpy(session.Handle, "");
@@ -727,28 +726,42 @@ void Test_Show_Game_Options()
 	session.GameMode = 4;
 	session.unknown_0C = 3;
 	session.unknown_08 = 77;
-	static int key = 0;
-	Pending::Handler rules(0x7B0390, [](RefCountPtr * result, int k) {
-		key = k;
-		NetShare::LadderRules * const ladder = new NetShare::LadderRules;
-		ladder->AllowedOptions = 0x20000 | 0x20;
-		result->Assign(ladder);
-		return result;
-	});
+	// The real look-up (WOL::Ladder_Rules 0x7B0390, wave 22u): the
+	// campaign's one conflict refers to rules of key 77 (their +0x08,
+	// WorldDominationTour::ConflictTarget::Key).
+	NetShare::LadderRules * const ladder = new NetShare::LadderRules;
+	int const ladderKey = 77;
+	std::memcpy(ladder->unknown_08, &ladderKey, sizeof ladderKey);
+	ladder->AllowedOptions = 0x20000 | 0x20;
+	auto * const conflict = new WorldDominationTour::Conflict;
+	conflict->unknown_08.Assign(ladder);
+	rc_ptr<WorldDominationTour::Conflict> conflicts[1];
+	conflicts[0].Assign(conflict);
+	auto * const campaign = new WorldDominationTour::Campaign;
+	campaign->Conflicts.Items = conflicts;
+	campaign->Conflicts.Count = 1;
+	WOL::CurrentCampaign.Assign(campaign);
 	Events.clear();
 	NetShare::Show_Game_Options(Dialog, true);
-	CheckIs("ladder: key", key, 77);
-	V ladder = {"enable 1348 0", "enable 1748 0", "enable 1359 0", "enable 1358 0", "enable 1357 0"};
-	ladder.insert(ladder.end(), setUp.begin(), setUp.end());
-	Check_Events("ladder", ladder);
+	V ladderEvents = {"enable 1348 0", "enable 1748 0", "enable 1359 0", "enable 1358 0", "enable 1357 0"};
+	ladderEvents.insert(ladderEvents.end(), setUp.begin(), setUp.end());
+	Check_Events("ladder", ladderEvents);
+	CheckIs("ladder: the rules released again", ladder->RefCount, 1);
+
+	// Another key: no conflict, no rules.
+	session.unknown_08 = 78;
+	Events.clear();
+	NetShare::Show_Game_Options(Dialog, true);
+	Check_Events("ladder: unknown key", setUp);
 
 	// Not a ladder (+0x0C 2): no look-up.
+	session.unknown_08 = 77;
 	session.unknown_0C = 2;
-	key = 0;
 	Events.clear();
 	NetShare::Show_Game_Options(Dialog, true);
-	CheckIs("no ladder: no look-up", key, 0);
 	Check_Events("no ladder", setUp);
+	WOL::CurrentCampaign.Assign(nullptr); // the campaign deleted
+	conflicts[0].Assign(nullptr);         // the conflict, then the rules
 	session.GameMode = 3;
 	session.unknown_0C = 0;
 	session.unknown_08 = 0;

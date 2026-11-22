@@ -1,5 +1,6 @@
 #include "game/globals.h"
 
+#include "game/applicationclass.h"
 #include "game/initialvalues.h"
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
@@ -58,10 +59,12 @@ unsigned long long (*AudioGetTimeCallback)() = nullptr;
 int RequiredCD = -1;
 void * hWnd = nullptr;
 void * hInstance = nullptr; // 0xB732F0
+unsigned MainThreadId = 0; // 0xB730E8
 unsigned Savegame_Magic = 0x2B898; // 0x83D560
 int ShutdownState = 0;
 unsigned long ActiveObjectRegistration = 0xFFFFFFFFul;
-ApplicationObject Application;
+// gamemd 0x429200 Application initializer (?)
+ApplicationClass Application; // 0x89A29C: the vtable only
 SHPStruct * MouseShape = nullptr;
 bool MouseShapeAllocated = false;
 Surface * TileSurface = nullptr; // 0x8872FC

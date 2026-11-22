@@ -7,6 +7,7 @@
 #include "core/basicstructures.h"
 
 class AbstractClass;
+class ApplicationClass;
 class Surface;
 template<class T> class DynamicVectorClass;
 struct CDTimerClass;
@@ -225,6 +226,11 @@ extern void * hWnd; // 0xB73550
 // made from it (UI::BeginDialog).
 extern void * hInstance; // 0xB732F0
 
+// (?) The id of the game's main thread (GetCurrentThreadId), kept by the
+// start-up code; the exception filter brings up its dialog only on that
+// thread. Zero until then (no initializer). Named by behavior.
+extern unsigned MainThreadId; // 0xB730E8
+
 // The version stamp of saved games (YRpp Unsorted.h: Game::Savegame_Magic),
 // 0x2B898 in the executable's data: ScenarioClass::SaveGame writes it as
 // the save's internal version, and LoadOptionsClass::GetFileEntry marks a
@@ -248,15 +254,9 @@ extern int ShutdownState; // 0xA8EDD8
 // Game::ShutDown revokes it. Named by behavior.
 extern unsigned long ActiveObjectRegistration; // 0x840A74
 
-// (?) The game's automation object (an ApplicationClass in the executable:
-// vtable 0x7E36D4, 11 slots, an IUnknown; YRpp does not declare it). Only
-// its address is used by converted code (the COM calls name it). Named by
+// (?) The game's automation object (game/applicationclass.h). Named by
 // behavior.
-struct ApplicationObject
-{
-	void const * Vtable = nullptr; // +0x00
-};
-extern ApplicationObject Application; // 0x89A29C
+extern ApplicationClass Application; // 0x89A29C
 
 // (?) The mouse cursor shapes, MOUSE.SHA loaded whole by the game's init
 // (0x52BA60, FileSystem::LoadWholeFileEx), and whether that allocated it.

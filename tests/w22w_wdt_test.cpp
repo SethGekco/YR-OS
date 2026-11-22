@@ -8,9 +8,10 @@
 // unknown_0C 3) the territory's name, read from WDTMAPMD.INI (written in
 // the test's own directory; there is no WDT.MIX here) under [Europe] or
 // [NorthAmerica] as the state's +0x14 says, picks the lobbies by their
-// LobbyNames, and a copy of it is kept. The state's destructor (0x76AFC0,
-// pending) is a handler. Expected values by hand from the pseudocode and
-// the disassembly.
+// LobbyNames, and a copy of it is kept. The state's destructor (0x76AFC0)
+// is real since wave 22u (pinned in w22u_wdtstate_test); a derived probe
+// counts that the delete ran. Expected values by hand from the pseudocode
+// and the disassembly.
 // VERIFIES 0x76F020
 // VERIFIES 0x76F070
 // VERIFIES 0x76F080
@@ -235,9 +236,12 @@ void TestChooseInTour()
 		"[Europe]\r\nTerritory03=EU3\r\n[NorthAmerica]\r\nTerritory03=NA3\r\n"
 		"[EU3]\r\nName=Paris\r\n[NA3]\r\nName=Boston\r\n");
 
-	int destroyed = 0;
-	Pending::Handler destructor(0x76AFC0, [&destroyed](WDTState *) { ++destroyed; });
-	auto * const state = new WDTState;
+	static int destroyed = 0;
+	struct Probe : WDTState
+	{
+		~Probe() override { ++destroyed; }
+	};
+	auto * const state = new Probe;
 	state->Europe = 1;
 	WOL::CurrentWDTState.Pointer = state;
 

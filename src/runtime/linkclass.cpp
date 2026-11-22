@@ -18,6 +18,7 @@ LinkClass::LinkClass(LinkClass & other)
 }
 
 // gamemd 0x5565A0 LinkClass::~LinkClass()
+// gamemd 0x4E1AD0 LinkClass::~LinkClass() (deleting)
 LinkClass::~LinkClass()
 {
 	// Remove() inlined, with HeadOfList called directly and TailOfList

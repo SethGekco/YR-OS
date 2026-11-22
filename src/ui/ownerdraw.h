@@ -1230,6 +1230,31 @@ NetShare::ListCell * Construct_List_Cell(void * self);
 // block is freed. Answers 0x4B7's answer. Named by behavior.
 std::intptr_t Get_List_Item_Text(void * list, int index, Wstring * out);
 
+// (?) Get_List_Item_Text for the wide text (wave 22u): the same length
+// asked (LB_GETTEXTLEN 0x18A) and `out` released when it is not above 0;
+// then a block of 2 length + 4 bytes takes the wide text (message 0x4B6)
+// and `out` is set to it (WideWstring::operator=) before the block is
+// freed. Answers 0x4B6's answer. A __fastcall (`list` ECX, `index` EDX).
+// Named by behavior.
+std::intptr_t Get_List_Item_Wide_Text(void * list, int index, WideWstring * out);
+
+// (?) The same two for item `index` of an owner-drawn combo box (wave
+// 22u): the length from CB_GETLBTEXTLEN (0x149), then message 0x4BD
+// (narrow, length + 2 bytes) or 0x4C3 (wide, 2 length + 4 bytes). Named
+// by behavior.
+std::intptr_t Get_Combo_Item_Text(void * combo, int index, Wstring * out);
+std::intptr_t Get_Combo_Item_Wide_Text(void * combo, int index, WideWstring * out);
+
+// (?) The text of the owner-drawn control `window` into `*out` (wave 22u;
+// a __fastcall, `window` ECX, `out` EDX): the length from
+// WM_GETTEXTLENGTH (0x0E); when it is not above 0, `out` is released and
+// 0 answered. Else a block of length + 2 bytes takes the narrow text
+// (message 0x4B5 with length + 1), or for the wide text 2 length + 4
+// bytes (message 0x4B3 with length + 1); `out` is set to it, the block
+// freed and the message's answer answered. Named by behavior.
+std::intptr_t Get_Window_Text(void * window, Wstring * out);
+std::intptr_t Get_Window_Wide_Text(void * window, WideWstring * out);
+
 // (?) Sends the control `window` the owner-draw message 0x4E6 (WM_USER +
 // 0xE6) with `flag` (0 or 1) as lParam and wParam 0; the window
 // procedure that handles it is not converted. The diplomacy dialog's row
@@ -1237,6 +1262,76 @@ std::intptr_t Get_List_Item_Text(void * list, int index, Wstring * out);
 // box with whether that house is allied with the player. A __fastcall
 // (`window` in ECX, `flag` in DL). Named by behavior.
 void SendFlag4E6(void * window, bool flag);
+// (?) The same with message 0x4E5 (wave 22u). A __fastcall (`window` in
+// ECX, `flag` in DL). Named by behavior.
+void SendFlag4E5(void * window, bool flag);
+
+// (?) `window`'s entry in Dialogs gets TooltipVariant (+0xC0) `variant`;
+// nothing for a window not in Dialogs (wave 22u; the lookup of 0xAC1B00
+// inline). A __fastcall (`window` ECX, `variant` EDX). Named by behavior.
+void SetTooltipVariant(void * window, int variant);
+// (?) The same lookup; the entry's HasTopPanelAnimation (+0xD5) set or
+// cleared (wave 22u). Named by behavior.
+void EnableTopPanelAnimation(void * window);
+void DisableTopPanelAnimation(void * window);
+
+// (?) What message 0x4E9 asks a dialog for: the tooltip of `Control`, the
+// dialog's own text for it put in Text (Value is sent as -1; the window
+// procedure that answers it is not converted). Named by behavior.
+struct TooltipQuery
+{
+	void * Control;   // +0x00
+	int Value;        // +0x04
+	WideWstring Text; // +0x08
+};
+
+// (?) The tooltip text the dialog `dialog` gives its control `control`
+// (wave 22u): a TooltipQuery {control, -1, empty} sent with message 0x4E9
+// (wParam 0) and its Text answered (a copy). A __fastcall with the result
+// in ECX, `dialog` in EDX and `control` on the stack. The online dialogs'
+// tooltip code asks it first and GetTooltipString when it is empty. Named
+// by behavior.
+WideWstring GetDialogTooltip(void * dialog, void * control);
+
+// (?) The string table's text for GetTooltipStringLabel(dialog, control)
+// (StringTable::LoadString), an empty text when there is no label (wave
+// 22u). A __fastcall with the result in ECX, `dialog` in EDX and
+// `control` on the stack. Named by behavior.
+WideWstring GetTooltipString(void * dialog, void * control);
+
+// (?) A copy of `other` made in the storage at `self` (a __thiscall; the
+// cell answered): Kind, both texts (WideWstring's copy constructor), then
+// Color, Image and Extra (wave 22u). Named by behavior.
+NetShare::ListCell * Copy_List_Cell(void * self, NetShare::ListCell const & other);
+// (?) The cell's two texts destroyed, Text (+0x08) then Label (+0x04)
+// (wave 22u). Named by behavior.
+void Destroy_List_Cell(NetShare::ListCell * cell);
+
+// (?) The cells of an owner-drawn list's row (0xC bytes; the row's copy
+// constructor 0x6255F0 and the list code around 0x6149B0, not converted,
+// keep one): a block of Capacity cells of which the first Count are made.
+// Named by behavior (wave 22u); it may be a template instance whose name
+// no source gives.
+struct ListCellArray
+{
+	int Count;                 // +0x00
+	int Capacity;              // +0x04
+	NetShare::ListCell * Items; // +0x08
+
+	// (?) Every made cell destroyed (Destroy_List_Cell inline), Count 0.
+	void Clear();
+	// (?) False while Count is below Capacity. Else a new zeroed block of
+	// twice Count cells (at least 10) takes the cells moved bytewise (no
+	// constructor or destructor runs), the old block is freed (operator
+	// delete, also when null) and true is answered. The block is not checked
+	// after operator new (a failure would crash; not guarded here either).
+	bool Grow();
+	// (?) False while Count * 3 is above Capacity; else half the capacity
+	// (at least 10), and when that is below Capacity a new block (not
+	// zeroed) takes the cells moved bytewise, the old one is freed and true
+	// is answered; false when it is not below.
+	bool Shrink();
+};
 
 // ---- The dialogs' layout flags (wave 14a, dialog pass;
 // src/ui/ownerdrawlayout.cpp). Each is a __fastcall with the dialog's

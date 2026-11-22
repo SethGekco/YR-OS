@@ -621,6 +621,10 @@ void Test_Join()
 	}
 	CheckIs("taken: the protocol of the version",
 		session.CommProtocol, VersionClass::Version_Protocol(highest));
+	// The clipped version kept in the session (+0x68C; wave 22b: the
+	// field is declared, its guard dropped).
+	CheckIs("taken: the session's game version", static_cast<long long>(session.GameVersion),
+		static_cast<long long>(highest));
 	CheckIs("taken: most players from slot 38", session.ScenarioMaxPlayers, 6);
 	std::vector<Sent> const answers = Sends_Of(7);
 	CheckIs("taken: one answer", static_cast<long long>(answers.size()), 1);

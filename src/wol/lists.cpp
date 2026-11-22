@@ -46,6 +46,20 @@ template bool WOL::List<int>::Grow();
 template bool WOL::List<int>::Insert(int const &, int);
 // gamemd 0x7AE730 List<int>::Shrink() (?)
 template bool WOL::List<int>::Shrink();
+// Wave 22u: ChannelListRequests' Remove and Clear (0x780110 empties it),
+// the TChannel copies (Channels and LobbyChannels: the chat sink's
+// OnChannelList 0x7AA870 inserts, 0x7A5890 shrinks the quick lobbies) and
+// the user list's Shrink (0x7A3100).
+// gamemd 0x7AEDD0 List<int>::Remove(int) (?)
+template bool WOL::List<int>::Remove(int);
+// gamemd 0x7ACBD0 List<int>::Clear() (?)
+template void WOL::List<int>::Clear();
+// gamemd 0x7AD790 List<TChannel>::Insert(TChannel const &, int) (?)
+template bool WOL::List<WOL::TChannel>::Insert(WOL::TChannel const &, int);
+// gamemd 0x7AD930 List<TChannel>::Shrink() (?)
+template bool WOL::List<WOL::TChannel>::Shrink();
+// gamemd 0x7ADA70 List<TUser>::Shrink() (?)
+template bool WOL::List<WOL::TUser>::Shrink();
 
 // gamemd 0x7931A0 WOL::First_Flagged_User() (?)
 WOL::TUser * WOL::First_Flagged_User()

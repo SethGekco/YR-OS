@@ -16,6 +16,7 @@
 #include <cstring>
 #include <new>
 
+// gamemd 0x5B3AC0 MixFileClass::MIXes initializer (?)
 List<MixFileClass> MixFileClass::MIXes;
 MixFileClass::CacheNode * MixFileClass::CacheRoot = nullptr;
 MixFileClass * MixFileClass::NeutralMD = nullptr; // 0x884E58

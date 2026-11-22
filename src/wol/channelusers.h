@@ -96,9 +96,29 @@ void Kick_User(WideChar const * name);
 // (ascending) or at or before it (descending), or at the group's end.
 // Into an empty list at 0. The chat sink's user and join handlers call it
 // (0x7A3100, 0x7A4EC0, 0x7A5890, 0x7A7110, 0x7AB440; descending under
-// the user sort 1, ascending under any other but 4 and 5, which go to
-// 0x782BB0). Named by behavior.
+// the user sort 1, ascending under 0 and above 5; the sorts 2 and 3 go to
+// Add_User_By_Rung, 4 and 5 to Add_User_By_Clan). Named by behavior.
 void Add_User_Sorted(TUser const * user, bool ascending);
+
+// (?) `user` copied into Users at its place by ladder rung (0x782320, a
+// __fastcall like Add_User_Sorted; the user sort 2 ascending, 3
+// descending): the operators first; in each group the users with a rung
+// (ActiveLadders' record of the lowered name, +0x1C; 1 or more) by rung,
+// then those without, each rung's users by name without case (_strcmpi,
+// ascending in both orders). A user goes before the first of his group
+// with no rung or whose rung is at or past his (at or above it
+// ascending, at or below it descending; a user with no record passes
+// every ranked entry), then past those of his rung whose names are
+// before his. Into an empty list at 0. Named by behavior.
+void Add_User_By_Rung(TUser const * user, bool ascending);
+
+// (?) `user` copied into Users at its place by clan (0x782BB0, a
+// __fastcall like Add_User_Sorted; the user sort 4 ascending, 5
+// descending): the operators first; in each group the users with a clan
+// abbreviation (+0x57) in that order without case (_strcmpi), then those
+// with none, each clan's users by name without case (ascending in both
+// orders). Into an empty list at 0. Named by behavior.
+void Add_User_By_Clan(TUser const * user, bool ascending);
 
 // (?) The lists of the current game dialog redrawn (0x783C80, 5,806 bytes,
 // a __fastcall: `keep` in ECX, `flag` in DL; wol/lobbylist.cpp): with the

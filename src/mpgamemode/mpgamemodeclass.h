@@ -1,13 +1,17 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "ipx/ipxaddressclass.h"
 #include "mpgamemode/mpteam.h"
 #include "runtime/gamenew.h"
 #include "runtime/vectorclass.h"
 #include "runtime/wstring.h"
 
 class CCINIClass;
+class CampaignScoreClass;
 class CoopCampaignClass;
+struct CampaignScoreType;
+struct NodeNameType;
 class HouseClass;
 class MultiMission;
 
@@ -50,10 +54,10 @@ public:
 
 	// One per mode. Slot 1 (0x5D8170, 0x5D81B0, 0x5D81F0, 0x5D8230,
 	// 0x5D8270, 0x5D82B0) is `new Mode(the six arguments)` (operator new
-	// of 0x40 bytes, null without a block; the strings by address): the
-	// body at the end of this header. The cooperative mode is still
-	// abstract here (its constructor 0x5C1640 and most slots are not
-	// converted), so its maker answers null, GameNew's out-of-memory
+	// of 0x40 bytes, 0x344 for the cooperative mode, null without a block;
+	// the strings by address): the body at the end of this header. The
+	// cooperative mode is still abstract here (slots 24, 40 and 43 are
+	// not converted), so its maker answers null, GameNew's out-of-memory
 	// answer.
 	template<class Mode>
 	class Initializer : public InitializerBase
@@ -101,6 +105,23 @@ public:
 	// (LB_SETCURSEL 0x186) and each added mode is its item's data
 	// (LB_SETITEMDATA 0x19A). Named by behavior.
 	static void FillModeList(void * window, int modeIndex);
+
+	// (?) The modes of MPModesMD.ini's section `section` (ECX), each made
+	// by `maker` (EDX, its slot 1) and put in the mode list sorted by
+	// MPModeIndex (after the modes of the same index). Nothing without the
+	// file or when it does not load. Each key is the mode's index (its
+	// number); its value, cut at commas with the blanks around each piece
+	// trimmed, gives the name's string table label, the tooltip's label,
+	// the INI file name, the map filter and "false" for no computer
+	// players (any other text, or none, allows them). A key whose value is
+	// empty, whose first three pieces are missing, whose name is empty or
+	// whose map filter is missing makes no mode. Named by behavior.
+	static void Load_Modes(Wstring & section, InitializerBase * maker);
+
+	// (?) The mode list made afresh: every mode deleted, then the sections
+	// Battle, ManBattle, Siege, Unholy, FreeForAll and Cooperative read
+	// (Load_Modes), each with its mode's maker. Named by behavior.
+	static void Init_Modes();
 
 	// (?) The mode's INI, made on first use when the constructor's is gone:
 	// a new CCINIClass that reads INIFilename (+0x2C) when that file exists
@@ -194,9 +215,10 @@ public:
 	// test first when the mode forces alliances).
 	virtual bool CanAllyWith(int index);
 
-	// Slot 14 (+0x38).
+	// Slot 14 (+0x38): given the lobby's dialog (its HWND in the
+	// executable; YRpp declares a DWORD). Nothing here.
 	// gamemd 0x5C0E80 MPGameModeClass::vt_entry_38(DWORD)
-	virtual void vt_entry_38(unsigned unknown) { (void)unknown; }
+	virtual void vt_entry_38(void * dialog) { (void)dialog; }
 
 	// Slot 15 (+0x3C).
 	// gamemd 0x5D6350 MPGameModeClass::IsAIAllowed()
@@ -240,16 +262,21 @@ public:
 
 	// Slots 21 and 22 (+0x54, +0x58): false. The list arrives by value (the
 	// seven and nine stack words YRpp shows are one int, the six words of a
-	// DynamicVectorClass<int> and, for slot 22, two more ints); all the
-	// original's body does is destroy that copy.
+	// DynamicVectorClass<int> and, for slot 22, two more words); all the
+	// original's body does is destroy that copy. Slot 22 is the lobby's
+	// cooperative campaign line ("C0", NetShare::Decode_Game_Options): the
+	// campaign `index`, the map choices `list` and the two players' encoded
+	// names `player2` and `player1` (two of the line's tokens, char *).
 	virtual bool vt_entry_54(int unknown, DynamicVectorClass<int> list);
-	virtual bool vt_entry_58(int unknown, DynamicVectorClass<int> list, int unknown8, int unknown9);
+	virtual bool vt_entry_58(int index, DynamicVectorClass<int> list, char * player2, char * player1);
 
-	// Slot 23 (+0x5C).
+	// Slot 23 (+0x5C): the same line's map number and time and the two
+	// players' score lines (`scores`, two CampaignScoreType blocks of 0x70
+	// bytes; YRpp's third DWORD). True here.
 	// gamemd 0x5C0ED0 MPGameModeClass::vt_entry_5C(DWORD, DWORD, DWORD)
-	virtual bool vt_entry_5C(unsigned unknown1, unsigned unknown2, unsigned unknown3)
+	virtual bool vt_entry_5C(int mapIndex, int time, CampaignScoreType * scores)
 	{
-		(void)unknown1; (void)unknown2; (void)unknown3;
+		(void)mapIndex; (void)time; (void)scores;
 		return true;
 	}
 
@@ -273,9 +300,11 @@ public:
 	// gamemd 0x5D6440 MPGameModeClass::RandomAICountryIndex()
 	virtual int RandomAICountryIndex() { return RandomHumanCountryIndex(); }
 
-	// Slot 29 (+0x74).
+	// Slot 29 (+0x74): the lobby's other cooperative lines ("C<digit>",
+	// `text` the rest of the line after the digit; YRpp's two DWORDs).
+	// Nothing here.
 	// gamemd 0x5C0EF0 MPGameModeClass::vt_entry_74(DWORD, DWORD)
-	virtual void vt_entry_74(unsigned unknown1, unsigned unknown2) { (void)unknown1; (void)unknown2; }
+	virtual void vt_entry_74(int digit, char * text) { (void)digit; (void)text; }
 
 	// Slot 30 (+0x78): given the lobby's dialog (its HWND in the
 	// executable; YRpp declares a DWORD). Nothing here.
@@ -636,12 +665,36 @@ public:
 };
 
 // (?) Cooperative campaign (RTTI name MPCooperative, vtable 0x7EE27C; YRpp
-// has no class for it, the name follows its siblings). The mode overrides
-// most slots; only the constant ones are converted, and its constructor and
-// destructor (0x5C1640, behind the vtable's 0x5C4F10) are not.
+// has no class for it, the name follows its siblings; 0x344 bytes). Two
+// human players play a campaign of COOPCAMPMD.INI (CoopCampaignINIClass)
+// map by map; the mode keeps one CoopCampaignClass per campaign of the
+// file, the one being played, the lobby's players of the last game and
+// the session's settings for a rematch.
 class MPCooperativeClass : public MPGameModeClass
 {
 public:
+	// The base's constructor (computer players never allowed: the
+	// executable hands it 0 for `aiAllowed`), the lists made (growth 10),
+	// the campaign and the score screen null, the flag at +0x340 raised;
+	// then one CoopCampaignClass per campaign of COOPCAMPMD.INI
+	// (CoopCampaignINIClass::GetCount), each set to its campaign
+	// (SetCampaign) and added to Campaigns (deliberate: freed when the
+	// list cannot grow; the executable drops it). The executable takes the
+	// strings by address.
+	MPCooperativeClass(WideWstring const & name, WideWstring const & tooltip, Wstring const & iniFilename,
+		Wstring const & mapFilter, bool aiAllowed, int index);
+	// The tests' mode: no campaigns read, the flag at +0x340 raised.
+	MPCooperativeClass();
+
+	// Slot 0 (+0x00): the campaign deleted, every campaign of the list
+	// deleted and the list cleared, the saved player nodes freed and the
+	// list cleared, the score screen deleted (its slot 0), unknown_4
+	// cleared; then the lists' and the base's destructors.
+	~MPCooperativeClass() override;
+
+	MPCooperativeClass(MPCooperativeClass const &) = delete;
+	MPCooperativeClass & operator=(MPCooperativeClass const &) = delete;
+
 	// Slot 1 (+0x04).
 	// gamemd 0x5C4EE0 MPCooperativeClass::vt_entry_04()
 	bool vt_entry_04() override { return true; }
@@ -650,38 +703,174 @@ public:
 	// gamemd 0x5C4EF0 MPCooperativeClass::vt_entry_08()
 	bool vt_entry_08() override { return true; }
 
-	// Slot 9 (+0x24): raises the flag at +0x340.
-	// gamemd 0x5C1CB0 MPCooperativeClass::vt_entry_24()
-	void vt_entry_24() override { Unknown_340 = true; }
-
-	// Slot 15 (+0x3C).
-	// gamemd 0x5C3700 MPCooperativeClass::IsAIAllowed()
-	bool IsAIAllowed() override { return false; }
-
-	// Slot 35 (+0x8C): the base's answer (a jump to 0x5D7570).
-	// gamemd 0x5C36F0 MPCooperativeClass::vt_entry_8C()
-	bool vt_entry_8C() override { return MPGameModeClass::vt_entry_8C(); }
-
-	// Slot 38 (+0x98).
-	// gamemd 0x5C42C0 MPCooperativeClass::vt_entry_98()
-	int vt_entry_98() override { return 2; }
-
-	// Slot 47 (+0xBC).
-	// gamemd 0x5C4F00 MPCooperativeClass::vt_entry_BC()
-	bool vt_entry_BC() override { return false; }
+	// Slot 4 (+0x10): the campaign list made afresh: every campaign
+	// deleted, the list cleared and given its old capacity again (slots 3
+	// and 2), then one new campaign per campaign of the file, as the
+	// constructor does. True. The players' team numbers are not touched
+	// (the base's slot 4 is not called).
+	bool vt_entry_10() override;
 
 	// Slot 5 (+0x14): with exactly two players in the lobby and a
 	// campaign, the campaign gets their names (CoopCampaignClass::
 	// SetPlayerNames, the nodes' names); then the base's answer (true).
 	bool vt_entry_14(WideWstring * message) override;
 
+	// Slot 6 (+0x18): the map chosen in the lobby's list
+	// (NetShare::SelectedMapItem) taken. Nothing (false) without a
+	// campaign. An item below the file's campaign count picks that
+	// campaign (only with dialog 0x6B on top): the current campaign
+	// deleted, the list's entry becomes the current one and a fresh
+	// campaign set to that index takes its place in the list;
+	// ChosenCampaign is the index, the two players named (exactly two in
+	// the lobby). Any other item is the saved game: the players named
+	// (exactly two), the saved progress loaded (CoopCampaignClass::
+	// LoadProgress; false when it fails) and ProgressLoaded raised. Then,
+	// with an entry for CampaignChoice (false without one) and the
+	// current map within its maps (false otherwise; also false for an
+	// entry without maps): the lobby's dialog refreshed (0x5C2500) and
+	// each lobby player whose country the mode turns down (slot 7, through
+	// the vtable) gets the map's first player house (a single choice) or
+	// random (-2). True.
+	bool vt_entry_18() override;
+
+	// Slot 7 (+0x1C): whether a player may take country `country` on the
+	// current map (CampaignChoice's entry, the campaign's map or map 0):
+	// true without an entry or past its maps; -2 (random) when the map
+	// offers more than one house; -3 always; otherwise whether one of the
+	// map's player houses (CoopCampaignClass::FindHouseIndex) is it.
+	bool vt_entry_1C(unsigned country) override;
+
+	// Slot 8 (+0x20): the map choice taken: see mpcooperative.cpp.
+	void vt_entry_20() override;
+
+	// Slot 9 (+0x24): raises the flag at +0x340.
+	// gamemd 0x5C1CB0 MPCooperativeClass::vt_entry_24()
+	void vt_entry_24() override { Unknown_340 = true; }
+
+	// Slot 10 (+0x28): the country every player gets on the current map:
+	// its one player house (CoopCampaignClass::FindHouseIndex) when the
+	// map offers exactly one; -2 otherwise (no entry, past its maps, none
+	// or several).
+	int vt_entry_28() override;
+
+	// Slot 14 (+0x38): for the lobby's dialog `dialog` (nothing for null):
+	// each player row's side combo
+	// (GDlgSupp::ControlAId) refilled (0x5C23B0), then the dialog's
+	// campaign controls shown (0x5C21D0).
+	void vt_entry_38(void * dialog) override;
+
+	// Slot 15 (+0x3C).
+	// gamemd 0x5C3700 MPCooperativeClass::IsAIAllowed()
+	bool IsAIAllowed() override { return false; }
+
+	// Slot 17 (+0x44): the session's map that is the first map of
+	// campaign 0: a campaign made when there is none and set to campaign
+	// 0, its first map's file name (GetMapName) compared with each map's
+	// (case folded, the length of the campaign's name); the first that
+	// starts with it, else (slot 4 through the vtable, the campaigns made
+	// afresh) -1. -1 too when the file has no campaign.
+	int FirstValidMapIndex() override;
+
+	// Slot 19 (+0x4C) is the base's here (0x5C3B10, the saved games' list,
+	// is not converted).
+
 	// Slot 20 (+0x50): the base's body (0x5D6540), called directly.
 	void PopulateTeamDropdownForPlayer(void * window, int index) override;
+
+	// Slot 22 (+0x58): the host's campaign line: without a campaign one
+	// is made (MakeCampaign) and the flag at +0x340 raised; still none:
+	// false. Otherwise the flag is raised when `index` is not the
+	// campaign's index (or the campaign is not set), the campaign is set
+	// to `index` with the choices and the two names
+	// (CoopCampaignClass::SetCampaignInfo, its answer dropped),
+	// CampaignChoice is `index`: true.
+	bool vt_entry_58(int index, DynamicVectorClass<int> list, char * player2, char * player1) override;
+
+	// Slot 23 (+0x5C): the host's scores (`scores`, two lines of 0x70
+	// bytes, copied for the call) added to the campaign
+	// (CoopCampaignClass::AddScores with `mapIndex` and `time`): its
+	// answer; false without a campaign. When the map changed (the
+	// campaign's map index before was not `mapIndex`) or the flag at
+	// +0x340 is up, the lobby's dialog is refreshed (0x5C2500) and the
+	// flag lowered, when the lobby is open.
+	bool vt_entry_5C(int mapIndex, int time, CampaignScoreType * scores) override;
+
+	// Slot 25 (+0x64): the computer players' countries and colours for
+	// every map of the current campaign entry: see mpcooperative.cpp.
+	bool vt_entry_64() override;
+
+	// Slot 26 (+0x68): the computer players added: as many as the map
+	// takes (NetShare::MapPlayerCount) beyond the scenario's human start
+	// spots (NumCoopHumanStartSpots) become the session's AIPlayers and
+	// fill the computer slots from that spot on (difficulty from
+	// GameOptionsClass::CampDifficulty: 0 gives 2, 1 gives 1, others 0;
+	// country, colour, start and ally random, -2); the later slots are
+	// emptied (-1 each). False without players to add, without an entry
+	// for CampaignChoice, for an entry without enemies or past them.
+	bool vt_entry_68() override;
+
+	// Slot 27 (+0x6C): a random house (the scenario's generator, 0 to the
+	// house type count - 1) drawn until it is one of the current map's
+	// player houses. 0 without an entry or past its maps.
+	int RandomHumanCountryIndex() override;
+	// Slot 28 (+0x70): the same from the map's enemy houses.
+	int RandomAICountryIndex() override;
+
+	// Slot 29 (+0x74): the host's "C1" line: `text` (after the digit) is
+	// the map count, then for each map the eight rows' country and colour
+	// ("," separated): read into Sides and Colors (each list emptied
+	// first; a missing token is -1). Other digits, a missing or not
+	// positive count: nothing.
+	void vt_entry_74(int digit, char * text) override;
 
 	// Slot 30 (+0x78): the dialog's difficulty bar (0x732) set
 	// (TBM_SETPOS, 0x405, redrawn) to GameOptionsClass::CampDifficulty
 	// through PostMessage.
 	void vt_entry_78(void * dialog) override;
+
+	// Slot 31 (+0x7C): the lobby's dialog (NetShare::Lobby_Dialog, else
+	// dialog 0xBC6 when it is open) gets its campaign controls shown
+	// (0x5C21D0). True. The scenario's flags are not touched.
+	bool UnfixAlliances() override;
+
+	// Slot 33 (+0x84): the start points: see mpcooperative.cpp.
+	bool StartingPositionsToHouseBaseCells2(bool arg) override;
+
+	// Slot 34 (+0x88): the houses that take part (their country not
+	// MultiplayPassive) become allies of each other in two groups: the
+	// human ones among themselves, then the others among themselves
+	// (HouseClass::MakeAlly, both ways, silently). True.
+	bool AllyTeams() override;
+
+	// Slot 35 (+0x8C): the base's answer (a jump to 0x5D7570).
+	// gamemd 0x5C36F0 MPCooperativeClass::vt_entry_8C()
+	bool vt_entry_8C() override { return MPGameModeClass::vt_entry_8C(); }
+
+	// Slot 36 (+0x90): the campaign choice of the lobby confirmed: see
+	// mpcooperative.cpp.
+	void vt_entry_90() override;
+
+	// Slot 37 (+0x94): the saved game offered: see mpcooperative.cpp.
+	void vt_entry_94() override;
+
+	// Slot 38 (+0x98).
+	// gamemd 0x5C42C0 MPCooperativeClass::vt_entry_98()
+	int vt_entry_98() override { return 2; }
+
+	// Slot 39 (+0x9C): the lobby's dialog loses its campaign controls
+	// (0x5C21D0 with false; its side combos refilled with every side,
+	// GDlgSupp::FillSideCombos) and every player of the lobby is alone in
+	// his team again (SpectatorFlag his index).
+	void vt_entry_9C() override;
+
+	// Slot 44 (+0xB0): the lobby's players of the last game put back from
+	// Nodes: NodeNameType::Array emptied (NetShare::DeleteNodes) and, for
+	// each saved node whose name is a house's (HouseClass::UIName,
+	// _wcsicmp; the saved node takes that house's index), a new node with
+	// its name, address (IPXAddressClass, through Get and Set), the text at
+	// +0x34, choices, flags, time and clan (not the house index); the
+	// session's count of such players (+0x314) is how many were put back.
+	void vt_entry_B0() override;
 
 	// Slot 45 (+0xB4): `result` 0; whether there is a campaign. The list
 	// is not read (destroyed on the way out, as every by-value list).
@@ -691,6 +880,58 @@ public:
 	// equal to the map count, both asked of the campaign), the bit of its
 	// campaign index (1 << index); 0 otherwise.
 	int vt_entry_B8() override;
+
+	// Slot 47 (+0xBC).
+	// gamemd 0x5C4F00 MPCooperativeClass::vt_entry_BC()
+	bool vt_entry_BC() override { return false; }
+
+	// Slot 49 (+0xC4): as the base's, the start cell of house
+	// `houseIndex` among `cells`: when fewer cells are taken than there are
+	// human houses (HouseClass::IsControlledByHuman, null entries passed
+	// over), a random free cell (the scenario's generator, 0 to
+	// NumCoopHumanStartSpots - 1, then on round the human spots); else the
+	// first free cell from NumCoopHumanStartSpots on (the last cell when
+	// all are taken; quirk kept: past the list the executable marks
+	// beyond it). The cell is marked taken, ScenarioClass::HouseIndices
+	// records the house, `*result` is the cell.
+	CellStruct * AssignStartingPositionsToHouse(CellStruct * result, int houseIndex,
+		DynamicVectorClass<CellStruct> * cells, unsigned char * taken) override;
+
+	// (?) The start point of house `houseIndex` (an index into
+	// HouseClass::Array) as slot 49 picks it, without the cell: the index
+	// of the point. Named by behavior.
+	static int Pick_Start_Point(int houseIndex, DynamicVectorClass<CellStruct> * cells, unsigned char * taken);
+
+	// (?) The dialog's campaign controls: with a set campaign, its
+	// description (string table "NAME:COOPDESC<campaign + 1><map + 1>")
+	// into control 0x72F (message 0x4B2; nothing more is done when the
+	// dialog has no such control), shown or hidden with `show`; then the
+	// difficulty bar 0x732 (range 0 to 2, at
+	// GameOptionsClass::CampDifficulty, through PostMessage; enabled for
+	// the network's host, NetShare::IsHandleNetworkName) and the controls
+	// 0x78E, 0x78D and 0x78C shown or hidden with `show`. The player rows
+	// are hidden first when `show` is set (NetShare::HideRowsFrom). Named
+	// by behavior.
+	void Show_Campaign_Controls(void * dialog, bool show);
+
+	// (?) The side combo `id` of `dialog` refilled with the current map's
+	// player houses (CampaignChoice's entry, the current map or map 0): the
+	// combo hidden and emptied, "random" (GUI:RandomEx, item data -2)
+	// first when the map offers more than one, then each house that is a
+	// house type (its UIName, item data its index); the first item
+	// selected and the combo shown. Nothing without house types, without
+	// an entry or for an entry without maps; nothing more past its maps.
+	// Named by behavior.
+	void Fill_Side_Combo(void * dialog, int id);
+
+	// (?) The lobby's dialog `dialog` brought up to date with the current
+	// map (nothing for null, without an entry, without maps or past
+	// them): each row's side combo refilled (0x5C23B0) and its side and
+	// the player's country set to the map's one house (one choice) or
+	// random (-2); the rows hidden from the scenario's player count on
+	// (NetShare::HideRowsFrom) and the lobby's campaign controls shown.
+	// Named by behavior.
+	void Refresh_Lobby(void * dialog);
 
 	// (?) A fresh campaign: the one there deleted, a new one made, set to
 	// campaign 0 (SetCampaign) and, with exactly two players
@@ -707,36 +948,106 @@ public:
 	// is not loaded here. Called by slot 8 (0x5C1A10). Named by behavior.
 	static int CampaignOfChosenMap();
 
-	// The mode's other overrides, not converted (slots 6 to 8, 10, 14, 22
-	// to 26, 28, 29, 36, 37, 39 to 44: 0x5C1DC0, 0x5C17B0, 0x5C1A10,
-	// 0x5C1FA0, 0x5C2640, 0x5C2040, 0x5C2100, 0x5C2680, 0x5C2710, 0x5C30C0,
-	// 0x5C35F0, 0x5C2A60, 0x5C3F80, 0x5C4110, 0x5C3F30, 0x5C3710, 0x5C44E0,
-	// 0x5C42D0, 0x5C46E0, 0x5C4CA0). Pure again here so that the base's
+	// Slot 41 (+0xA4): the campaign's closing score. With a campaign whose
+	// map index has reached its map count, and the low byte of `unknown`
+	// set: a CampaignEndScoreClass made, shown (its slot 1) with the
+	// campaign's two tallies (CoopCampaignClass::GetScores), the time
+	// GetScores gives, the campaign difficulty of GameOptionsClass, the
+	// campaign's index plus one and its COOPCAMPMD.INI name, then deleted;
+	// the tallies freed. Nothing otherwise.
+	void vt_entry_A4(unsigned unknown) override;
+
+	// Slot 42 (+0xA8): a mission's score. ScoreScreen made first when
+	// there is none; false without a campaign. Otherwise ScoreScreen
+	// shown (its slot 1) with the campaign's two tallies, the scenario's
+	// elapsed time, whether maps are left (map index below the map
+	// count), the campaign's group (0 for campaigns 0 and 1, 1 for 2 and
+	// 3, 2 for 4, -1 for any other) and the campaign's name (empty with
+	// no entry); the tallies freed. The answer is the screen's outcome
+	// (CampaignScoreClass::unknown_89E04C), cleared.
+	bool vt_entry_A8() override;
+
+	// The mode's other overrides, not converted (slots 24, 40 and 43:
+	// 0x5C2680, 0x5C3710, 0x5C46E0). Pure again here so that the base's
 	// answers do not stand in for them.
-	bool vt_entry_18() override = 0;
-	bool vt_entry_1C(unsigned unknown) override = 0;
-	void vt_entry_20() override = 0;
-	int vt_entry_28() override = 0;
-	void vt_entry_38(unsigned unknown) override = 0;
-	bool vt_entry_58(int unknown, DynamicVectorClass<int> list, int unknown8, int unknown9) override = 0;
-	bool vt_entry_5C(unsigned unknown1, unsigned unknown2, unsigned unknown3) override = 0;
 	bool vt_entry_60() override = 0;
-	bool vt_entry_64() override = 0;
-	bool vt_entry_68() override = 0;
-	int RandomAICountryIndex() override = 0;
-	void vt_entry_74(unsigned unknown1, unsigned unknown2) override = 0;
-	void vt_entry_90() override = 0;
-	void vt_entry_94() override = 0;
-	void vt_entry_9C() override = 0;
 	void vt_entry_A0(unsigned unknown) override = 0;
-	void vt_entry_A4(unsigned unknown) override = 0;
-	bool vt_entry_A8() override = 0;
 	void vt_entry_AC() override = 0;
-	void vt_entry_B0() override = 0;
-	// (?) The campaign being played (made and deleted by the mode; the
-	// destructor 0x5C1640 deletes it). Named by behavior.
+
+	// (?) The campaign being played (made and deleted by the mode). Named
+	// by behavior.
 	CoopCampaignClass * Campaign = nullptr; // +0x40
-	bool Unknown_340 = false;  // +0x340  (?) raised by slot 9 and by slot 22 (0x5C2040) when the list changed
+	int unknown_44 = 0;                     // +0x44  cleared by the constructor, read nowhere
+	// (?) Raised by slot 6 once the saved progress was loaded. Named by
+	// behavior.
+	bool ProgressLoaded = false;            // +0x48
+	// (?) Raised by slot 37 when the saved game was added to the lobby's
+	// map list; slot 36 takes it out again. Named by behavior.
+	bool SavedGameListed = false;           // +0x49
+	// (?) The campaign slot 6 last picked. Named by behavior.
+	int ChosenCampaign = 0;                 // +0x4C
+	// (?) The score screen (a CampaignScoreClass, made by slots 19 and 42;
+	// the destructor deletes it). Named by behavior.
+	CampaignScoreClass * ScoreScreen = nullptr; // +0x50
+	// (?) The place of this computer's node in the lobby's list when the
+	// last game ended (slot 40). Named by behavior.
+	int OwnNode = 0;                        // +0x54
+	// (?) The lobby's players of the last game (vtable 0x7EE370; the
+	// destructor frees each). Named by behavior.
+	DynamicVectorClass<NodeNameType *> Nodes; // +0x58
+	// (?) The session's settings when the last game ended (slot 40): its
+	// idxSide (+0x174), the random seed (Unsorted::Seed, 0xA8ED94), the
+	// word at 0x822CF4, UnitCount, Money, FogOfWar, BridgeDestruction,
+	// Crates, MCVRedeploy, AlliesAllowed, HarvesterTruce, Bases,
+	// CaptureTheFlag, AIPlayers, AIDifficulty, ShortGame, SWAllowed,
+	// BuildOffAlly, MultiEngineer and GameSpeed, the broadcast addresses
+	// (+0x2994), PlayerFirewall (+0x29F4), the words at +0x2FF8, the host's
+	// name and house index (+0x3020, +0x3074) and the four words from
+	// +0x307A. Named by behavior.
+	int SavedSide = 0;                      // +0x70
+	unsigned char unknown_74[0x28] = {};    // +0x74
+	int SavedSeed = 0;                      // +0x9C
+	int Saved_822CF4 = 0;                   // +0xA0
+	int SavedUnitCount = 0;                 // +0xA4
+	int SavedMoney = 0;                     // +0xA8
+	bool SavedFogOfWar = false;             // +0xAC
+	bool SavedBridgeDestruction = false;    // +0xAD
+	bool SavedCrates = false;               // +0xAE
+	bool SavedMCVRedeploy = false;          // +0xAF
+	bool SavedAlliesAllowed = false;        // +0xB0
+	bool SavedHarvesterTruce = false;       // +0xB1
+	bool SavedBases = false;                // +0xB2
+	bool SavedCaptureTheFlag = false;       // +0xB3
+	int SavedAIPlayers = 0;                 // +0xB4
+	int SavedAIDifficulty = 0;              // +0xB8
+	bool SavedShortGame = false;            // +0xBC
+	bool SavedSWAllowed = false;            // +0xBD
+	bool SavedBuildOffAlly = false;         // +0xBE
+	bool SavedMultiEngineer = false;        // +0xBF
+	int SavedGameSpeed = 0;                 // +0xC0
+	IPXAddressClass SavedAddresses[8];      // +0xC4  0xC apart
+	unsigned SavedFirewall[8] = {};         // +0x124
+	int Saved_2FF8[8] = {};                 // +0x144
+	WideChar SavedMasterName[22] = {};      // +0x164
+	int SavedMasterID = 0;                  // +0x190
+	unsigned short SavedPorts[8] = {};      // +0x194
+	// (?) Per lobby row, the country (Sides) and colour (Colors) of each
+	// map of the campaign (slot 25 draws them, slot 29 reads the host's).
+	// Named by behavior.
+	DynamicVectorClass<int> Sides[8];       // +0x1A4  0x18 apart
+	DynamicVectorClass<int> Colors[8];      // +0x264
+	// (?) One campaign per campaign of COOPCAMPMD.INI (vtable 0x7EE350;
+	// the destructor deletes them). Named by behavior.
+	DynamicVectorClass<CoopCampaignClass *> Campaigns; // +0x324
+	// (?) The campaign of the file the lobby plays (an index into
+	// CoopCampaignINIClass's list). Named by behavior.
+	int CampaignChoice = 0;                 // +0x33C
+	bool Unknown_340 = true;  // +0x340  (?) raised by the constructor, slot 9 and the others when the choice changed; lowered once the lobby showed it
+
+private:
+	// (?) The campaigns of the file appended to Campaigns, one each, set
+	// to its index (the constructor and slot 4). Named by behavior.
+	void Add_Campaigns();
 };
 
 // The seven deleting destructors (the ledger's "Deallocate" names) restore

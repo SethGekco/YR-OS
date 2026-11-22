@@ -82,6 +82,15 @@ MotLib::~MotLib()
 	Matrixes = nullptr;
 }
 
+// gamemd 0x5BD7C0 MotLib::Free_Transforms() (?)
+void MotLib::Free_Transforms()
+{
+	if (Matrixes != nullptr) { // +0x0C
+		::operator delete(Matrixes); // 0x7C8B3D
+	}
+	Matrixes = nullptr;
+}
+
 // gamemd 0x5BD730 MotLib::Scale(float)
 void MotLib::Scale(float scale)
 {

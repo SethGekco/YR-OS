@@ -125,8 +125,11 @@ void TestUpdate(HouseClass & player, Plant & plant)
 	Point2D const mouse{7, 8};
 
 	// The sidebar hidden: only the radar, which gets the key (the options
-	// button's 0x80F3 asks for special dialog 1).
+	// button's 0x80F3 asks for special dialog 1). The constructor
+	// (0x63F6B0, converted in wave 22u) leaves the output -1; 0 here, to see
+	// that it is left alone.
 	tab.IsSidebarActive = false;
+	power.PowerOutput = 0;
 	power.Update(key, mouse);
 	Check("hidden: the radar only", updates() == 1 && power.PowerOutput == 0 && !power.PowerNeedRedraw);
 	int const savedDialog = Game::SpecialDialog;

@@ -171,6 +171,12 @@ public:
 	// miner's base being sold (BuildingClass::Mission_Selling) calls it.
 	void Relocate();
 
+	// (?) Every living slave guards (0x6B0490; wave 22u): from the last
+	// node to the first, a node that is not Dead and has a slave sends it
+	// to guard (slot 244). Relocate, Deploy and the others hold the same
+	// loop in line. Named by behavior.
+	void All_Slaves_Guard();
+
 	// Hands the manager, with its slaves, to `owner`: the old owner
 	// forgets it; a slave manager `owner` had of its own is told its
 	// owner died (Killed(null, null)) and deleted; `owner` takes this
@@ -220,3 +226,10 @@ public:
 	int State = 0;                               // +0x5C  SlaveManagerStatus
 	int LastScanFrame = 0;                       // +0x60
 };
+
+// (?) The length of a cell offset (0x6B1A70; wave 22u, a __thiscall on the
+// CellStruct): the square root (Math::sqrt) of X squared plus Y squared,
+// the x87 work chopped, truncated to an int (the 64-bit _ftol's low
+// word). Its one caller is the slave manager's 0x6AF6C0 (not converted). Named
+// by behavior, after Point2D's Magnitude (0x4C1B50).
+int Magnitude(CellStruct const & cell);

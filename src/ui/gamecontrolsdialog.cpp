@@ -7,10 +7,16 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "pending/seams_lower.h"
 #include "platform/window.h"
+#include "platform/windowops.h"
 #include "session/sessionclass.h"
 #include "techno/technoclass.h"
+#include "ui/titlepicture.h"
 #include "ui/tooltipmanager.h"
+#include "ui/ui.h"
+
+#include <cstdint>
 
 namespace {
 
@@ -30,6 +36,36 @@ bool Checked(void * control)
 }
 
 } // namespace
+
+// gamemd 0x4E1D00 GameControlsDialog::Run() (?)
+void GameControlsDialog::Run()
+{
+	// "GameControls: GameSpeed = %d, ScrollRate = %d, Detail = %d\n"
+	// (0x82280C) with +0x00, +0x10 and +0x18 of the options goes to the
+	// compiled-out debug print (0x4068E0) here and at the end.
+	int answer = -1;
+	unsigned const resource = Game::IsActive ? 0xBBBu : 0xF5u; // 0xA8E9A0, compared with 1
+	Window = UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(resource)),
+		&Seam::GameControls_Procedure, 0); // 0x622650; the procedure at 0x4E1FE0; +0x00
+	if (Window == nullptr) {
+		return;
+	}
+	Platform::Set_Window_Long(Window, 8, reinterpret_cast<std::intptr_t>(&answer)); // 0x7E1470; DWL_USER
+	UI::FocusOnWindow(Window); // 0x622800
+	while (answer == -1) {
+		if (UI::Updated()) { // 0x623120
+			answer = 2;
+		}
+		if (!Game::IsActive) {
+			Refresh_Dialog_Frame(false); // 0x532100
+		}
+	}
+	if (answer == 1) {
+		Apply();                                    // 0x4E1DE0
+		GameOptionsClass::Instance.Save_Settings(); // 0x5FAD10
+	}
+	UI::EndDialog(Window); // 0x622720
+}
 
 // gamemd 0x4E1DE0 GameControlsDialog::Apply() (?)
 void GameControlsDialog::Apply()

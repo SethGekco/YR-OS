@@ -12,6 +12,7 @@ struct IStream;
 struct AudioLevelsTag;
 struct NodeNameType;
 
+class CellClass;
 class HouseClass;
 class MPGameModeClass;
 class MultiMission;
@@ -300,6 +301,15 @@ public:
 	// and YRM passes (not in the YRO pass), as in the original.
 	void ReadScenarioDescriptions();
 
+	// (?) The session's start-up (0x697AD0; wave 22u): the scenario
+	// descriptions read (ReadScenarioDescriptions), then UniqueID (+0x144)
+	// made from the millisecond clock (timeGetTime) with the free disk
+	// space (Game::Free_Disk_Space) and each character of the PATH
+	// variable (sign-extended; none when it is unset) stepped into it by
+	// Game::Add_CRC, and logged ("Session one time init. UniqueID is
+	// %08x"). Named by behavior (the log's words).
+	void One_Time();
+
 	// (?) The player's side for the next game: `side` (Side2 -1), or for
 	// -2, random, a side 0 to 9 from the scenario's generator (0 when
 	// `random` is false; Side2 -2 either way); idxSide and idxSide2 then
@@ -532,6 +542,34 @@ public:
 	// none has. Named by behavior.
 	int Row_Of_Node(int node) const;
 
+	// (?) The internet game's ports allocated before the connection paths
+	// are checked ("Allocating port numbers and local addresses";
+	// WOL::Verify_Connection_Paths calls it). Nothing with fewer than two
+	// lobby nodes (NodeNameType::Array). Otherwise SameNatNames is
+	// emptied, unknown_3018 set, and:
+	// - each node's port (its address's SetPort) is the unknown_2FF8 word
+	//   of the player row showing its name (Row_Of_Node's search; row 0
+	//   when none does, quirk kept);
+	// - the nodes ordered by Color (+0x53), smallest first, the first of
+	//   equals; each pair (in that order, a node not yet moved) on the same
+	//   computer (IsSameNode) whose rows have the same port base: the later
+	//   one's port becomes that base plus 1, 2, ... (one count over the
+	//   whole run) and it is moved, so it is passed over from then on.
+	//   Either way, when one of the pair is this player (its name the WOL
+	//   nickname, InitialValues::g_b73e40, case-blind), the other's name
+	//   goes to the next SameNatNames slot (unbounded strcpy, quirk kept;
+	//   a player can be added twice);
+	// - with a local port (unknown_301C, not 0) the first node's port and
+	//   the port of the row showing its name (row 0 when none) take it;
+	// - Ports takes each node's port word (1234 for 0);
+	// - each other node on this computer's IP (the first node's
+	//   IsSameNode) gets, for every row showing its name, that row's local
+	//   address (unknown_2994) as its node, its port kept;
+	// - a UDP interface (WinsockInterfaceClass::Instance) closes its spare
+	//   sockets, reopens its socket on the first port and listens again.
+	// The prints are compiled out. Named by behavior.
+	void Allocate_Ports();
+
 	// Wave 17a (network pass): the fields the main loop and the network
 	// service read.
 
@@ -592,6 +630,12 @@ public:
 	int SaveGame = 0;              // +0x684  0xA8B8BC
 	bool SawCompletion = false;    // +0x689  0xA8B8C1
 	bool OutOfSync = false;        // +0x68A  0xA8B8C2
+	// YRpp's name (wave 22u): the version the network game is played at.
+	// The LAN lobby's packet loop (0x5E00B0) sets it from the host's
+	// options (0x74FD60) and the game's start (0x5DC350) from 0x74F760;
+	// the constructor (0x6970A0) does not write it (0 in the executable's
+	// BSS).
+	int GameVersion = 0;           // +0x68C  0xA8B8C4
 	// (?) While it is not 0 the main loop sets Game::unknown_A8ED72.
 	int unknown_30D0 = 0;          // +0x30D0  0xA8E308
 	// (?) Bit 0: the callback (0x48D080) serves the serial port in a modem
@@ -643,7 +687,21 @@ public:
 	int unknown_2A14[0x80] = {};   // +0x2A14  0xA8DC4C  0 each
 	int unknown_2C14[0x80] = {};   // +0x2C14  0xA8DE4C  -1 each (0 before the first set-up)
 	int unknown_2E14 = 0;          // +0x2E14  0xA8E04C  0
-	int unknown_2E18[4] = {};      // +0x2E18  0xA8E050  0 each
+	// (?) Per player row the port to send that row's player to (wave 22u:
+	// eight words; WOL::Set_Player_Send_Port and Start_Talking_To write
+	// it, Start_Game_Now reads it). The int view is the one
+	// NetShare::Init_Network's reset loop (session/netsharesetup.cpp,
+	// middle range) still clears (MERGE: that loop over the words, then
+	// the view goes). Named by behavior.
+	union {
+		int unknown_2E18[4] = {};      // +0x2E18  0xA8E050  0 each
+		unsigned short SendPorts[8];   // +0x2E18  0xA8E050  a word per row
+	};
+	// (?) Wave 22u: the names (narrowed, 0x24 bytes each) of the players
+	// Allocate_Ports found behind the same NAT as this player, from the
+	// first slot on, the rest zero; WOL::Start_Talking_To (0x793D20)
+	// talks to them by the local address. Named by behavior.
+	char SameNatNames[8][0x24] = {}; // +0x2E28  0xA8E060
 	int unknown_2FF8[8] = {};      // +0x2FF8  0xA8E230  0 each
 
 	// YRpp's Game::SetProgress (0x69AE90 with ECX the session; "actually is
@@ -676,6 +734,51 @@ public:
 	// "RA2MD.INI" by CCINIClass::WriteCCFile, 0x474430, not converted): see
 	// Write_Settings_To. Named by behavior.
 	void Write_Settings();
+
+	// (?) The session's settings read from RA2MD.INI (the RA2MD INI object,
+	// CCINIClass::INI_RA2MD, already loaded; a CCFileClass of "RA2MD.INI"
+	// is made and destroyed unread), Write_Settings' counterpart. First the
+	// countries of the rules INI are read (RulesClass::Read_Countries of
+	// CCINIClass::INI_Rules), the old InitStrings and PhoneBook entries
+	// freed and both lists cleared. Then, the first time only
+	// (PortSettingsRead), [MultiPlayer] PortBase (unknown_2FF0, 1250),
+	// ForcePortBase (unknown_2FF4, 0) and PortPool (FirewallHelperClass's,
+	// by default 4096 above a draw 0 to 32768 of Randomizer::Global, made
+	// whether or not the key is there) and FirewallHelperClass::
+	// Read_Settings. Each time: SendDelay (unknown_2F48), PortNumberOverride
+	// (unknown_301C), PhoneIndex (-1), CheckHeap (unknown_30D0),
+	// WOLLimitResolution, LastNickSlot (-1), Handle (Unicode, TXT_NONAME
+	// by default, narrowed), Color, ColorEx, Side (a house type), SideEx,
+	// WOLTaunts, LANTaunts, WOLScrollText and LANScrollText (by default as
+	// they are); idxSide the side (0 for random, -2) and idxSide2 SideEx;
+	// GameMode (1) the mode of that index, the first mode when none has it;
+	// [Skirmish], [LAN] and [WonlinePref] into Skirmish, LAN and WOL. Under
+	// [SerialDefaults] ModemName, Port (0), IRQ (-1), Baud (-1),
+	// Compression (0), ErrorCorrection (0), DialMethod (T or P, case-blind;
+	// 0 for any other), InitStringIndex (-1), CallWaitStringIndex (3) and
+	// CallWaitString (""): an IRQ or Baud of 0 gives Port 0, IRQ and Baud
+	// -1. Every [InitStrings] value (upper-cased, 40 characters) onto
+	// InitStrings; InitStringIndex then 0 when there are any, else -1
+	// (whatever was read, quirk kept). Every [PhoneBook] line
+	// ("name|number|port (hex)|IRQ|baud|compression|error
+	// correction|dial method|init string index|call wait index|call wait
+	// string", strtok's fields, so empty ones are skipped) onto PhoneBook;
+	// a missing field gives "", 0, -1, -1, -1, 0, 0, -1, 3, "". The name is
+	// kept widened and upper-cased in the entry's Name bytes (quirk kept:
+	// Write_Settings prints it as narrow text, its first letter only), the
+	// number upper-cased. When a recording plays back (RecordingFlag bit
+	// 1), [SyncBug] Frame (unknown_30AC, 0x7FFFFFFF), Type (unknown_30B0:
+	// AIRCRAFT 2, ANIM 4, BUILDING 6, BULLET 8, INFANTRY 15, UNIT 1, else
+	// 0; "NONE"), Coord (three numbers read and not kept), Target
+	// (unknown_30C4 and unknown_30C8, -1), Cell (unknown_30CC, the map's
+	// cell, set only for a cell other than 0,0; a number Cell leaves out
+	// is Coord's) and PrintCRC (PrintCRCFrame, 0x7FFFFFFF). Named by
+	// behavior.
+	void Read_Settings();
+
+	// (?) Whether Read_Settings has read the port settings, which it does
+	// once. Named by behavior.
+	static bool PortSettingsRead; // 0xB07788
 
 	// Not a game function: Write_Settings' entries into `ini`. Under
 	// [MultiPlayer] PhoneIndex, WOLLimitResolution, LastNickSlot, Handle
@@ -787,10 +890,20 @@ public:
 	// (FirewallHelperClass's bit flags; 0 not known). Named by behavior.
 	unsigned PlayerFirewall[8] = {};  // +0x29F4  0xA8DC2C
 	bool unknown_2F48 = false;        // +0x2F48  0
+	// (?) Wave 22u: the internet game's connection set-up (WOL::
+	// Verify_Connection_Paths clears them; WOL::Start_Talking_To fills
+	// them): per player row the send port its NET_PORT_PROBE answer was
+	// found on (a word kept in an int), the rows of the players a
+	// keepalive goes to (WOL::Send_Keepalives) and how many of them there
+	// are. The constructor does not write them (0 in the executable's
+	// BSS). Named after their offsets (YRpp's unknown_2854 run).
+	int unknown_2F4C[8] = {};         // +0x2F4C  0xA8E184
+	int unknown_2F6C[8] = {};         // +0x2F6C  0xA8E1A4
 	// Eight countdowns on the system clock (0xC apart): StartTime the
 	// clock's time as the session is made (SystemTimer::GetTime), TimeLeft
 	// 0 (the Clock words are not written).
 	CDTimerClass unknown_2F8C[8];     // +0x2F8C
+	int unknown_2FEC = 0;             // +0x2FEC  0xA8E224  (see unknown_2F4C)
 	int unknown_2FF0 = 0;             // +0x2FF0  0x4E2 (1250)
 	int unknown_2FF4 = 0;             // +0x2FF4  0
 	bool unknown_3018 = false;        // +0x3018  1
@@ -814,6 +927,12 @@ public:
 	int unknown_30B0 = 0;             // +0x30B0  0
 	int unknown_30B4 = 0;             // +0x30B4  0
 	int unknown_30B8[3] = {};         // +0x30B8  copied from the three words at 0xB07740 (0 each)
-	bool unknown_30C8 = false;        // +0x30C8  0
-	int unknown_30CC = 0;             // +0x30CC  0
+	signed char unknown_30C8 = 0;     // +0x30C8  0 (a byte; a bool before wave 22u)
+	// (?) Wave 22u: a played-back recording's [SyncBug] Target (Read_Settings):
+	// the low 24 bits here, the top byte (shifted down, signed) in
+	// unknown_30C8; [SyncBug] Cell's cell in unknown_30CC (an int before
+	// wave 22u, now the pointer it holds). The constructor does not write
+	// unknown_30C4. Named after its offset.
+	int unknown_30C4 = 0;             // +0x30C4  0xA8E2FC
+	CellClass * unknown_30CC = nullptr; // +0x30CC  0
 };

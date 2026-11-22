@@ -17,6 +17,7 @@
 
 #include <bit>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <new>
 
@@ -360,6 +361,24 @@ void HouseClass::LoadFromINIList(CCINIClass * ini)
 }
 
 #include "base/baseclass.h"
+
+// gamemd 0x501160 HouseClass::Write_INI_List(CCINIClass &) (?)
+void HouseClass::Write_INI_List(CCINIClass & ini)
+{
+	ini.Clear("Houses", nullptr); // 0x824D54; 0x5257C0
+	for (int index = 0; index < ArrayCount; ++index) { // 0xA80238
+		// The name is copied (strcpy, in line) into 32 bytes on the stack;
+		// PlainName holds at most 20 characters and its terminator.
+		char name[32] = {};
+		std::memcpy(name, ArrayItems[index]->PlainName, sizeof(ArrayItems[index]->PlainName)); // 0xA8022C; +0x15FF4
+		char key[32];
+		std::snprintf(key, sizeof key, "%d", index); // 0x817F6C; 0x7C8EF4
+		ini.WriteString("Houses", key, name); // 0x528660
+	}
+	for (int index = 0; index < ArrayCount; ++index) {
+		ArrayItems[index]->Write_INI(ini); // 0x501210
+	}
+}
 
 // gamemd 0x501210 HouseClass::Write_INI(CCINIClass &) (?)
 void HouseClass::Write_INI(CCINIClass & ini)

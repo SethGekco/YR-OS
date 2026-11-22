@@ -6,13 +6,18 @@
 
 // The start-up constructors: 128 buckets and NetShare::HashName (0x5E2620)
 // each, as the template's constructor builds them (their atexit
-// destructors 0x77C450, 0x77C220 and 0x77C050 are not converted).
+// destructors 0x77C450, 0x77C220, 0x77C050, 0x77CB00 and 0x77CCD0 are not
+// converted).
 // gamemd 0x77C3B0 WOL::Locales initializer (?)
 Dictionary<Wstring, int> WOL::Locales(0x80, &NetShare::HashName); // 0xB76530
 // gamemd 0x77C180 WOL::Teams initializer (?)
 Dictionary<Wstring, int> WOL::Teams(0x80, &NetShare::HashName); // 0xB76680
 // gamemd 0x77BFB0 WOL::Highscores initializer (?)
 Dictionary<Wstring, WOL::THighscore> WOL::Highscores(0x80, &NetShare::HashName); // 0xB76640
+// gamemd 0x77CA60 WOL::BuddyStates initializer (?)
+Dictionary<Wstring, int> WOL::BuddyStates(0x80, &NetShare::HashName); // 0xB76990
+// gamemd 0x77CC30 WOL::BuddyChannels initializer (?)
+Dictionary<Wstring, WOL::TChannel> WOL::BuddyChannels(0x80, &NetShare::HashName); // 0xB76608
 
 // The tables' out-of-line Expand copies (the KeepSize test first; the
 // node's next field at +0x70, +0x08 and +0x48).
@@ -30,6 +35,31 @@ template void Dictionary<Wstring, WOL::THighscore>::Expand();
 template unsigned Dictionary<Wstring, WOL::TLadder>::KeyHash(Wstring const &) const;
 // gamemd 0x7ADC60 Dictionary<Wstring, TLadder>::FindValue(Wstring const &, TLadder * *) (?)
 template bool Dictionary<Wstring, WOL::TLadder>::FindValue(Wstring const &, WOL::TLadder **);
+// gamemd 0x7ADCD0 Dictionary<Wstring, TLadder>::Remove(Wstring const &, TLadder *) (?)
+template bool Dictionary<Wstring, WOL::TLadder>::Remove(Wstring const &, WOL::TLadder *);
+
+// Wave 22u: the other out-of-line members. The int tables have two copies
+// of some members, byte for byte the same but for their jumps (the
+// original's value types differed: Locales 0xB76530 holds locales,
+// BuddyStates 0xB76990 buddy states); the second copy is a second marker
+// above the same instantiation. The channel table is BuddyChannels
+// 0xB76608 (the node's next field at +0x110), the ladder Remove's callers
+// TournamentLadders 0xB768C0 and the quick-match table 0xB73AF8.
+// gamemd 0x7AE5B0 Dictionary<Wstring, int>::KeyHash(Wstring const &) const (?)
+template unsigned Dictionary<Wstring, int>::KeyHash(Wstring const &) const;
+// gamemd 0x7AE180 Dictionary<Wstring, int>::FindValue(Wstring const &, int * *) (?)
+// gamemd 0x7AE7C0 Dictionary<Wstring, int>::FindValue(Wstring const &, int * *) (?) (the BuddyStates copy)
+template bool Dictionary<Wstring, int>::FindValue(Wstring const &, int **);
+// gamemd 0x7ACBE0 Dictionary<Wstring, int>::Insert(Wstring const &, int const &) (?)
+template bool Dictionary<Wstring, int>::Insert(Wstring const &, int const &);
+// gamemd 0x7AE1F0 Dictionary<Wstring, int>::Remove(Wstring const &, int *) (?)
+template bool Dictionary<Wstring, int>::Remove(Wstring const &, int *);
+// gamemd 0x7AECB0 Dictionary<Wstring, TChannel>::KeyHash(Wstring const &) const (?)
+template unsigned Dictionary<Wstring, WOL::TChannel>::KeyHash(Wstring const &) const;
+// gamemd 0x7AE8E0 Dictionary<Wstring, TChannel>::FindValue(Wstring const &, TChannel * *) (?)
+template bool Dictionary<Wstring, WOL::TChannel>::FindValue(Wstring const &, WOL::TChannel **);
+// gamemd 0x7AE950 Dictionary<Wstring, TChannel>::Remove(Wstring const &, TChannel *) (?)
+template bool Dictionary<Wstring, WOL::TChannel>::Remove(Wstring const &, WOL::TChannel *);
 
 namespace {
 
@@ -93,6 +123,7 @@ void WOL::Shrink_Table(Dictionary<Wstring, TLadder> & table)
 }
 
 // gamemd 0x7AE460 WOL::Shrink_Table(Dictionary<Wstring, int> &) (?)
+// gamemd 0x7AE830 WOL::Shrink_Table(Dictionary<Wstring, int> &) (?) (the BuddyStates copy)
 void WOL::Shrink_Table(Dictionary<Wstring, int> & table)
 {
 	GuardedShrink(table);

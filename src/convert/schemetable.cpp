@@ -461,8 +461,12 @@ int ColorScheme::CountPaletteSchemes()
 // vectors.tsv names it).
 // gamemd 0x628D10 DynamicVectorClass<HashObject<HashString, SchemeNode *>>::AddItem(HashObject<HashString, SchemeNode *> const &)
 template bool DynamicVectorClass<SchemeEntry>::AddItem(SchemeEntry const &);
+// gamemd 0x628690 DynamicVectorClass<HashObject<HashString, SchemeNode *>>::~DynamicVectorClass() (deleting; also the array form)
 // gamemd 0x628E80 VectorClass<HashObject<HashString, SchemeNode *>>::~VectorClass() (deleting)
 template VectorClass<SchemeEntry>::~VectorClass();
+// gamemd 0x628860 VectorClass<HashObject<HashString, SchemeNode *>>::GetItem(int) const
+// (the key copied by HashString's copy constructor 0x4F4C70, then the value)
+template SchemeEntry VectorClass<SchemeEntry>::GetItem(int) const;
 // gamemd 0x628800 DynamicVectorClass<HashObject<HashString, SchemeNode *>>::Clear()
 template void DynamicVectorClass<SchemeEntry>::Clear();
 // gamemd 0x628A40 VectorClass<HashObject<HashString, SchemeNode *>>::Clear()
@@ -489,3 +493,103 @@ template HSVColor VectorClass<HSVColor>::GetItem(int) const;
 template bool VectorClass<HSVColor>::SetCapacity(int, HSVColor *);
 // gamemd 0x6284A0 DynamicVectorClass<HSVColor>::SetCapacity(int, HSVColor *)
 template bool DynamicVectorClass<HSVColor>::SetCapacity(int, HSVColor *);
+// The colour searches (wave 22u). Deliberate change: the executable
+// compares each element through 0x5175D0 (`left` ECX, `right` EDX), whose
+// whole body is `jmp $` (EB FE): a search over a non-empty vector never
+// returns. Here each element is compared by its three bytes (the inline ==
+// of color/colorstruct.h, what HSV_Is_Equal answers), the answer the
+// searches stand for. The not-initialized quirk (0) of VectorClass's is kept.
+// gamemd 0x628410 VectorClass<HSVColor>::FindItemIndex(HSVColor const &) const
+template int VectorClass<HSVColor>::FindItemIndex(HSVColor const &) const;
+// gamemd 0x6285A0 DynamicVectorClass<HSVColor>::FindItemIndex(HSVColor const &) const
+template int DynamicVectorClass<HSVColor>::FindItemIndex(HSVColor const &) const;
+
+namespace {
+
+// The block a palette-table bucket resizes into (wave 22u): the caller's
+// or a new one (operator new 0x7C8E17 of capacity * 0x104, null when it
+// cannot be had), each entry's key made empty (0x4F4C20, the first byte
+// cleared; the value word is not written), as VectorClass<SchemeEntry>'s
+// constructor makes its block.
+SchemeEntry * NewSchemeEntries(int capacity, SchemeEntry * items)
+{
+	SchemeEntry * block = items;
+	if (block == nullptr) {
+		// A negative capacity asks for a block too large to have (null).
+		block = capacity >= 0 ? static_cast<SchemeEntry *>(::operator new(static_cast<std::size_t>(capacity) * sizeof(SchemeEntry), std::nothrow)) : nullptr;
+	}
+	if (block != nullptr) {
+		for (int i = 0; i < capacity; ++i) {
+			new (&block[i].Key) HashString(); // 0x4F4C20
+		}
+	}
+	return block;
+}
+
+} // namespace
+
+// gamemd 0x6288F0 VectorClass<HashObject<HashString, SchemeNode *>>::SetCapacity(int, HashObject<HashString, SchemeNode *> *)
+template<>
+bool VectorClass<SchemeEntry>::SetCapacity(int capacity, SchemeEntry * items)
+{
+	if (capacity == 0) {
+		Clear(); // through the vtable (slot 3)
+		return true;
+	}
+	IsInitialized = false;
+	SchemeEntry * const block = NewSchemeEntries(capacity, items);
+	IsInitialized = true;
+	if (block == nullptr) {
+		return false;
+	}
+	if (Items != nullptr) {
+		// The entries that fit (min of old and new capacity) are assigned
+		// over: the key by HashString's operator= (0x4F4CB0), the value
+		// word copied.
+		int const kept = (capacity < Capacity) ? capacity : Capacity;
+		for (int i = 0; i < kept; ++i) {
+			block[i] = Items[i];
+		}
+		if (IsAllocated) {
+			::operator delete(Items); // 0x7C8B3D
+			Items = nullptr;
+		}
+	}
+	Items = block;
+	Capacity = capacity;
+	IsAllocated = (items == nullptr);
+	return true;
+}
+
+// gamemd 0x628BB0 DynamicVectorClass<HashObject<HashString, SchemeNode *>>::SetCapacity(int, HashObject<HashString, SchemeNode *> *)
+template<>
+bool DynamicVectorClass<SchemeEntry>::SetCapacity(int capacity, SchemeEntry * items)
+{
+	if (capacity == 0) {
+		this->Clear(); // through the vtable: Count 0 too
+	} else {
+		this->IsInitialized = false;
+		SchemeEntry * const block = NewSchemeEntries(capacity, items);
+		this->IsInitialized = true;
+		if (block == nullptr) {
+			return false; // the Count is not cut then
+		}
+		if (this->Items != nullptr) {
+			int const kept = (capacity < this->Capacity) ? capacity : this->Capacity;
+			for (int i = 0; i < kept; ++i) {
+				block[i] = this->Items[i]; // 0x4F4CB0 and the value word
+			}
+			if (this->IsAllocated) {
+				::operator delete(this->Items); // 0x7C8B3D
+				this->Items = nullptr;
+			}
+		}
+		this->Items = block;
+		this->Capacity = capacity;
+		this->IsAllocated = (items == nullptr);
+	}
+	if (this->Capacity < this->Count) {
+		this->Count = this->Capacity;
+	}
+	return true;
+}

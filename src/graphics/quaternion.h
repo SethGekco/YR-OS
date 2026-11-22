@@ -50,6 +50,15 @@ struct Quaternion
 	// EDX, `b` on the stack). Named by behavior.
 	static Quaternion * Multiply(Quaternion * result, Quaternion const * a, Quaternion const * b);
 
+	// (?) The four parts set as given (the voxel renderer's 0x754CB0 sets
+	// its quaternions through it; wave 22u). Named by behavior.
+	void Set(float x, float y, float z, float w);
+
+	// (?) Each part multiplied by `factor` (Trackball 0x646160 scales its
+	// result; wave 22u). The x87 product of two floats is exact; the store
+	// chops it to float (fpu.h). Named by behavior.
+	void Scale(float factor);
+
 	float X;  // +0x00
 	float Y;  // +0x04
 	float Z;  // +0x08

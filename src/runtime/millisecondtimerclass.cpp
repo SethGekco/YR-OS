@@ -19,6 +19,9 @@ bool (*Platform::PerformanceFrequency)(unsigned long long * frequency) = HostPer
 
 int MillisecondTimerClass::ProcessorFamily = -1; // 0x82C24C, -1 in the executable's data
 bool MillisecondTimerClass::ProcessorHasMMX = false; // 0xABEED4
+// The constructor (0x5B1D90), and the destructor (0x5B1E20) registered
+// with atexit (through the stub 0x40D330).
+// gamemd 0x40D310 MillisecondTimerClass::Lighting initializer (?)
 MillisecondTimerClass MillisecondTimerClass::Lighting; // 0x884D88
 
 // gamemd 0x5CAF70 MillisecondTimerClass::PerformanceFrequency(long *) (?)

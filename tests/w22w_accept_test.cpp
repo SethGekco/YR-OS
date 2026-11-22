@@ -12,8 +12,8 @@
 // WOL::Ask_Guest_To_Accept (nothing for the host; else the accept button
 // 0x59F sent 0x4DC with 0, 1 and GUI:HostGameStartJoiner printed) and
 // WOL::Clear_Accept_Button (0x4DC with 0, 0). Expected values by hand from
-// the disassembly. The wide lower-casing (0x7B7740) is a seam: its handler
-// lowers A to Z as the pseudocode does. Also WOL::Is_Quick_Match (kinds
+// the disassembly. The wide lower-casing (0x7B7740) is real (wave 22u:
+// WideWstring::LowerCopy, pinned in w22u_lowercopy_test). Also WOL::Is_Quick_Match (kinds
 // 1 to 3) and WOL::Leave_Full_Channel (TXT_CHANNEL_FULL or
 // TXT_OBSERVER_FULL in NetShare's message box, the lobby pass's real box
 // watched through w22w_box.h; the channel left; the dialog closed with 2
@@ -219,18 +219,6 @@ int main()
 	Platform::DialogItemHandler = &Item;
 	Platform::SendMessageHandler = &Send;
 	UI::TopDialog = &Top;
-	int lowered = 0;
-	Pending::Handler lower(0x7B7740, [&](WideWstring const * text) -> WideWstring {
-		++lowered;
-		WideWstring copy(*text);
-		std::u16string lower(copy.PeekBuffer());
-		for (char16_t & c : lower) {
-			if (c > 0x40 && c < 0x5B) {
-				c = static_cast<char16_t>(c + 0x20);
-			}
-		}
-		return WideWstring(lower.c_str());
-	});
 
 	char16_t const * const names[3] = {u"Me", u"Ann", u"ann"};
 	unsigned const marks[3] = {5, 7, 9};
@@ -243,7 +231,7 @@ int main()
 	InitialValues::g_b73e40 = "ME";
 	SetNetworkText(u"Host");
 
-	Check("mark: the game's name, without case", WOL::Node_Mark(Wstring("HOST")) == 1 && lowered == 1);
+	Check("mark: the game's name, without case", WOL::Node_Mark(Wstring("HOST")) == 1);
 	Check("mark: the last node of the name", WOL::Node_Mark(Wstring("ANN")) == 9);
 	Check("mark: a node's mark", WOL::Node_Mark(Wstring("me")) == 5);
 	Check("mark: none", WOL::Node_Mark(Wstring("bob")) == -1);

@@ -29,14 +29,3 @@ Wstring Seam::Wstring_From_Wide_Packed(WideWstring const * wide)
 	return Wstring::PackedFromWide(*wide); // 0x7B82E0
 }
 
-// pending 0x7B7740 FUN_007B7740()
-WideWstring Seam::WideWstring_Lower_Copy(WideWstring const * text)
-{
-	return Pending::Call<WideWstring>(0x7B7740, text);
-}
-
-// pending 0x69BD60 FUN_0069BD60()
-void Seam::SessionClass_Allocate_Ports(SessionClass * self)
-{
-	Pending::Call<void>(0x69BD60, self);
-}

@@ -29,6 +29,13 @@ inline bool operator!=(SwizzlePointerClass const & left, SwizzlePointerClass con
 	return !(left == right);
 }
 
+// The vector constructor for these pointers (0x6CF8F0; wave 22u): the
+// template's (int, T *) one, with each element of the block it takes (the
+// caller's, or a new one that counts as the vector's own even when it
+// could not be had) made zero, both words. Declared before any use.
+template<>
+VectorClass<SwizzlePointerClass>::VectorClass(int capacity, SwizzlePointerClass * items);
+
 // The pointer-remapping registry of the save-game loader (YRpp
 // SwizzleManagerClass; the COM ISwizzle interface at 0xB0C110). While a game
 // is loaded every object reads its old pointers and hands them to Swizzle,

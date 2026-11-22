@@ -136,6 +136,11 @@ int BuildingTypeClass::GetPipMax() const
 	return room;
 }
 
+// gamemd 0x45E750 BuildingTypeClass::One_Time() (?)
+void BuildingTypeClass::One_Time()
+{
+}
+
 // gamemd 0x45E760 BuildingTypeClass::FindIndexByName(char const *) (?)
 // (Ghidra's FUN_0045E760. Named by behavior.)
 int BuildingTypeClass::FindIndexByName(char const * name)

@@ -9,8 +9,9 @@
 // Refresh: a setup dialog (0xC2, 0xC9, 0xBC, 0xBD) up: its rows refreshed
 // (RefreshRows, seen by OldOptionsText keeping the OptionsText put there
 // without `full`); the chat dialog (0x6B): nothing; the buddy dialog
-// (0x116): its list (0x79AF10, a pending seam answered here) and then its
-// user list; else the lobby's (0x113); none: nothing. The list's selection
+// (0x116): its list (Refresh_Buddy_List, seen by its list 0x689's redraw
+// switched off and on before the user list is emptied) and then its user
+// list; else the lobby's (0x113); none: nothing. The list's selection
 // kept by name (put back for `keep` 0 only), emptied, the rows added with
 // the redraw off, the count of users ("%d", "%d  (%d)" with a selection)
 // in control 0x60B, the redraw on, the list invalidated.
@@ -37,7 +38,6 @@
 #include "housetype/housetypeclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "runtime/dictionary.h"
-#include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -147,6 +147,28 @@ void TestPictures()
 // The dialog stack: the user list's dialog (W22wUsers::Dialog) pushed
 // with `value`, over the others given.
 char Other = 0;
+// The buddy dialog's list 0x689 (Refresh_Buddy_List's): the user list's
+// stand-in dialog has no such control, so its messages go to a null
+// window, which the handler before the Scope gets. The redraw switch
+// 0x49D recorded, with the user list's resets when it is switched on;
+// LB_GETCURSEL -1 (none).
+std::vector<std::intptr_t> BuddyRedraws;
+int BuddyResetsSeen = -1;
+
+std::intptr_t Buddy_Send(void * window, unsigned message, std::uintptr_t, std::intptr_t lParam)
+{
+	if (window != nullptr) {
+		return 0;
+	}
+	if (message == 0x49D) {
+		BuddyRedraws.push_back(lParam);
+		if (lParam == 0) {
+			BuddyResetsSeen = W22wUsers::Active->Resets;
+		}
+	}
+	return message == 0x188 ? -1 : 0;
+}
+
 void Stack(std::vector<int> const & below, int value)
 {
 	UI::DialogCount = 0;
@@ -236,15 +258,21 @@ void TestDialogs()
 		std::string const what = "setup dialog " + std::to_string(value) + ": its rows, not the lobby";
 		Check(what.c_str(), std::strcmp(NetShare::OldOptionsText, "seen") == 0 && list.Resets == 0);
 	}
-	// The buddy dialog: its list first (the seam), then its user list.
+	// The buddy dialog: its list first (Refresh_Buddy_List: no buddies,
+	// the buddy list's redraw off and on), then its user list.
 	{
-		W22wUsers::Scope list;
-		std::vector<void *> buddies;
-		Pending::Handler buddy(0x79AF10, [&buddies](void * dialog) { buddies.push_back(dialog); });
-		Stack({0x113}, 0x116);
-		WOL::Refresh_Lobby_Lists(0, false);
-		Check("buddy dialog: its buddies, then its users", buddies == std::vector<void *>{&W22wUsers::Dialog}
-			&& list.Resets == 1 && list.Counts == "0");
+		std::intptr_t (*const send)(void *, unsigned, std::uintptr_t, std::intptr_t) = Platform::SendMessageHandler;
+		Platform::SendMessageHandler = &Buddy_Send;
+		BuddyRedraws.clear();
+		BuddyResetsSeen = -1;
+		{
+			W22wUsers::Scope list;
+			Stack({0x113}, 0x116);
+			WOL::Refresh_Lobby_Lists(0, false);
+			Check("buddy dialog: its buddies, then its users", BuddyRedraws == std::vector<std::intptr_t>{1, 0}
+				&& BuddyResetsSeen == 0 && list.Resets == 1 && list.Counts == "0");
+		}
+		Platform::SendMessageHandler = send;
 	}
 	UI::DialogCount = 0;
 }

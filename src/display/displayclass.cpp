@@ -3,6 +3,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "game/globals.h"
+#include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "object/objectclass.h"
 #include "platform/com.h"
@@ -49,6 +50,46 @@ void DisplayClass::FoundationBoundsSize(CellStruct * result, CellStruct const * 
 		}
 	}
 	*result = size;
+}
+
+// gamemd 0x4A8730 DisplayClass::DisplayClass()
+DisplayClass::DisplayClass()
+{
+	// The zero cell at 0x8A03F8 (storage nothing initializes).
+	CellStruct const zero{InitialValues::g_8a03f8, InitialValues::g_8a03fa};
+	CurrentFoundation_CenterCell = zero;              // +0x1174
+	CurrentFoundation_TopLeftOffset = CellStruct{};   // +0x1178
+	CurrentFoundation_Data = nullptr;                 // +0x117C
+	PlacementNearBase = false;                        // +0x1180
+	PlacementUnshrouded = false;                      // +0x1181
+	CurrentFoundationCopy_CenterCell = zero;          // +0x1182
+	CurrentFoundationCopy_TopLeftOffset = CellStruct{}; // +0x1186
+	CurrentFoundationCopy_Data = nullptr;             // +0x118C
+	CurrentBuildingCopy = nullptr;                    // +0x1190
+	CurrentBuildingTypeCopy = nullptr;                // +0x1194
+	CurrentBuildingOwnerArrayIndexCopy = -1;          // +0x1198
+	FollowObject = false;                             // +0x119C
+	ObjectToFollow = nullptr;                         // +0x11A0
+	CurrentBuilding = nullptr;                        // +0x11A4
+	CurrentBuildingType = nullptr;                    // +0x11A8
+	CurrentBuildingOwnerArrayIndex = -1;              // +0x11AC
+	RepairMode = false;                               // +0x11B0
+	SellMode = false;                                 // +0x11B1
+	PowerToggleMode = false;                          // +0x11B2
+	PlanningMode = false;                             // +0x11B3
+	PlaceBeaconMode = false;                          // +0x11B4
+	CurrentSWTypeIndex = -1;                          // +0x11B8
+	unknown_11BC = nullptr;                           // +0x11BC
+	MovedWaypointStart = WaypointClass{};             // +0x11C0 .. +0x11CB
+	SavedMouseColor = ColorStruct{};                  // +0x11CC .. +0x11CE
+	DraggingRectangle = false;                        // +0x11CF
+	unknown_bool_11D0 = false;                        // +0x11D0
+	// +0x11D1 is a byte of padding the original zeroes as well.
+	unknown_11D4 = Point2D{};                         // +0x11D4
+	unknown_11DC = Point2D{};                         // +0x11DC
+	ShadowShape = nullptr; // 0x8A072C
+	PlaceShape = nullptr;  // 0x8A03FC
+	// The word at 0x8A0418 is zeroed too; nothing reads it.
 }
 
 // gamemd 0x4A95A0 DisplayClass::MarkFoundation(CellStruct*, bool)

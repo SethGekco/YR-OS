@@ -30,6 +30,7 @@ ColorListClass::ColorListClass(unsigned id, int x, int y, int width, int height,
 	// inlined); Style 1, SelectColor 0 by their initializers.
 }
 
+// gamemd 0x4887F0 ColorListClass::~ColorListClass()
 // gamemd 0x488F00 ColorListClass::~ColorListClass() (deleting)
 ColorListClass::~ColorListClass()
 {

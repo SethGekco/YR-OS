@@ -1022,6 +1022,19 @@ public:
 	// zone number, zone 0's cell is answered, and for zone 0 the unset
 	// centre itself. Returns `result`. Named by behavior.
 	CellStruct * RandomCellInZone(CellStruct * result, int zone);
+	// (?) The middle cell of zone `zone` (RandomCellInZone's zones): 0 the
+	// base centre (GetBaseCenter's rule, in line); 1 to 4 the cell three
+	// times Radius away from the centre of the base centre's cell
+	// (GetBaseCenterCoords' rule, in line: the zero position for no
+	// centre) toward north, east, south and west: for 1, 2 and 4 the
+	// position less the sine and plus the cosine of an angle of the
+	// executable's (1.5707483884323126, -9.587672516830327e-05 and pi;
+	// north and east a hair off), each product and sum chopped and
+	// truncated; for 3 CoordAlong with the direction 0x8000. The cell is
+	// the position's (each coordinate divided by 256 toward zero). Any
+	// other zone: the zero cell. Nothing calls it in the executable.
+	// Returns `result`. Named by behavior.
+	CellStruct * ZoneCenterCell(CellStruct * result, int zone) const;
 
 	// The point `distance` leptons from `from` in direction `facing` (a
 	// 16-bit turn read as a signed short, north 0, clockwise), at from's
@@ -1936,6 +1949,13 @@ public:
 	// it is not empty, and the base plan's keys (BaseClass::Write_INI at
 	// +0x5700). Named by behavior.
 	void Write_INI(CCINIClass & ini);
+	// (?) The map's houses written (the INI in ECX, a __fastcall; the
+	// scenario writer calls it): [Houses] emptied (INIClass::Clear), then
+	// for each house in HouseClass::Array order the key "%d" of its index
+	// set to its PlainName; then every house writes its own section
+	// (Write_INI). The count is read again each round. Named by behavior;
+	// LoadFromINIList's counterpart.
+	static void Write_INI_List(CCINIClass & ini);
 
 	// The map's houses (YRpp; the INI in ECX, a __fastcall): for each key
 	// of [Houses] a house of the country its section's Country= names (-1

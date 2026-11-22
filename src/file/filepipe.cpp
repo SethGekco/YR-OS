@@ -3,6 +3,7 @@
 #include "file/fileclass.h"
 
 // gamemd 0x7BA420 FilePipe::~FilePipe()
+// gamemd 0x477790 FilePipe::~FilePipe() (deleting)
 FilePipe::~FilePipe()
 {
 	if (File != nullptr && HasOpened) {

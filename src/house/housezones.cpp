@@ -2,6 +2,8 @@
 
 #include "house/houseclass.h"
 
+#include <bit>
+
 #include "map/mapclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -105,6 +107,58 @@ CellStruct * HouseClass::RandomCellInZone(CellStruct * result, int zone)
 	CellStruct inside;
 	*result = *MapClass::Instance.ClampToUsableArea(&inside, &cell);
 	return result;
+}
+
+// gamemd 0x4FFDD0 HouseClass::ZoneCenterCell(CellStruct *, int) const (?)
+CellStruct * HouseClass::ZoneCenterCell(CellStruct * result, int zone) const
+{
+	// The angles of zones 1, 2 and 4 as the executable holds them.
+	static double const angles[5] = {
+		0.0,
+		std::bit_cast<double>(0x3FF921C90FE8FBDAull), // 1.5707483884323126
+		std::bit_cast<double>(0xBF19222D989F5E57ull), // -9.587672516830327e-05
+		0.0,
+		std::bit_cast<double>(0x400921FB54442D18ull), // pi
+	};
+	switch (zone) {
+	case 0:
+		// GetBaseCenter's rule, in line: the spawn cell while BaseCenter
+		// is the zero cell (0xA8EF98).
+		if (BaseCenter.X == 0 && BaseCenter.Y == 0) { // +0x5494
+			*result = BaseSpawnCell; // +0x5490
+		} else {
+			*result = BaseCenter;
+		}
+		return result;
+	case 1:
+	case 2:
+	case 4: {
+		// GetBaseCenterCoords' rule, in line (GetBaseCenter 0x50DF30, the
+		// zero cell's test, the cell's GetCoords slot +0x48).
+		CoordStruct centre;
+		GetBaseCenterCoords(&centre);
+		double const distance = static_cast<double>(Radius * 3); // +0x5498
+		double const angle = angles[zone];
+		int const y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(centre.Y),
+			FPU::Chop_Multiply(Math::sin(angle), distance))); // 0x4CACB0; 0x7C5F00
+		int const x = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), distance),
+			static_cast<double>(centre.X))); // 0x4CAD00
+		*result = Coord2Cell(CoordStruct{x, y, centre.Z}); // the division by 256 in line
+		return result;
+	}
+	case 3: {
+		CoordStruct centre;
+		GetBaseCenterCoords(&centre); // 0x50DF30
+		DirStruct const south{0x8000, 0};
+		CoordStruct point;
+		CoordAlong(&point, centre, south, Radius * 3); // 0x50E3A0
+		*result = Coord2Cell(point); // 0x413A30
+		return result;
+	}
+	default:
+		*result = CellStruct{0, 0}; // the zero cell (0xA8EF98)
+		return result;
+	}
 }
 
 // gamemd 0x500200 HouseClass::WhereToGo(CellStruct *, TechnoClass *) (?)

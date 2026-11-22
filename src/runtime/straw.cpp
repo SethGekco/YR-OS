@@ -1,6 +1,7 @@
 #include "runtime/straw.h"
 
 // gamemd 0x6C9850 Straw::~Straw()
+// gamemd 0x4AEC10 Straw::~Straw() (deleting)
 Straw::~Straw()
 {
 	if (ChainTo != nullptr) {

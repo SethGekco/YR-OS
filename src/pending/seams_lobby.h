@@ -27,7 +27,7 @@ void WOL_Set_User_Accepted(Wstring const * name, int accepted);
 // (?) 0x7B0390 (WOL, __fastcall: `result` ECX, `key` EDX): the ladder
 // rules kept for `key` (the map at 0xB77F6C) put in `result` (an empty
 // pointer for none); answers `result`. Caller: NetShare::Show_Game_Options
-// 0x5E3010.
+// 0x5E3010. No longer a seam: WOL::Ladder_Rules (wol/wdt.h, wave 22u).
 RefCountPtr * WOL_Ladder_Rules(RefCountPtr * result, int key);
 
 // ---- Wave 22a: the modem dialogs' callees of other classes.

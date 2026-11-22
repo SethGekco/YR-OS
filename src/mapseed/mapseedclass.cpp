@@ -106,6 +106,15 @@ bool MapSeedClass::Load(char const * name)
 	return LoadDialog(); // 0x5587F0
 }
 
+// gamemd 0x597730 MapSeedClass::Save(char const *) (?)
+bool MapSeedClass::Save(char const * name)
+{
+	if (name != nullptr) {
+		return SaveMission(name, DescriptionBuffer); // slot 2 (+0x08), through the vtable; +0x78
+	}
+	return SaveDialog(DescriptionBuffer); // 0x558810
+}
+
 // gamemd 0x597A30 MapSeedClass::LoadMission(char const *)
 bool MapSeedClass::LoadMission(char const * name)
 {

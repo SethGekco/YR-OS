@@ -36,3 +36,17 @@ class MultiMission;
 class PhoneEntryClass;
 class ShadowControlClass;
 struct tConnInfoStruct;
+
+// (?) WaypointClass's vector deleting destructor (what MSVC writes for a
+// `delete` of one waypoint or a `delete[]` of a block of them; its one
+// caller is DynamicVectorClass<WaypointClass>::SetCapacity, 0x7642E0, with
+// 3). With bit 2 of `flags`, `items` is a block made by an array new, its
+// count in the word before it: each waypoint's destructor (0x763720,
+// empty) runs from the last to the first, the block is freed from the
+// count word when bit 1 is set too, and the count word's address is the
+// answer. Without bit 2 it is one waypoint: its destructor, freed with
+// bit 1, and `items` is the answer. Named by behavior. (The vectors of
+// map/waypointpathclass.cpp build plain blocks and free them themselves:
+// MERGE.)
+struct WaypointClass;
+void * Delete_Waypoints(WaypointClass * items, unsigned flags);

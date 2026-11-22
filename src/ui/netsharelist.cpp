@@ -186,7 +186,7 @@ void NetShare::Refresh_Player_List(bool full)
 		return;
 	}
 	for (dialog = UI::GetDialogBelow(dialog); dialog != nullptr; dialog = UI::GetDialogBelow(dialog)) { // 0x7759B0
-		value = Seam::OwnerDraw_Dialog_Value(dialog); // 0x60D320
+		value = OwnerDraw::GetDialogID(dialog); // 0x60D320
 		if (value == 0xBC || value == 0xBD) {
 			RefreshRows(dialog, full);
 			return;

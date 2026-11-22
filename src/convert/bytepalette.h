@@ -52,5 +52,24 @@ extern BytePalette WAYPOINT_PAL; // 0x885180
 // Nothing in the executable reads it by its address. Named by behavior;
 // YRpp has no name for it. Its static initializer (0x40D940) zeroes it.
 extern BytePalette TEMPERAT_PAL_Copy; // 0x885A80
+// (?) All black (its static initializer 0x40D900 gives every entry the
+// colour 0, 0, 0): the palette the theater loading code (0x52BA60) fades
+// to at once (Fade_Palette_To, 0x4A3C30, with no steps) before it reads
+// the theater, unless 0x8175B0 is set. Named by behavior; YRpp has no name
+// for it.
+extern BytePalette BlackPalette; // 0x884E80
+// (?) All white (its static initializer 0x40D920 gives every entry 0xFF,
+// 0xFF, 0xFF); the loader at 0x52BA60 copies BlackPalette's first entry
+// over its first, so colour 0 is black. Named by behavior; YRpp has no
+// name for it.
+extern BytePalette WhitePalette; // 0x885D80
+// (?) Zeroed by its static initializer (0x40D960); nothing in the
+// executable reads or writes it by its address. Named by its address.
+extern BytePalette Palette_885480; // 0x885480
+// (?) The colours of the voxel palette (voxels.vpl, VoxelDraw::Palette at
+// 0xB2FB78) as the loader at 0x52BA60 copies them, each through
+// ColorStruct's constructor. Zeroed by its static initializer (0x40D980).
+// Named after the file; YRpp has no name for it.
+extern BytePalette VOXELS_PAL; // 0x886680
 
 } // namespace FileSystem

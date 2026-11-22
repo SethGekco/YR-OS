@@ -86,7 +86,9 @@ char const * const EventClass::EventNames[47] = {
 	"FALLBACKHOST", "ADDRESSCHANGE", "PLANCONNECT", "PLANCOMMIT", "PLANNODEDELETE", "ALLCHEER", "ABANDON_ALL",
 };
 
-// 0xA802C8 (see the header).
+// 0xA802C8 (see the header). The initializer zeroes Count, Head, Tail and
+// each event's first byte; the rest is zero storage as well.
+// gamemd 0x4E7EA0 EventClass::OutList initializer (?)
 EventQueue<128> EventClass::OutList;
 
 unsigned EventClass::CurrentFrameCRC = 0; // 0xAC51FC
@@ -343,7 +345,8 @@ bool EventClass::QueueMegaMission(Mission mission, TargetClass const & target, T
 
 // Wave 18a (foundation pass): DoList and the frame's event steps.
 
-// 0x8B41F8 (see the header).
+// 0x8B41F8 (see the header); its initializer as OutList's.
+// gamemd 0x4E7ED0 EventClass::DoList initializer (?)
 EventQueue<0x4000> EventClass::DoList;
 
 // gamemd 0x652540 QueueClass<EventClass, 128>::Next()

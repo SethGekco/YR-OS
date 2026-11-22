@@ -4,13 +4,14 @@
 #include "wol/lobbylist.h"
 
 #include "coopcamp/coopcampaignini.h"
+#include "game/buildinfo.h"
 #include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
-#include "runtime/pending.h"
+#include "session/netsharechat.h"
 #include "session/netsharelobby.h"
 #include "session/sessionclass.h"
 #include "text/convert.h"
@@ -21,10 +22,12 @@
 #include "ui/pcx.h"
 #include "ui/ui.h"
 #include "wol/channelusers.h"
+#include "wol/dictionaries.h"
 #include "wol/lists.h"
 #include "wol/names.h"
 
 #include <cstdarg>
+#include <cstdlib>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -203,10 +206,389 @@ BSurface * WOL::Rank_Insignia_Picture(THighscore const * score)
 	return PCX::Instance.GetSurface(name, nullptr);
 }
 
-// pending 0x79AF10 WOL::Refresh_Buddy_List(void *) (?)
+int const WOL::BuddyColumns[6] = {4, 0xD2, 0xE3, 0xF0, 0x101, 0x1A0}; // 0x84A1C4
+
+namespace {
+
+// One owner-draw cell (0x600630), destroyed with its holder (0x7B6760
+// twice).
+struct Buddy_Cell
+{
+	alignas(NetShare::ListCell) unsigned char Storage[sizeof(NetShare::ListCell)];
+	NetShare::ListCell * Cell;
+
+	// Kind `kind`, both texts "" (0x7B7600 with 0x887734).
+	explicit Buddy_Cell(int kind) : Cell(OwnerDraw::Construct_List_Cell(Storage))
+	{
+		Cell->Kind = kind;
+	}
+	~Buddy_Cell() { Cell->~ListCell(); }
+	Buddy_Cell(Buddy_Cell const &) = delete;
+	Buddy_Cell & operator=(Buddy_Cell const &) = delete;
+};
+
+// The buddy dialog's picture `name` (PCX::Instance 0xAC4848; 0x6BA140).
+BSurface * Buddy_Picture(char const * name)
+{
+	return PCX::Instance.GetSurface(name, nullptr);
+}
+
+// A quick lobby's shown name ("Lob_41_<n>"): the name of lobby n % 8
+// (LobbyNames, u"" for none), then, from n 8 on, " " and n / 8 + 1 (C
+// division and remainder; atol 0x7C9B72). Deliberate guard: a negative
+// number would read before LobbyNames in the executable; the lobby's own
+// name is shown then.
+WideWstring Quick_Lobby_Name(char const * channel)
+{
+	long const number = std::atol(channel + 7); // 0x7C9B72
+	long const index = number % 8;
+	long const lobby = number / 8;
+	if (index < 0) {
+		return WideWstring(CharToWideRing(channel)); // 0x735120
+	}
+	WideWstring shown(WOL::LobbyNames[index]); // 0xB73E1C; 0x7B66D0
+	if (lobby != 0) {
+		shown += u" "; // 0x82083C; 0x7B6AE0
+		WideWstring number_text;
+		number_text.FromInteger(static_cast<int>(lobby + 1)); // 0x7B7DD0
+		shown += number_text; // 0x7B6B60
+	}
+	return shown;
+}
+
+// The game `game` (a copy of an entry of Channels) shown in the cells of
+// a buddy in it: the status "%hs %d/%d" (its name, its players and its
+// slots), the kind (tournament, clan or plain), the password and the
+// observers' pictures and the ping.
+void Show_Buddy_Game(WOL::TChannel const & game, NetShare::ListCell & status, NetShare::ListCell & kind,
+	NetShare::ListCell & password, NetShare::ListCell & observers, NetShare::ListCell & ping)
+{
+	using namespace WOL;
+	// Deliberate bound: the executable copies the extra information with
+	// strncpy (0x7C91D0) at most 128 bytes from the record copy's +0xE0,
+	// past its end for an unterminated field; here the field's 41 bytes.
+	char info[sizeof(game.exInfo) + 1] = {};
+	std::memcpy(info, game.exInfo, sizeof(game.exInfo));
+	int version = 0;
+	int checks = 0;
+	int third = 0;
+	int fourth = 0;
+	int fifth = 0;
+	Wstring last; // 0x7B4620
+	Read_Comma_Fields(info, version, checks, third, fourth, fifth, last); // 0x77E820
+	bool const observerSeat = fourth != 0 || fifth != 0;
+	WideChar text[0xB2]; // the executable's 0x164-byte buffer at +0x1E8
+	Format(text, 0xB2, u"%hs %d/%d", game.name, game.currentUsers - fourth + third,
+		game.maxUsers - (observerSeat ? 1 : 0)); // 0x84A724
+	status.Label.Set(text); // 0x7B7600
+
+	kind.Kind = 2;
+	if (game.tournament != 0) { // +0x14
+		kind.Image = Buddy_Picture("woltrny.pcx"); // 0x8360D0
+		kind.Text.Set(Text("TXT_TOURNAMENT_GAME", 0x680D)); // 0x84A6FC
+	} else if ((game.reserved & 0x100) != 0) { // +0x20
+		kind.Image = Buddy_Picture("wolclan.pcx"); // 0x83609C
+		kind.Text.Set(Text("TXT_BATTLECLAN_GAME", 0x6810)); // 0x84A710
+	} else {
+		kind.Image = Buddy_Picture("gt18.bmp"); // 0x84CDA8
+		kind.Text.Set(Empty);
+	}
+	bool const observersOnly = fourth == 0 && fifth != 0;
+	if ((game.reserved & 0x600) != 0) {
+		observers.Kind = 2;
+		observers.Image = Buddy_Picture(observersOnly ? "wolrslkob.pcx" : "wolreslk.pcx"); // 0x83608C, 0x835D14
+	} else if (observersOnly) {
+		observers.Kind = 2;
+		observers.Image = Buddy_Picture("wolob.pcx"); // 0x831DDC
+	}
+	if ((game.flags & 0x100) != 0) { // +0x1C
+		password.Kind = 2;
+		password.Image = Buddy_Picture("wolpriv.pcx"); // 0x8360A8
+		password.Text.Set(Text("TXT_GAME_PASSWORD", 0x6830)); // 0x84A6E8
+	}
+	ping.Kind = 3;
+	ping.Extra = game.latency; // +0x28
+	Format(text, 0xB2, Text("WOL:GamePing", 0x6835), game.latency); // 0x84A6D0
+	ping.Text.Set(text);
+}
+
+// The entry of Channels named `name` without case (_strcmpi 0x7C8D20,
+// each entry copied first), null for none.
+WOL::TChannel const * Find_Game(Wstring const & name)
+{
+	for (int i = 0; i < WOL::Channels.Count; ++i) { // 0xB76AE0
+		if (Game_stricmp(WOL::Channels.Items[i].name, name.PeekBuffer()) == 0) { // +0x34
+			return &WOL::Channels.Items[i];
+		}
+	}
+	return nullptr;
+}
+
+} // namespace
+
+// gamemd 0x79AF10 WOL::Refresh_Buddy_List(void *) (?)
 void WOL::Refresh_Buddy_List(void * dialog)
 {
-	Pending::Call<void>(0x79AF10, dialog);
+	void * const list = Platform::Get_Dialog_Item(dialog, 0x689); // 0x7E14A8
+	Platform::Send_Message(list, 0x49D, 0, 1); // 0x7E14A4: the redraw off
+	for (int i = 0; i < Buddies.Count; ++i) { // 0xB73AA8, read each pass
+		Wstring name; // 0x7B4620
+		if (i >= 0 && i < Buddies.Count) {
+			name = Buddies.Items[i]; // 0x7B4940
+		}
+		WideWstring wide;
+		wide.FromNarrow(name); // 0x7B7ED0
+		int state = 0;
+		if (int const * const found = BuddyStates.Find(name)) { // 0xB76990 inline, Count tested first
+			state = *found;
+		}
+		std::intptr_t row = Platform::Send_Message(list, 0x4C5, 0, reinterpret_cast<std::intptr_t>(name.PeekBuffer()));
+		if (row == -1) {
+			row = Platform::Send_Message(list, 0x4C8, 0, reinterpret_cast<std::intptr_t>(name.PeekBuffer()));
+		}
+		Buddy_Cell nameCell(1);
+		nameCell.Cell->Label.Set(wide.PeekBuffer()); // 0x7B7100
+		nameCell.Cell->Text.Set(Empty);
+		Buddy_Cell status(1);
+		status.Cell->Text.Set(Empty);
+		Buddy_Cell kind(0);
+		kind.Cell->Label.Set(Empty);
+		kind.Cell->Text.Set(Empty);
+		Buddy_Cell password(0);
+		password.Cell->Label.Set(Empty);
+		password.Cell->Text.Set(Empty);
+		Buddy_Cell observers(0);
+		observers.Cell->Label.Set(Empty);
+		observers.Cell->Text.Set(Empty);
+		Buddy_Cell ping(0);
+		ping.Cell->Label.Set(Empty);
+		ping.Cell->Text.Set(Empty);
+
+		int color = 0x808080;
+		switch (state) { // the jump table 0x79BA3C
+		case 1:
+			status.Cell->Label.Set(Text("WOL:BuddyDisabledFind", 0x67BD)); // 0x84CDF0
+			break;
+		case 2:
+			status.Cell->Label.Set(Text("WOL:BuddyOffline", 0x67C3)); // 0x84CDDC
+			break;
+		case 3:
+			status.Cell->Label.Set(Text("WOL:BuddyOnline", 0x67C9)); // 0x84CDB4
+			color = 0xF0F0;
+			break;
+		case 4: {
+			// The chat channel he is in (the record copied, 0x43 words).
+			TChannel const * const where = BuddyChannels.Find(name); // 0xB76608 inline, next at +0x110
+			if (where == nullptr) {
+				status.Cell->Label.Set(Text("WOL:BuddyOnline", 0x67E9));
+				color = 0xF0F0;
+				break;
+			}
+			if (where->type == 0 && std::strncmp(where->name, "Lob_41_", 7) == 0) { // 0x84A214; 0x7CA610
+				WideWstring const shown = Quick_Lobby_Name(where->name);
+				status.Cell->Label.Set(shown.PeekBuffer());
+			} else {
+				status.Cell->Label.Set(CharToWideRing(where->name)); // 0x735120
+			}
+			color = 0xFF4000;
+			break;
+		}
+		case 5: {
+			// The game he is in: its entry in Channels by the name of
+			// BuddyChannels' record.
+			TChannel const * game = nullptr;
+			if (TChannel const * const where = BuddyChannels.Find(name)) {
+				Wstring const gameName(where->name); // 0x7B4630
+				game = Find_Game(gameName);
+			}
+			if (game == nullptr) {
+				status.Cell->Label.Set(Text("WOL:BuddyOnline", 0x6838));
+				color = 0xF0F0;
+				break;
+			}
+			TChannel const copy = *game; // 0x43 words
+			Show_Buddy_Game(copy, *status.Cell, *kind.Cell, *password.Cell, *observers.Cell, *ping.Cell);
+			color = 0xFFFF00;
+			break;
+		}
+		case 6:
+			status.Cell->Label.Set(Text("WOL:BuddyPlayingGame", 0x683F)); // 0x84CD90
+			color = 0x3050FF;
+			break;
+		case 7:
+		case 8:
+			status.Cell->Label.Set(Text("WOL:BuddyQuickMatching", 0x67D0)); // 0x84CDC4
+			color = 0x80FF00;
+			break;
+		default:
+			status.Cell->Label.Set(Text("WOL:BuddyUnknownStatus", 0x6845)); // 0x84CD78
+			break;
+		}
+		status.Cell->Color = color;
+		nameCell.Cell->Color = color;
+
+		std::uintptr_t const at = (static_cast<std::uintptr_t>(row) & 0xFFFF) << 16;
+		NetShare::ListCell * const cells[6] = {
+			nameCell.Cell, kind.Cell, password.Cell, observers.Cell, status.Cell, ping.Cell,
+		};
+		for (int column = 0; column < 6; ++column) {
+			Platform::Send_Message(list, 0x4A8, at | (static_cast<std::uintptr_t>(BuddyColumns[column]) & 0xFFFF),
+				reinterpret_cast<std::intptr_t>(cells[column])); // 0x84A1C4..
+		}
+	}
+
+	// The selected buddy made the current item.
+	Wstring & selected = InitialValues::g_b76e24; // 0xB76E24
+	std::intptr_t current = -1;
+	if (selected.Length() != 0) { // 0x7B54B0
+		current = Platform::Send_Message(list, 0x4C5, 0, reinterpret_cast<std::intptr_t>(selected.PeekBuffer()));
+	}
+	if (Platform::Send_Message(list, 0x188, 0, 0) != current) { // LB_GETCURSEL
+		Platform::Send_Message(list, 0x186, static_cast<std::uintptr_t>(current), 0); // LB_SETCURSEL
+	}
+	Platform::Send_Message(list, 0x49D, 0, 0); // the redraw on
+	Platform::Invalidate_Rect(list, nullptr, 0); // 0x7E149C
+	Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x703), selected.Length() != 0 ? 1 : 0); // 0x7E14A0
+	Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x62D), Can_Join_Selected_Buddy() ? 1 : 0);
+	int known = 0;
+	if (selected.Length() != 0) {
+		if (int const * const state = BuddyStates.Find(selected)) {
+			known = *state < 0 || *state > 2 ? 1 : 0;
+		}
+	}
+	Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x5C2), known);
+	Show_Buddy_Ladder(dialog);
+}
+
+// gamemd 0x79BC80 WOL::Can_Join_Selected_Buddy() (?)
+bool WOL::Can_Join_Selected_Buddy()
+{
+	Wstring & selected = InitialValues::g_b76e24; // 0xB76E24
+	if (selected.Length() == 0) {
+		return false;
+	}
+	int const * const state = BuddyStates.Find(selected); // inline, Count tested first
+	if (state == nullptr) {
+		return false;
+	}
+	if (*state == 4) {
+		return true;
+	}
+	if (*state != 5) {
+		return false;
+	}
+	TChannel const * const where = BuddyChannels.Find(selected);
+	if (where == nullptr) {
+		return false;
+	}
+	Wstring const gameName(where->name); // 0x7B4630
+	TChannel const * const game = Find_Game(gameName);
+	if (game == nullptr) {
+		return false;
+	}
+	TChannel const copy = *game; // 0x43 words
+	return Can_Join_Game(&copy, false, Game::ObserverMode != 0); // 0xAC10C8
+}
+
+// gamemd 0x79BA60 WOL::Can_Join_Game(TChannel const *, bool, bool) (?)
+bool WOL::Can_Join_Game(TChannel const * channel, bool report, bool observer)
+{
+	SessionClass const & session = SessionClass::Instance; // 0xA8B238
+	bool const ladderGame = session.GameMode == 4 && (channel->reserved & 0x1800) != 0;
+	bool const ladderMode = session.unknown_0C == 3 || session.unknown_0C == 1 || session.unknown_0C == 2; // 0xA8B244
+	if (ladderGame != ladderMode) {
+		return false;
+	}
+	auto const fail = [report](char const * label, int line) {
+		if (report) {
+			NetShare::Print_To_Chat_Output(-1, Text(label, line)); // 0x5E2700
+		}
+		return false;
+	};
+	if (session.GameMode == 4 && (channel->reserved & 0x100) != 0 && PlayerSquadID < 1) { // 0xB77DE4
+		return fail("TXT_NO_CLAN", 0x686D); // 0x84CE18
+	}
+	// Deliberate bound: the executable copies the extra information
+	// (strcpy) into a 132-byte buffer up to its terminator, past the
+	// record's end for an unterminated field; here the field's 41 bytes.
+	char info[sizeof(channel->exInfo) + 1] = {};
+	std::memcpy(info, channel->exInfo, sizeof(channel->exInfo)); // +0xE0
+	int version = 0;
+	int checks = 0;
+	int third = 0;
+	int fourth = 0;
+	int fifth = 0;
+	Wstring last; // 0x7B4620
+	Read_Comma_Fields(info, version, checks, third, fourth, fifth, last); // 0x77E820
+	if (BuildInfo::Number_Value() != version || (ArtCRC ^ AICRC ^ RulesCRC) != static_cast<unsigned>(checks)) { // 0x777B50
+		return fail("TXT_MISMATCH", 0x6891); // 0x82C6D4
+	}
+	if (!observer) {
+		int const players = channel->currentUsers - fourth + third;
+		int const slots = channel->maxUsers - (fourth != 0 || fifth != 0 ? 1 : 0);
+		if (players < slots) {
+			return true;
+		}
+		return fail("WOL:GameFull", 0x689C); // 0x84CE08
+	}
+	if (fifth != 0 && fourth == 0) {
+		return true;
+	}
+	return fail("TXT_OBSERVER_FULL", 0x68A4); // 0x8315FC
+}
+
+// gamemd 0x79C040 WOL::Show_Buddy_Ladder(void *) (?)
+void WOL::Show_Buddy_Ladder(void * dialog)
+{
+	void * const title = Platform::Get_Dialog_Item(dialog, 0x6EF); // 0x7E14A8
+	void * const rung = Platform::Get_Dialog_Item(dialog, 0x6F4);
+	void * const points = Platform::Get_Dialog_Item(dialog, 0x6F5);
+	void * const wins = Platform::Get_Dialog_Item(dialog, 0x6F0);
+	void * const losses = Platform::Get_Dialog_Item(dialog, 0x6F1);
+	void * const disconnects = Platform::Get_Dialog_Item(dialog, 0x701);
+	auto const show = [](void * control, WideChar const * text) {
+		Platform::Send_Message(control, 0x4B2, 0, reinterpret_cast<std::intptr_t>(text)); // 0x7E14A4
+	};
+	Wstring & selected = InitialValues::g_b76e24; // 0xB76E24
+	if (selected.Length() == 0) {
+		for (void * control : {title, rung, points, wins, losses, disconnects}) {
+			show(control, Empty);
+		}
+		return;
+	}
+	// The title: the label formatted with the name (a block of twice the
+	// two lengths plus 2 bytes, operator new 0x7C8E17; swprintf bounded to
+	// it here).
+	WideWstring const format(Text("GUI:UserProfileLabel", 0x6902)); // 0x84A194; 0x7B66D0
+	std::size_t const size = format.Length() + selected.Length() + 1; // 0x7B71B0, 0x7B54B0
+	WideChar * const label = static_cast<WideChar *>(::operator new(size * sizeof(WideChar)));
+	Format(label, size, format.PeekBuffer(), selected.PeekBuffer()); // 0x7B5400, 0x7CA564
+	show(Platform::Get_Dialog_Item(dialog, 0x6EF), label);
+	::operator delete(static_cast<void *>(label)); // 0x7C8B3D
+
+	TLadder ladder{}; // 0x1B words zeroed
+	Wstring const key = selected.LowerCopy(); // 0x7B5B80
+	TLadder * found = nullptr;
+	if (Ladders.FindValue(key, &found)) { // 0xB77D80; 0x7ADC60
+		if (found != nullptr) {
+			ladder = *found;
+		}
+		int const values[5] = {
+			static_cast<int>(ladder.rung), static_cast<int>(ladder.points), static_cast<int>(ladder.wins),
+			static_cast<int>(ladder.losses), static_cast<int>(ladder.disconnects),
+		};
+		void * const controls[5] = {rung, points, wins, losses, disconnects};
+		for (int i = 0; i < 5; ++i) {
+			WideWstring text;
+			text.FromInteger(values[i]); // 0x7B7DD0
+			show(controls[i], text.PeekBuffer()); // 0x7B7140
+		}
+	} else {
+		WideWstring const unknown(Text("GUI:UnknownStats", 0x6913)); // 0x84A16C
+		for (void * control : {rung, points, wins, losses, disconnects}) {
+			show(control, unknown.PeekBuffer());
+		}
+	}
 }
 
 // gamemd 0x783C80 WOL::Refresh_Lobby_Lists(int, bool) (?)
@@ -566,4 +948,38 @@ void WOL::Refresh_Lobby_Lists(int keep, bool flag)
 	Platform::Invalidate_Rect(Platform::Get_Dialog_Item(dialog, 0x53E), nullptr, 0); // 0x7E149C
 	Free_Name_Set(selected);
 	cell->~ListCell();
+}
+
+// gamemd 0x79CBA0 WOL::Remove_Buddy(Wstring const &) (?)
+void WOL::Remove_Buddy(Wstring const & name)
+{
+	int index = 0;
+	for (;; ++index) {
+		if (index >= Buddies.Count) { // 0xB73AA8
+			return;
+		}
+		Wstring buddy; // 0x7B4620
+		if (index >= 0 && index < Buddies.Count) {
+			buddy = Buddies.Items[index]; // 0xB73AB0; 0x7B4940 (the list's Get, inline)
+		}
+		if (buddy == name) { // 0x7B4780
+			break;
+		}
+	}
+	Buddies.Remove(index); // inline: 0x7B46F0, memmove 0x7CA090, the shrink
+	Wstring const key(name); // 0x7B4690
+	TChannel channel;
+	BuddyChannels.Remove(key, &channel); // 0xB76608; 0x7AE950
+	// Inline: the template's Remove without the value copied out (the
+	// guarded shrink 0x7AE830 after it).
+	int state = 0;
+	BuddyStates.Remove(key, &state); // 0xB76990
+	TUser user;
+	std::memset(static_cast<void *>(&user), 0, sizeof(user)); // 0x6C bytes zeroed (rep stosd)
+	std::strncpy(user.name, name.PeekBuffer(), 9); // 0x7C91D0; 0x7B5440
+	// Deliberate change: no chat object asks nothing (the executable calls
+	// through 0xAC116C unchecked).
+	if (Chat != nullptr) {
+		Chat->RequestBuddyDelete(&user); // 0xAC116C, slot +0xE4
+	}
 }

@@ -621,6 +621,15 @@ public:
 	// behavior.
 	static bool IsAllWater(RectangleStruct const & rect);
 
+	// (?) Adds to `spots` the cells, ring by ring around `center` (radius
+	// 1 to `radius`; up to `most` cells, the ring being finished), in zone
+	// `zone` of `movementZone` (no bridge) whose `width` x `height` block
+	// is all Water or Beach. In a ring, for each i from -r to r: (X + r,
+	// Y + i) and (X - r, Y + i), then, but at the corners, (X + i, Y + r)
+	// and (X + i, Y - r). Named by behavior (src/map/mapwaterspots.cpp).
+	void FindWaterSpots(CellStruct const * center, int radius, int most, MovementZone movementZone, int zone,
+		DynamicVectorClass<CellStruct> * spots, int width, int height) const;
+
 	// (?) Whether any cell of the square of `radius` cells around `center`
 	// (the global map's; off the map InvalidCell, which gets the position)
 	// has an object (FirstObject +0xE4). Named by behavior.

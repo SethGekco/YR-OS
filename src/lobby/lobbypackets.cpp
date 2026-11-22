@@ -40,7 +40,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
-#include <type_traits>
 #include <vector>
 
 int NetShare::LobbyResult = 0;          // 0xAC025C
@@ -298,33 +297,11 @@ void Game_Changed_News(char const * label, int line, int sound, char const * nam
 	NetShare::Print_To_Chat_Output(ChatColor, u"%s", text);
 }
 
-// MERGE: IPXManagerClass::Service answers in the executable (EAX: 1 when
-// every service it ran succeeded, 0 when one failed); the model's is void
-// (NEEDS, wave 22a). Until it answers, a service counts as succeeded.
-template<class Manager>
-bool Serviced(Manager & manager)
+// IPXManagerClass::Service's answer (1 when every service it ran
+// succeeded, 0 when one failed; answering since wave 22b).
+bool Serviced(IPXManagerClass & manager)
 {
-	if constexpr (std::is_void_v<decltype(manager.Service())>) {
-		manager.Service();
-		return true;
-	} else {
-		return manager.Service() != 0;
-	}
-}
-
-// MERGE: SessionClass::GameVersion (+0x68C, 0xA8B8C4; YRpp's name: the
-// version the game is played at) is not declared yet (NEEDS, wave 22a):
-// written through this guard, which takes the session's field once it
-// exists and a stand-in until then.
-template<class Session>
-int & Game_Version_Of(Session & session)
-{
-	if constexpr (requires { session.GameVersion; }) {
-		return session.GameVersion;
-	} else {
-		static int version = 0;
-		return version;
-	}
+	return manager.Service() != 0; // 0x541820
 }
 
 // The game mode's slot 36 (MPGameModeClass::vt_entry_90): with dialog 0x6B
@@ -581,7 +558,7 @@ void Join_Request(Refreshes & refresh, char const * name)
 	}
 	unsigned const version = VersionClass::Instance.Clip_Version(
 		static_cast<unsigned>(Packet_Int(0x3B)), static_cast<unsigned>(Packet_Int(0x3F))); // 0xA8ECE0; 0x74FD60
-	Game_Version_Of(session) = static_cast<int>(version); // 0xA8B8C4
+	session.GameVersion = static_cast<int>(version); // +0x68C, 0xA8B8C4 (its guard dropped in wave 22b)
 	if (version == 0) {
 		Refuse(2); // TXT_YOURGAME_OUTDATED
 		return;
@@ -1104,8 +1081,5 @@ bool NetShare::Lobby_Packets_Service()
 	return false;
 }
 
-// 0x5E1CA0, not in the ledger (no marker): pending.
-std::intptr_t NetShare::Guest_Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
-{
-	return Pending::Call<std::intptr_t>(0x5E1CA0, dialog, message, wParam, lParam);
-}
+// (NetShare::Guest_Lobby_Proc, 0x5E1CA0, is in lobby/lobbyguest.cpp since
+// wave 22b.)

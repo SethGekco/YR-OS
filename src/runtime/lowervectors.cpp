@@ -21,6 +21,8 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+#include <new>
+
 // The element classes the executable's RTTI names (pointer elements only;
 // nothing here looks at what they point at).
 class ButtonFadeEffect;
@@ -762,3 +764,22 @@ template bool DynamicVectorClass<unsigned int>::AddItem(unsigned int const &);
 template bool DynamicVectorClass<DiskLaserClass *>::AddItem(DiskLaserClass * const &);
 // gamemd 0x4E0C40 DynamicVectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::AddItem(DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *> const &)
 template bool DynamicVectorClass<CellDistributionObject>::AddItem(CellDistributionObject const &);
+
+// gamemd 0x41C490 WaypointClass::~WaypointClass() (vector deleting) (?)
+void * Delete_Waypoints(WaypointClass * items, unsigned flags)
+{
+	if ((flags & 2) == 0) {
+		// The one waypoint's destructor (0x763720) does nothing.
+		if ((flags & 1) != 0) {
+			::operator delete(items); // 0x7C8B3D
+		}
+		return items;
+	}
+	int * const block = reinterpret_cast<int *>(items) - 1;
+	// The count (*block) waypoints' destructors, last to first: 0x763720
+	// each, which does nothing.
+	if ((flags & 1) != 0) {
+		::operator delete(block);
+	}
+	return block;
+}

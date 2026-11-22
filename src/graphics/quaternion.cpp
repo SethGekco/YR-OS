@@ -128,3 +128,24 @@ Quaternion * Quaternion::Multiply(Quaternion * result, Quaternion const * a, Qua
 	result->W = w;
 	return result;
 }
+
+// gamemd 0x645C50 Quaternion::Set(float, float, float, float) (?)
+void Quaternion::Set(float x, float y, float z, float w)
+{
+	// Four plain word stores (no x87).
+	X = x;
+	Y = y;
+	Z = z;
+	W = w;
+}
+
+// gamemd 0x645CD0 Quaternion::Scale(float) (?)
+void Quaternion::Scale(float factor)
+{
+	// fld factor, fmul part, fstp part, in X, Y, Z, W order: the product
+	// of two floats is exact on the x87, the store chops it to float.
+	X = Store(Mul(factor, X));
+	Y = Store(Mul(factor, Y));
+	Z = Store(Mul(factor, Z));
+	W = Store(Mul(factor, W));
+}

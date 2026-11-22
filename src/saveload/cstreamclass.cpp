@@ -56,7 +56,7 @@ CStreamClass::CStreamClass()
 }
 
 // gamemd 0x4A2880 CStreamClass::~CStreamClass()
-// gamemd 0x4A3110 CStreamClass::~CStreamClass() (deleting; the same steps, the stream tested through _com_ptr_t operator== 0x4A31F0)
+// gamemd 0x4A3110 CStreamClass::~CStreamClass() (deleting, the same steps, the stream tested through _com_ptr_t operator== 0x4A31F0)
 CStreamClass::~CStreamClass()
 {
 	if (Stream != nullptr) {

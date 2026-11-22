@@ -3,6 +3,7 @@
 #include "file/fileclass.h"
 
 // gamemd 0x7BA590 FileStraw::~FileStraw()
+// gamemd 0x477770 FileStraw::~FileStraw() (deleting)
 FileStraw::~FileStraw()
 {
 	if (File != nullptr && HasOpened) {

@@ -194,21 +194,29 @@ struct Mode : MPGameModeClass
 {
 	std::vector<std::string> Calls;
 
-	bool vt_entry_58(int index, DynamicVectorClass<int> list, int, int) override
+	// Slots 22, 23 and 29 take their pointers (wave 22b): the tokens, the
+	// two score lines and the rest of the line are recorded.
+	bool vt_entry_58(int index, DynamicVectorClass<int> list, char * player2, char * player1) override
 	{
 		std::string call = "maps " + std::to_string(index);
 		for (int i = 0; i < list.Count; ++i) {
 			call += " " + std::to_string(list.Items[i]);
 		}
+		call += std::string(" ") + player2 + " " + player1;
 		Calls.push_back(call);
 		return true;
 	}
-	bool vt_entry_5C(unsigned first, unsigned second, unsigned) override
+	bool vt_entry_5C(int first, int second, CampaignScoreType * scores) override
 	{
-		Calls.push_back("scores " + std::to_string(first) + " " + std::to_string(second));
+		std::string call = "scores " + std::to_string(first) + " " + std::to_string(second);
+		for (int line = 0; line < 2; ++line) {
+			call += " [" + std::to_string(scores[line].Kills[0]) + " " + std::to_string(scores[line].Built[0]) + " "
+				+ std::to_string(scores[line].Lost[0]) + " " + std::to_string(scores[line].Score[0]) + "]";
+		}
+		Calls.push_back(call);
 		return true;
 	}
-	void vt_entry_74(unsigned digit, unsigned) override { Calls.push_back("text " + std::to_string(digit)); }
+	void vt_entry_74(int digit, char * text) override { Calls.push_back("text " + std::to_string(digit) + " " + text); }
 	void vt_entry_20() override { Calls.push_back("chosen"); }
 	void vt_entry_24() override { Calls.push_back("new map"); }
 	void vt_entry_9C() override { Calls.push_back("left"); }
@@ -483,12 +491,14 @@ void Test_Campaign()
 	MPGameModeClass::ModeList()->AddItem(&mode);
 	// Modes 0 (none) and 1 asked; up to ten map numbers, ended by -1.
 	Check("C0 answer", !Decode("C05,6,7,1,2,3,4,5,6,7,8,9,10,-1,abc,def"));
-	Check("C0 calls", mode.Calls == std::vector<std::string>{"maps 5 9 10", "scores 6 7"});
+	// The eight numbers fill the second line first (Kills, Built, Lost,
+	// Score), then the first.
+	Check("C0 calls", mode.Calls == std::vector<std::string>{"maps 5 9 10 abc def", "scores 6 7 [5 6 7 8] [1 2 3 4]"});
 	mode.Calls.clear();
 	Decode("C05,6,7,1,2,3,4,5,6,7,8,9,10,-1,abc");
 	Check("C0 without the last word", mode.Calls.empty());
 	Decode("C3xyz");
-	Check("C3", mode.Calls == std::vector<std::string>{"text 3"});
+	Check("C3", mode.Calls == std::vector<std::string>{"text 3 xyz"});
 	mode.Calls.clear();
 	Decode("C");
 	Check("C alone", mode.Calls.empty());

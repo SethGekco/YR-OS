@@ -104,8 +104,22 @@ void Process_Lobby_Packets();
 bool Lobby_Packets_Service();
 
 // (?) The procedure of the game lobby's dialog of a guest (0xBD; 0x5E1CA0,
-// about 1.7 KB, not in the ledger, not converted): the packet loop opens
-// the dialog with it. Named by behavior.
+// about 1.7 KB, not in the ledger; wave 22b, lobby/lobbyguest.cpp): the
+// packet loop opens the dialog with it. WM_DESTROY the progress window
+// cleared and the map's preview deleted; WM_PAINT the owner-draw paint,
+// the preview's start points, the progress window and the pending
+// fade-out; WM_ERASEBKGND and WM_DRAWITEM 1; WM_NCHITTEST the tooltip
+// (0x695) given the text of the control under the mouse (its string
+// table label); WM_COMMAND: IDCANCEL leaves the lobby (LobbyResult 2)
+// unless it was launched, the chat box (0x540) fits its text and sends an
+// entered line (0x501), the accept button (0x59F) marks this computer's
+// player, sends "A1" and disables the own row and the button, and a row
+// combo's change (CBN_SELCHANGE) is handled and sent to the host
+// privately as "Rside,colour,start,team"; 0x497 the dialog set up (the
+// combos filled, the own row usable, the accept button off, the options
+// shown, no scenario, 8 players at most); 0x4E9 a combo item's tooltip
+// text (a row's player, a side's or a colour's name); 0x4EC the
+// transition completed. Everything else 0. Named by behavior.
 std::intptr_t Guest_Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace NetShare

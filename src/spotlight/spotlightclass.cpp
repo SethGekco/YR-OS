@@ -4,7 +4,8 @@
 
 #include <new>
 
-DynamicVectorClass<SpotlightClass *> SpotlightClass::Array;
+// gamemd 0x5FF1D0 SpotlightClass::Array initializer (?)
+DynamicVectorClass<SpotlightClass *> SpotlightClass::Array; // 0xAC1678
 Surface * SpotlightClass::SurfaceCache[74] = {};
 bool SpotlightClass::CacheBuilt = false;
 void * SpotlightClass::DrawBuffer = nullptr;

@@ -3,6 +3,7 @@
 #include "runtime/qsort.h"
 
 #include <cstring>
+#include <new>
 
 unsigned char const SwizzleManagerClass::IID_IUnknown[16] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46};
@@ -195,3 +196,30 @@ template int VectorClass<SwizzlePointerClass>::FindItemIndex(SwizzlePointerClass
 template int DynamicVectorClass<SwizzlePointerClass>::FindItemIndex(SwizzlePointerClass const &) const;
 // gamemd 0x6CF540 VectorClass<SwizzlePointerClass>::GetItem(int) const
 template SwizzlePointerClass VectorClass<SwizzlePointerClass>::GetItem(int) const;
+
+// gamemd 0x6CF8F0 VectorClass<SwizzlePointerClass>::VectorClass(int, SwizzlePointerClass *)
+template<>
+VectorClass<SwizzlePointerClass>::VectorClass(int capacity, SwizzlePointerClass * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity == 0) {
+		return;
+	}
+	SwizzlePointerClass * block = items;
+	if (block == nullptr) {
+		// operator new(capacity * 8), 0x7C8E17; a negative capacity asks
+		// for more than can be had (null).
+		block = capacity > 0 ? static_cast<SwizzlePointerClass *>(::operator new(static_cast<std::size_t>(capacity) * sizeof(SwizzlePointerClass), std::nothrow)) : nullptr;
+		IsAllocated = true;
+	}
+	if (block != nullptr) {
+		for (int i = 0; i < capacity; ++i) {
+			block[i].ID = 0;        // +0x00
+			block[i].Pointer = nullptr; // +0x04
+		}
+	}
+	Items = block;
+}

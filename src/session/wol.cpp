@@ -59,6 +59,7 @@ bool WOL::GameStartSent = false;                      // 0xB77DEC
 unsigned WOL::RulesCRC = 0;                           // 0xB77E00
 unsigned WOL::ArtCRC = 0;                             // 0xB77E04
 unsigned WOL::AICRC = 0;                              // 0xB77E08
+int WOL::PlayerSquadID = 0;                           // 0xB77DE4
 char WOL::WDTHost[0x80] = {};                         // 0xB73B34
 int WOL::WDTPort = 0;                                 // 0xB76B0C
 unsigned WOL::SKUByte = 0;                            // 0xB77E50

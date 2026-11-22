@@ -91,6 +91,33 @@ VectorClass<CellDistributionObject>::~VectorClass()
 	ClearDistribution(*this);
 }
 
+// VectorClass's part of 0x4E0A00 (no function of its own): Items null,
+// Capacity `capacity`, initialized, not owned; for a nonzero capacity a
+// new block of `capacity` (the count in front, each weight zeroed: new[]
+// here) that counts as owned even when there was no memory, or the
+// caller's `items` with their weights zeroed, not owned (the executable
+// writes the count into the buffer's first four bytes and builds the
+// elements behind it; see NewDistributionBlock).
+template<>
+VectorClass<CellDistributionObject>::VectorClass(int capacity, CellDistributionObject * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity != 0) {
+		Items = NewDistributionBlock(capacity, items);
+		if (items == nullptr) {
+			IsAllocated = true;
+		}
+	}
+}
+
+// The template's body over that: then DynamicVectorClass's vtable, Count 0
+// and CapacityIncrement 10.
+// gamemd 0x4E0A00 DynamicVectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::DynamicVectorClass(int, DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *> *)
+template DynamicVectorClass<CellDistributionObject>::DynamicVectorClass(int, CellDistributionObject *);
+
 // gamemd 0x4E0950 VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::Clear()
 template<>
 void VectorClass<CellDistributionObject>::Clear()

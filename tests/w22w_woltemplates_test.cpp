@@ -239,8 +239,8 @@ void TestTourClasses()
 	delete state;
 	Check("territories: deleted", true);
 
-	// The state's destructor (0x76AFC0) is a seam: answered with nothing.
-	Pending::Handler destructor(0x76AFC0, [](WDTState *) {});
+	// The state's destructor (0x76AFC0) is real since wave 22u: with no
+	// blocks and no grid it frees nothing.
 	WDTState tour;
 	Check("state: no grid, current cycle", !tour.Has_Grid() && !tour.Is_Previous_Cycle());
 	unsigned char row[2] = {};

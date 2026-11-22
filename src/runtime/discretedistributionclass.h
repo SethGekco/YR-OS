@@ -62,6 +62,10 @@ inline bool operator==(AITriggerTypeDistributionObject const & left, AITriggerTy
 // constructors are the template's, which do not build elements.
 template<>
 VectorClass<CellDistributionObject>::~VectorClass();
+// The cells' constructor builds the elements too: VectorClass's part of
+// DynamicVectorClass's (0x4E0A00, in line there), as the building types'.
+template<>
+VectorClass<CellDistributionObject>::VectorClass(int capacity, CellDistributionObject * items);
 template<>
 bool VectorClass<CellDistributionObject>::SetCapacity(int capacity, CellDistributionObject * items);
 template<>

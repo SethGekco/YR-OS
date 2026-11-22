@@ -68,6 +68,7 @@
 #include "ini/cciniclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "mpgamemode/mpteam.h"
+#include "session/sessionclass.h"
 #include "text/stringtable.h"
 
 #include <cstdio>
@@ -169,30 +170,12 @@ struct Siege : Playable<MPSiegeClass>
 
 struct Cooperative : Playable<MPCooperativeClass>
 {
-	bool vt_entry_14(WideWstring *) override { return false; }
-	bool vt_entry_18() override { return false; }
-	bool vt_entry_1C(unsigned) override { return false; }
-	void vt_entry_20() override {}
-	int vt_entry_28() override { return 0; }
-	void vt_entry_38(unsigned) override {}
-	bool vt_entry_58(int, DynamicVectorClass<int>, int, int) override { return true; }
-	bool vt_entry_5C(unsigned, unsigned, unsigned) override { return false; }
+	// The slots still pure (wave 22b).
 	bool vt_entry_60() override { return false; }
-	bool vt_entry_64() override { return false; }
-	bool vt_entry_68() override { return false; }
-	int RandomAICountryIndex() override { return 0; }
-	void vt_entry_74(unsigned, unsigned) override {}
-	void vt_entry_78(void *) override {}
-	void vt_entry_90() override {}
-	void vt_entry_94() override {}
-	void vt_entry_9C() override {}
 	void vt_entry_A0(unsigned) override {}
 	void vt_entry_A4(unsigned) override {}
 	bool vt_entry_A8() override { return true; }
 	void vt_entry_AC() override {}
-	void vt_entry_B0() override {}
-	bool vt_entry_B4(DynamicVectorClass<int>, int *) override { return true; }
-	int vt_entry_B8() override { return 1; }
 };
 
 // A team that can be made (slots 1 and 2 wait for the player list) and
@@ -267,7 +250,7 @@ void BaseSlots()
 	Check("MustAlly: CanAllyWith -1 is false", !mode.CanAllyWith(-1));
 	mode.MustAlly = false;
 
-	mode.vt_entry_38(5);
+	mode.vt_entry_38(nullptr);
 	Check("IsAIAllowed false", !mode.IsAIAllowed());
 	mode.AIAllowed = true;
 	Check("IsAIAllowed true", mode.IsAIAllowed());
@@ -279,7 +262,9 @@ void BaseSlots()
 	list.AddItem(5);
 	list.AddItem(6);
 	Check("slot 21 is false", !mode.vt_entry_54(1, list));
-	Check("slot 22 is false", !mode.vt_entry_58(1, list, 2, 3));
+	char player2[] = "two";
+	char player1[] = "one";
+	Check("slot 22 is false", !mode.vt_entry_58(1, list, player2, player1));
 	int out = 77;
 	Check("slot 45 is false", !mode.vt_entry_B4(list, &out));
 	Check("slot 45 leaves the out word", out == 77);
@@ -287,7 +272,8 @@ void BaseSlots()
 	Check("the caller's list survives", list.Count == 2 && list.Items[0] == 5 && list.Items[1] == 6);
 	list.Clear();
 
-	Check("slot 23 is true", mode.vt_entry_5C(0, 0, 0) && mode.vt_entry_5C(1, 2, 3));
+	CampaignScoreType scores[2] = {};
+	Check("slot 23 is true", mode.vt_entry_5C(0, 0, nullptr) && mode.vt_entry_5C(1, 2, scores));
 	Check("slot 24 is true", mode.vt_entry_60());
 	Check("slot 25 is true", mode.vt_entry_64());
 	Check("slot 26 is true", mode.vt_entry_68());
@@ -297,7 +283,9 @@ void BaseSlots()
 	battle.Country = 3;
 	Check("AI country follows the override", mode.RandomAICountryIndex() == 3);
 
-	mode.vt_entry_74(1, 2);
+	char text[] = ",1,2";
+	mode.vt_entry_74(1, text);
+	Check("slot 29 leaves the text", std::strcmp(text, ",1,2") == 0);
 	mode.vt_entry_78(nullptr);
 	Check("slot 35 is true", mode.vt_entry_8C());
 	mode.vt_entry_90();
@@ -353,7 +341,8 @@ void DerivedSlots()
 		MPGameModeClass & mode = cooperative;
 		Check("cooperative: slot 1 is true", mode.vt_entry_04());
 		Check("cooperative: slot 2 is true", mode.vt_entry_08());
-		Check("cooperative: the flag starts clear", !cooperative.Unknown_340);
+		Check("cooperative: the constructor raises the flag", cooperative.Unknown_340);
+		cooperative.Unknown_340 = false;
 		mode.vt_entry_24();
 		Check("cooperative: slot 9 raises +0x340", cooperative.Unknown_340);
 		mode.vt_entry_24();

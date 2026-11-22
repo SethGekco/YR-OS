@@ -23,15 +23,6 @@
 // (0x600630, the list cell's constructor, opened in wave 21b, was closed
 // in wave 21b: OwnerDraw::Construct_List_Cell in ui/ownerdrawdialogs.cpp.)
 
-// The real call: OwnerDraw::GetDialogID (0x60D320), converted in wave
-// 22a (ui/ownerdrawlayout.cpp); the forwarder stays for its caller in the
-// lobby's files.
-int Seam::OwnerDraw_Dialog_Value(void * window)
-{
-	return OwnerDraw::GetDialogID(window); // 0x60D320
-}
-
-void Seam::WOL_Ask_Guest_To_Accept()
-{
-	WOL::Ask_Guest_To_Accept(); // 0x7A2750
-}
+// (0x60D320 OwnerDraw::GetDialogID and 0x7A2750 WOL::Ask_Guest_To_Accept,
+// forwarded since waves 21b and 22a, were closed in wave 22b: their
+// callers call them directly.)

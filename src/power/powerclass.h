@@ -16,6 +16,14 @@ public:
 	// its power layer.
 	static PowerClass & Instance; // 0x87F7E8
 
+	// The layer made (0x63F6B0; wave 22u): the radar layer's constructor
+	// first; then the redraw flag clear, both timers started on the system
+	// clock (SystemTimer::GetTime) with no time left (their clock words
+	// not written), the blink count, the three runs and the moving flag
+	// cleared and PowerOutput and PowerDrain -1. SidebarClass's
+	// constructor (0x6A4E60) runs it.
+	PowerClass();
+
 	// The map's tip for gadget `id` as PowerClass has it (slot 33, +0x84;
 	// YRpp's name, a virtual of DisplayClass there): for the power bar
 	// (999) TXT_POWER_DRAIN filled with the player's PowerOutput and
