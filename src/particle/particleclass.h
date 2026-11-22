@@ -45,8 +45,8 @@ public:
 	static DynamicVectorClass<ParticleClass *> & Array;
 
 	// YRpp FileSystem::ANIM_PAL (0x87F6C0): the palette DrawIt draws
-	// shapes through. Null until the palette loading is converted; tests
-	// set it. MERGE: belongs with a FileSystem header beside
+	// shapes through, made from ANIM.PAL by the start-up (Game::Init_Game);
+	// null until then. MERGE: belongs with a FileSystem header beside
 	// WWMouseClass::MousePalette (0x87F6C8).
 	static ConvertClass * AnimPalette;
 

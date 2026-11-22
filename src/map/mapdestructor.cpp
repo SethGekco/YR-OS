@@ -1,0 +1,59 @@
+#include "map/mapclass.h"
+
+#include "cell/cellclass.h"
+
+#include "terrain/veinholemonsterclass.h"
+#include "types/tiberiumclass.h"
+
+#include <new>
+
+// gamemd 0x5652C0 MapClass::~MapClass()
+MapClass::~MapClass()
+{
+	// (The executable stores MapClass's vtable 0x7ED404 first, and
+	// GScreenClass's 0x7EA6FC last: the map hierarchy has no virtuals
+	// here.)
+	VeinholeMonsterClass::DeleteAll();                // 0x74D760
+	VeinholeMonsterClass::DeleteVeinholeGrowthData(); // 0x74E880
+	TiberiumClass::FreeAllSpreadLogic();              // 0x722390
+	TiberiumClass::FreeAllGrowthLogic();              // 0x722E50
+
+	if (LevelAndPassability != nullptr) { // +0x68
+		::operator delete(LevelAndPassability); // 0x7C8B3D
+		LevelAndPassability = nullptr;
+	}
+	if (unknown_pointer_14 != nullptr) { // +0x14
+		// The buckets' vector deleting destructor (slot 0, flag 3) when
+		// there are buckets, then the table.
+		delete[] unknown_pointer_14->Buckets;
+		delete unknown_pointer_14;
+		unknown_pointer_14 = nullptr;
+	}
+	if (LevelAndPassabilityStruct2pointer_70 != nullptr) { // +0x70
+		::operator delete(LevelAndPassabilityStruct2pointer_70);
+		LevelAndPassabilityStruct2pointer_70 = nullptr;
+	}
+	for (HashTable<unsigned, SubzoneConnectionStruct> *& table : unknown_80) { // +0x80, 3 of them
+		if (table != nullptr) {
+			delete[] table->Buckets;
+			delete table;
+			table = nullptr;
+		}
+	}
+
+	// The tagged cells' vector at +0x115C (vtable 0x7E38D0) is a member in
+	// the executable, the static CellClass::TaggedCells here, which is the
+	// one map's (MapClass::Instance). Its destructor's body (VectorClass's:
+	// the owned block freed, Capacity 0, the count left) runs on it when
+	// the one map goes. Deliberate: the count is zeroed too (the static
+	// outlives the map, and a count over no storage would be read), and a
+	// map of a test's own leaves the one map's vector alone.
+	if (this == &MapClass::Instance) {
+		CellClass::TaggedCells.VectorClass<CellStruct>::Clear();
+		CellClass::TaggedCells.Count = 0;
+	}
+
+	// Then the members, as the executable destroys them: Cells (+0x138),
+	// CellStructs1 (+0xD4), SubzoneTracking[2..0] (+0xBC, +0xA4, +0x8C;
+	// their elements through 0x40B070) and ZoneConnections (+0x50).
+}

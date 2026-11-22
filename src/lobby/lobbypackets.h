@@ -19,8 +19,8 @@ extern int LobbyResult; // 0xAC025C
 
 // (?) Set once the game the lobby set up is starting (by the lobby's
 // procedure, 0x5DC350): the packet loop then leaves the options lines
-// (0x17) and the players' choices (0x18) alone, and the lobby's poll
-// (0x5DF180) stops. Named by behavior.
+// (0x17) and the players' choices (0x18) alone, and the game options'
+// procedure (Options_Dialog_Proc, 0x5DF180) ignores every message. Named by behavior.
 extern bool LobbyLaunched; // 0xAC0268
 
 // (?) The rules' and the art INI's CRCs (Rules_INI_CRC, Art_INI_CRC) as

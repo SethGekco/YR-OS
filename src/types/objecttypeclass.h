@@ -95,6 +95,7 @@ public:
 	// Slot 28 (+0x70): the houses that may own the type, one bit each.
 	// 0x428E40 is vtable-only: or eax, -1 (every house). TechnoTypeClass
 	// overrides it.
+	// gamemd 0x428E40 ObjectTypeClass::GetOwners() const
 	virtual unsigned int GetOwners() const { return 0xFFFFFFFFu; }
 
 	// Slot 29 (+0x74): how many pips an object of the type can show; none

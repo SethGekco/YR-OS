@@ -1,0 +1,509 @@
+// The World Domination Tour map (wave 23w): the map screen's layout and art
+// read from the tour's INI (WorldDominationTour::Map, its stand-in
+// SelectionLayout in wol/wdt.h) and its territories.
+
+#include "wol/wdt.h"
+
+#include <new>
+
+#include "convert/convertclass.h"
+#include "file/ccfileclass.h"
+#include "graphics/readpcx.h"
+#include "graphics/surface.h"
+#include "ini/iniclass.h"
+#include "shell/msanim.h"
+#include "shell/msfont.h"
+#include "text/stringtable.h"
+
+using WorldDominationTour::SelectionLayout;
+using WorldDominationTour::Territory;
+
+// ---------------------------------------------------------------------------
+// Territories.
+
+// gamemd 0x76F970 WorldDominationTour::Territory::Territory(int, INIClass &, Wstring &, Wstring &, Wstring &) (?)
+Territory::Territory(int index, INIClass & ini, Wstring & section, Wstring & overlayPrefix, Wstring & nameKeyPrefix)
+	: Index(index)
+{
+	Wstring digits;
+	digits.FromInteger(index, 2); // 0x7B6320
+	unknown_20 = (overlayPrefix + digits) + ".shp"; // 0x7B64E0, 0x7B4DA0 (0x849198), 0x7B4940
+
+	Wstring number;
+	number.FromInteger(index, 2);
+	Wstring const label = nameKeyPrefix + number; // 0x7B64E0
+	unknown_0C = StringTable::LoadString(label.PeekBuffer(), nullptr, "D:\\ra2mdpost\\WDTTerr.cpp", 0x27); // 0x734E60, 0x7B6880
+
+	Wstring width;
+	width.FromInteger(Drawing::RenderWidth); // 0x7B6290, 0x8A00A4
+	Wstring targetKey = "Target_" + width; // 0x7B63C0 (0x848BDC)
+	Point2D read;
+	Target = ini.ReadPoint2D(read, section, targetKey, Target); // 0x529A30, the default the zeros above
+	Wstring originKey = "Origin_" + width; // 0x849174
+	Origin = ini.ReadPoint2D(read, section, originKey, Origin);
+
+	if (Drawing::RenderWidth > 800) {
+		if (Target.X == 0 && Target.Y == 0) {
+			Wstring key("Target_800"); // 0x849168
+			Target = ini.ReadPoint2D(read, section, key, Target);
+		}
+		if (Origin.X == 0 && Origin.Y == 0) {
+			Wstring key("Origin_800"); // 0x84915C
+			Origin = ini.ReadPoint2D(read, section, key, Origin);
+		}
+	}
+}
+
+// gamemd 0x76F910 WorldDominationTour::Territory::Make(rc_ptr<WorldDominationTour::Territory> *, int, INIClass &, Wstring &, Wstring &, Wstring &) (?)
+rc_ptr<Territory> * Territory::Make(rc_ptr<Territory> * result, int index, INIClass & ini, Wstring & section,
+	Wstring & overlayPrefix, Wstring & nameKeyPrefix)
+{
+	Territory * const territory = new (std::nothrow) Territory(index, ini, section, overlayPrefix, nameKeyPrefix); // 0x7C8E17, 0x30 bytes
+	result->Assign(territory); // 0x65D430, 0x7F71C4, 0x65D480
+	return result;
+}
+
+namespace {
+
+// The shared steps of Load_Overlay and Load_Highlight: when the shape file
+// is there, the overlay of it at `frame` put in `field`, hidden and added
+// to the engine (the field kept otherwise). Deliberate change: a failed
+// allocation is stored as null and left out (the executable calls through
+// it).
+void Load_Territory_Overlay(Territory & territory, MSOverlayAnim * & field, MSEngine * engine,
+	ConvertClass * palette, Point2D const * origin, int frame)
+{
+	int const x = territory.Origin.X + origin->X; // +0x18
+	int const y = territory.Origin.Y + origin->Y; // +0x1C
+	CCFileClass file(territory.unknown_20); // 0x473A30; destroyed at the end (0x43AE50, 0x431B80)
+	if (!file.Exists(false)) { // 0x473C50
+		return;
+	}
+	field = new (std::nothrow) MSOverlayAnim(territory.unknown_20, x, y, palette, 0, &engine->Anims, true, frame,
+		false); // 0x7C8E17, 0x4C bytes; 0x5CC250
+	if (field != nullptr) {
+		field->SetVisible(false); // slot 1
+		engine->Add(field);       // 0x5D1C20
+	}
+}
+
+} // namespace
+
+// gamemd 0x76FB90 WorldDominationTour::Territory::Load_Overlay(MSEngine *, ConvertClass *, Point2D const *) (?)
+void Territory::Load_Overlay(MSEngine * engine, ConvertClass * palette, Point2D const * origin)
+{
+	Load_Territory_Overlay(*this, Overlay, engine, palette, origin, -1); // +0x24
+}
+
+// gamemd 0x76FC50 WorldDominationTour::Territory::Load_Highlight(MSEngine *, ConvertClass *, Point2D const *) (?)
+void Territory::Load_Highlight(MSEngine * engine, ConvertClass * palette, Point2D const * origin)
+{
+	Load_Territory_Overlay(*this, Highlight, engine, palette, origin, 0); // +0x28
+}
+
+// ---------------------------------------------------------------------------
+// The map.
+
+// gamemd 0x768000 WorldDominationTour::Map::Map(int, int, int) (?)
+SelectionLayout::SelectionLayout(int key, int unknown, int side) : unknown_08(key), unknown_0C(unknown), Side(side)
+{
+}
+
+// gamemd 0x7680C0 WorldDominationTour::Map::~Map() (?)
+// gamemd 0x769C00 WorldDominationTour::Map::~Map() (deleting) (?)
+SelectionLayout::~SelectionLayout()
+{
+	delete ClickMap;       // slot 0 (1), when not null
+	delete OverlayPalette; // the same
+	for (int i = 0; i < Palettes.Count; ++i) {
+		MapAnimationPalette * const entry = Palettes.Items[i];
+		if (entry != nullptr) {
+			delete entry->Palette;
+			delete entry; // its name freed (0x7B46F0), operator delete 0x7C8B3D
+		}
+	}
+	if (DSurface::Alternate != nullptr) {
+		DSurface::Alternate->Fill(0); // 0x887310 slot 6
+	}
+	if (DSurface::Hidden != nullptr) {
+		DSurface::Hidden->Fill(0); // 0x88730C slot 6
+		if (DSurface::Primary != nullptr) {
+			DSurface::Primary->CopyFromWhole(DSurface::Hidden, false, true); // 0x887308 slot 1
+		}
+	}
+	delete BackButtonPalette;
+	// Then the palettes' vector (0x7F71A4: its block freed when owned), the
+	// territories' (0x7F7184: delete[] of the items), OverlayPrefix and
+	// RefCounted's destructor, as the members go.
+}
+
+// gamemd 0x7681E0 WorldDominationTour::Map::Load(INIClass &, MSEngine *, int) (?)
+void SelectionLayout::Load(INIClass & ini, MSEngine * engine, int unused)
+{
+	(void)unused;
+	Wstring mapSection; // 0x48
+	{
+		Wstring empty("");
+		Wstring maps("MAPS"); // 0x848B34
+		Wstring key;
+		key.FromInteger(unknown_08); // 0x7B6290
+		ini.ReadString(maps, key, empty, mapSection); // 0x528C00
+	}
+	Wstring sideSection; // 0x2C
+	{
+		Wstring empty("");
+		Wstring side = WOL::WDT_Side_Code(Side); // 0x7AF2A0 (copied: ReadString takes the key non-const)
+		ini.ReadString(mapSection, side, empty, sideSection);
+	}
+	Wstring art; // 0x20
+	{
+		Wstring empty("");
+		Wstring width;
+		width.FromInteger(Drawing::RenderWidth); // 0x8A00A4
+		Wstring key = "Art_" + width; // 0x7B63C0 (0x848B2C)
+		bool const found = ini.ReadString(sideSection, key, empty, art) > 0;
+		if (Drawing::RenderWidth > 800 && !found) {
+			Wstring empty800("");
+			Wstring key800("Art_800"); // 0x848B24
+			ini.ReadString(sideSection, key800, empty800, art);
+		}
+	}
+
+	Point2D read;
+	Point2D size{640, 400};
+	{
+		Wstring key("Size"); // 0x820178
+		size = ini.ReadPoint2D(read, art, key, size); // 0x529A30
+	}
+	Point2D sideBarSize{0, 0};
+	{
+		Wstring key("SideBarSize"); // 0x848B18
+		sideBarSize = ini.ReadPoint2D(read, art, key, sideBarSize);
+	}
+	Point2D helpBarSize{0, 0};
+	{
+		Wstring key("HelpBarSize"); // 0x848B0C
+		helpBarSize = ini.ReadPoint2D(read, art, key, helpBarSize);
+	}
+	// The map centred on the hidden surface (slots 32 and 31; `cdq; sub;
+	// sar`: halves rounded toward zero).
+	int const height = DSurface::Hidden->GetHeight() - helpBarSize.Y - size.Y;
+	int const width = DSurface::Hidden->GetWidth() - sideBarSize.X - size.X;
+	Origin.X = width / 2;
+	Origin.Y = height / 2;
+	HelpBarPosition.X = Origin.X;
+	HelpBarPosition.Y = Origin.Y + size.Y;
+
+	// The four boxes, each with itself as the default, moved by Origin.
+	struct Box
+	{
+		char const * Key;
+		RectangleStruct * Rect;
+	};
+	Box const boxes[] = {
+		{"TextRect", &NameBox},        // 0x8302F0, +0x7C
+		{"TooltipRect", &HintBox},     // 0x848B00, +0x8C
+		{"TitleRect", &TitleBox},      // 0x848AF4, +0x9C
+		{"BackTextRect", &BackTextBox} // 0x848AE4, +0xAC
+	};
+	for (Box const & box : boxes) {
+		Wstring key(box.Key);
+		int rect[4];
+		int const * const got = ini.Read4Integers(rect, art, key, &box.Rect->X); // 0x527F20
+		box.Rect->X = got[0];
+		box.Rect->Y = got[1];
+		box.Rect->Width = got[2];
+		box.Rect->Height = got[3];
+		box.Rect->X += Origin.X;
+		box.Rect->Y += Origin.Y;
+	}
+
+	Wstring file; // 0x1C
+	{
+		Wstring empty("");
+		Wstring key("Opening"); // 0x848ADC
+		ini.ReadString(art, key, empty, file);
+	}
+	if (file.Length() != 0) {
+		RectangleStruct const area(Origin.X, Origin.Y, size.X, size.Y);
+		Opening = new (std::nothrow) MSBinkAnim(file, DSurface::Alternate, &engine->Anims, area, false); // 0x3C bytes, 0x5CC760
+		engine->Add(Opening); // 0x5D1C20, also when not made
+	}
+
+	{
+		Wstring empty("");
+		Wstring key("Background"); // 0x8241B4
+		ini.ReadString(art, key, empty, file);
+	}
+	Background = new (std::nothrow) MSPCXAnim(file, &engine->Anims, Origin, true); // 0x3C bytes, 0x5CE640
+	if (Opening != nullptr && Background != nullptr) {
+		Background->SetVisible(false); // slot 1: hidden under the movie
+	}
+	engine->Add(Background);
+
+	{
+		Wstring none(static_cast<char const *>(nullptr));
+		Wstring key("ClickMap"); // 0x8304B4
+		ini.ReadString(art, key, none, file);
+	}
+	CCFileClass clickMap(file); // 0x473A30; destroyed at the end, as the executable's
+	ClickMap = Read_PCX_File(&clickMap, nullptr, nullptr, 0); // 0x630310
+	clickMap.Close(); // 0x473CE0
+
+	MSPCXAnim * sideBar = nullptr; // 0x24
+	{
+		Wstring empty("");
+		Wstring key("SideBar"); // 0x848AD4
+		ini.ReadString(art, key, empty, file);
+	}
+	if (file.Length() != 0) {
+		Point2D const at{size.X + Origin.X, (DSurface::Hidden->GetHeight() - sideBarSize.Y) / 2};
+		sideBar = new (std::nothrow) MSPCXAnim(file, &engine->Anims, at, true);
+	}
+	engine->Add(sideBar); // not kept
+
+	{
+		Wstring empty("");
+		Wstring key("HelpBar"); // 0x848ACC
+		ini.ReadString(art, key, empty, file);
+	}
+	if (file.Length() != 0) {
+		HelpBar = new (std::nothrow) MSPCXAnim(file, &engine->Anims, HelpBarPosition, true);
+	}
+	engine->Add(HelpBar); // the old one again when none is named
+
+	{
+		Wstring key("BackButtonRectangle"); // 0x848AB8
+		int rect[4];
+		int const * const got = ini.Read4Integers(rect, art, key, &BackButtonRect.X);
+		BackButtonRect.X = got[0];
+		BackButtonRect.Y = got[1];
+		BackButtonRect.Width = got[2];
+		BackButtonRect.Height = got[3];
+	}
+	Point2D buttonOrigin;
+	{
+		Wstring key("BackButtonOrigin"); // 0x848AA4
+		Point2D corner{BackButtonRect.X, BackButtonRect.Y};
+		buttonOrigin = ini.ReadPoint2D(read, art, key, corner);
+	}
+	BackButtonRect.X += Origin.X;
+	BackButtonRect.Y += Origin.Y;
+	buttonOrigin.X += Origin.X;
+	buttonOrigin.Y += Origin.Y;
+
+	{
+		Wstring palette("sdbtnanm.pal"); // 0x848A94
+		Wstring key("BackButtonPalette"); // 0x848A80
+		ini.ReadString(art, key, palette, file);
+	}
+	delete BackButtonPalette; // slot 0 (1), when not null
+	BackButtonPalette = MSFont::Load_Palette(file); // 0x5CB590
+	{
+		Wstring key("BackButtonNormalFrame"); // 0x848A68
+		NormalFrame = ini.ReadInteger(art, key, NormalFrame); // 0x5278F0
+	}
+	{
+		Wstring key("BackButtonDepressedFrame"); // 0x848A4C
+		DepressedFrame = ini.ReadInteger(art, key, DepressedFrame);
+	}
+	{
+		Wstring empty("");
+		Wstring key("BackButton"); // 0x848A40
+		ini.ReadString(art, key, empty, file);
+	}
+	if (file.Length() != 0) {
+		BackButton = new (std::nothrow) MSOverlayAnim(file, buttonOrigin.X, buttonOrigin.Y, BackButtonPalette, 0,
+			&engine->Anims, true, NormalFrame, false); // 0x4C bytes, 0x5CC250
+		engine->Add(BackButton);
+	}
+	{
+		// Quirk kept: read and not used (the name is overwritten below).
+		Wstring empty("");
+		Wstring key("BackButtonHighlighted"); // 0x848A28
+		ini.ReadString(art, key, empty, file);
+	}
+	{
+		Wstring none(static_cast<char const *>(nullptr));
+		Wstring key("OverlayPrefix"); // 0x848A18
+		ini.ReadString(art, key, none, OverlayPrefix);
+	}
+	{
+		Wstring none(static_cast<char const *>(nullptr));
+		Wstring key("OverlayPalette"); // 0x848A08
+		ini.ReadString(art, key, none, file);
+	}
+	OverlayPalette = MSFont::Load_Palette(file); // the old one not freed
+
+	Wstring nameKeyPrefix = Wstring("WDT:") + mapSection; // 0x848A00, 0x7B4ED0
+	{
+		Wstring key("NameKeyPrefix"); // 0x8489F0
+		ini.ReadString(sideSection, key, nameKeyPrefix, nameKeyPrefix); // itself the default
+	}
+
+	ConvertClass * defaultPalette = nullptr;
+	{
+		Wstring none(static_cast<char const *>(nullptr));
+		Wstring key("DefaultPalette"); // 0x8489E0
+		if (ini.ReadString(art, key, none, file) > 0) {
+			defaultPalette = Find_Palette(file);
+		}
+	}
+	{
+		Wstring key("Logo"); // 0x8489D8
+		MSShapeAnim * const logo = Load_Animation(ini, art, key, defaultPalette);
+		if (logo != nullptr) {
+			engine->Add(logo);
+		}
+	}
+	for (int i = 0; i < 10; ++i) {
+		Wstring number;
+		number.FromInteger(i);
+		file = "Animation" + number; // 0x8489CC
+		MSShapeAnim * const anim = Load_Animation(ini, art, file, defaultPalette);
+		if (anim != nullptr) {
+			engine->Add(anim);
+		}
+	}
+
+	for (int i = 0; i < 100; ++i) {
+		Wstring none(static_cast<char const *>(nullptr));
+		Wstring digits;
+		digits.FromInteger(i, 2); // 0x7B6320
+		Wstring key = "Territory" + digits; // 0x8489C0
+		if (ini.ReadString(sideSection, key, none, file) <= 0) {
+			continue;
+		}
+		rc_ptr<Territory> territory;
+		Territory::Make(&territory, i, ini, file, OverlayPrefix, nameKeyPrefix); // 0x76F910
+		// AddItem in line: a full vector grows (slot 2) only when its
+		// storage is its own or it has none, and by a positive increment;
+		// a territory it cannot take is dropped with the reference.
+		int const capacity = Territories.Capacity;
+		if (Territories.Count < capacity
+			|| ((Territories.IsAllocated || capacity == 0) && Territories.CapacityIncrement > 0
+				&& Territories.SetCapacity(capacity + Territories.CapacityIncrement, nullptr))) {
+			Territories.Items[Territories.Count++].Assign(territory.Pointer); // 0x65D480
+		}
+	} // the reference released (0x7F71C4 stored, 0x65D460)
+
+	for (int i = 0; i < Territories.Count; ++i) {
+		static_cast<Territory *>(Territories.Items[i].Pointer)->Load_Overlay(engine, OverlayPalette, &Origin); // 0x76FB90
+	}
+	for (int i = 0; i < Territories.Count; ++i) {
+		static_cast<Territory *>(Territories.Items[i].Pointer)->Load_Highlight(engine, OverlayPalette, &Origin); // 0x76FC50
+	}
+}
+
+// gamemd 0x768F50 WorldDominationTour::Map::Load_Animation(INIClass &, Wstring &, Wstring &, ConvertClass *) (?)
+MSShapeAnim * SelectionLayout::Load_Animation(INIClass & ini, Wstring & section, Wstring & key, ConvertClass * palette)
+{
+	Wstring value;
+	{
+		Wstring none(static_cast<char const *>(nullptr));
+		if (ini.ReadString(section, key, none, value) <= 0) {
+			return nullptr;
+		}
+	}
+	Wstring shape;
+	Wstring x;
+	Wstring y;
+	Wstring delayText;
+	Wstring paletteName;
+	int at = value.GetToken(0, ",", shape); // 0x7B5F10 (0x817F70)
+	at = value.GetToken(at, ",", x);
+	at = value.GetToken(at, ",", y);
+	at = value.GetToken(at, ",", delayText);
+	value.GetToken(at, ",", paletteName);
+	if (!(y != static_cast<char const *>(nullptr))) { // 0x7B47F0: no y token
+		return nullptr;
+	}
+	int const left = x.ToInteger() + Origin.X; // 0x7B6280, +0x44
+	int const top = y.ToInteger() + Origin.Y;  // +0x48
+	int delay = 5;
+	if (delayText != static_cast<char const *>(nullptr) && delayText.Length() != 0) {
+		delay = delayText.ToInteger();
+	}
+	ConvertClass * used = nullptr;
+	if (paletteName != static_cast<char const *>(nullptr) && paletteName.Length() != 0) {
+		used = Find_Palette(paletteName);
+	}
+	if (used == nullptr) {
+		used = palette;
+	}
+	bool available;
+	{
+		CCFileClass file(shape); // 0x473A30
+		available = file.Exists(false); // slot 5
+	}
+	if (!available || used == nullptr) {
+		return nullptr;
+	}
+	return new (std::nothrow) MSShapeAnim(shape, left, top, used, delay, true, 0); // 0x40 bytes, 0x5CB6D0
+}
+
+// gamemd 0x7691E0 WorldDominationTour::Map::Find_Palette(Wstring const &) (?)
+ConvertClass * SelectionLayout::Find_Palette(Wstring const & name)
+{
+	for (int i = 0; i < Palettes.Count; ++i) {
+		if (Palettes.Items[i]->Name == name) { // 0x7B4780
+			return Palettes.Items[i]->Palette;
+		}
+	}
+	ConvertClass * const palette = MSFont::Load_Palette(name); // 0x5CB590
+	if (palette == nullptr) {
+		return nullptr;
+	}
+	MapAnimationPalette * const entry = new (std::nothrow) MapAnimationPalette; // 8 bytes
+	if (entry != nullptr) {
+		entry->Name = name; // the copy (0x7B4690)
+		entry->Palette = palette;
+	}
+	Palettes.AddItem(entry); // in line; an entry it cannot take leaks
+	return palette;
+}
+
+namespace {
+
+// The shared steps of Set_Pressed and Set_Hover once the flag changed.
+// Deliberate change: without a back button (BackButton null, which the
+// executable writes through) the frame is not set.
+void Show_Back_Button(SelectionLayout & map, MSEngine * engine, bool depressed)
+{
+	if (map.BackButton != nullptr)
+		map.BackButton->Restart(depressed ? map.DepressedFrame : map.NormalFrame); // 0x5CC6A0
+	// The executable passes the button's rectangle (+0x54) as the word
+	// DrawToBackground_All hands every animation; the converted bodies do
+	// not read it.
+	engine->DrawToBackground_All(0); // 0x5D26C0
+	engine->Redraw_All();            // 0x5D1E50
+}
+
+} // namespace
+
+// gamemd 0x7693A0 WorldDominationTour::Map::Set_Pressed(MSEngine *, bool) (?)
+void SelectionLayout::Set_Pressed(MSEngine * engine, bool pressed)
+{
+	if (Pressed == pressed) {
+		return;
+	}
+	Pressed = pressed;
+	Show_Back_Button(*this, engine, pressed && Hover);
+}
+
+// gamemd 0x7693F0 WorldDominationTour::Map::Set_Hover(MSEngine *, bool) (?)
+void SelectionLayout::Set_Hover(MSEngine * engine, bool hover)
+{
+	if (Hover == hover) {
+		return;
+	}
+	Hover = hover;
+	Show_Back_Button(*this, engine, Pressed && hover);
+}
+
+// gamemd 0x769440 WorldDominationTour::Map::Is_Over_Back_Button(Point2D const *) const (?)
+bool SelectionLayout::Is_Over_Back_Button(Point2D const * point) const
+{
+	return point->X >= BackButtonRect.X && point->X < BackButtonRect.X + BackButtonRect.Width
+		&& point->Y >= BackButtonRect.Y && point->Y < BackButtonRect.Y + BackButtonRect.Height;
+}

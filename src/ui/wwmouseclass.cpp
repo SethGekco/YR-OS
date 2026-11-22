@@ -10,6 +10,7 @@
 #include "platform/thread.h"
 #include "platform/window.h"
 #include "platform/wintimer.h"
+#include "runtime/pending.h"
 #include "platform/windowops.h"
 #include "ui/mousethreadclass.h"
 #include "ui/sessionipb.h"
@@ -59,6 +60,20 @@ void WWMouseClass::SetCoords(Point2D coords)
 }
 
 WWMouseClass * WWMouseClass::Instance = nullptr; // 0x887640
+
+int MouseHolds = 0; // 0xAC48EC
+
+// gamemd 0x622610 Mouse_Release_Hold() (?)
+int Mouse_Release_Hold()
+{
+	if (MouseHolds > 0) {
+		--MouseHolds;
+	}
+	if (MouseHolds == 0 && WWMouseClass::Instance != nullptr && !WWMouseClass::Instance->IsCaptured()) { // slot 7
+		WWMouseClass::Instance->CaptureMouse(); // slot 6
+	}
+	return MouseHolds;
+}
 
 bool WWMouseClass::unknown_B78160 = false; // 0xB78160
 
@@ -243,6 +258,12 @@ void WWMouseClass::UpdateActive()
 	if (MouseThreadRunning == 0 && ActiveMouse != nullptr) { // 0xB7816C, 0xB78164
 		ActiveMouse->Update(); // 0x7BA090, a tail jump
 	}
+}
+
+// pending 0x7B84F0 WWMouseClass::StartMouseThread() (?)
+void WWMouseClass::StartMouseThread()
+{
+	return Pending::Call<void>(0x7B84F0);
 }
 
 // gamemd 0x7B86B0 WWMouseClass::StopMouseThread() (?)

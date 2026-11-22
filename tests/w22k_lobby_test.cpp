@@ -59,6 +59,19 @@
 
 namespace {
 
+// The ladder rules' option switches (ConflictTarget +0x3C) set through the
+// same `requires` guard the lobby reads them with (wave 23a merge).
+template<class T>
+void Set_Allowed_Options(T * rules, unsigned allowed)
+{
+	if constexpr (requires { rules->AllowedOptions; }) {
+		rules->AllowedOptions = allowed;
+	} else {
+		(void)rules;
+		NetShare::LadderOptionsStandIn = allowed;
+	}
+}
+
 int failures = 0;
 
 void Check(char const * what, bool ok)
@@ -729,10 +742,9 @@ void Test_Show_Game_Options()
 	// The real look-up (WOL::Ladder_Rules 0x7B0390, wave 22u): the
 	// campaign's one conflict refers to rules of key 77 (their +0x08,
 	// WorldDominationTour::ConflictTarget::Key).
-	NetShare::LadderRules * const ladder = new NetShare::LadderRules;
-	int const ladderKey = 77;
-	std::memcpy(ladder->unknown_08, &ladderKey, sizeof ladderKey);
-	ladder->AllowedOptions = 0x20000 | 0x20;
+	auto * const ladder = new WorldDominationTour::ConflictTarget;
+	ladder->Key = 77;
+	Set_Allowed_Options(ladder, 0x20000 | 0x20);
 	auto * const conflict = new WorldDominationTour::Conflict;
 	conflict->unknown_08.Assign(ladder);
 	rc_ptr<WorldDominationTour::Conflict> conflicts[1];

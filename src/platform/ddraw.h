@@ -96,7 +96,9 @@ struct DDCaps
 	unsigned Rest[0xD] = {};    // +0x08 .. +0x3B
 	// Game::SendStatisticsPacket (0x6C6F50) reports it (wave 19b).
 	unsigned VidMemTotal = 0;   // +0x3C dwVidMemTotal
-	unsigned Rest2[0x3F] = {};  // +0x40 .. +0x13B
+	// Game::Machine_Rating (0x5355D0) reads it (wave 23a).
+	unsigned VidMemFree = 0;    // +0x40 dwVidMemFree
+	unsigned Rest2[0x3E] = {};  // +0x44 .. +0x13B
 };
 static_assert(sizeof(DDCaps) == 0x13C);
 

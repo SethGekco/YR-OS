@@ -1,16 +1,21 @@
 #pragma once
 
+#include <cstdint>
+
 // (?) The in-game "Game Controls" options dialog (its log line, "GameControls:
 // GameSpeed ...", names it): an object holding the dialog's window, which
 // the dialog run (Run, 0x4E1D00, wave 22b) opens and closes. Named by
-// behavior; not in YRpp. Wave 18, lower range.
+// behavior; not in YRpp. Wave 18, lower range; its procedure wave 23a
+// (dialog pass).
 class GameControlsDialog
 {
 public:
 	// (?) Runs the dialog (a __thiscall): the answer starts at -1; Window
 	// becomes the dialog BeginDialog makes of resource 0xBBB while a game
-	// runs (Game::IsActive), 0xF5 otherwise, with the procedure 0x4E1FE0
-	// (not converted: a seam) and the value 0. Without a dialog nothing
+	// runs (Game::IsActive), 0xF5 otherwise, with Procedure (0x4E1FE0;
+	// passed as the lower range's forwarder, Seam::GameControls_Procedure,
+	// which the foundation closes onto it) and the value 0. Without a
+	// dialog nothing
 	// more. Otherwise the dialog's value (SetWindowLongA index 8) points at
 	// the answer and the dialog is focused (UI::FocusOnWindow); while the
 	// answer is -1 the dialogs' wait round runs (UI::Updated; when it says
@@ -44,6 +49,34 @@ public:
 	//   the campaign difficulty.
 	// Named by behavior.
 	void Apply();
+
+	// (?) The dialog's procedure (a __stdcall DLGPROC). UI::StandardWndProc
+	// first, its answer when nonzero. Otherwise:
+	// - WM_COMMAND (0x111): the answer the dialog's value (index 8) points
+	//   at is set to 1 by 0x686 (OK); while a game runs (Game::IsActive)
+	//   the clicked (notification 0) buttons 0x52C and 0x52D also set it,
+	//   after Game::SpecialDialog became 4 (the keyboard dialog) or 6 (the
+	//   sound controls);
+	// - WM_HSCROLL (0x114) with the low word TB_THUMBTRACK (5): the label
+	//   beside the slider being dragged (0x529 speed: 0x671 with TXT_SLOWEST
+	//   .. TXT_FASTEST; 0x52A scroll rate: 0x672, the same seven; 0x52B
+	//   detail: 0x673 with TXT_LOW, TXT_MEDIUM, TXT_HIGH; outside a game
+	//   0x50F difficulty: 0x670 with TXT_EASY, TXT_NORMAL, TXT_HARD), the
+	//   text of the thumb's position (the high word) sent to it (0x4B2) when
+	//   it is there;
+	// - 0x497 (the dialog prepared): the speed slider hidden with 0x714 and
+	//   0x671 in a campaign (GameMode 0) without -SPEEDCONTROL, else (when
+	//   found) sent 0x4AC, the range 0..6 (TBM_SETRANGE) and the position 6
+	//   less the game speed (TBM_SETPOS); for an observer (SessionClass::
+	//   MultiplayerObserver) those three hidden, twice (quirk kept). The
+	//   scroll rate slider the same (6 less ScrollRate), the detail slider
+	//   the range 0..2 and DetailLevel; the check boxes 0x601, 0x604 and
+	//   0x602 checked (BM_SETCHECK) from UnitActionLines, ShowHidden and
+	//   Tooltips. In a game the sound button 0x52D is enabled only with a
+	//   sound device (Audio::HasDevice); outside one the difficulty slider
+	//   gets the range 0..2 and Difficulty.
+	// 0 in every case.
+	static std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	void * Window = nullptr; // +0x00 HWND
 };

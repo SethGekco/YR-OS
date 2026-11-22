@@ -5,7 +5,14 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "session/sessionclass.h"
+#include "map/mapclass.h"
+#include "runtime/pending.h"
+#include "scenario/scenarioclass.h"
 #include "ui/loadoptionsclass.h"
+#include "ui/specialdialog.h"
+#include "ui/ui.h"
+
+#include <cstdint>
 
 namespace {
 
@@ -50,4 +57,40 @@ void GameOptionsDialog::Set_Controls(void * dialog)
 	if (void * const slider = Platform::Get_Dialog_Item(dialog, 0x529)) {
 		Set_Slider(slider, 6, 6 - GameOptionsClass::Instance.GameSpeed); // 0xA8EB60
 	}
+}
+
+// gamemd 0x4F10E0 GameOptionsDialog::Run() (?)
+void GameOptionsDialog::Run()
+{
+	SessionClass const & session = SessionClass::Instance; // 0xA8B238
+	int answer = 0;
+	unsigned resource = 0xBBA;
+	if (session.GameMode == 0 || session.GameMode == 5) {
+		resource = 0xB5;
+	} else if (session.GameMode == 4) {
+		resource = session.MultiplayerObserver != 0 ? 0xBBAu : 0xFFu; // +0x300, 0xA8B538
+	}
+	void * const dialog = UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(resource)),
+		&Procedure, 0); // 0x622650; the procedure 0x4F11B0
+	if (dialog != nullptr) {
+		Platform::Set_Window_Long(dialog, 8, reinterpret_cast<std::intptr_t>(&answer)); // 0x7E1470; DWL_USER
+		UI::FocusOnWindow(dialog); // 0x622800
+		while (answer == 0) {
+			if (UI::Updated()) { // 0x623120
+				answer = 1;
+			}
+		}
+		UI::EndDialog(dialog); // 0x622720
+	}
+	if (answer == 0x3EC) {
+		RestateDialog::Run(ScenarioClass::Instance); // 0xA8B230; 0x65F520
+	}
+	MapClass::Instance.RedrawSidebar(2); // 0x87F7E8; 0x4F42F0
+}
+
+// The options dialog's procedure (0x4F11B0) is not in the ledger: pending,
+// without a marker.
+std::intptr_t GameOptionsDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	return Pending::Call<std::intptr_t>(0x4F11B0, dialog, message, wParam, lParam);
 }

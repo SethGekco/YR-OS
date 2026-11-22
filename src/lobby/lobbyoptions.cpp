@@ -10,6 +10,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/modemlobby.h"
 #include "ipx/nullmodemclass.h"
+#include "lobby/lobbypackets.h"
 #include "mapseed/rmgcells.h"
 #include "pending/seams_lobby.h"
 #include "platform/window.h"
@@ -32,6 +33,7 @@
 #include "ui/ui.h"
 #include "wol/accept.h"
 #include "wol/lists.h"
+#include "wol/wdt.h"
 
 #include <cstring>
 
@@ -100,6 +102,97 @@ void NetShare::Withdraw_Accept()
 	Repaint_Accept_Button();
 }
 
+unsigned NetShare::LadderOptionsStandIn = 0;
+
+namespace {
+
+// The ladder rules' option switches (+0x3C) through the `requires` guard
+// (a template, so the branch without the member is discarded).
+template<class T>
+unsigned Allowed_Options(T const * rules)
+{
+	if constexpr (requires { rules->AllowedOptions; }) {
+		return rules->AllowedOptions; // +0x3C
+	} else {
+		(void)rules;
+		return NetShare::LadderOptionsStandIn;
+	}
+}
+
+} // namespace
+
+// gamemd 0x5DF180 NetShare::Options_Dialog_Proc(HWND, unsigned int, unsigned int, long) (?)
+std::intptr_t NetShare::Options_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	if (LobbyLaunched) { // 0xAC0268
+		return 0;
+	}
+	GameOptionsType & config = SessionClass::Instance.Config; // 0xA8B250
+	// A check box's state: BM_GETCHECK through SendDlgItemMessageA (0x7E1490).
+	auto const checked = [dialog](int id) {
+		return Platform::Send_Dialog_Item_Message(dialog, id, 0xF0, 0, 0) == 1;
+	};
+	switch (message) {
+	case 0x111: // WM_COMMAND
+		switch (wParam & 0xFFFF) {
+		case 0x624:
+			config.BridgeDestruction = false; // 0xA8B260
+			config.BridgeDestruction = checked(0x624);
+			break;
+		case 1000:
+			config.MCVRedeploy = false; // 0xA8B320
+			config.MCVRedeploy = checked(1000);
+			break;
+		case 0x54D:
+			config.Crates = false; // 0xA8B261
+			config.Crates = checked(0x54D);
+			break;
+		case 0x54E:
+			config.ShortGame = false; // 0xA8B262
+			if (checked(0x54E)) {
+				config.ShortGame = true;
+				if (!config.Bases) { // 0xA8B258
+					config.Bases = true;
+					Platform::Send_Dialog_Item_Message(dialog, 0x54B, 0xF1, 1, 0); // BM_SETCHECK
+				}
+			}
+			break;
+		case 0x69A:
+			config.SWAllowed = false; // 0xA8B263
+			config.SWAllowed = checked(0x69A);
+			break;
+		case 0x69D:
+			config.BuildOffAlly = false; // 0xA8B264
+			config.BuildOffAlly = checked(0x69D);
+			break;
+		default:
+			break;
+		}
+		break;
+	case 0x114: { // WM_HSCROLL; GetDlgItem 0x7E14A8
+		auto const is = [dialog, lParam](int id) {
+			return reinterpret_cast<std::intptr_t>(Platform::Get_Dialog_Item(dialog, id)) == lParam;
+		};
+		if (is(0x529)) {
+			config.GameSpeed = 6 - static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x529, 0x400, 0, 0)); // TBM_GETPOS; 0xA8B268
+		}
+		if (is(0x402)) {
+			config.Money = static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x402, 0x400, 0, 0)); // 0xA8B25C
+		}
+		if (is(0x54F)) {
+			config.UnitCount = static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x54F, 0x400, 0, 0)); // 0xA8B270
+		}
+		break;
+	}
+	case 0x497:
+		Show_Game_Options(dialog, true); // 0x5E3010
+		break;
+	default:
+		break;
+	}
+	return 0;
+}
+
 // gamemd 0x5E3010 NetShare::Show_Game_Options(HWND, bool) (?)
 void NetShare::Show_Game_Options(void * dialog, bool setUp)
 {
@@ -115,7 +208,8 @@ void NetShare::Show_Game_Options(void * dialog, bool setUp)
 			rules.Assign(found.Pointer); // 0x65D480; `found` released by 0x65D460
 		}
 		if (rules.Pointer != nullptr) {
-			unsigned const allowed = static_cast<LadderRules *>(rules.Pointer)->AllowedOptions; // +0x3C
+			unsigned const allowed =
+				Allowed_Options(static_cast<WorldDominationTour::ConflictTarget const *>(rules.Pointer)); // +0x3C
 			Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x544), 0);
 			Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x6D4), 0);
 			if ((allowed & 0x20000) == 0) {

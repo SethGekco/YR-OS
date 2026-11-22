@@ -69,6 +69,16 @@ public:
 	// behavior, YRpp names only the variable).
 	static bool GetIsLoaded();
 
+	// (?) The command line's -jabber (0x52F620 passes 1): a new value
+	// unloads the table (Unload), is kept in Jabber and loads it again
+	// from FileName (LoadFile, the answer dropped); the same value does
+	// nothing. A __fastcall (the value in ECX). Named after its switch.
+	static void Set_Jabber(int value);
+
+	// (?) The command line's -str (1) and -nostr (0): the same as
+	// Set_Jabber with ShowStrings. Named after its switch.
+	static void Set_Show_Strings(int value);
+
 	// Loads the table once (true at once when IsLoaded). Nothing for a null
 	// or empty name. Otherwise IsLoaded is set (quirk kept: it stays set
 	// when the load then fails), MaxLabelLen cleared, FileName kept and
@@ -111,6 +121,8 @@ public:
 	static WideChar ** Values;              // 0xB1CF78 ValueCount strings, each new[]
 	static char ** ExtraValues;             // 0xB1CF7C ValueCount strings or nulls, each new[]
 	static bool IsLoaded;                   // 0xB1CF80
+	static int Jabber;                      // 0xB1CF84 (?) Set_Jabber's value (its getter 0x734FB0 reads it)
+	static int ShowStrings;                 // 0xB1CF60 (?) Set_Show_Strings's value (its getter 0x734FC0)
 	static CSFString * LastLoadedString;    // 0xB1CF88 chain of missing-label strings
 
 	// (?) A second chain Unload frees, through the first word of every block.

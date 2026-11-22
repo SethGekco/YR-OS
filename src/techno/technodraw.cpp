@@ -134,7 +134,7 @@ void TechnoClass::DrawObject(SHPStruct * shape, int frame, Point2D const * locat
 		}
 	}
 
-	LightConvertClass * convert;
+	ConvertClass * convert; // a LightConvertClass but for the units' terrain drawer
 	if (WhatAmI() == AbstractType::Building
 		&& static_cast<BuildingClass const *>(this)->Type->TerrainPalette) { // +0x1702
 		CoordStruct coords;

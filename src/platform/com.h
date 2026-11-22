@@ -159,10 +159,33 @@ long Platform_RevokeActiveObject(unsigned long registration, void * reserved);
 // Whether `registration` is on the table (the tests).
 bool Platform_IsActiveObjectRegistered(unsigned long registration);
 
+// CoRegisterClassObject (ole32, 0x7E15D8): the class object `classObject`
+// (an IClassFactory) of `classId` registered by WinMain (System::WinMain
+// 0x6BB9A0; CLSCTX `context` and REGCLS `flags`, neither kept). The
+// host's registry makes objects through creator functions, not class
+// objects, so `creator` (what CoCreateInstance is to run for the class:
+// the class object's CreateInstance without an outer object) is
+// registered in its place (Platform_RegisterComClass), and the class
+// object is remembered with its number for the tests. Answers 0 (S_OK)
+// with a fresh number in `*registration` (counting up from 1); 0x80070057
+// (E_INVALIDARG) for a null class object or `registration`, nothing
+// registered and `*registration` left as it was.
+struct Platform_ClassObject
+{
+	ClassID Id;
+	void * Object;
+	unsigned long Registration;
+};
+long Platform_CoRegisterClassObject(ClassID const & classId, void * classObject, Platform_ComCreator creator,
+	unsigned context, unsigned flags, unsigned long * registration);
+// The registrations made, oldest first (the tests read and clear it).
+std::vector<Platform_ClassObject> & Platform_RegisteredClassObjects();
+
 // CoRevokeClassObject (ole32, 0x7E15CC): the class object WinMain
-// registered as `registration` (CoRegisterClassObject) taken back. Nothing
-// registers class objects on the host: the number is remembered, in
-// order, for the tests, and the answer is 0 (S_OK).
+// registered as `registration` (CoRegisterClassObject) taken back. The
+// number is remembered, in order, for the tests, and the answer is 0
+// (S_OK); the class's creator stays registered (the registry outlives the
+// game's shutdown, the only caller).
 long Platform_CoRevokeClassObject(unsigned long registration);
 std::vector<unsigned long> & Platform_RevokedClassObjects();
 

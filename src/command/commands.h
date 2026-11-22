@@ -716,3 +716,59 @@ public:
 	// the cursor's cell coordinates as the map's tip).
 	void Execute(unsigned key) const override;
 };
+
+// TauntCommandClass (vtable 0x7EBEDC; wave 23a): "Taunt_%d",
+// TXT_TAUNT_NUMBER, TXT_TAUNT, TXT_TAUNT_DESC (the INI name and the two
+// texts formatted with Number into the team commands' shared buffers).
+class TauntCommandClass : public CommandClass
+{
+public:
+	explicit TauntCommandClass(int number);
+	~TauntCommandClass() override;
+	char const * GetName() const override;
+	WideChar const * GetUIName() const override;
+	WideChar const * GetUICategory() const override;
+	WideChar const * GetUIDescription() const override;
+	// In a LAN (GameMode 3) or Internet (4) game, not as an observer, at
+	// most once in 5,000 ms (LastTime; the first time always) and only
+	// with taunts on for that kind of game (SessionClass::LANTaunts,
+	// WOLTaunts): the taunt (global packet 0x1D: the first node's name
+	// narrowed, at +0x30 the code Number & 0xF with the first node's
+	// country << 4, at +0x31 SessionClass::PlayerColor, at +0x35
+	// Game::NetworkText's CRC) is played here (VoxClass::PlayTaunt) and
+	// sent as a chat is: to each house of a multiplayer type that the chat
+	// would reach (SessionClass::ChatRecipients by house index) through
+	// every connection named like the house, or, through the route server
+	// (Network::UseRouteServer), those connections' channels gathered in
+	// the packet's +0x2F and one packet sent to the first node's address.
+	void Execute(unsigned key) const override;
+
+	// (?) The taunt's number (1 to 8). Named by behavior.
+	int Number; // +0x04
+
+	// (?) The system clock (timeGetTime) at the last taunt sent; -1 before
+	// the first. Named by behavior.
+	static unsigned LastTime; // 0x825C88
+};
+
+// ScreenCaptureCommandClass (vtable 0x7EBF04; wave 23a): "ScreenCapture",
+// TXT_SCRNCAP, TXT_INTERFACE, TXT_SCRNCAP_DESC.
+class ScreenCaptureCommandClass : public CommandClass
+{
+public:
+	ScreenCaptureCommandClass();
+	~ScreenCaptureCommandClass() override;
+	char const * GetName() const override;
+	WideChar const * GetUIName() const override;
+	WideChar const * GetUICategory() const override;
+	WideChar const * GetUIDescription() const override;
+	// With the game window's client rectangle and both its corners on the
+	// screen (GetClientRect, ClientToScreen; nothing when any fails): with
+	// the cursor hidden, the primary surface from the client's top left
+	// corner (screen coordinates), right + 1 by bottom + 1 pixels (cut to
+	// the hidden surface's size), is copied into the whole hidden surface
+	// (CopyFromPart, not transparent); the cursor shown again. The picture
+	// goes to the first SCRN<nnnn>.pcx (from 0000) that does not exist yet
+	// (Write_PCX_File with the temperate palette).
+	void Execute(unsigned key) const override;
+};

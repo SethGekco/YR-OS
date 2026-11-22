@@ -22,16 +22,14 @@ namespace NetShare {
 // only while it is set. Named by behavior.
 extern bool HaveScenario;
 
-// (?) What the lobby reads of the rules object an Internet ladder game
-// looks up (0x7B0390: the WOL map at 0xB77F6C by the session's +0x08):
-// its RefCounted base and the option switches at +0x3C. MERGE: the WOL
-// class once it is converted (NEEDS, wave 22a). Named by behavior.
-class LadderRules : public RefCounted
-{
-public:
-	unsigned char unknown_08[0x34] = {}; // +0x08
-	unsigned AllowedOptions = 0;         // +0x3C  bits 0x20 MCV redeploy, 0x100 crates, 0x400 short game, 0x8000 units, 0x20000 money
-};
+// (?) The option switches at +0x3C of the rules object an Internet ladder
+// game looks up (0x7B0390: the WOL map at 0xB77F6C by the session's
+// +0x08; WorldDominationTour::ConflictTarget, wol/wdt.h, the same object,
+// its key at +0x08): bits 0x20 MCV redeploy, 0x100 crates, 0x400 short
+// game, 0x8000 units, 0x20000 money. Stand-in, MERGE: read through a
+// `requires` guard while ConflictTarget does not declare +0x3C (NEEDS);
+// the lobby reads this instead. Named by behavior.
+extern unsigned LadderOptionsStandIn;
 
 // (?) The own player's acceptance withdrawn after the options changed
 // (online: the WOL list's; otherwise Node_Mark of this computer): +0x2878
@@ -43,12 +41,33 @@ public:
 // changed). Then the button repainted.
 void Withdraw_Accept();
 
+// (?) The host asks the players to accept: in a LAN game (GameMode 3) a
+// global packet of command 0x28 with the player's name (Handle) sent to
+// every node but the first (IPXManagerClass::Send_Global_Message, 0x1C7
+// bytes, acknowledged; Game::CallBack after each); online (4) the WOL
+// request (0x7A2730, a seam). Named by behavior.
+void Ask_For_Accept();
+
 // (?) The session's game options shown on `dialog` (ECX): with `setUp`
 // (EDX) the sliders' ranges first (speed 0..6, money and units from the
 // rules) and, in an Internet ladder game (GameMode 4, +0x0C 3), the
 // switches its rules do not allow disabled (0x544 and 0x6D4 always); then
 // the speed (6 less it), money and unit sliders and the five check boxes.
 void Show_Game_Options(void * dialog, bool setUp);
+
+// (?) The game options' window procedure of the LAN lobby (0x5DF180, a
+// __stdcall DLGPROC; always 0). Nothing once LobbyLaunched is set.
+// Otherwise WM_COMMAND (by the control id, the low word of `wParam`,
+// whatever the notification): the check box's state (BM_GETCHECK, 1 =
+// checked) into its switch: 0x624 bridges (BridgeDestruction), 1000 MCV
+// redeploy, 0x54D crates, 0x54E short game (checked, it turns Bases on
+// and checks 0x54B when Bases was off), 0x69A super weapons (SWAllowed),
+// 0x69D build off ally; each cleared first. WM_HSCROLL (`lParam` the
+// slider): each slider that is `lParam` read (TBM_GETPOS): 0x529 the speed
+// (6 less the position), 0x402 the money, 0x54F the units. Message 0x497:
+// the options shown again with the slider ranges (Show_Game_Options with
+// setUp). Named by behavior.
+std::intptr_t Options_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The chosen scenario's preview picture made again for `dialog` (ECX):
 // the old one deleted; a map missing here is asked for (0x77 on the serial
@@ -142,6 +161,100 @@ bool Choose_Scenario(int index);
 // game speed, money, unit count and the five switches. The kind 7 branch
 // is unreachable (quirk kept: 7 becomes 2 first).
 void Apply_Session_Options(void * dialog, SessionOptionsClass * options);
+
+// (?) Apply_Session_Options' partner (a __fastcall: `dialog` in ECX,
+// `options` in EDX): the session's game mode and map index (Config), then
+// for rows 1 to 7 the kind of the node chosen in the row's name combo
+// (RowControlId; CB_ERR counts as none: 2 open, 3 closed, 4, 5 and 6 the
+// slots at 0xAC11A4, 0xAC11A8 and 0xAC11AC, 7 the open observer slot, 2
+// for anything else, a player's node too), the side and colour chosen
+// (GDlgSupp::SelectedSide / SelectedColor of the selection) into SlotData;
+// then the game speed, money, unit count and the five switches from
+// Config. Row 0 is left. Named by behavior.
+void Collect_Session_Options(void * dialog, SessionOptionsClass * options);
+
+// (?) Rows `first` to `first` + `count` less one opened (a __fastcall:
+// `dialog` in ECX, `first` in EDX, `count` on the stack): a row whose name
+// combo holds a player's or a computer's node gets it again
+// (Row_Node_Changed, mode 0); a placeholder (none, open, closed, waiting
+// or the open observer) becomes open below the limit (8; online 6, 2 in a
+// tournament that does not lock teams) and closed from it, except on
+// ObserverRow, which is left. Then the rows shown (ShowRows), the player
+// list refreshed (Refresh_Player_List_Jump) and the options sent
+// (Send_Game_Options(true, false)). Named by behavior.
+void Open_Rows(void * dialog, int first, int count);
+
+// (?) The computer players taken off the rows of `dialog` (ECX): every
+// row (0 .. 7) whose name combo's chosen entry (CB_GETCURSEL, then
+// CB_GETITEMDATA) is one of the three computer placeholders (EasyAISlot,
+// NormalAISlot, HardAISlot) gets the open placeholder below the limit (as
+// Open_Rows: 8; online 6, 2 in a tournament that does not lock teams) or
+// the closed one from it as its node (the session's PlayerRowNodes; the
+// combo is not changed), is disabled (EnableRow with false) and its
+// computer's difficulty, country and colour (AISlots) set to -1. True
+// when a row was changed. Named by behavior.
+bool Remove_AI_Rows(void * dialog);
+
+// (?) The rows Fit_Rows_To_Map last fitted to the map (0x831700; 8 at
+// first and after a new start) and whether it added the observer's row past
+// them then (0xAC11CC; 1 or 0). Named by behavior.
+extern int ShownRows;
+extern int ShownExtraRow;
+
+// (?) The rows of the lobby `dialog` (ECX) fitted to map `scenario` (on
+// the stack; -1 for none) after `previous` (EDX; -1 when the lobby is
+// set up, which also starts ShownRows at 8 and ShownExtraRow at 0). The
+// map's rows: 8 for none, else its player count, at most the mode's slot
+// 38, online even (team-locked) or 2 (tournament); when computers are not
+// offered (a mode whose slot 16 says no, or a tournament) at most the
+// lobby's (8; online 6 or 2). With ObserverRow 0 the observer takes a row
+// past them when computers are offered or the rows are below the lobby's
+// most (8; online 6) - one more row opened unless one was already. At set
+// up with ObserverRow 0, row 0 is made the observer's (FillObserverCombo
+// and side -3, its name combo sent 0x4F1 (0, 1), random colours with 8
+// chosen). More rows than shown: the new ones opened (Open_Rows from
+// ShownRows + ShownExtraRow); fewer: the rows from the new end made open
+// (below the lobby's most) or closed, ObserverRow left, hidden from there
+// (HideRowsFrom), the player list refreshed (WOL's lists online) and the
+// options sent; as many: row 7 opened when the rows (with the extra one)
+// reach 7. Then the observer rows settled (Settle_Observer_Rows); with no
+// observer row (-1) and a mode whose slot 47 says yes, ObserverRow
+// becomes 7, they are settled again and "O7<name>" sent as public game
+// options (the row's name, or its placeholder's code). ShownRows and
+// ShownExtraRow keep this call's values. Named by behavior.
+void Fit_Rows_To_Map(void * dialog, int previous, int scenario);
+
+// (?) The observers' rows of lobby `dialog` (ECX) settled. ObserverRow 0
+// or -1: an observer (the open observer placeholder, or a node whose
+// SpectatorFlag is -1) in rows 1 to 7 is replaced by the open placeholder
+// below the lobby's most rows (8; online 6 or 2) and the closed one from
+// it (Row_Node_Changed, mode 1). Another ObserverRow: past the map's rows
+// (as Fit_Rows_To_Map counts them, for Config.ScenarioIndex) a row holding
+// the open placeholder, a computer or a player becomes closed; the
+// observer row is shown (ShowObserverRow) and its node put back
+// (Row_Node_Changed, mode 1). After a change the side combo of
+// ObserverRow's row is handled (SideComboChanged); then the player list
+// refreshed (Refresh_Player_List_Jump) and the options sent
+// (Send_Game_Options(true, false)). Named by behavior.
+void Settle_Observer_Rows(void * dialog);
+
+// (?) The map list dialog's choice taken (`window`, ECX, the dialog to
+// close): the map selected in its list (0x553 of MapDialog; none, or one
+// that is not a session map: false) and the mode selected in its mode list
+// (0x6EB). The rows that mode and map would give (the mode made the
+// session's for the count) checked: in a LAN game (3) LobbyRowsInUse,
+// online (4) WOL's (0x7A2800, a seam), in a skirmish (5)
+// SkirmishDialog::Any_Computer_From, with the mode's slots 16 and 47 as
+// the flags; someone in the rows past them asks GUI:EjectPlayers (a
+// skirmish GUI:EjectAIPlayers) with GUI:Ok and GUI:Cancel: cancel, false.
+// Then a new mode replaces the old (its slot 39, then the session's mode,
+// map and mode index, slot 8), the map chosen, slots 9, 6 and 31 run, the
+// dialog closed (1); the first lobby dialog found (0xC2, 0xC9, 0xBC,
+// 0xBD) shows the mode's name (0x6EC) and the map's description (0x5A8,
+// when there is one), the mode's slot 24 run: true. Deliberate guard: no
+// mode chosen, false (the executable calls through null). Named by
+// behavior.
+bool Accept_Map_Choice(void * window);
 
 // (?) Only row `row` (EDX; ECX the dialog) of the lobby's player rows
 // usable: every name combo (0x411 .. 0x418) and row disabled (EnableRow),

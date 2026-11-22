@@ -4,10 +4,12 @@
 
 class BulletClass;
 class CCINIClass;
+class ConvertClass;
 class EBolt;
 class LightConvertClass;
 class Surface;
 class UnitTypeClass;
+struct SHPStruct;
 
 // A vehicle (YRpp UnitClass.h): a FootClass (0x6C0 bytes) followed by the
 // vehicle state. Only the fields the converted functions touch are declared,
@@ -818,16 +820,33 @@ public:
 	// value.
 	static DynamicVectorClass<UnitClass *> & Array;
 
-	// (?) The palette TerrainPalette vehicles are drawn through (made by
-	// 0x7473E0, freed with the scenario); null until then. Named by
-	// behavior.
-	static LightConvertClass * TerrainPaletteConvert; // 0xB1D140
+	// (?) The palette TerrainPalette vehicles are drawn through: a plain
+	// ConvertClass (One_Time; freed with the scenario); null until then.
+	// Named by behavior.
+	static ConvertClass * TerrainPaletteConvert; // 0xB1D140
 
 	// (?) The 256 x 256 surface a turreted SHP vehicle is composed on
 	// (DrawAsSHP) before DrawObject copies it to the screen: made by
-	// 0x7473E0 (not converted) with TerrainPaletteConvert; null until
-	// then. Named by behavior. Defined in unit/unitdrawshp.cpp.
+	// One_Time with TerrainPaletteConvert; null until then. Named by
+	// behavior. Defined in unit/unitdrawshp.cpp.
 	static Surface * TerrainPaletteSurface; // 0xB1D13C
+
+	// (?) The visceroids' shapes VISC_SML.SHP and VISC_LRG.SHP (the
+	// archives' copies, MixFileClass::Retrieve), loaded by One_Time;
+	// nothing in the ledger reads them. Named by behavior.
+	static SHPStruct * SmallVisceroidShape; // 0xB1D144
+	static SHPStruct * LargeVisceroidShape; // 0xB1D148
+
+	// (?) The vehicles' one-time loading (unit/unitonetime.cpp): unless
+	// made already, TerrainPaletteSurface becomes a new 256 x 256 surface
+	// of one byte a pixel (an inline BSurface; its buffer allocated)
+	// filled with 0 (slot 6); unless made already, TerrainPaletteConvert a
+	// new ConvertClass from TEMPERAT_PAL to TEMPERAT_PAL on that surface
+	// with one shade; then the two visceroid shapes (always, from the
+	// archives). Deliberate guard: a surface that cannot be allocated is
+	// neither filled nor given the drawer (the original calls through
+	// null). Named by behavior.
+	static void One_Time();
 
 	// (?) The screen area the pictures of TerrainPalette vehicles cover:
 	// each one drawn (TechnoClass::DrawObject) grows it by its frame's

@@ -264,11 +264,14 @@ NodeNameType * FirstNode()
 	return NodeNameType::Array.Items[0];
 }
 
+} // namespace
+
+// (Declared in game/mainloop.h; the taunt command shares it.)
 // SessionClass::ChatRecipients by house index. The executable indexes the
 // eight bytes with any index below HouseClass::Array's count; past them it
 // reads the bytes that follow (LANTaunts, WOLTaunts, then LastMessage's),
 // which are answered here. A player's house lies below eight.
-bool IsRecipient(SessionClass const & session, int index)
+bool Game::IsRecipient(SessionClass const & session, int index)
 {
 	if (index < 8) {
 		return session.ChatRecipients[index]; // 0xA8D108
@@ -297,6 +300,8 @@ bool IsRecipient(SessionClass const & session, int index)
 	}
 	return false;
 }
+
+namespace {
 
 // wcscat (0x7CA45F) of `text` onto a new typed line's text. The executable
 // does not bound it: a long prompt and text run on past EditBuffer into

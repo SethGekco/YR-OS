@@ -6,11 +6,15 @@
 #include "game/globals.h"
 #include "mapseed/rmgcells.h"
 #include "mpgamemode/mpgamemodeclass.h"
+#include "pending/seams_dialogs.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/debuglog.h"
+#include "runtime/wstring.h"
 #include "scenario/scenarioclass.h"
 #include "session/multimission.h"
 #include "session/netsharechat.h"
+#include "session/netsharelobby.h"
 #include "session/netsharequery.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -19,9 +23,12 @@
 #include "ui/gdlgsupp.h"
 #include "ui/netshare.h"
 #include "ui/ownerdraw.h"
+#include "ui/skirmishdialog.h"
+#include "ui/ui.h"
 #include "ui/wwmessagebox.h"
 #include "wol/channelusers.h"
 
+#include <cstdio>
 #include <cstring>
 
 namespace {
@@ -310,6 +317,107 @@ bool NetShare::Choose_Scenario(int index)
 	return true;
 }
 
+// gamemd 0x5EBEC0 NetShare::Open_Rows(HWND, int, int) (?)
+void NetShare::Open_Rows(void * dialog, int first, int count)
+{
+	int const end = first + count;
+	int limit = 8;
+	if (SessionClass::Instance.GameMode == 4) { // 0xA8B238
+		limit = WOL::IsTournamentGame() && !WOL::IsTeamLockedGame() ? 2 : 6; // 0x77D940, 0x77D970
+	}
+	for (int row = first; row < end; ++row) {
+		int const id = RowControlId(row); // in line: 0x411 .. 0x418, -1 past them
+		std::intptr_t const selected = Platform::Send_Dialog_Item_Message(dialog, id, 0x147, 0, 0); // CB_GETCURSEL; 0x7E1490
+		std::intptr_t const data = Platform::Send_Dialog_Item_Message(dialog, id, 0x150,
+			static_cast<std::uintptr_t>(selected), 0); // CB_GETITEMDATA
+		NodeNameType * const node = reinterpret_cast<NodeNameType *>(data);
+		bool const placeholder = data == -1 || node == nullptr || node == OpenSlot || node == ClosedSlot // 0xAC119C, 0xAC11A0
+			|| node == NodeNameType::OpenObserverSlot || node == WaitingSlot; // 0xAC11B4, 0xAC11B0
+		if (!placeholder) {
+			Row_Node_Changed(dialog, id, node, 0); // 0x5EC9F0: the node put back
+		} else if (row != ObserverRow) { // 0x8316A4
+			Row_Node_Changed(dialog, id, row < limit ? OpenSlot : ClosedSlot, 0);
+		}
+	}
+	ShowRows(dialog, first, count);   // 0x5EB7B0
+	Refresh_Player_List_Jump();       // 0x5DAFD0
+	Send_Game_Options(true, false);   // 0x5E32D0
+}
+
+// gamemd 0x5EB660 NetShare::Remove_AI_Rows(HWND) (?)
+bool NetShare::Remove_AI_Rows(void * dialog)
+{
+	SessionClass & session = SessionClass::Instance;
+	bool changed = false;
+	int limit = 8;
+	if (session.GameMode == 4) { // 0xA8B238
+		limit = WOL::IsTournamentGame() && !WOL::IsTeamLockedGame() ? 2 : 6; // 0x77D940, 0x77D970
+	}
+	for (int row = 0; row < 8; ++row) {
+		int const id = RowControlId(row); // in line: 0x411 .. 0x418
+		std::intptr_t const selected = Platform::Send_Dialog_Item_Message(dialog, id, 0x147, 0, 0); // CB_GETCURSEL; 0x7E1490
+		std::intptr_t const data = Platform::Send_Dialog_Item_Message(dialog, id, 0x150,
+			static_cast<std::uintptr_t>(selected), 0); // CB_GETITEMDATA
+		NodeNameType * const node = reinterpret_cast<NodeNameType *>(data);
+		if (data == 0 || (node != EasyAISlot && node != NormalAISlot && node != HardAISlot)) { // 0xAC11A4, 0xAC11A8, 0xAC11AC
+			continue;
+		}
+		session.PlayerRowNodes[row] = row < limit ? OpenSlot : ClosedSlot; // 0xA8DA90; 0xAC119C, 0xAC11A0
+		EnableRow(dialog, row, false); // 0x5E9E70
+		session.Config.AISlots.Difficulties[row] = -1; // 0xA8B27C
+		session.Config.AISlots.Countries[row] = -1;    // 0xA8B29C
+		session.Config.AISlots.Colors[row] = -1;       // 0xA8B2BC
+		changed = true;
+	}
+	return changed;
+}
+
+// gamemd 0x5ED400 NetShare::Collect_Session_Options(HWND, SessionOptionsClass *) (?)
+void NetShare::Collect_Session_Options(void * dialog, SessionOptionsClass * options)
+{
+	SessionClass & session = SessionClass::Instance;
+	GameOptionsType const & config = session.Config;
+	options->MPGameMode = config.MPModeIndex;  // 0xA8B250
+	options->ScenIndex = config.ScenarioIndex; // 0xA8B254
+	for (int row = 1; row < 8; ++row) {
+		int const id = RowControlId(row); // in line: 0x411 .. 0x418
+		std::intptr_t const selected = Platform::Send_Dialog_Item_Message(dialog, id, 0x147, 0, 0); // CB_GETCURSEL; 0x7E1490
+		std::intptr_t data = Platform::Send_Dialog_Item_Message(dialog, id, 0x150,
+			static_cast<std::uintptr_t>(selected), 0); // CB_GETITEMDATA
+		if (data == -1) {
+			data = 0; // CB_ERR counts as no node
+		}
+		NodeNameType const * const node = reinterpret_cast<NodeNameType const *>(data);
+		int kind;
+		if (node == OpenSlot) { // 0xAC119C
+			kind = 2;
+		} else if (node == ClosedSlot) { // 0xAC11A0
+			kind = 3;
+		} else if (node == EasyAISlot) { // 0xAC11A4
+			kind = 4;
+		} else if (node == NormalAISlot) { // 0xAC11A8
+			kind = 5;
+		} else if (node == HardAISlot) { // 0xAC11AC
+			kind = 6;
+		} else if (node == NodeNameType::OpenObserverSlot) { // 0xAC11B4
+			kind = 7;
+		} else {
+			kind = 2; // a player (or no node) counts as open
+		}
+		options->SlotData[row][0] = kind;                                                      // +0x1C
+		options->SlotData[row][1] = GDlgSupp::SelectedSide(dialog, GDlgSupp::ControlAId(row), -1);  // 0x4E37D0, 0x4E4170
+		options->SlotData[row][2] = GDlgSupp::SelectedColor(dialog, GDlgSupp::ControlBId(row), -1); // 0x4E41D0, 0x4E4E20
+	}
+	options->GameSpeed = config.GameSpeed;                // 0xA8B268
+	options->Credits = config.Money;                      // 0xA8B25C
+	options->UnitCount = config.UnitCount;                // 0xA8B270
+	options->ShortGame = config.ShortGame;                // 0xA8B262
+	options->SuperWeaponsAllowed = config.SWAllowed;      // 0xA8B263
+	options->BuildOffAlly = config.BuildOffAlly;          // 0xA8B264
+	options->MCVRepacks = config.MCVRedeploy;             // 0xA8B320
+	options->CratesAppear = config.Crates;                // 0xA8B261
+}
+
 // gamemd 0x5ED5A0 NetShare::Apply_Session_Options(HWND, SessionOptionsClass *) (?)
 void NetShare::Apply_Session_Options(void * dialog, SessionOptionsClass * options)
 {
@@ -497,4 +605,300 @@ void NetShare::Apply_Session_Options(void * dialog, SessionOptionsClass * option
 	config.BuildOffAlly = options->BuildOffAlly;     // 0xA8B264
 	config.MCVRedeploy = options->MCVRepacks;        // 0xA8B320
 	config.Crates = options->CratesAppear;           // 0xA8B261
+}
+
+// ---- Wave 23a: the rows fitted to the chosen map, the observer row
+// settled, the map list's choice taken.
+
+int NetShare::ShownRows = 8;     // 0x831700
+int NetShare::ShownExtraRow = 0; // 0xAC11CC
+
+namespace {
+
+// The most rows a lobby offers (in line in each caller): 8; online
+// (GameMode 4) 6, or 2 in a tournament game that does not lock the teams.
+int Most_Rows()
+{
+	if (SessionClass::Instance.GameMode != 4) { // 0xA8B238
+		return 8;
+	}
+	return WOL::IsTournamentGame() && !WOL::IsTeamLockedGame() ? 2 : 6; // 0x77D940, 0x77D970
+}
+
+// The rows map `scenario` gives (in line in each caller): 8 for -1; else
+// its player count (MapPlayerCount), at most the session's game mode's
+// slot 38 when it answers other than -1; online made even in a team-locked
+// game, else 2 in a tournament game.
+int Map_Rows(int scenario)
+{
+	SessionClass const & session = SessionClass::Instance;
+	if (scenario == -1) {
+		return 8;
+	}
+	int rows = NetShare::MapPlayerCount(scenario); // 0x5E6520, ECX
+	if (MPGameModeClass * const mode = session.MPGameMode) { // 0xA8B23C
+		int const most = mode->vt_entry_98(); // slot 38 (+0x98)
+		if (most != -1 && most < rows) {
+			rows = most;
+		}
+	}
+	if (session.GameMode == 4) {
+		if (WOL::IsTeamLockedGame()) { // 0x77D970
+			rows &= ~1;
+		} else if (WOL::IsTournamentGame()) { // 0x77D940
+			rows = 2;
+		}
+	}
+	return rows;
+}
+
+} // namespace
+
+// gamemd 0x5EC030 NetShare::Settle_Observer_Rows(HWND) (?)
+void NetShare::Settle_Observer_Rows(void * dialog)
+{
+	SessionClass & session = SessionClass::Instance;
+	bool changed = false;
+	if (ObserverRow < 1) { // 0x8316A4
+		int const limit = Most_Rows();
+		for (int row = 1; row < 8; ++row) {
+			int const id = RowControlId(row); // in line
+			NodeNameType const * const node = session.PlayerRowNodes[row]; // 0xA8DA90
+			// Deliberate guard: an empty row (null) holds no observer (the
+			// executable reads its SpectatorFlag through null).
+			bool const observer = node == NodeNameType::OpenObserverSlot // 0xAC11B4
+				|| (node != nullptr && node->SpectatorFlag == 0xFFFFFFFFu); // +0x6B
+			if (observer) {
+				Row_Node_Changed(dialog, id, row < limit ? OpenSlot : ClosedSlot, 1); // 0x5EC9F0; 0xAC119C, 0xAC11A0
+				changed = true;
+			}
+		}
+	} else {
+		NodeNameType * node = session.PlayerRowNodes[ObserverRow];
+		int const rows = Map_Rows(session.Config.ScenarioIndex); // 0xA8B254
+		if (ObserverRow > rows) {
+			bool replace;
+			if (node == nullptr) {
+				replace = node == OpenSlot; // compared, as the executable does
+			} else if (node != OpenSlot && node != ClosedSlot && node != NodeNameType::OpenObserverSlot
+				&& node != WaitingSlot && node->SpectatorFlag != 0xFFFFFFFFu) {
+				replace = true; // a player or a computer
+			} else {
+				replace = Is_AI(node) || node == OpenSlot;
+			}
+			if (replace) {
+				node = ClosedSlot;
+				changed = true;
+			}
+		}
+		ShowObserverRow(dialog); // 0x5EBA00
+		Row_Node_Changed(dialog, RowControlId(ObserverRow), node, 1);
+	}
+	if (changed) {
+		SideComboChanged(dialog, GDlgSupp::ControlAId(ObserverRow)); // 0x4E37D0; 0x5E9B60
+	}
+	Refresh_Player_List_Jump();     // 0x5DAFD0
+	Send_Game_Options(true, false); // 0x5E32D0 (a jump)
+}
+
+// gamemd 0x5EC3A0 NetShare::Fit_Rows_To_Map(HWND, int, int) (?)
+void NetShare::Fit_Rows_To_Map(void * dialog, int previous, int scenario)
+{
+	SessionClass & session = SessionClass::Instance;
+	int rows = Map_Rows(scenario);
+	MPGameModeClass * const mode = session.MPGameMode; // 0xA8B23C
+	bool const computers = (mode == nullptr || mode->vt_entry_40()) && !WOL::IsTournamentGame(); // slot 16 (+0x40); 0x77D940
+	if (!computers) {
+		int const limit = Most_Rows();
+		if (rows > limit) {
+			rows = limit;
+		}
+	}
+	if (previous == -1) {
+		ShownRows = 8;     // 0x831700
+		ShownExtraRow = 0; // 0xAC11CC
+	}
+	int delta = rows - ShownRows;
+	int extra = 0;
+	if (ObserverRow == 0) { // 0x8316A4
+		bool more = computers;
+		if (!computers) {
+			int limit = Most_Rows();
+			if (limit < (session.GameMode == 4 ? 6 : 8)) {
+				++limit; // the observer's row past the players'
+			}
+			more = rows < limit;
+		}
+		if (more) {
+			extra = 1;
+			if (ShownExtraRow == 0 && delta + rows < 7) {
+				++delta;
+			}
+		}
+	}
+	if (previous == -1 && ObserverRow == 0) {
+		// Row 0 made the observer's: its side combo the observer's (-3),
+		// its name combo told (0x4F1 with 0, 1) and its colour combo the
+		// random colours (8 chosen).
+		int const side = GDlgSupp::ControlAId(0);     // 0x4E37D0
+		GDlgSupp::FillObserverCombo(dialog, side);    // 0x4E3B00
+		GDlgSupp::SelectSide(dialog, side, -3);       // 0x4E3F70
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x411), 0x4F1, 0, 1); // 0x7E14A8, 0x7E14A4
+		int const color = GDlgSupp::ControlBId(0);    // 0x4E41D0
+		GDlgSupp::FillRandomColorCombo(dialog, color); // 0x4E4770
+		GDlgSupp::SelectColor(dialog, color, 8);       // 0x4E49A0
+	}
+	if (delta > 0) {
+		Open_Rows(dialog, ShownExtraRow + ShownRows, delta); // 0x5EBEC0
+	} else if (delta < 0) {
+		int const first = extra + rows;
+		int const limit = Most_Rows();
+		for (int row = first; row < 8; ++row) {
+			int const id = RowControlId(row); // in line
+			if (row != ObserverRow) {
+				Row_Node_Changed(dialog, id, row < limit ? OpenSlot : ClosedSlot, 1); // 0x5EC9F0
+			}
+		}
+		HideRowsFrom(dialog, first); // 0x5EBC00
+		if (WOL::Chat != nullptr) { // 0xAC116C
+			WOL::Refresh_Lobby_Lists_Plain(); // 0x785360
+		} else {
+			Refresh_Player_List_Jump(); // 0x5DAFD0
+		}
+		Send_Game_Options(true, false); // 0x5E32D0
+	} else if (extra + rows >= 7) {
+		Open_Rows(dialog, 7, 1);
+	}
+	Settle_Observer_Rows(dialog); // 0x5EC030
+	if (ObserverRow == -1) {
+		MPGameModeClass * const now = session.MPGameMode; // read again
+		if (now != nullptr && now->vt_entry_BC()) { // slot 47 (+0xBC)
+			ObserverRow = 7;
+			Settle_Observer_Rows(dialog);
+			Debug::Log("Sending observer slot of 7\n"); // 0x831D50; 0x4068E0
+			NodeNameType const * const node = session.PlayerRowNodes[ObserverRow]; // 0xA8DA90
+			WideWstring name; // 0x7B66C0
+			if (Is_Placeholder(node)) {
+				name.FromNarrow(PlaceholderCode(node)); // 0x5EDEF0; 0x7B7ED0 into a copy, 0x7B68E0
+			} else {
+				name = node->Name; // 0x7B6880
+			}
+			WideWstring const copy(name.PeekBuffer()); // 0x7B7100; 0x7B66D0
+			Wstring narrow;
+			narrow.FromWide(copy); // 0x7B7F90
+			char options[0x100] = {}; // the executable's 256-byte stack buffer
+			// sprintf (0x7C8EF4) "O%d%s"; bounded here (a deliberate cut:
+			// the executable has no bound).
+			std::snprintf(options, sizeof options, "O%d%s", ObserverRow, narrow.PeekBuffer() != nullptr ? narrow.PeekBuffer() : ""); // 0x831D48
+			Send_Public_Game_Options(options); // 0x5E3720, ECX
+		}
+	}
+	ShownRows = rows;
+	ShownExtraRow = extra;
+}
+
+// gamemd 0x5E7160 NetShare::Accept_Map_Choice(HWND) (?)
+bool NetShare::Accept_Map_Choice(void * window)
+{
+	SessionClass & session = SessionClass::Instance;
+	std::intptr_t const selected = Platform::Send_Dialog_Item_Message(MapDialog, 0x553, 0x188, 0, 0); // 0xAC0D40; LB_GETCURSEL; 0x7E1490
+	if (selected == -1) {
+		return false;
+	}
+	std::intptr_t const data = Platform::Send_Dialog_Item_Message(MapDialog, 0x553, 0x199,
+		static_cast<std::uintptr_t>(selected), 0); // LB_GETITEMDATA
+	int index = -1;
+	for (int i = 0; i < session.MultiMission.Count; ++i) { // 0xA8B8D8
+		if (reinterpret_cast<std::intptr_t>(session.MultiMission.Items[i]) == data) { // 0xA8B8CC
+			index = i;
+			break;
+		}
+	}
+	if (index == -1) {
+		return false;
+	}
+	MPGameModeClass * const before = session.MPGameMode; // 0xA8B23C
+	MPGameModeClass * mode = nullptr;
+	std::intptr_t const modeItem = Platform::Send_Dialog_Item_Message(MapDialog, 0x6EB, 0x188, 0, 0);
+	if (modeItem != -1) {
+		mode = reinterpret_cast<MPGameModeClass *>(Platform::Send_Dialog_Item_Message(MapDialog, 0x6EB, 0x199,
+			static_cast<std::uintptr_t>(modeItem), 0));
+	}
+	// Deliberate guard: without a mode chosen nothing is taken (the
+	// executable makes it the session's for a moment and calls through
+	// null).
+	if (mode == nullptr) {
+		return false;
+	}
+	// The mode tried as the session's for the rows it would give.
+	session.MPGameMode = mode;
+	bool const computers = mode->vt_entry_40(); // slot 16 (+0x40)
+	bool const observers = mode->vt_entry_BC(); // slot 47 (+0xBC)
+	int const rows = Map_Rows(index);
+	session.MPGameMode = before;
+	bool check = true;
+	bool inUse = false;
+	bool skirmish = false;
+	switch (session.GameMode) { // 0xA8B238
+	case 3:
+		inUse = LobbyRowsInUse(rows, computers, observers); // 0x5DB650
+		break;
+	case 4:
+		inUse = Seam::WOL_Rows_In_Use(rows, computers, observers); // 0x7A2800
+		break;
+	case 5:
+		inUse = SkirmishDialog::Any_Computer_From(rows); // 0x6ACCA0
+		skirmish = true;
+		break;
+	default:
+		check = false;
+		break;
+	}
+	if (check && inUse) {
+		// Someone would be put out of the rows: asked first.
+		WideChar const * const text = StringTable::LoadString(skirmish ? "GUI:EjectAIPlayers" : "GUI:EjectPlayers", nullptr,
+			NetShareFile, 0xB93); // 0x831A38, 0x831A4C; 0x734E60
+		WideChar const * const ok = StringTable::LoadString("GUI:Ok", nullptr, NetShareFile, 0xB94);         // 0x831A30
+		WideChar const * const cancel = StringTable::LoadString("GUI:Cancel", nullptr, NetShareFile, 0xB95); // 0x82635C
+		WWMessageBox box(u" "); // 0x82083C
+		if (box.Process(text, ok, cancel, nullptr, false) != 0) { // 0x5D3490
+			return false;
+		}
+	}
+	MPGameModeClass * const current = session.MPGameMode;
+	if (mode != current) {
+		if (current != nullptr) {
+			current->vt_entry_9C(); // slot 39 (+0x9C)
+		}
+		session.MPGameMode = mode;
+		session.Config.ScenarioIndex = index;            // 0xA8B254
+		session.Config.MPModeIndex = mode->MPModeIndex;   // +0x28 into 0xA8B250
+		mode->vt_entry_20(); // slot 8 (+0x20)
+	}
+	session.Config.ScenarioIndex = index;
+	mode->vt_entry_24();     // slot 9 (+0x24)
+	mode->vt_entry_18();     // slot 6 (+0x18), its answer dropped
+	mode->UnfixAlliances();  // slot 31 (+0x7C), its answer dropped
+	UI::CloseDialog(window, 1); // 0x7757E0
+	void * lobby = UI::FindDialog(0xC2); // 0x775940
+	if (lobby == nullptr) {
+		lobby = UI::FindDialog(0xC9);
+	}
+	if (lobby == nullptr) {
+		lobby = UI::FindDialog(0xBC);
+	}
+	if (lobby == nullptr) {
+		lobby = UI::FindDialog(0xBD);
+	}
+	Platform::Send_Message(Platform::Get_Dialog_Item(lobby, 0x6EC), 0x4B2, 0,
+		reinterpret_cast<std::intptr_t>(mode->UIName.PeekBuffer())); // +0x20; 0x7B7140
+	int const chosen = session.Config.ScenarioIndex;
+	if (chosen >= 0 && chosen < session.MultiMission.Count) {
+		if (::MultiMission const * const map = session.MultiMission.Items[chosen]) {
+			Platform::Send_Message(Platform::Get_Dialog_Item(lobby, 0x5A8), 0x4B2, 0,
+				reinterpret_cast<std::intptr_t>(map->Description)); // +0x00
+		}
+	}
+	mode->vt_entry_60(); // slot 24 (+0x60), its answer dropped
+	return true;
 }

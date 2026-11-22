@@ -1,0 +1,756 @@
+// The game's choice in the menus and its start (wave 23a, foundation):
+// Game::Select_Game, from the executable's Init.CPP. See game/init.h.
+#include "game/init.h"
+
+#include "audio/audiocontroller.h"
+#include "audio/vocclass.h"
+#include "audio/voxclass.h"
+#include "campaign/campaignclass.h"
+#include "cddrive/cd.h"
+#include "convert/bytepalette.h"
+#include "convert/palettefade.h"
+#include "display/displayclass.h"
+#include "evade/evadeclass.h"
+#include "event/eventclass.h"
+#include "file/ccfileclass.h"
+#include "game/game.h"
+#include "game/gameclear.h"
+#include "game/gameoptionsclass.h"
+#include "game/globals.h"
+#include "game/mainloop.h"
+#include "graphics/surface.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "ipx/ipxaddressclass.h"
+#include "ipx/ipxmanagerclass.h"
+#include "ipx/modemlobby.h"
+#include "ipx/nullmodemclass.h"
+#include "lobby/lobbymain.h"
+#include "map/mapclass.h"
+#include "messagelist/messagelistclass.h"
+#include "movie/movie.h"
+#include "pending/seams_foundation.h"
+#include "planning/planningtokenclass.h"
+#include "platform/windowops.h"
+#include "runtime/debuglog.h"
+#include "runtime/pending.h"
+#include "scenario/scenarioclass.h"
+#include "session/netsharesetup.h"
+#include "session/nodenametype.h"
+#include "session/ownertalkclass.h"
+#include "session/sessionclass.h"
+#include "session/wolaway.h"
+#include "shell/gamewindow.h"
+#include "sidebar/sidebarclass.h"
+#include "text/stringtable.h"
+#include "theme/themeclass.h"
+#include "ui/inputmanagerclass.h"
+#include "ui/loadoptionsclass.h"
+#include "ui/ownerdraw.h"
+#include "ui/netshare.h"
+#include "ui/skirmishdialog.h"
+#include "ui/titlepicture.h"
+#include "ui/tooltipmanager.h"
+#include "ui/ui.h"
+#include "ui/wwmessagebox.h"
+#include "ui/wwmouseclass.h"
+#include "winsock/ipxinterfaceclass.h"
+#include "winsock/winsockinterfaceclass.h"
+#include "wol/options.h"
+
+#include <cstdint>
+#include <new>
+
+// The recordings carry the options as their 0xB8 bytes.
+static_assert(sizeof(GameOptionsClass) == 0xB8, "GameOptionsClass is 0xB8 bytes");
+
+namespace Game {
+
+int Unknown_A8EC90 = 0;                     // 0xA8EC90
+AudioController CampaignMenuSound;          // 0xA8F300
+unsigned long long CampaignMenuSoundTime = 0; // 0xA8F7A0
+int CampaignMenuHover = 0;                  // 0xA8F7A8
+int CampaignMenuSoundIndex = -1;            // 0x825C20
+int Unknown_825C84 = -1;                    // 0x825C84
+
+// The menus' procedures: not in the ledger, pending (no marker).
+std::intptr_t Single_Player_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	return Pending::Call<std::intptr_t>(0x52D640, dialog, message, wParam, lParam);
+}
+
+std::intptr_t Extras_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	return Pending::Call<std::intptr_t>(0x52D790, dialog, message, wParam, lParam);
+}
+
+std::intptr_t Movie_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	return Pending::Call<std::intptr_t>(0x52D870, dialog, message, wParam, lParam);
+}
+
+std::intptr_t Campaign_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	return Pending::Call<std::intptr_t>(0x52EC00, dialog, message, wParam, lParam);
+}
+
+} // namespace Game
+
+namespace {
+
+char const InitFile[] = "D:\\ra2mdpost\\Init.CPP"; // 0x825FB8
+
+// A dialog template named by its number (MAKEINTRESOURCE).
+char const * Template(unsigned id)
+{
+	return reinterpret_cast<char const *>(static_cast<std::uintptr_t>(id));
+}
+
+// The intro theme played (ThemeClass::Play of FindIndex("INTRO")).
+void Play_Intro_Theme()
+{
+	ThemeClass & theme = ThemeClass::Instance; // 0xA83D10
+	theme.Play(theme.FindIndex("INTRO")); // 0x720BB0, 0x721210; 0x8263A8
+}
+
+// The network interface deleted (its slot 0 with 1) and forgotten.
+void Delete_Network_Interface()
+{
+	if (WinsockInterfaceClass::Instance != nullptr) { // 0x887628
+		delete WinsockInterfaceClass::Instance;
+	}
+	WinsockInterfaceClass::Instance = nullptr;
+}
+
+// The typed cheats forgotten: every one but the fourth (its unknown2's
+// low byte set) has its flag cleared.
+void Reset_Cheats()
+{
+	for (Game::CheatData const & cheat : Game::OriginalCheats) { // 0x825C28 .. 0x825C68
+		if (static_cast<unsigned char>(cheat.unknown2) == 0) { // +0x0C, a byte test
+			*cheat.Destination = false;
+		}
+	}
+}
+
+// Every house type's rules read again (the count read each round).
+void Read_House_Rules()
+{
+	for (int i = 0; i < HouseTypeClass::Array.Count; ++i) { // 0xA83CA8
+		HouseTypeClass::Array.Items[i]->LoadFromINI(CCINIClass::INI_Rules); // 0xA83C9C; slot 25; 0x887048
+	}
+}
+
+// The values a recording carries, in their order: read (slot 9) or written
+// (slot 12) through the session's RecordFile.
+void Read_Recording_Values(CCFileClass & file)
+{
+	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230, read for each
+	file.ReadBytes(&Unsorted::TechLevel, 4);                  // 0x822CF4
+	file.ReadBytes(&Unsorted::Seed, 4);                       // 0xA8ED94
+	file.ReadBytes(&scenario->TechLevel, 4);                  // +0x1254
+	file.ReadBytes(scenario->FileName, 0x104);                // +0x125C
+	file.ReadBytes(&Game::Unknown_A8EC90, 4);                 // 0xA8EC90
+	file.ReadBytes(&EventClass::SpecialFlags, 4);             // 0xA8E960
+	file.ReadBytes(&GameOptionsClass::Instance, 0xB8);        // 0xA8EB60
+	Debug::Log("Loaded recording values for scenario : %s\n", scenario->FileName); // 0x82637C
+	ThemeClass::Instance.Stop(true); // 0x720EA0
+}
+
+void Write_Recording_Values(CCFileClass & file)
+{
+	ScenarioClass * const scenario = ScenarioClass::Instance;
+	Debug::Log("Saving recording values for scenario : %s\n", scenario->FileName); // 0x8262A0
+	file.WriteBytes(&Unsorted::TechLevel, 4);
+	file.WriteBytes(&Unsorted::Seed, 4);
+	file.WriteBytes(&scenario->TechLevel, 4);
+	file.WriteBytes(scenario->FileName, 0x104);
+	file.WriteBytes(&Game::Unknown_A8EC90, 4);
+	file.WriteBytes(&EventClass::SpecialFlags, 4);
+	file.WriteBytes(&GameOptionsClass::Instance, 0xB8);
+}
+
+// The movie the movie list's answer names. The list's item data is the
+// address of an entry of the three movie tables (GameOptionsClass::
+// Fill_Movie_List), which the procedure writes into the 32-bit answer word
+// and the executable reads through. Here the word is matched against the
+// low 32 bits of each entry's address, which is the same thing in a 32-bit
+// build and finds the entry in a wider one. Deliberate guard: a word that
+// is none of them (nothing the list holds) answers null.
+MovieUnlockableInfo const * Movie_Of_Answer(int answer)
+{
+	auto const word = static_cast<std::uint32_t>(answer);
+	auto const matches = [word](MovieUnlockableInfo const & movie) {
+		return static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(&movie)) == word;
+	};
+	for (MovieUnlockableInfo const & movie : MovieUnlockableInfo::Common) { // 0x832C20
+		if (matches(movie)) {
+			return &movie;
+		}
+	}
+	for (MovieUnlockableInfo const & movie : MovieUnlockableInfo::Allied) { // 0x832C30
+		if (matches(movie)) {
+			return &movie;
+		}
+	}
+	for (MovieUnlockableInfo const & movie : MovieUnlockableInfo::Soviet) { // 0x832CA0
+		if (matches(movie)) {
+			return &movie;
+		}
+	}
+	return nullptr;
+}
+
+// The response time plus two, at least `floor` (the time asked twice when
+// it is the larger, as the executable does; unsigned).
+int Response_Time_At_Least(unsigned floor)
+{
+	IPXManagerClass & ipx = IPXManagerClass::Instance; // 0xA8E9C0
+	if (ipx.Global_Response_Time() + 2 < floor) { // 0x5424C0
+		return static_cast<int>(floor);
+	}
+	return static_cast<int>(ipx.Global_Response_Time() + 2);
+}
+
+// The mouse asked to hide or show the cursor (slots 3 and 4). Deliberate
+// guard: without a mouse nothing is asked (the original calls through
+// the pointer).
+void Hide_Mouse()
+{
+	if (WWMouseClass::Instance != nullptr) { // 0x887640
+		WWMouseClass::Instance->HideCursor();
+	}
+}
+
+void Show_Mouse()
+{
+	if (WWMouseClass::Instance != nullptr) {
+		WWMouseClass::Instance->ShowCursor();
+	}
+}
+
+// The hidden surface cleared (slot 6, colour 0) and shown with the mouse
+// captured.
+void Clear_Screen()
+{
+	DSurface::Hidden->Fill(0); // 0x88730C
+	DisplayClass::UpdatePrimarySurface(true, DSurface::Hidden, nullptr); // 0x4F4780
+}
+
+// What a round of the menus leads to: another round (the code at
+// 0x52E446: a round again while the loop flag holds, else the start), the
+// start with the internet player away first (0x52E5E3), the start at once
+// (0x52E60E, a campaign) or the end of the game (false answered).
+enum class Next
+{
+	Again,
+	Start,
+	StartNow,
+	Quit,
+};
+
+} // namespace
+
+// gamemd 0x52D9A0 Game::Select_Game() (?)
+bool Game::Select_Game()
+{
+	Play_Intro_Theme();
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	for (;;) { // 0x52D9C9: the top again when a scenario does not start
+		IsActive = true;                      // 0xA8E9A0
+		HouseClass::CurrentPlayer = nullptr;  // 0xA83D4C
+		EventClass::DoList.Count = 0;         // 0x8B41F8
+		EventClass::DoList.Head = 0;          // 0x8B41FC
+		EventClass::DoList.Tail = 0;          // 0x8B4200
+		EventClass::OutList.Count = 0;        // 0xA802C8
+		EventClass::OutList.Head = 0;         // 0xA802CC
+		EventClass::OutList.Tail = 0;         // 0xA802D0
+		Unsorted::CurrentFrame = 0;           // 0xA8ED84
+		{
+			// The mission timer set to {0, a stack word, 0} and stopped in
+			// line: started at 0 on frame 0, so no time has passed and
+			// TimeLeft stays 0. (The Clock word carries no data; 0 here.)
+			CDTimerClass & timer = ScenarioClass::Instance->MissionTimer; // +0x11E8
+			timer.StartTime = 0;
+			timer.Clock = 0;
+			timer.TimeLeft = 0;
+			if (timer.StartTime != -1) {
+				int const passed = Unsorted::CurrentFrame - timer.StartTime;
+				timer.TimeLeft = passed < timer.TimeLeft ? timer.TimeLeft - passed : 0;
+				timer.StartTime = -1;
+			}
+		}
+		bool keepLooping = true; // the loop flag (a stack byte)
+		bool loaded = false;     // a saved game was loaded
+		ScenarioClass::Instance->Difficulty2 = 1; // +0x610
+		ScenarioClass::Instance->Difficulty1 = 1; // +0x60C
+		PlayerWon = false;        // 0xA83D49
+		PlayerLost = false;       // 0xA8ECD0
+		RestartRequested = false; // 0x8B41C0
+		ExitRequested = false;    // 0xA83D48
+		HouseClass::MuteSWLaunches = 0; // 0xA8B538
+		DisplayClass & display = DisplayClass::Instance; // 0x87F7E8
+		display.SetActiveFoundation(nullptr);       // 0x4A8BF0
+		display.CurrentBuilding = nullptr;          // 0x88098C
+		display.CurrentBuildingType = nullptr;      // 0x880990
+		display.CurrentBuildingOwnerArrayIndex = -1; // 0x880994
+		session.ProcessTicks = 0;                   // 0xA8B560
+		session.ProcessFrames = 0;                  // 0xA8B564
+		Network::RequestedFPS = 0x1E;               // 0xA8B558
+		EventClass::TimingFrame = 0;                // 0xA8B1F8
+		EventClass::TimingDeferFrame = 0;           // 0xA8B1DC
+		for (int line = 0; line < 4; ++line) {
+			// ScoreColumn (0xA8D588) read for each line.
+			session.Scores[line].Kills[session.ScoreColumn] = -1; // 0xA8D23C
+		}
+		display.SetCursor(0, false); // 0x5BDA80
+		if (ToolTipManager::GameInstance != nullptr) { // 0x887368
+			ToolTipManager::GameInstance->SetState(false); // 0x7241A0
+		}
+		int choice = session.GameMode == 0 ? 0x12 : session.GameMode == 4 ? 0x11 : 0x10; // 0xA8B238
+
+		Next next = Next::Again;
+		bool menus = true;
+		if (Unsorted::ArmageddonMode) { // 0xA8ED6B
+			next = Next::Start;
+			menus = false;
+		} else if ((Unsorted::RecordingFlag & 2) != 0 && session.RecordFile.Exists(false)) { // 0xA8D5F8; 0xA8D58C
+			if (session.RecordFile.Open(FileAccessMode::Read)) {
+				Read_Recording_Values(session.RecordFile);
+				next = Next::Start;
+				menus = false;
+			} else {
+				Unsorted::RecordingFlag &= ~2u;
+			}
+		}
+
+		while (menus) { // 0x52DC40
+			if (WinsockInterfaceClass::Instance != nullptr) { // 0x887628
+				if (Network::UseRouteServer) { // 0xA8DBA0
+					if (IPXManagerClass::Instance.IPXGlobalConn2 != nullptr) { // 0xA8EA0C
+						OwnerTalkClass::Instance.Send_Shutdown(); // 0xB052D0; 0x664530
+					}
+					Network::UseRouteServer = false;
+				}
+				Delete_Network_Interface();
+				NetShare::Init_Network(); // 0x52F3F0
+			}
+			if (choice == 0x12 && !DisplayClass::unknown_A8ED5D) { // 0xA8ED5D
+				choice = Main_Menu(); // 0x531CC0 (ECX 0xE10, not read)
+			}
+			if (DisplayClass::unknown_A8ED5D) {
+				choice = 8;
+				Play_Intro_Theme();
+			} else if (choice != 7) {
+				Play_Intro_Theme();
+			}
+			CallBack(); // 0x48D080
+
+			next = Next::Again;
+			switch (choice) { // the table at 0x52EB58
+			case -1: // a recording played back
+				if ((Unsorted::RecordingFlag & 4) != 0 && session.RecordFile.Exists(false)) {
+					Unsorted::RecordingFlag |= 2u;
+					if (session.RecordFile.Open(FileAccessMode::Read)) {
+						Read_Recording_Values(session.RecordFile);
+						next = Next::Start;
+						break;
+					}
+					Unsorted::RecordingFlag &= ~2u;
+				}
+				choice = 0x12;
+				break;
+			case 1: // the single player menu
+				ObserverMode = 0; // 0xAC10C8
+				choice = UI::RunModalDialog(Template(0x100), &Single_Player_Menu_Proc, true); // 0x60D380; 0x52D640
+				break;
+			case 2: // the internet
+				choice = 0x10;
+				session.GameMode = 4;
+				IPXAddressClass::SetProtocol(2); // 0x53F1F0
+				break;
+			case 3: // the LAN
+				choice = 0x10;
+				session.GameMode = 3;
+				IPXAddressClass::SetProtocol(1);
+				break;
+			case 4: // the extras menu
+				choice = UI::RunModalDialog(Template(0x101), &Extras_Menu_Proc, true); // 0x52D790
+				break;
+			case 5: // the options
+				choice = 0x12;
+				Seam::Options_Dialog(); // 0x55FC80
+				break;
+			case 6: { // the quit question
+				WideChar const * const text = StringTable::LoadString("GUI:ExitAreYouSure", nullptr, InitFile, 0x9C6); // 0x826368
+				WideChar const * const ok = StringTable::LoadString("TXT_OK", nullptr, InitFile, 0x9C7);                 // 0x825FB0
+				WideChar const * const cancel = StringTable::LoadString("GUI:Cancel", nullptr, InitFile, 0x9C8);         // 0x82635C
+				Draw_Dialog_Frame(nullptr, true); // 0x52FEC0
+				WWMessageBox box(u" ");           // the caption at 0x82083C
+				if (box.Process(text, ok, cancel, nullptr, false) == 0) { // 0x5D3490
+					choice = 7;
+					GameOptionsClass::Instance.Save_Settings(); // 0xA8EB60; 0x5FAD10
+				} else {
+					Draw_Dialog_Frame(nullptr, true);
+					choice = 0x12;
+				}
+				break;
+			}
+			case 7: { // the game ends (0x52E764)
+				ThemeClass & theme = ThemeClass::Instance;
+				theme.Stop(true);
+				// The stopwatch (0x887338) read in line each time.
+				int const deadline = TickStopwatch::Instance.Value() + 3000;
+				while (theme.IsPlaying() && VoxClass::IsBusy() // 0x720FD0, 0x7529E0
+					&& TickStopwatch::Instance.Value() < deadline) {
+					CallBack();
+				}
+				theme.Stop(false);
+				if (!Switch16) { // 0x8175B0
+					Fade_Palette_To(FileSystem::BlackPalette, 0x1E, nullptr); // 0x4A3C30; 0x884E80
+				}
+				return false;
+			}
+			case 8: { // a campaign (0x52DF05)
+				EvadeClass::Instance.Reset(); // 0x8A38E0; 0x4C6140
+				CampaignChoice chosen; // DWL_USER's {-1, false}
+				int index = -1;
+				if (CampaignClass::Array.Count == 0) { // 0xA83D08
+					Init_Campaigns(); // 0x52CB90
+				}
+				if (CampaignClass::Array.Count != 0) {
+					Seam::OwnerDraw_Load_Campaign_Art(); // 0x72D9A0
+					new (&CampaignMenuSound) AudioController(); // 0xA8F300; 0x405BE0 in place
+					CampaignMenuSoundTime = 0; // 0xA8F7A0
+					CampaignMenuHover = 0;     // 0xA8F7A8
+					void * const dialog = UI::BeginDialog(Template(0x94), &Campaign_Menu_Proc, 0); // 0x622650; 0x52EC00
+					if (dialog != nullptr) {
+						Platform::Set_Window_Long(dialog, 8, reinterpret_cast<std::intptr_t>(&chosen)); // 0x7E1470
+						CenterWindowIn(dialog, hWnd); // 0x777080; 0xB73550
+						UI::FocusOnWindow(dialog);    // 0x622800
+						while (!chosen.Done) {
+							if (UI::Updated()) { // 0x623120
+								break;
+							}
+							if (CampaignMenuSoundIndex != -1 && AudioGetTime() > CampaignMenuSoundTime) { // 0x825C20; 0x4093B0
+								CampaignMenuSound.Stop(); // 0x405D40
+								VocClass::PlayGlobal(CampaignMenuSoundIndex, 0x2000, 1.0F, &CampaignMenuSound); // 0x750920
+								CampaignMenuSoundIndex = -1;
+							}
+							Refresh_Dialog_Frame(false); // in line (0x532100); 0x8A00A0
+						}
+						UI::EndDialog(dialog); // 0x622720
+					}
+					// The last sound may play out for up to 3,000 ms.
+					CampaignMenuSoundTime = AudioGetTime() + 3000;
+					while (CampaignMenuSound.GetEvent() != nullptr && AudioGetTime() < CampaignMenuSoundTime) { // 0x406130
+						CallBack();
+					}
+					Seam::OwnerDraw_Unload_Campaign_Art(); // 0x72DAA0
+					index = chosen.Selection;
+				}
+				ScenarioClass * const scenario = ScenarioClass::Instance;
+				scenario->CampaignIndex = index; // +0x34CC
+				if (scenario->CampaignIndex == -1) {
+					// Straight back to the top of the menus (0x52DC40).
+					keepLooping = true;
+					choice = 1;
+					continue;
+				}
+				switch (Campaign::Difficulty) { // 0xA8EB64; the table at 0x52EBE4
+				case 0: scenario->Difficulty2 = 2; scenario->Difficulty1 = 0; break;
+				case 1: scenario->Difficulty2 = 2; scenario->Difficulty1 = 1; break;
+				case 2: scenario->Difficulty2 = 1; scenario->Difficulty1 = 1; break;
+				case 3: scenario->Difficulty2 = 0; scenario->Difficulty1 = 1; break;
+				case 4: scenario->Difficulty2 = 0; scenario->Difficulty1 = 2; break;
+				default: break;
+				}
+				session.GameMode = 0;
+				next = Next::StartNow;
+				break;
+			}
+			case 9: { // a saved game
+				++Unsorted::ScenarioInit; // 0xA8E7AC
+				Init_Campaigns();
+				--Unsorted::ScenarioInit;
+				bool ok;
+				{
+					LoadOptionsClass options; // 0x558740
+					ok = options.LoadDialog(); // 0x5587F0
+				} // 0x558790
+				if (ok) {
+					loaded = true;
+					next = Next::Start;
+				} else {
+					choice = 1;
+				}
+				break;
+			}
+			case 10:
+				choice = 1;
+				break;
+			case 11: // the skirmish
+				session.GameMode = 5;
+				[[fallthrough]];
+			case 16:
+			case 17: { // a network game (0x52E119)
+				session.Read_Settings(); // 0x6980C0
+				Read_House_Rules();
+				session.Suspended = 0; // 0xA8DAB4
+				bool lobbies = true; // on to the lobbies' switch (0x52E344)
+				switch (session.GameMode) { // the table at 0x52EBA4
+				case 0:
+					choice = 0x12;
+					lobbies = false;
+					break;
+				case 1:
+				case 2: // the modem
+					Reset_Cheats();
+					session.InLobby = true; // 0xA8D60E
+					if (NullModemClass::Instance.Num_Connections() != 0) { // 0xA8EA70; 0x5F1950
+						NullModemClass::Instance.Init_Send_Queue(); // 0x5F19C0
+						bool const host = session.GameMode == 2 ? session.unknown_28F8 == 0 // 0xA8DB30
+							: session.GameMode == 1 && session.unknown_28F8 == 2;
+						// The executable's lobby objects are its stack, not
+						// constructed; here they start zeroed.
+						bool ok;
+						if (host) {
+							ModemHost lobby;
+							ok = lobby.Dialog(); // 0x5B77E0
+						} else {
+							ModemGuest lobby;
+							ok = lobby.Dialog(); // 0x5B49B0
+						}
+						if (!ok) {
+							session.GameMode = 0;
+							choice = 0x12;
+						}
+					} else {
+						choice = 0x12;
+						session.GameMode = 0;
+						lobbies = false;
+					}
+					break;
+				case 3:
+					break;
+				case 4: { // the internet
+					Reset_Cheats();
+					Debug::Log("Init.cpp - GAME_INTERNET\n"); // 0x826330
+					for (unsigned & firewall : session.PlayerFirewall) { // 0xA8DC2C
+						firewall = 0;
+					}
+					session.unknown_3070 = 0; // 0xA8E2A8
+					bool const network = NetShare::Init_Network();
+					int const result = Seam::WOL_Main(choice == 0x11); // 0x77B2A0
+					choice = 0x10;
+					session.InLobby = false;
+					switch (result) { // the table at 0x52EBBC
+					case -2:
+					case 0: // back to the main menu
+						Delete_Network_Interface();
+						choice = 0x12;
+						session.GameMode = 0;
+						Play_Intro_Theme();
+						break;
+					case -1: // quit (0x52E817)
+						ThemeClass::Instance.Stop(true);
+						if (!Switch16) {
+							Fade_Palette_To(FileSystem::BlackPalette, 0x1E, nullptr);
+						}
+						Delete_Network_Interface();
+						return false;
+					case 1: // a game to play
+						Debug::Log("Return from WOL to play a %d player game\n", NodeNameType::Array.Count); // 0x826304; 0xA8DA84
+						if (network) {
+							keepLooping = false;
+							Unknown_825C84 = 2;
+						} else {
+							session.GameMode = 0;
+							choice = 0x12;
+							Delete_Network_Interface();
+							Unknown_825C84 = -1;
+						}
+						break;
+					case 2: // the skirmish menu
+						Delete_Network_Interface();
+						session.GameMode = 0;
+						choice = 0xB;
+						break;
+					default:
+						break;
+					}
+					break;
+				}
+				case 5:
+					if (!SkirmishDialog::Run()) { // 0x6AE2C0
+						session.GameMode = 0;
+						choice = 1;
+					}
+					break;
+				default:
+					break;
+				}
+				if (!lobbies) {
+					break;
+				}
+				switch (session.GameMode) { // 0x52E344; the table at 0x52EBD0
+				case 1:
+				case 2:
+				case 4:
+				case 5:
+					next = Next::Start;
+					break;
+				case 3: { // the LAN lobby
+					Reset_Cheats();
+					session.Read_Settings();
+					Delete_Network_Interface();
+					Read_House_Rules();
+					session.GameMode = 3;
+					session.CommProtocol = 2; // 0xA8B24C
+					if (WinsockInterfaceClass::Instance != nullptr) {
+						break; // (never: it was deleted just now)
+					}
+					// operator new (0x7C8E17) of 0x3F310 bytes, then the
+					// constructor (0x7B0D90); null when that fails.
+					WinsockInterfaceClass::Instance = new (std::nothrow) IPXInterfaceClass();
+					// Deliberate guard: the original initializes through
+					// the null of a failed allocation.
+					if (WinsockInterfaceClass::Instance != nullptr) {
+						WinsockInterfaceClass::Instance->Init(); // 0x7B1DE0
+					}
+					Draw_Dialog_Frame(nullptr, true);
+					if (NetShare::Init_Lobby_Network() && NetShare::LAN_Lobby()) { // 0x5DB680, 0x5DC350
+						next = Next::Start;
+					} else {
+						session.GameMode = 0;
+						choice = 0x12;
+						Delete_Network_Interface();
+					}
+					break;
+				}
+				default:
+					break;
+				}
+				break;
+			}
+			case 13: // the intro movie
+				choice = 4;
+				PlayMovie("RENEGADE.BIK", -1, 1, 1, 1, 0); // 0x5BED40; 0x82634C
+				Draw_Dialog_Frame(nullptr, true);
+				break;
+			case 14: { // the movie list; the choice stays, the list again
+				int const answer = UI::RunModalDialog(Template(0x129), &Movie_List_Proc, true); // 0x52D870
+				if (answer == -1 || answer == 0) {
+					choice = 4;
+					break;
+				}
+				MovieUnlockableInfo const * const movie = Movie_Of_Answer(answer);
+				// The CD check (vtable 0x7E4C30) made on the stack.
+				if (movie != nullptr && CD().ForceAvailable(movie->DiskRequired)) { // +0x08
+					PlayMovie(movie->Filename, -1, 1, 1, 1, 0); // +0x00
+					Draw_Dialog_Frame(nullptr, true);
+				}
+				break;
+			}
+			case 15: // the credits
+				choice = 4;
+				Seam::Show_Who_Was_Responsible(); // 0x4C3E30
+				ThemeClass::Instance.Queue(ThemeClass::Instance.FindIndex("INTRO")); // 0x720B20
+				Draw_Dialog_Frame(nullptr, true);
+				break;
+			default: // 0, 12 and anything outside -1 .. 17
+				break;
+			}
+			if (next != Next::Again) {
+				break;
+			}
+			// 0x52E446: another round while the loop flag holds.
+			if (!keepLooping) {
+				next = Next::Start;
+				break;
+			}
+		}
+
+		if (next == Next::Start) { // 0x52E5E3
+			if (session.GameMode == 4) {
+				WOL::Set_Away(true, StringTable::LoadString("TXT_AWAY_LOADING", nullptr, InitFile, 0xBB1)); // 0x78ABF0; 0x8262F0
+			}
+		}
+		// 0x52E60E. Deliberate guard: no input manager, nothing asked.
+		if (InputManagerClass::Instance != nullptr) { // 0x87F770
+			InputManagerClass::Instance->DoSomething(); // 0x54F720
+		}
+		InitRandom();                   // 0x52FC20
+		PlanningTokenClass::Clear_All(); // 0x6370B0
+		if (!loaded && session.LoadGame == 0) { // 0xA8B8B8
+			Debug::Log("About to load a %d player game.\n", NodeNameType::Array.Count); // 0x8262CC; 0xA8DA84
+			Hide_Mouse();
+			if (choice != 8) {
+				if (!Switch16) {
+					Fade_Palette_To(FileSystem::BlackPalette, 0xF, &CallBack);
+				}
+				Clear_Screen();
+			}
+			Show_Mouse();
+			if (session.GameMode == 4) {
+				for (int & time : session.PortProbeTimes) { // 0xA8E284
+					time = TickStopwatch::Instance.Value(); // in line
+				}
+			}
+			ScenarioClass * const scenario = ScenarioClass::Instance;
+			bool started;
+			if (session.GameMode == 0 && !DisplayClass::unknown_A8ED5D && (Unsorted::RecordingFlag & 2) == 0) {
+				int const campaign = scenario->CampaignIndex;
+				started = ScenarioClass::StartScenario(CampaignClass::ArrayItems[campaign]->Scenario, true, campaign); // 0xA83CFC; +0x9C; 0x683AB0
+			} else {
+				started = ScenarioClass::StartScenario(scenario->FileName, true, -1);
+			}
+			if (!started) {
+				if (Unsorted::ArmageddonMode) {
+					WOL::Set_Away(false, u""); // 0x887734
+					return false;
+				}
+				continue; // 0x52D9C9
+			}
+			if ((Unsorted::RecordingFlag & 1) != 0) {
+				if (session.RecordFile.Open(FileAccessMode::Write)) {
+					Write_Recording_Values(session.RecordFile);
+				} else {
+					Unsorted::RecordingFlag &= ~1u;
+				}
+			}
+			EventClass::SpecialFlags &= ~4u;
+		}
+		Debug::Log("IsTGrowth = %d\n", (EventClass::SpecialFlags >> 6) & 1); // 0x826290
+		Debug::Log("IsTSpread = %d\n", (EventClass::SpecialFlags >> 7) & 1); // 0x826280
+		if (session.GameMode != 0 && session.GameMode != 5 && (Unsorted::RecordingFlag & 2) == 0) {
+			session.CreateConnections(); // 0x697B70
+			IPXManagerClass & ipx = IPXManagerClass::Instance;
+			if (session.GameMode == 3) {
+				ipx.SetTiming(Response_Time_At_Least(15), -1, 600, true); // 0x540C60
+				ipx.SetGlobalTiming(Response_Time_At_Least(60), -1, 600); // 0x540D10
+			} else if (session.GameMode == 4 && session.PrecalcDesiredFrameRate == 0) { // 0xA8B570
+				ipx.SetTiming(Response_Time_At_Least(60), -1, 600, true);
+			}
+		}
+		CallBack();
+		Hide_Mouse();
+		if (!Switch16) {
+			Fade_Palette_To(FileSystem::BlackPalette, 0xF, &CallBack);
+		}
+		Clear_Screen();
+		Show_Mouse();
+		DSurface::Temp = DSurface::Hidden; // 0x887314
+		display.UpdateCursor(0x13, false); // 0x5BDC80
+		display.RestoreCursor();           // 0x5BDAA0
+		if (!Unsorted::ArmageddonMode) {
+			TabClass::Instance.Activate(1); // 0x6D04F0
+		}
+		MapClass::Instance.RedrawSidebar(0); // 0x4F42F0
+		CallBack();
+		Hide_Mouse();
+		WOL::Set_Away(false, u"");
+		return true;
+	}
+}

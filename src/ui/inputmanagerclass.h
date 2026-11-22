@@ -4,9 +4,10 @@
 #include "runtime/vectorclass.h"
 
 // The keyboard and mouse-button queue (YRpp InputManagerClass.h; one
-// object, reached through the pointer at 0x87F770). The object is 0x31C
-// bytes in the executable: five ints, 256 key bytes, 256 key words, then
-// the two positions (the field names are YRpp's).
+// object, reached through the pointer at 0x87F770). The object is 0x320
+// bytes in the executable (WinMain's allocation): five ints, 256 key bytes,
+// 256 key words, the two positions (the field names are YRpp's) and a word
+// only WinMain writes.
 //
 // The queue is a ring of 256 words (Keycodes_w) read at field_314 and
 // written at field_318; a position moves on as (position + 1) modulo 256,
@@ -148,6 +149,10 @@ public:
 	unsigned short Keycodes_w[256] = {};// +0x114 the queue
 	int field_314 = 0; // +0x314  YRpp's name: the position read up to
 	int field_318 = 0; // +0x318  YRpp's name: the position written up to
+	// (?) Set to 1 by WinMain (0x6BB9A0), which allocates the object with
+	// 0x320 bytes; the constructor (0x54EE60) leaves it, and nothing else
+	// reads or writes it. Named by offset.
+	int unknown_31C = 0; // +0x31C
 };
 
 // (?) Records key `key`'s state (only its low byte counts) while

@@ -6,6 +6,7 @@
 #include "file/ccfileclass.h"
 #include "graphics/readpcx.h"
 #include "graphics/surface.h"
+#include "shell/msengine.h"
 #include "shell/msfont.h"
 #include "tactical/tacticalclass.h"
 #include "ui/ownerdraw.h"
@@ -32,7 +33,8 @@ void Draw_Dialog_Frame(Surface * surface, bool show)
 	}
 }
 
-bool DialogFrameDirty = false; // 0x8A00A0
+// The same byte as MSEngine::RedrawPending (one global, two names).
+bool & DialogFrameDirty = MSEngine::RedrawPending; // 0x8A00A0
 
 // gamemd 0x532100 Refresh_Dialog_Frame(bool) (?)
 void Refresh_Dialog_Frame(bool force)

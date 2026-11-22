@@ -62,10 +62,19 @@ public:
 	// (0xAC1834) is left as it is. Named by behavior.
 	static void FreeCache();
 
+	// (?) The drawing cache made (0x5FF420, not converted: the start-up's
+	// Game::Init_Bulk_Data calls it): unless CacheBuilt, the circle
+	// pictures of SurfaceCache drawn (BSurfaces of 256 x 128, one byte a
+	// pixel, through filled circles), then CacheBuilt set; PixelLayout
+	// from Drawing::GetColorMode; with MMX (Game::IdentifyProcessor) and
+	// no DrawBuffer the 0x40000-byte lookup table made. Named by
+	// behavior.
+	static void Build_Cache();
+
 	static DynamicVectorClass<SpotlightClass *> Array; // 0xAC1678
 
-	// (?) The pictures of the circles, one per size, made by 0x5FF420
-	// (not converted) when CacheBuilt is clear: BSurfaces of 256 x 128.
+	// (?) The pictures of the circles, one per size, made by Build_Cache
+	// when CacheBuilt is clear: BSurfaces of 256 x 128.
 	// Named by behavior.
 	static Surface * SurfaceCache[74]; // 0xAC1698
 	// (?) Whether 0x5FF420 has made SurfaceCache. Named by behavior.

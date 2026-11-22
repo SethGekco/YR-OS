@@ -202,6 +202,21 @@ public:
 	// the file does not read. Named by behavior.
 	bool IsSavedCampaignOver(char * name);
 
+	// (?) The host's campaign line sent to the lobby (coopcamp/
+	// coopcampaignsend.cpp): nothing, false, unless a campaign is set and
+	// its index is one of COOPCAMPMD.INI's (the file loaded first when it
+	// is not). The line is "C0," then CampaignIndex, MapIndex, Unknown68
+	// and the eight scores (Kills1, Built1, ... then Kills2, ...: +0x48,
+	// +0x50, +0x58, +0x60, +0x4C, +0x54, +0x5C, +0x64) as ",%d"; for each
+	// of the campaign's maps ",<n>", n which of the entry's three names
+	// for that map is the campaign's map file name (case folded; 0 when
+	// none is); then ",-1," and the two players' names encoded
+	// (EncodeName, in line) with a "," between. Sent as public game
+	// options (NetShare::Send_Public_Game_Options): true. The logs are
+	// dropped. Deliberate: the line is cut at the executable's 400 bytes
+	// (its strcat runs past them for long names). Named by behavior.
+	bool Send_Options();
+
 	char Player1Name[0x14] = {};  // +0x00
 	int Player1House = -2;        // +0x14  -2: random
 	int Player1Color = -2;        // +0x18

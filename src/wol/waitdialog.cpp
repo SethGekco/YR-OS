@@ -10,12 +10,14 @@
 #include "platform/window.h"
 #include "platform/wintimer.h"
 #include "platform/windowops.h"
-#include "runtime/pending.h"
+#include "runtime/debuglog.h"
+#include "runtime/structures.h"
 #include "session/wol.h"
 #include "ui/dialogshims.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/ownerdraw.h"
 #include "ui/titlepicture.h"
+#include "ui/webbrowser.h"
 #include "ui/ui.h"
 #include "wol/eventsinks.h"
 
@@ -158,8 +160,60 @@ void WOL::Answer_Arrived(unsigned bit)
 	}
 }
 
-// pending 0x773E90 WOL::Open_Browser_Dialog(char const *) (?)
+// gamemd 0x773E90 WOL::Open_Browser_Dialog(char const *) (?)
 void WOL::Open_Browser_Dialog(char const * topic)
 {
-	Pending::Call<void>(0x773E90, topic);
+	if (topic == nullptr || topic[0] == 0) {
+		Debug::Log("DoWebPageDialog: Invalid parameter.\n"); // 0x849738
+		return;
+	}
+	Debug::Log("Creating WebBrowser Dialog for %s.\n", topic); // 0x849760
+	void * const dialog = UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0x131)),
+		&WebBrowser::Dialog_Proc, 0); // 0x622650; the procedure at 0x773E30
+	if (dialog == nullptr) {
+		return;
+	}
+	// The dialog's own value (DWL_USER) points at the flag the browser's
+	// slot 3 sets to end the wait.
+	int quit = 0;
+	Platform::Set_Window_Long(dialog, 8, reinterpret_cast<std::intptr_t>(&quit)); // 0x7E1470
+	OwnerDraw::SetWindowSkipDraw(dialog, true); // 0x606740
+	UI::FocusOnWindow(dialog);                  // 0x622800
+	// Deliberate change: the client rectangle starts zeroed (the
+	// executable's stack words stay as they were when GetClientRect fails).
+	LTRBStruct client{0, 0, 0, 0};
+	Platform::Get_Client_Rect(dialog, &client); // 0x7E14C4
+	// The 800 x 600 rectangle in the middle (`cdq; sub; sar`: halves
+	// rounded toward zero).
+	LTRBStruct area;
+	area.Left = (client.Right - client.Left - 800) / 2 + client.Left;
+	area.Right = area.Left + 800;
+	area.Top = (client.Bottom - client.Top - 600) / 2 + client.Top;
+	area.Bottom = area.Top + 600;
+	// The object (operator new of 0x414 bytes, the constructor inline: one
+	// reference, no component, not shown; `new` throws where the
+	// executable tests for null).
+	WebBrowser * const browser = new WebBrowser; // 0x7C8E17
+	Debug::Log("Instantiating embedded WebBrowser\n"); // 0x8495CC
+	browser->Window = dialog; // +0x410
+	Debug::Log("Creating WOLBrowser component.\n"); // 0x8495AC
+	long const made = Platform_CoCreateInstance(WebBrowserIds::Class, nullptr, 1, WebBrowserIds::Interface,
+		&browser->Browser); // 0x7E15FC; 0x7F7C60, CLSCTX_INPROC_SERVER, 0x7F7C30
+	if (static_cast<int>(made) >= 0) {
+		Debug::Log("Starting up WOLBrowser\n"); // 0x849594
+		IWOLBrowser * const component = browser->Component();
+		component->Set_Event_Sink(static_cast<IWOLBrowserEvent *>(browser)); // +0x14
+		component->Startup(dialog, &area);                                    // +0x0C
+		component->Set_Option(1);                                             // +0x3C
+	}
+	WebBrowser::Instance = browser; // 0xB72D0C
+	if (browser->Show_Topic(topic)) { // 0x773600
+		// Quirk kept: with no component (the external viewer shown) nothing
+		// sets the flag, so the wait lasts until UI::Updated answers true.
+		while (quit == 0 && !UI::Updated()) { // 0x623120
+		}
+	}
+	WebBrowser::Instance->Release(); // slot 2, through the global
+	WebBrowser::Instance = nullptr;
+	UI::EndDialog(dialog); // 0x622720
 }

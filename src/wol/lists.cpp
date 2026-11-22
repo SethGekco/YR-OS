@@ -19,6 +19,10 @@ WOL::List<int> WOL::ChannelListRequests; // 0xB76520
 WOL::List<WOL::TChannel> WOL::Channels; // 0xB76AE0
 // gamemd 0x77B940 WOL::LobbyChannels initializer (?)
 WOL::List<WOL::TChannel> WOL::LobbyChannels; // 0xB73E10
+// gamemd 0x77C940 WOL::BuddyFinds initializer (?)
+WOL::List<Wstring> WOL::BuddyFinds; // 0xB76980
+// gamemd 0x77B900 WOL::Servers initializer (?)
+WOL::List<WOL::TServer> WOL::Servers; // 0xB778D8
 int WOL::LastTeamQueryTime = 0;        // 0xB76180
 int WOL::LastLocaleQueryTime = 0;      // 0xB7617C
 
@@ -72,3 +76,20 @@ WOL::TUser * WOL::First_Flagged_User()
 	}
 	return nullptr;
 }
+
+// gamemd 0x7AD2F0 WOL::Destroy_Name(Wstring *, unsigned) (?)
+// gamemd 0x7AD310 WOL::Destroy_Name(Wstring *, unsigned) (?)
+// gamemd 0x7AD330 WOL::Destroy_Name(Wstring *, unsigned) (?)
+// gamemd 0x7AD350 WOL::Destroy_Name(Wstring *, unsigned) (?)
+// Four byte-identical copies (different users' COMDATs, not folded).
+Wstring * WOL::Destroy_Name(Wstring * name, unsigned flags)
+{
+	name->~Wstring(); // 0x7B46F0
+	if ((flags & 1) != 0) {
+		::operator delete(static_cast<void *>(name)); // 0x7C8B3D
+	}
+	return name;
+}
+
+// gamemd 0x7AC9D0 List<TServer>::Peek(TServer **, int) const (?)
+template bool WOL::List<WOL::TServer>::Peek(WOL::TServer **, int) const;

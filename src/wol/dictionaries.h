@@ -55,7 +55,7 @@ void Shrink_Table(Dictionary<Wstring, TChannel> & table);
 // the node's next field at +0x08), keyed by the buddy's name as Buddies
 // holds it: 1 find disabled, 2 offline, 3 online, 4 in a chat channel, 5
 // in a game channel, 6 playing, 7 and 8 quick matching (the buddy list's
-// texts; 0x7A9970, not converted, sets them). Named by behavior.
+// texts; the chat sink's OnFind 0x7A9970 sets them). Named by behavior.
 extern Dictionary<Wstring, int> BuddyStates; // 0xB76990
 
 // (?) The channel each buddy was last reported in (0xB76608, TChannel

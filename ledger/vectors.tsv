@@ -1,7 +1,6 @@
 address	size	vtable	slot	instantiation	element	reference	declared	header	member	copy	type	elementsize	owner	also	claimed
-0x58a630	163	0x7ed540	0	DynamicVectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x658c60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
-0x58a840	163	0x7ed520	0	DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x658c60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	12	-	-	-
-0x628690	163	0x7ef770	0	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	0x658c60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	260	-	-	src/convert/schemetable.cpp
+0x58a630	163	0x7ed540	0	DynamicVectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x628690	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
+0x58a840	163	0x7ed520	0	DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x628690	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	12	-	-	-
 0x6288a0	79	0x7ef7d0	1	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	VectorClass::operator==	-	-	260	-	0x7ef770:1	-
 0x628a70	86	0x7ef7d0	4	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	VectorClass::FindItemIndex	-	-	260	-	-	-
 0x628d80	70	0x7ef770	4	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	260	-	-	-
@@ -10,43 +9,3 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x74c030	167	0x7f65f4	2	VectorClass<unsigned char>	unsigned char	0x50f9e0	yes	builtin	VectorClass::SetCapacity	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
 0x74c110	49	0x7f65f4	4	VectorClass<unsigned char>	unsigned char	0x50fac0	yes	builtin	VectorClass::FindItemIndex	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
 0x74c150	24	0x7f65f4	5	VectorClass<unsigned char>	unsigned char	0x50e730	yes	builtin	VectorClass::GetItemIndex	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
-0x765680	43	0x7f6f4c	3	DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
-0x7656d0	47	0x7f6f7c	6	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7f6f4c:6	-
-0x7657f0	70	0x7f6f7c	1	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	VectorClass::operator==	-	-	8	-	0x7f6f4c:1	-
-0x765840	282	0x7f6f7c	2	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
-0x765960	40	0x7f6f7c	3	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	VectorClass::Clear	-	-	8	-	-	-
-0x765990	55	0x7f6f7c	4	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
-0x7659f0	285	0x7f6f4c	2	DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
-0x765b10	42	0x7f6f4c	4	DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
-0x765b60	74	0x7f6f7c	0	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
-0x765c20	74	0x7f6f4c	0	DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
-0x766800	43	0x7f6fd4	3	DynamicVectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
-0x766850	47	0x7f6ff4	6	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7f6fd4:6	-
-0x766bc0	70	0x7f6ff4	1	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	VectorClass::operator==	-	-	8	-	0x7f6fd4:1	-
-0x766c10	282	0x7f6ff4	2	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
-0x766d30	40	0x7f6ff4	3	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	VectorClass::Clear	-	-	8	-	-	-
-0x766d60	55	0x7f6ff4	4	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
-0x766dc0	285	0x7f6fd4	2	DynamicVectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
-0x766f40	42	0x7f6fd4	4	DynamicVectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
-0x766fc0	74	0x7f6ff4	0	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
-0x767080	74	0x7f6fd4	0	DynamicVectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
-0x769c50	43	0x7f7164	3	DynamicVectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
-0x769ca0	47	0x7f7184	6	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7f7164:6	-
-0x769de0	70	0x7f7184	1	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	VectorClass::operator==	-	-	8	-	0x7f7164:1	-
-0x769e30	282	0x7f7184	2	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
-0x769f50	40	0x7f7184	3	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	VectorClass::Clear	-	-	8	-	-	-
-0x769f80	55	0x7f7184	4	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
-0x769fe0	285	0x7f7164	2	DynamicVectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
-0x76a100	42	0x7f7164	4	DynamicVectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
-0x76a5c0	74	0x7f7184	0	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
-0x76a680	74	0x7f7164	0	DynamicVectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
-0x76b710	43	0x7f7260	3	DynamicVectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
-0x76b760	47	0x7f7230	6	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7f7260:6	-
-0x76b870	70	0x7f7230	1	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	VectorClass::operator==	-	-	8	-	0x7f7260:1	-
-0x76b8c0	282	0x7f7230	2	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
-0x76b9e0	40	0x7f7230	3	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	VectorClass::Clear	-	-	8	-	-	-
-0x76ba10	55	0x7f7230	4	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
-0x76ba70	285	0x7f7260	2	DynamicVectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
-0x76bb90	42	0x7f7260	4	DynamicVectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
-0x76bbc0	74	0x7f7230	0	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
-0x76bc10	74	0x7f7260	0	DynamicVectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-

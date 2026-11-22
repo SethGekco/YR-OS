@@ -169,6 +169,39 @@ public:
 	// control 0x540 of the top dialog. 0.
 	long OnChannelCreate(int res, TChannel * Channel) override;
 
+	// Slot 10 (wave 23w, wol/sinkjoin.cpp): 0x8004006C does nothing. The
+	// channel's shown name made first (with a channel: widened, a quick
+	// lobby's "Lob_41_<n>" as LobbyNames[n % 8], " n / 8 + 1" past the
+	// first eight). On failure (`res` negative): 0x80040070 (game closed)
+	// drops the channel asked for (JoiningChannel, by name) from
+	// LobbyChannels and Channels; it, 0x80040071 (bad password) and
+	// 0x8004006E (full) go to the chat output in a quick match (EventError
+	// set) or NetShare's message box (EventError set only for a full chat
+	// channel); 0x80040072 (banned) to the message box, EventError set,
+	// LobbyNumber one more; any other TXT_CANT_JOINCHAN with `res` to the
+	// chat output, EventError set. Then JoinLobbyNow (whether a game
+	// channel was asked for), JoiningChannel zeroed, not hosting, the
+	// channel's name emptied, bit 2 of AwaitedAnswers answered (the 0xC4
+	// dialog, the focus), the channel list and lobby's lists refreshed,
+	// EventChannelJoinFail set and the lobby dialog (0x113) shown again.
+	// On success: this player (flags 0x8000) has the channel kept,
+	// JoiningChannel zeroed, bit 2 answered, ChannelJoinPending one more,
+	// TXT_JOINED_S outside a quick match; a chat channel sets LobbyNumber
+	// from its name and enables the lobby's controls; a game channel
+	// begins the setup (the first game mode, eight players, the observer
+	// row 7, the nodes replaced by his, the setup dialog 0xC9 opened
+	// outside a quick match). Another user: the join sound in a game
+	// channel; kicked when a game is starting (nothing more); his clan,
+	// team (in a tour), locale, ladder and high score asked for when not
+	// known; in a game channel the seats' Accepted cleared. Then the user
+	// put in Users (a chat channel by UserSortMode, a game channel by
+	// group and name), queued for a match ping in a quick lobby, and in a
+	// game channel given a seat: the host gives him a colour and a node
+	// (or kicks him when the rows are full), sets up a quick match's game,
+	// sends the observer slot, slot list, options and pings; a guest adds
+	// another user's node. Event 4 set and the lobby's lists refreshed. 0.
+	long OnChannelJoin(int res, TChannel * Channel, TUser * User) override;
+
 	// Slot 11 (wave 20b): on failure (`res` negative) "OnChannelLeave with
 	// error!" logged; otherwise the user has left (User_Left). 0.
 	long OnChannelLeave(int res, TChannel * Channel, TUser * User) override;
@@ -185,6 +218,29 @@ public:
 	// 0x3050FF public. 0.
 	long OnPrivateAction(int res, TUser * User, char * action) override;
 	long OnPublicAction(int res, TChannel * Channel, TUser * User, char * action) override;
+
+	// Slot 15 (wave 23w, wol/sinkoptions.cpp): the channel's users. Nothing
+	// while ChatMuted; LadderBatch emptied; nothing more on failure (`res`
+	// negative). The top dialog's list 0x53E emptied (LB_RESETCONTENT) and
+	// Users' count zeroed; then each user (through next): a clan without
+	// its abbreviation asked for (SquadRequests one more), else a clan
+	// abbreviation not in TournamentLadders asked for as a ladder (product
+	// 0x802100); the user listed (a chat channel by UserSortMode, a game
+	// channel at the end); in a tour his team, and his locale, asked for
+	// when not known; a user without a ladder record among the first 99
+	// batched by his lower-cased name and ':', the batch's ladders and high
+	// scores asked for at 21 names and at the end; a guest of a game
+	// channel gives each user a seat and another user's node (-2 options,
+	// his address; the first one's name the NetworkText). Then in a game
+	// channel: this player leaves (User_Left) when no user is flagged;
+	// QuietColorInUse set, a guest's own row enabled, the other marks
+	// reset, the session's side and colour from the profile (an observer's
+	// -3 and -2; an observer's side left over the first node's), and
+	// "R<side>,<colour>,-2,-2,<address>,<firewall>,<port>" (the last three
+	// hexadecimal) sent privately to the first user. A quick match's chat
+	// channel whose match cannot be asked for (Request_Match) sets
+	// EventError. The lobby's lists refreshed. `Channel` is not read. 0.
+	long OnUserList(int res, TChannel * Channel, TUser * users) override;
 
 	// Slots 16 and 17 (wave 21w): unless ChatMuted or on failure. In a
 	// quick match mode (the session's unknown_0C 1, 2 or 3) a flagged
@@ -205,8 +261,48 @@ public:
 	// (User_Left). 0.
 	long OnLogout(int status, TUser * User) override;
 
+	// Slot 21 (wave 23w, wol/sinkoptions.cpp): a user's private options.
+	// Nothing while ChatMuted, or (but for the 'Z' kind) once GamePhase is
+	// not 0 or in a quick match, or from a user not in Users. 'P' (the
+	// host, flagged in Users, asked by a guest for the map preview, in a
+	// game channel in phase 0 with a picture and PreviewReady): the users
+	// moved into the session and the preview sent (Send_Preview) with
+	// ChatHeld 1. 'Z4<port>': the port (its low word) kept as the
+	// SendPorts word of the user's player row. 'R' (as OnUserList sends,
+	// for the user's player row; none: nothing): the row's address (when
+	// not 0), firewall and port kept; the host moves a user out of the
+	// observer row (his node placed in an open row, the address copied
+	// there; no open row: the row opened as the observer slot, nothing
+	// more) or into it (his row opened, the observer row his, its combos
+	// refilled, the address copied, nothing more; no open observer row:
+	// his row opened, nothing more; not his own row 0 when the game mode's
+	// slot 47 says no). Then the country (the old one or the mode's slot
+	// 10 when the mode's slot 7 turns it down), colour (-2 when taken),
+	// start (-2 when taken) and team (the mode's slot 11 when slot 13
+	// turns it down) set where they differ, and on any change the options
+	// sent and the lobby's lists refreshed. `res` is not read. 0.
+	long OnPrivateGameOptions(int res, TUser * User, char * options) override;
+
 	// Slot 25: nothing. 0.
 	long OnUserIP(int res, TUser * User) override;
+
+	// Slot 26 (wave 23w, src/wol/sinkfind.cpp): where a looked-for user is.
+	// While a buddy is being looked for (the Wstring 0xB73ACC not empty):
+	// his state found (BuddyStates, 0 for none), then with no channel his
+	// channel record dropped (BuddyChannels) and the state by `res`
+	// (0x40131 online 3, 0x40130 offline 2, 0x40132 find disabled 1, any
+	// other kept); in a chat channel 7 for "Lob_40_", 8 for "Lob_35_", else
+	// 4; in a game channel 5 (in a tour, the game of that name in Channels
+	// with flag 0x1000 8, else 0x800 7) and the channel kept for him. The
+	// state stored (both tables add a node, a key already there shadowed),
+	// the name emptied, the buddy list (dialog 0x116) refreshed; then the
+	// next of BuddyFinds taken and asked for (RequestFind), LastFindTime
+	// the clock. Otherwise the find page's answer (the name in FindName
+	// 0xB76E28): with the find dialog (0xCF) up and on top, its field
+	// 0x5C8 told the channel or the TXT_FINDPAGE_* reason; without it the
+	// TXT_USER_* line to the top dialog's chat output (0x53F, then 0x5B5)
+	// or, in a game frame, the message list, FindName then emptied. 0.
+	long OnFind(int res, TChannel * chan) override;
 
 	// Slot 27: `res` 0 (sent): TXT_PAGESENT (line 0x1FFD) to the chat
 	// output of control 0x5B5 (colour -1). Otherwise TXT_PAGEDISABLED

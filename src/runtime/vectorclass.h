@@ -494,6 +494,8 @@ int DynamicVectorClass<T>::FindItemIndex(T const & item) const
 // by value and returns nothing.
 // gamemd 0x477EC0 DynamicVectorClass<T>::AddItem(T const &)
 // gamemd 0x439030 DynamicVectorClass<T>::AddItem(T)
+// (CommandClass::Array's copy, Game::Init_Commands.)
+// gamemd 0x538780 DynamicVectorClass<T>::AddItem(T const &)
 template<class T>
 bool DynamicVectorClass<T>::AddItem(T const & item)
 {

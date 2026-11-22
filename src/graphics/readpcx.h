@@ -6,6 +6,7 @@
 
 class CCFileClass;
 class Surface;
+struct BytePalette;
 
 // (?) Read_PCX_File: the PCX picture of `file` as a new BSurface (vtable
 // 0x7E2070). The file must exist; it is opened for reading and its
@@ -24,3 +25,8 @@ class Surface;
 // when no surface (or no line block for three planes) could be had, the
 // file then left open. Named by behavior (the ledger's name).
 Surface * Read_PCX_File(CCFileClass * file, void * palette, void * buffer, int size);
+
+// (?) Write_PCX_File: `surface` written to `file` as a PCX picture with
+// `palette` (a __fastcall: the file in ECX, the surface in EDX). Not
+// converted (wave 23a): ScreenCaptureCommandClass::Execute calls it.
+int Write_PCX_File(CCFileClass * file, Surface * surface, BytePalette * palette);

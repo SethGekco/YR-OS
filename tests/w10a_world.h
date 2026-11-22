@@ -24,6 +24,7 @@
 #include "tactical/tacticalclass.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 namespace W10a {
@@ -144,7 +145,39 @@ struct World
 		GroundType::Array[static_cast<int>(LandType::Tiberium)].Cost[2] = 1.0f;
 		GroundType::Array[static_cast<int>(LandType::Tunnel)].Cost[2] = 1.0f;
 		Reset();
+		static bool const registered = std::atexit(&World::Release_At_Exit) == 0;
+		static_cast<void>(registered);
+		Last = this;
 	}
+
+	// The map's destructor (MapClass::~MapClass, run on the one map at
+	// exit) frees the path finder's arrays: this world's own are taken
+	// back first (the tables are the heap's, and it frees them), when the
+	// world goes or, for a world never deleted, at exit (the handler is
+	// registered after the map was made, so it runs before the map's
+	// destructor).
+	~World()
+	{
+		Release(this);
+		if (Last == this) {
+			Last = nullptr;
+		}
+	}
+	static void Release(World * world)
+	{
+		if (world == nullptr) {
+			return;
+		}
+		MapClass & map = MapClass::Instance;
+		if (map.LevelAndPassability == world->Entries) {
+			map.LevelAndPassability = nullptr;
+		}
+		if (map.LevelAndPassabilityStruct2pointer_70 == world->Sub) {
+			map.LevelAndPassabilityStruct2pointer_70 = nullptr;
+		}
+	}
+	static void Release_At_Exit() { Release(Last); }
+	static inline World * Last = nullptr;
 
 	CellClass & At(int x, int y) { return Storage[static_cast<std::size_t>(y * Side + x)]; }
 	CellLevelPassabilityStruct & Entry(int x, int y) { return Entries[y * Side + x]; }

@@ -74,8 +74,20 @@ void Set_Wait_Text(WideChar const * text);
 void Answer_Arrived(unsigned bit);
 
 // (?) The embedded web browser dialog opened on the page `topic` names
-// ("NetStatus" from the waiting dialog). A __fastcall (`topic` in ECX).
-// Named by behavior.
+// ("NetStatus" from the waiting dialog; wave 23w). A null or empty topic
+// is only logged. Otherwise the dialog 0x131 begun (WebBrowser::
+// Dialog_Proc; nothing more when it cannot be made), its DWL_USER value
+// pointed at a quit flag, its drawing skipped (SetWindowSkipDraw) and the
+// focus given to it; a WebBrowser object made for it, and when the
+// browser component can be created (CoCreateInstance, which the host's
+// COM shim refuses unless a class is registered) the object made its
+// event sink, the component started over the 800 x 600 centre of the
+// dialog's client area and given option 1. The object is
+// WebBrowser::Instance while the page `topic` is shown (Show_Topic):
+// when that succeeds, the dialog waits (UI::Updated each round) until
+// the quit flag is set or Updated answers true. Then the object
+// released, Instance cleared and the dialog ended. A __fastcall (`topic`
+// in ECX). Named by behavior.
 void Open_Browser_Dialog(char const * topic);
 
 } // namespace WOL

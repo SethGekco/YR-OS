@@ -141,6 +141,14 @@ public:
 	// Game::FreeGameData empties it from the front.
 	static DynamicVectorClass<MixFileClass *> & Array_Alt; // 0x884DC0
 
+	// (?) The map and movie archives after the first (YRpp's names for
+	// the two vectors; their static constructors are generated,
+	// src/game/initialvalues.*): without CDs Game::Init_Secondary_Mixfiles
+	// appends every further MAPSMD*.MIX (or MAPS*.MIX) and movie archive
+	// its searches find. Named by behavior.
+	static DynamicVectorClass<MixFileClass *> & Maps;   // 0x884DA8
+	static DynamicVectorClass<MixFileClass *> & Movies; // 0x884DE0
+
 	// The archives the game starts with (YRpp's name), with the required
 	// CD set to -2 meanwhile (CDDriveManagerClass::SetRequiredCD, the old
 	// value set again at the end): every EXPANDMD<nn>.MIX from 99 down to

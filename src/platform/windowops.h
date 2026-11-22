@@ -141,4 +141,14 @@ extern std::intptr_t (*SetWindowLongHandler)(void * window, int index, std::intp
 int Enable_Window(void * window, int enable);
 extern int (*EnableWindowHandler)(void * window, int enable);
 
+// WinHelpA (0x7E1434): Windows Help for `window` from `file` (`command` 8
+// HELP_WM_HELP: `data` the help id; 10 HELP_CONTEXTMENU: `data` the
+// address of {control id, help id, 0, 0}); nonzero on success, 0 without
+// a handler. GetWindowContextHelpId (0x7E1430): `window`'s help context
+// id, 0 without a handler.
+int Win_Help(void * window, char const * file, unsigned command, std::uintptr_t data);
+extern int (*WinHelpHandler)(void * window, char const * file, unsigned command, std::uintptr_t data);
+unsigned Get_Window_Context_Help_Id(void * window);
+extern unsigned (*ContextHelpIdHandler)(void * window);
+
 } // namespace Platform

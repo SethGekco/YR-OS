@@ -4323,6 +4323,75 @@ tests.
   0x5355D0; merging NetShare::LadderRules with
   WorldDominationTour::ConflictTarget.
 
+## Decisions of wave 23a (2026-11-21)
+
+Three subsystem agents at once: foundation (78 functions, about 71,400
+bytes, `tests/w23a_*`), WOL (132 functions, 43,624 bytes, `tests/w23w_*`)
+and dialogs (62 functions, about 35,800 bytes, `tests/w23d_*`); the
+foundation worked with forks. Pending seams went from 3 to 23. The ledger
+stands at 16,389 converted or verified functions, 92.9% of code bytes, and
+1,392 tests.
+
+- Foundation: the start-up path: System::WinMain 0x6BB9A0 (tested in 15
+  forked scenarios through the platform shims), Game::Init_Game 0x52BA60,
+  Select_Game 0x52D9A0, the rules files, secondary and cache mixfiles, the
+  legal screen, Machine_Rating, Parse_Command_Line, the main menu and
+  Init_Commands 0x532150 with the taunt and screen-capture commands;
+  InitRandom; MapClass::~MapClass 0x5652C0; the MPCooperative slots and
+  CoopCampaignClass::Send_Options; the random-map towns and placement;
+  ScenarioClass::Write_Basic; Do_Win and Do_Lose; the voxel tables 0x754CB0;
+  UnitTypeClass and VoxelAnimTypeClass LoadFromINI.
+- WOL: Open_Browser_Dialog 0x773E90 and the WebBrowser COM class over a
+  CoCreateInstance shim; the chat sink's OnChannelJoin 0x7A5890, OnFind,
+  OnPrivateGameOptions and OnUserList; match requests and the buddy games;
+  the WDT map, territories, campaign properties and the rc_ptr vectors; WOL
+  Reset_State, Create_Objects and Initialize; the auto-login personas;
+  Launch_Browser.
+- Dialogs: GameControlsDialog::Procedure 0x4E1FE0, Game::ShowSpecialDialog
+  0x48C8B0 and the restate, sound, diplomacy and chat dialogs;
+  GameOptionsClass::Load_Settings 0x5FA620 and its helpers; the skirmish
+  dialog (Command 0x6ACEE0, Prepare, Procedure); the LAN lobby 0x5DC350 with
+  its join, fetch and serial helpers; the campaign map selection
+  (MapSelectData, MapStage, the MS entries) laid out from the disassembly;
+  the OwnerDraw edit text and dictionaries; two merges (SendPorts,
+  ConflictTarget for the lobby's ladder rules).
+- Modelling: a seam whose constructor is already converted is keyed to the
+  inline operator-new site; COM objects are `final` with a last
+  `Destroy(unsigned)` slot and a trivial C++ destructor, and
+  Platform_CoCreateInstance answers REGDB_E_CLASSNOTREG unless a test
+  registers a class; dialog procedures known only by address are converted
+  without markers (the ledger should take them in); DialogFrameDirty is
+  bound to MSEngine::RedrawPending (one address, once defined);
+  MPCooperativeClass is concrete, so Init_Modes makes six modes.
+- Deliberate changes, each commented: WinMain calls Main_Game plainly and
+  sets the filter after (no SEH), skips the Direct3D branches and guards the
+  settings file, ZBuffer, mouse and Primary; the taunt packet is zeroed;
+  -DESTNET bytes after the fourth are not stored; SkirmishDialog::Prepare
+  returns early without a mode or maps; MapSelectData's TextRect is zeroed.
+- Quirks kept: [Intro] Play=no is written to a file opened for reading, so
+  the intro plays every start; after TXT_INVALIDMODE the start goes on; -480
+  and -16 are unreachable and -SOCKET always gives 0x4000; once 31 cheat
+  letters are typed only the first byte is replaced; HasTurret is !Turret;
+  Wstring::GetToken repeats the last token at the end; Add_Chat_Dot deletes
+  -1 on an empty box.
+- Test rules: WinMain is tested in forked children that report every shim
+  call through a pipe (`tests/w23a_winmain_test.cpp`, W23A_DUMP=1); a front
+  end must answer GetSystemMetrics and register CLSID_Blowfish; tests that
+  write INI files chdir into their own `.d`; WDT map tests set
+  `DSurface::Hidden` and `Drawing::RenderWidth` and null the surfaces before
+  a stack map dies; dialog tests share `tests/w23d_stage.h`.
+- Owed to the next pass: the score screens (Score_Presentation 0x6C8E80,
+  MPScore_Presentation 0x5C9720, 0x68F060), Main_Game 0x48CCC0,
+  Register_Server 0x6BB390, Create_Main_Window 0x777C30, Video_Memory_Size
+  0x4A4130, StartMouseThread 0x7B84F0, Write_PCX_File 0x7B05C0, Build_Cache
+  0x5FF420; the seams Wait_To_Exit_Game 0x648350, Show_Who_Was_Responsible
+  0x4C3E30, Map_Selection 0x5ADD10, Next_Mission 0x5ADE20, the OwnerDraw art
+  loaders 0x72AA40, 0x72D9A0 and 0x72DAA0, Options_Dialog 0x55FC80, WOL_Main
+  0x77B2A0, Generate_Random_Map 0x595FB0, View_Html_External 0x551630, the
+  WOL setup procedures 0x791B10, 0x78DB70 and 0x78F7F0, 0x7A2730, 0x7A2800;
+  one storage for SWAllowed / BuildOffAlly; the reversed AI difficulty
+  names.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

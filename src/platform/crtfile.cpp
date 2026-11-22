@@ -3,6 +3,7 @@
 #include "platform/crtfile.h"
 
 #include <cerrno>
+#include <cstdio>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -49,3 +50,23 @@ long Platform::Crt_FileLength(int fd)
 	}
 	return static_cast<long>(status.st_size);
 }
+
+namespace Platform {
+
+int (*PutWideLineHandler)(char16_t const * text) = nullptr;
+
+int Crt_Put_Wide_Line(char16_t const * text)
+{
+	if (PutWideLineHandler != nullptr) {
+		return PutWideLineHandler(text);
+	}
+	for (; text != nullptr && *text != 0; ++text) {
+		int const c = *text <= 0xFF ? static_cast<int>(*text) : '?';
+		if (std::fputc(c, stdout) == EOF) {
+			return -1;
+		}
+	}
+	return std::fputc('\n', stdout) == EOF ? -1 : 0;
+}
+
+} // namespace Platform

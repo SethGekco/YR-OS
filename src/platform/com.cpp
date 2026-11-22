@@ -213,6 +213,25 @@ long Platform_RevokeActiveObject(unsigned long registration, void * /*reserved*/
 	return static_cast<long>(0x80070057u); // E_INVALIDARG
 }
 
+long Platform_CoRegisterClassObject(ClassID const & classId, void * classObject, Platform_ComCreator creator,
+	unsigned /*context*/, unsigned /*flags*/, unsigned long * registration)
+{
+	if (classObject == nullptr || registration == nullptr) {
+		return static_cast<long>(0x80070057u); // E_INVALIDARG
+	}
+	static unsigned long next = 0;
+	*registration = ++next;
+	Platform_RegisterComClass(classId, creator);
+	Platform_RegisteredClassObjects().push_back(Platform_ClassObject{classId, classObject, *registration});
+	return 0;
+}
+
+std::vector<Platform_ClassObject> & Platform_RegisteredClassObjects()
+{
+	static std::vector<Platform_ClassObject> registered;
+	return registered;
+}
+
 long Platform_CoRevokeClassObject(unsigned long registration)
 {
 	Platform_RevokedClassObjects().push_back(registration);

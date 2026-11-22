@@ -67,8 +67,10 @@ bool NetShare::Init_Network()
 	for (int & value : session.unknown_2C14) { // +0x2C14, 0xA8DE4C
 		value = -1;
 	}
-	for (int & value : session.unknown_2E18) { // +0x2E18 .. +0x2E24, 0xA8E050
-		value = 0;
+	// The send ports: the executable clears four dwords (+0x2E18 ..
+	// +0x2E24), the eight words.
+	for (unsigned short & port : session.SendPorts) { // +0x2E18, 0xA8E050
+		port = 0;
 	}
 	for (int & value : session.unknown_2FF8) { // +0x2FF8, 0xA8E230
 		value = 0;

@@ -46,7 +46,11 @@ struct RectangleStruct
 {
 	RectangleStruct() = default;
 
-	// Inlined in the executable; keeps {x, y, width, height} initialization.
+	// Inlined in the executable mostly; keeps {x, y, width, height}
+	// initialization. Two out-of-line copies store the four ints in order
+	// (Ghidra's library match names them CRect::CRect).
+	// gamemd 0x42E410 RectangleStruct::RectangleStruct(int, int, int, int)
+	// gamemd 0x54A120 RectangleStruct::RectangleStruct(int, int, int, int)
 	RectangleStruct(int x, int y, int width, int height) : X(x), Y(y), Width(width), Height(height) {}
 
 	// A rectangle of the given size at `position`.

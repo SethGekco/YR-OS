@@ -17,7 +17,7 @@ namespace NetShare {
 // (slot 7). Then the session's route-server state cleared: Ports, the
 // flags at +0x306C and +0x3078, RouteServer::OwnPort's low word, the words
 // at +0x306E and +0x308C, +0x3094 and +0x30A8 -1, RouteResponse 20, the
-// tables at +0x2A14 (0) and +0x2C14 (-1), +0x2E14, +0x2E18 and +0x2FF8.
+// tables at +0x2A14 (0) and +0x2C14 (-1), +0x2E14, SendPorts and +0x2FF8.
 // The port base (+0x2FF0) becomes the fixed one (+0x2FF4) when there is
 // one; else, while +0x3018 is set, it moves seven on (back to 1250 at 1950
 // or more) and +0x3018 is cleared. RA2MD.INI's [MultiPlayer] PortBase and

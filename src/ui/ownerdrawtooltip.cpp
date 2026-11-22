@@ -19,6 +19,20 @@ template bool Dictionary<void *, OwnerDrawDialogElement>::FindValue(void * const
 template bool Dictionary<void *, OwnerDrawDialogElement>::Insert(void * const &, OwnerDrawDialogElement const &);
 // gamemd 0x624FC0 Dictionary<HWND, OwnerDrawDialogElement>::Expand() (?)
 template void Dictionary<void *, OwnerDrawDialogElement>::Expand();
+// The executable's Remove copies the value with the element's operator=
+// and frees the node with its destructor in line, and calls the
+// out-of-line shrink (0x625830) once its load test passes: the template's
+// Remove does the same with its conditions in line.
+// gamemd 0x624CA0 Dictionary<HWND, OwnerDrawDialogElement>::Remove(HWND const &, OwnerDrawDialogElement *) (?)
+template bool Dictionary<void *, OwnerDrawDialogElement>::Remove(void * const &, OwnerDrawDialogElement *);
+
+// gamemd 0x625830 Dictionary<HWND, OwnerDrawDialogElement>::Shrink() (?)
+void OwnerDraw::Shrink_Dialogs(Dictionary<void *, OwnerDrawDialogElement> & table)
+{
+	if (static_cast<unsigned>(table.MinTableSize) < table.TableSize && !table.KeepSize) { // +0x30, +0x08; cmp byte 1 at +0x14
+		table.Shrink();
+	}
+}
 
 int Game::ObserverMode = 0; // 0xAC10C8
 

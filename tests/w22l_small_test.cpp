@@ -6,8 +6,8 @@
 // handlers as in tests/w22a_cddialog.h; the main loop is never run (a
 // campaign, a skirmish, or a network game whose main loop is running).
 // Also the second copy of ReadWholeFile, the options dialog's control
-// update and the "Game Controls" dialog's run (its procedure, 0x4E1FE0, is
-// a seam the stand-in never reaches; the run saves RA2MD.INI, so those
+// update and the "Game Controls" dialog's run (its procedure, 0x4E1FE0, converted
+// in wave 23a, is one the stand-in never calls; the run saves RA2MD.INI, so those
 // cases run in this test's own directory).
 // VERIFIES 0x4887F0
 // VERIFIES 0x48BB40
@@ -716,8 +716,11 @@ void TestGameControls()
 	options.ShowHidden = false;
 	GameControlsDialog dialog;
 	RunControls(dialog, 1, false);
-	Check("controls: dialog 0xF5 with the procedure seam", Controls::Resource == 0xF5
-		&& Controls::Proc == &Seam::GameControls_Procedure && dialog.Window == &Leave::Dialog);
+	// The procedure 0x4E1FE0 is converted (wave 23a): Run passes it, or the
+	// forwarder that calls it.
+	Check("controls: dialog 0xF5 with the procedure", Controls::Resource == 0xF5
+		&& (Controls::Proc == &Seam::GameControls_Procedure || Controls::Proc == &GameControlsDialog::Procedure)
+		&& dialog.Window == &Leave::Dialog);
 	Check("controls: the answer waited for", Controls::Rounds == 2 && Leave::Destroyed == 1 && UI::DialogCount == 0);
 	Check("controls: applied", options.GameSpeed == 4 && options.ScrollRate == 5 && options.ShowHidden
 		&& Campaign::Difficulty == 2);

@@ -28,4 +28,12 @@ long Crt_Lseek(int fd, long offset, int whence);
 // The file's length, or -1.
 long Crt_FileLength(int fd);
 
+// The C runtime's _putws (0x7CB12E): `text` then a line feed to the
+// standard output, each 16-bit character as one byte (the runtime's
+// _fputwc in the C locale; a character above 0xFF fails it there and is
+// written as '?' here). 0, or -1 (WEOF) when the output fails. Tests may
+// install PutWideLineHandler to see the lines.
+int Crt_Put_Wide_Line(char16_t const * text);
+extern int (*PutWideLineHandler)(char16_t const * text);
+
 } // namespace Platform

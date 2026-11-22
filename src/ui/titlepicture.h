@@ -19,7 +19,7 @@ void Draw_Dialog_Frame(Surface * surface, bool show);
 // (?) Set when the dialog frame on the hidden surface wants drawing again
 // (0x5D1E55 sets it; Refresh_Dialog_Frame and others clear it). Named by
 // behavior.
-extern bool DialogFrameDirty; // 0x8A00A0
+extern bool & DialogFrameDirty; // 0x8A00A0 (the byte of MSEngine::RedrawPending)
 
 // (?) With DialogFrameDirty set or `force`: the flag cleared, the frame
 // drawn on the hidden surface and shown (Draw_Dialog_Frame(null, true)),

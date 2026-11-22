@@ -55,10 +55,7 @@ public:
 	// One per mode. Slot 1 (0x5D8170, 0x5D81B0, 0x5D81F0, 0x5D8230,
 	// 0x5D8270, 0x5D82B0) is `new Mode(the six arguments)` (operator new
 	// of 0x40 bytes, 0x344 for the cooperative mode, null without a block;
-	// the strings by address): the body at the end of this header. The
-	// cooperative mode is still abstract here (slots 24, 40 and 43 are
-	// not converted), so its maker answers null, GameNew's out-of-memory
-	// answer.
+	// the strings by address): the body at the end of this header.
 	template<class Mode>
 	class Initializer : public InitializerBase
 	{
@@ -771,8 +768,28 @@ public:
 	// afresh) -1. -1 too when the file has no campaign.
 	int FirstValidMapIndex() override;
 
-	// Slot 19 (+0x4C) is the base's here (0x5C3B10, the saved games' list,
-	// is not converted).
+	// Slot 19 (+0x4C; mpgamemode/mpcooperativeslots.cpp): the lobby's map
+	// list box `window` filled with the campaigns; `teams` is the
+	// session's map list (its items MultiMission *), `team` is not read.
+	// The +0x04 flag raised; ScoreScreen made when there is none; the box
+	// emptied (LB_RESETCONTENT) and SavedGameListed lowered. Without a
+	// campaign one is made with the two players' names when the lobby
+	// has exactly two; with one and not two players its names are
+	// emptied. Campaigns filled (one per campaign of COOPCAMPMD.INI, each
+	// set to its index) when empty. Then for each campaign name
+	// (CoopCampaignINIClass::GetNames) whose campaign's map
+	// (GetMapName(-1)) plus ".MAP" is a map of the list (case folded):
+	// "<n>. <name>" added (message 0x4CD) and that map set as the item
+	// data of item n - 1 (LB_SETITEMDATA, quirk kept: by the campaign's
+	// index, not the box's row); each name's copy freed. With saved
+	// progress for the campaign (HasSavedProgress) not yet listed, the
+	// saved next map ("Map<n>" + ".MAP", IsSavedCampaignOver) found the
+	// same way adds TXT_COOP_USE_SAVE with that map as the data of the
+	// item after the last campaign's index, and SavedGameListed is raised.
+	// The first item selected (LB_SETCURSEL 0). Deliberate: no campaign
+	// name gives an empty map name (the executable formats an
+	// uninitialized pointer).
+	void DrawTeamDropdown(void * window, DynamicVectorClass<MPTeam *> * teams, MPTeam * team) override;
 
 	// Slot 20 (+0x50): the base's body (0x5D6540), called directly.
 	void PopulateTeamDropdownForPlayer(void * window, int index) override;
@@ -967,12 +984,64 @@ public:
 	// (CampaignScoreClass::unknown_89E04C), cleared.
 	bool vt_entry_A8() override;
 
-	// The mode's other overrides, not converted (slots 24, 40 and 43:
-	// 0x5C2680, 0x5C3710, 0x5C46E0). Pure again here so that the base's
-	// answers do not stand in for them.
-	bool vt_entry_60() override = 0;
-	void vt_entry_A0(unsigned unknown) override = 0;
-	void vt_entry_AC() override = 0;
+	// Slot 24 (+0x60; mpcooperativeslots.cpp): false without a campaign.
+	// Otherwise CampaignChoice gets the campaign's index
+	// (GetCampaignIndex); with a lobby dialog (NetShare::Lobby_Dialog)
+	// and Unknown_340 raised the lobby is refreshed (Refresh_Lobby) and
+	// the flag lowered; the answer is the campaign's line sent
+	// (CoopCampaignClass::Send_Options).
+	bool vt_entry_60() override;
+
+	// Slot 40 (+0xA0; mpcooperativeslots.cpp): the end of a mission. With
+	// a human house still in the game (IsControlledByHuman, not Defeated)
+	// and a campaign: the campaign moves on (NextMap) and is saved
+	// (SaveProgress); TXT_COOP_SAVE_SUCCESS or TXT_COOP_SAVE_FAILED shown
+	// in the message list (GadgetClass's colour scheme, style 0x16, for
+	// the rules' MessageDelay x 900 frames). Then the campaign's next map
+	// plus ".MAP" becomes the scenario's NextScenario, CampaignIndex -1,
+	// SkipScore set; the session's map of that name (strncmp over 0x104)
+	// becomes Config.ScenarioIndex (kept when none) and is chosen
+	// (NetShare::Choose_Scenario); SkipScore and SkipMapSelect set,
+	// EndOfGame and OneTimeOnly cleared. OwnNode becomes the last lobby
+	// node whose address is the session's RouterAddress (0 for none); the
+	// session's addresses, firewall words, +0x2FF8 words, ports, host's
+	// name and id, idxSide, the seed, TechLevel and the game options are
+	// kept in the Saved fields. The observer flag cleared, no foundation
+	// and no building being placed (owner index -1), and the score
+	// table's column ScoreColumn set to -1 on its first four lines.
+	// `playerWins` only feeds the dropped log. Deliberate: without a
+	// campaign, or without its map name, the name is empty (the
+	// executable reads through the null campaign or an uninitialized
+	// pointer).
+	void vt_entry_A0(unsigned playerWins) override;
+
+	// Slot 43 (+0xAC; mpcooperativeslots.cpp): the rematch. The game's
+	// service id, tournament and statistics flag cleared, ResultsSKU the
+	// product number, PlayerName this computer's nick (cut to 16 bytes,
+	// deliberate); OwnNode's address and name become the session's
+	// RouterAddress and host's name (id -1; both overwritten below by the
+	// kept ones), idxSide SavedSide. The
+	// Winsock interface's broadcast addresses forgotten (slot 12) and one
+	// added per other node (slot 11) with its port; quirk kept: the
+	// address text is the unformatted "xxx.xxx.xxx.xxx". The settings slot
+	// 40 kept are put back (quirk kept: not AIPlayers), the seed first,
+	// then Game::InitRandom; the map chosen (Choose_Scenario), the game
+	// speed copied to GameOptionsClass and the map index to the scenario's
+	// TechLevel. The network's pace: MaxAhead, PrecalcDesiredFrameRate and
+	// (speeds 0, 1) FrameSendRate by game speed; PrecalcMaxAhead 0; no
+	// frame rate unless +0x04 is set (this computer hosts); from the
+	// nodes' worst ping (WOL::PingTimes): none known (0 or 1000) clears
+	// the frame rate; else LatencyFudge 2 above 1000 ms, the retry delay
+	// 60 x ping / 1000 plus 120% (SetTiming, timeout x 8, global), and for
+	// the host the second connection's timing (5, -1, 0x78) and
+	// PrecalcMaxAhead MaxAhead (x1.5 at fudge 2, x2 at 3) in tens.
+	// MaxMaxAhead, MPStats zeroed, the squads emptied, the pregame set up
+	// (NetShare::Pregame_Setup), both event queues emptied, the tool tips
+	// off, every connection deleted and, with a route server, its shutdown
+	// sent (when the second global connection exists) and the flag
+	// cleared. Deliberate guards: no Winsock interface or tool tip manager
+	// skips their calls; no ping past the eighth is read.
+	void vt_entry_AC() override;
 
 	// (?) The campaign being played (made and deleted by the mode). Named
 	// by behavior.

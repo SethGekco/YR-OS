@@ -5,11 +5,27 @@
 
 #include "command/commands.h"
 
+#include "audio/voxclass.h"
 #include "building/buildingclass.h"
+#include "convert/bytepalette.h"
 #include "display/displayclass.h"
 #include "event/eventclass.h"
+#include "file/ccfileclass.h"
+#include "game/game.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "game/mainloop.h"
+#include "graphics/readpcx.h"
+#include "graphics/surface.h"
+#include "housetype/housetypeclass.h"
+#include "ipx/ipxmanagerclass.h"
+#include "platform/time.h"
+#include "platform/windowops.h"
+#include "session/framecrc.h"
+#include "session/globalpackettype.h"
+#include "session/nodenametype.h"
+#include "session/ownertalkclass.h"
+#include "ui/wwmouseclass.h"
 #include "game/synclog.h"
 #include "game/typeselecting.h"
 #include "game/uicommands.h"
@@ -29,6 +45,8 @@
 
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
+#include <string_view>
 
 namespace {
 
@@ -1306,4 +1324,205 @@ WideChar const * CursorPositionCommandClass::GetUIDescription() const
 void CursorPositionCommandClass::Execute(unsigned) const
 {
 	ToolTipManager::DebugCellTips = !ToolTipManager::DebugCellTips; // 0xA8F7D8
+}
+
+unsigned TauntCommandClass::LastTime = 0xFFFFFFFFu; // 0x825C88
+
+// gamemd 0x536290 TauntCommandClass::TauntCommandClass(int) (?)
+TauntCommandClass::TauntCommandClass(int number) : Number(number)
+{
+}
+
+// gamemd 0x536580 TauntCommandClass::~TauntCommandClass() (?)
+TauntCommandClass::~TauntCommandClass()
+{
+}
+
+// gamemd 0x5362B0 TauntCommandClass::GetName() const (?)
+char const * TauntCommandClass::GetName() const
+{
+	std::snprintf(NameBuffer, sizeof(NameBuffer), "Taunt_%d", Number); // 0x7C8EF4 sprintf, 0x8271F8
+	return NameBuffer;
+}
+
+// gamemd 0x5362D0 TauntCommandClass::GetUIName() const (?)
+WideChar const * TauntCommandClass::GetUIName() const
+{
+	// The label at 0x827204.
+	WideChar const * const format = StringTable::LoadString("TXT_TAUNT_NUMBER", nullptr, InitSource, 0x1900);
+	Format(format, Number); // 0x7CA564 swprintf
+	return TextBuffer;
+}
+
+// gamemd 0x536300 TauntCommandClass::GetUICategory() const (?)
+WideChar const * TauntCommandClass::GetUICategory() const
+{
+	return StringTable::LoadString("TXT_TAUNT", nullptr, InitSource, 0x1905); // 0x827218
+}
+
+// gamemd 0x536320 TauntCommandClass::GetUIDescription() const (?)
+WideChar const * TauntCommandClass::GetUIDescription() const
+{
+	// The label at 0x827224.
+	WideChar const * const format = StringTable::LoadString("TXT_TAUNT_DESC", nullptr, InitSource, 0x1909);
+	Format(format, Number); // 0x7CA564 swprintf
+	return TextBuffer;
+}
+
+// gamemd 0x536350 TauntCommandClass::Execute(WWKey) const (?)
+void TauntCommandClass::Execute(unsigned) const
+{
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	int const mode = session.GameMode;
+	if (mode != 3 && mode != 4) {
+		return;
+	}
+	if (session.MultiplayerObserver != 0) { // 0xA8B538
+		return;
+	}
+	unsigned const now = Platform_TimeGetTime(); // 0x7E1530 timeGetTime
+	// Signed: a clock that went back counts as too soon.
+	if (LastTime != 0xFFFFFFFFu && static_cast<int>(now - LastTime) <= 5000) { // 0x825C88
+		return;
+	}
+	if (!((session.LANTaunts && mode == 3) || (session.WOLTaunts && mode == 4))) { // 0xA8D110, 0xA8D111
+		return;
+	}
+	LastTime = now;
+
+	// The packet on the stack (0x1C7 bytes go out). Deliberate: zeroed;
+	// the original sends whatever its stack held past the fields below.
+	GlobalPacketType packet;
+	unsigned char * const bytes = reinterpret_cast<unsigned char *>(&packet);
+	packet.Command = 0x1D;
+	NodeNameType const * const first = NodeNameType::Array.Items[0]; // 0xA8DA78
+	// strcpy of the narrowed name (0x7350C0). Deliberate: bounded by the
+	// field (the original copies the whole string).
+	char const * const narrow = WideToCharRing(first->Name);
+	std::size_t n = 0;
+	while (n + 1 < sizeof(packet.Name) && narrow[n] != 0) {
+		packet.Name[n] = narrow[n];
+		++n;
+	}
+	packet.Name[n] = 0;
+	std::memcpy(bytes + 0x31, &session.PlayerColor, 4); // 0xA8B394
+	unsigned const crc = Game::Name_CRC(Game::NetworkText); // 0x5DAC00 on 0xA8D610
+	std::memcpy(bytes + 0x35, &crc, 4);
+	// The taunt's number in the low four bits, the first node's country's
+	// low four bits above them (an 8-bit shift of its first byte).
+	unsigned char const code = static_cast<unsigned char>(
+		(Number & 0xF) | (static_cast<unsigned char>(first->Country << 4) & 0xF0)); // +0x4B
+	bytes[0x30] = code;
+	// Heard here first (the byte in CL; the rest of ECX is whatever
+	// Name_CRC left, and PlayTaunt reads only the low eight bits).
+	VoxClass::PlayTaunt(code); // 0x752B70
+
+	packet.ChatMask = 0; // +0x2F
+	IPXManagerClass & ipx = IPXManagerClass::Instance; // 0xA8E9C0
+	int const count = HouseClass::ArrayCount; // 0xA80238, read once
+	for (int i = 0; i < count; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i]; // 0xA8022C
+		if (house == nullptr || !house->Type->Multiplay || !Game::IsRecipient(session, i)) { // +0x34; +0x1A5; 0xA8D108
+			continue;
+		}
+		// The connections named like the house (wcscmp 0x7CA5D3).
+		int const connections = ipx.Num_Connections(); // 0x540F90
+		for (int j = 0; j < connections; ++j) {
+			int const id = ipx.Connection_ID(j); // 0x540FA0
+			WideChar const * const name = ipx.Connection_Name(id); // 0x540FC0
+			if (std::u16string_view(house->UIName) != std::u16string_view(name)) { // +0x1602A
+				continue;
+			}
+			IPXAddressClass * const address = ipx.Connection_Address(id); // 0x541000
+			if (!Game::Network::UseRouteServer) { // 0xA8DBA0
+				ipx.Send_Global_Message(&packet, 0x1C7, 1, address, 0, 0); // 0x5410F0
+				ipx.Service(); // 0x541820
+			} else {
+				packet.ChatMask |= static_cast<unsigned char>(OwnerTalkClass::Instance.GetChannel(id)); // 0x663D60 on 0xB052D0
+			}
+		}
+	}
+	if (Game::Network::UseRouteServer && packet.ChatMask != 0) {
+		ipx.Send_Global_Message(&packet, 0x1C7, 1, reinterpret_cast<IPXAddressClass const *>(first->Address), 0,
+			0); // +0x28
+		ipx.Service();
+	}
+}
+
+// gamemd 0x537B40 ScreenCaptureCommandClass::ScreenCaptureCommandClass() (?)
+ScreenCaptureCommandClass::ScreenCaptureCommandClass()
+{
+}
+
+// gamemd 0x538440 ScreenCaptureCommandClass::~ScreenCaptureCommandClass() (?)
+ScreenCaptureCommandClass::~ScreenCaptureCommandClass()
+{
+}
+
+// gamemd 0x537B50 ScreenCaptureCommandClass::GetName() const (?)
+char const * ScreenCaptureCommandClass::GetName() const
+{
+	return "ScreenCapture"; // 0x827A18
+}
+
+// gamemd 0x537B80 ScreenCaptureCommandClass::GetUIName() const (?)
+WideChar const * ScreenCaptureCommandClass::GetUIName() const
+{
+	return StringTable::LoadString("TXT_SCRNCAP", nullptr, InitSource, 0x1F88); // 0x827A28
+}
+
+// gamemd 0x537B60 ScreenCaptureCommandClass::GetUICategory() const (?)
+WideChar const * ScreenCaptureCommandClass::GetUICategory() const
+{
+	return StringTable::LoadString("TXT_INTERFACE", nullptr, InitSource, 0x1F87); // 0x826FEC
+}
+
+// gamemd 0x537BA0 ScreenCaptureCommandClass::GetUIDescription() const (?)
+WideChar const * ScreenCaptureCommandClass::GetUIDescription() const
+{
+	return StringTable::LoadString("TXT_SCRNCAP_DESC", nullptr, InitSource, 0x1F89); // 0x827A34
+}
+
+// gamemd 0x537BC0 ScreenCaptureCommandClass::Execute(WWKey) const (?)
+void ScreenCaptureCommandClass::Execute(unsigned) const
+{
+	LTRBStruct client;
+	if (Platform::Get_Client_Rect(Game::hWnd, &client) == 0) { // 0x7E14C4; 0xB73550
+		return;
+	}
+	Point2D corner{client.Left, client.Top};
+	if (Platform::Client_To_Screen(Game::hWnd, &corner) == 0) { // 0x7E14B8
+		return;
+	}
+	// The bottom right corner is turned too, only for its answer.
+	Point2D far{client.Right, client.Bottom};
+	if (Platform::Client_To_Screen(Game::hWnd, &far) == 0) {
+		return;
+	}
+	Surface * const hidden = DSurface::Hidden; // 0x88730C
+	RectangleStruct from(corner.X, corner.Y, client.Right + 1, client.Bottom + 1);
+	if (from.Width >= hidden->GetWidth()) { // slot 31
+		from.Width = hidden->GetWidth();
+	}
+	if (from.Height >= hidden->GetHeight()) { // slot 32
+		from.Height = hidden->GetHeight();
+	}
+	WWMouseClass::Instance->HideCursor(); // 0x887640; slot 3
+	RectangleStruct const to(0, 0, hidden->GetWidth(), hidden->GetHeight());
+	hidden->CopyFromPart(&to, DSurface::Primary, &from, false, true); // slot 2; 0x887308
+	WWMouseClass::Instance->ShowCursor(); // slot 4
+
+	// The first picture name not taken (sprintf 0x7C8EF4, "SCRN%04d.pcx"
+	// 0x827A48; each probe a CCFileClass's Exists, slot 5).
+	char name[0x80];
+	int number = -1;
+	bool taken;
+	do {
+		++number;
+		std::snprintf(name, sizeof name, "SCRN%04d.pcx", number);
+		CCFileClass probe(name); // 0x4739F0
+		taken = probe.Exists(false);
+	} while (taken);
+	CCFileClass file(name);
+	Write_PCX_File(&file, hidden, &FileSystem::TEMPERAT_PAL); // 0x7B05C0; 0x885780
 }

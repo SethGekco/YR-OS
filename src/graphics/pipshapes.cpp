@@ -1,5 +1,8 @@
 #include "graphics/pipshapes.h"
 
+#include "file/rawfileclass.h"
+#include "mix/mixfileclass.h"
+
 #include <new>
 
 namespace FileSystem {
@@ -35,7 +38,34 @@ void Free_Shape(SHPStruct * shape, bool & allocated)
 	allocated = false;
 }
 
+// One shape of Load_Pip_Shapes (the same code four times): nothing when
+// the pointer is set; otherwise the loose file `name` read whole
+// (RawFileClass, FileClass::ReadWholeFile), `allocated` saying whether
+// that gave a block, and the archives' copy (MixFileClass::Retrieve, not
+// as a shape) when it did not.
+void Load_Shape(char const * name, SHPStruct *& shape, bool & allocated)
+{
+	if (shape != nullptr) {
+		return;
+	}
+	RawFileClass file(name); // 0x65CA80
+	shape = static_cast<SHPStruct *>(file.ReadWholeFile()); // 0x4A3890
+	allocated = shape != nullptr;
+	if (shape == nullptr) {
+		shape = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false)); // 0x5B40B0
+	}
+} // ~RawFileClass 0x65CA00
+
 } // namespace
+
+// gamemd 0x5F76B0 FileSystem::Load_Pip_Shapes() (?)
+void Load_Pip_Shapes()
+{
+	Load_Shape("PIPBRD.SHP", PIPBRD_SHP, PIPBRD_SHP_Allocated);       // 0x832AA8; 0xAC1478, 0xAC1488
+	Load_Shape("PIPS.SHP", PIPS_SHP, PIPS_SHP_Allocated);             // 0x832A9C; 0xAC147C, 0xAC1489
+	Load_Shape("PIPS2.SHP", PIPS2_SHP, PIPS2_SHP_Allocated);          // 0x832A90; 0xAC1480, 0xAC148A
+	Load_Shape("TALKBUBL.SHP", TALKBUBL_SHP, TALKBUBL_SHP_Allocated); // 0x832A80; 0xAC1484, 0xAC148B
+}
 
 // gamemd 0x5F77F0 FileSystem::Free_Pip_Shapes() (?)
 void Free_Pip_Shapes()

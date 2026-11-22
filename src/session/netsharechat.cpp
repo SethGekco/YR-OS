@@ -9,6 +9,8 @@
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
 #include "runtime/structures.h"
+#include "runtime/wstring.h"
+#include "ui/ownerdraw.h"
 #include "ui/ui.h"
 
 #include <cstdarg>
@@ -73,6 +75,9 @@ void * ChatControl(int id)
 	}
 	return control;
 }
+
+// The dot Add_Chat_Dot adds (a wide string in the data, 0x831774).
+WideChar const ChatDot[] = u".";
 
 } // namespace
 
@@ -230,3 +235,25 @@ void NetShare::Print_To_Chat_Output_5B5(int color, WideChar const * format, ...)
 		List_Add_Text(color, text, output);
 	}
 }
+
+// gamemd 0x5E2AC0 NetShare::Add_Chat_Dot() (?)
+void NetShare::Add_Chat_Dot()
+{
+	void * const list = ChatControl(0x53F);
+	if (list == nullptr) {
+		return;
+	}
+	int const count = static_cast<int>(Platform::Send_Message(list, 0x18B, 0, 0)); // LB_GETCOUNT; SendMessageA 0x7E14A4
+	WideWstring line; // 0x7B66C0
+	if (count > 0) {
+		OwnerDraw::Get_List_Item_Wide_Text(list, count - 1, &line); // 0x623F60
+	}
+	if (line.Length() < 0x24) { // 0x7B71B0, unsigned
+		Platform::Send_Message(list, 0x182, static_cast<std::uintptr_t>(count - 1), 0); // LB_DELETESTRING
+		line += ChatDot; // 0x7B6AE0
+	} else {
+		line = ChatDot; // 0x7B6880
+	}
+	List_Add_Text(-1, line.PeekBuffer(), list); // 0x5E2820
+	Platform::Invalidate_Rect(list, nullptr, 0); // 0x7E149C
+} // ~WideWstring 0x7B6760

@@ -331,7 +331,10 @@ int TeamTypeClass::HexIDValue(char const * text)
 }
 
 // gamemd 0x6F1090 TeamTypeClass::LoadFromINI(CCINIClass *)
-// gamemd 0x6F1320 TeamTypeClass::CanRecruitUnit(FootClass*, HouseClass*) (the YRpp name; no function starts there: the tail of this one from the TechLevel store on)
+// gamemd 0x6F1320 TeamTypeClass::CanRecruitUnit(FootClass*, HouseClass*)
+// (0x6F1320 is YRpp's name and a seeded function start, but no function
+// starts there: it is the tail of this one from the TechLevel store on.
+// The real CanRecruitUnit is 0x6F1E20.)
 bool TeamTypeClass::LoadFromINI(INIClass * ini)
 {
 	ini->Reset(); // 0x526B00

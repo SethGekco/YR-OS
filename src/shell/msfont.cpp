@@ -13,6 +13,8 @@
 
 int MSFont::InstanceCount = 0;           // 0xABFBE0
 MSFont::Slot MSFont::Slots[3] = {};      // 0xABFBE8
+// gamemd 0x40D8A0 MSFont::Palette initializer (?)
+// (The 256 entries' three bytes zeroed: BytePalette's default, all black.)
 BytePalette MSFont::Palette;             // 0x886080
 
 // gamemd 0x5CB590 MSFont::Load_Palette(Wstring const &) (?)

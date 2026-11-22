@@ -173,6 +173,10 @@ void TestTiberium()
 	Check("tiberium: image 4", ore->LoadFromINI(&ini) && ore->Image == OverlayTypeClass::Array.Items[147]);
 	ini.WriteString("W15RTIB", "Image", "9");
 	Check("tiberium: any other image", ore->LoadFromINI(&ini) && ore->Image == OverlayTypeClass::Array.Items[102]);
+	// The map's destructor (0x5652C0, run at exit) walks TiberiumClass::
+	// Array, whose own destructor may have run by then: the tiberium (never
+	// deleted) leaves the list.
+	TiberiumClass::Array.RemoveItem(TiberiumClass::Array.FindItemIndex(ore));
 }
 
 void TestReaders()

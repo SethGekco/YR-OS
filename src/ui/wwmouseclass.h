@@ -218,6 +218,16 @@ public:
 	// last.
 	static void UpdateActive();
 
+	// (?) The mouse thread started (0x7B84F0, 278 bytes; not converted): the
+	// mouse mutex made when there is none (CreateMutexA, unnamed, not
+	// owned); unless the thread runs already or there is no mutex,
+	// Game::MouseThread's flags cleared (the interval 16), the thread made
+	// (CreateThread, 4 KB stack, 0x7B8610) and MouseThreadRunning set, its
+	// priority raised to time-critical (15); that failing, the error logged,
+	// the thread waited for and closed again and MouseThreadRunning cleared.
+	// WinMain calls it after registering FreeGameData. Named by behavior.
+	static void StartMouseThread();
+
 	// (?) The mouse thread stopped (0x7B86B0): when it runs
 	// (MouseThreadRunning), it is asked to end (Game::MouseThread.
 	// IsInactive), waited for (Sleep(0) until IsStopped, then up to five
@@ -261,3 +271,15 @@ public:
 	int field_90 = 0;                 // +0x90 the constructor's -1
 	int field_94 = 0;                 // +0x94
 };
+
+// (?) How many holds the game keeps on the mouse (0xAC48EC): the code at
+// 0x6225E0 (no ledger entry, no direct caller) takes one, first giving the
+// mouse back to the system when the game has it (slots 7, 5);
+// Mouse_Release_Hold gives one back. Named by behavior.
+extern int MouseHolds;
+
+// (?) One hold on the mouse released: MouseHolds goes down, never below 0;
+// when none is left and there is a mouse (WWMouseClass::Instance) the game
+// has not captured (slot 7), the game captures it (slot 6). Answers
+// MouseHolds. A free function of the UI code. Caller: GraphicMenu::Run.
+int Mouse_Release_Hold();

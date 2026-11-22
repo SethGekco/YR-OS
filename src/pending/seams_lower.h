@@ -26,6 +26,9 @@
 // and play, had forwarders here; converted in wave 22b by the middle range
 // (shell/menusound.h), the graphic menu items call them directly.)
 
+// (0x622610 Mouse_Release_Hold had a forwarder here; converted in wave
+// 23a, ui/wwmouseclass.h, GraphicMenu::Run calls it directly.)
+
 #include "core/basicstructures.h"
 
 #include <cstdint>
@@ -33,17 +36,10 @@
 
 namespace Seam {
 
-// (?) The middle range's 0x622610, a free function: one hold on the mouse
-// released (the count at 0xAC48EC goes down, never below 0); when none is
-// left and there is a mouse the game has not captured (WWMouseClass::
-// Instance, slot 7), the mouse is captured (slot 6). Answers the count.
-// Caller: GraphicMenu::Run.
-int Mouse_Release_Hold();
-
-// (?) The lower range's own 0x4E1FE0, the "Game Controls" dialog's
-// procedure (a __stdcall DLGPROC of about 0x600 bytes, not converted yet):
-// GameControlsDialog::Run hands it to BeginDialog. When it is converted
-// Run takes its address and this forwarder goes.
+// (?) The "Game Controls" dialog's procedure 0x4E1FE0, converted in wave
+// 23a (GameControlsDialog::Procedure): GameControlsDialog::Run hands this
+// forwarder to BeginDialog, which calls the procedure. MERGE: Run can
+// pass GameControlsDialog::Procedure itself, and this forwarder go.
 std::intptr_t GameControls_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace Seam

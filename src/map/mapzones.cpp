@@ -242,6 +242,18 @@ SubzoneTrackingStruct::SubzoneTrackingStruct()
 	unknown_dword_20 = 0;
 }
 
+// gamemd 0x40B070 SubzoneTrackingStruct::~SubzoneTrackingStruct() (deleting)
+SubzoneTrackingStruct::~SubzoneTrackingStruct()
+{
+	// The executable's vector deleting destructor: with flag 2 every
+	// element of the array (its count in front) from the last to the
+	// first, else the one element, has its connections' vector destroyed
+	// in line (vtable 0x7E177C, the storage freed when it is the
+	// vector's own, then Items null, IsAllocated false, Capacity 0); with
+	// flag 1 the block is freed. Here delete[] and delete do the same;
+	// the member's destructor runs after this empty body.
+}
+
 // gamemd 0x58A500 SubzoneTrackingStruct::operator=(SubzoneTrackingStruct const &)
 SubzoneTrackingStruct & SubzoneTrackingStruct::operator=(SubzoneTrackingStruct const & other)
 {

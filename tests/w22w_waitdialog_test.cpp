@@ -9,7 +9,8 @@
 // control 0x5B2, AwaitedAnswers, the focus given back, the modal wait
 // until the answers come in its Sleep(0)). The windows are stand-ins
 // answered through the Platform handlers; the dialog resource is any
-// non-null pointer. The browser dialog (0x773E90, pending) is a handler.
+// non-null pointer. The browser dialog (0x773E90, real since wave 23w) is
+// seen asking for its template 0x131.
 // Expected values by hand from the disassembly.
 // VERIFIES 0x72CBA0
 // VERIFIES 0x7759E0
@@ -22,7 +23,6 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wintimer.h"
-#include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "session/wol.h"
 #include "ui/dialogshims.h"
@@ -346,13 +346,22 @@ void TestProc()
 	Check("proc: cancel's event and close", eventsSet == std::vector<void *>{&abortEvent} && UI::DialogCount == 1
 		&& UI::DialogResult == 1);
 	WOL::Events[WOL::EventAbort] = earlier;
-	std::vector<std::string> topics;
-	{
-		Pending::Handler browser(0x773E90, [&topics](char const * topic) { topics.push_back(topic); });
-		Check("proc: status", WOL::Wait_Dialog_Proc(dialog, 0x111, 0x58E, 0) == 0);
-		Check("proc: other command", WOL::Wait_Dialog_Proc(dialog, 0x111, 0x58F, 0) == 0);
-	}
-	Check("proc: the browser on NetStatus", topics == std::vector<std::string>{"NetStatus"});
+	// The browser dialog (0x773E90, real since wave 23w): its template
+	// 0x131 asked for and the dialog made (the stand-in makes none, so the
+	// browser stops there).
+	static std::vector<std::uintptr_t> asked;
+	asked.clear();
+	creates = 0;
+	int const stacked = UI::DialogCount;
+	Platform::FindResourceHandler = [](void *, char const * name, char const *) -> void * {
+		asked.push_back(reinterpret_cast<std::uintptr_t>(name));
+		return &dialogTemplate;
+	};
+	Check("proc: status", WOL::Wait_Dialog_Proc(dialog, 0x111, 0x58E, 0) == 0);
+	Check("proc: other command", WOL::Wait_Dialog_Proc(dialog, 0x111, 0x58F, 0) == 0);
+	Platform::FindResourceHandler = [](void *, char const *, char const *) -> void * { return &dialogTemplate; };
+	Check("proc: the browser dialog asked for", asked == std::vector<std::uintptr_t>{0x131} && creates == 1
+		&& UI::DialogCount == stacked);
 	Check("proc: other message", WOL::Wait_Dialog_Proc(dialog, 0x200, 0, 0) == 0);
 	Platform::Timer_Kill(dialog, 0x45);
 }

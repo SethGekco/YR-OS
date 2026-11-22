@@ -461,7 +461,7 @@ int ColorScheme::CountPaletteSchemes()
 // vectors.tsv names it).
 // gamemd 0x628D10 DynamicVectorClass<HashObject<HashString, SchemeNode *>>::AddItem(HashObject<HashString, SchemeNode *> const &)
 template bool DynamicVectorClass<SchemeEntry>::AddItem(SchemeEntry const &);
-// gamemd 0x628690 DynamicVectorClass<HashObject<HashString, SchemeNode *>>::~DynamicVectorClass() (deleting; also the array form)
+// gamemd 0x628690 DynamicVectorClass<HashObject<HashString, SchemeNode *>>::~DynamicVectorClass() (deleting, also the array form)
 // gamemd 0x628E80 VectorClass<HashObject<HashString, SchemeNode *>>::~VectorClass() (deleting)
 template VectorClass<SchemeEntry>::~VectorClass();
 // gamemd 0x628860 VectorClass<HashObject<HashString, SchemeNode *>>::GetItem(int) const

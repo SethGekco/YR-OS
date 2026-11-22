@@ -77,8 +77,8 @@ void Dirty()
 	for (int & value : session.unknown_2C14) {
 		value = 7;
 	}
-	for (int & value : session.unknown_2E18) {
-		value = 7;
+	for (unsigned short & port : session.SendPorts) {
+		port = 7;
 	}
 	for (int & value : session.unknown_2FF8) {
 		value = 7;
@@ -105,8 +105,8 @@ bool Cleared()
 	for (int value : session.unknown_2C14) {
 		ok = ok && value == -1;
 	}
-	for (int value : session.unknown_2E18) {
-		ok = ok && value == 0;
+	for (unsigned short port : session.SendPorts) {
+		ok = ok && port == 0;
 	}
 	for (int value : session.unknown_2FF8) {
 		ok = ok && value == 0;

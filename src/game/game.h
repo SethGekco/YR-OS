@@ -101,7 +101,8 @@ void FreeGameData();
 void FreeDataStub();
 
 // (?) WinMain's "Init Encryption Keys" step (0x6BD71D .. 0x6BD7C5 inside
-// WinMain 0x6BB9A0, not a function of its own; WinMain is not converted):
+// WinMain 0x6BB9A0, not a function of its own; System::WinMain,
+// game/winmain.h, calls it there):
 // the key text built into the game (0x7E1A80, a [PublicKey] block) is read
 // through a RAMFileClass into an INIClass (Load without comments), and
 // MixFileClass::ArchiveKey becomes its GetPKey(true): the exponent 65537
@@ -266,6 +267,28 @@ bool ChangeVideoMode(int width, int height);
 // free clusters in unsigned 32-bit arithmetic; 0 when that fails too. The
 // prints ("Free disk space is %d Mb") are dropped. Named by behavior.
 unsigned Free_Disk_Space();
+
+// (?) A fixed random seed for the next game (0xA8ED98): nonzero, it is the
+// seed InitRandom takes for a campaign or skirmish game instead of the
+// tick count. Nothing in the executable writes it (0 in the image). Named
+// by behavior.
+extern unsigned FixedSeed;
+
+// YRpp's name (game/gamerandom.cpp): seeds the game's random numbers. A
+// new game (no saved game being loaded, SessionClass::LoadGame; no
+// recording playing back, RecordingFlag bit 2; the IPB mode 0) of a
+// campaign or a skirmish (GameMode 0 or 5) first stirs the time into the
+// random straw (RandomStraw::CryptRandom): the milliseconds' low byte
+// (Seed_Byte), then bit by bit the second and its four right shifts, the
+// minute and its four shifts, the hour, day, weekday, month and year
+// (Seed_Bit, GetSystemTime); its seed is FixedSeed when set, else the
+// tick count (GetTickCount; quirk kept: the four bytes the straw gives
+// into Unsorted::Seed first are overwritten). Every other game keeps
+// Unsorted::Seed. Both generators, ScenarioClass::Instance->Random and
+// Randomizer::Global, are then made anew from the seed (Randomizer's
+// constructor, copied in). The logs ("Init random number", "Seed is
+// %08x") are dropped.
+void InitRandom();
 
 namespace Network {
 

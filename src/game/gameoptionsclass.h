@@ -4,6 +4,8 @@
 // 0xA8EB60). Only the leading fields are declared; the rest (screen sizes,
 // volumes, keys) comes with the functions that read them. Converted from
 // gamemd 0x5FB2E0.
+#include <cstdint>
+
 class CCINIClass;
 
 class GameOptionsClass
@@ -93,6 +95,77 @@ public:
 	// GenericBeep is played at that volume. Named by behavior.
 	void SetVoiceVolume(float volume, bool play);
 
+	// (?) Nothing: an empty function the game's start-up (0x531680) calls
+	// on Instance between the mouse's set-up and the session's. Named by
+	// behavior.
+	void One_Time();
+
+	// (?) The options read from the settings INI (CCINIClass::INI_RA2MD),
+	// each with its current value as the default, in this order: [Options]
+	// GameSpeed; Difficulty (above 3 becomes 4, below 1 becomes 0);
+	// CampDifficulty and DetailLevel (above 1 become 2, below 1 become 0);
+	// ScrollMethod, ScrollRate, AutoScroll; SidebarMode set (the sidebar
+	// always on the right); SidebarCameoText, UnitActionLines, ShowHidden,
+	// ToolTips; [Video] ScreenWidth, ScreenHeight, StretchMovies (kept only
+	// while the screen can stretch, Game::CanStretchBlit), AllowHiResModes,
+	// AllowModeToggle (Game::AllowModeToggle), AllowVRAMSidebar; [Audio]
+	// SoundVolume, VoiceVolume, ScoreVolume (MovieVolume), each read as a
+	// double, capped at 1.0 (a NaN is kept), stored as a float and passed
+	// on as Set does (the level sets, the announcer, the music player; the
+	// products of the double read, except the speech level and the music
+	// player's, which use the stored float); IsScoreRepeat and
+	// IsScoreShuffle (the music player's flags too), InGameMusic. Then the
+	// movies seen: both -1, and the [Network] NetID text (200 characters)
+	// with every character complemented (one that becomes 0 is 0xFFFF): its
+	// first two space-separated numbers (wcstol, base 10) less one go to
+	// LastUnlockedSovMovie and LastUnlockedAllMovie; each outside -1 .. 7
+	// becomes -1. [Audio] SoundLatency, [Network] Socket (both 16 bits,
+	// their defaults unsigned), NetCard and DestNet (into NetID, 64 bytes:
+	// NetID and the 32 bytes after it). Last the sidebar's cameo texts
+	// (MouseClass::SetCameoTextShown), the units' action lines (TechnoClass::
+	// Set_843108) and the network settings (Set_Network). The values go to
+	// the compiled-out debug print as they are read. Named by behavior.
+	void Load_Settings();
+
+	// (?) IsScoreShuffle (+0x46) and the music player's (ThemeClass::
+	// IsScoreShuffle) set to `shuffle`, reported ON or OFF to the
+	// compiled-out debug print. Named by behavior (the sound controls'
+	// procedure calls it).
+	void SetScoreShuffle(bool shuffle);
+
+	// (?) IsScoreRepeat (+0x44) and the music player's set to `repeat`, as
+	// SetScoreShuffle. Named by behavior.
+	void SetScoreRepeat(bool repeat);
+
+	// (?) The keyboard dialog (0xA3; Game::ShowSpecialDialog's dialog 4 and
+	// the shell options' 0x5CE) run: BeginDialog with
+	// Keyboard_Dialog_Procedure, and with a dialog the answer (-1 to start)
+	// is its value, the dialog focused, and while the answer is negative the
+	// wait round runs (2 when the game is over) and, outside a game
+	// (Game::IsActive clear), the dialog frame is refreshed
+	// (Refresh_Dialog_Frame(false)); the dialog ended. Always true. The
+	// options are not read (a __thiscall that ignores ECX). Named by
+	// behavior.
+	bool Run_Keyboard_Dialog();
+
+	// (?) The keyboard dialog's procedure (0x5FB320, a __stdcall DLGPROC the
+	// ledger does not list): not converted, a pending call without a
+	// marker.
+	static std::intptr_t Keyboard_Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam,
+		std::intptr_t lParam);
+
+	// (?) The campaign movies the player may watch again added to the list
+	// box `listBox` (the shell's movie dialog): the intro
+	// (MovieUnlockableInfo::Common) when its file and description are set,
+	// then the Soviet movies up to LastUnlockedSovMovie and the Allied ones
+	// up to LastUnlockedAllMovie (none while that is negative), each list
+	// stopping at the end mark (a null file name) and skipping an entry
+	// without file or description. Each added one is its description from
+	// the string table sent as message 0x4CD (the owner-drawn list's wide
+	// add); unless that answers -1 (LB_ERR) the entry's address becomes the
+	// new item's data (LB_SETITEMDATA, 0x19A). Named by behavior.
+	void Fill_Movie_List(void * listBox) const;
+
 	static GameOptionsClass Instance; // 0xA8EB60
 
 	int GameSpeed = 0;       // +0x00
@@ -155,3 +228,35 @@ public:
 // that is -1) and stops it at once. The dialog arrives in ECX. Named by
 // behavior.
 void Apply_Options_Dialog(void * dialog);
+
+namespace Game {
+
+// (?) The settings INI's [Video] AllowModeToggle (the byte at 0xA8ED63),
+// which Load_Settings reads with it as the default. MERGE: a game global
+// declared here until the game globals declare it. Named after its key.
+extern bool AllowModeToggle; // 0xA8ED63
+
+} // namespace Game
+
+// (?) The code a command-line password is checked by (a __fastcall with the
+// text in ECX; Init.cpp's command-line parse compares it with one value):
+// 0 for a null text. The text (at most 127 characters) is upper-cased
+// (_strupr); a character that is not printable (isgraph) becomes
+// 'A' + (its index % 26); a text shorter than 16 or of a length not a
+// multiple of 4 is padded to the larger of 16 and its length rounded up to
+// four, character i being 'A' + (((signed) character i - length) ^ 0x3F)
+// + i) % 26. Then the CRC of the reversed text (CRCEngine, a fresh one;
+// the CRC of the text itself is computed first and dropped) seeds a pass
+// that xors each byte with the low byte of a running value (the value
+// xored with the byte, then turned right by eight bits with the top byte
+// the old low byte ored over the sign bits, the executable's sar); each
+// byte i is ored with the mask 0x832C14[i & 7] and cleared of
+// 0x832C0C[i & 7]; each group of four bytes a, b, c, d is mixed (byte
+// arithmetic: c2 = 2c, x = (c2 ^ a*a) * a, d2 = d*d, y = ((d2 ^ 2b) + x)
+// * c, z = x + y; then a*a ^ y, c2 ^ y, 2b ^ z, d2 ^ z); the CRC of the
+// result is the code. Deliberate change: a byte at 0x80 or above counts as
+// not printable (the executable's isgraph indexes its table with the
+// sign-extended byte, reading the runtime's data before it); and a
+// 127-character text's pad end mark lands inside a larger buffer (the
+// executable writes it one byte past its 128). Named by behavior.
+int Command_Line_Code(char const * text);

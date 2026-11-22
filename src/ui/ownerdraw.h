@@ -728,6 +728,24 @@ extern unsigned TooltipBackgroundColor; // 0xAC48B0
 // default colour just inside the rectangle. True. A __fastcall.
 bool DrawTooltip(bool captureBackground);
 
+// (?) DrawWideText without its options: `text` in `font` (BitFont::Instance
+// when null) on `surface` in the box `rect` (left, top, right, bottom), a
+// __fastcall (`surface` in ECX, `text` in EDX): the font's field_41 set,
+// its bounds the box, its colour `color` (a COLORREF made a pixel), then
+// BitText::DrawText from the box's top left with the box's size, no flags,
+// no limit and no fade. Answers 0. Its one caller (0x61EF4A) is not in
+// the ledger. Named by behavior.
+int DrawPlainText(Surface * surface, WideChar const * text, LTRBStruct * rect, BitFont * font, unsigned color);
+
+// (?) A factor for `value` (ECX) that dips at 43, 128 and 213 (0x2B, 0x80,
+// 0xD5, a third of 256 apart): within 16 of one (above mark - 16, up to
+// mark + 16) it is 0.4 + 0.6 * distance / 16 (the float constants 0.4f
+// and 0.6f, the x87 sums chopped), elsewhere 1.0; the marks are tested in
+// turn and the last that matches wins (they do not overlap). Returned on
+// the x87 stack (kept as a double here). Nothing in the ledger calls it.
+// Named by behavior.
+double Notch_Factor(int value);
+
 // `text` in `font` on `surface` in the box `rect` (left, top, right,
 // bottom), a __fastcall (`surface` in ECX, `text` in EDX): with style bit
 // 4 its top is moved down to centre the text's height (GetTextDimension
@@ -784,6 +802,39 @@ bool DrawBlendedLine(Surface * surface, Point2D const * start, Point2D const * e
 // alpha. Named by behavior.
 void DrawBlendedBevel(Surface * surface, RectangleStruct const * rect, bool raised, int thickness, int leftAlpha,
 	int topAlpha, int rightAlpha, int bottomAlpha);
+
+// (?) Whether the next DrawEditText leaves its caret out: the edit
+// control's painter copies its element's +0x4C into it just before the
+// call (0x614FD6, not converted); DrawEditText clears it whatever it drew.
+// Named by behavior.
+extern int CaretHidden; // 0xAC48C8
+
+// (?) An edit control's line of text in `font` in `rect` on `surface` (a
+// __fastcall: `surface` in ECX, `rect` in EDX; nine more on the stack). A
+// null `text` is empty; a `caret` outside 0 to its length is 0. With
+// `focused` the input method's composition is read again
+// (UpdateIMECompositionString) and its string put into the text at the
+// caret (all in a buffer of 0x800 units, the last one always ended);
+// `password` turns every character shown into '*'. The caret's place
+// counts the composition's cursor while there is a composition or
+// IMEComposing is set. `*scroll` (the first character shown) is brought to
+// five before that place when the place is fewer than five past it (0 at
+// least), then moved on one at a time while the characters from it that
+// fit in the width less 5 (BitFont::FitTextLength) do not reach the place
+// (not past the end). With `background` the box one pixel out from `rect`
+// (its width the shown text's, plus 5) is filled with 0 (slot 5). Then
+// PrintTextFixedLength prints, from `*scroll`: the text before the caret
+// in `color`, the composition in ImeCompositionTextColor (split at its
+// cursor when that falls in it) and the rest in `color`, each part moving
+// `rect`'s left on by the width printed (its width less, not below 0) and
+// `animPos` going through. The caret goes where the composition's cursor
+// split it, or after the text before the caret when no composition is
+// shown: with `focused`, a place right of 0 and CaretHidden clear, two
+// upright DrawBlendedLine lines from `rect`'s top to two above its bottom
+// in CaretColor (alpha 0xFF). CaretHidden is cleared in every case. Named
+// by behavior.
+void DrawEditText(Surface * surface, RectangleStruct * rect, WideChar const * text, int caret, BitFont * font,
+	unsigned color, int * scroll, bool focused, bool password, bool background, int animPos);
 
 } // namespace OwnerDraw
 
@@ -1005,6 +1056,14 @@ namespace OwnerDraw {
 // 128 buckets and HashWindow, declared below); tests put tables of their
 // own in.
 extern Dictionary<void *, OwnerDrawDialogElement> Dialogs; // 0xAC1B00
+
+// (?) The executable's out-of-line shrink of the dialogs' dictionary
+// (0x625830, a __thiscall on the table): the template's Shrink with its two
+// conditions inside (TableSize above MinTableSize, compared unsigned, and
+// KeepSize clear). The dictionary's Remove (0x624CA0) and two callers that
+// make their own load test (0x60EE84, 0x61C187; not converted) call it;
+// the template's Remove makes the same test in line. Named by behavior.
+void Shrink_Dialogs(Dictionary<void *, OwnerDrawDialogElement> & table);
 
 // (?) How many dialog pictures (OwnerDrawDialogElement::CacheSurface) the
 // painting code has made and not freed. Named by behavior.
@@ -1573,6 +1632,15 @@ unsigned HashWindow(void * const & window);
 using WindowProcDict = Dictionary<void *, std::uintptr_t>;
 extern WindowProcDict DialogProcs;   // 0xAC1B48
 extern WindowProcDict SubclassProcs; // 0xAC18C0
+
+// (?) The executable's out-of-line shrink of a window procedure dictionary
+// (0x625780, a __thiscall on the table): as Shrink_Dialogs, the template's
+// Shrink with its two conditions inside (TableSize above MinTableSize,
+// compared unsigned, and KeepSize clear). Called after their own load test
+// by 0x610521, 0x610744, 0x61BFF9 and 0x61C364 (not converted); the
+// dictionaries' Remove (0x6249A0) makes the same test in line. Named by
+// behavior.
+void Shrink_Window_Procs(WindowProcDict & table);
 
 // YRpp's names: the owner-draw window procedures (not converted), by the
 // control types RegisterChildControlProc gives them (YRpp WWControlType).

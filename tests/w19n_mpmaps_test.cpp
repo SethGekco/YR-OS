@@ -3,8 +3,7 @@
 // mode allows computer players; a map without the tournament flag not in
 // a WOL tournament game; otherwise when the map lists the mode's filter,
 // "standard" for a map listing none) and the first such; the six makers'
-// slot 1 (a mode made with the six arguments; the cooperative mode is
-// still abstract, so its maker answers null). Expected values by hand
+// slot 1 (a mode made with the six arguments). Expected values by hand
 // from the disassembly.
 // VERIFIES 0x5D6370
 // VERIFIES 0x5D63E0
@@ -142,8 +141,12 @@ void TestMakers()
 	MPGameModeClass::Initializer<MPCooperativeClass> cooperative;
 	WideWstring name(u"name");
 	Wstring file("w19n_none.ini");
-	Check("maker: cooperative, still abstract",
-		cooperative.Allocate(&name, &name, &file, &file, false, 6) == nullptr);
+	// Made since wave 23a converted its last slots (its file does not
+	// exist: no campaigns).
+	MPGameModeClass * const coop = cooperative.Allocate(&name, &name, &file, &file, false, 6);
+	Check("maker: cooperative", dynamic_cast<MPCooperativeClass *>(coop) != nullptr && coop->MPModeIndex == 6
+		&& !coop->AIAllowed);
+	delete coop;
 }
 
 } // namespace

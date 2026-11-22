@@ -1,9 +1,29 @@
 #pragma once
 
+#include <cstdint>
+
 // (?) The in-game options dialog's helpers (GOptions.CPP; wave 22b, lower
-// range). Its procedure (0x4F10E0) is not converted; it calls Set_Controls
-// twice. Names by behavior.
+// range; its run wave 23a, dialog pass). Its procedure (0x4F11B0) is not
+// converted; it calls Set_Controls twice. Names by behavior.
 namespace GameOptionsDialog {
+
+// (?) The in-game options dialog run (a __fastcall without arguments; the
+// first of Game::ShowSpecialDialog's dialogs): BeginDialog of resource 0xB5
+// in a campaign or skirmish (GameMode 0 or 5), 0xFF in an Internet game
+// (mode 4) for a player who is no observer, 0xBBA otherwise, with
+// Procedure and the value 0. With a dialog the answer (0 to start) is its
+// value (SetWindowLongA index 8), the dialog is focused (UI::FocusOnWindow)
+// and the dialogs' wait round (UI::Updated) runs while the answer is 0; a
+// game over answers 1. The dialog is ended (UI::EndDialog). An answer of
+// 0x3EC restates the mission (RestateDialog::Run on ScenarioClass::
+// Instance); last the sidebar is redrawn (MapClass::RedrawSidebar(2)).
+// Named by behavior.
+void Run();
+
+// (?) The dialog's procedure (0x4F11B0, a __stdcall DLGPROC the ledger
+// does not list, about 1,390 bytes): not converted, a pending call without
+// a marker. Run hands its address to BeginDialog.
+std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The options dialog's controls brought up to date (a __fastcall,
 // `dialog` in ECX). In a campaign or a skirmish (SessionClass::GameMode 0

@@ -5,6 +5,7 @@
 
 #include "runtime/timer.h"
 
+class SessionClass;
 class TargetClass;
 
 namespace Game {
@@ -240,6 +241,15 @@ extern unsigned ScrollFlags; // 0xABCE14
 // ('\\'); 0 once a chat is sent or the line is closed with Escape.
 // Named by behavior.
 extern int ChatAudience; // 0xABCE18
+
+// (?) Whether house `index` is among the chosen chat recipients
+// (SessionClass::ChatRecipients, 0xA8D108, indexed by house; the chat
+// (Message_Input) and the taunt command read it in line). Past the eight
+// bytes the executable reads the session's bytes that follow (LANTaunts,
+// WOLTaunts, LastMessage's, the flag word at +0x1FBC and the two message
+// animation flags), which are answered here; past those, false. Not a
+// function of the executable.
+bool IsRecipient(SessionClass const & session, int index);
 
 // (?) The view's scroll step (21) and its multiplier while a force-select
 // key is held (2.5). Named by behavior.

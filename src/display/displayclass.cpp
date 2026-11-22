@@ -52,6 +52,13 @@ void DisplayClass::FoundationBoundsSize(CellStruct * result, CellStruct const * 
 	*result = size;
 }
 
+// gamemd 0x4AEBF0 DisplayClass::~DisplayClass() (deleting)
+DisplayClass::~DisplayClass()
+{
+	// MapClass::~MapClass (0x5652C0) runs after this empty body; `delete`
+	// frees the object (the flag's bit 0).
+}
+
 // gamemd 0x4A8730 DisplayClass::DisplayClass()
 DisplayClass::DisplayClass()
 {

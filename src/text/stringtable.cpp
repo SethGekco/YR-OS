@@ -125,6 +125,31 @@ void StringTable::Unload()
 	// Quirk: LabelCount, ValueCount and MaxLabelLen keep their values.
 }
 
+int StringTable::Jabber = 0;      // 0xB1CF84
+int StringTable::ShowStrings = 0; // 0xB1CF60
+
+// gamemd 0x734F50 StringTable::Set_Jabber(int) (?)
+void StringTable::Set_Jabber(int value)
+{
+	if (Jabber == value) {
+		return;
+	}
+	Unload();           // 0x734D30
+	Jabber = value;
+	LoadFile(FileName); // 0x7346A0; 0xB1CF68
+}
+
+// gamemd 0x734F80 StringTable::Set_Show_Strings(int) (?)
+void StringTable::Set_Show_Strings(int value)
+{
+	if (ShowStrings == value) {
+		return;
+	}
+	Unload();           // 0x734D30
+	ShowStrings = value;
+	LoadFile(FileName); // 0x7346A0; 0xB1CF68
+}
+
 // gamemd 0x734FD0 StringTable::GetIsLoaded()
 // (?) named by behavior, see the header
 bool StringTable::GetIsLoaded()

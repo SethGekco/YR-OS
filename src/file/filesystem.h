@@ -8,17 +8,17 @@ struct BytePalette;
 namespace FileSystem {
 
 // The theater's palette as a drawer (YRpp FileSystem::x_PAL): the ore,
-// vein and stone overlays are drawn through it. Set where the theater is
-// loaded (not converted); null until then.
+// vein and stone overlays are drawn through it. Made by the start-up
+// (Game::Init_Game, from TEMPERAT_PAL); null until then.
 extern ConvertClass * x_PAL; // 0x87F6B8
 
-// The units' drawer (YRpp FileSystem::UNITx_PAL; the start-up loader
-// 0x52BA60 also copies it to GRFTXT_TIBERIUM_PAL, 0x87F6BC). Not loaded by
-// converted code: null until then.
+// The units' drawer (YRpp FileSystem::UNITx_PAL), made by the start-up
+// (Game::Init_Game, from UNITSNO.PAL), which also copies it to
+// GRFTXT_TIBERIUM_PAL (0x87F6BC); null until then.
 extern ConvertClass * UNITx_PAL; // 0x87F6B4
 
 // GRFXTXT.SHP's palette (YRpp FileSystem::GRFXTXT_PAL), the file read
-// whole by 0x52BA60 (FileClass::ReadWholeFile) and turned into the
+// whole by Game::Init_Game (FileClass::ReadWholeFile) and turned into the
 // drawer GRFXTXT_Convert (tactical/tacticalclass.h). Null until loaded.
 extern BytePalette * GRFXTXT_PAL; // 0xA8F790
 

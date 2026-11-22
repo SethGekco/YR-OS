@@ -14,11 +14,13 @@ namespace Seam {
 // 2 for Yuri's Revenge, -1 for none.
 int Media_CurrentCDNumber(int timeout);
 
-// (?) The byte at 0x89E3A0: set by the command-line parser (0x52F620,
-// not converted) when the game is to run without CDs; ThemeClass::Play
-// then skips the disc check. Read only here. MERGE: belongs with the
-// command-line parser's globals (or platform/cd.h, which describes the
-// same byte for CD::ForceAvailable) once that is converted.
+// (?) The byte at 0x89E3A0: set by the command-line parser
+// (Game::Parse_Command_Line, 0x52F620, converted in wave 23a: any
+// argument holding -CD) when the game is to run without CDs;
+// ThemeClass::Play then skips the disc check. MERGE: belongs with the
+// command-line parser's globals (game/init.h) or platform/cd.h, which
+// describes the same byte for CD::ForceAvailable; kept here for its
+// readers.
 extern bool Media_NoCD;
 
 } // namespace Seam

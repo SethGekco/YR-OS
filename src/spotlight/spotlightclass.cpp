@@ -1,6 +1,7 @@
 #include "spotlight/spotlightclass.h"
 
 #include "graphics/surface.h"
+#include "runtime/pending.h"
 
 #include <new>
 
@@ -53,6 +54,12 @@ void SpotlightClass::UpdateAll()
 			spotlight->Update();
 		}
 	}
+}
+
+// pending 0x5FF420 SpotlightClass::Build_Cache() (?)
+void SpotlightClass::Build_Cache()
+{
+	return Pending::Call<void>(0x5FF420);
 }
 
 // gamemd 0x5FF800 SpotlightClass::FreeCache() (?)

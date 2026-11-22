@@ -35,6 +35,17 @@ OwnerDraw::WindowProcDict OwnerDraw::SubclassProcs(0x80, &OwnerDraw::HashWindow)
 template bool Dictionary<void *, std::uintptr_t>::FindValue(void * const &, std::uintptr_t **);
 // gamemd 0x624BE0 Dictionary<HWND, WNDPROC>::Expand() (?)
 template void Dictionary<void *, std::uintptr_t>::Expand();
+// gamemd 0x6249A0 Dictionary<HWND, WNDPROC>::Remove(HWND const &, WNDPROC *) (?)
+template bool Dictionary<void *, std::uintptr_t>::Remove(void * const &, std::uintptr_t *);
+// gamemd 0x624C80 Dictionary<HWND, WNDPROC>::KeyHash(HWND const &) const
+template unsigned Dictionary<void *, std::uintptr_t>::KeyHash(void * const &) const;
+// gamemd 0x625780 Dictionary<HWND, WNDPROC>::Shrink() (?)
+void OwnerDraw::Shrink_Window_Procs(WindowProcDict & table)
+{
+	if (static_cast<unsigned>(table.MinTableSize) < table.TableSize && !table.KeepSize) { // jbe; cmp byte 1
+		table.Shrink();
+	}
+}
 
 int OwnerDraw::ExtraClassesRegistered = 0; // 0xAC48CC
 

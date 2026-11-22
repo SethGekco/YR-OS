@@ -173,6 +173,9 @@ void TestMovementZone()
 
 	IsometricTileTypeClass::BridgeSet = savedBridge;
 	IsometricTileTypeClass::WoodBridgeSet = savedWood;
+	// The map's destructor (0x5652C0) frees LevelAndPassability: the
+	// test's own entries are taken back first.
+	zones->LevelAndPassability = nullptr;
 }
 
 // Makes the scenario's next random number `value`.

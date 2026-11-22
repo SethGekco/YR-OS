@@ -9,8 +9,9 @@
 // 0x5D0580, the middle range's, real since wave 22b) is seen through its
 // fields: with a sound device (CallBackProbe::ClockProbe lends a stand-in)
 // it takes the key's text as its name (a quirk) and the volume from the
-// value's second token. The mouse hold (0x622610) is the middle range's:
-// its seam is recorded. Expected values by hand from the disassembly.
+// value's second token. The mouse hold (Mouse_Release_Hold 0x622610, real
+// since wave 23a) is seen through MouseHolds and the probe mouse's capture
+// slots. Expected values by hand from the disassembly.
 // VERIFIES 0x4F2C70
 // VERIFIES 0x4F3140
 // VERIFIES 0x4F3B80
@@ -371,7 +372,18 @@ public:
 	}
 	void func_3C(Surface *, bool) override {}
 	void func_40(Surface *, bool) override {}
+	bool IsCaptured() const override
+	{
+		events.push_back("captured?");
+		return Held;
+	}
+	void CaptureMouse() override
+	{
+		events.push_back("capture");
+		Held = true;
+	}
 	Point2D At{0, 0};
+	bool Held = false;
 };
 
 // Keys put in the queue at the first pass of the idle work (Engine.Run's
@@ -388,12 +400,7 @@ void TestRun()
 	InputManagerClass input;
 	InputManagerClass * const savedInput = InputManagerClass::Instance;
 	InputManagerClass::Instance = &input;
-	int holds = 0;
-	Pending::Handler hold(0x622610, [&]() -> int {
-		events.push_back("hold released");
-		++holds;
-		return 0;
-	});
+	int const savedHolds = MouseHolds;
 	CallBackProbe::Probe idle{[]() {
 		if (pending) {
 			for (unsigned short key : later) {
@@ -418,11 +425,12 @@ void TestRun()
 	mouse.At = Point2D{0, 0};
 	later = {0x1B};
 	pending = true;
+	MouseHolds = 1;
 	events.clear();
 	Check("run: the key's item", menu->Run() == 22);
 	Check("run: the key's order", events == Log{"hide", "show", "y", "x", "a at? 0,0", "b at? 0,0", "hide", "show",
-		"y", "x", "a key? 27", "b key? 27", "b selected 1", "b activated", "hold released"});
-	Check("run: one hold released", holds == 1);
+		"y", "x", "a key? 27", "b key? 27", "b selected 1", "b activated", "captured?", "capture"});
+	Check("run: the last hold released", MouseHolds == 0 && mouse.Held);
 	events.clear();
 	delete menu;
 
@@ -432,10 +440,12 @@ void TestRun()
 	mouse.At = Point2D{15, 12};
 	later = {1, 15, 12};
 	pending = true;
+	MouseHolds = 0;
 	events.clear();
 	Check("run: the clicked item", menu->Run() == 21);
 	Check("run: hover, then click", events == Log{"hide", "show", "y", "x", "a at? 15,12", "a selected 1", "hide",
-		"show", "y", "x", "a at? 15,12", "a activated", "hold released"});
+		"show", "y", "x", "a at? 15,12", "a activated", "captured?"});
+	Check("run: no hold to release", MouseHolds == 0);
 	events.clear();
 	delete menu;
 
@@ -445,11 +455,13 @@ void TestRun()
 	mouse.At = Point2D{55, 15};
 	later = {0x58, 0x0D};
 	pending = true;
+	MouseHolds = 3;
 	events.clear();
 	Check("run: enter", menu->Run() == 22);
 	Check("run: an unknown key, then enter", events == Log{"hide", "show", "y", "x", "a at? 55,15", "b at? 55,15",
 		"b selected 1", "hide", "show", "y", "x", "a key? 88", "b key? 88", "hide", "show", "y", "x", "a at? 55,15",
-		"b at? 55,15", "b activated", "hold released"});
+		"b at? 55,15", "b activated"});
+	Check("run: holds left", MouseHolds == 2);
 	events.clear();
 	delete menu;
 
@@ -459,15 +471,18 @@ void TestRun()
 	mouse.At = Point2D{52, 12};
 	later = {0x241};
 	pending = true;
+	MouseHolds = 1;
+	mouse.Held = false;
 	events.clear();
 	Check("run: a shortcut after hovering elsewhere", menu->Run() == 21);
 	Check("run: the selection follows the key", events == Log{"hide", "show", "y", "x", "a at? 52,12", "b at? 52,12",
 		"b selected 1", "hide", "show", "y", "x", "a key? 577", "b selected 0", "a selected 1", "a activated",
-		"hold released"});
-	Check("run: four holds released", holds == 4);
+		"captured?", "capture"});
+	Check("run: captured again", MouseHolds == 0 && mouse.Held);
 	events.clear();
 	delete menu;
 
+	MouseHolds = savedHolds;
 	InputManagerClass::Instance = savedInput;
 	WWMouseClass::Instance = savedMouse;
 }

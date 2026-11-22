@@ -34,6 +34,18 @@ public:
 	// without one) through Game::CenterWindowIn. A __fastcall.
 	static void CenterWindow(void * window);
 
+	// (?) A dialog's WM_HELP: Windows Help (WinHelpA, HELP_WM_HELP) from
+	// SUN.HLP for the window the HELPINFO at `info` names (its +0x0C,
+	// hItemHandle), with that window's context help id. A __fastcall
+	// (`info` in ECX). Named by behavior.
+	static void Help_Popup(void const * info);
+
+	// (?) A dialog's WM_CONTEXTMENU: Windows Help (WinHelpA,
+	// HELP_CONTEXTMENU) from SUN.HLP for `window` with the pair {its control
+	// id (GetWindowLongA GWL_ID), its context help id} and the two closing
+	// zeros. A __fastcall (`window` in ECX). Named by behavior.
+	static void Help_Context_Menu(void * window);
+
 	// (?) Adds `window` to ModelessDialogs (DynamicVectorClass::AddItem in
 	// line: nothing when the list is full and may not grow). Named by
 	// behavior. A __fastcall.

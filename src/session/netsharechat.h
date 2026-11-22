@@ -54,4 +54,15 @@ void Print_To_Chat_Output(int color, WideChar const * format, ...);
 // (?) As Print_To_Chat_Output, to control 0x5B5.
 void Print_To_Chat_Output_5B5(int color, WideChar const * format, ...);
 
+// (?) A dot added to the chat output (control 0x53F of the top dialog that
+// has one, as Print_To_Chat_Output finds it; nothing without one): the
+// last line's text (Get_List_Item_Wide_Text of the last item, LB_GETCOUNT
+// less one; none for an empty box), when shorter than 36 characters, is
+// taken out (LB_DELETESTRING) and added again with L"." (0x831774)
+// appended; a longer one is left and L"." added as a line of its own.
+// Added with List_Add_Text (colour -1: none), then the box invalidated
+// (InvalidateRect, the whole box, no erase). Quirk kept: an empty box gets
+// LB_DELETESTRING with index -1 (it answers LB_ERR). Named by behavior.
+void Add_Chat_Dot();
+
 } // namespace NetShare

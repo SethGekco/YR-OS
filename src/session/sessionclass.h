@@ -668,8 +668,18 @@ public:
 	// the last line whose house was not defeated (left as it was when
 	// every house was). Named by behavior.
 	CampaignScoreType Scores[8];   // +0x1FC4  0xA8D1FC
+	// (?) Counted up when a network or skirmish game ends without
+	// playing a recording back (Do_Win 0x685670, Do_Lose 0x685DC0);
+	// nothing converted reads it. Named after its offset.
+	int unknown_2344 = 0;          // +0x2344  0xA8D57C
 	int ScoreCount = 0;            // +0x2348  0xA8D580
 	int ScoreSurvivor = 0;         // +0x234C  0xA8D584
+	// (?) The column of the score table's four-word columns (Lost, Kills,
+	// Built, Score of each line) the current mission writes: 0 to 3.
+	// The scenario's start moves it on (0x685670, 0x685DC0); the main
+	// menu (0x52D9A0) and MPCooperativeClass slot 40 set that column of
+	// the first four lines' Kills to -1. Named by behavior.
+	int ScoreColumn = 0;           // +0x2350  0xA8D588
 	// (?) Whether the taunts are on in a LAN game and in an Internet game
 	// (in YRpp's unknown_8AA), by their RA2MD.INI keys LANTaunts and
 	// WOLTaunts. Named by behavior.

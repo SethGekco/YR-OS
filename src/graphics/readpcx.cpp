@@ -3,6 +3,7 @@
 #include "drawing/drawing.h"
 #include "file/ccfileclass.h"
 #include "graphics/surface.h"
+#include "runtime/pending.h"
 
 #include <cstring>
 #include <new>
@@ -257,4 +258,10 @@ Surface * Read_PCX_File(CCFileClass * file, void * palette, void * buffer, int s
 	}
 	file->Close(); // slot 13
 	return surface;
+}
+
+// pending 0x7B05C0 Write_PCX_File(CCFileClass *, Surface *, BytePalette *) (?)
+int Write_PCX_File(CCFileClass * file, Surface * surface, BytePalette * palette)
+{
+	return Pending::Call<int>(0x7B05C0, file, surface, palette);
 }

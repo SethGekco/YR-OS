@@ -124,6 +124,21 @@ public:
 	// grid (a record other than (0, 0); (0, 0) after 200 records) with the
 	// fit PlaceTechBuilding asks, and deleted when it never fits.
 	void PlaceTechBuildings();
+	// (?) The towns and roads (0x5A5020, src/mapseed/rmgtowns.cpp):
+	// (UrbanPresence + 0.32) * 3 of them, at random blank cells of the
+	// grid; a town (RMG::GrowTown, PaveTown, PlaceTownBuildings,
+	// PlaceTownPeople, LayMiscPave) when 1 - UrbanPresence is at most a
+	// draw in [0, 1], else a dirt road with abandoned buildings and
+	// civilians beside it; ten town rounds at most.
+	void CreateTowns();
+	// (?) 8 .. 12 abandoned buildings (ABAN01 .. ABAN15 outside the
+	// temperate theater, CA0001 .. CA0021) on blank ground at the level of
+	// `at` within 7 cells of it (0x5A82E0).
+	void PlaceRoadsideBuildings(CellStruct const * at);
+	// (?) Lamps (GALITE, owned by "Special") round each start: 2 for Time
+	// 2, 4 for Time 3, 2048 leptons from the waypoint at a drawn turn, up
+	// to 21 turns tried (0x5A91E0; no caller in the executable).
+	void PlaceStartLamps();
 	// (?) The ore and gems (0x5A23A0, src/mapseed/rmgtiberium.cpp): for
 	// each region with SpareStarts, Tiberium % of the way from
 	// RMGMinimumTiberium to RMGMaximumTiberium times its starts (at least

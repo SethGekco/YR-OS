@@ -264,6 +264,14 @@ bool FillShoreGap(MapClass & map, CellClass * cell, int region, bool anyRegion);
 // neighbours' masks worked out again.
 void ClearThinWater(MapClass & map, CellClass * cell, int region, bool setRegion);
 
+// (?) Marks the area reached from `start` (0x585930, a MapClass
+// __thiscall; src/mapseed/rmgarea.cpp): every record's +0x49 and +0x4A
+// cleared, then the legal cells joined to `start` through the eight
+// neighbours that are blank and of the start cell's level (wet, with
+// `water`) get +0x49, and every legal cell within one of them (or of
+// `start`) +0x4A.
+void MarkArea(MapClass & map, CellStruct const * start, bool water);
+
 // (?) Lays a shore piece at `cell` (0x57ACF0, a MapClass __thiscall):
 // `mode` 1 for a blank cell beside water (ShoreMask mode 0; the piece laid
 // over blank cells only), 2 for any cell that is not a water tile

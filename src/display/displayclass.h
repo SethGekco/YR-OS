@@ -42,6 +42,11 @@ public:
 	// and the word at 0x8A0418 (nothing reads it) zero.
 	DisplayClass();
 
+	// The display layer adds nothing to destroy: its deleting destructor
+	// (slot 4 of vtable 0x7E6114) runs MapClass's (0x5652C0) and frees the
+	// object with flag 1.
+	~DisplayClass();
+
 	// Marks (or unmarks) the cells of the foundation being placed, centred
 	// on `center`, as holding a building; cells off the map are skipped and
 	// the zero cell means no placement.

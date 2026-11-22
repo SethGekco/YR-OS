@@ -42,8 +42,8 @@ void CopyVoxelRampMatrix(Matrix3D * out, int ramp);
 
 // (?) Four matrices a voxel body is turned by when it bounces off a cliff,
 // one per direction: a zero-initialized table at 0xB450B8 (beside
-// VoxelRampMatrix) that start-up code (0x754CB0, not converted) fills.
-// Named by behavior.
+// VoxelRampMatrix) that Init_Voxel_Tables (0x754CB0,
+// graphics/voxeltables.h) fills. Named by behavior.
 extern Matrix3D VoxelCliffMatrix[4];
 
 // (?) Copies VoxelCliffMatrix[direction] to `out` and returns it; a

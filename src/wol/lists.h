@@ -16,6 +16,27 @@
 
 namespace WOL {
 
+// (?) A name's scalar deleting destructor (0x7AD2F0, 0x7AD310, 0x7AD330
+// and 0x7AD350, four identical 30-byte copies, a __thiscall with the flag
+// on the stack): ~Wstring (0x7B46F0), then operator delete (0x7C8B3D) when
+// bit 0 of `flags` is set. The executable's inlined List<Wstring> code
+// calls a copy with 0 to destroy an element; Destroy_Element below does
+// so for every List<Wstring>. The answer is `name`. Wave 23w. Named by
+// behavior.
+Wstring * Destroy_Name(Wstring * name, unsigned flags);
+
+// Not a game function: how a List destroys an element (its destructor;
+// for a Wstring the executable's out-of-line Destroy_Name with 0).
+template<class T>
+inline void Destroy_Element(T & item)
+{
+	item.~T();
+}
+inline void Destroy_Element(Wstring & item)
+{
+	Destroy_Name(&item, 0);
+}
+
 template<class T>
 struct List
 {
@@ -78,12 +99,24 @@ struct List
 		return true;
 	}
 
+	// (?) The address of element `index` into `*out`: true; false (`*out`
+	// left as it was) for an index outside 0 to Count - 1. Named by
+	// behavior. (Wave 23w.)
+	bool Peek(T ** out, int index) const
+	{
+		if (index < 0 || index >= Count) {
+			return false;
+		}
+		*out = Items + index;
+		return true;
+	}
+
 	// (?) Each element destroyed in turn and Count 0; the block and
 	// Capacity stay. Named by behavior.
 	void Clear()
 	{
 		for (int i = 0; i < Count; ++i) {
-			Items[i].~T();
+			Destroy_Element(Items[i]);
 		}
 		Count = 0;
 	}
@@ -103,7 +136,7 @@ struct List
 		if (index >= Count) {
 			index = Count - 1;
 		}
-		Items[index].~T();
+		Destroy_Element(Items[index]);
 		std::memmove(static_cast<void *>(Items + index), static_cast<void const *>(Items + index + 1),
 			static_cast<std::size_t>(Count - (index + 1)) * sizeof(T)); // 0x7CA090
 		--Count;
@@ -180,6 +213,18 @@ extern List<Wstring> TeamQueries;   // 0xB777A0
 extern List<Wstring> LocaleQueries; // 0xB765F8
 extern int LastTeamQueryTime;       // 0xB76180
 extern int LastLocaleQueryTime;     // 0xB7617C
+
+// (?) The buddies still to be looked for (0xB76980; zeroed by the
+// start-up initializer 0x77C940): Find_Next_Buddy fills it from Buddies
+// and asks for them one at a time from the front. Wave 23w. Named by
+// behavior.
+extern List<Wstring> BuddyFinds; // 0xB76980
+
+// (?) The servers the chat object last listed (0xB778D8, TServer
+// records; zeroed by the start-up initializer 0x77B900, its atexit
+// destructor 0x77B920 not converted): the server list's sink fills it,
+// the login picks ServerIndex from it. Named by behavior. (Wave 23w.)
+extern List<TServer> Servers; // 0xB778D8
 
 // (?) The channel list types asked of the chat object, oldest first
 // (0xB76520; zeroed by the start-up initializer 0x77BA00):

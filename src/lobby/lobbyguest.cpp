@@ -9,6 +9,7 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/modemlobby.h"
+#include "pending/seams_dialogs.h"
 #include "platform/dialogcontrol.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -165,6 +166,26 @@ void NetShare::Send_Chat_Line(void * dialog, int color, int packetColor)
 		IPXManagerClass::Instance.Send_Global_Message(&packet, 0x1C7, 1,
 			reinterpret_cast<IPXAddressClass const *>(nodes.Items[i]->Address), 0, 0); // +0x28; 0xA8E9C0, 0x5410F0
 		Game::CallBack(); // 0x48D080
+	}
+}
+
+// gamemd 0x5E3630 NetShare::Ask_For_Accept() (?)
+void NetShare::Ask_For_Accept()
+{
+	SessionClass & session = SessionClass::Instance;
+	if (session.GameMode == 3) { // 0xA8B238, a LAN game
+		GlobalPacketType packet; // 0x71 dwords, a word and a byte zeroed
+		packet.Command = 0x28;  // the host asks for acceptance
+		Copy_Narrow(reinterpret_cast<unsigned char *>(packet.Name), sizeof packet.Name, session.Handle); // 0xA8B380; strcpy in line
+		// To every node but the first (this computer); the count read once.
+		int const count = NodeNameType::Array.Count; // 0xA8DA84
+		for (int i = 1; i < count; ++i) {
+			IPXManagerClass::Instance.Send_Global_Message(&packet, 0x1C7, 1,
+				reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[i]->Address), 0, 0); // +0x28; 0xA8E9C0, 0x5410F0
+			Game::CallBack(); // 0x48D080
+		}
+	} else if (session.GameMode == 4) { // online
+		Seam::WOL_Request_Accept(); // 0x7A2730
 	}
 }
 

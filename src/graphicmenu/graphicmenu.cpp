@@ -4,7 +4,6 @@
 #include "file/ccfileclass.h"
 #include "graphics/surface.h"
 #include "ini/iniclass.h"
-#include "pending/seams_lower.h"
 #include "shell/msanim.h"
 #include "shell/msfont.h"
 #include "theme/themeclass.h"
@@ -779,7 +778,7 @@ int GraphicMenu::Run()
 	if (current != nullptr) {
 		current->Activate(&Engine); // slot 3
 	}
-	Seam::Mouse_Release_Hold(); // 0x622610
+	Mouse_Release_Hold(); // 0x622610
 	theme.Queue(-3); // 0x720B20
 	return current != nullptr ? current->ID : -1; // +0x04
 }

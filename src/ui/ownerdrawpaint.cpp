@@ -3,6 +3,7 @@
 #include "bitfont/bitfont.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
+#include "runtime/fpu.h"
 #include "runtime/wstring.h"
 
 #include <cstddef>
@@ -270,6 +271,44 @@ bool OwnerDraw::DrawTooltip(bool captureBackground)
 	rect.Height -= 2;
 	DrawBeveledBorder(DSurface::Primary, &rect, 1, -1); // 0x6208F0
 	return true;
+}
+
+// gamemd 0x620F60 OwnerDraw::DrawPlainText(Surface *, wchar_t const *, RECT *, BitFont *, COLORREF) (?)
+int OwnerDraw::DrawPlainText(Surface * surface, WideChar const * text, LTRBStruct * rect, BitFont * font, unsigned color)
+{
+	unsigned const pixel = PixelOf(color);
+	int const left = rect->Left;
+	int const top = rect->Top;
+	int const width = rect->Right - left;
+	int const height = rect->Bottom - top;
+	if (font == nullptr) {
+		font = BitFont::Instance; // 0x89C4D0
+	}
+	font->SetField41(true);                             // 0x433C90
+	font->SetBounds(rect);                              // 0x433CA0
+	font->SetColor(static_cast<unsigned short>(pixel)); // 0x433C70
+	BitText::Instance.DrawText(font, surface, text, left, top, width, height, 0, 0, 0); // 0x434CD0, 0x89C4B8
+	return 0;
+}
+
+// gamemd 0x621150 OwnerDraw::Notch_Factor(int) (?)
+double OwnerDraw::Notch_Factor(int value)
+{
+	int const marks[3] = {0x2B, 0x80, 0xD5};
+	double factor = 1.0f; // 0x7E2AC8
+	for (int const mark : marks) {
+		int distance;
+		if (value > mark - 16 && value <= mark) {
+			distance = mark - value;
+		} else if (value > mark && value <= mark + 16) {
+			distance = value - mark;
+		} else {
+			continue;
+		}
+		// fild, fmul 1/16, fmul 0.6f, fadd 0.4f (0x7EF718, 0x7EF714, 0x7EF710)
+		factor = FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Multiply(distance, 0.0625f), 0.6f), 0.4f);
+	}
+	return factor;
 }
 
 // gamemd 0x621040 OwnerDraw::DrawWideText(Surface*, const wchar_t*, RECT*, BitFont*, COLORREF, int, int, int, int, int)

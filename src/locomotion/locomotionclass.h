@@ -369,9 +369,11 @@ public:
 struct Quaternion;
 
 // (?) The 21 slope rotations as quaternions, beside VoxelRampMatrix: a
-// zero-initialized table at 0xB43188 that start-up code (0x754B70, not
-// converted) fills. Named by behavior. MERGE: belongs with VoxelRampMatrix
-// in graphics/matrix3d.
+// table at 0xB43188 that the executable's static initializer (0x754B70,
+// not converted) sets to (0, 0, 0, 1) and Init_Voxel_Tables (0x754CB0,
+// graphics/voxeltables.h) fills, all 21 entries. Here it starts zero.
+// Named by behavior. MERGE: belongs with VoxelRampMatrix in
+// graphics/matrix3d.
 extern Quaternion VoxelRampQuaternion[21];
 
 // (?) The slope matrix part way from ramp `from` to ramp `to`: for the same

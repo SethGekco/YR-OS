@@ -628,19 +628,22 @@ void TestSendPort()
 {
 	SessionClass & session = SessionClass::Instance;
 	OpenRows();
-	std::memset(session.unknown_2E18, 0, sizeof(session.unknown_2E18));
+	std::memset(session.SendPorts, 0, sizeof(session.SendPorts));
 	WOL::Set_Player_Send_Port("host", 0x1234);
-	Check("port: row 1's word", WOL::Row_Send_Port(1) == 0x1234 && session.unknown_2E18[0] == 0x12340000
-		&& session.unknown_2E18[1] == 0);
+	Check("port: row 1's word", WOL::Row_Send_Port(1) == 0x1234 && session.SendPorts[0] == 0
+		&& session.SendPorts[1] == 0x1234 && session.SendPorts[2] == 0 && session.SendPorts[3] == 0);
 	WOL::Set_Player_Send_Port("Nobody", 0x4321);
-	Check("port: unknown name, nothing", session.unknown_2E18[0] == 0x12340000 && session.unknown_2E18[1] == 0
-		&& session.unknown_2E18[2] == 0 && session.unknown_2E18[3] == 0);
+	bool others = session.SendPorts[0] == 0 && session.SendPorts[1] == 0x1234;
+	for (int row = 2; row < 8; ++row) {
+		others = others && session.SendPorts[row] == 0;
+	}
+	Check("port: unknown name, nothing", others);
 	// The first row of a name.
 	Name3 = Nodes[2];
 	session.PlayerRowNodes[3] = &Name3;
 	WOL::Set_Player_Send_Port("Guest", 0xBEEF);
 	Check("port: the first row of the name", WOL::Row_Send_Port(2) == 0xBEEF && WOL::Row_Send_Port(3) == 0);
-	std::memset(session.unknown_2E18, 0, sizeof(session.unknown_2E18));
+	std::memset(session.SendPorts, 0, sizeof(session.SendPorts));
 	ClearRows();
 }
 

@@ -116,6 +116,9 @@ void IndexClass<T>::Clear()
 // gamemd 0x52B570 IndexClass<T>::Increase_Table_Size(int)
 // (The voxel shadow cache's copy, TechnoClass::DrawVoxelShadow's table.)
 // gamemd 0x710750 IndexClass<T>::Increase_Table_Size(int)
+// (The hot keys' copy, CommandClass::Hotkeys; Game::Load_Keyboard_Settings
+// grows the table with it.)
+// gamemd 0x538B80 IndexClass<T>::Increase_Table_Size(int)
 template<class T>
 bool IndexClass<T>::Increase_Table_Size(int amount)
 {
@@ -140,6 +143,8 @@ bool IndexClass<T>::Increase_Table_Size(int amount)
 }
 
 // gamemd 0x52B0A0 IndexClass<T>::Add_Index(int const &, T const &)
+// (The hot keys' copy, Game::Init_Commands.)
+// gamemd 0x5387D0 IndexClass<T>::Add_Index(int const &, T const &)
 template<class T>
 bool IndexClass<T>::Add_Index(int id, T const & data)
 {

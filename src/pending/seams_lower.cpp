@@ -1,6 +1,6 @@
 #include "pending/seams_lower.h"
 
-#include "runtime/pending.h"
+#include "ui/gamecontrolsdialog.h"
 
 // (0x7B84D0 WWMouseClass::UpdateActive had a forwarder here; converted in
 // wave 20a.)
@@ -16,15 +16,15 @@
 // and play, had forwarders here; converted in wave 22b by the middle range,
 // the graphic menu items call them directly.)
 
-// pending 0x622610 Mouse_Release_Hold() (?)
-int Seam::Mouse_Release_Hold()
-{
-	return Pending::Call<int>(0x622610);
-}
+// (0x622610 Mouse_Release_Hold had a forwarder here; converted in wave
+// 23a.)
 
-// pending 0x4E1FE0 GameControls_Procedure(HWND, UINT, WPARAM, LPARAM) (?)
+// (0x4E1FE0, the "Game Controls" dialog's procedure, had a pending
+// forwarder here; converted in wave 23a by the dialogs pass as
+// GameControlsDialog::Procedure. The forwarder now makes the real call:
+// GameControlsDialog::Run still hands this address to BeginDialog.)
 std::intptr_t Seam::GameControls_Procedure(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x4E1FE0, dialog, message, wParam, lParam);
+	return GameControlsDialog::Procedure(dialog, message, wParam, lParam); // 0x4E1FE0
 }

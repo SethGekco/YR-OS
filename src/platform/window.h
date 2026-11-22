@@ -87,4 +87,30 @@ extern std::intptr_t (*SendMessageHandler)(void * window, unsigned message, std:
 int Message_Box(void * window, char const * text, char const * caption, unsigned type);
 extern int (*MessageBoxHandler)(void * window, char const * text, char const * caption, unsigned type);
 
+// Stand-ins for the rest of the kernel and window calls the program's
+// start (System::WinMain 0x6BB9A0, wave 23a) makes: OpenMutexA (0x7E114C,
+// MUTEX_ALL_ACCESS 0x1F0001, not inheritable), WaitForSingleObject
+// (0x7E11DC; the thread code reaches the same import through
+// Platform::Thread_Wait, platform/thread.h) on such a mutex, FindWindowA
+// (0x7E1448) by class name and title (either null), SetCurrentDirectoryA
+// (0x7E1148) and SetUnhandledExceptionFilter (0x7E1144). Each goes to
+// the handler a test installs. Without one: no mutex of that name exists
+// (null), a wait ends at once with the object signalled (0,
+// WAIT_OBJECT_0), no window is found (null), the directory is left as it
+// is (the host program is started in the game's directory) with success
+// (1), and the filter is only remembered (the host has no structured
+// exceptions to hand it): Exception_Filter answers the last one set
+// (null before any).
+void * Open_Mutex(char const * name);
+unsigned Wait_For_Object(void * handle, unsigned milliseconds);
+void * Find_Window(char const * className, char const * title);
+int Set_Current_Directory(char const * path);
+using Unhandled_Filter = int (*)(void const * pointers);
+void Set_Unhandled_Exception_Filter(Unhandled_Filter filter);
+Unhandled_Filter Exception_Filter();
+extern void * (*OpenMutexHandler)(char const * name);
+extern unsigned (*WaitForObjectHandler)(void * handle, unsigned milliseconds);
+extern void * (*FindWindowHandler)(char const * className, char const * title);
+extern int (*SetCurrentDirectoryHandler)(char const * path);
+
 } // namespace Platform

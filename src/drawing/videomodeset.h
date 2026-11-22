@@ -106,3 +106,30 @@ public:
 	// Named by behavior.
 	static bool Disposed; // 0xB0BCF5
 };
+
+// (?) The video check WinMain makes before the window (0x4A3BF0, a
+// __fastcall with a bool in CL that is never read): `mov al, 1` (its body
+// is compiled out). True. Named by behavior.
+bool Video_Check_Stub(bool unused);
+
+// (?) DirectDraw made ready for the game window (0x4A3FD0): when there is
+// no DirectDraw object one is made (DirectDrawCreate); a failure is
+// reported (Report_DirectDraw_Error) and nothing more done; otherwise its
+// cooperative level is set for the game window, normal when windowed (8),
+// else exclusive and full screen (0x11), a failure reported. Nothing with
+// an object already. The log lines ("Prep direct draw", "Leaving
+// Prep_Direct_Draw") are dropped. Named by behavior.
+void Prep_Direct_Draw();
+
+// (?) The DirectDraw object let go (0x4A40C0): when there is one, Release
+// (+0x08) answers the references left; any is reported
+// (Report_DirectDraw_Error; quirk kept: a count reported as an error code)
+// and Platform::DirectDraw set to null. Unlike DirectDrawWrap::Restore the
+// display mode is not given back. Named by behavior.
+void Release_Direct_Draw();
+
+// (?) The video memory in bytes (0x4A4130, 439 bytes; not converted): the
+// DirectDraw object's total video memory (GetAvailableVidMem), the object
+// made for the question when there is none. WinMain picks the default
+// screen size by it. Named by behavior.
+unsigned Video_Memory_Size();

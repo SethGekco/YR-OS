@@ -96,4 +96,45 @@ int Message_Box(void * window, char const * text, char const * caption, unsigned
 	return MessageBoxHandler != nullptr ? MessageBoxHandler(window, text, caption, type) : 1;
 }
 
+void * (*OpenMutexHandler)(char const * name) = nullptr;
+unsigned (*WaitForObjectHandler)(void * handle, unsigned milliseconds) = nullptr;
+void * (*FindWindowHandler)(char const * className, char const * title) = nullptr;
+int (*SetCurrentDirectoryHandler)(char const * path) = nullptr;
+
+namespace {
+
+Unhandled_Filter LastFilter = nullptr;
+
+} // namespace
+
+void * Open_Mutex(char const * name)
+{
+	return OpenMutexHandler != nullptr ? OpenMutexHandler(name) : nullptr;
+}
+
+unsigned Wait_For_Object(void * handle, unsigned milliseconds)
+{
+	return WaitForObjectHandler != nullptr ? WaitForObjectHandler(handle, milliseconds) : 0;
+}
+
+void * Find_Window(char const * className, char const * title)
+{
+	return FindWindowHandler != nullptr ? FindWindowHandler(className, title) : nullptr;
+}
+
+int Set_Current_Directory(char const * path)
+{
+	return SetCurrentDirectoryHandler != nullptr ? SetCurrentDirectoryHandler(path) : 1;
+}
+
+void Set_Unhandled_Exception_Filter(Unhandled_Filter filter)
+{
+	LastFilter = filter;
+}
+
+Unhandled_Filter Exception_Filter()
+{
+	return LastFilter;
+}
+
 } // namespace Platform

@@ -49,6 +49,23 @@ public:
 	void Pack_Image(unsigned char * image) const override;
 	void Unpack_Image(unsigned char const * image) override;
 
+	// Slot 25 (+0x64): the vehicle's keys after TechnoTypeClass's
+	// (ini->Reset first; TechnoTypeClass's false is the answer). From the
+	// type's section: CrateGoodie, DeployToFire, IsSimpleDeployer,
+	// Harvester, Weeder; SpeedType (an unset -1 first becomes Track for a
+	// Crusher, else Wheel); IsTilter, CarriesCrate; HasTurret set to
+	// !Turret; TooBigToFitUnderBridge, HalfDamageSmokeLocation;
+	// unknown_int_398 15, 10 for a harvester or weeder. From the image's
+	// section in the art INI: UseTurretShadow, WalkFrames, FiringFrames.
+	// Passive, MovementRestrictedTo, CanBeach, the visceroid flags,
+	// NonVehicle; the art's frame keys, each unset start frame worked out
+	// from the counts first (see the body); FiringSyncFrame0/1 (art),
+	// BurstDelay0..3, AltImage (its shape fetched again, with ".SHP"); for
+	// the type named FV the 17 <name>TurretIndex / <name>TurretWeapon
+	// pairs (SetTurretWeapon). True. The argument is a CCINIClass in the
+	// executable.
+	bool LoadFromINI(INIClass * ini) override;
+
 	// Slot 27 (+0x6C), YRpp vt_entry_6C: `source`, raised to the ground
 	// under it when it is below (MapClass::GetZPos).
 	CoordStruct * vt_entry_6C(CoordStruct * dest, CoordStruct * source) const override;
@@ -126,7 +143,7 @@ public:
 	bool Harvester = false;                 // +0xE0E
 	bool Weeder = false;                    // +0xE0F
 	bool unknown_E10 = false;               // +0xE10  YRpp's name; UpdateFiring reads it
-	bool HasTurret = false;                 // +0xE11  YRpp: not read from the INIs
+	bool HasTurret = false;                 // +0xE11  YRpp's name; LoadFromINI sets it to !Turret (+0xCA1)
 	bool DeployToFire = false;              // +0xE12  the unit fires only deployed
 	bool IsSimpleDeployer = false;          // +0xE13
 	bool IsTilter = false;                  // +0xE14  the INI constructor's value is true

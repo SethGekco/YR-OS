@@ -547,6 +547,15 @@ public:
 	// true. Named by behavior.
 	bool Read_Basic(CCINIClass & ini);
 
+	// (?) The map writer's [Basic] (emptied first), [Header] (the usable
+	// cells' extent and the first eight start waypoints in 60 x 30 pixel
+	// columns and rows), [SpecialFlags], [VariableNames] (emptied first),
+	// [Ranking] and [Lighting] (emptied first; the integer levels as
+	// fractions); the campaign keys (Player, the movies, CarryOverMoney,
+	// ...) only when not `multiplayer`. Always true. See writebasic.cpp.
+	// Named after Read_Basic.
+	bool Write_Basic(CCINIClass & ini, bool multiplayer);
+
 	// (?) The multiplayer starting units (a __fastcall static, `official`
 	// in CL; "Creating %d units"): see readscenario.cpp. Named by behavior.
 	static void Create_Units(bool official);

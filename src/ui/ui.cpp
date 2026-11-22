@@ -70,6 +70,34 @@ void UI::CenterWindow(void * window)
 	}
 }
 
+namespace {
+
+char const HelpFile[] = "SUN.HLP"; // 0x849E2C
+
+} // namespace
+
+// gamemd 0x776880 UI::Help_Popup(HELPINFO *) (?)
+void UI::Help_Popup(void const * info)
+{
+	// HELPINFO: cbSize, iContextType, iCtrlId, then hItemHandle at +0x0C
+	// (a 32-bit handle in the executable's structure).
+	std::uint32_t handle = 0;
+	std::memcpy(&handle, static_cast<unsigned char const *>(info) + 0x0C, sizeof handle);
+	void * const item = reinterpret_cast<void *>(static_cast<std::uintptr_t>(handle));
+	Platform::Win_Help(item, HelpFile, 8, Platform::Get_Window_Context_Help_Id(item)); // 0x7E1434 HELP_WM_HELP; 0x7E1430
+}
+
+// gamemd 0x7768A0 UI::Help_Context_Menu(HWND) (?)
+void UI::Help_Context_Menu(void * window)
+{
+	// The HELP_CONTEXTMENU array: the control id and its help id, then two
+	// zero words ending the list.
+	std::uint32_t ids[4] = {0, 0, 0, 0};
+	ids[0] = static_cast<std::uint32_t>(Platform::Get_Window_Long(window, -12)); // 0x7E1474; GWL_ID
+	ids[1] = Platform::Get_Window_Context_Help_Id(window); // 0x7E1430
+	Platform::Win_Help(window, HelpFile, 10, reinterpret_cast<std::uintptr_t>(ids)); // 0x7E1434 HELP_CONTEXTMENU
+}
+
 // gamemd 0x5D4E70 UI::AddModelessDialog(HWND) (?)
 void UI::AddModelessDialog(void * window)
 {

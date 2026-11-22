@@ -138,4 +138,44 @@ bool FindRoadPiece(int side, CellStruct const & cell, int maxJoints, int * tileI
 // MiscPaveTile + 8 .. + 13.
 void LayMiscPave(DynamicVectorClass<CellStruct> const & cells);
 
+// The towns and dirt roads (src/mapseed/rmgtowns.cpp, wave 23a). The
+// executable passes the generator's object in ECX to the town functions;
+// none of them reads it.
+
+// (?) Grows a town of up to `size` cells from `start`: the nearest blank
+// cells first (the larger of the steps across and down, plus a draw of
+// 0 .. 3), each paved (PaveTile), their blank neighbours inside the map
+// with no overlay and not kept clear for a start (+0x45) queued. Kept
+// when more than 100 cells were taken and they fill more than 1 / 1.6 of
+// their bounding rectangle: the cells next to unpaved ones taken off the
+// list, the rest kept clear (+0x45), Count / 3 MiscPaveTile pieces laid
+// over them, and the list (new) answered. Else the pavement is taken back
+// and null answered.
+DynamicVectorClass<CellStruct> * GrowTown(CellStruct const * start, int size);
+
+// (?) Lays a town's streets over its cells' rectangle: streets across
+// (PavedRoads, road ends or junctions at the ends) every ten rows from the
+// top plus 2 when a long enough paved stretch is found, then streets down
+// from the left plus 5 with medians and side pieces.
+void PaveTown(DynamicVectorClass<CellStruct> const & cells);
+
+// (?) Places half of Count / 20 .. Count / 10 town buildings (CITY01 ..
+// CITY18, "Neutral") on pavement at drawn cells of the town, each tried 60
+// times, twice as many tries as buildings wanted.
+void PlaceTownBuildings(DynamicVectorClass<CellStruct> const & cells);
+
+// (?) Places 1 .. 5 civilians (CIV1 .. CIV3 infantry, PICK, WINI, BUS, CAR
+// vehicles, "Neutral") at drawn empty cells of the town.
+void PlaceTownPeople(DynamicVectorClass<CellStruct> const & cells);
+
+// (?) Places 1 .. 4 civilians (as PlaceTownPeople, no BUS) at empty cells
+// within 8 of `at`.
+void PlaceRoadPeople(CellStruct const * at);
+
+// (?) Lays a dirt road from a junction tile that fits at `at`, piece by
+// piece through a ring of 1024 entries: each piece's joints get a road
+// piece beyond them or an end piece. True when more than one entry was
+// handled; false when no junction fits.
+bool LayDirtRoad(CellStruct const * at);
+
 } // namespace RMG

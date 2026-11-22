@@ -506,4 +506,54 @@ bool Get_WDT_State_Silent();
 // address in network order, in one static buffer. Not a game function.
 char const * Address_Text(unsigned long address);
 
+// (Wave 23w, fork C1: the login's servers and answers.)
+
+// A server the chat object lists (YRpp WOLAPIInterfaces.h: WOL::TServer,
+// 0xF8 bytes in the executable): the login copies the nick and the
+// password into it before RequestConnection.
+struct TServer
+{
+	int gametype = 0;          // +0x00
+	int chattype = 0;          // +0x04
+	int timezone = 0;          // +0x08
+	float longitude = 0;       // +0x0C
+	float lattitude = 0;       // +0x10
+	TServer * next = nullptr;  // +0x14
+	char name[71] = {};        // +0x18  "<label>:<host>"; the part after ':' compared with the preferred server
+	char connlabel[5] = {};    // +0x5F
+	char conndata[128] = {};   // +0x64
+	char login[10] = {};       // +0xE4
+	char password[10] = {};    // +0xEE
+};
+
+// (?) Set while the login waits for the chat server's answers
+// (0xB77DC0): the chat sink's server error (0x7AA6D0, not converted) then
+// sets event 9 and keeps its result in ConnectError instead of showing
+// it. Named by behavior.
+extern bool AwaitingConnection; // 0xB77DC0
+
+// (?) The result the chat sink's server error (0x7AA6D0) kept while
+// AwaitingConnection is set (0xB77DE8). Named by behavior.
+extern int ConnectError; // 0xB77DE8
+
+// (?) The login's result as the chat sink's 0x7A5290 (not converted)
+// reports it (0xB77DF8, zeroed before each login): the 0x8004007x
+// account errors make the login offer a support page. Named by behavior.
+extern int LoginResult; // 0xB77DF8
+
+// (?) The server the player chose in the server list (0xB76468, an index
+// into Servers; -1 none) and the next global (0xB779CC, zeroed with it).
+// Named by behavior.
+extern int ServerIndex;   // 0xB76468
+extern int ServerIndex2;  // 0xB779CC
+
+// (?) Whether the login stores the nick in the chat object's nick list
+// (0xB77E68; the login dialog's "save nick" check box, 0x79A6A8, sets
+// it). Named by behavior.
+extern bool SaveNick; // 0xB77E68
+
+// (?) Whether the nick's password is mangled when stored (the byte at
+// 0x84A238; 1 at start, the login dialog sets it). Named by behavior.
+extern unsigned char MangleNick; // 0x84A238
+
 } // namespace WOL

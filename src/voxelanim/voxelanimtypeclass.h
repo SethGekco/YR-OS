@@ -13,9 +13,6 @@ class WarheadTypeClass;
 // against the constructor and the checksum body. The vtable (0x7F6548) is
 // ObjectTypeClass's 40 slots with eleven entries of its own: 3, 5, 6, 8,
 // 10, 11, 12, 13, 25, 32 and 35.
-//
-// Not converted: LoadFromINI 0x74B050 (slot 25; ObjectTypeClass's answer
-// meanwhile, as the type classes stay concrete).
 class VoxelAnimTypeClass : public ObjectTypeClass
 {
 public:
@@ -43,6 +40,32 @@ public:
 	// made when there is none. Null for "<none>" and "none" and when no
 	// memory is had. A __fastcall static (the name in ECX).
 	static VoxelAnimTypeClass * FindOrAllocate(char const * name);
+
+	// (?) The same search over `array` instead of Array (the name in ECX,
+	// the list in EDX, its count and items read anew for each entry: a
+	// second copy of the template, which LoadFromINI calls with Array). A
+	// type it does not hold is still made with the INI constructor, which
+	// adds it to Array. Named by behavior (as AnimTypeClass's).
+	static VoxelAnimTypeClass * FindOrAllocateIn(char const * name,
+		DynamicVectorClass<VoxelAnimTypeClass *> const & array);
+
+	// Slot 25 (+0x64): `ini` is reset, ObjectTypeClass's reader runs (its
+	// false is answered), then the section named ID: Normalized,
+	// Translucent, IsTiberium, IsMeteor, Elasticity; Min- and
+	// MaxAngularVelocity in degrees (default -1: an absent key stores -1
+	// degree in radians; 0 keeps the field); Duration, MinZVel, MaxZVel,
+	// MaxXYVel; Spawns (FindOrAllocateIn), SpawnCount; ShareBodyData,
+	// ShareTurretData, ShareBarrelData (false by default, not kept);
+	// VoxelIndex; StartSound, StopSound (a name no sound has keeps the
+	// index); BounceAnim, ExpireAnim, TrailerAnim, Damage, DamageRadius,
+	// Warhead, AttachedSystem (a value replaces the pointer, null for
+	// "none"). SourceShared is whether any Share key is set. Not shared:
+	// "<ImageFile>.VXL" replaces MainVoxel's body (the old one deleted;
+	// the motion kept). Shared: ShareSource names a techno type
+	// (INIClass::GetTechnoType) whose main voxel (body data), else turret
+	// voxel, else barrel voxel pair becomes MainVoxel; both pointers null
+	// without one. True.
+	bool LoadFromINI(INIClass * ini) override;
 
 	// Slot 8 (+0x20), the deleting destructor with the body inline: the
 	// type is announced as gone, leaves the type listeners (one entry) and

@@ -148,4 +148,17 @@ int Enable_Window(void * window, int enable)
 	return EnableWindowHandler != nullptr ? EnableWindowHandler(window, enable) : 0;
 }
 
+int (*WinHelpHandler)(void * window, char const * file, unsigned command, std::uintptr_t data) = nullptr;
+unsigned (*ContextHelpIdHandler)(void * window) = nullptr;
+
+int Win_Help(void * window, char const * file, unsigned command, std::uintptr_t data)
+{
+	return WinHelpHandler != nullptr ? WinHelpHandler(window, file, command, data) : 0;
+}
+
+unsigned Get_Window_Context_Help_Id(void * window)
+{
+	return ContextHelpIdHandler != nullptr ? ContextHelpIdHandler(window) : 0;
+}
+
 } // namespace Platform

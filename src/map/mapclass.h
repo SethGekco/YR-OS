@@ -129,6 +129,11 @@ struct SubzoneTrackingStruct
 	// The neighbours through the vector's own assignment (0x58ABD0), then
 	// the three numbers.
 	SubzoneTrackingStruct & operator=(SubzoneTrackingStruct const & other);
+	// The element's destructor, behind the array's vector deleting
+	// destructor (0x40B070): the connections' vector destroyed (its
+	// storage freed when it is the vector's own). Defined in
+	// map/mapzones.cpp.
+	~SubzoneTrackingStruct();
 
 	// Two members the executable has of DynamicVectorClass<
 	// SubzoneConnectionStruct> that the template (another range's header)
@@ -306,6 +311,17 @@ public:
 	// +0x115C: DynamicVectorClass<CellStruct>, the cells that have a tag
 	// attached. It is declared as the static CellClass::TaggedCells (the
 	// address 0x880944 is Instance + 0x115C); the functions here use that.
+
+	// The map's destructor (map/mapdestructor.cpp): the veinhole monsters
+	// and their growth data deleted, the tiberium spread and growth logic
+	// freed; the per-cell level/passability array (+0x68), the zone
+	// connection table (+0x14, its buckets first), the second per-cell
+	// array (+0x70) and the three subzone tables (+0x80, each with its
+	// buckets) freed; the tagged cells' vector (CellClass::TaggedCells,
+	// +0x115C here a static) destroyed; then the members in reverse order
+	// (Cells, CellStructs1, the three SubzoneTracking vectors with their
+	// elements, ZoneConnections). MovementZones are not freed.
+	~MapClass();
 
 	// Asks for the screen to be redrawn: the tactical view is flagged as
 	// redrawing (when it exists); a non-zero `mode` is recorded as the

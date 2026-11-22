@@ -174,6 +174,9 @@ void TestMapZones()
 	Check("zones: the start on its bridge", !zones->AreCellsInSameZone(&A, &B, 7, true, false, false));
 	Check("zones: both on bridges without a zone", zones->AreCellsInSameZone(&A, &B, 7, true, true, false));
 	Check("zones: neither flag", zones->AreCellsInSameZone(&A, &B, 7, false, false, false));
+	// The map's destructor (0x5652C0) frees LevelAndPassability: the
+	// tables' own entries are taken back first.
+	zones->LevelAndPassability = nullptr;
 }
 
 // A foot object heading where the test says, on a bridge or not.

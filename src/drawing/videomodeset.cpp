@@ -6,6 +6,7 @@
 #include "graphics/surface.h"
 #include "platform/ddrawmode.h"
 #include "platform/window.h"
+#include "runtime/pending.h"
 
 #include <cstdio>
 
@@ -215,4 +216,52 @@ void DirectDrawWrap::Restore()
 		Report_DirectDraw_Error(left);
 	}
 	Platform::DirectDraw = nullptr;
+}
+
+// gamemd 0x4A3BF0 Video_Check_Stub(bool) (?)
+bool Video_Check_Stub(bool unused)
+{
+	(void)unused; // CL, never read
+	return true;
+}
+
+// gamemd 0x4A3FD0 Prep_Direct_Draw() (?)
+void Prep_Direct_Draw()
+{
+	// "Prep direct draw" (0x4068E0, dropped).
+	if (Platform::DirectDraw != nullptr) { // 0x8A0094
+		return;
+	}
+	int const made = Platform::DirectDrawCreate(&Platform::DirectDraw); // 0x7C89D4
+	if (made != Platform::DD_OK) {
+		Report_DirectDraw_Error(made); // the handler (0x8A00B0) or the box, in line
+		// "Leaving Prep_Direct_Draw" (dropped).
+		return;
+	}
+	unsigned const level = DSurface::WindowedMode // 0x89F978
+		? Platform::DDSCL_NORMAL
+		: Platform::DDSCL_EXCLUSIVE | Platform::DDSCL_FULLSCREEN;
+	int const set = Platform::SetCooperativeLevel(Platform::DirectDraw, Game::hWnd, level); // +0x50; 0xB73550
+	if (set != Platform::DD_OK) {
+		Report_DirectDraw_Error(set);
+	}
+}
+
+// gamemd 0x4A40C0 Release_Direct_Draw() (?)
+void Release_Direct_Draw()
+{
+	if (Platform::DirectDraw == nullptr) { // 0x8A0094
+		return;
+	}
+	auto const left = static_cast<int>(Platform::ReleaseDirectDraw(Platform::DirectDraw)); // +0x08
+	if (left != 0) {
+		Report_DirectDraw_Error(left);
+	}
+	Platform::DirectDraw = nullptr;
+}
+
+// pending 0x4A4130 Video_Memory_Size() (?)
+unsigned Video_Memory_Size()
+{
+	return Pending::Call<unsigned>(0x4A4130);
 }

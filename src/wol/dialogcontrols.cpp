@@ -5,6 +5,10 @@
 #include "session/wol.h"
 
 // gamemd 0x7A2E70 SimpleWonlineDialogControl::~SimpleWonlineDialogControl() (deleting)
+// gamemd 0x77D1F0 SimpleWonlineDialogControl::~SimpleWonlineDialogControl()
+// (0x77D1F0 is the plain destructor the dialogs' code calls on its stack
+// controls: the vtable 0x7F7624 stored, then ~SimpleDialogControl
+// 0x624130; the deleting one 0x7A2E70 adds the delete. Wave 23w.)
 SimpleWonlineDialogControl::~SimpleWonlineDialogControl() = default; // the vtable 0x7F7624, then ~SimpleDialogControl 0x624130
 
 // gamemd 0x77D200 SimpleWonlineDialogControl::ShouldStop() (?)

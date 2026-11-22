@@ -6,8 +6,9 @@
 // folder of the test's own. The string table has three labels (sorted, as
 // its bsearch wants): GUI:Battle, GUI:BattleTip and GUI:Empty (an empty
 // text); other labels give the table's "MISSING:'label'" text, compared
-// with what the table answers for them. The cooperative mode is still
-// abstract (slots 24, 40 and 43), so its maker makes none.
+// with what the table answers for them. The cooperative mode is made
+// since wave 23a converted its last slots (its file does not exist: no
+// campaigns).
 // VERIFIES 0x5D7590
 // VERIFIES 0x5D7CE0
 #include "mpgamemode/mpgamemodeclass.h"
@@ -163,17 +164,20 @@ void TestOneSection()
 	MPGameModeClass::Load_Modes(none, &maker);
 	Check("no section: nothing added", Modes().Count == 5);
 
-	// The cooperative mode's maker makes no mode yet.
+	// The cooperative mode's maker: index 1 goes after the first mode
+	// (index 1).
 	Write("[Cooperative]\n1=GUI:Coop,GUI:CoopTip,coop.ini,coop\n");
 	MPGameModeClass::Initializer<MPCooperativeClass> coop;
 	Wstring cooperative("Cooperative");
 	MPGameModeClass::Load_Modes(cooperative, &coop);
-	Check("no cooperative mode", Modes().Count == 5);
+	Check("a cooperative mode", Modes().Count == 6
+		&& dynamic_cast<MPCooperativeClass *>(Modes().Items[1]) != nullptr && Modes().Items[1]->MPModeIndex == 1
+		&& Same(Modes().Items[1]->INIFilename, "coop.ini"));
 
 	// No file: nothing.
 	std::remove("MPModesMD.ini");
 	MPGameModeClass::Load_Modes(section, &maker);
-	Check("no file: nothing added", Modes().Count == 5);
+	Check("no file: nothing added", Modes().Count == 6);
 	Empty_List();
 }
 
@@ -194,19 +198,20 @@ void TestAllSections()
 		  "[Cooperative]\n0=GUI:Coop,GUI:CoopTip,c.ini,c\n");
 	MPGameModeClass::Init_Modes();
 	Check("all: the old modes deleted", Deleted == 2);
-	Check("all: five modes (no cooperative one)", Modes().Count == 5);
-	if (Modes().Count == 5) {
-		char const * const files[5] = {"m.ini", "b.ini", "f.ini", "u.ini", "s.ini"};
+	Check("all: six modes", Modes().Count == 6);
+	if (Modes().Count == 6) {
+		char const * const files[6] = {"c.ini", "m.ini", "b.ini", "f.ini", "u.ini", "s.ini"};
 		bool ok = true;
-		for (int i = 0; i < 5; ++i) {
-			ok = ok && Modes().Items[i]->MPModeIndex == i + 1 && Same(Modes().Items[i]->INIFilename, files[i]);
+		for (int i = 0; i < 6; ++i) {
+			ok = ok && Modes().Items[i]->MPModeIndex == i && Same(Modes().Items[i]->INIFilename, files[i]);
 		}
 		Check("all: sorted across the sections", ok);
-		Check("all: each section's mode class", dynamic_cast<MPManBattleClass *>(Modes().Items[0]) != nullptr
-			&& dynamic_cast<MPBattleClass *>(Modes().Items[1]) != nullptr
-			&& dynamic_cast<MPFreeForAllClass *>(Modes().Items[2]) != nullptr
-			&& dynamic_cast<MPUnholyAllianceClass *>(Modes().Items[3]) != nullptr
-			&& dynamic_cast<MPSiegeClass *>(Modes().Items[4]) != nullptr);
+		Check("all: each section's mode class", dynamic_cast<MPCooperativeClass *>(Modes().Items[0]) != nullptr
+			&& dynamic_cast<MPManBattleClass *>(Modes().Items[1]) != nullptr
+			&& dynamic_cast<MPBattleClass *>(Modes().Items[2]) != nullptr
+			&& dynamic_cast<MPFreeForAllClass *>(Modes().Items[3]) != nullptr
+			&& dynamic_cast<MPUnholyAllianceClass *>(Modes().Items[4]) != nullptr
+			&& dynamic_cast<MPSiegeClass *>(Modes().Items[5]) != nullptr);
 	}
 	Empty_List();
 	std::remove("MPModesMD.ini");

@@ -153,6 +153,12 @@ INIClass::INIClass()
 }
 
 // gamemd 0x5256F0 INIClass::~INIClass()
+// gamemd 0x4F2810 INIClass::~INIClass() (deleting)
+// gamemd 0x40E4A0 CCINIClass::~CCINIClass() (deleting)
+// (The two deleting copies are slot 0 of INIClass's vtable 0x7EA5F4 and
+// of CCINIClass's 0x7E1AF4: this body, then operator delete when bit 0
+// of the flag is set. CCINIClass adds nothing to destroy, so its
+// implicit destructor is this one.)
 INIClass::~INIClass()
 {
 	Clear(nullptr, nullptr);

@@ -4,6 +4,7 @@
 #include "audio/vocclass.h"
 #include "audio/volumestruct.h"
 #include "audio/voxclass.h"
+#include "command/commandclass.h"
 #include "display/displayclass.h"
 #include "file/ccfileclass.h"
 #include "ini/cciniclass.h"
@@ -14,19 +15,28 @@
 #include "platform/window.h"
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
+#include "runtime/crc.h"
 #include "runtime/debuglog.h"
 #include "runtime/fpu.h"
+#include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "techno/technoclass.h"
 #include "text/stricmp.h"
+#include "text/stringtable.h"
 #include "theme/themeclass.h"
+#include "game/globals.h"
+#include "ui/titlepicture.h"
+#include "ui/ui.h"
 
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
 
 GameOptionsClass GameOptionsClass::Instance; // 0xA8EB60 (initializer 0x4E7E20)
+
+bool Game::AllowModeToggle = false; // 0xA8ED63
 
 // gamemd 0x5FA350 GameOptionsClass::GameOptionsClass()
 GameOptionsClass::GameOptionsClass()
@@ -369,4 +379,389 @@ int GameOptionsClass::GetAnimSpeed(int rate) const
 int GameOptionsClass::GetScrollMethod() const
 {
 	return ScrollMethod; // +0x0C
+}
+
+// gamemd 0x5FA430 GameOptionsClass::One_Time() (?)
+void GameOptionsClass::One_Time()
+{
+}
+
+namespace {
+
+char const * On_Off(bool value)
+{
+	return value ? "ON" : "OFF"; // 0x82C460, 0x82C45C
+}
+
+// A volume read as a double and capped at 1.0 (fcom against 1.0: anything
+// not below it, so not a NaN, becomes 1.0).
+double Capped_Double(double volume)
+{
+	return volume < 1.0 || volume != volume ? volume : 1.0;
+}
+
+// wcstol base 10 (0x7CB9B8) of a token: blanks, a sign and the digits;
+// out of range saturates as the runtime's does.
+long long Wide_To_Long(WideChar const * text)
+{
+	while (*text == u' ' || (*text >= 0x09 && *text <= 0x0D)) {
+		++text;
+	}
+	bool negative = false;
+	if (*text == u'-' || *text == u'+') {
+		negative = *text == u'-';
+		++text;
+	}
+	long long value = 0;
+	for (; *text >= u'0' && *text <= u'9'; ++text) {
+		value = value * 10 + (*text - u'0');
+		if (value > 0x80000000LL) {
+			value = 0x80000000LL;
+		}
+	}
+	if (!negative && value > 0x7FFFFFFFLL) {
+		return 0x7FFFFFFFLL;
+	}
+	return negative ? -value : value;
+}
+
+// wcstok (0x7CB911) with L" " (0x82083C): the next token from `*next`,
+// null when none is left.
+WideChar * Next_Token(WideChar *& next)
+{
+	while (*next == u' ') {
+		++next;
+	}
+	if (*next == 0) {
+		return nullptr;
+	}
+	WideChar * const start = next;
+	while (*next != 0 && *next != u' ') {
+		++next;
+	}
+	if (*next != 0) {
+		*next++ = 0;
+	}
+	return start;
+}
+
+// A 32-bit wcstol answer less one (dec: the lowest wraps to the highest).
+int Less_One(long long value)
+{
+	return static_cast<int>(static_cast<std::uint32_t>(value) - 1u);
+}
+
+// A level set asked for a volume read as a double times 16384 (exact),
+// truncated; null level sets as in Set_Level.
+void Set_Level_From(AudioLevelsTag * levels, double volume)
+{
+	int const level = FPU::Ftol(volume * 16384.0); // 0x7EF38C; 0x7C5F00
+	if (levels != nullptr) {
+		levels->Volume.Set(level); // 0x407150
+	}
+}
+
+} // namespace
+
+// gamemd 0x5FA620 GameOptionsClass::Load_Settings() (?)
+void GameOptionsClass::Load_Settings()
+{
+	// "--------- Loading SUN.INI settings ---------------" (0x8332F4) and
+	// each value below go to the compiled-out debug print (0x4068E0).
+	CCINIClass & ini = CCINIClass::INI_RA2MD; // 0x8870C0
+	char const * const options = "Options"; // 0x8254DC
+	GameSpeed = ini.ReadInteger(options, "GameSpeed", GameSpeed); // +0x00; 0x5276D0
+	Debug::Log("GameSpeed = %d\n", GameSpeed);
+	int difficulty = ini.ReadInteger(options, "Difficulty", Difficulty); // +0x04
+	if (difficulty > 3) {
+		difficulty = 4;
+	}
+	Difficulty = difficulty < 1 ? 0 : difficulty;
+	Debug::Log("Difficulty = %d\n", Difficulty);
+	int campaign = ini.ReadInteger(options, "CampDifficulty", CampDifficulty); // +0x08
+	if (campaign > 1) {
+		campaign = 2;
+	}
+	CampDifficulty = campaign < 1 ? 0 : campaign;
+	Debug::Log("CampDifficulty = %d\n", CampDifficulty);
+	ScrollMethod = ini.ReadInteger(options, "ScrollMethod", ScrollMethod); // +0x0C
+	Debug::Log("ScrollMethod = %d\n", ScrollMethod);
+	ScrollRate = ini.ReadInteger(options, "ScrollRate", ScrollRate); // +0x10
+	Debug::Log("ScrollRate = %d\n", ScrollRate);
+	AutoScroll = ini.ReadBool(options, "AutoScroll", AutoScroll); // +0x14; 0x5295F0
+	Debug::Log("AutoScroll is %s\n", On_Off(AutoScroll));
+	int detail = ini.ReadInteger(options, "DetailLevel", DetailLevel); // +0x18
+	if (detail > 1) {
+		detail = 2;
+	}
+	DetailLevel = detail < 1 ? 0 : detail;
+	Debug::Log("DetailLevel = %d\n", DetailLevel);
+	SidebarMode = true; // +0x1C
+	Debug::Log("SideBar on %s\n", "RIGHT"); // 0x833200, 0x833210
+	SidebarCameoText = ini.ReadBool(options, "SidebarCameoText", SidebarCameoText); // +0x1D
+	Debug::Log("Sidebar Text is %s\n", On_Off(SidebarCameoText));
+	UnitActionLines = ini.ReadBool(options, "UnitActionLines", UnitActionLines); // +0x1E
+	Debug::Log("ActionLines are %s\n", On_Off(UnitActionLines));
+	ShowHidden = ini.ReadBool(options, "ShowHidden", ShowHidden); // +0x1F
+	Debug::Log("ShowHidden is %s\n", On_Off(ShowHidden));
+	Tooltips = ini.ReadBool(options, "ToolTips", Tooltips); // +0x20
+	Debug::Log("ToolTips are %s\n", On_Off(Tooltips));
+
+	char const * const video = "Video"; // 0x833160
+	ScreenWidth = ini.ReadInteger(video, "ScreenWidth", ScreenWidth);    // +0x24
+	ScreenHeight = ini.ReadInteger(video, "ScreenHeight", ScreenHeight); // +0x28
+	Debug::Log("Resolution = %d X %d\n", ScreenWidth, ScreenHeight);
+	bool const stretch = ini.ReadBool(video, "StretchMovies", StretchMovies); // +0x34
+	StretchMovies = stretch && Game::CanStretchBlit; // 0x8A0DEE
+	Debug::Log("StretchMovies is %s\n", On_Off(StretchMovies));
+	AllowHiResModes = ini.ReadBool(video, "AllowHiResModes", AllowHiResModes); // +0x35
+	Debug::Log("AllowHiRes is %s\n", On_Off(AllowHiResModes));
+	Game::AllowModeToggle = ini.ReadBool(video, "AllowModeToggle", Game::AllowModeToggle); // 0xA8ED63
+	AllowVRAMSidebar = ini.ReadBool(video, "AllowVRAMSidebar", AllowVRAMSidebar); // +0x36
+
+	// The volumes: the double read is kept on the FPU stack for the
+	// products that follow the store (fsts), the stored float reloaded for
+	// the others. Under the game's chopping mode a product by 255 can come
+	// out one lower than the nearest-rounded one, hence FPU::Chop_Multiply.
+	char const * const audio = "Audio"; // 0x8330B4
+	double const sound = Capped_Double(ini.ReadDouble(audio, "SoundVolume", static_cast<double>(SoundVolume))); // 0x5283D0; 0x7E1718
+	SoundVolume = FPU::Chop_To_Float(sound); // +0x38
+	Set_Level_From(Audio::EffectLevels, sound); // 0x87E748
+	Debug::Log("SoundVolume = %f\n", static_cast<double>(SoundVolume));
+
+	double const voice = Capped_Double(ini.ReadDouble(audio, "VoiceVolume", static_cast<double>(VoiceVolume)));
+	VoiceVolume = FPU::Chop_To_Float(voice); // +0x3C
+	VoxClass::SetVolumeLevel(FPU::Ftol(FPU::Chop_Multiply(voice, 255.0))); // 0x7EAA50; 0x7C5F00, 0x752AB0
+	Set_Level(Audio::SpeechLevels, VoiceVolume); // 0x87E740
+	Debug::Log("VoiceVolume = %f\n", static_cast<double>(VoiceVolume));
+
+	double const score = Capped_Double(ini.ReadDouble(audio, "ScoreVolume", static_cast<double>(MovieVolume)));
+	MovieVolume = FPU::Chop_To_Float(score); // +0x40
+	Set_Level_From(Audio::MusicLevels, score); // 0x87E744
+	ThemeClass::Instance.SetVolume(FPU::Ftol(FPU::Chop_Multiply(MovieVolume, 255.0))); // 0x721290 on 0xA83D10
+	Debug::Log("ScoreVolume = %f\n", static_cast<double>(MovieVolume));
+
+	IsScoreRepeat = ini.ReadBool(audio, "IsScoreRepeat", IsScoreRepeat); // +0x44
+	ThemeClass::Instance.IsScoreRepeat = IsScoreRepeat; // 0xA83D20
+	Debug::Log("ScoreRepeat is %s\n", On_Off(IsScoreRepeat));
+	IsScoreShuffle = ini.ReadBool(audio, "IsScoreShuffle", IsScoreShuffle); // +0x46
+	ThemeClass::Instance.IsScoreShuffle = IsScoreShuffle; // 0xA83D22
+	Debug::Log("ScoreShuffle is %s\n", On_Off(IsScoreShuffle));
+	InGameMusic = ini.ReadBool(audio, "InGameMusic", InGameMusic); // +0x45
+
+	char const * const network = "Network"; // 0x833060
+	LastUnlockedSovMovie = -1; // +0x4C
+	LastUnlockedAllMovie = -1; // +0x50
+	WideChar unlocked[202];
+	ini.ReadUnicodeString(network, "NetID", u"", unlocked, 200); // 0x887734; 0x528F00
+	if (unlocked[0] != 0) {
+		WideChar * at = unlocked;
+		do {
+			WideChar const flipped = static_cast<WideChar>(~*at);
+			*at = flipped == 0 ? static_cast<WideChar>(0xFFFF) : flipped;
+			++at;
+		} while (*at != 0);
+		WideChar * next = unlocked;
+		if (WideChar const * const first = Next_Token(next)) {
+			LastUnlockedSovMovie = Less_One(Wide_To_Long(first)); // 0x7CB9B8 base 10
+			if (WideChar const * const second = Next_Token(next)) {
+				LastUnlockedAllMovie = Less_One(Wide_To_Long(second));
+			}
+		}
+	}
+	if (LastUnlockedSovMovie < -1 || LastUnlockedSovMovie > 7) {
+		LastUnlockedSovMovie = -1;
+	}
+	if (LastUnlockedAllMovie < -1 || LastUnlockedAllMovie > 7) {
+		LastUnlockedAllMovie = -1;
+	}
+	SoundLatency = static_cast<short>(ini.ReadInteger(audio, "SoundLatency", static_cast<unsigned short>(SoundLatency))); // +0x48
+	Debug::Log("Emulated sound card latency default = %d\n", static_cast<unsigned short>(SoundLatency));
+	Socket = static_cast<short>(ini.ReadInteger(network, "Socket", static_cast<unsigned short>(Socket))); // +0x4A
+	NetCard = ini.ReadInteger(network, "NetCard", NetCard); // +0x54
+	// DestNet goes into NetID with room for 64 bytes: NetID and the 32
+	// bytes after it (+0x78). Read into a copy of those 64 bytes and
+	// copied back, so the bytes it leaves alone stay as they were.
+	char destination[0x40];
+	std::memcpy(destination, NetID, sizeof NetID);
+	std::memcpy(destination + sizeof NetID, unknown_78, sizeof unknown_78);
+	ini.ReadString(network, "DestNet", "", destination, sizeof destination); // 0x889F64; 0x528A10
+	std::memcpy(NetID, destination, sizeof NetID);
+	std::memcpy(unknown_78, destination + sizeof NetID, sizeof unknown_78);
+	// "--------- Complete -------------------------------" (0x832FD8).
+
+	MouseClass::Instance.SetCameoTextShown(SidebarCameoText); // 0x6A4FF0 on 0x87F7E8; +0x1D
+	TechnoClass::Set_843108(UnitActionLines); // +0x1E; 0x70D180, the value in CL
+	Set_Network(); // 0x5FB050
+}
+
+// gamemd 0x5FA440 GameOptionsClass::SetScoreShuffle(bool) (?)
+void GameOptionsClass::SetScoreShuffle(bool shuffle)
+{
+	IsScoreShuffle = shuffle; // +0x46
+	ThemeClass::Instance.IsScoreShuffle = shuffle; // 0xA83D22
+	Debug::Log("ScoreShuffle is %s\n", On_Off(IsScoreShuffle)); // 0x832F74
+}
+
+// gamemd 0x5FA470 GameOptionsClass::SetScoreRepeat(bool) (?)
+void GameOptionsClass::SetScoreRepeat(bool repeat)
+{
+	IsScoreRepeat = repeat; // +0x44
+	ThemeClass::Instance.IsScoreRepeat = repeat; // 0xA83D20
+	Debug::Log("ScoreRepeat is %s\n", On_Off(IsScoreRepeat)); // 0x832F88
+}
+
+// gamemd 0x5FBEF0 GameOptionsClass::Run_Keyboard_Dialog() (?)
+bool GameOptionsClass::Run_Keyboard_Dialog()
+{
+	int answer = -1;
+	void * const dialog = UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xA3)),
+		&Keyboard_Dialog_Procedure, 0); // 0x622650; 0x5FB320
+	if (dialog != nullptr) {
+		Platform::Set_Window_Long(dialog, 8, reinterpret_cast<std::intptr_t>(&answer)); // 0x7E1470; DWL_USER
+		UI::FocusOnWindow(dialog); // 0x622800
+		while (answer < 0) {
+			if (UI::Updated()) { // 0x623120
+				answer = 2;
+			}
+			if (!Game::IsActive) { // 0xA8E9A0
+				Refresh_Dialog_Frame(false); // 0x532100
+			}
+		}
+		UI::EndDialog(dialog); // 0x622720
+	}
+	return true;
+}
+
+// The keyboard dialog's procedure (0x5FB320) is not in the ledger: pending,
+// without a marker.
+std::intptr_t GameOptionsClass::Keyboard_Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam,
+	std::intptr_t lParam)
+{
+	return Pending::Call<std::intptr_t>(0x5FB320, dialog, message, wParam, lParam);
+}
+
+// The keyboard dialog's own copy of the hot keys' binary search (its
+// procedure 0x5FB320 calls it twice on CommandClass::Hotkeys, 0x87F680; a
+// __fastcall: the table in ECX, the count in EDX, a pointer to the key on
+// the stack).
+// gamemd 0x5FC120 IndexClass<CommandClass *>::Search_Sorted(NodeElement *, int, int)
+template IndexClass<CommandClass *>::NodeElement * IndexClass<CommandClass *>::Search_Sorted(
+	IndexClass<CommandClass *>::NodeElement *, int, int);
+
+namespace {
+
+// One movie added to the list box (see Fill_Movie_List).
+void Add_Movie(void * listBox, MovieUnlockableInfo const * movie)
+{
+	WideChar const * const text =
+		StringTable::LoadString(movie->Description, nullptr, "D:\\ra2mdpost\\Options.CPP", 0x4F1); // 0x833370; 0x734E60
+	std::intptr_t const item = Platform::Send_Message(listBox, 0x4CD, 0, reinterpret_cast<std::intptr_t>(text)); // 0x7E14A4
+	if (item != -1) {
+		Platform::Send_Message(listBox, 0x19A, static_cast<std::uintptr_t>(item), reinterpret_cast<std::intptr_t>(movie)); // LB_SETITEMDATA
+	}
+}
+
+// The movies of one side up to `last` (see Fill_Movie_List).
+void Add_Movies(void * listBox, MovieUnlockableInfo const * movies, int last)
+{
+	if (last < 0) {
+		return;
+	}
+	MovieUnlockableInfo const * movie = movies;
+	for (int left = last + 1; movie->Filename != nullptr && left > 0; --left, ++movie) {
+		if (movie->Filename != nullptr && movie->Description != nullptr) {
+			Add_Movie(listBox, movie);
+		}
+	}
+}
+
+} // namespace
+
+// gamemd 0x5FC000 GameOptionsClass::Fill_Movie_List(HWND) const (?)
+void GameOptionsClass::Fill_Movie_List(void * listBox) const
+{
+	MovieUnlockableInfo const * const intro = &MovieUnlockableInfo::Common[0]; // 0x832C20
+	if (intro->Filename != nullptr && intro->Description != nullptr) {
+		Add_Movie(listBox, intro);
+	}
+	Add_Movies(listBox, MovieUnlockableInfo::Soviet, LastUnlockedSovMovie); // 0x832CA0; +0x4C
+	Add_Movies(listBox, MovieUnlockableInfo::Allied, LastUnlockedAllMovie); // 0x832C30; +0x50
+}
+
+// gamemd 0x5F9E80 Command_Line_Code(const char *) (?)
+int Command_Line_Code(char const * text)
+{
+	if (text == nullptr) {
+		return 0;
+	}
+	// 128 bytes in the executable (filled with 0xA5, which strncpy's
+	// padding overwrites), the last kept 0; four more here for the pad end
+	// mark of a 127-character text (see the header).
+	unsigned char buffer[0x84];
+	std::memset(buffer, 0xA5, sizeof buffer);
+	std::strncpy(reinterpret_cast<char *>(buffer), text, 0x80); // 0x7C91D0
+	buffer[0x7F] = 0;
+	int const length = static_cast<int>(std::strlen(reinterpret_cast<char const *>(buffer)));
+	for (int i = 0; i < length; ++i) { // _strupr (0x7DCFC4), the C locale's ASCII path
+		if (buffer[i] >= 'a' && buffer[i] <= 'z') {
+			buffer[i] = static_cast<unsigned char>(buffer[i] - 'a' + 'A');
+		}
+	}
+	for (int i = 0; i < length; ++i) {
+		bool const graph = buffer[i] >= 0x21 && buffer[i] <= 0x7E; // isgraph (0x7C9A8D)
+		if (!graph) {
+			buffer[i] = static_cast<unsigned char>('A' + i % 26);
+		}
+	}
+	int size = length;
+	if (length < 16 || (length & 3) != 0) {
+		int const rounded = (length + 3) & 0xFC;
+		int const target = rounded > 16 ? rounded : 16;
+		for (; size < target; ++size) {
+			int const source = static_cast<signed char>(buffer[size - length]);
+			buffer[size] = static_cast<unsigned char>(((source ^ 0x3F) + size) % 26 + 'A');
+		}
+		buffer[size] = 0;
+	}
+	auto reverse = [&buffer]() { // _strrev (0x7DDE50)
+		std::size_t const count = std::strlen(reinterpret_cast<char const *>(buffer));
+		for (std::size_t i = 0; i < count / 2; ++i) {
+			unsigned char const keep = buffer[i];
+			buffer[i] = buffer[count - 1 - i];
+			buffer[count - 1 - i] = keep;
+		}
+	};
+	CRCEngine(0)(buffer, size); // 0x4A1DE0, its answer dropped
+	reverse();
+	unsigned running = CRCEngine(0)(buffer, size);
+	reverse();
+	for (int i = 0; i < size; ++i) {
+		running ^= buffer[i];
+		buffer[i] = static_cast<unsigned char>(buffer[i] ^ running);
+		running = (running << 24) | static_cast<unsigned>(static_cast<int>(running) >> 8);
+	}
+	static unsigned char const Set[8] = {0x10, 0x00, 0x00, 0x80, 0x40, 0x00, 0x00, 0x04};   // 0x832C14
+	static unsigned char const Clear[8] = {0x00, 0x08, 0x00, 0x20, 0x00, 0x04, 0x10, 0x00}; // 0x832C0C
+	for (int i = 0; i < size; ++i) {
+		buffer[i] = static_cast<unsigned char>((Set[i & 7] | buffer[i]) & ~Clear[i & 7]);
+	}
+	for (int i = 0; i < size; i += 4) {
+		unsigned char const a = buffer[i];
+		unsigned char const b = buffer[i + 1];
+		unsigned char const c = buffer[i + 2];
+		unsigned char const d = buffer[i + 3];
+		unsigned char const c2 = static_cast<unsigned char>(c * 2);
+		unsigned char const b2 = static_cast<unsigned char>(b * 2);
+		unsigned char const aa = static_cast<unsigned char>(a * a);
+		unsigned char const x = static_cast<unsigned char>((c2 ^ aa) * a);
+		unsigned char const d2 = static_cast<unsigned char>(d * d);
+		unsigned char const y = static_cast<unsigned char>(((d2 ^ b2) + x) * c);
+		unsigned char const z = static_cast<unsigned char>(x + y);
+		buffer[i] = static_cast<unsigned char>(aa ^ y);
+		buffer[i + 1] = static_cast<unsigned char>(c2 ^ y);
+		buffer[i + 2] = static_cast<unsigned char>(b2 ^ z);
+		buffer[i + 3] = static_cast<unsigned char>(d2 ^ z);
+	}
+	return static_cast<int>(CRCEngine(0)(buffer, size));
 }
