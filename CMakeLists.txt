@@ -13,6 +13,13 @@ else()
     add_compile_options(-frounding-math -ffp-contract=off -Wall -Wextra)
 endif()
 
+# The default build is a carbon copy of the executable; ON builds with the
+# fixes listed in docs/FIXES.md (src/runtime/fixes.h).
+option(OPENYR_FIXES "Build with the fixes that differ from gamemd" OFF)
+if(OPENYR_FIXES)
+    add_compile_definitions(OPENYR_FIXES=1)
+endif()
+
 enable_testing()
 add_subdirectory(src)
 add_subdirectory(tests)

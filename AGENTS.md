@@ -13,9 +13,14 @@
   the marker `// pending 0xADDRESS Name` (`src/runtime/pending.h`). The call
   aborts unless a test installed a handler. Converting the function replaces
   the marker with `// gamemd` and the call with the body.
-- Behavior first: a conversion keeps what the pseudocode does, including its
-  quirks, and notes a quirk in a comment. Cleanup of names and types is
-  welcome; changing what the game does is a separate, recorded decision.
+- A carbon copy: a conversion does what the executable does, quirks and
+  faults included, so mods of every generation behave as in the game; a
+  quirk is noted in a comment. Cleanup of names and types is welcome. A fix
+  that changes what the game does (a guard, a bound, a corrected quirk) is
+  never the default: it goes under `if constexpr (Fixes::Enabled)`
+  (`src/runtime/fixes.h`) beside the executable's path, commented
+  `// FIX <name>:`, and gets a row in `docs/FIXES.md`. Modelling no mod can
+  see (exception handling, platform shims) is commented "Modelling:".
 - Never commit game files, the executable, REA's output, build output,
   credentials or personal data. `re/` and `build*/` are ignored.
 - Tests must run without the game's files.
