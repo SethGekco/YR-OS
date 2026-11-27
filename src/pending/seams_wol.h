@@ -52,17 +52,14 @@ int Machine_Rating();
 // call; a __fastcall, `dialog` in ECX, `service` in EDX).
 // WOL::Setup_Tour_Match (0x7A2330) calls it with the match wait dialog
 // and the online pump's thunk (0x77D710). Wave 23w (fork A). Named by
-// behavior.
+// behavior. Converted in wave 23b (mapseed/rmgdialog.h): a plain call now.
 void Generate_Random_Map(void * dialog, bool (*service)());
 
-// (?) The guest's game setup dialog's procedure (0x791B10, a __stdcall
-// DLGPROC outside the ledger, not converted). The chat sink's
-// OnChannelJoin (0x7A5890) opens the dialog 0xC9 with it. Wave 23w (fork
-// A). Named by behavior.
-std::intptr_t Guest_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+// (0x791B10 Guest_Setup_Proc was a seam here; converted in wave 23b,
+// WOL::Guest_Setup_Proc in wol/setupprocs.h, which OnChannelJoin calls.)
 
 // (?) The page shown in the external HTML viewer (0x551630, 363 bytes,
-// not converted: a temporary .html file in the Windows directory holding
+// converted in wave 23b, ui/viewhtml.h; a plain call now: a temporary .html file in the Windows directory holding
 // "<title>ViewHTML</title>", its program found (FindExecutableA) and
 // started with `url` (CreateProcessA); true when it started. A
 // __fastcall, `url` in ECX). WebBrowser::Show_Topic (0x773600) calls it
@@ -70,11 +67,8 @@ std::intptr_t Guest_Setup_Proc(void * dialog, unsigned message, std::uintptr_t w
 // by behavior.
 bool View_Html_External(char const * url);
 
-// (?) The game creation dialog's procedure (0x78DB70, 1,114 bytes, not
-// converted: the dialog 0xC3, its CreateGameDialogControl's text and
-// option bytes and GameMaxPlayers set). WOL::Create_Game (0x789B60) runs
-// it. Wave 23w (fork C2). Named by behavior.
-std::intptr_t Create_Game_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+// (0x78DB70 Create_Game_Proc was a seam here; converted in wave 23b,
+// WOL::Create_Game_Proc in wol/setupprocs.h, which Create_Game runs.)
 
 // (?) The host's game setup dialog's procedure (0x78F7F0, a __stdcall
 // DLGPROC outside the ledger, not converted). WOL::Create_Game (0x789B60)

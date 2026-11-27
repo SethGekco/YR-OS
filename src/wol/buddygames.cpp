@@ -10,6 +10,7 @@
 #include "lobby/lobby.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "pending/seams_wol.h"
+#include "wol/setupprocs.h"
 #include "platform/byteorder.h"
 #include "platform/com.h"
 #include "platform/sleep.h"
@@ -236,25 +237,6 @@ int & Word_168_Of(Session & session)
 	}
 }
 
-// MERGE (NEEDS CreateGameDialogControl's four bytes +0x10..+0x13, the
-// object 0x14 bytes, in wol/dialogcontrols.h): Create_Game reads them as
-// the creation dialog's answers. Until the class declares them (checked
-// on the member LimitResolution) this derived stand-in adds them.
-class CreateGameControlStandIn : public CreateGameDialogControl
-{
-public:
-	unsigned char unknown_10 = 0;      // +0x10 (?) the tournament word asked for
-	unsigned char unknown_11 = 0;      // +0x11 (?) flag 0x100 of the game
-	unsigned char LimitResolution = 0; // +0x12 (?) the screen limited
-	unsigned char Observe = 0;         // +0x13 (?) the host observes
-};
-
-template <class Control>
-constexpr bool HasCreateGameOptions = requires (Control & control) { control.LimitResolution; };
-
-using CreateGameControl = std::conditional_t<HasCreateGameOptions<CreateGameDialogControl>, CreateGameDialogControl,
-	CreateGameControlStandIn>;
-
 // wcscpy (0x7CA489) of `source` into `target`; cut to `count` units here
 // (a nick has at most 9 characters, both targets hold 20).
 void Copy_Wide(WideChar * target, std::size_t count, WideChar const * source)
@@ -310,7 +292,7 @@ bool WOL::Create_Game()
 	if (options.ScreenWidth >= 0x400) { // 0xA8EB84
 		limitResolution = false;
 	}
-	CreateGameControl control; // 0x7AC610; vtable 0x7F788C
+	CreateGameDialogControl control; // 0x7AC610; vtable 0x7F788C
 	control.unknown_10 = 0;
 	control.unknown_11 = 0;
 	control.LimitResolution = limitResolution ? 1 : 0;
@@ -321,7 +303,7 @@ bool WOL::Create_Game()
 		GameMaxPlayers = 2;
 	} else {
 		Draw_Dialog_Frame(nullptr, true); // 0x52FEC0
-		if (UI::RunDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xC3)), &Seam::Create_Game_Proc,
+		if (UI::RunDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xC3)), &WOL::Create_Game_Proc,
 				&control) == 2) { // 0x6241F0; 0x78DB70
 			return false; // ~Wstring 0x7B46F0, 0x77D1F0
 		}

@@ -46,12 +46,12 @@ extern bool ArmageddonMode; // 0xA8ED6B
 // (?) One of the byte-sized game options at 0xA8B260 (BridgeDestruction,
 // Crates, ShortGame, SWAllowed, ...): when set, a player may place
 // buildings next to an ally's BaseNormal buildings. Named by behavior.
-extern bool BuildOffAlly; // 0xA8B264
+extern bool & BuildOffAlly; // 0xA8B264, one object with SessionClass::Instance.Config.BuildOffAlly (wave 23b)
 
 // The game option "MCV redeploys" (YRpp Unsorted::MCVRedeploy, a byte
 // of SessionClass::Instance at +0xE8): a human's construction yard may
 // pack up again.
-extern bool MCVRedeploy; // 0xA8B320
+extern bool & MCVRedeploy; // 0xA8B320, one object with SessionClass::Instance.Config.MCVRedeploy (wave 23b)
 
 // YRpp Unsorted::bVPLRead: the voxel palette lookup was read. While it is
 // set, voxels are drawn through the type's caches (BuildingClass::Draw
@@ -70,12 +70,12 @@ extern bool ShowTurretAnimWithBarrel; // 0x818CB4
 
 // The game option "superweapons allowed" (YRpp GameOptionsType::SWAllowed,
 // the byte before BuildOffAlly in SessionClass::Config).
-extern bool SWAllowed; // 0xA8B263
+extern bool & SWAllowed; // 0xA8B263, one object with SessionClass::Instance.Config.SWAllowed (wave 23b)
 
 // The game option "crates" (YRpp GameOptionsType::Crates, +0x11 of
 // SessionClass::Config): a crate picked up in a multiplayer game puts
 // another one on the map (CellClass::CollectCrate).
-extern bool Crates; // 0xA8B261
+extern bool & Crates; // 0xA8B261, one object with SessionClass::Instance.Config.Crates (wave 23b)
 
 // YRpp Unsorted::CurrentSWType: the index of the superweapon type the
 // player is aiming, -1 for none (uninitialized storage: 0 until set).

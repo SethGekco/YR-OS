@@ -2,10 +2,13 @@
 
 #include "game/globals.h"
 #include "smudge/smudgetypeclass.h"
+#include "cell/cellclass.h"
+#include "map/mapclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
 #include "ini/cciniclass.h"
 #include "runtime/gamenew.h"
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -186,5 +189,30 @@ void SmudgeClass::Read_INI(CCINIClass & ini)
 		}
 		CoordStruct const where{x * 0x100 + 0x80, y * 0x100 + 0x80, 0};
 		GameNew<SmudgeClass>(SmudgeTypeClass::Array.Items[type], where, -1); // operator new 0xB0; 0x6B4A50; 0xA8EC1C
+	}
+}
+
+// gamemd 0x6B4DD0 SmudgeClass::Write_INI(CCINIClass &) (?)
+void SmudgeClass::Write_INI(CCINIClass & ini)
+{
+	char const * const section = "Smudge"; // through the pointer at 0x7F32C8 (0x81732C), read at each use
+	ini.Clear(section, nullptr); // 0x5257C0
+	int written = 0;
+	for (int y = 0; y < 0x200; ++y) {
+		for (int x = 0; x < 0x200; ++x) {
+			CellStruct const at{static_cast<short>(x), static_cast<short>(y)};
+			CellClass const * const cell = MapClass::Instance.GetCellAt(at); // 0x87F7E8; 0x5657A0
+			if (cell->SmudgeTypeIndex == -1 || cell->SmudgeData != 0) { // +0x48; +0x11F
+				continue;
+			}
+			SmudgeTypeClass const * const type = SmudgeTypeClass::Array.Items[cell->SmudgeTypeIndex]; // 0xA8EC1C
+			char key[12];
+			std::snprintf(key, sizeof(key), "%d", written); // 0x817F6C; 0x7C8EF4
+			char value[128];
+			// The data byte is read again for the text: always 0 here.
+			std::snprintf(value, sizeof(value), "%s,%d,%d,%d", type->ID, x, y, cell->SmudgeData); // 0x83FFFC; +0x24
+			ini.WriteString(section, key, value); // 0x528660
+			++written;
+		}
 	}
 }

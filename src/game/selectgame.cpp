@@ -32,6 +32,7 @@
 #include "movie/movie.h"
 #include "pending/seams_foundation.h"
 #include "planning/planningtokenclass.h"
+#include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
 #include "runtime/pending.h"
@@ -74,22 +75,139 @@ int CampaignMenuHover = 0;                  // 0xA8F7A8
 int CampaignMenuSoundIndex = -1;            // 0x825C20
 int Unknown_825C84 = -1;                    // 0x825C84
 
-// The menus' procedures: not in the ledger, pending (no marker).
+int MovieListSelection = -1;                 // 0x825C80
+
+// The menus' procedures (not in the ledger: no markers). The single
+// player menu, the extras menu and the movie list were converted in wave
+// 23b (middle range); the campaign menu is pending.
+
+// The single player menu (0x52D640, a __stdcall DLGPROC, dialog 0x100).
 std::intptr_t Single_Player_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x52D640, dialog, message, wParam, lParam);
+	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return handled;
+	}
+	// The answer is read for every message; it is not checked for null.
+	int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // GetWindowLongA 0x7E1474
+	if (message == 0xF) { // WM_PAINT: the title picture redrawn
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x71A), 0x4F0, 0, 0); // GetDlgItem 0x7E14A8, SendMessageA 0x7E14A4
+		return 0;
+	}
+	if (message == 0x111) { // WM_COMMAND, any notification
+		switch (wParam & 0xFFFF) {
+		case 0x686: *answer = 0x12; break; // back
+		case 0x579: *answer = 0xB; break;  // skirmish
+		case 0x688: *answer = 8; break;    // a new campaign
+		case 0x689: *answer = 9; break;    // load
+		case 0x68A: *answer = 0xA; break;
+		default: break;
+		}
+		return 0;
+	}
+	if (message == 0x497) { // the dialog's start: load only with a game to load
+		if (void * const load = Platform::Get_Dialog_Item(dialog, 0x689)) {
+			bool found = false;
+			{
+				LoadOptionsClass options;            // 0x558740, on the stack
+				found = options.HasLoadableFile();   // 0x559C20
+			}                                        // 0x558790
+			Platform::Enable_Window(load, found ? 1 : 0); // EnableWindow 0x7E14A0
+		}
+	}
+	return 0;
 }
 
+// The extras menu (0x52D790, a __stdcall DLGPROC, dialog 0x101).
 std::intptr_t Extras_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x52D790, dialog, message, wParam, lParam);
+	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return handled;
+	}
+	int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // not checked for null
+	if (message == 0xF) {
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x71A), 0x4F0, 0, 0);
+		return 0;
+	}
+	if (message == 0x111) {
+		// A jump table over 0x686 to 0x68F (0x52D848, its index bytes at
+		// 0x52D85C); 0x687 to 0x68C and the rest do nothing.
+		switch (wParam & 0xFFFF) {
+		case 0x686: *answer = 0x12; break; // back
+		case 0x68D: *answer = 0xD; break;  // the intro movie
+		case 0x68E: *answer = 0xE; break;  // the movies
+		case 0x68F: *answer = 0xF; break;  // the credits
+		default: break;
+		}
+	}
+	return 0;
 }
 
+// The movie list (0x52D870, a __stdcall DLGPROC, dialog 0x129).
 std::intptr_t Movie_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x52D870, dialog, message, wParam, lParam);
+	bool choose = false;
+	// The list is asked for before the common handling.
+	void * const list = Platform::Get_Dialog_Item(dialog, 0x744); // GetDlgItem 0x7E14A8
+	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return handled;
+	}
+	int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // GetWindowLongA 0x7E1474
+	if (message == 0x111) { // WM_COMMAND
+		unsigned const id = wParam & 0xFFFF;
+		if (id == 0x686) { // back
+			if (answer != nullptr) {
+				*answer = -1;
+			}
+		} else if (id == 0x744) { // the list, notification 0 only
+			if ((wParam >> 16) == 0) {
+				choose = true;
+			}
+		} else if (id == 0x745) { // play
+			choose = true;
+		}
+	} else if (message == 0x497) { // the dialog's start
+		if (list == nullptr) {
+			// No list: back at once.
+			if (answer != nullptr) {
+				*answer = -1;
+			}
+			return 0;
+		}
+		GameOptionsClass::Instance.Fill_Movie_List(list); // 0x5FC000 on 0xA8EB60
+		// The last entry chosen selected again, else the first.
+		if (Platform::Send_Message(list, 0x186, static_cast<std::uintptr_t>(MovieListSelection), 0) == -1) { // LB_SETCURSEL
+			Platform::Send_Message(list, 0x186, 0, 0);
+		}
+	}
+	if (list != nullptr && choose) {
+		std::intptr_t const selected = Platform::Send_Message(list, 0x188, 0, 0); // LB_GETCURSEL
+		MovieListSelection = static_cast<int>(selected); // kept even when it is -1
+		if (selected != -1) {
+			std::intptr_t const data = Platform::Send_Message(list, 0x199, static_cast<std::uintptr_t>(selected), 0); // LB_GETITEMDATA
+			if (data != 0 && answer != nullptr) {
+				*answer = static_cast<int>(data); // the movie table entry's address, as the executable keeps it
+			}
+		}
+	}
+	return 0;
 }
 
+// gamemd 0x531960 Game::Load_Recording_Values(CCFileClass &) (?)
+bool Load_Recording_Values(CCFileClass & file)
+{
+	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230, read for each
+	file.ReadBytes(&Unsorted::TechLevel, 4);                  // slot 9; 0x822CF4
+	file.ReadBytes(&Unsorted::Seed, 4);                       // 0xA8ED94
+	file.ReadBytes(&scenario->TechLevel, 4);                  // +0x1254
+	file.ReadBytes(scenario->FileName, 0x104);                // +0x125C
+	file.ReadBytes(&Unknown_A8EC90, 4);                       // 0xA8EC90
+	file.ReadBytes(&EventClass::SpecialFlags, 4);             // 0xA8E960
+	file.ReadBytes(&GameOptionsClass::Instance, 0xB8);        // 0xA8EB60
+	Debug::Log("Loaded recording values for scenario : %s\n", scenario->FileName); // 0x82637C
+	return true;
+}
+
+// The campaign menu (0x52EC00): pending (not in the ledger, no marker).
 std::intptr_t Campaign_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	return Pending::Call<std::intptr_t>(0x52EC00, dialog, message, wParam, lParam);
@@ -146,15 +264,7 @@ void Read_House_Rules()
 // (slot 12) through the session's RecordFile.
 void Read_Recording_Values(CCFileClass & file)
 {
-	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230, read for each
-	file.ReadBytes(&Unsorted::TechLevel, 4);                  // 0x822CF4
-	file.ReadBytes(&Unsorted::Seed, 4);                       // 0xA8ED94
-	file.ReadBytes(&scenario->TechLevel, 4);                  // +0x1254
-	file.ReadBytes(scenario->FileName, 0x104);                // +0x125C
-	file.ReadBytes(&Game::Unknown_A8EC90, 4);                 // 0xA8EC90
-	file.ReadBytes(&EventClass::SpecialFlags, 4);             // 0xA8E960
-	file.ReadBytes(&GameOptionsClass::Instance, 0xB8);        // 0xA8EB60
-	Debug::Log("Loaded recording values for scenario : %s\n", scenario->FileName); // 0x82637C
+	Game::Load_Recording_Values(file); // the same steps inline (0x531960)
 	ThemeClass::Instance.Stop(true); // 0x720EA0
 }
 

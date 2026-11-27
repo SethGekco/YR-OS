@@ -27,6 +27,25 @@ struct BytePalette;
 Surface * Read_PCX_File(CCFileClass * file, void * palette, void * buffer, int size);
 
 // (?) Write_PCX_File: `surface` written to `file` as a PCX picture with
-// `palette` (a __fastcall: the file in ECX, the surface in EDX). Not
-// converted (wave 23a): ScreenCaptureCommandClass::Execute calls it.
+// `palette` (a __fastcall: the file in ECX, the surface in EDX, the
+// palette on the stack; ScreenCaptureCommandClass::Execute calls it). The
+// file is opened for writing unless it has a handle (and then closed at
+// the end). A 0x80-byte header (ZSoft 10, version 5, run-length, 8 bits;
+// the window 0, 0 to width - 1, height - 1; resolution and screen size the
+// surface's size; three planes for a 16-bit surface, else one; lines of
+// `width` bytes; palette kind 1); then each line packed: a 16-bit line
+// split into red, green and blue bytes (Drawing's shifts undone) packed
+// with PCX_Pack_Line into one block of ten times the width and written; an
+// 8-bit line packed the same way straight to the file. Then the byte 12
+// (for three planes too, quirk kept) and for an 8-bit surface the 768
+// bytes of `palette`. 0; 1 when a 16-bit line cannot be locked (the blocks
+// kept and the file left open, quirk kept). Named by behavior.
 int Write_PCX_File(CCFileClass * file, Surface * surface, BytePalette * palette);
+
+// (?) `count` bytes at `source` run-length packed into `target` as PCX
+// lines are (0x7B0B00, a __fastcall: `count` in ECX, `source` in EDX):
+// runs of up to 46 as the count | 0xC0 and the byte, 47 of a kind as 0xEF
+// and the byte with the run counted from 0 again; a single byte alone
+// unless its top two bits are set (then 0xC1 first). The bytes written.
+// Named by behavior.
+int PCX_Pack_Line(int count, unsigned char const * source, unsigned char * target);

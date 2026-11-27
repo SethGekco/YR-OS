@@ -127,6 +127,9 @@ MixFileClass::MixFileClass(char const * filename, PKey const * key)
 	fileStraw.ChainFrom = nullptr;
 }
 
+// The executable holds the body twice: the destructor proper (0x5B3F50,
+// which nothing calls) and the deleting one of the vtable (0x5B4630).
+// gamemd 0x5B3F50 MixFileClass::~MixFileClass()
 // gamemd 0x5B4630 MixFileClass::~MixFileClass() (deleting)
 MixFileClass::~MixFileClass()
 {
@@ -145,6 +148,16 @@ MixFileClass::~MixFileClass()
 	// Node<MixFileClass>::Unlink (0x5B4590), inlined; GenericNode's part
 	// (vtable 0x7E1B0C) unlinks again, which finds nothing to do.
 	Unlink();
+}
+
+// gamemd 0x5B4400 MixFileClass::FreeBody() (?)
+void MixFileClass::FreeBody()
+{
+	if (Buffer != nullptr && BufferAllocated) { // +0x24, +0x12
+		::operator delete(Buffer); // 0x7C8B3D
+	}
+	Buffer = nullptr;
+	BufferAllocated = false;
 }
 
 // gamemd 0x5B4590 Node<MixFileClass>::Unlink()

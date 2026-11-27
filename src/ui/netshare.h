@@ -260,6 +260,16 @@ int RowTeam(int row);
 // -1.
 int RowAcceptControl(int row);
 
+// (?) The eight rows' accept marks on `dialog` (ECX): each row's accept
+// control (RowAcceptControl, its ids inline) shows wolhost.pcx when its
+// node is a player's (IsPlayerNode, inline) named Game::NetworkText
+// (wcscmp), else wolacpt.pcx when the row is settled (RowIsSettled,
+// inline: a computer row, or any node marked 1 at +0x77, a placeholder's
+// too), else no picture (OwnerDraw::SetStaticPCX). Deliberate change: an
+// empty row (null node) shows none; the executable reads its mark through
+// null. RefreshRows holds the same steps inline twice. Wave 23b.
+void ShowAcceptMarks(void * dialog);
+
 // (?) The eight rows' colours, start positions or teams (as RowColor,
 // RowStart, RowTeam) as text: each "%d," (sprintf into 4 bytes, appended
 // with strcat) after `out` is emptied. Quirk kept: a value of three or more
@@ -700,6 +710,23 @@ void Change_Row_Count(void * dialog, int oldCount, int newCount, MPGameModeClass
 // hash rotated left by one bit, the word added), printed "%08X" into a new
 // block of 12 bytes (operator new; the caller frees it).
 char * Settings_Hash_Text();
+
+// (?) A random map chosen for the lobby (0x5E8590; ui/netsharerandom.cpp):
+// the random map dialog run (Random_Map_Dialog, mapseed/rmgdialog.h) with
+// the mode's idle work (a LAN game Lobby_Packets_Service, an internet one
+// WOL::Pump, a modem or serial one ModemHost::Lobby_Service, any other
+// Game::CallBack_False); not done (answer other than 1): -1. Otherwise
+// WOL::PreviewReady set, the settings saved to RandMap.Sed (MapSeedClass::
+// Save), the lobby's preview (ModemLobby::Preview) made anew from
+// RandMap.img (ReadPCXPreview); the session's first random map
+// (MultiMission::Is_Random_Map) takes the settings' description and hash
+// (Set_Description, Set_Digest; the hash's block is not freed, a leak
+// kept) and its index is the answer; without one a new MultiMission
+// ("RandMap.Sed", the description, the hash, official, no modes, 2 to 4
+// players) is added (AddItem, in line; kept out when the list may not
+// grow, a leak kept) and the answer is the index it was given (the old
+// count). Named by behavior.
+int Choose_Random_Map();
 
 // (?) The host's rows' text (BuildRowsText's, ECX) applied to the rows:
 // nothing for an empty text. Which rows held an observer is noted (the

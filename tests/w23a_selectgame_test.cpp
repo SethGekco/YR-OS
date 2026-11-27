@@ -30,6 +30,7 @@
 // GameMode 4) and the LAN timing.
 #include "audio/audiocontroller.h"
 #include "campaign/campaignclass.h"
+#include "convert/bytepalette.h"
 #include "display/displayclass.h"
 #include "event/eventclass.h"
 #include "evade/evadeclass.h"
@@ -370,10 +371,12 @@ void TestExtras()
 
 void TestCampaign()
 {
-	int loads = 0;
-	int unloads = 0;
-	Pending::Handler const loadHandler(0x72D9A0, [&loads]() { ++loads; });
-	Pending::Handler const unloadHandler(0x72DAA0, [&unloads]() { ++unloads; });
+	// The FS art (OwnerDraw::LoadFSArt 0x72D9A0 and UnloadFSArt 0x72DAA0,
+	// converted in wave 23b): no files here, so loading leaves the
+	// palettes alone and the shapes null; unloading frees a palette given
+	// beforehand (the effect looked at).
+	OwnerDraw::FSAPalette = new BytePalette;
+	BytePalette * const marker = OwnerDraw::FSAPalette;
 
 	// No campaign (no BATTLEMD*.INI here): the carry-over record reset, the
 	// campaign -1, the single player menu again.
@@ -385,7 +388,7 @@ void TestCampaign()
 	Check("no campaign: the record reset", EvadeClass::Instance.CarryOverMoney == 0
 		&& EvadeClass::Instance.CarryOverDifficulty == 1);
 	Check("no campaign: -1", ScenarioClass::Instance->CampaignIndex == -1);
-	Check("no campaign: no art", loads == 0 && unloads == 0);
+	Check("no campaign: no art", OwnerDraw::FSAPalette == marker);
 
 	// One campaign, chosen (0) in the menu (0x94) in the wait's first pump,
 	// after the focus's pumps have hovered a button (the procedure asks
@@ -409,7 +412,8 @@ void TestCampaign()
 	DSurface::Temp = nullptr;
 	Check("campaign: true", Game::Select_Game());
 	Check("campaign: the dialogs", Same(Asked, {0xE2, 0x100, 0x94}));
-	Check("campaign: the art loaded and freed", loads == 1 && unloads == 1);
+	Check("campaign: the art loaded and freed", OwnerDraw::FSAPalette == nullptr && OwnerDraw::FSAShape == nullptr
+		&& OwnerDraw::FSBackgroundShape == nullptr && !OwnerDraw::FSShapeAllocated[0]);
 	Check("campaign: the sound played", Game::CampaignMenuSoundIndex == -1);
 	Check("campaign: the clocks", Game::CampaignMenuSoundTime == 8000 && Game::CampaignMenuHover == 0);
 	ScenarioClass const & scenario = *ScenarioClass::Instance;

@@ -1164,6 +1164,21 @@ public:
 	// 1): Jumpjet_NoCell. `unknown` is not read.
 	CellStruct * ScanForTiberium(CellStruct * result, int range, int unknown) const override;
 
+	// (?) A weighted pick of an ore cell (foot/foottiberiumpick.cpp;
+	// nothing in the executable calls it): the foot's own cell (slot 18)
+	// when its land is Tiberium; otherwise rings 1 .. `range` - 1 around
+	// it, each walked as ScanForTiberium walks them (top and bottom rows,
+	// left and right columns, i from -ring to ring), every harvestable cell
+	// (IsHarvestableCell) that starts a run on its side (the cell before it
+	// on the same side was not harvestable) going into a distribution with
+	// the weight of its ore value (CellClass::GetContainedTiberiumValue)
+	// times 1 / max(1, 3 * ring / the owner's CountResourceGatherers (at
+	// least 1)), chopped, at least 1. Then a number from 1 to the total
+	// weight (the scenario's Random) picks the item where the running sum
+	// of weights first reaches it: its cell's MapCoords. No total, no
+	// item, or no cell there: Jumpjet_NoCell. Named by behavior.
+	CellStruct * PickTiberiumCell(CellStruct * result, int range) const;
+
 	// (?) Whether this foot may harvest `cell`: it lies in the map's
 	// usable area; in a campaign a player's foot does not see it shrouded
 	// (its centre at the ground's height); its zone is reached from the

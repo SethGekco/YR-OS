@@ -56,6 +56,16 @@ public:
 	// nothing else.
 	long Save(IStream * stream, int clearDirty) override;
 
+	// (?) The map's smudges written into `ini` (a static, the INI in ECX;
+	// wave 23b): [Smudge] emptied, then the cells of the 512 by 512 layout
+	// row by row (MapClass::GetCellAt: a missing cell is the shared
+	// invalid cell), each with a smudge type (SmudgeTypeIndex not -1) and
+	// SmudgeData 0 (the first piece of the smudge's picture: the other
+	// pieces are not written) as "<n>=<type ID>,<x>,<y>,0", n counting
+	// from 0. The section's name is read through the pointer at 0x7F32C8
+	// at each use. Named after OverlayClass::Write_INI.
+	static void Write_INI(CCINIClass & ini);
+
 	// Slot 11 (+0x2C). 0x6B4F40: mov eax, 0x1D.
 	// gamemd 0x6B4F40 SmudgeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Smudge; }

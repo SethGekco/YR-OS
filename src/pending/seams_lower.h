@@ -36,6 +36,22 @@
 
 namespace Seam {
 
+// Game::Main_Game (0x48CCC0; wave 23b, game/maingame.cpp): its callees of
+// the other ranges not converted yet.
+
+// (?) The end of a round handled (0x55CFD0, 906 bytes, the middle range's
+// main-loop code): every 0x400 frames a snapshot kept, then the won, lost,
+// restart and exit flags (Game::PlayerWon, PlayerLost, RestartRequested,
+// ExitRequested) acted on (Do_Win, Do_Lose, a restart or a graceful
+// disconnect, the frame art reloaded, the session paused and resumed).
+// Answers whether the game is over: Game::IsActive (0xA8E9A0) clear.
+// Named by behavior.
+bool Game_Handle_End();
+
+// (0x72DFB0, the dialog frame's art reloaded, had a forwarder here;
+// converted in wave 23b by the upper range as OwnerDraw::ReloadFrame,
+// ui/ownerdraw.h, which Main_Game calls directly.)
+
 // (?) The "Game Controls" dialog's procedure 0x4E1FE0, converted in wave
 // 23a (GameControlsDialog::Procedure): GameControlsDialog::Run hands this
 // forwarder to BeginDialog, which calls the procedure. MERGE: Run can

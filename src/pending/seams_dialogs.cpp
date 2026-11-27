@@ -1,16 +1,17 @@
 // The dialog pass's forwarding seams (pending/seams_dialogs.h).
 #include "pending/seams_dialogs.h"
 
-#include "runtime/pending.h"
+#include "wol/setupprocs.h"
 
-// pending 0x7A2730 WOL_Request_Accept() (?)
+// Converted in wave 23b (wol/setupprocs.cpp): the forwarder calls it; its
+// callers in the lobby code (another range's files) still name it.
 void Seam::WOL_Request_Accept()
 {
-	return Pending::Call<void>(0x7A2730);
+	WOL::Request_Accept(); // 0x7A2730
 }
 
-// pending 0x7A2800 WOL_Rows_In_Use(int, bool, bool) (?)
+// Converted in wave 23b (wol/setupprocs.cpp), as above.
 bool Seam::WOL_Rows_In_Use(int start, bool ignoreComputers, bool ignoreObservers)
 {
-	return Pending::Call<bool>(0x7A2800, start, ignoreComputers, ignoreObservers);
+	return WOL::Rows_In_Use(start, ignoreComputers, ignoreObservers); // 0x7A2800
 }

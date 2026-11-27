@@ -72,23 +72,57 @@ int WinMain(void * instance, void * previous, char * commandLine, int show);
 
 namespace Game {
 
-// (?) The game itself (0x48CCC0, 780 bytes; not converted): Init_Game,
-// then rounds of Select_Game and the main loop until the player quits,
-// with the exception text written on the way out. A __fastcall (argc in
-// ECX, argv in EDX). Named by behavior.
+// (?) The game itself (0x48CCC0; wave 23b, game/maingame.cpp). WinMain
+// passes argc in ECX and argv in EDX; neither is read. Init_Game first: a
+// negative answer shows TXT_INITGAME_FAILED (caption TXT_SHORT_TITLE,
+// narrowed to 0x1400 and 0x800 bytes) in an indirect message box over the
+// game window (MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST, language
+// 0x400) and returns; a positive one returns. On 0 the rounds: while
+// Select_Game answers true, ScenarioInit cleared and SelectGameFlag set,
+// the screen faded to the temperate palette (15 steps), the input manager
+// told (DoSomething); a playback (RecordingFlag 2) hides the mouse and
+// clears the two RecordedWords; an internet game (GameMode 4) registers
+// its start time and clears StatisticsSent, InternetRoundWord and
+// AbnormalEnd; the tool tips set as the options say; the scenario's
+// UserInputLocked copied to the global, SpecialDialog cleared,
+// SpecialDialogsAllowed set, the session resumed. Then MainLoop runs:
+// when it answers true and the round's end handling (0x55CFD0) says the
+// game is over the loop ends; otherwise ShowSpecialDialog and the end
+// handling again, until it says so. After it the frame art reloaded
+// (0x72DFB0), the session paused, ScenarioStarted and TacticalActive
+// cleared, the statistics written (Write_MP_Stats), the screen faded to
+// black unless Switch16 (30 steps), the dialog frame refreshed, a
+// recording or playback's file closed (RecordingFlag 1 or 2); a modem
+// game (GameMode 1, 2) signs off and a LAN game (3) frees its network
+// interface, unless a playback; any network game (1 to 4) then writes the
+// chat settings, unless a playback; a playback ends: its bit cleared,
+// GameMode 0, the mouse shown. Last, after the rounds, the mouse's slot 5
+// (ReleaseMouse). Named by behavior.
 void Main_Game(int argc, char ** argv);
 
-// (?) The automation server written to the registry (0x6BB390, 961 bytes;
-// not converted): HKEY_CLASSES_ROOT\WW.TiberianSun.1 and its CLSID, the
-// class id's key and its LocalServer32 path (the module's file name).
-// Named by behavior.
-void Register_Server();
+// (?) The network statistics written (0x48E0B0; wave 23b): only in an
+// internet game (GameMode 4), into "mpstats.txt" (fopen "wt"; nothing
+// when it cannot be opened): the frame, the average frame rate (frames
+// over seconds, 0 without seconds), the session's MaxMaxAhead, the
+// latency fudge, the game speed; each local address of the network
+// interface (when there is one) as four decimal bytes; then for each of
+// the eight MPStats entries with a name: the name, the address
+// (IPXAddressClass::AsString of the entry's own address), the maximum
+// average and maximum round trips, the resends, the frame sync and
+// command count stalls, the lost packets and the percent lost. Named by
+// behavior.
+void Write_MP_Stats();
 
-// (?) The game window's class registered and the window made (0x777C30,
-// 461 bytes; not converted): "Yuri's Revenge", full screen as a popup or,
-// windowed, sized to `width` x `height` with its frame; Game::hWnd. A
-// __fastcall (`instance` in ECX, `show` in EDX). Named by behavior.
-void Create_Main_Window(void * instance, int show, int width, int height);
+// (?) A byte Main_Game sets after each Select_Game and hands it in CL
+// (0x81D4E0, true at start); Select_Game never reads it. Named by
+// behavior.
+extern bool SelectGameFlag; // 0x81D4E0
+
+// (?) A word Main_Game clears as an internet game starts (0xB0BDB8);
+// nothing in the ledger reads it. Named by behavior.
+extern int InternetRoundWord; // 0xB0BDB8
+
+// (0x6BB390 and 0x777C30 are MainWindow::Register_Server and MainWindow::Create, shell/mainwindow.h; wave 23b.)
 
 // (?) A message box with 16-bit texts (0x734FE0): `text` narrowed into
 // 0x1400 bytes and `caption` into 0x800 (WideCharToMultiByte, CP_ACP),

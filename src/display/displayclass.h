@@ -420,6 +420,16 @@ public:
 	// bare `ret 4`).
 	void vt_entry_AC(int unknown);
 
+	// Slot 16 (+0x40; YRpp GScreenClass::Draw) as GScreenClass, MapClass
+	// and DisplayClass have it: nothing (a bare `ret 4`, display/
+	// displaystubs.cpp; the layers above have their own).
+	void Draw(int unknown);
+
+	// Slot 26 (+0x68; YRpp MapClass::DraggingInProgress) as MapClass,
+	// DisplayClass, RadarClass, PowerClass, SidebarClass and TabClass have
+	// it: false (`xor al, al`). ScrollClass's own is the live entry.
+	bool DraggingInProgress() const;
+
 	// MouseClass's slot 40 (+0xA0; YRpp GetLastMouseCursor, pure in
 	// DisplayClass): the cursor asked for last (MouseCursorLastIndex).
 	int GetLastMouseCursor() const;
@@ -461,6 +471,21 @@ public:
 	// becomes VisibleRect and is handed to the radar (SetVisibleRect); the lowest cell level worked out
 	// (LowestCellLevel); the theater the last loaded.
 	void LoadFromINI(CCINIClass & ini);
+
+	// (?) The other way, the map into a scenario file
+	// (display/displayiniwrite.cpp; the scenario's writer 0x687E31 calls it
+	// on Instance): [Map] emptied, its Theater (the scenario's, WriteTheater),
+	// Size (MapRect) and LocalSize (VisibleRect); the scenario's waypoints
+	// (ScenarioClass::WriteWaypoints); [CellTags] emptied, then for every
+	// cell of the 512 x 512 grid (rows outer) whose tag has a type, the key
+	// y * 1000 + x ("%d") with the type's ID. Then the tiles: the
+	// alternate surface's whole block (height x width x bytes per pixel,
+	// asked in that order, locked at 0, 0) becomes a BufferPipe that
+	// Instance's (not `this`'s) Write_IsoMapPack5 fills; [IsoMapPack] and
+	// [IsoMapPack2] to [IsoMapPack5] emptied, and when the pack wrote bytes
+	// they go into [IsoMapPack5] (WriteUUBlock) from the block locked again
+	// (then unlocked). The first lock is unlocked last. Named by behavior.
+	void WriteToINI(CCINIClass & ini);
 
 	// (?) The byte at 0xA8ED5D (no name in YRpp): while it is set, the
 	// main menu (0x52D9A0) goes straight to its case 8 and the scenario

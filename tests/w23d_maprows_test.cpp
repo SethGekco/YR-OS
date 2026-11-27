@@ -513,22 +513,18 @@ void TestAccept()
 	Check("accept: OK, the lobby shows the mode and the map", Text_Of(0x6EC) == u"Other mode" && Text_Of(0x5A8) == u"Four");
 	W23dStage::Remove();
 
-	// Online: the WOL check (a seam) says nobody is put out; the same mode
-	// again only runs its slots 9, 6, 31 and 24.
+	// Online: the WOL check (WOL::Rows_In_Use 0x7A2800, converted in wave
+	// 23b) looks at the internet lobby's dialog (0xC2); there is none on
+	// this stage, so nobody is put out; the same mode again only runs its
+	// slots 9, 6, 31 and 24.
 	session.GameMode = 4;
 	WOL::GameTournament = 0;
 	WOL::GameFlags = 0;
 	{
-		std::vector<std::string> asked;
-		Pending::Handler const rows(0x7A2800, [&asked](int start, bool computers, bool observers) -> bool {
-			asked.push_back(std::to_string(start) + (computers ? " c" : " -") + (observers ? " o" : " -"));
-			return false;
-		});
+		Check("accept online: no internet lobby dialog", UI::FindDialog(0xC2) == nullptr);
 		Map_Stage(&SixMap, &Other);
 		ModeCalls.clear();
 		Check("accept online: true", NetShare::Accept_Map_Choice(NetShare::MapDialog));
-		Check("accept online: the rows asked of WOL (six; no computers, no observers)",
-			asked == std::vector<std::string>({"6 - -"}));
 		Check("accept online: no box", W23dStage::Opened.size() == 2);
 		Check("accept online: the map; the same mode's slots", session.Config.ScenarioIndex == 1
 			&& ModeCalls == std::vector<std::string>({"24", "18", "7C", "60"}));

@@ -87,6 +87,29 @@ extern std::intptr_t (*SendMessageHandler)(void * window, unsigned message, std:
 int Message_Box(void * window, char const * text, char const * caption, unsigned type);
 extern int (*MessageBoxHandler)(void * window, char const * text, char const * caption, unsigned type);
 
+// The MSGBOXPARAMSA MessageBoxIndirectA (0x7E1480) reads (0x28 bytes in
+// the executable; `Size` says so).
+struct MessageBoxParams
+{
+	unsigned Size = 0;                // +0x00 cbSize
+	void * Owner = nullptr;           // +0x04 hwndOwner
+	void * Instance = nullptr;        // +0x08 hInstance
+	char const * Text = nullptr;      // +0x0C lpszText
+	char const * Caption = nullptr;   // +0x10 lpszCaption
+	unsigned Style = 0;               // +0x14 dwStyle
+	char const * Icon = nullptr;      // +0x18 lpszIcon
+	unsigned ContextHelpId = 0;       // +0x1C dwContextHelpId
+	void * Callback = nullptr;        // +0x20 lpfnMsgBoxCallback
+	unsigned LanguageId = 0;          // +0x24 dwLanguageId
+};
+
+// Stands in for MessageBoxIndirectA (0x7E1480; wave 23b, Game::Main_Game):
+// the box `params` describes, answering the button pressed. As
+// Message_Box: the handler a test installs; without one nothing is shown
+// and the answer is IDOK (1).
+int Message_Box_Indirect(MessageBoxParams const * params);
+extern int (*MessageBoxIndirectHandler)(MessageBoxParams const * params);
+
 // Stand-ins for the rest of the kernel and window calls the program's
 // start (System::WinMain 0x6BB9A0, wave 23a) makes: OpenMutexA (0x7E114C,
 // MUTEX_ALL_ACCESS 0x1F0001, not inheritable), WaitForSingleObject

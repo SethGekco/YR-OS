@@ -5,6 +5,7 @@
 #include "graphics/surface.h"
 #include "runtime/pending.h"
 
+#include <cstdint>
 #include <cstring>
 #include <new>
 
@@ -260,8 +261,207 @@ Surface * Read_PCX_File(CCFileClass * file, void * palette, void * buffer, int s
 	return surface;
 }
 
-// pending 0x7B05C0 Write_PCX_File(CCFileClass *, Surface *, BytePalette *) (?)
+// gamemd 0x7B0B00 PCX_Pack_Line(int, unsigned char const *, unsigned char *) (?)
+int PCX_Pack_Line(int count, unsigned char const * source, unsigned char * target)
+{
+	int out = 0;
+	unsigned char run = 1;
+	unsigned char current = *source;
+	if (count >= 2) {
+		for (int left = count - 1; left != 0; --left) {
+			unsigned char const next = *++source;
+			if (next == current) {
+				++run;
+				if (run == 0x2F) {
+					// 47 of a kind: 0xEF (0xC0 | 0x2F) and the byte; the run
+					// counts from 0 again (the byte goes on as the current one).
+					target[out] = 0xEF;
+					target[out + 1] = next;
+					out += 2;
+					run = 0;
+				}
+			} else {
+				if (run != 0) {
+					if (run == 1 && (current & 0xC0) != 0xC0) {
+						target[out] = current;
+						out += 1;
+					} else {
+						target[out] = static_cast<unsigned char>(run | 0xC0);
+						target[out + 1] = current;
+						out += 2;
+					}
+				}
+				run = 1;
+				current = next;
+			}
+		}
+		if (run == 0) {
+			return out;
+		}
+		if (run != 1) {
+			target[out] = static_cast<unsigned char>(run | 0xC0);
+			target[out + 1] = current;
+			return out + 2;
+		}
+	}
+	// One of a kind left: the byte alone unless it reads as a count.
+	if ((current & 0xC0) == 0xC0) {
+		target[out] = static_cast<unsigned char>(run | 0xC0);
+		out += 1;
+	}
+	target[out] = current;
+	return out + 1;
+}
+
+namespace {
+
+// One component of a 16-bit pixel as a byte (inline in 0x7B05C0): the
+// pixel shifted right as a word by `down` (the low five bits of the
+// count; 16 or more leaves nothing), the low byte shifted left by `up`
+// (as a byte: 8 or more leaves nothing).
+unsigned char Component(std::uint16_t pixel, int down, int up)
+{
+	unsigned const d = static_cast<unsigned>(down) & 0x1F;
+	unsigned const u = static_cast<unsigned>(up) & 0x1F;
+	unsigned char const low = d >= 16 ? 0 : static_cast<unsigned char>(pixel >> d);
+	return u >= 8 ? 0 : static_cast<unsigned char>(low << u);
+}
+
+// One byte written to the file (slot 12).
+void Put(CCFileClass * file, unsigned char value)
+{
+	file->WriteBytes(&value, 1);
+}
+
+} // namespace
+
+// gamemd 0x7B05C0 Write_PCX_File(CCFileClass *, Surface *, BytePalette *) (?)
 int Write_PCX_File(CCFileClass * file, Surface * surface, BytePalette * palette)
 {
-	return Pending::Call<int>(0x7B05C0, file, surface, palette);
+	int const width = surface->GetWidth();   // slot 31
+	int const height = surface->GetHeight(); // slot 32
+	bool const wide = surface->GetBytesPerPixel() == 2; // slot 28
+	// The header (0x80 bytes, zero but for these): ZSoft (10), version 5,
+	// run-length encoded, 8 bits a plane; the window 0, 0 to width - 1,
+	// height - 1 (words); the resolution and the screen size the width
+	// and height; three planes for a 16-bit surface, else one; a line of
+	// `width` bytes a plane; palette kind 1.
+	unsigned char header[0x80] = {};
+	auto const word = [&header](int offset, int value) {
+		std::uint16_t const w = static_cast<std::uint16_t>(value);
+		std::memcpy(header + offset, &w, 2);
+	};
+	header[0x00] = 10;
+	header[0x01] = 5;
+	header[0x02] = 1;
+	header[0x03] = 8;
+	word(0x08, width - 1);
+	word(0x0A, height - 1);
+	word(0x0C, width);
+	word(0x0E, height);
+	header[0x41] = wide ? 3 : 1;
+	word(0x42, width);
+	word(0x44, 1);
+	word(0x46, width);
+	word(0x48, height);
+	bool opened = false;
+	if (!file->HasHandle()) { // slot 6
+		file->Open(FileAccessMode::Write); // slot 7 (2); the answer is not looked at
+		opened = true;
+	}
+	file->WriteBytes(header, 0x80); // slot 12
+	// The rows: the window's last line from the header, as a word, plus
+	// one (the width and height are read again from the surface).
+	int const rows = (static_cast<int>(static_cast<std::uint16_t>(height - 1)) & 0xFFFF) + 1;
+	int const columns = static_cast<std::uint16_t>(width); // BytesPerLine (+0x42)
+	if (wide) {
+		// Each line split into red, green and blue planes of bytes
+		// (Drawing's colour layout undone), packed one after another into
+		// a block of ten times the width and written in one go.
+		unsigned char * const red = static_cast<unsigned char *>(::operator new(static_cast<std::size_t>(surface->GetWidth())));   // 0x7C8E17
+		unsigned char * const green = static_cast<unsigned char *>(::operator new(static_cast<std::size_t>(surface->GetWidth())));
+		unsigned char * const blue = static_cast<unsigned char *>(::operator new(static_cast<std::size_t>(surface->GetWidth())));
+		unsigned char * const packed = static_cast<unsigned char *>(::operator new(static_cast<std::size_t>(surface->GetWidth()) * 10));
+		for (int y = 0; y < rows; ++y) {
+			std::uint16_t const * line = static_cast<std::uint16_t const *>(surface->Lock(0, y)); // slot 23
+			if (line == nullptr) {
+				// Quirk kept: true, the four blocks kept (leaked) and the
+				// file left open.
+				return 1;
+			}
+			for (int x = 0; x < surface->GetWidth(); ++x) { // the width asked each time round
+				std::uint16_t const pixel = *line++;
+				red[x] = Component(pixel, Drawing::RedShiftLeft, Drawing::RedShiftRight);       // 0x8A0DD0, 0x8A0DD4
+				green[x] = Component(pixel, Drawing::GreenShiftLeft, Drawing::GreenShiftRight); // 0x8A0DE0, 0x8A0DE4
+				blue[x] = Component(pixel, Drawing::BlueShiftLeft, Drawing::BlueShiftRight);    // 0x8A0DD8, 0x8A0DDC
+			}
+			surface->Unlock(); // slot 24
+			int length = PCX_Pack_Line(surface->GetWidth(), red, packed); // 0x7B0B00
+			length += PCX_Pack_Line(surface->GetWidth(), green, packed + length);
+			length += PCX_Pack_Line(surface->GetWidth(), blue, packed + length);
+			file->WriteBytes(packed, length);
+		}
+		::operator delete(red); // 0x7C8B3D
+		::operator delete(green);
+		::operator delete(blue);
+		::operator delete(packed);
+	} else {
+		// Each line's bytes packed straight to the file, a byte at a time
+		// (PCX_Pack_Line's steps with the file as the target).
+		for (int y = 0; y < rows; ++y) {
+			unsigned char const * line = static_cast<unsigned char const *>(surface->Lock(0, y)); // slot 23
+			// Deliberate: the executable reads the line unchecked; a line
+			// that cannot be had is skipped here (still unlocked).
+			if (line != nullptr) {
+				unsigned char run = 1;
+				unsigned char current = *line;
+				bool tail = true;
+				if (columns > 1) {
+					for (int left = columns - 1; left != 0; --left) {
+						unsigned char const next = *++line;
+						if (next == current) {
+							++run;
+							if (run == 0x2F) {
+								Put(file, 0xEF); // the byte at 0x7F7930
+								Put(file, next);
+								run = 0;
+							}
+						} else {
+							if (run != 0) {
+								if (run != 1 || (current & 0xC0) == 0xC0) {
+									Put(file, static_cast<unsigned char>(run | 0xC0));
+								}
+								Put(file, current);
+							}
+							run = 1;
+							current = next;
+						}
+					}
+					tail = run != 0;
+				}
+				if (tail) {
+					if (run != 1 || (current & 0xC0) == 0xC0) {
+						Put(file, static_cast<unsigned char>(run | 0xC0));
+					}
+					Put(file, current);
+				}
+			}
+			surface->Unlock(); // slot 24
+		}
+	}
+	// Quirk kept: the palette's mark (12) is written for three planes too.
+	Put(file, 0x0C);
+	if (surface->GetBytesPerPixel() == 1) {
+		// Deliberate: the executable copies the 768 bytes from a null
+		// palette unchecked; nothing is written for one here.
+		if (palette != nullptr) {
+			unsigned char colours[0x300];
+			std::memcpy(colours, palette, 0x300); // 0x7CA090
+			file->WriteBytes(colours, 0x300);
+		}
+	}
+	if (opened) {
+		file->Close(); // slot 13
+	}
+	return 0;
 }

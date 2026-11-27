@@ -218,7 +218,7 @@ public:
 	// last.
 	static void UpdateActive();
 
-	// (?) The mouse thread started (0x7B84F0, 278 bytes; not converted): the
+	// (?) The mouse thread started (0x7B84F0, 278 bytes): the
 	// mouse mutex made when there is none (CreateMutexA, unnamed, not
 	// owned); unless the thread runs already or there is no mutex,
 	// Game::MouseThread's flags cleared (the interval 16), the thread made
@@ -226,7 +226,17 @@ public:
 	// priority raised to time-critical (15); that failing, the error logged,
 	// the thread waited for and closed again and MouseThreadRunning cleared.
 	// WinMain calls it after registering FreeGameData. Named by behavior.
+	// Quirk kept: on that failure the wait for IsStopped asks the thread
+	// nothing, so it lasts until something else sets IsInactive.
 	static void StartMouseThread();
+
+	// (?) The mouse thread's procedure (0x7B8610, the CreateThread routine;
+	// `parameter` is Game::MouseThread): IsThreadCalled set, IsStopped
+	// cleared; unless IsInactive, rounds of the mouse mutex taken, the
+	// active mouse's Update (when there is one), the mutex given back, a
+	// sleep of Interval milliseconds and CallCount one more, until
+	// IsInactive; then IsStopped set; 0. Named by behavior.
+	static unsigned MouseThreadProc(void * parameter);
 
 	// (?) The mouse thread stopped (0x7B86B0): when it runs
 	// (MouseThreadRunning), it is asked to end (Game::MouseThread.

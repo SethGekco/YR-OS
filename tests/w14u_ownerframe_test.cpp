@@ -5,7 +5,9 @@
 // VERIFIES 0x72E820
 // VERIFIES 0x778210
 //
-// Wave 14b, upper: the dialog frame's painters and Draw_Picture_File.
+// Wave 14b, upper: the dialog frame's painters and Draw_Picture_File;
+// wave 23b adds the frame's reload and the two framed screens (their
+// VERIFIES lines are on their test functions).
 // Expected values by hand from the disassembly. The frame shapes are drawn
 // through the converted CC_Draw_Shape with ConvertClasses whose blitters
 // record where each pixel went (as w13u_healthbar_test does); the loading
@@ -333,6 +335,66 @@ void TestDrawFrame()
 	screen = nullptr;
 }
 
+// Wave 23b: the frame with a screen's background (0x72E9F0) or the
+// multiplayer score screen (0x72EAD0) on it.
+// VERIFIES 0x72E9F0
+// VERIFIES 0x72EAD0
+void TestBackgroundFrames()
+{
+	using namespace OwnerDraw;
+	static BSurface surface(Wide, High, 1, nullptr);
+	screen = &surface;
+	Palette shell(1);
+	Palette shell2(2);
+	Palette anim(3);
+	Palette background(4);
+	Palette score(5);
+	UseTestFrame();
+	ShellConvert = &shell.Convert;
+	Shell2Convert = &shell2.Convert;
+	SmallButtonAnimConvert = &anim.Convert;
+	ScreenAnimConvert = &background.Convert;
+	ScreenBackgroundShape = shapes[6].Shape();
+	MPScreenConvert = &score.Convert;
+	MPScreenShape = shapes[7].Shape();
+	ButtonBackgroundCount = 1;
+	Drawing::RenderWidth = 640; // no margins below 1024
+	Drawing::RenderHeight = 480;
+	RectangleStruct const bounds{0, 0, Wide, High};
+	sideTopRect = RectangleStruct{899, 0, 1, 1};
+	buttonRect = RectangleStruct{300, 10, 1, 7};
+	animRect = RectangleStruct{310, 20, 1, 5};
+	sideBottomRect = RectangleStruct{899, 649, 1, 1};
+	lowerRect = RectangleStruct{10, 649, 1, 1};
+	// Past the frame's cut bounds (900 x 650) but inside the bounds given:
+	// the screen's shape is clipped to the bounds as they are.
+	mainRect = RectangleStruct{950, 680, 1, 1};
+	draws.clear();
+	DrawBackgroundFrame(&surface, &bounds);
+	Check("background frame: the frame with its buttons, then the background", draws.size() == 6
+		&& Is(draws[0], 0, 0, 899, 0, 1) && Is(draws[1], 1, 0, 300, 10, 2) && Is(draws[2], 2, 10, 310, 20, 3)
+		&& Is(draws[3], 3, 0, 899, 649, 1) && Is(draws[4], 4, 0, 10, 649, 1) && Is(draws[5], 6, 0, 950, 680, 4));
+	draws.clear();
+	DrawScoreFrame(&surface, &bounds);
+	Check("score frame: the frame, then the score screen", draws.size() == 6 && Is(draws[2], 2, 10, 310, 20, 3)
+		&& Is(draws[5], 7, 0, 950, 680, 5));
+
+	// The margins first at 1024 and more (on a surface that records them):
+	// eight from the call 0x72E2D0, eight more from DrawFrame's own.
+	FillRecorder fills;
+	Drawing::RenderWidth = 1024;
+	draws.clear();
+	DrawScoreFrame(&fills, &bounds);
+	Check("score frame: the margins filled twice", fills.Fills.size() == 16
+		&& Same(fills.Fills[0].Rect, 0, 0, Wide, High) && Same(fills.Fills[8].Rect, 0, 0, Wide, High));
+	ScreenAnimConvert = nullptr;
+	ScreenBackgroundShape = nullptr;
+	MPScreenConvert = nullptr;
+	MPScreenShape = nullptr;
+	DropTestFrame();
+	screen = nullptr;
+}
+
 // ---- files of the test's own ---------------------------------------------------
 
 void Write(char const * name, void const * bytes, int count)
@@ -428,6 +490,56 @@ void TestLoadingFrame()
 	(void)before;
 
 	UnloadFrame();
+	ScreenSurface::Alternate = savedAlternate;
+	RemoveFrameFiles();
+}
+
+// Wave 23b: the frame loaded afresh (0x72DFB0): not loaded, just loaded;
+// loaded, unloaded and loaded again for
+// the render size now, as UnloadFrame and LoadFrame make it.
+// VERIFIES 0x72DFB0
+void TestReloadFrame()
+{
+	using namespace OwnerDraw;
+	WriteFrameFiles();
+	BSurface alternate(8, 8);
+	Surface * const savedAlternate = ScreenSurface::Alternate;
+	ScreenSurface::Alternate = &alternate;
+	Drawing::RenderWidth = 640;
+	Drawing::RenderHeight = 480;
+	FrameLoaded = false;
+	ReloadFrame();
+	Check("reload, not loaded: loaded", FrameLoaded && SideTopShape != nullptr && SideTopShape->Width == 168
+		&& ShellConvert != nullptr && MixFileClass::NeutralMD != nullptr && Same(*SideTopRect, 472, 0, 168, 100));
+
+	// The layout LoadFrame makes at 800 x 600, for comparison.
+	Drawing::RenderWidth = 800;
+	Drawing::RenderHeight = 600;
+	UnloadFrame();
+	Check("unload: the rectangles freed", !FrameLoaded && MainScreenRect == nullptr);
+	LoadFrame();
+	RectangleStruct const side = *SideTopRect;
+	RectangleStruct const lower = *LowerScreenRect;
+	int const buttons = ButtonBackgroundCount;
+	UnloadFrame();
+
+	// Loaded at 640, then reloaded at 800.
+	Drawing::RenderWidth = 640;
+	Drawing::RenderHeight = 480;
+	LoadFrame();
+	Drawing::RenderWidth = 800;
+	Drawing::RenderHeight = 600;
+	ReloadFrame();
+	Check("reload, loaded: laid out again for 800 x 600", FrameLoaded && SideTopRect != nullptr
+		&& Same(*SideTopRect, side.X, side.Y, side.Width, side.Height)
+		&& Same(*LowerScreenRect, lower.X, lower.Y, lower.Width, lower.Height) && ButtonBackgroundCount == buttons
+		&& !Same(side, 472, 0, 168, 100));
+	Check("reload, loaded: the shapes and palettes again", SideTopShape != nullptr && ShellConvert != nullptr
+		&& Shell2Convert != nullptr && SmallButtonAnimConvert != nullptr && MixFileClass::NeutralMD != nullptr);
+
+	UnloadFrame();
+	Drawing::RenderWidth = 640;
+	Drawing::RenderHeight = 480;
 	ScreenSurface::Alternate = savedAlternate;
 	RemoveFrameFiles();
 }
@@ -588,6 +700,8 @@ int main()
 	TestMargins();
 	TestDrawFrame();
 	TestLoadingFrame();
+	TestBackgroundFrames();
+	TestReloadFrame();
 	TestPicture();
 
 	Drawing::RenderWidth = savedWidth;

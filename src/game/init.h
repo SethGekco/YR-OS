@@ -8,6 +8,7 @@
 #include <cstdint>
 
 struct AudioController;
+class CCFileClass;
 class MotLib;
 class VoxLib;
 
@@ -435,16 +436,39 @@ extern MotLib * DropPodMotion; // 0xA8ECDC
 // Named by behavior.
 bool Select_Game();
 
-// The menus' procedures Select_Game runs (not in the ledger: pending
-// calls without markers). Each writes the menu's answer through the
-// dialog's DWL_USER: the single player menu (0x52D640, dialog 0x100: 8
-// new campaign, 9 load, 10, 11 skirmish, 0x12 back), the extras menu
-// (0x52D790, dialog 0x101: 13 the intro movie, 14 the movies, 15 the
-// credits, 0x12 back), the movie list (0x52D870, dialog 0x129: the
-// chosen entry of the movie tables, -1 back) and the campaign menu
-// (0x52EC00, dialog 0x94: a CampaignChoice, its Selection and Done; it
-// sets CampaignMenuSoundIndex and CampaignMenuHover). Dialog procedures
-// (__stdcall).
+// (?) The values a recording carries read back from `file` (ECX, its
+// slot 9, in their order): Unsorted::TechLevel and Seed (4 bytes each),
+// the scenario's TechLevel (4) and FileName (0x104), Unknown_A8EC90 and
+// EventClass::SpecialFlags (4 each), then GameOptionsClass::Instance's
+// 0xB8 bytes; "Loaded recording values for scenario : %s" logged with
+// the file name. True always. Select_Game holds the same steps inline
+// (and stops the theme after them); nothing calls this copy. Wave 23b.
+bool Load_Recording_Values(CCFileClass & file);
+
+// The menus' procedures Select_Game runs (not in the ledger: no
+// markers). Each writes the menu's answer through the dialog's DWL_USER:
+// - the single player menu (0x52D640, dialog 0x100): StandardWndProc's
+//   answer when it is not 0; WM_PAINT sends 0x4F0 to the title picture
+//   (0x71A); WM_COMMAND from 0x688 answers 8 (a new campaign), 0x689 9
+//   (load), 0x68A 10, 0x579 11 (skirmish), 0x686 0x12 (back), whatever
+//   the notification; 0x497 (the start) enables load (0x689) only when
+//   a LoadOptionsClass finds a game to load (HasLoadableFile). 0 always
+//   otherwise; the answer pointer is not checked;
+// - the extras menu (0x52D790, dialog 0x101): the same paint; 0x68D
+//   answers 13 (the intro movie), 0x68E 14 (the movies), 0x68F 15 (the
+//   credits), 0x686 0x12 (back);
+// - the movie list (0x52D870, dialog 0x129): 0x497 fills the list 0x744
+//   (GameOptionsClass::Fill_Movie_List) and selects MovieListSelection
+//   (the first entry when that fails), or answers -1 without a list;
+//   0x686 answers -1 (back); 0x745, or 0x744 with notification 0, keeps
+//   the selection in MovieListSelection and answers the entry's item
+//   data (an entry of the movie tables) when it is not 0. The answer
+//   pointer is checked here;
+// - the campaign menu (0x52EC00, dialog 0x94: a CampaignChoice, its
+//   Selection and Done; it sets CampaignMenuSoundIndex and
+//   CampaignMenuHover): pending.
+// Dialog procedures (__stdcall). The first three converted in wave 23b
+// (middle range), named by behavior.
 std::intptr_t Single_Player_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 std::intptr_t Extras_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 std::intptr_t Movie_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
@@ -478,5 +502,9 @@ extern int CampaignMenuSoundIndex;                   // 0x825C20
 // play a game, -1 when the network then failed; nothing in the ledger
 // reads it. -1 in the image. Named after its address.
 extern int Unknown_825C84; // 0x825C84
+
+// (?) The movie list's last selection (LB_GETCURSEL, -1 none), selected
+// again when the list opens. -1 in the image. Named by behavior.
+extern int MovieListSelection; // 0x825C80
 
 } // namespace Game

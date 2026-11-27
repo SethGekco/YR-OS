@@ -14,9 +14,8 @@ class FootClass;
 // by the fields below. The vtable at 0x7EF890 has AbstractClass's 24 slots.
 // Converted from gamemd 0x6292B0 / 0x6296D0 / 0x6294D0 / 0x62AF50 / 0x62AF60
 // / 0x629720 / 0x62A8E0 / 0x62AB40 / 0x62AF70 / 0x62A4A0 / 0x62A980 /
-// 0x6297F0 / 0x6295B0 / 0x6296B0. Not converted, answering AbstractClass's
-// bodies meanwhile (MERGE): PointerExpired 0x62A260 (slot 10) and Update
-// 0x629FD0 (slot 23).
+// 0x6297F0 / 0x6295B0 / 0x6296B0, and since wave 23b PointerExpired
+// 0x62A260 (slot 10), Update 0x629FD0 (slot 23) and ExitCoords 0x62AC30.
 class ParasiteClass : public AbstractClass
 {
 public:
@@ -76,6 +75,50 @@ public:
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x62AF50 ParasiteClass::Size() const
 	int Size() const override { return 0x58; }
+
+	// Slot 10 (+0x28): an object that goes away. The owner is forgotten.
+	// The victim, outside a started scenario, is forgotten; in a game the
+	// owner dies with it (its victim's ParasiteEatingMe cleared, UnInit)
+	// while SuppressionTimer has time left and the owner is not
+	// iron-curtained; otherwise the owner comes out where ExitCoords says
+	// (ScenarioInit raised around the Unlimbo, facing the victim's way):
+	// reselected when it should be and its house is the player's, back in
+	// its old team, its target, archive target and destination dropped
+	// without a mega mission, idle, its sight updated and the shroud
+	// around it redrawn (RevealArea3, LastSightRange - 3 and + 3); with
+	// no place, or when Unlimbo fails, it dies (health 0, UnInit). The
+	// grapple animation is forgotten and marked gone (GrappleAnimGotInvalid).
+	// `removed` is not read.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 23 (+0x5C): one frame of a parasite in its victim. A Naval and
+	// Organic owner (a squid) runs UpdateSquid. Any other waits for
+	// DamageDeliveryTimer; when it is up the timer starts again with the
+	// owner's first weapon's ROF and the victim is paralyzed for its
+	// warhead's Paralyzes. An infantry victim takes its whole health in
+	// damage, defenses ignored. Any other gets the [CombatDamage]
+	// DefaultSparkSystem at its position, the weapon's muzzle animation for
+	// its facing (one of eight) when the weapon has one, a rock (slot 246,
+	// force 1.5) from 2 leptons to one side of it or the other (at random)
+	// across its facing, and the weapon's Damage. Nothing without a victim.
+	void Update() override;
+
+	// (?) Where the owner comes out of its victim (0x62AC30), written
+	// through `result`, which is answered. No victim: the zero
+	// coordinates. Where the parasite may stay (CanExistOnVictimCell): the
+	// victim's position (a vehicle owner, the centre of the victim's cell,
+	// raised by the bridge height when the victim is on a bridge), the
+	// owner taking the victim's OnBridge. Otherwise the cell beside the
+	// victim the way it faces: a non-Naval owner gives up (the zero
+	// coordinates) when that cell is water, beach or rock and the victim's
+	// own cell is not a bridge (the bridge flag 0x100, or an overlay
+	// 74..99; 205..230 pass either way, as CanExistOnVictimCell has it);
+	// else the free infantry spot of that cell (a vehicle owner, the
+	// centre of the spot's cell). On a bridge cell the owner is raised by
+	// the bridge height and marked OnBridge when the victim is on a bridge,
+	// or when the spot lies below the victim's cell; else OnBridge is
+	// cleared. Named by behavior.
+	CoordStruct * ExitCoords(CoordStruct * result) const;
 
 	// Slot 13 (+0x34): the base's part, the grapple animation's id when
 	// there is one, the grapple state, frame and delay, and

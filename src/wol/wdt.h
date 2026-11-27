@@ -34,17 +34,86 @@ template<class T>
 class rc_ptr : public RefCountPtr
 {
 public:
-	rc_ptr() = default;
-	// The copy (0x76F030, one function for every T, wave 23w): RefCountPtr's
-	// constructor, the vtable 0x7F71C4 stored and Assign of the other's
-	// pointer (its reference count raised). The marker is on the explicit
-	// instantiation in wdtmap.cpp.
+	// RefCountPtr's constructor and the vtable store: an empty pointer. Where
+	// the executable has this as a function of its own it is a
+	// specialization below (wave 23u, wol/wdtrefs.cpp).
+	rc_ptr();
+	// (?) A pointer holding `object`: RefCountPtr's constructor, the vtable
+	// store and Assign (its reference count raised). Wave 23u.
+	explicit rc_ptr(RefCounted * object) : RefCountPtr()
+	{
+		Assign(object);
+	}
+	// The copy (0x76F030 for rc_ptr<Territory>, wave 23w; rc_ptr<GameOption>
+	// has its own, 0x766F70): RefCountPtr's constructor, the vtable stored
+	// and Assign of the other's pointer (its reference count raised). The
+	// marker is on the explicit instantiation in wdtvectors.cpp.
 	rc_ptr(rc_ptr const & other) : RefCountPtr()
 	{
 		Assign(other.Pointer);
 	}
+	// The vtable store, then RefCountPtr's destructor (the reference
+	// released). One function per T in the executable, each with its
+	// deleting form (slot 0 of the T's vtable); the ones converted are the
+	// specializations below (wave 23u, wol/wdtrefs.cpp).
+	~rc_ptr() override;
 	T * operator->() const;
 };
+
+template<class T>
+rc_ptr<T>::rc_ptr() : RefCountPtr()
+{
+}
+
+template<class T>
+rc_ptr<T>::~rc_ptr()
+{
+}
+
+class WDTState;
+class WDTTerritory;
+namespace WorldDominationTour
+{
+class Campaign;
+class CampaignProperties;
+class Conflict;
+class FlagGameOption;
+class GameOption;
+class History;
+class Map;
+class MapSizeGameOption;
+class State;
+class Territory;
+template<class V>
+class ValueGameOption;
+} // namespace WorldDominationTour
+
+// The reference pointers' own functions (wave 23u, wol/wdtrefs.cpp), each
+// with the vtable of its T: rc_ptr<CampaignProperties> 0x7F6F6C,
+// rc_ptr<History> 0x7F6F74, rc_ptr<Campaign> 0x7F6F24, rc_ptr<State>
+// 0x7F6F2C, rc_ptr<Conflict> 0x7F6F34, rc_ptr<ValueGameOption> 0x7F701C,
+// rc_ptr<FlagGameOption> 0x7F7014, rc_ptr<MapSizeGameOption> 0x7F7040,
+// rc_ptr<GameOption> 0x7F7024, rc_ptr<WDTState> 0x7F70EC, rc_ptr<Map>
+// 0x7F712C, rc_ptr<Territory> 0x7F71C4, rc_ptr<WDTTerritory> 0x7EBFA4 (no
+// RTTI name: the conflicts' targets and the tour state's territories).
+template<> rc_ptr<WorldDominationTour::Conflict>::rc_ptr();
+template<> rc_ptr<WorldDominationTour::GameOption>::rc_ptr();
+template<> rc_ptr<WorldDominationTour::GameOption>::rc_ptr(rc_ptr const & other);
+template<> rc_ptr<WorldDominationTour::Territory>::rc_ptr();
+template<> rc_ptr<WDTTerritory>::rc_ptr();
+template<> rc_ptr<WDTTerritory>::rc_ptr(RefCounted * object);
+template<> rc_ptr<WorldDominationTour::CampaignProperties>::~rc_ptr();
+template<> rc_ptr<WorldDominationTour::History>::~rc_ptr();
+template<> rc_ptr<WorldDominationTour::Campaign>::~rc_ptr();
+template<> rc_ptr<WorldDominationTour::State>::~rc_ptr();
+template<> rc_ptr<WorldDominationTour::Conflict>::~rc_ptr();
+template<> rc_ptr<WorldDominationTour::ValueGameOption<unsigned char>>::~rc_ptr();
+template<> rc_ptr<WorldDominationTour::FlagGameOption>::~rc_ptr();
+template<> rc_ptr<WorldDominationTour::MapSizeGameOption>::~rc_ptr();
+template<> rc_ptr<WorldDominationTour::GameOption>::~rc_ptr();
+template<> rc_ptr<WDTState>::~rc_ptr();
+template<> rc_ptr<WorldDominationTour::Map>::~rc_ptr();
+template<> rc_ptr<WorldDominationTour::Territory>::~rc_ptr();
 
 namespace WorldDominationTour
 {
@@ -57,12 +126,148 @@ class GameOption : public RefCounted
 {
 public:
 	// The vtable store and RefCounted's destructor (0x767300; deleting
-	// 0x766A60). ValueGameOption<unsigned char>'s destructor (0x766B90,
-	// not converted) ends in it too.
+	// 0x766A60). The option classes' destructors end in it.
 	~GameOption() override;
-	virtual void Unknown_0C() = 0; // slot 3, pure in the executable
-	virtual void Unknown_10() = 0; // slot 4, pure in the executable
+	// Slot 3, pure in the executable: (?) the option's value for the tour
+	// territory `territory` (wave 23u, the overrides read its pointee).
+	virtual int Value(rc_ptr<WDTTerritory> const & territory) const = 0;
+	// Slot 4, pure in the executable: (?) the option's text for
+	// `territory`, after `prefix` (the overrides join them with ", "; the
+	// executable returns through a hidden result object). Wave 23u.
+	virtual WideWstring Text(rc_ptr<WDTTerritory> const & territory, WideWstring const & prefix) const = 0;
+
+	// (?) The option's switch bit in the tour's option word (each maker
+	// stores it first; FlagGameOption tests the territory's unknown_38
+	// with it). Wave 23u; named by behavior.
+	int Mask = 0; // +0x08
 };
+
+// (?) The value of a territory's byte that a getter answers
+// (ValueGameOption<unsigned char>, the executable's only instantiation;
+// RTTI WorldDominationTour::ValueGameOption<unsigned char>, vtable
+// 0x7F7048, 0x18 bytes). Wave 23u.
+template<class V>
+class ValueGameOption;
+
+template<>
+class ValueGameOption<unsigned char> : public GameOption
+{
+public:
+	// A getter of the territory (a thiscall method in the executable: the
+	// territory in ECX, the byte zero-extended in EAX).
+	using Getter = int (*)(WDTTerritory const * territory);
+
+	// (?) The constructor (0x766A10; `label` taken by value and freed by
+	// the callee): Mask, Getter, Fixed and a copy of `label`, the vtable
+	// 0x7F7048. Named by behavior.
+	ValueGameOption(int mask, Getter getter, Wstring label, int fixed);
+
+	// Label freed, then GameOption's destructor (0x766B90, deleting).
+	~ValueGameOption() override;
+
+	// (?) A new option (0x18 bytes, operator new; nothing when it fails) in
+	// `result` (RefCountPtr's constructor, the vtable 0x7F701C stored,
+	// Assign; a __fastcall: `result` ECX, `mask` EDX, the rest on the
+	// stack; 0x766880). Answers `result`. Named by behavior.
+	static rc_ptr<ValueGameOption> * Make(rc_ptr<ValueGameOption> * result, int mask, Getter getter, Wstring label,
+		int fixed);
+
+	// (?) Whether the option is held for `territory` (0x767310: never, `xor
+	// al, al`). Named by behavior.
+	bool Is_Held(rc_ptr<WDTTerritory> const & territory) const;
+
+	// Slot 3 (0x766A80): 2 when Is_Held, else Fixed.
+	int Value(rc_ptr<WDTTerritory> const & territory) const override;
+
+	// Slot 4 (0x766AA0): the string table's text of Label
+	// ("wdtgameoptions.h" line 0xA1) as a format, with the getter's number
+	// (Wstring::FromInteger, its narrow text the argument) swprintf'd into
+	// a 64-character buffer, answered alone. Quirk kept: with a `prefix`
+	// the prefix + ", " + the text is made and thrown away (the answer is
+	// the text without it). Deliberate change: the buffer is bounded at 64
+	// characters (unbounded in the executable).
+	WideWstring Text(rc_ptr<WDTTerritory> const & territory, WideWstring const & prefix) const override;
+
+	// (?) The value slot 3 answers.
+	int Fixed = 0;               // +0x0C
+	Getter Read = nullptr;       // +0x10
+	// (?) The string table label of the format.
+	Wstring Label;               // +0x14
+};
+
+// (?) An on/off switch of the tour's options (RTTI WorldDominationTour::
+// FlagGameOption, vtable 0x7F709C, 0x1C bytes): on when the territory's
+// unknown_38 has Mask set. Wave 23u.
+class FlagGameOption : public GameOption
+{
+public:
+	// (?) The constructor (0x767820; both labels taken by value and freed
+	// by the callee): Mask, OffValue, OnValue, OnLabel and OffLabel copied
+	// (in that order), the vtable 0x7F709C. Named by behavior.
+	FlagGameOption(int mask, Wstring offLabel, int offValue, Wstring onLabel, int onValue);
+
+	// OffLabel and OnLabel freed (in that order), the vtable 0x7F7060, then
+	// RefCounted's destructor (0x767880, deleting).
+	~FlagGameOption() override;
+
+	// (?) A new option (0x1C bytes, operator new; nothing when it fails) in
+	// `result` (RefCountPtr's constructor, the vtable 0x7F7014 stored,
+	// Assign; a __fastcall: `result` ECX, `mask` EDX, the rest on the
+	// stack; 0x767460). Answers `result`. Named by behavior.
+	static rc_ptr<FlagGameOption> * Make(rc_ptr<FlagGameOption> * result, int mask, Wstring offLabel, int offValue,
+		Wstring onLabel, int onValue);
+
+	// Slot 3 (0x7674E0): OnValue when the territory's unknown_38 has Mask
+	// set, else OffValue. (A null territory reads through null in the
+	// executable; not guarded.)
+	int Value(rc_ptr<WDTTerritory> const & territory) const override;
+
+	// Slot 4 (0x767500): the label of the switch's state (OnLabel or
+	// OffLabel, copied); an empty label answers a copy of `prefix`; else
+	// the string table's text of it ("WDTGameOptions.cpp" line 0x4E), after
+	// `prefix` + ", " when there is a prefix (line 0x51 without).
+	WideWstring Text(rc_ptr<WDTTerritory> const & territory, WideWstring const & prefix) const override;
+
+	int OffValue = 0;   // +0x0C
+	int OnValue = 0;    // +0x10
+	Wstring OnLabel;    // +0x14
+	Wstring OffLabel;   // +0x18
+};
+
+// (?) The tour's map size (RTTI WorldDominationTour::MapSizeGameOption,
+// vtable 0x7F70B4, 0x0C bytes). Wave 23u.
+class MapSizeGameOption : public GameOption
+{
+public:
+	// (?) The constructor (in line in its maker): Mask, the vtable.
+	explicit MapSizeGameOption(int mask);
+
+	// The vtable 0x7F7060 stored, then RefCounted's destructor (0x7678C0,
+	// deleting).
+	~MapSizeGameOption() override;
+
+	// (?) A new option (0x0C bytes, operator new; nothing when it fails) in
+	// `result` (RefCountPtr's constructor, the vtable 0x7F7040 stored,
+	// Assign; a __fastcall: `result` ECX, `mask` EDX; 0x7676F0). Answers
+	// `result`. Named by behavior.
+	static rc_ptr<MapSizeGameOption> * Make(rc_ptr<MapSizeGameOption> * result, int mask);
+
+	// Slot 3 (0x767800): the table at 0x848628 of the territory's
+	// unknown_12 (row, four a row) and unknown_13: 1 at (1, 1) and (2, 2),
+	// 2 at (1, 2) and (2, 1), 0 elsewhere. Deliberate change: indexes past
+	// the table's 16 words (the executable reads on) answer 0.
+	int Value(rc_ptr<WDTTerritory> const & territory) const override;
+
+	// Slot 4 (0x767740): with a `prefix`, prefix + ", " + the string
+	// table's text of the size label of unknown_12 ("WDTGameOptions.cpp"
+	// line 0x81); without, the text of the size label of unknown_13 (line
+	// 0x83; quirk kept: the two branches read different bytes). The labels
+	// (0x7F7088): WDT:SmallMap, WDT:MediumMap, WDT:LargeMap,
+	// WDT:VeryLargeMap, then "" (the table's fifth word). Deliberate change:
+	// a byte past them reads "" (the executable reads the vtable after).
+	WideWstring Text(rc_ptr<WDTTerritory> const & territory, WideWstring const & prefix) const override;
+};
+
 
 // A territory of the tour map (RTTI WorldDominationTour::Territory, vtable
 // 0x7F7334, slot 0 the deleting destructor 0x770020; 0x30 bytes, made by
@@ -124,19 +329,37 @@ public:
 class Conflict : public RefCounted
 {
 public:
+	// Not a game function: an empty conflict for tests.
+	Conflict() = default;
+
+	// (?) A conflict over `target` (0x765FD0; the campaign's constructor
+	// passes a territory of the tour state): RefCounted's part, unknown_08
+	// made and Assigned `target`'s pointee, the vtable 0x7F6FC4 stored.
+	// Wave 23u; named by behavior.
+	explicit Conflict(RefCountPtr const & target);
+
 	// The vtable store, the reference at +0x08 dropped (its own vtable
 	// 0x7EBFA4 stored, then RefCountPtr's destructor) and RefCounted's
-	// destructor (0x7667A0, deleting).
+	// destructor (0x766030; deleting 0x7667A0).
 	~Conflict() override;
+
+	// (?) A new conflict over `target` (0x10 bytes, operator new; nothing
+	// when it fails) in `result` (RefCountPtr's constructor, the vtable
+	// 0x7F6F34 stored, Assign; a __fastcall: `result` ECX, `target` EDX;
+	// 0x765F60). Answers `result` (the executable leaves it in EAX). Wave
+	// 23u; named by behavior.
+	static rc_ptr<Conflict> * Make(rc_ptr<Conflict> * result, RefCountPtr const & target);
 
 	// (?) The key of what the conflict refers to (wave 22u): the word at
 	// +0x08 of unknown_08's pointee (ConflictTarget::Key), 0 when it
 	// refers to nothing. Named by behavior.
 	int Key() const;
 
-	// (?) A reference whose pointee type is not known (an rc_ptr whose
-	// vtable, 0x7EBFA4, has no RTTI name; ConflictTarget below).
-	rc_ptr<RefCounted> unknown_08; // +0x08
+	// (?) What the conflict refers to: a territory of the tour state (an
+	// rc_ptr whose vtable, 0x7EBFA4, has no RTTI name; the campaign's
+	// constructor fills it from WDTState::Territories, so ConflictTarget
+	// below is a WDTTerritory: MERGE).
+	rc_ptr<WDTTerritory> unknown_08; // +0x08
 };
 
 // (?) What a conflict refers to (wave 22u): the RefCounted pointee of its
@@ -198,6 +421,7 @@ template<> OptionPointer VectorClass<OptionPointer>::GetItem(int index) const;
 template<> bool DynamicVectorClass<OptionPointer>::SetCapacity(int capacity, OptionPointer * items);
 template<> void DynamicVectorClass<OptionPointer>::Clear();
 template<> int DynamicVectorClass<OptionPointer>::FindItemIndex(OptionPointer const & item) const;
+template<> bool DynamicVectorClass<OptionPointer>::AddItem(OptionPointer const & item);
 template<> VectorClass<WDTTerritoryPointer>::VectorClass(int capacity, WDTTerritoryPointer * items);
 template<> VectorClass<WDTTerritoryPointer>::~VectorClass();
 template<> bool VectorClass<WDTTerritoryPointer>::operator==(VectorClass const & other) const;
@@ -212,6 +436,29 @@ template<> int DynamicVectorClass<WDTTerritoryPointer>::FindItemIndex(WDTTerrito
 namespace WorldDominationTour
 {
 
+// (?) The tour's game options (0xB72760, DynamicVectorClass<rc_ptr<
+// GameOption>> with vtable 0x7F6FD4; the static initializer 0x766070 and
+// its atexit destructor 0x7660B0). Wave 23u; named by behavior.
+extern DynamicVectorClass<rc_ptr<GameOption>> GameOptions;
+
+// (?) The tour's game options made (0x7660F0): GameOptions' Count 0 and
+// its VectorClass Clear (0x766D30), then six options added: the tech level
+// (ValueGameOption, mask 0x10000, the territory's TechLevel,
+// "WDT:TechLevel", 0), bases (Flag, 0x10, "WDT:NoBases" 0 /
+// "WDT:Bases" 1), the short game (Flag, 0x400, "WDT:NotShortGame" 1 /
+// "WDT:ShortGame" 0), the unit count (Value, 0x8000, UnitCount,
+// "WDT:UnitCount", 0), the redeployable MCV (Flag, 0x20,
+// "WDT:NoRedeployMCV" 1 / "WDT:RedeployableMCV" 0) and crates (Flag,
+// 0x100, "WDT:NoCrates" 1 / "WDT:Crates" 1), each added in line as
+// AddItem does but the last (AddItem 0x766EE0); then the map size
+// (MapSizeGameOption, 0xC000000) added with AddItem. Named by behavior.
+void Init_Game_Options();
+
+} // namespace WorldDominationTour
+
+namespace WorldDominationTour
+{
+
 // (?) A palette of the map's animations by file name (the executable's
 // WorldDominationTour::Map::AnimationPalette, 8 bytes, operator new; made
 // by Find_Palette, freed with its palette by the map's destructor). MERGE:
@@ -220,6 +467,13 @@ namespace WorldDominationTour
 // own vector type in the map. Named by behavior.
 struct MapAnimationPalette
 {
+	MapAnimationPalette() = default;
+	// (?) The palette deleted (slot 0 with 1, when not null), then Name
+	// freed (0x7692D0; the map's destructor has it in line). Wave 23u.
+	~MapAnimationPalette();
+	MapAnimationPalette(MapAnimationPalette const &) = delete;
+	MapAnimationPalette & operator=(MapAnimationPalette const &) = delete;
+
 	Wstring Name;                     // +0x00
 	ConvertClass * Palette = nullptr; // +0x04
 };
@@ -244,6 +498,19 @@ struct SelectionLayout : public RefCounted
 	// points and boxes the executable leaves as the heap left them (Load
 	// reads the boxes with themselves as the defaults) start zeroed.
 	SelectionLayout(int key, int unknown, int side);
+
+	// (?) A new map (0xD4 bytes, operator new; nothing when it fails) of
+	// `key`, `unknown` and `side` in `result` (RefCountPtr's constructor,
+	// the vtable 0x7F712C stored, Assign; a __fastcall: `result` ECX, `key`
+	// EDX; 0x767FB0). Answers `result`. Wave 23u; named by behavior.
+	static rc_ptr<Map> * Make(rc_ptr<Map> * result, int key, int unknown, int side);
+
+	// (?) The territory at screen point `point` (0x769330): -1 unless the
+	// point less Origin lies inside ClickMap (0 to its width and height,
+	// slots 31 and 32, less one), else ClickMap's pixel there (slot 10).
+	// Deliberate change: no click map (the executable reads through null)
+	// answers -1. Wave 23u; named by behavior.
+	int Territory_At(Point2D const * point) const;
 
 	// (?) The destructor (0x7680C0): ClickMap, OverlayPalette, every
 	// palette entry (its palette, its name, the entry) and
@@ -384,8 +651,46 @@ public:
 class WDTTerritory : public RefCounted
 {
 public:
+	// The constructor (0x76AAF0): RefCounted's part, the vtable 0x7F7220
+	// and the defaults below. Deliberate change: +0x15 to +0x1B, which the
+	// executable leaves as the heap left them, start zeroed. Wave 23u.
+	WDTTerritory();
+
 	// The vtable store and RefCounted's destructor (0x76B6C0, deleting).
 	~WDTTerritory() override;
+
+	// (?) A new territory (0x40 bytes, operator new; nothing when it fails)
+	// in `result` (RefCountPtr's constructor, the vtable 0x7EBFA4 stored,
+	// Assign; `result` in ECX; 0x76AAB0). Answers `result`. Wave 23u; named
+	// by behavior.
+	static rc_ptr<WDTTerritory> * Make(rc_ptr<WDTTerritory> * result);
+
+	// The territory's fields, filled from the packet by 0x76B180 (not
+	// converted); only the constructor's defaults are known. Wave 23u.
+	// (?) The key Campaign::Find_Conflict matches (ConflictTarget::Key).
+	int Key = 0;                    // +0x08
+	short unknown_0C = 0;           // +0x0C
+	// (?) The unit count and tech level the tour's options show (the
+	// getters 0x7667E0 and 0x7667F0 Init_Game_Options hands them).
+	unsigned char UnitCount = 10;   // +0x0E
+	unsigned char TechLevel = 10;   // +0x0F
+	short unknown_10 = 10000;       // +0x10
+	// (?) The map size MapSizeGameOption reads (its row and column).
+	unsigned char unknown_12 = 1;   // +0x12
+	unsigned char unknown_13 = 1;   // +0x13
+	unsigned char unknown_14 = 2;   // +0x14
+	unsigned char unknown_15[7] = {}; // +0x15  not set by the constructor
+	unsigned char unknown_1C = 1;   // +0x1C
+	unsigned char unknown_1D = 0;   // +0x1D
+	unsigned char unknown_1E = 0;   // +0x1E
+	// (?) Eight triples (0, 100, 50) but the fifth's first byte 1.
+	unsigned char unknown_1F[0x18] = {0, 100, 50, 0, 100, 50, 0, 100, 50, 0, 100, 50, 1, 100, 50, 0, 100, 50,
+		0, 100, 50, 0, 100, 50}; // +0x1F
+	// (?) The option switches FlagGameOption tests (its mask), all set.
+	int unknown_38 = -1;            // +0x38
+	// (?) The lobby's option switches (NetShare::LadderOptionsStandIn,
+	// lobby/lobby.h, reads +0x3C of the conflict's target), all set.
+	int unknown_3C = -1;            // +0x3C
 };
 
 // (?) Walks a vector by index (RTTI VectorCursor<T, V>, four slots). The
@@ -458,14 +763,140 @@ namespace WorldDominationTour
 // nothing converted builds one.
 class CampaignProperties;
 
+// The tour map at one turn (RTTI WorldDominationTour::State, vtable
+// 0x7F7314: slot 0 the deleting destructor 0x76F6C0, slots 1 and 2
+// RefCounted's; 0x14 bytes, operator new). Wave 23u.
+class State : public RefCounted
+{
+public:
+	// (?) A state of nothing (0x76F560): RefCounted's part, an empty
+	// StateRef, no row. Named by behavior.
+	State();
+
+	// (?) The state of turn `turn` of `state` (0x76F5A0): StateRef Assigned
+	// `state`'s pointee, Row that state's grid row `turn` when there is a
+	// state and `turn` is below its row count (unknown_24, unsigned), else
+	// null. Named by behavior.
+	State(rc_ptr<WDTState> const & state, unsigned turn);
+
+	// The vtable store, StateRef released (its vtable 0x7F70EC stored, then
+	// RefCountPtr's destructor) and RefCounted's destructor (0x76F650;
+	// deleting 0x76F6C0).
+	~State() override;
+
+	// (?) A new State(state, turn) (0x14 bytes, operator new, its
+	// constructor in line; nothing when it fails) in `result`
+	// (RefCountPtr's constructor, the vtable 0x7F6F2C stored, Assign; a
+	// __fastcall: `result` ECX, `state` EDX; 0x76F470). Answers `result`.
+	// Named by behavior.
+	static rc_ptr<State> * Make(rc_ptr<State> * result, rc_ptr<WDTState> const & state, unsigned turn);
+
+	// (?) The same with a State() (0x76F500, `result` in ECX). Named by
+	// behavior.
+	static rc_ptr<State> * Make(rc_ptr<State> * result);
+
+	// (?) Who holds territory `territory` at this turn (0x76F600): 0
+	// without a state or a row, or for an index not below the state's
+	// territory count (unknown_20, unsigned); else the row's value 0, 1 or
+	// 2 answered as 1, 2 or 3 (any other value as 0). Named by behavior.
+	int Owner(unsigned territory) const;
+
+	// (?) How many territories `owner` (2 or 3, as Owner answers) holds at
+	// this turn (0x76F670): the row's values 1 (for 2) or 2 (for 3) counted
+	// over the state's territory count; 0 for any other `owner`, or
+	// without a state or a row. Named by behavior.
+	int Count(int owner) const;
+
+	rc_ptr<WDTState> StateRef;    // +0x08  vtable 0x7F70EC; pointer +0x0C
+	// (?) The state's grid row of the turn (WDTState::Grid[turn]); not
+	// owned. Named by behavior.
+	unsigned char * Row = nullptr; // +0x10
+};
+
+// The tour's history (RTTI WorldDominationTour::History, vtable 0x7F70DC:
+// slot 0 the deleting destructor 0x767C10, slots 1 and 2 RefCounted's;
+// 0x10 bytes, operator new): the tour state whose turns it answers. Wave
+// 23u.
+class History : public RefCounted
+{
+public:
+	// (?) The history of `state` (0x767B70): RefCounted's part, StateRef
+	// Assigned `state`'s pointee. Named by behavior.
+	explicit History(rc_ptr<WDTState> const & state);
+
+	// The vtable store, StateRef released (its vtable 0x7F70EC stored, then
+	// RefCountPtr's destructor) and RefCounted's destructor (0x767BF0;
+	// deleting 0x767C10).
+	~History() override;
+
+	// (?) A new History(state) (0x10 bytes, operator new, its constructor
+	// in line; nothing when it fails) in `result` (RefCountPtr's
+	// constructor, the vtable 0x7F6F74 stored, Assign; a __fastcall:
+	// `result` ECX, `state` EDX; 0x767B00). Answers `result`. Named by
+	// behavior.
+	static rc_ptr<History> * Make(rc_ptr<History> * result, rc_ptr<WDTState> const & state);
+
+	// (?) The state of turn `turn` (0x767BB0): State::Make(result,
+	// StateRef, turn); answers `result`. Named by behavior.
+	rc_ptr<State> * Get_State(rc_ptr<State> * result, unsigned turn) const;
+
+	rc_ptr<WDTState> StateRef; // +0x08  vtable 0x7F70EC; pointer +0x0C
+};
+
 class Campaign : public RefCounted
 {
 public:
-	Campaign() : unknown_18{} {}
-	// The executable's (0x765600 around 0x764F30) is not converted: the
-	// references are released and the section freed as the members go;
-	// the conflicts (in the union) are not.
+	// Not a game function: an empty campaign for tests (no properties, no
+	// history, no conflicts).
+	Campaign() = default;
+
+	// (?) The campaign of `section` (0x764B90; WDTCamp.cpp): Properties
+	// Assigned `properties`' pointee, the history of the properties' state
+	// (History::Make), Conflicts made with room for 4 (CapacityIncrement
+	// 10), unknown_44 0, Section a copy of `section`, LastDay zeroed. With a
+	// state: the state of the properties' Current_Turn
+	// (History::Get_State), then every territory of the tour state from the
+	// last down to the first (WDTState::unknown_20 of them) whose owner
+	// there is 1 (State::Owner) becomes a conflict (Conflict::Make over the
+	// state's territory of that index, an empty one past its Count) added
+	// to Conflicts (in line, as AddItem: grown by CapacityIncrement through
+	// SetCapacity when full) when it refers to a territory. Then from
+	// "WDTHist.INI" when the file is there: CampaignID from [Section]
+	// CampaignID (default -1, a negative value 0); when that is the
+	// properties' Campaign_ID, LastDay[0..3] from LastDay + the region code
+	// of the index ("LastDayXX", "LastDayNA", "LastDayEU", "LastDayAS",
+	// default 0, negative 0) and unknown_44 from PlayerFaction (default
+	// unknown_44), else LastDay zeroed. Named by behavior.
+	Campaign(Wstring const & section, rc_ptr<CampaignProperties> const & properties);
+
+	// The vtable store, Section freed, the conflicts' VectorClass
+	// destructor (the block deleted when owned), the history and the
+	// properties released, RefCounted's destructor (0x764F30; deleting
+	// 0x765600).
 	~Campaign() override;
+
+	// (?) A new campaign (0x4C bytes, operator new; nothing when it fails)
+	// of `section` and `properties` in `result` (RefCountPtr's
+	// constructor, the vtable 0x7F6F24 stored, Assign; a __fastcall:
+	// `result` ECX, `section` EDX, `properties` on the stack; 0x764B30).
+	// Without a properties object (its pointer null) nothing is made and
+	// `result` stays empty. Answers `result`. Named by behavior.
+	static rc_ptr<Campaign> * Make(rc_ptr<Campaign> * result, Wstring const & section,
+		rc_ptr<CampaignProperties> const & properties);
+
+	// (?) Entry `index` marked read (0x765000): CampaignID the properties'
+	// Campaign_ID and LastDay[index] their Current_Turn, then both written
+	// to "WDTHist.ini" under Section (CampaignID, and LastDay + the region
+	// code of `index`): the file loaded (made first when missing, then
+	// opened again for reading), closed, the two values written and the
+	// whole file saved (opened for writing). Named by behavior.
+	void Mark_Read(int index);
+
+	// (?) The player's faction (0x765410): when `faction` differs from
+	// unknown_44, unknown_44 set and written to "WDTHist.ini" as
+	// [Section] PlayerFaction (the file loaded and saved as Mark_Read
+	// does). Named by behavior.
+	void Set_Player_Faction(int faction);
 
 	// (?) A cursor on Conflicts at the first conflict whose Key is `key`
 	// (the cursor past the last, index Count, when none is): walked with
@@ -492,18 +923,14 @@ public:
 	// The properties the campaign was read with (vtable 0x7F6F6C; pointer
 	// +0x0C). Wave 23w (unknown_08 bytes before).
 	rc_ptr<CampaignProperties> Properties; // +0x08
-	// (?) The campaign's history (rc_ptr<History>, vtable 0x7F6F74; its
-	// class is not declared here).
-	RefCountPtr unknown_10; // +0x10
+	// The campaign's history (vtable 0x7F6F74). Wave 23u (unknown_10
+	// before).
+	rc_ptr<History> Past; // +0x10
 	// The conflicts (DynamicVectorClass<rc_ptr<Conflict>>, vtable
-	// 0x7F6F4C, 0x18 bytes). In a union, never constructed or destroyed
-	// here (its Count and Items are set directly, as
-	// tests/w22w_woltemplates_test.cpp's cursors do); its bodies are
-	// wol/wdtvectors.cpp's since wave 23w.
-	union {
-		unsigned char unknown_18[0x18];
-		DynamicVectorClass<rc_ptr<Conflict>> Conflicts; // +0x18
-	};
+	// 0x7F6F4C, 0x18 bytes; its bodies wol/wdtvectors.cpp's). A real member
+	// since wave 23u (a union before): tests that set Items and Count
+	// directly leave IsAllocated false, so nothing of theirs is freed.
+	DynamicVectorClass<rc_ptr<Conflict>> Conflicts; // +0x18
 	// (?) The campaign's id when it was read (compared with the
 	// properties' Campaign_ID). Wave 23w.
 	int CampaignID = 0;   // +0x30
@@ -536,8 +963,8 @@ class WDTState : public RefCounted
 public:
 	WDTState() = default;
 	// Slot 0 is the deleting destructor 0x76B6F0 around 0x76AFC0 (wave
-	// 22u): the territory vector cleared (+0x2C; its Clear 0x76B710, see
-	// unknown_2C), the blocks at +0x0C, +0x08 and +0x10 freed in that
+	// 22u): the territory vector cleared (+0x2C; its Clear 0x76B710), the
+	// blocks at +0x0C, +0x08 and +0x10 freed in that
 	// order (operator delete, each when not null), then when the grid was
 	// built each of its unknown_24 rows (the count read each round; null
 	// rows skipped) and the row table; RefCounted's destructor after.
@@ -565,10 +992,12 @@ public:
 	// cycle's state); also the number of rows the destructor frees.
 	int unknown_24 = 0;    // +0x24
 	int unknown_28 = 0;    // +0x28
-	// +0x2C: a DynamicVectorClass<rc_ptr<WDTTerritory>> (vtable 0x7F7260,
-	// CapacityIncrement 10); not declared (its rc_ptr items are not
-	// copyable here), its 0x18 bytes kept as bytes.
-	unsigned char unknown_2C[0x18] = {}; // +0x2C
+	// The tour's territories (DynamicVectorClass<rc_ptr<WDTTerritory>>,
+	// vtable 0x7F7260, CapacityIncrement 10; its bodies wol/wdtvectors.cpp's),
+	// filled by the packet constructor 0x76AC90 (not converted); the
+	// campaign's constructor makes its conflicts from them. A real member
+	// since wave 23u (bytes before).
+	DynamicVectorClass<rc_ptr<WDTTerritory>> Territories; // +0x2C; Items +0x30, Count +0x3C
 	// (?) The map grid (0x76B0A0: unknown_24 rows of unknown_20 bytes, two
 	// bits a cell from the packet), null until built. Named by behavior.
 	unsigned char ** Grid = nullptr; // +0x44

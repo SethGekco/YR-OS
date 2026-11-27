@@ -235,10 +235,11 @@ void TestVectors()
 }
 
 // A game option that can be made (the class's slots 3 and 4 are pure).
+// (Its two pure slots are named Value and Text since wave 23b.)
 struct OptionProbe : WorldDominationTour::GameOption
 {
-	void Unknown_0C() override {}
-	void Unknown_10() override {}
+	int Value(rc_ptr<WDTTerritory> const &) const override { return 0; }
+	WideWstring Text(rc_ptr<WDTTerritory> const &, WideWstring const & prefix) const override { return prefix; }
 };
 
 // The same vector bodies for the other three item types (Conflict,

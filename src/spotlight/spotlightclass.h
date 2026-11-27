@@ -62,12 +62,19 @@ public:
 	// (0xAC1834) is left as it is. Named by behavior.
 	static void FreeCache();
 
-	// (?) The drawing cache made (0x5FF420, not converted: the start-up's
-	// Game::Init_Bulk_Data calls it): unless CacheBuilt, the circle
-	// pictures of SurfaceCache drawn (BSurfaces of 256 x 128, one byte a
-	// pixel, through filled circles), then CacheBuilt set; PixelLayout
-	// from Drawing::GetColorMode; with MMX (Game::IdentifyProcessor) and
-	// no DrawBuffer the 0x40000-byte lookup table made. Named by
+	// (?) The drawing cache made (0x5FF420; the start-up's
+	// Game::Init_Bulk_Data calls it). Unless CacheBuilt: the 74 pictures
+	// of SurfaceCache (BSurfaces of 256 x 128, one byte a pixel, made when
+	// missing, filled with 0), each the even rows of a 256 x 256 picture of
+	// filled circles centred at (128, 128): the first 64 for the sizes 1,
+	// 3, ... 127, each a pile of circles from the size down by 2 with the
+	// colours 12, 16, ... (held to 255); the last ten one circle each of
+	// the colours 0x80, 0x7A, ... 0x4A and the radius i less
+	// RulesClass SpotlightRadius x 60 x -5/1792 (x87, truncated); then
+	// CacheBuilt set. Each time: PixelLayout from Drawing::GetColorMode;
+	// with MMX (Game::IdentifyProcessor) and no DrawBuffer the
+	// 0x40000-byte table made: for each 16-bit pixel value the three
+	// channels unpacked with the Drawing shifts as 0x00RRGGBB. Named by
 	// behavior.
 	static void Build_Cache();
 
@@ -83,7 +90,7 @@ public:
 	// four bytes per 16-bit pixel value); without it Draw uses the
 	// bit-field blitters. Named by behavior.
 	static void * DrawBuffer;          // 0xAC1838
-	// (?) The screen's pixel layout as 0x5FF420 (not converted) reads it
+	// (?) The screen's pixel layout as Build_Cache (0x5FF420) reads it
 	// (0 555, 1 556, 2 565, 3 655); -1 in the executable's data, which
 	// leaves Draw on its plain loops. Named by behavior.
 	static int PixelLayout;            // 0x833588

@@ -30,7 +30,8 @@
 // country (me, you, them), the first node this computer's, a global
 // channel recording what it is asked to send and two connections named
 // like the other houses. The screen capture copies between two counted
-// DSurfaces; its picture writer is still a seam (0x7B05C0), answered here.
+// DSurfaces; its picture writer (Write_PCX_File 0x7B05C0, converted in
+// wave 23b) writes the file, whose header is read back.
 #include "command/commands.h"
 #include "convert/bytepalette.h"
 #include "file/ccfileclass.h"
@@ -515,6 +516,9 @@ bool Same_Rect(RectangleStruct const & a, int x, int y, int w, int h)
 
 void TestCapture()
 {
+	for (char const * name : {"SCRN0000.pcx", "SCRN0001.pcx", "SCRN0002.pcx", "SCRN0003.pcx"}) {
+		std::remove(name); // a run that stopped half way
+	}
 	CountedSurface hidden(600, 400);
 	CountedSurface primary(800, 600);
 	Surface * const savedHidden = DSurface::Hidden;
@@ -524,22 +528,27 @@ void TestCapture()
 	CountingMouse mouse;
 	WWMouseClass * const savedMouse = WWMouseClass::Instance;
 	WWMouseClass::Instance = &mouse;
-	int written = 0;
-	std::string writtenName;
-	Surface * writtenSurface = nullptr;
-	BytePalette * writtenPalette = nullptr;
-	Pending::Handler writer(0x7B05C0, [&](CCFileClass * file, Surface * surface, BytePalette * palette) -> int {
-		++written;
-		writtenName = file->RawFileClass::FileName;
-		writtenSurface = surface;
-		writtenPalette = palette;
-		return 1;
-	});
+	// The pictures written (Write_PCX_File): the files' first bytes.
+	auto const written = [](char const * name, int & width, int & height) {
+		unsigned char header[0x80] = {};
+		FILE * const file = std::fopen(name, "rb");
+		if (file == nullptr) {
+			return false;
+		}
+		std::size_t const got = std::fread(header, 1, sizeof header, file);
+		std::fclose(file);
+		width = (header[8] | header[9] << 8) + 1;
+		height = (header[10] | header[11] << 8) + 1;
+		return got == sizeof header && header[0] == 10 && header[1] == 5 && header[2] == 1 && header[3] == 8;
+	};
+	int width = 0;
+	int height = 0;
 	ScreenCaptureCommandClass const capture;
 
 	// No client rectangle: nothing.
 	capture.Execute(0);
-	Check("capture: no client rectangle", hidden.Copies.empty() && mouse.Order.empty() && written == 0);
+	Check("capture: no client rectangle", hidden.Copies.empty() && mouse.Order.empty()
+		&& !written("SCRN0000.pcx", width, height));
 
 	// The far corner cannot be turned: nothing.
 	Platform::ClientRectHandler = Client;
@@ -547,7 +556,7 @@ void TestCapture()
 	turns = 0;
 	failTurn = 2;
 	capture.Execute(0);
-	Check("capture: a corner fails", turns == 2 && hidden.Copies.empty() && written == 0);
+	Check("capture: a corner fails", turns == 2 && hidden.Copies.empty() && !written("SCRN0000.pcx", width, height));
 
 	// Two pictures there already: the third name.
 	WriteText("SCRN0000.pcx", "x");
@@ -562,8 +571,8 @@ void TestCapture()
 	Check("capture: from the client's corner, cut", hidden.Copies.size() == 1
 		&& Same_Rect(hidden.Copies[0].From, 100, 50, 600, 400));
 	Check("capture: the cursor hidden around the copy", mouse.Order == "hs");
-	Check("capture: SCRN0002.pcx of the hidden surface, temperate palette", written == 1
-		&& writtenName == "SCRN0002.pcx" && writtenSurface == &hidden && writtenPalette == &FileSystem::TEMPERAT_PAL);
+	Check("capture: SCRN0002.pcx of the hidden surface", written("SCRN0002.pcx", width, height) && width == 600
+		&& height == 400 && !written("SCRN0003.pcx", width, height));
 
 	// A hidden surface larger than the client: the client's size plus one.
 	CountedSurface large(1024, 768);
@@ -572,14 +581,17 @@ void TestCapture()
 	capture.Execute(0);
 	Check("capture: the client plus one", large.Copies.size() == 1 && Same_Rect(large.Copies[0].From, 100, 50, 640, 480)
 		&& Same_Rect(large.Copies[0].To, 0, 0, 1024, 768));
+	Check("capture: SCRN0003.pcx of the larger surface", written("SCRN0003.pcx", width, height) && width == 1024
+		&& height == 768);
 
 	Platform::ClientRectHandler = nullptr;
 	Platform::ClientToScreenHandler = nullptr;
 	WWMouseClass::Instance = savedMouse;
 	DSurface::Hidden = savedHidden;
 	DSurface::Primary = savedPrimary;
-	std::remove("SCRN0000.pcx");
-	std::remove("SCRN0001.pcx");
+	for (char const * name : {"SCRN0000.pcx", "SCRN0001.pcx", "SCRN0002.pcx", "SCRN0003.pcx"}) {
+		std::remove(name);
+	}
 }
 
 } // namespace

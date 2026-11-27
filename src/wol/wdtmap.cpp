@@ -109,6 +109,34 @@ SelectionLayout::SelectionLayout(int key, int unknown, int side) : unknown_08(ke
 {
 }
 
+// gamemd 0x767FB0 WorldDominationTour::Map::Make(rc_ptr<WorldDominationTour::Map> *, int, int, int) (?)
+rc_ptr<WorldDominationTour::Map> * SelectionLayout::Make(rc_ptr<Map> * result, int key, int unknown, int side)
+{
+	SelectionLayout * const map = new (std::nothrow) SelectionLayout(key, unknown, side); // 0x7C8E17, 0xD4 bytes; 0x768000
+	result->Assign(map); // 0x65D430, 0x7F712C, 0x65D480
+	return result;
+}
+
+// gamemd 0x769330 WorldDominationTour::Map::Territory_At(Point2D const *) const (?)
+int SelectionLayout::Territory_At(Point2D const * point) const
+{
+	Point2D local{point->X - Origin.X, point->Y - Origin.Y}; // +0x44, +0x48
+	if (ClickMap == nullptr) { // +0x24; deliberate change (see wdt.h)
+		return -1;
+	}
+	if (local.X >= 0 && local.X < ClickMap->GetWidth() && local.Y >= 0 && local.Y < ClickMap->GetHeight()) { // slots 31, 32
+		return static_cast<int>(ClickMap->GetPixel(&local)); // slot 10
+	}
+	return -1;
+}
+
+// gamemd 0x7692D0 WorldDominationTour::Map::AnimationPalette::~AnimationPalette() (?)
+WorldDominationTour::MapAnimationPalette::~MapAnimationPalette()
+{
+	delete Palette; // slot 0 (1), when not null
+	// Name by its own destructor (0x7B46F0).
+}
+
 // gamemd 0x7680C0 WorldDominationTour::Map::~Map() (?)
 // gamemd 0x769C00 WorldDominationTour::Map::~Map() (deleting) (?)
 SelectionLayout::~SelectionLayout()
@@ -118,8 +146,7 @@ SelectionLayout::~SelectionLayout()
 	for (int i = 0; i < Palettes.Count; ++i) {
 		MapAnimationPalette * const entry = Palettes.Items[i];
 		if (entry != nullptr) {
-			delete entry->Palette;
-			delete entry; // its name freed (0x7B46F0), operator delete 0x7C8B3D
+			delete entry; // the entry's destructor in line (0x7692D0: its palette, its name), operator delete 0x7C8B3D
 		}
 	}
 	if (DSurface::Alternate != nullptr) {

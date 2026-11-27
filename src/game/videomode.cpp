@@ -14,10 +14,16 @@
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
 #include "pending/seams_upper.h"
+#include "platform/postmessage.h"
+#include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/debuglog.h"
+#include "runtime/systemtimer.h"
 #include "sidebar/sidebarclass.h"
 #include "tactical/tacticalclass.h"
+#include "text/stringtable.h"
 #include "ui/ownerdraw.h"
+#include "ui/titlepicture.h"
 #include "ui/ui.h"
 #include "ui/wwmouseclass.h"
 
@@ -218,3 +224,91 @@ bool Game::ChangeVideoMode(int width, int height)
 	}
 	return true;
 }
+
+namespace {
+
+char const MainOptFile[] = "D:\\ra2mdpost\\MainOpt.cpp"; // 0x82A2A8
+
+} // namespace
+
+// Not in the ledger: 0x561350 (no marker).
+std::intptr_t Game::Mode_Confirm_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return handled;
+	}
+	int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // GetWindowLongA 0x7E1474
+	if (message == 0x111) { // WM_COMMAND
+		unsigned const id = wParam & 0xFFFF;
+		if (id == 0x5C1) {
+			*answer = 1; // keep
+		} else if (id == 0x6CA) {
+			*answer = 2; // the time is up (Test_Display_Mode posts it)
+		}
+		return 0;
+	}
+	if (message == 0x497) { // the dialog's start
+		WideChar const * const text = StringTable::LoadString("GUI:ConfirmModeChange", nullptr, MainOptFile, 0x5DD); // 0x82A57C; 0x734E60
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x5DB), 0x4B2, 0, reinterpret_cast<std::intptr_t>(text)); // GetDlgItem 0x7E14A8, SendMessageA 0x7E14A4
+	}
+	return 0;
+}
+
+// gamemd 0x561180 Game::Test_Display_Mode(int, int) (?)
+bool Game::Test_Display_Mode(int width, int height)
+{
+	int answer = -1; // the dialog's answer, on the stack
+	Debug::Log("Testing display mode @ %dx%d\n", width, height); // 0x82A55C; 0x4068E0
+	WWMouseClass::Instance->HideCursor();                        // 0x887640, slot 3
+	DSurface::Hidden->Fill(0);                                    // 0x88730C, slot 6
+	DisplayClass::UpdatePrimarySurface(true, DSurface::Hidden, nullptr); // 0x4F4780
+	if (!ChangeVideoMode(width, height)) { // 0x560BF0
+		// Quirk kept: the cursor hidden above stays hidden.
+		return false;
+	}
+	DSurface::Hidden->Fill(0);
+	DisplayClass::UpdatePrimarySurface(true, DSurface::Hidden, nullptr);
+	WWMouseClass::Instance->ShowCursor(); // slot 4
+	Draw_Dialog_Frame(nullptr, true);     // 0x52FEC0
+	void * const dialog = UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xD9)),
+		&Mode_Confirm_Dialog_Proc, 0); // 0x622650; 0x561350
+	if (dialog != nullptr) {
+		Platform::Set_Window_Long(dialog, 8, reinterpret_cast<std::intptr_t>(&answer)); // SetWindowLongA 0x7E1470
+		UI::FocusOnWindow(dialog); // 0x622800
+		// A countdown on the system clock (its clock word is not read):
+		// 600 ticks first, 300 after each expiry.
+		int start = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+		int left = 600;
+		while (answer < 0 && !UI::Updated()) { // 0x623120
+			Refresh_Dialog_Frame(false); // 0x532100
+			int remaining = left;
+			bool expired = false;
+			if (start != -1) {
+				int const elapsed = static_cast<int>(SystemTimer::GetTime()) - start;
+				if (elapsed >= left) {
+					expired = true;
+				} else {
+					remaining = left - elapsed;
+				}
+			}
+			if (expired || remaining <= 0) {
+				Platform::Post_Message(dialog, 0x111, 0x6CA, 0); // PostMessageA 0x7E14AC
+				start = static_cast<int>(SystemTimer::GetTime());
+				left = 300;
+			}
+		}
+		UI::EndDialog(dialog); // 0x622720
+		if (answer != 1) {
+			int const oldWidth = GameOptionsClass::Instance.ScreenWidth;   // 0xA8EB84 (+0x24)
+			int const oldHeight = GameOptionsClass::Instance.ScreenHeight; // 0xA8EB88 (+0x28)
+			Debug::Log("Resetting display mode @ %dx%d\n", oldWidth, oldHeight); // 0x82A53C
+			ChangeVideoMode(GameOptionsClass::Instance.ScreenWidth, GameOptionsClass::Instance.ScreenHeight); // answer dropped
+			DSurface::Temp = DSurface::Hidden; // 0x887314
+			return false;
+		}
+	}
+	Debug::Log("Keeping display mode @ %dx%d\n", width, height); // 0x82A51C
+	DSurface::Temp = DSurface::Hidden;
+	return true;
+}
+

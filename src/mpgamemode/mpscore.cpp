@@ -1,12 +1,17 @@
 #include "mpgamemode/mpscore.h"
 
+#include "display/displayclass.h"
+#include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "platform/wprintf.h"
+#include "runtime/pending.h"
 #include "runtime/debuglog.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
+#include "ui/ownerdraw.h"
+#include "ui/ui.h"
 
 #include <cstdarg>
 #include <cstddef>
@@ -30,6 +35,26 @@ void Format(WideChar * out, WideChar const * format, ...)
 int MPScore::unknown_ABF958[8] = {};
 int MPScore::unknown_ABF9F4 = 0;
 int MPScore::unknown_ABF9F8 = 0;
+
+// gamemd 0x5C9720 MPScore::Presentation() (?)
+void MPScore::Presentation()
+{
+	OwnerDraw::LoadEndScoreArt(ScenarioClass::Instance->PlayerSideIndex); // 0x72D730; 0xA8B230 +0x34B8
+	RectangleStruct const screen{0, 0, Drawing::RenderWidth, Drawing::RenderHeight}; // 0x8A00A4, 0x8A00A8
+	OwnerDraw::DrawScoreFrame(DSurface::Hidden, &screen); // 0x72EAD0; 0x88730C
+	DisplayClass::UpdatePrimarySurface(true, DSurface::Hidden, nullptr); // 0x4F4780
+	UI::RunModalDialog(reinterpret_cast<char const *>(std::uintptr_t{0x108}), &Dialog_Procedure, false); // 0x60D380; 0x5C9B10
+	OwnerDraw::DrawScoreFrame(DSurface::Hidden, &screen);
+	DisplayClass::UpdatePrimarySurface(true, DSurface::Hidden, nullptr);
+	OwnerDraw::UnloadEndScoreArt(); // 0x72D780
+}
+
+// The score dialog's procedure (0x5C9B10) is not in the ledger: pending,
+// no marker.
+std::intptr_t MPScore::Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	return Pending::Call<std::intptr_t>(0x5C9B10, dialog, message, wParam, lParam);
+}
 
 // gamemd 0x5C97B0 MPScore::Format_Time(wchar_t *, int) (?)
 void MPScore::Format_Time(WideChar * buffer, int seconds)

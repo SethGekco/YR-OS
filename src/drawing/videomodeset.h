@@ -128,8 +128,14 @@ void Prep_Direct_Draw();
 // display mode is not given back. Named by behavior.
 void Release_Direct_Draw();
 
-// (?) The video memory in bytes (0x4A4130, 439 bytes; not converted): the
-// DirectDraw object's total video memory (GetAvailableVidMem), the object
-// made for the question when there is none. WinMain picks the default
-// screen size by it. Named by behavior.
+// (?) The video memory in bytes (0x4A4130; wave 23b). Without a
+// DirectDraw object one is made for the question (DirectDrawCreate; a
+// failure is reported, Report_DirectDraw_Error, and answers 0). The
+// driver's capabilities (GetCaps, a DDCAPS of 0x13C bytes, no emulation
+// capabilities) give dwVidMemTotal; the display mode (GetDisplayMode, a
+// DDSURFACEDESC of 0x6C bytes), when it answers, adds width x height x
+// bits / 8; the sum + 0x20000 rounded down to a megabyte is the answer. A
+// GetCaps failure answers 0. An object made here is released (references
+// left reported as an error code, quirk kept) and Platform::DirectDraw
+// cleared. WinMain picks the default screen size by it. Named by behavior.
 unsigned Video_Memory_Size();

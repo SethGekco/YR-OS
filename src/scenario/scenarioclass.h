@@ -506,6 +506,24 @@ public:
 	// and the answer of ReadScenarioINI(ini, false). CurrentFrame is 0.
 	static bool Read_Scenario_INI(char const * name, bool unused);
 
+	// (?) The scenario written to the file `name` (a __fastcall static, the
+	// name in ECX, the flag in DL; wave 23b, writescenario.cpp). An INI
+	// made on the stack; in Armageddon mode (Unsorted::ArmageddonMode) the
+	// file's old contents are read into it first when it exists
+	// (CCFileClass, ReadCCFile with the digest, no comments), so sections
+	// no writer empties survive. Then Write_Basic (`multiplayer` handed
+	// on); with `multiplayer` the map seed's preview packed in
+	// (MapSeedClass::Instance.Preview's WritePreviewPack when it has a
+	// picture, else a PreviewClass made for the occasion, its picture
+	// generated, written and deleted), without it the houses
+	// (HouseClass::Write_INI_List); the map (DisplayClass::WriteToINI), the
+	// terrain, units, infantry, aircraft, buildings, overlays, smudges and
+	// tubes; the scripts, task forces, team types and AI triggers (not
+	// global) only without `multiplayer` or in Armageddon mode; the
+	// trigger types and tag types; the file written (RawFileClass,
+	// WriteCCFile with the digest). Named after Read_Scenario_INI.
+	static void Write_Scenario_INI(char const * name, bool multiplayer);
+
 	// The scenario set up from `ini` (a __fastcall static: the INI in ECX,
 	// `random` in DL; YRpp's name). See readscenario.cpp for the order of
 	// its steps. A campaign runs the first part twice: once with

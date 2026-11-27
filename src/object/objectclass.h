@@ -744,6 +744,13 @@ public:
 	// behavior (YRpp does not list 0x5F6060).
 	void SetZ(int z);
 
+	// (?) Lets go of the line trail: with one, the trail's destructor
+	// (0x556B30) runs on it without freeing it (it stays in
+	// LineTrail::Array), so it forgets its owner and the owner it, then
+	// LineTrailer is cleared. The destructor and Disappear hold the same
+	// steps inline; nothing calls this copy. Named by behavior. Wave 23b.
+	void ClearLineTrail();
+
 	// The band of the health fraction against [AudioVisual] ConditionRed
 	// and ConditionYellow: red at or below ConditionRed with some health
 	// left, yellow above red up to ConditionYellow, green above that.

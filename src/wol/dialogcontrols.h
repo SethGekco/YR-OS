@@ -37,8 +37,9 @@ public:
 	Wstring Text; // +0x0C
 };
 
-// CreateGameDialogControl (vtable 0x7F788C, 0x10 bytes): the game
-// creation dialog's; nothing of its own.
+// CreateGameDialogControl (vtable 0x7F788C, 0x14 bytes): the game
+// creation dialog's (WOL::Create_Game_Proc 0x78DB70 sets the four bytes
+// from its buttons, WOL::Create_Game 0x789B60 reads them; wave 23b).
 class CreateGameDialogControl : public WonlineStringDialogControl
 {
 public:
@@ -46,4 +47,9 @@ public:
 
 	// Slot 0 (the deleting destructor): as WonlineStringDialogControl's.
 	~CreateGameDialogControl() override;
+
+	unsigned char unknown_10 = 0;      // +0x10 (?) the tournament game asked for (button 0x629)
+	unsigned char unknown_11 = 0;      // +0x11 (?) the game's flag 0x100 (button 0x66C; a squad game)
+	unsigned char LimitResolution = 0; // +0x12 (?) the screen limited (button 0x71E)
+	unsigned char Observe = 0;         // +0x13 (?) the host observes (button 0x71F)
 };

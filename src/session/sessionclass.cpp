@@ -52,10 +52,9 @@ SessionClass::SessionClass()
 	GameMode = 0;         // +0x00
 	CommProtocol = 2;     // +0x14
 	// The game options (+0x18): MPModeIndex (+0x18) is not written, nor are
-	// the difficulties, starts and allies of the AI slots. The bytes at
-	// +0x10 .. +0x14 and MCVRedeploy are also read through Unsorted's
-	// globals (Crates, SWAllowed, BuildOffAlly, MCVRedeploy), which start
-	// at 0 as these do.
+	// the difficulties, starts and allies of the AI slots. Crates,
+	// SWAllowed, BuildOffAlly and MCVRedeploy are also Unsorted's names
+	// for the same bytes (game/globals.h).
 	Config.ScenarioIndex = 0;          // +0x1C
 	Config.Bases = true;               // +0x20
 	Config.Money = 0;                  // +0x24

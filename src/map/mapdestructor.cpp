@@ -7,9 +7,13 @@
 
 #include <new>
 
+// gamemd 0x588BF0 MapClass::~MapClass() (deleting)
 // gamemd 0x5652C0 MapClass::~MapClass()
 MapClass::~MapClass()
 {
+	// The deleting form (0x588BF0, slot 4 of MapClass's vtable 0x7ED404)
+	// runs this body, then frees the object when its flag's bit 0 is set:
+	// `delete` here.
 	// (The executable stores MapClass's vtable 0x7ED404 first, and
 	// GScreenClass's 0x7EA6FC last: the map hierarchy has no virtuals
 	// here.)

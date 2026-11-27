@@ -71,10 +71,12 @@ struct MapStandIn : RefCounted
 {
 };
 
+// The option's two pure slots (named Value and Text since wave 23b, when
+// the option classes were converted) answer nothing that matters here.
 struct GameOptionStandIn : WorldDominationTour::GameOption
 {
-	void Unknown_0C() override {}
-	void Unknown_10() override {}
+	int Value(rc_ptr<WDTTerritory> const &) const override { return 0; }
+	WideWstring Text(rc_ptr<WDTTerritory> const &, WideWstring const & prefix) const override { return prefix; }
 };
 
 void TestCursors()

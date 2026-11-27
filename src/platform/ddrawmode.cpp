@@ -49,6 +49,24 @@ unsigned NoRelease(IDirectDraw * object)
 	return 0;
 }
 
+int NoGetDisplayMode(IDirectDraw * object, DDSurfaceDesc * desc)
+{
+	(void)object;
+	(void)desc;
+	return DD_OK;
+}
+
+int NoEnumDisplayModes(IDirectDraw * object, unsigned flags, DDSurfaceDesc * desc, void * context,
+	EnumModesCallback callback)
+{
+	(void)object;
+	(void)flags;
+	(void)desc;
+	(void)context;
+	(void)callback;
+	return DD_OK;
+}
+
 } // namespace
 
 int (*DirectDrawCreate)(IDirectDraw ** object) = NoDirectDraw;
@@ -58,5 +76,8 @@ int (*CreatePalette)(IDirectDraw * object, unsigned flags, PaletteEntry * entrie
 	void * outer) = NoPalette;
 int (*RestoreDisplayMode)(IDirectDraw * object) = NoRestoreDisplayMode;
 unsigned (*ReleaseDirectDraw)(IDirectDraw * object) = NoRelease;
+int (*GetDisplayMode)(IDirectDraw * object, DDSurfaceDesc * desc) = NoGetDisplayMode;
+int (*EnumDisplayModes)(IDirectDraw * object, unsigned flags, DDSurfaceDesc * desc, void * context,
+	EnumModesCallback callback) = NoEnumDisplayModes;
 
 } // namespace Platform

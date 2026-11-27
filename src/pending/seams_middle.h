@@ -38,6 +38,7 @@ class CCFileClass;
 class CCINIClass;
 class FileClass;
 class VoxLib;
+class Surface;
 namespace NetShare {
 struct ListCell;
 }
@@ -133,5 +134,11 @@ namespace Seam {
 // (The forwarders to 0x60D320 OwnerDraw::GetDialogID and 0x7A2750
 // WOL::Ask_Guest_To_Accept were closed in wave 22b: their callers in
 // ui/netsharelist.cpp and ui/netsharepackets.cpp call them directly.)
+
+// (Wave 23b opened two and closed them in the same wave, converted by the
+// upper range: 0x72EAD0 OwnerDraw::DrawScoreFrame, ui/ownerdrawframe.cpp,
+// which MPScore::Presentation calls; and 0x687CE0 ScenarioClass::
+// Write_Scenario_INI, scenario/writescenario.cpp, which the random map
+// dialog's done button calls. No forwarder is open here.)
 
 } // namespace Seam

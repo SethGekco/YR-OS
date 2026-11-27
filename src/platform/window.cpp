@@ -96,6 +96,13 @@ int Message_Box(void * window, char const * text, char const * caption, unsigned
 	return MessageBoxHandler != nullptr ? MessageBoxHandler(window, text, caption, type) : 1;
 }
 
+int (*MessageBoxIndirectHandler)(MessageBoxParams const * params) = nullptr;
+
+int Message_Box_Indirect(MessageBoxParams const * params)
+{
+	return MessageBoxIndirectHandler != nullptr ? MessageBoxIndirectHandler(params) : 1;
+}
+
 void * (*OpenMutexHandler)(char const * name) = nullptr;
 unsigned (*WaitForObjectHandler)(void * handle, unsigned milliseconds) = nullptr;
 void * (*FindWindowHandler)(char const * className, char const * title) = nullptr;

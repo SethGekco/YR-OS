@@ -8,6 +8,7 @@
 #include "file/filesystem.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
+#include "mix/mixfileclass.h"
 #include "sidebar/sidebarclass.h"
 
 #include <new>
@@ -451,6 +452,92 @@ void ReleaseAllArt()
 	FreeSidePalettes(); // 0x730400
 	FreeSideRects();    // 0x730530
 	TabClass::unknown_B0FC0C = false; // 0xB0FC0C
+}
+
+// gamemd 0x72AA40 OwnerDraw::LoadAllArt() (?)
+void LoadAllArt()
+{
+	// The dialogs' shapes and palettes (0x72B060 and 0x72B0D0, inline
+	// here: the same names, flags and globals).
+	LoadDialogShapes();
+	LoadDialogPalettes();
+	// The frame unless loaded: LoadFrame's steps (0x72DDB0) inline, the
+	// same files in the same order.
+	if (!FrameLoaded) { // 0xB0FBE0
+		MixFileClass::LoadNeutral(); // 0x534E50; the answer is not looked at
+		LoadFrameShapes();           // the ten shapes (0x844CD4..0x844CF8), as 0x72EB50 does
+		ConvertClass::CreateFromFile("SHELL.PAL", ShellPalette, ShellConvert); // 0x72ADE0; 0x844BE4
+		ConvertClass::CreateFromFile("SHELL2.PAL", Shell2Palette, Shell2Convert);               // 0x844BE8
+		ConvertClass::CreateFromFile("SDBTNANM.PAL", SmallButtonAnimPalette, SmallButtonAnimConvert); // 0x844BEC
+		// The layout reads the shapes' sizes unchecked, as LoadFrame's.
+		LayoutFrame(Drawing::RenderWidth, Drawing::RenderHeight); // 0x72EC70; 0x8A00A4, 0x8A00A8
+		FrameLoaded = true;
+	}
+}
+
+// ---- the shell screens' FS art (0x72D9A0) ---------------------------------------
+
+SHPStruct * FSSShapeCopy = nullptr;           // 0xB0F9F8
+bool FSShapeAllocated[5] = {};                // 0xB0FCC8 (+1 is not used)
+BytePalette * FSScreenPalette = nullptr;      // 0xB0FBBC
+ConvertClass * FSScreenConvert = nullptr;     // 0xB0FBC0
+BytePalette * FSAPalette = nullptr;           // 0xB0FCB0
+BytePalette * FSSPalette = nullptr;           // 0xB0FCB8
+BytePalette * FSBackgroundPalette = nullptr;  // 0xB0FCC0
+
+// gamemd 0x72D9A0 OwnerDraw::LoadFSArt() (?)
+void LoadFSArt()
+{
+	// The names are the pointers at 0x844CB8, 0x844CC4, 0x844CC8 and
+	// 0x844CD0 on a screen 640 wide (RenderWidth), else 0x844D4C,
+	// 0x844D54, 0x844CCC and 0x844D5C. Quirk kept: the third shape is the
+	// second's file again (FSSSM or FSSLG.SHP, loaded twice). The flags
+	// are 0xB0FCC8, 0xB0FCCA, 0xB0FCCB and 0xB0FCCC (0xB0FCC9 is skipped).
+	bool const small = Drawing::RenderWidth == 0x280; // 0x8A00A4
+	FSAShape = static_cast<SHPStruct *>(
+		FileSystem::LoadWholeFileEx(small ? "FSASM.SHP" : "FSALG.SHP", FSShapeAllocated[0])); // 0x4A38D0
+	FSSShape = static_cast<SHPStruct *>(
+		FileSystem::LoadWholeFileEx(small ? "FSSSM.SHP" : "FSSLG.SHP", FSShapeAllocated[2]));
+	FSSShapeCopy = static_cast<SHPStruct *>(
+		FileSystem::LoadWholeFileEx(small ? "FSSSM.SHP" : "FSSLG.SHP", FSShapeAllocated[3]));
+	FSBackgroundShape = static_cast<SHPStruct *>(
+		FileSystem::LoadWholeFileEx(small ? "FSBKGDSM.SHP" : "FSBKGDLG.SHP", FSShapeAllocated[4]));
+	// The palettes whatever the size: 0x844BE0, 0x844D50, 0x844D58,
+	// 0x844D60.
+	ConvertClass::CreateFromFile("FSSCRN.PAL", FSScreenPalette, FSScreenConvert); // 0x72ADE0
+	ConvertClass::CreateFromFile("FSALG.PAL", FSAPalette, FSAConvert);
+	ConvertClass::CreateFromFile("FSSLG.PAL", FSSPalette, FSSConvert);
+	ConvertClass::CreateFromFile("FSBKGDLG.PAL", FSBackgroundPalette, FSBackgroundConvert);
+}
+
+// gamemd 0x72DC20 OwnerDraw::FreeFSShapes() (?)
+void FreeFSShapes()
+{
+	Free_Shape(FSAShape, FSShapeAllocated[0]);
+	Free_Shape(FSSShape, FSShapeAllocated[2]);
+	Free_Shape(FSSShapeCopy, FSShapeAllocated[3]);
+	Free_Shape(FSBackgroundShape, FSShapeAllocated[4]);
+}
+
+// The converts are deleted through slot 0 with 1.
+// gamemd 0x72DCF0 OwnerDraw::FreeFSPalettes() (?)
+void FreeFSPalettes()
+{
+	Free_Palette(FSAPalette);
+	Delete_Convert(FSAConvert);
+	Free_Palette(FSSPalette);
+	Delete_Convert(FSSConvert);
+	Free_Palette(FSBackgroundPalette);
+	Delete_Convert(FSBackgroundConvert);
+	Free_Palette(FSScreenPalette);
+	Delete_Convert(FSScreenConvert);
+}
+
+// gamemd 0x72DAA0 OwnerDraw::UnloadFSArt() (?)
+void UnloadFSArt()
+{
+	FreeFSShapes();   // 0x72DC20
+	FreeFSPalettes(); // 0x72DCF0 (a jump)
 }
 
 // ---- the loading screen's palettes -------------------------------------------

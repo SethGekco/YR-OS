@@ -18,10 +18,18 @@
 // "FAIL ..." for a check made inside it); the parent reads them and the
 // exit status. Kernel objects, windows, the module, the disk, the COM
 // registry, the DLLs, DirectDraw, the launcher's messages and the clock
-// are the platform shims' handlers. The pending callees (0x48CCC0
-// Main_Game, 0x6BB390 Register_Server, 0x777C30 Create_Main_Window,
-// 0x4A4130 Video_Memory_Size, 0x7B84F0 StartMouseThread) are answered by
-// the test. The files (RA2MD.INI, the string tables) are written into this
+// are the platform shims' handlers. The automation server's registration
+// (MainWindow::Register_Server 0x6BB390, wave 23b) is seen through the
+// registry and type library shims (platform/serverregistration.h), the
+// game window (MainWindow::Create 0x777C30, wave 23b) through the window
+// class, window, move and show shims (ui/dialogshims.h,
+// platform/windowops.h, platform/window.h).
+// Video_Memory_Size (0x4A4130, wave 23b) runs and is seen through the
+// DirectDraw shims (its caps and display mode); Main_Game (0x48CCC0, wave
+// 23b) runs Init_Game as far as the disc's box (see TestThrough). The
+// mouse thread's
+// start (0x7B84F0, converted in wave 23b) runs and is seen through the
+// mutex and thread shims. The files (RA2MD.INI, the string tables) are written into this
 // test's own directory, w23a_winmain.d.
 #include "cddrive/cddrivemanagerclass.h"
 #include "drawing/drawing.h"
@@ -43,6 +51,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "locomotion/locomotionclass.h"
 #include "mix/mixfileclass.h"
+#include "pending/seams_media.h"
 #include "platform/com.h"
 #include "platform/crashprobe.h"
 #include "platform/ddrawmode.h"
@@ -50,17 +59,20 @@
 #include "platform/module.h"
 #include "platform/osversion.h"
 #include "platform/registry.h"
+#include "platform/serverregistration.h"
 #include "platform/sleep.h"
 #include "platform/systeminfo.h"
 #include "platform/time.h"
+#include "platform/thread.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/blowstraw.h"
-#include "runtime/pending.h"
 #include "session/sessionclass.h"
+#include "shell/mainwindow.h"
 #include "shell/msengine.h"
 #include "text/stringtable.h"
 #include "ui/inputmanagerclass.h"
+#include "ui/ownerdraw.h"
 #include "ui/wwmouseclass.h"
 #include "w13s_ddraw.h"
 
@@ -204,6 +216,28 @@ bool Has(std::vector<std::string> const & events, std::string const & event)
 	return false;
 }
 
+// Whether an event starts with `prefix`.
+bool HasPrefix(std::vector<std::string> const & events, std::string const & prefix)
+{
+	for (std::string const & line : events) {
+		if (line.rfind(prefix, 0) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// The automation server's registration (0x6BB390) as the shims see it: its
+// first value, one from the middle, the type library loaded last.
+std::vector<std::string> const Registration{"E reg WW.TiberianSun.1 = Tiberian Sun",
+	"E reg WW.TiberianSun\\CurVer = WW.TiberianSun.1", "E typelib RA2.TLB"};
+
+// Whether anything of the registration was seen.
+bool Registered(std::vector<std::string> const & events)
+{
+	return HasPrefix(events, "E reg ") || Has(events, "E typelib RA2.TLB");
+}
+
 // Whether `expected` appear in `events` in that order (others between).
 bool InOrder(std::vector<std::string> const & events, std::vector<std::string> const & expected)
 {
@@ -306,6 +340,7 @@ void WriteStrings(char const * name)
 	csf.Entry("TXT_DLL_INVALID", u"%hs is %d.%02d, need %hs");
 	csf.Entry("TXT_VIDEO_ERROR", u"Video error");
 	csf.Entry("TXT_INVALIDMODE", u"Invalid mode");
+	csf.Entry("TXT_INITGAME_FAILED", u"Init failed");
 	csf.Write(name);
 }
 
@@ -381,10 +416,12 @@ struct Draw : Platform::IDirectDraw
 	}
 	int GetCaps(Platform::DDCaps * driverCaps, Platform::DDCaps * helCaps) override
 	{
-		(void)helCaps;
+		Emit("E caps " + std::to_string(driverCaps->Size) + (helCaps == nullptr ? " none" : " hel"));
 		driverCaps->Caps = 0x4000000u | 0x200u; // colour fills, stretching
+		driverCaps->VidMemTotal = VideoMemory;
 		return Platform::DD_OK;
 	}
+	unsigned VideoMemory = 0;
 	bool PrimaryWorks = true;
 };
 
@@ -414,6 +451,9 @@ struct Scenario
 	int MouseButtons = 3;
 	unsigned ComctlVersion = 0x40046; // 4.70
 	unsigned VideoMemory = 0x400000;
+	unsigned DisplayWidth = 640;  // the display mode Video_Memory_Size adds
+	unsigned DisplayHeight = 480;
+	unsigned DisplayBits = 16;
 	bool ModeWorks = false;
 	unsigned Released = 0; // what the DirectDraw object's Release answers
 	bool LauncherAnswers = false;
@@ -428,6 +468,13 @@ unsigned ticks = 0;
 
 void * OnCreateMutex(char const * name, unsigned * lastError)
 {
+	if (name == nullptr) {
+		// The mouse mutex (WWMouseClass::StartMouseThread 0x7B84F0,
+		// converted in wave 23b): unnamed.
+		Emit("E mutex (unnamed)");
+		*lastError = 0;
+		return Handle(0x105);
+	}
 	Emit(std::string("E mutex ") + name);
 	if (std::strcmp(name, LauncherName) == 0) {
 		*lastError = scene.LauncherRunning ? 0xB7 : 0;
@@ -462,6 +509,14 @@ unsigned OnWait(void * handle, unsigned milliseconds)
 void OnClose(void * handle)
 {
 	Emit("E close " + Hex(handle));
+}
+
+// The mouse thread (StartMouseThread): not made here, so the start ends
+// with the mutex.
+void * OnThreadCreate(unsigned stackSize, unsigned (*)(void *), void *, unsigned, unsigned *)
+{
+	Emit("E thread " + std::to_string(stackSize));
+	return nullptr;
 }
 
 void OnSleep(unsigned milliseconds)
@@ -580,6 +635,9 @@ int OnFreeLibrary(void * module)
 
 int OnMetrics(int index)
 {
+	if (index == 0 || index == 1) { // SM_CXSCREEN, SM_CYSCREEN
+		return index == 0 ? 1024 : 768;
+	}
 	if (index == 0x13) {
 		return scene.MousePresent;
 	}
@@ -587,6 +645,65 @@ int OnMetrics(int index)
 		return scene.MouseButtons;
 	}
 	return 0;
+}
+
+// The registry keys made (each handle its path) and the values written.
+std::vector<std::string> registryKeys;
+
+long OnRegistryCreate(unsigned root, char const * path, unsigned access, void ** key)
+{
+	ChildCheck("registry: under HKEY_CLASSES_ROOT, all access", root == Platform::RegistryClassesRoot
+		&& access == Platform::RegistryAllAccess);
+	registryKeys.push_back(path);
+	*key = Handle(0x900 + registryKeys.size());
+	return 0;
+}
+
+long OnRegistryWrite(void * key, char const * name, unsigned type, void const * data, unsigned size)
+{
+	std::size_t const index = reinterpret_cast<std::uintptr_t>(key) - 0x901;
+	char const * const text = static_cast<char const *>(data);
+	ChildCheck("registry: a key made, its default value, a terminated text", index < registryKeys.size()
+		&& name == nullptr && type == Platform::RegistryString && size == std::strlen(text) + 1);
+	Emit("E reg " + (index < registryKeys.size() ? registryKeys[index] : std::string("?")) + " = " + text);
+	return 0;
+}
+
+long OnTypeLib(WideChar const * file, Platform::ITypeLib ** library)
+{
+	std::string name;
+	for (WideChar const * at = file; *at != 0; ++at) {
+		name += static_cast<char>(*at);
+	}
+	Emit("E typelib " + name);
+	(void)library;
+	return static_cast<long>(0x80029C4Au); // not loaded
+}
+
+unsigned short OnRegisterClass(Platform::WindowClass const * windowClass)
+{
+	Emit(std::string("E class ") + windowClass->ClassName + " " + Hex(windowClass->Instance));
+	return 0xC001;
+}
+
+void * OnCreateWindow(unsigned exStyle, char const * className, char const * title, unsigned style, int x, int y,
+	int width, int height, void *, void *, void * instance, void *)
+{
+	char text[160];
+	std::snprintf(text, sizeof(text), "E window %s %x %x %d %d %d %d", Hex(instance).c_str(), exStyle, style, x, y,
+		width, height);
+	ChildCheck("window: the class and title", std::strcmp(className, "Yuri's Revenge") == 0
+		&& std::strcmp(title, "Yuri's Revenge") == 0);
+	Emit(text);
+	return Handle(0x701);
+}
+
+int OnMoveWindow(void * window, int x, int y, int width, int height, int repaint)
+{
+	char text[96];
+	std::snprintf(text, sizeof(text), "E move %s %d %d %d %d %d", Hex(window).c_str(), x, y, width, height, repaint);
+	Emit(text);
+	return 1;
 }
 
 int OnDirectDrawCreate(Platform::IDirectDraw ** object)
@@ -614,6 +731,27 @@ unsigned OnRelease(Platform::IDirectDraw * object)
 	(void)object;
 	Emit("E release");
 	return scene.Released;
+}
+
+// Video_Memory_Size's question (0x4A4130, wave 23b): the screen of the
+// scenario, its bytes added to the total.
+int OnDisplayMode(Platform::IDirectDraw * object, Platform::DDSurfaceDesc * desc)
+{
+	Emit("E display mode " + std::to_string(desc->Size) + (object == &draw ? " draw" : " other"));
+	desc->Width = scene.DisplayWidth;
+	desc->Height = scene.DisplayHeight;
+	desc->PixelFormat.RGBBitCount = scene.DisplayBits;
+	return Platform::DD_OK;
+}
+
+// Main_Game's box (0x48CCC0, wave 23b): Init_Game failed.
+int OnIndirectBox(Platform::MessageBoxParams const * params)
+{
+	Emit("E indirect " + std::to_string(params->Size) + " " + Hex(params->Owner) + " " + Hex(params->Instance) + " ["
+		+ params->Text + "] [" + params->Caption + "] " + std::to_string(params->Style) + " "
+		+ std::to_string(params->LanguageId) + (params->Icon == nullptr && params->ContextHelpId == 0
+			&& params->Callback == nullptr ? " plain" : " extra"));
+	return 1;
 }
 
 // The thread queue: the launcher's answer (0xBEEF with the section).
@@ -679,6 +817,7 @@ unsigned OnTime()
 void Install()
 {
 	ciphers.clear();
+	draw.VideoMemory = scene.VideoMemory;
 	Platform::CreateMutexHandler = OnCreateMutex;
 	Platform::OpenMutexHandler = OnOpenMutex;
 	Platform::WaitForObjectHandler = OnWait;
@@ -706,26 +845,16 @@ void Install()
 	Platform::OpenEventHandler = OnOpenEvent;
 	Platform::SetEventHandler = OnSetEvent;
 	TimeGetTimeHandler = OnTime;
-	Pending::Install(0x6BB390, []() { Emit("E Register_Server"); });
-	Pending::Install(0x7B84F0, []() { Emit("E StartMouseThread"); });
-	Pending::Install(0x4A4130, []() -> unsigned {
-		Emit("E Video_Memory_Size");
-		return scene.VideoMemory;
-	});
-	Pending::Install(0x777C30, [](void * instance, int show, int width, int height) {
-		Emit("E window " + Hex(instance) + " " + std::to_string(show) + " " + std::to_string(width) + " "
-			+ std::to_string(height));
-		Game::hWnd = Handle(0x701);
-	});
-	Pending::Install(0x48CCC0, [](int argc, char ** argv) {
-		std::string line = "E Main_Game " + std::to_string(argc);
-		for (int i = 0; i < argc; ++i) {
-			line += " [" + std::string(argv[i]) + "]";
-		}
-		Emit(line);
-		ChildCheck("Main_Game: no filter yet", Platform::Exception_Filter() == nullptr);
-		ChildCheck("Main_Game: the intro flag (4) and the WOL flag (8)", (EventClass::SpecialFlags & 0xC) == 0xC);
-	});
+	registryKeys.clear();
+	Platform::RegistryCreateKeyHandler = OnRegistryCreate;
+	Platform::RegistryWriteValueHandler = OnRegistryWrite;
+	Platform::LoadTypeLibHandler = OnTypeLib;
+	Platform::ThreadCreateHandler = OnThreadCreate;
+	Platform::GetDisplayMode = OnDisplayMode;
+	Platform::MessageBoxIndirectHandler = OnIndirectBox;
+	Platform::RegisterClassHandler = OnRegisterClass;
+	Platform::CreateWindowExHandler = OnCreateWindow;
+	Platform::MoveWindowHandler = OnMoveWindow;
 	GameOptionsClass::Instance.ScreenWidth = -1;
 	GameOptionsClass::Instance.ScreenHeight = -1;
 	GameOptionsClass::Instance.ShellWidth = 800;
@@ -834,7 +963,7 @@ void TestHelp()
 			"E wait 401 30000", "E close 401", std::string("E mutex ") + AutoPlayName, "E close 402",
 			"E sleep 2500", std::string("E open ") + AutoPlayName + " 0", std::string("E mutex ") + AutoPlayName,
 			"E cwd C:\\Westwood\\YR\\", "E return 1"})
-			&& !Has(events, "E Register_Server"));
+			&& !Registered(events));
 }
 
 // Twenty words: the twentieth (-?) is not taken. The settings, then less
@@ -875,7 +1004,7 @@ void TestLowDisk()
 	Check("low disk: the question, No: 1",
 		InOrder(events, {std::string("E open ") + AutoPlayName + " 404", "E wait 404 30000",
 			"E box 0 [Only 0 KB free] [Yuri's Revenge] 36", "E return 1"})
-			&& !Has(events, std::string("E mutex ") + AutoPlayName) && !Has(events, "E Register_Server"));
+			&& !Has(events, std::string("E mutex ") + AutoPlayName) && !Registered(events));
 }
 
 // The class of blowfish.dll cannot be made: TXT_PREPARECOM_FAILED and exit
@@ -928,7 +1057,8 @@ void TestComFails(BlowfishDll dll, char const * scenario)
 	if (loaded) {
 		expected.insert(expected.end(), {"E proc 501 DllRegisterServer", "E DllRegisterServer", "E free 501"});
 	}
-	expected.insert(expected.end(), {"E Register_Server", "E box 0 [COM failed] [Yuri's Revenge] 48"});
+	expected.insert(expected.end(), Registration.begin(), Registration.end());
+	expected.push_back("E box 0 [COM failed] [Yuri's Revenge] 48");
 	Check((std::string(scenario) + ": the DLL tried, the server registered, the message, exit 1").c_str(),
 		InOrder(events, expected) && (loaded || !Has(events, "E proc 501 DllRegisterServer"))
 			&& !Has(events, "E return 1") && outcome.Exited && outcome.Status == 1);
@@ -965,11 +1095,24 @@ void TestNoStrings()
 	std::vector<std::string> const events = EventsOf(outcome);
 	Check("no strings: the DLL registered, the mouse thread, the fixed message, 0",
 		InOrder(events, {"E load blowfish.dll", "E proc 501 DllRegisterServer", "E DllRegisterServer",
-			"E free 501", "E Register_Server", "E StartMouseThread",
+			"E free 501", Registration[0], Registration[1], Registration[2], "E mutex (unnamed)", "E thread 4096",
 			"E box 0 [Unable to initialize 'ra2.csf', please reinstall Red Alert.|Keine Initialisierung von "
 			"'ra2.csf' m\xF6glich. Bitte installieren Sie Red Alert erneut.|Initialisation de 'ra2.csf' "
 			"impossible. Veuillez r\xE9installer Red Alert.] [Red Alert 2] 16",
 			"E return 0"}));
+	// The registration's eleven keys, ten with a value; the server's path
+	// the module's file name.
+	int values = 0;
+	bool server = false;
+	std::string const serverSuffix = "\\InprocServer32 = C:\\Westwood\\YR\\gamemd.exe";
+	for (std::string const & line : events) {
+		if (line.rfind("E reg ", 0) == 0) {
+			++values;
+			server = server || (line.rfind("E reg CLSID\\{", 0) == 0 && line.size() > serverSuffix.size()
+				&& line.compare(line.size() - serverSuffix.size(), serverSuffix.size(), serverSuffix) == 0);
+		}
+	}
+	Check("no strings: the server's ten values, its path", values == 10 && server);
 }
 
 // No mouse: TXT_MOUSE_REQUIRED and exit 1; FreeGameData (atexit) closes
@@ -988,8 +1131,8 @@ void TestNoMouse()
 	Relay("no mouse", outcome);
 	std::vector<std::string> const events = EventsOf(outcome);
 	Check("no mouse: the message, exit 1, then FreeGameData",
-		InOrder(events, {"E StartMouseThread", "E box 0 [A mouse is required] [Yuri's Revenge] 16", "E close 404",
-			"E close 201"})
+		InOrder(events, {"E mutex (unnamed)", "E thread 4096", "E box 0 [A mouse is required] [Yuri's Revenge] 16",
+			"E close 404", "E close 201"})
 			&& !Has(events, "E load comctl32.dll") && outcome.Exited && outcome.Status == 1);
 }
 
@@ -1010,7 +1153,8 @@ void TestOldComctl()
 	Check("old comctl32: the message, exit 1",
 		InOrder(events, {"E load comctl32.dll", "E proc 601 DllGetVersion", "E free 601",
 			"E box 0 [comctl32.dll is 4.70, need comctl32.dll] [Yuri's Revenge] 16"})
-			&& !Has(events, "E window 400000 5 800 600") && outcome.Exited && outcome.Status == 1);
+			&& !HasPrefix(events, "E class ") && !HasPrefix(events, "E window ") && outcome.Exited
+			&& outcome.Status == 1);
 }
 
 // No size in the settings, Windows 2000 with more than 2 MB of video
@@ -1021,7 +1165,9 @@ void TestVideoError()
 {
 	scene = Scenario{};
 	scene.Opens = {Handle(0x404)};
-	scene.VideoMemory = 0x200001;
+	// 0x26A000 + 640 x 480 x 2 + 0x20000, in whole megabytes: 0x300000,
+	// over 0x200000 (800 x 600).
+	scene.VideoMemory = 0x26A000;
 	scene.Released = 2;
 	WriteText("RA2MD.INI", BasicIni);
 	Outcome const outcome = Run([] {
@@ -1034,6 +1180,8 @@ void TestVideoError()
 				ChildCheck("video: the window's bounds", DSurface::WindowBounds.X == 0 && DSurface::WindowBounds.Y == 0
 					&& DSurface::WindowBounds.Width == 640 && DSurface::WindowBounds.Height == 480);
 				ChildCheck("video: DirectDraw let go", Platform::DirectDraw == nullptr);
+				ChildCheck("video: the window's show command kept", MainWindow::ShowCommand == 5
+					&& Game::hWnd == Handle(0x701));
 				ChildCheck("video: the map on the running-object table",
 					Platform_IsActiveObjectRegistered(Game::ActiveObjectRegistration));
 			}
@@ -1044,8 +1192,13 @@ void TestVideoError()
 	});
 	Relay("video error", outcome);
 	std::vector<std::string> const events = EventsOf(outcome);
+	// Video_Memory_Size makes its own DirectDraw (no window yet), asks the
+	// card and the display mode, and reports the 2 references its release
+	// leaves.
 	Check("video error: 800 x 600 tried, then 640 x 480, the messages, exit 1",
-		InOrder(events, {"E Video_Memory_Size", "E window 400000 5 800 600", "E ddraw", "E coop 1 701 17",
+		InOrder(events, {"E ddraw", "E caps 316 none", "E display mode 108 draw", "E release",
+			"E box 0 [DDRAW.DLL Error code = 00000002] [Direct X] 48", "E class Yuri's Revenge 400000",
+			"E window 400000 8 82000000 0 0 1024 768", "E show 701 1", "E ddraw", "E coop 1 701 17",
 			"E mode 800 600 16", "E mode 640 480 16", "E release",
 			"E box 701 [DDRAW.DLL Error code = 00000002] [Direct X] 48", "E box 701 [Video error] [Yuri's Revenge] 48",
 			"E close 404"})
@@ -1068,6 +1221,7 @@ void TestNoLauncherAnswer()
 			ChildCheck("windowed: the sizes", DSurface::WindowBounds.Width == 640 && DSurface::WindowBounds.Height == 480
 				&& Drawing::RenderWidth == 640 && Drawing::RenderHeight == 480 && Drawing::RenderBitsPerPixel == 16);
 			ChildCheck("windowed: 16 bits", Game::Switch16 && DSurface::Primary != nullptr);
+			ChildCheck("windowed: the show command kept", MainWindow::ShowCommand == 5);
 			ticks += 60000;
 			return ticks;
 		};
@@ -1077,7 +1231,9 @@ void TestNoLauncherAnswer()
 	Relay("no launcher answer", outcome);
 	std::vector<std::string> const events = EventsOf(outcome);
 	Check("no launcher answer: the window, the primary, a pump, exit 1",
-		InOrder(events, {"E Video_Memory_Size", "E window 400000 5 640 480", "E ddraw", "E coop 1 701 8", "E primary",
+		InOrder(events, {"E ddraw", "E caps 316 none", "E display mode 108 draw", "E release",
+			"E class Yuri's Revenge 400000", "E window 400000 0 2ca0000 0 0 0 0", "E move 701 0 0 640 480 1",
+			"E show 701 1", "E ddraw", "E coop 1 701 8", "E primary",
 			"E time pumped 1", "E close 404"})
 			&& !Has(events, "E mode 640 480 16") && outcome.Exited && outcome.Status == 1);
 }
@@ -1125,9 +1281,41 @@ void TestThrough()
 			Platform::RegistryDword, &options, 4);
 		GameOptionsClass::Instance.ShellWidth = 640;
 		GameOptionsClass::Instance.ShellHeight = 480;
+		// Main_Game (0x48CCC0, wave 23b) runs Init_Game for real, as far as
+		// the disc: the dialog frame counts as loaded (empty rectangles,
+		// allocated: the shutdown's ReleaseAllArt frees them),
+		// the game runs without CDs and wants disc 4, so its box comes up;
+		// the box (a dialog) is answered Cancel as soon as it is handed its
+		// answer's address. Init_Game gives up (1) and Main_Game returns.
+		OwnerDraw::MainScreenRect = new RectangleStruct{0, 0, 0, 0};
+		OwnerDraw::SideTopRect = new RectangleStruct{0, 0, 0, 0};
+		OwnerDraw::ButtonBackgroundRect = new RectangleStruct{0, 0, 0, 0};
+		OwnerDraw::SmallButtonAnimRect = new RectangleStruct{0, 0, 0, 0};
+		OwnerDraw::SideBottomRect = new RectangleStruct{0, 0, 0, 0};
+		OwnerDraw::LowerScreenRect = new RectangleStruct{0, 0, 0, 0};
+		OwnerDraw::ButtonBackgroundCount = 0;
+		OwnerDraw::FrameLoaded = true;
+		Seam::Media_NoCD = true;
+		Game::RequiredCD = 4;
+		static int dialog = 0;
+		Platform::FindResourceHandler = [](void *, char const *, char const *) -> void * { return &dialog; };
+		Platform::LoadResourceHandler = [](void *, void * resource) -> void * { return resource; };
+		Platform::LockResourceHandler = [](void * loaded) -> void * { return loaded; };
+		Platform::CreateDialogIndirectHandler = [](void *, void const *, void *, Platform::DialogProc,
+													std::intptr_t) -> void * {
+			Emit("E dialog");
+			return &dialog;
+		};
+		Platform::SetWindowLongHandler = [](void * window, int index, std::intptr_t value) -> std::intptr_t {
+			if (window == &dialog && index == 8 && value != 0) {
+				*reinterpret_cast<int *>(value) = 1; // Cancel
+			}
+			return 0;
+		};
 		static char line[] = "a b c d e f g h i j k l m n o p q r s t u";
 		int const result = CallWinMain(line);
 		ChildCheck("through: 0", result == 0);
+		ChildCheck("through: the show command kept", MainWindow::ShowCommand == 5);
 		ChildCheck("through: the filter set", Platform::Exception_Filter() == &Game::Unhandled_Exception_Filter);
 		ChildCheck("through: the hidden surface is the temporary one", DSurface::Temp == DSurface::Hidden
 			&& DSurface::Hidden != nullptr);
@@ -1144,13 +1332,12 @@ void TestThrough()
 	Relay("through", outcome);
 	std::vector<std::string> const events = EventsOf(outcome);
 	Check("through: the mode, the launcher, the surfaces, the game, the shutdown, 0",
-		InOrder(events, {"E window 400000 5 640 480", "E ddraw", "E coop 1 701 17", "E mode 640 480 16", "E primary",
+		InOrder(events, {"E class Yuri's Revenge 400000", "E window 400000 8 82000000 0 0 1024 768", "E show 701 1",
+			"E ddraw", "E coop 1 701 17", "E mode 640 480 16", "E primary",
 			"E event D6E7FC97-64F9-4d28-B52C-754EDF721C6F", "E set 801", "E close 801", "E map 85",
 			"E surface 472x480", "E surface 168x480", "E surface 640x480",
-			"E Main_Game 20 [C:\\Westwood\\YR\\gamemd.exe] [A] [B] [C] [D] [E] [F] [G] [H] [I] [J] [K] [L] [M] [N] "
-			"[O] [P] [Q] [R] [S]",
-			"E destroyed", "E return 0"})
-			&& !Has(events, "E Video_Memory_Size") && outcome.Exited && outcome.Status == 0);
+			"E dialog", "E destroyed", "E return 0"})
+			&& !Has(events, "E display mode 108 draw") && outcome.Exited && outcome.Status == 0);
 	Check("through: the settings file as it was (written through a read handle)", ReadText("RA2MD.INI") == ini);
 }
 

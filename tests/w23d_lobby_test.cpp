@@ -10,6 +10,7 @@
 // VERIFIES 0x5EBEC0
 // VERIFIES 0x5E3630
 #include "w23d_stage.h"
+#include "w21w_fakes.h"
 
 #include "ipx/commbufferclass.h"
 #include "ipx/ipxaddressclass.h"
@@ -27,6 +28,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <string>
 #include <vector>
 
 namespace {
@@ -260,15 +262,21 @@ void TestAskForAccept()
 			Check("accept: command 0x28 and the name", Read_Int(data) == 0x28 && std::strcmp(data + 4, "Host") == 0);
 		}
 	}
-	int online = 0;
 	{
-		Pending::Handler const request(0x7A2730, [&online]() { ++online; });
+		// Online: WOL::Request_Accept (0x7A2730, converted in wave 23b)
+		// asks the chat object for the public game options "G".
+		W21w::Chat chat;
 		session.GameMode = 4;
 		NetShare::Ask_For_Accept();
-		Check("accept: online, the WOL request", online == 1);
+		Check("accept: online, the WOL request", chat.PublicOptions == std::vector<std::string>({"G"}));
 		session.GameMode = 5;
 		NetShare::Ask_For_Accept();
-		Check("accept: skirmish, nothing", online == 1);
+		Check("accept: skirmish, nothing", chat.PublicOptions.size() == 1);
+	}
+	{
+		// Without a chat object nothing is asked (and nothing breaks).
+		session.GameMode = 4;
+		NetShare::Ask_For_Accept();
 	}
 	session.GameMode = 0;
 }

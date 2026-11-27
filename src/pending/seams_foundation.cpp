@@ -1,14 +1,12 @@
 #include "pending/seams_foundation.h"
 
+#include "game/optionsdialog.h"
+#include "mpgamemode/mpscore.h"
 #include "runtime/pending.h"
+#include "shell/mapselect.h"
+#include "ui/ownerdraw.h"
 
 namespace Seam {
-
-// pending 0x648350 Wait_To_Exit_Game() (?)
-void Wait_To_Exit_Game()
-{
-	return Pending::Call<void>(0x648350);
-}
 
 // pending 0x4C3E30 Show_Who_Was_Responsible() (?)
 void Show_Who_Was_Responsible()
@@ -16,22 +14,26 @@ void Show_Who_Was_Responsible()
 	return Pending::Call<void>(0x4C3E30);
 }
 
-// pending 0x5ADD10 ScenarioClass::Map_Selection() (?)
+// Converted in wave 23b by the middle range (MapSelect::Map_Selection,
+// shell/mapselect.h).
 char const * Map_Selection(ScenarioClass * scenario)
 {
-	return Pending::Call<char const *>(0x5ADD10, scenario);
+	return MapSelect::Map_Selection(scenario); // 0x5ADD10
 }
 
-// pending 0x5ADE20 Next_Mission(ScenarioClass *, char const *) (?)
+// Converted in wave 23b by the middle range (MapSelect::Next_Mission,
+// shell/mapselect.h).
 char const * Next_Mission(ScenarioClass * scenario, char const * name)
 {
-	return Pending::Call<char const *>(0x5ADE20, scenario, name);
+	return MapSelect::Next_Mission(scenario, name); // 0x5ADE20
 }
 
-// pending 0x5C9720 MPScore::Presentation() (?)
-void MPScore_Presentation(MPScore * score)
+// Converted in wave 23b by the middle range (MPScore::Presentation,
+// mpgamemode/mpscore.h). The object is not read: the converted function
+// is static.
+void MPScore_Presentation(MPScore *)
 {
-	return Pending::Call<void>(0x5C9720, score);
+	MPScore::Presentation(); // 0x5C9720
 }
 
 // pending 0x6C8E80 ScoreClass::Presentation() (?)
@@ -40,28 +42,28 @@ void Score_Presentation(void * score)
 	return Pending::Call<void>(0x6C8E80, score);
 }
 
-// pending 0x72AA40 OwnerDraw::Load_Frame_Art() (?)
+// Converted in wave 23b (OwnerDraw::LoadAllArt, ui/ownerdrawart.cpp).
 void OwnerDraw_Load_Frame_Art()
 {
-	return Pending::Call<void>(0x72AA40);
+	OwnerDraw::LoadAllArt(); // 0x72AA40
 }
 
-// pending 0x55FC80 Options_Dialog() (?)
+// Converted in wave 23b by the middle range (game/optionsdialog.cpp).
 void Options_Dialog()
 {
-	return Pending::Call<void>(0x55FC80);
+	::Options_Dialog(); // 0x55FC80
 }
 
-// pending 0x72D9A0 OwnerDraw::Load_Campaign_Art() (?)
+// Converted in wave 23b (OwnerDraw::LoadFSArt, ui/ownerdrawart.cpp).
 void OwnerDraw_Load_Campaign_Art()
 {
-	return Pending::Call<void>(0x72D9A0);
+	OwnerDraw::LoadFSArt(); // 0x72D9A0
 }
 
-// pending 0x72DAA0 OwnerDraw::Unload_Campaign_Art() (?)
+// Converted in wave 23b (OwnerDraw::UnloadFSArt, ui/ownerdrawart.cpp).
 void OwnerDraw_Unload_Campaign_Art()
 {
-	return Pending::Call<void>(0x72DAA0);
+	OwnerDraw::UnloadFSArt(); // 0x72DAA0
 }
 
 // pending 0x77B2A0 WOL::Main(bool) (?)

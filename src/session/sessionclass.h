@@ -27,11 +27,10 @@ enum class GameMode : int
 };
 
 // The options a multiplayer game is set up with (YRpp GameOptionsType,
-// SessionClass::Config at +0x18). Only Bases and AIPlayers are declared; the bytes at
-// +0x10 .. +0x14 (BridgeDestruction, Crates, ShortGame, SWAllowed,
-// BuildOffAlly) are read through Unsorted::SWAllowed and
-// Unsorted::BuildOffAlly (game/globals.h) until the struct is completed
-// (MERGE).
+// SessionClass::Config at +0x18). Crates, SWAllowed, BuildOffAlly and
+// MCVRedeploy are the same bytes as Unsorted::Crates, SWAllowed,
+// BuildOffAlly and MCVRedeploy (game/globals.h binds those names to these
+// fields, wave 23b).
 // The computer players' settings, one entry per AI slot (YRpp
 // AISlotsStruct, 0xA0 bytes).
 struct AISlotsStruct
@@ -860,6 +859,9 @@ public:
 	// The fields only the constructor (0x6970A0) is known to write; names
 	// from YRpp where it has them, otherwise after their offsets (YRpp's
 	// style). The constructor's values are on each.
+	// (?) unknown_10: the online screen to go back to; WOL::Main (wol/wolmain.h)
+	// takes it as unknown_0C when the ladder screen (5) ends and clears it
+	// when the online code ends.
 	int unknown_10 = 0;               // +0x10    0
 	int UniqueID = 0;                 // +0x144   0 (YRpp)
 	int Unknown_304 = 0;              // +0x304   0 (YRpp)

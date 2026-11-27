@@ -2,10 +2,11 @@
 
 #include "core/basicstructures.h"
 
+#include <cstdint>
+
 // The multiplayer score screen's helpers (the executable's source file was
 // MPScore.cpp; YRpp has no declaration, every name here is chosen by
-// behavior). Only free helpers and globals are converted; the screen
-// itself is not.
+// behavior). The screen's dialog procedure (0x5C9B10) is not converted.
 class MPScore
 {
 public:
@@ -30,6 +31,22 @@ public:
 	// all of it on top). Logged. Deliberate: no more than the table's
 	// eight lines (the executable writes on past it). Named by behavior.
 	static void Fill_Score_Table();
+
+	// (?) The score screen (0x5C9720): the end score art of the player's
+	// side loaded (OwnerDraw::LoadEndScoreArt with ScenarioClass
+	// PlayerSideIndex), the dialog frame drawn on DSurface::Hidden around
+	// the whole display (0, 0, RenderWidth, RenderHeight; 0x72EAD0) and
+	// shown (DisplayClass::UpdatePrimarySurface with the mouse, all of
+	// the surface), dialog 0x108 run to its end (UI::RunModalDialog with
+	// Dialog_Procedure, no movie), the frame drawn and shown again, the
+	// art unloaded (UnloadEndScoreArt). Static: the object the caller
+	// hands over in ECX is not read. Named by behavior.
+	static void Presentation();
+
+	// (?) The score dialog's procedure (0x5C9B10, a __stdcall DLGPROC the
+	// ledger does not list): not converted, pending without a marker.
+	// Named by behavior.
+	static std::intptr_t Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// (?) Words read by nothing converted; the static initializer
 	// (0x5C9700) zeroes them. Named by behavior.

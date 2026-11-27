@@ -661,3 +661,248 @@ long ParasiteClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }
+
+#include "game/initialvalues.h"
+#include "particle/particlesystemclass.h"
+#include "runtime/gamenew.h"
+
+namespace {
+
+// The bridge height a parasite coming out on a bridge is raised by: the
+// int at 0xAC497C, computed at start-up (4 times the cell height,
+// rounded; the generated initializer).
+int const & ExitBridgeHeight = InitialValues::g_ac497c;
+
+// The zero coordinates, the static at 0xAC4948 (0xAC494C, 0xAC4950).
+CoordStruct ZeroCoords()
+{
+	return CoordStruct{InitialValues::g_ac4948, InitialValues::g_ac494c, InitialValues::g_ac4950};
+}
+
+bool Is_Zero(CoordStruct const & coords)
+{
+	CoordStruct const zero = ZeroCoords();
+	return coords.X == zero.X && coords.Y == zero.Y && coords.Z == zero.Z;
+}
+
+// A facing rounded to one of the 8 directions (its top bits).
+int Direction8(unsigned short raw)
+{
+	return static_cast<int>((((static_cast<unsigned>(raw) >> 12) + 1) >> 1) & 7);
+}
+
+// The centre of the cell under `coords` (MapClass::GetTargetCell 0x565730,
+// then the cell's slot 18).
+CoordStruct Cell_Centre(CoordStruct const & coords)
+{
+	CoordStruct centre;
+	return *MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y})->GetCoords(&centre); // 0x87F7E8
+}
+
+} // namespace
+
+// gamemd 0x62AC30 ParasiteClass::ExitCoords(CoordStruct *) const (?)
+// Deliberate guards: the executable writes the owner's OnBridge and reads
+// its type without checking it for null; without an owner that is left
+// out here and the owner counts as not Naval.
+CoordStruct * ParasiteClass::ExitCoords(CoordStruct * result) const
+{
+	if (Victim == nullptr) { // +0x28
+		*result = ZeroCoords();
+		return result;
+	}
+	bool const vehicleOwner = Owner != nullptr && Owner->WhatAmI() == AbstractType::Unit; // +0x24; slot 11
+	if (CanExistOnVictimCell()) { // 0x62AB40
+		CoordStruct where = Victim->Location; // +0x9C
+		if (vehicleOwner) {
+			where = Cell_Centre(where);
+			if (Victim->OnBridge) { // +0x8C
+				where.Z += ExitBridgeHeight; // 0xAC497C
+			}
+		}
+		if (Owner != nullptr) {
+			Owner->OnBridge = Victim->OnBridge;
+		}
+		*result = where;
+		return result;
+	}
+
+	// The cell beside the victim the way it faces.
+	int const direction = Direction8(Victim->PrimaryFacing.Current().Raw); // +0x388; 0x4C93D0
+	CellClass * const victimCell = Victim->GetCell(); // slot 111
+	CellClass * const beside = victimCell->GetNeighbourCell(static_cast<FacingType>(direction)); // 0x481810
+	if (Owner == nullptr || !Owner->GetTechnoType()->Naval) { // slot 33; +0xCCE
+		LandType const land = beside->Land; // +0xEC
+		if (land == LandType::Water || land == LandType::Beach || land == LandType::Rock) {
+			// Quirk kept: the land is the cell beside's, the bridge test the
+			// victim's own cell's (asked anew each time, slot 111), as
+			// CanExistOnVictimCell has it.
+			bool offBridge = (Victim->GetCell()->Flags & 0x100) == 0; // +0x140
+			int const overlay = Victim->GetCell()->OverlayTypeIndex; // +0x44
+			if (overlay > 0x49 && overlay < 100) {
+				offBridge = false;
+			}
+			if ((overlay < 0xCD || overlay > 0xE6) && offBridge) {
+				*result = ZeroCoords();
+				return result;
+			}
+		}
+	}
+	CoordStruct centre;
+	CoordStruct spot;
+	CoordStruct where = *beside->FindInfantrySubposition(&spot, *beside->GetCoords(&centre), false, false, false); // slot 18; 0x481180
+	if (vehicleOwner) {
+		where = Cell_Centre(where);
+	}
+	bool raised = false;
+	if ((MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y})->Flags & 0x100) != 0) { // 0x565730; +0x140
+		if (Victim->OnBridge) {
+			raised = true;
+		} else {
+			CoordStruct own;
+			raised = where.Z < victimCell->GetCoords(&own)->Z; // slot 18
+		}
+	}
+	if (raised) {
+		where.Z += ExitBridgeHeight;
+	}
+	if (Owner != nullptr) {
+		Owner->OnBridge = raised; // +0x8C
+	}
+	// The zero coordinates are answered as such (the same values).
+	*result = where;
+	return result;
+}
+
+// gamemd 0x62A260 ParasiteClass::PointerExpired(AbstractClass *, bool)
+// The owner is not checked for null on the way out (the victim's going
+// is only announced while it is eaten). Quirk kept: the object is compared
+// with the owner, the victim and the grapple animation as they are, so a
+// null object matches the first of them that is null (no victim in a
+// running game: the owner dies, UnInit; no grapple animation:
+// GrappleAnimGotInvalid is set).
+void ParasiteClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed;
+	if (object == Owner) { // +0x24
+		Owner = nullptr;
+		return;
+	}
+	if (object != Victim) { // +0x28
+		if (object == GrappleAnim) { // +0x44
+			GrappleAnim = nullptr;
+			GrappleAnimGotInvalid = true; // +0x54
+		}
+		return;
+	}
+	if (!Game::ScenarioStarted) { // 0xA8ED5C
+		Victim = nullptr;
+		return;
+	}
+	// CDTimerClass::GetTimeLeft inlined, tested as signed above 0: still
+	// suppressed, an owner that is not iron-curtained dies with the victim.
+	if (SuppressionTimer.GetTimeLeft() > 0 && !Owner->IsIronCurtained()) { // +0x2C; slot 88
+		// Deliberate guard: a null object announced to a parasite without
+		// a victim lands here too, and the original writes through the
+		// null victim; nothing is written then.
+		if (Victim != nullptr) {
+			Victim->ParasiteEatingMe = nullptr; // +0x694
+		}
+		Victim = nullptr;
+		Owner->UnInit(); // slot 62
+		return;
+	}
+	CoordStruct buffer;
+	CoordStruct const where = *ExitCoords(&buffer); // 0x62AC30
+	++Unsorted::ScenarioInit; // 0xA8E7AC
+	if (!Is_Zero(where)) {
+		unsigned const raw = Victim->PrimaryFacing.Current().Raw; // +0x388; 0x4C93D0
+		DirType const facing = static_cast<DirType>((((raw >> 7) + 1) >> 1) & 0xFF);
+		if (Owner->Unlimbo(where, facing)) { // slot 54
+			--Unsorted::ScenarioInit;
+			if (Owner->ShouldBeReselectOnUnlimbo && Owner->Owner->IsControlledByCurrentPlayer()) { // +0x432; +0x21C; 0x50B6F0
+				Owner->ShouldBeReselectOnUnlimbo = false;
+				Owner->Select(); // slot 83
+			}
+			if (Owner->OldTeam != nullptr) { // +0x434
+				Owner->OldTeam->AddMember(Owner, false); // 0x6EA500
+			}
+			if (!Owner->HaveMegaMission()) { // slot 299
+				Owner->SetArchiveTarget(nullptr); // 0x70C610
+				Owner->SetTarget(nullptr); // slot 242
+				Owner->SetDestination(nullptr, true); // slot 288
+			}
+			Owner->EnterIdleMode(false, true); // slot 289
+			Owner->UpdateSight(false, false, false, nullptr, 0); // slot 290
+			CoordStruct location = Owner->Location; // +0x9C
+			int const range = Owner->LastSightRange; // +0x260
+			MapClass::Instance.RevealArea3(&location, range - 3, range + 3, false); // 0x567DA0
+			Victim = nullptr;
+			return;
+		}
+	}
+	--Unsorted::ScenarioInit;
+	Owner->Health = 0; // +0x6C
+	Owner->UnInit(); // slot 62
+	Victim = nullptr;
+}
+
+// gamemd 0x629FD0 ParasiteClass::Update()
+// Neither the owner nor its first weapon is checked for null. The timers'
+// clock words get uninitialized stack words in the original, which carry
+// no data; they are left alone here.
+void ParasiteClass::Update()
+{
+	if (Victim == nullptr) { // +0x28
+		return;
+	}
+	if (Owner->GetTechnoType()->Naval && Owner->GetTechnoType()->Organic) { // slot 33; +0xCCE, +0xD97
+		UpdateSquid(); // 0x6297F0
+		return;
+	}
+	WeaponTypeClass * const weapon = Owner->GetWeapon(0)->WeaponType; // slot 254
+	WarheadTypeClass * const warhead = weapon->Warhead; // +0xAC
+	CoordStruct const where = Victim->Location; // +0x9C, read before the timer
+	if (DamageDeliveryTimer.GetTimeLeft() != 0) { // +0x38, in line
+		return;
+	}
+	DamageDeliveryTimer.StartTime = Unsorted::CurrentFrame; // 0xA8ED84
+	DamageDeliveryTimer.TimeLeft = weapon->ROF; // +0xB0
+	Victim->ParalysisTimer.StartTime = Unsorted::CurrentFrame; // +0x6A0
+	Victim->ParalysisTimer.TimeLeft = warhead->Paralyzes; // +0x170
+
+	if (Victim->WhatAmI() == AbstractType::Infantry) { // slot 11
+		// The infantryman's whole health, defenses ignored.
+		int damage = Victim->Health; // +0x6C
+		Victim->ReceiveDamage(&damage, 0, warhead, Owner, true, true, nullptr); // slot 91
+		return;
+	}
+
+	// operator new(0x100) and the constructor; the system lists itself and
+	// is not kept (GameNew: nothing while the class is still abstract).
+	CoordStruct const none = ZeroCoords();
+	GameNew<ParticleSystemClass>(RulesClass::Instance->DefaultSparkSystem, where, nullptr, nullptr, none, nullptr); // +0x1020; 0x62DC50
+	unsigned const raw = Victim->PrimaryFacing.Current().Raw; // +0x388; 0x4C93D0
+	if (weapon->Anim.Count != 0) { // +0x104
+		AnimTypeClass * const muzzle = weapon->Anim.Items[Direction8(static_cast<unsigned short>(raw))]; // +0xF8
+		if (muzzle != nullptr) {
+			// operator new(0x1C8); the animation lists itself.
+			new AnimClass(muzzle, where, 0, 1, 0x600, 0, false); // 0x421EA0
+		}
+	}
+	// A rock from 2 leptons to one side or the other across the facing:
+	// the facing less a quarter turn as a short, less a quarter turn again,
+	// times the double at 0x7E2810 (-2 pi / 65534).
+	double const side = ScenarioClass::Instance->Random.RandomRanged(0, 1) != 0 ? -2.0 : 2.0; // +0x218; 0x65C7E0
+	int const turned = static_cast<short>(static_cast<unsigned short>(raw - 0x3FFF)) - 0x3FFF;
+	double const angle = FPU::Chop_Multiply(static_cast<double>(turned), -9.587672516830327e-05);
+	double const sine = Math::sin(angle);   // 0x4CACB0
+	double const cosine = Math::cos(angle); // 0x4CAD00
+	CoordStruct from;
+	from.Y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(where.Y), FPU::Chop_Multiply(sine, side))); // 0x7C5F00
+	from.X = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(cosine, side), static_cast<double>(where.X)));
+	from.Z = where.Z;
+	Victim->vt_entry_3D8(&from, 1.5f, false); // slot 246
+	int damage = weapon->Damage; // +0xA4
+	Victim->ReceiveDamage(&damage, 0, warhead, Owner, false, true, nullptr); // slot 91
+}

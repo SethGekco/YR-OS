@@ -92,18 +92,16 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 143 |
+| declared in src/ already | 145 |
 | inlined constructor of an unnamed class | 12 |
 | the constructor builds a base or member of the object; the object's own constructor is inlined | 2 |
 | the constructor is not named (FUN_) | 1 |
-| element class EgoClass not defined under src/ | 1 |
 | element class HouseClass::BuildChoiceClass is nested or a template; a forward declaration cannot name it | 1 |
 | element class ShadowControlClass not defined under src/ | 1 |
-| element rc_ptr<WorldDominationTour::GameOption> is held by value and needs its complete type (game headers are not included here) | 1 |
 
 ## Globals declared under src/ already
 
-204 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 263 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+206 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 269 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886f90 (constant DSurface::SidebarBounds): src/graphics/surface.h, src/power/powerclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
 - 0x886f94 (constant): src/power/powerclass.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
@@ -188,7 +186,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x8b3c5a (constant): src/locomotion/flylocomotionclass.cpp
 - 0x8b3c78 (constant): src/locomotion/flylocomotionclass.cpp, src/locomotion/flylocomotionclass.h
 - 0x8b3cac (computed): src/locomotion/flylocomotionclass.cpp
-- 0x8b3d88 (constant): src/foot/footapproach.cpp, src/foot/footclass.cpp, src/foot/footclass.h, src/foot/footclick.cpp, src/foot/footguard.cpp, src/foot/footmissions.cpp, src/foot/footmouse.cpp, src/foot/footpath.cpp, src/foot/footpatrol.cpp, src/foot/footposition.cpp, src/foot/footslots.cpp, src/foot/footweeds.cpp
+- 0x8b3d88 (constant): src/foot/footapproach.cpp, src/foot/footclass.cpp, src/foot/footclass.h, src/foot/footclick.cpp, src/foot/footguard.cpp, src/foot/footmissions.cpp, src/foot/footmouse.cpp, src/foot/footpath.cpp, src/foot/footpatrol.cpp, src/foot/footposition.cpp, src/foot/footslots.cpp, src/foot/foottiberiumpick.cpp, src/foot/footweeds.cpp
 - 0x8b3da8 (constant): src/foot/footclass.cpp, src/foot/footclass.h, src/foot/footidle.cpp, src/foot/footmissions.cpp, src/foot/footslots.cpp
 - 0x8b3df4 (computed): src/foot/footapproach.cpp, src/foot/footclass.cpp, src/foot/footclick.cpp, src/foot/footlines.cpp, src/foot/footmouse.cpp
 - 0x8b3f20 (constant): src/coopcamp/coopcampoptions.cpp
@@ -237,7 +235,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xabdfb8 (constant): src/mapseed/mapregionsplit.cpp, src/mapseed/mapseedgenerate.cpp, src/mapseed/mapseedrandom.cpp, src/mapseed/mapseedrandom.h, src/mapseed/rmghills.cpp, src/mapseed/rmglats.cpp, src/mapseed/rmgpave.cpp, src/mapseed/rmgseacliff.cpp, src/mapseed/rmgtiberium.cpp, src/mapseed/rmgtowns.cpp, src/mapseed/rmgwater.cpp
 - 0xabe2f0 (constant): src/mapseed/rmgcells.h, src/mapseed/rmgwater.cpp
 - 0xabe2fc (constant): src/mapseed/rmgcells.h, src/mapseed/rmgwater.cpp
-- 0xabe300 (constant): src/mapseed/rmgcells.cpp, src/mapseed/rmgcells.h, src/mapseed/rmgstarts.cpp
+- 0xabe300 (constant): src/mapseed/rmgcells.cpp, src/mapseed/rmgcells.h, src/mapseed/rmgdialog.cpp, src/mapseed/rmgstarts.cpp
 - 0xabee10 (constant): src/locomotion/mechlocomotionclass.cpp, src/locomotion/mechlocomotionclass.h
 - 0xabee44 (computed): src/locomotion/mechlocomotionclass.cpp
 - 0xabee50 (computed): src/locomotion/mechlocomotionclass.cpp
@@ -245,7 +243,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xabef44 (computed): src/runtime/homingstep.cpp
 - 0xabef50 (computed): src/runtime/homingstep.cpp
 - 0xabfc00 (constant): src/shell/msfont.h
-- 0xabfec8 (constant): src/session/netsharepreview.cpp, src/session/sessionsettings.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp, src/wol/matchrequest.cpp, src/wol/sinkoptions.cpp
+- 0xabfec8 (constant): src/session/netsharepreview.cpp, src/session/sessionsettings.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp, src/wol/matchrequest.cpp, src/wol/setupprocs.cpp, src/wol/sinkoptions.cpp
 - 0xabfecc (constant): src/winsock/firewallhelperclass.h
 - 0xabfed0 (constant): src/winsock/firewallhelperclass.h
 - 0xabfed4 (constant): src/winsock/firewallhelperclass.h
@@ -265,6 +263,9 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xac1dd0 (constant): src/ui/ownerdrawpaint.cpp
 - 0xac4928 (constant): src/parasite/parasiteclass.cpp
 - 0xac4948 (constant): src/parasite/parasiteclass.cpp
+- 0xac494c (constant): src/parasite/parasiteclass.cpp
+- 0xac4950 (constant): src/parasite/parasiteclass.cpp
+- 0xac497c (computed): src/parasite/parasiteclass.cpp
 - 0xac49d8 (constant): src/particle/particleclass.cpp, src/particle/particleclass.h, src/particle/particleload.cpp
 - 0xac4a0c (computed): src/particle/particleupdate.cpp
 - 0xac4a18 (computed): src/particle/particleupdate.cpp
@@ -296,6 +297,9 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb07dc8 (constant): src/sidebar/sidebarclass.cpp, src/sidebar/sidebarclass.h, src/sidebar/sidebarupdate.cpp
 - 0xb07dd8 (constant): src/sidebar/sidebarclass.cpp, src/sidebar/sidebarupdate.cpp
 - 0xb0b5b8 (constant): src/spawn/slavemanagerclass.cpp, src/spawn/slavemanagerclass.h
+- 0xb0b5ba (constant): src/spawn/slavemanagerclass.cpp
+- 0xb0b5d8 (constant): src/spawn/slavemanagerclass.cpp
+- 0xb0b618 (constant): src/spawn/slavemanagerclass.cpp
 - 0xb0b728 (constant): src/smudge/smudgeclass.cpp, src/smudge/smudgeclass.h
 - 0xb0b788 (constant): src/smudge/smudgetypeclass.cpp
 - 0xb0b7a8 (constant): src/smudge/smudgetypeclass.cpp, src/smudge/smudgetypeclass.h
@@ -408,7 +412,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0 constants overwrite a global that has file-backed bytes in .data (the rest are in .bss).
 - 1 constants typed from YRpp's declaration; 14 where YRpp declares a non-scalar or different-size type (kept the store width, noted).
 - 18 initializers are a lone ret; they carry a marker in initialvalues.cpp (nothing to convert).
-- The computed values call FPU::Ftol, Math::atan, Math::cos, Math::sin, Math::sqrt, Math::tan; 69 of them reach a global declared under src/ already (the header notes it).
+- The computed values call FPU::Ftol, Math::atan, Math::cos, Math::sin, Math::sqrt, Math::tan; 70 of them reach a global declared under src/ already (the header notes it).
 
 ## Other initializers by the reason they are not generated
 

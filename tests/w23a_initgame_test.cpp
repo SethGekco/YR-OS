@@ -22,8 +22,12 @@
 // tests/w23a_mainmenu_test.cpp (empty, no shapes). The CD's message box is
 // a dialog whose value the window-long handler answers with 1 (Cancel)
 // as soon as the box hands it over. The dialog frame's art loader
-// (0x72AA40) and the spotlight pictures (0x5FF420) are seams the test
-// answers. The mouse and the tool tips are doubles, the other surfaces
+// (OwnerDraw::LoadAllArt 0x72AA40, converted in wave 23b) runs for real:
+// the frame counts as loaded, so it reads the dialogs' shapes (none here)
+// and palettes (DIALOG.PAL, written into the test's directory); each
+// load is seen as a new DIALOG.PAL convert, released after it is
+// counted. The spotlight pictures (0x5FF420, real since wave 23b) are
+// made. The mouse and the tool tips are doubles, the other surfaces
 // small BSurfaces (the map's one-time set-up measures them); the audio
 // clock is the millisecond one over a timeGetTime that moves 1,000 per
 // reading.
@@ -33,6 +37,7 @@
 #include "convert/colorscheme.h"
 #include "convert/convertclass.h"
 #include "drawing/drawing.h"
+#include "spotlight/spotlightclass.h"
 #include "file/cdfileclass.h"
 #include "file/filesystem.h"
 #include "game/game.h"
@@ -286,6 +291,18 @@ public:
 	WideChar const * GetToolTipText(unsigned) override { return u"Tip"; }
 };
 
+// The art loader's work seen: a DIALOG.PAL palette and convert made (one
+// more load), released again so the next load is seen too.
+void Count_Art(int & loads)
+{
+	if (OwnerDraw::DialogConvert != nullptr) {
+		Check("art: DIALOG.PAL read", OwnerDraw::DialogPalette != nullptr && OwnerDraw::DialogPalette->Entries[1].R == 4
+			&& OwnerDraw::DialogPalette->Entries[1].B == 12);
+		++loads;
+		OwnerDraw::ReleaseDialogPalettes();
+	}
+}
+
 void TestCDGivenUp(int & artLoads)
 {
 	// The palettes before: UNITSNO.PAL and TEMPERAT.PAL exist, WAYPOINT.PAL
@@ -319,6 +336,7 @@ void TestCDGivenUp(int & artLoads)
 	int const answer = Game::Init_Game();
 	Check("cd: given up, 1", answer == 1);
 	Check("cd: scenario and rules made", ScenarioClass::Instance != nullptr && RulesClass::Instance != nullptr);
+	Count_Art(artLoads);
 	Check("cd: the frame's art asked once", artLoads == 1);
 	Check("cd: the redraw flag cleared", !MSEngine::RedrawPending);
 
@@ -392,6 +410,7 @@ void TestCDParameter(int & artLoads)
 	Check("-cd: -1", answer == -1);
 	Check("-cd: no disc required", Game::RequiredCD == -2);
 	Check("-cd: no box", Made == 0);
+	Count_Art(artLoads);
 	Check("-cd: the frame's art asked again", artLoads == 2);
 	CDFileClass::First = nullptr;
 }
@@ -437,8 +456,9 @@ void TestThrough(int & artLoads)
 	WriteText("ARTMD.INI", "[Movies]\n");
 	Platform::QueryPerformanceFrequencyHandler = NoCounter;
 	TimeGetTimeHandler = Clock;
-	int spotlights = 0;
-	Pending::Handler spot(0x5FF420, [&]() { ++spotlights; });
+	// The spotlight pictures (SpotlightClass::Build_Cache 0x5FF420, real
+	// since wave 23b): not made before.
+	bool const spotlightsBefore = SpotlightClass::CacheBuilt;
 
 	static CDFileClass::SearchPath path{nullptr, "C:\\"};
 	CDFileClass::First = &path;
@@ -461,8 +481,10 @@ void TestThrough(int & artLoads)
 	UnitClass::TerrainPaletteConvert = nullptr;
 	int const answer = Game::Init_Game();
 	Check("through: 0", answer == 0);
+	Count_Art(artLoads);
 	Check("through: the frame's art asked a third time", artLoads == 3);
-	Check("through: the spotlight pictures asked once", spotlights == 1);
+	Check("through: the spotlight pictures made", !spotlightsBefore && SpotlightClass::CacheBuilt
+		&& SpotlightClass::SurfaceCache[0] != nullptr && SpotlightClass::SurfaceCache[73] != nullptr);
 	Check("through: a tactical map, the temporary surface the hidden one", TacticalClass::Instance != nullptr
 		&& DSurface::Temp == DSurface::Hidden);
 	Check("through: the drop pod's voxels", Game::DropPodVoxels != nullptr && Game::DropPodMotion != nullptr);
@@ -575,7 +597,17 @@ int main()
 	Platform::FindCloseHandler = FindClose;
 	InstallBox();
 	int artLoads = 0;
-	Pending::Handler art(0x72AA40, [&]() { ++artLoads; });
+	{
+		// DIALOG.PAL for the art loader: entry 1 is (1, 2, 3).
+		unsigned char bytes[768] = {};
+		bytes[3] = 1;
+		bytes[4] = 2;
+		bytes[5] = 3;
+		if (FILE * const file = std::fopen("DIALOG.PAL", "wb")) {
+			std::fwrite(bytes, 1, sizeof(bytes), file);
+			std::fclose(file);
+		}
+	}
 
 	TestCDGivenUp(artLoads);
 	TestCDParameter(artLoads);

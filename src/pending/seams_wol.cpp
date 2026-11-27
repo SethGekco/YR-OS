@@ -4,7 +4,9 @@
 
 #include "game/init.h"
 #include "lobby/lobby.h"
+#include "mapseed/rmgdialog.h"
 #include "runtime/pending.h"
+#include "ui/viewhtml.h"
 #include "runtime/wstring.h"
 #include "session/sessionclass.h"
 
@@ -37,28 +39,16 @@ int Seam::Machine_Rating()
 	return Game::Machine_Rating(); // 0x5355D0
 }
 
-// pending 0x595FB0 Generate_Random_Map(HWND, bool (*)()) (?)
+// Converted in wave 23b by the middle range (mapseed/rmgdialog.cpp).
 void Seam::Generate_Random_Map(void * dialog, bool (*service)())
 {
-	Pending::Call<void>(0x595FB0, dialog, service);
+	::Generate_Random_Map(dialog, service); // 0x595FB0
 }
 
-// pending 0x791B10 Guest_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t Seam::Guest_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
-{
-	return Pending::Call<std::intptr_t>(0x791B10, dialog, message, wParam, lParam);
-}
-
-// pending 0x551630 View_Html_External(char const *) (?)
+// Converted in wave 23b by the middle range (ui/viewhtml.cpp).
 bool Seam::View_Html_External(char const * url)
 {
-	return Pending::Call<bool>(0x551630, url);
-}
-
-// pending 0x78DB70 Create_Game_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t Seam::Create_Game_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
-{
-	return Pending::Call<std::intptr_t>(0x78DB70, dialog, message, wParam, lParam);
+	return ::View_Html_External(url); // 0x551630
 }
 
 // pending 0x78F7F0 Host_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?)

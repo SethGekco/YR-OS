@@ -3,6 +3,8 @@
 // The game's off-screen surfaces, made anew for each display mode (wave
 // 15b, middle range). Game::ChangeVideoMode (game/game.h) calls the maker.
 
+#include <cstdint>
+
 struct RectangleStruct;
 
 namespace Game {
@@ -26,5 +28,34 @@ extern bool VideoBackBuffer; // 0x840A6C
 // `hidden` in ECX and `composite` in EDX.
 bool Allocate_Surfaces(RectangleStruct * hidden, RectangleStruct * composite, RectangleStruct * tile,
 	RectangleStruct * sidebar, bool flag);
+
+// (?) A display mode tried with the player's consent (0x561180, a
+// __fastcall: `width` in ECX, `height` in EDX; wave 23b, middle range):
+// logged ("Testing display mode @ %dx%d"); the cursor hidden (slot 3),
+// the hidden surface cleared to 0 (slot 6) and shown (UpdatePrimarySurface
+// with the cursor); ChangeVideoMode to the size: false when that fails
+// (quirk kept: the cursor stays hidden). Then the hidden surface cleared
+// and shown again, the cursor shown (slot 4), the dialog frame drawn
+// (Draw_Dialog_Frame(null, true)) and dialog 0xD9 run with
+// Mode_Confirm_Dialog_Proc: its answer (-1 first) through DWL_USER, the
+// dialog focused, and while the answer is negative and UI::Updated is
+// false: the frame refreshed (Refresh_Dialog_Frame(false)), and once 600
+// ticks of the system clock have passed (then every 300) the dialog sent
+// WM_COMMAND 0x6CA (PostMessage), which answers 2. The dialog ended, an
+// answer of 1 keeps the mode (logged "Keeping display mode @ %dx%d" with
+// the size, true); any other answer goes back to the options' ScreenWidth
+// and ScreenHeight (logged "Resetting display mode @ %dx%d",
+// ChangeVideoMode, its answer dropped, false). A dialog that cannot be
+// made keeps the mode (true). DSurface::Temp is set to the hidden surface
+// on every path past the switch. Named by behavior.
+bool Test_Display_Mode(int width, int height);
+
+// (?) The mode confirmation dialog's procedure (0x561350, a __stdcall
+// DLGPROC; not in the ledger): StandardWndProc's answer when it is not 0;
+// 0x497 (the start) puts "GUI:ConfirmModeChange" in the static 0x5DB
+// (0x4B2); WM_COMMAND from 0x5C1 answers 1 (keep), from 0x6CA 2 (the time
+// is up), whatever the notification; 0 otherwise. The answer pointer is
+// not checked. Named by behavior.
+std::intptr_t Mode_Confirm_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace Game

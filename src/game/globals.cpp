@@ -4,6 +4,7 @@
 #include "game/initialvalues.h"
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
+#include "session/sessionclass.h"
 
 namespace Unsorted {
 
@@ -14,11 +15,14 @@ int BridgeHeight = 4 * 104;
 bool IsReadingAudioFile = false;
 int ScenarioInit = 0;
 bool ArmageddonMode = false;
-bool BuildOffAlly = false;
-bool SWAllowed = false;
-bool Crates = false;
+// The game options the executable keeps in SessionClass::Config
+// (0xA8B261, 0xA8B263, 0xA8B264, 0xA8B320) are names for those bytes, not
+// copies (wave 23b): the lobby writes the session's, the game reads these.
+bool & BuildOffAlly = SessionClass::Instance.Config.BuildOffAlly;
+bool & SWAllowed = SessionClass::Instance.Config.SWAllowed;
+bool & Crates = SessionClass::Instance.Config.Crates;
 int CurrentSWType = 0;
-bool MCVRedeploy = false;
+bool & MCVRedeploy = SessionClass::Instance.Config.MCVRedeploy;
 bool VPLRead = false;
 int BarrelTurretFacingBias = 28;
 bool ShowTurretAnimWithBarrel = true;

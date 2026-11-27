@@ -4,8 +4,9 @@
 // when none comes; each row's ping shown), a player's address, firewall
 // behaviour and port (hexadecimal, by row name without regard to case,
 // nothing with a null field or no row), a tour match's two players and
-// random map (the random map made through the seam 0x595FB0 with the
-// match wait dialog and the online pump, saved, the session's random
+// random map (the random map made through Generate_Random_Map 0x595FB0,
+// converted in wave 23b and run for real: the settings' cached map in
+// rmcache\ taken, its picture written to RandMap.img; saved, the session's random
 // mission given the hash and description or a new one appended, chosen)
 // and OnChannelJoin: 0x8004006C ignored; a failed join in a quick match
 // (the closed game dropped from both channel lists, the message to the
@@ -27,9 +28,13 @@
 // VERIFIES 0x7A2230
 // VERIFIES 0x7A2330
 // VERIFIES 0x7A5890
+#include "drawing/drawing.h"
+#include "file/rawfileclass.h"
 #include "game/globals.h"
+#include "graphics/surface.h"
 #include "ipx/ipxaddressclass.h"
 #include "mapseed/mapseedclass.h"
+#include "platform/ddraw.h"
 #include "platform/window.h"
 #include "runtime/pending.h"
 #include "session/multimission.h"
@@ -41,6 +46,7 @@
 #include "w20w_chatlist.h"
 #include "w20w_sinks.h"
 #include "w20w_strings.h"
+#include "w13s_ddraw.h"
 #include "w21w_fakes.h"
 #include "wol/channelusers.h"
 #include "wol/eventsinks.h"
@@ -54,6 +60,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -191,6 +198,54 @@ void TestPlayerAddress()
 	Reset_Rows();
 }
 
+// The random map's pictures: a DirectDraw of our own (the cached map's
+// preview surface), a 24-bit PCX of 2 x 2 as the cache file of the
+// settings' hash, and the picture file written (RandMap.img) read back.
+struct MakingDirectDraw : Platform::IDirectDraw
+{
+	int CreateSurface(Platform::DDSurfaceDesc * desc, Platform::IDirectDrawSurface ** surface, void *) override
+	{
+		Made.push_back(std::make_unique<FakeDDSurface>(static_cast<int>(desc->Width), static_cast<int>(desc->Height)));
+		*surface = Made.back().get();
+		return Platform::DD_OK;
+	}
+
+	std::vector<std::unique_ptr<FakeDDSurface>> Made;
+};
+
+void Write_Cached_Map(std::string const & name)
+{
+	std::vector<unsigned char> pcx(128, 0);
+	pcx[0] = 10;
+	pcx[1] = 5;
+	pcx[2] = 1;
+	pcx[3] = 8;
+	pcx[8] = 1;
+	pcx[10] = 1;
+	pcx[0x41] = 3;
+	pcx[0x42] = 2;
+	for (int i = 0; i < 12; ++i) {
+		pcx.push_back(static_cast<unsigned char>(0x10 * i));
+	}
+	RawFileClass file(name.c_str());
+	file.Open(FileAccessMode::Write);
+	file.WriteBytes(pcx.data(), static_cast<int>(pcx.size()));
+	file.Close();
+}
+
+// True when RandMap.img is a PCX (ZSoft 10, version 5); the file removed.
+bool Took_Picture()
+{
+	unsigned char header[4] = {};
+	std::size_t got = 0;
+	if (std::FILE * const file = std::fopen("RandMap.img", "rb")) {
+		got = std::fread(header, 1, sizeof header, file);
+		std::fclose(file);
+		std::remove("RandMap.img");
+	}
+	return got == 4 && header[0] == 10 && header[1] == 5 && header[2] == 1 && header[3] == 8;
+}
+
 void TestTourMatch()
 {
 	SessionClass & session = SessionClass::Instance;
@@ -204,15 +259,29 @@ void TestTourMatch()
 	NodeNameType::Array.AddItem(ben);
 	UI::DialogStack[0] = UI::DialogStackEntry{&MatchWait, 0x11F};
 	UI::DialogCount = 1;
-	std::vector<void *> dialogs;
-	bool pumped = false;
-	Pending::Handler random(0x595FB0, [&](void * dialog, bool (*service)()) {
-		dialogs.push_back(dialog);
-		pumped = service == &WOL::Service_Pump;
-	});
 	MapSeedClass & seed = MapSeedClass::Instance;
 	std::memset(seed.DescriptionBuffer, 0, sizeof(seed.DescriptionBuffer));
 	seed.DescriptionBuffer[0] = 'R';
+	// The cached map of the settings the match makes (four players).
+	MakingDirectDraw directDraw;
+	Platform::IDirectDraw * const savedDirectDraw = Platform::DirectDraw;
+	Platform::DirectDraw = &directDraw;
+	bool const savedWindowed = DSurface::WindowedMode;
+	DSurface::WindowedMode = true;
+	Drawing::RedShiftLeft = 11;
+	Drawing::RedShiftRight = 3;
+	Drawing::GreenShiftLeft = 5;
+	Drawing::GreenShiftRight = 2;
+	Drawing::BlueShiftLeft = 0;
+	Drawing::BlueShiftRight = 3;
+	seed.Preview = nullptr;
+	seed.LastSettings = nullptr;
+	seed.NumPlayers = 4;
+	char * const cacheHash = NetShare::Settings_Hash_Text();
+	std::string const cacheName = std::string("rmcache\\") + cacheHash + ".mmp";
+	::operator delete(cacheHash);
+	Write_Cached_Map(cacheName);
+	std::remove("RandMap.img");
 	seed.NumPlayers = 2;
 	auto * const plain = new MultiMission();
 	std::strcpy(plain->FileName, "a.map");
@@ -228,8 +297,10 @@ void TestTourMatch()
 		&& session.unknown_2FF8[0] == 0x4E2 && session.unknown_2FF8[1] == 0x4E3 && node[0] == 0x7F && node[3] == 2);
 	Check("tour: the players' countries and colours", ann->GetCountry() == 3 && ann->GetColor() == 4
 		&& ben->GetCountry() == 5 && ben->GetColor() == 6);
-	Check("tour: the random map made with the wait dialog and the pump", dialogs == std::vector<void *>{&MatchWait}
-		&& pumped && seed.NumPlayers == 4 && access("RandMap.Sed", F_OK) == 0);
+	// The dialog and the pump are the generator's (not run: the map is
+	// cached).
+	Check("tour: the cached random map taken, its picture written", Took_Picture() && seed.NumPlayers == 4
+		&& seed.Preview == nullptr && access("RandMap.Sed", F_OK) == 0);
 	char * const hash = NetShare::Settings_Hash_Text();
 	Check("tour: the random mission given the hash and description", session.MultiMission.Count == 2
 		&& std::strcmp(randomMap->Digest, hash) == 0 && randomMap->Description[0] == 'R');
@@ -244,8 +315,11 @@ void TestTourMatch()
 		&& std::strcmp(session.MultiMission.Items[2]->FileName, "RandMap.Sed") == 0
 		&& session.MultiMission.Items[2]->Description[0] == 'R' && session.MultiMission.Items[2]->MinPlayers == 2
 		&& session.MultiMission.Items[2]->MaxPlayers == 4 && session.Config.ScenarioIndex == 2
-		&& dialogs.size() == 2);
+		&& Took_Picture());
 	UI::DialogCount = 0;
+	std::remove(cacheName.c_str());
+	Platform::DirectDraw = savedDirectDraw;
+	DSurface::WindowedMode = savedWindowed;
 	Reset_Rows();
 	NetShare::DeleteNodes(NodeNameType::Array);
 }

@@ -50,6 +50,14 @@ void * Current_Process();
 unsigned Last_Error();
 extern unsigned (*LastErrorHandler)();
 
+// FormatMessageA (0x7E11C8) with FORMAT_MESSAGE_FROM_SYSTEM (0x1000), no
+// source, language 0 and no arguments (wave 23b, for the mouse thread's
+// start 0x7B84F0): the system's text of `error` into `buffer` (`size`
+// bytes); its length, 0 when there is none. The host has no system texts:
+// without a handler the buffer holds an empty text and 0 is answered.
+unsigned Format_Message(unsigned error, char * buffer, unsigned size);
+extern unsigned (*FormatMessageHandler)(unsigned error, char * buffer, unsigned size);
+
 // Copies `size` bytes at `address` into `out`: false (nothing copied)
 // when any of them cannot be read.
 bool Read_Process_Memory(unsigned address, void * out, unsigned size);

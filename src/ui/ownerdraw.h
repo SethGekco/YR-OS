@@ -227,7 +227,7 @@ ConvertClass * GetRadarConvert();
 
 // (?) The animated shapes of four shell controls with their palettes'
 // converts, named by the files their loaders read (wave 17a, shell pass;
-// the loaders 0x72D9A0 and 0x72CBA0 are not converted; the third is
+// the loader 0x72D9A0 is LoadFSArt, 0x72CBA0 is not converted; the third is
 // LoadScoreShapes with LoadScoreArt):
 // FSASM/FSALG.SHP and FSALG.PAL, FSSSM/FSSLG.SHP and FSSLG.PAL, the
 // side's ?SCRA??.SHP (ASCRAMD.SHP and others) and WAITCYLO.SHP with
@@ -363,6 +363,37 @@ ConvertClass * GetDialogNConvert();
 // Named by behavior.
 void ReleaseAllArt();
 
+// (?) Everything the shell's dialogs draw with loaded at the start
+// (Game::Init_Game; 0x72AA40): the dialog shapes and palettes
+// (LoadDialogShapes, LoadDialogPalettes), then, unless FrameLoaded, the
+// frame as LoadFrame loads it (the neutral archives, the ten shapes, the
+// three palettes, the layout for the render size, FrameLoaded set).
+// Named by behavior (the counterpart of ReleaseAllArt).
+void LoadAllArt();
+
+// (?) The shell screens' FS art (Game::Select_Game loads it for the
+// campaign choice and frees it after; 0x72D9A0, 0x72DAA0): FSASM,
+// FSSSM (twice: FSSShape and FSSShapeCopy) and FSBKGDSM.SHP on a screen
+// 640 wide (RenderWidth), else FSALG, FSSLG (twice) and FSBKGDLG.SHP,
+// each with its flag in FSShapeAllocated (0, 2, 3 and 4; 1 is not used);
+// then FSSCRN.PAL, FSALG.PAL, FSSLG.PAL and FSBKGDLG.PAL with their
+// converts (FSScreenConvert, FSAConvert, FSSConvert,
+// FSBackgroundConvert). Unloading frees the shapes (FreeFSShapes: each
+// freed when allocated, its flag cleared, every pointer cleared), then
+// the palettes and converts (FreeFSPalettes: FSA, FSS, FSBackground,
+// FSScreen; the converts deleted through slot 0). Named by behavior.
+extern SHPStruct * FSSShapeCopy;          // 0xB0F9F8
+extern bool FSShapeAllocated[5];          // 0xB0FCC8
+extern BytePalette * FSScreenPalette;     // 0xB0FBBC
+extern ConvertClass * FSScreenConvert;    // 0xB0FBC0
+extern BytePalette * FSAPalette;          // 0xB0FCB0
+extern BytePalette * FSSPalette;          // 0xB0FCB8
+extern BytePalette * FSBackgroundPalette; // 0xB0FCC0
+void LoadFSArt();
+void FreeFSShapes();
+void FreeFSPalettes();
+void UnloadFSArt();
+
 // ---- The loading screen's palettes (wave 17a, shell pass) -------------------
 //
 // (?) LDSCRN.PAL, the side's (LDSCRNA.PAL or LDSCRNS.PAL, or one named by
@@ -472,6 +503,11 @@ void LoadFrame();
 // behavior (TActionClass::PlayMovie calls it after a movie).
 void UnloadFrame();
 
+// (?) The frame loaded afresh: a loaded one unloaded first (UnloadFrame's
+// body in line, then LoadFrame's whose own test then always passes), else
+// just loaded. Named by behavior (Main_Game calls it, wave 23b).
+void ReloadFrame();
+
 // (?) Small accessors, named by behavior: whether the frame is loaded,
 // the SHELL.PAL and SHELL2.PAL converts; GetSmallButtonAnimConvert is
 // YRpp's.
@@ -518,6 +554,18 @@ void DrawMainScreen(Surface * surface, RectangleStruct const * bounds, ConvertCl
 // (?) DrawFrame, then DrawMainScreen with SHELL.PAL and the two main
 // screen shapes. Named by behavior.
 void DrawFrameAndScreen(Surface * surface, RectangleStruct const * bounds, bool withoutButtons);
+
+// (?) The margins filled, the frame drawn with its buttons, then frame 0
+// of ScreenBackgroundShape in ScreenAnimConvert at the main screen
+// rectangle's corner, clipped to `bounds` as given (not the frame's
+// halved clip). A __fastcall (`surface` ECX, `bounds` EDX). Named by
+// behavior (wave 23b).
+void DrawBackgroundFrame(Surface * surface, RectangleStruct const * bounds);
+
+// (?) The same with the multiplayer score screen's shape and convert
+// (MPScreenShape, MPScreenConvert). Named by behavior (the middle range's
+// Draw_Score_Frame seam; wave 23b).
+void DrawScoreFrame(Surface * surface, RectangleStruct const * bounds);
 
 // (?) One more piece of the frame drawn within `bounds` (as given: not
 // cut at the frame's ends as DrawFrame's are) at its rectangle's corner,
@@ -1820,7 +1868,7 @@ extern int ScaleTargetHeight; // 0x849DE4
 
 // (?) The art behind the shell screens out of game, named by behavior
 // after the files their loaders read: FSBKGDSM or FSBKGDLG.SHP with
-// FSBKGDLG.PAL's convert (0x72D9A0, not converted), the multiplayer
+// FSBKGDLG.PAL's convert (0x72D9A0, LoadFSArt), the multiplayer
 // screen's MP?SCRN?.SHP with MPASCRN.PAL's convert (LoadEndScoreShape,
 // LoadEndScoreArt) and the side's ?SCRBK??.SHP (LoadScoreShapes, beside
 // ScreenAnimShape).

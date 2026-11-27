@@ -104,6 +104,44 @@ public:
 	// (0x408) lists emptied, filled and set, the seed's text (0x3FB) and
 	// the players' slider (0x3EB, 2 to 8).
 	void Init_Dialog(void * dialog);
+	// (?) Reads the random map dialog's controls back into the settings
+	// (0x596C70; mapseed/rmgdialog.cpp): the selected item's data
+	// (CB_GETCURSEL, then CB_GETITEMDATA) of the map type (0x405),
+	// theater (0x407), resources (0x408), time (0x3EA) and map size
+	// (0x406: Width and Height both) lists and the players' slider's
+	// position (0x3EB, TBM_GETPOS 0x400); each value that differs from the
+	// one before sets RMG::SettingsChanged. When it is set (now or from
+	// before) the map type's ranges are drawn again (Randomize_For_Type),
+	// Instance's preview deleted and the flag cleared. Clamp_Settings at
+	// the end either way. Named by behavior.
+	void Read_Dialog(void * dialog);
+	// (?) The settings a map type leaves to chance drawn (0x597260; the
+	// game's generator, Randomizer::Global), each from its table by `type`
+	// (0 .. 4, not checked): WaterAmount, Ruggedness, UrbanPresence,
+	// Accessibility and RegionSize in that order; Tiberium Resources * 20;
+	// TiberiumLayout 0 .. 100; Vegetation between Instance's
+	// RMGVegetationMinimums and RMGVegetationMaximums of the type (each
+	// brought into 0 .. 100, the minimum no more than the maximum); Seed
+	// 0 .. 0xFFFF. Named by behavior.
+	void Randomize_For_Type(int type);
+	// (?) Every setting drawn anew (0x597380; the game's generator):
+	// Theater 1 for a draw of 50 .. 100 (else 0), MapType 1 .. 4, Time,
+	// Resources and Width (Height the same) 0 .. 3; Randomize_For_Type;
+	// the description TXT_RANDOM_MAP_DESCRIPTION's text again
+	// (LoadDescription's body, in line); Seed 0 .. 0xFFFF again;
+	// Clamp_Settings. Named by behavior.
+	void Randomize();
+	// (?) The settings a World Domination Tour match fixes (0x597430): in
+	// an internet game (GameMode 4) of the tour (unknown_0C 3) the ladder's
+	// territory (WOL::Ladder_Rules of the session's unknown_08); with one,
+	// Seed its +0x0C word (a draw of 0 .. 0xFFFF for 0), Width +0x12 and
+	// Height +0x13 (0 .. 3 kept, any other 1), NumPlayers 4, Time from
+	// +0x1E (0 to 1, 1 to 2, 2 to 0, 3 to 3, any other 1), MapType +0x1C,
+	// Theater +0x1D, the third byte of the eight triples (+0x21 .. +0x36,
+	// each 3 on) RegionSize, Accessibility, Ruggedness, WaterAmount,
+	// Tiberium, TiberiumLayout, Vegetation and UrbanPresence, Resources
+	// the word at +0x18. Nothing without one. Named by behavior.
+	void Apply_Ladder_Rules();
 
 	// (?) Reads the generator's rules (0x5981F0): RMGMD.INI's [General]
 	// RMGMinimumTiberium, RMGMaximumTiberium, the integer lists (cleared

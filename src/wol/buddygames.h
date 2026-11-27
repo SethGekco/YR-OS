@@ -71,7 +71,7 @@ extern int GameMaxPlayers; // 0xB77DC4
 // the observer choice (ObserverMode 1) in its option bytes; GameStartSent
 // cleared. A match (the session's unknown_0C 3, 1 or 2) makes a channel
 // for 2 (GameMaxPlayers); anything else draws the dialog frame and runs
-// the creation dialog (0xC3, Seam::Create_Game_Proc): cancelled (2) is
+// the creation dialog (0xC3, WOL::Create_Game_Proc): cancelled (2) is
 // false, else its text with every space turned into '_' is the key.
 // The channel left (Chat slot +0x24); a channel (type 0x29, from 1 user
 // to GameMaxPlayers, 6 when that is under 2) named "<nick>'s_game" with

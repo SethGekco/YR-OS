@@ -121,6 +121,10 @@ public:
 	// skirmish and random map dialogs enable their load buttons with it.
 	// Named by behavior.
 	bool HasLoadableFile();
+	// (?) Every entry deleted (operator delete), then the list cleared
+	// (its slot 3). The destructor, FillList and Process hold the same
+	// steps inline; nothing calls this copy. Wave 23b.
+	void ClearEntries();
 
 	// Opens the dialog to save (YRpp's SaveDialog): Mode 2 and
 	// `description` as the description, the scenario's shown name

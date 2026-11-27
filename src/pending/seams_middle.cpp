@@ -2,6 +2,7 @@
 
 #include "pending/seams_middle.h"
 
+#include "runtime/pending.h"
 #include "ui/ownerdraw.h"
 
 #include "wol/accept.h"
@@ -26,3 +27,7 @@
 // (0x60D320 OwnerDraw::GetDialogID and 0x7A2750 WOL::Ask_Guest_To_Accept,
 // forwarded since waves 21b and 22a, were closed in wave 22b: their
 // callers call them directly.)
+
+// (0x72EAD0 OwnerDraw::DrawScoreFrame and 0x687CE0 ScenarioClass::
+// Write_Scenario_INI, opened in wave 23b, were closed in the same wave:
+// ui/ownerdrawframe.cpp and scenario/writescenario.cpp.)

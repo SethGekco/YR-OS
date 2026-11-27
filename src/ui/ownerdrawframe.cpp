@@ -223,6 +223,15 @@ void UnloadFrame()
 	MixFileClass::ReleaseNeutral(); // 0x534DE0
 }
 
+// gamemd 0x72DFB0 OwnerDraw::ReloadFrame() (?)
+void ReloadFrame()
+{
+	// UnloadFrame's steps in line (FrameLoaded cleared first), then
+	// LoadFrame's, whose test of FrameLoaded can no longer stop it.
+	UnloadFrame();
+	LoadFrame();
+}
+
 // gamemd 0x72E260 OwnerDraw::IsFrameLoaded() (?)
 bool IsFrameLoaded()
 {
@@ -375,6 +384,35 @@ void DrawFrameAndScreen(Surface * surface, RectangleStruct const * bounds, bool 
 	DrawFrame(surface, bounds, withoutButtons);
 	// The globals are read after DrawFrame (which may have loaded them).
 	DrawMainScreen(surface, bounds, ShellConvert, MainScreenSmallShape, MainScreenLargeShape);
+}
+
+namespace {
+
+// The margins, the frame with its buttons, then frame 0 of `shape` in
+// `convert` at the main screen rectangle's corner, clipped to `bounds`.
+void Draw_Frame_With(Surface * surface, RectangleStruct const * bounds, ConvertClass * convert, SHPStruct * shape)
+{
+	FillFrameMargins(surface, bounds); // 0x72E2D0
+	DrawFrame(surface, bounds, false); // 0x72E450
+	// The rectangle is read after DrawFrame (which may have laid it out).
+	Point2D const where{MainScreenRect->X, MainScreenRect->Y}; // 0xB0FC1C
+	CC_Draw_Shape(surface, convert, shape, 0, &where, bounds, 0x400, nullptr, 0, 0, 1000, 0, nullptr, 0, 0, 0); // 0x4AED70
+}
+
+} // namespace
+
+// gamemd 0x72E9F0 OwnerDraw::DrawBackgroundFrame(Surface *, RectangleStruct const *) (?)
+void DrawBackgroundFrame(Surface * surface, RectangleStruct const * bounds)
+{
+	// The executable reads the shape and convert after DrawFrame, which
+	// does not change them.
+	Draw_Frame_With(surface, bounds, ScreenAnimConvert, ScreenBackgroundShape); // 0xB0FBA8, 0xB0FB34
+}
+
+// gamemd 0x72EAD0 OwnerDraw::DrawScoreFrame(Surface *, RectangleStruct const *) (?)
+void DrawScoreFrame(Surface * surface, RectangleStruct const * bounds)
+{
+	Draw_Frame_With(surface, bounds, MPScreenConvert, MPScreenShape); // 0xB0FBB4, 0xB0FB1C
 }
 
 } // namespace OwnerDraw

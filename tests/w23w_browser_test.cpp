@@ -8,8 +8,9 @@
 // component made, started over the dialog's middle and given the sink,
 // the wait ended by the component's quit, everything released). The
 // component is a stand-in registered for its class; the windows and the
-// registry are the Platform stand-ins; the external viewer (0x551630) is a
-// handler. The dialog procedure (0x773E30, not in the ledger: no VERIFIES
+// registry are the Platform stand-ins; the external viewer (0x551630,
+// converted in wave 23b) runs for real over the Platform and shell
+// stand-ins (ExternalViewer below). The dialog procedure (0x773E30, not in the ledger: no VERIFIES
 // line) is seen on two messages. Expected values by hand from the
 // disassembly.
 // VERIFIES 0x773E90
@@ -35,7 +36,9 @@
 #include "core/basicstructures.h"
 #include "game/initialvalues.h"
 #include "platform/com.h"
+#include "platform/process.h"
 #include "platform/registry.h"
+#include "platform/tempfile.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
 #include "runtime/structures.h"
@@ -43,6 +46,7 @@
 #include "session/wol.h"
 #include "ui/ui.h"
 #include "ui/webbrowser.h"
+#include "wol/shell.h"
 #include "wol/waitdialog.h"
 #include "w19l_callbackprobe.h"
 #include "w19n_fakechat.h"
@@ -316,6 +320,51 @@ void TestEvents()
 	Uninstall();
 }
 
+// The external viewer (View_Html_External 0x551630, converted in wave 23b)
+// over the stand-ins: its temporary page made (and deleted) in the test's
+// own directory, the program "found" and its start recorded. `viewed`
+// gets the URL from each "[open] <url>" command line; `answer` says
+// whether the start succeeds (the viewer's answer).
+struct ExternalViewer
+{
+	static inline std::vector<std::string> * Viewed = nullptr;
+	static inline bool const * Answer = nullptr;
+
+	ExternalViewer(std::vector<std::string> & viewed, bool const & answer)
+	{
+		Viewed = &viewed;
+		Answer = &answer;
+		::mkdir("w23w_browser_test.d", 0755);
+		Platform::WindowsDirectoryHandler = [](char * buffer, unsigned size) -> unsigned {
+			std::snprintf(buffer, size, "w23w_browser_test.d");
+			return 1;
+		};
+		Platform::TempFileNameHandler = [](char const * directory, char const *, unsigned, char * buffer) -> unsigned {
+			std::snprintf(buffer, 260, "%s/WWS1.tmp", directory);
+			return 1;
+		};
+		WOL::ShellFindExecutableHandler = [](char const *, char const *, char * program) {
+			std::strcpy(program, "browser.exe");
+			return 42;
+		};
+		Platform::CreateProcessHandler = [](char const * application, char const * command) -> void * {
+			std::string const text(command);
+			bool const open = std::string(application) == "browser.exe" && text.rfind("[open] ", 0) == 0;
+			Viewed->push_back(open ? text.substr(7) : "?" + text);
+			return *Answer ? static_cast<void *>(Viewed) : nullptr;
+		};
+	}
+
+	~ExternalViewer()
+	{
+		Platform::WindowsDirectoryHandler = nullptr;
+		Platform::TempFileNameHandler = nullptr;
+		WOL::ShellFindExecutableHandler = nullptr;
+		Platform::CreateProcessHandler = nullptr;
+		::rmdir("w23w_browser_test.d");
+	}
+};
+
 void TestShowTopic()
 {
 	Install();
@@ -361,10 +410,7 @@ void TestShowTopic()
 	std::vector<std::string> viewed;
 	bool viewerAnswer = true;
 	{
-		Pending::Handler viewer(0x551630, [&](char const * url) {
-			viewed.emplace_back(url);
-			return viewerAnswer;
-		});
+		ExternalViewer viewer(viewed, viewerAnswer);
 		Check("external: no X value", !browser.Show_Topic("NetStatus") && viewed.empty());
 		Set_String(UrlKey, "NetStatusX", "http://outside");
 		Check("external: shown", browser.Show_Topic("NetStatus")
@@ -496,10 +542,7 @@ void TestDialog()
 	destroyed.clear();
 	std::vector<std::string> viewed;
 	bool viewerAnswer = false;
-	Pending::Handler viewer(0x551630, [&](char const * url) {
-		viewed.emplace_back(url);
-		return viewerAnswer;
-	});
+	ExternalViewer viewer(viewed, viewerAnswer);
 	Set_String(UrlKey, "NetStatusX", "http://outside");
 	WOL::Open_Browser_Dialog("NetStatus");
 	Check("dialog: the external viewer", viewed == std::vector<std::string>{"http://outside"}

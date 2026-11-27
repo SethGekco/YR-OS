@@ -51,6 +51,12 @@ public:
 	// again (nothing left to do).
 	~MixFileClass() override;
 
+	// (?) The body let go: deleted when the archive allocated it
+	// (BufferAllocated), then Buffer null and BufferAllocated cleared
+	// either way (unlike the destructor, which clears the flag only when
+	// it deletes). Nothing calls it. Named by behavior. Wave 23b.
+	void FreeBody();
+
 	// (?) The two archives of the neutral (movie-time) art: NTRLMD.MIX
 	// (0x884E58) and NEUTRAL.MIX (0x884E5C); null when not open.
 	static MixFileClass * NeutralMD; // 0x884E58

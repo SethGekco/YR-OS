@@ -115,6 +115,178 @@ int WeaponTypeClass::FindIndex(char const * name)
 	return -1;
 }
 
+#include "animtype/animtypeclass.h"
+#include "ini/cciniclass.h"
+#include "ini/iniclass.h"
+#include "particle/particlesystemtypeclass.h"
+
+#include <cstring>
+
+// gamemd 0x772080 WeaponTypeClass::LoadFromINI(CCINIClass *)
+bool WeaponTypeClass::LoadFromINI(INIClass * ini)
+{
+	// Not AbstractTypeClass's (Name and UIName are not read): the INI's
+	// section cache is reset (0x526B00) and the section must exist
+	// (0x526810).
+	ini->Reset();
+	char const * const section = ID; // +0x24
+	if (ini->GetSection(section) == nullptr) {
+		return false;
+	}
+	// Each key reads with the field as its default.
+	auto const readBool = [&](char const * key, bool & field) {
+		field = ini->ReadBool(section, key, field); // 0x5295F0
+	};
+	auto const readInt = [&](char const * key, int & field) {
+		field = ini->ReadInteger(section, key, field); // 0x5276D0
+	};
+	readInt("AmbientDamage", AmbientDamage);                 // +0x98
+	readBool("IsSonic", IsSonic);                             // +0x130
+	readBool("Spawner", Spawner);                             // +0x131
+	readBool("LimboLaunch", LimboLaunch);                     // +0x132
+	readBool("DecloakToFire", DecloakToFire);                 // +0x133
+	readBool("CellRangefinding", CellRangefinding);           // +0x134
+	readBool("FireOnce", FireOnce);                           // +0x135
+	readBool("NeverUse", NeverUse);                           // +0x136
+	readBool("RevealOnFire", RevealOnFire);                   // +0x137
+	readBool("TerrainFire", TerrainFire);                     // +0x138
+	readBool("SabotageCursor", SabotageCursor);               // +0x139
+	readBool("MigAttackCursor", MigAttackCursor);             // +0x13A
+	readBool("DisguiseFireOnly", DisguiseFireOnly);           // +0x13B
+	readBool("InfiniteMindControl", InfiniteMindControl);     // +0x140
+	readBool("FireWhileMoving", FireWhileMoving);             // +0x141
+	readBool("DrainWeapon", DrainWeapon);                     // +0x142
+	readBool("FireInTransport", FireInTransport);             // +0x143
+	readInt("DisguiseFakeBlinkTime", DisguiseFakeBlinkTime);  // +0x13C
+	readBool("Suicide", Suicide);                             // +0x144
+	readBool("Supress", Supress);                             // +0x146 (the executable's spelling)
+	readInt("Burst", Burst);                                  // +0x9C
+	readInt("Damage", Damage);                                // +0xA4
+	// Quirk kept: Speed is read as a percentage in 256ths (0x474810: 0 ..
+	// 100 kept, times 256 / 100, at most 255; the field itself the default
+	// without a value or for -1).
+	Speed = ini->ReadPercent256(section, "Speed", Speed);    // +0xA8
+	readInt("ROF", ROF);                                      // +0xB0
+	Range = ini->ReadLeptons(section, "Range", Range);        // +0xB4; 0x474620
+	MinimumRange = ini->ReadLeptons(section, "MinimumRange", MinimumRange); // +0xB8
+
+	// The sound lists: INIClass::ReadSoundList (0x525430) with a copy of
+	// the field (0x477B60, its counts) as the default, assigned back
+	// (0x478720 and the counts); the read list is freed.
+	{
+		DynamicVectorClass<int> const defaults(Report); // +0xBC
+		DynamicVectorClass<int> list;
+		Report = *ini->ReadSoundList(&list, section, "Report", defaults);
+	}
+	{
+		DynamicVectorClass<int> const defaults(DownReport); // +0xD8
+		DynamicVectorClass<int> list;
+		DownReport = *ini->ReadSoundList(&list, section, "DownReport", defaults);
+	}
+
+	// The buffer (0x80 bytes) is shared by the keys read as text below.
+	char name[0x80];
+	// Anim: with a value, every comma-separated name (strtok 0x7C9CC2, the
+	// delimiters at 0x817F70) that gives an animation type
+	// (AnimTypeClass::FindOrAllocate: "none" and "<none>" give none) goes
+	// into a new list (0x525250, AddItem 0x5253B0) the field is assigned
+	// from (0x5255F0, 0x525060 and the counts), so "none" empties it;
+	// without one the field is assigned a copy of itself. An empty piece
+	// would end the list (strtok gives none). The TypeList's word at +0x18
+	// is not modelled.
+	if (ini->ReadString(section, "Anim", "", name, sizeof(name)) != 0) { // 0x889F64; 0x528A10
+		DynamicVectorClass<AnimTypeClass *> list(0, nullptr);
+		for (char * piece = std::strtok(name, ","); piece != nullptr && *piece != '\0';
+			piece = std::strtok(nullptr, ",")) {
+			AnimTypeClass * const type = AnimTypeClass::FindOrAllocate(piece); // 0x428B80
+			if (type != nullptr) {
+				list.AddItem(type);
+			}
+		}
+		Anim = DynamicVectorClass<AnimTypeClass *>(list); // +0xF4
+	} else {
+		Anim = DynamicVectorClass<AnimTypeClass *>(Anim);
+	}
+
+	// A single type: FindOrAllocate on the value; the field kept without
+	// one ("none" gives null).
+	auto const readAnim = [&](char const * key, AnimTypeClass *& field) {
+		if (ini->ReadString(section, key, "", name, sizeof(name)) != 0) {
+			field = AnimTypeClass::FindOrAllocate(name); // 0x428B80
+		}
+	};
+	readAnim("AssaultAnim", AssaultAnim);       // +0x114
+	readAnim("OccupantAnim", OccupantAnim);     // +0x110
+	readAnim("OpenToppedAnim", OpenToppedAnim); // +0x118
+
+	readBool("Camera", Camera);                               // +0x147
+	readBool("IsLaser", IsLaser);                             // +0x149
+	readBool("DiskLaser", DiskLaser);                         // +0x14A
+	readBool("IsLine", IsLine);                               // +0x14B
+	readBool("IsHouseColor", IsHouseColor);                   // +0x14D
+	readBool("Charges", Charges);                             // +0x148
+	readBool("TurboBoost", TurboBoost);                       // +0x145
+	readBool("UseFireParticles", UseFireParticles);           // +0x129
+	readBool("UseSparkParticles", UseSparkParticles);         // +0x12A
+	readBool("OmniFire", OmniFire);                           // +0x12B
+	readBool("DistributedWeaponFire", DistributedWeaponFire); // +0x12C
+	readBool("IsRailgun", IsRailgun);                         // +0x12D
+	readBool("Lobber", Lobber);                               // +0x12E
+
+	// The laser colours: CCINIClass::Read3Bytes (0x474B50; the slot's
+	// argument is a CCINIClass in the executable) into a temporary with the
+	// field's bytes as the default, then copied over the field.
+	auto const readColor = [&](char const * key, ColorStruct & field) {
+		unsigned char const defaults[3] = {field.R, field.G, field.B};
+		unsigned char bytes[3];
+		static_cast<CCINIClass *>(ini)->Read3Bytes(bytes, section, key, defaults);
+		field = ColorStruct{bytes[0], bytes[1], bytes[2]};
+	};
+	readColor("LaserInnerColor", LaserInnerColor);   // +0x120
+	readColor("LaserOuterColor", LaserOuterColor);   // +0x123
+	readColor("LaserOuterSpread", LaserOuterSpread); // +0x126
+	// An integer (the byte sign-extended the default), kept as its low
+	// byte.
+	LaserDuration = static_cast<char>(ini->ReadInteger(section, "LaserDuration", static_cast<signed char>(LaserDuration))); // +0x14E
+
+	readBool("IsBigLaser", IsBigLaser);             // +0x14C
+	readBool("Bright", Bright);                     // +0x12F
+	readBool("IonSensitive", IonSensitive);         // +0x14F
+	readBool("AreaFire", AreaFire);                 // +0x150
+	readBool("IsElectricBolt", IsElectricBolt);     // +0x151
+	readBool("DrawBoltAsLaser", DrawBoltAsLaser);   // +0x152
+	readBool("IsAlternateColor", IsAlternateColor); // +0x153
+	readBool("IsRadBeam", IsRadBeam);               // +0x154
+	readBool("IsRadEruption", IsRadEruption);       // +0x155
+	readInt("RadLevel", RadLevel);                  // +0x158
+	readBool("IsMagBeam", IsMagBeam);               // +0x15C
+
+	// AttachedParticleSystem in a buffer of its own (20 bytes: 19
+	// characters at most). The index of the system of that name, made when
+	// there is none (ParticleSystemTypeClass::FindIndexOrAllocate 0x644630:
+	// -1 for an empty name or "<none>", which keep the field; "none" makes
+	// a type of that name); the field is that entry of
+	// ParticleSystemTypeClass::Array (0xA83D6C). Deliberate: the executable
+	// empties the buffer and passes it as its own default; an empty text is
+	// passed here (strncpy of a buffer onto itself is undefined), the same
+	// empty buffer without a value.
+	char particle[0x14];
+	particle[0] = '\0';
+	ini->ReadString(section, "AttachedParticleSystem", "", particle, sizeof(particle));
+	int const system = ParticleSystemTypeClass::FindIndexOrAllocate(particle);
+	if (system != -1) {
+		AttachedParticleSystem = ParticleSystemTypeClass::Array.Items[system]; // +0x11C
+	}
+
+	if (ini->ReadString(section, "Warhead", "", name, sizeof(name)) != 0) {
+		Warhead = WarheadTypeClass::FindOrAllocate(name); // +0xAC; 0x75E3B0
+	}
+	if (ini->ReadString(section, "Projectile", "", name, sizeof(name)) != 0) {
+		Projectile = BulletTypeClass::FindOrAllocate(name); // +0xA0; 0x46C790
+	}
+	return true;
+}
+
 // gamemd 0x772A90 WeaponTypeClass::AllowedThreats()
 unsigned WeaponTypeClass::AllowedThreats() const
 {

@@ -11,6 +11,7 @@ namespace Platform {
 void * (*LoadLibraryHandler)(char const * name) = nullptr;
 void * (*GetProcAddressHandler)(void * module, char const * name) = nullptr;
 unsigned (*LastErrorHandler)() = nullptr;
+unsigned (*FormatMessageHandler)(unsigned error, char * buffer, unsigned size) = nullptr;
 bool (*ReadProcessMemoryHandler)(unsigned address, void * out, unsigned size) = nullptr;
 bool (*IsCodeHandler)(unsigned address) = nullptr;
 int (*AllocConsoleHandler)() = nullptr;
@@ -44,6 +45,17 @@ void * Current_Process()
 unsigned Last_Error()
 {
 	return LastErrorHandler != nullptr ? LastErrorHandler() : 0;
+}
+
+unsigned Format_Message(unsigned error, char * buffer, unsigned size)
+{
+	if (FormatMessageHandler != nullptr) {
+		return FormatMessageHandler(error, buffer, size);
+	}
+	if (size != 0) {
+		buffer[0] = '\0';
+	}
+	return 0;
 }
 
 bool Read_Process_Memory(unsigned address, void * out, unsigned size)

@@ -41,4 +41,22 @@ extern int (*CreatePalette)(IDirectDraw * object, unsigned flags, PaletteEntry *
 extern int (*RestoreDisplayMode)(IDirectDraw * object);
 extern unsigned (*ReleaseDirectDraw)(IDirectDraw * object);
 
+// IDirectDraw::GetDisplayMode (+0x30): the current display mode into
+// `desc` (its Size set to 0x6C by the caller), for Video_Memory_Size
+// (0x4A4130; wave 23b). By default it answers DD_OK and stores nothing.
+// MERGE: as above.
+extern int (*GetDisplayMode)(IDirectDraw * object, DDSurfaceDesc * desc);
+
+// The callback IDirectDraw::EnumDisplayModes calls for each mode (a
+// __stdcall LPDDENUMMODESCALLBACK: the mode's description and the
+// caller's context): nonzero goes on, 0 stops.
+using EnumModesCallback = int (*)(DDSurfaceDesc * desc, void * context);
+
+// IDirectDraw::EnumDisplayModes (+0x20): `callback` called with `context`
+// for each display mode matching `desc` (null: every mode), `flags` the
+// DDEDM bits. By default it answers DD_OK and calls nothing. MERGE: as
+// above.
+extern int (*EnumDisplayModes)(IDirectDraw * object, unsigned flags, DDSurfaceDesc * desc, void * context,
+	EnumModesCallback callback);
+
 } // namespace Platform

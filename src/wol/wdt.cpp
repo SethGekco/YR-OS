@@ -263,13 +263,14 @@ Wstring const & WOL::WDT_Side_Code(int side)
 }
 
 // gamemd 0x76AFC0 WDTState::~WDTState()
+// gamemd 0x76B6F0 WDTState::~WDTState() (deleting)
 WDTState::~WDTState()
 {
 	// The vtable store (0x7F7250), then the territory vector's Clear
 	// (+0x2C, its slot 3, 0x76B710: Count 0, the item block deleted
 	// through its first item's vtable when the vector owns it, Items,
-	// IsAllocated and Capacity cleared). The vector is kept as bytes here
-	// and no converted code fills it, so there is nothing to free.
+	// IsAllocated and Capacity cleared).
+	Territories.Clear(); // slot 3
 	if (unknown_0C != nullptr) {
 		::operator delete(unknown_0C); // 0x7C8B3D
 	}
@@ -349,6 +350,7 @@ WorldDominationTour::Territory::~Territory()
 	// order; then RefCounted's (0x65D660).
 }
 
+// gamemd 0x766030 WorldDominationTour::Conflict::~Conflict() (?)
 // gamemd 0x7667A0 WorldDominationTour::Conflict::~Conflict() (deleting)
 WorldDominationTour::Conflict::~Conflict()
 {
@@ -440,10 +442,15 @@ int WorldDominationTour::Conflict::Key() const
 	return static_cast<ConflictTarget const *>(unknown_08.Pointer)->Key; // the pointee's +0x08
 }
 
-// Not a game function here: the executable's 0x765600 frees the campaign's
-// parts, which nothing converted builds.
+// gamemd 0x764F30 WorldDominationTour::Campaign::~Campaign() (?)
+// gamemd 0x765600 WorldDominationTour::Campaign::~Campaign() (deleting) (?)
 WorldDominationTour::Campaign::~Campaign()
 {
+	// The vtable store (0x7F6F3C); then, as the members go, Section freed
+	// (0x7B46F0), the conflicts' VectorClass destructor (0x7F6F7C stored;
+	// the item block deleted through its first item's slot 0 with 3 when
+	// owned, Items, IsAllocated and Capacity cleared), Past (0x7F6F74) and
+	// Properties (0x7F6F6C) released (0x65D460), RefCounted's (0x65D660).
 }
 
 // gamemd 0x765380 WorldDominationTour::Campaign::Find_Conflict(int) (?)

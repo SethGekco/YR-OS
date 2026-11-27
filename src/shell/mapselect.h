@@ -8,6 +8,9 @@
 #include "shell/msengine.h"
 
 class INIClass;
+class MSAnim;
+class MSFont;
+class ScenarioClass;
 
 // The campaign's map selection (wave 23a, dialog pass): MAPSELMD.INI's
 // stages, animations and sounds (MSChoice.cpp in the executable) and the
@@ -192,15 +195,20 @@ public:
 };
 
 // The campaign's map selection screen (RTTI MapSelect, vtable 0x7EDB4C;
-// derives from the shell's engine, shell/msengine.h). Only the members
-// the converted functions touch are laid out; the rest are placeholders.
-// The executable's constructors (0x5ADD10, 0x5ADE20) and its other members
-// are not converted: this constructor makes the members as they are
-// declared.
+// 0xDC bytes; derives from the shell's engine, shell/msengine.h). The
+// executable makes it only on the stack of Map_Selection (0x5ADD10) and
+// Next_Mission (0x5ADE20), with the constructor inlined; nothing of the
+// screen is ever drawn: Run takes the stage's first choice at once (wave
+// 23b, middle range, shell/mapselectrun.cpp).
 class MapSelect : public MSEngine
 {
 public:
-	MapSelect() = default;
+	// The constructor inlined in 0x5ADD10 and 0x5ADE20: the engine
+	// (0x5D1AA0), Data (0x5CEDD0), PendingName empty (null, 0x7B4620) and
+	// PendingTimer's StartTime the system clock's time (SystemTimer::
+	// GetTime) with TimeLeft 0 (its clock word is not written), then the
+	// vtable. The other fields are not written (zero here).
+	MapSelect();
 
 	// Slot 0 (the deleting destructor 0x5AE5A0): PendingName, then Data
 	// (0x5CEE60), then the engine (0x5D1B30).
@@ -212,12 +220,110 @@ public:
 	// guarded is compiled out. Nothing else.
 	void Process() override;
 
-	unsigned char Unknown_48[8] = {}; // +0x48 (?) not read here
-	MapSelectData Data;               // +0x50
-	unsigned char Unknown_AC[0x1C] = {}; // +0xAC (?) not read here
+	// (?) The map selection after a won campaign mission (0x5ADD10, a
+	// __thiscall of the scenario: ScenarioClass::Map_Selection to the
+	// callers): a screen made (as the constructor), Run with `scenario`,
+	// the screen destroyed. When Run fails a message box ("MSG:UnableMapSelect"
+	// with a TXT_OK button, MapSel.CPP line 0x86) and null; otherwise the
+	// scenario's FileName when it is not empty (logged with its Stage),
+	// else null. Named by behavior.
+	static char const * Map_Selection(ScenarioClass * scenario);
+
+	// (?) The next mission named by the scenario itself (0x5ADE20: the
+	// scenario in ECX, `name` in EDX; Do_Win takes it when SkipMapSelect
+	// is set): a screen made, Choose_Next with the scenario and `name`, the
+	// screen destroyed. When that fails the message box (line 0x98) and
+	// null; otherwise `name` itself. Named by behavior.
+	static char const * Next_Mission(ScenarioClass * scenario, char const * name);
+
+	// (?) The stage after the scenario's own, chosen by name (0x5ADF20):
+	// false for a null scenario or a null `name`. The side of the player's
+	// house type (SideClass::Array at HouseTypeClass SideIndex of the
+	// scenario's HumanPlayerHouseTypeIndex) names Data's section (Load);
+	// no side, a failed load or no stage at the scenario's Stage (Stage_At)
+	// is false (logged; Data cleared after a load). The scenario's file name
+	// emptied, then the first choice of that stage whose stage (Find_Stage
+	// of the choice) has the Scenario `name` (both compared lowered) gives
+	// the scenario that file name and its index as Stage. Data cleared; true
+	// when the scenario has a file name. Named by behavior.
+	bool Choose_Next(ScenarioClass * scenario, Wstring const & name);
+
+	// (?) The screen's work (0x5AE100): Init with `scenario` (false when
+	// it fails); ScenarioClass::WasGameSaved cleared; the stage whose
+	// Scenario is the scenario's file name (Find_Scenario) logged; when its
+	// MapVQ is not null (never: a stage's strings are at least "") the
+	// LOADING theme played and the stage's first choice taken: the stage it
+	// names (Find_Stage) gives the scenario its Scenario as the file name
+	// and its index as Stage when that Scenario is not empty. Shutdown,
+	// true. Deliberate guards: no stage for the file name, a stage without
+	// choices and a choice that names no stage end the choosing (the
+	// executable reads through null or past the vector there). Named by
+	// behavior.
+	bool Run(ScenarioClass * scenario);
+
+	// (?) The screen set up (0x5AE220): Unknown_AC, Unknown_B0 and Font
+	// cleared; false (logged) for a null scenario or a missing side; Data
+	// loaded from the side's section (as Choose_Next; Cleared and false
+	// when it fails); the stage of the scenario's file name looked for
+	// (none: logged, Shutdown, false); the font made (MSFont(true); none:
+	// logged, Shutdown, false); OffsetX and OffsetY centre 640 x 400 on
+	// DSurface::Hidden (halved toward zero); TextRect is Data's moved by
+	// them; each stage's Description from that stage on (then stages 1, 2,
+	// ... by index until Stage_At answers null) wrapped to TextRect's width
+	// in a copy that is dropped (Wrap_Text, its answer dropped as well);
+	// PendingName emptied, PendingTimer started with no time left (its
+	// clock word left as it is: the executable copies an unset stack word
+	// there) and Unknown_D8 -1. True. Named by behavior.
+	bool Init(ScenarioClass * scenario);
+
+	// (?) The screen's objects released (0x5AE460): Font, Unknown_B0 and
+	// Unknown_AC each deleted (slot 0 with 1) when there is one and
+	// cleared, then Data cleared. Named by behavior.
+	void Shutdown();
+
+	// (?) The sound `name` played (0x5AE500, not in the ledger and called
+	// by nothing: no marker): with a name that is not null, the sound Data
+	// finds for it (Find_Sound) played (MenuSound::Play). Named by
+	// behavior.
+	void Play_Sound(Wstring const & name);
+
+	// (?) `name` kept with a countdown of `time` (0x5AE530, not in the
+	// ledger and called by nothing: no marker): PendingName a copy of
+	// `name`, PendingTimer started now with `time` left (its clock word
+	// left as it is: the executable copies an unset stack word there).
+	// Named by behavior.
+	void Set_Pending(Wstring const & name, int time);
+
+	// (?) `text` wrapped to `width` pixels of `font` (0x5CD850: `text` in
+	// ECX, `font` in EDX): 0 for a null text, a null font or a width not
+	// above the font's Width. The limit is the width less the font's
+	// Width. Line by line: characters are measured (GetCharWidth) up to a
+	// 0, '\n' or '@' or until the limit is reached; then the position
+	// backs up to a space or line end of that line; when it cannot (a
+	// word longer than the line) the word is measured on to a 0, ' ',
+	// '\n', '@' or '-'. A line break ("\n") is inserted where the line
+	// ends (after the separator found by the forward measure, at the
+	// position itself otherwise), the character there made '\n' and
+	// passed. The widest line's measure is answered. Quirks kept: when the
+	// limit is passed the width of the character after the last one
+	// measured is taken off; a line ended by '\n' that is not wider than
+	// the limit has its '\n' set again. Named by behavior.
+	static int Wrap_Text(WideWstring & text, MSFont * font, int width);
+
+	int OffsetX = 0;                     // +0x48 (?) the 640 x 400 screen's left on DSurface::Hidden
+	int OffsetY = 0;                     // +0x4C (?) its top
+	MapSelectData Data;                  // +0x50
+	// (?) Two objects deleted through slot 0 by Shutdown; the executable
+	// only ever clears them (no store of anything else). Typed as the
+	// engine's animations, which are deleted the same way. Named by
+	// behavior.
+	MSAnim * Unknown_AC = nullptr;       // +0xAC
+	MSAnim * Unknown_B0 = nullptr;       // +0xB0
+	MSFont * Font = nullptr;             // +0xB4 (?) made by Init
+	RectangleStruct TextRect{0, 0, 0, 0}; // +0xB8 (?) Data's TextRect moved by OffsetX, OffsetY
 	// (?) A name and a countdown on the system clock (the clock word at
-	// +0xD0), set by a member that is not converted (0x5AE530: the name,
-	// the clock's time, the count). Named by behavior.
-	Wstring PendingName;              // +0xC8
-	CDTimerClass PendingTimer;        // +0xCC StartTime, +0xD0 Clock, +0xD4 TimeLeft
+	// +0xD0), set by Set_Pending (0x5AE530). Named by behavior.
+	Wstring PendingName;                 // +0xC8
+	CDTimerClass PendingTimer;           // +0xCC StartTime, +0xD0 Clock, +0xD4 TimeLeft
+	int Unknown_D8 = 0;                  // +0xD8 (?) -1 after Init; read by nothing converted
 };

@@ -408,17 +408,3 @@ MSSfxEntry * MapSelectData::Find_Sound(Wstring const & name) const
 	return nullptr;
 }
 
-// gamemd 0x5AE5A0 MapSelect::~MapSelect() (deleting)
-MapSelect::~MapSelect()
-{
-	// PendingName (0x7B46F0), Data (0x5CEE60) and the engine (0x5D1B30)
-	// go as the members' and the base's destructors.
-}
-
-// gamemd 0x5AE4C0 MapSelect::Process() (?)
-void MapSelect::Process()
-{
-	if (PendingName != static_cast<char const *>(nullptr) && PendingTimer.StartTime != -1) { // 0x7B47F0; +0xCC
-		static_cast<void>(SystemTimer::GetTime()); // 0x6C8C40 on the clock word +0xD0; the answer is not used
-	}
-}

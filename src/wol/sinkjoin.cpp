@@ -11,6 +11,7 @@
 #include "mapseed/mapseedclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "pending/seams_wol.h"
+#include "wol/setupprocs.h"
 #include "platform/byteorder.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
@@ -286,7 +287,7 @@ void Self_Joined_Game(TUser const * user)
 	}
 	Draw_Dialog_Frame(nullptr, true);     // 0x52FEC0
 	OwnerDraw::LoadCoopGameSetupArt();    // 0x72CF40
-	void * const setup = UI::OpenDialog(Game::hInstance, 0xC9, Game::hWnd, &Seam::Guest_Setup_Proc, false); // 0x775700; 0x791B10
+	void * const setup = UI::OpenDialog(Game::hInstance, 0xC9, Game::hWnd, &WOL::Guest_Setup_Proc, false); // 0x775700; 0x791B10
 	UI::RegisterWindow(setup, 0xC9); // 0x622820
 	if (void * const lobby = UI::FindDialog(0x113)) {
 		Platform::Show_Window(lobby, 0); // SW_HIDE

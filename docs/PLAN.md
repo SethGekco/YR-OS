@@ -4392,6 +4392,75 @@ stands at 16,389 converted or verified functions, 92.9% of code bytes, and
   one storage for SWAllowed / BuildOffAlly; the reversed AI difficulty
   names.
 
+## Decisions of wave 23b (2026-11-27)
+
+Three range agents at once: lower (12 functions, 4,822 bytes,
+`tests/w23l_*`), middle (28 ledger functions, about 10,970 bytes, and 6
+procedures the ledger does not list, `tests/w23m_*`) and upper (110
+functions, 27,873 bytes, `tests/w23u_*`); the upper range worked with forks.
+The random map generator (0x594000 to 0x5AFFFF) is now wholly converted.
+Pending seams went from 23 to 5. The ledger stands at 16,539 converted or
+verified functions, 94.2% of code bytes, and 1,422 tests.
+
+- Lower: Game::Main_Game 0x48CCC0 (run by the WinMain test as far as the
+  disc box), Write_MP_Stats, Video_Memory_Size 0x4A4130 through new
+  GetDisplayMode / EnumDisplayModes shims, DisplayClass::WriteToINI
+  0x4AD7E0, FootClass::PickTiberiumCell 0x4DD2F0, Damage_Cells_Around, the
+  remap fading tables, EgoClass; WinMain now calls
+  MainWindow::Register_Server and Create directly and Main_Game calls
+  OwnerDraw::ReloadFrame, the WinMain test checking their registry and
+  window effects.
+- Middle: the random map dialog (Random_Map_Dialog 0x595BC0,
+  Generate_Random_Map 0x595FB0, the procedure 0x596300, Read_Dialog,
+  Randomize, Apply_Ladder_Rules) and NetShare::Choose_Random_Map; the
+  campaign map selection run (Map_Selection 0x5ADD10, Next_Mission,
+  Choose_Next, Init, Shutdown, Wrap_Text); MPScore::Presentation;
+  Options_Dialog 0x55FC80; View_Html_External; SpotlightClass::Build_Cache
+  0x5FF420; out-of-line copies of inlined helpers (ShowAcceptMarks,
+  ClearLineTrail, the MixFileClass destructor and others).
+- Upper: NetQueue::Wait_To_Exit_Game 0x648350; Write_PCX_File 0x7B05C0;
+  ParasiteClass Update, PointerExpired and ExitCoords; the SlaveManagerClass
+  update and deploy; WeaponTypeClass::LoadFromINI 0x772080; MainWindow
+  (Set_Key_Value, Register_Server 0x6BB390, Create 0x777C30);
+  ScenarioClass::Write_Scenario_INI 0x687CE0 and SmudgeClass::Write_INI; the
+  OwnerDraw art loaders and frames (0x72AA40, 0x72DFB0, DrawScoreFrame
+  0x72EAD0); the mouse thread 0x7B84F0; the WOL setup procedures, the WOL
+  main helpers and online screens; 66 WDT and game-option functions with the
+  rc_ptr constructors and destructors.
+- Modelling: SWAllowed, BuildOffAlly, Crates and MCVRedeploy are one object
+  each, `bool &` references in game/globals bound to
+  SessionClass::Instance.Config; when the executable keeps an out-of-line
+  copy of a helper it also inlines, the copy has the marker and our inline
+  sites call it; MainWindow's class takes the address of its procedure
+  (0x7775C0) until that is converted; platform/mainwindowshims reuses the
+  window-class shims of ui/dialogshims.
+- Deliberate changes, each commented: ShowAcceptMarks draws nothing for a
+  null row; the random map dialog writes its picture through a CCFileClass
+  (the executable uses a RawFileClass); Test_Display_Mode keeps the cursor
+  hidden when the mode change fails, as the executable does.
+- Quirks kept: the exit wait counts FrameSyncCount, so leaving counts 5
+  syncs, not 4; the PCX writer's quirks; WeaponTypeClass reads no Name /
+  UIName, keeps only LaserDuration's low byte and cuts
+  AttachedParticleSystem at 19 characters; ParasiteClass::PointerExpired
+  matches null; WDTHist.INI keeps its case; DrawScoreFrame fills the eight
+  margins twice per call (0x72E2D0, then again through 0x72E450).
+- Test rules: tests that write fixed-name files chdir into their own `.d`
+  (w17s_loadprogress still writes W17SCUST.PAL in the shared directory and
+  fails under parallel runs: owed); the WinMain test checks Register_Server
+  through the registry shims and Create through the RegisterClass /
+  CreateWindowEx / MoveWindow handlers; a placeholder node marked 1 at +0x77
+  shows the accept picture.
+- Owed to the next pass: Show_Who_Was_Responsible 0x4C3E30,
+  Score_Presentation 0x6C8E80 with 0x68F060, WOL_Main 0x77B2A0 and its login
+  tree (0x787770, 0x787010, 0x79F140, 0x79FC40), Host_Setup_Proc 0x78F7F0,
+  Game_Handle_End 0x55CFD0, TubeClass::Write_INI 0x728280, the WOL
+  procedures 0x78D120, 0x7A29E0, 0x7988C0, 0x7983E0 and 0x799080; the
+  Direct3D layer (0x4C16A0 and its neighbours) once a shim is designed; the
+  CCINIClass constructor 0x535B30; Campaign_Menu_Proc 0x52EC00, the LAN
+  lobby procedures 0x5DDBD0 and 0x5DE520, the keyboard procedure 0x5FB320;
+  IsometricTileClass; the blitters 0x7DE200 to 0x7E038D; initializers whose
+  statics live in earlier waves' files; WDTTerritory +0x18.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

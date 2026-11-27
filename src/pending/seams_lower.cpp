@@ -1,5 +1,6 @@
 #include "pending/seams_lower.h"
 
+#include "runtime/pending.h"
 #include "ui/gamecontrolsdialog.h"
 
 // (0x7B84D0 WWMouseClass::UpdateActive had a forwarder here; converted in
@@ -28,3 +29,12 @@ std::intptr_t Seam::GameControls_Procedure(void * dialog, unsigned message, std:
 {
 	return GameControlsDialog::Procedure(dialog, message, wParam, lParam); // 0x4E1FE0
 }
+
+// pending 0x55CFD0 Game_Handle_End() (?)
+bool Seam::Game_Handle_End()
+{
+	return Pending::Call<bool>(0x55CFD0);
+}
+
+// (0x72DFB0, the dialog frame's art reloaded, had a forwarder here;
+// converted in wave 23b.)

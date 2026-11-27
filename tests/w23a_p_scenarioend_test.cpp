@@ -12,9 +12,14 @@
 // after, the campaign's early ends (no protected data, OneTimeOnly,
 // EndOfGame), SkipMapSelect taking AltNextScenario when global variable 1
 // is set, and the carried-over state captured and TechLevel counted up
-// once the next mission is chosen. The protected data is spoiled inside
-// the mission choice so that the run ends before the next scenario would
-// start.
+// once the next mission is chosen. The protected data is spoiled after
+// the mission choice (at the input flush that follows it) so that the run
+// ends before the next scenario would start. Since wave 23b the mission
+// choice (MapSelect::Next_Mission 0x5ADE20, Map_Selection 0x5ADD10) and
+// the multiplayer score screen (MPScore::Presentation 0x5C9720) run for
+// real: the choice from MAPSELMD.INI in the test's own directory, the
+// score screen seen by its dialog's template asked for (0x108; none, so
+// it ends at once) and its art let go.
 //
 // Not pinned: the scenario start and what follows it (a real scenario
 // load), the co-operative network restart, Do_Lose's campaign way (the
@@ -29,7 +34,12 @@
 #include "evade/evadeclass.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
+#include "game/mainloop.h"
 #include "graphics/surface.h"
+#include "shell/msfont.h"
+#include "side/sideclass.h"
+#include "platform/windowops.h"
+#include "ui/ownerdraw.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -47,8 +57,12 @@
 
 #include <cstdio>
 #include <cstring>
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -109,6 +123,42 @@ struct Mode : MPGameModeClass
 	void vt_entry_AC() override { log += 'C'; }
 };
 
+// The map selection's choices: stage 1 (W23P1.MAP, a movie) chooses
+// stage 2 or 3.
+char const MapSelIni[] = "[W23PSide]\r\n"
+	"1=Stage1\r\n"
+	"2=Stage2\r\n"
+	"3=Stage3\r\n"
+	"\r\n"
+	"[Stage1]\r\n"
+	"Scenario=W23P1.MAP\r\n"
+	"MapVQ=MAP1.VQA\r\n"
+	"0=Stage2\r\n"
+	"1=Stage3\r\n"
+	"\r\n"
+	"[Stage2]\r\n"
+	"Scenario=w23pnext\r\n"
+	"\r\n"
+	"[Stage3]\r\n"
+	"Scenario=w23palt\r\n";
+
+// The score screen's dialog template asked for (0x108): counted, the
+// state seen then kept; none found, so the dialog ends at once.
+std::function<void()> ScoreDialog;
+
+void * Find_Template(void *, char const * name, char const *)
+{
+	if ((reinterpret_cast<std::uintptr_t>(name) & 0xFFFF) == 0x108 && ScoreDialog) {
+		ScoreDialog();
+	}
+	return nullptr;
+}
+
+int No_Client(void *, LTRBStruct *)
+{
+	return 0; // no client area: the hidden surface is not copied
+}
+
 char Good[] = "UIDATA,3DDATA,MAPS";
 char Bad[] = "W23P";
 
@@ -126,12 +176,49 @@ int main()
 	WWMouseClass::Instance = &mouse;
 	int window = 0;
 	Game::hWnd = &window;
-	// Each DoSomething pumps twice (see w11a_endgame_test.cpp).
+	// Each DoSomething pumps twice (see w11a_endgame_test.cpp). With
+	// `spoil` set, the protected data is spoiled from the third pump on
+	// (the input flush after the mission choice).
 	int told = 0;
-	W15aPeek::Queue input([&told](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+	bool spoil = false;
+	W15aPeek::Queue input([&told, &spoil](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+		if (spoil && told >= 2) {
+			CopyProtection::ProtectedData = Bad;
+		}
 		told += remove == 0 ? 1 : 100;
 		return 0;
 	});
+	mkdir("w23a_p_scenarioend_test.d", 0755);
+	if (chdir("w23a_p_scenarioend_test.d") != 0) {
+		std::printf("FAIL no directory\n");
+		return 1;
+	}
+	if (std::FILE * const file = std::fopen("MAPSELMD.INI", "wb")) {
+		std::fputs(MapSelIni, file);
+		std::fclose(file);
+	}
+	// The player's side for the map selection.
+	new SideClass("W23PSide");
+	HouseTypeClass * const playerType = new HouseTypeClass("W23PHouse");
+	playerType->SideIndex = SideClass::Array.Count - 1;
+	scenario.HumanPlayerHouseTypeIndex = playerType->ArrayIndex;
+	int const savedFonts = MSFont::InstanceCount;
+	MSFont::InstanceCount = 1;
+	// The score screen's surface and frame (laid out, no shapes: only the
+	// margins draw).
+	BSurface hidden(800, 600);
+	Surface * const savedHidden = DSurface::Hidden;
+	DSurface::Hidden = &hidden;
+	RectangleStruct frameRects[6] = {};
+	OwnerDraw::MainScreenRect = &frameRects[0];
+	OwnerDraw::SideTopRect = &frameRects[1];
+	OwnerDraw::ButtonBackgroundRect = &frameRects[2];
+	OwnerDraw::SmallButtonAnimRect = &frameRects[3];
+	OwnerDraw::SideBottomRect = &frameRects[4];
+	OwnerDraw::LowerScreenRect = &frameRects[5];
+	OwnerDraw::FrameLoaded = true;
+	Platform::FindResourceHandler = &Find_Template;
+	Platform::ClientRectHandler = &No_Client;
 	static InputManagerClass manager;
 	InputManagerClass::Instance = &manager;
 	AudioLevelsTag levels;
@@ -151,32 +238,27 @@ int main()
 	GameOptionsClass::Instance.ShellHeight = 600;
 	SessionClass & session = SessionClass::Instance;
 
-	// The seams, counted.
-	int waited = 0, credits = 0, scored = 0, mpScored = 0, chosen = 0, selected = 0;
-	char const * nextName = nullptr;
-	std::string mouseAtSelection;
+	// The seams, counted; the mission choice and the multiplayer score
+	// screen seen by their effects.
+	int credits = 0, scored = 0, mpScored = 0;
 	bool awayAtScore = false;
 	bool scoreZeroed = false;
-	Pending::Handler h1(0x648350, [&]() { ++waited; });
+	// The network's leaving (NetQueue::Wait_To_Exit_Game, real since wave
+	// 23b) seen by its effect: OutList's packet (Send_Packets), then, no
+	// connections, its last step at once: four FrameSyncs, five counted
+	// in all (FrameSyncCount). No special dialog step:
+	// SpecialDialog is held at 1 (the map is not set up).
+	auto const syncs = [] { return Game::Network::FrameSyncCount; };
 	Pending::Handler h2(0x4C3E30, [&]() { ++credits; });
 	Pending::Handler h3(0x6C8E80, [&](void * score) { scored += score != nullptr; });
-	Pending::Handler h4(0x5C9720, [&](MPScore * score) {
-		mpScored += score != nullptr;
+	ScoreDialog = [&]() {
+		++mpScored;
 		awayAtScore = WOL::IsAway;
 		scoreZeroed = MPScore::unknown_ABF958[3] == 0 && MPScore::unknown_ABF9F4 == 0 && MPScore::unknown_ABF9F8 == 0;
-	});
-	Pending::Handler h5(0x5ADE20, [&](ScenarioClass * s, char const * name) -> char const * {
-		chosen += s == &scenario;
-		nextName = name;
-		CopyProtection::ProtectedData = Bad;
-		return name;
-	});
-	Pending::Handler h6(0x5ADD10, [&](ScenarioClass * s) -> char const * {
-		selected += s == &scenario;
-		mouseAtSelection = mouse.log;
-		CopyProtection::ProtectedData = Bad;
-		return "";
-	});
+	};
+	// The mission choice's effect: the scenario's file and stage (both
+	// set before each run).
+	auto const chosen = [&] { return std::strcmp(scenario.FileName, "W23P1.MAP") != 0 || scenario.Stage != 0; };
 
 	auto const fresh = [&](int mode) {
 		session.GameMode = mode;
@@ -189,9 +271,15 @@ int main()
 		mouse.surface = nullptr;
 		mouse.alternate = true;
 		told = 0;
-		waited = credits = scored = mpScored = chosen = selected = 0;
-		nextName = nullptr;
-		mouseAtSelection.clear();
+		Game::Network::FrameSyncCount = 0;
+		Game::SpecialDialog = 1;
+		credits = scored = mpScored = 0;
+		spoil = false;
+		scenario.SetFileName("W23P1.MAP");
+		scenario.Stage = 0;
+		// The end-score art counts as loaded: nothing is read; the score
+		// screen lets it go.
+		OwnerDraw::EndScoreArtLoaded = true;
 		scenario.WinMovie = -1;
 		scenario.LoseMovie = -1;
 		scenario.PostScoreMovie = -1;
@@ -227,7 +315,7 @@ int main()
 		&& scenario.ElapsedTimer.TimeLeft <= 5 + static_cast<int>(after - before));
 	Check("win: the paused volume full again", levels.Volume.Target == (0x4000 << 16));
 	Check("win: input flushed once, the score shown", told == 2 && scored == 1);
-	Check("win: no network, no choice, no credits", waited == 0 && chosen == 0 && selected == 0 && credits == 0);
+	Check("win: no network, no choice, no credits", syncs() == 0 && !chosen() && credits == 0);
 	Check("win: TechLevel kept", scenario.TechLevel == 4);
 
 	// A stopped timer keeps its ticks.
@@ -242,20 +330,22 @@ int main()
 	scenario.OneTimeOnly = true;
 	scenario.SkipScore = true;
 	Do_Win();
-	Check("win: one time only", !Game::IsActive && mouse.log == "FRHS" && scored == 0 && told == 2 && chosen == 0
-		&& selected == 0);
+	Check("win: one time only", !Game::IsActive && mouse.log == "FRHS" && scored == 0 && told == 2 && !chosen());
 
 	// EndOfGame without a campaign: the credits, the same end.
 	fresh(0);
 	scenario.EndOfGame = true;
 	Do_Win();
 	Check("win: the end of the game: the credits", credits == 1 && !Game::IsActive && mouse.log == "FRHS"
-		&& chosen == 0 && selected == 0 && scenario.TechLevel == 4);
+		&& !chosen() && scenario.TechLevel == 4);
 
 	// SkipMapSelect, global variable 1 set: AltNextScenario; then the input
 	// flushed again, the mouse shown, the state captured, TechLevel up; the
 	// protected data spoiled meanwhile: IsActive false, the mouse shown.
+	// The choice (Next_Mission) from stage 1's choices: the INI's name and
+	// the stage's index.
 	fresh(0);
+	spoil = true;
 	scenario.SkipMapSelect = true;
 	scenario.GlobalVariables[1].Value = 1;
 	scenario.GlobalVariables[2].Value = 0;
@@ -264,21 +354,26 @@ int main()
 	EvadeClass::Instance.CarryOverGlobals[1] = 0;
 	EvadeClass::Instance.CarryOverMoney = 0;
 	Do_Win();
-	Check("win: the next mission: the alternative", chosen == 1 && nextName == scenario.AltNextScenario);
+	Check("win: the next mission: the alternative", std::strcmp(scenario.FileName, "w23palt") == 0 && scenario.Stage == 2);
 	Check("win: the next mission: the input twice, the mouse shown twice", told == 4 && mouse.log == "FRHSS");
 	Check("win: the next mission: captured, TechLevel up", EvadeClass::Instance.CarryOverGlobals[1] == 1
 		&& EvadeClass::Instance.CarryOverMoney == 777 && scenario.TechLevel == 5 && !Game::IsActive);
 	// Global variable 1 clear: NextScenario.
 	fresh(0);
+	spoil = true;
 	scenario.SkipMapSelect = true;
 	scenario.GlobalVariables[1].Value = 0;
 	Do_Win();
-	Check("win: the next mission: the plain one", chosen == 1 && nextName == scenario.NextScenario);
+	Check("win: the next mission: the plain one", std::strcmp(scenario.FileName, "w23pnext") == 0 && scenario.Stage == 1);
 
-	// The map selection: the mouse shown for it and hidden after.
+	// The map selection: the mouse shown for it and hidden after; stage 1
+	// has a movie, so its first choice (stage 2) is taken.
 	fresh(0);
+	spoil = true;
+	ScenarioClass::WasGameSaved = true;
 	Do_Win();
-	Check("win: the map selection", selected == 1 && chosen == 0 && mouseAtSelection == "FRHS");
+	Check("win: the map selection", std::strcmp(scenario.FileName, "w23pnext") == 0 && scenario.Stage == 1
+		&& !ScenarioClass::WasGameSaved);
 	Check("win: the map selection: the mouse", mouse.log == "FRHSHSS" && told == 4 && scenario.TechLevel == 5);
 
 	// A campaign recording played back: no input, no score, no choice;
@@ -287,7 +382,7 @@ int main()
 	Unsorted::RecordingFlag = 2;
 	CopyProtection::ProtectedData = Bad;
 	Do_Win();
-	Check("win: a recording", told == 0 && scored == 0 && chosen == 0 && selected == 0 && mouse.log == "FRHSS"
+	Check("win: a recording", told == 0 && scored == 0 && !chosen() && mouse.log == "FRHSS"
 		&& scenario.TechLevel == 5 && !Game::IsActive);
 
 	// A LAN game, no game mode: the network left, the score words zeroed
@@ -313,10 +408,13 @@ int main()
 	};
 	network(3, 3);
 	Do_Win();
-	Check("win: LAN: the network left", waited == 1);
+	Check("win: LAN: the network left", syncs() == 5);
 	Check("win: LAN: the score screen, zeroed first", mpScored == 1 && scoreZeroed && Game::NetworkText[0] == 0);
+	Check("win: LAN: the score art let go", !OwnerDraw::EndScoreArtLoaded);
 	Check("win: LAN: counted, the column held", session.unknown_2344 == 11 && session.ScoreColumn == 3);
-	Check("win: LAN: the end", !Game::IsActive && !WOL::IsAway && mouse.log == "FRH" && told == 0 && scored == 0);
+	// The wait's input check and its callback pump the messages once each
+	// (InputManagerClass::Check, the LAN's global channel).
+	Check("win: LAN: the end", !Game::IsActive && !WOL::IsAway && mouse.log == "FRH" && told == 2 && scored == 0);
 	Check("win: LAN: the away flag untouched until the end", awayAtScore);
 
 	// With a game mode that does not go on: slot 2, 42, then 41 with 1.
@@ -329,7 +427,7 @@ int main()
 	network(3, 1);
 	session.MPGameMode = &mode;
 	Do_Lose();
-	Check("lose: the game mode's slots", mode.log == "8A4" && mode.leaving == 0 && waited == 1 && mpScored == 1);
+	Check("lose: the game mode's slots", mode.log == "8A4" && mode.leaving == 0 && syncs() == 5 && mpScored == 1);
 	Check("lose: counted, the end", session.unknown_2344 == 11 && session.ScoreColumn == 2 && !Game::IsActive
 		&& !WOL::IsAway && mouse.log == "FRH");
 
@@ -338,19 +436,19 @@ int main()
 	session.MPGameMode = &mode;
 	Unsorted::RecordingFlag = 2;
 	Do_Win();
-	Check("win: LAN recording", waited == 0 && mpScored == 0 && session.unknown_2344 == 10 && mode.log == "4"
+	Check("win: LAN recording", syncs() == 0 && mpScored == 0 && session.unknown_2344 == 10 && mode.log == "4"
 		&& mode.leaving == 1 && Game::NetworkText[0] == 0 && !Game::IsActive);
 	network(3, 3);
 	session.MPGameMode = &mode;
 	Unsorted::RecordingFlag = 2;
 	Do_Lose();
-	Check("lose: LAN recording", waited == 0 && mpScored == 0 && session.unknown_2344 == 10 && mode.log == "4"
+	Check("lose: LAN recording", syncs() == 0 && mpScored == 0 && session.unknown_2344 == 10 && mode.log == "4"
 		&& mode.leaving == 0);
 
 	// An Internet game: away during the score screen, not after.
 	network(4, 0);
 	Do_Win();
-	Check("win: Internet: away for the score", awayAtScore && mpScored == 1 && !WOL::IsAway && waited == 1);
+	Check("win: Internet: away for the score", awayAtScore && mpScored == 1 && !WOL::IsAway && syncs() == 5);
 	network(4, 0);
 	Do_Lose();
 	Check("lose: Internet: away for the score", awayAtScore && mpScored == 1 && !WOL::IsAway);
@@ -363,11 +461,13 @@ int main()
 	CopyProtection::ProtectedData = Bad;
 	Do_Win();
 	Check("win: going on: slots 2, 42, 43", mode.log == "8AC" && mode.leaving == 99);
-	Check("win: going on: the campaign's way", told == 2 && scored == 1 && mouse.log == "FRHS" && !Game::IsActive
+	Check("win: going on: the campaign's way (the wait's two pumps first)", told == 4 && scored == 1 && mouse.log == "FRHS" && !Game::IsActive
 		&& !WOL::IsAway);
 
 	session.GameMode = 0;
 	session.MPGameMode = nullptr;
+	Game::SpecialDialog = 0;
+	Game::Network::FrameSyncCount = 0;
 	Unsorted::RecordingFlag = 0;
 	CopyProtection::ProtectedData = nullptr;
 	SessionClass::PausedLevels = savedLevels;
@@ -376,6 +476,19 @@ int main()
 	WWMouseClass::Instance = nullptr;
 	InputManagerClass::Instance = nullptr;
 	ScenarioClass::Instance = savedScenario;
+	ScoreDialog = nullptr;
+	Platform::FindResourceHandler = nullptr;
+	Platform::ClientRectHandler = nullptr;
+	OwnerDraw::FrameLoaded = false;
+	OwnerDraw::EndScoreArtLoaded = false;
+	DSurface::Hidden = savedHidden;
+	MSFont::InstanceCount = savedFonts;
+	std::remove("MAPSELMD.INI");
+	if (chdir("..") != 0) {
+		std::printf("FAIL no way back\n");
+		return 1;
+	}
+	::rmdir("w23a_p_scenarioend_test.d");
 	if (failures == 0) {
 		std::printf("w23a_p_scenarioend: ok\n");
 	}

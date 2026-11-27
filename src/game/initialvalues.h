@@ -2455,7 +2455,7 @@ inline constexpr int g_8b3d7c = 0; // gamemd 0x4d3140
 inline constexpr int g_8b3d80 = 0; // gamemd 0x4d3140
 // 0x8b3d84
 inline constexpr int g_8b3d84 = 0; // gamemd 0x4d3140
-// 0x8b3d88: also declared in src/foot/footapproach.cpp, src/foot/footclass.cpp, src/foot/footclass.h, src/foot/footclick.cpp, src/foot/footguard.cpp, src/foot/footmissions.cpp, src/foot/footmouse.cpp, src/foot/footpath.cpp, src/foot/footpatrol.cpp, src/foot/footposition.cpp, src/foot/footslots.cpp, src/foot/footweeds.cpp
+// 0x8b3d88: also declared in src/foot/footapproach.cpp, src/foot/footclass.cpp, src/foot/footclass.h, src/foot/footclick.cpp, src/foot/footguard.cpp, src/foot/footmissions.cpp, src/foot/footmouse.cpp, src/foot/footpath.cpp, src/foot/footpatrol.cpp, src/foot/footposition.cpp, src/foot/footslots.cpp, src/foot/foottiberiumpick.cpp, src/foot/footweeds.cpp
 inline constexpr short g_8b3d88 = 0; // gamemd 0x4d30f0
 // 0x8b3d8a
 inline constexpr short g_8b3d8a = 0; // gamemd 0x4d30f0
@@ -3885,7 +3885,7 @@ inline constexpr int g_abe2f4 = 0; // gamemd 0x58b720
 inline constexpr int g_abe2f8 = 0; // gamemd 0x58b720
 // 0xabe2fc: also declared in src/mapseed/rmgcells.h, src/mapseed/rmgwater.cpp
 inline constexpr int g_abe2fc = 0; // gamemd 0x58b720
-// 0xabe300: also declared in src/mapseed/rmgcells.cpp, src/mapseed/rmgcells.h, src/mapseed/rmgstarts.cpp
+// 0xabe300: also declared in src/mapseed/rmgcells.cpp, src/mapseed/rmgcells.h, src/mapseed/rmgdialog.cpp, src/mapseed/rmgstarts.cpp
 inline constexpr short g_abe300 = 0; // gamemd 0x58b6d0
 // 0xabe302
 inline constexpr short g_abe302 = 0; // gamemd 0x58b6d0
@@ -4651,7 +4651,7 @@ inline constexpr int g_abfeb8 = 128; // gamemd 0x5d8f50
 inline constexpr int g_abfebc = 128; // gamemd 0x5d8f50
 // 0xabfec0
 inline constexpr int g_abfec0 = 0; // gamemd 0x5d8f50
-// 0xabfec8: also declared in src/session/netsharepreview.cpp, src/session/sessionsettings.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp, src/wol/matchrequest.cpp, src/wol/sinkoptions.cpp
+// 0xabfec8: also declared in src/session/netsharepreview.cpp, src/session/sessionsettings.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp, src/wol/matchrequest.cpp, src/wol/setupprocs.cpp, src/wol/sinkoptions.cpp
 inline constexpr int g_abfec8 = 0; // gamemd 0x5d8f90
 // 0xabfecc: also declared in src/winsock/firewallhelperclass.h
 inline constexpr int g_abfecc = 0; // gamemd 0x5d8f90
@@ -5055,9 +5055,9 @@ inline constexpr short g_ac492a = 0; // gamemd 0x629120
 inline constexpr double g_ac4938 = 0x1.0c152382d7365p+0; // gamemd 0x629010
 // 0xac4948: also declared in src/parasite/parasiteclass.cpp
 inline constexpr int g_ac4948 = 0; // gamemd 0x629130
-// 0xac494c
+// 0xac494c: also declared in src/parasite/parasiteclass.cpp
 inline constexpr int g_ac494c = 0; // gamemd 0x629130
-// 0xac4950
+// 0xac4950: also declared in src/parasite/parasiteclass.cpp
 inline constexpr int g_ac4950 = 0; // gamemd 0x629130
 // 0xac4960 = 0.7853981633974483: bits 0x3fe921fb54442d18; from [0x7ef818]=0.017453292519943295 * [0x7e1720]=45.0
 inline constexpr double g_ac4960 = 0x1.921fb54442d18p-1; // gamemd 0x628ff0
@@ -6043,11 +6043,11 @@ inline constexpr int g_b0b5b0 = 0; // gamemd 0x6af100
 inline constexpr int g_b0b5b4 = 0; // gamemd 0x6af100
 // 0xb0b5b8: also declared in src/spawn/slavemanagerclass.cpp, src/spawn/slavemanagerclass.h
 inline constexpr short g_b0b5b8 = 0; // gamemd 0x6af0b0
-// 0xb0b5ba
+// 0xb0b5ba: also declared in src/spawn/slavemanagerclass.cpp
 inline constexpr short g_b0b5ba = 0; // gamemd 0x6af0b0
 // 0xb0b5c8 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f3150]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b0b5c8 = 0x1.0c152382d7365p+0; // gamemd 0x6aefa0
-// 0xb0b5d8
+// 0xb0b5d8: also declared in src/spawn/slavemanagerclass.cpp
 inline constexpr int g_b0b5d8 = 0; // gamemd 0x6af0c0
 // 0xb0b5dc
 inline constexpr int g_b0b5dc = 0; // gamemd 0x6af0c0
@@ -6055,7 +6055,7 @@ inline constexpr int g_b0b5dc = 0; // gamemd 0x6af0c0
 inline constexpr int g_b0b5e0 = 0; // gamemd 0x6af0c0
 // 0xb0b608 = 0.7853981633974483: bits 0x3fe921fb54442d18; from [0x7f3150]=0.017453292519943295 * [0x7e1720]=45.0
 inline constexpr double g_b0b608 = 0x1.921fb54442d18p-1; // gamemd 0x6aef80
-// 0xb0b618
+// 0xb0b618: also declared in src/spawn/slavemanagerclass.cpp
 inline constexpr int g_b0b618 = 128; // gamemd 0x6af0e0
 // 0xb0b61c
 inline constexpr int g_b0b61c = 128; // gamemd 0x6af0e0
@@ -10582,7 +10582,7 @@ extern int g_ac4988;
 extern double g_ac4940;
 // 0xac4958 = Math::atan(((double)([0xac4988] + [0xac4988]) / [0xac4930])) (0x6290c0)
 extern double g_ac4958;
-// 0xac497c = ftol(((double)([0xac4988] * 4) + 0.5)) (0x6290f0)
+// 0xac497c = ftol(((double)([0xac4988] * 4) + 0.5)) (0x6290f0); also declared in src/parasite/parasiteclass.cpp
 extern int g_ac497c;
 // 0xac49b8 = Math::sqrt(131072.0) (0x62b3d0)
 extern double g_ac49b8;

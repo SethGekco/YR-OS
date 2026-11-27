@@ -945,6 +945,22 @@ unsigned NetShare::HashWideName(WideWstring const & name)
 	return hash;
 }
 
+// gamemd 0x5EA2A0 NetShare::ShowAcceptMarks(HWND) (?)
+void NetShare::ShowAcceptMarks(void * dialog)
+{
+	for (int row = 0; row < 8; ++row) {
+		void * const control = Platform::Get_Dialog_Item(dialog, RowAcceptControl(row)); // 0x7E14A8; the ids inline
+		NodeNameType * const node = SessionClass::Instance.PlayerRowNodes[row]; // 0xA8DA90
+		BSurface * picture = nullptr;
+		if (IsPlayerNode(node) && SameName(node->Name, Game::NetworkText)) { // inline; 0x7CA5D3, 0xA8D610
+			picture = PCX::Instance.GetSurface("wolhost.pcx", nullptr); // 0x6BA140 on 0xAC4848; 0x8316CC -> 0x81B2B8
+		} else if (RowIsSettled(row)) { // inline
+			picture = PCX::Instance.GetSurface("wolacpt.pcx", nullptr); // 0x8316D0 -> 0x81B2AC
+		}
+		OwnerDraw::SetStaticPCX(control, picture); // 0x603D30
+	}
+}
+
 // ---- Wave 21a (lobby pass): the rows' combos and the lobby's refresh -----
 
 namespace {
@@ -992,25 +1008,6 @@ void Keep_Text(char * old, std::size_t oldSize, char const * now)
 	// lands in (a text of the eight rows fits).
 	std::strncpy(old, now, oldSize - 1);
 	old[oldSize - 1] = '\0';
-}
-
-// The accept marks of the eight rows (inline twice in 0x5EA3E0): each row's
-// accept control (RowAcceptControl) shows the host picture when its node
-// is a player's named Game::NetworkText (wcscmp), else the accept picture
-// when the row is settled (RowIsSettled), else none.
-void Show_Accept_Marks(void * dialog)
-{
-	for (int row = 0; row < 8; ++row) {
-		void * const control = Platform::Get_Dialog_Item(dialog, NetShare::RowAcceptControl(row)); // 0x7E14A8; 0x5EAAD0
-		NodeNameType * const node = SessionClass::Instance.PlayerRowNodes[row]; // 0xA8DA90
-		BSurface * picture = nullptr;
-		if (NetShare::IsPlayerNode(node) && SameName(node->Name, Game::NetworkText)) { // 0x5E93F0; 0x7CA5D3, 0xA8D610
-			picture = PCX::Instance.GetSurface("wolhost.pcx", nullptr); // 0x6BA140 on 0xAC4848; 0x8316CC -> 0x81B2B8
-		} else if (NetShare::RowIsSettled(row)) { // 0x5EA8E0 (its answer compared with 1)
-			picture = PCX::Instance.GetSurface("wolacpt.pcx", nullptr); // 0x8316D0 -> 0x81B2AC
-		}
-		OwnerDraw::SetStaticPCX(control, picture); // 0x603D30
-	}
 }
 
 // Each row's flag (GDlgSupp::SideIcon of RowCountry) on its column E
@@ -1221,7 +1218,7 @@ void NetShare::RefreshRows(void * dialog, bool full)
 		SelectRowColors(dialog); // the same steps inline (RowOfFirstNode 0x5E8D40, RowColor 0x5EA9B0)
 		SelectRowStarts(dialog); // inline (RowStart 0x5EAA10, SelectStart 0x4E5480)
 		SelectRowTeams(dialog);  // inline (RowTeam 0x5EAA70, SelectTeam 0x4E5ED0)
-		Show_Accept_Marks(dialog);
+		ShowAcceptMarks(dialog); // the same steps inline
 		if (session.GameMode == 4) { // 0xA8B238
 			WOL::Show_Row_Pings(); // 0x7A0E50
 		}
@@ -1230,7 +1227,7 @@ void NetShare::RefreshRows(void * dialog, bool full)
 	}
 
 	Mode_Rows_Shown(dialog);
-	Show_Accept_Marks(dialog);
+	ShowAcceptMarks(dialog); // inline
 	// The rows' names: the combos filled again when they changed. wcscpy
 	// (0x7CA489) of RowsText into LastRowsText; deliberate guard: cut to
 	// LastRowsText (eight rows' names fit).

@@ -12,6 +12,7 @@
 #include "copyprotection/copyprotection.h"
 #include "display/displayclass.h"
 #include "evade/evadeclass.h"
+#include "event/exitwait.h"
 #include "game/game.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
@@ -69,7 +70,7 @@ void Leave_Game()
 {
 	SessionClass const & session = SessionClass::Instance; // 0xA8B238
 	if (session.GameMode != 0 && session.GameMode != 5 && (Unsorted::RecordingFlag & 2) == 0) { // 0xA8D5F8
-		Seam::Wait_To_Exit_Game(); // 0x648350
+		NetQueue::Wait_To_Exit_Game(); // 0x648350
 		Disconnect_Gracefully();   // 0x55CF10
 	}
 	Game::ScenarioStarted = false;    // 0xA8ED5C

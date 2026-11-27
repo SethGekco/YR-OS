@@ -7,7 +7,7 @@
 
 // (?) The player won. Both functions begin the same way: a network or
 // skirmish game that is not a recording played back leaves the network
-// (Seam::Wait_To_Exit_Game, Disconnect_Gracefully); Game::ScenarioStarted
+// (NetQueue::Wait_To_Exit_Game, Disconnect_Gracefully); Game::ScenarioStarted
 // and Unsorted::TacticalActive are cleared, the scenario's ElapsedTimer
 // stopped (its running ticks added); the in-game movies stopped, the
 // mouse let go (WWMouse slot 16 on DSurface::Hidden, ReleaseMouse), the

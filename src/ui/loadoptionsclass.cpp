@@ -80,10 +80,16 @@ LoadOptionsClass::LoadOptionsClass()
 // gamemd 0x55A0D0 LoadOptionsClass::~LoadOptionsClass() (deleting)
 LoadOptionsClass::~LoadOptionsClass()
 {
-	for (int index = 0; index < FileEntries.Count; ++index) {
-		delete FileEntries.Items[index]; // 0x7C8B3D
+	ClearEntries(); // the same steps inline; the vector's own destructor follows in line
+}
+
+// gamemd 0x559670 LoadOptionsClass::ClearEntries() (?)
+void LoadOptionsClass::ClearEntries()
+{
+	for (int index = 0; index < FileEntries.Count; ++index) { // +0x30
+		delete FileEntries.Items[index]; // +0x24; 0x7C8B3D
 	}
-	FileEntries.Clear(); // slot 3; the vector's own destructor follows in line
+	FileEntries.Clear(); // slot 3 (+0x0C) of the vector at +0x20
 }
 
 // gamemd 0x559D60 LoadOptionsClass::LoadMission(char const *)
@@ -539,10 +545,7 @@ void LoadOptionsClass::FillList(void * list)
 {
 	alignas(NetShare::ListCell) unsigned char storage[sizeof(NetShare::ListCell)];
 	NetShare::ListCell & cell = *OwnerDraw::Construct_List_Cell(storage); // 0x600630
-	for (int index = 0; index < FileEntries.Count; ++index) { // +0x30
-		delete FileEntries.Items[index]; // +0x24; 0x7C8B3D
-	}
-	FileEntries.Clear(); // slot 3
+	ClearEntries(); // inline
 
 	if (Mode == 2) {
 		// The new save's entry first.
@@ -856,10 +859,7 @@ bool LoadOptionsClass::Process()
 		}
 	} while (Result == -1);
 
-	for (int index = 0; index < FileEntries.Count; ++index) {
-		delete FileEntries.Items[index]; // 0x7C8B3D
-	}
-	FileEntries.Clear(); // slot 3
+	ClearEntries(); // inline
 	UI::EndDialog(dialog); // 0x622720
 	return Result == 0x40F;
 }

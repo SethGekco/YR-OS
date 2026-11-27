@@ -35,8 +35,8 @@ struct SlaveControl
 // AbstractClass (0x24 bytes) followed by the fields below; of the embedded
 // DynamicVectorClass<SlaveControl*> SlaveNodes at +0x38 only Items and
 // Count are declared. The vtable at 0x7F31F8 has AbstractClass's 24 slots.
-// Not converted, answering AbstractClass's body meanwhile (MERGE): Update
-// 0x6AF5F0 (slot 23, waits for 0x6AF6C0 and 0x6AFD60).
+// Since wave 23b Update 0x6AF5F0 (slot 23) and its 0x6AF6C0, 0x6AFD60 and
+// 0x6B04C0 are converted.
 class SlaveManagerClass : public AbstractClass
 {
 public:
@@ -171,6 +171,82 @@ public:
 	// miner's base being sold (BuildingClass::Mission_Selling) calls it.
 	void Relocate();
 
+	// Slot 23 (+0x5C): once every 10 frames (RespawnTimer, started again
+	// with 10 when its time is up; nothing while it runs) a manager with an
+	// owner runs its slaves (UpdateSlaves) and then its miner
+	// (UpdateMiner).
+	void Update() override;
+
+	// (?) The slaves' frame (0x6AF6C0), node by node from the first (the
+	// count read again after each). A node without a slave that is not
+	// Dead turns Dead with its respawn countdown started (RegenRate). Then
+	// by the node's state:
+	// - ScanningForTiberium: ore within [General] SlaveMinerSlaveScan
+	//   (leptons over 256, toward zero) of the slave (slot 206, 0): the
+	//   slave is sent to its cell (slot 288, true), queues Move and the node
+	//   turns MovingToTiberium; none: the slave drops its archive target,
+	//   is sent home (HomeCell) the same way and the node turns
+	//   BringingItBack.
+	// - MovingToTiberium: on ore land (the slave's cell, IsTiberiumLand) it
+	//   queues Harvest and the node turns Harvesting; without a destination
+	//   the node turns ScanningForTiberium.
+	// - Harvesting: fully loaded, the slave keeps its cell as archive
+	//   target, is sent home, queues Move, and the node turns
+	//   BringingItBack; off ore land it queues Guard, and when not
+	//   harvesting any more, the node turns ScanningForTiberium.
+	// - BringingItBack: at home (its map cell is HomeCell) without a
+	//   destination it unloads to the owner (UnloadTiberiumTo), leaves the
+	//   map (slot 53) and the node turns Respawning, the countdown started
+	//   with ReloadRate; otherwise without a destination, or with one whose
+	//   cell is more than [General] ApproachTargetResetMultiplier cells
+	//   from home (Magnitude of the difference as a short), it is sent home
+	//   again (slot 288, Move).
+	// - Respawning: when the countdown is up the slave is healed to its
+	//   type's Strength (Health and EstimatedHealth) and the node turns
+	//   Unknown.
+	// - Dead: when the countdown is up a new slave is made (CreateSlave).
+	// Named by behavior.
+	void UpdateSlaves();
+
+	// (?) The miner's frame (0x6AFD60), by State:
+	// - Ready: a building owner neither being sold nor built turns
+	//   ScanningAgain.
+	// - Scanning: a vehicle owner with a destination turns Travelling;
+	//   else ore within SlaveMinerLongScan of the owner (slot 206, 1) with a
+	//   deploy cell near it (NearByDeployCell): the owner is sent there
+	//   (slot 288, true), queues Move, and the manager turns Travelling;
+	//   none: Ready, the last scan now.
+	// - Travelling: a vehicle owner that has arrived (no destination)
+	//   deploys (TryToDeploy): Working; it cannot: Deploying, the respawn
+	//   timer started with 30. Not a vehicle: Ready, the last scan now.
+	// - Deploying: a vehicle owner deploys: Working, cannot: Scanning; not
+	//   a vehicle: Ready, the last scan now.
+	// - Working: a building owner in a state animation other than 0
+	//   (BState) turns ScanningAgain; a vehicle owner not deploying whose
+	//   current mission is Guard turns Travelling.
+	// - ScanningAgain: a vehicle owner turns Ready, the last scan now. For
+	//   another, with no ore within SlaveMinerShortScan: the ore within
+	//   SlaveMinerLongScan, the deploy cell near it, and the miner is sold
+	//   to move on (unknown_bool_4F8 set, its cell its archive target,
+	//   mission Selling queued, PackingUp) when SlaveMinerScanCorrection
+	//   (over 256) plus the deploy cell's distance from the ore is below
+	//   the owner's distance from it (both Ftol of the square root, as
+	//   shorts). Unless PackingUp, the slaves are put down (DeploySlaves).
+	// - PackingUp: a vehicle owner's slaves guard and it turns Scanning.
+	// Every state change but those to Ready plans no further scan
+	// (LastScanFrame 0x7FFFFFFF). The owner is not checked for null on
+	// three paths (the original calls through null). Named by behavior.
+	void UpdateMiner();
+
+	// (?) The slaves put down at home (0x6B04C0), from the last node: an
+	// Unknown node whose HomeCell is not the zero cell and whose cell
+	// centre has an infantry spot (MapClass::PickInfantrySublocation, the
+	// two "none" answers 0,0,0 and 128,128,0 skipped) puts its slave there
+	// (slot 54, facing 0); when that works the slave scatters from the
+	// owner's position (slot 93, both flags set) and the node turns
+	// ScanningForTiberium. Named by behavior.
+	void DeploySlaves();
+
 	// (?) Every living slave guards (0x6B0490; wave 22u): from the last
 	// node to the first, a node that is not Dead and has a slave sends it
 	// to guard (slot 244). Relocate, Deploy and the others hold the same
@@ -230,6 +306,6 @@ public:
 // (?) The length of a cell offset (0x6B1A70; wave 22u, a __thiscall on the
 // CellStruct): the square root (Math::sqrt) of X squared plus Y squared,
 // the x87 work chopped, truncated to an int (the 64-bit _ftol's low
-// word). Its one caller is the slave manager's 0x6AF6C0 (not converted). Named
+// word). Its one caller is the slave manager's 0x6AF6C0 (UpdateSlaves). Named
 // by behavior, after Point2D's Magnitude (0x4C1B50).
 int Magnitude(CellStruct const & cell);

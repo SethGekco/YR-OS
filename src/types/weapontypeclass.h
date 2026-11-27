@@ -68,6 +68,24 @@ public:
 	// gamemd 0x7730E0 WeaponTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::WeaponType; }
 
+	// Slot 25 (+0x64): the weapon's section (its ID). Not
+	// AbstractTypeClass's (Name and UIName are not read): the INI's section
+	// cache is reset and the section must exist (false without it). Every
+	// key reads with the field as its default, in the executable's order:
+	// the flags and numbers; Speed as a percentage in 256ths
+	// (ReadPercent256: 0 .. 100 kept, then times 256 / 100, at most 255),
+	// Range and MinimumRange in cells as leptons (ReadLeptons); the sound
+	// lists Report and DownReport (ReadSoundList, the list the default);
+	// Anim, a comma-separated list of animation types (FindOrAllocate,
+	// "none" passed over) that replaces the list when there is a value;
+	// the three single animations, the laser colours (Read3Bytes), the
+	// laser's duration (an integer kept as a byte) and the rest of the
+	// flags; AttachedParticleSystem (19 characters at most: found or made
+	// by ParticleSystemTypeClass::FindIndexOrAllocate, kept without a
+	// value); Warhead and Projectile (FindOrAllocate, kept without a
+	// value). True.
+	bool LoadFromINI(INIClass * ini) override;
+
 	// Slot 13 (+0x34): AbstractTypeClass's part, then the keys that decide
 	// the game (the projectile and the warhead by their ids, the sound and
 	// animation lists by their counts) in the executable's order.

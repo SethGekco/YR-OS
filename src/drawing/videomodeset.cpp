@@ -6,7 +6,6 @@
 #include "graphics/surface.h"
 #include "platform/ddrawmode.h"
 #include "platform/window.h"
-#include "runtime/pending.h"
 
 #include <cstdio>
 
@@ -260,8 +259,45 @@ void Release_Direct_Draw()
 	Platform::DirectDraw = nullptr;
 }
 
-// pending 0x4A4130 Video_Memory_Size() (?)
+// gamemd 0x4A4130 Video_Memory_Size() (?)
 unsigned Video_Memory_Size()
 {
-	return Pending::Call<unsigned>(0x4A4130);
+	bool made = false;
+	if (Platform::DirectDraw == nullptr) { // 0x8A0094
+		int const created = Platform::DirectDrawCreate(&Platform::DirectDraw); // 0x7C89D4
+		if (created == Platform::DD_OK) {
+			made = true;
+		} else {
+			Report_DirectDraw_Error(created); // the handler (0x8A00B0) or the box, in line
+			Platform::DirectDraw = nullptr;
+		}
+	}
+	unsigned size = 0;
+	if (Platform::DirectDraw != nullptr) {
+		Platform::DDCaps caps{};
+		caps.Size = 0x13C;
+		if (Platform::DirectDraw->GetCaps(&caps, nullptr) == Platform::DD_OK) { // +0x2C
+			size = caps.VidMemTotal; // +0x3C
+			// "DDraw returnded actual VRAM of %d (%dMb)" (0x4068E0, dropped).
+			Platform::DDSurfaceDesc desc{};
+			desc.Size = 0x6C;
+			if (Platform::GetDisplayMode(Platform::DirectDraw, &desc) == Platform::DD_OK) { // +0x30
+				// "Current display size is %dx%dx%d, pitch %d" (dropped).
+				// The screen's own bytes are added back.
+				size += (desc.PixelFormat.RGBBitCount >> 3) * desc.Width * desc.Height; // +0x54, +0x0C, +0x08
+			}
+			// Rounded to whole megabytes, up from 0xE0000 past one.
+			size = (size + 0x20000) & 0xFFF00000u;
+			// "Adjusted VRAM size is %d bytes (%dMb)" (dropped).
+		}
+	}
+	if (made && Platform::DirectDraw != nullptr) {
+		auto const left = static_cast<int>(Platform::ReleaseDirectDraw(Platform::DirectDraw)); // +0x08
+		if (left != 0) {
+			// Quirk kept: the references left reported as an error code.
+			Report_DirectDraw_Error(left);
+		}
+		Platform::DirectDraw = nullptr;
+	}
+	return size;
 }

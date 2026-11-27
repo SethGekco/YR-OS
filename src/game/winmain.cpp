@@ -46,8 +46,8 @@
 #include "runtime/blowstraw.h"
 #include "runtime/classfactories.h"
 #include "runtime/gamenew.h"
-#include "runtime/pending.h"
 #include "session/sessionclass.h"
+#include "shell/mainwindow.h"
 #include "shell/msengine.h"
 #include "sidebar/sidebarclass.h"
 #include "text/stringtable.h"
@@ -460,23 +460,11 @@ int Game::Unhandled_Exception_Filter(void const * pointers)
 	return Exceptions::Exception_Handler(exception->Record->Code, exception); // a jump to 0x4C8FE0
 }
 
-// pending 0x48CCC0 Game::Main_Game(int, char * *) (?)
-void Game::Main_Game(int argc, char ** argv)
-{
-	return Pending::Call<void>(0x48CCC0, argc, argv);
-}
+// (Game::Main_Game 0x48CCC0 is converted in game/maingame.cpp; wave 23b.)
 
-// pending 0x6BB390 Game::Register_Server() (?)
-void Game::Register_Server()
-{
-	return Pending::Call<void>(0x6BB390);
-}
-
-// pending 0x777C30 Game::Create_Main_Window(HINSTANCE, int, int, int) (?)
-void Game::Create_Main_Window(void * instance, int show, int width, int height)
-{
-	return Pending::Call<void>(0x777C30, instance, show, width, height);
-}
+// (0x6BB390 and 0x777C30 had forwarders here; converted in wave 23b by the
+// upper range as MainWindow::Register_Server and MainWindow::Create,
+// shell/mainwindow.h, which WinMain calls directly.)
 
 // gamemd 0x6BB9A0 System::WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 int System::WinMain(void * instance, void * previous, char * commandLine, int show)
@@ -648,7 +636,7 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 		object.Release(); // 0x6C61C0
 	}
 
-	Game::Register_Server(); // 0x6BB390
+	MainWindow::Register_Server(); // 0x6BB390; its answer (0) not looked at
 
 	unsigned long number = 0;
 	Platform_CoRegisterClassObject(ApplicationClassId, &TiberianSunClassFactory::Instance, &Create_Automation_Object,
@@ -792,7 +780,7 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 
 	if (Game::AllowModeToggle) {
 		// The window at 640 x 480 whatever the settings say.
-		Game::Create_Main_Window(instance, show, 640, 480); // 0x777C30
+		MainWindow::Create(instance, show, 640, 480); // 0x777C30
 		Prep_Direct_Draw(); // 0x4A3FD0
 		if (DSurface::WindowedMode) { // 0x89F978
 			Set_Windowed_Size(640, 480);
@@ -804,7 +792,7 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 			}
 		}
 	} else {
-		Game::Create_Main_Window(instance, show, options.ShellWidth, options.ShellHeight); // +0x2C, +0x30
+		MainWindow::Create(instance, show, options.ShellWidth, options.ShellHeight); // +0x2C, +0x30
 		Prep_Direct_Draw();
 		if (DSurface::WindowedMode) {
 			Set_Windowed_Size(options.ShellWidth, options.ShellHeight);

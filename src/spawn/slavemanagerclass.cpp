@@ -747,3 +747,311 @@ int Magnitude(CellStruct const & cell)
 	double const y = static_cast<double>(cell.Y);
 	return FPU::Ftol(Math::sqrt(FPU::Chop_Add(FPU::Chop_Multiply(x, x), FPU::Chop_Multiply(y, y)))); // 0x4CAC40; 0x7C5F00
 }
+
+#include "unit/unitclass.h"
+
+namespace {
+
+bool Is_No_Cell(CellStruct const & cell)
+{
+	CellStruct const none = NoCell(); // 0xB0B5B8, 0xB0B5BA
+	return cell.X == none.X && cell.Y == none.Y;
+}
+
+// A timer's start as the executable writes it in line: the start frame and
+// the frames to run. The clock word gets an uninitialized stack word in the
+// original, which carries no data; it is left alone here.
+void Start_Timer(CDTimerClass & timer, int frames)
+{
+	timer.StartTime = Unsorted::CurrentFrame; // 0xA8ED84
+	timer.TimeLeft = frames;
+}
+
+// The cell under the home cell for a destination (MapClass::GetCellAt).
+CellClass * Home_Cell_Object(SlaveManagerClass const & manager)
+{
+	CellStruct home;
+	manager.HomeCell(&home); // 0x6B0690's arithmetic, in line in the original
+	return MapClass::Instance.GetCellAt(home); // 0x5657A0
+}
+
+} // namespace
+
+// gamemd 0x6AF5F0 SlaveManagerClass::Update()
+// RespawnTimer is the manager's own pace here (10 frames, 30 after a
+// failed deploy in UpdateMiner).
+void SlaveManagerClass::Update()
+{
+	if (RespawnTimer.GetTimeLeft() != 0) { // +0x50, in line
+		return;
+	}
+	Start_Timer(RespawnTimer, 10);
+	if (Owner != nullptr) { // +0x24
+		UpdateSlaves(); // 0x6AF6C0
+		UpdateMiner();  // 0x6AFD60
+	}
+}
+
+// gamemd 0x6AF6C0 SlaveManagerClass::UpdateSlaves() (?)
+// The slave is not checked for null past the first step (a node without
+// one is Dead by then, and the Dead case does not read it).
+void SlaveManagerClass::UpdateSlaves()
+{
+	for (int i = 0; i < SlaveNodes.Count; ++i) { // +0x48, read again each time round
+		SlaveControl * const node = SlaveNodes.Items[i]; // +0x3C
+		InfantryClass * const slave = node->Slave;
+		if (slave == nullptr && node->State != SlaveControl::Dead) {
+			// LostSlave's body in line: its `SlaveOwner = nullptr` is
+			// guarded by the (null) slave and never runs here.
+			node->Slave = nullptr;
+			node->State = SlaveControl::Dead;
+			Start_Timer(node->RespawnTimer, RegenRate); // +0x30
+		}
+		switch (node->State) {
+		case SlaveControl::ScanningForTiberium: {
+			CellStruct found;
+			CellStruct const ore = *slave->ScanForTiberium(&found, RulesClass::Instance->SlaveMinerSlaveScan / 256, 0); // +0x1784; slot 206
+			if (Is_No_Cell(ore)) {
+				slave->SetArchiveTarget(nullptr); // 0x70C610
+				slave->SetDestination(Home_Cell_Object(*this), true); // slot 288
+				slave->QueueMission(Mission::Move, false); // slot 122
+				node->State = SlaveControl::BringingItBack;
+			} else {
+				slave->SetDestination(MapClass::Instance.GetCellAt(ore), true);
+				slave->QueueMission(Mission::Move, false);
+				node->State = SlaveControl::MovingToTiberium;
+			}
+			break;
+		}
+		case SlaveControl::MovingToTiberium:
+			if (slave->GetCell()->IsTiberiumLand()) { // slot 111; 0x487DF0
+				slave->QueueHarvest(); // 0x522D00
+				node->State = SlaveControl::Harvesting;
+			} else if (slave->Destination == nullptr) { // +0x5A4
+				node->State = SlaveControl::ScanningForTiberium;
+			}
+			break;
+		case SlaveControl::Harvesting:
+			if (slave->IsFullyLoaded()) { // 0x522D30
+				slave->SetArchiveTarget(slave->GetCell());
+				slave->SetDestination(Home_Cell_Object(*this), true);
+				slave->QueueMission(Mission::Move, false);
+				node->State = SlaveControl::BringingItBack;
+			} else if (!slave->GetCell()->IsTiberiumLand()) {
+				slave->QueueGuard(); // 0x522D20
+				node->State = SlaveControl::ScanningForTiberium;
+			} else if (!slave->IsHarvesting()) { // 0x522FC0
+				node->State = SlaveControl::ScanningForTiberium;
+			}
+			break;
+		case SlaveControl::BringingItBack: {
+			// A destination whose cell is too far from home (the cell
+			// difference as 16-bit words, its Magnitude as a short).
+			bool tooFar = false;
+			if (slave->Destination != nullptr) {
+				CellStruct home;
+				HomeCell(&home);
+				CoordStruct where;
+				CellStruct const there = CellOfCoords(*slave->Destination->GetCoords(&where)); // slot 18
+				CellStruct const offset{static_cast<short>(there.X - home.X), static_cast<short>(there.Y - home.Y)};
+				tooFar = static_cast<short>(Magnitude(offset)) > RulesClass::Instance->ApproachTargetResetMultiplier; // 0x6B1A70; +0xDF8
+			}
+			CellStruct home;
+			HomeCell(&home);
+			CellStruct at;
+			CellStruct const here = *slave->GetMapCoords(&at); // slot 110
+			if (here.X == home.X && here.Y == home.Y && slave->Destination == nullptr) {
+				slave->UnloadTiberiumTo(Owner); // 0x522D50
+				slave->Limbo(); // slot 53
+				node->State = SlaveControl::Respawning;
+				Start_Timer(node->RespawnTimer, ReloadRate); // +0x34
+			} else if (slave->Destination == nullptr || tooFar) {
+				slave->SetDestination(Home_Cell_Object(*this), true);
+				slave->QueueMission(Mission::Move, false);
+			}
+			break;
+		}
+		case SlaveControl::Respawning:
+			if (node->RespawnTimer.GetTimeLeft() == 0) { // in line
+				slave->Health = slave->Type->Strength;          // +0x6C; +0x6C0, +0xA0
+				slave->EstimatedHealth = slave->Type->Strength; // +0x70
+				node->State = SlaveControl::Unknown;
+			}
+			break;
+		case SlaveControl::Dead:
+			if (node->RespawnTimer.GetTimeLeft() == 0) {
+				CreateSlave(node); // 0x6AF650
+			}
+			break;
+		default:
+			break;
+		}
+	}
+}
+
+// gamemd 0x6B04C0 SlaveManagerClass::DeploySlaves() (?)
+// The count is read once, the slave before the node's state. Deliberate
+// guard: an Unknown node without a slave (CreateSlave keeps a null one) is
+// passed over; the original calls Unlimbo through null.
+void SlaveManagerClass::DeploySlaves()
+{
+	for (int i = SlaveNodes.Count - 1; i >= 0; --i) { // +0x48, +0x3C
+		SlaveControl * const node = SlaveNodes.Items[i];
+		InfantryClass * const slave = node->Slave;
+		if (node->State != SlaveControl::Unknown) {
+			continue;
+		}
+		CellStruct home;
+		HomeCell(&home); // in line, the words added directly
+		if (Is_No_Cell(home)) {
+			continue;
+		}
+		CoordStruct centre;
+		CoordStruct const at = *MapClass::Instance.GetCellAt(home)->GetCoords(&centre); // 0x5657A0; slot 18
+		CoordStruct spot;
+		CoordStruct const where = *MapClass::PickInfantrySublocation(&spot, at, false); // 0x4ACA10
+		// The two "no spot" answers, the statics at 0xB0B5D8 and 0xB0B618.
+		if (where.X == InitialValues::g_b0b5d8 && where.Y == InitialValues::g_b0b5dc && where.Z == InitialValues::g_b0b5e0) {
+			continue;
+		}
+		if (where.X == InitialValues::g_b0b618 && where.Y == InitialValues::g_b0b61c && where.Z == InitialValues::g_b0b620) {
+			continue;
+		}
+		if (slave == nullptr) {
+			continue;
+		}
+		if (slave->Unlimbo(where, static_cast<DirType>(0))) { // slot 54
+			CoordStruct from;
+			slave->Scatter(*Owner->GetCoords(&from), true, true); // slot 18; slot 93
+			node->State = SlaveControl::ScanningForTiberium;
+		}
+	}
+}
+
+// gamemd 0x6AFD60 SlaveManagerClass::UpdateMiner() (?)
+// The owner is read anew for each test. A manager without an owner is not
+// expected here (Update calls this only with one): the original calls
+// through the null owner in Scanning, Working and ScanningAgain, and in
+// PackingUp; so does this.
+void SlaveManagerClass::UpdateMiner()
+{
+	switch (State) { // +0x5C
+	case Ready:
+		if (Owner != nullptr && Owner->WhatAmI() == AbstractType::Building) { // +0x24; slot 11
+			Mission const mission = Owner->CurrentMission; // +0xAC
+			if (mission != Mission::Selling && mission != Mission::Construction) {
+				State = ScanningAgain;
+				LastScanFrame = 0x7FFFFFFF; // +0x60
+			}
+		}
+		return;
+	case Scanning: {
+		if (Owner != nullptr && Owner->WhatAmI() == AbstractType::Unit
+			&& static_cast<FootClass *>(Owner)->Destination != nullptr) { // +0x5A4
+			State = Travelling;
+			LastScanFrame = 0x7FFFFFFF;
+			return;
+		}
+		CellStruct found;
+		CellStruct const ore = *Owner->ScanForTiberium(&found, RulesClass::Instance->SlaveMinerLongScan / 256, 1); // +0x1788; slot 206
+		if (!Is_No_Cell(ore)) {
+			CellStruct drop;
+			NearByDeployCell(&drop, ore); // 0x6B0300
+			if (!Is_No_Cell(drop)) {
+				Owner->SetDestination(MapClass::Instance.GetCellAt(drop), true); // 0x5657A0; slot 288
+				Owner->QueueMission(Mission::Move, false); // slot 122
+				State = Travelling;
+				LastScanFrame = 0x7FFFFFFF;
+				return;
+			}
+		}
+		State = Ready;
+		LastScanFrame = Unsorted::CurrentFrame; // 0xA8ED84
+		return;
+	}
+	case Travelling:
+		if (Owner == nullptr || Owner->WhatAmI() != AbstractType::Unit) {
+			State = Ready;
+			LastScanFrame = Unsorted::CurrentFrame;
+			return;
+		}
+		if (static_cast<FootClass *>(Owner)->Destination != nullptr) {
+			return; // still on its way
+		}
+		if (static_cast<UnitClass *>(Owner)->TryToDeploy()) { // 0x7393C0
+			State = Working;
+			LastScanFrame = 0x7FFFFFFF;
+			return;
+		}
+		// Quirk kept: the manager's own pace timer waits 30 frames.
+		State = Deploying;
+		Start_Timer(RespawnTimer, 30); // +0x50
+		LastScanFrame = 0x7FFFFFFF;
+		return;
+	case Deploying:
+		if (Owner == nullptr || Owner->WhatAmI() != AbstractType::Unit) {
+			State = Ready;
+			LastScanFrame = Unsorted::CurrentFrame;
+			return;
+		}
+		State = static_cast<UnitClass *>(Owner)->TryToDeploy() ? Working : Scanning;
+		LastScanFrame = 0x7FFFFFFF;
+		return;
+	case Working:
+		if (Owner->WhatAmI() == AbstractType::Building && static_cast<BuildingClass *>(Owner)->BState != 0) { // +0x534
+			State = ScanningAgain;
+			LastScanFrame = 0x7FFFFFFF;
+			return;
+		}
+		if (Owner != nullptr && Owner->WhatAmI() == AbstractType::Unit
+			&& !static_cast<FootClass *>(Owner)->IsDeploying // +0x68C
+			&& Owner->CurrentMission == Mission::Guard) { // +0xAC
+			State = Travelling;
+			LastScanFrame = 0x7FFFFFFF;
+		}
+		return;
+	case ScanningAgain: {
+		if (Owner != nullptr && Owner->WhatAmI() == AbstractType::Unit) {
+			State = Ready;
+			LastScanFrame = Unsorted::CurrentFrame;
+			return;
+		}
+		CellStruct found;
+		CellStruct const nearOre = *Owner->ScanForTiberium(&found, RulesClass::Instance->SlaveMinerShortScan / 256, 0); // +0x1780
+		if (Is_No_Cell(nearOre)) {
+			// No ore close by: the miner moves on when a deploy cell by the
+			// ore further off is nearer that ore, by more than the
+			// correction, than the miner is. Neither answer is checked for
+			// the zero cell. The distances are Magnitude's arithmetic
+			// (0x6B1A70) in line, through CellStruct::operator- (0x588C60).
+			CellStruct farFound;
+			CellStruct const ore = *Owner->ScanForTiberium(&farFound, RulesClass::Instance->SlaveMinerLongScan / 256, 1);
+			CellStruct drop;
+			NearByDeployCell(&drop, ore);
+			int const fromDrop = Magnitude(drop - ore);
+			CellStruct at;
+			int const fromOwner = Magnitude(*Owner->GetMapCoords(&at) - ore); // slot 110
+			if (RulesClass::Instance->SlaveMinerScanCorrection / 256 + static_cast<short>(fromDrop) < static_cast<short>(fromOwner)) { // +0x178C
+				Owner->unknown_bool_4F8 = true; // +0x4F8
+				Owner->SetArchiveTarget(Owner->GetCell()); // slot 111; 0x70C610
+				Owner->QueueMission(Mission::Selling, false);
+				State = PackingUp;
+				LastScanFrame = 0x7FFFFFFF;
+			}
+		}
+		if (State != PackingUp) {
+			DeploySlaves(); // 0x6B04C0
+		}
+		return;
+	}
+	case PackingUp:
+		if (Owner->WhatAmI() == AbstractType::Unit) {
+			All_Slaves_Guard(); // 0x6B0490
+			State = Scanning;
+			LastScanFrame = 0x7FFFFFFF;
+		}
+		return;
+	default:
+		return;
+	}
+}

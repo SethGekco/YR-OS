@@ -5,7 +5,9 @@
 #include "graphics/surface.h"
 #include "graphics/shpstruct.h"
 #include "drawing/shapedraw.h"
+#include "platform/crashprobe.h"
 #include "platform/mouse.h"
+#include "runtime/debuglog.h"
 #include "platform/sleep.h"
 #include "platform/thread.h"
 #include "platform/window.h"
@@ -260,10 +262,68 @@ void WWMouseClass::UpdateActive()
 	}
 }
 
-// pending 0x7B84F0 WWMouseClass::StartMouseThread() (?)
+// gamemd 0x7B8610 WWMouseClass::MouseThreadProc(MouseThreadClass *) (?)
+unsigned WWMouseClass::MouseThreadProc(void * parameter)
+{
+	MouseThreadClass & thread = *static_cast<MouseThreadClass *>(parameter);
+	thread.IsThreadCalled = 1; // +0x18
+	thread.IsStopped = 0;      // +0x08
+	if (thread.IsInactive != 0) { // +0x00
+		thread.IsStopped = 1;
+		return 0;
+	}
+	do {
+		// WaitForSingleObject on the mouse mutex for ten seconds; on a
+		// timeout (0x102) "Warning: Probable deadlock occurred on
+		// MouseMutex. %s, line %d" (wwmous.cpp, 0x4FD) is logged and the
+		// thread goes on. The host's lock never times out.
+		Platform::Mouse_Lock(); // 0xB78168
+		if (ActiveMouse != nullptr) { // 0xB78164
+			ActiveMouse->Update(); // 0x7BA090
+		}
+		Platform::Mouse_Unlock(); // ReleaseMutex
+		Platform::Sleep_For(static_cast<unsigned>(thread.Interval)); // 0x7E11F0; the low dword of +0x10
+		++thread.CallCount; // +0x04
+	} while (thread.IsInactive == 0);
+	thread.IsStopped = 1;
+	return 0;
+}
+
+// gamemd 0x7B84F0 WWMouseClass::StartMouseThread() (?)
 void WWMouseClass::StartMouseThread()
 {
-	return Pending::Call<void>(0x7B84F0);
+	if (MutexHandle == nullptr) { // 0xB78168
+		unsigned lastError = 0;
+		MutexHandle = Platform::Create_Mutex(nullptr, &lastError); // CreateMutexA 0x7E1248 (unnamed, not owned)
+	}
+	if (MouseThreadRunning != 0 || MutexHandle == nullptr) { // 0xB7816C
+		return;
+	}
+	MouseThreadClass & thread = Game::MouseThread; // 0xB78138
+	thread.IsInactive = 0;     // +0x00
+	thread.IsStopped = 0;      // +0x08
+	thread.IsThreadCalled = 0; // +0x18
+	thread.Interval = 0x10;    // +0x10 (its high dword +0x14 cleared)
+	thread.CallCount = 0;      // +0x04
+	thread.ThreadHandle = Platform::Thread_Create(0x1000, &MouseThreadProc, &thread, 0, &thread.ThreadID); // 0x7E11F8; +0x1C, +0x20
+	if (thread.ThreadHandle == nullptr) {
+		return;
+	}
+	MouseThreadRunning = 1;
+	if (Platform::Thread_SetPriority(thread.ThreadHandle, 0xF) == 0) { // 0x7E11FC; THREAD_PRIORITY_TIME_CRITICAL
+		char text[0x400];
+		Platform::Format_Message(Platform::Last_Error(), text, sizeof(text)); // 0x7E11C8, 0x7E1200
+		Debug::Log("Unable to change the priority of the mouse thread - %s\n", text); // 0x84E5A4
+		// The thread is asked nothing: it is waited for until it says it
+		// stopped (it only does once IsInactive is set), then for five
+		// seconds, and its handle closed.
+		while (thread.IsStopped == 0) { // read anew each time round
+			Platform::Sleep_For(0); // 0x7E11F0
+		}
+		Platform::Thread_Wait(thread.ThreadHandle, 5000); // 0x7E11DC
+		Platform::Thread_Close(thread.ThreadHandle);      // 0x7E11E0
+		MouseThreadRunning = 0;
+	}
 }
 
 // gamemd 0x7B86B0 WWMouseClass::StopMouseThread() (?)

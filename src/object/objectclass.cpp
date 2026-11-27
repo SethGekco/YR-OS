@@ -963,20 +963,7 @@ ObjectClass::~ObjectClass()
 	// The executable runs the two controllers' destructors (0x405C00) here;
 	// C++ runs them after this body. Nothing below touches them, so the
 	// result is the same.
-	if (LineTrailer != nullptr) {
-		// 0x556B30, the trail's destructor, called on a trail that is not
-		// freed (it stays in LineTrail::Array until DeleteAll): the trail
-		// forgets its owner, the owner its trail. Written out so the trail
-		// is not destroyed twice.
-		// The trail is held aside: its owner is normally this object, whose
-		// LineTrailer the first assignment clears.
-		LineTrail * const trail = LineTrailer;
-		if (trail->Owner != nullptr) {
-			trail->Owner->LineTrailer = nullptr;
-			trail->Owner = nullptr;
-		}
-		LineTrailer = nullptr;
-	}
+	ClearLineTrail(); // the same steps inline (0x556B30)
 	if (IsInLogic) {
 		LogicClass::Instance.RemoveObject(this);
 	}
@@ -1120,11 +1107,14 @@ bool ObjectClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	return true;
 }
 
-// gamemd 0x5F5280 ObjectClass::Disappear(bool)
-void ObjectClass::Disappear(bool permanently)
+// gamemd 0x5F3D90 ObjectClass::ClearLineTrail() (?)
+void ObjectClass::ClearLineTrail()
 {
-	if (LineTrailer != nullptr) {
-		// 0x556B30 on a trail that is not freed; see the destructor.
+	if (LineTrailer != nullptr) { // +0xA8
+		// 0x556B30, the trail's destructor, called on a trail that is not
+		// freed (it stays in LineTrail::Array until DeleteAll): the trail
+		// forgets its owner, the owner its trail. Written out so the trail
+		// is not destroyed twice.
 		// The trail is held aside: its owner is normally this object, whose
 		// LineTrailer the first assignment clears.
 		LineTrail * const trail = LineTrailer;
@@ -1134,6 +1124,12 @@ void ObjectClass::Disappear(bool permanently)
 		}
 		LineTrailer = nullptr;
 	}
+}
+
+// gamemd 0x5F5280 ObjectClass::Disappear(bool)
+void ObjectClass::Disappear(bool permanently)
+{
+	ClearLineTrail(); // the same steps inline (0x556B30)
 	HouseClass * const owner = GetOwningHouse();
 	bool keepSelected = false;
 	if (!permanently) {
