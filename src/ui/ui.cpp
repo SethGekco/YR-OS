@@ -8,6 +8,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
+#include "runtime/fixes.h"
 #include "shell/gamewindow.h"
 #include "sidebar/sidebarclass.h"
 #include "session/sessionclass.h"
@@ -55,8 +56,10 @@ void UI::FocusOnWindow(void * window)
 {
 	Platform::Show_Window(window, 1);        // 0x7E1498; SW_SHOWNORMAL
 	Platform::Set_Foreground_Window(window); // 0x7E14D0
-	// Deliberate guard: see the declaration.
-	if (InputManagerClass::Instance != nullptr) { // 0x87F770
+	// FIX UIFocusNoInputManager: the executable calls the input manager
+	// (0x87F770) unchecked, through null without one (here and in every
+	// dialog runner that pumps the same way); this skips the call then.
+	if (!Fixes::Enabled || InputManagerClass::Instance != nullptr) { // 0x87F770
 		InputManagerClass::Instance->DoSomething(); // 0x54F720
 	}
 }
@@ -120,7 +123,13 @@ int UI::GetDisplayRect(void * window, LTRBStruct * rect)
 	if (found == 0) {
 		return 0;
 	}
-	LTRBStruct client{};
+	LTRBStruct client; // what the stack held
+	if constexpr (Fixes::Enabled) {
+		// FIX UIDisplayRectOrigin: the executable reads its stack (garbage
+		// C++ cannot reproduce) for the origin when GetClientRect fails;
+		// this makes it (0, 0).
+		client = LTRBStruct{};
+	}
 	Platform::Get_Client_Rect(Game::hWnd, &client); // 0x7E14C4; 0xB73550
 	// ClientToScreen on the rectangle's address: its first corner only.
 	Point2D origin{client.Left, client.Top};
@@ -400,8 +409,7 @@ void * UI::BeginDialog(char const * name, Platform::DialogProc proc, std::intptr
 // gamemd 0x622720 UI::EndDialog(HWND)
 void UI::EndDialog(void * window)
 {
-	// Deliberate guard: see FocusOnWindow.
-	if (InputManagerClass::Instance != nullptr) { // 0x87F770
+	if (!Fixes::Enabled || InputManagerClass::Instance != nullptr) { // 0x87F770 (see FIX UIFocusNoInputManager)
 		InputManagerClass::Instance->DoSomething(); // 0x54F720
 	}
 	OwnerDraw::FadeDialog(window); // 0x608070; its answer unused
@@ -466,8 +474,7 @@ int UI::RunDialog(char const * name, Platform::DialogProc proc, OwnerDraw::Dialo
 	}
 	Platform::Show_Window(dialog, 1);        // 0x7E1498; SW_SHOWNORMAL
 	Platform::Set_Foreground_Window(dialog); // 0x7E14D0
-	// Deliberate guard: see FocusOnWindow.
-	if (InputManagerClass::Instance != nullptr) { // 0x87F770
+	if (!Fixes::Enabled || InputManagerClass::Instance != nullptr) { // 0x87F770 (see FIX UIFocusNoInputManager)
 		InputManagerClass::Instance->DoSomething(); // 0x54F720
 	}
 	if (!control->IsDone()) { // slot 2
@@ -514,8 +521,9 @@ std::intptr_t UI::StatusDialogProc(void * dialog, unsigned message, std::uintptr
 	if (message == 0x111 && wParam == 0x5C0) { // WM_COMMAND, the whole wParam
 		auto * const cancelled = reinterpret_cast<bool *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
 		if (cancelled != nullptr) {
-			// Deliberate guard: see the declaration.
-			if (InputManagerClass::Instance != nullptr) { // 0x87F770
+			// The input manager unchecked, as in FocusOnWindow (see FIX
+			// UIFocusNoInputManager).
+			if (!Fixes::Enabled || InputManagerClass::Instance != nullptr) { // 0x87F770
 				InputManagerClass::Instance->Put_Element(0x1B); // 0x54F1C0; Escape
 			}
 			*cancelled = true;
@@ -556,10 +564,12 @@ std::intptr_t UI::StandardWndProc(void * window, unsigned message, std::uintptr_
 				Platform::Send_Message(control, 0x4E2, 0, 0); // 0x7E14A4
 			}
 			OwnerDraw::DrawCampaignMenuTransition(window, false); // 0x6071E0
-			// Deliberate: cleared only while the element is still the
-			// window's (the executable writes through its pointer).
-			if (OwnerDraw::Dialogs.Find(window) == fading) {
-				fading->SetHasFadeAnimation(false);
+			// FIX UIPaintFadeStale: the executable clears the flag through
+			// the element it found before the transition (+0xBE), stale
+			// when the transition let the element go; this clears it only
+			// while the element is still the window's.
+			if (!Fixes::Enabled || OwnerDraw::Dialogs.Find(window) == fading) {
+				fading->SetHasFadeAnimation(false); // +0xBE
 			}
 		}
 		Platform::Validate_Rect(window, nullptr);
@@ -583,9 +593,13 @@ std::intptr_t UI::StandardWndProc(void * window, unsigned message, std::uintptr_
 		auto const packed = static_cast<std::uint32_t>(lParam);
 		std::uint32_t const x = packed & 0xFFFF;
 		std::uint32_t const y = packed >> 16;
-		// Deliberate: zero when GetWindowRect fails (the executable reads the
-		// stack).
-		LTRBStruct rect{};
+		LTRBStruct rect; // what the stack held
+		if constexpr (Fixes::Enabled) {
+			// FIX UITooltipRectUnset: the executable reads its stack (garbage
+			// C++ cannot reproduce) when GetWindowRect fails; this makes the
+			// rectangle zero.
+			rect = LTRBStruct{};
+		}
 		Platform::Get_Window_Rect(window, &rect); // 0x7E13BC
 		WideWstring text; // 0x7B66C0
 		Point2D const point{static_cast<int>(x) - rect.Left, static_cast<int>(y) - rect.Top};
@@ -764,7 +778,7 @@ int UI::RunModalDialog(char const * name, Platform::DialogProc proc, bool startM
 	// FocusOnWindow (0x622800) in line.
 	Platform::Show_Window(dialog, 1);        // 0x7E1498; SW_SHOWNORMAL
 	Platform::Set_Foreground_Window(dialog); // 0x7E14D0
-	if (InputManagerClass::Instance != nullptr) { // 0x87F770; deliberate guard
+	if (!Fixes::Enabled || InputManagerClass::Instance != nullptr) { // 0x87F770 (see FIX UIFocusNoInputManager)
 		InputManagerClass::Instance->DoSomething(); // 0x54F720
 	}
 	if (startMovie) {

@@ -26,10 +26,12 @@
 #include "linetrail/linetrail.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
 #include "trigger/destroyedobjects.h"
+#include "types/technotypeclass.h"
 
 #include <cstdio>
 #include <memory>
@@ -365,11 +367,16 @@ void TestDisappear()
 		slot.Disappear(true);
 		Check("disappear: sensed but for good", !techno.IsSelected && !Listed(techno));
 
-		// Sensed, but without an owner: the answer does not count.
-		techno.Owner = nullptr;
-		Select(techno);
-		slot.Disappear(false);
-		Check("disappear: sensed without an owner", !techno.IsSelected && !Listed(techno));
+		// Sensed, but without an owner: the answer does not count. The
+		// announcement then reaches the techno itself, which reads its own
+		// owner's index through null (FIX ExpiredNoOwner), so this runs
+		// only under Fixes.
+		if constexpr (Fixes::Enabled) {
+			techno.Owner = nullptr;
+			Select(techno);
+			slot.Disappear(false);
+			Check("disappear: sensed without an owner", !techno.IsSelected && !Listed(techno));
+		}
 
 		// No player at all: not sensed.
 		techno.Owner = enemy.get();
@@ -391,6 +398,16 @@ void TestDisappear()
 	}
 	Check("disappear: the selection is as before", selected.Count == before);
 }
+
+// TechnoTypeClass is abstract (WhatAmI); a concrete kind for the riders.
+// Its kind is none of the four, so the cost multipliers answer 1.0 without
+// asking the owner's country.
+class RiderType : public TechnoTypeClass
+{
+public:
+	RiderType() = default;
+	AbstractType WhatAmI() const override { return AbstractType::Abstract; }
+};
 
 // A passenger: FakeFoot with the Foot flag the passenger chain asks for.
 class Rider : public FakeFoot
@@ -449,8 +466,18 @@ void TestUnInit()
 		// A techno's passengers die first, each through its own slots.
 		FakeTechno carrier;
 		ObjectClass & slot = carrier;
+		// Each passenger's death is registered (0x702D40): its type is
+		// asked for the cost and the loss counted on its owner, both
+		// unchecked (see FIX RegisterDestructionNoType and FIX
+		// VictimNoOwner), so the riders have both.
+		static RiderType riderType;
+		auto riders = std::make_unique<HouseClass>();
 		Rider first;
 		Rider second;
+		first.TypePtr = &riderType;
+		second.TypePtr = &riderType;
+		first.Owner = riders.get();
+		second.Owner = riders.get();
 		first.NextObject = &second;
 		carrier.Passengers.FirstPassenger = &first;
 		carrier.Passengers.NumPassengers = 2;
@@ -460,6 +487,7 @@ void TestUnInit()
 			&& carrier.Passengers.NumPassengers == 0);
 		Check("uninit: each passenger is uninitialized once", first.UnInits == 1 && second.UnInits == 1);
 		Check("uninit: the chain is cut", first.NextObject == nullptr && second.NextObject == nullptr);
+		Check("uninit: each passenger's loss is counted on its owner", riders->TotalKilledUnits == 2);
 		Check("uninit: the carrier goes to limbo and dies", carrier.Limbos == 1 && !carrier.IsAlive);
 		// The fake passengers' UnInit stops at the fake (FootClass's body
 		// is not converted): only the carrier is announced and listed.

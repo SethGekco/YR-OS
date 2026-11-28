@@ -13,6 +13,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/qsort.h"
 #include "scenario/scenarioclass.h"
@@ -150,23 +151,33 @@ void Clear_Player_Accepts()
 }
 
 // A packet of `command` from this computer: 0x1C7 bytes zeroed, the
-// command, and the first node's name (NodeNameType::Array's; narrowed by
-// WideToCharRing 0x7350C0, then strcpy, unbounded there: at most 42
-// characters and the terminator here). The executable builds it in line
-// at each send. Deliberate guard: with no node (the executable reads the
-// first entry unchecked) the name stays empty.
+// command, and the first node's name (NodeNameType::Array's, read
+// unchecked; narrowed by WideToCharRing 0x7350C0, then strcpy in line,
+// unbounded: a name of more than 42 characters runs on into the packet's
+// next fields, inside its 0x1C7 bytes). The executable builds it in line
+// at each send of CampaignScoreClass::Show (0x46FC00).
 GlobalPacketType Packet_Of(int command)
 {
 	GlobalPacketType packet{};
 	packet.Command = command;
-	if (NodeNameType::Array.Count > 0) { // 0xA8DA84
-		char const * const name = WideToCharRing(NodeNameType::Array.Items[0]->Name); // 0xA8DA78
-		int i = 0;
-		for (; name != nullptr && i < static_cast<int>(sizeof(packet.Name)) - 1 && name[i] != 0; ++i) {
-			packet.Name[i] = name[i];
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopScorePacketName: the executable reads the first node of
+		// NodeNameType::Array unchecked (past an empty list) and strcpy's
+		// its narrowed name unbounded into the packet (in line in
+		// 0x46FC00); this leaves the name empty without a node and copies
+		// at most 42 characters and the terminator.
+		if (NodeNameType::Array.Count > 0) { // 0xA8DA84
+			char const * const name = WideToCharRing(NodeNameType::Array.Items[0]->Name); // 0xA8DA78
+			int i = 0;
+			for (; name != nullptr && i < static_cast<int>(sizeof(packet.Name)) - 1 && name[i] != 0; ++i) {
+				packet.Name[i] = name[i];
+			}
+			packet.Name[i] = 0;
 		}
-		packet.Name[i] = 0;
+		return packet;
 	}
+	char const * const name = WideToCharRing(NodeNameType::Array.Items[0]->Name); // 0xA8DA78, unchecked
+	std::strcpy(reinterpret_cast<char *>(&packet) + 4, name); // +0x04, unbounded within the packet
 	return packet;
 }
 
@@ -207,13 +218,28 @@ void Refresh_Rows(void * dialog)
 
 // The score line whose name (narrowed) is the packet's sender's: the
 // first, -1 for none. The lines are the session's (ScoreCount, read each
-// time; at most the 8 kept).
+// time, unbounded: the executable keeps 8 lines and reads past them for a
+// larger count). In line in CampaignScoreClass::Show (0x46FC00).
 int Find_Score_Line(GlobalPacketType const & packet)
 {
 	SessionClass const & session = SessionClass::Instance;
-	for (int i = 0; i < session.ScoreCount && i < 8; ++i) { // 0xA8D580
-		char const * const name = WideToCharRing(CampaignScoreClass::Lines[i]->Name); // 0x89DF80
-		if (name != nullptr && std::strcmp(packet.Name, name) == 0) {
+	for (int i = 0; i < session.ScoreCount; ++i) { // 0xA8D580
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopScoreLineBound: the executable reads the score lines
+			// up to ScoreCount (past the 8 kept at 0x89DF80 for a larger
+			// count) and compares a null line's name (a fault); this stops
+			// at 8 and passes a null name over.
+			if (i >= 8) {
+				break;
+			}
+			char const * const name = WideToCharRing(CampaignScoreClass::Lines[i]->Name); // 0x89DF80
+			if (name != nullptr && std::strcmp(packet.Name, name) == 0) {
+				return i;
+			}
+			continue;
+		}
+		char const * const name = WideToCharRing(CampaignScoreClass::Lines[i]->Name); // 0x89DF80, unchecked
+		if (std::strcmp(packet.Name, name) == 0) { // in line
 			return i;
 		}
 	}
@@ -221,15 +247,26 @@ int Find_Score_Line(GlobalPacketType const & packet)
 }
 
 // The player row whose node's name (narrowed) is the packet's sender's:
-// the first, -1 for none. Deliberate guard: an empty row (its name read
-// through null in the original) matches nothing.
+// the first, -1 for none. An empty row's name is read through null (its
+// Name is the node's first field), as in the executable. In line in
+// CampaignScoreClass::Show (0x46FC00).
 int Find_Row(GlobalPacketType const & packet)
 {
 	SessionClass const & session = SessionClass::Instance;
 	for (int row = 0; row < 8; ++row) {
 		NodeNameType const * const node = session.PlayerRowNodes[row]; // 0xA8DA90
-		char const * const name = node != nullptr ? WideToCharRing(node->Name) : nullptr;
-		if (name != nullptr && std::strcmp(packet.Name, name) == 0) {
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopScoreRowNullNode: the executable narrows an empty
+			// row's name through null and compares it (a fault); this
+			// passes an empty row over.
+			char const * const name = node != nullptr ? WideToCharRing(node->Name) : nullptr;
+			if (name != nullptr && std::strcmp(packet.Name, name) == 0) {
+				return row;
+			}
+			continue;
+		}
+		char const * const name = WideToCharRing(node->Name); // unchecked
+		if (std::strcmp(packet.Name, name) == 0) { // in line
 			return row;
 		}
 	}
@@ -247,15 +284,21 @@ void Tell_Line(void * dialog, int line, char const * label, int number)
 }
 
 // The host's start of the next mission: 0x34 to the others, the game
-// mode's slot 26 (+0x68, its answer unused), the random assignments
-// made, one more player gone on and the options sent. Deliberate guard:
-// without a game mode (called through unchecked) the slot is passed over.
+// mode's slot 26 (+0x68, its answer unused; called through unchecked),
+// the random assignments made, one more player gone on and the options
+// sent. In line in CampaignScoreClass::Show (0x46FC00).
 void Start_Next_Mission()
 {
 	SessionClass & session = SessionClass::Instance;
 	Send_Command(0x34);
-	if (session.MPGameMode != nullptr) { // 0xA8B23C
-		session.MPGameMode->vt_entry_68();
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopScoreNullMode: the executable calls the game mode's slot
+		// 26 through a null MPGameMode (a fault); this passes it over.
+		if (session.MPGameMode != nullptr) { // 0xA8B23C
+			session.MPGameMode->vt_entry_68();
+		}
+	} else {
+		session.MPGameMode->vt_entry_68(); // 0xA8B23C, unchecked
 	}
 	session.Process_Random_Assignments(); // 0x69B8C0
 	++CampaignScoreClass::unknown_89E058;
@@ -397,9 +440,17 @@ void CampaignScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, int 
 			Message_Pump(); // 0x5D4D50
 			if (answer == 1) {
 				int const own = session.OwnRow; // 0xA8DA8C
-				// Deliberate guard: a row outside 0..7 (the executable
-				// writes the byte before or after the marks) marks nothing.
-				bool const inside = own >= 0 && own < 8;
+				// The mark is written at the row unchecked (the byte before
+				// or after the marks for a row outside 0..7), as in the
+				// executable.
+				bool inside = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX CoopScoreOwnRowBound: the executable writes the
+					// accept mark at OwnRow unchecked (before or after the
+					// eight marks for a row outside 0..7); this marks nothing
+					// then.
+					inside = own >= 0 && own < 8;
+				}
 				bool const network = session.GameMode == 3 || session.GameMode == 4;
 				if (unknown_89E05C) {
 					if (inside) {

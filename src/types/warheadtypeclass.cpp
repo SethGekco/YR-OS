@@ -1,5 +1,6 @@
 #include "types/warheadtypeclass.h"
 
+#include "runtime/fixes.h"
 #include "types/technotypeclass.h"
 
 #include "runtime/crc.h"
@@ -410,11 +411,13 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 			"100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%", name, sizeof(name)) != 0) {
 		char * piece = std::strtok(name, ",");
 		for (int i = 0; i < 11; ++i) {
-			// Deliberate change: with fewer than eleven pieces the original
-			// hands the null token to strchr and crashes; here the rest of
-			// Verses keeps its values.
-			if (piece == nullptr) {
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX WarheadVersesMissingPiece: the executable hands strchr
+				// the null token when there are fewer than eleven pieces (a
+				// fault); this keeps the rest of Verses as it was.
+				if (piece == nullptr) {
+					break;
+				}
 			}
 			if (std::strchr(piece, '%') != nullptr) { // 0x7CAF30
 				Verses[i] = FPU::Chop_Multiply(static_cast<double>(std::atoi(piece)), 0.01);

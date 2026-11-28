@@ -33,13 +33,17 @@
 #include "game/init.h"
 #include "file/rawfileclass.h"
 
+#include <cctype>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
 
-GameOptionsClass GameOptionsClass::Instance; // 0xA8EB60 (initializer 0x4E7E20)
+// gamemd 0x4E7E20 GameOptionsClass::Instance initializer (?)
+// The initializer tail-calls the constructor (0x5FA350) on 0xA8EB60; no
+// exit routine.
+GameOptionsClass GameOptionsClass::Instance; // 0xA8EB60
 
 bool Game::AllowModeToggle = false; // 0xA8ED63
 
@@ -1017,10 +1021,10 @@ int Command_Line_Code(char const * text)
 	if (text == nullptr) {
 		return 0;
 	}
-	// 128 bytes in the executable (filled with 0xA5, which strncpy's
-	// padding overwrites), the last kept 0; four more here for the pad end
-	// mark of a 127-character text (see the header).
-	unsigned char buffer[0x84];
+	// 128 bytes (filled with 0xA5, which strncpy's padding overwrites),
+	// the last kept 0: the top of the executable's frame (esp+0x2C), its
+	// return address right after. Four more under the fix below.
+	unsigned char buffer[0x80 + (Fixes::Enabled ? 4 : 0)];
 	std::memset(buffer, 0xA5, sizeof buffer);
 	std::strncpy(reinterpret_cast<char *>(buffer), text, 0x80); // 0x7C91D0
 	buffer[0x7F] = 0;
@@ -1031,7 +1035,16 @@ int Command_Line_Code(char const * text)
 		}
 	}
 	for (int i = 0; i < length; ++i) {
-		bool const graph = buffer[i] >= 0x21 && buffer[i] <= 0x7E; // isgraph (0x7C9A8D)
+		bool graph; // isgraph (0x7C9A8D) of the sign-extended byte
+		if constexpr (Fixes::Enabled) {
+			// FIX CmdLineCodeGraphBound: for a byte at 0x80 or above the
+			// executable indexes the runtime's table with a negative number
+			// (its data before the table, garbage C++ cannot reproduce);
+			// this takes such a byte as not printable.
+			graph = buffer[i] >= 0x21 && buffer[i] <= 0x7E;
+		} else {
+			graph = std::isgraph(static_cast<int>(static_cast<signed char>(buffer[i]))) != 0;
+		}
 		if (!graph) {
 			buffer[i] = static_cast<unsigned char>('A' + i % 26);
 		}
@@ -1044,6 +1057,10 @@ int Command_Line_Code(char const * text)
 			int const source = static_cast<signed char>(buffer[size - length]);
 			buffer[size] = static_cast<unsigned char>(((source ^ 0x3F) + size) % 26 + 'A');
 		}
+		// FIX CmdLineCodePadBound: for a text of 125 or more characters
+		// (all longer ones are cut to 127) the executable writes this end
+		// mark at its 129th byte, the low byte of its return address, and
+		// returns elsewhere; this buffer has four bytes more (see above).
 		buffer[size] = 0;
 	}
 	auto reverse = [&buffer]() { // _strrev (0x7DDE50)

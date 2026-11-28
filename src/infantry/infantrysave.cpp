@@ -8,6 +8,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "locomotion/locomotionclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "target/targetindex.h"
 #include "trigger/triggerimage.h"
@@ -28,11 +29,19 @@ long InfantryClass::Load(IStream * stream)
 	// part.
 	ConstructNoInit();
 	// The holder takes the loaded locomotor back (AddRef) and the copy is
-	// released: one reference, as loaded. Deliberate guard: the original
-	// releases through a null locomotor.
+	// released: one reference, as loaded.
 	Locomotor = loaded;
 	if (loaded != nullptr) {
 		loaded->AddRef();
+	}
+	bool release = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryLoadNullLocomotor: the executable releases the copy
+		// through a null locomotor when none was loaded (a read of address
+		// 0); this releases only a loaded one.
+		release = loaded != nullptr;
+	}
+	if (release) {
 		loaded->Release();
 	}
 	// IndexClass::Add_Index inlined (the growth 0x41C500).

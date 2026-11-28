@@ -14,6 +14,7 @@
 // VERIFIES 0x51FB00
 #include "w10a_world.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "game/globals.h"
 #include "game/initialvalues.h"
@@ -23,6 +24,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 
 #include <cstdio>
@@ -54,6 +56,9 @@ void TestRead()
 	e1.Sight = 5;
 	static InfantryTypeClass * types[1] = {&e1};
 	LentArray<InfantryTypeClass *> lentTypes(InfantryTypeClass::Array, types, 1);
+	// The soldiers' locomotors (made by class id in the constructor; the
+	// executable raises a COM error putting one down without).
+	Platform_RegisterComClass(e1.Locomotor, MakeStandInLocomotor);
 
 	Game::IsActive = true;
 	Unsorted::ScenarioInit = 1;
@@ -104,11 +109,13 @@ void TestRead()
 	}
 	{
 		// Health 1: 0, raised to 1. The old format: one number, 5 + 7 *
-		// 128 is cell (5, 7). A sub-position outside 0 to 4 is the centre
-		// (deliberate).
+		// 128 is cell (5, 7), sub-position 0 the centre. A sub-position
+		// outside 0 to 4 reads the data around the table in the
+		// executable; FIX InfantryIniSpotBound takes it as the centre.
 		ScenarioClass::NewINIFormat = 0;
 		CCINIClass ini;
-		ini.WriteString("Infantry", "0", "Americans,E1,1,901,9,Guard,0,None");
+		ini.WriteString("Infantry", "0", Fixes::Enabled ? "Americans,E1,1,901,9,Guard,0,None"
+			: "Americans,E1,1,901,0,Guard,0,None");
 		InfantryClass::ReadINI(&ini);
 		ScenarioClass::NewINIFormat = 4;
 		InfantryClass * const soldier = Last();
@@ -130,6 +137,7 @@ void TestRead()
 	ScenarioClass::NewINIFormat = savedFormat;
 	Unsorted::ScenarioInit = 0;
 	Game::IsActive = false;
+	Platform_ClearComClasses();
 }
 
 } // namespace

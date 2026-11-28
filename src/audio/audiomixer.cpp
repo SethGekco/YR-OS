@@ -8,6 +8,7 @@
 #include "platform/perfcounter.h"
 #include "platform/stricmp.h"
 #include "platform/time.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 
 #include <new>
@@ -150,9 +151,16 @@ int AudioEventTag::NextSample()
 			// Every sample between the attack and the decay ones (+0x134,
 			// +0x13C). The type holds at most 32 samples, so the list
 			// cannot fill up unless Decay= is negative, which runs past
-			// the list in the executable; here the list stops at 32
-			// (deliberate).
-			for (int sample = type->Attack; sample < type->NumSamples - type->Decay && count < 32; ++sample) {
+			// the list (unbounded, as the executable writes it).
+			for (int sample = type->Attack; sample < type->NumSamples - type->Decay; ++sample) {
+				if constexpr (Fixes::Enabled) {
+					// FIX AudioNextSampleListBound: the executable writes
+					// past the 32 entries of SampleList (+0x1E8) when
+					// Decay= is negative; this stops the list at 32.
+					if (count >= 32) {
+						break;
+					}
+				}
 				SampleList[count++] = sample;
 			}
 		} else {
@@ -422,11 +430,15 @@ unsigned long long Audio::PerformanceClock()
 {
 	long long count = 0;
 	Platform::Query_Performance_Counter(&count); // 0x7E11D4, its answer not looked at
-	if (ClockCountsPerMs == 0) {
-		// The executable divides by zero (a frequency below 1,000 a
-		// second, which no machine has); here the clock stands at 0
-		// (deliberate).
-		return 0;
+	// A frequency below 1,000 a second (which no machine has) leaves
+	// ClockCountsPerMs 0: the division faults.
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioClockZeroFrequency: the executable's clock 0x4093C0
+		// divides by a ClockCountsPerMs of 0 (an integer divide fault);
+		// this stands the clock at 0 then.
+		if (ClockCountsPerMs == 0) {
+			return 0;
+		}
 	}
 	return static_cast<unsigned long long>(count / ClockCountsPerMs); // 0x7C92D0, signed
 }

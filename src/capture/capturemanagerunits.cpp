@@ -60,7 +60,8 @@ T * FromId(unsigned id)
 
 // The node the executable makes in line (operator new of 0x14 bytes): its
 // link timer started now with no time (StartTime = CurrentFrame, TimeLeft =
-// 0). Deliberate change: a failed allocation is not written through.
+// 0), only when the allocation succeeded, as the executable's in-line
+// construction tests it (its callers then write through a null node).
 ControlNode * NewNode()
 {
 	ControlNode * const node = new (std::nothrow) ControlNode;

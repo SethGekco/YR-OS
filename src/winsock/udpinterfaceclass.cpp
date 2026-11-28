@@ -5,6 +5,7 @@
 #include "ipx/ipxconnclass.h"
 #include "platform/window.h"
 #include "platform/winsock.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "session/nodenametype.h"
 #include "ui/inputmanagerclass.h"
@@ -145,12 +146,21 @@ void UDPInterfaceClass::StopListening()
 void UDPInterfaceClass::Slot_11(char const * address, unsigned short port)
 {
 	unsigned char * const bytes = new unsigned char[4]; // operator new(4), 0x7C8E17
-	// Deliberate change: the four numbers start at 0 (the original's are
-	// its stack when sscanf parses fewer).
-	int a = 0;
-	int b = 0;
-	int c = 0;
-	int d = 0;
+	// The four numbers are not set first: when sscanf parses fewer, the
+	// rest keep the stack's bytes (quirk kept).
+	int a;
+	int b;
+	int c;
+	int d;
+	if constexpr (Fixes::Enabled) {
+		// FIX UDPAddressUnparsed: the executable's numbers keep its stack's
+		// garbage when sscanf parses fewer than four, which C++ cannot
+		// reproduce; this starts them at 0.
+		a = 0;
+		b = 0;
+		c = 0;
+		d = 0;
+	}
 	std::sscanf(address, "%d.%d.%d.%d", &a, &b, &c, &d); // 0x7CA530; 0x83D9FC
 	bytes[0] = static_cast<unsigned char>(a);
 	bytes[1] = static_cast<unsigned char>(b);
@@ -159,10 +169,17 @@ void UDPInterfaceClass::Slot_11(char const * address, unsigned short port)
 	if (port == 0) {
 		port = static_cast<unsigned short>(GamePort); // 0x841F30
 	}
-	// The port goes in before the list is asked. Deliberate guard: from
-	// the 257th on there is no room (the original writes on into
+	// The port goes in before the list is asked, unchecked (quirk kept:
+	// from the 257th on it is written past the 256 words, into
 	// LocalAddresses).
-	if (BroadcastAddresses.Count < 256) {
+	bool store = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX UDPBroadcastPortBound: the executable writes the 257th and
+		// later ports past the 256 words (into LocalAddresses); this drops
+		// them.
+		store = BroadcastAddresses.Count < 256;
+	}
+	if (store) {
 		words3F350[BroadcastAddresses.Count] = static_cast<std::int16_t>(port); // +0x3F350
 	}
 	if (!BroadcastAddresses.AddItem(bytes)) { // inline
@@ -199,9 +216,15 @@ bool UDPInterfaceClass::Open_Socket(unsigned short)
 	}
 	OpenSocket(GamePort); // slot 23, 0x841F30
 	// "About to query the host name"
-	// Deliberate change: the name starts empty (the original's buffer is
-	// its stack, looked up as it is when gethostname fails).
-	char name[0x80] = {};
+	// The name's buffer is not cleared: when gethostname fails its stack
+	// bytes are looked up as they are (quirk kept).
+	char name[0x80];
+	if constexpr (Fixes::Enabled) {
+		// FIX UDPHostNameUnset: the executable looks up its stack's garbage
+		// as the name when gethostname fails, which C++ cannot reproduce;
+		// this looks up an empty name.
+		name[0] = 0;
+	}
 	if (Platform::Winsock_GetHostName(name, 0x80) != 0) { // 0x7C89CE
 		// "Host name is '%s'" (printed on a failure: the test is inverted)
 	}
@@ -211,7 +234,14 @@ bool UDPInterfaceClass::Open_Socket(unsigned short)
 		Platform::Winsock_GetLastError(); // "gethostbyname failed! Error code %d" (0x830E28)
 	}
 	Free_All(LocalAddresses); // +0x3F550
-	if (host != nullptr) { // deliberate guard: the original reads h_addr_list through the null host
+	bool listed = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX UDPNoHostEntry: the executable reads h_addr_list through the
+		// null host a failed gethostbyname answers (a fault); this leaves
+		// the list empty.
+		listed = host != nullptr;
+	}
+	if (listed) {
 		for (unsigned char * const * entry = host->Addresses; *entry != nullptr; ++entry) { // +0x0C
 			// "Found local address: %d.%d.%d.%d"
 			unsigned char * const copy = new unsigned char[4]; // 0x7C8E17
@@ -291,8 +321,13 @@ int UDPInterfaceClass::Slot_16(void *, unsigned message, std::uintptr_t wParam, 
 			return 0;
 		}
 		WinsockBufferType * const packet = Get_New_In_Buffer(); // 0x7B2240
-		if (packet == nullptr) {
-			return 0; // the executable writes through the null buffer
+		if constexpr (Fixes::Enabled) {
+			if (packet == nullptr) {
+				// FIX UDPReadNoBuffer: the executable writes the packet through
+				// the null buffer Get_New_In_Buffer answers when all are in use
+				// (a fault); this drops the packet.
+				return 0;
+			}
 		}
 		int const length = got - 4;
 		packet->BufferLen = length; // +0x10
@@ -301,11 +336,16 @@ int UDPInterfaceClass::Slot_16(void *, unsigned message, std::uintptr_t wParam, 
 		packet->CRC = crc;          // +0x1C
 		packet->Bool1 = alternate;  // +0x17
 		packet->Bool2 = false;      // +0x18
-		// Deliberate guard: fewer than four bytes copy nothing (the
-		// original's count goes negative and the copy runs on).
-		if (length > 0) {
-			std::memcpy(packet->Buffer, ReceiveBuffer + 4, static_cast<std::size_t>(length)); // +0x3F078
+		// rep movsd / movsb of `length` bytes (quirk kept: fewer than four
+		// bytes read make a count past 4 GB, a fault).
+		std::size_t copy = static_cast<std::size_t>(static_cast<unsigned>(length));
+		if constexpr (Fixes::Enabled) {
+			// FIX UDPReadShortPacket: the executable copies a negative length
+			// (fewer than four bytes read) as a count past 4 GB; this copies
+			// nothing for it.
+			copy = length > 0 ? static_cast<std::size_t>(length) : 0;
 		}
+		std::memcpy(packet->Buffer, ReceiveBuffer + 4, copy); // +0x3F078
 		if (!Passes_CRC_Check(packet)) { // slot 22
 			std::memcpy(packet->Header + 4, &from.Address, 4);
 			// "Throwing away malformed packet from %d . %d . %d . %d ; %d"
@@ -500,7 +540,14 @@ bool UDPInterfaceClass::Open_Spare_Socket(unsigned short port)
 		return false;
 	}
 	// "Got spare socket %d", "About to bind the UDP socket to port %d"
-	if (Bind_To(socket, port) == -1 || NextSpareSocket >= 8) {
+	bool refused = Bind_To(socket, port) == -1;
+	if constexpr (Fixes::Enabled) {
+		// FIX UDPSpareSocketBound: the executable adds a ninth and later
+		// spare socket past its eight slots (SpareSockets, SpareSocketPorts:
+		// into the fields after them); this refuses it like a failed bind.
+		refused = refused || NextSpareSocket >= 8;
+	}
+	if (refused) {
 		// "Failed to bind spare socket to port %d"
 		Platform::Winsock_CloseSocket(socket); // 0x7C8992
 		return false;

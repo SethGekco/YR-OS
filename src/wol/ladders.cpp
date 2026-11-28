@@ -2,6 +2,7 @@
 
 #include "wol/ladders.h"
 
+#include "runtime/fixes.h"
 #include "session/wol.h"
 
 char WOL::LadderHost[0x80] = {}; // 0xB761A8
@@ -31,9 +32,13 @@ void WOL::Send_Ladder_Queries()
 		}
 		names += name; // 0x7B4CD0
 	}
-	// Deliberate guard: the executable calls through a null NetUtil.
-	if (NetUtil == nullptr) { // 0xAC1170
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLLadderQueriesNullNetUtil: the executable asks for the
+		// ladders through NetUtil (0xAC1170) unchecked (a fault with none);
+		// this asks nothing.
+		if (NetUtil == nullptr) {
+			return;
+		}
 	}
 	unsigned long const sku = ProductSKU & 0xFFFF00; // 0x84A234
 	NetUtil->RequestLadderList(LadderHost, LadderPort, names.PeekBuffer(), sku, -1, 0, 0); // slot +0x14; 0xB761A8, 0xB77A90

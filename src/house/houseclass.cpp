@@ -14,6 +14,7 @@
 #include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
@@ -856,8 +857,13 @@ bool HouseClass::SelectedPathHasRoom() const
 		return false;
 	}
 	WaypointPathClass const * path = PlanningPaths[pathIndex];
-	if (path == nullptr) {
-		return false; // deliberate: the original dereferences it
+	if constexpr (Fixes::Enabled) {
+		// FIX HousePathRoomNoPath: the executable reads the selected path's
+		// waypoints unchecked, through null when the path was never made;
+		// this answers false then.
+		if (path == nullptr) {
+			return false;
+		}
 	}
 	return path->Waypoints.Count < RulesClass::Instance->MaxWaypointPathLength
 		&& path->CurrentWaypointIndex == -1;
@@ -880,10 +886,15 @@ bool HouseClass::AllPrerequisitesAvailable(TechnoTypeClass const * item, Dynamic
 			case -3: list = &rules.BuildBarracks; break;
 			case -2: list = &rules.BuildWeapons; break;
 			case -1: list = &rules.BuildPower; break;
-			default:
-				// The original reads the count of a null list here;
-				// an unknown generic prerequisite is never satisfied.
-				return false;
+			default: break; // no list
+			}
+			if constexpr (Fixes::Enabled) {
+				// FIX HousePrerequisiteUnknownGeneric: for a code under -6
+				// the executable reads the count of a null list (a fault);
+				// this takes the prerequisite as never satisfied.
+				if (list == nullptr) {
+					return false;
+				}
 			}
 			bool found = false;
 			for (int k = 0; k < list->Count && !found; ++k) {
@@ -1086,8 +1097,14 @@ void HouseClass::AdjustThreatPosed(int index, int delta)
 	for (int k = 0; k < 9; ++k) {
 		int const amount = magnitude >> Shifts[k];
 		int const at = Offsets[k] + index;
-		if (at < 0 || at >= total) {
-			continue; // deliberate: the original writes outside the array
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseThreatPosedBound: the executable adjusts the block's
+			// cells unchecked, past the array's ends (on the house's fields
+			// before or after it) for an index at its edge; this passes
+			// them over.
+			if (at < 0 || at >= total) {
+				continue;
+			}
 		}
 		int & estimate = flat[at];
 		if (positive) {
@@ -1521,11 +1538,14 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 					}
 					continue;
 				}
-				if (prerequisite < 0) {
-					// Deliberate change: the original reads
-					// BuildingTypeClass::Array below its start for a code
-					// under -6; such a prerequisite is never met here.
-					return CanBuildResult::Unbuildable;
+				if constexpr (Fixes::Enabled) {
+					// FIX HousePrerequisiteBelowArray: the executable reads
+					// BuildingTypeClass::Array before its start for a code
+					// under -6 (a word that is no type); this takes such a
+					// prerequisite as never met.
+					if (prerequisite < 0) {
+						return CanBuildResult::Unbuildable;
+					}
 				}
 				// Unchecked above, as in the original.
 				BuildingTypeClass * const wanted = BuildingTypeClass::ArrayItems[prerequisite];
@@ -1904,8 +1924,13 @@ void HouseClass::RespawnStartingForces()
 		}
 		CoordStruct coords;
 		MapClass::Instance.GetCellAt(entry->Cell)->GetCoords(&coords); // slot 18
-		if (techno == nullptr) {
-			continue; // deliberate: the original calls through the null pointer
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseRespawnNoTechno: the executable calls ForceCreate
+			// through null for an entry of another kind or one its type
+			// made nothing of; this passes the entry over.
+			if (techno == nullptr) {
+				continue;
+			}
 		}
 		if (!techno->ForceCreate(coords, 0)) { // slot 292
 			techno->UnInit(); // slot 62

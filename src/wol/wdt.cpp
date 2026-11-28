@@ -4,6 +4,7 @@
 #include "wol/wdt.h"
 
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "shell/msanim.h"
 
 
@@ -336,10 +337,19 @@ bool WDTState::Build_Grid(unsigned char const * bits, unsigned length)
 	unsigned phase = 0; // which two bits of the byte, from the low end
 	for (unsigned row = 0; row < static_cast<unsigned>(unknown_24); ++row) {
 		for (unsigned cell = 0; cell < static_cast<unsigned>(unknown_20); ++cell) {
-			// Deliberate change: the check above counts cells, not the
-			// skipped part-bytes, so the executable can read past `length`
-			// (the packet's following bytes); those read as 0 here.
-			unsigned char const source = byte < length ? bits[byte] : 0;
+			// The check above counts cells, not the skipped part-bytes, so
+			// the executable can read past `length` (the packet's following
+			// bytes).
+			unsigned char source;
+			if constexpr (Fixes::Enabled) {
+				// FIX WDTGridReadPastLength: the executable's length check
+				// counts cells, not the part-bytes skipped at each row's end,
+				// so it reads the bytes past `length` (garbage C++ cannot
+				// reproduce); this reads those as 0.
+				source = byte < length ? bits[byte] : 0;
+			} else {
+				source = bits[byte];
+			}
 			Grid[row][cell] = static_cast<unsigned char>((source >> (phase * 2)) & 3);
 			if (++phase == 4) {
 				phase = 0;
@@ -484,11 +494,13 @@ ConflictCursor WorldDominationTour::Campaign::Find_Conflict(int key)
 {
 	ConflictCursor cursor(&Conflicts, 0); // vtable 0x7F6F9C; the vector at +0x18
 	while (cursor.IsValid()) { // slot 1 (0x7F6FA0)
-		if (cursor.Vector->Items[cursor.Index].Pointer == nullptr) {
-			// Deliberate change: an empty item (where the executable reads
-			// its +0x0C through null) does not match.
-			cursor.Next();
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX WDTFindConflictNullItem: the executable reads an empty
+			// item's key (+0x0C) through null; this takes it as no match.
+			if (cursor.Vector->Items[cursor.Index].Pointer == nullptr) {
+				cursor.Next();
+				continue;
+			}
 		}
 		if (static_cast<Conflict const *>(cursor.Vector->Items[cursor.Index].Pointer)->Key() == key) { // 0x766060
 			break;
@@ -503,7 +515,14 @@ RefCountPtr * WOL::Ladder_Rules(RefCountPtr * result, int key)
 {
 	RefCounted * target = nullptr;
 	auto * const campaign = static_cast<WorldDominationTour::Campaign *>(CurrentCampaign.Pointer); // 0xB77F6C
-	if (campaign != nullptr) {
+	bool haveCampaign = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WDTLadderRulesNoCampaign: the executable looks the conflict
+		// up through a null CurrentCampaign (reading address 0x18); this
+		// answers nothing then.
+		haveCampaign = campaign != nullptr;
+	}
+	if (haveCampaign) {
 		ConflictCursor const cursor = campaign->Find_Conflict(key); // 0x765380
 		if (cursor.IsValid()) { // slot 1
 			auto const * const conflict =

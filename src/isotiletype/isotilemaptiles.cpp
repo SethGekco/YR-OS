@@ -6,6 +6,7 @@
 #include "game/game.h"
 #include "map/mapclass.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
 
@@ -25,7 +26,14 @@ void IsometricTileTypeClass::LoadMapTiles(bool all, bool rmg)
 			int const index = cell->IsoTileTypeIndex; // +0x38
 			IsometricTileTypeClass * tile = nullptr;
 			int variant = 0;
-			if (index == 0xFFFF || index >= Array.Count || index < 0) { // 0xA8ED38
+			bool clear = index == 0xFFFF || index >= Array.Count; // 0xA8ED38, a signed compare
+			if constexpr (Fixes::Enabled) {
+				// FIX IsoTileMapTileNegative: the executable reads the entry
+				// before the array for a negative tile index (garbage as the
+				// type); this takes the clear tile, like one past the end.
+				clear = clear || index < 0;
+			}
+			if (clear) {
 				tile = Array.Items[ClearTile]; // 0xA8ED2C, 0xAA10B0
 				variant = cell->GetTileVariant(ClearTile, tile->VariantCount); // 0x4814F0; +0x2F0
 			} else {

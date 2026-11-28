@@ -10,6 +10,7 @@
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "platform/wprintf.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
 #include "scenario/scenarioclass.h"
@@ -86,11 +87,18 @@ void Unsorted::DrawMPDebugInfo()
 		// (0x7E3818); only printed.
 		double const seconds = static_cast<double>(Game::Network::LastEventAge) * 0.001;
 		int const index = GadgetClass::GetColorScheme(); // 0x4E12D0
-		// Deliberate: an index past ColorScheme::Array (GetColorScheme
-		// answers one more than the index of "Grey", past the end when it
-		// is the last scheme) or no composite surface draws nothing; the
-		// original reads on.
-		if (index >= 0 && index < ColorScheme::Array.Count && DSurface::Composite != nullptr) {
+		// The scheme is read unchecked (GetColorScheme answers one more
+		// than the index of "Grey", past the end when it is the last
+		// scheme), and the composite surface drawn through unchecked.
+		bool drawn = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX MPDebugSchemeBound: the executable reads ColorScheme::Array
+			// at the index unchecked and draws through the composite
+			// surface without a look (null before it is made); this draws
+			// nothing then.
+			drawn = index >= 0 && index < ColorScheme::Array.Count && DSurface::Composite != nullptr;
+		}
+		if (drawn) {
 			RectangleStruct const box{0, 0, 500, 15};
 			Point2D const position{100, 0};
 			Point2D where;
@@ -115,9 +123,15 @@ void Unsorted::DrawMPDebugInfo()
 	if (WWMouseClass::Instance != nullptr) { // 0x887640
 		WWMouseClass::Instance->HideCursor(); // slot 3
 	}
-	// Deliberate: without the composite surface the panel and its lines are
-	// not drawn (the original draws through it).
-	if (surface != nullptr) {
+	// The panel and its lines are drawn through the surface unchecked.
+	bool haveSurface = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX MPDebugNoSurface: the executable draws the panel and its
+		// lines through the composite surface unchecked (null before it is
+		// made); this draws nothing then.
+		haveSurface = surface != nullptr;
+	}
+	if (haveSurface) {
 		RectangleStruct const panel{0, 300, 639, 230};
 		surface->FillRect(panel, 0); // slot 5
 		// Looked up for each line in the original (0x68CA50, the name at
@@ -128,9 +142,17 @@ void Unsorted::DrawMPDebugInfo()
 		Line(surface, 0, 322, grey, u"MaxAhead : %d", Game::Network::MaxAhead); // 0xA8B550
 		Line(surface, 0, 332, grey, u"Resp Time : %d ms", Signed_Ms(IPXManagerClass::Instance.ResponseTime())); // 0x542450
 		Line(surface, 0, 342, grey, u"Req fps : %d", Game::Network::RequestedFPS); // 0xA8B558
-		// The first node's Time (+0x73). Deliberate: 0 without a node (the
-		// original reads the vector's first item unchecked).
-		int const process = NodeNameType::Array.Count > 0 ? NodeNameType::Array.Items[0]->Time : 0; // 0xA8DA78
+		// The first node's Time (+0x73), the vector's first item read
+		// unchecked.
+		int process = 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX MPDebugNoNode: the executable reads the first node of
+			// NodeNameType::Array unchecked (a stale or null pointer without
+			// one); this prints 0 then.
+			process = NodeNameType::Array.Count > 0 ? NodeNameType::Array.Items[0]->Time : 0; // 0xA8DA78
+		} else {
+			process = NodeNameType::Array.Items[0]->Time; // 0xA8DA78
+		}
 		Line(surface, 0, 352, grey, u"Process : %d", process);
 		Line(surface, 0, 362, grey, u"Rout resp: %d", Unsigned_Ms(Game::Network::RouteResponse)); // 0xA8E2D4
 		// Quirk kept: the timer itself is passed (its 12 bytes by value);
@@ -148,10 +170,14 @@ void Unsorted::DrawMPDebugInfo()
 void IPXManagerClass::DrawDebugInfo()
 {
 	Surface * const surface = DSurface::Composite; // 0x88731C, read once
-	// Deliberate: nothing is drawn without the surface (the original draws
-	// through it).
-	if (surface == nullptr) {
-		return;
+	// Drawn through the surface unchecked.
+	if constexpr (Fixes::Enabled) {
+		// FIX IPXDebugInfoNoSurface: the executable draws the manager's
+		// panel through the composite surface unchecked (null before it is
+		// made); this draws nothing then.
+		if (surface == nullptr) {
+			return;
+		}
 	}
 	// Looked up for each line in the original (0x68CA50, "Grey" at
 	// 0x822728, one shade).
@@ -165,9 +191,16 @@ void IPXManagerClass::DrawDebugInfo()
 	// a second time for the rate.
 	if (static_cast<int>(SystemTimer::GetTime() - static_cast<unsigned>(Game::Network::FrameSyncStart)) / 60 != 0) {
 		int const seconds = static_cast<int>(SystemTimer::GetTime() - static_cast<unsigned>(Game::Network::FrameSyncStart)) / 60;
-		// Deliberate: a second reading that makes no whole second draws no
-		// rate (the original divides by zero).
-		if (seconds != 0) {
+		// The second reading is not looked at: one that makes no whole
+		// second (the clock gone back) divides by zero.
+		bool rated = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX MPDebugZeroSeconds: the executable divides the count by a
+			// second reading of the clock that may make no whole second (an
+			// integer divide fault); this draws no rate then.
+			rated = seconds != 0;
+		}
+		if (rated) {
 			Line(surface, 0, 432, grey, u"FSPS : %d", Game::Network::FrameSyncCount / seconds); // 0xB0487C
 		}
 		// Every 128th frame the stopwatch starts again and the count with
@@ -186,20 +219,38 @@ void IPXManagerClass::DrawDebugInfo()
 	}
 
 	// The connections, one column each. The count is read again each
-	// round; deliberate: no more than the seven slots are looked at.
-	for (int i = 0; i < NumConnections && i < 7; ++i) { // +0x44
+	// round, on past the seven slots as NumConnections says.
+	for (int i = 0; i < NumConnections; ++i) { // +0x44
+		if constexpr (Fixes::Enabled) {
+			if (i >= 7) { // (FIX IPXConnectionSlots, see ResponseTime) no more than the seven slots
+				break;
+			}
+		}
 		IPXConnClass const * const connection = Connection[i]; // +0x28
 		int const id = connection->ID; // +0x64
-		// Deliberate: an id outside the house array counts as no house (the
-		// original indexes unchecked).
-		HouseClass const * const house = id >= 0 && id < HouseClass::ArrayCount ? HouseClass::ArrayItems[id] : nullptr; // 0xA8022C
+		// The house array indexed by the id unchecked, and the colour
+		// scheme by the house's index.
+		HouseClass const * house = nullptr;
+		ColorScheme * scheme = nullptr;
+		if constexpr (Fixes::Enabled) {
+			// FIX MPDebugHouseBound: the executable indexes the house array
+			// with the connection's id and ColorScheme::Array with the
+			// house's ColorSchemeIndex unchecked; this takes an id outside
+			// the array as no house and an index outside the schemes as no
+			// scheme (drawing nothing).
+			house = id >= 0 && id < HouseClass::ArrayCount ? HouseClass::ArrayItems[id] : nullptr; // 0xA8022C
+		} else {
+			house = HouseClass::ArrayItems[id]; // 0xA8022C
+		}
 		if (house == nullptr || house == HouseClass::CurrentPlayer) { // 0xA83D4C
 			continue;
 		}
-		// Likewise a colour scheme index outside ColorScheme::Array draws
-		// nothing.
 		int const index = house->ColorSchemeIndex; // +0x16054
-		ColorScheme * const scheme = index >= 0 && index < ColorScheme::Array.Count ? ColorScheme::Array.Items[index] : nullptr; // 0xB054D4
+		if constexpr (Fixes::Enabled) {
+			scheme = index >= 0 && index < ColorScheme::Array.Count ? ColorScheme::Array.Items[index] : nullptr; // 0xB054D4
+		} else {
+			scheme = ColorScheme::Array.Items[index]; // 0xB054D4
+		}
 		int const x = 100 * (i + 1);
 		CommBufferClass const * const queue = connection->Queue; // +0x04
 		Line(surface, x, 302, scheme, u"%s", connection->Name); // +0x68

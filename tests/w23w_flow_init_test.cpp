@@ -32,6 +32,7 @@
 // making the file, written making it); the server list's wait (each event's
 // answer, the dialog closed, AwaitingConnection given back); the login
 // errors (the box kind and the support page).
+#include "w24u_b_standins.h"
 #include "file/cdfileclass.h"
 #include "game/initialvalues.h"
 #include "ini/cciniclass.h"

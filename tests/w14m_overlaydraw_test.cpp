@@ -17,6 +17,7 @@
 #include "housetype/housetypeclass.h"
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 #include "types/tiberiumclass.h"
 
@@ -256,12 +257,14 @@ void TestDrawAgain(World & world)
 	}
 	Check("off the map: both cases met", legalSeen && fallbackSeen);
 
-	// A type missing from the array (the executable reads Items[-1]):
-	// nothing.
-	overlay->Type = &stray;
-	spy.Clear();
-	overlay->DrawAgain(where, bounds);
-	Check("a type not in the array: nothing", spy.Count() == 0);
+	// A type missing from the array: the executable reads Items[-1] (FIX
+	// OverlayDrawNotInArray), so only the fix is run: nothing.
+	if constexpr (Fixes::Enabled) {
+		overlay->Type = &stray;
+		spy.Clear();
+		overlay->DrawAgain(where, bounds);
+		Check("a type not in the array: nothing (fix)", spy.Count() == 0);
+	}
 
 	overlay->Type = nullptr;
 	HouseClass::CurrentPlayer = nullptr;

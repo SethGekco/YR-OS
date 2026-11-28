@@ -16,6 +16,7 @@
 // And a round trip through Wstring::PackedFromWide (0x7B82E0).
 // VERIFIES 0x433770
 // VERIFIES 0x7B83E0
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "wol/packedtext.h"
 
@@ -66,25 +67,39 @@ int main()
 			&& out[2] == 0 && out[3] == 0xEE);
 	}
 	{
-		unsigned char const packed[] = {'P', 'K', 0};
+		// Two zero bytes after the string: what the executable reads past
+		// its end here (FIX PackedReadBound reads zeros past `size`).
+		unsigned char const packed[] = {'P', 'K', 0, 0, 0};
 		std::vector<unsigned char> out(6, 0xEE);
 		// Room for two: 0x25D0, then the terminator's bits (0) found.
-		unsigned const counted = WOL::Unpack_Seven_Bits(packed, sizeof packed, out.data(), 2);
+		unsigned const counted = WOL::Unpack_Seven_Bits(packed, 3, out.data(), 2);
 		Check("PK, room for two: 0x25D0 then zero", counted == 2 && out[0] == 0xD0 && out[1] == 0x25 && out[2] == 0
 			&& out[3] == 0);
 	}
 	{
+		// No room: the first bit only; the word before `out` zeroed (the
+		// executable's count * 2 - 2), which FIX PackedZeroCountWord leaves.
 		unsigned char const packed[] = {0x03};
-		unsigned char out[2] = {0xEE, 0xEE};
+		unsigned char buffer[4] = {0xEE, 0xEE, 0xEE, 0xEE};
+		unsigned char * const out = buffer + 2;
 		Check("no room: the first bit only", WOL::Unpack_Seven_Bits(packed, sizeof packed, out, 0) == 0
 			&& out[0] == 1 && out[1] == 0xEE);
+		if constexpr (Fixes::Enabled) {
+			Check("no room: the word before left (fix)", buffer[0] == 0xEE && buffer[1] == 0xEE);
+		} else {
+			Check("no room: the word before zeroed", buffer[0] == 0 && buffer[1] == 0);
+		}
 	}
 
 	// The wide text.
 	Check("A", Text(WOL::Wide_From_Packed(Wstring("\xC1\x80\x80\x80"))) == u"A");
 	Check("PK: the only room zeroed", Text(WOL::Wide_From_Packed(Wstring("PK"))) == u"");
-	Check("empty", Text(WOL::Wide_From_Packed(Wstring(""))) == u"");
-	Check("null", Text(WOL::Wide_From_Packed(Wstring())) == u"");
+	if constexpr (Fixes::Enabled) {
+		// FIX PackedRoomUninitialized: an empty or null packed text reads
+		// an uninitialized byte in the executable.
+		Check("empty", Text(WOL::Wide_From_Packed(Wstring(""))) == u"");
+		Check("null", Text(WOL::Wide_From_Packed(Wstring())) == u"");
+	}
 	for (char16_t const * text : {u"New", u"A", u"Map of the Week", u"été 你"}) {
 		Wstring const packed = Wstring::PackedFromWide(WideWstring(reinterpret_cast<WideChar const *>(text)));
 		Check("round trip", Text(WOL::Wide_From_Packed(packed)) == text);

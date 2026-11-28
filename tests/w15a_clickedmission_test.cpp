@@ -26,6 +26,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "planning/planningtokenclass.h"
 #include "platform/keyboard.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "target/targetclass.h"
 #include "types/technotypeclass.h"
@@ -218,10 +219,12 @@ void TestIsTypeNamed(Probe & probe, TechnoTypeClass & type)
 	std::strcpy(type.ID, "FV");
 	Check("named: the type's ID, any case", probe.IsTypeNamed("fv") && probe.IsTypeNamed("FV"));
 	Check("named: another name", !probe.IsTypeNamed("FVX") && !probe.IsTypeNamed("F"));
-	probe.TypePtr = nullptr;
-	// No type: not named (a guard; the executable reads through it).
-	Check("named: no type", !probe.IsTypeNamed("FV"));
-	probe.TypePtr = &type;
+	if constexpr (Fixes::Enabled) {
+		// No type: the executable reads through it; with the fix not named.
+		probe.TypePtr = nullptr;
+		Check("named: no type (fix)", !probe.IsTypeNamed("FV"));
+		probe.TypePtr = &type;
+	}
 }
 
 void TestVoiceDeploy(Probe & probe, TechnoTypeClass & type, HouseClass & house)

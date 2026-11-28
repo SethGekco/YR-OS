@@ -21,6 +21,7 @@
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "terrain/terrainclass.h"
@@ -182,6 +183,16 @@ struct Map
 		Tile.CellColors.Items = Pieces;
 		Tile.CellColors.Count = 16;
 		Tile.CellColors.Capacity = 16;
+		if constexpr (!Fixes::Enabled) {
+			// Pieces 16 to 20 black: the executable reads the colours of a
+			// piece the tile lacks past the list (garbage), which FIX
+			// IsoTileCellColorsBound shows black.
+			for (int piece = 16; piece < 21; ++piece) {
+				Pieces[piece] = Black;
+			}
+			Tile.CellColors.Count = 21;
+			Tile.CellColors.Capacity = 21;
+		}
 		Tile.VariantCount = 1;
 		TileItems[20] = &Tile;
 		SavedTiles = {IsometricTileTypeClass::Array.Items, IsometricTileTypeClass::Array.Count,
@@ -217,7 +228,7 @@ struct Map
 		Tree.Type = &TreeType;
 		At(7, 8).FirstObject = &Tree;
 		At(8, 8).FirstObject = &Other;
-		At(8, 9).SubTileIndex = 20; // a piece the tile lacks: black
+		At(8, 9).SubTileIndex = 20; // a piece the tile lacks (under Fixes) or with black colours: black
 
 		ScenarioClass::Instance = &Scenario;
 		for (CellStruct & waypoint : Scenario.Waypoints) {
@@ -270,7 +281,8 @@ struct Map
 	RectangleStruct SavedVisible{};
 	TacticalClass Tactical{};
 	unsigned short Blocks[16][26] = {};
-	unsigned short * Pieces[16] = {};
+	unsigned short Black[26] = {};
+	unsigned short * Pieces[21] = {};
 	IsometricTileTypeClass Tile;
 	IsometricTileTypeClass * TileItems[21] = {};
 	struct

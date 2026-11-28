@@ -34,6 +34,7 @@
 #include "runtime/vectorclass.h"
 #include "runtime/wstring.h"
 #include "swizzle/swizzlemanagerclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -106,17 +107,21 @@ void TestColours()
 	HSVColor block[3] = {{1, 2, 3}, {4, 5, 6}, {1, 2, 4}};
 	VectorClass<HSVColor> list(3, block);
 	HSVColor const wanted{1, 2, 4};
-	Check("hsv: FindItemIndex by three bytes", list.FindItemIndex(wanted) == 2);
-	Check("hsv: FindItemIndex missing", list.FindItemIndex(HSVColor{9, 9, 9}) == -1);
 	list.IsInitialized = false;
 	Check("hsv: FindItemIndex not initialized is 0", list.FindItemIndex(wanted) == 0);
 	list.IsInitialized = true;
-
 	DynamicVectorClass<HSVColor> dynamic(4, nullptr);
-	dynamic.AddItem(HSVColor{4, 5, 6});
-	dynamic.AddItem(HSVColor{1, 2, 4});
-	Check("hsv: dynamic FindItemIndex", dynamic.FindItemIndex(wanted) == 1);
-	Check("hsv: dynamic FindItemIndex past Count", dynamic.FindItemIndex(HSVColor{}) == -1);
+	Check("hsv: dynamic FindItemIndex of none", dynamic.FindItemIndex(wanted) == -1);
+	// FIX HsvSearchHangs: the executable's comparison is `jmp $`, so a
+	// search over any element hangs by default.
+	if constexpr (Fixes::Enabled) {
+		Check("hsv: FindItemIndex by three bytes", list.FindItemIndex(wanted) == 2);
+		Check("hsv: FindItemIndex missing", list.FindItemIndex(HSVColor{9, 9, 9}) == -1);
+		dynamic.AddItem(HSVColor{4, 5, 6});
+		dynamic.AddItem(HSVColor{1, 2, 4});
+		Check("hsv: dynamic FindItemIndex", dynamic.FindItemIndex(wanted) == 1);
+		Check("hsv: dynamic FindItemIndex past Count", dynamic.FindItemIndex(HSVColor{}) == -1);
+	}
 }
 
 SchemeEntry Entry(char const * key, std::uintptr_t value)

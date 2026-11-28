@@ -11,6 +11,7 @@
 #include "platform/wintimer.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/structures.h"
 #include "session/wol.h"
 #include "ui/dialogshims.h"
@@ -179,9 +180,13 @@ void WOL::Open_Browser_Dialog(char const * topic)
 	Platform::Set_Window_Long(dialog, 8, reinterpret_cast<std::intptr_t>(&quit)); // 0x7E1470
 	OwnerDraw::SetWindowSkipDraw(dialog, true); // 0x606740
 	UI::FocusOnWindow(dialog);                  // 0x622800
-	// Deliberate change: the client rectangle starts zeroed (the
-	// executable's stack words stay as they were when GetClientRect fails).
-	LTRBStruct client{0, 0, 0, 0};
+	LTRBStruct client;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLBrowserDialogClientRect: when GetClientRect fails the
+		// executable reads the rectangle's uninitialized stack words
+		// (garbage C++ cannot reproduce); this reads zeros then.
+		client = LTRBStruct{0, 0, 0, 0};
+	}
 	Platform::Get_Client_Rect(dialog, &client); // 0x7E14C4
 	// The 800 x 600 rectangle in the middle (`cdq; sub; sar`: halves
 	// rounded toward zero).
@@ -190,11 +195,11 @@ void WOL::Open_Browser_Dialog(char const * topic)
 	area.Right = area.Left + 800;
 	area.Top = (client.Bottom - client.Top - 600) / 2 + client.Top;
 	area.Bottom = area.Top + 600;
-	// The object (operator new of 0x414 bytes, the constructor inline: one
-	// reference, no component, not shown; `new` throws where the
-	// executable tests for null).
+	// The object (operator new of 0x414 bytes, the constructor 0x773500
+	// inline: one reference, no component, not shown, "Instantiating
+	// embedded WebBrowser" logged; `new` throws where the executable tests
+	// for null).
 	WebBrowser * const browser = new WebBrowser; // 0x7C8E17
-	Debug::Log("Instantiating embedded WebBrowser\n"); // 0x8495CC
 	browser->Window = dialog; // +0x410
 	Debug::Log("Creating WOLBrowser component.\n"); // 0x8495AC
 	long const made = Platform_CoCreateInstance(WebBrowserIds::Class, nullptr, 1, WebBrowserIds::Interface,

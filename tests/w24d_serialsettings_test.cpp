@@ -18,6 +18,7 @@
 // VERIFIES 0x696200
 // VERIFIES 0x6964C0
 // VERIFIES 0x696610
+#include "w24u_b_standins.h" // the input manager and dialog scale the game always has (FIX UIFocusNoInputManager, ScaleControlZeroBase)
 #include "w19l_callbackprobe.h"
 #include "w20w_strings.h"
 #include "w23d_stage.h"
@@ -33,6 +34,7 @@
 #include "session/sessionclass.h"
 #include "ui/ownerdraw.h"
 #include "ui/serialsettingsdialog.h"
+#include "w24m_g1_standins.h" // a mouse and a glyphless game font (FIX MessageBoxMouseNull, ChatTextFontNull)
 
 #include <algorithm>
 #include <cstdint>
@@ -772,10 +774,13 @@ void TestRun()
 	CallBackProbe::Probe callback([&idles] { ++idles; });
 	Clear_Init_Strings();
 
-	// OK on the first round: the controls as set read back.
+	// OK on the loop's first round: the controls as set read back. The
+	// lent input manager (w24u_b_standins.h) pumps twice when a dialog
+	// comes to the front (UI::FocusOnWindow: rounds 0 and 1) and twice as
+	// it ends.
 	static std::intptr_t value = 0;
 	Stage([](int round) {
-		if (round == 0) {
+		if (round == 2) {
 			value = W23dStage::Values[0];
 			W23dStage::Press(1);
 		}
@@ -789,7 +794,7 @@ void TestRun()
 		&& W23dStage::Opened[0].Proc == &SerialSettingsDialog::Dialog_Proc);
 	Check("run: the object the dialog's value", value == reinterpret_cast<std::intptr_t>(&dialog));
 	Check("run: the dialog ended, one round, Result 1", W23dStage::Destroyed.size() == 1
-		&& W23dStage::Destroyed[0] == dialog.Window && W23dStage::Rounds == 1 && dialog.Result == 1);
+		&& W23dStage::Destroyed[0] == dialog.Window && W23dStage::Rounds == 5 && dialog.Result == 1);
 	Check("run: written back", settings.Port == 0x2F8 && settings.IRQ == 3 && settings.Baud == 57600
 		&& settings.DialMethod == 0 && settings.InitStringIndex == 0 && settings.CallWaitStringIndex == 3
 		&& settings.Compression == 1 && settings.ErrorCorrection == 0);
@@ -797,34 +802,44 @@ void TestRun()
 	Check("run: the dialog stack empty again", UI::DialogCount == 0);
 	W23dStage::Remove();
 
-	// Cancel on the second round: the settings kept.
+	// Cancel on the loop's second round: the settings kept.
 	Stage([](int round) {
-		if (round == 1) {
+		if (round == 3) {
 			W23dStage::Press(2);
 		}
 	});
 	SerialSettingsType kept = Plain();
 	Check("run: cancel, false", !dialog.Run(&kept));
-	Check("run: cancel, Result 2, two rounds, kept", dialog.Result == 2 && W23dStage::Rounds == 2 && kept.Port == 0
+	Check("run: cancel, Result 2, two rounds, kept", dialog.Result == 2 && W23dStage::Rounds == 6 && kept.Port == 0
 		&& kept.Baud == -1 && kept.IRQ == -1);
 	W23dStage::Remove();
 
-	// OK refused (the port does not open: the box, answered), then cancel.
+	// OK refused (the port does not open: the box, answered on its loop's
+	// first round), then cancel once the box is gone. With the lent input
+	// manager: the settings' three pumps, the box's three and its two
+	// ending, the cancel's one and the settings' two ending, eleven.
 	Frame();
+	static int boxPumps = 0;
+	static bool cancelled = false;
+	boxPumps = 0;
+	cancelled = false;
 	Stage([](int round) {
-		if (round == 0) {
+		if (round == 2) {
 			W23dStage::Press(1);
-		} else if (round == 2) {
+		} else if (W23dStage::Opened.back().Template == 0xCE && W23dStage::Destroyed.empty()) {
+			if (++boxPumps == 3) {
+				W23dStage::Press(0x5AE);
+			}
+		} else if (!W23dStage::Destroyed.empty() && !cancelled) {
+			cancelled = true;
 			SerialSettingsDialog::Dialog_Proc(&W23dStage::Windows[0], 0x111, 2, 0);
-		} else if (W23dStage::Opened.back().Template == 0xCE) {
-			W23dStage::Press(0x5AE);
 		}
 	});
 	Port.Fail = true;
 	SerialSettingsType refused = Plain();
 	Check("run: refused then cancel, false", !dialog.Run(&refused));
 	Check("run: refused, the box, three rounds", W23dStage::Opened.size() == 2 && W23dStage::Opened[1].Template == 0xCE
-		&& W23dStage::Rounds == 3 && dialog.Result == 2 && refused.Port == 0);
+		&& W23dStage::Rounds == 11 && dialog.Result == 2 && refused.Port == 0);
 	W23dStage::Remove();
 
 	// No dialog: false, Result -1, nothing set.

@@ -24,6 +24,7 @@
 // it faces 0x4000 (64 of 256) and its yard's deploy facing is 96.
 #include "w10a_world.h"
 
+#include "runtime/fixes.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/initialvalues.h"
 #include "infantrytype/infantrytypeclass.h"
@@ -474,7 +475,9 @@ void TestDeploySlaves()
 	crew.Nodes[1] = SlaveControl{&b, SlaveControl::Harvesting, {}};
 	crew.Nodes[2] = SlaveControl{&c, SlaveControl::Unknown, {}};
 	crew.Nodes[3] = SlaveControl{nullptr, SlaveControl::Unknown, {}};
-	crew.Use(4);
+	// The empty Unknown node only under FIX DeploySlavesNullSlave (the
+	// executable unlimboes through null).
+	crew.Use(Fixes::Enabled ? 4 : 3);
 	unlimboCount = 0;
 	crew.Manager.DeploySlaves();
 	Check("put down: the last first", c.Order == 1 && a.Order == 2 && b.Unlimbos == 0);

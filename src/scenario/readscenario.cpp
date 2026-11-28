@@ -1,6 +1,7 @@
 // The scenario reader (Scenario.CPP): Read_Scenario and what it calls.
 
 #include "scenario/scenarioclass.h"
+#include "runtime/fixes.h"
 #include "tube/tubeclass.h"
 
 #include "beacon/beaconmanagerclass.h"
@@ -821,8 +822,14 @@ bool ScenarioClass::ReadScenarioINI(CCINIClass & ini, bool random)
 		for (int i = 0; i < count; ++i) {
 			char const * const key = rules.GetKeyName("VariableNames", i); // 0x526CC0
 			int const index = std::atoi(key); // 0x7C9BFD
-			if (index < 0 || index >= GlobalVariableCount) {
-				continue; // deliberate guard
+			if constexpr (Fixes::Enabled) {
+				// FIX ReadScenarioVariableIndex: the executable writes the
+				// name of a [VariableNames] key outside 0 .. 49 past the
+				// global variables (into the scenario's fields after them);
+				// this passes the key over.
+				if (index < 0 || index >= GlobalVariableCount) {
+					continue;
+				}
 			}
 			rules.ReadString("VariableNames", key, nullptr, scenario->GlobalVariables[index].Name, 0x28); // +0x1C88, 0x29 each
 		}

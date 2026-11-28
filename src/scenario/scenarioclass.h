@@ -179,11 +179,10 @@ public:
 	// schemes ends it), each scheme's LightConvert updated with (`red`,
 	// `green`, `blue`, `tint`) (slot 1). The same walk RecalcLighting has
 	// in line; nothing in the executable calls this copy. Quirk kept: the
-	// count is the colour table's, not the palette's; deliberate guard as
-	// in RecalcLighting: a palette's list holding fewer schemes (made
-	// before colours were added) has only those relit, where the original
-	// reads past its end. A __fastcall static (`red` in ECX, `green` in
-	// EDX).
+	// count is the colour table's, not the palette's: a palette's list
+	// holding fewer schemes (made before colours were added) is read past
+	// its end, as in RecalcLighting (see FIX ScenarioPaletteSchemesShort).
+	// A __fastcall static (`red` in ECX, `green` in EDX).
 	static void UpdateHashPalLighting(int red, int green, int blue, bool tint);
 
 	// The map's light for the effect under way: during a nuke flash fading
@@ -333,9 +332,9 @@ public:
 	// at most 50 keys, each key's number the variable's index and its
 	// value, up to 39 characters, the name (ReadString with no default
 	// into the 40-byte name: an entry without a value empties the name).
-	// The values are left alone. Answers true. Deliberate guard: the
-	// original indexes the array with the key's number unchecked; an
-	// index outside 0..49 skips the entry here. Named by behavior; the
+	// The values are left alone. Answers true. The array is indexed with
+	// the key's number unchecked (see FIX ScenarioVariableIndex). Named
+	// by behavior; the
 	// scenario's start (0x599650) calls it. Wave 19b.
 	bool ReadGlobalVariableNames(INIClass & ini);
 
@@ -446,9 +445,9 @@ public:
 	//
 	// The original formats "<BriefMovie's name>.VQA" (wsprintfA into a
 	// stack buffer of 28 bytes) when BriefMovie is set and never reads
-	// it: left out. Deliberate guards: a null name with campaign -1 counts
-	// as the empty name (the original reads through null); the name is
-	// cut at FileName's end (strcpy there).
+	// it: left out. A null name with campaign -1 is read through null
+	// (see FIX StartScenarioNullName); the name is copied into FileName
+	// unbounded (strcpy; see FIX StartScenarioFileNameBound).
 	static bool StartScenario(char const * name, bool briefing, int campaign);
 
 	// (?) The scenario file read and the scenario set up (a __fastcall
@@ -632,12 +631,12 @@ public:
 	// with an OreTwinkle anim type, one twinkle (loop 1, flags 0x600) on
 	// each cell with ore that wins a 1 in OreTwinkleChance draw from the
 	// scenario's numbers; last the detail rates from the rules
-	// (DetailMinFrameRateNormal, DetailBufferZoneWidth). Deliberate
-	// guards: a home waypoint outside the table is the zero cell; a tag
-	// whose type has no first trigger or house type, or whose house is
-	// not found, is passed over; no tiberium kinds, no silos filled (the
-	// original reads through null or stray pointers there). Named by
-	// behavior.
+	// (DetailMinFrameRateNormal, DetailBufferZoneWidth). The home
+	// waypoint is read unchecked (see FIX FinishStartHomeWaypointBound); a
+	// tag whose type has no first trigger or house type, or whose house is
+	// not found, is read through null (see FIX StartTagTypeNoTrigger); the
+	// first tiberium kind is read without a count (see FIX
+	// FinishStartNoTiberium). Named by behavior.
 	static void Finish_Start();
 
 	static void LockUserInput();
@@ -904,9 +903,8 @@ public:
 	//
 	// The timers' clock word (+0x04) gets an uninitialized stack word in
 	// the original; it carries no data and is left as it is here. The
-	// name's wcscpy is unbounded there; here it stops at the array's end
-	// (a deliberate cut), and without an Instance nothing is copied (a
-	// guard; the original writes through it unchecked).
+	// name's wcscpy is unbounded and goes through the Instance unchecked
+	// (see FIX ScenarioDefaultsSkirmishName).
 	void Set_Defaults();
 
 	// (?) The scenario's share of the game's sync CRC (thiscall, the engine

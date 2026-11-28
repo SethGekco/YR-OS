@@ -7,13 +7,17 @@
 // (re/decomp/functions) and, for the tooltips' arguments, the
 // disassembly. The dialogs are the stage's of tests/w23d_stage.h
 // (GetDlgItem 0x10000 + id).
+#include "w24u_b_standins.h"
 #include "w20w_strings.h"
+#include "runtime/fixes.h"
 #include "w21w_fakes.h"
 #include "w23d_stage.h"
 
 #include "game/gameoptionsclass.h"
 #include "platform/com.h"
+#include "graphics/surface.h"
 #include "platform/window.h"
+#include "platform/windowops.h"
 #include "runtime/dictionary.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
@@ -21,6 +25,7 @@
 #include "session/wol.h"
 #include "ui/dialogshims.h"
 #include "ui/netshare.h"
+#include "ui/pcx.h"
 #include "ui/simpledialogcontrol.h"
 #include "ui/ui.h"
 #include "wol/buddygames.h"
@@ -301,10 +306,12 @@ void TestSendChat()
 		&& SelectionBuffers[1] == reinterpret_cast<std::intptr_t>(WOL::SelectedActionUsers)
 		&& WOL::SelectedActionUsers[0] == 1 && WOL::SelectedActionUsers[1] == 2 && WOL::SelectedUsers[0] == -1);
 
-	WOL::Chat = nullptr; // no chat object: nothing sent (a deliberate guard)
-	chat.Lines.clear();
-	Check("no chat: the answers", !Send(false, {}, 0, u"a") && Send(true, {0}, 1, u"b") && chat.Lines.empty());
-	WOL::Chat = &chat;
+	if constexpr (Fixes::Enabled) {
+		WOL::Chat = nullptr; // no chat object: nothing sent (FIX WOLSendChatNullChat)
+		chat.Lines.clear();
+		Check("no chat: the answers", !Send(false, {}, 0, u"a") && Send(true, {0}, 1, u"b") && chat.Lines.empty());
+		WOL::Chat = &chat;
+	}
 
 	WOL::Users.Items = nullptr;
 	WOL::Users.Count = 0;
@@ -479,6 +486,14 @@ std::intptr_t Command(void * dialog, int id, std::intptr_t lParam = 0)
 }
 
 // VERIFIES 0x78DB70
+// No rectangle answered: a zero one written (the paint reads its stack
+// otherwise, FIX PaintRectsUnset).
+int Zero_Rect(void *, LTRBStruct * rect)
+{
+	*rect = LTRBStruct{};
+	return 0;
+}
+
 void TestCreateGameProc()
 {
 	SessionClass & session = SessionClass::Instance;
@@ -489,6 +504,22 @@ void TestCreateGameProc()
 	W23dStage::Answer = &Create_Answer;
 	Platform::FocusHandler = &On_Focus;
 	Platform::ValidateRectHandler = &On_Validate;
+	// What the paint (WM_PAINT: OwnerDraw::Paint) reads unchecked and the
+	// game always has, lent in both builds: the rectangles (FIX
+	// PaintRectsUnset), the screens (FIX PaintNoScreen) and the background
+	// picture "dbak6440.pcx" (FIX PaintNoPicture).
+	Platform::ClientRectHandler = &Zero_Rect;
+	Platform::WindowRectHandler = &Zero_Rect;
+	static BSurface lentScreen(640, 480);
+	static BSurface lentPrimary(640, 480);
+	static BSurface lentPicture(640, 480);
+	Surface * const savedScreen = DSurface::Alternate;
+	Surface * const savedPrimary = DSurface::Primary;
+	DSurface::Alternate = &lentScreen;
+	DSurface::Primary = &lentPrimary;
+	PCX::Entry lentEntry;
+	lentEntry.Surface = &lentPicture;
+	PCX::Instance.Pictures.Insert(Wstring("dbak6440.pcx"), lentEntry);
 	void * const dialog = &W23dStage::Windows[1];
 	CreateGameDialogControl control;
 
@@ -620,6 +651,12 @@ void TestCreateGameProc()
 
 	Platform::FocusHandler = nullptr;
 	Platform::ValidateRectHandler = nullptr;
+	Platform::ClientRectHandler = nullptr;
+	Platform::WindowRectHandler = nullptr;
+	DSurface::Alternate = savedScreen;
+	DSurface::Primary = savedPrimary;
+	PCX::Entry lentOut;
+	PCX::Instance.Pictures.Remove(Wstring("dbak6440.pcx"), &lentOut);
 	W23dStage::Remove();
 	session.GameMode = savedMode;
 	session.unknown_0C = savedKind;

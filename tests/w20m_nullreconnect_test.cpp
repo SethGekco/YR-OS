@@ -13,6 +13,8 @@
 // The modem's dial and answer (0x5F0690, 0x5F0D60) are converted (wave
 // 21a): the port reports the carrier when they read the line again, so a
 // reconnection is back at once.
+#include "w24m_g1_standins.h"
+#include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 
 #include "drawing/drawing.h"

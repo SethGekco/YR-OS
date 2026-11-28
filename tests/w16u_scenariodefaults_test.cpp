@@ -12,6 +12,7 @@
 
 #include "game/globals.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
@@ -251,20 +252,25 @@ int main()
 	other.Set_Defaults();
 	Check("skirmish: the Instance itself", WideEquals(other.Name, u"Skirmish Game"));
 	StringTable::Unload();
-	// A value longer than the name: cut at 44 units (the original's wcscpy
-	// runs on).
-	Load_Table(u"0123456789012345678901234567890123456789012345678901234567890");
-	scenario.Set_Defaults();
-	Check("long name cut at 44 units", WideLength(other.Name) == 44 && other.Name[43] == u'3');
-	StringTable::Unload();
+	if constexpr (Fixes::Enabled) {
+		// A value longer than the name: cut at 44 units (FIX
+		// ScenarioDefaultsSkirmishName: the executable's wcscpy runs on).
+		Load_Table(u"0123456789012345678901234567890123456789012345678901234567890");
+		scenario.Set_Defaults();
+		Check("long name cut at 44 units", WideLength(other.Name) == 44 && other.Name[43] == u'3');
+		StringTable::Unload();
+	}
 	// No table: the fatal text, as LoadString answers.
 	other.Name[0] = 0;
 	scenario.Set_Defaults();
 	Check("no table: the fatal text", other.Name[0] != 0 && other.Name[0] == StringTable::FatalText[0]);
-	// No Instance: nothing written (guard).
+	// No Instance: nothing written (FIX ScenarioDefaultsSkirmishName: the
+	// executable writes through null, so only the fixed build is asked).
 	ScenarioClass::Instance = nullptr;
 	scenario.Name[0] = u'Q';
-	scenario.Set_Defaults();
+	if constexpr (Fixes::Enabled) {
+		scenario.Set_Defaults();
+	}
 	Check("no Instance: nothing", scenario.Name[0] == u'Q');
 	ScenarioClass::Instance = &other;
 	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Campaign);

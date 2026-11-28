@@ -23,6 +23,7 @@
 #include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 
@@ -315,12 +316,13 @@ void TestOverlayTypeSaveLoad(ScenarioClass & scenario)
 		type.Image = nullptr;
 	}
 	// A theater outside the table: LoadTheaterImage keeps ".SHP" (nothing
-	// remembered), Load's name is the bare ImageFile (deliberate).
+	// remembered), Load's extension is foreign bytes in the executable,
+	// the bare ImageFile with the fix.
 	scenario.Theater = 9;
-	{
+	if constexpr (Fixes::Enabled) {
 		OverlayTypeClass type;
-		Check("image: Theater outside the table, 0", SaveAndLoad(type, "W14MWALL", true, false, false) == 0);
-		Check("image: the bare ImageFile", type.Image == &bareWall);
+		Check("image: Theater outside the table, 0 (fix)", SaveAndLoad(type, "W14MWALL", true, false, false) == 0);
+		Check("image: the bare ImageFile (fix)", type.Image == &bareWall);
 		type.Image = nullptr;
 	}
 	// A shape LoadTheaterImage found is kept: Load fetches only for none.

@@ -41,6 +41,7 @@
 #include "team/teamtypeclass.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
+#include "runtime/fixes.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -770,23 +771,25 @@ void TestChronoIn(World & world)
 	kit.force.Entries[0] = TaskForceEntryStruct{2, kit.tank};
 	kit.team.Waypoint = -1;
 
-	// No teleporter registered (deliberate change: the original raises a
-	// COM error): the tank keeps its own locomotor, told to move there,
-	// and warps in all the same.
-	Platform_ClearComClasses();
-	kit.tank->Made.clear();
-	kit.force.Entries[0] = TaskForceEntryStruct{1, kit.tank};
-	telesMade = 0;
-	Check("chrono, no teleporter: true", Reinforcements::ChronoIn(&kit.team, 4) && kit.tank->Made.size() == 1
-		&& telesMade == 0);
-	if (kit.tank->Made.size() == 1) {
-		Vehicle * const tank = kit.tank->Made[0];
-		Check("chrono, no teleporter: its own locomotor", dynamic_cast<Tele *>(tank->Locomotor) == nullptr
-			&& tank->Locomotor != nullptr && tank->Locomotor->RefCount == 1 && tank->WarpingOut
-			&& Same(tank->ChronoDestCoords, there));
+	// No teleporter registered (FIX ChronoInNoTeleporter; the executable
+	// raises a COM error): the tank keeps its own locomotor, told to move
+	// there, and warps in all the same.
+	if constexpr (Fixes::Enabled) {
+		Platform_ClearComClasses();
+		kit.tank->Made.clear();
+		kit.force.Entries[0] = TaskForceEntryStruct{1, kit.tank};
+		telesMade = 0;
+		Check("chrono, no teleporter: true", Reinforcements::ChronoIn(&kit.team, 4) && kit.tank->Made.size() == 1
+			&& telesMade == 0);
+		if (kit.tank->Made.size() == 1) {
+			Vehicle * const tank = kit.tank->Made[0];
+			Check("chrono, no teleporter: its own locomotor", dynamic_cast<Tele *>(tank->Locomotor) == nullptr
+				&& tank->Locomotor != nullptr && tank->Locomotor->RefCount == 1 && tank->WarpingOut
+				&& Same(tank->ChronoDestCoords, there));
+		}
+		DeleteAlive();
+		DeleteTeams(kit.team);
 	}
-	DeleteAlive();
-	DeleteTeams(kit.team);
 	kit.force.Entries[0] = TaskForceEntryStruct{2, kit.tank};
 	kit.tank->Driven = false;
 	Platform_RegisterComClass(TeleportID, MakeTele);

@@ -14,6 +14,7 @@
 // branch that runs a round of the main loop (Game::MainLoop, when it is
 // not running) is not driven here: it is the whole game's loop. Expected
 // values by hand from the disassembly.
+#include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 
 #include "game/globals.h"
@@ -137,7 +138,7 @@ void Install()
 	Platform::PeekWindowMessageHandler = [](Platform::Message *, void *, unsigned, unsigned, unsigned) {
 		++Peeks;
 		Log.push_back("pump");
-		if (Peeks == AnswerOnPeek && Word != nullptr) {
+		if (AnswerOnPeek > 0 && Peeks == AnswerOnPeek && Word != nullptr) {
 			*Word = AnswerValue;
 		}
 		return 0;
@@ -155,7 +156,9 @@ void Fresh(Session const & session)
 {
 	Log.clear();
 	Word = nullptr;
-	Peeks = 0;
+	// The lent input manager's two pumps (Opening) come first; the count
+	// of the wait's pumps starts after them.
+	Peeks = -2;
 	AnswerOnPeek = 0;
 	AnswerValue = 0;
 	AnswerAtFront = false;
@@ -171,16 +174,19 @@ void Fresh(Session const & session)
 
 char const * const Name1 = reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xBC7));
 
+// Then the input manager's step: the manager lent in both builds
+// (w24u_b_standins.h; the executable always has one, FIX
+// UIFocusNoInputManager) pumps twice (InputManagerClass::DoSomething).
 V Opening()
 {
-	return V{"template 3015", "create in game", "setlong dialog 8", "show dialog 1", "front dialog"};
+	return V{"template 3015", "create in game", "setlong dialog 8", "show dialog 1", "front dialog", "pump", "pump"};
 }
 
-// EndDialog: destroyed, and with no dialog left the game's window
-// brought to the front.
+// EndDialog: the input manager's two pumps, destroyed, and with no
+// dialog left the game's window brought to the front.
 V Closing()
 {
-	return V{"destroy dialog", "front game"};
+	return V{"pump", "pump", "destroy dialog", "front game"};
 }
 
 V Rounds(int count, bool callback)

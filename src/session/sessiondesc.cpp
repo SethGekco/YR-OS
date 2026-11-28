@@ -9,6 +9,7 @@
 #include "platform/stricmp.h"
 #include "platform/wprintf.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "session/multimission.h"
 #include "text/convert.h"
 
@@ -167,15 +168,25 @@ void SessionClass::ReadScenarioDescriptions()
 
 			// The PKT of the same name: the name but its last three
 			// characters (strncpy 0x7C91D0, the NUL put after), then "PKT"
-			// (0x83F4F0). Deliberate guard: a name shorter than three
-			// characters (impossible for a *.YRO match) gives "PKT"; the
-			// original copies a negative count there.
+			// (0x83F4F0, strcat). A name shorter than three characters
+			// (impossible for a *.YRO match) makes the count negative.
 			char pkt[0x104];
 			std::size_t const length = std::strlen(name);
-			std::size_t const kept = length >= 3 ? length - 3 : 0;
-			std::size_t const fits = kept < sizeof(pkt) - 4 ? kept : sizeof(pkt) - 4;
-			std::memcpy(pkt, name, fits);
-			std::memcpy(pkt + fits, "PKT", 4);
+			if constexpr (Fixes::Enabled) {
+				// FIX SessionDescPktName: the executable strncpy's a count of
+				// the name's length less three unchecked (a huge one for a
+				// name shorter than three) into its 0x104 bytes; this keeps
+				// the count in 0 and the buffer.
+				std::size_t const kept = length >= 3 ? length - 3 : 0;
+				std::size_t const fits = kept < sizeof(pkt) - 4 ? kept : sizeof(pkt) - 4;
+				std::memcpy(pkt, name, fits);
+				std::memcpy(pkt + fits, "PKT", 4);
+			} else {
+				std::size_t const kept = length - 3;
+				std::strncpy(pkt, name, kept); // 0x7C91D0
+				pkt[kept] = '\0';
+				std::strcat(pkt, "PKT");
+			}
 			file.SetFileName(pkt);
 			if (!file.Exists(false)) {
 				Debug::Log("Can't see .pkt inside .yro!\n"); // 0x83F498

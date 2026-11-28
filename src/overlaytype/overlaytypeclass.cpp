@@ -6,6 +6,7 @@
 #include "file/filesystem.h"
 #include "graphics/surface.h"
 #include "graphics/shpstruct.h"
+#include "runtime/fixes.h"
 #include "types/technotypeclass.h"
 #include "theater/theater.h"
 
@@ -200,19 +201,24 @@ SHPStruct * OverlayTypeClass::GetImage() const
 		return self->Image;
 	}
 	// ("Demand loading image for %s" goes to the debug log, a no-op.)
-	// The original's 260-byte name is not cleared, and a type that is
-	// neither Theater nor NewTheater opens whatever the stack held there;
-	// here that name is empty (deliberate), which names no file.
-	char name[260] = {};
+	// The 260-byte name is not cleared.
+	char name[260];
+	if constexpr (Fixes::Enabled) {
+		// FIX OverlayImageNameGarbage: a type that is neither Theater nor
+		// NewTheater has the executable open whatever name the stack held;
+		// this opens the empty name, which names no file.
+		name[0] = '\0';
+	}
 	if (self->Theater) { // +0x22C
 		// _makepath(name, null, null, ImageFile, extension) with the
-		// theater's extension (0x7E1BC6 + theater * 0x70). The original
-		// indexes the table with whatever the scenario holds; an index
-		// outside the six theaters reads foreign bytes there and gives the
-		// bare ImageFile here (deliberate).
+		// theater's extension (0x7E1BC6 + theater * 0x70), the table
+		// indexed with whatever the scenario holds.
 		std::strcpy(name, self->ImageFile); // +0x1F8
 		int const theater = ScenarioClass::Instance->Theater; // +0x1258
-		if (theater >= 0 && theater < 6) {
+		// FIX OverlayTheaterIndexBound: for an index outside the six
+		// theaters the executable reads foreign bytes as the extension;
+		// this gives the bare ImageFile.
+		if (!Fixes::Enabled || (theater >= 0 && theater < 6)) {
 			std::strcat(name, ".");
 			std::strcat(name, Theater::Array[theater].Extension); // 0x7E1BC6 + 0x70 * n
 		}
@@ -246,10 +252,9 @@ void OverlayTypeClass::Init(int theater)
 				// _makepath(name, null, null, ImageFile, extension): the
 				// name, a dot and the theater's extension (0x7E1BC6 +
 				// theater * 0x70; an index outside the six theaters reads
-				// foreign bytes there, the bare name here). No theater
-				// letter for these.
+				// foreign bytes there). No theater letter for these.
 				std::strcpy(name, type->ImageFile); // +0x1F8
-				if (theater >= 0 && theater < 6) {
+				if (!Fixes::Enabled || (theater >= 0 && theater < 6)) { // FIX OverlayTheaterIndexBound
 					std::strcat(name, ".");
 					std::strcat(name, Theater::Array[theater].Extension);
 				}
@@ -296,12 +301,10 @@ long OverlayTypeClass::Load(IStream * stream)
 		if (Theater) { // +0x22C
 			// _makepath(name, null, null, ImageFile, extension) with the
 			// theater's extension (0x7E1BC6 + theater * 0x70; _makepath
-			// supplies the dot). The original indexes the table with
-			// whatever the scenario holds; an index outside the six
-			// theaters reads foreign bytes there and gives the bare
-			// ImageFile here (deliberate).
+			// supplies the dot), the table indexed with whatever the
+			// scenario holds.
 			std::strcpy(name, ImageFile); // +0x1F8
-			if (theater >= 0 && theater < 6) {
+			if (!Fixes::Enabled || (theater >= 0 && theater < 6)) { // FIX OverlayTheaterIndexBound
 				std::strcat(name, ".");
 				std::strcat(name, ::Theater::Array[theater].Extension);
 			}

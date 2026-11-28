@@ -7,6 +7,7 @@
 #include "map/mapclass.h"
 #include "mapseed/mapseedrandom.h"
 #include "mapseed/rmgcells.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/priorityqueue.h"
@@ -19,6 +20,7 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <vector>
 
 // The random-map generator's sea cliffs (wave 20b, middle range): a step
 // down across a sea's course, the water before it raised a cliff level
@@ -145,22 +147,29 @@ bool MapSeedClass::GrowBand(int region, float rate, RectangleStruct const * rect
 {
 	MapClass & map = MapClass::Instance; // 0x87F7E8
 	// The heap's nodes and the heap, both of twice unknown_180 times
-	// unknown_184, at least 100. Deliberate change: the original writes a
-	// node for every cell it queues, past its block when more are queued
-	// (a write outside the block; the heap itself stops taking them at its
-	// capacity); here the nodes are added as needed and never move, so
-	// what the original does whenever it stays inside its block is
-	// unchanged.
+	// unknown_184, at least 100. A node is written for every cell queued,
+	// past the block when more are queued (the heap itself stops taking
+	// them at its capacity).
 	int capacity = unknown_180 * unknown_184 * 2; // +0x180, +0x184
 	if (capacity <= 100) {
 		capacity = 100;
 	}
-	std::deque<PriorityQueueNode> nodes(static_cast<std::size_t>(capacity));
-	auto const nodeAt = [&](int index) {
-		while (static_cast<std::size_t>(index) >= nodes.size()) {
-			nodes.emplace_back();
+	std::vector<PriorityQueueNode> nodes(static_cast<std::size_t>(capacity)); // operator new, one block
+	std::deque<PriorityQueueNode> moreNodes; // only under the fix
+	auto const nodeAt = [&](int index) -> PriorityQueueNode * {
+		if constexpr (Fixes::Enabled) {
+			// FIX MapSeedBandNodeBound: the executable writes the nodes past
+			// its block once more cells are queued than it holds (a write
+			// outside the block); this adds them as needed where they never
+			// move, so whatever stays inside the block is unchanged.
+			if (index >= capacity) {
+				while (moreNodes.size() <= static_cast<std::size_t>(index - capacity)) {
+					moreNodes.emplace_back();
+				}
+				return &moreNodes[static_cast<std::size_t>(index - capacity)];
+			}
 		}
-		return &nodes[static_cast<std::size_t>(index)];
+		return nodes.data() + index; // unchecked, past the block as in the executable
 	};
 	auto * const queue = new PriorityQueueClass;
 	queue->LMost = nullptr;
@@ -291,7 +300,7 @@ bool MapSeedClass::GrowBand(int region, float rate, RectangleStruct const * rect
 			node = PopTop(*queue);
 		}
 	}
-	// The nodes (operator delete, 0x7C8B3D; here the deque), then the heap
+	// The nodes (operator delete, 0x7C8B3D; here the vector), then the heap
 	// (0x5AC340: the slot block, then the heap).
 	delete queue;
 	return ok;
@@ -315,9 +324,9 @@ bool MapSeedClass::SeaCliff(int region, CellStruct * from, CellStruct * to, int 
 	RectangleStruct nearWater(0, 0, 0, 0);
 	RectangleStruct farWater(0, 0, 0, 0);
 	RectangleStruct side(0, 0, 0, 0);
-	// Deliberate change: for any other direction the original leaves this
-	// cell unset; with `side` empty the band queues nothing and never
-	// reads it.
+	// Modelling: for any other direction the executable leaves this cell
+	// unset; with `side` empty the band queues nothing and never reads it,
+	// so the zero cell here is seen by nothing.
 	CellStruct start{0, 0};
 	int const fromX = from->X;
 	int const fromY = from->Y;
@@ -553,14 +562,20 @@ bool MapSeedClass::SeaCliff(int region, CellStruct * from, CellStruct * to, int 
 		ok = sound;
 	}
 	// A cliff that went in moves the course's position 12 cells on in its
-	// direction (0: -Y, 2: +X, 4: +Y, 6: -X). Deliberate change: for a
-	// direction outside 0 .. 7 the original reads past its two tables
-	// (other locals); here nothing is added.
+	// direction (0: -Y, 2: +X, 4: +Y, 6: -X), read from two tables of the
+	// stack unchecked.
 	if (ok) {
 		static int const stepX[4] = {0, 12, 0, -12};
 		static int const stepY[4] = {-12, 0, 12, 0};
 		int const index = direction / 2;
-		if (index >= 0 && index < 4) {
+		bool step = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX MapSeedCliffStepBound: for a direction outside 0 .. 7 the
+			// executable reads past its two tables (other locals: garbage
+			// C++ cannot reproduce); this adds nothing then.
+			step = index >= 0 && index < 4;
+		}
+		if (step) {
 			*x = FPU::Chop_Add(static_cast<double>(stepX[index]), *x);
 			*y = FPU::Chop_Add(static_cast<double>(stepY[index]), *y);
 		}

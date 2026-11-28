@@ -14,6 +14,7 @@
 // VERIFIES 0x51BAB0
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "anim/animclass.h"
 #include "audio/audiocontroller.h"
@@ -21,6 +22,7 @@
 #include "audio/vocclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "runtime/fixes.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
 #include "cell/cellclass.h"
@@ -404,15 +406,18 @@ void TestBodies(Rig & r)
 	s.InfantryClass::UpdateSequence();
 	Check("not human, no bodies: none left, gone", AnimClass::Array.Count == anims && s.UnInits == 1);
 
-	// Human with an empty rules list: no body (the deliberate change), gone.
-	Arm(r);
-	r.Type.NotHuman = false;
-	s.SequenceAnim = Sequence::Die3;
-	r.Art.Sequences[static_cast<int>(Sequence::Die3)].CountFrames = 2;
-	s.Animation.Value = 2;
-	anims = AnimClass::Array.Count;
-	s.InfantryClass::UpdateSequence();
-	Check("human, empty rules list: no body, gone", AnimClass::Array.Count == anims && s.UnInits == 1);
+	// Human with an empty rules list: the executable divides by the empty
+	// count; FIX InfantryNoDeadBodies leaves no body, gone.
+	if constexpr (Fixes::Enabled) {
+		Arm(r);
+		r.Type.NotHuman = false;
+		s.SequenceAnim = Sequence::Die3;
+		r.Art.Sequences[static_cast<int>(Sequence::Die3)].CountFrames = 2;
+		s.Animation.Value = 2;
+		anims = AnimClass::Array.Count;
+		s.InfantryClass::UpdateSequence();
+		Check("human, empty rules list: no body, gone (fix)", AnimClass::Array.Count == anims && s.UnInits == 1);
+	}
 
 	// Still dying: nothing.
 	Arm(r);
@@ -511,10 +516,14 @@ void TestZones(Rig & r)
 	Check("precondition: the wall parts the zones", !MapClass::Instance.AreCellsInSameZone(&here, &beyond, 0, false,
 		false, false));
 
+	// The car headed for is asked for its destination (its own position):
+	// the stand-in locomotor (Arm takes the car's away).
+	StandInLocomotor carLegs;
 	auto headFor = [&](int y) {
 		Arm(r);
 		r.Type.MovementZone = 0;
 		Place(r.Car, Centre(5, y));
+		r.Car.Locomotor = &carLegs;
 		s.Destination = &r.Car;
 		s.IsInPlayfield = true;
 	};
@@ -555,6 +564,7 @@ void TestZones(Rig & r)
 	s.InfantryClass::UpdateMovement();
 	Check("no movement zone (-1): kept", s.DestinationsSet == 0);
 	r.Type.MovementZone = 0;
+	r.Car.Locomotor = nullptr;
 	world->Reset();
 	Place(r.Car, Centre(5, 5));
 }
@@ -564,6 +574,10 @@ void TestZones(Rig & r)
 void TestBuildingScatter(Rig & r)
 {
 	Soldier & s = r.S;
+	// FootClass::Update divides the frame by RadApplicationDelay unchecked
+	// (0 is a divide fault in the executable): the game's rules give 16,
+	// not due on the quiet frame (97).
+	RulesClass::Instance->RadApplicationDelay = 16;
 	BuildingTypeClass * const type = new BuildingTypeClass("W21LHUT"); // never deleted
 	FakeBuilding hut;
 	hut.Type = type;

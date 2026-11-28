@@ -2,17 +2,19 @@
 // lower range).
 #include "display/foundationcopy.h"
 
+#include "runtime/fixes.h"
+
 // gamemd 0x48DEE0 Copy_Foundation(CellStruct const *, int, CellStruct *) (?)
 void Copy_Foundation(CellStruct const * source, int count, CellStruct * destination)
 {
 	if (source == nullptr || destination == nullptr) {
 		return;
 	}
-	// Deliberate change: with no cells to copy (count 0 or less) the
-	// original writes the terminator one cell before `destination`;
-	// nothing is written here.
-	if (count <= 0) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX CopyFoundationNoCells: the executable writes the terminator one cell before `destination` when there are no cells to copy (count 0 or less); this writes nothing.
+		if (count <= 0) {
+			return;
+		}
 	}
 	for (; count > 0; --count) {
 		*destination = *source; // a dword copy

@@ -7,6 +7,8 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "types/technotypeclass.h"
@@ -29,18 +31,9 @@ void PlayLid(BuildingClass * building, BuildingAnimSlot slot)
 	}
 }
 
-// Whether `unit` stands on `building` (slot 111, then the cell's
-// building) with its locomotor at rest (ILocomotion slot 4). Deliberate
-// change: the original raises a COM error (E_POINTER) through
-// _com_issue_error for a unit without a locomotor; here such a unit counts
-// as at rest.
-bool RestsInside(FootClass * unit, BuildingClass const * building)
-{
-	if (unit->GetCell()->GetBuilding() != building) { // 0x47C520
-		return false;
-	}
-	return unit->Locomotor == nullptr || !unit->Locomotor->Is_Moving(); // +0x674
-}
+// Whether `unit` stands on `building` (defined after UpdateBunker, the
+// function its fix is listed under).
+bool RestsInside(FootClass * unit, BuildingClass const * building);
 
 } // namespace
 
@@ -90,13 +83,25 @@ void BuildingClass::EmptyBunker()
 	}
 	UnitClass * const unit = static_cast<UnitClass *>(linked);
 	unit->BunkerLinkedItem = nullptr;
-	// Deliberate change as in UnloadBunker: the original raises a COM error
-	// (E_POINTER) through _com_issue_error for a unit without a locomotor;
-	// here such a unit is not pushed out.
-	if (unit->Locomotor != nullptr) { // +0x674
+	// The locomotor is asked twice, each time through the COM support's
+	// check: E_POINTER (0x7DC720) for a unit without one.
+	bool push = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX EmptyBunkerNoLocomotor: the executable raises a COM error
+		// (E_POINTER, 0x7DC720: the game ends) for a unit without a
+		// locomotor (+0x674); this does not push such a unit out.
+		push = unit->Locomotor != nullptr;
+	}
+	if (push) {
+		if (unit->Locomotor == nullptr) { // +0x674
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
 		unit->Locomotor->Power_On(); // ILocomotion slot 22
 		CoordStruct coords;
 		GetCoords(&coords); // slot 18
+		if (unit->Locomotor == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
 		// One cell toward the south-west, half a cell each way.
 		unit->Locomotor->Force_Track(0x47, CoordStruct{coords.X - 128, coords.Y + 128, coords.Z}); // slot 28
 	}
@@ -219,8 +224,16 @@ void BuildingClass::UpdateBunker()
 		}
 		CoordStruct coords;
 		GetCoords(&coords);
-		// Deliberate change as in RestsInside: no track without a locomotor.
-		if (unit->Locomotor != nullptr) {
+		// E_POINTER (0x7DC720) without a locomotor, as in RestsInside.
+		bool tracked = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX UpdateBunkerNoLocomotor (see RestsInside below)
+			tracked = unit->Locomotor != nullptr;
+		}
+		if (tracked) {
+			if (unit->Locomotor == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
 			unit->Locomotor->Force_Track(track, coords); // slot 28
 		}
 		unit->SetSpeedPercentage(1.0); // slot 337
@@ -263,3 +276,31 @@ void BuildingClass::UpdateBunker()
 		return;
 	}
 }
+
+namespace {
+
+// Whether `unit` stands on `building` (slot 111, then the cell's
+// building) with its locomotor at rest (ILocomotion slot 4), the
+// locomotor asked through the COM support's check: E_POINTER (0x7DC720)
+// for a unit without one.
+bool RestsInside(FootClass * unit, BuildingClass const * building)
+{
+	if (unit->GetCell()->GetBuilding() != building) { // 0x47C520
+		return false;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX UpdateBunkerNoLocomotor: the executable raises a COM error
+		// (E_POINTER, 0x7DC720: the game ends) for a unit without a
+		// locomotor (+0x674); this counts such a unit as at rest and
+		// tracks it nowhere.
+		if (unit->Locomotor == nullptr) {
+			return true;
+		}
+	}
+	if (unit->Locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
+	return !unit->Locomotor->Is_Moving(); // +0x674
+}
+
+} // namespace

@@ -19,6 +19,7 @@
 #include "factory/factoryclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "runtime/fixes.h"
 #include "sidebar/sidebarclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -146,15 +147,20 @@ void TestBaseNodes()
 
 	// An old plan goes first. Without candidates (no type AIBuildThis):
 	// the power plant alone.
-	house.Base.BaseNodes.AddItem(BaseNodeClass{3, CellStruct{4, 4}, true, 2});
-	house.GenerateBaseNodes();
-	Check("plan, no candidates: the power plant", NodesAre(house, {11}));
-	// No power plant the house can build: nothing (the original faults on
-	// the null entry).
-	power.OwnerFlags = 0;
-	house.GenerateBaseNodes();
-	Check("plan, no power plant: empty", house.Base.BaseNodes.Count == 0);
-	power.OwnerFlags = 0xFFFFFFFFu;
+	// (An order of fewer than three entries: the executable copies three
+	// words of it, garbage past its end, and reads the index of a null
+	// entry; these plans only with the fixes HouseBaseOrderFirstThree and
+	// HouseBaseNodeNullType.)
+	if constexpr (Fixes::Enabled) {
+		house.Base.BaseNodes.AddItem(BaseNodeClass{3, CellStruct{4, 4}, true, 2});
+		house.GenerateBaseNodes();
+		Check("plan, no candidates: the power plant (fix)", NodesAre(house, {11}));
+		// No power plant the house can build: nothing.
+		power.OwnerFlags = 0;
+		house.GenerateBaseNodes();
+		Check("plan, no power plant: empty (fix)", house.Base.BaseNodes.Count == 0);
+		power.OwnerFlags = 0xFFFFFFFFu;
+	}
 
 	for (BuildingTypeClass * type : all) {
 		type->AIBuildThis = true; // +0x1705

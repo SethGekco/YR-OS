@@ -7,6 +7,7 @@
 #include "platform/com.h"
 #include "platform/registry.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "session/netsharequery.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/titlepicture.h"
@@ -664,9 +665,14 @@ bool WOL::Pump()
 					bool const self = me == name.LowerCopy(); // 0x7B4780
 					if (!self && user.ipaddr != 0) { // +0x18
 						int handle = 0;
-						// Deliberate guard: the executable calls through a
-						// null NetUtil here.
-						if (NetUtil != nullptr) {
+						bool call = true;
+						if constexpr (Fixes::Enabled) {
+							// FIX WOLPumpNullNetUtil: the executable calls
+							// RequestPing through NetUtil (0xAC1170) unchecked,
+							// a fault while there is none; this skips the ping.
+							call = NetUtil != nullptr;
+						}
+						if (call) {
 							NetUtil->RequestPing(Address_Text(user.ipaddr), 1000, &handle); // slot +0x18; 0x7C8986
 						}
 					}

@@ -17,6 +17,7 @@
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "lobby/lobby.h"
+#include "mpgamemode/mpgamemodeclass.h"
 #include "runtime/pending.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -218,6 +219,12 @@ void TestOpenRows()
 	Lan lan;
 	Install();
 	session.GameMode = 3;
+	// The computer put back in row 4 asks the session's mode for its team
+	// (slot 12, called unchecked: FIX LobbyRowNoMode guards it).
+	struct OpenMode : MPGameModeClass
+	{
+	} mode;
+	session.MPGameMode = &mode;
 	int const savedObserver = NetShare::ObserverRow;
 	NetShare::ObserverRow = 5;
 	for (NodeNameType *& node : session.PlayerRowNodes) {
@@ -243,6 +250,7 @@ void TestOpenRows()
 	Check("open: no choice, opened", session.PlayerRowNodes[6] == &openSlot);
 	Check("open: row 7 untouched", session.PlayerRowNodes[7] == &openSlot);
 	NetShare::ObserverRow = savedObserver;
+	session.MPGameMode = nullptr;
 	W23dStage::Remove();
 }
 

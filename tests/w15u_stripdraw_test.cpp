@@ -15,6 +15,7 @@
 // VERIFIES 0x6AC480
 // VERIFIES 0x72F4D0
 #include "w10a_world.h"
+#include "runtime/fixes.h"
 #include "w12u_shapespy.h"
 #include "w15a_ownedfont.h"
 
@@ -364,12 +365,13 @@ void TestCameos(World & world, Fixture & f)
 	white->ShadeCount = 1;
 	white->BaseColor = ColorStruct{0, 0, 255};
 	ColorScheme * lent[1] = {white};
-	{
+	StripClass::HideName = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX CameoNameNoScheme (the executable reads the null scheme).
 		LentArray<ColorScheme *> schemes(ColorScheme::Array, lent, 1);
-		StripClass::HideName = true;
 		Blank(side);
 		strip.Draw(true);
-		Check("names: no DarkRed scheme, none", CountAll(side, Red) == 0);
+		Check("names: no DarkRed scheme, none (FIX)", CountAll(side, Red) == 0);
 	}
 	ColorScheme * lent2[2] = {white, darkRed};
 	LentArray<ColorScheme *> schemes(ColorScheme::Array, lent2, 2);

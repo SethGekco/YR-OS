@@ -9,6 +9,8 @@
 
 #include "bitfont/bitfont.h"
 #include "ui/ui.h"
+#include "w24m_g1_standins.h" // a mouse and a glyphless game font (FIX MessageBoxMouseNull, ChatTextFontNull)
+#include "runtime/fixes.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -94,8 +96,11 @@ void Test()
 		}
 		return 1;
 	};
+	// No game font: every line fits, as with a glyphless one. Measured
+	// through null in the executable, so the default build keeps the lent
+	// glyphless font (FIX ChatTextFontNull).
 	BitFont * const savedFont = BitFont::Instance;
-	BitFont::Instance = nullptr;
+	BitFont::Instance = Fixes::Enabled ? nullptr : savedFont;
 
 	// No dialog: nothing.
 	UI::TopDialog = nullptr;

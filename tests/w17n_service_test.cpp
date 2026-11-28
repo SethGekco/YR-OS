@@ -22,6 +22,7 @@
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "runtime/fixes.h"
 #include "session/nodenametype.h"
 #include "session/ownertalkclass.h"
 #include "session/sessionclass.h"
@@ -124,6 +125,7 @@ struct World
 	IPXGlobalConnClass Global{4, 4, 0x100, Product, GlobalMagic};
 	IPXGlobalConnClass Second{4, 4, 0x200, Product, SecondMagic};
 	NodeNameType Nodes[2] = {};
+	NodeNameType EmptyRow = {}; // a placeholder row (no name)
 	IPXAddressClass A{Net, NodeA, 0};
 	IPXAddressClass B{Net, NodeB, 0};
 	IPXAddressClass C{Net, NodeC, 0};
@@ -162,6 +164,14 @@ struct World
 		Nodes[1].HouseIndex = 2;
 		NodeNameType::Array.AddItem(&Nodes[0]);
 		NodeNameType::Array.AddItem(&Nodes[1]);
+		// The player rows (the port translation's Row_Of_Node and the row's
+		// update read them unchecked, FIX RowOfNodeEmptyRow and IPXEmptyRow
+		// guarding an empty one): the two nodes, then placeholders.
+		for (NodeNameType *& row : SessionClass::Instance.PlayerRowNodes) {
+			row = &EmptyRow;
+		}
+		SessionClass::Instance.PlayerRowNodes[0] = &Nodes[0];
+		SessionClass::Instance.PlayerRowNodes[1] = &Nodes[1];
 
 		SessionClass::Instance.GameMode = 3;
 		Game::Network::UseRouteServer = false;
@@ -189,6 +199,9 @@ struct World
 		}
 		delete Multicast;
 		NodeNameType::Array.Clear();
+		for (NodeNameType *& row : SessionClass::Instance.PlayerRowNodes) {
+			row = nullptr;
+		}
 		OwnerTalkClass::Instance.Reset();
 		SessionClass::Instance.GameMode = 0;
 		SessionClass::Instance.UseRouter = false;
@@ -401,6 +414,13 @@ void TestRow()
 	NodeNameType::Array.AddItem(&me);
 	NodeNameType::Array.AddItem(&bob);
 	SessionClass & session = SessionClass::Instance;
+	// Every row is filled: an empty row's null name goes to _stricmp in
+	// the executable (FIX RowOfNodeEmptyRow).
+	NodeNameType other{};
+	std::memcpy(other.Name, u"Zed", sizeof(u"Zed"));
+	for (NodeNameType *& row : session.PlayerRowNodes) {
+		row = &other;
+	}
 	session.PlayerRowNodes[1] = &rowCy;
 	session.PlayerRowNodes[3] = &rowBob;
 	session.PlayerRowNodes[5] = &bob;
@@ -408,6 +428,12 @@ void TestRow()
 	Check("Row_Of_Node: none", session.Row_Of_Node(0) == 0);
 	session.PlayerRowNodes[0] = &me;
 	Check("Row_Of_Node: row 0", session.Row_Of_Node(0) == 0);
+	if constexpr (Fixes::Enabled) {
+		// Empty rows match nothing.
+		session.PlayerRowNodes[2] = nullptr;
+		session.PlayerRowNodes[3] = nullptr;
+		Check("Row_Of_Node: empty rows passed over", session.Row_Of_Node(1) == 5);
+	}
 	for (NodeNameType *& row : session.PlayerRowNodes) {
 		row = nullptr;
 	}

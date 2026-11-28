@@ -1,6 +1,7 @@
 #include "runtime/wstring.h"
 
 #include "platform/wcsstr.h"
+#include "runtime/fixes.h"
 
 #include <cctype>
 #include <cstdio>
@@ -1064,9 +1065,17 @@ bool Wstring::ReplaceAll(char const * what, char const * with)
 		result = grown;
 	};
 	while (*cursor != '\0') {
-		// The runtime's strstr (0x7CA4B0). Deliberate change: an empty
-		// `what` is never found (the original never advances past it).
-		char const * found = whatLength != 0 ? std::strstr(cursor, what) : nullptr;
+		// The runtime's strstr (0x7CA4B0): an empty `what` is found at the
+		// cursor, which never advances (the loop appends `with` forever).
+		char const * found = std::strstr(cursor, what);
+		if constexpr (Fixes::Enabled) {
+			// FIX WstringReplaceEmpty: the executable finds an empty `what`
+			// at the cursor without advancing, forever (the game hangs as
+			// the text grows); this never finds it.
+			if (whatLength == 0) {
+				found = nullptr;
+			}
+		}
 		if (found == nullptr) {
 			appendPiece(cursor, std::strlen(cursor));
 			break;
@@ -1321,10 +1330,17 @@ bool WideWstring::ReplaceAll(WideChar const * what, WideChar const * with)
 	};
 	std::size_t const whatLength = WideLength(what);
 	while (*cursor != 0) {
-		// The runtime's wcsstr (0x7CC682). Deliberate change, as in the
-		// narrow ReplaceAll (0x7B57A0): an empty `what` is never found (the
-		// original finds it at the cursor without advancing, forever).
-		WideChar const * const found = whatLength != 0 ? Platform_Wcsstr(cursor, what) : nullptr;
+		// The runtime's wcsstr (0x7CC682): an empty `what` is found at the
+		// cursor without advancing, forever, as in the narrow ReplaceAll.
+		WideChar const * found = Platform_Wcsstr(cursor, what);
+		if constexpr (Fixes::Enabled) {
+			// FIX WideWstringReplaceEmpty: the executable finds an empty
+			// `what` at the cursor without advancing, forever (the game
+			// hangs as the text grows); this never finds it.
+			if (whatLength == 0) {
+				found = nullptr;
+			}
+		}
 		if (found == nullptr) {
 			append(cursor, static_cast<std::size_t>(-1)); // wcscat
 			break;
@@ -1382,8 +1398,8 @@ template int DynamicVectorClass<Wstring>::FindItemIndex(Wstring const &) const;
 // failed allocation is null as there (nothrow). With a caller's block the
 // original's placement array new writes the count into the block's first
 // word and builds the items from the second; here the items are built from
-// the block's start (a deliberate difference: the host has no count word
-// to place).
+// the block's start (Modelling: the host's array new has no count word
+// to place; nothing reads it).
 namespace {
 
 Wstring * NewWstrings(int count, Wstring * items)
@@ -1530,9 +1546,15 @@ bool DynamicVectorClass<Wstring>::SetCapacity(int capacity, Wstring * items)
 // gamemd 0x7B7660 WideWstring::SetChar(WideChar, unsigned) (?)
 bool WideWstring::SetChar(WideChar ch, unsigned index)
 {
-	// Deliberate guard: a null string fails (wcslen 0x7CA405 reads
-	// through null in the executable).
-	if (Buffer == nullptr || WideLength(Buffer) <= index) {
+	// wcslen (0x7CA405) of the buffer unchecked (a fault for a null one).
+	if constexpr (Fixes::Enabled) {
+		// FIX WideWstringSetCharNull: the executable measures a null
+		// string through null (a fault); this fails.
+		if (Buffer == nullptr) {
+			return false;
+		}
+	}
+	if (WideLength(Buffer) <= index) {
 		return false;
 	}
 	Buffer[index] = ch;
@@ -1689,10 +1711,13 @@ int WideWstring::GetToken(int start, WideChar const * delimiters, WideWstring & 
 // gamemd 0x7B7D80 WideWstring::ToInteger() const
 int WideWstring::ToInteger() const
 {
-	// Deliberate guard: a null string gives 0 (the executable hands wcstol
-	// a null pointer).
-	if (Buffer == nullptr) {
-		return 0;
+	// The buffer handed to wcstol unchecked (a null one is read through).
+	if constexpr (Fixes::Enabled) {
+		// FIX WideWstringToIntegerNull: the executable hands wcstol a null
+		// pointer for a null string (a fault); this gives 0.
+		if (Buffer == nullptr) {
+			return 0;
+		}
 	}
 	// wcstol base 10 (0x7CB9B8): blanks, a sign and the digits; out of
 	// range saturates as the runtime's does.
@@ -1723,11 +1748,13 @@ int WideWstring::ToInteger() const
 // gamemd 0x7B7E40 WideWstring::FromInteger(int, int) (?)
 void WideWstring::FromInteger(int value, int leadingZeros)
 {
-	// Deliberate change: the executable formats the text into the
-	// 32-character buffer that holds the format ("%0Nd", swprintf 0x7CA564
-	// twice); that works while the text is no longer than the format (four
-	// characters for a one-digit width, as its caller asks) and runs away
-	// past the buffer otherwise. Two buffers here.
+	// The executable formats the text into the 32-character buffer that
+	// holds the format ("%0Nd", swprintf 0x7CA564 twice, the second reading
+	// its format from the buffer it writes): that gives the text while it
+	// is no longer than the format (four characters for a one-digit width,
+	// as its callers ask). A longer text overwrites the format's end, and
+	// the runtime reads each character it wrote as more format to copy:
+	// it runs away past the buffer.
 	char format[32];
 	std::snprintf(format, sizeof(format), "%%0%dd", leadingZeros);
 	char digits[32];
@@ -1738,6 +1765,22 @@ void WideWstring::FromInteger(int value, int leadingZeros)
 		text[length] = static_cast<WideChar>(static_cast<unsigned char>(digits[length]));
 	}
 	text[length] = 0;
+	if constexpr (!Fixes::Enabled) {
+		std::size_t const formatLength = std::strlen(format);
+		if (length > formatLength) {
+			// The runaway: the last character written is read back as the
+			// next format character and written after it, without end (the
+			// stack past the 32 units is overwritten until the game faults).
+			WideChar volatile * const out = text;
+			for (std::size_t at = length;; ++at) {
+				out[at] = out[at - 1];
+			}
+		}
+	}
+	// FIX WideWstringFromIntegerOverlap: the executable's in-place format
+	// runs away past its buffer for a text longer than its format (a
+	// fault); this formats through two buffers, as the shorter texts come
+	// out.
 	Buffer = nullptr;
 	Buffer = new WideChar[length + 1];
 	Buffer[0] = 0;

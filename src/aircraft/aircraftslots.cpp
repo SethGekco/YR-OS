@@ -15,6 +15,8 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
@@ -47,15 +49,11 @@ bool IsRunMission(Mission mission)
 	}
 }
 
-// One of the two missile types of the rules (V3Rocket, DMisl).
-// Deliberate change: an aircraft without a type (tests make one; the game
-// has none) is no missile, and the rules are not read for it; the
-// executable compares the null with the rules' types.
+// One of the two missile types of the rules (V3Rocket, DMisl). A null
+// type is compared too (the game has none): it is a missile when one of
+// the rules' types is null.
 bool IsRulesMissile(AircraftTypeClass const * type)
 {
-	if (type == nullptr) {
-		return false;
-	}
 	RulesClass const * const rules = RulesClass::Instance;
 	return type == rules->V3Rocket.Type || type == rules->DMisl.Type; // +0x4E0, +0x514
 }
@@ -89,14 +87,9 @@ void HeadForEdge(AircraftClass * aircraft, int edge)
 }
 
 // Whether a spy plane `distance` leptons from its target takes the
-// picture: within its first weapon's Range (slot 254). Deliberate change:
-// without a weapon type there (the executable reads through the null) no
-// picture is taken.
-bool InCameraRange(AircraftClass * aircraft, int distance)
-{
-	WeaponTypeClass const * const weapon = aircraft->GetWeapon(0)->WeaponType;
-	return weapon != nullptr && distance <= weapon->Range; // +0xB4
-}
+// picture: within its first weapon's Range (slot 254), read unchecked
+// (defined below Mission_SpyPlaneApproach).
+bool InCameraRange(AircraftClass * aircraft, int distance);
 
 // The picture: the sight taken back (slot 291) and given anew with the
 // first weapon's Damage as the range (slot 290; the weapon read again,
@@ -106,7 +99,7 @@ void TakePicture(AircraftClass * aircraft)
 {
 	aircraft->vt_entry_48C(false, false, false, nullptr);
 	WeaponTypeClass const * const weapon = aircraft->GetWeapon(0)->WeaponType;
-	int const range = weapon != nullptr ? weapon->Damage : 0; // +0xA4 (InCameraRange saw one)
+	int const range = weapon->Damage; // +0xA4, unchecked (InCameraRange read one)
 	aircraft->UpdateSight(false, false, false, nullptr, range);
 	CoordStruct const here = aircraft->Location; // +0x9C
 	MapClass::Instance.RevealArea3(&here, 0, aircraft->LastSightRange + 3, false); // 0x567DA0; +0x260
@@ -135,13 +128,27 @@ void AircraftClass::ForceMission(Mission mission)
 // gamemd 0x41B980 AircraftClass::IsOnFloor() const
 bool AircraftClass::IsOnFloor() const
 {
-	if (!IsRulesMissile(Type)) { // +0x6C4
+	bool missile = false;
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftMissileNoType: the executable compares a null type
+		// with the rules' V3Rocket and DMisl types (in IsOnFloor and
+		// IsInAir), so an aircraft without a type is a missile when one of
+		// them is null; this makes it no missile, the rules not read.
+		missile = Type != nullptr && IsRulesMissile(Type);
+	} else {
+		missile = IsRulesMissile(Type); // +0x6C4
+	}
+	if (!missile) {
 		return ObjectClass::IsOnFloor(); // 0x5F6B60
 	}
-	// Deliberate change: the original raises a COM error (E_POINTER)
-	// without a locomotor; here the missile then counts as standing.
 	if (Locomotor == nullptr) { // +0x674
-		return true;
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftFloorNoLocomotor: the executable raises E_POINTER
+			// (0x7DC720, the game ends) for a missile without a locomotor;
+			// this counts it as standing.
+			return true;
+		}
+		ComSupport::Issue_Error(ComSupport::PointerError);
 	}
 	return !Locomotor->Is_Moving_Now(); // ILocomotion slot 32
 }
@@ -149,12 +156,24 @@ bool AircraftClass::IsOnFloor() const
 // gamemd 0x41B920 AircraftClass::IsInAir() const
 bool AircraftClass::IsInAir() const
 {
-	if (!IsRulesMissile(Type)) { // +0x6C4
+	bool missile = false;
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftMissileNoType (as in IsOnFloor).
+		missile = Type != nullptr && IsRulesMissile(Type);
+	} else {
+		missile = IsRulesMissile(Type); // +0x6C4
+	}
+	if (!missile) {
 		return ObjectClass::IsInAir(); // 0x5F6B90, through its thunk
 	}
-	// Deliberate change as in IsOnFloor: no locomotor, not in the air.
 	if (Locomotor == nullptr) { // +0x674
-		return false;
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftAirNoLocomotor: the executable raises E_POINTER
+			// (0x7DC720, the game ends) for a missile without a locomotor;
+			// this counts it as not in the air.
+			return false;
+		}
+		ComSupport::Issue_Error(ComSupport::PointerError);
 	}
 	return Locomotor->Is_Moving_Now(); // ILocomotion slot 32
 }
@@ -384,6 +403,24 @@ int AircraftClass::Mission_SpyPlaneApproach()
 	return RulesClass::Instance->SpyPlaneCameraFrames; // +0x290
 }
 
+namespace {
+
+bool InCameraRange(AircraftClass * aircraft, int distance)
+{
+	WeaponTypeClass const * const weapon = aircraft->GetWeapon(0)->WeaponType;
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftCameraNoWeapon: the executable reads the Range of a
+		// null first weapon type (a fault) in both spy plane missions;
+		// this takes no picture then.
+		if (weapon == nullptr) {
+			return false;
+		}
+	}
+	return distance <= weapon->Range; // +0xB4
+}
+
+} // namespace
+
 // gamemd 0x4157C0 AircraftClass::Mission_SpyPlaneOverfly()
 int AircraftClass::Mission_SpyPlaneOverfly()
 {
@@ -401,10 +438,22 @@ int AircraftClass::Mission_SpyPlaneOverfly()
 // gamemd 0x4151E0 AircraftClass::Mission_Unload()
 int AircraftClass::Mission_Unload()
 {
-	// Deliberate change (twice below): the original raises a COM error
-	// (0x7DC720 with E_POINTER) for a missing locomotor (+0x674); here it
-	// counts as not moving (ILocomotion slot 4).
-	auto const moving = [this] { return Locomotor != nullptr && Locomotor->Is_Moving(); };
+	// A missing locomotor (+0x674) raises E_POINTER (0x7DC720) at each ask
+	// (ILocomotion slot 4, twice below).
+	auto const moving = [this] {
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftUnloadNoLocomotor: the executable raises E_POINTER
+			// (0x7DC720, the game ends) for a missing locomotor; this counts
+			// it as not moving.
+			if (Locomotor == nullptr) {
+				return false;
+			}
+		}
+		if (Locomotor == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
+		return Locomotor->Is_Moving();
+	};
 	switch (MissionStatus) { // +0xBC
 	case 0: {
 		// Landed: on the ground, the pitch 0 (compared with the double 0.0
@@ -486,12 +535,15 @@ int AircraftClass::Mission_Unload()
 			Mark(MarkType::Down);
 			break;
 		}
-		FootClass * const passenger = Passengers.RemoveFirstPassenger(); // 0x473430
-		if (passenger == nullptr) {
-			// Deliberate change: a count without a list (never in the game)
-			// would hand the null to KickOutUnit and fault; here nothing
-			// more happens this time.
-			break;
+		FootClass * const passenger = Passengers.RemoveFirstPassenger(); // 0x473430, unchecked
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftUnloadNoPassenger: with a count but no list (never
+			// in the game) the executable hands the null to KickOutUnit and
+			// reads and writes through it (a fault); this does nothing more
+			// this time.
+			if (passenger == nullptr) {
+				break;
+			}
 		}
 		CellStruct cell;
 		MapClass::Instance.RemoveContentAt(GetMapCoords(&cell), this); // slot 110; 0x5687F0
@@ -500,11 +552,18 @@ int AircraftClass::Mission_Unload()
 			passenger->IsOnCarryall = false; // +0x424
 		}
 		MapClass::Instance.AddContentAt(GetMapCoords(&cell), this); // 0x5683C0
-		// Deliberate change: the original asks the aircraft's team without
-		// checking it (a null team would be called); here an aircraft
-		// without one adds nobody.
-		if (!passenger->IsOnCarryall && passenger->Team != nullptr && Team != nullptr) { // +0x5D4
-			Team->AddMember(passenger, false); // 0x6EA500
+		// The aircraft's own team (+0x5D4) is asked unchecked.
+		if (!passenger->IsOnCarryall && passenger->Team != nullptr) { // +0x5D4
+			bool add = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX AircraftUnloadNoTeam: the executable calls AddMember
+				// through the aircraft's null team (a fault) when the
+				// passenger has one and the aircraft none; this adds nobody.
+				add = Team != nullptr;
+			}
+			if (add) {
+				Team->AddMember(passenger, false); // 0x6EA500
+			}
 		}
 		if (Passengers.NumPassengers == 0) {
 			EnterIdleMode(false, true);
@@ -927,9 +986,16 @@ int AircraftClass::vt_entry_304(ObjectClass * object, CellStruct * cell)
 		if (!MapClass::Instance.CoordinatesLegal(*cell)) { // 0x568300
 			continue;
 		}
-		if (object != nullptr) {
+		bool ask = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftNeighbourNoObject: the executable asks a null
+			// object for its coordinates (slot 18, a fault); this skips the
+			// own-cell test then.
+			ask = object != nullptr;
+		}
+		if (ask) {
 			CoordStruct there;
-			object->GetCoords(&there); // slot 18
+			object->GetCoords(&there); // slot 18, unchecked
 			if (static_cast<short>(there.X / 256) == cell->X && static_cast<short>(there.Y / 256) == cell->Y) {
 				return 0;
 			}
@@ -961,10 +1027,15 @@ int AircraftClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 	if (action == 8) { // ToggleSelect
 		return action;
 	}
-	// Deliberate guard: the executable reads a null object's vtable on
-	// every path below (FootClass answered None for it).
-	if (object == nullptr) {
-		return action;
+	// A null object (FootClass answered None for it) is read through on
+	// the paths below.
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftMouseNoObject: the executable reads a null object's
+		// vtable on every path below (a fault); this answers FootClass's
+		// action for it.
+		if (object == nullptr) {
+			return action;
+		}
 	}
 	AircraftClass * const self = const_cast<AircraftClass *>(this);
 	if (action == 26 && Type->AirportBound) { // GuardArea; +0x6C4, +0xE0D
@@ -1026,8 +1097,17 @@ int AircraftClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 	}
 	if (action == 2) { // NoMove
 		if (object->IsDisguised() && object->GetDisguiseHouse(true) == nullptr) { // slots 49, 52
-			ObjectTypeClass const * const disguise = object->GetDisguise(true); // slot 51
-			if (disguise != nullptr && disguise->WhatAmI() == AbstractType::OverlayType) {
+			ObjectTypeClass const * const disguise = object->GetDisguise(true); // slot 51, unchecked
+			bool overlay = false;
+			if constexpr (Fixes::Enabled) {
+				// FIX AircraftMouseNoDisguise: the executable asks a null
+				// disguise its kind (a fault); this takes it as no overlay
+				// type.
+				overlay = disguise != nullptr && disguise->WhatAmI() == AbstractType::OverlayType;
+			} else {
+				overlay = disguise->WhatAmI() == AbstractType::OverlayType;
+			}
+			if (overlay) {
 				return 1; // Move
 			}
 		}

@@ -20,6 +20,7 @@
 #include "platform/winsock.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
+#include "runtime/fixes.h"
 #include "winsock/firewallhelperclass.h"
 #include "winsock/udpinterfaceclass.h"
 #include "winsock/winsockinterfaceclass.h"
@@ -561,10 +562,13 @@ void TestNextPort()
 		{"absolute: past 0xFFFF, less 0xFFFF, then 0x400 more", 0x14, 0x20, 0xFFF0, 0x2000, 0x11 + 0x400},
 		{"Delta 100: seen less the socket's port, 100, the port", 0x24, 100, 0x5000, 0x2000, 0x5000 - 0x1001 + 100 + 0x2000},
 		{"Delta 7: the next multiple, the port modulo 7", 0x24, 7, 0x5000, 0x2000, (0x5000 / 7 + 1) * 7 + 0x2000 % 7},
-		{"Delta 0: the seen port (guard)", 0x04, 0, 0x5000, 0x2000, 0x5000},
+		{"Delta 0: the seen port (fix)", 0x04, 0, 0x5000, 0x2000, 0x5000},
 		{"below 0x400: 0x400 more", 0x14, -0x4F00, 0x5000, 0x2000, 0x100 + 0x400},
 	};
 	for (Case const & test : cases) {
+		if (!Fixes::Enabled && test.delta == 0) {
+			continue; // FIX FirewallZeroDelta: the executable divides by 0
+		}
 		Fresh();
 		helper.Behavior = test.behavior;
 		helper.Delta = test.delta;

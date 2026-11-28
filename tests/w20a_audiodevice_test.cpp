@@ -12,6 +12,7 @@
 #include "audio/audiolist.h"
 #include "audio/volumestruct.h"
 #include "game/globals.h"
+#include "runtime/fixes.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -162,12 +163,14 @@ void TestCreate()
 	Check("create 3, start fails: not in Audio::Devices", Audio::Devices.Count() == 3 && Audio::MixerBusy == 0);
 	StartAnswer = 0;
 
-	// Deliberate guard: an index outside a node's 17 slots makes nothing
-	// (the executable reads and writes past Devices).
-	NodeB.Opened = 40;
-	Check("create 19 (slot 17): guarded, null", AudioDeviceTag::Create(19, nullptr) == nullptr && Starts == 4);
-	NodeB.Opened = 3;
-	Check("create -2: guarded, null", AudioDeviceTag::Create(-2, nullptr) == nullptr && Starts == 4);
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioDeviceSlotBound: an index outside a node's 17 slots
+		// makes nothing (the executable reads and writes past Devices).
+		NodeB.Opened = 40;
+		Check("create 19 (slot 17): guarded, null", AudioDeviceTag::Create(19, nullptr) == nullptr && Starts == 4);
+		NodeB.Opened = 3;
+		Check("create -2: guarded, null", AudioDeviceTag::Create(-2, nullptr) == nullptr && Starts == 4);
+	}
 
 	// No driver open: null.
 	Audio::Drivers.InitHead();

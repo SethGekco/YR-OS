@@ -44,6 +44,7 @@
 #include "platform/com.h"
 #include "platform/storage.h"
 #include "runtime/classfactories.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
 #include "swizzle/swizzlemanagerclass.h"
@@ -690,49 +691,54 @@ void TestTimerAndVector()
 		&& own.Items[2].unknown_word_18 == 0 && own.Items[2].SubzoneConnections.Count == 0
 		&& own.Items[2].SubzoneConnections.CapacityIncrement == 10);
 
-	// 0x653F50: the map layer's CreateEmptyMap (0x565C10, real since wave
-	// 19b) with the same arguments, seen by its effects on a lent cell
-	// table (the map has none yet, nor a size: the old walk finds no cell):
-	// the rectangle {1, 2, 2, 3} kept as {0, 0, 2, 3}, the bounds 1, 1, 4,
-	// 4 (3 - 1 + 2); the diamond's nine cells (X + Y 3 .. 8, |X - Y| < 2)
-	// made at level 3; not reused, so the band at the edges made blank
-	// (here every cell: X - Y > 1 + (0 - 1 - 2) x 2) and the sidebar
-	// redrawn (Redraws one more, the bitfield 2); unknown false, so no
-	// pathfinding (the passability array as it was).
-	MouseClass & map = Map();
-	std::vector<CellClass *> table(0x40000, nullptr);
-	CellClass ** const lentItems = map.Cells.Items;
-	int const lentCapacity = map.Cells.Capacity;
-	map.Cells.Items = table.data();
-	map.Cells.Capacity = 0x40000;
-	map.MapRect = RectangleStruct{0, 0, 0, 0};
-	map.Redraws = 0;
-	map.RedrawBitfield = 0;
-	CellLevelPassabilityStruct * const passability = map.LevelAndPassability;
-	RadarClass::Instance.CreateEmptyMap(RectangleStruct{1, 2, 2, 3}, false, 3, false);
-	Check("radar's CreateEmptyMap: the map's rectangle and bounds", map.MapRect.X == 0 && map.MapRect.Y == 0
-		&& map.MapRect.Width == 2 && map.MapRect.Height == 3 && map.MapCoordBounds.Left == 1
-		&& map.MapCoordBounds.Top == 1 && map.MapCoordBounds.Right == 4 && map.MapCoordBounds.Bottom == 4);
-	int const diamond[9][2] = {{1, 2}, {2, 1}, {2, 2}, {2, 3}, {3, 2}, {3, 3}, {3, 4}, {4, 3}, {4, 4}};
-	bool made = true;
-	for (auto const & at : diamond) {
-		CellClass const * const cell = table[static_cast<std::size_t>(at[1] * 0x200 + at[0])];
-		made = made && cell != nullptr && cell->MapCoords.X == at[0] && cell->MapCoords.Y == at[1]
-			&& cell->Level == 3 && cell->IsoTileTypeIndex == 0xFFFF && cell->OverlayTypeIndex == -1;
+	// Not reused over a map without cells, the executable reads the old
+	// walk's first cell through null (a fault): under FIX
+	// MapEmptyMapNoCells only.
+	if constexpr (Fixes::Enabled) {
+		// 0x653F50: the map layer's CreateEmptyMap (0x565C10, real since wave
+		// 19b) with the same arguments, seen by its effects on a lent cell
+		// table (the map has none yet, nor a size: the old walk finds no cell):
+		// the rectangle {1, 2, 2, 3} kept as {0, 0, 2, 3}, the bounds 1, 1, 4,
+		// 4 (3 - 1 + 2); the diamond's nine cells (X + Y 3 .. 8, |X - Y| < 2)
+		// made at level 3; not reused, so the band at the edges made blank
+		// (here every cell: X - Y > 1 + (0 - 1 - 2) x 2) and the sidebar
+		// redrawn (Redraws one more, the bitfield 2); unknown false, so no
+		// pathfinding (the passability array as it was).
+		MouseClass & map = Map();
+		std::vector<CellClass *> table(0x40000, nullptr);
+		CellClass ** const lentItems = map.Cells.Items;
+		int const lentCapacity = map.Cells.Capacity;
+		map.Cells.Items = table.data();
+		map.Cells.Capacity = 0x40000;
+		map.MapRect = RectangleStruct{0, 0, 0, 0};
+		map.Redraws = 0;
+		map.RedrawBitfield = 0;
+		CellLevelPassabilityStruct * const passability = map.LevelAndPassability;
+		RadarClass::Instance.CreateEmptyMap(RectangleStruct{1, 2, 2, 3}, false, 3, false);
+		Check("radar's CreateEmptyMap: the map's rectangle and bounds (fix)", map.MapRect.X == 0 && map.MapRect.Y == 0
+			&& map.MapRect.Width == 2 && map.MapRect.Height == 3 && map.MapCoordBounds.Left == 1
+			&& map.MapCoordBounds.Top == 1 && map.MapCoordBounds.Right == 4 && map.MapCoordBounds.Bottom == 4);
+		int const diamond[9][2] = {{1, 2}, {2, 1}, {2, 2}, {2, 3}, {3, 2}, {3, 3}, {3, 4}, {4, 3}, {4, 4}};
+		bool made = true;
+		for (auto const & at : diamond) {
+			CellClass const * const cell = table[static_cast<std::size_t>(at[1] * 0x200 + at[0])];
+			made = made && cell != nullptr && cell->MapCoords.X == at[0] && cell->MapCoords.Y == at[1]
+				&& cell->Level == 3 && cell->IsoTileTypeIndex == 0xFFFF && cell->OverlayTypeIndex == -1;
+		}
+		int count = 0;
+		for (CellClass * cell : table) {
+			count += cell != nullptr ? 1 : 0;
+		}
+		Check("radar's CreateEmptyMap: the nine cells at level 3, blank (fix)", made && count == 9);
+		Check("radar's CreateEmptyMap: not reused (the sidebar redrawn), no pathfinding (fix)", map.Redraws == 1
+			&& map.RedrawBitfield == 2 && map.LevelAndPassability == passability);
+		for (CellClass *& cell : table) {
+			delete cell;
+			cell = nullptr;
+		}
+		map.Cells.Items = lentItems;
+		map.Cells.Capacity = lentCapacity;
 	}
-	int count = 0;
-	for (CellClass * cell : table) {
-		count += cell != nullptr ? 1 : 0;
-	}
-	Check("radar's CreateEmptyMap: the nine cells at level 3, blank", made && count == 9);
-	Check("radar's CreateEmptyMap: not reused (the sidebar redrawn), no pathfinding", map.Redraws == 1
-		&& map.RedrawBitfield == 2 && map.LevelAndPassability == passability);
-	for (CellClass *& cell : table) {
-		delete cell;
-		cell = nullptr;
-	}
-	map.Cells.Items = lentItems;
-	map.Cells.Capacity = lentCapacity;
 }
 
 } // namespace

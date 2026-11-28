@@ -14,6 +14,7 @@
 #include "graphics/surface.h"
 #include "platform/ddrawmode.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -283,9 +284,9 @@ void TestMode()
 		Drawing::DirectDrawErrorHandler = nullptr;
 	}
 
-	// DirectDrawCreate fails: reported; false (deliberate: the original
-	// faults on the null object).
-	{
+	// DirectDrawCreate fails: reported; false (FIX VideoModeNoDirectDraw:
+	// the executable calls SetDisplayMode through the null object).
+	if constexpr (Fixes::Enabled) {
 		Calls record;
 		record.CreateAnswer = static_cast<int>(0x80004005u);
 		Hook(record);

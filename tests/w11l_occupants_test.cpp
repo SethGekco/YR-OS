@@ -18,6 +18,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "object/pointerexpirednotification.h"
+#include "runtime/fixes.h"
 #include "trigger/destroyedobjects.h"
 #include "types/weapontypeclass.h"
 
@@ -318,6 +319,7 @@ struct Fence
 	int FailAt = -1;
 	bool Place = false; // a section put down stands on its cell
 	int Deleted = 0;
+	int NoneAt = -1; // the CreateObject call answered null (only with the fixes)
 };
 Fence fence;
 
@@ -370,6 +372,9 @@ public:
 	ObjectClass * CreateObject(HouseClass * owner) override
 	{
 		fence.Owners.push_back(owner);
+		if (static_cast<int>(fence.Owners.size()) - 1 == fence.NoneAt) {
+			return nullptr;
+		}
 		Section * const section = new Section;
 		section->Type = this;
 		section->Owner = owner;
@@ -466,6 +471,19 @@ void Test_BuildLaserFence()
 		Check("fence, a failure: two tried, the second deleted", fence.At.size() == 2 && fence.Deleted == 1);
 		CheckIs("fence, a failure: one section left", static_cast<long long>(made.size()), 1);
 		Check("fence, a failure: the fence comes down", made.size() == 1 && made[0]->UnInits == 1);
+		DestroyedObjects.Count = destroyed;
+		Forget_Sections();
+	}
+	if constexpr (Fixes::Enabled) {
+		// Fixed (LaserFenceSectionNotMade): a section CreateObject did not
+		// make counts as one that could not be placed.
+		int const destroyed = DestroyedObjects.Count;
+		fence.NoneAt = 1;
+		fence.Place = true;
+		a.BuildLaserFence(2);
+		Check("fence, none made (fixed): two asked for, one placed, nothing deleted", fence.Owners.size() == 2
+			&& fence.At.size() == 1 && fence.Deleted == 0);
+		Check("fence, none made (fixed): the fence comes down", made.size() == 1 && made[0]->UnInits == 1);
 		DestroyedObjects.Count = destroyed;
 		Forget_Sections();
 	}

@@ -3,6 +3,7 @@
 #include "bitfont/bitfont.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/wstring.h"
 
@@ -207,9 +208,14 @@ void OwnerDraw::BlendGradientRect(RectangleStruct * rect, Surface * surface, uns
 				Write16(at, color);
 				continue;
 			}
-			if (rect->Width == 0) {
-				surface->Unlock(); // the guard (see the header)
-				return;
+			if constexpr (Fixes::Enabled) {
+				// FIX BlendGradientZeroWidth: the executable divides by the
+				// rectangle's width (idiv) for a blended pixel and faults on
+				// 0; this stops the drawing there.
+				if (rect->Width == 0) {
+					surface->Unlock();
+					return;
+				}
 			}
 			unsigned const weight = static_cast<unsigned>(share / rect->Width) & 0xFF;
 			BlendAlpha = static_cast<int>(weight);
@@ -352,10 +358,13 @@ int OwnerDraw::PrintTextFixedLength(unsigned color, BitFont * font, RectangleStr
 	if (font == nullptr) {
 		font = BitFont::Instance; // 0x89C4D0
 	}
-	// Deliberate guard: without a font the executable calls through a null
-	// pointer; here nothing is printed.
-	if (font == nullptr) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX PrintTextFixedNoFont: without a font (none given and no
+		// BitFont::Instance) the executable calls through a null pointer;
+		// this prints nothing.
+		if (font == nullptr) {
+			return 0;
+		}
 	}
 	int textWidth = 0;
 	int textHeight = 0;

@@ -5,6 +5,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "ui/gdlgsupp.h"
@@ -57,11 +58,11 @@ int CoopCampaignDialog::RowColor(int row)
 	if (IsEmptyRow(node) || node == NodeNameType::OpenObserverSlot) { // 0xAC11B4
 		return -2;
 	}
-	// Deliberate guard: a row without a node (and placeholders that are
-	// made) is read through null in the original; it answers as an empty
-	// row here.
-	if (node == nullptr) {
-		return -2;
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopRowColorNoNode: the executable reads a row without a node (the placeholders made) through null; this answers it as an empty row.
+		if (node == nullptr) {
+			return -2;
+		}
 	}
 	return node->GetColor(); // 0x696F20
 }
@@ -76,8 +77,11 @@ int CoopCampaignDialog::RowStart(int row)
 	if (IsEmptyRow(node) || node == NodeNameType::OpenObserverSlot) {
 		return -2;
 	}
-	if (node == nullptr) { // deliberate guard, as RowColor
-		return -2;
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopRowStartNoNode: the executable reads a row without a node (the placeholders made) through null; this answers it as an empty row.
+		if (node == nullptr) {
+			return -2;
+		}
 	}
 	return node->GetStartPoint(); // 0x696F50
 }
@@ -136,10 +140,13 @@ void CoopCampaignDialog::SelectSides(void * dialog)
 			side = fallback;
 		} else if (node == NodeNameType::OpenObserverSlot) {
 			side = -3;
-		} else if (node == nullptr) {
-			side = fallback; // deliberate guard: the original reads through null
 		} else {
-			side = node->GetCountry(); // 0x696F10
+			bool noNode = false;
+			if constexpr (Fixes::Enabled) {
+				// FIX CoopRowSideNoNode: the executable reads a row without a node (the placeholders made) through null; this gives it the fallback side.
+				noNode = node == nullptr;
+			}
+			side = noNode ? fallback : node->GetCountry(); // 0x696F10
 		}
 		if (session.MPGameMode != nullptr && !session.MPGameMode->vt_entry_1C(static_cast<unsigned>(side))) { // slot 7
 			side = fallback;

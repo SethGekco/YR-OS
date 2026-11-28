@@ -33,6 +33,7 @@
 #include "platform/findfile.h"
 #include "power/powerclass.h"
 #include "radar/radareventclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -380,7 +381,11 @@ void TestClearScenario(W10a::World & world)
 	types.AddItem(clear);
 	TagType * const tagType = new TagType("W17ATAG"); // in both type lists
 	types.AddItem(road);
-	TagTypeClass::Array.AddItem(nullptr); // a null tag type: only removed
+	if constexpr (Fixes::Enabled) {
+		// A null tag type: only removed (FIX ClearScenarioStuckTagType: the
+		// executable loops forever on it).
+		TagTypeClass::Array.AddItem(nullptr);
+	}
 
 	// The map's zone connections, the tags lists, the logic layer, the
 	// current selection.

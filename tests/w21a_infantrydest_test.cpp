@@ -16,6 +16,7 @@
 // VERIFIES 0x5221D0
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "astar/astarclass.h"
 #include "cell/cellclass.h"
@@ -27,6 +28,7 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "tube/tubeclass.h"
 
 #include <cstdio>
@@ -196,10 +198,13 @@ void TestRefusals(Kit & kit)
 		soldier.SequenceAnim = Sequence::Deployed;
 		soldier.InfantryClass::SetDestination(&At(7, 5), false);
 		Check("a computer's soldier deploying: given", soldier.Destination == &At(7, 5) && jumpjet->Moves == 1);
-		// No owner counts as a computer (deliberate; read unchecked).
-		soldier.Owner = nullptr;
-		soldier.InfantryClass::SetDestination(&At(8, 5), false);
-		Check("no owner, deploying: given (deliberate)", soldier.Destination == &At(8, 5));
+		// No owner: read through null in the executable; FIX
+		// InfantryNullOwner counts it as a computer's.
+		if constexpr (Fixes::Enabled) {
+			soldier.Owner = nullptr;
+			soldier.InfantryClass::SetDestination(&At(8, 5), false);
+			Check("no owner, deploying: given (fix)", soldier.Destination == &At(8, 5));
+		}
 	}
 	{
 		// A jumpjet soldier sent to its own cell takes nothing; a walking
@@ -321,6 +326,7 @@ void TestEnter(Kit & kit)
 	Soldier rider;
 	rider.Location = Centre(9, 9);
 	Soldier someone;
+	LentLocomotor lent(vehicle, rider, someone); // destinations asked for theirs
 
 	{
 		// Not entering: the path's first step is cleared.
@@ -512,14 +518,15 @@ void TestAtRest(Kit & kit)
 		soldier.InfantryClass::SetDestination(&At(9, 5), false);
 		Check("heading for the cell next door: lands to walk", made == 1 && soldier.Locomotor != jumpjet);
 	}
-	Register(false);
-	{
-		// No walker can be made: the jumpjet kept (deliberate).
+	if constexpr (Fixes::Enabled) {
+		// No walker can be made: a COM error in the executable; FIX
+		// InfantryLandNoWalker keeps the jumpjet.
+		Register(false);
 		Soldier soldier;
 		FakeJumpjet * const jumpjet = Equip(soldier, kit.jumper, &kit.computer);
 		soldier.InfantryClass::SetDestination(&At(6, 5), false);
-		Check("no walker: the jumpjet kept, heading there", soldier.Locomotor == jumpjet && jumpjet->RefCount == 1
-			&& jumpjet->Moves == 1 && soldier.Destination == &At(6, 5));
+		Check("no walker: the jumpjet kept, heading there (fix)", soldier.Locomotor == jumpjet
+			&& jumpjet->RefCount == 1 && jumpjet->Moves == 1 && soldier.Destination == &At(6, 5));
 	}
 }
 
@@ -613,8 +620,10 @@ void TestShouldFly(Kit & kit)
 	Check("a human's at a tunnel mouth: walk", !Fly(soldier, 5, 5, 9, 5));
 	// (The cells beside the tunnel are mouths too; (9, 9) is away from it.)
 	Check("a human's away from it: fly", Fly(soldier, 9, 9, 5, 9));
-	soldier.Owner = nullptr;
-	Check("no owner at a tunnel mouth: fly (deliberate)", Fly(soldier, 5, 5, 9, 5));
+	if constexpr (Fixes::Enabled) { // read through null in the executable
+		soldier.Owner = nullptr;
+		Check("no owner at a tunnel mouth: fly (fix)", Fly(soldier, 5, 5, 9, 5));
+	}
 	At(5, 5).TubeIndex = -1;
 	At(5, 5).Land = LandType::Clear;
 	TubeClass::ArrayCount = tubes;

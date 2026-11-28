@@ -1,5 +1,8 @@
 #include "radbeam/radbeam.h"
 
+#include <climits>
+#include <csignal>
+
 #include "abstract/abstractclass.h"
 #include "drawing/clip.h"
 #include "drawing/drawing.h"
@@ -7,6 +10,7 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "object/objectclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
@@ -119,12 +123,20 @@ int WrapMul(int a, int b)
 	return static_cast<int>(static_cast<unsigned>(a) * static_cast<unsigned>(b));
 }
 
-// idiv: the quotient toward zero. Deliberate change: the executable traps
-// on the most negative int over -1 (a crash); here the quotient wraps.
-// Callers rule out a zero divisor first, as the executable does.
+// idiv: the quotient toward zero. The executable traps on the most
+// negative int over -1 (#DE, a crash); that is raised as SIGFPE here, since
+// the C++ division would be undefined (see FIX RadBeamQuotientWraps in
+// operator/= 0x65A1B0). Callers rule out a zero divisor first, as the
+// executable does.
 int Quotient(int value, int divisor)
 {
-	return divisor == -1 ? WrapSub(0, value) : value / divisor;
+	if (divisor == -1 && value == INT_MIN) {
+		if constexpr (!Fixes::Enabled) {
+			std::raise(SIGFPE);
+		}
+		return INT_MIN;
+	}
+	return value / divisor;
 }
 
 // fcomp/fnstsw/test 0x01 (C0): `a` below `b`, or either NaN.
@@ -260,6 +272,9 @@ bool IsObject(AbstractClass const * object)
 // gamemd 0x65A1B0 Vector3D<int>::operator/=(int) (?)
 CoordStruct & operator/=(CoordStruct & coords, int divisor)
 {
+	// FIX RadBeamQuotientWraps: the executable's idiv traps on the most
+	// negative int over -1 (here, in UpdateBeam 0x659650 and in the segment
+	// steps of 0x659A30, 0x659E30 and 0x659EE0); this wraps the quotient.
 	if (divisor != 0) {
 		coords.X = Quotient(coords.X, divisor);
 		coords.Y = Quotient(coords.Y, divisor);
@@ -479,10 +494,18 @@ void RadBeam::AdvanceEruption()
 	// zero).
 	int rise = twice;
 	if (frame >= period / 2) {
-		// Deliberate change: a period of 0 (or -1 with the most negative
-		// count) traps in the original's idiv (a crash); the remainder is
-		// taken as 0 here.
-		int const remainder = (period == 0 || period == -1) ? 0 : twice % period;
+		// FIX EruptionZeroPeriod: the executable's idiv traps on a period of
+		// 0 (or -1 with the most negative count), a crash; this takes the
+		// remainder as 0. The trap is raised as SIGFPE by default, since the
+		// C++ remainder would be undefined.
+		int remainder = 0;
+		if (period == 0 || (period == -1 && twice == INT_MIN)) {
+			if constexpr (!Fixes::Enabled) {
+				std::raise(SIGFPE);
+			}
+		} else {
+			remainder = twice % period;
+		}
 		rise = WrapSub(period, remainder);
 	}
 	unknown_80 = FPU::Chop_Multiply(

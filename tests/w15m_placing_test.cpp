@@ -13,6 +13,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "object/objectclass.h"
+#include "runtime/fixes.h"
 #include "techno/technoclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -38,7 +39,7 @@ public:
 	}
 	mutable int Asked = 0;
 	mutable bool LastBib = false;
-	static inline CellStruct Foundation[4] = {{0, 0}, {1, 0}, {0, 1}, {0x7FFF, 0x7FFF}};
+	static inline CellStruct Foundation[120] = {{0, 0}, {1, 0}, {0, 1}, {0x7FFF, 0x7FFF}}; // the 120 cells the copy reads
 };
 
 // The factory, standing at the cell (6, 4) (the world is 4 wide: every
@@ -227,7 +228,10 @@ void TestSelectedObjectFor()
 		&& Pick({&third, &second}, &cell) == &third);
 	Check("cell: readiness before distance", Pick({&harmless, &fighter}, &cell) == &fighter);
 	plain.Location = CoordStruct{640, 896, 0};
-	Check("cell: a null entry passed over (deliberate)", Pick({nullptr, &plain}, &cell) == &plain);
+	if constexpr (Fixes::Enabled) {
+		// (The executable asks a null entry for its place.)
+		Check("cell: a null entry passed over (fix)", Pick({nullptr, &plain}, &cell) == &plain);
+	}
 
 	// A target: measured to its place, height included.
 	static FakeObject target(AbstractType::Unit);

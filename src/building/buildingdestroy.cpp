@@ -14,6 +14,7 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "pending/seams_building.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
 
@@ -260,8 +261,16 @@ BuildingClass::~BuildingClass()
 		SecretLabs.RemoveItem(index);
 	}
 	DestroyNthAnim(BuildingAnimSlot::All); // 0x451E40 with -2
-	// See the header for the missing type.
-	if (Type != nullptr) {
+	// The type is read unchecked here and in the superweapon test below
+	// (a fault without one).
+	bool typed = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX BuildingDestructorNoType: the executable reads a missing type
+		// (+0x520) for ClearBuildUp and the superweapon test (a fault);
+		// this skips both for a building without one.
+		typed = Type != nullptr;
+	}
+	if (typed) {
 		Type->ClearBuildUp(); // +0x520; 0x465AF0
 	}
 	for (AnimClass *& fire : DamageFireAnims) { // +0x5C8
@@ -280,14 +289,21 @@ BuildingClass::~BuildingClass()
 		BuildingClass::UpdateCloak(true); // 0x454DB0, called directly
 	}
 	// FirstActiveSWIdx and SecondActiveSWIdx inlined.
-	if (Type != nullptr && (FirstActiveSWIdx() != -1 || SecondActiveSWIdx() != -1)) {
+	if (typed && (FirstActiveSWIdx() != -1 || SecondActiveSWIdx() != -1)) { // FIX BuildingDestructorNoType (as above)
 		Owner->UpdateSuperWeaponsUnavailable(); // +0x21C; 0x50AF10
 	}
 	if (Game::IsActive) {
-		// The original writes through Owner unchecked here and tests it for
-		// null three instructions later; here the write waits for an owner
-		// too (a building that never had one changes nothing).
-		if (Health != static_cast<int>(unknown_544) && Owner != nullptr) { // +0x6C, +0x544
+		// Owner is written through unchecked here and tested for null three
+		// instructions later.
+		bool owned = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX BuildingDestructorNoOwner: the executable writes
+			// RecheckPower through a missing owner (+0x21C, a fault) when the
+			// health differs from unknown_544; this skips the write for a
+			// building without one.
+			owned = Owner != nullptr;
+		}
+		if (Health != static_cast<int>(unknown_544) && owned) { // +0x6C, +0x544
 			Owner->RecheckPower = true; // +0x5778
 		}
 		if (Game::IsActive && Type != nullptr) {

@@ -26,6 +26,8 @@ void Fade_Palette_To(BytePalette const & palette, int delay, void (*callback)())
 // executable, 0x4A4830): asks the surface's DirectDraw interface
 // (Platform::PaletteSurface) for its blit status (GetBltStatus,
 // DDGBS_ISBLTDONE) until it answers DD_OK or DDERR_SURFACELOST; any other
-// answer (still drawing) asks again. Deliberate guard: nothing without the
-// interface (the original calls through null). Named by behavior.
+// answer (still drawing) asks again. Modelling: nothing without the
+// interface, which exists whenever the game runs (DirectDraw set up before
+// any caller; the executable calls through it unchecked); only a build
+// without a DirectDraw device (the tests) has none. Named by behavior.
 void Wait_Blit();

@@ -212,6 +212,15 @@ int VectorClass<HashObject<HashString, SchemeNode *>>::FindItemIndex(HashObject<
 template<>
 int DynamicVectorClass<HashObject<HashString, SchemeNode *>>::FindItemIndex(HashObject<HashString, SchemeNode *> const & item) const;
 
+// The colour searches (0x628410, 0x6285A0): the templates' with each
+// element compared through 0x5175D0, whose whole body is `jmp $` (EB FE),
+// so a search over any element hangs the game (see FIX HsvSearchHangs in
+// schemetable.cpp). Declared here, before any use, for the reason above.
+template<>
+int VectorClass<HSVColor>::FindItemIndex(HSVColor const & item) const;
+template<>
+int DynamicVectorClass<HSVColor>::FindItemIndex(HSVColor const & item) const;
+
 // (?) The table of the extra palettes' schemes, 0x10 bytes, made by the
 // first function that needs it (Instance stays null before). For every
 // colour of the list and every palette asked for, two schemes are made

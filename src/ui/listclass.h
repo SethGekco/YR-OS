@@ -130,6 +130,12 @@ public:
 	// DSurface::Temp.
 	virtual void DrawEntry(int index, int x, int y, int width, bool selected);
 
+	// (?) Every line removed and freed: while the count (slot 37) is not
+	// 0, line 0 (slot 40) is removed by its text (slot 43) and freed
+	// (operator delete, 0x7C8B3D); then a redraw (slot 18). No caller in
+	// the executable (0x5DAC80); named by behavior.
+	void Delete_All_Items();
+
 	unsigned TextFlags = 0;                      // +0x2C  YRpp TextPrintType
 	unsigned const * Tabs = nullptr;             // +0x30  YRpp: void *
 	// The lines (the executable's instantiation is DynamicVectorClass<

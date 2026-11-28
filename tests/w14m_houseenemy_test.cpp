@@ -18,6 +18,7 @@
 
 #include "buildingtype/buildingtypeclass.h"
 #include "housetype/housetypeclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
@@ -115,9 +116,12 @@ void TestFireAtEnemy(World & world)
 	computer.FireAtEnemy(&supers[1]);
 	Check("fire at enemy: launched at (0, 0), not the player's", SphereAt(supers[1], 0, 0) && SphereAt(supers[0], -9, -9)
 		&& Unsorted::CurrentSWType == 99);
-	// A weapon the house does not have: nothing (the deliberate guard).
-	computer.FireAtEnemy(&supers[2]);
-	Check("fire at enemy: not in Supers, nothing", SphereAt(supers[2], -9, -9));
+	// A weapon the house does not have: the executable fires index -1
+	// (reading before the list); with the fix nothing.
+	if constexpr (Fixes::Enabled) {
+		computer.FireAtEnemy(&supers[2]);
+		Check("fire at enemy: not in Supers, nothing (fix)", SphereAt(supers[2], -9, -9));
+	}
 	// The player's house: the player's launch.
 	player.EnemyHouseIndex = 1;
 	supers[2].Owner = &player;
@@ -223,11 +227,23 @@ void TestPlanBase(World & world)
 	LentArray<BuildingTypeClass *> lentAll(BuildingTypeClass::Array, all, 1);
 	world.Rules.AlliesAllowed = true; // AllyAIHouses would act
 
+	// (An order of one entry: the executable copies three words of it,
+	// garbage past the first; the plan is made only with the fix
+	// HouseBaseOrderFirstThree, and put there first without it.)
+	auto seed = [](HouseClass & house) {
+		if constexpr (!Fixes::Enabled) {
+			house.Base.BaseNodes.AddItem(BaseNodeClass{11, CellStruct{0, 0}, false, 0});
+		}
+	};
+
 	// The campaign: no alliances; the plan made; ScenarioInit put back.
 	Unsorted::ScenarioInit = 3;
+	seed(first);
 	first.PlanBaseOnDeploy();
-	Check("plan on deploy, campaign: the plan made", first.Base.BaseNodes.Count == 1
-		&& first.Base.BaseNodes.Items[0].BuildingTypeIndex == 11);
+	if constexpr (Fixes::Enabled) {
+		Check("plan on deploy, campaign: the plan made (fix)", first.Base.BaseNodes.Count == 1
+			&& first.Base.BaseNodes.Items[0].BuildingTypeIndex == 11);
+	}
 	Check("plan on deploy, campaign: no alliances", !first.IsParanoid && !second.IsParanoid);
 	Check("plan on deploy: ScenarioInit back", Unsorted::ScenarioInit == 3);
 
@@ -245,9 +261,12 @@ void TestPlanBase(World & world)
 	}
 	SessionClass::Instance.GameMode = 5;
 	Unsorted::ScenarioInit = 1;
+	seed(human);
 	human.PlanBaseOnDeploy();
 	Check("plan on deploy, skirmish human: no alliances", !first.IsParanoid && !second.IsParanoid);
-	Check("plan on deploy, skirmish human: the plan made", human.Base.BaseNodes.Count == 1);
+	if constexpr (Fixes::Enabled) {
+		Check("plan on deploy, skirmish human: the plan made (fix)", human.Base.BaseNodes.Count == 1);
+	}
 
 	// Skirmish, a computer: the computer houses allied, paranoid.
 	first.PlanBaseOnDeploy();

@@ -7,9 +7,12 @@
 #include "house/houseclass.h"
 #include "object/objectclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "sidebar/sidebarclass.h"
 #include "tactical/tacticalclass.h"
+
+#include <cstring>
 
 // gamemd 0x4A94F0 DisplayClass::FoundationBoundsSize(CellStruct &, CellStruct const * const)
 void DisplayClass::FoundationBoundsSize(CellStruct * result, CellStruct const * foundation)
@@ -138,19 +141,23 @@ void DisplayClass::SetActiveFoundation(CellStruct const * foundation)
 	}
 	// The original registers the buffer's (empty) destructor 0x4A8D40 with
 	// atexit on the first call, then copies 120 cells whatever the length
-	// of the list, reading past the end of a shorter one. Nothing reads the
-	// buffer beyond the end marker, so the copy stops there here; a list
-	// with no marker in its first 119 cells gets one in the last slot
-	// (deliberate: the original's readers would run off the buffer).
-	int count = 0;
-	for (; count < 119; ++count) {
-		FoundationBuffer[count] = foundation[count];
-		if (foundation[count].X == 0x7FFF && foundation[count].Y == 0x7FFF) {
-			break;
+	// of the list (rep movsd of 0x78 words), reading past the end of a
+	// shorter one; a list with no marker in its 120 cells leaves the buffer
+	// without one, and its readers run off it.
+	if constexpr (Fixes::Enabled) {
+		// FIX ActiveFoundationMarker: the executable copies 120 cells whatever the list's length (reading past a shorter one) and leaves a list without an end marker in them unmarked, so its readers run off the buffer; this stops the copy at the marker and puts one in the last slot of a longer list.
+		int count = 0;
+		for (; count < 119; ++count) {
+			FoundationBuffer[count] = foundation[count];
+			if (foundation[count].X == 0x7FFF && foundation[count].Y == 0x7FFF) {
+				break;
+			}
 		}
-	}
-	if (count == 119) {
-		FoundationBuffer[119] = CellStruct{0x7FFF, 0x7FFF};
+		if (count == 119) {
+			FoundationBuffer[119] = CellStruct{0x7FFF, 0x7FFF};
+		}
+	} else {
+		std::memcpy(FoundationBuffer, foundation, sizeof(FoundationBuffer)); // 0x8A041C, 120 cells
 	}
 	CurrentFoundation_Data = FoundationBuffer;
 
@@ -203,20 +210,23 @@ void DisplayClass::SetActiveFoundationCopy(CellStruct const * foundation)
 	}
 	// The original registers the buffer's (empty) destructor 0x4A8EA0 with
 	// atexit on the first call, then copies 50 cells whatever the length of
-	// the list, reading past the end of a shorter one. Nothing reads the
-	// buffer beyond the end marker, so the copy stops there here; a list
-	// with no marker in its first 49 cells gets one in the last slot
-	// (deliberate, as in SetActiveFoundation: the original's readers would
-	// run off the buffer).
-	int count = 0;
-	for (; count < 49; ++count) {
-		FoundationCopyBuffer[count] = foundation[count];
-		if (foundation[count].X == 0x7FFF && foundation[count].Y == 0x7FFF) {
-			break;
+	// the list, reading past the end of a shorter one; a list with no
+	// marker in its 50 cells leaves the buffer without one, as in
+	// SetActiveFoundation.
+	if constexpr (Fixes::Enabled) {
+		// FIX ActiveFoundationCopyMarker: the executable copies 50 cells whatever the list's length (reading past a shorter one) and leaves a list without an end marker in them unmarked, so its readers run off the buffer; this stops the copy at the marker and puts one in the last slot of a longer list.
+		int count = 0;
+		for (; count < 49; ++count) {
+			FoundationCopyBuffer[count] = foundation[count];
+			if (foundation[count].X == 0x7FFF && foundation[count].Y == 0x7FFF) {
+				break;
+			}
 		}
-	}
-	if (count == 49) {
-		FoundationCopyBuffer[49] = CellStruct{0x7FFF, 0x7FFF};
+		if (count == 49) {
+			FoundationCopyBuffer[49] = CellStruct{0x7FFF, 0x7FFF};
+		}
+	} else {
+		std::memcpy(FoundationCopyBuffer, foundation, sizeof(FoundationCopyBuffer)); // 50 cells
 	}
 	CurrentFoundationCopy_Data = FoundationCopyBuffer;
 

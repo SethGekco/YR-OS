@@ -36,6 +36,7 @@
 // VERIFIES 0x699450 (SessionClass::Write_Chat_Settings())
 // VERIFIES 0x69B8C0 (SessionClass::Process_Random_Assignments())
 // VERIFIES 0x69ACD0 (MultiMission::Set_Description(wchar_t const *))
+#include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 
 #include "game/globals.h"
@@ -51,6 +52,7 @@
 #include "platform/sleep.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "runtime/wstring.h"
 #include "scenario/scenarioclass.h"
@@ -60,6 +62,7 @@
 #include "session/wol.h"
 #include "text/stringtable.h"
 #include "ui/progressscreenclass.h"
+#include "serial/winmodemclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -282,6 +285,12 @@ void TestProgress()
 		connection->Init(0);
 		modem.Connection = connection;
 		modem.Connected = 1;
+		// NullModemClass::Service reads through the serial port object
+		// unchecked (FIX NullModemServiceUnready guards it): one with no port.
+		WinModemClass * const serialPort = WinModemClass::Instance == nullptr ? new WinModemClass : nullptr;
+		if (serialPort != nullptr) {
+			WinModemClass::Instance = serialPort;
+		}
 		NodeNameType me{};
 		NodeNameType other{};
 		NodeNameType::Array.AddItem(&me);
@@ -316,6 +325,10 @@ void TestProgress()
 		session.SetProgress(10);
 		Check("SetProgress: a skirmish", connection->Queue->SendQueued == 0 && Callbacks == 1);
 
+		if (serialPort != nullptr) {
+			WinModemClass::Instance = nullptr;
+			delete serialPort;
+		}
 		modem.Connection = nullptr;
 		modem.Connected = 0;
 		modem.SendOverflows = 0;
@@ -404,7 +417,10 @@ void TestSettings()
 	PhoneEntryType work;
 	std::memcpy(work.Name, "Work", sizeof "Work"); // narrow bytes in the wide name, as Write_Settings prints them
 	std::strcpy(work.Number, "9");
-	work.Settings.DialMethod = 5; // no letter
+	// Past T and P: the executable reads on in the table (the modelled
+	// call-wait names: index 5 is TXT_CUSTOM); under FIX
+	// DialMethodNameBound no letter.
+	work.Settings.DialMethod = 5;
 	session.PhoneBook.AddItem(&home);
 	session.PhoneBook.AddItem(&work);
 
@@ -429,7 +445,7 @@ void TestSettings()
 	Check("Write_Settings: InitStrings", Read(ini, "InitStrings", "009") == "(none)"
 		&& Read(ini, "InitStrings", "000") == "ATZ" && Read(ini, "InitStrings", "001") == "AT&F");
 	Check("Write_Settings: PhoneBook", Read(ini, "PhoneBook", "000") == "Home|555-1234|3f8|4|19200|1|0|P|2|3|*70"
-		&& Read(ini, "PhoneBook", "001") == "Work|9|0|0|0|0|0||0|0|");
+		&& Read(ini, "PhoneBook", "001") == (Fixes::Enabled ? "Work|9|0|0|0|0|0||0|0|" : "Work|9|0|0|0|0|0|TXT_CUSTOM|0|0|"));
 	Check("Write_Settings: PhoneBook from the last", std::strcmp(ini.GetKeyName("PhoneBook", 0), "001") == 0);
 
 	// The game's own INI object gets the same and is written to RA2MD.INI
@@ -548,7 +564,11 @@ void TestMission()
 	std::strcpy(mission.FileName, "randmap.sed2");
 	Check("Is_Random_Map: another", !mission.Is_Random_Map());
 
-	Check("First_Players: none", mission.First_Players() == 0);
+	// No list at all: the executable reads through null (FIX
+	// MultiMissionNoPlayers).
+	if constexpr (Fixes::Enabled) {
+		Check("First_Players: none", mission.First_Players() == 0);
+	}
 	mission.Players.AddItem(2);
 	mission.Players.AddItem(4);
 	Check("Allows_Players", mission.Allows_Players(4) && mission.Allows_Players(2) && !mission.Allows_Players(3));
@@ -587,10 +607,12 @@ void TestMission()
 	std::u16string const longText(60, u'L');
 	mission.Set_Description(longText.c_str());
 	Check("Set_Description: 43 characters", std::u16string(mission.Description) == longText.substr(0, 43));
-	// No string table loaded: its fatal text, cut at the field's end.
+	// No string table loaded: its fatal text, whole (56 characters: the
+	// executable's wcscpy runs on into FileName); under FIX
+	// MultiMissionDescriptionBound cut at the field's end.
 	mission.Set_Description(nullptr);
 	Check("Set_Description: the string table's", std::u16string(mission.Description)
-		== std::u16string(StringTable::FatalText).substr(0, 43));
+		== std::u16string(StringTable::FatalText).substr(0, Fixes::Enabled ? 43 : std::u16string::npos));
 
 	Check("Allows_Mode: standard only", mission.Allows_Mode(Wstring("standard"))
 		&& !mission.Allows_Mode(Wstring("Standard")) && !mission.Allows_Mode(Wstring("unholy")));
@@ -693,13 +715,16 @@ void TestRead()
 	back.Read(&other, "WonlinePref", 0, 0);
 	Check("SessionOptionsClass::Read: what Write wrote", Same(options, back));
 
-	// No game mode: GameMode 0 (a deliberate guard).
+	// No game mode: the executable reads the first mode through null
+	// (FIX SessionOptionsNoMode, which takes GameMode 0): only under Fixes.
 	MPGameModeClass::ModeList()->Clear();
-	INIClass empty;
-	SessionOptionsClass none;
-	none.MPGameMode = 9;
-	none.Read(&empty, "LAN", 2, 2);
-	Check("SessionOptionsClass::Read: no game mode", none.MPGameMode == 0 && none.SlotData[1][0] == 2);
+	if constexpr (Fixes::Enabled) {
+		INIClass empty;
+		SessionOptionsClass none;
+		none.MPGameMode = 9;
+		none.Read(&empty, "LAN", 2, 2);
+		Check("SessionOptionsClass::Read: no game mode", none.MPGameMode == 0 && none.SlotData[1][0] == 2);
+	}
 	RulesClass::Instance = nullptr;
 }
 

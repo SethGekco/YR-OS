@@ -8,6 +8,7 @@
 
 #include "file/cdfileclass.h"
 #include "ini/iniclass.h"
+#include "runtime/fixes.h"
 
 using WorldDominationTour::Campaign;
 using WorldDominationTour::CampaignProperties;
@@ -26,19 +27,28 @@ CampaignProperties const * Properties_Of(Campaign const & campaign)
 	return static_cast<CampaignProperties const *>(campaign.Properties.Pointer); // +0x0C
 }
 
-// Deliberate change: the executable calls these on the properties pointer
-// as it is (no properties is never had there: Make makes no campaign
-// without them); here none answers 0, as wdtprops.cpp's checks do.
+// The executable calls these on the properties pointer as it is (Make
+// makes no campaign without properties; see FIX WDTCampaignNoProperties).
 int Campaign_ID_Of(Campaign const & campaign)
 {
 	CampaignProperties const * const properties = Properties_Of(campaign);
-	return properties != nullptr ? properties->Campaign_ID() : 0; // 0x76BFA0
+	if constexpr (Fixes::Enabled) {
+		if (properties == nullptr) { // (see FIX WDTCampaignNoProperties)
+			return 0;
+		}
+	}
+	return properties->Campaign_ID(); // 0x76BFA0
 }
 
 int Current_Turn_Of(Campaign const & campaign)
 {
 	CampaignProperties const * const properties = Properties_Of(campaign);
-	return properties != nullptr ? properties->Current_Turn() : 0; // 0x76BFE0
+	if constexpr (Fixes::Enabled) {
+		if (properties == nullptr) { // (see FIX WDTCampaignNoProperties)
+			return 0;
+		}
+	}
+	return properties->Current_Turn(); // 0x76BFE0
 }
 
 // "LastDay" + the region code of `index` (0x7AF3D0 with the index in ECX,
@@ -89,27 +99,48 @@ Campaign::Campaign(Wstring const & section, rc_ptr<CampaignProperties> const & p
 	// RefCounted's part (count 0); Properties made (0x65D430, 0x7F6F6C).
 	Properties.Assign(properties.Pointer); // 0x65D480
 	auto const * const props = static_cast<CampaignProperties const *>(Properties.Pointer);
-	// Deliberate change: the executable reads the properties' state without
-	// a test (Make never passes none); here no properties count as no state.
-	if (props != nullptr) {
+	// The executable reads the properties' state without a test (Make
+	// never passes none).
+	bool haveProperties = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WDTCampaignCtorNoProperties: the executable reads the
+		// properties' state here through the pointer as it is, null for a
+		// campaign made without them; this counts no properties as no
+		// state (the id and turn read as 0 through Campaign_ID_Of and
+		// Current_Turn_Of: see FIX WDTCampaignNoProperties).
+		haveProperties = props != nullptr;
+	}
+	if (haveProperties) {
 		History::Make(&Past, props->State); // 0x767B00: `result` this + 0x10, the properties' + 0x08
 	}
 	unknown_44 = 0;
 	// The vtable 0x7F6F3C; LastDay zeroed (the members' defaults).
 
-	auto const * const tour = props != nullptr ? static_cast<WDTState const *>(props->State.Pointer) : nullptr; // +0x0C
+	auto const * const tour = haveProperties ? static_cast<WDTState const *>(props->State.Pointer) : nullptr; // +0x0C
 	if (tour != nullptr) {
 		rc_ptr<State> state; // made by Get_State in the executable (0x7F6F2C)
-		// Deliberate change: a history that could not be made (operator new
-		// failed; the executable reads through null) gives no state.
-		if (auto const * const history = static_cast<History const *>(Past.Pointer)) {
+		auto const * const history = static_cast<History const *>(Past.Pointer);
+		bool haveHistory = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX WDTCampaignNoHistory: when the history could not be made
+			// (operator new failed) the executable reads through the null
+			// history; this gives no state then.
+			haveHistory = history != nullptr;
+		}
+		if (haveHistory) {
 			history->Get_State(&state, static_cast<unsigned>(props->Current_Turn())); // 0x76BFE0, 0x767BB0
 		}
 		auto const * const turn = static_cast<State const *>(state.Pointer);
 		unsigned index = static_cast<unsigned>(tour->unknown_20); // +0x20
 		while (index-- != 0) {
-			// Deliberate change: no state (null) owns nothing.
-			if (turn == nullptr || turn->Owner(index) != 1) { // 0x76F600
+			bool haveTurn = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WDTCampaignNoState: the executable asks a null state
+				// (none for the turn) for each territory's owner; this takes
+				// it as owning nothing.
+				haveTurn = turn != nullptr;
+			}
+			if (!haveTurn || turn->Owner(index) != 1) { // 0x76F600
 				continue;
 			}
 			DynamicVectorClass<rc_ptr<WDTTerritory>> const & territories = tour->Territories; // +0x2C

@@ -105,8 +105,9 @@ void MapClass::Init_Clear()
 	// The entry and exit debug prints (0x4068E0, "MapClass::Init_Clear
 	// entry/done") are compiled out.
 	Game::CallBack(); // 0x48D080
-	// Deliberate guard: the original fills both buffers unchecked (a null
-	// one faults); here a missing buffer is left alone.
+	// Modelling: the original fills both buffers unchecked (a null one
+	// faults); the game makes both before any map is cleared, so only a
+	// headless host lacks them, and here a missing buffer is left alone.
 	if (ZBuffer::Instance != nullptr) { // 0x887644
 		ZBuffer::Instance->Fill(0xFFFF); // 0x7BCF50
 	}

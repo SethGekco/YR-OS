@@ -9,6 +9,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/vectorbuilt.h"
 #include "tube/tubeclass.h"
 #include "types/technotypeclass.h"
@@ -1216,10 +1217,16 @@ void MapClass::LinkSubzonesAcross(ZoneConnectionClass const * connection, int le
 		// A tunnel: left and right of the way out, and the far ends of the
 		// tunnels that start there.
 		TubeClass const * const tube = cell->GetTunnel();
-		if (tube == nullptr) {
-			return; // deliberate: the original reads the facing through the null tube
+		if constexpr (Fixes::Enabled) {
+			// FIX MapZoneNoTube: the executable reads the tunnel's exit
+			// facing (or, in RebuildZoneConnections, its exit cell) through
+			// a null tube when a tunnel tile has no tube (a fault); this
+			// links (or lists) nothing for it.
+			if (tube == nullptr) {
+				return;
+			}
 		}
-		unsigned const face = static_cast<unsigned>(tube->ExitFace);
+		unsigned const face = static_cast<unsigned>(tube->ExitFace); // unchecked
 		sideA = Neighbour(from, face + 2);
 		sideB = Neighbour(from, face - 2); // added in line
 		TubeClass const * const tubeA = Instance.GetCellAt(sideA)->GetTunnel();
@@ -1530,11 +1537,17 @@ void MapClass::RecalculateSubZones(CellStruct const & cell)
 void MapClass::Update_Pathfinding_2(DynamicVectorClass<CellStruct> const & cells)
 {
 	// The cell's entry of the two per-cell arrays (0x56D3F0 inlined: this
-	// map's row length and count). Deliberate change, as elsewhere in the
-	// zone code: a map without the array has no entry.
+	// map's row length and count), read unchecked.
 	auto const entryOf = [this](CellStruct const & cell) -> LevelAndPassabilityStruct2 * {
-		if (LevelAndPassabilityStruct2pointer_70 == nullptr) { // +0x70
-			return nullptr;
+		if constexpr (Fixes::Enabled) {
+			// FIX MapZoneNoPassArray: the executable writes and reads the
+			// entries of the per-cell array at +0x70 without a test for none
+			// (a fault on a map without pathfinding tables); this gives a
+			// map without the array no entry, and the subzone code nothing
+			// to part or link.
+			if (LevelAndPassabilityStruct2pointer_70 == nullptr) { // +0x70
+				return nullptr;
+			}
 		}
 		int index = (MapRect.Height + 1 + MapRect.Width) * cell.Y + cell.X; // +0xF8, +0xF4
 		if (index < 0) {
@@ -1624,11 +1637,13 @@ void MapClass::RebuildZoneConnections()
 				}
 			}
 			TubeClass const * tube = cell->GetTunnel();
-			if (tube == nullptr) {
-				continue; // deliberate: the original reads the exit through the null tube
+			if constexpr (Fixes::Enabled) {
+				if (tube == nullptr) { // FIX MapZoneNoTube (the exit read through null)
+					continue;
+				}
 			}
 			// Each tunnel once: from the end with the lower surface index.
-			CellStruct const exit = tube->ExitCell; // +0x28
+			CellStruct const exit = tube->ExitCell; // +0x28, unchecked
 			if (ToSurfaceIndex(cell->MapCoords) >= ToSurfaceIndex(exit)) { // +0x24
 				continue;
 			}
@@ -1640,12 +1655,9 @@ void MapClass::RebuildZoneConnections()
 		}
 
 		int const set = cell->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet; // 0xAA0E28, 0xABAD1C
+		// Within the sixteen of the set: the tile is a bridge tile
+		// (Tile_Is_Bridge and Tile_Is_WoodBridge test the sixteen).
 		int const tile = cell->IsoTileTypeIndex - set; // +0x38
-		// Deliberate: a tile outside the sixteen of the set starts nothing
-		// (the original reads past the tables).
-		if (tile < 0 || tile >= 16) {
-			continue;
-		}
 		if (BridgeStartCells[tile] != static_cast<unsigned char>(cell->SubTileIndex)) { // +0x11A
 			continue;
 		}
@@ -1670,9 +1682,9 @@ void MapClass::RebuildZoneConnections()
 			if (walk->Tile_Is_Bridge() || walk->Tile_Is_WoodBridge()) {
 				int const other = walk->IsoTileTypeIndex
 					- (walk->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet);
-				// (-1 is tested for; any other tile outside the set reads
-				// past the table in the original and ends nothing here.)
-				if (other >= 0 && other < 16 && BridgeEndCells[other] == static_cast<unsigned char>(walk->SubTileIndex)) {
+				// -1 is tested for (the tile is a bridge tile, within the
+				// sixteen, so the test never holds).
+				if (other != -1 && BridgeEndCells[other] == static_cast<unsigned char>(walk->SubTileIndex)) {
 					found = true;
 				}
 			} else if ((walk->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0) { // +0x140, 0x100
@@ -1706,17 +1718,17 @@ void MapClass::UnlinkSubzonesAcross(ZoneConnectionClass const * connection)
 	CellStruct farB{0, 0};
 	if (cell->Tile_Is_Bridge() || cell->Tile_Is_WoodBridge()) {
 		int const first = cell->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
-		int const tile = cell->IsoTileTypeIndex - first;
-		// Deliberate: a tile outside the set's sixteen reads as the first
-		// (the original reads past the table at 0x82A944).
-		unsigned const face = static_cast<unsigned>(BridgeSideFaces[tile >= 0 && tile < 16 ? tile : 0]);
+		int const tile = cell->IsoTileTypeIndex - first; // a bridge tile: within the sixteen
+		unsigned const face = static_cast<unsigned>(BridgeSideFaces[tile]); // 0x82A944
 		sideA = Neighbour(from, face);
 		sideB = Neighbour(from, face - 4);
 		farA = Neighbour(to, face);
 		farB = Neighbour(to, face - 4);
 	}
-	if (LevelAndPassabilityStruct2pointer_70 == nullptr) { // +0x70
-		return; // deliberate: no entries, no subzones to part
+	if constexpr (Fixes::Enabled) {
+		if (LevelAndPassabilityStruct2pointer_70 == nullptr) { // +0x70
+			return; // FIX MapZoneNoPassArray (the entries read through null)
+		}
 	}
 
 	for (int level = 0; level < 3; ++level) {
@@ -1724,12 +1736,16 @@ void MapClass::UnlinkSubzonesAcross(ZoneConnectionClass const * connection)
 		auto const numberOf = [&](int index) -> int {
 			return LevelAndPassabilityStruct2pointer_70[index].word_0[level];
 		};
-		// Each subzone forgets the other as a neighbour. Deliberate: a
-		// number outside the tracking vector is passed over (the original
-		// indexes with it unchecked).
+		// Each subzone forgets the other as a neighbour.
 		auto const part = [&](int first, int second) {
-			if (first < 0 || first >= tracking.Count || second < 0 || second >= tracking.Count) {
-				return;
+			if constexpr (Fixes::Enabled) {
+				// FIX MapZoneSubzoneBound: the executable indexes the
+				// tracking vector with both subzone numbers unchecked (a
+				// read and write past its items for a number outside it);
+				// this passes such a pair over.
+				if (first < 0 || first >= tracking.Count || second < 0 || second >= tracking.Count) {
+					return;
+				}
 			}
 			SubzoneConnectionStruct key;
 			key.unknown_dword_0 = static_cast<unsigned>(second);
@@ -1796,17 +1812,17 @@ void MapClass::RelinkSubzonesAcross(ZoneConnectionClass const * connection)
 	CellStruct farB{0, 0};
 	if (cell->Tile_Is_Bridge() || cell->Tile_Is_WoodBridge()) { // 0x486750, 0x486770
 		int const first = cell->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet; // 0xAA0E28, 0xABAD1C
-		int const tile = cell->IsoTileTypeIndex - first; // +0x38
-		// Deliberate: a tile outside the set's sixteen reads as the first
-		// (the original reads past the table at 0x82A944).
-		unsigned const face = static_cast<unsigned>(BridgeSideFaces[tile >= 0 && tile < 16 ? tile : 0]);
+		int const tile = cell->IsoTileTypeIndex - first; // +0x38; a bridge tile: within the sixteen
+		unsigned const face = static_cast<unsigned>(BridgeSideFaces[tile]); // 0x82A944
 		sideA = Neighbour(from, face);
 		sideB = Neighbour(from, face - 4);
 		farA = Neighbour(to, face);
 		farB = Neighbour(to, face - 4);
 	}
-	if (LevelAndPassabilityStruct2pointer_70 == nullptr) { // +0x70
-		return; // deliberate: no entries, no subzones to link
+	if constexpr (Fixes::Enabled) {
+		if (LevelAndPassabilityStruct2pointer_70 == nullptr) { // +0x70
+			return; // FIX MapZoneNoPassArray (the entries read through null)
+		}
 	}
 
 	for (int level = 0; level < 3; ++level) {
@@ -1816,11 +1832,11 @@ void MapClass::RelinkSubzonesAcross(ZoneConnectionClass const * connection)
 		};
 		// Each subzone gains the other as a neighbour (no test whether it
 		// has it already; the additions in line, the flag byte 0).
-		// Deliberate: a number outside the tracking vector is passed over
-		// (the original indexes with it unchecked).
 		auto const join = [&](int first, int second) {
-			if (first < 0 || first >= tracking.Count || second < 0 || second >= tracking.Count) {
-				return;
+			if constexpr (Fixes::Enabled) {
+				if (first < 0 || first >= tracking.Count || second < 0 || second >= tracking.Count) {
+					return; // FIX MapZoneSubzoneBound (indexed unchecked)
+				}
 			}
 			SubzoneConnectionStruct link;
 			link.unknown_dword_0 = static_cast<unsigned>(second);

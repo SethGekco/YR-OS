@@ -154,6 +154,7 @@
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
+#include "runtime/fixes.h"
 
 class AlphaLightingRemapClass;
 class CCINIClass;
@@ -221,10 +222,16 @@ int main()
 	TestVectorStorage<ZoneConnectionClass>("ZoneConnectionClass");
 	// 0x588CE0, 0x588D10, 0x58A420
 	TestDynamicStorage<ZoneConnectionClass>("ZoneConnectionClass");
-	// 0x7642B0
-	TestVectorStorage<WaypointClass>("WaypointClass");
-	// 0x763F30
-	TestDynamicStorage<WaypointClass>("WaypointClass");
+	// FIX WaypointBufferCookie: by default a caller's block holds the count
+	// in its first 4 bytes and the elements after it (checked in
+	// w16u_waypointcap_test); the shared storage checks expect the block
+	// itself.
+	if constexpr (Fixes::Enabled) {
+		// 0x7642B0
+		TestVectorStorage<WaypointClass>("WaypointClass");
+		// 0x763F30
+		TestDynamicStorage<WaypointClass>("WaypointClass");
+	}
 	// 0x763FE0, 0x764460, 0x7644A0, 0x764550, 0x764580, 0x7645C0, 0x7646C0
 	TestVector<WaypointPathClass *>("WaypointPathClass *");
 	// 0x763F90, 0x763FC0, 0x7645E0, 0x764690, 0x764710

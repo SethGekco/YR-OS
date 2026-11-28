@@ -5,6 +5,7 @@
 #include "file/cdfileclass.h"
 #include "ini/iniclass.h"
 #include "pending/seams_wol.h"
+#include "runtime/fixes.h"
 #include "session/playerprofile.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -172,9 +173,14 @@ int WOL::Request_Server_List(unsigned skuBits)
 	Servers.Count = 0; // 0xB778D8
 	ServerIndex = 0;   // 0xB76468
 	ServerIndex2 = 0;  // 0xB779CC
-	// Deliberate guard: no chat object asks nothing (the executable calls
-	// through null).
-	if (Chat != nullptr) {
+	bool ask = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLServerListNullChat: the executable asks for the list and
+		// sets the SKU through the chat object unchecked (a fault with
+		// none); this asks nothing.
+		ask = Chat != nullptr;
+	}
+	if (ask) {
 		Chat->RequestServerList(SKUByte | skuBits, 0x10001, const_cast<char *>("TibSun"),
 			const_cast<char *>("TibPass99"), 0x1E); // 0xAC116C +0x10; 0x84B7AC, 0x84B7B4
 		Chat->SetProductSKU(ProductSKU); // +0x8C; 0x84A234
@@ -188,13 +194,18 @@ int WOL::Request_Server_List(unsigned skuBits)
 			Pump(); // 0x77F900
 			result = Wait_Events(Events, 18, 50);
 		}
-		// Deliberate guard: an answer past the events (WAIT_FAILED, an
-		// abandoned wait) resets nothing (the executable resets the handle
-		// it reads before or after the array) and is waited past.
-		if (result >= 18) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLServerListWaitBound: for an answer past the events
+			// (WAIT_FAILED, an abandoned wait) the executable resets the
+			// handle it reads before or after the array (data C++ cannot
+			// reproduce) and goes on; this resets nothing for it.
+			if (result >= 18) {
+				continue;
+			}
 		}
-		Reset_Event(Events[result]); // 0x7E1178
+		// The handle at Events + 4 * result, 32-bit address arithmetic
+		// (WAIT_FAILED reads the word before), quirk kept.
+		Reset_Event(Events[static_cast<int>(result)]); // 0x7E1178
 		if (result == EventAbort) {
 			answer = 1;
 			break;
@@ -246,10 +257,16 @@ bool WOL::Show_Login_Error()
 	if (Seam::NetShare_Message_Box(ErrorText, 4, &Service_Pump, false) != 6) {
 		return true;
 	}
-	// Deliberate change: the page empty when LoginResult changed to
-	// another code during the question (the executable re-reads it and
-	// its jump table's default leaves the buffer as it was).
-	char page[0x104] = {};
+	// The buffer is not cleared: when LoginResult changed to another code
+	// during the question, the re-read's jump table default leaves the
+	// stack's bytes as the page (quirk kept).
+	char page[0x104];
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLLoginErrorPageUnset: the executable opens its stack's
+		// garbage as the page when LoginResult changed during the question,
+		// which C++ cannot reproduce; this opens an empty page.
+		page[0] = 0;
+	}
 	char const * format = nullptr;
 	switch (static_cast<unsigned>(LoginResult)) { // re-read; 0x786FE8, index LoginResult - 0x80040072
 	case 0x80040072u: format = "http://apiregister.westwood.com/support/banned_%d.html"; break;            // 0x84B500

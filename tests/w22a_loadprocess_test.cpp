@@ -27,6 +27,7 @@
 // model (datetime, 1601 epoch, 100 ns steps).
 // VERIFIES 0x558DD0
 // VERIFIES 0x5596A0
+#include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 
 #include "drawing/drawing.h"

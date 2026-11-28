@@ -41,6 +41,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "types/warheadtypeclass.h"
@@ -435,6 +436,20 @@ void TestRepairStep()
 	b.BuildingClass::UpdateRepairs();
 	Check("no money: stopped", !b.IsBeingRepaired && b.Health == 60 && things->House.Balance == cost - 1
 		&& b.NeedsRepairs != flag);
+	if constexpr (Fixes::Enabled) {
+		// Fixed (RepairRateNoFrames): a RepairRate of no frames takes no
+		// step.
+		rules.RepairRate = 0.001; // 0.9 frames: 0
+		things->House.Balance = 2000;
+		b.IsBeingRepaired = true;
+		b.Health = 60;
+		bool const before = b.NeedsRepairs;
+		b.BuildingClass::UpdateRepairs();
+		Check("RepairRate of no frames (fixed): no step", b.IsBeingRepaired && b.Health == 60
+			&& b.NeedsRepairs == before && things->House.Balance == 2000);
+		b.IsBeingRepaired = false;
+		rules.RepairRate = 0.016;
+	}
 	b.Health = 100;
 	b.Type->Cost = 0;
 }

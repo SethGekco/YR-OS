@@ -20,12 +20,15 @@
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
 #include "temporal/temporalclass.h"
 #include "types/technotypeclass.h"
+
+#include <cstring>
 
 namespace {
 
@@ -61,16 +64,10 @@ char const * SlotPicture(BuildingTypeClass const * type, int slot, bool damaged)
 
 // The gattling threshold of `stage` (1 or more) for its veterancy: the
 // type's WeaponStage (or EliteStage) entry `stage - 1`, read in the
-// executable as +0xCD8 (+0xCF0) + 4 * stage. A stage past the six entries
-// reads the type's next fields there; here it answers 0 (deliberate).
-int StageThreshold(TechnoTypeClass const * type, bool elite, int stage)
-{
-	int const index = stage - 1;
-	if (index < 0 || index >= 6) {
-		return 0;
-	}
-	return elite ? type->EliteStage[index] : type->WeaponStage[index]; // +0xCF4 / +0xCDC
-}
+// executable as +0xCD8 (+0xCF0) + 4 * stage, a stage past the six entries
+// reading the type's next fields there. (Defined after Update, the
+// function its fix is listed under.)
+int StageThreshold(TechnoTypeClass const * type, bool elite, int stage);
 
 } // namespace
 
@@ -115,11 +112,17 @@ void BuildingClass::UpdateRepairs()
 	if (!IsBeingRepaired) {
 		return;
 	}
-	// One step every RepairRate frames. Quirk kept: a RepairRate that
-	// rounds to no frames divides by zero in the original (a crash); here
-	// no step is taken then (deliberate).
+	// One step every RepairRate frames.
 	int const every = Frames(RulesClass::Instance->RepairRate, 900.0); // +0x16E0; 0x7E27F8
-	if (every == 0 || Unsorted::CurrentFrame % every != 0) {
+	if constexpr (Fixes::Enabled) {
+		// FIX RepairRateNoFrames: the executable divides by a RepairRate
+		// that rounds to no frames (idiv, a division fault); this takes no
+		// step then.
+		if (every == 0) {
+			return;
+		}
+	}
+	if (Unsorted::CurrentFrame % every != 0) {
 		return;
 	}
 	NeedsRepairs = !NeedsRepairs; // +0x6DE
@@ -287,13 +290,20 @@ void BuildingClass::Update()
 				if ((Unsorted::CurrentFrame + i) % 24 != 0 || RulesClass::Instance->ChronoSparkle1 == nullptr) {
 					continue;
 				}
-				// Past the ten MuzzleFlash entries the original reads the
-				// type's next fields; here no sparkle shows (deliberate).
-				if (i >= 10) {
-					continue;
+				// Past the ten MuzzleFlash entries the type's next fields
+				// are read as the entry.
+				if constexpr (Fixes::Enabled) {
+					// FIX WarpSparkleMuzzlePastTen: the executable reads the
+					// type's next fields as MuzzleFlash entries past the ten
+					// (MaxNumberOccupants over 10); this shows no sparkle
+					// for those.
+					if (i >= 10) {
+						continue;
+					}
 				}
 				Point2D pixel;
-				TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, &Type->MuzzleFlash[i]); // 0x887324; +0x1588; 0x6D2070
+				Point2D const * const entry = Type->MuzzleFlash + i; // past the ten: the next fields
+				TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, entry); // 0x887324; +0x1588; 0x6D2070
 				CoordStruct render;
 				GetRenderCoords(&render); // slot 43
 				CoordStruct const at{pixel.X + render.X, pixel.Y + render.Y, render.Z};
@@ -474,3 +484,30 @@ void BuildingClass::Update()
 	}
 	SetTarget(nullptr);
 }
+
+namespace {
+
+int StageThreshold(TechnoTypeClass const * type, bool elite, int stage)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX GattlingStagePastSix: the executable reads the type's next
+		// fields as the threshold of a stage past the six entries (or the
+		// field before them for stage 0); this answers 0 for those.
+		int const index = stage - 1;
+		if (index < 0 || index >= 6) {
+			return 0;
+		}
+		return elite ? type->EliteStage[index] : type->WeaponStage[index]; // +0xCF4 / +0xCDC
+	}
+	// +0xCD8 (+0xCF0) + 4 * stage: WeaponStage (EliteStage) for stages 1 to
+	// 6, the fields around them otherwise. The base is taken from the
+	// fields at those offsets (WeaponStages, WeaponStage[5]), not from the
+	// object's start, whose layout differs here.
+	unsigned char const * const base = elite ? reinterpret_cast<unsigned char const *>(&type->WeaponStage[5]) // +0xCF0
+		: reinterpret_cast<unsigned char const *>(&type->WeaponStages); // +0xCD8
+	int threshold;
+	std::memcpy(&threshold, base + 4 * stage, sizeof threshold);
+	return threshold;
+}
+
+} // namespace

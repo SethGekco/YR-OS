@@ -13,6 +13,7 @@
 #include "movie/vqaplayer.h"
 #include "platform/stricmp.h"
 #include "radar/radarclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "session/sessionclass.h"
 #include "ui/inputmanagerclass.h"
@@ -206,12 +207,17 @@ void Game::PlayMovieByIndex(int index, int queueTheme, char useHiddenSurface1, c
 bool Game::FindMovieFile(char const * name, char * found, int unused)
 {
 	(void)unused; // the stack argument (ret 4) is not read
-	// The name is copied whole into a 0xB8-byte frame buffer (a longer
-	// name overruns the original's frame; deliberate: here it is cut so
-	// that four bytes of extension still fit).
+	// The name is copied whole into a 0xB8-byte frame buffer.
 	char buffer[0xB8];
-	std::strncpy(buffer, name, sizeof(buffer) - 5);
-	buffer[sizeof(buffer) - 5] = '\0';
+	if constexpr (Fixes::Enabled) {
+		// FIX MovieFindNameOverrun: the executable strcpys the name whole,
+		// a longer one overrunning its frame; this cuts it so that four
+		// bytes of extension still fit.
+		std::strncpy(buffer, name, sizeof(buffer) - 5);
+		buffer[sizeof(buffer) - 5] = '\0';
+	} else {
+		std::strcpy(buffer, name); // in line (repne scasb, rep movs)
+	}
 	// Cut at the first '.', or at the end.
 	char * end = buffer;
 	while (*end != '\0' && *end != '.') {
@@ -266,9 +272,10 @@ bool Game::AudioHeldForMovie = false; // 0xABF35C
 namespace {
 
 // The volume of the level sets at 0x87E758 and 0x87E750, in that order,
-// fades to `level` (VolumeStruct::Fade, 0x407170). Deliberate: the original
-// uses the two pointers unchecked; a set not made yet (the audio system's
-// start is not converted) is passed over here.
+// fades to `level` (VolumeStruct::Fade, 0x407170). Modelling: the
+// executable uses the two pointers unchecked, both made at the audio
+// system's start, which is not converted here; a set not made yet is
+// passed over.
 void FadeLevels(int level)
 {
 	if (SessionClass::PausedLevels != nullptr) {

@@ -16,6 +16,7 @@
 #include "object/imagename.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 
 #include <cctype>
@@ -100,7 +101,9 @@ void TestBuildingInit()
 	b.DemandLoadBuildup = true;
 	b.Image = Owned();
 	b.ImageAllocated = true;
-	b.Buildup = kept; // not its own: forgotten, not freed (the change)
+	// Not its own: forgotten, not freed, with the fixes; the executable
+	// frees it all the same, so the default build hands it a block.
+	b.Buildup = Fixes::Enabled ? kept : Owned();
 	b.BuildingAnimFrame[0] = {9, 9, 9};
 	b.CloakRadiusInCells = 0x82; // -126 signed: not the largest
 	// C: no shape file; a build-up of -4 frames: 75 / -4.
@@ -127,7 +130,7 @@ void TestBuildingInit()
 	f.Image = Owned();
 	f.ImageAllocated = true;
 	f.DemandLoadBuildup = true;
-	f.Buildup = kept;
+	f.Buildup = Fixes::Enabled ? kept : Owned(); // as B's
 	std::strcpy(f.ImageFile, "W18TF");
 
 	BuildingTypeClass * items[6] = {&a, &b, &c, &d, &e, &f};

@@ -1,10 +1,10 @@
 // The online lobby's rows and option texts (wave 20a, WOL pass):
-// NetShare::RowIsSettled (a computer row, or a node marked 1 at +0x77; the
-// deliberate null guard), RowCountry (-2, or the mode's slot 10 in an
+// NetShare::RowIsSettled (a computer row, or a node marked 1 at +0x77; an
+// empty row's null node only with the fix), RowCountry (-2, or the mode's slot 10 in an
 // online or LAN game with a mode; the computer slot's country; -3 for the
 // open observer; the node's, its random -2 included), RowColor, RowStart
 // and RowTeam (the computer slot's value, -2 for the placeholders, the
-// node's otherwise; the deliberate -2 for an empty row), RowAcceptControl
+// node's otherwise; -2 for an empty row with the fix), RowAcceptControl
 // (0x6D2 + row, -1 outside 0..7), the three "%d," row texts,
 // SelectRowStarts / SelectRowTeams (each row's value selected in its
 // column C / D combo: the choices then held by the rows; stand-in combos
@@ -36,6 +36,7 @@
 #include "ini/cciniclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/netsharemarks.h"
 #include "session/nodenametype.h"
@@ -92,7 +93,8 @@ NodeNameType observerSlot{};
 
 // Rows: 0 a settled human (country 5, colour 2, start 3, team 1), 1 easy,
 // 2 open, 3 the open observer, 4 a guest with all random, 5 hard,
-// 6 waiting, 7 empty (null).
+// 6 waiting, 7 closed (an empty row's null node is read through in the
+// executable; the fix's empty row is checked on its own).
 void SetRows()
 {
 	NetShare::OpenSlot = &openSlot;
@@ -120,7 +122,7 @@ void SetRows()
 	guest.SetStartPoint(NodeNameType::Random);
 	guest.SetTeam(NodeNameType::Random);
 
-	NodeNameType * const rows[8] = {&human, &easySlot, &openSlot, &observerSlot, &guest, &hardSlot, &waitingSlot, nullptr};
+	NodeNameType * const rows[8] = {&human, &easySlot, &openSlot, &observerSlot, &guest, &hardSlot, &waitingSlot, &closedSlot};
 	SessionClass & session = SessionClass::Instance;
 	for (int row = 0; row < 8; ++row) {
 		session.PlayerRowNodes[row] = rows[row];
@@ -185,6 +187,30 @@ void TestValues()
 	Check("starts text", std::string(text) == "3,1,-2,-2,-2,5,-2,-2,");
 	NetShare::RowTeamsText(text);
 	Check("teams text", std::string(text) == "1,1,-2,-2,-2,1,-2,-2,");
+
+	// An empty row (null node): the executable reads its mark and calls
+	// its getters through null.
+	if constexpr (Fixes::Enabled) {
+		SessionClass::Instance.PlayerRowNodes[7] = nullptr;
+		Check("empty row: not settled (fix)", !NetShare::RowIsSettled(7));
+		Check("empty row: country kept (fix)", NetShare::RowCountry(7) == -2);
+		Check("empty row: colour, start, team -2 (fix)", NetShare::RowColor(7) == -2 && NetShare::RowStart(7) == -2
+			&& NetShare::RowTeam(7) == -2);
+		NetShare::RowColorsText(text);
+		Check("empty row: colours text (fix)", std::string(text) == "2,21,-2,-2,-2,25,-2,-2,");
+		SessionClass::Instance.PlayerRowNodes[7] = &closedSlot;
+	}
+	// A value of three characters with its comma overruns the executable's
+	// 4-byte local; whole with the fix.
+	if constexpr (Fixes::Enabled) {
+		NodeNameType * const keep = SessionClass::Instance.PlayerRowNodes[0];
+		NodeNameType wide{};
+		wide.Color = 100;
+		SessionClass::Instance.PlayerRowNodes[0] = &wide;
+		NetShare::RowColorsText(text);
+		Check("colours text: 100 whole (fix)", std::string(text) == "100,21,-2,-2,-2,25,-2,-2,");
+		SessionClass::Instance.PlayerRowNodes[0] = keep;
+	}
 }
 
 // The combos: the dialog's item `id` is the window 0x10000 + id (the top

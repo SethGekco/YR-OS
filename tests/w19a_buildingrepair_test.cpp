@@ -13,7 +13,9 @@
 // control's Rate 0.5 (450 frames), ReloadRate 0.25 (225), IRepairRate and
 // URepairRate 1/64 (14.0625 progress steps: done at 15, not at 14). Not
 // exercised: a bunker's update (UpdateBunker, tested in w12l_bunker) and
-// the sounds and voices (no audio here).
+// the sounds and voices (no audio here). A null first link at the armory
+// and a depot's unit without a locomotor are tried only in a build with
+// the fixes (the executable faults, or raises a COM error).
 // VERIFIES 0x44B780
 #include "w12n_common.h"
 #include "w12a_typerules.h"
@@ -26,6 +28,7 @@
 #include "mission/missioncontrolclass.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 
 #include <cstdio>
@@ -513,6 +516,18 @@ void TestArmory()
 		b.BuildingClass::Mission_Repair();
 		Check("armory 2, done: a negative veterancy made veteran", t.Unit.Veterancy.Veterancy == 1.0f);
 	}
+	if constexpr (Fixes::Enabled) {
+		// Fixed (ArmoryTraineeNullLink): no first link, no one promoted.
+		Depot & b = Fresh();
+		b.Type->Armory = true;
+		b.MissionStatus = 2;
+		t.Links[0] = nullptr;
+		Due(b, 14);
+		CheckIs("armory 2, done, no link (fixed): the mission rate", b.BuildingClass::Mission_Repair(), 450);
+		Check("armory 2, done, no link (fixed): no one promoted, kicked out, Guard",
+			t.Unit.Veterancy.Veterancy == 0.0f && b.Kicked.size() == 1
+			&& QueuedOnly(b.Queued, Mission::Guard, false));
+	}
 }
 
 void TestAirfield()
@@ -745,6 +760,25 @@ void TestDepotOnPad(AnimTypeClass const & alpha)
 		Check("depot 1, not stopped: powered on", t.Loco.Ons == 1 && Sent(b, {RadioCommand::QueryMoving}));
 		CheckIs("depot 1, not stopped, on: the mission rate", b.BuildingClass::Mission_Repair(), 450);
 		Check("depot 1, not stopped, on: not again", t.Loco.Ons == 1);
+	}
+	if constexpr (Fixes::Enabled) {
+		// Fixed (RepairLinkNoLocomotor): a unit without a locomotor is
+		// asked about as one whose motor is off and nothing is told to it.
+		Depot & b = Fresh();
+		b.Type->UnitRepair = true;
+		t.Unit.Locomotor = nullptr;
+		b.FirstAnswers[RadioCommand::QueryMoving] = RadioCommand::AnswerPositive;
+		b.Distance = 150;
+		CheckIs("depot 0, no locomotor, at 150 (fixed): the mission rate", b.BuildingClass::Mission_Repair(), 450);
+		Check("depot 0, no locomotor, at 150 (fixed): status 0", b.MissionStatus == 0);
+		b.Distance = 99;
+		CheckIs("depot 0, no locomotor, within 100 (fixed): 3", b.BuildingClass::Mission_Repair(), 3);
+		b.FirstAnswers[RadioCommand::QueryMoving] = RadioCommand::AnswerNegative;
+		b.Distance = 10;
+		CheckIs("depot 1, no locomotor, on the pad (fixed): the mission rate", b.BuildingClass::Mission_Repair(), 450);
+		Check("depot 1, no locomotor, on the pad (fixed): status 1, the motor untouched", b.MissionStatus == 1
+			&& t.Loco.Ons == 0 && t.Loco.Offs == 0);
+		t.Unit.Locomotor = &t.Loco;
 	}
 }
 

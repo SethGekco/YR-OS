@@ -19,6 +19,7 @@
 #include "mapseed/mapseedrandom.h"
 #include "mapseed/rmgcells.h"
 #include "mapseed/rmgroads.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "runtime/vectorclass.h"
 
@@ -140,11 +141,11 @@ void TestGrowTownNone(W20r::Grid & grid)
 	far.unknown_3C = 7;
 	CellStruct const start = At(8, 8);
 	Randomizer const before = MapSeedRandomizer;
-	Check("GrowTown: size 0 answers null", RMG::GrowTown(&start, 0) == nullptr);
-	Check("GrowTown: size 0, no draw", W20r::DrewTimes(before, 0));
-	Check("GrowTown: size 0, the start's record marked", grid(8, 8).unknown_3C == 1);
-	Check("GrowTown: the walk clears +0x3C", walked == Cell(8, 8) || far.unknown_3C == 0);
-	Check("GrowTown: size 0, the start not paved", Tile(8, 8) == 0xFFFF);
+	Check("GrowTown: size 0 answers null (fix)", RMG::GrowTown(&start, 0) == nullptr);
+	Check("GrowTown: size 0, no draw (fix)", W20r::DrewTimes(before, 0));
+	Check("GrowTown: size 0, the start's record marked (fix)", grid(8, 8).unknown_3C == 1);
+	Check("GrowTown: the walk clears +0x3C (fix)", walked == Cell(8, 8) || far.unknown_3C == 0);
+	Check("GrowTown: size 0, the start not paved (fix)", Tile(8, 8) == 0xFFFF);
 }
 
 // Ten cells of the small diamond (77 cells): fewer than 101 taken, so the
@@ -515,8 +516,10 @@ void TestCreateTownsSmallMap(W20r::Grid & grid)
 }
 
 // UrbanPresence 1 on the large diamond, every record of its cells in the
-// world carrying its cell: a town is grown, paved and kept (the generator
-// knows no CITY or civilian names here, so none are placed).
+// world carrying its cell: a town is grown, paved and kept. The rules here
+// know no CITY or civilian names: the executable makes them from the type
+// lists' entry -1 (garbage), so this runs under Fixes only, where FIX
+// MapSeedTownUnknownType places none.
 void TestCreateTownsLarge(W20r::Grid & grid)
 {
 	Map(12, 28);
@@ -549,7 +552,7 @@ void TestCreateTownsLarge(W20r::Grid & grid)
 			}
 		}
 	}
-	Check("CreateTowns: a town is kept on the large map", paved > 100 && kept > 0 && kept <= paved);
+	Check("CreateTowns: a town is kept on the large map (fix)", paved > 100 && kept > 0 && kept <= paved);
 	for (int y = 0; y < 16; ++y) {
 		for (int x = 0; x < 16; ++x) {
 			grid(x, y).Coords = saved[static_cast<std::size_t>(y * 16 + x)];
@@ -584,7 +587,11 @@ int main()
 		}
 	};
 	paveTiles();
-	TestGrowTownNone(grid);
+	// Size 0: the executable writes the start's node into an empty block
+	// (an overrun); FIX MapSeedTownNoNodes keeps one node.
+	if constexpr (Fixes::Enabled) {
+		TestGrowTownNone(grid);
+	}
 	TestGrowTownFails(grid);
 	TestGrowTownKept(grid);
 	// The cells past the world's edge are blank for the street walks.
@@ -601,7 +608,9 @@ int main()
 	TestCreateTownsNone(grid);
 	TestCreateTownsSmallMap(grid);
 	paveTiles();
-	TestCreateTownsLarge(grid);
+	if constexpr (Fixes::Enabled) {
+		TestCreateTownsLarge(grid);
+	}
 	ClearCells(grid);
 	if (W10a::failures != 0) {
 		std::printf("%d failure(s)\n", W10a::failures);

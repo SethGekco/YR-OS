@@ -14,6 +14,7 @@
 #include "map/mapclass.h"
 #include "planning/planningtokenclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "team/teamclass.h"
 #include "team/teamtypeclass.h"
@@ -64,10 +65,12 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 	if (action == 8) {
 		return 8;
 	}
-	// Deliberate guard: the executable reads through a null object below
-	// (a fault); FootClass's answer is returned for it.
-	if (object == nullptr) {
-		return action;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryMouseNullObject: the executable reads through a null
+		// object below (a fault); this returns FootClass's answer for it.
+		if (object == nullptr) {
+			return action;
+		}
 	}
 
 	bool const isBuilding = object->WhatAmI() == AbstractType::Building; // slot 11, asked anew each time below
@@ -204,9 +207,14 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 
 	// The weapon's own cursors for an Attack.
 	WeaponStruct const * const weapon = self->GetWeapon(SelectWeapon(other)); // slots 185, 254
-	// Deliberate guard: the executable reads the weapon type through the
-	// answer; a null one counts as no weapon type.
-	WeaponTypeClass const * const weaponType = weapon != nullptr ? weapon->WeaponType : nullptr;
+	// The weapon type is read through the answer unchecked.
+	WeaponTypeClass const * weaponType = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryNullWeaponSlot, a null slot counts as no weapon type.
+		weaponType = weapon != nullptr ? weapon->WeaponType : nullptr;
+	} else {
+		weaponType = weapon->WeaponType;
+	}
 	if (action == 5 && weaponType != nullptr) {
 		if (weaponType->SabotageCursor) { // +0x139
 			// The unit check is asked twice; the second answer picks the
@@ -285,10 +293,10 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 					if (foot->Team != nullptr && !foot->Team->Type->Loadable) { // +0x5D4, +0x24, +0xA4
 						full = true;
 					} else {
-						// Deliberate change: the original raises a COM error
-						// (0x7DC720 with E_POINTER) for a missing locomotor
-						// (+0x674); here it counts as not moving.
-						full = foot->Locomotor != nullptr && foot->Locomotor->Is_Moving(); // ILocomotion slot 4
+						// The executable raises a COM error (0x7DC720 with
+						// E_POINTER) for a missing locomotor (+0x674): FIX
+						// InfantryNullLocomotor, not moving.
+						full = (!Fixes::Enabled || foot->Locomotor != nullptr) && foot->Locomotor->Is_Moving(); // ILocomotion slot 4
 					}
 				}
 				if (full) {
@@ -374,10 +382,15 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 	// NoMove over something disguised, with no house to show, as an
 	// overlay: Move.
 	if (object->IsDisguised() && object->GetDisguiseHouse(true) == nullptr) { // slots 49, 52
-		// Deliberate guard: the executable asks the disguise through the
-		// answer; a null one is no overlay.
+		// The disguise is asked through the answer unchecked.
 		ObjectTypeClass const * const disguise = object->GetDisguise(true); // slot 51
-		if (disguise != nullptr && disguise->WhatAmI() == AbstractType::OverlayType) {
+		bool asked = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX InfantryMouseNullDisguise: the executable asks a null
+			// disguise what it is (a fault); this takes it as no overlay.
+			asked = disguise != nullptr;
+		}
+		if (asked && disguise->WhatAmI() == AbstractType::OverlayType) {
 			return 1;
 		}
 	}
@@ -450,10 +463,17 @@ int InfantryClass::MouseOverCell(CellStruct const * cell, bool checkFog, bool ig
 			FoggedObjectClass * const entry = list.Items[i];
 			if (entry->unknown_74 && entry->CoveredType == AbstractType::Building) { // +0x74, +0x30
 				fogged = entry;
-				// Deliberate change: the original reads the first picture
-				// (DrawRecords.Items, +0x60) without looking at the count; a
-				// fogged building without one counts as having no type.
-				if (entry->DrawRecords.Count > 0) {
+				// The first picture (DrawRecords.Items, +0x60) is read
+				// without a look at the count.
+				bool pictured = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX InfantryFoggedNoRecord: the executable reads the
+					// first picture of a fogged building that has none (an
+					// empty vector's items: null or stale); this counts it as
+					// having no type.
+					pictured = entry->DrawRecords.Count > 0;
+				}
+				if (pictured) {
 					foggedType = static_cast<BuildingTypeClass *>(entry->DrawRecords.Items[0].Type);
 				}
 				break;

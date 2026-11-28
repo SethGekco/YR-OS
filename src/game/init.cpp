@@ -30,6 +30,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/vectorclass.h"
 #include "session/sessionclass.h"
 #include "shell/gamewindow.h"
@@ -61,15 +62,21 @@ char const InitFile[] = "D:\\ra2mdpost\\Init.CPP"; // 0x825FB8
 // A new rules INI read from `file` (no digest, no comments). The 0x58-byte
 // object is made in line (INIClass's constructor, Digested cleared, the
 // CCINIClass vtable 0x7E1AF4); the executable reads through it even when
-// the allocation failed. Deliberate: with no memory nothing is read and
-// the null pointer is what the list takes.
+// the allocation failed (FIX RulesINIAllocNull, named in
+// Read_Rules_Files: then nothing is read and the list takes the null
+// pointer).
 CCINIClass * Read_Rules_INI(char const * name)
 {
 	CCFileClass file(name); // 0x4739F0
 	CCINIClass * const ini = new (std::nothrow) CCINIClass(); // 0x7C8E17; 0x535AA0
-	if (ini != nullptr) {
-		ini->ReadCCFile(&file, false, false); // 0x4741F0
+	if constexpr (Fixes::Enabled) {
+		// FIX RulesINIAllocNull (named in Read_Rules_Files): no read
+		// through a null object.
+		if (ini == nullptr) {
+			return ini;
+		}
 	}
+	ini->ReadCCFile(&file, false, false); // 0x4741F0
 	return ini;
 } // ~CCFileClass in line (0x43AE50, 0x431B80)
 
@@ -118,6 +125,10 @@ void Open_Further_Matches(char * name, DynamicVectorClass<MixFileClass *> & list
 // gamemd 0x52CD70 Game::Read_Rules_Files() (?)
 bool Game::Read_Rules_Files()
 {
+	// FIX RulesINIAllocNull: the executable reads each rules file through
+	// its new INI object even when the allocation failed (a write through
+	// null); this reads nothing then and lists the null pointer (in
+	// Read_Rules_INI).
 	// The list of rules files (0x538B30 with no storage, the
 	// DynamicVectorClass vtable 0x7EB82C, growth 10).
 	DynamicVectorClass<CCINIClass *> files(0, nullptr);
@@ -421,16 +432,23 @@ void Game::Show_Legal_Screen()
 	if (paletteFile.Exists(false)) { // 0x473C50
 		palette = static_cast<unsigned char *>(paletteFile.ReadWholeFile()); // 0x4A3890
 		paletteFile.Close(); // 0x473CE0
-		// Quirk kept: the 768 bytes are shifted even when the read gave
-		// nothing (the executable writes through the null block then).
-		// Deliberate: without a block nothing is shifted.
-		if (palette != nullptr) {
+		// The 768 bytes are shifted even when the read gave nothing.
+		bool shift = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX LegalPaletteNull: the executable shifts the bytes through
+			// the null block when the read gave nothing (a write through
+			// null); this shifts nothing then.
+			shift = palette != nullptr;
+		}
+		if (shift) {
 			for (int i = 0; i < 0x100; ++i) {
 				unsigned char * const colour = palette + i * 3;
 				colour[0] = static_cast<unsigned char>(colour[0] << 2);
 				colour[1] = static_cast<unsigned char>(colour[1] << 2);
 				colour[2] = static_cast<unsigned char>(colour[2] << 2);
 			}
+		}
+		if (palette != nullptr) {
 			// 0x188 bytes (0x7C8E17); none made without memory.
 			convert = new (std::nothrow) ConvertClass(*reinterpret_cast<BytePalette const *>(palette), FileSystem::TEMPERAT_PAL,
 				DSurface::Primary, 1, false); // 0x48E740; 0x885780, 0x887308
@@ -458,9 +476,13 @@ void Game::Show_Legal_Screen()
 	// Fancy_Text_Print_Wide with the packed colours 0xFFFF and 0, style
 	// 0x16), `where` receiving each print's answer.
 	BitFont * const font = Drawing::GetFont(); // 0x4A60D0
-	// Deliberate: the trademark lines' line height is read from the font
-	// even without one (the executable reads +0x1C of null there); 0 here.
-	int const lineHeight = font != nullptr ? font->LineHeight : 0; // +0x1C
+	// The last line's height is read from the font even without one.
+	int lineHeight;
+	if constexpr (Fixes::Enabled) {
+		// FIX LegalLineHeightNull: the executable reads +0x1C of the null
+		// font for the last trademark line; this takes 0 then.
+		lineHeight = font != nullptr ? font->LineHeight : 0;
+	}
 	Point2D at = {0, height - 40};
 	WideChar const * text = StringTable::LoadString("TXT_COPYRIGHT", nullptr, InitFile, 0x1342); // 0x734E60; 0x826888
 	if (font != nullptr) {
@@ -483,6 +505,9 @@ void Game::Show_Legal_Screen()
 	Fancy_Text_Print_Wide(&where, text, DSurface::Hidden, &bounds, &at, 0xFFFFu, 0u, 0x16u);
 	text = StringTable::LoadString("GUI:TradeMarkBottom", nullptr, InitFile, 0x1365); // 0x826844
 	at.X = 10;
+	if constexpr (!Fixes::Enabled) {
+		lineHeight = font->LineHeight; // +0x1C
+	}
 	at.Y = at.Y + 3 + lineHeight;
 	Fancy_Text_Print_Wide(&where, text, DSurface::Hidden, &bounds, &at, 0xFFFFu, 0u, 0x16u);
 

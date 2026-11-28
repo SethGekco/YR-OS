@@ -11,6 +11,8 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "temporal/temporalclass.h"
@@ -58,10 +60,19 @@ void AircraftClass::Update()
 
 	// Phasing in, or warped out while immobilized, the locomotor runs
 	// (ILocomotion slot 16, the answer dropped); a death there ends the
-	// frame. Deliberate change: the executable raises E_POINTER
-	// (0x7DC720) for a missing locomotor (+0x674); here nothing runs.
+	// frame. A missing locomotor (+0x674) raises E_POINTER (0x7DC720).
 	if (IsWarpingIn() || (IsBeingWarpedOut() && IsImmobilized)) { // +0x27C
-		if (Locomotor != nullptr) {
+		bool process = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftUpdateNoLocomotor: the executable raises E_POINTER
+			// (0x7DC720, the game ends) for a missing locomotor; this
+			// processes nothing then.
+			process = Locomotor != nullptr;
+		}
+		if (process) {
+			if (Locomotor == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
 			Locomotor->Process();
 		}
 		if (!IsAlive) { // +0x90
@@ -126,11 +137,16 @@ void AircraftClass::Update()
 	}
 
 	// The type's Trailer every SpawnDelay frames (signed remainder),
-	// starting a frame late. Deliberate change: a SpawnDelay of 0 divides
-	// by zero in the executable (a crash); here no trailer is left.
+	// starting a frame late. A SpawnDelay of 0 is a divide fault (idiv).
 	CoordStruct const where = Location;
-	if (Type->Trailer != nullptr && Type->SpawnDelay != 0 // +0x6C4; +0xE00, +0xE04
-		&& Unsorted::CurrentFrame % Type->SpawnDelay == 0) {
+	bool trail = Type->Trailer != nullptr; // +0x6C4; +0xE00
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftTrailerNoDelay: the executable divides by a
+		// SpawnDelay of 0 (an integer divide fault); this leaves no
+		// trailer then.
+		trail = trail && Type->SpawnDelay != 0;
+	}
+	if (trail && Unsorted::CurrentFrame % Type->SpawnDelay == 0) { // +0xE04
 		Leave(Type->Trailer, where, 1);
 	}
 
@@ -177,16 +193,25 @@ void AircraftClass::Update()
 
 	// Below ConditionRed (fcomp: also when the percentage is unordered)
 	// and in the air, SGRYSMK1 smoke trails: a 10 in 100 chance (the
-	// scenario's generator), 80 in 100 with no health left. The original
-	// indexes AnimTypeClass's array with FindIndex's answer unchecked;
-	// without an SGRYSMK1 type the animation gets no type here (the
-	// constructor then removes it at once).
+	// scenario's generator), 80 in 100 with no health left. The
+	// AnimTypeClass array is indexed with FindIndex's answer unchecked:
+	// without an SGRYSMK1 type the word before the array (-1) is taken as
+	// the type.
 	if (!(GetHealthPercentage() >= RulesClass::Instance->ConditionRed) && GetHeight() > 0) { // 0x5F5C60; +0x1708
 		int const chance = Health != 0 ? 10 : 80; // +0x6C
 		if (ScenarioClass::Instance->Random.RandomRanged(0, 99) < chance) {
 			CoordStruct const at = Location;
 			int const index = AnimTypeClass::FindIndex("SGRYSMK1"); // 0x817BD0; 0x427CB0
-			AnimTypeClass * const smoke = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr; // 0x8B4154
+			AnimTypeClass * smoke = nullptr;
+			if constexpr (Fixes::Enabled) {
+				// FIX AircraftSmokeNoType: the executable reads the word
+				// before AnimTypeClass's array as the type when there is no
+				// SGRYSMK1 (garbage C++ cannot reproduce); this makes the
+				// animation without a type (it removes itself at once).
+				smoke = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr;
+			} else {
+				smoke = AnimTypeClass::ArrayItems[index]; // 0x8B4154, unchecked
+			}
 			Leave(smoke, at, 0);
 		}
 	}

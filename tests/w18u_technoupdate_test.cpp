@@ -12,6 +12,7 @@
 // VERIFIES 0x6F9E50
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -60,6 +61,7 @@ struct Rig
 	Subject Unit;
 	Subject Victim;
 	Switch Loco;
+	LentLocomotor VictimLegs{Victim}; // a target asked for its destination
 };
 
 // A frame on which no periodic step runs: bit 2 clear (the estimated

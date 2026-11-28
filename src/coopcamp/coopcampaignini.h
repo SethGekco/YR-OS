@@ -85,8 +85,9 @@ public:
 	// Every campaign's Name copied into `names` (its capacity set to Count
 	// through slot 2, each copy 0x102 bytes in Items; the count is not
 	// touched). False, and nothing done, when the file does not load.
-	// Deliberate guard (the executable's wcscpy faults): a campaign
-	// without a Name gives an empty copy.
+	// The executable's wcscpy reads through a campaign's null Name (no
+	// CampaignName) and faults; FIX CoopIniNamesNullName in the body gives
+	// an empty copy.
 	bool GetNames(VectorClass<WideChar *> & names);
 
 	static CoopCampaignINIClass Instance; // 0x89F518

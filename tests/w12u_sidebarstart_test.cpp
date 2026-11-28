@@ -9,6 +9,7 @@
 // guesses drawn from a copy of the scenario's randomizer.
 #include "w10a_world.h"
 
+#include "runtime/fixes.h"
 #include "factory/factoryclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -183,7 +184,11 @@ void TestAbandon()
 		&& strip.Cameos[0].CurrentFactory == nullptr && sidebar.Tabs[2].Cameos[0].CurrentFactory == &line);
 	Check("cameo: an infantry's tab", sidebar.AbandonCameo(AbstractType::Infantry, 0, &line)
 		&& sidebar.Tabs[2].Cameos[0].CurrentFactory == nullptr);
-	Check("cameo: a kind of no tab, false", !sidebar.AbandonCameo(AbstractType::Anim, 0, &line));
+	if constexpr (Fixes::Enabled) {
+		// FIX AbandonCameoNoTab (the executable works on the memory before
+		// the first strip).
+		Check("cameo: a kind of no tab, false (FIX)", !sidebar.AbandonCameo(AbstractType::Anim, 0, &line));
+	}
 	strip.CameoCount = 0;
 	sidebar.Tabs[2].CameoCount = 0;
 }

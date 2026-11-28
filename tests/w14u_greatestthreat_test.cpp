@@ -13,6 +13,7 @@
 // VERIFIES 0x6F8DF0
 #include "w14u_threatwatch.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "aircraft/aircrafttrackerclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -60,6 +61,9 @@ bool Is(Seen const & seen, std::vector<int> const & ranges, List const & weighed
 void Run(W10a::World & world)
 {
 	W14u::Field & f = W14u::TheField();
+	// The search asks the candidates' layers: the stand-in's ground
+	// unless Layered says otherwise.
+	LentLocomotor lent(f.Vehicle, f.Soldier, f.Plane, f.Prey);
 	f.In();
 	AbstractClass const * const V = &f.Vehicle;
 	AbstractClass const * const S = &f.Soldier;
@@ -197,7 +201,7 @@ void Run(W10a::World & world)
 	f.Plane.Layered = Layer::Air;
 	AircraftTrackerClass::Instance.Add(&f.Plane);
 	Check("5: the tracker's aircraft, no rings", Is(search(5), {0}, {P}, {P}, {P}, nullptr));
-	f.Plane.Layered = Layer::None; // no locomotor: ground layer
+	f.Plane.Layered = Layer::None; // the stand-in's ground layer
 	Check("5: not on the ground layer", Is(search(5), {0}, {}, {}, {}, nullptr));
 	AircraftTrackerClass::Instance.Remove(&f.Plane);
 	f.Plane.Height = 0;

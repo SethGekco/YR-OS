@@ -7,6 +7,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "mix/mixfileclass.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "theater/theater.h"
 
@@ -30,21 +31,10 @@ void TheaterName(char * name, char const * file, int theater)
 	}
 }
 
-// A shape given up (0x7C8B3D, then the pointer and its flag cleared). The
-// executable frees whatever the pointer holds, its flag unread; a shape
-// from the archives is not a block of its own, so here only one the type
-// loaded itself (`owned`) is freed (deliberate).
-void GiveUp(SHPStruct *& shape, bool & owned)
-{
-	if (shape == nullptr) {
-		return;
-	}
-	if (owned) {
-		::operator delete(static_cast<void *>(shape));
-	}
-	shape = nullptr;
-	owned = false;
-}
+// A shape given up (0x7C8B3D, then the pointer and its flag cleared): the
+// executable frees whatever the pointer holds, its flag unread. (Defined
+// after Init, the function its fix is listed under.)
+void GiveUp(SHPStruct *& shape, bool & owned);
 
 } // namespace
 
@@ -105,3 +95,27 @@ void BuildingTypeClass::Init(int theater)
 		BuildingClass::CloakMask = GameNew<BSurface>(size, size, 1, nullptr);
 	}
 }
+
+namespace {
+
+void GiveUp(SHPStruct *& shape, bool & owned)
+{
+	if (shape == nullptr) {
+		return;
+	}
+	bool release = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX TypeInitFreesArchiveShape: the executable frees whatever the
+		// pointer holds, its flag unread (a shape from the archives is no
+		// block of its own: the heap is corrupted); this frees only one
+		// the type loaded itself (`owned`).
+		release = owned;
+	}
+	if (release) {
+		::operator delete(static_cast<void *>(shape)); // 0x7C8B3D
+	}
+	shape = nullptr;
+	owned = false;
+}
+
+} // namespace

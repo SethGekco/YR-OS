@@ -1,6 +1,7 @@
 #include "ui/dialogcontrolclass.h"
 
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "ui/dialogshims.h"
 #include "ui/ownerdraw.h"
 #include "ui/simpledialogcontrol.h"
@@ -56,9 +57,14 @@ bool SimpleDialogControl::ShouldStop()
 // named by behavior) without a marker.
 bool IsTextInputControl(void * window)
 {
-	// Deliberate: the buffer starts empty; the executable compares what the
-	// stack held when GetClassNameA writes nothing.
-	char name[0x80] = {};
+	// FIX IsTextInputClassUnset: in IsTextInputControl (0x6242B0) the
+	// executable compares what its stack held (garbage C++ cannot
+	// reproduce) when GetClassNameA writes nothing; this starts the
+	// buffer empty.
+	char name[0x80];
+	if constexpr (Fixes::Enabled) {
+		name[0] = '\0';
+	}
 	Platform::Get_Class_Name(window, name, 0x80); // 0x7E14DC; its answer not read
 	if (std::strcmp(name, "Edit") == 0 || std::strcmp(name, "NewEdit") == 0) { // 0x833728, 0x833720
 		return true;

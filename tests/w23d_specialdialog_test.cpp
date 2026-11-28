@@ -21,6 +21,7 @@
 // VERIFIES 0x6586D0
 // VERIFIES 0x77D840
 // VERIFIES 0x5FBEF0
+#include "w24u_b_standins.h"
 #include "w23d_stage.h"
 
 #include "audio/audiocontroller.h"
@@ -38,6 +39,7 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "super/chronoscreeneffect.h"
@@ -119,12 +121,40 @@ std::map<unsigned, int> Answers;
 std::function<void(unsigned)> OnDialog;
 std::vector<unsigned> Answered;
 
+// The input manager lent by w24u_b_standins.h (the executable always has
+// one: FIX UIFocusNoInputManager) pumps twice whenever a dialog is brought
+// to the front and twice in EndDialog. So a dialog (its count in Opened)
+// is answered from its third pump on, and once only: again only when the
+// word its answer went to was cleared since (a runner that zeroes the
+// word after bringing the dialog to the front), never from its own
+// EndDialog or from inside its answer.
+std::size_t PumpedDialog = 0;
+int DialogPumps = 0;
+std::size_t AnsweredDialog = 0;
+int * AnsweredWord = nullptr;
+int AnsweredValue = 0;
+
 void Pump(int)
 {
 	using namespace W23dStage;
 	if (Opened.empty() || UI::TopDialog != Top()) {
 		return;
 	}
+	if (Opened.size() != PumpedDialog) {
+		PumpedDialog = Opened.size();
+		DialogPumps = 0;
+	}
+	if (++DialogPumps <= 2) {
+		return;
+	}
+	if (Opened.size() == AnsweredDialog) {
+		int * const word = Answer_Of();
+		if (word == nullptr || word != AnsweredWord || *word == AnsweredValue) {
+			return;
+		}
+	}
+	AnsweredDialog = Opened.size();
+	AnsweredWord = nullptr;
 	unsigned const id = Opened.back().Template;
 	Answered.push_back(id);
 	if (OnDialog) {
@@ -148,6 +178,13 @@ void Pump(int)
 		}
 		break;
 	}
+	// The word as the answer left it (a button's procedure writes it too;
+	// an ended dialog's is not looked at).
+	int * const word = id != 0xCF ? Answer_Of() : nullptr;
+	if (word != nullptr) {
+		AnsweredWord = word;
+		AnsweredValue = *word;
+	}
 }
 
 std::vector<unsigned> Templates()
@@ -166,6 +203,10 @@ HouseClass * player = nullptr;
 void Fresh()
 {
 	W23dStage::Install(&Pump);
+	PumpedDialog = 0;
+	DialogPumps = 0;
+	AnsweredDialog = 0;
+	AnsweredWord = nullptr;
 	Answers.clear();
 	OnDialog = nullptr;
 	Answered.clear();
@@ -423,14 +464,17 @@ void TestChains()
 	Check("chain 5: the controls end it", Templates() == T{0xF5} && Game::SpecialDialog == 0);
 	W23dStage::Remove();
 
-	// Deliberate change: a value above 9 ends the loop, left as it was.
-	Fresh();
-	Game::SpecialDialog = 10;
-	Game::ShowSpecialDialog();
-	Check("above 9: nothing opened, left, paused and resumed", W23dStage::Opened.empty() && Game::SpecialDialog == 10
-		&& Seen("release") && Seen("capture") && Pauses() == 0);
-	Game::SpecialDialog = 0;
-	W23dStage::Remove();
+	if constexpr (Fixes::Enabled) {
+		// FIX SpecialDialogUnknownValue: the executable loops forever on a
+		// value above 9.
+		Fresh();
+		Game::SpecialDialog = 10;
+		Game::ShowSpecialDialog();
+		Check("above 9: nothing opened, left, paused and resumed", W23dStage::Opened.empty()
+			&& Game::SpecialDialog == 10 && Seen("release") && Seen("capture") && Pauses() == 0);
+		Game::SpecialDialog = 0;
+		W23dStage::Remove();
+	}
 }
 
 void TestOptionsRun()
@@ -532,9 +576,13 @@ void TestRestate()
 	Check("restate procedure: 0x423 answers", RestateDialog::Procedure(dialog, 0x111, 0x423,
 		reinterpret_cast<std::intptr_t>(W23dStage::Item(0x423))) == 0 && answer == 0x423);
 	Check("restate procedure: the standard procedure first", RestateDialog::Procedure(dialog, 0x14, 0, 0) == 1);
-	W23dStage::Values[0] = 0;
-	Check("restate procedure: no value, nothing", RestateDialog::Procedure(dialog, 0x111, 0x423,
-		reinterpret_cast<std::intptr_t>(W23dStage::Item(0x423))) == 0);
+	// No value: the default build stores through null (FIX
+	// RestateAnswerNull).
+	if constexpr (Fixes::Enabled) {
+		W23dStage::Values[0] = 0;
+		Check("restate procedure: no value, nothing", RestateDialog::Procedure(dialog, 0x111, 0x423,
+			reinterpret_cast<std::intptr_t>(W23dStage::Item(0x423))) == 0);
+	}
 	W23dStage::Remove();
 }
 

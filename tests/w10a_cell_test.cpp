@@ -20,6 +20,7 @@
 #include "animtype/animtypeclass.h"
 #include "display/displayclass.h"
 #include "graphics/shpstruct.h"
+#include "runtime/fixes.h"
 #include "runtime/priorityqueue.h"
 #include "tube/tubeclass.h"
 #include "types/tiberiumclass.h"
@@ -728,16 +729,19 @@ void TestRecalc()
 	AnimTypeClass::ArrayItems = savedAnimItems;
 	AnimTypeClass::ArrayCount = savedAnimCount;
 
-	// A map without the path finder's arrays: nothing is stored.
-	world.Reset();
-	MapClass & map = MapClass::Instance;
-	map.LevelAndPassability = nullptr;
-	map.LevelAndPassabilityStruct2pointer_70 = nullptr;
-	cell.OverlayTypeIndex = 0;
-	cell.RecalcAttributes(-1);
-	Check("no arrays: the cell is still worked out", cell.Passability == 2 && cell.Land == LandType::Wall);
-	map.LevelAndPassability = world.Entries;
-	map.LevelAndPassabilityStruct2pointer_70 = world.Sub;
+	// A map without the path finder's arrays: nothing is stored (FIX
+	// CellRecalcNoArrays; the executable writes through null).
+	if constexpr (Fixes::Enabled) {
+		world.Reset();
+		MapClass & map = MapClass::Instance;
+		map.LevelAndPassability = nullptr;
+		map.LevelAndPassabilityStruct2pointer_70 = nullptr;
+		cell.OverlayTypeIndex = 0;
+		cell.RecalcAttributes(-1);
+		Check("no arrays: the cell is still worked out", cell.Passability == 2 && cell.Land == LandType::Wall);
+		map.LevelAndPassability = world.Entries;
+		map.LevelAndPassabilityStruct2pointer_70 = world.Sub;
+	}
 }
 
 // --- 0x480A80 --------------------------------------------------------------

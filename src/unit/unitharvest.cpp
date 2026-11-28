@@ -2,6 +2,8 @@
 
 #include "unit/unitclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -126,15 +128,29 @@ int UnitClass::Mission_Harvest()
 			// The locomotor's class id through its IPersist (0x45A050, then
 			// QueryInterface with the id at 0x818858; the temporary holder
 			// let go through 0x4B4D50), slot 3, compared as four dwords with
-			// Teleport's. Deliberate change: the executable raises a COM
-			// error (0x7DC720) for a query failure other than E_NOINTERFACE
-			// and E_POINTER without a locomotor or its IPersist; here that
-			// counts as no teleport locomotor.
+			// Teleport's. The executable raises a COM error (0x7DC720) for a
+			// query failure other than E_NOINTERFACE and E_POINTER without
+			// a locomotor or its IPersist.
+			// FIX UnitHarvestNoPersist: the executable raises those COM
+			// errors; this counts them as no teleport locomotor.
 			LocomotionClass * persist = nullptr;
-			if (Locomotor != nullptr) { // +0x674
+			if constexpr (!Fixes::Enabled) {
+				if (Locomotor == nullptr) { // +0x674
+					ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+				}
+			}
+			if (Locomotor != nullptr) {
 				void * answer = nullptr;
-				if (ComHolder::Get(&Locomotor)->QueryInterface(LocomotionClass::IID_IPersist, &answer) >= 0) {
+				long const result = ComHolder::Get(&Locomotor)->QueryInterface(LocomotionClass::IID_IPersist, &answer);
+				if (result >= 0) {
 					persist = static_cast<LocomotionClass *>(answer);
+				} else if (!Fixes::Enabled && result != static_cast<long>(0x80004002u)) { // E_NOINTERFACE let pass
+					ComSupport::Issue_Error(result);
+				}
+			}
+			if constexpr (!Fixes::Enabled) {
+				if (persist == nullptr) {
+					ComSupport::Issue_Error(ComSupport::PointerError); // the holder's operator->
 				}
 			}
 			bool teleport = false;

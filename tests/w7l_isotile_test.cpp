@@ -29,6 +29,7 @@
 
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
+#include "runtime/fixes.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -276,28 +277,32 @@ int main()
 			Check("LoadTileFile again: the colours are the new file's", type.CellColors.Count == 1 && Same(type.CellColors.Items[0], Colors3));
 		}
 
-		// Deliberate change: a cell whose header does not lie in the file
-		// is absent.
-		WriteFile("w7l_iso.tmp", OneCellFile(0x15));
-		Check("LoadTileFile: a cell header past the file's end, size", type.LoadTileFile() == 0x48);
-		{
+		// A cell whose header does not lie in the file: the executable
+		// reads its header past the block (garbage); FIX IsoTileFileBounds
+		// leaves no cell.
+		if constexpr (Fixes::Enabled) {
+			WriteFile("w7l_iso.tmp", OneCellFile(0x15));
+			Check("LoadTileFile: a cell header past the file's end, size (fix)", type.LoadTileFile() == 0x48);
 			IsoTileFile const * const past = reinterpret_cast<IsoTileFile const *>(type.Image);
-			Check("LoadTileFile: a cell header past the file's end is no cell", past != nullptr && past->Cell(0) == nullptr
+			Check("LoadTileFile: a cell header past the file's end is no cell (fix)", past != nullptr && past->Cell(0) == nullptr
 				&& type.CellColors.Count == 1 && type.CellColors.Items[0] == nullptr);
 		}
 
-		// Deliberate change: a file without its header, or without its
-		// table, leaves no image.
-		WriteFile("w7l_iso.tmp", std::vector<unsigned char>(10, 3));
-		Check("LoadTileFile: ten bytes, size", type.LoadTileFile() == 10);
-		Check("LoadTileFile: ten bytes are no image", type.Image == nullptr && type.CellsAcross == 0 && type.CellsDown == 0 && type.CellColors.Count == 0);
-		{
+		// A file without its header, or without its table: the executable
+		// reads past its end (garbage); FIX IsoTileFileBounds leaves no
+		// image.
+		if constexpr (Fixes::Enabled) {
+			WriteFile("w7l_iso.tmp", std::vector<unsigned char>(10, 3));
+			Check("LoadTileFile: ten bytes, size (fix)", type.LoadTileFile() == 10);
+			Check("LoadTileFile: ten bytes are no image (fix)", type.Image == nullptr && type.CellsAcross == 0
+				&& type.CellsDown == 0 && type.CellColors.Count == 0);
 			std::vector<unsigned char> shortTable(24, 0);
 			PutDword(shortTable, 0x00, 3);
 			PutDword(shortTable, 0x04, 3);
 			WriteFile("w7l_iso.tmp", shortTable);
-			Check("LoadTileFile: a table past the file's end, size", type.LoadTileFile() == 24);
-			Check("LoadTileFile: a table past the file's end is no image", type.Image == nullptr && type.CellsAcross == 3 && type.CellsDown == 3 && type.CellColors.Count == 0);
+			Check("LoadTileFile: a table past the file's end, size (fix)", type.LoadTileFile() == 24);
+			Check("LoadTileFile: a table past the file's end is no image (fix)", type.Image == nullptr
+				&& type.CellsAcross == 3 && type.CellsDown == 3 && type.CellColors.Count == 0);
 		}
 		Forget(type);
 	}
@@ -314,7 +319,13 @@ int main()
 		PutDword(bytes, 0x08, 60);
 		PutDword(bytes, 0x0C, 30);
 		PutDword(bytes, 0x10, 0x418);          // cell 0
-		PutDword(bytes, 0x10 + 4 * 2, 0x418);  // cell 2: beyond 2 * 1
+		if constexpr (Fixes::Enabled) {
+			// Cell 2, beyond 2 * 1, with an offset: the executable leaves the
+			// offset as a pointer and reads a cell there (a fault); FIX
+			// IsoTileFileBounds gives it no cell. Without Fixes its offset
+			// is 0, a null pointer either way.
+			PutDword(bytes, 0x10 + 4 * 2, 0x418);
+		}
 		PutCell(bytes, 0x418, SpecA);
 		WriteFile("w7l_is2.tmp", bytes);
 		Check("counts above 255: size", wide.LoadTileFile() == 0x418 + 0x34);
@@ -339,7 +350,11 @@ int main()
 		Check("GetImage: no image and no loading on demand", base->GetImage() == nullptr && type.Image == nullptr);
 		Check("HasTileFile: no image and no loading on demand", !type.HasTileFile() && type.Image == nullptr);
 		Check("HasCell: no image and no loading on demand", !type.HasCell(0, true) && !type.HasCell(0, false) && type.Image == nullptr);
-		Check("GetCellColors: no image and no loading on demand", type.GetCellColors(0, 0) == nullptr && type.Image == nullptr);
+		if constexpr (Fixes::Enabled) {
+			// No entries: the executable reads the empty list's first.
+			Check("GetCellColors: no image and no loading on demand (fix)", type.GetCellColors(0, 0) == nullptr
+				&& type.Image == nullptr);
+		}
 
 		type.DemandLoad = true;
 		SHPStruct * const image = base->GetImage();
@@ -358,10 +373,17 @@ int main()
 			unsigned short const * const top = type.GetCellColors(3, 12);
 			Check("GetCellColors: level 12 is the last pair", top == type.CellColors.Items[3] + 24 && top != nullptr && top[0] == 0 && top[1] == 0x08A4);
 		}
-		// Deliberate change: null where the original points outside a block.
-		Check("GetCellColors: a cell the tile does not have", type.GetCellColors(1, 0) == nullptr);
-		Check("GetCellColors: levels outside 0 to 12", type.GetCellColors(0, 13) == nullptr && type.GetCellColors(0, -1) == nullptr);
-		Check("GetCellColors: entries outside the vector", type.GetCellColors(4, 0) == nullptr && type.GetCellColors(-1, 0) == nullptr);
+		// The executable hands out the pointer whatever it points at; FIX
+		// IsoTileCellColorsBound answers null outside a block.
+		if constexpr (!Fixes::Enabled) {
+			Check("GetCellColors: levels past 12 point behind the block", type.GetCellColors(0, 13) == type.CellColors.Items[0] + 26);
+		} else {
+			Check("GetCellColors: a cell the tile does not have (fix)", type.GetCellColors(1, 0) == nullptr);
+			Check("GetCellColors: levels outside 0 to 12 (fix)", type.GetCellColors(0, 13) == nullptr
+				&& type.GetCellColors(0, -1) == nullptr);
+			Check("GetCellColors: entries outside the vector (fix)", type.GetCellColors(4, 0) == nullptr
+				&& type.GetCellColors(-1, 0) == nullptr);
+		}
 		Forget(type);
 
 		// Each of the other three reads the file when there is none.

@@ -2,6 +2,8 @@
 
 #include "locomotion/locomotionclass.h"
 #include "platform/com.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 
 #include <cstring>
 #include <new>
@@ -30,10 +32,20 @@ BlowfishEngine::BlowfishEngine()
 		}
 		object->Release();
 	}
-	// Deliberate change: on a failure other than E_NOINTERFACE
-	// (0x80004002) the original raises a COM error here (_com_issue_error,
-	// 0x7DC720, which throws); the holder is left as the failure left it,
-	// empty, and the methods below skip the missing cipher.
+	// A failure other than E_NOINTERFACE (0x80004002) is raised
+	// (_com_issue_error, 0x7DC720, which throws); the holder is left as the
+	// failure left it, empty.
+	if (static_cast<int>(result) < 0 && result != static_cast<long>(0x80004002u)) {
+		if constexpr (Fixes::Enabled) {
+			// FIX BlowfishCreateRaise: the executable raises the failure
+			// (an unregistered class, REGDB_E_CLASSNOTREG, among them)
+			// through the COM error handler (0x7DC720, a _com_error
+			// nothing catches); this leaves the holder empty, and the
+			// methods below skip the missing cipher under their fixes.
+			return;
+		}
+		ComSupport::Issue_Error(result); // 0x7DC720
+	}
 }
 
 // gamemd 0x437FC0 BlowfishEngine::~BlowfishEngine() (?)
@@ -49,10 +61,13 @@ BlowfishEngine::~BlowfishEngine()
 long BlowfishEngine::SetKey(void const * key, int length)
 {
 	if (Interface == nullptr) {
-		// Deliberate change: the original raises a COM error with
-		// 0x80004003 (E_POINTER, 0x7DC720) and then calls through the
-		// null pointer; the key is dropped instead.
-		return static_cast<long>(0x80004003u);
+		if constexpr (Fixes::Enabled) {
+			// FIX BlowfishSetKeyNoCipher: the executable raises E_POINTER
+			// (0x80004003) through the COM error handler (0x7DC720) for an
+			// empty holder; this drops the key and answers E_POINTER.
+			return ComSupport::PointerError;
+		}
+		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
 	}
 	return Interface->SetKey(length, key); // slot 3
 }
@@ -60,21 +75,32 @@ long BlowfishEngine::SetKey(void const * key, int length)
 // gamemd 0x438000 BlowfishEngine::Encrypt(void const *, int, void *) (?)
 int BlowfishEngine::Encrypt(void const * source, int length, void * dest)
 {
-	if (Interface != nullptr) {
-		Interface->Encrypt(length, source, dest); // slot 6
+	if (Interface == nullptr) {
+		if constexpr (Fixes::Enabled) {
+			// FIX BlowfishEncryptNoCipher: the executable raises E_POINTER
+			// through the COM error handler (0x7DC720) for an empty holder;
+			// this leaves the bytes as they are and answers the length.
+			return length;
+		}
+		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
 	}
-	// Deliberate change: without a cipher the original raises a COM error
-	// (E_POINTER, 0x7DC720); the bytes are left as they are.
+	Interface->Encrypt(length, source, dest); // slot 6
 	return length;
 }
 
 // gamemd 0x438030 BlowfishEngine::Decrypt(void const *, int, void *) (?)
 int BlowfishEngine::Decrypt(void const * source, int length, void * dest)
 {
-	if (Interface != nullptr) {
-		Interface->Decrypt(length, source, dest); // slot 7
+	if (Interface == nullptr) {
+		if constexpr (Fixes::Enabled) {
+			// FIX BlowfishDecryptNoCipher: the executable raises E_POINTER
+			// through the COM error handler (0x7DC720) for an empty holder;
+			// this leaves the bytes as they are and answers the length.
+			return length;
+		}
+		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
 	}
-	// Deliberate change: as Encrypt.
+	Interface->Decrypt(length, source, dest); // slot 7
 	return length;
 }
 

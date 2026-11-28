@@ -1,5 +1,6 @@
 #include "text/stringtable.h"
 
+#include "runtime/fixes.h"
 #include "text/stricmp.h"
 
 #include <cstdlib>
@@ -59,10 +60,10 @@ WideChar const * StringTable::LoadString(char const * label, char ** extraData,
 	}
 
 	// Missing: a fresh block formatted as swprintf(Text, L"MISSING:'%hs'",
-	// label), chained for Unload. The original's swprintf has no length
-	// limit, so a label of 248 bytes or more writes past the block; here the
-	// label is cut so the text always fits (the result differs only in that
-	// memory-unsafe case). %hs widens each byte as the C locale does.
+	// label), chained for Unload; %hs widens each byte as the C locale does.
+	// FIX StringTableMissingLabelBound: the executable's swprintf has no
+	// length limit, so a label of 248 bytes or more writes past the block;
+	// this cuts the label so the text fits.
 	CSFString * entry = new CSFString;
 	std::size_t const capacity = sizeof(entry->Text) / sizeof(entry->Text[0]);
 	WideChar const prefix[] = u"MISSING:'";
@@ -71,7 +72,7 @@ WideChar const * StringTable::LoadString(char const * label, char ** extraData,
 		entry->Text[n++] = prefix[i];
 	}
 	for (unsigned char const * p = reinterpret_cast<unsigned char const *>(label);
-	     *p != 0 && n < capacity - 2; ++p) {
+	     *p != 0 && (!Fixes::Enabled || n < capacity - 2); ++p) {
 		entry->Text[n++] = static_cast<WideChar>(*p);
 	}
 	entry->Text[n++] = u'\'';
@@ -203,11 +204,27 @@ char const * StringTable::GetLanguageName(int language)
 
 namespace {
 
-// The two statics ReadFile reads into: the label names and extra values
-// (0xB1BF38) and the values (0xB17F24). Fixed and unchecked in the
-// original; here they grow to the longest string read (deliberate). Like
-// the originals they keep what an earlier string left past the end of a
-// shorter one.
+// The two statics ReadFile reads into, fixed and unchecked as in the
+// executable: the values (0xB17F24, 0x2000 characters) and, 0x14 bytes
+// after them, the label names and extra values (0xB1BF38, 0x1000 bytes).
+// A longer value runs on into the names; a longer name past them. They
+// keep what an earlier string left past the end of a shorter one.
+struct ReadBuffers
+{
+	WideChar Texts[0x2000];  // 0xB17F24
+	unsigned char Gap[0x14]; // 0xB1BF24 (other statics in the executable)
+	char Names[0x1000];      // 0xB1BF38
+};
+
+ReadBuffers & Fixed_Buffers()
+{
+	static ReadBuffers buffers{};
+	return buffers;
+}
+
+// The buffers of FIX StringTableBuffersGrow (as below), which grow to the longest
+// string read (and keep, like the executable's, what an earlier string
+// left past the end of a shorter one).
 std::vector<char> & NameBuffer()
 {
 	static std::vector<char> buffer(0x1000);
@@ -220,30 +237,41 @@ std::vector<WideChar> & TextBuffer()
 	return buffer;
 }
 
-// A length the file gives, made usable: negative counts as 0 (deliberate:
-// the original writes the terminator before its buffer), and the buffer
-// grows to take the string and its terminator.
+// Where a string of `length` units the file gives goes. The executable
+// reads into its fixed buffer whatever the length (a negative one writes
+// the terminator before the buffer). Under the fixes a negative length
+// counts as 0 and the buffer grows to take the string and its terminator.
 template<class T>
-int Fit(std::vector<T> & buffer, int length)
+T * Room(std::vector<T> & grown, T * fixed, int & length)
 {
-	if (length < 0) {
-		length = 0;
+	if constexpr (Fixes::Enabled) {
+		if (length < 0) {
+			length = 0;
+		}
+		if (static_cast<std::size_t>(length) + 1 > grown.size()) {
+			grown.resize(static_cast<std::size_t>(length) + 1);
+		}
+		return grown.data();
 	}
-	if (static_cast<std::size_t>(length) + 1 > buffer.size()) {
-		buffer.resize(static_cast<std::size_t>(length) + 1);
-	}
-	return length;
+	(void)grown;
+	return fixed;
 }
 
-// strcpy into a label's 0x20-byte name, cut at 31 characters (see the
-// header).
+// strcpy into a label's 0x20-byte name, unbounded: a longer name runs on
+// into NumValues and FirstValueIndex (written after it) and, from 40
+// characters, the next label (see FIX StringTableLabelNameBound in
+// ReadFile: cut at 31 characters there).
 void CopyName(char (&name)[0x20], char const * text)
 {
-	int i = 0;
-	for (; i < 0x1F && text[i] != 0; ++i) {
-		name[i] = text[i];
+	if constexpr (Fixes::Enabled) {
+		int i = 0;
+		for (; i < 0x1F && text[i] != 0; ++i) {
+			name[i] = text[i];
+		}
+		name[i] = 0;
+		return;
 	}
-	name[i] = 0;
+	std::strcpy(name, text);
 }
 
 // The value tidied in place: the characters inverted up to the first that
@@ -310,8 +338,19 @@ bool StringTable::ReadFile(char const * fileName)
 	if (file.ReadBytes(&tag, 4) != 4) {
 		return true;
 	}
-	std::vector<char> & names = NameBuffer();
-	std::vector<WideChar> & texts = TextBuffer();
+	// FIX StringTableBuffersGrow: the executable reads every name and value
+	// into its fixed buffers whatever their length (a value of more than
+	// 0x2000 characters runs on into the names, a name of more than 0x1000
+	// bytes past them into other statics); this grows the buffers (Room).
+	// FIX StringTableNegativeLength: the executable writes the terminator
+	// of a string of negative length before its buffer; this reads such a
+	// string as empty (Room).
+	// FIX StringTableLabelNameBound: the executable strcpy's a label's name
+	// into its 0x20 bytes unbounded (a longer one runs on into the counts
+	// and the next label); this cuts it at 31 characters (CopyName).
+	std::vector<char> & grownNames = NameBuffer();
+	std::vector<WideChar> & grownTexts = TextBuffer();
+	ReadBuffers & fixed = Fixed_Buffers();
 	int label = 0;
 	int firstValue = 0;
 	// The counts are not reset between reads (stack words in the
@@ -324,12 +363,12 @@ bool StringTable::ReadFile(char const * fileName)
 		}
 		file.ReadBytes(&count, 4);
 		file.ReadBytes(&length, 4);
-		length = Fit(names, length);
+		char * names = Room(grownNames, fixed.Names, length); // 0xB1BF38
 		if (length != 0) {
-			file.ReadBytes(names.data(), length);
+			file.ReadBytes(names, length);
 		}
 		names[length] = 0;
-		CopyName(Labels[label].Name, names.data());
+		CopyName(Labels[label].Name, names);
 		if (length > MaxLabelLen) {
 			MaxLabelLen = length;
 		}
@@ -341,12 +380,12 @@ bool StringTable::ReadFile(char const * fileName)
 				return false;
 			}
 			file.ReadBytes(&length, 4);
-			length = Fit(texts, length);
+			WideChar * const texts = Room(grownTexts, fixed.Texts, length); // 0xB17F24
 			if (length != 0) {
-				file.ReadBytes(texts.data(), length * 2);
+				file.ReadBytes(texts, length * 2);
 			}
 			texts[length] = 0;
-			Decode(texts.data());
+			Decode(texts);
 			// wcslen (0x7CA405), operator new (0x7C8E17), wcscpy (0x7CA489).
 			std::size_t size = 0;
 			while (texts[size] != 0) {
@@ -359,15 +398,15 @@ bool StringTable::ReadFile(char const * fileName)
 			Values[firstValue + i] = value;
 			if (tag == 0x53545257) {
 				file.ReadBytes(&length, 4);
-				length = Fit(names, length);
+				char * const extraText = Room(grownNames, fixed.Names, length);
 				if (length != 0) {
-					file.ReadBytes(names.data(), length);
+					file.ReadBytes(extraText, length);
 				}
-				names[length] = 0;
+				extraText[length] = 0;
 				if (length != 0) {
 					// strcpy: up to the first 0 of what was read.
 					char * const extra = new char[length + 1];
-					std::strcpy(extra, names.data());
+					std::strcpy(extra, extraText);
 					ExtraValues[firstValue + i] = extra;
 				}
 			}
@@ -394,14 +433,19 @@ bool StringTable::LoadFile(char const * fileName)
 	MaxLabelLen = 0;
 	FileName = fileName;
 	// strcpy, strrchr '.', strcat ".csf" (0x8457EC) into the static at
-	// 0xB13EB0; here cut to fit FilePath (deliberate: the original does
-	// not check).
-	std::size_t const room = sizeof(FilePath) - 5;
-	std::size_t n = 0;
-	for (; n < room && fileName[n] != 0; ++n) {
-		FilePath[n] = fileName[n];
+	// 0xB13EB0, unchecked.
+	if constexpr (Fixes::Enabled) {
+		// FIX StringTablePathBound: the executable strcpy's and strcat's
+		// the name into the path unbounded; this cuts it to fit FilePath.
+		std::size_t const room = sizeof(FilePath) - 5;
+		std::size_t n = 0;
+		for (; n < room && fileName[n] != 0; ++n) {
+			FilePath[n] = fileName[n];
+		}
+		FilePath[n] = 0;
+	} else {
+		std::strcpy(FilePath, fileName);
 	}
-	FilePath[n] = 0;
 	char * const dot = std::strrchr(FilePath, '.'); // 0x7CAF30
 	if (dot != nullptr) {
 		*dot = 0;

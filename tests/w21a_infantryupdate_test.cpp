@@ -20,6 +20,7 @@
 // VERIFIES 0x51BAB0
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "anim/animclass.h"
 #include "cell/cellclass.h"
@@ -33,6 +34,7 @@
 #include "session/sessionclass.h"
 #include "team/teamclass.h"
 #include "tube/tubeclass.h"
+#include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
@@ -342,8 +344,16 @@ void TestPanic(Rig & r)
 void TestTheft(Rig & r)
 {
 	Soldier & s = r.S;
+	// The vehicle is asked for its destination (a COM error without a
+	// locomotor): it stands on a stand-in after each Arm. The soldier's own
+	// locomotor is asked where it goes when it keeps after the vehicle (a
+	// null one faults in the executable): a stand-in going nowhere (the
+	// zero position).
+	StandInLocomotor carLegs;
+	StandInLocomotor soldierLegs;
 	Arm(r);
-	s.Locomotor = nullptr;
+	s.Locomotor = &soldierLegs;
+	r.Car.Locomotor = &carLegs;
 	s.Destination = &r.Car;
 	Check("not a Thief: no", !s.InfantryClass::UpdateVehicleTheft() && s.DestinationsSet == 0);
 
@@ -358,7 +368,8 @@ void TestTheft(Rig & r)
 
 	Arm(r);
 	r.Type.Thief = true;
-	s.Locomotor = nullptr;
+	s.Locomotor = &soldierLegs;
+	r.Car.Locomotor = &carLegs;
 	s.Destination = &r.Car;
 	r.Car.Owner = &r.House;
 	Check("an own vehicle: no, nothing set", !s.InfantryClass::UpdateVehicleTheft() && s.DestinationsSet == 0
@@ -366,13 +377,15 @@ void TestTheft(Rig & r)
 
 	Arm(r);
 	r.Type.Thief = true;
-	s.Locomotor = nullptr;
+	s.Locomotor = &soldierLegs;
+	r.Car.Locomotor = &carLegs;
 	s.Destination = &r.Other;
 	Check("a soldier as the destination: no", !s.InfantryClass::UpdateVehicleTheft() && s.DestinationsSet == 0);
 
 	Arm(r);
 	r.Type.Thief = true;
-	s.Locomotor = nullptr;
+	s.Locomotor = &soldierLegs;
+	r.Car.Locomotor = &carLegs;
 	s.Destination = &r.Car;
 	r.Car.Location.X += 0x80;
 	Check("0x80 away: not stolen; the destination set again (true)", !s.InfantryClass::UpdateVehicleTheft()
@@ -380,7 +393,8 @@ void TestTheft(Rig & r)
 
 	Arm(r);
 	r.Type.Thief = true;
-	s.Locomotor = nullptr;
+	s.Locomotor = &soldierLegs;
+	r.Car.Locomotor = &carLegs;
 	s.Destination = &r.Car;
 	r.Car.Location.Z += InitialValues::g_a8f240;
 	Check("a level above: not stolen; the destination set again", !s.InfantryClass::UpdateVehicleTheft()
@@ -388,6 +402,8 @@ void TestTheft(Rig & r)
 	r.Car.Location.Z -= 1;
 	s.DestinationsSet = 0;
 	Check("a lepton under a level above: stolen", s.InfantryClass::UpdateVehicleTheft() && s.DestinationsSet == 0);
+	r.Car.Locomotor = nullptr;
+	s.Locomotor = nullptr;
 }
 
 // ---- UpdateFiring (0x5206B0) --------------------------------------------
@@ -395,6 +411,12 @@ void TestTheft(Rig & r)
 void TestFiring(Rig & r)
 {
 	Soldier & s = r.S;
+	// After a shot the type's primary weapon is read unchecked (its speed
+	// against the rules' Incoming; no primary is a fault in the
+	// executable): one at Speed 0, not below Incoming (0), so nothing
+	// scatters.
+	WeaponTypeClass primary;
+	r.Type.Weapon[0].WeaponType = &primary;
 	Arm(r);
 	s.IsFiring = true;
 	s.InfantryClass::UpdateFiring();
@@ -510,6 +532,7 @@ void TestFiring(Rig & r)
 	s.FireErrorResult = 4;
 	s.InfantryClass::UpdateFiring();
 	Check("standing, refused: Ready", s.LastAnimPlayed == Sequence::Ready);
+	r.Type.Weapon[0].WeaponType = nullptr;
 }
 
 // ---- UpdateSequence (0x520AE0) ------------------------------------------
@@ -600,11 +623,15 @@ void TestSequence(Rig & r)
 	s.InfantryClass::UpdateSequence();
 	Check("Die2 run through, NotHuman without bodies: gone, no body", s.UnInits == 1
 		&& AnimClass::Array.Count == anims);
-	Sequenced(r, Sequence::Die2, 3, 3);
-	r.Type.NotHuman = false;
-	s.InfantryClass::UpdateSequence();
-	Check("human with no rules' bodies: gone, no body (deliberate)", s.UnInits == 1
-		&& AnimClass::Array.Count == anims);
+	if constexpr (Fixes::Enabled) {
+		// The executable takes the draw modulo the rules' empty DeadBodies
+		// list (an integer divide fault): fix only.
+		Sequenced(r, Sequence::Die2, 3, 3);
+		r.Type.NotHuman = false;
+		s.InfantryClass::UpdateSequence();
+		Check("human with no rules' bodies: gone, no body (fix)", s.UnInits == 1
+			&& AnimClass::Array.Count == anims);
+	}
 
 	Sequenced(r, Sequence::Shovel, 3, 3);
 	s.CurrentMission = Mission::Harvest;
@@ -643,10 +670,13 @@ void TestMovement(Rig & r)
 	Arm(r);
 	s.CurrentMission = Mission::Move;
 	s.Destination = &r.Car;
+	StandInLocomotor carLegs; // the vehicle asked for its destination
+	r.Car.Locomotor = &carLegs;
 	s.SpeedPercentage = 0.25;
 	s.InfantryClass::UpdateMovement();
 	Check("on Move, still, a destination: set again, full speed", s.DestinationsSet == 1
 		&& s.LastDestinationSet == &r.Car && s.SpeedPercentage == 1.0 && s.EnterIdles == 0);
+	r.Car.Locomotor = nullptr;
 
 	struct Stop
 	{
@@ -745,10 +775,13 @@ void TestTube(Rig & r)
 	s.SpeedPercentage = 0.5;
 	world->At(6, 5).FirstObject = &r.Other;
 	r.Other.NextObject = nullptr;
+	StandInLocomotor otherLegs; // the one standing there asked whether it moves: still
+	r.Other.Locomotor = &otherLegs;
 	s.InfantryClass::UpdateTube();
 	Check("the exit cell taken: a soldier standing there scatters, the soldier waits",
 		r.Other.Scatters == 1 && Same(r.Other.LastScatter, CoordStruct{0, 0, 0}) && s.TubeIndex == r.TubeIndex
 			&& s.SpeedPercentage == 0.0 && s.Arrivals == 0);
+	r.Other.Locomotor = nullptr;
 	world->At(6, 5).FirstObject = nullptr;
 }
 
@@ -757,6 +790,10 @@ void TestTube(Rig & r)
 void TestUpdate(Rig & r)
 {
 	Soldier & s = r.S;
+	// FootClass::Update divides the frame by RadApplicationDelay unchecked
+	// (0 is a divide fault in the executable): the game's rules give 16,
+	// not due on the quiet frame (97).
+	RulesClass::Instance->RadApplicationDelay = 16;
 	Tubed(r);
 	s.Location = Centre(6, 5);
 	s.PanicDurationLeft = 10;
@@ -797,11 +834,16 @@ void TestUpdate(Rig & r)
 
 	Arm(r);
 	r.Type.Thief = true;
-	s.Locomotor = nullptr;
+	StandInLocomotor soldierLegs; // its own locomotor, going nowhere
+	s.Locomotor = &soldierLegs;
 	s.Destination = &r.Car;
+	StandInLocomotor carLegs; // the vehicle asked for its destination
+	r.Car.Locomotor = &carLegs;
 	s.PanicDurationLeft = 10;
 	s.InfantryClass::Update();
 	Check("a vehicle stolen: the frame ends", r.Car.OwningHousesSet == 1 && s.PanicDurationLeft == 10);
+	r.Car.Locomotor = nullptr;
+	s.Locomotor = nullptr;
 
 	Arm(r);
 	s.IsFiring = true;

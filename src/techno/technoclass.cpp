@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "runtime/fixes.h"
 #include "platform/time.h"
 
 #include "bullettype/bullettypeclass.h"
@@ -2780,9 +2781,17 @@ void TechnoClass::UpdateSight(bool outerRingsOnly, bool unused, bool forHouse, H
 		return;
 	}
 	RulesClass const & rules = *RulesClass::Instance;
-	// The original divides by LeptonsPerSightIncrease unchecked (a fault
-	// when it is 0); no height counts here then.
-	int const increase = rules.LeptonsPerSightIncrease != 0 ? (Location.Z / rules.LeptonsPerSightIncrease) * 10 : 0;
+	// LeptonsPerSightIncrease divides unchecked (an integer divide fault
+	// when it is 0).
+	int increase = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX UpdateSightZeroStep: the executable divides by a
+		// LeptonsPerSightIncrease of 0 (an integer divide fault); this
+		// counts no height then.
+		increase = rules.LeptonsPerSightIncrease != 0 ? (Location.Z / rules.LeptonsPerSightIncrease) * 10 : 0;
+	} else {
+		increase = (Location.Z / rules.LeptonsPerSightIncrease) * 10; // idiv
+	}
 	if (increase > SightIncrease) {
 		outerRingsOnly = false;
 	}
@@ -3309,10 +3318,17 @@ void TechnoClass::Sensed()
 		&& !cell->IsSensedByHouse(player->ArrayIndex)) { // +0x30
 		Deselect(); // slot 84
 	}
-	// Deliberate guard: a techno without an owner (the original reads its
-	// index through null) does not cloak. Since wave 15b every arrival in a
-	// cell (UpdatePosition 2) comes here.
-	if (Owner == nullptr || !cell->CloakGen_InclHouse(static_cast<unsigned>(Owner->ArrayIndex)) || !IsReadyToCloak()) { // +0x21C, +0x30; slot 168
+	// The owner's index is read unchecked. Since wave 15b every arrival in
+	// a cell (UpdatePosition 2) comes here.
+	if constexpr (Fixes::Enabled) {
+		// FIX SensedNoOwner: the executable reads the owner's index
+		// unchecked (through null for a techno without an owner); this
+		// lets such a techno not cloak.
+		if (Owner == nullptr) {
+			return;
+		}
+	}
+	if (!cell->CloakGen_InclHouse(static_cast<unsigned>(Owner->ArrayIndex)) || !IsReadyToCloak()) { // +0x21C, +0x30; slot 168
 		return;
 	}
 	DynamicVectorClass<TechnoClass *> aimers; // no storage, a step of 10
@@ -3727,17 +3743,23 @@ bool TechnoClass::SetOwningHouse(HouseClass * house, bool announce)
 	Owner->RemoveTracking(this);
 	house->AddTracking(this);
 	// The score-screen counts, by the old owner's index (slot 14; the
-	// owner has not changed yet). Deliberate change: an index outside the
-	// twenty counted houses is not counted (the original writes past the
-	// array, into the fields behind it).
+	// owner has not changed yet), unchecked: an index outside the twenty
+	// counted houses writes past the array, into the fields behind it.
+	// FIX OwnerChangeScoreIndex: the executable counts at any index (past
+	// the twenty counted houses into the fields behind the arrays); this
+	// counts only the twenty.
 	switch (WhatAmI()) {
 	case AbstractType::Unit:
 	case AbstractType::Aircraft:
 	case AbstractType::Infantry:
 		if (!GetTechnoType()->DontScore) { // +0xC9F
 			int const index = GetOwningHouseIndex();
-			if (index >= 0 && index < 20) {
-				++house->KilledUnitsOfHouses[index]; // +0x53E4
+			bool count = true;
+			if constexpr (Fixes::Enabled) {
+				count = index >= 0 && index < 20; // FIX OwnerChangeScoreIndex
+			}
+			if (count) {
+				++(&house->KilledUnitsOfHouses[0])[index]; // +0x53E4, unchecked
 			}
 		}
 		break;
@@ -4035,10 +4057,16 @@ void TechnoClass::See(unsigned unknown1, unsigned unknown2)
 		return;
 	}
 	CoordStruct const coords = Location; // +0x9C
-	// Deliberate change: a LeptonsPerSightIncrease of 0 faults (idiv) in
-	// the executable; here it counts as no height step.
 	int const steps = RulesClass::Instance->LeptonsPerSightIncrease; // +0x16BC
-	int const increase = steps != 0 ? Location.Z / steps * 10 : 0;
+	int increase = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX SeeZeroSightStep: the executable divides by a
+		// LeptonsPerSightIncrease of 0 (an integer divide fault); this
+		// counts it as no height step.
+		increase = steps != 0 ? Location.Z / steps * 10 : 0;
+	} else {
+		increase = Location.Z / steps * 10; // idiv
+	}
 	if (increase > SightIncrease) { // +0x420, sign-extended
 		unknown1 &= ~0xFFu; // only the low byte is cleared
 	}

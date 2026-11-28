@@ -22,6 +22,7 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "platform/keyboard.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "planning/planningtokenclass.h"
@@ -302,7 +303,11 @@ void TestObject()
 	plane->Weapons[0].WeaponType = nullptr;
 	CheckIs("object: attack, nothing in the first slot", plane->AircraftClass::MouseOverObject(foe, false), 0);
 	plane->Weapons[0].WeaponType = gun;
-	CheckIs("object: none", plane->AircraftClass::MouseOverObject(nullptr, false), 0);
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftMouseNoObject: the executable reads through a null
+		// object.
+		CheckIs("object: none", plane->AircraftClass::MouseOverObject(nullptr, false), 0);
+	}
 
 	// None at the object: the cell under it is asked (slot 28).
 	plane->FireError = 5;
@@ -318,7 +323,11 @@ void TestObject()
 	foe->Disguise = VehicleType();
 	CheckIs("disguise: a vehicle", plane->AircraftClass::MouseOverObject(foe, false), 2);
 	foe->Disguise = nullptr;
-	CheckIs("disguise: none", plane->AircraftClass::MouseOverObject(foe, false), 2);
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftMouseNoDisguise: the executable asks the null
+		// disguise its kind.
+		CheckIs("disguise: none", plane->AircraftClass::MouseOverObject(foe, false), 2);
+	}
 	foe->Disguised = false;
 	plane->OccupiedAlt = 0;
 	plane->FireError = 0;

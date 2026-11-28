@@ -25,9 +25,8 @@ public:
 
 	// Shows `window` (ShowWindow SW_SHOWNORMAL), brings it to the front
 	// (SetForegroundWindow) and lets the input manager run the message pump
-	// (InputManagerClass::DoSomething). Deliberate guard: no input manager
-	// (the original calls through null) skips that last step. A
-	// __fastcall.
+	// (InputManagerClass::DoSomething), through null without one (see FIX
+	// UIFocusNoInputManager). A __fastcall.
 	static void FocusOnWindow(void * window);
 
 	// Centres `window` in its owner (GetWindowLongA GWL_HWNDPARENT; nothing
@@ -60,8 +59,8 @@ public:
 	// origin on the screen (Game::hWnd: GetClientRect, ClientToScreen on its
 	// corner), into `rect`. Answers what GetWindowRect answered (YRpp
 	// declares it void); on 0 `rect` is left as GetWindowRect left it.
-	// Deliberate guard: the origin is (0, 0) when GetClientRect fails (the
-	// original reads its stack). A __fastcall (`window` in ECX, `rect` in
+	// When GetClientRect fails the origin is what the stack held (see FIX
+	// UIDisplayRectOrigin). A __fastcall (`window` in ECX, `rect` in
 	// EDX).
 	static int GetDisplayRect(void * window, LTRBStruct * rect);
 
@@ -128,8 +127,8 @@ public:
 	// (?) Runs a dialog to its end: BeginDialog with `control` as the
 	// parameter (none made: the control is ended with a null dialog and 0,
 	// and 0 answered); the dialog is shown (SW_SHOWNORMAL) and brought to
-	// the front, the input manager runs the message pump (the deliberate
-	// guard of FocusOnWindow); then until the control is done (asked first)
+	// the front, the input manager runs the message pump (unchecked, see
+	// FIX UIFocusNoInputManager); then until the control is done (asked first)
 	// or should stop: the message pump (Message_Pump), the game's callback
 	// in a campaign, a skirmish (GameMode 0 or 5), the lobby
 	// (SessionClass::InLobby) or a suspended session, else one round of the
@@ -149,8 +148,8 @@ public:
 	// __fastcall without arguments.
 	static bool Updated();
 
-	// Closes `window`: the input manager runs the message pump (the same
-	// deliberate guard as FocusOnWindow), the owner-draw code fades the
+	// Closes `window`: the input manager runs the message pump (unchecked,
+	// see FIX UIFocusNoInputManager), the owner-draw code fades the
 	// dialog out (0x608070, a seam) and the window is destroyed. When it is
 	// on the dialog stack it is taken off (the entries above it move down,
 	// the freed top entry is cleared), and the dialog now on top, or the
@@ -208,8 +207,8 @@ public:
 	// in the ledger): StandardWndProc's answer when it is not 0; else on
 	// WM_COMMAND (0x111) from the button (0x5C0) the input manager gets
 	// Escape (0x1B) and the flag the dialog's value points at is set, both
-	// only when there is a flag; 0. Deliberate guard: no input manager
-	// (the original calls through null) skips the key. Named by behavior.
+	// only when there is a flag; 0. The input manager is called unchecked
+	// (see FIX UIFocusNoInputManager). Named by behavior.
 	static std::intptr_t StatusDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// (?) The "insert the disc" dialog (0x623CD0, a __fastcall with `text`
@@ -218,8 +217,8 @@ public:
 	// `text` is sent to its control 0x5B0 (message 0x4B2), the dialog's
 	// value (SetWindowLongA index 8) points at the answer, the dialog is
 	// shown (SW_SHOWNORMAL) and brought to the front, the input manager
-	// pumps (InputManagerClass::DoSomething; deliberate guard as in
-	// FocusOnWindow). Then while the answer is negative: the message pump
+	// pumps (InputManagerClass::DoSomething, unchecked: see FIX
+	// UIFocusNoInputManager). Then while the answer is negative: the message pump
 	// (Message_Pump), and outside a campaign, a skirmish (GameMode 0 or 5),
 	// the lobby (SessionClass::InLobby) and a suspended session one round of
 	// the main loop when it is not running already; the wait ends when
@@ -232,8 +231,7 @@ public:
 	// list: converted without a marker): StandardWndProc first, its answer
 	// when nonzero; otherwise a WM_COMMAND whose low word is 0x5C0 (cancel)
 	// or 0x5C1 (OK) stores that word through the dialog's value (index 8;
-	// deliberate guard: a dialog without one stores nothing). 0. Named by
-	// behavior.
+	// unchecked: see FIX InsertCDAnswerNull). 0. Named by behavior.
 	static std::intptr_t InsertCDDialogProc(void * dialog, unsigned message, std::uintptr_t wParam,
 		std::intptr_t lParam);
 
@@ -305,8 +303,8 @@ public:
 	// Suspended the game's callback (Game::CallBack); otherwise, unless
 	// the main loop is running already (Game::IsInMainLoop), one round of
 	// it (Game::MainLoop), whose true answer also ends the wait. Last
-	// EndDialog and the word answered. Deliberate guard as in
-	// FocusOnWindow: no input manager, no DoSomething. Named by behavior.
+	// EndDialog and the word answered. The input manager is called
+	// unchecked (see FIX UIFocusNoInputManager). Named by behavior.
 	static int RunModalDialog(char const * name, Platform::DialogProc proc, bool startMovie);
 
 	// (?) `dialog`'s movie control (item 0x71A; nothing without one)

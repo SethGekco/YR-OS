@@ -55,6 +55,7 @@
 #include "platform/postmessage.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/multimission.h"
 #include "session/nodenametype.h"
@@ -409,12 +410,16 @@ void TestHouses()
 	Check("slot 7: map 1, random", mode.vt_entry_1C(static_cast<unsigned>(-2)));
 	Check("slot 7: map 1, Germans", mode.vt_entry_1C(2) && mode.vt_entry_1C(1) && !mode.vt_entry_1C(0));
 	Check("slot 10: map 1, several", mode.vt_entry_28() == -2);
-	// Past the maps (and, deliberately, map -1): anything goes, random.
+	// Past the maps: anything goes, random.
 	campaign.MapIndex = 2;
 	Check("slot 7: past the maps", mode.vt_entry_1C(5));
 	Check("slot 10: past the maps", mode.vt_entry_28() == -2);
-	campaign.MapIndex = -1;
-	Check("slot 7: map -1 as past", mode.vt_entry_1C(5) && mode.vt_entry_28() == -2);
+	// Map -1: the executable reads the word before the entry's lists as
+	// the map's houses; with the fix it is past the maps.
+	if constexpr (Fixes::Enabled) {
+		campaign.MapIndex = -1;
+		Check("slot 7: map -1 as past (fix)", mode.vt_entry_1C(5) && mode.vt_entry_28() == -2);
+	}
 	// Campaign 1: a map without houses.
 	campaign.MapIndex = 0;
 	mode.CampaignChoice = 1;
@@ -434,13 +439,25 @@ void TestRandomHouses()
 {
 	Book book;
 	Coop mode;
-	// Campaign 0 (no campaign: its index 0, map 0): Americans only, enemy
-	// Germans only, whatever the draws.
+	// Campaign 0, map 0: Americans only, enemy Germans only, whatever the
+	// draws. (Without a campaign the executable asks a null one its index;
+	// with the fix it is campaign 0's map 0.)
+	CoopCampaignClass first;
+	Set(first, 0, 0, 2);
+	mode.Campaign = &first;
 	bool always = true;
 	for (int i = 0; i < 20; ++i) {
 		always = always && mode.RandomHumanCountryIndex() == 0 && mode.RandomAICountryIndex() == 2;
 	}
 	Check("slots 27, 28: the map's one house", always);
+	if constexpr (Fixes::Enabled) {
+		mode.Campaign = nullptr;
+		always = true;
+		for (int i = 0; i < 20; ++i) {
+			always = always && mode.RandomHumanCountryIndex() == 0 && mode.RandomAICountryIndex() == 2;
+		}
+		Check("slots 27, 28: no campaign, campaign 0's map 0 (fix)", always);
+	}
 	// Map 1: players Russians or Germans (Narnia is none), enemies Americans
 	// or Russians; the draws are the scenario's.
 	CoopCampaignClass campaign;
@@ -456,9 +473,13 @@ void TestRandomHouses()
 	}
 	Check("slots 27, 28: map 1's houses", human && ai);
 	// The campaign's index picks the entry, not CampaignChoice: campaign 1's
-	// map has no houses (deliberate: 0 after the bounded draws).
-	Set(campaign, 1, 0, 1);
-	Check("slots 27, 28: no house to draw", mode.RandomHumanCountryIndex() == 0 && mode.RandomAICountryIndex() == 0);
+	// map has no houses (the executable draws forever; with the fix 0
+	// after 0x1000 draws).
+	if constexpr (Fixes::Enabled) {
+		Set(campaign, 1, 0, 1);
+		Check("slots 27, 28: no house to draw (fix)", mode.RandomHumanCountryIndex() == 0
+			&& mode.RandomAICountryIndex() == 0);
+	}
 	// Past the maps, no entry: 0.
 	Set(campaign, 0, 2, 2);
 	Check("slots 27, 28: past the maps", mode.RandomHumanCountryIndex() == 0 && mode.RandomAICountryIndex() == 0);
@@ -643,10 +664,13 @@ void TestComputerLines()
 	WOL::Chat = &chat;
 	Check("slot 25: campaign 1", mode.vt_entry_64() && mode.Sides[0].Count == 1 && mode.Sides[0].Items[0] == 52
 		&& chat.Options.size() == 2 && chat.Options[1].rfind("C1,1,52,", 0) == 0);
-	// Deliberate: no entry, no maps.
-	mode.CampaignChoice = 4;
-	Check("slot 25: no entry", mode.vt_entry_64() && chat.Options.size() == 3 && chat.Options[2] == "C1,0"
-		&& mode.Sides[0].Count == 0);
+	// No entry: the executable reads the map count through null; with the
+	// fix no maps.
+	if constexpr (Fixes::Enabled) {
+		mode.CampaignChoice = 4;
+		Check("slot 25: no entry (fix)", mode.vt_entry_64() && chat.Options.size() == 3 && chat.Options[2] == "C1,0"
+			&& mode.Sides[0].Count == 0);
+	}
 	WOL::Chat = nullptr;
 }
 
@@ -736,8 +760,12 @@ void TestStartPoints()
 	Coop mode;
 	CellStruct cell{0, 0};
 	CellStruct * const answer = mode.AssignStartingPositionsToHouse(&cell, 6, &cells, taken);
-	Check("slot 49: past the list, the last cell (deliberate)", answer == &cell && cell.X == 13 && cell.Y == 23
-		&& taken[4] == 1 && scenario.HouseIndices[4] == 6);
+	// The executable reads the cell past the list (inside the vector's
+	// storage here, a value never written); with the fix the last cell.
+	Check("slot 49: past the list", answer == &cell && taken[4] == 1 && scenario.HouseIndices[4] == 6);
+	if constexpr (Fixes::Enabled) {
+		Check("slot 49: past the list, the last cell (fix)", cell.X == 13 && cell.Y == 23);
+	}
 	// A free point after the spots.
 	taken[3] = 0;
 	Check("slot 49: the free cell", mode.AssignStartingPositionsToHouse(&cell, 7, &cells, taken) == &cell
@@ -886,9 +914,11 @@ void TestRefresh()
 	Coop mode;
 	SessionClass & session = SessionClass::Instance;
 	NodeNameType row0{};
+	NodeNameType row1{};
 	row0.SetCountry(4);
+	row1.SetCountry(4);
 	session.PlayerRowNodes[0] = &row0;
-	session.PlayerRowNodes[1] = nullptr;
+	session.PlayerRowNodes[1] = &row1;
 	session.ScenarioMaxPlayers = 2;
 	Dialogs(true, false, 0xC2);
 	Reset_Log();
@@ -896,7 +926,17 @@ void TestRefresh()
 	Check("refresh: no dialog", Log.empty() && AskedIds.empty());
 	// Map 0's one house for each row's player.
 	mode.Refresh_Lobby(Lobby);
-	Check("refresh: the row's player gets the house", row0.GetCountry() == 0 && row0.Country == 0);
+	Check("refresh: the rows' players get the house", row0.GetCountry() == 0 && row0.Country == 0
+		&& row1.GetCountry() == 0);
+	// An empty row: the executable sets a null node's country; with the
+	// fix it is passed over.
+	if constexpr (Fixes::Enabled) {
+		session.PlayerRowNodes[1] = nullptr;
+		row0.SetCountry(4);
+		mode.Refresh_Lobby(Lobby);
+		Check("refresh: an empty row passed over (fix)", row0.GetCountry() == 0);
+		session.PlayerRowNodes[1] = &row1;
+	}
 	Check("refresh: both rows' combos, rows from 2 hidden, the controls shown", Asked(0x6A1) && Asked(0x510)
 		&& Asked(0x513) && Asked(0x732));
 	// Map 1: random.
@@ -913,6 +953,7 @@ void TestRefresh()
 	Check("refresh: past the maps", row0.GetCountry() == 4 && Log.empty());
 	mode.Campaign = nullptr;
 	session.PlayerRowNodes[0] = nullptr;
+	session.PlayerRowNodes[1] = nullptr;
 	session.ScenarioMaxPlayers = 0;
 
 	// Slot 31: the lobby's controls, else dialog 0xBC6's.

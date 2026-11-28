@@ -3,6 +3,7 @@
 
 #include "session/sessionclass.h"
 
+#include "runtime/fixes.h"
 #include "file/ccfileclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
@@ -59,12 +60,17 @@ void Upper(WideChar * text)
 	}
 }
 
-// strcpy into a field of `size` bytes. Deliberate guard: the executable's
-// copy is unbounded; here the text is cut to fit.
+// strcpy into a field of `size` bytes, unbounded as in the executable
+// (see FIX PhoneEntryFieldBound in Read_Settings).
 void Copy(char * field, std::size_t size, char const * text)
 {
-	std::strncpy(field, text, size - 1);
-	field[size - 1] = 0;
+	if constexpr (Fixes::Enabled) {
+		std::strncpy(field, text, size - 1); // FIX PhoneEntryFieldBound
+		field[size - 1] = 0;
+	} else {
+		(void)size;
+		std::strcpy(field, text);
+	}
 }
 
 // The next "|"-separated field of the phone book line strtok holds
@@ -91,15 +97,23 @@ PhoneEntryType * Read_Phone_Entry(char * line)
 
 	// The name widened (CharToWideString with no limit) and upper-cased in
 	// the Name bytes (+0x70; wide text in what Write_Settings prints as
-	// narrow, quirk kept). Deliberate guard: at most 20 characters (the
-	// field's 0x2A bytes), where the executable writes on.
+	// narrow, quirk kept): a name past 20 characters (the field's 0x2A
+	// bytes) runs on over Number and past the entry (see FIX
+	// PhoneEntryNameBound in Read_Settings).
 	char const * field = Next_Field(line);
-	WideChar name[sizeof(entry->Name) / sizeof(WideChar)] = {};
-	if (field != nullptr) {
-		CharToWideString(name, field, static_cast<int>(sizeof(name) / sizeof(WideChar)) - 1); // 0x735060
-		Upper(name); // 0x7DDCD6
+	if constexpr (Fixes::Enabled) {
+		WideChar name[sizeof(entry->Name) / sizeof(WideChar)] = {};
+		if (field != nullptr) {
+			CharToWideString(name, field, static_cast<int>(sizeof(name) / sizeof(WideChar)) - 1); // 0x735060
+			Upper(name); // 0x7DDCD6
+		}
+		std::memcpy(entry->Name, name, sizeof(name)); // a null name: its first unit 0
+	} else if (field != nullptr) {
+		CharToWideString(entry->Name, field, -1); // 0x735060, no limit
+		Upper(entry->Name); // 0x7DDCD6
+	} else {
+		entry->Name[0] = 0;
 	}
-	std::memcpy(entry->Name, name, sizeof(name)); // a null name: its first unit 0
 
 	field = Next_Field(nullptr);
 	if (field != nullptr) {
@@ -244,6 +258,12 @@ void SessionClass::Read_Settings()
 	int const phoneCount = ini.GetKeyCount(phones);
 	for (int i = 0; i < phoneCount; ++i) {
 		ini.ReadString(phones, ini.GetKeyName(phones, i), nullptr, text, sizeof(text));
+		// FIX PhoneEntryFieldBound: the executable strcpy's the number and
+		// the call-wait text unbounded into their fields (Read_Phone_Entry);
+		// this cuts them to fit.
+		// FIX PhoneEntryNameBound: the executable widens the name with no
+		// limit into the entry's 21 units (a longer one runs on over Number
+		// and past the entry); this widens at most 20 characters.
 		PhoneEntryType * const entry = Read_Phone_Entry(text);
 		// Inline AddItem; an entry the list cannot take is lost (quirk kept).
 		PhoneBook.AddItem(entry);
@@ -266,11 +286,19 @@ void SessionClass::Read_Settings()
 			}
 		}
 		// Coord's three numbers go to locals Cell then reads into again: a
-		// number Cell leaves out keeps Coord's. Deliberate: they start at 0
-		// (the executable's are whatever the stack held).
-		int x = 0;
-		int y = 0;
-		int z = 0;
+		// number Cell leaves out keeps Coord's, and one neither gives is
+		// whatever the stack held.
+		int x;
+		int y;
+		int z;
+		if constexpr (Fixes::Enabled) {
+			// FIX SyncBugCoordZeroed: the executable leaves the three locals
+			// as the stack held them when Coord and Cell give fewer numbers
+			// (garbage C++ cannot reproduce); this starts them at 0.
+			x = 0;
+			y = 0;
+			z = 0;
+		}
 		char value[0x50];
 		ini.ReadString(sync, "Coord", "0", value, sizeof(value)); // 0x83EFF4, 0x82BFAC
 		std::sscanf(value, "%d,%d,%d", &x, &y, &z); // 0x7CA530; 0x8189B0

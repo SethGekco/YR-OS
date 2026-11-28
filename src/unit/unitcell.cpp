@@ -1,5 +1,7 @@
 #include "unit/unitclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -176,10 +178,13 @@ int UnitClass::IsCellOccupied(CellClass * destination, FacingType facing, int le
 					return 7;
 				}
 				WeaponTypeClass const * const weapon = const_cast<UnitClass *>(this)->GetWeapon(0)->WeaponType; // slot 254
-				// Deliberate change: the original reads the warhead of a missing
-				// weapon type; here the wall stops the vehicle.
-				if (weapon == nullptr || weapon->Warhead == nullptr) {
-					return 7;
+				if constexpr (Fixes::Enabled) {
+					// FIX UnitCellWallWeapon: the executable reads the warhead
+					// of weapon 0's type unchecked (through null for a missing
+					// type or warhead); this lets the wall stop the vehicle.
+					if (weapon == nullptr || weapon->Warhead == nullptr) {
+						return 7;
+					}
 				}
 				WarheadTypeClass const * const warhead = weapon->Warhead; // +0xAC
 				if (!warhead->Wall && !(warhead->Wood && overlay->Armor == 6)) { // +0x144; +0x147; +0x9C
@@ -302,9 +307,21 @@ int UnitClass::IsCellOccupied(CellClass * destination, FacingType facing, int le
 			if (foot->Destination != nullptr || foot->PrimaryFacing.IsRotating()) { // +0x5A4; +0x388; 0x4C9480
 				moving = true;
 			} else {
-				// Deliberate change: the original raises a COM error (E_POINTER)
-				// for a missing locomotor; here the object is not moving.
-				moving = foot->Locomotor != nullptr && foot->Locomotor->Is_Moving(); // +0x674; ILocomotion slot 4
+				if constexpr (Fixes::Enabled) {
+					// FIX UnitCellNoLocomotor: the executable raises a COM
+					// error (0x7DC720, E_POINTER) for a missing locomotor,
+					// here and for Will_Jump_Tracks below; this takes the
+					// object as not moving and not jumping tracks.
+					if (foot->Locomotor == nullptr) {
+						moving = false;
+						goto asked;
+					}
+				}
+				if (foot->Locomotor == nullptr) { // +0x674
+					ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+				}
+				moving = foot->Locomotor->Is_Moving(); // ILocomotion slot 4
+			asked:;
 			}
 		}
 
@@ -341,9 +358,15 @@ int UnitClass::IsCellOccupied(CellClass * destination, FacingType facing, int le
 				}
 			}
 			if (!foot->FrozenStill || foot->WhatAmI() == AbstractType::Infantry) { // +0x6B6
-				// Deliberate change: a missing locomotor (a COM error in the
-				// original) does not jump tracks.
-				if (foot->Locomotor == nullptr || !foot->Locomotor->Will_Jump_Tracks()) { // ILocomotion slot 41
+				if constexpr (Fixes::Enabled) {
+					if (foot->Locomotor == nullptr) { // FIX UnitCellNoLocomotor (as above)
+						continue;
+					}
+				}
+				if (foot->Locomotor == nullptr) {
+					ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+				}
+				if (!foot->Locomotor->Will_Jump_Tracks()) { // ILocomotion slot 41
 					continue;
 				}
 			}
@@ -418,9 +441,19 @@ int UnitClass::IsCellOccupied(CellClass * destination, FacingType facing, int le
 		return 5;
 	}
 	WeaponTypeClass const * const weapon = const_cast<UnitClass *>(this)->GetWeapon(0)->WeaponType;
-	// Deliberate change: a weapon without a projectile (read through in the
-	// original) cannot fire at the ground.
-	if (weapon != nullptr && weapon->Projectile != nullptr && weapon->Projectile->AG) { // +0xA0; +0x2A5
+	// A missing weapon type answers 7; the projectile is read unchecked.
+	if (weapon == nullptr) {
+		return 7;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX UnitCellNullProjectile: the executable reads AG of weapon 0's
+		// projectile unchecked (through null for a weapon without one);
+		// this answers 7 for it.
+		if (weapon->Projectile == nullptr) {
+			return 7;
+		}
+	}
+	if (weapon->Projectile->AG) { // +0xA0; +0x2A5
 		return 5;
 	}
 	return 7;

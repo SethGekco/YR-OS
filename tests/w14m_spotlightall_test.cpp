@@ -9,6 +9,7 @@
 #include "drawing/drawing.h"
 #include "game/fpscounter.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "spotlight/spotlightclass.h"
 #include "tactical/tacticalclass.h"
@@ -95,12 +96,15 @@ void TestDrawAll()
 	SpotlightClass::DrawAll();
 	Check("draw all: the last first (brightened, then darkened)", scene.Pixel(0, 0) == 0x5AEB);
 
-	// A null entry is passed over (the deliberate guard); the others drawn.
-	scene.Pixel(0, 0) = 0x7BEF;
-	SpotlightClass::Array.AddItem(nullptr);
-	SpotlightClass::DrawAll();
-	Check("draw all: a null entry passed over", scene.Pixel(0, 0) == 0x5AEB);
-	SpotlightClass::Array.RemoveItem(SpotlightClass::Array.Count - 1);
+	// A null entry: the executable calls Draw on it; with the fix it is
+	// passed over, the others drawn.
+	if constexpr (Fixes::Enabled) {
+		scene.Pixel(0, 0) = 0x7BEF;
+		SpotlightClass::Array.AddItem(nullptr);
+		SpotlightClass::DrawAll();
+		Check("draw all: a null entry passed over (fix)", scene.Pixel(0, 0) == 0x5AEB);
+		SpotlightClass::Array.RemoveItem(SpotlightClass::Array.Count - 1);
+	}
 }
 
 } // namespace

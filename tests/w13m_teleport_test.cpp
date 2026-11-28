@@ -7,6 +7,7 @@
 // separately verified) the test asks that callee the same question.
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "game/initialvalues.h"
 #include "infantry/infantryclass.h"
@@ -140,6 +141,7 @@ void TestInfantry()
 	Soldier soldier;
 	soldier.Type = &type;
 	Place(soldier, Centre(5, 5));
+	LentLocomotor lent(soldier); // asked for its destination: the stand-in
 	TeleportLocomotionClass loco;
 	loco.Owner = &soldier;
 	loco.LinkedTo = &soldier;
@@ -168,6 +170,7 @@ void TestInfantry()
 	// A vehicle on the cell: no room for infantry ...
 	Vehicle tank;
 	Place(tank, Centre(7, 7));
+	LentLocomotor lentTank(tank); // asked for its destination (the one entered): the stand-in
 	world->At(7, 7).OccupationFlags |= 0x20u;
 	Check("vehicle there: false", !loco.Find_Destination(spot) && Same(loco.LastCoords, Zero));
 	// ... unless that vehicle is what it is entering: Enter queued becomes

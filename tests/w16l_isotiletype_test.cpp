@@ -27,6 +27,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "lighting/lightconvertclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 
 #include <cstdint>
@@ -220,7 +221,12 @@ void TestFoundation()
 	IsometricTileTypeClass tile;
 	tile.CellsAcross = 3;
 	tile.CellsDown = 2;
-	Check("GetFoundationData: without a file, the end mark", tile.GetFoundationData(false)[0] == CellStruct(0x7FFF, 0x7FFF));
+	// Without a file the executable reads through the null image (a
+	// fault): FIX IsoTileFoundationBound only.
+	if constexpr (Fixes::Enabled) {
+		Check("GetFoundationData: without a file, the end mark (fix)",
+			tile.GetFoundationData(false)[0] == CellStruct(0x7FFF, 0x7FFF));
+	}
 
 	tile.Image = reinterpret_cast<SHPStruct *>(&block);
 	CellStruct const * const cells = tile.GetFoundationData(true);
@@ -232,15 +238,18 @@ void TestFoundation()
 	CellStruct const * const two = tile.GetFoundationData(false);
 	Check("GetFoundationData: the type's counts", two[0] == CellStruct(0, 0) && two[1] == CellStruct(0, 1)
 		&& two[2] == CellStruct(0x7FFF, 0x7FFF) && two == cells);
-	// The static holds 119 cells and the mark.
-	for (IsoTileCellImage *& slot : block.Cells) {
-		slot = &cell;
+	// The executable writes on past the static's 120 places for more
+	// cells: FIX IsoTileFoundationBound keeps 119 cells and the mark.
+	if constexpr (Fixes::Enabled) {
+		for (IsoTileCellImage *& slot : block.Cells) {
+			slot = &cell;
+		}
+		tile.CellsAcross = 125;
+		tile.CellsDown = 1;
+		CellStruct const * const many = tile.GetFoundationData(false);
+		Check("GetFoundationData: 119 cells at most (fix)", many[118] == CellStruct(118, 0)
+			&& many[119] == CellStruct(0x7FFF, 0x7FFF));
 	}
-	tile.CellsAcross = 125;
-	tile.CellsDown = 1;
-	CellStruct const * const many = tile.GetFoundationData(false);
-	Check("GetFoundationData: 119 cells at most", many[118] == CellStruct(118, 0)
-		&& many[119] == CellStruct(0x7FFF, 0x7FFF));
 	tile.Image = nullptr;
 }
 

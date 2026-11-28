@@ -423,6 +423,9 @@ void TestChoices()
 	first.Type.DrawCell(light, 0, &none, 10, 5, Whole, 0, 1000, false, 0, false, false, false, 0);
 	none.Depth = 2;
 	IsometricTileTypeClass empty;
+	// One variant, as the executable's constructor gives every type (with
+	// none it divides by zero first: FIX IsoTileVariantNoCount).
+	empty.VariantCount = 1;
 	empty.DrawCell(light, 0, &none, 10, 5, Whole, 0, 1000, false, 0, false, false, false, 0);
 	Check("nothing without a light, at one byte a pixel, without a picture", none.Locks == 0
 		&& AlphaLightingRemapClass::Array.Count == tables);

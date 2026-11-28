@@ -7,6 +7,7 @@
 // sight range of the centre, the corners of the spread table's square left
 // out. The second argument is passed as 1 (RevealArea1's noUnshroud), so
 // only that mark changes.
+#include "runtime/fixes.h"
 #include "w10a_world.h"
 
 #include "cell/cellclass.h"
@@ -166,13 +167,16 @@ void TestSee(World & world)
 	other.Type = nullptr;
 
 	HouseClass::CurrentPlayer = savedPlayer;
-	rules.LeptonsPerSightIncrease = 0;
-	// A rule of 0: no height step (the executable divides by it).
-	seer.unit.Location.Z = 50;
-	HouseClass::CurrentPlayer = &seer.owner;
-	CheckIs("no LeptonsPerSightIncrease: no increase", seer.Look(world), 2);
-	CheckIs("no LeptonsPerSightIncrease: 0 kept", seer.unit.SightIncrease, 0);
-	HouseClass::CurrentPlayer = savedPlayer;
+	if constexpr (Fixes::Enabled) {
+		// FIX SeeZeroSightStep: a rule of 0, no height step (the
+		// executable divides by it, an integer divide fault).
+		rules.LeptonsPerSightIncrease = 0;
+		seer.unit.Location.Z = 50;
+		HouseClass::CurrentPlayer = &seer.owner;
+		CheckIs("no LeptonsPerSightIncrease: no increase", seer.Look(world), 2);
+		CheckIs("no LeptonsPerSightIncrease: 0 kept", seer.unit.SightIncrease, 0);
+		HouseClass::CurrentPlayer = savedPlayer;
+	}
 	seer.owner.Type = nullptr;
 }
 

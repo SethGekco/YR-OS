@@ -4,6 +4,7 @@
 #include "convert/convertclass.h"
 #include "graphics/surface.h"
 #include "platform/wcsicmp.h"
+#include "runtime/fixes.h"
 #include "ui/tabbedtextprint.h"
 
 #include <new>
@@ -110,9 +111,16 @@ void CheckListClass::RemoveItem(WideChar const * text)
 {
 	for (int index = 0; index < GetCount(); ++index) { // slot 37
 		Entry * const entry = AsEntry(ListClass::GetItem(index));
-		// Deliberate guard: an entry without text (AddItem of null) is
-		// passed over; the original hands _wcsicmp a null pointer.
-		if (entry != nullptr && entry->Text != nullptr && Platform_Wcsicmp(entry->Text, text) == 0) { // _wcsicmp, 0x7DD0F8
+		if (entry == nullptr) {
+			continue;
+		}
+		if constexpr (Fixes::Enabled) {
+			// FIX CheckListRemoveNoText: the executable hands _wcsicmp an entry's null text (AddItem of null) and faults; this passes such an entry over.
+			if (entry->Text == nullptr) {
+				continue;
+			}
+		}
+		if (Platform_Wcsicmp(entry->Text, text) == 0) { // _wcsicmp, 0x7DD0F8
 			ListClass::RemoveItemAt(index);
 			delete entry;
 			return;

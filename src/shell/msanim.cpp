@@ -9,6 +9,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "movie/binkplayer.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "runtime/wstring.h"
 
@@ -186,8 +187,15 @@ MSShapeAnim::MSShapeAnim(Wstring const & name, int x, int y, ConvertClass * conv
 	ShapeAllocated = false;
 	Shape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(name, ShapeAllocated));
 	FirstFrame = 0;
-	// Deliberate guard (see the header): no frames for a missing file.
-	LastFrame = static_cast<unsigned>((Shape != nullptr ? Shape->Frames : 0) - 1);
+	if constexpr (Fixes::Enabled) {
+		// FIX MSShapeAnimNoShape: the executable reads the frame count of a
+		// missing file through null (LoadWholeFileEx's answer); this makes
+		// it a shape of no frames (LastFrame 0xFFFFFFFF) that the slots draw
+		// nothing for.
+		LastFrame = static_cast<unsigned>((Shape != nullptr ? Shape->Frames : 0) - 1);
+	} else {
+		LastFrame = static_cast<unsigned>(Shape->Frames - 1);
+	}
 }
 
 // gamemd 0x5CEB80 MSShapeAnim::~MSShapeAnim() (deleting)
@@ -204,8 +212,12 @@ MSShapeAnim::~MSShapeAnim()
 
 RectangleStruct MSShapeAnim::FrameRect(unsigned frame, unsigned flags) const
 {
-	if (Shape == nullptr) {
-		return RectangleStruct{0, 0, 0, 0};
+	if constexpr (Fixes::Enabled) {
+		// FIX MSShapeAnimNoShape (all zero for a missing shape; the bodies
+		// read its bounds through null)
+		if (Shape == nullptr) {
+			return RectangleStruct{0, 0, 0, 0};
+		}
 	}
 	RectangleStruct rect;
 	Shape->GetFrameBounds(&rect, static_cast<int>(frame)); // 0x69E7E0
@@ -275,9 +287,9 @@ void MSShapeAnim::SetFrame(int frame)
 	if (old.X != now.X || old.Y != now.Y || old.Width != now.Width || old.Height != now.Height) {
 		DSurface::Hidden->CopyFromPart(&old, DSurface::Alternate, &old, false, true); // 0x88730C, 0x887310
 	}
-	// Deliberate guard (see the constructor): a missing shape has no
-	// frames to cut to.
-	unsigned const frames = Shape != nullptr ? static_cast<unsigned>(Shape->Frames) : 0u;
+	// FIX MSShapeAnimNoShape (a missing shape has no frames to cut to; the
+	// executable reads the count through null)
+	unsigned const frames = (Fixes::Enabled && Shape == nullptr) ? 0u : static_cast<unsigned>(Shape->Frames);
 	if (Frame >= frames) {
 		Frame = frames - 1;
 	}
@@ -287,7 +299,8 @@ void MSShapeAnim::SetFrame(int frame)
 void MSShapeAnim::SetFirstFrame(unsigned frame)
 {
 	FirstFrame = frame;
-	unsigned const frames = Shape != nullptr ? static_cast<unsigned>(Shape->Frames) : 0u;
+	// FIX MSShapeAnimNoShape (no frames; the executable reads through null)
+	unsigned const frames = (Fixes::Enabled && Shape == nullptr) ? 0u : static_cast<unsigned>(Shape->Frames);
 	if (frames <= frame) {
 		FirstFrame = frames - 1;
 	}
@@ -297,7 +310,8 @@ void MSShapeAnim::SetFirstFrame(unsigned frame)
 void MSShapeAnim::SetLastFrame(unsigned frame)
 {
 	LastFrame = frame;
-	unsigned const frames = Shape != nullptr ? static_cast<unsigned>(Shape->Frames) : 0u;
+	// FIX MSShapeAnimNoShape (no frames; the executable reads through null)
+	unsigned const frames = (Fixes::Enabled && Shape == nullptr) ? 0u : static_cast<unsigned>(Shape->Frames);
 	if (frames <= frame) {
 		LastFrame = frames - 1;
 	}
@@ -532,9 +546,14 @@ bool MSPCXAnim::Update(Surface * surface, RectangleStruct * dirty)
 			Draw(surface, nullptr); // slot 5
 			*dirty = Rect;
 			RectangleStruct const clip = Rect;
-			// Deliberate guard: the executable reads the list without a
-			// test and fails on a null one; here nothing is redrawn.
-			if (Others != nullptr) {
+			bool redraw = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX MSAnimNoOthers: the executable reads the list of the
+				// other animations without a test (a null one is read at
+				// address 0); this redraws nothing without one.
+				redraw = Others != nullptr;
+			}
+			if (redraw) {
 				RedrawOthers(Others, this, surface, &clip);
 			}
 		}
@@ -861,9 +880,8 @@ bool MSBinkAnim::Update(Surface * surface, RectangleStruct * dirty)
 	if (!Player->IsDone() && Player->Update()) { // 0x432C50; 0x433040
 		Draw(surface, nullptr); // slot 5
 		*dirty = Rect;
-		// The list is read without a test; a null one is not looked at
-		// here (deliberate guard).
-		if (Others != nullptr) {
+		// The list is read without a test.
+		if (!Fixes::Enabled || Others != nullptr) { // FIX MSAnimNoOthers (a null list not looked at)
 			RedrawOthers(Others, this, surface, &Rect);
 		}
 	}
@@ -968,9 +986,8 @@ bool MSVQAnim::Update(Surface * surface, RectangleStruct * dirty)
 			if (Player->AdvanceFrame(&done)) { // 0x5C0080
 				Draw(surface, nullptr); // slot 5
 				*dirty = Player->Area;  // +0x34
-				// The list is read without a test; a null one is not
-				// looked at here (deliberate guard), as below.
-				if (Others != nullptr) {
+				// The list is read without a test, as below.
+				if (!Fixes::Enabled || Others != nullptr) { // FIX MSAnimNoOthers (a null list not looked at)
 					RedrawOthers(Others, this, surface, &Player->Area);
 				}
 			}
@@ -979,7 +996,7 @@ bool MSVQAnim::Update(Surface * surface, RectangleStruct * dirty)
 				Target->CopyFromPart(&Player->Source, Image, Image->GetRect(&from), false, true); // slots 2, 30
 				Draw(surface, nullptr);
 				*dirty = Player->Area;
-				if (Others != nullptr) {
+				if (!Fixes::Enabled || Others != nullptr) { // FIX MSAnimNoOthers
 					RedrawOthers(Others, this, surface, &Player->Area);
 				}
 			}
@@ -995,7 +1012,7 @@ bool MSVQAnim::Update(Surface * surface, RectangleStruct * dirty)
 			Target->CopyFromPart(&rect, Image, &rect, false, true);
 			Draw(surface, nullptr); // draws nothing without a movie
 			*dirty = rect;
-			if (Others != nullptr) {
+			if (!Fixes::Enabled || Others != nullptr) { // FIX MSAnimNoOthers
 				RedrawOthers(Others, this, surface, &rect);
 			}
 		}

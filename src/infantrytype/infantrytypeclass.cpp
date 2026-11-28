@@ -1,6 +1,7 @@
 #include "infantrytype/infantrytypeclass.h"
 
 #include "platform/stricmp.h"
+#include "runtime/fixes.h"
 
 // gamemd 0x4E7560 InfantryTypeClass::Array initializer (?)
 DynamicVectorClass<InfantryTypeClass *> InfantryTypeClass::Array;
@@ -121,8 +122,12 @@ InfantryTypeClass * InfantryTypeClass::FindOrAllocate(char const * name)
 // gamemd 0x523C90 InfantryTypeClass::FindIndex(char const *)
 int InfantryTypeClass::FindIndex(char const * name)
 {
-	if (name == nullptr) {
-		return -1;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryTypeFindNullName: the executable compares a null name
+		// unchecked (_stricmp reads address 0); this answers -1.
+		if (name == nullptr) {
+			return -1;
+		}
 	}
 	// The strings at 0x817474 and 0x817694.
 	if (Platform_Stricmp(name, "<none>") == 0 || Platform_Stricmp(name, "none") == 0) { // 0x7C8D20
@@ -323,10 +328,18 @@ long InfantryTypeClass::Save(IStream * stream, int clearDirty)
 	SavedLists::Write(stream, VoiceComment); // +0xE88
 	SavedLists::Write(stream, DeadBodies);   // +0xE50
 	SavedLists::Write(stream, DeathAnims);   // +0xE6C
-	// The 42 sequences, 0x24 bytes each, written from Sequence (+0xE3C).
-	// Deliberate change: without them nothing is written (the original
-	// hands the stream the null pointer).
-	if (Sequence != nullptr) {
+	// The 42 sequences, 0x24 bytes each, written from Sequence (+0xE3C);
+	// the executable hands the stream a null pointer for a type without
+	// them (the stream reads 0x5E8 bytes from address 0).
+	bool write = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryTypeNoSequence: the executable hands the stream a
+		// null Sequence here (0x5E8 bytes read from address 0) and
+		// ReadSequences (0x523D00) writes the keys it finds through one;
+		// this writes and reads nothing for a type without sequences.
+		write = Sequence != nullptr;
+	}
+	if (write) {
 		stream->Write(Sequence, 0x5E8, nullptr);
 	}
 	return result;

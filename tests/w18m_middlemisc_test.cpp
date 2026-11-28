@@ -58,6 +58,7 @@
 #include "session/sessionclass.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
+#include "runtime/fixes.h"
 
 #include <cctype>
 #include <cstdio>
@@ -266,11 +267,15 @@ void TestOverlayInit()
 	Check("overlay init: the image files unchanged", std::strcmp(genericType.ImageFile, "GAW18M") == 0
 		&& std::strcmp(theaterType.ImageFile, "W18MROCK") == 0);
 
-	// A theater outside the six: the bare name.
-	theaterType.Image = nullptr;
-	std::strcpy(theaterType.ImageFile, "W18MBARE");
-	OverlayTypeClass::Init(9);
-	Check("overlay init: no theater, the bare name", theaterType.Image == reinterpret_cast<SHPStruct *>(&bareRock));
+	// A theater outside the six: the executable reads the extension past
+	// the theater table; the bare name only with FIX
+	// OverlayTheaterIndexBound.
+	if constexpr (Fixes::Enabled) {
+		theaterType.Image = nullptr;
+		std::strcpy(theaterType.ImageFile, "W18MBARE");
+		OverlayTypeClass::Init(9);
+		Check("overlay init: no theater, the bare name (fix)", theaterType.Image == reinterpret_cast<SHPStruct *>(&bareRock));
+	}
 
 	array.Count = before;
 	for (OverlayTypeClass * type : {&theaterType, &genericType, &newTheaterType, &plainType, &missingType,

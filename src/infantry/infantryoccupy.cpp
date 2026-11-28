@@ -13,6 +13,7 @@
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "parasite/parasiteclass.h"
+#include "runtime/fixes.h"
 #include "spawn/slavemanagerclass.h"
 #include "tube/tubeclass.h"
 #include "types/technotypeclass.h"
@@ -132,10 +133,19 @@ int InfantryClass::IsCellOccupied(CellClass * destination, FacingType facing, in
 			if (!IsArmed()) { // slot 171
 				return MoveNo;
 			}
-			// Deliberate change: IsWallDestroyer reads the warhead through
-			// a missing weapon type; none counts as no wall destroyer here.
+			// IsWallDestroyer reads the warhead through the weapon type,
+			// which may be missing.
 			WeaponTypeClass const * const weapon = self->GetWeapon(0)->WeaponType; // slot 254
-			if (weapon == nullptr || !weapon->IsWallDestroyer()) { // 0x772AC0
+			if constexpr (Fixes::Enabled) {
+				// FIX InfantryWallNoWeapon: the executable asks a missing
+				// primary weapon type (null) whether it destroys walls
+				// (0x772AC0 reads its warhead through null); this counts
+				// none as no wall destroyer.
+				if (weapon == nullptr) {
+					return MoveNo;
+				}
+			}
+			if (!weapon->IsWallDestroyer()) { // 0x772AC0
 				return MoveNo;
 			}
 			worst = Owner->IsAlliedWith(destination->WallOwnerIndex) ? MoveFriendlyDestroyable : MoveDestroyable; // +0x50; 0x4F9A10
@@ -294,18 +304,20 @@ int InfantryClass::IsCellOccupied(CellClass * destination, FacingType facing, in
 		// A friend (or anything while the scenario is being set up).
 		switch (object->WhatAmI()) {
 		case AbstractType::Unit: {
-			// Deliberate change: the executable raises E_POINTER (0x7DC720)
-			// for a missing locomotor (+0x674); here such a unit counts as
-			// standing and as not jumping tracks.
+			// The executable raises E_POINTER (0x7DC720) for a missing
+			// locomotor (+0x674).
+			// FIX InfantryNullLocomotor, such a unit counts as standing and
+			// as not jumping tracks.
 			FootClass const * const unit = static_cast<FootClass const *>(object);
 			LocomotionClass * const locomotor = unit->Locomotor;
-			bool const moving = locomotor != nullptr && locomotor->Is_Moving(); // ILocomotion slot 4
+			bool const held = !Fixes::Enabled || locomotor != nullptr;
+			bool const moving = held && locomotor->Is_Moving(); // ILocomotion slot 4
 			if (!moving && unit->Destination == nullptr) { // +0x5A4
 				worst = AtLeast(worst, MoveTemporary);
 				break;
 			}
 			if (!unit->FrozenStill // +0x6B6
-				&& !(locomotor != nullptr && locomotor->Will_Jump_Tracks())) { // ILocomotion slot 41
+				&& !(held && locomotor->Will_Jump_Tracks())) { // ILocomotion slot 41
 				break;
 			}
 			worst = AtLeast(worst, MoveMovingBlock);
@@ -315,9 +327,10 @@ int InfantryClass::IsCellOccupied(CellClass * destination, FacingType facing, in
 		case AbstractType::Building:
 			return MoveNo;
 		case AbstractType::Infantry: {
-			// Deliberate change as for a unit: no locomotor is standing.
+			// As for a unit (FIX InfantryNullLocomotor: no locomotor is
+			// standing).
 			LocomotionClass * const locomotor = static_cast<FootClass const *>(object)->Locomotor;
-			if (locomotor == nullptr || !locomotor->Is_Moving()) {
+			if ((Fixes::Enabled && locomotor == nullptr) || !locomotor->Is_Moving()) {
 				++standing;
 			}
 			break;

@@ -10,6 +10,7 @@
 
 #include "game/gameoptionsclass.h"
 #include "platform/keyboard.h"
+#include "runtime/fixes.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
 
@@ -392,13 +393,19 @@ int main()
 	TestTaking(a, b, c);
 	TestHeldAndFocused(a, b, c);
 
-	// Deleted while hovered: forgotten (deliberate; the original keeps the
-	// pointer).
+	// Deleted while hovered: the executable keeps the pointer; FIX
+	// GadgetHoveredFreed forgets it.
+	GadgetClass const * goneAddress = nullptr;
 	{
 		Rec gone('g', 60, 0);
+		goneAddress = &gone;
 		GadgetClass::Hovered = &gone;
 	}
-	Check("deleted: not hovered", GadgetClass::Hovered == nullptr);
+	if constexpr (Fixes::Enabled) {
+		Check("deleted: not hovered (fix)", GadgetClass::Hovered == nullptr);
+	} else {
+		Check("deleted: still hovered (dangling)", GadgetClass::Hovered == goneAddress);
+	}
 
 	GadgetClass::LastList = nullptr;
 	GadgetClass::Hovered = nullptr;

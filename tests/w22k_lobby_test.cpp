@@ -22,6 +22,7 @@
 // VERIFIES 0x5E3010
 // VERIFIES 0x5E74E0
 // VERIFIES 0x5E2CD0
+#include "w24u_b_standins.h"
 #include "lobby/lobby.h"
 
 #include "file/rawfileclass.h"
@@ -34,6 +35,7 @@
 #include "runtime/pending.h"
 #include "runtime/refcountptr.h"
 #include "runtime/wstring.h"
+#include "runtime/fixes.h"
 #include "scenario/previewclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/multimission.h"
@@ -58,19 +60,6 @@
 #include <vector>
 
 namespace {
-
-// The ladder rules' option switches (ConflictTarget +0x3C) set through the
-// same `requires` guard the lobby reads them with (wave 23a merge).
-template<class T>
-void Set_Allowed_Options(T * rules, unsigned allowed)
-{
-	if constexpr (requires { rules->AllowedOptions; }) {
-		rules->AllowedOptions = allowed;
-	} else {
-		(void)rules;
-		NetShare::LadderOptionsStandIn = allowed;
-	}
-}
 
 int failures = 0;
 
@@ -366,11 +355,14 @@ void Test_Row_Node_Changed()
 	CheckIs("open to closed: no count", session.Config.AIPlayers, 42);
 	CheckIs("open to closed: slot kept", slots.Difficulties[4], 9);
 
-	// An id of no row: nothing.
-	Standard();
-	NetShare::Row_Node_Changed(Dialog, 0x500, &easySlot, 0);
-	CheckIs("no row: count kept", session.Config.AIPlayers, 7);
-	Check("no row: own row kept", session.OwnRow == 0);
+	// An id of no row: nothing (FIX LobbyRowNoRow; the executable takes it
+	// as row -1, writing before the rows and the AI slots).
+	if constexpr (Fixes::Enabled) {
+		Standard();
+		NetShare::Row_Node_Changed(Dialog, 0x500, &easySlot, 0);
+		CheckIs("no row: count kept (fix)", session.Config.AIPlayers, 7);
+		Check("no row: own row kept (fix)", session.OwnRow == 0);
+	}
 
 	// Observer mode: a computer player is refused; the combo shows the row's
 	// node again (open, item 0).
@@ -475,7 +467,11 @@ void Test_Choose_Scenario()
 	Standard();
 	Set_Maps();
 	ScenarioClass * const savedScenario = ScenarioClass::Instance;
-	ScenarioClass::Instance = nullptr;
+	// The executable copies the file name into the scenario unchecked (FIX
+	// LobbyScenarioNoInstance passes a null one over).
+	static ScenarioClass scenario;
+	scenario.FileName[0] = 0;
+	ScenarioClass::Instance = Fixes::Enabled ? nullptr : &scenario;
 
 	// -1: every field emptied, false.
 	session.unknown_8CC = 5;
@@ -499,6 +495,9 @@ void Test_Choose_Scenario()
 	Check("map 0: description", session.Config.MapDescription[0] == 'T' && session.Config.MapDescription[5] == 'e'
 		&& session.Config.MapDescription[6] == 0);
 	Check("map 0: tournament flag", session.unknown_8D0);
+	if constexpr (!Fixes::Enabled) {
+		Check("map 0: the scenario's file name", std::strcmp(scenario.FileName, "w22k_three.map") == 0);
+	}
 	CheckIs("map 0: players", session.ScenarioMaxPlayers, 3);
 	CheckIs("map 0: file size", session.unknown_8CC, static_cast<long long>(std::strlen(MapText)));
 
@@ -532,6 +531,11 @@ void Test_Apply_Session_Options()
 	SessionClass & session = SessionClass::Instance;
 	Standard();
 	Set_Maps();
+	// Choose_Scenario copies into the scenario unchecked (FIX
+	// LobbyScenarioNoInstance guards it): one scenario.
+	ScenarioClass * const savedScenario = ScenarioClass::Instance;
+	static ScenarioClass applyScenario;
+	ScenarioClass::Instance = &applyScenario;
 	MPGameModeClass::ModeList()->Clear();
 	TheMode.MPModeIndex = 1;
 	TheMode.Side = 4;
@@ -614,6 +618,7 @@ void Test_Apply_Session_Options()
 	WOL::GameTournament = 0;
 	NetShare::ObserverRow = -1;
 	MPGameModeClass::ModeList()->Clear();
+	ScenarioClass::Instance = savedScenario;
 }
 
 // --- the player list jump --------------------------------------------------------------
@@ -741,10 +746,10 @@ void Test_Show_Game_Options()
 	session.unknown_08 = 77;
 	// The real look-up (WOL::Ladder_Rules 0x7B0390, wave 22u): the
 	// campaign's one conflict refers to rules of key 77 (their +0x08,
-	// WorldDominationTour::ConflictTarget::Key).
-	auto * const ladder = new WorldDominationTour::ConflictTarget;
+	// WDTTerritory::Key; the lobby reads their switches at +0x3C).
+	auto * const ladder = new WDTTerritory;
 	ladder->Key = 77;
-	Set_Allowed_Options(ladder, 0x20000 | 0x20);
+	ladder->unknown_3C = 0x20000 | 0x20; // the option switches (+0x3C)
 	auto * const conflict = new WorldDominationTour::Conflict;
 	conflict->unknown_08.Assign(ladder);
 	rc_ptr<WorldDominationTour::Conflict> conflicts[1];

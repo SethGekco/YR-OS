@@ -135,7 +135,7 @@ struct SessionOptionsClass
 	// (?) Write's counterpart: the INI's section lookup reset (INIClass::
 	// Reset) and the options read from `section` of `ini`. The defaults:
 	// GameMode the first game mode's index (MPGameModeClass::FirstMode;
-	// 0 without one, a deliberate guard), ScenIndex 0, the rest the rules'
+	// read through null without one; see FIX SessionOptionsNoMode), ScenIndex 0, the rest the rules'
 	// (RulesClass::Instance: GameSpeed, Money, UnitCount, ShortGame,
 	// SuperWeaponsAllowed, BuildOffAlly, MCVRedeploys, Crates). Slot01 ..
 	// Slot07 as three integers each (INIClass::Read3Integers) into
@@ -175,14 +175,16 @@ struct SerialSettingsType
 static_assert(sizeof(SerialSettingsType) == 0x70);
 
 // (?) A phone book entry: its serial settings, then the name and the
-// number written before them ("%s|%s|%x|...", 0x83F384). Only the fields
-// read are declared; the number's length is not known. Named by behavior.
+// number written before them ("%s|%s|%x|...", 0x83F384). 0xB0 bytes: the
+// entry is allocated with 0xB0 and copied as 0x2C dwords (Edit_Entry,
+// 0x631500), so the number has 0x16 bytes. Named by behavior.
 struct PhoneEntryType
 {
 	SerialSettingsType Settings; // +0x00
 	WideChar Name[21] = {};      // +0x70  wide text (0x2A bytes); Write_Settings prints its bytes as narrow
-	char Number[0x20] = {};      // +0x9A
+	char Number[0x16] = {};      // +0x9A
 };
+static_assert(sizeof(PhoneEntryType) == 0xB0);
 
 // The multiplayer/session state (global instance at 0xA8B238). Only the
 // fields the converted functions read are declared; names from YRpp's

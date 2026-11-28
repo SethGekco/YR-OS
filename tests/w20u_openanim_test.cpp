@@ -28,6 +28,7 @@
 // VERIFIES 0x607FD0
 #include "w17s_dialogworld.h"
 
+#include "graphics/surface.h"
 #include "platform/sleep.h"
 #include "rules/rulesclass.h"
 #include "session/sessionclass.h"
@@ -218,6 +219,12 @@ struct Mouse : WWMouseClass
 
 int main()
 {
+	// The screens the slide (DrawCampaignMenuTransition) draws on and copies
+	// between: the executable reads them unchecked (FIX TransitionNoScreens).
+	static BSurface primaryScreen(640, 480);
+	static BSurface alternateScreen(640, 480);
+	DSurface::Primary = &primaryScreen;
+	DSurface::Alternate = &alternateScreen;
 	static RulesClass rules; // GUIMoveInSound read; no voices: nothing heard
 	RulesClass::Instance = &rules;
 	// The transition's pieces: empty rectangles, no button rows (as the

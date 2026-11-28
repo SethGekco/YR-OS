@@ -54,6 +54,7 @@ public:
 		file->Image.FirstColor[1] = static_cast<unsigned char>(color.G * 2);
 		file->Image.FirstColor[2] = static_cast<unsigned char>(color.B * 2);
 		file->Cells[0] = &file->Image;
+		LastFile = file;
 		auto * type = new IsometricTileTypeClass;
 		type->Image = reinterpret_cast<SHPStruct *>(&file->Header); // +0xA4
 		type->VariantCount = 1;                                      // +0x2F0
@@ -72,6 +73,17 @@ public:
 	// The clear tile (for cells without a tile) shows `color`.
 	void Clear(ColorStruct color) { IsometricTileTypeClass::ClearTile = Add(color); }
 
+	// The clear tile with no picture for its piece 0 (a null cell, the
+	// executable's own check): the missing piece's grey (60, 60, 60). A
+	// world without tiles needs one, since the executable reads the tile
+	// type and its file unchecked (FIX CellRadarColorBadTile only under
+	// Fixes).
+	void ClearMissing()
+	{
+		IsometricTileTypeClass::ClearTile = Add(ColorStruct{0, 0, 0});
+		LastFile->Cells[0] = nullptr;
+	}
+
 private:
 	struct File
 	{
@@ -89,6 +101,7 @@ private:
 	}
 
 	std::vector<IsometricTileTypeClass *> Types;
+	File * LastFile = nullptr;
 	IsometricTileTypeClass ** SavedItems;
 	int SavedCount;
 	int SavedCapacity;

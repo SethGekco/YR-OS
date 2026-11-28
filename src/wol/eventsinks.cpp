@@ -12,6 +12,7 @@
 #include "pending/seams_wol.h"
 #include "platform/wprintf.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "session/netsharechat.h"
 #include "session/sessionclass.h"
 #include "text/convert.h"
@@ -271,14 +272,34 @@ long WOL::CChatEventSink::OnMessageOfTheDay(int res, char * motd)
 	if (res < 0) {
 		return 0;
 	}
-	// Deliberate change: no text gives no lines (the executable's _strdup
-	// reads through null).
-	std::string copy = motd != nullptr ? motd : ""; // _strdup 0x7D5408; freed (0x7C93E8) at the end
+	// _strdup (0x7D5408) answers null for no text, and strtok given null
+	// goes on with the string it was last given (quirk kept: whatever the
+	// last tokenizing left, freed or not).
+	std::string copy;
+	char * start = nullptr;
+	if (motd != nullptr) {
+		copy = motd; // freed (0x7C93E8) at the end
+		start = copy.data();
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLMotdNoText: the executable's strtok goes on with the last
+		// string tokenized (perhaps freed: data C++ cannot reproduce) when
+		// there is no text; this gives no lines.
+		if (start == nullptr) {
+			start = copy.data();
+		}
+	}
 	WideChar line[0x400] = {};
-	for (char * token = std::strtok(copy.data(), "\n"); token != nullptr; token = std::strtok(nullptr, "\n")) { // 0x7C9CC2; 0x83F328
-		// Deliberate change: at most 1,023 characters (the frame's 2,048
-		// bytes; the executable widens without a limit).
-		CharToWideString(line, token, 0x3FF); // 0x735060
+	for (char * token = std::strtok(start, "\n"); token != nullptr; token = std::strtok(nullptr, "\n")) { // 0x7C9CC2; 0x83F328
+		// Widened without a limit into the frame's 2,048 bytes (quirk kept).
+		int limit = -1;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLMotdLineBound: the executable widens a line of any
+			// length into its 2,048 stack bytes; this stops at 1,023
+			// characters.
+			limit = 0x3FF;
+		}
+		CharToWideString(line, token, limit); // 0x735060
 		NetShare::Print_To_Chat_Output(ChatColor, line); // the line as the format
 	}
 	NetShare::Print_To_Chat_Output(ChatColor, W(u"\n")); // 0x830174
@@ -389,9 +410,15 @@ long WOL::CChatEventSink::OnChannelCreate(int res, TChannel * channel)
 	} else {
 		SessionClass const & session = SessionClass::Instance;
 		std::memset(static_cast<void *>(GameSeats), 0, sizeof(GameSeats)); // 0x250 words at 0xB76E40
-		// strcpy of the nick (0xB73E40, 0x7B5400), unbounded there.
-		// Deliberate guard: at most the seat's 19 characters.
-		std::strncpy(GameSeats[0].Name, InitialValues::g_b73e40.PeekBuffer(), sizeof(GameSeats[0].Name) - 1);
+		// strcpy of the nick (0xB73E40, 0x7B5400), unbounded (quirk kept).
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLChannelCreateSeatName: the executable's strcpy writes a
+			// nick longer than 19 characters past the seat's name; this cuts
+			// it.
+			std::strncpy(GameSeats[0].Name, InitialValues::g_b73e40.PeekBuffer(), sizeof(GameSeats[0].Name) - 1);
+		} else {
+			std::strcpy(GameSeats[0].Name, InitialValues::g_b73e40.PeekBuffer());
+		}
 		GameSeats[0].Side = session.idxSide;        // 0xB76E58; 0xA8B3AC
 		GameSeats[0].unknown_1C = 0;                // 0xB76E5C
 		GameSeats[0].Color = session.PlayerColor;   // 0xB76E54; 0xA8B394
@@ -489,27 +516,45 @@ void Name_Kicked_Channel(char const * name)
 {
 	char * const out = WOL::KickedChannelName; // 0xB785C0
 	std::memset(out, 0, sizeof(WOL::KickedChannelName)); // 0x10 words
-	// Deliberate guard: the sprintf calls are unbounded there; here the
-	// text is cut at 63 characters.
+	// The sprintf calls (0x7C8EF4) are unbounded (quirk kept).
+	// FIX WOLKickedNameBound: the executable's sprintf writes a longer
+	// name past KickedChannelName's 64 bytes; this cuts it at 63.
 	std::size_t const size = sizeof(WOL::KickedChannelName);
 	if (Game_strnicmp(name, "Lob_41_", 7) != 0) { // 0x7CD680; 0x84A214
-		std::snprintf(out, size, "%s", name); // 0x832904
+		if constexpr (Fixes::Enabled) {
+			std::snprintf(out, size, "%s", name); // 0x832904
+		} else {
+			std::sprintf(out, "%s", name);
+		}
 		return;
 	}
 	int const number = std::atoi(name + 7); // 0x7C9B72
 	int const lobby = number / 8; // C division, toward zero
 	int const index = number % 8; // C remainder, negative for a negative number
-	// Deliberate guard: a negative number reads the words before
-	// LobbyNames in the executable; here the name stays empty.
-	if (index < 0) {
-		return;
+	// A negative number reads a word before LobbyNames (quirk kept: the
+	// remainder is negative there).
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLKickedLobbyNegative: the executable formats the word before
+		// LobbyNames (0xB73E1C) for a negative lobby number, data C++
+		// cannot reproduce; this leaves the name empty.
+		if (index < 0) {
+			return;
+		}
 	}
 	// Quirk kept: the lobby's wide name goes through the narrow "%s".
 	std::string const shown = Wide_Bytes(WOL::LobbyNames[index]); // 0xB73E1C
 	if (lobby == 0) {
-		std::snprintf(out, size, "%s", shown.c_str());
+		if constexpr (Fixes::Enabled) {
+			std::snprintf(out, size, "%s", shown.c_str());
+		} else {
+			std::sprintf(out, "%s", shown.c_str());
+		}
 	} else {
-		std::snprintf(out, size, "%s %d", shown.c_str(), lobby + 1); // 0x84B120
+		if constexpr (Fixes::Enabled) {
+			std::snprintf(out, size, "%s %d", shown.c_str(), lobby + 1); // 0x84B120
+		} else {
+			std::sprintf(out, "%s %d", shown.c_str(), lobby + 1);
+		}
 	}
 }
 
@@ -823,10 +868,17 @@ long WOL::DownloadEventSinkObject::OnError(int error)
 long WOL::DownloadEventSinkObject::OnProgressUpdate(int bytesread, int totalsize, int, int timeleft)
 {
 	WideChar text[200] = {};
-	// Deliberate change: a total of 0 sets 0 (the executable divides by
-	// it).
+	// bytesread * 100 / totalsize, unsigned (div 0x7AD4AA: a total of 0 is
+	// a divide fault, quirk kept).
 	unsigned const total = static_cast<unsigned>(totalsize);
-	unsigned const percent = total != 0 ? static_cast<unsigned>(bytesread) * 100u / total : 0u;
+	unsigned percent = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLProgressZeroTotal: the executable divides by a total of 0
+		// (an integer divide fault); this sets 0.
+		percent = total != 0 ? static_cast<unsigned>(bytesread) * 100u / total : 0u;
+	} else {
+		percent = static_cast<unsigned>(bytesread) * 100u / total;
+	}
 	Platform::Send_Dialog_Item_Message(UI::GetTopDialog(), 0x5C6, 0x402, percent, 0); // SendDlgItemMessageA 0x7E1490; PBM_SETPOS
 	if (timeleft > 0) {
 		Format(text, 200, Wonline_Text("TXT_BYTES_W_TIME", 0x142F), bytesread, totalsize, timeleft);

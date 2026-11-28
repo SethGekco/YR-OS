@@ -1,4 +1,5 @@
 #include "super/chronoscreeneffect.h"
+#include "runtime/fixes.h"
 #include "super/lightningstorm.h"
 #include "super/nukeflash.h"
 #include "super/psydom.h"
@@ -884,9 +885,10 @@ void ChronoScreenEffect::DrawTwist(bool back)
 			TwistAngle = FPU::Chop_To_Float(angle);
 			TwistSpeed = FPU::Chop_To_Float(speed);
 		}
-		// Deliberate: a FullDuration of 0 (Start never leaves one) faults
-		// in the original; here the fade is 0.
-		int const alpha = FullDuration != 0 ? steps * 255 / FullDuration : 0;
+		// FIX ChronoTwistZeroDuration: the executable divides by a
+		// FullDuration of 0 (Start never leaves one; an integer divide
+		// error); this fades by 0 then.
+		int const alpha = Fixes::Enabled && FullDuration == 0 ? 0 : steps * 255 / FullDuration;
 		switch (Drawing::GetColorMode()) { // 0x4BBC90
 		case 1:
 			TwistPixels(target, source, alpha & 0xFFFF, width, height, targetSkip, sourcePitch, TwistLayout::Bits556);
@@ -1116,9 +1118,9 @@ long Read_Pointer(IStream * stream, T *& pointer)
 // The count (into a local the loop rereads), each entry appended as it is
 // read (AddItem, inline), then entries 0 to the count read swizzled. A
 // failed read answers at once (`stopped` set) without the swizzles; the
-// answer otherwise is the last read's. Deliberate change: the swizzles stop
-// at the list's count (the executable would hand over words past it when
-// an AddItem failed).
+// answer otherwise is the last read's. The executable hands over words
+// past the list's count when an AddItem failed (the fix
+// LightningLoadSwizzleBound, noted in Load, stops at the count).
 long Read_Animations(IStream * stream, DynamicVectorClass<AnimClass const *> & list, bool & stopped)
 {
 	stopped = true;
@@ -1136,7 +1138,7 @@ long Read_Animations(IStream * stream, DynamicVectorClass<AnimClass const *> & l
 		}
 		list.AddItem(TriggerImage::FromId<AnimClass const>(TriggerImage::Get32(entry, 0)));
 	}
-	for (int i = 0; i < total && i < list.Count; ++i) {
+	for (int i = 0; i < total && (!Fixes::Enabled || i < list.Count); ++i) {
 		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(const_cast<AnimClass **>(&list.Items[i])));
 	}
 	stopped = false;
@@ -1168,6 +1170,9 @@ long LightningStorm::Load(IStream * stream)
 		return result;
 	}
 	bool stopped = false;
+	// FIX LightningLoadSwizzleBound: the executable swizzles the read
+	// count of entries, words past a list's count (out of the array) when
+	// an AddItem failed; this stops at the count.
 	result = Read_Animations(stream, CloudsManifesting, stopped); // 0xA9FA60
 	if (stopped) {
 		return result;

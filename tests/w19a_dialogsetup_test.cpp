@@ -30,6 +30,7 @@
 #include "bitfont/bitfont.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "text/stringtable.h"
 #include "ui/ui.h"
 
@@ -531,12 +532,15 @@ void TestScale()
 	Check(OwnerDraw::ScaleControl(W19a::Handle(1), 0) == 1, "scale: 1");
 	CheckLog(W19a::Since(mark), "move w1 65,35 30x10 1\n", "scale: measured from the screen, not again");
 
-	// No measure (no dialog made): nothing moved (deliberate guard).
-	OwnerDraw::ScaleBaseWidth = 0;
-	Platform::CreateDialogParamHandler = nullptr;
-	std::size_t const before = W19a::Log.size();
-	Check(OwnerDraw::ScaleControl(W19a::Handle(1), 1) == 1, "scale: no base, 1");
-	CheckLog(W19a::Since(before), "destroy null\n", "scale: no base, no move");
+	if constexpr (Fixes::Enabled) {
+		// No measure (no dialog made): nothing moved (FIX
+		// ScaleControlZeroBase: the executable divides by zero).
+		OwnerDraw::ScaleBaseWidth = 0;
+		Platform::CreateDialogParamHandler = nullptr;
+		std::size_t const before = W19a::Log.size();
+		Check(OwnerDraw::ScaleControl(W19a::Handle(1), 1) == 1, "scale: no base, 1");
+		CheckLog(W19a::Since(before), "destroy null\n", "scale: no base, no move");
+	}
 	W19a::Uninstall();
 	OwnerDraw::ScaleBaseWidth = 0;
 	OwnerDraw::ScaleBaseHeight = 0;

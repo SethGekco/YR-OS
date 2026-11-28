@@ -14,6 +14,7 @@
 #include "w19l_callbackprobe.h"
 
 #include "ipx/ipxaddressclass.h"
+#include "runtime/fixes.h"
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "session/nodenametype.h"
@@ -67,9 +68,14 @@ struct Channel : IPXGlobalConnClass
 		}
 		int const command = Answers.front();
 		Answers.pop_front();
-		std::memset(buf, 0, 0x1C7);
+		// Send_Remote_File takes the answers into a 0x1B8-byte buffer
+		// while offering 0x1C7 (FIX SendFileAckBuffer): a whole packet
+		// overwrites the registers saved above it in the executable, so
+		// the answers fill only that buffer unless Fixes is on.
+		int const size = Fixes::Enabled ? 0x1C7 : 0x1B8;
+		std::memset(buf, 0, size);
 		std::memcpy(buf, &command, sizeof command);
-		*buflen = 0x1C7;
+		*buflen = size;
 		std::memcpy(address, Nodes[1].Address, sizeof *address);
 		*productid = 0xAA04;
 		return 1;
@@ -112,28 +118,56 @@ std::vector<unsigned char> Contents()
 	return bytes;
 }
 
-std::vector<unsigned char> Info()
+// A byte the executable never writes into its stack packet: whatever its
+// stack held (FIX SendFilePacketsZeroed zeroes it), so the default build
+// does not compare it.
+constexpr int Unwritten = -1;
+
+void Put(std::vector<int> & packet, std::size_t at, void const * bytes, std::size_t count)
 {
-	std::vector<unsigned char> info(0x1C7, 0);
-	info[0] = 0x11;
-	std::memcpy(info.data() + 4, "me", 3);
+	for (std::size_t i = 0; i < count; ++i) {
+		packet[at + i] = static_cast<unsigned char const *>(bytes)[i];
+	}
+}
+
+bool Same(std::vector<unsigned char> const & sent, std::vector<int> const & expected)
+{
+	if (sent.size() != expected.size()) {
+		return false;
+	}
+	for (std::size_t i = 0; i < sent.size(); ++i) {
+		int const want = expected[i] == Unwritten ? (Fixes::Enabled ? 0 : Unwritten) : expected[i];
+		if (want != Unwritten && sent[i] != want) {
+			return false;
+		}
+	}
+	return true;
+}
+
+std::vector<int> Info()
+{
+	std::vector<int> info(0x1C7, Unwritten);
+	int const command = 0x11;
+	Put(info, 0, &command, 4);
+	Put(info, 4, "me", 3);
 	int const size = 200;
-	std::memcpy(info.data() + 0xAF, &size, 4);
-	std::memcpy(info.data() + 0xB3, "w21u.bin", 9);
+	Put(info, 0xAF, &size, 4);
+	Put(info, 0xB3, "w21u.bin", 9);
 	return info;
 }
 
-std::vector<unsigned char> Chunk(int index, std::vector<unsigned char> const & file)
+std::vector<int> Chunk(int index, std::vector<unsigned char> const & file)
 {
-	std::vector<unsigned char> chunk(0xDC, 0);
-	chunk[0] = 0x12;
-	std::memcpy(chunk.data() + 4, "me", 3);
-	chunk[0x18] = static_cast<unsigned char>(index);
+	std::vector<int> chunk(0xDC, Unwritten);
+	int const command = 0x12;
+	Put(chunk, 0, &command, 4);
+	Put(chunk, 4, "me", 3);
 	int const length = index == 0 ? 0xC0 : 8;
-	chunk[0x1A] = static_cast<unsigned char>(length);
+	unsigned short const words[2] = {static_cast<unsigned short>(index), static_cast<unsigned short>(length)};
+	Put(chunk, 0x18, words, 4);
 	// The second chunk's buffer keeps the first's bytes past its 8.
-	std::memcpy(chunk.data() + 0x1C, file.data(), 0xC0);
-	std::memcpy(chunk.data() + 0x1C, file.data() + index * 0xC0, static_cast<std::size_t>(length));
+	Put(chunk, 0x1C, file.data(), 0xC0);
+	Put(chunk, 0x1C, file.data() + index * 0xC0, static_cast<std::size_t>(length));
 	return chunk;
 }
 
@@ -162,12 +196,12 @@ void TestListed()
 	std::vector<Sent> const & sends = channel->Sends;
 	Check("listed: six sends", sends.size() == 6);
 	if (sends.size() == 6) {
-		Check("listed: the announcement to cat, then ann", sends[0].Bytes == Info() && sends[0].Host == 4
-			&& sends[1].Bytes == Info() && sends[1].Host == 2);
-		Check("listed: the first chunk", sends[2].Bytes == Chunk(0, file) && sends[2].Host == 4
-			&& sends[3].Bytes == Chunk(0, file) && sends[3].Host == 2);
-		Check("listed: the second chunk, the first's bytes after its own", sends[4].Bytes == Chunk(1, file)
-			&& sends[4].Host == 4 && sends[5].Bytes == Chunk(1, file) && sends[5].Host == 2);
+		Check("listed: the announcement to cat, then ann", Same(sends[0].Bytes, Info()) && sends[0].Host == 4
+			&& Same(sends[1].Bytes, Info()) && sends[1].Host == 2);
+		Check("listed: the first chunk", Same(sends[2].Bytes, Chunk(0, file)) && sends[2].Host == 4
+			&& Same(sends[3].Bytes, Chunk(0, file)) && sends[3].Host == 2);
+		Check("listed: the second chunk, the first's bytes after its own", Same(sends[4].Bytes, Chunk(1, file))
+			&& sends[4].Host == 4 && Same(sends[5].Bytes, Chunk(1, file)) && sends[5].Host == 2);
 	}
 	Check("listed: three answers read", channel->Answers.empty() && channel->Asked == 3);
 

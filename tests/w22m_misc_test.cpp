@@ -9,8 +9,8 @@
 //    template found: Process answers false after mode 2 was set).
 //  - HouseTypeClass::ConstructNoInit (0x511650): AbstractTypeClass's
 //    (the UI name from its label), the veteran lists kept.
-//  - HSV_Is_Equal (0x5175D0): the three bytes compared (the executable
-//    loops forever; deliberate change).
+//  - HSV_Is_Equal (0x5175D0): the executable loops forever; only FIX
+//    HSVEqualHang (the three bytes compared) is run.
 // Expected values by hand from the disassembly.
 // VERIFIES 0x559C20
 // VERIFIES 0x597730
@@ -21,6 +21,7 @@
 #include "mapseed/mapseedclass.h"
 #include "platform/findfile.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "ui/loadoptionsclass.h"
 
 #include <cstdint>
@@ -230,11 +231,14 @@ void TestNoInit()
 
 void TestHSV()
 {
-	HSVColor const a{10, 20, 30};
-	Check("hsv: equal", HSV_Is_Equal(a, HSVColor{10, 20, 30}));
-	Check("hsv: hue", !HSV_Is_Equal(a, HSVColor{11, 20, 30}));
-	Check("hsv: saturation", !HSV_Is_Equal(a, HSVColor{10, 21, 30}));
-	Check("hsv: value", !HSV_Is_Equal(a, HSVColor{10, 20, 31}));
+	// The executable hangs (`jmp $`); only FIX HSVEqualHang answers.
+	if constexpr (Fixes::Enabled) {
+		HSVColor const a{10, 20, 30};
+		Check("hsv: equal (fix)", HSV_Is_Equal(a, HSVColor{10, 20, 30}));
+		Check("hsv: hue (fix)", !HSV_Is_Equal(a, HSVColor{11, 20, 30}));
+		Check("hsv: saturation (fix)", !HSV_Is_Equal(a, HSVColor{10, 21, 30}));
+		Check("hsv: value (fix)", !HSV_Is_Equal(a, HSVColor{10, 20, 31}));
+	}
 }
 
 } // namespace

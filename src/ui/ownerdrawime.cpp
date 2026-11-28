@@ -3,6 +3,7 @@
 #include "game/globals.h"
 #include "platform/com.h"
 #include "platform/ime.h"
+#include "runtime/fixes.h"
 #include "ui/webbrowser.h"
 
 #include <cstring>
@@ -75,10 +76,11 @@ void OwnerDraw::UpdateIMECompositionString()
 	if (count <= 0) {
 		return;
 	}
-	// Deliberate guard: IMM32 never answers more than the 0x200 bytes it
-	// was given; a longer answer is cut there instead of writing past the
-	// buffer.
-	bytes[count < 0x200 ? count : 0x200] = '\0';
+	// FIX ImeCompositionBound: the executable ends the text at the count
+	// IMM32 answers unchecked, past its buffer for an answer longer than
+	// the 0x200 bytes it was given (IMM32 never gives one); this cuts it
+	// there.
+	bytes[!Fixes::Enabled || count < 0x200 ? count : 0x200] = '\0';
 	int const widened = Platform::Multi_Byte_To_Wide(bytes, -1, IMECompositionString, 0x100); // CP_ACP
 	IMECompositionString[0x100] = 0;
 	int length;

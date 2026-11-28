@@ -2,24 +2,30 @@
 
 #include "housetype/housetypeclass.h"
 #include "platform/stricmp.h"
+#include "runtime/fixes.h"
 #include "text/convert.h"
 
 #include <cstring>
 
 namespace {
 
-// The executable copies the narrowed name unbounded (strcpy) into the
-// 20-byte field, a longer name running on over the house, colour and the
-// next fields. Deliberate: cut to 19 characters here.
-void CopyName(char (&field)[0x14], WideChar const * text)
+// The executable copies the narrowed name unbounded (strcpy in line) into
+// the 20-byte field, a longer name running on over the house, colour and
+// the next fields (FIX CoopNameBound and CoopNameBoundConstruct in the
+// callers cut it).
+void CopyName(char (&field)[0x14], WideChar const * text, bool bounded)
 {
 	if (text == nullptr) {
 		field[0] = '\0';
 		return;
 	}
 	char const * const narrow = WideToCharRing(text); // 0x7350C0
-	std::strncpy(field, narrow, sizeof(field) - 1);
-	field[sizeof(field) - 1] = '\0';
+	if (bounded) {
+		std::strncpy(field, narrow, sizeof(field) - 1);
+		field[sizeof(field) - 1] = '\0';
+		return;
+	}
+	std::strcpy(field, narrow); // unbounded
 }
 
 } // namespace
@@ -37,8 +43,11 @@ CoopCampaignClass::CoopCampaignClass(WideChar const * player1, WideChar const * 
 {
 	// The names first (as SetPlayerNames), then the same fields as the
 	// plain constructor.
-	CopyName(Player1Name, player1);
-	CopyName(Player2Name, player2);
+	// FIX CoopNameBoundConstruct: the executable strcpy's each narrowed
+	// name unbounded into its 20-byte field (a longer name runs on over the
+	// next fields); this cuts it to 19 characters.
+	CopyName(Player1Name, player1, Fixes::Enabled);
+	CopyName(Player2Name, player2, Fixes::Enabled);
 }
 
 // gamemd 0x49B720 CoopCampaignClass::~CoopCampaignClass() (?)
@@ -55,8 +64,11 @@ CoopCampaignClass::~CoopCampaignClass()
 // gamemd 0x49B760 CoopCampaignClass::SetPlayerNames(WideChar const *, WideChar const *) (?)
 void CoopCampaignClass::SetPlayerNames(WideChar const * player1, WideChar const * player2)
 {
-	CopyName(Player1Name, player1); // +0x00
-	CopyName(Player2Name, player2); // +0x1C
+	// FIX CoopNameBound: the executable strcpy's each narrowed name
+	// unbounded into its 20-byte field (a longer name runs on over the
+	// house, colour and the next fields); this cuts it to 19 characters.
+	CopyName(Player1Name, player1, Fixes::Enabled); // +0x00
+	CopyName(Player2Name, player2, Fixes::Enabled); // +0x1C
 }
 
 // gamemd 0x49BC80 CoopCampaignClass::GetCampaignIndex(int &) const (?)
@@ -111,10 +123,12 @@ bool CoopCampaignClass::GetMapName(char *& result, int index) const
 // gamemd 0x49D9F0 CoopCampaignClass::FindHouseIndex(char const *) (?)
 int CoopCampaignClass::FindHouseIndex(char const * name)
 {
-	// The executable compares a null name with "<random>" before it looks
-	// at it (a fault); null answers none here.
-	if (name == nullptr) {
-		return -1;
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopFindHouseNullName: the executable compares a null name
+		// with "<random>" (a fault); this answers none (-1).
+		if (name == nullptr) {
+			return -1;
+		}
 	}
 	if (Platform_Stricmp(name, "<random>") == 0) { // 0x7C8D20; 0x81C008
 		return -2;

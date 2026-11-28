@@ -19,6 +19,7 @@
 // VERIFIES 0x77BA00
 // VERIFIES 0x780D90
 #include "game/initialvalues.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/multimission.h"
 #include "session/sessionclass.h"
@@ -147,7 +148,11 @@ void TestChannelListRequests()
 		Check("failed: false", !WOL::Request_Channel_List(7, true));
 		Check("the asks", chat.ListAsks == std::vector<std::pair<int, int>>{{0x29, 1}, {5, 0}, {7, 1}});
 	}
-	Check("no chat: false", !WOL::Request_Channel_List(9, false));
+	if constexpr (Fixes::Enabled) {
+		// The executable asks through the null chat object (FIX
+		// WOLChannelListNullChat).
+		Check("no chat: false", !WOL::Request_Channel_List(9, false));
+	}
 	Check("the requests, oldest first", WOL::ChannelListRequests.Count == 2
 		&& WOL::ChannelListRequests.Items[0] == 0x29 && WOL::ChannelListRequests.Items[1] == 5
 		&& WOL::ChannelListRequests.Capacity == 10);

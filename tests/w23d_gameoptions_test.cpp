@@ -21,6 +21,7 @@
 #include "game/gameoptionsclass.h"
 #include "ini/cciniclass.h"
 #include "movie/movie.h"
+#include "runtime/fixes.h"
 #include "techno/technoclass.h"
 #include "text/stringtable.h"
 #include "theme/themeclass.h"
@@ -224,10 +225,13 @@ void TestCode()
 	Check("code: HELLO", Command_Line_Code("HELLO") == 428070095);
 	Check("code: lower case and a blank", Command_Line_Code("secret password x") == -188372189);
 	Check("code: twenty letters, no pad", Command_Line_Code("ABCDEFGHIJKLMNOPQRST") == 1382758138);
-	char longest[200];
-	std::memset(longest, 'a', sizeof longest);
-	longest[199] = 0;
-	Check("code: cut at 127, padded to 128", Command_Line_Code(longest) == -2014207218);
+	if constexpr (Fixes::Enabled) {
+		// The executable writes the pad end mark over its return address.
+		char longest[200];
+		std::memset(longest, 'a', sizeof longest);
+		longest[199] = 0;
+		Check("code: cut at 127, padded to 128 (fix)", Command_Line_Code(longest) == -2014207218);
+	}
 }
 
 } // namespace

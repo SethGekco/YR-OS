@@ -15,6 +15,7 @@
 // wolinfoMD.ini).
 // VERIFIES 0x7A3100
 // VERIFIES 0x7A3D90
+#include "w24u_b_standins.h"
 #include "game/initialvalues.h"
 #include "platform/window.h"
 #include "session/wol.h"

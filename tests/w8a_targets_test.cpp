@@ -120,13 +120,13 @@ void TestFootStun()
 		Check("foot stun held: stays, deselected", held.Disappears == 0 && !held.IsSelected);
 		held.Locomotor = nullptr;
 	}
-	// Without a locomotor nothing is stopped (the project's deliberate
-	// change in StopMoving); the rest happens.
-	{
+	// FIX FootStopNoLocomotor: without a locomotor nothing is stopped;
+	// the rest happens (the executable raises a COM error in StopMoving).
+	if constexpr (Fixes::Enabled) {
 		FakeFoot foot(AbstractType::Unit);
 		foot.PathDirections[0] = 2;
 		foot.FootClass::Stun();
-		Check("foot stun: no locomotor", foot.PathDirections[0] == -1 && foot.DestinationsSet == 2
+		Check("foot stun: no locomotor (fix)", foot.PathDirections[0] == -1 && foot.DestinationsSet == 2
 			&& foot.Disappears == 1);
 	}
 }

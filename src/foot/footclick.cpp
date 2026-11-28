@@ -18,6 +18,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "target/targetclass.h"
@@ -88,40 +89,9 @@ CoordStruct OnFloor(CellStruct const & cell)
 	return coords;
 }
 
-// The MoveFlash animation at the middle of `cell` (on the floor). In a
-// network game (neither a campaign nor a skirmish) it is this computer's
-// alone: the scenario's last unique id (+0x214) is -3 while it is made,
-// so it gets the id -2, it moves from AnimClass::Array to the list at
-// 0xA83E00 (FindItemIndex and RemoveItem, AddItem, in line), and the
-// type's YSortAdjust (+0x340) is set to -5000 for good (kept). Deliberate
-// guard: without a MoveFlash type there is no flash (the executable makes
-// one that removes itself, and writes through the null type in a network
-// game).
-void ShowMoveFlash(CellStruct const & cell)
-{
-	CoordStruct const at = OnFloor(cell);
-	AnimTypeClass * const type = RulesClass::Instance->MoveFlash; // 0x8871E0, +0xBB4
-	if (type == nullptr) {
-		return;
-	}
-	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230
-	int const mode = SessionClass::Instance.GameMode;         // 0xA8B238
-	bool const local = mode != static_cast<int>(GameMode::Campaign) && mode != static_cast<int>(GameMode::Skirmish);
-	int const lastId = scenario->UniqueID; // +0x214
-	if (local) {
-		scenario->UniqueID = -3;
-		type->YSortAdjust = -5000; // 0xFFFFEC78
-	}
-	AnimClass * const flash = new AnimClass(type, at, 0, 1, 0x600, 0, false); // 0x421EA0
-	if (local) {
-		scenario->UniqueID = lastId;
-		int const index = AnimClass::Array.FindItemIndex(flash); // 0xA8E9A8, slot 4
-		if (index != -1 && index < AnimClass::Array.Count) {
-			AnimClass::Array.RemoveItem(index);
-		}
-		InitialValues::g_a83e00.AddItem(flash); // 0xA83E00
-	}
-}
+// The MoveFlash animation at the middle of `cell` (defined below
+// CellClickedAction, its caller).
+void ShowMoveFlash(CellStruct const & cell);
 
 } // namespace
 
@@ -141,10 +111,20 @@ bool FootClass::ObjectClickedAction(int action, ObjectClass * target, bool unkno
 		if (!IsActive() || !IsControllable()) { // slots 39, 40
 			return false;
 		}
-		// Deliberate guard: the executable asks a null object its kind.
 		if (((WhatAmI() == AbstractType::Infantry && static_cast<InfantryClass *>(this)->Type->C4) // slot 11; +0x6C0, +0xEC2
 				|| HasAbility(AbilityC4)) // 0x70D0D0
-			&& target != nullptr && target->WhatAmI() == AbstractType::Building
+			&& [target]() {
+				if constexpr (Fixes::Enabled) {
+					// FIX FootClickNoObject: the executable asks a null
+					// object its kind here (GuardArea with C4) and reads
+					// its position (NoMove, Move, AttackMoveNav); this
+					// takes it as no building and orders no move (false).
+					if (target == nullptr) {
+						return false;
+					}
+				}
+				return target->WhatAmI() == AbstractType::Building; // slot 11
+			}()
 			&& !Owner->IsAlliedWith(target)) { // +0x21C; 0x4F9A90
 			ClickedMission(Mission::Sabotage, nullptr, target, nullptr); // slot 222
 			return true;
@@ -228,11 +208,13 @@ bool FootClass::ObjectClickedAction(int action, ObjectClass * target, bool unkno
 	}
 
 	// NoMove, Move and AttackMoveNav: the foot is sent to the object, or to
-	// a cell near it. Deliberate guards: the executable reads a null
-	// object's position; here nothing is ordered and the answer is false.
+	// a cell near it. The executable reads a null object's position.
 	if (action == ActionNoMove) {
-		if (target == nullptr) {
-			return false;
+		if constexpr (Fixes::Enabled) {
+			// FIX FootClickNoObject (as above)
+			if (target == nullptr) {
+				return false;
+			}
 		}
 		// A shrouded object is no destination for a type that may not move
 		// into the shroud.
@@ -245,8 +227,11 @@ bool FootClass::ObjectClickedAction(int action, ObjectClass * target, bool unkno
 	if (!IsControllable()) { // slot 40
 		return false;
 	}
-	if (target == nullptr) {
-		return false;
+	if constexpr (Fixes::Enabled) {
+		// FIX FootClickNoObject (as above)
+		if (target == nullptr) {
+			return false;
+		}
 	}
 
 	AbstractClass * destination = target;
@@ -491,17 +476,24 @@ bool FootClass::CellClickedAction(int, CellStruct * cell, CellStruct * cell2, bo
 	case ActionEnterTunnel: {
 		// To the cell beyond the far end of the tube: the far end's tube
 		// (the one of the exit cell) faces away by its ExitFace (+0x2C),
-		// the step AdjacentCell[(ExitFace - 4) & 7] (0x89F688). Deliberate
-		// guard: a cell or exit without a tube (read through in the
-		// executable) orders nothing.
+		// the step AdjacentCell[(ExitFace - 4) & 7] (0x89F688). The
+		// executable reads through a missing tube of the cell or the exit.
 		TubeClass const * const tube = map.GetCellAt(*cell)->GetTunnel(); // 0x484F20
-		if (tube == nullptr) {
-			return true;
+		if constexpr (Fixes::Enabled) {
+			// FIX FootClickNoTube: the executable reads the exit cell or
+			// the ExitFace through a missing tube; this orders nothing
+			// (true).
+			if (tube == nullptr) {
+				return true;
+			}
 		}
 		CellStruct const exit = tube->ExitCell; // +0x28
 		TubeClass const * const far = map.GetCellAt(exit)->GetTunnel();
-		if (far == nullptr) {
-			return true;
+		if constexpr (Fixes::Enabled) {
+			// FIX FootClickNoTube (as above)
+			if (far == nullptr) {
+				return true;
+			}
 		}
 		CellStruct const & step = Unsorted::AdjacentCell[(far->ExitFace - 4) & 7];
 		CellStruct const beyond{static_cast<short>(exit.X + step.X), static_cast<short>(exit.Y + step.Y)};
@@ -512,3 +504,46 @@ bool FootClass::CellClickedAction(int, CellStruct * cell, CellStruct * cell2, bo
 		return true;
 	}
 }
+
+namespace {
+
+// The MoveFlash animation at the middle of `cell` (on the floor). In a
+// network game (neither a campaign nor a skirmish) it is this computer's
+// alone: the scenario's last unique id (+0x214) is -3 while it is made,
+// so it gets the id -2, it moves from AnimClass::Array to the list at
+// 0xA83E00 (FindItemIndex and RemoveItem, AddItem, in line), and the
+// type's YSortAdjust (+0x340) is set to -5000 for good (kept). Without a
+// MoveFlash type the executable makes a flash that removes itself, and in
+// a network game writes through the null type.
+void ShowMoveFlash(CellStruct const & cell)
+{
+	CoordStruct const at = OnFloor(cell);
+	AnimTypeClass * const type = RulesClass::Instance->MoveFlash; // 0x8871E0, +0xBB4
+	if constexpr (Fixes::Enabled) {
+		// FIX FootClickNoFlash: the executable makes a flash of no type
+		// (one that removes itself) and in a network game writes the
+		// YSortAdjust through the null type; this makes no flash.
+		if (type == nullptr) {
+			return;
+		}
+	}
+	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230
+	int const mode = SessionClass::Instance.GameMode;         // 0xA8B238
+	bool const local = mode != static_cast<int>(GameMode::Campaign) && mode != static_cast<int>(GameMode::Skirmish);
+	int const lastId = scenario->UniqueID; // +0x214
+	if (local) {
+		scenario->UniqueID = -3;
+		type->YSortAdjust = -5000; // 0xFFFFEC78
+	}
+	AnimClass * const flash = new AnimClass(type, at, 0, 1, 0x600, 0, false); // 0x421EA0
+	if (local) {
+		scenario->UniqueID = lastId;
+		int const index = AnimClass::Array.FindItemIndex(flash); // 0xA8E9A8, slot 4
+		if (index != -1 && index < AnimClass::Array.Count) {
+			AnimClass::Array.RemoveItem(index);
+		}
+		InitialValues::g_a83e00.AddItem(flash); // 0xA83E00
+	}
+}
+
+} // namespace

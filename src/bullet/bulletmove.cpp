@@ -9,6 +9,7 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
@@ -66,13 +67,20 @@ bool BulletClass::MoveTo(CoordStruct const & where, Vector3D<double> const & vel
 		float const distance = FPU::Chop_To_Float(Math::sqrt(SumOfSquares(dx, dy, dz)));
 		Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230 +0x218
 		int const spread = random.RandomRanged(0, RulesClass::Instance->BallisticScatter << 1); // +0x1734
-		// Deliberate change: a projectile without a weapon type, or a
-		// weapon with Range 0, gets no scatter (the executable reads
-		// through null, or divides by zero).
+		// The spread times the distance over the weapon's Range (+0x130;
+		// +0xB4), read unchecked.
 		int scatter = 0;
 		int const product = static_cast<int>(static_cast<unsigned>(spread) * static_cast<unsigned>(FPU::Ftol(distance)));
-		if (WeaponType != nullptr && WeaponType->Range != 0 // +0x130; +0xB4
-			&& !(product == INT32_MIN && WeaponType->Range == -1)) {
+		bool divide = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX FlakScatterNoWeapon: the executable reads Range through a
+			// missing weapon type, or divides by a Range of 0 (or the most
+			// negative product by -1: idiv, a fault); this gives no
+			// scatter then.
+			divide = WeaponType != nullptr && WeaponType->Range != 0
+				&& !(product == INT32_MIN && WeaponType->Range == -1);
+		}
+		if (divide) {
 			scatter = product / WeaponType->Range;
 		}
 		// A random direction: the number as a part of a turn less a

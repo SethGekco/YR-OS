@@ -132,9 +132,20 @@ int main()
 		UI::DialogStack[0] = UI::DialogStackEntry{&Setup, 0xBC};
 		std::strcpy(NetShare::OptionsText, "seen");
 		NetShare::OldOptionsText[0] = 0;
+		// The rows closed (the executable reads an empty row's null node
+		// when it refreshes the rows).
+		NodeNameType shut{};
+		NetShare::ClosedSlot = &shut;
+		for (NodeNameType *& row : SessionClass::Instance.PlayerRowNodes) {
+			row = &shut;
+		}
 		WOL::Refresh_Lobby_Lists_Plain();
 		Check("plain: a setup dialog's rows refreshed without full", std::strcmp(NetShare::OldOptionsText, "seen") == 0
 			&& ListMessages.empty());
+		for (NodeNameType *& row : SessionClass::Instance.PlayerRowNodes) {
+			row = nullptr;
+		}
+		NetShare::ClosedSlot = nullptr;
 		UI::DialogStack[0] = UI::DialogStackEntry{};
 		UI::DialogCount = 0;
 		Platform::DialogItemHandler = items;

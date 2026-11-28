@@ -37,6 +37,7 @@
 // VERIFIES 0x5EDD00
 #include "w19l_callbackprobe.h"
 #include "w19n_fakechat.h"
+#include "w13s_ddraw.h"
 
 #include "game/game.h"
 #include "game/globals.h"
@@ -75,6 +76,7 @@
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -766,8 +768,25 @@ std::vector<unsigned char> Preview_File()
 	return file;
 }
 
+// The preview's picture (the DSurface constructor, 0x4BA5A0) asks
+// DirectDraw for a surface unchecked (a null DirectDraw object faults in
+// the executable): this one makes a host-memory surface of the size asked.
+struct MakingDirectDraw : Platform::IDirectDraw
+{
+	int CreateSurface(Platform::DDSurfaceDesc * desc, Platform::IDirectDrawSurface ** surface, void *) override
+	{
+		Made.push_back(std::make_unique<FakeDDSurface>(static_cast<int>(desc->Width), static_cast<int>(desc->Height)));
+		*surface = Made.back().get();
+		return Platform::DD_OK;
+	}
+	std::vector<std::unique_ptr<FakeDDSurface>> Made;
+};
+
 void Test_Preview_Ready()
 {
+	static MakingDirectDraw directDraw;
+	Platform::IDirectDraw * const savedDirectDraw = Platform::DirectDraw;
+	Platform::DirectDraw = &directDraw;
 	// 0x19 outside the guest's lobby dialog: nothing asked.
 	Reset();
 	Three_Nodes();
@@ -805,6 +824,7 @@ void Test_Preview_Ready()
 	Check("preview ready: everything read", channel->Queue.empty());
 	SessionClass::Instance.InLobby = false;
 	std::remove("W22MPREV.BIN");
+	Platform::DirectDraw = savedDirectDraw;
 }
 
 void Test_Preview_Asked()

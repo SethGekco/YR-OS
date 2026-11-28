@@ -12,6 +12,7 @@
 #include "graphics/abuffer.h"
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
+#include "runtime/fixes.h"
 #include "w13s_ddraw.h"
 
 #include <cstdio>
@@ -195,15 +196,17 @@ void Loops()
 			{5, 11, 0x938B}},
 		{}));
 
-	// Deliberate guard: intensity 2 indexes the falloff table past its end
-	// in the original; clamped to 256 here.
-	Reset(0);
-	Check("bright", Draw(2, 12, 9, 13, 0, 0, false, true, true, true, 2.0f));
-	Check("bright pixels", Matches("bright", 0,
-		{{3, 13, 0xCB26}, {4, 13, 0xCB26}, {5, 13, 0xCB26}, {6, 13, 0xCB26}, {7, 13, 0x8A24}, {8, 13, 0x6183},
-			{9, 13, 0x5962}, {4, 14, 0x5962}, {5, 14, 0x6183}, {6, 14, 0x8204}, {7, 14, 0xCB26}, {8, 14, 0xCB26},
-			{9, 14, 0xCB26}},
-		{}));
+	if constexpr (Fixes::Enabled) {
+		// FIX SubtractiveFalloffBound: intensity 2 indexes the falloff
+		// table past its end in the executable; clamped to 256 here.
+		Reset(0);
+		Check("bright", Draw(2, 12, 9, 13, 0, 0, false, true, true, true, 2.0f));
+		Check("bright pixels", Matches("bright", 0,
+			{{3, 13, 0xCB26}, {4, 13, 0xCB26}, {5, 13, 0xCB26}, {6, 13, 0xCB26}, {7, 13, 0x8A24}, {8, 13, 0x6183},
+				{9, 13, 0x5962}, {4, 14, 0x5962}, {5, 14, 0x6183}, {6, 14, 0x8204}, {7, 14, 0xCB26}, {8, 14, 0xCB26},
+				{9, 14, 0xCB26}},
+			{}));
+	}
 }
 
 void Failures()
@@ -217,13 +220,18 @@ void Failures()
 	Point2D const b{9, 5};
 	Check("away", !screen->DrawSubtractiveLine_AZ(&away, &a, &b, &tint, 0, 0, true, true, true, true, 1.0f));
 	Check("last row", !Draw(0, 15, 8, 15, 0, 0, true, true, true, true, 1.0f) && fake->Locks == locks);
-	// No ZBuffer, no ABuffer (deliberate guard), a point: false, unlocked.
+	// No ZBuffer, no ABuffer (FIX SubtractiveLineNoABuffer), a point:
+	// false, unlocked.
 	ZBuffer::Instance = nullptr;
 	Check("no zbuffer", !Draw(1, 2, 9, 5, 0, 0, true, true, true, true, 1.0f) && screen->LockLevel == 0);
 	Reset(0x7BEF);
-	ABuffer::Instance = nullptr;
-	Check("no abuffer", !Draw(1, 2, 9, 5, 0, 0, true, true, true, true, 1.0f) && screen->LockLevel == 0);
-	Reset(0x7BEF);
+	if constexpr (Fixes::Enabled) {
+		// FIX SubtractiveLineNoABuffer: the executable reads through the
+		// null ABuffer.
+		ABuffer::Instance = nullptr;
+		Check("no abuffer", !Draw(1, 2, 9, 5, 0, 0, true, true, true, true, 1.0f) && screen->LockLevel == 0);
+		Reset(0x7BEF);
+	}
 	Check("point", !Draw(4, 4, 4, 4, 0, 9, true, true, true, true, 1.0f) && screen->LockLevel == 0);
 	Check("untouched", Matches("untouched", 0x7BEF, {}, {}));
 	// The lock fails: false, nothing drawn.

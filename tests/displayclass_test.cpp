@@ -115,7 +115,7 @@ int main()
 			}
 			DisplayClass placing;
 			placing.CurrentFoundation_CenterCell = CellStruct{9, 8};
-			CellStruct const wide[] = {{0, 0}, {1, 0}, {0, 1}, {3, 0}, End};
+			CellStruct const wide[120] = {{0, 0}, {1, 0}, {0, 1}, {3, 0}, End}; // the 120 cells the copy reads
 			placing.SetActiveFoundation(wide);
 			Check("the list is copied", placing.CurrentFoundation_Data == DisplayClass::FoundationBuffer
 				&& DisplayClass::FoundationBuffer[0] == CellStruct{0, 0} && DisplayClass::FoundationBuffer[3] == CellStruct{3, 0}
@@ -126,7 +126,7 @@ int main()
 
 			// A 1 x 1 footprint next: the old cells are unmarked, the new
 			// one marked at the centre itself.
-			CellStruct const one[] = {{0, 0}, End};
+			CellStruct const one[120] = {{0, 0}, End};
 			placing.SetActiveFoundation(one);
 			Check("1 x 1: no offset", placing.CurrentFoundation_TopLeftOffset == CellStruct{0, 0});
 			Check("the old footprint is unmarked, the new one marked", storage[0].AltFlags == 0 && (storage[1].AltFlags & flag) != 0
@@ -135,7 +135,7 @@ int main()
 			// 3 x 3 around the centre: the offset (-1, -1).
 			placing.CurrentFoundation_CenterCell = CellStruct{9, 9};
 			storage[1].AltFlags = 0;
-			CellStruct const big[] = {{0, 0}, {2, 2}, {0, 1}, End};
+			CellStruct const big[120] = {{0, 0}, {2, 2}, {0, 1}, End};
 			placing.CurrentFoundation_Data = nullptr; // nothing to unmark
 			placing.SetActiveFoundation(big);
 			Check("3 x 3: the offset is (-1, -1)", placing.CurrentFoundation_TopLeftOffset == CellStruct{-1, -1});

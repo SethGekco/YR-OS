@@ -1,5 +1,7 @@
 #include "unit/unitclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "unittype/unittypeclass.h"
 
 // gamemd 0x741490 UnitClass::GetType() const
@@ -132,10 +134,16 @@ DynamicVectorClass<UnitClass *> & UnitClass::Array = InitialValues::UnitClass_Ar
 // gamemd 0x740E80 UnitClass::APCOpenDoor()
 void UnitClass::APCOpenDoor()
 {
-	// Deliberate change: the original raises a COM error (E_POINTER) for a
-	// missing locomotor; here the door stays as it is.
-	if (Locomotor == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX UnitAPCDoorNoLocomotor: the executable raises a COM error
+		// (0x7DC720, E_POINTER) for a missing locomotor; this leaves the
+		// door as it is.
+		if (Locomotor == nullptr) {
+			return;
+		}
+	}
+	if (Locomotor == nullptr) { // +0x674
+		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
 	}
 	if (!Locomotor->Is_Moving() && !unknown_bool_6AF) { // ILocomotion slot 4
 		UnloadTimer.StartTimer11(Type->DeployTime);
@@ -335,9 +343,13 @@ UnitClass::~UnitClass()
 			while (Passengers.NumPassengers != 0) { // +0x118
 				FootClass * const passenger = Passengers.RemoveFirstPassenger(); // +0x114; 0x473430
 				if (passenger == nullptr) {
-					// Deliberate change: a count without a list (never in
-					// the game) loops forever in the executable.
-					break;
+					if constexpr (Fixes::Enabled) {
+						// FIX UnitPassengerCountHang: the executable loops
+						// forever on a count without a list (never in the
+						// game); this stops.
+						break;
+					}
+					continue; // the count read again: the same, forever
 				}
 				delete passenger; // slot 8 with 1
 			}
@@ -566,10 +578,21 @@ bool UnitClass::ReadyToNextMission() const
 		return false;
 	}
 	if (QueuedMission != Mission::Enter) { // +0xB4
-		// Deliberate change: the original raises a COM error (0x7DC720 with
-		// E_POINTER) for a missing locomotor; here such a unit is not
-		// moving.
-		if (Locomotor != nullptr && Locomotor->Is_Moving_Now() // +0x674; ILocomotion slot 32
+		bool moving = false;
+		if constexpr (Fixes::Enabled) {
+			// FIX UnitReadyNoLocomotor: the executable raises a COM error
+			// (0x7DC720, E_POINTER) for a missing locomotor; this takes such
+			// a unit as not moving.
+			if (Locomotor == nullptr) {
+				goto stopped;
+			}
+		}
+		if (Locomotor == nullptr) { // +0x674
+			ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+		}
+		moving = Locomotor->Is_Moving_Now(); // ILocomotion slot 32
+	stopped:
+		if (moving
 			&& GetHeight() >= 0                                // slot 114
 			&& GetCurrentMission() != Mission::Guard           // slot 97, asked again for each test
 			&& (GetCurrentMission() != Mission::Attack || Target != nullptr) // +0x2B4

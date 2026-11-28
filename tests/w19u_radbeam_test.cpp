@@ -30,6 +30,7 @@
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
 #include "tactical/tacticalclass.h"
+#include "runtime/fixes.h"
 
 #include <climits>
 #include <cmath>
@@ -138,11 +139,13 @@ void TestDivide()
 	Check("divide: each component toward zero, the coordinates answered", Same(coords, 3, -3, 4) && &answer == &coords);
 	coords /= 0;
 	Check("divide: by zero leaves them", Same(coords, 3, -3, 4));
-	// Deliberate change: the executable's idiv traps here; the quotient
-	// wraps.
-	CoordStruct low{INT_MIN, 6, -6};
-	low /= -1;
-	Check("divide: by -1, the most negative wrapping", Same(low, INT_MIN, -6, 6));
+	// FIX RadBeamQuotientWraps: the executable's idiv traps here (SIGFPE by
+	// default); the fix wraps the quotient.
+	if constexpr (Fixes::Enabled) {
+		CoordStruct low{INT_MIN, 6, -6};
+		low /= -1;
+		Check("divide: by -1, the most negative wrapping", Same(low, INT_MIN, -6, 6));
+	}
 }
 
 void TestMeasureEruption()
@@ -198,12 +201,15 @@ void TestAdvanceEruption()
 	Check("advance: falling, measured again", beam.unknown_68 == Math::sqrt(296900.0) && beam.unknown_8C == 18
 		&& Same(beam.AndAnotherLocation, 20, 22, 0));
 
-	// Deliberate change: a period of 0 divides by zero in the original's
-	// idiv; here the remainder is 0 and the lift 0 / 0, a NaN.
-	reset(0);
-	beam.Period = 0;
-	beam.AdvanceEruption();
-	Check("advance: a period of 0 does not trap", std::isnan(beam.unknown_80) && beam.unknown_5C == 300);
+	// FIX EruptionZeroPeriod: a period of 0 divides by zero in the
+	// executable's idiv (SIGFPE by default); the fix takes the remainder as
+	// 0 and the lift 0 / 0, a NaN.
+	if constexpr (Fixes::Enabled) {
+		reset(0);
+		beam.Period = 0;
+		beam.AdvanceEruption();
+		Check("advance: a period of 0 does not trap", std::isnan(beam.unknown_80) && beam.unknown_5C == 300);
+	}
 }
 
 void TestPrepareBeamSegments()

@@ -16,6 +16,7 @@
 #include "ipx/nullmodemclass.h"
 #include "platform/storage.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
@@ -46,10 +47,13 @@ void Game::Main_Game(int argc, char ** argv)
 			"D:\\ra2mdpost\\Conquer.CPP", 0x236), -1, text, sizeof(text)); // 0x81D58C, 0x81D4F8; 0x7E124C
 		Platform::Wide_To_Multi_Byte(StringTable::LoadString("TXT_SHORT_TITLE", nullptr,
 			"D:\\ra2mdpost\\Conquer.CPP", 0x237), -1, caption, sizeof(caption)); // 0x81D57C
-		// Deliberate change: what did not fit is ended (WideCharToMultiByte
-		// leaves a full buffer unterminated).
-		text[sizeof(text) - 1] = 0;
-		caption[sizeof(caption) - 1] = 0;
+		// What does not fit leaves a full buffer unterminated
+		// (WideCharToMultiByte), and the box reads on past it.
+		if constexpr (Fixes::Enabled) {
+			// FIX MainGameBoxTerminated: the executable hands the box a text or caption that filled its buffer unterminated (the box reads on past it); this ends each buffer at its last byte.
+			text[sizeof(text) - 1] = 0;
+			caption[sizeof(caption) - 1] = 0;
+		}
 		Platform::MessageBoxParams params;
 		params.Size = 0x28;
 		params.Owner = Game::hWnd;         // 0xB73550
@@ -76,9 +80,13 @@ void Game::Main_Game(int argc, char ** argv)
 		Unsorted::ScenarioInit = 0; // 0xA8E7AC
 		SelectGameFlag = true;      // 0x81D4E0
 		Fade_Palette_To(FileSystem::TEMPERAT_PAL, 15, nullptr); // 0x4A3C30; 0x885780
-		// Deliberate guard: the original calls through a null manager.
-		if (InputManagerClass::Instance != nullptr) { // 0x87F770
-			InputManagerClass::Instance->DoSomething(); // 0x54F720
+		bool input = true; // the executable calls through the manager's pointer unchecked
+		if constexpr (Fixes::Enabled) {
+			// FIX MainGameNoInputManager: the executable calls InputManagerClass::DoSomething through a null manager (0x87F770) and faults; this skips the call without one.
+			input = InputManagerClass::Instance != nullptr;
+		}
+		if (input) {
+			InputManagerClass::Instance->DoSomething(); // 0x54F720; 0x87F770
 		}
 		if ((Unsorted::RecordingFlag & 2) != 0) { // 0xA8D5F8, a playback
 			WWMouseClass::Instance->HideCursor(); // 0x887640, slot 3

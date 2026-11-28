@@ -23,6 +23,7 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "super/superclass.h"
@@ -151,8 +152,15 @@ void TestResetSW()
 	Check("reset: no house", !action.ResetSW(nullptr, nullptr, nullptr, NoCell) && second.IsReady);
 	action.Value = -1;
 	Check("reset: a negative index", !action.ResetSW(&house, nullptr, nullptr, NoCell));
-	action.Value = 2;
+	action.Value = 3;
 	Check("reset: past the list", !action.ResetSW(&house, nullptr, nullptr, NoCell) && first.IsReady && second.IsReady);
+	// The count itself passes the executable's test and the weapon one
+	// past the list is reset (FIX SWTriggerIndexBound): only under Fixes.
+	if constexpr (Fixes::Enabled) {
+		action.Value = 2;
+		Check("reset: the count", !action.ResetSW(&house, nullptr, nullptr, NoCell) && first.IsReady
+			&& second.IsReady);
+	}
 	action.Value = 1;
 	Check("reset: the second weapon", action.ResetSW(&house, nullptr, nullptr, NoCell) && !second.IsReady
 		&& second.RechargeTimer.StartTime == 77 && second.RechargeTimer.TimeLeft == 1000 && first.IsReady);

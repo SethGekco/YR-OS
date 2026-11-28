@@ -26,8 +26,8 @@ public:
 	static void Delete_Instance();
 
 	// No archives, texts, shapes or progress surface; vtable 0x7ECF64.
-	// Deliberate: the executable leaves the three rectangles as the
-	// allocation had them (Layout sets them); zero here.
+	// The three rectangles are left as the allocation had them (Layout
+	// sets them; FIX LoadProgressRectsZeroed: zeroed).
 	LoadProgressManager();
 
 	// Each of the three shapes freed when its flag says the manager loaded
@@ -149,9 +149,9 @@ public:
 
 	MixFileClass * field_4 = nullptr;     // +0x04  LOAD.MIX (YRpp: field_4)
 	MixFileClass * field_8 = nullptr;     // +0x08  LOADMD.MIX (YRpp: field_8)
-	RectangleStruct TitleBarRect{};       // +0x0C
-	RectangleStruct LoadBarSHPRect{};     // +0x1C
-	RectangleStruct LoadScreenSHPRect{};  // +0x2C
+	RectangleStruct TitleBarRect;         // +0x0C
+	RectangleStruct LoadBarSHPRect;       // +0x1C
+	RectangleStruct LoadScreenSHPRect;    // +0x2C
 	WideChar const * LoadMessage = nullptr;  // +0x3C  the string table's text
 	WideChar const * LoadBriefing = nullptr; // +0x40  the string table's text
 	SHPStruct * TitleBarSHP = nullptr;    // +0x44

@@ -11,6 +11,7 @@
 // while the dialog is up: TXT_YOURE_DISCON in the box, unknown_10 0, 0.
 // Expected values by hand from the disassembly (/tmp/w24w_P_79f140a.s).
 // VERIFIES 0x79F140
+#include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 #include "w20w_strings.h"
 #include "w21w_fakes.h"

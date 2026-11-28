@@ -4,6 +4,7 @@
 
 #include "platform/process.h"
 #include "platform/tempfile.h"
+#include "runtime/fixes.h"
 #include "wol/shell.h"
 
 #include <cstdio>
@@ -20,10 +21,16 @@ bool View_Html_External(char const * url)
 	char file[260] = {};
 	Platform::Temp_File_Name(windows, "WWS", 0, file); // 0x7E10E4; 0x829774
 	char * const dot = std::strrchr(file, '.'); // 0x7C8DF0
-	if (dot != nullptr) {
-		std::strcpy(dot, ".html"); // 0x82976C, as the executable's inlined strcpy (the name is short)
+	if constexpr (Fixes::Enabled) {
+		// FIX ViewHtmlNoDot: the executable copies through the null
+		// strrchr answer of a name without a '.'; this appends ".html".
+		if (dot == nullptr) {
+			std::strncat(file, ".html", sizeof(file) - std::strlen(file) - 1);
+		} else {
+			std::strcpy(dot, ".html");
+		}
 	} else {
-		std::strncat(file, ".html", sizeof(file) - std::strlen(file) - 1);
+		std::strcpy(dot, ".html"); // 0x82976C, as the executable's inlined strcpy (the name is short)
 	}
 	// CreateFileA (0x7E11BC): GENERIC_WRITE, no sharing, CREATE_ALWAYS,
 	// FILE_ATTRIBUTE_NORMAL; INVALID_HANDLE_VALUE ends it with false.
@@ -41,8 +48,14 @@ bool View_Html_External(char const * url)
 		return false;
 	}
 	char command[260];
-	// Deliberate change: bounded (sprintf 0x7C8EF4 is not).
-	std::snprintf(command, sizeof(command), "[open] %s", url); // 0x829748
+	if constexpr (Fixes::Enabled) {
+		// FIX ViewHtmlCommandBound: the executable's sprintf (0x7C8EF4)
+		// writes a url longer than 252 characters past the 260 bytes on its
+		// stack; this cuts the command line there.
+		std::snprintf(command, sizeof(command), "[open] %s", url); // 0x829748
+	} else {
+		std::sprintf(command, "[open] %s", url);
+	}
 	// CreateProcessA (0x7E10DC) with no flags (the shim's documented
 	// 0x200 is the route server's); true when it answers 1.
 	return Platform::Process_Create(program, command) != nullptr;

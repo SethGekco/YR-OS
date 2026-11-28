@@ -3,6 +3,7 @@
 
 #include "unit/unitclass.h"
 
+#include "runtime/fixes.h"
 #include "ebolt/ebolt.h"
 #include "locomotion/locomotionclass.h"
 #include "runtime/crc.h"
@@ -28,13 +29,21 @@ long UnitClass::Load(IStream * stream)
 	FootClass::ConstructNoInit();
 	// The holder takes the loaded locomotor back (AddRef; what it held,
 	// nothing after the constructor, would be released) and the copy is
-	// released: one reference, as loaded. Deliberate guard: the original
-	// releases through a null locomotor.
+	// released, unchecked: one reference, as loaded.
 	Locomotor = loaded;
 	if (loaded != nullptr) {
 		loaded->AddRef();
-		loaded->Release();
 	}
+	if constexpr (Fixes::Enabled) {
+		// FIX UnitLoadNullLocomotor: the executable releases the loaded
+		// locomotor unchecked (a call through null when none was saved);
+		// this skips it.
+		if (loaded == nullptr) {
+			goto released;
+		}
+	}
+	loaded->Release();
+released:
 	// IndexClass::Add_Index inlined (the growth 0x41C500).
 	TargetIndex.Add_Index(Fetch_ID(), this);
 	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110

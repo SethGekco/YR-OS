@@ -43,9 +43,10 @@ public:
 	// Slot 8 (+0x20), the deleting destructor with the body inline: the
 	// image is let go, the type is announced as gone
 	// (AbstractClass::AnnounceExpiredPointer, "removed") and leaves Array;
-	// ObjectTypeClass's destructor follows. Deliberate change: the original
-	// frees Image (operator delete); the picture is MixFileClass::Retrieve's,
-	// which keeps answering it for that name, so it is only forgotten here.
+	// ObjectTypeClass's destructor follows. Image is freed (operator
+	// delete), though the picture is MixFileClass::Retrieve's, which keeps
+	// answering it for that name (see FIX TerrainImageNotFreed, which only
+	// forgets it).
 	~TerrainTypeClass() override;
 
 	// Slot 3 (+0x0C), IPersist: the class id
@@ -120,9 +121,9 @@ public:
 	// The cell lists of the 22 foundations (ReadFoundation's 0..21), ten
 	// cells each, ended by (0x7FFF, 0x7FFF): 1x1, 2x1, 1x2, 2x2, 2x3, 3x2,
 	// 3x3 and 4x2 are filled in; the other fourteen are all (0, 0) without
-	// an end. The table at 0xB0EDC0, built by 0x71D580. Deliberate change:
-	// a 23rd row, the end alone, follows them, so a walk through one of the
-	// empty entries stops at the table's end instead of running past it.
+	// an end. The table at 0xB0EDC0, built by 0x71D580. A 23rd row follows
+	// them: zero by default (a walk through one of the empty entries runs
+	// on past the table), the end alone under FIX FoundationTableEnd.
 	static CellStruct Foundations[23][10];
 
 	// Every terrain type (YRpp ABSTRACTTYPE_ARRAY at 0xA8E318).

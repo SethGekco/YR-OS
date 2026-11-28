@@ -19,12 +19,14 @@
 // VERIFIES 0x7464E0
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 #include "w14u_threatwatch.h"
 
 #include "bullettype/bullettypeclass.h"
 #include "building/buildingclass.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "temporal/temporalclass.h"
 #include "types/weapontypeclass.h"
@@ -158,6 +160,7 @@ void TestMissions(Houses & h)
 	unit.Type = &type;
 	unit.Owner = &h.House;
 	Place(unit, Centre(5, 5));
+	LentLocomotor lent(unit); // Mission_Move asks the locomotor
 	MissionControlClass & control = MissionControlClass::Array[static_cast<int>(Mission::Move)];
 	MissionControlClass const saved = control;
 	control.Rate = 0.5;
@@ -178,8 +181,8 @@ void TestMissions(Houses & h)
 	unit.Undeploying = false;
 
 	// Neither: the open door closes over DeployTime (450 frames), then
-	// FootClass's body (no destination, no locomotor, nothing queued:
-	// idle, 1).
+	// FootClass's body (no destination, the locomotor at rest, nothing
+	// queued: idle, 1).
 	unit.QueuedMission = Mission::None;
 	unit.UnloadTimer.State1 = false;
 	unit.UnloadTimer.State2 = true;
@@ -316,10 +319,13 @@ void TestGreatestThreat(Houses & h)
 	type.TurretCount = 2;
 	unit.CurrentWeaponNumber = 1;
 	Check("threat: the turret's weapon", same(0, 0xB8) && unit.WeaponAsks == std::vector<int>{1});
-	// Its slot empty: nothing added (the original reads through null).
-	unit.Weapons[1].WeaponType = nullptr;
-	Check("threat: an empty turret slot", same(0, 0));
-	unit.Weapons[1].WeaponType = &cannon;
+	// Its slot empty: the executable reads through null (FIX
+	// UnitThreatEmptyTurret, which adds nothing): only under Fixes.
+	if constexpr (Fixes::Enabled) {
+		unit.Weapons[1].WeaponType = nullptr;
+		Check("threat: an empty turret slot", same(0, 0));
+		unit.Weapons[1].WeaponType = &cannon;
+	}
 	// Gattling: both slots again.
 	type.IsGattling = true;
 	Check("threat: Gattling, both slots", same(0, 0xBC) && unit.WeaponAsks.size() == 4);

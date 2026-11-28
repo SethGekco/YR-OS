@@ -13,6 +13,7 @@
 // server, locale (state 3), side (-2 for none) and colour going to
 // HeldProfile. The 0x497 set-up with bit 1 of the online options set (the
 // side, colour, locale and server combo boxes) is not exercised.
+#include "w24u_b_standins.h"
 #include "drawing/drawing.h"
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
@@ -25,6 +26,7 @@
 #include "session/wol.h"
 #include "ui/dialogshims.h"
 #include "ui/ownerdraw.h"
+#include "ui/pcx.h"
 #include "ui/simpledialogcontrol.h"
 #include "ui/ui.h"
 #include "w21w_fakes.h"
@@ -331,6 +333,15 @@ struct Frame : BSurface
 	bool CopyFromWhole(Surface *, bool, bool) override { return true; }
 };
 
+// A window's client rectangle as GetClientRect writes it (zero here): the
+// paint (OwnerDraw::Paint) reads it, its stack's contents in the default
+// build without one (FIX PaintRectsUnset).
+int Zero_Client(void *, LTRBStruct * rect)
+{
+	*rect = LTRBStruct{};
+	return 0;
+}
+
 void Frame_Setup(Frame & hidden)
 {
 	Drawing::RenderWidth = 640;
@@ -346,7 +357,7 @@ void Frame_Setup(Frame & hidden)
 	OwnerDraw::WarningTemplateRect = &none;
 	OwnerDraw::ButtonBackgroundCount = 0;
 	OwnerDraw::FrameLoaded = true;
-	Platform::ClientRectHandler = [](void *, LTRBStruct *) { return 0; };
+	Platform::ClientRectHandler = &Zero_Client;
 	DSurface::Hidden = &hidden;
 }
 
@@ -369,7 +380,7 @@ void Test_Messages(Chat & chat)
 		}
 		Check("new nick: New_Nick on the dialog", chat.ServerLists == 1 && shown && UI::FindDialog(0xC4) == nullptr);
 		WOL::WaitEventsHandler = nullptr;
-		Platform::ClientRectHandler = nullptr;
+		Platform::ClientRectHandler = &Zero_Client;
 		DSurface::Hidden = nullptr;
 	}
 
@@ -463,6 +474,22 @@ int main()
 		Platform::RegistryDword, &options, 4);
 	W23dStage::Install();
 	W23dStage::Answer = &Answer;
+	// What the paint (WM_PAINT: OwnerDraw::Paint) reads unchecked and the
+	// game always has, lent in both builds: the client rectangle (FIX
+	// PaintRectsUnset), the background picture "dbak6440.pcx" (FIX
+	// PaintNoPicture) and the screens (FIX PaintNoScreen; the slide,
+	// DrawCampaignMenuTransition, FIX TransitionNoScreens).
+	Platform::ClientRectHandler = &Zero_Client;
+	static BSurface lentScreen(640, 480);
+	static BSurface lentPrimary(640, 480);
+	static BSurface lentPicture(640, 480);
+	Surface * const savedScreen = DSurface::Alternate;
+	Surface * const savedPrimary = DSurface::Primary;
+	DSurface::Alternate = &lentScreen;
+	DSurface::Primary = &lentPrimary;
+	PCX::Entry lentEntry;
+	lentEntry.Surface = &lentPicture;
+	PCX::Instance.Pictures.Insert(Wstring("dbak6440.pcx"), lentEntry);
 	{
 		Chat chat;
 		OwnerDraw::SimpleDialogControl control;
@@ -474,6 +501,11 @@ int main()
 		Test_Messages(chat);
 		Test_Profile_Fields();
 	}
+	PCX::Entry lentOut;
+	PCX::Instance.Pictures.Remove(Wstring("dbak6440.pcx"), &lentOut);
+	DSurface::Alternate = savedScreen;
+	DSurface::Primary = savedPrimary;
+	Platform::ClientRectHandler = nullptr;
 	W23dStage::Remove();
 	Platform::Registry_Clear();
 	if (chdir("..") != 0) {

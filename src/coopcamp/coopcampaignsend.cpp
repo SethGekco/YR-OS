@@ -2,6 +2,7 @@
 
 #include "coopcamp/coopcampaignini.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "session/netsharelobby.h"
 #include "text/stricmp.h"
 
@@ -10,15 +11,19 @@
 
 namespace {
 
-// strcat into the 400-byte line, cut at its end. Deliberate: the
-// executable's strcat (in line) has no bound.
+// strcat (in line) into the 400-byte line: unbounded in the executable;
+// cut at its end under FIX CoopSendLineBound (see Send_Options).
 void Append(char (&line)[400], char const * text)
 {
-	std::size_t at = std::strlen(line);
-	while (*text != '\0' && at + 1 < sizeof(line)) {
-		line[at++] = *text++;
+	if constexpr (Fixes::Enabled) {
+		std::size_t at = std::strlen(line);
+		while (*text != '\0' && at + 1 < sizeof(line)) {
+			line[at++] = *text++;
+		}
+		line[at] = '\0';
+		return;
 	}
-	line[at] = '\0';
+	std::strcat(line, text); // unbounded
 }
 
 } // namespace
@@ -40,6 +45,9 @@ bool CoopCampaignClass::Send_Options()
 	CoopCampaignINIClass::Entry const & entry = campaigns.Entries[index]; // 0x89F570, 0x4C bytes each
 
 	char line[400]; // the executable's 400 bytes on the stack
+	// FIX CoopSendLineBound: the executable strcats the map choices and the
+	// two encoded names into its 400-byte stack line unbounded (past it for
+	// long names, over its other locals); this cuts the line at its end.
 	std::snprintf(line, sizeof(line), "C0,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", // 0x81F218
 		CampaignIndex, MapIndex, Unknown68, // +0x44, +0x38, +0x68
 		Scores[0], Scores[2], Scores[4], Scores[6], // +0x48, +0x50, +0x58, +0x60

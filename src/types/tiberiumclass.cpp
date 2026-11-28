@@ -1,5 +1,6 @@
 #include "types/tiberiumclass.h"
 
+#include "runtime/fixes.h"
 #include "map/mapclass.h"
 
 #include "types/technotypeclass.h"
@@ -422,12 +423,20 @@ long TiberiumClass::Load(IStream * stream)
 	// more: it is empty already.
 	// The count goes through the this argument's stack slot and each
 	// address through the stream argument's; neither read is checked.
-	// Deliberate change: a failed read leaves the slot as it was, at first
-	// the object's (or the stream's) address, so a failed count read makes
-	// the executable loop that many times; here both start at 0.
-	int count = 0;
+	// A failed read leaves the slot as it was: at first the object's (or
+	// the stream's) address, so a failed count read loops that many times.
+	// Modelling: the addresses' low 32 bits (the executable's are 32-bit).
+	int count = static_cast<int>(reinterpret_cast<std::uintptr_t>(this));
+	unsigned id = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(stream));
+	if constexpr (Fixes::Enabled) {
+		// FIX TiberiumLoadStaleWords: the executable reads the debris
+		// count and addresses into its argument slots, so a failed read
+		// leaves the object's or the stream's address there (a failed
+		// count read loops that many times); this starts both at 0.
+		count = 0;
+		id = 0;
+	}
 	stream->Read(&count, 4, nullptr); // slot +0x0C
-	unsigned id = 0;
 	for (int i = 0; i < count; ++i) {
 		stream->Read(&id, 4, nullptr);
 		AnimTypeClass * const debris = TriggerImage::FromId<AnimTypeClass>(id);
@@ -590,10 +599,16 @@ bool TiberiumClass::LoadFromINI(INIClass * ini)
 	}
 
 	// The overlay types are read from OverlayTypeClass::Array's items
-	// (0xA83D84) unchecked. Deliberate change: an index past the count
-	// gives null here.
+	// (0xA83D84) unchecked.
 	auto const overlay = [](int index) -> OverlayTypeClass * {
-		return index < OverlayTypeClass::Array.Count ? OverlayTypeClass::Array.Items[index] : nullptr;
+		if constexpr (Fixes::Enabled) {
+			// FIX TiberiumOverlayBound: the executable reads the image's
+			// overlay type past the list's count unchecked (garbage C++
+			// cannot reproduce; the default reads past it); this gives
+			// null then.
+			return index < OverlayTypeClass::Array.Count ? OverlayTypeClass::Array.Items[index] : nullptr;
+		}
+		return OverlayTypeClass::Array.Items[index]; // unchecked
 	};
 	// A jump table on Image + 1 (0x721CF8).
 	switch (ini->ReadInteger(section, "Image", -1)) {
@@ -853,12 +868,16 @@ bool TiberiumClass::Read_All(INIClass * ini)
 		int const index = std::atoi(key); // 0x7C9BFD
 		TiberiumClass * tiberium;
 		if (index < Array.Count) {
-			// Deliberate change: a negative index reads before the list's
-			// items in the executable; here the entry is passed over.
-			if (index < 0) {
-				continue;
+			if constexpr (Fixes::Enabled) {
+				// FIX TiberiumNegativeIndex: the executable reads a
+				// negative entry before the list's items (garbage C++
+				// cannot reproduce; the default reads before them) and
+				// loads through it; this passes the entry over.
+				if (index < 0) {
+					continue;
+				}
 			}
-			tiberium = Array.Items[index]; // 0xB0F4EC
+			tiberium = Array.Items[index]; // 0xB0F4EC, unchecked
 		} else {
 			tiberium = new TiberiumClass(name); // 0x128 bytes; 0x7216C0
 		}

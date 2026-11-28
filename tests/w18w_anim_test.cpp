@@ -8,8 +8,9 @@
 // add and subtract (0.4 + 1.0 is 1.4, less the 1 dealt 0.3999999999999999;
 // 0.4 * 5 is 2.0, plus 0.25 is 2.25, less the 2 dealt 0.25). The game is
 // not active, so the animations stay in limbo where they are made. Update:
-// the trailer every TrailerSeperation frames (none for 0: a deliberate
-// change); an animation that cannot go on is gone (UnInit: not alive,
+// the trailer every TrailerSeperation frames (0 divides by zero in the
+// executable; none only under FIX AnimTrailerNoSeparation); an animation
+// that cannot go on is gone (UnInit: not alive,
 // listed in DestroyedObjects, still in AnimClass::Array until that list is
 // processed); a first frame is skipped; a loop delay counts down; the
 // stage steps once its timer has run out; a loop ends at LoopEnd (from
@@ -26,6 +27,7 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/shpstruct.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "terrain/terrainclass.h"
 
 #include <cstdint>
@@ -278,9 +280,12 @@ void TestEffects()
 	type.TrailerSeperation = 1;
 	smoky->Update();
 	Check("trailer: separation 1, every frame", AnimClass::Array.Count == before + 2);
-	type.TrailerSeperation = 0;
-	smoky->Update();
-	Check("trailer: separation 0, none (deliberate change)", AnimClass::Array.Count == before + 2);
+	if constexpr (Fixes::Enabled) {
+		// FIX AnimTrailerNoSeparation (the executable divides by zero).
+		type.TrailerSeperation = 0;
+		smoky->Update();
+		Check("trailer: separation 0, none", AnimClass::Array.Count == before + 2);
+	}
 	smoky->UnableToContinue = true;
 	smoky->Update();
 	Check("trailer: none once it cannot go on", AnimClass::Array.Count == before + 2);

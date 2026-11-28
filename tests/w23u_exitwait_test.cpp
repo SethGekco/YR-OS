@@ -25,8 +25,10 @@
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/nullmodemclass.h"
+#include "ui/inputmanagerclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+#include "serial/winmodemclass.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -248,6 +250,12 @@ void TestModem()
 	NullModemClass & modem = NullModemClass::Instance;
 	modem.Connection = link;
 	modem.Connected = 1;
+	// NullModemClass::Service reads through the serial port object
+	// unchecked (FIX NullModemServiceUnready guards it): one with no port.
+	WinModemClass * const serialPort = WinModemClass::Instance == nullptr ? new WinModemClass : nullptr;
+	if (serialPort != nullptr) {
+		WinModemClass::Instance = serialPort;
+	}
 	modem.unknown_04 = buffer;
 	modem.MaxPacketLen = 0x100;
 
@@ -284,6 +292,10 @@ void TestModem()
 	Check("cable: done", Reads == 2 && Idle == 1 && Game::Network::FrameSyncCount == 5 && link->NumSendNoAck == 5
 		&& Peer->NumSendNoAck == 0);
 
+	if (serialPort != nullptr) {
+		WinModemClass::Instance = nullptr;
+		delete serialPort;
+	}
 	modem.Connected = 0;
 	modem.Connection = nullptr;
 	modem.unknown_04 = nullptr;
@@ -297,6 +309,10 @@ int main()
 {
 	// A cable game's callback asks the scenario whether its loading
 	// screen is up (no).
+	// The waits call the input manager unchecked (0x87F770: FIX
+	// NetQueueNoInputManager, ExitWaitNoInputManager), so the test lends one.
+	static InputManagerClass input;
+	InputManagerClass::Instance = &input;
 	static ScenarioClass scenario;
 	ScenarioClass * const savedScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &scenario;

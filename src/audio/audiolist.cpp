@@ -1,4 +1,5 @@
 #include "audio/audiolist.h"
+#include "runtime/fixes.h"
 
 #include <cstddef>
 #include <new>
@@ -168,12 +169,16 @@ AudioPoolTag * AudioPoolTag::Create(unsigned count, unsigned size)
 	}
 	AudioPoolTag * const pool = static_cast<AudioPoolTag *>(memory);
 	unsigned char * item = static_cast<unsigned char *>(memory) + Prefix;
-	if (count == 0) {
-		// Deliberate change: the executable links count - 1 = 0xFFFFFFFF
-		// items past its 8-byte block. Nothing to hand out here.
-		pool->Free = nullptr;
-		return pool;
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioPoolEmptyCount: the executable links count - 1 =
+		// 0xFFFFFFFF items past its 8-byte block for a count of 0 (a
+		// fault); this hands out nothing then.
+		if (count == 0) {
+			pool->Free = nullptr;
+			return pool;
+		}
 	}
+	// A count of 0 links count - 1 = 0xFFFFFFFF items past the block.
 	pool->Free = reinterpret_cast<Item *>(item);
 	for (unsigned left = count - 1; left != 0; --left) {
 		unsigned char * const next = item + stride;

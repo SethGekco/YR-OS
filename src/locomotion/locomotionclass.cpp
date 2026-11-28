@@ -8,6 +8,7 @@
 #include "graphics/quaternion.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/timer.h"
@@ -128,10 +129,15 @@ long LocomotionClass::CreateInstance(LocomotionClass ** holder, ClassID const * 
 	// A server context: the object as IUnknown first (the original reuses
 	// the `outer` parameter's stack word for it), run, then asked for
 	// ILocomotion into the holder, and the IUnknown reference dropped.
-	// Deliberate change: the original does not write the holder when a step
-	// before QueryInterface fails, leaving the pointer released above in
-	// it; here the holder is null then.
-	*holder = nullptr;
+	// Quirk kept: when a step before QueryInterface fails the holder is not
+	// written, so it keeps the pointer released above (stale).
+	if constexpr (Fixes::Enabled) {
+		// FIX LocomotorCreateStaleHolder: the executable leaves the pointer
+		// it released in the holder when the creation or OleRun fails (a
+		// stale pointer its caller releases or calls again); this empties
+		// the holder first.
+		*holder = nullptr;
+	}
 	void * made = nullptr;
 	long result = Platform_CoCreateInstance(*classId, outer, context, IID_IUnknown, &made);
 	if (static_cast<int>(result) >= 0) {

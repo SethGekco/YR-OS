@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "particle/particlesystemclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
@@ -501,10 +502,17 @@ void BuildingClass::UpdateAnimations()
 			if (special == nullptr) {
 				PlayAnimOfSlot(BuildingAnimSlot::Special, Damaged(this), false, 0); // inlined
 			}
-			// Deliberate change: when no animation could be played (an
-			// empty name, an unknown type) the original writes through the
-			// null slot (+0xAC) and crashes; here nothing is written.
-			if (special != nullptr) {
+			// The stage is written through the slot unchecked: when no
+			// animation could be played (an empty name, an unknown type)
+			// the slot is null.
+			if constexpr (Fixes::Enabled) {
+				// FIX BuildingSpecialAnimNull: the executable writes the
+				// stage through the null Special slot (+0xAC, a fault) when
+				// no animation could be played; this writes nothing then.
+				if (special != nullptr) {
+					special->Animation.Value = stage; // +0xAC
+				}
+			} else {
 				special->Animation.Value = stage; // +0xAC
 			}
 		} else if (special != nullptr) {

@@ -6,6 +6,8 @@
 
 #include "platform/ime.h"
 #include "platform/storage.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 
 #include <cstddef>
 #include <cstring>
@@ -21,6 +23,21 @@ namespace {
 bool Failed(long result)
 {
 	return Platform::Storage_Failed(result);
+}
+
+// The inline _com_ptr_t operator-> each helper below goes through before
+// it calls the stream or property set: as HeldStream::Get (0x683030), an
+// empty holder raises the COM error (see FIX SavegameEmptyHolder). True
+// when the interface is there.
+bool Held(void const * pointer)
+{
+	if (pointer != nullptr) {
+		return true;
+	}
+	if constexpr (!Fixes::Enabled) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
+	return false;
 }
 } // namespace
 
@@ -124,8 +141,8 @@ long OpenSummaryToWrite(PropertySetStorage * sets, PropertyStorage ** set)
 // set let go.
 long WriteProperty(PropertyStorage * set, int id, PropertyVariant const & value)
 {
-	if (set == nullptr) {
-		return Platform::StoragePointer; // deliberate change (see the header)
+	if (!Held(set)) {
+		return Platform::StoragePointer; // (see FIX SavegameEmptyHolder)
 	}
 	PropertySpec const spec{1, static_cast<unsigned long>(id)}; // PRSPEC_PROPID
 	long const written = set->WriteMultiple(1, &spec, &value, FirstUsableId); // +0x10
@@ -148,8 +165,8 @@ long ReadProperty(PropertySetStorage * sets, int id, PropertyStorage ** set, Pro
 		*set = nullptr;
 		return opened;
 	}
-	if (*set == nullptr) {
-		return Platform::StoragePointer; // deliberate change (see the header)
+	if (!Held(*set)) {
+		return Platform::StoragePointer; // (see FIX SavegameEmptyHolder)
 	}
 	PropertySpec const spec{1, static_cast<unsigned long>(id)};
 	long const read = (*set)->ReadMultiple(1, &spec, value); // +0x0C
@@ -172,8 +189,8 @@ long WriteStream(Storage * storage, int id, void const * data, unsigned long cou
 		}
 		return result;
 	}
-	if (stream == nullptr) {
-		return Platform::StoragePointer; // deliberate change (see the header)
+	if (!Held(stream)) {
+		return Platform::StoragePointer; // (see FIX SavegameEmptyHolder)
 	}
 	result = stream->Write(data, count, nullptr); // +0x10
 	if (!Failed(result)) {
@@ -197,16 +214,18 @@ long OpenStreamToRead(Storage * storage, int id, StorageStream ** stream)
 }
 
 // Reads a text unit by unit into `text` up to its terminator (each unit a
-// Read of 2 bytes, +0x0C). Deliberate guard: at most `capacity` - 1 units,
-// then the last one made 0 (the original reads on past its buffer). A unit
-// past the end of the stream is left as it was.
+// Read of 2 bytes, +0x0C), on past the `capacity` units of the buffer when
+// there is none (see FIX SavegameStreamTextBound). A unit past the end of
+// the stream is left as it was.
 long ReadUnits(StorageStream * stream, WideChar * text, int capacity)
 {
 	long read = Platform::StorageOk;
 	for (int i = 0;; ++i) {
-		if (i == capacity - 1) {
-			text[i] = 0;
-			break;
+		if constexpr (Fixes::Enabled) {
+			if (i == capacity - 1) {
+				text[i] = 0;
+				break;
+			}
 		}
 		read = stream->Read(&text[i], sizeof(WideChar), nullptr);
 		if (Failed(read) || text[i] == 0) {
@@ -226,7 +245,7 @@ long ReadFixedStream(Storage * storage, int id, void * field, unsigned long size
 	held.Pointer = nullptr;
 	long result = storage->OpenStream(SavegameInformation::StreamName(id), nullptr, ReadMode, 0, &held.Pointer); // +0x10
 	if (!Failed(result)) {
-		StorageStream * const stream = held.Get(); // 0x683030 (inline for ids 13 and 10)
+		StorageStream * const stream = held.Get(); // 0x683030 (inline for ids 13 and 10; see FIX SavegameEmptyHolder)
 		result = stream != nullptr ? stream->Read(field, size, nullptr) : Platform::StoragePointer;
 	}
 	held.Release(); // 0x683060
@@ -249,6 +268,16 @@ WideChar const * SavegameInformation::StreamName(int id)
 // gamemd 0x683030 SavegameInformation::HeldStream::Get() const (?)
 Platform::StorageStream * SavegameInformation::HeldStream::Get() const
 {
+	// FIX SavegameEmptyHolder: the executable raises a COM error (0x7DC720
+	// with E_POINTER, which nothing catches) when a storage answers success
+	// without the stream or property set (here and inline in each property
+	// and stream helper); this answers null here and E_POINTER from the
+	// helpers instead.
+	if constexpr (!Fixes::Enabled) {
+		if (Pointer == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
+	}
 	return Pointer;
 }
 
@@ -286,9 +315,15 @@ long SavegameInformation::WriteWideProperty(PropertySetStorage * sets, int id, W
 long SavegameInformation::WriteTextProperty(PropertySetStorage * sets, int id, char const * text)
 {
 	// MultiByteToWideChar (0x7E11C4) into 128 units, before the set is
-	// opened. Deliberate change: one more unit, always 0, ends a text that
-	// filled the 128 (unterminated in the original).
-	WideChar wide[0x80 + 1] = {};
+	// opened.
+	// FIX SavegameWidenedTextEnd: the executable's 128 units are not
+	// cleared and a text of 128 bytes or more leaves them unterminated, so
+	// the property takes what the stack held after them; this ends the
+	// text after the 128 units with one more unit, always 0.
+	WideChar wide[Fixes::Enabled ? 0x80 + 1 : 0x80];
+	if constexpr (Fixes::Enabled) {
+		wide[0x80] = 0;
+	}
 	Platform::Multi_Byte_To_Wide(text, -1, wide, 0x80);
 	PropertyStorage * set = nullptr;
 	long const opened = OpenSummaryToWrite(sets, &set);
@@ -410,9 +445,12 @@ long SavegameInformation::WriteWideStream(Storage * storage, int id, WideChar co
 // gamemd 0x682640 SavegameInformation::WriteTextStream(IStorage*, unsigned, char const*) (?)
 long SavegameInformation::WriteTextStream(Storage * storage, int id, char const * text)
 {
-	// Widened first (MultiByteToWideChar into 128 units; the deliberate
-	// extra unit as in WriteTextProperty).
-	WideChar wide[0x80 + 1] = {};
+	// Widened first (MultiByteToWideChar into 128 units; FIX
+	// SavegameWidenedTextEnd (as above) adds the unit that ends it).
+	WideChar wide[Fixes::Enabled ? 0x80 + 1 : 0x80];
+	if constexpr (Fixes::Enabled) {
+		wide[0x80] = 0;
+	}
 	Platform::Multi_Byte_To_Wide(text, -1, wide, 0x80);
 	return WriteStream(storage, id, wide, static_cast<unsigned long>((WideLength(wide) + 1) * sizeof(WideChar)));
 }
@@ -438,9 +476,13 @@ long SavegameInformation::ReadWideStream(Storage * storage, int id, WideChar * t
 	if (Failed(opened)) {
 		return opened;
 	}
-	if (stream == nullptr) {
-		return Platform::StoragePointer; // deliberate change (see the header)
+	if (!Held(stream)) {
+		return Platform::StoragePointer; // (see FIX SavegameEmptyHolder)
 	}
+	// FIX SavegameStreamTextBound: the executable reads unit by unit until
+	// it meets a zero unit, on past its buffer when the stream holds none
+	// (the caller's 256 units here, its own 128 in ReadTextStream); this
+	// stops one unit short of the buffer's end and makes that unit 0.
 	long const read = ReadUnits(stream, text, 0x100); // Read's 256-unit buffer
 	stream->Release();
 	return read;
@@ -455,12 +497,19 @@ long SavegameInformation::ReadTextStream(Storage * storage, int id, char * text)
 	if (Failed(opened)) {
 		return opened;
 	}
-	if (stream == nullptr) {
-		return Platform::StoragePointer; // deliberate change (see the header)
+	if (!Held(stream)) {
+		return Platform::StoragePointer; // (see FIX SavegameEmptyHolder)
 	}
-	// Its own 128 units (deliberate change: cleared; the original's are
-	// what the stack held).
-	WideChar wide[0x80] = {};
+	// Its own 128 units, what the stack held (a unit past the end of the
+	// stream stays so), read as in ReadWideStream (see FIX
+	// SavegameStreamTextBound).
+	// FIX SavegameTextStreamCleared: the executable's 128 units are not
+	// cleared, so a text the stream ends before its terminator is narrowed
+	// with what the stack held; this clears them first.
+	WideChar wide[0x80];
+	if constexpr (Fixes::Enabled) {
+		std::memset(wide, 0, sizeof(wide));
+	}
 	long const read = ReadUnits(stream, wide, 0x80);
 	if (!Failed(read)) {
 		Platform::Wide_To_Multi_Byte(wide, -1, text, 0x7F); // 0x7E124C; 127 bytes (the property reader's 128)
@@ -478,8 +527,8 @@ long SavegameInformation::ReadLongStream(Storage * storage, int id, int * number
 	if (Failed(opened)) {
 		return opened;
 	}
-	if (stream == nullptr) {
-		return Platform::StoragePointer; // deliberate change (see the header)
+	if (!Held(stream)) {
+		return Platform::StoragePointer; // (see FIX SavegameEmptyHolder)
 	}
 	long const read = stream->Read(number, 4, nullptr); // +0x0C
 	stream->Release();
@@ -543,10 +592,19 @@ long SavegameInformation::Read(Storage * storage)
 		return Platform::StoragePointer;
 	}
 	HeldSets sets;
-	// The two buffers (0x11C(esp), 256 units, and 0x1C(esp), 256 bytes);
-	// deliberate change: cleared (see the header).
-	WideChar wide[0x100] = {};
-	char text[0x100] = {};
+	// The two buffers (0x11C(esp), 256 units, and 0x1C(esp), 256 bytes),
+	// what the stack held.
+	// FIX SavegameReadBuffersCleared: the executable does not clear its two
+	// buffers, so a text cut at 128 units (wcsncpy, WideCharToMultiByte)
+	// is unterminated there and the copy into the summary takes what the
+	// stack held after it; this clears them first, so the copy ends after
+	// the 128 units.
+	WideChar wide[0x100];
+	char text[0x100];
+	if constexpr (Fixes::Enabled) {
+		std::memset(wide, 0, sizeof(wide));
+		std::memset(text, 0, sizeof(text));
+	}
 	auto const failed = [&sets](long hr) {
 		if (sets.Pointer != nullptr) {
 			sets.Pointer->Release(); // +0x08, inline (0x683050 for the last two)
@@ -609,8 +667,14 @@ bool SavegameInformation::ReadFromFile(char const * fileName, SavegameInformatio
 	WideChar name[0x40];
 	int const widened = Platform::Multi_Byte_To_Wide(fileName, -1, name, 0x40); // 0x7E11C4
 	// (The original lets a storage it holds go here: it holds none yet.)
-	if (widened == 0) {
-		return false; // deliberate guard (see the header)
+	// FIX ReadFromFileNameBound: the executable opens the file whatever
+	// the widening answers, so a name of 64 bytes or more goes to
+	// StgOpenStorage as 64 unterminated units and what the stack held
+	// after them; this opens nothing for such a name.
+	if constexpr (Fixes::Enabled) {
+		if (widened == 0) {
+			return false;
+		}
 	}
 	if (Failed(Platform::Stg_Open_Storage(name, OpenMode, &storage))) { // 0x7E15E4
 		if (storage != nullptr) {

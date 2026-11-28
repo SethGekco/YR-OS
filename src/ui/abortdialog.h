@@ -40,8 +40,9 @@ int Run();
 // modes leave it as it is. Both buttons' tooltip variants are set to
 // their answers (OwnerDraw::SetTooltipVariant). WM_COMMAND (0x111) with a
 // high word of 0: 0x6C9 stores LeaveAnswer through the dialog's value,
-// 0x712 OtherAnswer, IDOK (1) and 0x686 1. Deliberate guard: a dialog
-// without a value stores nothing (the executable writes through null).
+// 0x712 OtherAnswer, IDOK (1) and 0x686 1. A dialog without a value is
+// written through null (a fault); FIX AbortDialogNoValue in the body
+// stores nothing.
 // Always 0 after the standard handling.
 std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 

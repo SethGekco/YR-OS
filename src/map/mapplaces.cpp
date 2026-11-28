@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "object/objectclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 
 namespace {
 
@@ -24,12 +25,15 @@ void LayPieces(CellStruct const & cell, CellStruct const & step, int count, Hous
 	CellStruct at = cell + step;
 	for (; count > 0; --count) {
 		ObjectClass * const piece = type->CreateObject(house);
-		// Deliberate change: a type that makes no object would be called
-		// through a null pointer (a crash); here that cell gets nothing.
-		if (piece != nullptr) {
-			CoordStruct const where{at.X * 256 + 0x80, at.Y * 256 + 0x80, 0};
-			piece->Unlimbo(where, static_cast<DirType>(0));
+		if constexpr (Fixes::Enabled) {
+			// FIX MapWallNoPiece (see BuildingToFirestormWall).
+			if (piece == nullptr) {
+				at = at + step;
+				continue;
+			}
 		}
+		CoordStruct const where{at.X * 256 + 0x80, at.Y * 256 + 0x80, 0};
+		piece->Unlimbo(where, static_cast<DirType>(0)); // unchecked
 		at = at + step;
 	}
 }
@@ -39,6 +43,9 @@ void LayPieces(CellStruct const & cell, CellStruct const & step, int count, Hous
 // gamemd 0x588570 MapClass::BuildingToFirestormWall(CellStruct const&, HouseClass*, BuildingTypeClass*)
 void MapClass::BuildingToFirestormWall(CellStruct const & cell, HouseClass * house, BuildingTypeClass * type)
 {
+	// FIX MapWallNoPiece: in LayPieces, the executable unlimbos the object
+	// the type makes without a test (a fault when it makes none); this lays
+	// nothing in that cell.
 	// Four directions: north, east, south, west (0, 2, 4, 6).
 	for (int direction = 0; direction < 8; direction += 2) {
 		int const range = type->GuardRange >> 8; // +0x5B8, an arithmetic shift

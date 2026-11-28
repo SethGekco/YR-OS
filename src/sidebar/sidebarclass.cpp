@@ -1,5 +1,6 @@
 #include "sidebar/sidebarclass.h"
 
+#include "runtime/fixes.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "display/displayclass.h"
@@ -1614,10 +1615,17 @@ bool StripClass::AbandonFactory(FactoryClass * factory)
 		for (int i = 0; i < CameoCount; ++i) {
 			BuildType & cameo = Cameos[i]; // +0x58, 0x34 each
 			if (cameo.CurrentFactory == factory) { // +0x0C
-				// Deliberate: with a null factory every cameo without one
-				// matches and the original calls AbandonProduction on null
-				// (a fault); here the call is left out.
-				if (factory != nullptr) {
+				// With a null factory every cameo without one matches and
+				// AbandonProduction is called on null (a fault).
+				if constexpr (Fixes::Enabled) {
+					// FIX AbandonNullFactory: the executable calls
+					// AbandonProduction on the matched factory unchecked
+					// (on null when asked for a null factory); this leaves
+					// the call out then.
+					if (factory != nullptr) {
+						factory->AbandonProduction(); // 0x4C9FF0
+					}
+				} else {
 					factory->AbandonProduction(); // 0x4C9FF0
 				}
 				cameo.CurrentFactory = nullptr;
@@ -1644,10 +1652,16 @@ bool StripClass::AbandonFactory(FactoryClass * factory)
 bool SidebarClass::AbandonCameo(AbstractType kind, int index, FactoryClass * factory)
 {
 	int const tab = GetObjectTabIdx(kind, index, 0); // inlined 0x6ABC60
-	if (tab < 0) {
-		return false;
+	if constexpr (Fixes::Enabled) {
+		// FIX AbandonCameoNoTab: the executable works on the strip at tab
+		// -1 for a kind of no tab (the memory before the first strip:
+		// garbage C++ cannot reproduce; the default reads it as a strip);
+		// this answers false then.
+		if (tab < 0) {
+			return false;
+		}
 	}
-	return Tabs[tab].AbandonFactory(factory); // +0x1544
+	return (&Tabs[0])[tab].AbandonFactory(factory); // +0x1544, unchecked
 }
 
 namespace {

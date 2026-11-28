@@ -4,10 +4,13 @@
 #include "color/colorstruct.h"
 #include "drawing/drawing.h"
 #include "file/ccfileclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <memory>
 #include <new>
 #include <vector>
 
@@ -257,23 +260,42 @@ int IsometricTileTypeClass::LoadTileFile()
 	file.ReadBytes(raw.data(), size);
 	ImageAllocated = true;
 
-	if (bytes < 0x10) {
-		// Deliberate change (see the header): no header, no image.
-		CellsAcross = 0;
-		CellsDown = 0;
-		BuildCellColors();
-		return size;
+	if constexpr (Fixes::Enabled) {
+		// FIX IsoTileFileBounds: the executable reads a file's header, its
+		// table of offsets and its cells' headers wherever they lie, past
+		// its block for a file that ends before them (garbage C++ cannot
+		// reproduce, then pointers to wherever the offsets lead); this
+		// leaves no image for a file shorter than its header (16 bytes) or
+		// its table, or whose counts multiply to less than 0, and no cell
+		// whose 0x34 bytes of header do not lie in the file.
+		if (bytes < 0x10) {
+			CellsAcross = 0;
+			CellsDown = 0;
+			BuildCellColors();
+			return size;
+		}
 	}
+	// Past the file the executable's block holds whatever the heap had:
+	// uninitialized here (the header's and the table's words read there).
+	auto const extend = [&raw](std::size_t need) {
+		if (need > raw.size()) {
+			std::unique_ptr<unsigned char[]> grown(new unsigned char[need]); // uninitialized, as the heap's bytes
+			std::memcpy(grown.get(), raw.data(), raw.size());
+			raw.assign(grown.get(), grown.get() + need);
+		}
+	};
+	extend(0x10);
 	CellsAcross = raw[0]; // the low byte only, of both
 	CellsDown = raw[4];
 	// The count every reader goes by: the product of the full counts.
 	int const cells = static_cast<int>(ReadDword(&raw[4]) * ReadDword(&raw[0]));
-	if (cells < 0 || static_cast<std::size_t>(cells) > (bytes - 0x10) / 4) {
-		// Deliberate change (see the header): the table does not lie in
-		// the file, no image.
-		BuildCellColors();
-		return size;
+	if constexpr (Fixes::Enabled) {
+		if (cells < 0 || static_cast<std::size_t>(cells) > (bytes - 0x10) / 4) {
+			BuildCellColors(); // FIX IsoTileFileBounds (the table outside the file)
+			return size;
+		}
 	}
+	extend(0x10 + 4 * static_cast<std::size_t>(cells)); // a negative product: a huge request, as in the executable
 
 	// The block: the header, a host pointer per cell, the file as it is.
 	std::size_t const tableBytes = static_cast<std::size_t>(cells) * sizeof(IsoTileCellImage *);
@@ -289,8 +311,16 @@ int IsometricTileTypeClass::LoadTileFile()
 	for (int index = 0; index < cells; ++index) {
 		unsigned const offset = ReadDword(&raw[0x10 + 4 * static_cast<std::size_t>(index)]);
 		IsoTileCellImage * cell = nullptr;
-		if (index < converted && offset != 0 && bytes >= sizeof(IsoTileCellImage) && offset <= bytes - sizeof(IsoTileCellImage)) {
-			cell = reinterpret_cast<IsoTileCellImage *>(copy + offset);
+		if constexpr (Fixes::Enabled) {
+			if (index < converted && offset != 0 && bytes >= sizeof(IsoTileCellImage)
+				&& offset <= bytes - sizeof(IsoTileCellImage)) { // FIX IsoTileFileBounds
+				cell = reinterpret_cast<IsoTileCellImage *>(copy + offset);
+			}
+		} else if (index >= converted) {
+			// Left an offset by the executable: a pointer to that address.
+			cell = reinterpret_cast<IsoTileCellImage *>(static_cast<std::uintptr_t>(offset));
+		} else if (offset != 0) {
+			cell = reinterpret_cast<IsoTileCellImage *>(copy + offset); // wherever it leads
 		}
 		table[index] = cell;
 	}
@@ -386,14 +416,18 @@ unsigned short const * IsometricTileTypeClass::GetCellColors(int subTile, int le
 	if (Image == nullptr && DemandLoad) {
 		LoadTileFile();
 	}
-	// Deliberate change (see the header): null where the original's
-	// unchecked `CellColors.Items[subTile] + 2 * level` points outside a
-	// block.
-	if (subTile < 0 || subTile >= CellColors.Count || level < 0 || level > 12) {
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX IsoTileCellColorsBound: the executable hands out
+		// `CellColors.Items[subTile] + 2 * level` unchecked (an entry read
+		// past the list, or a pointer outside its block or off a null
+		// entry); this answers null then.
+		if (subTile < 0 || subTile >= CellColors.Count || level < 0 || level > 12) {
+			return nullptr;
+		}
+		unsigned short const * const colors = CellColors.Items[subTile];
+		return colors != nullptr ? colors + 2 * level : nullptr;
 	}
-	unsigned short const * const colors = CellColors.Items[subTile];
-	return colors != nullptr ? colors + 2 * level : nullptr;
+	return CellColors.Items[subTile] + 2 * level; // unchecked
 }
 
 // The values the loader resets them to before reading the theater.
@@ -538,8 +572,15 @@ bool IsometricTileTypeClass::GetCellFlag4(int subTile) const
 // gamemd 0x544E00 IsometricTileTypeClass::GetVariant(int) (?)
 IsometricTileTypeClass * IsometricTileTypeClass::GetVariant(int variant)
 {
-	if (variant > VariantCount - 1 && VariantCount != 0) {
-		variant %= VariantCount; // a signed remainder
+	if constexpr (Fixes::Enabled) {
+		// FIX IsoTileVariantNoCount: with VariantCount 0 the executable
+		// divides by zero (a fault for any step count of 0 or more); this
+		// uses the count as it is then.
+		if (variant > VariantCount - 1 && VariantCount != 0) {
+			variant %= VariantCount;
+		}
+	} else if (variant > VariantCount - 1) {
+		variant %= VariantCount; // a signed remainder, unchecked
 	}
 	IsometricTileTypeClass * tile = this;
 	for (; variant != 0; --variant) {

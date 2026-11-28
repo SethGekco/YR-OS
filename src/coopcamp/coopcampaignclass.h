@@ -85,7 +85,8 @@ public:
 
 	// (?) The index of the house type named `name` (its Name, then its
 	// ID, case-insensitively, in HouseTypeClass::Array order); -2 for
-	// "<random>", -1 for none. Named by behavior.
+	// "<random>", -1 for none; a null name is a fault
+	// (FIX CoopFindHouseNullName: -1). Named by behavior.
 	static int FindHouseIndex(char const * name);
 
 	// (?) The hexadecimal digit of `value` (0 .. 15, upper case), '\0'
@@ -108,13 +109,15 @@ public:
 	// in DL): the first house of HouseClass::Array that is there, whose
 	// country is not MultiplayPassive and which a human plays (the second
 	// such house for `second`). Nothing is written without one. The record
-	// gets the house's UIName (cut to 19 characters, deliberate: the
-	// executable's wcscpy can run two bytes on), its ColorSchemeIndex, a
+	// gets the house's UIName (wcscpy, unbounded: a name of 20 runs its
+	// terminator onto ColorScheme, written after; FIX CoopScoreNameBound in
+	// the body cuts it to 19), its ColorSchemeIndex, a
 	// Winner of 1 unless the house was Defeated, Lost the house's
 	// TotalKilledUnits plus TotalKilledBuildings, Kills the 20 counts of
 	// KilledUnitsOfHouses plus as many of KilledBuildingsOfHouses as there
-	// are houses (deliberate: at most its 20; the executable reads on into
-	// the fields after it), Built Lost plus the totals of the four Active
+	// are houses (past its 20 the executable reads on into the fields after
+	// it; FIX CoopScoreKillsBound stops at 20), Built Lost plus the totals
+	// of the four Active
 	// counters, Score the house's PointTotal when it is above 0 (else 0);
 	// the words between are not written. Logged. Named by behavior.
 	static void GetPlayerScore(CoopPlayerScore * record, bool second);
@@ -134,8 +137,8 @@ public:
 	// NextMap), each then given the campaign's Kills, Built, Lost and Score
 	// of its player and the map number (MapIndex, in Winner) and added to
 	// `list` (dropped, not freed, when the list cannot grow); `*time` is
-	// Unknown68. True. Deliberate: the records are zeroed first (the
-	// executable's are not). Named by behavior.
+	// Unknown68. True. The records are not cleared, as in the executable
+	// (FIX CoopScoresUncleared in the body zeroes them). Named by behavior.
 	bool GetScores(DynamicVectorClass<CoopPlayerScore *> * list, int * time);
 
 	// (?) The progress saved for these two players (both names given):
@@ -148,16 +151,18 @@ public:
 	// bytes each) is made, the campaign is set (IsSet): true. Without such
 	// a campaign MapCount is 0 (the map list is kept); false, as for a file
 	// that does not read. Quirk kept: an earlier map list is not freed.
-	// Deliberate: the section name has room for both encoded names (the
-	// executable's 100 bytes can overflow). Named by behavior.
+	// The section name is built in the executable's 100 bytes, unbounded
+	// (FIX CoopSectionNameBound gives it room for both encoded names).
+	// Named by behavior.
 	bool LoadProgress();
 
 	// (?) Saves the progress of a set campaign (IsSet, both names given,
 	// a campaign of CoopCampMD.ini): true at once when every map was
 	// played (MapIndex is MapCount); otherwise coopsave.ini is read, the
 	// players' section emptied and written: CurrentMap, CampaignType, the
-	// campaign's maps ("Map<n>", as many as the campaign has: deliberate,
-	// no more than the map list holds), House1 and Color1 from the lobby's
+	// campaign's maps ("Map<n>", as many as the campaign has, the map list
+	// read unchecked; FIX CoopSaveMapsBound stops at its end), House1 and
+	// Color1 from the lobby's
 	// first player (NodeNameType::Array, when there is one), House2 and
 	// Color2 from the first later player whose computer slot country
 	// (SessionClass Config.AISlots.Countries) is -1, Time, Kills1 ..
@@ -185,9 +190,12 @@ public:
 	// at the end ends the name) into Player1Name (`player1`) and
 	// Player2Name (`player2`), null leaving a name empty. Logged. The
 	// answer is IsSet (unchanged for an index outside the campaigns).
-	// Deliberate: a decoded name is cut to 19 characters (the
-	// executable's strcpy runs on over the next fields) and the decoding
-	// stops at 0x3FF bytes. `choices` comes by value in the executable,
+	// The decoding and the copy into each field are unbounded, as in the
+	// executable (its strcpy runs on over the next fields; FIX
+	// CoopDecodeNameBound cuts a name to 19 characters and stops the
+	// decoding at 0x3FF bytes); a choice leading out of the campaign's block
+	// reads past it (FIX CoopMapChoiceBound: an empty name). `choices`
+	// comes by value in the executable,
 	// which frees its storage. Named by behavior.
 	bool SetCampaignInfo(int index, DynamicVectorClass<int> const & choices, char const * player2, char const * player1);
 
@@ -213,8 +221,9 @@ public:
 	// none is); then ",-1," and the two players' names encoded
 	// (EncodeName, in line) with a "," between. Sent as public game
 	// options (NetShare::Send_Public_Game_Options): true. The logs are
-	// dropped. Deliberate: the line is cut at the executable's 400 bytes
-	// (its strcat runs past them for long names). Named by behavior.
+	// dropped. The line is the executable's 400 bytes, its strcat
+	// unbounded (past them for long names; FIX CoopSendLineBound in the
+	// body cuts it there). Named by behavior.
 	bool Send_Options();
 
 	char Player1Name[0x14] = {};  // +0x00

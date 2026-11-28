@@ -7,6 +7,7 @@
 #include "convert/convertclass.h"
 #include "graphics/surface.h"
 #include "mix/mixfileclass.h"
+#include "runtime/fixes.h"
 
 #include <new>
 
@@ -21,13 +22,24 @@ void UnitClass::One_Time()
 		// 0 and one byte a pixel, the buffer (null, 0x10000) allocated
 		// (0x43AD00), the vtable BSurface's (0x7E2070).
 		TerrainPaletteSurface = new (std::nothrow) BSurface(0x100, 0x100, 1, nullptr);
-		if (TerrainPaletteSurface != nullptr) {
+		bool fill = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX UnitOneTimeNoSurface: the executable fills a surface it
+			// could not allocate (a call through null) and hands the null
+			// surface to the drawer's constructor (read through); this
+			// skips both.
+			fill = TerrainPaletteSurface != nullptr;
+		}
+		if (fill) {
 			TerrainPaletteSurface->Fill(0); // slot 6 (+0x18)
 		}
 	}
-	if (TerrainPaletteConvert == nullptr && TerrainPaletteSurface != nullptr) { // 0xB1D140
-		// 0x188 bytes (0x7C8E17); null when that fails. (Without the
-		// surface the original's constructor reads through null.)
+	bool convert = TerrainPaletteConvert == nullptr; // 0xB1D140
+	if constexpr (Fixes::Enabled) {
+		convert = convert && TerrainPaletteSurface != nullptr; // FIX UnitOneTimeNoSurface (as above)
+	}
+	if (convert) {
+		// 0x188 bytes (0x7C8E17); null when that fails.
 		TerrainPaletteConvert = new (std::nothrow)
 			ConvertClass(FileSystem::TEMPERAT_PAL, FileSystem::TEMPERAT_PAL, TerrainPaletteSurface, 1, false); // 0x48E740; 0x885780
 	}

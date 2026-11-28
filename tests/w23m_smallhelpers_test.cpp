@@ -5,8 +5,8 @@
 // player's node named Game::NetworkText, wolacpt.pcx for a computer row or
 // a node marked 1 at +0x77 (a placeholder's mark too), else no picture;
 // the host's name wins over the mark, a placeholder's name is not
-// compared, an empty row (null node) shows none (deliberate change: the
-// executable reads its mark through null).
+// compared; an empty row (null node) has its mark read through null in
+// the executable (with FIX NetShareRowSettledNull it shows none).
 // LoadOptionsClass::ClearEntries (0x559670): the entries deleted in order,
 // then the list emptied; an empty list frees nothing.
 // ObjectClass::ClearLineTrail (0x5F3D90): with a trail, its owner (any
@@ -44,6 +44,7 @@
 #include "graphics/surface.h"
 #include "linetrail/linetrail.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -144,7 +145,10 @@ void TestAcceptMarks()
 	marked.unknown_int_77 = 1; // the name wins over the mark
 	std::memcpy(Game::NetworkText, u"Host", sizeof u"Host");
 
-	NodeNameType * const rows[8] = {&host, &easySlot, &guest, &other, &openSlot, nullptr, &marked, &waitingSlot};
+	// Row 5 an unmarked player's node without a name (an empty row's null
+	// node is read through in the executable; checked with the fix below).
+	NodeNameType unmarked{};
+	NodeNameType * const rows[8] = {&host, &easySlot, &guest, &other, &openSlot, &unmarked, &marked, &waitingSlot};
 	for (int row = 0; row < 8; ++row) {
 		SessionClass::Instance.PlayerRowNodes[row] = rows[row];
 	}
@@ -183,6 +187,12 @@ void TestAcceptMarks()
 		char what[64];
 		std::snprintf(what, sizeof what, "accept marks: row %d's picture", row);
 		Check(what, element != nullptr && element->ControlImage == expected[row] && element->StaticDrawMode == 2);
+	}
+	if constexpr (Fixes::Enabled) {
+		SessionClass::Instance.PlayerRowNodes[5] = nullptr;
+		OwnerDraw::Dialogs.Find(WindowOf(0x6D7))->ControlImage = &marker;
+		NetShare::ShowAcceptMarks(Dialog);
+		Check("accept marks: an empty row shows none (fix)", OwnerDraw::Dialogs.Find(WindowOf(0x6D7))->ControlImage == nullptr);
 	}
 
 	Platform::DialogItemHandler = nullptr;

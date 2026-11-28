@@ -67,9 +67,9 @@ public:
 	// read. A __fastcall. The name is widened (MultiByteToWideChar into 64
 	// units) and the file opened as a compound file (StgOpenStorage, read
 	// and write, exclusive: Platform::Stg_Open_Storage), then read (Read)
-	// and let go. Deliberate guard: a name of 64 bytes or more does not
-	// fit and the original hands on the unterminated units (and what
-	// follows them on the stack); here such a name opens nothing.
+	// and let go. A name of 64 bytes or more does not fit and goes on as
+	// the unterminated units and what follows them on the stack (see FIX
+	// ReadFromFileNameBound).
 	static bool ReadFromFile(char const * fileName, SavegameInformation * info);
 
 	// Writes the summary into the saved game `storage`; an HRESULT (0 when
@@ -98,14 +98,12 @@ public:
 	// buffers and are copied in with wcscpy/strcpy, which run on past a
 	// field into the fields after it when the text is longer (kept: the
 	// copy is made into the object's bytes, which it never leaves).
-	// Deliberate change: the original's buffers are not cleared, and a text
-	// cut at 128 units by wcsncpy or WideCharToMultiByte is unterminated
-	// there, so the copy takes what the stack held after it; here the
-	// buffers start cleared and the copy ends after the 128 units.
-	// Deliberate change (here and in every helper below): a storage that
-	// answers success without the stream or property set makes the
-	// original raise a COM error (0x7DC720 with E_POINTER) nothing
-	// catches; here the answer is E_POINTER.
+	// The buffers are not cleared, and a text cut at 128 units by wcsncpy
+	// or WideCharToMultiByte is unterminated there, so the copy takes what
+	// the stack held after it (see FIX SavegameReadBuffersCleared). A
+	// storage that answers success without the stream or property set
+	// raises a COM error (0x7DC720 with E_POINTER) nothing catches, here
+	// and in every helper below (see FIX SavegameEmptyHolder).
 	long Read(Platform::Storage * storage);
 
 	// (?) The stream the value with property id `id` is kept in when the
@@ -128,9 +126,9 @@ public:
 	// kept as wide texts: the writer widens into 128 units
 	// (MultiByteToWideChar), the reader narrows into 128 bytes
 	// (WideCharToMultiByte); the wide reader copies 128 units (wcsncpy).
-	// Deliberate change: a narrow text of 128 bytes or more does not fit
-	// the writer's 128 units and the original hands on the unterminated
-	// units; here the text is the 128 units that fit. Named by behavior.
+	// A narrow text of 128 bytes or more does not fit the writer's 128
+	// units, which go on unterminated (see FIX SavegameWidenedTextEnd).
+	// Named by behavior.
 	static long WriteWideProperty(Platform::PropertySetStorage * sets, int id, WideChar const * text);
 	static long WriteTextProperty(Platform::PropertySetStorage * sets, int id, char const * text);
 	static long WriteLongProperty(Platform::PropertySetStorage * sets, int id, int value);
@@ -148,11 +146,11 @@ public:
 	// reader clears its result, opens the stream (read, exclusive) and
 	// reads it: a text one unit at a time up to its terminator, the
 	// narrow text then narrowed into 127 bytes (WideCharToMultiByte; one
-	// less than the property reader's). Deliberate guard: the original
-	// reads on until it meets a zero unit, past its buffer when there is
-	// none; here a wide text stops at 255 units (the caller's 256-unit
-	// buffer) and a narrow one at 127 (its own 128-unit buffer). The
-	// narrow writer's text is cut at 128 units as the property writer's.
+	// less than the property reader's). A text is read until a zero unit,
+	// past its buffer when there is none (the caller's 256 units for the
+	// wide one, its own uncleared 128 for the narrow one: see FIX
+	// SavegameStreamTextBound and SavegameTextStreamCleared). The narrow
+	// writer's text is cut at 128 units as the property writer's.
 	// Named by behavior.
 	static long WriteWideStream(Platform::Storage * storage, int id, WideChar const * text);
 	static long WriteTextStream(Platform::Storage * storage, int id, char const * text);
@@ -167,8 +165,8 @@ public:
 	// own). Named by behavior.
 	struct HeldStream
 	{
-		// The stream; the original raises a COM error (0x7DC720 with
-		// E_POINTER) for none, here null (the callers answer E_POINTER).
+		// The stream; raises a COM error (0x7DC720 with E_POINTER) for
+		// none (see FIX SavegameEmptyHolder).
 		Platform::StorageStream * Get() const;
 		// Lets the stream go when there is one (the pointer is kept).
 		void Release();

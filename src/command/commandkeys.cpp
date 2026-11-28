@@ -34,6 +34,7 @@
 #include "messagelist/messagelistclass.h"
 #include "object/objectclass.h"
 #include "platform/wprintf.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
@@ -1390,21 +1391,33 @@ void TauntCommandClass::Execute(unsigned) const
 	}
 	LastTime = now;
 
-	// The packet on the stack (0x1C7 bytes go out). Deliberate: zeroed;
-	// the original sends whatever its stack held past the fields below.
-	GlobalPacketType packet;
-	unsigned char * const bytes = reinterpret_cast<unsigned char *>(&packet);
+	// The packet on the stack (0x1C7 bytes go out): only the fields below
+	// are written; the rest is whatever the stack held.
+	alignas(GlobalPacketType) unsigned char bytes[sizeof(GlobalPacketType)];
+	if constexpr (Fixes::Enabled) {
+		// FIX TauntPacketZeroed: the executable sends the stack's bytes past
+		// the fields it writes (garbage C++ cannot reproduce); this zeroes
+		// the packet first.
+		std::memset(bytes, 0, sizeof(bytes));
+	}
+	GlobalPacketType & packet = *reinterpret_cast<GlobalPacketType *>(bytes);
 	packet.Command = 0x1D;
 	NodeNameType const * const first = NodeNameType::Array.Items[0]; // 0xA8DA78
-	// strcpy of the narrowed name (0x7350C0). Deliberate: bounded by the
-	// field (the original copies the whole string).
+	// strcpy (in line) of the narrowed name (0x7350C0).
 	char const * const narrow = WideToCharRing(first->Name);
-	std::size_t n = 0;
-	while (n + 1 < sizeof(packet.Name) && narrow[n] != 0) {
-		packet.Name[n] = narrow[n];
-		++n;
+	if constexpr (Fixes::Enabled) {
+		// FIX TauntNameBound: the executable copies the whole narrowed
+		// name, past the 43 bytes of the field for a longer one; this
+		// stops at the field.
+		std::size_t n = 0;
+		while (n + 1 < sizeof(packet.Name) && narrow[n] != 0) {
+			packet.Name[n] = narrow[n];
+			++n;
+		}
+		packet.Name[n] = 0;
+	} else {
+		std::strcpy(packet.Name, narrow);
 	}
-	packet.Name[n] = 0;
 	std::memcpy(bytes + 0x31, &session.PlayerColor, 4); // 0xA8B394
 	unsigned const crc = Game::Name_CRC(Game::NetworkText); // 0x5DAC00 on 0xA8D610
 	std::memcpy(bytes + 0x35, &crc, 4);

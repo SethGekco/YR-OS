@@ -27,6 +27,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -72,6 +73,14 @@ void TestEncode()
 	char const * const encoded = CoopCampaignClass::EncodeName(high);
 	Check("encode: a high byte ends the string", std::strcmp(encoded, "x=") == 0 && encoded[2] == '\0'
 		&& encoded[3] == '9' && encoded[4] == 'y');
+	// A high byte the executable's isalnum counts as a letter (it reads
+	// the C library's data before its table, which has a bit of 0x107 for
+	// 0xE8; from the executable's image by a small Python model) is copied
+	// as it is.
+	char const letter[] = {'x', static_cast<char>(0xE8), 'y', '\0'};
+	Check("encode: a high byte read as a letter", std::strcmp(CoopCampaignClass::EncodeName(letter), letter) == 0);
+	char const first[] = {static_cast<char>(0x80), '\0'};
+	Check("encode: 0x80 read as a letter", std::strcmp(CoopCampaignClass::EncodeName(first), first) == 0);
 	// 400 dashes: a byte is begun only below 0x3FD written, so 341 of
 	// them (1,023 bytes).
 	std::string const dashes(400, '-');
@@ -153,17 +162,25 @@ void TestSetCampaignInfo()
 		&& campaign.Player2Name[0] == '\0');
 	campaign.SetCampaignInfo(1, choices, "x=", "y=3");
 	Check("info: '=' at the end", std::strcmp(campaign.Player2Name, "x") == 0 && std::strcmp(campaign.Player1Name, "y\x03") == 0);
-	// A long name is cut to 19 characters (the change).
-	campaign.SetCampaignInfo(1, choices, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "Bob");
-	Check("info: cut at 19", std::strcmp(campaign.Player2Name, "ABCDEFGHIJKLMNOPQRS") == 0);
-	// A choice of 3 reads the next map's first name; past the block an
-	// empty name (the change).
+	// A long name is cut to 19 characters under FIX CoopDecodeNameBound
+	// (the executable's strcpy runs on over the next fields).
+	if constexpr (Fixes::Enabled) {
+		campaign.SetCampaignInfo(1, choices, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "Bob");
+		Check("info: cut at 19", std::strcmp(campaign.Player2Name, "ABCDEFGHIJKLMNOPQRS") == 0);
+	}
+	// A choice of 3 reads the next map's first name, 5 the last map's
+	// third; past the block an empty name under FIX CoopMapChoiceBound (the
+	// executable reads past the block).
 	DynamicVectorClass<int> odd;
 	odd.AddItem(3);
 	odd.AddItem(5);
-	odd.AddItem(5);
+	odd.AddItem(Fixes::Enabled ? 5 : 0);
 	campaign.SetCampaignInfo(1, odd, "Ann", "Bob");
-	Check("info: a neighbouring map's name, and past the block", MapsAre(campaign, {"b2x.map", "b3z.map", ""}));
+	if constexpr (Fixes::Enabled) {
+		Check("info: a neighbouring map's name, and past the block", MapsAre(campaign, {"b2x.map", "b3z.map", ""}));
+	} else {
+		Check("info: a neighbouring map's name", MapsAre(campaign, {"b2x.map", "b3z.map", "b3x.map"}));
+	}
 	// The count must match: campaign 0 has two maps. MapIndex and the
 	// scores are cleared first.
 	campaign.MapIndex = 2;
@@ -275,11 +292,24 @@ void TestScores()
 	// 1 + 2 + 0 + 1; Score 500.
 	Check("tally: Bob's counts", first.Kills == 18 && first.Lost == 9 && first.Built == 13 && first.Score == 500);
 	Check("tally: the words between untouched", first.unknown_34[1] == 77);
-	// The second: Ann, defeated, the name cut to 19, a negative score 0.
+	// The second: Ann, defeated, a negative score 0. Her name of 20 fills
+	// the 20 units: the executable's wcscpy puts the terminator on
+	// ColorScheme's low half, written over by her scheme (0) after; FIX
+	// CoopScoreNameBound cuts it to 19.
 	CoopPlayerScore second;
 	CoopCampaignClass::GetPlayerScore(&second, true);
-	Check("tally: Ann", NameIs(second, "AnnWithAVeryLongNam") && second.Winner == 0 && second.Score == 0
-		&& second.Lost == 1 && second.Kills == 0 && second.Built == 1);
+	Check("tally: Ann", second.Winner == 0 && second.Score == 0 && second.Lost == 1 && second.Kills == 0
+		&& second.Built == 1 && second.ColorScheme == 0);
+	char const * const annFull = "AnnWithAVeryLongName";
+	bool annName = true;
+	for (int i = 0; i < 20; ++i) {
+		annName = annName && second.Name[i] == static_cast<WideChar>(annFull[i]);
+	}
+	if constexpr (Fixes::Enabled) {
+		Check("tally: Ann's name cut to 19", NameIs(second, "AnnWithAVeryLongNam"));
+	} else {
+		Check("tally: Ann's name, all 20 units", annName);
+	}
 	// No third: nothing written.
 	houses[3] = nullptr;
 	CoopPlayerScore none;
@@ -321,8 +351,11 @@ void TestScores()
 	other.MapIndex = 2;
 	Check("scores: not set", !CoopCampaignClass{}.GetScores(&list, &time) && list.Count == 1);
 	Check("scores: true", other.GetScores(&list, &time));
-	Check("scores: two records, Ann's first", list.Count == 2 && NameIs(*list.Items[0], "AnnWithAVeryLongNam")
-		&& NameIs(*list.Items[1], "Bob Smith"));
+	bool annFirst = list.Count == 2;
+	for (int i = 0; annFirst && i < (Fixes::Enabled ? 19 : 20); ++i) {
+		annFirst = list.Items[0]->Name[i] == static_cast<WideChar>(annFull[i]);
+	}
+	Check("scores: two records, Ann's first", annFirst && NameIs(*list.Items[1], "Bob Smith"));
 	Check("scores: the campaign's counts", list.Items[0]->Kills == 0 && list.Items[1]->Kills == 18
 		&& list.Items[1]->Score == 500 && list.Items[0]->Lost == 1 && list.Items[1]->Built == 13);
 	Check("scores: the map number for the winner flag", list.Items[0]->Winner == 2 && list.Items[1]->Winner == 2);

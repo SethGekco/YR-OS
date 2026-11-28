@@ -24,10 +24,19 @@ DropshipStruct::~DropshipStruct()
 // gamemd 0x4B6BB0 DropshipStruct::Swizzle_Types() (?)
 void DropshipStruct::Swizzle_Types()
 {
-	// Deliberate guard: a Count above five stops at the fifth type (the
-	// original goes on into TotalCost and the next drop ship).
-	for (int i = 0; i < Count && i < 5; ++i) { // +0x10
-		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Types[i])); // +0x14; 0xB0C110, 0x6CF240
+	// A Count above five goes on past the fifth type into TotalCost and
+	// the next drop ship.
+	TechnoTypeClass ** const types = Types; // +0x14
+	for (int i = 0; i < Count; ++i) { // +0x10
+		if constexpr (Fixes::Enabled) {
+			// FIX DropshipSwizzlePastFive: the executable swizzles words
+			// past the five types (TotalCost, the next drop ship) for a
+			// Count above five; this stops at the fifth.
+			if (i >= 5) {
+				break;
+			}
+		}
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&types[i])); // 0xB0C110, 0x6CF240
 	}
 }
 

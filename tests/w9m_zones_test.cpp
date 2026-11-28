@@ -6,6 +6,7 @@
 #include "cell/cellclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "tube/tubeclass.h"
 
 #include <cstdint>
@@ -845,8 +846,12 @@ void Subzones()
 		ZoneConnectionClass tunnel{};
 		tunnel.FromMapCoords = CellStruct{1, 1};
 		tunnel.ToMapCoords = CellStruct{6, 1};
-		map.LinkSubzonesAcross(&tunnel, 2);
-		Check("no tunnel at the first end: nothing", Total(table) == 0);
+		// No tunnel at the first end: the executable reads the exit facing
+		// through the null tube (a fault); FIX MapZoneNoTube links nothing.
+		if constexpr (Fixes::Enabled) {
+			map.LinkSubzonesAcross(&tunnel, 2);
+			Check("no tunnel at the first end: nothing (fix)", Total(table) == 0);
+		}
 		land.Put(1, 1);
 		land.Put(2, 1);
 		land.Put(0, 1);

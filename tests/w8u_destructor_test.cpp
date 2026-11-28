@@ -176,9 +176,17 @@ void TestKilled()
 	FakeTechno owner;
 	FakeTechno killer;
 	killer.Owner = &killerHouse;
-	FakeInfantry placed;
-	FakeInfantry inLimbo;
-	FakeInfantry last;
+	// A slave whose death's statistics are only counted: the fakes have no
+	// type and no owner, which RegisterDestruction (0x702D40) reads
+	// unchecked (FIX RegisterDestructionNoType, VictimNoOwner).
+	struct Slave : FakeInfantry
+	{
+		void RegisterDestruction(TechnoClass *) override { ++Destructions; }
+		int Destructions = 0;
+	};
+	Slave placed;
+	Slave inLimbo;
+	Slave last;
 	placed.InLimbo = false;
 	last.InLimbo = false;
 	inLimbo.InLimbo = true;
@@ -228,7 +236,7 @@ void TestKilled()
 	Check("killed: the placed ones guard", placed.TargetsSet == 1 && placed.CurrentMission == Mission::Guard
 		&& last.TargetsSet == 1 && last.CurrentMission == Mission::Guard);
 	Check("killed: the one in limbo goes away", inLimbo.UnInits == 1 && inLimbo.TargetsSet == 0
-		&& inLimbo.CurrentMission == Mission::Harvest);
+		&& inLimbo.CurrentMission == Mission::Harvest && inLimbo.Destructions == 1);
 	Check("killed: the owner is forgotten again", manager.Owner == nullptr);
 
 	// No killer, no house and no civilian house: the slaves take damage

@@ -41,6 +41,7 @@
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
@@ -305,8 +306,12 @@ void TestTilesAndCells()
 	Check("GetVariant: 0 is the tile itself", a.GetVariant(0) == &a);
 	Check("GetVariant: along the chain", a.GetVariant(1) == &b && a.GetVariant(2) == &c);
 	Check("GetVariant: modulo the count", a.GetVariant(3) == &a && a.GetVariant(4) == &b && a.GetVariant(8) == &c);
-	a.VariantCount = 0;
-	Check("GetVariant: no count, no modulo", a.GetVariant(2) == &c);
+	if constexpr (Fixes::Enabled) {
+		// The executable divides by the count of 0 (a fault); FIX
+		// IsoTileVariantNoCount uses the step count as it is.
+		a.VariantCount = 0;
+		Check("GetVariant: no count, no modulo (fix)", a.GetVariant(2) == &c);
+	}
 	b.VariantCount = 1;
 	Check("GetVariant: a count of one", b.GetVariant(5) == &b);
 	// The variants are statics: cut the links, or a's destructor (real

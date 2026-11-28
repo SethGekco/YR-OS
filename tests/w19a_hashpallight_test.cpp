@@ -8,18 +8,21 @@
 // disassembly. The palettes are entered in the table's buckets by hand
 // (each in the bucket its name hashes to, so the walk's second lookup
 // finds it), in bucket order: A (four schemes), B (one scheme: fewer than
-// the count, the deliberate guard), C (no schemes: the walk ends), D (two
-// schemes, never reached).
+// the count, FIX ScenarioPaletteSchemesShort; three in the default build,
+// which reads past a shorter list), C (no schemes: the walk ends), D (two
+// schemes, three in the default build, never reached at first).
 #include "convert/bytepalette.h"
 #include "convert/colorscheme.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "lighting/lightconvertclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -146,9 +149,30 @@ int main()
 	}
 	static SchemeNode a, b, c, d;
 	a.Schemes = Schemes("a", 4);
-	b.Schemes = Schemes("b", 1);
+	// Under Fixes B (and later C) hold fewer schemes than the colours; the
+	// default build gives every list at least the three colours it reads.
+	int const shortCount = Fixes::Enabled ? 1 : 3;
+	b.Schemes = Schemes("b", shortCount);
 	c.Schemes = nullptr;
-	d.Schemes = Schemes("d", 2);
+	d.Schemes = Schemes("d", Fixes::Enabled ? 2 : 3);
+	// The names relit: of each palette its first min(count, colours).
+	auto const expect = [](std::vector<std::pair<char const *, int>> const & lists) {
+		std::vector<std::string> names;
+		for (auto const & list : lists) {
+			for (int i = 0; i < list.second; ++i) {
+				names.push_back(std::string(list.first) + std::to_string(i));
+			}
+		}
+		return names;
+	};
+	auto const relit = [](int red, int green, int blue, bool tint, std::vector<std::string> const & names) {
+		std::vector<Relight> out;
+		for (std::string const & name : names) {
+			out.push_back(Relight{name, red, green, blue, tint});
+		}
+		return out;
+	};
+	int const shortTwo = Fixes::Enabled ? 1 : 2;
 	Enter(palettes, names[0].c_str(), &a);
 	Enter(palettes, names[1].c_str(), &b);
 	Enter(palettes, names[2].c_str(), &c);
@@ -157,23 +181,21 @@ int main()
 	// The first two of A, the one of B; the walk ends at C, D untouched.
 	relights.clear();
 	ScenarioClass::UpdateHashPalLighting(-1, 250, 1300, true);
-	Check("walk: A0, A1, B0 with the arguments as given", relights == (std::vector<Relight>{
-		{"a0", -1, 250, 1300, true}, {"a1", -1, 250, 1300, true}, {"b0", -1, 250, 1300, true}}));
+	Check("walk: A0, A1, B0 with the arguments as given",
+		relights == relit(-1, 250, 1300, true, expect({{"a", 2}, {"b", shortTwo}})));
 
 	// Each call walks from the start.
 	relights.clear();
 	ScenarioClass::UpdateHashPalLighting(7, 8, 9, false);
-	Check("again: the same three, untinted", relights == (std::vector<Relight>{
-		{"a0", 7, 8, 9, false}, {"a1", 7, 8, 9, false}, {"b0", 7, 8, 9, false}}));
+	Check("again: the same three, untinted", relights == relit(7, 8, 9, false, expect({{"a", 2}, {"b", shortTwo}})));
 
 	// C given schemes: the walk goes on to D (C's single scheme and D's
 	// two, count 2).
-	c.Schemes = Schemes("c", 1);
+	c.Schemes = Schemes("c", shortCount);
 	relights.clear();
 	ScenarioClass::UpdateHashPalLighting(4, 5, 6, false);
-	Check("C filled: through to D", relights == (std::vector<Relight>{
-		{"a0", 4, 5, 6, false}, {"a1", 4, 5, 6, false}, {"b0", 4, 5, 6, false}, {"c0", 4, 5, 6, false},
-		{"d0", 4, 5, 6, false}, {"d1", 4, 5, 6, false}}));
+	Check("C filled: through to D",
+		relights == relit(4, 5, 6, false, expect({{"a", 2}, {"b", shortTwo}, {"c", shortTwo}, {"d", 2}})));
 
 	// A third colour: three of A, still one of B (and of C), two of D.
 	ColorScheme::AddPaletteColor("Red", &color);
@@ -183,7 +205,7 @@ int main()
 	for (Relight const & relight : relights) {
 		who.push_back(relight.Who);
 	}
-	Check("three colours", who == (std::vector<std::string>{"a0", "a1", "a2", "b0", "c0", "d0", "d1"}));
+	Check("three colours", who == expect({{"a", 3}, {"b", shortCount}, {"c", shortCount}, {"d", Fixes::Enabled ? 2 : 3}}));
 
 	// No colours: every palette walked, nothing relit.
 	ColorScheme::ClearPaletteColors();

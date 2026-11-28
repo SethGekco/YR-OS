@@ -22,6 +22,7 @@
 #include "game/fpscounter.h"
 #include "graphics/surface.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "spotlight/spotlightclass.h"
 #include "tactical/tacticalclass.h"
@@ -252,10 +253,13 @@ int main()
 	Check("a negative step", Drew(light, 13));
 	light.Location = CoordStruct{4460, 2560, 0};
 	Check("a negative radius held to 0", Drew(light, 1));
-	// Radii fewer than ten apart (the guard): step 0, radius 80.
-	rules.SpotlightMovementRadius = 1005;
-	Check("no step", Drew(light, 64));
-	rules.SpotlightMovementRadius = 2000;
+	if constexpr (Fixes::Enabled) {
+		// Fixed (SpotlightDrawStrayStepZero): radii fewer than ten apart
+		// give step 0, radius 80 (the executable divides by zero).
+		rules.SpotlightMovementRadius = 1005;
+		Check("no step (fixed)", Drew(light, 64));
+		rules.SpotlightMovementRadius = 2000;
+	}
 
 	// Fog of war: IsLocationFogged answers false, so it is drawn.
 	light.Location = CoordStruct{3460, 2560, 0};
@@ -264,12 +268,15 @@ int main()
 	Check("fog of war", Drew(light, 64) && screen->Lines.size() == 2);
 	scenario.SpecialFlags = 0;
 
-	// Without DSurface::Temp (the guard): the circle (Draw's own guard
-	// draws nothing) and no beam.
-	DSurface::Temp = nullptr;
-	Check("without Temp", Drew(light, -1));
-	DSurface::Temp = &temp;
-	Check("without Temp: no beam", screen->Lines.empty());
+	if constexpr (Fixes::Enabled) {
+		// Fixed (SpotlightDrawNoTempSurface): without DSurface::Temp the
+		// circle (Draw's own guard draws nothing) and no beam (the
+		// executable calls through null).
+		DSurface::Temp = nullptr;
+		Check("without Temp (fixed)", Drew(light, -1));
+		DSurface::Temp = &temp;
+		Check("without Temp (fixed): no beam", screen->Lines.empty());
+	}
 
 	// Nothing at all: no behaviour, no owner, an owner that is not a
 	// building, dead, without power, fogged.

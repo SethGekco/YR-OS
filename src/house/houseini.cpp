@@ -8,6 +8,7 @@
 #include "ini/cciniclass.h"
 #include "lighting/lightconvertclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/structures.h"
@@ -27,9 +28,9 @@ namespace {
 
 char const HouseIniSource[] = "D:\\ra2mdpost\\House.CPP"; // 0x824724
 
-// The scheme at `index`, or null. Deliberate guard: the executable reads
-// ColorScheme::Array's items without looking at the count; an index past
-// it is taken as a missing scheme here.
+// The scheme at `index`, or null for an index outside the array (the
+// bound of the fix HouseColorSchemeBound; the executable reads the items
+// without looking at the count).
 ColorScheme * Scheme_At(int index)
 {
 	if (index < 0 || index >= ColorScheme::Array.Count) {
@@ -56,7 +57,8 @@ unsigned char Channel(unsigned pixel, int down, int up)
 // three. Changed: the executable's last five units land on PlanningGrid
 // (+0x16060, set before every read), WaypointPath's vtable pointer and the
 // low half of its Items (+0x16064 .. +0x16069); they are not modelled
-// (nothing reads the vector). Deliberate guard: a wcscpy of more than 32 units stops there.
+// (nothing reads the vector). A wcscpy of more than 32 units runs on past
+// them (the fix HouseDisplayNameUnbounded stops there).
 void Copy_Display_Name(HouseClass & house, WideChar const * text, int units)
 {
 	constexpr int Image = 32;
@@ -89,6 +91,15 @@ void Copy_Display_Name(HouseClass & house, WideChar const * text, int units)
 			image[i] = text[i];
 			if (text[i] == 0) {
 				break;
+			}
+		}
+		if constexpr (!Fixes::Enabled) {
+			// The units past the 32, written on unbounded (the fix
+			// HouseDisplayNameUnbounded, noted at the call, stops there).
+			if (i == Image) {
+				WideChar * const target = house.UIName; // +0x1602A
+				for (int k = Image; (target[k] = text[k]) != 0; ++k) {
+				}
 			}
 		}
 	}
@@ -149,18 +160,24 @@ void HouseClass::SetColorFromScheme()
 	if (ColorSchemeIndex < 0) {
 		ColorSchemeIndex = 5;
 	}
-	ColorScheme * scheme = Scheme_At(ColorSchemeIndex);
+	// FIX HouseColorSchemeBound: the executable reads ColorScheme::Array's
+	// items at the index (and at 5) without looking at the count; this
+	// takes an index past it as a missing scheme.
+	ColorScheme * scheme = Fixes::Enabled ? Scheme_At(ColorSchemeIndex) : ColorScheme::Array.Items[ColorSchemeIndex];
 	if (scheme == nullptr) {
 		// "********* Forcing House %s [%s] to color WHITE (%d)" with
 		// PlainName, the country's name and the index, through the logger
 		// that does nothing (0x4068E0).
 		ColorSchemeIndex = 5;
-		scheme = Scheme_At(5);
+		scheme = Fixes::Enabled ? Scheme_At(5) : ColorScheme::Array.Items[5]; // FIX HouseColorSchemeBound
 	}
-	// Deliberate guard: without scheme 5 or its LightConvert the
-	// executable reads through a null pointer; Color is left alone.
-	if (scheme == nullptr || scheme->LightConvert == nullptr || scheme->LightConvert->PaletteData == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseColorSchemeNull: without scheme 5, its LightConvert or
+		// its palette the executable reads through a null pointer; this
+		// leaves Color alone.
+		if (scheme == nullptr || scheme->LightConvert == nullptr || scheme->LightConvert->PaletteData == nullptr) {
+			return;
+		}
 	}
 	ConvertClass const & convert = *scheme->LightConvert;
 	unsigned pixel = 0;
@@ -236,6 +253,9 @@ void HouseClass::Read_INI(CCINIClass & ini)
 		Copy_Display_Name(*this, name, 0x20); // wcsncpy, 0x7CA422
 		UIName[20] = 0; // +0x16052
 	} else {
+		// FIX HouseDisplayNameUnbounded: the executable copies the
+		// country's name unbounded, past 32 units over the house's fields
+		// after the image; this stops at 32 units.
 		Copy_Display_Name(*this, Type->UIName, 0); // wcscpy, 0x7CA489; the country's (+0x60)
 	}
 
@@ -332,8 +352,13 @@ void HouseClass::LoadFromINIList(CCINIClass * ini)
 			type = 0;
 		}
 		HouseClass * const house = new (std::nothrow) HouseClass(HouseTypeClass::ArrayItems[type]); // 0x7C8E17, 0x160B8; 0x4F54A0
-		if (house == nullptr) {
-			continue; // deliberate, see the header
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseListNoMemory: the executable writes the name (and has
+			// the section read) through null when the house could not be
+			// made; this passes it over.
+			if (house == nullptr) {
+				continue;
+			}
 		}
 		// strncpy of 20 characters into a 21-byte copy, ended; then the
 		// copy into PlainName (unless it is that very buffer).
@@ -354,7 +379,7 @@ void HouseClass::LoadFromINIList(CCINIClass * ini)
 	if (ArrayCount == 0) {
 		for (int i = 0; i < HouseTypeClass::ArrayCount; ++i) { // 0xA83CA8
 			HouseClass * const house = new (std::nothrow) HouseClass(HouseTypeClass::ArrayItems[i]);
-			if (house != nullptr) { // deliberate, see the header
+			if (!Fixes::Enabled || house != nullptr) { // FIX HouseListNoMemory
 				house->Read_INI(*ini);
 			}
 		}

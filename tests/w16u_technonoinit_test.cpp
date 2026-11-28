@@ -6,6 +6,7 @@
 // VERIFIES 0x6F4300
 #include "fakes.h"
 
+#include "runtime/fixes.h"
 #include "game/globals.h"
 #include "techno/technoclass.h"
 
@@ -210,8 +211,13 @@ int main()
 		&& loaded->UnloadTimer.State2 && loaded->PrimaryFacing.ROT.Raw == 0x1234 && loaded->unknown_short_3C8 == -2
 		&& loaded->SightIncrease == -3 && loaded->BarrelRecoil.TravelFramesLeft == 5
 		&& loaded->DisguisedAsHouse == source->DisguisedAsHouse);
-	Check("image: the lists not taken back, the beam null (guard)", loaded->CurrentTargets.CapacityIncrement == 4
-		&& loaded->FiringRadBeam == nullptr);
+	if constexpr (Fixes::Enabled) {
+		Check("image: the lists not taken back, the beam null (FIX LoadStaleRadBeam)", loaded->CurrentTargets.CapacityIncrement == 4
+			&& loaded->FiringRadBeam == nullptr);
+	} else {
+		Check("image: the lists not taken back, the beam's stale word taken back", loaded->CurrentTargets.CapacityIncrement == 4
+			&& loaded->FiringRadBeam == source->FiringRadBeam);
+	}
 	source->Transporter = nullptr;
 	source->FiringRadBeam = nullptr;
 	source->DisguisedAsHouse = nullptr;

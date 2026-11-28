@@ -9,6 +9,7 @@
 #include "ini/cciniclass.h"
 #include "lighting/lightconvertclass.h"
 #include "mix/mixfileclass.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
 #include "theater/theater.h"
@@ -69,9 +70,12 @@ unsigned ReadDword(unsigned char const * bytes)
 // the same file shares the one image; the archive's copy is never freed.
 // Here each such file gets one block laid out as LoadTileFile's (the
 // header, a host pointer per cell, the file as it is), made the first
-// time and kept for the program's life. A cell whose 0x34 bytes of header
-// do not lie in the file is absent (null), as in LoadTileFile; a file
-// shorter than its header or its table gives no block.
+// time and kept for the program's life (modelling: the host's pointers are
+// wider than the file's offsets). The header, the table and the cells'
+// headers are read wherever they lie, past the file in the archive's
+// memory as in place (FIX IsoTileFileBounds, as in LoadTileFile: a cell
+// whose 0x34 bytes of header do not lie in the file is absent, a file
+// shorter than its header or its table gives no block).
 std::map<void const *, IsoTileFile *> & ArchiveBlocks()
 {
 	static std::map<void const *, IsoTileFile *> blocks;
@@ -92,9 +96,17 @@ IsoTileFile * ArchiveBlock(void const * data, char const * name)
 	std::size_t const bytes = size > 0 ? static_cast<std::size_t>(size) : 0;
 	unsigned char const * const raw = static_cast<unsigned char const *>(data);
 	IsoTileFile * result = nullptr;
-	if (bytes >= 0x10) {
+	bool header = true;
+	if constexpr (Fixes::Enabled) {
+		header = bytes >= 0x10; // FIX IsoTileFileBounds (the header past the file)
+	}
+	if (header) {
 		int const cells = static_cast<int>(ReadDword(raw + 4) * ReadDword(raw));
-		if (cells >= 0 && static_cast<std::size_t>(cells) <= (bytes - 0x10) / 4) {
+		bool table = true;
+		if constexpr (Fixes::Enabled) {
+			table = cells >= 0 && static_cast<std::size_t>(cells) <= (bytes - 0x10) / 4; // FIX IsoTileFileBounds
+		}
+		if (table) {
 			std::size_t const tableBytes = static_cast<std::size_t>(cells) * sizeof(IsoTileCellImage *);
 			unsigned char * const block = static_cast<unsigned char *>(::operator new(0x10 + tableBytes + bytes));
 			std::memcpy(block, raw, 0x10);
@@ -104,8 +116,13 @@ IsoTileFile * ArchiveBlock(void const * data, char const * name)
 			for (int index = 0; index < cells; ++index) {
 				unsigned const offset = ReadDword(raw + 0x10 + 4 * static_cast<std::size_t>(index));
 				IsoTileCellImage * cell = nullptr;
-				if (offset != 0 && bytes >= sizeof(IsoTileCellImage) && offset <= bytes - sizeof(IsoTileCellImage)) {
-					cell = reinterpret_cast<IsoTileCellImage *>(copy + offset);
+				bool inside = offset != 0;
+				if constexpr (Fixes::Enabled) {
+					inside = inside && bytes >= sizeof(IsoTileCellImage)
+						&& offset <= bytes - sizeof(IsoTileCellImage); // FIX IsoTileFileBounds
+				}
+				if (inside) {
+					cell = reinterpret_cast<IsoTileCellImage *>(copy + offset); // wherever it leads
 				}
 				table[index] = cell;
 			}
@@ -119,8 +136,8 @@ IsoTileFile * ArchiveBlock(void const * data, char const * name)
 // The tile's image taken from the archives' `data` (null for none): the
 // image, the low bytes of the two counts and the cells' colours; without an
 // image a first tile (`first`) has no cells across or down. A file the
-// host block cannot be made of gives no image here (deliberate change, see
-// ArchiveBlock).
+// host block cannot be made of gives no image under FIX IsoTileFileBounds
+// (see ArchiveBlock).
 void TakeImage(IsometricTileTypeClass * type, void const * data, char const * name, bool first)
 {
 	IsoTileFile * const block = data != nullptr ? ArchiveBlock(data, name) : nullptr;
@@ -153,9 +170,16 @@ void SetName(IsometricTileTypeClass * type, char const * name)
 // gamemd 0x545150 IsometricTileTypeClass::LoadTiles(TheaterType, bool) (?)
 void IsometricTileTypeClass::LoadTiles(int theater, bool demandLoad)
 {
-	// The theater's names; deliberate change: a theater outside the table
-	// (the original reads beside it) has empty ones.
-	::Theater const * const names = theater >= 0 && theater < 6 ? &::Theater::Array[theater] : nullptr; // 0x7E1B78, 0x70 each
+	// The theater's names, read from the table unchecked.
+	::Theater const * names = &::Theater::Array[theater]; // 0x7E1B78, 0x70 each
+	if constexpr (Fixes::Enabled) {
+		// FIX IsoTileTheaterBound: for a theater outside 0 to 5 the
+		// executable reads beside the theater table (garbage names); this
+		// gives it empty ones.
+		if (theater < 0 || theater >= 6) {
+			names = nullptr;
+		}
+	}
 	char const * const extension = names != nullptr ? names->Extension : "";       // +0x4E
 	char const * const mmExtension = names != nullptr ? names->MMExtension : "";   // +0x52
 	char const * const control = names != nullptr ? names->ControlFileName : "";   // +0x30
@@ -204,14 +228,15 @@ void IsometricTileTypeClass::LoadTiles(int theater, bool demandLoad)
 	}
 
 	// Every tile type deleted, the first each time (slot 8 with 1: the
-	// deleting destructor takes it out of the array). Deliberate change: a
-	// null first entry, which the original passes over for ever, is taken
-	// out.
+	// deleting destructor takes it out of the array); a null first entry
+	// is passed over, again and again.
 	while (Array.Count != 0) { // 0xA8ED38
 		IsometricTileTypeClass * const first = Array.Items[0]; // 0xA8ED2C
 		if (first != nullptr) {
 			delete first; // slot 8 with 1 (0x54A170)
-		} else {
+		} else if constexpr (Fixes::Enabled) {
+			// FIX IsoTileLoadNullEntry: the executable passes a null first
+			// entry over for ever (a hang); this takes it out.
 			Array.RemoveItem(0);
 		}
 	}
@@ -325,12 +350,17 @@ void IsometricTileTypeClass::LoadTiles(int theater, bool demandLoad)
 			poll.StartTime = static_cast<int>(SystemTimer::GetTime());
 			poll.TimeLeft = 4;
 		}
-		// The set's first tile. Deliberate change: places past 256 are
-		// not written (the original writes on into the globals behind
-		// the table); the set's tiles take it from here, as the original
-		// reads back what it wrote.
+		// The set's first tile, written unchecked (the set's tiles take it
+		// from here, as the original reads back what it wrote).
 		int const setStart = made;
-		if (SetCount >= 0 && SetCount < 256) {
+		bool store = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX IsoTileSetStartsBound: the executable writes the places
+			// past 256 on into the globals behind the table; this writes
+			// none of them.
+			store = SetCount >= 0 && SetCount < 256;
+		}
+		if (store) {
 			SetStarts[SetCount] = made;
 		}
 		++SetCount;
@@ -377,9 +407,14 @@ void IsometricTileTypeClass::LoadTiles(int theater, bool demandLoad)
 		int const toTemperate = ini.ReadInteger(section, "ToTemperateTheater", -1);
 		bool const shadowCaster = ini.ReadBool(section, "ShadowCaster", false);
 		if (shadowCaster) {
-			// Deliberate change: a sixth caster set is not written (the
-			// original writes on past the five places).
-			if (shadowSets < 5) {
+			bool store = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX IsoTileCasterSetsBound: the executable writes a sixth
+				// caster set and more on past the five places; this writes
+				// none of them.
+				store = shadowSets < 5;
+			}
+			if (store) {
 				ShadowCasterSets[shadowSets] = made;
 			}
 			++shadowSets;
@@ -539,16 +574,23 @@ void IsometricTileTypeClass::LoadTiles(int theater, bool demandLoad)
 	}
 
 	// The marble madness tiles: a set number becomes the set's first tile
-	// plus the tile's place in its own set. Deliberate change: a number
-	// outside the table is left as it is.
+	// plus the tile's place in its own set, the table read unchecked.
+	auto const inTable = [](int set) {
+		if constexpr (Fixes::Enabled) {
+			// FIX IsoTileMarbleMadnessBound: the executable reads beside
+			// the table for a set number outside 0 to 255 (garbage); this
+			// leaves such a number as it is.
+			return set >= 0 && set < 256;
+		}
+		return true;
+	};
 	for (int index = 0; index < Array.Count; ++index) {
 		IsometricTileTypeClass * const tile = Array.Items[index];
 		int const offset = tile->ArrayIndex - tile->unknown_2A0; // +0x294, +0x2A0
-		if (tile->MarbleMadnessTile != 0xFFFF && tile->MarbleMadnessTile >= 0 && tile->MarbleMadnessTile < 256) {
+		if (tile->MarbleMadnessTile != 0xFFFF && inTable(tile->MarbleMadnessTile)) {
 			tile->MarbleMadnessTile = SetStarts[tile->MarbleMadnessTile] + offset;
 		}
-		if (tile->NonMarbleMadnessTile != 0xFFFF && tile->NonMarbleMadnessTile >= 0
-			&& tile->NonMarbleMadnessTile < 256) {
+		if (tile->NonMarbleMadnessTile != 0xFFFF && inTable(tile->NonMarbleMadnessTile)) {
 			tile->NonMarbleMadnessTile = SetStarts[tile->NonMarbleMadnessTile] + offset;
 		}
 	}

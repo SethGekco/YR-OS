@@ -10,11 +10,13 @@
 // VERIFIES 0x417300
 #include "w13f_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "building/buildingclass.h"
 #include "housetype/housetypeclass.h"
 #include "map/waypointpathclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -95,6 +97,7 @@ struct Things
 	Patroller Jet;
 	Mover Loco;
 	FakeUnit Spot; // the destination
+	LentLocomotor SpotLegs{Spot}; // the landing spot asks its destination
 	HouseClass * OldPlayer = nullptr;
 	int OldMode = 0;
 	Things()
@@ -168,12 +171,15 @@ void TestStart()
 	CheckIs("1: answers 1", jet.AircraftClass::Mission_Patrol(), 1);
 	Check("1: moved there, 2", t.Loco.Moves == 1 && t.Loco.LastMove.X == t.Spot.Location.X
 		&& t.Loco.LastMove.Y == t.Spot.Location.Y && jet.MissionStatus == 2);
-	// Without a locomotor: not told, still 2 (the deliberate change).
-	jet.MissionStatus = 1;
-	jet.Locomotor = nullptr;
-	jet.AircraftClass::Mission_Patrol();
-	Check("1, no locomotor: 2", t.Loco.Moves == 1 && jet.MissionStatus == 2);
-	jet.Locomotor = &t.Loco;
+	// FIX AircraftPatrolNoLocomotor: without a locomotor not told, still 2
+	// (the executable raises E_POINTER).
+	if constexpr (Fixes::Enabled) {
+		jet.MissionStatus = 1;
+		jet.Locomotor = nullptr;
+		jet.AircraftClass::Mission_Patrol();
+		Check("1, no locomotor: 2", t.Loco.Moves == 1 && jet.MissionStatus == 2);
+		jet.Locomotor = &t.Loco;
+	}
 	// 1 without a destination: idle, stays 1.
 	jet.Destination = nullptr;
 	jet.MissionStatus = 1;
@@ -235,16 +241,19 @@ void TestFlying()
 	jet.MissionStatus = 2;
 	jet.AircraftClass::Mission_Patrol();
 	Check("2, moving, no destination: 4", jet.MissionStatus == 4);
-	// Moving to a free spot: 4. Without a locomotor: 3.
+	// Moving to a free spot: 4. FIX AircraftPatrolNoLocomotor: without a
+	// locomotor 3.
 	jet.Destination = &t.Spot;
 	jet.MissionStatus = 2;
 	jet.AircraftClass::Mission_Patrol();
 	Check("2, moving to a free spot: 4", jet.MissionStatus == 4);
-	jet.Locomotor = nullptr;
-	jet.MissionStatus = 2;
-	jet.AircraftClass::Mission_Patrol();
-	Check("2, no locomotor: 3", jet.MissionStatus == 3);
-	jet.Locomotor = &t.Loco;
+	if constexpr (Fixes::Enabled) {
+		jet.Locomotor = nullptr;
+		jet.MissionStatus = 2;
+		jet.AircraftClass::Mission_Patrol();
+		Check("2, no locomotor: 3", jet.MissionStatus == 3);
+		jet.Locomotor = &t.Loco;
+	}
 
 	// The spot taken by a foot standing on it: 0 from 2 and from 4.
 	FakeUnit blocker;
@@ -306,12 +315,15 @@ void TestPath()
 	jet.MissionStatus = 2;
 	jet.AircraftClass::Mission_Patrol();
 	Check("path, no destination: clicked", jet.PlanningPathIdx == -1);
-	// A missing path: nothing (the deliberate change).
-	t.House.PlanningPaths[1] = nullptr;
-	jet.PlanningPathIdx = 1;
-	jet.MissionStatus = 2;
-	jet.AircraftClass::Mission_Patrol();
-	Check("path, missing: kept", jet.PlanningPathIdx == 1 && jet.MissionStatus == 4);
+	// FIX AircraftPatrolNoPath: a missing path: nothing (the executable
+	// calls into it).
+	if constexpr (Fixes::Enabled) {
+		t.House.PlanningPaths[1] = nullptr;
+		jet.PlanningPathIdx = 1;
+		jet.MissionStatus = 2;
+		jet.AircraftClass::Mission_Patrol();
+		Check("path, missing: kept", jet.PlanningPathIdx == 1 && jet.MissionStatus == 4);
+	}
 	jet.PlanningPathIdx = -1;
 }
 

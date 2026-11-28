@@ -9,6 +9,8 @@
 // VERIFIES 0x5EC030
 // VERIFIES 0x5EC3A0
 // VERIFIES 0x5E7160
+#include "w24m_g1_standins.h"
+#include "w24u_b_standins.h"
 #include "w23d_stage.h"
 
 #include "drawing/drawing.h"
@@ -20,6 +22,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "lobby/lobby.h"
 #include "mpgamemode/mpgamemodeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/multimission.h"
@@ -224,11 +227,14 @@ void TestSettle()
 	Install();
 	session.GameMode = 3;
 	NetShare::ObserverRow = 0;
-	Rows({&me, &observerSlot, &watcher, &player, nullptr, &openSlot, &closedSlot, &easySlot});
+	// An empty row (null) only with FIX LobbySettleEmptyObserver (the
+	// executable reads its SpectatorFlag through null); a closed one else.
+	NodeNameType * const empty = Fixes::Enabled ? nullptr : &closedSlot;
+	Rows({&me, &observerSlot, &watcher, &player, empty, &openSlot, &closedSlot, &easySlot});
 	NetShare::Settle_Observer_Rows(Dialog());
 	Check("settle 0: the observers opened", session.PlayerRowNodes[1] == &openSlot && session.PlayerRowNodes[2] == &openSlot);
-	Check("settle 0: the others left (an empty row too)", session.PlayerRowNodes[3] == &player
-		&& session.PlayerRowNodes[4] == nullptr && session.PlayerRowNodes[5] == &openSlot
+	Check("settle 0: the others left (an empty row too with the fix)", session.PlayerRowNodes[3] == &player
+		&& session.PlayerRowNodes[4] == empty && session.PlayerRowNodes[5] == &openSlot
 		&& session.PlayerRowNodes[6] == &closedSlot && session.PlayerRowNodes[7] == &easySlot);
 	W23dStage::Remove();
 
@@ -481,9 +487,12 @@ void TestAccept()
 	::MultiMission stray;
 	Choose(0x553, Data(&stray));
 	Check("accept: not a session map, false", !NetShare::Accept_Map_Choice(NetShare::MapDialog));
-	Choose(0x553, Data(&FourMap));
-	Combos[0x6EB].Selected = -1;
-	Check("accept: no mode (deliberate guard), false", !NetShare::Accept_Map_Choice(NetShare::MapDialog));
+	if constexpr (Fixes::Enabled) {
+		// FIX LobbyMapNoMode (the executable calls through the null mode).
+		Choose(0x553, Data(&FourMap));
+		Combos[0x6EB].Selected = -1;
+		Check("accept: no mode, false (fix)", !NetShare::Accept_Map_Choice(NetShare::MapDialog));
+	}
 	Check("accept: nothing changed", session.MPGameMode == &Lan && session.Config.ScenarioIndex == 1);
 	W23dStage::Remove();
 

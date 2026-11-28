@@ -9,6 +9,7 @@
 #include "game/init.h"
 #include "ini/cciniclass.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 
 #include <cstring>
 #include <new>
@@ -134,10 +135,13 @@ bool Game::Load_Keyboard_Settings()
 		// compared with case (strcmp in line).
 		for (int i = 0; i < CommandClass::Array.Count; ++i) { // 0x87F668
 			CommandClass * const command = CommandClass::Array.Items[i];
-			// Deliberate: a null command (its allocation failed) is passed
-			// over; the original asks it for its name through no object.
-			if (command == nullptr) {
-				continue;
+			if constexpr (Fixes::Enabled) {
+				// FIX KeyboardNullCommand: the executable asks a null
+				// command (its allocation failed) for its name through no
+				// object; this passes it over.
+				if (command == nullptr) {
+					continue;
+				}
 			}
 			if (std::strcmp(command->GetName(), name) != 0) {
 				continue;

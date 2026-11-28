@@ -127,8 +127,8 @@ extern int InternetRoundWord; // 0xB0BDB8
 // (?) A message box with 16-bit texts (0x734FE0): `text` narrowed into
 // 0x1400 bytes and `caption` into 0x800 (WideCharToMultiByte, CP_ACP),
 // shown over `window` in style `type` (MessageBoxA); the button pressed.
-// A __fastcall (`window` in ECX, `text` in EDX). Deliberate change: a text
-// that does not fit is cut and ended (the original leaves it unended).
+// A __fastcall (`window` in ECX, `text` in EDX). A text that does not fit
+// is left unended (see FIX MessageBoxTextEnded, which cuts and ends it).
 // Named by behavior.
 int Wide_Message_Box(void * window, WideChar const * text, WideChar const * caption, unsigned type);
 

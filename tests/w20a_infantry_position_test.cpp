@@ -122,6 +122,9 @@ Soldier * Trooper(HouseClass * owner, int x = 5, int y = 5)
 	soldier->AbstractFlags = FootFlags;
 	Place(*soldier, Centre(x, y));
 	soldier->unknown_bool_6B0 = true; // FootClass's body (how 2) clears it
+	// A locomotor at rest: without one the executable raises E_POINTER
+	// (FIX InfantryNullLocomotor counts the soldier as standing).
+	soldier->Locomotor = new Motor; // never deleted
 	return soldier;
 }
 

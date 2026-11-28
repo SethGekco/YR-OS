@@ -36,6 +36,7 @@
 // scenario's generator.
 #include "w13f_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -45,6 +46,7 @@
 #include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "runtime/crc.h"
 #include "runtime/gamenew.h"
 #include "runtime/indexclass.h"
@@ -226,9 +228,16 @@ void TestFloor()
 		Check("missile: standing is on the floor", jet.AircraftClass::IsOnFloor() && !jet.AircraftClass::IsInAir());
 		*slot = nullptr;
 	}
-	// No type at all: no missile (the deliberate change).
+	// No type at all: compared with the rules' types, both null here, it
+	// is a missile (the locomotor standing: on the floor). FIX
+	// AircraftMissileNoType: no missile, ObjectClass's answer.
 	jet.Type = nullptr;
-	Check("no type: ObjectClass's answer", !jet.AircraftClass::IsOnFloor() && jet.AircraftClass::IsInAir());
+	if constexpr (Fixes::Enabled) {
+		Check("no type: ObjectClass's answer", !jet.AircraftClass::IsOnFloor() && jet.AircraftClass::IsInAir());
+	} else {
+		Check("no type: a missile, as its locomotor stands", jet.AircraftClass::IsOnFloor()
+			&& !jet.AircraftClass::IsInAir());
+	}
 	jet.Type = &t.Type;
 }
 
@@ -654,6 +663,7 @@ void TestFireError()
 	east.Owner = &t.Enemy;
 	Place(jet, Centre(5, 5));
 	Place(east, Centre(6, 5));
+	LentLocomotor eastLegs(east); // the executable asks a target's layer
 	jet.Ammo = 3;
 	DirStruct toward;
 	jet.GetTargetDirection(&toward, &east);

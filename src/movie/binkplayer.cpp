@@ -16,6 +16,7 @@
 #include "platform/sleep.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "ui/inputmanagerclass.h"
 
@@ -43,16 +44,6 @@ void FreeSubtitles(MovieSubtitles *& subtitles)
 void SetVolume(Platform::BinkMovie * movie, float volume)
 {
 	Platform::Bink_Set_Volume(movie, FPU::Ftol(static_cast<double>(volume) * 32768.0)); // 0x7E3A70
-}
-
-// The pixel format BinkCopyToBuffer writes for the primary surface
-// (BinkDDSurfaceType of its DirectDraw surface, +0x1C). Deliberate guard:
-// without a primary surface the type of no surface is asked (the
-// original read through the null pointer).
-int PrimarySurfaceType()
-{
-	DSurface * const primary = static_cast<DSurface *>(DSurface::Primary); // 0x887308
-	return Platform::Bink_DD_Surface_Type(primary != nullptr ? primary->VideoSurfacePtr : nullptr); // 0x7E15A8
 }
 
 } // namespace
@@ -190,11 +181,17 @@ bool BinkPlayer::Open(char const * name)
 
 	LastVolume = GameOptionsClass::Instance.VoiceVolume; // 0xA8EB9C
 	SetVolume(Movie, LastVolume);
-	// Whole divisions. Deliberate guard: a movie of fewer than one frame
-	// a second (or of no frame rate) divides by zero in the original;
-	// FrameTime is 0 here.
-	unsigned const perSecond = Movie->FrameRateDiv != 0 ? Movie->FrameRate / Movie->FrameRateDiv : 0;
-	FrameTime = perSecond != 0 ? 60 / perSecond : 0; // +0x24
+	// Whole divisions (64-bit unsigned ones in the executable, the same
+	// quotients): a movie of fewer than one frame a second, or of no frame
+	// rate, divides by zero.
+	bool divide = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX BinkZeroFrameRate: the executable divides by a frame-rate
+		// divisor of 0, or 60 by 0 frames a second (an integer divide
+		// fault); this makes FrameTime 0 then.
+		divide = Movie->FrameRateDiv != 0 && Movie->FrameRate / Movie->FrameRateDiv != 0;
+	}
+	FrameTime = divide ? 60u / (Movie->FrameRate / Movie->FrameRateDiv) : 0; // +0x24
 	Subtitles = MovieSubtitles::Load(name); // 0x6C99D0
 
 	int const width = static_cast<int>(Movie->Width);
@@ -212,21 +209,45 @@ bool BinkPlayer::Open(char const * name)
 			// Straight onto the screen, centred in the window's client
 			// area (GetClientRect only: the corner is added when drawn).
 			Target = DSurface::Primary; // 0x887308
-			LTRBStruct client{0, 0, 0, 0}; // deliberate: zero when the call fails
+			// The executable's stack rectangle, left as the stack had it
+			// when GetClientRect fails.
+			LTRBStruct client;
+			if constexpr (Fixes::Enabled) {
+				// FIX BinkClientRectZero: the executable reads the stack's
+				// words as the client area when GetClientRect fails
+				// (garbage C++ cannot reproduce); this takes the area as
+				// empty then.
+				client = LTRBStruct{0, 0, 0, 0};
+			}
 			Platform::Get_Client_Rect(Game::hWnd, &client); // 0x7E14C4
 			x = ((client.Right - client.Left) - width) / 2;
 			y = ((client.Bottom - client.Top) - height) / 2;
 		}
 	}
-	// Deliberate guard: without a surface (no primary surface) the area is
-	// empty; the original read the rectangle through the null pointer.
-	if (Target != nullptr) {
+	bool clip = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX BinkNoTarget: the executable asks a null target (no primary
+		// surface) its rectangle (a fault); this leaves the area empty
+		// then.
+		clip = Target != nullptr;
+	}
+	if (clip) {
 		RectangleStruct bounds{};
 		Area = MovieScreen::ClipArea(*Target->GetRect(&bounds), x, y, width, height); // slot 30
 	} else {
 		Area = RectangleStruct{0, 0, 0, 0};
 	}
-	SurfaceType = PrimarySurfaceType();
+	// The pixel format BinkCopyToBuffer writes for the primary surface
+	// (BinkDDSurfaceType of its DirectDraw surface, +0x1C).
+	DSurface * const primary = static_cast<DSurface *>(DSurface::Primary); // 0x887308
+	bool read = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX BinkNoPrimarySurface: the executable reads the DirectDraw
+		// surface through a null primary surface (a fault); this asks the
+		// type of no surface then.
+		read = primary != nullptr;
+	}
+	SurfaceType = Platform::Bink_DD_Surface_Type(read ? primary->VideoSurfacePtr : nullptr); // 0x7E15A8
 	return true;
 }
 
@@ -248,10 +269,15 @@ void BinkPlayer::GoToFrame(unsigned frame)
 // gamemd 0x432BF0 BinkPlayer::FrameMilliseconds() (?)
 unsigned BinkPlayer::FrameMilliseconds() const
 {
-	// Deliberate guard as in Open: no frame a second answers 0 where the
-	// original divides by zero.
-	unsigned const perSecond = Movie->FrameRateDiv != 0 ? Movie->FrameRate / Movie->FrameRateDiv : 0;
-	return perSecond != 0 ? 1000 / perSecond : 0;
+	// Whole divisions, as in Open: no frame a second divides by zero.
+	bool divide = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX BinkFrameMsZeroRate: the executable divides by a frame-rate
+		// divisor of 0, or 1000 by 0 frames a second (an integer divide
+		// fault); this answers 0 then.
+		divide = Movie->FrameRateDiv != 0 && Movie->FrameRate / Movie->FrameRateDiv != 0;
+	}
+	return divide ? 1000u / (Movie->FrameRate / Movie->FrameRateDiv) : 0;
 }
 
 // gamemd 0x432C10 BinkPlayer::SetSubtitleCallback(SubtitleCallback) (?)

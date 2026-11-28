@@ -11,6 +11,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/bufferstraw.h"
+#include "runtime/fixes.h"
 #include "runtime/lzopipe.h"
 #include "scenario/previewclass.h"
 #include "session/globalpackettype.h"
@@ -25,6 +26,7 @@
 #include "wol/waitdialog.h"
 
 #include <cstring>
+#include <memory>
 #include <vector>
 
 // The message box's procedure (0x5E2E40, a label inside the ledger's
@@ -134,28 +136,40 @@ void NetShare::Download_Preview()
 	}
 	session.GlobalReceiveAddress = session.RouterAddress; // 0xA8D804 from 0xA8BB1C (12 bytes)
 	char name[256]; // filled by the fetch
-	name[0] = 0;    // deliberate: the executable leaves it unset until then
+	if constexpr (Fixes::Enabled) {
+		// FIX LobbyPreviewNameUnset: the executable leaves the name as the
+		// stack had it until the fetch fills it; this starts it empty.
+		name[0] = 0;
+	}
 	if (!Get_Scenario_From_Host(name, 3, false)) { // 0x693B70; the game mode 3 whatever the session's
 		manager.SetTiming(0x1E, -1, 600, true);
 		return;
 	}
 	RawFileClass file(name); // 0x65CA80
 	int const size = file.GetFileSize(); // 0x65D0D0
-	// operator new(size) in the executable. Deliberate change: four
-	// zeroed bytes more, because the straw below is told the whole size
-	// from +4 (quirk kept) and so may read 4 bytes past the block; a file
-	// shorter than its count word reads zeros, not heap.
-	std::vector<unsigned char> data(static_cast<std::size_t>(size > 0 ? size : 0) + 4, 0);
-	file.ReadBytes(data.data(), size); // 0x65CCE0
+	// operator new(size), left as the heap gave it: the straw below is
+	// told the whole size from +4 (quirk kept) and so may read 4 bytes past
+	// the block, and a file shorter than its count word reads heap bytes.
+	// FIX LobbyPreviewBlockBound: the executable's count word and straw may
+	// read the heap bytes past the file's block (garbage C++ cannot
+	// reproduce); this allocates four zeroed bytes more.
+	std::size_t const dataBytes = static_cast<std::size_t>(size > 0 ? size : 0);
+	std::unique_ptr<unsigned char[]> const data(Fixes::Enabled ? new unsigned char[dataBytes + 4]() : new unsigned char[dataBytes]);
+	file.ReadBytes(data.get(), size); // 0x65CCE0
 	int count = 0;
-	std::memcpy(&count, data.data(), sizeof(count)); // the first word: the bytes the picture unpacks to
-	BufferStraw packed(data.data() + 4, size); // 0x43AD00, Index 0
+	std::memcpy(&count, data.get(), sizeof(count)); // the first word: the bytes the picture unpacks to
+	BufferStraw packed(data.get() + 4, size); // 0x43AD00, Index 0
 	LZOStraw unpack(1, 0x2000);                // 0x55C720
 	unpack.Get_From(&packed);                  // 0x6C9890
 	// operator new(count * 2), of which `count` bytes are unpacked (quirk
-	// kept); zeroed here (deliberate: the rest is not left as heap).
-	std::vector<unsigned char> picture(static_cast<std::size_t>(count > 0 ? count : 0) * 2, 0);
-	unpack.Get(picture.data(), count); // 0x55C7C0
+	// kept); the rest is left as the heap gave it.
+	// FIX LobbyPreviewPictureBytes: the executable leaves the picture
+	// block's bytes past the unpacked ones as the heap gave them (garbage
+	// C++ cannot reproduce, read by a picture whose header asks for more);
+	// this zeroes them.
+	std::size_t const pictureBytes = static_cast<std::size_t>(count > 0 ? count : 0) * 2;
+	std::unique_ptr<unsigned char[]> const picture(Fixes::Enabled ? new unsigned char[pictureBytes]() : new unsigned char[pictureBytes]);
+	unpack.Get(picture.get(), count); // 0x55C7C0
 	PreviewClass * const old = ModemLobby::Preview; // 0xAC1154 (tested twice in the executable)
 	if (old != nullptr) {
 		delete old; // 0x6406F0, 0x7C8B3D
@@ -163,7 +177,7 @@ void NetShare::Download_Preview()
 	// operator new(4) and PreviewClass() 0x6406E0 (null kept for a failed
 	// new in the executable; new throws here).
 	ModemLobby::Preview = new PreviewClass();
-	ModemLobby::Preview->CreatePreviewSurface(picture.data()); // 0x6425F0
+	ModemLobby::Preview->CreatePreviewSurface(picture.get()); // 0x6425F0
 	Platform::Invalidate_Rect(UI::GetTopDialog(), nullptr, 0); // 0x775B10; 0x7E149C
 	// The executable frees the two blocks (0x7C8B3D) before the timing;
 	// here they go with the straws and the file at the end of the scope.

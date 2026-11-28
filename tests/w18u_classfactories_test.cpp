@@ -224,6 +224,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <type_traits>
 
 namespace {
 
@@ -311,9 +312,16 @@ void Full(char const * name, Checker check, bool refuse = true)
 // A class whose constructor lists the object in T::Array: listed there,
 // gone again when deleted, and the refused one gone too. (`listed` false:
 // a constructor that does not list it.)
+//
+// A building made here has no type, and the executable's destructor and
+// PointerExpired read it (FIX BuildingDestructorNoType and
+// PointerExpiredNoType guard them): the default build retires the one
+// handed back before deleting it and asks for no refused one (that one
+// CreateInstance deletes itself, typeless).
 template<class T>
 void Listed(char const * name, bool listed = true)
 {
+	constexpr bool typeless = std::is_same_v<T, BuildingClass> && !Fixes::Enabled;
 	if constexpr (requires { T::Array.Count; }) {
 		int const before = T::Array.Count;
 		Full<T>(name, [&](T * made) {
@@ -322,9 +330,12 @@ void Listed(char const * name, bool listed = true)
 			} else {
 				Check(name, "not listed", T::Array.Count == before);
 			}
+			if constexpr (typeless) {
+				Retire(*made);
+			}
 			delete made;
 			Check(name, "gone again", T::Array.Count == before);
-		});
+		}, !typeless);
 		Check(name, "the refused one deleted", T::Array.Count == before);
 	} else {
 		Full<T>(name, [](T * made) { delete made; });

@@ -13,6 +13,7 @@
 #include "ini/cciniclass.h"
 #include "mix/mixfileclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "types/weapontypeclass.h"
 #include "w12a_typerules.h"
@@ -178,9 +179,12 @@ void TestInfantry()
 	Check("sequences: no key, nothing", bare.Sequence->Sequences[0].CountFrames == 0);
 	delete bare.Sequence;
 	bare.Sequence = nullptr;
-	std::strcpy(bare.ImageFile, "W15LINFART");
-	bare.ReadSequences();
-	Check("sequences: no struct, nothing", bare.Sequence == nullptr);
+	// Without one the executable writes the keys it finds through null.
+	if constexpr (Fixes::Enabled) {
+		std::strcpy(bare.ImageFile, "W15LINFART");
+		bare.ReadSequences();
+		Check("sequences: no struct, nothing (fix)", bare.Sequence == nullptr);
+	}
 
 	// A spy without Engineer infiltrates too; DamageSparks is cleared for
 	// a type that is not a cyborg.

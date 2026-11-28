@@ -34,6 +34,7 @@
 #include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
+#include "runtime/fixes.h"
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
@@ -407,11 +408,15 @@ void TestSuperweapons()
 	action.Value = 1;
 	Check("a superweapon the house lacks is refused", !action.SetSWChargeLevel(&w.House, nullptr, nullptr, NoCell)
 		&& absent.RechargeTimer.StartTime == -1);
-	action.Value = 2;
-	Check("index == Count is out of range (deliberate change)",
-		!action.SetSWChargeLevel(&w.House, nullptr, nullptr, NoCell)
-		&& !action.SetSWRechargeTime(&w.House, nullptr, nullptr, NoCell)
-		&& !action.ResetSWRechargeTime(&w.House, nullptr, nullptr, NoCell));
+	if constexpr (Fixes::Enabled) {
+		// FIX SWTriggerIndexBound (the executable reads the pointer one
+		// past the last superweapon).
+		action.Value = 2;
+		Check("index == Count is out of range (FIX)",
+			!action.SetSWChargeLevel(&w.House, nullptr, nullptr, NoCell)
+			&& !action.SetSWRechargeTime(&w.House, nullptr, nullptr, NoCell)
+			&& !action.ResetSWRechargeTime(&w.House, nullptr, nullptr, NoCell));
+	}
 	action.Value = -1;
 	Check("a negative index is out of range", !action.SetSWChargeLevel(&w.House, nullptr, nullptr, NoCell)
 		&& !action.SetSWRechargeTime(&w.House, nullptr, nullptr, NoCell)

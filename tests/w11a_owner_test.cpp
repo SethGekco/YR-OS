@@ -3,6 +3,7 @@
 // recorder for slot 245; the body is run by its qualified name on objects
 // that record the slots it calls, in order.
 #include "w10a_world.h"
+#include "runtime/fixes.h"
 #include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
@@ -163,15 +164,18 @@ void TestInLimbo()
 		fx.From.RemoveTracking(&soldier);
 		HouseClass::CurrentPlayer = nullptr;
 
-		// Deliberate change: an owner index outside the twenty counted
-		// houses is not counted.
-		soldier.Owner = &fx.Third;
-		fx.Third.ArrayIndex = 20;
-		int const totalBefore = fx.To.TotalKilledUnits;
-		soldier.TechnoClass::SetOwningHouse(&fx.To, false);
-		Check("limbo: index 20 is not counted", fx.To.TotalKilledUnits == totalBefore);
-		fx.Third.ArrayIndex = 5;
-		fx.To.RemoveTracking(&soldier);
+		// FIX OwnerChangeScoreIndex: an owner index outside the twenty
+		// counted houses is not counted (the executable writes past the
+		// array).
+		if constexpr (Fixes::Enabled) {
+			soldier.Owner = &fx.Third;
+			fx.Third.ArrayIndex = 20;
+			int const totalBefore = fx.To.TotalKilledUnits;
+			soldier.TechnoClass::SetOwningHouse(&fx.To, false);
+			Check("limbo: index 20 is not counted (FIX)", fx.To.TotalKilledUnits == totalBefore);
+			fx.Third.ArrayIndex = 5;
+			fx.To.RemoveTracking(&soldier);
+		}
 	}
 
 	// A unit: ArchiveTarget survives while it deploys or undeploys; a

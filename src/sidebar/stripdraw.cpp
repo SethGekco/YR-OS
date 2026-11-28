@@ -5,6 +5,7 @@
 
 #include "sidebar/sidebarclass.h"
 
+#include "runtime/fixes.h"
 #include "bitfont/bitfont.h"
 #include "convert/colorscheme.h"
 #include "drawing/drawing.h"
@@ -110,9 +111,8 @@ void DrawPiece(ConvertClass * convert, SHPStruct * shape, int frame, Point2D con
 // `style` (Drawing::GetTextDimensions, two pixels more each side and one
 // up and down), blended toward black at 0xAF (OwnerDraw::BlendRect
 // 0x621B80), then the text (Fancy_Text_Print_Wide 0x4A60E0) in `color`.
-// Deliberate change: the executable hands the text on as the format, so a
-// '%' in it would be read as a conversion with no argument; it goes
-// through "%s" here.
+// The executable hands the text on as the format, so a '%' in it is read
+// as a conversion with no argument (see FIX StripTextAsFormat in Draw).
 void DrawBoxedText(WideChar const * text, Point2D const & where, unsigned style, unsigned color,
 	RectangleStruct const & surfaceRect)
 {
@@ -120,17 +120,24 @@ void DrawBoxedText(WideChar const * text, Point2D const & where, unsigned style,
 	Drawing::GetTextDimensions(&box, text, where, style, 2, 1); // 0x4A59E0
 	OwnerDraw::BlendRect(&box, DSurface::Sidebar, 0, 0xAF);
 	Point2D at;
-	Fancy_Text_Print_Wide(&at, u"%s", DSurface::Sidebar, &surfaceRect, &where, color, 0, style, text);
+	if constexpr (Fixes::Enabled) {
+		Fancy_Text_Print_Wide(&at, u"%s", DSurface::Sidebar, &surfaceRect, &where, color, 0, style, text); // FIX StripTextAsFormat
+	} else {
+		Fancy_Text_Print_Wide(&at, text, DSurface::Sidebar, &surfaceRect, &where, color, 0, style);
+	}
 }
 
-// Cameos[slot]. Deliberate guard: a slot past the 75 (the slot after a
-// full strip's last, which the last rows can show) reads as an empty one;
-// the executable reads the 0x34 bytes after the array (the next strip's
-// first fields, or the tab layer's for the last strip).
+// Cameos[slot], unchecked: a slot past the 75 (the slot after a full
+// strip's last, which the last rows can show) reads the 0x34 bytes after
+// the array (the next strip's first fields, or the tab layer's for the
+// last strip; see FIX StripCameoSlotBound in Draw).
 BuildType const & CameoAt(StripClass const & strip, int slot)
 {
-	static BuildType const empty{};
-	return slot >= 0 && slot < 75 ? strip.Cameos[slot] : empty;
+	if constexpr (Fixes::Enabled) {
+		static BuildType const empty{};
+		return slot >= 0 && slot < 75 ? strip.Cameos[slot] : empty; // FIX StripCameoSlotBound
+	}
+	return (&strip.Cameos[0])[slot];
 }
 
 // One cameo slot of the strip, at `row` (from the top one shown) and
@@ -156,26 +163,34 @@ void DrawSlot(StripClass & strip, int row, int column, bool full, bool busy, Rec
 	}
 	if (slot < strip.CameoCount) { // +0x54
 		// The button showing the slot: the strip's 60 from Index * 60.
-		// Deliberate guard: no button (no frame) past the 240, which only
-		// more than 30 rows reach; the executable reads past the array.
+		// Past the 240 (only more than 30 rows reach it) the button is read
+		// past the array (see FIX StripButtonBound in Draw).
 		int const button = strip.Index * 60 + row * 2 + column; // +0x38
-		hover = button >= 0 && button < 240 && SelectClass::Buttons[button].IsMouseOver // 0xB07E80; +0x34
+		bool inside = true;
+		if constexpr (Fixes::Enabled) {
+			inside = button >= 0 && button < 240; // FIX StripButtonBound
+		}
+		hover = inside && (&SelectClass::Buttons[0])[button].IsMouseOver // 0xB07E80; +0x34
 			&& !Unsorted::UserInputLocked; // 0xA8ED9C
 		BuildType const & entry = CameoAt(strip, slot);
 		if (entry.ItemType == AbstractType::Special) { // 0x1F
-			// Deliberate guard: an index past the types or the player's
-			// weapons draws an empty slot; the executable reads the type
-			// before its own bound check (which only drops the picture) and
-			// the weapon unchecked.
+			// The type is read before the executable's own bound check
+			// (which only drops the picture), the weapon unchecked (see FIX
+			// StripSuperIndexBound in Draw).
 			unsigned const index = static_cast<unsigned>(entry.ItemIndex);
 			HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
-			if (index < static_cast<unsigned>(SuperWeaponTypeClass::ArrayCount) // 0xA8E340
-				&& index < static_cast<unsigned>(player->Supers.Count)) {
-				SuperWeaponTypeClass * const weaponType = SuperWeaponTypeClass::ArrayItems[index]; // 0xA8E334
+			bool known = true;
+			if constexpr (Fixes::Enabled) {
+				known = index < static_cast<unsigned>(SuperWeaponTypeClass::ArrayCount) // FIX StripSuperIndexBound
+					&& index < static_cast<unsigned>(player->Supers.Count);
+			}
+			if (known) {
+				SuperWeaponTypeClass * const weaponType = SuperWeaponTypeClass::ArrayItems[index]; // 0xA8E334, unchecked
 				name = weaponType->UIName;          // +0x60
-				cameo = weaponType->SidebarImage;   // +0xB8
+				cameo = index < static_cast<unsigned>(SuperWeaponTypeClass::ArrayCount) // 0xA8E340
+					? weaponType->SidebarImage : nullptr; // +0xB8
 				overlay = true;
-				SuperClass * const weapon = player->Supers.Items[index]; // +0x258
+				SuperClass * const weapon = player->Supers.Items[index]; // +0x258, unchecked
 				noClock = !weapon->ShouldDrawProgress(); // 0x6CDE90
 				text = weapon->NameReadiness();          // 0x6CC2B0
 				clockFrame = weapon->AnimStage();        // 0x6CBEE0
@@ -319,13 +334,17 @@ void DrawSlot(StripClass & strip, int row, int column, bool full, bool busy, Rec
 }
 
 // One of the observer's texts: `text` at `where` in `scheme` (the colour
-// scheme form of Fancy_Text_Print_Wide, 0x4A61C0), style 0x42. Deliberate
-// change: the executable hands the text on as the format (a '%' in a
-// player's name would be read as a conversion); "%s" here.
+// scheme form of Fancy_Text_Print_Wide, 0x4A61C0), style 0x42. The
+// executable hands the text on as the format (a '%' in a player's name is
+// read as a conversion; see FIX StripTextAsFormat in Draw).
 void PrintRow(WideChar const * text, Point2D const & where, ColorScheme * scheme, RectangleStruct const & surfaceRect)
 {
 	Point2D at;
-	Fancy_Text_Print_Wide(&at, u"%s", DSurface::Sidebar, &surfaceRect, &where, scheme, nullptr, 0x42, text);
+	if constexpr (Fixes::Enabled) {
+		Fancy_Text_Print_Wide(&at, u"%s", DSurface::Sidebar, &surfaceRect, &where, scheme, nullptr, 0x42, text); // FIX StripTextAsFormat
+	} else {
+		Fancy_Text_Print_Wide(&at, text, DSurface::Sidebar, &surfaceRect, &where, scheme, nullptr, 0x42);
+	}
 }
 
 // The observer's row `row` (from the top one shown); false when the table
@@ -335,12 +354,17 @@ bool DrawObserverRow(StripClass const & strip, int row, RectangleStruct const & 
 	int const index = row + strip.TopRowIndex;
 	int y = strip.Location.Y + 1 + SidebarClass::CameoRowSpacing * row * 2;
 	int x = strip.Location.X - DSurface::SidebarBounds.X;
-	// Deliberate guard: the table has eight rows; the executable reads on
-	// past them while ObserverRowCount says so.
-	if (index >= SidebarClass::ObserverRowCount || index >= 8) { // 0x884CF8
+	// The table has eight rows; it is read on past them while
+	// ObserverRowCount says so (see FIX StripObserverRowBound in Draw).
+	if (index >= SidebarClass::ObserverRowCount) { // 0x884CF8
 		return false;
 	}
-	HouseClass * const house = SidebarClass::ObserverHouses[index]; // 0x884B94
+	if constexpr (Fixes::Enabled) {
+		if (index >= 8) {
+			return false; // FIX StripObserverRowBound
+		}
+	}
+	HouseClass * const house = (&SidebarClass::ObserverHouses[0])[index]; // 0x884B94, unchecked
 	if (house == nullptr) {
 		return false;
 	}
@@ -437,6 +461,22 @@ void StripClass::Draw(bool full)
 	}
 	NeedsRedraw = false;
 	SidebarClass::ActiveStripChanged = true; // 0xB0B518
+	// FIX StripTextAsFormat: the executable hands a cameo's or a player's
+	// text on as the format of Fancy_Text_Print_Wide (a '%' in it reads an
+	// argument that is not there); this prints it through "%s".
+	// FIX StripCameoSlotBound: the executable reads a slot past the 75
+	// cameos (the slot after a full strip's last) from the bytes after the
+	// array (garbage C++ cannot reproduce; the default reads past it); this
+	// reads it as an empty slot.
+	// FIX StripButtonBound: the executable reads the hover of a button
+	// past the 240 (more than 30 rows) past the array; this takes it as
+	// not hovered.
+	// FIX StripSuperIndexBound: the executable reads a special cameo's
+	// super weapon type and the player's weapon at its index unchecked;
+	// this draws an empty slot for an index past either.
+	// FIX StripObserverRowBound: the executable reads the observer's table
+	// on past its eight rows while ObserverRowCount says so; this stops at
+	// eight.
 	RectangleStruct const surfaceRect{0, 0, DSurface::Sidebar->GetWidth(), DSurface::Sidebar->GetHeight()}; // slots 31, 32
 	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
 	HouseClass * const observer = HouseClass::Observer;    // 0xAC1198
@@ -483,10 +523,13 @@ void StripClass::DrawCameoName(WideChar const * name, Point2D const * where, Rec
 	int const y = where->Y;
 	BitFont * const font = BitFont::Instance; // 0x89C4D0
 	ColorScheme * const scheme = ColorScheme::Find("DarkRed", 1); // 0x836ED8; 0x68CA50
-	// Deliberate guard: without a DarkRed scheme nothing is drawn; the
-	// executable reads the colour of the null scheme and faults.
-	if (scheme == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX CameoNameNoScheme: the executable reads the colour of the
+		// DarkRed scheme unchecked (through null without one); this draws
+		// nothing then.
+		if (scheme == nullptr) {
+			return;
+		}
 	}
 	HsvColor const hsv{scheme->BaseColor.R, scheme->BaseColor.G, scheme->BaseColor.B}; // +0x308
 	ColorStruct rgb;

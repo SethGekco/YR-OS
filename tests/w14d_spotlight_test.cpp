@@ -17,6 +17,7 @@
 #include "drawing/drawing.h"
 #include "game/fpscounter.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "spotlight/spotlightblend.h"
 #include "spotlight/spotlightclass.h"
@@ -102,11 +103,14 @@ void TestBlitters()
 	Check("table 655 (the odd mask)", RunTable(SpotlightBlend::BrightenTable655, table.data(),
 		{0x1234, 0x522F, 0xFE7F, 0xAA7F, 0xE404, 0x5555}));
 
-	// The guard: no rows or no columns draw nothing.
-	Block block;
-	SpotlightBlend::Brighten565(block.Strengths, block.Pixels, 4, 8, 0, 2);
-	SpotlightBlend::BrightenTable565(block.Strengths, block.Pixels, 4, 8, 3, 0, table.data());
-	Check("empty blocks", Same(block, {0x1234, 0x8A51, 0xFFFF, 0x7BEF, 0x0421, 0x5555}));
+	// FIX SpotlightBlendEmpty: no rows or no columns draw nothing (the
+	// executable's do-while wraps and walks 2^32 past the blocks).
+	if constexpr (Fixes::Enabled) {
+		Block block;
+		SpotlightBlend::Brighten565(block.Strengths, block.Pixels, 4, 8, 0, 2);
+		SpotlightBlend::BrightenTable565(block.Strengths, block.Pixels, 4, 8, 3, 0, table.data());
+		Check("empty blocks (FIX)", Same(block, {0x1234, 0x8A51, 0xFFFF, 0x7BEF, 0x0421, 0x5555}));
+	}
 }
 
 struct Scene
@@ -285,7 +289,8 @@ void TestDraw()
 
 	// The picture index: radius 14 is RadiusScale 63, Size 64 -> 63; Size
 	// 13 at radius 0 -> 65 / 64 = 1; Size 100 at radius 14 -> 98, past
-	// the 74 (guarded: nothing); no picture there: nothing.
+	// the 74 (with the fix nothing); no picture there: with the fix
+	// nothing.
 	BSurface other{256, 128, 1, nullptr};
 	std::memset(other.Buffer.Block, 0x80, 256 * 128);
 	SpotlightClass::SurfaceCache[63] = &other;
@@ -299,15 +304,18 @@ void TestDraw()
 	light.Size = 13;
 	light.Draw();
 	Check("size 13: picture 1", scene.Pixel(2, 0) == 0xB5D6);
-	scene.Reset();
-	light.MovementRadius = 14;
-	light.Size = 100;
-	light.Draw();
-	Check("picture 98: nothing", scene.Pixel(2, 0) == 0x7BEF);
-	scene.Reset();
-	light.Size = 60; // 63 * 60 / 64 = 59: not made
-	light.Draw();
-	Check("no picture: nothing", scene.Pixel(2, 0) == 0x7BEF);
+	if constexpr (Fixes::Enabled) {
+		// (The executable calls through what it finds there.)
+		scene.Reset();
+		light.MovementRadius = 14;
+		light.Size = 100;
+		light.Draw();
+		Check("picture 98: nothing (fix)", scene.Pixel(2, 0) == 0x7BEF);
+		scene.Reset();
+		light.Size = 60; // 63 * 60 / 64 = 59: not made
+		light.Draw();
+		Check("no picture: nothing (fix)", scene.Pixel(2, 0) == 0x7BEF);
+	}
 }
 
 } // namespace

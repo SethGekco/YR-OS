@@ -50,6 +50,7 @@
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "movie/movie.h"
+#include "mpgamemode/mpgamemodeclass.h"
 #include "pending/seams_media.h"
 #include "platform/datetime.h"
 #include "platform/window.h"
@@ -71,6 +72,8 @@
 #include "wol/channellist.h"
 #include "wol/flowinit.h"
 #include "wol/options.h"
+#include "w19n_fakechat.h"
+#include "w24u_b_standins.h" // the dialog scale's measure the game always has (FIX ScaleControlZeroBase)
 
 #include <cstdint>
 #include <cstdio>
@@ -327,6 +330,25 @@ void TestQuit()
 	struct stat info {};
 	Check("question: the options saved", stat("RA2MD.INI", &info) == 0 && info.st_size > 0);
 }
+
+// A game mode, lent for the whole test: the session's settings read the
+// first mode's index unchecked (FIX SessionOptionsNoMode), and the game
+// always has its modes.
+struct Mode : MPGameModeClass
+{
+	int FirstValidMapIndex() override { return 0; }
+	void PopulateTeamDropdown(void *, DynamicVectorClass<MPTeam *> *, MPTeam *) override {}
+	void DrawTeamDropdown(void *, DynamicVectorClass<MPTeam *> *, MPTeam *) override {}
+	void PopulateTeamDropdownForPlayer(void *, int) override {}
+	int RandomHumanCountryIndex() override { return 0; }
+	int RandomAICountryIndex() override { return 0; }
+	bool StartingPositionsToHouseBaseCells(char) override { return false; }
+	bool StartingPositionsToHouseBaseCells2(bool) override { return false; }
+	bool AllyTeams() override { return false; }
+	void CreateMPTeams(DynamicVectorClass<MPTeam *> *) override {}
+	bool SpawnBaseUnits(HouseClass *, unsigned) override { return false; }
+	bool GenerateStartingUnits(HouseClass *, int &) override { return false; }
+};
 
 void TestSinglePlayer()
 {
@@ -597,8 +619,11 @@ void TestModem()
 
 // The online code's main loop (WOL::Main, converted in wave 24w) run for
 // real, at its information screen (the session's unknown_0C 6, the
-// online code started, no chat object): the server list's wait answers
-// it. The abort (event 0) answers -2, event 8 -1. Main answers 1 only
+// online code started): the server list's wait answers it. The online
+// code started has its chat object (Create_Objects 0x785370 fails
+// without one), which the server list's request reads unchecked (FIX
+// WOLServerListNullChat): a stand-in is lent, released and dropped by
+// Shut_Down on the way out. The abort (event 0) answers -2, event 8 -1. Main answers 1 only
 // from an online screen's game and never 2, so Select_Game's ways for
 // those are not driven here any more.
 std::deque<unsigned> MainWaits;
@@ -620,8 +645,10 @@ bool On_Main_Reset(void *)
 
 void Prepare_Main(std::deque<unsigned> waits)
 {
+	static W19nFakeChat chat;
 	SessionClass::Instance.unknown_0C = 6; // the information screen: no log-in
 	WOL::InternetStarted = true;           // Initialize answers 1 at once
+	WOL::Chat = &chat;
 	InitialValues::g_b73e40 = Wstring("neo"); // a nick: no persona read
 	MainWaits = std::move(waits);
 	WOL::WaitEventsHandler = &On_Main_Wait;
@@ -662,6 +689,7 @@ void TestInternet()
 	WOL::WaitEventsHandler = nullptr;
 	WOL::ResetEventHandler = nullptr;
 	WOL::InternetStarted = false;
+	WOL::Chat = nullptr;
 	InitialValues::g_b73e40 = Wstring("");
 	session.unknown_0C = 0;
 	session.GameMode = 0;
@@ -679,6 +707,8 @@ int main()
 		return 1;
 	}
 	RulesClass::Instance = new RulesClass;
+	static Mode mode;
+	MPGameModeClass::ModeList()->AddItem(&mode);
 	CCINIClass rules; // empty: no countries, sides or houses
 	CCINIClass::INI_Rules = &rules;
 	static RectangleStruct none{0, 0, 0, 0};

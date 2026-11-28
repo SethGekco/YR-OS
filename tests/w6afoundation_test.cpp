@@ -19,6 +19,7 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/storageclass.h"
 #include "runtime/vectorclass.h"
 #include "session/sessionclass.h"
@@ -551,8 +552,10 @@ void TestInWhichLayer()
 	{
 		FakeFoot foot;
 		ObjectClass const & slot = foot;
-		// The deliberate change: no locomotor is the ground layer.
-		Check("a foot without a locomotor: ground", slot.InWhichLayer() == Layer::Ground);
+		if constexpr (Fixes::Enabled) {
+			// FIX FootLayerNoLocomotor: the executable raises E_POINTER.
+			Check("a foot without a locomotor: ground", slot.InWhichLayer() == Layer::Ground);
+		}
 		foot.Locomotor = &locomotor;
 		Check("a foot asks its locomotor", slot.InWhichLayer() == Layer::Air && locomotor.Asked == 1);
 		locomotor.Answer = Layer::Top;
@@ -577,7 +580,10 @@ void TestInWhichLayer()
 	{
 		FakeAircraft aircraft;
 		ObjectClass const & slot = aircraft;
-		Check("an aircraft without a locomotor: ground", slot.InWhichLayer() == Layer::Ground);
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftLayerNoLocomotor: the executable raises E_POINTER.
+			Check("an aircraft without a locomotor: ground", slot.InWhichLayer() == Layer::Ground);
+		}
 		locomotor.Answer = Layer::Top;
 		locomotor.Asked = 0;
 		aircraft.Locomotor = &locomotor;
@@ -1352,10 +1358,13 @@ void TestCanBuild()
 	Check("and without the refinery", house->CanBuild(&tank, false, false) == no);
 	rules.PrerequisiteProc.RemoveItem(0);
 
-	// Deliberate change: a code below -6 is never met (the original reads
-	// outside the building types there).
-	tank.Prerequisite.Items[0] = -7;
-	Check("a code below the generic ones", house->CanBuild(&tank, false, false) == no);
+	// A code below -6: the executable reads before the building types
+	// there (FIX HousePrerequisiteBelowArray), so only the fix is run:
+	// never met.
+	if constexpr (Fixes::Enabled) {
+		tank.Prerequisite.Items[0] = -7;
+		Check("a code below the generic ones (fix)", house->CanBuild(&tank, false, false) == no);
+	}
 
 	// Every prerequisite must be met.
 	tank.Prerequisite.Items[0] = -1; // power, active

@@ -12,6 +12,7 @@
 #include "game/globals.h"
 #include "platform/dsound.h"
 #include "platform/sleep.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 
 #include <cstdio>
@@ -624,10 +625,13 @@ void TestDecodeBlock()
 		same = same && SampleAt(&state, i * 2) == MonoSamples[i] && SampleAt(&state, i * 2 + 1) == -16;
 	}
 	Check("block: stereo samples", same && state.Adpcm[1].Predictor == -16 && state.Adpcm[1].Index == 0);
-	// Three channels: refused (the guard).
-	state.Channels = 3;
-	LoadBlock(&state, stereo, 16);
-	Check("block: three channels", AdpcmDecodeBlock(&state) == 0);
+	if constexpr (Fixes::Enabled) {
+		// FIX DSoundBlockChannelBound: three channels refused (the
+		// executable writes the predictor states past Adpcm[2]).
+		state.Channels = 3;
+		LoadBlock(&state, stereo, 16);
+		Check("block: three channels", AdpcmDecodeBlock(&state) == 0);
+	}
 	std::free(state.DecodeBuffer);
 	std::free(state.BlockBuffer);
 }

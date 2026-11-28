@@ -19,6 +19,7 @@
 // VERIFIES 0x6A48A0
 // VERIFIES 0x6A4740
 #include "game/globals.h"
+#include "runtime/fixes.h"
 #include "ini/cciniclass.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
@@ -111,7 +112,11 @@ void TestFoundations()
 		}
 	}
 	Check("foundations: the other fourteen are zero", empty);
-	Check("foundations: the added end row", Cell(table[22][0], 0x7FFF, 0x7FFF));
+	if constexpr (Fixes::Enabled) {
+		Check("foundations: the added end row (FIX FoundationTableEnd)", Cell(table[22][0], 0x7FFF, 0x7FFF));
+	} else {
+		Check("foundations: no end after the table", Cell(table[22][0], 0, 0));
+	}
 }
 
 void TestSlots()
@@ -196,7 +201,11 @@ void TestDestructor()
 	int const before = TerrainTypeClass::Array.Count;
 	TerrainTypeClass * const type = new TerrainTypeClass("W15RGONE");
 	Check("terrain destructor: listed", TerrainTypeClass::Array.Count == before + 1);
-	type->Image = reinterpret_cast<SHPStruct *>(0x1234); // forgotten, not freed
+	if constexpr (Fixes::Enabled) {
+		type->Image = reinterpret_cast<SHPStruct *>(0x1234); // FIX TerrainImageNotFreed: forgotten, not freed
+	} else {
+		type->Image = static_cast<SHPStruct *>(::operator new(16)); // freed
+	}
 	delete type;
 	Check("terrain destructor: the type leaves Array", TerrainTypeClass::Array.Count == before
 		&& TerrainTypeClass::Array.FindItemIndex(type) == -1);

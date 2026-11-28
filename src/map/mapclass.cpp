@@ -10,6 +10,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "session/sessionclass.h"
@@ -507,10 +508,15 @@ bool MapClass::AnyObjectNear(CellStruct const & center, int radius)
 bool MapClass::IsCellAllocated(CellStruct const & cell) const
 {
 	int const index = cell.Y * 0x200 + cell.X;
-	if (index < 0 || index > 0x3FFFF) {
-		return false; // deliberate: the original reads outside the array
+	if constexpr (Fixes::Enabled) {
+		// FIX MapCellAllocatedBound: the executable reads CellItems at any
+		// index (outside the array for a cell off the 512 x 512 grid); this
+		// answers false outside it.
+		if (index < 0 || index > 0x3FFFF) {
+			return false;
+		}
 	}
-	return CellItems[index] != nullptr;
+	return CellItems[index] != nullptr; // +0x13C, unchecked
 }
 
 // gamemd 0x578850 MapClass::ZoneIteratorReset() (?)
@@ -1354,14 +1360,19 @@ AnimTypeClass * MapClass::SelectDamageAnimation(int damage, WarheadTypeClass * w
 			step = damage;
 		}
 		// Signed division, toward zero: damage of -34 to -1 gives the
-		// first splash. Deliberate change: damage of -35 or less indexes
-		// before the list in the original (memory-unsafe); it gives null
-		// here.
+		// first splash. Quirk kept: damage of -35 or less indexes before
+		// the list.
 		int const index = step / 35;
-		if (index < 0) {
-			return nullptr;
+		if constexpr (Fixes::Enabled) {
+			// FIX MapDamageAnimNegative: the executable reads the list at a
+			// negative index for damage of -35 or less (-25 for the
+			// warhead's AnimList below), a word before its storage; this
+			// answers null then.
+			if (index < 0) {
+				return nullptr;
+			}
 		}
-		return rules->SplashList.Items[index]; // +0xBC4
+		return rules->SplashList.Items[index]; // +0xBC4, unchecked
 	}
 
 	if (warhead == rules->LightningWarhead) { // +0x17B4
@@ -1381,12 +1392,14 @@ AnimTypeClass * MapClass::SelectDamageAnimation(int damage, WarheadTypeClass * w
 		step = damage;
 	}
 	// As above: -24 to -1 gives the first entry; -25 or less reads before
-	// the list in the original and gives null here (deliberate change).
+	// the list (quirk kept).
 	int const index = step / 25;
-	if (index < 0) {
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		if (index < 0) { // FIX MapDamageAnimNegative
+			return nullptr;
+		}
 	}
-	return warhead->AnimList.Items[index];
+	return warhead->AnimList.Items[index]; // +0x108, unchecked
 }
 
 // w7b vector instantiations. The executable holds these members of the
@@ -1871,12 +1884,16 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 	// swallowed whole (see below).
 	bool const pinpoint = !(warhead->CellSpread > 0.5f); // 0x7E5168
 
-	// A helper for the in-line AddItem. Deliberate: a group the vector
-	// could not take is freed (the original leaks it).
+	// A helper for the in-line AddItem. Quirk kept: a group the vector
+	// could not take is leaked.
 	auto const add = [&groups](ObjectClass * target, int distance) {
 		DamageGroup * const group = new DamageGroup{target, distance}; // operator new(8)
 		if (!groups.AddItem(group)) {
-			delete group;
+			if constexpr (Fixes::Enabled) {
+				// FIX MapDamageGroupLeak: the executable leaks a group the
+				// vector could not take; this frees it.
+				delete group;
+			}
 		}
 	};
 
@@ -1915,12 +1932,15 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 	// The cells within CellSpread + 0.99 cells, truncated: overlays first,
 	// then the objects standing there are listed with their distance.
 	int ring = FPU::Ftol(FPU::Chop_Add(warhead->CellSpread, 0.99)); // 0x7E5160
-	// Deliberate: a spread outside the table's twelve rings (the original
-	// reads past it) uses the nearest ring.
-	if (ring < 0) {
-		ring = 0;
-	} else if (ring > 11) {
-		ring = 11;
+	if constexpr (Fixes::Enabled) {
+		// FIX MapDamageSpreadRing: the executable reads the ring's count
+		// (0x7ED3D0) for any spread, past the table's twelve rings (and
+		// so past the spread table, 0xABD490); this uses the nearest ring.
+		if (ring < 0) {
+			ring = 0;
+		} else if (ring > 11) {
+			ring = 11;
+		}
 	}
 	for (int i = 0; i < CellSpread::NumCells[ring]; ++i) { // 0x7ED3D0
 		CellStruct const at{static_cast<short>(Unsorted::CellSpreadTable[i].X + cell.X),
@@ -2122,13 +2142,17 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 			if (hit) {
 				TechnoClass::BecomeUntargetable(ground);
 			}
-			// Deliberate: no tactical view, nothing to redraw (the
-			// original calls through the null pointer).
-			if (TacticalClass::Instance != nullptr) { // 0x887324
-				Point2D screen{0, 0};
-				TacticalClass::Instance->CoordsToClient(&coords, &screen);
-				TacticalClass::Instance->RegisterDirtyArea(RectangleStruct{screen.X - margin, screen.Y - margin, side, side}, false);
+			if constexpr (Fixes::Enabled) {
+				// FIX MapDamageBridgeNoView: the executable redraws through
+				// TacticalClass::Instance unchecked (a fault without a
+				// view); this redraws nothing then.
+				if (TacticalClass::Instance == nullptr) { // 0x887324
+					return;
+				}
 			}
+			Point2D screen{0, 0};
+			TacticalClass::Instance->CoordsToClient(&coords, &screen); // 0x887324, unchecked
+			TacticalClass::Instance->RegisterDirtyArea(RectangleStruct{screen.X - margin, screen.Y - margin, side, side}, false);
 		};
 
 		// The overlay's owner cell, for a cell under a bridge overlay.
@@ -2247,9 +2271,15 @@ void MapClass::SetVisibleRect(RectangleStruct const & rect)
 		if (was || !now) {
 			continue;
 		}
-		// A techno always has an owner in the game; one without is taken
-		// as nobody's here (deliberate: the original reads through it).
-		if (techno->Owner == nullptr || !techno->Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
+		if constexpr (Fixes::Enabled) {
+			// FIX MapVisibleRectNullOwner: the executable asks the owner
+			// unchecked (a fault for a techno without one; in the game every
+			// techno has an owner); this takes such a techno as nobody's.
+			if (techno->Owner == nullptr) { // +0x21C
+				continue;
+			}
+		}
+		if (!techno->Owner->IsControlledByCurrentPlayer()) { // +0x21C, unchecked; 0x50B6F0
 			continue;
 		}
 		if (techno->WhatAmI() != AbstractType::Building && techno->IsAlive && !techno->InLimbo) { // +0x90, +0x81
@@ -2281,11 +2311,15 @@ CellStruct * MapClass::NearestTileCell(CellStruct * result, CellStruct const & c
 	IsoTileFile const * const file = tile->GetTileFile(); // slot 39
 	int const across = tile->CellsAcross; // +0x2E4
 	int const down = tile->CellsDown;     // +0x2E8
-	if (across == 0) {
-		// The original divides by it and faults; a tile of no width has
-		// no cells to look at (deliberate).
-		*result = best;
-		return result;
+	if constexpr (Fixes::Enabled) {
+		// FIX MapNearestTileNoWidth: the executable divides the cell's
+		// place by the tile's width unchecked (an integer divide fault for
+		// a tile of no width); this answers the zero cell, as no cell
+		// nearer.
+		if (across == 0) {
+			*result = best;
+			return result;
+		}
 	}
 	// The cell's place in its tile (the byte at +0x11A).
 	int const place = static_cast<unsigned char>(where->SubTileIndex);
@@ -2478,9 +2512,17 @@ void MapClass::MarkBridgeBodies()
 		int const direction = alongY ? (to.Y <= from.Y ? 0 : 4) : (to.X <= from.X ? 6 : 2);
 		CellStruct const step = Unsorted::AdjacentCell[direction]; // 0x89F688
 		CellStruct at = from + step; // 0x42D510
-		for (int guard = 0; guard < 0x10000; ++guard) {
+		for (int steps = 0;; ++steps) {
 			if (at.X == to.X && at.Y == to.Y) {
 				break;
+			}
+			if constexpr (Fixes::Enabled) {
+				// FIX MapBridgeBodiesWalkBound: the executable walks until
+				// it meets the far end, for ever when the ends do not line
+				// up (a hang); this stops after 65536 steps.
+				if (steps >= 0x10000) {
+					break;
+				}
 			}
 			if ((GlobalCellAt(at)->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0) { // +0x140
 				for (int k = -2; k < 2; ++k) {

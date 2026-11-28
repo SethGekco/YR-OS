@@ -6,6 +6,7 @@
 #include "graphics/surface.h"
 #include "platform/wprintf.h"
 #include "runtime/color.h"
+#include "runtime/fixes.h"
 
 #include <cstdarg>
 #include <cstdint>
@@ -47,9 +48,15 @@ Point2D * Simple_Text_Print_Wide(Point2D * result, WideChar const * text, Surfac
 	font->SetField41(true);
 	font->SetBounds(&bounds);
 	font->SetColor(static_cast<unsigned short>(color));
-	// Deliberate: a null text draws nothing (the print loop of the
-	// original reads it).
-	if (text != nullptr) {
+	// A null text (Fancy_Text_Print_Wide without a format) is read by the
+	// print loop (BitFont::PrintFaded, 0x434500): a fault.
+	bool print = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX TextPrintNullText: the executable's print loop reads a null
+		// text (a fault); this draws nothing for it.
+		print = text != nullptr;
+	}
+	if (print) {
 		BitText::Instance.Print(font, surface, text, x, y, 0, 0);
 	}
 	result->X = x;

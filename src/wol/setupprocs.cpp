@@ -17,6 +17,7 @@
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "scenario/previewclass.h"
@@ -220,10 +221,14 @@ bool Send_Selected(WideWstring & text, int * selected, bool action)
 	int const count = static_cast<int>(
 		Platform::Send_Message(list, 0x191, 0x20, reinterpret_cast<std::intptr_t>(selected))); // LB_GETSELITEMS; 0x7E14A4
 	WOL::IChat * const chat = WOL::Chat; // 0xAC116C
+	// The executable calls through a null chat object at both sends (see
+	// FIX WOLSendChatNullChat).
+	bool haveChat = true;
+	if constexpr (Fixes::Enabled) {
+		haveChat = chat != nullptr; // (see FIX WOLSendChatNullChat)
+	}
 	if (count == 0) {
-		// Deliberate guard: no chat object sends nothing (the executable
-		// calls through null).
-		if (chat != nullptr) {
+		if (haveChat) {
 			if (action) {
 				chat->RequestPublicUnicodeAction(text.PeekBuffer()); // slot +0xF0
 			} else {
@@ -254,7 +259,7 @@ bool Send_Selected(WideWstring & text, int * selected, bool action)
 		last = copy;
 	}
 	if (first != nullptr) {
-		if (chat != nullptr) { // deliberate guard, as above
+		if (haveChat) { // (see FIX WOLSendChatNullChat)
 			if (action) {
 				chat->RequestPrivateUnicodeAction(first, text.PeekBuffer()); // slot +0xF4
 			} else {
@@ -279,6 +284,9 @@ int WOL::SelectedActionUsers[0x20] = {}; // 0xB7381C
 // gamemd 0x77E1D0 WOL::Send_Chat_Message(WideWstring &) (?)
 bool WOL::Send_Chat_Message(WideWstring & text)
 {
+	// FIX WOLSendChatNullChat: the executable calls through a null chat
+	// object (0xAC116C) for a public or a private message or action; this
+	// sends nothing then (in Send_Selected, shared with 0x77E300).
 	return Send_Selected(text, SelectedUsers, false);
 }
 
@@ -359,7 +367,7 @@ WideChar WOL::LatencyTooltipText[0x108] = {}; // 0xB75F6C
 WideChar const * WOL::Latency_Tooltip(WideChar const * name)
 {
 	int const row = NetShare::RowOfName(name); // 0x5E8D00
-	// Deliberate: a name in no row (-1) reads the word before RowPings in
+	// Quirk kept: a name in no row (-1) reads the word before RowPings in
 	// the executable (0xB7643C, ChannelPingColumn); that word here.
 	int const ping = row >= 0 ? RowPings[row] : ChannelPingColumn; // 0xB76440
 	int const capacity = sizeof LatencyTooltipText / sizeof LatencyTooltipText[0];
@@ -429,15 +437,20 @@ void Run_Find_Page()
 	void * const page = UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xCF)),
 		&WOL::Find_Page_Proc, 0); // 0x622650; 0x78D120
 	Unsorted::UserInputLocked = true; // 0xA8ED9C
-	// Deliberate guard: the executable calls through the input manager
-	// without a test.
-	if (InputManagerClass::Instance != nullptr) { // 0x87F770
-		InputManagerClass::Instance->DoSomething(); // 0x54F720
+	bool haveInput = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLFindPageNullInput: the executable calls through the input
+		// manager (0x87F770) without a test, before and after the page;
+		// this skips both calls when there is none.
+		haveInput = InputManagerClass::Instance != nullptr;
+	}
+	if (haveInput) {
+		InputManagerClass::Instance->DoSomething(); // 0x87F770; 0x54F720
 	}
 	Platform::Show_Window(page, 1); // 0x7E1498
 	bool (*const service)() = NetShare::Lobby_Dialog() != nullptr ? &WOL::Find_Page_Service : &UI::Updated; // 0x5E26C0; 0x77D820, 0x623120
 	WOL::Run_Modal_Dialog(page, service, 0, true, true); // 0x7759E0
-	if (InputManagerClass::Instance != nullptr) {
+	if (haveInput) { // (see FIX WOLFindPageNullInput)
 		InputManagerClass::Instance->DoSomething();
 	}
 	Unsorted::UserInputLocked = ScenarioClass::Instance->UserInputLocked; // 0xA8B230, +0x35A2
@@ -453,10 +466,15 @@ void Hit_Test_Tooltip(void * dialog, std::intptr_t lParam)
 		return;
 	}
 	// The coordinates unsigned (LOWORD, HIWORD) taken from the window's
-	// corner. Deliberate: zero when GetWindowRect fails (the executable
-	// reads the stack).
+	// corner.
 	auto const packed = static_cast<std::uint32_t>(lParam);
-	LTRBStruct rect{};
+	LTRBStruct rect;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLSetupTooltipRect: when GetWindowRect fails the executable
+		// reads the rectangle's uninitialized stack words (garbage C++
+		// cannot reproduce); this reads zeros then.
+		rect = LTRBStruct{};
+	}
 	Platform::Get_Window_Rect(dialog, &rect); // 0x7E13BC
 	Point2D const point{static_cast<int>(packed & 0xFFFF) - rect.Left, static_cast<int>(packed >> 16) - rect.Top};
 	WideWstring text; // 0x7B66C0
@@ -592,10 +610,15 @@ void Tooltip_Text(void * dialog, OwnerDraw::TooltipTextRequest * request)
 	}
 }
 
-// wcscpy (0x7CA489) cut to `capacity` characters.
+// wcscpy (0x7CA489), unbounded as in the executable (see FIX
+// WOLChatLineCopyBound); `capacity` characters is the target's size.
 void Copy_Wide(WideChar * target, std::size_t capacity, WideChar const * source)
 {
-	std::size_t i = 0;
+	if constexpr (!Fixes::Enabled) {
+		Traits::copy(target, source, Traits::length(source) + 1); // 0x7CA489
+		return;
+	}
+	std::size_t i = 0; // (see FIX WOLChatLineCopyBound)
 	for (; i + 1 < capacity && source[i] != 0; ++i) {
 		target[i] = source[i];
 	}
@@ -622,6 +645,11 @@ struct ChatLines
 void Chat_Line_Entered(void * edit, unsigned code, ChatLines const & lines)
 {
 	WideWstring text = NetShare::Fit_Chat_Text(edit); // 0x5EDD00
+	// FIX WOLChatLineCopyBound: the executable's wcscpy (0x7CA489) copies
+	// the page and reply commands (string table texts) into 64 characters
+	// and the narrowed last pager's name (LastPagerName, 64 bytes) into
+	// 18 unbounded, past those stack buffers for longer texts; this cuts
+	// each copy to its buffer (in Copy_Wide).
 	if (code != 0x501) {
 		return;
 	}
@@ -683,8 +711,8 @@ void Chat_Line_Entered(void * edit, unsigned code, ChatLines const & lines)
 			++p;
 		}
 		WideChar name[18];
-		// Deliberate: wcscpy of the narrowed LastPagerName (64 bytes) into
-		// 18 characters; cut here.
+		// wcscpy of the narrowed LastPagerName (64 bytes) into 18
+		// characters (see FIX WOLChatLineCopyBound).
 		Copy_Wide(name, 18, CharToWideRing(WOL::LastPagerName)); // 0xB77E30; 0x735120
 		if (Traits::length(name) != 0 && Traits::length(p) != 0) {
 			NetShare::Print_To_Chat_Output(PrivateColor, u"[%hs > %s] %s", nick, name, p);
@@ -794,9 +822,15 @@ std::intptr_t WOL::Guest_Setup_Proc(void * dialog, unsigned message, std::uintpt
 			return 0;
 
 		case 0x59F: { // the accept button
-			// Deliberate guard: the executable marks the first node without
-			// looking at the count.
-			if (NodeNameType::Array.Count != 0) { // 0xA8DA84
+			bool haveNode = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLAcceptNoNodes: the executable marks the first node
+				// without looking at the count, writing through the empty
+				// vector's first word (garbage C++ cannot reproduce); this
+				// marks none then.
+				haveNode = NodeNameType::Array.Count != 0; // 0xA8DA84
+			}
+			if (haveNode) {
 				NodeNameType::Array.Items[0]->unknown_int_77 = 1; // 0xA8DA78; +0x77
 			}
 			char options[0x80];

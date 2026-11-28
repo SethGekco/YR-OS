@@ -36,6 +36,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "unittype/unittypeclass.h"
@@ -702,12 +703,15 @@ void TestBasePlan()
 	SessionClass::Instance.GameMode = 0;
 	cell->FirstObject = nullptr;
 
-	// An upgrade without a node and nothing to upgrade: failed, the list
-	// left alone.
+	// An upgrade without a node and nothing to upgrade: failed; the
+	// executable drops node -1 from the empty list (RemoveItem checks the
+	// upper bound only), leaving the count at -1 (by hand from 0x443C60;
+	// under FIX DropNodeBelowList the list is left alone).
 	nodes.Clear();
 	n.Unlimbos = 0;
 	CheckIs("upgrade, nowhere: failed", b.BuildingClass::KickOutUnit(&n, Zero), 0);
-	Check("upgrade, nowhere: nothing", n.Unlimbos == 0 && nodes.Count == 0);
+	Check("upgrade, nowhere: nothing made, the count -1", n.Unlimbos == 0 && nodes.Count == (Fixes::Enabled ? 0 : -1));
+	nodes.Count = 0;
 	nodes.Clear();
 }
 

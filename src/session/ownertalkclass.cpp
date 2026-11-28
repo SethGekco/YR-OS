@@ -1,3 +1,4 @@
+#include "runtime/fixes.h"
 #include "session/ownertalkclass.h"
 
 #include "event/eventclass.h"
@@ -117,10 +118,15 @@ int OwnerTalkClass::Send_Player_List()
 	packet[0] = TalkPlayerList;
 	packet[1] = static_cast<unsigned char>(Connections.Count);
 	for (int i = 0; i < Connections.Count; ++i) {
-		// Deliberate guard: the packet has room for eight records; the
-		// original copies on past it (onto its own stack) for more.
-		if (i >= (TalkPacketSize - 2) / static_cast<int>(sizeof(ConnectionListStruct))) {
-			break;
+		// The packet has room for eight records; the executable copies on
+		// past it (onto its own stack) for more.
+		if constexpr (Fixes::Enabled) {
+			// FIX TalkPlayerListBound: the executable copies every record
+			// into the packet on its stack, past its end for a ninth; this
+			// stops at the eight that fit.
+			if (i >= (TalkPacketSize - 2) / static_cast<int>(sizeof(ConnectionListStruct))) {
+				break;
+			}
 		}
 		ConnectionListStruct const * const record = Connections.Items[i];
 		unsigned char * const entry = packet + 2 + i * static_cast<int>(sizeof(ConnectionListStruct));
@@ -258,10 +264,18 @@ unsigned short OwnerTalkClass::Port_Of(char const * name) const
 // gamemd 0x6643E0 OwnerTalkClass::Name_At(int) const (?)
 char const * OwnerTalkClass::Name_At(int index) const
 {
-	// Deliberate guard: a negative index reads before the list in the
-	// original; null here.
-	if (index >= 0 && index < Connections.Count) {
-		return Connections.Items[index]->Name; // +0x01
+	// Only the upper bound is checked: a negative index reads before the
+	// list.
+	if constexpr (Fixes::Enabled) {
+		// FIX TalkNameNegativeIndex: the executable reads the record at a
+		// negative index (the words before the list, garbage C++ cannot
+		// reproduce); this answers null for it.
+		if (index < 0) {
+			return nullptr;
+		}
+	}
+	if (index < Connections.Count) { // +0x10
+		return Connections.Items[index]->Name; // +0x04; +0x01
 	}
 	return nullptr;
 }

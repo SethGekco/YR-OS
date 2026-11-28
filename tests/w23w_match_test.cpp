@@ -32,6 +32,7 @@
 #include "game/initialvalues.h"
 #include "platform/registry.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "session/playerprofile.h"
 #include "session/sessionclass.h"
@@ -40,6 +41,7 @@
 #include "w20w_chatlist.h"
 #include "w20w_strings.h"
 #include "w21w_fakes.h"
+#include "w24m_g1_standins.h" // a glyphless game font (FIX ChatTextFontNull)
 #include "winsock/firewallhelperclass.h"
 #include "winsock/winsockinterfaceclass.h"
 #include "wol/dictionaries.h"
@@ -246,13 +248,13 @@ void TestPings()
 			&& Strings(WOL::PingQueue) == std::vector<std::string>{"alice", "carol"} && WOL::PendingPings.Count == 0);
 	}
 
-	// Deliberate guard: no utility object refuses.
-	{
+	// FIX WOLMatchPingsNullNetUtil: no utility object refuses.
+	if constexpr (Fixes::Enabled) {
 		WOL::INetUtil * const saved = WOL::NetUtil;
 		WOL::NetUtil = nullptr;
 		Fill(WOL::PingQueue, {"alice"});
 		WOL::Request_Match_Pings();
-		Check("pings: no utility object: refused (deliberate guard)",
+		Check("pings: no utility object: refused (FIX WOLMatchPingsNullNetUtil)",
 			Strings(WOL::PingQueue) == std::vector<std::string>{"alice"} && WOL::PendingPings.Count == 0);
 		WOL::NetUtil = saved;
 	}
@@ -382,12 +384,13 @@ void TestMatchSent()
 	WOL::Locales.Insert(Wstring("me"), 12);
 	Set_Options(2);
 
-	// Deliberate guard: no chat object sends nothing, the rest as before.
-	{
+	// FIX WOLRequestMatchNullChat: no chat object sends nothing, the rest
+	// as before.
+	if constexpr (Fixes::Enabled) {
 		WOL::IChat * const saved = WOL::Chat;
 		WOL::Chat = nullptr;
 		Prepare();
-		Check("match: no chat object: true, state 4 (deliberate guard)", WOL::Request_Match()
+		Check("match: no chat object: true, state 4 (FIX WOLRequestMatchNullChat)", WOL::Request_Match()
 			&& WOL::MatchState == 4 && WOL::MatchTimeout == 180 && Output.Items.size() == 1);
 		WOL::Chat = saved;
 	}

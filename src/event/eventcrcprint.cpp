@@ -13,6 +13,7 @@
 #include "house/houseclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "platform/cpu.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "winsock/winsockinterfaceclass.h"
 
@@ -63,28 +64,36 @@ private:
 	std::FILE * File;
 };
 
-// A text field of a record as "%s" reads it. Deliberate: cut at the end of
-// the field and its terminator byte (`size`), which Game::LogFrameCRC
-// always writes; without one the executable reads on.
+// A text field of a record as "%s" reads it: up to its terminator, which
+// Game::LogFrameCRC always writes at the end of the field and its
+// terminator byte (`size`); without one the executable reads on (see FIX
+// CrcPrintFieldBound in Print_CRCs_All_Players).
 std::string Field(char const * text, std::size_t size)
 {
-	return std::string(text, strnlen(text, size));
+	if constexpr (Fixes::Enabled) {
+		return std::string(text, strnlen(text, size));
+	}
+	(void)size;
+	return std::string(text);
 }
 
 // The name of house line `house` as "%s" reads it, from the line's Name
 // on: a name of 20 characters has no terminator and runs on into the
 // line's IsHuman byte and colour scheme (the lines' bytes are the
-// executable's). Deliberate: the reading stops at the end of the eight
-// lines, and an index outside 0..7 gives an empty name (the executable
-// reads past the lines, into the frame's counts or the next frame).
+// executable's), and an index outside 0..7 reads past the lines, into the
+// frame's counts or the next frame (see FIX CrcPrintHouseNameBound in
+// Print_CRCs_All_Players).
 std::string HouseName(SyncLogFrame const & frame, int house)
 {
-	if (house < 0 || house >= 8) {
-		return {};
+	if constexpr (Fixes::Enabled) {
+		if (house < 0 || house >= 8) {
+			return {};
+		}
+		char const * const start = frame.Houses[house].Name;
+		char const * const end = reinterpret_cast<char const *>(frame.Houses + 8);
+		return std::string(start, strnlen(start, static_cast<std::size_t>(end - start)));
 	}
-	char const * const start = frame.Houses[house].Name;
-	char const * const end = reinterpret_cast<char const *>(frame.Houses + 8);
-	return Field(start, static_cast<std::size_t>(end - start));
+	return std::string(frame.Houses[house].Name);
 }
 
 // One object of a display layer or of the logic list (the executable has
@@ -112,6 +121,14 @@ void PrintObject(SyncFile & out, SyncLogFrame const & frame, int index, SyncLogO
 void EventClass::Print_CRCs_All_Players(int frameSlot, EventClass * event)
 {
 	SyncLogFrame const & frame = Game::SyncLog[frameSlot]; // 0xAC6660, 0x33C a slot
+	// FIX CrcPrintFieldBound: the executable prints a record's text field
+	// as "%s" up to a terminator wherever it is (one the log left
+	// unterminated reads on into the next fields); this stops at the end of
+	// the field and its terminator byte (Field).
+	// FIX CrcPrintHouseNameBound: the executable reads a house line's name
+	// on past the eight lines, and a line outside 0..7 past them (the
+	// frame's counts or the next frame); this stops at the lines' end and
+	// gives an empty name for such a line (HouseName).
 	char filename[0x200];
 	std::sprintf(filename, "SYNC%01d_%03d.TXT", HouseClass::CurrentPlayer->ArrayIndex, frameSlot); // 0x7C8EF4; 0x839194; 0xA83D4C, +0x30
 	// Debug::Log "Writing sync data to file %s\n" (0x838E90): compiled out.
@@ -129,9 +146,15 @@ void EventClass::Print_CRCs_All_Players(int frameSlot, EventClass * event)
 	char date[0x80];
 	date[0] = '\0';
 	BuildInfo::Date(date, 0x80); // left empty when the time cannot be converted
-	// Deliberate: zeroed (the executable's are not), so a builder text of
-	// 32 characters (strncpy leaves it unterminated) ends at the buffer.
-	char builder[0x80] = {};
+	// Not cleared, as in the executable: a builder text of 32 characters
+	// (strncpy leaves it unterminated) runs on into the stack's bytes.
+	char builder[0x80];
+	if constexpr (Fixes::Enabled) {
+		// FIX CrcPrintBuilderUnterminated: the executable's buffer is not
+		// cleared, so a builder text of 32 characters reads on into stack
+		// garbage C++ cannot reproduce; this zeroes it first.
+		std::memset(builder, 0, sizeof(builder));
+	}
 	char number[0x80];
 	char const * const by = BuildInfo::Builder_Name(builder, 0x80);
 	char const * const build = BuildInfo::Number_Text(number, 0x80);
@@ -200,10 +223,15 @@ void EventClass::Print_CRCs_All_Players(int frameSlot, EventClass * event)
 	// The technos by house, kind after kind. Quirk kept: the houses run
 	// up to `last`, the last line's index, not past it, so the last house's
 	// technos (and with one house, every techno) are not printed; a record
-	// goes with a line by the line's place, which is its index. Deliberate:
-	// no line past the eighth is read (the executable reads on when an
-	// index is larger).
-	int const houses = last < 8 ? last : 8;
+	// goes with a line by the line's place, which is its index; an index
+	// past the eighth line reads on past the lines.
+	int houses = last;
+	if constexpr (Fixes::Enabled) {
+		// FIX CrcPrintHouseLines: the executable reads lines past the eighth
+		// when the last line's index is larger (the frame's counts and
+		// records); this stops at eight.
+		houses = last < 8 ? last : 8;
+	}
 	SyncLogTechno const * records = frame.Technos; // +0x300
 	for (int house = 0; house < houses; ++house) {
 		if (frame.Houses[house].Index == -1) {

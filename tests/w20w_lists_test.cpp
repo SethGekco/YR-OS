@@ -16,6 +16,7 @@
 // VERIFIES 0x7AEE90
 // VERIFIES 0x7931A0
 #include "runtime/wstring.h"
+#include "runtime/fixes.h"
 #include "session/wol.h"
 #include "wol/lists.h"
 
@@ -72,8 +73,10 @@ void TestUsers()
 	list.Insert(User("c"), 2);
 	list.Insert(User("e"), 99); // at most Count
 	Check("insert: in place", Names(list) == std::vector<std::string>{"a", "b", "c", "d", "e"});
-	list.Insert(User("z"), -1); // deliberate: 0
-	Check("insert: a negative index is 0", Names(list) == std::vector<std::string>{"z", "a", "b", "c", "d", "e"});
+	// A negative index writes before the block in the executable; only the
+	// FIX WOLListInsertNegative build takes it as 0.
+	list.Insert(User("z"), Fixes::Enabled ? -1 : 0);
+	Check("insert: at the front", Names(list) == std::vector<std::string>{"z", "a", "b", "c", "d", "e"});
 	for (char c = 'f'; c <= 'i'; ++c) {
 		char const name[2] = {c, 0};
 		list.Insert(User(name), list.Count);

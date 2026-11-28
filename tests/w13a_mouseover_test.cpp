@@ -48,6 +48,7 @@
 #include "planning/planningtokenclass.h"
 #include "platform/keyboard.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "tube/tubeclass.h"
@@ -243,6 +244,9 @@ Unit * Vehicle(HouseClass * owner, int x, int y)
 	unit->Type = VehicleType();
 	unit->Owner = owner;
 	unit->AbstractFlags = FootFlags;
+	// A locomotor standing still: the deploy and transport questions ask
+	// it unchecked (FIX UnitMouseNoLocomotor).
+	unit->Locomotor = new FakeLocomotion; // never deleted
 	Place(*unit, Centre(x, y));
 	unit->Weapons[0].WeaponType = Weapon(50);
 	return unit;
@@ -1003,7 +1007,11 @@ void TestFoot()
 	unit->Berzerk = true;
 	CheckIs("foot object: shrouded, none stays", unit->FootClass::MouseOverObject(foe, false), 0);
 	unit->Berzerk = false;
-	CheckIs("foot object: none", unit->FootClass::MouseOverObject(nullptr, false), 0);
+	if constexpr (Fixes::Enabled) {
+		// FIX FootMouseNoObject: the executable asks the null object its
+		// position.
+		CheckIs("foot object: none", unit->FootClass::MouseOverObject(nullptr, false), 0);
+	}
 }
 
 void TestUnitCell()
@@ -1246,9 +1254,15 @@ void TestUnitObject()
 	int const sent = unit->CommandsSent;
 	CheckIs("board: moving", unit->UnitClass::MouseOverObject(bus, false), 0x1F);
 	CheckIs("board: moving, nothing asked", unit->CommandsSent, sent);
-	bus->Locomotor = nullptr;
 	unit->Answer = RadioCommand::AnswerPositive;
-	CheckIs("board: no locomotor", unit->UnitClass::MouseOverObject(bus, false), 3);
+	// A transport without a locomotor: a COM error in the executable (FIX
+	// UnitMouseNoLocomotor).
+	if constexpr (Fixes::Enabled) {
+		bus->Locomotor = nullptr;
+		CheckIs("board: no locomotor", unit->UnitClass::MouseOverObject(bus, false), 3);
+		bus->Locomotor = wheels;
+	}
+	wheels->Moving = false;
 
 	// A deployed simple deployer.
 	unit->Type->IsSimpleDeployer = true;
@@ -1326,10 +1340,13 @@ void TestUnitObject()
 	plot->Shape = Foundation::_2x2;
 	unit->UnitClass::MouseOverObject(unit, false);
 	Check("deploy: a 2x2 corner", plot->LastCell.X == 5 && plot->LastCell.Y == 5);
-	unit->Locomotor = nullptr;
-	unit->MarkLog.clear();
-	CheckIs("deploy: no locomotor", unit->UnitClass::MouseOverObject(unit, false), 4);
-	Check("deploy: no locomotor, the vehicle's marks", unit->MarkLog == "UD");
+	if constexpr (Fixes::Enabled) {
+		unit->Locomotor = nullptr;
+		unit->MarkLog.clear();
+		CheckIs("deploy: no locomotor", unit->UnitClass::MouseOverObject(unit, false), 4);
+		Check("deploy: no locomotor, the vehicle's marks", unit->MarkLog == "UD");
+		unit->Locomotor = own;
+	}
 	unit->Type->DeploysInto = nullptr;
 
 	// Unloading.

@@ -73,6 +73,7 @@
 #include "graphics/surface.h"
 #include "lighting/lightconvertclass.h"
 #include "runtime/color.h"
+#include "runtime/fixes.h"
 #include "ui/checklistclass.h"
 #include "ui/gaugeclass.h"
 #include "ui/listclass.h"
@@ -467,7 +468,11 @@ void TestListBasics()
 	Check("slider maximum 12", list.Scroller.MaxValue == 12 && list.Scroller.ThumbSize == 16);
 	CheckIs("a null item is not added", list.AddItem(nullptr), 11);
 	CheckIs("count", list.GetCount(), 12);
-	Check("get item", list.GetItem(3) == t3 && list.GetItem(50) == t11 && list.GetItem(-1) == nullptr);
+	Check("get item", list.GetItem(3) == t3 && list.GetItem(50) == t11);
+	if constexpr (Fixes::Enabled) {
+		// The executable reads before the items.
+		Check("get item: negative (fix)", list.GetItem(-1) == nullptr);
+	}
 	Check("current item", list.GetCurrentItem() == t0 && list.GetCurrentIndex() == 0);
 	Check("enable again", !list.EnableScrollBar());
 
@@ -568,7 +573,10 @@ void TestListBasics()
 	mouse->Y = 25;
 	list.Action(1, &key, KeyModifier::None);
 	CheckIs("press above: a negative line (quirk kept)", list.SelectedIndex, -2);
-	CheckIs("no current item for it", list.GetCurrentItem() == nullptr, 1);
+	if constexpr (Fixes::Enabled) {
+		// The executable reads before the items.
+		CheckIs("no current item for it (fix)", list.GetCurrentItem() == nullptr, 1);
+	}
 	list.SetViewIndex(2);
 	mouse->Y = 22;
 	list.Action(1, &key, KeyModifier::None);

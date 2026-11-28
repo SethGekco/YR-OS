@@ -18,6 +18,7 @@
 #include "runtime/systemtimer.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
+#include "ui/netshare.h"
 #include "ui/ui.h"
 #include "w20w_sinks.h"
 #include "w21w_fakes.h"
@@ -98,6 +99,9 @@ int main()
 	Set_Users({W21w::User("bob", 1), W21w::User("me")});
 	auto * const sink = new W20wSinks::ChatSink;
 	W23dStage::Install();
+	// The placeholders the lobby always has: FindNode reads their names
+	// unchecked in the executable (FIX NetShareFindNodeNoPlaceholder).
+	NetShare::MakePlaceholders();
 	void * const top = UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xC9)), &Quiet_Proc, 0);
 	Check("dialog 0xC9 opened", top != nullptr && UI::GetTopDialog() == top);
 

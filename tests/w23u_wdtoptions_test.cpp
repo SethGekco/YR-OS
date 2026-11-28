@@ -14,6 +14,7 @@
 // read at 0x848628: rows 1 and 2 are 0 1 2 0 and 0 2 1 0).
 
 #include "text/stringtable.h"
+#include "runtime/fixes.h"
 #include "wol/wdt.h"
 
 #include <climits>
@@ -311,12 +312,14 @@ void TestMapSizeOption()
 		table = table && option->Value(held.Pointer) == cell.Value;
 	}
 	Check("size value: the table", table);
-	held.Territory->unknown_12 = 4;
-	held.Territory->unknown_13 = 0;
-	Check("size value: past the table 0", option->Value(held.Pointer) == 0);
-	held.Territory->unknown_12 = 255;
-	held.Territory->unknown_13 = 255;
-	Check("size value: far past the table 0", option->Value(held.Pointer) == 0);
+	if constexpr (Fixes::Enabled) { // (the executable reads past the table: FIX WDTMapSizeValueBound)
+		held.Territory->unknown_12 = 4;
+		held.Territory->unknown_13 = 0;
+		Check("size value: past the table 0", option->Value(held.Pointer) == 0);
+		held.Territory->unknown_12 = 255;
+		held.Territory->unknown_13 = 255;
+		Check("size value: far past the table 0", option->Value(held.Pointer) == 0);
+	}
 
 	// With a prefix the label of +0x12, without the label of +0x13.
 	// VERIFIES 0x767740
@@ -333,8 +336,10 @@ void TestMapSizeOption()
 	held.Territory->unknown_13 = 4;
 	Check("size text: label 4 is \"\"", Text(option->Text(held.Pointer, prefix)) == u"Opts, MISSING:''"
 		&& Text(option->Text(held.Pointer, none)) == u"MISSING:''");
-	held.Territory->unknown_13 = 9;
-	Check("size text: past the labels \"\"", Text(option->Text(held.Pointer, none)) == u"MISSING:''");
+	if constexpr (Fixes::Enabled) { // (the executable reads past the labels: FIX WDTMapSizeLabelBound)
+		held.Territory->unknown_13 = 9;
+		Check("size text: past the labels \"\"", Text(option->Text(held.Pointer, none)) == u"MISSING:''");
+	}
 
 	int const kept = blocksAlive;
 	made.Assign(nullptr);

@@ -10,6 +10,7 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
+#include "runtime/fixes.h"
 #include "unit/unitclass.h"
 
 #include <cstdio>
@@ -36,7 +37,11 @@ bool Ready(UnitClass const & unit)
 
 void TestStates()
 {
+	// A locomotor standing still: the body asks it unchecked whether the
+	// unit moves (FIX UnitReadyNoLocomotor).
+	Legs legs;
 	FakeUnit unit;
+	unit.Locomotor = &legs;
 	unit.SetLinkCount(1);
 	unit.Location = Centre(5, 5);
 	unit.CurrentMission = Mission::Guard;
@@ -61,9 +66,7 @@ void TestStates()
 
 	// Moving: only a guard, an attack without a target, a unit below the
 	// ground or one with unknown_bool_B8 stays ready.
-	Legs legs;
 	legs.Moving = true;
-	unit.Locomotor = &legs;
 	Check("moving guard: ready", Ready(unit));
 	unit.CurrentMission = Mission::Move;
 	Check("moving: not ready", !Ready(unit));
@@ -84,9 +87,12 @@ void TestStates()
 	unit.Target = nullptr;
 	legs.Moving = false;
 	Check("an attack standing still: ready", Ready(unit));
-	unit.Locomotor = nullptr;
-	unit.CurrentMission = Mission::Move;
-	Check("no locomotor: taken as standing still", Ready(unit));
+	if constexpr (Fixes::Enabled) {
+		unit.Locomotor = nullptr;
+		unit.CurrentMission = Mission::Move;
+		Check("no locomotor: taken as standing still", Ready(unit));
+		unit.Locomotor = &legs;
+	}
 	unit.CurrentMission = Mission::Guard;
 
 	unit.UnloadTimer.State1 = true;
@@ -95,6 +101,7 @@ void TestStates()
 	unit.UnloadTimer.State2 = true;
 	Check("not ready: the unload timer's second state", !Ready(unit));
 	unit.UnloadTimer.State2 = false;
+	unit.Locomotor = nullptr;
 }
 
 void TestFactory(World & world)
@@ -107,8 +114,10 @@ void TestFactory(World & world)
 	factory.Location = Centre(5, 5);
 
 	// In radio contact with a weapons factory: kept unless Move or Enter is
-	// queued.
+	// queued. The unit stands still on its locomotor.
+	Legs legs;
 	FakeUnit unit;
+	unit.Locomotor = &legs;
 	unit.SetLinkCount(1);
 	unit.Location = Centre(9, 9);
 	unit.CurrentMission = Mission::Guard;
@@ -147,6 +156,7 @@ void TestFactory(World & world)
 	Check("no link, no game: no building, ready", Ready(unit));
 	cell.FirstObject = nullptr;
 	factory.Type = nullptr;
+	unit.Locomotor = nullptr;
 }
 
 } // namespace

@@ -30,6 +30,7 @@
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
@@ -53,6 +54,7 @@
 #include <cstdint>
 #include <cstring>
 #include <ctime>
+#include <vector>
 
 // gamemd 0x646DC0 NetQueue::Timings initializer (?)
 // Each record's first word -1 and the other five 0; no exit routine.
@@ -205,14 +207,17 @@ bool System_Timer_Expired(CDTimerClass const & timer)
 	return timer.GetSystemTimeLeft() == 0;
 }
 
-// InputManagerClass::Check (0x54F000) on the object at 0x87F770.
-// Deliberate guard: the executable always has the object while a game
-// runs; without one nothing is checked.
+// InputManagerClass::Check (0x54F000) on the object at 0x87F770, read
+// unchecked (the executable always has the object while a game runs; see
+// FIX NetQueueNoInputManager in Wait_For_Players).
 void Check_Input()
 {
-	if (InputManagerClass::Instance != nullptr) {
-		InputManagerClass::Instance->Check();
+	if constexpr (Fixes::Enabled) {
+		if (InputManagerClass::Instance == nullptr) {
+			return;
+		}
 	}
+	InputManagerClass::Instance->Check();
 }
 
 // In an Internet game the global channel's route turned on again
@@ -229,15 +234,19 @@ void Route_On_Online()
 // (UI::FindDialog), the mouse taken back when it was captured as the box
 // opened (slot 6), the box closed (UI::CloseDialog, result 0), the
 // battlefield's TacticalActive as it was, the sidebar redrawn and, while
-// the battlefield is active, the map rendered. Deliberate guard: a null
-// mouse is skipped (the executable always has one by then).
+// the battlefield is active, the map rendered. The mouse is read
+// unchecked (see FIX NetQueueAbortBoxNoMouse in Wait_For_Players).
 void Close_Abort_Box()
 {
 	void * const dialog = UI::FindDialog(0xEA); // 0x775940
 	if (dialog == nullptr) {
 		return;
 	}
-	if (NetQueue::MouseWasCaptured && WWMouseClass::Instance != nullptr) { // 0xB04470; 0x887640
+	bool mouse = true;
+	if constexpr (Fixes::Enabled) {
+		mouse = WWMouseClass::Instance != nullptr;
+	}
+	if (NetQueue::MouseWasCaptured && mouse) { // 0xB04470; 0x887640
 		WWMouseClass::Instance->CaptureMouse();
 	}
 	UI::CloseDialog(dialog, 0); // 0x7757E0
@@ -249,35 +258,44 @@ void Close_Abort_Box()
 }
 
 // EventClass::MegaMissionTargets' entry `index` of run slot `slot`, the
-// flat index the executable computes (slot * 128 + index). Deliberate
-// guard: an index outside the table (a slot byte or house index out of
-// range, a run past 128) has no entry: null (the executable reads and
-// writes the memory around the table).
+// flat index the executable computes (slot * 128 + index), unchecked: a
+// slot byte or house index out of range, or a run past 128, reads and
+// writes the memory around the table (see FIX UnpackMegaMissionSlotBound
+// in Unpack_Packet: null there).
 EventTarget * Run_Target(int slot, int index)
 {
 	int const flat = slot * 128 + index;
-	if (flat < 0 || flat >= 64 * 128) {
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		if (flat < 0 || flat >= 64 * 128) {
+			return nullptr;
+		}
 	}
 	return &EventClass::MegaMissionTargets[0][0] + flat;
 }
 
-// EventClass::MegaMissionTargetNum's entry of run slot `slot`. Deliberate
-// guard as Run_Target's: a slot outside the 64 has none (null).
+// EventClass::MegaMissionTargetNum's entry of run slot `slot`, unchecked
+// as Run_Target's (see FIX UnpackMegaMissionSlotBound, null outside the 64).
 unsigned * Run_Count(int slot)
 {
-	if (slot < 0 || slot >= 64) {
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		if (slot < 0 || slot >= 64) {
+			return nullptr;
+		}
 	}
 	return &EventClass::MegaMissionTargetNum[slot];
 }
 
-// The data bytes of event kind `type` (EventSizes). Deliberate guard:
-// the executable reads past the 47-byte table for kinds 47 and above;
-// they count 0 here.
+// The data bytes of event kind `type` (EventSizes), unchecked: kinds 47
+// and above read past the 47-byte table (see FIX UnpackEventSizeBound in
+// Unpack_Packet: 0 there).
 int Event_Size(unsigned char type)
 {
-	return type < sizeof(NetQueue::EventSizes) ? NetQueue::EventSizes[type] : 0;
+	if constexpr (Fixes::Enabled) {
+		if (type >= sizeof(NetQueue::EventSizes)) {
+			return 0;
+		}
+	}
+	return NetQueue::EventSizes[type];
 }
 
 } // namespace
@@ -439,10 +457,11 @@ int NetQueue::Send_Packets(void * manager, char * buffer, int maxlen, int maxAhe
 					std::memcpy(packet + offset, event, sizeof(EventClass));
 					offset += 0x6F;
 					if (event[0] == static_cast<unsigned char>(EventType::AddPlayer)) {
-						// Deliberate: the data is in the memory the event's
-						// 32-bit pointer (+0x07) names, which nothing here
-						// has (no converted code makes an AddPlayer event):
-						// its room is counted and left as the buffer held it.
+						// Modelling: the data is in the memory the event's
+						// 32-bit pointer (+0x07) names, which the 64-bit
+						// build cannot keep there (no converted code makes
+						// an AddPlayer event): its room is counted and left
+						// as the buffer held it.
 						offset += Get32(event + 0x0B);
 					}
 					++taken;
@@ -660,10 +679,10 @@ int NetQueue::Build_Send_Packet(char * buffer, int maxlen, int maxAhead, int off
 				packet[offset] = type;
 				std::memcpy(packet + offset + 1, event + 0x0B, size); // the length
 				offset += size + 1;
-				// Deliberate: the data is in the memory the event's 32-bit
-				// pointer (+0x07) names, which nothing here has (no
-				// converted code makes an AddPlayer event): its room is
-				// counted and left as the buffer held it.
+				// Modelling: the data is in the memory the event's 32-bit
+				// pointer (+0x07) names, which the 64-bit build cannot keep
+				// there (no converted code makes an AddPlayer event): its
+				// room is counted and left as the buffer held it.
 				offset += Get32(event + 0x0B);
 			} else {
 				packet[offset] = type;
@@ -711,9 +730,12 @@ void Send_Still_Here()
 	for (int i = 1; i < NodeNameType::Array.Count; ++i) { // 0xA8DA84, read each turn
 		NodeNameType const * const node = NodeNameType::Array.Items[i];
 		if (node->HouseIndex != HouseClass::CurrentPlayer->ArrayIndex) { // +0x6F
-			// Deliberate guard: SessionClass::Ports holds eight; a ninth
-			// node's port is 0 (the executable reads past the array).
-			unsigned short const port = i < 8 ? SessionClass::Instance.Ports[i] : 0; // 0xA8E2B2
+			// SessionClass::Ports holds eight; a ninth node's port is read
+			// past the array (see FIX StillHerePortBound in Wait_For_Players).
+			unsigned short port = 0;
+			if (!Fixes::Enabled || i < 8) {
+				port = SessionClass::Instance.Ports[i]; // 0xA8E2B2
+			}
 			ipx.Send_Global_Message(packet, 0x5B, 0, reinterpret_cast<IPXAddressClass const *>(node->Address), port, 0); // +0x28
 		}
 	}
@@ -821,6 +843,15 @@ int NetQueue::Wait_For_Players(int first, void * manager, int syncInterval, int 
 		timings[i].LastTime = now;
 	}
 	WWMouseClass * const & mouse = WWMouseClass::Instance; // 0x887640, read at each use
+	// FIX NetQueueNoInputManager: the executable checks the input through
+	// InputManagerClass::Instance unchecked (a fault without one; the game
+	// always has it); this checks nothing without one (Check_Input).
+	// FIX NetQueueAbortBoxNoMouse: the executable calls the mouse's slots
+	// through WWMouseClass::Instance unchecked when the box opens, on Abort
+	// and when the box closes (a fault without one); this skips them.
+	// FIX StillHerePortBound: the executable reads a ninth node's port past
+	// SessionClass::Ports' eight (the data after it, which C++ cannot
+	// reproduce); this sends to port 0 (Send_Still_Here).
 
 	for (;;) {
 		Check_Input();
@@ -849,7 +880,16 @@ int NetQueue::Wait_For_Players(int first, void * manager, int syncInterval, int 
 			bool const notFirst = first == 0;
 			int const count = Manager_Num_Connections(manager);
 			WaitTicks = static_cast<int>(SystemTimer::GetTime()) - roundTrip.StartTime; // 0xAFA418
-			for (int i = 0; i < count && i < 7; ++i) { // Deliberate guard: WaitTimings holds seven
+			for (int i = 0; i < count; ++i) {
+				if constexpr (Fixes::Enabled) {
+					// FIX WaitTimingsBound: the executable copies as many
+					// records as there are connections into the seven of
+					// WaitTimings, unbounded (past them into the globals
+					// after it); this stops at seven.
+					if (i >= 7) {
+						break;
+					}
+				}
 				WaitTimings[i] = timings[i]; // 0xAFA278
 			}
 			if (showDialog) {
@@ -862,9 +902,8 @@ int NetQueue::Wait_For_Players(int first, void * manager, int syncInterval, int 
 					UI::RegisterWindow(AbortDialog, 0xEA); // 0x622820
 					Platform::Show_Window(AbortDialog, 1); // 0x7E1498; SW_SHOWNORMAL
 					Platform::Send_Message(AbortDialog, 0x4A9, 0, 1); // 0x7E14A4
-					// Deliberate guard: a null mouse is skipped (the
-					// executable always has one by then).
-					if (mouse != nullptr) {
+					// The mouse unchecked (FIX NetQueueAbortBoxNoMouse, as above).
+					if ((!Fixes::Enabled || mouse != nullptr)) {
 						MouseWasCaptured = mouse->IsCaptured(); // slot 7; 0xB04470
 						if (MouseWasCaptured) {
 							mouse->ReleaseMouse(); // slot 5
@@ -876,7 +915,7 @@ int NetQueue::Wait_For_Players(int first, void * manager, int syncInterval, int 
 			if (AbortDialogResult == 2) {
 				// Abort: the box closed here, then as at every exit.
 				UI::CloseDialog(AbortDialog, 0); // 0x7757E0
-				if (MouseWasCaptured && mouse != nullptr) {
+				if (MouseWasCaptured && (!Fixes::Enabled || mouse != nullptr)) { // FIX NetQueueAbortBoxNoMouse (as above)
 					mouse->CaptureMouse(); // slot 6
 				}
 				Unsorted::TacticalActive = TacticalWasActive;
@@ -926,10 +965,19 @@ int NetQueue::Wait_For_Players(int first, void * manager, int syncInterval, int 
 								Format(text, 512, StringTable::LoadString("TXT_RECONNECTING_TO", nullptr, QueueSource, 0xF44),
 									ipx.Connection_Name(ipx.Connection_ID(slot))); // 0x540FA0, 0x540FC0
 							} else {
-								// Deliberate guard: the second node's name; with
-								// fewer than two nodes none (the executable reads
-								// past the list).
-								WideChar const * const name = NodeNameType::Array.Count > 1 ? NodeNameType::Array.Items[1]->Name : EmptyText;
+								// The second node's name, read unchecked (with fewer
+								// than two nodes, the list's word past its count).
+								WideChar const * name = nullptr;
+								if constexpr (Fixes::Enabled) {
+									// FIX ReconnectSecondNode: the executable reads
+									// the second entry of NodeNameType::Array with
+									// fewer than two nodes (a stale pointer or
+									// garbage C++ cannot reproduce); this names no
+									// one (an empty text).
+									name = NodeNameType::Array.Count > 1 ? NodeNameType::Array.Items[1]->Name : EmptyText;
+								} else {
+									name = NodeNameType::Array.Items[1]->Name; // 0xA8DA78 + 4
+								}
 								Format(text, 512, StringTable::LoadString("TXT_RECONNECTING_TO", nullptr, QueueSource, 0xF4A), name);
 							}
 							NetShare::List_Add_Text(-1, text, list); // 0x5E2820
@@ -974,9 +1022,16 @@ int NetQueue::Wait_For_Players(int first, void * manager, int syncInterval, int 
 			}
 			for (int i = 0; i < NodeNameType::Array.Count; ++i) { // the count read each turn
 				int const house = NodeNameType::Array.Items[i]->HouseIndex; // +0x6F
-				// Deliberate guard: the votes of a house index outside the
-				// eight rows count 0 (the executable reads past the array).
-				int const votes = house >= 0 && house < 8 ? session.unknown_908[house] : 0;
+				// The votes of the node's house, read unchecked (0xA8BB40).
+				int votes = 0;
+				if constexpr (Fixes::Enabled) {
+					// FIX KickVotesHouseBound: the executable reads the
+					// votes of a house index outside the eight rows past
+					// the array (data C++ cannot reproduce); this counts 0.
+					votes = house >= 0 && house < 8 ? session.unknown_908[house] : 0;
+				} else {
+					votes = session.unknown_908[house];
+				}
 				if (votes < NodeNameType::Array.Count - 1) {
 					continue;
 				}
@@ -1122,9 +1177,15 @@ int NetQueue::Wait_For_Players(int first, void * manager, int syncInterval, int 
 						counted = false;
 					}
 					if (counted) {
-						// Deliberate guard: MPStats holds eight (a slot
-						// past them is not counted).
-						if (behind != -1 && behind < 8) {
+						bool inside = true;
+						if constexpr (Fixes::Enabled) {
+							// FIX FrameSyncStallBound: the executable counts
+							// the stalls of a player behind past MPStats'
+							// eight (in the memory after it); this does not
+							// count them.
+							inside = behind < 8;
+						}
+						if (behind != -1 && inside) {
 							if (Unsorted::EnableMPDebug && Unsorted::DrawMPDebugStats && primary != nullptr) {
 								RectangleStruct const mark((behind * 5 + 5) * 20, 400, 35, 3);
 								primary->FillRect(mark, Drawing::RGB_To_Int(255, 255, 40)); // slot 5
@@ -1140,7 +1201,7 @@ int NetQueue::Wait_For_Players(int first, void * manager, int syncInterval, int 
 							// the word before MPStats (ProcessFrames).
 							if (behind == -1) {
 								++session.ProcessFrames; // 0xA8B564
-							} else if (behind < 8) {
+							} else if (inside) { // FIX FrameSyncStallBound (as above)
 								++session.MPStats[behind].CommandCoundStalls; // 0xA8B5CC
 							}
 						}
@@ -1286,6 +1347,12 @@ int NetQueue::Unpack_Packet(unsigned char * packet, int length)
 		return 0;
 	}
 	EventClass const & built = *reinterpret_cast<EventClass const *>(event);
+	// FIX UnpackMegaMissionSlotBound: the executable reads and writes the
+	// MegaMission run tables at slot * 128 + index unchecked (a slot byte
+	// or house index out of range, or a run past 128, reaches the memory
+	// around them); this keeps nothing outside them (Run_Target, Run_Count).
+	// FIX UnpackEventSizeBound: the executable reads the size of kinds 47
+	// and above past the 47-byte EventSizes table; this takes 0 (Event_Size).
 	for (;;) {
 		unsigned char const type = packet[position];
 		if (type == static_cast<unsigned char>(EventType::FrameSync)) {
@@ -1394,10 +1461,11 @@ int NetQueue::Unpack_Packet(unsigned char * packet, int length)
 			} else if (type == static_cast<unsigned char>(EventType::AddPlayer)) {
 				std::memcpy(event + 0x0B, data, size); // the length
 				int const extra = Get32(event + 0x0B);
-				// Deliberate: the data (behind the length) goes into a new
+				// Modelling: the data (behind the length) goes into a new
 				// block whose 32-bit pointer the event keeps at +0x07; the
-				// build has no such pointer and nothing converted reads the
-				// data, so the word stays 0 and the bytes are only passed.
+				// 64-bit build cannot keep the pointer there and nothing
+				// converted reads the data, so the word stays 0 and the
+				// bytes are only passed.
 				position += extra;
 				left -= extra;
 			} else {
@@ -1419,10 +1487,18 @@ int NetQueue::Unpack_Packet(unsigned char * packet, int length)
 			unsigned char const next = packet[position];
 			size = Event_Size(next) + (next == megaMission ? 1 : 0);
 		}
-		// Deliberate guard: a length that runs past the packet (an AddPlayer
-		// length larger than the bytes left) ends here; the executable's
-		// unsigned test lets it read on past the packet's end.
-		if (left < 0 || static_cast<unsigned>(left) < static_cast<unsigned>(size + 1)) {
+		// The executable's test is unsigned: a length that runs past the
+		// packet (an AddPlayer length larger than the bytes left) reads on
+		// past the packet's end.
+		if constexpr (Fixes::Enabled) {
+			// FIX UnpackPacketPastEnd: the executable's unsigned count lets
+			// a length past the packet's end read on beyond it; this ends
+			// the packet there.
+			if (left < 0) {
+				return added;
+			}
+		}
+		if (static_cast<unsigned>(left) < static_cast<unsigned>(size + 1)) {
 			return added;
 		}
 	}
@@ -1516,19 +1592,28 @@ int NetQueue::Process_Receive_Packet(void * manager, char * packet, int id, int 
 		}
 		return result;
 	}
-	// Deliberate: a sender with no connection slot (-1) gets a scratch
-	// record; the executable's record -1 is the 0x18 bytes before the
-	// array.
+	// A sender with no connection slot (-1) takes record -1, the 0x18
+	// bytes before the array, as the executable does.
 	PlayerTiming scratch{};
-	PlayerTiming & record = slot >= 0 ? timings[slot] : scratch;
+	PlayerTiming * recordAt = &timings[slot];
+	if constexpr (Fixes::Enabled) {
+		// FIX UnknownSenderRecord: the executable reads and writes record
+		// -1 (the 0x18 bytes before the records) and PlayerFrames[-1] for a
+		// sender with no connection slot; this uses a scratch record and
+		// leaves PlayerFrames alone.
+		if (slot < 0) {
+			recordAt = &scratch;
+		}
+	}
+	PlayerTiming & record = *recordAt;
 	int const frame = Get32(data + 3) - data[0x0D];
 	if (record.unknown_00 < frame) {
 		if (record.unknown_00 == -1) {
 			result = 1; // "Player ready"
 		}
 		record.unknown_00 = frame;
-		if (slot >= 0) { // Deliberate, as for the record: the executable writes PlayerFrames[-1]
-			Update_Player_Frame(timings, slot);
+		if (!Fixes::Enabled || slot >= 0) { // FIX UnknownSenderRecord (as above)
+			Update_Player_Frame(timings, slot); // 0x652110
 		}
 	}
 	unsigned const sent = Get16(data + 0x0B);
@@ -1550,21 +1635,32 @@ int NetQueue::Process_Receive_Packet(void * manager, char * packet, int id, int 
 	} else {
 		EventQueue<0x4000> & done = EventClass::DoList;
 		int offset = 0;
-		// Deliberate: `left` is signed so that an AddPlayer length larger
-		// than the packet ends the loop; the executable's unsigned count
-		// would read on past the packet's end.
-		int left = length;
-		while (left >= 0x6F) {
+		// The count is unsigned (jb, 0x64A513): an AddPlayer length larger
+		// than the packet wraps it and the loop reads on past the
+		// packet's end.
+		unsigned left = static_cast<unsigned>(length);
+		for (;;) {
+			if constexpr (Fixes::Enabled) {
+				// FIX WholeEventsPastEnd: the executable's unsigned count
+				// lets an AddPlayer length past the packet's end read on
+				// beyond it; this ends the packet there.
+				if (static_cast<int>(left) < 0) {
+					break;
+				}
+			}
+			if (left < 0x6F) {
+				break;
+			}
 			unsigned char * const event = data + offset;
 			if (event[0] != static_cast<unsigned char>(EventType::FrameSync)) {
 				event[1] &= 0xFE; // IsExecuted
 				if (event[0] == static_cast<unsigned char>(EventType::AddPlayer)) {
 					int const extra = Get32(event + 0x0B);
-					// Deliberate: the data goes into a new block (copied,
+					// Modelling: the data goes into a new block (copied,
 					// quirk, from the packet's +0x6F whatever the event's
 					// place) whose 32-bit pointer the event keeps at +0x07;
-					// the build has no such pointer and nothing converted
-					// reads the data: the word becomes 0.
+					// the 64-bit build cannot keep the pointer there and
+					// nothing converted reads the data: the word becomes 0.
 					Put32(event + 7, 0);
 					offset += extra;
 					left -= extra;
@@ -1604,18 +1700,19 @@ int NetQueue::Process_Serial(char * packet, int first)
 	}
 	SessionClass & session = SessionClass::Instance;
 	if (command == 0x68) {
-		// The chat text is the wide string at +0x19 (not aligned): copied
-		// to an aligned buffer here. Deliberate: at most 112 characters,
-		// LastMessage's room (the executable's wcscpy is not bounded).
-		WideChar message[113] = {};
-		for (int i = 0; i < 112; ++i) {
+		// The chat text is the wide string at +0x19 (not aligned), up to its
+		// end however long. Modelling: copied whole to an aligned buffer
+		// here (the executable hands the packet's own bytes on).
+		std::vector<WideChar> text;
+		for (int i = 0;; ++i) {
 			WideChar character = 0;
 			std::memcpy(&character, data + 0x19 + i * 2, 2);
+			text.push_back(character);
 			if (character == 0) {
 				break;
 			}
-			message[i] = character;
 		}
+		WideChar const * const message = text.data();
 		int const color = data[0x18];
 		WideChar const * const name = CharToWideRing(packet + 4); // 0x735120
 		int const timeout = FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->MessageDelay, 900.0)); // +0x14C0; 0x7E27F8
@@ -1625,7 +1722,15 @@ int NetQueue::Process_Serial(char * packet, int first)
 			VocClass::PlayGlobal(RulesClass::Instance->IncomingMessage, 0x2000, 1.0f, nullptr); // +0x6AC; 0x750920
 		}
 		if (message[0] != 0) { // wcslen 0x7CA405
-			Copy_Text(session.LastMessage, sizeof(session.LastMessage) / sizeof(WideChar), message); // 0xA8D112
+			if constexpr (Fixes::Enabled) {
+				// FIX SerialChatMessageBound: the executable wcscpy's the
+				// text into LastMessage's 113 units unbounded (a longer one
+				// runs on into the session's fields after it); this cuts it
+				// to fit.
+				Copy_Text(session.LastMessage, sizeof(session.LastMessage) / sizeof(WideChar), message);
+			} else {
+				std::memcpy(session.LastMessage, message, text.size() * sizeof(WideChar)); // wcscpy 0x7CA489 to 0xA8D112, unbounded
+			}
 		}
 		MapClass::Instance.RedrawSidebar(2);
 		return 4;
@@ -1649,18 +1754,29 @@ int NetQueue::Process_Serial(char * packet, int first)
 void NetQueue::Vote_Kick(int voter, int target)
 {
 	SessionClass & session = SessionClass::Instance;
-	// Deliberate guard: a target outside the eight rows is not counted
-	// (the executable reads and writes past the arrays).
-	if (target < 0 || target >= 8) {
-		return;
+	// The rows are indexed unchecked: a target outside the eight, or more
+	// votes than a row holds, reads and writes past the arrays (the
+	// session's fields after them).
+	if constexpr (Fixes::Enabled) {
+		// FIX VoteKickTargetBound: the executable reads and writes the
+		// vote rows of a target outside the eight, and a vote past a
+		// row's eight, unbounded; this counts none of them.
+		if (target < 0 || target >= 8) {
+			return;
+		}
 	}
 	int const votes = session.unknown_908[target]; // 0xA8BB40
-	for (int i = 0; i < votes && target * 8 + i < 64; ++i) {
+	for (int i = 0; i < votes; ++i) {
+		if constexpr (Fixes::Enabled) {
+			if (target * 8 + i >= 64) { // FIX VoteKickTargetBound (as above)
+				break;
+			}
+		}
 		if (session.unknown_928[target * 8 + i] == voter) { // 0xA8BB60
 			return;
 		}
 	}
-	if (votes + target * 8 < 64) { // Deliberate guard, as above
+	if (!Fixes::Enabled || votes + target * 8 < 64) { // FIX VoteKickTargetBound (as above)
 		session.unknown_928[votes + target * 8] = voter;
 	}
 	++session.unknown_908[target];
@@ -1711,10 +1827,20 @@ void NetQueue::Kick_Player(void * manager, int slot, PlayerTiming * timings, int
 		// "Kick_Player Now bailing - bad house".
 		return;
 	}
-	// Deliberate guard: an ID outside HouseClass::Array has no house (the
-	// executable reads past the array).
-	HouseClass * const house = id >= 0 && id < HouseClass::ArrayCount ? HouseClass::ArrayItems[id] : nullptr; // 0xA8022C
-	if (house != nullptr) {
+	// The house read unchecked (0xA8022C): an ID outside HouseClass::Array
+	// reads past it, and the house is written through.
+	HouseClass * house = nullptr;
+	bool kicked = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX KickPlayerHouseBound: the executable reads the house of an ID
+		// outside HouseClass::Array past the array and writes through it
+		// (a fault for a null one); this leaves such a house alone.
+		house = id >= 0 && id < HouseClass::ArrayCount ? HouseClass::ArrayItems[id] : nullptr;
+		kicked = house != nullptr;
+	} else {
+		house = HouseClass::ArrayItems[id];
+	}
+	if (kicked) {
 		house->LostConnection = true; // +0x208
 		if (NetShare::Count_Sides(house) == 1 && session.GameMode == 4 && !Game::StatisticsSent) { // 0x5E2BE0; 0xA8F900
 			Game::RegisterGameEndTime(); // 0x6C8820
@@ -1734,8 +1860,16 @@ void NetQueue::Kick_Player(void * manager, int slot, PlayerTiming * timings, int
 			house->IsResigner = true; // +0x247
 		}
 	}
-	// Deliberate guard: the vote rows hold eight.
-	for (int i = slot; i < Manager_Num_Connections(manager) - 1 && i + 1 < 8; ++i) {
+	for (int i = slot; i < Manager_Num_Connections(manager) - 1; ++i) {
+		if constexpr (Fixes::Enabled) {
+			// FIX KickPlayerRowBound: the executable moves the records and
+			// vote rows down for as many connections as the manager
+			// answers, past the eight rows when it answers more; this
+			// stops at the eighth.
+			if (i + 1 >= 8) {
+				break;
+			}
+		}
 		timings[i] = timings[i + 1];
 		session.unknown_908[i] = session.unknown_908[i + 1];
 		std::memcpy(&session.unknown_928[i * 8], &session.unknown_928[(i + 1) * 8], 8 * sizeof(int));

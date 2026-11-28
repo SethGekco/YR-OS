@@ -31,6 +31,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/keyboard.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "tube/tubeclass.h"
 #include "types/weapontypeclass.h"
@@ -365,8 +366,11 @@ void TestGuardArea(Scene & scene)
 	Check("guard area: C4 ability, an enemy unit is guarded", foot.FootClass::ObjectClickedAction(26, &enemyUnit, false)
 		&& foot.Ordered(Mission::Area_Guard, &enemyUnit, nullptr, nullptr));
 	foot.Forget();
-	Check("guard area: C4 ability, no object (guard)", foot.FootClass::ObjectClickedAction(26, nullptr, false)
-		&& foot.Ordered(Mission::Area_Guard, nullptr, nullptr, nullptr));
+	if constexpr (Fixes::Enabled) {
+		// FIX FootClickNoObject: the executable asks the null object its kind.
+		Check("guard area: C4 ability, no object (fix)", foot.FootClass::ObjectClickedAction(26, nullptr, false)
+			&& foot.Ordered(Mission::Area_Guard, nullptr, nullptr, nullptr));
+	}
 	scene.type->VeteranAbilities.Flags[14] = false;
 	foot.Veterancy.SetVeteran(false);
 
@@ -402,8 +406,12 @@ void TestMove(Scene & scene)
 	foot.Controllable = false;
 	Check("move: not controllable", !foot.FootClass::ObjectClickedAction(1, &target, false) && foot.Orders == 0);
 	foot.Controllable = true;
-	Check("move: no object (guard)", !foot.FootClass::ObjectClickedAction(1, nullptr, false) && foot.Orders == 0);
-	Check("no move: no object (guard)", !foot.FootClass::ObjectClickedAction(2, nullptr, false) && foot.Orders == 0);
+	if constexpr (Fixes::Enabled) {
+		// FIX FootClickNoObject: the executable reads the null object's
+		// position.
+		Check("move: no object (fix)", !foot.FootClass::ObjectClickedAction(1, nullptr, false) && foot.Orders == 0);
+		Check("no move: no object (fix)", !foot.FootClass::ObjectClickedAction(2, nullptr, false) && foot.Orders == 0);
+	}
 
 	// NoMove: never the object itself on the ground; the nearest place
 	// in the foot's zone, the object's cell as the nearest cell.
@@ -711,8 +719,11 @@ void TestCellClick(Scene & scene)
 		&& foot.Ordered(Mission::Move, nullptr, &world.At(8, 9), nullptr));
 	(void)exit;
 	scene.Start(); // the cells forget the tubes
-	Check("cell: enter tunnel without a tube (guard)", foot.FootClass::CellClickedAction(35, &here, &other, false)
-		&& foot.Orders == 0);
+	if constexpr (Fixes::Enabled) {
+		// FIX FootClickNoTube: the executable reads through the missing tube.
+		Check("cell: enter tunnel without a tube (fix)", foot.FootClass::CellClickedAction(35, &here, &other, false)
+			&& foot.Orders == 0);
+	}
 
 	// The move flash: with MoveFeedback, at the cell (on the floor).
 	AnimTypeClass * const flash = FlashType();
@@ -743,11 +754,14 @@ void TestCellClick(Scene & scene)
 		&& InitialValues::g_a83e00.Count == locals + 1
 		&& InitialValues::g_a83e00.Items[locals]->Fetch_ID() == -2 && world.Scenario.UniqueID == lastId
 		&& flash->YSortAdjust == -5000);
-	// No MoveFlash type: no flash (guard).
 	world.Rules.MoveFlash = nullptr;
-	foot.Forget();
-	Check("cell: no MoveFlash type, no flash", foot.FootClass::CellClickedAction(1, &here, &other, false)
-		&& foot.Orders == 1 && AnimClass::Array.Count == anims + 1 && InitialValues::g_a83e00.Count == locals + 1);
+	if constexpr (Fixes::Enabled) {
+		// FIX FootClickNoFlash: the executable writes through the null
+		// type in a network game.
+		foot.Forget();
+		Check("cell: no MoveFlash type, no flash (fix)", foot.FootClass::CellClickedAction(1, &here, &other, false)
+			&& foot.Orders == 1 && AnimClass::Array.Count == anims + 1 && InitialValues::g_a83e00.Count == locals + 1);
+	}
 	TechnoClass::MoveFeedback = false;
 	SessionClass::Instance.GameMode = 0;
 	flash->YSortAdjust = 5;

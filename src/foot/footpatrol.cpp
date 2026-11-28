@@ -9,6 +9,8 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
 #include "types/technotypeclass.h"
@@ -89,11 +91,22 @@ int FootClass::Mission_Patrol()
 			}
 		}
 		if (!near) {
-			// Deliberate change: the original raises a COM error (0x7DC720
-			// with E_POINTER) for a missing locomotor (+0x674); here it
-			// counts as not moving.
-			if (Destination != nullptr && Locomotor != nullptr && Locomotor->Is_Moving()) { // +0x5A4; ILocomotion slot 4
-				break;
+			if (Destination != nullptr) { // +0x5A4
+				bool moving = false;
+				if constexpr (Fixes::Enabled) {
+					// FIX FootPatrolNoLocomotor: the executable raises a COM
+					// error (0x7DC720 with E_POINTER) for a missing
+					// locomotor (+0x674); this counts it as not moving.
+					moving = Locomotor != nullptr && Locomotor->Is_Moving();
+				} else {
+					if (Locomotor == nullptr) {
+						ComSupport::Issue_Error(ComSupport::PointerError);
+					}
+					moving = Locomotor->Is_Moving(); // ILocomotion slot 4
+				}
+				if (moving) {
+					break;
+				}
 			}
 			EnterIdleMode(false, true); // slot 289
 			MissionStatus = 3;

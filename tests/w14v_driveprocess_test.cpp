@@ -35,6 +35,7 @@
 // (5, 8) to (9, 8): east four times.
 #include "w12n_common.h"
 #include "w14m_crateprobe.h"
+#include "w24l_standinlocomotor.h"
 
 #include "astar/astarclass.h"
 #include "game/initialvalues.h"
@@ -239,6 +240,7 @@ struct Rig
 	TechnoArrayGuard Guard;
 	Truck Unit;
 	FakeTracked<Base> Loco;
+	LentLocomotor Lent{Unit}; // the unit's own (asked for its destination): the stand-in
 };
 
 template<class Base>

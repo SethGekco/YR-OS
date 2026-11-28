@@ -9,6 +9,7 @@
 #include "movie/movie.h"
 #include "platform/ddrawpalette.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -663,8 +664,13 @@ DSurface::DSurface(int width, int height, bool system, bool video) : XSurface(wi
 	if (AllowDirect3D && video) {
 		desc.Caps = Platform::DDSCAPS_3DDEVICE | Platform::DDSCAPS_OFFSCREENPLAIN; // 0x2040
 	}
-	if (Platform::DirectDraw == nullptr) {
-		return; // deliberate: the original calls through the null object
+	if constexpr (Fixes::Enabled) {
+		// FIX DSurfaceNoDirectDraw: the executable calls CreateSurface
+		// through a null DirectDraw object (a fault); this makes no
+		// DirectDraw surface then.
+		if (Platform::DirectDraw == nullptr) {
+			return;
+		}
 	}
 	Platform::DirectDraw->CreateSurface(&desc, &VideoSurfacePtr, nullptr); // +0x18; the answer is not read
 	if (VideoSurfacePtr != nullptr) {
@@ -805,9 +811,14 @@ DSurface * DSurface::Create_Primary(DSurface ** backBuffer)
 		desc.BackBufferCount = 1; // +0x14
 	}
 	// "DSurface::Create_Primary - Creating surface" (dropped).
-	if (Platform::DirectDraw == nullptr) { // 0x8A0094
-		delete surface; // deliberate (see the header)
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX PrimaryNoDirectDraw: the executable calls CreateSurface
+		// through a null DirectDraw object (0x8A0094, a fault); this deletes
+		// the new surface and answers null then.
+		if (Platform::DirectDraw == nullptr) {
+			delete surface;
+			return nullptr;
+		}
 	}
 	int const made = Platform::DirectDraw->CreateSurface(&desc, &surface->VideoSurfacePtr, nullptr); // +0x18
 	if (made != Platform::DD_OK) {
@@ -921,8 +932,12 @@ void * DSurface::Lock(int x, int y)
 		return nullptr;
 	}
 	if (LockLevel == 0) {
-		if (VideoSurfacePtr == nullptr) {
-			return nullptr; // deliberate: the original calls through null
+		if constexpr (Fixes::Enabled) {
+			// FIX DSurfaceLockNoSurface: the executable calls Lock through
+			// a null DirectDraw surface (a fault); this answers null then.
+			if (VideoSurfacePtr == nullptr) {
+				return nullptr;
+			}
 		}
 		Platform::DDSurfaceDesc desc{};
 		desc.Size = 0x6C;
@@ -1268,10 +1283,25 @@ bool XSurface::DrawEllipse(int xOffset, int yOffset, int radiusX, int radiusY, R
 			return;
 		}
 		long long const offset = (static_cast<long long>(y) * rowWords + x) * 2;
-		if (base != nullptr && offset >= 0 && offset + 2 <= limit) {
-			auto const word = static_cast<unsigned short>(color);
-			std::memcpy(base + offset, &word, 2);
+		if constexpr (Fixes::Enabled) {
+			// FIX EllipseNullLock: the executable writes the words through
+			// a null pointer from Lock (a fault); this writes none then.
+			if (base == nullptr) {
+				return;
+			}
+			// FIX EllipseSurfaceBound: the executable writes a point the
+			// clip lets through even outside the surface's memory; this
+			// leaves such a point alone.
+			if (offset < 0 || offset + 2 > limit) {
+				return;
+			}
 		}
+		// The word's address as the executable forms it (from a null
+		// pointer too).
+		auto * const at = reinterpret_cast<char *>(
+			reinterpret_cast<std::uintptr_t>(base) + static_cast<std::uintptr_t>(offset));
+		auto const word = static_cast<unsigned short>(color);
+		std::memcpy(at, &word, 2);
 	};
 
 	// The region near the top and bottom: x steps every time.

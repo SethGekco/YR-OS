@@ -28,9 +28,10 @@ public:
 	// (Refresh_Dialog_Frame(false)) while the game is not active
 	// (Game::IsActive). The dialog is ended (UI::EndDialog). Last, also when
 	// no dialog was made, the cursor is hidden again (HideCursor) until the
-	// mouse's count is back where it was. `unused` is not read. Deliberate
-	// guard: without a mouse (WWMouseClass::Instance null; the original
-	// calls through it) the cursor is left alone. A __thiscall (ret 0x14).
+	// mouse's count is back where it was. `unused` is not read. The mouse
+	// (WWMouseClass::Instance) is called through unchecked (FIX
+	// MessageBoxMouseNull: without one the cursor is left alone). A
+	// __thiscall (ret 0x14).
 	int Process(WideChar const * message, WideChar const * button1, WideChar const * button2,
 		WideChar const * button3, bool unused);
 
@@ -39,8 +40,8 @@ public:
 	// answer the dialog's value (DWL_USER) points at is set: 0 for control
 	// 0x5AE, 1 for 1 and 2 (IDOK, IDCANCEL), 2 for 0x5AF; WM_MOVING (0x216)
 	// answers Game::OnWindowMoving's (the rectangle in lParam), else 0.
-	// Deliberate guard: no value (the original writes through null) sets
-	// nothing. Named by behavior.
+	// Without a value the answer is written through null (FIX
+	// MessageBoxAnswerNull: nothing set). Named by behavior.
 	static std::intptr_t DialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	WideChar const * Caption; // +0x00  (?) not read by Process

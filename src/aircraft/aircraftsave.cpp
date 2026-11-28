@@ -7,6 +7,7 @@
 #include "building/buildingclass.h"
 #include "locomotion/locomotionclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "target/targetindex.h"
 #include "trigger/triggerimage.h"
@@ -26,13 +27,28 @@ long AircraftClass::Load(IStream * stream)
 	// vtables (0x7E22A4, 0x7E2288, 0x7E2280, 0x7E2278 and IFlyControl's
 	// 0x7E2250 at +0x6C0), the language's part.
 	ConstructNoInit();
-	// The holder takes the loaded locomotor back (AddRef) and the copy is
-	// released: one reference, as loaded. Deliberate guard: the original
-	// releases through a null locomotor.
-	Locomotor = loaded;
-	if (loaded != nullptr) {
-		loaded->AddRef();
-		loaded->Release();
+	// The holder (emptied by FootClass's loading constructor) takes the
+	// loaded locomotor back (AddRef) and the copy is released: one
+	// reference, as loaded. The copy is released unchecked: a null loaded
+	// locomotor is released through null.
+	LocomotionClass * const held = Locomotor;
+	if (held != loaded) {
+		Locomotor = loaded;
+		if (loaded != nullptr) {
+			loaded->AddRef(); // slot 1
+		}
+		if (held != nullptr) {
+			held->Release(); // slot 2
+		}
+	}
+	bool release = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftLoadNoLocomotor: the executable releases a null loaded
+		// locomotor through null (a fault); this releases nothing then.
+		release = loaded != nullptr;
+	}
+	if (release) {
+		loaded->Release(); // unchecked
 	}
 	// IndexClass::Add_Index inlined (the growth 0x41C500).
 	TargetIndex.Add_Index(Fetch_ID(), this);

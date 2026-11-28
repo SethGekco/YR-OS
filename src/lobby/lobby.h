@@ -22,15 +22,6 @@ namespace NetShare {
 // only while it is set. Named by behavior.
 extern bool HaveScenario;
 
-// (?) The option switches at +0x3C of the rules object an Internet ladder
-// game looks up (0x7B0390: the WOL map at 0xB77F6C by the session's
-// +0x08; WorldDominationTour::ConflictTarget, wol/wdt.h, the same object,
-// its key at +0x08): bits 0x20 MCV redeploy, 0x100 crates, 0x400 short
-// game, 0x8000 units, 0x20000 money. Stand-in, MERGE: read through a
-// `requires` guard while ConflictTarget does not declare +0x3C (NEEDS);
-// the lobby reads this instead. Named by behavior.
-extern unsigned LadderOptionsStandIn;
-
 // (?) The own player's acceptance withdrawn after the options changed
 // (online: the WOL list's; otherwise Node_Mark of this computer): +0x2878
 // cleared and the accept button cleared; when this computer had accepted
@@ -127,8 +118,9 @@ void Download_Preview();
 // limit (online), the row's team reset, and when a computer player or an
 // observer came or went the computer players counted (Config.AIPlayers)
 // and, for mode 2, the player list refreshed and the options sent.
-// Deliberate change: an id of no row does nothing (the executable reads
-// and writes the word before PlayerRowNodes, OwnRow).
+// For an id of no row the executable reads and writes the word before
+// PlayerRowNodes (OwnRow, 0xA8DA8C); a guard against it belongs under
+// Fixes in the body (lobby/lobbyrows.cpp).
 void Row_Node_Changed(void * dialog, int id, NodeNameType * node, int mode);
 
 // (?) The session's scenario chosen from the map list (index `index` of
@@ -251,8 +243,9 @@ void Settle_Observer_Rows(void * dialog);
 // map and mode index, slot 8), the map chosen, slots 9, 6 and 31 run, the
 // dialog closed (1); the first lobby dialog found (0xC2, 0xC9, 0xBC,
 // 0xBD) shows the mode's name (0x6EC) and the map's description (0x5A8,
-// when there is one), the mode's slot 24 run: true. Deliberate guard: no
-// mode chosen, false (the executable calls through null). Named by
+// when there is one), the mode's slot 24 run: true. With no mode chosen
+// the executable calls through null (a fault; a guard answering false
+// belongs under Fixes in the body, lobby/lobbyrows.cpp). Named by
 // behavior.
 bool Accept_Map_Choice(void * window);
 

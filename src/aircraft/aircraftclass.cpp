@@ -4,6 +4,8 @@
 #include "locomotion/locomotionclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x41C200 AircraftClass::GetType() const
@@ -113,10 +115,15 @@ DirStruct * AircraftClass::GetRealFacing(DirStruct * buffer) const
 // gamemd 0x41ADC0 AircraftClass::InWhichLayer() const
 Layer AircraftClass::InWhichLayer() const
 {
-	// Deliberate change: the original raises a COM error (E_POINTER) for a
-	// missing locomotor; here the object is in the ground layer.
+	// A missing locomotor raises E_POINTER (0x7DC720).
 	if (Locomotor == nullptr) {
-		return Layer::Ground;
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftLayerNoLocomotor: the executable raises E_POINTER
+			// (0x7DC720, the game ends) for a missing locomotor; this puts
+			// the object in the ground layer.
+			return Layer::Ground;
+		}
+		ComSupport::Issue_Error(ComSupport::PointerError);
 	}
 	return Locomotor->In_Which_Layer(); // ILocomotion slot 29
 }

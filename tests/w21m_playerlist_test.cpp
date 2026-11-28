@@ -25,6 +25,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/dictionary.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
@@ -416,7 +417,7 @@ void TestPlayerList()
 	std::memcpy(Game::NetworkText, u"Host", sizeof u"Host");
 	Set_Player(host, u"Host", 1, 0);
 	Set_Player(ann, u"Ann", 6, 3);
-	Set_Player(bob, u"Bob", 2, 12);
+	Set_Player(bob, u"Bob", 2, 4); // (colour 12, past the table, with the fix below)
 	Set_Player(yuri, u"Yuri", 9, 8);
 	ann.unknown_int_77 = 1;
 	NodeNameType::Array.Clear();
@@ -454,13 +455,33 @@ void TestPlayerList()
 			&& box.Cells[2].Text.empty());
 		Check("player list: Ann (accepted, Soviet)", box.Cells[3].Color == 0x2ED13E && box.Cells[4].Text == "Soviets"
 			&& box.Cells[5].Kind == 2);
-		Check("player list: Bob (colour outside the table: 0; no mark)", box.Cells[6].Color == 0
+		Check("player list: Bob (colour 4; no mark)", box.Cells[6].Color == 0x19A0FF
 			&& box.Cells[7].Text == "Allies" && box.Cells[8].Kind == 0);
 		Check("player list: Yuri keeps the side text of the row before", box.Cells[9].Color == 0x606060
 			&& box.Cells[10].Text == "Allies" && box.Cells[11].Kind == 0);
 	}
 	Check("player list: the host's mark set", host.unknown_int_77 == 1);
 	Check("player list: slot 30 given the dialog", mode.Slot30 == Dialog);
+	// A colour outside 0 to 8: the executable reads the words around its
+	// table.
+	if constexpr (Fixes::Enabled) {
+		bob.Color = 12;
+		Items({{u"Old", true, false}, {u"Bob", true, false}}, 0, 1);
+		NetShare::Refresh_Player_List(true);
+		Check("player list: Bob's colour outside the table is 0 (fix)", box.Cells.size() == 12 && box.Cells[6].Color == 0);
+		bob.Color = 4;
+	}
+	// Yuri on the first row: the executable shows its side text as it is
+	// on the stack (never set); with the fix it is empty.
+	if constexpr (Fixes::Enabled) {
+		NodeNameType::Array.Items[0] = &yuri;
+		NodeNameType::Array.Items[3] = &host;
+		Items({{u"Old", true, false}, {u"Bob", true, false}}, 0, 1);
+		NetShare::Refresh_Player_List(true);
+		Check("player list: Yuri first, an empty side text (fix)", box.Cells.size() == 12 && box.Cells[1].Text.empty());
+		NodeNameType::Array.Items[0] = &host;
+		NodeNameType::Array.Items[3] = &yuri;
+	}
 
 	// The channel's players (PlayerListMode 0): the handle, then the
 	// nodes of the session's list at +0x280C past the first.
@@ -483,8 +504,15 @@ void TestPlayerList()
 	}
 
 	// The lobby (0xBC or 0xBD) on top, or below as OwnerDraw knows it: its
-	// rows refreshed instead (nothing done to the list here).
+	// rows refreshed instead (nothing done to the list here). The rows are
+	// closed (the executable reads an empty row's null node there).
 	box.Log.clear();
+	NodeNameType closed{};
+	NodeNameType * const savedClosed = NetShare::ClosedSlot;
+	NetShare::ClosedSlot = &closed;
+	for (NodeNameType *& row : session.PlayerRowNodes) {
+		row = &closed;
+	}
 	char lobby = 0;
 	UI::DialogStack[0] = UI::DialogStackEntry{&lobby, 0xBD};
 	UI::DialogStack[1] = UI::DialogStackEntry{Dialog, 0x99};
@@ -495,6 +523,10 @@ void TestPlayerList()
 	OwnerDraw::Dialogs.Insert(&lobby, lobbyEntry);
 	NetShare::Refresh_Player_List(false);
 	Check("player list: the lobby below, its rows instead", box.Log.empty());
+	for (NodeNameType *& row : session.PlayerRowNodes) {
+		row = nullptr;
+	}
+	NetShare::ClosedSlot = savedClosed;
 	OwnerDrawDialogElement gone;
 	OwnerDraw::Dialogs.Remove(&lobby, &gone);
 	// No dialog: nothing.

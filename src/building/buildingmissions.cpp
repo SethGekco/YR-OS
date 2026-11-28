@@ -13,7 +13,9 @@
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
@@ -55,6 +57,13 @@ ClassID const TeleportClassID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0x
 
 // The track a vehicle drives out of a weapons factory on.
 int const FactoryExitTrack = 0x42;
+
+// Whether `result` is a failure the COM support's holders raise: any but
+// E_NOINTERFACE (0x80004002), compared as the 32-bit HRESULT.
+bool RaisedFailure(long result)
+{
+	return static_cast<int>(result) < 0 && static_cast<unsigned>(result) != 0x80004002u;
+}
 
 // A locomotor's IPiggyback, or null (the executable's smart-pointer
 // assignment: QueryInterface with 0x819088 through 0x45A050; a failure
@@ -363,14 +372,29 @@ int BuildingClass::Mission_Unload()
 		FootClass * const vehicle = static_cast<FootClass *>(link);
 		LocomotionClass ** const holder = &vehicle->Locomotor;
 		LocomotionClass * persist = nullptr;
-		if (*holder != nullptr) {
-			LocomotionClass::AssignPersist(&persist, holder); // 0x45AEA0
-		}
-		if (persist == nullptr) {
-			// The original raises E_POINTER (0x7DC720, an exception nothing
-			// catches) for a vehicle without a locomotor; here the vehicle
-			// is left inside (deliberate).
-			break;
+		if constexpr (Fixes::Enabled) {
+			// FIX UnloadVehicleNoPersist: the executable raises a COM error
+			// (0x7DC720, an exception nothing catches: the game ends) for a
+			// vehicle without a locomotor or one that answers no IPersist
+			// (E_POINTER, or the failure itself when it is not
+			// E_NOINTERFACE); this leaves the vehicle inside.
+			if (*holder != nullptr) {
+				LocomotionClass::AssignPersist(&persist, holder); // 0x45AEA0
+			}
+			if (persist == nullptr) {
+				break;
+			}
+		} else {
+			if (*holder == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
+			long const asked = LocomotionClass::AssignPersist(&persist, holder); // 0x45AEA0
+			if (RaisedFailure(asked)) {
+				ComSupport::Issue_Error(asked);
+			}
+			if (persist == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
 		}
 		ClassID id{};
 		persist->GetClassID(&id); // IPersist slot 3
@@ -390,15 +414,26 @@ int BuildingClass::Mission_Unload()
 				riding->End_Piggyback(holder); // slot 4
 			}
 			LocomotionClass * made = nullptr;
-			LocomotionClass::CreateInstance(&made, &DriveClassID, nullptr, 7); // 0x41C250
-			if (made == nullptr) {
-				// A failed creation raises in the original; here the
-				// references are given back and the vehicle waits (deliberate).
-				if (riding != nullptr) {
-					riding->Release();
+			long const created = LocomotionClass::CreateInstance(&made, &DriveClassID, nullptr, 7); // 0x41C250
+			if constexpr (Fixes::Enabled) {
+				// FIX UnloadDriveNotMade: the executable raises a COM error
+				// (the failure when it is not E_NOINTERFACE, then E_POINTER
+				// for no locomotor: the game ends) when the Drive locomotor
+				// cannot be made; this gives the references back and the
+				// vehicle waits.
+				if (made == nullptr) {
+					if (riding != nullptr) {
+						riding->Release();
+					}
+					persist->Release();
+					break;
 				}
-				persist->Release();
-				break;
+			}
+			if (RaisedFailure(created)) {
+				ComSupport::Issue_Error(created);
+			}
+			if (made == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError);
 			}
 			made->Link_To_Object(vehicle); // ILocomotion slot 3
 			IPiggyback * const madePiggy = PiggybackOf(made);

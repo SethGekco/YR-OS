@@ -74,6 +74,7 @@
 
 #include "graphics/surface.h"
 #include "ini/iniclass.h"
+#include "runtime/fixes.h"
 #include "shell/msanim.h"
 #include "shell/msengine.h"
 #include "text/stringtable.h"
@@ -82,6 +83,22 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+
+// A shape file of no frames (8 bytes: no size, 0 frames) for the stand-in
+// overlay animations: the executable reads a missing file's frame count
+// through null (FIX MSShapeAnimNoShape); the file is read whole and
+// removed again.
+static MSOverlayAnim * NoFramesOverlay()
+{
+	unsigned char const bytes[8] = {};
+	if (std::FILE * const file = std::fopen("none.shp", "wb")) {
+		std::fwrite(bytes, 1, sizeof bytes, file);
+		std::fclose(file);
+	}
+	MSOverlayAnim * const anim = new MSOverlayAnim(Wstring("none.shp"), 0, 0, nullptr, 0, nullptr, true, 0, false);
+	std::remove("none.shp");
+	return anim;
+}
 
 namespace
 {
@@ -349,7 +366,9 @@ void TestLoad(Recorder & hidden)
 	Check("help bar under the map", map->HelpBarPosition.X == 150 && map->HelpBarPosition.Y == 424);
 	Check("text box moved", Same(map->NameBox, 160, 144, 30, 40));
 	Check("tooltip box moved", Same(map->HintBox, 151, 126, 3, 4));
-	Check("title box: itself (zero) moved", Same(map->TitleBox, 150, 124, 0, 0));
+	if constexpr (Fixes::Enabled) { // FIX WDTMapLayoutUnset: otherwise as the heap left it
+		Check("title box: itself (zero) moved", Same(map->TitleBox, 150, 124, 0, 0));
+	}
 	Check("back text box moved", Same(map->BackTextBox, 155, 130, 7, 8));
 	Check("back button rectangle moved", Same(map->BackButtonRect, 200, 184, 70, 80));
 	Check("frames", map->NormalFrame == 3 && map->DepressedFrame == 4);
@@ -456,7 +475,7 @@ void TestBackButton()
 
 	map.NormalFrame = 3;
 	map.DepressedFrame = 7;
-	auto * const button = new MSOverlayAnim(Wstring("none.shp"), 0, 0, nullptr, 0, nullptr, true, 0, false);
+	auto * const button = NoFramesOverlay();
 	map.BackButton = button;
 	map.Set_Pressed(&screen, true); // 0x7693A0
 	Check("pressed, not over: normal frame", map.Pressed && button->Frame == 3 && button->Step == 0);
@@ -472,8 +491,10 @@ void TestBackButton()
 	map.Set_Hover(&screen, false);
 	Check("left while pressed: normal frame", !map.Hover && button->Frame == 3);
 	map.BackButton = nullptr;
-	map.Set_Hover(&screen, true);
-	Check("no button: only the flag", map.Hover);
+	if constexpr (Fixes::Enabled) { // FIX WDTBackButtonNull
+		map.Set_Hover(&screen, true);
+		Check("no button: only the flag", map.Hover);
+	}
 	delete button;
 	map.Hover = false;
 	DSurface::Alternate = savedAlternate;
@@ -517,7 +538,11 @@ void TestProperties()
 
 	// The campaign's checks: id 77, turn 4 (unknown_24 5).
 	WorldDominationTour::Campaign campaign;
-	Check("campaign: no properties, id 0", !campaign.Is_Out_Of_Date() && !campaign.Is_Out_Of_Date(0)); // 0x764FA0
+	// The executable reads through the null properties (FIX
+	// WDTCampaignNoProperties).
+	if constexpr (Fixes::Enabled) {
+		Check("campaign: no properties, id 0", !campaign.Is_Out_Of_Date() && !campaign.Is_Out_Of_Date(0)); // 0x764FA0
+	}
 	WorldDominationTour::CampaignProperties::Make(&campaign.Properties, holder);
 	campaign.CampaignID = 76;
 	campaign.LastDay[2] = 4;
@@ -559,6 +584,15 @@ int main()
 	Recorder hidden(801, 599);
 	Surface * const savedHidden = DSurface::Hidden;
 	DSurface::Hidden = &hidden;
+	// The map's destructor fills and copies through all three surfaces
+	// without a test (FIX WDTMapSurfacesNull): the tour screens' stand-ins
+	// for every map destroyed here.
+	Recorder primary(1, 1);
+	Recorder alternate(1, 1);
+	Surface * const savedPrimary = DSurface::Primary;
+	Surface * const savedAlternate = DSurface::Alternate;
+	DSurface::Primary = &primary;
+	DSurface::Alternate = &alternate;
 	TestVectors();
 	Family<WorldDominationTour::Conflict, ConflictPointer>("conflict");
 	Family<OptionProbe, OptionPointer>("option");
@@ -568,6 +602,8 @@ int main()
 	TestBackButton();
 	TestProperties();
 	DSurface::Hidden = savedHidden;
+	DSurface::Primary = savedPrimary;
+	DSurface::Alternate = savedAlternate;
 	if (failures == 0) {
 		std::printf("w23w_wdtmap: all passed\n");
 	}

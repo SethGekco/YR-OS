@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "runtime/fixes.h"
 #include "airstrike/airstrikeclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -26,12 +27,14 @@ bool TechnoClass::DrawShadows = true; // 0x822CF1
 LightConvertClass * TechnoClass::GetRemapColour() const
 {
 	TechnoTypeClass * const type = GetTechnoType(); // slot 33
-	// Deliberate change: the executable reads Owner unchecked (a game
-	// object always has one); an object without an owner answers
-	// ObjectClass's null here, as test doubles that never get one did
-	// before this slot was converted.
-	if (Owner == nullptr) {
-		return nullptr;
+	// Owner is read unchecked (a game object always has one).
+	if constexpr (Fixes::Enabled) {
+		// FIX RemapColourNoOwner: the executable reads the owner's colour
+		// unchecked (through null for an object without an owner); this
+		// answers ObjectClass's null for it.
+		if (Owner == nullptr) {
+			return nullptr;
+		}
 	}
 	int const colour = Owner->ColorSchemeIndex; // +0x21C; +0x16054
 	if (type->Palette != nullptr) { // +0xDF0

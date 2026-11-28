@@ -32,6 +32,7 @@
 // shroud until its Mapped bit is set.
 #include "w10a_world.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 #include "w14m_crateprobe.h"
 
 #include "aircraft/aircrafttrackerclass.h"
@@ -169,6 +170,7 @@ struct Rig
 	UnitTypeClass Type;
 	Recorder<FakeUnit> Unit;
 	Jumpjet Loco;
+	LentLocomotor Lent{Unit}; // the unit's own layer (asked when submitted): the ground
 };
 
 // The top of a cell: its level, LevelHeight being 1 (a negative level is
@@ -1002,6 +1004,7 @@ void TestProcess(World & world)
 		soldier.IsCrashing = true;
 		soldier.Height = 50;
 		soldier.Location = Middle(5, 5);
+		LentLocomotor lent(soldier); // its own layer (asked when submitted): the ground
 		Jumpjet loco;
 		loco.Owner = &soldier;
 		loco.LinkedTo = &soldier;

@@ -11,6 +11,7 @@
 #include "lighting/alphalightingremapclass.h"
 #include "lighting/lightconvertclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdint>
 
@@ -191,8 +192,8 @@ void IsometricTileTypeClass::DrawCell(LightConvertClass * convert, int subTile, 
 		return;
 	}
 	// GetVariant (0x544E00) inlined, the same steps: VariantCount +0x2F0,
-	// NextVariant +0x2BC (with VariantCount 0, the original divides by
-	// zero; as GetVariant, the count is used as it is: deliberate).
+	// NextVariant +0x2BC (with VariantCount 0 a divide by zero, as in
+	// GetVariant: FIX IsoTileVariantNoCount there).
 	IsometricTileTypeClass * const tile = GetVariant(variant);
 	unsigned short const halfMask = Drawing::HalfbrightMask; // 0x8A0DE8, copied to 0xAA1120
 	AlphaLightingRemapClass * const remap = AlphaLightingRemapClass::FindOrAllocate(convert->ShadeCount); // +0x16C; 0x420140
@@ -208,10 +209,13 @@ void IsometricTileTypeClass::DrawCell(LightConvertClass * convert, int subTile, 
 	// The executable also reads a byte at 0xABC55C, which nothing writes:
 	// it stays 0, and the branches it would choose (one calls the routine
 	// at 0x7C61CF) are never taken. They are left out.
-	if (remap == nullptr) {
-		// Deliberate change: without the alpha table (an allocation
-		// failure; the original reads through the null) nothing is drawn.
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX IsoTileDrawNoRemap: without the alpha table (an allocation
+		// failure) the executable reads its rows through the null (a
+		// fault); this draws nothing.
+		if (remap == nullptr) {
+			return;
+		}
 	}
 	// The table's row, read flat: an alpha word past 255 reads into the
 	// next rows, as in the original (the words the game writes stay below
@@ -244,11 +248,13 @@ void IsometricTileTypeClass::DrawCell(LightConvertClass * convert, int subTile, 
 		depthAdjust = static_cast<unsigned short>(top - static_cast<unsigned>((file->CellHeight * level) / 2));
 	}
 	int const cellCount = file->CellsAcross * file->CellsDown; // +0x00, +0x04
-	if (cellCount == 0) {
-		// Deliberate change: a file without cells (a division fault in the
-		// original) draws nothing.
-		AlphaLightingRemapClass::Release(remap);
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX IsoTileDrawNoCells: for a file without cells the executable
+		// divides by the count of 0 (a fault); this draws nothing.
+		if (cellCount == 0) {
+			AlphaLightingRemapClass::Release(remap);
+			return;
+		}
 	}
 	IsoTileCellImage const * const cell = file->Cell(subTile % cellCount); // a signed remainder
 	if (cell == nullptr) {
@@ -625,8 +631,13 @@ void IsometricTileTypeClass::DrawCliffShadow(int subTile, Surface * surface, int
 	if (subTile != entry->SubTile || entry->Frame == 0) {
 		return;
 	}
-	if (LightConvertClass::Array.Count <= 0) { // deliberate change (see the declaration)
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX IsoTileShadowNoConvert: with no LightConvertClass at all the
+		// executable draws through the first place of the empty vector (a
+		// read through its null or stale storage); this draws nothing.
+		if (LightConvertClass::Array.Count <= 0) {
+			return;
+		}
 	}
 	Point2D const where{x + entry->X + 30 + DSurface::ViewBounds.X - clip.X,
 		y + entry->Y + 15 + DSurface::ViewBounds.Y - clip.Y}; // 0x886FA0, 0x886FA4

@@ -1,8 +1,13 @@
 #include "session/sessionclass.h"
 
+#include "runtime/fixes.h"
+
 #include "platform/stricmp.h"
 
-SessionClass SessionClass::Instance;
+// gamemd 0x4E8030 SessionClass::Instance initializer (?)
+// The constructor (0x6970A0) on 0xA8B238, and the destructor's exit
+// routine (0x4E8050) registered with atexit.
+SessionClass SessionClass::Instance; // 0xA8B238
 
 #include <cstdlib>
 #include <cstring>
@@ -639,10 +644,17 @@ int SessionClass::Row_Of_Node(int node) const
 		// unchecked, as the executable does).
 		char const * const name = WideToCharRing(NodeNameType::Array.Items[node]->Name); // 0xA8DA78; 0x7350C0
 		NodeNameType const * const entry = PlayerRowNodes[row];
-		char const * const rowName = entry != nullptr ? WideToCharRing(entry->Name) : nullptr;
-		// Deliberate: an empty row matches nothing (the executable hands
-		// _stricmp the null text).
-		if (rowName != nullptr && Platform_Stricmp(name, rowName) == 0) { // 0x7C8D20
+		// The node's Name is at +0: an empty row narrows to a null text.
+		char const * const rowName = WideToCharRing(entry != nullptr ? entry->Name : nullptr);
+		if constexpr (Fixes::Enabled) {
+			// FIX RowOfNodeEmptyRow: the executable hands _stricmp the null
+			// text of an empty row (read through, a fault); this lets an
+			// empty row match nothing.
+			if (rowName == nullptr) {
+				continue;
+			}
+		}
+		if (Platform_Stricmp(name, rowName) == 0) { // 0x7C8D20
 			return row;
 		}
 	}
@@ -839,9 +851,15 @@ void SessionClass::SetProgress(int percent)
 				break;
 			}
 			Platform::Sleep_For(20); // Sleep, 0x7E11F0
-			// Deliberate: no input manager, no check (read unchecked).
-			if (InputManagerClass::Instance != nullptr) { // 0x87F770
-				InputManagerClass::Instance->Check(); // 0x54F000
+			bool check = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX SetProgressNoInputManager: the executable calls Check
+				// on the input manager unchecked (through null without one);
+				// this skips the check.
+				check = InputManagerClass::Instance != nullptr;
+			}
+			if (check) {
+				InputManagerClass::Instance->Check(); // 0x87F770; 0x54F000
 			}
 			modem.Service();
 		}
@@ -855,18 +873,29 @@ void SessionClass::SetProgress(int percent)
 		int const own = Own_Percent();
 		std::memcpy(packet + 0x2F, &own, 4);
 		// strcpy of the first node's name (narrowed through the text ring,
-		// 0x7350C0) to +4. Deliberate: bounded by the packet (a node name
-		// is 20 characters at most).
-		char const * const name = NodeNameType::Array.Count > 0 // Deliberate: the first node read unchecked
-			? WideToCharRing(NodeNameType::Array.Items[0]->Name) // 0xA8DA78
-			: nullptr;
-		if (name != nullptr) {
-			std::size_t const length = std::strlen(name);
-			std::memcpy(packet + 4, name, length + 1 < sizeof(packet) - 4 ? length + 1 : sizeof(packet) - 5);
+		// 0x7350C0) to +4: the first node read unchecked, the copy
+		// unbounded (a node name is 20 characters at most).
+		bool copy = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX SetProgressFirstNode: the executable reads the first node
+			// unchecked (through the list's items with no node at all) and
+			// strcpy's its name unbounded into the packet; this copies only
+			// a node there is, cut to the packet.
+			copy = false;
+			if (NodeNameType::Array.Count > 0) {
+				char const * const name = WideToCharRing(NodeNameType::Array.Items[0]->Name); // 0xA8DA78
+				std::size_t const length = std::strlen(name);
+				std::memcpy(packet + 4, name, length + 1 < sizeof(packet) - 4 ? length + 1 : sizeof(packet) - 5);
+			}
 		}
-		// The share as the packet holds it (fild of +0x2F) against 99.95
-		// (0x7F12F0).
-		if (static_cast<double>(own) < 99.95) {
+		if (copy) {
+			std::strcpy(reinterpret_cast<char *>(packet + 4), WideToCharRing(NodeNameType::Array.Items[0]->Name)); // 0xA8DA78
+		}
+		// The share as the packet holds it (fild of +0x2F, read after the
+		// copy) against 99.95 (0x7F12F0).
+		int held = 0;
+		std::memcpy(&held, packet + 0x2F, 4);
+		if (static_cast<double>(held) < 99.95) {
 			IPXManagerClass::Instance.Send_Global_Message(packet, 0x33, 0, nullptr, 0, 0); // 0x5410F0
 		} else {
 			for (int node = 1; node < NodeNameType::Array.Count; ++node) {
@@ -924,10 +953,23 @@ void SessionOptionsClass::Write(INIClass * ini, char const * section) const
 void SessionOptionsClass::Read(INIClass * ini, char const * section, int slotDefault, int firstSlotDefault)
 {
 	ini->Reset(); // 0x526B00
-	// Deliberate guard: without any game mode the default is 0 (the
-	// original reads the first mode's index unchecked).
+	// The default game mode: the first mode's index, read unchecked.
 	MPGameModeClass const * const first = MPGameModeClass::FirstMode(); // 0x5D5E10
-	MPGameMode = ini->ReadInteger(section, "GameMode", first != nullptr ? first->MPModeIndex : 0); // +0x28; 0x5276D0
+	int firstIndex = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX SessionOptionsNoMode: the executable reads the first mode's
+		// index unchecked (through null, +0x28, without any game mode);
+		// this takes 0 then.
+		if (first == nullptr) {
+			MPGameMode = ini->ReadInteger(section, "GameMode", 0);
+		} else {
+			firstIndex = first->MPModeIndex;
+			MPGameMode = ini->ReadInteger(section, "GameMode", firstIndex);
+		}
+	} else {
+		firstIndex = first->MPModeIndex; // +0x28
+		MPGameMode = ini->ReadInteger(section, "GameMode", firstIndex); // 0x5276D0
+	}
 	ScenIndex = ini->ReadInteger(section, "ScenIndex", 0);
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 	GameSpeed = ini->ReadInteger(section, "GameSpeed", rules->GameSpeed);  // +0x14A0
@@ -953,12 +995,21 @@ void SessionOptionsClass::Read(INIClass * ini, char const * section, int slotDef
 
 namespace {
 
-// The dial methods' letters (the pointers at 0x83ECFC). Deliberate: any
-// other index writes "" (the executable reads on into the next table).
+// The dial methods' letters (the pointers at 0x83ECFC), indexed
+// unchecked: the executable reads on into the next table, the call-wait
+// texts' names (0x83ED04 ...), then words that are no text. The dial
+// methods read from INI files are 0 and 1 only.
 char const * Dial_Method_Name(int method)
 {
-	static char const * const names[2] = {"T", "P"};
-	return method >= 0 && method < 2 ? names[method] : "";
+	static char const * const names[6] = {"T", "P", // 0x83ED5C, 0x83ED58
+		"TXT_CWAIT_STAR70", "TXT_CWAIT_70NUM", "TXT_CWAIT_1170", "TXT_CUSTOM"}; // what follows them
+	if constexpr (Fixes::Enabled) {
+		// See FIX DialMethodNameBound in Write_Settings.
+		if (method < 0 || method >= 2) {
+			return "";
+		}
+	}
+	return names[method];
 }
 
 } // namespace
@@ -968,6 +1019,13 @@ void SessionClass::Write_Settings()
 {
 	RawFileClass file("RA2MD.INI"); // 0x65CA80; 0x826444
 	CCINIClass * const ini = &CCINIClass::INI_RA2MD; // 0x8870C0
+	// FIX DialMethodNameBound: the executable reads the dial methods'
+	// letters unchecked, past the call-wait names into words that are no
+	// text (C++ cannot reproduce them); this answers "" for any index but
+	// 0 and 1 (Dial_Method_Name).
+	// FIX PhoneBookEntryBound: the executable formats each phone book
+	// entry into 128 bytes with wsprintfA, which writes up to 1,024 (past
+	// the buffer); this cuts it at the buffer's end (Write_Settings_To).
 	Write_Settings_To(*ini);
 	ini->WriteCCFile(&file, false); // 0x474430, its answer dropped
 	// The file's destructor 0x65CA00.
@@ -1032,10 +1090,14 @@ void SessionClass::Write_Settings_To(CCINIClass & ini) const
 	for (int i = PhoneBook.Count - 1; i >= 0; --i) { // +0x290C
 		PhoneEntryType const * const entry = PhoneBook.Items[i]; // +0x2900
 		SerialSettingsType const & phone = entry->Settings;
-		// wsprintfA into 128 bytes (0x83F384). Deliberate: cut at the
-		// buffer's end (wsprintfA writes up to 1,024).
+		// wsprintfA into 128 bytes (0x83F384): it writes up to 1,024, so a
+		// longer entry runs on over the stack.
 		char value[0x80];
-		std::snprintf(value, sizeof(value), "%s|%s|%x|%d|%d|%d|%d|%s|%d|%d|%s",
+		std::size_t bound = 1024; // wsprintfA's own limit
+		if constexpr (Fixes::Enabled) {
+			bound = sizeof(value); // see FIX PhoneBookEntryBound in Write_Settings
+		}
+		std::snprintf(value, bound, "%s|%s|%x|%d|%d|%d|%d|%s|%d|%d|%s",
 			reinterpret_cast<char const *>(entry->Name), entry->Number, // the wide name's bytes as narrow (quirk kept)
 			static_cast<unsigned>(phone.Port), phone.IRQ, phone.Baud, phone.Compression, phone.ErrorCorrection,
 			Dial_Method_Name(phone.DialMethod), phone.InitStringIndex, phone.CallWaitStringIndex,

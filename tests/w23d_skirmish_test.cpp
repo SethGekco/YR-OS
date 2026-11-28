@@ -19,6 +19,8 @@
 // VERIFIES 0x6AE2C0
 // VERIFIES 0x6AE3F0
 // VERIFIES 0x6AE6E0
+#include "w24m_g1_standins.h"
+#include "w24u_b_standins.h"
 #include "w23d_stage.h"
 
 #include "drawing/drawing.h"
@@ -30,6 +32,7 @@
 #include "ipx/modemlobby.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "scenario/previewclass.h"
@@ -593,14 +596,17 @@ void TestPrepare()
 	Check("prepare: three players, rows 3 to 7 hidden", Combos[0x516].Selected == 0 && Combos[0x51A].Selected == 0);
 	W23dStage::Remove();
 
-	// No mode at all: the combos filled, nothing more.
-	Options();
-	MPGameModeClass::ModeList()->Clear();
-	Install();
-	SkirmishDialog::Prepare(Dialog(), 0, 0);
-	Check("prepare: no mode, the combos filled", Combos[0x50B].Data.size() == 4);
-	Check("prepare: no mode, index 0 and no sliders", session.Config.MPModeIndex == 0 && Sent_To(0x529).empty());
-	W23dStage::Remove();
+	if constexpr (Fixes::Enabled) {
+		// No mode at all: the combos filled, nothing more (FIX
+		// SkirmishPrepareNoMode: the executable reads through null).
+		Options();
+		MPGameModeClass::ModeList()->Clear();
+		Install();
+		SkirmishDialog::Prepare(Dialog(), 0, 0);
+		Check("prepare: no mode, the combos filled", Combos[0x50B].Data.size() == 4);
+		Check("prepare: no mode, index 0 and no sliders", session.Config.MPModeIndex == 0 && Sent_To(0x529).empty());
+		W23dStage::Remove();
+	}
 
 	session.MPGameMode = nullptr;
 	session.MultiMission.Clear();

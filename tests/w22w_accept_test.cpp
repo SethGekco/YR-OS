@@ -22,6 +22,7 @@
 // zeroed, the list counts 0, 0x84A210 1) and WOL::Close_All_Dialogs (the
 // top dialog closed until none is left), by hand.
 
+#include "w24u_b_standins.h" // the input manager and dialog scale the game always has (FIX UIFocusNoInputManager, ScaleControlZeroBase)
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "platform/window.h"
@@ -40,6 +41,7 @@
 #include "wol/channelusers.h"
 #include "wol/gamestart.h"
 #include "wol/lists.h"
+#include "w24m_g1_standins.h" // a mouse and a glyphless game font (FIX MessageBoxMouseNull, ChatTextFontNull)
 
 #include <cstdint>
 #include <cstdio>

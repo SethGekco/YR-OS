@@ -12,8 +12,8 @@
 // wave 19a) answers WM_COMMAND with 0 and WM_ERASEBKGND with 1. The
 // owner-draw fade (0x608070, real since
 // wave 17a) finds none of these windows in OwnerDraw::Dialogs and does
-// nothing. No input
-// manager exists, so its message pump is skipped (the deliberate guard).
+// nothing. The input manager is called unchecked (FIX
+// UIFocusNoInputManager), so the test lends an empty one.
 // The status dialog's procedure (0x6232B0) is not a ledger function; its
 // checks ride along.
 #include "game/globals.h"
@@ -315,7 +315,8 @@ void TestStatus()
 
 int main()
 {
-	InputManagerClass::Instance = nullptr;
+	static InputManagerClass input;
+	InputManagerClass::Instance = &input;
 	Install();
 	TestBegin();
 	TestEnd();

@@ -32,6 +32,7 @@
 #include "game/initialvalues.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/dictionary.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -42,6 +43,7 @@
 #include "w21w_fakes.h"
 #include "w22w_userlist.h"
 #include "wol/lists.h"
+#include "wol/lobbylist.h"
 #include "wol/playerrows.h"
 
 #include <cstdint>
@@ -151,6 +153,9 @@ bool Rows_Refreshed()
 NodeNameType me{};
 NodeNameType ann{};
 NodeNameType bob{};
+// The closed placeholder, in the rows without a player (the executable
+// reads an empty row's null node when it refreshes the rows).
+NodeNameType shut{};
 
 void Set_Player(NodeNameType & node, char16_t const * name, int country, int color, int start, int team)
 {
@@ -175,9 +180,11 @@ void Standard()
 	NodeNameType::Array.AddItem(&me);
 	NodeNameType::Array.AddItem(&ann);
 	NodeNameType::Array.AddItem(&bob);
+	Set_Player(shut, u"Closed", 0, 0, 0, 0);
+	NetShare::ClosedSlot = &shut;
 	SessionClass & session = SessionClass::Instance;
 	for (NodeNameType *& node : session.PlayerRowNodes) {
-		node = nullptr;
+		node = &shut;
 	}
 	session.PlayerRowNodes[0] = &ann;
 	session.PlayerRowNodes[2] = &me;
@@ -408,6 +415,10 @@ int main()
 {
 	Install();
 	InitialValues::g_b73e40 = "Me";
+	// The active ladder table the lobby list reads unchecked (FIX
+	// WOLLobbyNoLadders), lent in both builds: an empty one, no rank found.
+	Dictionary<Wstring, WOL::TLadder> ladders(8, &NetShare::HashName);
+	WOL::ActiveLadders = &ladders;
 	TestAccepted();
 	TestGameStart();
 	TestOptions();
@@ -415,6 +426,8 @@ int main()
 	for (NodeNameType *& node : SessionClass::Instance.PlayerRowNodes) {
 		node = nullptr;
 	}
+	NetShare::ClosedSlot = nullptr;
+	WOL::ActiveLadders = nullptr;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

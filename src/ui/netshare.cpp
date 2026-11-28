@@ -12,6 +12,7 @@
 #include "platform/wcsicmp.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/nodenametype.h"
 #include "session/multimission.h"
 #include "session/netsharelobby.h"
@@ -80,13 +81,18 @@ bool SameName(WideChar const * left, WideChar const * right)
 
 // One placeholder: operator new (0x7C8E17) of 0x85 bytes, the address's
 // default constructor (0x53ECB0) on +0x28, then wcscpy (0x7CA489) of the
-// name. The other bytes are left as the allocator gave them in the
-// original; deliberate: zero here (value-initialized). A failed allocation
-// stores null and copies the name to null (a crash); not reproduced: new
-// throws instead.
+// name. The other bytes are left as the allocator gave them, here too
+// (FIX NetSharePlaceholderBytes zeroes them; see MakePlaceholders).
+// Modelling: a failed allocation stores null and copies the name to null
+// (a crash) in the executable; new throws instead.
 NodeNameType * MakePlaceholder(WideChar const * name)
 {
-	NodeNameType * const node = new NodeNameType();
+	NodeNameType * node;
+	if constexpr (Fixes::Enabled) {
+		node = new NodeNameType(); // FIX NetSharePlaceholderBytes
+	} else {
+		node = new NodeNameType; // the heap's bytes
+	}
 	new (node->Address) IPXAddressClass(); // +0x28
 	WideChar * to = node->Name; // +0x00, no bound (wcscpy)
 	while ((*to++ = *name++) != 0) {
@@ -136,6 +142,9 @@ void NetShare::MakePlaceholders()
 	}
 	NodeNameType ** const slots[7] = {&OpenSlot, &ClosedSlot, &EasyAISlot, &NormalAISlot, &HardAISlot,
 		&WaitingSlot, &NodeNameType::OpenObserverSlot};
+	// FIX NetSharePlaceholderBytes: the executable leaves every byte of a
+	// placeholder but the name and the address as the heap gave them
+	// (garbage C++ cannot reproduce); this zeroes them (MakePlaceholder).
 	for (int i = 0; i < 7; ++i) {
 		if (*slots[i] == nullptr) {
 			*slots[i] = MakePlaceholder(PlaceholderNames[i]);
@@ -245,10 +254,13 @@ void NetShare::FreeRowOfAddress(IPXAddressClass const & address)
 	}
 	for (int row = 0; row < 8; ++row) {
 		NodeNameType const * const node = SessionClass::Instance.PlayerRowNodes[row]; // 0xA8DA90
-		// The original reads the address of a null row's node (+0x28 of
-		// null); deliberate: a null row matches nothing.
-		if (node == nullptr) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX NetShareFreeRowNullNode: the executable compares the
+			// address of a null row's node (+0x28 of null: a fault); this
+			// lets a null row match nothing.
+			if (node == nullptr) {
+				continue;
+			}
 		}
 		if (reinterpret_cast<IPXAddressClass const &>(node->Address) == address) { // +0x28; 0x53EE70
 			FreeRow(row, open);
@@ -430,13 +442,19 @@ WideChar const * NetShare::RowText(NodeNameType const * node)
 // gamemd 0x5E8BF0 NetShare::FindNode(WideChar const *) (?)
 NodeNameType * NetShare::FindNode(WideChar const * name)
 {
-	// The placeholders are compared without a null check (the original
-	// reads the name of a null one); deliberate: a null one matches
-	// nothing.
+	// The placeholders are compared without a null check.
 	NodeNameType * const placeholders[7] = {OpenSlot, ClosedSlot, EasyAISlot, NormalAISlot, HardAISlot,
 		WaitingSlot, NodeNameType::OpenObserverSlot};
 	for (NodeNameType * node : placeholders) {
-		if (node != nullptr && SameName(node->Name, name)) { // 0x7CA5D3
+		if constexpr (Fixes::Enabled) {
+			// FIX NetShareFindNodeNoPlaceholder: the executable reads the
+			// name of a placeholder not made yet (null: a fault); this
+			// lets it match nothing.
+			if (node == nullptr) {
+				continue;
+			}
+		}
+		if (SameName(node->Name, name)) { // 0x7CA5D3
 			return node;
 		}
 	}
@@ -778,23 +796,32 @@ int RowValue(int row, int const * slots, int (NodeNameType::*own)() const)
 	if (IsEmptyRowNode(node) || node == NodeNameType::OpenObserverSlot) { // 0xAC11B4
 		return -2;
 	}
-	// Deliberate change: an empty row (null) gives -2 (the executable
-	// calls through null).
-	return node != nullptr ? (node->*own)() : -2;
+	if constexpr (Fixes::Enabled) {
+		if (node == nullptr) { // FIX NetShareRowValueNull (see RowColor)
+			return -2;
+		}
+	}
+	return (node->*own)(); // through null for an empty row (a fault)
 }
 
 // The rows' values as "%d," each, appended (sprintf 0x7C8EF4 with
 // 0x831D44; strcat inline). The executable formats each into a 4-byte
 // local (its push ecx), enough for the values the rows hold (-3 to 99);
-// a longer one overruns its stack. Memory-unsafe: here a 16-byte local
-// gives the text that overrun would have appended.
+// a longer one overruns its stack (the terminator lands on the return
+// address). FIX NetShareRowTextOverrun (see RowColorsText).
 void RowValuesText(char * out, int (*value)(int))
 {
 	out[0] = '\0';
 	for (int row = 0; row < 8; ++row) {
-		char text[16];
-		std::snprintf(text, sizeof(text), "%d,", value(row));
-		std::strcat(out, text);
+		if constexpr (Fixes::Enabled) {
+			char text[16]; // FIX NetShareRowTextOverrun
+			std::snprintf(text, sizeof(text), "%d,", value(row));
+			std::strcat(out, text);
+		} else {
+			char text[4]; // overrun by a value of three or more characters
+			std::sprintf(text, "%d,", value(row));
+			std::strcat(out, text);
+		}
 	}
 }
 
@@ -807,7 +834,15 @@ bool NetShare::RowIsSettled(int row)
 	if (IsComputerRowNode(node)) {
 		return true;
 	}
-	return node != nullptr && node->unknown_int_77 == 1; // +0x77
+	if constexpr (Fixes::Enabled) {
+		// FIX NetShareRowSettledNull: the executable reads the mark
+		// (+0x77) of an empty row's null node (a fault); this takes the
+		// row for unsettled.
+		if (node == nullptr) {
+			return false;
+		}
+	}
+	return node->unknown_int_77 == 1; // +0x77, through null for an empty row
 }
 
 // gamemd 0x5EA920 NetShare::RowCountry(int) (?)
@@ -826,11 +861,15 @@ int NetShare::RowCountry(int row)
 		if (node == NodeNameType::OpenObserverSlot) {
 			return -3;
 		}
-		// Deliberate change: an empty row (null) keeps the value so far
-		// (the executable calls through null).
-		if (node != nullptr) {
-			country = node->GetCountry(); // 0x696F10
+		if constexpr (Fixes::Enabled) {
+			// FIX NetShareRowCountryNull: the executable calls GetCountry
+			// through null for an empty row (a fault); this keeps the
+			// value so far.
+			if (node == nullptr) {
+				return country;
+			}
 		}
+		country = node->GetCountry(); // 0x696F10
 	}
 	return country;
 }
@@ -838,6 +877,9 @@ int NetShare::RowCountry(int row)
 // gamemd 0x5EA9B0 NetShare::RowColor(int) (?)
 int NetShare::RowColor(int row)
 {
+	// FIX NetShareRowValueNull: the executable calls the node's getter
+	// (0x696F20, 0x696F50, 0x696F80) through null for an empty row (a
+	// fault) in RowColor, RowStart and RowTeam; this gives -2 (RowValue).
 	return RowValue(row, SessionClass::Instance.Config.AISlots.Colors, &NodeNameType::GetColor); // +0x84; 0x696F20
 }
 
@@ -865,6 +907,11 @@ int NetShare::RowAcceptControl(int row)
 // gamemd 0x5EAB30 NetShare::RowColorsText(char *) (?)
 void NetShare::RowColorsText(char * out)
 {
+	// FIX NetShareRowTextOverrun: the executable sprintf's each value into
+	// a 4-byte stack local, so a value of three or more characters with its
+	// comma (-10 and below, 100 and up) overruns its stack; this formats
+	// into 16 bytes (RowValuesText, RowStartsText, RowTeamsText and the
+	// countries in RefreshRows too).
 	RowValuesText(out, &RowColor);
 }
 
@@ -1004,10 +1051,16 @@ bool Text_Changed(char const * old, char const * now)
 
 void Keep_Text(char * old, std::size_t oldSize, char const * now)
 {
-	// strcpy inline. Deliberate guard: the copy is cut to the global it
-	// lands in (a text of the eight rows fits).
-	std::strncpy(old, now, oldSize - 1);
-	old[oldSize - 1] = '\0';
+	// strcpy inline, unbounded (a text of the eight rows fits; one a
+	// RowValuesText overrun lengthened runs on past the global).
+	if constexpr (Fixes::Enabled) {
+		// FIX NetShareKeepTextBound (see RefreshRows).
+		std::strncpy(old, now, oldSize - 1);
+		old[oldSize - 1] = '\0';
+	} else {
+		(void)oldSize;
+		std::strcpy(old, now);
+	}
 }
 
 // Each row's flag (GDlgSupp::SideIcon of RowCountry) on its column E
@@ -1116,10 +1169,18 @@ void NetShare::FillRowCombos(void * dialog)
 			if (IsPlayerNode(node)) { // inline
 				Add_Row_Item(combo, text, node);
 			}
-			// Deliberate guard: an empty row (a null node, not a
-			// placeholder) has no text; the executable compares through
-			// null here. It is compared as the empty text.
-			if (!IsHandle(text != nullptr ? text : u"")) { // inline: this computer's own row offers nothing else
+			// An empty row (a null node, not a placeholder) has no text
+			// (null); the executable compares it all the same.
+			WideChar const * compared = text;
+			if constexpr (Fixes::Enabled) {
+				// FIX NetShareFillRowNullText: the executable compares the
+				// null text of an empty row with the handle (a fault);
+				// this compares the empty text.
+				if (compared == nullptr) {
+					compared = u"";
+				}
+			}
+			if (!IsHandle(compared)) { // inline: this computer's own row offers nothing else
 				bool open = row < openRows;
 				if (open && observerOnly && row == ObserverRow && row >= Scenario_Players()) {
 					open = false;
@@ -1194,8 +1255,8 @@ void NetShare::BuildRowsText(WideChar * out)
 void NetShare::SelectRowColors(void * dialog)
 {
 	// This computer's row first (RowOfFirstNode, inline), then the others;
-	// each row's colour as RowColor reads it (inline; the empty row's -2
-	// is RowColor's deliberate change, the executable calls through null).
+	// each row's colour as RowColor reads it (inline; an empty row calls
+	// through null as RowColor does: FIX NetShareRowValueNull gives -2).
 	int const own = RowOfFirstNode();
 	if (own != -1) {
 		GDlgSupp::SelectColor(dialog, GDlgSupp::ControlBId(own), RowColor(own)); // 0x4E41D0, 0x4E49A0
@@ -1229,13 +1290,23 @@ void NetShare::RefreshRows(void * dialog, bool full)
 	Mode_Rows_Shown(dialog);
 	ShowAcceptMarks(dialog); // inline
 	// The rows' names: the combos filled again when they changed. wcscpy
-	// (0x7CA489) of RowsText into LastRowsText; deliberate guard: cut to
-	// LastRowsText (eight rows' names fit).
+	// (0x7CA489) of RowsText (0xD8 units) into LastRowsText (0xB0 units),
+	// unbounded.
 	std::size_t i = 0;
-	for (; i + 1 < sizeof LastRowsText / sizeof LastRowsText[0] && RowsText[i] != 0; ++i) {
-		LastRowsText[i] = RowsText[i];
+	if constexpr (Fixes::Enabled) {
+		// FIX NetShareLastRowsBound: the executable copies a RowsText
+		// longer than LastRowsText's 0xB0 units on past it (into the
+		// globals behind it); this cuts the copy there.
+		for (; i + 1 < sizeof LastRowsText / sizeof LastRowsText[0] && RowsText[i] != 0; ++i) {
+			LastRowsText[i] = RowsText[i];
+		}
+		LastRowsText[i] = 0;
+	} else {
+		WideChar * const to = LastRowsText; // past its end for a long text
+		while ((to[i] = RowsText[i]) != 0) {
+			++i;
+		}
 	}
-	LastRowsText[i] = 0;
 	BuildRowsText(RowsText); // 0x5E8DC0
 	if (!SameName(LastRowsText, RowsText)) { // 0x7CA5D3
 		FillRowCombos(dialog);
@@ -1246,6 +1317,10 @@ void NetShare::RefreshRows(void * dialog, bool full)
 	Show_Side_Icons(dialog);
 	// The countries ("%d," each, sprintf 0x7C8EF4 into a 4-byte local, the
 	// overrun as RowValuesText's) in OptionsText; changed: selected again.
+	// FIX NetShareKeepTextBound: the executable strcpy's each text into
+	// its old copy unbounded (a text a RowValuesText overrun lengthened
+	// runs on past the copy's global); this cuts the copy at the global's
+	// end (Keep_Text).
 	Keep_Text(OldOptionsText, sizeof OldOptionsText, OptionsText); // 0xAC0EA4 <- 0xAC0B10
 	RowValuesText(OptionsText, &RowCountry);
 	if (Text_Changed(OldOptionsText, OptionsText)) {
@@ -1320,17 +1395,24 @@ namespace {
 
 // The observer test of 0x5E9E70: the row is ObserverRow and holds the
 // open observer placeholder, is row 0 (quirk kept: whatever the node), or
-// holds a node marked an observer's (SpectatorFlag, +0x6B, -1).
-// Deliberate guard: a null node is not (the executable reads +0x6B of
-// null).
+// holds a node marked an observer's (SpectatorFlag, +0x6B, -1), read
+// unchecked (FIX NetShareEnableRowNullNode: a null node is not; see
+// EnableRow).
 bool Is_Observer_Row(int row)
 {
 	if (NetShare::ObserverRow < 0 || row != NetShare::ObserverRow) {
 		return false;
 	}
 	NodeNameType const * const node = SessionClass::Instance.PlayerRowNodes[row]; // 0xA8DA90
-	return node == NodeNameType::OpenObserverSlot || row == 0
-		|| (node != nullptr && node->SpectatorFlag == 0xFFFFFFFFu);
+	if (node == NodeNameType::OpenObserverSlot || row == 0) {
+		return true;
+	}
+	if constexpr (Fixes::Enabled) {
+		if (node == nullptr) { // FIX NetShareEnableRowNullNode
+			return false;
+		}
+	}
+	return node->SpectatorFlag == 0xFFFFFFFFu; // +0x6B of null for an empty row (a fault)
 }
 
 } // namespace
@@ -1343,6 +1425,9 @@ void NetShare::EnableRow(void * dialog, int row, bool enable)
 	int const b = GDlgSupp::ControlBId(row); // 0x4E41D0
 	int const c = GDlgSupp::ControlCId(row); // 0x4E4E60
 	int const d = GDlgSupp::ControlDId(row); // 0x4E5940
+	// FIX NetShareEnableRowNullNode: the executable reads SpectatorFlag
+	// (+0x6B) of a null node when the observer row is empty (a fault);
+	// this takes it for no observer's (Is_Observer_Row).
 	if (Is_Observer_Row(row)) {
 		GDlgSupp::SelectSide(dialog, a, -3);  // 0x4E3F70
 		GDlgSupp::SelectColor(dialog, b, -2); // 0x4E49A0
@@ -1411,10 +1496,17 @@ void Show_Row(void * dialog, int row)
 	void * const columnA = Platform::Get_Dialog_Item(dialog, a);
 	void * const columnC = Platform::Get_Dialog_Item(dialog, c);
 	void * const columnD = Platform::Get_Dialog_Item(dialog, d);
-	// Deliberate guard: a negative row (0x5EBA00 with a negative
-	// ScenarioMaxPlayers) reads no node; the executable reads before the
-	// array.
-	NodeNameType const * const node = row >= 0 ? session.PlayerRowNodes[row] : nullptr; // 0xA8DA90
+	// A negative row (0x5EBA00 with a negative ScenarioMaxPlayers) reads
+	// the word before the array (FIX NetShareObserverRowNegative: no node;
+	// see ShowObserverRow).
+	NodeNameType const * node = nullptr;
+	if constexpr (Fixes::Enabled) {
+		if (row >= 0) { // FIX NetShareObserverRowNegative
+			node = session.PlayerRowNodes[row]; // 0xA8DA90
+		}
+	} else {
+		node = session.PlayerRowNodes[row]; // 0xA8DA90, unchecked
+	}
 	bool const observer = node == NodeNameType::OpenObserverSlot
 		|| (node != nullptr && node != NetShare::OpenSlot && node != NetShare::ClosedSlot
 			&& node != NetShare::WaitingSlot && node->SpectatorFlag == 0xFFFFFFFFu); // +0x6B
@@ -1456,6 +1548,10 @@ void NetShare::ShowObserverRow(void * dialog)
 	if (row >= 8) {
 		return;
 	}
+	// FIX NetShareObserverRowNegative: the executable reads the word
+	// before PlayerRowNodes as the row's node when ScenarioMaxPlayers is
+	// negative (another field of the session, or garbage); this reads no
+	// node (Show_Row).
 	Show_Row(dialog, row); // inline
 }
 
@@ -1506,11 +1602,15 @@ void NetShare::ResetRowTeams(int row)
 			allies = mode->vt_entry_2C();
 			GDlgSupp::SelectTeam(dialog, id, mode->vt_entry_2C());
 			int const team = mode->vt_entry_2C();
-			// Deliberate guard: an empty row (null node) is not written
-			// (the executable calls SetTeam on null).
-			if (node != nullptr) {
-				node->SetTeam(team); // 0x697020
+			if constexpr (Fixes::Enabled) {
+				// FIX NetShareResetTeamNullNode: the executable calls
+				// SetTeam on null for an empty row (a write through null:
+				// a fault); this leaves the row alone.
+				if (node == nullptr) {
+					continue;
+				}
 			}
+			node->SetTeam(team); // 0x697020
 		}
 	}
 }
@@ -1557,11 +1657,15 @@ void NetShare::EnableTeamCombos()
 			Platform::Enable_Window(combo, allies ? 1 : 0);
 		}
 		if (!allies && IsHandleNetworkName()) {
-			// Deliberate guard: an empty row (null node) is not written
-			// (the executable calls SetTeam on null).
-			if (node != nullptr) {
-				node->SetTeam(-2); // 0x697020
+			if constexpr (Fixes::Enabled) {
+				// FIX NetShareEnableTeamNullNode: the executable calls
+				// SetTeam on null for an empty row (a write through null:
+				// a fault); this leaves the row alone.
+				if (node == nullptr) {
+					continue;
+				}
 			}
+			node->SetTeam(-2); // 0x697020
 		}
 	}
 }

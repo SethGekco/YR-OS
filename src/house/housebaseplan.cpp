@@ -12,6 +12,7 @@
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/discretedistributionclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/qsort.h"
@@ -137,12 +138,18 @@ int HouseClass::ScoreByDistance(CellStruct const & cell, int index, int directio
 int HouseClass::ScoreByDefense(CellStruct const & cell, int index, int direction) const
 {
 	// The grid's value at the cell (+0x16060 over the base area, +0x5754 ..
-	// +0x5760). Deliberate: a cell outside the area, or no grid (the
-	// original reads through it unchecked), counts 0.
-	long long const at = static_cast<long long>(cell.Y - Base.BaseAreaY) * Base.BaseAreaWidth
-		+ (cell.X - Base.BaseAreaX);
-	long long const size = static_cast<long long>(Base.BaseAreaWidth) * Base.BaseAreaHeight;
-	int const defense = PlanningGrid != nullptr && at >= 0 && at < size ? PlanningGrid[at] : 0;
+	// +0x5760), read unchecked.
+	int const at = (cell.Y - Base.BaseAreaY) * Base.BaseAreaWidth - Base.BaseAreaX + cell.X;
+	int defense;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseDefenseGridBound: the executable reads the grid at a cell
+		// outside the base area, or through a null grid, unchecked; this
+		// counts such a cell 0.
+		long long const size = static_cast<long long>(Base.BaseAreaWidth) * Base.BaseAreaHeight;
+		defense = PlanningGrid != nullptr && at >= 0 && at < size ? PlanningGrid[at] : 0;
+	} else {
+		defense = PlanningGrid[at];
+	}
 
 	unsigned gap = 0;
 	if (direction != -1) {
@@ -174,10 +181,14 @@ CellStruct * HouseClass::FindBuildLocation(CellStruct * result, BuildingTypeClas
 
 	if (type->Naval) { // +0xCCE
 		BuildingTypeClass * const yard = FirstBuildableFromArray(rules.Shipyard); // +0x880
-		if (yard == nullptr) {
-			// Deliberate: the original asks the null type for its size.
-			*result = CellStruct{0, 0};
-			return result;
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseNoShipyardType: the executable asks the first buildable
+			// shipyard for its size unchecked, a null one when none can be
+			// built (a fault); this answers the zero cell.
+			if (yard == nullptr) {
+				*result = CellStruct{0, 0};
+				return result;
+			}
 		}
 		int const width = yard->GetFoundationWidth() + 2;
 		int const height = FirstBuildableFromArray(rules.Shipyard)->GetFoundationHeight(false) + 2;
@@ -187,9 +198,17 @@ CellStruct * HouseClass::FindBuildLocation(CellStruct * result, BuildingTypeClas
 		MapClass::Instance.NearByLocation(found, start, 5, -1, static_cast<MovementZone>(0), false, width, height,
 			false, false, false, true, CellStruct{0, 0}, false, false); // 0x56DC20
 		if (!IsZero(found)) {
-			// Deliberate: the original reads the first item of the list
-			// without looking at its count.
-			BuildingClass * const conYard = ConYards.Count > 0 ? ConYards.Items[0] : nullptr; // +0x54
+			// The first item of the list, read without a look at its count.
+			BuildingClass * conYard;
+			if constexpr (Fixes::Enabled) {
+				// FIX HouseConYardsFirstItem: the executable reads the list's
+				// first item whatever its count (a stale pointer, or through
+				// the null storage of a list never filled); this takes none
+				// from an empty list.
+				conYard = ConYards.Count > 0 ? ConYards.Items[0] : nullptr; // +0x54
+			} else {
+				conYard = ConYards.Items[0]; // +0x54
+			}
 			if (conYard != nullptr) {
 				CoordStruct yardCoords{};
 				conYard->GetCoords(&yardCoords); // slot 18
@@ -424,11 +443,23 @@ bool HouseClass::PlanBaseDefense(int nodeIndex, DynamicVectorClass<CellStruct> *
 			bestTotal = total;
 		}
 	}
-	// Deliberate: with no quarter chosen the original reads the stack words
-	// in front of the sums; they count 0 here.
-	int const airSum = best >= 0 ? air[best] : 0;
-	int const armorSum = best >= 0 ? armor[best] : 0;
-	int const infantrySum = best >= 0 ? infantry[best] : 0;
+	// The weak quarter's sums, read unchecked.
+	int airSum;
+	int armorSum;
+	int infantrySum;
+	if constexpr (Fixes::Enabled) {
+		// FIX HousePlanNoQuarter: with no quarter chosen (-1) the executable
+		// reads the stack words in front of the sums (and of the quarters'
+		// cell lists below), garbage C++ cannot reproduce; this counts them
+		// 0 and takes no cells.
+		airSum = best >= 0 ? air[best] : 0;
+		armorSum = best >= 0 ? armor[best] : 0;
+		infantrySum = best >= 0 ? infantry[best] : 0;
+	} else {
+		airSum = air[best];
+		armorSum = armor[best];
+		infantrySum = infantry[best];
+	}
 
 	UpdateEnemyPrediction(); // 0x508150
 
@@ -539,40 +570,58 @@ bool HouseClass::PlanBaseDefense(int nodeIndex, DynamicVectorClass<CellStruct> *
 			// grid), which leaves the list.
 			PlanningCells weighed;
 			DynamicVectorClass<CellStruct> const none;
-			DynamicVectorClass<CellStruct> const & quarter = best >= 0 ? quarters[best] : none;
+			DynamicVectorClass<CellStruct> const & quarter = !Fixes::Enabled || best >= 0 ? quarters[best] : none; // FIX HousePlanNoQuarter
 			for (int i = 0; i < quarter.Count; ++i) {
 				AddPlanningCell(weighed, ScoreByDefense(quarter.Items[i], i, -1), quarter.Items[i]);
 			}
 			DynamicVectorClass<CellStruct> ranked;
 			AppendSortedPositions(weighed, ranked);
-			// Deliberate: the original reads the first item of an empty
-			// list; no cell is found here instead.
-			if (ranked.Count > 0) {
-				cell = ranked.Items[0];
-				int const at = cells->FindItemIndex(cell); // slot 4
-				if (at >= 0) {
-					cells->RemoveItem(at);
+			// The first item, read whatever the count; the cell leaves the
+			// list by its index (slot 4), unchecked.
+			if constexpr (Fixes::Enabled) {
+				// FIX HousePlanEmptyRanked: the executable reads the first item
+				// of an empty list (through its null storage) and removes the
+				// index FindItemIndex answers, -1 too (writing in front of the
+				// list); this finds no cell for an empty list and removes only
+				// a cell the list has.
+				if (ranked.Count > 0) {
+					cell = ranked.Items[0];
+					int const at = cells->FindItemIndex(cell);
+					if (at >= 0) {
+						cells->RemoveItem(at);
+					}
 				}
+			} else {
+				cell = ranked.Items[0];
+				cells->RemoveItem(cells->FindItemIndex(cell));
 			}
 		}
 
-		if (IsZero(cell) || place == nullptr) {
-			// (No type: deliberate, the original reads its index through
-			// null; the pick of a non-empty list is never null.)
+		// FIX HousePlanNoPick: the executable reads the index of a null type
+		// (no pick when every weight is 0) for a cell found (a fault); this
+		// plans nothing then.
+		if (IsZero(cell) || (Fixes::Enabled && place == nullptr)) {
 			planned = false;
 		} else if (second == nullptr) {
 			Base.BaseNodes.Items[nodeIndex].BuildingTypeIndex = place->ArrayIndex; // +0xDF8
 			Base.BaseNodes.Items[nodeIndex].MapCoords = cell;
 		} else {
 			Base.BaseNodes.Items[nodeIndex].MapCoords = cell;
-			// Deliberate: the original reads the next node unchecked.
-			if (nodeIndex + 1 < Base.BaseNodes.Count && Base.BaseNodes.Items[nodeIndex + 1].BuildingTypeIndex == -1) {
+			// The next node, read unchecked.
+			// FIX HousePlanNextNode: the executable reads (and may write) the
+			// node after the last one, past the list's count; this leaves it
+			// alone.
+			if ((!Fixes::Enabled || nodeIndex + 1 < Base.BaseNodes.Count)
+				&& Base.BaseNodes.Items[nodeIndex + 1].BuildingTypeIndex == -1) {
 				Base.BaseNodes.Items[nodeIndex + 1].BuildingTypeIndex = second->ArrayIndex;
 				Base.BaseNodes.Items[nodeIndex + 1].MapCoords = cell;
 				if (cells != nullptr) {
 					// A wall planned on the cell leaves the plan (the last such).
 					BuildingTypeClass * const wall = FirstBuildableFromArray(rules.ConcreteWalls); // +0xA50
-					if (wall != nullptr) { // deliberate: the original reads through null
+					// FIX HousePlanNoWallType: the executable reads a null wall
+					// type's index (none buildable) for a node at the cell (a
+					// fault); this removes nothing then.
+					if (!Fixes::Enabled || wall != nullptr) {
 						for (int i = Base.BaseNodes.Count - 1; i >= 0; --i) {
 							BaseNodeClass const & node = Base.BaseNodes.Items[i];
 							if (node.MapCoords.X == cell.X && node.MapCoords.Y == cell.Y
@@ -634,21 +683,23 @@ void HouseClass::PlanBaseWalls()
 		bool open = false;
 		int covered = 0;
 
-		// Walls along the run, a three-cell gate at its middle when asked
-		// (a null type adds no node: deliberate, the original reads its
-		// index through null).
+		// Walls along the run, a three-cell gate at its middle when asked,
+		// each type's index read unchecked.
 		auto placeRun = [&](bool gate) {
 			int const middle = runLength / 2 - 1;
 			CellStruct at = runStart;
 			for (int i = 0; i < runLength;) {
 				if (i == middle && gate) {
-					if (gates[side] != nullptr) {
+					// FIX HouseWallsNoType: the executable reads the index of a
+					// null gate or wall type (none buildable) through null (a
+					// fault); this adds no node for it.
+					if (!Fixes::Enabled || gates[side] != nullptr) {
 						gateNodes.AddItem(BaseNodeClass{gates[side]->ArrayIndex, at, false, 0});
 					}
 					i += 3;
 					at = at + step + step + step;
 				} else {
-					if (wall != nullptr) {
+					if (!Fixes::Enabled || wall != nullptr) { // FIX HouseWallsNoType
 						walls.AddItem(BaseNodeClass{wall->ArrayIndex, at, false, 0});
 					}
 					++i;
@@ -805,14 +856,26 @@ int HouseClass::AI_BaseConstructionUpdate()
 	RulesClass const & rules = *RulesClass::Instance;
 	BaseNodeClass const copy = *node;
 	int const type = node->BuildingTypeIndex;
-	// A defence gap (-1), or a wall tower with no cell yet. (Deliberate: the
-	// original indexes the type array with any value but -1.)
-	if (type == -1 || (type >= 0 && BuildingTypeClass::ArrayItems[type] == rules.WallTower && IsZero(node->MapCoords))) {
+	// A defence gap (-1), or a wall tower with no cell yet.
+	// FIX HouseBaseNodeTypeIndex: the executable indexes the type array with
+	// any value but -1 here (-2 reads in front of it) and with any but -2
+	// below; this reads it only for an index of 0 or more (and answers 15
+	// for another negative one below).
+	if (type == -1 || ((!Fixes::Enabled || type >= 0) && BuildingTypeClass::ArrayItems[type] == rules.WallTower
+		&& IsZero(node->MapCoords))) {
 		int const index = nodes.GetItemIndex(node);
 		int const roll = ScenarioClass::Instance->Random.RandomRanged(0, 99); // +0x218; 0x65C7E0
-		// Deliberate: the original reads the list unchecked by difficulty.
+		// The list read by difficulty, unchecked.
 		DynamicVectorClass<int> const & percents = rules.AIPickWallDefensePercent; // +0xDD4
-		int const percent = AIDifficulty >= 0 && AIDifficulty < percents.Count ? percents.Items[AIDifficulty] : 0; // +0x184
+		int percent;
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseWallPercentBound: the executable reads the percent list
+			// at the house's difficulty unchecked (past a shorter list);
+			// this counts 0 outside it.
+			percent = AIDifficulty >= 0 && AIDifficulty < percents.Count ? percents.Items[AIDifficulty] : 0; // +0x184
+		} else {
+			percent = percents.Items[AIDifficulty];
+		}
 		if (roll < percent && PlanWallAroundBuilding(index)) {
 			// The node moved with the walls put in before it.
 			int const at = nodes.FindItemIndex(copy); // slot 4
@@ -836,8 +899,10 @@ int HouseClass::AI_BaseConstructionUpdate()
 	if (node->BuildingTypeIndex == -2) {
 		return 15;
 	}
-	if (node->BuildingTypeIndex < 0) {
-		return 15; // deliberate: the original indexes the type array with it
+	if constexpr (Fixes::Enabled) {
+		if (node->BuildingTypeIndex < 0) {
+			return 15; // FIX HouseBaseNodeTypeIndex
+		}
 	}
 	BuildingTypeClass * const buildingType = BuildingTypeClass::ArrayItems[node->BuildingTypeIndex];
 
@@ -871,10 +936,16 @@ int HouseClass::AI_BaseConstructionUpdate()
 				? rules.NodAdvancedPower // +0x8A4
 				: rules.NodRegularPower; // +0x8A0
 		}
-		if (plant != nullptr) { // deliberate: the original reads its index through null
-			InsertBaseNode(nodes, BaseNodeClass{plant->ArrayIndex, CellStruct{0, 0}, false, 0},
-				nodes.GetItemIndex(node) - 1);
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseNoPowerPlantType: the executable reads a null plant
+			// type's index (the rules name none) through null (a fault);
+			// this puts no node in.
+			if (plant == nullptr) {
+				return 1;
+			}
 		}
+		InsertBaseNode(nodes, BaseNodeClass{plant->ArrayIndex, CellStruct{0, 0}, false, 0},
+			nodes.GetItemIndex(node) - 1);
 		return 1;
 	}
 
@@ -883,9 +954,15 @@ int HouseClass::AI_BaseConstructionUpdate()
 	if (buildingType->PowersUpToLevel == -1 && !IsZero(node->MapCoords) && buildingType->PowersUpBuilding[0] != '\0') { // +0x16FC, +0xE88
 		BuildingClass * const there = static_cast<BuildingClass *>(MapClass::Instance.GetCellAt(node->MapCoords)->GetBuilding());
 		int const targetIndex = BuildingTypeClass::FindIndex(buildingType->PowersUpBuilding); // 0x45E7B0
-		// Deliberate: the original indexes the array with -1 when the name
-		// is not found.
-		BuildingTypeClass * const target = targetIndex >= 0 ? BuildingTypeClass::ArrayItems[targetIndex] : nullptr;
+		BuildingTypeClass * target;
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseUpgradeTargetUnknown: the executable indexes the type
+			// array with -1 when the name is not found (the word in front of
+			// it, garbage C++ cannot reproduce); this takes no type.
+			target = targetIndex >= 0 ? BuildingTypeClass::ArrayItems[targetIndex] : nullptr;
+		} else {
+			target = BuildingTypeClass::ArrayItems[targetIndex];
+		}
 		bool full = false;
 		if (there == nullptr || there->Type != target) {
 			full = true;

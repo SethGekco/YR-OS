@@ -25,6 +25,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -298,10 +299,13 @@ void TestOptions()
 	NetShare::Apply_Player_Options("Ann", -3, 5, 7, 3);
 	Check("options: the 0xBD dialog", !ItemDialogs.empty() && ItemDialogs[0] == Lobby);
 
-	// Deliberate change: an empty row is passed over.
-	session.PlayerRowNodes[0] = nullptr;
-	Check("options: past an empty row", NetShare::Apply_Player_Options("Me", 1, 7, 2, 0) == false
-		&& session.PlayerColor == 7);
+	// An empty row: the executable widens its node's name through null (a
+	// fault); with the fix it is passed over.
+	if constexpr (Fixes::Enabled) {
+		session.PlayerRowNodes[0] = nullptr;
+		Check("options: past an empty row (fix)", NetShare::Apply_Player_Options("Me", 1, 7, 2, 0) == false
+			&& session.PlayerColor == 7);
+	}
 	No_Dialog();
 }
 
@@ -456,13 +460,19 @@ void TestRowsText()
 	Check("rows text: the combo not an observer's", Observers == std::vector<std::string>{"1 1"});
 	bob.SpectatorFlag = 0;
 
-	// In an internet game six rows are open after the reset; items past
-	// the eighth are not read (deliberate change).
+	// In an internet game six rows are open after the reset; eight items
+	// fill the eight rows.
 	session.GameMode = 4;
 	NetShare::Apply_Rows_Text(u"Me");
 	Check("rows text: internet game", Rows() == "Me,o,o,o,o,o,c,c,");
-	NetShare::Apply_Rows_Text(u"Me,Ann,Bob,Me,Ann,Bob,Me,Ann,Bob,Me");
+	NetShare::Apply_Rows_Text(u"Me,Ann,Bob,Me,Ann,Bob,Me,Ann");
 	Check("rows text: eight items", Rows() == "Me,Ann,Bob,Me,Ann,Bob,Me,Ann,");
+	// Items past the eighth: the executable writes past the rows (the
+	// session's words after them); with the fix they are not read.
+	if constexpr (Fixes::Enabled) {
+		NetShare::Apply_Rows_Text(u"Ann,Me,Bob,Me,Ann,Bob,Me,Ann,Bob,Me");
+		Check("rows text: items past the eighth not read (fix)", Rows() == "Ann,Me,Bob,Me,Ann,Bob,Me,Ann,");
+	}
 	session.GameMode = 0;
 	No_Dialog();
 }

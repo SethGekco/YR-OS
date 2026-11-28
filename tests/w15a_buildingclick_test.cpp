@@ -15,6 +15,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "event/eventclass.h"
 #include "housetype/housetypeclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -258,8 +259,11 @@ void TestObjectClicked(World & world)
 	type.Factory = AbstractType::AircraftType;
 	Check("object: move, an airfield's rally point", click(ActionMove, &thing) && Out().Count == 1
 		&& Archive(Out()[0], building, 9008, KindCell));
-	// No object: nothing (a guard; the executable reads through it).
-	Check("object: move, a factory and no object", click(ActionMove, nullptr) && Out().Count == 0);
+	// No object: the executable reads through it; nothing only under FIX
+	// RallypointNullObject.
+	if constexpr (Fixes::Enabled) {
+		Check("object: move, a factory and no object", click(ActionMove, nullptr) && Out().Count == 0);
+	}
 	type.Factory = AbstractType::BuildingType;
 	Check("object: move, a building factory archives the object", click(ActionMove, &thing) && Out().Count == 1
 		&& Archive(Out()[0], building, thing.Fetch_ID(), KindAbstract));

@@ -45,6 +45,7 @@
 #include "mix/mixfileclass.h"
 #include "radar/radarclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/tickclock.h"
 #include "session/sessionclass.h"
 #include "ui/inputmanagerclass.h"
@@ -869,8 +870,11 @@ void TestVQHandle()
 	delete static_cast<MovieHandle *>(handle);
 	Check("unmake: freed", Log.HandlesFreed == 1 && player->Subtitles == nullptr && player->Movie == nullptr
 		&& !player->Opened);
-	// Without subtitles the callback goes nowhere (deliberate guard).
-	emptied->InitSubtitles(&LineCallback);
+	// Without subtitles the executable writes the callback through null;
+	// with the fix it goes nowhere.
+	if constexpr (Fixes::Enabled) {
+		emptied->InitSubtitles(&LineCallback);
+	}
 	emptied->Pause(1);
 	delete static_cast<MovieHandle *>(emptied); // VQAPlayer::Free again: nothing left
 	Check("unmake: nothing left to free", Log.HandlesFreed == 1);
@@ -884,9 +888,11 @@ void TestBinkHandle()
 	Scope scope;
 	Library library;
 	InstallBink();
-	// The Bink player asks Bink the primary surface's pixel format; none
-	// here.
-	DSurface::Primary = nullptr;
+	// The Bink player asks Bink the primary surface's pixel format, read
+	// unchecked through DSurface::Primary (a null one faults in the
+	// executable): a DSurface without a DirectDraw surface here.
+	DSurface noScreen(static_cast<Platform::IDirectDrawSurface *>(nullptr));
+	DSurface::Primary = &noScreen;
 	RecSurface surface("target", 640, 400);
 	BinkPlayer * const player = new BinkPlayer(SideName, &surface);
 	BinkMovieHandle * const handle = new BinkMovieHandle(player);
@@ -929,18 +935,29 @@ void TestBinkHandle()
 	Check("stop: over already", Bink.Copies.size() == 2 && Game::CurrentMovie == nullptr);
 	// A player whose movie did not open: no size; Play asks Bink's error
 	// at once, this handle CurrentMovie meanwhile.
+	// (The handle reads the movie's size unchecked, FIX BinkHandleNoMovie:
+	// only with the fix is a handle made for it.)
 	Bink.OpenAnswers = false;
 	BinkPlayer * const failed = new BinkPlayer(SideName, &surface);
-	BinkMovieHandle * const stray = new BinkMovieHandle(failed);
-	Check("bink handle: no movie, no size", stray->Width == 0 && stray->Height == 0);
-	stray->Stop();
-	Check("stop: CurrentMovie meanwhile", Bink.ErrorsDuring.size() == 2 && Bink.ErrorsDuring[0] == nullptr
-		&& Bink.ErrorsDuring[1] == stray && Game::CurrentMovie == nullptr);
+	BinkMovieHandle * stray = nullptr;
+	if constexpr (Fixes::Enabled) {
+		stray = new BinkMovieHandle(failed);
+		Check("bink handle: no movie, no size (fix)", stray->Width == 0 && stray->Height == 0);
+		stray->Stop();
+		Check("stop: CurrentMovie meanwhile (fix)", Bink.ErrorsDuring.size() == 2 && Bink.ErrorsDuring[0] == nullptr
+			&& Bink.ErrorsDuring[1] == stray && Game::CurrentMovie == nullptr);
+	} else {
+		Check("no movie: Bink's error asked", Bink.ErrorsDuring.size() == 1 && Bink.ErrorsDuring[0] == nullptr);
+	}
 	// The destructor: the player deleted (the movie closed, the subtitles
 	// freed).
 	delete static_cast<MovieHandle *>(handle);
 	Check("unmake: closed", Bink.Closes == 1);
-	delete static_cast<MovieHandle *>(stray);
+	if (stray != nullptr) {
+		delete static_cast<MovieHandle *>(stray);
+	} else {
+		delete failed;
+	}
 	Check("unmake: nothing to close", Bink.Closes == 1);
 }
 
@@ -951,7 +968,10 @@ void TestInitMovieHandle()
 	Scope scope;
 	Library library;
 	InstallBink();
-	DSurface::Primary = nullptr;
+	// A primary DSurface without a DirectDraw surface (the Bink player reads
+	// it unchecked).
+	DSurface noScreen(static_cast<Platform::IDirectDrawSurface *>(nullptr));
+	DSurface::Primary = &noScreen;
 	RecSurface surface("target", 640, 400);
 	Check("make: no surface", OwnerDraw::InitMovieHandle("w15mclip", nullptr, nullptr) == nullptr && Log.Opened.empty());
 	Check("make: no file", OwnerDraw::InitMovieHandle("w15mnone", &surface, nullptr) == nullptr && Log.Opened.empty()

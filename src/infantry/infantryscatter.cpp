@@ -10,6 +10,7 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
@@ -70,10 +71,13 @@ void InfantryClass::Scatter(CoordStruct const & coords, bool ignoreMission, bool
 	} else if (Owner->IsControlledByHuman() && IsInDeploySequence()) { // +0x21C; 0x50B730
 		return;
 	}
-	// Deliberate change: the executable raises E_POINTER (0x7DC720) for a
-	// missing locomotor (+0x674); here such a soldier does not scatter.
-	if (Locomotor == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryNullLocomotor, the executable raises E_POINTER
+		// (0x7DC720) for a missing locomotor (+0x674); this soldier does
+		// not scatter.
+		if (Locomotor == nullptr) {
+			return;
+		}
 	}
 	// A soldier on the move does not ignore its mission.
 	if (Locomotor->Is_Moving()) { // ILocomotion slot 4

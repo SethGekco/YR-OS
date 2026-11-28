@@ -30,6 +30,7 @@
 #include "ini/cciniclass.h"
 #include "platform/com.h"
 #include "runtime/gamenew.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
@@ -326,7 +327,15 @@ void TestDropOff(Things & t)
 	}
 	// Unlimbo fails: back on board, the new locomotor kept; nobody told.
 	cargo.Locomotor->Release();
-	cargo.Locomotor = nullptr; // a cargo without one: no release
+	cargo.Locomotor = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftCargoNoLocomotor: a cargo without one: no release.
+	} else {
+		// The executable raises E_POINTER for a cargo without one.
+		Counted * const again = new Counted;
+		again->AddRef();
+		cargo.Locomotor = again;
+	}
 	cargo.UnlimboResult = false;
 	cargo.Unlimbos = 0;
 	jet.FirstLinkSends.clear();
@@ -339,9 +348,12 @@ void TestDropOff(Things & t)
 	cargo.Locomotor->Release();
 	cargo.Locomotor = nullptr;
 	cargo.UnlimboResult = true;
-	// No passenger: nothing.
-	jet.Drop_Off_Cargo();
-	Check("drop off: nobody aboard, nothing", jet.DestinationsSet == 0 && jet.FirstLinkSends.empty());
+	// FIX AircraftCargoNone: no passenger: nothing (the executable writes
+	// through the null passenger).
+	if constexpr (Fixes::Enabled) {
+		jet.Drop_Off_Cargo();
+		Check("drop off: nobody aboard, nothing", jet.DestinationsSet == 0 && jet.FirstLinkSends.empty());
+	}
 	jet.RadioLinks.Items = savedLinks;
 	jet.RadioLinks.Capacity = savedCapacity;
 	Platform_ClearComClasses();

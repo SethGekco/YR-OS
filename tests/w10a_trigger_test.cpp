@@ -40,6 +40,7 @@
 #include "types/warheadtypeclass.h"
 #include "unittype/unittypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 
 #include <vector>
 
@@ -637,10 +638,14 @@ void TestReceiveDamage()
 		Check("not CanC4: a healing amount becomes 1 point of damage",
 			building.ObjectClass::ReceiveDamage(&damage, 0, nullptr, nullptr, true, false, nullptr) == DamageState::NowYellow
 			&& damage == 1 && building.Health == 49);
-		buildingType.CanC4 = true;
-		damage = -20;
-		Check("CanC4: heals", building.ObjectClass::ReceiveDamage(&damage, 0, nullptr, nullptr, true, false, nullptr)
-			== DamageState::Unaffected && building.Health == 69);
+		// The heal flashes the building, whose palette reads the owner it
+		// does not have (FIX RemapColourNoOwner).
+		if constexpr (Fixes::Enabled) {
+			buildingType.CanC4 = true;
+			damage = -20;
+			Check("CanC4: heals", building.ObjectClass::ReceiveDamage(&damage, 0, nullptr, nullptr, true, false, nullptr)
+				== DamageState::Unaffected && building.Health == 69);
+		}
 	}
 
 	// A cyborg loses its legs instead of dying.
@@ -656,12 +661,21 @@ void TestReceiveDamage()
 		rules.InfantryExplode = &explode;
 		static WarheadTypeClass warhead;
 		warhead.Verses[0] = 1.0;
+		// A death counts the loss on the victim's owner, unchecked (FIX
+		// VictimNoOwner): the soldiers have a house.
+		// The cost is asked of the owner's country, unchecked (HouseClass
+		// 0x50BDF0 reads Type): the house has one.
+		static HouseClass soldiers;
+		static HouseTypeClass soldiersCountry;
+		soldiers.ArrayIndex = 0;
+		soldiers.Type = &soldiersCountry;
 		int const scaled = MapClass::GetTotalDamage(500, &warhead, 0, 0);
 		if (scaled < 100) {
 			std::printf("note: the default warhead deals %d of 500: the cyborg checks are skipped\n", scaled);
 		} else {
 			int const anims = AnimClass::Array.Count;
 			FakeInfantry cyborg;
+			cyborg.Owner = &soldiers;
 			cyborg.Type = &infantryType;
 			cyborg.Health = 60;
 			cyborg.Location = CoordStruct{700, 800, 9};
@@ -685,6 +699,7 @@ void TestReceiveDamage()
 				== DamageState::NowDead && cyborg.Health == 0 && AnimClass::Array.Count == anims);
 			// A tiny type keeps at least 1.
 			FakeInfantry tiny;
+			tiny.Owner = &soldiers;
 			static InfantryTypeClass tinyType;
 			tinyType.Strength = 3;
 			tinyType.Cyborg = true;
@@ -700,6 +715,7 @@ void TestReceiveDamage()
 			}
 			// With defenses ignored there is no reprieve.
 			FakeInfantry doomed;
+			doomed.Owner = &soldiers;
 			doomed.Type = &infantryType;
 			doomed.Health = 60;
 			damage = 500;
@@ -708,6 +724,7 @@ void TestReceiveDamage()
 			// A type that is no cyborg dies.
 			infantryType.Cyborg = false;
 			FakeInfantry plain;
+			plain.Owner = &soldiers;
 			plain.Type = &infantryType;
 			plain.Health = 60;
 			damage = 500;

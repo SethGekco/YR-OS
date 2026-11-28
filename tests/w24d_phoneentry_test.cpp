@@ -9,6 +9,7 @@
 // VERIFIES 0x6316E0
 // VERIFIES 0x6319C0
 // VERIFIES 0x631B20
+#include "w24u_b_standins.h" // the input manager the game always has (FIX UIFocusNoInputManager)
 #include "w19l_callbackprobe.h"
 #include "w20w_strings.h"
 #include "w23d_stage.h"
@@ -309,9 +310,11 @@ void TestRun()
 	std::strcpy(entry.Number, "1");
 	entry.Settings = Custom();
 
-	// OK on the first pump round.
+	// OK on the loop's first pump round. The lent input manager
+	// (w24u_b_standins.h) pumps twice when the dialog comes to the front
+	// (UI::FocusOnWindow: rounds 0 and 1) and twice as it ends.
 	W23dStage::Install([](int round) {
-		if (round == 0) {
+		if (round == 2) {
 			W23dStage::Press(0x5E4);
 		}
 	});
@@ -332,20 +335,20 @@ void TestRun()
 		&& Sent(sent[2], 0x664, 0xF1, 1) && Sent(sent[3], 0x663, 0xF1, 0));
 	std::vector<W23dStage::Call> const shown = W23dStage::Calls('W');
 	Check("run: shown", !shown.empty() && shown[0].Window == editor.Window && shown[0].WParam == 1);
-	Check("run: one round", W23dStage::Rounds == 1);
+	Check("run: one round (and the two at each end)", W23dStage::Rounds == 5);
 	Check("run: the dialog stack empty again", UI::DialogCount == 0);
 	W23dStage::Remove();
 
-	// Cancel on the third round.
+	// Cancel on the loop's third round (after the two at the front).
 	W23dStage::Install([](int round) {
-		if (round == 2) {
+		if (round == 4) {
 			W23dStage::Press(0x5E3);
 		}
 	});
 	W23dStage::Answer = Answer;
 	NameText = u"other";
 	Check("run: cancel, false", !editor.Run(&entry));
-	Check("run: cancel, Result 2, three rounds", editor.Result == 2 && W23dStage::Rounds == 3);
+	Check("run: cancel, Result 2, three rounds", editor.Result == 2 && W23dStage::Rounds == 7);
 	Check("run: cancel, the entry kept", Name_Of(entry) == u"NEW");
 	W23dStage::Remove();
 

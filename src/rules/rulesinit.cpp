@@ -2,6 +2,7 @@
 
 #include "rules/rulesclass.h"
 
+#include "runtime/fixes.h"
 #include "animtype/animtypeclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -31,18 +32,19 @@
 namespace {
 
 // Every object of a list deleted, the first one each time (slot 8, the
-// deleting destructor, which takes it out of the list). The executable
-// spins forever on a null first entry; the loop ends there instead
-// (deliberate guard).
+// deleting destructor, which takes it out of the list). A null first
+// entry spins forever (see FIX DeleteEachNullEntry in Init).
 template<class T>
 void Delete_Each(DynamicVectorClass<T *> & array)
 {
 	while (array.Count != 0) {
 		T * const first = array.Items[0];
-		if (first == nullptr) {
-			break;
+		if constexpr (Fixes::Enabled) {
+			if (first == nullptr) {
+				break; // FIX DeleteEachNullEntry
+			}
 		}
-		delete first;
+		delete first; // nothing for null: the loop goes round again
 	}
 }
 
@@ -59,6 +61,9 @@ void Delete_All(DynamicVectorClass<T *> & array)
 // gamemd 0x6686C0 RulesClass::Init(CCINIClass *)
 void RulesClass::Init(CCINIClass * ini)
 {
+	// FIX DeleteEachNullEntry: the executable deletes each list's first
+	// entry until the list is empty, spinning forever on a null first entry
+	// (nothing takes it out); this ends the loop there.
 	// The colour schemes: the destructor (0x68C8D0) and operator delete
 	// called directly; then the vector's own Clear (0x627F00) and the
 	// palette colours (0x6269A0).
@@ -86,8 +91,10 @@ void RulesClass::Init(CCINIClass * ini)
 	// The houses' vector (0xA80228) is declared as its Items and Count.
 	while (HouseClass::ArrayCount != 0) { // 0xA80238
 		HouseClass * const first = HouseClass::ArrayItems[0]; // 0xA8022C
-		if (first == nullptr) {
-			break; // as in Delete_Each
+		if constexpr (Fixes::Enabled) {
+			if (first == nullptr) {
+				break; // FIX DeleteEachNullEntry, as in Delete_Each
+			}
 		}
 		delete first;
 	}

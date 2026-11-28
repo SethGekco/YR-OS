@@ -17,6 +17,7 @@
 #include "display/displayclass.h"
 #include "game/gameoptionsclass.h"
 #include "graphics/shpstruct.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/priorityqueue.h"
 #include "smudge/smudgeclass.h"
@@ -303,15 +304,17 @@ void TestConstructor()
 		Check("bouncer: six draws", scenario.Random.Random() == twin.Random());
 		anim->Limbo();
 
-		// A velocity range of 0 (the executable divides by zero): no
-		// remainder.
-		type.MaxXYVel = 0.25;
-		type.MinZVel = 2.0;
-		type.unknown_double_320 = 1.5; // 1.5 - 2 + 1 = 0.5: a range of 0
-		AnimClass * const still = new AnimClass(&type, at, 4, 1, 0x600u, 0, false);
-		Check("bouncer: an empty range gives its lower end", still->Bounce.Velocity.X == -0.25f && still->Bounce.Velocity.Y == -0.25f
-			&& still->Bounce.Velocity.Z == 2.0f);
-		still->Limbo();
+		// A velocity range of 0: the executable divides by zero (a fault),
+		// so only FIX AnimVelocityRangeZero gives no remainder.
+		if constexpr (Fixes::Enabled) {
+			type.MaxXYVel = 0.25;
+			type.MinZVel = 2.0;
+			type.unknown_double_320 = 1.5; // 1.5 - 2 + 1 = 0.5: a range of 0
+			AnimClass * const still = new AnimClass(&type, at, 4, 1, 0x600u, 0, false);
+			Check("bouncer: an empty range gives its lower end", still->Bounce.Velocity.X == -0.25f && still->Bounce.Velocity.Y == -0.25f
+				&& still->Bounce.Velocity.Z == 2.0f);
+			still->Limbo();
+		}
 		type.Bouncer = false;
 	}
 

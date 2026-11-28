@@ -1,5 +1,6 @@
 #include "parasite/parasiteclass.h"
 
+#include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
@@ -503,10 +504,12 @@ void ParasiteClass::UpdateSquid()
 			int const dy = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(along, sine), FPU::Chop_Multiply(across, cosine)));
 			CoordStruct const at{where.X + dx, where.Y + dy, where.Z};
 			int const pick = ScenarioClass::Instance->Random.RandomRanged(0, splashes - 1);
-			// Deliberate guard: with an empty SplashList the executable
-			// reads outside the list (a fault); no splash then. The pick
-			// is drawn all the same.
-			if (pick >= 0 && pick < splashes) {
+			// An empty SplashList is read outside (a fault). The pick is
+			// drawn all the same.
+			// FIX SquidEmptySplashList: the executable makes a splash of
+			// SplashList's entry at the pick unchecked (outside the list
+			// when it is empty); this makes no splash then.
+			if (!Fixes::Enabled || (pick >= 0 && pick < splashes)) {
 				// operator new(0x1C8); the animation lists itself.
 				new AnimClass(RulesClass::Instance->SplashList.Items[pick], at, 2, 1, 0x600, -10, false); // +0xBC4
 			}
@@ -703,16 +706,18 @@ CoordStruct Cell_Centre(CoordStruct const & coords)
 } // namespace
 
 // gamemd 0x62AC30 ParasiteClass::ExitCoords(CoordStruct *) const (?)
-// Deliberate guards: the executable writes the owner's OnBridge and reads
-// its type without checking it for null; without an owner that is left
-// out here and the owner counts as not Naval.
+// The owner's OnBridge is written and its type read without a null check.
 CoordStruct * ParasiteClass::ExitCoords(CoordStruct * result) const
 {
+	// FIX ParasiteExitNoOwner: the executable asks the owner's kind, writes
+	// its OnBridge and reads its type unchecked (through null without an
+	// owner); this leaves those out and counts no owner as not Naval.
+	bool const owned = !Fixes::Enabled || Owner != nullptr;
 	if (Victim == nullptr) { // +0x28
 		*result = ZeroCoords();
 		return result;
 	}
-	bool const vehicleOwner = Owner != nullptr && Owner->WhatAmI() == AbstractType::Unit; // +0x24; slot 11
+	bool const vehicleOwner = owned && Owner->WhatAmI() == AbstractType::Unit; // +0x24; slot 11
 	if (CanExistOnVictimCell()) { // 0x62AB40
 		CoordStruct where = Victim->Location; // +0x9C
 		if (vehicleOwner) {
@@ -721,7 +726,7 @@ CoordStruct * ParasiteClass::ExitCoords(CoordStruct * result) const
 				where.Z += ExitBridgeHeight; // 0xAC497C
 			}
 		}
-		if (Owner != nullptr) {
+		if (owned) {
 			Owner->OnBridge = Victim->OnBridge;
 		}
 		*result = where;
@@ -732,7 +737,7 @@ CoordStruct * ParasiteClass::ExitCoords(CoordStruct * result) const
 	int const direction = Direction8(Victim->PrimaryFacing.Current().Raw); // +0x388; 0x4C93D0
 	CellClass * const victimCell = Victim->GetCell(); // slot 111
 	CellClass * const beside = victimCell->GetNeighbourCell(static_cast<FacingType>(direction)); // 0x481810
-	if (Owner == nullptr || !Owner->GetTechnoType()->Naval) { // slot 33; +0xCCE
+	if (!owned || !Owner->GetTechnoType()->Naval) { // slot 33; +0xCCE
 		LandType const land = beside->Land; // +0xEC
 		if (land == LandType::Water || land == LandType::Beach || land == LandType::Rock) {
 			// Quirk kept: the land is the cell beside's, the bridge test the
@@ -803,10 +808,17 @@ void ParasiteClass::PointerExpired(AbstractClass * object, bool removed)
 	// CDTimerClass::GetTimeLeft inlined, tested as signed above 0: still
 	// suppressed, an owner that is not iron-curtained dies with the victim.
 	if (SuppressionTimer.GetTimeLeft() > 0 && !Owner->IsIronCurtained()) { // +0x2C; slot 88
-		// Deliberate guard: a null object announced to a parasite without
-		// a victim lands here too, and the original writes through the
-		// null victim; nothing is written then.
-		if (Victim != nullptr) {
+		// A null object announced to a parasite without a victim lands
+		// here too, and the victim is written through unchecked.
+		if constexpr (Fixes::Enabled) {
+			// FIX ParasiteExpiredNoVictim: the executable clears the
+			// victim's ParasiteEatingMe through the null victim (a null
+			// object announced to a suppressed parasite without one); this
+			// writes nothing then.
+			if (Victim != nullptr) {
+				Victim->ParasiteEatingMe = nullptr; // +0x694
+			}
+		} else {
 			Victim->ParasiteEatingMe = nullptr; // +0x694
 		}
 		Victim = nullptr;

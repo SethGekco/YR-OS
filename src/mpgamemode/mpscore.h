@@ -14,8 +14,8 @@ public:
 	// with the string table's TXT_TIME_FORMAT_HOURS (swprintf with the
 	// three numbers); 99 hours or more show 99:59:59 (359,999 seconds).
 	// Nothing for a null buffer. A __fastcall (buffer in ECX, seconds in
-	// EDX). Deliberate: at most 127 characters are written (the
-	// executable's swprintf is unbounded). Named by behavior.
+	// EDX). The swprintf is unbounded as in the executable (FIX
+	// MPScoreTimeTextBound: at most 127 characters). Named by behavior.
 	static void Format_Time(WideChar * buffer, int seconds);
 
 	// (?) The session's score table (SessionClass Scores, ScoreCount,
@@ -28,8 +28,9 @@ public:
 	// Built (the four FactoryProduced counters' totals) and Score
 	// (PointTotal when above 0; a house not defeated gets half of it
 	// plus a draw of the scenario's generator between half of it and
-	// all of it on top). Logged. Deliberate: no more than the table's
-	// eight lines (the executable writes on past it). Named by behavior.
+	// all of it on top). Logged. Past the table's eight lines the
+	// executable writes on (FIX MPScoreTableBound: no more than eight).
+	// Named by behavior.
 	static void Fill_Score_Table();
 
 	// (?) The score screen (0x5C9720): the end score art of the player's

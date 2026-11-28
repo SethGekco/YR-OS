@@ -10,6 +10,7 @@
 // VERIFIES 0x79D110
 // VERIFIES 0x79D2F0
 // VERIFIES 0x77C9A0
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/wol.h"
 #include "w21w_fakes.h"
@@ -98,15 +99,16 @@ void TestBuddies()
 	WOL::Queue_Buddy_Ladders();
 	Check("no buddies: nothing", util.LadderLists.size() == 1 && WOL::LadderQueries.Count == 0);
 
-	// No utility object: the names still taken (deliberate guard).
-	WOL::Buddies.Insert(Wstring("Dan"), 0);
-	{
+	// No utility object: the names still taken (the executable asks
+	// through the null object: FIX WOLLadderQueriesNullNetUtil).
+	if constexpr (Fixes::Enabled) {
+		WOL::Buddies.Insert(Wstring("Dan"), 0);
 		WOL::INetUtil * const kept = WOL::NetUtil;
 		WOL::NetUtil = nullptr;
 		WOL::Queue_Buddy_Ladders();
 		WOL::NetUtil = kept;
+		Check("no utility: taken, not sent", WOL::LadderQueries.Count == 0 && util.LadderLists.size() == 1);
 	}
-	Check("no utility: taken, not sent", WOL::LadderQueries.Count == 0 && util.LadderLists.size() == 1);
 	WOL::Buddies.Clear();
 }
 

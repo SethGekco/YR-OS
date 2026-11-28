@@ -12,6 +12,7 @@
 // VERIFIES 0x7A9970
 #include "game/initialvalues.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -20,6 +21,7 @@
 #include "w20w_sinks.h"
 #include "w20w_strings.h"
 #include "w21w_fakes.h"
+#include "w24m_g1_standins.h" // a glyphless game font (FIX ChatTextFontNull)
 #include "wol/channelusers.h"
 #include "wol/dictionaries.h"
 #include "wol/eventsinks.h"
@@ -201,14 +203,19 @@ void TestFindPage(W20wSinks::ChatSink * sink)
 	sink->WOL::CChatEventSink::OnFind(0, &channel);
 	channel = Channel_Named(0x29, "Lob_41_3");
 	sink->WOL::CChatEventSink::OnFind(0, &channel);
-	channel = Channel_Named(0, "Lob_41_-1");
-	sink->WOL::CChatEventSink::OnFind(0, &channel);
-	Check("find page: the reasons, the lobbies, the channel names", FieldTexts == std::vector<std::u16string>{
-		u"page hidden", u"page offline", u"page nowhere", u"page offline", u"East 2", u"North", u"Lob_41_3",
-		u"Lob_41_-1"});
+	std::vector<std::u16string> expected{u"page hidden", u"page offline", u"page nowhere", u"page offline",
+		u"East 2", u"North", u"Lob_41_3"};
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLFindLobbyNegative: the executable reads the word before
+		// LobbyNames for a negative number.
+		channel = Channel_Named(0, "Lob_41_-1");
+		sink->WOL::CChatEventSink::OnFind(0, &channel);
+		expected.push_back(u"Lob_41_-1");
+	}
+	Check("find page: the reasons, the lobbies, the channel names", FieldTexts == expected);
 	UI::TopDialog = &Dialog;
 	sink->WOL::CChatEventSink::OnFind(0x40130, nullptr);
-	Check("find page not on top: nothing", FieldTexts.size() == 8 && Output.Items.empty());
+	Check("find page not on top: nothing", FieldTexts.size() == expected.size() && Output.Items.empty());
 	UI::DialogCount = 0;
 }
 

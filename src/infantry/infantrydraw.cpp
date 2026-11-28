@@ -17,6 +17,7 @@
 #include "mix/mixfileclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "super/lightningstorm.h"
 #include "super/nukeflash.h"
@@ -41,20 +42,27 @@ int Eighth(DirStruct const & facing)
 	return FacingEighths[(((static_cast<unsigned>(facing.Raw) >> 10) + 1) >> 1) & 0x1F];
 }
 
-// The locomotor's class id through IPersist (0x45AEA0, released by
-// 0x4B4D50) compared with `id`. The executable raises a COM error (with
-// E_POINTER when there is no locomotor or no answer, else the failed
-// query's result unless E_NOINTERFACE); here the class is then not `id`
-// (deliberate).
+// The locomotor's class id through IPersist (0x45AEA0, asked only of a
+// locomotor held; released by 0x4B4D50) compared with `id`. The executable
+// raises a COM error (with E_POINTER when there is no locomotor or no
+// answer, else the failed query's result unless E_NOINTERFACE).
 bool LocomotorIs(LocomotionClass * const & locomotor, ClassID const & id)
 {
-	if (locomotor == nullptr) {
-		return false;
-	}
 	LocomotionClass * persist = nullptr;
-	LocomotionClass::AssignPersist(&persist, &locomotor);
+	if (locomotor != nullptr) {
+		LocomotionClass::AssignPersist(&persist, &locomotor);
+	}
 	bool same = false;
-	if (persist != nullptr) {
+	bool asked = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryNullLocomotor, the executable raises a COM error
+		// (0x7DC720 with E_POINTER: a C++ exception nothing in the game
+		// catches) for a soldier without a locomotor, or whose locomotor
+		// does not answer the interface asked for; this takes no locomotor
+		// as one that does nothing (here: not the class asked for).
+		asked = persist != nullptr;
+	}
+	if (asked) {
 		ClassID got;
 		persist->GetClassID(&got); // IPersist slot 3
 		same = Platform_SameId(got, id);
@@ -73,10 +81,11 @@ ClassID const DropPodClass{0x4A582745u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0,
 // packs it the same way). The switch on the screen's colour mode has no
 // breaks: mode 2 ors three packings together, mode 1 the last two, any
 // other mode only the last (kept). The bytes are packed unmasked, so red
-// spills past bit 15 and green into red's bits (kept). Deliberate change:
-// the bits above the word are 0, where the executable ors in what its
-// address arithmetic and the mode's call left in the upper halves of its
-// registers (the drawing keeps only the word).
+// spills past bit 15 and green into red's bits (kept). Modelling: the
+// bits above the word are 0, where the executable ors in what its address
+// arithmetic and the mode's call left in the upper halves of its
+// registers; the drawing reads only the word (CC_Draw_Shape's blitters
+// take the tint as 16 bits), so no mod can see them.
 unsigned TintWord(int index)
 {
 	ColorStruct const & colour = RulesClass::Instance->ColorAdd[index]; // +0x1874, unchecked
@@ -123,13 +132,20 @@ int InfantryClass::DrawFrame() const
 
 	// The type the player sees: the disguise (slot 51, asked against
 	// allies) when the soldier is not clearly visible to the player (slot
-	// 272). Deliberate change: a disguise that is no infantry type, or
-	// none, keeps the own type (the executable reads its sequences
-	// whatever it is).
+	// 272), its sequences read whatever it is.
 	InfantryTypeClass const * art = Type; // +0x6C0
 	if (!IsClearlyVisibleTo(HouseClass::CurrentPlayer)) { // 0xA83D4C
 		ObjectTypeClass const * const disguise = GetDisguise(true);
-		if (disguise != nullptr && disguise->WhatAmI() == AbstractType::InfantryType) {
+		if constexpr (Fixes::Enabled) {
+			// FIX InfantryDisguiseNotInfantry: the executable reads the
+			// sequences (+0xE3C) of a disguise that is no infantry type
+			// (another type's word there, which this layout cannot
+			// reproduce) or through null for none; this keeps the own
+			// type then.
+			if (disguise != nullptr && disguise->WhatAmI() == AbstractType::InfantryType) {
+				art = static_cast<InfantryTypeClass const *>(disguise);
+			}
+		} else {
 			art = static_cast<InfantryTypeClass const *>(disguise);
 		}
 	}

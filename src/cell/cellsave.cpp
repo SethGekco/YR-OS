@@ -3,6 +3,7 @@
 
 #include "map/mapclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "runtime/vectorclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
@@ -33,9 +34,17 @@ long CellClass::Load(IStream * stream)
 		// operator new(0x18), VectorClass(0, nullptr) (0x488080), the
 		// vtable 0x7E44F4, growth 10, nothing in it.
 		FoggedObjects = new (std::nothrow) DynamicVectorClass<FoggedObjectClass *>();
-		// Deliberate: the count starts at 0 (the executable's stack slot
-		// is not set before a read that may give fewer bytes).
-		int count = 0;
+		// The count's stack slot is not set before a read that may give
+		// fewer bytes, as in the executable.
+		int count;
+		if constexpr (Fixes::Enabled) {
+			// FIX CellLoadFoggedCount: the executable reads the count into
+			// an uninitialized stack word, which keeps its garbage when the
+			// stream gives fewer than four bytes (C++ cannot reproduce that
+			// garbage; the default build leaves the word uninitialized);
+			// this starts it at 0.
+			count = 0;
+		}
 		long const read = stream->Read(&count, 4, nullptr); // slot 3 (+0x0C)
 		if (static_cast<int>(read) < 0) {
 			return read;

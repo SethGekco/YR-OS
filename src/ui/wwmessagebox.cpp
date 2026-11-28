@@ -5,6 +5,7 @@
 #include "game/globals.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "shell/gamewindow.h"
 #include "ui/titlepicture.h"
 #include "ui/ui.h"
@@ -27,7 +28,11 @@ int WWMessageBox::Process(WideChar const * message, WideChar const * button1, Wi
 {
 	int result = -1;
 	WWMouseClass * const mouse = WWMouseClass::Instance; // 0x887640
-	int const start = mouse != nullptr ? mouse->GetRefCount() : 0; // slot 10
+	// FIX MessageBoxMouseNull: the executable asks and moves the cursor
+	// count through WWMouseClass::Instance unchecked (null before WinMain
+	// makes the mouse); this leaves the cursor alone without one.
+	bool const haveMouse = !Fixes::Enabled || mouse != nullptr;
+	int const start = haveMouse ? mouse->GetRefCount() : 0; // slot 10
 	bool const hasMessage = Given(message);
 	bool const has1 = Given(button1);
 	bool const has2 = Given(button2);
@@ -60,7 +65,7 @@ int WWMessageBox::Process(WideChar const * message, WideChar const * button1, Wi
 		}
 		UI::FocusOnWindow(dialog); // 0x622800
 		if (buttons > 0) {
-			if (mouse != nullptr) {
+			if (haveMouse) { // FIX MessageBoxMouseNull
 				while (mouse->GetRefCount() != 0) { // slot 10
 					mouse->ShowCursor(); // slot 4
 				}
@@ -78,7 +83,7 @@ int WWMessageBox::Process(WideChar const * message, WideChar const * button1, Wi
 		}
 		UI::EndDialog(dialog); // 0x622720
 	}
-	if (mouse != nullptr) {
+	if (haveMouse) { // FIX MessageBoxMouseNull
 		while (start < mouse->GetRefCount()) {
 			mouse->HideCursor(); // slot 3
 		}
@@ -97,8 +102,14 @@ std::intptr_t WWMessageBox::DialogProc(void * dialog, unsigned message, std::uin
 		unsigned const notification = static_cast<unsigned>(wParam >> 16) & 0xFFFF;
 		int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
 		unsigned const id = static_cast<unsigned>(wParam) & 0xFFFF;
-		// Deliberate guard: see the header.
-		if (notification == 0 && answer != nullptr) {
+		bool store = notification == 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX MessageBoxAnswerNull: the executable writes the answer
+			// through the dialog's value unchecked; this sets nothing
+			// without one.
+			store = store && answer != nullptr;
+		}
+		if (store) {
 			if (id == 0x5AE) {
 				*answer = 0;
 			} else if (id == 1 || id == 2) {

@@ -26,6 +26,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "tube/tubeclass.h"
 #include "types/warheadtypeclass.h"
@@ -252,9 +253,13 @@ void TestOverlays()
 	Fresh();
 	Target().OverlayTypeIndex = 1;
 	Target().WallOwnerIndex = 0;
-	soldier->Weapons[0].WeaponType = nullptr;
-	CheckIs("a wall, unarmed: 7", Ask(), 7);
-	soldier->Weapons[0].WeaponType = gun;
+	// Unarmed, the executable reads the warhead through the missing
+	// weapon type (0x772AC0).
+	if constexpr (Fixes::Enabled) {
+		soldier->Weapons[0].WeaponType = nullptr;
+		CheckIs("a wall, unarmed: 7 (fix)", Ask(), 7);
+		soldier->Weapons[0].WeaponType = gun;
+	}
 	CheckIs("a wall, a gun that does not break walls: 7", Ask(), 7);
 	gun->Warhead = wallBuster;
 	CheckIs("a wall, a wall breaker, the soldier's own: 4", Ask(), 4);
@@ -275,11 +280,18 @@ void TestFriends()
 	unit->Type = unitType;
 	unit->Owner = me;
 	Motor * const motor = new Motor; // never deleted
+	// A locomotor at rest: without one the executable raises E_POINTER
+	// (0x7DC720); FIX InfantryNullLocomotor counts it as this one.
+	Motor * const still = new Motor; // never deleted
 
 	Fresh();
 	Into(*unit);
-	unit->Locomotor = nullptr;
 	unit->Destination = nullptr;
+	if constexpr (Fixes::Enabled) {
+		unit->Locomotor = nullptr;
+		CheckIs("a friendly unit without a locomotor: standing, 6 (fix)", Ask(), 6);
+	}
+	unit->Locomotor = still;
 	CheckIs("a friendly unit standing: 6", Ask(), 6);
 	unit->Destination = &world->At(9, 9);
 	unit->FrozenStill = false;
@@ -294,7 +306,7 @@ void TestFriends()
 	CheckIs("a friendly unit moving, not frozen: free", Ask(), 0);
 	motor->Moving = false;
 	CheckIs("a friendly unit with a locomotor at rest: 6", Ask(), 6);
-	unit->Locomotor = nullptr;
+	unit->Locomotor = still;
 	// Guarding it as an Area_Guard soldier: 7.
 	soldier->CurrentMission = Mission::Area_Guard;
 	soldier->ArchiveTarget = unit;
@@ -376,7 +388,7 @@ void TestFriends()
 	for (Other * mate : mates) {
 		mate->Type = type;
 		mate->Owner = me;
-		mate->Locomotor = nullptr;
+		mate->Locomotor = still;
 	}
 	Fresh();
 	Into(*mates[2]);
@@ -386,12 +398,17 @@ void TestFriends()
 	Target().OccupationFlags = 0x1C;
 	Target().InfantryOwnerIndex = 0;
 	CheckIs("three friends standing in the three spots: 6", Ask(), 6);
+	if constexpr (Fixes::Enabled) {
+		mates[1]->Locomotor = nullptr;
+		CheckIs("one of them without a locomotor: standing, 6 (fix)", Ask(), 6);
+		mates[1]->Locomotor = still;
+	}
 	mates[1]->Locomotor = motor;
 	motor->Moving = true;
 	CheckIs("one of them moving: 2", Ask(), 2);
 	motor->Moving = false;
 	CheckIs("its locomotor at rest: 6", Ask(), 6);
-	mates[1]->Locomotor = nullptr;
+	mates[1]->Locomotor = still;
 	Target().FirstObject = nullptr;
 	CheckIs("the three spots a friend's, nobody listed: 2", Ask(), 2);
 	Target().OccupationFlags = 0x0C;
@@ -412,6 +429,7 @@ void TestEnemies()
 	FakeUnit * const unit = new FakeUnit;               // never deleted
 	unit->Type = unitType;
 	unit->Owner = enemy;
+	unit->Locomotor = new Motor; // at rest; never deleted
 
 	Fresh();
 	Into(*unit);

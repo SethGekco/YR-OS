@@ -226,14 +226,15 @@ PaletteSchemeTable::~PaletteSchemeTable()
 	delete Names;  // +0x04, slot 0 with 1
 	delete Colors; // +0x08
 	// Every node, the walk of NextSchemeEntry inlined; each entry's value
-	// is looked up again by its key (FindSchemeNode inlined). The
-	// original reads through the null an entry not found again gives; one
-	// such is passed over here (deliberate).
+	// is looked up again by its key (FindSchemeNode inlined).
+	// FIX SchemeTableMissingEntry: the executable reads through the null
+	// an entry not found again gives (0x627414, a crash); this passes such
+	// an entry over.
 	HashIterator it;
 	for (SchemeEntry * entry = NextSchemeEntry(Palettes, &it); entry != nullptr;
 		entry = NextSchemeEntry(Palettes, &it)) {
 		SchemeNode ** const value = FindSchemeNode(Palettes, entry->Key);
-		SchemeNode * const node = value != nullptr ? *value : nullptr;
+		SchemeNode * const node = (!Fixes::Enabled || value != nullptr) ? *value : nullptr;
 		if (node != nullptr) {
 			node->DeleteSchemes(); // 0x626370
 			delete node; // 0x7C8B3D
@@ -567,16 +568,54 @@ template HSVColor VectorClass<HSVColor>::GetItem(int) const;
 template bool VectorClass<HSVColor>::SetCapacity(int, HSVColor *);
 // gamemd 0x6284A0 DynamicVectorClass<HSVColor>::SetCapacity(int, HSVColor *)
 template bool DynamicVectorClass<HSVColor>::SetCapacity(int, HSVColor *);
-// The colour searches (wave 22u). Deliberate change: the executable
-// compares each element through 0x5175D0 (`left` ECX, `right` EDX), whose
-// whole body is `jmp $` (EB FE): a search over a non-empty vector never
-// returns. Here each element is compared by its three bytes (the inline ==
-// of color/colorstruct.h, what HSV_Is_Equal answers), the answer the
-// searches stand for. The not-initialized quirk (0) of VectorClass's is kept.
+namespace {
+
+// The colour searches' comparison (0x5175D0, `left` ECX, `right` EDX),
+// whose whole body is `jmp $` (EB FE): it never returns (see FIX
+// HsvSearchHangs in 0x628410).
+bool Colours_Equal(HSVColor const & left, HSVColor const & right)
+{
+	if constexpr (Fixes::Enabled) {
+		return left == right;
+	} else {
+		Spin_Forever();
+	}
+}
+
+} // namespace
+
 // gamemd 0x628410 VectorClass<HSVColor>::FindItemIndex(HSVColor const &) const
-template int VectorClass<HSVColor>::FindItemIndex(HSVColor const &) const;
+template<>
+int VectorClass<HSVColor>::FindItemIndex(HSVColor const & item) const
+{
+	// FIX HsvSearchHangs: the executable compares each element through
+	// 0x5175D0, whose whole body is `jmp $`, so a search over a non-empty
+	// vector never returns (here and in 0x6285A0); this compares the three
+	// bytes (the inline == of color/colorstruct.h, what HSV_Is_Equal
+	// answers).
+	if (!IsInitialized) { // +0x0C; quirk kept: 0
+		return 0;
+	}
+	for (int i = 0; i < Capacity; ++i) {
+		if (Colours_Equal(Items[i], item)) { // 0x5175D0
+			return i;
+		}
+	}
+	return -1;
+}
+
 // gamemd 0x6285A0 DynamicVectorClass<HSVColor>::FindItemIndex(HSVColor const &) const
-template int DynamicVectorClass<HSVColor>::FindItemIndex(HSVColor const &) const;
+// (see FIX HsvSearchHangs in 0x628410)
+template<>
+int DynamicVectorClass<HSVColor>::FindItemIndex(HSVColor const & item) const
+{
+	for (int i = 0; i < Count; ++i) { // +0x10
+		if (Colours_Equal(Items[i], item)) { // 0x5175D0
+			return i;
+		}
+	}
+	return -1;
+}
 
 namespace {
 

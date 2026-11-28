@@ -10,6 +10,7 @@
 #include "graphics/shpstruct.h"
 #include "layer/logicclass.h"
 #include "linetrail/linetrail.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 #include "terraintype/terraintypeclass.h"
 #include "trigger/destroyedobjects.h"
@@ -602,10 +603,14 @@ CoordStruct * ObjectClass::AverageLocation(CoordStruct * result, DynamicVectorCl
 		y += object->Location.Y;
 		z += object->Location.Z;
 	}
-	if (count == 0) {
-		// Deliberate change: the original divides by zero here.
-		*result = CoordStruct{0, 0, 0};
-		return result;
+	if constexpr (Fixes::Enabled) {
+		// FIX ObjectAverageNoObjects: the executable divides by a count of
+		// 0 for an empty list (an integer divide error); this answers the
+		// zero coordinate.
+		if (count == 0) {
+			*result = CoordStruct{0, 0, 0};
+			return result;
+		}
 	}
 	result->X = x / count;
 	result->Y = y / count;
@@ -1633,10 +1638,11 @@ void ObjectClass::DropAsBomb()
 		return;
 	}
 	LocomotionClass * const locomotor = static_cast<FootClass *>(this)->Locomotor; // +0x674
-	// Deliberate change: the original raises a COM error (0x7DC720 with
-	// E_POINTER) for a foot without a locomotor; such a foot counts as
-	// standing still here.
-	if (locomotor == nullptr || !locomotor->Is_Moving()) { // ILocomotion slot 4
+	// FIX ObjectBombNoLocomotor: the executable raises a COM error
+	// (0x7DC720 with E_POINTER: a C++ exception nothing in the game
+	// catches) for a foot without a locomotor; this counts such a foot as
+	// standing still.
+	if ((Fixes::Enabled && locomotor == nullptr) || !locomotor->Is_Moving()) { // ILocomotion slot 4
 		CoordStruct const coords = Location; // +0x9C
 		UnmarkAllOccupationBits(coords);     // slot 61
 		return;
@@ -1886,8 +1892,12 @@ bool ObjectClass::IsTypeNamed(char const * name) const
 	// The executable pushes `name` before the GetType call (which leaves
 	// it on the stack) and it becomes IsNamed's argument.
 	ObjectTypeClass const * const type = GetType(); // slot 34
-	if (type == nullptr) {
-		return false; // deliberate: the original reads a null type
+	if constexpr (Fixes::Enabled) {
+		// FIX ObjectTypeNamedNullType: the executable reads the ID of a
+		// null type (an object without one); this answers false.
+		if (type == nullptr) {
+			return false;
+		}
 	}
 	return type->IsNamed(name); // 0x410A40
 }

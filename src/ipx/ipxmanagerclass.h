@@ -15,9 +15,9 @@ class IPXGlobalConnClass;
 // from YRpp (its leading underscores dropped). The class is not
 // polymorphic here (VTablePlaceholder): its slot functions are plain
 // members, called directly where the executable calls through the table
-// (one table, no class derives from it). The loops over Connection look
-// at no more than its seven slots (deliberate: the executable reads on
-// past them while NumConnections says so).
+// (one table, no class derives from it). The loops over Connection run
+// while NumConnections says so, reading on past its seven slots, as in
+// the executable (FIX IPXConnectionSlots: no more than the seven).
 class IPXManagerClass : public ConnManClass
 {
 public:
@@ -45,8 +45,9 @@ public:
 	// Stops listening when Listening (IPXConnClass::Close_Socket), then
 	// deletes the global channel, the second global connection, the
 	// multicast connection and the NumConnections connections (each
-	// through its slot 0 when there is one; no more than the seven slots
-	// here), every pointer nulled and NumConnections 0.
+	// through its slot 0 when there is one; on past the seven slots as
+	// NumConnections says, FIX IPXConnectionSlots stopping there), every
+	// pointer nulled and NumConnections 0.
 	~IPXManagerClass();
 
 	// (?) Sets the network up for a game (the name from the executable's

@@ -362,10 +362,9 @@ public:
 	// (?) The cameo of an object of kind `kind` and type index `index`
 	// forgets `factory`: StripClass::AbandonFactory on the strip of the
 	// tab the kind belongs in (GetObjectTabIdx's rule, inlined), whose
-	// answer is returned. Deliberate: nothing (false) for a kind of no
-	// tab, where the executable works on the memory before the first
-	// strip. Named by behavior; HouseClass::AbandonProduction calls it for
-	// the player.
+	// answer is returned. A kind of no tab works on the memory before the
+	// first strip (see FIX AbandonCameoNoTab, which answers false). Named
+	// by behavior; HouseClass::AbandonProduction calls it for the player.
 	bool AbandonCameo(AbstractType kind, int index, FactoryClass * factory);
 
 	// (YRpp: AddCameo) Adds a cameo of kind `kind` and type index `index`

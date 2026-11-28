@@ -8,6 +8,7 @@
 #include "graphics/surface.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
@@ -58,9 +59,14 @@ void BuildingLightClass::DrawIt(Point2D const * /*location*/, RectangleStruct co
 	int step = 0;
 	if (strayed >= inner) {
 		int const tenth = (rules.SpotlightMovementRadius - inner) / 10; // +0x788
-		// Deliberate guard (as GetStrayStep's): the original divides by
-		// a step of zero.
-		if (tenth != 0) {
+		bool divide = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX SpotlightDrawStrayStepZero: the executable divides by a
+			// step of zero (radii fewer than ten leptons apart: idiv, a
+			// division fault); this takes a stray step of 0 then.
+			divide = tenth != 0;
+		}
+		if (divide) {
 			step = (strayed - inner) / tenth;
 		}
 	}
@@ -138,12 +144,19 @@ void BuildingLightClass::DrawIt(Point2D const * /*location*/, RectangleStruct co
 	unsigned const endZ = static_cast<unsigned>(-TacticalClass::AdjustForZ(Location.Z + 0xFA));
 	unsigned const brightening = static_cast<unsigned>(0x4B - step * 6);
 	Surface * const surface = DSurface::Temp; // 0x887314
-	if (Line_In_Bounds(&start, &firstEnd, &DSurface::ViewBounds) && surface != nullptr) { // 0x7BC2B0
+	bool surfaced = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX SpotlightDrawNoTempSurface: the executable calls GetRect and
+		// DrawMultiplyingLine_AZ (slots 30, 14) through a null
+		// DSurface::Temp (a fault); this draws no beam then.
+		surfaced = surface != nullptr;
+	}
+	if (Line_In_Bounds(&start, &firstEnd, &DSurface::ViewBounds) && surfaced) { // 0x7BC2B0
 		RectangleStruct whole;
 		surface->DrawMultiplyingLine_AZ(surface->GetRect(&whole), &start, &firstEnd, brightening, startZ, endZ,
 			false); // slots 30, 14
 	}
-	if (Line_In_Bounds(&secondStart, &secondEnd, &DSurface::ViewBounds) && surface != nullptr) {
+	if (Line_In_Bounds(&secondStart, &secondEnd, &DSurface::ViewBounds) && surfaced) { // FIX SpotlightDrawNoTempSurface (as above)
 		RectangleStruct whole;
 		surface->DrawMultiplyingLine_AZ(surface->GetRect(&whole), &secondStart, &secondEnd, brightening, startZ,
 			endZ, false);

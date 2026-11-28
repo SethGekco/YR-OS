@@ -1437,9 +1437,9 @@ public:
 
 	// (?) While the house has an enemy (EnemyHouseIndex not -1), `super`
 	// is fired (Fire_SW with its index in Supers) at the zero cell.
-	// Deliberate guard: a weapon that is not in Supers fires nothing (the
-	// original passes index -1 on and reads before the array). Named by
-	// behavior; nothing in the executable calls it directly.
+	// A weapon that is not in Supers is fired at index -1 (Fire_SW reads
+	// before the list; the fix HouseFireAtEnemyNotOwned fires nothing).
+	// Named by behavior; nothing in the executable calls it directly.
 	void FireAtEnemy(SuperClass * super);
 
 	// (?) The AI's expectation of its enemy's forces: of the enemy house
@@ -1965,8 +1965,8 @@ public:
 	// handicap when a human controls it (IsHumanPlayer or
 	// IsInPlayerControl), Difficulty2 otherwise (AssignHandicap). Without
 	// any house one is made for every country and reads its section.
-	// Deliberate: a house that could not be made is skipped (the executable
-	// writes the name through null).
+	// A house that could not be made has its name written through null
+	// (the fix HouseListNoMemory skips it).
 	static void LoadFromINIList(CCINIClass * ini);
 
 	// (?) Color from the house's colour scheme: an index below 0 becomes

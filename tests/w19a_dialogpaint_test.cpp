@@ -22,6 +22,7 @@
 #include "platform/sleep.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -451,8 +452,16 @@ void TestPaintPicture()
 	Check(screen.Copies.empty() && element->CacheSurface == nullptr, "paint: nothing while NeedsControlImage is set");
 
 	// The picture made (16-bit, the client area's size); band 0 without
-	// the background picture copies nothing in; the picture onto the
-	// screen at the dialog's place.
+	// the background picture copies nothing in (FIX PaintNoPicture: the
+	// executable asks the missing picture its size through null, so the
+	// default build is lent one); the picture onto the screen at the
+	// dialog's place.
+	auto * const lent = new BSurface(300, 200);
+	if constexpr (!Fixes::Enabled) {
+		PCX::Entry lentEntry;
+		lentEntry.Surface = lent;
+		PCX::Instance.Pictures.Insert(Wstring("dbak6440.pcx"), lentEntry);
+	}
 	element->NeedsControlImage = 0;
 	int const made = CacheSurfaceCount;
 	Paint(handle);
@@ -466,6 +475,11 @@ void TestPaintPicture()
 	Paint(handle);
 	Check(Dialogs.Find(handle)->CacheSurface == picture && CacheSurfaceCount == made + 1, "paint: the picture kept");
 	FreeCacheSurface(handle);
+	if constexpr (!Fixes::Enabled) {
+		PCX::Entry lentOut;
+		PCX::Instance.Pictures.Remove(Wstring("dbak6440.pcx"), &lentOut);
+	}
+	delete lent;
 
 	// The background picture: its corner moved by half of what the screen
 	// is larger (323 - 300 = 23: 11; 190 is not larger than 200).

@@ -34,6 +34,9 @@ int WOL::LastLocaleQueryTime = 0;      // 0xB7617C
 // gamemd 0x7AD9D0 List<TUser>::Grow() (?)
 template bool WOL::List<WOL::TUser>::Grow();
 // gamemd 0x7ACA00 List<TUser>::Insert(TUser const &, int) (?)
+// FIX WOLListInsertNegative: the executable's insert (here, 0x7AE5D0,
+// 0x7ADB00, 0x7AD790 and the inline copies) takes a negative index as it
+// is and moves and writes elements before the block; this takes it as 0.
 template bool WOL::List<WOL::TUser>::Insert(WOL::TUser const &, int);
 // gamemd 0x7ACB90 List<TUser>::Get(TUser *, int) const (?)
 template bool WOL::List<WOL::TUser>::Get(WOL::TUser *, int) const;

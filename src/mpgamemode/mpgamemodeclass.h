@@ -80,8 +80,9 @@ public:
 	// (?) The first mode, null with none. Named by behavior.
 	static MPGameModeClass * FirstMode();
 	// The mode whose MPModeIndex (+0x28) is `modeIndex` (the executable
-	// takes it in ECX), the first such; null with none. Deliberate guard:
-	// a null entry (the original reads its +0x28) is passed over.
+	// takes it in ECX), the first such; null with none. A null entry's
+	// +0x28 is read through null as in the executable (FIX
+	// MPModeGetNullEntry: passed over).
 	static MPGameModeClass * Get(int modeIndex);
 
 	// (?) Every mode of the list deleted (slot 0 with 1, null entries
@@ -675,9 +676,9 @@ public:
 	// the campaign and the score screen null, the flag at +0x340 raised;
 	// then one CoopCampaignClass per campaign of COOPCAMPMD.INI
 	// (CoopCampaignINIClass::GetCount), each set to its campaign
-	// (SetCampaign) and added to Campaigns (deliberate: freed when the
-	// list cannot grow; the executable drops it). The executable takes the
-	// strings by address.
+	// (SetCampaign) and added to Campaigns (Modelling: freed when the list
+	// cannot grow, which allocation never makes it here; the executable
+	// drops it, a leak). The executable takes the strings by address.
 	MPCooperativeClass(WideWstring const & name, WideWstring const & tooltip, Wstring const & iniFilename,
 		Wstring const & mapFilter, bool aiAllowed, int index);
 	// The tests' mode: no campaigns read, the flag at +0x340 raised.
@@ -786,9 +787,11 @@ public:
 	// saved next map ("Map<n>" + ".MAP", IsSavedCampaignOver) found the
 	// same way adds TXT_COOP_USE_SAVE with that map as the data of the
 	// item after the last campaign's index, and SavedGameListed is raised.
-	// The first item selected (LB_SETCURSEL 0). Deliberate: no campaign
-	// name gives an empty map name (the executable formats an
-	// uninitialized pointer).
+	// The first item selected (LB_SETCURSEL 0). A campaign without a map
+	// name formats "(null).MAP" (GetMapName writes null first; the C
+	// library's text for it); a name row past the campaign list asks a
+	// word past the list as in the executable (FIX MPCoopTeamCampaignBound:
+	// no name; the "%s.MAP" text bounded, FIX MPCoopMapFileNameBound).
 	void DrawTeamDropdown(void * window, DynamicVectorClass<MPTeam *> * teams, MPTeam * team) override;
 
 	// Slot 20 (+0x50): the base's body (0x5D6540), called directly.
@@ -885,8 +888,10 @@ public:
 	// each saved node whose name is a house's (HouseClass::UIName,
 	// _wcsicmp; the saved node takes that house's index), a new node with
 	// its name, address (IPXAddressClass, through Get and Set), the text at
-	// +0x34, choices, flags, time and clan (not the house index); the
-	// session's count of such players (+0x314) is how many were put back.
+	// +0x34, choices, flags, time and clan (not the house index: the
+	// fields not copied are left as allocated (FIX MPCoopPutBackNodeZeroed:
+	// zeroed)); the session's count of such players (+0x314) is how many
+	// were put back.
 	void vt_entry_B0() override;
 
 	// Slot 45 (+0xB4): `result` 0; whether there is a campaign. The list
@@ -1009,16 +1014,17 @@ public:
 	// kept in the Saved fields. The observer flag cleared, no foundation
 	// and no building being placed (owner index -1), and the score
 	// table's column ScoreColumn set to -1 on its first four lines.
-	// `playerWins` only feeds the dropped log. Deliberate: without a
-	// campaign, or without its map name, the name is empty (the
-	// executable reads through the null campaign or an uninitialized
-	// pointer).
+	// `playerWins` only feeds the dropped log. Without its map name the
+	// campaign's map is "(null).MAP" (GetMapName writes null first; the C
+	// library's text for it); without a campaign the name is asked of null
+	// as in the executable (FIX MPCoopNextMapNullCampaign: no name).
 	void vt_entry_A0(unsigned playerWins) override;
 
 	// Slot 43 (+0xAC; mpcooperativeslots.cpp): the rematch. The game's
 	// service id, tournament and statistics flag cleared, ResultsSKU the
-	// product number, PlayerName this computer's nick (cut to 16 bytes,
-	// deliberate); OwnNode's address and name become the session's
+	// product number, PlayerName this computer's nick (strcpy unbounded as
+	// in the executable; FIX MPCoopNickBound: cut to its 16 bytes);
+	// OwnNode's address and name become the session's
 	// RouterAddress and host's name (id -1; both overwritten below by the
 	// kept ones), idxSide SavedSide. The
 	// Winsock interface's broadcast addresses forgotten (slot 12) and one
@@ -1039,8 +1045,10 @@ public:
 	// (NetShare::Pregame_Setup), both event queues emptied, the tool tips
 	// off, every connection deleted and, with a route server, its shutdown
 	// sent (when the second global connection exists) and the flag
-	// cleared. Deliberate guards: no Winsock interface or tool tip manager
-	// skips their calls; no ping past the eighth is read.
+	// cleared. A null Winsock interface or tool tip manager is called
+	// through and a ping past the eighth read, as in the executable (FIX
+	// MPCoopNoWinsockInterface, MPCoopNoToolTipManager: their calls
+	// skipped; FIX MPCoopPingsBound: no ping past the eighth).
 	void vt_entry_AC() override;
 
 	// (?) The campaign being played (made and deleted by the mode). Named

@@ -30,6 +30,7 @@
 #include "game/globals.h"
 #include "platform/perfcounter.h"
 #include "platform/time.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 
 #include <algorithm>
@@ -419,10 +420,15 @@ void TestClocks()
 	Audio::StartClock();
 	counter = 77;
 	Check("start: a counter of milliseconds", Audio::ClockCountsPerMs == 1 && Game::AudioGetTime() == 77);
-	// A frequency below 1,000 (the change): the clock at 0.
+	// A frequency below 1,000: no counts a millisecond (the clock would
+	// divide by zero).
 	frequency = 999;
 	Audio::StartClock();
-	Check("start: below 1,000 a second", Audio::ClockCountsPerMs == 0 && Game::AudioGetTime() == 0);
+	Check("start: below 1,000 a second", Audio::ClockCountsPerMs == 0);
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioClockZeroFrequency: the clock at 0.
+		Check("start: below 1,000 a second, the clock at 0", Game::AudioGetTime() == 0);
+	}
 	// No counter: the millisecond clock; the counts kept.
 	haveCounter = false;
 	Audio::ClockCountsPerMs = 42;

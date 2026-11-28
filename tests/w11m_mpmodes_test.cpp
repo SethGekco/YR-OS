@@ -12,6 +12,7 @@
 // the teams count their deletions.
 #include "mpgamemode/mpgamemodeclass.h"
 #include "mpgamemode/mpteam.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 
@@ -88,18 +89,22 @@ void TestModeList()
 	b.MPModeIndex = 1;
 	c.MPModeIndex = 3;
 	list->AddItem(&a);
-	list->AddItem(nullptr);
 	list->AddItem(&b);
 	list->AddItem(&c);
-	Check("count: four", MPGameModeClass::ModeCount() == 4);
+	Check("count: three", MPGameModeClass::ModeCount() == 3);
 	Check("first: the first", MPGameModeClass::FirstMode() == &a);
 	Check("get: by MPModeIndex, the first such", MPGameModeClass::Get(3) == &a);
-	Check("get: past a null entry", MPGameModeClass::Get(1) == &b);
+	Check("get: the second", MPGameModeClass::Get(1) == &b);
 	Check("get: missing", MPGameModeClass::Get(2) == nullptr && MPGameModeClass::Get(-1) == nullptr);
 	// A null first entry is answered as it is.
 	list->Items[0] = nullptr;
-	Check("first: a null first entry", MPGameModeClass::FirstMode() == nullptr && MPGameModeClass::ModeCount() == 4);
-	Check("get: now c", MPGameModeClass::Get(3) == &c);
+	Check("first: a null first entry", MPGameModeClass::FirstMode() == nullptr && MPGameModeClass::ModeCount() == 3);
+	// Get reads the index of a null entry through null in the executable;
+	// with the fix the entry is passed over.
+	if constexpr (Fixes::Enabled) {
+		Check("get: past a null entry (fix)", MPGameModeClass::Get(1) == &b && MPGameModeClass::Get(3) == &c
+			&& MPGameModeClass::Get(2) == nullptr && MPGameModeClass::Get(-1) == nullptr);
+	}
 	list->Count = 0;
 }
 

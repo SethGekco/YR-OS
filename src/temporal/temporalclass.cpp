@@ -1,6 +1,7 @@
 #include "temporal/temporalclass.h"
 
 #include "game/globals.h"
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "techno/technoclass.h"
 #include "trigger/triggerimage.h"
@@ -498,9 +499,10 @@ void TemporalClass::Update()
 				BuildingClass * const asBuilding = bunker->WhatAmI() == AbstractType::Building
 					? static_cast<BuildingClass *>(bunker)
 					: nullptr;
-				// Deliberate change: the executable calls ClearBunker on
-				// null when the linked object is not a building.
-				if (asBuilding != nullptr) {
+				// FIX TemporalBunkerNotBuilding: the executable calls
+				// ClearBunker on null when the linked object is not a
+				// building (a crash); this passes it over.
+				if (!Fixes::Enabled || asBuilding != nullptr) {
 					asBuilding->ClearBunker(); // 0x459470
 				}
 			}

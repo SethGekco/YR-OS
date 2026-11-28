@@ -54,9 +54,9 @@ public:
 	// on the ground LastMapCoords takes the cell, while in the air a type
 	// ConsideredAircraft joins the aircraft tracker; the type's
 	// ThreatAvoidanceCoefficient is copied; and a type with SensorsSight
-	// lays its sensors out (slot 314). Deliberate change: without a
-	// locomotor the executable raises E_POINTER; here those calls are
-	// skipped (and the locomotor counts as not ion sensitive).
+	// lays its sensors out (slot 314). Without a locomotor the executable
+	// raises E_POINTER; FIX FootUnlimboNoLocomotor in the body skips those
+	// calls (the locomotor counting as not ion sensitive).
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
 	// Slot 28 (+0x70): TechnoClass's answer, unless the middle of `cell`
@@ -109,9 +109,10 @@ public:
 	//                  passes the object's cell as the nearest cell;
 	//   any other      true, nothing ordered.
 	// The Enter, Capture, Repair, Sabotage and Move orders carry their
-	// destination in the cell parameter. Deliberate guards: a null object
-	// (read through in the executable) orders no Move (false) and is no
-	// building for the GuardArea sabotage.
+	// destination in the cell parameter. As in the executable, a null
+	// object is read through (its position, its kind); FIX
+	// FootClickNoObject in the body orders no Move for it (false) and
+	// takes it as no building for the GuardArea sabotage.
 	bool ObjectClickedAction(int action, ObjectClass * target, bool unknown) override;
 
 	// Slot 80 (+0x140): the player clicked `cell` with the foot selected
@@ -141,8 +142,10 @@ public:
 	//                   tube (the far end's ExitFace turned around);
 	//   any other       true, nothing ordered.
 	// The Move, Harvest, Capture, Enter, Sabotage and Patrol orders carry
-	// the cell in the cell parameter. Deliberate guard: a cell without a
-	// tube (read through in the executable) orders no EnterTunnel move.
+	// the cell in the cell parameter. As in the executable, a cell or exit
+	// without a tube is read through; FIX FootClickNoTube in the body
+	// orders no EnterTunnel move then, and FIX FootClickNoFlash makes no
+	// flash without a MoveFlash type.
 	bool CellClickedAction(int action, CellStruct * cell, CellStruct * cell2, bool unknown) override;
 
 	// (?) The cell a click on `cell` sends the foot to, into `result`
@@ -218,10 +221,13 @@ public:
 	// without a destination on flat ground under another cell's picture
 	// scatters; a piggy-back locomotor whose ride may end hands back the
 	// one beneath; EnterQueued unless phasing in; and the parasite inside
-	// runs its frame. Deliberate changes: a missing locomotor counts as
-	// not moving (the executable raises E_POINTER), a RadApplicationDelay
-	// or WalkRate of 0 is never due (a division by zero there), and a
-	// parasite without its own half is not called.
+	// runs its frame. As in the executable, a missing locomotor raises
+	// E_POINTER where it is asked whether it moves, a RadApplicationDelay
+	// or WalkRate of 0 divides by zero, a failed piggyback query other
+	// than E_NOINTERFACE raises, and a parasite without its own half is
+	// called through; FIX FootUpdateNoLocomotor, FootUpdateZeroRate,
+	// FootUpdatePiggyQuery and FootUpdateParasiteHalf in the body count it
+	// as not moving, never due, go on without it and skip the call.
 	void Update() override;
 
 	// Slot 245 (+0x3D4), also Aircraft's and Infantry's entry: the
@@ -282,8 +288,8 @@ public:
 	// Slot 205 (+0x334), YRpp ProceedToNextPlanningWaypoint (TechnoClass's
 	// entry, 0x459DE0, is `ret`): on a planning path (PlanningPathIdx not
 	// -1) the current player's path clicks the waypoint after
-	// WaypointIndex (ClickWaypoint). Deliberate change: a missing path
-	// does nothing (the original calls into it).
+	// WaypointIndex (ClickWaypoint). As in the executable, a missing path
+	// is called into; FIX FootNextNoPath in the body does nothing then.
 	void ProceedToNextPlanningWaypoint() override;
 
 	// Slot 162 (+0x288): TechnoClass's answer, but a CloakStop type is not
@@ -360,9 +366,9 @@ public:
 	// exit cell at height 0. Otherwise where the locomotor heads
 	// (ILocomotion slot 6, Head_To_Coord), or the foot's own position
 	// (slot 18) when that is the zero coordinate (0x8B3DA8). `docker` is
-	// not read. Deliberate change: without a locomotor the executable
-	// raises E_POINTER; here the foot counts as heading nowhere (its own
-	// position). The Unit, Infantry and Aircraft vtables hold this body.
+	// not read. Without a locomotor the executable raises E_POINTER; FIX
+	// FootHeadNoLocomotor in the body answers the foot's own position. The
+	// Unit, Infantry and Aircraft vtables hold this body.
 	CoordStruct * GetDestination(CoordStruct * result, TechnoClass * docker) const override;
 
 	// YRpp sub_4DA020: copies `*cell` into `*result` and answers `result`;
@@ -430,7 +436,8 @@ public:
 
 	// Slot 30 (+0x78), also the Unit and Infantry vtables' entry: the
 	// layer the locomotor says the object is in (ILocomotion slot 29).
-	// Ground without a locomotor, where the original raises a COM error.
+	// Without a locomotor the executable raises a COM error (E_POINTER);
+	// FIX FootLayerNoLocomotor in the body answers Ground then.
 	Layer InWhichLayer() const override;
 
 	// Slot 69 (+0x114): draws nothing (`ret 8`). AircraftClass's and
@@ -483,8 +490,9 @@ public:
 	// Slot 38 (+0x98): a vehicle or aircraft whose first radio link is a
 	// UnitRepair building less than 0x80 leptons away (3D, Math::sqrt,
 	// chopped) may be sold; otherwise ObjectClass's answer (no).
-	// Deliberate guard: an empty first link (the executable asks it
-	// unchecked when another link is held) is no building.
+	// As in the executable, an empty first link is asked its kind when
+	// another link is held; FIX FootSoldNoLink in the body takes it as no
+	// building.
 	bool CanBeSold() const override;
 
 	// Slot 104 (+0x1A0): with `control` set: for an owner the player
@@ -641,8 +649,8 @@ public:
 	// attacking (or about to) with a target. Then IsWaitingBlockagePath is
 	// cleared, the blockage timer runs the rules' BlockagePathDelay and
 	// the path-delay timer is restarted at 0. `unknown` is not read.
-	// Deliberate change: a foot without a locomotor skips the locomotor
-	// (the original raises a COM error).
+	// Without a locomotor the executable raises a COM error (E_POINTER);
+	// FIX FootDestinationNoLocomotor in the body skips the locomotor.
 	void SetDestination(AbstractClass * destination, bool unknown) override;
 
 	// Slot 289 (+0x484), wave 16b. Once only: false at once while
@@ -661,10 +669,10 @@ public:
 	// stand in the archive's cell heads for it (slot 288 with true), first
 	// queueing Move and dropping the archive unless area-guarding. Last
 	// the speed is set to 0 (slot 337): false.
-	// Deliberate changes: a COM failure of the piggyback query other than
-	// E_NOINTERFACE is raised in the original (0x7DC720); the piggyback is
-	// just not used here. A planning path that was never made is skipped
-	// (the original calls through the null pointer).
+	// As in the executable, a COM failure of the piggyback query other
+	// than E_NOINTERFACE is raised (0x7DC720), and a planning path that was
+	// never made is called through; FIX FootIdlePiggyQuery in the body
+	// does not use the piggyback then, FIX FootIdleNoPath skips the path.
 	bool EnterIdleMode(bool initial, bool unused) override;
 
 	// Slot 292 (+0x490), also Unit, Infantry and Aircraft's entry: puts
@@ -805,8 +813,9 @@ public:
 	// Slot 139 (+0x22C), Mission_Move: a foot with no destination whose
 	// locomotor has stopped and that has nothing queued enters idle mode
 	// (slot 289 with false, true) and answers 1; otherwise Rate x 900 plus
-	// 0 to 2. Deliberate change: no locomotor counts as stopped (the
-	// original raises a COM error). (UnitClass's own is 0x740A90,
+	// 0 to 2. Without a locomotor the executable raises a COM error
+	// (E_POINTER); FIX FootMissionMoveNoLocomotor in the body counts it as
+	// stopped. (UnitClass's own is 0x740A90,
 	// AircraftClass's 0x4166C0.)
 	int Mission_Move() override;
 

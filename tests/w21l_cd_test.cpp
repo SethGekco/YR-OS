@@ -28,6 +28,7 @@
 #include "platform/cd.h"
 #include "platform/disk.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "theme/themeclass.h"
 #include "ui/inputmanagerclass.h"
@@ -341,7 +342,10 @@ void TestDialog()
 	WWMouseClass * const savedMouse = WWMouseClass::Instance;
 	WWMouseClass::Instance = &pointer;
 	InputManagerClass * const savedInput = InputManagerClass::Instance;
-	InputManagerClass::Instance = nullptr;
+	// The executable pumps the input through the instance unchecked: one
+	// is lent (its pump finds no message to take).
+	static InputManagerClass input;
+	InputManagerClass::Instance = &input;
 
 	// Nothing found: the dialog; OK asks the drives again, cancel gives up.
 	ThemeClass::Instance.LastTheme = 6;
@@ -384,18 +388,28 @@ void TestDialog()
 	markerAfterDialog = 0;
 	Marker('R', false);
 
-	// The dialog straight away (slot 1), with no mouse.
-	WWMouseClass::Instance = nullptr;
-	mouse = nullptr;
-	cd.ResumeTheme = -1;
-	ThemeClass::Instance.LastTheme = 3;
-	dialogs = 0;
-	answers = {true};
-	Check("InsertCDDialog OK: true", cd.InsertCDDialog(123));
-	Check("InsertCDDialog: the last theme noted", cd.ResumeTheme == 3 && dialogs == 1);
-	answers = {false};
-	dialogs = 0;
-	Check("InsertCDDialog cancel: false, the theme cleared", !cd.InsertCDDialog(0) && cd.ResumeTheme == -1);
+	// The dialog straight away (slot 1), the cursor shown.
+	auto const straight = [&](char const * how) {
+		cd.ResumeTheme = -1;
+		ThemeClass::Instance.LastTheme = 3;
+		dialogs = 0;
+		answers = {true};
+		Check((std::string("InsertCDDialog OK: true, ") + how).c_str(), cd.InsertCDDialog(123));
+		Check((std::string("InsertCDDialog: the last theme noted, ") + how).c_str(), cd.ResumeTheme == 3 && dialogs == 1);
+		answers = {false};
+		dialogs = 0;
+		Check((std::string("InsertCDDialog cancel: false, the theme cleared, ") + how).c_str(),
+			!cd.InsertCDDialog(0) && cd.ResumeTheme == -1);
+	};
+	straight("a mouse");
+	if constexpr (Fixes::Enabled) {
+		// FIX CDDialogNoMouse and CDDialogNoInputManager: neither is
+		// called through null.
+		WWMouseClass::Instance = nullptr;
+		mouse = nullptr;
+		InputManagerClass::Instance = nullptr;
+		straight("no mouse, no input manager");
+	}
 
 	WWMouseClass::Instance = savedMouse;
 	InputManagerClass::Instance = savedInput;
@@ -521,6 +535,15 @@ int main()
 	Seam::Media_NoCD = false;
 	Platform::VolumeLabelHandler = Label;
 	W22aCD::Install([] { return Dialog(W22aCD::Text) ? 0x5C1 : 0x5C0; });
+	// The CD dialog shows the cursor and pumps the input through the mouse
+	// and the input manager unchecked (null ones fault in the executable):
+	// both lent for the whole test.
+	Mouse lentMouse;
+	static InputManagerClass lentInput;
+	WWMouseClass * const savedMouse = WWMouseClass::Instance;
+	InputManagerClass * const savedInput = InputManagerClass::Instance;
+	WWMouseClass::Instance = &lentMouse;
+	InputManagerClass::Instance = &lentInput;
 
 	TestForceAvailable();
 	TestLastDrive();
@@ -530,6 +553,8 @@ int main()
 	TestSwap();
 
 	W22aCD::Remove();
+	WWMouseClass::Instance = savedMouse;
+	InputManagerClass::Instance = savedInput;
 	Platform::VolumeLabelHandler = nullptr;
 	Platform::LogicalDriveStringsHandler = nullptr;
 	Platform::DriveTypeHandler = nullptr;

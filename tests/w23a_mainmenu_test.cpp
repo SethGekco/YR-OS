@@ -22,6 +22,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomstraw.h"
 #include "scenario/scenarioclass.h"
 #include "shell/msengine.h"
@@ -356,9 +357,11 @@ void TestProc()
 		&& Messages[1].Text == "***FATAL*** String Manager failed to initilazed properly 1.001");
 	// StandardWndProc's own answer comes first: WM_ERASEBKGND answers 1.
 	Check("proc: the standard procedure first", Game::MainMenuProc(&Dialog, 0x14, 0, 0) == 1);
-	// Deliberate guard: no value, nothing stored.
-	Value = 0;
-	Check("proc: no value", Game::MainMenuProc(&Dialog, 0x111, 0x683, 0) == 0);
+	if constexpr (Fixes::Enabled) {
+		// No value, nothing stored (the executable stores through null).
+		Value = 0;
+		Check("proc: no value (fix)", Game::MainMenuProc(&Dialog, 0x111, 0x683, 0) == 0);
+	}
 }
 
 } // namespace

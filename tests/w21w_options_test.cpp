@@ -5,9 +5,10 @@
 // ':'), then the players' part: each node's name, country, colour, start
 // and team (Random as -2), and in hexadecimal its row's first four node
 // address bytes, firewall word and +0x2FF8 word (0 for a node in no row;
-// rows matched by name without case, empty rows skipped), the last ','
-// made ':', then "@:" and the eight computer slots. No nodes: "@:" at
-// once. A long file name cut at the caller's 0x208 bytes (deliberate).
+// rows matched by name without case, empty rows skipped under the fixes),
+// the last ',' made ':', then "@:" and the eight computer slots. No nodes:
+// "@:" at once, and a long file name cut at the caller's 0x208 bytes (both
+// under the fixes only: WOLOptionsTextNoNodes, WOLOptionsTextBound).
 // The packing 0x7B82E0 is Wstring::PackedFromWide (a seam answered
 // "packed" until wave 22w): the expected texts carry its packing of the
 // description "Map!".
@@ -15,6 +16,7 @@
 // VERIFIES 0x77E430
 #include "game/gameoptionsclass.h"
 #include "ipx/ipxaddressclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
@@ -105,13 +107,17 @@ void TestOptions()
 	config.AISlots.Starts[0] = 4;
 	config.AISlots.Allies[0] = 5;
 
-	// No nodes: the players' part is "@:" and the slots.
+	// No nodes: the players' part is "@:" and the slots (FIX
+	// WOLOptionsTextNoNodes: the executable writes its ':' into the byte
+	// before OptionsPlayerText).
 	char text[0x208] = {};
-	WOL::Options_Text(text);
 	std::string const header = "12345,4,2,10000,5,1,0,1,1,0,3,1," + packed + ",4,1,7,map.yrm,:";
-	Check_Text("no nodes", text, header + "@:" + Slots);
-	Check_Text("no nodes: the players' part", WOL::OptionsPlayerText, "@:" + Slots);
-	Check("the description packed", !packed.empty() && std::string(text).find(packed) != std::string::npos);
+	if constexpr (Fixes::Enabled) {
+		WOL::Options_Text(text);
+		Check_Text("no nodes", text, header + "@:" + Slots);
+		Check_Text("no nodes: the players' part", WOL::OptionsPlayerText, "@:" + Slots);
+		Check("the description packed", !packed.empty() && std::string(text).find(packed) != std::string::npos);
+	}
 
 	// Three nodes: Me in row 0, Bob in row 2 (its row's node named "BOB"),
 	// Cy in no row; row 1 empty.
@@ -126,8 +132,15 @@ void TestOptions()
 	NodeNameType::Array.AddItem(&me);
 	NodeNameType::Array.AddItem(&bob);
 	NodeNameType::Array.AddItem(&cy);
+	// Without the fixes every row holds a node (the executable reads an
+	// empty row's name through null: FIX WOLOptionsTextNullRow), as the
+	// game's open slots do; a name no node has.
+	NodeNameType open{};
+	Name(open.Name, u"Open");
+	for (NodeNameType *& node : session.PlayerRowNodes) {
+		node = Fixes::Enabled ? nullptr : &open;
+	}
 	session.PlayerRowNodes[0] = &me;
-	session.PlayerRowNodes[1] = nullptr;
 	session.PlayerRowNodes[2] = &bobRow;
 	unsigned char const meNode[6] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
 	std::memcpy(session.unknown_2994[0].NodeAddress, meNode, sizeof(meNode));
@@ -141,13 +154,16 @@ void TestOptions()
 	Check_Text("players", text, header + players);
 	Check_Text("the players' part kept", WOL::OptionsPlayerText, players);
 
-	// A file name of 0x201 characters: the text cut at 0x207 characters.
-	std::memset(session.ScenarioFilename, 'a', 0x201);
-	session.ScenarioFilename[0x201] = 0;
-	std::memset(text, 0, sizeof(text));
-	WOL::Options_Text(text);
-	std::string const start = "12345,4,2,10000,5,1,0,1,1,0,3,1," + packed + ",4,";
-	Check("cut at the buffer", std::strlen(text) == 0x207 && std::string(text, start.size()) == start);
+	// A file name of 0x201 characters: the text cut at 0x207 characters
+	// (FIX WOLOptionsTextBound: the executable's sprintf writes past).
+	if constexpr (Fixes::Enabled) {
+		std::memset(session.ScenarioFilename, 'a', 0x201);
+		session.ScenarioFilename[0x201] = 0;
+		std::memset(text, 0, sizeof(text));
+		WOL::Options_Text(text);
+		std::string const start = "12345,4,2,10000,5,1,0,1,1,0,3,1," + packed + ",4,";
+		Check("cut at the buffer", std::strlen(text) == 0x207 && std::string(text, start.size()) == start);
+	}
 
 	NodeNameType::Array.Clear();
 	for (NodeNameType *& node : session.PlayerRowNodes) {

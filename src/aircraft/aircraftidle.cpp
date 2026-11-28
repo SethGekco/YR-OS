@@ -8,6 +8,8 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "locomotion/locomotionclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "team/teamclass.h"
 #include "types/technotypeclass.h"
 
@@ -97,12 +99,22 @@ void AircraftClass::SetDestination(AbstractClass * destination, bool unknown)
 			return;
 		}
 		if (pad->Type->UnitRepair || pad->Type->UnitReload) {
-			// Deliberate change: the original raises a COM error (0x7DC720
-			// with E_POINTER) for a missing locomotor (+0x674); here nothing
-			// is powered.
-			if (Locomotor != nullptr && !Locomotor->Is_Powered() // ILocomotion slot 24
-				&& !Owner->IonSensitivesShouldBeOffline()) { // +0x21C; 0x53A130
-				Locomotor->Power_On(); // ILocomotion slot 22
+			// A missing locomotor (+0x674) raises E_POINTER (0x7DC720).
+			bool power = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX AircraftPadNoLocomotor: the executable raises
+				// E_POINTER (0x7DC720, the game ends) for a missing
+				// locomotor; this powers nothing then.
+				power = Locomotor != nullptr;
+			}
+			if (power) {
+				if (Locomotor == nullptr) {
+					ComSupport::Issue_Error(ComSupport::PointerError);
+				}
+				if (!Locomotor->Is_Powered() // ILocomotion slot 24
+					&& !Owner->IonSensitivesShouldBeOffline()) { // +0x21C; 0x53A130
+					Locomotor->Power_On(); // ILocomotion slot 22
+				}
 			}
 			if (GetNthLink(0) == pad && GetNthLink(0) != target) { // 0x65AD30
 				SendToFirstLink(RadioCommand::NotifyUnlink);
@@ -253,10 +265,22 @@ RadioCommand AircraftClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 	default:
 		break;
 	}
-	// Deliberate change (twice below): the original raises a COM error
-	// (0x7DC720 with E_POINTER) for a missing locomotor (+0x674); here it
-	// counts as not moving (ILocomotion slot 4).
-	auto const moving = [this] { return Locomotor != nullptr && Locomotor->Is_Moving(); };
+	// A missing locomotor (+0x674) raises E_POINTER (0x7DC720) at each ask
+	// (ILocomotion slot 4, twice below).
+	auto const moving = [this] {
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftRadioNoLocomotor: the executable raises E_POINTER
+			// (0x7DC720, the game ends) for a missing locomotor; this counts
+			// it as not moving.
+			if (Locomotor == nullptr) {
+				return false;
+			}
+		}
+		if (Locomotor == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
+		return Locomotor->Is_Moving();
+	};
 	switch (command) {
 	case RadioCommand::NotifyUnloaded:
 		if (Type->Carryall && GetCurrentMission() == Mission::Move && IsTether) { // +0x6C4 +0xDFC; slot 97; +0x418
@@ -279,9 +303,16 @@ RadioCommand AircraftClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 						SendCommand(RadioCommand::NotifyUnlink, from);
 						return RadioCommand::AnswerPositive;
 					}
-					// Deliberate guard: the original deselects the first link
-					// without checking it is there.
-					if (TechnoClass * const link = GetNthLink(0)) { // 0x65AD30
+					// The first link is deselected unchecked.
+					TechnoClass * const link = GetNthLink(0); // 0x65AD30
+					bool deselect = true;
+					if constexpr (Fixes::Enabled) {
+						// FIX AircraftRadioNoLink: the executable deselects
+						// the first link without checking it is there (a
+						// call through null); this skips a missing one.
+						deselect = link != nullptr;
+					}
+					if (deselect) {
 						link->Deselect(); // slot 84
 					}
 				}

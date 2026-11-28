@@ -36,6 +36,8 @@
 // the disassembly.
 // VERIFIES 0x46FC00
 // VERIFIES 0x471420
+#include "w24m_g1_standins.h"
+#include "w24u_b_standins.h"
 #include "coopcamp/campscore.h"
 #include "coopcamp/coopcampdialog.h"
 #include "convert/bytepalette.h"
@@ -693,7 +695,8 @@ void Install()
 				std::string & line = Prints.back();
 				line = std::to_string(lParam) + line.substr(line.find(' '));
 			}
-			return 0;
+			// An item taller than the box: no whole row (w24m_g1_standins.h).
+			return message == 0x1A1 ? 1000 : 0;
 		}
 		if (message == 0x4E3) {
 			++MovieStarts;

@@ -12,6 +12,8 @@
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/randomizer.h"
 #include "trigger/tagclass.h"
@@ -21,13 +23,8 @@
 namespace {
 
 // Whether the locomotor says the foot is moving (ILocomotion slot 32,
-// Is_Moving_Now). Deliberate change: the executable raises E_POINTER
-// (0x7DC720) for a missing locomotor (+0x674); here the foot counts as
-// not moving.
-bool MovingNow(FootClass const & foot)
-{
-	return foot.Locomotor != nullptr && foot.Locomotor->Is_Moving_Now(); // +0x674
-}
+// Is_Moving_Now); defined below Update.
+bool MovingNow(FootClass const & foot);
 
 // A walk or idle frame may be counted: neither being warped out (slot 117)
 // nor phasing in (slot 118), and not held by a magnetron.
@@ -37,12 +34,8 @@ bool MayStep(FootClass const & foot)
 }
 
 // Whether `rate` frames have passed (the frame a multiple of it, signed
-// idiv). Deliberate change: a rate of 0 divides by zero in the executable
-// (a crash); here it is never time.
-bool Every(int rate)
-{
-	return rate != 0 && Unsorted::CurrentFrame % rate == 0; // 0xA8ED84
-}
+// idiv); defined below Update.
+bool Every(int rate);
 
 } // namespace
 
@@ -88,8 +81,8 @@ void FootClass::Update()
 	// player is renewed every 15 frames: the recorded sight taken back,
 	// the sight laid anew, and the shroud recomputed around the position
 	// from LastSightRange + 3 down to LastSightRange - 3 (from the middle
-	// when the height changed). Deliberate change for a missing locomotor:
-	// see MovingNow.
+	// when the height changed). The locomotor is asked first (a missing
+	// one raises: see MovingNow).
 	if (MovingNow(*this) && IsInAir() && Owner->IsAlliedWith(HouseClass::CurrentPlayer) // +0x21C; 0xA83D4C; 0x4F9A50
 		&& SightTimer.GetTimeLeft() == 0) { // +0x65C, inlined
 		vt_entry_48C(false, false, false, nullptr);   // slot 291
@@ -158,8 +151,9 @@ void FootClass::Update()
 	// held by a Pushy rocker, one of the type's MoveSound list starts if
 	// none plays, and it is kept for 3 more frames; otherwise the delay
 	// runs out (at once when falling or crashing) and the loop ends.
-	// Quirk kept: the Pushy test is the reverse of the one above. The
-	// locomotor test is MovingNow's deliberate change.
+	// Quirk kept: the Pushy test is the reverse of the one above. With no
+	// frame counted the locomotor is asked (MovingNow: a missing one
+	// raises).
 	bool const sounding = walked != WalkedFramesSoFar || MovingNow(*this);
 	if (sounding && !IsFallingDown && !IsCrashing // +0x8D; +0x425
 		&& !(DirectRockerLinkedUnit != nullptr && GetTechnoType()->Pushy)) { // +0x2A8; +0x692
@@ -260,9 +254,17 @@ void FootClass::Update()
 		void * found = nullptr;
 		long const result = Locomotor->QueryInterface(LocomotionClass::IID_IPiggyback, &found); // slot 0; 0x819088
 		piggy = static_cast<int>(result) < 0 ? nullptr : static_cast<IPiggyback *>(found);
-		// The original raises a COM error (0x7DC720) for a failure other
-		// than E_NOINTERFACE (0x80004002); no locomotor of the game fails
-		// so.
+		// A failure other than E_NOINTERFACE (0x80004002) raises a COM
+		// error (0x7DC720); no locomotor of the game fails so.
+		if constexpr (Fixes::Enabled) {
+			// FIX FootUpdatePiggyQuery: the executable raises a COM error
+			// (0x7DC720, the game ends) for a failed piggyback query other
+			// than E_NOINTERFACE; this goes on without the piggyback.
+		} else {
+			if (static_cast<int>(result) < 0 && result != static_cast<long>(0x80004002u)) {
+				ComSupport::Issue_Error(result);
+			}
+		}
 		if (piggy != nullptr && piggy->Is_Ok_To_End()) { // IPiggyback slot 5
 			if (Locomotor != nullptr) {
 				Locomotor->Release(); // slot 2
@@ -276,12 +278,57 @@ void FootClass::Update()
 	if (!IsWarpingIn()) { // slot 118
 		EnterQueued(); // 0x70D7E0, the answer dropped
 	}
-	// The parasite inside runs its frame (its slot 23). Deliberate guard:
-	// the original calls through ParasiteImUsing unchecked.
-	if (ParasiteEatingMe != nullptr && ParasiteEatingMe->ParasiteImUsing != nullptr) { // +0x694; +0x69C
-		ParasiteEatingMe->ParasiteImUsing->Update();
+	// The parasite inside runs its frame (its slot 23), its own half
+	// (+0x69C) called unchecked.
+	if (ParasiteEatingMe != nullptr) { // +0x694
+		bool run = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX FootUpdateParasiteHalf: the executable calls through the
+			// eater's ParasiteImUsing unchecked (a fault when it has none);
+			// this skips it then.
+			run = ParasiteEatingMe->ParasiteImUsing != nullptr;
+		}
+		if (run) {
+			ParasiteEatingMe->ParasiteImUsing->Update(); // +0x69C
+		}
 	}
 	if (piggy != nullptr) {
 		piggy->Release(); // IPiggyback slot 2
 	}
 }
+
+namespace {
+
+// A missing locomotor (+0x674) raises E_POINTER (0x7DC720) at each ask.
+bool MovingNow(FootClass const & foot)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX FootUpdateNoLocomotor: the executable raises E_POINTER
+		// (0x7DC720, the game ends) for a missing locomotor when it asks
+		// whether the foot moves; this counts it as not moving.
+		if (foot.Locomotor == nullptr) {
+			return false;
+		}
+	}
+	if (foot.Locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
+	return foot.Locomotor->Is_Moving_Now(); // +0x674
+}
+
+// RadApplicationDelay and WalkRate are divided by unchecked: a rate of 0
+// is a divide fault.
+bool Every(int rate)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX FootUpdateZeroRate: the executable divides the frame by a
+		// RadApplicationDelay or WalkRate of 0 (an integer divide fault);
+		// this makes such a rate never due.
+		if (rate == 0) {
+			return false;
+		}
+	}
+	return Unsorted::CurrentFrame % rate == 0; // 0xA8ED84
+}
+
+} // namespace

@@ -6,6 +6,7 @@
 #include "game/mainloop.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "ui/inputmanagerclass.h"
 
@@ -23,8 +24,7 @@ bool UI::InsertCDDialog(WideChar const * text)
 		Platform::Set_Window_Long(dialog, 8, reinterpret_cast<std::intptr_t>(&answer)); // 0x7E1470; DWL_USER
 		Platform::Show_Window(dialog, 1);       // 0x7E1498; SW_SHOWNORMAL
 		Platform::Set_Foreground_Window(dialog); // 0x7E14D0
-		// Deliberate guard: see FocusOnWindow.
-		if (InputManagerClass::Instance != nullptr) { // 0x87F770
+		if (!Fixes::Enabled || InputManagerClass::Instance != nullptr) { // 0x87F770 (see FIX UIFocusNoInputManager)
 			InputManagerClass::Instance->DoSomething(); // 0x54F720
 		}
 		while (answer < 0) {
@@ -51,8 +51,10 @@ std::intptr_t UI::InsertCDDialogProc(void * dialog, unsigned message, std::uintp
 	auto * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
 	if (message == 0x111) { // WM_COMMAND
 		int const id = static_cast<int>(wParam & 0xFFFF);
-		// Deliberate guard: the original stores through the value unchecked.
-		if (id >= 0x5C0 && id <= 0x5C1 && answer != nullptr) {
+		// FIX InsertCDAnswerNull: the executable stores the button through
+		// the dialog's value (0x623DA0) unchecked, through null for a dialog
+		// without one; this stores nothing then.
+		if (id >= 0x5C0 && id <= 0x5C1 && (!Fixes::Enabled || answer != nullptr)) {
 			*answer = id;
 		}
 	}

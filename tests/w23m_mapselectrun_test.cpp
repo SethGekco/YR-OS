@@ -20,6 +20,7 @@
 
 #include "graphics/surface.h"
 #include "housetype/housetypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "scenario/scenarioclass.h"
 #include "shell/msfont.h"
@@ -201,11 +202,15 @@ int main()
 	char const * const chosen = MapSelect::Map_Selection(&scenario);
 	Check("selection: the first choice", chosen == scenario.FileName
 		&& std::strcmp(scenario.FileName, "all02smd.map") == 0 && scenario.Stage == 1 && !ScenarioClass::WasGameSaved);
-	// A stage without a movie: the file stays.
-	scenario.SetFileName("ALL03SMD.MAP");
-	scenario.Stage = 2;
-	Check("selection: no movie, kept", MapSelect::Map_Selection(&scenario) == scenario.FileName
-		&& std::strcmp(scenario.FileName, "ALL03SMD.MAP") == 0 && scenario.Stage == 2);
+	// A stage without a movie (MapVQ "", which counts as one) and without
+	// choices: the executable reads Items[0] of the empty vector; FIX
+	// MapSelectRunNoChoice chooses nothing and the file stays.
+	if constexpr (Fixes::Enabled) {
+		scenario.SetFileName("ALL03SMD.MAP");
+		scenario.Stage = 2;
+		Check("selection: no choices, kept (fix)", MapSelect::Map_Selection(&scenario) == scenario.FileName
+			&& std::strcmp(scenario.FileName, "ALL03SMD.MAP") == 0 && scenario.Stage == 2);
+	}
 	MSFont::InstanceCount = saved;
 
 	Test_Wrap_Text();

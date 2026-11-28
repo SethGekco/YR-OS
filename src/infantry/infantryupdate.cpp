@@ -16,6 +16,7 @@
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/structures.h"
@@ -45,12 +46,21 @@ bool IsNowhere(CoordStruct const & coords)
 		&& coords.Z == InitialValues::g_a8f208;
 }
 
-// Whether the locomotor moves (ILocomotion slot 4). Deliberate change: a
-// missing locomotor is _com_issue_error(E_POINTER) (0x7DC720) in the
-// original; here it does not move.
+// Whether the locomotor moves (ILocomotion slot 4). A missing locomotor
+// is _com_issue_error(E_POINTER) (0x7DC720) in the executable.
 bool LocomotorMoves(LocomotionClass * locomotor)
 {
-	return locomotor != nullptr && locomotor->Is_Moving();
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryNullLocomotor, the executable raises a COM error
+		// (0x7DC720 with E_POINTER: a C++ exception nothing in the game
+		// catches) for a soldier without a locomotor, or whose locomotor
+		// does not answer the interface asked for; this takes no locomotor
+		// as one that does not move (no class, nothing done).
+		if (locomotor == nullptr) {
+			return false;
+		}
+	}
+	return locomotor->Is_Moving();
 }
 
 // The distance from `to` to `from` (0x41C230 then 0x41C380).
@@ -70,20 +80,22 @@ short CellOf(int leptons)
 // (0x7E9AC0).
 ClassID const JumpjetClass{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 
-// The locomotor's class id through IPersist (0x45AEA0, released by
-// 0x4B4D50) compared with `id`. Deliberate change: the executable raises a
-// COM error (E_POINTER when there is no locomotor or no answer, else the
-// failed query's result unless E_NOINTERFACE); here the class is then not
-// `id`.
+// The locomotor's class id through IPersist (0x45AEA0, asked only of a
+// locomotor held; released by 0x4B4D50) compared with `id`. The executable
+// raises a COM error: E_POINTER when there is no locomotor or no answer,
+// else the failed query's result unless E_NOINTERFACE.
 bool LocomotorIs(LocomotionClass * const & locomotor, ClassID const & id)
 {
-	if (locomotor == nullptr) {
-		return false;
-	}
 	LocomotionClass * persist = nullptr;
-	LocomotionClass::AssignPersist(&persist, &locomotor);
+	if (locomotor != nullptr) {
+		LocomotionClass::AssignPersist(&persist, &locomotor);
+	}
 	bool same = false;
-	if (persist != nullptr) {
+	bool asked = true;
+	if constexpr (Fixes::Enabled) {
+		asked = persist != nullptr; // FIX InfantryNullLocomotor, no answer is not `id`
+	}
+	if (asked) {
 		ClassID got;
 		persist->GetClassID(&got); // IPersist slot 3
 		same = Platform_SameId(got, id); // repe cmpsd over the 16 bytes
@@ -95,10 +107,10 @@ bool LocomotorIs(LocomotionClass * const & locomotor, ClassID const & id)
 // The tube helpers below are UnitClass::UpdateTube's (unit/unittube.cpp);
 // the executable inlines the same sequences in both.
 
-// The step `index` of `tube`: the table's word. Quirk kept: index 100 is
-// the word after the table, the step count. Deliberate guard: an index
+// The step `index` of `tube`: the table's word, read unbounded. Quirk
+// kept: index 100 is the word after the table, the step count; an index
 // outside the object (negative, once the signed char wrapped, or past
-// 100) reads as the end of the tube (-1).
+// 100) reads whatever lies there.
 int Face_At(TubeClass const & tube, int index)
 {
 	if (index >= 0 && index < 100) {
@@ -107,7 +119,11 @@ int Face_At(TubeClass const & tube, int index)
 	if (index == 100) {
 		return tube.FaceCount; // +0x1C0
 	}
-	return -1;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryTubeFaceBound (see UpdateTube: the end of the tube)
+		return -1;
+	}
+	return (&tube.Faces[0])[index]; // past the object: the executable's read, not its memory
 }
 
 // A cell's centre in leptons at height 0.
@@ -145,13 +161,21 @@ CoordStruct Move_Toward(CoordStruct const & from, int direction, int way, int cl
 // calls it for a soldier in a tunnel.
 void InfantryClass::UpdateTube()
 {
-	// Deliberate guard: the original indexes the tubes unchecked (its
-	// caller only asks for TubeIndex 0 or more).
-	if (TubeIndex < 0 || TubeIndex >= TubeClass::Array.Count) { // +0x684; 0x8B413C
-		return;
+	// The tubes are indexed unchecked (the caller only asks for TubeIndex 0
+	// or more).
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryTubeIndexBound: the executable indexes the tubes with
+		// TubeIndex unchecked; this does nothing for an index outside them.
+		if (TubeIndex < 0 || TubeIndex >= TubeClass::Array.Count) { // +0x684; 0x8B413C
+			return;
+		}
 	}
 	TubeClass const & tube = *TubeClass::Array.Items[TubeIndex];
 
+	// FIX InfantryTubeFaceBound: the executable reads the word at any index
+	// of the tube's table (memory around the tube, which this layout cannot
+	// reproduce); this reads an index outside the object as the end of the
+	// tube, -1 (Face_At).
 	if (Face_At(tube, TubeFaceIndex) != -1) { // +0x685
 		CoordStruct here;
 		GetCoords(&here); // slot 18
@@ -162,9 +186,16 @@ void InfantryClass::UpdateTube()
 		int const speed = Type->Speed; // +0x6C0; +0x678
 		int const enter = MapClass::Instance.GetZPos(Cell_Centre(tube.EnterCell)); // +0x24; 0x578080
 		int const exit = MapClass::Instance.GetZPos(Cell_Centre(tube.ExitCell));   // +0x28
-		// Deliberate guard: no steps climbs nothing (the original divides
-		// by zero).
-		int const climb = tube.FaceCount != 0 ? (exit - enter) / tube.FaceCount : 0; // +0x1C0
+		int climb = 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX InfantryTubeNoSteps: the executable divides by a step count
+			// of 0 (an integer divide fault); this climbs nothing.
+			if (tube.FaceCount != 0) {
+				climb = (exit - enter) / tube.FaceCount; // +0x1C0
+			}
+		} else {
+			climb = (exit - enter) / tube.FaceCount; // +0x1C0
+		}
 
 		if (distance > speed) {
 			int const face = Face_At(tube, TubeFaceIndex);
@@ -211,10 +242,10 @@ void InfantryClass::UpdateTube()
 			if (kind != AbstractType::Unit && kind != AbstractType::Infantry) {
 				continue;
 			}
-			// Deliberate change: a foot without a locomotor (a COM error
-			// in the original) is not moving.
+			// A foot without a locomotor is a COM error in the executable
+			// (FIX InfantryNullLocomotor: not moving).
 			LocomotionClass * const locomotor = static_cast<FootClass *>(object)->Locomotor; // +0x674
-			if (locomotor == nullptr || !locomotor->Is_Moving()) { // ILocomotion slot 4
+			if (!LocomotorMoves(locomotor)) { // ILocomotion slot 4
 				object->Scatter(CoordStruct{0, 0, 0}, true, true); // slot 93
 			}
 		}
@@ -233,9 +264,9 @@ void InfantryClass::UpdateTube()
 	CoordStruct placed = *cell->FindInfantrySubposition(&out, location, false, false, false);
 	placed.Z = MapClass::Instance.GetZPos(placed); // 0x578080
 	SetLocation(placed);
-	// Deliberate change: a missing locomotor (a COM error in the original)
-	// is skipped.
-	if (Locomotor != nullptr) {
+	// A missing locomotor is a COM error in the executable (FIX
+	// InfantryNullLocomotor: skipped).
+	if (!Fixes::Enabled || Locomotor != nullptr) {
 		Locomotor->Force_Immediate_Destination(Nowhere()); // ILocomotion slot 30
 		Locomotor->Stop_Movement_Animation();              // ILocomotion slot 43
 	}
@@ -273,10 +304,16 @@ void InfantryClass::UpdatePanic()
 		} else if (PanicDurationLeft >= 50 && !IsInDeploySequence()) {
 			// One standing with 50 or more goes down, unless a human
 			// player's soldier is on its way (a destination, or its
-			// locomotor moving) or it is a Fraidycat. Deliberate change: no
-			// owner (read unchecked, 0x50B730 on +0x21C) counts as a
-			// computer player's.
-			bool const human = Owner != nullptr && Owner->IsControlledByHuman(); // 0x50B730
+			// locomotor moving) or it is a Fraidycat. The owner (+0x21C) is
+			// read unchecked.
+			bool human = false;
+			if constexpr (Fixes::Enabled) {
+				// FIX InfantryNullOwner, a null owner asked whether a human
+				// controls it; no owner counts as a computer player's.
+				human = Owner != nullptr && Owner->IsControlledByHuman(); // 0x50B730
+			} else {
+				human = Owner->IsControlledByHuman();
+			}
 			bool const onItsWay = human && (Destination != nullptr || LocomotorMoves(Locomotor)); // +0x5A4; +0x674
 			if (!onItsWay && !Type->Fraidycat) { // +0xEBF
 				PlayAnim(Sequence::Down, false, false);
@@ -352,9 +389,9 @@ bool InfantryClass::UpdateVehicleTheft()
 	vehicle->GetCoords(&theirs);
 	GetCoords(&ours);
 	if (Apart(theirs, ours) < 0x200) {
-		// Deliberate change: a missing locomotor (_com_issue_error in the
-		// original) counts as going to the zero position.
-		if (Locomotor != nullptr && !IsNowhere(Locomotor->Destination())) { // ILocomotion slot 5
+		// A missing locomotor is _com_issue_error in the executable (FIX
+		// InfantryNullLocomotor: it counts as going to the zero position).
+		if ((!Fixes::Enabled || Locomotor != nullptr) && !IsNowhere(Locomotor->Destination())) { // ILocomotion slot 5
 			CoordStruct const going = Locomotor->Destination();
 			CoordStruct at;
 			vehicle->GetCoords(&at);
@@ -362,7 +399,7 @@ bool InfantryClass::UpdateVehicleTheft()
 				return false;
 			}
 		}
-	} else if (Locomotor != nullptr && !IsNowhere(Locomotor->Destination())) {
+	} else if ((!Fixes::Enabled || Locomotor != nullptr) && !IsNowhere(Locomotor->Destination())) { // FIX InfantryNullLocomotor
 		CoordStruct const going = Locomotor->Destination();
 		CoordStruct where;
 		CoordStruct const * const to = vehicle->GetDestination(&where, this);
@@ -476,11 +513,17 @@ void InfantryClass::UpdateFiring()
 	}
 	// A primary weapon slower than the rules' Incoming makes whatever
 	// stands in the target's cell scatter from the soldier (ignoring the
-	// mission). Deliberate change: a weapon slot without a weapon (read
-	// unchecked) does not.
+	// mission). The weapon type is read unchecked.
 	if (Target != nullptr) {
 		WeaponTypeClass const * const primary = GetWeapon(0)->WeaponType; // slot 254
-		if (primary != nullptr && primary->Speed < RulesClass::Instance->Incoming) { // +0xA8; +0x16C0
+		bool armed = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX InfantryFiringNoPrimary: the executable reads the speed of
+			// a primary slot without a weapon (null: a fault); this makes
+			// nothing scatter for it.
+			armed = primary != nullptr;
+		}
+		if (armed && primary->Speed < RulesClass::Instance->Incoming) { // +0xA8; +0x16C0
 			CoordStruct const from = Location; // +0x9C
 			CoordStruct at;
 			Target->GetCoords(&at); // slot 18
@@ -523,12 +566,17 @@ void InfantryClass::UpdateSequence()
 					% static_cast<unsigned>(Type->DeadBodies.Count)];
 				leave = true;
 			} else if (!Type->NotHuman) { // +0xEAD
-				// Deliberate change: an empty rules list (a division by
-				// zero in the original) leaves no body; the number is
-				// still drawn.
 				unsigned const pick = static_cast<unsigned>(ScenarioClass::Instance->Random.Random());
 				DynamicVectorClass<AnimTypeClass *> const & bodies = RulesClass::Instance->DeadBodies; // 0x8871E0; +0x120
-				if (bodies.Count > 0) {
+				bool picked = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX InfantryNoDeadBodies: the executable takes the draw
+					// modulo an empty [General] DeadBodies list (an integer
+					// divide fault); this leaves no body, the number still
+					// drawn.
+					picked = bodies.Count > 0;
+				}
+				if (picked) {
 					body = bodies.Items[pick % static_cast<unsigned>(bodies.Count)];
 					leave = true;
 				}
@@ -606,21 +654,30 @@ void InfantryClass::UpdateSequence()
 	}
 	// The sequence's sounds (SoundCount of them, from Sound1): each plays
 	// at Location when the stage has just stepped onto its frame (the
-	// frame modulo the count, at least 1). Deliberate change: no sequence
-	// (-1, read from before the array in the original) has no sounds, and
-	// at most the two sounds a sequence has are read (the original reads
-	// on into the next sequence for a larger count).
-	if (SequenceAnim == Sequence::Nothing) {
-		return;
+	// frame modulo the count, at least 1). Quirks kept: no sequence (-1)
+	// is read from before the array, and a SoundCount above two reads on
+	// into the next sequence's words (the sounds are pairs of words from
+	// +0x14 on; the sequences are nine words each, as in the executable).
+	int sounds = 2;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantrySequenceSoundsBound: the executable reads the words
+		// before the sequences for no sequence (-1: heap memory this cannot
+		// reproduce) and on into the next sequence for a SoundCount above
+		// two; this plays no sounds for no sequence and reads at most the
+		// two a sequence has.
+		if (SequenceAnim == Sequence::Nothing) {
+			return;
+		}
+	} else {
+		sounds = 0x7FFFFFFF;
 	}
-	SubSequenceStruct const & sub = Type->Sequence->Sequences[static_cast<int>(SequenceAnim)];
-	int const sounds[2][2] = {{sub.Sound1StartFrame, sub.Sound1Index}, {sub.Sound2StartFrame, sub.Sound2Index}}; // +0x14..+0x20
-	for (int i = 0; i < sub.SoundCount && i < 2; ++i) { // +0x10
+	int const * const sub = &Type->Sequence->Sequences[0].StartFrame + static_cast<int>(SequenceAnim) * 9; // +0xE3C
+	for (int i = 0; i < sub[4] && i < sounds; ++i) { // +0x10, the count read each round
 		if (Animation.HasChanged) { // +0xFC
-			int const frames = sub.CountFrames < 2 ? 1 : sub.CountFrames;
-			if (Animation.Value % frames == sounds[i][0]) {
+			int const frames = sub[1] < 2 ? 1 : sub[1]; // +0x04
+			if (Animation.Value % frames == sub[5 + i * 2]) { // +0x14 + 8 i
 				CoordStruct const at = Location; // +0x9C
-				VocClass::PlayAt(sounds[i][1], at, nullptr); // 0x7509E0
+				VocClass::PlayAt(sub[6 + i * 2], at, nullptr); // +0x18 + 8 i; 0x7509E0
 			}
 		}
 	}
@@ -672,9 +729,9 @@ void InfantryClass::UpdateMovement()
 
 	// The movement sequence. Not really moving (ILocomotion slot 42): Walk,
 	// Fly and Hover stop to Ready, Crawl to Prone, Swim to Tread.
-	// Deliberate change: a missing locomotor (_com_issue_error) is not
-	// moving.
-	if (Locomotor == nullptr || !Locomotor->Is_Really_Moving_Now()) {
+	// A missing locomotor is _com_issue_error in the executable (FIX
+	// InfantryNullLocomotor: not moving).
+	if ((Fixes::Enabled && Locomotor == nullptr) || !Locomotor->Is_Really_Moving_Now()) {
 		switch (SequenceAnim) { // +0x6C4
 		case Sequence::Walk:
 		case Sequence::Fly:
@@ -727,9 +784,9 @@ void InfantryClass::Update()
 		TemporalTargetingMe->Update(); // slot 23
 	}
 	if (IsWarpingIn() || (IsBeingWarpedOut() && IsImmobilized)) { // +0x27C
-		// Deliberate change: a missing locomotor is _com_issue_error
-		// (E_POINTER) in the original; here nothing is processed.
-		if (Locomotor != nullptr) { // +0x674
+		// A missing locomotor is _com_issue_error (E_POINTER) in the
+		// executable (FIX InfantryNullLocomotor: nothing processed).
+		if (!Fixes::Enabled || Locomotor != nullptr) { // +0x674
 			Locomotor->Process(); // ILocomotion slot 16
 		}
 		if (!IsAlive) { // +0x90

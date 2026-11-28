@@ -13,6 +13,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "super/superclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "w15u_memstorage.h"
@@ -453,14 +454,18 @@ void TestShips()
 		SwizzleManagerClass::Instance.Swizzles_Old.Count == 1 && Request(0, 0x70, &ship.Types[0])
 		&& ship.Types[0] == nullptr && ship.Types[2] == Fake<TechnoTypeClass>(0x71));
 	Clear_Swizzles();
-	for (TechnoTypeClass *& type : ship.Types) {
-		type = Fake<TechnoTypeClass>(0x80);
+	if constexpr (Fixes::Enabled) {
+		// Fixed (DropshipSwizzlePastFive): at most five (the executable
+		// goes on into TotalCost and past the ship).
+		for (TechnoTypeClass *& type : ship.Types) {
+			type = Fake<TechnoTypeClass>(0x80);
+		}
+		ship.TotalCost = 0x81;
+		ship.Count = 7;
+		ship.Swizzle_Types();
+		Check("ship: at most five (fixed)", SwizzleManagerClass::Instance.Swizzles_Old.Count == 5 && ship.TotalCost == 0x81);
+		Clear_Swizzles();
 	}
-	ship.TotalCost = 0x81;
-	ship.Count = 7;
-	ship.Swizzle_Types();
-	Check("ship: at most five (guard)", SwizzleManagerClass::Instance.Swizzles_Old.Count == 5 && ship.TotalCost == 0x81);
-	Clear_Swizzles();
 
 	alignas(DropshipStruct) unsigned char raw[sizeof(DropshipStruct)];
 	std::memset(raw, 0x5A, sizeof raw);

@@ -11,6 +11,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wintimer.h"
+#include "runtime/fixes.h"
 #include "session/netsharechat.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -100,9 +101,17 @@ void NetQueue::Propose_Kick(void * dialog, int slot)
 // gamemd 0x64A7B0 NetQueue::Paint_Bars(HWND) (?)
 void NetQueue::Paint_Bars(void * dialog)
 {
-	// The row count read each turn. Deliberate guard: at most the eight
-	// bars (the executable reads its control table on into the next one).
-	for (int i = 0; i < NodeNameType::Array.Count && i < 8; ++i) {
+	// The row count read each turn, unbounded: past the eight bars the
+	// executable reads its control table on into the next one.
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+		if constexpr (Fixes::Enabled) {
+			// FIX AbortBarsBound: the executable reads the bar ids of a
+			// ninth and later node past its table of eight (the next
+			// table's words); this draws at most eight.
+			if (i >= 8) {
+				break;
+			}
+		}
 		LTRBStruct box{};
 		UI::GetDisplayRect(Platform::Get_Dialog_Item(dialog, BarIds[i]), &box); // 0x7E14A8; 0x775690
 		RectangleStruct const whole{box.Left, box.Top, box.Right - box.Left, box.Bottom - box.Top};
@@ -111,10 +120,18 @@ void NetQueue::Paint_Bars(void * dialog)
 		if (session.GameMode != 1 && session.GameMode != 2) { // 0xA8B238
 			connection = IPXManagerClass::Instance.Connection_Index(NodeNameType::Array.Items[i]->HouseIndex); // 0x541040; +0x6F
 		}
-		// Deliberate guard: an unknown connection (-1) reads zeros (the
-		// executable reads the 0x18 bytes before WaitTimings).
+		// An unknown connection (-1) reads the 0x18 bytes before WaitTimings.
 		PlayerTiming const none{};
-		PlayerTiming const & timing = connection >= 0 && connection < 7 ? WaitTimings[connection] : none; // 0xAFA278
+		PlayerTiming const * timingAt = &WaitTimings[connection]; // 0xAFA278
+		if constexpr (Fixes::Enabled) {
+			// FIX AbortBarsUnknownConnection: the executable reads the
+			// record of connection -1 (the 0x18 bytes before WaitTimings,
+			// other data C++ cannot reproduce); this reads zeros.
+			if (connection < 0 || connection >= 7) {
+				timingAt = &none;
+			}
+		}
+		PlayerTiming const & timing = *timingAt;
 		unsigned elapsed = 0;
 		if (i != 0) {
 			elapsed = static_cast<unsigned>(WaitTicks) - static_cast<unsigned>(timing.RoundTrip); // 0xAFA418; +0x0C
@@ -159,12 +176,17 @@ void NetQueue::Paint_Bars(void * dialog)
 std::intptr_t NetQueue::Abort_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	int * const result = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
-	// Deliberate guard: without a value (DWL_USER 0) nothing is written
-	// (the executable writes through it).
+	// The value written through DWL_USER's pointer unchecked.
 	auto set_result = [result](int value) {
-		if (result != nullptr) {
-			*result = value;
+		if constexpr (Fixes::Enabled) {
+			// FIX AbortProcNoResult: the executable writes the result
+			// through DWL_USER's pointer unchecked (a fault without one);
+			// this writes nothing then.
+			if (result == nullptr) {
+				return;
+			}
 		}
+		*result = value;
 	};
 	SessionClass const & session = SessionClass::Instance;
 	switch (message) {

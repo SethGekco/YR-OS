@@ -7,6 +7,7 @@
 #include "graphics/surface.h"
 #include "platform/sleep.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "shell/msanim.h"
 #include "ui/inputmanagerclass.h"
@@ -25,9 +26,14 @@ bool MSEngine::RedrawPending = false; // 0x8A00A0 (zero-initialized data)
 MSSfx::MSSfx(char const * name, void const *)
 {
 	if (Audio::HasDevice()) { // 0x407000
-		// Deliberate guard: the original's _strdup faults on a null name
-		// (its only caller, MSEngine::Add_Sfx, passes none); null stays null.
-		Name = name != nullptr ? strdup(name) : nullptr; // 0x7D5408 _strdup
+		if constexpr (Fixes::Enabled) {
+			// FIX MSSfxNullName: the executable's _strdup faults on a null
+			// name (its only caller, MSEngine::Add_Sfx, passes none); this
+			// leaves null as null.
+			Name = name != nullptr ? strdup(name) : nullptr; // 0x7D5408 _strdup
+		} else {
+			Name = strdup(name); // 0x7D5408 _strdup
+		}
 	}
 }
 
@@ -255,10 +261,15 @@ void MSEngine::AddDirtyRect(RectangleStruct const * rect)
 			merged = RectangleStruct{left, top, right - left, bottom - top};
 		}
 	}
-	// Deliberate guard: with no storage at all (no rectangle kept and no
-	// capacity) the original writes the zero rectangle through a null
-	// pointer; nothing here.
-	if (DirtyRects.Items != nullptr) {
+	// With no storage at all (no rectangle kept and no capacity) the
+	// executable writes the zero rectangle through a null pointer.
+	bool stored = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX MSEngineDirtyNoStorage: the executable writes through the null
+		// vector of an engine with no storage; this writes nothing then.
+		stored = DirtyRects.Items != nullptr;
+	}
+	if (stored) {
 		DirtyRects.Items[best] = merged;
 	}
 }

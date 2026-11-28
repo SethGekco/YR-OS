@@ -18,6 +18,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "sidebar/sidebarclass.h"
 #include "tactical/tacticalclass.h"
@@ -26,6 +27,8 @@
 #include "ui/titlepicture.h"
 #include "ui/ui.h"
 #include "ui/wwmouseclass.h"
+
+#include <new>
 
 namespace {
 
@@ -44,20 +47,22 @@ void DeleteSurface(Surface *& slot)
 // surface and the game window; the cursor shapes (MOUSE.SHA, 0x82604C,
 // not as a shape file) become the cursor at frame 0, hot spot (0, 0)
 // (slot 1); the map's cursor is reset (MouseClass 0x5BDA80 and 0x5BDC80,
-// both with 0 and false) and the mouse shown (slot 4). Deliberate guards:
-// without a mouse (the allocation failed) the cursor is not given and the
-// mouse not shown (the original calls through null).
+// both with 0 and false) and the mouse shown (slot 4). Without a mouse
+// (the allocation failed) the executable calls through null (FIX
+// VideoModeMouseNull, named in ChangeVideoMode: nothing asked).
 void MakeMouse()
 {
-	WWMouseClass::Instance = new WWMouseClass(DSurface::Primary, Game::hWnd); // 0x887640; 0x887308, 0xB73550; 0x7B8730
+	// A failed allocation leaves null (0x7C8E17), the constructor not run.
+	WWMouseClass::Instance = new (std::nothrow) WWMouseClass(DSurface::Primary, Game::hWnd); // 0x887640; 0x887308, 0xB73550; 0x7B8730
+	bool const mouse = !Fixes::Enabled || WWMouseClass::Instance != nullptr; // FIX VideoModeMouseNull (named in ChangeVideoMode)
 	void * const shapes = MixFileClass::Retrieve("MOUSE.SHA", false); // 0x5B40B0
-	if (shapes != nullptr && WWMouseClass::Instance != nullptr) {
+	if (shapes != nullptr && mouse) {
 		Point2D const hotSpot{0, 0};
 		WWMouseClass::Instance->SetCursor(&hotSpot, static_cast<SHPStruct *>(shapes), 0); // slot 1
 	}
 	DisplayClass::Instance.SetCursor(0, false);    // the Map object 0x87F7E8; 0x5BDA80
 	DisplayClass::Instance.UpdateCursor(0, false); // 0x5BDC80
-	if (WWMouseClass::Instance != nullptr) {
+	if (mouse) {
 		WWMouseClass::Instance->ShowCursor(); // slot 4
 	}
 }
@@ -149,7 +154,11 @@ bool Game::ChangeVideoMode(int width, int height)
 	int const greenLeft = Drawing::GetGreenShiftLeft();   // 0x4BBC50
 	int const blueRight = Drawing::GetBlueShiftRight();   // 0x4BBC80
 	int const blueLeft = Drawing::GetBlueShiftLeft();     // 0x4BBC70
-	if (WWMouseClass::Instance != nullptr) { // deliberate guard (see the header)
+	// FIX VideoModeMouseNull: the executable hides and shows the cursor
+	// through the mouse unchecked (null when none was made or a new one
+	// could not be allocated); this asks nothing without one (here and in
+	// MakeMouse).
+	if (!Fixes::Enabled || WWMouseClass::Instance != nullptr) {
 		WWMouseClass::Instance->HideCursor(); // slot 3
 	}
 	Wait_Blit(); // 0x4A4830
@@ -219,7 +228,7 @@ bool Game::ChangeVideoMode(int width, int height)
 		OwnerDraw::UpdateControlPosition(dialog, &oldSize); // 0x60C4A0
 	}
 
-	if (WWMouseClass::Instance != nullptr) { // deliberate guard
+	if (!Fixes::Enabled || WWMouseClass::Instance != nullptr) { // FIX VideoModeMouseNull
 		WWMouseClass::Instance->ShowCursor(); // slot 4
 	}
 	return true;

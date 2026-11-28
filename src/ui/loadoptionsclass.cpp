@@ -14,6 +14,7 @@
 #include "platform/ime.h"
 #include "platform/wprintf.h"
 #include "runtime/crtrand.h"
+#include "runtime/fixes.h"
 #include "runtime/qsort.h"
 #include "text/convert.h"
 #include "text/strtrim.h"
@@ -282,9 +283,13 @@ std::intptr_t LoadOptionsClass::LoadDialogProc(void * dialog, unsigned message, 
 		unsigned const id = static_cast<unsigned>(wParam) & 0xFFFF;
 		unsigned const notification = static_cast<unsigned>(wParam) >> 16;
 		LoadOptionsClass * const self = OptionsOf(dialog);
-		// Deliberate guard: the original stores through the value unchecked.
-		if (self == nullptr) {
-			return 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX LoadDialogNullOptions: the executable stores through the
+			// window's value unchecked (null before the dialog's value is
+			// set); this stores nothing then.
+			if (self == nullptr) {
+				return 0;
+			}
 		}
 		if (id == 0x40F) {
 			if (notification == 0) {
@@ -310,10 +315,13 @@ std::intptr_t LoadOptionsClass::LoadDialogProc(void * dialog, unsigned message, 
 void LoadOptionsClass::SaveDialogCommand(void * dialog, int id, void * control, unsigned notification)
 {
 	LoadOptionsClass * const self = OptionsOf(dialog);
-	// Deliberate guard: the original reads and stores through the value
-	// unchecked.
-	if (self == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX SaveDialogNullOptions: the executable reads and stores
+		// through the window's value unchecked; this does nothing without
+		// one (also for the save dialog's 0x4DA).
+		if (self == nullptr) {
+			return;
+		}
 	}
 	if (id == 0x527) {
 		if (notification != 1) { // LBN_SELCHANGE
@@ -328,9 +336,16 @@ void LoadOptionsClass::SaveDialogCommand(void * dialog, int id, void * control, 
 		}
 		auto const * const entry = reinterpret_cast<FileEntryClass const *>(
 			Platform::Send_Message(control, 0x199, static_cast<std::uintptr_t>(selected), 0)); // LB_GETITEMDATA
-		// Deliberate guard: an item without an entry counts as not valid.
 		std::intptr_t text = 0;
-		if (entry != nullptr && entry->IsValid && !entry->IsWrongVersion) { // +0x1B4, +0x1B5
+		bool valid;
+		if constexpr (Fixes::Enabled) {
+			// FIX SaveDialogNullEntry: the executable reads an item without
+			// an entry through null; this counts it as not valid.
+			valid = entry != nullptr && entry->IsValid && !entry->IsWrongVersion;
+		} else {
+			valid = entry->IsValid && !entry->IsWrongVersion; // +0x1B4, +0x1B5
+		}
+		if (valid) {
 			text = reinterpret_cast<std::intptr_t>(entry->Name); // +0x000
 		} else {
 			text = reinterpret_cast<std::intptr_t>(self->Description); // +0x0C
@@ -369,7 +384,7 @@ std::intptr_t LoadOptionsClass::SaveDialogProc(void * dialog, unsigned message, 
 		SetListColumns(dialog, 0x527);
 	} else if (message == 0x4DA) {
 		LoadOptionsClass * const self = OptionsOf(dialog);
-		if (self != nullptr) { // deliberate guard, as above
+		if (!Fixes::Enabled || self != nullptr) { // FIX SaveDialogNullOptions
 			self->Result = 1;
 		}
 	}
@@ -388,7 +403,14 @@ std::intptr_t LoadOptionsClass::DeleteDialogProc(void * dialog, unsigned message
 		unsigned const id = static_cast<unsigned>(wParam) & 0xFFFF;
 		unsigned const notification = static_cast<unsigned>(wParam) >> 16;
 		LoadOptionsClass * const self = OptionsOf(dialog);
-		if (self != nullptr && notification == 0) { // deliberate guard, as above
+		if constexpr (Fixes::Enabled) {
+			// FIX DeleteDialogNullOptions: the executable stores through
+			// the window's value unchecked; this stores nothing without one.
+			if (self == nullptr) {
+				return 0;
+			}
+		}
+		if (notification == 0) {
 			if (id == 0x686) {
 				self->Result = 2;
 			} else if (id == 0x6C8) {
@@ -744,15 +766,17 @@ bool LoadOptionsClass::Process()
 				continue;
 			}
 			Platform::Show_Window(dialog, 0);
-			// Deliberate guard: without a mouse (the original calls through
-			// WWMouseClass::Instance) the cursor is left alone.
-			if (WWMouseClass::Instance != nullptr) {
+			bool const mouse = !Fixes::Enabled || WWMouseClass::Instance != nullptr;
+			if (mouse) {
+				// FIX LoadProcessMouseNull: the executable hides and shows
+				// the cursor through WWMouseClass::Instance unchecked; this
+				// leaves the cursor alone without a mouse.
 				WWMouseClass::Instance->HideCursor(); // 0x887640; slot 3
 			}
 			if (LoadMission(entry->Filename)) { // slot 1; +0x100
 				continue;
 			}
-			if (WWMouseClass::Instance != nullptr) {
+			if (mouse) {
 				WWMouseClass::Instance->ShowCursor(); // slot 4
 			}
 			Platform::Show_Window(dialog, 5); // SW_SHOW

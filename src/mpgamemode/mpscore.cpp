@@ -7,6 +7,7 @@
 #include "platform/wprintf.h"
 #include "runtime/pending.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
@@ -20,12 +21,13 @@ namespace {
 
 char const SourceFile[] = "D:\\ra2mdpost\\MPScore.cpp"; // 0x82FE24
 
-// swprintf (0x7CA564), cut at 127 characters.
+// swprintf (0x7CA564), unbounded (FIX MPScoreTimeTextBound: cut at 127
+// characters; see Format_Time).
 void Format(WideChar * out, WideChar const * format, ...)
 {
 	std::va_list args;
 	va_start(args, format);
-	Platform_Vswprintf(out, 128, format, args);
+	Platform_Vswprintf(out, Fixes::Enabled ? std::size_t{128} : static_cast<std::size_t>(-1) / 2, format, args);
 	va_end(args);
 }
 
@@ -70,6 +72,10 @@ void MPScore::Format_Time(WideChar * buffer, int seconds)
 	int const minutes = seconds / 60;
 	seconds -= minutes * 60;
 	WideChar const * const format = StringTable::LoadString("TXT_TIME_FORMAT_HOURS", nullptr, SourceFile, 0xD9); // 0x734E60, 0x81B2EC
+	// FIX MPScoreTimeTextBound: the executable swprintf's the string
+	// table's format into the caller's buffer unbounded (a long
+	// TXT_TIME_FORMAT_HOURS overruns it); this writes at most 127
+	// characters (Format).
 	Format(buffer, format, hours, minutes, seconds);
 }
 
@@ -84,11 +90,14 @@ void MPScore::Fill_Score_Table()
 		if (house == nullptr || house->Type->MultiplayPassive || house == HouseClass::Observer) { // +0x34 +0x1A6; 0xAC1198
 			continue;
 		}
-		// Deliberate: the executable has no bound here and writes a ninth
-		// line past the eight-line table (0xA8D1FC); houses past the eighth
-		// are left out instead.
-		if (session.ScoreCount >= 8) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX MPScoreTableBound: the executable has no bound here and
+			// writes a ninth line past the eight-line table (0xA8D1FC, on
+			// into the session's fields after it); this leaves houses past
+			// the eighth out.
+			if (session.ScoreCount >= 8) {
+				continue;
+			}
 		}
 		int const line = session.ScoreCount++;
 		CampaignScoreType & score = session.Scores[line]; // 0xA8D1FC + 0x70 each

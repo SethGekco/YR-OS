@@ -16,6 +16,7 @@
 #include "locomotion/jumpjetlocomotionclass.h"
 #include "locomotion/walklocomotionclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 
@@ -98,18 +99,20 @@ void TestRefused(InfantryTypeClass & jumper, InfantryTypeClass & walkerType, Cel
 		soldier.PathDirections[2] = 8;
 		Check("8 ends the count (two steps): changed over", soldier.InfantryClass::vt_entry_4F8() && made == 1);
 	}
-	Register(true);
-	{
-		// Without a destination the path is not counted.
+	if constexpr (Fixes::Enabled) {
+		// Without a destination the path is not counted; the executable
+		// then reads the null destination (a fault): FIX
+		// InfantryLandNoDestination does not send the walker.
+		Register(true);
 		FakeInfantry soldier;
 		Ready(soldier, jumper, nullptr);
 		int const four[5] = {0, 1, 2, 3, -1};
 		for (int i = 0; i < 5; ++i) {
 			soldier.PathDirections[i] = four[i];
 		}
-		Check("no destination, a long path: changed over", soldier.InfantryClass::vt_entry_4F8() && made == 1);
+		Check("no destination, a long path: changed over (fix)", soldier.InfantryClass::vt_entry_4F8() && made == 1);
 		Walker * const walker = static_cast<Walker *>(static_cast<WalkLocomotionClass *>(soldier.Locomotor));
-		Check("no destination: the walker is not sent (deliberate)", walker->Moves == 0);
+		Check("no destination: the walker is not sent (fix)", walker->Moves == 0);
 	}
 	Register(true);
 	{
@@ -133,20 +136,23 @@ void TestRefused(InfantryTypeClass & jumper, InfantryTypeClass & walkerType, Cel
 		Check("already piggybacking: false", !soldier.InfantryClass::vt_entry_4F8() && soldier.Locomotor == jumpjet
 			&& made == 0 && jumpjet->RefCount == 1);
 	}
-	{
-		// No locomotor: false (deliberate; the executable raises E_POINTER).
+	if constexpr (Fixes::Enabled) {
+		// No locomotor: E_POINTER in the executable; FIX
+		// InfantryNullLocomotor answers false.
 		FakeInfantry soldier;
 		soldier.Type = &jumper;
 		soldier.Destination = &cell;
-		Check("no locomotor: false", !soldier.InfantryClass::vt_entry_4F8() && soldier.Locomotor == nullptr && made == 0);
+		Check("no locomotor: false (fix)", !soldier.InfantryClass::vt_entry_4F8() && soldier.Locomotor == nullptr
+			&& made == 0);
 	}
-	Register(false);
-	{
-		// No walker can be made: false, the jumpjet kept (deliberate).
+	if constexpr (Fixes::Enabled) {
+		// No walker can be made: a COM error in the executable; FIX
+		// InfantryLandNoWalker answers false, the jumpjet kept.
+		Register(false);
 		FakeInfantry soldier;
 		JumpjetLocomotionClass * const jumpjet = Ready(soldier, jumper, &cell);
-		Check("no walker: false, the jumpjet kept", !soldier.InfantryClass::vt_entry_4F8() && soldier.Locomotor == jumpjet
-			&& jumpjet->RefCount == 1);
+		Check("no walker: false, the jumpjet kept (fix)", !soldier.InfantryClass::vt_entry_4F8()
+			&& soldier.Locomotor == jumpjet && jumpjet->RefCount == 1);
 	}
 }
 

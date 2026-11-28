@@ -11,6 +11,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
+#include "runtime/fixes.h"
 #include "session/netsharechat.h"
 #include "session/netsharelobby.h"
 #include "session/sessionclass.h"
@@ -62,12 +63,12 @@ int const ColorValues[9] = {
 	0x0DE2DD, 0x1919FF, 0xE2742A, 0x2ED13E, 0x19A0FF, 0xE6D732, 0xBD2895, 0xEB9AFF, 0x606060,
 };
 
-// A colour of that table. Deliberate guard: the executable indexes the
-// table unchecked (a seat's colour, a team), reading the words around it
-// for an index outside 0 to 8; 0 here.
+// A colour of that table, indexed unchecked as the executable does (a
+// seat's colour, a team): the words around the table for an index outside
+// 0 to 8 (see FIX WOLLobbyTeamColorBound and FIX WOLLobbySeatColorBound).
 int Color_Of(int index)
 {
-	return index >= 0 && index <= 8 ? ColorValues[index] : 0;
+	return ColorValues[index];
 }
 
 // swprintf (0x7CA564) into `out` (`capacity` characters; unbounded in the
@@ -103,13 +104,18 @@ typename Dictionary<Wstring, V>::Node * Walk(Dictionary<Wstring, V> const & tabl
 }
 
 // The ladder record of `key` in the active table, copied into `ladder`
-// (the 0x1B words): false when the table is empty or has none.
-// Deliberate guard: no table yet (ActiveLadders null) counts as an empty
-// one; the executable reads through the pointer.
+// (the 0x1B words): false when the table is empty or has none. The
+// executable reads the table through ActiveLadders unchecked, null before
+// a ladder table is chosen (see FIX WOLLobbyNoLadders).
 bool Find_Ladder(Wstring const & key, WOL::TLadder & ladder)
 {
 	Dictionary<Wstring, WOL::TLadder> const * const table = WOL::ActiveLadders; // 0xB77E0C
-	if (table == nullptr || table->Count == 0) {
+	if constexpr (Fixes::Enabled) {
+		if (table == nullptr) { // (see FIX WOLLobbyNoLadders)
+			return false;
+		}
+	}
+	if (table->Count == 0) {
 		return false;
 	}
 	Dictionary<Wstring, WOL::TLadder>::Node const * const node = Walk(*table, key); // next at +0x70
@@ -235,16 +241,18 @@ BSurface * Buddy_Picture(char const * name)
 
 // A quick lobby's shown name ("Lob_41_<n>"): the name of lobby n % 8
 // (LobbyNames, u"" for none), then, from n 8 on, " " and n / 8 + 1 (C
-// division and remainder; atol 0x7C9B72). Deliberate guard: a negative
-// number would read before LobbyNames in the executable; the lobby's own
-// name is shown then.
+// division and remainder; atol 0x7C9B72). A negative number reads the
+// word before LobbyNames in the executable (see FIX
+// WOLBuddyLobbyNegative).
 WideWstring Quick_Lobby_Name(char const * channel)
 {
 	long const number = std::atol(channel + 7); // 0x7C9B72
 	long const index = number % 8;
 	long const lobby = number / 8;
-	if (index < 0) {
-		return WideWstring(CharToWideRing(channel)); // 0x735120
+	if constexpr (Fixes::Enabled) {
+		if (index < 0) { // (see FIX WOLBuddyLobbyNegative)
+			return WideWstring(CharToWideRing(channel)); // 0x735120
+		}
 	}
 	WideWstring shown(WOL::LobbyNames[index]); // 0xB73E1C; 0x7B66D0
 	if (lobby != 0) {
@@ -264,11 +272,16 @@ void Show_Buddy_Game(WOL::TChannel const & game, NetShare::ListCell & status, Ne
 	NetShare::ListCell & password, NetShare::ListCell & observers, NetShare::ListCell & ping)
 {
 	using namespace WOL;
-	// Deliberate bound: the executable copies the extra information with
-	// strncpy (0x7C91D0) at most 128 bytes from the record copy's +0xE0,
-	// past its end for an unterminated field; here the field's 41 bytes.
-	char info[sizeof(game.exInfo) + 1] = {};
-	std::memcpy(info, game.exInfo, sizeof(game.exInfo));
+	// The extra information copied with strncpy (0x7C91D0) at most 128
+	// bytes from the record copy's +0xE0, past its end for an unterminated
+	// field (see FIX WOLBuddyGameInfoBound).
+	char info[0x80];
+	if constexpr (Fixes::Enabled) {
+		std::memset(info, 0, sizeof info); // (see FIX WOLBuddyGameInfoBound)
+		std::memcpy(info, game.exInfo, sizeof(game.exInfo));
+	} else {
+		std::strncpy(info, game.exInfo, 0x80); // 0x7C91D0
+	}
 	int version = 0;
 	int checks = 0;
 	int third = 0;
@@ -385,6 +398,10 @@ void WOL::Refresh_Buddy_List(void * dialog)
 				break;
 			}
 			if (where->type == 0 && std::strncmp(where->name, "Lob_41_", 7) == 0) { // 0x84A214; 0x7CA610
+				// FIX WOLBuddyLobbyNegative: the executable shows the name at
+				// LobbyNames[n % 8] for any number, the word before the table
+				// for a negative one (garbage C++ cannot reproduce); this shows
+				// the lobby's own name then (in Quick_Lobby_Name).
 				WideWstring const shown = Quick_Lobby_Name(where->name);
 				status.Cell->Label.Set(shown.PeekBuffer());
 			} else {
@@ -407,6 +424,11 @@ void WOL::Refresh_Buddy_List(void * dialog)
 				break;
 			}
 			TChannel const copy = *game; // 0x43 words
+			// FIX WOLBuddyGameInfoBound: the executable copies the extra
+			// information with strncpy, 128 bytes from the record copy's
+			// +0xE0, past the record for an unterminated field (garbage C++
+			// cannot reproduce); this copies the field's 41 bytes,
+			// terminated (in Show_Buddy_Game).
 			Show_Buddy_Game(copy, *status.Cell, *kind.Cell, *password.Cell, *observers.Cell, *ping.Cell);
 			color = 0xFFFF00;
 			break;
@@ -508,11 +530,19 @@ bool WOL::Can_Join_Game(TChannel const * channel, bool report, bool observer)
 	if (session.GameMode == 4 && (channel->reserved & 0x100) != 0 && PlayerSquadID < 1) { // 0xB77DE4
 		return fail("TXT_NO_CLAN", 0x686D); // 0x84CE18
 	}
-	// Deliberate bound: the executable copies the extra information
-	// (strcpy) into a 132-byte buffer up to its terminator, past the
-	// record's end for an unterminated field; here the field's 41 bytes.
-	char info[sizeof(channel->exInfo) + 1] = {};
-	std::memcpy(info, channel->exInfo, sizeof(channel->exInfo)); // +0xE0
+	// The extra information copied (strcpy, in line) into a 132-byte
+	// buffer up to its terminator.
+	char info[132];
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLCanJoinInfoBound: the executable's strcpy reads past the
+		// record's end for an unterminated field (and past the buffer for
+		// one longer than 131 characters); this copies the field's 41
+		// bytes, terminated.
+		std::memset(info, 0, sizeof info);
+		std::memcpy(info, channel->exInfo, sizeof(channel->exInfo)); // +0xE0
+	} else {
+		std::strcpy(info, channel->exInfo); // +0xE0
+	}
 	int version = 0;
 	int checks = 0;
 	int third = 0;
@@ -661,7 +691,15 @@ void WOL::Refresh_Lobby_Lists(int keep, bool flag)
 						}
 					}
 					cell->Label = WideWstring(CharToWideRing(narrow.PeekBuffer())); // 0x7B5400, 0x735120; 0x7B68E0
-					cell->Color = Color_Of(team); // 0x8316A8
+					if constexpr (Fixes::Enabled) {
+						// FIX WOLLobbyTeamColorBound: the executable reads the
+						// colour table 0x8316A8 at the team unchecked, the words
+						// around it for a team outside 0 to 8 (garbage C++
+						// cannot reproduce); this shows colour 0 then.
+						cell->Color = team >= 0 && team <= 8 ? Color_Of(team) : 0;
+					} else {
+						cell->Color = Color_Of(team); // 0x8316A8
+					}
 				}
 			}
 
@@ -681,6 +719,10 @@ void WOL::Refresh_Lobby_Lists(int keep, bool flag)
 					}
 				}
 			}
+			// FIX WOLLobbyNoLadders: the executable reads the active ladder
+			// table through ActiveLadders (0xB77E0C) at each rank looked up
+			// here and below, null before a ladder table is chosen; this
+			// finds no rank then (in Find_Ladder).
 			if (Find_Ladder(key, ladder)) {
 				Format(text, 0xB2, u"%s %d", Text("TXT_RANK", 0x1083), ladder.rung); // 0x84A788; +0x1C
 				cell->Text.Set(text);
@@ -828,9 +870,15 @@ void WOL::Refresh_Lobby_Lists(int keep, bool flag)
 		int mark = 0;
 		int side = 0;
 		if (place != -1) {
-			// Deliberate guard: a place past the 16 seats reads past the
-			// table in the executable; none here.
-			if (place < 16) {
+			bool seated = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLLobbySeatPlaceBound: the executable reads the seat
+				// of any place, past the 16 seats of 0xB76E40 from the
+				// seventeenth user on (garbage C++ cannot reproduce); this
+				// reads none then (side 0, no mark).
+				seated = place < 16;
+			}
+			if (seated) {
 				side = GameSeats[place].Side; // 0xB76E58
 				if (GameSeats[place].Accepted != 0) { // 0xB76E60
 					mark = 1;
@@ -852,11 +900,20 @@ void WOL::Refresh_Lobby_Lists(int keep, bool flag)
 		}
 		Platform::Send_Dialog_Item_Message(dialog, 0x53E, 0x4CC, static_cast<std::uintptr_t>(-1),
 			reinterpret_cast<std::intptr_t>(line)); // the row's index not kept
-		// The colour swatch, the rank the tooltip. Deliberate guard: a user
-		// with no place reads the word before the seats' table in the
-		// executable; colour 0 here.
+		// The colour swatch, the rank the tooltip.
 		cell->Kind = 4;
-		cell->Color = place >= 0 && place < 16 ? Color_Of(GameSeats[place].Color) : 0; // 0xB76E54
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLLobbySeatColorBound: the executable reads the colour of
+			// seat `place` unchecked (the word before the seats' table for
+			// no place, past it from the seventeenth) and the colour table
+			// 0x8316A8 at that index unchecked (garbage C++ cannot
+			// reproduce); this shows colour 0 then and for a colour outside
+			// 0 to 8.
+			int const color = place >= 0 && place < 16 ? GameSeats[place].Color : -1;
+			cell->Color = color >= 0 && color <= 8 ? Color_Of(color) : 0;
+		} else {
+			cell->Color = Color_Of(GameSeats[place].Color); // 0xB76E54
+		}
 		cell->Text.Set(Text("TXT_UNRANKED", 0x114C));
 		if (Find_Ladder(key, ladder)) {
 			Format(text, 0xB2, u"%s %d", Text("TXT_RANK", 0x114F), ladder.rung);
@@ -910,9 +967,14 @@ void WOL::Refresh_Lobby_Lists(int keep, bool flag)
 		// The ping (the net-util object's average for the user's address,
 		// negative 0); none on this player's own row (kind 0).
 		int ping = 0;
-		// Deliberate guard: the executable calls through a null NetUtil.
-		if (NetUtil != nullptr) { // 0xAC1170
-			NetUtil->GetAvgPing(user.ipaddr, &ping); // slot +0x20; +0x18
+		bool haveNetUtil = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLLobbyPingNullNetUtil: the executable calls through a
+			// null NetUtil (0xAC1170); this leaves the ping 0.
+			haveNetUtil = NetUtil != nullptr;
+		}
+		if (haveNetUtil) {
+			NetUtil->GetAvgPing(user.ipaddr, &ping); // 0xAC1170, slot +0x20; +0x18
 		}
 		if (ping < 0) {
 			ping = 0;
@@ -977,9 +1039,13 @@ void WOL::Remove_Buddy(Wstring const & name)
 	TUser user;
 	std::memset(static_cast<void *>(&user), 0, sizeof(user)); // 0x6C bytes zeroed (rep stosd)
 	std::strncpy(user.name, name.PeekBuffer(), 9); // 0x7C91D0; 0x7B5440
-	// Deliberate change: no chat object asks nothing (the executable calls
-	// through 0xAC116C unchecked).
-	if (Chat != nullptr) {
+	bool haveChat = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLRemoveBuddyNullChat: the executable calls through a null
+		// chat object (0xAC116C); this asks nothing then.
+		haveChat = Chat != nullptr;
+	}
+	if (haveChat) {
 		Chat->RequestBuddyDelete(&user); // 0xAC116C, slot +0xE4
 	}
 }

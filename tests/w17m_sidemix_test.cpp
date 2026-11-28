@@ -35,6 +35,7 @@
 #include "ui/ownerdraw.h"
 #include "ui/shapebuttonclass.h"
 #include "w18a_sideart.h"
+#include "w24l_passcipher.h"
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -240,6 +241,9 @@ void TestSides()
 
 int main()
 {
+	// The archives are read through the Blowfish straw: a cipher class must
+	// be registered (the executable raises without one, 0x437F50).
+	W24lPassCipher::Register();
 	MixFileClass::ArchiveKey.BitPrecision = 64;
 	unsigned int const modulus[3] = {1, 0, 1};
 	unsigned int const exponent = 1;

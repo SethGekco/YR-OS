@@ -1,6 +1,7 @@
 #include "saveload/cstreamclass.h"
 
 #include "locomotion/locomotionclass.h"
+#include "runtime/fixes.h"
 #include "runtime/lzo.h"
 
 #include <cstring>
@@ -17,10 +18,9 @@ bool Failed(long result)
 	return static_cast<int>(result) < 0;
 }
 
-// The packed buffer's size. Deliberate change: the executable allocates
-// 0x10000 bytes, which a block that does not pack (LZO adds up to a
-// sixteenth, 64 and the end marker) overruns; here the buffer has LZO's
-// bound for a block.
+// LZO's bound for a packed block: the packed buffer's size with FIX
+// CStreamPackedCapacity (see the constructor; 0x10000 bytes in the
+// executable).
 constexpr unsigned long PackedCapacity = LZO::Worst_Size(CStreamClass::BlockSize);
 
 void Put32(unsigned char * bytes, int value)
@@ -48,11 +48,21 @@ CStreamClass::CStreamClass()
 	, Writing(false)
 	, Available(0)
 	, Buffer(new unsigned char[BlockSize])            // operator new (0x7C8E17), 0x10000
-	, Packed(new unsigned char[PackedCapacity])       // 0x10000 in the executable (see PackedCapacity)
-	, Work(new unsigned char[LZO::WorkSize])          // 0x10000: 0x4000 32-bit pointers
+	, Packed(nullptr)
+	, Work(nullptr)
 	, PackedSize(0xFFFF)
 	, BlockLength(0) // not set by the executable (the allocator's memory)
 {
+	unsigned long packed = 0x10000; // operator new (0x7C8E17)
+	if constexpr (Fixes::Enabled) {
+		// FIX CStreamPackedCapacity: the executable's packed buffer has
+		// 0x10000 bytes, which a block that does not pack (LZO adds up to a
+		// sixteenth, 64 and the end marker) overruns when it is packed or
+		// read back; this gives it LZO's bound for a block.
+		packed = PackedCapacity;
+	}
+	Packed = new unsigned char[packed];
+	Work = new unsigned char[LZO::WorkSize]; // 0x10000: 0x4000 32-bit pointers
 }
 
 // gamemd 0x4A2880 CStreamClass::~CStreamClass()
@@ -216,12 +226,16 @@ long CStreamClass::Read(void * buffer, unsigned long count, unsigned long * read
 		if (got != 8) {
 			return Fail;
 		}
-		// Deliberate change: a header the buffers cannot take (more packed
-		// bytes than the packed buffer holds, or a block longer than
-		// 0x10000) fails; the original reads or copies past its buffers.
-		if (PackedSize < 0 || static_cast<unsigned long>(PackedSize) > PackedCapacity || BlockLength < 0
-			|| BlockLength > BlockSize) {
-			return Fail;
+		if constexpr (Fixes::Enabled) {
+			// FIX CStreamHeaderBound: the executable takes any header: more
+			// packed bytes than the packed buffer holds are read past it,
+			// a block longer than 0x10000 copied out from past the block
+			// buffer (C++ cannot reproduce what lies there); this fails
+			// such a header.
+			if (PackedSize < 0 || static_cast<unsigned long>(PackedSize) > PackedCapacity || BlockLength < 0
+				|| BlockLength > BlockSize) {
+				return Fail;
+			}
 		}
 		result = Stream->Read(Packed, static_cast<unsigned long>(PackedSize), &got);
 		if (Failed(result)) {

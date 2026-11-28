@@ -253,8 +253,10 @@ void FreeNetworkAndPlaceholders();
 // and the sidebar redrawn (2). Every dialog on the dialog stack, top
 // first, frees its picture (OwnerDraw::FreeCacheSurface) and is laid out
 // for the new size from the old (UpdateControlPosition). The mouse is
-// shown (slot 4) and the answer is true. Deliberate guards: a missing mouse
-// is neither hidden nor shown (the original calls through null).
+// shown (slot 4) and the answer is true. Kept: the mouse is hidden and
+// shown through its pointer unchecked, as the executable does (a missing
+// mouse, or one that could not be made, faults) (FIX VideoModeMouseNull:
+// nothing asked of a missing one; the body in videomode.cpp).
 bool ChangeVideoMode(int width, int height);
 
 // (?) The free space of the current directory's disk in KB

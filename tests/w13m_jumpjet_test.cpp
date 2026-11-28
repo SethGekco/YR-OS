@@ -11,6 +11,7 @@
 // beach. The crush sound is not heard (VocClass::Array is empty here).
 #include "w10a_world.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "aircraft/aircrafttrackerclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -150,6 +151,7 @@ struct BasicRig
 	TechnoArrayGuard Guard;
 	Faller<Object> Unit;
 	JumpjetLocomotionClass Loco;
+	LentLocomotor Lent{Unit}; // the unit's own layer (asked when submitted): the ground
 };
 
 struct Rig : BasicRig<FakeUnit>

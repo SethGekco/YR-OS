@@ -141,6 +141,9 @@ void TestTerrainInit()
 	TerrainTypeClass::Init(1);
 	Check("terrain: no file, no image", themed.Image == nullptr && !themed.ImageAllocated);
 	std::remove("W17ATRE.DES");
+	// The destructor frees Image (see FIX TerrainImageNotFreed): the
+	// static picture must not reach it.
+	plain.Image = nullptr;
 }
 
 // The ring of last events and the hotkey timers.

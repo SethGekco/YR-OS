@@ -14,6 +14,7 @@
 #include "fakes.h"
 #include "w12a_typerules.h"
 
+#include "aircrafttype/aircrafttypeclass.h"
 #include "alphashape/alphashapeclass.h"
 #include "beacon/beaconclass.h"
 #include "bounce/bounceclass.h"
@@ -307,7 +308,12 @@ int main()
 		factory.PointerExpired(&product, true);
 		Check("and forgets one that did", factory.Object == nullptr);
 
+		// A type that is no missile (the executable takes a null type for
+		// one, the rules' V3Rocket and DMisl being null, and asks its
+		// locomotor).
+		AircraftTypeClass planeType;
 		FakeAircraft plane;
+		plane.Type = &planeType;
 		Check("an aircraft is strange while on the floor (not placed: false)", !plane.IsStrange());
 	}
 

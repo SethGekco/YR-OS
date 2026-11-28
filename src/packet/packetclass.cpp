@@ -2,6 +2,7 @@
 #include "packet/packetclass.h"
 
 #include "platform/byteorder.h"
+#include "runtime/fixes.h"
 
 #include <cstring>
 
@@ -141,9 +142,9 @@ bool PacketClass::Get_Field(char const * id, void * data, int & length)
 		if (static_cast<int>(field->Size) < count) { // signed
 			count = field->Size;
 		}
-		// Deliberate guard: a negative length (a copy of that many bytes
-		// as unsigned in the original) copies nothing.
-		if (count > 0) {
+		// FIX PacketFieldNegativeLength: the executable copies a negative
+		// length as that many bytes unsigned (a crash); this copies nothing.
+		if (!Fixes::Enabled || count > 0) {
 			std::memcpy(data, field->Data, static_cast<unsigned>(count));
 		}
 		length = field->Size;

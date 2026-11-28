@@ -19,6 +19,7 @@
 #include "platform/gdiwindow.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "ui/dialogshims.h"
 
 #include <cstdio>
@@ -236,6 +237,19 @@ void TestMulDiv()
 	Check("muldiv: 64-bit product", Platform::Mul_Div(0x40000000, 4, 8) == 0x20000000);
 }
 
+// The pages' two colours are the heap's bytes after Init in the
+// executable (FIX DebugPageColorsZeroed); the tests that draw start them
+// at 0.
+void ZeroColors()
+{
+	for (DebugPage * page : DebugPages::Pages) {
+		if (page != nullptr) {
+			page->Color = 0;
+			page->DrawnColor = 0;
+		}
+	}
+}
+
 void TestInit()
 {
 	Reset();
@@ -248,9 +262,15 @@ void TestInit()
 		DebugPage const * const page = DebugPages::Pages[i];
 		made = made && page != nullptr && page->Index == i && page->CursorX == 0 && page->CursorY == 0
 			&& page->WindowX == 0 && page->WindowY == 0 && page->Width == 80 && page->Height == 25
-			&& page->Color == 0 && page->DrawnColor == 0 && Blank(page);
+			&& Blank(page);
+		// The colours: heap bytes in the executable; FIX
+		// DebugPageColorsZeroed starts them at 0.
+		if constexpr (Fixes::Enabled) {
+			made = made && page != nullptr && page->Color == 0 && page->DrawnColor == 0;
+		}
 	}
 	Check("init: eight blank pages", made);
+	ZeroColors();
 	Check("init: the first is current", DebugPages::CurrentPage == DebugPages::Pages[0]);
 	Check("init: not shown unless asked for", DebugPages::Window == nullptr && !DebugPages::Visible && Log.empty());
 
@@ -293,10 +313,12 @@ void TestInitShown()
 	Dpi = 120;
 	DebugPages::Shown = true;
 	DebugPages::Init(&InstanceObject, &ParentObject, false);
+	ZeroColors();
 	Check("init: asked for but not enabled, no window", Log.empty() && DebugPages::Window == nullptr);
 	Reset();
 	DebugPages::Shown = true;
 	DebugPages::Init(&InstanceObject, &ParentObject, true);
+	ZeroColors();
 	Check("init: asked for and enabled, shown", Log.size() == WindowMade.size() + 2 && DebugPages::Visible
 		&& Log.back() == "focus parent");
 	// The pages are drawn as they are cleared once the window is up: only
@@ -344,6 +366,7 @@ void TestSelectClearAll()
 {
 	Reset();
 	DebugPages::Init(&InstanceObject, &ParentObject, false);
+	ZeroColors();
 	for (DebugPage * page : DebugPages::Pages) {
 		Scribble(page);
 	}
@@ -357,15 +380,19 @@ void TestSelectClearAll()
 	Scribble(DebugPages::Pages[3]);
 	DebugPages::Select(3);
 	Check("select: current and blank", DebugPages::CurrentPage == DebugPages::Pages[3] && Blank(DebugPages::Pages[3]));
-	DebugPages::Select(8);
-	DebugPages::Select(-1);
-	Check("select: outside the table, nothing", DebugPages::CurrentPage == DebugPages::Pages[3]);
+	// Outside the table and pages never made: the executable reads past
+	// the table and clears through null; only the fixes run them (FIX
+	// DebugPagesIndexBound, DebugPagesNullPage).
+	if constexpr (Fixes::Enabled) {
+		DebugPages::Select(8);
+		DebugPages::Select(-1);
+		Check("select: outside the table, nothing (fix)", DebugPages::CurrentPage == DebugPages::Pages[3]);
 
-	// Pages that were never made are skipped.
-	DebugPages::Destroy();
-	DebugPages::Clear_All();
-	DebugPages::Select(2);
-	Check("select: a page never made, current null", DebugPages::CurrentPage == nullptr);
+		DebugPages::Destroy();
+		DebugPages::Clear_All();
+		DebugPages::Select(2);
+		Check("select: a page never made, current null (fix)", DebugPages::CurrentPage == nullptr);
+	}
 }
 
 std::intptr_t Key(int key)
@@ -378,6 +405,7 @@ void TestDialogProc()
 	Reset();
 	Install();
 	DebugPages::Init(&InstanceObject, &ParentObject, true);
+	ZeroColors();
 	DebugPages::Show();
 
 	// WM_PAINT: the page drawn between BeginPaint and EndPaint.

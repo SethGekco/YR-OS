@@ -366,9 +366,10 @@ void TestWeather()
 
 	// ChronoScreenEffect::Start is converted (wave 12a): its effects are
 	// read. The snapshot is a DSurface (0x4BA5A0, converted in wave 13a)
-	// of the composite surface's size in system memory (without a
-	// DirectDraw object it has no pixels and the copy from the composite
-	// does nothing; the copy is read in w12a_chronoscreen_test.cpp); the
+	// of the composite surface's size in system memory (it asks DirectDraw
+	// unchecked, so a DirectDraw object that makes no surface is lent: it
+	// has no pixels and the copy from the composite does nothing; the copy
+	// is read in w12a_chronoscreen_test.cpp); the
 	// effect runs for Value frames; the input is locked (the cursor hidden
 	// and the input manager's two message pumps, 0x5D4D50, each peeking once,
 	// recorded).
@@ -386,7 +387,11 @@ void TestWeather()
 	Game::hWnd = &windowStandIn;
 	calls.clear();
 	action.Value = 55;
+	FakeDirectDraw directDraw;
+	Platform::IDirectDraw * const savedDirectDraw = Platform::DirectDraw;
+	Platform::DirectDraw = &directDraw;
 	Check("SetChronoScreenEffectState answers true", action.SetChronoScreenEffectState(nullptr, nullptr, nullptr, NoCell));
+	Platform::DirectDraw = savedDirectDraw;
 	Check("SetChronoScreenEffectState: the effect runs for Value frames", ChronoScreenEffect::Status == 1
 		&& ChronoScreenEffect::Duration == 55 && ChronoScreenEffect::FullDuration == 55);
 	auto const * const snapshot = dynamic_cast<DSurface const *>(ChronoScreenEffect::Snapshot);

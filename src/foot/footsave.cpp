@@ -15,6 +15,7 @@
 #include "parasite/parasiteclass.h"
 #include "platform/com.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "swizzle/swizzlemanagerclass.h"
@@ -251,10 +252,15 @@ void FootClass::PointerExpired(AbstractClass * object, bool removed)
 		ParasiteEatingMe = nullptr;
 	}
 	if (ParasiteEatingMe != nullptr && ParasiteEatingMe->Health > 0) {
-		// Its own parasite half (slot 10, always as removed). Deliberate
-		// guard: the original reads through a null half.
-		if (ParasiteEatingMe->ParasiteImUsing != nullptr) { // +0x69C
-			ParasiteEatingMe->ParasiteImUsing->PointerExpired(object, true);
+		// Its own parasite half (slot 10, always as removed).
+		bool half = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX FootExpiredParasiteHalf: the executable calls through a
+			// null parasite half; this skips it.
+			half = ParasiteEatingMe->ParasiteImUsing != nullptr; // +0x69C
+		}
+		if (half) {
+			ParasiteEatingMe->ParasiteImUsing->PointerExpired(object, true); // +0x69C
 		}
 	}
 	if (object == this) {
@@ -272,25 +278,38 @@ void FootClass::PointerExpired(AbstractClass * object, bool removed)
 	if (Destination == object) { // +0x5A4
 		bool forget = true;
 		// A techno that is not removed stays the destination while its
-		// cell is sensed by the owner. Deliberate guard: a foot without an
-		// owner (read through in the original) senses nothing.
+		// cell is sensed by the owner (read through a missing owner in the
+		// executable).
 		if (!removed && object != nullptr
 			&& (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) { // +0x14
 			CoordStruct coords;
 			object->GetCoords(&coords); // slot 18
 			CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}); // 0x565730
-			if (Owner != nullptr && cell->IsSensedByHouse(Owner->ArrayIndex)) { // +0x21C, +0x30; 0x4870D0
+			bool owned = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX FootExpiredNoOwner: the executable reads a missing
+				// owner's index; this senses nothing.
+				owned = Owner != nullptr; // +0x21C
+			}
+			if (owned && cell->IsSensedByHouse(Owner->ArrayIndex)) { // +0x21C, +0x30; 0x4870D0
 				forget = false;
 			}
 		}
 		// An Occupier soldier capturing a living object that is not being
-		// sold keeps it. Deliberate guard: a soldier without a type is no
-		// Occupier (the original reads through it).
+		// sold keeps it (the executable reads a missing type's Occupier
+		// through null).
 		bool occupying = false;
 		if (GetCurrentMission() == Mission::Capture && WhatAmI() == AbstractType::Infantry) { // slots 97, 11
 			InfantryTypeClass const * const type = static_cast<InfantryClass const *>(this)->Type; // +0x6C0
 			ObjectClass const * const target = static_cast<ObjectClass const *>(Destination);
-			occupying = type != nullptr && type->Occupier // +0xEB4
+			bool typed = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX FootExpiredNoType: the executable reads a missing
+				// soldier type's Occupier flag through null; this takes it
+				// as no Occupier.
+				typed = type != nullptr;
+			}
+			occupying = typed && type->Occupier // +0xEB4
 				&& target != nullptr
 				&& (target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) != 0
 				&& target->IsAlive && target->Health > 0 // +0x90, +0x6C

@@ -9,6 +9,7 @@
 
 #include "audio/audioidxdata.h"
 #include "game/game.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "session/sessionclass.h"
 
@@ -49,44 +50,11 @@ int Random(int low, int high)
 	return Randomizer::Global.RandomRanged(low, high);
 }
 
-// One more sample for `event`: the cache's (0x87E298, not checked) for
-// the description's sample number `number` (+0xB4) in the next place of
-// Samples, counted with one more user when the cache gave it (in line
-// each time). Deliberate change: a number outside the description's 32,
-// or a 33rd sample, adds nothing (the executable reads, and writes, past
-// the arrays).
-void AddSample(AudioEventTag * event, int number)
-{
-	if (number < 0 || number >= 0x20 || event->SampleCount >= 32) {
-		return;
-	}
-	AudioSampleTag * const sample = AudioSampleCacheTag::Instance->Fetch(event->Type->SampleIndex[number]);
-	event->Samples[event->SampleCount] = sample; // +0x28, +0xA8
-	if (sample != nullptr) {
-		sample->Use(); // 0x401F80
-		++event->SampleCount;
-	}
-}
-
 // The event of a node of a description's Playing ring (the node's address
 // less 0x0C in the executable).
 AudioEventTag * EventOf(AudioListNode * node)
 {
 	return static_cast<AudioOwnedNode<AudioEventTag> *>(node)->Of;
-}
-
-// A description into CullTable's ring for `priority` and `bucket` (the
-// table's address plus priority x 0x78 plus bucket x 0x0C). Deliberate
-// change: a ring past the table is not linked (the executable links the
-// node into the memory after the table).
-void FileForCull(AudioEventClassTag * type, int priority, unsigned bucket)
-{
-	long long const ring = static_cast<long long>(priority) * 10 + bucket;
-	if (ring < 0 || ring >= 70) {
-		return;
-	}
-	type->CullNode.Of = type;
-	AudioEventClassTag::CullTable[ring].AddTail(&type->CullNode); // 0x407420
 }
 
 } // namespace
@@ -161,8 +129,18 @@ AudioSampleTag * AudioSampleCacheTag::Fetch(int id)
 // gamemd 0x404E20 AudioEventClassTag::FindCull(int) (?)
 AudioEventClassTag * AudioEventClassTag::FindCull(int priority)
 {
-	// `priority` arrives in ECX; a row is 10 rings of 0x0C bytes.
-	for (int row = 0; row < priority && row < 7; ++row) {
+	// `priority` arrives in ECX; a row is 10 rings of 0x0C bytes. The
+	// rows are not bounded by the table's 7: a priority above 7 reads the
+	// rings of the memory after CullTable (the head of `List` and on).
+	for (int row = 0; row < priority; ++row) {
+		if constexpr (Fixes::Enabled) {
+			// FIX AudioFindCullBound: the executable reads rows past the
+			// table's 7 (the memory after CullTable) for a priority above
+			// 7; this stops at the table's end.
+			if (row >= 7) {
+				break;
+			}
+		}
 		for (int ring = 0; ring < 10; ++ring) {
 			AudioListNode * const first = AudioListNode::First(&CullTable[row * 10 + ring]); // 0x4073C0
 			if (first != nullptr) {
@@ -177,6 +155,28 @@ AudioEventClassTag * AudioEventClassTag::FindCull(int priority)
 void AudioEventTag::LoadSamples()
 {
 	AudioEventClassTag * const type = Type; // +0x24
+	// One more sample: the cache's (0x87E298, not checked) for the
+	// description's sample number `number` (+0xB4) in the next place of
+	// Samples, counted with one more user when the cache gave it (in line
+	// each time). Neither is bounded: a number outside the description's
+	// 32 reads past SampleIndex (into NumSamples and on), and a 33rd
+	// sample is written over SampleCount (+0xA8) and on.
+	auto const add = [this, type](int number) {
+		if constexpr (Fixes::Enabled) {
+			// FIX AudioEventSampleBound: the executable reads the sample
+			// number past the description's 32 and writes a 33rd sample
+			// past Samples (over SampleCount); this adds nothing then.
+			if (number < 0 || number >= 0x20 || SampleCount >= 32) {
+				return;
+			}
+		}
+		AudioSampleTag * const sample = AudioSampleCacheTag::Instance->Fetch(type->SampleIndex[number]);
+		Samples[SampleCount] = sample; // +0x28, +0xA8
+		if (sample != nullptr) {
+			sample->Use(); // 0x401F80
+			++SampleCount;
+		}
+	};
 	bool const once = static_cast<unsigned>(type->MinDelay) < 0x21; // +0x58
 	if (SampleCount != 0) {
 		if (once) {
@@ -186,20 +186,20 @@ void AudioEventTag::LoadSamples()
 	}
 	if (once) {
 		if (type->Attack != 0) { // +0x138
-			AddSample(this, Random(0, type->Attack - 1));
+			add(Random(0, type->Attack - 1));
 		}
 		if ((type->Control & AudioEventClassTag::ControlAll) != 0) { // +0x10
 			// The bound is read again for each sample.
 			for (int i = type->Attack; i < type->NumSamples - type->Decay; ++i) { // +0x134, +0x13C
-				AddSample(this, i);
+				add(i);
 			}
 		} else if ((type->Control & AudioEventClassTag::ControlRandom) != 0) {
-			AddSample(this, Random(type->Attack, type->NumSamples - type->Decay - 1));
+			add(Random(type->Attack, type->NumSamples - type->Decay - 1));
 		} else {
-			AddSample(this, type->Attack);
+			add(type->Attack);
 		}
 		if (type->Decay != 0) {
-			AddSample(this, Random(type->NumSamples - type->Decay, type->NumSamples - 1));
+			add(Random(type->NumSamples - type->Decay, type->NumSamples - 1));
 		}
 		return;
 	}
@@ -209,16 +209,16 @@ void AudioEventTag::LoadSamples()
 	}
 	int const next = NextSample(); // 0x404BB0
 	if (next >= 0) {
-		AddSample(this, next);
+		add(next);
 		if (decay != -1) {
-			AddSample(this, decay);
+			add(decay);
 		}
 		return;
 	}
 	if (decay == -1 || (Flags & 0x10) != 0) {
 		return;
 	}
-	AddSample(this, decay);
+	add(decay);
 	Flags |= 0x10;
 }
 
@@ -520,7 +520,25 @@ void AudioEventTag::ServiceAll()
 		static_cast<AudioEventTag *>(node)->Update();
 	}
 
-	// The descriptions filed for culling; the stopped events freed.
+	// The descriptions filed for culling; the stopped events freed. A
+	// description goes into CullTable's ring for `priority` and `bucket`
+	// (the table's address plus priority x 0x78 plus bucket x 0x0C), not
+	// bounded: a ring past the table (a priority of 7 or more, or 6 at full
+	// volume) is the memory after it (the head of `List` and on), which
+	// the node is linked into.
+	auto const file = [](AudioEventClassTag * type, int priority, unsigned bucket) {
+		int const ring = priority * 10 + static_cast<int>(bucket);
+		if constexpr (Fixes::Enabled) {
+			// FIX AudioCullRingBound: the executable links the node into a
+			// ring past the table (the memory after CullTable) for a
+			// priority of 7 or more; this leaves it unlinked.
+			if (ring < 0 || ring >= 70) {
+				return;
+			}
+		}
+		type->CullNode.Of = type;
+		AudioEventClassTag::CullTable[ring].AddTail(&type->CullNode); // 0x407420
+	};
 	unsigned sum = 0;
 	for (AudioListNode & ring : AudioEventClassTag::CullTable) {
 		ring.InitHead();
@@ -548,13 +566,13 @@ void AudioEventTag::ServiceAll()
 			type->CullPass = CullPass;
 			type->CullLoudness = bucket; // +0xB0
 			type->CullNode.InitNode();   // +0xA4
-			FileForCull(type, priority, bucket);
+			file(type, priority, bucket);
 		} else if (priority > type->CullPriority
 			|| (priority == type->CullPriority && bucket > type->CullLoudness)) {
 			type->CullPriority = priority;
 			type->CullLoudness = bucket;
 			type->CullNode.Remove();
-			FileForCull(type, priority, bucket);
+			file(type, priority, bucket);
 		}
 	}
 	// The shared level: full unless the sum is above 100 (a signed test,

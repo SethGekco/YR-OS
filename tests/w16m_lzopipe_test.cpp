@@ -3,6 +3,7 @@
 // from a model: the converted LZO1X-1 compressor (verified by its own
 // tests) run block by block, each block behind its 4-byte header; the
 // counts, headers and chain states by hand.
+#include "runtime/fixes.h"
 #include "runtime/lzo.h"
 #include "runtime/lzopipe.h"
 
@@ -229,17 +230,20 @@ void TestPipeUnpacking()
 		&& inside.Data == Bytes(stream.begin(), stream.begin() + 14));
 	Check("flush: block closed", block.Counter == 0 && block.BlockHeader.CompCount == 0xFFFF);
 
-	// Deliberate guard: a header too big for the buffers stops the pipe.
-	Sink damaged;
-	LZOPipe broken(1, Block);
-	broken.Put_To(&damaged);
-	unsigned char const bad[8] = {0x58, 0x02, 0x0A, 0x00, 1, 2, 3, 4}; // 600 packed bytes
-	Check("guard: nothing taken", broken.Put(bad, 8) == 0 && broken.Counter == 0 && damaged.Data.empty());
-	Check("guard: still stopped", broken.Put(bad + 4, 4) == 0 && broken.Counter == 0);
-	unsigned char const tall[4] = {0x10, 0x00, 0x01, 0x02}; // 16 packed, 513 unpacked
-	LZOPipe tallPipe(1, Block);
-	Check("guard: too many unpacked bytes", tallPipe.Put(tall, 4) == 0 && tallPipe.Put(bad, 8) == 0
-		&& tallPipe.Counter == 0);
+	// A header too big for the buffers: the executable overruns them;
+	// with the fix it stops the pipe.
+	if constexpr (Fixes::Enabled) {
+		Sink damaged;
+		LZOPipe broken(1, Block);
+		broken.Put_To(&damaged);
+		unsigned char const bad[8] = {0x58, 0x02, 0x0A, 0x00, 1, 2, 3, 4}; // 600 packed bytes
+		Check("guard: nothing taken (fix)", broken.Put(bad, 8) == 0 && broken.Counter == 0 && damaged.Data.empty());
+		Check("guard: still stopped (fix)", broken.Put(bad + 4, 4) == 0 && broken.Counter == 0);
+		unsigned char const tall[4] = {0x10, 0x00, 0x01, 0x02}; // 16 packed, 513 unpacked
+		LZOPipe tallPipe(1, Block);
+		Check("guard: too many unpacked bytes (fix)", tallPipe.Put(tall, 4) == 0 && tallPipe.Put(bad, 8) == 0
+			&& tallPipe.Counter == 0);
+	}
 }
 
 void TestStrawPacking()
@@ -273,11 +277,14 @@ void TestStrawPacking()
 	int gets = again.Gets;
 	Check("get null: 0", big.Get(nullptr, 5) == 0 && big.Get(all.data(), 0) == 0 && again.Gets == gets);
 
-	// Deliberate guard: a control other than 0 or 1 hands out nothing.
-	Source other(data);
-	LZOStraw odd(2, Block);
-	odd.Get_From(&other);
-	Check("guard: control 2 reads nothing", odd.Get(all.data(), 10) == 0 && other.At == 0);
+	// A control other than 0 or 1: the executable packs through a null
+	// Buffer2; with the fix nothing is handed out.
+	if constexpr (Fixes::Enabled) {
+		Source other(data);
+		LZOStraw odd(2, Block);
+		odd.Get_From(&other);
+		Check("guard: control 2 reads nothing (fix)", odd.Get(all.data(), 10) == 0 && other.At == 0);
+	}
 }
 
 void TestStrawUnpacking()
@@ -315,12 +322,15 @@ void TestStrawUnpacking()
 	headerStraw.Get_From(&headerOnly);
 	Check("cut header: nothing", headerStraw.Get(all.data(), 10) == 0);
 
-	// Deliberate guard: more unpacked bytes than Buffer holds.
-	unsigned char const tall[8] = {0x04, 0x00, 0x01, 0x02, 0x11, 0x00, 0x00, 0x00}; // 513 unpacked
-	Source tallSource(Bytes(tall, tall + 8));
-	LZOStraw tallStraw(1, Block);
-	tallStraw.Get_From(&tallSource);
-	Check("guard: too many unpacked bytes", tallStraw.Get(all.data(), 10) == 0 && tallSource.At == 4);
+	// More unpacked bytes than Buffer holds: the executable hands out
+	// bytes from past it; with the fix the read ends.
+	if constexpr (Fixes::Enabled) {
+		unsigned char const tall[8] = {0x04, 0x00, 0x01, 0x02, 0x11, 0x00, 0x00, 0x00}; // 513 unpacked
+		Source tallSource(Bytes(tall, tall + 8));
+		LZOStraw tallStraw(1, Block);
+		tallStraw.Get_From(&tallSource);
+		Check("guard: too many unpacked bytes (fix)", tallStraw.Get(all.data(), 10) == 0 && tallSource.At == 4);
+	}
 }
 
 } // namespace

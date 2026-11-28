@@ -15,6 +15,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
+#include "runtime/fixes.h"
 #include "rules/rulesclass.h"
 #include "session/multimission.h"
 #include "session/netsharechat.h"
@@ -53,6 +54,7 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -591,18 +593,47 @@ PreviewClass * ModemLobby::Preview = nullptr; // 0xAC1154
 
 namespace {
 
-// A text of a packet from `offset` to its NUL, read no further than the
-// packet's end. The executable's strcpy and _stricmp read on past a text
-// that fills its field (into the packet's next fields, and past the
-// packet's end into the stack); deliberate: bounded at the packet's end.
+// A text of a packet from `offset` to its NUL. The executable's strcpy
+// and _stricmp read on past a text that fills its field (into the packet's
+// next fields, and past the packet's end into the stack), as here (FIX
+// ModemPacketTextBound, see Read_Options: no further than the packet's
+// end).
 std::string Packet_Text(ModemPacketType const & packet, std::size_t offset)
 {
 	char const * const bytes = reinterpret_cast<char const *>(&packet);
-	std::size_t end = offset;
-	while (end < sizeof packet && bytes[end] != 0) {
-		++end;
+	if constexpr (Fixes::Enabled) {
+		std::size_t end = offset;
+		while (end < sizeof packet && bytes[end] != 0) {
+			++end;
+		}
+		return std::string(bytes + offset, end - offset);
 	}
-	return std::string(bytes + offset, end - offset);
+	return std::string(bytes + offset); // read on to a NUL, unbounded
+}
+
+// The wide text in a packet at `offset` (unaligned there) to its NUL, read
+// in place as the executable's wcscpy reads it: on past the field and the
+// packet's end while no 0 unit comes (FIX ModemDescriptionBound, see
+// Read_Options: the field's `units` characters at most).
+std::u16string Packet_Wide(ModemPacketType const & packet, std::size_t offset, std::size_t units)
+{
+	unsigned char const * const bytes = reinterpret_cast<unsigned char const *>(&packet);
+	std::u16string text;
+	for (std::size_t at = offset;; at += 2) {
+		if constexpr (Fixes::Enabled) {
+			if (text.size() >= units) {
+				break;
+			}
+		}
+		char16_t unit = 0;
+		std::memcpy(&unit, bytes + at, 2);
+		if (unit == 0) {
+			break;
+		}
+		text.push_back(unit);
+	}
+	(void)units;
+	return text;
 }
 
 // The executable's inline strcmp (a byte compare).
@@ -642,6 +673,10 @@ bool ModemGuest::Read_Options(ModemPacketType const & packet)
 	unsigned const flags1 = packet.Flags1; // +0x82
 	unsigned const flags2 = packet.Flags2; // +0x8E
 	auto bit = [](unsigned flags, int at) { return ((flags >> at) & 1u) != 0; };
+	// FIX ModemPacketTextBound: the executable's strcpy and _stricmp read
+	// the packet's file name and digest on past a text that fills its field
+	// (into the next fields, and past the packet's end into the stack);
+	// this reads no further than the packet's end.
 	std::string const fileName = Packet_Text(packet, 0xA3);
 	std::string const digest = Packet_Text(packet, 0xB0);
 	// The bytes are compared as the executable does (a bool against the
@@ -694,23 +729,35 @@ bool ModemGuest::Read_Options(ModemPacketType const & packet)
 		|| session.unknown_8D0 != tournament                         // 0xA8BB08
 		|| session.unknown_8CC != packet.FileSize || config.MapDescription[0] == 0) { // 0xA8B322
 		// "Scenario has changed" (0x82C78C), compiled out.
-		// strcpy of the packet's texts. Deliberate: bounded by the fields
-		// (the digest's strcpy runs on past unknown_8AA's 0x21 bytes when
-		// the packet's digest fills its 0x20).
-		std::size_t const nameLength = std::min(fileName.size(), sizeof session.ScenarioFilename - 1);
-		std::memcpy(session.ScenarioFilename, fileName.data(), nameLength);
-		session.ScenarioFilename[nameLength] = 0;
-		std::size_t const digestLength = std::min(digest.size(), sizeof session.unknown_8AA - 1);
-		std::memcpy(session.unknown_8AA, digest.data(), digestLength);
-		session.unknown_8AA[digestLength] = 0;
+		// strcpy of the packet's texts, unbounded (the digest's runs on
+		// past unknown_8AA's 0x21 bytes when the packet's digest fills its
+		// 0x20).
+		if constexpr (Fixes::Enabled) {
+			// FIX ModemOptionsTextBound: the executable strcpy's the file
+			// name and the digest into the session's fields unbounded; this
+			// cuts them at the fields' ends.
+			std::size_t const nameLength = std::min(fileName.size(), sizeof session.ScenarioFilename - 1);
+			std::memcpy(session.ScenarioFilename, fileName.data(), nameLength);
+			session.ScenarioFilename[nameLength] = 0;
+			std::size_t const digestLength = std::min(digest.size(), sizeof session.unknown_8AA - 1);
+			std::memcpy(session.unknown_8AA, digest.data(), digestLength);
+			session.unknown_8AA[digestLength] = 0;
+		} else {
+			std::strcpy(session.ScenarioFilename, fileName.c_str()); // 0xA8B8E0
+			std::strcpy(session.unknown_8AA, digest.c_str());        // 0xA8BAE2
+		}
 		session.unknown_8D0 = tournament;
 		session.unknown_8CC = packet.FileSize;
-		// The packet's description (+0x26, unaligned there) copied out
-		// first; the executable's wcscpy reads on past one that fills its
-		// 0x2C characters (deliberate: cut there).
-		WideChar fromPacket[0x2D] = {};
-		std::memcpy(fromPacket, packet.Description, sizeof packet.Description);
-		WideChar const * description = fromPacket;
+		// The packet's description (+0x26, unaligned there), read in place:
+		// the executable's wcscpy reads on past one that fills its 0x2C
+		// characters (into Money and the next fields).
+		// FIX ModemDescriptionBound: the executable's wcscpy reads the
+		// packet's description on past its 0x2C characters and writes the
+		// description into MapDescription (45 units) unbounded; this cuts
+		// the first at the packet's field and the second at
+		// MapDescription's end.
+		std::u16string const fromPacket = Packet_Wide(packet, 0x26, 0x2C);
+		WideChar const * description = fromPacket.c_str();
 		// The random map's file (RandMap.Sed, 0x82BC30, an inline strcmp)
 		// with TournamentMap set takes the packet's description; any
 		// other map the description of the setup's map of that file name
@@ -724,10 +771,11 @@ bool ModemGuest::Read_Options(ModemPacketType const & packet)
 				}
 			}
 		}
-		// wcscpy (0x7CA489); bounded by the field here.
+		// wcscpy (0x7CA489), unbounded (FIX ModemDescriptionBound: cut at
+		// the field's end).
 		std::size_t const room = sizeof config.MapDescription / sizeof config.MapDescription[0];
 		std::size_t length = 0;
-		for (; length + 1 < room && description[length] != 0; ++length) {
+		for (; (!Fixes::Enabled || length + 1 < room) && description[length] != 0; ++length) {
 			config.MapDescription[length] = description[length];
 		}
 		config.MapDescription[length] = 0;
@@ -750,23 +798,32 @@ bool ModemGuest::Start_Game(bool cancelled)
 	session.MPlayerCount = 0; // 0xA8B54C
 	// The two players: operator new (0x7C8E17) of 0x85 bytes, the address
 	// constructed (0x53ECB0 on +0x28). The other bytes are left as the
-	// allocator gave them in the original; deliberate: zero here. A failed
-	// allocation is passed over there (not counted); new throws here. A
-	// node the full list does not take (AddItem inline) is leaked and
-	// still counted (quirk kept).
-	NodeNameType * const self = new NodeNameType();
+	// allocator gave them, as here. A failed allocation is passed over
+	// there (not counted); new throws here (Modelling: C++'s new). A node
+	// the full list does not take (AddItem inline) is leaked and still
+	// counted (quirk kept).
+	// FIX ModemNodeHeapBytes: the executable leaves the nodes' other bytes
+	// as the heap gave them (garbage C++ cannot reproduce); this zeroes
+	// them.
+	NodeNameType * const self = Fixes::Enabled ? new NodeNameType() : new NodeNameType;
 	new (self->Address) IPXAddressClass();
-	WideChar handle[20] = {};
-	// 0x735060 from 0xA8B380 into the node's +0x00 with no limit (-1);
-	// deliberate: at most the node's 19 characters.
-	CharToWideString(handle, session.Handle, 19);
-	std::memcpy(self->Name, handle, sizeof handle);
+	// 0x735060 from 0xA8B380 into the node's +0x00 with no limit (-1).
+	if constexpr (Fixes::Enabled) {
+		// FIX ModemNodeNameBound: the executable widens the handle into
+		// the node's name with no limit (an unterminated handle runs on
+		// past the 20 characters); this takes at most 19.
+		WideChar handle[20] = {};
+		CharToWideString(handle, session.Handle, 19);
+		std::memcpy(self->Name, handle, sizeof handle);
+	} else {
+		CharToWideString(self->Name, session.Handle, -1);
+	}
 	self->Country = session.idxSide;     // +0x4B from 0xA8B3AC
 	self->Color = session.PlayerColor;   // +0x53 from 0xA8B394
 	self->Time = -1;                     // +0x73
 	NodeNameType::Array.AddItem(self);   // 0xA8DA74
 	++session.MPlayerCount;
-	NodeNameType * const host = new NodeNameType();
+	NodeNameType * const host = Fixes::Enabled ? new NodeNameType() : new NodeNameType; // FIX ModemNodeHeapBytes
 	new (host->Address) IPXAddressClass();
 	// wcscpy (0x7CA489) of HostName (+0x20); bounded by the node's name
 	// here (both are 20 characters).
@@ -1011,12 +1068,19 @@ void ModemHost::Send_Preview()
 		int length = 0;
 		if (modem.Get_Message(reply, &length) > 0 && reply[0] == 0x76) { // 0x5F1C30
 			int bytes = 0;
-			// Deliberate guard: without a preview (the executable calls
-			// through null) there is no picture (as for a preview without
-			// one: null, 0 bytes).
-			void * const image = ModemLobby::Preview != nullptr
-				? ModemLobby::Preview->CreatePalettedPreview(0x40, bytes) // 0xAC1154; 0x642130
-				: nullptr;
+			// The preview is called through unchecked.
+			void * image = nullptr;
+			if constexpr (Fixes::Enabled) {
+				// FIX ModemSendNoPreview: the executable makes the picture
+				// through the lobby's preview unchecked (null when there is
+				// none); this takes no picture then (as for a preview
+				// without one: null, 0 bytes).
+				image = ModemLobby::Preview != nullptr
+					? ModemLobby::Preview->CreatePalettedPreview(0x40, bytes) // 0xAC1154; 0x642130
+					: nullptr;
+			} else {
+				image = ModemLobby::Preview->CreatePalettedPreview(0x40, bytes); // 0xAC1154; 0x642130
+			}
 			// The packed picture goes into a block of four times its size
 			// (operator new 0x7C8E17) through an LZO pipe of 0x2000-byte
 			// blocks. Quirk kept: `image` is never freed.
@@ -1820,34 +1884,46 @@ void ModemGuest::Receive_Preview()
 		Game::CallBack(); // 0x48D080
 	}
 	char name[256]; // filled by the fetch
-	name[0] = 0;    // deliberate: the executable leaves it unset until then
+	if constexpr (Fixes::Enabled) {
+		// FIX ModemPreviewNameUnset: the executable leaves the name as the
+		// stack had it until the fetch fills it; this starts it empty.
+		name[0] = 0;
+	}
 	if (!Get_Scenario_From_Host(name, 1, false)) { // 0x693B70
 		return;
 	}
 	RawFileClass file(name); // 0x65CA80
 	int const size = file.GetFileSize(); // 0x65D0D0
-	// operator new(size) in the executable. Deliberate change: four
-	// zeroed bytes more, because the straw below is told the whole size
-	// from +4 (quirk kept, as in NetShare::Download_Preview) and so may
-	// read 4 bytes past the block.
-	std::vector<unsigned char> data(static_cast<std::size_t>(size > 0 ? size : 0) + 4, 0);
-	file.ReadBytes(data.data(), size); // 0x65CCE0
+	// operator new(size), left as the heap gave it: the straw below is
+	// told the whole size from +4 (quirk kept, as in
+	// NetShare::Download_Preview) and so may read 4 bytes past the block.
+	// FIX ModemPreviewBlockBound: the executable's straw may read the 4
+	// heap bytes past the file's block (garbage C++ cannot reproduce);
+	// this allocates four zeroed bytes more.
+	std::size_t const dataBytes = static_cast<std::size_t>(size > 0 ? size : 0);
+	std::unique_ptr<unsigned char[]> const data(Fixes::Enabled ? new unsigned char[dataBytes + 4]() : new unsigned char[dataBytes]);
+	file.ReadBytes(data.get(), size); // 0x65CCE0
 	int count = 0;
-	std::memcpy(&count, data.data(), sizeof(count)); // the first word: the bytes the picture unpacks to
-	BufferStraw packed(data.data() + 4, size); // 0x43AD00, Index 0
+	std::memcpy(&count, data.get(), sizeof(count)); // the first word: the bytes the picture unpacks to
+	BufferStraw packed(data.get() + 4, size); // 0x43AD00, Index 0
 	LZOStraw unpack(1, 0x2000);                // 0x55C720
 	unpack.Get_From(&packed);                  // 0x6C9890
 	// operator new(count * 2), of which `count` bytes are unpacked (quirk
-	// kept); zeroed here (deliberate: the rest is not left as heap).
-	std::vector<unsigned char> picture(static_cast<std::size_t>(count > 0 ? count : 0) * 2, 0);
-	unpack.Get(picture.data(), count); // 0x55C7C0
+	// kept); the rest is left as the heap gave it.
+	// FIX ModemPreviewPictureBytes: the executable leaves the picture
+	// block's bytes past the unpacked ones as the heap gave them (garbage
+	// C++ cannot reproduce, read by a picture whose header asks for more);
+	// this zeroes them.
+	std::size_t const pictureBytes = static_cast<std::size_t>(count > 0 ? count : 0) * 2;
+	std::unique_ptr<unsigned char[]> const picture(Fixes::Enabled ? new unsigned char[pictureBytes]() : new unsigned char[pictureBytes]);
+	unpack.Get(picture.get(), count); // 0x55C7C0
 	if (ModemLobby::Preview != nullptr) { // 0xAC1154 (tested twice in the executable)
 		delete ModemLobby::Preview;       // 0x6406F0, 0x7C8B3D
 	}
 	// operator new(4) and PreviewClass() 0x6406E0 (null kept for a failed
 	// new in the executable; new throws here).
 	ModemLobby::Preview = new PreviewClass();
-	ModemLobby::Preview->CreatePreviewSurface(picture.data()); // 0x6425F0
+	ModemLobby::Preview->CreatePreviewSurface(picture.get()); // 0x6425F0
 	Platform::Invalidate_Rect(Window, nullptr, 0); // InvalidateRect 0x7E149C
 	// The executable frees the two blocks (0x7C8B3D) here; they go with
 	// the straws and the file at the end of the scope.
@@ -2038,10 +2114,25 @@ void ModemHost::Select_Map()
 			Platform::Send_Message(Platform::Get_Dialog_Item(Window, 0x5A8), 0x4B2, 0,
 				reinterpret_cast<std::intptr_t>(session.Config.MapDescription)); // 0xA8B322
 			if (Random_Map_Chosen()) {
-				// Deliberate change: the executable tests the old preview's
-				// picture when there was no preview (a read of address 0);
-				// the new preview's is tested here.
-				Random_Map_Preview(Window);
+				// Only an old preview is replaced by the random map's here;
+				// without one the executable tests the picture of none (a
+				// read of address 0).
+				if constexpr (Fixes::Enabled) {
+					// FIX ModemSelectNoPreview: the executable makes the
+					// random map's preview only in place of an old one and
+					// then reads the picture through the preview, null when
+					// there was none; this makes the new preview either way.
+					Random_Map_Preview(Window);
+				} else {
+					if (ModemLobby::Preview != nullptr) { // 0xAC1154
+						delete ModemLobby::Preview;   // 0x6406F0, 0x7C8B3D
+						ModemLobby::Preview = new PreviewClass(); // operator new(4), 0x6406E0
+						ModemLobby::Preview->ReadPCXPreview("RandMap.img"); // 0x641DB0
+					}
+					if (ModemLobby::Preview->ImageSurface == nullptr) { // +0x00, unchecked
+						NetShare::Fetch_Preview(Window); // 0x5E74E0
+					}
+				}
 				Platform::Invalidate_Rect(Window, nullptr, 0);
 			} else {
 				NetShare::Fetch_Preview(Window); // no repaint

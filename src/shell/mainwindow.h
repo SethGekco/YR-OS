@@ -88,8 +88,20 @@ std::intptr_t Main_Window_Procedure(void * window, unsigned message, std::uintpt
 // and the mouse given back to the system (WWMouseClass slot 5).
 void Focus_Loss();
 
-// (?) The focus restored (0x777420, "Focus_Restore()"): the WOL range's;
-// a seam. Named after its log line.
+// (?) The focus restored (0x777420): "Focus_Restore()" logged, a hold
+// on the primary sound buffer let go (Audio::ReleasePrimary), the
+// capture logged, and the mouse captured again (WWMouseClass slot 6)
+// when there is one, Focus_Loss found it captured and Armageddon mode is
+// off. Full screen (not DSurface::WindowedMode) each surface there is is
+// restored if lost (DSurface::RestoreIfLost: Alternate, Hidden,
+// Composite, Game::TileSurface, Sidebar, Primary); once restored the
+// Composite, tile and Sidebar surfaces are filled with 0 and Primary's
+// WindowBounds too, outside a started scenario or after its 16th frame,
+// and a restored Sidebar sets SidebarClass::CameosChanged whatever the
+// frame. Then the sidebar is redrawn (RedrawSidebar(2)), the game window
+// invalidated whole, Game::PauseInGameMovie given 0, and the dialog on
+// top (UI::GetTopDialog), if any, made the active window and given the
+// keyboard focus. Named after its log line.
 void Focus_Restore();
 
 // (?) The keyboard command named `name` (compared with each command's

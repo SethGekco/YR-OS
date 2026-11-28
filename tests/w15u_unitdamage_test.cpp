@@ -6,6 +6,7 @@
 // VERIFIES 0x737C90
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "building/buildingclass.h"
 #include "game/game.h"
@@ -74,6 +75,7 @@ int main()
 	enemy.Type = &enemyType;
 	enemy.Owner = &h.Enemy;
 	Place(enemy, Centre(9, 9));
+	LentLocomotor lent(tank, enemy); // the damage asks the tank's destination
 	int const anims = AnimClass::Array.Count;
 	int const destroyed = DestroyedObjects.Count;
 	auto ready = [&]() {
@@ -125,9 +127,10 @@ int main()
 	Game::IsActive = false;
 	tank.RadioLinks.Items[0] = nullptr;
 	world->At(5, 5).FirstObject = nullptr;
-	factory.Type = nullptr;
-	factory.Owner = nullptr;
-	factory.InLimbo = true;
+	// Retired, not untyped: the building stays listed and hears the
+	// announcements that follow, and BuildingClass::PointerExpired (0x44E8F0)
+	// and its destructor read the type unchecked (FIX PointerExpiredNoType).
+	Retire(factory);
 
 	// The player's harvester under attack: a radar event (4) at its cell.
 	type.Harvester = true;

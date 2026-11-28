@@ -19,6 +19,7 @@
 // VERIFIES 0x4A3BB0
 // VERIFIES 0x4F1720
 // VERIFIES 0x4E1D00
+#include "w24u_b_standins.h"
 #include "bitfont/bitfont.h"
 #include "command/commandclass.h"
 #include "display/displayclass.h"
@@ -37,6 +38,7 @@
 #include "platform/time.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 #include "ui/abortdialog.h"
@@ -470,11 +472,15 @@ void TestLeaveDialog()
 	Leave::Remove();
 
 	// The procedure alone: the standard handling's answer first
-	// (WM_ERASEBKGND answers 1); no value, nothing stored (deliberate).
+	// (WM_ERASEBKGND answers 1).
 	Leave::Install({});
 	Check("procedure: the standard procedure first", AbortDialog::Procedure(&Leave::Dialog, 0x14, 0, 0) == 1);
-	Leave::Value = 0;
-	Check("procedure: no value", AbortDialog::Procedure(&Leave::Dialog, 0x111, 0x6C9, 0) == 0);
+	if constexpr (Fixes::Enabled) {
+		// FIX AbortDialogNoValue: no value, nothing stored (the executable
+		// writes through null).
+		Leave::Value = 0;
+		Check("procedure: no value", AbortDialog::Procedure(&Leave::Dialog, 0x111, 0x6C9, 0) == 0);
+	}
 	Leave::Remove();
 
 	StringTable::Labels = nullptr;
@@ -662,8 +668,11 @@ void RunControls(GameControlsDialog & dialog, int answer, bool active)
 		return &Leave::Dialog;
 	};
 	Platform::PeekWindowMessageHandler = [](Platform::Message *, void *, unsigned, unsigned, unsigned) -> int {
-		// The procedure's part: the answer stored through the dialog's value.
-		if (++Controls::Rounds == 2 && Leave::Value != 0) {
+		// The procedure's part: the answer stored through the dialog's value,
+		// on the wait's second round (after the two pumps of the input
+		// manager lent by w24u_b_standins.h, as the executable always has
+		// one: FIX UIFocusNoInputManager).
+		if (++Controls::Rounds == 4 && Leave::Value != 0) {
 			*reinterpret_cast<int *>(Leave::Value) = Controls::Answer;
 		}
 		return 0;
@@ -721,7 +730,9 @@ void TestGameControls()
 	Check("controls: dialog 0xF5 with the procedure", Controls::Resource == 0xF5
 		&& (Controls::Proc == &Seam::GameControls_Procedure || Controls::Proc == &GameControlsDialog::Procedure)
 		&& dialog.Window == &Leave::Dialog);
-	Check("controls: the answer waited for", Controls::Rounds == 2 && Leave::Destroyed == 1 && UI::DialogCount == 0);
+	// Two rounds between the manager's two pumps at the start and its two
+	// at EndDialog.
+	Check("controls: the answer waited for", Controls::Rounds == 6 && Leave::Destroyed == 1 && UI::DialogCount == 0);
 	Check("controls: applied", options.GameSpeed == 4 && options.ScrollRate == 5 && options.ShowHidden
 		&& Campaign::Difficulty == 2);
 	std::string const ini = ReadText("RA2MD.INI");

@@ -45,6 +45,7 @@
 // VERIFIES 0x5B6CD0
 // VERIFIES 0x5B6EB0
 // VERIFIES 0x5F3440
+#include "w24m_g1_standins.h"
 #include "event/eventclass.h"
 #include "game/buildinfo.h"
 #include "game/globals.h"
@@ -60,6 +61,7 @@
 #include "session/multimission.h"
 #include "session/sessionclass.h"
 #include "wol/options.h"
+#include "serial/winmodemclass.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -136,7 +138,8 @@ void Install()
 			} else if (InListAdd && message == 0x498) {
 				Log.back() += " colour " + std::to_string(lParam);
 			}
-			return 0;
+			// An item taller than the box: no whole row (w24m_g1_standins.h).
+			return InListAdd && message == 0x1A1 ? 1000 : 0;
 		}
 		switch (message) {
 		case 0x147:
@@ -723,6 +726,12 @@ int main()
 	NullModemClass & modem = NullModemClass::Instance;
 	modem.Connection = Link;
 	modem.Connected = 1;
+	// NullModemClass::Service reads through the serial port object
+	// unchecked (FIX NullModemServiceUnready guards it): one with no port.
+	WinModemClass * const serialPort = WinModemClass::Instance == nullptr ? new WinModemClass : nullptr;
+	if (serialPort != nullptr) {
+		WinModemClass::Instance = serialPort;
+	}
 
 	TestHostColor();
 	TestHostBars();
@@ -732,6 +741,10 @@ int main()
 	TestGuest();
 	Check("change priority: 0", modem.Change_Priority(0) == 0 && modem.Change_Priority(7) == 0);
 
+	if (serialPort != nullptr) {
+		WinModemClass::Instance = nullptr;
+		delete serialPort;
+	}
 	modem.Connected = 0;
 	modem.Connection = nullptr;
 	delete Link;

@@ -14,6 +14,7 @@
 // VERIFIES 0x625AB0
 #include "packet/fieldclass.h"
 #include "packet/packetclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -77,9 +78,13 @@ void TestWire()
 		&& text[1] == 'b' && text[2] == 'x');
 	length = 10;
 	Check("get: all three", read.Get_Field("NAME", text, length) && length == 3 && text[2] == 0 && text[3] == 'x');
-	text[0] = 'x';
-	length = -1;
-	Check("get: a negative length copies nothing", read.Get_Field("NAME", text, length) && length == 3 && text[0] == 'x');
+	// FIX PacketFieldNegativeLength: the executable copies a negative
+	// length as a huge unsigned count.
+	if constexpr (Fixes::Enabled) {
+		text[0] = 'x';
+		length = -1;
+		Check("get: a negative length copies nothing", read.Get_Field("NAME", text, length) && length == 3 && text[0] == 'x');
+	}
 	byte = 9;
 	length = 4;
 	Check("get: not found", !read.Get_Field("XYZ", byte) && byte == 9 && !read.Get_Field("NAM", text, length)

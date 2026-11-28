@@ -4,6 +4,7 @@
 #include "drawing/drawing.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "tactical/tacticalclass.h"
@@ -42,11 +43,13 @@ void Game::DrawRadialIndicator(bool drawLine, bool adjustColor, CoordStruct coor
 		double const across = FPU::Chop_Divide(padded, Math::sqrt(2.0));          // 0x4CAC40
 		width = FPU::Ftol(FPU::Chop_Multiply(across, 60.0));                      // 0x7E1728
 	}
-	// Deliberate guard: without a TacticalClass or a Temp surface the
-	// original reads through null (a fault); nothing is drawn.
+	// The view and the Temp surface are used unchecked.
 	TacticalClass const * const tactical = TacticalClass::Instance; // 0x887324
-	if (tactical == nullptr || DSurface::Temp == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX RadialNoView: the executable reads through a null TacticalClass or Temp surface (a fault); this draws nothing without them.
+		if (tactical == nullptr || DSurface::Temp == nullptr) {
+			return;
+		}
 	}
 	Point2D client{};
 	tactical->CoordsToClient(&coords, &client); // 0x6D2140; the answer is not used

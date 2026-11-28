@@ -17,6 +17,7 @@
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
 #include "linetrail/linetrail.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 
 #include <cstdio>
@@ -197,17 +198,25 @@ void TestGates()
 	Check("gates: a clip off the surface", !Draw(RectangleStruct{20, 20, 5, 5}, {0, 0}, {2, 0}, 128, 0, 0)
 		&& screen->LockLevel == 0);
 	Check("gates: a line off the clip", !Draw(Whole, {2, 20}, {6, 20}, 128, 0, 0) && screen->LockLevel == 0);
-	Check("gates: no surface", !DSurface::DrawBlendedLine_AZ(nullptr, &Whole, nullptr, nullptr, nullptr, 128, 0, 0));
+	if constexpr (Fixes::Enabled) {
+		// FIX BlendedLineNoSurface: the executable calls through the null
+		// surface.
+		Check("gates: no surface", !DSurface::DrawBlendedLine_AZ(nullptr, &Whole, nullptr, nullptr, nullptr, 128, 0, 0));
+	}
 	Check("gates: below 8 with no surface", !DSurface::DrawBlendedLine_AZ(nullptr, nullptr, nullptr, nullptr, nullptr, 7, 0, 0));
 
 	ZBuffer::Instance = nullptr;
 	Check("gates: no ZBuffer: false, left locked", !Draw(Whole, {2, 5}, {6, 5}, 128, 0, 0) && screen->LockLevel == 1
 		&& OnlyThese({}));
 	Reset();
-	ABuffer::Instance = nullptr;
-	Check("gates: no ABuffer: false, left locked", !Draw(Whole, {2, 5}, {6, 5}, 128, 0, 0) && screen->LockLevel == 1
-		&& OnlyThese({}));
-	Reset();
+	if constexpr (Fixes::Enabled) {
+		// FIX BlendedLineNoABuffer: the executable reads through the null
+		// ABuffer.
+		ABuffer::Instance = nullptr;
+		Check("gates: no ABuffer: false, left locked", !Draw(Whole, {2, 5}, {6, 5}, 128, 0, 0) && screen->LockLevel == 1
+			&& OnlyThese({}));
+		Reset();
+	}
 	XSurface bare(16, 16); // Lock: null
 	Check("gates: no pixels: false, left locked", !Draw(Whole, {2, 5}, {6, 5}, 128, 0, 0, &bare) && bare.LockLevel == 1);
 	Check("gates: a point: true, nothing drawn", Draw(Whole, {4, 4}, {4, 4}, 128, 0, 0) && screen->LockLevel == 0
@@ -374,13 +383,16 @@ void TestWalk()
 		Check("walk: round the ring", log.Locks.size() == 31 && log.Locks[0].Y == 30 && log.Locks[1].Y == 15
 			&& log.Locks[30].Y == 30);
 
-		// No tactical view: guarded, nothing.
-		log.Locks.clear();
-		TacticalClass * const savedTactical = TacticalClass::Instance;
-		TacticalClass::Instance = nullptr;
-		trail.Draw();
-		TacticalClass::Instance = savedTactical;
-		Check("walk: no tactical view", log.Locks.empty());
+		// No tactical view: the executable converts through null; with the
+		// fix nothing.
+		if constexpr (Fixes::Enabled) {
+			log.Locks.clear();
+			TacticalClass * const savedTactical = TacticalClass::Instance;
+			TacticalClass::Instance = nullptr;
+			trail.Draw();
+			TacticalClass::Instance = savedTactical;
+			Check("walk: no tactical view (fix)", log.Locks.empty());
+		}
 	}
 	LineTrail::Array.Count = before;
 	DSurface::Composite = savedComposite;

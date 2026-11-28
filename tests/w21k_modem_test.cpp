@@ -19,6 +19,8 @@
 // answered from the game's callback (CallBackProbe) by pressing the button
 // the test planned: 0x5AE (the first, answer 0) or 2 (the second,
 // answer 1).
+#include "w24m_g1_standins.h"
+#include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 
 #include "drawing/drawing.h"

@@ -5,6 +5,7 @@
 // VERIFIES 0x41B900 (DecreaseAmmo), VERIFIES 0x41B9E0 (IsNotWarpingIn). Expected values
 // worked out by hand from the pseudocode and the disassembly.
 #include "fakes.h"
+#include "w24l_standinlocomotor.h"
 
 #include "cell/cellclass.h"
 #include "game/globals.h"
@@ -86,6 +87,19 @@ int main()
 		static CellClass cell;
 		cell.MapCoords = CellStruct{3, 7};
 		cells[7 * 0x200 + 3] = &cell;
+		// The path finder's two arrays the executable makes with the map,
+		// which CellClass::RecalcAttributes (reached from AddContentAt)
+		// writes unchecked: one entry for this empty MapRect (the index
+		// is clamped to ValidMapCellCount - 1).
+		MapClass & map = MapClass::Instance;
+		static CellLevelPassabilityStruct levels{};
+		static LevelAndPassabilityStruct2 levels2{};
+		CellLevelPassabilityStruct * const oldLevels = map.LevelAndPassability;
+		LevelAndPassabilityStruct2 * const oldLevels2 = map.LevelAndPassabilityStruct2pointer_70;
+		int const oldValid = map.ValidMapCellCount;
+		map.LevelAndPassability = &levels;
+		map.LevelAndPassabilityStruct2pointer_70 = &levels2;
+		map.ValidMapCellCount = 1;
 
 		UnitTypeClass type;
 		type.AllowCellContent = true;
@@ -93,6 +107,7 @@ int main()
 		foot.TypePtr = &type;
 		foot.Location = CoordStruct{3 * 256 + 128, 7 * 256 + 128, 0};
 		foot.InLimbo = false; // a new object starts in limbo
+		LentLocomotor lent(foot); // the layer is the locomotor's answer
 
 		Check("Change answers true at once", foot.FootClass::Mark(MarkType::Change) && !foot.IsOnMap && cell.FirstObject == nullptr);
 		Check("Up of an object that is not down fails", !foot.FootClass::Mark(MarkType::Up) && cell.FirstObject == nullptr);
@@ -112,7 +127,7 @@ int main()
 		// answer (FootClass::InWhichLayer, 0x4DB7E0); the height alone
 		// does not decide it.
 		foot.Height = 300;
-		Check("high up without an airborne locomotor: still in its cell",
+		Check("high up with a ground locomotor: still in its cell",
 			foot.FootClass::Mark(MarkType::Down) && foot.IsOnMap && cell.FirstObject == &foot);
 		Check("and out of it again", foot.FootClass::Mark(MarkType::Up) && cell.FirstObject == nullptr);
 		Airborne airborne;
@@ -120,11 +135,14 @@ int main()
 		Check("an airborne object goes down", foot.FootClass::Mark(MarkType::Down) && foot.IsOnMap);
 		Check("an airborne object is in no cell", cell.FirstObject == nullptr);
 		Check("an airborne object comes up", foot.FootClass::Mark(MarkType::Up) && !foot.IsOnMap);
-		foot.Locomotor = nullptr;
+		foot.Locomotor = &lent.Legs;
 		foot.Height = 0;
 
 		MapClass::Instance.CellItems = nullptr;
 		MapClass::Instance.CellCapacity = 0;
+		map.LevelAndPassability = oldLevels;
+		map.LevelAndPassabilityStruct2pointer_70 = oldLevels2;
+		map.ValidMapCellCount = oldValid;
 	}
 
 	// FootClass::CanBeSelected

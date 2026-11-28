@@ -4,6 +4,7 @@
 // the block streams come from a model, LCW_Comp run block by block behind
 // each block's 4-byte header; counts and fields by hand.
 #include "movie/lcw.h"
+#include "runtime/fixes.h"
 #include "runtime/lcwpipe.h"
 
 #include <cstdio>
@@ -111,11 +112,14 @@ void TestComp()
 	Check("comp: fill then a new literal", Pack(middle)
 		== Bytes({0x81, 'x', 0xFE, 0x46, 0x00, 'q', 0x81, 'y', 0x80}));
 
-	// Deliberate guard: one byte and none.
-	unsigned char out[8] = {};
-	unsigned char const one = 'k';
-	Check("comp: one byte", LCW_Comp(&one, out, 1) == 3 && out[0] == 0x81 && out[1] == 'k' && out[2] == 0x80);
-	Check("comp: no byte", LCW_Comp(&one, out, 0) == 1 && out[0] == 0x80);
+	// One byte and none: the executable packs past the source; with the
+	// fix the literal and the end mark, the end mark alone.
+	if constexpr (Fixes::Enabled) {
+		unsigned char out[8] = {};
+		unsigned char const one = 'k';
+		Check("comp: one byte (fix)", LCW_Comp(&one, out, 1) == 3 && out[0] == 0x81 && out[1] == 'k' && out[2] == 0x80);
+		Check("comp: no byte (fix)", LCW_Comp(&one, out, 0) == 1 && out[0] == 0x80);
+	}
 }
 
 void TestUncomp()
@@ -347,10 +351,13 @@ void TestPipe()
 	Check("header and 5 bytes: held", partial.Put(stream.data(), 9) == 0 && partial.Counter == 5);
 	Check("flush: as they came", partial.Flush() == 9 + 7 && held.Data == Bytes(stream.begin(), stream.begin() + 9));
 
-	// Deliberate guard: a header too big for the buffers stops the pipe.
-	LCWPipe broken(1, Block);
-	unsigned char const bad[6] = {0x00, 0x04, 0x10, 0x00, 0x80, 0x80}; // 1024 packed bytes
-	Check("guard: nothing taken", broken.Put(bad, 6) == 0 && broken.Counter == 0);
+	// A header too big for the buffers: the executable overruns them;
+	// with the fix it stops the pipe.
+	if constexpr (Fixes::Enabled) {
+		LCWPipe broken(1, Block);
+		unsigned char const bad[6] = {0x00, 0x04, 0x10, 0x00, 0x80, 0x80}; // 1024 packed bytes
+		Check("guard: nothing taken (fix)", broken.Put(bad, 6) == 0 && broken.Counter == 0);
+	}
 }
 
 void TestStraw()
@@ -386,16 +393,19 @@ void TestStraw()
 	Bytes all(data.size());
 	Check("cut stream: three blocks", cutStraw.Get(all.data(), static_cast<int>(all.size())) == 3 * Block);
 
-	// Deliberate guards.
-	unsigned char const tall[4] = {0x04, 0x00, 0x04, 0x01}; // 260 unpacked, the room is 259
-	Source tallSource(Bytes(tall, tall + 4));
-	LCWStraw tallStraw(1, Block);
-	tallStraw.Get_From(&tallSource);
-	Check("guard: too many unpacked bytes", tallStraw.Get(all.data(), 4) == 0);
-	Source other(data);
-	LCWStraw odd(2, Block);
-	odd.Get_From(&other);
-	Check("guard: control 2 reads nothing", odd.Get(all.data(), 4) == 0 && other.At == 0);
+	// A damaged header, and control 2 without Buffer2: the executable
+	// overruns its block and packs through null; the fixes end the read.
+	if constexpr (Fixes::Enabled) {
+		unsigned char const tall[4] = {0x04, 0x00, 0x04, 0x01}; // 260 unpacked, the room is 259
+		Source tallSource(Bytes(tall, tall + 4));
+		LCWStraw tallStraw(1, Block);
+		tallStraw.Get_From(&tallSource);
+		Check("guard: too many unpacked bytes (fix)", tallStraw.Get(all.data(), 4) == 0);
+		Source other(data);
+		LCWStraw odd(2, Block);
+		odd.Get_From(&other);
+		Check("guard: control 2 reads nothing (fix)", odd.Get(all.data(), 4) == 0 && other.At == 0);
+	}
 }
 
 } // namespace

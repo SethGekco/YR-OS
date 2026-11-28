@@ -228,6 +228,7 @@ int GDlgSupp::RowOfControlD(int id)
 #include "housetype/housetypeclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 
@@ -628,20 +629,27 @@ bool IsNetworkGame()
 }
 
 // The node of player row `row` (0xA8DA90, read unchecked by row in the
-// executable). Deliberate guard: a row outside 0..7 has no node (the
-// original reads past the eight).
+// executable: a row outside 0..7 reads past the eight, e.g. OwnRow -1 the
+// word before them). FIX GDlgRowNodeBound (see SelectPlayerColor) gives
+// such a row no node.
 NodeNameType * RowNode(int row)
 {
-	if (row < 0 || row >= 8) {
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX GDlgRowNodeBound (see SelectPlayerColor)
+		if (row < 0 || row >= 8) {
+			return nullptr;
+		}
 	}
-	return SessionClass::Instance.PlayerRowNodes[row];
+	NodeNameType * const * const rows = SessionClass::Instance.PlayerRowNodes;
+	return rows[row]; // unchecked
 }
 
 // Not a game function: the fillers' observer test (inline in each), in a
 // network game the row's node is the open observer placeholder OR an
-// observer. Deliberate guard: a null node that is not the placeholder is
-// not an observer (the original reads its flag through null).
+// observer. Modelling: a null node that is not the placeholder is not an
+// observer (the original reads its flag through null; in a network game
+// the lobby fills every row with a node or a placeholder before any combo
+// is filled, so only a headless host has null rows here).
 bool FillerRowIsObserver(int row)
 {
 	if (!IsNetworkGame()) {
@@ -656,7 +664,9 @@ bool FillerRowIsObserver(int row)
 
 // Not a game function: the "select the player's" test (inline in each),
 // in a network game the row's node is the open observer placeholder AND
-// an observer. Deliberate guard: a null placeholder is not read.
+// an observer. Modelling: a null placeholder is not read (the original
+// reads its flag through null; the lobby makes the placeholders before
+// any combo is filled, so only a headless host lacks them).
 bool SelectRowIsObserver(int row)
 {
 	if (!IsNetworkGame()) {
@@ -696,10 +706,16 @@ void SelectAndHold(void * dialog, int id, int value, GDlgSupp::Choice (&choices)
 		if (data == value) {
 			Platform::Send_Dialog_Item_Message(dialog, id, 0x14E, static_cast<std::uintptr_t>(item), 0); // CB_SETCURSEL
 			if (data != -2) {
-				// Deliberate guard: a value outside the nine choices is not
-				// written (unchecked in the executable).
-				if (data >= 0 && data < 9) {
-					choices[data].Owner = row;
+				// Unchecked in the executable: a value outside the nine
+				// choices writes before or past the table.
+				bool hold = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX GDlgHoldChoiceBound (see SelectColor)
+					hold = data >= 0 && data < 9;
+				}
+				if (hold) {
+					GDlgSupp::Choice * const table = choices;
+					table[data].Owner = row; // unchecked
 				}
 			}
 			break;
@@ -712,9 +728,10 @@ void SelectAndHold(void * dialog, int id, int value, GDlgSupp::Choice (&choices)
 
 // Not a game function: the shared body of TakeSelectedColor /
 // TakeSelectedStart: the row's old choice freed, the selected item's
-// choice held by the row unless it is -2. Deliberate guard: data outside
-// the nine choices (CB_ERR -1 with nothing selected) is not written (the
-// original writes before or past the table).
+// choice held by the row unless it is -2. Data outside the nine choices
+// (CB_ERR -1 with nothing selected) writes before or past the table, as in
+// the original; FIX GDlgTakeChoiceBound (see TakeSelectedColor) writes
+// nothing.
 void TakeSelected(void * dialog, int id, GDlgSupp::Choice (&choices)[9], int row)
 {
 	for (GDlgSupp::Choice & choice : choices) {
@@ -726,8 +743,14 @@ void TakeSelected(void * dialog, int id, GDlgSupp::Choice (&choices)[9], int row
 	std::intptr_t const item = Platform::Send_Dialog_Item_Message(dialog, id, 0x147, 0, 0); // CB_GETCURSEL
 	std::intptr_t const data = Platform::Send_Dialog_Item_Message(dialog, id, 0x150, // CB_GETITEMDATA
 		static_cast<std::uintptr_t>(item), 0);
-	if (data != -2 && data >= 0 && data < 9) {
-		choices[data].Owner = row;
+	bool take = data != -2;
+	if constexpr (Fixes::Enabled) {
+		// FIX GDlgTakeChoiceBound (see TakeSelectedColor)
+		take = take && data >= 0 && data < 9;
+	}
+	if (take) {
+		GDlgSupp::Choice * const table = choices;
+		table[data].Owner = row; // unchecked
 	}
 }
 
@@ -882,6 +905,7 @@ void GDlgSupp::SelectPlayerColor(void * dialog, int row)
 		color = -2;
 	}
 	int const id = ControlBId(row); // inline
+	// FIX GDlgRowNodeBound: the executable reads the node of a row outside 0..7 (OwnRow -1 when this computer has no row) past the eight row nodes; C++ cannot reproduce those words (host pointers are wider; the default reads past this table); this gives such a row no node. (The same in SelectPlayerStart and SelectPlayerTeam.)
 	if (SelectRowIsObserver(row)) {
 		color = 8;
 	}
@@ -891,6 +915,7 @@ void GDlgSupp::SelectPlayerColor(void * dialog, int row)
 // gamemd 0x4E49A0 GDlgSupp::SelectColor(HWND, int, int) (?)
 void GDlgSupp::SelectColor(void * dialog, int id, int color)
 {
+	// FIX GDlgHoldChoiceBound: the executable makes the row the owner of a selected value outside the nine choices unchecked (before or past the table; C++ cannot reproduce which globals that lands on, the default writes past this table); this writes nothing. (The same in SelectStart.)
 	SelectAndHold(dialog, id, color, ColorChoices, RowOfControlB(id)); // 0x8B4040, inline
 	FillColorCombos(dialog); // inline
 }
@@ -898,6 +923,7 @@ void GDlgSupp::SelectColor(void * dialog, int id, int color)
 // gamemd 0x4E4C20 GDlgSupp::TakeSelectedColor(HWND, int) (?)
 void GDlgSupp::TakeSelectedColor(void * dialog, int id)
 {
+	// FIX GDlgTakeChoiceBound: the executable makes the row the owner of the selected item's data unchecked, CB_ERR (-1, nothing selected) included (before or past the table; C++ cannot reproduce which globals that lands on, the default writes past this table); this writes nothing for data outside the nine choices. (The same in TakeSelectedStart.)
 	TakeSelected(dialog, id, ColorChoices, RowOfControlB(id));
 	FillColorCombos(dialog); // inline
 }
@@ -1019,11 +1045,16 @@ void GDlgSupp::SelectTeam(void * dialog, int id, int team)
 			Platform::Send_Dialog_Item_Message(dialog, id, 0x14E, static_cast<std::uintptr_t>(item), 0);
 			if (data != -2) {
 				// 0x8B3FC8: TeamChoices[data].Owner = the row (RowOfControlD,
-				// inline); the old team is not freed. Deliberate guard: data
-				// outside the five choices is not written (unchecked in the
-				// original).
-				if (data >= 0 && data < 5) {
-					TeamChoices[data].Owner = RowOfControlD(id);
+				// inline); the old team is not freed. Unchecked: data
+				// outside the five choices writes before or past the table.
+				bool hold = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX GDlgTeamChoiceBound: the executable makes the row the owner of a selected team outside the five choices unchecked (before or past the table; C++ cannot reproduce which globals that lands on, the default writes past this table); this writes nothing.
+					hold = data >= 0 && data < 5;
+				}
+				if (hold) {
+					Choice * const table = TeamChoices;
+					table[data].Owner = RowOfControlD(id); // unchecked
 				}
 			}
 			break;

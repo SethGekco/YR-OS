@@ -64,6 +64,7 @@
 #include "rules/powerups.h"
 #include "rules/rulesclass.h"
 #include "runtime/classfactories.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/randomizer.h"
 #include "saveload/cstreamclass.h"
@@ -94,6 +95,7 @@
 #include "w19g_mapready.h"
 #include "w19l_callbackprobe.h"
 #include "w19l_tileloader.h"
+#include "w24l_passcipher.h"
 
 #include <cstdio>
 #include <cstring>
@@ -965,6 +967,9 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	Platform::StgCreateDocfileHandler = &MakeStorage;
 	Platform::StgOpenStorageHandler = &OpenStorage;
 	Platform_RegisterComClass(CStreamClass::CLSID, TClassFactory<CStreamClass>::Create_Instance);
+	// The side archives are read through the Blowfish straw: a cipher class
+	// must be registered (the executable raises without one, 0x437F50).
+	W24lPassCipher::Register();
 	ClassID tacticalId{};
 	new TacticalClass;
 	TacticalClass::Instance->GetClassID(&tacticalId);
@@ -1149,27 +1154,36 @@ void TestObjectReaderFailing()
 	W18aClear::Watch clears(&OnClear);
 	W17uClosed::SideFiles sides("w16u_loadgame.d");
 	W17uClosed::CampaignSearch campaigns;
+	W24lPassCipher::Register(); // the side archives (0x437F50 raises without a cipher class)
 	new TacticalClass;
 	Tape empty;
 	empty.ReadsAllowed = 0;
-	seen = Seen{};
-	clears.Arm();
-	Check("object reader: nothing to read, false", !Game::Load_All(&empty));
-	// The clear's defaults (Set_Defaults: side 0, theater -1) stay, the
-	// scenario's read failing over them.
-	Check("object reader: the mixfiles and the theater asked first", seen.Clears == 1
-		&& W17uClosed::ColorSide() == 0 && seen.Theater == -1);
-	Check("object reader: a tactical view (the clear's new one)", TacticalClass::Instance != nullptr);
-	// The side's mixfiles failing (no SIDEC01.MIX for side 0): false
-	// before anything else.
-	W17uClosed::RemoveFile("SIDEC01.MIX");
-	W17uClosed::MarkColors();
-	seen = Seen{};
-	clears.Arm();
-	int const allocations = stage.Allocations;
-	Check("object reader: the side's mixfiles failing, false", !Game::Load_All(&empty));
-	Check("object reader: no surfaces then", stage.Allocations == allocations && seen.Theater == -1
-		&& W17uClosed::ColorSide() == -1 && MixFileClass::SideC == nullptr);
+	// Nothing to read: Load_All reads the scenario first, whose reader
+	// reads its saved lists through stack words it never sets when a read
+	// fails (FIX SavedListReadZeroed zeroes them), so the default build
+	// would run on a garbage count: both cases with the empty tape run
+	// only under the fix.
+	if constexpr (Fixes::Enabled) {
+		seen = Seen{};
+		clears.Arm();
+		Check("object reader: nothing to read, false", !Game::Load_All(&empty));
+		// The clear's defaults (Set_Defaults: side 0, theater -1) stay, the
+		// scenario's read failing over them.
+		Check("object reader: the mixfiles and the theater asked first", seen.Clears == 1
+			&& W17uClosed::ColorSide() == 0 && seen.Theater == -1);
+		Check("object reader: a tactical view (the clear's new one)", TacticalClass::Instance != nullptr);
+
+		// The side's mixfiles failing (no SIDEC01.MIX for side 0): false
+		// before anything else.
+		W17uClosed::RemoveFile("SIDEC01.MIX");
+		W17uClosed::MarkColors();
+		seen = Seen{};
+		clears.Arm();
+		int const allocations = stage.Allocations;
+		Check("object reader: the side's mixfiles failing, false", !Game::Load_All(&empty));
+		Check("object reader: no surfaces then", stage.Allocations == allocations && seen.Theater == -1
+			&& W17uClosed::ColorSide() == -1 && MixFileClass::SideC == nullptr);
+	}
 	SwizzleManagerClass::Instance.Reset();
 	delete TacticalClass::Instance;
 	TacticalClass::Instance = nullptr;

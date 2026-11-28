@@ -18,6 +18,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "mpgamemode/mpgamemodeclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -301,16 +302,20 @@ void TestCampaign()
 	Check("campaign: nothing else lit", Lit(surface) == 12);
 	delete manager;
 
-	// Without the side palette the background is not drawn (guard); the
-	// others are.
-	std::strcpy(scenario.LS800BkgdPal, "W18ANONE.PAL");
-	OwnerDraw::LoadLoadScreenPalettes(0);
-	manager = Manager();
-	manager->Draw();
-	surface = manager->ProgressSurface;
-	Check("campaign, no side palette: the background left out", OwnerDraw::GetLoadScreenSideConvert() == nullptr
-		&& Pixel(surface, 10, 70) == 0 && ShapeAt(surface, 10, 20) && ShapeAt(surface, 10, 500) && Lit(surface) == 8);
-	delete manager;
+	// Without the side palette the background is not drawn (FIX
+	// LoadScreenConvertNull: the executable draws it through the null
+	// palette and faults); the others are.
+	if constexpr (Fixes::Enabled) {
+		std::strcpy(scenario.LS800BkgdPal, "W18ANONE.PAL");
+		OwnerDraw::LoadLoadScreenPalettes(0);
+		manager = Manager();
+		manager->Draw();
+		surface = manager->ProgressSurface;
+		Check("campaign, no side palette: the background left out (fix)",
+			OwnerDraw::GetLoadScreenSideConvert() == nullptr && Pixel(surface, 10, 70) == 0
+				&& ShapeAt(surface, 10, 20) && ShapeAt(surface, 10, 500) && Lit(surface) == 8);
+		delete manager;
+	}
 	OwnerDraw::ReleaseLoadScreenPalettes();
 }
 
@@ -347,14 +352,17 @@ void TestPlayers()
 		Check("observer in mode " + std::to_string(mode), Named(manager->LoadScreenSHP) == (mode == 5 ? "ls800france.shp" : "ls800obs.shp"));
 		delete manager;
 	}
-	// Another country: nothing loaded.
-	for (int country : {10, -1}) {
-		Player(5, country, false);
-		LoadProgressManager * const manager = Manager();
-		manager->Draw();
-		Check("country " + std::to_string(country) + ": none", manager->LoadScreenSHP == nullptr
-			&& !manager->LoadScreenSHP_loaded);
-		delete manager;
+	// Another country: nothing loaded (FIX LoadScreenTextNull: the
+	// executable copies its unit name, which the table lacks, from null).
+	if constexpr (Fixes::Enabled) {
+		for (int country : {10, -1}) {
+			Player(5, country, false);
+			LoadProgressManager * const manager = Manager();
+			manager->Draw();
+			Check("country " + std::to_string(country) + ": none (fix)", manager->LoadScreenSHP == nullptr
+				&& !manager->LoadScreenSHP_loaded);
+			delete manager;
+		}
 	}
 	// 640.
 	SetScreen(640, 480);
@@ -427,12 +435,16 @@ void TestCoop()
 	Check("coop without a palette: the country's", Named(manager->LoadScreenSHP) == "ls800ustates.shp");
 	delete manager;
 
-	// No campaign for the scenario (guard): the country's.
-	std::strcpy(SessionClass::Instance.ScenarioFilename, "other.map");
-	manager = Manager();
-	manager->Draw();
-	Check("coop, no campaign: the country's", Named(manager->LoadScreenSHP) == "ls800ustates.shp");
-	delete manager;
+	// No campaign for the scenario: the country's (FIX
+	// LoadScreenCoopEntryNull: the executable reads through the null
+	// entry).
+	if constexpr (Fixes::Enabled) {
+		std::strcpy(SessionClass::Instance.ScenarioFilename, "other.map");
+		manager = Manager();
+		manager->Draw();
+		Check("coop, no campaign: the country's (fix)", Named(manager->LoadScreenSHP) == "ls800ustates.shp");
+		delete manager;
+	}
 
 	// Not a co-op mode: the country's.
 	SessionClass::Instance.MPGameMode = &plain;
@@ -472,6 +484,8 @@ int main()
 	NodeNameType::Array.Clear();
 	NodeNameType::Array.AddItem(&node);
 	MakeSchemes();
+	// No files left by an earlier run (the 640 case wants no background).
+	RemoveFiles();
 
 	TestCampaign();
 	TestPlayers();

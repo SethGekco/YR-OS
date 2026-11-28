@@ -18,6 +18,7 @@
 #include "graphics/shpstruct.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 
@@ -280,12 +281,15 @@ void TestUpdate()
 	anim.UpdateFlamingGuy();
 	Check("no target, falling: facing 0, no step", anim.Animation.Value == 1
 		&& Same(anim.FlamingGuyCoords, CoordStruct{0, 0, 0}) && !anim.FlamingGuyExpire);
-	type.RunningFrames = 0;
-	fresh(offset(10, 0));
-	anim.IsFallingDown = true;
-	anim.UpdateFlamingGuy();
-	Check("no running frames: frame 0 (the original divides by zero)", anim.Animation.Value == 0);
-	type.RunningFrames = 4;
+	if constexpr (Fixes::Enabled) {
+		// FIX FlamingGuyNoRunningFrames (the executable divides by zero).
+		type.RunningFrames = 0;
+		fresh(offset(10, 0));
+		anim.IsFallingDown = true;
+		anim.UpdateFlamingGuy();
+		Check("no running frames: frame 0", anim.Animation.Value == 0);
+		type.RunningFrames = 4;
+	}
 
 	// On the way: 18 leptons toward the target.
 	fresh(CentreOf(10, 8));
@@ -409,10 +413,13 @@ void TestUpdate()
 	anim.IsFallingDown = true;
 	anim.UpdateFlamingGuy();
 	Check("burnt out and falling: ends all the same", anim.UnInits == 2);
-	anim.Image = nullptr;
-	anim.Animation.Value = -1;
-	anim.UpdateFlamingGuy();
-	Check("no shape: 0 frames, ends from frame -1 (the original reads through null)", anim.UnInits == 3);
+	if constexpr (Fixes::Enabled) {
+		// FIX FlamingGuyNoShape (the executable reads through null).
+		anim.Image = nullptr;
+		anim.Animation.Value = -1;
+		anim.UpdateFlamingGuy();
+		Check("no shape: 0 frames, ends from frame -1", anim.UnInits == 3);
+	}
 
 	anim.Type = nullptr;
 	Unsorted::CurrentFrame = savedFrame;

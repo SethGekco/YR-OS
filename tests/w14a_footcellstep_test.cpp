@@ -5,6 +5,8 @@
 // VERIFIES 0x4D9C60
 #include "w12n_common.h"
 
+#include "runtime/fixes.h"
+
 #include <cstdio>
 
 using namespace W12n;
@@ -47,8 +49,13 @@ void TestFacingNone(FakeUnit const & unit)
 
 void TestNullCells(FakeUnit const & unit)
 {
-	Step s = Ask(unit, nullptr, FacingType::North, -1, &world->At(5, 5));
-	Check("null destination answers 0 (deliberate)", s.Answer == 0 && s.Level == -1);
+	if constexpr (Fixes::Enabled) {
+		// FIX FootStepNoCell: the executable reads the null destination.
+		Step s = Ask(unit, nullptr, FacingType::North, -1, &world->At(5, 5));
+		Check("null destination answers 0", s.Answer == 0 && s.Level == -1);
+	} else {
+		(void)unit;
+	}
 }
 
 void TestBehind(FakeUnit const & unit)

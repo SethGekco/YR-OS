@@ -9,6 +9,7 @@
 // destructors), as the executable does; a slot is constructed in place by
 // Insert and destroyed by Clear.
 #include "runtime/wstring.h"
+#include "runtime/fixes.h"
 #include "session/wol.h"
 
 #include <cstring>
@@ -68,10 +69,13 @@ struct List
 		if (index > Count) {
 			index = Count;
 		}
-		// Deliberate change: a negative index is taken as 0 (the executable
-		// moves and writes the elements from one before the block).
-		if (index < 0) {
-			index = 0;
+		// The executable takes a negative index as it is and moves and
+		// writes the elements from before the block (see FIX
+		// WOLListInsertNegative in lists.cpp, 0x7ACA00).
+		if constexpr (Fixes::Enabled) {
+			if (index < 0) {
+				index = 0;
+			}
 		}
 		if (Capacity <= index && Capacity <= Count) {
 			Regrow();

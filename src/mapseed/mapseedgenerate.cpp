@@ -25,6 +25,7 @@
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/randomizer.h"
 #include "scenario/previewclass.h"
@@ -179,13 +180,14 @@ int const LargeAcross[7] = {80, 80, 80, 90, 100, 110, 120};
 int const SmallDown[7] = {70, 70, 70, 80, 90, 100, 100};
 int const LargeDown[7] = {80, 80, 80, 90, 100, 110, 120};
 
-// An entry of one of the generator's lighting lists. Deliberate change:
-// the original reads Items[index] unchecked (a list RMGMD.INI did not
-// fill, or a Time past its end, reads outside it); 0 here.
+// An entry of one of the generator's lighting lists, read unchecked as in
+// the executable (FIX MapSeedLightingEntry: 0 outside the list).
 int Entry(DynamicVectorClass<int> const & list, int index)
 {
-	if (index < 0 || index >= list.Count || list.Items == nullptr) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		if (index < 0 || index >= list.Count || list.Items == nullptr) {
+			return 0; // FIX MapSeedLightingEntry (noted at InitMap)
+		}
 	}
 	return list.Items[index];
 }
@@ -195,6 +197,10 @@ int Entry(DynamicVectorClass<int> const & list, int index)
 // gamemd 0x599650 MapSeedClass::InitMap(bool) (?)
 void MapSeedClass::InitMap(bool preview)
 {
+	// FIX MapSeedLightingEntry: the executable reads the lighting lists'
+	// Items[Time] unchecked (through null for a list RMGMD.INI did not
+	// fill, past the end for a Time outside it: a fault or garbage); this
+	// reads 0 then.
 	MapClass & map = MapClass::Instance; // 0x87F7E8
 	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230, read again at each use
 	// The share of the screen the map takes (a third of Width and of

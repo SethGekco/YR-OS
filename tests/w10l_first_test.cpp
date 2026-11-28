@@ -32,6 +32,7 @@
 #include "graphics/surface.h"
 #include "platform/window.h"
 #include "platform/wprintf.h"
+#include "runtime/fixes.h"
 #include "runtime/hashstring.h"
 #include "runtime/vectorclass.h"
 #include "tactical/tacticalclass.h"
@@ -186,10 +187,13 @@ void Test_HashString()
 	HashString lower;
 	std::strcpy(lower.Text, "gold");
 	Check("operator==: no case fold", !(lower == shorter));
-	// Deliberate: a text of 256 characters or more is cut to 255.
-	std::string const big(300, 'q');
-	HashString cut(big.c_str());
-	Check("HashString(text): cut to 255", std::strlen(cut.Text) == 255 && cut.Text[254] == 'Q');
+	if constexpr (Fixes::Enabled) {
+		// FIX HashStringKeyBound: a text of 256 characters or more is cut
+		// to 255 (the executable runs past the key).
+		std::string const big(300, 'q');
+		HashString cut(big.c_str());
+		Check("HashString(text): cut to 255", std::strlen(cut.Text) == 255 && cut.Text[254] == 'Q');
+	}
 }
 
 void Test_CancelBand()
@@ -320,9 +324,12 @@ void Test_Blit()
 	font.SetField20(3);
 	Check("Blit: tab", font.Blit(9, 5, 0, -1) == 11);
 	Check("Blit: tab on a stop", font.Blit(9, 3, 0, -1) == 11);
-	font.TabWidth = 0;
-	Check("Blit: tab width 0 leaves the pen", font.Blit(9, 5, 0, -1) == 5);
-	font.TabWidth = 8;
+	if constexpr (Fixes::Enabled) {
+		// FIX BitFontBlitTabZero (the executable divides by zero).
+		font.TabWidth = 0;
+		Check("Blit: tab width 0 leaves the pen", font.Blit(9, 5, 0, -1) == 5);
+		font.TabWidth = 8;
+	}
 
 	// A character the table lacks: nothing without a default glyph; with
 	// one, the default glyph in the colour xor 0x5555.
@@ -501,11 +508,14 @@ void Test_TextPrint()
 	canvas.Clear();
 	Fancy_Text_Print_Wide(&fancy, u"%d", &canvas, &rect, &position, scheme, nullptr, 0, 77);
 	Check("Fancy_Text_Print_Wide: a number", canvas.Count() == 16);
-	// No format: nothing is drawn; the position is still answered.
-	canvas.Clear();
-	fancy = Point2D{-1, -1};
-	Fancy_Text_Print_Wide(&fancy, nullptr, &canvas, &rect, &position, scheme, nullptr, 0);
-	Check("Fancy_Text_Print_Wide: no format", canvas.Count() == 0 && fancy.X == 4 && fancy.Y == 3);
+	if constexpr (Fixes::Enabled) {
+		// FIX TextPrintNullText: no format, nothing is drawn; the position
+		// is still answered (the executable's print loop reads the null).
+		canvas.Clear();
+		fancy = Point2D{-1, -1};
+		Fancy_Text_Print_Wide(&fancy, nullptr, &canvas, &rect, &position, scheme, nullptr, 0);
+		Check("Fancy_Text_Print_Wide: no format", canvas.Count() == 0 && fancy.X == 4 && fancy.Y == 3);
+	}
 
 	// Without a font nothing is drawn.
 	BitFont::Instance = nullptr;

@@ -106,6 +106,10 @@ void MapClass::One_Time()
 	MaxHeight = 0x200;    // +0x150
 	MaxNumCells = 0x40000; // +0x154
 	AllocateCells();      // slot 22
+	// FIX MapZoneTableNoBuckets: in MapZoneTables::Make, the executable
+	// writes each bucket's growth step through the null block when the
+	// 0x100 buckets cannot be allocated (a fault); this leaves the table
+	// without buckets.
 	if (unknown_pointer_14 == nullptr) { // +0x14
 		unknown_pointer_14 = MapZoneTables::Make<unsigned>();
 	}

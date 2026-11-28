@@ -201,6 +201,7 @@
 #include "map/waypointpathclass.h"
 #include "runtime/lowervectors.h"
 #include "runtime/vectorclass.h"
+#include "runtime/fixes.h"
 
 using w9v::Check;
 
@@ -264,8 +265,14 @@ void TestBaseNodeConstructor()
 
 int main()
 {
-	w9v::TestVectorStorage<WaypointClass>("WaypointClass");
-	w9v::TestDynamicStorage<WaypointClass>("WaypointClass");
+	// FIX WaypointBufferCookie: by default a caller's block holds the count
+	// in its first 4 bytes and the elements after it (checked in
+	// w16u_waypointcap_test); the shared storage checks expect the block
+	// itself.
+	if constexpr (Fixes::Enabled) {
+		w9v::TestVectorStorage<WaypointClass>("WaypointClass");
+		w9v::TestDynamicStorage<WaypointClass>("WaypointClass");
+	}
 	TestFind();
 	TestBaseNodeConstructor();
 	w9v::TestVector<CoopCampaignClass *>("CoopCampaignClass *");

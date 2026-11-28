@@ -16,6 +16,7 @@
 // the sine table's float precision does not reach the truncation).
 #include "w10a_world.h"
 
+#include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "display/displayclass.h"
@@ -603,7 +604,9 @@ int main()
 	TestHold();
 	TestShake();
 	TestBite();
-	TestNoSplashes();
+	if constexpr (Fixes::Enabled) {
+		TestNoSplashes(); // FIX SquidEmptySplashList (the executable reads outside the empty list)
+	}
 	TestCull();
 	TestOtherStates();
 

@@ -30,6 +30,7 @@
 // VERIFIES 0x7A8FC0
 // VERIFIES 0x7AB350
 // VERIFIES 0x7A5690
+#include "w24u_b_standins.h" // the input manager and dialog scale the game always has (FIX UIFocusNoInputManager, ScaleControlZeroBase)
 #include "game/initialvalues.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -47,6 +48,7 @@
 #include "wol/eventsinks.h"
 #include "wol/gamestart.h"
 #include "wol/quickmatch.h"
+#include "w24m_g1_standins.h" // a mouse and a glyphless game font (FIX MessageBoxMouseNull, ChatTextFontNull)
 
 #include <cstdio>
 #include <cstring>

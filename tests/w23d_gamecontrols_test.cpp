@@ -11,6 +11,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "game/mainloop.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 #include "ui/gamecontrolsdialog.h"
@@ -127,10 +128,13 @@ void TestCommand()
 	Send(0x111, Words(0x686, 3));
 	Check("command: 0x686 whatever the notification", answer == 1);
 
-	// Deliberate guard: no value, nothing stored, the dialog still asked for.
-	W23dStage::Values[0] = 0;
-	Game::SpecialDialog = 0;
-	Check("command: no value", Send(0x111, 0x52C) == 0 && Game::SpecialDialog == 4);
+	if constexpr (Fixes::Enabled) {
+		// FIX GameControlsNoValue: no value, nothing stored, the dialog
+		// still asked for (the executable writes through null).
+		W23dStage::Values[0] = 0;
+		Game::SpecialDialog = 0;
+		Check("command: no value", Send(0x111, 0x52C) == 0 && Game::SpecialDialog == 4);
+	}
 	Game::SpecialDialog = 0;
 	Game::IsActive = false;
 	W23dStage::Remove();
@@ -152,9 +156,12 @@ void TestScroll()
 	Send(0x114, Words(5, 7), Item(0x529));
 	Check("scroll: speed 7 reads on, TXT_SLOWEST", Text_Of(0x671) == u"MISSING:'TXT_SLOWEST'");
 	std::size_t const sent = W23dStage::Calls('S').size();
-	// Deliberate guard: past the last table nothing is sent.
-	Send(0x114, Words(5, 3), Item(0x50F));
-	Check("scroll: difficulty 3 is past the labels, nothing", W23dStage::Calls('S').size() == sent);
+	if constexpr (Fixes::Enabled) {
+		// FIX GameControlsLabelBound: past the last table nothing is sent
+		// (the executable reads a wild label pointer).
+		Send(0x114, Words(5, 3), Item(0x50F));
+		Check("scroll: difficulty 3 is past the labels, nothing", W23dStage::Calls('S').size() == sent);
+	}
 	Send(0x114, Words(4, 1), Item(0x529));
 	Check("scroll: not a thumb drag, nothing", W23dStage::Calls('S').size() == sent);
 	Send(0x114, Words(5, 1), Item(0x601));

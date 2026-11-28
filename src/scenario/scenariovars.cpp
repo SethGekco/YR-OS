@@ -3,6 +3,7 @@
 #include "cell/cellclass.h"
 #include "ini/iniclass.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "trigger/tagclass.h"
 
 #include <cstdio>
@@ -103,8 +104,13 @@ bool ScenarioClass::ReadGlobalVariableNames(INIClass & ini)
 	for (int i = 0; i < count; ++i) {
 		char const * const key = ini.GetKeyName(section, i); // 0x526CC0
 		int const index = std::atoi(key);                    // 0x7C9BFD
-		if (index < 0 || index >= GlobalVariableCount) {
-			continue; // deliberate guard: unchecked in the original
+		if constexpr (Fixes::Enabled) {
+			// FIX ScenarioVariableIndex: the executable writes the name of a
+			// key outside 0 .. 49 past the global variables (into the
+			// scenario's fields after them); this passes the key over.
+			if (index < 0 || index >= GlobalVariableCount) {
+				continue;
+			}
 		}
 		ini.ReadString(section, key, nullptr, GlobalVariables[index].Name, 0x28); // +0x1C88; 0x528A10
 	}

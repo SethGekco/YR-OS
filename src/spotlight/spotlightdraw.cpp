@@ -5,6 +5,7 @@
 #include "graphics/cliplock.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "spotlight/spotlightblend.h"
 #include "tactical/tacticalclass.h"
@@ -71,19 +72,26 @@ void SpotlightClass::Draw()
 	RectangleStruct destRect(client.X - 0x80, client.Y - 0x40, 0xFF, 0x7F);
 	RectangleStruct const destClip = DSurface::ViewBounds; // 0x886FA0
 	Surface * const dest = DSurface::Temp;                  // 0x887314
-	// Deliberate guard: a radius outside the table's 90 bytes reads the
-	// data after it in the original; nothing is drawn.
-	if (MovementRadius < 0 || MovementRadius >= 90) { // +0x0C
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX SpotlightRadiusBound: the executable reads the scale table
+		// at a radius outside its 90 bytes (the data around it); this
+		// draws nothing then.
+		if (MovementRadius < 0 || MovementRadius >= 90) { // +0x0C
+			return;
+		}
 	}
 	int index = RadiusScale[MovementRadius];
 	if (index < 0x40) {
 		index = (Size * index) / 64; // +0x10; cdq, and 0x3F, add, sar 6: toward zero
 	}
-	// Deliberate guard (see the header): the original indexes the 74
-	// pictures unchecked and calls through what it finds there.
-	if (index < 0 || index >= 74 || dest == nullptr || SurfaceCache[index] == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX SpotlightPictureBound: the executable indexes the 74
+		// pictures unchecked and calls through what it finds there (a
+		// stray pointer past them, null for a picture not made), and
+		// through a null DSurface::Temp; this draws nothing then.
+		if (index < 0 || index >= 74 || dest == nullptr || SurfaceCache[index] == nullptr) {
+			return;
+		}
 	}
 	Surface * const picture = SurfaceCache[index]; // 0xAC1698
 	int const pitch = dest->GetPitch();             // slot 29
@@ -187,7 +195,9 @@ void SpotlightClass::DrawAll()
 {
 	for (int i = Array.Count - 1; i >= 0; --i) { // 0xAC1688, read once
 		SpotlightClass * const light = Array.Items[i]; // 0xAC167C
-		if (light != nullptr) { // the deliberate guard (see the header)
+		// FIX SpotlightDrawAllNullEntry: the executable calls Draw on a
+		// null entry; this passes it over.
+		if (!Fixes::Enabled || light != nullptr) {
 			light->Draw(); // 0x5FF850
 		}
 	}

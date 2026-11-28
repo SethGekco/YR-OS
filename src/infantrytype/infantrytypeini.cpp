@@ -5,6 +5,7 @@
 #include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
 #include "ini/cciniclass.h"
+#include "runtime/fixes.h"
 #include "types/weapontypeclass.h"
 
 #include <cstdio>
@@ -93,22 +94,31 @@ void InfantryTypeClass::ReadSequences()
 	if (art.ReadString(ImageFile, "Sequence", "", section, sizeof section) <= 0) { // +0x1F8; 0x8258E8
 		return;
 	}
-	// Deliberate change: the original writes through Sequence (+0xE3C)
-	// without looking at it; a type without one reads nothing here.
-	if (Sequence == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryTypeNoSequence (the executable writes what it reads
+		// through Sequence, +0xE3C, without looking at it: a null one
+		// faults at the first key found; nothing is read without one)
+		if (Sequence == nullptr) {
+			return;
+		}
 	}
 	for (int i = 0; i < 42; ++i) {
 		SubSequenceStruct & entry = Sequence->Sequences[i]; // 0x24 bytes each
 		char value[0x20];
 		if (art.ReadString(section, SequenceNames[i], "", value, sizeof value) > 0) {
 			// sscanf "%d,%d,%d,%s" (0x7CA530, 0x8258DC) into the first three
-			// words and a 10-byte facing name cleared first. Deliberate
-			// change: the original's %s has no bound and a longer name runs
-			// over the stack; here the name is cut to 9 characters (no
-			// longer one is a facing).
+			// words and a 10-byte facing name cleared first. The %s has no
+			// bound: a longer name runs over the stack.
 			char facing[10] = {};
-			std::sscanf(value, "%d,%d,%d,%9s", &entry.StartFrame, &entry.CountFrames, &entry.FacingMultiplier, facing);
+			if constexpr (Fixes::Enabled) {
+				// FIX InfantryTypeFacingNameBound: the executable's %s writes a
+				// facing name of 10 or more characters past its 10-byte buffer
+				// over the loop's locals; this cuts it to 9 (no longer one is a
+				// facing).
+				std::sscanf(value, "%d,%d,%d,%9s", &entry.StartFrame, &entry.CountFrames, &entry.FacingMultiplier, facing);
+			} else {
+				std::sscanf(value, "%d,%d,%d,%s", &entry.StartFrame, &entry.CountFrames, &entry.FacingMultiplier, facing);
+			}
 			for (int f = 0; f < 8; ++f) {
 				if (std::strcmp(facing, FacingNames[f]) == 0) {
 					entry.Facing = f; // +0x0C; another name leaves it

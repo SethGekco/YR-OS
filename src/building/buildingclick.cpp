@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "session/sessionclass.h"
+#include "runtime/fixes.h"
 #include "target/targetclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -93,10 +94,13 @@ bool BuildingClass::ObjectClickedAction(int action, ObjectClass * target, bool)
 	AbstractType const factory = Type->Factory;
 	if (factory == AbstractType::InfantryType || factory == AbstractType::UnitType
 		|| factory == AbstractType::AircraftType) {
-		// A null object would be read in the executable; nothing happens
-		// here (deliberate).
-		if (target == nullptr) {
-			return true;
+		// The object is asked its position unchecked.
+		if constexpr (Fixes::Enabled) {
+			// FIX RallypointNullObject: the executable calls through a null
+			// object (slot 18, a fault); this does nothing for one.
+			if (target == nullptr) {
+				return true;
+			}
 		}
 		CoordStruct buffer;
 		CoordStruct const * const coords = target->GetCoords(&buffer); // slot 18

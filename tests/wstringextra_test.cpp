@@ -3,6 +3,7 @@
 // VERIFIES 0x7B71D0 (Insert), VERIFIES 0x7B7D90 (IsNarrowable) and VERIFIES
 // 0x7B7ED0 (FromNarrow). Expected values worked out by hand from the
 // pseudocode.
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 
 #include <cstdio>
@@ -42,8 +43,12 @@ int main()
 	Check("the whole string", text.ReplaceAll("acac", "") && std::strcmp(text.PeekBuffer(), "") == 0 && text.Buffer != nullptr);
 	Wstring empty;
 	Check("a null string becomes empty", empty.ReplaceAll("a", "b") && empty.Buffer != nullptr && empty.Buffer[0] == '\0');
-	Wstring loop("aaa");
-	Check("empty needle: nothing (deliberate change)", loop.ReplaceAll("", "b") && std::strcmp(loop.PeekBuffer(), "aaa") == 0);
+	if constexpr (Fixes::Enabled) {
+		// FIX WstringReplaceEmpty: the executable loops forever on an
+		// empty needle, so only the fixed build is asked.
+		Wstring loop("aaa");
+		Check("empty needle: nothing (FIX WstringReplaceEmpty)", loop.ReplaceAll("", "b") && std::strcmp(loop.PeekBuffer(), "aaa") == 0);
+	}
 
 	// GetToken.
 	Wstring list("  foo, bar,baz  ");

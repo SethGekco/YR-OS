@@ -13,6 +13,7 @@
 #include "coopcamp/coopcampaignini.h"
 
 #include "file/rawfileclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "text/stringtable.h"
@@ -144,13 +145,37 @@ void TestLoad()
 	int count = 0;
 	Check("count", table->GetCount(&count) && count == 4);
 
-	DynamicVectorClass<WideChar *> names;
-	Check("names: true", table->GetNames(names));
-	Check("names: the capacity, the count untouched", names.Capacity == 4 && names.Count == 0);
-	Check("names: copies, an empty one for none", IsFatalText(names.Items[0]) && names.Items[1][0] == 0
-		&& names.Items[3][0] == 0);
-	for (int i = 0; i < names.Capacity; ++i) {
-		::operator delete(names.Items[i]);
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopIniNamesNullName: B, C and the missing section have no Name.
+		DynamicVectorClass<WideChar *> names;
+		Check("names: true", table->GetNames(names));
+		Check("names: the capacity, the count untouched", names.Capacity == 4 && names.Count == 0);
+		Check("names: copies, an empty one for none", IsFatalText(names.Items[0]) && names.Items[1][0] == 0
+			&& names.Items[3][0] == 0);
+		for (int i = 0; i < names.Capacity; ++i) {
+			::operator delete(names.Items[i]);
+		}
+	}
+	// Every campaign with a Name (the executable's wcscpy reads through a
+	// null one): each copied.
+	WideChar const named[] = {'N', 'a', 'm', 'e', 'd', 0};
+	for (int i : {1, 2, 3}) {
+		if (table->Count == 4 && table->Entries[i].Name == nullptr) {
+			table->Entries[i].Name = static_cast<WideChar *>(::operator new(0x102));
+			std::memcpy(table->Entries[i].Name, named, sizeof(named));
+		}
+	}
+	{
+		DynamicVectorClass<WideChar *> names;
+		Check("names (all named): true", table->GetNames(names));
+		Check("names (all named): the capacity, the count untouched", names.Capacity == 4 && names.Count == 0);
+		Check("names (all named): copies", IsFatalText(names.Items[0])
+			&& std::memcmp(names.Items[1], named, sizeof(named)) == 0
+			&& std::memcmp(names.Items[2], named, sizeof(named)) == 0
+			&& std::memcmp(names.Items[3], named, sizeof(named)) == 0);
+		for (int i = 0; i < names.Capacity; ++i) {
+			::operator delete(names.Items[i]);
+		}
 	}
 
 	// The destructor: the list gone, not loaded, the count left.

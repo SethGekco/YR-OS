@@ -41,6 +41,7 @@
 // VERIFIES 0x7AD610
 // VERIFIES 0x7AD580
 #include "game/gametime.h"
+#include "runtime/fixes.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "session/sessionclass.h"
@@ -49,6 +50,7 @@
 #include "w20w_sinks.h"
 #include "w20w_strings.h"
 #include "wol/eventsinks.h"
+#include "w24m_g1_standins.h" // a mouse and a glyphless game font (FIX MessageBoxMouseNull, ChatTextFontNull)
 
 #include <cstdio>
 #include <cstring>
@@ -353,9 +355,13 @@ void TestDownload()
 	WOL::LastProgressTime = 0;
 	download->OnProgressUpdate(1, 3, 0, 0);
 	Check("progress: no time left", Messages.size() == 2 && Messages[1].Text == u"1/3");
-	Messages.clear();
-	download->OnProgressUpdate(5, 0, 0, 0);
-	Check("progress: no total (deliberate: 0)", !Messages.empty() && Messages[0].WParam == 0);
+	// No total: the executable divides by 0 (an integer divide fault);
+	// under FIX WOLProgressZeroTotal the bar is set to 0.
+	if constexpr (Fixes::Enabled) {
+		Messages.clear();
+		download->OnProgressUpdate(5, 0, 0, 0);
+		Check("progress: no total, 0", !Messages.empty() && Messages[0].WParam == 0);
+	}
 
 	Messages.clear();
 	download->OnStatusUpdate(2);

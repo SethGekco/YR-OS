@@ -10,6 +10,7 @@
 #include "platform/stricmp.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -17,6 +18,7 @@
 #include "ui/gdlgsupp.h"
 #include "ui/ui.h"
 
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 
@@ -97,7 +99,15 @@ bool NetShare::Apply_Player_Options(char const * name, int country, int color, i
 	int row = -1;
 	for (int i = 0; i < 8; ++i) { // 0xA8DA90 .. 0xA8DAB0
 		NodeNameType const * const node = session.PlayerRowNodes[i];
-		if (node != nullptr && Platform_Stricmp(WideToCharRing(node->Name), name) == 0) { // 0x7350C0; 0x7C8D20
+		if constexpr (Fixes::Enabled) {
+			// FIX NetShareApplyOptionsNullNode: the executable widens the
+			// name of every row's node, through null for an empty row (a
+			// fault); this passes an empty row over.
+			if (node == nullptr) {
+				continue;
+			}
+		}
+		if (Platform_Stricmp(WideToCharRing(node->Name), name) == 0) { // 0x7350C0; 0x7C8D20
 			row = i;
 			break;
 		}
@@ -208,17 +218,41 @@ void NetShare::Apply_Rows_Text(WideChar const * text)
 	if (text[0] == 0) {
 		return;
 	}
-	WideChar copy[0xAA]; // 340 bytes
+	// The frame as the executable lays it out: the eight rows' observer
+	// marks, then the 340-byte copy (a mark past the eighth row is a byte
+	// of the copy).
+	struct Frame {
+		char Marks[8];        // the entry ESP - 0x15C
+		WideChar Copy[0xAA];  // the entry ESP - 0x154, 340 bytes
+	} frame;
+	static_assert(offsetof(Frame, Copy) == 8);
+	WideChar * const copy = frame.Copy;
 	int length = 0;
-	for (; text[length] != 0 && length < 0xA9; ++length) { // wcscpy (0x7CA489), unbounded there
-		copy[length] = text[length];
+	if constexpr (Fixes::Enabled) {
+		// FIX NetShareRowsTextBound: the executable copies the text
+		// unbounded into its 340-byte buffer (wcscpy, onto the stack past
+		// it for a longer text) and fills a row for every item, the ninth
+		// and later past the eight rows (the session's words after them,
+		// the observer mark read from the copy, control id -1); this cuts
+		// the copy at 169 characters and stops after the eighth row.
+		for (; text[length] != 0 && length < 0xA9; ++length) {
+			copy[length] = text[length];
+		}
+	} else {
+		for (; text[length] != 0; ++length) { // wcscpy (0x7CA489), unbounded
+			copy[length] = text[length];
+		}
 	}
 	copy[length] = 0;
 	SessionClass & session = SessionClass::Instance;
-	bool wasObserver[8];
 	for (int row = 0; row < 8; ++row) { // 0xA8DA90 .. 0xA8DAB0
-		wasObserver[row] = Is_Observer_Node(session.PlayerRowNodes[row], false);
+		frame.Marks[row] = Is_Observer_Node(session.PlayerRowNodes[row], false) ? 1 : 0;
 	}
+	// The mark of row `row`, read as the executable does (past the eight
+	// marks, a byte of the copy).
+	auto wasObserver = [&frame](int row) {
+		return reinterpret_cast<char const *>(&frame)[row] != 0;
+	};
 	int const most = Most_Rows();
 	for (int row = 0; row < 8; ++row) {
 		session.PlayerRowNodes[row] = row < most ? OpenSlot : ClosedSlot; // 0xAC119C, 0xAC11A0
@@ -241,8 +275,16 @@ void NetShare::Apply_Rows_Text(WideChar const * text)
 		}
 		return start;
 	};
+	// The rows written through a pointer: the executable writes past the
+	// eighth (0xA8DAB0 on).
+	NodeNameType ** const rows = session.PlayerRowNodes;
 	int row = 0;
-	for (WideChar * item = token(); item != nullptr && row < 8; item = token()) {
+	for (WideChar * item = token(); item != nullptr; item = token()) {
+		if constexpr (Fixes::Enabled) {
+			if (row >= 8) { // FIX NetShareRowsTextBound
+				break;
+			}
+		}
 		NodeNameType * node = nullptr;
 		{
 			WideWstring const code(item); // 0x7B66D0
@@ -256,15 +298,15 @@ void NetShare::Apply_Rows_Text(WideChar const * text)
 		}
 		void * const dialog = Lobby_Dialog(); // 0xC2, 0xC9, 0xBC, 0xBD (inline)
 		if (Is_Observer_Node(node, true)) {
-			if (!wasObserver[row]) {
-				session.PlayerRowNodes[row] = node;
+			if (!wasObserver(row)) {
+				rows[row] = node;
 				GDlgSupp::FillObserverCombo(dialog, GDlgSupp::ControlAId(row)); // 0x4E37D0; 0x4E3B00
 				Platform::Send_Message(Platform::Get_Dialog_Item(dialog, RowControlId(row)), 0x4F1, 0, 1); // inline 0x5E98F0
 				int const colorId = GDlgSupp::ControlBId(row); // 0x4E41D0
 				GDlgSupp::FillRandomColorCombo(dialog, colorId); // 0x4E4770
 				GDlgSupp::SelectColor(dialog, colorId, 8); // 0x4E49A0
 			}
-		} else if (wasObserver[row]) {
+		} else if (wasObserver(row)) {
 			int const sideId = GDlgSupp::ControlAId(row);
 			if (GDlgSupp::SelectedSide(dialog, sideId, -1) == -3) { // 0x4E4170
 				GDlgSupp::FillSideCombo(dialog, sideId); // 0x4E3A00
@@ -274,7 +316,7 @@ void NetShare::Apply_Rows_Text(WideChar const * text)
 				GDlgSupp::SelectColor(dialog, colorId, -2);
 			}
 		}
-		session.PlayerRowNodes[row] = node;
+		rows[row] = node;
 		++row;
 	}
 }

@@ -38,6 +38,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "ui/dialogshims.h"
@@ -449,8 +450,10 @@ unsigned short Rough(unsigned color)
 	return Pack565((((color >> 8) & 0xF) << 4) | 8, (((color >> 4) & 0xF) << 4) | 0xC, ((color & 0xF) << 4) | 8);
 }
 
+// Palette entries at or past `known` are not compared (the executable
+// leaves them as the heap had them, see FIX PreviewPaletteUnset).
 bool Has(void * data, int bytes, std::vector<int> const & head, std::vector<unsigned short> const & palette,
-	std::vector<unsigned char> const & indices)
+	std::vector<unsigned char> const & indices, std::size_t known = static_cast<std::size_t>(-1))
 {
 	auto const * block = static_cast<unsigned char const *>(data);
 	std::size_t const size = 12 + palette.size() * 2 + indices.size();
@@ -467,7 +470,7 @@ bool Has(void * data, int bytes, std::vector<int> const & head, std::vector<unsi
 	for (std::size_t i = 0; i < palette.size(); ++i) {
 		unsigned short entry;
 		std::memcpy(&entry, block + 12 + i * 2, 2);
-		if (entry != palette[i]) {
+		if (i < known && entry != palette[i]) {
 			std::printf("  colour %zu: %#x\n", i, entry);
 			return false;
 		}
@@ -505,9 +508,11 @@ void Test_CreatePalettedPreview()
 	void * data = preview.CreatePalettedPreview(2, bytes);
 	Check("paletted: two colours", Has(data, bytes, {4, 1, 2}, {0xF00, 0x080}, {0, 0, 1, 1}));
 	::operator delete(data);
-	// Four colours: A, B, C and an unused 0.
+	// Four colours: A, B, C and an unused 0 (in the fixed build; the
+	// executable leaves the fourth as the heap had it).
 	data = preview.CreatePalettedPreview(4, bytes);
-	Check("paletted: four colours", Has(data, bytes, {4, 1, 4}, {0xF00, 0x080, 0x090, 0}, {0, 0, 1, 2}));
+	Check("paletted: four colours", Has(data, bytes, {4, 1, 4}, {0xF00, 0x080, 0x090, 0}, {0, 0, 1, 2},
+		Fixes::Enabled ? 4 : 3));
 	::operator delete(data);
 	// None: every pixel 0.
 	data = preview.CreatePalettedPreview(0, bytes);
@@ -518,7 +523,8 @@ void Test_CreatePalettedPreview()
 
 	// 272 colours (34 x 32 halves to 17 x 16), all once: in order of their
 	// 12-bit value; a pixel's index its colour's place, 0 from 256 on; the
-	// last 28 of the 300 entries 0.
+	// last 28 of the 300 entries 0 (in the fixed build: FIX
+	// PreviewPaletteUnset).
 	std::vector<unsigned short> big;
 	auto colorOf = [](int k) { return static_cast<unsigned>((271 - k) * 13 + 5); };
 	for (int y = 0; y < 32; ++y) {
@@ -538,13 +544,15 @@ void Test_CreatePalettedPreview()
 		indices.push_back(static_cast<unsigned char>(place < 256 ? place : 0));
 	}
 	data = preview.CreatePalettedPreview(300, bytes);
-	Check("paletted: 272 colours", Has(data, bytes, {17, 16, 300}, palette, indices));
+	Check("paletted: 272 colours", Has(data, bytes, {17, 16, 300}, palette, indices, Fixes::Enabled ? 300 : 272));
 	::operator delete(data);
 }
 
 void Test_CreatePreviewSurface()
 {
-	// 3 x 2 of three colours; the index 5 is past them (colour 0).
+	// 3 x 2 of three colours; the index 5 is past them: colour 0 in the
+	// fixed build (FIX PreviewSurfaceIndexBound), the executable reads the
+	// bytes after the colours (the pixels 5 and 0: colour 0x0005).
 	unsigned char block[12 + 6 + 6];
 	int const sizes[3] = {3, 2, 3};
 	std::memcpy(block, sizes, 12);
@@ -564,7 +572,7 @@ void Test_CreatePreviewSurface()
 	if (sized) {
 		StretchSurface & made = Fake(preview.ImageSurface);
 		Check("surface: the colours widened", made.Word(0, 0) == Pack12(0x0F00) && made.Word(1, 0) == Pack12(0x00F0)
-			&& made.Word(2, 0) == Pack12(0x0ABC) && made.Word(0, 1) == Pack12(0x0ABC) && made.Word(1, 1) == 0
+			&& made.Word(2, 0) == Pack12(0x0ABC) && made.Word(0, 1) == Pack12(0x0ABC) && made.Word(1, 1) == (Fixes::Enabled ? 0 : Pack12(0x0005))
 			&& made.Word(2, 1) == Pack12(0x0F00));
 		Check("surface: 0x0ABC by hand", Pack12(0x0ABC) == ((0xA0 >> 3) << 11 | (0xB0 >> 2) << 5 | (0xC0 >> 3)));
 	}
@@ -619,6 +627,13 @@ void Test_DrawStartPoints()
 		*rect = controlRect;
 		return 1;
 	};
+	// The game window's client area at the origin (UI::GetDisplayRect asks
+	// it; without an answer the executable takes its stack's words, see
+	// FIX UIDisplayRectOrigin).
+	Platform::ClientRectHandler = [](void *, LTRBStruct * rect) {
+		*rect = LTRBStruct{0, 0, 640, 480};
+		return 1;
+	};
 	Alternate alternate(8, 8);
 	DSurface::Alternate = &alternate;
 	static ScenarioClass scenario;
@@ -667,14 +682,17 @@ void Test_DrawStartPoints()
 			&& alternate.CopySource == preview.ImageSurface && alternate.CopyFlags == 0);
 	}
 
-	// No control rectangle: a zero area and a zero copy.
-	hasRect = false;
-	alternate.Fills.clear();
-	alternate.CopyTo.clear();
-	preview.DrawStartPoints(&dialogHandle);
-	Check("start: no rectangle", alternate.Fills.size() == 1 && Same(alternate.Fills[0], 0, 0, 0, 0)
-		&& alternate.CopyTo.size() == 1 && Same(alternate.CopyTo[0], 0, 0, 0, 0));
-	hasRect = true;
+	// No control rectangle: a zero area and a zero copy (FIX
+	// PreviewStartsRectUnset: the executable takes the stack's garbage).
+	if constexpr (Fixes::Enabled) {
+		hasRect = false;
+		alternate.Fills.clear();
+		alternate.CopyTo.clear();
+		preview.DrawStartPoints(&dialogHandle);
+		Check("start: no rectangle", alternate.Fills.size() == 1 && Same(alternate.Fills[0], 0, 0, 0, 0)
+			&& alternate.CopyTo.size() == 1 && Same(alternate.CopyTo[0], 0, 0, 0, 0));
+		hasRect = true;
+	}
 
 	// Start points without STARTBUT.SHP and without a font: nothing more is
 	// drawn (the count of 1 to 8 and the map's size read).
@@ -682,27 +700,36 @@ void Test_DrawStartPoints()
 	scenario.Height = 40;
 	scenario.NumberStartingPoints = 3;
 	scenario.StartingPoints[0] = Point2D{10, 10};
-	alternate.Fills.clear();
-	alternate.CopyTo.clear();
-	preview.DrawStartPoints(&dialogHandle);
-	Check("start: points without a shape or font", alternate.Fills.size() == 1 && alternate.CopyTo.size() == 1);
+	if constexpr (Fixes::Enabled) {
+		// FIX PreviewStartsNoYellow: without a "Yellow" scheme the
+		// executable prints the number through null; the fixed build's.
+		alternate.Fills.clear();
+		alternate.CopyTo.clear();
+		preview.DrawStartPoints(&dialogHandle);
+		Check("start: points without a shape or font", alternate.Fills.size() == 1 && alternate.CopyTo.size() == 1);
+	}
 	scenario.NumberStartingPoints = 9;
-	preview.DrawStartPoints(&dialogHandle);
-	Check("start: nine points", alternate.Fills.size() == 2);
-
-	// An empty picture: validated, nothing drawn.
-	delete preview.ImageSurface;
-	preview.ImageSurface = new DSurface(0, 5, true, false);
 	alternate.Fills.clear();
-	std::size_t const asked = validated.size();
 	preview.DrawStartPoints(&dialogHandle);
-	Check("start: an empty picture", validated.size() == asked + 1 && alternate.Fills.empty());
+	Check("start: nine points", alternate.Fills.size() == 1);
+
+	// An empty picture: validated, nothing drawn (FIX
+	// PreviewStartsEmptyPicture: the executable divides by zero).
+	if constexpr (Fixes::Enabled) {
+		delete preview.ImageSurface;
+		preview.ImageSurface = new DSurface(0, 5, true, false);
+		alternate.Fills.clear();
+		std::size_t const asked = validated.size();
+		preview.DrawStartPoints(&dialogHandle);
+		Check("start: an empty picture", validated.size() == asked + 1 && alternate.Fills.empty());
+	}
 
 	ScenarioClass::Instance = nullptr;
 	DSurface::Alternate = nullptr;
 	Platform::ValidateRectHandler = nullptr;
 	Platform::DialogItemHandler = nullptr;
 	Platform::WindowRectHandler = nullptr;
+	Platform::ClientRectHandler = nullptr;
 }
 
 // ---- the map -------------------------------------------------------------------
@@ -933,14 +960,17 @@ void Test_DrawMap()
 			&& screenFake.Word(one.Target.X, one.Target.Y + one.Target.Height) == 0xFFFF);
 	}
 
-	// A map of no width: no marker (deliberate), the rest as before.
+	// A map of no width: no marker, the rest as before (FIX
+	// PreviewMapEmptyMap: the executable divides by zero).
 	Drawing::RenderWidth = 640;
-	scenario.Width = 0;
-	recorder.Runs.clear();
-	screenFake.FillWords(0xFFFF);
-	preview.DrawMap(target);
-	Check("map: no width, no marker", recorder.Runs.empty() && screenFake.Word(385, 270) == 0);
-	scenario.Width = 50;
+	if constexpr (Fixes::Enabled) {
+		scenario.Width = 0;
+		recorder.Runs.clear();
+		screenFake.FillWords(0xFFFF);
+		preview.DrawMap(target);
+		Check("map: no width, no marker", recorder.Runs.empty() && screenFake.Word(385, 270) == 0);
+		scenario.Width = 50;
+	}
 
 	// Start 0 without a house: no marker either.
 	scenario.HouseIndices[0] = -1;
@@ -951,15 +981,18 @@ void Test_DrawMap()
 	preview.DrawMap(target);
 	Check("map: the house again", recorder.Runs.size() == 1);
 
-	// An empty picture: the squares (none fit), nothing more.
-	delete preview.ImageSurface;
-	preview.ImageSurface = new DSurface(0, 10, true, false);
-	recorder.Runs.clear();
-	screenFake.FillWords(0xFFFF);
-	made = directDraw.Made.size();
-	preview.DrawMap(target);
-	Check("map: an empty picture", directDraw.Made.size() == made && recorder.Runs.empty()
-		&& screenFake.Word(385, 270) == 0xFFFF);
+	// An empty picture: the squares (none fit), nothing more (FIX
+	// PreviewMapEmptyPicture: the executable divides by zero).
+	if constexpr (Fixes::Enabled) {
+		delete preview.ImageSurface;
+		preview.ImageSurface = new DSurface(0, 10, true, false);
+		recorder.Runs.clear();
+		screenFake.FillWords(0xFFFF);
+		made = directDraw.Made.size();
+		preview.DrawMap(target);
+		Check("map: an empty picture", directDraw.Made.size() == made && recorder.Runs.empty()
+			&& screenFake.Word(385, 270) == 0xFFFF);
+	}
 	std::remove("mmpb.shp");
 
 	for (Blitter *& entry : light->Blitters) {

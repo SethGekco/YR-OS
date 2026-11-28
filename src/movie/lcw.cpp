@@ -1,5 +1,7 @@
 #include "movie/lcw.h"
 
+#include "runtime/fixes.h"
+
 #include <cstdint>
 
 // gamemd 0x7C81DB LCW_Uncompress(void const *, void *, int) (?)
@@ -87,19 +89,21 @@ int LCW_Comp(void const * source, void * dest, int length)
 {
 	unsigned char const * const in = static_cast<unsigned char const *>(source);
 	unsigned char * const out = static_cast<unsigned char *>(dest);
-	// Deliberate guard: the executable packs one byte past the source for
-	// a single byte (and two for none, the first copied as a literal
-	// before any test). Here no byte gives the end mark alone and one
-	// byte its literal and the end mark.
-	if (length < 1) {
-		out[0] = 0x80;
-		return 1;
-	}
-	if (length < 2) {
-		out[0] = 0x81;
-		out[1] = in[0];
-		out[2] = 0x80;
-		return 3;
+	if constexpr (Fixes::Enabled) {
+		// FIX LcwCompShortSource: the executable packs one byte past the
+		// source for a single byte (and two for none, the first copied as
+		// a literal before any test); this gives no byte the end mark
+		// alone and one byte its literal and the end mark.
+		if (length < 1) {
+			out[0] = 0x80;
+			return 1;
+		}
+		if (length < 2) {
+			out[0] = 0x81;
+			out[1] = in[0];
+			out[2] = 0x80;
+			return 3;
+		}
 	}
 	unsigned const end = static_cast<unsigned>(length);
 	unsigned o = 0;        // the next output byte
@@ -114,10 +118,12 @@ int LCW_Comp(void const * source, void * dest, int length)
 		unsigned best = 1;
 		for (;;) {
 			unsigned char const value = in[s];
-			// A long run. Deliberate guard: the executable compares the
-			// byte 0x40 ahead even past the source's end; such a run
-			// cannot reach 0x41 bytes, so the answer is the same.
-			if (s + 0x40 < end && in[s + 0x40] == value) {
+			// A long run: the byte 0x40 ahead compared.
+			// FIX LcwCompRunLookahead: the executable compares the byte
+			// 0x40 ahead even past the source's end (a read past it; such
+			// a run cannot reach 0x41 bytes, so the answer is the same);
+			// this compares only within the source.
+			if ((!Fixes::Enabled || s + 0x40 < end) && in[s + 0x40] == value) {
 				unsigned stop = s;
 				while (stop < end && in[stop] == value) {
 					++stop;

@@ -25,6 +25,7 @@
 #include "housetype/housetypeclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -359,17 +360,20 @@ void TestApproach()
 	CheckIs("3, fighter: 1", Run(jet), 1);
 	Check("3, fighter: 4", jet.MissionStatus == 4 && jet.Destinations.size() == 1);
 	t.Type.Fighter = false;
-	// Not moving now: 4; no locomotor counts as not moving (deliberate).
+	// Not moving now: 4. FIX AircraftAttackNoLocomotor: no locomotor counts
+	// as not moving (the executable raises E_POINTER).
 	t.Loco.MovingNow = false;
 	jet.MissionStatus = 3;
 	Run(jet);
 	Check("3, not moving: 4", jet.MissionStatus == 4);
 	t.Loco.MovingNow = true;
-	jet.Locomotor = nullptr;
-	jet.MissionStatus = 3;
-	Run(jet);
-	Check("3, no locomotor: 4", jet.MissionStatus == 4);
-	jet.Locomotor = &t.Loco;
+	if constexpr (Fixes::Enabled) {
+		jet.Locomotor = nullptr;
+		jet.MissionStatus = 3;
+		Run(jet);
+		Check("3, no locomotor: 4", jet.MissionStatus == 4);
+		jet.Locomotor = &t.Loco;
+	}
 	// Moving without a destination: 1.
 	jet.MissionStatus = 3;
 	CheckIs("3, no destination: 1", Run(jet), 1);
@@ -636,8 +640,8 @@ void TestStrafe()
 	Run(jet);
 	Check("9, RANGE: fired, not sent, 3", jet.Shots.size() == 8 && jet.Destinations.size() == sent
 		&& jet.MissionStatus == 3);
-	// -1000 + 1024 over 20: 1 (truncated); a Speed of 0 answers 1
-	// (deliberate).
+	// -1000 + 1024 over 20: 1 (truncated). FIX AircraftAttackNoSpeed: a
+	// Speed of 0 answers 1 (the executable divides by zero).
 	t.Gun.Range = -1000;
 	jet.MissionStatus = 9;
 	CheckIs("9: 24 / 20", Run(jet), 1);
@@ -645,14 +649,18 @@ void TestStrafe()
 	jet.MissionStatus = 9;
 	CheckIs("9: -76 / 20 toward zero", Run(jet), -3);
 	t.Gun.Range = 1280;
-	t.Type.Speed = 0;
-	jet.MissionStatus = 9;
-	CheckIs("9, Speed 0: 1", Run(jet), 1);
-	t.Type.Speed = 20;
+	std::size_t shots = 10;
+	if constexpr (Fixes::Enabled) {
+		t.Type.Speed = 0;
+		jet.MissionStatus = 9;
+		CheckIs("9, Speed 0: 1", Run(jet), 1);
+		t.Type.Speed = 20;
+		shots = 11;
+	}
 	jet.Error = 5;
 	jet.MissionStatus = 9;
 	CheckIs("9, ILLEGAL: 1", Run(jet), 1);
-	Check("9, ILLEGAL: still 9", jet.MissionStatus == 9 && jet.Shots.size() == 11);
+	Check("9, ILLEGAL: still 9", jet.MissionStatus == 9 && jet.Shots.size() == shots);
 }
 
 void TestHome()

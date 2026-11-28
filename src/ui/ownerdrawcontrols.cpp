@@ -8,6 +8,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/windowtree.h"
+#include "runtime/fixes.h"
 #include "text/stringtable.h"
 #include "ui/dialogshims.h"
 #include "ui/pcx.h"
@@ -282,11 +283,16 @@ int OwnerDraw::RegisterChildControlProc(void * window, std::intptr_t param)
 	std::uintptr_t procedure = 0;
 	auto const * const standIn = reinterpret_cast<EditStandIn const *>(Platform::Get_Window_Long(window, -21)); // GWL_USERDATA
 	if (standIn != nullptr) {
-		// strcpy inline. Deliberate guard: the copy stops at the buffer's
-		// end (the executable copies the whole name; the only stand-in
-		// names "NewEdit").
-		std::strncpy(className, standIn->ClassName, sizeof(className) - 1);
-		className[sizeof(className) - 1] = '\0';
+		// strcpy inline (the only stand-in names "NewEdit").
+		if constexpr (Fixes::Enabled) {
+			// FIX OwnerDrawStandInClassBound: the executable copies the
+			// stand-in's whole name into its 128 bytes (strcpy), past them
+			// for a longer name; this stops at the buffer's end.
+			std::strncpy(className, standIn->ClassName, sizeof(className) - 1);
+			className[sizeof(className) - 1] = '\0';
+		} else {
+			std::strcpy(className, standIn->ClassName);
+		}
 	}
 	if (std::strcmp(className, "ScrollBar") == 0) { // 0x83585C
 		procedure = ScrollBarHandler;
@@ -407,9 +413,13 @@ int OwnerDraw::ScaleControl(void * window, std::intptr_t child)
 		ScaleBaseWidth = base.Right;
 		ScaleBaseHeight = base.Bottom;
 	}
-	// Deliberate guard: see the declaration.
-	if (ScaleBaseWidth == 0 || ScaleBaseHeight == 0) {
-		return 1;
+	if constexpr (Fixes::Enabled) {
+		// FIX ScaleControlZeroBase: the executable divides by the base size
+		// (idiv) and faults when the measure gave 0; this moves nothing
+		// then.
+		if (ScaleBaseWidth == 0 || ScaleBaseHeight == 0) {
+			return 1;
+		}
 	}
 	// Each product divided toward zero (idiv); the new right and bottom
 	// edges are worked out and not used.

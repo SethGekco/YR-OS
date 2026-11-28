@@ -11,6 +11,7 @@
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 
@@ -48,17 +49,25 @@ void HouseClass::Become_Computer()
 	name[0x14] = 0;
 	std::memcpy(PlainName, name, 21); // +0x15FF4
 	// wcscpy (0x7CA489) of TXT_COMPUTER (0x824FC8; the source file
-	// "D:\ra2mdpost\House.CPP" 0x824724, line 0x35B0). Deliberate change,
-	// as HouseClass's constructor: at most 20 characters and the
-	// terminator (the original copies on into ColorSchemeIndex and what
-	// follows).
+	// "D:\ra2mdpost\House.CPP" 0x824724, line 0x35B0): a text over 20
+	// characters copies on into ColorSchemeIndex and what follows.
 	WideChar const * const text = StringTable::LoadString("TXT_COMPUTER", nullptr, "D:\\ra2mdpost\\House.CPP", 0x35B0);
-	int length = 0;
-	while (length < 20 && text[length] != 0) {
-		UIName[length] = text[length]; // +0x1602A
-		++length;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseComputerNameUnbounded: the executable copies the text
+		// unbounded, past the 21 units into ColorSchemeIndex and what
+		// follows; this copies at most 20 characters and the terminator
+		// (as the fix HouseUINameUnbounded in the constructor).
+		int length = 0;
+		while (length < 20 && text[length] != 0) {
+			UIName[length] = text[length]; // +0x1602A
+			++length;
+		}
+		UIName[length] = 0;
+	} else {
+		WideChar * const target = UIName; // +0x1602A
+		for (int i = 0; (target[i] = text[i]) != 0; ++i) {
+		}
 	}
-	UIName[length] = 0;
 
 	// The house's production lines, from the last: suspended, given up and
 	// deleted (slot 8 with 1). The entry is read again for each step.
@@ -110,10 +119,12 @@ void HouseClass::Become_Computer()
 		GenerateBaseNodes(); // 0x5054B0
 		Unsorted::ScenarioInit = saved;
 	}
-	// The first node moves to the yard. The original writes Items[0]
-	// whatever the count; without storage the write is skipped
-	// (deliberate: no node to move).
-	if (nodes.Items != nullptr && nodes.Capacity > 0) { // +0x5708
+	// The first node moves to the yard, Items[0] written whatever the
+	// count.
+	// FIX HouseComputerFirstNode: the executable writes the first node's
+	// cell through null when the list has no storage (no plan could be
+	// made); this skips the write then.
+	if (!Fixes::Enabled || (nodes.Items != nullptr && nodes.Capacity > 0)) { // +0x5708
 		nodes.Items[0].MapCoords = cell;
 	}
 	Base.Center = cell; // +0x5750
@@ -188,7 +199,12 @@ void HouseClass::Become_Computer()
 		if (slot >= total) {
 			continue;
 		}
-		if (building->Type == RulesClass::Instance->WallTower && level > 0 && level <= 3) {
+		// FIX HouseComputerTowerUpgrade: the executable takes the upgrade
+		// branch for any WallTower, an IsBaseDefense one without an upgrade
+		// (or with more than three) reading Upgrades[level - 1] before or
+		// past the three (a word that is no type); this gives that tower
+		// its own node only.
+		if (building->Type == RulesClass::Instance->WallTower && (!Fixes::Enabled || (level > 0 && level <= 3))) {
 			// A node for the tower's last upgrade goes in after the free
 			// one (InsertAfter inlined), the tower's own then takes the
 			// free one and both are passed.
@@ -198,10 +214,6 @@ void HouseClass::Become_Computer()
 			nodes.Items[slot].MapCoords = Cell_Of(building->Location);
 			++slot;
 		} else {
-			// Deliberate change: an IsBaseDefense WallTower without an
-			// upgrade (or with more than three) takes this branch; the
-			// original reads Upgrades[level - 1] (the word at +0x5E8, or
-			// past the three) as a type.
 			nodes.Items[slot].BuildingTypeIndex = type->ArrayIndex;
 			nodes.Items[slot].MapCoords = Cell_Of(building->Location);
 		}
@@ -231,10 +243,12 @@ void HouseClass::Become_Computer()
 			continue;
 		}
 		CellStruct const at = Cell_Of(building->Location);
-		// The original reads the second node's cell whatever the count;
-		// without storage for it the cell is taken as different
-		// (deliberate).
-		if (nodes.Items != nullptr && nodes.Capacity >= 2 && nodes.Items[1].MapCoords.X == at.X
+		// The second node's cell, read whatever the count.
+		// FIX HouseComputerSecondNode: the executable reads the second
+		// node's cell through null (no storage) or from a word past the
+		// list's count (stale, or never written); this takes the cell as
+		// different without a second node.
+		if ((!Fixes::Enabled || nodes.Count >= 2) && nodes.Items[1].MapCoords.X == at.X
 			&& nodes.Items[1].MapCoords.Y == at.Y) {
 			continue;
 		}

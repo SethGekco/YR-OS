@@ -139,10 +139,10 @@ public:
 	// owner's coordinates as floats), each point through CoordsToClient
 	// moved by the corner of ViewBounds; the brightening 0x4B - 6 x the
 	// stray step, the depths -AdjustForZ(owner Z + 400) and
-	// -AdjustForZ(Location Z + 250), the depth not written. Deliberate
-	// guards: without DSurface::Temp nothing is drawn (the original calls
-	// through null), and radii fewer than ten leptons apart give a stray
-	// step of 0 (the original divides by zero).
+	// -AdjustForZ(Location Z + 250), the depth not written. Without
+	// DSurface::Temp the beam is drawn through null, and radii fewer than
+	// ten leptons apart divide by zero, as in the executable (the fixes
+	// SpotlightDrawNoTempSurface and SpotlightDrawStrayStepZero guard them).
 	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
 
 	// Starts a behaviour: the speed is zeroed; Follow picks the nearest

@@ -15,6 +15,7 @@
 #include "kamikaze/kamikaze.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "spawn/spawnmanagerclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "types/weapontypeclass.h"
@@ -390,12 +391,18 @@ void TestRespawn()
 	t.Node.SpawnTimer.TimeLeft = 50;
 	Tick(m, 149);
 	Check("dead: not yet", t.Node.Status == SpawnControl::Dead && t.Kind.Made == 0);
-	// No object made: the node stays dead (the deliberate change).
-	Tick(m, 150);
-	Check("dead: nothing made, still dead", t.Node.Status == SpawnControl::Dead && t.Kind.Made == 1 && t.Node.Unit == nullptr);
+	// No object made: the executable goes on through the null spawn (FIX
+	// SpawnCreateFailed, which leaves the node dead): only under Fixes.
+	int made = 0;
+	if constexpr (Fixes::Enabled) {
+		Tick(m, 150);
+		Check("dead: nothing made, still dead", t.Node.Status == SpawnControl::Dead && t.Kind.Made == 1
+			&& t.Node.Unit == nullptr);
+		made = 1;
+	}
 	t.Kind.Next = &t.Other;
 	Tick(m, 151);
-	Check("dead: a new spawn for the carrier's house", t.Kind.Made == 2 && t.Kind.LastHouse == &t.House
+	Check("dead: a new spawn for the carrier's house", t.Kind.Made == made + 1 && t.Kind.LastHouse == &t.House
 		&& t.Node.Unit == &t.Other && t.Node.Status == SpawnControl::Idle && t.Node.IsSpawnMissile == 0
 		&& t.Other.Limbos == 1 && t.Other.SpawnOwner == &t.Ship);
 	// A rocket type: the missile flag.

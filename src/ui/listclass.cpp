@@ -6,8 +6,11 @@
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "platform/wcsicmp.h"
+#include "runtime/fixes.h"
 #include "ui/tabbedtextprint.h"
 #include "ui/wwmouseclass.h"
+
+#include <new>
 
 namespace {
 
@@ -52,9 +55,14 @@ ListClass::ListClass(unsigned id, int x, int y, int width, int height, unsigned 
 	SelectedIndex = 0;
 	CurrentTopIndex = 0;
 	LineHeight = Drawing::GetFont()->LineHeight - 1; // 0x4A60D0, +0x1C
-	// Deliberate guard: a font one pixel high gives a line height of 0,
-	// which the original divides by; here no line is in view.
-	LineCount = LineHeight != 0 ? (height - 1) / LineHeight : 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX ListLineHeightZero: a font one pixel high gives a line height
+		// of 0, which the executable divides by (here and in Action); this
+		// puts no line in view (and takes the top line for a press).
+		LineCount = LineHeight != 0 ? (height - 1) / LineHeight : 0;
+	} else {
+		LineCount = (height - 1) / LineHeight;
+	}
 }
 
 // gamemd 0x557600 ListClass::~ListClass() (?)
@@ -212,9 +220,13 @@ bool ListClass::Action(unsigned flags, unsigned * key, KeyModifier)
 		return ControlClass::Action(flags & ~keyboard, key, KeyModifier::None);
 	}
 	int const at = WWMouseClass::Instance->GetY(); // slot 12
-	// Deliberate guard: no division by a line height of 0 (see the
-	// constructor); the top line is taken.
-	int selected = (LineHeight != 0 ? (at - Y - 1) / LineHeight : 0) + CurrentTopIndex;
+	int line;
+	if constexpr (Fixes::Enabled) {
+		line = LineHeight != 0 ? (at - Y - 1) / LineHeight : 0; // FIX ListLineHeightZero (see the constructor)
+	} else {
+		line = (at - Y - 1) / LineHeight;
+	}
+	int selected = line + CurrentTopIndex;
 	if (selected >= List.Count - 1) {
 		selected = List.Count - 1;
 	}
@@ -290,10 +302,16 @@ int ListClass::GetCurrentIndex()
 // gamemd 0x557AE0 ListClass::GetCurrentItem() (?)
 WideChar const * ListClass::GetCurrentItem()
 {
-	// Deliberate guard: a negative selection (the original reads before
-	// the items) answers null.
-	if (SelectedIndex >= List.Count || SelectedIndex < 0) {
+	if (SelectedIndex >= List.Count) {
 		return nullptr;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX ListCurrentItemNegative: the executable reads before the
+		// items for a negative selection (a press above the first line;
+		// garbage C++ cannot reproduce); this answers null.
+		if (SelectedIndex < 0) {
+			return nullptr;
+		}
 	}
 	return List.Items[SelectedIndex];
 }
@@ -307,10 +325,13 @@ WideChar const * ListClass::GetItem(int index)
 	if (index >= List.Count - 1) {
 		index = List.Count - 1;
 	}
-	// Deliberate guard: a negative index (read before the items in the
-	// original) answers null.
-	if (index < 0) {
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX ListItemNegative: the executable reads before the items for
+		// a negative index (garbage C++ cannot reproduce); this answers
+		// null.
+		if (index < 0) {
+			return nullptr;
+		}
 	}
 	return List.Items[index];
 }
@@ -465,4 +486,15 @@ void ListClass::DrawEntry(int index, int x, int y, int width, bool selected)
 	// it).
 	Tabbed_Text_Print_Wide(&printed, List.Items[index], DSurface::Temp, DSurface::Temp->GetRect(&whole), &where,
 		ColorScheme::Array.Items[scheme], 0, style, static_cast<unsigned>(width), Tabs); // 0x4A6500, slot 30
+}
+
+// gamemd 0x5DAC80 ListClass::Delete_All_Items() (?)
+void ListClass::Delete_All_Items()
+{
+	while (GetCount() != 0) { // slot 37
+		WideChar const * const text = GetItem(0); // slot 40
+		RemoveItem(text);                         // slot 43
+		::operator delete(const_cast<WideChar *>(text)); // 0x7C8B3D
+	}
+	MarkRedraw(); // slot 18
 }

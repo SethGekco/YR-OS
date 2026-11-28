@@ -6,6 +6,8 @@
 #include "building/buildingclass.h"
 #include "cell/cellclass.h"
 #include "locomotion/locomotionclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 
 namespace {
 
@@ -19,13 +21,9 @@ BuildingClass * AsBuilding(AbstractClass * destination)
 	return destination->WhatAmI() == AbstractType::Building ? static_cast<BuildingClass *>(destination) : nullptr;
 }
 
-// The locomotor's status (ILocomotion slot 36). Deliberate change: the
-// executable raises E_POINTER (0x7DC720) for a missing locomotor (+0x674);
-// here the status is 0.
-int Status(AircraftClass const * aircraft)
-{
-	return aircraft->Locomotor != nullptr ? aircraft->Locomotor->Get_Status() : 0;
-}
+// The locomotor's status (ILocomotion slot 36), defined below
+// Mission_Enter.
+int Status(AircraftClass const * aircraft);
 
 // A step of at most 5 leptons from `from` toward `to`.
 int Step(int to, int from)
@@ -162,3 +160,25 @@ int AircraftClass::Mission_Enter()
 		return 1;
 	}
 }
+
+namespace {
+
+// The locomotor's status (ILocomotion slot 36). A missing locomotor
+// (+0x674) raises E_POINTER (0x7DC720), at each of the three asks.
+int Status(AircraftClass const * aircraft)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftEnterNoLocomotor: the executable raises E_POINTER
+		// (0x7DC720, the game ends) for a missing locomotor; this answers
+		// status 0 then.
+		if (aircraft->Locomotor == nullptr) {
+			return 0;
+		}
+	}
+	if (aircraft->Locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
+	return aircraft->Locomotor->Get_Status();
+}
+
+} // namespace

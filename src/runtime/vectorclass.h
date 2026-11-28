@@ -1,5 +1,6 @@
 #pragma once
 
+#include "runtime/fixes.h"
 #include <cstddef>
 #include <new>
 
@@ -103,10 +104,10 @@ public:
 	// past the last item writes at after + 1 and counts one more. Named by
 	// behavior.
 	//
-	// Deliberate change: a place outside the storage (after + 1 below 0
-	// or at the capacity or past it, where the original writes, and with
-	// a negative index moves, outside the block) writes nothing and
-	// answers false.
+	// A place outside the storage (after + 1 below 0, or at the capacity
+	// or past it) is written unchecked, outside the block (with a negative
+	// index the items are moved there too); FIX VectorInsertAfterBound in
+	// the body writes nothing and answers false for it.
 	bool InsertAfter(T const & item, int after);
 
 	int Count = 0;              // +0x10
@@ -525,8 +526,14 @@ bool DynamicVectorClass<T>::InsertAfter(T const & item, int after)
 		}
 	}
 	int const at = after + 1;
-	if (at < 0 || at >= this->Capacity) {
-		return false;
+	if constexpr (Fixes::Enabled) {
+		// FIX VectorInsertAfterBound: the executable (0x50EB70, InsertAfter)
+		// writes at after + 1 unchecked, before the block for a negative
+		// index or past its capacity; this writes nothing and answers false
+		// there.
+		if (at < 0 || at >= this->Capacity) {
+			return false;
+		}
 	}
 	if (after < this->Count - 1) {
 		// memcpy (0x7CA090) over the overlap: the runtime's copies

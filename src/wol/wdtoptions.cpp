@@ -50,9 +50,14 @@ char const * const SizeLabels[] = {
 
 char const * Size_Label(unsigned index)
 {
-	// Deliberate change: past the table the executable reads the
-	// FlagGameOption vtable that follows; "" here.
-	return index < sizeof(SizeLabels) / sizeof(SizeLabels[0]) ? SizeLabels[index] : "";
+	// Past the table the executable reads the FlagGameOption vtable that
+	// follows (see FIX WDTMapSizeLabelBound).
+	if constexpr (Fixes::Enabled) {
+		if (index >= sizeof(SizeLabels) / sizeof(SizeLabels[0])) { // (see FIX WDTMapSizeLabelBound)
+			return "";
+		}
+	}
+	return SizeLabels[index];
 }
 
 // The map size values (0x848628, sixteen words: four rows of four).
@@ -142,7 +147,14 @@ WideWstring ValueGameOption<unsigned char>::Text(rc_ptr<WDTTerritory> const & te
 	number.FromInteger(Read(Territory_Of(territory))); // call [this+0x10], the territory in ECX; 0x7B6290
 	WideWstring const format(StringTable::LoadString(Label.PeekBuffer(), nullptr, OptionsHeader, 0xA1)); // 0x7B5440, 0x734E60, 0x7B66D0
 	WideChar buffer[64] = {}; // 0x80 bytes on the executable's stack
-	Format(buffer, 64, format.PeekBuffer(), number.PeekBuffer()); // 0x7B7100; 0x7CA564
+	if constexpr (Fixes::Enabled) {
+		// FIX WDTValueOptionTextBound: the executable's swprintf writes a
+		// long format's text past the 64-character stack buffer; this
+		// cuts it there.
+		Format(buffer, 64, format.PeekBuffer(), number.PeekBuffer()); // 0x7B7100; 0x7CA564
+	} else {
+		Format(buffer, static_cast<std::size_t>(-1), format.PeekBuffer(), number.PeekBuffer()); // unbounded; 0x7CA564
+	}
 	if (prefix.Length() != 0) { // 0x7B71B0
 		// Quirk kept: joined (0x7B66D0, 0x7B8170, 0x7B6BE0) and destroyed
 		// (0x7B6760) without being used.
@@ -233,13 +245,24 @@ int MapSizeGameOption::Value(rc_ptr<WDTTerritory> const & territory) const
 {
 	WDTTerritory const * const tour = Territory_Of(territory);
 	unsigned const index = static_cast<unsigned>(tour->unknown_13) + static_cast<unsigned>(tour->unknown_12) * 4; // +0x13, +0x12
-	return index < 16 ? SizeValues[index] : 0; // 0x848628
+	if constexpr (Fixes::Enabled) {
+		// FIX WDTMapSizeValueBound: the executable reads the words past the
+		// table's 16 for sizes from 4 on (garbage C++ cannot reproduce);
+		// this answers 0 then.
+		if (index >= 16) {
+			return 0;
+		}
+	}
+	return SizeValues[index]; // 0x848628
 }
 
 // gamemd 0x767740 WorldDominationTour::MapSizeGameOption::Text(rc_ptr<WDTTerritory> const &, WideWstring const &) const (?)
 WideWstring MapSizeGameOption::Text(rc_ptr<WDTTerritory> const & territory, WideWstring const & prefix) const
 {
 	WDTTerritory const * const tour = Territory_Of(territory);
+	// FIX WDTMapSizeLabelBound: for a size from 5 on the executable reads
+	// the label past the table (0x7F7088), in the vtable that follows
+	// (garbage C++ cannot reproduce); this reads "" then (in Size_Label).
 	if (prefix.Length() != 0) { // 0x7B71B0; unsigned above 0
 		WideWstring const separator(Separator); // 0x7B66D0
 		WideChar const * const text = StringTable::LoadString(Size_Label(tour->unknown_12), nullptr, OptionsSource, 0x81); // +0x12

@@ -85,8 +85,8 @@ unsigned ReadTimeStamp(unsigned * high);
 // until the last three rounds are within 3 of their average; the ticks a
 // microsecond over all the rounds, rounded. Game::SendStatisticsPacket
 // (0x6C6F50) reports it for the sending player ("CPS?"). Quirks and the
-// deliberate zero answers (where the executable divides by zero) are at
-// the definition.
+// divisions by zero (each with its FIX answering 0) are at the
+// definition.
 int Speed();
 
 } // namespace CPU

@@ -75,11 +75,24 @@ struct Board
 		OldCapacity = MapClass::Instance.CellCapacity;
 		MapClass::Instance.CellItems = Cells.data();
 		MapClass::Instance.CellCapacity = static_cast<int>(Cells.size());
+		// The path finder's two arrays the executable makes with the map
+		// ((Width + 1 + Height) squared entries: one for this empty
+		// MapRect), which CellClass::RecalcAttributes writes unchecked.
+		MapClass & map = MapClass::Instance;
+		OldLevels = map.LevelAndPassability;
+		OldLevels2 = map.LevelAndPassabilityStruct2pointer_70;
+		OldValid = map.ValidMapCellCount;
+		map.LevelAndPassability = &Levels;
+		map.LevelAndPassabilityStruct2pointer_70 = &Levels2;
+		map.ValidMapCellCount = 1;
 	}
 	~Board()
 	{
 		MapClass::Instance.CellItems = OldItems;
 		MapClass::Instance.CellCapacity = OldCapacity;
+		MapClass::Instance.LevelAndPassability = OldLevels;
+		MapClass::Instance.LevelAndPassabilityStruct2pointer_70 = OldLevels2;
+		MapClass::Instance.ValidMapCellCount = OldValid;
 	}
 	CellClass & Put(short x, short y)
 	{
@@ -93,6 +106,11 @@ struct Board
 	int Used = 0;
 	CellClass ** OldItems;
 	int OldCapacity;
+	CellLevelPassabilityStruct Levels{};
+	LevelAndPassabilityStruct2 Levels2{};
+	CellLevelPassabilityStruct * OldLevels = nullptr;
+	LevelAndPassabilityStruct2 * OldLevels2 = nullptr;
+	int OldValid = 0;
 };
 
 // What the tests change, put back at the end.

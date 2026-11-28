@@ -13,8 +13,8 @@
 // (an answer of 32 or less) false. Otherwise the program started with the
 // command line "[open] <url>" (CreateProcessA, no flags, the start-up
 // information zeroed with its size 0x44): true when it started. The
-// process handles are never closed. Deliberate changes: the command line
-// is bounded (the executable's sprintf is not); a temporary name without
-// a '.' gets ".html" appended (the executable copies through the null
-// strrchr answer). Named by behavior.
+// process handles are never closed. Kept: the command line is unbounded
+// (the executable's sprintf; FIX ViewHtmlCommandBound: cut at 260 bytes);
+// a temporary name without a '.' is copied through the null strrchr
+// answer (FIX ViewHtmlNoDot: ".html" appended). Named by behavior.
 bool View_Html_External(char const * url);

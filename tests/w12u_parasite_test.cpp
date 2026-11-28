@@ -89,15 +89,20 @@ struct Scene
 
 void TestIn()
 {
-	Scene scene(true);
-	scene.Parasite->TryInfect(&scene.Target);
-	Check("in: the grapple reset, the timer started", scene.Reset());
-	Check("in: the locomotor forced onto the target, track -1", scene.Drive.TracksForced == 1
-		&& scene.Drive.LastForcedTrack == -1 && scene.Drive.LastForcedCoord.X == 1920
-		&& scene.Drive.LastForcedCoord.Y == 1920 && scene.Drive.LastForcedCoord.Z == 0);
-	Check("in: the target eaten by the owner, the victim", scene.Target.ParasiteEatingMe == &scene.Owner
-		&& scene.Parasite->Victim == &scene.Target);
-	Check("in: the owner not placed", scene.Owner.Unlimbos == 0 && scene.Owner.EnterIdles == 0);
+	// Each scene ends before the next: a living target eaten by an owner
+	// with no parasite half (the rig's owner holds none) faults when told
+	// of an expired pointer (FootClass::PointerExpired, 0x4D9960).
+	{
+		Scene scene(true);
+		scene.Parasite->TryInfect(&scene.Target);
+		Check("in: the grapple reset, the timer started", scene.Reset());
+		Check("in: the locomotor forced onto the target, track -1", scene.Drive.TracksForced == 1
+			&& scene.Drive.LastForcedTrack == -1 && scene.Drive.LastForcedCoord.X == 1920
+			&& scene.Drive.LastForcedCoord.Y == 1920 && scene.Drive.LastForcedCoord.Z == 0);
+		Check("in: the target eaten by the owner, the victim", scene.Target.ParasiteEatingMe == &scene.Owner
+			&& scene.Parasite->Victim == &scene.Target);
+		Check("in: the owner not placed", scene.Owner.Unlimbos == 0 && scene.Owner.EnterIdles == 0);
+	}
 
 	// Without a locomotor (a COM error in the original) the target is
 	// still taken.

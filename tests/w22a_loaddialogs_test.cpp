@@ -16,6 +16,7 @@
 // VERIFIES 0x558840
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "ui/loadoptionsclass.h"
 
@@ -282,13 +283,16 @@ int main()
 	TestLoad(options);
 	TestSave(options);
 	TestDelete(options);
-	// Deliberate guard: a dialog without its value stores nothing.
-	Options = nullptr;
-	Check("no value", LoadOptionsClass::LoadDialogProc(&Dialog, 0x111, Command(0x40F, 0), 0) == 0
-		&& LoadOptionsClass::DeleteDialogProc(&Dialog, 0x111, Command(0x6C8, 0), 0) == 0
-		&& LoadOptionsClass::SaveDialogProc(&Dialog, 0x4DA, 0, 0) == 0);
-	LoadOptionsClass::SaveDialogCommand(&Dialog, 0x686, nullptr, 0);
-	Options = &options;
+	if constexpr (Fixes::Enabled) {
+		// A dialog without its value stores nothing (the executable stores
+		// through null).
+		Options = nullptr;
+		Check("no value (fix)", LoadOptionsClass::LoadDialogProc(&Dialog, 0x111, Command(0x40F, 0), 0) == 0
+			&& LoadOptionsClass::DeleteDialogProc(&Dialog, 0x111, Command(0x6C8, 0), 0) == 0
+			&& LoadOptionsClass::SaveDialogProc(&Dialog, 0x4DA, 0, 0) == 0);
+		LoadOptionsClass::SaveDialogCommand(&Dialog, 0x686, nullptr, 0);
+		Options = &options;
+	}
 	Remove();
 	TestOpeners(options);
 	if (failures == 0) {

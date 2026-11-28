@@ -6,6 +6,7 @@
 #include "file/rawfileclass.h"
 #include "platform/findfile.h"
 #include "platform/stricmp.h"
+#include "runtime/fixes.h"
 #include "runtime/qsort.h"
 
 #include <cstdio>
@@ -80,22 +81,37 @@ AudioIDXData * AudioIDXData::Create(char const * name, char const * path)
 				}
 				if (read) {
 					// Sorted by name with _stricmp (0x7C8D20) as the
-					// comparison. Deliberate guard: a negative count, which
-					// the original hands qsort as a count of about 4
-					// billion entries at a null pointer, sorts nothing.
-					if (data->SampleCount > 0) {
-						CRT_qsort(data->Samples, static_cast<std::size_t>(data->SampleCount), sizeof(AudioIDXEntry),
+					// comparison, whatever the count: a negative one is
+					// handed to qsort as a count of about 4 billion entries
+					// at a null pointer (a fault).
+					bool sort = true;
+					if constexpr (Fixes::Enabled) {
+						// FIX AudioIDXNegativeCount: the executable hands
+						// qsort a negative count (about 4 billion entries at
+						// a null pointer); this sorts nothing then.
+						sort = data->SampleCount > 0;
+					}
+					if (sort) {
+						CRT_qsort(data->Samples, static_cast<std::size_t>(static_cast<unsigned>(data->SampleCount)), sizeof(AudioIDXEntry),
 							[](void const * left, void const * right) {
 								return Platform_Stricmp(static_cast<char const *>(left), static_cast<char const *>(right));
 							});
 					}
 					data->PathFound = 0;
 					if (path != nullptr) {
-						// strcpy into Path. Deliberate guard: a path of 260
-						// characters or more would run over BagFile and what
-						// follows; it is cut to 259.
-						std::strncpy(data->Path, path, sizeof(data->Path) - 1);
-						data->Path[sizeof(data->Path) - 1] = '\0';
+						// strcpy into Path: a path of 260 characters or more
+						// runs over BagFile and what follows.
+						if constexpr (Fixes::Enabled) {
+							// FIX AudioIDXPathBound: the executable copies the
+							// path into the 260 bytes of Path unbounded (and
+							// appends the backslash unbounded below); this
+							// cuts it to 259 and drops a backslash that does
+							// not fit.
+							std::strncpy(data->Path, path, sizeof(data->Path) - 1);
+							data->Path[sizeof(data->Path) - 1] = '\0';
+						} else {
+							std::strcpy(data->Path, path);
+						}
 						if (LastPathChar(data) == '\\') {
 							std::size_t const length = std::strlen(data->Path);
 							if (length != 0) {
@@ -118,10 +134,14 @@ AudioIDXData * AudioIDXData::Create(char const * name, char const * path)
 							Platform::Find_Close(search); // 0x7E1300
 						}
 						if (LastPathChar(data) != '\\') {
-							// strcat of "\\" (0x815E74); deliberate guard as
-							// above: nothing past the 260 bytes.
+							// strcat of "\\" (0x815E74), unbounded.
 							std::size_t const length = std::strlen(data->Path);
-							if (length + 1 < sizeof(data->Path)) {
+							bool fits = true;
+							if constexpr (Fixes::Enabled) {
+								// FIX AudioIDXPathBound (as above)
+								fits = length + 1 < sizeof(data->Path);
+							}
+							if (fits) {
 								data->Path[length] = '\\';
 								data->Path[length + 1] = '\0';
 							}

@@ -26,6 +26,7 @@
 // confirmed: the temporary .html file written and gone, "[open] url" run,
 // the pumps and waits until the program ends, the game's window to the
 // front).
+#include "w24u_b_standins.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "platform/process.h"

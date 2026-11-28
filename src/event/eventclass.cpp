@@ -36,7 +36,9 @@
 #include "particle/particlesystemtypeclass.h"
 #include "particle/particletypeclass.h"
 #include "platform/cpu.h"
+#include "runtime/comerror.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -630,10 +632,16 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 	std::sprintf(filename, "SYNC%01d.TXT", HouseClass::CurrentPlayer->ArrayIndex); // 0x7C8EF4; 0x838EB0; 0xA83D4C, +0x30
 	// Debug::Log "Writing sync data to file %s\n" (0x838E90): compiled out.
 	DebugPage * const page = DebugPages::Page(4); // 0x5BC450
-	// Deliberate: without the pages (0x5BC180 makes them at start-up in
-	// the executable, nothing here) the page is neither cleared nor its
-	// cursor set, and the prints below go nowhere.
-	if (page != nullptr) {
+	// The page is cleared and its cursor set unchecked (0x5BC180 makes
+	// the pages at start-up in the executable).
+	bool clear = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX SyncPageMissing: the executable clears the debug page and sets
+		// its cursor through the table's entry unchecked (a fault when the
+		// pages were not made); this leaves a missing page alone.
+		clear = page != nullptr;
+	}
+	if (clear) {
 		page->Clear();          // 0x5BCC90
 		page->Set_Cursor(0, 0); // 0x5BCC40
 	}
@@ -651,9 +659,15 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 	char date[0x80];
 	date[0] = '\0';
 	BuildInfo::Date(date, 0x80); // left empty when the time cannot be converted
-	// Deliberate: zeroed (the executable's are not), so a builder text of
-	// 32 characters (strncpy leaves it unterminated) ends at the buffer.
-	char builder[0x80] = {};
+	// Not cleared, as in the executable: a builder text of 32 characters
+	// (strncpy leaves it unterminated) runs on into the stack's bytes.
+	char builder[0x80];
+	if constexpr (Fixes::Enabled) {
+		// FIX SyncBuilderUnterminated: the executable's buffer is not
+		// cleared, so a builder text of 32 characters reads on into stack
+		// garbage C++ cannot reproduce; this zeroes it first.
+		std::memset(builder, 0, sizeof(builder));
+	}
 	char number[0x80];
 	char const * const by = BuildInfo::Builder_Name(builder, 0x80);
 	char const * const build = BuildInfo::Number_Text(number, 0x80);
@@ -689,9 +703,16 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 		unsigned char network[4];
 		unsigned char node[6];
 		stats.Address.Get(network, node); // 0x53EDA0; +0x5C
-		// Deliberate: the name is cut at its field (the executable reads
-		// on into the address without a terminator).
-		out.Print("\nName: %s\n", std::string(stats.Name, strnlen(stats.Name, sizeof(stats.Name))).c_str()); // 0x81D8F0
+		// The name printed as it is: a name filling its field reads on into
+		// the address without a terminator.
+		if constexpr (Fixes::Enabled) {
+			// FIX SyncStatsNameUnterminated: the executable prints a name
+			// that fills its 64 bytes on into the fields after it; this
+			// cuts it at the field.
+			out.Print("\nName: %s\n", std::string(stats.Name, strnlen(stats.Name, sizeof(stats.Name))).c_str());
+		} else {
+			out.Print("\nName: %s\n", stats.Name); // 0x81D8F0
+		}
 		out.Print("Address: %d.%d.%d.%d\n", node[0], node[1], node[2], node[3]);  // 0x838DEC
 		out.Print("Max avg round trip: %d\n", stats.MaxAvgRoundTrip);    // 0x81D8C8; +0x50
 		out.Print("Max round trip: %d\n", stats.MaxRoundTrip);           // 0x81D8B4; +0x40
@@ -770,10 +791,16 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 				+ static_cast<unsigned>(Facing_Byte(unit->SecondaryFacing))); // +0x388, +0x3A0
 			Aim const target = Aim_Of(unit->Target);
 			Aim const navigation = Aim_Of(unit->Destination);
-			// Deliberate change: the original raises a COM error (0x7DC720
-			// with E_POINTER, three times) for a missing locomotor (+0x674);
-			// here its three values print as 0.
+			// The locomotor (+0x674) through its holder: a missing one raises
+			// a COM error (0x7DC720 with E_POINTER) at the first read.
 			LocomotionClass * const locomotor = unit->Locomotor;
+			if constexpr (Fixes::Enabled) {
+				// FIX SyncUnitNoLocomotor: the executable raises E_POINTER
+				// (0x7DC720) for a unit without a locomotor, which ends the
+				// game; this prints its three values as 0.
+			} else if (locomotor == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
 			int const facing2 = Facing_Byte(unit->SecondaryFacing);
 			int const facing = Facing_Byte(unit->PrimaryFacing);
 			int const accumulated = locomotor != nullptr ? locomotor->Get_Speed_Accum() : 0; // ILocomotion slot 49

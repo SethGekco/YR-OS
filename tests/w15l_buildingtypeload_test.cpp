@@ -24,6 +24,7 @@
 #include "ini/cciniclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "w12a_typerules.h"
@@ -362,19 +363,22 @@ void TestVoxels()
 		&& Moved(barrel.BarrelVoxel, 1, 2, 3));
 
 	// A body that does not load: replaced all the same, the motion made
-	// and left unscaled (deliberate change: the original reads the empty
-	// body). No barrel file: the barrel part is left as it was.
-	WriteVxl("W15LFTUR.VXL", 4.0f, true);
-	WriteHva("W15LFTUR.HVA");
-	BuildingTypeClass failing;
-	failing.TurretAnimIsVoxel = true;
-	std::strcpy(failing.BuildingAnim[9].Anim, "W15LFTUR");
-	failing.TurretVoxel.VXL = new VoxLib();
-	failing.TurretVoxel.HVA = new MotLib();
-	failing.LoadTurretBarrelVoxels();
-	Check("voxels: a failed body", failing.TurretVoxel.VXL != nullptr && !failing.TurretVoxel.VXL->IsLoaded());
-	Check("voxels: its motion unscaled", Moved(failing.TurretVoxel, 1, 2, 3));
-	Check("voxels: no barrel file, none", failing.BarrelVoxel.VXL == nullptr && failing.BarrelVoxel.HVA == nullptr);
+	// and left unscaled with the fixes (TurretVoxelBodyUnread: the
+	// executable reads the empty body, a fault). No barrel file: the
+	// barrel part is left as it was.
+	if constexpr (Fixes::Enabled) {
+		WriteVxl("W15LFTUR.VXL", 4.0f, true);
+		WriteHva("W15LFTUR.HVA");
+		BuildingTypeClass failing;
+		failing.TurretAnimIsVoxel = true;
+		std::strcpy(failing.BuildingAnim[9].Anim, "W15LFTUR");
+		failing.TurretVoxel.VXL = new VoxLib();
+		failing.TurretVoxel.HVA = new MotLib();
+		failing.LoadTurretBarrelVoxels();
+		Check("voxels: a failed body", failing.TurretVoxel.VXL != nullptr && !failing.TurretVoxel.VXL->IsLoaded());
+		Check("voxels: its motion unscaled", Moved(failing.TurretVoxel, 1, 2, 3));
+		Check("voxels: no barrel file, none", failing.BarrelVoxel.VXL == nullptr && failing.BarrelVoxel.HVA == nullptr);
+	}
 
 	// No turret file: the turret part stays, the barrel is still tried.
 	WriteVxl("W15LGBARL.VXL", 2.0f);

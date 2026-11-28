@@ -22,6 +22,7 @@
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "scenario/scenarioclass.h"
@@ -289,20 +290,24 @@ void TestLanOptions()
 	Check("LAN options: the players' part kept", std::string(NetShare::LANOptionsPlayerText)
 		== expected.substr(expected.find("Me,")));
 
-	// No nodes: no ':' written for them (deliberate guard); the text
-	// written over (sprintf), not added to.
+	// No nodes: no ':' written for them (the executable's lands in the
+	// padding before the text); the text written over (sprintf), not added
+	// to.
 	NodeNameType::Array.Clear();
 	NetShare::LAN_Options_Text(text);
 	Check("LAN options: no nodes", std::string(text).find("seed:@:0,10,") != std::string::npos);
-	// A long text stops at the caller's 0x208 bytes (deliberate change).
-	char long_name[0x200];
-	std::memset(long_name, 'x', sizeof long_name - 1);
-	long_name[sizeof long_name - 1] = 0;
-	std::strncpy(session.ScenarioFilename, long_name, sizeof session.ScenarioFilename - 1);
-	char bounded[0x210];
-	std::memset(bounded, '#', sizeof bounded);
-	NetShare::LAN_Options_Text(bounded);
-	Check("LAN options: bounded", std::strlen(bounded) == 0x207 && bounded[0x208] == '#');
+	if constexpr (Fixes::Enabled) {
+		// A long text stops at the caller's 0x208 bytes (the executable
+		// writes past them).
+		char long_name[0x200];
+		std::memset(long_name, 'x', sizeof long_name - 1);
+		long_name[sizeof long_name - 1] = 0;
+		std::strncpy(session.ScenarioFilename, long_name, sizeof session.ScenarioFilename - 1);
+		char bounded[0x210];
+		std::memset(bounded, '#', sizeof bounded);
+		NetShare::LAN_Options_Text(bounded);
+		Check("LAN options: bounded (fix)", std::strlen(bounded) == 0x207 && bounded[0x208] == '#');
+	}
 	session.ScenarioFilename[0] = 0;
 	session.unknown_8AA[0] = 0;
 }

@@ -151,7 +151,7 @@ int main()
 	session.PhoneBook.AddItem(Entry(u"Ann", "555-1234", 9600));
 	session.PhoneBook.AddItem(Entry(u"Bob", "1", 14400));
 	session.PhoneBook.AddItem(Entry(u"", "7", 300));
-	session.PhoneBook.AddItem(Entry(u"ABCDEFGHIJKLMNOPQRSTU", "123456789012345678901234", 1200));
+	session.PhoneBook.AddItem(Entry(u"ABCDEFGHIJKLMNOPQRSTU", "123456789012345678901", 1200));
 	Reset();
 	session.PhoneIndex = 2;
 	dialog.Fill_List();

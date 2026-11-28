@@ -419,9 +419,9 @@ public:
 	void WriteTechnoType(char const * section, char const * key, TargetClass const & target);
 
 	// (?) "x,y,z" (511 characters at most) through strtok and atoi into
-	// `result`; a copy of `defaultValue` without a value. Deliberate
-	// change: a value with fewer than three pieces makes the original
-	// fault (atoi of null); here a missing piece reads as 0.
+	// `result`; a copy of `defaultValue` without a value. Kept: a value
+	// with fewer than three pieces faults (atoi of null; FIX
+	// ReadCoordinatesMissingPiece: a missing piece reads as 0).
 	CoordStruct * ReadCoordinates(CoordStruct * result, char const * section, char const * key, CoordStruct const * defaultValue);
 
 	// The readers and writers of the kinds in rules/nametables.h (wave

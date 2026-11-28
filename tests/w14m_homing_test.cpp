@@ -20,6 +20,7 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "runtime/structures.h"
 
 #include <cstdio>
@@ -73,8 +74,11 @@ void TestDirHelpers()
 	Dir_Quotient(&result, DirStruct{0x0300, 0}, 0x10002);
 	CheckIs("quotient: big divisor", result.Raw, 0);
 	CheckIs("quotient: big divisor padding", result.Padding, 1);
-	Dir_Quotient(&result, DirStruct{0x0300, 0}, 0);
-	CheckIs("quotient: by zero leaves the value (changed)", result.Raw, 0x0300);
+	if constexpr (Fixes::Enabled) {
+		// (The executable raises the divide error.)
+		Dir_Quotient(&result, DirStruct{0x0300, 0}, 0);
+		CheckIs("quotient: by zero leaves the value (fix)", result.Raw, 0x0300);
+	}
 
 	// Within: |tolerance| >= |(short)(dir - other)|.
 	Check("within: exact edge", Dir_Within(DirStruct{0x1000, 0}, DirStruct{0x1400, 0}, DirStruct{0x0400, 0}));

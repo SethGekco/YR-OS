@@ -88,7 +88,7 @@ public:
 	int GetOwningHouseIndex() const override { return 6; }
 	CellStruct * GetFoundationData(bool) const override { return Foundation; }
 	BuildingClass * Builder = nullptr;
-	static inline CellStruct Foundation[3] = {{0, 0}, {1, 0}, {0x7FFF, 0x7FFF}};
+	static inline CellStruct Foundation[120] = {{0, 0}, {1, 0}, {0x7FFF, 0x7FFF}}; // the 120 cells the copy reads
 };
 
 // A factory building standing at the cell (5, 6).

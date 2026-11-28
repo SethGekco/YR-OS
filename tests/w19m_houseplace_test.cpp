@@ -21,6 +21,7 @@
 #include "housetype/housetypeclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "radar/radareventclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 #include "ui/wwmouseclass.h"
@@ -30,6 +31,7 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -167,7 +169,7 @@ public:
 	}
 	mutable int Asked = 0;
 	mutable bool LastBib = false;
-	static inline CellStruct Foundation[4] = {{0, 0}, {1, 0}, {0, 1}, {0x7FFF, 0x7FFF}};
+	static inline CellStruct Foundation[120] = {{0, 0}, {1, 0}, {0, 1}, {0x7FFF, 0x7FFF}}; // the 120 cells the copy reads
 };
 
 void ResetDisplay()
@@ -569,10 +571,16 @@ void Load_Strings()
 	std::strcpy(StringTable::Labels[0].Name, "TXT_COMPUTER");
 	StringTable::Labels[0].NumValues = 1;
 	StringTable::Labels[0].FirstValueIndex = 0;
-	char16_t const text[] = u"Computer player number one"; // 26 characters
-	StringTable::Values[0] = new WideChar[sizeof text / sizeof text[0]];
-	for (std::size_t c = 0; c < sizeof text / sizeof text[0]; ++c) {
-		StringTable::Values[0][c] = text[c];
+	// 26 characters with the fix (cut at 20); the executable copies any
+	// text unbounded (past UIName, FIX HouseComputerNameUnbounded), so
+	// without the fix one of 20 that fits.
+	char16_t const text[] = u"Computer player number one";
+	char16_t const fits[] = u"Computer player numb";
+	char16_t const * const given = Fixes::Enabled ? text : fits;
+	std::size_t const length = std::char_traits<char16_t>::length(given) + 1;
+	StringTable::Values[0] = new WideChar[length];
+	for (std::size_t c = 0; c < length; ++c) {
+		StringTable::Values[0][c] = given[c];
 	}
 	StringTable::ExtraValues[0] = nullptr;
 	StringTable::LabelCount = 1;
@@ -676,7 +684,8 @@ void TestBecomeComputer()
 
 	house.Become_Computer();
 	Check("computer: not human, the top IQ", !house.IsHumanPlayer && !house.IsInPlayerControl && house.IQLevel2 == 4);
-	Check("computer: named Computer, the UI name cut at 20", Named_Computer(house));
+	Check(Fixes::Enabled ? "computer: named Computer, the UI name cut at 20 (fix)" : "computer: named Computer, the UI name of 20",
+		Named_Computer(house));
 	Check("computer: its line deleted, not the other's", Line::Deleted == 1 && FactoryClass::Array.FindItemIndex(others) != -1
 		&& FactoryClass::Array.FindItemIndex(own) == -1);
 	Check("computer: difficulty 2 (30 plus 175 per index)", house.AIDifficulty == 2
@@ -717,6 +726,13 @@ void TestBecomeComputer()
 	Check("network, in control only: nothing", house.IsInPlayerControl && house.IQLevel2 == 0);
 	house.IsHumanPlayer = true;
 	house.Base.BaseNodes.Clear();
+	if constexpr (!Fixes::Enabled) {
+		// (An empty order: the executable copies three words through its
+		// null storage and writes the first node through null; the empty
+		// plan only with the fixes HouseBaseOrderFirstThree and
+		// HouseComputerFirstNode, a plan put there first without them.)
+		house.Base.BaseNodes.AddItem(BaseNodeClass{0, CellStruct{0, 0}, false, 0});
+	}
 	house.Buildings.Count = 0;
 	house.Buildings.AddItem(yardB);
 	rules.AlliesAllowed = true;
@@ -724,8 +740,12 @@ void TestBecomeComputer()
 	house.Become_Computer();
 	Check("network: handed over, paranoid", !house.IsHumanPlayer && !house.IsInPlayerControl && house.IsParanoid
 		&& house.IQLevel2 == 4);
-	Check("network: ScenarioInit put back, no plan", Unsorted::ScenarioInit == 3 && house.Base.BaseNodes.Count == 0
-		&& house.Base.Center.X == 5 && house.Base.Center.Y == 6);
+	if constexpr (Fixes::Enabled) {
+		Check("network: ScenarioInit put back, no plan (fix)", Unsorted::ScenarioInit == 3
+			&& house.Base.BaseNodes.Count == 0 && house.Base.Center.X == 5 && house.Base.Center.Y == 6);
+	} else {
+		Check("network: the base at the yard", house.Base.Center.X == 5 && house.Base.Center.Y == 6);
+	}
 	Unsorted::ScenarioInit = 0;
 	rules.AlliesAllowed = false;
 

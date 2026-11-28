@@ -40,6 +40,7 @@
 #include "spotlight/spotlightclass.h"
 #include "file/cdfileclass.h"
 #include "file/filesystem.h"
+#include "game/debugpages.h"
 #include "game/game.h"
 #include "game/globals.h"
 #include "game/init.h"
@@ -56,6 +57,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "shell/msengine.h"
@@ -306,7 +308,9 @@ void Count_Art(int & loads)
 void TestCDGivenUp(int & artLoads)
 {
 	// The palettes before: UNITSNO.PAL and TEMPERAT.PAL exist, WAYPOINT.PAL
-	// does not (the palette is kept, then scaled).
+	// does not under the fix (the palette is kept, then scaled); the
+	// executable copies a missing one from null, so here the file holds
+	// the old palette's bytes.
 	WritePalette("UNITSNO.PAL", [](int k) { return k & 0x3F; });
 	WritePalette("TEMPERAT.PAL", [](int k) { return (k * 7) & 0xFF; });
 	WritePalette("GRFXTXT.PAL", [](int) { return 0x10; });
@@ -317,6 +321,9 @@ void TestCDGivenUp(int & artLoads)
 		VoxelDraw::Palette[i][0] = static_cast<unsigned char>(i);
 		VoxelDraw::Palette[i][1] = static_cast<unsigned char>(0xFF - i);
 		VoxelDraw::Palette[i][2] = 7;
+	}
+	if constexpr (!Fixes::Enabled) {
+		WritePalette("WAYPOINT.PAL", [](int k) { return k % 3 == 0 ? k / 3 : k % 3 == 1 ? 0x41 : 0; });
 	}
 	FileSystem::BlackPalette.Entries[0] = ColorStruct{1, 2, 3};
 	FileSystem::WhitePalette.Entries[0] = ColorStruct{9, 9, 9};
@@ -365,7 +372,8 @@ void TestCDGivenUp(int & artLoads)
 		&& std::memcmp(&MSFont::Palette, &FileSystem::TEMPERAT_PAL, 0x300) == 0);
 	Check("cd: white's first entry black's", FileSystem::WhitePalette.Entries[0].R == 1
 		&& FileSystem::WhitePalette.Entries[0].G == 2 && FileSystem::WhitePalette.Entries[0].B == 3);
-	Check("cd: no WAYPOINT.PAL: the old one times four", waypointOk);
+	Check(Fixes::Enabled ? "cd: no WAYPOINT.PAL: the old one times four (fix)" : "cd: WAYPOINT.PAL (the old bytes) times four",
+		waypointOk);
 	Check("cd: the voxel colours as they are", voxelsOk);
 	Check("cd: the voxel set-up", Game::Unknown_88741C == 0.9599027633666992F && Unsorted::VPLRead
 		&& IsIdentity(Drawing::VoxelTransformMatrix) && VoxelDraw::LightAngle == 0.7853749990463257F
@@ -589,6 +597,9 @@ int main()
 	DSurface::IsFocused = true;
 	InputManagerClass::Instance = &input;
 	WWMouseClass::Instance = &mouse;
+	// Debug page 4 (WinMain makes the pages; the start-up clears it).
+	static DebugPage page4{};
+	DebugPages::Pages[4] = &page4;
 	Tips tips(reinterpret_cast<void *>(0x1234));
 	ToolTipManager::GameInstance = &tips;
 	Audio::SoundAllowed = 0;
@@ -605,6 +616,17 @@ int main()
 		bytes[5] = 3;
 		if (FILE * const file = std::fopen("DIALOG.PAL", "wb")) {
 			std::fwrite(bytes, 1, sizeof(bytes), file);
+			std::fclose(file);
+		}
+	}
+
+	// The palettes the start-up makes drawers from: the executable copies
+	// a missing one from null (FIX InitGamePaletteNull), so both builds
+	// find them here (all 0).
+	for (char const * name : {"ANIM.PAL", "PALETTE.PAL", "CAMEO.PAL", "MOUSEPAL.PAL"}) {
+		std::vector<unsigned char> const bytes(0x300, 0);
+		if (std::FILE * const file = std::fopen(name, "wb")) {
+			std::fwrite(bytes.data(), 1, bytes.size(), file);
 			std::fclose(file);
 		}
 	}

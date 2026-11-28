@@ -16,6 +16,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "shell/gamewindow.h"
 #include "ui/sessionipb.h"
 #include "ui/ui.h"
@@ -184,9 +185,13 @@ void Exceptions::Dump_Exception_Info(Pointers32 const * pointers)
 
 	// The executable's 256-byte line buffer (wsprintfA, 0x7E14B0). It is
 	// only written below for an access violation before the EIP line;
-	// deliberate change: otherwise it starts empty here, where the
-	// executable holds whatever its stack held.
-	char line[0x100] = {};
+	// otherwise it holds whatever the executable's stack held (left
+	// uninitialized here).
+	char line[0x100];
+	if constexpr (Fixes::Enabled) {
+		// FIX ExceptionLineUninitialized: the executable appends its uninitialized line buffer when the fault is not an access violation and EIP is a bad code pointer; C++ cannot reproduce that stack garbage; this starts the buffer empty.
+		line[0] = '\0';
+	}
 	if (record.Code == 0xC0000005u) {
 		std::snprintf(line, sizeof(line), "Access address:%08X ", accessAddress);
 		Append(line);

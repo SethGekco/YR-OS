@@ -12,6 +12,7 @@
 // VERIFIES 0x630EA0
 // VERIFIES 0x631380
 // VERIFIES 0x631500
+#include "w24u_b_standins.h" // the input manager the game always has (FIX UIFocusNoInputManager)
 #include "w19l_callbackprobe.h"
 #include "w20w_strings.h"
 #include "w23d_stage.h"
@@ -443,11 +444,14 @@ void TestRun()
 	CallBackProbe::Probe callback([&idles] { ++idles; });
 	std::remove("RA2MD.INI");
 
-	// Cancel on the first round: the book not changed, nothing written.
+	// Cancel on the loop's first round: the book not changed, nothing
+	// written. The lent input manager (w24u_b_standins.h) pumps twice when
+	// a dialog comes to the front (UI::FocusOnWindow: rounds 0 and 1) and
+	// twice as it ends.
 	static PhoneBookDialogClass * running = nullptr;
 	static std::intptr_t value = 0;
 	Stage([](int round) {
-		if (round == 0) {
+		if (round == 2) {
 			value = W23dStage::Values[0];
 			W23dStage::Press(2);
 		}
@@ -464,19 +468,24 @@ void TestRun()
 	Check("run: Result 2, Changed cleared", dialog.Result == 2 && !dialog.Changed);
 	std::vector<W23dStage::Call> const sent = W23dStage::Calls('S');
 	Check("run: the list filled first", !sent.empty() && Sent(sent[0], 0x5E0, 0x184, 0, 0));
-	Check("run: one round", W23dStage::Rounds == 1);
+	Check("run: one round (and the two at each end)", W23dStage::Rounds == 5);
 	Check("run: not changed, nothing written", !File_Exists("RA2MD.INI"));
 	Check("run: the dialog stack empty again", UI::DialogCount == 0);
 	W23dStage::Remove();
 
-	// Add (the editor's OK on the next round), then cancel: the settings
-	// written, the name's wide bytes as narrow text ("D").
+	// Add (the editor's OK on its loop's first round, after its two at the
+	// front), then cancel once the editor is gone: the settings written,
+	// the name's wide bytes as narrow text ("D").
+	static bool cancelled = false;
+	cancelled = false;
 	Stage([](int round) {
-		if (round == 0) {
+		if (round == 2) {
 			W23dStage::Press(0x661);
-		} else if (round == 1) {
+		} else if (round == 5) {
 			W23dStage::Press(0x5E4);
-		} else if (round == 2) {
+		} else if (W23dStage::Destroyed.size() == 1 && !cancelled) {
+			// The first pump once the editor is gone.
+			cancelled = true;
 			PhoneBookDialogClass::Dialog_Proc(&W23dStage::Windows[0], 0x111, 2, 0);
 		}
 	});
@@ -484,7 +493,7 @@ void TestRun()
 	NumberText = "444";
 	Check("run: add then cancel, false", !dialog.Run());
 	Check("run: add, two dialogs, three rounds", W23dStage::Opened.size() == 2 && W23dStage::Opened[1].Template == 0xEF
-		&& W23dStage::Rounds == 3);
+		&& W23dStage::Rounds == 11); // three loop rounds and two at each dialog's front and end
 	Check("run: add, the entry", Book().Count == 3 && Name_Of(Book().Items[2]) == u"DAN" && dialog.Changed);
 	std::string const ini = Read_File("RA2MD.INI");
 	Check("run: changed, the phone book written", ini.find("[PhoneBook]") != std::string::npos

@@ -12,6 +12,7 @@
 #include "game/globals.h"
 #include "platform/dsound.h"
 #include "platform/thread.h"
+#include "runtime/fixes.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -609,9 +610,13 @@ void TestDecoders()
 	inSize = 0;
 	outSize = 4;
 	Check("copy: nothing", CopyDecode(nullptr, out, &inSize, in, &outSize) == 1 && inSize == 0 && outSize == 4);
-	inSize = -1;
-	outSize = 4;
-	Check("copy: negative", CopyDecode(nullptr, out, &inSize, in, &outSize) == 1 && inSize == -1 && outSize == 4);
+	if constexpr (Fixes::Enabled) {
+		// FIX DSoundCopyNegativeCount: nothing copied (the executable
+		// copies about 4 GB).
+		inSize = -1;
+		outSize = 4;
+		Check("copy: negative", CopyDecode(nullptr, out, &inSize, in, &outSize) == 1 && inSize == -1 && outSize == 4);
+	}
 
 	// The model: step 7 at index 0; nibble 7: 7/8 + 7/4 + 7/2 + 7 = 0 + 1 + 3
 	// + 7 = 11; index + 8.

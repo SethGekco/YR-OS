@@ -23,6 +23,7 @@
 #include "house/houseclass.h"
 #include "platform/cpu.h"
 #include "platform/versionresource.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "winsock/winsockinterfaceclass.h"
 
@@ -316,6 +317,18 @@ void FillFrame()
 	frame.Logic = logic;
 }
 
+// The owner name printed for house line 9: none in the fixed build (FIX
+// CrcPrintHouseNameBound); the executable reads "%s" from where a ninth
+// line would start, past the eight (the frame's own later bytes here).
+std::string PastTheLines()
+{
+	if constexpr (Fixes::Enabled) {
+		return {};
+	}
+	char const * const at = reinterpret_cast<char const *>(&Game::SyncLog[7].Houses[0]) + 9 * sizeof(SyncLogHouse);
+	return std::string(at);
+}
+
 std::string Expected(bool withExtras)
 {
 	std::string text = "RA2 Sync\n"
@@ -376,7 +389,8 @@ std::string Expected(bool withExtras)
 			">>>> MAP LAYER 2 <<<<\n"
 			"Object 0: 50005 Wave\t(Type:0) Owner: None\n"
 			">>>> MAP LAYER 3 <<<<\n"
-			"Object 0: 1 Unit\t(Type:11(MTNK)) Owner: \n"
+			"Object 0: 1 Unit\t(Type:11(MTNK)) Owner: ";
+	text += PastTheLines() + "\n"
 			">>>> MAP LAYER 4 <<<<\n"
 			">>>> LOGIC LAYER <<<<\n";
 	text += "Object 0: 7 Light\t(Type:0) Owner: " + bob + "\n";

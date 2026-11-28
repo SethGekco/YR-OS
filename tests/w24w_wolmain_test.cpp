@@ -13,6 +13,7 @@
 // objects: Log_In's -2 (Initialize's box) ends the same way. Expected
 // values by hand from the disassembly (/tmp/w24w_P_77b2a0.s).
 // VERIFIES 0x77B2A0
+#include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 #include "w20w_strings.h"
 #include "w21w_fakes.h"
@@ -220,9 +221,14 @@ void TestInformation()
 	WWMouseClass * const savedMouse = WWMouseClass::Instance;
 	WWMouseClass::Instance = &mouse;
 
-	// The information screen: started already, no chat object; the abort.
+	// The information screen: started already, with the chat object the
+	// start always makes (Create_Objects 0x785370 fails without one; the
+	// server list's request reads it unchecked, FIX WOLServerListNullChat),
+	// which Shut_Down drops on the way out; the abort.
+	W19nFakeChat chat;
 	Prepare(6, 0, {0});
 	WOL::InternetStarted = true;
+	WOL::Chat = &chat;
 	int answer = WOL::Main(false);
 	Check("information abort: -2, the online code ended", Ended(answer, -2));
 	Check("information abort: the mouse shown twice", mouse.Shows == 2 && mouse.Count == 0);
@@ -235,11 +241,13 @@ void TestInformation()
 	// log-out).
 	Prepare(6, 1, {8});
 	WOL::InternetStarted = true;
+	WOL::Chat = &chat;
 	answer = WOL::Main(true);
 	Check("information 8: -1, the online code ended", Ended(answer, -1));
 	Check("information 8: LoginKind left 1", WOL::LoginKind == 1);
 	Check("information 8: the mouse not shown again", mouse.Shows == 2);
 	W23dStage::Remove();
+	WOL::Chat = nullptr;
 
 	WWMouseClass::Instance = savedMouse;
 }

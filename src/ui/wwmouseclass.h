@@ -112,9 +112,9 @@ public:
 	// (slot 2 with false, true) and into SavedBackground (with `alternate`
 	// and the rectangle starting left of 0 by less than SavedBackground's
 	// width, from x 0 into SavedBackground at minus its X), then the
-	// cursor is drawn there (DrawCursorOn(surface, shift, 0)). Deliberate
-	// guard: without DSurface::Sidebar where its width is asked, nothing
-	// happens (the original calls through null).
+	// cursor is drawn there (DrawCursorOn(surface, shift, 0)).
+	// DSurface::Sidebar is asked its width unchecked (see FIX
+	// WWMouseKeepNoSidebar).
 	virtual void func_3C(Surface * surface, bool alternate);
 
 	// Slot 16 (+0x40), YRpp func_40: puts a kept picture back on
@@ -148,9 +148,8 @@ public:
 	// screen: GetClientRect, then its two corners through ClientToScreen;
 	// the width and height are the corners' differences. A non-virtual
 	// member; its name is its own log line's ("Calc_Confining_Rect",
-	// compiled out). Deliberate change: the client rectangle starts at
-	// zero, so a failing GetClientRect gives an empty rectangle at the
-	// window's origin (the original reads its stack).
+	// compiled out). A failing GetClientRect leaves the client rectangle
+	// what the stack held (see FIX WWMouseConfiningRectUnset).
 	void Calc_Confining_Rect();
 
 	// (?) Takes the mouse mutex (WaitForSingleObject on 0xB78168 for ten

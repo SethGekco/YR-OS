@@ -10,7 +10,7 @@
 // (0x6285A0) on each element. Its whole body is `jmp $` (EB FE): it never
 // returns (the source compared a colour with itself through the same
 // operator, a tail call the compiler turned into a jump to itself).
-// Deliberate change, as for PassengersClass::IndexOf (wave 2): the three
-// bytes are compared, the answer the vector searches expect, instead of
-// hanging the game. Named by behavior.
+// Kept: it hangs (FIX HSVEqualHang: the three bytes are compared, the
+// answer the vector searches expect, as for PassengersClass::IndexOf).
+// Named by behavior.
 bool HSV_Is_Equal(HSVColor const & left, HSVColor const & right);

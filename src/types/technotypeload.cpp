@@ -3,6 +3,7 @@
 
 #include "types/technotypeclass.h"
 
+#include "runtime/fixes.h"
 #include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
@@ -281,17 +282,24 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	// ClearAllWeapons, Primary, Secondary, ElitePrimary and EliteSecondary.
 	// Each keeps its weapon when the key is empty.
 	if (TurretCount > 0) {
-		// Deliberate change: the original reads on past the 18 slots for a
-		// WeaponCount above 18, writing over the fields behind each array;
-		// here only the 18 slots are read.
-		int const count = WeaponCount < MaxWeapons ? WeaponCount : MaxWeapons;
+		// Read up to WeaponCount, unchecked: a WeaponCount above 18 reads
+		// on past the 18 slots, writing over the fields behind each array.
+		int count = WeaponCount;
+		if constexpr (Fixes::Enabled) {
+			// FIX WeaponCountBound: the executable reads the numbered
+			// weapons (and their art) up to WeaponCount, past the 18 slots
+			// into the fields behind the arrays; this reads only the 18.
+			count = WeaponCount < MaxWeapons ? WeaponCount : MaxWeapons;
+		}
+		WeaponStruct * const weapons = &Weapon[0];
+		WeaponStruct * const elites = &EliteWeapon[0];
 		for (int i = 1; i <= count; ++i) {
 			char key[NameSize];
 			char eliteKey[NameSize];
 			std::snprintf(key, sizeof key, "Weapon%d", i); // 0x844310
 			std::snprintf(eliteKey, sizeof eliteKey, "EliteWeapon%d", i); // 0x844300
-			Weapon[i - 1].WeaponType = ReadTypeName(ini, section, key, Weapon[i - 1].WeaponType);
-			EliteWeapon[i - 1].WeaponType = ReadTypeName(ini, section, eliteKey, EliteWeapon[i - 1].WeaponType);
+			weapons[i - 1].WeaponType = ReadTypeName(ini, section, key, weapons[i - 1].WeaponType);
+			elites[i - 1].WeaponType = ReadTypeName(ini, section, eliteKey, elites[i - 1].WeaponType);
 		}
 	} else if (!ClearAllWeapons) {
 		Weapon[0].WeaponType = ReadTypeName(ini, section, "Primary", Weapon[0].WeaponType); // +0x898
@@ -412,18 +420,25 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	// A gattling with more than one stage: Stage1.. and EliteStage1.., each
 	// with its value as the default.
 	if (IsGattling && WeaponStages > 1) {
-		// Deliberate change: the original goes on past the six stages for
-		// a WeaponStages above 6 (the Stage%d values landing on EliteStage,
-		// the EliteStage%d ones on RateUp, RateDown and the fields behind);
-		// here only six are read.
-		int const stages = WeaponStages < 6 ? WeaponStages : 6;
+		// Read up to WeaponStages, unchecked: above 6 the Stage%d values
+		// land on EliteStage, the EliteStage%d ones on RateUp, RateDown and
+		// the fields behind.
+		int stages = WeaponStages;
+		if constexpr (Fixes::Enabled) {
+			// FIX GattlingStagesBound: the executable reads the stages up
+			// to WeaponStages, past the six into the fields behind; this
+			// reads only six.
+			stages = WeaponStages < 6 ? WeaponStages : 6;
+		}
+		int * const stage = &WeaponStage[0];
+		int * const eliteStage = &EliteStage[0];
 		for (int i = 1; i <= stages; ++i) {
 			char key[NameSize];
 			char eliteKey[NameSize];
 			std::snprintf(key, sizeof key, "Stage%d", i); // 0x843E20
 			std::snprintf(eliteKey, sizeof eliteKey, "EliteStage%d", i); // 0x843E10
-			WeaponStage[i - 1] = ini->ReadInteger(section, key, WeaponStage[i - 1]); // +0xCDC
-			EliteStage[i - 1] = ini->ReadInteger(section, eliteKey, EliteStage[i - 1]); // +0xCF4
+			stage[i - 1] = ini->ReadInteger(section, key, stage[i - 1]); // +0xCDC
+			eliteStage[i - 1] = ini->ReadInteger(section, eliteKey, eliteStage[i - 1]); // +0xCF4
 		}
 	}
 	PipScale = cc->ReadPipScale(section, "PipScale", PipScale); // +0x3D4
@@ -698,11 +713,15 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	// elite keys default to the plain weapon's values), any other the
 	// primary and secondary keys (the elite ones likewise).
 	if (HasMultipleTurrets()) { // 0x717880
-		// Deliberate change: as for the weapons above, only the 18 slots.
-		int const count = WeaponCount < MaxWeapons ? WeaponCount : MaxWeapons;
+		// Up to WeaponCount, unchecked, as for the weapons above (FIX
+		// WeaponCountBound, as above, reads only the 18 slots).
+		int count = WeaponCount;
+		if constexpr (Fixes::Enabled) {
+			count = WeaponCount < MaxWeapons ? WeaponCount : MaxWeapons; // FIX WeaponCountBound
+		}
 		for (int i = 1; i <= count; ++i) {
-			WeaponStruct & weapon = Weapon[i - 1];
-			WeaponStruct & elite = EliteWeapon[i - 1];
+			WeaponStruct & weapon = (&Weapon[0])[i - 1];
+			WeaponStruct & elite = (&EliteWeapon[0])[i - 1];
 			char name[0x20];
 			char key[NameSize];
 			CoordStruct read;

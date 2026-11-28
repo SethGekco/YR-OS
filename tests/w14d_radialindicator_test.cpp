@@ -14,6 +14,7 @@
 #include "drawing/drawing.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "shell/radialindicator.h"
 #include "tactical/tacticalclass.h"
 
@@ -213,15 +214,19 @@ void Rings()
 	Check("whole turn", lines.size() == 4 && lines[0].End.X - 128 >= 105 && lines[0].End.X - 128 <= 106
 		&& lines[0].End.Y == 64);
 
-	// Off the view: nothing; no Temp surface (deliberate guard): nothing.
+	// Off the view: nothing.
 	scene.Temp.Clear();
 	scene.Tactical.TacticalPos = Point2D{2000, 2000};
 	Game::DrawRadialIndicator(true, false, origin, tint, 2.0f, false, false);
 	Check("off view", scene.Temp.Ellipses.empty() && scene.Temp.Lines.empty());
 	scene.Tactical.TacticalPos = Point2D{-128, -64};
-	DSurface::Temp = nullptr;
-	Game::DrawRadialIndicator(true, false, origin, tint, 2.0f, false, false);
-	Check("no temp", scene.Temp.Ellipses.empty() && scene.Temp.Lines.empty());
+	if constexpr (Fixes::Enabled) {
+		// FIX RadialNoView: no Temp surface, nothing drawn (the executable
+		// reads through null).
+		DSurface::Temp = nullptr;
+		Game::DrawRadialIndicator(true, false, origin, tint, 2.0f, false, false);
+		Check("no temp", scene.Temp.Ellipses.empty() && scene.Temp.Lines.empty());
+	}
 }
 
 } // namespace

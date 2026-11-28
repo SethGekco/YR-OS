@@ -28,12 +28,15 @@
 #include "ipx/ipxaddressclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/multimission.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
+#include "ui/tooltipmanager.h"
+#include "winsock/winsockinterfaceclass.h"
 #include "wol/options.h"
 
 #include <cstdint>
@@ -281,6 +284,20 @@ void TestSlot19(ScenarioClass & scenario)
 
 // --- 0x5C3710, 0x5C46E0 ----------------------------------------------------------
 
+// A Winsock interface that records slots 11 and 12.
+struct Sockets : WinsockInterfaceClass
+{
+	void Slot_11(char const * address, unsigned short port) override
+	{
+		Addresses.push_back(address);
+		Ports.push_back(port);
+	}
+	void Slot_12() override { ++Forgets; }
+	std::vector<std::string> Addresses;
+	std::vector<unsigned short> Ports;
+	int Forgets = 0;
+};
+
 void TestSlots40And43(ScenarioClass & scenario)
 {
 	SessionClass & session = SessionClass::Instance;
@@ -315,9 +332,16 @@ void TestSlots40And43(ScenarioClass & scenario)
 	DisplayClass::Instance.CurrentBuildingOwnerArrayIndex = 3;
 
 	MPCooperativeClass mode;
-	// No campaign: the next scenario is ".MAP".
+	// No campaign: the executable asks a null campaign its map name; with
+	// the fix no name, "(null).MAP" as the C library prints it.
+	if constexpr (Fixes::Enabled) {
+		mode.vt_entry_A0(1);
+		Check("slot 40: no campaign, next scenario (null).MAP (fix)", std::strcmp(scenario.NextScenario, "(null).MAP") == 0);
+	}
+	// A campaign not set: no name, "(null).MAP" as the C library prints it.
+	mode.Campaign = new CoopCampaignClass;
 	mode.vt_entry_A0(1);
-	Check("slot 40: next scenario", std::strcmp(scenario.NextScenario, ".MAP") == 0);
+	Check("slot 40: next scenario", std::strcmp(scenario.NextScenario, "(null).MAP") == 0);
 	Check("slot 40: the scenario's flags", scenario.CampaignIndex == -1 && scenario.SkipScore && !scenario.EndOfGame
 		&& scenario.SkipMapSelect && !scenario.OneTimeOnly);
 	Check("slot 40: no match, the index kept", session.Config.ScenarioIndex == -1);
@@ -355,7 +379,21 @@ void TestSlots40And43(ScenarioClass & scenario)
 	EventClass::DoList.Count = 3;
 	EventClass::OutList.Count = 2;
 	mode.unknown_4 = false;
+	// A Winsock interface and a tool tip manager (the executable calls both
+	// through null without them; the fix below).
+	auto sockets = std::make_unique<Sockets>();
+	WinsockInterfaceClass::Instance = sockets.get();
+	static ToolTipManager tips{};
+	tips.IsActive = true;
+	ToolTipManager::GameInstance = &tips;
 	mode.vt_entry_AC();
+	unsigned char network[4];
+	unsigned char node[8];
+	unsigned short port = 0;
+	reinterpret_cast<IPXAddressClass const *>(bo.Value.Address)->Get(network, node, &port);
+	Check("slot 43: the addresses forgotten, the other node's port added", sockets->Forgets == 1
+		&& sockets->Ports.size() == 1 && sockets->Ports[0] == port && sockets->Addresses[0] == "xxx.xxx.xxx.xxx");
+	Check("slot 43: tool tips off", !tips.IsActive);
 	Check("slot 43: nick", std::strcmp(WOL::PlayerName, "Nick") == 0 && WOL::Tournament == 0 && !Game::StatisticsSent);
 	Check("slot 43: the route address is the own node's",
 		std::memcmp(&session.RouterAddress, bo.Value.Address, sizeof(IPXAddressClass)) == 0);
@@ -373,6 +411,14 @@ void TestSlots40And43(ScenarioClass & scenario)
 	Check("slot 43: the event queues emptied", EventClass::DoList.Count == 0 && EventClass::OutList.Count == 0);
 	Check("slot 43: pregame setup ran", session.MPlayerCount == 2 && session.CommProtocol == 2
 		&& scenario.TechLevel == -1);
+	WinsockInterfaceClass::Instance = nullptr;
+	ToolTipManager::GameInstance = nullptr;
+	if constexpr (Fixes::Enabled) {
+		session.idxSide = 0;
+		mode.vt_entry_AC();
+		Check("slot 43: no Winsock interface, no tool tip manager (fix)", session.idxSide == 3
+			&& session.MPlayerCount == 2);
+	}
 
 	session.MultiMission.Clear();
 	NodeNameType::Array.Clear();

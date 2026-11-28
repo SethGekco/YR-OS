@@ -14,6 +14,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "runtime/fixes.h"
 #include "side/sideclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -174,15 +175,16 @@ void TestRead()
 		Check("moved: the old list loses position 1", Same(soviet->HouseTypes, {5, 1}));
 		Check("moved: appended to the new list", Same(allied->HouseTypes, {1}));
 	}
-	{
-		// Without an ArrayIndex (deliberate change): nothing taken out of the
-		// old list; the -1 appended to the new one.
+	if constexpr (Fixes::Enabled) {
+		// Without an ArrayIndex: the executable shortens the old list,
+		// writing before it; with the fix nothing taken out of the old
+		// list; the -1 appended to the new one.
 		country->ArrayIndex = -1;
 		CCINIClass ini;
 		ini.WriteString("Russians", "Side", "Soviet");
 		country->LoadFromINI(&ini);
-		Check("no index: the old list untouched", Same(allied->HouseTypes, {1}));
-		Check("no index: -1 appended", Same(soviet->HouseTypes, {5, 1, -1}));
+		Check("no index: the old list untouched (fix)", Same(allied->HouseTypes, {1}));
+		Check("no index: -1 appended (fix)", Same(soviet->HouseTypes, {5, 1, -1}));
 	}
 	// Left made: their destructors announce the pointers to the rules,
 	// which this test has none of.

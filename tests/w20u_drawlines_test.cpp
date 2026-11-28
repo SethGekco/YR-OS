@@ -35,6 +35,7 @@
 // VERIFIES 0x679EE0
 #include "w13a_lastingrules.h"
 
+#include "runtime/fixes.h"
 #include "ini/cciniclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "rules/inicrc.h"
@@ -141,8 +142,11 @@ void TestTurretWeapon()
 	Check("turret: weapon -1 sets IsChargeTurret from the low byte", unit.IsChargeTurret && unit.TurretWeapon[0] == 0);
 	unit.SetTurretWeapon(0x100, -1);
 	Check("turret: a zero low byte clears it", !unit.IsChargeTurret);
-	unit.SetTurretWeapon(7, TechnoTypeClass::MaxWeapons);
-	Check("turret: past the array, nothing", unit.TurretWeapon[TechnoTypeClass::MaxWeapons - 1] == 0);
+	if constexpr (Fixes::Enabled) {
+		// FIX TurretWeaponBound (the executable writes past the array).
+		unit.SetTurretWeapon(7, TechnoTypeClass::MaxWeapons);
+		Check("turret: past the array, nothing (FIX)", unit.TurretWeapon[TechnoTypeClass::MaxWeapons - 1] == 0);
+	}
 }
 
 void TestTerrainFindIndex()

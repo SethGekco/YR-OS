@@ -7,6 +7,7 @@
 #include "graphics/surface.h"
 #include "platform/ddrawmode.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "runtime/qsort.h"
 #include "runtime/vectorclass.h"
 
@@ -145,10 +146,15 @@ bool Set_Video_Mode(void * window, int width, int height, int bits)
 			}
 		}
 	}
-	if (Platform::DirectDraw == nullptr) {
-		// Deliberate change: the original calls SetDisplayMode through the
-		// null object and faults.
-		return false;
+	// With no DirectDraw object SetDisplayMode is called through the null
+	// object (its vtable read: a fault).
+	if constexpr (Fixes::Enabled) {
+		// FIX VideoModeNoDirectDraw: the executable calls SetDisplayMode
+		// through the null DirectDraw object when DirectDrawCreate failed
+		// (a fault); this answers false then.
+		if (Platform::DirectDraw == nullptr) {
+			return false;
+		}
 	}
 	// "SetDisplayMode: %dx%dx%d" (dropped).
 	if (Platform::SetDisplayMode(Platform::DirectDraw, width, height, bits) != Platform::DD_OK) { // +0x54

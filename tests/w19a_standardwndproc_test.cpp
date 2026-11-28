@@ -446,6 +446,12 @@ void TestInitDialog()
 
 int main()
 {
+	// The screens the slide (DrawCampaignMenuTransition) draws on and copies
+	// between: the executable reads them unchecked (FIX TransitionNoScreens).
+	static BSurface primaryScreen(640, 480);
+	static BSurface alternateScreen(640, 480);
+	DSurface::Primary = &primaryScreen;
+	DSurface::Alternate = &alternateScreen;
 	TestSimple();
 	TestPaint();
 	TestHitTest();

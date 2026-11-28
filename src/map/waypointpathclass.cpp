@@ -1,6 +1,9 @@
 #include "map/waypointpathclass.h"
 
+#include "runtime/fixes.h"
+
 #include <cstddef>
+#include <cstring>
 #include <new>
 
 DynamicVectorClass<WaypointPathClass *> WaypointPathClass::Array;
@@ -9,11 +12,18 @@ namespace {
 
 // The array new of both SetCapacity bodies: `capacity` waypoints built
 // all zero (0x437090 and 0x41C230 with three zeros) in a new block (the
-// allocator 0x7C8E17), or in the caller's buffer (see the deliberate
-// change on the declarations); null when no block could be had.
+// allocator 0x7C8E17), or in the caller's buffer, the count in its first
+// word and the elements from four bytes in (the last one four bytes past
+// its end; see FIX WaypointBufferCookie in VectorClass's SetCapacity);
+// null when no block could be had.
 WaypointClass * New_Waypoints(int capacity, WaypointClass * items)
 {
 	WaypointClass * block = items;
+	if (items != nullptr && !Fixes::Enabled) {
+		unsigned char * const bytes = reinterpret_cast<unsigned char *>(items);
+		std::memcpy(bytes, &capacity, 4); // the array new's count
+		block = reinterpret_cast<WaypointClass *>(bytes + 4);
+	}
 	if (items == nullptr) {
 		block = static_cast<WaypointClass *>(
 			::operator new(static_cast<std::size_t>(capacity) * sizeof(WaypointClass), std::nothrow));
@@ -54,6 +64,12 @@ VectorClass<WaypointClass>::VectorClass(int capacity, WaypointClass * items)
 template<>
 bool VectorClass<WaypointClass>::SetCapacity(int capacity, WaypointClass * items)
 {
+	// FIX WaypointBufferCookie: the executable builds the waypoints in a
+	// caller's buffer with an array new, which puts the count in the
+	// buffer's first word and the elements from four bytes in (the last
+	// one four bytes past the buffer's end; the same in DynamicVectorClass's
+	// SetCapacity and the constructor); this fills the buffer from its
+	// start.
 	if (capacity == 0) {
 		Clear(); // slot 3, through the vtable (0x764220)
 		return true;

@@ -2,6 +2,7 @@
 
 #include "ini/iniclass.h"
 
+#include "runtime/fixes.h"
 #include "runtime/vectorclass.h"
 #include "text/strtrim.h"
 
@@ -70,9 +71,9 @@ bool ReadHex(char const * text, int count, unsigned int & value)
 // Not a game function: ole32's CLSIDFromString as the game calls it (after
 // MultiByteToWideChar with code page 0 and MB_PRECOMPOSED). Only the
 // registry form converts here: exactly 38 characters, "{", 8 digits, "-",
-// 4, "-", 4, "-", 4, "-", 12, "}". Deliberate change: any other text is a
-// ProgID to Windows, looked up in the registry (CLSIDFromProgID); there is
-// no registry here, so it fails like an unknown ProgID.
+// 4, "-", 4, "-", 4, "-", 12, "}". Modelling: any other text is a ProgID
+// to Windows, looked up in the registry (CLSIDFromProgID); there is no
+// registry here, so it fails like an unknown ProgID.
 bool ClassIdFromString(char const * text, ClassID & id)
 {
 	if (std::strlen(text) != 38 || text[0] != '{' || text[9] != '-' || text[14] != '-' || text[19] != '-'
@@ -230,11 +231,19 @@ float * INIClass::Read3Floats(float * result, char const * section, char const *
 	}
 	// strtok (0x7C9CC2) with "," and the host's atof (0x7C9D66, see
 	// ledger/library.tsv), each stored with fstp DWORD under the game's
-	// chopping. Deliberate change: a missing piece (fewer than three) is
-	// handed to atof as null and crashes the original; here it reads 0.
+	// chopping. A missing piece (fewer than three) is handed to atof as
+	// null.
 	auto const next = [](char * from) -> double {
 		char const * const piece = std::strtok(from, ",");
-		return piece != nullptr ? std::atof(piece) : 0.0;
+		if constexpr (Fixes::Enabled) {
+			// FIX ReadThreeFloatsMissingPiece: the executable hands atof a
+			// null piece when there are fewer than three (a fault); this
+			// reads 0 for it.
+			if (piece == nullptr) {
+				return 0.0;
+			}
+		}
+		return std::atof(piece);
 	};
 	double const x = next(buffer);
 	double const y = next(nullptr);

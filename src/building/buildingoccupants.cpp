@@ -11,6 +11,7 @@
 #include "infantry/infantryclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "tactical/tacticalclass.h"
 #include "team/teamclass.h"
@@ -39,9 +40,16 @@ void BuildingClass::KillOccupants(TechnoClass * killer)
 			at.Z += render.Z;
 			AnimTypeClass * const type = killer->GetWeapon(0)->WeaponType->AssaultAnim; // slot 254; +0x114
 			AnimClass * const anim = GameNew<AnimClass>(type, at, 0, 1, 0x600u, 0, false);
-			// Deliberate change: nothing is written through a failed
-			// allocation (the executable stores into address 0x100).
-			if (anim != nullptr) {
+			// Written unchecked: a failed allocation stores into address
+			// 0x100.
+			bool made = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX AssaultAnimAllocFailed: the executable writes ZAdjust
+				// through a failed allocation of the AssaultAnim (address
+				// 0x100, a fault); this writes nothing then.
+				made = anim != nullptr;
+			}
+			if (made) {
 				anim->ZAdjust = -200; // +0x100
 			}
 			killer->RegisterDestruction(Occupants.Items[i]); // slot 56

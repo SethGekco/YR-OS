@@ -16,6 +16,7 @@
 // VERIFIES 0x5BD3D0
 // VERIFIES 0x5BD490
 #include "game/debugpages.h"
+#include "runtime/fixes.h"
 #include "platform/gdi.h"
 
 #include <cstdio>
@@ -148,7 +149,11 @@ void TestTable()
 	Check("Page 4 is the table's fifth", DebugPages::Page(4) == &page);
 	Check("Page 7 the last", DebugPages::Page(7) == &other);
 	Check("Page 0 null (none made)", DebugPages::Page(0) == nullptr);
-	Check("deliberate: Page -1 and 8 null", DebugPages::Page(-1) == nullptr && DebugPages::Page(8) == nullptr);
+	// Outside the table: the executable reads past it; FIX
+	// DebugPagesPageBound answers null.
+	if constexpr (Fixes::Enabled) {
+		Check("Page -1 and 8 null (fix)", DebugPages::Page(-1) == nullptr && DebugPages::Page(8) == nullptr);
+	}
 
 	page.Set_Cursor(12, -3);
 	Check("Set_Cursor: x and y as given", page.CursorX == 12 && page.CursorY == -3);
@@ -261,10 +266,14 @@ void TestDrawCell()
 	Reset();
 	page.Draw_Cell(&Dc, 0, 0);
 	Check("Draw_Cell: the same colour sets none", Log.empty() && TextOuts == 1);
-	Reset();
-	page.Draw_Cell(&Dc, 80, 0);
-	page.Draw_Cell(&Dc, 0, -1);
-	Check("deliberate: a cell past the page is not drawn", Log.empty() && TextOuts == 0);
+	// A cell past the page: the executable reads it; FIX DebugPageCellBound
+	// draws nothing.
+	if constexpr (Fixes::Enabled) {
+		Reset();
+		page.Draw_Cell(&Dc, 80, 0);
+		page.Draw_Cell(&Dc, 0, -1);
+		Check("a cell past the page is not drawn (fix)", Log.empty() && TextOuts == 0);
+	}
 	// A line of 25 or more inside the 2,000 cells is the next column's.
 	page.Text[1 * 25 + 0] = 'q';
 	Reset();
@@ -374,12 +383,17 @@ void TestPrintf()
 	DebugPage::Printf(&page, "Processing Ticks:%03d Frames:%03d\n", 7, 128);
 	Check("Printf: %03d", Row(page, 1, 0, 30) == "Processing Ticks:007 Frames:12" && page.CursorY == 2);
 
+	// A null page and a text past the 256 bytes: the executable prints
+	// through null and writes past its buffer; only the fixes run them
+	// (FIX DebugPagePrintfNullPage, DebugPagePrintfBound, and
+	// DebugPageCellBound for the cells past column 79, which the cursor
+	// still counts).
+	if constexpr (Fixes::Enabled) {
 	DebugPage::Printf(nullptr, "x");
-	Check("deliberate: a null page prints nothing", true);
+	Check("a null page prints nothing (fix)", true);
 
 	// 300 characters: cut at 255. The window made wide enough that only
-	// the cut stops it; the cells past column 79 are past the page
-	// (deliberate: not written), the cursor still counts them.
+	// the cut stops it.
 	Fresh(page, 4);
 	page.Width = 1000;
 	std::string const longText(300, 'w');
@@ -393,7 +407,8 @@ void TestPrintf()
 	for (int i = 0; i < DebugPage::Cells; ++i) {
 		colors = colors && page.Colors[i] == 0;
 	}
-	Check("deliberate: nothing written past the page", colors);
+	Check("nothing written past the page (fix)", colors);
+	}
 }
 
 } // namespace

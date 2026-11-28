@@ -4,6 +4,7 @@
 #include "neuron/neuronclass.h"
 
 #include "platform/com.h"
+#include "runtime/fixes.h"
 
 // gamemd 0x43A670 BrainClass::Clear() (?)
 void BrainClass::Clear()
@@ -40,8 +41,11 @@ long BrainClass::Save(IStream * stream, int clearDirty)
 	}
 	for (int i = 0; i < count; ++i) {
 		NeuronClass * const neuron = Neurons.Items[i]; // +0x08, read each time
-		if (neuron == nullptr) {
-			continue; // deliberate (see the header)
+		if constexpr (Fixes::Enabled) {
+			// FIX BrainSaveNullNeuron: the executable calls a null entry's Save (slot 6) through null and faults; this skips the entry.
+			if (neuron == nullptr) {
+				continue;
+			}
 		}
 		result = neuron->Save(stream, clearDirty); // slot 6
 		if (static_cast<int>(result) < 0) {

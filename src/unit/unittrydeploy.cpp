@@ -1,5 +1,7 @@
 #include "unit/unitclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "audio/vocclass.h"
 #include "audio/voxclass.h"
 #include "building/buildingclass.h"
@@ -32,11 +34,17 @@ bool UnitClass::TryToDeploy()
 	if (Destination != nullptr) { // +0x5A4
 		return false;
 	}
-	// Deliberate change: the original raises a COM error (E_POINTER) for a
-	// missing locomotor at each use; here a vehicle without one does not
-	// deploy (nothing changes).
-	if (Locomotor == nullptr) { // +0x674
-		return false;
+	// A missing locomotor raises a COM error (E_POINTER) at each use.
+	if constexpr (Fixes::Enabled) {
+		// FIX UnitDeployNoLocomotor: the executable raises a COM error
+		// (0x7DC720, E_POINTER) for a missing locomotor; this lets such a
+		// vehicle not deploy (nothing changes).
+		if (Locomotor == nullptr) { // +0x674
+			return false;
+		}
+	}
+	if (Locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
 	}
 	if (Locomotor->Is_Moving()) { // ILocomotion slot 4
 		return false;

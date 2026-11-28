@@ -139,6 +139,8 @@ int BuildingClass::GetPowerDrain() const
 #include "infantry/infantryclass.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "unit/unitclass.h"
 
@@ -302,13 +304,25 @@ void BuildingClass::UnloadBunker()
 		return;
 	}
 	UnitClass * const unit = static_cast<UnitClass *>(linked);
-	// Deliberate change: the original raises a COM error (E_POINTER) through
-	// _com_issue_error for a unit without a locomotor; here such a unit is
-	// unlinked without being moved.
-	if (unit->Locomotor != nullptr) {
+	// The locomotor is asked twice, each time through the COM support's
+	// check: E_POINTER (0x7DC720) for a unit without one.
+	bool move = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX UnloadBunkerNoLocomotor: the executable raises a COM error
+		// (E_POINTER, 0x7DC720: the game ends) for a unit without a
+		// locomotor (+0x674); this unlinks such a unit without moving it.
+		move = unit->Locomotor != nullptr;
+	}
+	if (move) {
+		if (unit->Locomotor == nullptr) { // +0x674
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
 		unit->Locomotor->Power_On(); // ILocomotion slot 22
 		CoordStruct coords;
 		GetCoords(&coords); // slot 18
+		if (unit->Locomotor == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
 		// One cell toward the south-west, half a cell each way.
 		unit->Locomotor->Force_Track(0x47, CoordStruct{coords.X - 128, coords.Y + 128, coords.Z}); // slot 28
 	}

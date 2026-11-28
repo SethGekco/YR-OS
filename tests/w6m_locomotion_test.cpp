@@ -30,6 +30,7 @@
 #include "locomotion/locomotionclass.h"
 #include "object/objectclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 
@@ -220,8 +221,16 @@ void Creation()
 	Check("one reference after the exchange", holder->RefCount == 1 && LocomotionClass::LocomotorCount == live + 1);
 	Check("remote server", Is(LocomotionClass::CreateInstance(&holder, &LocoClass, nullptr, 0x10), 0)
 		&& holder != nullptr && created == 4 && destroyed == 3 && holder->RefCount == 1);
-	Check("server context, unregistered", Is(LocomotionClass::CreateInstance(&holder, &Other, nullptr, 0x14),
-		0x80040154u) && holder == nullptr && destroyed == 4);
+	// The holder keeps the released pointer (stale) in the executable; FIX
+	// LocomotorCreateStaleHolder empties it.
+	LocomotionClass * const released = holder;
+	bool const failed = Is(LocomotionClass::CreateInstance(&holder, &Other, nullptr, 0x14), 0x80040154u) && destroyed == 4;
+	if constexpr (Fixes::Enabled) {
+		Check("server context, unregistered: the holder emptied (fix)", failed && holder == nullptr);
+	} else {
+		Check("server context, unregistered: the released pointer kept", failed && holder == released);
+		holder = nullptr; // not to be released again
+	}
 	Check("a creator that fails", Is(LocomotionClass::CreateInstance(&holder, &NothingClass, nullptr, 1), 0x80004002u)
 		&& holder == nullptr);
 	Check("all gone", LocomotionClass::LocomotorCount == live && created == 4 && destroyed == 4);

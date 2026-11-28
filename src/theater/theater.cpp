@@ -35,6 +35,7 @@ int Theater::FindIndex(char const * id)
 #include "convert/colorscheme.h"
 #include "game/game.h"
 #include "mix/mixfileclass.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -61,10 +62,16 @@ void Reopen(MixFileClass *& archive, char const * name)
 void Theater::Init(int theater)
 {
 	// 0x7E1B78 + 0x70 * theater, not checked: a theater outside the table
-	// reads the bytes around it. Deliberate: such a theater has empty
-	// names here.
-	static Theater const none{};
-	Theater const & entry = theater >= 0 && theater < 6 ? Array[theater] : none;
+	// reads the bytes around it.
+	Theater const * where = Array + theater; // unchecked
+	if constexpr (Fixes::Enabled) {
+		// FIX TheaterOutsideTable: the executable reads a theater outside the table from the bytes around it (0x7E1B78 + 0x70 * theater); C++ cannot reproduce those bytes (the default reads around this table); this gives such a theater empty names.
+		static Theater const none{};
+		if (theater < 0 || theater >= 6) {
+			where = &none;
+		}
+	}
+	Theater const & entry = *where;
 	// wsprintfA (0x7E14B0) into 16-byte buffers: "%s.MIX" (0x827D64) and
 	// "%sMD.MIX" (0x827D58).
 	char control[16];

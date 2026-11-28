@@ -48,6 +48,7 @@
 // draws.
 
 #include "w20r_common.h"
+#include "w13s_ddraw.h"
 
 #include "audio/volumestruct.h"
 #include "bitfont/bitfont.h"
@@ -255,9 +256,32 @@ struct Loader
 	NodeNameType Player{};
 	BSurface Sidebar;
 	BitFont Font;
-
-	Loader() : Table(0x40000, nullptr), Sidebar(168, 400)
+	// The primary surface the game always has (ScreenSurface::Primary):
+	// the colour schemes' light tables are made over it (Theater::Init
+	// remakes them), its pixel size read unchecked.
+	BSurface Screen;
+	// The DirectDraw object the game always has: the DSurface constructor
+	// (0x4BA5A0) asks it for a surface unchecked (the radar's, made by
+	// RadarClass 0x654650 from MapSeedClass::InitMap; FIX
+	// DSurfaceNoDirectDraw guards a missing one). This one makes a
+	// host-memory surface of the size asked, kept for the run (a surface
+	// may outlive the loader).
+	struct MakingDirectDraw : Platform::IDirectDraw
 	{
+		int CreateSurface(Platform::DDSurfaceDesc * desc, Platform::IDirectDrawSurface ** surface, void *) override
+		{
+			*surface = new FakeDDSurface(static_cast<int>(desc->Width), static_cast<int>(desc->Height)); // never freed
+			return Platform::DD_OK;
+		}
+	};
+	MakingDirectDraw DirectDraw;
+	Platform::IDirectDraw * SavedDirectDraw = nullptr;
+
+	Loader() : Table(0x40000, nullptr), Sidebar(168, 400), Screen(640, 480)
+	{
+		DSurface::Primary = &Screen;
+		SavedDirectDraw = Platform::DirectDraw;
+		Platform::DirectDraw = &DirectDraw;
 		MapClass & map = MapClass::Instance;
 		// The cells on the heap (the reader's Clear_Scenario deletes them),
 		// the path finder's arrays made by CreateEmptyMap.
@@ -275,6 +299,22 @@ struct Loader
 		RulesIni.WriteString("General", "TeamDelays", "100,200,300");
 		RulesIni.WriteString("BuildingTypes", "0", "TECH01");
 		RulesIni.WriteString("AI", "NeutralTechBuildings", "TECH01");
+		// The colour schemes the game always has, from the rules' [Colors]
+		// (hue, saturation, value): a scheme of one shade and one of 53 for
+		// each, twelve in all (AlliedLoad and SovietLoad the load screen's,
+		// found by name). HouseClass::SetColorFromScheme reads scheme 5 and
+		// the house's scheme, its light table and palette unchecked (the
+		// fixes HouseColorSchemeBound and HouseColorSchemeNull), the load
+		// screen packs its side scheme's colour unchecked (FIX
+		// LoadScreenSchemeNull). Made here as at startup (Read_Colors);
+		// RulesClass::Init deletes them and reads them again each run.
+		RulesIni.WriteString("Colors", "LightGrey", "0,0,200");
+		RulesIni.WriteString("Colors", "Red", "0,255,200");
+		RulesIni.WriteString("Colors", "Blue", "160,255,200");
+		RulesIni.WriteString("Colors", "Green", "80,255,200");
+		RulesIni.WriteString("Colors", "AlliedLoad", "150,200,220");
+		RulesIni.WriteString("Colors", "SovietLoad", "0,220,200");
+		World.Rules.Read_Colors(&RulesIni);
 		for (int i = 0; i < 250; ++i) {
 			char key[8];
 			char name[16];
@@ -300,6 +340,17 @@ struct Loader
 		Drawing::RenderWidth = 640;
 		Drawing::RenderHeight = 480;
 	}
+	~Loader()
+	{
+		if (DSurface::Primary == &Screen) {
+			DSurface::Primary = nullptr;
+		}
+		if (Platform::DirectDraw == &DirectDraw) {
+			Platform::DirectDraw = SavedDirectDraw;
+		}
+	}
+	Loader(Loader const &) = delete;
+	Loader & operator=(Loader const &) = delete;
 };
 
 // The generator's settings for a run (temperate, no resources, flat, no

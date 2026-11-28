@@ -5,6 +5,7 @@
 
 #include "movie/binkplayer.h"
 #include "movie/movie.h"
+#include "runtime/fixes.h"
 #include "platform/bink.h"
 
 namespace {
@@ -19,9 +20,9 @@ BinkPlayer * PlayerOf(MovieHandle const * handle)
 BinkMovieHandle::BinkMovieHandle(BinkPlayer * player)
 {
 	Player = player;
-	// Deliberate: the original reads the movie unchecked (a crash when the
-	// Bink file did not open); without one the size stays 0 here.
-	if (player != nullptr && player->Movie != nullptr) {
+	// The movie read unchecked (the fix BinkHandleNoMovie, noted where
+	// InitMovieHandle makes the handle, leaves the size 0 without one).
+	if (!Fixes::Enabled || (player != nullptr && player->Movie != nullptr)) {
 		Width = static_cast<int>(player->Movie->Width);   // BinkPlayer +0x04, BinkMovie +0x00
 		Height = static_cast<int>(player->Movie->Height); // +0x04
 	}

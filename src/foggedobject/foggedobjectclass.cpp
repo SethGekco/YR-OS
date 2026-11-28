@@ -6,6 +6,7 @@
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/objecttypeclass.h"
@@ -383,7 +384,13 @@ long FoggedObjectClass::Load(IStream * stream)
 		record.Frame = static_cast<int>(Get32(bytes, 0x4));
 		record.Flag08 = bytes[0x8] != 0;
 		record.Unknown0C = static_cast<int>(Get32(bytes, 0xC));
-		if (DrawRecords.AddItem(record)) { // inlined
+		bool const added = DrawRecords.AddItem(record); // inlined
+		bool swizzle = true; // the executable swizzles the last record whether or not this one was added
+		if constexpr (Fixes::Enabled) {
+			// FIX FoggedLoadRefusedRecord: the executable swizzles the record before the vector's end again when the vector refuses one (with an empty vector the word before its block); this swizzles only a record that was added.
+			swizzle = added;
+		}
+		if (swizzle) {
 			SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&DrawRecords.Items[DrawRecords.Count - 1].Type));
 		}
 	}

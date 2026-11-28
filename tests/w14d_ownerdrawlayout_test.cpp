@@ -259,6 +259,7 @@ void TestBrowserAndList()
 	browser.IsShown = false;
 	Check("hidden", !OwnerDraw::IsWebBrowserVisible());
 	WebBrowser::Instance = nullptr;
+	browser.Browser = nullptr; // the destructor (0x773540) releases a component
 
 	CheckIs("no list", OwnerDraw::CollectChildHwndProc(WindowA, nullptr), 1);
 	OwnerDraw::ChildWindowList list{0, 0, nullptr};

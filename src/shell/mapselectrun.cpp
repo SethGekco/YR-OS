@@ -8,6 +8,7 @@
 #include "graphics/surface.h"
 #include "housetype/housetypeclass.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
 #include "shell/msanim.h"
@@ -144,9 +145,10 @@ bool MapSelect::Choose_Next(ScenarioClass * scenario, Wstring const & name)
 		}
 		MapStage * const next = Data.Find_Stage(choice->Value); // 0x5CF6B0
 		// The next stage's Scenario is copied before `next` is tested.
-		// Deliberate guard: for a null stage (the executable copies from
-		// +0x04 of null) the copy is empty; the test below discards it.
-		Wstring found(next != nullptr ? next->Scenario : Wstring()); // 0x7B4690
+		// FIX MapSelectNoNextStage: the executable copies the Scenario of
+		// a null stage (+0x04 of null) when the choice names none; this
+		// copy is empty, and the test below discards it.
+		Wstring found(Fixes::Enabled && next == nullptr ? Wstring() : next->Scenario); // 0x7B4690
 		found.ToLower();                                             // 0x7B5B30
 		Wstring wanted(name);
 		wanted.ToLower();
@@ -172,16 +174,27 @@ bool MapSelect::Run(ScenarioClass * scenario)
 		Wstring file(scenario->FileName); // +0x125C
 		stage = Data.Find_Scenario(file); // 0x5CF760
 	}
-	// Deliberate guard: no stage for the file name (Init found one, so
-	// only when its stages changed) ends the choosing; the executable
-	// reads the name of a null stage.
-	if (stage != nullptr) {
+	// No stage for the file name happens only when the stages changed
+	// since Init found one.
+	bool found = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX MapSelectRunNoStage: the executable logs the name of a null
+		// stage (a read of address 0); this ends the choosing.
+		found = stage != nullptr;
+	}
+	if (found) {
 		Debug::Log("MapSelect: Stage: %s\n", stage->Name.PeekBuffer()); // 0x82C1C4
 		if (stage->MapVQ != static_cast<char const *>(nullptr)) { // 0x7B47F0; +0x08
 			ThemeClass::Instance.Play(ThemeClass::Instance.FindIndex("LOADING")); // 0x721210, 0x720BB0; 0x82C1BC
-			// Deliberate guard: a stage without choices (the executable
-			// reads Items[0] of the vector regardless) chooses nothing.
-			char * const choice = stage->Selections.Count > 0 && stage->Selections.Items[0] != nullptr
+			// The first choice, Items[0] of the vector, whatever its count.
+			bool any = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX MapSelectRunNoChoice: the executable reads Items[0] of a
+				// stage without choices (past the vector, or through a null
+				// item); this chooses nothing.
+				any = stage->Selections.Count > 0 && stage->Selections.Items[0] != nullptr;
+			}
+			char * const choice = any
 				? stage->Selections.Items[0]->Value.PeekBuffer() // +0x58; 0x7B5440
 				: nullptr;
 			if (choice != nullptr) {
@@ -191,9 +204,13 @@ bool MapSelect::Run(ScenarioClass * scenario)
 					Wstring wanted(choice);
 					next = Data.Find_Stage(wanted); // 0x5CF6B0
 				}
-				// Deliberate guard: a choice naming no stage chooses nothing
-				// (the executable copies +0x04 of null).
-				if (next != nullptr) {
+				bool named = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX MapSelectNoNextStage (a choice naming no stage
+					// chooses nothing; the executable copies +0x04 of null)
+					named = next != nullptr;
+				}
+				if (named) {
 					Wstring file(next->Scenario); // 0x7B4690
 					if (file.Length() != 0) {     // 0x7B54B0
 						scenario->SetFileName(file.PeekBuffer()); // 0x7B5400; 0x686700

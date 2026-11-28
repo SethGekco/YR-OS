@@ -8,6 +8,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/stricmp.h"
+#include "runtime/fixes.h"
 #include "session/framecrc.h"
 #include "session/globalpackettype.h"
 #include "session/netsharelobby.h"
@@ -155,18 +156,22 @@ int Description_Compare(unsigned short const * left, unsigned short const * righ
 }
 
 // strcpy into SentNames at `offset`: the string's characters and its
-// terminator. Deliberate guard: SentNames is as long as the longest file
-// name can run, so a copy never leaves it; a source with no terminator
-// within the buffer is cut at its end.
+// terminator, unbounded (FIX SentNamesBound, named in Send_Game_Options:
+// cut at the buffer's end).
 void Copy_Name(int offset, char const * text)
 {
-	std::size_t const room = sizeof NetShare::SentNames - static_cast<std::size_t>(offset);
-	std::size_t length = 0;
-	while (length + 1 < room && text[length] != 0) {
-		++length;
+	if constexpr (Fixes::Enabled) {
+		// FIX SentNamesBound (named in Send_Game_Options).
+		std::size_t const room = sizeof NetShare::SentNames - static_cast<std::size_t>(offset);
+		std::size_t length = 0;
+		while (length + 1 < room && text[length] != 0) {
+			++length;
+		}
+		std::memcpy(NetShare::SentNames + offset, text, length);
+		NetShare::SentNames[static_cast<std::size_t>(offset) + length] = 0;
+	} else {
+		std::strcpy(NetShare::SentNames + offset, text);
 	}
-	std::memcpy(NetShare::SentNames + offset, text, length);
-	NetShare::SentNames[static_cast<std::size_t>(offset) + length] = 0;
 }
 
 int Now_Seconds()
@@ -260,16 +265,29 @@ void NetShare::Send_Game_Options(bool force, bool now)
 	SentBuildOffAlly = static_cast<unsigned char>(options.BuildOffAlly);
 	SentMCVRedeploy = static_cast<unsigned char>(options.MCVRedeploy);
 	SentCrates = static_cast<unsigned char>(options.Crates);
-	// wcscpy (0x7CA489). Deliberate guard: at most the field's 45
-	// characters (a description with no terminator in them reads on into
-	// the session in the original).
+	// wcscpy (0x7CA489), unbounded.
 	int i = 0;
-	for (; i < 44 && options.MapDescription[i] != 0; ++i) {
-		SentDescription[i] = options.MapDescription[i];
+	if constexpr (Fixes::Enabled) {
+		// FIX SentDescriptionBound: a description with no terminator in
+		// its 45 characters reads on into the session and writes past
+		// SentDescription in the executable; this copies at most 44.
+		for (; i < 44 && options.MapDescription[i] != 0; ++i) {
+			SentDescription[i] = options.MapDescription[i];
+		}
+	} else {
+		for (; options.MapDescription[i] != 0; ++i) {
+			SentDescription[i] = options.MapDescription[i];
+		}
 	}
 	SentDescription[i] = 0;
 	// Both names by strcpy, the +0x8AA string first: a file name of 16
 	// characters or more runs on over it (kept: they share SentNames).
+	// FIX SentNamesBound: in the executable SentNames is followed by the
+	// lobby's map dialog handle (MapDialog, 0xAC0D40): a file name of 80
+	// characters or more runs over it and the globals after it (garbage
+	// C++ cannot reproduce; SentNames here holds the longest name), and a
+	// name with no terminator reads on; this cuts a copy at the buffer's
+	// end.
 	Copy_Name(0x10, session.unknown_8AA);
 	Sent8CC = session.unknown_8CC;
 	Copy_Name(0, session.ScenarioFilename);

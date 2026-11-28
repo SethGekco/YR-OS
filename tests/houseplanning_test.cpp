@@ -33,6 +33,7 @@
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
@@ -242,9 +243,13 @@ int main()
 	Check("all three", house.AllPrerequisitesAvailable(&item, owned, owned.Count));
 	BuildingTypeClass free;
 	Check("no prerequisites", house.AllPrerequisitesAvailable(&free, owned, 0));
-	BuildingTypeClass odd;
-	odd.Prerequisite.AddItem(-7);
-	Check("an unknown generic prerequisite (deliberate)", !house.AllPrerequisitesAvailable(&odd, owned, owned.Count));
+	// A code under -6: the executable reads a null list's count (FIX
+	// HousePrerequisiteUnknownGeneric), so only the fix is run.
+	if constexpr (Fixes::Enabled) {
+		BuildingTypeClass odd;
+		odd.Prerequisite.AddItem(-7);
+		Check("an unknown generic prerequisite (fix)", !house.AllPrerequisitesAvailable(&odd, owned, owned.Count));
+	}
 
 	// Factory kind flags and counts.
 	house.FlagFactoryKind(AbstractType::Unit, true, 0);
@@ -292,8 +297,11 @@ int main()
 	Check("AdjustThreatPosed: taking away, clamped at zero", flat[1000] == 3 && flat[999] == 2 && flat[869] == 1 && flat[868] == 0);
 	house.AdjustThreatPosed(1000, -100);
 	Check("AdjustThreatPosed: nothing below zero", flat[1000] == 0 && flat[999] == 0 && flat[869] == 0);
-	house.AdjustThreatPosed(0, 4);
-	Check("AdjustThreatPosed at the corner of the array (deliberate: outside skipped)", flat[0] == 4 && flat[1] == 2 && flat[130] == 2 && flat[131] == 1);
+	if constexpr (Fixes::Enabled) {
+		// (The executable adjusts the fields before the array too.)
+		house.AdjustThreatPosed(0, 4);
+		Check("AdjustThreatPosed at the corner of the array: outside skipped (fix)", flat[0] == 4 && flat[1] == 2 && flat[130] == 2 && flat[131] == 1);
+	}
 
 	// GiveWeed.
 	rules.WeedCapacity = 3;

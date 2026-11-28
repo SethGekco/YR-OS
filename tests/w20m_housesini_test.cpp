@@ -12,15 +12,18 @@
 // one house a country.
 #include "w12a_typerules.h"
 
+#include "convert/colorscheme.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "lighting/lightconvertclass.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace {
@@ -48,6 +51,34 @@ void DeleteHouses()
 	HouseClass::CurrentPlayer = nullptr;
 	HouseClass::Observer = nullptr;
 }
+
+// The six colour schemes the rules always give (Read_INI reads the
+// house's colour from its scheme unchecked): 16-bit palettes of zeros.
+struct Schemes
+{
+	Schemes()
+	{
+		for (int i = 0; i < 6; ++i) {
+			LightConvertClass * const convert = reinterpret_cast<LightConvertClass *>(Raw[i]);
+			convert->BytesPerPixel = 2;
+			convert->PaletteData = Words[i];
+			Scheme[i].LightConvert = convert;
+			// A name for each (INIClass::ReadColorString compares them
+			// unchecked; the destructor frees it).
+			Scheme[i].ID = static_cast<char *>(std::malloc(8));
+			std::snprintf(Scheme[i].ID, 8, "Scheme%d", i);
+		}
+	}
+	~Schemes()
+	{
+		for (ColorScheme & scheme : Scheme) {
+			scheme.LightConvert = nullptr; // not the schemes' to delete
+		}
+	}
+	alignas(LightConvertClass) unsigned char Raw[6][sizeof(LightConvertClass)] = {};
+	unsigned short Words[6][8] = {};
+	ColorScheme Scheme[6];
+};
 
 HouseTypeClass * Americans = nullptr; // country 0
 HouseTypeClass * Russians = nullptr;  // country 1
@@ -131,6 +162,7 @@ int main()
 	Americans = new HouseTypeClass("Americans");
 	Russians = new HouseTypeClass("Russians");
 
+	static Schemes schemes;
 	TestCampaign(scenario);
 	TestNoHouses(scenario);
 

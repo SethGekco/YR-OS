@@ -89,9 +89,9 @@ public:
 	// Plays the shape file `name` (loaded whole: from a mounted archive,
 	// or read from disk into a block of its own that the destructor frees)
 	// from its first frame to its last, shown, and due at once.
-	// Deliberate guard: the executable reads the frame count of a missing
-	// file through a null pointer; here a missing file is a shape of no
-	// frames (LastFrame 0xFFFFFFFF), and the slots draw nothing for it.
+	// The executable reads the frame count of a missing file through a
+	// null pointer (FIX MSShapeAnimNoShape: a shape of no frames, LastFrame
+	// 0xFFFFFFFF, that the slots draw nothing for).
 	MSShapeAnim(Wstring const & name, int x, int y, ConvertClass * convert, int delay, bool loop, unsigned flags);
 
 	// Slot 0 (deleting 0x5CEB80, plain 0x5CB750 and 0x5CC2F0): frees the
@@ -138,8 +138,9 @@ public:
 
 protected:
 	// The rectangle GetRect answers, for frame `frame` with `flags` deciding
-	// the centring (the bodies inline it each time). Deliberate guard: all
-	// zero for a missing shape.
+	// the centring (the bodies inline it each time). The executable reads
+	// a missing shape's bounds through null (FIX MSShapeAnimNoShape: all
+	// zero).
 	RectangleStruct FrameRect(unsigned frame, unsigned flags) const;
 };
 

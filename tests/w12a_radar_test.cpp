@@ -14,6 +14,7 @@
 // (0x6563B0, converted in wave 14b) is seen in FoundationTypePixels.
 #include "w10a_world.h"
 #include "w15l_radartiles.h"
+#include "w13s_ddraw.h"
 
 #include "animtype/animtypeclass.h"
 #include "graphics/shpstruct.h"
@@ -27,6 +28,11 @@ using namespace W10a;
 
 int main()
 {
+	// The radar's new picture (the DSurface constructor, 0x4BA5A0) asks
+	// DirectDraw for a surface unchecked (a null DirectDraw object faults
+	// in the executable): one that makes none is lent.
+	static FakeDirectDraw directDraw;
+	Platform::DirectDraw = &directDraw;
 	static World world;
 	MapClass & map = MapClass::Instance;
 	RadarClass & radar = RadarClass::Instance;

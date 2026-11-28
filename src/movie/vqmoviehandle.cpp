@@ -10,6 +10,7 @@
 #include "movie/vqaclass.h"
 #include "movie/vqaplayer.h"
 #include "movie/moviesubtitles.h"
+#include "runtime/fixes.h"
 
 namespace {
 
@@ -104,9 +105,9 @@ void VQMovieHandle::SeekToFrame(int frame)
 void VQMovieHandle::InitSubtitles(SubtitleCallback callback)
 {
 	MovieSubtitles * const subtitles = PlayerOf(this)->Subtitles; // +0x48
-	// Deliberate guard: without subtitles nothing is set; the original
-	// writes the callback through the null pointer.
-	if (subtitles != nullptr) {
+	// FIX VqSubtitlesNone: without subtitles the executable writes the
+	// callback through the null pointer; this sets nothing then.
+	if (!Fixes::Enabled || subtitles != nullptr) {
 		subtitles->SetCallback(callback); // 0x6C9D30
 	}
 }

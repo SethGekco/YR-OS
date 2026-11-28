@@ -44,6 +44,8 @@
 // VERIFIES 0x652560
 // VERIFIES 0x775700
 // VERIFIES 0x622820
+#include "w24m_g1_standins.h"
+#include "w24u_b_standins.h"
 #include "w19u_resultsworld.h"
 
 #include "drawing/drawing.h"
@@ -69,8 +71,10 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
+#include "ui/inputmanagerclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/globalpackettype.h"
 #include "session/nodenametype.h"
@@ -356,6 +360,10 @@ void Install_Dialogs()
 				Log.push_back((id == 0x651 ? "list -1 " : "list? -1 ") + text);
 			} else if (message == 0x498) {
 				Log.back() += " colour " + std::to_string(lParam);
+			}
+			// An item taller than the box: no whole row (w24m_g1_standins.h).
+			if (message == 0x1A1) {
+				return 1000;
 			}
 			return message == 0x18B && id == 0x651 ? ListLines : 0;
 		}
@@ -1041,8 +1049,12 @@ void TestVotes()
 	Check("votes: counted once a voter", session.unknown_908[2] == 2 && session.unknown_928[16] == 0
 		&& session.unknown_928[17] == 1 && session.unknown_928[18] == -1);
 	Check("votes: shown", Log == V{"list -1 me votes bob", "top 2", "list -1 me votes bob", "top 2"});
-	NetQueue::Vote_Kick(1, 8); // outside the rows
-	Check("votes: a target outside the rows", session.unknown_908[2] == 2 && Log.size() == 4);
+	// Outside the rows: the default build reads and writes past the vote
+	// arrays (FIX VoteKickTargetBound), so this runs under the fixes only.
+	if constexpr (Fixes::Enabled) {
+		NetQueue::Vote_Kick(1, 8);
+		Check("votes: a target outside the rows", session.unknown_908[2] == 2 && Log.size() == 4);
+	}
 	Log.clear();
 	session.GameMode = 1;
 	NetQueue::Vote_Kick(1, 3);
@@ -1210,6 +1222,10 @@ void TestDialog()
 
 int main()
 {
+	// The waits call the input manager unchecked (0x87F770: FIX
+	// NetQueueNoInputManager, ExitWaitNoInputManager), so the test lends one.
+	static InputManagerClass input;
+	InputManagerClass::Instance = &input;
 	static ScenarioClass scenario;
 	ScenarioClass * const savedScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &scenario;
@@ -1260,7 +1276,12 @@ int main()
 	TestFirstWait();
 	TestStalls();
 	TestAbortBox();
-	TestModem();
+	// The null modem's waits serve the link only under the fixes: the
+	// default build calls the serial port object through null without one
+	// (FIX NullModemServiceUnready).
+	if constexpr (Fixes::Enabled) {
+		TestModem();
+	}
 	TestStillHere();
 	TestReceive();
 	TestUnpack();

@@ -16,6 +16,7 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "spawn/slavemanagerclass.h"
 #include "tactical/tacticalclass.h"
@@ -31,9 +32,11 @@ bool HouseClass::Place_Object(AbstractType kind, int index, bool naval, CellStru
 		// The type is looked up for every kind; only a building's is read.
 		TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(kind, index); // 0x48DCD0
 		if (kind == AbstractType::Building || kind == AbstractType::BuildingType) {
-			// An index with no type is taken as no defense (deliberate: the
-			// original reads +0xE08 of null), as AbandonProduction does.
-			if (type != nullptr) {
+			// FIX HouseProductionNullType: the executable reads the BuildCat
+			// (+0xE08) of a null type (an index with no type); this takes it
+			// as no defense (also in Suspend_Production and
+			// AbandonProduction).
+			if (!Fixes::Enabled || type != nullptr) {
 				buildCat = static_cast<BuildingTypeClass *>(type)->BuildCat; // +0xE08
 			}
 		}

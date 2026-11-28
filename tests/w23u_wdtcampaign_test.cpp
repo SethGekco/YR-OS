@@ -18,6 +18,7 @@
 #include "file/cdfileclass.h"
 #include "graphics/surface.h"
 #include "ini/iniclass.h"
+#include "runtime/fixes.h"
 #include "wol/wdt.h"
 
 #include <cstdio>
@@ -405,7 +406,9 @@ void TestMap(Recorder & hidden)
 	{
 		SelectionLayout map;
 		Point2D const corner{5, 7};
-		Check("territory at: no click map -1", map.Territory_At(&corner) == -1);
+		if constexpr (Fixes::Enabled) { // (the executable reads through the null map: FIX WDTClickMapNull)
+			Check("territory at: no click map -1", map.Territory_At(&corner) == -1);
+		}
 		ClickSurface click(4, 3);
 		map.ClickMap = &click;
 		map.Origin = Point2D{5, 7};
@@ -472,12 +475,23 @@ int main()
 	int const savedWidth = Drawing::RenderWidth;
 	DSurface::Hidden = &hidden;
 	Drawing::RenderWidth = 800;
+	// The map's destructor fills Alternate and copies Hidden onto Primary
+	// without a test (FIX WDTMapSurfacesNull): stand-ins that keep nothing
+	// (no block allocated while blocks are counted).
+	ClickSurface alternate(1, 1);
+	ClickSurface primary(1, 1);
+	Surface * const savedAlternate = DSurface::Alternate;
+	Surface * const savedPrimary = DSurface::Primary;
+	DSurface::Alternate = &alternate;
+	DSurface::Primary = &primary;
 
 	TestConstructor();
 	TestWriters();
 	TestMap(hidden);
 
 	DSurface::Hidden = savedHidden;
+	DSurface::Alternate = savedAlternate;
+	DSurface::Primary = savedPrimary;
 	Drawing::RenderWidth = savedWidth;
 	Check("back out", ::chdir("..") == 0);
 	::rmdir("w23u_wdtcampaign.d");

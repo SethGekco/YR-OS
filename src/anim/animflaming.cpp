@@ -10,6 +10,7 @@
 #include "graphics/shpstruct.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
@@ -235,11 +236,17 @@ void AnimClass::UpdateFlamingGuy()
 
 	if (FlamingGuyExpire) {
 		// Burnt out: the animation ends at half its shape's frames less 1
-		// (the frames and shadow frames). Deliberate change: the original
-		// reads the frame count through a null shape; none counts as 0
-		// frames here.
+		// (the frames and shadow frames). The frame count is read through
+		// the shape unchecked.
 		SHPStruct const * const image = GetImage(); // slot 27
-		int const frames = image != nullptr ? image->Frames : 0; // +0x06
+		int frames;
+		if constexpr (Fixes::Enabled) {
+			// FIX FlamingGuyNoShape: the executable reads the frame count
+			// through a null shape (a fault); this counts none as 0 frames.
+			frames = image != nullptr ? image->Frames : 0; // +0x06
+		} else {
+			frames = image->Frames; // +0x06
+		}
 		if (Animation.Value >= frames / 2 - 1) {
 			UnInit(); // slot 62
 		}
@@ -264,10 +271,18 @@ void AnimClass::UpdateFlamingGuy()
 		unsigned const eighth = (((raw >> 12) + 1) >> 1) & 7;
 		facing = static_cast<int>((~eighth) & 7) * Type->RunningFrames;
 	}
-	// Deliberate change: no running frames would divide by zero (an
-	// integer divide fault in the original); the facing alone is kept.
+	// The running frames divide unchecked: none is an integer divide fault.
 	int const running = Type->RunningFrames;
-	Animation.Value = (running != 0 ? (Unsorted::CurrentFrame / 3) % running : 0) + facing;
+	if constexpr (Fixes::Enabled) {
+		// FIX FlamingGuyNoRunningFrames: the executable divides by
+		// RunningFrames (+0x350) of 0 (an integer divide fault); this keeps
+		// the facing alone then.
+		if (running == 0) {
+			Animation.Value = facing;
+			return;
+		}
+	}
+	Animation.Value = (Unsorted::CurrentFrame / 3) % running + facing;
 }
 
 // gamemd 0x422B80 AnimClass::EndAnimsFollowing(ObjectClass *) (?)

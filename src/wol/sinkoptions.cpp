@@ -15,6 +15,7 @@
 #include "platform/window.h"
 #include "runtime/debuglog.h"
 #include "runtime/dictionary.h"
+#include "runtime/fixes.h"
 #include "runtime/refcountptr.h"
 #include "runtime/wstring.h"
 #include "scenario/previewclass.h"
@@ -153,12 +154,15 @@ void Port_Notification(char const * name, char const * digits)
 	SessionClass & session = SessionClass::Instance;
 	for (int row = 0; row < 8; ++row) {
 		NodeNameType const * const node = session.PlayerRowNodes[row]; // 0xA8DA90
-		// Deliberate guard: an empty row matches nothing (the executable
-		// compares the null WideToCharRing gives).
-		if (node == nullptr) {
-			continue;
+		// An empty row's name (+0x00 of the null node) is null; the
+		// executable compares the null WideToCharRing gives for it (see FIX
+		// WOLPortNoticeEmptyRow).
+		if constexpr (Fixes::Enabled) {
+			if (node == nullptr) { // (see FIX WOLPortNoticeEmptyRow)
+				continue;
+			}
 		}
-		if (Game_stricmp(WideToCharRing(node->Name), name) == 0) { // 0x7350C0; 0x7C8D20
+		if (Game_stricmp(WideToCharRing(node != nullptr ? node->Name : nullptr), name) == 0) { // 0x7350C0; 0x7C8D20
 			session.SendPorts[row] = static_cast<unsigned short>(port); // 0xA8E050, a word
 			return;
 		}
@@ -172,12 +176,18 @@ int Number_Field(char * text)
 	return field != nullptr ? static_cast<int>(std::atol(field)) : 0; // 0x7C9B72
 }
 
-// The next field as hexadecimal (sscanf "%X", 0 for none).
-unsigned Hex_Field()
+// The next field as hexadecimal (sscanf "%X", 0 for none). The
+// executable tests the field for null except when `tested` is false (the
+// address: sscanf gets the null strtok gives; see FIX
+// WOLPrivateOptionsNoAddress).
+unsigned Hex_Field(bool tested = true)
 {
 	char const * const field = std::strtok(nullptr, ","); // 0x7C9CC2
 	unsigned value = 0;
-	if (field != nullptr) {
+	if constexpr (Fixes::Enabled) {
+		tested = true; // (see FIX WOLPrivateOptionsNoAddress)
+	}
+	if (!tested || field != nullptr) {
 		std::sscanf(field, "%X", &value); // 0x7CA530; 0x825BD0
 	}
 	return value;
@@ -196,13 +206,15 @@ void Private_Options(char const * name, char const * options)
 	int row = 0;
 	for (; row < 8; ++row) {
 		NodeNameType const * const node = session.PlayerRowNodes[row]; // 0xA8DA90
-		// Deliberate guard: an empty row matches nothing (the executable
-		// gives it the empty text, matched by an empty name, and then reads
-		// the null node).
-		if (node == nullptr) {
-			continue;
+		// An empty row gives the empty text (its name, +0x00 of the null
+		// node, is null), matched by an empty name, and then the executable
+		// reads the null node (see FIX WOLPrivateOptionsEmptyRow).
+		if constexpr (Fixes::Enabled) {
+			if (node == nullptr) { // (see FIX WOLPrivateOptionsEmptyRow)
+				continue;
+			}
 		}
-		WideWstring const wide(node->Name);
+		WideWstring const wide(node != nullptr ? node->Name : nullptr);
 		Wstring narrow;
 		narrow.FromWide(wide);
 		if (Game_stricmp(narrow.PeekBuffer(), name) == 0) {
@@ -216,9 +228,8 @@ void Private_Options(char const * name, char const * options)
 	int color = Number_Field(nullptr);
 	int start = Number_Field(nullptr);
 	int team = Number_Field(nullptr);
-	// Deliberate guard: a missing address field reads 0 (the executable
-	// hands sscanf the null strtok gives).
-	unsigned const address = Hex_Field();
+	// The address field untested (see FIX WOLPrivateOptionsNoAddress).
+	unsigned const address = Hex_Field(false);
 	IPXAddressClass local; // 0x53ECB0
 	if (address != 0) {
 		unsigned char const network[4] = {};
@@ -282,11 +293,15 @@ void Private_Options(char const * name, char const * options)
 				int const placed = NetShare::PlaceNode(node); // 0x5E9240
 				NetShare::Row_Node_Changed(dialog, NetShare::RowControlId(placed), node, 0);
 				Send_Slot_List();
-				// Deliberate guard: with no row open (-1; the rows were not
-				// full, so one is) the executable writes before the
-				// per-row tables and reads the word before PlayerRowNodes
-				// as the node. Here the row stays the user's.
-				if (placed >= 0 && placed < 8) {
+				// With no row open (-1; the rows were not full, so one is)
+				// the executable writes before the per-row tables and reads
+				// the word before PlayerRowNodes as the node (see FIX
+				// WOLPrivateOptionsPlacedRow).
+				bool placedInRow = true;
+				if constexpr (Fixes::Enabled) {
+					placedInRow = placed >= 0 && placed < 8; // (see FIX WOLPrivateOptionsPlacedRow)
+				}
+				if (placedInRow) {
 					Copy_Row_Address(placed, row);
 					nodeRow = placed;
 				}
@@ -318,9 +333,14 @@ void Private_Options(char const * name, char const * options)
 			GDlgSupp::SelectColor(dialog, colorCombo, 8);       // 0x4E49A0
 			int const observerRow = NetShare::ObserverRow;
 			Options_Changed();
-			// Deliberate guard: an observer row outside the eight (-1 for
-			// none) is written outside the per-row tables in the executable.
-			if (observerRow >= 0 && observerRow < 8) {
+			// An observer row outside the eight (-1 for none) is written
+			// outside the per-row tables in the executable (see FIX
+			// WOLPrivateOptionsObserverRow).
+			bool observerInRow = true;
+			if constexpr (Fixes::Enabled) {
+				observerInRow = observerRow >= 0 && observerRow < 8; // (see FIX WOLPrivateOptionsObserverRow)
+			}
+			if (observerInRow) {
 				Copy_Row_Address(observerRow, row);
 			}
 			return;
@@ -383,9 +403,11 @@ void Ask_Clan(TUser const * user)
 {
 	if (user->squadID != 0 && user->squadabbrev[0] == 0) { // +0x14, +0x57
 		++SquadRequests; // 0xB77DDC
-		// Deliberate guard: no chat object asks nothing (the executable
-		// calls through null).
-		if (Chat != nullptr) {
+		bool haveChat = true;
+		if constexpr (Fixes::Enabled) {
+			haveChat = Chat != nullptr; // (see FIX WOLAskClanNullChat)
+		}
+		if (haveChat) {
 			Chat->RequestSquadInfo(user->squadID); // 0xAC116C, slot +0xB0
 		}
 		return;
@@ -438,22 +460,26 @@ void List_User(TUser const * user)
 // LadderBatch's users asked for their ladder records and high scores.
 void Ask_Batch()
 {
-	// Deliberate guard: no utility object asks nothing (the executable
-	// calls through null).
-	if (NetUtil == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		if (NetUtil == nullptr) { // (see FIX WOLAskBatchNullNetUtil)
+			return;
+		}
 	}
 	unsigned long const sku = ProductSKU & 0xFFFF00u; // 0x84A234
 	NetUtil->RequestLadderList(LadderHost, LadderPort, LadderBatch, sku, -1, 0, 0); // slot +0x14
 	NetUtil->RequestHighscore(LadderHost, LadderPort, LadderBatch, sku);           // slot +0x38
 }
 
-// `text` appended to LadderBatch (strcat, unbounded there. Deliberate
-// guard: cut at the buffer's end; 21 names of nine characters fit).
+// `text` appended to LadderBatch (strcat, unbounded; 21 names of nine
+// characters fit; see FIX WOLLadderBatchBound).
 void Batch_Append(char const * text)
 {
-	std::size_t const used = std::strlen(LadderBatch);
-	std::strncat(LadderBatch, text, sizeof(LadderBatch) - used - 1);
+	if constexpr (Fixes::Enabled) {
+		std::size_t const used = std::strlen(LadderBatch); // (see FIX WOLLadderBatchBound)
+		std::strncat(LadderBatch, text, sizeof(LadderBatch) - used - 1);
+	} else {
+		std::strcat(LadderBatch, text);
+	}
 }
 
 // A guest of a game channel: the user's seat made and, for another user,
@@ -461,26 +487,33 @@ void Batch_Append(char const * text)
 void Seat_Guest_User(TUser const * user)
 {
 	int const index = User_Index(user->name);
-	// Deliberate guard: the user was just listed, so he is found among the
-	// sixteen seats; for -1 the executable clears and writes the 0x94 bytes
-	// before GameSeats. Here no seat is written.
-	if (index >= 0 && index < 16) {
+	// The user was just listed, so he is normally found among the sixteen
+	// seats; for another place the executable clears and writes the 0x94
+	// bytes outside GameSeats (see FIX WOLGuestSeatBound).
+	bool seated = true;
+	if constexpr (Fixes::Enabled) {
+		seated = index >= 0 && index < 16; // (see FIX WOLGuestSeatBound)
+	}
+	if (seated) {
 		std::memset(static_cast<void *>(&GameSeats[index]), 0, sizeof(GameSeat)); // 0xB76E40, 0x25 words
-		// strcpy, unbounded there; a user's name fits the seat's 20.
-		std::strncpy(GameSeats[index].Name, user->name, sizeof(GameSeats[index].Name) - 1);
+		// strcpy (a user's name, 10 bytes, fits the seat's 20).
+		std::strcpy(GameSeats[index].Name, user->name);
 	}
 	if (Game_stricmp(user->name, Nick()) == 0) { // 0x7C8D20
 		return;
 	}
 	if (NodeNameType::Array.Count == 1) { // 0xA8DA84
-		// wcscpy (0x7CA489), unbounded there. Deliberate guard: at most 19
-		// characters (a user's name has at most 9).
+		// wcscpy (0x7CA489), unbounded (see FIX WOLGuestNameCopyBound).
 		WideChar const * const wide = CharToWideRing(user->name); // 0x735120
-		std::size_t i = 0;
-		for (; i + 1 < sizeof(Game::NetworkText) / sizeof(Game::NetworkText[0]) && wide[i] != 0; ++i) {
-			Game::NetworkText[i] = wide[i]; // 0xA8D610
+		if constexpr (Fixes::Enabled) {
+			std::size_t i = 0;
+			for (; i + 1 < sizeof(Game::NetworkText) / sizeof(Game::NetworkText[0]) && wide[i] != 0; ++i) {
+				Game::NetworkText[i] = wide[i]; // 0xA8D610
+			}
+			Game::NetworkText[i] = 0;
+		} else {
+			std::char_traits<WideChar>::copy(Game::NetworkText, wide, std::char_traits<WideChar>::length(wide) + 1);
 		}
-		Game::NetworkText[i] = 0;
 	}
 	// operator new of 0x85 bytes (0x7C8E17) and the address's constructor
 	// (0x53ECB0) on +0x28, then all 0x85 bytes zeroed. A failed
@@ -488,16 +521,20 @@ void Seat_Guest_User(TUser const * user)
 	auto * const node = new NodeNameType();
 	std::memset(static_cast<void *>(node), 0, sizeof *node);
 	// The name: a Wstring of it (0x7B4630) widened into a WideWstring
-	// (0x7B7ED0) and copied (wcscpy 0x7CA489, unbounded there. Deliberate
-	// guard: at most 19 characters).
+	// (0x7B7ED0) and copied (wcscpy 0x7CA489, unbounded; see FIX
+	// WOLGuestNameCopyBound).
 	WideWstring wide;
 	{
 		Wstring const narrow(user->name);
 		wide.FromNarrow(narrow);
 	}
 	WideChar const * const text = wide.PeekBuffer(); // 0x7B7100
-	for (std::size_t i = 0; i + 1 < sizeof(node->Name) / sizeof(node->Name[0]) && text[i] != 0; ++i) {
-		node->Name[i] = text[i];
+	if constexpr (Fixes::Enabled) {
+		for (std::size_t i = 0; i + 1 < sizeof(node->Name) / sizeof(node->Name[0]) && text[i] != 0; ++i) {
+			node->Name[i] = text[i];
+		}
+	} else {
+		std::char_traits<WideChar>::copy(node->Name, text, std::char_traits<WideChar>::length(text) + 1);
 	}
 	// The address: the user's (ntohl, 0x7C896E), its bytes high first as
 	// the node's first four, the rest, the network number and the port zero
@@ -539,10 +576,14 @@ void Send_Own_Options()
 		holder.Assign(HeldProfile.Pointer); // 0xB75E4C
 	}
 	auto const * const profile = static_cast<PlayerProfile const *>(holder.Pointer);
-	// Deliberate guard: no profile reads as zeros (the executable reads
-	// through null).
-	session.SetSide(profile != nullptr ? profile->Country : 0, false); // +0x1C; 0x69B760
-	session.SetColor(profile != nullptr ? profile->Color : 0, false);  // +0x20; 0x69B7E0
+	if constexpr (Fixes::Enabled) {
+		// (see FIX WOLOwnOptionsNoProfile)
+		session.SetSide(profile != nullptr ? profile->Country : 0, false); // +0x1C; 0x69B760
+		session.SetColor(profile != nullptr ? profile->Color : 0, false);  // +0x20; 0x69B7E0
+	} else {
+		session.SetSide(profile->Country, false); // +0x1C; 0x69B760
+		session.SetColor(profile->Color, false);  // +0x20; 0x69B7E0
+	}
 	bool const quick = Quick_Match_Mode();
 	if (Game::ObserverMode != 0) { // 0xAC10C8
 		if (!quick) {
@@ -572,9 +613,11 @@ void Send_Own_Options()
 	Debug::Log("Sending private game options (%s)\n", text); // 0x84ADA0
 	if (Users.Count > 0) { // 0xB77900
 		TUser first = Users.Items[0]; // the 0x1B words
-		// Deliberate guard: no chat object sends nothing (the executable
-		// calls through null).
-		if (Chat != nullptr) {
+		bool haveChat = true;
+		if constexpr (Fixes::Enabled) {
+			haveChat = Chat != nullptr; // (see FIX WOLOwnOptionsNullChat)
+		}
+		if (haveChat) {
 			Chat->RequestPrivateGameOptions(&first, text); // 0xAC116C, slot +0x38
 		}
 	}
@@ -605,10 +648,27 @@ long WOL::CChatEventSink::OnPrivateGameOptions(int res, TUser * User, char * opt
 		Preview_Request(name);
 		break;
 	case 'R':
+		// FIX WOLPrivateOptionsEmptyRow: the executable takes an empty row
+		// for an empty name and reads its null node; this skips empty rows
+		// (in Private_Options).
+		// FIX WOLPrivateOptionsNoAddress: the executable hands sscanf the
+		// null strtok gives for a missing address field; this reads 0
+		// then (in Hex_Field).
+		// FIX WOLPrivateOptionsPlacedRow: with no row open for a user out
+		// of the observer row the executable writes before the per-row
+		// tables and reads the word before PlayerRowNodes as the node; this
+		// keeps the user's row then (in Private_Options).
+		// FIX WOLPrivateOptionsObserverRow: the executable copies the
+		// address into an observer row outside the eight (-1 for none),
+		// outside the per-row tables; this copies nothing then (in
+		// Private_Options).
 		Private_Options(name, options + 1);
 		break;
 	case 'Z':
 		if (options[1] == '4') {
+			// FIX WOLPortNoticeEmptyRow: the executable compares the null
+			// name of an empty row (_stricmp through null); this skips
+			// empty rows (in Port_Notification).
 			Port_Notification(name, options + 2);
 		}
 		break;
@@ -640,6 +700,9 @@ long WOL::CChatEventSink::OnUserList(int res, TChannel * channel, TUser * users)
 	// after the loop.
 	for (; users != nullptr; users = users->next) { // +0x20
 		++seen;
+		// FIX WOLAskClanNullChat: the executable asks for a user's clan
+		// through a null chat object (0xAC116C); this asks nothing then (in
+		// Ask_Clan).
 		Ask_Clan(users);
 		// The name is also copied (strcpy) into the buffer the options text
 		// is later printed into: dead, left out.
@@ -658,23 +721,42 @@ long WOL::CChatEventSink::OnUserList(int res, TChannel * channel, TUser * users)
 		if (!Bucket_Has(Locales, name)) { // 0xB76530, its hash 0xB76548
 			LocaleQueries.Insert(name, 0); // 0xB765F8; 0x7AE5D0
 		}
-		// Deliberate guard: no table is taken as no record (the executable
-		// reads through null).
-		bool const ranked = ActiveLadders != nullptr && Bucket_Has(*ActiveLadders, name); // 0xB77E0C
+		bool haveLadders = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLUserListNoLadders: the executable looks each user up in
+			// the active ladder table through ActiveLadders (0xB77E0C), null
+			// before a table is chosen; this takes it as no record.
+			haveLadders = ActiveLadders != nullptr;
+		}
+		bool const ranked = haveLadders && Bucket_Has(*ActiveLadders, name); // 0xB77E0C
 		if (!ranked && seen < 100) {
 			// Batched (quirk kept: not from the hundredth user on).
 			name.Set(users->name);
 			name.ToLower();
+			// FIX WOLLadderBatchBound: the executable's strcat appends to
+			// LadderBatch (0x200 bytes) unbounded; this cuts at its end (in
+			// Batch_Append).
 			Batch_Append(name.PeekBuffer()); // 0x7B5400
 			Batch_Append(":");               // 0x8318B8
 			++batched;
 		}
 		if (batched > 20) {
+			// FIX WOLAskBatchNullNetUtil: the executable asks for the
+			// batch's ladder records and high scores through a null utility
+			// object (0xAC1170); this asks nothing then (in Ask_Batch).
 			Ask_Batch();
 			batched = 0;
 			std::memset(LadderBatch, 0, sizeof LadderBatch);
 		}
 		if (Channel.type != 0 && HostingGame == 0) { // 0xB76B10, 0xB77E4C
+			// FIX WOLGuestSeatBound: for a user at no place the executable
+			// clears and writes the 0x94 bytes before GameSeats (and past
+			// them from the seventeenth); this writes no seat then (in
+			// Seat_Guest_User).
+			// FIX WOLGuestNameCopyBound: the executable's wcscpy copies the
+			// widened name into NetworkText and into the node's 20
+			// characters unbounded, past them for an unterminated name; this
+			// cuts each at 19 (in Seat_Guest_User).
 			Seat_Guest_User(users);
 		}
 	}
@@ -695,13 +777,24 @@ long WOL::CChatEventSink::OnUserList(int res, TChannel * channel, TUser * users)
 		if (Channel.type != 0) {
 			// A guest who is the only user: the executable compares the
 			// name of the walk's cursor, null here, so it reads address
-			// 0x24 and faults. Deliberate guard: nothing is done (the
-			// comparison fails).
-			if (HostingGame == 0 && Users.Count == 1 && users != nullptr
-				&& Game_stricmp(users->name, Nick()) == 0) {
+			// 0x24 and faults.
+			bool cursor = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLUserListNullCursor: for a guest who is the only user
+				// the executable compares the name of the walk's null cursor
+				// (address 0x24) and faults; this does nothing then.
+				cursor = users != nullptr;
+			}
+			if (HostingGame == 0 && Users.Count == 1 && cursor && Game_stricmp(users->name, Nick()) == 0) {
 				User_Left(users);
 			}
 			if (Channel.type != 0) {
+				// FIX WOLOwnOptionsNoProfile: the executable reads this
+				// player's country and colour through a null profile; this
+				// reads 0 then (in Send_Own_Options).
+				// FIX WOLOwnOptionsNullChat: the executable sends the options
+				// through a null chat object; this sends nothing then (in
+				// Send_Own_Options).
 				Send_Own_Options();
 			}
 		}

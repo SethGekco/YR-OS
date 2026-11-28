@@ -12,6 +12,7 @@
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "trigger/tagclass.h"
@@ -198,9 +199,15 @@ void FootClass::UpdatePosition(int how)
 
 	if (PlanningPathIdx != -1) { // +0x520
 		WaypointPathClass * const path = HouseClass::CurrentPlayer->PlanningPaths[PlanningPathIdx]; // 0xA83D4C; +0x210
-		// Deliberate guard: the original asks a missing path for its
-		// waypoint; here the waypoint counts as gone.
-		WaypointClass * const waypoint = path != nullptr ? path->GetWaypoint(WaypointIndex) : nullptr; // +0x686; 0x763980
+		WaypointClass * waypoint = nullptr;
+		if constexpr (Fixes::Enabled) {
+			// FIX FootPositionNoPath: the executable asks a missing path for
+			// its waypoint (a read through null); this counts the waypoint
+			// as gone.
+			waypoint = path != nullptr ? path->GetWaypoint(WaypointIndex) : nullptr; // +0x686; 0x763980
+		} else {
+			waypoint = path->GetWaypoint(WaypointIndex); // +0x686; 0x763980
+		}
 		if (waypoint == nullptr) {
 			PlanningPathIdx = -1;
 			WaypointIndex = 0;

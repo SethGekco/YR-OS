@@ -32,6 +32,7 @@
 #include "locomotion/drivelocomotionclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
@@ -717,17 +718,21 @@ void TestUnloadFactory()
 		&& vehicle.LastDamageDistance == 0 && vehicle.LastDamageAttacker == nullptr && !vehicle.LastDamagePreventedEscape);
 	Check("no carrier: the made one gone, the tunnel one kept", Plain::plainsGone == 1 && vehicle.Locomotor == &digging
 		&& digging.RefCount == 1 && b.MissionStatus == 3);
-	// Nothing registered: the vehicle waits (deliberate).
+	// Nothing registered, or no locomotor: the executable raises a COM
+	// error (the game ends); the vehicle waits only under FIX
+	// UnloadDriveNotMade and UnloadVehicleNoPersist.
 	Platform_ClearComClasses();
 	b.MissionStatus = 2;
 	vehicle.DamagesReceived = 0;
-	b.BuildingClass::Mission_Unload();
-	Check("no Drive at all: waits, references back", b.MissionStatus == 2 && vehicle.Locomotor == &digging
-		&& digging.RefCount == 1 && vehicle.DamagesReceived == 0);
+	if constexpr (Fixes::Enabled) {
+		b.BuildingClass::Mission_Unload();
+		Check("no Drive at all: waits, references back", b.MissionStatus == 2 && vehicle.Locomotor == &digging
+			&& digging.RefCount == 1 && vehicle.DamagesReceived == 0);
+		vehicle.Locomotor = nullptr;
+		b.BuildingClass::Mission_Unload();
+		CheckIs("no locomotor: waits", b.MissionStatus, 2);
+	}
 	vehicle.Locomotor = nullptr;
-	// No locomotor: waits (deliberate).
-	b.BuildingClass::Mission_Unload();
-	CheckIs("no locomotor: waits", b.MissionStatus, 2);
 
 	// No vehicle: the door closes, status 4.
 	b.RadioLinks.Items[0] = nullptr;

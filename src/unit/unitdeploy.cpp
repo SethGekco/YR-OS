@@ -1,5 +1,7 @@
 #include "unit/unitclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
@@ -234,10 +236,16 @@ void UnitClass::Scatter(CoordStruct const & coords, bool ignoreMission, bool ign
 	}
 	// The locomotor is asked for IPersist (0x45AEA0; E_NOINTERFACE is let
 	// pass, another failure raises a COM error) and then for its class id.
-	// Deliberate change: a missing locomotor raises E_POINTER in the
-	// original; here such a unit does not scatter.
-	if (Locomotor == nullptr) { // +0x674
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX UnitScatterNoLocomotor: the executable raises a COM error
+		// (0x7DC720, E_POINTER) for a missing locomotor; this lets such a
+		// unit not scatter.
+		if (Locomotor == nullptr) { // +0x674
+			return;
+		}
+	}
+	if (Locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
 	}
 	ClassID id;
 	Locomotor->GetClassID(&id); // IPersist slot 3

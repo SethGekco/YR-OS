@@ -27,9 +27,14 @@
 // disassembly.
 // VERIFIES 0x7AB670
 // VERIFIES 0x7A28B0
+#include "w24m_g1_standins.h"
+#include "runtime/fixes.h"
+#include "w24u_b_standins.h" // the dialog scale's measure (FIX ScaleControlZeroBase), an input manager
 #include "game/initialvalues.h"
 #include "platform/window.h"
 #include "rules/rulesclass.h"
+#include "runtime/dictionary.h"
+#include "runtime/wstring.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -44,6 +49,7 @@
 #include "wol/eventsinks.h"
 #include "wol/gamestart.h"
 #include "wol/lists.h"
+#include "wol/lobbylist.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -251,6 +257,9 @@ void TestLobbyNames()
 	// index (nothing); 5: no name kept ("(null)").
 	for (Case const & item : {Case{"Lob_41_3", "D"}, Case{"lob_41_11", "D 2"}, Case{"Lob_41_-3", ""},
 			Case{"Lob_41_5", "(null)"}, Case{"Lob_4", "Lob_4"}}) {
+		if (!Fixes::Enabled && std::strcmp(item.Channel, "Lob_41_-3") == 0) {
+			continue; // the executable reads before LobbyNames (FIX WOLKickedLobbyNegative)
+		}
 		WOL::TChannel channel = Channel_Named(item.Channel);
 		std::strcpy(WOL::KickedChannelName, "stale");
 		sink->OnUserKick(0, &channel, &bob, &op);
@@ -357,6 +366,10 @@ void TestKickByName()
 
 int main()
 {
+	// The active ladder table the lists read unchecked (FIX
+	// WOLLobbyNoLadders), lent in both builds: an empty one, nobody ranked.
+	static Dictionary<Wstring, WOL::TLadder> noLadders(8, &NetShare::HashName);
+	WOL::ActiveLadders = &noLadders;
 	RulesClass::Instance = new RulesClass;
 	NetShare::OpenSlot = &OpenNode;
 	Platform::DialogItemHandler = &Item;

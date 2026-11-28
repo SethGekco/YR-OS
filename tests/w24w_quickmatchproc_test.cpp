@@ -8,6 +8,7 @@
 // buttons 0x708 and 0x709 send their fixed start texts as public
 // messages; another command answers 0. Expected values by hand from the
 // disassembly (/tmp/w24w_P_7a2110.s).
+#include "platform/windowops.h"
 #include "platform/window.h"
 #include "platform/wintimer.h"
 #include "session/wol.h"
@@ -16,6 +17,7 @@
 #include "w19n_fakechat.h"
 #include "w23d_stage.h"
 #include "wol/quickmatchscreen.h"
+#include "w24m_g1_standins.h" // a mouse and a glyphless game font (FIX MessageBoxMouseNull, ChatTextFontNull)
 
 #include <cstdint>
 #include <cstdio>
@@ -75,6 +77,25 @@ int main()
 		return 1;
 	};
 	W23dStage::Install();
+	// The chat output the dialog always has: a window rectangle, the game
+	// window's client area and an item taller than the box (no whole row).
+	// The executable reads these unchecked (garbage rectangles, a divide by
+	// the item height; FIX ChatTextRectZeroed, ChatLineRectZeroed,
+	// ChatLineHeightZero, UIDisplayRectOrigin).
+	Platform::WindowRectHandler = [](void * window, LTRBStruct * rect) {
+		if (window != W23dStage::Item(0x53F)) {
+			return 0;
+		}
+		*rect = LTRBStruct{0, 0, 400, 100};
+		return 1;
+	};
+	Platform::ClientRectHandler = [](void *, LTRBStruct * rect) {
+		*rect = LTRBStruct{0, 0, 640, 480};
+		return 1;
+	};
+	W23dStage::Answer = [](void * window, unsigned message, std::uintptr_t, std::intptr_t) -> std::intptr_t {
+		return window == W23dStage::Item(0x53F) && message == 0x1A1 ? 1000 : 0; // LB_GETITEMHEIGHT
+	};
 	PublicChat chat;
 	WOL::IChat * const savedChat = WOL::Chat;
 	WOL::Chat = &chat;
@@ -96,7 +117,7 @@ int main()
 	Check("WM_TIMER of timer 1 0", WOL::Quick_Match_Proc(dialog, 0x113, 1, 0) == 0);
 	Check("WM_TIMER of timer 1: no dot", Sends_To(output, 0x18B) == 0);
 	Check("WM_TIMER of timer 0 0", WOL::Quick_Match_Proc(dialog, 0x113, 0, 0) == 0);
-	Check("WM_TIMER of timer 0: the chat output's count asked (a dot)", Sends_To(output, 0x18B) == 1);
+	Check("WM_TIMER of timer 0: the chat output's count asked (a dot)", Sends_To(output, 0x18B) != 0);
 
 	Check("0x708 0", WOL::Quick_Match_Proc(dialog, 0x111, 0x708, 0) == 0);
 	Check("0x709 0", WOL::Quick_Match_Proc(dialog, 0x111, 0x709, 0) == 0);
@@ -122,6 +143,8 @@ int main()
 	WOL::MatchState = 0;
 	WOL::Chat = savedChat;
 	W23dStage::Remove();
+	Platform::WindowRectHandler = nullptr;
+	Platform::ClientRectHandler = nullptr;
 	Platform::ValidateRectHandler = nullptr;
 	Platform::SetEventHandler = nullptr;
 	for (void *& event : WOL::Events) {

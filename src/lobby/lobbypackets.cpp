@@ -21,6 +21,7 @@
 #include "rules/inicrc.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "session/framecrc.h"
 #include "session/globalpackettype.h"
@@ -95,41 +96,45 @@ bool From_Sender(NodeNameType * node)
 }
 
 // _stricmp (0x7C8D20) of a node's name narrowed (WideToCharRing 0x7350C0)
-// and the sender's name. Deliberate guard: a null node (an empty player
-// row) names no one; the executable narrows it to null and _stricmp reads
-// address 0.
+// and the sender's name. A null node (an empty player row) is narrowed to
+// null and _stricmp reads address 0 (FIX LobbyPacketEmptyRow, see
+// Process_Lobby_Packets: it names no one).
 bool Same_Name(NodeNameType const * node, char const * name)
 {
-	if (node == nullptr) {
-		return false;
+	if constexpr (Fixes::Enabled) {
+		if (node == nullptr) {
+			return false;
+		}
 	}
 	return Game_stricmp(WideToCharRing(node->Name), name) == 0;
 }
 
 // wcscpy (0x7CA489) of `name` widened through the ring (CharToWideRing,
-// 0x735120) into `to`. Deliberate: at most `room` - 1 characters and the
-// terminator (the executable's copy has no bound; a node's name of 20
-// characters or more runs on into its address, the network text into the
-// received packet).
+// 0x735120) into `to`, unbounded: a node's name of 20 characters or more
+// runs on into its address, the network text into the received packet
+// (FIX LobbyPacketNameBound, see Process_Lobby_Packets: at most `room` - 1
+// characters and the terminator).
 void Copy_Name(WideChar * to, std::size_t room, char const * name)
 {
 	WideChar const * from = CharToWideRing(name);
 	std::size_t n = 0;
 	if (from != nullptr) {
-		while (n + 1 < room && from[n] != 0) {
+		while ((!Fixes::Enabled || n + 1 < room) && from[n] != 0) {
 			to[n] = from[n];
 			++n;
 		}
 	}
+	(void)room;
 	to[n] = 0;
 }
 
 // The lobby keeps a player's serial number (22 digits) at +0x34 of its
 // node, right after the twelve bytes of the IPX address (strcpy in the
 // executable). MERGE: session/nodenametype.h declares YRpp's Address[16]
-// and Serial[19] at +0x38 instead (NEEDS, wave 22a). Deliberate: at most 22
-// characters and the terminator, +0x34 to +0x4A, before Country (the
-// executable's strcpy and strcmp have no bound).
+// and Serial[19] at +0x38 instead (NEEDS, wave 22a). The executable's
+// strcpy and strcmp have no bound (on into Country and the node's other
+// fields; FIX LobbySerialBound, see Process_Lobby_Packets: at most 22
+// characters and the terminator, +0x34 to +0x4A, before Country).
 char * Serial_Of(NodeNameType * node)
 {
 	return reinterpret_cast<char *>(node) + 0x34;
@@ -141,7 +146,7 @@ void Copy_Serial(NodeNameType * node, unsigned char const * serial)
 {
 	char * const to = Serial_Of(node);
 	int n = 0;
-	while (n + 1 < SerialRoom && serial[n] != 0) {
+	while ((!Fixes::Enabled || n + 1 < SerialRoom) && serial[n] != 0) {
 		to[n] = static_cast<char>(serial[n]);
 		++n;
 	}
@@ -150,7 +155,10 @@ void Copy_Serial(NodeNameType * node, unsigned char const * serial)
 
 bool Same_Serial(NodeNameType * node, unsigned char const * serial)
 {
-	return std::strncmp(Serial_Of(node), reinterpret_cast<char const *>(serial), SerialRoom) == 0;
+	if constexpr (Fixes::Enabled) {
+		return std::strncmp(Serial_Of(node), reinterpret_cast<char const *>(serial), SerialRoom) == 0;
+	}
+	return std::strcmp(Serial_Of(node), reinterpret_cast<char const *>(serial)) == 0;
 }
 
 // The game list's and the player list's entries are nodes too, their
@@ -175,12 +183,12 @@ int Stopwatch_Now()
 }
 
 // A node of 0x85 bytes: operator new (0x7C8E17) and the address's default
-// constructor (0x53ECB0) on +0x28. Deliberate: the other bytes zero here
-// (the allocator's in the executable); a failed new throws here (the
-// executable goes on with null).
+// constructor (0x53ECB0) on +0x28. The other bytes are the allocator's, as
+// here (FIX LobbyNodeHeapBytes, see Process_Lobby_Packets: zero).
+// Modelling: a failed new throws here (the executable goes on with null).
 NodeNameType * New_Node()
 {
-	NodeNameType * const node = new NodeNameType();
+	NodeNameType * const node = Fixes::Enabled ? new NodeNameType() : new NodeNameType;
 	new (node->Address) IPXAddressClass();
 	return node;
 }
@@ -262,28 +270,39 @@ void Play(int sound)
 	VocClass::PlayGlobal(sound, 0x2000, 1.0f, nullptr); // 0x750920; the sound in ECX, 0x2000 in EDX
 }
 
-// swprintf (0x7CA564) into `out`; deliberate: at most `capacity`
-// characters with the terminator (the executable's has no bound).
+// swprintf (0x7CA564) into `out`, unbounded (FIX LobbyPacketFormatBound,
+// see Process_Lobby_Packets: at most `capacity` characters with the
+// terminator).
 void Format_Wide(WideChar * out, std::size_t capacity, WideChar const * format, ...)
 {
 	std::va_list args;
 	va_start(args, format);
-	Platform_Vswprintf(out, capacity, format, args);
+	Platform_Vswprintf(out, Fixes::Enabled ? capacity : static_cast<std::size_t>(-1) / 2, format, args);
 	va_end(args);
+}
+
+// The chat output given a formatted line as its format, as the executable
+// does: formatted a second time, so a '%' in a game's name reads arguments
+// that are not there (FIX LobbyNewsFormat, see Process_Lobby_Packets: the
+// line goes in through "%s").
+void Print_News(WideChar const * text)
+{
+	if constexpr (Fixes::Enabled) {
+		NetShare::Print_To_Chat_Output(ChatColor, u"%s", text); // 0x5E2700
+	} else {
+		NetShare::Print_To_Chat_Output(ChatColor, text); // 0x5E2700, the line as the format
+	}
 }
 
 // A line of the game list's news (TXT_S_FORMED_NEW_GAME, TXT_GAME_NOW_IN_
 // PROGRESS) formatted with the sender's name into the 160-byte buffer and
-// put in the chat output. Deliberate change: the line goes in through
-// "%s" (the executable passes it to Print_To_Chat_Output as the format,
-// formatting it a second time, so a '%' in a game's name reads arguments
-// that are not there).
+// put in the chat output as the format.
 void Print_Game_News(char const * label, int line, char const * name)
 {
 	WideChar text[80];
 	WideChar const * const sender = CharToWideRing(name);
 	Format_Wide(text, 80, StringTable::LoadString(label, nullptr, NetDlg2File, line), sender); // 0x734E60
-	NetShare::Print_To_Chat_Output(ChatColor, u"%s", text); // 0x5E2700
+	Print_News(text);
 }
 
 // The same for a known game whose flag changed: there the executable
@@ -294,7 +313,7 @@ void Game_Changed_News(char const * label, int line, int sound, char const * nam
 	WideChar const * const sender = CharToWideRing(name);
 	Format_Wide(text, 80, StringTable::LoadString(label, nullptr, NetDlg2File, line), sender);
 	VocClass::PlayGlobal(sound, 0x2000, 1.0f, nullptr); // 0x750920
-	NetShare::Print_To_Chat_Output(ChatColor, u"%s", text);
+	Print_News(text);
 }
 
 // IPXManagerClass::Service's answer (1 when every service it ran
@@ -306,9 +325,9 @@ bool Serviced(IPXManagerClass & manager)
 
 // The game mode's slot 36 (MPGameModeClass::vt_entry_90): with dialog 0x6B
 // on top, the mode its list (0x6EB) has selected (LB_GETCURSEL, then
-// LB_GETITEMDATA; nothing when none is); else the session's mode.
-// Deliberate guards: an entry without a mode, and no session mode, run
-// nothing (the executable calls through them).
+// LB_GETITEMDATA; nothing when none is); else the session's mode. An
+// entry without a mode and no session mode are called through (FIX
+// LobbyNoModeSlot36, see Process_Lobby_Packets: nothing is run).
 void Run_Mode_Slot_36()
 {
 	if (UI::GetTopDialogValue() == 0x6B) { // 0x775B20
@@ -319,13 +338,13 @@ void Run_Mode_Slot_36()
 		}
 		auto * const mode = reinterpret_cast<MPGameModeClass *>(
 			Platform::Send_Dialog_Item_Message(dialog, 0x6EB, 0x199, static_cast<std::uintptr_t>(selected), 0));
-		if (mode != nullptr) {
+		if (!Fixes::Enabled || mode != nullptr) {
 			mode->vt_entry_90(); // slot 36 (+0x90)
 		}
 		return;
 	}
 	MPGameModeClass * const mode = SessionClass::Instance.MPGameMode; // 0xA8B23C
-	if (mode != nullptr) {
+	if (!Fixes::Enabled || mode != nullptr) {
 		mode->vt_entry_90();
 	}
 }
@@ -415,9 +434,9 @@ void Game_Player(Refreshes & refresh, char const * name)
 	}
 	nodes.AddItem(node); // AddItem inline; not taken: leaked (quirk kept)
 	int const row = Packet_Int(0x53); // 0xA8D68B
-	// Deliberate guard: a row outside 0 to 7 is not set (the executable
-	// writes outside PlayerRowNodes).
-	if (row >= 0 && row < 8) {
+	// The row is not looked at: one outside 0 to 7 is written outside
+	// PlayerRowNodes (FIX LobbyPacketRowBound: not set).
+	if (!Fixes::Enabled || (row >= 0 && row < 8)) {
 		NetShare::SetRowNode(row, node); // 0x5E8D90, the row in ECX, the node in EDX
 	}
 	Drop_First_From_Sender(session.unknown_vector_280C);
@@ -661,9 +680,9 @@ void Taken_In(Refreshes & refresh, char const * name)
 	NetShare::ClearOptionTexts(); // 0x5E8B40
 	NetShare::ResetRowsAndAI();   // 0x5E8B60
 	int const row = Packet_Int(0x53);
-	// Deliberate guard: a row outside 0 to 7 is not taken (the executable
-	// writes outside PlayerRowNodes).
-	if (row >= 0 && row < 8) {
+	// The row is not looked at: one outside 0 to 7 is taken, written
+	// outside PlayerRowNodes (FIX LobbyPacketRowBound: not taken).
+	if (!Fixes::Enabled || (row >= 0 && row < 8)) {
 		NetShare::SetOwnRow(row); // 0x5E8DA0
 	}
 	OwnerDraw::LoadCoopGameSetupArt(); // 0x72CF40
@@ -863,11 +882,15 @@ void Chat(char const * name)
 	if (NetShare::LobbyState == 2 && Game::Name_CRC(Game::NetworkText) != packet.NameCRC) { // 0x5DAC00; 0xA8D74C
 		return;
 	}
-	// Deliberate: the text read as a copy ended at its 112 characters (the
-	// executable reads on into the colour when it fills them).
+	// The text read in place (0xA8D668): on into the colour when it fills
+	// its 112 characters (FIX LobbyPacketInPlace: a copy ended there).
 	WideChar message[113] = {};
-	std::memcpy(message, packet.Message, sizeof packet.Message); // 0xA8D668
-	NetShare::Print_To_Chat_Output(color, u"[%s] %s", CharToWideRing(name), message); // 0x81B460
+	WideChar const * text = packet.Message;
+	if constexpr (Fixes::Enabled) {
+		std::memcpy(message, packet.Message, sizeof packet.Message);
+		text = message;
+	}
+	NetShare::Print_To_Chat_Output(color, u"[%s] %s", CharToWideRing(name), text); // 0x81B460
 	Play(RulesClass::Instance->IncomingMessage); // +0x6AC
 }
 
@@ -878,11 +901,16 @@ void Rows_Text(Refreshes & refresh)
 	if (NetShare::IsHandleNetworkName()) { // 0x5E8760
 		return;
 	}
-	// Apply_Rows_Text reads the text in place at 0xA8D667 in the
-	// executable. Deliberate: an aligned copy ended at the packet's end.
-	WideChar text[0xCD] = {};
-	std::memcpy(text, Packet() + 0x2F, 0x198);
-	NetShare::Apply_Rows_Text(text); // 0x5E8EA0, ECX
+	// Apply_Rows_Text reads the text in place at 0xA8D667 (unaligned), on
+	// past the packet's end while no 0 unit comes (FIX LobbyPacketInPlace:
+	// an aligned copy ended at the packet's end).
+	if constexpr (Fixes::Enabled) {
+		WideChar text[0xCD] = {};
+		std::memcpy(text, Packet() + 0x2F, 0x198);
+		NetShare::Apply_Rows_Text(text); // 0x5E8EA0, ECX
+	} else {
+		NetShare::Apply_Rows_Text(reinterpret_cast<WideChar const *>(Packet() + 0x2F)); // 0x5E8EA0, in place
+	}
 	refresh.Players = true;
 }
 
@@ -896,11 +924,16 @@ void Options_Line(char const * name)
 		}
 		// Quirk kept: the index found is compared with -1.
 		if (i != -1 && !NetShare::LobbyLaunched) { // 0xAC0268
-			// Deliberate: the text (0xA8D667 in place) read as a copy ended at
-			// the packet's end.
-			char text[0x199] = {};
-			std::memcpy(text, Packet() + 0x2F, 0x198);
-			NetShare::Decode_Game_Options(text, name); // 0x5E3D10, ECX and EDX; the answer unused
+			// The text read in place (0xA8D667), on past the packet's end
+			// while no NUL comes (FIX LobbyPacketInPlace: a copy ended at
+			// the packet's end).
+			if constexpr (Fixes::Enabled) {
+				char text[0x199] = {};
+				std::memcpy(text, Packet() + 0x2F, 0x198);
+				NetShare::Decode_Game_Options(text, name); // 0x5E3D10, ECX and EDX; the answer unused
+			} else {
+				NetShare::Decode_Game_Options(reinterpret_cast<char const *>(Packet() + 0x2F), name);
+			}
 		}
 		return;
 	}
@@ -918,8 +951,15 @@ void Player_Choices(Refreshes & refresh, char const * name)
 {
 	SessionClass & session = SessionClass::Instance;
 	// _strdup (0x7D5408) of the text at 0xA8D668, freed (0x7C93E8) at the
-	// end. Deliberate: the copy ends at the packet's end.
-	std::vector<char> copy(Packet() + 0x30, Packet() + 0x1C7);
+	// end: read on past the packet's end while no NUL comes (FIX
+	// LobbyPacketInPlace: the copy ends at the packet's end).
+	std::vector<char> copy;
+	if constexpr (Fixes::Enabled) {
+		copy.assign(Packet() + 0x30, Packet() + 0x1C7);
+	} else {
+		char const * const text = reinterpret_cast<char const *>(Packet() + 0x30);
+		copy.assign(text, text + std::strlen(text));
+	}
 	copy.push_back(0);
 	for (int row = 0; row < 8; ++row) {
 		if (!Same_Name(session.PlayerRowNodes[row], name)) { // 0xA8DA90
@@ -975,6 +1015,33 @@ void Player_Choices(Refreshes & refresh, char const * name)
 // gamemd 0x5E00B0 NetShare::Process_Lobby_Packets() (?)
 void NetShare::Process_Lobby_Packets()
 {
+	// The fixes of this function's branches (the helpers above):
+	// FIX LobbyPacketEmptyRow: the executable narrows an empty row's null
+	// node and _stricmp reads address 0; this takes it as naming no one.
+	// FIX LobbyPacketNameBound: the executable's wcscpy of a widened name
+	// has no bound (a node's name of 20 characters or more runs on into
+	// its address, the network text into the received packet); this
+	// copies at most 19 characters and the terminator.
+	// FIX LobbySerialBound: the executable's strcpy and strcmp of a
+	// player's serial at +0x34 of its node have no bound (on into Country
+	// and the rest); this stops at 22 characters and the terminator.
+	// FIX LobbyNodeHeapBytes: the executable leaves a new node's bytes
+	// other than the address as the heap gave them (garbage C++ cannot
+	// reproduce); this zeroes them.
+	// FIX LobbyPacketFormatBound: the executable's swprintf of the news
+	// into the 80 units has no bound; this cuts the line there.
+	// FIX LobbyNewsFormat: the executable passes the formatted news line
+	// to Print_To_Chat_Output as its format (a '%' in a game's name reads
+	// arguments that are not there); this passes it through "%s".
+	// FIX LobbyNoModeSlot36: the executable calls slot 36 through a list
+	// entry without a mode or a null session mode; this runs nothing.
+	// FIX LobbyPacketRowBound: the executable sets the row a packet names
+	// whatever it is (outside 0 to 7, outside PlayerRowNodes); this leaves
+	// such a row alone.
+	// FIX LobbyPacketInPlace: the executable reads the packet's texts in
+	// place (the name on into the packet, the message into the colour, the
+	// options and rows on past the packet's end while no 0 comes); this
+	// reads copies ended at their fields' or the packet's end.
 	if (LobbyResult != 0) { // 0xAC025C
 		return;
 	}
@@ -990,11 +1057,15 @@ void NetShare::Process_Lobby_Packets()
 		}
 		if (session.GlobalReceiveProductID == 0xAA04
 			&& !Answer_Query(&packet, &session.GlobalReceiveAddress)) { // 0x5DFE00, ECX and EDX
-			// The sender's name (+0x04, 0xA8D63C). Deliberate: read as a copy
-			// ended at the field's 43 bytes (the executable reads on into the
-			// packet when the name fills them).
-			char name[44] = {};
-			std::memcpy(name, packet.Name, sizeof packet.Name);
+			// The sender's name (+0x04, 0xA8D63C), read in place: on into
+			// the packet when the name fills its 43 bytes (FIX
+			// LobbyPacketInPlace: a copy ended there).
+			char copied[44] = {};
+			char const * name = packet.Name;
+			if constexpr (Fixes::Enabled) {
+				std::memcpy(copied, packet.Name, sizeof packet.Name);
+				name = copied;
+			}
 			int const command = packet.Command;
 			switch (command) {
 			case 0x19: // the map preview is ready on the host

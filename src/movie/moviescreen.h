@@ -10,9 +10,10 @@ namespace MovieScreen {
 
 // The window's client corner on the screen: GetClientRect then
 // ClientToScreen on the rectangle's first two ints (platform/windowops.h).
-// Deliberate: the rectangle starts at zero, so a call that fails (no
-// window on the host) gives the corner (0, 0) where the original read
-// whatever was on its stack.
+// When GetClientRect fails (no window: never in the game) the executable
+// reads whatever was on its stack; the body (src/movie/binkplayer.cpp,
+// the lower range's file) starts the rectangle at zero, giving (0, 0): a
+// FIX owed there (WindowCornerNoClient).
 Point2D WindowCorner();
 
 // The `width` x `height` at (x, y), clipped to `bounds`, or the empty

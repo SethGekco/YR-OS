@@ -19,12 +19,14 @@
 // game's square root is a table's).
 #include "w10a_world.h"
 #include "w14m_crateprobe.h"
+#include "w24l_standinlocomotor.h"
 
 #include "astar/astarclass.h"
 #include "game/initialvalues.h"
 #include "locomotion/hoverlocomotionclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "tube/tubeclass.h"
 #include "unittype/unittypeclass.h"
@@ -196,6 +198,7 @@ struct Rig
 	TechnoArrayGuard Guard;
 	Walker Unit;
 	Craft Loco;
+	LentLocomotor Lent{Unit}; // the unit's own (asked for its destination): the stand-in
 };
 
 void Tidy()
@@ -839,12 +842,15 @@ void TestNext()
 		CheckIs("tunnel: the height a quarter of the climb above the object", rig.Unit.CurrentTunnelCoords.Z,
 			(exitZ - hereZ) / 4 + 40);
 		CheckIs("tunnel: the exit four levels up", exitZ, 4 * level);
-		// A tube of no steps (a division fault in the original): no climb.
-		tube->FaceCount = 0;
-		ready(rig);
-		rig.Unit.PathDirections[0] = 8;
-		rig.Loco.Head_To_Next_Cell(true);
-		CheckIs("tunnel of no steps: the object's height", rig.Unit.CurrentTunnelCoords.Z, 40);
+		// A tube of no steps: an integer divide fault in the executable; FIX
+		// LocomotorTunnelNoSteps climbs nothing.
+		if constexpr (Fixes::Enabled) {
+			tube->FaceCount = 0;
+			ready(rig);
+			rig.Unit.PathDirections[0] = 8;
+			rig.Loco.Head_To_Next_Cell(true);
+			CheckIs("tunnel of no steps: the object's height (fix)", rig.Unit.CurrentTunnelCoords.Z, 40);
+		}
 		world.At(9, 8).Level = 0;
 		delete tube;
 		world.At(5, 8).TubeIndex = -1;

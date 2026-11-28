@@ -18,6 +18,7 @@
 #include "mix/mixfileclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "runtime/color.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "scenario/previewclass.h"
 #include "scenario/scenarioclass.h"
@@ -72,12 +73,14 @@ WideChar const * Text(char const * label, int line)
 
 // The scheme's colour (its BaseColor as hue, saturation and value,
 // HsvColor::ToRgb 0x517440 on scheme + 0x308) packed for the display (in
-// line). Deliberate guard (the executable reads through null): no scheme
-// packs 0.
+// line). The executable reads through a null scheme (FIX
+// LoadScreenSchemeNull, named in Draw: 0).
 unsigned SchemePixel(ColorScheme const * scheme)
 {
-	if (scheme == nullptr) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		if (scheme == nullptr) { // FIX LoadScreenSchemeNull (named in Draw)
+			return 0;
+		}
 	}
 	HsvColor const hsv{scheme->BaseColor.R, scheme->BaseColor.G, scheme->BaseColor.B};
 	ColorStruct rgb;
@@ -86,27 +89,38 @@ unsigned SchemePixel(ColorScheme const * scheme)
 }
 
 // Frame 0 of `shape` at `where` within `screen` (CC_Draw_Shape 0x4AED70:
-// flag 0x400, brightness 1000, the rest 0). Deliberate guard (the
-// executable faults on a null palette when the shape is there): no
-// palette draws nothing. A null shape draws nothing (CC_Draw_Shape's own
+// flag 0x400, brightness 1000, the rest 0). The executable faults on a
+// null palette when the shape is there (FIX LoadScreenConvertNull, named
+// in Draw: nothing drawn). A null shape draws nothing (CC_Draw_Shape's own
 // test).
 void DrawShape(Surface * surface, ConvertClass * convert, SHPStruct * shape, Point2D const & where,
 	RectangleStruct const & screen)
 {
-	if (convert == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		if (convert == nullptr) { // FIX LoadScreenConvertNull (named in Draw)
+			return;
+		}
 	}
 	CC_Draw_Shape(surface, convert, shape, 0, &where, &screen, 0x400, nullptr, 0, 0, 1000, 0, nullptr, 0, 0, 0);
 }
 
-// `text` copied into `buffer` of `size` characters (wcscpy, 0x7CA489, in
-// the executable unbounded into a stack buffer: here cut to fit).
-// Deliberate guard (the executable's wcscpy faults): null copies empty.
+// `text` copied into `buffer` of `size` characters (wcscpy, 0x7CA489),
+// unbounded into the stack buffer (FIX LoadScreenTextBound, named in
+// Draw: cut to fit); the executable's wcscpy faults on null (FIX
+// LoadScreenTextNull: null copies empty).
 void CopyText(WideChar * buffer, int size, WideChar const * text)
 {
 	int i = 0;
-	if (text != nullptr) {
-		for (; i < size - 1 && text[i] != 0; ++i) {
+	if constexpr (Fixes::Enabled) {
+		// FIX LoadScreenTextNull, LoadScreenTextBound (named in Draw).
+		if (text != nullptr) {
+			for (; i < size - 1 && text[i] != 0; ++i) {
+				buffer[i] = text[i];
+			}
+		}
+	} else {
+		(void)size;
+		for (; text[i] != 0; ++i) {
 			buffer[i] = text[i];
 		}
 	}
@@ -141,7 +155,15 @@ bool IsCoop()
 // The function at 0x552AD0 is not in the ledger's function list; it is
 // converted here from the disassembly (the constructor; Make_Instance has
 // it inline) without a marker.
-LoadProgressManager::LoadProgressManager() = default;
+LoadProgressManager::LoadProgressManager()
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX LoadProgressRectsZeroed (named in Make_Instance).
+		TitleBarRect = RectangleStruct{0, 0, 0, 0};
+		LoadBarSHPRect = RectangleStruct{0, 0, 0, 0};
+		LoadScreenSHPRect = RectangleStruct{0, 0, 0, 0};
+	}
+}
 
 // gamemd 0x552A40 LoadProgressManager::LoadProgressManager()
 void LoadProgressManager::Make_Instance()
@@ -150,6 +172,9 @@ void LoadProgressManager::Make_Instance()
 		return;
 	}
 	// operator new(0x64) (0x7C8E17), then the constructor's body inline.
+	// FIX LoadProgressRectsZeroed: the executable leaves the three
+	// rectangles as the allocation had them (Layout sets them; garbage C++
+	// cannot reproduce); this zeroes them (in the constructor).
 	Instance = GameNew<LoadProgressManager>();
 }
 
@@ -341,6 +366,15 @@ void LoadProgressManager::DrawText(WideChar const * text, Surface * surface, Rec
 // gamemd 0x552D60 LoadProgressManager::Draw()
 void LoadProgressManager::Draw()
 {
+	// FIX LoadScreenSchemeNull: the executable packs a null scheme's
+	// colour by reading through it; this packs 0 (in SchemePixel).
+	// FIX LoadScreenConvertNull: the executable faults drawing a shape
+	// with a null palette; this draws nothing (in DrawShape).
+	// FIX LoadScreenTextNull: the executable's wcscpy faults on a null
+	// text (a briefing or unit name the table lacks); this copies an empty
+	// one (in CopyText).
+	// FIX LoadScreenTextBound: the executable's wcscpy copies a longer text
+	// past the stack buffer; this cuts it to fit (in CopyText).
 	bool const narrow = Drawing::RenderWidth == 640; // 0x8A00A4 against 0x7F5BE0
 	// operator new(0x20) (0x7C8E17) and BSurface's constructor inline
 	// (XSurface's, two bytes a pixel, a buffer of its own). Quirk kept: an
@@ -428,15 +462,26 @@ void LoadProgressManager::Draw()
 	int const country = NodeNameType::Array.Items[0]->GetCountry(); // 0xA8DA78; 0x696F10
 	// The background's name (a 0x20-byte stack buffer: a longer co-op
 	// name runs into locals not built yet; here room for any).
-	char name[0x104] = {};
+	char name[0x104];
+	if constexpr (Fixes::Enabled) {
+		// FIX LoadScreenNameZeroed: for a country past the ten the
+		// executable loads the name its stack buffer had (garbage C++
+		// cannot reproduce); this starts it empty (nothing is loaded).
+		name[0] = 0;
+	}
 	ConvertClass * convert = nullptr;
 	bool custom = false;
 	if (IsCoop()) {
 		CoopCampaignINIClass::Entry * entry = nullptr;
 		CoopCampaignINIClass::Instance.FindEntry(SessionClass::Instance.ScenarioFilename, &entry); // 0x89F518; 0xA8B8E0; 0x49E400
-		// Deliberate guard (the executable reads through the null entry):
-		// no entry for the scenario gives the plain background.
-		if (entry != nullptr && entry->LoadScreenPalette.Length() != 0 && entry->LoadScreen.Length() != 0) { // +0x48, +0x44; 0x7B54B0
+		bool have = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX LoadScreenCoopEntryNull: the executable reads through the
+			// null entry of a scenario the co-op list lacks; this gives the
+			// plain background.
+			have = entry != nullptr;
+		}
+		if (have && entry->LoadScreenPalette.Length() != 0 && entry->LoadScreen.Length() != 0) { // +0x48, +0x44; 0x7B54B0
 			OwnerDraw::ReloadLoadScreenCustomPalette(entry->LoadScreenPalette.PeekBuffer()); // 0x7B5400; 0x72B820
 			convert = OwnerDraw::GetLoadScreenCustomConvert(); // 0x72B520
 			std::snprintf(name, sizeof name, "%s", entry->LoadScreen.PeekBuffer()); // strcpy in line
@@ -456,8 +501,8 @@ void LoadProgressManager::Draw()
 		} else if (country >= 0 && country < 10) {
 			std::snprintf(name, sizeof name, formats[country], size);
 		}
-		// Deliberate: another country leaves the buffer as the stack had
-		// it in the executable; empty here (nothing is loaded).
+		// Another country leaves the buffer as the stack had it (FIX
+		// LoadScreenNameZeroed above).
 		convert = OwnerDraw::GetLoadScreenPlayerConvert(); // 0x72B500
 	}
 	LoadScreenSHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(name, LoadScreenSHP_loaded)); // +0x48, +0x51
@@ -467,11 +512,14 @@ void LoadProgressManager::Draw()
 	CCINIClass ini;
 	CCFileClass file(SessionClass::Instance.ScenarioFilename); // 0x4739F0
 	ini.ReadCCFile(&file, true, false); // 0x4741F0
-	// operator new(4) and the constructor (0x6406E0). Deliberate guard
-	// (the executable calls the readers on null): without the block no
-	// preview is read or drawn.
+	// operator new(4) and the constructor (0x6406E0); the executable calls
+	// the readers on the null of a failed allocation.
 	PreviewClass * const preview = GameNew<PreviewClass>();
-	if (preview != nullptr) {
+	bool const previewed = !Fixes::Enabled || preview != nullptr;
+	if (previewed) {
+		// FIX LoadScreenPreviewNull: the executable reads (and draws) the
+		// preview through the null of a failed allocation; this reads and
+		// draws none then.
 		if (scenario.IsRandom) { // +0x34BD
 			preview->ReadPCXPreview("RandMap.img"); // 0x829ABC; 0x641DB0
 		} else {
@@ -485,7 +533,7 @@ void LoadProgressManager::Draw()
 		DrawShape(ProgressSurface, convert, LoadScreenSHP, corner, screen);
 	}
 	unsigned const pixel = SchemePixel(ProgressScreenClass::Instance.GetLocalScheme()); // 0x642B60
-	if (preview != nullptr) {
+	if (previewed) { // FIX LoadScreenPreviewNull
 		preview->DrawMap(*ProgressSurface); // 0x640A40
 		delete preview; // 0x6406F0, 0x7C8B3D
 	}

@@ -34,6 +34,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -524,11 +525,14 @@ void TestColorCombos()
 	combos[0x528].Selected = 3;
 	GDlgSupp::TakeSelectedColor(Dialog, 0x528);
 	Check("take colour: 2 held, 5 freed", ColorOwners() == std::vector<int>{-1, -1, 7, -1, -1, -1, -1, -1, -1});
-	// Nothing selected in row 0's (refilled) combo: CB_ERR is not written
-	// anywhere.
-	combos[0x6A2].Selected = -1;
-	GDlgSupp::TakeSelectedColor(Dialog, 0x6A2);
-	Check("take colour: nothing selected writes nothing", ColorOwners() == std::vector<int>{-1, -1, 7, -1, -1, -1, -1, -1, -1});
+	if constexpr (Fixes::Enabled) {
+		// FIX GDlgTakeChoiceBound: nothing selected in row 0's (refilled)
+		// combo: CB_ERR is not written anywhere (the executable writes
+		// before the table).
+		combos[0x6A2].Selected = -1;
+		GDlgSupp::TakeSelectedColor(Dialog, 0x6A2);
+		Check("take colour: nothing selected writes nothing", ColorOwners() == std::vector<int>{-1, -1, 7, -1, -1, -1, -1, -1, -1});
+	}
 	SessionClass::Instance.GameMode = 0;
 }
 

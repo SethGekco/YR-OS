@@ -80,8 +80,8 @@ public:
 	// source's equals `key`; both are locked (slot 23) and unlocked (slot
 	// 24) around it, the copy two bytes a pixel along `dest`'s pitch. False
 	// when either lock fails (`dest` unlocked again when only the source's
-	// does). Reads nothing of `this`. Deliberate guard: pixels that would
-	// land outside `dest` are not written (the original writes past it).
+	// does). Reads nothing of `this`. Pixels that land outside `dest` are
+	// written past it (see FIX PCXBlitBound).
 	bool BlitToSurface(RectangleStruct const * rect, Surface * dest, Surface * source, unsigned short key);
 
 	// (?) GetSurface's static copy of the entry found (0xB0B948, guarded

@@ -2,8 +2,8 @@
 // NetShare::List_Add_Line (the line cut at its count, at a carriage return
 // or a line feed; the redraw switched off and back; more than 500 items:
 // the first deleted; the colour unless -1; scrolled to the end only when
-// the items from the top one fitted the box; the deliberate 511-character
-// bound and the zero item height), NetShare::List_Add_Text (lines broken
+// the items from the top one fitted the box; under the fixes the
+// 511-character bound and the zero item height), NetShare::List_Add_Text (lines broken
 // at blanks to fit the box less 18 + 4 pixels, 1 + 4 when the box answers
 // 0x4A0; through a line feed; 10 characters at a time while twice too
 // wide; a box too narrow adds nothing; a tab is a blank that is not
@@ -29,6 +29,7 @@
 // VERIFIES 0x5E2790
 #include "session/netsharechat.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "ui/ui.h"
 #include "w15a_textspy.h"
 #include "w20w_chatlist.h"
@@ -130,24 +131,28 @@ void TestLine()
 	NetShare::List_Add_Line(&box, W(u"new"), 3, -1);
 	Check("line: 500 is not over", box.Items.size() == 501 && box.Top == 500);
 
-	// Deliberate change: at most 511 characters (the buffer's room).
-	std::u16string const longLine(600, u'y');
-	Fill(box, 0);
-	NetShare::List_Add_Line(&box, W(longLine.c_str()), 600, -1);
-	Check("line: bound to 511", box.Items.size() == 1 && box.Items[0].Text == std::u16string(511, u'y'));
+	if constexpr (Fixes::Enabled) {
+		// At most 511 characters, the buffer's room (the executable
+		// copies past it).
+		std::u16string const longLine(600, u'y');
+		Fill(box, 0);
+		NetShare::List_Add_Line(&box, W(longLine.c_str()), 600, -1);
+		Check("line: bound to 511 (fix)", box.Items.size() == 1 && box.Items[0].Text == std::u16string(511, u'y'));
 
-	// Deliberate change: an item height of 0 counts as no rows: scrolled
-	// only when nothing is below the top item.
-	box.ItemHeight = 0;
-	Fill(box, 3);
-	box.Top = 2;
-	NetShare::List_Add_Line(&box, W(u"z"), 1, -1);
-	Check("line: no height, one below the top", box.Top == 2);
-	Fill(box, 3);
-	box.Top = 3;
-	box.Messages.clear();
-	NetShare::List_Add_Line(&box, W(u"z"), 1, -1);
-	Check("line: no height, none below the top", box.Messages.size() == 7 && box.Messages[5] == 0x197 && box.Top == 3);
+		// An item height of 0 counts as no rows (the executable divides
+		// by it): scrolled only when nothing is below the top item.
+		box.ItemHeight = 0;
+		Fill(box, 3);
+		box.Top = 2;
+		NetShare::List_Add_Line(&box, W(u"z"), 1, -1);
+		Check("line: no height, one below the top (fix)", box.Top == 2);
+		Fill(box, 3);
+		box.Top = 3;
+		box.Messages.clear();
+		NetShare::List_Add_Line(&box, W(u"z"), 1, -1);
+		Check("line: no height, none below the top (fix)", box.Messages.size() == 7 && box.Messages[5] == 0x197
+			&& box.Top == 3);
+	}
 	W20wChat::Boxes().clear();
 }
 
@@ -191,14 +196,17 @@ void TestText()
 	Check("text: a tab", Texts(box) == std::vector<std::u16string>{u"abcde", u"\t", u"fgh"});
 
 	// Too narrow: 20 pixels leave 2 of room, the count runs down to 0:
-	// nothing. No room at all: the count goes below 0 (deliberate change:
-	// the text is dropped where the executable writes before its copy).
+	// nothing. No room at all: the count goes below 0 (the fix drops the
+	// text where the executable writes before its copy).
 	box.Items.clear();
 	box.Rect = LTRBStruct{0, 0, 20, 100};
 	NetShare::List_Add_Text(-1, W(u"abc"), &box);
-	box.Rect = LTRBStruct{0, 0, 0, 100};
-	NetShare::List_Add_Text(-1, W(u"xxxxx"), &box);
 	Check("text: too narrow", box.Items.empty());
+	if constexpr (Fixes::Enabled) {
+		box.Rect = LTRBStruct{0, 0, 0, 100};
+		NetShare::List_Add_Text(-1, W(u"xxxxx"), &box);
+		Check("text: no room (fix)", box.Items.empty());
+	}
 
 	// A box that answers 0x4A0 has a margin of 1: 19 of room at 20 pixels.
 	box.Rect = LTRBStruct{0, 0, 20, 100};
@@ -207,13 +215,16 @@ void TestText()
 	Check("text: margin 1", Texts(box) == std::vector<std::u16string>{u"abcdefghijklmn", u"op"});
 	box.Answer4A0 = 0;
 	box.Items.clear();
-	NetShare::List_Add_Text(-1, W(u"abcdefghijklmnop"), &box);
-	Check("text: margin 18", box.Items.empty());
+	if constexpr (Fixes::Enabled) {
+		// The count goes below 0 here too (16 - 10 - 10).
+		NetShare::List_Add_Text(-1, W(u"abcdefghijklmnop"), &box);
+		Check("text: margin 18 (fix)", box.Items.empty());
 
-	// Deliberate change: no text, nothing.
-	box.Messages.clear();
-	NetShare::List_Add_Text(-1, nullptr, &box);
-	Check("text: none", box.Messages.empty());
+		// No text, nothing (the executable's wcslen reads through null).
+		box.Messages.clear();
+		NetShare::List_Add_Text(-1, nullptr, &box);
+		Check("text: none (fix)", box.Messages.empty());
+	}
 	W20wChat::Boxes().clear();
 }
 

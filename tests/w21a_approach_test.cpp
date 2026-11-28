@@ -37,11 +37,25 @@ CellClass & At(int x, int y)
 	return worldPointer->At(x, y);
 }
 
+// A plain locomotor (not the jumpjet's): the executable asks the foot's
+// locomotor for its class id through IPersist and raises E_POINTER
+// without one (FIX FootApproachNoLocomotor), so every foot here has one.
+struct Legs : FakeLocomotion
+{
+	Legs() { RefCount = 2; } // a member: never deleted by a release
+	long GetClassID(ClassID * id) override
+	{
+		*id = ClassID{};
+		return 0;
+	}
+};
+
 // The slots the body asks, answered as the test says and recorded.
 template<class Base>
 struct Asker : Base
 {
 	using Base::Base;
+	~Asker() { this->Locomotor = nullptr; }
 
 	int GetWeaponRange(int) const override { return Range; }
 	WeaponStruct * GetWeapon(int) override { return &Slot; }
@@ -68,6 +82,7 @@ struct Asker : Base
 	// The foot as each case starts it.
 	void Reset()
 	{
+		this->Locomotor = &Walk;
 		this->Location = Centre(5, 5);
 		this->Target = nullptr;
 		this->LocomotorTarget = nullptr;
@@ -87,6 +102,7 @@ struct Asker : Base
 		InAir = false;
 	}
 
+	Legs Walk;
 	WeaponStruct Slot{};
 	int Range = 1000;
 	bool InAir = false;

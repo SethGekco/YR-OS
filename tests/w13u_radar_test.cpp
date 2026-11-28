@@ -4,7 +4,8 @@
 // holds none where the walk starts), so the picture is black; its sizes and
 // the scale are what these tests read. The foundation layout (0x6563B0,
 // converted in wave 14b) is seen in FoundationTypePixels at that scale; the
-// new surface is a real DSurface without DirectDraw (no pixels). Expected
+// new surface is a real DSurface whose DirectDraw object (lent: the
+// constructor asks it unchecked) makes no surface (no pixels). Expected
 // values by hand and by a small Python model of the picture maker's
 // chopped float arithmetic. FreePictures (0x655A90) deletes the two
 // surfaces, frees the buffers and the tracked-object table, and nulls each
@@ -15,6 +16,7 @@
 #include "map/mapclass.h"
 #include "radar/radarclass.h"
 #include "runtime/pending.h"
+#include "w13s_ddraw.h"
 
 #include <cstdio>
 #include <new>
@@ -146,8 +148,11 @@ void TestFree()
 
 int main()
 {
+	static FakeDirectDraw directDraw;
+	Platform::DirectDraw = &directDraw;
 	Test();
 	TestFree();
+	Platform::DirectDraw = nullptr;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

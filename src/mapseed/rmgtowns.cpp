@@ -15,6 +15,7 @@
 #include "mapseed/mapseedrandom.h"
 #include "mapseed/rmgcells.h"
 #include "platform/time.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/priorityqueue.h"
@@ -120,23 +121,27 @@ CoordStruct Centre(CellStruct const & cell)
 
 // The civilian the people placers make for a drawn kind: the first three
 // names are infantry (0x6F0 bytes, 0x517A50), the others vehicles (0x8E8
-// bytes, 0x7353C0), owned by `owner`. Deliberate change: a name the rules
-// do not know (FindIndex -1) makes nothing; the executable reads the type
-// list's entry -1.
+// bytes, 0x7353C0), owned by `owner`. A name the rules do not know
+// (FindIndex -1) reads the type list's entry -1, as in the executable
+// (FIX MapSeedTownUnknownType: makes nothing).
 TechnoClass * MakeCivilian(int kind, char const * name, HouseClass * owner)
 {
 	if (kind <= 2) {
 		int const index = InfantryTypeClass::FindIndex(name); // 0x523C90
-		if (index < 0) {
-			return nullptr;
+		if constexpr (Fixes::Enabled) {
+			if (index < 0) {
+				return nullptr; // FIX MapSeedTownUnknownType (entry -1 read)
+			}
 		}
-		return new InfantryClass(InfantryTypeClass::Array.Items[index], owner); // 0xA8E34C
+		return new InfantryClass(InfantryTypeClass::Array.Items[index], owner); // 0xA8E34C, unchecked
 	}
 	int const index = UnitTypeClass::FindIndex(name); // 0x747370
-	if (index < 0) {
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		if (index < 0) {
+			return nullptr; // FIX MapSeedTownUnknownType (entry -1 read)
+		}
 	}
-	return new UnitClass(UnitTypeClass::Array.Items[index], owner); // 0xA83CE4
+	return new UnitClass(UnitTypeClass::Array.Items[index], owner); // 0xA83CE4, unchecked
 }
 
 // One try of the people placers at `cell`: inside the usable area (levels
@@ -222,12 +227,20 @@ DynamicVectorClass<CellStruct> * RMG::GrowTown(CellStruct const * start, int siz
 {
 	MapClass & map = MapClass::Instance; // 0x87F7E8
 	// The nodes, handed out in order: size * 10 of them (operator new, 8
-	// bytes each). Deliberate change: at least one; the executable writes
-	// the start's node into an empty block when size is 0 or less.
-	std::vector<PriorityQueueNode> nodes(static_cast<std::size_t>(std::max(size * 10, 1)));
-	// Deliberate change: no negative capacity (size * 10 * 4 + 4 bytes
-	// would be a huge request); the caller's sizes are 100 .. 2000.
-	PriorityQueueClass * const queue = NewQueue(std::max(size * 10, 0));
+	// bytes each), and the heap of as many (size * 10 * 4 + 4 bytes). The
+	// caller's sizes are 100 .. 2000.
+	std::size_t nodeCount = static_cast<std::size_t>(size * 10);
+	int queueCapacity = size * 10;
+	if constexpr (Fixes::Enabled) {
+		// FIX MapSeedTownNoNodes: for a size of 0 or less the executable
+		// writes the start's node into an empty block, and for a negative
+		// one asks for a heap of a huge size and fills it (faults); this
+		// keeps one node and no negative capacity.
+		nodeCount = static_cast<std::size_t>(std::max(size * 10, 1));
+		queueCapacity = std::max(size * 10, 0);
+	}
+	std::vector<PriorityQueueNode> nodes(nodeCount);
+	PriorityQueueClass * const queue = NewQueue(queueCapacity);
 	int taken = 0;
 	// Every cell's record: +0x3C cleared (it marks the cells met).
 	map.CellIteratorReset(); // 0x578350
@@ -539,12 +552,17 @@ void RMG::PlaceTownBuildings(DynamicVectorClass<CellStruct> const & cells)
 	for (int attempts = 0; placed < wanted && attempts < wanted * 2 && names.Count > 1; ++attempts) {
 		int const pick = MapSeed_DrawIndex(names.Count);
 		int const index = BuildingTypeClass::FindIndex(names.Items[pick]); // 0x45E7B0
-		// Deliberate change: an unknown name makes nothing (the executable
-		// reads the type list's entry -1).
-		if (index < 0) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX MapSeedTownUnknownType: the executable makes the object
+			// of a name the rules do not know from the type list's entry
+			// -1 (a read before the list: garbage as the type; the same in
+			// MakeCivilian for PlaceTownPeople and PlaceRoadPeople); this
+			// makes nothing for it.
+			if (index < 0) {
+				continue;
+			}
 		}
-		BuildingClass * const building = new BuildingClass(BuildingTypeClass::Array.Items[index], neutral); // 0x720 bytes; 0x43B740
+		BuildingClass * const building = new BuildingClass(BuildingTypeClass::Array.Items[index], neutral); // 0x720 bytes; 0x43B740, unchecked
 		bool done = false;
 		for (int tries = 0; tries < 60 && !done; ++tries) {
 			// A drawn cell of the town whose foundation cells are all
@@ -849,13 +867,20 @@ void MapSeedClass::PlaceStartLamps()
 	Unsorted::ArmageddonMode = true;
 	BuildingTypeClass * const type = BuildingTypeClass::Array.Items[index]; // 0xA83C6C
 	// Per Time (+0x48): no lamps for 0 and 1, 2 and 4 for 2 and 3
-	// (0x7ED844). Deliberate change: none for a Time outside 0 .. 3 (the
-	// executable reads past the table; Clamp_Settings keeps it inside).
+	// (0x7ED844), read unchecked (Clamp_Settings keeps Time inside).
 	static int const Lamps[4] = {0, 0, 2, 4};
 	for (int start = 0; start < NumPlayers; ++start) { // +0x50
 		CellStruct cell;
 		ScenarioClass::Instance->GetWaypointCoords(&cell, start); // 0xA8B230; 0x68BCC0
-		int const count = Time >= 0 && Time < 4 ? Lamps[Time] : 0;
+		int count = 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX MapSeedLampsTimeBound: for a Time outside 0 .. 3 the
+			// executable reads past the table (garbage C++ cannot
+			// reproduce); this places no lamps then.
+			count = Time >= 0 && Time < 4 ? Lamps[Time] : 0;
+		} else {
+			count = Lamps[Time]; // unchecked
+		}
 		// Up to 21 rounds of a drawn turn (2 pi / (2^32 - 1), 0x7ED8A8):
 		// when every lamp's cell can take the building (CanPlaceHere, slot
 		// 42) and is legal, the lamps are made and unlimboed there (each

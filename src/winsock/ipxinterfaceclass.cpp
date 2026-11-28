@@ -3,6 +3,7 @@
 #include "ipx/ipxaddressclass.h"
 #include "platform/byteorder.h"
 #include "platform/osversion.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 
 #include <cstdio>
@@ -264,19 +265,29 @@ int IPXInterfaceClass::Slot_16(void *, unsigned message, std::uintptr_t, std::in
 			return 0;
 		}
 		WinsockBufferType * const packet = Get_New_In_Buffer(); // 0x7B2240
-		if (packet == nullptr) {
-			return 0; // deliberate guard: the executable writes through the null buffer
+		if constexpr (Fixes::Enabled) {
+			if (packet == nullptr) {
+				// FIX IPXReadNoBuffer: the executable writes the packet through
+				// the null buffer Get_New_In_Buffer answers when all are in use
+				// (a fault); this drops the packet.
+				return 0;
+			}
 		}
 		int const length = got - 4;
 		packet->BufferLen = length; // +0x10
 		std::int32_t crc;
 		std::memcpy(&crc, ReceiveBuffer, 4); // +0x3F074
 		packet->CRC = crc; // +0x1C
-		// Deliberate guard: fewer than four bytes copy nothing (the
-		// original's count goes negative and the copy runs on).
-		if (length > 0) {
-			std::memcpy(packet->Buffer, ReceiveBuffer + 4, static_cast<std::size_t>(length)); // +0x3F078
+		// rep movsd / movsb of `length` bytes (quirk kept: fewer than four
+		// bytes read make a count past 4 GB, a fault).
+		std::size_t copy = static_cast<std::size_t>(static_cast<unsigned>(length));
+		if constexpr (Fixes::Enabled) {
+			// FIX IPXReadShortPacket: the executable copies a negative length
+			// (fewer than four bytes read) as a count past 4 GB; this copies
+			// nothing for it.
+			copy = length > 0 ? static_cast<std::size_t>(length) : 0;
 		}
+		std::memcpy(packet->Buffer, ReceiveBuffer + 4, copy); // +0x3F078
 		if (!Passes_CRC_Check(packet)) { // slot 22
 			// "Throwing away malformed packet"
 			if (!MalformedPacketSeen) {

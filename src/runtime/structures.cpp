@@ -1,5 +1,7 @@
 #include "runtime/structures.h"
 
+#include "runtime/fixes.h"
+
 #include "platform/com.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -85,13 +87,13 @@ DirStruct * Dir_Difference(DirStruct * result, DirStruct const & left, DirStruct
 DirStruct * Dir_Quotient(DirStruct * result, DirStruct const & dir, int divisor)
 {
 	// movswl, cltd, idiv: a 32-bit signed division.
+	// -32768 / -1 cannot overflow in 32 bits.
 	int quotient = static_cast<short>(dir.Raw);
-	if (divisor != 0) {
+	// FIX DirQuotientZero: the executable divides by a divisor of 0 (the
+	// x86 divide error, a crash); this leaves the value undivided.
+	if (!Fixes::Enabled || divisor != 0) {
 		quotient /= divisor;
 	}
-	// Deliberate change: a divisor of 0 raises the x86 divide error in the
-	// original (a crash); the value is left undivided here. -32768 / -1
-	// cannot overflow in 32 bits.
 	result->Raw = static_cast<unsigned short>(quotient);
 	result->Padding = static_cast<unsigned short>(static_cast<unsigned>(divisor) >> 16);
 	return result;

@@ -748,9 +748,9 @@ void BlendRect(RectangleStruct const * rect, Surface * surface, unsigned short c
 // `rect` on `surface` (at least one pixel; nothing for a negative share),
 // a __fastcall like DimBands: the middle half of the rows plainly, the
 // quarters above and below blended in from the left, pixel n (from 0) at
-// 255 (n + 1) / Width (its low byte) out of 255. Deliberate guard: the
-// executable divides by the rectangle's width for a blended pixel and
-// faults on 0; here the drawing stops there.
+// 255 (n + 1) / Width (its low byte) out of 255. A blended pixel divides
+// by the rectangle's width, a fault on 0 (see FIX
+// BlendGradientZeroWidth).
 void BlendGradientRect(RectangleStruct * rect, Surface * surface, unsigned short color, int widthScale);
 
 // Copies the tooltip's saved background back onto DSurface::Primary when
@@ -1277,10 +1277,11 @@ void Paint(void * dialog);
 // green results masked again (blue is not: quirk kept, the same with the
 // real masks), BlendAlpha and BlendInverse stored for every pixel; the
 // count of pixels asked again each time (GetHeight times GetWidth).
-// Already made: only the copy onto the screen. Deliberate guards: nothing
-// for a window not in Dialogs, a parent not in Dialogs taken as having no
-// picture, and no copy onto a missing screen (the original reads through
-// the nulls).
+// Already made: only the copy onto the screen. A window or parent not in
+// Dialogs is read through null (see FIX DimmedBackgroundNoElement), the
+// screen copied onto unchecked (see FIX DimmedBackgroundNoScreen), and the
+// rectangles are what the stack held when the window calls fail (see FIX
+// DimmedBackgroundRectsUnset).
 void CopyDimmedBackground(RectangleStruct const * rect, void * window, unsigned alpha);
 
 // The shell's slide of the menu buttons, the top panel, the map button
@@ -1855,8 +1856,8 @@ void ScaleControls(void * dialog);
 // there (MoveWindow, repainted). The base size is template 0xC6's client
 // size, measured once (CreateDialogParamA with NullDialogProc,
 // GetClientRect, DestroyWindow) while ScaleBaseWidth is 0. Always 1.
-// Deliberate guard: a base of 0 (no measure; the executable divides by
-// it and faults) moves nothing. Named by behavior.
+// A base of 0 (no measure) is divided by, a fault (see FIX
+// ScaleControlZeroBase). Named by behavior.
 int ScaleControl(void * window, std::intptr_t child);
 
 // (?) The dialog procedure of ScaleControl's measuring dialog (0x775B40,

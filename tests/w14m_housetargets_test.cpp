@@ -20,6 +20,7 @@
 // not read the kind.
 #include "w10a_world.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 #include "w15a_launchprobe.h"
 
 #include "buildingtype/buildingtypeclass.h"
@@ -477,6 +478,7 @@ void TestIonCannon()
 	Place(mine, &house, 9, 9).Type = &harvester;
 	Place(i1, enemy, 7, 7).Type = &engineer;
 	Place(i2, enemy, 4, 11).Type = &thief;
+	LentLocomotor lent(p1, p2, h1, h2, m1, a1, mine, i1, i2); // the pick asks their layers
 
 	auto run = [&](std::initializer_list<TechnoClass *> list) {
 		static TechnoClass * items[16];
@@ -707,6 +709,7 @@ void TestLightningStorm()
 	FakeUnit unit;
 	unit.Type = &plain;
 	Place(unit, enemy, 5, 6);
+	LentLocomotor unitLegs(unit); // the pick asks its layer
 	TechnoClass * items[] = {&unit};
 	{
 		LentArray<TechnoClass *> lent(TechnoClass::Array, items, 1);

@@ -26,6 +26,7 @@
 #include "object/pointerexpirednotification.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
+#include "runtime/fixes.h"
 #include "target/targetindex.h"
 
 using namespace W10a;
@@ -252,20 +253,23 @@ void Test_Running()
 	Check("full health: the power not rechecked, the counts lowered", !house.RecheckPower && house.OwnedBuildings == 0
 		&& house.OwnedBuildingTypes.GetItemCount(5) == 0);
 
-	// Deliberate changes: nothing is read through a missing owner or type.
-	// Without an owner the health that differs changes nothing; without a
+	// The executable reads through a missing owner or type (a fault); under
+	// FIX BuildingDestructorNoOwner and BuildingDestructorNoType nothing is:
+	// without an owner the health that differs changes nothing; without a
 	// type the power is rechecked but the counts are left (no tracking).
-	FakeBuilding * const ownerless = new FakeBuilding;
-	ownerless->Type = &plain;
-	ownerless->Health = 50;
-	delete ownerless;
-	Check("no owner: gone, nothing told", !house.RecheckPower && house.OwnedBuildings == 0);
-	house.OwnedBuildings = 1;
-	FakeBuilding * const typeless = new FakeBuilding;
-	typeless->Owner = &house;
-	typeless->Health = 50;
-	delete typeless;
-	Check("no type: gone, the power rechecked, the counts left", house.RecheckPower && house.OwnedBuildings == 1);
+	if constexpr (Fixes::Enabled) {
+		FakeBuilding * const ownerless = new FakeBuilding;
+		ownerless->Type = &plain;
+		ownerless->Health = 50;
+		delete ownerless;
+		Check("no owner: gone, nothing told", !house.RecheckPower && house.OwnedBuildings == 0);
+		house.OwnedBuildings = 1;
+		FakeBuilding * const typeless = new FakeBuilding;
+		typeless->Owner = &house;
+		typeless->Health = 50;
+		delete typeless;
+		Check("no type: gone, the power rechecked, the counts left", house.RecheckPower && house.OwnedBuildings == 1);
+	}
 
 	Retire(near); // the destructor is real (tests/fakes.h)
 	BuildingClass::CloakMask = nullptr;

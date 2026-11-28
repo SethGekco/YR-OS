@@ -3,6 +3,8 @@
 // of the stack arguments).
 #include "unit/unitclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
 #include "game/globals.h"
@@ -59,14 +61,17 @@ float ScaledToFloat(int value, double scale)
 }
 
 // The frame of a voxel's motion data `stage` falls on: the stage modulo
-// the frame count (signed). Deliberate change: without motion data or
-// frames (a null read and a division by zero in the executable) frame 0.
+// the frame count (signed), read unchecked: without motion data a null
+// read, without frames a division by zero (see FIX UnitVoxelMotionFrame in
+// DrawAsVXL).
 int MotionFrame(VoxelStruct const & voxel, int stage)
 {
-	if (voxel.HVA == nullptr || voxel.HVA->FrameCount == 0) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		if (voxel.HVA == nullptr || voxel.HVA->FrameCount == 0) {
+			return 0; // FIX UnitVoxelMotionFrame
+		}
 	}
-	return stage % static_cast<int>(voxel.HVA->FrameCount);
+	return stage % static_cast<int>(voxel.HVA->FrameCount); // idiv
 }
 
 // The colour word for entry `index` of [ColorAdd], packed as
@@ -74,9 +79,10 @@ int MotionFrame(VoxelStruct const & voxel, int stage)
 // pack it: the switch on the screen's colour mode has no breaks (mode 2
 // ors three packings, mode 1 the last two, any other mode the last); the
 // bytes are packed unmasked (red spills past bit 15, green into red's
-// bits; kept). Deliberate change: the bits above the word are 0, where the
-// executable ors in what its address arithmetic left in the upper halves
-// of its registers.
+// bits; kept). The executable also ors in what GetColorMode and its
+// address arithmetic left in the upper halves of EDX and ECX (garbage C++
+// cannot reproduce): here the word's own bits only (see FIX
+// UnitTintUpperBits in DrawAsVXL).
 unsigned TintWord(int index)
 {
 	ColorStruct const & colour = RulesClass::Instance->ColorAdd[index]; // +0x1874, unchecked
@@ -92,7 +98,10 @@ unsigned TintWord(int index)
 		word |= (((green >> 1) | (red << 5)) << 6) | blue;
 	}
 	word |= (((green >> 1) | (red << 5)) << 5) | blue;
-	return word & 0xFFFFu;
+	if constexpr (Fixes::Enabled) {
+		return word & 0xFFFFu; // FIX UnitTintUpperBits
+	}
+	return word; // red's bits past 15 kept
 }
 
 // A techno type, or null for any other type.
@@ -120,13 +129,25 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 {
 	// The type drawn: the disguise against allies (slot 51) when the
 	// player does not see the unit clearly (slot 272); a deployed unit's
-	// type's UnloadingClass when it has one. Deliberate change: a disguise
-	// that is no techno type, or none (read past or through in the
-	// executable), keeps the own type.
+	// type's UnloadingClass when it has one. A disguise that is no techno
+	// type, or none, is read as one all the same (past or through).
+	// FIX UnitVoxelDisguiseType: the executable draws whatever the
+	// disguise is as a techno type (reading past another type, through
+	// null for none); this keeps the own type for those.
+	// FIX UnitVoxelMotionFrame: the executable reads the motion data's frame
+	// count unchecked (through null without motion data) and divides by it
+	// (an integer divide fault without frames); this takes frame 0 then.
+	// FIX UnitTintUpperBits: the executable ors the upper halves of EDX and
+	// ECX that GetColorMode and its address arithmetic left into the tint
+	// word (garbage C++ cannot reproduce); this keeps the word's 16 bits.
 	TechnoTypeClass * art = Type; // +0x6C4
 	if (!IsClearlyVisibleTo(HouseClass::CurrentPlayer)) { // 0xA83D4C
-		if (TechnoTypeClass * const disguise = AsTechnoType(GetDisguise(true))) {
-			art = disguise;
+		if constexpr (Fixes::Enabled) {
+			if (TechnoTypeClass * const disguise = AsTechnoType(GetDisguise(true))) {
+				art = disguise;
+			}
+		} else {
+			art = static_cast<TechnoTypeClass *>(GetDisguise(true)); // slot 51, unchecked
 		}
 	}
 	if (Deployed && Type->UnloadingClass != nullptr) { // +0x6E0; +0x6B8
@@ -140,12 +161,16 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 		turretFrame = MotionFrame(art->TurretVoxel, TurretAnimFrame); // +0x148
 	}
 
-	// Deliberate changes: the original calls TerrainPaletteSurface and the
-	// locomotor unchecked (a missing locomotor is _com_issue_error); with
-	// either missing nothing is drawn here.
+	// TerrainPaletteSurface and the locomotor are called unchecked (a
+	// missing locomotor raises E_POINTER through 0x7DC720).
 	Surface * const canvas = TerrainPaletteSurface; // 0xB1D13C
-	if (canvas == nullptr || Locomotor == nullptr) { // +0x674
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX UnitVoxelNoCanvas: the executable calls TerrainPaletteSurface
+		// unchecked (through null) and raises a COM error (E_POINTER) for
+		// a missing locomotor; this draws nothing then.
+		if (canvas == nullptr || Locomotor == nullptr) { // +0x674
+			return;
+		}
 	}
 	// The picture is composed on TerrainPaletteSurface about its centre.
 	Surface * const screen = DSurface::Temp; // 0x887314
@@ -159,6 +184,9 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 	// with once VPLRead, else -1 for none); a key gets the body frame's low
 	// five bits under it.
 	VoxelIndexKey key{Unsorted::VPLRead ? 0 : -1}; // 0x887418
+	if (Locomotor == nullptr) { // +0x674
+		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+	}
 	Matrix3D body = Locomotor->Draw_Matrix(&key); // ILocomotion slot 9; 0x5AE610
 	if (key.Value != -1) {
 		key.Value = (key.Value << 5) | (bodyFrame & 0x1F);
@@ -171,13 +199,23 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 
 	// The body: a NoSpawnAlt type with no spawn docked shows its alternate
 	// (WO) voxel, kept in the turret's place, under the key with bit 16
-	// set (kept for the turret's key as well). Deliberate change: without
-	// a spawn manager (called unchecked in the executable) none is docked.
+	// set (kept for the turret's key as well). The spawn manager is asked
+	// unchecked.
 	{
 		Matrix3D camera;
 		Matrix3D product;
-		bool const alternate = Type->NoSpawnAlt // +0x1E8
-			&& (SpawnManager == nullptr || SpawnManager->CountDockedSpawns() == 0); // +0x2D0; 0x6B7D50
+		bool docked = false;
+		if (Type->NoSpawnAlt) { // +0x1E8
+			if constexpr (Fixes::Enabled) {
+				// FIX UnitVoxelNoSpawnManager: the executable asks the spawn
+				// manager unchecked (through null without one); this takes
+				// none as docked.
+				docked = SpawnManager != nullptr && SpawnManager->CountDockedSpawns() != 0;
+			} else {
+				docked = SpawnManager->CountDockedSpawns() != 0; // +0x2D0; 0x6B7D50
+			}
+		}
+		bool const alternate = Type->NoSpawnAlt && !docked;
 		if (alternate) {
 			key.Value |= 0x10000;
 		}

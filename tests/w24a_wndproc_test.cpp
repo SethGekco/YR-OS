@@ -20,7 +20,6 @@
 #include "platform/com.h"
 #include "platform/windowops.h"
 #include "runtime/fixes.h"
-#include "runtime/pending.h"
 #include "shell/mainwindow.h"
 #include "shell/msengine.h"
 #include "sidebar/sidebarclass.h"
@@ -405,8 +404,6 @@ void TestPaint()
 
 void TestActivate()
 {
-	int restores = 0;
-	Pending::Handler const restore(0x777420, [&restores]() { ++restores; });
 	WWMouseClass::Instance = &TheMouse;
 	TheMouse.Captured = true;
 	TheMouse.Releases = 0;
@@ -421,20 +418,24 @@ void TestActivate()
 	// back, a redraw asked for; not handed on.
 	Check("focus lost: 0", Send(0x1C, 0) == 0);
 	Check("focus lost: the steps", !DSurface::IsFocused && Audio::PrimaryHolds == 2 && MainWindow::MouseCaptured
-		&& TheMouse.Releases == 1 && MSEngine::RedrawPending && restores == 0 && Defaults().empty());
+		&& TheMouse.Releases == 1 && MSEngine::RedrawPending && Defaults().empty());
 	// No change: nothing.
 	MSEngine::RedrawPending = false;
 	Send(0x1C, 0);
 	Check("focus lost again: nothing", TheMouse.Releases == 1 && !MSEngine::RedrawPending);
-	// The focus back: Focus_Restore (a seam), a redraw.
+	// The focus back: Focus_Restore (its steps are pinned by
+	// w24u_a_focus_test: here the hold let go and the capture asked
+	// again), a redraw.
+	int const asks = TheMouse.CaptureAsks;
 	Send(0x1C, 1);
-	Check("focus gained: restored", DSurface::IsFocused && restores == 1 && MSEngine::RedrawPending
-		&& TheMouse.Releases == 1 && Defaults().empty());
+	Check("focus gained: restored", DSurface::IsFocused && Audio::PrimaryHolds == 1
+		&& TheMouse.CaptureAsks == asks + 1 && MSEngine::RedrawPending && TheMouse.Releases == 1
+		&& Defaults().empty());
 	// Lost without a mouse: the capture kept as it was.
 	WWMouseClass::Instance = nullptr;
 	MainWindow::MouseCaptured = true;
 	Send(0x1C, 0);
-	Check("focus lost, no mouse", !DSurface::IsFocused && MainWindow::MouseCaptured && Audio::PrimaryHolds == 3);
+	Check("focus lost, no mouse", !DSurface::IsFocused && MainWindow::MouseCaptured && Audio::PrimaryHolds == 2);
 	Audio::PrimaryHolds = 0;
 	DSurface::IsFocused = false;
 	MSEngine::RedrawPending = false;

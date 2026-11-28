@@ -34,6 +34,7 @@
 // percent 0xF7DE, 0x1234 toward (200, 100, 40) at 30 percent 0x426F.
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "w13s_ddraw.h"
 
 #include <cstdio>
@@ -67,9 +68,11 @@ bool Same(Platform::DDRect const & rect, int left, int top, int right, int botto
 
 void Constructors()
 {
-	// No DirectDraw object: the description alone.
-	Platform::DirectDraw = nullptr;
-	{
+	// No DirectDraw object: the executable calls CreateSurface through null
+	// (a fault); only FIX DSurfaceNoDirectDraw keeps the description alone.
+	if constexpr (Fixes::Enabled) {
+		// FIX DSurfaceNoDirectDraw
+		Platform::DirectDraw = nullptr;
 		DSurface surface(40, 30, true, false);
 		Check("ctor size", surface.Width == 40 && surface.Height == 30);
 		Check("ctor no surface", surface.VideoSurfacePtr == nullptr);
@@ -225,9 +228,13 @@ void Locking()
 	Check("lock fails", surface.Lock(0, 0) == nullptr && surface.LockLevel == 0);
 	fake.LockAnswer = Platform::DD_OK;
 
-	// Without a DirectDraw surface (deliberate guard).
-	DSurface empty;
-	Check("lock without surface", empty.Lock(0, 0) == nullptr && empty.LockLevel == 0);
+	// Without a DirectDraw surface the executable calls Lock through null (a
+	// fault): only FIX DSurfaceLockNoSurface answers null.
+	if constexpr (Fixes::Enabled) {
+		// FIX DSurfaceLockNoSurface
+		DSurface empty;
+		Check("lock without surface", empty.Lock(0, 0) == nullptr && empty.LockLevel == 0);
+	}
 
 	// 0x4BB000: a lost surface is restored and locked again under the
 	// same count.

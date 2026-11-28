@@ -4,6 +4,8 @@
 // disassembly).
 #include "unit/unitclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "audio/vocclass.h"
 #include "building/buildingclass.h"
@@ -76,9 +78,9 @@ void PlayRandomOf(DynamicVectorClass<int> const & sounds, CoordStruct const & wh
 
 // Whether the locomotor is Hover: its IPersist (QueryInterface 0x818858,
 // the old smart pointer released through 0x4B4D50) gives the class id
-// (slot 3), compared with 0x7E9A40. False without a locomotor or an
-// IPersist: deliberate change, the executable raises E_POINTER (0x7DC720)
-// then.
+// (slot 3), compared with 0x7E9A40. Without a locomotor or an IPersist
+// the executable raises E_POINTER (0x7DC720); false under FIX
+// UnitPositionNoLocomotor (UpdatePosition).
 bool LocomotorIsHover(LocomotionClass ** holder)
 {
 	LocomotionClass * persist = nullptr;
@@ -86,6 +88,9 @@ bool LocomotorIsHover(LocomotionClass ** holder)
 		LocomotionClass::AssignPersist(&persist, holder); // 0x45AEA0's steps, in line
 	}
 	if (persist == nullptr) {
+		if constexpr (!Fixes::Enabled) {
+			ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+		}
 		return false;
 	}
 	ClassID id{};
@@ -247,10 +252,20 @@ void UnitClass::UpdatePosition(int how)
 				if (link == Destination) {
 					FootClass::UpdatePosition(2); // 0x4D85D0
 					SendToFirstLink(RadioCommand::RequestCompleteEnter); // slot 157
-					// Deliberate change: the original raises E_POINTER
-					// without a locomotor; here nothing is powered off.
-					if (Locomotor != nullptr) {
-						Locomotor->Power_Off(); // ILocomotion slot 23
+					// FIX UnitPositionNoLocomotor: the executable raises a
+					// COM error (0x7DC720, E_POINTER) for a missing
+					// locomotor, here, below and in LocomotorIsHover; this
+					// powers nothing off, counts it as not moving and not
+					// Hover.
+					if constexpr (Fixes::Enabled) {
+						if (Locomotor != nullptr) {
+							Locomotor->Power_Off(); // ILocomotion slot 23
+						}
+					} else {
+						if (Locomotor == nullptr) {
+							ComSupport::Issue_Error(ComSupport::PointerError);
+						}
+						Locomotor->Power_Off();
 					}
 					return;
 				}
@@ -445,9 +460,15 @@ void UnitClass::UpdatePosition(int how)
 		where = Location;
 		CellClass * const ground = map.GetTargetCell(Point2D{where.X, where.Y});
 		LandType const land = ground->Land; // +0xEC
-		// Deliberate change: the original raises a COM error (E_POINTER)
-		// without a locomotor; here it counts as not moving.
-		bool const moving = Locomotor != nullptr && Locomotor->Is_Moving(); // ILocomotion slot 4
+		bool moving = false;
+		if constexpr (Fixes::Enabled) {
+			moving = Locomotor != nullptr && Locomotor->Is_Moving(); // FIX UnitPositionNoLocomotor (as above)
+		} else {
+			if (Locomotor == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+			}
+			moving = Locomotor->Is_Moving(); // ILocomotion slot 4
+		}
 		if (!moving && IsCellOccupied(ground, static_cast<FacingType>(-1), -1, nullptr, true) == 7 // slot 107
 			&& (!OnBridge || (ground->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0) // +0x140
 			&& !IsSinking) { // +0x3CD

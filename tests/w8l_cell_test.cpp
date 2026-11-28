@@ -26,6 +26,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "runtime/vectorclass.h"
 #include "scenario/scenarioclass.h"
@@ -409,12 +410,15 @@ void TestMarks()
 	cell.DisguiseSensors_RemOfHouse(5);
 	cell.DisguiseSensors_RemOfHouse(6);
 	Check("DisguiseSensors_RemOfHouse", cell.DisguiseSensorsOfHouses[5] == 0 && cell.DisguiseSensorsOfHouses[6] == 0xFFFF);
-	// Past the 24 counters nothing is counted here.
-	cell.Sensors_AddOfHouse(24);
-	cell.DisguiseSensors_AddOfHouse(24);
-	cell.Sensors_RemOfHouse(100);
-	cell.DisguiseSensors_RemOfHouse(100);
-	Check("the counters end at 24", cell.DisguiseSensorsOfHouses[0] == 0 && cell.BaseSpacerOfHouses == 0);
+	// Past the 24 counters nothing is counted under FIX CellSensorsAddBound
+	// and its kin (the executable counts in the fields that follow).
+	if constexpr (Fixes::Enabled) {
+		cell.Sensors_AddOfHouse(24);
+		cell.DisguiseSensors_AddOfHouse(24);
+		cell.Sensors_RemOfHouse(100);
+		cell.DisguiseSensors_RemOfHouse(100);
+		Check("the counters end at 24", cell.DisguiseSensorsOfHouses[0] == 0 && cell.BaseSpacerOfHouses == 0);
+	}
 }
 
 int Counted(int house, int x0, int y0, int x1, int y1)

@@ -27,6 +27,7 @@
 #include "movie/vqaclass.h"
 #include "movie/vqalibrary.h"
 #include "movie/vqaplayer.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "shell/msanim.h"
 
@@ -385,9 +386,11 @@ void TestMovie()
 
 void TestNoPicture()
 {
-	// A movie with no picture: at the end it is simply over; a null list
-	// is not looked at (deliberate guard).
-	MSVQAnim anim(Wstring("w21m_bare.vqa"), &Target, nullptr, false);
+	// A movie with no picture: at the end it is simply over. The
+	// executable reads a null list of others through null (FIX
+	// MSAnimNoOthers: not looked at); the default build gives an empty one.
+	DynamicVectorClass<MSAnim *> nobody;
+	MSVQAnim anim(Wstring("w21m_bare.vqa"), &Target, Fixes::Enabled ? nullptr : &nobody, false);
 	Hold(anim);
 	Check("bare: made", anim.Player != nullptr && anim.Image == nullptr);
 	if (anim.Player == nullptr) {

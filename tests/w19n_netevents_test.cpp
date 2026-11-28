@@ -35,6 +35,7 @@
 // VERIFIES 0x6475F0
 // VERIFIES 0x64A000
 // VERIFIES 0x649CA0
+#include "w24u_b_standins.h"
 #include "w19u_crcworld.h"
 #include "w19u_resultsworld.h"
 
@@ -59,6 +60,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
@@ -66,7 +68,9 @@
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 #include "ui/ownerdraw.h"
+#include "serial/winmodemclass.h"
 #include "ui/ui.h"
+#include "ui/wwmouseclass.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -768,14 +772,19 @@ void TestEvery128()
 	Check("128: the counts start over", session.ProcessTicks == 0 && session.ProcessFrames == 0 && NetQueue::MySent == 1);
 	Check("128: the wait between frames", Delivered == 1 && NetQueue::Timings[0].unknown_00 == 384 && Game::IsActive);
 
-	// A response of 0: the timeout at least 120; no frames counted gives 0.
+	// A response of 0: the timeout at least 120; no frames counted gives 0
+	// under the fix (the executable divides by zero; one frame here).
 	Fresh();
 	Unsorted::CurrentFrame = 128;
 	session.ProcessTicks = 50;
-	session.ProcessFrames = 0;
+	session.ProcessFrames = Fixes::Enabled ? 0 : 1;
 	Game::Process_Network_Events();
 	Check("128: the least timeout", manager.RetryDelta == 10 && manager.Timeout == 120);
-	Check("128: no frames counted", Built().size() == 1 && Built()[0].ProcessTime.Time == 0);
+	if constexpr (Fixes::Enabled) {
+		Check("128: no frames counted (fix)", Built().size() == 1 && Built()[0].ProcessTime.Time == 0);
+	} else {
+		Check("128: one frame counted", Built().size() == 1 && Built()[0].ProcessTime.Time == 50);
+	}
 
 	// An Internet game every 2,048 frames: the response times start over,
 	// not reset.
@@ -941,6 +950,12 @@ void TestModem()
 	modem.MaxPacketLen = 33;
 	modem.Connection = link;
 	modem.Connected = 1;
+	// The serial port object the game makes with the link
+	// (NullModemClass::Init): the service reads it unchecked (FIX
+	// NullModemServiceUnready). Over the default device it reads nothing.
+	WinModemClass port;
+	WinModemClass * const savedPort = WinModemClass::Instance;
+	WinModemClass::Instance = &port;
 	Fill_Out({Make(0, EventType::Ally, 3), Make(0, EventType::Ally, 3)});
 	EventClass::OutList.List[1][7] = 0x22;
 	Game::Process_Network_Events();
@@ -948,6 +963,7 @@ void TestModem()
 		&& NetQueue::Timings[0].unknown_00 == 50 && static_cast<unsigned char>(buffer[0]) == 0x19);
 	Check("modem: two packets", buffer[14] == 3 && buffer[15] == 0x22 && link->NumSendAck + link->NumSendNoAck == 2
 		&& Game::Network::FrameSyncCount == 2 && Built().size() == 2 && NetQueue::MySent == 2 && Sent_Count() == 0);
+	WinModemClass::Instance = savedPort;
 	modem.Connected = 0;
 	modem.Connection = nullptr;
 	delete link;
@@ -1009,6 +1025,17 @@ void TestDoList()
 
 int main()
 {
+	// A mouse, as the game always has (the wait's abort box calls it
+	// unchecked: FIX NetQueueAbortBoxNoMouse); made on the heap, since the
+	// display mode's change deletes it (Game::ChangeVideoMode).
+	if (WWMouseClass::Instance == nullptr) {
+		WWMouseClass::Instance = new WWMouseClass;
+	}
+	// The display already at the shell's size, so a game ended does not
+	// change the mode (ScenarioClass::ToggleDisplayMode): the default build
+	// makes the screens again through a video device the test has not.
+	GameOptionsClass::Instance.ShellWidth = DSurface::WindowBounds.Width;
+	GameOptionsClass::Instance.ShellHeight = DSurface::WindowBounds.Height;
 	static ScenarioClass scenario;
 	ScenarioClass * const savedScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &scenario;

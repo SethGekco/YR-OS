@@ -17,6 +17,8 @@
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "types/technotypeclass.h"
@@ -87,32 +89,9 @@ bool BridgeHeadAt(CellClass const * cell)
 	return (cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0; // +0x140, bit 8
 }
 
-// Whether the foot's locomotor is the jumpjet's: its class id through
-// IPersist (the holder assigned by 0x45A050's query and released by
-// 0x4B4D50) against {92612C46-F71F-11D1-AC9F-006008055BB5} (0x7E9AC0).
-// Deliberate change: the original raises a COM error (E_POINTER) for a
-// foot without a locomotor and for a locomotor without IPersist; here the
-// locomotor is then not the jumpjet's. The original holds the IPersist
-// reference until it returns; it is let go at once here (nothing in
-// between touches the locomotor's count).
-bool HasJumpjetLocomotor(FootClass const & foot)
-{
-	if (foot.Locomotor == nullptr) { // +0x674
-		return false;
-	}
-	LocomotionClass * persist = nullptr;
-	LocomotionClass * holder = foot.Locomotor;
-	LocomotionClass::AssignPersist(&persist, &holder);
-	bool jumpjet = false;
-	if (persist != nullptr) {
-		ClassID id;
-		persist->GetClassID(&id); // IPersist slot 3
-		ClassID const jumpjetClass{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
-		jumpjet = Platform_SameId(id, jumpjetClass);
-	}
-	LocomotionClass::ReleaseHolder(&persist);
-	return jumpjet;
-}
+// Whether the foot's locomotor is the jumpjet's (defined below
+// ApproachTarget, its caller).
+bool HasJumpjetLocomotor(FootClass const & foot);
 
 } // namespace
 
@@ -338,10 +317,23 @@ AbstractClass * FootClass::ApproachTarget(bool unknown)
 			CoordStruct const at = *Target->GetCoords(&scratch);
 			spot = *here->FindInfantrySubposition(&spot, at, false, false, true); // 0x481180
 			if (PlaneDistance(spot.X - theirs.X, spot.Y - theirs.Y) < apart) {
-				// Deliberate change: the original raises E_POINTER for a
-				// foot without a locomotor; here nothing moves.
-				if (!unknown && Locomotor != nullptr) {
-					Locomotor->Force_Immediate_Destination(spot); // ILocomotion slot 30
+				if (!unknown) {
+					bool move = true;
+					if constexpr (Fixes::Enabled) {
+						// FIX FootApproachNoLocomotor: the executable raises
+						// a COM error (0x7DC720) for a foot without a
+						// locomotor (E_POINTER, here and at the jumpjet test)
+						// and for a locomotor without IPersist; this moves
+						// nothing here and takes the locomotor as not the
+						// jumpjet's.
+						move = Locomotor != nullptr;
+					}
+					if (move) {
+						if (Locomotor == nullptr) {
+							ComSupport::Issue_Error(ComSupport::PointerError);
+						}
+						Locomotor->Force_Immediate_Destination(spot); // ILocomotion slot 30
+					}
 				}
 				found = true;
 			}
@@ -505,3 +497,47 @@ AbstractClass * FootClass::ApproachTarget(bool unknown)
 	}
 	return nullptr;
 }
+
+namespace {
+
+// Whether the foot's locomotor is the jumpjet's: its class id through
+// IPersist (the holder assigned by 0x45A050's query and released by
+// 0x4B4D50) against {92612C46-F71F-11D1-AC9F-006008055BB5} (0x7E9AC0).
+// The executable raises a COM error for a foot without a locomotor (E_POINTER),
+// a failed IPersist query other than E_NOINTERFACE (its HRESULT) and a
+// locomotor without IPersist (E_POINTER). The original holds the IPersist
+// reference until it returns; it is let go at once here (nothing in
+// between touches the locomotor's count).
+bool HasJumpjetLocomotor(FootClass const & foot)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX FootApproachNoLocomotor (as above)
+		if (foot.Locomotor == nullptr) { // +0x674
+			return false;
+		}
+	} else if (foot.Locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
+	LocomotionClass * persist = nullptr;
+	LocomotionClass * holder = foot.Locomotor;
+	long const asked = LocomotionClass::AssignPersist(&persist, &holder);
+	if constexpr (!Fixes::Enabled) {
+		if (static_cast<int>(asked) < 0 && asked != static_cast<long>(0x80004002u)) { // E_NOINTERFACE
+			ComSupport::Issue_Error(asked);
+		}
+		if (persist == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
+	}
+	bool jumpjet = false;
+	if (persist != nullptr) {
+		ClassID id;
+		persist->GetClassID(&id); // IPersist slot 3
+		ClassID const jumpjetClass{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+		jumpjet = Platform_SameId(id, jumpjetClass);
+	}
+	LocomotionClass::ReleaseHolder(&persist);
+	return jumpjet;
+}
+
+} // namespace

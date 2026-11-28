@@ -1,5 +1,7 @@
 #include "unit/unitclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -165,17 +167,26 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 				if (Type->DeploysInto->GetFoundationWidth() > 2 || Type->DeploysInto->GetFoundationHeight(false) > 2) { // 0x45EC90, 0x45ECA0
 					corner = corner + Unsorted::AdjacentCell[7]; // 0x89F6A4, word by word
 				}
-				// Lifted off the map for the question. Deliberate change:
-				// without a locomotor the executable raises E_POINTER; here
-				// the locomotor's marks are skipped.
+				// Lifted off the map for the question; without a locomotor
+				// the executable raises E_POINTER (0x7DC720).
+				// FIX UnitMouseNoLocomotor: the executable raises a COM error
+				// (E_POINTER) for a missing locomotor, here and when asking
+				// whether a transport is moving; this skips the locomotor's
+				// marks and counts the transport as not moving.
 				self->Mark(MarkType::Up); // slot 73
-				if (Locomotor != nullptr) { // +0x674
+				bool marks = true;
+				if constexpr (Fixes::Enabled) {
+					marks = Locomotor != nullptr;
+				} else if (Locomotor == nullptr) { // +0x674
+					ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+				}
+				if (marks) {
 					Locomotor->Mark_All_Occupation_Bits(MarkType::Up); // ILocomotion slot 39
 				}
 				if (!Type->DeploysInto->CanPlaceHere(&corner, nullptr)) { // slot 42
 					action = 0x1E;
 				}
-				if (Locomotor != nullptr) {
+				if (marks) {
 					Locomotor->Mark_All_Occupation_Bits(MarkType::Down);
 				}
 				self->Mark(MarkType::Down);
@@ -263,10 +274,15 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 		if (object != this && type != nullptr && type->Passengers > 0) {
 			bool moving = false;
 			if (object != nullptr && (object->AbstractFlags & static_cast<unsigned>(AbstractFlag::Foot)) != 0) {
-				// Deliberate change: the executable raises E_POINTER for a
-				// foot without a locomotor; here it is not moving.
 				LocomotionClass * const locomotor = static_cast<FootClass const *>(object)->Locomotor; // +0x674
-				moving = locomotor != nullptr && locomotor->Is_Moving(); // ILocomotion slot 4
+				if constexpr (Fixes::Enabled) {
+					moving = locomotor != nullptr && locomotor->Is_Moving(); // FIX UnitMouseNoLocomotor (as above)
+				} else {
+					if (locomotor == nullptr) {
+						ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+					}
+					moving = locomotor->Is_Moving(); // ILocomotion slot 4
+				}
 			}
 			if (moving) {
 				action = 0x1F;

@@ -1,5 +1,7 @@
 #include "session/multimission.h"
 
+#include "runtime/fixes.h"
+
 #include "file/ccfileclass.h"
 #include "file/rawfileclass.h"
 #include "ini/cciniclass.h"
@@ -43,8 +45,14 @@ bool MultiMission::Allows_Players(int count) const
 // gamemd 0x69ACC0 MultiMission::First_Players() const (?)
 int MultiMission::First_Players() const
 {
-	// Deliberate: 0 without a list (the executable reads through it).
-	return Players.Items != nullptr ? Players.Items[0] : 0; // +0x18C
+	if constexpr (Fixes::Enabled) {
+		// FIX MultiMissionNoPlayers: the executable reads the first item
+		// unchecked (through null without a list); this answers 0.
+		if (Players.Items == nullptr) {
+			return 0;
+		}
+	}
+	return Players.Items[0]; // +0x18C
 }
 
 // gamemd 0x69ACD0 MultiMission::Set_Description(wchar_t const *) (?)
@@ -62,15 +70,22 @@ void MultiMission::Set_Description(WideChar const * text)
 		Description[0x2B] = 0; // +0x56
 		return;
 	}
-	// wcscpy (0x7CA489) of the string table's text. Deliberate guard: a text
-	// longer than the field is cut at its end (the original copies on into
-	// FileName).
+	// wcscpy (0x7CA489) of the string table's text, unbounded: a text
+	// longer than the field copies on into FileName.
 	WideChar const * const fallback = StringTable::LoadString("MSG:NoDescription", nullptr, "D:\\ra2mdpost\\Session.CPP", 0xB1D); // 0x734E60; 0x83F4B8
-	std::size_t i = 0;
-	for (; i < 0x2B && fallback[i] != 0; ++i) {
-		Description[i] = fallback[i];
+	std::size_t limit = static_cast<std::size_t>(-1);
+	if constexpr (Fixes::Enabled) {
+		// FIX MultiMissionDescriptionBound: the executable wcscpy's the
+		// string table's text unbounded (a longer one runs on into
+		// FileName); this cuts it at the field's end.
+		limit = 0x2B;
 	}
-	Description[i] = 0;
+	WideChar * const out = Description; // +0x00
+	std::size_t i = 0;
+	for (; i < limit && fallback[i] != 0; ++i) {
+		out[i] = fallback[i];
+	}
+	out[i] = 0;
 }
 
 // gamemd 0x69AD80 MultiMission::Set_Digest(char const *) (?)
@@ -100,8 +115,9 @@ bool MultiMission::Allows_Mode(Wstring const & mode) const
 
 namespace {
 
-// A bounded copy for the unbounded strcpy / strcat of the executable: the
-// text stops at the field's end (`size` bytes with the NUL).
+// The constructor's strcpy / strcat, unbounded in the executable; under
+// FIX MultiMissionFileNameBound the text stops at the field's end (`size`
+// bytes with the NUL).
 void CopyBounded(char * field, std::size_t size, char const * text)
 {
 	std::size_t i = 0;
@@ -153,8 +169,17 @@ MultiMission::MultiMission(CCINIClass & ini, char const * section)
 		return;
 	}
 
-	CopyBounded(FileName, sizeof(FileName), section); // strcpy
-	AppendBounded(FileName, sizeof(FileName), ".MAP"); // strcat; 0x82DF18
+	if constexpr (Fixes::Enabled) {
+		// FIX MultiMissionFileNameBound: the executable strcpy's the
+		// section's name and strcat's ".MAP" unbounded into the 0x104
+		// bytes of FileName (a longer name runs on into Digest); this
+		// stops at the field's end.
+		CopyBounded(FileName, sizeof(FileName), section);
+		AppendBounded(FileName, sizeof(FileName), ".MAP");
+	} else {
+		std::strcpy(FileName, section); // +0x58
+		std::strcat(FileName, ".MAP"); // 0x82DF18
+	}
 
 	// INIClass::Is_Present inlined with a constant key: only its GetEntry
 	// branch is reached.
@@ -243,7 +268,13 @@ char * ReadPart(CCFileClass & file, int percent, bool fromEnd, int * length)
 	if (block == nullptr) {
 		return nullptr;
 	}
-	std::memset(block, 0, static_cast<std::size_t>(size) + 1);
+	if constexpr (Fixes::Enabled) {
+		// FIX MapHeaderPartZeroed (Read_Map_Header 0x6994F0): the
+		// executable leaves a part's bytes past a short read as the
+		// allocator gave them (garbage C++ cannot reproduce); this zeroes
+		// the block first.
+		std::memset(block, 0, static_cast<std::size_t>(size) + 1);
+	}
 	if (fromEnd) {
 		file.Seek(-size, FileSeekMode::End); // 0x473BA0
 	} else {
@@ -304,7 +335,11 @@ void MultiMission::Read_Map_Header(char const * file, WideChar * name, char * di
 		int size = 0;
 		tail = ReadPart(map, percent, true, &size);
 		if (tail == nullptr) {
-			::operator delete(head); // deliberate: the original leaks it
+			if constexpr (Fixes::Enabled) {
+				// FIX MapHeaderLeak: the executable returns here without
+				// freeing the first part (a leak each time); this frees it.
+				::operator delete(head);
+			}
 			return;
 		}
 		if (std::strstr(tail, "[Digest]") != nullptr) { // 0x83F440

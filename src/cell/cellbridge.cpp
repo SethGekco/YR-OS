@@ -11,6 +11,7 @@
 #include "object/objectclass.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/randomizer.h"
@@ -65,11 +66,18 @@ void CellClass::BlowUpBridge()
 	at.Y = jitter(at.Y);
 	// Every second time a piece of metallic debris as well.
 	if (FPU::Chop_Multiply(random.RandomRanged(0, 0x7FFFFFFE), RandomScale) < 0.5) {
-		// Deliberate: with an empty debris list nothing is drawn or made
-		// (the original picks from the empty list).
-		if (rules.MetallicDebris.Count > 0 && GameNewWorks<AnimClass>) { // +0x14C
-			int const pick = random.RandomRanged(0, rules.MetallicDebris.Count - 1);
-			GameNew<AnimClass>(rules.MetallicDebris.Items[pick], at, 0, 1, 0x600u, 0, false);
+		// The executable picks from the list unchecked: an empty debris
+		// list is read past (a draw of 0 to -1).
+		bool debris = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX BridgeDebrisEmptyList: the executable draws a piece from
+			// an empty MetallicDebris list and reads past it (a stale or
+			// null type for the animation); this draws and makes nothing.
+			debris = rules.MetallicDebris.Count > 0; // +0x14C
+		}
+		if (debris && GameNewWorks<AnimClass>) {
+			int const pick = random.RandomRanged(0, rules.MetallicDebris.Count - 1); // +0x14C
+			GameNew<AnimClass>(rules.MetallicDebris.Items[pick], at, 0, 1, 0x600u, 0, false); // +0x140
 		}
 	}
 	if (GameNewWorks<AnimClass>) {

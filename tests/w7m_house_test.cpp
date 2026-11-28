@@ -23,6 +23,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 
 #include <cstdio>
@@ -240,21 +241,33 @@ void TestRespawnStartingForces()
 
 	house->AddStartingUnit(&first, CellStruct{5, 6});
 	house->AddStartingUnit(&second, CellStruct{7, 8});
-	house->AddStartingUnit(&other, CellStruct{5, 6});
-	house->AddStartingUnit(&objects, CellStruct{5, 6});
-	house->AddStartingUnit(&empty, CellStruct{9, 9}); // a cell the map does not have
+	if constexpr (Fixes::Enabled) {
+		// (The executable calls ForceCreate through null for these: a type
+		// of another kind, an object that is no techno, nothing made.)
+		house->AddStartingUnit(&other, CellStruct{5, 6});
+		house->AddStartingUnit(&objects, CellStruct{5, 6});
+		house->AddStartingUnit(&empty, CellStruct{9, 9}); // a cell the map does not have
+	}
 	sequence = 0;
 	house->RespawnStartingForces();
 
-	Check("RespawnStartingForces: last entry first", empty.Order == 1 && objects.Order == 2 && second.Order == 3 && first.Order == 4 && other.Asked == 0);
+	if constexpr (Fixes::Enabled) {
+		Check("RespawnStartingForces: last entry first (fix)", empty.Order == 1 && objects.Order == 2 && second.Order == 3
+			&& first.Order == 4 && other.Asked == 0);
+	} else {
+		Check("RespawnStartingForces: last entry first", second.Order == 1 && first.Order == 2);
+	}
 	Check("RespawnStartingForces: made for this house", first.LastOwner == house.get() && second.LastOwner == house.get());
 	// The centre of cell (5, 6) on the ground: 5 * 256 + 128, 6 * 256 + 128.
 	Check("RespawnStartingForces: placed at the centre of its cell", placed.ForceCreates == 1 && placed.LastForceCreate.X == 1408
 		&& placed.LastForceCreate.Y == 1664 && placed.LastForceCreate.Z == 0 && placed.UnInits == 0);
 	Check("RespawnStartingForces: one that cannot be placed goes away", refused.ForceCreates == 1 && refused.LastForceCreate.X == 1920
 		&& refused.LastForceCreate.Y == 2176 && refused.UnInits == 1);
-	Check("RespawnStartingForces: a type of another kind makes nothing", unasked.ForceCreates == 0 && unasked.UnInits == 0);
-	Check("RespawnStartingForces: the entries stay", house->StartingUnits.Count == 5);
+	if constexpr (Fixes::Enabled) {
+		Check("RespawnStartingForces: a type of another kind makes nothing (fix)", unasked.ForceCreates == 0
+			&& unasked.UnInits == 0);
+	}
+	Check("RespawnStartingForces: the entries stay", house->StartingUnits.Count == (Fixes::Enabled ? 5 : 2));
 	house->ClearStartingUnits();
 }
 

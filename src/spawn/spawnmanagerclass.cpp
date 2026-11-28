@@ -44,6 +44,7 @@ bool SpawnManagerClass::UpdateTarget()
 	return false;
 }
 
+#include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "types/technotypeclass.h"
 
@@ -215,11 +216,18 @@ void SpawnManagerClass::UnlinkPointer(AbstractClass * object)
 		if (object != static_cast<AbstractClass *>(node->Unit)) {
 			continue;
 		}
-		// Deliberate change: a null `object` (with both targets set)
-		// matches an empty node here and the executable then reads the
-		// health of a null unit. Such a node is treated as lost again.
-		if (node->Unit != nullptr && node->Unit->Health > 0 && !node->Unit->IsKamikaze
-			&& node->IsSpawnMissile != 1) {
+		// A null `object` (with both targets set) matches an empty node
+		// here, and the health of the null unit is read.
+		bool alive = false;
+		if constexpr (Fixes::Enabled) {
+			// FIX SpawnUnlinkNullUnit: the executable reads the matched
+			// node's unit unchecked (a null `object` matches an empty
+			// node); this treats such a node as lost again.
+			alive = node->Unit != nullptr && node->Unit->Health > 0;
+		} else {
+			alive = node->Unit->Health > 0;
+		}
+		if (alive && !node->Unit->IsKamikaze && node->IsSpawnMissile != 1) {
 			return;
 		}
 		node->Unit = nullptr;
@@ -512,10 +520,17 @@ void SpawnManagerClass::Update()
 			// The launch point: the carrier's FLH (slot 44) for weapon 1
 			// when weapon 0 is no Spawner, else for weapon 0; from
 			// SecondSpawnOffset while the burst index is odd; 10 leptons
-			// up. Deliberate change: the original reads weapon 0's type
-			// unchecked; none counts as no Spawner.
+			// up. Weapon 0's type is read unchecked.
 			WeaponTypeClass const * const weapon = Owner->GetWeapon(0)->WeaponType;
-			int const flh = (weapon == nullptr || !weapon->Spawner) ? 1 : 0; // +0x131
+			int flh = 0;
+			if constexpr (Fixes::Enabled) {
+				// FIX SpawnLaunchNoWeapon: the executable reads weapon 0's
+				// Spawner unchecked (through null without a weapon 0); this
+				// counts none as no Spawner.
+				flh = (weapon == nullptr || !weapon->Spawner) ? 1 : 0;
+			} else {
+				flh = !weapon->Spawner ? 1 : 0; // +0x131
+			}
 			CoordStruct base{0, 0, 0};
 			if (Owner->CurrentBurstIndex != 0) {
 				base = Owner->GetTechnoType()->SecondSpawnOffset; // +0xDB0
@@ -624,12 +639,16 @@ void SpawnManagerClass::Update()
 				break;
 			}
 			// A new spawn for the carrier's house (type slot 35; slot 15).
-			// Deliberate change: the original goes on with a null object
-			// (a failed allocation) and crashes; here the node stays dead
-			// and asks again on the next update.
+			// A failed allocation goes on with a null object.
 			AircraftClass * const spawn = static_cast<AircraftClass *>(SpawnType->CreateObject(Owner->GetOwningHouse()));
-			if (spawn == nullptr) {
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX SpawnCreateFailed: the executable goes on with the
+				// new spawn unchecked (through null when the allocation
+				// fails); this leaves the node dead to ask again on the
+				// next update.
+				if (spawn == nullptr) {
+					break;
+				}
 			}
 			node->Unit = spawn;
 			node->IsSpawnMissile = (SpawnType == rules->V3Rocket.Type || SpawnType == rules->DMisl.Type // +0x4E0, +0x514

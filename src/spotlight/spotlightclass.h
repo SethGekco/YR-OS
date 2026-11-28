@@ -38,22 +38,24 @@ public:
 	// darkens all three to c * (256 - a) >> 8; else with any of 2, 4, 8
 	// each channel whose flag is clear (2 red, 4 green, 8 blue) becomes
 	// c * (256 + a) >> 8 held to 255 and the others stay; else all three
-	// do. Both surfaces are unlocked after (slot 24). Deliberate guard:
-	// without DSurface::Temp, with a picture index outside the 74 or a
-	// picture that is not made, nothing is drawn (the original calls
-	// through a null or a stray pointer).
+	// do. Both surfaces are unlocked after (slot 24). Without
+	// DSurface::Temp, with a picture index outside the 74 or a picture
+	// that is not made, the executable calls through a null or a stray
+	// pointer (the fix SpotlightPictureBound draws nothing; a radius
+	// outside the scale table, read past it, too: SpotlightRadiusBound).
 	void Draw();
 
 	// (?) Update for every spotlight, the last first (the count is read
 	// once; a spotlight that goes leaves the ones before it in place).
-	// Update's body is inlined in the executable. Deliberate guard: a
-	// null entry (whose radius the original reads and writes before its
-	// null test) is passed over. Named by behavior.
+	// Update's body is inlined in the executable. A null entry's radius is
+	// read and written before the executable's null test (the body,
+	// spotlightclass.cpp, is the lower range's; its guard is that range's
+	// to make a FIX). Named by behavior.
 	static void UpdateAll();
 
 	// Draw for every spotlight, the last first (the count is read once).
-	// Deliberate guard: a null entry (the original calls Draw on it) is
-	// passed over.
+	// A null entry has Draw called on it (the fix
+	// SpotlightDrawAllNullEntry passes it over).
 	static void DrawAll();
 
 	// (?) Frees the drawing cache: the buffer DrawBuffer (plain operator

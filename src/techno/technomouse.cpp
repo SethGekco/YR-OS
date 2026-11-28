@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "bomb/bombclass.h"
 #include "building/buildingclass.h"
@@ -304,10 +305,17 @@ int TechnoClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) c
 	TechnoTypeClass * const technoType = GetTechnoType();
 	int const weaponIndex = SelectWeapon(const_cast<ObjectClass *>(object)); // slot 185
 	if (object->IsSurfaced()) { // slot 31
-		// Deliberate guard: the executable reads the weapon slot without a
-		// check; a null slot (only for index -1) is no weapon here.
+		// The weapon slot is read without a check.
 		WeaponStruct const * const slot = const_cast<TechnoClass *>(this)->GetWeapon(weaponIndex); // slot 254
-		WeaponTypeClass const * const weapon = slot != nullptr ? slot->WeaponType : nullptr;
+		WeaponTypeClass const * weapon = nullptr;
+		if constexpr (Fixes::Enabled) {
+			// FIX MouseOverNullWeaponSlot: the executable reads the weapon
+			// slot unchecked (through null for index -1); this takes a
+			// null slot as no weapon.
+			weapon = slot != nullptr ? slot->WeaponType : nullptr;
+		} else {
+			weapon = slot->WeaponType;
+		}
 
 		// Whether a disguise could not fool this object's house anyway:
 		// [General] AttackCursorOnDisguise, a PermaDisguise type, or a

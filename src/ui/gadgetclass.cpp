@@ -1,6 +1,7 @@
 #include "ui/gadgetclass.h"
 
 #include "game/gameoptionsclass.h"
+#include "runtime/fixes.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
 
@@ -189,11 +190,13 @@ GadgetClass::~GadgetClass()
 	if (this == Focused) {
 		Focused = nullptr;
 	}
-	// Deliberate: the original leaves Hovered (0x8B3E94) alone, and the
-	// next Input tells the freed gadget OnMouseLeave; here it is forgotten
-	// (nothing is told).
-	if (this == Hovered) {
-		Hovered = nullptr;
+	// The original leaves Hovered (0x8B3E94) alone, and the next Input
+	// tells the freed gadget OnMouseLeave.
+	if constexpr (Fixes::Enabled) {
+		// FIX GadgetHoveredFreed: the executable leaves Hovered on the freed gadget and the next Input calls its OnMouseLeave through freed memory; C++ cannot reproduce what that call reaches (the default keeps the dangling pointer); this forgets the gadget (nothing is told).
+		if (this == Hovered) {
+			Hovered = nullptr;
+		}
 	}
 	// LinkClass::~LinkClass (0x5565A0) follows: the base destructor.
 }

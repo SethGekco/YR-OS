@@ -59,10 +59,14 @@
 #include "winsock/udpinterfaceclass.h"
 #include "winsock/winsockinterfaceclass.h"
 #include "ui/dialogshims.h"
+#include "ui/netshare.h"
 #include "ui/ui.h"
 #include "w20w_chatlist.h"
 #include "w20w_strings.h"
+#include "w13s_ddraw.h"
 #include "w21w_fakes.h"
+#include "w24m_g1_standins.h" // a glyphless game font (FIX ChatTextFontNull)
+#include "w24u_b_standins.h" // the dialog scale's measure (FIX ScaleControlZeroBase), an input manager
 #include "w22w_box.h"
 #include "wol/eventsinks.h"
 #include "wol/gamestart.h"
@@ -288,9 +292,23 @@ void TestProc()
 	dialogs = saved;
 }
 
+// An interface counting the broadcast addresses forgotten (slot 12) and
+// added (slot 11): the executable calls them unchecked (FIX
+// WOLSessionPlayersNullInterface).
+struct Broadcasts : WinsockInterfaceClass
+{
+	int Forgets = 0;
+	int Adds = 0;
+	void Slot_11(char const *, unsigned short) override { ++Adds; }
+	void Slot_12() override { ++Forgets; }
+};
+
 void TestUsersToSession()
 {
 	Players(3, 1);
+	auto * const broadcasts = new Broadcasts; // 0x3F000-odd bytes: not on the stack
+	WinsockInterfaceClass * const savedInterface = WinsockInterfaceClass::Instance;
+	WinsockInterfaceClass::Instance = broadcasts;
 	W21w::NetUtil net;
 	net.Averages[0x0A000001u] = 120;
 	net.Averages[0x0A000002u] = -5;
@@ -298,6 +316,10 @@ void TestUsersToSession()
 	session.MPlayerCount = 7;
 	WOL::PingTimes[0] = 99;
 	WOL::User_List_To_Session_Players();
+	WinsockInterfaceClass::Instance = savedInterface;
+	Check("users: the broadcast addresses forgotten, then one per other node", broadcasts->Forgets == 1
+		&& broadcasts->Adds == NodeNameType::Array.Count - 1);
+	delete broadcasts;
 	Check("users: three players", session.MPlayerCount == 3);
 	Check("users: pings (negative 0, [0] kept)", WOL::PingTimes[0] == 99 && WOL::PingTimes[1] == 120
 		&& WOL::PingTimes[2] == 0 && net.AverageAsks == std::vector<unsigned long>{0x0A000001ul, 0x0A000002ul});
@@ -594,8 +616,9 @@ struct StartSeams
 		ipx.IPXStatus = 0;
 		ipx.Listening = 0;
 		SessionClass::Instance.unknown_2E14 = 0;
-		SessionClass::Instance.PlayerRowNodes[0] = nullptr;
-		SessionClass::Instance.PlayerRowNodes[1] = nullptr;
+		for (NodeNameType *& row : SessionClass::Instance.PlayerRowNodes) {
+			row = nullptr;
+		}
 		SessionClass::Instance.MultiMission.Clear();
 		std::remove("GUEST.MAP");
 	}
@@ -610,6 +633,12 @@ struct StartSeams
 		session.unknown_2C14[1] = 0x0B; // the host's side connected
 		session.PlayerRowNodes[0] = &Nodes[0];
 		session.PlayerRowNodes[1] = &Nodes[1];
+		// The other rows hold the open placeholder: the ports' allocation
+		// compares each row's name with a player's, reading an empty row's
+		// through null (FIX AllocatePortsEmptyRow).
+		for (int row = 2; row < 8; ++row) {
+			session.PlayerRowNodes[row] = NetShare::OpenSlot;
+		}
 		IPXManagerClass & ipx = IPXManagerClass::Instance;
 		if (global != nullptr && ipx.GlobalChannel == global) {
 			delete global;
@@ -680,12 +709,22 @@ bool Pregamed()
 		&& (EventClass::SpecialFlags & 0xC0u) == 0xC0u;
 }
 
+// The lobby's interface FreshStart lends: the UDP one Init_Network
+// leaves. The start discards its buffers unchecked (FIX
+// WOLStartGameNullInterface), and the ports' allocation calls UDP slots on
+// whatever interface there is (FIX AllocatePortsUdpSlots).
+WinsockInterfaceClass * LobbyInterface = nullptr;
+
 void FreshStart()
 {
 	SessionClass & session = SessionClass::Instance;
 	// In the lobby, as NetShare::Init_Network leaves the session: the idle
 	// work then leaves the global channel to the negotiation.
 	session.InLobby = true;
+	if (WinsockInterfaceClass::Instance == nullptr) {
+		WinsockInterfaceClass::Instance = new UDPInterfaceClass;
+	}
+	LobbyInterface = WinsockInterfaceClass::Instance;
 	session.Config.ScenarioIndex = 6;
 	session.MPlayerCount = -1;
 	ScenarioClass::Instance->TechLevel = -1;
@@ -746,7 +785,8 @@ void TestStartGuest()
 	Check("guest: statistics cleared, options, frame", session.MPStats[3].Resends == 0 && RouteServer::Port == 1237
 		&& GameOptionsClass::Instance.GameSpeed == 2 && Unsorted::CurrentFrame == 0);
 	Check("guest: clan squads", std::strcmp(WOL::Squad1, "Me,") == 0 && std::strcmp(WOL::Squad2, "Host,") == 0);
-	Check("guest: started", Pregamed() && WinsockInterfaceClass::Instance == nullptr && chat.Leaves == 1
+	Check("guest: started, the lobby's interface kept", Pregamed() && WinsockInterfaceClass::Instance == LobbyInterface
+		&& chat.Leaves == 1
 		&& WOL::ChatMuted && !WOL::StartRequested && !WOL::StartingGame
 		&& WOL::ChatHeld == 0); // cleared by the paths' check (0x7947B0)
 	Check("guest: EV_STARTGAME", Events == std::vector<void *>{WOL::Events[WOL::EventStartGame]});
@@ -864,10 +904,30 @@ void TestStartFails()
 	UI::TopDialog = &Top;
 }
 
+// The seven placeholders, named so that no player matches (FindNode
+// compares a name with each first; the executable reads their names
+// through null without them).
+NodeNameType Placeholders[7] = {};
+
+void Set_Placeholders(bool on)
+{
+	char16_t const * const names[7] = {u"<open>", u"<closed>", u"<easy>", u"<normal>", u"<hard>", u"<waiting>",
+		u"<observer>"};
+	NodeNameType ** const slots[7] = {&NetShare::OpenSlot, &NetShare::ClosedSlot, &NetShare::EasyAISlot,
+		&NetShare::NormalAISlot, &NetShare::HardAISlot, &NetShare::WaitingSlot, &NodeNameType::OpenObserverSlot};
+	for (int i = 0; i < 7; ++i) {
+		for (int c = 0; names[i][c] != 0; ++c) {
+			Placeholders[i].Name[c] = names[i][c];
+		}
+		*slots[i] = on ? &Placeholders[i] : nullptr;
+	}
+}
+
 } // namespace
 
 int main()
 {
+	Set_Placeholders(true);
 	W20wStrings::Scope strings({
 		{"TXT_TALK_REPORTED_PROBLEM", u"%s reported"},
 		{"TXT_TALK_LOCAL_PROBLEM", u"no link to %s"},
@@ -912,12 +972,30 @@ int main()
 		TestMarks();
 		TestProc();
 		TestUsersToSession();
-		TestPreview();
+		{
+			// Check_Preview_Mode makes the session's players, calling the
+			// interface unchecked (FIX WOLSessionPlayersNullInterface).
+			W21w::NetUtil net; // asked each player's ping unchecked (FIX WOLSessionPlayersNullNetUtil)
+			// The preview's surface made through DirectDraw unchecked (FIX
+			// DSurfaceNoDirectDraw): one that makes none.
+			FakeDirectDraw directDraw;
+			Platform::IDirectDraw * const savedDirectDraw = Platform::DirectDraw;
+			Platform::DirectDraw = &directDraw;
+			auto * const broadcasts = new Broadcasts;
+			WinsockInterfaceClass * const savedInterface = WinsockInterfaceClass::Instance;
+			WinsockInterfaceClass::Instance = broadcasts;
+			TestPreview();
+			WinsockInterfaceClass::Instance = savedInterface;
+			delete broadcasts;
+			Platform::DirectDraw = savedDirectDraw;
+		}
 		TestReports();
 		TestStartGuest();
 		TestStartHost();
 		TestStartDefaults();
 		TestStartFails();
+		delete WinsockInterfaceClass::Instance; // the lobby's (FreshStart)
+		WinsockInterfaceClass::Instance = nullptr;
 	}
 	ScenarioClass::Instance = savedScenario;
 	if (chdir("..") != 0) {
@@ -937,6 +1015,7 @@ int main()
 	NodeNameType::Array.Clear();
 	WOL::Users.Clear();
 	InitialValues::g_b73e40 = Wstring();
+	Set_Placeholders(false);
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

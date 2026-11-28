@@ -7,6 +7,7 @@
 #include "map/mapclass.h"
 #include "mapseed/mapseedrandom.h"
 #include "mapseed/rmgcells.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/priorityqueue.h"
@@ -742,17 +743,24 @@ bool MapSeedClass::SeedLake(CellStruct * at)
 		return false;
 	}
 	int const capacity = room * 2 + 2 > 100 ? room * 2 + 2 : 100;
-	// The nodes and the heap. Deliberate change: the original writes a node
-	// for every cell it queues into a block of `capacity`, past it when
-	// more are queued (a write outside the block); here the nodes are added
-	// as needed and never move, so what the original does whenever it
-	// stays inside its block is unchanged.
-	std::deque<PriorityQueueNode> nodes(static_cast<std::size_t>(capacity));
-	auto const nodeAt = [&](int index) {
-		while (static_cast<std::size_t>(index) >= nodes.size()) {
-			nodes.emplace_back();
+	// The nodes and the heap: a node is written for every cell queued into
+	// a block of `capacity`, past it when more are queued.
+	std::vector<PriorityQueueNode> nodes(static_cast<std::size_t>(capacity)); // operator new, one block
+	std::deque<PriorityQueueNode> moreNodes; // only under the fix
+	auto const nodeAt = [&](int index) -> PriorityQueueNode * {
+		if constexpr (Fixes::Enabled) {
+			// FIX MapSeedLakeNodeBound: the executable writes the nodes past
+			// its block once more cells are queued than it holds (a write
+			// outside the block); this adds them as needed where they never
+			// move, so whatever stays inside the block is unchanged.
+			if (index >= capacity) {
+				while (moreNodes.size() <= static_cast<std::size_t>(index - capacity)) {
+					moreNodes.emplace_back();
+				}
+				return &moreNodes[static_cast<std::size_t>(index - capacity)];
+			}
 		}
-		return &nodes[static_cast<std::size_t>(index)];
+		return nodes.data() + index; // unchecked, past the block as in the executable
 	};
 	PriorityQueueClass * const queue = NewQueue(capacity);
 	auto const release = [&]() {

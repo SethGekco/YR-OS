@@ -13,6 +13,7 @@
 // so MapClass::DamageArea answers Missed at once.
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -272,6 +273,7 @@ void TestTemporal()
 	Flier flier(AbstractType::Infantry);
 	Stand(flier, hostile, Centre(6, 6));
 	flier.TypePtr = &warpable;
+	LentLocomotor lent(walker, flier); // the detonation asks their layers
 	TypedFakeBullet bullet;
 	Ready(bullet, Centre(6, 6));
 	bullet.WH = &warp;

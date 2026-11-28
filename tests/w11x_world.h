@@ -9,6 +9,7 @@
 #include "w10a_world.h"
 #include "w15a_peek.h"
 #include "w15g_tabstage.h"
+#include "w15l_radartiles.h"
 #include "w19g_view.h"
 
 #include "animtype/animtypeclass.h"
@@ -188,8 +189,10 @@ struct Seams
 		// (RadarClass::sub_654650, 0x654650, is converted since wave 13b,
 		// the picture maker it calls, 0x6547C0, since wave 15g; the cells it
 		// colours ask CellClass::GetRadarColors, 0x47C060, converted since
-		// wave 15b: the world's cells have no tile and no clear tile is
-		// listed, so each shows the missing piece's grey. The foundation
+		// wave 15b: the world's cells have no tile, and the clear tile lent
+		// here (RadarGround) has no picture for its piece, so each shows the
+		// missing piece's grey; the executable reads the tile type and its
+		// file unchecked, so a world without tiles would fault there. The foundation
 		// layout after it, 0x6563B0, is converted since wave 14b.)
 		// The message pump the input manager's DoSomething (0x54F720,
 		// converted in wave 12b) runs twice (0x5D4D50, converted in wave
@@ -249,6 +252,11 @@ struct Seams
 	}
 
 	std::vector<std::unique_ptr<Pending::Handler>> Guards;
+	// The clear tile for the radar's colours (see the constructor).
+	struct MissingGround : W15l::RadarTiles
+	{
+		MissingGround() { ClearMissing(); }
+	} RadarGround;
 	W15gTabStage Tab;
 	W19gView::Stage View;
 	std::unique_ptr<W15aPeek::Queue> Peek;

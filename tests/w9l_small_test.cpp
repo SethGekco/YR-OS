@@ -33,6 +33,7 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "platform/cpu.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/math.h"
 
 #include <cstdint>
@@ -93,7 +94,10 @@ int main()
 		Check("DisguiseSensors_InclHouse: a counter above 0", cell.DisguiseSensors_InclHouse(5));
 		Check("DisguiseSensors_InclHouse: a counter of 0", !cell.DisguiseSensors_InclHouse(6));
 		Check("DisguiseSensors_InclHouse: the counter is a signed word", !cell.DisguiseSensors_InclHouse(7));
-		Check("DisguiseSensors_InclHouse: past the 24 counters", !cell.DisguiseSensors_InclHouse(24));
+		if constexpr (Fixes::Enabled) {
+			// FIX CellDisguiseInclBound (the executable reads the next field).
+			Check("DisguiseSensors_InclHouse: past the 24 counters", !cell.DisguiseSensors_InclHouse(24));
+		}
 
 		cell.Land = LandType::Tiberium;
 		Check("IsTiberiumLand: ore", cell.IsTiberiumLand());

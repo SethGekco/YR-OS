@@ -12,6 +12,7 @@
 #include "parasite/parasiteclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
@@ -628,9 +629,14 @@ bool TeleportLocomotionClass::Process()
 		int const distance = FPU::Ftol(Math::sqrt(dx * dx + dz * dz + dy * dy)); // 0x4CAC40; 0x7C5F00
 		Timer.Start(0);
 		if (chrono.Trigger) {
-			// A zero factor faults (integer division) in the executable;
-			// here the time stays 0 (a deliberate change).
-			if (chrono.DistanceFactor != 0) {
+			bool divide = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX TeleportNoDistanceFactor: the executable divides the
+				// distance by a ChronoDistanceFactor of 0 (an integer divide
+				// fault, 0x7194E3); this leaves the time at 0.
+				divide = chrono.DistanceFactor != 0;
+			}
+			if (divide) {
 				Timer.Start(distance / chrono.DistanceFactor);
 			}
 		}

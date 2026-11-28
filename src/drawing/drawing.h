@@ -159,8 +159,9 @@ bool RestoreRect(Surface * surface, RectangleStruct const & rect, Buffer const &
 // in from the top left. The others draw the bottom and right edges in the
 // second, the top and left edges in the third (slot 12; each edge from X
 // to X + Width or Y to Y + Height inclusive), then the bottom-left and
-// top-right corners in the fourth (slot 9). Deliberate change: a style
-// outside 0 to 5 reads past the executable's table; here nothing is
-// drawn. A __fastcall in the executable (`rect` in ECX, `style` in EDX).
+// top-right corners in the fourth (slot 9). A style outside 0 to 5 reads
+// past the executable's table; drawbox.cpp (the lower range's body) draws
+// nothing there, a guard that range is to make a FIX. A __fastcall in the
+// executable (`rect` in ECX, `style` in EDX).
 // Named by behavior (TS's dialog code calls it Draw_Box).
 void Draw_Box(RectangleStruct const * rect, int style, bool filled);

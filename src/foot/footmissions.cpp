@@ -13,6 +13,8 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
@@ -143,11 +145,16 @@ int FootClass::Mission_Enter()
 			if (Locomotor != nullptr) { // +0x674
 				long const result = LocomotionClass::TryPiggyback(&piggy, &Locomotor); // 0x45AF20
 				if (static_cast<int>(result) < 0 && result != static_cast<long>(0x80004002u)) {
-					// Deliberate change: the original raises the COM error
-					// (0x7DC720); here the piggy-back is just not used.
-					if (piggy != nullptr) {
-						piggy->Release();
-						piggy = nullptr;
+					if constexpr (Fixes::Enabled) {
+						// FIX FootEnterPiggyQuery: the executable raises the
+						// COM error (0x7DC720 with the HRESULT); this does
+						// not use the piggy-back.
+						if (piggy != nullptr) {
+							piggy->Release();
+							piggy = nullptr;
+						}
+					} else {
+						ComSupport::Issue_Error(result);
 					}
 				}
 				if (piggy != nullptr && piggy->Is_Ok_To_End()) { // IPiggyback slot 5
@@ -268,10 +275,23 @@ int FootClass::Mission_Eaten()
 // gamemd 0x4D4200 FootClass::Mission_Move()
 int FootClass::Mission_Move()
 {
-	if (Destination == nullptr && (Locomotor == nullptr || !Locomotor->Is_Moving()) // +0x5A4; +0x674, ILocomotion slot 4
-		&& QueuedMission == Mission::None) { // +0xB4
-		EnterIdleMode(false, true); // slot 289
-		return 1;
+	if (Destination == nullptr) { // +0x5A4
+		bool moving = false;
+		if constexpr (Fixes::Enabled) {
+			// FIX FootMissionMoveNoLocomotor: the executable raises a COM
+			// error (0x7DC720 with E_POINTER) for a foot without a
+			// locomotor; this takes it as stopped.
+			moving = Locomotor != nullptr && Locomotor->Is_Moving();
+		} else {
+			if (Locomotor == nullptr) { // +0x674
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
+			moving = Locomotor->Is_Moving(); // ILocomotion slot 4
+		}
+		if (!moving && QueuedMission == Mission::None) { // +0xB4
+			EnterIdleMode(false, true); // slot 289
+			return 1;
+		}
 	}
 	int const delay = RateFrames(*this);
 	return ScenarioClass::Instance->Random.RandomRanged(0, 2) + delay; // 0x65C7E0

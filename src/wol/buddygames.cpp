@@ -10,6 +10,7 @@
 #include "lobby/lobby.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "pending/seams_wol.h"
+#include "runtime/fixes.h"
 #include "wol/setupprocs.h"
 #include "platform/byteorder.h"
 #include "platform/com.h"
@@ -182,9 +183,14 @@ void WOL::Show_Match_Opponent()
 			line = 0x707A;
 		} else {
 			int ping = -1;
-			// Deliberate guard: no net-util object counts as no ping (the
-			// executable calls through null).
-			if (NetUtil != nullptr) {
+			bool ask = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLMatchOpponentNullNetUtil: the executable asks
+				// GetAvgPing through NetUtil unchecked (a fault with none);
+				// this counts no net-util object as no ping.
+				ask = NetUtil != nullptr;
+			}
+			if (ask) {
 				NetUtil->GetAvgPing(user.ipaddr, &ping); // 0xAC1170, slot +0x20
 			}
 			if (ping != -1) {
@@ -310,21 +316,43 @@ bool WOL::Create_Game()
 		key = control.Text; // 0x7B4940
 		key.ReplaceAll(" ", "_"); // 0x7B57A0; 0x830A14, 0x818D7C
 	}
-	// Deliberate guard: the executable calls through a null Chat.
-	if (Chat != nullptr) {
+	bool const haveChat = [] {
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLCreateGameNullChat: the executable calls the chat
+			// object (0xAC116C) unchecked here, before the leave wait and for
+			// the channel's creation (a fault with none); this skips the
+			// leave requests and counts the creation as failed (E_FAIL).
+			return Chat != nullptr;
+		}
+		return true;
+	}();
+	if (haveChat) {
 		Chat->RequestChannelLeave(); // 0xAC116C, slot +0x24
 	}
 	TChannel channel; // the 0x43 words zeroed
-	// Deliberate change: sprintf with no bound; the name fits a nick of 9.
-	std::snprintf(channel.name, sizeof channel.name, "%s's_game", InitialValues::g_b73e40.PeekBuffer()); // 0x7C8EF4; 0x84B8E0; 0xB73E40
+	// sprintf (0x7C8EF4) with no bound into the 17 bytes (quirk kept; the
+	// name fits a nick of 9).
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLCreateGameNameBound: the executable's sprintf writes a
+		// longer nick's name past the channel's 17 bytes; this cuts it.
+		std::snprintf(channel.name, sizeof channel.name, "%s's_game", InitialValues::g_b73e40.PeekBuffer()); // 0x84B8E0; 0xB73E40
+	} else {
+		std::sprintf(channel.name, "%s's_game", InitialValues::g_b73e40.PeekBuffer()); // 0x84B8E0; 0xB73E40
+	}
 	channel.type = 0x29;
 	channel.minUsers = 1;
 	if (GameMaxPlayers < 2) {
 		GameMaxPlayers = 6;
 	}
-	// Deliberate change: strcpy into the 9-byte key; cut to it here (the
+	// strcpy (in line) into the 9-byte key, unbounded (quirk kept; the
 	// creation dialog takes 8 characters).
-	std::strncpy(channel.key, key.PeekBuffer(), sizeof channel.key - 1); // +0xD7; 0x7B5400
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLCreateGameKeyBound: the executable's strcpy writes a longer
+		// key past the channel's 9 bytes; this cuts it to 8 characters.
+		std::strncpy(channel.key, key.PeekBuffer(), sizeof channel.key - 1); // +0xD7; 0x7B5400
+	} else {
+		std::strcpy(channel.key, key.PeekBuffer()); // +0xD7; 0x7B5400
+	}
 	channel.maxUsers = GameMaxPlayers;
 	char exInfo[0x50] = {}; // the 0x14 words zeroed
 	Build_ExInfo(exInfo); // 0x77E7A0
@@ -356,8 +384,7 @@ bool WOL::Create_Game()
 
 	if (ChannelJoinPending != 0) { // 0xB77DD0
 		Debug::Log("Leave_Channel, channel %s type %d\n", Channel.name, Channel.type); // 0x84B658; 0xB76B44, 0xB76B10
-		// Deliberate guard: as above.
-		if (Chat != nullptr) {
+		if (haveChat) { // see FIX WOLCreateGameNullChat
 			Chat->RequestChannelLeave();
 		}
 		Show_Wait_Message(0xC0, WideWstring(Text("WOL:LeavingChannel", 0x29D0)), false); // 0x84B644; 0x792BE0; 0x7B6760
@@ -368,14 +395,19 @@ bool WOL::Create_Game()
 		Answer_Arrived(0x40); // 0x792EC0
 	}
 
-	// Deliberate guard: no game mode (none made) skips its calls; the
-	// executable reads through null.
-	if (MPGameModeClass * const gameMode = MPGameModeClass::FirstMode()) { // 0x5D5E10
-		session.MPGameMode = gameMode; // 0xA8B23C
-		session.Config.MPModeIndex = gameMode->MPModeIndex; // +0x28; 0xA8B250
-		gameMode->vt_entry_20();
-	} else {
-		session.MPGameMode = nullptr;
+	MPGameModeClass * const firstMode = MPGameModeClass::FirstMode(); // 0x5D5E10
+	session.MPGameMode = firstMode; // 0xA8B23C
+	bool useMode = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLCreateGameNoMode: the executable reads the first game
+		// mode's index and calls its slots through null when no mode was
+		// made (a fault), here and after the setup dialog opens; this skips
+		// them.
+		useMode = firstMode != nullptr;
+	}
+	if (useMode) {
+		session.Config.MPModeIndex = firstMode->MPModeIndex; // +0x28; 0xA8B250
+		firstMode->vt_entry_20();
 	}
 	NetShare::Choose_Scenario(0); // 0x5E7BF0
 	NetShare::DeleteNodes(NodeNameType::Array); // 0x5C6120; 0xA8DA74
@@ -420,9 +452,9 @@ bool WOL::Create_Game()
 	NetShare::SetOwnRow(0); // 0x5E8DA0
 	Copy_Wide(Game::NetworkText, sizeof Game::NetworkText / sizeof Game::NetworkText[0], name.PeekBuffer()); // 0xA8D610
 
-	// Deliberate guard: no chat object counts as a failure (E_FAIL).
-	// The answer's 32 bits compared (`long` is wider on the host).
-	auto const answer = static_cast<std::uint32_t>(Chat != nullptr ? Chat->RequestChannelCreate(&channel) : 0x80004005); // slot +0x1C
+	// The answer's 32 bits compared (`long` is wider on the host). No chat
+	// object (see FIX WOLCreateGameNullChat) counts as E_FAIL.
+	auto const answer = static_cast<std::uint32_t>(haveChat ? Chat->RequestChannelCreate(&channel) : 0x80004005); // slot +0x1C
 	if (answer == 0x800401F8u) {
 		NetShare::Message_Box(Text("TXT_BAD_CHANKEY", 0x2E0D), 0, &Service_Pump, false); // 0x84B8D0; 0x5E2CD0; 0x77D710
 		Answer_And_Refocus(0x80);
@@ -467,8 +499,12 @@ bool WOL::Create_Game()
 		OwnerDraw::LoadCoopGameSetupArt(); // 0x72CF40
 		void * const setup = UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xC2)),
 			&Seam::Host_Setup_Proc, 0); // 0x622650; 0x78F7F0
-		// Deliberate guard: as above.
-		if (MPGameModeClass * const gameMode = session.MPGameMode) {
+		MPGameModeClass * const gameMode = session.MPGameMode;
+		bool callMode = true;
+		if constexpr (Fixes::Enabled) {
+			callMode = gameMode != nullptr; // FIX WOLCreateGameNoMode (as above)
+		}
+		if (callMode) {
 			gameMode->vt_entry_9C();
 			gameMode->vt_entry_20();
 			gameMode->vt_entry_18();
@@ -504,10 +540,9 @@ bool WOL::Start_Match_Game()
 	GamePhase = 0; // 0xB77E28
 	NetShare::Init_Network(); // 0x52F3F0
 	char text[0x100];
+	// strncpy of the whole 0x100 bytes: the copy ends, since nothing writes
+	// MatchStartText's last byte (quickmatch.cpp copies at most 0xFF).
 	std::strncpy(text, MatchStartText, sizeof text); // 0x7C91D0; 0xB73714
-	// Deliberate change: strncpy may leave the copy unterminated (the
-	// source keeps its last byte 0, quickmatch.h); ended here.
-	text[sizeof text - 1] = 0;
 	std::strtok(text, ":"); // 0x7C9CC2; 0x8318B8
 	char const * const first = std::strtok(nullptr, ","); // 0x817F70
 	for (int i = 0; i < 8; ++i) {
@@ -553,9 +588,14 @@ bool WOL::Start_Match_Game()
 		}
 		int const type = 0x29;
 		Debug::Log("Requesting channel list type = %d, ping = %d\n", type, 0); // 0x84A554
-		// Deliberate guard: no chat object is a failed ask (the executable
-		// calls through null).
-		if (Chat == nullptr || Chat->RequestChannelList(type, 0) != 0) { // 0xAC116C, slot +0x18
+		bool failed = false;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLMatchListNullChat: the executable asks for the channel
+			// list through the chat object unchecked (a fault with none);
+			// this counts no chat object as a failed ask.
+			failed = Chat == nullptr;
+		}
+		if (failed || Chat->RequestChannelList(type, 0) != 0) { // 0xAC116C, slot +0x18
 			Platform::Set_Event(Events[EventAbort]); // SetEvent 0x7E1234
 			listed = false;
 			break;

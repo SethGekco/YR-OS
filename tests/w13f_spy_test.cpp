@@ -19,6 +19,7 @@
 #include "housetype/housetypeclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "types/weapontypeclass.h"
@@ -292,9 +293,9 @@ void TestApproach()
 		Check("approach, over: the edge opposite east", HeadedFor(jet, west));
 		t.House.Edge = 0;
 	}
-	{
-		// Deliberate change: no weapon type, no picture (the executable
-		// reads through the null).
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftCameraNoWeapon: no weapon type, no picture (the
+		// executable reads through the null).
 		t.Reset();
 		Place(site, Centre(6, 2));
 		t.Type.Weapon[0].WeaponType = nullptr;

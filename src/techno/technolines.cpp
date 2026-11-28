@@ -4,6 +4,7 @@
 
 #include "techno/technoclass.h"
 
+#include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "bomb/bombclass.h"
 #include "building/buildingclass.h"
@@ -283,11 +284,15 @@ void TechnoClass::DrawBehind(Point2D const * location, RectangleStruct const * b
 		return;
 	}
 	int const colour = GetHeight() < -4 ? 12 : 15; // slot 114
-	// Deliberate change: the executable asks the type unchecked; without
-	// one nothing is drawn here.
+	// The type is asked unchecked.
 	TechnoTypeClass const * const type = GetTechnoType(); // slot 33
-	if (type == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX DrawBehindNoType: the executable asks the type for its
+		// dimensions unchecked (through null without one); this draws
+		// nothing then.
+		if (type == nullptr) {
+			return;
+		}
 	}
 	CoordStruct extent;
 	type->Dimension2(&extent); // type slot 31
@@ -372,11 +377,17 @@ void TechnoClass::DrawExtras(Point2D const * location, RectangleStruct const * b
 		if (WhatAmI() == AbstractType::Building) {
 			// The front of the bracket box (DrawBehind draws the back).
 			int const colour = GetHeight() < -4 ? 12 : 15; // slot 114
-			// Deliberate change: the executable asks the type unchecked;
-			// without one no bracket is drawn here.
+			// The type is asked unchecked.
 			TechnoTypeClass const * const type = GetTechnoType(); // slot 33
 			CoordStruct extent{};
-			if (type != nullptr) {
+			if constexpr (Fixes::Enabled) {
+				// FIX DrawExtrasNoType: the executable asks the type for its
+				// dimensions unchecked (through null without one); this
+				// draws the bracket with no extent then.
+				if (type != nullptr) {
+					type->Dimension2(&extent);
+				}
+			} else {
 				type->Dimension2(&extent); // type slot 31
 			}
 			int const halfX = extent.X / 2;

@@ -36,6 +36,7 @@
 #include "locomotion/locomotionclass.h"
 #include "object/pointerexpirednotification.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "super/superclass.h"
@@ -269,10 +270,13 @@ void TestConstructor(ScenarioClass & scenario)
 	Check("a type", "the attack delay, the clock word from the ID", Started(b->AttackTimer, 400, (7 * drawB - 1) / 10)
 		&& b->InitialAttackDelay == (7 * drawB - 1) / 10 && b->AttackTimer.Clock == 0x736E6169);
 
-	// A side past 2, a UIName of 25 characters.
+	// A side past 2, a UIName of 25 characters (cut at 20 with the fixes,
+	// HouseUINameUnbounded; the executable copies on into ColorSchemeIndex,
+	// so the default build is given 20).
 	HouseTypeClass confederation("Confederation");
 	static WideChar const longName[] = u"ABCDEFGHIJKLMNOPQRSTUVWXY";
-	confederation.UIName = longName;
+	static WideChar const fitting[] = u"ABCDEFGHIJKLMNOPQRST";
+	confederation.UIName = Fixes::Enabled ? longName : fitting;
 	confederation.ColorSchemeIndex = 3;
 	confederation.SideIndex = 5;
 	SuperWeaponTypeClass::Array.Count = 0;

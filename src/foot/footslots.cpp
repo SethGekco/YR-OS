@@ -16,6 +16,8 @@
 #include "platform/com.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/vectorclass.h"
@@ -124,6 +126,22 @@ void FootClass::SetDestination(AbstractClass * destination, bool unknown)
 		IsLetGoByLocomotor = true; // +0x6AE
 	}
 
+	// Whether the locomotor is there to be called; without one the
+	// executable raises before each call.
+	auto held = [this]() {
+		if constexpr (Fixes::Enabled) {
+			// FIX FootDestinationNoLocomotor: the executable raises a COM
+			// error (0x7DC720 with E_POINTER) for a foot without a
+			// locomotor (at the IPersist query, before Move_To and before
+			// Stop_Moving); this skips the locomotor.
+			return Locomotor != nullptr; // +0x674
+		} else {
+			if (Locomotor == nullptr) { // +0x674
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
+			return true;
+		}
+	};
 	if (Destination != nullptr) {
 		if (FireParticleSystem != nullptr) { // +0x304
 			FireParticleSystem->UnInit(); // slot 62
@@ -132,7 +150,7 @@ void FootClass::SetDestination(AbstractClass * destination, bool unknown)
 		// The executable asks the locomotor for IPersist (0x45AEA0) and
 		// its class id (slot 3), releasing the interface at the end; here
 		// the id is asked of the locomotor itself.
-		if (Locomotor != nullptr) { // +0x674
+		if (held()) {
 			ClassID id{};
 			Locomotor->GetClassID(&id);
 			if (Platform_SameId(id, HoverLocomotorID) && PathDelayTimer.GetTimeLeft() == 0) { // 0x7E9A40; +0x640
@@ -146,13 +164,13 @@ void FootClass::SetDestination(AbstractClass * destination, bool unknown)
 		} else {
 			CoordStruct to;
 			Destination->GetDestination(&to, this); // slot 19
-			if (Locomotor != nullptr) {
+			if (held()) {
 				Locomotor->Move_To(to); // ILocomotion slot 17
 			}
 		}
 	} else if (WhatAmI() != AbstractType::Aircraft // slot 11
 		|| (CurrentMission != Mission::Attack && QueuedMission != Mission::Attack) || Target == nullptr) { // +0xAC, +0xB4; +0x2B4
-		if (Locomotor != nullptr) {
+		if (held()) {
 			Locomotor->Stop_Moving(); // ILocomotion slot 18
 		}
 		Destination = destination;
@@ -389,7 +407,14 @@ bool FootClass::CanBeSold() const
 	AbstractType const kind = WhatAmI(); // slot 11
 	if ((kind == AbstractType::Unit || kind == AbstractType::Aircraft) && HasAnyLink()) { // 0x65AE30
 		TechnoClass * const link = const_cast<FootClass *>(this)->GetNthLink(0); // 0x65AD40
-		if (link != nullptr && link->WhatAmI() == AbstractType::Building
+		bool linked = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX FootSoldNoLink: the executable asks an empty first link
+			// its kind (another link being held); this takes it as no
+			// building.
+			linked = link != nullptr;
+		}
+		if (linked && link->WhatAmI() == AbstractType::Building
 			&& static_cast<BuildingClass *>(link)->Type->UnitRepair) { // +0x520, +0x16A9
 			CoordStruct there;
 			link->GetCoords(&there); // slot 18

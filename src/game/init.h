@@ -316,10 +316,13 @@ extern bool HiResCheat; // 0xA8EB95
 //   Built and Score -1), every ChatRecipients entry set; InitRandom,
 //   Init_Commands ("Init Commands"), "Game Init Completed.", and the
 //   multiplayer modes (MPGameModeClass::Init_Modes): 0.
-// Deliberate changes: a palette file the archives do not hold (the
-// original copies from null) leaves the palette as it was before the
-// bytes are multiplied; GRFXTXT.PAL read as nothing is not multiplied.
-// Named by behavior after its log line.
+// Kept: a palette file the archives do not hold is copied from null
+// (FIX InitGamePaletteNull: the palette left as it was before the bytes
+// are multiplied); GRFXTXT.PAL read as nothing is multiplied through null
+// (FIX InitGameGrfxtxtNull: not multiplied); the input manager, debug
+// page 4 and the mouse are called unchecked (FIX InitGameInputNull,
+// InitGameDebugPageNull, InitGameMouseNull). Named by behavior after its
+// log line.
 int Init_Game();
 
 // (?) The data loaded once (log "Init Bulk Data"): false unless the
@@ -429,10 +432,12 @@ extern MotLib * DropPodMotion; // 0xA8ECDC
 //   internet game without a precalculated frame rate: max(60, response +
 //   2); 600 timeout); the screen faded, cleared and shown, the cursor
 //   reset, the sidebar's tab activated (not in Armageddon mode) and
-//   redrawn, the player back (WOL::Set_Away(false)). Deliberate guards:
-//   no input manager or mouse, nothing asked of them; an IPXInterfaceClass
-//   that cannot be allocated is not initialized; a movie answer that is
-//   none of the movie tables' entries plays nothing (see the body).
+//   redrawn, the player back (WOL::Set_Away(false)). Kept: the input
+//   manager and the mouse asked unchecked (FIX SelectGameInputNull,
+//   SelectGameMouseNull); an IPXInterfaceClass that cannot be allocated
+//   initialized through null (FIX SelectGameIPXAllocNull). Modelling: a
+//   movie answer that is none of the movie tables' entries plays nothing
+//   (see the body).
 // Named by behavior.
 bool Select_Game();
 

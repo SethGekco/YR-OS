@@ -11,6 +11,7 @@
 #include "drawing/drawing.h"
 #include "drawing/textprint.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "w15a_ownedfont.h"
 
 #include <cstdio>
@@ -137,11 +138,14 @@ void Test()
 	}
 	Check("scheme: white, centred and filled", where.X == 4 - width / 2 && where.Y == 3 && canvas.Fills == 1
 		&& canvas.LastFillColor == 0 && allWhite && canvas.At(0, 3) == 0);
-	// No text: nothing drawn, the place still answered.
-	canvas.Clear();
-	where = Point2D{-1, -1};
-	Simple_Text_Print_Wide_Scheme(&where, nullptr, &canvas, &rect, &position, red, nullptr, 0, false);
-	Check("scheme: no text", canvas.Count() == 0 && where.X == 4 && where.Y == 3);
+	if constexpr (Fixes::Enabled) {
+		// FIX TextPrintNullText: no text, nothing drawn, the place still
+		// answered (the executable's print loop reads the null text).
+		canvas.Clear();
+		where = Point2D{-1, -1};
+		Simple_Text_Print_Wide_Scheme(&where, nullptr, &canvas, &rect, &position, red, nullptr, 0, false);
+		Check("scheme: no text", canvas.Count() == 0 && where.X == 4 && where.Y == 3);
+	}
 
 	Drawing::RedShiftLeft = savedShifts[0];
 	Drawing::RedShiftRight = savedShifts[1];

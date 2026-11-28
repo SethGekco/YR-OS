@@ -12,6 +12,7 @@
 #include "object/imagename.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
 #include "swizzle/swizzlemanagerclass.h"
@@ -59,30 +60,10 @@ char * FindTurret(char * text)
 // motion deleted (0x5BD5A0) and a new one made from `name`'s ".HVA"
 // (0x8194A0; 0x10 bytes, 0x5BD570), whether the body loaded or not; a
 // motion that loaded is scaled by the body's first section (0x7564B0, its
-// HVAMultiplier +0x0C; 0x5BD730).
-void LoadVoxelPart(VoxelStruct & part, char const * bodyPath, char const * name)
-{
-	CCFileClass body(bodyPath);
-	if (!body.Exists(false)) {
-		return;
-	}
-	delete part.VXL; // +0x00
-	part.VXL = new (std::nothrow) VoxLib(&body, false);
-	char path[0x100];
-	MakeName(path, name, ".HVA");
-	CCFileClass motion(path);
-	delete part.HVA; // +0x04
-	part.HVA = new (std::nothrow) MotLib(&motion);
-	if (part.HVA != nullptr && !part.HVA->LoadedFailed) { // +0x00
-		// Deliberate change: the original reads the body's first section
-		// without looking at the body, through a null block when it could
-		// not be had and through null section tables when its file did not
-		// load; here the motion is then not scaled.
-		if (part.VXL != nullptr && part.VXL->IsLoaded()) {
-			part.HVA->Scale(part.VXL->leaSectionTailer(0, 0)->HVAMultiplier);
-		}
-	}
-}
+// HVAMultiplier +0x0C; 0x5BD730), read without looking at the body.
+// (Defined after LoadTurretBarrelVoxels, the function its fix is listed
+// under.)
+void LoadVoxelPart(VoxelStruct & part, char const * bodyPath, char const * name);
 
 // Frees `shape` when the type loaded it itself (`loaded`), as each block of
 // 0x45F230 and 0x465010 does in line (0x7C8B3D).
@@ -171,6 +152,39 @@ void BuildingTypeClass::LoadTurretBarrelVoxels()
 	MakeName(path, name, ".VXL");
 	LoadVoxelPart(BarrelVoxel, path, name); // +0xC0, +0xC4
 }
+
+namespace {
+
+void LoadVoxelPart(VoxelStruct & part, char const * bodyPath, char const * name)
+{
+	CCFileClass body(bodyPath);
+	if (!body.Exists(false)) {
+		return;
+	}
+	delete part.VXL; // +0x00
+	part.VXL = new (std::nothrow) VoxLib(&body, false);
+	char path[0x100];
+	MakeName(path, name, ".HVA");
+	CCFileClass motion(path);
+	delete part.HVA; // +0x04
+	part.HVA = new (std::nothrow) MotLib(&motion);
+	if (part.HVA != nullptr && !part.HVA->LoadedFailed) { // +0x00
+		bool scale = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX TurretVoxelBodyUnread: the executable reads the body's
+			// first section without looking at the body, through a null
+			// block when it could not be had and through null section
+			// tables when its file did not load (a fault); this leaves the
+			// motion unscaled then.
+			scale = part.VXL != nullptr && part.VXL->IsLoaded();
+		}
+		if (scale) {
+			part.HVA->Scale(part.VXL->leaSectionTailer(0, 0)->HVAMultiplier);
+		}
+	}
+}
+
+} // namespace
 
 // gamemd 0x45F230 BuildingTypeClass::LoadArt(int) (?)
 void BuildingTypeClass::LoadArt(int theater)
@@ -365,9 +379,15 @@ long BuildingTypeClass::Load(IStream * stream)
 		if (static_cast<int>(read) < 0) {
 			return read;
 		}
-		// Deliberate change: the original stores without looking at the
-		// block; an offset beyond what SetCapacity could give is dropped.
-		if (i < DockingOffsets.Capacity) {
+		bool room = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX DockingOffsetsLoadNoBlock: the executable stores each
+			// offset without looking at the block (through null, or past
+			// it, when SetCapacity could not give the count); this drops an
+			// offset beyond what it gave.
+			room = i < DockingOffsets.Capacity;
+		}
+		if (room) {
 			DockingOffsets.Items[i] = offset;
 		}
 	}

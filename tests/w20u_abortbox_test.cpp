@@ -38,6 +38,7 @@
 // VERIFIES 0x64AE50
 // VERIFIES 0x64AAE0
 // VERIFIES 0x64A7B0
+#include "w24m_g1_standins.h"
 #include "drawing/drawing.h"
 #include "event/netqueue.h"
 #include "graphics/surface.h"
@@ -48,6 +49,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wintimer.h"
+#include "runtime/fixes.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -128,6 +130,11 @@ std::intptr_t On_Message(void * window, unsigned message, std::uintptr_t wParam,
 	if (message == 0x18B) { // LB_GETCOUNT
 		return ListCount;
 	}
+	if (message == 0x1A1) { // LB_GETITEMHEIGHT
+		// An item taller than the box: no whole row, as FIX
+		// ChatLineHeightZero's 0 (the executable divides by the height).
+		return 1000;
+	}
 	if (message == 0x4CD) { // the list's line
 		LastLine = reinterpret_cast<WideChar const *>(lParam);
 	}
@@ -140,6 +147,13 @@ void Install()
 		return dialog == &Dialog && id >= 0x640 && id < 0x660 ? Item(id) : nullptr;
 	};
 	Platform::SendMessageHandler = On_Message;
+	// The game window's client rectangle, zero (UI::GetDisplayRect reads
+	// its origin, the stack's contents in the default build without one:
+	// FIX UIDisplayRectOrigin).
+	Platform::ClientRectHandler = [](void *, LTRBStruct * rect) {
+		*rect = LTRBStruct{};
+		return 0;
+	};
 	Platform::EnableWindowHandler = [](void * window, int enable) {
 		Enabled.emplace_back(IdOf(window), enable);
 		return 0;
@@ -162,6 +176,9 @@ void Install()
 			*rect = LTRBStruct{10, 20 + 30 * row, 110, 40 + 30 * row};
 			return 1;
 		}
+		// Others zero (the chat line reads the rectangle unchecked: FIX
+		// ChatLineRectZeroed).
+		*rect = LTRBStruct{};
 		return 0;
 	};
 	Platform::StockObjectHandler = [](int index) -> void * {
@@ -379,11 +396,14 @@ void TestCommands(Channel & channel)
 	Result = -1;
 	Proc(0x111, 0x10002);
 	CheckIs("abort: the high word ignored", Result, 2);
-	HasResult = false;
-	Result = -1;
-	Proc(0x111, 2);
-	CheckIs("abort without a value: nothing written (guard)", Result, -1);
-	HasResult = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX AbortProcNoResult: the executable writes through null.
+		HasResult = false;
+		Result = -1;
+		Proc(0x111, 2);
+		CheckIs("abort without a value: nothing written", Result, -1);
+		HasResult = true;
+	}
 
 	// 0x641 kicks node 2 (house 1), 0x642 node 1 (house 2).
 	channel.Packets.clear();

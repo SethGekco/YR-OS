@@ -13,6 +13,7 @@
 // locale asked and waited for (event 14); a listed locale verified into
 // the unset profile locale, sent, asked again and kept; without one the
 // profile's locale sent and the table left as it was.
+#include "w24u_b_standins.h"
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"

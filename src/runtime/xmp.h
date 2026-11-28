@@ -84,6 +84,22 @@ int EncodeInteger(unsigned char * dest, unsigned int const * number, int precisi
 // takes at most two bytes and fits the number.
 void DecodeInteger(unsigned int * number, unsigned char const * der, int precision);
 
+// (?) A DER length (0x5C6230, a __fastcall: the length in ECX, the
+// destination in EDX): below 0x80 the one byte; else 0x80 with the count
+// of the length's significant bytes, then those bytes, most significant
+// first (the count worked out twice, as in EncodeInteger). Answers the
+// bytes written. No caller in the executable.
+int EncodeLength(unsigned char * dest, unsigned int length);
+
+// (?) `count` dwords copied from `source` to `dest` (0x5C69C0, a
+// __fastcall: the destination in ECX, the source in EDX, the count on the
+// stack; rep movsd, so the count is unsigned). No caller in the executable.
+void Move(unsigned int * dest, unsigned int const * source, int count);
+
+// (?) A number of 0x40 dwords no code reads; its static initializer
+// (0x538C10) sets it to 0 (SetNumber, 0x5C6940).
+extern unsigned int Unused_A8F7F8[0x40]; // 0xA8F7F8 (?)
+
 // The modular multiplication's state.
 extern int ModulusDigits;               // 0xABF59C (?) the modulus' 16-bit digits, (bits + 15) / 16
 extern unsigned short ReciprocalLow;    // 0xABF5A0 (?) ReciprocalValue's low 16 bits

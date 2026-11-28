@@ -29,6 +29,9 @@
 // VERIFIES 0x5B8CE0
 // VERIFIES 0x5EFF70
 // VERIFIES 0x5B4EE0
+#include "w24u_b_standins.h"
+#include "w24m_g1_standins.h"
+#include "runtime/fixes.h"
 #include "w19l_callbackprobe.h"
 
 #include "drawing/drawing.h"
@@ -228,7 +231,8 @@ void Install()
 			} else if (InListAdd && message == 0x498) {
 				Log.back() += " colour " + std::to_string(lParam);
 			}
-			return 0;
+			// An item taller than the box: no whole row (w24m_g1_standins.h).
+			return InListAdd && message == 0x1A1 ? 1000 : 0;
 		}
 		switch (message) {
 		case 0x147:
@@ -694,16 +698,19 @@ void TestReadOptions()
 	config.MapDescription[0] = 0;
 	Check("read options: no description", guest.Read_Options(packet)
 		&& Narrow(reinterpret_cast<WideChar const *>(config.MapDescription)) == "Q");
-	// A description filling the packet's 0x2C characters is cut to the
-	// field's 44.
-	Fresh();
-	packet = Agreeing();
-	for (int i = 0; i < 0x2C; ++i) {
-		packet.Description[i] = u'x';
+	// A description filling the packet's 0x2C characters: the executable's
+	// wcscpy reads on into Money and writes past MapDescription; FIX
+	// ModemDescriptionBound cuts it to the field's 44.
+	if constexpr (Fixes::Enabled) {
+		Fresh();
+		packet = Agreeing();
+		for (int i = 0; i < 0x2C; ++i) {
+			packet.Description[i] = u'x';
+		}
+		packet.FileSize = 1;
+		Check("read options: a full description (fix)", guest.Read_Options(packet)
+			&& Narrow(reinterpret_cast<WideChar const *>(config.MapDescription)) == std::string(0x2C, 'x'));
 	}
-	packet.FileSize = 1;
-	Check("read options: a full description", guest.Read_Options(packet)
-		&& Narrow(reinterpret_cast<WideChar const *>(config.MapDescription)) == std::string(0x2C, 'x'));
 	for (int i = 0; i < session.MultiMission.Count; ++i) {
 		delete session.MultiMission.Items[i];
 	}
@@ -949,11 +956,16 @@ void TestSendPreview()
 	Fresh();
 	std::strcpy(session.ScenarioFilename, "RANDMAP.SED");
 	session.unknown_8E0 = 0;
-	ModemLobby::Preview = nullptr;
+	// A preview without a picture (null, 0 bytes); the executable calls
+	// through a missing preview (a fault), which only FIX
+	// ModemSendNoPreview takes as the same.
+	ModemLobby::Preview = Fixes::Enabled ? nullptr : new PreviewClass;
 	std::remove("Preview.bin");
 	Link->Replies.push_back(Command(0x65));
 	Link->Replies.push_back(Command(0x76));
 	ModemHost::Send_Preview();
+	delete ModemLobby::Preview;
+	ModemLobby::Preview = nullptr;
 	Check("preview: offered, sent", Link->Packets.size() == 3);
 	if (Link->Packets.size() == 3) {
 		Check("preview: the offer", U32(Link->Packets[0], 0) == 0x75 && Link->Acks[0] == 1
@@ -1171,6 +1183,7 @@ void TestPortButtons()
 	Fresh();
 	SerialSettingsType & settings = SessionClass::Instance.SerialDefaults;
 	FakePort * const port = new FakePort;
+	WinModemClass * const lentPort = WinModemClass::Instance;
 	WinModemClass::Instance = port;
 	settings.Port = 0x2F8;
 	settings.IRQ = 3;
@@ -1201,7 +1214,7 @@ void TestPortButtons()
 	settings.Port = 0x123; // not a port Detect_Port knows
 	NullModemDialogs::Enable_Port_Buttons(Dialog);
 	Check_Is("port buttons: unknown port", Log, V{"enable 1619 0", "enable 1620 0", "enable 1621 0"});
-	WinModemClass::Instance = nullptr;
+	WinModemClass::Instance = lentPort;
 	delete port;
 	settings = SerialSettingsType{};
 }
@@ -1380,6 +1393,11 @@ int main()
 	NullModemClass & modem = NullModemClass::Instance;
 	modem.Connection = Link;
 	modem.Connected = 1;
+	// The serial port object the game makes with the link
+	// (NullModemClass::Init): the service reads it unchecked (FIX
+	// NullModemServiceUnready). Over the default device it reads nothing.
+	WinModemClass * const lentPort = new WinModemClass;
+	WinModemClass::Instance = lentPort;
 
 	TestOkCancel();
 	TestSignOff();
@@ -1396,6 +1414,10 @@ int main()
 	Clear_Nodes();
 	modem.Connected = 0;
 	modem.Connection = nullptr;
+	if (WinModemClass::Instance == lentPort) {
+		WinModemClass::Instance = nullptr;
+		delete lentPort;
+	}
 	delete Link;
 	DSurface::Hidden = savedHidden;
 	if (chdir("..") != 0) {

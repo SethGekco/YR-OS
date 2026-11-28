@@ -1,5 +1,6 @@
 #include "smudge/smudgetypeclass.h"
 
+#include "runtime/fixes.h"
 #include "cell/cellclass.h"
 #include "drawing/shapedraw.h"
 #include "graphics/surface.h"
@@ -171,14 +172,21 @@ bool SmudgeTypeClass::LoadFromINI(INIClass * ini)
 	char name[0x200] = {};
 	std::strcpy(name, ImageFile); // +0x1F8
 	if (Theater) { // +0x22C
-		// The theater's extension (0x7E1BC6 + theater * 0x70). The
-		// original indexes the table with whatever the scenario holds; an
-		// index outside the six theaters reads foreign bytes there and
-		// gives the bare ImageFile here (deliberate).
+		// The theater's extension (0x7E1BC6 + theater * 0x70), the table
+		// indexed with whatever the scenario holds: an index outside the
+		// six theaters reads foreign bytes there.
 		int const theater = ScenarioClass::Instance->Theater; // +0x1258
-		if (theater >= 0 && theater < 6) {
+		bool inside = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX SmudgeTheaterOutsideTable: the executable appends the
+			// extension of a theater outside the table from the bytes
+			// around it (garbage C++ cannot reproduce; the default reads
+			// around this table); this gives the bare ImageFile then.
+			inside = theater >= 0 && theater < 6;
+		}
+		if (inside) {
 			std::strcat(name, ".");
-			std::strcat(name, ::Theater::Array[theater].Extension);
+			std::strcat(name, (::Theater::Array + theater)->Extension); // unchecked
 		}
 	} else {
 		std::strcat(name, ".SHP"); // 0x81834C
@@ -197,9 +205,11 @@ void SmudgeTypeClass::DrawIt(Point2D const * point, RectangleStruct const * boun
 		return;
 	}
 	Point2D at = *point;
-	// Deliberate change: a zero Width traps (integer division) in the
-	// original; here the part's offset is left out then.
-	if (smudgeData != 0 && Width != 0) {
+	// A zero Width traps (integer division).
+	// FIX SmudgeZeroWidth: the executable divides the part by Width (an
+	// integer divide fault for Width 0); this leaves the part's offset out
+	// then.
+	if (smudgeData != 0 && (!Fixes::Enabled || Width != 0)) {
 		int const column = smudgeData % Width; // +0x298
 		int const row = smudgeData / Width;
 		at.Y += (row + column) * -15;

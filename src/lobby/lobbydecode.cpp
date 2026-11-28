@@ -10,12 +10,12 @@
 #include "ipx/ipxaddressclass.h"
 #include "lobby/lobby.h"
 #include "mpgamemode/mpgamemodeclass.h"
-#include "pending/seams_lobby.h"
 #include "wol/accept.h"
 #include "platform/wcsicmp.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/vectorclass.h"
 #include "runtime/wstring.h"
 #include "scenario/scenarioclass.h"
@@ -36,6 +36,8 @@
 #include "wol/eventsinks.h"
 #include "wol/gamestart.h"
 #include "wol/options.h"
+#include "wol/packedtext.h"
+#include "wol/playerrows.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -85,23 +87,36 @@ char const * Row_Name(NodeNameType const * node)
 	return WideToCharRing(node != nullptr ? node->Name : nullptr);
 }
 
-// _stricmp (0x7C8D20) of a name and a row's narrow name. Deliberate guard:
-// an empty row (null) matches no one; the executable's _stricmp reads
-// through the null name.
+// _stricmp (0x7C8D20) of a name and a row's narrow name: an empty row's
+// (null) name is read through (FIX LobbyEmptyRowName, see
+// Decode_Game_Options: it matches no one).
 bool Is_Named(char const * name, char const * rowName)
 {
-	return rowName != nullptr && Game_stricmp(name, rowName) == 0;
+	if constexpr (Fixes::Enabled) {
+		if (rowName == nullptr) {
+			return false;
+		}
+	}
+	return Game_stricmp(name, rowName) == 0;
 }
 
-// The node of row `row` set. Deliberate guard: a row outside 0 to 7 (the
-// observer row read as -1, or a digit out of range) stores nothing; the
-// executable stores at PlayerRowNodes[row] whatever the row (-1 is the
-// word before the rows, OwnRow).
+// The node of row `row` set at PlayerRowNodes[row] whatever the row: the
+// observer row read as -1 stores it in the word before the rows, OwnRow
+// (0xA8DA8C; here its low 32 bits, OwnRow not lying before the rows in
+// this layout), a digit out of range past the rows (FIX LobbyRowNodeBound,
+// see Decode_Game_Options: nothing stored outside 0 to 7).
 void Set_Row_Node(int row, NodeNameType * node)
 {
-	if (row >= 0 && row < 8) {
-		SessionClass::Instance.PlayerRowNodes[row] = node; // 0xA8DA90
+	if constexpr (Fixes::Enabled) {
+		if (row < 0 || row >= 8) {
+			return;
+		}
 	}
+	if (row == -1) {
+		SessionClass::Instance.OwnRow = static_cast<int>(reinterpret_cast<std::uintptr_t>(node)); // 0xA8DA8C
+		return;
+	}
+	SessionClass::Instance.PlayerRowNodes[row] = node; // 0xA8DA90, unchecked
 }
 
 // The first row whose node has the name `name` (_wcsicmp 0x7DD0F8; empty
@@ -128,17 +143,18 @@ std::size_t Description_Length()
 	return length;
 }
 
-// wcscpy (0x7CA489) into the session's map description (0xA8B322).
-// Deliberate change: cut to its 45 characters (the executable copies any
-// length on into the fields after it).
+// wcscpy (0x7CA489) into the session's map description (0xA8B322): any
+// length, on into the fields after it (FIX LobbyDescriptionBound, see
+// Decode_Game_Options: cut to its 45 characters).
 void Set_Description(WideChar const * text)
 {
 	unsigned short * const out = SessionClass::Instance.Config.MapDescription;
 	std::size_t const room = sizeof SessionClass::Instance.Config.MapDescription / sizeof out[0];
 	std::size_t i = 0;
-	for (; i + 1 < room && text[i] != 0; ++i) {
+	for (; (!Fixes::Enabled || i + 1 < room) && text[i] != 0; ++i) {
 		out[i] = static_cast<unsigned short>(text[i]);
 	}
+	(void)room;
 	out[i] = 0;
 }
 
@@ -147,34 +163,55 @@ WideChar const * Description()
 	return reinterpret_cast<WideChar const *>(SessionClass::Instance.Config.MapDescription);
 }
 
-// strcmp (in line) of the session's digest (+0x8AA, 0xA8BAE2) and `text`.
-// Deliberate guard: the digest is read as at most its 0x21 bytes
-// (strncpy 0x21 leaves no terminator for a digest that long; the executable
-// reads on into the next fields).
+// strcmp (in line) of the session's digest (+0x8AA, 0xA8BAE2) and `text`:
+// strncpy 0x21 leaves no terminator for a digest that long, and the
+// compare reads on into the next fields (FIX LobbyDigestBound, see
+// Decode_Game_Options: no more than its 0x21 bytes).
 bool Same_Digest(char const * text)
 {
 	char const * const digest = SessionClass::Instance.unknown_8AA;
-	std::size_t const length = strnlen(digest, sizeof SessionClass::Instance.unknown_8AA);
-	return std::string(digest, length) == text;
+	if constexpr (Fixes::Enabled) {
+		std::size_t const length = strnlen(digest, sizeof SessionClass::Instance.unknown_8AA);
+		return std::string(digest, length) == text;
+	}
+	return std::strcmp(digest, text) == 0;
 }
 
 // The computer slots' countries, starts and allies ("%d,%d,%d," each,
-// sprintf 0x7C8EF4 and strcat in line). Deliberate change: a string; the
-// executable builds the two texts in stack buffers of 0xE0 and 0x94 bytes,
-// the second running into the first (the comparison then compares
-// garbage) for texts of more than 147 characters.
-std::string Slots_Text()
+// sprintf 0x7C8EF4 into a 0x34-byte entry and strcat in line) into
+// `text`, unbounded. The executable builds the two texts in stack
+// buffers of 0xE0 (before, esp+0x2E4 from the frame's top) and 0x94 bytes
+// (after, esp+0x378) that lie one after the other, so an after text of
+// more than 147 characters runs on into the before text (the comparison
+// then compares the overrun); Slots_Frame lays them out the same way.
+// FIX LobbySlotsTextOverrun (see Decode_Game_Options) builds strings.
+void Slots_Text(char * text)
 {
 	AISlotsStruct const & slots = SessionClass::Instance.Config.AISlots; // 0xA8B27C
-	std::string text;
+	text[0] = 0;
 	for (int slot = 0; slot < 8; ++slot) {
-		char entry[48];
-		std::snprintf(entry, sizeof entry, "%d,%d,%d,", slots.Countries[slot], slots.Starts[slot],
+		char entry[0x34];
+		std::sprintf(entry, "%d,%d,%d,", slots.Countries[slot], slots.Starts[slot],
 			slots.Allies[slot]); // 0x8317F8; 0xA8B29C, 0xA8B2DC, 0xA8B2FC
-		text += entry;
+		std::strcat(text, entry);
 	}
+}
+
+std::string Slots_Text()
+{
+	char text[0x200];
+	Slots_Text(text);
 	return text;
 }
+
+// The two texts' stack buffers: the after text's 0x94 bytes right before
+// the before text's 0xE0.
+struct Slots_Frame
+{
+	char Bytes[0x94 + 0xE0];
+	char * After() { return Bytes; }
+	char * Before() { return Bytes + 0x94; }
+};
 
 // Slots 22, 23 and 29 of the game mode (MPGameModeClass vt_entry_58,
 // vt_entry_5C and vt_entry_74; wave 22b declares their pointers): two of
@@ -207,10 +244,10 @@ void Decode_NAT(char * line, std::size_t length, char const * sender)
 				continue;
 			}
 			// strcpy (in line) of the text after "Z1" and the state digit
-			// into a stack buffer of no stated size: a string here.
-			// Deliberate guard: a line of fewer than three characters gives
-			// "" (the executable copies from past its end).
-			std::string const to = length >= 3 ? std::string(line + 3) : std::string();
+			// into a stack buffer of no stated size: a string here. A line
+			// of fewer than three characters is copied from past its end
+			// (FIX LobbyShortLine: "").
+			std::string const to = (!Fixes::Enabled || length >= 3) ? std::string(line + 3) : std::string();
 			WOL::Register_Connection_State(sender, to.c_str(), line[2] - '0'); // 0x793930
 		}
 		break;
@@ -318,12 +355,13 @@ void Decode_Observer_Row(char * line, std::size_t length)
 	if (moved) {
 		ShowObserverRow(dialog); // 0x5EBA00
 		// wcscpy (0x7CA489) of the widened text (CharToWideRing 0x735120,
-		// up to 1,023 characters) into a 256-character stack buffer.
-		// Deliberate changes: cut to the buffer; a line of fewer than two
-		// characters gives "" (the executable widens from past its end).
-		WideChar const * const wide = CharToWideRing(length >= 2 ? line + 2 : "");
+		// up to 1,023 characters) into a 256-character stack buffer,
+		// unbounded (FIX LobbyObserverNameBound: cut to the buffer); a line
+		// of fewer than two characters is widened from past its end (FIX
+		// LobbyShortLine: "").
+		WideChar const * const wide = CharToWideRing((!Fixes::Enabled || length >= 2) ? line + 2 : "");
 		WideChar name[0x100] = {};
-		for (std::size_t i = 0; i + 1 < sizeof name / sizeof name[0] && wide[i] != 0; ++i) {
+		for (std::size_t i = 0; (!Fixes::Enabled || i + 1 < sizeof name / sizeof name[0]) && wide[i] != 0; ++i) {
 			name[i] = wide[i];
 		}
 		if (name[0] != 0) {
@@ -517,29 +555,57 @@ void Decode_Pings(char * line, std::size_t length)
 	if (SessionClass::Instance.GameMode != 4) {
 		return;
 	}
-	// Deliberate guard: a line of fewer than three characters has no
-	// entries (the executable starts reading past its end).
-	char const * cursor = length >= 3 ? line + 3 : "";
+	// A line of fewer than three characters is read from past its end
+	// (FIX LobbyShortLine: no entries).
+	char const * cursor = (!Fixes::Enabled || length >= 3) ? line + 3 : "";
+	if constexpr (Fixes::Enabled) {
+		while (*cursor != 0) {
+			// (FIX LobbyPingBuffers, see Decode_Game_Options: strings
+			// instead of the executable's unbounded stack buffers.)
+			std::string name;
+			while (*cursor != 0 && *cursor != ',') {
+				name += *cursor++;
+			}
+			if (*cursor != 0) {
+				++cursor;
+			}
+			std::string ping;
+			while (*cursor != 0 && *cursor != ',') {
+				ping += *cursor++;
+			}
+			int const value = Number(ping.c_str());
+			if (*cursor != 0) {
+				++cursor;
+			}
+			WOL::Got_Ping(name.c_str(), value); // 0x7A0EA0
+		}
+		return;
+	}
+	// The name and the ping go through stack buffers of 0x20 (esp+0x324)
+	// and 0x88 bytes (esp+0x3AC, right before the name's), unbounded: a
+	// ping text longer than 0x88 bytes runs on into the name.
+	char frame[0x88 + 0x20];
+	char * const ping = frame;
+	char * const name = frame + 0x88;
 	while (*cursor != 0) {
-		// The name and the ping go through stack buffers of 0x20 and 0x88
-		// bytes there (unbounded; a ping text longer than 0x88 bytes runs
-		// into the name). Deliberate change: strings.
-		std::string name;
+		int at = 0;
 		while (*cursor != 0 && *cursor != ',') {
-			name += *cursor++;
+			name[at++] = *cursor++;
 		}
+		name[at] = 0;
 		if (*cursor != 0) {
 			++cursor;
 		}
-		std::string ping;
+		at = 0;
 		while (*cursor != 0 && *cursor != ',') {
-			ping += *cursor++;
+			ping[at++] = *cursor++;
 		}
-		int const value = Number(ping.c_str());
+		ping[at] = 0;
+		int const value = Number(ping); // 0x7C9B72
 		if (*cursor != 0) {
 			++cursor;
 		}
-		WOL::Got_Ping(name.c_str(), value); // 0x7A0EA0
+		WOL::Got_Ping(name, value); // 0x7A0EA0
 	}
 }
 
@@ -581,10 +647,10 @@ void Not_Same_Scenario(bool found, int top)
 	int open = session.ScenarioMaxPlayers; // 0xA8BB0C
 	MPGameModeClass * const mode = session.MPGameMode;
 	if (mode != nullptr && mode->vt_entry_04()) {
-		// Deliberate guard: no scenario counts as no fewer starts (the
-		// executable reads through ScenarioClass::Instance).
+		// ScenarioClass::Instance is read through unchecked (FIX
+		// LobbyNoScenario: no scenario counts as no fewer starts).
 		ScenarioClass const * const scenario = ScenarioClass::Instance;
-		if (scenario != nullptr && scenario->NumCoopHumanStartSpots <= open) { // +0x11E4
+		if ((!Fixes::Enabled || scenario != nullptr) && scenario->NumCoopHumanStartSpots <= open) { // +0x11E4
 			open = scenario->NumCoopHumanStartSpots;
 		}
 	}
@@ -662,7 +728,7 @@ bool Decode_Options(char * line, char const * text)
 		description = WideWstring(empty); // 0x7B66D0, then copied (0x7B6720)
 	} else {
 		Wstring const narrow(packed); // 0x7B4630
-		description = Seam::WideWstring_From_Packed(&narrow); // 0x7B83E0, then copied
+		description = WOL::Wide_From_Packed(narrow); // 0x7B83E0, then copied
 	}
 
 	int const oldMaxPlayers = session.ScenarioMaxPlayers; // 0xA8BB0C
@@ -691,16 +757,20 @@ bool Decode_Options(char * line, char const * text)
 			same = false;
 		}
 		std::strncpy(session.ScenarioFilename, token, sizeof session.ScenarioFilename); // 0x7C91D0, 0x202
-		// strcpy (in line) into the scenario's file name. Deliberate
-		// changes: cut to its 0x104 bytes and to the 0x202 bytes of the
-		// name (strncpy leaves a name that long unterminated); a null
-		// scenario is skipped (the executable writes through it).
+		// strcpy (in line) into the scenario's file name, unbounded (a
+		// name of 0x202 bytes is left unterminated by strncpy and read on),
+		// through ScenarioClass::Instance unchecked.
 		ScenarioClass * const scenario = ScenarioClass::Instance;
-		if (scenario != nullptr) {
-			std::size_t const length = strnlen(session.ScenarioFilename, sizeof session.ScenarioFilename);
-			std::size_t const cut = length < sizeof scenario->FileName ? length : sizeof scenario->FileName - 1;
-			std::memcpy(scenario->FileName, session.ScenarioFilename, cut); // +0x125C
-			scenario->FileName[cut] = 0;
+		if constexpr (Fixes::Enabled) {
+			if (scenario != nullptr) { // FIX LobbyNoScenario
+				// FIX LobbyScenarioNameBound
+				std::size_t const length = strnlen(session.ScenarioFilename, sizeof session.ScenarioFilename);
+				std::size_t const cut = length < sizeof scenario->FileName ? length : sizeof scenario->FileName - 1;
+				std::memcpy(scenario->FileName, session.ScenarioFilename, cut); // +0x125C
+				scenario->FileName[cut] = 0;
+			}
+		} else {
+			std::strcpy(scenario->FileName, session.ScenarioFilename); // +0x125C
 		}
 	}
 	char * const digest = Next(":"); // 0x8318B8
@@ -772,9 +842,9 @@ bool Decode_Options(char * line, char const * text)
 	}
 	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x5A8), 0x4B2, 0,
 		reinterpret_cast<std::intptr_t>(Description()));
-	// Deliberate guard: a null scenario is skipped (the executable writes
-	// through it).
-	if (ScenarioClass::Instance != nullptr) {
+	// Written through ScenarioClass::Instance unchecked (FIX
+	// LobbyNoScenario: a null scenario is skipped).
+	if (!Fixes::Enabled || ScenarioClass::Instance != nullptr) {
 		ScenarioClass::Instance->TechLevel = -1; // +0x1254
 	}
 	Unsorted::CurrentFrame = 0; // 0xA8ED84
@@ -865,7 +935,7 @@ bool Decode_Options(char * line, char const * text)
 		if (WOL::Chat != nullptr) { // 0xAC116C
 			{
 				Wstring const wolName(name); // 0x7B4630
-				applied = Seam::WOL_Apply_Player_Options(&wolName, country, color, start, team); // 0x77ED00
+				applied = WOL::Apply_Player_Options(&wolName, country, color, start, team); // 0x77ED00
 			} // 0x7B46F0
 			// Quirk kept: the chat object is asked for again; gone, the
 			// LAN's function answers.
@@ -881,7 +951,13 @@ bool Decode_Options(char * line, char const * text)
 	}
 
 	// The computer slots: difficulty, country, colour, start and ally each.
-	std::string const before = Slots_Text();
+	Slots_Frame frame;
+	std::string before;
+	if constexpr (Fixes::Enabled) {
+		before = Slots_Text(); // FIX LobbySlotsTextOverrun
+	} else {
+		Slots_Text(frame.Before());
+	}
 	AISlotsStruct & slots = config.AISlots; // 0xA8B27C
 	int players = 0;
 	for (int slot = 0; slot < 8; ++slot) {
@@ -910,8 +986,15 @@ bool Decode_Options(char * line, char const * text)
 		slots.Allies[slot] = Number(token);
 	}
 	config.AIPlayers = players; // 0xA8B274
-	if (Slots_Text() != before) {
-		changed = true;
+	if constexpr (Fixes::Enabled) {
+		if (Slots_Text() != before) { // FIX LobbySlotsTextOverrun
+			changed = true;
+		}
+	} else {
+		Slots_Text(frame.After()); // runs on into the before text past 0x93 characters
+		if (std::strcmp(frame.After(), frame.Before()) != 0) {
+			changed = true;
+		}
 	}
 	// (The copy is freed here, 0x7C93E8.)
 
@@ -954,6 +1037,37 @@ bool Decode_Options(char * line, char const * text)
 bool NetShare::Decode_Game_Options(char const * text, char const * sender)
 {
 	SessionClass & session = SessionClass::Instance;
+	// The fixes of this function's branches (the helpers above):
+	// FIX LobbyEmptyRowName: the executable's _stricmp reads an empty row's
+	// null name; this matches no one with it.
+	// FIX LobbyRowNodeBound: the executable stores a row's node at
+	// PlayerRowNodes[row] whatever the row (-1 in OwnRow before the rows, a
+	// digit out of range past them); this stores nothing outside 0 to 7.
+	// FIX LobbyDescriptionBound: the executable's wcscpy writes a map
+	// description of any length on past MapDescription's 45 units into the
+	// fields after it; this cuts it there.
+	// FIX LobbyDigestBound: the executable compares the session's digest on
+	// past its 0x21 bytes (strncpy leaves a long one unterminated); this
+	// reads no more than them.
+	// FIX LobbySlotsTextOverrun: the executable builds the computer slots'
+	// texts unbounded in stack buffers of 0xE0 and 0x94 bytes (the second
+	// runs on into the first, and past both for longer texts); this builds
+	// strings.
+	// FIX LobbyShortLine: the executable reads a line shorter than its
+	// fixed start ('Z1', 'O', 'P' lines) from past its end (heap bytes of
+	// the copy); this takes an empty text.
+	// FIX LobbyObserverNameBound: the executable's wcscpy copies the
+	// observer's widened name (up to 1,023 characters) into a
+	// 256-character stack buffer unbounded; this cuts it there.
+	// FIX LobbyPingBuffers: the executable copies the ping lines' names and
+	// pings into stack buffers of 0x20 and 0x88 bytes unbounded; this uses
+	// strings.
+	// FIX LobbyNoScenario: the executable reads and writes through
+	// ScenarioClass::Instance unchecked; this skips a null scenario (and
+	// takes it as no fewer starts).
+	// FIX LobbyScenarioNameBound: the executable strcpy's the scenario's
+	// name (0x202 bytes, unterminated when that long) into the scenario's
+	// 0x104-byte FileName unbounded; this cuts it there.
 	// _strdup (0x7D5408): strtok cuts the copy; freed (0x7C93E8) on the way
 	// out.
 	std::string copy(text);
@@ -977,7 +1091,7 @@ bool NetShare::Decode_Game_Options(char const * text, char const * sender)
 		int const accepted = Number(line + 1);
 		if (WOL::Chat != nullptr) { // 0xAC116C
 			Wstring const name(sender); // 0x7B4630
-			Seam::WOL_Set_User_Accepted(&name, accepted); // 0x77E900
+			WOL::Set_User_Accepted(&name, accepted); // 0x77E900
 		} else {
 			Set_Accepted(sender, accepted); // 0x5DBE20
 		}

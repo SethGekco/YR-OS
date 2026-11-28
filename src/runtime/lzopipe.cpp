@@ -1,5 +1,7 @@
 #include "runtime/lzopipe.h"
 
+#include "runtime/fixes.h"
+
 #include "runtime/lzo.h"
 
 #include <cstring>
@@ -77,13 +79,16 @@ int LZOPipe::Put(void const * source, int length)
 			if (length <= 0) {
 				break;
 			}
-			// Deliberate guard: a header claiming more packed bytes than
-			// Buffer holds, or more unpacked ones than Buffer2 holds (only
-			// a damaged stream), stops the pipe: this Put and every later
-			// one take nothing more and answer what went through so far.
-			// The executable overruns its heap blocks.
-			if (BlockHeader.CompCount > BlockSize * 2 || BlockHeader.UncompCount > SafetyMargin + BlockSize) {
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX LzoPipeHeaderBound: for a header claiming more packed
+				// bytes than Buffer holds, or more unpacked ones than
+				// Buffer2 holds (only a damaged stream), the executable
+				// overruns its heap blocks; this stops the pipe: this Put
+				// and every later one take nothing more and answer what
+				// went through so far.
+				if (BlockHeader.CompCount > BlockSize * 2 || BlockHeader.UncompCount > SafetyMargin + BlockSize) {
+					break;
+				}
 			}
 			int count = BlockHeader.CompCount - Counter;
 			if (length < count) {
@@ -217,11 +222,14 @@ int LZOStraw::Get(void * buffer, int length)
 			if (Straw::Get(&BlockHeader, 4) != 4) {
 				break;
 			}
-			// Deliberate guard: a header claiming more unpacked bytes than
-			// Buffer holds (only a damaged stream) ends the read here. The
-			// executable hands out bytes from past its heap block.
-			if (BlockHeader.UncompCount > BlockSize * 2) {
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX LzoStrawHeaderBound: for a header claiming more
+				// unpacked bytes than Buffer holds (only a damaged stream)
+				// the executable hands out bytes from past its heap block;
+				// this ends the read there.
+				if (BlockHeader.UncompCount > BlockSize * 2) {
+					break;
+				}
 			}
 			unsigned char * packed = new unsigned char[BlockHeader.CompCount];
 			if (Straw::Get(packed, BlockHeader.CompCount) != BlockHeader.CompCount) {
@@ -236,11 +244,13 @@ int LZOStraw::Get(void * buffer, int length)
 			delete[] packed;
 			Counter = BlockHeader.UncompCount;
 		} else {
-			// Deliberate guard: without Buffer2 (a control other than 0 or
-			// 1) nothing is packed and the read ends; the executable packs
-			// through the null pointer.
-			if (Buffer2 == nullptr) {
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX LzoStrawNoBuffer2: without Buffer2 (a control other
+				// than 0 or 1) the executable packs through the null
+				// pointer; this packs nothing and ends the read.
+				if (Buffer2 == nullptr) {
+					break;
+				}
 			}
 			// Quirk kept: only the low 16 bits of the count are looked at.
 			BlockHeader.UncompCount = static_cast<unsigned short>(Straw::Get(Buffer, BlockSize));

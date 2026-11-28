@@ -1,5 +1,6 @@
 #include "trigger/tactionclass.h"
 
+#include "runtime/fixes.h"
 #include "types/technotypeclass.h"
 
 // gamemd 0x6E3B60 TActionClass::GetMode(int actionKind)
@@ -488,10 +489,15 @@ bool TActionClass::SetTechLevelOfTechnoType(HouseClass *, ObjectClass *, Trigger
 // gamemd 0x6E42D0 TActionClass::SetSWChargeLevel(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::SetSWChargeLevel(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	// Deliberate change: the original accepts Value == Count as well
-	// (`jg`, not `jge`) and reads the pointer one past the last
-	// superweapon; here that index is out of range.
-	if (house == nullptr || Value < 0 || Value >= house->Supers.Count) {
+	// Value == Count is accepted as well (`jg`, not `jge`): the pointer
+	// one past the last superweapon is read.
+	// FIX SWTriggerIndexBound: the executable's super weapon actions accept
+	// Value == Count (`jg`, not `jge`) and work on the pointer one past the
+	// last superweapon (garbage C++ cannot reproduce; the default reads
+	// it); this takes that index as out of range (here and in
+	// SetSWRechargeTime, ResetSWRechargeTime and ResetSW).
+	if (house == nullptr || Value < 0 || Value > house->Supers.Count
+		|| (Fixes::Enabled && Value == house->Supers.Count)) {
 		return false;
 	}
 	SuperClass * const super = house->Supers.Items[Value];
@@ -505,9 +511,10 @@ bool TActionClass::SetSWChargeLevel(HouseClass * house, ObjectClass *, TriggerCl
 // gamemd 0x6E4320 TActionClass::SetSWRechargeTime(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::SetSWRechargeTime(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	// Deliberate change: Value == Count is out of range here (see
+	// Value == Count is accepted (see FIX SWTriggerIndexBound in
 	// SetSWChargeLevel).
-	if (house == nullptr || Value < 0 || Value >= house->Supers.Count) {
+	if (house == nullptr || Value < 0 || Value > house->Supers.Count
+		|| (Fixes::Enabled && Value == house->Supers.Count)) {
 		return false;
 	}
 	house->Supers.Items[Value]->SetRechargeTime(Value2);
@@ -517,9 +524,10 @@ bool TActionClass::SetSWRechargeTime(HouseClass * house, ObjectClass *, TriggerC
 // gamemd 0x6E4360 TActionClass::ResetSWRechargeTime(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::ResetSWRechargeTime(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	// Deliberate change: Value == Count is out of range here (see
+	// Value == Count is accepted (see FIX SWTriggerIndexBound in
 	// SetSWChargeLevel).
-	if (house == nullptr || Value < 0 || Value >= house->Supers.Count) {
+	if (house == nullptr || Value < 0 || Value > house->Supers.Count
+		|| (Fixes::Enabled && Value == house->Supers.Count)) {
 		return false;
 	}
 	house->Supers.Items[Value]->ResetRechargeTime();
@@ -699,9 +707,10 @@ bool TActionClass::SetRatioAITeamUnits(HouseClass * house, ObjectClass *, Trigge
 // gamemd 0x6E43A0 TActionClass::ResetSW(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::ResetSW(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	// Deliberate change: Value == Count is out of range here (see
+	// Value == Count is accepted (see FIX SWTriggerIndexBound in
 	// SetSWChargeLevel).
-	if (house == nullptr || Value < 0 || Value >= house->Supers.Count) {
+	if (house == nullptr || Value < 0 || Value > house->Supers.Count
+		|| (Fixes::Enabled && Value == house->Supers.Count)) {
 		return false;
 	}
 	house->Supers.Items[Value]->Reset();

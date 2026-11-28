@@ -21,6 +21,7 @@
 #include "house/houseclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
@@ -235,10 +236,13 @@ void TestStepZero(Scene & s)
 	s.motor.Moving = false;
 	CheckIs("0, no threat, stopped: 1", foot.Mission_Patrol(), 1);
 	Check("0, no threat, stopped: idle", foot.EnterIdles == 1 && foot.MissionStatus == 3);
-	foot.Reset(3, 3, 0);
-	foot.Destination = &At(9, 9);
-	CheckIs("0, no locomotor: 1", foot.Mission_Patrol(), 1);
-	Check("0, no locomotor: idle (deliberate)", foot.EnterIdles == 1 && foot.MissionStatus == 3);
+	if constexpr (Fixes::Enabled) {
+		// FIX FootPatrolNoLocomotor: the executable raises E_POINTER.
+		foot.Reset(3, 3, 0);
+		foot.Destination = &At(9, 9);
+		CheckIs("0, no locomotor: 1", foot.Mission_Patrol(), 1);
+		Check("0, no locomotor: idle", foot.EnterIdles == 1 && foot.MissionStatus == 3);
+	}
 
 	// A threat nine cells off, out of the reach of 6.
 	foot.Reset(3, 3, 0);

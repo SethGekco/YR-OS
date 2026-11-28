@@ -570,11 +570,16 @@ void Test_Dead()
 	type.CanBeOccupied = false;
 
 	// The unit in the bunker leaves the list: it is unloaded, not killed.
+	// UnloadBunker drives it out through its locomotor (a unit without one
+	// raises E_POINTER in the executable).
+	FakeLocomotion bunkered;
+	nearby.Locomotor = &bunkered;
 	building.BunkerLinkedItem = &nearby;
 	nearby.BunkerLinkedItem = &building;
 	building.Sent.clear();
 	link();
 	Hit(building, 10, 10, &warhead, nullptr);
+	nearby.Locomotor = nullptr;
 	Check("bunker: unloaded", building.BunkerLinkedItem == nullptr && nearby.BunkerLinkedItem == nullptr);
 	Check("bunker: not killed", nearby.DamagesReceived == 2);
 	Check("bunker: the far one is still sent away", SentLeave(building, &away));

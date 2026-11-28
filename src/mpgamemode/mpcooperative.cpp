@@ -13,6 +13,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
 #include "session/multimission.h"
@@ -69,23 +70,34 @@ int Current_Map(CoopCampaignClass const * campaign)
 }
 
 // The house list of map `map` (one of an entry's two lists of lists): null
-// past the maps. Deliberate: a negative map (a campaign set but not yet at
-// a map answers -1) counts as past them; the executable reads the word
-// before the list.
+// past the maps. A negative map (a campaign set but not yet at a map
+// answers -1) reads the word before the list's storage as the executable
+// does (FIX MPCoopNegativeMap: no list; see vt_entry_18).
 DynamicVectorClass<char *> * Map_List(DynamicVectorClass<DynamicVectorClass<char *> *> const & lists, int map)
 {
-	if (map < 0 || map >= lists.Count) {
+	if constexpr (Fixes::Enabled) {
+		if (map < 0) { // FIX MPCoopNegativeMap
+			return nullptr;
+		}
+	}
+	if (map >= lists.Count) {
 		return nullptr;
 	}
-	return lists.Items[map];
+	return lists.Items[map]; // the word before the storage for a negative map
 }
 
 // _strnicmp over the length of `name` (0x7CD680): whether the map's file
-// name starts with it. Deliberate: a null name (a campaign that gave none)
-// matches nothing; the executable measures it anyway.
+// name starts with it. A null name (a campaign that gave none) is measured
+// (strlen) through null as in the executable (FIX MPCoopNullMapName: it
+// matches nothing; see vt_entry_20).
 bool Starts_With(char const * fileName, char const * name)
 {
-	return name != nullptr && Game_strnicmp(fileName, name, std::strlen(name)) == 0;
+	if constexpr (Fixes::Enabled) {
+		if (name == nullptr) { // FIX MPCoopNullMapName
+			return false;
+		}
+	}
+	return Game_strnicmp(fileName, name, std::strlen(name)) == 0;
 }
 
 // The two lobby players' names for the campaign: theirs with exactly two
@@ -165,8 +177,9 @@ void MPCooperativeClass::Add_Campaigns()
 		// on a null campaign when the allocation fails; it does not fail here.
 		CoopCampaignClass * const campaign = new CoopCampaignClass;
 		campaign->SetCampaign(i); // 0x49CAF0, its answer dropped
-		// AddItem inlined. Deliberate: a campaign the list cannot take is
-		// freed; the executable drops it.
+		// AddItem inlined. Modelling: a campaign the list cannot take (its
+		// growth failing, an allocation that does not fail here) is freed;
+		// the executable drops it, a leak no mod can see.
 		if (!Campaigns.AddItem(campaign)) {
 			delete campaign;
 		}
@@ -190,10 +203,18 @@ bool MPCooperativeClass::vt_entry_18()
 	CoopCampaignINIClass::Instance.GetCount(&count); // 0x49E4F0
 	std::intptr_t const item = NetShare::SelectedMapItem(); // 0x5E66D0
 	if (item < count) {
-		// Deliberate: an item outside the campaign list (none chosen, -1)
-		// changes nothing; the executable takes the list's entry before
-		// its storage.
-		if (UI::GetTopDialogValue() == 0x6B && item >= 0 && item < Campaigns.Count) { // 0x775B20
+		// An item outside the campaign list (none chosen, -1) takes (and
+		// replaces) the word before the list's storage, as the executable
+		// does.
+		bool inList = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX MPCoopCampaignItemBound: the executable takes and
+			// replaces Campaigns.Items[item] for any item below the INI's
+			// count, -1 (none chosen) among them; this changes nothing for
+			// one outside the list.
+			inList = item >= 0 && item < Campaigns.Count;
+		}
+		if (UI::GetTopDialogValue() == 0x6B && inList) { // 0x775B20
 			int const index = static_cast<int>(item);
 			delete Campaign; // 0x49B720, 0x7C8B3D
 			Campaign = Campaigns.Items[index]; // +0x328
@@ -215,6 +236,10 @@ bool MPCooperativeClass::vt_entry_18()
 	if (entry == nullptr) {
 		return false;
 	}
+	// FIX MPCoopNegativeMap: the executable takes the word before the
+	// entry's lists of maps for a negative map (a campaign set but not yet
+	// at a map) as the map's house list; this takes no list (Map_List,
+	// every caller).
 	DynamicVectorClass<char *> const * const list = Map_List(entry->Players, Current_Map(Campaign)); // +0x10
 	if (list == nullptr) {
 		return false; // also for an entry without maps
@@ -225,10 +250,19 @@ bool MPCooperativeClass::vt_entry_18()
 	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
 		NodeNameType * const node = NodeNameType::Array.Items[i]; // 0xA8DA78
 		if (!vt_entry_1C(static_cast<unsigned>(node->GetCountry()))) { // 0x696F10; slot 7 (+0x1C)
-			// Deliberate: a map without houses gives -1 (FindHouseIndex of
-			// no name); the executable reads its first name anyway.
-			node->SetCountry(houses < 2 ? CoopCampaignClass::FindHouseIndex(houses > 0 ? list->Items[0] : nullptr) // 0x49D9F0
-			                            : -2); // 0x696F90
+			int side = -2;
+			if (houses < 2) {
+				if constexpr (Fixes::Enabled) {
+					// FIX MPCoopNoHouseName: the executable reads the first
+					// name of a map without houses (past the list's count,
+					// its storage maybe none); this gives -1
+					// (FindHouseIndex of no name, FIX CoopFindHouseNullName).
+					side = CoopCampaignClass::FindHouseIndex(houses > 0 ? list->Items[0] : nullptr); // 0x49D9F0
+				} else {
+					side = CoopCampaignClass::FindHouseIndex(list->Items[0]); // past the count without houses
+				}
+			}
+			node->SetCountry(side); // 0x696F90
 		}
 	}
 	return true;
@@ -301,6 +335,9 @@ void MPCooperativeClass::vt_entry_20()
 			CampaignChoice = 0; // +0x33C
 			char * name = nullptr;
 			Campaign->GetMapName(name, 0); // 0x49D070
+			// FIX MPCoopNullMapName: the executable measures (strlen) a
+			// null map name (a campaign that gave none) through null; this
+			// matches nothing with it (Starts_With, every caller).
 			int i = 0;
 			for (; i < session.MultiMission.Count; ++i) { // 0xA8B8D8
 				if (Starts_With(session.MultiMission.Items[i]->FileName, name)) { // +0x58; 0x7CD680
@@ -321,10 +358,17 @@ void MPCooperativeClass::vt_entry_20()
 			char const * const fileName = session.MultiMission.Items[session.Config.ScenarioIndex]->FileName; // +0x58
 			Debug::Log("@@@ Looking for %s", fileName); // 0x82DC18
 			// The campaign set again (through another campaign, so that its
-			// maps are drawn anew) until its first map is the chosen one.
-			// Deliberate: at most 0x1000 rounds; the executable goes on
+			// maps are drawn anew) until its first map is the chosen one,
 			// forever when no draw gives that name.
-			for (int round = 0; round < 0x1000 && !Starts_With(fileName, name); ++round) {
+			for (int round = 0; !Starts_With(fileName, name); ++round) {
+				if constexpr (Fixes::Enabled) {
+					// FIX MPCoopMapDrawLimit: the executable sets the
+					// campaign again forever when no draw gives the chosen
+					// map's name; this stops after 0x1000 rounds.
+					if (round >= 0x1000) {
+						break;
+					}
+				}
 				Campaign->SetCampaign(chosen == 0 ? 1 : 0);
 				Campaign->SetCampaign(chosen);
 				name = nullptr;
@@ -442,13 +486,31 @@ bool MPCooperativeClass::vt_entry_5C(int mapIndex, int time, CampaignScoreType *
 bool MPCooperativeClass::vt_entry_64()
 {
 	CoopCampaignINIClass::Entry * const entry = Entry_Of(CampaignChoice); // 0x49E3B0; +0x33C
-	// Deliberate: without an entry the line says no map; the executable
-	// reads the null entry's map count.
-	int const maps = entry != nullptr ? static_cast<signed char>(entry->MapCount) : 0; // +0x08
-	// Deliberate: a 400-byte line, cut there (the executable's is
-	// unbounded).
+	int maps = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX MPCoopAISettingsNoEntry: the executable reads the map count
+		// (+0x08) of a null entry (no campaign chosen); this sends no map.
+		maps = entry != nullptr ? static_cast<signed char>(entry->MapCount) : 0;
+	} else {
+		maps = static_cast<signed char>(entry->MapCount); // +0x08, through null without an entry
+	}
+	// FIX MPCoopAISettingsLineBound: the executable sprintf's the line and
+	// strcat's each pair onto it in a 400-byte stack buffer, unbounded
+	// (eight pairs a map: a long campaign overruns it); this cuts the line
+	// there.
 	char line[400];
-	std::snprintf(line, sizeof(line), "C1,%d", maps); // 0x7C8EF4, 0x82DCB8
+	if constexpr (Fixes::Enabled) {
+		std::snprintf(line, sizeof(line), "C1,%d", maps);
+	} else {
+		std::sprintf(line, "C1,%d", maps); // 0x7C8EF4, 0x82DCB8
+	}
+	auto const taken = [](int color) {
+		bool found = false;
+		for (int const other : TakenColors) {
+			found = found || other == color;
+		}
+		return found;
+	};
 	for (int row = 0; row < 8; ++row) {
 		int capacity = Sides[row].Capacity;
 		Sides[row].Clear();                   // slot 3
@@ -463,10 +525,16 @@ bool MPCooperativeClass::vt_entry_64()
 		for (int & color : TakenColors) {
 			color = -2;
 		}
-		// Deliberate: only eight players' colours; the executable writes on
-		// past the array.
-		for (int i = 0; i < NodeNameType::Array.Count && i < 8; ++i) {
-			TakenColors[i] = NodeNameType::Array.Items[i]->GetPickedColor(); // 0x696F30
+		for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+			if constexpr (Fixes::Enabled) {
+				// FIX MPCoopTakenColorsBound: the executable writes the
+				// picked colours of more than eight players on past
+				// TakenColors (0xABF460, eight words); this stops at eight.
+				if (i >= 8) {
+					break;
+				}
+			}
+			TakenColors[i] = NodeNameType::Array.Items[i]->GetPickedColor(); // 0x696F30; past the eight for a ninth
 		}
 		for (int row = 0; row < 8; ++row) {
 			if (row < players) {
@@ -474,40 +542,53 @@ bool MPCooperativeClass::vt_entry_64()
 				Colors[row].AddItem(TakenColors[row]);
 			} else {
 				Sides[row].AddItem(RandomAICountryIndex()); // slot 28 (+0x70)
-				// A colour no row has (0 to 7, the scenario's generator).
-				// Deliberate: at most 0x1000 draws, then the first free
-				// colour; the executable draws on.
+				// A colour no row has (0 to 7, the scenario's generator),
+				// drawn until one comes up.
 				int color = -2;
-				for (int draw = 0; draw < 0x1000; ++draw) {
+				for (int draw = 0; color == -2; ++draw) {
+					if constexpr (Fixes::Enabled) {
+						// FIX MPCoopColorDrawLimit: the executable draws on
+						// until a colour no row has comes up (forever when
+						// every one is taken); this takes the first free
+						// colour (-2 with none) after 0x1000 draws.
+						if (draw >= 0x1000) {
+							for (int free = 0; color == -2 && free < 8; ++free) {
+								if (!taken(free)) {
+									color = free;
+								}
+							}
+							break;
+						}
+					}
 					color = scenario->Random.RandomRanged(0, 7); // 0x65C7E0; +0x218
-					bool taken = false;
-					for (int const other : TakenColors) {
-						taken = taken || other == color;
-					}
-					if (!taken) {
-						break;
-					}
-					color = -2;
-				}
-				for (int free = 0; color == -2 && free < 8; ++free) {
-					bool taken = false;
-					for (int const other : TakenColors) {
-						taken = taken || other == free;
-					}
-					if (!taken) {
-						color = free;
+					if (taken(color)) {
+						color = -2;
 					}
 				}
 				TakenColors[row] = color;
 				Colors[row].AddItem(color);
 			}
-			// Deliberate: an entry the list could not take reads -1; the
-			// executable reads past its count.
-			int const side = map < Sides[row].Count ? Sides[row].Items[map] : -1;
-			int const colour = map < Colors[row].Count ? Colors[row].Items[map] : -1;
-			char pair[32];
-			std::snprintf(pair, sizeof(pair), ",%d,%d", side, colour); // 0x82DCB0
-			std::strncat(line, pair, sizeof(line) - std::strlen(line) - 1);
+			int side = 0;
+			int colour = 0;
+			if constexpr (Fixes::Enabled) {
+				// FIX MPCoopAISettingsPastCount: the executable reads entry
+				// `map` of a row's sides and colours past their counts when
+				// an AddItem failed; this reads -1 then.
+				side = map < Sides[row].Count ? Sides[row].Items[map] : -1;
+				colour = map < Colors[row].Count ? Colors[row].Items[map] : -1;
+			} else {
+				side = Sides[row].Items[map];
+				colour = Colors[row].Items[map];
+			}
+			if constexpr (Fixes::Enabled) {
+				char pair[32]; // FIX MPCoopAISettingsLineBound
+				std::snprintf(pair, sizeof(pair), ",%d,%d", side, colour);
+				std::strncat(line, pair, sizeof(line) - std::strlen(line) - 1);
+			} else {
+				char pair[16]; // the executable's stack buffer
+				std::sprintf(pair, ",%d,%d", side, colour); // 0x82DCB0
+				std::strcat(line, pair);
+			}
 		}
 	}
 	Debug::Log("@@@@ Sending campaign game AI settings: %s\n", line); // 0x82DC84
@@ -531,14 +612,23 @@ bool MPCooperativeClass::vt_entry_68()
 	if (entry == nullptr || entry->Enemies.Count == 0) { // +0x38
 		return false;
 	}
-	if (Map_List(entry->Enemies, Current_Map(Campaign)) == nullptr) {
+	// Only the count is read here: a negative map passes (no list read).
+	if (Current_Map(Campaign) >= entry->Enemies.Count) {
 		return false;
 	}
 	AISlotsStruct & slots = session.Config.AISlots; // 0xA8B27C
 	int placed = 0;
-	// Deliberate: from slot 0 when the spot count is negative (the
-	// executable writes before the arrays).
-	for (int slot = scenario->NumCoopHumanStartSpots < 0 ? 0 : scenario->NumCoopHumanStartSpots; slot < 8; ++slot) {
+	int first = scenario->NumCoopHumanStartSpots; // +0x11E4
+	if constexpr (Fixes::Enabled) {
+		// FIX MPCoopNegativeSpots: the executable starts at a negative
+		// spot count and writes the AI slots before the arrays (each
+		// array's words before it, the first one's before Config.AISlots);
+		// this starts at slot 0.
+		if (first < 0) {
+			first = 0;
+		}
+	}
+	for (int slot = first; slot < 8; ++slot) {
 		if (placed < add) {
 			Debug::Log("@@@@ Setting slot %d for AI\n", slot); // 0x82DD78
 			int const difficulty = GameOptionsClass::Instance.CampDifficulty; // 0xA8EB68
@@ -565,15 +655,21 @@ namespace {
 // Slots 27 and 28: a house of the scenario's generator (0 to the house
 // type count at entry - 1) drawn until one of the map's houses (from
 // `lists`, the entry's players or enemies) is it. 0 without an entry or
-// past its maps. Deliberate: the campaign's index is read only from a
-// campaign (the executable asks a null one), and a map whose houses are
-// no house type answers 0 after 0x1000 draws (the executable draws on).
+// past its maps. The campaign's index is asked of the campaign, null or
+// not, and a map whose houses are no house type draws on forever, as in
+// the executable (FIX MPCoopRandomHouseNullCampaign: asked only of one;
+// and MPCoopRandomHouseDrawLimit: 0 after 0x1000 draws; see
+// RandomHumanCountryIndex).
 int Random_House(CoopCampaignClass const * campaign, bool enemies, char const * format)
 {
 	int const types = HouseTypeClass::ArrayCount; // 0xA83CA8, read once
 	int index = 0;
-	if (campaign != nullptr) {
-		campaign->GetCampaignIndex(index); // 0x49BC80
+	if constexpr (Fixes::Enabled) {
+		if (campaign != nullptr) { // FIX MPCoopRandomHouseNullCampaign
+			campaign->GetCampaignIndex(index); // 0x49BC80
+		}
+	} else {
+		campaign->GetCampaignIndex(index); // 0x49BC80, through null without a campaign
 	}
 	CoopCampaignINIClass::Entry * const entry = Entry_Of(index); // 0x49E3B0
 	if (entry == nullptr) {
@@ -584,7 +680,12 @@ int Random_House(CoopCampaignClass const * campaign, bool enemies, char const * 
 		return 0;
 	}
 	ScenarioClass * const scenario = ScenarioClass::Instance;
-	for (int draw = 0; draw < 0x1000; ++draw) {
+	for (int draw = 0;; ++draw) {
+		if constexpr (Fixes::Enabled) {
+			if (draw >= 0x1000) { // FIX MPCoopRandomHouseDrawLimit
+				break;
+			}
+		}
 		int const house = scenario->Random.RandomRanged(0, types - 1); // 0x65C7E0; +0x218
 		bool found = false;
 		// Every name is looked at; the count is read again each time.
@@ -606,6 +707,12 @@ int Random_House(CoopCampaignClass const * campaign, bool enemies, char const * 
 // gamemd 0x5C34F0 MPCooperativeClass::RandomHumanCountryIndex()
 int MPCooperativeClass::RandomHumanCountryIndex()
 {
+	// FIX MPCoopRandomHouseNullCampaign: the executable asks the campaign
+	// its index with no campaign too (a read through null); this asks none
+	// then (index 0). Random_House, slot 28 too.
+	// FIX MPCoopRandomHouseDrawLimit: the executable draws houses on
+	// forever when none of the map's houses is a house type below the
+	// count; this answers 0 after 0x1000 draws. Random_House, slot 28 too.
 	return Random_House(Campaign, false, "@@@@ Choosing a random player house: %d(%s)\n"); // 0x82DE44
 }
 
@@ -704,11 +811,18 @@ bool MPCooperativeClass::StartingPositionsToHouseBaseCells2(bool arg)
 				while (slot < 8 && (slots.Countries[slot] == -1 || slots.Starts[slot] != -2)) {
 					++slot;
 				}
-				// Deliberate: with no such slot nothing is written; the
-				// executable writes slot 8 (the first ally word and the
-				// word after the allies).
+				// With no such slot the executable writes slot 8 (Starts[8],
+				// the first ally word, and Allies[8], the word after the
+				// allies).
 				int start = point;
-				if (slot < 8) {
+				bool write = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX MPCoopNoFreeAISlot: the executable writes slot 8
+					// when no computer slot has a random start (past both
+					// arrays); this writes nothing.
+					write = slot < 8;
+				}
+				if (write) {
 					slots.Starts[slot] = point;
 					slots.Allies[slot] = 1;
 					start = slots.Starts[slot];
@@ -716,11 +830,16 @@ bool MPCooperativeClass::StartingPositionsToHouseBaseCells2(bool arg)
 				Debug::Log("AI Playernum %d:Starting position is %d, team is %d\n", slot, start, 1); // 0x82DCC0
 			}
 		}
-		// Unchecked in the executable; a point past the cells leaves the
-		// spawn cell alone here.
-		if (point < cells.Count) {
-			house->SetBaseSpawnCell(cells.Items[point]); // 0x50E000
+		if constexpr (Fixes::Enabled) {
+			// FIX MPCoopSpawnCellBound: the executable reads the cell at
+			// the point unchecked (past the list for a house given the
+			// count, every point taken: a word of the list's storage or
+			// past it); this leaves the house's spawn cell alone then.
+			if (point >= cells.Count) {
+				continue;
+			}
 		}
+		house->SetBaseSpawnCell(cells.Items[point]); // 0x50E000
 	}
 	return true;
 }
@@ -781,10 +900,17 @@ void MPCooperativeClass::vt_entry_90()
 			Campaign->SetCampaign(ChosenCampaign);
 			char * name = nullptr;
 			Campaign->GetMapName(name, -1); // 0x49D070
-			// Deliberate: a 0x104-byte name, cut there; a missing name is
-			// "(null)" as the C library prints it.
+			// A missing name is "(null)" as the C library prints it.
 			char fileName[0x104];
-			std::snprintf(fileName, sizeof(fileName), "%s.MAP", name != nullptr ? name : "(null)"); // 0x7C8EF4, 0x82DEA0
+			char const * const shown = name != nullptr ? name : "(null)";
+			if constexpr (Fixes::Enabled) {
+				// FIX MPCoopMapFileNameBound: the executable sprintf's the
+				// name and ".MAP" into its 0x104-byte stack buffer
+				// unbounded; this cuts it there.
+				std::snprintf(fileName, sizeof(fileName), "%s.MAP", shown);
+			} else {
+				std::sprintf(fileName, "%s.MAP", shown); // 0x7C8EF4, 0x82DEA0
+			}
 			SessionClass & session = SessionClass::Instance;
 			int const count = session.MultiMission.Count; // 0xA8B8D8, read once
 			int i = 0;
@@ -880,17 +1006,27 @@ void MPCooperativeClass::vt_entry_B0()
 			}
 			saved->HouseIndex = h; // +0x6F
 			// 0x85 bytes (0x7C8E17) and the address's constructor (0x53ECB0).
-			// The executable leaves the other fields, the house index among
-			// them, as allocated; zero here.
-			NodeNameType * const node = new NodeNameType();
+			NodeNameType * node = nullptr;
+			if constexpr (Fixes::Enabled) {
+				// FIX MPCoopPutBackNodeZeroed: the executable leaves the
+				// fields it does not copy (the start point, team and house
+				// index among them, which the start points read later) as
+				// allocated; this zeroes the node.
+				node = new NodeNameType();
+			} else {
+				node = new NodeNameType; // as allocated
+			}
 			new (node->Address) IPXAddressClass();
 			std::memcpy(node->Name, saved->Name, sizeof(node->Name)); // wcscpy 0x7CA489
 			node->Clan = saved->Clan;       // +0x7B
 			node->Country = saved->Country; // +0x4B
 			node->Color = saved->Color;     // +0x53
-			// The text at +0x34 (strcpy). Deliberate: it stops at the
-			// node's end.
-			{
+			// The text at +0x34 (strcpy, unbounded).
+			if constexpr (Fixes::Enabled) {
+				// FIX MPCoopNodeTextBound: the executable strcpy's the
+				// saved node's text at +0x34 unbounded (an unterminated one
+				// runs on past the new node's 0x85 bytes); this stops at
+				// the node's end.
 				unsigned char const * from = reinterpret_cast<unsigned char const *>(saved) + 0x34;
 				unsigned char * to = reinterpret_cast<unsigned char *>(node) + 0x34;
 				for (std::size_t k = 0x34; k < sizeof(NodeNameType); ++k) {
@@ -899,6 +1035,8 @@ void MPCooperativeClass::vt_entry_B0()
 						break;
 					}
 				}
+			} else {
+				std::strcpy(reinterpret_cast<char *>(node) + 0x34, reinterpret_cast<char const *>(saved) + 0x34);
 			}
 			node->InitialCountry = saved->InitialCountry; // +0x4F
 			node->InitialColor = saved->InitialColor;     // +0x57
@@ -911,8 +1049,10 @@ void MPCooperativeClass::vt_entry_B0()
 			unsigned short port = 0;
 			reinterpret_cast<IPXAddressClass const *>(saved->Address)->Get(network, address, &port); // 0x53ED60
 			reinterpret_cast<IPXAddressClass *>(node->Address)->Set(network, address, port);         // 0x53ED20
-			// AddItem inlined. Deliberate: a node the list cannot take is
-			// freed; the executable drops it. Counted either way.
+			// AddItem inlined. Modelling: a node the list cannot take (its
+			// growth failing, an allocation that does not fail here) is
+			// freed; the executable drops it, a leak no mod can see.
+			// Counted either way.
 			if (!NodeNameType::Array.AddItem(node)) {
 				delete node;
 			}
@@ -927,15 +1067,16 @@ CellStruct * MPCooperativeClass::AssignStartingPositionsToHouse(CellStruct * res
 	DynamicVectorClass<CellStruct> * cells, unsigned char * taken)
 {
 	int const point = Pick_Start_Point(houseIndex, cells, taken);
-	// Deliberate: a point past the list (every cell taken) gives the last
-	// cell (0,0 without one); the executable reads past the list.
-	if (point < cells->Count) {
-		*result = cells->Items[point];
-	} else if (cells->Count > 0) {
-		*result = cells->Items[cells->Count - 1];
-	} else {
-		*result = CellStruct{0, 0};
+	if constexpr (Fixes::Enabled) {
+		// FIX MPCoopStartCellBound: the executable reads the cell at a
+		// point past the list (every cell taken) unchecked; this gives
+		// the last cell (0,0 without one).
+		if (point >= cells->Count) {
+			*result = cells->Count > 0 ? cells->Items[cells->Count - 1] : CellStruct{0, 0};
+			return result;
+		}
 	}
+	*result = cells->Items[point]; // past the list when every cell is taken
 	return result;
 }
 
@@ -960,24 +1101,44 @@ int MPCooperativeClass::Pick_Start_Point(int houseIndex, DynamicVectorClass<Cell
 	int point;
 	if (used < humans) {
 		point = scenario->Random.RandomRanged(0, spots - 1); // 0x65C7E0; +0x218
-		// Then on round the human spots to a free one. Deliberate: once
-		// round (the executable goes round forever when all are taken, and
-		// divides by a zero count).
-		for (int step = 0; step < spots && taken[point] != 0; ++step) {
-			point = (point + 1) % spots;
+		// Then on round the human spots to a free one.
+		if constexpr (Fixes::Enabled) {
+			// FIX MPCoopStartPointRound: the executable goes round the
+			// human spots until a free one, forever when all are taken,
+			// and divides by a zero spot count (an integer division
+			// fault); this goes round once (not at all with no spots).
+			for (int step = 0; step < spots && point >= 0 && point < 16 && taken[point] != 0; ++step) {
+				point = (point + 1) % spots;
+			}
+		} else {
+			while (taken[point] != 0) {
+				point = (point + 1) % spots; // forever when all are taken; a fault with no spots
+			}
 		}
 	} else {
 		// The first free point from the human spots on; the count is not
 		// passed (quirk kept: with every one taken the point is the
 		// count, marked past the list).
 		point = spots;
-		// Deliberate: only the sixteen marks are read.
-		while (point >= 0 && point < 16 && taken[point] != 0 && point < cells->Count) {
-			++point;
+		if constexpr (Fixes::Enabled) {
+			// FIX MPCoopStartMarksBound: the executable reads and writes
+			// the marks (16 bytes on the caller's stack) and HouseIndices
+			// (sixteen words) at any point, the spot count among them;
+			// this reads and marks only the sixteen.
+			while (point >= 0 && point < 16 && taken[point] != 0 && point < cells->Count) {
+				++point;
+			}
+		} else {
+			while (taken[point] != 0 && point < cells->Count) {
+				++point;
+			}
 		}
 	}
-	// Deliberate: the marks stay within the sixteen points.
-	if (point >= 0 && point < 16) {
+	bool mark = true;
+	if constexpr (Fixes::Enabled) {
+		mark = point >= 0 && point < 16; // FIX MPCoopStartMarksBound
+	}
+	if (mark) {
 		taken[point] = 1;
 		scenario->HouseIndices[point] = houseIndex; // +0x1180
 	}
@@ -1080,16 +1241,30 @@ void MPCooperativeClass::Refresh_Lobby(void * dialog)
 	for (; row < rows; ++row) {
 		int const id = GDlgSupp::ControlAId(row); // 0x4E37D0
 		Fill_Side_Combo(dialog, id); // 0x5C23B0
-		// Deliberate: a map without houses gives -1 (FindHouseIndex of no
-		// name); the executable reads its first name anyway.
-		int const side = houses < 2 ? CoopCampaignClass::FindHouseIndex(houses > 0 ? list->Items[0] : nullptr) : -2; // 0x49D9F0
-		GDlgSupp::SelectSide(dialog, id, side); // 0x4E3F70
-		// Deliberate: an empty row (no node) is passed over; the executable
-		// sets a null node's country. Rows past the eight likewise.
-		NodeNameType * const node = row < 8 ? session.PlayerRowNodes[row] : nullptr; // 0xA8DA90
-		if (node != nullptr) {
-			node->SetCountry(side); // 0x696F90
+		int side = -2;
+		if (houses < 2) {
+			if constexpr (Fixes::Enabled) {
+				// FIX MPCoopNoHouseName (a map without houses: -1)
+				side = CoopCampaignClass::FindHouseIndex(houses > 0 ? list->Items[0] : nullptr); // 0x49D9F0
+			} else {
+				side = CoopCampaignClass::FindHouseIndex(list->Items[0]); // past the count without houses
+			}
 		}
+		GDlgSupp::SelectSide(dialog, id, side); // 0x4E3F70
+		NodeNameType * node = nullptr;
+		if constexpr (Fixes::Enabled) {
+			// FIX MPCoopLobbyRowNullNode: the executable sets the country
+			// of an empty row's null node (a write through null) and, for
+			// rows past the eighth (ScenarioMaxPlayers above 8), of the
+			// words after PlayerRowNodes; this passes them over.
+			node = row < 8 ? session.PlayerRowNodes[row] : nullptr;
+			if (node == nullptr) {
+				continue;
+			}
+		} else {
+			node = session.PlayerRowNodes[row]; // 0xA8DA90; past the eight for a row past them
+		}
+		node->SetCountry(side); // 0x696F90, through null for an empty row
 	}
 	NetShare::HideRowsFrom(dialog, row); // 0x5EBC00
 	if (void * const lobby = NetShare::Lobby_Dialog()) { // 0x5E26C0
@@ -1145,11 +1320,18 @@ void MPCooperativeClass::vt_entry_A4(unsigned unknown)
 	if (Campaign == nullptr) { // +0x40
 		return;
 	}
-	// Deliberate: the counts start at 0 (the executable's are left
-	// unset when the campaign is not); the campaign is set whenever it
-	// has an index, so only a cleared one reads them.
-	int maps = 0;
-	int map = 0;
+	// The counts are stack words the campaign leaves unwritten when it is
+	// not set (garbage); the campaign is set whenever it has an index, so
+	// only a cleared one reads them.
+	int maps;
+	int map;
+	if constexpr (Fixes::Enabled) {
+		// FIX MPCoopScoreCountsUnset: the executable compares two stack
+		// words a campaign not set leaves unwritten (garbage); this starts
+		// them at 0.
+		maps = 0;
+		map = 0;
+	}
 	Campaign->GetMapCount(maps); // 0x49BCA0
 	Campaign->GetMapIndex(map);  // 0x49BCC0
 	if (static_cast<unsigned char>(unknown) == 0 || map < maps) { // the low byte only
@@ -1161,9 +1343,15 @@ void MPCooperativeClass::vt_entry_A4(unsigned unknown)
 	Campaign->GetScores(&list, &time); // 0x49BCE0
 	CoopCampaignINIClass::Entry * entry = nullptr;
 	int const index = Campaign_Entry(*Campaign, entry);
-	// Deliberate: without an entry the text is empty; the executable
-	// reads the null entry's +0x04.
-	WideChar const * const text = entry != nullptr ? entry->Name : EmptyName; // +0x04
+	WideChar const * text = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX MPCoopScoreNoEntry: the executable reads the name (+0x04) of
+		// a null entry (a campaign without a COOPCAMPMD.INI entry); this
+		// shows an empty text.
+		text = entry != nullptr ? entry->Name : EmptyName;
+	} else {
+		text = entry->Name; // +0x04, through null without an entry
+	}
 	screen->Show(As_Lines(list), time, GameOptionsClass::Instance.CampDifficulty, index + 1, text); // slot 1; 0xA8EB68
 	delete screen; // slot 0 (1)
 	Free_Scores(list);

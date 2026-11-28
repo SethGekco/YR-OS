@@ -235,23 +235,24 @@ int MapPlayerCount(int index);
 // computer placeholders (inline; unlike IsAINode a null node is none).
 
 // (?) Whether row `row` is a computer row or its player has accepted
-// (the node's mark, +0x77, is 1). Deliberate change: an empty row (null
-// node) is not (the executable reads the mark through null).
+// (the node's mark, +0x77, is 1). An empty row (null node) reads the mark
+// through null as the executable does (FIX NetShareRowSettledNull: it is
+// not settled).
 bool RowIsSettled(int row);
 
 // (?) Row `row`'s country: a computer row's Config.AISlots Countries
 // entry; the open, closed and waiting rows -2, or in a LAN or Internet
 // game (GameMode 3 or 4) with a game mode its slot 10 (vt_entry_28); the
-// open observer row -3; a player's its node's GetCountry (deliberate
-// change: an empty row, a null node, keeps the value before; the
-// executable calls through null).
+// open observer row -3; a player's its node's GetCountry (an empty row, a
+// null node, calls through null as the executable does; FIX
+// NetShareRowCountryNull: it keeps the value before).
 int RowCountry(int row);
 
 // (?) Row `row`'s colour, start position and team: a computer row's
 // AISlots Colors, Starts or Allies entry; -2 for the open, closed,
 // waiting and open observer rows; otherwise the node's GetColor,
-// GetStartPoint or GetTeam (deliberate change: -2 for an empty row, a
-// null node, which the executable calls through).
+// GetStartPoint or GetTeam (an empty row, a null node, is called through
+// as the executable does; FIX NetShareRowValueNull: -2 for it).
 int RowColor(int row);
 int RowStart(int row);
 int RowTeam(int row);
@@ -265,16 +266,18 @@ int RowAcceptControl(int row);
 // node is a player's (IsPlayerNode, inline) named Game::NetworkText
 // (wcscmp), else wolacpt.pcx when the row is settled (RowIsSettled,
 // inline: a computer row, or any node marked 1 at +0x77, a placeholder's
-// too), else no picture (OwnerDraw::SetStaticPCX). Deliberate change: an
-// empty row (null node) shows none; the executable reads its mark through
-// null. RefreshRows holds the same steps inline twice. Wave 23b.
+// too), else no picture (OwnerDraw::SetStaticPCX). An empty row (null
+// node) reads its mark through null as the executable does (FIX
+// NetShareRowSettledNull: it shows none). RefreshRows holds the same
+// steps inline twice. Wave 23b.
 void ShowAcceptMarks(void * dialog);
 
 // (?) The eight rows' colours, start positions or teams (as RowColor,
 // RowStart, RowTeam) as text: each "%d," (sprintf into 4 bytes, appended
 // with strcat) after `out` is emptied. Quirk kept: a value of three or more
 // characters (with the comma, -10 and below or 100 and up) overruns the
-// four bytes in the executable; here the text is whole (Deliberate).
+// four bytes as in the executable (FIX NetShareRowTextOverrun: formatted
+// into 16 bytes, the text whole).
 void RowColorsText(char * out);
 void RowStartsText(char * out);
 void RowTeamsText(char * out);
@@ -395,14 +398,16 @@ void HideRowsFrom(void * dialog, int row);
 // mode allows no allies; B, C and D (D not in a team-locked internet
 // game) are shown for a row within the map's players (MapMaxPlayers of
 // the session's map, one more when ObserverRow is 0 and fewer than 7) or
-// on the observer row. Deliberate change: an empty observer row (null
-// node) is not an observer's (the executable reads through null).
+// on the observer row. An empty observer row (null node) is read through
+// null as the executable does (FIX NetShareEnableRowNullNode: it is not
+// an observer's).
 void EnableRow(void * dialog, int row, bool enable);
 
 // (?) The observer row shown on `dialog` (ECX): with ObserverRow -1
 // nothing; row ObserverRow, or for 0 the session's ScenarioMaxPlayers,
-// when below 8, shown as ShowRows shows a row. Deliberate guard: a
-// negative row reads no node.
+// when below 8, shown as ShowRows shows a row. A negative row reads the
+// words before PlayerRowNodes as the executable does (FIX
+// NetShareObserverRowNegative: no node).
 void ShowObserverRow(void * dialog);
 
 // (?) Rows `first` (EDX; 0 when negative) to `first` + `count` (on the
@@ -419,8 +424,8 @@ void ShowRows(void * dialog, int first, int count);
 // rows without a column D control skipped: a computer row gets the
 // mode's slot 12 (Config.AISlots.Allies and SelectTeam), an open, open
 // observer or closed row slot 11, a player's row slot 11 and its node's
-// SetTeam(slot 11). Deliberate guard: an empty row's (null) node is not
-// written.
+// SetTeam(slot 11). An empty row's (null) node is written through null
+// as in the executable (FIX NetShareResetTeamNullNode: passed over).
 void ResetRowTeams(int row);
 
 // (?) The team combos (column D) of the lobby dialog (as ResetRowTeams;
@@ -430,8 +435,9 @@ void ResetRowTeams(int row);
 // the open and closed rows' combos disabled; this computer's row
 // (OwnRow) follows it; with allies not allowed the host sets the team of
 // every other row's node to -2 (SetTeam; never a computer row's, and the
-// open and closed rows are passed by). Deliberate guard: an empty row's
-// (null) node is not written.
+// open and closed rows are passed by). An empty row's (null) node is
+// written through null as in the executable (FIX
+// NetShareEnableTeamNullNode: passed over).
 void EnableTeamCombos();
 
 // (?) The placeholder node of a rows' text code (the reverse of
@@ -550,9 +556,9 @@ bool Init_Lobby_Network();
 // whenever `join` (EDX), whatever the selection (35 ticks); the player's presence (command 4, the
 // Handle, the session's UniqueID at +0x2F and PlayerColor at +0x33) when
 // its countdown ran out and LobbyState is below 2, or whenever `present`
-// (stack; 83 ticks). Deliberate change: `join` with a selection outside
-// the list restarts its countdown but sends nothing (the executable reads
-// past the list).
+// (stack; 83 ticks). `join` with a selection outside the list reads past
+// the list as the executable does (FIX NetShareJoinSelectionBound: it
+// restarts its countdown but sends nothing).
 void Broadcast_Lobby_Packets(bool announce, bool join, bool present, bool restart);
 
 // (?) The game list (control 0x549) of the top dialog refreshed, when that
@@ -645,8 +651,9 @@ extern int PlayerListMode; // 0xAC0260
 // vector at +0x280C past the first (its name); else each player of
 // NodeNameType::Array, with three cells: its colour swatch, its country's
 // side name (TXT_GDI for 0 to 4, TXT_NOD for 5 to 8; another country keeps
-// the text of the row before - quirk kept) with its flag (GDlgSupp::
-// SideIcon), and a mark (wolhost.pcx for the player named Game::
+// the text of the row before - quirk kept; on the first row the buffer as
+// it is, never set (FIX NetShareListSideZeroed: empty)) with its flag
+// (GDlgSupp::SideIcon), and a mark (wolhost.pcx for the player named Game::
 // NetworkText, whose node's accept mark +0x77 is set to 1; wolacpt.pcx for
 // an accepted player; none otherwise), then the game mode's slot 30 given
 // the dialog. Then the selection put back, the top index restored,
@@ -689,8 +696,8 @@ void Set_Accepted(char const * name, int accepted);
 // set when it differs (not counted), the session's PlayerColor set when
 // the row is this computer's (the first node of NodeNameType::Array), and
 // the player list refreshed (Refresh_Player_List with false).
-// Deliberate change: an empty row (null node) is passed over (the
-// executable widens through null).
+// The executable widens the name of an empty row's node through null (a
+// fault) (FIX NetShareApplyOptionsNullNode: an empty row is passed over).
 bool Apply_Player_Options(char const * name, int country, int color, int start, int team);
 
 // (?) The rows shown on `dialog` (ECX) follow a change of the number of
@@ -742,10 +749,10 @@ int Choose_Random_Map();
 // its name combo sent 0x4F1 with 1 and the random colour combo with
 // colour 8; a row that was an observer's and is no more, when its side
 // combo still shows -3, gets the side combo, 0x4F1 with 0 and the colour
-// combo with -2 selected. Deliberate change: items past the eighth are
-// not read (the executable writes past the rows and reads past its eight
-// marks); the copy is cut at 169 characters (the executable's 340-byte
-// buffer is unbounded).
+// combo with -2 selected. The copy is unbounded (wcscpy into 340 bytes)
+// and every item fills a row, the ninth and later past the eight rows
+// (their marks read from the copy) (FIX NetShareRowsTextBound: the copy
+// cut at 169 characters, items past the eighth not read).
 void Apply_Rows_Text(WideChar const * text);
 
 } // namespace NetShare

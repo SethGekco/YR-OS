@@ -40,6 +40,7 @@
 // second branches of the destroyed middle piece, and DamageBridgeAt's low
 // bridges beyond the dispatch (the low-bridge functions have their own
 // test, w10m_bridge_test).
+#include "runtime/fixes.h"
 #include "w10a_world.h"
 
 #include "types/warheadtypeclass.h"
@@ -110,10 +111,13 @@ CellClass & At(CellStruct at)
 
 void Clear()
 {
+	// The connections go first: Reset numbers the subzones afresh and
+	// links them across every connection, whose bridge cells it has made
+	// bare (the executable reads a tunnel's exit through a null tube there).
+	MapClass::Instance.ZoneConnections.Clear();
 	world.Reset();
 	World::Forget();
 	MapClass::Instance.CellStructs1.Clear();
-	MapClass::Instance.ZoneConnections.Clear();
 }
 
 // The cells back to bare ground without numbering the zones afresh (which
@@ -563,11 +567,14 @@ void TestDamageHigh()
 		At(Next(Next(hit, 0), 2)).Flags = static_cast<unsigned>(CellFlag::BridgeOwner);
 		(map.*kind.Damage)(&hit);
 		Check("high X: or to the north", At(Next(Next(hit, 0), 2)).OverlayData == 4);
-		// Deliberate change: a piece without a centre cell is given up on.
-		Clear();
-		piece.IsoTileTypeIndex = kind.Set + M1 - 1;
-		piece.SubTileIndex = 0;
-		Check("high X: no centre cell anywhere", !(map.*kind.Damage)(&hit));
+		// A piece without a centre cell: the executable walks on for ever
+		// (a hang); FIX HighBridgeWalkBound gives up on it.
+		if constexpr (Fixes::Enabled) {
+			Clear();
+			piece.IsoTileTypeIndex = kind.Set + M1 - 1;
+			piece.SubTileIndex = 0;
+			Check("high X: no centre cell anywhere (fix)", !(map.*kind.Damage)(&hit));
+		}
 
 		// Along Y: the centre is tile cell 2; a tile cell above 4 is not
 		// a place to hit. The neighbours south (4) and north (0) are

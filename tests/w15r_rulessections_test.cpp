@@ -29,6 +29,7 @@
 #include "particle/particlesystemtypeclass.h"
 #include "particle/particletypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "smudge/smudgetypeclass.h"
 #include "types/warheadtypeclass.h"
@@ -240,9 +241,12 @@ void TestParticleSystemType()
 		&& result[2] == std::nextafter(0.2f, 0.0f));
 	ini.Read3Floats(result, "W15R", "Missing", defaults);
 	Check("3 floats: the defaults", result[0] == 1.0f && result[1] == 2.0f && result[2] == 3.0f);
-	// Deliberate change: a missing third piece reads 0.
-	ini.Read3Floats(result, "W15R", "Two", defaults);
-	Check("3 floats: two pieces", result[0] == 4.0f && result[1] == 5.0f && result[2] == 0.0f);
+	if constexpr (Fixes::Enabled) {
+		// Fixed (ReadThreeFloatsMissingPiece): a missing third piece reads
+		// 0 (the executable hands atof null).
+		ini.Read3Floats(result, "W15R", "Two", defaults);
+		Check("3 floats: two pieces (fixed)", result[0] == 4.0f && result[1] == 5.0f && result[2] == 0.0f);
+	}
 
 	if (!GameNewWorks<ParticleSystemTypeClass>) {
 		return;

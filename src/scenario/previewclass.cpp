@@ -21,6 +21,7 @@
 #include "runtime/bufferpipe.h"
 #include "runtime/bufferstraw.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/lzopipe.h"
 #include "runtime/straw.h"
 #include "scenario/scenarioclass.h"
@@ -87,17 +88,26 @@ void PreviewClass::DrawStartPoints(void * dialog)
 	if (ImageSurface == nullptr) {
 		return;
 	}
-	// Deliberate: the rectangle starts as zeros; the executable leaves it
-	// as the stack had it when the control has no window rectangle.
-	LTRBStruct box{};
+	// Not cleared, as in the executable: when the control has no window
+	// rectangle it stays as the stack had it.
+	LTRBStruct box;
+	if constexpr (Fixes::Enabled) {
+		// FIX PreviewStartsRectUnset: the executable leaves the rectangle as
+		// the stack had it when the control has no window rectangle
+		// (garbage C++ cannot reproduce); this starts it at zeros.
+		box = LTRBStruct{};
+	}
 	UI::GetDisplayRect(Platform::Get_Dialog_Item(dialog, 0x468), &box); // 0x7E14A8, 0x775690
 	RectangleStruct const area{box.Left, box.Top, box.Right - box.Left, box.Bottom - box.Top};
 	RectangleStruct whole;
 	RectangleStruct const picture = *ImageSurface->GetRect(&whole); // slot 30
-	if (picture.Width == 0 || picture.Height == 0) {
-		// Deliberate guard: the executable divides by the picture's size
-		// (a divide fault for an empty picture).
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX PreviewStartsEmptyPicture: the executable divides by the
+		// picture's size (a divide fault for an empty picture); this draws
+		// nothing then.
+		if (picture.Width == 0 || picture.Height == 0) {
+			return;
+		}
 	}
 	int const tall = area.Height * 1000 / picture.Height;
 	int const wide = area.Width * 1000 / picture.Width;
@@ -129,9 +139,13 @@ void PreviewClass::DrawStartPoints(void * dialog)
 	// The count is read again (from the scenario) after each point.
 	for (int i = 0; i < ScenarioClass::Instance->NumberStartingPoints; ++i) {
 		ScenarioClass const & scenario = *ScenarioClass::Instance;
-		if (scenario.Width == 0 || scenario.Height == 0) {
-			// Deliberate guard: the executable divides by the map's size.
-			return;
+		if constexpr (Fixes::Enabled) {
+			// FIX PreviewStartsEmptyMap: the executable divides by the map's
+			// size (a divide fault for a map of no width or height); this
+			// ends the points.
+			if (scenario.Width == 0 || scenario.Height == 0) {
+				return;
+			}
 		}
 		Point2D const & start = scenario.StartingPoints[i]; // +0x1140
 		int const x = (start.X - scenario.StartX) * 1000 / scenario.Width * to.Width / 1000 + to.X; // +0x112C, +0x1134
@@ -142,10 +156,13 @@ void PreviewClass::DrawStartPoints(void * dialog)
 			CC_Draw_Shape(DSurface::Alternate, drawer, static_cast<SHPStruct *>(StartButtonShape), 0, &at,
 				DSurface::Alternate->GetRect(&bounds), 0x400, nullptr, 0, 0, 1000, 0, nullptr, 0, 0, 0); // 0x4AED70
 		}
-		if (yellow == nullptr) {
-			// Deliberate guard: without a "Yellow" scheme the executable
-			// reads the colour through a null pointer; no number here.
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX PreviewStartsNoYellow: without a "Yellow" scheme the
+			// executable reads the colour through a null pointer (a fault);
+			// this prints no number.
+			if (yellow == nullptr) {
+				continue;
+			}
 		}
 		Point2D const textAt{x - 2, y - 6};
 		Point2D printed;
@@ -444,10 +461,13 @@ void PreviewClass::DrawMap(Surface & surface)
 	}
 	RectangleStruct whole;
 	RectangleStruct const picture = *ImageSurface->GetRect(&whole);
-	if (picture.Width == 0 || picture.Height == 0) {
-		// Deliberate guard: the executable divides by the picture's size
-		// (a divide fault for an empty picture).
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX PreviewMapEmptyPicture: the executable divides by the
+		// picture's size (a divide fault for an empty picture); this ends
+		// the drawing after the black squares.
+		if (picture.Width == 0 || picture.Height == 0) {
+			return;
+		}
 	}
 	int const tall = target.Height * 1000 / picture.Height;
 	int const wide = target.Width * 1000 / picture.Width;
@@ -486,10 +506,13 @@ void PreviewClass::DrawMap(Surface & surface)
 		if (marker == nullptr || colors == nullptr) {
 			continue;
 		}
-		if (scenario.Width == 0 || scenario.Height == 0) {
-			// Deliberate guard: the executable divides by the map's size;
-			// the rest of the starts are left out.
-			break;
+		if constexpr (Fixes::Enabled) {
+			// FIX PreviewMapEmptyMap: the executable divides by the map's
+			// size (a divide fault for a map of no width or height); this
+			// leaves the rest of the markers out.
+			if (scenario.Width == 0 || scenario.Height == 0) {
+				break;
+			}
 		}
 		Point2D const at{
 			(column - left) * 1000000 / scenario.Width * inner.Width / 1000000 - 3 + inner.X, // +0x1134
@@ -649,10 +672,14 @@ void * PreviewClass::CreatePalettedPreview(int colors, int & bytes)
 	if (ImageSurface == nullptr) {
 		return nullptr;
 	}
-	// Deliberate guard: a negative count (the executable allocates and
-	// copies by it) is taken as 0.
-	if (colors < 0) {
-		colors = 0;
+	// A negative count is allocated and copied by as it is.
+	if constexpr (Fixes::Enabled) {
+		// FIX PreviewPalettedNegative: the executable allocates and copies
+		// by a negative count (a failed allocation written through); this
+		// takes it as 0.
+		if (colors < 0) {
+			colors = 0;
+		}
 	}
 	int const halfHeight = ImageSurface->GetHeight() / 2; // slot 32, asked first
 	int const halfWidth = ImageSurface->GetWidth() / 2;
@@ -683,9 +710,15 @@ void * PreviewClass::CreatePalettedPreview(int colors, int & bytes)
 	half.DSurface::Unlock(); // 0x4BAF40
 
 	// The most frequent colours in turn (the first on a tie), until none is
-	// left. Deliberate: the entries past the last colour are 0; the
-	// executable leaves them as the heap had them.
-	unsigned short * const palette = new unsigned short[static_cast<std::size_t>(colors)]();
+	// left. The entries past the last colour stay as the heap had them
+	// (and the nearest colours are looked for among them too).
+	unsigned short * const palette = new unsigned short[static_cast<std::size_t>(colors)];
+	if constexpr (Fixes::Enabled) {
+		// FIX PreviewPaletteUnset: the executable leaves the entries past
+		// the last colour found as the heap had them (garbage C++ cannot
+		// reproduce, written into the preview); this zeroes them.
+		std::memset(palette, 0, static_cast<std::size_t>(colors) * sizeof(unsigned short));
+	}
 	for (int i = 0; i < colors; ++i) {
 		int best = -1;
 		int most = 0;
@@ -771,14 +804,21 @@ void PreviewClass::CreatePreviewSurface(void * data)
 		for (int x = 0; x < width; ++x) {
 			int const index = *pixel++;
 			unsigned color = 0;
-			if (index < colors) {
+			// An index at or past the colours (only a damaged block) reads
+			// the bytes after the colours, past the block for a large one.
+			bool inside = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX PreviewSurfaceIndexBound: the executable reads the
+				// colour of an index at or past the colours from the bytes
+				// after them (past the block for a large index); this takes
+				// colour 0.
+				inside = index < colors;
+			}
+			if (inside) {
 				unsigned short entry;
 				std::memcpy(&entry, block + 0xC + index * 2, sizeof entry);
 				color = entry;
 			}
-			// Deliberate guard: an index at or past the colours (only a
-			// damaged block) is colour 0; the executable reads the bytes
-			// after the colours, past the block for a large index.
 			unsigned const packed = Pack((color >> 4) & 0xF0u, Drawing::RedShiftRight, Drawing::RedShiftLeft)
 				| Pack(color & 0xF0u, Drawing::GreenShiftRight, Drawing::GreenShiftLeft)
 				| Pack((color & 0xFu) << 4, Drawing::BlueShiftRight, Drawing::BlueShiftLeft);

@@ -134,9 +134,9 @@ void BaseClass::Write_INI(CCINIClass & ini, char const * section)
 		if (node.BuildingTypeIndex < 0) {
 			std::sprintf(value, "%d,%d,%d", node.BuildingTypeIndex, node.MapCoords.X, node.MapCoords.Y);
 		} else {
-			// Deliberate change: at most the buffer (the original's
-			// sprintf is unbounded; an ID is at most 24 bytes).
-			std::snprintf(value, sizeof value, "%s,%d,%d", BuildingTypeClass::ArrayItems[node.BuildingTypeIndex]->ID,
+			// sprintf unbounded, as the executable's (an ID is at most 24
+			// bytes, so the line fits the 128).
+			std::sprintf(value, "%s,%d,%d", BuildingTypeClass::ArrayItems[node.BuildingTypeIndex]->ID,
 				node.MapCoords.X, node.MapCoords.Y); // +0x24
 		}
 		ini.WriteString(section, key, value); // 0x528660

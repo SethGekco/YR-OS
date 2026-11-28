@@ -5,6 +5,7 @@
 // disassembly.
 #include "display/foundationcopy.h"
 #include "runtime/buffer.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 
@@ -78,8 +79,13 @@ void TestCopy()
 	clear();
 	Copy_Foundation(list, 0, out + 1);
 	Copy_Foundation(list, -2, out + 1);
-	Check("copy: no cells, nothing (the original writes before the buffer)", Is(out[0], 55, 55)
-		&& Is(out[1], 55, 55));
+	if constexpr (Fixes::Enabled) {
+		// FIX CopyFoundationNoCells: nothing written.
+		Check("copy: no cells, nothing (fix)", Is(out[0], 55, 55) && Is(out[1], 55, 55));
+	} else {
+		Check("copy: no cells, the terminator one cell before the buffer", Is(out[0], 0x7FFF, 0x7FFF)
+			&& Is(out[1], 55, 55));
+	}
 }
 
 } // namespace

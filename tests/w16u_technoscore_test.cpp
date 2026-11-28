@@ -10,6 +10,7 @@
 // VERIFIES 0x703230
 #include "w12n_common.h"
 
+#include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
 #include "building/buildingclass.h"
@@ -314,27 +315,33 @@ int main()
 	tank.RegisterDestruction(&bunker);
 	Check("garrison: the firing occupant gains", gunner.Veterancy.Veterancy == 0.5f && idle.Veterancy.Veterancy == 0.0f
 		&& h.Killers.PointTotal == 1000);
-	// Guard: an index past the occupants earns nothing.
-	ready(tank);
-	gunner.Veterancy.Veterancy = 0.0f;
-	bunker.FiringOccupantIndex = 2;
-	tank.RegisterDestruction(&bunker);
-	Check("garrison, no such occupant: nobody gains, still scored", gunner.Veterancy.Veterancy == 0.0f
-		&& h.Killers.PointTotal == 1000);
+	// FIX FiringOccupantBound: an index past the occupants earns nothing
+	// (the executable reads past them).
+	if constexpr (Fixes::Enabled) {
+		ready(tank);
+		gunner.Veterancy.Veterancy = 0.0f;
+		bunker.FiringOccupantIndex = 2;
+		tank.RegisterDestruction(&bunker);
+		Check("garrison, no such occupant: nobody gains, still scored (FIX)", gunner.Veterancy.Veterancy == 0.0f
+			&& h.Killers.PointTotal == 1000);
+	}
 	bunker.Occupants.Clear();
 
-	// Guards: no type, or a destroyer without an owner.
-	ready(tank);
-	tank.Type = nullptr;
-	tank.RegisterDestruction(&hunter);
-	Check("no type: nothing", h.Killers.PointTotal == 0 && h.Victims.TotalKilledUnits == 0);
-	tank.Type = &tankType;
-	ready(tank);
-	hunter.Owner = nullptr;
-	tank.RegisterDestruction(&hunter);
-	Check("destroyer without an owner: the loss only", h.Victims.TotalKilledUnits == 1 && h.Victims.WhoLastHurtMe == -1
-		&& hunter.Veterancy.Veterancy == 0.0f);
-	hunter.Owner = &h.Killers;
+	// FIX RegisterDestructionNoType, FIX DestroyerNoOwner: no type, or a
+	// destroyer without an owner (the executable goes through null).
+	if constexpr (Fixes::Enabled) {
+		ready(tank);
+		tank.Type = nullptr;
+		tank.RegisterDestruction(&hunter);
+		Check("no type: nothing (FIX)", h.Killers.PointTotal == 0 && h.Victims.TotalKilledUnits == 0);
+		tank.Type = &tankType;
+		ready(tank);
+		hunter.Owner = nullptr;
+		tank.RegisterDestruction(&hunter);
+		Check("destroyer without an owner: the loss only (FIX)", h.Victims.TotalKilledUnits == 1 && h.Victims.WhoLastHurtMe == -1
+			&& hunter.Veterancy.Veterancy == 0.0f);
+		hunter.Owner = &h.Killers;
+	}
 
 	// The tag events.
 	ready(tank);

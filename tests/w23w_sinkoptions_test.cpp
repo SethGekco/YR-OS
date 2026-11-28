@@ -42,6 +42,7 @@
 #include "platform/window.h"
 #include "rules/rulesclass.h"
 #include "runtime/dictionary.h"
+#include "runtime/fixes.h"
 #include "scenario/previewclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -306,8 +307,10 @@ void TestOptions()
 	Check("options: country, a taken colour random, start, team", BobNode->GetCountry() == 3
 		&& BobNode->GetColor() == -2 && BobNode->GetStartPoint() == 1 && BobNode->GetTeam() == 2);
 
-	// A taken start; the address, firewall and port missing.
-	Options(sink, "Bob", "R3,-2,0,2");
+	// A taken start; the address, firewall and port missing (the
+	// executable's sscanf reads the missing address's null, FIX
+	// WOLPrivateOptionsNoAddress: zeros given in the default build).
+	Options(sink, "Bob", Fixes::Enabled ? "R3,-2,0,2" : "R3,-2,0,2,0,0,0");
 	session.unknown_2994[1].GetNode(node);
 	Check("options: a taken start random", BobNode->GetStartPoint() == -2);
 	Check("options: no address kept, firewall and port 0", node[0] == 0x7F && session.PlayerFirewall[1] == 0
@@ -315,13 +318,15 @@ void TestOptions()
 
 	// The game mode turns country 7 down: the old one; then with the old
 	// one refused too, its slot 10. A team it cannot ally with: slot 11.
+	// (The address, firewall and port given as 0: a missing address is
+	// FIX WOLPrivateOptionsNoAddress's case, above.)
 	Mode mode;
 	session.MPGameMode = &mode;
-	Options(sink, "Bob", "R7,-2,-2,5");
+	Options(sink, "Bob", "R7,-2,-2,5,0,0,0");
 	Check("options: a refused country: the old one; a refused team: slot 11", BobNode->GetCountry() == 3
 		&& BobNode->GetTeam() == 1);
 	BobNode->SetCountry(8);
-	Options(sink, "Bob", "R7,-2,-2,1");
+	Options(sink, "Bob", "R7,-2,-2,1,0,0,0");
 	Check("options: old country refused too: slot 10", BobNode->GetCountry() == 6);
 
 	// The host's own row 0 may not become the observer's (slot 47).
@@ -461,6 +466,7 @@ void TestChatChannel()
 	WOL::Locales.Insert(Wstring("cat"), 1);
 	Dictionary<Wstring, WOL::TLadder> ladders(0x80, &NetShare::HashName);
 	ladders.Insert(Wstring("bob"), WOL::TLadder{});
+	Dictionary<Wstring, WOL::TLadder> * const savedLadders = WOL::ActiveLadders;
 	WOL::ActiveLadders = &ladders;
 	std::vector<WOL::TUser> users{W21w::User("Cat"), W21w::User("Amy", 0, 5), W21w::User("Bob", 0, 7)};
 	std::strcpy(users[2].squadabbrev, "ABC");
@@ -479,7 +485,7 @@ void TestChatChannel()
 			"ladder.host:4005 cat:amy: " + Sku() + " -1 0 0"}
 			&& net.Highscores == std::vector<std::string>{"ladder.host:4005 cat:amy: " + Sku()});
 	Check("list: no game channel: nothing sent, no event", chat.Privates.empty() && SetEvents.empty());
-	WOL::ActiveLadders = nullptr;
+	WOL::ActiveLadders = savedLadders;
 }
 
 void TestBatches()
@@ -620,6 +626,14 @@ void TestQuickLobby()
 int main()
 {
 	Check("start: the batch empty, the preview ready", WOL::LadderBatch[0] == 0 && WOL::PreviewReady);
+	// The active ladder table the lists and sinks read unchecked (FIX
+	// WOLUserListNoLadders), lent in both builds: an empty one, nobody ranked.
+	static Dictionary<Wstring, WOL::TLadder> noLadders(8, &NetShare::HashName);
+	WOL::ActiveLadders = &noLadders;
+	// The NetUtil object the batches are asked through unchecked (FIX
+	// WOLAskBatchNullNetUtil), lent in both builds; a test's own takes
+	// its place while it lives.
+	W21w::NetUtil lentNet;
 	mkdir("w23w_sinkoptions.d", 0755);
 	if (chdir("w23w_sinkoptions.d") != 0) {
 		std::printf("FAIL cannot enter w23w_sinkoptions.d\n");
@@ -652,7 +666,16 @@ int main()
 	TestGuardsAndPorts();
 	TestOptions();
 	TestObserver();
-	TestPreview();
+	{
+		// The preview request makes the session's players, calling the
+		// interface's slots 12 and 11 unchecked (FIX
+		// WOLSessionPlayersNullInterface): the class's own empty ones.
+		WinsockInterfaceClass * const savedInterface = WinsockInterfaceClass::Instance;
+		WinsockInterfaceClass::Instance = new WinsockInterfaceClass;
+		TestPreview();
+		delete WinsockInterfaceClass::Instance;
+		WinsockInterfaceClass::Instance = savedInterface;
+	}
 	TestListGuards();
 	TestChatChannel();
 	TestBatches();

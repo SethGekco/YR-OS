@@ -43,12 +43,14 @@
 #include "platform/com.h"
 #include "particle/particlesystemclass.h"
 #include "radar/radareventclass.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "session/sessionclass.h"
 #include "types/tiberiumclass.h"
 #include "smudge/smudgetypeclass.h"
 #include "spotlight/spotlightclass.h"
 #include "super/chronoscreeneffect.h"
+#include "w13s_ddraw.h"
 #include "ui/ownerdraw.h"
 #include "super/lightningstorm.h"
 #include "super/superclass.h"
@@ -278,7 +280,10 @@ struct Stage
 		lentInfantry(InitialValues::InfantryClass_Array, infantry, 1), lentA(houses.HouseA.Buildings, buildingsA, 1),
 		lentB(houses.HouseB.Buildings, buildingsB, 2), lentSupers(houses.HouseA.Supers, supers, 2),
 		lentVoxels(VoxelAnimTypeClass::Array, voxelTypes, 1), lentOverlays(OverlayTypeClass::Array, overlayTypes, 1),
-		lentStart(houses.HouseB.StartingUnits, starts, 1), lentSystems(ParticleSystemClass::Array, systems, 1),
+		// (The starting unit's type makes no techno here: the executable
+		// calls ForceCreate through null, so the entry is lent only with
+		// the fix HouseRespawnNoTechno.)
+		lentStart(houses.HouseB.StartingUnits, starts, Fixes::Enabled ? 1 : 0), lentSystems(ParticleSystemClass::Array, systems, 1),
 		lentTriggers(TriggerClass::Array, triggers, 1), lentSmudges(SmudgeTypeClass::Array, smudgeTypes, 1),
 		lentUnitTypes(UnitTypeClass::Array, unitTypes, 1)
 	{
@@ -1284,7 +1289,12 @@ void TestTable()
 		std::snprintf(what, sizeof what, "kind 0x%02X runs its handler", row.Kind);
 		Check(what, before == named.Before && after == named.After);
 		// The comparison means something only when the handler leaves a
-		// trace of its own, one no other handler leaves.
+		// trace of its own, one no other handler leaves. (Without the fix
+		// HouseRespawnNoTechno no starting unit is lent, so the two
+		// RestoreStarting kinds have nothing to respawn: no trace.)
+		if (!Fixes::Enabled && (row.Kind == 0x7E || row.Kind == 0x82)) {
+			continue;
+		}
 		std::snprintf(what, sizeof what, "kind 0x%02X: the handler leaves a trace", row.Kind);
 		Check(what, named.Before != named.After);
 		for (Row const & other : rows) {
@@ -1394,13 +1404,21 @@ void TestTable()
 		f.garage.Strength = 500;
 		CoordStruct const savedLocation = stage.ownA.Location;
 		stage.ownA.Location = CoordStruct{3 * 256 + 128, 4 * 256 + 128, 0};
+		// The plan's order here is the power plant alone: the executable
+		// copies three of its words, reading past it (FIX
+		// HouseBaseOrderFirstThree), so the plan is made only with the fix.
+		if constexpr (Fixes::Enabled) {
+			setUp(Row{0x1E, nullptr, 1, none});
+			stage.ownA.Location = CoordStruct{3 * 256 + 128, 4 * 256 + 128, 0};
+			Check("kind 0x1E answers true (fix)", action.Execute(a, nullptr, nullptr, NoCell));
+			Check("kind 0x1E: an empty base plan is made at the yard (fix)", a->Base.BaseNodes.Count == 1
+				&& a->Base.BaseNodes.Items[0].BuildingTypeIndex == 21 && a->Base.BaseNodes.Items[0].MapCoords.X == 3
+				&& a->Base.BaseNodes.Items[0].MapCoords.Y == 4 && a->Base.Center.X == 3 && a->Base.Center.Y == 4);
+		}
 		setUp(Row{0x1E, nullptr, 1, none});
-		stage.ownA.Location = CoordStruct{3 * 256 + 128, 4 * 256 + 128, 0};
-		Check("kind 0x1E answers true", action.Execute(a, nullptr, nullptr, NoCell));
-		Check("kind 0x1E: an empty base plan is made at the yard", a->Base.BaseNodes.Count == 1
-			&& a->Base.BaseNodes.Items[0].BuildingTypeIndex == 21 && a->Base.BaseNodes.Items[0].MapCoords.X == 3
-			&& a->Base.BaseNodes.Items[0].MapCoords.Y == 4 && a->Base.Center.X == 3 && a->Base.Center.Y == 4);
-		setUp(Row{0x1E, nullptr, 1, none});
+		if (a->Base.BaseNodes.Items == nullptr) {
+			a->Base.BaseNodes.AddItem(BaseNodeClass{21, CellStruct{3, 4}, false, 0});
+		}
 		a->Base.BaseNodes.Count = 1;
 		Check("kind 0x1E: a house with a plan keeps it", action.Execute(a, nullptr, nullptr, NoCell) && calls.empty()
 			&& a->Base.Center.X == 9);
@@ -1532,12 +1550,20 @@ int main()
 	static Houses theHouses;
 	housesPointer = &theHouses;
 	Seams seams;
+	// ChronoScreenEffect::Start's snapshot (the DSurface constructor,
+	// 0x4BA5A0) asks DirectDraw for a surface unchecked (a null DirectDraw
+	// object faults in the executable): one that makes none is lent, so
+	// the snapshot has no pixels.
+	static FakeDirectDraw directDraw;
+	Platform::IDirectDraw * const savedDirectDraw = Platform::DirectDraw;
+	Platform::DirectDraw = &directDraw;
 	{
 		Stage theStage;
 		stagePointer = &theStage;
 		TestTable();
 		stagePointer = nullptr;
 	}
+	Platform::DirectDraw = savedDirectDraw;
 
 	if (W10a::failures != 0) {
 		std::printf("%d failure(s)\n", W10a::failures);

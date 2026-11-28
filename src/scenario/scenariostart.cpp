@@ -1,6 +1,7 @@
 #include "scenario/scenarioclass.h"
 
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "runtime/vectorclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -177,12 +178,18 @@ void ScenarioClass::Center_Views()
 
 namespace {
 
-// The house type of a tag type's first trigger; null when either link is
-// missing (a deliberate guard: the original reads through them).
+// The house type of a tag type's first trigger, read through both links
+// unchecked (see FIX StartTagTypeNoTrigger in Finish_Start: null there
+// when either is missing).
 HouseTypeClass const * FirstTriggerHouse(TagTypeClass const * type)
 {
 	TriggerTypeClass const * const trigger = type->FirstTrigger; // +0xA0
-	return trigger != nullptr ? trigger->House : nullptr;     // +0xA4
+	if constexpr (Fixes::Enabled) {
+		if (trigger == nullptr) {
+			return nullptr;
+		}
+	}
+	return trigger->House; // +0xA4
 }
 
 // The zero coordinates at 0xB05488 (its initializer 0x683220 stores 0, 0,
@@ -206,9 +213,18 @@ void ScenarioClass::Finish_Start()
 			int const home = EvadeClass::Instance.CarryOverGlobals[0] != 0 // 0x8A38E0
 				? scenario->AltHomeCell                                    // +0x210
 				: scenario->HomeCell;                                      // +0x20C
-			CellStruct cell{0, 0};
-			if (home >= 0 && home < WaypointCount) {
-				cell = scenario->Waypoints[home]; // +0x632
+			CellStruct cell;
+			if constexpr (Fixes::Enabled) {
+				// FIX FinishStartHomeWaypointBound: the executable reads the
+				// waypoint table at the home index unchecked, past it (the
+				// bytes around the table) for an index outside 0 to
+				// WaypointCount - 1; this takes the zero cell there.
+				cell = CellStruct{0, 0};
+				if (home >= 0 && home < WaypointCount) {
+					cell = scenario->Waypoints[home];
+				}
+			} else {
+				cell = scenario->Waypoints[home]; // +0x632, unchecked
 			}
 			scenario->View4 = cell;            // +0x349A
 			scenario->View3 = scenario->View4; // +0x3496
@@ -232,10 +248,15 @@ void ScenarioClass::Finish_Start()
 		}
 		if ((type->GetFlags() & 8) != 0) {
 			TagClass * const tag = TagClass::GetInstance(type);
+			// FIX StartTagTypeNoTrigger: the executable reads the house of a
+			// tag type's first trigger through both links unchecked, and in
+			// the AllowWin count writes through the house found unchecked (a
+			// fault when one is missing); this passes such a tag over.
 			HouseTypeClass const * const country = FirstTriggerHouse(tag->Type); // +0x24
-			HouseClass * const house = country != nullptr
-				? HouseClass::FindByCountryIndex(country->ArrayIndex) // +0xB8; 0x502D30
-				: nullptr;
+			HouseClass * house = nullptr;
+			if (!Fixes::Enabled || country != nullptr) {
+				house = HouseClass::FindByCountryIndex(country->ArrayIndex); // +0xB8; 0x502D30
+			}
 			if (house != nullptr) {
 				house->RelatedTags.AddItem(tag); // +0x38
 			}
@@ -246,16 +267,21 @@ void ScenarioClass::Finish_Start()
 		TagTypeClass const * const type = TagTypeClass::ArrayItems[i];
 		if (type->HasAllowWinAction()) { // 0x6E6220
 			HouseTypeClass const * const country = FirstTriggerHouse(type);
-			HouseClass * const house = country != nullptr
-				? HouseClass::FindByCountryIndex(country->TypeIndex) // +0xB4 here
-				: nullptr;
-			if (house != nullptr) {
+			HouseClass * house = nullptr;
+			if (!Fixes::Enabled || country != nullptr) { // FIX StartTagTypeNoTrigger (as above)
+				house = HouseClass::FindByCountryIndex(country->TypeIndex); // +0xB4 here
+			}
+			if (!Fixes::Enabled || house != nullptr) { // unchecked in the executable
 				++house->AllowWinBlocks; // +0x27C
 			}
 		}
 	}
 
-	if (Instance->FillSilos && TiberiumClass::Array.Count > 0) { // +0x34B2
+	// FIX FinishStartNoTiberium: the executable reads the first tiberium
+	// (Items[0]) for each house without looking at the count, through a
+	// stray or null pointer when there is no tiberium kind; this fills no
+	// silos then.
+	if (Instance->FillSilos && (!Fixes::Enabled || TiberiumClass::Array.Count > 0)) { // +0x34B2
 		for (int i = 0; i < HouseClass::ArrayCount; ++i) { // 0xA80238, read again
 			HouseClass * const house = HouseClass::ArrayItems[i]; // 0xA8022C
 			if (house == nullptr) {

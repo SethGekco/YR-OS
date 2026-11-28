@@ -10,6 +10,7 @@
 #include "w12n_common.h"
 
 #include "cell/cellclass.h"
+#include "runtime/fixes.h"
 #include "tube/tubeclass.h"
 #include "types/technotypeclass.h"
 
@@ -153,8 +154,10 @@ int main()
 	world->At(8, 5).TubeIndex = -1;
 
 	// Somebody in the exit cell: the unit waits at speed 0; every foot
-	// there whose locomotor is not moving scatters (one without a
-	// locomotor as well: deliberate), anything else is not asked.
+	// there whose locomotor is not moving scatters, anything else is not
+	// asked. A foot without a locomotor is a COM error in the executable
+	// (FIX UnitTubeNoLocomotor, which scatters it): it stands there only
+	// under Fixes.
 	Bystander<FakeUnit> idle;
 	Motor idleMotor;
 	idle.Locomotor = &idleMotor;
@@ -166,7 +169,11 @@ int main()
 	bare.Locomotor = nullptr;
 	Bystander<FakeObject> rock(AbstractType::Terrain);
 	idle.NextObject = &busy;
-	busy.NextObject = &bare;
+	if constexpr (Fixes::Enabled) {
+		busy.NextObject = &bare;
+	} else {
+		busy.NextObject = &rock;
+	}
 	bare.NextObject = &rock;
 	rock.NextObject = nullptr;
 	world->At(8, 5).FirstObject = &idle;
@@ -177,8 +184,8 @@ int main()
 	mole.UpdateTube();
 	Check("blocked: still in the tube, not moved", mole.TubeIndex == index && mole.Placed.empty() && mole.MarksSeen.empty());
 	Check("blocked: speed 0", mole.Speeds.size() == 1 && mole.Speeds[0] == 0.0 && mole.Positions.empty());
-	Check("blocked: the idle and the bare scatter", idle.Scatters == 1 && busy.Scatters == 0 && bare.Scatters == 1
-		&& rock.Scatters == 0);
+	Check("blocked: the idle and the bare scatter", idle.Scatters == 1 && busy.Scatters == 0
+		&& bare.Scatters == (Fixes::Enabled ? 1 : 0) && rock.Scatters == 0);
 	world->At(8, 5).FirstObject = nullptr;
 
 	// A diagonal step (face 3, odd): a step of 256 * sqrt(2). Put on the
@@ -205,26 +212,33 @@ int main()
 	CheckIs("past the table: the step count read as a step", mole.TubeFaceIndex, 100);
 	Check("past the table: the point a cell south", mole.CurrentTunnelCoords.X == Centre(6, 6).X
 		&& mole.CurrentTunnelCoords.Y == Centre(6, 6).Y && mole.TubeIndex == index);
-	// Guard: one more is outside the tube: the end (out, nobody there).
-	mole.Location = mole.CurrentTunnelCoords;
-	mole.UpdateTube();
-	Check("outside the tube: the end", mole.TubeIndex == -1 && mole.TubeFaceIndex == 101);
+	// One more is outside the tube: the executable reads past it (FIX
+	// UnitTubeFaceIndex, which ends there; out, nobody there): only under
+	// Fixes.
+	if constexpr (Fixes::Enabled) {
+		mole.Location = mole.CurrentTunnelCoords;
+		mole.UpdateTube();
+		Check("outside the tube: the end", mole.TubeIndex == -1 && mole.TubeFaceIndex == 101);
+	}
 	tube->Faces[99] = -1;
 
-	// Guard: a tube without steps climbs nothing (the original divides by
-	// zero): frame 1's move at height 0.
-	tube->FaceCount = 0;
-	enter();
-	mole.CurrentTunnelCoords = Centre(6, 5, 0);
-	mole.UpdateTube();
-	Check("no steps: no climb", mole.Placed.size() == 1 && Same(mole.Placed[0], CoordStruct{1558, 1408, 0}));
-	tube->FaceCount = 3;
+	// A tube without steps: the executable divides by zero (FIX
+	// UnitTubeNoSteps, which climbs nothing: frame 1's move at height 0);
+	// a TubeIndex past the tubes is read unchecked (FIX
+	// UnitTubeIndexBound, which does nothing): only under Fixes.
+	if constexpr (Fixes::Enabled) {
+		tube->FaceCount = 0;
+		enter();
+		mole.CurrentTunnelCoords = Centre(6, 5, 0);
+		mole.UpdateTube();
+		Check("no steps: no climb", mole.Placed.size() == 1 && Same(mole.Placed[0], CoordStruct{1558, 1408, 0}));
+		tube->FaceCount = 3;
 
-	// Guard: a TubeIndex past the tubes does nothing.
-	enter();
-	mole.TubeIndex = static_cast<signed char>(TubeClass::Array.Count);
-	mole.UpdateTube();
-	Check("no such tube: nothing", mole.Placed.empty() && mole.Speeds.empty() && mole.MarksSeen.empty());
+		enter();
+		mole.TubeIndex = static_cast<signed char>(TubeClass::Array.Count);
+		mole.UpdateTube();
+		Check("no such tube: nothing", mole.Placed.empty() && mole.Speeds.empty() && mole.MarksSeen.empty());
+	}
 
 	delete tube;
 	world->At(5, 5).TubeIndex = -1;

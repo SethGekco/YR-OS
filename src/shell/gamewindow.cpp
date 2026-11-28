@@ -3,6 +3,7 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 
 namespace {
 
@@ -52,9 +53,17 @@ bool Game::OnWindowMoving(LTRBStruct * rect)
 // gamemd 0x777080 Game::CenterWindowIn(HWND, HWND)
 void Game::CenterWindowIn(void * window, void * parent)
 {
-	// Deliberate guard: the original's rectangles keep whatever its stack
-	// held when GetClientRect fails; zero here.
-	LTRBStruct outer{};
+	// The rectangles are not cleared: when GetClientRect fails they keep
+	// whatever the stack held (quirk kept).
+	LTRBStruct outer;
+	LTRBStruct inner;
+	if constexpr (Fixes::Enabled) {
+		// FIX CenterWindowRects: the executable's rectangles keep the stack's
+		// garbage when GetClientRect fails, which C++ cannot reproduce; this
+		// starts them at zero.
+		outer = LTRBStruct{};
+		inner = LTRBStruct{};
+	}
 	Platform::Get_Client_Rect(parent, &outer); // 0x7E14C4
 	if (parent == Game::hWnd) {                // 0xB73550
 		outer.Right = Drawing::RenderWidth;    // 0x8A00A4
@@ -63,7 +72,6 @@ void Game::CenterWindowIn(void * window, void * parent)
 	Corners_To_Screen(parent, &outer);
 	int const outerWidth = outer.Right - outer.Left;
 	int const outerHeight = outer.Bottom - outer.Top;
-	LTRBStruct inner{};
 	Platform::Get_Client_Rect(window, &inner);
 	Corners_To_Screen(window, &inner);
 	int const innerWidth = inner.Right - inner.Left;

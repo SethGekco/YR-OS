@@ -57,6 +57,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "mix/mixfileclass.h"
 #include "platform/time.h"
+#include "runtime/fixes.h"
 #include "platform/windowops.h"
 #include "scenario/dropshiploadout.h"
 #include "scenario/scenarioclass.h"
@@ -366,15 +367,18 @@ void TestUnitInfo(ConvertClass * convert)
 	Lines(unavailable, red);
 	Check("box: not available, in Red, no cost", Equal(hidden, expected, "box, not available"));
 
-	// No weapon: NONE; an armor past the table (deliberate change): no
-	// name. Armor 0 is "none" (0x6F6E 0x656E).
+	// No weapon: NONE. Armor 0 is "none" (0x6F6E 0x656E).
 	tank->Weapon[0].WeaponType = nullptr;
-	tank->Armor = 11;
-	Clear(hidden);
-	Dropship_DrawUnitInfo(&back, convert, tank, true);
-	char16_t const * const plain[4] = {u"Name: 䅔䭎", u"Armament: NONE", u"Armor: ", u"Cost: 700"};
-	Lines(plain, green);
-	Check("box: no weapon, armor past the table", Equal(hidden, expected, "box, no weapon"));
+	if constexpr (Fixes::Enabled) {
+		// FIX DropshipArmorName: an armor past the table reads as no name
+		// (the executable reads the word past the table as a pointer).
+		tank->Armor = 11;
+		Clear(hidden);
+		Dropship_DrawUnitInfo(&back, convert, tank, true);
+		char16_t const * const plain[4] = {u"Name: 䅔䭎", u"Armament: NONE", u"Armor: ", u"Cost: 700"};
+		Lines(plain, green);
+		Check("box: no weapon, armor past the table", Equal(hidden, expected, "box, no weapon"));
+	}
 	tank->Armor = 0;
 	Clear(hidden);
 	Dropship_DrawUnitInfo(&back, convert, tank, true);
@@ -699,7 +703,15 @@ void TestScreen()
 	Check("screen: the cursor shown as often as hidden", pointer.Hides == pointer.Shows && pointer.Hides >= 2);
 	Check("screen: the hidden surface is the temporary one", DSurface::Temp == &hidden);
 	Check("screen: the gadgets forgotten", GadgetClass::StuckOn == nullptr && GadgetClass::Focused == nullptr
-		&& GadgetClass::Hovered == nullptr && GadgetClass::LastList == nullptr);
+		&& GadgetClass::LastList == nullptr);
+	if constexpr (Fixes::Enabled) {
+		// FIX GadgetHoveredFreed: the hovered cameo is forgotten too.
+		Check("screen: Hovered forgotten (fix)", GadgetClass::Hovered == nullptr);
+	}
+	// The executable leaves Hovered on the freed cameo (GadgetClass's
+	// destructor, 0x4E1390; the next Input tells it OnMouseLeave through
+	// freed memory): the test forgets it before the next screen.
+	GadgetClass::Hovered = nullptr;
 
 	// Without one: the buildable infantry and vehicles.
 	{

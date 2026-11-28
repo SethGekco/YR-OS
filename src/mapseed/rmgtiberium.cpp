@@ -6,6 +6,7 @@
 #include "mapseed/mapregionclass.h"
 #include "mapseed/mapseedrandom.h"
 #include "mapseed/rmgcells.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/priorityqueue.h"
@@ -19,6 +20,7 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <vector>
 
 // The random-map generator's ore and gems (wave 20a): a patch at each
 // region's spare start spot and one at each start. Ghidra FUN_ functions
@@ -68,17 +70,25 @@ void MapSeedClass::PlaceTiberiumPatch(CellStruct const * at, int amount, int mar
 {
 	MapClass & map = MapClass::Instance; // 0x87F7E8
 	// The heap's nodes (amount * 10, 0x50 bytes each ten) and the heap
-	// (capacity amount * 10, the node list cleared). Deliberate change: the
-	// original writes a node for every cell it queues, past its block when
-	// more are queued (a write outside the block); here the nodes are
-	// added as needed and never move, so what the original does whenever
-	// it stays inside its block is unchanged.
-	std::deque<PriorityQueueNode> nodes(static_cast<std::size_t>(amount) * 10);
-	auto const nodeAt = [&](int index) {
-		while (static_cast<std::size_t>(index) >= nodes.size()) {
-			nodes.emplace_back();
+	// (capacity amount * 10, the node list cleared). A node is written for
+	// every cell queued, past the block when more are queued.
+	int const capacity = amount * 10;
+	std::vector<PriorityQueueNode> nodes(static_cast<std::size_t>(capacity)); // operator new, one block
+	std::deque<PriorityQueueNode> moreNodes; // only under the fix
+	auto const nodeAt = [&](int index) -> PriorityQueueNode * {
+		if constexpr (Fixes::Enabled) {
+			// FIX MapSeedTiberiumNodeBound: the executable writes the nodes
+			// past its block once more cells are queued than it holds (a
+			// write outside the block); this adds them as needed where they
+			// never move, so whatever stays inside the block is unchanged.
+			if (index >= capacity) {
+				while (moreNodes.size() <= static_cast<std::size_t>(index - capacity)) {
+					moreNodes.emplace_back();
+				}
+				return &moreNodes[static_cast<std::size_t>(index - capacity)];
+			}
 		}
-		return &nodes[static_cast<std::size_t>(index)];
+		return nodes.data() + index; // unchecked, past the block as in the executable
 	};
 	auto * const queue = new PriorityQueueClass;
 	queue->LMost = nullptr;

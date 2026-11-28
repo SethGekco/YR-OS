@@ -115,16 +115,16 @@ public:
 	// beacon shows - the game frame modulo RadarBeaconAnimPeriod below
 	// the static instance's RadarBeaconFrameCount + 1, once any beacon was
 	// allocated - every beacon the player sees (VisibleToPlayer, in line)
-	// is drawn on the radar (BeaconClass::DrawRadar, not to clear).
-	// Deliberate change: a period of 0 (the art not loaded) divides by
-	// zero in the original; here nothing is drawn.
+	// is drawn on the radar (BeaconClass::DrawRadar, not to clear). A
+	// period of 0 (the art not loaded) divides by zero in the executable;
+	// FIX BeaconManagerNoRadarPeriod in the body draws nothing then.
 	void DrawRadar(Surface * surface, RectangleStruct bounds);
 
 	// (?) Whether a radar beacon shows on this frame: some beacon the player
 	// sees (VisibleToPlayer, in line) and the frame test of DrawRadar.
 	// False before any beacon was allocated. Named by behavior;
-	// RadarClass::DrawPicture asks it. Deliberate change as DrawRadar for
-	// a period of 0 (false).
+	// RadarClass::DrawPicture asks it. A period of 0 divides by zero as in
+	// DrawRadar (FIX BeaconManagerNoRadarPeriod answers false).
 	bool IsRadarBeaconShown() const;
 
 	static SHPStruct * BeaconArt;      // 0x89C474

@@ -38,6 +38,7 @@
 #include "messagelist/messagelistclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -320,8 +321,12 @@ void TestConnections()
 	Check("Set_Connection_Address: an unknown id", world.Players[0]->Address.NodeAddress[0] == 10);
 
 	world.Players[1]->Queue->AverageResponseTime = 33;
-	Check("Connection_Response", manager.Connection_Response(1) == 33 && manager.Connection_Response(0) == 0
-		&& manager.Connection_Response(7) == 0);
+	Check("Connection_Response", manager.Connection_Response(1) == 33 && manager.Connection_Response(0) == 0);
+	// Past the seven slots the executable reads on unchecked; 0 only with
+	// FIX IPXConnectionSlots.
+	if constexpr (Fixes::Enabled) {
+		Check("Connection_Response: past the slots (fix)", manager.Connection_Response(7) == 0);
+	}
 
 	// The statistics: houses 0 (this player's), 1, 2; the third connection's
 	// house 3 does not exist.

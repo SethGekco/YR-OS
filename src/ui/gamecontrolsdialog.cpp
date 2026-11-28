@@ -12,6 +12,7 @@
 #include "pending/seams_lower.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "techno/technoclass.h"
 #include "text/stringtable.h"
@@ -171,10 +172,17 @@ std::intptr_t GameControlsDialog::Procedure(void * dialog, unsigned message, std
 		auto * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
 		unsigned const id = static_cast<unsigned>(wParam & 0xFFFF);
 		unsigned const code = static_cast<unsigned>(wParam >> 16) & 0xFFFF;
-		// Deliberate guard: a dialog without a value stores no answer (the
-		// executable writes through it unchecked; Run always sets it).
+		// The executable writes the answer through the value unchecked
+		// (Run always sets it).
+		int * target = answer;
 		int ignored = 0;
-		int & result = answer != nullptr ? *answer : ignored;
+		if constexpr (Fixes::Enabled) {
+			// FIX GameControlsNoValue: the executable writes the answer through a dialog's null value (DWL_USER) and faults; this stores no answer without one.
+			if (target == nullptr) {
+				target = &ignored;
+			}
+		}
+		int & result = *target;
 		if (id == 0x52C) { // the keyboard button
 			if (code == 0 && Game::IsActive) { // 0xA8E9A0 compared with 1
 				Game::SpecialDialog = 4; // 0xA8EDA0
@@ -214,13 +222,17 @@ std::intptr_t GameControlsDialog::Procedure(void * dialog, unsigned message, std
 		} else {
 			return 0;
 		}
-		// Deliberate guard: a position past the last table sends nothing
-		// (the executable reads beyond its labels).
-		if (position >= static_cast<unsigned>(20 - table)) {
-			return 0;
+		// A position past the last table reads beyond the labels (in the
+		// executable the label strings' own bytes taken as pointers).
+		if constexpr (Fixes::Enabled) {
+			// FIX GameControlsLabelBound: the executable reads a label pointer past the last table (the strings after it taken as pointers, e.g. 0x5F545854 for difficulty 3) and hands it to LoadString; C++ cannot reproduce those words (the default reads past this table); this sends nothing.
+			if (position >= static_cast<unsigned>(20 - table)) {
+				return 0;
+			}
 		}
 		if (void * const text = Platform::Get_Dialog_Item(dialog, label)) {
-			WideChar const * const name = StringTable::LoadString(SliderLabels[table + position], nullptr,
+			char const * const * const labels = SliderLabels; // unchecked: past the last table reads on
+			WideChar const * const name = StringTable::LoadString(labels[table + position], nullptr,
 				"D:\\ra2mdpost\\GameDlg.CPP", 0x1B2); // 0x822848; 0x734E60
 			Platform::Send_Message(text, 0x4B2, 0, reinterpret_cast<std::intptr_t>(name));
 		}

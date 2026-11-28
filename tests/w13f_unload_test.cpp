@@ -12,6 +12,7 @@
 // in w12t_teammembers_test).
 #include "w13f_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -19,6 +20,7 @@
 #include "housetype/housetypeclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "team/taskforceclass.h"
@@ -236,11 +238,14 @@ void TestSteps()
 	t.Loco.Moving = false;
 	jet.AircraftClass::Mission_Unload();
 	CheckIs("2, stopped: 3", jet.MissionStatus, 3);
-	// Deliberate change: no locomotor counts as stopped.
-	jet.Locomotor = nullptr;
-	jet.MissionStatus = 2;
-	jet.AircraftClass::Mission_Unload();
-	CheckIs("2, no locomotor: 3", jet.MissionStatus, 3);
+	// FIX AircraftUnloadNoLocomotor: no locomotor counts as stopped (the
+	// executable raises E_POINTER).
+	if constexpr (Fixes::Enabled) {
+		jet.Locomotor = nullptr;
+		jet.MissionStatus = 2;
+		jet.AircraftClass::Mission_Unload();
+		CheckIs("2, no locomotor: 3", jet.MissionStatus, 3);
+	}
 
 	// 1: moving and the destination still fine: stays; the delay.
 	FakeObject zone;
@@ -411,6 +416,7 @@ void TestPutDown()
 	Things t;
 	Lifter & jet = t.Jet;
 	Place(jet, Centre(5, 5, 0));
+	LentLocomotor lent(jet); // the executable asks its layer when it leaves its cell
 	t.Type.AllowCellContent = true;
 	CellStruct const none{InitialValues::g_889e68, InitialValues::g_889e6a};
 
@@ -423,17 +429,21 @@ void TestPutDown()
 	// Nobody on board: idle.
 	jet.AircraftClass::Mission_Unload();
 	Check("3, empty: idle (false, true)", jet.EnterIdles == 1 && !jet.LastEnterIdleInitial && jet.LastEnterIdleUnused);
-	// A Carryall: lifted off its cells around the drop (no cargo in the
-	// list here, so the drop does nothing).
-	t.Type.Carryall = true;
-	jet.Passengers.NumPassengers = 1;
-	jet.AircraftClass::Mission_Unload();
-	Check("3, Carryall: Up, the drop, Down", jet.Marks.size() == 2 && jet.Marks[0] == MarkType::Up
-		&& jet.Marks[1] == MarkType::Down && jet.Kicked.empty() && jet.EnterIdles == 1);
-	t.Type.Carryall = false;
-	// Deliberate change: a count without a list: nothing.
-	jet.AircraftClass::Mission_Unload();
-	Check("3, count without a list: nothing", jet.Kicked.empty() && jet.EnterIdles == 1 && jet.Marks.size() == 2);
+	// A Carryall: lifted off its cells around the drop (FIX
+	// AircraftCargoNone: no cargo in the list here, so the drop does
+	// nothing; the executable writes through the null cargo). FIX
+	// AircraftUnloadNoPassenger: a count without a list: nothing (the
+	// executable kicks out the null).
+	if constexpr (Fixes::Enabled) {
+		t.Type.Carryall = true;
+		jet.Passengers.NumPassengers = 1;
+		jet.AircraftClass::Mission_Unload();
+		Check("3, Carryall: Up, the drop, Down", jet.Marks.size() == 2 && jet.Marks[0] == MarkType::Up
+			&& jet.Marks[1] == MarkType::Down && jet.Kicked.empty() && jet.EnterIdles == 1);
+		t.Type.Carryall = false;
+		jet.AircraftClass::Mission_Unload();
+		Check("3, count without a list: nothing", jet.Kicked.empty() && jet.EnterIdles == 1 && jet.Marks.size() == 2);
+	}
 
 	// One passenger let out: off its cell meanwhile, back after; no team.
 	t.Board(false);
@@ -484,16 +494,19 @@ void TestPutDown()
 	t.Second.Team = nullptr;
 	t.Second.NextTeamMember = nullptr;
 
-	// Deliberate change: an aircraft without a team adds nobody.
-	t.Board(false);
-	low.FirstUnit = &t.Rider;
-	low.TotalObjects = 1;
-	t.Rider.Team = &low;
-	jet.Team = nullptr;
-	jet.AircraftClass::Mission_Unload();
-	Check("3, no team of its own: the passenger stays in its team", t.Rider.Team == &low && low.FirstUnit == &t.Rider);
-	low.FirstUnit = nullptr;
-	t.Rider.Team = nullptr;
+	// FIX AircraftUnloadNoTeam: an aircraft without a team adds nobody (the
+	// executable calls through the null team).
+	if constexpr (Fixes::Enabled) {
+		t.Board(false);
+		low.FirstUnit = &t.Rider;
+		low.TotalObjects = 1;
+		t.Rider.Team = &low;
+		jet.Team = nullptr;
+		jet.AircraftClass::Mission_Unload();
+		Check("3, no team of its own: the passenger stays in its team", t.Rider.Team == &low && low.FirstUnit == &t.Rider);
+		low.FirstUnit = nullptr;
+		t.Rider.Team = nullptr;
+	}
 	CellStruct const under{5, 5};
 	MapClass::Instance.RemoveContentAt(&under, &jet);
 	Check("3: off the cell again at the end", !InCell(&jet));

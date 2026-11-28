@@ -188,8 +188,8 @@ public:
 	// (Wstring::FromInteger, its narrow text the argument) swprintf'd into
 	// a 64-character buffer, answered alone. Quirk kept: with a `prefix`
 	// the prefix + ", " + the text is made and thrown away (the answer is
-	// the text without it). Deliberate change: the buffer is bounded at 64
-	// characters (unbounded in the executable).
+	// the text without it). The executable's swprintf is unbounded (see
+	// FIX WDTValueOptionTextBound).
 	WideWstring Text(rc_ptr<WDTTerritory> const & territory, WideWstring const & prefix) const override;
 
 	// (?) The value slot 3 answers.
@@ -258,8 +258,8 @@ public:
 
 	// Slot 3 (0x767800): the table at 0x848628 of the territory's
 	// unknown_12 (row, four a row) and unknown_13: 1 at (1, 1) and (2, 2),
-	// 2 at (1, 2) and (2, 1), 0 elsewhere. Deliberate change: indexes past
-	// the table's 16 words (the executable reads on) answer 0.
+	// 2 at (1, 2) and (2, 1), 0 elsewhere. Indexes past the table's 16
+	// words read on (see FIX WDTMapSizeValueBound).
 	int Value(rc_ptr<WDTTerritory> const & territory) const override;
 
 	// Slot 4 (0x767740): with a `prefix`, prefix + ", " + the string
@@ -267,8 +267,8 @@ public:
 	// line 0x81); without, the text of the size label of unknown_13 (line
 	// 0x83; quirk kept: the two branches read different bytes). The labels
 	// (0x7F7088): WDT:SmallMap, WDT:MediumMap, WDT:LargeMap,
-	// WDT:VeryLargeMap, then "" (the table's fifth word). Deliberate change:
-	// a byte past them reads "" (the executable reads the vtable after).
+	// WDT:VeryLargeMap, then "" (the table's fifth word); a byte past them
+	// reads the vtable after (see FIX WDTMapSizeLabelBound).
 	WideWstring Text(rc_ptr<WDTTerritory> const & territory, WideWstring const & prefix) const override;
 };
 
@@ -420,8 +420,7 @@ public:
 // (?) What a conflict refers to (wave 22u): the RefCounted pointee of its
 // unknown_08, whose word at +0x08 is the key Campaign::Find_Conflict
 // matches. The lobby reads the same object's option switches at +0x3C
-// (through NetShare::LadderOptionsStandIn in lobby/lobby.h until
-// AllowedOptions is declared here). Named by behavior.
+// (WDTTerritory::unknown_3C, lobby/lobbyoptions.cpp). Named by behavior.
 class ConflictTarget : public RefCounted
 {
 public:
@@ -550,14 +549,20 @@ struct MapAnimationPalette
 // Wave 23w.
 struct SelectionLayout : public RefCounted
 {
-	SelectionLayout() = default;
+	// Not a game function: an empty map for tests, everything zeroed.
+	SelectionLayout()
+		: HelpBarPosition{0, 0}, BackButtonRect{0, 0, 0, 0}, NameBox{0, 0, 0, 0}, HintBox{0, 0, 0, 0},
+		  TitleBox{0, 0, 0, 0}, BackTextBox{0, 0, 0, 0}
+	{
+	}
 
 	// The constructor (0x768000): unknown_08, unknown_0C and Side from the
 	// arguments, the pointers and words zeroed, OverlayPrefix "", the
 	// territories (no capacity, CapacityIncrement 10) and the palettes
-	// (IsInitialized set, CapacityIncrement 10). Deliberate change: the
-	// points and boxes the executable leaves as the heap left them (Load
-	// reads the boxes with themselves as the defaults) start zeroed.
+	// (IsInitialized set, CapacityIncrement 10). The help bar's position,
+	// the back button's rectangle and the four boxes are left as the heap
+	// left them (Load reads the boxes with themselves as the defaults; see
+	// FIX WDTMapLayoutUnset).
 	SelectionLayout(int key, int unknown, int side);
 
 	// (?) A new map (0xD4 bytes, operator new; nothing when it fails) of
@@ -569,8 +574,8 @@ struct SelectionLayout : public RefCounted
 	// (?) The territory at screen point `point` (0x769330): -1 unless the
 	// point less Origin lies inside ClickMap (0 to its width and height,
 	// slots 31 and 32, less one), else ClickMap's pixel there (slot 10).
-	// Deliberate change: no click map (the executable reads through null)
-	// answers -1. Wave 23u; named by behavior.
+	// No click map: the executable reads through null (see FIX
+	// WDTClickMapNull). Wave 23u; named by behavior.
 	int Territory_At(Point2D const * point) const;
 
 	// (?) The destructor (0x7680C0): ClickMap, OverlayPalette, every
@@ -580,8 +585,8 @@ struct SelectionLayout : public RefCounted
 	// Alternate and DSurface::Hidden filled with 0 (slot 6) and Hidden
 	// copied whole onto DSurface::Primary (slot 1, (Hidden, false, true)),
 	// then the vectors, OverlayPrefix and RefCounted. The animations belong
-	// to the screen's engine. Deliberate change: a missing surface is
-	// skipped (the executable's are always there on the tour screens).
+	// to the screen's engine. The surfaces are used without a test (always
+	// there on the tour screens; see FIX WDTMapSurfacesNull).
 	~SelectionLayout() override;
 
 	// (?) The map's art and layout read from `ini` (0x7681E0; the
@@ -671,18 +676,18 @@ struct SelectionLayout : public RefCounted
 	Wstring OverlayPrefix{""};                  // +0x28
 	DynamicVectorClass<TerritoryPointer> Territories; // +0x2C  vtable 0x7F7164; Count +0x3C
 	Point2D Origin{0, 0};                       // +0x44
-	Point2D HelpBarPosition{0, 0};              // +0x4C
-	RectangleStruct BackButtonRect{};           // +0x54
+	Point2D HelpBarPosition;                    // +0x4C  left as the heap left it (see FIX WDTMapLayoutUnset)
+	RectangleStruct BackButtonRect;             // +0x54  the same
 	MSOverlayAnim * BackButton = nullptr;       // +0x64
 	bool Hover = false;                         // +0x68
 	int NormalFrame = 0;                        // +0x6C
 	int DepressedFrame = 0;                     // +0x70
 	bool Pressed = false;                       // +0x74
 	ConvertClass * BackButtonPalette = nullptr; // +0x78
-	RectangleStruct NameBox{};                  // +0x7C  TextRect
-	RectangleStruct HintBox{};                  // +0x8C  TooltipRect
-	RectangleStruct TitleBox{};                 // +0x9C  TitleRect
-	RectangleStruct BackTextBox{};              // +0xAC  BackTextRect
+	RectangleStruct NameBox;                    // +0x7C  TextRect (the four boxes: see FIX WDTMapLayoutUnset)
+	RectangleStruct HintBox;                    // +0x8C  TooltipRect
+	RectangleStruct TitleBox;                   // +0x9C  TitleRect
+	RectangleStruct BackTextBox;                // +0xAC  BackTextRect
 	DynamicVectorClass<MapAnimationPalette *> Palettes; // +0xBC  vtable 0x7F7144; Count +0xCC
 };
 
@@ -1075,8 +1080,8 @@ public:
 	// (?) The option switches FlagGameOption tests (its mask), all set;
 	// [40..43] big-endian.
 	int unknown_38 = -1;            // +0x38
-	// (?) The lobby's option switches (NetShare::LadderOptionsStandIn,
-	// lobby/lobby.h, reads +0x3C of the conflict's target), all set;
+	// (?) The lobby's option switches (lobby/lobbyoptions.cpp reads +0x3C
+	// of the conflict's target), all set;
 	// [36..39] big-endian.
 	int unknown_3C = -1;            // +0x3C
 };
@@ -1295,8 +1300,9 @@ public:
 
 	// (?) Whether the tour moved to another campaign since this one was
 	// read: the properties' Campaign_ID differs from CampaignID (0x764FA0).
-	// Deliberate change: without properties (the executable reads through
-	// a null pointer) the id is taken as 0. Wave 23w; named by behavior.
+	// Without properties the executable reads through a null pointer (see
+	// FIX WDTCampaignNoProperties in wol/wdtprops.cpp). Wave 23w; named by
+	// behavior.
 	bool Is_Out_Of_Date() const;
 
 	// (?) Whether entry `index` is out of date (0x764FC0): true when the
@@ -1574,9 +1580,9 @@ extern rc_ptr<WorldDominationTour::Campaign> CurrentCampaign; // 0xB77F68
 // refers to (its unknown_08's pointee), or nothing, put in `result`
 // (Assign; the executable constructs `result`, here the caller's is
 // already constructed and empty); answers `result`. Caller: NetShare::
-// Show_Game_Options 0x5E3010 (through Seam::WOL_Ladder_Rules). Deliberate
-// change: no campaign (CurrentCampaign null, where the executable reads
-// through address 0x18) answers nothing. Wave 22u; named by behavior.
+// Show_Game_Options 0x5E3010 (directly since wave 24b). With no
+// campaign (CurrentCampaign null) the executable reads through address
+// 0x18 (see FIX WDTLadderRulesNoCampaign). Wave 22u; named by behavior.
 RefCountPtr * Ladder_Rules(RefCountPtr * result, int key);
 
 // (?) The wide name of the World Domination Tour territory picked for the

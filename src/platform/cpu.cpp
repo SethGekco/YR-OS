@@ -1,5 +1,6 @@
 #include "platform/cpu.h"
 
+#include "runtime/fixes.h"
 #include "graphics/paletteblitters.h"
 #include "platform/perfcounter.h"
 
@@ -211,12 +212,14 @@ int Speed()
 		// The counts times 100,000 (wrapping) over a tenth of the frequency:
 		// microseconds.
 		unsigned const span = static_cast<unsigned>(countB) * 100000u - static_cast<unsigned>(countA) * 100000u;
-		if (tenth == 0) {
-			// Deliberate: a frequency under 10 divides by zero in the
-			// executable (a divide fault); answered 0 here.
-			return 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX CpuSpeedLowFrequency: the executable divides by a tenth
+			// of the frequency (a divide fault under 10); this answers 0.
+			if (tenth == 0) {
+				return 0;
+			}
 		}
-		unsigned micros = span / tenth;
+		unsigned micros = span / tenth; // div
 		sumMicros += micros;
 		sumTicks += ticks;
 		// Quirk kept: "rounded" by the remainder against the frequency
@@ -225,13 +228,16 @@ int Speed()
 		if (micros % frequency > (frequency >> 1)) {
 			++micros;
 		}
-		if (micros == 0) {
-			// Deliberate: the executable divides by zero here (a counter
-			// so fast that 1,000 counts are under a microsecond); answered
-			// 0 here.
-			return 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX CpuSpeedZeroMicros: the executable divides the ticks by
+			// the round's microseconds (a divide fault for a counter so
+			// fast that 1,000 counts are under a microsecond); this
+			// answers 0.
+			if (micros == 0) {
+				return 0;
+			}
 		}
-		current = ticks / micros;
+		current = ticks / micros; // div
 		if (ticks % micros > (micros >> 1)) { // rounded to nearest
 			++current;
 		}
@@ -248,10 +254,13 @@ int Speed()
 		}
 		break;
 	}
-	if (sumMicros == 0) {
-		// Deliberate: a divide fault in the executable (cannot happen once
-		// every round's micros was nonzero, kept for the wrap of the sum).
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX CpuSpeedZeroSum: the executable divides by the summed
+		// microseconds (a divide fault should the sum wrap to 0); this
+		// answers 0.
+		if (sumMicros == 0) {
+			return 0;
+		}
 	}
 	// Ticks a microsecond over all the rounds, rounded by tenths: the
 	// tenths rounded by the hundredths first, then the whole number by

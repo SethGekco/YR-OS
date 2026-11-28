@@ -8,6 +8,7 @@
 #include "ini/cciniclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
@@ -77,12 +78,17 @@ void InfantryClass::ReadINI(CCINIClass * ini)
 			cell.Y = static_cast<short>(Number(Next_Token()));
 		}
 		// The cell's centre, taken back to its corner (toward zero) and
-		// moved to the sub-position. Deliberate change: the executable
-		// reads the table at 0x89E9F0 at any index; one outside 0 to 4 is
-		// the centre here.
+		// moved to the sub-position: the table at 0x89E9F0 read at any
+		// index the file gives.
 		int spot = Number(Next_Token());
-		if (spot < 0 || spot > 4) {
-			spot = 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX InfantryIniSpotBound: the executable reads the
+			// sub-position table at any index (the data around it, which
+			// this cannot reproduce); this takes one outside 0 to 4 as the
+			// centre.
+			if (spot < 0 || spot > 4) {
+				spot = 0;
+			}
 		}
 		int const centreX = cell.X * 256 + 128;
 		int const centreY = cell.Y * 256 + 128;

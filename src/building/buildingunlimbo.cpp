@@ -16,6 +16,7 @@
 #include "pending/seams_building.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
@@ -561,11 +562,13 @@ void BuildingClass::BuildLaserFence(int direction)
 			CoordStruct const where{cell.X * 256 + 0x80, cell.Y * 256 + 0x80, 0};
 			unsigned const facing = (static_cast<unsigned>(direction) & 3) << 13;
 			DirType const dir = static_cast<DirType>((((facing >> 7) + 1) >> 1) & 0xFF);
-			// Deliberate change: a null answer of CreateObject counts as a
-			// section that could not be placed (the executable calls
-			// through it before its null test).
-			if (section == nullptr) {
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX LaserFenceSectionNotMade: the executable calls Unlimbo
+				// (slot 54) through a null answer of CreateObject (a fault);
+				// this counts it as a section that could not be placed.
+				if (section == nullptr) {
+					break;
+				}
 			}
 			if (!section->Unlimbo(where, dir)) { // slot 54
 				delete section; // slot 8 with 1

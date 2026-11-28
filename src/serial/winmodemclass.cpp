@@ -2,6 +2,7 @@
 
 #include "graphics/surface.h"
 #include "platform/sleep.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 
 #include <algorithm>
@@ -32,24 +33,29 @@ int Remaining(int start, int left)
 	return elapsed >= left ? 0 : left - elapsed;
 }
 
-// strcat into a buffer of `size` bytes, cut to fit (the original's
-// strcat does not stop).
+// The executable's strcat (in line each time) onto a stack buffer of
+// `size` bytes: unbounded, quirk kept (a longer text runs past it), and a
+// null `text` is read through.
 void Append(char * buffer, std::size_t size, char const * text)
 {
-	// Deliberate guard: NullModemClass::Init passes no port name (null) for
-	// a port number it does not know, which the original's strcat reads
-	// unchecked; nothing is added (the open of the bare prefix fails).
-	if (text == nullptr) {
+	if constexpr (Fixes::Enabled) {
+		// FIX WinModemStrcatBound (see Serial_Port_Open 0x774410): nothing
+		// for a null text, the copy cut at the buffer's end.
+		if (text == nullptr) {
+			return;
+		}
+		std::size_t const used = std::strlen(buffer);
+		if (used + 1 >= size) {
+			return;
+		}
+		std::size_t const room = size - used - 1;
+		std::size_t const length = std::min(std::strlen(text), room);
+		std::memcpy(buffer + used, text, length);
+		buffer[used + length] = '\0';
 		return;
 	}
-	std::size_t const used = std::strlen(buffer);
-	if (used + 1 >= size) {
-		return;
-	}
-	std::size_t const room = size - used - 1;
-	std::size_t const length = std::min(std::strlen(text), room);
-	std::memcpy(buffer + used, text, length);
-	buffer[used + length] = '\0';
+	(void)size;
+	std::strcat(buffer, text);
 }
 
 } // namespace
@@ -80,6 +86,12 @@ WinModemClass::~WinModemClass()
 // gamemd 0x774410 WinModemClass::Serial_Port_Open(char *, int, int, int, int) (?)
 int WinModemClass::Serial_Port_Open(char const * port, int baud, int parity, int byteSize, int stopBits)
 {
+	// FIX WinModemStrcatBound: the executable's strcat (in line here, in
+	// 0x774F50 and in 0x775110) reads a null text (NullModemClass::Init
+	// passes none for a port number it does not know: a fault) and copies
+	// past its buffer (266 bytes for the port name, 80 for the dial string
+	// and the command); this adds nothing for a null text and cuts the copy
+	// at the buffer's end.
 	char name[266] = "\\\\.\\"; // the string at 0x8498A8, then 0x105 zero bytes
 	Append(name, sizeof(name), port);
 	if (PortHandle != -1) {
@@ -176,8 +188,13 @@ void WinModemClass::Set_Serial_DTR(bool on)
 // gamemd 0x774CD0 WinModemClass::Get_Modem_Result(int, char *, int, int) (?)
 int WinModemClass::Get_Modem_Result(int delay, char * buffer, int length, int lineDelay)
 {
-	if (length <= 0) {
-		return 0; // deliberate guard: the original clears and writes outside the buffer
+	if constexpr (Fixes::Enabled) {
+		if (length <= 0) {
+			// FIX WinModemResultLength: the executable clears `length` bytes
+			// (a negative length as a count past 2 GB: a fault) and clears
+			// the byte before the buffer for 0; this answers 0 at once.
+			return 0;
+		}
 	}
 	int received = 0;
 	std::memset(buffer, 0, static_cast<std::size_t>(length));
@@ -315,9 +332,15 @@ int WinModemClass::Send_Command_To_Modem(char const * command, char terminator, 
 		if (std::strstr(answer, "ERROR") != nullptr) { // 0x849B60
 			return 1;
 		}
-		// Deliberate guard: a negative length copies nothing (the original's
-		// count is then unbounded).
-		std::size_t const copy = static_cast<std::size_t>(std::max(std::min(length, 0x50), 0));
+		// strncpy of at most 0x50 bytes (signed compare: a negative length
+		// is a count past 2 GB, a fault, quirk kept).
+		std::size_t copy = static_cast<std::size_t>(std::min(length, 0x50));
+		if constexpr (Fixes::Enabled) {
+			// FIX WinModemAnswerLength: the executable's strncpy takes a
+			// negative length as a count past 2 GB (it pads the buffer with
+			// zeros until it faults); this copies nothing for it.
+			copy = static_cast<std::size_t>(std::max(std::min(length, 0x50), 0));
+		}
 		bool const digits = std::strlen(answer) == 3 && answer[0] >= '0' && answer[0] <= '9' && answer[1] >= '0'
 			&& answer[1] <= '9' && answer[2] >= '0' && answer[2] <= '9';
 		if (copy != 0) {
@@ -463,12 +486,20 @@ bool WinModemClass::Read_Serial_Chars()
 			Count_Errors(errors, status);
 		}
 		count = status.InQueue;
-		// Deliberate guard: a count past 0x7FFFFFFF is taken as 0x2000 (the
-		// original's signed test would read that many into its buffer).
-		if (static_cast<int>(count) >= RingSize || static_cast<int>(count) < 0) {
+		// A signed test (quirk kept: a count past 0x7FFFFFFF is read in
+		// whole into the 0x2000 bytes of ReadBuffer).
+		if (static_cast<int>(count) >= RingSize) {
 			count = RingSize;
 		} else if (count == 0) {
 			count = 1;
+		}
+		if constexpr (Fixes::Enabled) {
+			// FIX WinModemReadCount: the executable's signed test lets a
+			// count past 0x7FFFFFFF through to ReadFile into its 0x2000-byte
+			// buffer; this takes it as 0x2000.
+			if (static_cast<int>(count) < 0) {
+				count = RingSize;
+			}
 		}
 	}
 	for (;;) {

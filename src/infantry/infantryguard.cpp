@@ -1,6 +1,6 @@
 // InfantryClass::Mission_Guard and Mission_AreaGuard with the deployer
 // logic they share, and ApproachTarget (wave 20b, lower range), read in
-// the disassembly of 0x51F620, 0x51F640, 0x521320 and 0x522340.
+// the disassembly of 0x51F620, 0x51F640, 0x521320, 0x522340 and 0x522550.
 #include "infantry/infantryclass.h"
 
 #include "cell/cellclass.h"
@@ -12,6 +12,7 @@
 #include "mission/missioncontrolclass.h"
 #include "radsite/radsiteclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
@@ -60,10 +61,17 @@ int InfantryClass::Guard_Deployer()
 		}
 		CellStruct cell;
 		RadSiteClass * const site = MapClass::Instance.GetCellAt(*GetMapCoords(&cell))->GetRadSite(); // slot 110; 0x5657A0; 0x487C80
-		// Deliberate change: the executable reads a missing weapon type's
-		// RadLevel (+0x158) through a null pointer; here the level is 0.
+		// The weapon type's RadLevel (+0x158) read unchecked.
 		WeaponTypeClass const * const weapon = GetWeapon(1)->WeaponType; // slot 254
-		int const third = weapon != nullptr ? weapon->RadLevel / 3 : 0; // +0x158; toward zero
+		int third = 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX InfantryDeployNoWeapon: the executable reads a missing
+			// secondary weapon type's RadLevel through a null pointer (a
+			// fault); this takes the level as 0.
+			third = weapon != nullptr ? weapon->RadLevel / 3 : 0; // +0x158; toward zero
+		} else {
+			third = weapon->RadLevel / 3;
+		}
 		if (site == nullptr || site->GetRadLevel() < third) { // 0x65B510
 			SetTarget(MapClass::Instance.GetCellAt(*GetMapCoords(&cell))); // slot 110; 0x5657A0; slot 242
 			if (GetFireError(Target, 1, true) == 0) { // +0x2B4; slot 240
@@ -103,11 +111,27 @@ int InfantryClass::Guard_Deployer()
 	if (Type->ImmuneToRadiation) { // +0xD37
 		return -1;
 	}
-	// Deliberate change: the executable raises E_POINTER (0x7DC720) for a
-	// missing locomotor (+0x674); here the soldier counts as standing.
-	if (Locomotor == nullptr || !Locomotor->Is_Moving()) { // ILocomotion slot 4
-		PlayAnim(Sequence::Deploy, false, false);
-		return Type->Sequence->Sequences[static_cast<int>(Sequence::Deploy)].CountFrames; // +0x3D0
+	return Begin_Deploy(); // in line in the executable (its copy: 0x522550)
+}
+
+// gamemd 0x522550 InfantryClass::Begin_Deploy() (?)
+int InfantryClass::Begin_Deploy()
+{
+	// The executable raises E_POINTER (0x7DC720) for a missing locomotor
+	// (+0x674), here and before the stop.
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryNullLocomotor, the executable raises a COM error
+		// (0x7DC720 with E_POINTER: a C++ exception nothing in the game
+		// catches) for a soldier without a locomotor; this counts the
+		// soldier as standing.
+		if (Locomotor == nullptr) {
+			PlayAnim(Sequence::Deploy, false, false);
+			return Type->Sequence->Sequences[static_cast<int>(Sequence::Deploy)].CountFrames; // +0x3D0
+		}
+	}
+	if (!Locomotor->Is_Moving()) { // ILocomotion slot 4
+		PlayAnim(Sequence::Deploy, false, false); // slot 342
+		return Type->Sequence->Sequences[static_cast<int>(Sequence::Deploy)].CountFrames; // +0x6C0, +0xE3C, +0x3D0
 	}
 	Locomotor->Stop_Moving(); // ILocomotion slot 18
 	unknown_bool_6E4 = true;   // +0x6E4
@@ -165,17 +189,9 @@ AbstractClass * InfantryClass::ApproachTarget(bool unknown)
 	if (!inReach || unknown) {
 		return nullptr;
 	}
-	// Deliberate change: the executable raises E_POINTER (0x7DC720) for a
-	// missing locomotor (+0x674); here the soldier counts as standing.
-	if (Locomotor == nullptr || !Locomotor->Is_Moving()) { // ILocomotion slot 4
-		PlayAnim(Sequence::Deploy, false, false);
-		return nullptr;
-	}
-	Locomotor->Stop_Moving(); // ILocomotion slot 18
-	unknown_bool_6E4 = true;   // +0x6E4
-	// The mission control is asked (0x5B3A00) and a draw made (0x65C7E0),
-	// neither used.
-	(void)GetMissionControl();
-	(void)ScenarioClass::Instance->Random.RandomRanged(0, 2);
+	// In line in the executable (its copy: 0x522550), the answer unused:
+	// Deploy played by a standing soldier, else the locomotor stopped,
+	// unknown_bool_6E4 set, the mission control asked and a draw made.
+	(void)Begin_Deploy();
 	return nullptr;
 }

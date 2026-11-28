@@ -42,6 +42,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "lighting/lightconvertclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 
 #include "w19l_tileloader.h"
 
@@ -276,10 +277,12 @@ void TestOnDemand(TileLoader::DeleteWatch & watch)
 	Check("on demand: the file read when asked", next != nullptr && HasFile(next, 202));
 }
 
-// A theater outside the table: its names empty (deliberate change), so the
-// INI is MD.INI and a tile file is first asked without an extension, then
-// as .MMT. A null first entry of the array is taken out (deliberate
-// change).
+// A theater outside the table: the executable reads beside the theater
+// table; its names empty under FIX IsoTileTheaterBound, so the INI is
+// MD.INI and a tile file is first asked without an extension, then as
+// .MMT. A null first entry of the array: passed over for ever by the
+// executable (a hang), taken out under FIX IsoTileLoadNullEntry. Run
+// under the fixes only.
 void TestNoTheater(TileLoader::DeleteWatch & watch)
 {
 	using TileLoader::TheaterFile;
@@ -291,8 +294,8 @@ void TestNoTheater(TileLoader::DeleteWatch & watch)
 
 	IsometricTileTypeClass::LoadTiles(-1, false);
 
-	Check("no theater: the null entry taken out, no deletion for it", watch.Deleted.empty());
-	Check("no theater: one tile from .MMT", tiles.Count == 1 && Is(tiles.Items[0]->ID, "w19le01")
+	Check("no theater: the null entry taken out, no deletion for it (fix)", watch.Deleted.empty());
+	Check("no theater: one tile from .MMT (fix)", tiles.Count == 1 && Is(tiles.Items[0]->ID, "w19le01")
 		&& Is(tiles.Items[0]->Name, "No Name 01") && HasFile(tiles.Items[0], 301));
 }
 
@@ -311,7 +314,9 @@ int main()
 		TileLoader::DeleteWatch watch;
 		TestLunar(watch);
 		TestOnDemand(watch);
-		TestNoTheater(watch);
+		if constexpr (Fixes::Enabled) {
+			TestNoTheater(watch);
+		}
 	}
 	FileSystem::ISOx_PAL = savedPalette;
 	if (failures != 0) {

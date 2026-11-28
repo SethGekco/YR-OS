@@ -3,6 +3,7 @@
 #include "drawing/drawing.h"
 #include "file/ccfileclass.h"
 #include "graphics/readpcx.h"
+#include "runtime/fixes.h"
 #include "graphics/surface.h"
 
 #include <cstring>
@@ -99,19 +100,28 @@ bool PCX::BlitToSurface(RectangleStruct const * rect, Surface * dest, Surface * 
 	int const width = source->GetWidth();   // slot 31
 	int const height = source->GetHeight(); // slot 32
 	int const stride = dest->GetPitch() / 2; // slot 29; cdq, sub, sar: toward zero
-	int const destWidth = dest->GetWidth();
-	int const destHeight = dest->GetHeight();
+	// FIX PCXBlitBound: the executable writes every pixel of the source
+	// along `dest`'s pitch unchecked, past `dest` for a source that does
+	// not fit at the corner; this writes only the pixels inside `dest`
+	// (its size asked once, slots 31 and 32).
+	int destWidth = 0;
+	int destHeight = 0;
+	if constexpr (Fixes::Enabled) {
+		destWidth = dest->GetWidth();
+		destHeight = dest->GetHeight();
+	}
 	for (int row = 0; row < height; ++row) {
 		for (int column = 0; column < width; ++column, ++from) {
 			unsigned short const pixel = *from;
 			if (pixel == key) {
 				continue;
 			}
-			// Deliberate guard (see the header): only pixels inside `dest`.
 			int const toX = x + column;
 			int const toY = y + row;
-			if (toX < 0 || toX >= destWidth || toY < 0 || toY >= destHeight) {
-				continue;
+			if constexpr (Fixes::Enabled) {
+				if (toX < 0 || toX >= destWidth || toY < 0 || toY >= destHeight) {
+					continue;
+				}
 			}
 			unsigned short * const target = reinterpret_cast<unsigned short *>(to) + (toY * stride + toX);
 			*target = pixel;

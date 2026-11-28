@@ -67,6 +67,7 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 
 #include <cstdint>
@@ -286,9 +287,13 @@ void TestPool()
 	Check("a pool of one", only != nullptr && single->Take() == nullptr);
 	AudioPoolTag::Destroy(single);
 
-	AudioPoolTag * const empty = AudioPoolTag::Create(0, 8);
-	Check("a pool of none", empty != nullptr && empty->Take() == nullptr);
-	AudioPoolTag::Destroy(empty);
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioPoolEmptyCount: the executable links 0xFFFFFFFF items
+		// past the block for a count of 0.
+		AudioPoolTag * const empty = AudioPoolTag::Create(0, 8);
+		Check("a pool of none", empty != nullptr && empty->Take() == nullptr);
+		AudioPoolTag::Destroy(empty);
+	}
 }
 
 void Name(AudioIDXEntry & entry, char const * name)

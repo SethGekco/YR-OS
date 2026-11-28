@@ -8,6 +8,7 @@
 // unit that may fire, and a blast rocking a voxel vehicle (slot 246
 // 0x70B280) with inputs whose arithmetic is exact (facing 0x3FFF: angle 0).
 #include "w10a_world.h"
+#include "w24l_standinlocomotor.h"
 
 #include "bullettype/bullettypeclass.h"
 #include "graphics/voxlib.h"
@@ -52,6 +53,7 @@ struct Things
 	BulletTypeClass Bullet;
 	Shooter Unit;
 	Shooter Target;
+	LentLocomotor Lent{Unit, Target}; // the executable asks their layers
 };
 
 CoordStruct Centre(int x, int y, int z = 0)

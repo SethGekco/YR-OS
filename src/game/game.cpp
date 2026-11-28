@@ -13,6 +13,7 @@
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pkey.h"
 #include "ipx/nullmodemclass.h"
 #include "movie/movie.h"
@@ -521,17 +522,22 @@ IPXAddressClass & Node_Address(NodeNameType * node)
 
 // The player row whose node has the name of `node`: the two names
 // narrowed (WideToCharRing 0x7350C0, the row's first) and compared without
-// case (_stricmp 0x7C8D20), the rows from the first; -1 for none.
-// Deliberate guard: an empty row (null) matches nothing (the original
-// narrows it to null and compares that).
+// case (_stricmp 0x7C8D20), the rows from the first; -1 for none. An
+// empty row (null) is narrowed to null (its Name is at +0) and compared;
+// FIX GameRowOfNodeNullRow (see Service_Global_Channel) passes it over.
 int Row_Of_Node(NodeNameType const * node)
 {
 	for (int row = 0; row < 8; ++row) {
 		NodeNameType const * const held = SessionClass::Instance.PlayerRowNodes[row]; // 0xA8DA90
-		if (held == nullptr) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX GameRowOfNodeNullRow (see Service_Global_Channel)
+			if (held == nullptr) {
+				continue;
+			}
 		}
-		char const * const heldName = WideToCharRing(held->Name);
+		// The row's Name (+0x00): a null row's is null.
+		WideChar const * const heldText = held == nullptr ? nullptr : held->Name;
+		char const * const heldName = WideToCharRing(heldText); // null for null
 		if (Platform_Stricmp(heldName, WideToCharRing(node->Name)) == 0) {
 			return row;
 		}
@@ -605,11 +611,19 @@ void Send_Port_Probes()
 	// twenty).
 	WideToCharString(reinterpret_cast<char *>(packet + 4), NodeNameType::Array.Items[0]->Name, 0x5B - 4 - 1);
 	NetQueue::Route_Off_Online(); // 0x646D70
-	// The count is read again each round. Deliberate guard: nodes past the
-	// eighth have no Ports entry (the original reads on) and are passed
-	// over.
-	for (int i = 1; i < NodeNameType::Array.Count && i < 8; ++i) { // 0xA8DA84
-		unsigned short const port = session.Ports[i]; // 0xA8E2B2
+	// The count is read again each round; nodes past the eighth have no
+	// Ports entry and the executable reads on past the table (FIX
+	// GameProbeSendPortsBound, see Service_Global_Channel, passes them
+	// over).
+	unsigned short const * const ports = session.Ports; // 0xA8E2B2, 8 entries
+	for (int i = 1; i < NodeNameType::Array.Count; ++i) { // 0xA8DA84
+		if constexpr (Fixes::Enabled) {
+			// FIX GameProbeSendPortsBound (see Service_Global_Channel)
+			if (i >= 8) {
+				break;
+			}
+		}
+		unsigned short const port = ports[i]; // unchecked
 		if (port == 0) {
 			continue;
 		}
@@ -668,15 +682,23 @@ void Take_Port_Probe()
 		std::memcpy(&port, &session.GlobalReceiveAddress, sizeof port); // 0xA8D804
 		unsigned short nodePort = 0;
 		std::memcpy(&nodePort, &Node_Address(node), sizeof nodePort); // +0x28
-		// Deliberate guard: a node past the eighth has no Ports entry (the
-		// original reads and writes on) and is left as it is.
-		if (i >= 8 || (port == nodePort && port == session.Ports[i])) { // 0xA8E2B2
+		// A node past the eighth has no Ports entry: the executable reads
+		// and writes on past the table (FIX GameProbeTakePortsBound, see
+		// Service_Global_Channel, leaves it as it is).
+		if constexpr (Fixes::Enabled) {
+			// FIX GameProbeTakePortsBound (see Service_Global_Channel)
+			if (i >= 8) {
+				continue;
+			}
+		}
+		unsigned short * const ports = session.Ports; // 0xA8E2B2, 8 entries
+		if (port == nodePort && port == ports[i]) { // unchecked
 			continue;
 		}
 		if (port == 0) {
 			port = 1234; // 0x4D2
 		}
-		session.Ports[i] = port;
+		ports[i] = port; // unchecked
 		Node_Address(node).SetPort(port); // 0x53F200
 	}
 }
@@ -686,8 +708,10 @@ void Take_Port_Probe()
 // game with a network interface, the sender's address by its name
 // (OwnerTalkClass::Address_Of 0x6642A0, then IPXAddressClass::Get
 // 0x53ED60) marked unreachable (the interface's slot 30 with the node's
-// first four bytes and the port). Deliberate guard: an interface that is
-// not the UDP one (which has no slot 30) is left alone.
+// first four bytes and the port). The executable calls slot 30 of
+// whatever interface is there (one that is not the UDP one has no slot
+// 30); FIX GameUnreachableNotUdp (see Service_Global_Channel) leaves such
+// an interface alone.
 void Take_Port_Unreachable()
 {
 	if (SessionClass::Instance.GameMode != 4 || WinsockInterfaceClass::Instance == nullptr) { // 0x887628
@@ -699,9 +723,14 @@ void Take_Port_Unreachable()
 	unsigned char node[8] = {}; // six written, eight on the stack
 	unsigned short port = 0;
 	address->Get(network, node, &port);
-	auto * const udp = dynamic_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance);
-	if (udp == nullptr) {
-		return;
+	// Unchecked: an interface that is not the UDP one is called as one.
+	auto * udp = static_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance);
+	if constexpr (Fixes::Enabled) {
+		// FIX GameUnreachableNotUdp (see Service_Global_Channel)
+		udp = dynamic_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance);
+		if (udp == nullptr) {
+			return;
+		}
 	}
 	unsigned internet = 0;
 	std::memcpy(&internet, node, sizeof internet);
@@ -774,6 +803,8 @@ void Service_Global_Channel()
 			Message_Pump();
 			ipx.Service();
 			if (ipx.Global_Num_Send() == 0) { // 0x5422D0
+				// FIX GameRowOfNodeNullRow: the executable narrows an empty player row (null) to null and compares it by name (_stricmp through null) when it looks for a node's row; this passes an empty row over.
+				// FIX GameProbeSendPortsBound: the executable reads the Ports entry of nodes past the eighth on past the table; this passes those nodes over.
 				Send_Port_Probes();
 			}
 		}
@@ -843,9 +874,12 @@ void Service_Global_Channel()
 				if (session.GameMode == 4 && Network::UseRouteServer) { // 0xA8DBA0
 					for (int i = 0; i < ipx.Num_Connections(); ++i) {
 						if (ipx.Connection_ID(i) == Packet_Int(0x2F)) { // 0xA8D667
-							// Deliberate guard: an index past the seven
-							// records marks nothing.
-							if (i < 7) {
+							bool mark = true; // the executable marks any index
+							if constexpr (Fixes::Enabled) {
+								// FIX GameStillHereSlotBound: the executable marks the connection's index in NetQueue's seven timing records unchecked (one past the seventh writes on past the table); this marks nothing for such an index.
+								mark = i < 7;
+							}
+							if (mark) {
 								NetQueue::Mark_Heard(i); // 0x646DF0
 							}
 							break;
@@ -854,9 +888,12 @@ void Service_Global_Channel()
 				}
 				break;
 			case 0x29:
+				// FIX GameProbeTakePortsBound: the executable reads and writes the Ports entry of a node past the eighth on past the table; this leaves such a node as it is.
+				// FIX GameRowOfNodeNullRow (as above)
 				Take_Port_Probe();
 				break;
 			case 0x2F:
+				// FIX GameUnreachableNotUdp: the executable calls slot 30 (+0x78) of the network interface whatever it is, past the vtable of one that is not the UDP one; C++ cannot reproduce that call (the default calls it as a UDP interface); this leaves such an interface alone.
 				Take_Port_Unreachable();
 				break;
 			default:

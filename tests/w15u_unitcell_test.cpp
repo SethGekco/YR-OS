@@ -132,7 +132,11 @@ int main()
 	// An enemy vehicle standing there: unarmed is no; a train fights
 	// through (5); a cloaked one only hints (1).
 	UnitTypeClass otherType;
+	// Standing on its locomotor: the vehicle's question asks a foot's
+	// locomotor unchecked (FIX UnitCellNoLocomotor).
+	FakeLocomotion legs;
 	FakeUnit other;
+	other.Locomotor = &legs;
 	other.Type = &otherType;
 	other.Owner = &enemy;
 	Place(other, Centre(6, 5));
@@ -147,8 +151,8 @@ int main()
 	other.CloakState = 0;
 
 	// A friend standing still: 6; one facing the same way with a
-	// destination (moving, FrozenStill as built): 2; without FrozenStill and
-	// without a locomotor it does not count (0).
+	// destination (moving, FrozenStill as built): 2; without FrozenStill,
+	// on a locomotor that does not jump tracks, it does not count (0).
 	other.Owner = &house;
 	CheckIs("friend standing", ask(), 6);
 	other.Destination = &world->At(7, 5);
@@ -196,47 +200,53 @@ int main()
 	CheckIs("firestorm down", ask(), 0);
 	buildingType.FirestormWall = false;
 	cell.FirstObject = nullptr;
-	building.Type = nullptr;
-	building.Owner = nullptr;
 	building.InLimbo = true;
 
-	// The overlay: a crate stops a computer's vehicle in a campaign, not a
-	// human's.
-	OverlayTypeClass crate;
-	crate.Crate = true;
-	OverlayTypeClass wall;
-	wall.Wall = true;
-	wall.Crushable = true;
-	OverlayTypeClass * overlays[2] = {&crate, &wall};
-	OverlayTypeClass ** const savedItems = OverlayTypeClass::ArrayItems;
-	int const savedCount = OverlayTypeClass::ArrayCount;
-	OverlayTypeClass::ArrayItems = overlays;
-	OverlayTypeClass::ArrayCount = 2;
-	cell.OverlayTypeIndex = 0;
-	CheckIs("crate, computer", ask(), 7);
-	house.IsHumanPlayer = true;
-	CheckIs("crate, human", ask(), 0);
-	house.IsHumanPlayer = false;
-	// A crushable wall: a crusher crushes an enemy's (0) and waits at its
-	// own house's (4); a vehicle that is neither crusher nor armed cannot.
-	cell.OverlayTypeIndex = 1;
-	cell.WallOwnerIndex = 1;
-	type.Crusher = true;
-	CheckIs("enemy wall, crusher", ask(), 0);
-	cell.WallOwnerIndex = 0;
-	CheckIs("own wall, crusher", ask(), 4);
-	type.Crusher = false;
-	CheckIs("wall, unarmed", ask(), 7);
-	clear();
-	OverlayTypeClass::ArrayItems = savedItems;
-	OverlayTypeClass::ArrayCount = savedCount;
+	// The overlay types die at the end of this block, announcing it to
+	// every object: the building still has its type then (its
+	// PointerExpired reads it unchecked, FIX PointerExpiredNoType).
+	{
+		// The overlay: a crate stops a computer's vehicle in a campaign, not a
+		// human's.
+		OverlayTypeClass crate;
+		crate.Crate = true;
+		OverlayTypeClass wall;
+		wall.Wall = true;
+		wall.Crushable = true;
+		OverlayTypeClass * overlays[2] = {&crate, &wall};
+		OverlayTypeClass ** const savedItems = OverlayTypeClass::ArrayItems;
+		int const savedCount = OverlayTypeClass::ArrayCount;
+		OverlayTypeClass::ArrayItems = overlays;
+		OverlayTypeClass::ArrayCount = 2;
+		cell.OverlayTypeIndex = 0;
+		CheckIs("crate, computer", ask(), 7);
+		house.IsHumanPlayer = true;
+		CheckIs("crate, human", ask(), 0);
+		house.IsHumanPlayer = false;
+		// A crushable wall: a crusher crushes an enemy's (0) and waits at its
+		// own house's (4); a vehicle that is neither crusher nor armed cannot.
+		cell.OverlayTypeIndex = 1;
+		cell.WallOwnerIndex = 1;
+		type.Crusher = true;
+		CheckIs("enemy wall, crusher", ask(), 0);
+		cell.WallOwnerIndex = 0;
+		CheckIs("own wall, crusher", ask(), 4);
+		type.Crusher = false;
+		CheckIs("wall, unarmed", ask(), 7);
+		clear();
+		OverlayTypeClass::ArrayItems = savedItems;
+		OverlayTypeClass::ArrayCount = savedCount;
+	}
 
-	// Clean up.
+	// Clean up. The building, its type and the vehicles die announcing it
+	// to every object, the dying one included: each keeps its owner (every
+	// techno told reads its owner's index unchecked, FIX ExpiredNoOwner)
+	// and the building its type (FIX PointerExpiredNoType); the houses are
+	// static and the building's type outlives it.
 	unit.Type = nullptr;
-	unit.Owner = nullptr;
 	unit.InLimbo = true;
 	other.Type = nullptr;
-	other.Owner = nullptr;
+	other.Locomotor = nullptr;
 	other.InLimbo = true;
 	GroundType::Array[static_cast<int>(LandType::Clear)] = savedClear;
 	GroundType::Array[static_cast<int>(LandType::Rock)] = savedRock;

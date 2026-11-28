@@ -21,6 +21,7 @@
 #include "game/initialvalues.h"
 #include "ini/iniclass.h"
 #include "platform/registry.h"
+#include "runtime/fixes.h"
 #include "runtime/refcountptr.h"
 #include "runtime/wstring.h"
 #include "session/playerprofile.h"
@@ -165,9 +166,12 @@ void TestReplaceAll()
 		{nullptr, "a", "b", ""},
 		{"abab", "ab", "X", "XX"},
 		{"12345Q", "Q", "!", "12345Q!"},
-		{"aaa", "", "b", "aaa"}, // deliberate: an empty `what` replaces nothing
+		{"aaa", "", "b", "aaa"}, // FIX WideWstringReplaceEmpty: the executable loops forever here
 	};
 	for (Case const & one : cases) {
+		if (!Fixes::Enabled && one.What[0] == '\0') {
+			continue;
+		}
 		WideWstring text;
 		if (one.Text != nullptr) {
 			text = Make_Wide(one.Text);

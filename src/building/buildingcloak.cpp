@@ -6,6 +6,7 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 
 BSurface * BuildingClass::CloakMask = nullptr; // 0x89DDC0
@@ -110,10 +111,14 @@ void BuildingClass::UpdateCloak(bool force)
 	if (HasCloakingData == 0 || !Type->CloakGenerator) { // +0x6EB; +0x16C7
 		return;
 	}
-	BSurface * const mask = CloakMask; // 0x89DDC0
-	// See the header: the original reads the mask unchecked.
-	if (mask == nullptr) {
-		return;
+	BSurface * const mask = CloakMask; // 0x89DDC0, read unchecked
+	if constexpr (Fixes::Enabled) {
+		// FIX CloakGeneratorNoMask: the executable calls through a missing
+		// cloak mask (no scenario start made one: a fault); this skips the
+		// generator step then.
+		if (mask == nullptr) {
+			return;
+		}
 	}
 	unsigned const house = static_cast<unsigned>(Owner->ArrayIndex); // +0x21C; +0x30
 	int const size = mask->GetWidth(); // slot 31

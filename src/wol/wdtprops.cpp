@@ -6,6 +6,7 @@
 
 #include <new>
 
+#include "runtime/fixes.h"
 #include "text/stringtable.h"
 
 using WorldDominationTour::CampaignProperties;
@@ -65,17 +66,28 @@ int CampaignProperties::Current_Turn() const
 
 namespace {
 
-// The properties' answers; no properties count as no state (0).
+// The properties' answers, asked of the properties as they are (see FIX
+// WDTCampaignNoProperties in Is_Out_Of_Date 0x764FA0).
 int Campaign_ID_Of(WorldDominationTour::Campaign const & campaign)
 {
 	auto const * const properties = static_cast<CampaignProperties const *>(campaign.Properties.Pointer); // +0x0C
-	return properties != nullptr ? properties->Campaign_ID() : 0; // 0x76BFA0
+	if constexpr (Fixes::Enabled) {
+		if (properties == nullptr) {
+			return 0;
+		}
+	}
+	return properties->Campaign_ID(); // 0x76BFA0
 }
 
 int Current_Turn_Of(WorldDominationTour::Campaign const & campaign)
 {
 	auto const * const properties = static_cast<CampaignProperties const *>(campaign.Properties.Pointer);
-	return properties != nullptr ? properties->Current_Turn() : 0; // 0x76BFE0
+	if constexpr (Fixes::Enabled) {
+		if (properties == nullptr) {
+			return 0;
+		}
+	}
+	return properties->Current_Turn(); // 0x76BFE0
 }
 
 } // namespace
@@ -83,6 +95,10 @@ int Current_Turn_Of(WorldDominationTour::Campaign const & campaign)
 // gamemd 0x764FA0 WorldDominationTour::Campaign::Is_Out_Of_Date() const (?)
 bool WorldDominationTour::Campaign::Is_Out_Of_Date() const
 {
+	// FIX WDTCampaignNoProperties: the executable asks the properties
+	// (+0x0C) as they are, here and in 0x764FC0, reading through a null
+	// pointer without them (0x76BFA0 reads +0x0C of it); this takes the id
+	// and the turn as 0 then.
 	return CampaignID != Campaign_ID_Of(*this); // +0x30
 }
 

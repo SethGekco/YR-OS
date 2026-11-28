@@ -25,6 +25,7 @@
 // VERIFIES 0x7336C0
 #include "w10a_world.h"
 
+#include "runtime/fixes.h"
 #include "bitfont/bitfont.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/typeselecting.h"
@@ -538,9 +539,12 @@ void TestNavigationMessage()
 	s.Fresh();
 	WideChar out[256];
 
-	// No list, an empty list, no label: MSG:NavEmpty.
-	Game::NavigationMessage(out, u"Label");
-	Check("message: no list", SameText(out, "Nothing to navigate"));
+	// No list (FIX NavMessageNoSelection; the executable reads through
+	// null), an empty list, no label: MSG:NavEmpty.
+	if constexpr (Fixes::Enabled) {
+		Game::NavigationMessage(out, u"Label");
+		Check("message: no list (FIX)", SameText(out, "Nothing to navigate"));
+	}
 	Game::CommandSelection = new DynamicVectorClass<ObjectClass *>;
 	Game::NavigationMessage(out, u"Label");
 	Check("message: an empty list", SameText(out, "Nothing to navigate"));
@@ -649,15 +653,18 @@ void TestHealthNav()
 	Check("health after veterancy: from red", Scene::Selection({&s.mine}) && Game::LastHealthLevel == 0
 		&& Game::LastSelectionCommand == 3);
 
-	// The list gone (deleted since): nothing selected (a deliberate guard).
-	s.Fresh();
-	Bands(s);
-	Scene::Drawn({&s.mine});
-	Game::LastSelectionCommand = 3;
-	Game::LastHealthLevel = -1;
-	Game::HealthNav(false);
-	Check("health, no list: nothing", Scene::Selection({}) && Lines::Only("Nothing to navigate")
-		&& Game::LastSelectionCommand == 0 && Game::LastHealthLevel == 0);
+	// The list gone (deleted since): nothing selected (FIX
+	// NavigateNoSelection; the executable reads through null).
+	if constexpr (Fixes::Enabled) {
+		s.Fresh();
+		Bands(s);
+		Scene::Drawn({&s.mine});
+		Game::LastSelectionCommand = 3;
+		Game::LastHealthLevel = -1;
+		Game::HealthNav(false);
+		Check("health, no list: nothing (FIX)", Scene::Selection({}) && Lines::Only("Nothing to navigate")
+			&& Game::LastSelectionCommand == 0 && Game::LastHealthLevel == 0);
+	}
 
 	// An observer: nothing.
 	s.Fresh();

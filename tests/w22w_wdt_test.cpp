@@ -31,6 +31,7 @@
 // VERIFIES 0x76F1B0
 // VERIFIES 0x7B0210
 // VERIFIES 0x788180
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -286,10 +287,13 @@ void TestChooseInTour()
 	SessionClass::Instance.unknown_08 = 41;
 	Check("tour: unknown territory", WOL::Choose_Best_Lobby(false) == -1
 		&& Narrow(WOL::WDTTerritoryName) == "A territory");
-	// Past the eight names there is no name: no match.
+	// Past the eight names there is no name: no match (the executable
+	// hands a null name to wcscmp: FIX WOLLobbyNamePast).
 	WOL::LobbyNames[0] = nullptr;
 	WOL::LobbyNames[1] = nullptr;
-	Check("tour: no names", WOL::Choose_Best_Lobby(false) == -1);
+	if constexpr (Fixes::Enabled) {
+		Check("tour: no names", WOL::Choose_Best_Lobby(false) == -1);
+	}
 
 	WOL::CurrentWDTState.Pointer = nullptr;
 	delete state;

@@ -15,6 +15,7 @@
 #include "radar/radarclass.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "session/nodenametype.h"
@@ -22,6 +23,7 @@
 #include "text/convert.h"
 #include "text/stringtable.h"
 
+#include <cstdint>
 #include <cstring>
 #include <new>
 
@@ -323,20 +325,32 @@ void BeaconManagerClass::DeleteBeacon(int houseId, int houseBeaconId)
 			beacon->DrawRadar(surface, rect, true); // 0x430650
 		}
 	}
-	// The beacon's slot in its own house's row. The executable frees the
-	// beacon first and then looks for its (stale) pointer; the slot is
-	// looked for first here. Deliberate change: a beacon not in its house's
-	// row (not reached: PlaceBeacon files every beacon under its house) is
-	// freed there and left in the table, a dangling pointer; here it is
-	// left alone.
+	// The beacon is freed, then its (stale) pointer looked for in its own
+	// house's row: a beacon not there (not reached: PlaceBeacon files
+	// every beacon under its house) stays in the table, a dangling
+	// pointer.
+	if constexpr (Fixes::Enabled) {
+		// FIX BeaconDeleteNotInRow: the executable frees a beacon that is
+		// not in its house's row and leaves it in the table (a dangling
+		// pointer); this leaves such a beacon alone.
+		int at = 0;
+		while (Beacons[house][at] != beacon) {
+			++at;
+			if (at > 2) {
+				return;
+			}
+		}
+	}
+	// Only the pointer's value is compared below, as the executable does.
+	std::uintptr_t const stale = reinterpret_cast<std::uintptr_t>(beacon);
+	::operator delete(static_cast<void *>(beacon)); // 0x7C8B3D, no destructor
 	int slot = 0;
-	while (Beacons[house][slot] != beacon) {
+	while (reinterpret_cast<std::uintptr_t>(Beacons[house][slot]) != stale) {
 		++slot;
 		if (slot > 2) {
 			return;
 		}
 	}
-	::operator delete(static_cast<void *>(beacon)); // 0x7C8B3D, no destructor
 	Beacons[house][slot] = nullptr;
 	--AllocatedCount;
 
@@ -397,19 +411,9 @@ void BeaconManagerClass::Draw(Surface * surface, RectangleStruct bounds)
 
 namespace {
 
-// The frame test of DrawRadar and IsRadarBeaconShown: the game frame
-// (0xA8ED84) modulo the period (+0x7C, signed) below the radar beacon frame
-// count plus one, which both read from the static instance (0x89C428), not
-// through `this`. Deliberate change: a period of 0 (the art not loaded)
-// divides by zero in the original; it answers false here.
-bool RadarBeaconFrameShows(BeaconManagerClass const & manager)
-{
-	if (manager.RadarBeaconAnimPeriod == 0) {
-		return false;
-	}
-	return Unsorted::CurrentFrame % manager.RadarBeaconAnimPeriod
-		< BeaconManagerClass::Instance.RadarBeaconFrameCount + 1;
-}
+// The frame test of DrawRadar and IsRadarBeaconShown (defined below
+// DrawRadar, the function its fix is listed under).
+bool RadarBeaconFrameShows(BeaconManagerClass const & manager);
 
 } // namespace
 
@@ -428,6 +432,29 @@ void BeaconManagerClass::DrawRadar(Surface * surface, RectangleStruct bounds)
 		}
 	}
 }
+
+namespace {
+
+// The frame test of DrawRadar and IsRadarBeaconShown: the game frame
+// (0xA8ED84) modulo the period (+0x7C, signed) below the radar beacon frame
+// count plus one, which both read from the static instance (0x89C428), not
+// through `this`. A period of 0 (the art not loaded) divides by zero.
+bool RadarBeaconFrameShows(BeaconManagerClass const & manager)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX BeaconManagerNoRadarPeriod: the executable divides the frame
+		// by a RadarBeaconAnimPeriod of 0 (the art not loaded: an idiv
+		// fault) in DrawRadar and IsRadarBeaconShown (0x431800); this
+		// answers false then.
+		if (manager.RadarBeaconAnimPeriod == 0) {
+			return false;
+		}
+	}
+	return Unsorted::CurrentFrame % manager.RadarBeaconAnimPeriod
+		< BeaconManagerClass::Instance.RadarBeaconFrameCount + 1;
+}
+
+} // namespace
 
 // gamemd 0x431800 BeaconManagerClass::IsRadarBeaconShown() (?)
 bool BeaconManagerClass::IsRadarBeaconShown() const

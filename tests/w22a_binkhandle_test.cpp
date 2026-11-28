@@ -6,6 +6,7 @@
 #include "movie/binkmoviehandle.h"
 #include "movie/binkplayer.h"
 #include "platform/bink.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <vector>
@@ -35,22 +36,27 @@ int main()
 {
 	Platform::BinkCloseHandler = RecordClose;
 
-	// No player: nothing deleted, nothing closed.
-	{
-		BinkMovieHandle handle(nullptr);
-		Check("no player: no size", handle.Width == 0 && handle.Height == 0);
+	// No player: the executable reads its movie through null; with the
+	// fix nothing deleted, nothing closed.
+	if constexpr (Fixes::Enabled) {
+		{
+			BinkMovieHandle handle(nullptr);
+			Check("no player: no size (fix)", handle.Width == 0 && handle.Height == 0);
+		}
+		Check("no player: nothing closed (fix)", Closed.empty());
 	}
-	Check("no player: nothing closed", Closed.empty());
 
-	// A player whose file did not open, given a movie by hand: the
-	// destructor deletes it, and the player's destructor closes the movie.
+	// A player whose file did not open, given a movie by hand: the size
+	// is the movie's, the destructor deletes the player, and the player's
+	// destructor closes the movie.
 	static Platform::BinkMovie movie{};
+	movie.Width = 640;
+	movie.Height = 400;
 	BinkPlayer * const player = new BinkPlayer("W22ANONE.BIK");
-	player->Movie = nullptr;
+	player->Movie = &movie;
 	{
 		BinkMovieHandle handle(player);
-		player->Movie = &movie;
-		Check("player kept", handle.Player == player);
+		Check("player kept, the movie's size", handle.Player == player && handle.Width == 640 && handle.Height == 400);
 	}
 	Check("player deleted: its movie closed", Closed.size() == 1 && Closed[0] == &movie);
 

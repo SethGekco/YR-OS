@@ -168,8 +168,8 @@ public:
 	// (2 HoverHeight - height) / HoverHeight times [AudioVisual] Gravity,
 	// and below a quarter of HoverHeight a third of Gravity is added;
 	// last Gravity is taken off and the rest multiplied by HoverDampen.
-	// Deliberate change: a period of no frames (a division fault in the
-	// original) gives no bobbing. Named by behavior.
+	// A period of no frames (HoverBob 0) divides by zero, a fault (FIX
+	// HoverBobNoPeriod: no bobbing). Named by behavior.
 	void UpdateHeight();
 
 	// (?) A path step, called with false by Move_To. First CutPathShort.

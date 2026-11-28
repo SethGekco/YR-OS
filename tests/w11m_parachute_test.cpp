@@ -147,6 +147,10 @@ void TestSpawnParachuted()
 			&& cleanup.Count() == 0);
 		// The same object as no techno (the flag cleared) skips the test.
 		unit.AbstractFlags = static_cast<unsigned char>(unit.AbstractFlags & ~static_cast<unsigned char>(AbstractFlag::Techno));
+		// An owner for the palette (GetRemapColour reads it unchecked;
+		// see FIX RemapColourNoOwner).
+		static HouseClass waterOwner;
+		unit.Owner = &waterOwner;
 		Game::IsActive = true;
 		Check("water: an object that is no techno is dropped", unit.SpawnParachuted(where) && unit.Unlimbos == 1);
 		cell.Land = LandType::Clear;

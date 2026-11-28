@@ -11,6 +11,7 @@
 // which sets Destination.
 #include "w13f_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -20,6 +21,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "team/teamclass.h"
 #include "types/weapontypeclass.h"
@@ -228,6 +230,7 @@ void TestSetDestination()
 	auto set = [&](AbstractClass * destination, bool unknown) { jet.AircraftClass::SetDestination(destination, unknown); };
 	auto ready = [&] {
 		s.Ready();
+		jet.Locomotor = &s.Engine; // FootClass's body asks it (a COM error without one)
 		pad.Plain();
 		dock.Plain();
 		here->FirstObject = nullptr;
@@ -297,14 +300,18 @@ void TestSetDestination()
 	s.Links[0] = &other;
 	set(there, true);
 	Check("pad, another link: nothing sent", jet.FirstLinkSends.empty() && jet.Destination == there);
-	// No locomotor: nothing powered (the original raises a COM error).
-	ready();
-	pad.Type.UnitRepair = true;
-	here->FirstObject = padBuilding;
-	s.Links[0] = padBuilding;
-	set(there, true);
-	Check("pad, no locomotor: still unlinked", Sent(jet.FirstLinkSends, {RadioCommand::NotifyUnlink})
-		&& jet.Destination == there);
+	// FIX AircraftPadNoLocomotor: no locomotor: nothing powered (the
+	// executable raises a COM error).
+	if constexpr (Fixes::Enabled) {
+		ready();
+		jet.Locomotor = nullptr;
+		pad.Type.UnitRepair = true;
+		here->FirstObject = padBuilding;
+		s.Links[0] = padBuilding;
+		set(there, true);
+		Check("pad, no locomotor: still unlinked", Sent(jet.FirstLinkSends, {RadioCommand::NotifyUnlink})
+			&& jet.Destination == there);
+	}
 	// The aircraft itself first in the cell, the pad after it.
 	ready();
 	jet.Locomotor = &s.Engine;
@@ -490,6 +497,7 @@ void TestSetDestination()
 
 void TestEnterIdleMode()
 {
+	StandInLocomotor legs; // on the ground: its layer is asked (a COM error without one)
 	Scene s;
 	Jet & jet = s.Air;
 	static Pad dock;
@@ -501,6 +509,7 @@ void TestEnterIdleMode()
 	auto idle = [&] { return jet.AircraftClass::EnterIdleMode(false, true); };
 	auto ready = [&] {
 		s.Ready();
+		jet.Locomotor = &legs;
 		dock.Plain();
 	};
 	auto aloft = [&] {
@@ -862,6 +871,9 @@ void TestReceiveCommand()
 		rider.Got.clear();
 		rider.LastData = nullptr;
 		rider.Answer = RadioCommand::AnswerPositive;
+		// A standing locomotor: the executable raises E_POINTER where the
+		// body asks a missing one (FIX AircraftRadioNoLocomotor).
+		jet.Locomotor = &wheels;
 		wheels.Moving = false;
 		link.IsSelected = false;
 	};

@@ -17,6 +17,7 @@
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
@@ -89,16 +90,22 @@ bool HostIsMe()
 	return host != nullptr && Game_stricmp(WOL::FlaggedUser.name, InitialValues::g_b73e40.PeekBuffer()) == 0; // +0x24
 }
 
-// strcat (0x7D4C00, inline) of `text` onto a squad list. Deliberate
-// bound: the executable writes on past the global.
+// strcat (0x7D4C00, inline) of `text` onto a squad list, unbounded
+// (quirk kept: a long list runs on past the global).
 template<std::size_t N>
 void Append(char (&out)[N], char const * text)
 {
-	std::size_t length = std::strlen(out);
-	while (*text != 0 && length + 1 < N) {
-		out[length++] = *text++;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLSquadListBound (see Start_Game_Now 0x794BA0): the list
+		// cut at the end.
+		std::size_t length = std::strlen(out);
+		while (*text != 0 && length + 1 < N) {
+			out[length++] = *text++;
+		}
+		out[length] = 0;
+		return;
 	}
-	out[length] = 0;
+	std::strcat(out, text);
 }
 
 // swprintf (0x7CA564) into `capacity` characters.
@@ -123,14 +130,19 @@ void WOL::Mark_Node_Connected(int node)
 	if (node < 0 || node >= NodeNameType::Array.Count) { // 0xA8DA84
 		return;
 	}
-	// Deliberate guard: a node past the eighth reads past the check box
-	// table and NodeConnected in the executable.
-	if (node >= 8) {
-		return;
-	}
 	void * const dialog = UI::FindDialog(0x130); // 0x775940
 	if (dialog == nullptr) {
 		return;
+	}
+	// Quirk kept: a node past the eighth reads past the check box table
+	// and writes past NodeConnected.
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLMarkNodeBound: the executable reads the check box id past
+		// NodeCheckIds and writes past NodeConnected's eight bytes for a
+		// node past the eighth; this does nothing for it.
+		if (node >= 8) {
+			return;
+		}
 	}
 	void * const box = Platform::Get_Dialog_Item(dialog, NodeCheckIds[node]); // 0x7E14A8; 0x84A1F0
 	NodeConnected[node] = 1; // 0xB75F54
@@ -183,9 +195,14 @@ std::intptr_t WOL::Verify_Dialog_Proc(void * dialog, unsigned message, std::uint
 			}
 		}
 		for (int i = 0; i < NodeNameType::Array.Count; ++i) {
-			// Deliberate guard: a node past the eighth reads past the table.
-			if (i >= 8) {
-				break;
+			// Quirk kept: a node past the eighth reads its id past the table.
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLVerifyDialogNodeBound: the executable reads the check
+				// box id past NodeCheckIds for a node past the eighth (data
+				// C++ cannot reproduce); this stops at eight.
+				if (i >= 8) {
+					break;
+				}
 			}
 			void * const box = Platform::Get_Dialog_Item(dialog, NodeCheckIds[i]);
 			Platform::Send_Message(box, 0x4B2, 0, reinterpret_cast<std::intptr_t>(NodeNameType::Array.Items[i])); // 0x7E14A4; 0xA8DA78
@@ -221,9 +238,14 @@ void WOL::User_List_To_Session_Players()
 		}
 		if ((user.flags & 1) != 0) {
 			NodeNameType * const host = NetShare::FindNode(CharToWideRing(user.name));
-			// Deliberate guard: the executable reads a missing node's address
-			// through null.
-			if (host != nullptr) {
+			bool known = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLSessionPlayersNoHostNode: the executable reads a
+				// missing host node's address through null (a fault); this
+				// leaves the router address as it is.
+				known = host != nullptr;
+			}
+			if (known) {
 				unsigned char network[4] = {};
 				unsigned char address[6] = {};
 				reinterpret_cast<IPXAddressClass const *>(host->Address)->Get(network, address); // +0x28; 0x53EDA0
@@ -231,30 +253,50 @@ void WOL::User_List_To_Session_Players()
 			}
 		}
 		int average = 0;
-		// Deliberate guard: the executable calls through a null NetUtil.
-		if (NetUtil != nullptr) {
+		bool ask = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLSessionPlayersNullNetUtil: the executable asks
+			// GetAvgPing through NetUtil unchecked (a fault with none); this
+			// takes 0.
+			ask = NetUtil != nullptr;
+		}
+		if (ask) {
 			NetUtil->GetAvgPing(user.ipaddr, &average); // slot +0x20; +0x18
 		}
 		if (average < 0) {
 			average = 0;
 		}
-		// Deliberate guard: a ninth player writes past PingTimes in the
-		// executable.
-		if (session.MPlayerCount >= 0 && session.MPlayerCount < 8) {
+		// Unchecked (quirk kept: a ninth player writes past PingTimes).
+		bool keep = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLSessionPlayersPingBound: the executable writes a ninth
+			// and later player's ping past PingTimes' eight words; this drops
+			// it.
+			keep = session.MPlayerCount >= 0 && session.MPlayerCount < 8;
+		}
+		if (keep) {
 			PingTimes[session.MPlayerCount] = average; // 0xB7790C
 		}
 		++session.MPlayerCount;
 	}
-	// Deliberate guard: the executable calls through a null interface.
 	WinsockInterfaceClass * const network = WinsockInterfaceClass::Instance; // 0x887628
-	if (network != nullptr) {
+	bool const haveNetwork = [network] {
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLSessionPlayersNullInterface: the executable calls the
+			// interface's slots 12 and 11 through 0x887628 unchecked (a fault
+			// with none); this skips them.
+			return network != nullptr;
+		}
+		return true;
+	}();
+	if (haveNetwork) {
 		network->Slot_12(); // +0x30
 	}
 	for (int i = 1; i < NodeNameType::Array.Count; ++i) { // 0xA8DA84
 		NodeNameType * const node = NodeNameType::Array.Items[i]; // 0xA8DA78
 		Debug::Log("Adding broadcast address %s\n",
 			reinterpret_cast<IPXAddressClass const *>(node->Address)->AsString(nullptr)); // 0x83D9DC; 0x53F0E0
-		if (network != nullptr) {
+		if (haveNetwork) {
 			network->Slot_11(reinterpret_cast<char const *>(node->Address), 0); // +0x2C
 		}
 	}
@@ -332,8 +374,15 @@ void WOL::Report_Connection_Failures()
 	bool reported = false;
 	WideChar text[256];
 	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
-		// Deliberate guard: a node past the eighth reads past ConnectResults.
-		int const result = i < 8 ? ConnectResults[i] : -1; // 0xB73BB4
+		// Unchecked (quirk kept: a node past the eighth reads past
+		// ConnectResults).
+		int result = ConnectResults[i]; // 0xB73BB4
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLConnectResultsBound: the executable reads a node past
+			// the eighth's result past ConnectResults' eight words (data C++
+			// cannot reproduce); this reports nothing for it.
+			result = i < 8 ? ConnectResults[i] : -1;
+		}
 		NodeNameType const * const node = NodeNameType::Array.Items[i]; // 0xA8DA78
 		switch (result) {
 		case 0:
@@ -449,20 +498,25 @@ void Restart(CDTimerClass & timer, int ticks)
 }
 
 // The public game options the chat object is sent (slot +0x3C), logged
-// first. Deliberate change: nothing without a chat object (the executable
-// calls through it unchecked; it is there whenever the internet game
-// starts).
+// first. The chat object is called unchecked (it is there whenever the
+// internet game starts).
 void Send_Public_Options(char * text)
 {
 	Debug::Log("Sending public options string %s\n", text); // 0x831B60
-	if (WOL::Chat != nullptr) { // 0xAC116C
-		WOL::Chat->RequestPublicGameOptions(text);
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLTalkNullChat: the executable sends Start_Talking_To's
+		// options through the chat object unchecked (a fault with none);
+		// this sends nothing.
+		if (WOL::Chat == nullptr) {
+			return;
+		}
 	}
+	WOL::Chat->RequestPublicGameOptions(text); // 0xAC116C
 }
 
 // "Z1", the result character ('0' + result) and `name` (narrow; nothing
-// for a null name), into `text` of 0x100 bytes. Deliberate change: the
-// name is cut to the buffer (strcpy in the executable).
+// for a null name), into `text` of 0x100 bytes, the name strcpy'd
+// unbounded (quirk kept).
 void Result_Text(char * text, char result, char const * name)
 {
 	text[0] = 'Z';
@@ -470,8 +524,15 @@ void Result_Text(char * text, char result, char const * name)
 	text[2] = result;
 	text[3] = 0;
 	if (name != nullptr) {
-		std::strncpy(text + 3, name, 0x100 - 4);
-		text[0xFF] = 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLTalkResultTextBound: the executable's strcpy writes a
+			// name longer than 252 characters past the 0x100 stack bytes;
+			// this cuts it.
+			std::strncpy(text + 3, name, 0x100 - 4);
+			text[0xFF] = 0;
+		} else {
+			std::strcpy(text + 3, name);
+		}
 	}
 }
 
@@ -613,7 +674,14 @@ bool WOL::Start_Talking_To(int other, int slot, int retries)
 			// NET_PORT_PROBE (0x29) with this player's nickname, 0x2F bytes.
 			GlobalPacketType probe{};
 			probe.Command = 0x29;
-			std::strncpy(probe.Name, InitialValues::g_b73e40.PeekBuffer(), sizeof(probe.Name) - 1); // strcpy (bounded here)
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLPortProbeNameBound: the executable's strcpy (in line)
+				// writes a nick longer than 42 characters past the packet's
+				// name; this cuts it.
+				std::strncpy(probe.Name, InitialValues::g_b73e40.PeekBuffer(), sizeof(probe.Name) - 1);
+			} else {
+				std::strcpy(probe.Name, InitialValues::g_b73e40.PeekBuffer()); // in line
+			}
 			if ((firewall.Behavior & 8) != 0 && (session.PlayerFirewall[other] & 8) == 0) {
 				Debug::Log("Doing the netgear sleep thing\n"); // 0x84C08C
 				CDTimerClass sleep;
@@ -657,12 +725,27 @@ bool WOL::Start_Talking_To(int other, int slot, int retries)
 								// keepalive to it set up.
 								Debug::Log("Got NET_PORT_PROBE packet from %s\n", in.Packet.Name); // 0x84BFF0
 								char got[0x100];
-								in.Packet.Name[sizeof(in.Packet.Name) - 1] = 0; // deliberate: the name ended
+								if constexpr (Fixes::Enabled) {
+									// FIX WOLPortProbeNameEnd: the executable copies
+									// a received name with no end on past the
+									// packet's 43 bytes (data C++ cannot
+									// reproduce); this ends it there.
+									in.Packet.Name[sizeof(in.Packet.Name) - 1] = 0;
+								}
 								Result_Text(got, ';', in.Packet.Name);
 								Send_Public_Options(got);
-								// Deliberate change: past the eight boxes nothing
-								// (the executable indexes on).
-								if (found >= 0 && found < NodeNameType::Array.Count && found < 8) {
+								// Unchecked past the eight boxes (quirk kept: the
+								// id read past NodeCheckIds, NodeConnected written
+								// past its eight bytes).
+								bool box = found >= 0 && found < NodeNameType::Array.Count;
+								if constexpr (Fixes::Enabled) {
+									// FIX WOLPortProbeBoxBound: the executable reads
+									// the box id past NodeCheckIds and writes past
+									// NodeConnected for a node past the eighth; this
+									// marks nothing for it.
+									box = box && found < 8;
+								}
+								if (box) {
 									if (void * const dialog = UI::FindDialog(0x130)) { // 0x775940
 										void * const box = Platform::Get_Dialog_Item(dialog, NodeCheckIds[found]); // 0x84A1F0; 0x7E14A8
 										NodeConnected[found] = 1; // 0xB75F54
@@ -670,9 +753,17 @@ bool WOL::Start_Talking_To(int other, int slot, int retries)
 										Platform::Post_Message(dialog, 0x0F, 0, 0); // WM_PAINT; 0x7E14AC
 									}
 								}
-								// Deliberate change: a ninth keepalive is not kept
-								// (the executable writes past the eight).
-								if (Keepalive_Count() < 8) {
+								// Unchecked (quirk kept: a ninth keepalive is written
+								// past the eight rows and timers).
+								bool keep = true;
+								if constexpr (Fixes::Enabled) {
+									// FIX WOLKeepaliveBound: the executable writes a
+									// ninth keepalive's row and timer past the eight
+									// (into the session's fields after them); this
+									// keeps none past eight.
+									keep = Keepalive_Count() < 8;
+								}
+								if (keep) {
 									Keepalive_Rows()[Keepalive_Count()] = other;
 									Restart(session.unknown_2F8C[Keepalive_Count()], 0x4B0); // +0x2F8C, 0xA8E1C4
 									++Keepalive_Count();
@@ -1005,12 +1096,20 @@ int Connect_Limit(int node)
 	return node < 4 ? ConnectLimits[node] : WOL::NodeCheckIds[node - 4];
 }
 
-// ConnectResults[node] set to `value` when it is below its limit (signed).
-// Deliberate guard: a node past the eighth reads past both arrays in the
-// executable; here it is left alone.
+// ConnectResults[node] set to `value` when it is below its limit (signed),
+// unchecked (quirk kept: a node past the eighth reads and writes past both
+// arrays; the callers' nodes are inside NodeNameType::Array).
 void Lower_Connect_Result(int node, int value)
 {
-	if (node >= 0 && node < 8 && WOL::ConnectResults[node] < Connect_Limit(node)) { // 0xB73BB4
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLLowerConnectResultBound: the executable reads the limit past
+		// its four words and NodeCheckIds and writes ConnectResults past its
+		// eight words for a node past the eighth; this leaves it alone.
+		if (node < 0 || node >= 8) {
+			return;
+		}
+	}
+	if (WOL::ConnectResults[node] < Connect_Limit(node)) { // 0xB73BB4
 		WOL::ConnectResults[node] = value;
 	}
 }
@@ -1106,9 +1205,16 @@ int WOL::Negotiate_Scenario_Transfer(bool verified)
 			session.unknown_8E0 = 0; // 0xA8BB18
 			for (int i = 1; i < NodeNameType::Array.Count; ++i) {
 				if (answers[i] == 0x10) {
-					// Deliberate guard: past eight requesters the executable
-					// writes past unknown_8D8 into unknown_8E0.
-					if (session.unknown_8E0 >= 0 && session.unknown_8E0 < 8) {
+					// Unchecked (quirk kept: past eight requesters the byte is
+					// written past unknown_8D8 into unknown_8E0).
+					bool keep = true;
+					if constexpr (Fixes::Enabled) {
+						// FIX WOLNegotiateRequesterBound: the executable writes a
+						// ninth requester past unknown_8D8's eight bytes (into the
+						// count unknown_8E0); this drops it.
+						keep = session.unknown_8E0 >= 0 && session.unknown_8E0 < 8;
+					}
+					if (keep) {
 						session.unknown_8D8[session.unknown_8E0] = static_cast<signed char>(i);
 					}
 					++session.unknown_8E0;
@@ -1255,8 +1361,14 @@ void WOL::Start_Game_Now()
 		StartingGame = false;
 		return;
 	}
-	// Deliberate guard: the executable calls through a null interface.
-	if (WinsockInterfaceClass::Instance != nullptr) { // 0x887628
+	bool discard = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLStartGameNullInterface: the executable discards the
+		// interface's buffers through 0x887628 unchecked (a fault with
+		// none); this skips it.
+		discard = WinsockInterfaceClass::Instance != nullptr;
+	}
+	if (discard) { // 0x887628
 		WinsockInterfaceClass::Instance->DiscardInBuffers(); // slot 5
 		WinsockInterfaceClass::Instance->DiscardOutBuffers(); // slot 6
 	}
@@ -1301,8 +1413,14 @@ void WOL::Start_Game_Now()
 		Debug::Log("setting EV_EXIT\n"); // 0x84C654
 		Platform::Set_Event(Events[EventExit]); // 0x7E1234; 0xB7369C
 		Debug::Log("Request channel leave in game start after scenario mismatch\n"); // 0x84C614
-		// Deliberate guard: the executable calls through a null Chat.
-		if (Chat != nullptr) {
+		bool leave = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLStartGameNullChat: the executable asks the chat object to
+			// leave unchecked, after a scenario mismatch and at the start (a
+			// fault with none); this skips it.
+			leave = Chat != nullptr;
+		}
+		if (leave) {
 			Chat->RequestChannelLeave(); // slot +0x24
 		}
 		if (session.unknown_0C != 1 && session.unknown_0C != 2 && session.unknown_0C != 3) { // 0xA8B244
@@ -1316,16 +1434,29 @@ void WOL::Start_Game_Now()
 		return;
 	}
 	Debug::Log("Negotiate_Scenario_Transfer succeeded\n"); // 0x84C5D8
+	// Unchecked (quirk kept: a node past the eighth reaches past Ports, here
+	// and for the host's port below).
+	bool const portsBound = [] {
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLStartGamePortsBound: the executable reads and fills
+			// Ports past its eight words for a node past the eighth, and reads
+			// the host's port there; this stops at eight.
+			return true;
+		}
+		return false;
+	}();
 	for (int i = 0; i < NodeNameType::Array.Count; ++i) { // 0xA8DA84
-		// Deliberate guard: a node past the eighth reaches past Ports.
-		if (i < 8 && session.Ports[i] == 0) { // 0xA8E2B2
+		if (portsBound && i >= 8) {
+			break;
+		}
+		if (session.Ports[i] == 0) { // 0xA8E2B2
 			session.Ports[i] = static_cast<unsigned short>(UDPInterfaceClass::GamePort); // 0x841F30
 		}
 	}
 	if (First_Flagged_User() != nullptr) {
 		for (int i = 0; i < NodeNameType::Array.Count; ++i) {
 			if (Game_stricmp(WideToCharRing(NodeNameType::Array.Items[i]->Name), FlaggedUser.name) == 0) { // 0x7350C0; 0xB777D4
-				if (i < 8) {
+				if (!portsBound || i < 8) {
 					// A word written into the low half (mov word).
 					RouteServer::OwnPort = (RouteServer::OwnPort & ~0xFFFF) | session.Ports[i]; // 0xA8DBBC
 				}
@@ -1443,6 +1574,9 @@ void WOL::Start_Game_Now()
 	if (session.UseRouter) {
 		OwnerTalkClass::Instance.Wait_For_Router(2000, true); // 0xB052D0; 0x664610
 	}
+	// FIX WOLSquadListBound: the executable's strcat writes a squad list
+	// longer than Squad1's 0x84 or Squad2's 0x88 bytes on past the global;
+	// this cuts it at the end.
 	Squad1[0] = 0; // 0xB77A04
 	Squad2[0] = 0; // 0xB76568
 	if (session.GameMode == 4) {
@@ -1465,9 +1599,17 @@ void WOL::Start_Game_Now()
 		if (session.unknown_0C == 3) {
 			for (int i = 0; i < Users.Count; ++i) {
 				TUser const & user = Users.Items[i];
-				// Deliberate guard: a seventeenth user reads past GameSeats
-				// (taken as side 0 here).
-				int const side = i < 16 ? GameSeats[i].Side : 0; // 0xB76E58
+				// Unchecked (quirk kept: a seventeenth user reads past
+				// GameSeats).
+				int side = 0;
+				if constexpr (Fixes::Enabled) {
+					// FIX WOLStartGameSeatBound: the executable reads a
+					// seventeenth user's side past GameSeats (data C++ cannot
+					// reproduce); this takes side 0.
+					side = i < 16 ? GameSeats[i].Side : 0; // 0xB76E58
+				} else {
+					side = GameSeats[i].Side; // 0xB76E58
+				}
 				if (side == 0) {
 					Append(Squad1, user.name);
 					Append(Squad1, ",");
@@ -1485,7 +1627,11 @@ void WOL::Start_Game_Now()
 	}
 	ChatMuted = true;
 	Debug::Log("Request channel leave in game start\n"); // 0x84C4D4
-	if (Chat != nullptr) {
+	bool leave = true;
+	if constexpr (Fixes::Enabled) {
+		leave = Chat != nullptr; // FIX WOLStartGameNullChat (as above)
+	}
+	if (leave) {
 		Chat->RequestChannelLeave();
 	}
 	NetShare::Pregame_Setup(); // 0x5E7460

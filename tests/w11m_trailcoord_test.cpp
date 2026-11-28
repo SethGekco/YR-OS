@@ -15,6 +15,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "linetrail/linetrail.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 #include "fakes.h"
 
@@ -157,18 +158,26 @@ void TestUpdateAll()
 	c->Trails[1].Position = CoordStruct{2560, 1280, 0};
 	d->Owner = &owner;
 	d->Decrement = 0x100;
+	// The executable updates a null entry before its own null test (a
+	// fault, FIX LineTrailNullEntry): the gap after a is a null only with
+	// the fix, else a fifth owned trail with nothing to draw (as d).
+	LineTrail * const gap = Fixes::Enabled ? nullptr : new LineTrail;
+	if (gap != nullptr) {
+		gap->Owner = &owner;
+		gap->Decrement = 0x100;
+	}
 	LineTrail::Array.Count = before;
 	LineTrail::Array.AddItem(a);
-	LineTrail::Array.AddItem(nullptr);
+	LineTrail::Array.AddItem(gap);
 	LineTrail::Array.AddItem(b);
 	LineTrail::Array.AddItem(c);
 	LineTrail::Array.AddItem(d);
 
 	LineTrail::UpdateAll();
-	Check("all: drawn from the last, past the removed one and the null (c's line, then a's)",
+	Check("all: drawn from the last, past the removed one and the gap (c's line, then a's)",
 		Locked(composite, {{0, 150}, {0, 300}}));
 	Check("all: b taken out", LineTrail::Array.Count == before + 4 && LineTrail::Array.Items[before] == a
-		&& LineTrail::Array.Items[before + 1] == nullptr && LineTrail::Array.Items[before + 2] == c
+		&& LineTrail::Array.Items[before + 1] == gap && LineTrail::Array.Items[before + 2] == c
 		&& LineTrail::Array.Items[before + 3] == d);
 	Check("all: each updated once", a->ActiveSlot == 31 && a->Trails[31].Value == 0xFF - 16 && c->Trails[0].Value == 184
 		&& d->ActiveSlot == 31 && d->Trails[31].Value == 0);
@@ -186,6 +195,9 @@ void TestUpdateAll()
 	LineTrail::Array.Count = before;
 	delete a;
 	delete d;
+	if constexpr (!Fixes::Enabled) {
+		delete gap;
+	}
 	DSurface::Composite = savedComposite;
 	DSurface::ViewBounds = savedView;
 	TacticalClass::HeightToPixelFactor = savedFactor;

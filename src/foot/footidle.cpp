@@ -8,6 +8,8 @@
 #include "locomotion/locomotionclass.h"
 #include "map/waypointpathclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 
 namespace {
 
@@ -40,10 +42,16 @@ bool FootClass::EnterIdleMode(bool initial, bool followPath)
 	if (Locomotor != nullptr) { // +0x674
 		long const result = LocomotionClass::TryPiggyback(&piggy, &Locomotor); // 0x45AF20
 		if (static_cast<int>(result) < 0 && result != static_cast<long>(0x80004002u)) {
-			// The original raises the COM error (0x7DC720); not used here.
-			if (piggy != nullptr) {
-				piggy->Release();
-				piggy = nullptr;
+			if constexpr (Fixes::Enabled) {
+				// FIX FootIdlePiggyQuery: the executable raises the COM
+				// error (0x7DC720 with the HRESULT); this does not use the
+				// piggy-back.
+				if (piggy != nullptr) {
+					piggy->Release();
+					piggy = nullptr;
+				}
+			} else {
+				ComSupport::Issue_Error(result);
 			}
 		}
 		if (piggy != nullptr && piggy->Is_Ok_To_End()) { // IPiggyback slot 5
@@ -77,7 +85,14 @@ bool FootClass::EnterIdleMode(bool initial, bool followPath)
 
 	if ((CurrentMission != Mission::Patrol || MissionStatus == 0) && PlanningPathIdx != -1 && followPath) { // +0xAC, +0xBC, +0x520
 		WaypointPathClass * const path = HouseClass::CurrentPlayer->PlanningPaths[PlanningPathIdx]; // 0xA83D4C, +0x210
-		if (path != nullptr) {
+		bool click = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX FootIdleNoPath: the executable asks a planning path that
+			// was never made for its waypoint (a read through null); this
+			// skips the click.
+			click = path != nullptr;
+		}
+		if (click) {
 			ClickWaypoint(path->GetWaypointAfter(path->GetWaypoint(WaypointIndex))); // +0x686; 0x763980, 0x763BA0, 0x4DC8C0
 		}
 	}
@@ -120,8 +135,13 @@ void FootClass::ProceedToNextPlanningWaypoint()
 	}
 	// The player and the path are read again for the second call.
 	WaypointPathClass * const path = HouseClass::CurrentPlayer->PlanningPaths[PlanningPathIdx]; // 0xA83D4C, +0x210
-	if (path == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX FootNextNoPath: the executable asks a planning path that was
+		// never made for its waypoint (a read through null); this does
+		// nothing.
+		if (path == nullptr) {
+			return;
+		}
 	}
 	WaypointClass * const waypoint = path->GetWaypoint(WaypointIndex); // +0x686 (signed); 0x763980
 	ClickWaypoint(path->GetWaypointAfter(waypoint)); // 0x763BA0; 0x4DC8C0

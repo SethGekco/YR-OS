@@ -13,6 +13,7 @@
 #include "map/waypointpathclass.h"
 #include "object/pointerexpirednotification.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "super/superclass.h"
 #include "trigger/tagclass.h"
 
@@ -151,7 +152,9 @@ void TestDestructor()
 	three.References = 3;
 	Point one;
 	house->WaypointPath.AddItem(&three);
-	house->WaypointPath.AddItem(nullptr);
+	if constexpr (Fixes::Enabled) {
+		house->WaypointPath.AddItem(nullptr); // passed over (HouseReleaseNullPoint; the executable faults)
+	}
 	house->WaypointPath.AddItem(&one);
 	house->unknown_1607C = &one;
 
@@ -212,8 +215,9 @@ void TestDestructor()
 	Game::IsActive = savedActive;
 }
 
-// Out of a game the AI is kept; a house listed nowhere and a null tag:
-// the deliberate guard takes each front entry out itself.
+// Out of a game the AI is kept; a house listed nowhere. With the fixes it
+// holds a null tag and a tag: the guard (HouseTagsFrontStays) takes each
+// front entry out itself (the executable goes round forever on them).
 void TestQuietHouse()
 {
 	bool const savedActive = Game::IsActive;
@@ -224,8 +228,10 @@ void TestQuietHouse()
 	Dying = house;
 	OutsideAI ai;
 	house->AIGeneral = &ai;
-	house->RelatedTags.AddItem(nullptr);
-	house->RelatedTags.AddItem(new Tag);
+	if constexpr (Fixes::Enabled) {
+		house->RelatedTags.AddItem(nullptr);
+		house->RelatedTags.AddItem(new Tag);
+	}
 	HouseClass * const other = reinterpret_cast<HouseClass *>(0x50);
 	HouseClass::Unknown_89C374 = other;
 	HouseClass * array[2] = {other, other};
@@ -239,7 +245,7 @@ void TestQuietHouse()
 	::operator delete(static_cast<void *>(house));
 
 	Check("quiet: the AI not released out of a game", ai.Releases == 0);
-	Check("quiet: the tag deleted though nobody took it out", Order == "t");
+	Check("quiet: the tag deleted though nobody took it out", Order == (Fixes::Enabled ? "t" : ""));
 	Check("quiet: another house in 0x89C374 kept", HouseClass::Unknown_89C374 == other);
 	Check("quiet: the array as it was", HouseClass::ArrayCount == 2 && array[0] == other && array[1] == other);
 	Check("quiet: the lists as they were", PointerExpiredNotification::NotifyInvalidType.Array.Count == types);

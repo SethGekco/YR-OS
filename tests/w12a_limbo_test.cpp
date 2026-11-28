@@ -28,6 +28,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "locomotion/locomotionclass.h"
+#include "runtime/fixes.h"
 #include "unittype/unittypeclass.h"
 
 #include <string>
@@ -378,17 +379,20 @@ void TestInfantry(World & world)
 		&& soldier.SequenceAnim == Sequence::Ready);
 	Check("infantry: FootClass's body ran", world.At(4, 4).BlockedNeighbours == 2 && result && soldier.InLimbo);
 
-	// Without a locomotor (deliberate change: the executable raises
-	// E_POINTER): the fields all the same.
+	// Without a locomotor the executable raises E_POINTER; FIX
+	// InfantryNullLocomotor sets the fields all the same.
+	if constexpr (Fixes::Enabled) {
+		soldier.Locomotor = nullptr;
+		soldier.InLimbo = true;
+		soldier.unknown_int_6E8 = 0;
+		soldier.Crawling = true;
+		soldier.SequenceAnim = Sequence::Prone;
+		order.clear();
+		bool const again = soldier.InfantryClass::Limbo();
+		Check("infantry without a locomotor, in limbo: the fields, nothing else, false (fix)", !again && order.empty()
+			&& soldier.unknown_int_6E8 == 2 && !soldier.Crawling && soldier.SequenceAnim == Sequence::Ready);
+	}
 	soldier.Locomotor = nullptr;
-	soldier.InLimbo = true;
-	soldier.unknown_int_6E8 = 0;
-	soldier.Crawling = true;
-	soldier.SequenceAnim = Sequence::Prone;
-	order.clear();
-	bool const again = soldier.InfantryClass::Limbo();
-	Check("infantry without a locomotor, in limbo: the fields, nothing else, false", !again && order.empty()
-		&& soldier.unknown_int_6E8 == 2 && !soldier.Crawling && soldier.SequenceAnim == Sequence::Ready);
 
 	world.Reset();
 	HouseClass::ArrayItems = nullptr;

@@ -8,6 +8,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/dictionary.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -221,7 +222,14 @@ void NetShare::Refresh_Player_List(bool full)
 			0x0DE2DD, 0x1919FF, 0xE2742A, 0x2ED13E, 0x19A0FF, 0xE6D732, 0xBD2895, 0xEB9AFF, 0x606060,
 		};
 		WideChar name[0x80];
-		WideChar side[0x80] = {}; // the executable's buffer is not set before the first row
+		WideChar side[0x80]; // not set before the first row in the executable
+		if constexpr (Fixes::Enabled) {
+			// FIX NetShareListSideZeroed: the executable leaves the side
+			// text as it is on the stack until a row's country is 0 to 8
+			// (a first row with another country shows that garbage); this
+			// starts it empty.
+			side[0] = 0;
+		}
 		for (int i = 0; i < NodeNameType::Array.Count; ++i) { // 0xA8DA84
 			NodeNameType * const node = NodeNameType::Array.Items[i]; // 0xA8DA78
 			int mark = 0;
@@ -244,9 +252,14 @@ void NetShare::Refresh_Player_List(bool full)
 			Platform::Send_Message(lines, 0x4CC, static_cast<std::uintptr_t>(-1), reinterpret_cast<std::intptr_t>(name));
 			std::uintptr_t const row = static_cast<std::uintptr_t>(i & 0xFFFF) << 16;
 			cell->Kind = 4;
-			// Deliberate change: a colour outside 0 to 8 is 0 (the
-			// executable reads the words around the table).
-			cell->Color = node->Color >= 0 && node->Color <= 8 ? colors[node->Color] : 0; // +0x53
+			if constexpr (Fixes::Enabled) {
+				// FIX NetShareListColorBound: the executable reads the
+				// COLORREF table (0x8316A8) at any colour, a word around
+				// the table for one outside 0 to 8; this gives 0 then.
+				cell->Color = node->Color >= 0 && node->Color <= 8 ? colors[node->Color] : 0; // +0x53
+			} else {
+				cell->Color = colors[node->Color]; // +0x53, unchecked
+			}
 			cell->Text.Set(u""); // 0x7B7600 with 0x887734
 			Platform::Send_Dialog_Item_Message(dialog, 0x53E, 0x4A8,
 				(static_cast<unsigned>(PlayerListColorColumn) & 0xFFFF) | row, reinterpret_cast<std::intptr_t>(cell));

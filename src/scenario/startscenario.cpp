@@ -12,6 +12,7 @@
 #include "movie/movie.h"
 #include "platform/cd.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "scenario/dropshiploadout.h"
@@ -33,15 +34,19 @@ namespace {
 // The empty wide string at 0x887734 (WOL::Set_Away's message).
 WideChar const EmptyMessage[] = {0};
 
-// strcpy into FileName (unbounded there; cut at the field's end here),
-// then _strupr (0x7DCFC4; the ASCII fold of the "C" locale).
+// strcpy into FileName (inline rep movs, unbounded: a longer name runs on
+// into the fields after it; see FIX StartScenarioFileNameBound), then
+// _strupr (0x7DCFC4; the ASCII fold of the "C" locale) of what is there.
 void Set_File_Name(char * field, std::size_t size, char const * name)
 {
 	std::size_t i = 0;
-	for (; i + 1 < size && name[i] != '\0'; ++i) {
-		field[i] = static_cast<char>(std::toupper(static_cast<unsigned char>(name[i])));
+	for (; (!Fixes::Enabled || i + 1 < size) && name[i] != '\0'; ++i) {
+		field[i] = name[i];
 	}
 	field[i] = '\0';
+	for (char * c = field; *c != '\0'; ++c) {
+		*c = static_cast<char>(std::toupper(static_cast<unsigned char>(*c)));
+	}
 }
 
 // The leaving step of both answers: an Internet game clears WOL's away
@@ -65,12 +70,20 @@ bool ScenarioClass::StartScenario(char const * name, bool briefing, int campaign
 			name = CampaignClass::ArrayItems[campaign]->Scenario; // 0xA83CFC; +0x9C
 		}
 	}
-	if (name == nullptr) {
-		name = ""; // deliberate guard: the original reads through null
+	if constexpr (Fixes::Enabled) {
+		// FIX StartScenarioNullName: the executable reads a null name
+		// through null (a fault: no name and no campaign); this takes an
+		// empty name.
+		if (name == nullptr) {
+			name = "";
+		}
 	}
 	Instance->CampaignIndex = campaign; // 0xA8B230; +0x34CC
 	Debug::Log("\n----- Starting scnenario: %s -----\n", name); // 0x83D8C4 (its spelling)
 	Debug::Log("Player Count: %d\n", NodeNameType::Array.Count); // 0x83D8B0; 0xA8DA84
+	// FIX StartScenarioFileNameBound: the executable copies the name into
+	// FileName unbounded (strcpy), over the fields after it for a name that
+	// does not fit; this cuts it at the field's end.
 	Set_File_Name(Instance->FileName, sizeof(Instance->FileName), name); // +0x125C
 
 	CDDriveManagerClass::SetRequiredCD(-1); // 0x4790B0

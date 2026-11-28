@@ -22,6 +22,8 @@
 #include "platform/cd.h"
 #include "runtime/crc.h"
 #include "runtime/wstring.h"
+#include "ui/inputmanagerclass.h"
+#include "ui/wwmouseclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -131,6 +133,17 @@ void RemoveFile(char const * name)
 	RawFileClass file(name);
 	file.DeleteFile();
 }
+
+// The CD check's dialog shows the cursor and pumps the input through the
+// mouse and the input manager unchecked (null ones fault in the
+// executable): a quiet mouse is lent.
+struct QuietMouse : WWMouseClass
+{
+	void SetCursor(Point2D const *, SHPStruct *, int) override {}
+	int GetRefCount() const override { return 0; }
+	void ShowCursor() override {}
+	void HideCursor() override {}
+};
 
 } // namespace
 
@@ -352,6 +365,12 @@ int main()
 		// check gives up). The CD -2 (none needed) asks nothing.
 		int const savedCD = Game::RequiredCD;
 		Game::RequiredCD = 2;
+		QuietMouse lentMouse;
+		static InputManagerClass lentInput;
+		WWMouseClass * const savedMouse = WWMouseClass::Instance;
+		InputManagerClass * const savedInput = InputManagerClass::Instance;
+		WWMouseClass::Instance = &lentMouse;
+		InputManagerClass::Instance = &lentInput;
 		LabelsAsked = 0;
 		Platform::VolumeLabelHandler = CountLabel;
 		file.SkipCDCheck = false;
@@ -366,6 +385,8 @@ int main()
 		file.CCFileClass::CDCheck(5, true, SmallName);
 		Check("CDCheck asks nothing when no CD is needed", LabelsAsked == asked);
 		Platform::VolumeLabelHandler = nullptr;
+		WWMouseClass::Instance = savedMouse;
+		InputManagerClass::Instance = savedInput;
 		Game::RequiredCD = savedCD;
 	}
 

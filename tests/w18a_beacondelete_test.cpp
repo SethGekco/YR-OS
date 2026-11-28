@@ -22,6 +22,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "planning/planningtokenclass.h"
 #include "radar/radarclass.h"
+#include "runtime/fixes.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 
@@ -246,16 +247,20 @@ int main()
 		&& channel.Packets.empty());
 	SessionClass::Instance.GameMode = 0;
 
-	// A beacon not in its house's row (deliberate: left alone, not freed).
-	manager.PlaceBeacon(4, Spot, 0);
-	BeaconClass * const stray = manager.Beacons[4][0];
-	stray->HouseID = 5;
-	int const before = manager.AllocatedCount;
-	manager.DeleteBeacon(4, 0);
-	Check("not in its house's row: left", manager.Beacons[4][0] == stray && manager.AllocatedCount == before);
-	stray->HouseID = 4;
-	manager.DeleteBeacon(4, 0);
-	Check("back in its row: deleted", manager.Beacons[4][0] == nullptr);
+	// A beacon not in its house's row: the executable frees it and leaves
+	// it in the table (a dangling pointer); FIX BeaconDeleteNotInRow leaves
+	// it alone, not freed.
+	if constexpr (Fixes::Enabled) {
+		manager.PlaceBeacon(4, Spot, 0);
+		BeaconClass * const stray = manager.Beacons[4][0];
+		stray->HouseID = 5;
+		int const before = manager.AllocatedCount;
+		manager.DeleteBeacon(4, 0);
+		Check("not in its house's row: left", manager.Beacons[4][0] == stray && manager.AllocatedCount == before);
+		stray->HouseID = 4;
+		manager.DeleteBeacon(4, 0);
+		Check("back in its row: deleted", manager.Beacons[4][0] == nullptr);
+	}
 
 	// Every beacon of a house: an empty slot skipped, the others' kept.
 	manager.Reset();

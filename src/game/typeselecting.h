@@ -203,8 +203,8 @@ DynamicVectorClass<ObjectClass *> * SelectedTechnos();
 // upper-cased (_wcsupr) into MSG:NoUnitsSel when nothing is selected, or
 // into MSG:UnitsWorth with the number of selected objects and the sum of
 // what the selected technos' types (slot 34) cost their owners (slot 33,
-// GetActualCost). Deliberate guard: a null CommandSelection reads as empty
-// (the original reads through it). Named by behavior.
+// GetActualCost). CommandSelection is read unchecked (see FIX
+// NavMessageNoSelection). Named by behavior.
 void NavigationMessage(WideChar * out, WideChar const * label);
 
 // (?) The bands the health and veterancy navigation stepped to last
@@ -228,8 +228,8 @@ extern int LastVeterancyLevel;  // 0x845564
 // frames in the player's colour scheme (3 without a player).
 // LastHealthLevel keeps the band, LastSelectionCommand becomes 3 while
 // CommandSelection has objects (0 otherwise), and SelectionCommandFlag is
-// cleared. Deliberate guard: a null CommandSelection reads as empty.
-// Named by behavior.
+// cleared. CommandSelection is read unchecked (see FIX
+// NavigateNoSelection). Named by behavior.
 void HealthNav(bool shiftUp);
 
 // (?) The veterancy navigation (0x7336C0): HealthNav's body with the

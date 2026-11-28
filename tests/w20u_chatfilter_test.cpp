@@ -44,6 +44,10 @@
 #include "wol/chatfilter.h"
 #include "wol/eventsinks.h"
 #include "wol/lists.h"
+#include "wol/lobbylist.h"
+#include "runtime/dictionary.h"
+#include "ui/netshare.h"
+#include "w24m_g1_standins.h" // a mouse and a glyphless game font (FIX MessageBoxMouseNull, ChatTextFontNull)
 
 #include <algorithm>
 #include <cstdio>
@@ -243,12 +247,19 @@ int main()
 	WOL::Users.Insert(Named("other", "A"), 0);
 	WOL::Users.Insert(Named("ME", "CLAN"), 1);
 	WOL::Buddies.Insert(Wstring("Pal"), 0);
+	// The ladder table the online code always has (Find_Ladder reads it
+	// unchecked when the lobby lists are refreshed, FIX WOLLobbyNoLadders),
+	// lent in both builds: an empty one, no rank found.
+	Dictionary<Wstring, WOL::TLadder> ladders(8, &NetShare::HashName);
+	Dictionary<Wstring, WOL::TLadder> * const savedLadders = WOL::ActiveLadders;
+	WOL::ActiveLadders = &ladders;
 	{
 		W20wChat::Scope boxes;
 		W20wChat::Boxes() = {&Output, &UserList};
 		TestFilter();
 		TestSlots();
 	}
+	WOL::ActiveLadders = savedLadders;
 	WOL::Users.Clear();
 	WOL::Buddies.Clear();
 	InitialValues::g_b73e40 = savedNick;

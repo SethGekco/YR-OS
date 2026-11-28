@@ -13,6 +13,7 @@
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
@@ -809,10 +810,14 @@ int CellClass::GetFloorHeight(Point2D const & position) const
 	if (SlopeIndex == 0) {
 		return base;
 	}
-	if (SlopeIndex > 20) {
-		// Deliberate change: the original indexes past the 20-entry table
-		// into whatever .data holds there; such a cell answers its level.
-		return base;
+	if constexpr (Fixes::Enabled) {
+		// FIX CellFloorSlopeBound: the executable indexes past the 20-entry
+		// slope table into whatever its .data holds there (C++ cannot
+		// reproduce those bytes; the default build reads past this table);
+		// this answers the cell's level for such a cell.
+		if (SlopeIndex > 20) {
+			return base;
+		}
 	}
 	SlopePlane const & plane = Slope_Planes()[SlopeIndex - 1];
 	// The second static: LevelHeight / 256, computed once as a double.
@@ -2349,33 +2354,61 @@ void CellClass::CloakGen_RemHouse(unsigned index)
 // gamemd 0x487150 CellClass::Sensors_AddOfHouse(unsigned)
 void CellClass::Sensors_AddOfHouse(unsigned index)
 {
-	if (index < 0x18) {
-		++SensorsOfHouses[index]; // +0x7C
+	if constexpr (Fixes::Enabled) {
+		// FIX CellSensorsAddBound: the executable counts up the word at
+		// the index unchecked (an index of 24 or more counts in whatever
+		// follows the 24 counters, a negative one before them); this does
+		// nothing for an index past them.
+		if (index >= 0x18) {
+			return;
+		}
 	}
+	++SensorsOfHouses[static_cast<int>(index)]; // +0x7C, unchecked
 }
 
 // gamemd 0x487160 CellClass::Sensors_RemOfHouse(unsigned)
 void CellClass::Sensors_RemOfHouse(unsigned index)
 {
-	if (index < 0x18) {
-		--SensorsOfHouses[index];
+	if constexpr (Fixes::Enabled) {
+		// FIX CellSensorsRemBound: the executable counts down the word at
+		// the index unchecked (an index of 24 or more counts in whatever
+		// follows the 24 counters, a negative one before them); this does
+		// nothing for an index past them.
+		if (index >= 0x18) {
+			return;
+		}
 	}
+	--SensorsOfHouses[static_cast<int>(index)]; // +0x7C, unchecked
 }
 
 // gamemd 0x487170 CellClass::DisguiseSensors_AddOfHouse(unsigned)
 void CellClass::DisguiseSensors_AddOfHouse(unsigned index)
 {
-	if (index < 0x18) {
-		++DisguiseSensorsOfHouses[index]; // +0xAC
+	if constexpr (Fixes::Enabled) {
+		// FIX CellDisguiseAddBound: the executable counts up the word at
+		// the index unchecked (an index of 24 or more counts in whatever
+		// follows the 24 counters, a negative one before them); this does
+		// nothing for an index past them.
+		if (index >= 0x18) {
+			return;
+		}
 	}
+	++DisguiseSensorsOfHouses[static_cast<int>(index)]; // +0xAC, unchecked
 }
 
 // gamemd 0x487180 CellClass::DisguiseSensors_RemOfHouse(unsigned)
 void CellClass::DisguiseSensors_RemOfHouse(unsigned index)
 {
-	if (index < 0x18) {
-		--DisguiseSensorsOfHouses[index];
+	if constexpr (Fixes::Enabled) {
+		// FIX CellDisguiseRemBound: the executable counts down the word at
+		// the index unchecked (an index of 24 or more counts in whatever
+		// follows the 24 counters, a negative one before them); this does
+		// nothing for an index past them.
+		if (index >= 0x18) {
+			return;
+		}
 	}
+	--DisguiseSensorsOfHouses[static_cast<int>(index)]; // +0xAC, unchecked
 }
 
 // gamemd 0x4870B0 CellClass::CloakGen_InclHouse(unsigned) const
@@ -2490,10 +2523,15 @@ RadSiteClass * CellClass::GetRadSite() const
 // gamemd 0x4870F0 CellClass::DisguiseSensors_InclHouse(unsigned) const
 bool CellClass::DisguiseSensors_InclHouse(unsigned index) const
 {
-	if (index >= 0x18) {
-		return false; // past the 24 counters (the next field in the executable)
+	if constexpr (Fixes::Enabled) {
+		// FIX CellDisguiseInclBound: the executable reads the word at the
+		// index unchecked (past the 24 counters for an index of 24 or more,
+		// the fields that follow); this answers false past them.
+		if (index >= 0x18) {
+			return false;
+		}
 	}
-	return static_cast<short>(DisguiseSensorsOfHouses[index]) > 0; // +0xAC
+	return static_cast<short>(DisguiseSensorsOfHouses[static_cast<int>(index)]) > 0; // +0xAC, unchecked
 }
 
 // gamemd 0x487DF0 CellClass::IsTiberiumLand() const (?)
@@ -2661,21 +2699,30 @@ void CellClass::RecalcAttributes(int level)
 	}
 	MapClass & map = MapClass::Instance;
 	// The cell's entries in the path finder's two arrays; the index is
-	// worked out once for each. Deliberate change: a map whose arrays are
-	// not allocated (the executable makes them with the map and would
-	// write through a null pointer) has no entries to write.
-	CellLevelPassabilityStruct * const entry = map.LevelAndPassability != nullptr
-		? &map.LevelAndPassability[map.GetLevelAndPassabilityIndex(MapCoords)] : nullptr; // +0x68
-	LevelAndPassabilityStruct2 * const entry2 = map.LevelAndPassabilityStruct2pointer_70 != nullptr
-		? &map.LevelAndPassabilityStruct2pointer_70[map.GetLevelAndPassabilityIndex(MapCoords)] : nullptr; // +0x70
+	// worked out once for each. The executable makes the arrays with the
+	// map and writes through them unchecked (through null for a map
+	// without them).
+	CellLevelPassabilityStruct * entry = &map.LevelAndPassability[map.GetLevelAndPassabilityIndex(MapCoords)]; // +0x68
+	LevelAndPassabilityStruct2 * entry2 = &map.LevelAndPassabilityStruct2pointer_70[map.GetLevelAndPassabilityIndex(MapCoords)]; // +0x70
+	if constexpr (Fixes::Enabled) {
+		// FIX CellRecalcNoArrays: the executable writes the cell's entries
+		// through the path finder's arrays unchecked (through null for a map
+		// whose arrays are not made); this writes no entry then.
+		if (map.LevelAndPassability == nullptr) {
+			entry = nullptr;
+		}
+		if (map.LevelAndPassabilityStruct2pointer_70 == nullptr) {
+			entry2 = nullptr;
+		}
+	}
 	// The three stores every way out ends with (the order of the stores
 	// differs between the ways out; nothing can see it).
 	auto const store = [this, entry, entry2] {
-		if (entry != nullptr) {
+		if (!Fixes::Enabled || entry != nullptr) {
 			entry->CellLevel = Level;                                // +0x01
 			entry->CellPassability = static_cast<char>(Passability); // +0x00; cell +0x4C
 		}
-		if (entry2 != nullptr) {
+		if (!Fixes::Enabled || entry2 != nullptr) {
 			entry2->CellLevel = static_cast<unsigned char>(Level);   // +0x08
 		}
 	};

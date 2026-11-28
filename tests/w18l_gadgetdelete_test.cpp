@@ -3,6 +3,7 @@
 // from the disassembly: every static that points at the gadget is
 // cleared and the gadget leaves its list.
 // VERIFIES 0x4E1A60
+#include "runtime/fixes.h"
 #include "ui/gadgetclass.h"
 
 #include <cstdio>
@@ -34,7 +35,17 @@ void Test()
 	GadgetClass::Hovered = doomed;
 	delete doomed; // through slot 0: the deleting variant
 	Check("delete: the statics forgotten", GadgetClass::Focused == nullptr && GadgetClass::StuckOn == nullptr
-		&& GadgetClass::LastList == nullptr && GadgetClass::Hovered == nullptr);
+		&& GadgetClass::LastList == nullptr);
+	if constexpr (Fixes::Enabled) {
+		// FIX GadgetHoveredFreed: the hovered gadget is forgotten too.
+		Check("delete: Hovered forgotten (fix)", GadgetClass::Hovered == nullptr);
+	} else {
+		// The executable leaves Hovered on the freed gadget (the next Input
+		// tells it OnMouseLeave through freed memory); the test compares the
+		// address only and forgets it itself.
+		Check("delete: Hovered left on the freed gadget", GadgetClass::Hovered == doomed);
+		GadgetClass::Hovered = nullptr;
+	}
 	Check("delete: out of the list", head.GetNext() == &tail && tail.GetPrev() == &head);
 
 	// Statics pointing elsewhere are left alone.

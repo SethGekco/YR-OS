@@ -79,10 +79,11 @@ public:
 	// is; otherwise the answer is that of the last read.
 	//
 	// The pictures the image carried are dropped (the vector is made
-	// anew) before the records are read. Deliberate change: a record the
-	// vector refuses makes the executable swizzle the record before the
-	// end again (with an empty vector the word before the block); here
-	// only a record that was added is swizzled.
+	// anew) before the records are read. A record the vector refuses
+	// makes the executable swizzle the record before the end again (with
+	// an empty vector the word before the block); FIX
+	// FoggedLoadRefusedRecord in the body swizzles only a record that was
+	// added.
 	long Load(IStream * stream) override;
 
 	// Slot 6 (+0x18), IPersistStream: AbstractClass's part, the number of

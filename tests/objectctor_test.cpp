@@ -23,6 +23,7 @@
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "trigger/tagclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -195,9 +196,12 @@ int main()
 	CoordStruct average;
 	Check("AverageLocation truncates", ObjectClass::AverageLocation(&average, group) == &average
 		&& average == CoordStruct{102, 130, 201});
-	DynamicVectorClass<ObjectClass *> none;
-	ObjectClass::AverageLocation(&average, none);
-	Check("AverageLocation of nothing (deliberate)", average == CoordStruct{0, 0, 0});
+	if constexpr (Fixes::Enabled) {
+		// (The executable divides by the count of 0.)
+		DynamicVectorClass<ObjectClass *> none;
+		ObjectClass::AverageLocation(&average, none);
+		Check("AverageLocation of nothing (fix)", average == CoordStruct{0, 0, 0});
+	}
 
 	// The constant slots.
 	Check("GetTechnoType null, CanBeRepaired false, GetCurrentMission none",

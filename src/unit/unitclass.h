@@ -843,9 +843,9 @@ public:
 	// filled with 0 (slot 6); unless made already, TerrainPaletteConvert a
 	// new ConvertClass from TEMPERAT_PAL to TEMPERAT_PAL on that surface
 	// with one shade; then the two visceroid shapes (always, from the
-	// archives). Deliberate guard: a surface that cannot be allocated is
-	// neither filled nor given the drawer (the original calls through
-	// null). Named by behavior.
+	// archives). A surface that cannot be allocated is filled and given
+	// the drawer all the same, through null (see FIX UnitOneTimeNoSurface).
+	// Named by behavior.
 	static void One_Time();
 
 	// (?) The screen area the pictures of TerrainPalette vehicles cover:
@@ -907,11 +907,11 @@ public:
 	// 2), goes at full speed and faces away from the tube at the exit
 	// cell (its ExitFace's opposite). A cell with somebody in it keeps it
 	// waiting at speed 0, every vehicle or soldier there whose locomotor
-	// is not moving told to scatter. Deliberate guards: a TubeIndex past
-	// the tubes does nothing, a step index outside the table reads as the
-	// last (-1; the original reads past the tube), and a tube without
-	// steps climbs nothing (the original divides by zero). Quirk kept: the
-	// step after the 100th reads the step count.
+	// is not moving told to scatter. As in the executable, TubeIndex and
+	// the step index are read unchecked and a tube without steps divides
+	// by zero (see FIX UnitTubeIndexBound, UnitTubeFaceIndex,
+	// UnitTubeNoSteps). Quirk kept: the step after the 100th reads the
+	// step count.
 	// gamemd 0x7359F0 UnitClass::UpdateTube()
 	void UpdateTube();
 

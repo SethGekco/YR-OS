@@ -19,6 +19,7 @@
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
 #include "session/multimission.h"
@@ -108,9 +109,10 @@ void MPCooperativeClass::DrawTeamDropdown(void * window, DynamicVectorClass<MPTe
 		for (int i = 0; i < count; ++i) {
 			CoopCampaignClass * const campaign = new CoopCampaignClass; // 0x70 bytes, 0x49B610
 			campaign->SetCampaign(i); // 0x49CAF0
-			// AddItem in line. Deliberate (as in Add_Campaigns): a
-			// campaign the list cannot take is freed; the executable
-			// drops it.
+			// AddItem in line. Modelling (as in Add_Campaigns): a campaign
+			// the list cannot take (its growth failing, an allocation that
+			// does not fail here) is freed; the executable drops it, a leak
+			// no mod can see.
 			if (!Campaigns.AddItem(campaign)) {
 				delete campaign;
 			}
@@ -128,15 +130,28 @@ void MPCooperativeClass::DrawTeamDropdown(void * window, DynamicVectorClass<MPTe
 		if (names.Items[row] == nullptr) {
 			continue;
 		}
+		// GetMapName (0x49D070, its answer dropped) writes null first: a
+		// campaign without a map name formats "(null).MAP" as the C
+		// library prints it.
 		char * mapName = nullptr;
-		// Deliberate: an empty name when the campaign has no map name (the
-		// executable formats the uninitialized pointer) or when the list
-		// has no campaign for this name (it reads past the list).
-		if (row >= Campaigns.Count || !Campaigns.Items[row]->GetMapName(mapName, -1)) { // +0x328; 0x49D070
-			mapName = nullptr;
+		if constexpr (Fixes::Enabled) {
+			// FIX MPCoopTeamCampaignBound: the executable asks
+			// Campaigns.Items[row] for any row of the names, one past the
+			// list among them (a word past its storage taken for a
+			// campaign); this asks no campaign then (no name).
+			if (row < Campaigns.Count) {
+				static_cast<void>(Campaigns.Items[row]->GetMapName(mapName, -1));
+			}
+		} else {
+			static_cast<void>(Campaigns.Items[row]->GetMapName(mapName, -1)); // +0x328; past the list for a row past it
 		}
+		char const * const shown = mapName != nullptr ? mapName : "(null)";
 		char fileName[0x104];
-		std::snprintf(fileName, sizeof(fileName), "%s.MAP", mapName != nullptr ? mapName : ""); // 0x82DEA0
+		if constexpr (Fixes::Enabled) {
+			std::snprintf(fileName, sizeof(fileName), "%s.MAP", shown); // FIX MPCoopMapFileNameBound
+		} else {
+			std::sprintf(fileName, "%s.MAP", shown); // 0x82DEA0, unbounded
+		}
 		MultiMission * const mission = Find_Map(teams, fileName);
 		if (mission != nullptr) {
 			WideChar line[0x104];
@@ -207,22 +222,36 @@ void MPCooperativeClass::vt_entry_A0(unsigned playerWins)
 		}
 	}
 
-	// The campaign's next map becomes the scenario. Deliberate: without a
-	// campaign, or when it gives no name, the name is empty (the
-	// executable calls GetMapName on a null campaign, and formats an
-	// uninitialized pointer when it answers false).
+	// The campaign's next map becomes the scenario. GetMapName (0x49D070,
+	// its answer dropped) writes null first: a campaign that gives no name
+	// formats "(null).MAP" as the C library prints it.
 	char * mapName = nullptr;
-	if (Campaign == nullptr || !Campaign->GetMapName(mapName, -1)) { // 0x49D070
-		mapName = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX MPCoopNextMapNullCampaign: the executable asks a null
+		// campaign its map name (a read through null); this gives no name
+		// then.
+		if (Campaign != nullptr) {
+			static_cast<void>(Campaign->GetMapName(mapName, -1));
+		}
+	} else {
+		static_cast<void>(Campaign->GetMapName(mapName, -1)); // through null without a campaign
 	}
+	char const * const shown = mapName != nullptr ? mapName : "(null)";
 	char fileName[0x104];
-	std::snprintf(fileName, sizeof(fileName), "%s.MAP", mapName != nullptr ? mapName : ""); // 0x82DEA0
+	auto const format = [&fileName, shown]() {
+		if constexpr (Fixes::Enabled) {
+			std::snprintf(fileName, sizeof(fileName), "%s.MAP", shown); // FIX MPCoopMapFileNameBound
+		} else {
+			std::sprintf(fileName, "%s.MAP", shown); // 0x82DEA0, unbounded
+		}
+	};
+	format();
 	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230
 	std::memcpy(scenario->NextScenario, fileName, sizeof(scenario->NextScenario)); // +0x04, strcpy in line
 	scenario->CampaignIndex = -1; // +0x34CC
 	scenario->SkipScore = true;   // +0x34AE
 	SessionClass & session = SessionClass::Instance;
-	std::snprintf(fileName, sizeof(fileName), "%s.MAP", mapName != nullptr ? mapName : ""); // again
+	format(); // again
 	for (int i = 0; i < session.MultiMission.Count; ++i) { // 0xA8B8D8
 		if (std::strncmp(fileName, session.MultiMission.Items[i]->FileName, 0x104) == 0) { // +0x58; 0x7CA610
 			session.Config.ScenarioIndex = i; // 0xA8B254
@@ -292,10 +321,16 @@ void MPCooperativeClass::vt_entry_AC()
 	WOL::ResultsSKU = static_cast<int>(WOL::ProductSKU);       // 0xB77D6C <- 0x84A234
 	WOL::Tournament = 0;                                       // 0xB779C4
 	Game::StatisticsSent = false;                              // 0xA8F900
-	// strcpy (in line) of this computer's nick. Deliberate: cut to the
-	// 16 bytes of PlayerName.
-	std::strncpy(WOL::PlayerName, InitialValues::g_b73e40.PeekBuffer(), sizeof(WOL::PlayerName) - 1); // 0xB73E40, 0x7B5400; 0xB77830
-	WOL::PlayerName[sizeof(WOL::PlayerName) - 1] = '\0';
+	// strcpy (in line) of this computer's nick into PlayerName.
+	if constexpr (Fixes::Enabled) {
+		// FIX MPCoopNickBound: the executable strcpy's the nick into the
+		// 16 bytes of PlayerName unbounded (a longer one runs on into the
+		// globals after it); this cuts it there.
+		std::strncpy(WOL::PlayerName, InitialValues::g_b73e40.PeekBuffer(), sizeof(WOL::PlayerName) - 1);
+		WOL::PlayerName[sizeof(WOL::PlayerName) - 1] = '\0';
+	} else {
+		std::strcpy(WOL::PlayerName, InitialValues::g_b73e40.PeekBuffer()); // 0xB73E40, 0x7B5400; 0xB77830
+	}
 	// This computer's node of the last game: its address as the session's
 	// route address, its name as the host's (for now).
 	NodeNameType const * const own = NodeNameType::Array.Items[OwnNode]; // 0xA8DA78; +0x54
@@ -304,12 +339,18 @@ void MPCooperativeClass::vt_entry_AC()
 	session.MasterPlayerID = -1;   // 0xA8E2AC
 	session.idxSide = SavedSide;   // 0xA8B3AC <- +0x70
 
-	// The other nodes' ports as UDP broadcast addresses. Deliberate guard:
-	// without a Winsock interface nothing is added (the executable calls
-	// through null).
+	// The other nodes' ports as UDP broadcast addresses, through the
+	// Winsock interface (null or not, as in the executable).
 	WinsockInterfaceClass * const winsock = WinsockInterfaceClass::Instance; // 0x887628
-	if (winsock != nullptr) {
-		winsock->Slot_12(); // slot 12: the addresses forgotten
+	if constexpr (Fixes::Enabled) {
+		// FIX MPCoopNoWinsockInterface: the executable calls slots 12 and
+		// 11 of a null Winsock interface (none made); this adds nothing
+		// then.
+		if (winsock != nullptr) {
+			winsock->Slot_12();
+		}
+	} else {
+		winsock->Slot_12(); // slot 12: the addresses forgotten; through null without one
 	}
 	// Quirk kept: the address text stays "xxx.xxx.xxx.xxx" (0x82E108 and
 	// zeros, 0x20 bytes): only the port of each node is read.
@@ -319,9 +360,12 @@ void MPCooperativeClass::vt_entry_AC()
 		unsigned char node[8];
 		unsigned short port = 0;
 		reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[i]->Address)->Get(network, node, &port); // +0x28; 0x53ED60
-		if (winsock != nullptr) {
-			winsock->Slot_11(address, port); // slot 11
+		if constexpr (Fixes::Enabled) {
+			if (winsock == nullptr) { // FIX MPCoopNoWinsockInterface
+				continue;
+			}
 		}
+		winsock->Slot_11(address, port); // slot 11
 	}
 
 	// The settings kept by slot 40 put back.
@@ -397,8 +441,15 @@ void MPCooperativeClass::vt_entry_AC()
 	// The worst ping of the nodes (WOL::PingTimes, one per node).
 	int worst = 0;
 	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
-		// Deliberate: no reading past the eight pings.
-		if (i < 8 && WOL::PingTimes[i] > worst) { // 0xB7790C
+		if constexpr (Fixes::Enabled) {
+			// FIX MPCoopPingsBound: the executable reads a ping past
+			// WOL::PingTimes' eight for each node past the eighth; this
+			// stops at eight.
+			if (i >= 8) {
+				break;
+			}
+		}
+		if (WOL::PingTimes[i] > worst) { // 0xB7790C; past the eight for a ninth node
 			worst = WOL::PingTimes[i];
 		}
 	}
@@ -454,8 +505,14 @@ void MPCooperativeClass::vt_entry_AC()
 	EventClass::OutList.Count = 0; // 0xA802C8
 	EventClass::OutList.Head = 0;  // 0xA802CC
 	EventClass::OutList.Tail = 0;  // 0xA802D0
-	if (ToolTipManager::GameInstance != nullptr) { // 0x887368
-		ToolTipManager::GameInstance->SetState(false); // 0x7241A0
+	if constexpr (Fixes::Enabled) {
+		// FIX MPCoopNoToolTipManager: the executable calls SetState on a
+		// null tool tip manager (none made); this skips the call then.
+		if (ToolTipManager::GameInstance != nullptr) {
+			ToolTipManager::GameInstance->SetState(false);
+		}
+	} else {
+		ToolTipManager::GameInstance->SetState(false); // 0x887368; 0x7241A0, through null without one
 	}
 	Debug::Log("@@@@ Before destroying connections players.count() = %d\n", NodeNameType::Array.Count); // 0x82E078, 0xA8DA84
 	while (IPXManagerClass::Instance.Num_Connections() != 0) { // 0x540F90

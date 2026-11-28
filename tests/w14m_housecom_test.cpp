@@ -18,6 +18,7 @@
 
 #include "housetype/housetypeclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "techno/technoclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -55,12 +56,15 @@ void TestIdAndName()
 	Check("name: the country's name, widened", name != nullptr && Same(name, "Americans"));
 	Platform_SysFreeString(name);
 
-	// 40 characters do not fit the 32 units: the first 31 (deliberate).
-	std::memset(country.Name, 'x', 40);
-	country.Name[40] = '\0';
-	WideChar * const cut = house.Name();
-	Check("name: a long name cut to 31", cut != nullptr && Same(cut, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"));
-	Platform_SysFreeString(cut);
+	if constexpr (Fixes::Enabled) {
+		// Fixed (HouseNameUnterminated): 40 characters do not fit the 32
+		// units: the first 31 (the executable reads on into the stack).
+		std::memset(country.Name, 'x', 40);
+		country.Name[40] = '\0';
+		WideChar * const cut = house.Name();
+		Check("name: a long name cut to 31 (fixed)", cut != nullptr && Same(cut, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"));
+		Platform_SysFreeString(cut);
+	}
 	country.Name[0] = '\0';
 }
 

@@ -11,6 +11,7 @@
 
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/netsharestarts.h"
 #include "session/nodenametype.h"
@@ -148,18 +149,19 @@ void TestPick()
 		Check("pick: three taken: the farthest", Same(out, CellStruct{20, 20}) && c.Taken[4] == 1);
 		CheckIs("pick: three taken: recorded", scenario.HouseIndices[4], 4);
 	}
-	{
-		// Deviation: no free cell. The original writes before both arrays;
-		// here nothing is written. (Two taken of two, not first: the draw
-		// RandomRanged(0, -1) is made, then the farthest rule finds none.)
+	if constexpr (Fixes::Enabled) {
+		// No free cell: the executable writes before both arrays; under
+		// the fix nothing is written. (Two taken of two, not first: the
+		// draw RandomRanged(0, -1) is made, then the farthest rule finds
+		// none.)
 		ClearIndices();
 		Cells c({{1, 1}, {2, 2}});
 		c.Taken[0] = c.Taken[1] = 1;
 		Force(0);
 		out = CellStruct{-7, -7};
 		NetShare::Pick_Starting_Cell(&out, 4, &c.Vector, c.Taken, false);
-		Check("pick: no free cell: nothing written", Same(out, CellStruct{-7, -7}));
-		CheckIs("pick: no free cell: the draw made", scenario.Random.Next1, 1);
+		Check("pick: no free cell: nothing written (fix)", Same(out, CellStruct{-7, -7}));
+		CheckIs("pick: no free cell: the draw made (fix)", scenario.Random.Next1, 1);
 	}
 	ClearIndices();
 }

@@ -266,8 +266,8 @@ bool WeaponTypeClass::LoadFromINI(INIClass * ini)
 	// there is none (ParticleSystemTypeClass::FindIndexOrAllocate 0x644630:
 	// -1 for an empty name or "<none>", which keep the field; "none" makes
 	// a type of that name); the field is that entry of
-	// ParticleSystemTypeClass::Array (0xA83D6C). Deliberate: the executable
-	// empties the buffer and passes it as its own default; an empty text is
+	// ParticleSystemTypeClass::Array (0xA83D6C). The executable empties the
+	// buffer and passes it as its own default. Modelling: an empty text is
 	// passed here (strncpy of a buffer onto itself is undefined), the same
 	// empty buffer without a value.
 	char particle[0x14];

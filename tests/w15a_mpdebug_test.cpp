@@ -11,6 +11,7 @@
 // Expected values by hand from the disassembly; the two 32-bit products of
 // 0xFFFFFFF0 were checked in Python (times 1,000 is 0xFFFFC180: -16,000
 // signed, over 60 -266; 4,294,951,296 unsigned, over 60 71,582,521).
+#include "runtime/fixes.h"
 #include "convert/colorscheme.h"
 #include "drawing/drawing.h"
 #include "drawing/textprint.h"
@@ -367,17 +368,20 @@ void TestPanel(Mouse & mouse)
 	Check("switched off: only the event age", page.Text(100, 0) == u"0.02" && page.Fills.empty()
 		&& page.Column(0, 302) == 0 && mouse.Hides == hides);
 
-	// Grey the last scheme: GetColorScheme answers one past the end, and
-	// the event age is not drawn (the original reads past the vector).
-	delete blue;
-	delete next;
-	next = nullptr;
-	blue = nullptr;
-	page.Clear();
-	Unsorted::DrawMPDebugInfo();
-	Check("event age: no scheme after Grey, not drawn", page.Empty());
-	blue = Scheme("Blue", 200);
-	next = Scheme("Next", 140);
+	// Grey the last scheme: GetColorScheme answers one past the end; the
+	// executable reads past the vector there, so only FIX
+	// MPDebugSchemeBound is run: the event age is not drawn.
+	if constexpr (Fixes::Enabled) {
+		delete blue;
+		delete next;
+		next = nullptr;
+		blue = nullptr;
+		page.Clear();
+		Unsorted::DrawMPDebugInfo();
+		Check("event age: no scheme after Grey, not drawn (fix)", page.Empty());
+		blue = Scheme("Blue", 200);
+		next = Scheme("Next", 140);
+	}
 }
 
 } // namespace

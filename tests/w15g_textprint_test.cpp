@@ -12,6 +12,7 @@
 #include "drawing/drawing.h"
 #include "drawing/textprint.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "w15a_ownedfont.h"
 
 #include <cstdio>
@@ -124,11 +125,14 @@ void Test()
 	Fancy_Text_Print_Wide(&where, u"AB", &canvas, &rect, &position, 0x0F0F, 0x5555, 0x500);
 	Check("fancy: the style", where.X == 4 - width / 2 && where.Y == 3 && canvas.Fills == 1 && canvas.LastFillColor == 0
 		&& canvas.LastFill.X == 4 - width / 2 - 1 && canvas.LastFill.Width == width + 2);
-	// No format: nothing drawn, the place still answered.
-	canvas.Clear();
-	where = Point2D{-1, -1};
-	Fancy_Text_Print_Wide(&where, nullptr, &canvas, &rect, &position, 0x0F0F, 0, 0);
-	Check("fancy: no format", canvas.Count() == 0 && where.X == 4 && where.Y == 3);
+	if constexpr (Fixes::Enabled) {
+		// FIX TextPrintNullText: no format, nothing drawn, the place still
+		// answered (the executable's print loop reads the null text).
+		canvas.Clear();
+		where = Point2D{-1, -1};
+		Fancy_Text_Print_Wide(&where, nullptr, &canvas, &rect, &position, 0x0F0F, 0, 0);
+		Check("fancy: no format", canvas.Count() == 0 && where.X == 4 && where.Y == 3);
+	}
 
 	// 0x4A66D0: scheme -1, the colour as given.
 	canvas.Clear();
@@ -172,10 +176,12 @@ void Test()
 	canvas.Clear();
 	Scheme_Text_Print_Wide(&where, u"AB", &canvas, &rect, &farRight, 0x0F0F, 0, 0x200, -1, true);
 	Check("scheme: the style", where.X == 16 - width && where.Y == 3);
-	// No text: nothing drawn.
-	canvas.Clear();
-	Scheme_Text_Print_Wide(&where, nullptr, &canvas, &rect, &position, 0x0F0F, 0, 0, 2, true);
-	Check("scheme: no text", canvas.Count() == 0 && where.X == 4 && where.Y == 3);
+	if constexpr (Fixes::Enabled) {
+		// FIX TextPrintNullText: no text, nothing drawn.
+		canvas.Clear();
+		Scheme_Text_Print_Wide(&where, nullptr, &canvas, &rect, &position, 0x0F0F, 0, 0, 2, true);
+		Check("scheme: no text", canvas.Count() == 0 && where.X == 4 && where.Y == 3);
+	}
 	schemes.Items = savedItems;
 	schemes.Count = savedCount;
 	schemes.Capacity = savedCapacity;

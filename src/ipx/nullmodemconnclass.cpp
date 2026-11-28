@@ -1,5 +1,6 @@
 #include "ipx/nullmodemconnclass.h"
 
+#include "runtime/fixes.h"
 #include "serial/winmodemclass.h"
 
 #include <cstdint>
@@ -41,12 +42,16 @@ int NullModemConnClass::Send(void const * buf, int buflen, void const * extrabuf
 	if (PortHandle == -1) { // +0x4C
 		return 0;
 	}
-	// Deliberate: a packet longer than the frame buffer holds (or of a
-	// negative length) is not written (1 answered as for one that was); the
-	// executable copies it over the buffer's end. Connections send
-	// MaxPacketLen bytes at most.
-	if (buflen < 0 || buflen > MaxPacketLen) {
-		return 1;
+	// The packet is copied into the frame buffer unbounded (connections
+	// send MaxPacketLen bytes at most).
+	if constexpr (Fixes::Enabled) {
+		// FIX NullModemFrameBound: the executable copies a packet longer
+		// than the frame buffer holds (or of a negative length) over the
+		// buffer's end; this writes nothing and answers 1 as for one that
+		// was written.
+		if (buflen < 0 || buflen > MaxPacketLen) {
+			return 1;
+		}
 	}
 	unsigned char * const frame = reinterpret_cast<unsigned char *>(FrameBuf);
 	std::uint16_t const start = 0xDABD;
@@ -60,9 +65,15 @@ int NullModemConnClass::Send(void const * buf, int buflen, void const * extrabuf
 	unsigned const sum = Checksum(buf, buflen);
 	std::memcpy(frame + 6 + buflen, &sum, 4);
 	frame[buflen + 10] = 0x0D;
-	if (WinModemClass::Instance != nullptr) { // 0xB72D20; Deliberate: written unchecked
-		WinModemClass::Instance->Write_To_Serial_Port(frame, buflen + 11); // 0x774C70
+	if constexpr (Fixes::Enabled) {
+		// FIX NullModemSendNoPort: the executable writes through the serial
+		// port object unchecked (null when none is made); this writes
+		// nothing then.
+		if (WinModemClass::Instance == nullptr) { // 0xB72D20
+			return 1;
+		}
 	}
+	WinModemClass::Instance->Write_To_Serial_Port(frame, buflen + 11); // 0x774C70, unchecked
 	return 1;
 }
 

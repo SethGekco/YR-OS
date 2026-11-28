@@ -5,6 +5,7 @@
 //
 // Expected values by hand from the disassembly. The test writes its own
 // CSF files into the working directory and removes them again.
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 
@@ -144,15 +145,17 @@ void TestLoad()
 
 void TestOld()
 {
-	// Version 1: language 0. A name longer than 31 characters is cut.
+	// Version 1: language 0. A name longer than 31 characters is cut (FIX
+	// StringTableLabelNameBound: the executable copies it on past the
+	// name's 0x20 bytes, so the default build is given 31 characters).
 	Csf csf;
 	csf.Header(1, 1, 1, 7);
-	csf.Label("A_LABEL_NAME_OF_FORTY_CHARACTERS_LONG_X", 1);
+	csf.Label(Fixes::Enabled ? "A_LABEL_NAME_OF_FORTY_CHARACTERS_LONG_X" : "A_LABEL_NAME_OF_FORTY_CHARACTER", 1);
 	csf.Value(u"x");
 	csf.Write("w12u_old.csf");
 	Check("old: true", StringTable::LoadFile("w12u_old"));
 	Check("old: language 0", StringTable::Language == 0);
-	Check("old: the longest length 39, the name cut to 31", StringTable::MaxLabelLen == 39
+	Check("old: the longest length, the name cut to 31", StringTable::MaxLabelLen == (Fixes::Enabled ? 39 : 31)
 		&& std::strcmp(StringTable::Labels[0].Name, "A_LABEL_NAME_OF_FORTY_CHARACTER") == 0);
 	Reset();
 	std::remove("w12u_old.csf");

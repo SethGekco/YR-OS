@@ -11,6 +11,7 @@
 // VERIFIES 0x449C30
 #include "w10a_world.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "anim/animclass.h"
 #include "building/buildingclass.h"
@@ -260,9 +261,11 @@ void Test_StartSale()
 }
 
 // The slave manager's move (SlaveManagerClass::Relocate, 0x6B0DB0, real
-// since wave 22a) is seen on a manager without an owner: it turns Ready
-// with its last scan at the current frame (the deliberate guard skips the
-// owner's Guard); otherwise it stays Working with its last scan at 7.
+// since wave 22a) is seen on a manager owned by a vehicle (not a
+// building): it queues the owner's Guard and turns Ready with its last
+// scan at the current frame; otherwise it stays Working with its last
+// scan at 7. (Without an owner the executable queues Guard through null:
+// see FIX SlaveRelocateNoOwner.)
 SlaveManagerClass * const manager = new SlaveManagerClass;
 
 void ArmManager()
@@ -280,6 +283,9 @@ void Test_StartPackUp()
 {
 	int const savedFrame = Unsorted::CurrentFrame;
 	Unsorted::CurrentFrame = 123;
+	FakeUnit miner;
+	miner.Owner = &house;
+	manager->Owner = &miner;
 
 	// An Artillary that may pack up: its target goes, it says VoiceDeploy
 	// (no DeploySound: -1). A slave miner's base sent to an ore cell (7, 7):
@@ -342,6 +348,7 @@ void Test_StartPackUp()
 	SessionClass::Instance.GameMode = savedMode;
 	building.SlaveManager = nullptr;
 	building.ArchiveTarget = nullptr;
+	manager->Owner = nullptr;
 	Unsorted::CurrentFrame = savedFrame;
 }
 
@@ -474,9 +481,16 @@ void Test_Crew()
 	building.Crew = 3;
 	building.CrewTypes = {&engineerType, &engineerType, &rifleType, &engineerType, &engineerType, &rifleType};
 	int const before = InfantryClass::Array.Count;
+	// The soldiers' constructors make their types' locomotors (in the game
+	// one is always registered); without one Unlimbo's Mark asks the
+	// missing locomotor its layer and the executable raises E_POINTER
+	// (FootClass::InWhichLayer 0x4DB7E0, FIX FootLayerNoLocomotor).
+	Platform_RegisterComClass(engineerType.Locomotor, MakeStandInLocomotor);
+	Platform_RegisterComClass(rifleType.Locomotor, MakeStandInLocomotor);
 	Game::IsActive = true;
 	building.BuildingClass::Mission_Selling();
 	Game::IsActive = false;
+	Platform_ClearComClasses();
 	CheckIs("crew: GetCrew asked six times", building.CrewAsked, 6);
 	CheckIs("crew: three soldiers", InfantryClass::Array.Count, before + 3);
 	if (InfantryClass::Array.Count == before + 3) {
@@ -578,6 +592,11 @@ void Test_PackUp()
 	float & clearCost = GroundType::Array[static_cast<int>(LandType::Clear)].Cost[0];
 	float const savedCost = clearCost;
 	clearCost = 1.0f;
+	// The vehicle's constructor makes its type's locomotor (in the game one
+	// is always registered); without one Unlimbo's Mark asks the missing
+	// locomotor its layer and the executable raises E_POINTER
+	// (FootClass::InWhichLayer 0x4DB7E0, FIX FootLayerNoLocomotor).
+	Platform_RegisterComClass(vehicleType.Locomotor, MakeStandInLocomotor);
 	// An Artillary not at its start facings turns first: nothing made.
 	{
 		KeepDestroyed keep;
@@ -687,6 +706,7 @@ void Test_PackUp()
 		type.Shape = Foundation::_1x1;
 	}
 	clearCost = savedCost;
+	Platform_ClearComClasses();
 }
 
 } // namespace

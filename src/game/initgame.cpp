@@ -50,6 +50,7 @@
 #include "platform/findfile.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "shell/msengine.h"
@@ -90,15 +91,19 @@ namespace {
 char const InitFile[] = "D:\\ra2mdpost\\Init.CPP"; // 0x825FB8
 
 // One palette file of the archives into `palette` (memcpy 0x7CA090 of
-// 0x300 bytes from MixFileClass::Retrieve(name, false), 0x5B40B0).
-// Deliberate: a file the archives do not hold leaves the palette as it
-// was (the original copies from null).
+// 0x300 bytes from MixFileClass::Retrieve(name, false), 0x5B40B0). The
+// executable copies from null for a file the archives do not hold (FIX
+// InitGamePaletteNull, named in Init_Game: the palette left as it was).
 void Copy_Palette_File(char const * name, BytePalette & palette)
 {
 	void const * const data = MixFileClass::Retrieve(name, false);
-	if (data != nullptr) {
-		std::memcpy(palette.Entries, data, sizeof(palette.Entries));
+	if constexpr (Fixes::Enabled) {
+		// FIX InitGamePaletteNull (named in Init_Game): no copy from null.
+		if (data == nullptr) {
+			return;
+		}
 	}
+	std::memcpy(palette.Entries, data, sizeof(palette.Entries));
 }
 
 // The six-bit palette made eight-bit: each of the 256 entries rebuilt
@@ -206,19 +211,34 @@ int Game::Init_Game()
 	if (Seam::Media_NoCD) { // 0x89E3A0
 		CDDriveManagerClass::SetRequiredCD(-2); // 0x4790B0
 	}
-	// Deliberate guard: without an input manager (the original calls
-	// through it) nothing is checked; the wait is the same.
 	do {
-		if (InputManagerClass::Instance != nullptr) { // 0x87F770
-			InputManagerClass::Instance->Check(); // 0x54F000
+		if constexpr (Fixes::Enabled) {
+			// FIX InitGameInputNull: the executable calls through the input
+			// manager unchecked (null before WinMain makes it); this asks
+			// nothing then, the wait the same.
+			if (InputManagerClass::Instance != nullptr) { // 0x87F770
+				InputManagerClass::Instance->Check(); // 0x54F000
+			}
+		} else {
+			InputManagerClass::Instance->Check();
 		}
 	} while (!DSurface::IsFocused); // 0xA8ED80
 	MSEngine::RedrawPending = false; // 0x8A00A0
-	// Deliberate guard: a page not made yet (WinMain makes them) is not
-	// cleared (the original calls through null).
-	if (DebugPage * const page = DebugPages::Page(4); page != nullptr) { // 0x5BC450
-		page->Clear(); // 0x5BCC90
+	DebugPage * const page = DebugPages::Page(4); // 0x5BC450
+	if constexpr (Fixes::Enabled) {
+		// FIX InitGameDebugPageNull: the executable clears the page
+		// unchecked (null when WinMain has not made the pages); this
+		// clears none then.
+		if (page != nullptr) {
+			page->Clear(); // 0x5BCC90
+		}
+	} else {
+		page->Clear();
 	}
+
+	// FIX InitGamePaletteNull: the executable copies a palette file the
+	// archives do not hold from null (UNITSNO, TEMPERAT and WAYPOINT.PAL);
+	// this leaves the palette as it was (in Copy_Palette_File).
 
 	if (!MixFileClass::Bootstrap()) { // 0x5301A0
 		Debug::Log("Failed to initialize bootstrap mixfiles!\n"); // 0x826100
@@ -233,8 +253,12 @@ int Game::Init_Game()
 	Stub_60D430(); // 0x60D430
 	Seam::OwnerDraw_Load_Frame_Art(); // 0x72AA40
 	Audio::Start(Audio::SoundAllowed); // 0x406B10; 0x840A70
-	if (InputManagerClass::Instance != nullptr) { // the same guard
-		InputManagerClass::Instance->DoSomething(); // 0x54F720
+	if constexpr (Fixes::Enabled) {
+		if (InputManagerClass::Instance != nullptr) { // FIX InitGameInputNull (the same guard)
+			InputManagerClass::Instance->DoSomething(); // 0x54F720
+		}
+	} else {
+		InputManagerClass::Instance->DoSomething();
 	}
 
 	Copy_Palette_File("UNITSNO.PAL", FileSystem::UnitPalette); // 0x8260D8; 0x886380
@@ -281,9 +305,13 @@ int Game::Init_Game()
 		if (palette.Exists(false)) { // 0x473C50
 			FileSystem::GRFXTXT_PAL = static_cast<BytePalette *>(palette.ReadWholeFile()); // 0x4A3890; 0xA8F790
 			palette.Close(); // 0x473CE0
-			// Deliberate guard: a file read as nothing is not scaled (the
-			// original writes through null).
-			if (FileSystem::GRFXTXT_PAL != nullptr) {
+			if constexpr (Fixes::Enabled) {
+				// FIX InitGameGrfxtxtNull: the executable scales the file
+				// read as nothing through null; this scales nothing then.
+				if (FileSystem::GRFXTXT_PAL != nullptr) {
+					Scale_Palette(*FileSystem::GRFXTXT_PAL);
+				}
+			} else {
 				Scale_Palette(*FileSystem::GRFXTXT_PAL);
 			}
 		}
@@ -302,9 +330,13 @@ int Game::Init_Game()
 	Debug::Log("Init Mouse\n"); // 0x826058
 	MouseShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("MOUSE.SHA", MouseShapeAllocated)); // 0x82604C; 0xB0BCF0, 0xB0BCF4
 	if (MouseShape != nullptr) {
-		// Deliberate guard: without the mouse (the original calls through
-		// it) nothing more happens here.
-		if (WWMouseClass::Instance != nullptr) { // 0x887640
+		bool mouse = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX InitGameMouseNull: the executable calls through the mouse
+			// unchecked; without one this does nothing more here.
+			mouse = WWMouseClass::Instance != nullptr; // 0x887640
+		}
+		if (mouse) {
 			WWMouseClass::Instance->HideCursor(); // slot 3 (+0x0C)
 			Point2D const hotSpot{0, 0};
 			WWMouseClass::Instance->SetCursor(&hotSpot, MouseShape, 0); // slot 1 (+0x04)

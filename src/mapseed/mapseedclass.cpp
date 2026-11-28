@@ -2,6 +2,7 @@
 
 #include "file/ccfileclass.h"
 #include "ini/cciniclass.h"
+#include "runtime/fixes.h"
 #include "text/stricmp.h"
 #include "text/stringtable.h"
 
@@ -160,12 +161,19 @@ bool MapSeedClass::SaveMission(char const * name, WideChar const * description)
 	CCFileClass file(name); // 0x4739F0
 	CCINIClass ini;
 	if (description != nullptr) {
-		// wcscpy (0x7CA489) in the executable, which runs past the 0x80
-		// units of the buffer for a longer text; here the copy stops at
-		// 0x7F (deliberate).
 		int i = 0;
-		for (; i < 0x7F && description[i] != 0; ++i) {
-			DescriptionBuffer[i] = description[i];
+		if constexpr (Fixes::Enabled) {
+			// FIX MapSeedDescriptionBound: the executable copies with
+			// wcscpy (0x7CA489), past the 0x80 units of the buffer (into
+			// the generator's fields after it) for a longer text; this
+			// stops the copy at 0x7F.
+			for (; i < 0x7F && description[i] != 0; ++i) {
+				DescriptionBuffer[i] = description[i];
+			}
+		} else {
+			for (; description[i] != 0; ++i) { // wcscpy (0x7CA489), unbounded
+				DescriptionBuffer[i] = description[i];
+			}
 		}
 		DescriptionBuffer[i] = 0;
 	}

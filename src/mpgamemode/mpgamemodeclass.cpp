@@ -3,6 +3,7 @@
 #include "ini/cciniclass.h"
 #include "map/mapclass.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/multimission.h"
 #include "session/nodenametype.h"
@@ -63,7 +64,15 @@ MPGameModeClass * MPGameModeClass::Get(int modeIndex)
 	// The count is read again each time round.
 	for (int i = 0; i < ModeList()->Count; ++i) {
 		MPGameModeClass * const mode = ModeList()->Items[i];
-		if (mode != nullptr && mode->MPModeIndex == modeIndex) { // +0x28
+		if constexpr (Fixes::Enabled) {
+			// FIX MPModeGetNullEntry: the executable reads the index
+			// (+0x28) of a null entry (a mode list Init_Modes nulled); this
+			// passes it over.
+			if (mode == nullptr) {
+				continue;
+			}
+		}
+		if (mode->MPModeIndex == modeIndex) { // +0x28, through null for a null entry
 			return mode;
 		}
 	}
@@ -558,12 +567,16 @@ CellStruct * MPGameModeClass::AssignStartingPositionsToHouse(CellStruct * result
 			bestSum = sum;
 		}
 	}
-	if (best < 0) {
-		// Deliberate: with no free cell the original writes taken[-1] and
-		// HouseIndices[-1] and answers the cell before the array.
-		return result;
+	if constexpr (Fixes::Enabled) {
+		// FIX MPModeNoFreeStartCell: with no free cell the executable marks
+		// taken[-1] and HouseIndices[-1] (the words before them) and
+		// answers the cell before the list's storage; this leaves the
+		// result as it was.
+		if (best < 0) {
+			return result;
+		}
 	}
-	taken[best] = 1;
+	taken[best] = 1; // taken[-1] with no free cell
 	scenario->HouseIndices[best] = houseIndex;
 	*result = cells->Items[best];
 	return result;
@@ -1092,10 +1105,16 @@ void MPGameModeClass::FillModeList(void * window, int modeIndex)
 		if (!mode->wolClanTourney && SessionClass::Instance.GameMode == 4 && WOL::IsTeamLockedGame()) { // +0x3E; 0x77D970
 			continue;
 		}
-		// The first player row's node is read unchecked in the original;
-		// deliberate: without one the player is not taken for an observer.
+		// The first player row's node is read unchecked.
 		NodeNameType const * const self = SessionClass::Instance.PlayerRowNodes[0]; // 0xA8DA90
-		if (NetShare::ObserverRow == 0 && self != nullptr && self->SpectatorFlag == 0xFFFFFFFFu // 0x8316A4; +0x6B
+		bool hasSelf = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX MPModeListNullFirstRow: the executable reads SpectatorFlag
+			// (+0x6B) of an empty first row's null node when the observer
+			// row is 0; this takes no node for no observer.
+			hasSelf = self != nullptr;
+		}
+		if (NetShare::ObserverRow == 0 && hasSelf && self->SpectatorFlag == 0xFFFFFFFFu // 0x8316A4; +0x6B
 			&& !mode->vt_entry_BC()) { // slot 47
 			continue;
 		}
@@ -1162,9 +1181,15 @@ bool MPSiegeClass::StartingPositionsToHouseBaseCells2(bool arg)
 	// (The compiled-out debug print 0x4068E0, "Assigning Starting Points
 	// for Defender %d (%s)".)
 	taken[0] = 1;
-	// The first point is read whatever the count in the executable;
-	// deliberate: without one the defender's spawn cell is left alone.
-	if (cells.Count > 0) {
+	// The first point is read whatever the count.
+	bool first = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX MPSiegeNoStartCell: the executable reads the first starting
+		// cell of an empty list (no storage: a read through null); this
+		// leaves the defender's spawn cell alone then.
+		first = cells.Count > 0;
+	}
+	if (first) {
 		defender->SetBaseSpawnCell(cells.Items[0]); // 0x50E000
 	}
 	for (int i = 0; i < HouseClass::ArrayCount; ++i) { // the count read again each time
@@ -1226,10 +1251,16 @@ int MPCooperativeClass::vt_entry_B8()
 	}
 	// The answers are read whether the getters answered or not: for a
 	// campaign not yet set the executable compares two stack words it
-	// never wrote. Deliberate: here they differ (0 and -1), so such a
-	// campaign answers 0.
-	int count = 0;
-	int index = -1;
+	// never wrote (garbage).
+	int count;
+	int index;
+	if constexpr (Fixes::Enabled) {
+		// FIX MPCoopCampaignCountsUnset: the executable compares two stack
+		// words a campaign not set leaves unwritten; this starts them
+		// different (0 and -1), so such a campaign answers 0.
+		count = 0;
+		index = -1;
+	}
 	Campaign->GetMapCount(count); // 0x49BCA0
 	Campaign->GetMapIndex(index); // 0x49BCC0
 	if (count != index) {
@@ -1273,10 +1304,16 @@ int MPCooperativeClass::CampaignOfChosenMap()
 		list.GetEntry(i, &entry); // 0x49E3B0
 		for (int part = 0; part < 3; ++part) {
 			int const index = SessionClass::Instance.Config.ScenarioIndex; // 0xA8B254
-			// Deliberate guard: the executable reads the first map's names
-			// whether or not the campaign has a map list.
-			if (index == 0 || entry == nullptr || entry->Maps == nullptr) {
+			if (index == 0) {
 				continue;
+			}
+			if constexpr (Fixes::Enabled) {
+				// FIX MPCoopChosenMapNoMaps: the executable reads the first
+				// map's names of an entry without a map list (or of a null
+				// entry) through null; this passes such a campaign over.
+				if (entry == nullptr || entry->Maps == nullptr) {
+					continue;
+				}
 			}
 			char const * const fileName = SessionClass::Instance.MultiMission.Items[index]->FileName; // 0xA8B8CC; +0x58
 			char const * const mapName = entry->Maps[0][part]; // +0x0C, 0x104 bytes a name
@@ -1364,8 +1401,9 @@ void MPGameModeClass::Load_Modes(Wstring & section, InitializerBase * maker)
 			continue;
 		}
 		MPGameModeClass * const mode = maker->Allocate(&name, &tooltip, &iniName, &filter, aiAllowed, index); // slot 1
-		// Deliberate: a maker that makes no mode adds nothing; the
-		// executable reads the null mode's index.
+		// Modelling: a maker makes no mode only when its allocation fails,
+		// which it does not here; such a null mode adds nothing (the
+		// executable would read its index).
 		if (mode == nullptr) {
 			continue;
 		}
@@ -1375,8 +1413,9 @@ void MPGameModeClass::Load_Modes(Wstring & section, InitializerBase * maker)
 		while (place < modes.Count && modes.Items[place]->MPModeIndex <= mode->MPModeIndex) { // +0x28
 			++place;
 		}
-		// Deliberate: a mode the list cannot take is freed; the executable
-		// drops it.
+		// Modelling: a mode the list cannot take (its growth failing, an
+		// allocation that does not fail here) is freed; the executable
+		// drops it, a leak no mod can see.
 		if (!modes.InsertAfter(mode, place - 1)) {
 			delete mode;
 		}
@@ -1391,8 +1430,9 @@ void MPGameModeClass::Init_Modes()
 		delete modes.Items[i]; // slot 0 (1); a null entry passed over
 		modes.Items[i] = nullptr;
 	}
-	// Deliberate: the list is emptied; the executable leaves the deleted
-	// modes counted in it (it runs once at startup, on an empty list).
+	// Modelling: the list is emptied so that a test can run this again;
+	// the executable leaves the deleted modes counted in it, which no game
+	// sees (it runs once at startup, on an empty list).
 	modes.Count = 0;
 	// Each maker on the stack (vtables 0x7EEEBC to 0x7EEE80).
 	struct Section

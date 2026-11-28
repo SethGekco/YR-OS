@@ -15,6 +15,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "spawn/slavemanagerclass.h"
 
 #include <cstdio>
@@ -211,6 +212,11 @@ void TestHumanTeleporter()
 		{"teleporter: full, no locomotor", 1.0, true, false},
 	};
 	for (Case const & c : cases) {
+		// A full vehicle without a locomotor: a COM error in the
+		// executable (FIX UnitGuardNoLocomotor).
+		if (!c.HasLoco && !Fixes::Enabled) {
+			continue;
+		}
 		r.Unit.QueuedMission = Mission::None;
 		r.Unit.Storage = c.Storage;
 		r.Loco.Moving = c.Moving;

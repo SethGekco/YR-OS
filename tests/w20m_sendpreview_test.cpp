@@ -39,6 +39,7 @@
 //
 // The countdowns run out only after 1,200 and 1,800 ticks of 16 ms (19
 // and 29 seconds of wall clock), so their running out is not tested.
+#include "runtime/fixes.h"
 #include "w13s_ddraw.h"
 #include "w19l_callbackprobe.h"
 #include "w19n_fakechat.h"
@@ -186,9 +187,14 @@ struct Channel : IPXGlobalConnClass
 		Answer const answer = Answers.front();
 		Answers.pop_front();
 		Asked.push_back(*buflen);
-		std::memset(buf, 0, 0x1C7);
+		// Send_Remote_File takes the answers into a 0x1B8-byte buffer
+		// while offering 0x1C7 (FIX SendFileAckBuffer): a whole packet
+		// overwrites the registers saved above it in the executable, so
+		// the answers fill only that buffer unless Fixes is on.
+		int const size = Fixes::Enabled ? 0x1C7 : 0x1B8;
+		std::memset(buf, 0, size);
 		std::memcpy(buf, &answer.Command, sizeof answer.Command);
-		*buflen = 0x1C7;
+		*buflen = size;
 		*address = Address_Of(answer.Node);
 		*productid = 0xAA04;
 		return 1;
@@ -287,6 +293,13 @@ std::vector<unsigned char> Paletted(PreviewClass & preview)
 	return copy;
 }
 
+// The colours of Picture(): the paletted preview's first four palette
+// entries. The executable leaves the 60 entries past them as the heap had
+// them (FIX PreviewPaletteUnset zeroes them), so the default build compares
+// every byte but those; each pixel is an exact match among the first four,
+// so the indices do not depend on them.
+int const PictureColours = 4;
+
 // Preview.bin's size word and its packed bytes unpacked.
 bool File_Holds(std::vector<unsigned char> const & file, std::vector<unsigned char> const & picture)
 {
@@ -304,7 +317,20 @@ bool File_Holds(std::vector<unsigned char> const & file, std::vector<unsigned ch
 	unpacker.Put_To(&sink);
 	unpacker.Put(file.data() + 4, static_cast<int>(file.size()) - 4);
 	unpacker.Flush();
-	return sink.Index == size && std::equal(picture.begin(), picture.end(), out.begin());
+	if (sink.Index != size) {
+		return false;
+	}
+	std::size_t const unsetFrom = 0xC + PictureColours * 2;
+	std::size_t const unsetTo = 0xC + 0x40 * 2;
+	for (std::size_t i = 0; i < picture.size(); ++i) {
+		if (!Fixes::Enabled && i >= unsetFrom && i < unsetTo) {
+			continue;
+		}
+		if (out[i] != picture[i]) {
+			return false;
+		}
+	}
+	return true;
 }
 
 // The upload after the two requests: the announcement to "ann" and "bob",
@@ -318,32 +344,53 @@ bool Uploaded(std::vector<Sent> const & sends, std::vector<unsigned char> const 
 		std::printf("  %zu sends, expected %zu\n", sends.size(), 4 + chunks * 2);
 		return false;
 	}
-	std::vector<unsigned char> info(0x1C7, 0);
-	info[0] = 0x11;
-	std::memcpy(info.data() + 4, "me", 3);
+	// Send_Remote_File's stack packets: the bytes it never writes hold
+	// whatever its stack held (FIX SendFilePacketsZeroed zeroes them), so
+	// the default build compares only the bytes written (-1 marks the
+	// others).
+	auto const put = [](std::vector<int> & packet, std::size_t at, void const * bytes, std::size_t count) {
+		for (std::size_t i = 0; i < count; ++i) {
+			packet[at + i] = static_cast<unsigned char const *>(bytes)[i];
+		}
+	};
+	auto const same = [](std::vector<unsigned char> const & sent, std::vector<int> const & expected) {
+		if (sent.size() != expected.size()) {
+			return false;
+		}
+		for (std::size_t i = 0; i < sent.size(); ++i) {
+			int const want = expected[i] < 0 ? (Fixes::Enabled ? 0 : -1) : expected[i];
+			if (want >= 0 && sent[i] != want) {
+				return false;
+			}
+		}
+		return true;
+	};
+	std::vector<int> info(0x1C7, -1);
+	int const announce = 0x11;
+	put(info, 0, &announce, 4);
+	put(info, 4, "me", 3);
 	int const size = static_cast<int>(file.size());
-	std::memcpy(info.data() + 0xAF, &size, 4);
-	std::memcpy(info.data() + 0xB3, "Preview.bin", 12);
+	put(info, 0xAF, &size, 4);
+	put(info, 0xB3, "Preview.bin", 12);
 	for (int k = 0; k < 2; ++k) {
-		if (sends[2 + k].Bytes != info || sends[2 + k].Host != 2 + k || sends[2 + k].Ack != 1) {
+		if (!same(sends[2 + k].Bytes, info) || sends[2 + k].Host != 2 + k || sends[2 + k].Ack != 1) {
 			std::printf("  announcement %d differs\n", k);
 			return false;
 		}
 	}
-	std::vector<unsigned char> chunk(0xDC, 0);
-	chunk[0] = 0x12;
-	std::memcpy(chunk.data() + 4, "me", 3);
+	std::vector<int> chunk(0xDC, -1);
+	int const command = 0x12;
+	put(chunk, 0, &command, 4);
+	put(chunk, 4, "me", 3);
 	for (std::size_t c = 0; c < chunks; ++c) {
 		std::size_t const offset = c * 0xC0;
 		std::size_t const length = std::min<std::size_t>(0xC0, file.size() - offset);
-		chunk[0x18] = static_cast<unsigned char>(c);
-		chunk[0x19] = static_cast<unsigned char>(c >> 8);
-		chunk[0x1A] = static_cast<unsigned char>(length);
-		chunk[0x1B] = static_cast<unsigned char>(length >> 8);
-		std::memcpy(chunk.data() + 0x1C, file.data() + offset, length);
+		unsigned short const words[2] = {static_cast<unsigned short>(c), static_cast<unsigned short>(length)};
+		put(chunk, 0x18, words, 4);
+		put(chunk, 0x1C, file.data() + offset, length);
 		for (int k = 0; k < 2; ++k) {
 			Sent const & sent = sends[4 + c * 2 + static_cast<std::size_t>(k)];
-			if (sent.Bytes != chunk || sent.Host != 2 + k || sent.Ack != 1) {
+			if (!same(sent.Bytes, chunk) || sent.Host != 2 + k || sent.Ack != 1) {
 				std::printf("  chunk %zu to %d differs\n", c, k);
 				return false;
 			}
@@ -387,7 +434,11 @@ void TestLan(PreviewClass & preview, Chat & chat)
 	channel->Answers = {{0x1A, 1}, {0x1A, 1}, {0x1A, 2}, {0x15, 2}, {0x15, 1}};
 	chat.Options.clear();
 	NetShare::Send_Preview(&preview);
-	Check("players: the second answer waited for", Uploaded(channel->Sends, file) && channel->Answers.empty());
+	// The file written again (the same bytes but the palette's unset
+	// entries in the default build).
+	std::vector<unsigned char> const again = Read_File("Preview.bin");
+	Check("players: the second answer waited for", File_Holds(again, Paletted(preview))
+		&& Uploaded(channel->Sends, again) && channel->Answers.empty());
 }
 
 void TestInternet(PreviewClass & preview, Chat & chat)

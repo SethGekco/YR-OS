@@ -237,7 +237,9 @@ public:
 	// is released first and NOT cleared by this function: the registry
 	// clears it, as CoCreateInstance does. With either server bit of
 	// `context` (0x14: local or remote server) the object is asked for as
-	// IUnknown, run, asked for ILocomotion, and the first reference dropped.
+	// IUnknown, run, asked for ILocomotion, and the first reference dropped;
+	// a failure before QueryInterface leaves the released pointer in the
+	// holder (FIX LocomotorCreateStaleHolder: emptied first).
 	// The HRESULT is returned as it comes.
 	static long CreateInstance(LocomotionClass ** holder, ClassID const * classId, void * outer, unsigned context);
 

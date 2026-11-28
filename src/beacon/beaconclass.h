@@ -48,9 +48,9 @@ public:
 	// colour's base colour (HSV to RGB, packed with the Drawing shifts),
 	// and the text drawn 4 in from the box's corner in that colour (the
 	// font's bounds `bounds`, last row and column inclusive; field 41 set;
-	// BitText::DrawText, 200 wide, the box's height). Deliberate change:
-	// with fewer than two beacon frames (the art not loaded) the original
-	// divides by zero; here nothing is drawn.
+	// BitText::DrawText, 200 wide, the box's height). With fewer than two
+	// beacon frames (the art not loaded) the executable divides by zero;
+	// FIX BeaconDrawNoFrames in the body draws nothing then.
 	void Draw(Surface * surface, RectangleStruct bounds);
 
 	// The beacon on the radar (YRpp's name and parameters): the radar
@@ -65,9 +65,9 @@ public:
 	// rectangle (unknown_rect_120C; quirk kept: a box past its right or
 	// bottom edge widens it one pixel further), that cut to the picture's
 	// rectangle (unknown_rect_149C), and every radar pixel of the box is
-	// refreshed (RefreshCrd), row by row. Deliberate change: with no
-	// animation period (the art not loaded) the original divides by zero;
-	// here nothing is done.
+	// refreshed (RefreshCrd), row by row. With no animation period (the
+	// art not loaded) the executable divides by zero; FIX
+	// BeaconRadarNoPeriod in the body does nothing then.
 	void DrawRadar(Surface * surface, RectangleStruct bounds, bool toClear);
 
 	CoordStruct Coord{};            // +0x00

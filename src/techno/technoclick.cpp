@@ -3,6 +3,7 @@
 
 #include "techno/technoclass.h"
 
+#include "runtime/fixes.h"
 #include "cell/cellclass.h"
 #include "event/eventclass.h"
 #include "game/typeselecting.h"
@@ -57,9 +58,16 @@ void TechnoClass::VoiceAttack(AbstractClass * target)
 {
 	int const weaponIndex = SelectWeapon(target); // slot 185
 	WeaponStruct const * const weapon = GetWeapon(weaponIndex); // slot 254
-	// A null weapon slot counts as no weapon (deliberate; the executable
-	// reads through it).
-	WeaponTypeClass const * const weaponType = weapon != nullptr ? weapon->WeaponType : nullptr;
+	// The weapon slot is read unchecked.
+	WeaponTypeClass const * weaponType = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX VoiceAttackNullWeapon: the executable reads the weapon slot's
+		// type unchecked (through null for no slot); this counts it as no
+		// weapon.
+		weaponType = weapon != nullptr ? weapon->WeaponType : nullptr;
+	} else {
+		weaponType = weapon->WeaponType;
+	}
 	int voice;
 	if (weaponType != nullptr && weaponType->Damage < 0 && IsTypeNamed("FV")) { // +0xA4; 0x5F3E50, the string at 0x84314C
 		voice = RulesClass::Instance->VoiceIFVRepair; // 0x8871E0, +0x230

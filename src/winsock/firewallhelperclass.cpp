@@ -9,6 +9,7 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "platform/winsock.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -21,6 +22,7 @@
 #include <utility>
 #include <cstddef>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 FirewallHelperClass FirewallHelperClass::Instance; // 0xABFEC8
@@ -113,12 +115,19 @@ bool FirewallHelperClass::Send_Mangler_Query(IPXAddressClass const * mangler, un
 	std::memcpy(packet, &command, sizeof command);
 	std::memcpy(packet + 0x04, "WW", 3); // strcpy of 0x830CF0
 
-	// Slot 29 on WinsockInterfaceClass::Instance, unchecked in the
-	// original (the detection runs in an internet game, whose interface is
-	// the UDP one). Deliberate guard: nothing without a UDP interface.
-	auto * const udp = dynamic_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance); // 0x887628
-	if (udp != nullptr) {
-		udp->Select_Spare_Socket(port); // +0x74
+	// Slot 29 on WinsockInterfaceClass::Instance, unchecked (the detection
+	// runs in an internet game, whose interface is the UDP one).
+	if constexpr (Fixes::Enabled) {
+		// FIX FirewallNoInterface: the executable calls the interface's
+		// spare-socket slots and reads its OutBuffers unchecked (null
+		// without one, another class's slots for an interface not UDP);
+		// this does nothing without a UDP interface.
+		auto * const udp = dynamic_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance); // 0x887628
+		if (udp != nullptr) {
+			udp->Select_Spare_Socket(port); // +0x74
+		}
+	} else {
+		static_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance)->Select_Spare_Socket(port); // 0x887628; +0x74
 	}
 	std::memcpy(packet + 0x35, &port, sizeof port);
 	packet[0x37] = flag == 1 ? 1 : 0;
@@ -136,9 +145,10 @@ bool FirewallHelperClass::Send_Mangler_Query(IPXAddressClass const * mangler, un
 	wait.TimeLeft = 0xB4;
 	for (;;) {
 		WinsockInterfaceClass const * const face = WinsockInterfaceClass::Instance; // read again
-		// Deliberate guard: no interface counts as nothing left to write
-		// (the original reads +0x30 unchecked).
-		if (ipx.Global_Num_Send() <= before && (face == nullptr || face->OutBuffers.Count == 0)) { // +0x30
+		// +0x30 read unchecked (FIX FirewallNoInterface: no interface
+		// counts as nothing left to write).
+		if (ipx.Global_Num_Send() <= before
+			&& ((Fixes::Enabled && face == nullptr) || face->OutBuffers.Count == 0)) { // +0x30
 			break;
 		}
 		if (wait.GetSystemTimeLeft() == 0) { // in line
@@ -147,9 +157,14 @@ bool FirewallHelperClass::Send_Mangler_Query(IPXAddressClass const * mangler, un
 		ipx.Service();    // 0x541820
 		Game::CallBack(); // 0x48D080
 	}
-	// The interface read again.
-	if (auto * const after = dynamic_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance)) {
-		after->Select_Spare_Socket(0);
+	// The interface read again (FIX FirewallNoInterface: called only on a
+	// UDP one).
+	if constexpr (Fixes::Enabled) {
+		if (auto * const after = dynamic_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance)) {
+			after->Select_Spare_Socket(0);
+		}
+	} else {
+		static_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance)->Select_Spare_Socket(0);
 	}
 	return true;
 }
@@ -167,11 +182,20 @@ unsigned short FirewallHelperClass::Get_Mangler_Answer(int id, int timeout)
 		wait.TimeLeft = timeout;
 	}
 	IPXManagerClass & ipx = IPXManagerClass::Instance; // 0xA8E9C0
-	// The original's buffer runs from its stack slot to the frame's end
-	// (0x1C8 bytes) and takes the packet unchecked; the global channel's
-	// packets are GlobalPacketType-sized (0x1C7). Deliberate: never less
-	// than the channel's longest packet (Glb_MaxPacketLen).
-	std::vector<unsigned char> packet(std::max<std::size_t>(0x1C8, ipx.Glb_MaxPacketLen), 0);
+	// The executable's buffer runs from its stack slot to the frame's end
+	// (0x1C8 bytes, as the stack held them) and takes the packet unchecked;
+	// the global channel's packets are GlobalPacketType-sized (0x1C7).
+	std::size_t room = 0x1C8;
+	if constexpr (Fixes::Enabled) {
+		// FIX FirewallAnswerBuffer: the executable takes a packet into its
+		// 0x1C8-byte stack buffer unchecked (a longer one overruns the
+		// frame) and reads the fields of a short one from what the stack
+		// held; this makes the buffer the channel's longest packet
+		// (Glb_MaxPacketLen) at least, zeroed.
+		room = std::max<std::size_t>(0x1C8, ipx.Glb_MaxPacketLen);
+	}
+	std::unique_ptr<unsigned char[]> const buffer(Fixes::Enabled ? new unsigned char[room]() : new unsigned char[room]);
+	unsigned char * const packet = buffer.get();
 	for (;; ++index) {
 		if (wait.GetSystemTimeLeft() == 0) { // in line
 			return 0;
@@ -184,18 +208,18 @@ unsigned short FirewallHelperClass::Get_Mangler_Answer(int id, int timeout)
 		int length = 0;
 		unsigned short product = 0;
 		int packetId = 0;
-		if (ipx.Get_Global_Message(index, packet.data(), &length, &from, &product, &packetId) == 0) { // 0x5413B0
+		if (ipx.Get_Global_Message(index, packet, &length, &from, &product, &packetId) == 0) { // 0x5413B0
 			continue;
 		}
 		int command = 0;
-		std::memcpy(&command, packet.data(), sizeof command);
+		std::memcpy(&command, packet, sizeof command);
 		if (product != 0xAA04 || command != 0x2C || packetId != id) {
 			continue;
 		}
 		unsigned short seen = 0;
 		unsigned short sent = 0;
-		std::memcpy(&seen, packet.data() + 0x2F, sizeof seen);
-		std::memcpy(&sent, packet.data() + 0x35, sizeof sent);
+		std::memcpy(&seen, packet + 0x2F, sizeof seen);
+		std::memcpy(&sent, packet + 0x35, sizeof sent);
 		Debug::Log("Mangler is seeing packets from port %d as coming from port %d\n", sent, seen); // 0x830CF4
 		ipx.Mark_Global_Read(index); // 0x5413F0
 		return seen;
@@ -205,23 +229,28 @@ unsigned short FirewallHelperClass::Get_Mangler_Answer(int id, int timeout)
 namespace {
 
 // The interface's spare-socket slots are UDPInterfaceClass's. The
-// original calls them on WinsockInterfaceClass::Instance (0x887628)
-// unchecked; an internet game's interface is the UDP one. Deliberate
-// guard: without a UDP interface a port never opens and nothing is closed.
+// executable calls them on WinsockInterfaceClass::Instance (0x887628)
+// unchecked; an internet game's interface is the UDP one (FIX
+// FirewallNoInterface, see Send_Mangler_Query: without a UDP interface a
+// port never opens and nothing is closed).
 UDPInterfaceClass * Udp()
 {
-	return dynamic_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance); // 0x887628, read again each time
+	if constexpr (Fixes::Enabled) {
+		return dynamic_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance); // 0x887628, read again each time
+	}
+	return static_cast<UDPInterfaceClass *>(WinsockInterfaceClass::Instance);
 }
 
 bool Open_Spare(unsigned short port)
 {
 	UDPInterfaceClass * const udp = Udp();
-	return udp != nullptr && udp->Open_Spare_Socket(port); // slot 26 (+0x68)
+	return (!Fixes::Enabled || udp != nullptr) && udp->Open_Spare_Socket(port); // slot 26 (+0x68)
 }
 
 void Close_Spare(unsigned short port)
 {
-	if (UDPInterfaceClass * const udp = Udp()) {
+	UDPInterfaceClass * const udp = Udp();
+	if (!Fixes::Enabled || udp != nullptr) {
 		udp->Close_Spare_Socket(port); // slot 27 (+0x6C)
 	}
 }
@@ -335,17 +364,30 @@ unsigned FirewallHelperClass::Detect_Behavior(bool * changed)
 	unsigned addresses[4] = {};
 	int found = 0;
 	for (int k = 0;;) {
-		char const * name = k < 5 ? DefaultManglers[k] : "";
+		// Past the built-in table's fifth (empty) name the executable reads
+		// the data after it (NextQueryId's bytes, then other strings) as a
+		// name, here whatever follows the table.
+		char const * name = reinterpret_cast<char const *>(DefaultManglers) + k * 0x20;
+		if constexpr (Fixes::Enabled) {
+			// FIX FirewallManglerTableBound: the executable reads the bytes
+			// after its five built-in manglers' names as a sixth and on
+			// (garbage C++ cannot reproduce); this takes an empty name.
+			name = k < 5 ? DefaultManglers[k] : "";
+		}
 		if (k < WOL::ManglerCount) { // 0xB77E1C
-			// Deliberate guard: past the list's 64 hosts the name is empty
-			// (the original reads on).
-			name = k < 64 ? WOL::ManglerHosts[k] : ""; // 0xB73E44
-			manglerPort = static_cast<unsigned short>(k < 64 ? WOL::ManglerPorts[k] : 0); // 0xB76338, its low word
+			// The list's 64 hosts and ports read on unchecked.
+			if constexpr (Fixes::Enabled) {
+				// FIX FirewallManglerListBound: the executable reads past
+				// the 64 hosts and ports of the list for a count past 64;
+				// this takes an empty name there.
+				name = k < 64 ? WOL::ManglerHosts[k] : ""; // 0xB73E44
+				manglerPort = static_cast<unsigned short>(k < 64 ? WOL::ManglerPorts[k] : 0); // 0xB76338, its low word
+			} else {
+				name = WOL::ManglerHosts[k];                                   // 0xB73E44
+				manglerPort = static_cast<unsigned short>(WOL::ManglerPorts[k]); // 0xB76338, its low word
+			}
 			Debug::Log("Using mangler from servserv\n"); // 0x830E78
 		}
-		// Past the built-in table's fifth (empty) name the original reads
-		// the data after it (NextQueryId's bytes, then other strings);
-		// deliberate: empty here.
 		++k;
 		if (name[0] == 0) {
 			break;
@@ -614,9 +656,16 @@ unsigned short FirewallHelperClass::Next_Mangled_Port(unsigned short port)
 	std::strcpy(host, "mangler1.westwood.com"); // 0x8311EC
 	unsigned short manglerPort = 0x10E1;
 	if (WOL::ManglerCount > 0) { // 0xB77E1C
-		// Deliberate guard: an index outside the list's 64 hosts takes the
-		// first (the original reads it unchecked).
-		int const index = WOL::CurrentMangler >= 0 && WOL::CurrentMangler < 64 ? WOL::CurrentMangler : 0; // 0xB77E20
+		// The current mangler (0xB77E20) indexes the list unchecked.
+		int index = WOL::CurrentMangler;
+		if constexpr (Fixes::Enabled) {
+			// FIX FirewallManglerIndexBound: the executable indexes the
+			// list's 64 hosts and ports with the current mangler unchecked;
+			// this takes the first for an index outside them.
+			if (index < 0 || index >= 64) {
+				index = 0;
+			}
+		}
 		std::strncpy(host, WOL::ManglerHosts[index], sizeof host - 1); // 0xB73E44
 		host[sizeof host - 1] = 0;
 		manglerPort = static_cast<unsigned short>(WOL::ManglerPorts[index]); // 0xB76338, its low word
@@ -641,6 +690,8 @@ unsigned short FirewallHelperClass::Next_Mangled_Port(unsigned short port)
 	unsigned short opened = 0;
 	bool const perDestination = (behavior & 4) != 0;
 	if (perDestination) {
+		// (FIX FirewallNoInterface, see Send_Mangler_Query) the spare
+		// socket's slots only on a UDP interface (Open_Spare, Close_Spare).
 		local = Free_Port(PortPool, 1);
 		opened = local;
 		if (!Open_Spare(local)) {
@@ -670,12 +721,14 @@ unsigned short FirewallHelperClass::Next_Mangled_Port(unsigned short port)
 		next = (seen - local) + 100 + port;
 	} else if (Delta != 0) {
 		next = (seen / Delta + 1) * Delta + port % Delta; // signed (idiv)
-	} else {
-		// Deliberate guard: the original divides by Delta, 0 here (a
-		// detection that found no pattern), and faults; the seen port is
-		// answered as it is without bit 2.
+	} else if constexpr (Fixes::Enabled) {
+		// FIX FirewallZeroDelta: the executable divides by Delta, 0 here
+		// (a detection that found no pattern), and faults; this answers the
+		// seen port as it is without bit 2.
 		Debug::Log("FirewallHelper - Returning next mangled port as %d\n", seen);
 		return seen;
+	} else {
+		next = (seen / Delta + 1) * Delta + port % Delta; // idiv by 0: the fault
 	}
 	if (next > 0xFFFF) {
 		next -= 0xFFFF;

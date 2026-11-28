@@ -6,6 +6,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/wstring.h"
 #include "session/netsharechat.h"
@@ -41,9 +42,8 @@ Wstring & Asked = BuddyFindName;
 // WideWstring::Set 0x7B7600 or the constructor 0x7B66D0), then past the
 // first eight " " (0x82083C, operator+= 0x7B6AE0) and n / 8 + 1
 // (FromInteger 0x7B7DD0 into a temporary, operator+= 0x7B6B60). False
-// (nothing set) for another name. Deliberate guard: a negative number
-// reads the words before LobbyNames in the executable; here it is no
-// quick lobby (the caller shows the channel's name).
+// (nothing set) for another name. A negative number reads the words
+// before LobbyNames in the executable (see FIX WOLFindLobbyNegative).
 bool Lobby_Shown(WideWstring & text, TChannel const * channel)
 {
 	if (channel->type != 0 || std::strncmp(channel->name, "Lob_41_", 7) != 0) { // 0x84A214; 0x7CA610 inline
@@ -52,8 +52,10 @@ bool Lobby_Shown(WideWstring & text, TChannel const * channel)
 	long const number = std::atol(channel->name + 7); // 0x7C9B72
 	long const lobby = number / 8; // C division, toward zero
 	long const index = number % 8; // C remainder
-	if (index < 0) {
-		return false;
+	if constexpr (Fixes::Enabled) {
+		if (index < 0) { // (see FIX WOLFindLobbyNegative)
+			return false;
+		}
 	}
 	text.Set(LobbyNames[index]); // 0xB73E1C
 	if (lobby != 0) {
@@ -148,11 +150,16 @@ void Buddy_Found(int res, TChannel * chan)
 	}
 	LastFindTime = static_cast<int>(std::time(nullptr)); // 0x7CA67F
 	TUser user; // zeroed (0x1B words)
-	// strcpy there (a buddy's name fits); here bounded.
-	std::strncpy(user.name, Asked.PeekBuffer(), sizeof(user.name) - 1); // 0x7B5400
-	// Deliberate guard: no chat object asks nothing (the executable calls
-	// through null).
-	if (Chat != nullptr) {
+	if constexpr (Fixes::Enabled) {
+		std::strncpy(user.name, Asked.PeekBuffer(), sizeof(user.name) - 1); // (see FIX WOLFindNextBuddyBound)
+	} else {
+		std::strcpy(user.name, Asked.PeekBuffer()); // 0x7B5400
+	}
+	bool haveChat = true;
+	if constexpr (Fixes::Enabled) {
+		haveChat = Chat != nullptr; // (see FIX WOLFindNextBuddyNullChat)
+	}
+	if (haveChat) {
 		Chat->RequestFind(&user); // 0xAC116C, slot +0x60
 	}
 }
@@ -244,6 +251,12 @@ long WOL::CChatEventSink::OnFind(int res, TChannel * chan)
 {
 	void * const page = UI::FindDialog(0xCF); // 0x775940
 	if (Asked.Length() != 0) { // 0x7B54B0
+		// FIX WOLFindNextBuddyBound: the executable's strcpy writes the
+		// next buddy's name into the 10-byte TUser name, past it for a
+		// longer name; this cuts it to 9 characters (in Buddy_Found).
+		// FIX WOLFindNextBuddyNullChat: the executable asks for the next
+		// buddy through a null chat object (0xAC116C); this asks nothing
+		// then (in Buddy_Found).
 		Buddy_Found(res, chan);
 		return 0;
 	}
@@ -251,6 +264,11 @@ long WOL::CChatEventSink::OnFind(int res, TChannel * chan)
 		Tell_Find_Page(page, res, chan);
 		return 0;
 	}
+	// FIX WOLFindLobbyNegative: the executable shows the name at
+	// LobbyNames[n % 8] for a quick lobby of any number, the word before
+	// the table for a negative one (garbage C++ cannot reproduce); this
+	// shows the channel's own name then (in Lobby_Shown, for the find page
+	// and the found line).
 	Tell_Found(res, chan);
 	return 0;
 }

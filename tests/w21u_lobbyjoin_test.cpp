@@ -19,6 +19,7 @@
 // VERIFIES 0x788800
 // VERIFIES 0x788A30
 // VERIFIES 0x77B940
+#include "w24u_b_standins.h"
 #include "w19n_fakechat.h"
 #include "w20w_strings.h"
 

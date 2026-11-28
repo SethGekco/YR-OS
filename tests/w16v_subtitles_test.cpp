@@ -6,6 +6,7 @@
 #include "w15a_ownedfont.h"
 
 #include "bitfont/bitfont.h"
+#include "runtime/fixes.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "movie/moviesubtitles.h"
@@ -180,9 +181,12 @@ void TestParseTime()
 	Check("time: hundredths cut", SubtitleParser::ParseTime(Wide("0:0:0:99").c_str()) == 59);
 	// Only 11 units are read: "00:00:01:00" of "00:00:01:00123" -> 60.
 	Check("time: 11 units", SubtitleParser::ParseTime(Wide("00:00:01:00123").c_str()) == 60);
-	// Deliberate guard: missing parts read 0; "1:2" -> (60 + 2) * 3600.
-	Check("time: missing parts", SubtitleParser::ParseTime(Wide("1:2").c_str()) == 223200);
-	Check("time: none", SubtitleParser::ParseTime(Wide("").c_str()) == 0);
+	// FIX SubtitleTimeColons: missing parts read 0; "1:2" -> (60 + 2) *
+	// 3600 (the default build writes through wcschr's null answer).
+	if constexpr (Fixes::Enabled) {
+		Check("time: missing parts", SubtitleParser::ParseTime(Wide("1:2").c_str()) == 223200);
+		Check("time: none", SubtitleParser::ParseTime(Wide("").c_str()) == 0);
+	}
 	// wcstoul skips white space and stops at the first non-digit.
 	Check("time: spaces", SubtitleParser::ParseTime(Wide(" 1: 2:3x:4").c_str()) == ((60 + 2) * 60 + 3) * 60 + 2);
 }
@@ -232,9 +236,12 @@ void TestParseLine()
 	SubTitle kept;
 	text = Wide("Duration=0:0:0:0");
 	Check("parse: zero duration kept", parser.ParseLine(&text[0], &kept) && kept.Duration == 0x4B0);
-	// Deliberate guard: a colour without its ':' reads the rest as 0.
-	text = Wide("Color=7");
-	Check("parse: short colour", parser.ParseLine(&text[0], &kept) && kept.Color == 0x070000);
+	// FIX SubtitleColorColons: a colour without its ':' reads the rest as
+	// 0 (the default build writes through wcschr's null answer).
+	if constexpr (Fixes::Enabled) {
+		text = Wide("Color=7");
+		Check("parse: short colour", parser.ParseLine(&text[0], &kept) && kept.Color == 0x070000);
+	}
 
 	SubTitle failed;
 	text = Wide("Bogus");
@@ -317,10 +324,10 @@ void TestFindMovie()
 		SubtitleParser parser(&straw);
 		Check("find: empty entry", parser.FindMovie("empty") == nullptr);
 	}
-	{
-		// Deliberate: the end of the input ends an entry without EndMovie
-		// (the original reads on forever); the last line (without '\n')
-		// counts.
+	if constexpr (Fixes::Enabled) {
+		// FIX SubtitleEntryNoEnd: the end of the input ends an entry
+		// without EndMovie (the default build reads on forever); the last
+		// line (without '\n') counts.
 		ByteStraw straw(Utf16("BeginMovie open\n<Time=0:0:0:0, Text=\"a\">\n<Time=0:0:1:0, Text=\"b\">"));
 		SubtitleParser parser(&straw);
 		DynamicVectorClass<SubTitle *> * const lines = parser.FindMovie("open");
@@ -466,31 +473,42 @@ void TestUpdate()
 	lines.AddItem(&one);
 	lines.AddItem(&two);
 	lines.AddItem(&three);
-	FillSurface picture;
 	subtitles.Lines = &lines;
-	subtitles.Picture = &picture;
-	subtitles.Drawn = RectangleStruct{1, 2, 3, 4};
+	FillSurface picture;
+	// The drawn lines without a font (FIX SubtitleDrawNoFont; the default
+	// build calls through the null font): only under Fixes. The default
+	// build hands the lines to a callback from the start.
+	if constexpr (Fixes::Enabled) {
+		subtitles.Picture = &picture;
+		subtitles.Drawn = RectangleStruct{1, 2, 3, 4};
 
-	Check("update: too early", !subtitles.Update(9) && subtitles.NextLine == 0 && subtitles.CurrentLine == nullptr);
-	// Both lines of 10 drawn (no font: each only clears the place of the
-	// line before, Drawn): the second one current.
-	Check("update: two due", subtitles.Update(10) && subtitles.NextLine == 2 && subtitles.CurrentLine == &two
-		&& picture.Fills.size() == 2 && Same(picture.Fills[0], 1, 2, 3, 4));
-	// 10 + 5 = 15: the current line over; its place filled with 0 and kept
-	// as Previous, Drawn emptied.
-	Check("update: still shown", !subtitles.Update(14) && subtitles.CurrentLine == &two);
-	Check("update: over", subtitles.Update(15) && subtitles.CurrentLine == nullptr && picture.Fills.size() == 3
-		&& picture.Colors[2] == 0 && Same(subtitles.Previous, 1, 2, 3, 4) && Same(subtitles.Drawn, 0, 0, 0, 0));
-	Check("update: nothing more", !subtitles.Update(16) && picture.Fills.size() == 3);
+		Check("update: too early", !subtitles.Update(9) && subtitles.NextLine == 0 && subtitles.CurrentLine == nullptr);
+		// Both lines of 10 drawn (no font: each only clears the place of the
+		// line before, Drawn): the second one current.
+		Check("update: two due", subtitles.Update(10) && subtitles.NextLine == 2 && subtitles.CurrentLine == &two
+			&& picture.Fills.size() == 2 && Same(picture.Fills[0], 1, 2, 3, 4));
+		// 10 + 5 = 15: the current line over; its place filled with 0 and kept
+		// as Previous, Drawn emptied.
+		Check("update: still shown", !subtitles.Update(14) && subtitles.CurrentLine == &two);
+		Check("update: over", subtitles.Update(15) && subtitles.CurrentLine == nullptr && picture.Fills.size() == 3
+			&& picture.Colors[2] == 0 && Same(subtitles.Previous, 1, 2, 3, 4) && Same(subtitles.Drawn, 0, 0, 0, 0));
+		Check("update: nothing more", !subtitles.Update(16) && picture.Fills.size() == 3);
 
-	// A callback instead: the line handed over, nothing drawn, no change.
-	Called.clear();
-	subtitles.SetCallback(&Record);
-	Check("callback: set", subtitles.Callback == &Record);
-	Check("callback: the line", !subtitles.Update(50) && Called.size() == 1 && Called[0] == &three
-		&& subtitles.CurrentLine == &three && picture.Fills.size() == 3);
-	// 50 + 0x4B0 = 1250: over; with a callback nothing is filled.
-	Check("callback: over", !subtitles.Update(1250) && subtitles.CurrentLine == nullptr && picture.Fills.size() == 3);
+		// A callback instead: the line handed over, nothing drawn, no change.
+		Called.clear();
+		subtitles.SetCallback(&Record);
+		Check("callback: set", subtitles.Callback == &Record);
+		Check("callback: the line", !subtitles.Update(50) && Called.size() == 1 && Called[0] == &three
+			&& subtitles.CurrentLine == &three && picture.Fills.size() == 3);
+		// 50 + 0x4B0 = 1250: over; with a callback nothing is filled.
+		Check("callback: over", !subtitles.Update(1250) && subtitles.CurrentLine == nullptr && picture.Fills.size() == 3);
+	} else {
+		subtitles.SetCallback(&Record);
+		Called.clear();
+		Check("callback (default): two due", !subtitles.Update(10) && Called.size() == 2);
+		Check("callback (default): the third", !subtitles.Update(50) && Called.size() == 3 && Called[2] == &three);
+		Check("callback (default): over", !subtitles.Update(1250) && subtitles.CurrentLine == nullptr);
+	}
 
 	// Rewind: from the first line again.
 	subtitles.CurrentLine = &one;
@@ -561,14 +579,17 @@ void TestDrawLine()
 	subtitles.DrawLine(&line);
 	Check("draw: no picture", Same(subtitles.Drawn, 0, 0, 0, 0));
 
-	// No font (deliberate guard): the old place cleared, nothing more.
+	// No font (FIX SubtitleDrawNoFont): the old place cleared, nothing
+	// more. The default build calls through the null font.
 	FillSurface fills;
 	subtitles.Picture = &fills;
-	subtitles.Drawn = RectangleStruct{1, 2, 3, 4};
-	BitFont::Instance = nullptr;
-	subtitles.DrawLine(&line);
-	Check("draw: no font", fills.Fills.size() == 1 && Same(fills.Fills[0], 1, 2, 3, 4)
-		&& Same(subtitles.Drawn, 1, 2, 3, 4) && Same(subtitles.Previous, 0, 0, 0, 0));
+	if constexpr (Fixes::Enabled) {
+		subtitles.Drawn = RectangleStruct{1, 2, 3, 4};
+		BitFont::Instance = nullptr;
+		subtitles.DrawLine(&line);
+		Check("draw: no font", fills.Fills.size() == 1 && Same(fills.Fills[0], 1, 2, 3, 4)
+			&& Same(subtitles.Drawn, 1, 2, 3, 4) && Same(subtitles.Previous, 0, 0, 0, 0));
+	}
 
 	// A font whose 'A' is 3 pixels wide, one row high (the left three
 	// bits), lines 10 apart.

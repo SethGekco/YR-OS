@@ -214,9 +214,14 @@ inline void Reset()
 		*rect = found->Rect;
 		return 1;
 	};
+	// An unknown window (the absent game window too) fails with a zero
+	// rectangle written: the executable reads the rectangle whatever the
+	// answer (the stack's words otherwise; see FIX UIDisplayRectOrigin and
+	// PaintRectsUnset).
 	Platform::ClientRectHandler = [](void * window, LTRBStruct * rect) {
 		Win const * const found = Find(window);
 		if (found == nullptr) {
+			*rect = LTRBStruct{};
 			return 0;
 		}
 		*rect = found->Client;

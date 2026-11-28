@@ -4,6 +4,8 @@
 // disassembly).
 #include "unit/unitclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
 #include "building/buildingclass.h"
@@ -55,18 +57,33 @@ bool TurnWithin(DirStruct const & limit, DirStruct const & turn)
 	return (wide < 0 ? -wide : wide) >= (asked < 0 ? -asked : asked);
 }
 
+// Whether the unit's locomotor is there to be asked: the executable's
+// interface holder raises E_POINTER (0x7DC720) through its operator-> for
+// a missing one; under FIX UnitDestinationNoLocomotor (SetDestination) the
+// step is skipped instead.
+bool Have(LocomotionClass * locomotor)
+{
+	if constexpr (Fixes::Enabled) {
+		return locomotor != nullptr;
+	}
+	if (locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+	}
+	return true;
+}
+
 // The class id of the locomotor in `*holder` through its IPersist
 // (AssignPersist, 0x45AEA0, or 0x45A050 with the IPersist id 0x818858 and
-// 0x4B4D50: the same answer), the interface released after. False without
-// a locomotor or an IPersist: deliberate change, the executable raises
-// E_POINTER (0x7DC720) then.
+// 0x4B4D50: the same answer), the interface released after. Without a
+// locomotor or an IPersist the executable raises E_POINTER (0x7DC720);
+// false under FIX UnitDestinationNoLocomotor.
 bool LocomotorClassId(LocomotionClass ** holder, ClassID * id)
 {
 	LocomotionClass * persist = nullptr;
 	if (*holder != nullptr) {
 		LocomotionClass::AssignPersist(&persist, holder); // 0x45AEA0
 	}
-	if (persist == nullptr) {
+	if (!Have(persist)) {
 		return false;
 	}
 	persist->GetClassID(id); // IPersist slot 3
@@ -113,13 +130,19 @@ bool EndRide(LocomotionClass ** holder, IPiggyback * piggy, bool askOk)
 // locomotor. `piggy` (the holder of the ride ended before) takes the
 // Drive's IPiggyback. With `slope`, the new locomotor takes the slope of
 // the cell under the unit (ILocomotion slot 31, CellClass +0x11C).
-// Deliberate change: a failed creation raises a COM error in the
-// original; here the unit keeps its locomotor.
+// A failed creation raises a COM error (0x7DC720 with its HRESULT); under
+// FIX UnitDestinationNoLocomotor the unit keeps its locomotor instead.
 void RideOnDrive(UnitClass & unit, IPiggyback *& piggy, bool slope)
 {
 	LocomotionClass * made = nullptr;
-	LocomotionClass::CreateInstance(&made, &DriveClassID, nullptr, 7); // 0x41C250
-	if (made == nullptr) {
+	long const result = LocomotionClass::CreateInstance(&made, &DriveClassID, nullptr, 7); // 0x41C250
+	if (static_cast<int>(result) < 0) {
+		if constexpr (Fixes::Enabled) {
+			return;
+		}
+		ComSupport::Issue_Error(result); // 0x7DC720
+	}
+	if (!Have(made)) {
 		return;
 	}
 	made->Link_To_Object(&unit); // ILocomotion slot 3
@@ -321,11 +344,12 @@ void UnitClass::SetDestination(AbstractClass * destination, bool unknown)
 	// goes to the head of the navigation queue and the unit heads for the
 	// cell it is going to (slot 113) instead, or a cell near it when that
 	// is a bridge head the unit will not be on.
-	// Deliberate change here and below: a unit without a locomotor (or
-	// one without IPersist) skips the step where the executable raises
-	// E_POINTER (0x7DC720).
+	// FIX UnitDestinationNoLocomotor: the executable raises a COM error
+	// (0x7DC720, E_POINTER) wherever this reaches a missing locomotor or
+	// one without IPersist, or a Drive locomotor that cannot be made; this
+	// skips those steps (Have, LocomotorClassId, RideOnDrive).
 	if (destination != nullptr && Type->IsSubterranean // +0xD2C
-		&& Locomotor != nullptr && Locomotor->Is_Moving()) { // +0x674; ILocomotion slot 4
+		&& Have(Locomotor) && Locomotor->Is_Moving()) { // +0x674; ILocomotion slot 4
 		ClassID id{};
 		if (LocomotorClassId(&Locomotor, &id) && Platform_SameId(id, DriveClassID)) {
 			// The executable inserts at the front in line: the steps of
@@ -416,7 +440,7 @@ void UnitClass::SetDestination(AbstractClass * destination, bool unknown)
 		}
 		surfacing = true;
 	}
-	if (surfacing && Locomotor != nullptr && Locomotor->Is_Surfacing()) { // ILocomotion slot 38
+	if (surfacing && Have(Locomotor) && Locomotor->Is_Surfacing()) { // ILocomotion slot 38
 		// Coming up: the destination waits at the head of the stops and the
 		// unit surfaces where it is.
 		unknown_abstract_array_588.InsertAfter(destination, -1); // in line, as above
@@ -468,7 +492,7 @@ void UnitClass::SetDestination(AbstractClass * destination, bool unknown)
 	// A tunneling vehicle at rest on the ground drives on a Drive locomotor
 	// carrying its own one, unless both ends let it dig on the same level
 	// and a path search is worth it (AStarAttempt): then it digs.
-	if (destination != nullptr && Locomotor != nullptr && !Locomotor->Is_Moving()) {
+	if (destination != nullptr && Have(Locomotor) && !Locomotor->Is_Moving()) {
 		ClassID id{};
 		if (LocomotorClassId(&Locomotor, &id) && Platform_SameId(id, TunnelClassID) && GetHeight() == 0) {
 			// The target's coordinates raised to the ground under them are
@@ -603,9 +627,9 @@ void UnitClass::SetDestination(AbstractClass * destination, bool unknown)
 
 	// A locomotor turned off comes on again when the unit stands in a cell
 	// (not a bridge head) with a repair depot or a bunker, outside an ion
-	// storm that keeps it off. Deliberate change: no locomotor (E_POINTER
-	// in the executable) skips this.
-	if (Locomotor != nullptr && !Locomotor->Is_Powered() // slot 24
+	// storm that keeps it off (no locomotor: E_POINTER, see FIX
+	// UnitDestinationNoLocomotor).
+	if (Have(Locomotor) && !Locomotor->Is_Powered() // slot 24
 		&& !Owner->IonSensitivesShouldBeOffline()) { // +0x21C; 0x53A130
 		CellClass * const cell = GetCell(); // slot 111
 		if ((cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0) {

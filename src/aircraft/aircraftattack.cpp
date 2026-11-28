@@ -10,6 +10,8 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
@@ -117,10 +119,20 @@ int AircraftClass::Mission_Attack()
 				MissionStatus = 4;
 				return 1;
 			}
-			// Deliberate change: the original raises a COM error (0x7DC720
-			// with E_POINTER) for a missing locomotor (+0x674); here it
-			// counts as not moving.
-			if (Locomotor == nullptr || !Locomotor->Is_Moving_Now()) { // ILocomotion slot 32
+			// A missing locomotor (+0x674) raises E_POINTER (0x7DC720).
+			bool moving = false;
+			if constexpr (Fixes::Enabled) {
+				// FIX AircraftAttackNoLocomotor: the executable raises
+				// E_POINTER (0x7DC720, the game ends) for a missing
+				// locomotor; this counts it as not moving.
+				moving = Locomotor != nullptr && Locomotor->Is_Moving_Now();
+			} else {
+				if (Locomotor == nullptr) {
+					ComSupport::Issue_Error(ComSupport::PointerError);
+				}
+				moving = Locomotor->Is_Moving_Now(); // ILocomotion slot 32
+			}
+			if (!moving) {
 				MissionStatus = 4;
 				return 1;
 			}
@@ -296,12 +308,15 @@ int AircraftClass::Mission_Attack()
 		}
 		MissionStatus = 3;
 		// The first weapon's Range (+0xB4) and 0x400 over the type's Speed
-		// (+0x6C4, +0x678), truncated toward zero (idiv). A Speed of 0
-		// divides by zero in the original (a crash); here the answer is 1
-		// then (deliberate).
+		// (+0x6C4, +0x678), truncated toward zero (idiv). A Speed of 0 is
+		// a divide fault.
 		int const speed = Type->Speed;
-		if (speed == 0) {
-			return 1;
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftAttackNoSpeed: the executable divides by a Speed
+			// of 0 (an integer divide fault); this answers 1 then.
+			if (speed == 0) {
+				return 1;
+			}
 		}
 		return (GetWeapon(0)->WeaponType->Range + 0x400) / speed;
 	}

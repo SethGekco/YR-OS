@@ -23,12 +23,14 @@
 // offsets come back.
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "empulse/empulseclass.h"
 #include "house/houseclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 
@@ -187,6 +189,7 @@ void TestPulse()
 	Place(*near, Centre(5, 6));
 	Place(*far, Centre(5, 8));
 	Place(*flying, Centre(4, 5, 2000));
+	LentLocomotor lent(*near, *far, *flying); // no type: missiles that ask their locomotors whether in the air
 	int const aircraftCount = AircraftClass::Array.Count;
 	AircraftClass::Array.AddItem(near);
 	AircraftClass::Array.AddItem(far);
@@ -220,7 +223,14 @@ void TestPulse()
 	Check("spent pulse: nothing", radar->StuffEnabled && radar->EMPLockRemaining == 0 && near->Crashes == 1
 		&& AnimClass::Array.Count == anims + 1);
 
+	if constexpr (Fixes::Enabled) {
+		// Fixed (EMPulseDeleteAllNullSpin): a null entry is dropped (the
+		// executable goes round forever on it).
+		EMPulseClass::Array.AddItem(nullptr);
+		EMPulseClass::Array.AddItem(nullptr);
+	}
 	EMPulseClass::DeleteAll();
+	Check("deleted all", EMPulseClass::Array.Count == 0);
 	(void)pulse;
 	(void)spent;
 	AircraftClass::Array.Count = aircraftCount;

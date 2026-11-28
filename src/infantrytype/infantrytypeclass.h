@@ -108,8 +108,11 @@ public:
 	// facing multiplier[,facing]" (the facing one of N, NE, E, SE, S, SW, W,
 	// NW, 0 to 7; another name leaves the facing) and "<name>Sounds":
 	// pairs of a frame and a sound name, the first two whose sound is known
-	// added to the sequence's. Nothing without the key (or, deliberate
-	// change, without Sequence). Named by behavior.
+	// added to the sequence's. Nothing without the key. The executable
+	// writes through a missing Sequence (FIX InfantryTypeNoSequence:
+	// nothing then) and lets a facing name of 10 or more characters run
+	// over the stack (FIX InfantryTypeFacingNameBound: cut to 9). Named by
+	// behavior.
 	void ReadSequences();
 
 	// The names of the 42 sequences in Sequence order ("Ready" ..
@@ -148,8 +151,8 @@ public:
 
 	// The index in Array of the type whose ID is `name` (compared without
 	// case), or -1. The names "<none>" and "none" (any case) answer -1
-	// before the search. Deliberate change: a null name answers -1 (the
-	// original compares it unchecked).
+	// before the search. The executable compares a null name unchecked
+	// (FIX InfantryTypeFindNullName: -1).
 	static int FindIndex(char const * name);
 
 	// Slot 36 (+0x90): one cell and the terminator, a static of this class's

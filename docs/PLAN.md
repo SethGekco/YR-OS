@@ -4545,6 +4545,87 @@ bytes, and 1,481 tests; `docs/FIXES.md` lists 42 fixes.
   GameOptionsClass and SessionClass initializers 0x4E7E20 and 0x4E8030;
   `rmgdialog.cpp` reading WDTTerritory::Resources (+0x18).
 
+## Decisions of wave 24b (2026-11-28)
+
+Three range agents at once, each with forks (lower `tests/w24l_*`, middle
+`tests/w24m_*`, upper `tests/w24u_*`); part 1 of every brief was the
+carbon-copy audit of the older "Deliberate" notes, part 2 the functions of
+the range still at pseudocode. The audit sorted about 1,340 notes (lower 317
+rows, middle 507, upper 520; the tables are in
+`re/briefs/logs/w24*-audit*.tsv`): about 1,290 became FIX blocks, 13 went
+back to the executable, about 35 became "Modelling:", and no "deliberate"
+note is left in src. Pending seams stand at 5. The ledger stands at 16,910
+converted or verified functions, 97.1% of code bytes, and 1,487 tests;
+`docs/FIXES.md` lists 1,074 fixes.
+
+- Back to the executable (outcome a): MapClass's search 0x56DC20 with no
+  tactical view tests the candidate through the null view instead of
+  counting it hidden; the scenario file names 0x5C3B10 and 0x5C3710 format a
+  missing name as "(null).MAP" (the C library's null %s); 0x5C30C0 keeps
+  only the check map >= Enemies.Count; the random map dialog copies its
+  FileEntries; the coop save's isalnum answers a high byte from the
+  executable's C library table; ComHolder raises E_POINTER for an empty
+  holder again (`runtime/comerror`); the score time helper 0x6C6D00 takes a
+  Count below 1 one lower; the other a rows removed unreachable guards with
+  no change.
+- What is a fault: an integer divide by zero, a COM error, a read of
+  uninitialized memory, an unbounded copy and a read through null are
+  faults, so their guards are FIX blocks; a float divide by zero follows the
+  executable (masked x87, Ftol gives 0). Where the executable leaves memory
+  uninitialized, the default build leaves it too and the zeroing is a FIX
+  (LoadProgressRectsZeroed, NetShareListSideZeroed, MPCoopPutBackNodeZeroed,
+  WDTMapLayoutUnset, SavedListReadZeroed). Overruns that land in another
+  object the C++ layout cannot reproduce (SentNamesBound into MapDialog
+  0xAC0D40) are FIXes that say so.
+- FIX names: each name has one colon line `// FIX Name:` in src, in the body
+  of the function that carries the `// gamemd` marker (never in a helper);
+  other sites and header notes say "(FIX Name, see Function)"; the same
+  guard in another marked function takes its own name. FIX rows of functions
+  without a marker (dialog procedures outside the ledger) are filed "(no
+  ledger marker)" or by hand.
+- Tests lend what the game always has, in both builds, instead of gating it:
+  a locomotor (`tests/w24l_standinlocomotor.h`), a mouse and a font
+  (`tests/w24m_g1_standins.h`), the input manager and scale base
+  (`tests/w24u_b_standins.h`), a game mode (`w24u_mode_standins.h`), the
+  paint screen, picture and rects (`w24u_paint_standins.h`), a DirectDraw
+  (`tests/w20m_loader.h`), WOL::Chat, ActiveLadders, ClosedSlot rows, colour
+  schemes, an Owner and a Type for a techno told of deaths. Only a case that
+  cannot happen in the game, or that reads garbage, runs under Fixes.
+  Stand-ins answer so the default build takes the fix's path
+  (LB_GETITEMHEIGHT 1000). Header lenders use internal linkage, `namespace {
+  [[maybe_unused]] bool const X = Lend(); }`: GCC drops the initializer of
+  an inline variable nothing reads. With the input manager lent, a dialog
+  pumps twice more as it comes to the front and twice as it ends.
+  Game::Load_All reads the scenario first, so a load from an empty or
+  failing stream runs only under Fixes.
+- Converted: XMP::EncodeLength 0x5C6230 and Move 0x5C69C0, the static
+  initializers 0x538C10, 0x4E7E20 (GameOptionsClass) and 0x4E8030
+  (SessionClass), ListClass::Delete_All_Items 0x5DAC80, the MapClass
+  constructor 0x565090, InfantryClass::Begin_Deploy 0x522550 (out of line),
+  MainWindow::Focus_Restore 0x777420, the PlayerProfile destructors 0x77A050
+  and 0x77B030, the WebBrowser members 0x773450 to 0x773880, a second marker
+  0x4E02C0 on ComHolder::Release. `PhoneEntryType::Number` is the
+  executable's 0x16 bytes; the random map dialog reads
+  WDTTerritory::Resources (+0x18); the lobby reads WDTTerritory::unknown_3C
+  directly. The central pass removed `pending/seams_lobby` and the
+  ModemRegistryEntry forwarder, both unused once their callers called the
+  real functions.
+- Owed to the next pass: Host_Setup_Proc 0x78F7F0, Lobby_Proc 0x78AC10,
+  Find_Page_Proc 0x78D120, Page_Reply_Proc 0x79DB50, Buddy_List_Proc
+  0x79E520; PCX::Load_Bitmap 0x6B9740 with 0x6BAEF0; VoxelAnimClass::DrawIt
+  0x749B70; the SidebarClass constructor 0x6A4E60 and RadarClass destructor
+  0x652C00 with what waits on them (0x692290, 0x6CFE20, 0x6938F0, 0x5BE9E0,
+  0x5BDA40, 0x5BB560); the blitters; guards the audit lists missed because
+  they never said "deliberate" (houseclass.cpp, housediplomacy.cpp,
+  housesupertargets, overlayclass, supereffects, objectclass "Quirk",
+  mapclass BridgeOwnerCell, RelinkSubzonesAcross, the map seed NumPlayers
+  clamp, LoadTileFile, cellcolour.cpp, theater.cpp); the lower-file guards
+  the upper audit named (WindowCornerNoClient in binkplayer.cpp, drawbox,
+  three spotlight bodies) and the lobby.h guards of lobbyrows.cpp; the
+  InfantryNullLocomotor paths segfault where the executable raises
+  _com_issue_error(E_POINTER); the fix-only test cases were only compiled,
+  never run with `-DOPENYR_FIXES=ON`.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

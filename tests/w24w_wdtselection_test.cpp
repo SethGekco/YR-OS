@@ -35,6 +35,22 @@
 #include <unistd.h>
 #include <vector>
 
+// A shape file of no frames (8 bytes: no size, 0 frames) for the stand-in
+// overlay animations: the executable reads a missing file's frame count
+// through null (FIX MSShapeAnimNoShape); the file is read whole and
+// removed again.
+static MSOverlayAnim * NoFramesOverlay()
+{
+	unsigned char const bytes[8] = {};
+	if (std::FILE * const file = std::fopen("none.shp", "wb")) {
+		std::fwrite(bytes, 1, sizeof bytes, file);
+		std::fclose(file);
+	}
+	MSOverlayAnim * const anim = new MSOverlayAnim(Wstring("none.shp"), 0, 0, nullptr, 0, nullptr, true, 0, false);
+	std::remove("none.shp");
+	return anim;
+}
+
 using WorldDominationTour::Campaign;
 using WorldDominationTour::Selection;
 using WorldDominationTour::SelectionLayout;
@@ -120,6 +136,17 @@ struct Stage
 	Recorder Hidden{640, 480};
 	Recorder Alternate{640, 480};
 	Recorder Primary{640, 480};
+	// The surfaces emptied after the map is gone (members go last first):
+	// its destructor draws on all three unchecked (FIX WDTMapSurfacesNull).
+	struct Unset
+	{
+		~Unset()
+		{
+			DSurface::Hidden = nullptr;
+			DSurface::Alternate = nullptr;
+			DSurface::Primary = nullptr;
+		}
+	} Surfaces;
 	Mouse Pointer;
 	BitFont Font;
 	InputManagerClass Input;
@@ -138,7 +165,7 @@ struct Stage
 		// A back button: the executable writes its frame through the
 		// pointer (Set_Pressed, Set_Hover), so the screens never run
 		// without one.
-		Layout.BackButton = new MSOverlayAnim(Wstring("none.shp"), 0, 0, nullptr, 0, nullptr, true, 0, false);
+		Layout.BackButton = NoFramesOverlay();
 		Layout.NormalFrame = 3;
 		Layout.DepressedFrame = 4;
 	}
@@ -148,10 +175,7 @@ struct Stage
 		MSOverlayAnim * const button = Layout.BackButton;
 		Layout.BackButton = nullptr;
 		delete button;
-		// The map dies after these are emptied (its destructor skips them).
-		DSurface::Hidden = nullptr;
-		DSurface::Alternate = nullptr;
-		DSurface::Primary = nullptr;
+		// The map dies after this body, the surfaces after it (Unset).
 		WWMouseClass::Instance = nullptr;
 		BitFont::Instance = nullptr;
 		InputManagerClass::Instance = nullptr;

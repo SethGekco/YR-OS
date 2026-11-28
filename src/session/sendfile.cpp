@@ -13,6 +13,7 @@
 #include "ipx/nullmodemclass.h"
 #include "platform/cd.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
 #include "session/globalpackettype.h"
@@ -27,6 +28,7 @@
 #include "ui/titlepicture.h"
 #include "wol/lists.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -74,14 +76,29 @@ static_assert(sizeof(SerialFileInfoPacket) == 0xFA, "the serial announcement is 
 static_assert(sizeof(FileChunkPacket) == 0xDC, "a chunk is 0xDC bytes");
 
 // The packets are stack buffers in the executable, sent with whatever the
-// stack held in the bytes not written; zeros here (deliberate change). The
-// texts are strcpy'd; cut to their fields here (deliberate change: the
-// names are short, so nothing is cut in the game).
+// stack held in the bytes not written (see FIX SendFilePacketsZeroed in
+// Send_Remote_File).
+template<typename T>
+void Clear_Packet(T & packet)
+{
+	if constexpr (Fixes::Enabled) {
+		std::memset(&packet, 0, sizeof(packet)); // FIX SendFilePacketsZeroed
+	} else {
+		(void)packet;
+	}
+}
+
+// The texts are strcpy'd unbounded (the names are short, so nothing runs
+// over in the game; see FIX SendFileTextBound in Send_Remote_File).
 template<std::size_t N>
 void Copy_Text(char (&field)[N], char const * text)
 {
-	std::strncpy(field, text, N - 1);
-	field[N - 1] = 0;
+	if constexpr (Fixes::Enabled) {
+		std::strncpy(field, text, N - 1); // FIX SendFileTextBound
+		field[N - 1] = 0;
+	} else {
+		std::strcpy(field, text);
+	}
 }
 
 // A countdown on the system clock started now (its Clock word gets a stack
@@ -138,8 +155,15 @@ bool Send_Remote_File(char const * name, int gameMode, bool toEveryone, bool sho
 	Debug::Log("Sending file info to clients\n"); // 0x83EB08
 
 	// The announcement.
+	// FIX SendFilePacketsZeroed: the executable sends its stack buffers
+	// with whatever the stack held in the bytes it does not write (garbage
+	// C++ cannot reproduce); this zeroes them first (Clear_Packet).
+	// FIX SendFileTextBound: the executable strcpy's the file's and the
+	// sender's names unbounded into the packets' fields; this cuts them to
+	// their fields (Copy_Text).
 	if (!serial) {
-		FileInfoPacket info{};
+		FileInfoPacket info;
+		Clear_Packet(info);
 		info.Command = 0x11;
 		Copy_Text(info.Name, name);
 		info.Size = size;
@@ -171,7 +195,8 @@ bool Send_Remote_File(char const * name, int gameMode, bool toEveryone, bool sho
 			Game::CallBack();
 		}
 	} else {
-		SerialFileInfoPacket info{};
+		SerialFileInfoPacket info;
+		Clear_Packet(info);
 		info.Command = 0x6F;
 		Copy_Text(info.Name, name);
 		info.Size = size;
@@ -190,17 +215,30 @@ bool Send_Remote_File(char const * name, int gameMode, bool toEveryone, bool sho
 	int const expected = toEveryone ? NodeNameType::Array.Count - 1 : session.unknown_8E0;
 	Restart(timer, 0xE10);
 	if (!serial) {
-		// Deliberate change: the executable's buffer (0x1B8 bytes) ends
-		// below the four registers it saved; a whole packet (0x1C7)
+		// The executable's buffer (0x1B8 bytes) ends below the four
+		// registers it saved, yet 0x1C7 bytes are offered: a whole packet
 		// overwrites them there.
-		ReceivedPacket packet{};
+		unsigned char small[0x1B8];
+		ReceivedPacket whole;
+		unsigned char * buffer = small;
+		if constexpr (Fixes::Enabled) {
+			// FIX SendFileAckBuffer: the executable takes an answer of up to
+			// 0x1C7 bytes into a buffer of 0x1B8, overwriting the registers
+			// it saved (which C++ cannot reproduce); this takes it into a
+			// whole packet's room.
+			buffer = reinterpret_cast<unsigned char *>(&whole);
+		}
 		int acks = 0;
 		do {
 			Game::CallBack();
 			int length = 0x1C7;
 			unsigned short product = 0;
-			if (manager.Get_Global_Message(&packet, &length, &from, &product) != 0 && packet.Command == 0x15) { // 0x541370
-				++acks;
+			if (manager.Get_Global_Message(buffer, &length, &from, &product) != 0) { // 0x541370
+				int command = 0;
+				std::memcpy(&command, buffer, 4);
+				if (command == 0x15) {
+					++acks;
+				}
 			}
 		} while (timer.GetSystemTimeLeft() != 0 && acks < expected);
 	} else {
@@ -242,7 +280,8 @@ bool Send_Remote_File(char const * name, int gameMode, bool toEveryone, bool sho
 	}
 	Restart(timer, ticks);
 	int done = 0; // a hundred a chunk
-	FileChunkPacket chunk{};
+	FileChunkPacket chunk;
+	Clear_Packet(chunk);
 	while (timer.GetSystemTimeLeft() != 0) {
 		Message_Pump(); // 0x5D4D50
 		Game::CallBack();
@@ -383,8 +422,8 @@ bool Receive_Remote_File(char const * name, unsigned size, int gameMode, bool sh
 	Restart(timer, 0);
 	IPXAddressClass from; // 0x53ECB0
 	bool received = false;
-	// The packet buffer (0x1E7 bytes, operator new); zeroed here.
-	std::vector<unsigned char> packet(0x1E7, 0);
+	// The packet buffer (0x1E7 bytes, operator new, not cleared).
+	std::vector<unsigned char> packet(0x1E7);
 	Debug::Log("Receiving download of file %s\n", name); // 0x83E9F4
 	RawFileClass file(name); // 0x65CA80
 	if (file.Exists(false)) { // 0x65CBF0
@@ -394,9 +433,16 @@ bool Receive_Remote_File(char const * name, unsigned size, int gameMode, bool sh
 	unsigned const chunks = size / 0xC0 + (size % 0xC0 != 0 ? 1 : 0);
 	std::vector<unsigned char> got(chunks, 0); // one flag a chunk (operator new, zeroed)
 	unsigned count = 0;
-	// The file's bytes (operator new of `size`, not zeroed in the
-	// executable; zeros here).
-	std::vector<unsigned char> data(size, 0);
+	// The file's bytes (operator new of `size`, not cleared: a chunk that
+	// never comes is written as the allocator's bytes).
+	unsigned char * const data = static_cast<unsigned char *>(::operator new(size)); // 0x7C8E17
+	if constexpr (Fixes::Enabled) {
+		// FIX ReceiveFileZeroed: the executable leaves the file's block and
+		// the packet buffer as the allocator gave them, so a missing chunk
+		// is written as garbage C++ cannot reproduce; this zeroes them.
+		std::memset(data, 0, size);
+		std::fill(packet.begin(), packet.end(), 0);
+	}
 	ProgressScreenClass & progress = ProgressScreenClass::Instance; // 0xAC4F58
 	if (showProgress) {
 		progress.Start(100.0, 1, nullptr); // 0x642A60
@@ -433,10 +479,19 @@ bool Receive_Remote_File(char const * name, unsigned size, int gameMode, bool sh
 				take = chunk->Command == 0x12 && From_Host(from, chunk->Sender);
 			}
 		}
-		// Deliberate change: the executable marks and copies at the
-		// packet's index and length unchecked; a chunk outside the file is
-		// dropped here, and its bytes cut to the file's end.
-		if (!take || chunk->Index >= chunks || got[chunk->Index] != 0) {
+		// The flag and the copy at the packet's index and length,
+		// unchecked: a chunk past the file marks and writes past the
+		// blocks.
+		if constexpr (Fixes::Enabled) {
+			// FIX ReceiveFileChunkBound: the executable marks and copies at
+			// the packet's index and length unchecked (past the flags and
+			// the file's block for a chunk outside the file); this drops
+			// such a chunk and cuts the bytes to the chunk and the file.
+			if (take && chunk->Index >= chunks) {
+				continue;
+			}
+		}
+		if (!take || got[chunk->Index] != 0) {
 			continue;
 		}
 		got[chunk->Index] = 1;
@@ -450,14 +505,16 @@ bool Receive_Remote_File(char const * name, unsigned size, int gameMode, bool sh
 				static_cast<int>(chunks), Ticks_Left(timer)); // 0x83E998
 		}
 		std::size_t const at = static_cast<std::size_t>(chunk->Index) * 0xC0;
-		std::size_t length = chunk->Length;
-		if (length > 0xC0) {
-			length = 0xC0;
+		std::size_t length = chunk->Length; // +0x1A, up to 0xFFFF
+		if constexpr (Fixes::Enabled) {
+			if (length > 0xC0) { // FIX ReceiveFileChunkBound (as above)
+				length = 0xC0;
+			}
+			if (at + length > size) {
+				length = size - at;
+			}
 		}
-		if (at + length > data.size()) {
-			length = data.size() - at;
-		}
-		std::memcpy(data.data() + at, chunk->Data, length);
+		std::memcpy(data + at, chunk->Data, length);
 		if (showProgress) {
 			progress.SetPlayerProgress(0, static_cast<double>((done + 100) / static_cast<int>(chunks)), -1, -1);
 		}
@@ -473,8 +530,10 @@ bool Receive_Remote_File(char const * name, unsigned size, int gameMode, bool sh
 	if (session.GameMode == 4) {
 		manager.RestoreGlobalTiming(); // 0x540D60
 	}
-	// Written whether or not every chunk came (the missing ones zeros).
-	file.WriteBytes(data.data(), static_cast<int>(size)); // 0x65CDD0
+	// Written whether or not every chunk came (a partial file is deleted
+	// below).
+	file.WriteBytes(data, static_cast<int>(size)); // 0x65CDD0
+	::operator delete(data); // 0x7C8B3D
 	Debug::Log(received ? "File download completed OK\n" : "File download failed to complete\n"); // 0x83E964, 0x83E940
 	file.Close(); // 0x65CCA0
 	Debug::Log("Download file closed\n"); // 0x83E928

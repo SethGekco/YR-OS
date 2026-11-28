@@ -44,6 +44,7 @@
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "session/nodenametype.h"
 #include "session/ownertalkclass.h"
@@ -390,7 +391,12 @@ void TestLookUps()
 	Check("Port_Of: no record", talk.Port_Of("Zed") == 0);
 
 	Check("Name_At", std::strcmp(talk.Name_At(0), "Ann") == 0 && std::strcmp(talk.Name_At(2), "Bob2") == 0);
-	Check("Name_At: past the end", talk.Name_At(3) == nullptr && talk.Name_At(-1) == nullptr);
+	Check("Name_At: past the end", talk.Name_At(3) == nullptr);
+	// A negative index reads before the list in the executable (FIX
+	// TalkNameNegativeIndex): only under Fixes.
+	if constexpr (Fixes::Enabled) {
+		Check("Name_At: a negative index", talk.Name_At(-1) == nullptr);
+	}
 
 	// The shared address object: protocol 2's form. Its network number's
 	// last two bytes stay as the broadcast constructor left them.

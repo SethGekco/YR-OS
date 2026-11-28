@@ -342,9 +342,8 @@ int OwnerDraw::InitCompactDialogControlsProc(void * control, std::intptr_t)
 		// IsTextInputControl (0x6242B0) inline: GetClassNameA (0x7E14DC)
 		// into a buffer of 0x80, then Edit, NewEdit, ListBox (Dialogs,
 		// 0x624760: ControlType 1) and ComboBox (GetWindowLongA 0x7E1474,
-		// style & 3 != 3). Deliberate: the converted function clears its
-		// buffer, which this copy does not (the stack's bytes when
-		// GetClassNameA writes nothing).
+		// style & 3 != 3), its buffer what the stack held when GetClassNameA
+		// writes nothing (see FIX IsTextInputClassUnset).
 		if (IsTextInputControl(control)) {
 			alpha = 0xC0;
 		}

@@ -254,7 +254,7 @@ void TestFollow(Scene & s)
 	target.IsAlive = false;
 	light.Location = CoordStruct{1000, 1000, 0};
 	light.Update();
-	Check("follow, dead: sweeping, not moved (deliberate)", light.BehaviourMode == SpotlightBehaviour::Sweep
+	Check("follow, dead: sweeping, not moved (stack words not reproduced)", light.BehaviourMode == SpotlightBehaviour::Sweep
 		&& Same(light.Location, 1000, 1000, 0) && light.Speed == 0.0);
 	target.IsAlive = true;
 	Prepare(light, s, SpotlightBehaviour::Follow, 1000, 1000);

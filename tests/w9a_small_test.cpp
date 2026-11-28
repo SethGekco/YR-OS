@@ -28,6 +28,7 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
@@ -577,13 +578,16 @@ void TestHover()
 	hover.UpdateHeight();
 	// (256 + 5) / 128 * 6 = 12.234375, + 2, - 6, halved.
 	Check("hover: under the ground", unit.Location.Z == 0 && hover.CurrentWobbles == 4.1171875);
-	// No period: no bobbing (a division fault in the original).
-	rules.HoverBob = 0.0;
-	unit.Height = 64;
-	hover.CurrentWobbles = 0.0;
-	hover.UpdateHeight();
-	Check("hover: no period", unit.Location.Z == 64 && hover.CurrentWobbles == 1.5);
-	rules.HoverBob = 0.1;
+	// No period: an integer divide fault in the executable; FIX
+	// HoverBobNoPeriod gives no bobbing.
+	if constexpr (Fixes::Enabled) {
+		rules.HoverBob = 0.0;
+		unit.Height = 64;
+		hover.CurrentWobbles = 0.0;
+		hover.UpdateHeight();
+		Check("hover: no period (fix)", unit.Location.Z == 64 && hover.CurrentWobbles == 1.5);
+		rules.HoverBob = 0.1;
+	}
 	// A next step is planned but the ground there is no higher: nothing
 	// changes (no cells: the ground is the same everywhere).
 	unit.PathDirections[0] = 2;

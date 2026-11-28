@@ -39,10 +39,10 @@ int main()
 	Check("WhatAmI", static_cast<int>(path.WhatAmI()) == 51);
 
 	// Three waypoints, cells (1,2), (3,4), (5,6) in leptons.
-	// The vector's SetCapacity (0x7642E0) builds the caller's buffer all
-	// zero, so the waypoints are filled in after it.
-	WaypointClass items[3] = {};
-	path.Waypoints.SetCapacity(3, items);
+	// The vector's SetCapacity (0x7642E0) builds its block all zero, so
+	// the waypoints are filled in after it.
+	path.Waypoints.SetCapacity(3, nullptr);
+	WaypointClass * const items = path.Waypoints.Items;
 	items[0] = WaypointClass{1 * 256 + 10, 2 * 256 + 20, 0};
 	items[1] = WaypointClass{3 * 256, 4 * 256 + 255, 7};
 	items[2] = WaypointClass{5 * 256 + 1, 6 * 256 + 1, 0};

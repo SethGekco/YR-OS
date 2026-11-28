@@ -6,6 +6,7 @@
 // VERIFIES 0x5654A0 (GetCellFromVisibleCoords), VERIFIES 0x5657E0
 // (IsCellAllocated) and VERIFIES 0x578850 (ZoneIteratorReset). Expected
 // values worked out by hand from the pseudocode.
+#include "runtime/fixes.h"
 #include "map/mapclass.h"
 
 #include <cstdio>
@@ -109,7 +110,12 @@ int main()
 	Check("GetCellFromVisibleCoords at the origin", cell.X == 4 && cell.Y == 50);
 
 	// IsCellAllocated.
-	Check("IsCellAllocated", map.IsCellAllocated(CellStruct{5, 7}) && !map.IsCellAllocated(CellStruct{5, 8}) && !map.IsCellAllocated(CellStruct{0, -1}));
+	Check("IsCellAllocated", map.IsCellAllocated(CellStruct{5, 7}) && !map.IsCellAllocated(CellStruct{5, 8}));
+	// Off the grid the executable reads outside CellItems; FIX
+	// MapCellAllocatedBound answers false.
+	if constexpr (Fixes::Enabled) {
+		Check("IsCellAllocated: off the grid (fix)", !map.IsCellAllocated(CellStruct{0, -1}));
+	}
 
 	// ZoneIteratorReset.
 	map.ZoneIteratorReset();

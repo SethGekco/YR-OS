@@ -13,6 +13,7 @@
 // "dialog"); the messages the decoder sends are followed through an event
 // list. The answers K0/K1/K2 go out through a LAN channel stand-in.
 // VERIFIES 0x5E3D10
+#include "w24m_g1_standins.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "ipx/ipxaddressclass.h"
@@ -164,6 +165,8 @@ void Install()
 		case 0x4B2:
 			Events.push_back("text " + id + " " + Narrow(reinterpret_cast<WideChar const *>(lParam)));
 			return 0;
+		case 0x1A1: // LB_GETITEMHEIGHT: an item taller than the box (w24m_g1_standins.h)
+			return 1000;
 		case 0x49D:
 		case 0x4F1:
 			Events.push_back("msg " + id + " " + std::to_string(message) + " " + std::to_string(wParam) + " "
@@ -172,6 +175,15 @@ void Install()
 		default:
 			return 0;
 		}
+	};
+	// The chat output's rectangle (List_Add_Text fits the line into it; the
+	// default build reads it unchecked).
+	Platform::WindowRectHandler = [](void * window, LTRBStruct * rect) {
+		if (window != WindowOf(0x53F)) {
+			return 0;
+		}
+		*rect = LTRBStruct{0, 0, 400, 100};
+		return 1;
 	};
 	Platform::InvalidateRectHandler = [](void * window, void const *, int) {
 		Events.push_back("redraw " + Name_Of(window));
@@ -301,8 +313,11 @@ void Standard()
 	NodeNameType::Array.AddItem(&bob);
 	NodeNameType::Array.AddItem(&amy);
 	NodeNameType::Array.AddItem(&zed);
+	// The empty rows hold the closed placeholder, as in the game (the
+	// rows are read through, RowIsSettled from ShowAcceptMarks among the
+	// readers).
 	for (NodeNameType *& node : session.PlayerRowNodes) {
-		node = nullptr;
+		node = NetShare::ClosedSlot;
 	}
 	session.PlayerRowNodes[0] = &me;
 	session.PlayerRowNodes[1] = &amy;
@@ -530,7 +545,7 @@ void Test_Observer_Row()
 	// An unknown name: the row moves, nothing stored.
 	Decode("O5nobody");
 	CheckIs("O5 row", NetShare::ObserverRow, 5);
-	Check("O5 nothing stored", session.PlayerRowNodes[5] == nullptr);
+	Check("O5 nothing stored", session.PlayerRowNodes[5] == NetShare::ClosedSlot);
 	// Without the lobby: nothing at all.
 	Push(0xBC);
 	Decode("O6zed");

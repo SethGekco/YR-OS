@@ -55,11 +55,12 @@ public:
 	// removed; an invalid-cell destination or target is let go (idle);
 	// the queued mission starts when ready; a spent round is taken off
 	// once the attack is over; SGRYSMK1 smoke below ConditionRed in the
-	// air; a Carryall's cargo takes its facing and position. Deliberate
-	// changes: a missing locomotor processes nothing (the executable
-	// raises E_POINTER), a SpawnDelay of 0 leaves no trailer (a division
-	// by zero there), and a missing SGRYSMK1 type makes an untyped
-	// animation (the executable reads before AnimTypeClass's array).
+	// air; a Carryall's cargo takes its facing and position. As in the
+	// executable, a missing locomotor raises E_POINTER, a SpawnDelay of 0
+	// divides by zero and a missing SGRYSMK1 type reads the word before
+	// AnimTypeClass's array; FIX AircraftUpdateNoLocomotor,
+	// AircraftTrailerNoDelay and AircraftSmokeNoType in the body process
+	// nothing, leave no trailer and make an untyped animation instead.
 	void Update() override;
 
 	// Slot 69 (+0x114), YRpp DrawIt (aircraft/aircraftdraw.cpp). Under fog
@@ -79,10 +80,11 @@ public:
 	// with the draw matrix at the cell's light plus ExtraAircraftLight
 	// plus the height over twice a level times the ambient level (the ion
 	// storm's or the normal lighting's). FootClass's DrawIt ends it.
-	// Deliberate changes: without a locomotor (where the executable
-	// raises E_POINTER) nothing is drawn; without a disguise the own
-	// type's frame count is used, and without motion data or frames the
-	// motion frame is 0.
+	// As in the executable, a missing locomotor raises E_POINTER, a null
+	// disguise and missing motion data are read through and a frame count
+	// of 0 divides; FIX AircraftDrawNoLocomotor, AircraftDrawNoDisguise and
+	// AircraftDrawNoMotion in the body draw nothing, take the own type and
+	// take motion frame 0 instead.
 	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
 
 	// Slot 101 (+0x194): on a run (Retreat, the paradrop and spy plane
@@ -131,9 +133,10 @@ public:
 	// over a cell with a WeaponsFactory (the object's cell, unless it is
 	// 0x889E68's). NoMove at a disguised object with no disguise house
 	// that looks like an overlay type is Move; Attack at an Immune
-	// object's type is NoMove. Deliberate guards: a null object (read
-	// through in the executable) answers FootClass's answer, and a null
-	// disguise is no overlay type.
+	// object's type is NoMove. A null object and a null disguise are read
+	// through, as in the executable (FIX AircraftMouseNoObject and
+	// AircraftMouseNoDisguise in the body answer FootClass's answer and
+	// take no overlay type).
 	int MouseOverObject(ObjectClass const * object, bool ignoreForce) const override;
 
 	// Slot 81 (+0x144): `action` is not read; the aircraft asks its own
@@ -325,9 +328,10 @@ public:
 	// divided by 256 toward zero) is no free landing spot
 	// (Is_Landing_Spot_Free, the aircraft counted): 0; else 4. 4: not
 	// moving: 3; a destination's cell no free landing spot: 0. The answer
-	// is 1 but for statuses 0 and unknown ones. Deliberate change: a
-	// missing locomotor counts as not moving and is not told to move (the
-	// original raises a COM error).
+	// is 1 but for statuses 0 and unknown ones. As in the executable, a
+	// missing locomotor raises a COM error and a missing planning path is
+	// called into; FIX AircraftPatrolNoLocomotor and AircraftPatrolNoPath in
+	// the body count it as not moving (not told to move) and do nothing.
 	int Mission_Patrol() override;
 
 	// Slot 132 (+0x210), Mission_Attack: the attack run, by MissionStatus
@@ -374,9 +378,10 @@ public:
 	// (MapClass::PickCellOnEdge), and with an air strike and ammunition
 	// queues Retreat, else idles (EnterIdleMode(false, true));
 	// IsReturningFromAttackRun is set; answers 1. 2 and unknown steps:
-	// the delay. Deliberate changes: a missing locomotor counts as not
-	// moving (the original raises a COM error), and a type of Speed 0
-	// answers 1 in 9 (the original divides by zero).
+	// the delay. As in the executable, a missing locomotor raises a COM
+	// error and a type of Speed 0 divides by zero in 9; FIX
+	// AircraftAttackNoLocomotor and AircraftAttackNoSpeed in the body count
+	// it as not moving and answer 1 instead.
 	int Mission_Attack() override;
 
 	// Slot 139 (+0x22C), Mission_Move. A Carryall's type hands over to
@@ -395,10 +400,11 @@ public:
 	// cell is no free landing spot (Is_Landing_Spot_Free, the aircraft
 	// counted): 0; else 4. 3: idles once the locomotor stops. 4: as 2
 	// without the planning path and the last step (it stays 4). The
-	// answer is 1 but for statuses 0 and unknown ones. Deliberate changes:
-	// a missing locomotor counts as not moving and is not told to move
-	// (the original raises a COM error), and a missing planning path does
-	// nothing (the original calls into it).
+	// answer is 1 but for statuses 0 and unknown ones. As in the
+	// executable, a missing locomotor raises a COM error and a missing
+	// planning path is called into; FIX AircraftMoveNoLocomotor and
+	// AircraftMoveNoPath in the body count it as not moving (not told to
+	// move) and do nothing instead.
 	int Mission_Move() override;
 
 	// (?) Mission_Move of a Carryall (the log lines name it
@@ -429,9 +435,10 @@ public:
 	// QueryMoving with AnswerPositive, is limboed, taken off the bridge,
 	// marked as on a Carryall and added to the passengers; otherwise 0.
 	// Then NotifyUnlink, Mark Down, IsCarryallNotLanding set, idle. The
-	// answer is 1 but for statuses 0 and unknown ones. Deliberate change:
-	// a missing locomotor counts as not moving with status 0 and is not
-	// told to move (the original raises a COM error). Named by behavior.
+	// answer is 1 but for statuses 0 and unknown ones. A missing
+	// locomotor raises a COM error, as in the executable (FIX
+	// AircraftMoveNoLocomotor in the body: not moving, status 0, not told
+	// to move). Named by behavior.
 	int Mission_Move_Carryall();
 
 	// MissionClass slot 144 (+0x240), Mission_Enter: an airport-bound
@@ -453,8 +460,9 @@ public:
 	// idles; granted, a Carryall with cargo lets the contact go and its
 	// cargo asks the contact for a link (set down here when granted, else
 	// a spot near a dock), then Move; any other queues Guard; 1. The
-	// answer is 1 for statuses above 7. Deliberate change: a missing
-	// locomotor has status 0 (the original raises a COM error).
+	// answer is 1 for statuses above 7. A missing locomotor raises a COM
+	// error, as in the executable (FIX AircraftEnterNoLocomotor in the body
+	// gives it status 0).
 	int Mission_Enter() override;
 
 	// (?) A Carryall's cargo set down (the log line says "Dropping off
@@ -577,9 +585,9 @@ public:
 	// tried is written to `cell`; the search stops on a legal cell that is
 	// the object's own or clear to move to (speed type 0, any zone and
 	// level, on a bridge). `cell` starts as the empty cell, and with none
-	// found holds the last one tried. Always answers 0. Deliberate
-	// change: with no object the own-cell test is skipped (the original
-	// reads through the null pointer).
+	// found holds the last one tried. Always answers 0. A null object is
+	// asked through, as in the executable (FIX AircraftNeighbourNoObject in
+	// the body skips the own-cell test).
 	int vt_entry_304(ObjectClass * object, CellStruct * cell) override;
 
 	// Slot 93 (+0x174): when the current mission's control allows

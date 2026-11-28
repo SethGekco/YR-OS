@@ -14,6 +14,7 @@
 // w10m_bridge_test), so that the low sections really break; the overlay
 // numbers of the four families are written out as the executable has
 // them.
+#include "runtime/fixes.h"
 #include "w10a_world.h"
 
 #include "anim/animclass.h"
@@ -258,10 +259,11 @@ void TestDemolish()
 		CheckBooms(family, "gone already: none over it", before, Across(family, {0, 2}), twin);
 	}
 
-	// No explosions listed: the jitter is drawn (two numbers a cell), then
-	// nothing, as when the animation cannot be allocated (deliberate: the
-	// original draws an index into the empty list and reads it).
-	{
+	// No explosions listed: the executable draws an index into the empty
+	// list and reads it (a fault); FIX MapBridgeNoExplosions draws the
+	// jitter (two numbers a cell), then nothing, as when the animation
+	// cannot be allocated.
+	if constexpr (Fixes::Enabled) {
 		Family const & family = Families[0];
 		LentArray<AnimTypeClass *> empty(world.Rules.BridgeExplosions, items, 0);
 		Clear();
@@ -278,10 +280,11 @@ void TestDemolish()
 		CheckBooms(family, "no explosions listed: none, the jitter drawn", before, {}, twin);
 	}
 
-	// Without a view the flag is not set (deliberate: the original writes
-	// through the null pointer). A lone overlay and no explosions listed:
-	// breaking a section (its redraw) wants the view.
-	{
+	// Without a view: the executable writes the flag through null (a
+	// fault); FIX MapBridgeNoView leaves it unset. A lone overlay and no
+	// explosions listed (FIX MapBridgeNoExplosions): breaking a section
+	// (its redraw) wants the view.
+	if constexpr (Fixes::Enabled) {
 		Family const & family = Families[2];
 		LentArray<AnimTypeClass *> empty(world.Rules.BridgeExplosions, items, 0);
 		Clear();
@@ -536,14 +539,16 @@ void TestDestroyHigh()
 		world.At(8, 8).BridgeOwnerCell = &world.At(8, 9);
 		DestroyAt(concrete, hut);
 		Say(family, "high: from the owner cell, south of the start", broken(8));
-		// Without an owner cell nothing (deliberate: read through the null
-		// pointer in the original).
-		Clear();
-		world.At(8, 8).Flags = head;
-		world.At(8, 8).BridgeOwnerCell = nullptr;
-		northSouth(8);
-		DestroyAt(concrete, hut);
-		Say(family, "high: no owner cell, nothing", whole(8) && !world.Tactical.field_D7C);
+		// Without an owner cell: the executable reads through the null
+		// pointer (a fault); FIX MapBridgeHeadNoOwner does nothing.
+		if constexpr (Fixes::Enabled) {
+			Clear();
+			world.At(8, 8).Flags = head;
+			world.At(8, 8).BridgeOwnerCell = nullptr;
+			northSouth(8);
+			DestroyAt(concrete, hut);
+			Say(family, "high: no owner cell, nothing (fix)", whole(8) && !world.Tactical.field_D7C);
+		}
 
 		// Body cells: east to the first that is not body (11, 8), two back
 		// (9, 8), from there north.

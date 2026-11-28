@@ -8,6 +8,7 @@
 // delete are replaced to count the blocks alive (as w12u_rulesdtor_test
 // does). Expected values by hand from the disassembly.
 #include "wol/wdt.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -109,13 +110,15 @@ void TestGrid()
 	Check("grid: a table and two rows", blocksAlive == before + 3);
 
 	// Exactly enough by the cell count (length 3 * 4 = 12 >= 10) though
-	// the rows need four bytes: the fourth reads as 0 here.
+	// the rows need four bytes: the executable reads the fourth past the
+	// length (here the array's 0x02: cell 2); under FIX
+	// WDTGridReadPastLength it reads as 0.
 	WDTState shortState;
 	shortState.unknown_20 = 5;
 	shortState.unknown_24 = 2;
 	Check("grid: short by the skipped bytes", shortState.Build_Grid(bits, 3));
-	Check("grid: past the length, 0", shortState.Grid[1][0] == 0 && shortState.Grid[1][3] == 3
-		&& shortState.Grid[1][4] == 0);
+	Check("grid: past the length", shortState.Grid[1][0] == 0 && shortState.Grid[1][3] == 3
+		&& shortState.Grid[1][4] == (Fixes::Enabled ? 0 : 2));
 
 	// No rows: a table of nothing, true.
 	WDTState none;

@@ -7,12 +7,14 @@
 // class whose class id, motion and Can_Fire answer the test sets.
 #include "w10a_world.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "bullettype/bullettypeclass.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -92,6 +94,11 @@ void TestFireError()
 	Place(soldier, Centre(5, 5), TechnoFlags);
 	CellClass * const next = &world->At(6, 5);
 	CellClass * const own = &world->At(5, 5);
+	// The executable asks the locomotor last (Can_Fire), a COM error
+	// without one: the soldier stands on a test locomotor throughout.
+	Legs * const legs = new Legs;
+	legs->AddRef();
+	soldier.Locomotor = legs;
 	auto const error = [&](AbstractClass * target) { return soldier.GetFireError(target, 0, false); };
 	auto const base = [&](AbstractClass * target) { return soldier.TechnoClass::GetFireError(target, 0, false); };
 
@@ -115,6 +122,7 @@ void TestFireError()
 	patient.Type = &patientType;
 	patient.Owner = &house;
 	Place(patient, Centre(6, 6), TechnoFlags);
+	LentLocomotor patientLegs(patient); // the executable asks a target's layer
 	weapon.Damage = -50;
 	Check("healer: a cell is ILLEGAL", error(next) == 5 && base(next) == 0);
 	Check("healer: no target is ILLEGAL", error(nullptr) == 5);
@@ -135,6 +143,7 @@ void TestFireError()
 	car.Owner = &house;
 	Place(car, Centre(6, 4), TechnoFlags);
 	FakeUnit other;
+	LentLocomotor carLegs(car, other);
 	type.Pushy = true;
 	car.DirectRockerLinkedUnit = &other;
 	Check("pushy: a vehicle another one rocks is ILLEGAL", error(&car) == 5);
@@ -169,9 +178,6 @@ void TestFireError()
 	soldier.SequenceAnim = Sequence::Ready;
 
 	// A jumpjet soldier that turns to fire, on a jumpjet locomotor.
-	Legs * const legs = new Legs;
-	legs->AddRef();
-	soldier.Locomotor = legs;
 	type.JumpJet = true;
 	type.JumpJetTurn = true;
 	legs->Class = JumpjetClass;
@@ -196,8 +202,17 @@ void TestFireError()
 	Check("the locomotor's answer", error(next) == 4);
 	legs->Answer = 0;
 	Check("the locomotor's 0: TechnoClass's answer", error(next) == 0);
-	soldier.Locomotor = nullptr;
-	legs->Release(); // the last reference: deleted
+	// Without a locomotor the executable raises E_POINTER; FIX
+	// InfantryNullLocomotor lets TechnoClass's answer stand, and a jumpjet
+	// soldier's class is no jumpjet's.
+	if constexpr (Fixes::Enabled) {
+		soldier.Locomotor = nullptr;
+		Check("no locomotor: TechnoClass's answer (fix)", error(next) == 0);
+		type.JumpJet = true;
+		Check("jumpjet, no locomotor: fine (fix)", error(next) == 0);
+		type.JumpJet = false;
+		soldier.Locomotor = legs;
+	}
 
 	// Fire particles on the way.
 	weapon.UseFireParticles = true;
@@ -226,6 +241,8 @@ void TestFireError()
 	tree.AttachedBomb = nullptr;
 	warhead.IvanBomb = false;
 	Check("no Ivan bomb: an object with a bomb is fine", error(&tree) == 0);
+	soldier.Locomotor = nullptr;
+	legs->Release(); // the last reference: deleted
 
 	RulesClass::Instance->unknown_double_16F8 = savedFraction;
 }

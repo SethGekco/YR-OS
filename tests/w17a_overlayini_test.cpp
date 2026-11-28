@@ -16,6 +16,7 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "runtime/bufferpipe.h"
 #include "runtime/bufferstraw.h"
+#include "runtime/fixes.h"
 #include "runtime/lcwpipe.h"
 #include "session/sessionclass.h"
 #include "trigger/destroyedobjects.h"
@@ -88,13 +89,15 @@ int main()
 
 	// The map as written: an overlay at (5,5) (type 3, data 7), a crate at
 	// (6,6) (data 9), a type without picture at (7,7), an index past the
-	// list at (8,8), type 3 at the illegal (1,1) (data 5).
+	// list at (8,8) (with the fix only: the executable reads the list past
+	// its count, FIX OverlayReadIndexBound; without it none there), type 3
+	// at the illegal (1,1) (data 5).
 	world.At(5, 5).OverlayTypeIndex = 3;
 	world.At(5, 5).OverlayData = 7;
 	world.At(6, 6).OverlayTypeIndex = 5;
 	world.At(6, 6).OverlayData = 9;
 	world.At(7, 7).OverlayTypeIndex = 4;
-	world.At(8, 8).OverlayTypeIndex = 0xFE;
+	world.At(8, 8).OverlayTypeIndex = Fixes::Enabled ? 0xFE : -1;
 	world.At(1, 1).OverlayTypeIndex = 3;
 	world.At(1, 1).OverlayData = 5;
 
@@ -113,7 +116,7 @@ int main()
 	Check("write: 0x40000 bytes each", types.size() == 0x40000 && data.size() == 0x40000);
 	if (types.size() == 0x40000 && data.size() == 0x40000) {
 		Check("write: the index bytes", types[At(5, 5)] == 3 && types[At(6, 6)] == 5 && types[At(7, 7)] == 4
-			&& types[At(8, 8)] == 0xFE && types[At(1, 1)] == 3 && types[At(2, 2)] == 0xFF && types[At(100, 100)] == 0xFF);
+			&& types[At(8, 8)] == (Fixes::Enabled ? 0xFE : 0xFF) && types[At(1, 1)] == 3 && types[At(2, 2)] == 0xFF && types[At(100, 100)] == 0xFF);
 		Check("write: the data bytes", data[At(5, 5)] == 7 && data[At(6, 6)] == 9 && data[At(1, 1)] == 5
 			&& data[At(2, 2)] == 0 && data[At(100, 100)] == 0);
 	}
@@ -130,7 +133,8 @@ int main()
 	Check("read: type 3 placed", world.At(5, 5).OverlayTypeIndex == 3);
 	Check("read: the crate left out of a skirmish", world.At(6, 6).OverlayTypeIndex == -1);
 	Check("read: no picture, nothing placed", world.At(7, 7).OverlayTypeIndex == -1);
-	Check("read: an index past the list, nothing placed", world.At(8, 8).OverlayTypeIndex == -1);
+	Check(Fixes::Enabled ? "read: an index past the list, nothing placed (fix)" : "read: none at (8,8), nothing placed",
+		world.At(8, 8).OverlayTypeIndex == -1);
 	Check("read: an illegal cell, nothing placed", world.At(1, 1).OverlayTypeIndex == -1);
 	Check("read: the data of the legal cells", world.At(5, 5).OverlayData == 7 && world.At(6, 6).OverlayData == 9
 		&& world.At(7, 7).OverlayData == 0);

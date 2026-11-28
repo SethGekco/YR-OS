@@ -13,11 +13,13 @@
 // VERIFIES 0x416D50
 #include "w13f_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
 #include "map/waypointpathclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -91,6 +93,7 @@ struct Things
 	Carrier Jet;
 	Mover Loco;
 	FakeUnit Spot; // the destination
+	LentLocomotor SpotLegs{Spot}; // the landing spot asks its destination
 	TechnoClass * Links[1] = {nullptr};
 	TechnoClass ** SavedLinks = nullptr;
 	int SavedCapacity = 0;
@@ -181,12 +184,15 @@ void TestMoveStart()
 	CheckIs("move 1: answers 1", jet.AircraftClass::Mission_Move(), 1);
 	Check("move 1: moved there, 2", t.Loco.Moves == 1 && t.Loco.LastMove.X == t.Spot.Location.X
 		&& t.Loco.LastMove.Y == t.Spot.Location.Y && jet.MissionStatus == 2);
-	// Without a locomotor: not told, still 2 (the deliberate change).
-	jet.MissionStatus = 1;
-	jet.Locomotor = nullptr;
-	jet.AircraftClass::Mission_Move();
-	Check("move 1, no locomotor: 2", t.Loco.Moves == 1 && jet.MissionStatus == 2);
-	jet.Locomotor = &t.Loco;
+	// FIX AircraftMoveNoLocomotor: without a locomotor not told, still 2
+	// (the executable raises E_POINTER).
+	if constexpr (Fixes::Enabled) {
+		jet.MissionStatus = 1;
+		jet.Locomotor = nullptr;
+		jet.AircraftClass::Mission_Move();
+		Check("move 1, no locomotor: 2", t.Loco.Moves == 1 && jet.MissionStatus == 2);
+		jet.Locomotor = &t.Loco;
+	}
 	// 1 without a destination: idle, stays 1.
 	jet.Destination = nullptr;
 	jet.MissionStatus = 1;
@@ -239,12 +245,14 @@ void TestMoveFlying()
 	jet.AircraftClass::Mission_Move();
 	Check("move 4, there: 3", jet.MissionStatus == 3);
 	t.Spot.Location = Centre(8, 7);
-	// No locomotor: 3.
-	jet.Locomotor = nullptr;
-	jet.MissionStatus = 4;
-	jet.AircraftClass::Mission_Move();
-	Check("move 4, no locomotor: 3", jet.MissionStatus == 3);
-	jet.Locomotor = &t.Loco;
+	// FIX AircraftMoveNoLocomotor: no locomotor: 3.
+	if constexpr (Fixes::Enabled) {
+		jet.Locomotor = nullptr;
+		jet.MissionStatus = 4;
+		jet.AircraftClass::Mission_Move();
+		Check("move 4, no locomotor: 3", jet.MissionStatus == 3);
+		jet.Locomotor = &t.Loco;
+	}
 
 	// The spot taken by a foot standing on it: 0 from 2 and from 4.
 	FakeUnit blocker;
@@ -302,12 +310,15 @@ void TestMovePath()
 	jet.MissionStatus = 2;
 	jet.AircraftClass::Mission_Move();
 	Check("path, no destination: clicked", jet.PlanningPathIdx == -1);
-	// A missing path: nothing (the deliberate change).
-	t.House.PlanningPaths[1] = nullptr;
-	jet.PlanningPathIdx = 1;
-	jet.MissionStatus = 2;
-	jet.AircraftClass::Mission_Move();
-	Check("path, missing: kept", jet.PlanningPathIdx == 1 && jet.MissionStatus == 4);
+	// FIX AircraftMoveNoPath: a missing path: nothing (the executable
+	// calls into it).
+	if constexpr (Fixes::Enabled) {
+		t.House.PlanningPaths[1] = nullptr;
+		jet.PlanningPathIdx = 1;
+		jet.MissionStatus = 2;
+		jet.AircraftClass::Mission_Move();
+		Check("path, missing: kept", jet.PlanningPathIdx == 1 && jet.MissionStatus == 4);
+	}
 	// Status 4 never asks the path.
 	jet.Destination = nullptr;
 	t.House.PlanningPaths[0] = &empty;
@@ -462,12 +473,14 @@ void TestCarryallFly()
 	jet.AircraftClass::Mission_Move_Carryall();
 	Check("tote 2, a cell, not clear: 0", jet.MissionStatus == 0);
 	jet.ZoneClear = true;
-	// No locomotor: status 0, not moving: 3.
-	jet.Locomotor = nullptr;
-	jet.MissionStatus = 2;
-	jet.AircraftClass::Mission_Move_Carryall();
-	Check("tote 2, no locomotor: 3", jet.MissionStatus == 3);
-	jet.Locomotor = &t.Loco;
+	// FIX AircraftMoveNoLocomotor: no locomotor: status 0, not moving: 3.
+	if constexpr (Fixes::Enabled) {
+		jet.Locomotor = nullptr;
+		jet.MissionStatus = 2;
+		jet.AircraftClass::Mission_Move_Carryall();
+		Check("tote 2, no locomotor: 3", jet.MissionStatus == 3);
+		jet.Locomotor = &t.Loco;
+	}
 }
 
 void TestCarryallLand()

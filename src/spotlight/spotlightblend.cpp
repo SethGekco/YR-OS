@@ -1,5 +1,7 @@
 #include "spotlight/spotlightblend.h"
 
+#include "runtime/fixes.h"
+
 namespace SpotlightBlend {
 
 namespace {
@@ -18,22 +20,28 @@ template<typename Blend>
 void Walk(unsigned char const * strengths, unsigned short * pixels, int strengthPitch, int pixelPitch, int width,
 	int height, Blend blend)
 {
-	if (width <= 0 || height <= 0) {
-		return; // Deliberate guard (see the header)
+	if constexpr (Fixes::Enabled) {
+		if (width <= 0 || height <= 0) {
+			return; // FIX SpotlightBlendEmpty (see Brighten555)
+		}
 	}
-	for (int row = height; row != 0; --row) {
+	// Counted down after each one (do-while): a count of 0 or less wraps
+	// and walks 2^32 rows or columns.
+	unsigned row = static_cast<unsigned>(height);
+	do {
 		unsigned char const * strength = strengths;
 		unsigned short * pixel = pixels;
-		for (int column = width; column != 0; --column) {
+		unsigned column = static_cast<unsigned>(width);
+		do {
 			if (*strength != 0) {
 				*pixel = static_cast<unsigned short>(blend(*pixel, *strength));
 			}
 			++strength;
 			++pixel;
-		}
+		} while (--column != 0);
 		strengths += strengthPitch;
 		pixels = reinterpret_cast<unsigned short *>(reinterpret_cast<unsigned char *>(pixels) + pixelPitch);
-	}
+	} while (--row != 0);
 }
 
 // The table bodies: the entry's first three bytes, brightened, shifted
@@ -58,6 +66,10 @@ Words TableWords(unsigned char const * table, unsigned pixel, unsigned strength,
 void Brighten555(unsigned char const * strengths, unsigned short * pixels, int strengthPitch, int pixelPitch,
 	int width, int height)
 {
+	// FIX SpotlightBlendEmpty: the executable's blitters count the rows
+	// and columns down after each one (a do-while), so a width or height of
+	// 0 or less wraps and walks 2^32 past the blocks; this draws nothing
+	// then (all eight blitters).
 	Walk(strengths, pixels, strengthPitch, pixelPitch, width, height, [](unsigned pixel, unsigned strength) {
 		unsigned const red = Brighten((pixel >> 7) & 0xF8, strength);
 		unsigned const green = Brighten((pixel >> 2) & 0xF8, strength);

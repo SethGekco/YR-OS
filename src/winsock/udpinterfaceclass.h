@@ -105,10 +105,10 @@ public:
 	// opened, bound to port 1236 on every interface (false, every socket
 	// closed through slot 1, when that fails), lingers no more (SO_LINGER
 	// 0) and gets the socket options (Set_Socket_Options, directly); true.
-	// Deliberate guards: a failed gethostname looks up an empty name (the
-	// original reads its uninitialized buffer), and a failed
-	// gethostbyname leaves the list empty (the original reads through the
-	// null host).
+	// A failed gethostname looks up the uninitialized buffer as it is, and
+	// a failed gethostbyname reads h_addr_list through the null host (a
+	// fault), as the executable does (see FIX UDPHostNameUnset and
+	// UDPNoHostEntry).
 	bool Open_Socket(unsigned short socket) override;
 
 	// (?) Slot 16: the window procedure's share for the socket messages.
@@ -162,9 +162,9 @@ public:
 	// (?) Slot 26: a spare socket opened and bound to `port` (on every
 	// interface): false for port 0, for a port that has one already, when
 	// no socket is made, and when binding fails (that socket closed); else
-	// it is added and gets the socket options; true. Deliberate guard: a
-	// ninth is refused like a failed bind (the original writes past the
-	// eight). Named by behavior.
+	// it is added and gets the socket options; true. A ninth is written
+	// past the eight slots, as the executable does (see FIX
+	// UDPSpareSocketBound). Named by behavior.
 	virtual bool Open_Spare_Socket(unsigned short port);
 
 	// (?) Slot 27: the spare socket bound to `port` (not 0) closed and

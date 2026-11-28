@@ -34,6 +34,7 @@
 #include "mix/mixfileclass.h"
 #include "platform/time.h"
 #include "platform/wprintf.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
@@ -97,11 +98,14 @@ void Format(WideChar (&out)[N], WideChar const * format, ...)
 
 // A narrow string as the executable's swprintf reads it for %s, which
 // takes a wide string: the bytes paired into characters, low byte first.
-// Deliberate change: the copy ends with the narrow string (an odd length's
-// last byte paired with its terminator); the executable reads pairs until
-// it meets a zero pair, past the string into what follows it, which gives
-// the same text when the bytes after the terminator are zero (the names
-// live in zero-filled arrays).
+// Modelling: the copy ends with the narrow string (an odd length's last
+// byte paired with its terminator); the executable reads pairs until it
+// meets a zero pair, past the string into what follows it, which gives the
+// same text when the bytes after the terminator are zero, as they are
+// behind the executable's names (zero-filled arrays) and its armor names
+// (4-aligned in .rdata, zero padding behind each); this build's layout
+// puts other bytes there, so reading on would show text the game never
+// shows.
 template <std::size_t N>
 void Narrow_As_Wide(WideChar (&out)[N], char const * text)
 {
@@ -139,62 +143,109 @@ bool Is_Used_Up(int k)
 
 // A whole file read into a block of its own (CCFileClass, not the mix
 // cache): GetFileSize, operator new of that size, ReadBytes of the size
-// asked again. Deliberate change: the block is at least the 8 bytes of a
-// shape's header, the missing bytes zero (a missing file is a shape of 0
-// by 0 without frames); the executable reads the header from a block of
-// the file's size whatever it is.
+// asked again. The header is read from a block of the file's size
+// whatever it is: a missing file (size 0) leaves it outside the block.
 SHPStruct * Read_Shape(CCFileClass & file)
 {
 	int const size = file.GetFileSize(); // 0x473C00
-	std::size_t const bytes = size > 8 ? static_cast<std::size_t>(size) : 8u;
-	unsigned char * const block = new unsigned char[bytes]();
+	if constexpr (Fixes::Enabled) {
+		// FIX DropshipShapeHeaderFloor: the executable (Dropship_Loadout
+		// 0x4B6C30) allocates the file's size, so a missing or short file
+		// has its 8-byte shape header read from outside the block (heap
+		// garbage, which C++ cannot reproduce); this makes the block at
+		// least 8 bytes, zeroed (a missing file is a shape of 0 by 0 without
+		// frames).
+		std::size_t const bytes = size > 8 ? static_cast<std::size_t>(size) : 8u;
+		unsigned char * const block = new unsigned char[bytes]();
+		file.ReadBytes(block, file.GetFileSize()); // 0x473B10
+		return reinterpret_cast<SHPStruct *>(block);
+	}
+	unsigned char * const block = new unsigned char[static_cast<std::size_t>(size)]; // operator new (0x7C8E17), not zeroed
 	file.ReadBytes(block, file.GetFileSize()); // 0x473B10
 	return reinterpret_cast<SHPStruct *>(block);
 }
 
 void Free_Shape(SHPStruct * shape)
 {
-	// Deliberate change: the executable frees these blocks as arrays of
-	// SHPStruct (the count read from the word before the block, each
-	// element destroyed, 0x69E500), which they are not; here the plain
-	// blocks are freed.
+	// FIX DropshipShapeFree: the executable (Dropship_Loadout 0x4B6C30)
+	// frees these blocks as arrays of SHPStruct (delete[]: the count read
+	// from the heap's word before the block, 0x69E500 run on that many
+	// records from the block on, then the address 4 bytes before freed),
+	// which they are not; C++ cannot reproduce that walk over the heap's
+	// own words, so this frees the plain blocks, in both builds.
 	delete[] reinterpret_cast<unsigned char *>(shape);
 }
 
 // A surface of one byte a pixel over frame 0 of `shape`, as the executable
 // builds it in line (Surface::Surface 0x4AEC60 and Buffer::Buffer
 // 0x43AD00 under vtable 0x7E2070): the shape's width and height, the
-// frame's pixels as its buffer (not its own). Deliberate change: a null
-// shape gives an empty surface; the executable reads its header unchecked.
+// frame's pixels as its buffer (not its own). The header is read
+// unchecked (a null shape faults).
 Surface * Shape_Surface(SHPStruct * shape)
 {
-	if (shape == nullptr) {
-		return new BSurface(0, 0, 1, nullptr);
+	if constexpr (Fixes::Enabled) {
+		// FIX DropshipNullShape: the executable (Dropship_Loadout 0x4B6C30)
+		// reads the header of a null shape (Retrieve's answer for a missing
+		// file, a type without a cameo) unchecked, a fault; this gives an
+		// empty surface, and Width_Of, Height_Of and Frames_Of answer 0.
+		if (shape == nullptr) {
+			return new BSurface(0, 0, 1, nullptr);
+		}
 	}
 	return new BSurface(shape->Width, shape->Height, 1, shape->GetPixels(0)); // +0x02, +0x04; 0x69E740
 }
 
-// A shape's width, height and frame count. Deliberate change: 0 for a
-// null shape (Retrieve's answer for a missing file); the executable reads
-// the header unchecked.
-int Width_Of(SHPStruct const * shape) { return shape != nullptr ? shape->Width : 0; }
-int Height_Of(SHPStruct const * shape) { return shape != nullptr ? shape->Height : 0; }
-int Frames_Of(SHPStruct const * shape) { return shape != nullptr ? shape->Frames : 0; }
+// A shape's width, height and frame count, read unchecked (FIX
+// DropshipNullShape answers 0 for a null shape).
+int Width_Of(SHPStruct const * shape)
+{
+	if constexpr (Fixes::Enabled) {
+		if (shape == nullptr) { // FIX DropshipNullShape (as above)
+			return 0;
+		}
+	}
+	return shape->Width;
+}
+int Height_Of(SHPStruct const * shape)
+{
+	if constexpr (Fixes::Enabled) {
+		if (shape == nullptr) { // FIX DropshipNullShape (as above)
+			return 0;
+		}
+	}
+	return shape->Height;
+}
+int Frames_Of(SHPStruct const * shape)
+{
+	if constexpr (Fixes::Enabled) {
+		if (shape == nullptr) { // FIX DropshipNullShape (as above)
+			return 0;
+		}
+	}
+	return shape->Frames;
+}
 
 // The palette `name` into `palette` (memcpy of 0x300 bytes from the mix
 // cache's copy, 0x7CA090), then every component times four (shl 2, each
-// byte on its own). Deliberate change: a missing file leaves the palette
-// black, and a shorter one its missing entries; the executable copies
-// from null or past the file's block.
+// byte on its own). A missing file is copied from null, a shorter one
+// past its block.
 void Load_Palette(BytePalette & palette, char const * name)
 {
 	void const * const data = MixFileClass::Retrieve(name, false); // 0x5B40B0
-	palette = BytePalette{};
-	if (data != nullptr) {
-		CCFileClass file(name);
-		int const size = file.GetFileSize();
-		std::size_t const count = size < 0 ? 0u : size < 0x300 ? static_cast<std::size_t>(size) : 0x300u;
-		std::memcpy(static_cast<void *>(&palette), data, count);
+	if constexpr (Fixes::Enabled) {
+		// FIX DropshipPaletteMissing: the executable (Dropship_Loadout
+		// 0x4B6C30) copies the 0x300 bytes from null for a missing palette
+		// (a fault) and past the block of a shorter one; this leaves the
+		// palette black, and a shorter one's missing entries black.
+		palette = BytePalette{};
+		if (data != nullptr) {
+			CCFileClass file(name);
+			int const size = file.GetFileSize();
+			std::size_t const count = size < 0 ? 0u : size < 0x300 ? static_cast<std::size_t>(size) : 0x300u;
+			std::memcpy(static_cast<void *>(&palette), data, count);
+		}
+	} else {
+		std::memcpy(static_cast<void *>(&palette), data, 0x300); // 0x7CA090, unchecked
 	}
 	for (int i = 0; i < 256; ++i) {
 		ColorStruct & color = palette.Entries[i];
@@ -323,10 +374,16 @@ void Dropship_DrawUnitInfo(Surface * back, ConvertClass * convert, TechnoTypeCla
 	} else {
 		Format(armament, u"Armament: NONE"); // 0x820558
 	}
-	// Deliberate change: an armor outside the table reads as no name; the
-	// executable reads past the table.
+	// The armor's name from the table, indexed unchecked.
 	WideChar armor[64];
-	Narrow_As_Wide(text, type->Armor >= 0 && type->Armor < 11 ? ArmorNames[type->Armor] : ""); // +0x9C
+	if constexpr (Fixes::Enabled) {
+		// FIX DropshipArmorName: the executable reads the name pointer of
+		// an armor outside 0 to 10 past the table (0x7E5210: other data
+		// read as a pointer); this reads it as no name.
+		Narrow_As_Wide(text, type->Armor >= 0 && type->Armor < 11 ? ArmorNames[type->Armor] : ""); // +0x9C
+	} else {
+		Narrow_As_Wide(text, ArmorNames[type->Armor]); // +0x9C
+	}
 	Format(armor, u"Armor: %s", text);             // 0x820544
 
 	ColorScheme * const scheme = ColorScheme::Find(available ? "Green" : "Red", 1); // 0x82053C, 0x820538
@@ -346,15 +403,15 @@ void Dropship_DrawUnitInfo(Surface * back, ConvertClass * convert, TechnoTypeCla
 // strips step every 100 ms, the LOADOUT title every 250 ms, the pilot
 // every 150 ms, and the money counter moves every 50 ms.
 //
-// Deliberate changes, besides the ones the helpers above note: the
-// allocations use plain new, which does not answer null (the executable
-// faults on a null object at its first store, or stores a null alpha
-// buffer); a missing alpha buffer at the start saves an empty rectangle
-// (the executable reads its bounds unchecked); a drop ship count outside
-// 1 to 3 reads no background file (the executable reads a name pointer
-// outside the table) and puts the extra rows of slots at Y 0 past the
-// table (the executable reads past it); a LOADOUT shape without frames
-// stays at frame 0 (the executable divides by the count).
+// The executable reads the alpha buffer's bounds at the start unchecked,
+// takes the background's name for any drop ship count from its table
+// (outside 1 to 3 a word around it read as a name) and the slots' rows past
+// theirs for more than three, and divides by the LOADOUT shape's frame
+// count; FIX DropshipNoAlphaBuffer, DropshipCountBound and
+// DropshipTitleNoFrames in the body guard them. Modelling: the
+// allocations use plain new, which does not answer null (an exhausted
+// heap ends the game with std::bad_alloc where the executable faults on
+// the null object at its first store, or stores a null alpha buffer).
 //
 // gamemd 0x4B6C30 Dropship_Loadout() (?)
 void Dropship_Loadout()
@@ -375,7 +432,17 @@ void Dropship_Loadout()
 
 	// The background: read whole like the light strips, its file kept open
 	// to the end; a surface over its first frame.
-	CCFileClass backFile(dropships >= 1 && dropships <= 3 ? BackNames[dropships] : "");
+	char const * backName = BackNames[dropships]; // 0x820324, unchecked
+	if constexpr (Fixes::Enabled) {
+		// FIX DropshipCountBound: the executable reads the background's
+		// name pointer for a drop ship count outside 1 to 3 outside its
+		// table (0x820324: the bytes of the string before it for 0, the
+		// light strips' names after it), and the slots' rows for more than
+		// three past theirs (0x7E841C); this reads no file then and puts
+		// those rows at Y 0.
+		backName = dropships >= 1 && dropships <= 3 ? BackNames[dropships] : "";
+	}
+	CCFileClass backFile(backName);
 	SHPStruct * const back = Read_Shape(backFile);
 	Surface * const backSurface = Shape_Surface(back); // [0x54]
 
@@ -481,7 +548,10 @@ void Dropship_Loadout()
 			int const step = column * 66;
 			int const x = left + 0x35 + (step < 132 ? step : step - 132);
 			int const entry = 5 * (row + 3 * dropships - 3) + column;
-			int const y = top + (entry >= 0 && entry < 45 ? SlotY[entry] : 0);
+			int y = top + SlotY[entry]; // 0x7E841C, unchecked
+			if constexpr (Fixes::Enabled) {
+				y = top + (entry >= 0 && entry < 45 ? SlotY[entry] : 0); // FIX DropshipCountBound (as above)
+			}
 			ShapeButtonClass * const button = new ShapeButtonClass(id, nullptr, x, y, 0, 0, false);
 			button->Drawer = FileSystem::CAMEO_PAL;
 			buttons[id - 1] = button;
@@ -514,7 +584,17 @@ void Dropship_Loadout()
 	DynamicVectorClass<TechnoTypeClass *> chosen(0, nullptr); // [0xCC]
 
 	// The alpha buffer becomes the hidden surface's size for the screen.
-	RectangleStruct const saved = ABuffer::Instance != nullptr ? ABuffer::Instance->Bounds : RectangleStruct{0, 0, 0, 0};
+	RectangleStruct saved{0, 0, 0, 0};
+	if constexpr (Fixes::Enabled) {
+		// FIX DropshipNoAlphaBuffer: the executable reads the bounds of a
+		// missing alpha buffer (0x87E8A4 null) unchecked, a fault; this
+		// saves an empty rectangle then.
+		if (ABuffer::Instance != nullptr) {
+			saved = ABuffer::Instance->Bounds;
+		}
+	} else {
+		saved = ABuffer::Instance->Bounds; // +0x00, unchecked
+	}
 	WWMouseClass::Instance->HideCursor(); // 0x887640, slot 3
 	if (ABuffer::Instance != nullptr) {   // 0x87E8A4
 		ABuffer * const old = ABuffer::Instance;
@@ -861,8 +941,16 @@ void Dropship_Loadout()
 
 		// The LOADOUT title: a frame every 250 ms, round and round.
 		int const titleFrames = Frames_Of(loadout);
-		unsigned const title = titleFrames != 0
-			? (Platform_TimeGetTime() - loadoutStart) / 250u % static_cast<unsigned>(titleFrames) : 0u;
+		unsigned title = 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX DropshipTitleNoFrames: the executable divides by the
+			// LOADOUT shape's frame count (a divide fault for none); this
+			// stays at frame 0 then.
+			title = titleFrames != 0
+				? (Platform_TimeGetTime() - loadoutStart) / 250u % static_cast<unsigned>(titleFrames) : 0u;
+		} else {
+			title = (Platform_TimeGetTime() - loadoutStart) / 250u % static_cast<unsigned>(titleFrames);
+		}
 		if (title != loadoutFrame) {
 			loadoutFrame = title;
 			Draw_Shape(dropshipConvert, loadout, static_cast<int>(title),

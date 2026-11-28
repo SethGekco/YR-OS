@@ -1,4 +1,5 @@
 #include "file/bufferiofileclass.h"
+#include "runtime/fixes.h"
 
 #include <cstddef>
 #include <cstring>
@@ -176,11 +177,17 @@ bool BufferIOFileClass::Cache(int size, void * buffer)
 	if (buffer != nullptr) {
 		Buffer = buffer;
 	} else {
-		// Deliberate change: the original's block is uninitialized, and
-		// ReadBytes can copy bytes of it the file never filled; zero here.
+		// The block is not initialized: ReadBytes can copy bytes of it the
+		// file never filled.
 		Buffer = ::operator new(static_cast<std::size_t>(BufferSize), std::nothrow);
-		if (Buffer != nullptr) {
-			std::memset(Buffer, 0, static_cast<std::size_t>(BufferSize));
+		if constexpr (Fixes::Enabled) {
+			// FIX BufferIOZeroBlock: the executable leaves its block
+			// uninitialized, so ReadBytes can hand out heap garbage the file
+			// never filled (C++ cannot reproduce those bytes); this zeroes
+			// it.
+			if (Buffer != nullptr) {
+				std::memset(Buffer, 0, static_cast<std::size_t>(BufferSize));
+			}
 		}
 	}
 	if (Buffer == nullptr) {
@@ -421,9 +428,16 @@ int BufferIOFileClass::ReadBytes(void * buffer, int count)
 	} else if (BufferAccess == static_cast<int>(FileAccessMode::Write)) {
 		CDCheck(ErrorAccess, false, nullptr); // slot 16
 	} else {
-		// Deliberate change: a negative count never ends the original's
-		// loop (it copies backwards until it faults); nothing is read here.
-		while (count > 0) {
+		// A negative count never ends the loop (the copy of a negative
+		// count faults).
+		while (count != 0) {
+			if constexpr (Fixes::Enabled) {
+				// FIX BufferIONegativeRead: the executable's loop runs on a
+				// negative count (its copy faults); this reads nothing.
+				if (count < 0) {
+					break;
+				}
+			}
 			int chunk = BufferSize - BufferPos;
 			if (count < chunk) {
 				chunk = count;
@@ -464,8 +478,15 @@ int BufferIOFileClass::WriteBytes(void const * buffer, int count)
 	} else if (BufferAccess == static_cast<int>(FileAccessMode::Read)) {
 		CDCheck(ErrorAccess, false, nullptr); // slot 16
 	} else {
-		// Deliberate change: a negative count writes nothing (see ReadBytes).
-		while (count > 0) {
+		// A negative count never ends the loop, as in ReadBytes.
+		while (count != 0) {
+			if constexpr (Fixes::Enabled) {
+				// FIX BufferIONegativeWrite: the executable's loop runs on a
+				// negative count (its copy faults); this writes nothing.
+				if (count < 0) {
+					break;
+				}
+			}
 			int chunk = BufferSize - BufferPos;
 			if (count < chunk) {
 				chunk = count;

@@ -18,6 +18,7 @@
 #include "game/globals.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <vector>
@@ -160,7 +161,10 @@ int main()
 
 		Check("GetZGradient without a locomotor", foot.GetZGradient() == 2);
 		CoordStruct const to{1, 2, 3};
-		Check("MoveTo without a locomotor (deliberate change)", !foot.MoveTo(&to));
+		if constexpr (Fixes::Enabled) {
+			// FIX FootMoveNoLocomotor: the executable raises E_POINTER.
+			Check("MoveTo without a locomotor", !foot.MoveTo(&to));
+		}
 		RecordingLocomotor locomotor;
 		foot.Locomotor = &locomotor;
 		Check("GetZGradient from the locomotor", foot.GetZGradient() == 5);

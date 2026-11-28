@@ -17,6 +17,7 @@
 #include "platform/ddrawpalette.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "w13s_ddraw.h"
 
 #include <cstdio>
@@ -227,14 +228,19 @@ void TestReport()
 		&& Handled.size() == 1);
 }
 
+// Without a DirectDraw object the executable calls CreateSurface through
+// null (a fault): only FIX PrimaryNoDirectDraw answers null.
 void TestNoDirectDraw()
 {
-	Reset();
-	Platform::DirectDraw = nullptr;
-	DSurface * back = reinterpret_cast<DSurface *>(1);
-	Check("no DirectDraw: null", DSurface::Create_Primary(&back) == nullptr);
-	Check("no DirectDraw: nothing more", back == reinterpret_cast<DSurface *>(1) && Boxes.empty()
-		&& !Game::CanStretchBlit && !DSurface::AllowSoftwareBlitFills);
+	if constexpr (Fixes::Enabled) {
+		// FIX PrimaryNoDirectDraw
+		Reset();
+		Platform::DirectDraw = nullptr;
+		DSurface * back = reinterpret_cast<DSurface *>(1);
+		Check("no DirectDraw: null", DSurface::Create_Primary(&back) == nullptr);
+		Check("no DirectDraw: nothing more", back == reinterpret_cast<DSurface *>(1) && Boxes.empty()
+			&& !Game::CanStretchBlit && !DSurface::AllowSoftwareBlitFills);
+	}
 }
 
 void TestCreateFails()

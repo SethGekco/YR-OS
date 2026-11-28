@@ -5,6 +5,7 @@
 // block built all zero and owned. The vector's flags: IsInitialized set
 // in every case.
 #include "map/waypointpathclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 
@@ -39,7 +40,10 @@ int main()
 		Check("empty: no storage", empty.Items == nullptr && empty.Capacity == 0 && empty.IsInitialized
 			&& !empty.IsAllocated);
 	}
-	{
+	if constexpr (Fixes::Enabled) {
+		// FIX WaypointBufferCookie: by default the count goes in the
+		// caller's first 4 bytes and the elements after it (checked in
+		// w16u_waypointcap_test).
 		WaypointClass buffer[3] = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}};
 		VectorClass<WaypointClass> lent(3, buffer);
 		Check("buffer: kept, built all zero, not owned", lent.Items == buffer && lent.Capacity == 3

@@ -11,6 +11,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "lighting/lightconvertclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 
 // gamemd 0x47BDB0 CellClass::GetColour(bool *, bool) (?)
 unsigned CellClass::GetColour(bool * flag, bool terrainOnly)
@@ -146,12 +147,18 @@ void CellClass::GetRadarColors(ColorStruct * left, ColorStruct * right)
 	// The ground: the tile's variant as GetColour picks it.
 	ColorStruct const missing{0x3C, 0x3C, 0x3C};
 	int const listed = tileIndex == 0xFFFF ? IsometricTileTypeClass::ClearTile : tileIndex; // 0xAA10B0
-	// Deliberate change: a tile index outside the array (the executable
-	// reads whatever lies there) shows as a missing piece.
-	if (listed < 0 || listed >= IsometricTileTypeClass::Array.Count) {
-		*left = missing;
-		*right = missing;
-		return;
+	// The executable reads the tile at the index unchecked.
+	if constexpr (Fixes::Enabled) {
+		// FIX CellRadarColorBadTile: the executable reads the tile type at
+		// a tile index outside IsometricTileTypeClass::Array (whatever lies
+		// there), the piece through a tile with no file (null) and a piece
+		// past the file's cells (garbage; C++ cannot reproduce the file's
+		// bytes there); this shows each as a missing piece.
+		if (listed < 0 || listed >= IsometricTileTypeClass::Array.Count) {
+			*left = missing;
+			*right = missing;
+			return;
+		}
 	}
 	IsometricTileTypeClass * const tile = IsometricTileTypeClass::Array.Items[listed]; // 0xA8ED2C
 	int variant = 0;
@@ -168,12 +175,19 @@ void CellClass::GetRadarColors(ColorStruct * left, ColorStruct * right)
 	if (shown->Image == nullptr && shown->DemandLoad) { // +0xA4, +0x2F4
 		shown->HasTileFile();
 	}
-	// Deliberate change: no file (the executable reads the piece through
-	// null) or a piece past the file's cells shows as a missing piece.
-	IsoTileFile const * const file = reinterpret_cast<IsoTileFile const *>(shown->Image);
-	int const piece = static_cast<unsigned char>(SubTileIndex);
-	IsoTileCellImage const * const cell
-		= file != nullptr && piece < file->CellsAcross * file->CellsDown ? file->Cell(piece) : nullptr;
+	// The piece is read through the file unchecked (through null without
+	// one, past the cells for a piece the file lacks); a null piece is a
+	// missing one.
+	IsoTileFile const * const file = reinterpret_cast<IsoTileFile const *>(shown->Image); // +0xA4
+	int const piece = static_cast<unsigned char>(SubTileIndex); // +0x11A
+	IsoTileCellImage const * cell = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX CellRadarColorBadTile (as above): no file, or a piece past
+		// the file's cells, is a missing piece.
+		cell = file != nullptr && piece < file->CellsAcross * file->CellsDown ? file->Cell(piece) : nullptr;
+	} else {
+		cell = file->Cell(piece); // +0x10 + piece * 4, unchecked
+	}
 	if (cell == nullptr) {
 		*left = missing;
 		*right = missing;

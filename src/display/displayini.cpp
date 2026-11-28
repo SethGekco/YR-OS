@@ -14,6 +14,7 @@
 #include "platform/stricmp.h"
 #include "radar/radarclass.h"
 #include "runtime/bufferstraw.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "smudge/smudgetypeclass.h"
@@ -119,9 +120,13 @@ void DisplayClass::LoadFromINI(CCINIClass & ini)
 	ScenarioClass::Instance->View2 = ScenarioClass::Instance->View3;   // +0x3492
 	ScenarioClass::Instance->View1 = ScenarioClass::Instance->View2;   // +0x348E
 	CoordStruct const centre{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
-	// Deliberate guard: the original calls through the view's pointer
-	// unchecked (0x887324; a null one faults); without a view nothing moves.
-	if (TacticalClass::Instance != nullptr) {
+	// The original calls through the view's pointer unchecked (0x887324).
+	bool view = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX DisplayIniNoView: the executable calls through a null view pointer (0x887324) and faults; this moves nothing without a view.
+		view = TacticalClass::Instance != nullptr;
+	}
+	if (view) {
 		TacticalClass::Instance->SetTacticalPosition(&centre); // 0x6D6070
 	}
 

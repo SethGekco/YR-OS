@@ -170,17 +170,19 @@ public:
 	// Game::CallBack runs before a set whenever the system clock's
 	// countdown (four ticks) has run out.
 	//
-	// Deliberate changes: a null first entry of Array (the original loops
-	// for ever) is taken out; a theater outside 0 to 5 (the original reads
-	// beside the theater table) names its files with empty theater parts;
-	// SetStarts takes at most 256 sets and ShadowCasterSets 5 (the
-	// original writes on past both), and a MarbleMadness or
-	// NonMarbleMadness outside 0 to 255 is left as it is (the original
-	// reads beside the table); a tile file the archives hold is used
-	// through a host block (see IsoTileFile, LoadTileFile) made once per
-	// file and kept, where the original turns the archive's own offsets
-	// into pointers in place; a file shorter than its header or its table
-	// gives no image.
+	// As in the executable, a null first entry of Array is passed over for
+	// ever (FIX IsoTileLoadNullEntry: taken out); a theater outside 0 to 5
+	// reads beside the theater table (FIX IsoTileTheaterBound: empty
+	// theater parts); SetStarts and ShadowCasterSets are written on past
+	// 256 and 5 places (FIX IsoTileSetStartsBound, IsoTileCasterSetsBound),
+	// and a MarbleMadness or NonMarbleMadness outside 0 to 255 reads beside
+	// the table (FIX IsoTileMarbleMadnessBound: left as it is). Modelling:
+	// a tile file the archives hold is used through a host block (see
+	// IsoTileFile, LoadTileFile) made once per file and kept, where the
+	// original turns the archive's own offsets into pointers in place (the
+	// host's pointers are wider than the offsets); a file shorter than its
+	// header or its table is read past its end (FIX IsoTileFileBounds: no
+	// image).
 	static void LoadTiles(int theater, bool demandLoad);
 
 	// The destructor (slot 8, the deleting variant 0x54A170 around the
@@ -277,10 +279,11 @@ public:
 	// low bytes the loader kept), ended by (0x7FFF, 0x7FFF); one static
 	// list (0xAA0E3C) shared by every tile type. The file comes through
 	// slot 39 (read when the type loads on demand). `includeBib` is not
-	// read. Deliberate changes: without a file the original reads through
-	// the null pointer (the list is just the end mark here), and the list
-	// holds at most 119 cells and the mark (the original's static has 120
-	// places before the next global, 0xAA101C, and writes on past them).
+	// read. Without a file the executable reads through the null pointer,
+	// and it writes on past the static's 120 places (before the next
+	// global, 0xAA101C) for a tile of more cells (FIX
+	// IsoTileFoundationBound: just the end mark without a file, at most
+	// 119 cells and the mark).
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
 	// The saved image (see AbstractClass::Pack_Image): ObjectTypeClass's,
@@ -404,12 +407,14 @@ public:
 	// pointer, although every reader goes by the product of the full
 	// counts; an offset of 0 is no cell.
 	//
-	// Deliberate changes, where the original reads or points outside its
-	// block: a file that ends before its header (16 bytes) or its table of
-	// offsets does, or whose counts multiply to less than 0, leaves no
-	// image; a cell whose 0x34 bytes of header do not lie in the file, and
-	// a cell beyond the low bytes' product, is absent (null) instead of a
-	// pointer to wherever its offset leads.
+	// As in the executable, a file that ends before its header (16 bytes)
+	// or its table of offsets is read past its end (the bytes there left
+	// uninitialized), a cell's offset becomes a pointer to wherever it
+	// leads, and a cell beyond the low bytes' product keeps its offset as
+	// the pointer (FIX IsoTileFileBounds: no image for such a file or for
+	// counts that multiply to less than 0, and no cell whose 0x34 bytes of
+	// header do not lie in the file or that lies beyond the low bytes'
+	// product).
 	int LoadTileFile();
 
 	// (?) Frees the blocks of CellColors, empties it and fills it again
@@ -456,8 +461,8 @@ public:
 	// system clock's countdown (one tick, then four) runs out. Logs the
 	// files read and their size in Kb (Debug::Log). Named by behavior.
 	//
-	// Deliberate change: a negative tile index (the original reads
-	// before the array) is the clear tile's, like one past it.
+	// A negative tile index reads before the array, as in the executable
+	// (FIX IsoTileMapTileNegative: the clear tile's, like one past it).
 	static void LoadMapTiles(bool all, bool rmg);
 
 	// (?) Every tile's use count (unknown_308), along every chain, back
@@ -466,12 +471,12 @@ public:
 
 	// (?) The two pixel values (first colour, second colour) of cell
 	// `subTile` at brightness step `level`, in CellColors; the file is
-	// read first as in HasTileFile. The original checks nothing and hands
-	// out `block + 4 * level` whatever the block and the level; null here
-	// where that points outside a block: no such entry, a cell the tile
-	// does not have, a level outside 0 to 12 (the callers pass
-	// CellClass::Level, so levels 13 and 14 read behind the block in the
-	// original). Named by behavior.
+	// read first as in HasTileFile. Nothing is checked: `block + 4 *
+	// level` is handed out whatever the block and the level (the callers
+	// pass CellClass::Level, so levels 13 and 14 read behind the block).
+	// (FIX IsoTileCellColorsBound: null where that points outside a
+	// block: no such entry, a cell the tile does not have, a level outside
+	// 0 to 12.) Named by behavior.
 	unsigned short const * GetCellColors(int subTile, int level);
 
 	// (?) What the tile file says about cell `subTile` of the tile (the
@@ -498,8 +503,9 @@ public:
 	// (?) The tile `variant` steps along the NextVariant chain from this
 	// one; a step count of VariantCount or more is first taken modulo
 	// VariantCount. The chain is not checked: a null link is followed.
-	// Deliberate change: with VariantCount 0 (a division fault in the
-	// executable) the count is used as it is. Named by behavior.
+	// With VariantCount 0 the executable divides by zero (FIX
+	// IsoTileVariantNoCount: the count is used as it is). Named by
+	// behavior.
 	IsometricTileTypeClass * GetVariant(int variant);
 
 	// (?) For a tile of a ShadowCaster set: the cells, as offsets from a
@@ -564,9 +570,9 @@ public:
 	// and when it names a frame: frame - 1 of the shape at (`x` + the
 	// entry's x + 30, `y` + the entry's y + 15), moved by the view's corner
 	// and made relative to `clip`'s corner, flags 0x4601, depth adjust
-	// `zAdjust`, through the first LightConvertClass. Deliberate change:
-	// with no LightConvertClass at all (the executable reads the first
-	// place of the empty vector) nothing is drawn. Named by behavior.
+	// `zAdjust`, through the first LightConvertClass, read unchecked: with
+	// none at all the first place of the empty vector (FIX
+	// IsoTileShadowNoConvert: nothing is drawn). Named by behavior.
 	void DrawCliffShadow(int subTile, Surface * surface, int x, int y, RectangleStruct clip, int zAdjust) const;
 
 	// (?) The cliff shadows' shape, C_SHADOW.SHP as the tile loader

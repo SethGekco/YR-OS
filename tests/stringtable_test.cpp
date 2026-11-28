@@ -4,6 +4,7 @@
 // VERIFIES 0x734E60 (StringTable::LoadString), 0x734D30 (StringTable::Unload)
 // and 0x734FD0 (StringTable::GetIsLoaded) on a string table built in memory.
 // Expected values worked out by hand from the pseudocode.
+#include "runtime/fixes.h"
 #include "text/stringtable.h"
 
 #include <cstdio>
@@ -122,16 +123,19 @@ int main()
 	Check("missing is not case folded", WideEquals(StringTable::LoadString("nope", nullptr, "test", 10), u"MISSING:'nope'"));
 	// A high byte widens as the C locale does.
 	Check("high byte widened", StringTable::LoadString("\xE9", nullptr, "test", 11)[9] == 0xE9);
-	// A label too long for the block is cut (the original overflows).
-	char longLabel[300];
-	std::memset(longLabel, 'a', sizeof(longLabel) - 1);
-	longLabel[sizeof(longLabel) - 1] = 0;
-	WideChar const * cut = StringTable::LoadString(longLabel, nullptr, "test", 12);
-	std::size_t cutLength = 0;
-	while (cut[cutLength] != 0) {
-		++cutLength;
+	if constexpr (Fixes::Enabled) {
+		// A label too long for the block is cut (FIX
+		// StringTableMissingLabelBound: the executable writes past it).
+		char longLabel[300];
+		std::memset(longLabel, 'a', sizeof(longLabel) - 1);
+		longLabel[sizeof(longLabel) - 1] = 0;
+		WideChar const * cut = StringTable::LoadString(longLabel, nullptr, "test", 12);
+		std::size_t cutLength = 0;
+		while (cut[cutLength] != 0) {
+			++cutLength;
+		}
+		Check("long label cut to the block", cutLength == 0x101 && cut[0x100] == u'\'');
 	}
-	Check("long label cut to the block", cutLength == 0x101 && cut[0x100] == u'\'');
 
 	// Unload frees everything and leaves the counts.
 	StringTable::Unload();

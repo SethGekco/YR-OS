@@ -382,6 +382,7 @@ void AnimClass::SetOwnerHouse(HouseClass * house)
 #include "particle/particlesystemclass.h"
 #include "particle/particletypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
@@ -400,19 +401,9 @@ int Abs_Draw(int draw)
 	return static_cast<int>((static_cast<unsigned>(draw) ^ static_cast<unsigned>(sign)) - static_cast<unsigned>(sign));
 }
 
-// `value % divisor` as idiv gives it. Deliberate change: a divisor of 0
-// (a velocity range below one half, which stops the executable with a
-// division fault) gives 0.
-int Remainder(int value, int divisor)
-{
-	if (divisor == 0) {
-		return 0;
-	}
-	if (divisor == -1) {
-		return 0; // the one quotient idiv cannot hold aside, every remainder by -1 is 0
-	}
-	return value % divisor;
-}
+// `value % divisor` as idiv gives it (defined after the constructor, the
+// function its fix is listed under).
+int Remainder(int value, int divisor);
 
 // The gravity both tumbles are started with: the double 0x3FF6666660000000
 // (the float 1.4 widened).
@@ -633,6 +624,26 @@ AnimClass::AnimClass(AnimTypeClass * type, CoordStruct const & coords, int loopD
 		Start();
 	}
 }
+
+namespace {
+
+// `value % divisor` as idiv gives it: a divisor of 0 (a velocity range
+// below one half) stops the executable with a division fault, and so does
+// the most negative draw by -1.
+int Remainder(int value, int divisor)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX AnimVelocityRangeZero: the executable divides by a velocity
+		// range of 0 (idiv, a division fault), or the most negative draw by
+		// -1; this answers 0 for both.
+		if (divisor == 0 || divisor == -1) {
+			return 0;
+		}
+	}
+	return value % divisor;
+}
+
+} // namespace
 
 // gamemd 0x425530 AnimClass::Limbo()
 bool AnimClass::Limbo()

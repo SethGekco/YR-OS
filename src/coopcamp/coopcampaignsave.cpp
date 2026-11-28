@@ -10,6 +10,7 @@
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
@@ -25,12 +26,25 @@ char CoopCampaignClass::DecodedName[0x400] = {}; // 0x89F118
 
 namespace {
 
-// isalnum (0x7C9A31) in the C locale. For a byte of 0x80 or more the
-// executable passes a negative number, which indexes its table before its
-// start (other data of the C library); here such a byte is neither
-// (deliberate).
+// isalnum (0x7C9A31) in the C locale (its table at 0x87C59A, mask 0x107).
+// For a byte of 0x80 or more the executable passes a negative number,
+// which indexes the table before its start: the 128 words before it are
+// other data of the C library (float constants and function pointers, six
+// of them set at start-up by 0x7C8F5E). Their answers, one per byte 0x80
+// to 0xFF ('1' when the word has a bit of 0x107), computed by a small
+// Python model from the executable's image with the start-up writes (the
+// pointers 0x87C4D0 to 0x87C4E4 and the table pointers 0x87C590, 0x87C594)
+// applied: 74 of the 128 bytes count as letters or digits and are copied
+// as they are.
 bool IsLetterOrDigit(char c)
 {
+	static char const HighAnswers[] = "11111111101111111111111010101111111110100000000100001111110001111111"
+	                                  "000110000011111111110000000111111000100000101000010000011110";
+	static_assert(sizeof(HighAnswers) == 129);
+	unsigned char const byte = static_cast<unsigned char>(c);
+	if (byte >= 0x80) {
+		return HighAnswers[byte - 0x80] == '1';
+	}
 	return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 }
 
@@ -49,9 +63,12 @@ unsigned char HexValue(char c)
 	return 0;
 }
 
-// The decoding SetCampaignInfo does in line (twice) into DecodedName,
-// copied into `field` (cut to 19 characters, deliberate).
-void DecodeInto(char (&field)[0x14], char const * text)
+// The decoding SetCampaignInfo does in line (twice) into DecodedName
+// (0x400 bytes, unbounded in the executable), copied into `field` with
+// strcpy in line (unbounded: a longer name runs on over the next fields).
+// `bounded` (FIX CoopDecodeNameBound in SetCampaignInfo) stops the
+// decoding at 0x3FF bytes and cuts the copy to 19 characters.
+void DecodeInto(char (&field)[0x14], char const * text, bool bounded)
 {
 	if (text == nullptr) {
 		field[0] = '\0';
@@ -60,7 +77,7 @@ void DecodeInto(char (&field)[0x14], char const * text)
 	char * const out = CoopCampaignClass::DecodedName;
 	std::size_t at = 0;
 	char const * p = text;
-	while (*p != '\0' && at < sizeof(CoopCampaignClass::DecodedName) - 1) { // the bound is deliberate
+	while (*p != '\0' && (!bounded || at < sizeof(CoopCampaignClass::DecodedName) - 1)) {
 		char const * last = p;
 		if (*p == '=') {
 			if (p[1] == '\0') {
@@ -80,18 +97,34 @@ void DecodeInto(char (&field)[0x14], char const * text)
 		p = last + 1;
 	}
 	out[at] = '\0';
-	std::strncpy(field, out, sizeof(field) - 1); // a strcpy in the executable
-	field[sizeof(field) - 1] = '\0';
+	if (bounded) {
+		std::strncpy(field, out, sizeof(field) - 1);
+		field[sizeof(field) - 1] = '\0';
+		return;
+	}
+	std::strcpy(field, out); // unbounded, in line
 }
 
 // The players' section of coopsave.ini: the two names encoded one after
-// the other (the executable copies them into a buffer of 100 or 92 bytes;
-// here the section has room for both).
+// the other, copied (strcpy, then strcat, in line) into a stack buffer of
+// `Size` bytes (100, or 92 in SaveProgress), unbounded: two long encoded
+// names run past it on the executable's stack.
+template<std::size_t Size>
 std::string SectionName(CoopCampaignClass const & campaign)
 {
-	std::string section = CoopCampaignClass::EncodeName(campaign.Player1Name);
-	section += CoopCampaignClass::EncodeName(campaign.Player2Name);
-	return section;
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopSectionNameBound: the executable copies the two encoded
+		// names into a stack buffer of 100 (or 92) bytes unbounded (past it
+		// for long names, over its other locals); this gives the section
+		// room for both.
+		std::string section = CoopCampaignClass::EncodeName(campaign.Player1Name);
+		section += CoopCampaignClass::EncodeName(campaign.Player2Name);
+		return section;
+	}
+	char buffer[Size];
+	std::strcpy(buffer, CoopCampaignClass::EncodeName(campaign.Player1Name)); // unbounded
+	std::strcat(buffer, CoopCampaignClass::EncodeName(campaign.Player2Name)); // unbounded
+	return buffer;
 }
 
 // The scenario's elapsed time in system ticks: the ticks gathered, plus
@@ -151,13 +184,28 @@ void CoopCampaignClass::GetPlayerScore(CoopPlayerScore * record, bool second)
 			continue;
 		}
 		record->Winner = 0; // +0x2C
-		// wcscpy (0x7CA489) of the UIName (+0x1602A); cut, see the header.
-		std::size_t length = 0;
-		while (length < 0x13 && house->UIName[length] != 0) {
-			record->Name[length] = house->UIName[length];
-			++length;
+		// wcscpy (0x7CA489) of the UIName (+0x1602A, 21 units) into the 20
+		// of Name, unbounded: a name of 20 characters puts its terminator
+		// on the low half of ColorScheme (+0x28), which is written below,
+		// so such a Name is left unterminated.
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopScoreNameBound: the executable wcscpy's the house's
+			// UIName unbounded into the record's 20-unit Name (a name of 20
+			// characters runs its terminator onto ColorScheme, then
+			// overwritten); this cuts it to 19 characters.
+			std::size_t length = 0;
+			while (length < 0x13 && house->UIName[length] != 0) {
+				record->Name[length] = house->UIName[length];
+				++length;
+			}
+			record->Name[length] = 0;
+		} else {
+			WideChar * const out = record->Name;
+			std::size_t at = 0;
+			while ((out[at] = house->UIName[at]) != 0) { // unbounded, as wcscpy
+				++at;
+			}
 		}
-		record->Name[length] = 0;
 		record->Lost = 0;
 		record->Kills = 0;
 		record->Built = 0;
@@ -170,7 +218,19 @@ void CoopCampaignClass::GetPlayerScore(CoopPlayerScore * record, bool second)
 		for (int killed : house->KilledUnitsOfHouses) { // +0x53E4, 20
 			kills += killed;
 		}
-		for (int j = 0; j < count && j < 20; ++j) { // +0x5438; see the header
+		// As many of KilledBuildingsOfHouses (+0x5438, 20) as there are
+		// houses, unbounded: past 20 the executable reads on into
+		// TotalKilledBuildings (+0x5488) and the fields after it.
+		for (int j = 0; j < count; ++j) {
+			if constexpr (Fixes::Enabled) {
+				// FIX CoopScoreKillsBound: the executable adds as many of
+				// the 20 KilledBuildingsOfHouses as there are houses
+				// (reading the fields after them for more than 20 houses);
+				// this stops at 20.
+				if (j >= 20) {
+					break;
+				}
+			}
 			kills += house->KilledBuildingsOfHouses[j];
 		}
 		record->Kills = kills;
@@ -238,9 +298,23 @@ bool CoopCampaignClass::GetScores(DynamicVectorClass<CoopPlayerScore *> * list, 
 		delete list->Items[0]; // 0x7C8B3D
 		list->RemoveItem(0); // in line
 	}
-	CoopPlayerScore * a = new CoopPlayerScore{}; // 0x70 bytes, not cleared in the executable
+	// Two blocks of 0x70 bytes (operator new 0x7C8E17), not cleared: the
+	// words GetPlayerScore does not write (and all of a record for which it
+	// finds no house) keep what the heap held.
+	CoopPlayerScore * a = nullptr;
+	CoopPlayerScore * b = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopScoresUncleared: the executable leaves the two new
+		// records uncleared, so the words GetPlayerScore does not write are
+		// the heap's garbage (C++ cannot reproduce it; the default build
+		// leaves them uninitialized); this zeroes them first.
+		a = new CoopPlayerScore{};
+		b = new CoopPlayerScore{};
+	} else {
+		a = static_cast<CoopPlayerScore *>(::operator new(sizeof(CoopPlayerScore))); // uncleared
+		b = static_cast<CoopPlayerScore *>(::operator new(sizeof(CoopPlayerScore)));
+	}
 	GetPlayerScore(a, false);
-	CoopPlayerScore * b = new CoopPlayerScore{};
 	GetPlayerScore(b, true);
 	if (std::strcmp(Player1Name, WideToCharRing(a->Name)) != 0) {
 		std::swap(a, b);
@@ -265,7 +339,7 @@ bool CoopCampaignClass::LoadProgress()
 	if (Player1Name[0] == '\0' || Player2Name[0] == '\0') {
 		return false;
 	}
-	std::string const name = SectionName(*this);
+	std::string const name = SectionName<100>(*this);
 	char const * const section = name.c_str();
 	CCFileClass file("coopsave.ini"); // 0x4739F0; 0x81F0F8
 	CCINIClass ini;
@@ -330,7 +404,7 @@ bool CoopCampaignClass::SaveProgress()
 	CCINIClass ini;
 	ini.ReadCCFile(&in, false, false); // its answer not looked at
 	in.Close(); // 0x473CE0
-	std::string const name = SectionName(*this);
+	std::string const name = SectionName<92>(*this);
 	char const * const section = name.c_str();
 	CCFileClass out; // 0x473A80
 	out.SetFileName("coopsave.ini"); // slot 2
@@ -340,8 +414,13 @@ bool CoopCampaignClass::SaveProgress()
 	ini.WriteInteger(section, "CampaignType", CampaignIndex, 0);
 	int const maps = static_cast<signed char>(entry.MapCount);
 	for (int i = 0; i < maps; ++i) {
-		if (Maps == nullptr || i >= MapCount) {
-			break; // the bound is deliberate (see the header)
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopSaveMapsBound: the executable writes as many maps as
+			// the campaign's entry has, reading the map list unchecked (null
+			// or past its MapCount names); this stops at the list's end.
+			if (Maps == nullptr || i >= MapCount) {
+				break;
+			}
 		}
 		char key[0x20];
 		std::snprintf(key, sizeof(key), "Map%d", i + 1);
@@ -353,8 +432,16 @@ bool CoopCampaignClass::SaveProgress()
 		ini.WriteInteger(section, "Color1", players.Items[0]->GetColor(), 0); // 0x696F20
 	}
 	AISlotsStruct const & slots = SessionClass::Instance.Config.AISlots; // Countries at 0xA8B29C
-	for (int i = 1; i < players.Count && i < 8; ++i) { // the lobby holds 8 at most
-		if (slots.Countries[i] == -1) {
+	for (int i = 1; i < players.Count; ++i) {
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopSaveHouse2Bound: the executable reads the slot
+			// countries (0xA8B2A0 on) for as many players as the lobby lists,
+			// past the 8 for more; this stops at 8.
+			if (i >= 8) {
+				break;
+			}
+		}
+		if (slots.Countries[i] == -1) { // unchecked past 8
 			ini.WriteHouseType(section, "House2", players.Items[i]->GetCountry());
 			ini.WriteInteger(section, "Color2", players.Items[i]->GetColor(), 0);
 			break;
@@ -427,21 +514,37 @@ bool CoopCampaignClass::SetCampaignInfo(int index, DynamicVectorClass<int> const
 	for (int i = 0; i < count; ++i) {
 		Maps[i] = new char[0x104];
 		// The name at (map x 3 + choice) of the campaign's block: a choice
-		// outside 0 .. 2 reads a neighbouring map's names. One past the
-		// block, which the executable reads all the same, gives an empty
-		// name here (deliberate).
+		// outside 0 .. 2 reads a neighbouring map's names; one past the
+		// block is read all the same.
 		long long const flat = static_cast<long long>(i) * 3 + choices.Items[i];
-		if (flat >= 0 && flat < static_cast<long long>(count) * 3) {
-			std::strncpy(Maps[i], entry.Maps[flat / 3][flat % 3], 0x103);
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopMapChoiceBound: the executable copies the name at
+			// map x 3 + choice of the campaign's block unchecked (past the
+			// block for a choice that leads out of it: whatever the heap
+			// holds there, which C++ cannot reproduce); this gives an empty
+			// name for such a choice.
+			if (flat >= 0 && flat < static_cast<long long>(count) * 3) {
+				std::strncpy(Maps[i], entry.Maps[flat / 3][flat % 3], 0x103);
+			} else {
+				Maps[i][0] = '\0';
+			}
 		} else {
-			Maps[i][0] = '\0';
+			// The block's names one after the other, 0x104 bytes each,
+			// read past its end unchecked.
+			char const * const block = entry.Maps[0][0]; // +0x0C
+			std::strncpy(Maps[i], block + flat * 0x104, 0x103);
 		}
 		Maps[i][0x103] = '\0'; // left as it was in the executable; every name is shorter
 	}
 	MapCount = count;
 	MapIndex = 0;
-	DecodeInto(Player1Name, player1); // +0x00
-	DecodeInto(Player2Name, player2); // +0x1C
+	// FIX CoopDecodeNameBound: the executable decodes each name into the
+	// 0x400 bytes of DecodedName without a bound (running past it for a
+	// longer text) and strcpy's it unbounded into its 20-byte field (a
+	// longer name runs on over the next fields); this stops the decoding
+	// at 0x3FF bytes and cuts the name to 19 characters.
+	DecodeInto(Player1Name, player1, Fixes::Enabled); // +0x00
+	DecodeInto(Player2Name, player2, Fixes::Enabled); // +0x1C
 	Debug::Log("@@@@ SetCampaignInfo saw campaign %d\n", CampaignIndex);
 	return IsSet;
 }
@@ -459,7 +562,7 @@ bool CoopCampaignClass::HasSavedProgress()
 		return false;
 	}
 	file.Close();
-	std::string const name = SectionName(*this);
+	std::string const name = SectionName<100>(*this);
 	return ini.GetSection(name.c_str()) != nullptr; // 0x526810
 }
 
@@ -476,7 +579,7 @@ bool CoopCampaignClass::IsSavedCampaignOver(char * name)
 		return false;
 	}
 	file.Close();
-	std::string const section = SectionName(*this);
+	std::string const section = SectionName<100>(*this);
 	int const current = ini.ReadInteger(section.c_str(), "CurrentMap", 0);
 	char key[0x20];
 	std::snprintf(key, sizeof(key), "Map%d", current + 1);

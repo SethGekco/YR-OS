@@ -1,5 +1,7 @@
 #include "runtime/lcwpipe.h"
 
+#include "runtime/fixes.h"
+
 #include "movie/lcw.h"
 
 #include <cstring>
@@ -87,13 +89,15 @@ int LCWPipe::Put(void const * source, int length)
 			if (length <= 0) {
 				break;
 			}
-			// Deliberate guard: a header claiming more packed or unpacked
-			// bytes than the buffers hold (only a damaged stream) stops
-			// the pipe: this Put and every later one take nothing more and
-			// answer what went through so far. The executable overruns its
-			// heap blocks.
-			if (BlockHeader.CompCount > room || BlockHeader.UncompCount > room) {
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX LcwPipeHeaderBound: for a header claiming more packed
+				// or unpacked bytes than the buffers hold (only a damaged
+				// stream) the executable overruns its heap blocks; this
+				// stops the pipe: this Put and every later one take nothing
+				// more and answer what went through so far.
+				if (BlockHeader.CompCount > room || BlockHeader.UncompCount > room) {
+					break;
+				}
 			}
 			int count = BlockHeader.CompCount - Counter;
 			if (length < count) {
@@ -226,12 +230,14 @@ int LCWStraw::Get(void * buffer, int length)
 			if (Straw::Get(&BlockHeader, 4) != 4) {
 				break;
 			}
-			// Deliberate guard: a header claiming more packed or unpacked
-			// bytes than Buffer holds (only a damaged stream) ends the read
-			// here. The executable reads before its heap block, or hands
-			// out bytes from past it.
-			if (BlockHeader.CompCount > room || BlockHeader.UncompCount > room) {
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX LcwStrawHeaderBound: for a header claiming more packed
+				// or unpacked bytes than Buffer holds (only a damaged
+				// stream) the executable reads before its heap block, or
+				// hands out bytes from past it; this ends the read there.
+				if (BlockHeader.CompCount > room || BlockHeader.UncompCount > room) {
+					break;
+				}
 			}
 			// The packed block goes to the end of Buffer and is unpacked
 			// from there to its start.
@@ -242,11 +248,13 @@ int LCWStraw::Get(void * buffer, int length)
 			LCW_Uncomp(packed, BlockHeader.CompCount, Buffer, room); // 0x551C60; answer dropped
 			Counter = BlockHeader.UncompCount;
 		} else {
-			// Deliberate guard: without Buffer2 (a control other than 0 or
-			// 1) nothing is packed and the read ends; the executable packs
-			// through the null pointer.
-			if (Buffer2 == nullptr) {
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX LcwStrawNoBuffer2: without Buffer2 (a control other
+				// than 0 or 1) the executable packs through the null
+				// pointer; this packs nothing and ends the read.
+				if (Buffer2 == nullptr) {
+					break;
+				}
 			}
 			// Quirk kept: only the low 16 bits of the count are looked at.
 			BlockHeader.UncompCount = static_cast<unsigned short>(Straw::Get(Buffer, BlockSize));

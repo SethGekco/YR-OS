@@ -142,9 +142,11 @@ public:
 	// them (the vtable words zero) and are not taken back: the loading
 	// constructor makes the lists anew. The four sound handles stay zero
 	// in the image and are not taken back (Load makes them again).
-	// Deliberate guard: FiringRadBeam (+0x510), which Load does not hand
-	// to the swizzle manager, is written but taken back as null, not as
-	// the saving game's stale pointer.
+	// FiringRadBeam (+0x510), which Load does not hand to the swizzle
+	// manager, is written; the executable takes back the saving game's
+	// stale pointer, which C++ cannot reproduce: the body takes the
+	// image's word back as the pointer (see FIX LoadStaleRadBeam, which
+	// takes it back as null).
 	void Pack_Image(unsigned char * image) const override;
 	void Unpack_Image(unsigned char const * image) override;
 
@@ -286,16 +288,18 @@ public:
 	// a soldier or a vehicle in that house's killed aircraft, infantry or
 	// vehicle types (the first that applies) and, by this owner, in its
 	// killed units, the owner's TotalKilledUnits counting it either way.
-	// The radar redraws when it shows mode 2. Deliberate guard: an object
-	// without a type or an owner does nothing (the original reads through
-	// the null pointer).
+	// The radar redraws when it shows mode 2. The executable reads through
+	// a missing type or owner (see FIX RegisterDestructionNoType,
+	// DestroyerNoType, DestroyerNoOwner and VictimNoOwner in
+	// technoscore.cpp).
 	void RegisterDestruction(TechnoClass * destroyer) override;
 
 	// Slot 57 (+0xE4), YRpp RegisterKill: RegisterDestruction by a house
 	// (`destroyer`, which may be null) without a destroying object: the
 	// same tag events, the same worth (scored even for a DontScore type),
 	// no veterancy; WhoLastHurtMe is the house's ArrayIndex; the counts
-	// are kept in that house. Deliberate guard as for slot 56.
+	// are kept in that house. A missing type is read through as for slot
+	// 56 (see FIX RegisterKillNoType in technoscore.cpp).
 	void RegisterKill(HouseClass * destroyer) override;
 
 	// Slot 54 (+0xD8): ObjectClass's Unlimbo, then the techno's own part.
@@ -390,8 +394,8 @@ public:
 	// type with its own palette (+0xDF0) gives the scheme of the owner's
 	// colour from it; otherwise the owner's colour scheme, or the disguise
 	// house's when the player cannot see through the disguise and there is
-	// one. Null for an object without an owner (deliberate: unchecked in
-	// the original).
+	// one. The executable reads a missing owner unchecked (see FIX
+	// RemapColourNoOwner in technodraw.cpp).
 	LightConvertClass * GetRemapColour() const override;
 
 	// Slot 161 (+0x284): xor al, al (YRpp's name).

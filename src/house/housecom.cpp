@@ -4,6 +4,7 @@
 #include "housetype/housetypeclass.h"
 #include "platform/com.h"
 #include "platform/ime.h"
+#include "runtime/fixes.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
@@ -27,13 +28,18 @@ long HouseClass::ID_Number() const
 WideChar * HouseClass::Name() const
 {
 	// MultiByteToWideChar (0x7E11C4) with MB_PRECOMPOSED into 32 units on
-	// the stack, then SysAllocString (0x7E1368). Deliberate change: a name
-	// of 32 bytes or more does not fit; the executable then hands
-	// SysAllocString the unterminated buffer, which reads on into the
-	// stack. Here the string is cut to its first 31 characters.
+	// the stack, then SysAllocString (0x7E1368). A name of 32 bytes or
+	// more does not fit: the buffer is handed over unterminated and read
+	// on into the stack.
 	WideChar wide[0x20];
 	Platform::Multi_Byte_To_Wide(Type->Name, -1, wide, 0x20); // +0x34, +0x64
-	wide[0x1F] = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseNameUnterminated: the executable hands SysAllocString
+		// the unterminated buffer of a name of 32 bytes or more, which
+		// reads on into the stack (garbage C++ cannot reproduce); this cuts
+		// the name to its first 31 characters.
+		wide[0x1F] = 0;
+	}
 	return Platform_SysAllocString(wide);
 }
 
@@ -118,10 +124,13 @@ long HouseClass::FindConnectionPoint(ClassID const & interfaceId, IConnectionPoi
 	ClassID named{};
 	for (int i = 0; i < WaypointPath.Count; ++i) { // +0x16074 (+0x16048 from the interface)
 		IConnectionPoint * const point = WaypointPath.Items[i]; // +0x16068
-		// Deliberate guard: a null entry is passed over (the original calls
-		// through it).
-		if (point == nullptr) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseFindPointNullEntry: the executable calls
+			// GetConnectionInterface (slot 3) through a null entry (a
+			// fault); this passes it over.
+			if (point == nullptr) {
+				continue;
+			}
 		}
 		point->GetConnectionInterface(&named); // slot 3
 		if (std::memcmp(&named, &interfaceId, sizeof named) == 0) { // repe cmpsd, 4 words

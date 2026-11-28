@@ -255,10 +255,10 @@ public:
 	// LOADING theme played and the stage's first choice taken: the stage it
 	// names (Find_Stage) gives the scenario its Scenario as the file name
 	// and its index as Stage when that Scenario is not empty. Shutdown,
-	// true. Deliberate guards: no stage for the file name, a stage without
-	// choices and a choice that names no stage end the choosing (the
-	// executable reads through null or past the vector there). Named by
-	// behavior.
+	// true. The executable reads through null or past the vector for no
+	// stage for the file name, a stage without choices and a choice that
+	// names no stage (FIX MapSelectRunNoStage, MapSelectRunNoChoice,
+	// MapSelectNoNextStage: they end the choosing). Named by behavior.
 	bool Run(ScenarioClass * scenario);
 
 	// (?) The screen set up (0x5AE220): Unknown_AC, Unknown_B0 and Font

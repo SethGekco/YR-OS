@@ -11,6 +11,7 @@
 // by the hundredths and the whole by the tenths, each up at 6.
 // VERIFIES 0x5CAFC0
 #include "platform/cpu.h"
+#include "runtime/fixes.h"
 #include "platform/perfcounter.h"
 
 #include <cstdio>
@@ -184,16 +185,19 @@ int main()
 		Check("rounding of the sums", got == one.Answer);
 	}
 
-	// Deliberate: a frequency under 10 divides by zero in the executable;
-	// 0 here, after the first round's counter reads.
-	Start(9, 0, 1000);
-	Rounds({240000});
-	Check("deliberate: a frequency under 10 answers 0", CPU::Speed() == 0 && CountReads == 3 && StampReads == 2);
-	// Deliberate: no microsecond in a round (1,000 counts of a fast
-	// counter, 100,000,000 over a tenth of 2^31) divides by zero too.
-	Start(0x80000000ll, 0, 1000);
-	Rounds({240000});
-	Check("deliberate: 0 microseconds answers 0", CPU::Speed() == 0 && CountReads == 3);
+	if constexpr (Fixes::Enabled) {
+		// FIX CpuSpeedLowFrequency: a frequency under 10 divides by zero
+		// in the executable; 0, after the first round's counter reads.
+		Start(9, 0, 1000);
+		Rounds({240000});
+		Check("FIX: a frequency under 10 answers 0", CPU::Speed() == 0 && CountReads == 3 && StampReads == 2);
+		// FIX CpuSpeedZeroMicros: no microsecond in a round (1,000 counts
+		// of a fast counter, 100,000,000 over a tenth of 2^31) divides by
+		// zero too.
+		Start(0x80000000ll, 0, 1000);
+		Rounds({240000});
+		Check("FIX: 0 microseconds answers 0", CPU::Speed() == 0 && CountReads == 3);
+	}
 
 	Platform::Processor = saved;
 	Platform::QueryPerformanceFrequencyHandler = nullptr;

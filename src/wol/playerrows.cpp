@@ -5,6 +5,7 @@
 
 #include "game/initialvalues.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -41,9 +42,14 @@ void WOL::Set_User_Accepted(Wstring const * name, int accepted)
 	}
 	for (int i = 0; i < Users.Count; ++i) { // 0xB77900
 		if (Game_stricmp(who.PeekBuffer(), Users.Items[i].name) == 0) { // 0x7B5440; 0x7C8D20; +0x24
-			// Deliberate guard: the executable writes the seat of any place
-			// (0x94 bytes each from 0xB76E40), past the 16 seats too.
-			if (i < 16) {
+			bool seated = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLUserAcceptedSeatBound: the executable writes the seat
+				// of any place (0x94 bytes each from 0xB76E40), past the 16
+				// seats from the seventeenth user on; this writes none then.
+				seated = i < 16;
+			}
+			if (seated) {
 				GameSeats[i].Accepted = accepted; // 0xB76E60
 			}
 			Refresh_Lobby_Lists(0, false); // 0x783C80
@@ -95,10 +101,17 @@ bool WOL::Apply_Player_Options(Wstring const * name, int country, int color, int
 	Wstring const lower = name->LowerCopy(); // 0x7B5B80
 	int row = -1;
 	for (int i = 0; i < 8; ++i) { // 0xA8DA90 .. 0xA8DAB0
-		// Deliberate guard: an empty row matches no name here; the
-		// executable reads it as the empty name and, for an empty `name`,
-		// goes on through the null node.
-		if (session.PlayerRowNodes[i] != nullptr && Node_Named(session.PlayerRowNodes[i], lower)) {
+		// An empty row reads as the empty name, so an empty `name` matches
+		// it and the executable goes on through the null node.
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLPlayerOptionsEmptyRow: the executable takes an empty row
+			// for an empty name and calls through its null node; this skips
+			// empty rows.
+			if (session.PlayerRowNodes[i] == nullptr) {
+				continue;
+			}
+		}
+		if (Node_Named(session.PlayerRowNodes[i], lower)) {
 			row = i;
 			break;
 		}

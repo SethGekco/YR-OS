@@ -13,6 +13,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
 #include "session/netsharemarks.h"
@@ -176,9 +177,15 @@ void NetShare::Broadcast_Lobby_Packets(bool announce, bool join, bool present, b
 	bool const listed = PlayerListMode >= 1 && PlayerListMode < session.unknown_vector_2824.Count; // 0xAC0260; 0xA8DA6C
 	if (join || (listed && joinTimer.GetSystemTimeLeft() == 0)) {
 		Restart(joinTimer, 0x23);
-		// Deliberate change: a selection outside the list names no game
-		// and sends nothing (the executable reads past the list).
-		if (PlayerListMode >= 0 && PlayerListMode < session.unknown_vector_2824.Count) {
+		bool send = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX NetShareJoinSelectionBound: the executable reads the
+			// game at Items[PlayerListMode] for any selection (past the
+			// list, or -1 with an empty list: a word outside the vector's
+			// storage, then its name); this sends nothing for one outside.
+			send = PlayerListMode >= 0 && PlayerListMode < session.unknown_vector_2824.Count;
+		}
+		if (send) {
 			NodeNameType const * const game = session.unknown_vector_2824.Items[PlayerListMode]; // 0xA8DA60
 			LobbyPacket(2, WideToCharRing(game->Name)).Broadcast(); // 0x7350C0
 		}

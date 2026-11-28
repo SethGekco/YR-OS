@@ -29,6 +29,7 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
@@ -173,7 +174,7 @@ void TestFoundationCopy()
 	{
 		DisplayClass placing;
 		placing.CurrentFoundationCopy_CenterCell = CellStruct{9, 8};
-		CellStruct const wide[] = {{0, 0}, {1, 0}, {0, 1}, {3, 0}, End};
+		CellStruct const wide[50] = {{0, 0}, {1, 0}, {0, 1}, {3, 0}, End}; // the 50 cells the copy reads
 		placing.SetActiveFoundationCopy(wide);
 		Check("copy: the list is copied", placing.CurrentFoundationCopy_Data == DisplayClass::FoundationCopyBuffer
 			&& DisplayClass::FoundationCopyBuffer[0] == CellStruct{0, 0}
@@ -186,7 +187,7 @@ void TestFoundationCopy()
 
 		// A 1 x 1 footprint next: the old cells are unmarked, the new one
 		// marked at the centre itself.
-		CellStruct const one[] = {{0, 0}, End};
+		CellStruct const one[50] = {{0, 0}, End};
 		placing.SetActiveFoundationCopy(one);
 		Check("copy: 1 x 1, no offset", placing.CurrentFoundationCopy_TopLeftOffset == CellStruct{0, 0});
 		Check("copy: the old footprint unmarked, the new one marked", a.AltFlags == 0 && b.AltFlags == flag
@@ -196,7 +197,7 @@ void TestFoundationCopy()
 		// 3 x 3 around (9, 9): the offset (-1, -1), marked from (8, 8).
 		placing.CurrentFoundationCopy_CenterCell = CellStruct{9, 9};
 		b.AltFlags = 0;
-		CellStruct const big[] = {{0, 0}, {2, 2}, {0, 1}, End};
+		CellStruct const big[50] = {{0, 0}, {2, 2}, {0, 1}, End};
 		placing.CurrentFoundationCopy_Data = nullptr; // nothing to unmark
 		placing.SetActiveFoundationCopy(big);
 		Check("copy: 3 x 3, the offset is (-1, -1)", placing.CurrentFoundationCopy_TopLeftOffset == CellStruct{-1, -1});
@@ -208,21 +209,24 @@ void TestFoundationCopy()
 		placing.SetActiveFoundationCopy(nullptr);
 		Check("copy: none twice is harmless", placing.CurrentFoundationCopy_Data == nullptr);
 
-		// A list without an end marker in its first 49 cells gets one in
-		// the last slot.
-		CellStruct endless[60];
-		for (CellStruct & cell : endless) {
-			cell = CellStruct{0, 0};
+		if constexpr (Fixes::Enabled) {
+			// FIX ActiveFoundationCopyMarker: a list without an end marker
+			// in its first 49 cells gets one in the last slot (the
+			// executable leaves it unmarked and its readers run off).
+			CellStruct endless[60];
+			for (CellStruct & cell : endless) {
+				cell = CellStruct{0, 0};
+			}
+			endless[48] = CellStruct{1, 1};
+			DisplayClass::FoundationCopyBuffer[49] = CellStruct{5, 5};
+			placing.CurrentFoundationCopy_CenterCell = CellStruct{0, 0}; // marks nothing
+			placing.SetActiveFoundationCopy(endless);
+			Check("copy: 49 cells and a marker", DisplayClass::FoundationCopyBuffer[48] == CellStruct{1, 1}
+				&& DisplayClass::FoundationCopyBuffer[49] == End);
+			// 2 x 2: -(2 - 1) / 2 = 0 both ways.
+			Check("copy: 2 x 2, no offset", placing.CurrentFoundationCopy_TopLeftOffset == CellStruct{0, 0});
+			placing.SetActiveFoundationCopy(nullptr);
 		}
-		endless[48] = CellStruct{1, 1};
-		DisplayClass::FoundationCopyBuffer[49] = CellStruct{5, 5};
-		placing.CurrentFoundationCopy_CenterCell = CellStruct{0, 0}; // marks nothing
-		placing.SetActiveFoundationCopy(endless);
-		Check("copy: 49 cells and a marker", DisplayClass::FoundationCopyBuffer[48] == CellStruct{1, 1}
-			&& DisplayClass::FoundationCopyBuffer[49] == End);
-		// 2 x 2: -(2 - 1) / 2 = 0 both ways.
-		Check("copy: 2 x 2, no offset", placing.CurrentFoundationCopy_TopLeftOffset == CellStruct{0, 0});
-		placing.SetActiveFoundationCopy(nullptr);
 	}
 	MapClass::InvalidCell.AltFlags = 0;
 }

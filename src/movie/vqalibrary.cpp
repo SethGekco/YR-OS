@@ -3,6 +3,7 @@
 
 #include "movie/vqalibrary.h"
 
+#include "runtime/fixes.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -336,10 +337,14 @@ void VQA::FreeColorTable()
 // gamemd 0x748380 VQA::TranslateColors(unsigned short *, int) (?)
 void VQA::TranslateColors(unsigned short * pixels, int count)
 {
-	// Deliberate guard: the original reads the table unchecked; without
-	// one the pixels are left as they are.
-	if (ColorTable == nullptr) {
-		return;
+	// The table read unchecked.
+	if constexpr (Fixes::Enabled) {
+		// FIX VQATranslateNoTable: the executable reads the colour table
+		// unchecked (a fault without one); this leaves the pixels as they
+		// are.
+		if (ColorTable == nullptr) {
+			return;
+		}
 	}
 	for (int i = 0; i < count; ++i) {
 		pixels[i] = ColorTable[pixels[i]];

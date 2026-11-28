@@ -16,6 +16,8 @@
 #include "platform/com.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "types/technotypeclass.h"
 
@@ -114,27 +116,13 @@ FootClass * AsFoot(TechnoClass * techno)
 	return static_cast<FootClass *>(techno);
 }
 
-// The locomotor of a link (+0x674). Deliberate change: the original reads
-// the field of any link and raises a COM error (E_POINTER, 0x7DC720) when
-// it is null; here a link without one (or no foot) has none, its answers
-// are false and nothing is told to it.
-LocomotionClass * LocomotorOf(TechnoClass * techno)
-{
-	FootClass * const foot = AsFoot(techno);
-	return foot == nullptr ? nullptr : foot->Locomotor;
-}
-
-bool IsPowered(LocomotionClass * locomotor)
-{
-	return locomotor != nullptr && locomotor->Is_Powered(); // ILocomotion slot 24
-}
-
-void PowerOn(LocomotionClass * locomotor)
-{
-	if (locomotor != nullptr) {
-		locomotor->Power_On(); // ILocomotion slot 22
-	}
-}
+// The locomotor of a link (+0x674), read through the COM support's check:
+// E_POINTER (0x7DC720) when it is null. Whether its motor is on, and
+// switching it on. (Defined after Mission_Repair, the function their fix
+// is listed under.)
+LocomotionClass * LocomotorOf(TechnoClass * techno);
+bool IsPowered(LocomotionClass * locomotor);
+void PowerOn(LocomotionClass * locomotor);
 
 // The cell a repaired unit leaves the depot for: the building's exit cell
 // for it (slot 309, none preferred) or, when the building keeps an archive
@@ -241,10 +229,15 @@ int BuildingClass::Mission_Repair()
 			StepProgress(this);
 			if (ProgressDone(this, RulesClass::Instance->IRepairRate)) {
 				// Quirk kept: the progress is not started again here.
-				// Deliberate change: the original reads the veterancy of a
-				// null first link; here no link is promoted.
 				TechnoClass * const trainee = GetNthLink(0);
-				if (trainee != nullptr) {
+				bool promote = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX ArmoryTraineeNullLink: the executable reads the
+					// veterancy (+0x150) of a null first link (a read near
+					// address 0, a fault); this promotes no one.
+					promote = trainee != nullptr;
+				}
+				if (promote) {
 					VeterancyStruct & veterancy = trainee->Veterancy; // +0x150
 					if (veterancy.IsNegative()) { // 0x74FFF0
 						veterancy.SetVeteran(true); // 0x750090
@@ -500,3 +493,51 @@ int BuildingClass::Mission_Repair()
 	}
 	return Frames(GetMissionControl()->Rate);
 }
+
+namespace {
+
+LocomotionClass * LocomotorOf(TechnoClass * techno)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX RepairLinkNoLocomotor: the executable reads +0x674 of the
+		// link as it is (no foot asked; for a link that is no foot a read
+		// C++ cannot reproduce, for a null one a fault) and raises a COM
+		// error (E_POINTER, 0x7DC720: the game ends) when it is null; this
+		// gives a link without one (or no foot) none, its answers false and
+		// nothing told to it.
+		FootClass * const foot = AsFoot(techno);
+		return foot == nullptr ? nullptr : foot->Locomotor;
+	}
+	LocomotionClass * const locomotor = static_cast<FootClass *>(techno)->Locomotor; // +0x674
+	if (locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
+	return locomotor;
+}
+
+bool IsPowered(LocomotionClass * locomotor)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX RepairLinkNoLocomotor (as above)
+		if (locomotor == nullptr) {
+			return false;
+		}
+	}
+	return locomotor->Is_Powered(); // ILocomotion slot 24
+}
+
+void PowerOn(LocomotionClass * locomotor)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX RepairLinkNoLocomotor (as above)
+		if (locomotor == nullptr) {
+			return;
+		}
+	}
+	if (locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
+	locomotor->Power_On(); // ILocomotion slot 22
+}
+
+} // namespace

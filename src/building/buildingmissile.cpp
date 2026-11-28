@@ -16,6 +16,7 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
@@ -176,9 +177,15 @@ int BuildingClass::Mission_Missile()
 			CoordStruct coordsBuffer;
 			CoordStruct const at = *cell->GetCoords(&coordsBuffer); // slot 18
 			AnimClass * const anim = GameNew<AnimClass>(type, at, 0, 1, 0x600u, 0, false); // operator new(0x1C8), 0x421EA0
-			// Deliberate change: nothing is called through a failed
-			// allocation (the executable faults).
-			if (anim != nullptr) {
+			// Set up unchecked: a failed allocation is called through.
+			bool made = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX PsiWarnAllocFailed: the executable calls and writes
+				// through a failed allocation of the PSIWARN animation (a
+				// fault); this sets nothing up then.
+				made = anim != nullptr;
+			}
+			if (made) {
 				anim->SetAttachedBullet(nullptr); // 0x424C90
 				anim->SetOwnerHouse(owner);       // 0x424CA0
 				anim->Invisible = true;           // +0x19D
@@ -232,9 +239,16 @@ int BuildingClass::Mission_Missile()
 				return 1;
 			}
 			AnimClass * const takeOff = GameNew<AnimClass>(RulesClass::Instance->NukeTakeOff, flh, 0, 1, 0x600u, 0, false); // +0x98
-			// Deliberate change: nothing is written through a failed
-			// allocation (the executable stores into address 0x100).
-			if (takeOff != nullptr) {
+			// Written unchecked: a failed allocation stores into address
+			// 0x100.
+			bool took = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX NukeTakeOffAllocFailed: the executable writes ZAdjust
+				// through a failed allocation of NukeTakeOff (address 0x100,
+				// a fault); this writes nothing then.
+				took = takeOff != nullptr;
+			}
+			if (took) {
 				takeOff->ZAdjust = -100; // +0x100
 			}
 			MissionStatus = 3;

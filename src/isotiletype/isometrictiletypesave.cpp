@@ -7,6 +7,7 @@
 #include "core/basicstructures.h"
 #include "lighting/lightconvertclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
 
@@ -121,15 +122,26 @@ CellStruct * IsometricTileTypeClass::GetFoundationData(bool includeBib) const
 	static CellStruct cells[120]; // 0xAA0E3C (made on the first call)
 	IsoTileFile const * const file = reinterpret_cast<IsoTileFile const *>(GetImage()); // slot 39
 	int written = 0;
-	if (file != nullptr) {
+	bool read = true;
+	int room = 0x7FFFFFFF;
+	if constexpr (Fixes::Enabled) {
+		// FIX IsoTileFoundationBound: the executable reads the cells
+		// through a null image when the type has no file (a fault), and
+		// writes on past the static's 120 places (into the global after it,
+		// 0xAA101C) for a tile of more cells; this gives just the end mark
+		// without a file and keeps at most 119 cells and the mark.
+		read = file != nullptr;
+		room = 119;
+	}
+	if (read) {
 		for (int index = 0; index < CellsAcross * CellsDown; ++index) {
-			if (file->Cell(index) != nullptr && written < 119) {
+			if (file->Cell(index) != nullptr && written < room) {
 				cells[written++] = CellStruct(static_cast<short>(index % CellsAcross),
 					static_cast<short>(index / CellsAcross));
 			}
 		}
 	}
-	cells[written] = CellStruct(0x7FFF, 0x7FFF);
+	cells[written] = CellStruct(0x7FFF, 0x7FFF); // unchecked past 120 without the fix
 	return cells;
 }
 

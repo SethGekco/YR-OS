@@ -13,6 +13,8 @@
 // channel list, the host's game made). Expected values by hand from the
 // disassembly.
 
+#include "w24u_b_standins.h"
+#include "w24m_g1_standins.h"
 #include "drawing/drawing.h"
 #include "file/rawfileclass.h"
 #include "game/gameoptionsclass.h"
@@ -26,6 +28,7 @@
 #include "rules/rulesclass.h"
 #include "session/multimission.h"
 #include "scenario/scenarioclass.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -291,7 +294,9 @@ void Set_Map()
 	std::strcpy(MapEntry.FileName, "w23w_buddy.map");
 	SessionClass::Instance.MultiMission.Clear();
 	SessionClass::Instance.MultiMission.AddItem(&MapEntry);
-	ScenarioClass::Instance = nullptr;
+	// Choose_Scenario copies the file name into the scenario unchecked.
+	static ScenarioClass scenario;
+	ScenarioClass::Instance = &scenario;
 }
 
 NodeNameType * Own_Node()
@@ -412,15 +417,18 @@ void TestStart(Chat & chat)
 		&& Lines() == std::vector<std::u16string>{u"found", u"unknown", u"finding", u"not found"});
 	chat.ListResult = 0;
 
-	// The host makes the game.
-	Start_Text("Start:me,2,3,4,5,6,7,8,9,Guest");
-	chat.Creates.clear();
-	WOL::GameStartSent = true;
-	Reset();
-	Check("start: the host makes the game", WOL::Start_Match_Game() && chat.Creates.size() == 1
-		&& WOL::MatchState == 6 && WOL::MatchTimeout == 30 && !WOL::GameStartSent && WOL::GamePhase == 0
-		&& std::string(InitialValues::g_b76ac4.PeekBuffer()) == "Guest"
-		&& Lines() == std::vector<std::u16string>{u"found", u"unknown", u"creating", u"waiting"});
+	// The host makes the game (Create_Game: under the fixes only, as in
+	// TestCreate; FIX WOLCreateGameNoMode).
+	if constexpr (Fixes::Enabled) {
+		Start_Text("Start:me,2,3,4,5,6,7,8,9,Guest");
+		chat.Creates.clear();
+		WOL::GameStartSent = true;
+		Reset();
+		Check("start: the host makes the game", WOL::Start_Match_Game() && chat.Creates.size() == 1
+			&& WOL::MatchState == 6 && WOL::MatchTimeout == 30 && !WOL::GameStartSent && WOL::GamePhase == 0
+			&& std::string(InitialValues::g_b76ac4.PeekBuffer()) == "Guest"
+			&& Lines() == std::vector<std::u16string>{u"found", u"unknown", u"creating", u"waiting"});
+	}
 }
 
 } // namespace
@@ -463,7 +471,11 @@ int main()
 		W20wChat::Boxes() = {&Output};
 		TestOpponent(net);
 		TestJoin(chat);
-		TestCreate(chat);
+		// The creation reads the first game mode through null without one
+		// (FIX WOLCreateGameNoMode): run under the fixes only.
+		if constexpr (Fixes::Enabled) {
+			TestCreate(chat);
+		}
 		TestStart(chat);
 	}
 	WOL::Chat = nullptr;

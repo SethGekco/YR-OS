@@ -31,6 +31,8 @@
 // public-key cipher (0x632740 / 0x632870, converted in wave 13b) runs for
 // real, its exponentiation (0x5C8500, converted in wave 14a) too, with the
 // key 2^64 + 1 and the exponent 1: each block comes back as it went in.
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "file/filestraw.h"
 #include "file/rawfileclass.h"
 #include "locomotion/locomotionclass.h"
@@ -187,9 +189,13 @@ PKey MakeKey(int bits)
 
 void TestEngine()
 {
-	// Nothing registered: the holder stays empty (the original throws).
+	// Nothing registered: the creation's failure (REGDB_E_CLASSNOTREG,
+	// 0x80040154) is raised (0x7DC720); the throw is caught here.
 	Platform_ClearComClasses();
-	{
+	if constexpr (Fixes::Enabled) {
+		// FIX BlowfishCreateRaise, BlowfishSetKeyNoCipher,
+		// BlowfishEncryptNoCipher, BlowfishDecryptNoCipher: the holder
+		// stays empty and the methods skip the missing cipher.
 		BlowfishEngine empty;
 		Check("engine: no class, empty", empty.Interface == nullptr);
 		unsigned char block[8] = {1, 2, 3, 4, 5, 6, 7, 8};
@@ -197,6 +203,14 @@ void TestEngine()
 		Check("engine: no class, Encrypt answers the length, bytes kept",
 			empty.Encrypt(block, 8, block) == 8 && block[0] == 1 && block[7] == 8);
 		Check("engine: no class, Decrypt the same", empty.Decrypt(block, 5, block) == 5 && block[4] == 5);
+	} else {
+		long raised = 0;
+		try {
+			BlowfishEngine empty;
+		} catch (ComSupport::ComError const & error) {
+			raised = error.Result;
+		}
+		Check("engine: no class, the failure raised", raised == static_cast<long>(0x80040154u));
 	}
 
 	Platform_RegisterComClass(BlowfishEngine::CLSID_Blowfish, MakeCipher);

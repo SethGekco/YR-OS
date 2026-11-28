@@ -90,6 +90,14 @@ PlayerProfile::PlayerProfile(Wstring const & server, int locale, bool localeVeri
 	// counts it.
 }
 
+// The destructor and the vtable's deleting one, the same body (the
+// memory is the language's part): the vtable stored, the members destroyed
+// last first (UpdateDate +0x40 and UpdateTime +0x3C with 0x7B6760, Server
+// +0x0C with 0x7B46F0), then the base's (0x65D660).
+// gamemd 0x77A050 PlayerProfile::~PlayerProfile()
+// gamemd 0x77B030 PlayerProfile::~PlayerProfile()
+PlayerProfile::~PlayerProfile() = default;
+
 // gamemd 0x778710 PlayerProfile::Default() (?)
 void PlayerProfile::Default(RefCountPtr & profile)
 {

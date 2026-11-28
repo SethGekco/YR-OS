@@ -3,6 +3,7 @@
 // are compared with a second generator of the same seed.
 #include "house/houseclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
@@ -130,9 +131,14 @@ int main()
 		Check("a computer with an observer's name is no observer", !MPGameModeClass::ObserverHoldsCell);
 		mode.MPGameModeClass::AssignStartingPositionsToHouse(&got, 0, &cells, taken);
 		Check("fourth house: the cell that is left", got.X == 14 && taken[2] == 1 && scenario.HouseIndices[2] == 0);
-		got = CellStruct{-7, -7};
-		mode.MPGameModeClass::AssignStartingPositionsToHouse(&got, 0, &cells, taken);
-		Check("no cell left: the result is left alone", got.X == -7 && got.Y == -7);
+		// No cell left: the executable marks the words before the marks and
+		// HouseIndices and answers the cell before the list; with the fix
+		// the result is left alone.
+		if constexpr (Fixes::Enabled) {
+			got = CellStruct{-7, -7};
+			mode.MPGameModeClass::AssignStartingPositionsToHouse(&got, 0, &cells, taken);
+			Check("no cell left: the result is left alone (fix)", got.X == -7 && got.Y == -7);
+		}
 	}
 
 	// A tie goes to the first cell; distances are truncated square roots.

@@ -5,6 +5,7 @@
 
 #include "game/initialvalues.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
 #include "wol/channellist.h"
@@ -26,13 +27,15 @@ int Clock()
 }
 
 // Store_Nick's first search: the slot (1 to 32) whose nick is `nick`
-// (GetNick answering 0 with a nick, strcmp), 0 for none. Deliberate
-// guard here and below: without a chat object no slot is looked at (the
-// executable calls through null).
+// (GetNick answering 0 with a nick, strcmp), 0 for none. The chat object
+// is called unchecked here and below, as the executable does (see FIX
+// WOLStoreNickNullChat).
 int Slot_Holding(char const * nick)
 {
-	if (WOL::Chat == nullptr) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		if (WOL::Chat == nullptr) {
+			return 0; // FIX WOLStoreNickNullChat
+		}
 	}
 	for (int slot = 1; slot <= 32; ++slot) {
 		char * held = nullptr;
@@ -48,8 +51,10 @@ int Slot_Holding(char const * nick)
 // empty nick, 0 for none.
 int Free_Slot()
 {
-	if (WOL::Chat == nullptr) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		if (WOL::Chat == nullptr) {
+			return 0; // FIX WOLStoreNickNullChat
+		}
 	}
 	for (int slot = 1; slot <= 32; ++slot) {
 		char * held = nullptr;
@@ -101,13 +106,24 @@ void WOL::Find_Next_Buddy()
 			}
 			LastFindTime = Clock(); // 0xB779D0
 			TUser user; // the 0x1B words zeroed
-			// Deliberate change: the copy is bounded by the name's 10
-			// bytes (the executable's strcpy runs on into squadname; WOL
-			// nicks have at most 9 characters).
-			std::strncpy(user.name, BuddyFindName.PeekBuffer(), sizeof(user.name) - 1); // 0x7B5400
-			// Deliberate guard: no chat object asks nothing (the
-			// executable calls through null).
-			if (Chat != nullptr) {
+			// strcpy (in line), unbounded: a longer name runs on into
+			// squadname (quirk kept; WOL nicks have at most 9 characters).
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLFindBuddyNameBound: the executable's strcpy writes a
+				// name longer than 9 characters past the user's 10 bytes
+				// (into squadname); this cuts it.
+				std::strncpy(user.name, BuddyFindName.PeekBuffer(), sizeof(user.name) - 1); // 0x7B5400
+			} else {
+				std::strcpy(user.name, BuddyFindName.PeekBuffer()); // 0x7B5400
+			}
+			bool ask = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLFindBuddyNullChat: the executable asks for the find
+				// through the chat object unchecked (a fault with none); this
+				// asks nothing.
+				ask = Chat != nullptr;
+			}
+			if (ask) {
 				Chat->RequestFind(&user); // 0xAC116C, slot +0x60
 			}
 		}
@@ -134,7 +150,14 @@ int WOL::Store_Nick(char const * nick, char const * password, bool mangle, int l
 			return 0;
 		}
 	}
-	if (Chat != nullptr) {
+	bool store = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLStoreNickNullChat: the executable asks the chat object for
+		// the nicks and stores the new one through it unchecked (a fault
+		// with none); this looks at no slot and stores nothing.
+		store = Chat != nullptr;
+	}
+	if (store) {
 		Chat->SetNick(slot, const_cast<char *>(nick), const_cast<char *>(password), mangle ? 1 : 0); // +0x94; `and edx, 0xFF`
 		Chat->SetNickLocale(slot, locale); // +0xC8
 	}

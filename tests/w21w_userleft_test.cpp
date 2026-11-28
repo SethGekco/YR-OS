@@ -41,6 +41,7 @@
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
 #include "runtime/dictionary.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -53,9 +54,11 @@
 #include "w20w_chatlist.h"
 #include "w20w_strings.h"
 #include "w21w_fakes.h"
+#include "w24m_g1_standins.h" // a glyphless game font (FIX ChatTextFontNull)
 #include "wol/channelusers.h"
 #include "wol/eventsinks.h"
 #include "wol/lists.h"
+#include "wol/lobbylist.h"
 #include "wol/options.h"
 
 #include <algorithm>
@@ -104,6 +107,16 @@ int UserListResets = 0; // its LB_RESETCONTENTs
 
 std::vector<std::pair<void *, int>> Asked; // GetDlgItem's questions
 std::vector<int> PingRows;                 // the ping controls asked, by row
+
+// The rows asked, printed when a check of them fails.
+void Print_Rows()
+{
+	std::printf("  rows:");
+	for (int row : PingRows) {
+		std::printf(" %d", row);
+	}
+	std::printf("\n");
+}
 
 void * Item(void * dialog, int id)
 {
@@ -388,7 +401,9 @@ void TestGotPing()
 	Stack({});
 	WOL::Got_Ping("Me", 20);
 	Check("ping: kept without a lobby, nothing shown", WOL::RowPings[0] == 20 && PingRows.empty());
-	WOL::Got_Ping(nullptr, 1);
+	if constexpr (Fixes::Enabled) {
+		WOL::Got_Ping(nullptr, 1); // the executable compares through null (FIX WOLGotPingNullName)
+	}
 	WOL::Got_Ping("Nobody", 1);
 	Check("ping: no row of the name", WOL::RowPings[0] == 20 && WOL::RowPings[1] == 350);
 	Reset_Online();
@@ -409,6 +424,14 @@ void TestRowPings()
 	NodeNameType * const me = New_Node(u"Me");
 	session.PlayerRowNodes[0] = me;
 	session.PlayerRowNodes[1] = &OpenNode;
+	if constexpr (!Fixes::Enabled) {
+		// An empty row's null name goes to Got_Ping, which compares it with
+		// the other rows' names through null (FIX WOLGotPingNullName): the
+		// rows all given a node in the default build.
+		for (int row = 2; row < 8; ++row) {
+			session.PlayerRowNodes[row] = &OpenNode;
+		}
+	}
 	for (int & ping : WOL::RowPings) {
 		ping = 7;
 	}
@@ -418,8 +441,21 @@ void TestRowPings()
 	WOL::Show_Row_Pings();
 	Check("row pings: kept for a player, none for the rest", WOL::RowPings[0] == 120 && WOL::RowPings[1] == -1
 		&& WOL::RowPings[2] == -1 && WOL::RowPings[7] == -1);
-	Check("row pings: the rows with nodes shown", PingRows == std::vector<int>{0, 1} && Ping_Picture(0) == Pictures[0]
-		&& Ping_Picture(1) == nullptr);
+	if constexpr (Fixes::Enabled) {
+		Check("row pings: the rows with nodes shown", PingRows == std::vector<int>{0, 1}
+			&& Ping_Picture(0) == Pictures[0] && Ping_Picture(1) == nullptr);
+	} else {
+		// Each placeholder row's name shows all seven placeholder rows. Row
+		// 7's name is narrowed into the ring slot (eight of them) holding
+		// the name looked for, so row 7 matches every name: "Me" shows rows
+		// 0 and 7.
+		bool const shown = PingRows.size() == 2 + 7 * 7 && PingRows[0] == 0 && PingRows[1] == 7
+			&& Ping_Picture(0) == Pictures[0] && Ping_Picture(1) == nullptr;
+		Check("row pings: the rows with nodes shown", shown);
+		if (!shown) {
+			Print_Rows();
+		}
+	}
 	PingRows.clear();
 	Stack({});
 	Reset_Online();
@@ -528,10 +564,14 @@ void TestLocalLeft()
 	Stack({{&Talk, 0x6B}});
 	WOL::User_Left(&me);
 	Check("lobby 3, first round", Texts(Output) == std::vector<std::u16string>{u"You left Delta"});
-	Setup_Local("Lob_41_-3", 0);
-	Stack({{&Talk, 0x6B}});
-	WOL::User_Left(&me);
-	Check("negative: the channel's name", Texts(Output) == std::vector<std::u16string>{u"You left Lob_41_-3"});
+	if constexpr (Fixes::Enabled) {
+		// The executable formats the word before LobbyNames (FIX
+		// WOLLobbyNameNegative).
+		Setup_Local("Lob_41_-3", 0);
+		Stack({{&Talk, 0x6B}});
+		WOL::User_Left(&me);
+		Check("negative: the channel's name", Texts(Output) == std::vector<std::u16string>{u"You left Lob_41_-3"});
+	}
 	WOL::LobbyNames[2] = nullptr;
 	WOL::LobbyNames[3] = nullptr;
 	Stack({});
@@ -568,6 +608,14 @@ struct Channel
 		std::strcpy(WOL::GameSeats[15].Name, "Last");
 		for (int i = 0; i < 8; ++i) {
 			session.Ports[i] = static_cast<unsigned short>(i + 1);
+		}
+		if constexpr (!Fixes::Enabled) {
+			// User_Left hands an empty row's null name to Got_Ping, which
+			// compares it with the named rows through null (FIX
+			// WOLGotPingNullName): placeholders in the default build.
+			for (int row = 3; row < 8; ++row) {
+				session.PlayerRowNodes[row] = &OpenNode;
+			}
 		}
 		Cat->unknown_int_77 = 1;
 		WOL::RowPings[0] = 600;
@@ -619,15 +667,35 @@ void TestOtherLeftHost()
 	Check("host: other marks reset", channel.Cat->unknown_int_77 == 0);
 	Check("host: pings of rows without a player none", WOL::RowPings[0] == 600 && WOL::RowPings[1] == -1
 		&& WOL::RowPings[2] == 450 && WOL::RowPings[3] == -1 && WOL::RowPings[7] == -1);
-	Check("host: Bob's row cleared, then each named row shown", PingRows == std::vector<int>{1, 0, 1, 2}
-		&& Ping_Picture(0) == Pictures[2] && Ping_Picture(1) == nullptr && Ping_Picture(2) == Pictures[1]);
+	if constexpr (Fixes::Enabled) {
+		Check("host: Bob's row cleared, then each named row shown", PingRows == std::vector<int>{1, 0, 1, 2}
+			&& Ping_Picture(0) == Pictures[2] && Ping_Picture(1) == nullptr && Ping_Picture(2) == Pictures[1]);
+	} else {
+		// The placeholder rows (1, 3 .. 7) each show all six of them; row
+		// 7 also matches "Me" and "Cat" (the ring slot shared, above).
+		bool const shown = PingRows.size() == 41 && PingRows[0] == 1 && PingRows[1] == 0 && PingRows[2] == 7
+			&& PingRows[3] == 1 && PingRows[8] == 7 && PingRows[9] == 2 && PingRows[10] == 7
+			&& Ping_Picture(0) == Pictures[2] && Ping_Picture(1) == nullptr && Ping_Picture(2) == Pictures[1];
+		Check("host: Bob's row cleared, then each named row shown", shown);
+		if (!shown) {
+			Print_Rows();
+		}
+	}
 	// The options: WOL::Options_Text's (built again here; nothing it reads
 	// changed), the packed description in it.
 	char options[0x208] = {};
 	WOL::Options_Text(options);
-	Check("host: the slot list, then the options", chat.PublicOptions == std::vector<std::string>{
-		"LMe,@Open@,Cat,@Waiting@,@Waiting@,@Waiting@,@Waiting@,@Waiting@,", options}
-		&& std::strstr(options, Packed().c_str()) != nullptr);
+	// The default build's empty rows hold the open placeholder (above).
+	std::string const slots = Fixes::Enabled ? "LMe,@Open@,Cat,@Waiting@,@Waiting@,@Waiting@,@Waiting@,@Waiting@,"
+		: "LMe,@Open@,Cat,@Open@,@Open@,@Open@,@Open@,@Open@,";
+	bool const listed = chat.PublicOptions == std::vector<std::string>{slots, options}
+		&& std::strstr(options, Packed().c_str()) != nullptr;
+	Check("host: the slot list, then the options", listed);
+	if (!listed) {
+		for (std::string const & sent : chat.PublicOptions) {
+			std::printf("  sent: %s\n", sent.c_str());
+		}
+	}
 	Check("host: the mode's slot, the host's rows refreshed once", mode.Calls == 1 && seams.RowsRefreshed()
 		&& chat.Leaves == 0);
 	session.MPGameMode = nullptr;
@@ -724,6 +792,10 @@ void TestOtherLeftNoChannel()
 
 int main()
 {
+	// The active ladder table the lists and sinks read unchecked (FIX
+	// WOLLobbyNoLadders), lent in both builds: an empty one, nobody ranked.
+	static Dictionary<Wstring, WOL::TLadder> noLadders(8, &NetShare::HashName);
+	WOL::ActiveLadders = &noLadders;
 	RulesClass::Instance = new RulesClass;
 	// The placeholders apart from one another and from null (an empty row
 	// is then "@Waiting@").

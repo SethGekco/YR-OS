@@ -11,6 +11,7 @@
 #include "object/objectclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "techno/technoclass.h"
@@ -632,6 +633,19 @@ void JumpjetLocomotionClass::Process_Cruising()
 	double const dy = static_cast<double>(at.Y - DestinationCoords.Y);
 	int const distance = FPU::Ftol(Math::sqrt(FPU::Chop_Add(FPU::Chop_Multiply(dx, dx), FPU::Chop_Multiply(dy, dy)))); // 0x4CAC40
 	UnitClass * const unit = object != nullptr && object->WhatAmI() == AbstractType::Unit ? static_cast<UnitClass *>(object) : nullptr; // slot 11
+	// Within the turning distance: below Speed * 50 / TurnRate (idiv),
+	// worked out only when the nearer cases do not hold.
+	auto const Within_Turn = [this](int distance) {
+		if constexpr (Fixes::Enabled) {
+			// FIX JumpjetNoTurnRate: the executable divides by a TurnRate of 0
+			// (an integer divide fault); this takes such a jumpjet as within
+			// the turning distance.
+			if (TurnRate == 0) {
+				return true;
+			}
+		}
+		return distance < Speed * 50 / TurnRate; // +0x20; +0x1C
+	};
 
 	if (distance < 20) {
 		// Arrived: stopped and put on the spot (X and Y), the IsOnMap flag
@@ -700,11 +714,10 @@ void JumpjetLocomotionClass::Process_Cruising()
 				MaxSpeed = 1.0;
 			}
 		}
-	} else if (TurnRate == 0 || distance < Speed * 50 / TurnRate) {
+	} else if (Within_Turn(distance)) {
 		// Within the turning distance: half the speed and three quarters
 		// of the height (0x7E7FC0), a fifth of the speed (at least 1) while
-		// the turn left is more than five frames'. Deliberate change: a
-		// TurnRate of 0, a divide fault in the original, comes here.
+		// the turn left is more than five frames'.
 		MaxSpeed = static_cast<double>(Speed / 2);
 		if (foot->Target == nullptr) {
 			CurrentHeight = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(Height), 0.75));

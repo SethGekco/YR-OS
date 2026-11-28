@@ -14,6 +14,8 @@
 // asked and kept, left in BuddyFinds, no find; one already a buddy:
 // nothing asked, no ladder query. Expected values by hand from the
 // disassembly (/tmp/w24w_P_7a29e0.s, /tmp/w24w_P_779a40.s).
+#include "w24u_b_standins.h"
+#include "w24u_paint_standins.h"
 #include "file/rawfileclass.h"
 #include "game/initialvalues.h"
 #include "platform/window.h"
@@ -127,6 +129,9 @@ int main()
 	}
 	W23dStage::Install();
 	W23dStage::Answer = &On_Send;
+	// The paint's screen and picture, which the game always has (FIX
+	// PaintNoScreen, FIX PaintNoPicture).
+	W24uPaint::StandIns paint;
 	Platform::ValidateRectHandler = [](void * window, void const * rect) {
 		Validated.emplace_back(window, rect);
 		return 1;

@@ -1,6 +1,7 @@
 // TechnoClass::Update (wave 18b): one logic frame of a techno.
 #include "techno/technoclass.h"
 
+#include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "audio/audiocontroller.h"
 #include "audio/vocclass.h"
@@ -207,11 +208,20 @@ void TechnoClass::Update()
 		CellClass * const cell = MapClass::Instance.GetCellAt(CellOf(*GetCoords(&coords))); // slot 18; 0x87F7E8, 0x5657A0
 		if (GetTechnoType()->CanBeHidden && cell->IsCoveredByBuilding() // +0x724; 0x487E00
 			&& WhatAmI() != AbstractType::Aircraft) {
-			// Deliberate: the original passes two stack words it never set
-			// (stale coordinates); a zero point and rectangle here, read
-			// only when [General] Behind names no animation.
-			Point2D const at{0, 0};
-			RectangleStruct const bounds{0, 0, 0, 0};
+			// The executable passes two stack places it never set (stale
+			// coordinates, read only when [General] Behind names no
+			// animation): left uninitialized here.
+			Point2D at;
+			RectangleStruct bounds;
+			if constexpr (Fixes::Enabled) {
+				// FIX BehindMarkStaleCoords: the executable hands
+				// DrawBehindMark a point and a rectangle it never set,
+				// stack garbage C++ cannot reproduce (the default leaves
+				// them uninitialized); this passes a zero point and
+				// rectangle.
+				at = Point2D{0, 0};
+				bounds = RectangleStruct{0, 0, 0, 0};
+			}
 			DrawBehindMark(&at, &bounds); // 0x70F1D0
 		} else if (BehindAnim != nullptr) { // +0x12C
 			if (WhatAmI() != AbstractType::Building) {

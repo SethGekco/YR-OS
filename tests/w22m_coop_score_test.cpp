@@ -27,6 +27,7 @@
 #include "graphics/surface.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -264,16 +265,29 @@ void TestClosingScore()
 	Check("closing: the campaign's index plus one", CampaignEndScoreClass::unknown_89DFC0 == 2);
 	Check("closing: the campaign's name", std::u16string(CampaignEndScoreClass::Text) == u"Alpha Camp");
 
-	// Past the map count too; a campaign without an entry: no name.
+	// Past the map count too.
 	ResetEnd();
 	{
 		Coop mode;
-		mode.Campaign = Campaign(7, 5, 3);
+		mode.Campaign = Campaign(4, 5, 3);
 		mode.vt_entry_A4(0xFF);
 	}
 	Check("closing: past the count, shown", CampaignEndScoreClass::ListCount == 2);
-	Check("closing: index 7 plus one", CampaignEndScoreClass::unknown_89DFC0 == 8);
-	Check("closing: no entry, an empty name", CampaignEndScoreClass::Text[0] == 0);
+	Check("closing: index 4 plus one", CampaignEndScoreClass::unknown_89DFC0 == 5);
+	Check("closing: the fifth's name", std::u16string(CampaignEndScoreClass::Text) == u"Bravo Camp");
+	// A campaign without an entry: the executable reads the name through
+	// null; with the fix no name.
+	if constexpr (Fixes::Enabled) {
+		ResetEnd();
+		{
+			Coop mode;
+			mode.Campaign = Campaign(7, 5, 3);
+			mode.vt_entry_A4(0xFF);
+		}
+		Check("closing: no entry, shown (fix)", CampaignEndScoreClass::ListCount == 2);
+		Check("closing: index 7 plus one (fix)", CampaignEndScoreClass::unknown_89DFC0 == 8);
+		Check("closing: no entry, an empty name (fix)", CampaignEndScoreClass::Text[0] == 0);
+	}
 }
 
 // The score art's environment (see w19n_scoreshow_test).

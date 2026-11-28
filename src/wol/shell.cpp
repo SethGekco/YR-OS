@@ -10,6 +10,7 @@
 #include "platform/sleep.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/wol.h"
 #include "wol/gamestart.h"
 
@@ -89,9 +90,15 @@ void WOL::Launch_Browser(char const * url, bool confirmed)
 	char file[260] = {};
 	Shell_Temporary_Name(file); // 0x7CD460
 	std::strncat(file, ".html", sizeof(file) - std::strlen(file) - 1); // 0x82976C
-	// Deliberate guard: a file that cannot be made is not written (the
-	// executable writes through the null FILE).
-	if (std::FILE * const stream = std::fopen(file, "w")) { // 0x7CA845; 0x82AF10
+	std::FILE * const stream = std::fopen(file, "w"); // 0x7CA845; 0x82AF10
+	bool opened = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLBrowserFileNull: the executable writes and closes through
+		// the null FILE when the file cannot be made; this writes nothing
+		// then.
+		opened = stream != nullptr;
+	}
+	if (opened) {
 		std::fprintf(stream, "<title>Hi there.</title>"); // 0x7CA7D8; 0x84A4A8, used as the format
 		std::fclose(stream); // 0x7CA75B
 	}
@@ -107,8 +114,13 @@ void WOL::Launch_Browser(char const * url, bool confirmed)
 		return;
 	}
 	char command[272];
-	// Deliberate change: bounded (the executable's sprintf is not).
-	std::snprintf(command, sizeof(command), "[open] %s", url); // 0x7C8EF4; 0x829748
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLBrowserCommandBound: the executable's sprintf writes a long
+		// address past the 272-byte command; this cuts it there.
+		std::snprintf(command, sizeof(command), "[open] %s", url);
+	} else {
+		std::sprintf(command, "[open] %s", url); // 0x7C8EF4; 0x829748
+	}
 	void * const process = Platform::Process_Create(program, command); // 0x7E10DC; the start-up info zeroed, cb 0x44
 	if (process == nullptr) {
 		return;
@@ -119,7 +131,13 @@ void WOL::Launch_Browser(char const * url, bool confirmed)
 	do {
 		Pump();
 		Platform::Sleep_For(500); // 0x7E11F0
-		unsigned code = 0; // uninitialized in the executable when the call fails
+		unsigned code;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLBrowserExitCodeUnset: when GetExitCodeProcess fails the
+			// executable reads the code's uninitialized stack word (garbage
+			// C++ cannot reproduce); this reads 0 then.
+			code = 0;
+		}
 		Shell_Get_Exit_Code(process, &code); // 0x7E1188
 		if (code != 0x103) { // STILL_ACTIVE
 			done = true;

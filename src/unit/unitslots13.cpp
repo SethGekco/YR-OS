@@ -1,5 +1,7 @@
 #include "unit/unitclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
@@ -295,11 +297,20 @@ int UnitClass::Mission_Guard()
 					return 1;
 				}
 			}
-			// So does a full one whose locomotor is moving. Deliberate
-			// change: a null locomotor counts as not moving (the original
+			// So does a full one whose locomotor is moving (a null locomotor
 			// raises E_POINTER).
-			if (GetStoragePercentage() == 1.0 // slot 173; fcompl 0x7E1718
-				&& Locomotor != nullptr && Locomotor->Is_Moving()) { // +0x674, ILocomotion slot 4
+			bool full = GetStoragePercentage() == 1.0; // slot 173; fcompl 0x7E1718
+			if (full) {
+				if constexpr (Fixes::Enabled) {
+					// FIX UnitGuardNoLocomotor: the executable raises a COM
+					// error (0x7DC720, E_POINTER) for a missing locomotor;
+					// this counts it as not moving.
+					full = Locomotor != nullptr;
+				} else if (Locomotor == nullptr) { // +0x674
+					ComSupport::Issue_Error(ComSupport::PointerError);
+				}
+			}
+			if (full && Locomotor->Is_Moving()) { // ILocomotion slot 4
 				QueueMission(Mission::Harvest, false);
 				return 1;
 			}
@@ -382,10 +393,17 @@ AbstractClass * UnitClass::GreatestThreat(unsigned threat, CoordStruct * coords,
 	// original).
 	if ((threat & 0x1B978u) == 0) {
 		if (HasMultipleTurrets() && !Type->IsGattling) { // 0x70DC60; +0xCD5
-			// Deliberate change: the original reads the turret's weapon
-			// without a null check (a crash for an empty slot); an empty
-			// slot adds nothing here.
-			threat |= ThreatsOf(GetWeapon(GetMultiTurretWeaponNumber())); // 0x70DD20; slot 254; 0x772A90
+			// The turret's weapon read without a null check (a crash for an
+			// empty slot).
+			WeaponStruct const * const turret = GetWeapon(GetMultiTurretWeaponNumber()); // 0x70DD20; slot 254
+			if constexpr (Fixes::Enabled) {
+				// FIX UnitThreatEmptyTurret: the executable asks the turret
+				// weapon's type for its threats unchecked (through null for
+				// an empty slot); this adds nothing for it.
+				threat |= ThreatsOf(turret);
+			} else {
+				threat |= turret->WeaponType->AllowedThreats(); // 0x772A90
+			}
 		} else {
 			if (GetWeapon(0)->WeaponType != nullptr) { // slot 254
 				threat |= GetWeapon(0)->WeaponType->AllowedThreats(); // 0x772A90

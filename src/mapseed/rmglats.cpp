@@ -6,6 +6,7 @@
 #include "map/mapclass.h"
 #include "mapseed/mapseedrandom.h"
 #include "mapseed/rmgcells.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/priorityqueue.h"
@@ -378,10 +379,16 @@ void MapSeedClass::LayTilePatch(CellClass * start, int tile, int size, int mark,
 	MapClass & map = MapClass::Instance; // 0x87F7E8
 	// The nodes (size * 10, operator new; a walk of `size` cells queues at
 	// most 1 + 8 * size of them, so for a size of 1 or more they never run
-	// out). Deliberate change: for a size of 0 or less the original writes
-	// the first node into an empty block (a write outside it); one node is
-	// kept here, so the start is still marked and nothing is laid.
-	std::vector<PriorityQueueNode> nodes(static_cast<std::size_t>(std::max(size * 10, 1)));
+	// out). The callers' sizes are drawn within 4 .. 80.
+	std::size_t nodeCount = static_cast<std::size_t>(size * 10);
+	if constexpr (Fixes::Enabled) {
+		// FIX MapSeedPatchNoNodes: for a size of 0 or less the executable
+		// writes the first node into an empty block (a write outside it);
+		// this keeps one node, so the start is still marked and nothing is
+		// laid.
+		nodeCount = static_cast<std::size_t>(std::max(size * 10, 1));
+	}
+	std::vector<PriorityQueueNode> nodes(nodeCount);
 	PriorityQueueClass * const queue = NewQueue(size * 10);
 	int used = 1;
 	CellStruct const origin = start->MapCoords; // +0x24

@@ -3,12 +3,14 @@
 #include "abstract/abstractclass.h"
 
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "runtime/crc.h"
 #include "runtime/gamenew.h"
 #include "text/stricmp.h"
 #include "trigger/triggerimage.h"
 #include "types/technotypeclass.h"
 
+#include <cstdint>
 #include <cstring>
 
 // Defined by value: the generator leaves 0xA83C98 (initializer 0x4E6FE0,
@@ -337,11 +339,19 @@ long HouseTypeClass::Load(IStream * stream)
 	using TriggerImage::Get32;
 	using TriggerImage::Put32;
 	// The three stack words the reads go through: a local, then the slots
-	// of the object and stream arguments. Deliberate change: they start at
-	// 0 (the argument slots hold the two addresses in the original).
+	// of the object and stream arguments, which hold the two addresses (the
+	// local, whatever the stack held, is taken as 0).
 	unsigned char local[4] = {};
 	unsigned char objectSlot[4] = {};
 	unsigned char streamSlot[4] = {};
+	// FIX HouseTypeLoadStackSlots: where a read leaves a slot unwritten (a
+	// short stream) the executable takes the argument slot's address, or
+	// the local's stack garbage, as a count or an id; this starts the slots
+	// at 0.
+	if constexpr (!Fixes::Enabled) {
+		Put32(objectSlot, 0, static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(this)));
+		Put32(streamSlot, 0, static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(stream)));
+	}
 	// The infantry: the count into the stream slot, the entries into the
 	// local, the loop counter in the object slot.
 	SavedLists::Reset(VeteranInfantry); // 0x512DC0 with 0 and null, TypeList's vtable
@@ -549,11 +559,12 @@ bool HouseTypeClass::LoadFromINI(INIClass * ini)
 	if (SideIndex != old) {
 		if (old != -1) {
 			// RemoveItem(int) inlined, at the country's ArrayIndex (+0xB8).
-			// Deliberate change: a negative index (a country out of Array)
-			// removes nothing here; the executable shortens the list by
-			// one, moving each entry down and writing one before it.
+			// FIX HouseTypeSideRemoveBound: for a negative index (a country
+			// out of Array) the executable shortens the list by one, moving
+			// each entry down and writing one before it; this removes
+			// nothing then.
 			DynamicVectorClass<int> & houses = SideClass::Array.Items[old]->HouseTypes; // 0x8B4124; +0x98
-			if (ArrayIndex >= 0) {
+			if (!Fixes::Enabled || ArrayIndex >= 0) {
 				houses.RemoveItem(ArrayIndex);
 			}
 		}

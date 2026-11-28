@@ -3,6 +3,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "platform/stricmp.h"
+#include "runtime/fixes.h"
 #include "text/convert.h"
 #include "types/technotypeclass.h"  // ClassID
 
@@ -96,16 +97,26 @@ bool CampaignClass::LoadFromINI(INIClass * ini)
 		return true;
 	}
 	// A debug campaign shows its description text as it is, marked.
-	// Deliberate (memory-unsafe in the original): its buffer is 0x400 bytes,
-	// so a text of more than 1,003 characters runs the strcat past it, and
-	// the widening has no limit (-1), so more than 127 characters run past
-	// the 128-unit Description, past the end of the object. Here the buffer
-	// holds the longest text with its mark, and the widening stops at the
-	// Description's 127 units and its terminator.
-	char text[0x400 + sizeof(" - for debug/testing")];
+	// Memory-unsafe in the executable, kept: its buffer is 0x400 bytes, so
+	// a text of more than 1,003 characters runs the strcat (in line) past
+	// it, and the widening has no limit (-1), so more than 127 characters
+	// run past the 128-unit Description, past the end of the object.
+	if constexpr (Fixes::Enabled) {
+		// FIX CampaignDebugDescriptionBound: the executable strcats the mark
+		// past its 0x400-byte buffer for a text of more than 1,003
+		// characters and widens without a limit past the 128-unit
+		// Description; this holds the longest text with its mark and stops
+		// the widening at 127 units and the terminator.
+		char text[0x400 + sizeof(" - for debug/testing")];
+		ini->ReadString(section, "Description", nullptr, text, 0x400);
+		std::strcat(text, " - for debug/testing"); // 0x81B18C
+		CharToWideString(Description, text, 127); // 0x735060
+		return true;
+	}
+	char text[0x400];
 	ini->ReadString(section, "Description", nullptr, text, 0x400);
-	std::strcat(text, " - for debug/testing"); // 0x81B18C
-	CharToWideString(Description, text, 127); // 0x735060
+	std::strcat(text, " - for debug/testing"); // 0x81B18C, unbounded
+	CharToWideString(Description, text, -1); // 0x735060, no limit
 	return true;
 }
 

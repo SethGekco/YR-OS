@@ -34,6 +34,8 @@
 #include "platform/windowops.h"
 #include "radar/radarclass.h"
 #include "radar/radareventclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "runtime/systemtimer.h"
 #include "saveload/cstreamclass.h"
@@ -307,12 +309,15 @@ bool ScenarioClass::SaveGame(char const * name, WideChar const * description, bo
 	(void)barGraph; // not read
 	// The log line with the name and description (0x4068E0) is compiled
 	// out and dropped.
-	// Deliberate change: the original's 64 units are not terminated when
-	// the name does not fit (the docfile call then reads past them); here
-	// the last unit is always 0.
-	WideChar wideName[0x40] = {};
+	// The name widened into 64 units the stack held.
+	WideChar wideName[0x40];
 	Platform::Multi_Byte_To_Wide(name, -1, wideName, 0x40); // 0x7E11C4
-	wideName[0x3F] = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX SaveGameNameEnd: the executable's 64 units are unterminated
+		// when the name does not fit, and the docfile call reads on past
+		// them into what the stack held; this makes the last unit 0.
+		wideName[0x3F] = 0;
+	}
 
 	SaveGameInterfaces held;
 	Game::Release_Storage(held.Storage); // 0x67FDD0 (nothing held yet)
@@ -337,11 +342,16 @@ bool ScenarioClass::SaveGame(char const * name, WideChar const * description, bo
 	info.SetPlayTime(now);                                     // 0x681240
 	info.Write(held.Storage);                                  // 0x6812E0, its answer dropped
 
-	// The original raises a COM error (_com_issue_error 0x7DC720 with
-	// E_POINTER) for a null storage, stream or link where it calls through
-	// one; nothing catches it on the way out. Here each such case lets go
-	// of what is held and answers false, as the failures beside it do.
+	// FIX SaveGameComError: the executable raises a COM error
+	// (_com_issue_error 0x7DC720, E_POINTER) for a null storage, stream or
+	// link where it calls through one, and with the HRESULT for a failed
+	// IStream query other than E_NOINTERFACE; nothing catches it on the
+	// way out. This lets go of what is held and answers false instead, as
+	// the failures beside it do.
 	if (held.Storage == nullptr) {
+		if constexpr (!Fixes::Enabled) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
 		return false;
 	}
 	if (static_cast<int>(held.Storage->CreateStream(ContentsName, Platform::StorageCreateExclusive, 0, 0, &held.Stream)) < 0) { // slot +0x0C
@@ -362,7 +372,10 @@ bool ScenarioClass::SaveGame(char const * name, WideChar const * description, bo
 		}
 		unknown->Release(); // slot 2
 	}
-	if (held.Link == nullptr) { // the COM error, see above
+	if (held.Link == nullptr) { // (see FIX SaveGameComError)
+		if constexpr (!Fixes::Enabled) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
 		held.Release_All();
 		return false;
 	}
@@ -373,22 +386,31 @@ bool ScenarioClass::SaveGame(char const * name, WideChar const * description, bo
 	}
 
 	// The save stream's IStream; a failure other than E_NOINTERFACE raises
-	// the COM error in the original (here: let go, false).
+	// the COM error with its HRESULT (see FIX SaveGameComError).
 	long const queried = Game::Query_Stream(held.Persist, held.Link); // 0x680F70
 	if (static_cast<int>(queried) < 0 && static_cast<unsigned>(queried) != 0x80004002u) {
+		if constexpr (!Fixes::Enabled) {
+			ComSupport::Issue_Error(queried);
+		}
 		held.Release_All();
 		return false;
 	}
-	// Deliberate change: without an IStream the original hands the object
-	// writer a null stream, which it calls through at once; here nothing
-	// is written and the save fails.
-	bool const saved = held.Persist != nullptr && Game::Save_All(held.Persist); // 0x67D300
+	// FIX SaveGameNoStream: without an IStream (E_NOINTERFACE) the
+	// executable hands the object writer a null stream, which it writes
+	// through at once (a fault); this writes nothing and fails the save.
+	bool const saved = (!Fixes::Enabled || held.Persist != nullptr) && Game::Save_All(held.Persist); // 0x67D300
 
 	if (static_cast<int>(held.Link->Unlink_Stream(nullptr)) < 0) { // slot +0x10
 		held.Release_All();
 		return false;
 	}
-	held.Stream->Release(); // slot 2
+	if (held.Stream == nullptr) { // (see FIX SaveGameComError)
+		if constexpr (!Fixes::Enabled) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
+	} else {
+		held.Stream->Release(); // slot 2
+	}
 	held.Stream = nullptr;
 	if (static_cast<int>(held.Storage->Commit(0)) < 0) { // slot +0x24
 		held.Release_All();
@@ -713,22 +735,27 @@ void ScenarioClass::Clear_Scenario()
 	while (objects.Count != 0) { // 0xA8E370
 		AbstractClass * const object = objects.Items[0]; // 0xA8E364
 		int const count = objects.Count;
-		if (object == nullptr) {
-			// The original asks a null entry its kind (a fault): it is
-			// only removed here.
-			objects.RemoveItem(0);
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX ClearScenarioNullObject: the executable asks a null entry
+			// its kind (slot 11 through null, a fault); this only removes
+			// it.
+			if (object == nullptr) {
+				objects.RemoveItem(0);
+				continue;
+			}
 		}
 		if (object->WhatAmI() == AbstractType::Bullet) { // slot 11
 			object->Release();
 		} else {
-			delete object; // slot 8 with 1
+			delete object; // slot 8 with 1 (the executable checks for null here)
 		}
-		// Deliberate guard: an object that stays in the list (a bullet
-		// still referenced) makes the original loop forever; its entry is
-		// removed here.
-		if (objects.Count == count && objects.Items[0] == object) {
-			objects.RemoveItem(0);
+		if constexpr (Fixes::Enabled) {
+			// FIX ClearScenarioStuckObject: an object that stays in the
+			// list (a bullet still referenced) makes the executable loop
+			// forever; this removes its entry.
+			if (objects.Count == count && objects.Items[0] == object) {
+				objects.RemoveItem(0);
+			}
 		}
 	}
 	LightSourceClass::LightingEnabled = true;
@@ -741,10 +768,13 @@ void ScenarioClass::Clear_Scenario()
 		if (type != nullptr) {
 			delete type; // slot 8 with 1
 		}
-		// Deliberate guard: a null entry (or a type that stays listed)
-		// makes the original loop forever; it is removed here.
-		if (tagTypes.Count == count && tagTypes.Items[0] == type) {
-			tagTypes.RemoveItem(0);
+		if constexpr (Fixes::Enabled) {
+			// FIX ClearScenarioStuckTagType: a null entry (or a type that
+			// stays listed) makes the executable loop forever; this removes
+			// it.
+			if (tagTypes.Count == count && tagTypes.Items[0] == type) {
+				tagTypes.RemoveItem(0);
+			}
 		}
 	}
 	MapClass::MapTags.Clear();     // 0x8B41A8; DynamicVectorClass::Clear in line
@@ -864,11 +894,13 @@ bool ScenarioClass::LoadGame(char const * name)
 {
 	// The log line with the name (0x4068E0) is compiled out and dropped.
 	SavegameInformation info; // 0x680FF0
-	// Deliberate change, as in SaveGame: the last of the 64 units always
-	// ends the name.
-	WideChar wideName[0x40] = {};
+	// The name widened into 64 units the stack held (FIX SaveGameNameEnd
+	// (as above) ends them).
+	WideChar wideName[0x40];
 	Platform::Multi_Byte_To_Wide(name, -1, wideName, 0x40); // 0x7E11C4
-	wideName[0x3F] = 0;
+	if constexpr (Fixes::Enabled) {
+		wideName[0x3F] = 0;
+	}
 
 	LoadGameInterfaces held;
 	Game::Release_Storage(held.Summary); // 0x67FDD0 (nothing held yet)
@@ -884,19 +916,25 @@ bool ScenarioClass::LoadGame(char const * name)
 	SessionClass::Instance.GameMode = info.GetGameType(); // 0x6812D0; 0xA8B238
 	SwizzleManagerClass::Instance.Reset(); // 0x6CF230 on 0xB0C110
 
-	// The file again, for reading only (STGM_SHARE_DENY_WRITE).
-	Platform::Multi_Byte_To_Wide(name, -1, wideName, 0x40);
-	wideName[0x3F] = 0;
+	// The file again, for reading only (STGM_SHARE_DENY_WRITE), the name
+	// widened again into 64 units of their own (0x474 below the frame top).
+	WideChar readName[0x40];
+	Platform::Multi_Byte_To_Wide(name, -1, readName, 0x40);
+	if constexpr (Fixes::Enabled) {
+		readName[0x3F] = 0; // FIX SaveGameNameEnd (as above)
+	}
 	Game::Release_Storage(held.Storage); // 0x67FDD0 (nothing held yet)
-	if (static_cast<int>(Platform::Stg_Open_Storage(wideName, 0x20, &held.Storage)) < 0) {
+	if (static_cast<int>(Platform::Stg_Open_Storage(readName, 0x20, &held.Storage)) < 0) {
 		Game::Release_Storage(held.Storage);
 		return false;
 	}
-	// The original raises a COM error (_com_issue_error 0x7DC720 with
-	// E_POINTER) where it calls through a null storage or link; nothing
-	// catches it. Here each such case lets go of what is held and answers
-	// false.
+	// A null storage or link raises the COM error where the executable
+	// calls through it, and a failed IStream query other than
+	// E_NOINTERFACE with its HRESULT (see FIX SaveGameComError).
 	if (held.Storage == nullptr) {
+		if constexpr (!Fixes::Enabled) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
 		return false;
 	}
 	if (static_cast<int>(held.Storage->OpenStream(ContentsName, nullptr, 0x10, 0, &held.Stream)) < 0) { // slot +0x10
@@ -921,25 +959,31 @@ bool ScenarioClass::LoadGame(char const * name)
 		}
 		unknown->Release(); // slot 2
 	}
-	if (held.Link == nullptr) { // the COM error, see above
+	if (held.Link == nullptr) { // (see FIX SaveGameComError)
+		if constexpr (!Fixes::Enabled) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
 		held.Release_All();
 		return false;
 	}
 	held.Link->Link_Stream(held.Stream); // slot +0x0C; its answer not looked at
-	// The save stream's IStream; a failure other than E_NOINTERFACE raises
-	// the COM error in the original (here: let go, false).
+	// The save stream's IStream (see FIX SaveGameComError for a failure).
 	long const queried = Game::Query_Stream(held.Persist, held.Link); // 0x680F70
 	if (static_cast<int>(queried) < 0 && static_cast<unsigned>(queried) != 0x80004002u) {
+		if constexpr (!Fixes::Enabled) {
+			ComSupport::Issue_Error(queried);
+		}
 		held.Release_All();
 		return false;
 	}
 
 	ProgressScreenClass::Instance.Start(100.0, 0, nullptr); // 0x642A60 on 0xAC4F58
 	// The object reader's answer is dropped (quirk kept: a failed load
-	// still answers true). Deliberate change: without an IStream the
-	// original hands the reader a null stream, which it calls through at
-	// once; here the objects are not read.
-	if (held.Persist != nullptr) {
+	// still answers true).
+	// FIX LoadGameNoStream: without an IStream (E_NOINTERFACE) the
+	// executable hands the object reader a null stream, which it reads
+	// through at once (a fault); this reads no objects.
+	if (!Fixes::Enabled || held.Persist != nullptr) {
 		Game::Load_All(held.Persist); // 0x67E730
 	}
 	held.Link->Unlink_Stream(nullptr); // slot +0x10; its answer not looked at

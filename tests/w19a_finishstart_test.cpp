@@ -30,6 +30,7 @@
 #include "layer/logicclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "particle/particlesystemtypeclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
 #include "trigger/tactionclass.h"
@@ -166,7 +167,11 @@ int main()
 	TagTypeClass::Array.AddItem(&logicType);
 	TagTypeClass::Array.AddItem(&houseType);
 	TagTypeClass::Array.AddItem(&winType);
-	TagTypeClass::Array.AddItem(&orphan);
+	if constexpr (Fixes::Enabled) {
+		// FIX StartTagTypeNoTrigger: the executable reads the missing house
+		// through null, so only the fixed build is given the orphan.
+		TagTypeClass::Array.AddItem(&orphan);
+	}
 	Check("the flags as planned", (mapType.GetFlags() & 0x1C) == 4 && (logicType.GetFlags() & 0x1C) == 0x10
 		&& (houseType.GetFlags() & 0x1C) == 8 && (winType.GetFlags() & 0x1C) == 0 && winType.HasAllowWinAction());
 	int const mapTags = MapClass::MapTags.Count;
@@ -241,11 +246,14 @@ int main()
 	Check("Armageddon: the views stay", scenario.View1 == CellStruct{1, 1});
 	Unsorted::ArmageddonMode = false;
 
-	// A home waypoint outside the table (the guard): the zero cell.
-	scenario.HomeCell = 5000;
-	ScenarioClass::Finish_Start();
-	Check("a home outside the table", scenario.View1 == CellStruct{0, 0});
-	scenario.HomeCell = 3;
+	if constexpr (Fixes::Enabled) {
+		// A home waypoint outside the table: the zero cell (FIX
+		// FinishStartHomeWaypointBound: the executable reads past it).
+		scenario.HomeCell = 5000;
+		ScenarioClass::Finish_Start();
+		Check("a home outside the table", scenario.View1 == CellStruct{0, 0});
+		scenario.HomeCell = 3;
+	}
 
 	// The particle system already there is kept.
 	AbstractClass * const marker = reinterpret_cast<AbstractClass *>(0x5150);

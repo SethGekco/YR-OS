@@ -13,6 +13,7 @@
 #include "object/objectclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
@@ -626,10 +627,17 @@ int HoverLocomotionClass::Head_To_Next_Cell(bool retry)
 		int const here = MapClass::Instance.GetZPos(object->Location); // 0x578080
 		CoordStruct const exitCentre{exit.X * 256 + 128, exit.Y * 256 + 128, 0};
 		int const there = MapClass::Instance.GetZPos(exitCentre);
-		// Deliberate change: a tunnel of no steps (a division fault in the
-		// original) climbs nothing.
 		int const steps = tunnel->FaceCount; // +0x1C0
-		foot->CurrentTunnelCoords.Z = (steps != 0 ? (there - here) / steps : 0) + z;
+		if constexpr (Fixes::Enabled) {
+			// FIX LocomotorTunnelNoSteps: the executable divides by a tunnel's
+			// step count of 0 (an integer divide fault); this climbs nothing
+			// for it.
+			if (steps == 0) {
+				foot->CurrentTunnelCoords.Z = z;
+				return 7;
+			}
+		}
+		foot->CurrentTunnelCoords.Z = (there - here) / steps + z;
 		return 7;
 	}
 	if (direction == -1) {
@@ -1225,7 +1233,14 @@ void HoverLocomotionClass::UpdateHeight()
 	double const period = FPU::Chop_Multiply(FPU::Chop_Multiply((id & 1) != 0 ? 1.0 : 1.1, rules->HoverBob), 900.0);
 	int const frames = FPU::Ftol(period);
 	double bob = 0.0;
-	if (frames != 0) {
+	bool bobs = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX HoverBobNoPeriod: the executable takes the frame modulo a
+		// period of no frames (HoverBob 0: an integer divide fault); this
+		// gives no bobbing for it.
+		bobs = frames != 0;
+	}
+	if (bobs) {
 		int const phase = (Unsorted::CurrentFrame + id * 2) % frames; // 0xA8ED84; cdq / idiv
 		// The remainder times 2 pi (0x7E3CC0), over the period.
 		bob = Math::sin(FPU::Chop_Divide(FPU::Chop_Multiply(static_cast<double>(phase), 6.283185307179586), period)); // 0x4CACB0

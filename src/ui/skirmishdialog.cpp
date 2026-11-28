@@ -18,6 +18,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "scenario/previewclass.h"
@@ -523,15 +524,19 @@ std::intptr_t SkirmishDialog::Prepare(void * dialog, std::uintptr_t wParam, std:
 	// count, then the first mode's.
 	if (options.MPGameMode <= 0 || options.MPGameMode > MPGameModeClass::ModeCount()) { // 0x5D5ED0
 		MPGameModeClass const * const first = MPGameModeClass::FirstMode(); // 0x5D5E10
-		// Deliberate guard: no mode, 0 (the executable reads through null).
-		options.MPGameMode = first != nullptr ? first->MPModeIndex : 0; // +0x28
+		// FIX SkirmishPrepareNoMode: the executable reads the first mode's
+		// index (+0x28) and the chosen mode unchecked, through null without
+		// modes, and the map table at the chosen index, past the empty list
+		// without maps; this takes 0 for the first mode's index and
+		// prepares nothing more without a chosen mode or a map.
+		options.MPGameMode = !Fixes::Enabled || first != nullptr ? first->MPModeIndex : 0; // +0x28
 	}
 	session.Config.MPModeIndex = options.MPGameMode; // 0xA8B250
 	MPGameModeClass * mode = NetShare::ChosenMode(); // 0x5E2F80
-	if (mode == nullptr || session.MultiMission.Count <= 0) {
-		// Deliberate guard: without a mode or a map nothing more is prepared
-		// (the executable reads through null or past the empty list).
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		if (mode == nullptr || session.MultiMission.Count <= 0) {
+			return 0; // (FIX SkirmishPrepareNoMode, as above)
+		}
 	}
 	options.MPGameMode = mode->MPModeIndex;
 	session.Config.MPModeIndex = mode->MPModeIndex;
@@ -558,10 +563,10 @@ std::intptr_t SkirmishDialog::Prepare(void * dialog, std::uintptr_t wParam, std:
 		}
 		options.ScenIndex = index;
 		session.Config.ScenarioIndex = index;
-		// Deliberate guard: an index outside the list (no valid map at all)
-		// keeps the map and the file name (the executable reads past the
-		// list).
-		if (index >= 0 && index < session.MultiMission.Count) {
+		// FIX SkirmishPrepareMapIndex: the executable reads the map at the
+		// mode's first valid index unchecked, past the list for -1 (no
+		// valid map at all); this keeps the map and the file name then.
+		if (!Fixes::Enabled || (index >= 0 && index < session.MultiMission.Count)) {
 			mission = session.MultiMission.Items[index];
 			std::strcpy(session.ScenarioFilename, mission->FileName); // 0xA8B8E0, +0x58
 		}
@@ -774,11 +779,14 @@ void Start_Or_Back(void * dialog, int id, int * answer)
 	if (config.ScenarioIndex >= session.MultiMission.Count) { // 0xA8B8D8
 		options.ScenIndex = 0;
 	}
-	// Deliberate: the buffer zeroed first and the copy bounded by the edit's
-	// limit (19 characters; the executable's copy is unbounded).
-	WideChar name[20] = {};
+	// The name read into 20 units the stack held and narrowed into Handle
+	// unbounded (see FIX SkirmishStartNameBound).
+	WideChar name[20];
+	if constexpr (Fixes::Enabled) {
+		std::memset(name, 0, sizeof(name));
+	}
 	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x6A0), 0x4B3, 0x14, reinterpret_cast<std::intptr_t>(name)); // 0x7E14A4
-	WideToCharString(session.Handle, name, 19); // 0xA8B380; 0x735090 with -1
+	WideToCharString(session.Handle, name, Fixes::Enabled ? 19 : -1); // 0xA8B380; 0x735090 with -1
 	session.SetSide(GDlgSupp::SelectedSide(dialog, 0x6A1, -1), true); // 0x4E4170; 0x69B760
 
 	// The computers into the game's slots.
@@ -827,14 +835,15 @@ void Start_Or_Back(void * dialog, int id, int * answer)
 	session.SetColor(color, true); // 0x69B7E0
 	Player_Start(session) = start; // +0x164, 0xA8B39C
 	Player_Team(session) = team;   // +0x16C, 0xA8B3A4
-	// Deliberate: the other bytes zero here (the allocator's in the
-	// executable); a failed new throws here (the executable skips the node).
-	NodeNameType * const node = new NodeNameType(); // operator new(0x85) 0x7C8E17
+	// The node's other bytes are what the allocator held (see FIX
+	// SkirmishStartNodeCleared). Modelling: a failed new throws here (the
+	// executable skips the node).
+	NodeNameType * const node = Fixes::Enabled ? new NodeNameType() : new NodeNameType; // operator new(0x85) 0x7C8E17
 	new (node->Address) IPXAddressClass(); // +0x28; 0x53ECB0
 	WideChar const * const wide = CharToWideRing(session.Handle); // 0x735120
 	std::size_t length = 0;
-	for (; length + 1 < sizeof node->Name / sizeof node->Name[0] && wide[length] != 0; ++length) {
-		node->Name[length] = wide[length]; // wcscpy 0x7CA489, bounded here
+	for (; (!Fixes::Enabled || length + 1 < sizeof node->Name / sizeof node->Name[0]) && wide[length] != 0; ++length) {
+		node->Name[length] = wide[length]; // wcscpy 0x7CA489 (see FIX SkirmishStartNameBound)
 	}
 	node->Name[length] = 0;
 	node->Country = session.idxSide;              // +0x4B from 0xA8B3AC
@@ -884,9 +893,8 @@ void Start_Or_Back(void * dialog, int id, int * answer)
 		delete preview; // 0x6406F0, operator delete 0x7C8B3D
 		ModemLobby::Preview = nullptr;
 	}
-	// Deliberate guard: no answer pointer, nothing stored (the executable
-	// writes through it).
-	if (answer != nullptr) {
+	// The answer stored unchecked (see FIX SkirmishCommandAnswerNull).
+	if (!Fixes::Enabled || answer != nullptr) {
 		*answer = id;
 	}
 }
@@ -949,9 +957,13 @@ void Choose_Map(void * dialog)
 	if (PreviewClass * const old = ModemLobby::Preview) {
 		delete old;
 		Random_Map_Preview(dialog);
+	} else if (!Fixes::Enabled) {
+		// The picture read through the null preview (+0x00; see FIX
+		// SkirmishMapNoPreview).
+		if (ModemLobby::Preview->ImageSurface == nullptr) {
+			NetShare::Fetch_Preview(dialog);
+		}
 	} else {
-		// Deliberate guard: without a preview the executable reads its
-		// picture through null; here it counts as none (the map's fetched).
 		NetShare::Fetch_Preview(dialog);
 	}
 	Platform::Invalidate_Rect(dialog, nullptr, 0);
@@ -963,6 +975,22 @@ void Choose_Map(void * dialog)
 void SkirmishDialog::Command(void * dialog, int id, void * control, int code)
 {
 	(void)control;
+	// The start, back and map buttons' work is in Start_Or_Back and
+	// Choose_Map above (inline here in the executable).
+	// FIX SkirmishStartNameBound: the executable reads the player's name
+	// (message 0x4B3) into 20 units it does not clear (garbage C++ cannot
+	// reproduce), narrows it into Handle unbounded (0x735090 with -1) and
+	// copies Handle widened into the new node's Name unbounded (wcscpy);
+	// this clears the units and bounds both copies by the fields.
+	// FIX SkirmishStartNodeCleared: the executable leaves the bytes of the
+	// new player's node it does not set as the allocator held them
+	// (garbage C++ cannot reproduce); this makes them zero.
+	// FIX SkirmishCommandAnswerNull: the executable stores the start or
+	// back button through the dialog's value unchecked, through null for a
+	// dialog without one; this stores nothing then.
+	// FIX SkirmishMapNoPreview: after the map list, a random map without a
+	// preview makes the executable read the preview's picture through null;
+	// this fetches the map's preview then.
 	int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
 	switch (id) {
 	case 0x50B: case 0x50E: case 0x516: case 0x51A: case 0x51B: case 0x51C: case 0x51D: // the player combos

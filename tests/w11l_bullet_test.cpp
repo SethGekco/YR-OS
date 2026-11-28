@@ -13,6 +13,7 @@
 #include "display/displayclass.h"
 #include "locomotion/locomotionclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "types/weapontypeclass.h"
 
 #include <cmath>
@@ -153,11 +154,18 @@ void Test_MoveTo()
 		DisplayClass::Instance.Remove(&bullet);
 	}
 	// FlakScatter: two numbers drawn, the first in 0..BallisticScatter * 2
-	// (+0x1734); without a weapon type the scatter itself is 0.
+	// (+0x1734). The scatter itself is 0: with the fixes for a bullet
+	// without a weapon type; in the default build (the executable reads the
+	// Range unchecked) through a weapon whose Range is too long for any.
 	{
 		FakeBullet bullet;
 		bullet.Type = &type;
 		bullet.Target = &target;
+		if constexpr (!Fixes::Enabled) {
+			static WeaponTypeClass * const far = new WeaponTypeClass; // never deleted
+			far->Range = 0x7FFFFFFF;
+			bullet.WeaponType = far;
+		}
 		type.FlakScatter = true;
 		RulesClass::Instance->BallisticScatter = 256;
 		Randomizer mirror = ScenarioClass::Instance->Random;
@@ -165,7 +173,7 @@ void Test_MoveTo()
 		mirror.RandomRanged(0, 0x7FFFFFFE);
 		bullet.MoveTo(start, velocity);
 		Check("move, flak: two numbers drawn, the first up to 512", ScenarioClass::Instance->Random.Random() == mirror.Random());
-		Check("move, flak, no weapon, no scatter: at the aim", bullet.Location.X == centre.X && bullet.Location.Y == centre.Y);
+		Check("move, flak, no scatter: at the aim", bullet.Location.X == centre.X && bullet.Location.Y == centre.Y);
 		RulesClass::Instance->BallisticScatter = 0;
 		type.FlakScatter = false;
 		DisplayClass::Instance.Remove(&bullet);

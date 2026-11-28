@@ -15,6 +15,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "pending/seams_media.h"
 #include "platform/crtfile.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "text/stricmp.h"
@@ -23,6 +24,7 @@
 #include "winsock/firewallhelperclass.h"
 #include "winsock/winsockinterfaceclass.h"
 
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -64,27 +66,46 @@ void Print_Help()
 // (sscanf "%x", 0x825BD4) and its low byte kept. The first four are the
 // network; with four or more the session takes it as its destination
 // network, with the node FF FF FF FF FF FF and socket 0. The executable
-// stores the fifth and later bytes over the node it then fills with 0xFF
-// (and past it for more than ten parts): they change nothing, and here they
-// are not stored (deliberate). A part that is not hex repeats the one
-// before it (sscanf writes nothing); before any, 0 here (the executable's
-// stack word is not initialized).
+// stores the fifth and later bytes at esp+0x20 plus the part's number:
+// the fifth to tenth over the node it then fills with 0xFF, the eleventh
+// to 24th in the frame's unused bytes, and from the 25th over its return
+// address (FIX DestNetPartsBound). A part that is not hex repeats the one
+// before it (sscanf writes nothing); before any, the executable's stack
+// word is read uninitialized (FIX DestNetValueZeroed).
 void Read_Dest_Net(char * arg)
 {
-	unsigned char network[4] = {};
+	// The executable's frame from the network on (esp+0x1C): the network,
+	// the argument count (esp+0x20), the node (esp+0x24) and fourteen
+	// unused bytes (esp+0x2A to 0x37).
+	unsigned char frame[28];
+	unsigned char * const network = frame;
+	unsigned char * const node = frame + 8;
 	int count = 0;
-	unsigned value = 0;
+	unsigned value;
+	if constexpr (Fixes::Enabled) {
+		// FIX DestNetValueZeroed (named in Parse_Command_Line): the
+		// executable's word stays uninitialized; this starts from 0.
+		value = 0;
+	}
 	for (char * part = std::strtok(arg + 8, "."); part != nullptr; part = std::strtok(nullptr, ".")) { // 0x826598
 		std::sscanf(part, "%x", &value);
 		if (count < 4) {
 			network[count] = static_cast<unsigned char>(value);
+		} else if constexpr (Fixes::Enabled) {
+			// FIX DestNetPartsBound (named in Parse_Command_Line): no
+			// store past the frame's unused bytes.
+			if (count < 24) {
+				frame[4 + count] = static_cast<unsigned char>(value);
+			}
+		} else {
+			frame[4 + count] = static_cast<unsigned char>(value);
 		}
 		++count;
 	}
 	if (count < 4) {
 		return;
 	}
-	unsigned char const node[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+	std::memset(node, 0xFF, 6);
 	SessionClass & session = SessionClass::Instance;
 	session.HasDestNet = 1;                              // 0xA8D5FC
 	session.DestNet = IPXAddressClass(network, node, 0); // 0x53ECE0; 0xA8D600
@@ -140,6 +161,13 @@ bool Game::Parse_Command_Line(int argc, char ** argv)
 			continue;
 		}
 		if (std::strstr(arg, "-DESTNET") != nullptr) { // 0x82659C
+			// In line in the executable, the blocks in Read_Dest_Net:
+			// FIX DestNetValueZeroed: the executable reads its uninitialized
+			// stack word when the first part is not hex (garbage C++ cannot
+			// reproduce); this starts from 0.
+			// FIX DestNetPartsBound: from the 25th part the executable
+			// writes over its return address; this stores none past the
+			// frame's unused bytes.
 			Read_Dest_Net(arg);
 			continue;
 		}
@@ -186,11 +214,18 @@ bool Game::Parse_Command_Line(int argc, char ** argv)
 			Unsorted::RecordingFlag |= 4; // 0xA8D5F8
 			continue;
 		}
-		// isdigit (0x7C998C) of the second character. For a byte of 0x80
-		// or more the executable indexes its table with a negative number
-		// (the runtime's data before it); here such a byte is not a digit
-		// (deliberate).
-		if (arg[1] >= '0' && arg[1] <= '9') {
+		// isdigit (0x7C998C) of the second character, sign-extended.
+		bool digit;
+		if constexpr (Fixes::Enabled) {
+			// FIX CmdLineDigitBound: for a byte of 0x80 or more the
+			// executable indexes the runtime's table with a negative
+			// number (its data before the table, garbage C++ cannot
+			// reproduce); this takes such a byte as no digit.
+			digit = arg[1] >= '0' && arg[1] <= '9';
+		} else {
+			digit = std::isdigit(static_cast<int>(static_cast<char>(arg[1]))) != 0;
+		}
+		if (digit) {
 			GameOptionsClass & options = GameOptionsClass::Instance; // 0xA8EB60
 			std::sscanf(arg, "-%dX%d", &options.ScreenWidth, &options.ScreenHeight); // 0x7CA530; 0x826518; +0x24, +0x28
 			continue;

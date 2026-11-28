@@ -12,6 +12,7 @@
 #include "platform/registry.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/refcountptr.h"
 #include "runtime/wstring.h"
 #include "session/playerprofile.h"
@@ -91,13 +92,16 @@ bool Read_Value(char const * path, char const * name, char * data, unsigned size
 
 // The HTMLPath value (260 bytes, 0x104) with a backslash at its end: one
 // added (strcat of 0x815E74) unless the last backslash (strrchr 0x7C8DF0)
-// is its last character. Deliberate change: `path` has room for the added
-// backslash and a terminator (262 bytes, zeroed; the executable's 260-byte
-// buffer overflows for a full-length value). False when the key or the
-// value cannot be read.
-bool Html_Path(char (&path)[0x104 + 2])
+// is its last character. The executable's 260-byte buffer is not zeroed
+// and overflows for a full-length value (see FIX WebBrowserHtmlPathBound).
+// False when the key or the value cannot be read.
+std::size_t const PathBytes = Fixes::Enabled ? 0x104 + 2 : 0x104;
+
+bool Html_Path(char (&path)[PathBytes])
 {
-	std::memset(path, 0, sizeof(path));
+	if constexpr (Fixes::Enabled) {
+		std::memset(path, 0, sizeof(path)); // (see FIX WebBrowserHtmlPathBound)
+	}
 	if (!Read_Value(GameKey, HtmlPathValue, path, 0x104)) {
 		return false;
 	}
@@ -109,18 +113,24 @@ bool Html_Path(char (&path)[0x104 + 2])
 	return true;
 }
 
-// The path widened (0x104 units) with `file` after it. Deliberate change:
-// `out` holds 0x104 + 12 units and is terminated at 0x104 before the file
-// name goes on (the executable's 260-unit buffer, or the 0x200 of the URL,
-// is not terminated when the path fills the 0x104 units).
+// The path widened (0x104 units) with `file` after it. The executable's
+// 260-unit buffer, or the 0x200 of the URL, is not terminated when the
+// path fills the 0x104 units, and the file name may run past it (see FIX
+// WebBrowserFramePathBound).
+std::size_t const FrameUnits = Fixes::Enabled ? 0x104 + 12 : 0x104;
+
 template<std::size_t N>
 void Path_With(WideChar (&out)[N], char const * path, WideChar const * file)
 {
-	static_assert(N >= 0x104 + 12);
-	std::memset(out, 0, sizeof(out));
-	Widen(out, path, 0x104);
-	out[0x104] = 0;
-	Append(out, file);
+	if constexpr (Fixes::Enabled) {
+		static_assert(N >= 0x104 + 12); // (see FIX WebBrowserFramePathBound)
+		std::memset(out, 0, sizeof(out));
+		Widen(out, path, 0x104);
+		out[0x104] = 0;
+	} else {
+		Widen(out, path, 0x104); // 0x7CC2AC
+	}
+	Append(out, file); // 0x7CA45F
 }
 
 // A COM answer's sign (`long` is 64-bit on the host: the HRESULT's 32
@@ -130,7 +140,64 @@ bool Failed(long result)
 	return static_cast<int>(result) < 0;
 }
 
+// The destructor's steps (0x773540, and Destroy's): "Destructing embedded
+// WebBrowser" logged; with a component, "Releasing WOLBrowser" logged and
+// the component told to drop the sink (+0x18) and shut down (+0x10); the
+// component released (+0x08) when there is one (read again).
+void Let_Go(WebBrowser & browser)
+{
+	// The vtable 0x7F743C stored first.
+	Debug::Log("Destructing embedded WebBrowser\n"); // 0x849608
+	if (browser.Browser != nullptr) { // +0x08
+		Debug::Log("Releasing WOLBrowser\n"); // 0x8495F0
+		browser.Component()->Remove_Event_Sink(static_cast<IWOLBrowserEvent *>(&browser)); // +0x18
+		browser.Component()->Shutdown();                                                   // +0x10
+	}
+	if (browser.Browser != nullptr) {
+		browser.Component()->Release(); // +0x08
+	}
+}
+
 } // namespace
+
+// gamemd 0x773450 WebBrowser::Create(void *, LTRBStruct const *) (?)
+WebBrowser * WebBrowser::Create(void * window, LTRBStruct const * rect)
+{
+	// Modelling: `new` throws where the executable answers null.
+	auto * const browser = new WebBrowser; // 0x7C8E17, 0x414 bytes; the constructor (0x773500) in line
+	browser->Window = window; // +0x410
+	Debug::Log("Creating WOLBrowser component.\n"); // 0x8495AC
+	long const made = Platform_CoCreateInstance(WebBrowserIds::Class, nullptr, 1, WebBrowserIds::Interface,
+		&browser->Browser); // 0x7E15FC; 0x7F7C60, CLSCTX_INPROC_SERVER, 0x7F7C30
+	if (static_cast<int>(made) >= 0) {
+		Debug::Log("Starting up WOLBrowser\n"); // 0x849594
+		// The component read again for each call; the answers dropped.
+		browser->Component()->Set_Event_Sink(static_cast<IWOLBrowserEvent *>(browser)); // +0x14
+		browser->Component()->Startup(window, rect);                                    // +0x0C
+		browser->Component()->Set_Option(1);                                            // +0x3C
+	}
+	return browser;
+}
+
+// gamemd 0x773500 WebBrowser::WebBrowser()
+WebBrowser::WebBrowser()
+{
+	// One reference, no component, not shown, no window (the members'
+	// initializers), the vtable 0x7F743C.
+	if constexpr (Fixes::Enabled) {
+		// FIX WebBrowserUrlUnset: the executable leaves the URL unwritten,
+		// so a frame ready before any page was asked for loads whatever
+		// the memory held; this starts it empty.
+		std::memset(Url, 0, sizeof Url);
+	}
+	Debug::Log("Instantiating embedded WebBrowser\n"); // 0x8495CC
+}
+
+// gamemd 0x773540 WebBrowser::~WebBrowser()
+WebBrowser::~WebBrowser()
+{
+	Let_Go(*this);
+}
 
 // gamemd 0x773A40 WebBrowser::QueryInterface(IID const &, void **)
 long WebBrowser::QueryInterface(ClassID const & interfaceId, void ** out)
@@ -167,9 +234,14 @@ long WebBrowser::On_Quit()
 {
 	if (Window != nullptr) { // +0x410
 		int * const quit = reinterpret_cast<int *>(Platform::Get_Window_Long(Window, 8)); // 0x7E1474; DWL_USER
-		// Deliberate guard: no value (a window Open_Browser_Dialog did not
-		// set up) is skipped where the executable writes through null.
-		if (quit != nullptr) {
+		bool haveValue = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX WebBrowserQuitNoValue: for a window Open_Browser_Dialog
+			// did not set up (no value) the executable writes through null;
+			// this writes nothing then.
+			haveValue = quit != nullptr;
+		}
+		if (haveValue) {
 			*quit = 1;
 		}
 	}
@@ -188,10 +260,14 @@ long WebBrowser::On_Event_4(int first, int second)
 long WebBrowser::On_Frame_Ready(int first, int ready)
 {
 	(void)first;
-	// Deliberate guard: without a component nothing is asked (the
-	// executable calls through +0x08 as it is; only the component calls
-	// this slot).
-	if (ready != 0 && Browser != nullptr) {
+	bool haveComponent = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WebBrowserFrameReadyNoComponent: the executable calls through
+		// the component at +0x08 as it is (only the component calls this
+		// slot); this asks nothing without one.
+		haveComponent = Browser != nullptr;
+	}
+	if (ready != 0 && haveComponent) {
 		Component()->Navigate(Url, 0, MainFrame); // +0x40; +0x0C; 0x8496B8
 	}
 	return 0;
@@ -258,17 +334,30 @@ long WebBrowser::On_Event_13(int first, int second, int third, int fourth)
 long WebBrowser::On_Page_Failed_Certification()
 {
 	Debug::Log("!!!!! PAGE FAILED CERTIFICATION !!!!!\n"); // 0x8496DC
-	char path[0x104 + 2];
+	// FIX WebBrowserHtmlPathBound: the executable reads the HTMLPath value
+	// into 260 bytes it does not zero, so a full-length value has no
+	// terminator and the added backslash goes past the buffer; this reads
+	// it into 262 zeroed bytes (in Html_Path, also for Show_Topic
+	// 0x773600).
+	char path[PathBytes];
 	if (!Html_Path(path)) {
 		return 0;
 	}
+	// FIX WebBrowserFramePathBound: the executable widens the path into a
+	// 260-unit buffer (or the URL's 0x200) unterminated when the path
+	// fills the 0x104 units, and wcscat puts the file name past it; this
+	// terminates at 0x104 in a buffer 12 units longer (in Path_With, also
+	// for Show_Topic).
 	Path_With(Url, path, BadPageFile); // 0x7CC2AC, 0x7CA45F; +0x0C
-	WideChar frame[0x104 + 12];
+	WideChar frame[FrameUnits];
 	Path_With(frame, path, FrameFile);
-	// Deliberate guard: without a component E_POINTER (the executable
-	// calls through +0x08 as it is; only the component calls this slot).
-	if (Browser == nullptr) {
-		return static_cast<long>(0x80004003u);
+	if constexpr (Fixes::Enabled) {
+		// FIX WebBrowserBadPageNoComponent: the executable calls through
+		// the component at +0x08 as it is (only the component calls this
+		// slot); this answers E_POINTER without one.
+		if (Browser == nullptr) {
+			return static_cast<long>(0x80004003u);
+		}
 	}
 	return Component()->Navigate(frame, 0, nullptr); // +0x40
 }
@@ -283,11 +372,17 @@ long WebBrowser::On_Error_Message(WideChar const * message)
 // gamemd 0x773D40 WebBrowser::On_Login(WideChar const *, WideChar const *) (?)
 long WebBrowser::On_Login(WideChar const * login, WideChar const * password)
 {
-	// wcstombs into 64 bytes each. Deliberate change: one byte more,
-	// zeroed, so a 64-character name stays terminated (the executable's
-	// buffers then run into the next stack bytes).
-	char name[0x40 + 1] = {};
-	char word[0x40 + 1] = {};
+	// wcstombs into 64 bytes each, not zeroed.
+	char name[Fixes::Enabled ? 0x40 + 1 : 0x40];
+	char word[Fixes::Enabled ? 0x40 + 1 : 0x40];
+	if constexpr (Fixes::Enabled) {
+		// FIX WebBrowserLoginNameBound: the executable's wcstombs leaves a
+		// 64-character name or password (or one stopped at a character
+		// above 0xFF) unterminated in its 64 bytes, read on into the stack
+		// (garbage C++ cannot reproduce); this zeroes one byte more.
+		std::memset(name, 0, sizeof name);
+		std::memset(word, 0, sizeof word);
+	}
 	Narrow(name, login, 0x40);    // 0x7CC447
 	Narrow(word, password, 0x40);
 	Wstring const key(name); // 0x7B4630
@@ -309,18 +404,12 @@ long WebBrowser::On_Login(WideChar const * login, WideChar const * password)
 // gamemd 0x7740A0 WebBrowser::Destroy(unsigned) (?)
 WebBrowser * WebBrowser::Destroy(unsigned flags)
 {
-	// The vtable 0x7F743C stored first.
-	Debug::Log("Destructing embedded WebBrowser\n"); // 0x849608
-	if (Browser != nullptr) { // +0x08
-		Debug::Log("Releasing WOLBrowser\n"); // 0x8495F0
-		Component()->Remove_Event_Sink(static_cast<IWOLBrowserEvent *>(this)); // +0x18
-		Component()->Shutdown();                                                // +0x10
-	}
-	if (Browser != nullptr) {
-		Component()->Release(); // +0x08
-	}
+	// The destructor's steps (0x773540's body), then the memory freed
+	// when bit 0 is set (0x7C8B3D): delete runs the steps here.
 	if ((flags & 1) != 0) {
-		delete this; // 0x7C8B3D
+		delete this;
+	} else {
+		Let_Go(*this);
 	}
 	return this; // the pointer's value only
 }
@@ -333,21 +422,39 @@ bool WebBrowser::Show_Topic(char const * topic)
 		return false;
 	}
 	// The value's name: `topic` (strcpy into 64 bytes), with "X"
-	// (0x84968C) when there is no component. Deliberate change: the topic
-	// is cut at 63 characters (the executable's copy is unbounded).
+	// (0x84968C, strcat) when there is no component.
+	char copied[64];
 	std::string name;
-	for (std::size_t i = 0; i < 63 && topic[i] != 0; ++i) {
-		name += topic[i];
+	char const * valueName = copied;
+	if constexpr (Fixes::Enabled) {
+		// FIX WebBrowserTopicBound: the executable's strcpy and strcat
+		// write a topic of 64 characters or more past the 64-byte name;
+		// this cuts the topic at 63 characters.
+		for (std::size_t i = 0; i < 63 && topic[i] != 0; ++i) {
+			name += topic[i];
+		}
+		if (Browser == nullptr) {
+			name += "X";
+		}
+		valueName = name.c_str();
+	} else {
+		std::strcpy(copied, topic);
+		if (Browser == nullptr) {
+			std::strcat(copied, "X"); // 0x84968C
+		}
 	}
-	if (Browser == nullptr) {
-		name += "X";
+	// The value read into 0x200 bytes, not zeroed.
+	char value[Fixes::Enabled ? 0x200 + 1 : 0x200];
+	if constexpr (Fixes::Enabled) {
+		// FIX WebBrowserTopicValueUnterminated: the executable reads the
+		// value into 0x200 bytes it does not zero, so a value stored
+		// without a terminator reads on into the stack (garbage C++ cannot
+		// reproduce); this reads it into one byte more, zeroed.
+		std::memset(value, 0, sizeof value);
 	}
-	// Deliberate change: one byte more than the 0x200 asked for, zeroed, so
-	// a value stored without a terminator ends inside the buffer.
-	char value[0x200 + 1] = {};
 	unsigned type = 0;
 	unsigned size = 0x200;
-	long const result = Platform::Registry_Query_Value(key, name.c_str(), &type, value, &size); // 0x7E1008
+	long const result = Platform::Registry_Query_Value(key, valueName, &type, value, &size); // 0x7E1008
 	Platform::Registry_Close_Key(key); // 0x7E1004
 	if (result != 0) {
 		return false;
@@ -357,11 +464,11 @@ bool WebBrowser::Show_Topic(char const * topic)
 		return Seam::View_Html_External(value); // 0x551630
 	}
 	Widen(Url, value, 0x200); // 0x7CC2AC; +0x0C
-	char path[0x104 + 2];
+	char path[PathBytes]; // (see FIX WebBrowserHtmlPathBound)
 	if (!Html_Path(path)) {
 		return false;
 	}
-	WideChar frame[0x104 + 12];
+	WideChar frame[FrameUnits]; // (see FIX WebBrowserFramePathBound)
 	Path_With(frame, path, FrameFile); // 0x7CC2AC, 0x7CA45F; 0x84962C
 	if (Failed(Component()->Navigate(frame, 0, nullptr))) { // +0x40
 		return false;
@@ -371,6 +478,24 @@ bool WebBrowser::Show_Topic(char const * topic)
 		IsShown = true;      // +0x40C
 	}
 	return true;
+}
+
+// gamemd 0x773860 WebBrowser::Show() (?)
+void WebBrowser::Show()
+{
+	if (Browser != nullptr) { // +0x08
+		Component()->Show(); // +0x1C, its answer dropped
+		IsShown = true;      // +0x40C
+	}
+}
+
+// gamemd 0x773880 WebBrowser::Hide() (?)
+void WebBrowser::Hide()
+{
+	if (Browser != nullptr) { // +0x08
+		Component()->Hide(); // +0x20, its answer dropped
+		IsShown = false;     // +0x40C
+	}
 }
 
 // The executable's 0x773E30 (not in the ledger, no marker).

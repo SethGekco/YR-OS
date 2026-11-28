@@ -23,6 +23,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 
 #include <cstdio>
@@ -293,9 +294,10 @@ void TestEmptyBunker(Things & t)
 		Finish(t, bunker, anims, destroyed);
 	}
 
-	// Without a locomotor (a deliberate change: the original raises a COM
-	// error) the unit is not pushed but still sent off.
-	{
+	// Without a locomotor the executable raises a COM error (E_POINTER);
+	// under FIX EmptyBunkerNoLocomotor the unit is not pushed but still
+	// sent off.
+	if constexpr (Fixes::Enabled) {
 		Bunker bunker;
 		Ready(t, bunker, Centre(5, 5));
 		t.Unit.Locomotor = nullptr;

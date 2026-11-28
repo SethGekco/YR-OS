@@ -42,6 +42,7 @@
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
@@ -892,9 +893,13 @@ void Wait_Failed(int result, int const (&lines)[4])
 void Timing_Event(void * manager)
 {
 	SessionClass & session = SessionClass::Instance;
-	// Deliberate: the event's bytes the code does not write are a stack
-	// buffer's leftovers in the executable; 0 here.
-	unsigned char event[sizeof(EventClass)] = {};
+	// The event's bytes the code does not write are a stack buffer's
+	// leftovers.
+	unsigned char event[sizeof(EventClass)];
+	if constexpr (Fixes::Enabled) {
+		// FIX TimingEventZeroed (named in Process_Network_Events).
+		std::memset(event, 0, sizeof(event));
+	}
 	auto put16 = [&event](int at, unsigned value) {
 		std::uint16_t const word = static_cast<std::uint16_t>(value);
 		std::memcpy(event + at, &word, 2);
@@ -998,13 +1003,23 @@ void Timing_Event(void * manager)
 	if (ahead > maxAhead && ahead >= maxAhead + rate) {
 		ahead = maxAhead + rate;
 	}
-	// Deliberate: a send rate of 0 (a LAN or modem game whose FrameSendRate
-	// is a multiple of 256) divides by zero in the executable; 0 here.
-	ahead = rate != 0 ? (ahead + rate - 1) / rate * rate : 0;
-	if (ahead <= rate * 3) {
-		ahead = rate * 3;
+	// A send rate of 0 (a LAN or modem game whose FrameSendRate is a
+	// multiple of 256) divides by zero.
+	int most;
+	if constexpr (Fixes::Enabled) {
+		// FIX TimingEventRateZero (named in Process_Network_Events): 0.
+		ahead = rate != 0 ? (ahead + rate - 1) / rate * rate : 0;
+		if (ahead <= rate * 3) {
+			ahead = rate * 3;
+		}
+		most = rate != 0 ? (rate + 249) / rate * rate : 0;
+	} else {
+		ahead = (ahead + rate - 1) / rate * rate;
+		if (ahead <= rate * 3) {
+			ahead = rate * 3;
+		}
+		most = (rate + 249) / rate * rate;
 	}
-	int const most = rate != 0 ? (rate + 249) / rate * rate : 0;
 	if (ahead >= most) {
 		ahead = most;
 	}
@@ -1146,9 +1161,15 @@ void Game::Process_Network_Events()
 		if (session.CommProtocol == 2) { // 0xA8B24C
 			unsigned const rate = static_cast<unsigned>(Network::FrameSendRate);
 			unsigned const now = static_cast<unsigned>(Unsorted::CurrentFrame);
-			// Deliberate: a rate of 0 divides by zero in the executable;
-			// here every frame counts as a multiple.
-			if (rate != 0 && now != (rate - 1 + now) / rate * rate) {
+			bool between;
+			if constexpr (Fixes::Enabled) {
+				// FIX NetEventsRateZero: a rate of 0 divides by zero in the
+				// executable; here every frame counts as a multiple.
+				between = rate != 0 && now != (rate - 1 + now) / rate * rate;
+			} else {
+				between = now != (rate - 1 + now) / rate * rate;
+			}
+			if (between) {
 				NetQueue::Manager_Service(manager); // slot 1
 				if (Network::DebugView != 0) {
 					DebugPages::Hide();
@@ -1183,23 +1204,37 @@ void Game::Process_Network_Events()
 		if (Network::DebugView != 0) {
 			DebugPages::Show();                             // 0x5BC3C0
 			DebugPage * const page = DebugPages::Page(4);   // 0x5BC450
-			// Deliberate: without the pages (0x5BC180, start-up in the
-			// executable) no cursor is set and nothing printed.
-			if (page != nullptr) {
-				page->Set_Cursor(0, 0x17);                  // 0x5BCC40
+			if constexpr (Fixes::Enabled) {
+				// FIX NetEventsDebugPageNull: without the pages (0x5BC180,
+				// start-up) the executable sets the cursor through null;
+				// this sets none (the print is DebugPagePrintfNullPage's).
+				if (page != nullptr) {
+					page->Set_Cursor(0, 0x17);              // 0x5BCC40
+				}
+			} else {
+				page->Set_Cursor(0, 0x17);
 			}
 			DebugPage::Printf(page, "Processing Ticks:%03d Frames:%03d\n", session.ProcessTicks, session.ProcessFrames); // 0x5BD1F0
 			DebugPages::Hide();
 		}
-		// Deliberate: the event's bytes the code does not write are a stack
-		// buffer's leftovers in the executable; 0 here.
-		unsigned char event[sizeof(EventClass)] = {};
+		unsigned char event[sizeof(EventClass)];
+		if constexpr (Fixes::Enabled) {
+			// FIX ProcessTimeEventZeroed: the event's bytes the code does
+			// not write are a stack buffer's leftovers in the executable
+			// (garbage C++ cannot reproduce); this zeroes them.
+			std::memset(event, 0, sizeof(event));
+		}
 		event[0x00] = static_cast<unsigned char>(EventType::ProcessTime); // 0x21
 		std::memcpy(event + 0x03, &frame, 4);
-		// Deliberate: no frames counted (a division by zero in the
-		// executable) gives 0 here.
-		std::uint16_t const time = static_cast<std::uint16_t>(
-			session.ProcessFrames != 0 ? session.ProcessTicks / session.ProcessFrames : 0); // +0x328, +0x32C
+		std::uint16_t time;
+		if constexpr (Fixes::Enabled) {
+			// FIX ProcessTimeFramesZero: no frames counted divides by zero
+			// in the executable; this gives 0.
+			time = static_cast<std::uint16_t>(
+				session.ProcessFrames != 0 ? session.ProcessTicks / session.ProcessFrames : 0); // +0x328, +0x32C
+		} else {
+			time = static_cast<std::uint16_t>(session.ProcessTicks / session.ProcessFrames);
+		}
 		std::memcpy(event + 0x07, &time, 2);
 		event[0x02] = static_cast<unsigned char>(HouseClass::CurrentPlayer->ArrayIndex); // 0xA83D4C, +0x30
 		EventClass::OutList.Add(*reinterpret_cast<EventClass const *>(event)); // inlined
@@ -1213,7 +1248,14 @@ void Game::Process_Network_Events()
 	if (session.Am_I_Master(nullptr)) { // 0x697E70
 		if (session.PrecalcMaxAhead != 0 || session.PrecalcDesiredFrameRate != 0
 			|| (Unsorted::CurrentFrame & 0xFF) == 0) {
-			// "Generate_Real_Timing_Event" (compiled out).
+			// "Generate_Real_Timing_Event" (compiled out), in line in the
+			// executable; the blocks in Timing_Event:
+			// FIX TimingEventZeroed: the event's bytes the code does not
+			// write are a stack buffer's leftovers in the executable
+			// (garbage C++ cannot reproduce); this zeroes them.
+			// FIX TimingEventRateZero: a send rate of 0 (a LAN or modem
+			// game whose FrameSendRate is a multiple of 256) divides by
+			// zero in the executable; this makes the frames ahead 0.
 			Timing_Event(manager);
 		}
 	}
@@ -1221,7 +1263,13 @@ void Game::Process_Network_Events()
 	if (session.CommProtocol == 2) {
 		unsigned const rate = static_cast<unsigned>(Network::FrameSendRate);
 		unsigned const now = static_cast<unsigned>(Unsorted::CurrentFrame);
-		if (rate != 0 && now != (rate - 1 + now) / rate * rate) { // as above
+		bool between;
+		if constexpr (Fixes::Enabled) {
+			between = rate != 0 && now != (rate - 1 + now) / rate * rate; // FIX NetEventsRateZero (as above)
+		} else {
+			between = now != (rate - 1 + now) / rate * rate;
+		}
+		if (between) {
 			NetQueue::Manager_Service(manager);
 			if (Network::DebugView != 0) {
 				DebugPages::Hide();
@@ -1721,12 +1769,18 @@ bool Game::MainLoop()
 
 	if ((session.GameMode == 3 || session.GameMode == 4) && session.MPGameMode != nullptr // +0x04
 		&& !session.MPGameMode->vt_entry_04()) { // slot 1
-		// The cell at (7, MapRect.Width + 5). Deliberate guard: an index
-		// past the cell vector's capacity counts as no cell (the original
-		// reads on).
+		// The cell at (7, MapRect.Width + 5), read unchecked.
 		MapClass & map = MapClass::Instance;
 		int const index = map.MapRect.Width * 512 + 0xA07; // shl 0xB, +0x281C bytes
-		CellClass * const cell = index >= 0 && index < map.Cells.Capacity ? map.Cells.Items[index] : nullptr; // 0x87F924
+		CellClass * cell;
+		if constexpr (Fixes::Enabled) {
+			// FIX MainLoopCellBound: the executable reads the cell vector
+			// past its capacity for a wide map (heap data, garbage C++
+			// cannot reproduce); this takes such an index as no cell.
+			cell = index >= 0 && index < map.Cells.Capacity ? map.Cells.Items[index] : nullptr; // 0x87F924
+		} else {
+			cell = map.Cells.Items[index];
+		}
 		if (cell != nullptr && (cell->ShroudCounter != 1 || (cell->AltFlags & 0x18) != 0)) { // +0x130, +0x12C
 			ScenarioClass::Instance->Random.RandomRanged(0, 2); // 0x65C7E0 on +0x218; the answer dropped
 		}

@@ -25,6 +25,7 @@
 // pins the grouping itself) and executed (units out of play: no effect
 // but the queue emptied). Expected values by hand from the disassembly.
 // VERIFIES 0x64C380
+#include "w24m_g1_standins.h"
 #include "fakes.h"
 #include "w19u_crcworld.h"
 #include "w19u_resultsworld.h"
@@ -415,7 +416,7 @@ void TestConnections()
 	Run(&IPXManagerClass::Instance);
 	{
 		HouseClass & handed = *Houses[1];
-		char16_t const cut[] = u"computer player name"; // 20 of the 22 characters
+		char16_t const cut[] = u"computer player name"; // 20 characters (cut from 23 under the fix)
 		bool same = true;
 		for (int i = 0; i < 21; ++i) {
 			same = same && handed.UIName[i] == cut[i];
@@ -482,7 +483,7 @@ void TestConnections()
 	HouseClass const & left = *Houses[1];
 	Check("playback: not human, the highest IQ", !left.IsHumanPlayer && left.IQLevel2 == 5);
 	Check("playback: named Computer", std::strcmp(left.PlainName, "Computer") == 0);
-	char16_t const cut[] = u"computer player name"; // 20 of the 22 characters
+	char16_t const cut[] = u"computer player name"; // 20 characters (cut from 23 under the fix)
 	bool same = true;
 	for (int i = 0; i < 21; ++i) {
 		same = same && left.UIName[i] == cut[i];
@@ -564,10 +565,14 @@ int main()
 	std::strcpy(StringTable::Labels[0].Name, "TXT_COMPUTER");
 	StringTable::Labels[0].NumValues = 1;
 	StringTable::Labels[0].FirstValueIndex = 0;
-	char16_t const computer[] = u"computer player name ai";
-	StringTable::Values[0] = new WideChar[sizeof computer / sizeof computer[0]];
-	for (std::size_t c = 0; c < sizeof computer / sizeof computer[0]; ++c) {
-		StringTable::Values[0][c] = computer[c];
+	// The executable copies the text into the 21-unit UIName unbounded
+	// (on into ColorSchemeIndex and what follows): the default build gets
+	// a text that fits, as the game's does; under FIX
+	// HouseComputerNameUnbounded a longer one is cut at 20.
+	std::u16string const computer = Fixes::Enabled ? u"computer player name ai" : u"computer player name";
+	StringTable::Values[0] = new WideChar[computer.size() + 1];
+	for (std::size_t c = 0; c <= computer.size(); ++c) {
+		StringTable::Values[0][c] = computer.c_str()[c];
 	}
 	StringTable::ExtraValues[0] = nullptr;
 	StringTable::LabelCount = 1;

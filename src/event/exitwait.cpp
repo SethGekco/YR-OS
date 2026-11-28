@@ -8,6 +8,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/nullmodemclass.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
 #include "session/sessionclass.h"
@@ -31,14 +32,16 @@ bool Countdown_Up(CDTimerClass const & timer)
 	return timer.GetSystemTimeLeft() == 0;
 }
 
-// InputManagerClass::Check (0x54F000) on the object at 0x87F770.
-// Deliberate guard: the executable always has the object while a game
-// runs; without one nothing is checked.
+// InputManagerClass::Check (0x54F000) on the object at 0x87F770, read
+// unchecked (see FIX ExitWaitNoInputManager in Wait_To_Exit_Game).
 void Check_Input()
 {
-	if (InputManagerClass::Instance != nullptr) {
-		InputManagerClass::Instance->Check();
+	if constexpr (Fixes::Enabled) {
+		if (InputManagerClass::Instance == nullptr) {
+			return;
+		}
 	}
+	InputManagerClass::Instance->Check();
 }
 
 } // namespace
@@ -53,6 +56,9 @@ void Check_Input()
 void NetQueue::Wait_To_Exit_Game()
 {
 	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	// FIX ExitWaitNoInputManager: the executable checks the input through
+	// InputManagerClass::Instance unchecked (a fault without one; the game
+	// always has it); this checks nothing without one (Check_Input).
 	void * manager = nullptr;
 	char * buffer = nullptr;
 	int maxlen = 0;
@@ -73,8 +79,9 @@ void NetQueue::Wait_To_Exit_Game()
 	Start_Countdown(resend, 15);
 	Start_Countdown(wait, 600);
 	roundTrip.StartTime = static_cast<int>(SystemTimer::GetTime());
-	// Deliberate: the executable leaves the input's key and position unset
-	// before the first GetInputAndUpdate (which sets them); 0 here.
+	// Modelling: the executable leaves the input's key and position unset
+	// before the first GetInputAndUpdate, which sets all three before it
+	// reads them; 0 here (never seen).
 	unsigned key = 0; // esp+0x20
 	int x = 0;        // esp+0x28
 	int y = 0;        // esp+0x24

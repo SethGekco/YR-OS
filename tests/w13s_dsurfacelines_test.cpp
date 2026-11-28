@@ -18,6 +18,7 @@
 #include "graphics/abuffer.h"
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
+#include "runtime/fixes.h"
 #include "w13s_ddraw.h"
 
 #include <algorithm>
@@ -264,7 +265,7 @@ void DepthLines()
 	Check("color line clipped", Exactly({{0, 14}, {1, 14}, {2, 14}, {3, 14}}, 0xFFFF) && depthWords.At(0, 14) == 0x7FF6
 		&& depthWords.At(1, 14) == 0x7FF7 && depthWords.At(2, 14) == 0x7FF8 && depthWords.At(3, 14) == 0x7FF9);
 	// A clip that misses the surface; no depth buffer (the lock is kept, a
-	// quirk); no alpha buffer (deliberate guard).
+	// quirk); no alpha buffer (FIX DepthLineNoABuffer).
 	RectangleStruct const away{40, 40, 4, 4};
 	Check("color line away", !screen->DrawLineColor_AZ(&away, &a, &b, 0xFFFF, 0, 0, true));
 	Reset();
@@ -272,10 +273,14 @@ void DepthLines()
 	Check("color line no zbuffer", !screen->DrawLineColor_AZ(&whole, &a, &b, 0xFFFF, 0, 0, true)
 		&& screen->LockLevel == 1);
 	screen->Unlock();
-	Reset();
-	ABuffer::Instance = nullptr;
-	Check("color line no abuffer", !screen->DrawLineColor_AZ(&whole, &a, &b, 0xFFFF, 0, 0, true) && Exactly({}, 0xFFFF));
-	screen->Unlock();
+	if constexpr (Fixes::Enabled) {
+		// FIX DepthLineNoABuffer: the executable reads through the null
+		// ABuffer.
+		Reset();
+		ABuffer::Instance = nullptr;
+		Check("color line no abuffer", !screen->DrawLineColor_AZ(&whole, &a, &b, 0xFFFF, 0, 0, true) && Exactly({}, 0xFFFF));
+		screen->Unlock();
+	}
 
 	// 0x4BBCA0: each component c becomes c + c * multiplier / 256, at most
 	// 255; no alpha buffer read.

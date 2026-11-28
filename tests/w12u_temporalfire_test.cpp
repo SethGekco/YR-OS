@@ -5,6 +5,7 @@
 // w12u_super_test: with a stream and empty queues a requested line waits.
 #include "w10a_world.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "audio/audiostream.h"
 #include "audio/voxclass.h"
@@ -73,6 +74,7 @@ void TestUnit(Speech & speech)
 	miner.Location = CoordStruct{5 * 256 + 128, 6 * 256 + 128, 0};
 	miner.InLimbo = false;
 	miner.IsOnMap = true;
+	LentLocomotor minerLegs(miner); // Fire asks a target's destination
 
 	// The owner's own weapon at work lets its target go.
 	FakeTechno earlier(AbstractType::Unit);
@@ -142,6 +144,7 @@ void TestUnit(Speech & speech)
 	theirs.Owner = &stranger;
 	theirs.TubeIndex = -1;
 	theirs.Location = CoordStruct{12 * 256, 12 * 256, 0};
+	LentLocomotor theirLegs(theirs);
 	TemporalClass atTheirs(&owner);
 	int const before = RadarEventClass::Array.Count;
 	atTheirs.Fire(&theirs);
@@ -156,6 +159,7 @@ void TestUnit(Speech & speech)
 	spinner.Type = &gattling;
 	spinner.Owner = &stranger;
 	spinner.GattlingValue = 20;
+	LentLocomotor spinnerLegs(spinner);
 	TemporalClass atSpinner(&owner);
 	atSpinner.Fire(&spinner);
 	Check("a Gattling target: 20 - 5", spinner.GattlingValue == 15);

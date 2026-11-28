@@ -17,6 +17,7 @@
 // VERIFIES 0x792E90
 // VERIFIES 0x792EC0
 // VERIFIES 0x792BE0
+#include "w24u_b_standins.h"
 #include "game/globals.h"
 #include "platform/com.h"
 #include "platform/sleep.h"

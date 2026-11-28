@@ -26,19 +26,18 @@ inline bool operator==(WaypointClass const & left, WaypointClass const & right)
 // Slot 2 of both vectors of waypoints: as the template's, but the new
 // storage is an array of waypoints built all zero (an array new with its
 // count before the elements), the caller's buffer too, before the old
-// waypoints that fit are copied in. Deliberate change: the original puts
-// the count in the first word of a caller's buffer and the elements from
-// four bytes in (the vector's Items four bytes into the buffer, the last
-// element four bytes past its end); here the elements fill the buffer
-// from its start.
+// waypoints that fit are copied in. A caller's buffer gets the count in
+// its first word and the elements from four bytes in (the vector's Items
+// four bytes into the buffer, the last element four bytes past its end;
+// see FIX WaypointBufferCookie, which fills the buffer from its start).
 template<>
 bool VectorClass<WaypointClass>::SetCapacity(int capacity, WaypointClass * items);
 template<>
 bool DynamicVectorClass<WaypointClass>::SetCapacity(int capacity, WaypointClass * items);
 // The constructor: as the template's, but the storage is built all zero
 // in the same way (the caller's buffer, not owned, or a new block that
-// counts as owned even when none could be had), with the same deliberate
-// change for a caller's buffer.
+// counts as owned even when none could be had), with the same count word
+// for a caller's buffer (FIX WaypointBufferCookie, as above).
 template<>
 VectorClass<WaypointClass>::VectorClass(int capacity, WaypointClass * items);
 

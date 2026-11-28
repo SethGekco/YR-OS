@@ -11,6 +11,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/dictionary.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "scenario/previewclass.h"
 #include "session/sessionclass.h"
@@ -175,10 +176,17 @@ void WOL::Log_Out()
 				Pump();
 				result = Wait_Events(Events, 18, 100);
 			}
-			// Deliberate guard: an answer past the events (a failed wait)
-			// resets nothing (the executable resets the word it reads
-			// outside the array); it counts as another event.
-			if (result < 18) {
+			// An answer past the events (a failed wait) counts as another
+			// event.
+			bool inEvents = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLLogOutWaitBound: for an answer past the events (a
+				// failed wait) the executable resets the word it reads
+				// outside the array (garbage C++ cannot reproduce); this
+				// resets nothing then.
+				inEvents = result < 18;
+			}
+			if (inEvents) {
 				Reset_Event(Events[result]);
 			}
 			if (result == EventAbort || result == 9) { // the disconnection

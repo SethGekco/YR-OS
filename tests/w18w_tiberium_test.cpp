@@ -28,6 +28,7 @@
 #include "ini/iniclass.h"
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/priorityqueue.h"
 #include "types/tiberiumclass.h"
 
@@ -288,7 +289,11 @@ void TestReadAll(Things & things)
 	ini.WriteString("Tiberiums", "0", "Riparius");
 	ini.WriteString("Tiberiums", "1", "Cruentus");
 	ini.WriteString("Tiberiums", "2", "Aboreus");
-	ini.WriteString("Tiberiums", "-1", "Before");
+	// A negative entry is read before the list's items in the executable
+	// (FIX TiberiumNegativeIndex): only under Fixes.
+	if constexpr (Fixes::Enabled) {
+		ini.WriteString("Tiberiums", "-1", "Before");
+	}
 	ini.WriteString("Riparius", "Value", "25");
 	ini.WriteString("Cruentus", "Value", "50");
 	ini.WriteString("Aboreus", "Value", "77");

@@ -53,9 +53,9 @@ public:
 	// or more); any other entry names its drive by its first byte (counted
 	// from 'A', signed; A: and before are skipped) and is added, and
 	// counts as found, when GetCDNumber answers 2 (the game's disc). True
-	// when no entry was found. Deliberate: RawPath and an entry are cut to
-	// their buffers (the executable's strcat and strcpy are unbounded).
-	// Named by behavior.
+	// when no entry was found. The strcat into RawPath and the strcpy of
+	// an entry are unbounded (FIX CDSearchPathBound in the body cuts them
+	// to their buffers). Named by behavior.
 	static bool SetSearchPaths(char const * list);
 
 	// (?) ClearSearchPaths, then SetSearchPaths(RawPath) (a jump), which
@@ -72,8 +72,8 @@ public:
 	// its file name into `name` and its search into FindHandle: true. A
 	// search left open before is closed first. A null `name`: false,
 	// nothing done. Quirk kept: a search whose first match is refused is
-	// not closed. Deliberate: a path and name longer than the executable's
-	// 260-byte buffer are cut. Named by behavior.
+	// not closed. A path and name longer than the 260-byte buffer run past
+	// it (FIX CDFindPatternBound in the body cuts them). Named by behavior.
 	static bool FindFirst(char * name);
 
 	// (?) The next match of FindHandle's search into `name` (in ECX):

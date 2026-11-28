@@ -11,6 +11,7 @@
 #include "mapseed/rmgcells.h"
 #include "runtime/bufferpipe.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/lzopipe.h"
 #include "runtime/systemtimer.h"
 #include "scenario/previewclass.h"
@@ -115,10 +116,15 @@ void NetShare::Send_Preview(PreviewClass * preview)
 			options[1] = '3';
 			options[2] = '\0';
 			Debug::Log("Sending public options string %s\n", options); // 0x831B60
-			// Deliberate: the original calls the chat object without
-			// looking at it (a fault when there is none).
-			if (WOL::Chat != nullptr) { // 0xAC116C
-				WOL::Chat->RequestPublicGameOptions(options); // slot 15 (+0x3C)
+			if constexpr (Fixes::Enabled) {
+				// FIX PreviewChatNull: the executable calls the chat object
+				// without looking at it (a fault when there is none); this
+				// sends nothing then.
+				if (WOL::Chat != nullptr) { // 0xAC116C
+					WOL::Chat->RequestPublicGameOptions(options); // slot 15 (+0x3C)
+				}
+			} else {
+				WOL::Chat->RequestPublicGameOptions(options);
 			}
 			return;
 		}
@@ -151,7 +157,11 @@ void NetShare::Send_Preview(PreviewClass * preview)
 	// Each other player's ready answer (command 0x1A) from its address,
 	// counted once.
 	IPXAddressClass from; // 0x53ECB0
-	bool ready[8] = {};
+	// The eight ready flags (esp+0x18) and the answer's length word right
+	// after them (esp+0x20), one frame as in the executable: a flag past the
+	// eighth reads and writes the length's bytes.
+	unsigned char frame[12] = {};
+	unsigned char * const ready = frame;
 	int count = 0;
 	Countdown waiting{SystemTimer::GetTime(), 0x708};
 	Debug::Log("Waiting for %d players to signal ready to receive\n", NodeNameType::Array.Count - 1); // 0x831B2C
@@ -164,15 +174,22 @@ void NetShare::Send_Preview(PreviewClass * preview)
 			int reply[0x1C8 / 4] = {}; // 456 bytes (the original's are not cleared)
 			int length = 0x1C7;
 			unsigned short product = 0;
-			if (manager.Get_Global_Message(reply, &length, &from, &product) != 0 && reply[0] == 0x1A) { // 0x541370
+			int const answered = manager.Get_Global_Message(reply, &length, &from, &product); // 0x541370
+			std::memcpy(frame + 8, &length, 4);
+			if (answered != 0 && reply[0] == 0x1A) {
 				for (int i = 1; i < NodeNameType::Array.Count; ++i) {
 					if (from.IsSameNode(Address_Of(NodeNameType::Array.Items[i]))) {
-						// Deliberate: the original keeps eight flags; a row
-						// past them would land in the answer's length word
-						// (set again each turn); such a player is never
-						// counted here.
-						if (i < 8 && !ready[i]) {
-							ready[i] = true;
+						bool flag = true;
+						if constexpr (Fixes::Enabled) {
+							// FIX PreviewReadyBound: the executable keeps
+							// eight flags; a row past them reads and writes
+							// the answer's length word (from the 13th, the
+							// frame past it); this never counts such a
+							// player.
+							flag = i < 8;
+						}
+						if (flag && ready[i] == 0) {
+							ready[i] = 1;
 							++count;
 						}
 						break;

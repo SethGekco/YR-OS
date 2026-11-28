@@ -1,5 +1,6 @@
 #include "spawn/slavemanagerclass.h"
 
+#include "runtime/fixes.h"
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
@@ -707,8 +708,15 @@ void SlaveManagerClass::Relocate()
 		}
 	}
 	if (Owner == nullptr || Owner->WhatAmI() != AbstractType::Building || Owner->ArchiveTarget == nullptr) { // +0x218
-		// Deliberate guard: the original queues Guard through a null owner.
-		if (Owner != nullptr) {
+		// Guard is queued through the owner unchecked.
+		if constexpr (Fixes::Enabled) {
+			// FIX SlaveRelocateNoOwner: the executable queues Guard through
+			// the owner unchecked (through null without one); this only
+			// sets the state and the last scan then.
+			if (Owner != nullptr) {
+				Owner->QueueMission(Mission::Guard, false);
+			}
+		} else {
 			Owner->QueueMission(Mission::Guard, false);
 		}
 		State = Ready;
@@ -890,11 +898,14 @@ void SlaveManagerClass::UpdateSlaves()
 }
 
 // gamemd 0x6B04C0 SlaveManagerClass::DeploySlaves() (?)
-// The count is read once, the slave before the node's state. Deliberate
-// guard: an Unknown node without a slave (CreateSlave keeps a null one) is
-// passed over; the original calls Unlimbo through null.
+// The count is read once, the slave before the node's state. An Unknown
+// node without a slave (CreateSlave keeps a null one) calls Unlimbo
+// through null.
 void SlaveManagerClass::DeploySlaves()
 {
+	// FIX DeploySlavesNullSlave: the executable unlimboes an Unknown node's
+	// slave unchecked (through null for a node CreateSlave left empty);
+	// this passes such a node over.
 	for (int i = SlaveNodes.Count - 1; i >= 0; --i) { // +0x48, +0x3C
 		SlaveControl * const node = SlaveNodes.Items[i];
 		InfantryClass * const slave = node->Slave;
@@ -917,8 +928,10 @@ void SlaveManagerClass::DeploySlaves()
 		if (where.X == InitialValues::g_b0b618 && where.Y == InitialValues::g_b0b61c && where.Z == InitialValues::g_b0b620) {
 			continue;
 		}
-		if (slave == nullptr) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			if (slave == nullptr) {
+				continue; // FIX DeploySlavesNullSlave
+			}
 		}
 		if (slave->Unlimbo(where, static_cast<DirType>(0))) { // slot 54
 			CoordStruct from;

@@ -42,6 +42,7 @@ int Set_Window_Pos(void * window, void * insertAfter, int x, int y, int width, i
 int (*UpdateWindowHandler)(void * window) = nullptr;
 int (*ForegroundWindowHandler)(void * window) = nullptr;
 void * (*ActiveWindowHandler)() = nullptr;
+void * (*SetActiveWindowHandler)(void * window) = nullptr;
 std::intptr_t (*WindowLongHandler)(void * window, int index) = nullptr;
 int (*WindowRectHandler)(void * window, LTRBStruct * rect) = nullptr;
 void * (*FindResourceHandler)(void * module, char const * name, char const * type) = nullptr;
@@ -61,6 +62,11 @@ int Set_Foreground_Window(void * window)
 void * Get_Active_Window()
 {
 	return ActiveWindowHandler != nullptr ? ActiveWindowHandler() : nullptr;
+}
+
+void * Set_Active_Window(void * window)
+{
+	return SetActiveWindowHandler != nullptr ? SetActiveWindowHandler(window) : nullptr;
 }
 
 std::intptr_t Get_Window_Long(void * window, int index)

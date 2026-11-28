@@ -5,9 +5,11 @@
 // whose main loop is already running (Game::InMainLoop). Expected values
 // by hand from the disassembly.
 // VERIFIES 0x623CD0
+#include "w24u_b_standins.h"
 #include "w22a_cddialog.h"
 
 #include "game/mainloop.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "ui/ui.h"
 
@@ -106,9 +108,12 @@ void TestProc()
 	Check("proc: OK", answer == 0x5C1);
 	// StandardWndProc's own answer comes first: WM_ERASEBKGND answers 1.
 	Check("proc: the standard procedure first", UI::InsertCDDialogProc(&W22aCD::Dialog, 0x14, 0, 0) == 1);
-	// Deliberate guard: no value, nothing stored.
-	W22aCD::Value = 0;
-	Check("proc: no value", UI::InsertCDDialogProc(&W22aCD::Dialog, 0x111, 0x5C1, 0) == 0);
+	if constexpr (Fixes::Enabled) {
+		// FIX InsertCDAnswerNull: the executable writes through the null
+		// answer.
+		W22aCD::Value = 0;
+		Check("proc: no value", UI::InsertCDDialogProc(&W22aCD::Dialog, 0x111, 0x5C1, 0) == 0);
+	}
 	W22aCD::Remove();
 }
 

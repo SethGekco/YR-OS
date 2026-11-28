@@ -3,6 +3,7 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "object/objectclass.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 
 #include <new>
@@ -93,10 +94,13 @@ void LineTrail::UpdateAll()
 	// current one, which have been visited.
 	for (int i = Array.Count - 1; i >= 0; --i) {
 		LineTrail * const trail = Array.Items[i];
-		// Deliberate guard: the original updates the entry before its own
-		// null test, so a null entry would fault there; it is passed over.
-		if (trail == nullptr) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX LineTrailNullEntry: the executable updates the entry
+			// before its own null test, so a null entry faults there; this
+			// passes it over.
+			if (trail == nullptr) {
+				continue;
+			}
 		}
 		trail->Update();
 		if (trail->Owner == nullptr && trail->Trails[trail->ActiveSlot].Value == 0) {
@@ -133,10 +137,13 @@ void LineTrail::Draw()
 		if (AtZero(current->Position)) {
 			return;
 		}
-		// Deliberate guard: the original converts through a null view (a
-		// fault); nothing more is drawn.
-		if (TacticalClass::Instance == nullptr) {
-			return;
+		if constexpr (Fixes::Enabled) {
+			// FIX LineTrailNoTactical: without a tactical view the
+			// executable converts through null (a fault); this draws
+			// nothing more.
+			if (TacticalClass::Instance == nullptr) {
+				return;
+			}
 		}
 		Point2D from;
 		Point2D to;

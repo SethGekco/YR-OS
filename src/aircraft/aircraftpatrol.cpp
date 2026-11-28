@@ -8,6 +8,8 @@
 #include "locomotion/locomotionclass.h"
 #include "map/waypointpathclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
@@ -29,10 +31,22 @@ CellStruct DestinationCell(AbstractClass * destination, TechnoClass * docker)
 // gamemd 0x417300 AircraftClass::Mission_Patrol()
 int AircraftClass::Mission_Patrol()
 {
-	// Deliberate change: the original raises a COM error (0x7DC720 with
-	// E_POINTER) for a missing locomotor (+0x674); here it counts as not
-	// moving (ILocomotion slot 4) and is not told to move.
-	auto const moving = [this] { return Locomotor != nullptr && Locomotor->Is_Moving(); };
+	// A missing locomotor (+0x674) raises E_POINTER (0x7DC720) at each
+	// ask (ILocomotion slot 4) and at the move order (slot 17).
+	auto const moving = [this] {
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftPatrolNoLocomotor: the executable raises
+			// E_POINTER (0x7DC720, the game ends) for a missing locomotor;
+			// this counts it as not moving and does not tell it to move.
+			if (Locomotor == nullptr) {
+				return false;
+			}
+		}
+		if (Locomotor == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
+		return Locomotor->Is_Moving();
+	};
 	unknown_bool_430 = true; // +0x430
 	switch (MissionStatus) { // +0xBC, the table at 0x4176DC
 	case 0:
@@ -53,7 +67,15 @@ int AircraftClass::Mission_Patrol()
 		} else {
 			CoordStruct where;
 			Destination->GetDestination(&where, this); // slot 19
-			if (Locomotor != nullptr) {
+			bool tell = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX AircraftPatrolNoLocomotor (as above).
+				tell = Locomotor != nullptr;
+			}
+			if (tell) {
+				if (Locomotor == nullptr) {
+					ComSupport::Issue_Error(ComSupport::PointerError);
+				}
 				Locomotor->Move_To(where); // ILocomotion slot 17
 			}
 			MissionStatus = 2;
@@ -97,10 +119,16 @@ int AircraftClass::Mission_Patrol()
 			}
 			if (near) {
 				// The player and the path are read again for the second
-				// call. Deliberate change: a missing path does nothing
-				// (the original calls into it).
+				// call; a missing path is called into.
 				WaypointPathClass * const path = HouseClass::CurrentPlayer->PlanningPaths[PlanningPathIdx]; // 0xA83D4C, +0x210
-				if (path != nullptr) {
+				bool click = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX AircraftPatrolNoPath: the executable asks a
+					// missing planning path for its waypoints (through
+					// null); this does nothing then.
+					click = path != nullptr;
+				}
+				if (click) {
 					WaypointClass * const waypoint = path->GetWaypoint(WaypointIndex); // +0x686 (signed); 0x763980
 					ClickWaypoint(path->GetWaypointAfter(waypoint)); // 0x763BA0; 0x4DC8C0
 				}

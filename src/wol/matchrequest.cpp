@@ -8,6 +8,7 @@
 #include "ipx/ipxaddressclass.h"
 #include "pending/seams_wol.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "session/netsharechat.h"
 #include "session/netsharesetup.h"
 #include "session/playerprofile.h"
@@ -144,11 +145,17 @@ void WOL::Request_Match_Pings()
 		}
 		Debug::Log("Pinging %s\n", name.PeekBuffer()); // 0x84D2A0
 		int handle = 0;
-		// Deliberate guard: no net-util object is a refused request (the
-		// executable calls through null).
-		long const result = NetUtil != nullptr
-			? NetUtil->RequestPing(Address_Text(address), 1000, &handle) // 0x7C8986; 0xAC1170, slot +0x18
-			: -1;
+		long result = -1;
+		bool haveNetUtil = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLMatchPingsNullNetUtil: the executable calls through a
+			// null net-util object (0xAC1170); this takes it as a refused
+			// request.
+			haveNetUtil = NetUtil != nullptr;
+		}
+		if (haveNetUtil) {
+			result = NetUtil->RequestPing(Address_Text(address), 1000, &handle); // 0x7C8986; 0xAC1170, slot +0x18
+		}
 		if (result == 0 && handle >= 0) {
 			PendingPings.Insert(name, PendingPings.Count); // 0x7AE5D0
 			if (PingQueue.Count > 0) {
@@ -265,9 +272,14 @@ bool WOL::Request_Match()
 		profileHolder.Assign(HeldProfile.Pointer); // 0xB75E4C
 	}
 	auto const * const profile = static_cast<PlayerProfile const *>(profileHolder.Pointer);
-	// Deliberate guard: no profile reads as zeros (the executable reads
-	// through null).
-	int country = profile != nullptr ? profile->Country : 0; // +0x1C
+	int country = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLRequestMatchNoProfile: the executable reads the country
+		// through a null profile; this reads it as 0.
+		country = profile != nullptr ? profile->Country : 0; // +0x1C
+	} else {
+		country = profile->Country; // +0x1C
+	}
 	Wstring head("Match "); // 0x84D1F0
 	Wstring tour;           // 0x7B4620
 	if (session.unknown_0C == 3) { // +0x0C
@@ -331,9 +343,13 @@ bool WOL::Request_Match()
 	request += ", PRT="; // 0x84D170
 	Append_Number(request, session.unknown_2FF0); // 0xA8E228
 	request += tour;
-	// Deliberate guard: no chat object sends nothing (the executable calls
-	// through null).
-	if (Chat != nullptr) {
+	bool haveChat = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLRequestMatchNullChat: the executable calls through a null
+		// chat object (0xAC116C); this sends nothing.
+		haveChat = Chat != nullptr;
+	}
+	if (haveChat) {
 		Chat->RequestPrivateMessage(&server, const_cast<char *>(request.PeekBuffer())); // 0xAC116C, slot +0x30
 	}
 	Set_Match_State(0, 4, 0xB4);

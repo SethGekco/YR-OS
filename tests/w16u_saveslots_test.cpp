@@ -33,6 +33,7 @@
 
 #include "ebolt/ebolt.h"
 #include "game/globals.h"
+#include "house/houseclass.h"
 #include "map/waypointpathclass.h"
 #include "object/pointerexpirednotification.h"
 #include "particle/particlesystemclass.h"
@@ -46,6 +47,7 @@
 #include "types/tiberiumclass.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
+#include "runtime/fixes.h"
 
 #include <bit>
 #include <cstdint>
@@ -370,7 +372,10 @@ void TestParticleSystem()
 		&& loaded.Target == nullptr && loaded.Particles.Count == 2 && loaded.Particles.CapacityIncrement == 10
 		&& loaded.SpawnDistanceToOwner.Z == 6 && loaded.TargetCoords.X == 1 && loaded.SpawnFrames == 1.5f
 		&& loaded.Lifetime == 9 && loaded.SpotlightRadius == 29 && loaded.TimeToDie);
-	Check("particle system load: no owner house (not swizzled in the original)", loaded.OwnerHouse == nullptr);
+	// Not swizzled in the executable: the saved word back as the pointer
+	// (FIX ParticleLoadStaleOwnerHouse: null).
+	Check("particle system load: the owner house's word, not swizzled",
+		loaded.OwnerHouse == (Fixes::Enabled ? nullptr : Fake<HouseClass>(0xC4)));
 	ClearSwizzles();
 
 	Failing atCount;
@@ -499,23 +504,29 @@ void TestUnit()
 		&& tape.Word(4 + 0x6DC) == 0 && tape.Bytes[4 + 0x6E0] == 1 && tape.Word(4 + 0x6E4) == 3
 		&& tape.Bytes[4 + 0x6E8] == 'T' && tape.Bytes[4 + 0x6E9] == 0);
 
-	FakeUnit loaded;
-	loaded.UniqueID = 77;
-	TargetIndex.Add_Index(77, &loaded);
-	loaded.ElectricBolt = Fake<EBolt>(0xBB);
-	ClearSwizzles();
-	Check("unit load: 0", LoadFrom(loaded, tape) == 0);
-	std::vector<unsigned> const requests = Requests();
-	Check("unit load: Type and FollowerCar swizzled last", requests.size() >= 2
-		&& requests[requests.size() - 2] == IdOf(&type) && requests.back() == 0xE1);
-	Check("unit load: TargetIndex under the loaded id", !TargetIndex.Is_Present(77) && TargetIndex[91] == &loaded);
-	Check("unit load: the fields back", loaded.UniqueID == 91 && loaded.CurrentFiringFrame == 4
-		&& loaded.FlagHouseIndex == 2 && loaded.IsHarvesting && loaded.DeathFrameCounter == 5 && loaded.Deployed
-		&& loaded.NonPassengerCount == 3 && loaded.ToolTipText[0] == u'T' && loaded.Type == nullptr
-		&& loaded.FollowerCar == nullptr && loaded.Locomotor == nullptr);
-	Check("unit load: no bolt", loaded.ElectricBolt == nullptr);
-	TargetIndex.Remove_Index(91);
-	ClearSwizzles();
+	// The unit was saved without a locomotor: loading it, the executable
+	// releases the null locomotor (FIX UnitLoadNullLocomotor), so this load
+	// runs only under Fixes.
+	if constexpr (Fixes::Enabled) {
+		FakeUnit loaded;
+		loaded.UniqueID = 77;
+		TargetIndex.Add_Index(77, &loaded);
+		loaded.ElectricBolt = Fake<EBolt>(0xBB);
+		ClearSwizzles();
+		Check("unit load: 0", LoadFrom(loaded, tape) == 0);
+		std::vector<unsigned> const requests = Requests();
+		Check("unit load: Type and FollowerCar swizzled last", requests.size() >= 2
+			&& requests[requests.size() - 2] == IdOf(&type) && requests.back() == 0xE1);
+		Check("unit load: TargetIndex under the loaded id", !TargetIndex.Is_Present(77) && TargetIndex[91] == &loaded);
+		Check("unit load: the fields back", loaded.UniqueID == 91 && loaded.CurrentFiringFrame == 4
+			&& loaded.FlagHouseIndex == 2 && loaded.IsHarvesting && loaded.DeathFrameCounter == 5 && loaded.Deployed
+			&& loaded.NonPassengerCount == 3 && loaded.ToolTipText[0] == u'T' && loaded.Type == nullptr
+			&& loaded.FollowerCar == nullptr && loaded.Locomotor == nullptr);
+		Check("unit load: no bolt", loaded.ElectricBolt == nullptr);
+		TargetIndex.Remove_Index(91);
+		ClearSwizzles();
+		Forget(loaded);
+	}
 
 	// A failed read: answered at once, the unit out of the index.
 	FakeUnit broken;
@@ -526,7 +537,11 @@ void TestUnit()
 		&& !TargetIndex.Is_Present(66));
 	ClearSwizzles();
 
-	// PointerExpired: FollowerCar, then Type.
+	// PointerExpired: FollowerCar, then Type. A techno reads its owner's
+	// index unchecked there (see FIX ExpiredNoOwner): the unit has a house.
+	HouseClass & owner = *new HouseClass;
+	owner.ArrayIndex = 0;
+	source.Owner = &owner;
 	FakeUnit other;
 	source.FollowerCar = &other;
 	source.Type = &type;
@@ -535,6 +550,7 @@ void TestUnit()
 	source.FollowerCar = &other;
 	source.PointerExpired(&type, true);
 	Check("unit pointer expired: the type forgotten", source.Type == nullptr && source.FollowerCar == &other);
+	source.Owner = nullptr; // back to no owner, as the rest of the test has it
 
 	// ComputeCRC: FootClass's sum, the type's kind and id, the follower's
 	// id, then the four bytes.
@@ -571,7 +587,6 @@ void TestUnit()
 	Check("unit crc: no follower, no id", alone() == skipped());
 
 	Forget(source);
-	Forget(loaded);
 	Forget(broken);
 }
 

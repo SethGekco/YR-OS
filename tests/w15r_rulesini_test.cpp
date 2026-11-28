@@ -29,6 +29,7 @@
 #include "rules/movies.h"
 #include "rules/powerups.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "side/sideclass.h"
 #include "types/tiberiumclass.h"
@@ -121,7 +122,10 @@ void TestWarhead()
 	CCINIClass again;
 	again.WriteString("W15RWH", "MinDebris", "5");
 	again.WriteString("W15RWH", "Locomotor", "Drive");
-	again.WriteString("W15RWH", "Verses", "10%,7");
+	// Two pieces with the fixes (WarheadVersesMissingPiece; the executable
+	// hands strchr the null token): the default build writes the other
+	// nine as they are.
+	again.WriteString("W15RWH", "Verses", Fixes::Enabled ? "10%,7" : "10%,7,0,100%,0%,25%,0,2,3,4,5");
 	Check("warhead again: true", warhead->LoadFromINI(&again));
 	Check("warhead again: debris raised", warhead->MinDebris == 5 && warhead->MaxDebris == 5);
 	Check("warhead again: lists kept", warhead->AnimList.Count == 2 && warhead->DebrisTypes.Count == 2

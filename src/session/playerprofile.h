@@ -25,6 +25,13 @@ public:
 	// constructor in the executable).
 	PlayerProfile() = default;
 
+	// The destructor (0x77A050) and the vtable's deleting one (slot 0,
+	// 0x77B030, the same body; the memory freed when bit 0 of its
+	// argument is set): the vtable stored, UpdateDate, UpdateTime and
+	// Server destroyed in that order, then the base (RefCounted). Named by
+	// its RTTI name.
+	~PlayerProfile() override;
+
 	// (?) The profile kept under `name`, read from wolinfoMD.ini, into
 	// `profile` (1,292 bytes; a __fastcall in the executable with the
 	// result's slot in ECX and `name` in EDX, returning the slot). The file

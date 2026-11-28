@@ -9,6 +9,7 @@
 // so the message pump does nothing, and the dialog frame is clean, so
 // Refresh_Dialog_Frame does nothing either.
 // VERIFIES 0x6241F0
+#include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 
 #include "game/game.h"

@@ -12,6 +12,7 @@
 // 0x4C3 wide; the text released for a length not above 0 but read all the
 // same). Expected values by hand from the disassembly.
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "ui/ownerdraw.h"
 
@@ -132,12 +133,14 @@ void TestWindowText()
 	answer = OwnerDraw::Get_Window_Wide_Text(&Box, &wide);
 	Check("window wide: no length, released, 0", wide.Buffer == nullptr && answer == 0 && Messages.size() == 1);
 
-	// A control that writes nothing: an empty text (the block's first
-	// character cleared, a deliberate change).
-	Reset(4, "", u"", 1);
-	Box.Writes = false;
-	OwnerDraw::Get_Window_Wide_Text(&Box, &wide);
-	Check("window wide: nothing written, empty", Is(wide, u""));
+	if constexpr (Fixes::Enabled) {
+		// A control that writes nothing: an empty text (FIX
+		// ListTextBlockCleared: the executable reads the uncleared block).
+		Reset(4, "", u"", 1);
+		Box.Writes = false;
+		OwnerDraw::Get_Window_Wide_Text(&Box, &wide);
+		Check("window wide: nothing written, empty", Is(wide, u""));
+	}
 }
 
 void TestItemText()
@@ -159,10 +162,14 @@ void TestItemText()
 	Check("combo: the text", Is(narrow, "Combo") && answer == 13);
 	Check("combo: CB_GETLBTEXTLEN then 0x4BD",
 		Messages == std::vector<Message>{{0x149, 2, false}, {0x4BD, 2, true}});
-	Reset(-1, "", u"", 0);
-	Box.Writes = false;
-	answer = OwnerDraw::Get_Combo_Item_Text(&Box, 0, &narrow);
-	Check("combo: LB_ERR, released, an empty text read", Is(narrow, "") && Messages.size() == 2);
+	if constexpr (Fixes::Enabled) {
+		// FIX ListTextBlockCleared: the executable reads the uncleared
+		// block.
+		Reset(-1, "", u"", 0);
+		Box.Writes = false;
+		answer = OwnerDraw::Get_Combo_Item_Text(&Box, 0, &narrow);
+		Check("combo: LB_ERR, released, an empty text read", Is(narrow, "") && Messages.size() == 2);
+	}
 
 	Reset(2, "", u"Hi", 17);
 	answer = OwnerDraw::Get_Combo_Item_Wide_Text(&Box, 5, &wide);

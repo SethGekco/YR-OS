@@ -33,6 +33,7 @@
 #include "session/nodenametype.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -255,6 +256,11 @@ struct Scene
 		unit->Owner = Houses[0];
 		unit->Location = CoordStruct{0, 0, 0};
 		unit->SecondaryFacing.SetCurrent(Dir(0x0080));
+		if constexpr (!Fixes::Enabled) {
+			// FIX SyncLogNoLocomotor: without one the executable raises
+			// E_POINTER; the default build gives it the track too.
+			unit->Locomotor = new Track;
+		}
 		Units.push_back(unit);
 
 		FakeAircraft * const plane = new FakeAircraft;
@@ -542,8 +548,8 @@ void TestLogged()
 	t.Speed = 192;         // 0.75
 	CheckBytes("vehicle 0", &technos[2], &t, sizeof(t));
 
-	// Vehicle 1: no locomotor, its words left (deliberate change); no
-	// mission at all is -1.
+	// Vehicle 1: no locomotor under FIX SyncLogNoLocomotor, its words left
+	// (the default build gives it the track); no mission at all is -1.
 	t = BlankTechno();
 	t.Coords = 0;
 	t.TypeIndex = 5;
@@ -558,6 +564,11 @@ void TestLogged()
 	t.TurretFacing = 1; // 0x0080
 	t.Mission = 0xFF;
 	t.Speed = 0;
+	if constexpr (!Fixes::Enabled) {
+		t.SpeedAccum = 0x12345;
+		t.TrackNumber = 7;
+		t.TrackIndex = 3;
+	}
 	CheckBytes("vehicle 1", &technos[3], &t, sizeof(t));
 
 	// The aircraft: (99, 19) is 9 and 1.

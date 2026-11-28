@@ -3,6 +3,7 @@
 #include "color/colorstruct.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 
 namespace {
 
@@ -317,10 +318,12 @@ void BitFont::Lock(Surface * surface)
 int BitFont::Blit(WideChar character, int x, int y, int color)
 {
 	if (character == 9) {
-		// Deliberate: a tab width of 0 leaves the pen where it is (the
-		// original divides by zero).
-		if (TabWidth == 0) {
-			return x;
+		if constexpr (Fixes::Enabled) {
+			// FIX BitFontBlitTabZero: the executable divides by a tab width
+			// of 0 (an integer divide fault); this leaves the pen where it is.
+			if (TabWidth == 0) {
+				return x;
+			}
 		}
 		x += TabWidth;
 		return x - (x - field_20) % TabWidth;
@@ -348,10 +351,14 @@ int BitFont::Blit(WideChar character, int x, int y, int color)
 		return x;
 	}
 	// The executable reads the font's height through InternalPTR
-	// unchecked here: a default glyph without font data faults. Nothing
-	// is drawn then and the pen stays.
-	if (data == nullptr) {
-		return x;
+	// unchecked here: a default glyph without font data faults.
+	if constexpr (Fixes::Enabled) {
+		// FIX BitFontBlitNoData: the executable reads the font's height
+		// through a null InternalPTR for a default glyph without font data
+		// (a fault); this draws nothing and leaves the pen where it is.
+		if (data == nullptr) {
+			return x;
+		}
 	}
 	unsigned char const * rows = glyph + 1;
 	int height = data->FontHeight; // +0x08
@@ -401,9 +408,17 @@ int BitFont::Blit(WideChar character, int x, int y, int color)
 		}
 	}
 	unsigned short * to = pixels + (PitchDiv2 * y + x);
-	// Deliberate: a negative height draws nothing (the original's count
-	// runs through zero the long way round).
-	for (; height > 0; --height) {
+	// The count runs until it is 0: a negative height runs through zero
+	// the long way round, as in the executable.
+	if constexpr (Fixes::Enabled) {
+		// FIX BitFontBlitNegativeHeight: the executable counts a negative
+		// font height down through zero the long way round (writing far
+		// past the surface); this draws nothing for it.
+		if (height < 0) {
+			height = 0;
+		}
+	}
+	for (; height != 0; --height) {
 		row(to, rows, x, nullptr);
 		rows += GlyphRowBytes;
 		to += PitchDiv2;
@@ -574,12 +589,16 @@ bool BitText::DrawText(BitFont * font, Surface * surface, WideChar const * text,
 	for (WideChar character = *at; character != 0; previous = character, character = *++at) {
 		switch (character) {
 		case 9:
-			// Deliberate: a tab width of 0 leaves the width as it is (the
-			// original divides by zero), as Blit does.
-			if (font->TabWidth != 0) { // +0x28
-				lineWidth += font->TabWidth;
-				lineWidth -= lineWidth % font->TabWidth;
+			if constexpr (Fixes::Enabled) {
+				// FIX BitTextDrawTabZero: the executable divides by a tab
+				// width of 0 (an integer divide fault), as Blit does; this
+				// leaves the width as it is.
+				if (font->TabWidth == 0) { // +0x28
+					continue;
+				}
 			}
+			lineWidth += font->TabWidth; // +0x28
+			lineWidth -= lineWidth % font->TabWidth;
 			continue;
 		case 10:
 		case 13:

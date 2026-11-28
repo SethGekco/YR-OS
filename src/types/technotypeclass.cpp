@@ -750,10 +750,15 @@ void TechnoTypeClass::SetTurretWeapon(int turret, int weapon)
 		IsChargeTurret = (turret & 0xFF) != 0; // +0x810
 		return;
 	}
-	if (weapon < 0 || weapon >= MaxWeapons) {
-		return; // deliberate guard: the executable writes past the array
+	if constexpr (Fixes::Enabled) {
+		// FIX TurretWeaponBound: the executable writes the turret at any
+		// weapon index (past the array into the fields behind it); this
+		// writes only inside it.
+		if (weapon < 0 || weapon >= MaxWeapons) {
+			return;
+		}
 	}
-	TurretWeapon[weapon] = turret; // +0x814
+	(&TurretWeapon[0])[weapon] = turret; // +0x814, unchecked
 }
 
 // gamemd 0x7178B0 TechnoTypeClass::GetTurretWeapon(int) const (?)
@@ -973,13 +978,12 @@ long TechnoTypeClass::GetSizeMax(unsigned long long * size) const
 namespace {
 
 // _makepath(result, null, null, name, ".SHP") (0x7C9FF0, 0x81834C): the
-// name and the extension, in a buffer of _MAX_PATH bytes.
+// name and the extension, in a buffer of _MAX_PATH bytes, unchecked (the
+// CRT copies on past the buffer). No name here is longer than 0xFF bytes
+// (the 0x100-byte value buffer, or ImageFile's 0x19), so it always fits.
 void ShapeFileName(char (&result)[0x104], char const * name)
 {
-	std::size_t length = std::strlen(name);
-	if (length > sizeof result - 5) {
-		length = sizeof result - 5; // deliberate: the CRT copies on past the buffer
-	}
+	std::size_t const length = std::strlen(name);
 	std::memcpy(result, name, length);
 	std::strcpy(result + length, ".SHP");
 }
@@ -1029,6 +1033,12 @@ long TechnoTypeClass::Load(IStream * stream)
 
 	// Each list made again over the image (its TypeList's default
 	// constructor), then read back with its AddItem.
+	// FIX SavedListReadZeroed: the executable reads each saved list's
+	// count and entries through stack words it never sets first (what the
+	// stack held, or the object's and the stream's addresses), so a failed
+	// first read runs on garbage C++ cannot reproduce (the default leaves
+	// the words uninitialized; every Load through SavedLists::Reader); this
+	// starts them at 0.
 	SavedLists::Reader reader(stream);
 	SavedLists::Reset(Dock);                   // 0x5AC400
 	reader.Read(Dock);                         // 0x5AD7D0

@@ -3,6 +3,7 @@
 // disassembly: the tunnel index is tested as a signed byte, and the last
 // destination is set again only when a suspended mission came back.
 #include "fakes.h"
+#include "w24l_standinlocomotor.h"
 
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
@@ -35,6 +36,7 @@ int main()
 		MapClass::InvalidCell.SlopeIndex = 0;
 
 		FakeFoot foot;
+		LentLocomotor lent(foot); // ObjectClass's answer asks its destination
 		ObjectClass const & slots = foot;
 		Check("bridge: a new foot is in no tunnel", foot.TubeIndex == -1);
 		foot.OnBridge = true;

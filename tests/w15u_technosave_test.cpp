@@ -27,6 +27,7 @@
 #include "session/sessionclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "temporal/temporalclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -415,10 +416,13 @@ void TestPointerExpired()
 	t.IsOwnedByCurrentPlayer = true;
 	t.TechnoClass::PointerExpired(&player, true);
 	Check("expiry: the owner", t.Owner == nullptr && !t.IsOwnedByCurrentPlayer);
-	// Without an owner nothing is sensed (deliberate guard).
-	t.LastTarget = &z;
-	t.TechnoClass::PointerExpired(&z, false);
-	Check("expiry: no owner, nothing sensed", t.LastTarget == nullptr);
+	// Without an owner nothing is sensed (FIX ExpiredNoOwner; the
+	// executable reads the missing owner's index).
+	if constexpr (Fixes::Enabled) {
+		t.LastTarget = &z;
+		t.TechnoClass::PointerExpired(&z, false);
+		Check("expiry: no owner, nothing sensed", t.LastTarget == nullptr);
+	}
 	t.CurrentTargets.Clear();
 	t.CurrentTargetThreatValues.Clear();
 }

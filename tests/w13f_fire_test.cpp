@@ -16,6 +16,7 @@
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/math.h"
 #include "session/sessionclass.h"
 #include "types/warheadtypeclass.h"
@@ -254,15 +255,18 @@ void TestStraight(Things & t)
 	Check("straight, north: the model's velocity", Same(shot.Velocity, model));
 	Check("straight, north: -Y, 64 a frame", Near(shot.Velocity, 0.0, -64.0, 0.0, 0.8));
 
-	// Without a locomotor (deliberate change): the length is kept.
-	Ready(t, shot);
-	t.Jet.Locomotor = nullptr;
-	t.Jet.Fire(&t.Target, 0);
-	model = shot.Launched;
-	ModelPitch(model, Radians(0x4000));
-	ModelTurn(model, 0x3FFF);
-	Check("straight, no locomotor: not scaled", Same(shot.Velocity, model)
-		&& std::fabs(Length(shot.Velocity) - Length(shot.Launched)) <= 0.02 * Length(shot.Launched));
+	// FIX AircraftFireNoLocomotor: without a locomotor the length is kept
+	// (the executable raises E_POINTER).
+	if constexpr (Fixes::Enabled) {
+		Ready(t, shot);
+		t.Jet.Locomotor = nullptr;
+		t.Jet.Fire(&t.Target, 0);
+		model = shot.Launched;
+		ModelPitch(model, Radians(0x4000));
+		ModelTurn(model, 0x3FFF);
+		Check("straight, no locomotor: not scaled", Same(shot.Velocity, model)
+			&& std::fabs(Length(shot.Velocity) - Length(shot.Launched)) <= 0.02 * Length(shot.Launched));
+	}
 }
 
 void TestHoming(Things & t)
@@ -293,16 +297,19 @@ void TestHoming(Things & t)
 	t.Jet.Fire(&t.Target, 1);
 	Check("homing, weapon 1: weapon 0's speed", Same(shot.Velocity, model) && shot.WeaponType == &t.Other);
 
-	// Weapon 0 gone (deliberate change): the length is kept.
-	Ready(t, shot);
-	t.Shell.ROT = 1;
-	t.Jet.Location.Z = 1000;
-	Place(t.Target, Centre(10, 11));
-	t.Type.Weapon[0].WeaponType = nullptr;
-	t.Jet.Fire(&t.Target, 1);
-	t.Type.Weapon[0].WeaponType = &t.Gun;
-	Check("homing, no weapon 0: not scaled", std::fabs(Length(shot.Velocity) - Length(shot.Launched))
-		<= 0.02 * Length(shot.Launched) + 0.02);
+	// FIX AircraftFireNoWeapon: weapon 0 gone, the length is kept (the
+	// executable reads its Speed through null).
+	if constexpr (Fixes::Enabled) {
+		Ready(t, shot);
+		t.Shell.ROT = 1;
+		t.Jet.Location.Z = 1000;
+		Place(t.Target, Centre(10, 11));
+		t.Type.Weapon[0].WeaponType = nullptr;
+		t.Jet.Fire(&t.Target, 1);
+		t.Type.Weapon[0].WeaponType = &t.Gun;
+		Check("homing, no weapon 0: not scaled", std::fabs(Length(shot.Velocity) - Length(shot.Launched))
+			<= 0.02 * Length(shot.Launched) + 0.02);
+	}
 
 	// ROT 2 is left as launched.
 	Ready(t, shot);

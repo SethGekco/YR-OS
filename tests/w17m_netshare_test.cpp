@@ -31,6 +31,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -123,6 +124,12 @@ void TestPlaceholders()
 	Check("a missing one is made again", NetShare::HardAISlot != nullptr
 		&& WideIs(NetShare::HardAISlot->Name, "Hard") && NetShare::PlaceholderNames[0] == firstName);
 	delete hard;
+	// The executable leaves a placeholder's other bytes as the heap gave
+	// them; zeroed with the fix.
+	if constexpr (Fixes::Enabled) {
+		Check("placeholder bytes zeroed (fix)", NetShare::HardAISlot->SpectatorFlag == 0
+			&& NetShare::HardAISlot->unknown_int_77 == 0 && NetShare::HardAISlot->Color == 0);
+	}
 }
 
 void TestKinds()
@@ -224,7 +231,11 @@ void TestRows()
 	new (player.Address) IPXAddressClass(net, nodeA, 0);
 	new (watcher.Address) IPXAddressClass(net, nodeB, 0);
 	new (late.Address) IPXAddressClass(net, nodeB, 0);
-	FillRows({NetShare::ClosedSlot, &watcher, &player, nullptr, nullptr, &late});
+	// The executable compares the address of every row's node, an empty
+	// (null) row's too (a fault): the rows a search passes hold a node of
+	// another address.
+	NodeNameType blank{};
+	FillRows({NetShare::ClosedSlot, &watcher, &player, &blank, &blank, &late, &blank, &blank});
 	NetShare::FreeRowOfAddress(IPXAddressClass(net, nodeA, 0));
 	Check("FreeRowOfAddress: a player's row opens", Rows[2] == NetShare::OpenSlot && Rows[1] == &watcher);
 	NetShare::FreeRowOfAddress(IPXAddressClass(net, nodeB, 0));
@@ -235,7 +246,7 @@ void TestRows()
 	Check("FreeRowOfAddress: no match", Rows[5] == &late && Rows[0] == NetShare::ClosedSlot);
 	// In an internet game six rows are open; ObserverRow 0 makes it seven.
 	session.GameMode = 4;
-	FillRows({nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &late});
+	FillRows({&blank, &blank, &blank, &blank, &blank, &blank, &late, &blank});
 	NetShare::FreeRowOfAddress(IPXAddressClass(net, nodeB, 0));
 	Check("FreeRowOfAddress: past the open rows", Rows[6] == NetShare::ClosedSlot);
 	Rows[6] = &late;
@@ -244,6 +255,11 @@ void TestRows()
 	Check("FreeRowOfAddress: one more open row", Rows[6] == NetShare::OpenSlot);
 	NetShare::ObserverRow = -1;
 	session.GameMode = 3;
+	if constexpr (Fixes::Enabled) {
+		FillRows({nullptr, nullptr, &late});
+		NetShare::FreeRowOfAddress(IPXAddressClass(net, nodeB, 0));
+		Check("FreeRowOfAddress: empty rows match nothing (fix)", Rows[2] == NetShare::OpenSlot && Rows[0] == nullptr);
+	}
 
 	// FreeRowOfName: the narrow name, ignoring case.
 	SetName(player, "Ada");
@@ -352,6 +368,12 @@ void TestIdsAndTexts()
 	Check("FindNode: case counts", NetShare::FindNode(u"ada") == nullptr);
 	Check("FindNode: the placeholder before a player", NetShare::FindNode(u"Open") == NetShare::OpenSlot);
 	Check("FindNode: none", NetShare::FindNode(u"open") == nullptr);
+	if constexpr (Fixes::Enabled) {
+		NodeNameType * const waiting = NetShare::WaitingSlot;
+		NetShare::WaitingSlot = nullptr;
+		Check("FindNode: a placeholder not made matches nothing (fix)", NetShare::FindNode(u"Ada") == &me);
+		NetShare::WaitingSlot = waiting;
+	}
 	NodeNameType::Array.Items = nullptr;
 	NodeNameType::Array.Count = 0;
 }

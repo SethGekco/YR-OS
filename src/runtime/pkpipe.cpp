@@ -1,6 +1,7 @@
 // The public-key pipe (wave 18b, upper range).
 #include "runtime/pkpipe.h"
 
+#include "runtime/fixes.h"
 #include "runtime/pkey.h"
 #include "runtime/straw.h"
 
@@ -92,10 +93,14 @@ int PKPipe::Put(void const * source, int length)
 			if (BytesLeft != 0) {
 				return Pipe::Put(from, length) + sent;
 			}
-			// Deliberate: the original does not clear the key block on
-			// this path, so key bytes Decrypt does not write are stale
-			// stack words; they are zero here.
-			std::memset(key, 0, sizeof(key));
+			// The key block is not cleared on this path: key bytes Decrypt
+			// does not write are stale stack words.
+			if constexpr (Fixes::Enabled) {
+				// FIX PKPipeKeyStale: the executable leaves the key bytes
+				// Decrypt does not write as stale stack words (garbage C++
+				// cannot reproduce); this zeroes them.
+				std::memset(key, 0, sizeof(key));
+			}
 			CipherKey->Decrypt(Buffer, Counter, key); // 0x632870
 		}
 		Crypt.Key(key, BlowfishKeyLength); // 0x4381D0

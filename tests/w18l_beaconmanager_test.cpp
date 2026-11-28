@@ -19,6 +19,7 @@
 #include "house/houseclass.h"
 #include "messagelist/messagelistclass.h"
 #include "radar/radarclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
 #include "w15a_textspy.h"
@@ -154,14 +155,16 @@ void TestDrawRadar()
 	houses[3]->Defeated = false;
 	Check("radar shown: the ally's again", manager.IsRadarBeaconShown());
 
-	// No period (the art not loaded): nothing (deliberate: the original
-	// divides by zero).
-	manager.RadarBeaconAnimPeriod = 0;
-	ResetRadar(&picture);
-	manager.DrawRadar(&screen, bounds);
-	Check("radar: no period, nothing", Queue() == 0);
-	Check("radar shown: no period, false", !manager.IsRadarBeaconShown());
-	manager.RadarBeaconAnimPeriod = 8;
+	// No period (the art not loaded): the executable divides by zero;
+	// nothing only under FIX BeaconManagerNoRadarPeriod.
+	if constexpr (Fixes::Enabled) {
+		manager.RadarBeaconAnimPeriod = 0;
+		ResetRadar(&picture);
+		manager.DrawRadar(&screen, bounds);
+		Check("radar: no period, nothing", Queue() == 0);
+		Check("radar shown: no period, false", !manager.IsRadarBeaconShown());
+		manager.RadarBeaconAnimPeriod = 8;
+	}
 
 	// Leave nothing behind.
 	manager.DeleteAllBeacons(3);

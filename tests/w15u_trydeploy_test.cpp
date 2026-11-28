@@ -18,6 +18,7 @@
 #include "house/houseclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "spawn/slavemanagerclass.h"
 #include "unittype/unittypeclass.h"
@@ -171,10 +172,14 @@ int main()
 	unit.Destination = &world->At(7, 7);
 	Check("a destination: false, left deploying", !unit.TryToDeploy() && unit.IsDeploying && unit.Log.empty());
 	unit.Destination = nullptr;
-	reset();
-	unit.Locomotor = nullptr;
-	Check("no locomotor: false (deliberate)", !unit.TryToDeploy() && unit.IsDeploying && unit.Log.empty());
-	unit.Locomotor = &wheels;
+	// No locomotor: a COM error in the executable (FIX
+	// UnitDeployNoLocomotor).
+	if constexpr (Fixes::Enabled) {
+		reset();
+		unit.Locomotor = nullptr;
+		Check("no locomotor: false", !unit.TryToDeploy() && unit.IsDeploying && unit.Log.empty());
+		unit.Locomotor = &wheels;
+	}
 	reset();
 	wheels.Moving = true;
 	Check("moving: false", !unit.TryToDeploy() && unit.IsDeploying && unit.Log.empty());

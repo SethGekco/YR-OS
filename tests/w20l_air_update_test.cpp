@@ -30,6 +30,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -414,15 +415,18 @@ void TestWarp(Rig & r)
 	Run(r);
 	Check("killed by the locomotor: nothing more", r.Loco.Processes == 1 && r.Air.Log.empty() && r.Air.Target == &r.Victim);
 	r.Air.IsAlive = true;
-	// Deliberate: a missing locomotor processes nothing (E_POINTER there).
-	Arm(r);
-	r.Air.BeingWarpedOut = true;
-	r.Air.IsImmobilized = true;
-	r.Air.Target = &r.Victim;
-	r.Air.Locomotor = nullptr;
-	Run(r);
-	Check("no locomotor: nothing processed, the target goes", r.Air.Log == "T-;");
-	r.Air.Locomotor = &r.Loco;
+	// FIX AircraftUpdateNoLocomotor: a missing locomotor processes nothing
+	// (the executable raises E_POINTER there).
+	if constexpr (Fixes::Enabled) {
+		Arm(r);
+		r.Air.BeingWarpedOut = true;
+		r.Air.IsImmobilized = true;
+		r.Air.Target = &r.Victim;
+		r.Air.Locomotor = nullptr;
+		Run(r);
+		Check("no locomotor: nothing processed, the target goes", r.Air.Log == "T-;");
+		r.Air.Locomotor = &r.Loco;
+	}
 
 	// Phasing in under a temporal weapon: Process, then the early end.
 	Arm(r);
@@ -568,12 +572,15 @@ void TestTrailer(Rig & r)
 	r.Type.SpawnDelay = 7;
 	Run(r);
 	Check("Trailer on frame 97 every 7: none", Made().empty());
-	// Deliberate: a SpawnDelay of 0 divides by zero there.
-	Arm(r);
-	r.Type.Trailer = r.Trailer;
-	r.Type.SpawnDelay = 0;
-	Run(r);
-	Check("SpawnDelay 0: no trailer", Made().empty());
+	// FIX AircraftTrailerNoDelay: a SpawnDelay of 0 leaves no trailer (the
+	// executable divides by zero there).
+	if constexpr (Fixes::Enabled) {
+		Arm(r);
+		r.Type.Trailer = r.Trailer;
+		r.Type.SpawnDelay = 0;
+		Run(r);
+		Check("SpawnDelay 0: no trailer", Made().empty());
+	}
 	Arm(r);
 	Unsorted::CurrentFrame = 98;
 	r.Type.SpawnDelay = 7;
@@ -679,15 +686,19 @@ void TestSmoke(Rig & r)
 	unsigned const low = SeedFor(0, 99, [](int draw) { return draw < 10; });
 	unsigned const middle = SeedFor(0, 99, [](int draw) { return draw >= 10 && draw < 80; });
 
-	// Deliberate: without an SGRYSMK1 type the animation gets none (it
-	// removes itself at once).
-	bool drew = SmokeRun(r, low, 20, 100);
-	bool typed = false;
-	for (AnimClass * const anim : Made()) {
-		typed = typed || anim->Type != nullptr;
+	// FIX AircraftSmokeNoType: without an SGRYSMK1 type the animation gets
+	// none (it removes itself at once); the executable reads the word
+	// before AnimTypeClass's array.
+	bool drew = false;
+	if constexpr (Fixes::Enabled) {
+		drew = SmokeRun(r, low, 20, 100);
+		bool typed = false;
+		for (AnimClass * const anim : Made()) {
+			typed = typed || anim->Type != nullptr;
+		}
+		Check("no SGRYSMK1 type: one draw, no typed animation", drew && !typed);
+		Clean();
 	}
-	Check("no SGRYSMK1 type: one draw, no typed animation", drew && !typed);
-	Clean();
 
 	r.Smoke = new AnimTypeClass("SGRYSMK1"); // never deleted
 	// 20 of 200 (0.1, below 0.25), in the air: a draw under 10 smokes.

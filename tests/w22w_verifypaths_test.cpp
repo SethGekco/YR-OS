@@ -353,9 +353,20 @@ void TestOwnFailures()
 	Pair(0, 0, 1);
 	Pair(1, 0, 2);
 	session.PlayerRowNodes[1] = &Stranger;
+	// "Host" is then in no row: the search for its row goes on to rows 3
+	// to 7, here holding a node without a name (as the lobby's open slots
+	// do); an empty row's null name goes to _stricmp in the executable
+	// (FIX AllocatePortsEmptyRow).
+	NodeNameType unnamed{};
+	for (int row = 3; row < 8; ++row) {
+		session.PlayerRowNodes[row] = &unnamed;
+	}
 	Check("talk fails: false", !WOL::Verify_Connection_Paths());
 	Check("talk fails: one talk, own result marked", Talker->PublicOptions == std::vector<std::string>{"Z10"}
 		&& Sends.empty() && session.unknown_2C14[0] == 0x0B && session.unknown_2C14[2] == 0);
+	for (int row = 3; row < 8; ++row) {
+		session.PlayerRowNodes[row] = nullptr;
+	}
 	session.PlayerRowNodes[1] = &Nodes[1];
 
 	// The talk answers true but the other side is not connected: its probe

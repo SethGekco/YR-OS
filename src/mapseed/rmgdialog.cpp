@@ -16,6 +16,7 @@
 #include "platform/postmessage.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "runtime/refcountptr.h"
 #include "scenario/previewclass.h"
@@ -108,12 +109,10 @@ void Write_Preview_Picture()
 // Instance's settings' copy made again (LastSettings, 0xABE150): the old
 // one deleted (slot 0 with 1), a new MapSeedClass (operator new 0x178,
 // 0x595680) given the first 0x178 bytes of Instance (0x5E dwords, rep
-// movs). Deliberate change: the copy of the file list's words
-// (FileEntries, +0x20 .. +0x37), which would leave the copy sharing
-// Instance's items and free them a second time with it, is not made; the
-// copy keeps its own empty list. The rest is copied: the dialog's fields
-// (its Description pointing at Instance's buffer, as in the executable)
-// and the settings.
+// movs): the dialog's fields (its Description pointing at Instance's
+// buffer), the file list's words (FileEntries, +0x20 .. +0x37: the copy
+// shares Instance's items and frees them with itself) and the settings
+// (FIX MapSeedLastSettingsList: the copy keeps its own empty list).
 void Remake_Last_Settings()
 {
 	MapSeedClass & seed = MapSeedClass::Instance;
@@ -127,6 +126,16 @@ void Remake_Last_Settings()
 	copy.Callback = seed.Callback;                 // +0x14
 	copy.Result = seed.Result;                     // +0x18
 	copy.unknown_1C = seed.unknown_1C;             // +0x1C
+	if constexpr (!Fixes::Enabled) { // FIX MapSeedLastSettingsList (noted at Generate_Random_Map)
+		// The vector's words but its vtable (+0x20, the same): the items
+		// shared, and freed when the copy goes.
+		copy.FileEntries.Items = seed.FileEntries.Items;                         // +0x24
+		copy.FileEntries.Capacity = seed.FileEntries.Capacity;                   // +0x28
+		copy.FileEntries.IsInitialized = seed.FileEntries.IsInitialized;         // +0x2C
+		copy.FileEntries.IsAllocated = seed.FileEntries.IsAllocated;             // +0x2D
+		copy.FileEntries.Count = seed.FileEntries.Count;                         // +0x30
+		copy.FileEntries.CapacityIncrement = seed.FileEntries.CapacityIncrement; // +0x34
+	}
 	copy.Theater = seed.Theater;                   // +0x38
 	copy.MapType = seed.MapType;                   // +0x3C
 	copy.Resources = seed.Resources;               // +0x40
@@ -303,11 +312,7 @@ void MapSeedClass::Apply_Ladder_Rules()
 		TiberiumLayout = territory.unknown_1F[17]; // +0x58 from +0x30
 		Vegetation = territory.unknown_1F[20];     // +0x5C from +0x33
 		UrbanPresence = territory.unknown_1F[23];  // +0x60 from +0x36
-		// The word at +0x18, inside the bytes WDTTerritory declares as
-		// unknown_15 (+0x15 .. +0x1B; NEEDS a field of its own there).
-		int resources;
-		std::memcpy(&resources, &territory.unknown_15[3], sizeof(resources));
-		Resources = resources;                     // +0x40
+		Resources = territory.Resources;           // +0x40 from +0x18
 	}
 	// `rules` released (0x65D460).
 }
@@ -380,14 +385,17 @@ void Generate_Random_Map(void * dialog, bool (*service)())
 		seed.Seed = Randomizer::Global.RandomRanged(0, 0xFFFF); // 0x886B88
 	}
 	seed.Generate(true, dialog); // 0x598960
-	// Deliberate guard: Generate makes the preview when it has none; the
-	// executable draws through it unchecked.
-	if (seed.Preview != nullptr) {
-		seed.Preview->GeneratePreviewImage(); // 0x641140
-	}
+	// Drawn through unchecked, as in the executable: Generate (InitMap
+	// with a preview) makes the preview when there is none.
+	seed.Preview->GeneratePreviewImage(); // 0x641140
 	if (SessionClass::Instance.GameMode == 4 && SessionClass::Instance.unknown_0C == 3) {
 		NetShare::Send_Preview(seed.Preview); // 0x5E7EB0
 	}
+	// FIX MapSeedLastSettingsList: in Remake_Last_Settings, the executable
+	// copies the file list's words (FileEntries) with the rest of the
+	// first 0x178 bytes, so the copy shares Instance's file entries and
+	// deletes them when it goes (Instance left with stale pointers, freed a
+	// second time); this leaves the copy its own empty list.
 	Remake_Last_Settings();
 	ScenarioClass::Instance->SetFileName("RandomMap"); // 0xA8B230; 0x686700; 0x82BB24
 	Refresh_Dialog_Frame(false); // 0x532100
@@ -512,10 +520,7 @@ std::intptr_t Random_Map_Dialog_Proc(void * dialog, unsigned message, std::uintp
 		}
 		seed.LoadDescription(); // its body in line: TXT_RANDOM_MAP_DESCRIPTION into +0x78
 		seed.Generate(true, dialog); // 0x598960
-		// Deliberate guard, as in Generate_Random_Map.
-		if (seed.Preview != nullptr) {
-			seed.Preview->GeneratePreviewImage(); // 0x641140
-		}
+		seed.Preview->GeneratePreviewImage(); // 0x641140, unchecked as in Generate_Random_Map
 		for (int control : GenerateControls) {
 			Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, control), 1);
 		}

@@ -37,6 +37,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/globalpackettype.h"
 #include "session/netsharequery.h"
@@ -454,18 +455,22 @@ void TestBroadcasts()
 		&& Zero_Except(channel->Sends[0].Bytes, {{0, 1}, {4, 2}}));
 
 	// `join` sends whatever the selection (the list's first entry too);
-	// a selection outside the list sends nothing (deliberate change).
+	// a selection outside the list is read past the list by the
+	// executable (with the fix it sends nothing).
 	channel->Sends.clear();
 	NetShare::PlayerListMode = 0;
 	NetShare::Broadcast_Lobby_Packets(false, true, false, false);
 	Check("broadcasts: join, entry 0", channel->Sends.size() == 1 && Int_At(channel->Sends[0].Bytes, 0) == 2
 		&& std::strcmp(Text_At(channel->Sends[0].Bytes, 4), "Lobby") == 0);
-	channel->Sends.clear();
-	NetShare::PlayerListMode = 5;
-	NetShare::Broadcast_Lobby_Packets(false, true, false, false);
-	Check("broadcasts: join outside the list, nothing", channel->Sends.empty());
+	if constexpr (Fixes::Enabled) {
+		channel->Sends.clear();
+		NetShare::PlayerListMode = 5;
+		NetShare::Broadcast_Lobby_Packets(false, true, false, false);
+		Check("broadcasts: join outside the list, nothing (fix)", channel->Sends.empty());
+	}
 
 	// `present` with a destination network: broadcast, then to DestNet.
+	channel->Sends.clear();
 	session.HasDestNet = 1;
 	std::memset(static_cast<void *>(&session.DestNet), 0, sizeof session.DestNet);
 	session.DestNet.NodeAddress[3] = 9;
@@ -552,13 +557,16 @@ void TestGameList()
 	Check("game list: below 0", NetShare::PlayerListMode == 0 && Joins().empty() && Messages.size() == expected.size()
 		&& Messages[6] == "1353 390 0 0");
 	// An empty list: the selection becomes -1 (with the join request,
-	// which names nothing: deliberate change), then 0; only the lobby line.
+	// which reads the word before the list's storage in the executable;
+	// with the fix it names nothing), then 0; only the lobby line.
 	session.unknown_vector_2824.Clear();
-	Messages.clear();
-	NetShare::PlayerListMode = 0;
-	NetShare::Refresh_Game_List();
-	Check("game list: empty", NetShare::PlayerListMode == 0 && Joins().empty() && Messages.size() == 9
-		&& Messages[3] == "1353 1229 0 Lobby");
+	if constexpr (Fixes::Enabled) {
+		Messages.clear();
+		NetShare::PlayerListMode = 0;
+		NetShare::Refresh_Game_List();
+		Check("game list: empty (fix)", NetShare::PlayerListMode == 0 && Joins().empty() && Messages.size() == 9
+			&& Messages[3] == "1353 1229 0 Lobby");
+	}
 	No_Dialog();
 }
 

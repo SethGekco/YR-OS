@@ -27,6 +27,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
@@ -298,7 +299,10 @@ void Standard()
 	guest.unknown_int_77 = 1;
 	Set_Player(host, u"Host", 1, 1, 2, 0);
 
-	NodeNameType * const rows[8] = {&guest, &easySlot, &host, nullptr, &openSlot, &closedSlot, &waitingSlot,
+	// Row 3 waiting (an empty row's null node is read through by the
+	// host's fill, the colours and the refresh in the executable; the
+	// guest's fill reads none, and the fix's empty row is checked apart).
+	NodeNameType * const rows[8] = {&guest, &easySlot, &host, &waitingSlot, &openSlot, &closedSlot, &waitingSlot,
 		&observerSlot};
 	SessionClass & session = SessionClass::Instance;
 	for (int row = 0; row < 8; ++row) {
@@ -405,6 +409,7 @@ void TestFill()
 	// A guest's lobby: each row its own text, the node its data.
 	Standard();
 	Guest_View();
+	SessionClass::Instance.PlayerRowNodes[3] = nullptr; // an empty row: no node read in the guest's lobby
 	Visible[0x414] = false; // row 3 hidden before: stays hidden
 	NetShare::FillRowCombos(Dialog);
 	Check_Row("fill, guest: row 0", 0, {Item{"Guest", Data(&guest)}});
@@ -430,6 +435,14 @@ void TestFill()
 		Check_Row("fill, host: the other rows", row, all);
 	}
 	Check("fill, host: the texts selected", Selected[0x412] == "easy" && Selected[0x415] == "open");
+	// An empty row (null node): the executable compares its null text
+	// with the handle.
+	if constexpr (Fixes::Enabled) {
+		Standard();
+		SessionClass::Instance.PlayerRowNodes[3] = nullptr;
+		NetShare::FillRowCombos(Dialog);
+		Check_Row("fill, host: an empty row offers the choices (fix)", 3, all);
+	}
 
 	// No computers (the mode's slot 16 says no): a computer's row reads
 	// open (line 0x154F), and none is offered.
@@ -595,6 +608,14 @@ void TestSelectColors()
 	NetShare::SelectRowColors(Dialog);
 	NodeNameType::Array.Clear();
 	Check_Events("select colours: own name in no row", Counts(&GDlgSupp::ControlBId, Rows));
+	// An empty row (null node): the executable calls GetColor through it.
+	if constexpr (Fixes::Enabled) {
+		Standard();
+		SessionClass::Instance.PlayerRowNodes[3] = nullptr;
+		Fill_Color_Combos();
+		NetShare::SelectRowColors(Dialog);
+		Check_Events("select colours: an empty row (fix)", Counts(&GDlgSupp::ControlBId, HostFirst));
+	}
 }
 
 // --- 0x5EA3E0 ----------------------------------------------------------------------
@@ -766,6 +787,20 @@ void TestRefresh()
 	NetShare::RefreshRows(Dialog, false);
 	Check("refresh: no mode", Events.empty());
 	set_pings();
+	// An empty row (null node): the executable reads its mark and calls
+	// its getters through null.
+	if constexpr (Fixes::Enabled) {
+		Standard();
+		SessionClass::Instance.PlayerRowNodes[3] = nullptr;
+		NetShare::ClearOptionTexts();
+		NetShare::RowsText[0] = 0;
+		pictures.Mark();
+		NetShare::RefreshRows(Dialog, false);
+		Check("refresh: an empty row's values (fix)", std::strcmp(NetShare::ColorsText, "3,5,1,-2,-2,-2,-2,-2,") == 0
+			&& std::strcmp(NetShare::OptionsText, "0,2,1,-2,-2,-2,-2,-3,") == 0);
+		Check_Pictures("refresh: an empty row's pictures (fix)", pictures);
+		set_pings();
+	}
 }
 
 } // namespace

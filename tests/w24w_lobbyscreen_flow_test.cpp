@@ -16,6 +16,7 @@
 // buttons and posts 0x593 again; event 15 closes the lobby, leaves the
 // channel, answers 2 with the error text dropped; an error at the join
 // (event 5) closes it and shows the error text.
+#include "w24u_b_standins.h"
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
 #include "game/globals.h"
@@ -49,6 +50,7 @@
 #include "wol/lists.h"
 #include "wol/lobbyscreen.h"
 #include "wol/sinkjoin.h"
+#include "w24m_g1_standins.h" // a mouse and a glyphless game font (FIX MessageBoxMouseNull, ChatTextFontNull)
 
 #include <algorithm>
 #include <cstdio>

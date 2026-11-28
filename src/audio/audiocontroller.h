@@ -431,9 +431,9 @@ struct AudioEventClassTag : AudioListNode // +0x00  the ring's node
 	// (?) The description to silence to make room for a sound of
 	// `priority` (in ECX): the first entry of the rings of CullTable for
 	// priorities 0 .. `priority` - 1, each row's 10 rings in order (null
-	// for none). Deliberate change: rows past the table's 7 are not read
-	// (the executable reads on into the memory after it). Named by
-	// behavior.
+	// for none). Rows past the table's 7 are read too (the memory after
+	// it) for a priority above 7; FIX AudioFindCullBound in the body stops
+	// at the table's end. Named by behavior.
 	static AudioEventClassTag * FindCull(int priority);
 
 	int SamplesOK = 0;        // +0x0C  0 once a sample was not found
@@ -552,9 +552,10 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	//    unknown_154) and volume bucket (the event's volume / 0x666) when
 	//    the priority is above the description's CullPriority of this
 	//    pass (or the first of the pass), or equal with a louder bucket.
-	//    Deliberate change: a ring past the table (a priority of 7 or
-	//    more, or 6 at full volume) is not linked (the executable links
-	//    the node into the memory after the table, the head of `List`).
+	//    A ring past the table (a priority of 7 or more, or 6 at full
+	//    volume) is the memory after the table (the head of `List`), and
+	//    the node is linked into it; FIX AudioCullRingBound in the body
+	//    leaves it unlinked.
 	// 4. SharedLevels fades to 0x4000, or 0x190000 / the sum when the sum
 	//    is above 100 (unsigned), and is updated.
 	// 5. Each event waiting for its sound (state 1, not paused) loads its
@@ -609,10 +610,11 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	// first one; then a random decay sample (when it has some). Otherwise
 	// the samples are released first and NextSample picks one, followed
 	// by a random decay sample with Control=decay; when the sound is over
-	// (none picked) the decay sample alone, once (flag 0x10). Deliberate
-	// change: a sample number outside the description's 32, or a 33rd
-	// sample, adds nothing (the executable reads, and writes, past the
-	// arrays). Named by behavior.
+	// (none picked) the decay sample alone, once (flag 0x10). A sample
+	// number outside the description's 32, or a 33rd sample, is read and
+	// written past the arrays as the executable does; FIX
+	// AudioEventSampleBound in the body adds nothing then. Named by
+	// behavior.
 	void LoadSamples();
 
 	// (?) A new round of the loaded samples: the sound to play first, null

@@ -9,6 +9,7 @@
 #include "w12n_common.h"
 
 #include "neuron/neuronclass.h"
+#include "runtime/fixes.h"
 #include "object/pointerexpirednotification.h"
 
 #include <cstdio>
@@ -99,11 +100,14 @@ void TestSave()
 	ByteStream alone;
 	CheckIs("save, empty: 0", empty.Save(&alone, 0), 0);
 	Check("save, empty: the count 0", alone.Bytes.size() == 4 && alone.Word(0) == 0);
-	// A null entry is skipped (the deliberate change).
-	brain.Neurons.AddItem(nullptr);
-	ByteStream holes;
-	CheckIs("save, a hole: 0", brain.Save(&holes, 0), 0);
-	Check("save, a hole: three counted, two saved", holes.Word(0) == 3 && holes.Bytes.size() == 4 + 2 * (4 + 0x38));
+	if constexpr (Fixes::Enabled) {
+		// FIX BrainSaveNullNeuron: a null entry is skipped (the executable
+		// calls through it).
+		brain.Neurons.AddItem(nullptr);
+		ByteStream holes;
+		CheckIs("save, a hole: 0", brain.Save(&holes, 0), 0);
+		Check("save, a hole: three counted, two saved", holes.Word(0) == 3 && holes.Bytes.size() == 4 + 2 * (4 + 0x38));
+	}
 	brain.Clear();
 }
 

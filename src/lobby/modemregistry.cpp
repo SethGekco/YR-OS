@@ -6,6 +6,7 @@
 #include "lobby/registrykeys.h"
 #include "platform/osversion.h"
 #include "platform/stricmp.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -23,14 +24,28 @@ void * Local_Machine()
 
 // A value's bytes in a new block (operator new 0x7C8E17) of `size` + 1
 // bytes: the executable copies `size` bytes and leaves the last byte as
-// the heap gave it. Deliberate change: that byte is 0 (a REG_SZ value
-// carries its own NUL, so the text is the same).
+// the heap gave it, as here (FIX ModemRegistryValueByte, see Construct:
+// 0; a REG_SZ value carries its own NUL, so the text is the same).
 char * Copy_Value(unsigned char const * data, unsigned size)
 {
 	char * const block = static_cast<char *>(::operator new(size + 1));
 	std::memcpy(block, data, size);
-	block[size] = 0;
+	if constexpr (Fixes::Enabled) {
+		block[size] = 0;
+	}
 	return block;
+}
+
+// The executable's inline strcat onto `to`: the length and NUL found
+// first, then the bytes copied forward (the source may lie past the end
+// of `to`, in the same frame).
+void Append(char * to, char const * text)
+{
+	to += std::strlen(to);
+	std::size_t const size = std::strlen(text) + 1;
+	for (std::size_t i = 0; i < size; ++i) {
+		to[i] = text[i];
+	}
 }
 
 // strcpy of `text` into a new block of its length + 1 (operator new).
@@ -143,9 +158,10 @@ void * ModemRegistry::Find_Key_With_Value(void * key, char const * valueName, ch
 // step that fails ends the reading. The debug prints are compiled out.
 // Quirks kept: the handles of the class keys looked at, of the Modem
 // class key and of the key Driver was found in are never closed.
-// Deliberate changes: the index text is bounded to the executable's 8
-// bytes; the key paths are built whole (the executable's 256-byte buffer
-// overflows for a class name past about 210 characters).
+// The index text is written into 8 bytes unbounded (FIX
+// ModemRegistryIndexBound); the key paths are built in a 256-byte buffer
+// that a class name past about 210 characters overruns into the name's
+// buffer after it (FIX ModemRegistryPathBound: built whole).
 ModemRegistryEntry * ModemRegistry::Construct(ModemRegistryEntry * self, int index)
 {
 	self->Name = nullptr;            // +0x00
@@ -155,8 +171,20 @@ ModemRegistryEntry * ModemRegistry::Construct(ModemRegistryEntry * self, int ind
 	self->CompressionOn = nullptr;   // +0x10
 	self->CompressionOff = nullptr;  // +0x14
 	self->FlowControlHard = nullptr; // +0x18
+	// FIX ModemRegistryIndexBound: the executable's wsprintfA of the index
+	// into its 8 bytes has no bound; this cuts it there.
+	// FIX ModemRegistryPathBound: the executable builds the class keys'
+	// paths in a 256-byte buffer, overrun by a class name past about 210
+	// characters into the name's buffer after it; this builds them whole.
+	// FIX ModemRegistryValueByte: the executable leaves the byte after a
+	// value's copy as the heap gave it (garbage C++ cannot reproduce); this
+	// zeroes it.
 	char number[8];
-	std::snprintf(number, sizeof number, "%04d", index); // wsprintfA 0x82CFEC
+	if constexpr (Fixes::Enabled) {
+		std::snprintf(number, sizeof number, "%04d", index); // wsprintfA 0x82CFEC
+	} else {
+		std::sprintf(number, "%04d", index); // wsprintfA 0x82CFEC, unbounded
+	}
 	bool const win9x = OSVersionClass::Instance.IsWin9x; // +0x8C
 	void * key = nullptr;
 	if (win9x) {
@@ -177,24 +205,43 @@ ModemRegistryEntry * ModemRegistry::Construct(ModemRegistryEntry * self, int ind
 			// "Unable to find System\CurrentControlSet\Control\Class in registry"
 			return self;
 		}
-		char name[0x100];
-		char className[0x100];
+		// The executable's frame: the path buffer, the key's name and its
+		// class name, 256 bytes each, one after the other.
+		char frame[0x300];
+		char * const pathBuffer = frame;
+		char * const name = frame + 0x100;
+		char * const className = frame + 0x200;
 		unsigned nameSize = 0x100;
 		unsigned classSize = 0x100;
 		unsigned classIndex = 0;
 		if (RegistryKeys::Enum_Key(classes, classIndex, name, &nameSize, className, &classSize) != 0) {
 			return self;
 		}
+		char const * const prefix = "System\\CurrentControlSet\\Control\\Class\\"; // 0x82CEDC
 		for (;;) {
-			std::string const path = std::string("System\\CurrentControlSet\\Control\\Class\\") + name; // 0x82CEDC
+			std::string const whole = std::string(prefix) + name;
+			char const * path = whole.c_str();
+			if constexpr (!Fixes::Enabled) {
+				std::strcpy(pathBuffer, prefix); // inline strcpy and strcat
+				Append(pathBuffer, name);
+				path = pathBuffer;
+			}
 			void * kind = nullptr;
-			if (RegistryKeys::Open_Key(Local_Machine(), path.c_str(), KeyRead, &kind) == 0) {
+			if (RegistryKeys::Open_Key(Local_Machine(), path, KeyRead, &kind) == 0) {
 				unsigned char data[0x101] = {};
 				unsigned size = 0x100;
 				if (RegistryKeys::Query_Value(kind, "Class", nullptr, data, &size) == 0
 					&& Platform_Stricmp(reinterpret_cast<char const *>(data), "Modem") == 0) { // _stricmp 0x7C8D20
-					std::string const modem = path + "\\" + number; // 0x815E74
-					if (RegistryKeys::Open_Key(Local_Machine(), modem.c_str(), KeyRead, &key) != 0) {
+					std::string const modemWhole = std::string(prefix) + name + "\\" + number; // 0x815E74
+					char const * modem = modemWhole.c_str();
+					if constexpr (!Fixes::Enabled) {
+						std::strcpy(pathBuffer, prefix);
+						Append(pathBuffer, name);
+						Append(pathBuffer, "\\");
+						Append(pathBuffer, number);
+						modem = pathBuffer;
+					}
+					if (RegistryKeys::Open_Key(Local_Machine(), modem, KeyRead, &key) != 0) {
 						return self;
 					}
 					break;
@@ -248,7 +295,7 @@ ModemRegistryEntry * ModemRegistry::Construct(ModemRegistryEntry * self, int ind
 			return self;
 		}
 		char driver[0x100] = "Modem\\"; // 0x82CD40, the rest zeroed
-		std::strncat(driver, number, sizeof driver - std::strlen(driver) - 1);
+		std::strcat(driver, number); // the 8 bytes of the index text at most
 		key = Open_Subkey(Local_Machine(), "Enum", false); // 0x7741C0
 		if (key == nullptr) {
 			return self;

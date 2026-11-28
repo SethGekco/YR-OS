@@ -46,6 +46,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "platform/time.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "session/framecrc.h"
 #include "session/nodenametype.h"
@@ -409,9 +410,13 @@ void TestTaunt()
 		std::vector<unsigned char> const & bytes = Global->Packets[0].Bytes;
 		unsigned crc = 0;
 		std::memcpy(&crc, bytes.data() + 0x35, 4);
+		// The bytes past the fields are the stack's in the executable; FIX
+		// TauntPacketZeroed zeroes them.
 		bool rest = true;
-		for (std::size_t i = 0x39; i < bytes.size(); ++i) {
-			rest = rest && bytes[i] == 0;
+		if constexpr (Fixes::Enabled) {
+			for (std::size_t i = 0x39; i < bytes.size(); ++i) {
+				rest = rest && bytes[i] == 0;
+			}
 		}
 		Check("taunt: the packet", bytes.size() == 0x1C7 && Word(bytes, 0) == 0x1D
 			&& std::strcmp(reinterpret_cast<char const *>(bytes.data() + 4), "me") == 0 && bytes[0x2F] == 0

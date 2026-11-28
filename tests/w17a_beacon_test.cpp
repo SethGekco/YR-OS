@@ -19,6 +19,7 @@
 #include "house/houseclass.h"
 #include "messagelist/messagelistclass.h"
 #include "radar/radarclass.h"
+#include "runtime/fixes.h"
 #include "runtime/color.h"
 #include "tactical/tacticalclass.h"
 #include "w15a_textspy.h"
@@ -194,12 +195,15 @@ void TestDrawRadar()
 		&& points.Items[4].X == 12 && Is(radar.unknown_rect_120C, 108, 80, 5, 1));
 	manager.RadarBeaconSize = Point2D{4, 3};
 
-	// No animation period (the art not loaded): nothing (deliberate).
-	ResetRadar();
-	manager.RadarBeaconAnimPeriod = 0;
-	beacon.DrawRadar(&screen, bounds, true);
-	Check("radar: no period, nothing", points.Count == 0 && Is(radar.unknown_rect_120C, 0, 0, 0, 0));
-	manager.RadarBeaconAnimPeriod = 8;
+	// No animation period (the art not loaded): the executable divides by
+	// zero; nothing only under FIX BeaconRadarNoPeriod.
+	if constexpr (Fixes::Enabled) {
+		ResetRadar();
+		manager.RadarBeaconAnimPeriod = 0;
+		beacon.DrawRadar(&screen, bounds, true);
+		Check("radar: no period, nothing", points.Count == 0 && Is(radar.unknown_rect_120C, 0, 0, 0, 0));
+		manager.RadarBeaconAnimPeriod = 8;
+	}
 
 	RadarClass::Instance.unknown_121C = nullptr;
 	RadarClass::Instance.unknown_1274 = nullptr;
@@ -324,12 +328,15 @@ void TestDraw()
 	delete sheet;
 	view.TacticalPos = Point2D{first.X - 100, first.Y - 50};
 
-	// Fewer than two frames: nothing (deliberate).
-	manager.BeaconFrameCount = 1;
-	sheet = draw(u"abc", false);
-	Check("draw: one frame, nothing", sheet->Fills.empty() && sheet->Empty());
-	delete sheet;
-	manager.BeaconFrameCount = 4;
+	// Fewer than two frames: the executable divides by zero; nothing only
+	// under FIX BeaconDrawNoFrames.
+	if constexpr (Fixes::Enabled) {
+		manager.BeaconFrameCount = 1;
+		sheet = draw(u"abc", false);
+		Check("draw: one frame, nothing", sheet->Fills.empty() && sheet->Empty());
+		delete sheet;
+		manager.BeaconFrameCount = 4;
+	}
 	TacticalClass::Instance = nullptr;
 }
 

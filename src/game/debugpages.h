@@ -55,8 +55,9 @@ struct DebugPage
 
 	// Formats into 255 characters and prints (cdecl: in the executable the
 	// page is the variadic member's first stack argument, 76 bytes). Only
-	// while the window is up. Deliberate: a null page prints nothing (the
-	// executable would print through it).
+	// while the window is up. The executable prints through a null page
+	// and its vsprintf writes a longer text past the 256 bytes (FIX
+	// DebugPagePrintfNullPage, DebugPagePrintfBound).
 	static void Printf(DebugPage * page, char const * format, ...);
 
 	// The character a page cell shows for `c`: a line feed a space and the
@@ -129,8 +130,8 @@ void Hide();
 void Destroy();
 
 // (?) Page `index` from the table (a __fastcall, ECX = index, 8 bytes).
-// Deliberate: an index outside 0 .. 7 answers null (the executable reads
-// past the table).
+// An index outside 0 .. 7 reads past the table (FIX DebugPagesPageBound:
+// null).
 DebugPage * Page(int index);
 
 // (?) The module and the main window the pages' window is made for (and
@@ -157,10 +158,10 @@ extern int Flag;                  // 0xABF21C
 // made (Index 0 .. 7, the cursor and window at 0, the window 80 x 25,
 // cleared) and the first made the current one; every page cleared once
 // more, and the window shown (as Show) when Shown and `enabled`.
-// Deliberate: the colours Color and DrawnColor start at 0 (the executable
-// leaves them as operator new found them), and a page that could not be
-// made is skipped by the second clear (the executable writes through
-// null).
+// The colours Color and DrawnColor are left as operator new found them
+// (FIX DebugPageColorsZeroed: 0), and a page that could not be made is
+// cleared through null by the second clear (FIX DebugPagesNullPage:
+// skipped).
 void Init(void * instance, void * parent, bool enabled);
 
 // (?) The pages asked for: without a main window only Shown is set (Init
@@ -184,14 +185,14 @@ DebugPage * Current();
 
 // (?) Page `index` made the one the window shows, cleared (Clear in line)
 // and drawn again (a __fastcall, ECX = index). No caller in the
-// executable. Deliberate: an index outside 0 .. 7 does nothing and a page
-// that was never made is only made current (the executable reads past the
-// table and writes through null).
+// executable. The table is read at any index (past it outside 0 .. 7)
+// and a page that was never made is cleared through null (FIX
+// DebugPagesIndexBound: nothing; DebugPagesNullPage: only made current).
 void Select(int index);
 
 // (?) Every page cleared (Clear in line, each drawn when it is the one
-// shown). Deliberate: a page that was never made is skipped. No caller in
-// the executable.
+// shown); a page that was never made is cleared through null (FIX
+// DebugPagesNullPage: skipped). No caller in the executable.
 void Clear_All();
 
 // (?) The window made: the dialog (template 0xF8 of Instance, owned by

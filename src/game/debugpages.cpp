@@ -2,6 +2,8 @@
 
 #include "game/debugpages.h"
 
+#include "runtime/fixes.h"
+
 #include "audio/audiocontroller.h"
 #include "audio/audiostream.h"
 #include "audio/vocclass.h"
@@ -41,12 +43,12 @@ int DebugPages::Flag = 0;                     // 0xABF21C
 
 namespace {
 
-// Deliberate: the cells are column * 25 + row with no check in the
-// executable; a column or row past the page (a cursor moved off it, a
-// window rectangle larger than the page) writes into the colours or past
-// the block. Here such a cell is neither written nor drawn. A row of 25 or
-// more inside the 2,000 cells still lands in the next column, as in the
-// executable.
+// The cells are column * 25 + row with no check in the executable; a
+// column or row past the page (a cursor moved off it, a window rectangle
+// larger than the page) writes into the colours or past the block (FIX
+// DebugPageCellBound: such a cell is neither written nor drawn). A row of
+// 25 or more inside the 2,000 cells still lands in the next column, as in
+// the executable.
 bool In_Page(int cell)
 {
 	return cell >= 0 && cell < DebugPage::Cells;
@@ -79,8 +81,10 @@ void Show_Window()
 void Show_Page(DebugPage * page)
 {
 	DebugPages::CurrentPage = page; // 0xABF23C
-	if (page == nullptr) {
-		return; // deliberate: the executable clears through null
+	if constexpr (Fixes::Enabled) {
+		if (page == nullptr) {
+			return; // FIX DebugPagesNullPage (the executable clears through null)
+		}
 	}
 	Clear_In_Line(page);
 	page->Repaint(0, 0, DebugPage::Columns, DebugPage::Rows); // 0x5BD490
@@ -106,17 +110,29 @@ void DebugPages::Init(void * instance, void * parent, bool enabled)
 			page->WindowY = 0;   // +0x2728
 			page->Width = DebugPage::Columns; // +0x272C
 			page->Height = DebugPage::Rows;   // +0x2730
-			page->Color = 0;      // deliberate, see the header
-			page->DrawnColor = 0;
+			// Color (+0x2710) and DrawnColor (+0x2714) are not written: the
+			// heap's bytes, as operator new left them.
+			if constexpr (Fixes::Enabled) {
+				// FIX DebugPageColorsZeroed: the executable leaves the two
+				// colours as the heap left them (garbage C++ cannot
+				// reproduce); this starts them at 0.
+				page->Color = 0;
+				page->DrawnColor = 0;
+			}
 			Clear_In_Line(page);
 		}
 		Pages[index] = page; // 0xABF168
 	}
 	CurrentPage = Pages[0]; // 0xABF23C
 	for (DebugPage * page : Pages) {
-		if (page != nullptr) { // deliberate, see the header
-			Clear_In_Line(page);
+		if constexpr (Fixes::Enabled) {
+			// FIX DebugPagesNullPage: the executable clears a page that
+			// could not be made through null; this skips it.
+			if (page == nullptr) {
+				continue;
+			}
 		}
+		Clear_In_Line(page);
 	}
 	if (Shown && Enabled) { // 0xABF239, 0xABF238
 		Show_Window();
@@ -158,19 +174,26 @@ DebugPage * DebugPages::Current()
 // gamemd 0x5BC460 DebugPages::Select(int) (?)
 void DebugPages::Select(int index)
 {
-	if (index < 0 || index >= 8) {
-		return; // deliberate, see the header
+	if constexpr (Fixes::Enabled) {
+		// FIX DebugPagesIndexBound: the executable reads the table at any
+		// index (past it for one outside 0 .. 7); this does nothing then.
+		if (index < 0 || index >= 8) {
+			return;
+		}
 	}
-	Show_Page(Pages[index]);
+	Show_Page(Pages[index]); // FIX DebugPagesNullPage (see Show_Page)
 }
 
 // gamemd 0x5BC4D0 DebugPages::Clear_All() (?)
 void DebugPages::Clear_All()
 {
 	for (DebugPage * page : Pages) { // 0xABF168 .. 0xABF187
-		if (page != nullptr) { // deliberate, see the header
-			Clear_In_Line(page);
+		if constexpr (Fixes::Enabled) {
+			if (page == nullptr) { // FIX DebugPagesNullPage
+				continue;
+			}
 		}
+		Clear_In_Line(page);
 	}
 }
 
@@ -319,13 +342,23 @@ std::intptr_t DebugPages::Dialog_Proc(void * window, unsigned message, std::uint
 		Show_Page(Pages[7]); // 0xABF184
 		break;
 	case ',': case '<':
-		if (CurrentPage != nullptr) { // deliberate: the executable reads through null
+		if constexpr (Fixes::Enabled) {
+			if (CurrentPage == nullptr) { // FIX DebugPagesNullPage (the executable reads the Index through null)
+				break;
+			}
+		}
+		{
 			int const index = CurrentPage->Index + 1 == 8 ? 0 : CurrentPage->Index + 1; // +0x2718
 			Show_Page(Pages[index]);
 		}
 		break;
 	case '.': case '>':
-		if (CurrentPage != nullptr) {
+		if constexpr (Fixes::Enabled) {
+			if (CurrentPage == nullptr) { // FIX DebugPagesNullPage
+				break;
+			}
+		}
+		{
 			int const index = CurrentPage->Index - 1 < 0 ? 7 : CurrentPage->Index - 1;
 			Show_Page(Pages[index]);
 		}
@@ -367,10 +400,14 @@ void DebugPages::Hide()
 // gamemd 0x5BC450 DebugPages::Page(int) (?)
 DebugPage * DebugPages::Page(int index)
 {
-	if (index < 0 || index >= 8) {
-		return nullptr; // deliberate, see the header
+	if constexpr (Fixes::Enabled) {
+		// FIX DebugPagesPageBound: the executable reads past the table
+		// for an index outside 0 .. 7; this answers null.
+		if (index < 0 || index >= 8) {
+			return nullptr;
+		}
 	}
-	return Pages[index]; // 0xABF168
+	return Pages[index]; // 0xABF168, unchecked
 }
 
 // gamemd 0x5BCC40 DebugPage::Set_Cursor(int, int) (?)
@@ -412,8 +449,16 @@ void DebugPage::Print(char const * text)
 	for (int column = start; column < end; ++column) {
 		char const c = text[column - start];
 		int const cell = column * Rows + row;
-		if (In_Page(cell)) { // deliberate, see In_Page
-			Text[cell] = Map_Char(c); // 0x5BD360
+		if constexpr (Fixes::Enabled) {
+			// FIX DebugPageCellBound: the executable writes the cell
+			// whatever it is (into the colours or past the block for one
+			// past the page); this writes only the page's cells.
+			if (In_Page(cell)) {
+				Text[cell] = Map_Char(c); // 0x5BD360
+				Colors[cell] = Color;     // +0x2710
+			}
+		} else {
+			Text[cell] = Map_Char(c); // 0x5BD360, unchecked
 			Colors[cell] = Color;     // +0x2710
 		}
 		if (c == '\n') {
@@ -439,16 +484,25 @@ void DebugPage::Printf(DebugPage * page, char const * format, ...)
 	if (!DebugPages::Visible) { // 0xABF23A
 		return;
 	}
-	if (page == nullptr) {
-		return; // deliberate, see the header
+	if constexpr (Fixes::Enabled) {
+		// FIX DebugPagePrintfNullPage: the executable prints through a
+		// null page; this prints nothing.
+		if (page == nullptr) {
+			return;
+		}
 	}
 	char buffer[0x100];
 	std::va_list arguments;
 	va_start(arguments, format);
-	// The runtime's vsprintf (0x7CB7BA) into the 256 bytes. Deliberate: a
-	// longer text is cut at 255 characters here (vsnprintf); the executable
-	// writes past the buffer and then cuts the text at 255 characters too.
-	std::vsnprintf(buffer, sizeof(buffer), format, arguments);
+	// The runtime's vsprintf (0x7CB7BA) into the 256 bytes, then the text
+	// cut at 255 characters.
+	if constexpr (Fixes::Enabled) {
+		// FIX DebugPagePrintfBound: the executable's vsprintf writes a
+		// longer text past the buffer; this cuts it there (vsnprintf).
+		std::vsnprintf(buffer, sizeof(buffer), format, arguments);
+	} else {
+		std::vsprintf(buffer, format, arguments);
+	}
 	va_end(arguments);
 	buffer[0xFF] = '\0';
 	page->Print(buffer); // 0x5BD0D0
@@ -475,8 +529,10 @@ char DebugPage::Map_Char(char c) const
 void DebugPage::Draw_Cell(void * dc, int x, int y)
 {
 	int const cell = x * Rows + y;
-	if (!In_Page(cell)) {
-		return; // deliberate, see In_Page
+	if constexpr (Fixes::Enabled) {
+		if (!In_Page(cell)) {
+			return; // FIX DebugPageCellBound (the executable reads the cell past the page)
+		}
 	}
 	int const color = Colors[cell];
 	if (color != DrawnColor) { // +0x2714

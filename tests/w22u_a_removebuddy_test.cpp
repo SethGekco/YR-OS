@@ -6,6 +6,7 @@
 // Expected values by hand from the disassembly.
 // VERIFIES 0x79CBA0
 #include "runtime/wstring.h"
+#include "runtime/fixes.h"
 #include "session/wol.h"
 #include "ui/netshare.h"
 #include "w19n_fakechat.h"
@@ -105,9 +106,12 @@ int main()
 		&& std::strcmp(chat.Deletes[1].name, "Abcdefghi") == 0 && Buddies() == "Ann Cy");
 	Check("no records: the tables kept", WOL::BuddyStates.Count == 1 && WOL::BuddyChannels.Count == 1);
 
-	WOL::Chat = nullptr;
-	WOL::Remove_Buddy(Wstring("Ann"));
-	Check("no chat object: removed, nothing asked", Buddies() == "Cy" && !Has_State("Ann") && chat.Deletes.size() == 2);
+	if constexpr (Fixes::Enabled) { // FIX WOLRemoveBuddyNullChat
+		WOL::Chat = nullptr;
+		WOL::Remove_Buddy(Wstring("Ann"));
+		Check("no chat object: removed, nothing asked",
+			Buddies() == "Cy" && !Has_State("Ann") && chat.Deletes.size() == 2);
+	}
 
 	WOL::Buddies.Clear();
 	if (failures != 0) {

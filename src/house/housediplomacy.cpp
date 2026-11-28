@@ -20,6 +20,7 @@
 #include "pending/seams_execute.h"
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/pending.h"
@@ -473,20 +474,24 @@ BuildingTypeClass * const DefenseGap = reinterpret_cast<BuildingTypeClass *>(sta
 
 // Puts `item` after the entry at `position`: AddItem's growth test,
 // inlined, then the entries behind moved up one (memmove, 0x7CA090).
-// Quirk kept: a full vector that cannot grow takes nothing. A position at
-// or past the last entry would have the original write one past the new
-// end and leave the end entry stale (a word nobody wrote); here the item
-// goes at the end (deliberate).
+// Quirk kept: a full vector that cannot grow takes nothing. A position
+// past the last entry has the item written past the new end, the end entry
+// left stale (a word nobody wrote; the fix HouseBaseInsertPastEnd, noted
+// in GenerateBaseNodes, puts the item at the end).
 void InsertAfter(DynamicVectorClass<BuildingTypeClass *> & list, int position, BuildingTypeClass * item)
 {
-	int const count = list.Count;
-	if (!list.AddItem(item)) {
-		return;
-	}
-	if (position < count - 1) {
-		std::memmove(&list.Items[position + 2], &list.Items[position + 1],
-			static_cast<std::size_t>(count - (position + 1)) * sizeof(BuildingTypeClass *));
-		list.Items[position + 1] = item;
+	if constexpr (Fixes::Enabled) {
+		int const count = list.Count;
+		if (!list.AddItem(item)) {
+			return;
+		}
+		if (position < count - 1) {
+			std::memmove(&list.Items[position + 2], &list.Items[position + 1],
+				static_cast<std::size_t>(count - (position + 1)) * sizeof(BuildingTypeClass *));
+			list.Items[position + 1] = item;
+		}
+	} else {
+		list.InsertAfter(item, position); // the same steps, inlined
 	}
 }
 
@@ -660,14 +665,24 @@ void HouseClass::GenerateBaseNodes()
 	// ThirdBaseDefenseCounts for side 0, 1, 2; none for another) each
 	// after a random entry from the fourth on.
 	DynamicVectorClass<BuildingTypeClass *> plan; // growth 10
-	// The first three are copied whatever the order's count (words past
-	// its end otherwise); only those within it here (deliberate).
-	for (int i = 0; i < order.Count; ++i) {
+	// The first three are copied whatever the order's count.
+	// FIX HouseBaseOrderFirstThree: the executable copies the order's
+	// first three words even when it holds fewer (words past its end, never
+	// written, or through null storage); this copies only those within it.
+	int const first = Fixes::Enabled && order.Count < 3 ? order.Count : 3;
+	for (int i = 0; i < first; ++i) {
+		plan.AddItem(order.Items[i]);
+	}
+	for (int i = 3; i < order.Count; ++i) {
 		plan.AddItem(order.Items[i]);
 	}
 	int gaps = BaseDefenseCountOf(RulesClass::Instance, side, AIDifficulty);
 	for (; gaps > 0; --gaps) {
 		int const position = ScenarioClass::Instance->Random.RandomRanged(3, plan.Count - 1);
+		// FIX HouseBaseInsertPastEnd: for a plan of fewer than four entries
+		// the executable writes the gap past the new end (beyond the
+		// storage when it is full) and counts the end entry, a word nobody
+		// wrote; this puts the gap at the end.
 		InsertAfter(plan, position, DefenseGap);
 	}
 
@@ -678,9 +693,10 @@ void HouseClass::GenerateBaseNodes()
 		int index;
 		if (entry == DefenseGap) {
 			index = -1;
-		} else if (entry == nullptr) {
-			// No power plant: the original reads +0xDF8 of null and
-			// faults; here the entry gives no node (deliberate).
+		} else if (Fixes::Enabled && entry == nullptr) {
+			// FIX HouseBaseNodeNullType: the executable reads the index
+			// (+0xDF8) of a null entry (no power plant buildable) and
+			// faults; this gives the entry no node.
 			continue;
 		} else {
 			index = entry->ArrayIndex; // +0xDF8

@@ -450,14 +450,22 @@ void TestDock()
 void TestCrash()
 {
 	UnitTypeClass * const type = new UnitTypeClass;
+	// A crash in the air announces the unit, and every techno told reads
+	// its own owner's index unchecked (see FIX ExpiredNoOwner), so all of
+	// them have a house.
+	HouseClass * const owner = new HouseClass;
+	owner->ArrayIndex = 0;
 	FakeTechno killer(AbstractType::Unit);
+	killer.Owner = owner;
 	Plant link;
+	link.Owner = owner;
 	Listener listener;
 	double const perUnit = 1.0 / 2147483646.0;
 
 	// On the ground: nothing.
 	{
 		Probe unit(AbstractType::Unit);
+		unit.Owner = owner;
 		unit.TypePtr = type;
 		unit.Health = 50;
 		unit.Height = 0;
@@ -468,6 +476,7 @@ void TestCrash()
 	// In the air and alive: destroyed, crashing, tumbling.
 	{
 		Probe unit(AbstractType::Unit);
+		unit.Owner = owner;
 		unit.TypePtr = type;
 		unit.Health = 50;
 		unit.Height = 100;
@@ -502,6 +511,7 @@ void TestCrash()
 	// Held by a magnetron: the health stays.
 	{
 		Probe unit(AbstractType::Unit);
+		unit.Owner = owner;
 		unit.TypePtr = type;
 		unit.Health = 50;
 		unit.Height = 100;
@@ -515,6 +525,7 @@ void TestCrash()
 	// Dead already: nothing registered, still crashing.
 	{
 		Probe unit(AbstractType::Unit);
+		unit.Owner = owner;
 		unit.TypePtr = type;
 		unit.Health = 0;
 		unit.Height = 100;
@@ -525,6 +536,7 @@ void TestCrash()
 	// Killed by the registration: true, and nothing more.
 	{
 		Probe unit(AbstractType::Unit);
+		unit.Owner = owner;
 		unit.TypePtr = type;
 		unit.Health = 50;
 		unit.Height = 100;
@@ -539,6 +551,7 @@ void TestCrash()
 	// No tumble for infantry, or while the scenario starts.
 	{
 		Probe soldier(AbstractType::Infantry);
+		soldier.Owner = owner;
 		soldier.Health = 0;
 		soldier.Height = 100;
 		Randomizer model = world->Scenario.Random;
@@ -548,6 +561,7 @@ void TestCrash()
 			&& world->Scenario.Random.RandomRanged(0, 1000) == model.RandomRanged(0, 1000));
 
 		Probe unit(AbstractType::Unit);
+		unit.Owner = owner;
 		unit.TypePtr = type;
 		unit.Health = 0;
 		unit.Height = 100;

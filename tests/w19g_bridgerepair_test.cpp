@@ -27,6 +27,7 @@
 // repairs list (their own tests), and what RestoreWoodBridge does with the
 // lone low bridge overlay of the early-return case (only that the high
 // bridge is left alone).
+#include "runtime/fixes.h"
 #include "w10a_world.h"
 
 #include "game/globals.h"
@@ -113,9 +114,12 @@ void DropOverlays()
 void Clear()
 {
 	DropOverlays();
+	// The connections go first: Reset numbers the subzones afresh and
+	// links them across every connection, whose bridge cells it has made
+	// bare (the executable reads a tunnel's exit through a null tube there).
+	MapClass::Instance.ZoneConnections.Clear();
 	world.Reset();
 	World::Forget();
-	MapClass::Instance.ZoneConnections.Clear();
 	MapClass::Instance.CellStructs1.Clear();
 	for (int y = 0; y < World::Side; ++y) {
 		for (int x = 0; x < World::Side; ++x) {
@@ -289,12 +293,17 @@ void TestRelink()
 	map.RelinkSubzonesAcross(&down);
 	Check("relink: wood along Y", list(2, 10, {11}) && list(2, 13, {12}) && list(2, 14, {15}) && list(2, 9, {}));
 
-	// Deliberate: a subzone number past the tracking vector is passed over.
-	world.SubEntry(6, 7).word_0[0] = 40;
-	prepare({});
-	world.SubEntry(6, 7).word_0[0] = 40;
-	map.RelinkSubzonesAcross(&down);
-	Check("relink: a number outside the vector links nothing", list(0, 10, {}) && list(0, 12, {13}) && list(1, 10, {11}));
+	// A subzone number past the tracking vector: the executable indexes
+	// with it unchecked (past the items); FIX MapZoneSubzoneBound passes
+	// the pair over.
+	if constexpr (Fixes::Enabled) {
+		world.SubEntry(6, 7).word_0[0] = 40;
+		prepare({});
+		world.SubEntry(6, 7).word_0[0] = 40;
+		map.RelinkSubzonesAcross(&down);
+		Check("relink: a number outside the vector links nothing (fix)", list(0, 10, {}) && list(0, 12, {13})
+			&& list(1, 10, {11}));
+	}
 	Clear();
 }
 
@@ -656,13 +665,16 @@ void TestRepair()
 		Tile(8, 6, Tile(kind.Set, 13), 4);
 		repair(5, 9);
 		Check(what, !HasFlag2000(6, 6) && HasFlag2000(5, 6));
-		// Deliberate: without an owner cell, nothing.
-		begin("an overlay cell without an owner");
-		At(5, 8).Flags = 0x100;
-		Tile(5, 6, Tile(kind.Set, 15), 8);
-		At(5, 6).Flags = Flag2000;
-		repair(5, 9);
-		Check(what, HasFlag2000(5, 6) && OverlayClass::Array.Count == overlaysBefore);
+		// Without an owner cell: the executable reads through null (a
+		// fault); FIX HighBridgeNoOwner does nothing.
+		if constexpr (Fixes::Enabled) {
+			begin("an overlay cell without an owner (fix)");
+			At(5, 8).Flags = 0x100;
+			Tile(5, 6, Tile(kind.Set, 15), 8);
+			At(5, 6).Flags = Flag2000;
+			repair(5, 9);
+			Check(what, HasFlag2000(5, 6) && OverlayClass::Array.Count == overlaysBefore);
+		}
 	}
 	map.MapCoordBounds = oldBounds;
 	Clear();

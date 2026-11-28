@@ -96,9 +96,10 @@ public:
 	// Fills Labels, Values and ExtraValues from `fileName` (sized by
 	// LoadFile): after the 0x18-byte header, labels until the file ends,
 	// each " LBL" (0x4C424C20), its value count, its name's length and the
-	// name (MaxLabelLen keeps the longest length; deliberate: a name of
-	// more than 31 characters is cut to 31, where the original's strcpy
-	// runs past the label's 0x20 bytes), then each value:
+	// name (MaxLabelLen keeps the longest length; the name is strcpy'd
+	// into the label's 0x20 bytes unbounded, running on into its counts
+	// and the next label: see FIX StringTableLabelNameBound), then each
+	// value:
 	// " RTS" (0x53545220) or "WRTS" (0x53545257), a length in characters and
 	// that many 16-bit characters, each stored inverted (~). The text is
 	// tidied: spaces at the start of a line, runs of spaces and a space

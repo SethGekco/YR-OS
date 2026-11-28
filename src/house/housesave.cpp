@@ -5,6 +5,7 @@
 
 #include "game/globals.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "super/superclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
@@ -824,9 +825,9 @@ long HouseClass::Load(IStream * stream)
 	// Each connection point released until it lets go (Release, slot 2,
 	// until it answers 0), its entry then null; the list cleared.
 	for (int i = 0; i < WaypointPath.Count; ++i) { // +0x16074
-		// Deliberate guard: a null entry is passed over (the original calls
-		// through it).
-		if (WaypointPath.Items[i] != nullptr) {
+		// FIX HouseLoadNullConnection: the executable calls Release through
+		// a null entry; this passes it over.
+		if (!Fixes::Enabled || WaypointPath.Items[i] != nullptr) {
 			while (WaypointPath.Items[i]->Release() != 0) {
 			}
 		}

@@ -40,8 +40,8 @@ public:
 	// per write; DTR raised (slot 4); the errors cleared (ClearCommError:
 	// the queue sizes kept, any error counted by Count_Errors). A failed
 	// GetCommState, SetCommState or SetCommTimeouts is only printed.
-	// Deliberate guard: a name longer than the 256 characters the
-	// original's buffer holds is cut there. Named by behavior.
+	// The name is strcat'd unbounded into the 266 bytes after "\\\\.\\"
+	// (quirk kept; see FIX WinModemStrcatBound). Named by behavior.
 	virtual int Serial_Port_Open(char const * port, int baud, int parity, int byteSize, int stopBits);
 
 	// (?) Slot 2: DialMethod (0 tone, else pulse). Named by behavior.
@@ -73,8 +73,8 @@ public:
 
 	// (?) Slot 6: "ATD", "T" (tone) or "P" (pulse), `number` and a carriage
 	// return written to the port, the write waited for before and after.
-	// Deliberate guard: a number longer than the original's buffer of 80
-	// bytes takes is cut. Named by behavior.
+	// The number is strcat'd unbounded into the 80-byte buffer (quirk
+	// kept; see FIX WinModemStrcatBound). Named by behavior.
 	virtual void Dial_Modem(char const * number);
 
 	// (?) Slot 7: `command` with `terminator` after it sent up to
@@ -85,8 +85,8 @@ public:
 	// `buffer` (at most `length`, at most 80 bytes; strncpy) and answers
 	// 2; any other is copied as well, then a carriage return is sent and
 	// the next try made. 0 when `delay` runs out or the tries are used
-	// up. Deliberate guard: a command longer than the original's buffer of
-	// 80 bytes is cut. Named by behavior.
+	// up. The command is strcat'd unbounded into an 80-byte buffer (quirk
+	// kept; see FIX WinModemStrcatBound). Named by behavior.
 	virtual int Send_Command_To_Modem(char const * command, char terminator, char * buffer, int length, int delay,
 		int retries, int lineDelay);
 

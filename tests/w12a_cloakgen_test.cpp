@@ -16,6 +16,7 @@
 #include "anim/animclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 
 #include <vector>
 
@@ -319,13 +320,17 @@ void Test_Generator()
 	world.At(10, 8).FirstObject = &neighbour;
 	world.At(6, 9).FirstObject = &foreign;
 
-	// Nothing to do: no cloaking data, or no mask (deliberate change).
+	// Nothing to do: no cloaking data, or (only under FIX
+	// CloakGeneratorNoMask: the executable calls through it) no mask.
 	building.HasCloakingData = 0;
 	building.BuildingClass::UpdateCloak(false);
-	BuildingClass::CloakMask = nullptr;
+	if constexpr (Fixes::Enabled) {
+		BuildingClass::CloakMask = nullptr;
+		building.HasCloakingData = 1;
+		building.BuildingClass::UpdateCloak(false);
+		BuildingClass::CloakMask = &mask;
+	}
 	building.HasCloakingData = 1;
-	building.BuildingClass::UpdateCloak(false);
-	BuildingClass::CloakMask = &mask;
 	Check("no data, no mask: nothing", building.CloakRadius == 0 && Cover([](int, int) { return false; }));
 
 	// Growing. Radius 1, the plus, walked by rows: (8, 7), (7, 8), then the

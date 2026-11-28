@@ -8,6 +8,7 @@
 // Conflict::Key is the target's key, 0 without a target. Expected values
 // by hand from the disassembly.
 #include "runtime/refcountptr.h"
+#include "runtime/fixes.h"
 #include "wol/wdt.h"
 
 #include <cstdio>
@@ -40,9 +41,12 @@ ConflictTarget * Target(int key)
 
 int main()
 {
-	// No campaign: nothing (the guarded case).
-	RefCountPtr none;
-	Check("no campaign: nothing", WOL::Ladder_Rules(&none, 5) == &none && none.Pointer == nullptr);
+	// No campaign: nothing (FIX WDTLadderRulesNoCampaign; the executable
+	// reads through null).
+	if constexpr (Fixes::Enabled) {
+		RefCountPtr none;
+		Check("no campaign: nothing", WOL::Ladder_Rules(&none, 5) == &none && none.Pointer == nullptr);
+	}
 
 	ConflictTarget * const five = Target(5);
 	ConflictTarget * const seven = Target(7);

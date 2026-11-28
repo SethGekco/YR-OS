@@ -312,6 +312,14 @@ public:
 	// attached. It is declared as the static CellClass::TaggedCells (the
 	// address 0x880944 is Instance + 0x115C); the functions here use that.
 
+	// The map's constructor (0x565090, map/mapdestructor.cpp):
+	// GScreenClass's part first (0x4F4220: the shake offsets 0, the redraw
+	// mode 2), the vectors empty (ZoneConnections, the three
+	// SubzoneTracking, CellStructs1, Cells and the tagged cells), every
+	// crate's Location the cell 0,0 (the timers not written) and
+	// LowestLevel 13.
+	MapClass();
+
 	// The map's destructor (map/mapdestructor.cpp): the veinhole monsters
 	// and their growth data deleted, the tiberium spread and growth logic
 	// freed; the per-cell level/passability array (+0x68), the zone
@@ -1147,9 +1155,9 @@ public:
 	// ZoneConnectionHash; then for each level its SubzoneTracking emptied
 	// and a new subzone connection table of the same shape put in
 	// unknown_80 (one already there is not freed); last the 13
-	// MovementZones pointers cleared (not freed). Deliberate guard: when
-	// the buckets cannot be had the table keeps none (the original writes
-	// each bucket's growth step through the null block).
+	// MovementZones pointers cleared (not freed). When the buckets cannot
+	// be had the executable writes each bucket's growth step through the
+	// null block (FIX MapZoneTableNoBuckets: the table keeps none).
 	void One_Time();
 
 	// The hash function the connection tables carry (the code at
@@ -1706,9 +1714,9 @@ public:
 	// BridgeHead) marks the four cells across the walk (offsets -2 to 1):
 	// BridgeBody set and BridgeDir cleared for a walk along Y, both set
 	// for one along X. The cells are the global map's (InvalidCell off
-	// it). Deliberate: a connection whose ends do not line up would be
-	// walked forever by the original; here the walk stops after 65536
-	// steps. Named by behavior; 0x684C30 calls it.
+	// it). A connection whose ends do not line up is walked for ever, as
+	// in the executable (FIX MapBridgeBodiesWalkBound: stops after 65536
+	// steps). Named by behavior; 0x684C30 calls it.
 	void MarkBridgeBodies();
 
 	// (?) The whole map is shrouded again for the player: `house` (when

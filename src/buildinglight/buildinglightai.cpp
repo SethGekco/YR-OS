@@ -9,6 +9,7 @@
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/cellcoords.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "trigger/tagclass.h"
@@ -120,9 +121,16 @@ void BuildingLightClass::Update()
 			LerpCoords(&place, &from, &to, 0.25f); // 0x75F540
 		} else {
 			SetBehaviour(SpotlightBehaviour::Sweep); // 0x436BE0
-			// Deliberate change: the original then puts the light at an
-			// uninitialized stack coordinate for this frame; here it stays
-			// where it is (the next frame sweeps from Origin as before).
+			// The executable then puts the light at three stack words this
+			// path never writes; C++ cannot reproduce them, so the default
+			// leaves `place` the light's Location too.
+			if constexpr (Fixes::Enabled) {
+				// FIX SpotlightFollowLostPlace: the executable puts the light
+				// at an uninitialized stack coordinate for this frame
+				// (garbage C++ cannot reproduce); this keeps it where it is
+				// (the next frame sweeps from Origin as before).
+				place = Location;
+			}
 		}
 		break;
 	}

@@ -19,6 +19,7 @@
 #include "factory/factoryclass.h"
 #include "graphics/shpstruct.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "theater/theater.h"
 #include "types/tiberiumclass.h"
 
@@ -95,13 +96,18 @@ int main()
 	tiles.Clear(ColorStruct{10, 20, 30});
 	cell.IsoTileTypeIndex = 0xFFFF;
 	Check("clear tile", Colors(cell, 10, 20, 30));
-	// A tile past the list, or a piece past the file: missing.
-	cell.IsoTileTypeIndex = 500;
-	Check("no such tile", Colors(cell, 0x3C, 0x3C, 0x3C));
+	// A tile past the list, or a piece past the file: missing under FIX
+	// CellRadarColorBadTile (the executable reads past them).
+	if constexpr (Fixes::Enabled) {
+		cell.IsoTileTypeIndex = 500;
+		Check("no such tile", Colors(cell, 0x3C, 0x3C, 0x3C));
+	}
 	tiles.Give(cell, ColorStruct{50, 60, 70});
-	cell.SubTileIndex = 1;
-	Check("no such piece", Colors(cell, 0x3C, 0x3C, 0x3C));
-	cell.SubTileIndex = 0;
+	if constexpr (Fixes::Enabled) {
+		cell.SubTileIndex = 1;
+		Check("no such piece", Colors(cell, 0x3C, 0x3C, 0x3C));
+		cell.SubTileIndex = 0;
+	}
 
 	// A tree, in a running game only; other objects do not count.
 	FakeObject tree(AbstractType::Terrain);

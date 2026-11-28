@@ -9,6 +9,8 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
@@ -184,9 +186,19 @@ BulletClass * AircraftClass::Fire(AbstractClass * target, int weaponIndex)
 		Vector3D<double> & velocity = bullet->Velocity; // +0xE8
 		if (bullet->Type->ROT == 0) { // +0xAC; +0x2DC
 			// A straight shot flies level along the aircraft's body at its
-			// apparent speed. The original raises _com_issue_error(E_POINTER)
-			// (0x7DC720) without a locomotor; here the length is kept.
-			if (Locomotor != nullptr) { // +0x674
+			// apparent speed. A missing locomotor (+0x674) raises E_POINTER
+			// (0x7DC720).
+			bool scale = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX AircraftFireNoLocomotor: the executable raises
+				// E_POINTER (0x7DC720, the game ends) for a missing
+				// locomotor; this keeps the shot's length then.
+				scale = Locomotor != nullptr;
+			}
+			if (scale) {
+				if (Locomotor == nullptr) {
+					ComSupport::Issue_Error(ComSupport::PointerError);
+				}
 				ScaleTo(velocity, static_cast<double>(Locomotor->Apparent_Speed())); // ILocomotion slot 33
 			}
 			Repitch(velocity, RadiansOf(0x4000)); // the constants of 0x4000 pushed
@@ -207,10 +219,16 @@ BulletClass * AircraftClass::Fire(AbstractClass * target, int weaponIndex)
 			double const across = Math::Length(Vector2D<double>{toward.X, toward.Y}); // 0x41C350
 			unsigned short const pitch = DirectionOf(Math::atan2(toward.Z, across));
 			Repitch(velocity, RadiansOf(pitch));
-			// Deliberate change: the original reads weapon 0's Speed
-			// through a null type; here the shot keeps its length then.
+			// Weapon 0's Speed, its type read unchecked.
 			WeaponTypeClass * const weapon = GetWeapon(0)->WeaponType; // slot 254
-			if (weapon != nullptr) {
+			bool aim = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX AircraftFireNoWeapon: the executable reads weapon 0's
+				// Speed through a null type (a fault); this keeps the shot's
+				// length then.
+				aim = weapon != nullptr;
+			}
+			if (aim) {
 				ScaleTo(velocity, static_cast<double>(weapon->Speed)); // +0xA8
 			}
 		}

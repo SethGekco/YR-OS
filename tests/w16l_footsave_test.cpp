@@ -55,6 +55,7 @@
 #include "platform/com.h"
 #include "runtime/crc.h"
 #include "runtime/pending.h"
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "target/targetindex.h"
 #include "team/teamclass.h"
@@ -205,6 +206,19 @@ void Fill(FootClass & foot)
 	foot.unknown_abstract_array_588.AddItem(Fake<AbstractClass>(0x880));
 }
 
+int walksMade = 0;
+
+long MakeWalk(ClassID const & interfaceId, void ** out)
+{
+	WalkLocomotionClass * const walk = new WalkLocomotionClass;
+	++walksMade;
+	long const result = walk->QueryInterface(interfaceId, out);
+	if (static_cast<int>(result) < 0) {
+		delete walk;
+	}
+	return result;
+}
+
 void TestAircraftSaveLoad()
 {
 	FakeAircraft source;
@@ -260,11 +274,44 @@ void TestAircraftSaveLoad()
 	// Not in the image: TechnoClass's loading constructor (0x6F4300) makes
 	// the list anew (increment 10).
 	loaded.CurrentTargets.CapacityIncrement = 4;
+	// The executable releases a null loaded locomotor through null (FIX
+	// AircraftLoadNoLocomotor leaves it null): the default build loads the
+	// image with a walker saved after it, as a game's aircraft has.
+	std::vector<unsigned char> const bare = tape.Bytes;
+	Platform_ClearComClasses();
+	if constexpr (!Fixes::Enabled) {
+		WalkLocomotionClass * const walker = new WalkLocomotionClass;
+		walker->AddRef();
+		ClassID walkId{};
+		walker->GetClassID(&walkId);
+		Platform_RegisterComClass(walkId, MakeWalk);
+		Tape after;
+		W15uStorage::MemoryStream * more = after.Open();
+		void * persist = nullptr;
+		walker->QueryInterface(LocomotionClass::IID_IPersistStream, &persist);
+		Platform_OleSaveToStream(static_cast<LocomotionClass *>(persist), more);
+		static_cast<LocomotionClass *>(persist)->Release();
+		more->Release();
+		walker->Release();
+		tape.Bytes.insert(tape.Bytes.end(), after.Bytes.begin(), after.Bytes.end());
+	}
+	walksMade = 0;
 	ClearSwizzles();
 	W15uStorage::MemoryStream * in = tape.Open();
 	Check("aircraft load: 0", loaded.Load(in) == 0);
 	in->Release();
-	Check("aircraft load: the held locomotor released, none saved", stale.RefCount == 2 && loaded.Locomotor == nullptr);
+	tape.Bytes = bare;
+	if constexpr (Fixes::Enabled) {
+		Check("aircraft load: the held locomotor released, none saved", stale.RefCount == 2 && loaded.Locomotor == nullptr);
+	} else {
+		LocomotionClass * const made = loaded.Locomotor;
+		Check("aircraft load: the held locomotor released, the saved one held once", stale.RefCount == 2
+			&& walksMade == 1 && made != nullptr && made->AddRef() == 2);
+		if (made != nullptr) {
+			made->Release();
+		}
+	}
+	Platform_ClearComClasses();
 	Check("aircraft load: TechnoClass's loading constructor", loaded.CurrentTargets.CapacityIncrement == 10);
 	Check("aircraft load: TargetIndex under the loaded id", !TargetIndex.Is_Present(77) && TargetIndex[88] == &loaded);
 	Check("aircraft load: the swizzles in order", Requests(0) == std::vector<unsigned>{0x444, 0x555, 0x111, 0x222,
@@ -308,18 +355,6 @@ void TestAircraftSaveLoad()
 	Forget(broken);
 }
 
-int walksMade = 0;
-
-long MakeWalk(ClassID const & interfaceId, void ** out)
-{
-	WalkLocomotionClass * const walk = new WalkLocomotionClass;
-	++walksMade;
-	long const result = walk->QueryInterface(interfaceId, out);
-	if (static_cast<int>(result) < 0) {
-		delete walk;
-	}
-	return result;
-}
 
 void TestLocomotorRoundTrip()
 {
@@ -386,10 +421,43 @@ void TestInfantrySaveLoad()
 		&& tape.Word(4 + 0x6D0) == 30 && tape.Word(4 + 0x6D4) == 12 && tape.Bytes[4 + 0x6DB] == 1
 		&& tape.Word(4 + 0x6E0) == 6 && tape.Word(4 + 0x6E8) == 1);
 	FakeInfantry loaded;
+	// The executable releases a null loaded locomotor through null (FIX
+	// InfantryLoadNullLocomotor leaves it null): the default build loads
+	// the image with a walker saved after it, as a game's soldier has.
+	std::vector<unsigned char> const bare = tape.Bytes;
+	Platform_ClearComClasses();
+	if constexpr (!Fixes::Enabled) {
+		WalkLocomotionClass * const walker = new WalkLocomotionClass;
+		walker->AddRef();
+		ClassID walkId{};
+		walker->GetClassID(&walkId);
+		Platform_RegisterComClass(walkId, MakeWalk);
+		Tape after;
+		W15uStorage::MemoryStream * more = after.Open();
+		void * persist = nullptr;
+		walker->QueryInterface(LocomotionClass::IID_IPersistStream, &persist);
+		Platform_OleSaveToStream(static_cast<LocomotionClass *>(persist), more);
+		static_cast<LocomotionClass *>(persist)->Release();
+		more->Release();
+		walker->Release();
+		tape.Bytes.insert(tape.Bytes.end(), after.Bytes.begin(), after.Bytes.end());
+	}
+	walksMade = 0;
 	ClearSwizzles();
 	W15uStorage::MemoryStream * in = tape.Open();
 	Check("infantry load: 0", loaded.Load(in) == 0);
 	in->Release();
+	tape.Bytes = bare;
+	if constexpr (Fixes::Enabled) {
+		Check("infantry load: none saved, none held (fix)", loaded.Locomotor == nullptr);
+	} else {
+		LocomotionClass * const made = loaded.Locomotor;
+		Check("infantry load: the saved locomotor held once", walksMade == 1 && made != nullptr && made->AddRef() == 2);
+		if (made != nullptr) {
+			made->Release();
+		}
+	}
+	Platform_ClearComClasses();
 	// TechnoClass's fields are in the image (TechnoClass::Pack_Image):
 	// TechnoClass::Load hands over Disguise (+0x518) and DisguisedAsHouse
 	// (+0x51C), then InfantryClass Type; its second hand-over of the two
@@ -860,6 +928,22 @@ void TestBuildingPointerExpired()
 
 	building.PointerExpired(&type, true);
 	Check("building expiry: the type", building.Type == nullptr);
+	if constexpr (Fixes::Enabled) {
+		// Fixed (PointerExpiredNoType, AnimationExpiredNoType): without a
+		// type nothing is played; the slot still clears.
+		building.IsAlive = true;
+		building.Health = 10;
+		building.IsDamaged = false;
+		building.Anims[static_cast<int>(BuildingAnimSlot::Production)] = &production;
+		building.BuildingClass::PointerExpired(&production, true);
+		Check("building expiry, no type (fixed): nothing played", !building.IsDamaged);
+		building.Anims[static_cast<int>(BuildingAnimSlot::Production)] = nullptr;
+		super.TimeToDie = true;
+		building.Anims[static_cast<int>(BuildingAnimSlot::SuperTwo)] = &super;
+		building.AnimationExpired(&super);
+		Check("anim expired, no type (fixed): the slot cleared, nothing played", !building.IsDamaged
+			&& building.Anims[static_cast<int>(BuildingAnimSlot::SuperTwo)] == nullptr);
+	}
 	Retire(building);
 }
 
@@ -1335,11 +1419,14 @@ void TestProceedToNextPlanningWaypoint()
 	off.ProceedToNextPlanningWaypoint();
 	Check("planning: no path, nothing", off.WaypointCell == CellStruct(4, 4) && off.PlanningPathIdx == -1);
 
-	IdleProbe missing;
-	missing.WaypointCell = CellStruct(4, 4);
-	missing.PlanningPathIdx = 2;
-	missing.ProceedToNextPlanningWaypoint();
-	Check("planning: a missing path, nothing", missing.WaypointCell == CellStruct(4, 4) && missing.PlanningPathIdx == 2);
+	if constexpr (Fixes::Enabled) {
+		// FIX FootNextNoPath: the executable reads through the missing path.
+		IdleProbe missing;
+		missing.WaypointCell = CellStruct(4, 4);
+		missing.PlanningPathIdx = 2;
+		missing.ProceedToNextPlanningWaypoint();
+		Check("planning: a missing path, nothing", missing.WaypointCell == CellStruct(4, 4) && missing.PlanningPathIdx == 2);
+	}
 
 	// The last waypoint: none after it, so the click forgets the path.
 	player.PlanningPaths[2] = &path;

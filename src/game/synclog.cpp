@@ -2,6 +2,8 @@
 
 #include "game/synclog.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "abstract/abstractclass.h"
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -228,10 +230,18 @@ void Game::LogFrameCRC(int slot)
 		record.TypeIndex = unit->Type->ArrayIndex; // +0x6C4, +0xDF8
 		record.Speed = SpeedByte(*unit);
 		record.House = static_cast<unsigned char>(unit->Owner->ArrayIndex);
-		// Deliberate change: the original raises a COM error (0x7DC720
-		// with E_POINTER) for a vehicle without a locomotor (+0x674); here
-		// the three words are left as the buffer held them.
-		if (unit->Locomotor != nullptr) {
+		// A vehicle without a locomotor (+0x674) raises a COM error
+		// (0x7DC720 with E_POINTER).
+		bool asked = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX SyncLogNoLocomotor: the executable asks the locomotor
+			// through the COM pointer, raising E_POINTER without one; this
+			// leaves the three words as the buffer held them.
+			asked = unit->Locomotor != nullptr;
+		} else if (unit->Locomotor == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
+		if (asked) {
 			record.TrackNumber = static_cast<short>(unit->Locomotor->Get_Track_Number()); // ILocomotion slot 47
 			record.TrackIndex = static_cast<short>(unit->Locomotor->Get_Track_Index()); // slot 48
 			record.SpeedAccum = unit->Locomotor->Get_Speed_Accum(); // slot 49

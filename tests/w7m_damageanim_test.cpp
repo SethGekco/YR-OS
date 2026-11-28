@@ -5,6 +5,7 @@
 // of a flat cell is Level * 104. The EMEffect picks are compared with a
 // second generator given the same seed (no hand value: the generator has
 // its own test).
+#include "runtime/fixes.h"
 #include "fakes.h"
 #include "w13a_lastingrules.h"
 
@@ -118,8 +119,12 @@ void TestSelectDamageAnimation()
 	Check("splash: 104 is the third", MapClass::SelectDamageAnimation(104, &shell, LandType::Water, low) == Splash(2));
 	Check("splash: 5000 is the third", MapClass::SelectDamageAnimation(5000, &shell, LandType::Water, low) == Splash(2));
 	Check("splash: -34 divides to the first", MapClass::SelectDamageAnimation(-34, &shell, LandType::Water, low) == Splash(0));
-	Check("splash: -35 is before the list: null (deliberate change)",
-		MapClass::SelectDamageAnimation(-35, &shell, LandType::Water, low) == nullptr);
+	// -35 reads before the list in the executable; FIX MapDamageAnimNegative
+	// answers null.
+	if constexpr (Fixes::Enabled) {
+		Check("splash: -35 is before the list: null (fix)",
+			MapClass::SelectDamageAnimation(-35, &shell, LandType::Water, low) == nullptr);
+	}
 
 	// The height: floor 104 plus two of the computed level heights (50),
 	// strictly below.
@@ -187,8 +192,10 @@ void TestSelectDamageAnimation()
 	Check("blast: 100 is the fourth", MapClass::SelectDamageAnimation(100, &shell, LandType::Clear, low) == Blast(3));
 	Check("blast: 100000 is the fourth", MapClass::SelectDamageAnimation(100000, &shell, LandType::Clear, low) == Blast(3));
 	Check("blast: -24 divides to the first", MapClass::SelectDamageAnimation(-24, &shell, LandType::Clear, low) == Blast(0));
-	Check("blast: -25 is before the list: null (deliberate change)",
-		MapClass::SelectDamageAnimation(-25, &shell, LandType::Clear, low) == nullptr);
+	if constexpr (Fixes::Enabled) {
+		Check("blast: -25 is before the list: null (fix)",
+			MapClass::SelectDamageAnimation(-25, &shell, LandType::Clear, low) == nullptr);
+	}
 
 	// The scenario's generator is left alone by all of the above.
 	scenario.Random = Randomizer{4321u};

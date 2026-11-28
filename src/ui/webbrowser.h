@@ -21,7 +21,7 @@ struct LTRBStruct;
 // {0315484A-DC04-47A5-8F50-CDB7402425C5}, 0x7F7C30). The component is
 // the library's code, not the executable's: the slots the game calls are
 // pure (the tests fill them), named by what the game does with them; the
-// seven between +0x1C and +0x3C are never called, their arguments are
+// six between +0x20 and +0x3C are never called, their arguments are
 // unknown (answering E_NOTIMPL here). Named by behavior.
 struct IWOLBrowser
 {
@@ -39,7 +39,8 @@ struct IWOLBrowser
 	virtual long Remove_Event_Sink(void * sink) = 0;                          // +0x18
 	// (?) The browser's window shown (after the first page was asked for).
 	virtual long Show() = 0;                                                  // +0x1C
-	virtual long Unknown_20() { return static_cast<long>(0x80004001u); }      // +0x20
+	// (?) The browser's window hidden (WebBrowser::Hide).
+	virtual long Hide() = 0;                                                  // +0x20
 	virtual long Unknown_24() { return static_cast<long>(0x80004001u); }      // +0x24
 	virtual long Unknown_28() { return static_cast<long>(0x80004001u); }      // +0x28
 	virtual long Unknown_2C() { return static_cast<long>(0x80004001u); }      // +0x2C
@@ -88,13 +89,34 @@ protected:
 class WebBrowser final : public IWOLBrowserEvent
 {
 public:
-	// The constructor, inline in 0x773E90 (no marker): one reference, no
-	// component, not shown, no window. The executable leaves the URL (+0x0C)
-	// unwritten; zero here.
-	WebBrowser() = default;
-	// Not the executable's: slot 17 (Destroy) is its destructor. A plain
-	// object (the tests' stand-ins) is taken apart with nothing released.
-	~WebBrowser() = default;
+	// The constructor (0x773500; inline in 0x773E90): "Instantiating
+	// embedded WebBrowser" logged; one reference, no component, not shown,
+	// no window. The executable leaves the URL (+0x0C) unwritten (see FIX
+	// WebBrowserUrlUnset).
+	WebBrowser();
+	// The destructor (0x773540): the component let go as Destroy says
+	// (the body Destroy runs). Without a component nothing is called.
+	~WebBrowser();
+	// (?) A browser for `window` over `rect` (0x773450, a __fastcall
+	// static with `window` in ECX and `rect` in EDX; no caller in the
+	// executable): the object made (operator new of 0x414 bytes, the
+	// constructor in line; null when the allocation fails), the window
+	// kept, "Creating WOLBrowser component." logged and the component made
+	// (CoCreateInstance, in process); when that succeeds "Starting up
+	// WOLBrowser" logged, this object made its event sink (+0x14), the
+	// component started in `window` over `rect` (+0x0C) and its option 1
+	// set (+0x3C), the answers dropped. The object answered, with or
+	// without a component. Named by behavior (Open_Browser_Dialog,
+	// 0x773E90, holds the same steps in line).
+	static WebBrowser * Create(void * window, LTRBStruct const * rect);
+	// (?) The component shown (+0x1C, its answer dropped) and IsShown set,
+	// when there is a component (0x773860; no caller in the executable,
+	// Show_Topic holds it in line). Named by behavior.
+	void Show();
+	// (?) The component hidden (+0x20, its answer dropped) and IsShown
+	// cleared, when there is a component (0x773880; no caller in the
+	// executable). Named by behavior.
+	void Hide();
 	WebBrowser(WebBrowser const &) = delete;
 	WebBrowser & operator=(WebBrowser const &) = delete;
 
@@ -150,6 +172,8 @@ public:
 	// logged and the component told to drop this sink (+0x18) and shut down
 	// (+0x10); the component released (+0x08) when there is one; the object
 	// deleted when bit 0 of `flags` is set. This object answered.
+	// Modelling: with bit 0 the steps are the destructor's (delete runs
+	// it); without, they run on an object C++ still counts as alive.
 	virtual WebBrowser * Destroy(unsigned flags);
 
 	// (?) The page `topic` shown (0x773600, a thiscall): the value `topic`
@@ -179,7 +203,7 @@ public:
 
 	int RefCount = 1;                    // +0x004
 	void * Browser = nullptr;            // +0x008  the WOLBrowser component (an IWOLBrowser; CoCreateInstance)
-	WideChar Url[0x200] = {};            // +0x00C  (?) the page the frame L"Main" shows
+	WideChar Url[0x200];                 // +0x00C  (?) the page the frame L"Main" shows; unwritten until a page is asked for
 	bool IsShown = false;                // +0x40C  (?) set once the first page was asked for and shown
 	void * Window = nullptr;             // +0x410  HWND: the dialog
 };

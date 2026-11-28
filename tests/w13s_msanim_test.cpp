@@ -68,6 +68,7 @@
 #include "bitfont/bitfont.h"
 #include "file/ccfileclass.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "runtime/vectorclass.h"
@@ -363,12 +364,15 @@ void Shape(ConvertClass * convert)
 	anim.SetLastFrame(0);
 	Check("last frame", anim.LastFrame == 0);
 
-	// A missing file: no shape, no frames (the deliberate guard).
-	Wstring const missing("w13s_msanim_missing.shp");
-	MSShapeAnim none(missing, 0, 0, convert, 1, true, 0);
-	Check("missing: no shape", none.Shape == nullptr && !none.ShapeAllocated && none.LastFrame == 0xFFFFFFFFu);
-	none.GetRect(&rect);
-	Check("missing: empty rectangle", Same(rect, 0, 0, 0, 0));
+	// A missing file: the executable reads its frame count through null;
+	// FIX MSShapeAnimNoShape makes it a shape of no frames.
+	if constexpr (Fixes::Enabled) {
+		Wstring const missing("w13s_msanim_missing.shp");
+		MSShapeAnim none(missing, 0, 0, convert, 1, true, 0);
+		Check("missing: no shape (fix)", none.Shape == nullptr && !none.ShapeAllocated && none.LastFrame == 0xFFFFFFFFu);
+		none.GetRect(&rect);
+		Check("missing: empty rectangle (fix)", Same(rect, 0, 0, 0, 0));
+	}
 
 	// The deleting destructor through the base.
 	MSAnim * const heap = new MSShapeAnim(name, 1, 2, convert, 3, false, 0);
@@ -637,7 +641,13 @@ void Pcx()
 	{
 		MSPCXAnim anim(Wstring("w13s_msanim_pic"), nullptr, true);
 		Check("pcx: centred", Same(anim.Rect, 35, 15, 30, 20) && anim.Keep && background.Rects == 1 && Picture(anim, 30, 20));
-		// No list of others: the guard.
+		// No list of others: the executable reads it through null (FIX
+		// MSAnimNoOthers redraws nothing); the default build gives an
+		// empty one.
+		DynamicVectorClass<MSAnim *> nobody;
+		if constexpr (!Fixes::Enabled) {
+			anim.Others = &nobody;
+		}
 		RectangleStruct dirty;
 		Recorder screen;
 		Check("pcx: kept update", !anim.Update(&screen, &dirty) && anim.Shown && Same(dirty, 35, 15, 30, 20));

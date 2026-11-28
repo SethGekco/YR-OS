@@ -1,5 +1,7 @@
 #include "super/superclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "types/technotypeclass.h"
 
 #include "game/globals.h"
@@ -954,10 +956,15 @@ void DropFrom(HouseClass * house, int plane, CellClass * target, DynamicVectorCl
 		if (plane == -1 || kind == -1) {
 			continue;
 		}
-		// Deliberate change: the Soviet lists are not checked to be of one
-		// length; past the end of the counts the original reads beyond
-		// their items. Here such a plane carries no one.
-		int const number = i < numbers.Count ? numbers.Items[i] : 0;
+		// The lists are not checked to be of one length: past the end of
+		// the counts their items are read beyond (see FIX
+		// ParadropNumbersBound in Launch).
+		int number = 0;
+		if constexpr (Fixes::Enabled) {
+			number = i < numbers.Count ? numbers.Items[i] : 0; // FIX ParadropNumbersBound
+		} else {
+			number = numbers.Items[i]; // unchecked
+		}
 		Reinforcements::Create_Paradrop(house, plane, 1, Mission::ParadropApproach, target, nullptr, kind, number);
 	}
 }
@@ -976,18 +983,23 @@ void LaunchNuke(SuperClass & super, CellStruct const & cell, bool isPlayer)
 			target.Z += Unsorted::BridgeHeight;
 		}
 		int const index = WeaponTypeClass::FindIndex("NukePayload"); // 0x773030
-		// Deliberate change: without a NukePayload weapon (index -1) the
-		// original reads the word before the weapon list, and it calls on
-		// a projectile or a bullet it did not check. Here nothing is fired
-		// then (no warning, no line, no sound).
-		WeaponTypeClass * const weapon = index != -1 ? WeaponTypeClass::Array.Items[index] : nullptr; // 0x88756C
+		// Without a NukePayload weapon (index -1) the word before the
+		// weapon list is read, and the projectile and the bullet are called
+		// on unchecked (see FIX NukePayloadMissing in Launch).
+		WeaponTypeClass * weapon = nullptr;
+		if constexpr (Fixes::Enabled) {
+			weapon = index != -1 ? WeaponTypeClass::Array.Items[index] : nullptr; // FIX NukePayloadMissing
+		} else {
+			weapon = (&WeaponTypeClass::Array.Items[0])[index]; // 0x88756C, unchecked
+		}
 		CellClass * const targetCell = map.GetTargetCell(Point2D{target.X, target.Y}); // 0x565730
 		CoordStruct const from{target.X, target.Y, target.Z + 20000};
-		BulletClass * const bullet = weapon != nullptr && weapon->Projectile != nullptr
-			? weapon->Projectile->CreateBullet(targetCell, nullptr, weapon->Damage, weapon->Warhead, weapon->Speed,
-				false) // +0xA0, +0xA4, +0xAC, +0xA8; 0x46B050
-			: nullptr;
-		if (bullet != nullptr) {
+		BulletClass * bullet = nullptr;
+		if (!Fixes::Enabled || (weapon != nullptr && weapon->Projectile != nullptr)) { // FIX NukePayloadMissing
+			bullet = weapon->Projectile->CreateBullet(targetCell, nullptr, weapon->Damage, weapon->Warhead, weapon->Speed,
+				false); // +0xA0, +0xA4, +0xAC, +0xA8; 0x46B050
+		}
+		if (!Fixes::Enabled || bullet != nullptr) { // FIX NukePayloadMissing
 			bullet->SetWeaponType(weapon); // 0x46B260
 			HouseClass::PsiWarn(owner, targetCell, bullet, "PSIWARN"); // 0x43B5E0
 			// Straight down: the direction at an angle a little short of
@@ -1122,19 +1134,32 @@ void Warp(SuperClass & super, ObjectClass * object, CellStruct const & offset, C
 		LocomotionClass::TryPiggyback(&piggy, &foot->Locomotor); // 0x45AF20
 	}
 	LocomotionClass * teleport = nullptr;
-	LocomotionClass::CreateInstance(&teleport, &TeleportClassID, nullptr, 7); // 0x41C250
+	long const made = LocomotionClass::CreateInstance(&teleport, &TeleportClassID, nullptr, 7); // 0x41C250
 	bool const isUnit = foot->WhatAmI() == AbstractType::Unit;
-	// Deliberate change: the original raises a COM error (0x7DC720) for a
-	// failed creation (other than E_NOINTERFACE) and, with E_POINTER, for
-	// a missing teleporter or (for a vehicle) a missing locomotor, ending
-	// the launch there. Here such an object stays where it is, with what
-	// was done to it above. The game registers the teleporter and every
-	// vehicle has a locomotor, so this does not happen there.
-	if (teleport == nullptr || (isUnit && foot->Locomotor == nullptr)) {
-		if (piggy != nullptr) {
-			piggy->Release();
+	// A failed creation (other than E_NOINTERFACE) raises a COM error
+	// (0x7DC720), and E_POINTER is raised for a missing teleporter or (for
+	// a vehicle) a missing locomotor, ending the launch there. The game
+	// registers the teleporter and every vehicle has a locomotor, so this
+	// does not happen there.
+	if constexpr (Fixes::Enabled) {
+		// FIX ChronoWarpNoTeleporter: the executable raises a COM error for
+		// a failed teleporter creation and E_POINTER for a missing
+		// teleporter or vehicle locomotor (the exception ends the launch);
+		// this leaves such an object where it is, with what was done to it
+		// above.
+		if (teleport == nullptr || (isUnit && foot->Locomotor == nullptr)) {
+			if (piggy != nullptr) {
+				piggy->Release();
+			}
+			return;
 		}
-		return;
+	} else {
+		if (static_cast<int>(made) < 0 && made != static_cast<long>(0x80004002u)) { // E_NOINTERFACE passes
+			ComSupport::Issue_Error(made);
+		}
+		if (isUnit && foot->Locomotor == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError); // at Mark_All_Occupation_Bits
+		}
 	}
 	// A vehicle goes to the same place in the nine around `cell` (its
 	// centre, raised over a bridge head), leaving its cells now.
@@ -1148,6 +1173,9 @@ void Warp(SuperClass & super, ObjectClass * object, CellStruct const & offset, C
 		foot->Locomotor->Force_Track(-1, destination);           // ILocomotion slot 28
 		foot->UnmarkAllOccupationBits(destination);              // slot 61
 		foot->FrozenStill = true;                                // +0x6B6
+	}
+	if (!Fixes::Enabled && teleport == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError); // through the smart pointer
 	}
 	teleport->Link_To_Object(static_cast<ObjectClass *>(foot)); // ILocomotion slot 3
 	// The holder of the own locomotor's IPiggyback takes the teleporter's
@@ -1292,6 +1320,14 @@ void LaunchForceShield(SuperClass & super, CellStruct const & cell, bool isPlaye
 // gamemd 0x6CC390 SuperClass::Launch(CellStruct const &, bool)
 void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 {
+	// FIX ParadropNumbersBound: the executable reads a paradrop's numbers
+	// past their count when the kinds list is longer (garbage C++ cannot
+	// reproduce; the default reads past them); this sends such a plane
+	// with no one.
+	// FIX NukePayloadMissing: without a NukePayload weapon the executable
+	// reads the word before the weapon list and calls on a projectile and
+	// a bullet it did not check; this fires nothing then (no warning, no
+	// line, no sound).
 	MapClass & map = MapClass::Instance; // 0x87F7E8
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 	int const kind = Type->Type; // type +0xB4; the jump table at 0x6CDE44

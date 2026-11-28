@@ -21,6 +21,7 @@
 #include "graphics/surface.h"
 #include "movie/binkplayer.h"
 #include "platform/bink.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "shell/msanim.h"
 
@@ -202,12 +203,15 @@ void TestMovie()
 	anim->Keep = false;
 	Check("over: true", anim->Update(&Screen, &dirty) && Screen.Blits.empty());
 
-	// A null list is not looked at (deliberate guard).
-	Movie.FrameNum = 1;
-	anim->Player->LastFrame = 0;
-	anim->Others = nullptr;
-	Waits = {0, 1};
-	Check("no list: drawn", !anim->Update(&Screen, &dirty) && Screen.Blits.size() == 1);
+	// A null list: the executable reads it through null; FIX
+	// MSAnimNoOthers does not look at it.
+	if constexpr (Fixes::Enabled) {
+		Movie.FrameNum = 1;
+		anim->Player->LastFrame = 0;
+		anim->Others = nullptr;
+		Waits = {0, 1};
+		Check("no list: drawn (fix)", !anim->Update(&Screen, &dirty) && Screen.Blits.size() == 1);
+	}
 
 	// Deleted through the base: the movie closed.
 	MSAnim * const base = anim;
@@ -229,6 +233,12 @@ int main()
 		std::fclose(file);
 	}
 	DSurface::Alternate = &Background;
+	// The Bink player reads the primary surface's DirectDraw surface
+	// unchecked (a null primary faults in the executable): one without a
+	// DirectDraw surface.
+	DSurface noScreen(static_cast<Platform::IDirectDrawSurface *>(nullptr));
+	Surface * const savedPrimary = DSurface::Primary;
+	DSurface::Primary = &noScreen;
 	DSurface::IsFocused = true;
 	GameOptionsClass::Instance.VoiceVolume = 0.5f;
 	InstallBink();
@@ -237,6 +247,7 @@ int main()
 	TestMovie();
 
 	DSurface::Alternate = nullptr;
+	DSurface::Primary = savedPrimary;
 	std::remove("w21m_intro.bik");
 	if (chdir("..") != 0) {
 		std::printf("FAIL chdir back\n");

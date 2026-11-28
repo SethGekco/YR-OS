@@ -13,6 +13,7 @@
 #include "platform/time.h"
 #include "radar/radarclass.h"
 #include "runtime/color.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 
 #include <cstring>
@@ -117,8 +118,13 @@ void BeaconClass::Draw(Surface * surface, RectangleStruct bounds)
 		return;
 	}
 	int const half = BeaconManagerClass::Instance.BeaconFrameCount / 2; // 0x89C41C, toward zero
-	if (half == 0) {
-		return; // deliberate (see the header): idiv by zero in the original
+	if constexpr (Fixes::Enabled) {
+		// FIX BeaconDrawNoFrames: the executable divides the frame by half
+		// the beacon frames, 0 with fewer than two (the art not loaded: an
+		// idiv fault); this draws nothing then.
+		if (half == 0) {
+			return;
+		}
 	}
 	int const frame = ((Bitfield & Flag2) != 0 ? half : 0) + Unsorted::CurrentFrame % half; // +0x0C, 0xA8ED84
 	CC_Draw_Shape(surface, scheme->LightConvert, BeaconManagerClass::BeaconArt, frame, &point, &bounds, 0x600, nullptr,
@@ -175,8 +181,13 @@ void BeaconClass::Draw(Surface * surface, RectangleStruct bounds)
 void BeaconClass::DrawRadar(Surface * surface, RectangleStruct bounds, bool toClear)
 {
 	BeaconManagerClass const & manager = BeaconManagerClass::Instance; // 0x89C3B0
-	if (manager.RadarBeaconAnimPeriod == 0) { // 0x89C42C
-		return; // deliberate (see the header): idiv by zero in the original
+	if constexpr (Fixes::Enabled) {
+		// FIX BeaconRadarNoPeriod: the executable divides the frame by a
+		// RadarBeaconAnimPeriod of 0 (the art not loaded: an idiv fault);
+		// this does nothing then.
+		if (manager.RadarBeaconAnimPeriod == 0) { // 0x89C42C
+			return;
+		}
 	}
 	int const frame = Unsorted::CurrentFrame % manager.RadarBeaconAnimPeriod; // 0xA8ED84
 	if (frame >= manager.RadarBeaconFrameCount + 1 && !toClear) { // 0x89C428

@@ -14,6 +14,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomstraw.h"
 #include "scenario/scenarioclass.h"
 #include "shell/gamewindow.h"
@@ -56,10 +57,15 @@ void Cheat_Key(unsigned short key)
 		return;
 	}
 	char const c = static_cast<char>(key);
-	// isalnum (0x7C9A31) in the C locale. For a byte of 0x80 or more the
-	// executable passes a negative number, which indexes its table before
-	// its start; here such a byte is neither (deliberate).
-	bool const letterOrDigit = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+	// isalnum (0x7C9A31) of the sign-extended byte, in the C locale.
+	bool letterOrDigit;
+	if constexpr (Fixes::Enabled) {
+		// FIX CheatKeyAlnumBound (named in Main_Menu): such a byte is
+		// neither.
+		letterOrDigit = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+	} else {
+		letterOrDigit = std::isalnum(static_cast<int>(c)) != 0;
+	}
 	if (!letterOrDigit || c == '~') {
 		Clear_Cheat_Keys();
 		return;
@@ -88,22 +94,27 @@ void Cheat_Key(unsigned short key)
 }
 
 // The version line's text (swprintf 0x7CA564 of L"%s %s", 0x826960: the
-// label, a space, the version) into the procedure's 128 characters, cut
-// there (unbounded in the executable; deliberate).
+// label, a space, the version) into the procedure's 128 characters,
+// unbounded in the executable (FIX MainMenuVersionBound, named in
+// MainMenuProc: cut there).
 void Join_Version(WideChar (&out)[0x80], WideChar const * label, WideChar const * version)
 {
+	// FIX MainMenuVersionBound (named in MainMenuProc): the fix cuts at
+	// 127 characters.
+	std::size_t const limit = Fixes::Enabled ? 0x80 : static_cast<std::size_t>(-1);
+	WideChar * const to = out;
 	std::size_t at = 0;
 	auto const put = [&](WideChar const * text) {
-		for (; text != nullptr && *text != 0 && at + 1 < 0x80; ++text) {
-			out[at++] = *text;
+		for (; text != nullptr && *text != 0 && at + 1 < limit; ++text) {
+			to[at++] = *text;
 		}
 	};
 	put(label);
-	if (at + 1 < 0x80) {
-		out[at++] = u' ';
+	if (at + 1 < limit) {
+		to[at++] = u' ';
 	}
 	put(version);
-	out[at] = 0;
+	to[at] = 0;
 }
 
 } // namespace
@@ -141,10 +152,20 @@ int Game::Main_Menu()
 				answer = 7;
 			}
 			Refresh_Dialog_Frame(false); // in line (0x532100); 0x8A00A0
-			// Deliberate guard: the original asks the input manager
-			// through the pointer unchecked.
 			InputManagerClass * const input = InputManagerClass::Instance; // 0x87F770
-			if (input != nullptr && input->Check() != 0) { // 0x54F000
+			bool have = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX MainMenuInputNull: the executable asks the input
+				// manager through the pointer unchecked; this asks nothing
+				// without one.
+				have = input != nullptr;
+			}
+			// FIX CheatKeyAlnumBound: for a key byte of 0x80 or more the
+			// executable's isalnum indexes the runtime's table with a
+			// negative number (its data before the table, garbage C++
+			// cannot reproduce); this takes such a byte as neither letter
+			// nor digit (in Cheat_Key).
+			if (have && input->Check() != 0) { // 0x54F000
 				Cheat_Key(input->Get()); // 0x54F050
 			}
 		} while (answer == 0x12);
@@ -177,6 +198,9 @@ std::intptr_t Game::MainMenuProc(void * dialog, unsigned message, std::uintptr_t
 		WideChar const * const version = CharToWideRing(VersionClass::Instance.Version_Name());
 		WideChar const * const label = StringTable::LoadString("GUI:Version", nullptr,
 			"D:\\ra2mdpost\\Init.CPP", 0x1757); // 0x734E60; 0x82696C, 0x825FB8
+		// FIX MainMenuVersionBound: the executable's swprintf writes a
+		// label and version longer than 127 characters past the 128 on its
+		// stack; this cuts them there (in Join_Version).
 		WideChar text[0x80] = {};
 		Join_Version(text, label, version);
 		Platform::Send_Message(line, 0x4B2, 0, reinterpret_cast<std::intptr_t>(text));
@@ -195,9 +219,13 @@ std::intptr_t Game::MainMenuProc(void * dialog, unsigned message, std::uintptr_t
 	case 0x3EE: choice = 6; break;
 	default: return 0;
 	}
-	// Deliberate guard: the original stores through the value unchecked.
-	if (answer != nullptr) {
-		*answer = choice;
+	if constexpr (Fixes::Enabled) {
+		// FIX MainMenuAnswerNull: the executable stores through the
+		// window's value unchecked; this stores nothing without one.
+		if (answer == nullptr) {
+			return 0;
+		}
 	}
+	*answer = choice;
 	return 0;
 }

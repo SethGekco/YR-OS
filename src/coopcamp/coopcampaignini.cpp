@@ -3,6 +3,7 @@
 #include "coopcamp/coopcampaignini.h"
 
 #include "file/ccfileclass.h"
+#include "runtime/fixes.h"
 #include "text/stricmp.h"
 #include "text/stringtable.h"
 
@@ -231,7 +232,19 @@ bool CoopCampaignINIClass::GetNames(VectorClass<WideChar *> & names)
 	names.SetCapacity(Count, nullptr); // slot 2
 	for (int i = 0; i < Count; ++i) {
 		names.Items[i] = static_cast<WideChar *>(::operator new(0x102)); // 0x7C8E17
-		CopyName(names.Items[i], Entries[i].Name); // 0x7CA489
+		WideChar const * from = Entries[i].Name; // +0x04
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopIniNamesNullName: the executable's wcscpy reads through a campaign's null Name (no CampaignName) and faults; this gives an empty copy.
+			if (from == nullptr) {
+				names.Items[i][0] = 0;
+				continue;
+			}
+		}
+		// wcscpy (0x7CA489), unbounded (a loaded Name is at most 0x80
+		// characters and its terminator).
+		WideChar * to = names.Items[i];
+		while ((*to++ = *from++) != 0) {
+		}
 	}
 	return true;
 }

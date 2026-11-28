@@ -14,6 +14,8 @@
 // VERIFIES 0x5DF410
 // VERIFIES 0x5DD8A0
 // VERIFIES 0x5DC350
+#include "w24m_g1_standins.h"
+#include "w24u_b_standins.h"
 #include "w23d_stage.h"
 
 #include "drawing/drawing.h"
@@ -238,6 +240,11 @@ std::intptr_t Answer(void * window, unsigned message, std::uintptr_t, std::intpt
 	std::uintptr_t const value = reinterpret_cast<std::uintptr_t>(window);
 	if (value == 0x10000 + 0x53F && message == 0x4CD) {
 		Chat.push_back(reinterpret_cast<char16_t const *>(lParam));
+	}
+	if (message == 0x1A1) { // LB_GETITEMHEIGHT
+		// An item taller than the box: no whole row, as FIX
+		// ChatLineHeightZero's 0 (the executable divides by the height).
+		return 1000;
 	}
 	return 0;
 }

@@ -47,13 +47,13 @@ namespace Game {
 // - 9: the briefing restated (RestateDialog::Run on ScenarioClass::
 //   Instance); done unless it asked for another.
 // A dialog that set SpecialDialog to 0 ends the loop without the clear.
-// Deliberate change: a value above 9 ends the loop (the executable loops on
-// it forever). Then the game window is repainted (UpdateWindow), the
+// A value above 9 loops forever (see FIX SpecialDialogUnknownValue). Then
+// the game window is repainted (UpdateWindow), the
 // cursor hidden once more while the scenario locks the player's input
 // (UserInputLocked, slot 3), the mouse captured again (slot 6), the
 // session and the scenario resumed (SessionClass::Resume, ScenarioClass::
-// ResumeGame). Deliberate guard: without a mouse (WWMouseClass::Instance
-// null; the executable calls through it) the mouse steps are skipped.
+// ResumeGame). The mouse (WWMouseClass::Instance) is called unchecked (see
+// FIX SpecialDialogNoMouse).
 void ShowSpecialDialog();
 
 // (?) Whether the in-game dialogs may open in a network game (the byte at
@@ -85,15 +85,16 @@ namespace RestateDialog {
 // the dialog ended. The input lock goes back to the scenario's
 // (ScenarioClass::UserInputLocked) and the sidebar is redrawn
 // (MapClass::RedrawSidebar(2)). Without MISSIONMD.INI none of this, only
-// the ScenarioStarted dance. Deliberate guard: a null input manager skips
-// its pumps (the executable calls through it).
+// the ScenarioStarted dance. The input manager is called unchecked (see
+// FIX UIFocusNoInputManager).
 void Run(ScenarioClass const * scenario);
 
 // (?) The dialog's procedure (0x65F710, a __stdcall DLGPROC):
 // UI::StandardWndProc first, its answer when nonzero. WM_COMMAND from the
 // control 0x423 (GetDlgCtrlID of lParam) with the notification 0 stores
 // 0x423 through the dialog's value; 0x497 sends Text to the control 0x6E7
-// (message 0x4B2). Otherwise 0. Deliberate guard: no value, no store.
+// (message 0x4B2). Otherwise 0. The value is stored through unchecked
+// (see FIX RestateAnswerNull).
 std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The briefing's text the dialog shows (0xB04CA0, a string table
@@ -157,8 +158,8 @@ namespace ChatDialog {
 // WOL::Run_Modal_Dialog on it (unused 0, foreground and shown) with
 // Service while the LAN lobby's dialog (0xC2, NetShare::Lobby_Dialog) is
 // open, else with UI::Updated; the pump again, the input lock back to the
-// scenario's and the sidebar redrawn. Deliberate guard as in
-// RestateDialog::Run.
+// scenario's and the sidebar redrawn. The input manager unchecked, as in
+// RestateDialog::Run (see FIX UIFocusNoInputManager).
 void Run();
 
 // (?) The wait's idle work while the lobby dialog is open (0x77D820, not

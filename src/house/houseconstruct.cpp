@@ -11,6 +11,7 @@
 #include "object/pointerexpirednotification.h"
 #include "platform/storage.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
@@ -341,19 +342,30 @@ HouseClass::HouseClass(HouseTypeClass * type)
 		std::strncpy(name, type->ID, 0x14);
 		name[0x14] = 0;
 		std::memcpy(PlainName, name, 21);
-		// wcscpy (0x7CA489) of the type's UIName (+0x60). Deliberate
-		// change: at most 20 characters and the terminator (the original
-		// copies on into ColorSchemeIndex and what follows), and a null
-		// UIName copies as the empty string.
+		// wcscpy (0x7CA489) of the type's UIName (+0x60): a name over 20
+		// characters copies on into ColorSchemeIndex and what follows.
 		WideChar const * const source = type->UIName;
-		int length = 0;
-		if (source != nullptr) {
-			while (length < 20 && source[length] != 0) {
-				UIName[length] = source[length];
-				++length;
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseUINameUnbounded: the executable copies the type's
+			// UIName unbounded (past the 21 units into ColorSchemeIndex and
+			// what follows) and through a null one (a fault); this copies at
+			// most 20 characters and the terminator, a null UIName as the
+			// empty string.
+			int length = 0;
+			if (source != nullptr) {
+				while (length < 20 && source[length] != 0) {
+					UIName[length] = source[length];
+					++length;
+				}
+			}
+			UIName[length] = 0;
+		} else {
+			WideChar * const target = UIName; // +0x1602A
+			int i = 0;
+			while ((target[i] = source[i]) != 0) {
+				++i;
 			}
 		}
-		UIName[length] = 0;
 	}
 	std::memset(ThreatPosedEstimates, 0, sizeof ThreatPosedEstimates); // again
 	AltAllies |= 1u << (ArrayIndex & 31); // +0x1D8; the shift count is taken mod 32 (shl)
@@ -405,14 +417,22 @@ HouseClass::HouseClass(HouseTypeClass * type)
 	// (operator new(0x34), 0x4A0870; the point takes a reference of its
 	// own), keeps it in unknown_1607C, asks it for IConnectionPoint (its
 	// first reference) and lists that in WaypointPath (AddItem in line);
-	// then lets go of its IUnknown (slot 2). Deliberate guard: a point
-	// that could not be made is not called through (the original faults).
+	// then lets go of its IUnknown (slot 2). A point that could not be
+	// made (operator new answering null; the construction tests it) is
+	// called through.
 	void * unknown = nullptr;
 	HouseClass::QueryInterface(Platform::UnknownId, &unknown);
 	auto * const container = static_cast<AbstractClass *>(unknown);
 	ConnectionPointClass * const point = new (std::nothrow) ConnectionPointClass(HousePointId, container);
 	unknown_1607C = point;
-	if (point != nullptr) {
+	bool made = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseConnectionPointNotMade: the executable calls
+		// QueryInterface (slot 0) through a point that could not be made
+		// (a fault); this lists none then.
+		made = point != nullptr;
+	}
+	if (made) {
 		void * connected = nullptr;
 		point->QueryInterface(ConnectionPointId, &connected); // slot 0
 		WaypointPath.AddItem(static_cast<IConnectionPoint *>(connected));

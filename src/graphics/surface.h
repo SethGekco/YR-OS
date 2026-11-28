@@ -428,9 +428,9 @@ public:
 	// rx^2 ry (division toward zero) until ry^2-steps reach the rx^2-steps
 	// (that last point not drawn), then the left and right points through
 	// SetPixel and the region near the sides from (rx, 0) the same way.
-	// Answers Unlock's answer (slot 24). Deliberate guard: without a
-	// pointer from Lock, or for a point outside the surface's memory (the
-	// original writes there), the words are not written.
+	// Answers Unlock's answer (slot 24). The words are written unchecked,
+	// through a null pointer from Lock or outside the surface's memory
+	// (FIX EllipseNullLock and EllipseSurfaceBound in the body skip them).
 	bool DrawEllipse(int xOffset, int yOffset, int radiusX, int radiusY, RectangleStruct clip, unsigned color) override;
 
 	// (?) A filled circle of `radius` around (x, y): the midpoint
@@ -565,9 +565,9 @@ public:
 	// DirectDraw makes it, and its description gives the bytes per pixel
 	// (bit count + 7 >> 3) and IsInVideoRam (caps bit 0x4000). A failed
 	// creation leaves VideoSurfacePtr null; a failed allocation of the
-	// description leaves it null too. Deliberate change: without a
-	// DirectDraw object (Platform::DirectDraw null; the original calls
-	// through it) no surface is made.
+	// description leaves it null too. Without a DirectDraw object
+	// (Platform::DirectDraw null) it calls through null (FIX
+	// DSurfaceNoDirectDraw in the body makes no surface then).
 	DSurface(int width, int height, bool system, bool video);
 
 	// (?) A surface still to be made: no DirectDraw surface, a zeroed
@@ -604,9 +604,9 @@ public:
 	// QuarterbrightMask and EighthbrightMask built from 0x7F, 0x3F and
 	// 0x1F per component (moved right by its right shift and left by its
 	// left one) and Drawing::ColorMode set (see drawing/drawing.h). The
-	// log lines are dropped. Deliberate change: without a DirectDraw
-	// object (the original calls through the null object) the new surface
-	// is deleted and null answered.
+	// log lines are dropped. Without a DirectDraw object it calls through
+	// null (FIX PrimaryNoDirectDraw in the body deletes the new surface and
+	// answers null then).
 	static DSurface * Create_Primary(DSurface ** backBuffer);
 
 	// Slot 0: drops the primary surface's clipper (IsAllocated set, a
@@ -699,9 +699,10 @@ public:
 	// kept: x the longer, the first pixel takes the second's old value and
 	// the other way round; with the depth also the longest, the column moves
 	// two a point while everything else moves one (every other column drawn,
-	// half the rise). Deliberate guards: no ABuffer (the original faults)
-	// is false after the Unlock; a weight times `intensity` outside 0..256
-	// is clamped to the table.
+	// half the rise). Without an ABuffer it faults, and a weight times
+	// `intensity` outside 0..256 reads around the table (FIX
+	// SubtractiveLineNoABuffer in the body answers false after the Unlock;
+	// FIX SubtractiveFalloffBound clamps the weight to the table).
 	bool DrawSubtractiveLine_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
 		ColorStruct const * color, unsigned startZ, unsigned endZ, bool writeDepth, bool red, bool green, bool blue,
 		float intensity) override;
@@ -743,8 +744,9 @@ public:
 	// a negative x or y, or when the first lock fails. The first lock
 	// (count 0) locks the DirectDraw surface (wait), keeps its description
 	// and takes the pixel pointer, bytes per pixel and IsInVideoRam from
-	// it; every lock counts. Deliberate change: without a DirectDraw
-	// surface (the original calls through null) null.
+	// it; every lock counts. Without a DirectDraw surface the first lock
+	// calls through null (FIX DSurfaceLockNoSurface in the body answers
+	// null then).
 	void * Lock(int x, int y) override;
 
 	// Slot 24: after the lost check (only with the window mode or the

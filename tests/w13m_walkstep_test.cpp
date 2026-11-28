@@ -21,12 +21,14 @@
 // noted; its Kill device kills the walker while a crate is taken).
 #include "w10a_world.h"
 #include "w14m_crateprobe.h"
+#include "w24l_standinlocomotor.h"
 
 #include "astar/astarclass.h"
 #include "game/initialvalues.h"
 #include "locomotion/walklocomotionclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "tube/tubeclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -230,6 +232,7 @@ struct Rig
 	TechnoArrayGuard Guard;
 	Strider Unit;
 	Legs Loco;
+	LentLocomotor Lent{Unit}; // the unit's own (asked for its destination): the stand-in
 };
 
 void Tidy()
@@ -664,12 +667,15 @@ void TestNext()
 		Check("tunnel: the first step's place", rig.Unit.CurrentTunnelCoords.X == Centre(6, 8).X
 			&& rig.Unit.CurrentTunnelCoords.Y == Centre(6, 8).Y);
 		CheckIs("tunnel: a quarter of the climb above the ground under it", rig.Unit.CurrentTunnelCoords.Z, level);
-		// A tube of no steps (a division fault in the original): no climb.
-		tube->FaceCount = 0;
-		rig.Loco.HeadToCoord = Zero;
-		rig.Unit.PathDirections[0] = 8;
-		rig.Loco.Movement_AI(true);
-		CheckIs("tunnel of no steps: the ground's height", rig.Unit.CurrentTunnelCoords.Z, 0);
+		// A tube of no steps: an integer divide fault in the executable; FIX
+		// LocomotorTunnelNoSteps climbs nothing.
+		if constexpr (Fixes::Enabled) {
+			tube->FaceCount = 0;
+			rig.Loco.HeadToCoord = Zero;
+			rig.Unit.PathDirections[0] = 8;
+			rig.Loco.Movement_AI(true);
+			CheckIs("tunnel of no steps: the ground's height (fix)", rig.Unit.CurrentTunnelCoords.Z, 0);
+		}
 		world.At(9, 8).Level = 0;
 		rig.Unit.TubeIndex = -1;
 		delete tube;

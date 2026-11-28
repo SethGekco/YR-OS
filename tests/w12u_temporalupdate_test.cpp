@@ -42,6 +42,19 @@ struct Passenger : FakeUnit
 };
 
 // A weapon owned by a unit whose primary weapon deals `damage`.
+// The houses of the erasing owner and of its victims: RegisterDestruction
+// (0x702D40) scores the destroyer's house and counts the loss on the
+// victim's unchecked (FIX DestroyerNoOwner, VictimNoOwner), by the
+// victim's house index (FIX KillCountHouseIndex).
+HouseClass & House_Of(int index)
+{
+	static HouseTypeClass country;
+	static HouseClass houses[2];
+	houses[index].Type = &country;
+	houses[index].ArrayIndex = index;
+	return houses[index];
+}
+
 struct Armed
 {
 	explicit Armed(int damage)
@@ -49,11 +62,13 @@ struct Armed
 		gun.Damage = damage;
 		type.Weapon[0].WeaponType = &gun;
 		owner.Type = &type;
+		owner.Owner = &House_Of(0);
 		weapon.Owner = &owner;
 	}
 	~Armed()
 	{
 		owner.Type = nullptr;
+		owner.Owner = nullptr;
 		weapon.Owner = nullptr;
 		weapon.Target = nullptr;
 		weapon.PrevTemporal = nullptr;
@@ -151,6 +166,7 @@ void TestEraseUnit(World & world)
 	targetType.Cost = 300;
 	FakeUnit target;
 	target.Type = &targetType;
+	target.Owner = &House_Of(1);
 	target.Location = CoordStruct{1892, 1842, 40};
 	a.weapon.Target = &target;
 	a.weapon.WarpRemaining = 5;
@@ -163,7 +179,10 @@ void TestEraseUnit(World & world)
 	// not place it on this test's map.)
 	Check("erased: a WarpAway animation, one loop, flags 0x600", made != nullptr && made->Type == &warp
 		&& made->LoopDelay == 0 && made->AnimFlags == 0x600u && !made->Reverse);
-	Check("erased: the owner a veteran (300 / (100 * 3))", a.owner.Veterancy.IsVeteran());
+	// The experience twice: the erase's own (300 / (100 * 3)), then the
+	// kill's through RegisterDestruction (the owner has a house, so the
+	// kill scores): 2, elite (the cap).
+	Check("erased: the owner elite (300 / (100 * 3), twice)", a.owner.Veterancy.IsElite());
 	Check("erased: the foot destroyed by the owner", target.DestroyedCalls == 1 && target.LastDestroyedBy == &a.owner);
 	CheckIs("erased: the target removed", target.UnInits, 1);
 	CheckIs("erased: the owner sent idle twice", a.owner.EnterIdles, 2);
@@ -177,6 +196,7 @@ void TestEraseUnit(World & world)
 	Armed b(9);
 	FakeUnit bunkered;
 	bunkered.Type = &targetType;
+	bunkered.Owner = &House_Of(1);
 	BuildingTypeClass bunkerType;
 	Erasable bunker;
 	bunker.Type = &bunkerType;
@@ -198,6 +218,8 @@ void TestEraseUnit(World & world)
 	bunkered.Type = nullptr;
 	bunker.Type = nullptr;
 	target.Type = nullptr;
+	bunkered.Owner = nullptr;
+	target.Owner = nullptr;
 
 	// Nothing left to erase: only the clean-up, the owner idle twice.
 	Armed c(5);
@@ -214,6 +236,7 @@ void TestEraseBuilding(World & world)
 	HouseTypeClass country;
 	HouseClass house;
 	house.Type = &country;
+	house.ArrayIndex = 1; // counted by index (FIX KillCountHouseIndex)
 	Armed a(5);
 	BuildingTypeClass type;
 	Erasable target;

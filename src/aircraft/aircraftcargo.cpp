@@ -11,6 +11,8 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "team/teamclass.h"
@@ -21,11 +23,14 @@ void AircraftClass::Drop_Off_Cargo()
 {
 	// (The executable passes "Do_MISSION_MOVE_Carryall - LAND - Dropping
 	// off cargo" to the compiled-out log, 0x4068E0.)
-	FootClass * const cargo = Passengers.RemoveFirstPassenger(); // +0x114; 0x473430
-	if (cargo == nullptr) {
-		// Deliberate change: the original writes through the null passenger
-		// (+0x8C) and faults; here nothing happens.
-		return;
+	FootClass * const cargo = Passengers.RemoveFirstPassenger(); // +0x114; 0x473430, unchecked
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftCargoNone: the executable writes OnBridge (+0x8C)
+		// through the null passenger when nobody is aboard (a fault); this
+		// does nothing then.
+		if (cargo == nullptr) {
+			return;
+		}
 	}
 	CoordStruct where = Location; // +0x9C
 	where.Z = MapClass::Instance.GetZPos(where); // 0x578080
@@ -36,17 +41,31 @@ void AircraftClass::Drop_Off_Cargo()
 		cargo->OnBridge = false;
 	}
 	// The cargo's locomotor (+0x674) is replaced by a new one of its type's
-	// class (0x41C250 into a holder, then the holder's assignment). The
-	// original raises a COM error (0x7DC720 with E_POINTER) for a cargo
-	// without one, for a failure other than E_NOINTERFACE, and for a holder
-	// left empty before the link; here those steps are skipped and the
-	// cargo may be left without a locomotor.
-	if (cargo->Locomotor != nullptr) {
+	// class (0x41C250 into a holder, then the holder's assignment). A COM
+	// error is raised (0x7DC720) for a cargo without one (E_POINTER), for
+	// a creation failure other than E_NOINTERFACE (its HRESULT), and for a
+	// holder left empty before the link (E_POINTER).
+	if (cargo->Locomotor == nullptr) {
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftCargoNoLocomotor: the executable raises a COM
+			// error (0x7DC720, the game ends) for a cargo without a
+			// locomotor, for a failed creation of the new one other than
+			// E_NOINTERFACE and for a holder still empty at the link; this
+			// skips those steps (the cargo may be left without one).
+		} else {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
+	} else {
 		cargo->Locomotor->Release(); // slot 2
 	}
 	cargo->Locomotor = nullptr;
 	LocomotionClass * made = nullptr;
-	LocomotionClass::CreateInstance(&made, &cargo->GetTechnoType()->Locomotor, nullptr, 7); // slot 33; +0x34C
+	long const created = LocomotionClass::CreateInstance(&made, &cargo->GetTechnoType()->Locomotor, nullptr, 7); // slot 33; +0x34C
+	if constexpr (!Fixes::Enabled) {
+		if (static_cast<int>(created) < 0 && created != static_cast<long>(0x80004002u)) { // E_NOINTERFACE
+			ComSupport::Issue_Error(created);
+		}
+	}
 	LocomotionClass * const old = cargo->Locomotor;
 	if (old != made) {
 		cargo->Locomotor = made;
@@ -60,7 +79,15 @@ void AircraftClass::Drop_Off_Cargo()
 	if (made != nullptr) {
 		made->Release();
 	}
-	if (cargo->Locomotor != nullptr) {
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftCargoNoLocomotor (as above): no link without one.
+		if (cargo->Locomotor != nullptr) {
+			cargo->Locomotor->Link_To_Object(cargo);
+		}
+	} else {
+		if (cargo->Locomotor == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
 		cargo->Locomotor->Link_To_Object(cargo); // ILocomotion slot 3
 	}
 	if (!cargo->Unlimbo(where, static_cast<DirType>(0))) { // slot 54

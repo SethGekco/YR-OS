@@ -4,6 +4,7 @@
 
 #include "techno/technoclass.h"
 
+#include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
 #include "building/buildingclass.h"
@@ -70,41 +71,63 @@ int Worth(TechnoClass const * self, HouseClass const * killer, int cost)
 	return cost;
 }
 
-// The type of `earner` when it is Trainable (+0xC8E), else null.
-// Deliberate guard: a missing type is not Trainable.
+// The type of `earner` when it is Trainable (+0xC8E), else null. The
+// type is read unchecked (see FIX DestroyerNoType in RegisterDestruction).
 TechnoTypeClass * Trainable_Type(TechnoClass const * earner)
 {
 	TechnoTypeClass * const type = earner->GetTechnoType(); // slot 33
-	return type != nullptr && type->Trainable ? type : nullptr;
+	if constexpr (Fixes::Enabled) {
+		if (type == nullptr) {
+			return nullptr; // FIX DestroyerNoType
+		}
+	}
+	return type->Trainable ? type : nullptr;
 }
 
-// One more in counter `index` of a per-house table of 20. Deliberate
-// guard: an index outside the table is not counted (the original writes
-// next to it).
+// One more in counter `index` of a per-house table of 20, unchecked: an
+// index outside the table writes next to it (see FIX KillCountHouseIndex
+// in RegisterDestruction).
 void Count_Of_House(int (&table)[20], int index)
 {
-	if (index >= 0 && index < 20) {
-		++table[index];
+	if constexpr (Fixes::Enabled) {
+		if (index < 0 || index >= 20) {
+			return; // FIX KillCountHouseIndex
+		}
 	}
+	++(&table[0])[index]; // unchecked
+}
+
+// Whether the victim's owner is counted: always (through null without
+// one) unless the FIX VictimNoOwner (see RegisterDestruction) skips a
+// missing owner.
+bool Has_Owner(HouseClass const * owner)
+{
+	if constexpr (Fixes::Enabled) {
+		return owner != nullptr; // FIX VictimNoOwner
+	}
+	return true;
 }
 
 // The statistics of a death: the killed types of `scorer` (with a culprit,
 // when the type scores) and the counts of the victim's owner, by kind.
 // The original's cases fall through with a "counted" flag; with the type
 // read again for each, exactly the kind's own counter takes the death.
-// Deliberate guard: an owner or a scorer that is missing is not counted
-// (the original writes through the null pointer).
+// The owner and the scorer are written through unchecked (see FIX
+// VictimNoOwner and FIX DestroyerNoOwner in RegisterDestruction).
 void Count_Death(TechnoClass * self, bool culprit, HouseClass * scorer)
 {
 	HouseClass * const owner = self->Owner; // +0x21C
-	bool const scores = culprit && scorer != nullptr && !self->GetTechnoType()->DontScore; // +0xC9F
+	bool scores = culprit && !self->GetTechnoType()->DontScore; // +0xC9F
+	if constexpr (Fixes::Enabled) {
+		scores = scores && scorer != nullptr; // FIX DestroyerNoOwner
+	}
 	switch (self->WhatAmI()) { // slot 11
 	case AbstractType::Building: {
 		BuildingClass * const building = static_cast<BuildingClass *>(self);
 		if (self->GetTechnoType()->Insignificant) { // +0x232
 			return;
 		}
-		if (building->OwnerCountryIndex != -1 && owner != nullptr) { // +0x53C
+		if (building->OwnerCountryIndex != -1 && Has_Owner(owner)) { // +0x53C
 			++owner->TotalKilledBuildings; // +0x5488
 		}
 		if (scores) {
@@ -128,7 +151,7 @@ void Count_Death(TechnoClass * self, bool culprit, HouseClass * scorer)
 			scorer->KilledUnitTypes.IncrementUnitCount(static_cast<UnitClass *>(self)->Type->ArrayIndex); // +0x3358; +0x6C4
 		}
 	units:
-		if (owner != nullptr) {
+		if (Has_Owner(owner)) {
 			++owner->TotalKilledUnits; // +0x5434
 		}
 		if (scores) {
@@ -148,11 +171,15 @@ void Count_Death(TechnoClass * self, bool culprit, HouseClass * scorer)
 // gamemd 0x702D40 TechnoClass::RegisterDestruction(TechnoClass *)
 void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 {
-	// Deliberate guard: an object without a type does nothing (the
-	// original calls through the null pointer).
+	// The type is asked unchecked.
 	TechnoTypeClass const * const type = GetTechnoType(); // slot 33
-	if (type == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX RegisterDestructionNoType: the executable asks the type for
+		// the cost unchecked (through null without one); this does
+		// nothing then.
+		if (type == nullptr) {
+			return;
+		}
 	}
 	int cost = type->GetActualCost(Owner); // slot 33 of the type; +0x21C
 	Raise_Death_Events(this, destroyer != nullptr);
@@ -160,8 +187,22 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 		return;
 	}
 	HouseClass * const scorer = destroyer != nullptr ? destroyer->Owner : nullptr;
-	// Deliberate guard: a destroyer without an owner scores nothing.
-	if (scorer != nullptr) {
+	// FIX DestroyerNoOwner: the executable scores a destroyer's owner
+	// unchecked (writing through null without one); this scores nothing
+	// for a destroyer without an owner (the loss is still counted).
+	// FIX VictimNoOwner: the executable counts the loss and the last
+	// attacker on the victim's owner unchecked; this skips a missing owner.
+	// FIX DestroyerNoType: the executable asks the destroyer's (its
+	// transport's, its spawner's) type unchecked; this takes no type as
+	// not Trainable and not a missile.
+	// FIX KillCountHouseIndex: the executable counts the death by house at
+	// any index (past the twenty counted houses into the fields behind the
+	// arrays); this counts only the twenty.
+	bool scored = destroyer != nullptr;
+	if constexpr (Fixes::Enabled) {
+		scored = scorer != nullptr;
+	}
+	if (scored) {
 		cost = Worth(this, scorer, cost);
 		TechnoClass * const transport = destroyer->Transporter; // +0x11C
 		TechnoTypeClass * earnerType = nullptr;
@@ -170,26 +211,34 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 			transport->Veterancy.Add(earnerType->GetActualCost(Owner), cost); // 0x74FF50
 		} else if ((earnerType = Trainable_Type(destroyer)) != nullptr) {
 			destroyer->Veterancy.Add(earnerType->GetActualCost(Owner), cost);
-		} else if (destroyer->GetTechnoType() != nullptr && destroyer->GetTechnoType()->MissileSpawn) { // +0xD68
+		} else if ((!Fixes::Enabled || destroyer->GetTechnoType() != nullptr) // FIX DestroyerNoType
+			&& destroyer->GetTechnoType()->MissileSpawn) { // +0xD68
 			TechnoClass * const spawner = destroyer->SpawnOwner; // +0x2D4
 			if (spawner != nullptr && (earnerType = Trainable_Type(spawner)) != nullptr) {
 				spawner->Veterancy.Add(earnerType->GetActualCost(Owner), cost);
 			}
 		} else if (destroyer->CanOccupyFire() && destroyer->WhatAmI() == AbstractType::Building) { // slot 256, slot 11
-			// The firing occupant's own Type (+0x6C0), Trainable or not.
-			// Deliberate guard: an index outside the occupants (the
-			// original reads past them) or an occupant without a type earns
-			// nothing.
+			// The firing occupant's own Type (+0x6C0), Trainable or not,
+			// read unchecked.
 			BuildingClass * const garrison = static_cast<BuildingClass *>(destroyer);
 			int const index = garrison->FiringOccupantIndex; // +0x69C
-			if (index >= 0 && index < garrison->Occupants.Count) { // +0x688
-				InfantryClass * const occupant = garrison->Occupants.Items[index];
-				if (occupant != nullptr && occupant->Type != nullptr) {
-					occupant->Veterancy.Add(occupant->Type->GetActualCost(Owner), cost);
+			if constexpr (Fixes::Enabled) {
+				// FIX FiringOccupantBound: the executable reads the firing
+				// occupant at FiringOccupantIndex unchecked (past the
+				// occupants: garbage C++ cannot reproduce; the default reads
+				// past them) and its type unchecked; this earns nothing then.
+				if (index >= 0 && index < garrison->Occupants.Count) { // +0x688
+					InfantryClass * const occupant = garrison->Occupants.Items[index];
+					if (occupant != nullptr && occupant->Type != nullptr) {
+						occupant->Veterancy.Add(occupant->Type->GetActualCost(Owner), cost);
+					}
 				}
+			} else {
+				InfantryClass * const occupant = garrison->Occupants.Items[index];
+				occupant->Veterancy.Add(occupant->Type->GetActualCost(Owner), cost);
 			}
 		}
-		if (Owner != nullptr) {
+		if (Has_Owner(Owner)) {
 			Owner->WhoLastHurtMe = destroyer->GetOwningHouseIndex(); // +0x548C; slot 14
 		}
 		scorer->PointTotal += cost; // +0x54E8
@@ -201,14 +250,20 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 void TechnoClass::RegisterKill(HouseClass * destroyer)
 {
 	TechnoTypeClass const * const type = GetTechnoType(); // slot 33
-	if (type == nullptr) {
-		return; // deliberate guard, as in RegisterDestruction
+	if constexpr (Fixes::Enabled) {
+		// FIX RegisterKillNoType: the executable asks the type for the
+		// cost unchecked (through null without one); this does nothing
+		// then. FIX VictimNoOwner and FIX KillCountHouseIndex (as in
+		// RegisterDestruction) apply here too.
+		if (type == nullptr) {
+			return;
+		}
 	}
 	int cost = type->GetActualCost(Owner);
 	Raise_Death_Events(this, destroyer != nullptr);
 	if (destroyer != nullptr) {
 		cost = Worth(this, destroyer, cost);
-		if (Owner != nullptr) {
+		if (Has_Owner(Owner)) {
 			Owner->WhoLastHurtMe = destroyer->ArrayIndex; // +0x548C; +0x30
 		}
 		destroyer->PointTotal += cost; // +0x54E8

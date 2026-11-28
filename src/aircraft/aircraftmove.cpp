@@ -11,7 +11,9 @@
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/comerror.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
@@ -42,20 +44,10 @@ int Delay(AircraftClass const * aircraft)
 	return delay + ScenarioClass::Instance->Random.RandomRanged(0, 2); // +0x218; 0x65C7E0
 }
 
-// Deliberate change (both functions): the original raises a COM error
-// (0x7DC720 with E_POINTER) for a missing locomotor (+0x674); here it
-// does not move.
-bool Moving(AircraftClass const * aircraft)
-{
-	return aircraft->Locomotor != nullptr && aircraft->Locomotor->Is_Moving(); // ILocomotion slot 4
-}
-
-void TellMoveTo(AircraftClass * aircraft, CoordStruct const & where)
-{
-	if (aircraft->Locomotor != nullptr) {
-		aircraft->Locomotor->Move_To(where); // ILocomotion slot 17
-	}
-}
+// Whether the locomotor moves (ILocomotion slot 4), and the locomotor told
+// to move (slot 17), for both missions: defined below Mission_Move.
+bool Moving(AircraftClass const * aircraft);
+void TellMoveTo(AircraftClass * aircraft, CoordStruct const & where);
 
 } // namespace
 
@@ -95,11 +87,17 @@ int AircraftClass::Mission_Move()
 				near = Math::Length(apart) < 0x100; // 0x41C380
 			}
 			if (near) {
-				// Deliberate change: a missing path does nothing (the
-				// original calls into it). The player and the path are read
-				// again for the second call.
+				// The player and the path are read again for the second
+				// call; a missing path is called into.
 				WaypointPathClass * const path = HouseClass::CurrentPlayer->PlanningPaths[PlanningPathIdx]; // 0xA83D4C, +0x210
-				if (path != nullptr) {
+				bool click = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX AircraftMoveNoPath: the executable asks a missing
+					// planning path for its waypoints (through null); this
+					// does nothing then.
+					click = path != nullptr;
+				}
+				if (click) {
 					WaypointClass * const waypoint = path->GetWaypoint(WaypointIndex); // +0x686 (signed); 0x763980
 					ClickWaypoint(path->GetWaypointAfter(waypoint)); // 0x763BA0; 0x4DC8C0
 				}
@@ -140,6 +138,43 @@ int AircraftClass::Mission_Move()
 	}
 	return Delay(this);
 }
+
+namespace {
+
+// A missing locomotor (+0x674) raises E_POINTER (0x7DC720) at each ask,
+// in both missions.
+bool Moving(AircraftClass const * aircraft)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftMoveNoLocomotor: the executable raises E_POINTER
+		// (0x7DC720, the game ends) for a missing locomotor in Mission_Move
+		// and Mission_Move_Carryall; this counts it as not moving, not
+		// told to move and of status 0.
+		if (aircraft->Locomotor == nullptr) {
+			return false;
+		}
+	}
+	if (aircraft->Locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
+	return aircraft->Locomotor->Is_Moving(); // ILocomotion slot 4
+}
+
+void TellMoveTo(AircraftClass * aircraft, CoordStruct const & where)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftMoveNoLocomotor (as above).
+		if (aircraft->Locomotor == nullptr) {
+			return;
+		}
+	}
+	if (aircraft->Locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
+	aircraft->Locomotor->Move_To(where); // ILocomotion slot 17
+}
+
+} // namespace
 
 // gamemd 0x416D50 AircraftClass::Mission_Move_Carryall() (?)
 int AircraftClass::Mission_Move_Carryall()
@@ -208,27 +243,39 @@ int AircraftClass::Mission_Move_Carryall()
 			MissionStatus = 0;
 			return 1;
 		}
-		// Deliberate change: no locomotor answers status 0 (see Moving).
-		if (Locomotor != nullptr && Locomotor->Get_Status() == 1) { // ILocomotion slot 36
-			Debug::Log("Do_MISSION_MOVE_Carryall - FLY_TO_LZ - Begin landing\n");
-			if (Destination != nullptr && Destination->WhatAmI() == AbstractType::Unit) {
-				// Both cells from the raw Location (+0x9C), not slot 18.
-				CoordStruct const & target = static_cast<ObjectClass *>(Destination)->Location;
-				CellStruct const there = CellOf(target.X, target.Y);
-				CellStruct const here = CellOf(Location.X, Location.Y);
-				if (there.X != here.X || there.Y != here.Y) {
-					MissionStatus = 0;
-					Debug::Log("Do_MISSION_MOVE_Carryall - FLY_TO_LZ - Target moved\n");
-					return 1;
+		{
+			// A missing locomotor raises E_POINTER (see Moving).
+			int status = 0;
+			if constexpr (Fixes::Enabled) {
+				// FIX AircraftMoveNoLocomotor (as in Moving): status 0.
+				status = Locomotor != nullptr ? Locomotor->Get_Status() : 0;
+			} else {
+				if (Locomotor == nullptr) {
+					ComSupport::Issue_Error(ComSupport::PointerError);
 				}
+				status = Locomotor->Get_Status(); // ILocomotion slot 36
 			}
-			IsCarryallNotLanding = false; // +0x6D4
+			if (status == 1) {
+				Debug::Log("Do_MISSION_MOVE_Carryall - FLY_TO_LZ - Begin landing\n");
+				if (Destination != nullptr && Destination->WhatAmI() == AbstractType::Unit) {
+					// Both cells from the raw Location (+0x9C), not slot 18.
+					CoordStruct const & target = static_cast<ObjectClass *>(Destination)->Location;
+					CellStruct const there = CellOf(target.X, target.Y);
+					CellStruct const here = CellOf(Location.X, Location.Y);
+					if (there.X != here.X || there.Y != here.Y) {
+						MissionStatus = 0;
+						Debug::Log("Do_MISSION_MOVE_Carryall - FLY_TO_LZ - Target moved\n");
+						return 1;
+					}
+				}
+				IsCarryallNotLanding = false; // +0x6D4
+			}
+			if (!Moving(this)) {
+				Debug::Log("Do_MISSION_MOVE_Carryall - FLY_TO_LZ - Stopped moving\n");
+				MissionStatus = 3;
+			}
+			return 1;
 		}
-		if (!Moving(this)) {
-			Debug::Log("Do_MISSION_MOVE_Carryall - FLY_TO_LZ - Stopped moving\n");
-			MissionStatus = 3;
-		}
-		return 1;
 	case 3: {
 		Debug::Log("Do_MISSION_MOVE_Carryall - LAND\n");
 		if (Passengers.GetFirstPassenger() != nullptr) { // +0x118

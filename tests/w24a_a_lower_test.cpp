@@ -27,6 +27,7 @@
 #include "house/enumconnectionpointsclass.h"
 #include "platform/com.h"
 #include "platform/gdi.h"
+#include "runtime/comerror.h"
 #include "runtime/comholder.h"
 #include "runtime/crc.h"
 #include "runtime/fixes.h"
@@ -122,9 +123,15 @@ void TestHolder()
 	Check("holder: empty", ComHolder::Is_Null(&held, 0));
 	held = &value;
 	Check("holder: holding", !ComHolder::Is_Null(&held, 0));
-	Check("holder: a nonzero null only compared", !ComHolder::Is_Null(&held, 1));
-	held = nullptr;
-	Check("holder: a nonzero null, empty", ComHolder::Is_Null(&held, 7));
+	// A nonzero `null` raises E_POINTER (0x7DC720) before the compare: the
+	// throw is caught here.
+	long raised = 0;
+	try {
+		(void)ComHolder::Is_Null(&held, 1);
+	} catch (ComSupport::ComError const & error) {
+		raised = error.Result;
+	}
+	Check("holder: a nonzero null raises E_POINTER", raised == ComSupport::PointerError);
 }
 
 int deletedObjects = 0;

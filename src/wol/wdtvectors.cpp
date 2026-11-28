@@ -19,9 +19,10 @@ P * New_Items(int capacity)
 	return new (std::nothrow) P[static_cast<std::size_t>(capacity)];
 }
 
-// The items made in a caller's buffer. Deliberate change: the executable
-// writes the count into the buffer's first word and makes the items after
-// it; here the buffer is typed and the items fill it (no caller passes one).
+// The items made in a caller's buffer. Modelling: the executable writes
+// the count into the buffer's first word (new[]'s cookie) and makes the
+// items after it; here the buffer is typed and the items fill it. No caller
+// passes a buffer, so nothing can see the difference.
 template<class P>
 P * Make_Items_In(int capacity, P * items)
 {

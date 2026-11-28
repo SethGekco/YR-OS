@@ -1,5 +1,6 @@
 #include "game/typeselecting.h"
 
+#include "runtime/fixes.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "core/basicstructures.h"
@@ -598,8 +599,15 @@ void FormatMessage(WideChar * out, WideChar const * format, ...)
 // gamemd 0x731D90 Game::NavigationMessage(WideChar *, WideChar const *) (?)
 void NavigationMessage(WideChar * out, WideChar const * label)
 {
-	// Deliberate guard: a null CommandSelection reads as empty.
-	if (CommandSelection == nullptr || CommandSelection->Count == 0 || label == nullptr) { // 0xB0FE6C, +0x10
+	// CommandSelection is read unchecked.
+	bool empty = false;
+	if constexpr (Fixes::Enabled) {
+		// FIX NavMessageNoSelection: the executable reads
+		// CommandSelection's Count unchecked (through null after
+		// DeleteCommandSelection); this reads a null one as empty.
+		empty = CommandSelection == nullptr;
+	}
+	if (empty || CommandSelection->Count == 0 || label == nullptr) { // 0xB0FE6C, +0x10
 		CopyBounded(out, 256, StringTable::LoadString("MSG:NavEmpty", nullptr, UICommandsSource, 0x3FE)); // 0x8455DC
 		return;
 	}
@@ -684,10 +692,16 @@ void Navigate(NavigationKind const & kind, bool shiftUp)
 			TacticalClass::Instance->UnselectAll();
 		}
 	}
-	// Deliberate guard: a null CommandSelection (DeleteCommandSelection
-	// ran since) reads as empty; the original reads through it.
+	// CommandSelection is read unchecked (through null when
+	// DeleteCommandSelection ran since; see FIX NavigateNoSelection in
+	// HealthNav).
 	DynamicVectorClass<ObjectClass *> * const list = CommandSelection;
-	int const listed = list != nullptr ? list->Count : 0; // read once
+	int listed = 0;
+	if constexpr (Fixes::Enabled) {
+		listed = list != nullptr ? list->Count : 0; // FIX NavigateNoSelection
+	} else {
+		listed = list->Count; // read once
+	}
 	for (int i = 0; i < listed; ++i) {
 		ObjectClass * const object = list->Items[i];
 		if (kind.Level(object) == level) {
@@ -745,6 +759,9 @@ void HealthNav(bool shiftUp)
 	NavigationKind const kind{3, LastHealthLevel, HealthLevel,
 		{"MSG:Critical", "MSG:HeavilyDamaged", "MSG:Healthy"}, // 0x845638, 0x845624, 0x845618
 		{0x644, 0x646, 0x648}, 0x62F};
+	// FIX NavigateNoSelection: the executable reads CommandSelection
+	// unchecked (through null when DeleteCommandSelection ran since); this
+	// reads a null one as empty (VeterancyNav too).
 	Navigate(kind, shiftUp);
 }
 

@@ -16,6 +16,7 @@
 #include "mission/missioncontrolclass.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
@@ -179,9 +180,15 @@ void BuildingClass::Place(bool captured)
 				LightSource = GameNew<LightSourceClass>(where.X, where.Y, where.Z, Type->LightVisibility, // +0xE30
 					Type->LightIntensity, Type->LightRedTint, Type->LightGreenTint, Type->LightBlueTint); // +0xE38..+0xE40
 			}
-			// Deliberate change: a failed allocation activates nothing (the
-			// executable calls through null).
-			if (LightSource != nullptr) {
+			// Activated unchecked: a failed allocation is called through.
+			bool lit = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX PlaceLightAllocFailed: the executable activates a light
+				// source whose allocation failed (a call through null); this
+				// activates nothing then.
+				lit = LightSource != nullptr;
+			}
+			if (lit) {
 				LightSource->Activate(false); // 0x554A60 with 0
 			}
 		}
@@ -218,11 +225,19 @@ void BuildingClass::Place(bool captured)
 		if (index != -1) {
 			// SuperClass::Array at the type's index (the first house's
 			// superweapons come first, one per type in order): its type's
-			// AuxBuilding must be one the owner has working. Deliberate
-			// change: an index past the array counts as no AuxBuilding
-			// (the executable reads past it).
+			// AuxBuilding must be one the owner has working. The index is
+			// not checked against the array (past it the executable reads
+			// whatever follows).
 			BuildingTypeClass const * aux = nullptr;
-			if (index < SuperClass::Array.Count) { // 0xA83CBC
+			bool inside = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX PlaceSuperWeaponIndexBound: the executable reads the
+				// superweapon at the type's index past the end of
+				// SuperClass::Array (garbage C++ cannot reproduce); this
+				// counts an index past it as no AuxBuilding.
+				inside = index < SuperClass::Array.Count; // 0xA83CBC
+			}
+			if (inside) {
 				aux = SuperClass::Array.Items[index]->Type->AuxBuilding; // +0x28; +0xC8
 			}
 			if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0) { // +0x5550; +0xDF8
@@ -316,10 +331,16 @@ void BuildingClass::Place(bool captured)
 	// A helicopter pad comes with its aircraft.
 	if (!RulesClass::Instance->SeparateAircraft && Type->HoverPad && !captured) { // +0x17E8; +0x154E
 		++Unsorted::ScenarioInit;
-		// Deliberate change: an empty PadAircraft list makes nothing (the
-		// executable reads its first entry regardless).
+		// The list's first entry is read regardless of its count.
 		DynamicVectorClass<AircraftTypeClass *> const & pads = RulesClass::Instance->PadAircraft; // +0xB58
-		AircraftClass * const aircraft = pads.Count > 0 ? GameNew<AircraftClass>(pads.Items[0], Owner) : nullptr; // operator new(0x6D8), 0x413D20
+		bool listed = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX PadAircraftEmptyList: the executable reads the first entry
+			// of an empty PadAircraft list (+0xB5C, its storage or null);
+			// this makes no aircraft then.
+			listed = pads.Count > 0;
+		}
+		AircraftClass * const aircraft = listed ? GameNew<AircraftClass>(pads.Items[0], Owner) : nullptr; // operator new(0x6D8), 0x413D20
 		if (aircraft != nullptr) {
 			aircraft->SetHeight(0); // slot 115
 			int const pose = AircraftClass::GetPoseDir();

@@ -6,6 +6,7 @@
 #include "drawing/drawing.h"
 #include "graphics/abuffer.h"
 #include "graphics/zbuffer.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 
 #include <cmath>
@@ -95,10 +96,13 @@ bool DSurface::DrawBlendedLine_AZ(Surface * surface, RectangleStruct const * cli
 	if (intensity < 8) {
 		return false;
 	}
-	// Deliberate guard: the original calls through a null surface (a
-	// fault); nothing is drawn.
-	if (surface == nullptr) {
-		return false;
+	// The surface is not checked: a null one is called through (a fault).
+	if constexpr (Fixes::Enabled) {
+		// FIX BlendedLineNoSurface: the executable calls GetRect through a
+		// null surface (a fault); this draws nothing then.
+		if (surface == nullptr) {
+			return false;
+		}
 	}
 	RectangleStruct whole;
 	RectangleStruct area;
@@ -142,11 +146,14 @@ bool DSurface::DrawBlendedLine_AZ(Surface * surface, RectangleStruct const * cli
 	}
 	unsigned short * depth =
 		static_cast<unsigned short *>(zbuffer->GetBuffer(from.X, from.Y - zbuffer->Bounds.Y)); // 0x7BD130
-	ABuffer * const abuffer = ABuffer::Instance; // 0x87E8A4
-	// Deliberate guard: the original reads through a null ABuffer (a
-	// fault); false, the surface left locked as without a ZBuffer.
-	if (abuffer == nullptr) {
-		return false;
+	ABuffer * const abuffer = ABuffer::Instance; // 0x87E8A4, unchecked
+	if constexpr (Fixes::Enabled) {
+		// FIX BlendedLineNoABuffer: the executable reads the ABuffer's
+		// bounds through a null ABuffer::Instance (a fault); this answers
+		// false, the surface left locked as without a ZBuffer.
+		if (abuffer == nullptr) {
+			return false;
+		}
 	}
 	unsigned short * alpha =
 		static_cast<unsigned short *>(abuffer->GetBuffer(from.X, from.Y - abuffer->Bounds.Y)); // 0x4114B0
@@ -356,9 +363,10 @@ void WalkAlphaLine(Surface * surface, Point2D const & from, Point2D const & to, 
 	}
 }
 
-// Deliberate guard of the alpha-only lines: a point whose word is outside
-// the locked DirectDraw surface's memory (Height rows of the description's
-// pitch from the locked pixels; the original writes there) is not written.
+// The fixes' bound of the alpha-only lines (DrawDashedLine_, DrawLine_):
+// whether a point's word is inside the locked DirectDraw surface's memory
+// (Height rows of the description's pitch from the locked pixels). The
+// executable writes every point, inside or not.
 bool InsideSurface(DSurface const & surface, std::uintptr_t pixel)
 {
 	auto const base = reinterpret_cast<std::uintptr_t>(surface.Buffer);
@@ -392,9 +400,14 @@ int DSurface::DrawDashedLine_(Point2D const * start, Point2D const * end, int co
 		offset = (length + offset) % 16; // srem: a negative sum stays negative
 		step = -1;
 	}
-	ABuffer * const abuffer = ABuffer::Instance; // 0x87E8A4
-	if (abuffer == nullptr) {
-		return offset; // deliberate guard: the original reads through null
+	ABuffer * const abuffer = ABuffer::Instance; // 0x87E8A4, unchecked
+	if constexpr (Fixes::Enabled) {
+		// FIX DashedLineNoABuffer: the executable reads the ABuffer's
+		// bounds through a null ABuffer::Instance (a fault); this answers
+		// the offset, nothing drawn.
+		if (abuffer == nullptr) {
+			return offset;
+		}
 	}
 	auto * alpha = static_cast<unsigned short *>(abuffer->GetBuffer(from.X, from.Y - abuffer->Bounds.Y)); // 0x4114B0
 	int rowWords = abuffer->Width; // +0x28
@@ -414,7 +427,14 @@ int DSurface::DrawDashedLine_(Point2D const * start, Point2D const * end, int co
 			if (offset >= 16) {
 				offset -= 16;
 			}
-			if (pattern[offset] && (unknown ? *word == 0 : *word != 0) && InsideSurface(*this, at)) {
+			bool inside = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX DashedLineSurfaceBound: the executable writes a point
+				// whose word is outside the locked surface's memory; this
+				// leaves such a point alone.
+				inside = InsideSurface(*this, at);
+			}
+			if (pattern[offset] && (unknown ? *word == 0 : *word != 0) && inside) {
 				*reinterpret_cast<unsigned short *>(at) = value;
 			}
 			offset += step;
@@ -440,9 +460,13 @@ bool DSurface::DrawLine_(Point2D const * start, Point2D const * end, int color, 
 	if (from.X > to.X) {
 		std::swap(from, to);
 	}
-	ABuffer * const abuffer = ABuffer::Instance; // 0x87E8A4
-	if (abuffer == nullptr) {
-		return false; // deliberate guard: the original reads through null
+	ABuffer * const abuffer = ABuffer::Instance; // 0x87E8A4, unchecked
+	if constexpr (Fixes::Enabled) {
+		// FIX AlphaLineNoABuffer: the executable reads the ABuffer's bounds
+		// through a null ABuffer::Instance (a fault); this answers false.
+		if (abuffer == nullptr) {
+			return false;
+		}
 	}
 	auto * alpha = static_cast<unsigned short *>(abuffer->GetBuffer(from.X, from.Y - abuffer->Bounds.Y)); // 0x4114B0
 	int rowWords = abuffer->Width; // +0x28
@@ -456,7 +480,14 @@ bool DSurface::DrawLine_(Point2D const * start, Point2D const * end, int color, 
 	auto const value = static_cast<unsigned short>(color);
 	WalkAlphaLine(this, from, to, pixel, alpha, rowWords, abuffer,
 		[&](std::uintptr_t at, unsigned short const * word) {
-			if ((unknown ? *word == 0 : *word != 0) && InsideSurface(*this, at)) {
+			bool inside = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX AlphaLineSurfaceBound: the executable writes a point
+				// whose word is outside the locked surface's memory; this
+				// leaves such a point alone.
+				inside = InsideSurface(*this, at);
+			}
+			if ((unknown ? *word == 0 : *word != 0) && inside) {
 				*reinterpret_cast<unsigned short *>(at) = value;
 			}
 		});
@@ -817,10 +848,15 @@ bool DrawDepthLine(DSurface & surface, RectangleStruct const * clip, Point2D con
 	line.Depth = static_cast<unsigned short *>(zbuffer->GetBuffer(from.X, from.Y - zbuffer->Bounds.Y)); // 0x7BD130
 	ABuffer * const abuffer = ABuffer::Instance; // 0x87E8A4
 	if (withAlpha) {
-		// Deliberate guard: the original reads through a null ABuffer (a
-		// fault); false, the surface left locked as without a ZBuffer.
-		if (abuffer == nullptr) {
-			return false;
+		if constexpr (Fixes::Enabled) {
+			// FIX DepthLineNoABuffer: the executable's DrawLineColor_AZ
+			// (0x4BFD30) and DrawRGBMultiplyingLine_AZ (0x4BDF00) read the
+			// ABuffer's bounds through a null ABuffer::Instance (a fault);
+			// this answers false, the surface left locked as without a
+			// ZBuffer.
+			if (abuffer == nullptr) {
+				return false;
+			}
 		}
 		line.Alpha = static_cast<unsigned short *>(abuffer->GetBuffer(from.X, from.Y - abuffer->Bounds.Y)); // 0x4114B0
 	}
@@ -983,13 +1019,11 @@ void Fill_Subtractive_Falloff()
 }
 
 // The falloff index of a line weight (0..256) times `intensity` (fild;
-// fmuls; _ftol). Deliberate guard: the original indexes the table (and
-// 256 minus the index) unchecked; an intensity outside 0..1 is clamped to
-// the table instead.
+// fmuls; _ftol). The table (and 256 minus the index) is indexed with it
+// unchecked: an intensity outside 0..1 reads around the table.
 int FalloffIndex(int weight, float intensity)
 {
-	int const index = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(weight), static_cast<double>(intensity)));
-	return index < 0 ? 0 : (index > 256 ? 256 : index);
+	return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(weight), static_cast<double>(intensity)));
 }
 
 // One pixel of the subtractive line: each channel whose flag is set
@@ -1052,12 +1086,15 @@ bool DSurface::DrawSubtractiveLine_AZ(RectangleStruct const * clip, Point2D cons
 		return false;
 	}
 	auto * depth = static_cast<unsigned short *>(zbuffer->GetBuffer(from.X, from.Y - zbuffer->Bounds.Y)); // 0x7BD130
-	ABuffer * const abuffer = ABuffer::Instance; // 0x87E8A4
-	if (abuffer == nullptr) {
-		// Deliberate guard: the original reads through a null ABuffer (a
-		// fault); false after the Unlock, as without a ZBuffer.
-		Unlock();
-		return false;
+	ABuffer * const abuffer = ABuffer::Instance; // 0x87E8A4, unchecked
+	if constexpr (Fixes::Enabled) {
+		// FIX SubtractiveLineNoABuffer: the executable reads the ABuffer's
+		// bounds through a null ABuffer::Instance (a fault); this answers
+		// false after the Unlock, as without a ZBuffer.
+		if (abuffer == nullptr) {
+			Unlock();
+			return false;
+		}
 	}
 	// Unlike the other depth lines, the alpha word's x is taken off the
 	// ABuffer's corner too.
@@ -1109,8 +1146,16 @@ bool DSurface::DrawSubtractiveLine_AZ(RectangleStruct const * clip, Point2D cons
 		if (weight == 0) {
 			return;
 		}
-		int const nearIndex = FalloffIndex(near, intensity);
-		int const farIndex = FalloffIndex(far, intensity);
+		int nearIndex = FalloffIndex(near, intensity);
+		int farIndex = FalloffIndex(far, intensity);
+		if constexpr (Fixes::Enabled) {
+			// FIX SubtractiveFalloffBound: the executable indexes the
+			// falloff table (and 256 minus the index) unchecked, so an
+			// intensity outside 0..1 reads around it; this clamps the index
+			// to the table.
+			nearIndex = nearIndex < 0 ? 0 : (nearIndex > 256 ? 256 : nearIndex);
+			farIndex = farIndex < 0 ? 0 : (farIndex > 256 ? 256 : farIndex);
+		}
 		auto * const firstWord = reinterpret_cast<unsigned short *>(first);
 		auto * const secondWord = reinterpret_cast<unsigned short *>(second);
 		unsigned short const firstOld = *firstWord;

@@ -14,6 +14,7 @@
 #include "movie/movie.h"
 #include "platform/mouse.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "shell/gamewindow.h"
 #include "ui/wwmouseclass.h"
 
@@ -257,8 +258,9 @@ void TestFunc3C()
 	mouse.func_3C(&target, false);
 	Check("no Buffer58", mouse.Rect2.Width == 0 && background.Copies.empty());
 	mouse.Buffer58 = &kept58;
-	// Hidden, not captured, the mouse's own surface, no sidebar surface:
-	// nothing.
+	// Hidden, not captured, the mouse's own surface, no sidebar surface
+	// (FIX WWMouseKeepNoSidebar: the executable reads through null, so only
+	// the fixed build is asked that one): nothing.
 	size_t const before = kept58.Copies.size();
 	mouse.RefCount = -1;
 	mouse.func_3C(&target, false);
@@ -269,7 +271,9 @@ void TestFunc3C()
 	mouse.func_3C(&own, false);
 	mouse.func_3C(nullptr, false);
 	DSurface::Sidebar = nullptr;
-	mouse.func_3C(&target, false);
+	if constexpr (Fixes::Enabled) {
+		mouse.func_3C(&target, false);
+	}
 	Check("nothing", kept58.Copies.size() == before && mouse.Rect2.Width == 0);
 
 	GameOptionsClass::Instance.SidebarMode = savedMode;

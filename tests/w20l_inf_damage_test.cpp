@@ -25,6 +25,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "types/warheadtypeclass.h"
 
@@ -352,12 +353,16 @@ int main()
 	kill(&enemy);
 	Check("InfDeath 5: the second animation type", MadeOnly(anims, &second) && soldier.UnInits == 1);
 	DropAnims(anims, destroyed);
-	AnimTypeClass::Array.Count = 1;
-	ready();
-	warhead.InfDeath = 5;
-	kill(&enemy);
-	Check("InfDeath 5, one type: nothing made, uninit", Made(anims).empty() && soldier.UnInits == 1);
-	AnimTypeClass::Array.Count = 2;
+	// With one type the executable reads past the list; FIX
+	// InfantryDeathAnimBound makes nothing.
+	if constexpr (Fixes::Enabled) {
+		AnimTypeClass::Array.Count = 1;
+		ready();
+		warhead.InfDeath = 5;
+		kill(&enemy);
+		Check("InfDeath 5, one type: nothing made, uninit (fix)", Made(anims).empty() && soldier.UnInits == 1);
+		AnimTypeClass::Array.Count = 2;
+	}
 	// A laser fence attacker makes it 5 whatever the warhead says.
 	BuildingTypeClass fenceType;
 	fenceType.LaserFence = true;
@@ -396,13 +401,18 @@ int main()
 	DropAnims(anims, destroyed);
 
 	// Parachuting: 8 lets the virus out (its animation made and deleted
-	// again), then every death is an explosion.
-	ready();
-	soldier.SequenceAnim = Sequence::Paradrop;
-	warhead.InfDeath = 8;
-	kill(&enemy);
-	Check("paradrop, InfDeath 8: the virus gone again, an explosion", MadeOnly(anims, &explode) && soldier.UnInits == 1);
-	DropAnims(anims, destroyed);
+	// again), then every death is an explosion. The test has no particle
+	// system: the executable spawns the particle through null; FIX
+	// InfantryVirusUnchecked lets none out.
+	if constexpr (Fixes::Enabled) {
+		ready();
+		soldier.SequenceAnim = Sequence::Paradrop;
+		warhead.InfDeath = 8;
+		kill(&enemy);
+		Check("paradrop, InfDeath 8: the virus gone again, an explosion (fix)", MadeOnly(anims, &explode)
+			&& soldier.UnInits == 1);
+		DropAnims(anims, destroyed);
+	}
 	ready();
 	soldier.SequenceAnim = Sequence::Paradrop;
 	warhead.InfDeath = 1;
@@ -446,11 +456,13 @@ int main()
 	kill(&enemy);
 	Check("NotHuman: Die1, no explosion, stays", soldier.LastAnimPlayed == Sequence::Die1 && Made(anims).empty()
 		&& soldier.UnInits == 0);
-	ready();
-	warhead.InfDeath = 8;
-	kill(&enemy);
-	Check("NotHuman, InfDeath 8: Die1, the virus gone again", soldier.LastAnimPlayed == Sequence::Die1
-		&& Made(anims).empty() && soldier.UnInits == 0);
+	if constexpr (Fixes::Enabled) { // no particle system: as for the paradrop
+		ready();
+		warhead.InfDeath = 8;
+		kill(&enemy);
+		Check("NotHuman, InfDeath 8: Die1, the virus gone again (fix)", soldier.LastAnimPlayed == Sequence::Die1
+			&& Made(anims).empty() && soldier.UnInits == 0);
+	}
 	type->NotHuman = false;
 
 	// A jumpjet soldier and a crawling cyborg explode.
@@ -562,9 +574,7 @@ int main()
 	Check("mutation beside a building: Die2", soldier.LastAnimPlayed == Sequence::Die2 && Made(anims).empty()
 		&& soldier.OccupationMarks == 0);
 	world->At(5, 5).FirstObject = nullptr;
-	hut.Type = nullptr;
-	hut.Owner = nullptr;
-	hut.InLimbo = true;
+	Retire(hut); // a type left: every pointer announced reaches its PointerExpired
 	// Unwalkable ground on a bridge has room.
 	GroundType::Array[static_cast<int>(LandType::Clear)].Cost[0] = 0.0f;
 	ready();
@@ -619,9 +629,7 @@ int main()
 	enemy.Type = nullptr;
 	enemy.Owner = nullptr;
 	enemy.InLimbo = true;
-	fence.Type = nullptr;
-	fence.Owner = nullptr;
-	fence.InLimbo = true;
+	Retire(fence); // a type left: every pointer announced reaches its PointerExpired
 	world->Reset();
 	if (failures == 0) {
 		std::printf("w20l_inf_damage: all passed\n");

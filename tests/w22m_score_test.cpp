@@ -17,6 +17,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "mpgamemode/mpscore.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
@@ -228,8 +229,8 @@ void TestTable()
 	Check("defeated: never raised", session.Scores[1].Score[0] == 77);
 }
 
-// Ten standing houses: the table stops at eight lines (the executable
-// writes on past it; see the definition).
+// Ten standing houses: the executable writes on past the eight-line
+// table; with the fix it stops at eight lines (run only then).
 void TestFull()
 {
 	world.Reset();
@@ -250,9 +251,9 @@ void TestFull()
 	HouseClass::ArrayCount = 10;
 	HouseClass::Observer = nullptr;
 	MPScore::Fill_Score_Table();
-	Check("full: eight lines", session.ScoreCount == 8);
-	Check("full: the eighth house is the survivor", session.ScoreSurvivor == 7);
-	Check("full: the eighth line is house 7", session.Scores[7].Color == 7);
+	Check("full: eight lines (fix)", session.ScoreCount == 8);
+	Check("full: the eighth house is the survivor (fix)", session.ScoreSurvivor == 7);
+	Check("full: the eighth line is house 7 (fix)", session.Scores[7].Color == 7);
 	HouseClass::ArrayItems = savedItems;
 	HouseClass::ArrayCount = savedCount;
 	HouseClass::Observer = savedObserver;
@@ -269,7 +270,9 @@ int main()
 	TestGlobals();
 	TestTime();
 	TestTable();
-	TestFull();
+	if constexpr (Fixes::Enabled) {
+		TestFull();
+	}
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

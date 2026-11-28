@@ -280,9 +280,10 @@ extern bool AllowModeToggle; // 0xA8ED63
 // 0x832C0C[i & 7]; each group of four bytes a, b, c, d is mixed (byte
 // arithmetic: c2 = 2c, x = (c2 ^ a*a) * a, d2 = d*d, y = ((d2 ^ 2b) + x)
 // * c, z = x + y; then a*a ^ y, c2 ^ y, 2b ^ z, d2 ^ z); the CRC of the
-// result is the code. Deliberate change: a byte at 0x80 or above counts as
-// not printable (the executable's isgraph indexes its table with the
-// sign-extended byte, reading the runtime's data before it); and a
-// 127-character text's pad end mark lands inside a larger buffer (the
-// executable writes it one byte past its 128). Named by behavior.
+// result is the code. Kept: isgraph of the sign-extended byte (FIX
+// CmdLineCodeGraphBound: for a byte at 0x80 or above the executable reads
+// the runtime's data before its table); and for a text of 125 or more
+// characters the pad end mark is written one byte past the 128, over the
+// executable's return address (FIX CmdLineCodePadBound: a larger buffer).
+// Named by behavior.
 int Command_Line_Code(char const * text);

@@ -33,6 +33,7 @@
 #include "layer/logicclass.h"
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "side/sideclass.h"
 #include "target/targetindex.h"
@@ -695,12 +696,19 @@ void TestRestartBase()
 	power.ArrayIndex = 12;
 	BuildingTypeClass * buildPower[1] = {&power};
 	LentArray<BuildingTypeClass *> lentPower(world.Rules.BuildPower, buildPower, 1);
-	// No plan yet: one is made, as in a running game.
+	// No plan yet: one is made, as in a running game. (An order of one
+	// entry: the executable copies three words of it, garbage past the
+	// first; the plan is made only with the fix HouseBaseOrderFirstThree,
+	// and put there first without it.)
 	Unsorted::ScenarioInit = 1;
+	if constexpr (!Fixes::Enabled) {
+		a.Base.BaseNodes.AddItem(BaseNodeClass{12, CellStruct{0, 0}, false, 0});
+	}
 	a.RestartBaseAtConYard();
 	Check("restart: the yard's cell is the spawn cell and the centre", a.BaseSpawnCell.X == 6 && a.BaseSpawnCell.Y == 7
 		&& a.Base.Center.X == 6 && a.Base.Center.Y == 7);
-	Check("restart: a plan is made, its first node at the yard", a.Base.BaseNodes.Count == 1
+	Check(Fixes::Enabled ? "restart: a plan is made, its first node at the yard (fix)"
+			: "restart: the plan put there, its first node at the yard", a.Base.BaseNodes.Count == 1
 		&& a.Base.BaseNodes.Items[0].BuildingTypeIndex == 12 && a.Base.BaseNodes.Items[0].MapCoords.X == 6
 		&& a.Base.BaseNodes.Items[0].MapCoords.Y == 7 && Unsorted::ScenarioInit == 1);
 	Unsorted::ScenarioInit = 0;

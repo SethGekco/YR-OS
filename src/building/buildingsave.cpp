@@ -15,6 +15,7 @@
 #include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "target/targetindex.h"
 #include "trigger/triggerimage.h"
@@ -62,29 +63,11 @@ long Write_List(IStream * stream, DynamicVectorClass<InfantryClass *> const & li
 // constructor left empty: the count into `count`, each word into `item`
 // (neither is cleared first: a short read leaves the word before) and
 // appended (DynamicVectorClass::AddItem inlined; a word that does not fit
-// is dropped); then the first `count` entries are swizzled. Deliberate
-// guard: the original swizzles `count` entries also when some were
-// dropped (past the list's end); only those in the list here.
+// is dropped); then the first `count` entries are swizzled, also when some
+// were dropped (past the list's end). (Defined after Load, the function
+// its fix is listed under.)
 long Read_List(IStream * stream, DynamicVectorClass<InfantryClass *> & list, unsigned char (&count)[4],
-	unsigned char (&item)[4])
-{
-	long result = stream->Read(count, 4, nullptr); // slot 3 (+0x0C)
-	if (static_cast<int>(result) < 0) {
-		return result;
-	}
-	int const total = static_cast<int>(Word(count));
-	for (int i = 0; i < total; ++i) {
-		result = stream->Read(item, 4, nullptr);
-		if (static_cast<int>(result) < 0) {
-			return result;
-		}
-		list.AddItem(TriggerImage::FromId<InfantryClass>(Word(item)));
-	}
-	for (int i = 0; i < total && i < list.Count; ++i) {
-		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&list.Items[i])); // 0xB0C110; 0x6CF240
-	}
-	return 0;
-}
+	unsigned char (&item)[4]);
 
 // DynamicVectorClass::Remove inlined: the first entry equal to `object`
 // (FindItemIndex, slot 4) goes, the entries after it moving down.
@@ -218,6 +201,39 @@ long BuildingClass::Load(IStream * stream)
 	return result;
 }
 
+namespace {
+
+long Read_List(IStream * stream, DynamicVectorClass<InfantryClass *> & list, unsigned char (&count)[4],
+	unsigned char (&item)[4])
+{
+	long result = stream->Read(count, 4, nullptr); // slot 3 (+0x0C)
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	int const total = static_cast<int>(Word(count));
+	for (int i = 0; i < total; ++i) {
+		result = stream->Read(item, 4, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		list.AddItem(TriggerImage::FromId<InfantryClass>(Word(item)));
+	}
+	int swizzled = total;
+	if constexpr (Fixes::Enabled) {
+		// FIX LoadListSwizzlePastEnd: the executable swizzles `count`
+		// entries also when some were dropped, registering words past the
+		// list's end (heap the swizzle manager later writes); this swizzles
+		// only those in the list.
+		swizzled = total < list.Count ? total : list.Count;
+	}
+	for (int i = 0; i < swizzled; ++i) {
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&list.Items[i])); // 0xB0C110; 0x6CF240
+	}
+	return 0;
+}
+
+} // namespace
+
 // gamemd 0x454190 BuildingClass::Save(IStream *, BOOL)
 long BuildingClass::Save(IStream * stream, int clearDirty)
 {
@@ -255,12 +271,19 @@ void BuildingClass::PointerExpired(AbstractClass * object, bool removed)
 	if (LightSource == object) { // +0x614
 		LightSource = nullptr;
 	}
-	// Deliberate guard for the next two: the original reads the type's
-	// names and flag through a null type.
-	if (Anims[static_cast<int>(BuildingAnimSlot::Production)] == object && Type != nullptr) { // +0x57C
+	// The next two read the type's names and its Grinding flag as it is.
+	bool typed = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX PointerExpiredNoType: the executable reads the type's names
+		// and Grinding flag (+0x16AD, asked of every pointer announced)
+		// through a null type (a read near address 0, a fault); this skips
+		// the two for a building without one.
+		typed = Type != nullptr;
+	}
+	if (Anims[static_cast<int>(BuildingAnimSlot::Production)] == object && typed) { // +0x57C
 		Play_By_Health(*this, BuildingAnimSlot::Idle); // +0x1414, +0x1424
 	}
-	if (Type != nullptr && Type->Grinding // +0x16AD
+	if (typed && Type->Grinding // +0x16AD
 		&& Anims[static_cast<int>(BuildingAnimSlot::Special)] == object) { // +0x584
 		Play_By_Health(*this, BuildingAnimSlot::Active); // +0x1018, +0x1028
 	}
@@ -346,10 +369,14 @@ void BuildingClass::AnimationExpired(AnimClass * anim)
 		}
 	}
 	Anims[slot] = nullptr;
-	// Deliberate guard: the cases below read the type's flags and names
-	// through a null type in the original.
-	if (Type == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX AnimationExpiredNoType: the executable reads the type's flags
+		// and names through a null type for the cases below (a read near
+		// address 0, a fault); this plays nothing for a building without
+		// one.
+		if (Type == nullptr) {
+			return;
+		}
 	}
 	switch (static_cast<BuildingAnimSlot>(slot)) {
 	case BuildingAnimSlot::Special:

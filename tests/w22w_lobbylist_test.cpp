@@ -39,6 +39,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 #include "runtime/dictionary.h"
 #include "runtime/wstring.h"
+#include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
 #include "ui/netshare.h"
@@ -246,7 +247,14 @@ void TestDialogs()
 		WOL::Refresh_Lobby_Lists(0, false);
 		Check("chat dialog: the lobby not refreshed", list.Resets == 0 && list.Redraws.empty());
 	}
-	// A setup dialog over the lobby: its rows refreshed without full.
+	// A setup dialog over the lobby: its rows refreshed without full. The
+	// rows are closed (the executable reads an empty row's null node when
+	// it refreshes the rows).
+	NodeNameType shut{};
+	NetShare::ClosedSlot = &shut;
+	for (NodeNameType *& row : SessionClass::Instance.PlayerRowNodes) {
+		row = &shut;
+	}
 	for (int value : {0xC2, 0xC9, 0xBC, 0xBD}) {
 		W22wUsers::Scope list;
 		UI::DialogCount = 0;
@@ -258,6 +266,10 @@ void TestDialogs()
 		std::string const what = "setup dialog " + std::to_string(value) + ": its rows, not the lobby";
 		Check(what.c_str(), std::strcmp(NetShare::OldOptionsText, "seen") == 0 && list.Resets == 0);
 	}
+	for (NodeNameType *& row : SessionClass::Instance.PlayerRowNodes) {
+		row = nullptr;
+	}
+	NetShare::ClosedSlot = nullptr;
 	// The buddy dialog: its list first (Refresh_Buddy_List: no buddies,
 	// the buddy list's redraw off and on), then its user list.
 	{

@@ -15,6 +15,8 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "super/lightningstorm.h"
 #include "tactical/tacticalclass.h"
@@ -22,16 +24,12 @@
 namespace {
 
 // The motion frame of `type`'s main voxel at `stage`: the stage modulo the
-// motion data's frame count (+0xB4, +0x08; a signed division). Deliberate
-// change: without motion data or frames (a null read and a division by
-// zero in the executable) frame 0.
+// motion data's frame count (+0xB4, +0x08; a signed division), read
+// unchecked: without motion data a null read, without frames a divide
+// fault.
 int MotionFrame(ObjectTypeClass const * type, int stage)
 {
-	MotLib const * const motion = type->MainVoxel.HVA;
-	if (motion == nullptr || motion->FrameCount == 0) {
-		return 0;
-	}
-	return stage % static_cast<int>(motion->FrameCount);
+	return stage % static_cast<int>(type->MainVoxel.HVA->FrameCount);
 }
 
 // The cell flag bits DrawIt tests.
@@ -47,10 +45,15 @@ void AircraftClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 	// The drawing and the height changes go through non-const slots.
 	AircraftClass * const self = const_cast<AircraftClass *>(this);
 
-	// Deliberate change: without a locomotor the executable raises
-	// E_POINTER (0x7DC720) at its first call on it; nothing is drawn here.
-	if (Locomotor == nullptr) { // +0x674
-		return;
+	// Without a locomotor (+0x674) the executable raises E_POINTER
+	// (0x7DC720) at its first call on it.
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftDrawNoLocomotor: the executable raises E_POINTER
+		// (0x7DC720, the game ends) at its first call on a missing
+		// locomotor; this draws nothing then.
+		if (Locomotor == nullptr) {
+			return;
+		}
 	}
 
 	// Under fog of war (a window, not Armageddon mode): an aircraft whose
@@ -59,6 +62,9 @@ void AircraftClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 	// height (its Z is overwritten by Location's before the test).
 	if (!Unsorted::ArmageddonMode && Game::hWnd != nullptr // 0xA8ED6B; 0xB73550
 		&& (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::FogOfWar)) != 0) { // 0xA8B230; +0x00
+		if (Locomotor == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
 		CoordStruct const heading = Locomotor->Head_To_Coord(); // ILocomotion slot 6
 		CoordStruct const ahead{heading.X, heading.Y, Location.Z}; // +0x9C
 		if (MapClass::Instance.IsLocationFogged(ahead) && MapClass::Instance.IsLocationFogged(Location) // 0x5865E0
@@ -69,18 +75,39 @@ void AircraftClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 
 	// The motion frame of the type the player sees: the disguise (slot 51,
 	// asked against allies) when not clearly visible to the player (slot
-	// 272). Deliberate change: without a disguise (a null read in the
-	// executable) the own type's.
+	// 272), unchecked: without a disguise the motion data is read through
+	// null.
 	ObjectTypeClass const * art = Type; // +0x6C4
 	if (!IsClearlyVisibleTo(HouseClass::CurrentPlayer)) { // 0xA83D4C
-		if (ObjectTypeClass const * const disguise = GetDisguise(true)) {
+		ObjectTypeClass const * const disguise = GetDisguise(true);
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftDrawNoDisguise: the executable reads the motion
+			// data of a null disguise (a fault); this keeps the own type.
+			if (disguise != nullptr) {
+				art = disguise;
+			}
+		} else {
 			art = disguise;
 		}
 	}
-	int const frame = MotionFrame(art, WalkedFramesSoFar); // +0x538
+	int frame = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftDrawNoMotion: the executable reads the frame count
+		// through null motion data and divides by a count of 0 (faults);
+		// this takes motion frame 0 for them.
+		MotLib const * const motion = art->MainVoxel.HVA;
+		if (motion != nullptr && motion->FrameCount != 0) {
+			frame = MotionFrame(art, WalkedFramesSoFar);
+		}
+	} else {
+		frame = MotionFrame(art, WalkedFramesSoFar); // +0x538
+	}
 
 	// The point: `location` moved by the locomotor's draw point. A
 	// Carryall's cargo is drawn there first.
+	if (Locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
 	Point2D const drawOffset = Locomotor->Draw_Point(); // ILocomotion slot 11
 	Point2D const point{location->X + drawOffset.X, location->Y + drawOffset.Y};
 	if (Passengers.FirstPassenger != nullptr && Type->Carryall) { // +0x118; +0xDFC

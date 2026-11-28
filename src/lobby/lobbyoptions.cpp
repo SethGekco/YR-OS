@@ -12,10 +12,10 @@
 #include "ipx/nullmodemclass.h"
 #include "lobby/lobbypackets.h"
 #include "mapseed/rmgcells.h"
-#include "pending/seams_lobby.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/refcountptr.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
@@ -33,6 +33,7 @@
 #include "ui/ui.h"
 #include "wol/accept.h"
 #include "wol/lists.h"
+#include "wol/playerrows.h"
 #include "wol/wdt.h"
 
 #include <cstring>
@@ -82,7 +83,7 @@ void NetShare::Withdraw_Accept()
 	if (mark == 1) {
 		if (WOL::Chat != nullptr) {
 			Wstring const own(nullptr);
-			Seam::WOL_Set_User_Accepted(&own, 0); // 0x77E900
+			WOL::Set_User_Accepted(&own, 0); // 0x77E900
 		} else {
 			Set_Accepted(nullptr, 0); // 0x5DBE20
 		}
@@ -101,25 +102,6 @@ void NetShare::Withdraw_Accept()
 	}
 	Repaint_Accept_Button();
 }
-
-unsigned NetShare::LadderOptionsStandIn = 0;
-
-namespace {
-
-// The ladder rules' option switches (+0x3C) through the `requires` guard
-// (a template, so the branch without the member is discarded).
-template<class T>
-unsigned Allowed_Options(T const * rules)
-{
-	if constexpr (requires { rules->AllowedOptions; }) {
-		return rules->AllowedOptions; // +0x3C
-	} else {
-		(void)rules;
-		return NetShare::LadderOptionsStandIn;
-	}
-}
-
-} // namespace
 
 // gamemd 0x5DF180 NetShare::Options_Dialog_Proc(HWND, unsigned int, unsigned int, long) (?)
 std::intptr_t NetShare::Options_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
@@ -204,12 +186,12 @@ void NetShare::Show_Game_Options(void * dialog, bool setUp)
 		RefCountPtr rules; // 0x65D430
 		if (session.GameMode == 4 && session.unknown_0C == 3) { // 0xA8B244
 			RefCountPtr found;
-			Seam::WOL_Ladder_Rules(&found, session.unknown_08); // 0x7B0390, key 0xA8B240
+			WOL::Ladder_Rules(&found, session.unknown_08); // 0x7B0390, key 0xA8B240
 			rules.Assign(found.Pointer); // 0x65D480; `found` released by 0x65D460
 		}
 		if (rules.Pointer != nullptr) {
 			unsigned const allowed =
-				Allowed_Options(static_cast<WorldDominationTour::ConflictTarget const *>(rules.Pointer)); // +0x3C
+				static_cast<WDTTerritory const *>(rules.Pointer)->unknown_3C; // +0x3C
 			Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x544), 0);
 			Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x6D4), 0);
 			if ((allowed & 0x20000) == 0) {
@@ -246,9 +228,9 @@ void NetShare::Show_Game_Options(void * dialog, bool setUp)
 	Platform::Send_Dialog_Item_Message(dialog, 0x402, 0x405, 1, money);
 	Platform::Send_Dialog_Item_Message(dialog, 0x54F, 0x405, 1, units);
 	// BM_SETCHECK with {0, 1}[the byte]: the executable indexes a two-word
-	// stack table by the byte, reading past it for a byte above 1. The
-	// switches are bools here, so the table's answer is the byte itself
-	// (deliberate change for any other byte).
+	// stack table by the byte, reading past it for a byte above 1.
+	// Modelling: the switches are bools here and hold no other byte, so
+	// the table's answer is the byte itself.
 	auto const check = [](bool on) { return static_cast<std::uintptr_t>(on ? 1 : 0); };
 	Platform::Send_Dialog_Item_Message(dialog, 0x54E, 0xF1, check(session.Config.ShortGame), 0);   // 0xA8B262
 	Platform::Send_Dialog_Item_Message(dialog, 0x69A, 0xF1, check(session.Config.SWAllowed), 0);   // 0xA8B263
@@ -332,9 +314,16 @@ void NetShare::Fetch_Preview(void * dialog)
 		bool here = false;
 		if (Find_Scenario_File(session.ScenarioFilename, session.unknown_8CC, session.unknown_8AA,
 				session.unknown_8D0, false)) {
-			char name[0x1C0]; // the executable's stack buffer (0x1C8 bytes from +0x40)
-			std::strncpy(name, session.ScenarioFilename, sizeof(name) - 1); // strcpy in line; bounded (deliberate)
-			name[sizeof(name) - 1] = 0;
+			char name[0x1C8]; // the executable's stack buffer (0x1C8 bytes from +0x40)
+			if constexpr (Fixes::Enabled) {
+				// FIX LobbyFetchNameBound: the executable strcpy's the
+				// scenario's name (up to 0x201 characters) into the 0x1C8
+				// bytes unbounded; this cuts it there.
+				std::strncpy(name, session.ScenarioFilename, sizeof(name) - 1);
+				name[sizeof(name) - 1] = 0;
+			} else {
+				std::strcpy(name, session.ScenarioFilename); // strcpy in line, unbounded
+			}
 			for (char * c = name; *c != 0; ++c) { // _strupr 0x7DCFC4
 				if (*c >= 'a' && *c <= 'z') {
 					*c = static_cast<char>(*c - 'a' + 'A');

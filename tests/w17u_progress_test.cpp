@@ -21,6 +21,7 @@
 // VERIFIES 0x643AE0
 // VERIFIES 0x643C50
 // VERIFIES 0x6BA580
+#include "runtime/fixes.h"
 #include "bitfont/bitfont.h"
 #include "color/colorscheme.h"
 #include "convert/colorscheme.h"
@@ -145,9 +146,13 @@ std::intptr_t Repaint(void * window, unsigned message, std::uintptr_t, std::intp
 	return 0;
 }
 
-int ClientRect(void *, LTRBStruct *)
+int ClientRect(void *, LTRBStruct * rect)
 {
 	++clientRects;
+	// A zero rectangle written: UI::GetDisplayRect reads it whatever the
+	// answer (the stack's words in the executable, see FIX
+	// UIDisplayRectOrigin).
+	*rect = LTRBStruct{};
 	return 0; // nothing copied on
 }
 
@@ -483,12 +488,15 @@ void TestBar(World & w)
 	screen.DrawBar(0, 0, 1.0, &w.Hidden, nullptr);
 	Check("bar: no scheme, DarkRed", World::Outline(w.HiddenFake, 0, 0, 16, 7, DarkRed) && w.Count(DarkRed) == 42);
 	Check("bar: no scheme, the button palette", w.OneRun(w.HiddenFake, 3, 3, 10, w.Button));
-	// No "DarkRed" either: no outline (deliberate guard), the bar drawn.
-	w.List[2]->ID = nullptr;
-	w.Clear();
-	screen.DrawBar(0, 0, 1.0, &w.Hidden, nullptr);
-	Check("bar: no DarkRed, no outline", w.Count(DarkRed) == 0 && w.OneRun(w.HiddenFake, 3, 3, 10, w.Button));
-	w.List[2]->ID = darkRedName;
+	// No "DarkRed" either: no outline (FIX ProgressBarNoScheme; the default
+	// build reads the colour through the null scheme), the bar drawn.
+	if constexpr (Fixes::Enabled) {
+		w.List[2]->ID = nullptr;
+		w.Clear();
+		screen.DrawBar(0, 0, 1.0, &w.Hidden, nullptr);
+		Check("bar: no DarkRed, no outline", w.Count(DarkRed) == 0 && w.OneRun(w.HiddenFake, 3, 3, 10, w.Button));
+		w.List[2]->ID = darkRedName;
+	}
 
 	// Without field_71 no outline; a share of 0 draws no frame.
 	w.Clear();
@@ -780,16 +788,19 @@ void TestBlit()
 		set += pixel != 0;
 	}
 	Check("blit: nothing else", set == 5 && dest.LockLevel == 0 && source.LockLevel == 0);
-	// Partly outside: only the pixels inside written (deliberate guard).
-	Word cornerPixels[24] = {};
-	BSurface corner(6, 4, 2, cornerPixels);
-	RectangleStruct const late{4, 3, 0, 0};
-	PCX::Instance.BlitToSurface(&late, &corner, &source, 0x7777);
-	set = 0;
-	for (Word pixel : cornerPixels) {
-		set += pixel != 0;
+	// Partly outside: only the pixels inside written (FIX PCXBlitBound; the
+	// default build writes past the surface).
+	if constexpr (Fixes::Enabled) {
+		Word cornerPixels[24] = {};
+		BSurface corner(6, 4, 2, cornerPixels);
+		RectangleStruct const late{4, 3, 0, 0};
+		PCX::Instance.BlitToSurface(&late, &corner, &source, 0x7777);
+		set = 0;
+		for (Word pixel : cornerPixels) {
+			set += pixel != 0;
+		}
+		Check("blit: cut at the edge", set == 2 && cornerPixels[3 * 6 + 4] == 1 && cornerPixels[3 * 6 + 5] == 2);
 	}
-	Check("blit: cut at the edge", set == 2 && cornerPixels[3 * 6 + 4] == 1 && cornerPixels[3 * 6 + 5] == 2);
 	// A lock failing: false; the destination unlocked when only the
 	// source's fails.
 	NoLock broken;

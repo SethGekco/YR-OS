@@ -34,6 +34,7 @@
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/indexclass.h"
 #include "scenario/scenarioclass.h"
 #include "super/lightningstorm.h"
@@ -338,9 +339,10 @@ void TestDraw(ShapeSpy::Spy & spy)
 	Frames(type, 5);
 	plane->WalkedFramesSoFar = 12;
 
-	// The type the player sees: a disguise's frame count (3: 12 % 3 = 0);
-	// without a disguise the own type's (deliberate); without motion
-	// frames frame 0 (deliberate).
+	// The type the player sees: a disguise's frame count (3: 12 % 3 = 0).
+	// FIX AircraftDrawNoDisguise: without a disguise the own type's; FIX
+	// AircraftDrawNoMotion: without motion frames frame 0 (the executable
+	// reads through null and divides by zero).
 	type->VoxelShadowCache.Add_Index(0, &picture);
 	plane->Visible = false;
 	plane->Disguise = other;
@@ -348,13 +350,17 @@ void TestDraw(ShapeSpy::Spy & spy)
 	Draw(spy, *plane);
 	Check("draw: the disguise's motion frames", Body(*plane, 0, 0, 333));
 	plane->Disguise = nullptr;
-	Draw(spy, *plane);
-	Check("draw: no disguise: the own type's", Body(*plane, 2, 2, 333));
+	if constexpr (Fixes::Enabled) {
+		Draw(spy, *plane);
+		Check("draw: no disguise: the own type's", Body(*plane, 2, 2, 333));
+	}
 	plane->Visible = true;
-	Frames(type, 0);
-	Draw(spy, *plane);
-	Check("draw: no motion frames: frame 0", Body(*plane, 0, 0, 333));
-	Frames(type, 5);
+	if constexpr (Fixes::Enabled) {
+		Frames(type, 0);
+		Draw(spy, *plane);
+		Check("draw: no motion frames: frame 0", Body(*plane, 0, 0, 333));
+		Frames(type, 5);
+	}
 
 	// The ambient level: the ion storm's (5), not the dominator's.
 	LightningStorm::Active = true;
@@ -447,11 +453,14 @@ void TestDraw(ShapeSpy::Spy & spy)
 	Check("draw: no fog of war: no heading asked", legs->Headings == headings + 1);
 	Game::hWnd = nullptr;
 
-	// Without a locomotor nothing at all (deliberate).
-	plane->Locomotor = nullptr;
-	Draw(spy, *plane);
-	Check("draw: no locomotor", order.empty() && spy.Count() == 0 && TacticalClass::Instance->SelectableCount == 0);
-	plane->Locomotor = legs;
+	// FIX AircraftDrawNoLocomotor: without a locomotor nothing at all (the
+	// executable raises E_POINTER).
+	if constexpr (Fixes::Enabled) {
+		plane->Locomotor = nullptr;
+		Draw(spy, *plane);
+		Check("draw: no locomotor", order.empty() && spy.Count() == 0 && TacticalClass::Instance->SelectableCount == 0);
+		plane->Locomotor = legs;
+	}
 	Check("draw: the locomotor reference released", legs->RefCount == 1);
 	plane->Locomotor = nullptr;
 	legs->Release();

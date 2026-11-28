@@ -48,6 +48,7 @@
 #include "platform/time.h"
 #include "platform/window.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "session/framecrc.h"
@@ -203,6 +204,9 @@ void Put_Int(std::vector<unsigned char> & bytes, int offset, int value)
 }
 
 NodeNameType Nodes[3] = {};
+// An empty player row's node (the game fills empty rows with placeholder
+// nodes; the executable compares a row's name through a null row).
+NodeNameType OpenRow = {};
 HouseClass * Houses[3] = {};
 
 // A font with a glyph for a .. z, the colon and the space (as
@@ -278,7 +282,7 @@ void Fresh()
 	Nodes[2].unknown_byte_83 = 0x03; // 0x1003
 	Nodes[2].unknown_byte_84 = 0x10;
 	for (NodeNameType *& row : session.PlayerRowNodes) {
-		row = nullptr;
+		row = &OpenRow;
 	}
 	session.PlayerRowNodes[0] = &Nodes[0];
 	session.PlayerRowNodes[1] = &Nodes[1];
@@ -385,9 +389,23 @@ void TestProbes()
 	Fresh();
 	Game::PortProbeTimer.TimeLeft = 0;
 	SessionClass::Instance.Ports[2] = 0;
-	SessionClass::Instance.PlayerRowNodes[1] = nullptr;
+	SessionClass::Instance.PlayerRowNodes[1] = &OpenRow;
 	Game::Service_Global_Channel();
 	Check("probes: bob without a port, ann in no row", Probes({{2, 0x1001}}) && Pumps() == 3);
+	if constexpr (Fixes::Enabled) {
+		// FIX GameRowOfNodeNullRow: empty rows (null) are passed over.
+		Fresh();
+		Game::PortProbeTimer.TimeLeft = 0;
+		SessionClass::Instance.Ports[2] = 0;
+		for (NodeNameType *& row : SessionClass::Instance.PlayerRowNodes) {
+			if (row == &OpenRow) {
+				row = nullptr;
+			}
+		}
+		SessionClass::Instance.PlayerRowNodes[1] = nullptr;
+		Game::Service_Global_Channel();
+		Check("probes (null rows): bob without a port, ann in no row", Probes({{2, 0x1001}}) && Pumps() == 3);
+	}
 
 	// The flag sends them before the countdown ends, and is cleared.
 	Fresh();
@@ -462,7 +480,7 @@ void TestProbeIn()
 	// The same port everywhere: only the time. Another computer with
 	// ann's name: nothing.
 	Fresh();
-	SessionClass::Instance.PlayerRowNodes[3] = nullptr;
+	SessionClass::Instance.PlayerRowNodes[3] = &OpenRow;
 	channel->Script.push_back({Packet(0x29, "ann"), Address(2, 0x1001)});
 	channel->Script.push_back({Packet(0x29, "ann"), Address(3, 0x7777)});
 	Game::Service_Global_Channel();

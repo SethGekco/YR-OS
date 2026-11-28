@@ -26,6 +26,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
 #include "runtime/pending.h"
@@ -473,6 +474,10 @@ void TestDeath()
 	Ready(victim, 30);
 	FakeInfantry rider;
 	rider.Owner = &fx->me;
+	// A type for its death's statistics (RegisterDestruction 0x702D40 reads
+	// it unchecked; FIX RegisterDestructionNoType).
+	static InfantryTypeClass riderType;
+	rider.Type = &riderType;
 	victim.Passengers.AddPassenger(&rider);
 	BombClass bomb;
 	FakeUnit carrier;

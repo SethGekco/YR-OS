@@ -4,17 +4,11 @@
 
 #include "audio/audiocontroller.h"
 #include "ini/cciniclass.h"
-#include "lobby/modemregistry.h"
 #include "ui/ownerdraw.h"
 #include "ui/ui.h"
 
-// The registry's modem: ModemRegistryEntry's constructor (0x5BB6E0) is
-// real since wave 22a (the lobby pass, lobby/modemregistry.cpp), so the
-// forwarder is the real call.
-void Seam::ModemRegistryEntry_Construct(ModemRegistryEntry * self, int index)
-{
-	ModemRegistry::Construct(self, index); // 0x5BB6E0
-}
+// (0x5BB6E0 ModemRegistryEntry's constructor had a forwarder here;
+// NullModemClass calls ModemRegistry::Construct directly since wave 24b.)
 
 // The sound serviced: Audio::Service (0x406F70) is real since wave 19b
 // (audio/audioservice.cpp), so the forwarder is the real call.

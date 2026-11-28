@@ -13,6 +13,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "radar/radarclass.h"
@@ -209,9 +210,10 @@ int HouseClass::Begin_Production(AbstractType kind, int index, bool naval, bool 
 		// along. (The object is read unchecked.)
 		int const buildSpeed = factory->Object->GetTechnoType()->GetBuildSpeed(); // type slot 34
 		unsigned const frames = static_cast<unsigned>(Game::Network::MaxAhead * Game::Network::RequestedFPS) / 60u; // 0xA8B550, 0xA8B558
-		// Deliberate change: a build speed of 0 leaves the stage alone
-		// (the original divides by zero).
-		if (buildSpeed != 0) {
+		// FIX HouseBeginProductionZeroSpeed: the executable divides by a
+		// build speed of 0 (an integer divide error); this leaves the stage
+		// alone then.
+		if (!Fixes::Enabled || buildSpeed != 0) {
 			int progress = static_cast<int>(frames * 54u) / buildSpeed;
 			if (progress >= 0x35) {
 				progress = 0x35;
@@ -234,10 +236,9 @@ int HouseClass::Suspend_Production(AbstractType kind, int index, bool naval)
 	if (index >= 0) {
 		TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(kind, index); // 0x48DCD0
 		if (kind == AbstractType::Building || kind == AbstractType::BuildingType) {
-			// The executable reads the BuildCat of whatever came back; an
-			// index with no type is taken as no defense here (deliberate:
-			// the original reads +0xE08 of null).
-			if (type != nullptr) {
+			// The executable reads the BuildCat of whatever came back.
+			// FIX HouseProductionNullType
+			if (!Fixes::Enabled || type != nullptr) {
 				buildCat = static_cast<BuildingTypeClass *>(type)->BuildCat; // +0xE08
 			}
 		}
@@ -281,9 +282,8 @@ int HouseClass::AbandonProduction(AbstractType kind, int index, bool naval, bool
 		// The type is looked up for every kind; only a building's is read.
 		TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(kind, index); // 0x48DCD0
 		if (kind == AbstractType::Building || kind == AbstractType::BuildingType) {
-			// An index with no type is taken as no defense (deliberate: the
-			// original reads +0xE08 of null).
-			if (type != nullptr) {
+			// FIX HouseProductionNullType
+			if (!Fixes::Enabled || type != nullptr) {
 				buildCat = static_cast<BuildingTypeClass *>(type)->BuildCat; // +0xE08
 			}
 		}

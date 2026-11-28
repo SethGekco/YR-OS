@@ -18,6 +18,7 @@
 #include "housetype/housetypeclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -122,39 +123,74 @@ void TestStartPoints()
 		slots.Starts[k] = -2;
 		slots.Allies[k] = 0;
 	}
-	slots.Countries[1] = 5;
+	// Computer slots 1 to 4 with a country: one for each house without a
+	// player (the executable writes slot 8, past the arrays, for a house
+	// with none left; the fix below).
+	for (int k = 1; k <= 4; ++k) {
+		slots.Countries[k] = 5;
+	}
 	Coop mode;
 	Check("start points: true", mode.StartingPositionsToHouseBaseCells2(true));
 	// House 0 at its recorded point; house 1: fewer points taken (1) than
 	// human houses (2), a random human spot, the free one (1); house 2: the
 	// first free point from the spots (2); house 4: 3; houses 5 and 6: the
-	// count (quirk kept), past the cells (their spawn cells left alone).
+	// count (quirk kept), past the cells (the executable reads the word
+	// past the list, within its storage here: a garbage cell; with the fix
+	// their spawn cells are left alone).
 	Check("start points: the cells", Same(h[0].BaseSpawnCell, startCells[0]) && Same(h[1].BaseSpawnCell, startCells[1])
 		&& Same(h[2].BaseSpawnCell, startCells[2]) && Same(h[4].BaseSpawnCell, startCells[3]));
-	Check("start points: the passive house and those past the cells untouched", Same(h[3].BaseSpawnCell, CellStruct{77, 77})
-		&& Same(h[5].BaseSpawnCell, CellStruct{77, 77}) && Same(h[6].BaseSpawnCell, CellStruct{77, 77}));
+	Check("start points: the passive house untouched", Same(h[3].BaseSpawnCell, CellStruct{77, 77}));
+	if constexpr (Fixes::Enabled) {
+		Check("start points: those past the cells untouched (fix)", Same(h[5].BaseSpawnCell, CellStruct{77, 77})
+			&& Same(h[6].BaseSpawnCell, CellStruct{77, 77}));
+	}
 	Check("start points: recorded", scenario.HouseIndices[0] == 0 && scenario.HouseIndices[1] == 1
 		&& scenario.HouseIndices[2] == 2 && scenario.HouseIndices[3] == 4 && scenario.HouseIndices[4] == 6);
 	Check("start points: the player's point and team 0", player.GetStartPoint() == 1 && player.GetTeam() == 0);
-	Check("start points: the computer slot with a country and a random start", slots.Starts[1] == 2 && slots.Allies[1] == 1
-		&& slots.Starts[0] == -2 && slots.Allies[0] == 0);
-	// Deliberate: with no such slot left nothing is written.
+	Check("start points: the computer slots with a country and a random start, in turn", slots.Starts[1] == 2
+		&& slots.Allies[1] == 1 && slots.Starts[2] == 3 && slots.Allies[2] == 1 && slots.Starts[3] == 4
+		&& slots.Allies[3] == 1 && slots.Starts[4] == 4 && slots.Allies[4] == 1 && slots.Starts[0] == -2
+		&& slots.Allies[0] == 0);
 	bool rest = true;
-	for (int k = 2; k < 8; ++k) {
+	for (int k = 5; k < 8; ++k) {
 		rest = rest && slots.Starts[k] == -2 && slots.Allies[k] == 0;
 	}
 	Check("start points: no other slot", rest);
+	// One computer slot for three houses: with the fix nothing is written
+	// for the houses past it.
+	if constexpr (Fixes::Enabled) {
+		for (int k = 0; k < 16; ++k) {
+			scenario.HouseIndices[k] = -1;
+		}
+		scenario.HouseIndices[0] = 0;
+		for (int k = 0; k < 8; ++k) {
+			slots.Countries[k] = -1;
+			slots.Starts[k] = -2;
+			slots.Allies[k] = 0;
+		}
+		slots.Countries[1] = 5;
+		bool const done = mode.StartingPositionsToHouseBaseCells2(true);
+		rest = slots.Starts[1] == 2 && slots.Allies[1] == 1 && slots.Starts[0] == -2 && slots.Allies[0] == 0;
+		for (int k = 2; k < 8; ++k) {
+			rest = rest && slots.Starts[k] == -2 && slots.Allies[k] == 0;
+		}
+		Check("start points: no computer slot left, nothing written (fix)", done && rest);
+	}
 
 	// 0x5C2D00 with every human spot taken and more human houses than taken
-	// points: round the spots once (deliberate), one of them.
+	// points: the executable goes round the spots forever; with the fix
+	// once, one of them.
 	h[0].IsHumanPlayer = true;
 	DynamicVectorClass<CellStruct> cells;
 	for (CellStruct const & cell : startCells) {
 		cells.AddItem(cell);
 	}
-	unsigned char taken[16] = {1, 1};
-	int const point = MPCooperativeClass::Pick_Start_Point(3, &cells, taken);
-	Check("0x5C2D00: all spots taken, one of them", (point == 0 || point == 1) && scenario.HouseIndices[point] == 3);
+	if constexpr (Fixes::Enabled) {
+		unsigned char taken[16] = {1, 1};
+		int const point = MPCooperativeClass::Pick_Start_Point(3, &cells, taken);
+		Check("0x5C2D00: all spots taken, one of them (fix)", (point == 0 || point == 1)
+			&& scenario.HouseIndices[point] == 3);
+	}
 	// One spot free: that one, whatever the draw.
 	bool free = true;
 	for (int i = 0; i < 10; ++i) {
@@ -246,11 +282,18 @@ void TestPlayersBack()
 			&& made->SpectatorFlag == 3 && made->Time == 77 && made->unknown_int_77 == 6 && made->Clan == 9
 			&& std::strcmp(reinterpret_cast<char const *>(made) + 0x34, "S1") == 0;
 		copied = copied && *reinterpret_cast<IPXAddressClass const *>(made->Address) == *reinterpret_cast<IPXAddressClass const *>(from->Address);
-		// Not copied: the start point and the house index (left as
-		// allocated in the executable; zero here).
-		copied = copied && made->StartPoint == 0 && made->HouseIndex == 0;
 	}
 	Check("players back: the new nodes", copied);
+	// Not copied: the start point and the house index (left as allocated
+	// in the executable; zeroed with the fix).
+	if constexpr (Fixes::Enabled) {
+		bool zeroed = NodeNameType::Array.Count == 2;
+		for (int i = 0; zeroed && i < 2; ++i) {
+			NodeNameType const * const made = NodeNameType::Array.Items[i];
+			zeroed = made->StartPoint == 0 && made->HouseIndex == 0;
+		}
+		Check("players back: the fields not copied zeroed (fix)", zeroed);
+	}
 	// None saved: none, the count 0.
 	Coop empty;
 	empty.vt_entry_B0();

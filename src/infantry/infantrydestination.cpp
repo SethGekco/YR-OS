@@ -11,6 +11,7 @@
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "runtime/comholder.h"
+#include "runtime/fixes.h"
 
 #include <algorithm>
 
@@ -33,8 +34,8 @@ CellStruct CellOf(CoordStruct const & coords)
 
 // The class id of the locomotor `*holder` holds, through its IPersist
 // (`construct`: the holder made by 0x5233D0; else assigned by 0x45AEA0),
-// compared with `id`. Deliberate change: the executable raises E_POINTER
-// (0x7DC720) without a locomotor or its IPersist; here that is no match.
+// compared with `id`. The executable raises E_POINTER (0x7DC720) without a
+// locomotor or its IPersist.
 bool LocomotorIs(LocomotionClass ** holder, ClassID const & id, bool construct)
 {
 	LocomotionClass * persist = nullptr;
@@ -44,7 +45,16 @@ bool LocomotorIs(LocomotionClass ** holder, ClassID const & id, bool construct)
 		LocomotionClass::AssignPersist(&persist, holder); // 0x45AEA0
 	}
 	bool same = false;
-	if (persist != nullptr) {
+	bool asked = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryNullLocomotor, the executable raises a COM error
+		// (0x7DC720 with E_POINTER: a C++ exception nothing in the game
+		// catches) for a soldier without a locomotor, or whose locomotor
+		// does not answer the interface asked for; this takes no locomotor
+		// as one that does nothing (here: no match).
+		asked = persist != nullptr;
+	}
+	if (asked) {
 		ClassID got;
 		persist->GetClassID(&got); // IPersist slot 3
 		same = Platform_SameId(got, id);
@@ -53,11 +63,16 @@ bool LocomotorIs(LocomotionClass ** holder, ClassID const & id, bool construct)
 	return same;
 }
 
-// Whether the locomotor is moving (ILocomotion slot 4). Deliberate change:
-// the executable raises E_POINTER without one; here that is not moving.
+// Whether the locomotor is moving (ILocomotion slot 4). The executable
+// raises E_POINTER without one (FIX InfantryNullLocomotor: not moving).
 bool LocomotorMoving(LocomotionClass * locomotor)
 {
-	return locomotor != nullptr && locomotor->Is_Moving();
+	if constexpr (Fixes::Enabled) {
+		if (locomotor == nullptr) { // FIX InfantryNullLocomotor
+			return false;
+		}
+	}
+	return locomotor->Is_Moving();
 }
 
 // A locomotor carrying another that may let it go now hands it back: the
@@ -81,16 +96,20 @@ void EndRide(LocomotionClass ** holder, IPiggyback * piggy)
 bool InfantryClass::JumpjetShouldFly(CellStruct * from, CellStruct * to)
 {
 	// The height is asked twice; the first answer is not used. The owner
-	// is read unchecked by the executable; deliberate change: a soldier
-	// without one counts as a computer's outside an ion storm.
+	// is read unchecked.
+	// FIX InfantryNullOwner: the executable asks a null owner about the
+	// ion storm and whether a human controls it (0x53A130, 0x50B730 read
+	// through null); this counts a soldier without one as a computer
+	// player's outside an ion storm.
+	bool const owned = !Fixes::Enabled || Owner != nullptr;
 	(void)GetHeight(); // slot 114
-	if (Owner != nullptr && Owner->IonSensitivesShouldBeOffline()) { // +0x21C; 0x53A130
+	if (owned && Owner->IonSensitivesShouldBeOffline()) { // +0x21C; 0x53A130
 		return false;
 	}
 	if (GetHeight() > 0) {
 		return true;
 	}
-	if (Owner != nullptr && Owner->IsControlledByHuman()) { // 0x50B730
+	if (owned && Owner->IsControlledByHuman()) { // 0x50B730
 		CellClass * const start = MapClass::Instance.GetCellAt(*from); // 0x5657A0
 		if (start != nullptr && start->IsAtTunnelMouth()) { // 0x484AE0
 			return false;
@@ -127,10 +146,10 @@ bool InfantryClass::JumpjetShouldFly(CellStruct * from, CellStruct * to)
 void InfantryClass::SetDestination(AbstractClass * destination, bool unknown)
 {
 	// A human's soldier in one of its four deploy sequences takes no
-	// destination at all. (The house is read unchecked here and below;
-	// deliberate change: a soldier without one counts as a computer's.)
+	// destination at all. (The house is read unchecked here and below:
+	// FIX InfantryNullOwner, a soldier without one counts as a computer's.)
 	HouseClass * const house = GetOwningHouse(); // slot 15
-	if (house != nullptr && house->IsControlledByHuman() && IsInDeploySequence()) { // 0x50B730; +0x6C4: 27..30
+	if ((!Fixes::Enabled || house != nullptr) && house->IsControlledByHuman() && IsInDeploySequence()) { // 0x50B730; +0x6C4: 27..30
 		return;
 	}
 	// A jumpjet soldier sent to its own cell takes nothing either.
@@ -165,7 +184,8 @@ void InfantryClass::SetDestination(AbstractClass * destination, bool unknown)
 	}
 	// A human's crawling soldier given its destination again stands up,
 	// unless its type is a Fraidycat or a Cyborg.
-	if (Owner != nullptr && Owner->IsControlledByHuman() && destination != nullptr && Destination == destination
+	if ((!Fixes::Enabled || Owner != nullptr) && Owner->IsControlledByHuman() && destination != nullptr // FIX InfantryNullOwner
+		&& Destination == destination
 		&& Crawling // +0x6DB
 		&& !Type->Fraidycat && !Type->Cyborg) { // +0xEBF; +0xEAC
 		PlayAnim(Sequence::Up, false, false); // slot 342
@@ -235,13 +255,16 @@ void InfantryClass::SetDestination(AbstractClass * destination, bool unknown)
 					LocomotionClass::TryPiggyback(&piggy, &Locomotor); // 0x45AF20
 					EndRide(&Locomotor, piggy);
 				}
-				// Deliberate change: the executable raises a COM error for a
-				// failed creation other than E_NOINTERFACE and E_POINTER
-				// without the walker; here the soldier keeps its locomotor.
-				// The game registers the walking locomotor.
+				// The game registers the walking locomotor; the executable
+				// raises a COM error for a failed creation (FIX
+				// InfantryLandNoWalker: the soldier keeps its locomotor).
 				LocomotionClass * walker = nullptr;
 				LocomotionClass::CreateInstance(&walker, &WalkLocomotorID, nullptr, 7); // 0x41C250
-				if (walker != nullptr) {
+				bool made = true;
+				if constexpr (Fixes::Enabled) {
+					made = walker != nullptr; // FIX InfantryLandNoWalker
+				}
+				if (made) {
 					walker->Link_To_Object(static_cast<ObjectClass *>(this)); // ILocomotion slot 3
 					IPiggyback * walkerPiggy = nullptr;
 					LocomotionClass::TryPiggyback(&walkerPiggy, &walker);

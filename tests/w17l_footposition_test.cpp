@@ -16,6 +16,7 @@
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
@@ -321,17 +322,20 @@ void Run()
 	house.IsHumanPlayer = false;
 	unit.IsSelected = false;
 
-	// A planning path that is gone: forgotten (any `how`).
-	ready(5, 5);
-	unit.PlanningPathIdx = 3;
-	unit.WaypointIndex = 2;
-	unit.WaypointNearbyAccessibleCellDelta = CellStruct{1, 1};
-	unit.WaypointCell = CellStruct{4, 4};
-	house.PlanningPaths[3] = nullptr;
-	unit.FootClass::UpdatePosition(0);
-	Check("path gone: forgotten", unit.PlanningPathIdx == -1 && unit.WaypointIndex == 0
-		&& unit.WaypointNearbyAccessibleCellDelta.X == 0 && unit.WaypointNearbyAccessibleCellDelta.Y == 0
-		&& unit.WaypointCell.X == 0 && unit.WaypointCell.Y == 0);
+	// A planning path that is gone: the executable reads through it; FIX
+	// FootPositionNoPath forgets it (any `how`).
+	if constexpr (Fixes::Enabled) {
+		ready(5, 5);
+		unit.PlanningPathIdx = 3;
+		unit.WaypointIndex = 2;
+		unit.WaypointNearbyAccessibleCellDelta = CellStruct{1, 1};
+		unit.WaypointCell = CellStruct{4, 4};
+		house.PlanningPaths[3] = nullptr;
+		unit.FootClass::UpdatePosition(0);
+		Check("path gone: forgotten", unit.PlanningPathIdx == -1 && unit.WaypointIndex == 0
+			&& unit.WaypointNearbyAccessibleCellDelta.X == 0 && unit.WaypointNearbyAccessibleCellDelta.Y == 0
+			&& unit.WaypointCell.X == 0 && unit.WaypointCell.Y == 0);
+	}
 
 	map.MapCoordBounds = savedBounds;
 	for (int i = 0; i < World::Side * World::Side; ++i) {

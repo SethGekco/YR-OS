@@ -9,6 +9,7 @@
 #include "ipx/ipxglobalconnclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/stricmp.h"
+#include "runtime/fixes.h"
 #include "platform/wcsicmp.h"
 #include "runtime/systemtimer.h"
 #include "session/nodenametype.h"
@@ -33,11 +34,24 @@ namespace {
 // 1 of 0xAA0674); the rest stays 0.
 unsigned char const LoopbackAddress[12] = {0, 0, 0, 0, 0x7F, 0, 0, 1, 0, 0, 0, 0};
 
+// Whether a loop over Connection may look at slot `index`: always in the
+// executable, whose loops run while NumConnections says so and read on
+// past the seven slots; only the seven with FIX IPXConnectionSlots (see
+// ResponseTime).
+constexpr bool In_Slots(int index)
+{
+	if constexpr (Fixes::Enabled) {
+		return index >= 0 && index < 7;
+	}
+	(void)index;
+	return true;
+}
+
 // The destructor's and Init's work (not a game function): the global
 // channel, the second global connection, the multicast connection and the
 // connections deleted (slot 0 with 1) and nulled, NumConnections 0. The
-// count is read again each round; no more than the seven slots here (the
-// executable reads on past them while NumConnections says so).
+// count is read again each round; the executable reads on past the seven
+// slots while NumConnections says so (FIX IPXConnectionSlots stops there).
 void Delete_Channels(IPXManagerClass & manager)
 {
 	if (manager.GlobalChannel != nullptr) { // +0x48
@@ -52,7 +66,7 @@ void Delete_Channels(IPXManagerClass & manager)
 		delete manager.MulticastConnection;
 		manager.MulticastConnection = nullptr;
 	}
-	for (int i = 0; i < manager.NumConnections && i < 7; ++i) { // +0x44
+	for (int i = 0; i < manager.NumConnections && In_Slots(i); ++i) { // +0x44
 		if (manager.Connection[i] != nullptr) { // +0x28
 			delete manager.Connection[i];
 		}
@@ -188,9 +202,9 @@ int IPXManagerClass::Create_Connection(int id, WideChar const * name, IPXAddress
 	if (IPXStatus == 0) { // +0x04
 		return 0;
 	}
-	// Changed: a count outside 0 .. 6 refuses as seven does (only seven is
-	// tested; nothing here makes another).
-	if (NumConnections < 0 || NumConnections >= 7) { // +0x44
+	// Only seven is tested (FIX IPXConnectionSlots: any count outside 0 ..
+	// 6 refuses as seven does).
+	if (NumConnections == 7 || (Fixes::Enabled && (NumConnections < 0 || NumConnections > 7))) { // +0x44
 		return 0;
 	}
 	// 0xB8 bytes; 0x53F430 (the private sizes, ProductID the magic number)
@@ -261,9 +275,15 @@ bool IPXManagerClass::Forward_Packet(void * header, void const * buf, int buflen
 	std::uint32_t address = 0;
 	std::memcpy(&address, bytes + 0x08, 4);
 	// This computer's own address and port: the packet is for this
-	// computer. Deliberate: without a node it is not (the executable reads
-	// the first node unchecked).
-	if (NodeNameType::Array.Count > 0) { // 0xA8DA84
+	// computer. The first node is read unchecked (0xA8DA78).
+	bool haveNode = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX IPXForwardNoNode: the executable reads the first node of
+		// NodeNameType::Array unchecked (a stale or null pointer without
+		// one); this takes the packet as not this computer's then.
+		haveNode = NodeNameType::Array.Count > 0; // 0xA8DA84
+	}
+	if (haveNode) {
 		unsigned char own[6];
 		reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[0]->Address)->GetNode(own); // +0x28; 0x53EDC0
 		std::uint32_t ownAddress = 0;
@@ -316,27 +336,43 @@ unsigned short Node_Port(NodeNameType const * node)
 	return static_cast<unsigned short>(node->Address[0] | (node->Address[1] << 8));
 }
 
-// SessionClass::Ports by node. Deliberate: a node past the eighth has no
-// entry (0, not written); the executable reads and writes on past the
-// array.
+// SessionClass::Ports by node, read unchecked: the executable reads (and
+// Translate_Port writes) on past the eight for a node past the eighth
+// (FIX IPXNodePortBound, see Service: 0 and not written).
 unsigned short Port_Of_Node(int node)
 {
-	return node >= 0 && node < 8 ? SessionClass::Instance.Ports[node] : 0;
+	if constexpr (Fixes::Enabled) {
+		if (node < 0 || node >= 8) {
+			return 0;
+		}
+	}
+	return SessionClass::Instance.Ports[node];
 }
 
-// The house of a node when it is one of HouseClass's; null otherwise
-// (deliberate where the executable indexes unchecked).
+// The house of a node, HouseClass's array indexed by its HouseIndex
+// unchecked (FIX IPXNodeHouseBound, see Service: null for an index
+// outside the array).
 HouseClass * House_Of_Node(NodeNameType const * node)
 {
 	int const index = node->HouseIndex; // +0x6F
-	return index >= 0 && index < HouseClass::ArrayCount ? HouseClass::ArrayItems[index] : nullptr; // 0xA80238, 0xA8022C
+	if constexpr (Fixes::Enabled) {
+		if (index < 0 || index >= HouseClass::ArrayCount) { // 0xA80238
+			return nullptr;
+		}
+	}
+	return HouseClass::ArrayItems[index]; // 0xA8022C
 }
 
-// _stricmp (0x7C8D20) of two names; a null name matches nothing
-// (deliberate: the executable would read through it).
+// _stricmp (0x7C8D20) of two names, read unchecked (FIX IPXNullName, see
+// Service: a null name matches nothing).
 bool Same_Name(char const * left, char const * right)
 {
-	return left != nullptr && right != nullptr && Platform_Stricmp(left, right) == 0;
+	if constexpr (Fixes::Enabled) {
+		if (left == nullptr || right == nullptr) {
+			return false;
+		}
+	}
+	return Platform_Stricmp(left, right) == 0;
 }
 
 // Service's port translation (0x54193E-0x541CFF): see the header.
@@ -345,6 +381,8 @@ void Translate_Port(IPXManagerClass & manager, unsigned char const * packet, uns
 {
 	SessionClass & session = SessionClass::Instance;
 	DynamicVectorClass<NodeNameType *> & nodes = NodeNameType::Array; // 0xA8DA74
+	// The fixes of this part: IPXNodePortBound, IPXNodeHouseBound,
+	// IPXNullName, IPXEmptyRow and IPXNoMulticast (see Service).
 	for (int i = 0; i < nodes.Count; ++i) { // 0xA8DA84
 		if (Node_Address(nodes.Items[i]).IsSameNode(from) && Port_Of_Node(i) == port) { // 0x53EF30; 0xA8E2B2
 			return;
@@ -382,8 +420,12 @@ void Translate_Port(IPXManagerClass & manager, unsigned char const * packet, uns
 	}
 	// "Player %s is having his port translated to %d" (compiled out).
 	unsigned short const oldPort = Port_Of_Node(node);
-	if (node < 8) {
-		session.Ports[node] = port;
+	if constexpr (Fixes::Enabled) {
+		if (node < 8) { // (FIX IPXNodePortBound)
+			session.Ports[node] = port;
+		}
+	} else {
+		session.Ports[node] = port; // unchecked
 	}
 	OwnerTalkClass::Instance.Set_Port(entry->HouseIndex, port); // 0x664400
 	manager.GlobalChannel->Discard_Sends_To(&from, oldPort);            // slot 16
@@ -396,16 +438,20 @@ void Translate_Port(IPXManagerClass & manager, unsigned char const * packet, uns
 	// row looked up again, as the executable does: each lookup turns the
 	// text ring).
 	NodeNameType * const row = session.PlayerRowNodes[session.Row_Of_Node(node)]; // 0xA8DA90
-	if (row != nullptr) { // Deliberate: the executable writes through an empty row
+	bool rowThere = true;
+	if constexpr (Fixes::Enabled) {
+		rowThere = row != nullptr; // (FIX IPXEmptyRow)
+	}
+	if (rowThere) {
 		Set_Node_Address(row, from);
 	}
 	NodeNameType * const again = session.PlayerRowNodes[session.Row_Of_Node(node)];
-	if (again != nullptr) {
+	if (!Fixes::Enabled || again != nullptr) { // (FIX IPXEmptyRow)
 		IPXAddressClass rowAddress = Node_Address(again);
 		rowAddress.SetPort(port);
 		Set_Node_Address(again, rowAddress);
 	}
-	for (int c = 0; c < manager.NumConnections && c < 7; ++c) { // +0x44
+	for (int c = 0; c < manager.NumConnections && In_Slots(c); ++c) { // +0x44
 		IPXConnClass * const connection = manager.Connection[c];
 		if (Same_Name(WideToCharRing(connection->Name), name)) { // +0x68
 			connection->Address = from; // +0x4C
@@ -422,7 +468,12 @@ void Translate_Port(IPXManagerClass & manager, unsigned char const * packet, uns
 		return;
 	}
 	// "Frame %d: Router apparently changed from %s to %s" (compiled out).
-	if (manager.MulticastConnection != nullptr) { // Deliberate: read unchecked
+	// The multicast connection is written unchecked.
+	bool haveMulticast = true;
+	if constexpr (Fixes::Enabled) {
+		haveMulticast = manager.MulticastConnection != nullptr; // (FIX IPXNoMulticast)
+	}
+	if (haveMulticast) {
 		IPXConnClass * const multicast = static_cast<IPXConnClass *>(manager.MulticastConnection);
 		multicast->Address = from; // +0x4C
 		multicast->Address.SetPort(port);
@@ -442,8 +493,10 @@ void Follow_Router(IPXManagerClass & manager, IPXAddressClass const & from)
 	if (SessionClass::Instance.GameMode != 4 || !Game::Network::UseRouteServer) { // 0xA8B238, 0xA8DBA0
 		return;
 	}
-	if (manager.MulticastConnection == nullptr) { // Deliberate: read unchecked
-		return;
+	if constexpr (Fixes::Enabled) {
+		if (manager.MulticastConnection == nullptr) { // (FIX IPXNoMulticast, read unchecked)
+			return;
+		}
 	}
 	IPXConnClass * const multicast = static_cast<IPXConnClass *>(manager.MulticastConnection);
 	if (!(from != multicast->Address)) { // 0x53EF60
@@ -473,6 +526,22 @@ void Follow_Router(IPXManagerClass & manager, IPXAddressClass const & from)
 // gamemd 0x541820 IPXManagerClass::Service()
 int IPXManagerClass::Service()
 {
+	// The fixes of the port translation and the router change (inline
+	// here; Translate_Port and Follow_Router above):
+	// FIX IPXNodePortBound: the executable reads and writes
+	// SessionClass::Ports (eight words) by node unchecked, past the array
+	// for a node past the eighth; this reads 0 there and writes nothing.
+	// FIX IPXNodeHouseBound: the executable indexes HouseClass's array with
+	// a node's HouseIndex unchecked; this takes an index outside it as no
+	// house.
+	// FIX IPXNullName: the executable's _stricmp reads a null name; this
+	// matches nothing with it.
+	// FIX IPXEmptyRow: the executable writes the address and port through
+	// an empty row's node (null); this leaves the row alone.
+	// FIX IPXNoMulticast: the executable writes the router's address into
+	// the multicast connection, reads its address and passes it the
+	// acknowledgements for everyone unchecked (null when none was made);
+	// this passes it over.
 	bool fine = true;
 	IPXAddressClass from; // 0x53ECB0
 	if (WinsockInterfaceClass::Instance != nullptr) { // 0x887628
@@ -492,10 +561,18 @@ int IPXManagerClass::Service()
 			// (unknown_70[7]), dangling once Service returns; not kept here.
 			std::uint16_t magic = 0;
 			std::memcpy(&magic, packet, 2);
-			// Deliberate: a missing channel matches nothing (the executable
-			// reads the global channel's and the second global connection's
-			// magic numbers unchecked).
-			if (GlobalChannel != nullptr && magic == GlobalChannel->MagicNum) { // +0x48; +0x24
+			// The global channel's and the second global connection's magic
+			// numbers are read unchecked.
+			bool haveGlobal = true;
+			bool haveSecond = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX IPXNoChannel: the executable reads the magic number
+				// of a missing global channel or second global connection
+				// (null); this matches nothing with it.
+				haveGlobal = GlobalChannel != nullptr;
+				haveSecond = IPXGlobalConn2 != nullptr;
+			}
+			if (haveGlobal && magic == GlobalChannel->MagicNum) { // +0x48; +0x24
 				// The executable passes the whole address the interface
 				// wrote; Forward_Packet reads its first twelve bytes.
 				if (Forward_Packet(packet, packet, length, &from, port)) { // 0x541680
@@ -511,7 +588,7 @@ int IPXManagerClass::Service()
 				}
 				continue;
 			}
-			if (IPXGlobalConn2 != nullptr && magic == IPXGlobalConn2->MagicNum) { // +0x4C
+			if (haveSecond && magic == IPXGlobalConn2->MagicNum) { // +0x4C
 				if (!Game::Network::UseRouteServer) { // 0xA8DBA0
 					continue;
 				}
@@ -534,8 +611,12 @@ int IPXManagerClass::Service()
 				if (code == 2) {
 					// An acknowledgement for everyone: the multicast
 					// connection's (its answer not looked at).
-					if (MulticastConnection != nullptr) { // Deliberate: called unchecked
-						MulticastConnection->Receive_Packet(packet, length); // slot 3
+					if constexpr (Fixes::Enabled) {
+						if (MulticastConnection != nullptr) { // (FIX IPXNoMulticast) called unchecked
+							MulticastConnection->Receive_Packet(packet, length); // slot 3
+						}
+					} else {
+						MulticastConnection->Receive_Packet(packet, length); // slot 3, unchecked
 					}
 				} else if (NumConnections > 0) {
 					// "Adding DATA_ACK / DATA_NOACK / ACK / ??? packet %d
@@ -553,7 +634,7 @@ int IPXManagerClass::Service()
 				continue;
 			}
 			int taker = -1;
-			for (int c = 0; c < NumConnections && c < 7; ++c) { // +0x44
+			for (int c = 0; c < NumConnections && In_Slots(c); ++c) { // +0x44
 				if (Game::Network::UseRouteServer) {
 					if (OwnerTalkClass::Instance.GetChannel(Connection[c]->ID) == forward) { // 0x663D60; +0x64
 						taker = c;
@@ -590,7 +671,7 @@ int IPXManagerClass::Service()
 						Set_Node_Address(nodes.Items[n], from);
 						if (Connection_Index(house) != -1) { // slot 6, asked twice
 							int const slot = Connection_Index(house);
-							if (slot < 7) { // Deliberate: the slots only
+							if (In_Slots(slot)) { // FIX IPXConnectionSlots
 								Connection[slot]->Address = from; // +0x4C
 							}
 						}
@@ -623,7 +704,7 @@ int IPXManagerClass::Service()
 		}
 	}
 	if (WinsockInterfaceClass::Instance != nullptr) {
-		for (int c = 0; c < NumConnections && c < 7; ++c) {
+		for (int c = 0; c < NumConnections && In_Slots(c); ++c) {
 			if (Connection[c]->Service() == 0) {
 				fine = false;
 				BadConnection = Connection[c]->ID; // +0xA8; +0x64
@@ -641,9 +722,11 @@ int IPXManagerClass::Service()
 unsigned IPXManagerClass::ResponseTime()
 {
 	unsigned longest = 0;
-	// The count is read again each round. Deliberate: no more than the
-	// seven slots are looked at (the original reads on past them).
-	for (int i = 0; i < NumConnections && i < 7; ++i) { // +0x44
+	// The count is read again each round.
+	// FIX IPXConnectionSlots: the executable's loops over Connection (here
+	// and throughout the manager) run while NumConnections says so,
+	// reading on past the seven slots; this stops at the seventh.
+	for (int i = 0; i < NumConnections && In_Slots(i); ++i) { // +0x44
 		unsigned const time = Connection[i]->Queue->AverageResponse(); // +0x28, +0x04; 0x48BA80
 		if (time > longest) { // unsigned
 			longest = time;
@@ -670,7 +753,7 @@ void IPXManagerClass::SetTiming(int retrydelta, int maxretries, int timeout, boo
 		SetGlobalTiming(RetryDelta, MaxRetries, Timeout); // slot 14
 	}
 	// The count is read again each round.
-	for (int i = 0; i < NumConnections && i < 7; ++i) { // +0x44
+	for (int i = 0; i < NumConnections && In_Slots(i); ++i) { // +0x44
 		Connection[i]->RetryDelta = RetryDelta; // +0x28; +0x28
 		Connection[i]->MaxRetries = MaxRetries; // +0x2C
 		Connection[i]->Timeout = Timeout;       // +0x30
@@ -736,9 +819,10 @@ int IPXManagerClass::Num_Connections()
 // gamemd 0x540FA0 IPXManagerClass::Connection_ID(int) (?)
 int IPXManagerClass::Connection_ID(int index)
 {
-	// Deliberate: an index past the seven slots is refused as one past
-	// NumConnections is.
-	if (index > -1 && index < NumConnections && index < 7) {
+	// (FIX IPXConnectionSlots, see ResponseTime) an index past the seven
+	// slots is refused too (the executable bounds it by NumConnections
+	// alone).
+	if (index > -1 && index < NumConnections && In_Slots(index)) {
 		return Connection[index]->ID; // +0x28; +0x64
 	}
 	return -1;
@@ -747,7 +831,7 @@ int IPXManagerClass::Connection_ID(int index)
 // gamemd 0x540FC0 IPXManagerClass::Connection_Name(int) (?)
 WideChar * IPXManagerClass::Connection_Name(int id)
 {
-	for (int i = 0; i < NumConnections && i < 7; ++i) {
+	for (int i = 0; i < NumConnections && In_Slots(i); ++i) {
 		if (Connection[i]->ID == id) {
 			return Connection[i]->Name; // +0x68
 		}
@@ -758,7 +842,7 @@ WideChar * IPXManagerClass::Connection_Name(int id)
 // gamemd 0x541000 IPXManagerClass::Connection_Address(int) (?)
 IPXAddressClass * IPXManagerClass::Connection_Address(int id)
 {
-	for (int i = 0; i < NumConnections && i < 7; ++i) {
+	for (int i = 0; i < NumConnections && In_Slots(i); ++i) {
 		if (Connection[i]->ID == id) {
 			return &Connection[i]->Address; // +0x4C
 		}
@@ -769,7 +853,7 @@ IPXAddressClass * IPXManagerClass::Connection_Address(int id)
 // gamemd 0x541040 IPXManagerClass::Connection_Index(int) (?)
 int IPXManagerClass::Connection_Index(int id)
 {
-	for (int i = 0; i < NumConnections && i < 7; ++i) {
+	for (int i = 0; i < NumConnections && In_Slots(i); ++i) {
 		if (Connection[i]->ID == id) {
 			return i;
 		}
@@ -780,7 +864,7 @@ int IPXManagerClass::Connection_Index(int id)
 // gamemd 0x541070 IPXManagerClass::Channel_Index(ConnectionClass const *) (?)
 int IPXManagerClass::Channel_Index(ConnectionClass const * connection)
 {
-	for (int i = 0; i < NumConnections && i < 7; ++i) {
+	for (int i = 0; i < NumConnections && In_Slots(i); ++i) {
 		if (Connection[i] == connection) {
 			return i;
 		}
@@ -840,7 +924,7 @@ int IPXManagerClass::Num_Send(int id)
 	}
 	if (id == -1) {
 		int largest = 0;
-		for (int i = 0; i < count && i < 7; ++i) {
+		for (int i = 0; i < count && In_Slots(i); ++i) {
 			int const queued = Connection[i]->Queue->SendQueued;
 			if (largest < queued) {
 				largest = queued;
@@ -864,7 +948,7 @@ int IPXManagerClass::Num_Receive(int id)
 	}
 	if (id == -1) {
 		int largest = 0;
-		for (int i = 0; i < count && i < 7; ++i) {
+		for (int i = 0; i < count && In_Slots(i); ++i) {
 			int const queued = Connection[i]->Queue->ReceiveQueued; // +0x38
 			if (largest < queued) {
 				largest = queued;
@@ -893,7 +977,7 @@ bool IPXManagerClass::Delete_Connection(int id)
 	if (IPXStatus == 0 || NumConnections == 0) { // +0x04, +0x44
 		return false;
 	}
-	for (int i = 0; i < NumConnections && i < 7; ++i) {
+	for (int i = 0; i < NumConnections && In_Slots(i); ++i) {
 		// The executable reads the ID through the slot before its null check.
 		if (Connection[i] == nullptr || Connection[i]->ID != id) {
 			continue;
@@ -1021,14 +1105,14 @@ int IPXManagerClass::Send_Private_Message(void const * buf, int buflen, int ack_
 			}
 		} else {
 			bool full = false;
-			for (int i = 0; i < NumConnections && i < 7; ++i) {
+			for (int i = 0; i < NumConnections && In_Slots(i); ++i) {
 				if (Connection[i]->Queue->SendQueued == Connection[i]->Queue->MaxSend) {
 					full = true;
 					break;
 				}
 			}
 			if (!full) {
-				for (int i = 0; i < NumConnections && i < 7; ++i) {
+				for (int i = 0; i < NumConnections && In_Slots(i); ++i) {
 					Connection[i]->Send_Packet(buf, buflen, ack_req, 0);
 				}
 				return 1;
@@ -1055,8 +1139,9 @@ int IPXManagerClass::Get_Private_Message(void * buf, int * buflen, int * id)
 		CurConnection = 0;
 	}
 	for (int tried = 0; tried < NumConnections; ++tried) {
-		// Deliberate: the turn stays within the seven slots.
-		IPXConnClass * connection = Connection[CurConnection < 7 ? CurConnection : 0];
+		// The turn's slot read unchecked (FIX IPXConnectionSlots: within
+		// the seven).
+		IPXConnClass * connection = Connection[In_Slots(static_cast<int>(CurConnection)) ? CurConnection : 0];
 		int const got = connection->Get_Packet(buf, buflen); // its slot 4
 		int const sender = connection->ID;
 		++CurConnection;
@@ -1083,10 +1168,12 @@ void IPXManagerClass::Set_Connection_Address(int id, IPXAddressClass const * add
 // gamemd 0x5424A0 IPXManagerClass::Connection_Response(int) (?)
 unsigned IPXManagerClass::Connection_Response(int index)
 {
-	// Unchecked in the executable; outside the seven slots (or an empty
-	// one) here: 0.
-	if (index < 0 || index >= 7 || Connection[index] == nullptr) {
-		return 0;
+	// Unchecked in the executable (FIX IPXConnectionSlots: 0 outside the
+	// seven slots or for an empty one).
+	if constexpr (Fixes::Enabled) {
+		if (index < 0 || index >= 7 || Connection[index] == nullptr) {
+			return 0;
+		}
 	}
 	return Connection[index]->Queue->AverageResponse(); // 0x48BA80
 }
@@ -1094,7 +1181,7 @@ unsigned IPXManagerClass::Connection_Response(int index)
 // gamemd 0x542520 IPXManagerClass::Update_Stats() (?)
 void IPXManagerClass::Update_Stats()
 {
-	for (int i = 0; i < NumConnections && i < 7; ++i) {
+	for (int i = 0; i < NumConnections && In_Slots(i); ++i) {
 		IPXConnClass * connection = Connection[i];
 		// HouseClass::Array's item at the ID (0xA8022C), read unchecked in
 		// the executable.
@@ -1125,7 +1212,7 @@ void IPXManagerClass::Update_Stats()
 // gamemd 0x542EC0 IPXManagerClass::Reset_Response_Time(bool) (?)
 void IPXManagerClass::Reset_Response_Time(bool reset)
 {
-	for (int i = 0; i < NumConnections && i < 7; ++i) {
+	for (int i = 0; i < NumConnections && In_Slots(i); ++i) {
 		Connection[i]->Queue->Reset_Response_Time(reset); // 0x48BAA0
 	}
 	if (GlobalChannel != nullptr) {
@@ -1146,8 +1233,9 @@ void IPXManagerClass::Configure_Queue(int index, int value44, int value48, int v
 		GlobalChannel->Queue->Configure(value44, value48, value4C, value50, value54); // 0x48BAD0
 		return;
 	}
-	// Unchecked in the executable; within the seven slots here.
-	if (index >= 0 && index < 7 && Connection[index] != nullptr) {
+	// The slot read unchecked by index (FIX IPXConnectionSlots: within the
+	// seven); an empty one is passed over.
+	if (In_Slots(index) && Connection[index] != nullptr) {
 		Connection[index]->Queue->Configure(value44, value48, value4C, value50, value54);
 	}
 }

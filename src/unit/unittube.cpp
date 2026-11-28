@@ -1,5 +1,7 @@
 #include "unit/unitclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "cell/cellclass.h"
 #include "facing/facingclass.h"
 #include "locomotion/locomotionclass.h"
@@ -15,20 +17,21 @@
 
 namespace {
 
-// The step `index` of `tube`: the table's word. Quirk kept: index 100 is
-// the word after the table, the step count. Deliberate guard: an index
-// outside the object (negative, once the signed char wrapped, or past
-// 100) reads as the end of the tube (-1); the original reads whatever
-// memory lies there.
+// The step `index` of `tube`: the table's word, unchecked. Quirk kept:
+// index 100 is the word after the table, the step count. An index outside
+// the object (negative, once the signed char wrapped, or past 100) reads
+// whatever memory lies there (see FIX UnitTubeFaceIndex in UpdateTube).
 int Face_At(TubeClass const & tube, int index)
 {
-	if (index >= 0 && index < 100) {
-		return tube.Faces[index]; // +0x30
+	if constexpr (Fixes::Enabled) {
+		if (index < 0 || index > 100) {
+			return -1; // FIX UnitTubeFaceIndex
+		}
 	}
 	if (index == 100) {
-		return tube.FaceCount; // +0x1C0
+		return tube.FaceCount; // +0x1C0, the word after the table
 	}
-	return -1;
+	return (&tube.Faces[0])[index]; // +0x30, unchecked
 }
 
 // A cell's centre in leptons at height 0.
@@ -65,10 +68,18 @@ CoordStruct Move_Toward(CoordStruct const & from, int direction, int way, int cl
 // gamemd 0x7359F0 UnitClass::UpdateTube()
 void UnitClass::UpdateTube()
 {
-	// Deliberate guard: the original indexes the tubes unchecked (its
-	// caller only asks for TubeIndex 0 or more).
-	if (TubeIndex < 0 || TubeIndex >= TubeClass::Array.Count) { // +0x684
-		return;
+	// FIX UnitTubeFaceIndex: the executable reads the step at any index
+	// unchecked, memory outside the tube for a negative one or one past
+	// 100 (garbage C++ cannot reproduce); this reads -1, the tube's end,
+	// there (Face_At).
+	// The tubes indexed unchecked (the caller only asks for TubeIndex 0 or
+	// more).
+	if constexpr (Fixes::Enabled) {
+		// FIX UnitTubeIndexBound: the executable reads the tube at any
+		// TubeIndex unchecked; this does nothing for one past the tubes.
+		if (TubeIndex < 0 || TubeIndex >= TubeClass::Array.Count) { // +0x684
+			return;
+		}
 	}
 	TubeClass const & tube = *TubeClass::Array.Items[TubeIndex];
 
@@ -83,9 +94,16 @@ void UnitClass::UpdateTube()
 		// The height the tube climbs, shared evenly among its steps.
 		int const enter = MapClass::Instance.GetZPos(Cell_Centre(tube.EnterCell)); // +0x24; 0x578080
 		int const exit = MapClass::Instance.GetZPos(Cell_Centre(tube.ExitCell));   // +0x28
-		// Deliberate guard: no steps climbs nothing (the original divides
-		// by zero).
-		int const climb = tube.FaceCount != 0 ? (exit - enter) / tube.FaceCount : 0; // +0x1C0
+		// A tube of no steps divides by zero (an integer divide fault).
+		int climb = 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX UnitTubeNoSteps: the executable divides the climb by a
+			// step count of 0 (an integer divide fault); this climbs
+			// nothing then.
+			climb = tube.FaceCount != 0 ? (exit - enter) / tube.FaceCount : 0; // +0x1C0
+		} else {
+			climb = (exit - enter) / tube.FaceCount; // +0x1C0, idiv
+		}
 
 		if (distance > speed) {
 			// Not there yet: the whole frame's way toward the point.
@@ -133,11 +151,20 @@ void UnitClass::UpdateTube()
 			if (kind != AbstractType::Unit && kind != AbstractType::Infantry) {
 				continue;
 			}
-			// Deliberate change: the original raises a COM error
-			// (0x7DC720 with E_POINTER) for a foot without a locomotor;
-			// here such a foot is not moving.
 			LocomotionClass * const locomotor = static_cast<FootClass *>(object)->Locomotor; // +0x674
-			if (locomotor == nullptr || !locomotor->Is_Moving()) { // ILocomotion slot 4
+			if constexpr (Fixes::Enabled) {
+				// FIX UnitTubeNoLocomotor: the executable raises a COM error
+				// (0x7DC720, E_POINTER) for a foot without a locomotor; this
+				// takes such a foot as not moving.
+				if (locomotor == nullptr) {
+					object->Scatter(CoordStruct{0, 0, 0}, true, true);
+					continue;
+				}
+			}
+			if (locomotor == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+			}
+			if (!locomotor->Is_Moving()) { // ILocomotion slot 4
 				object->Scatter(CoordStruct{0, 0, 0}, true, true); // slot 93
 			}
 		}

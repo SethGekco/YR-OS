@@ -8,6 +8,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
+#include "runtime/fixes.h"
 #include "runtime/structures.h"
 #include "runtime/wstring.h"
 #include "ui/ownerdraw.h"
@@ -85,16 +86,23 @@ WideChar const ChatDot[] = u".";
 void NetShare::List_Add_Line(void * list, WideChar const * text, int count, int color)
 {
 	std::memset(ListLineText, 0, sizeof(ListLineText));
-	// wcsncpy (0x7CA422). Deliberate change: at most 511 characters, the
-	// buffer's room with its NUL (the executable copies `count` whatever
-	// it is).
-	int const room = static_cast<int>(sizeof(ListLineText) / sizeof(ListLineText[0])) - 1;
-	int const copy = count < room ? count : room;
+	// wcsncpy (0x7CA422) of `count` characters (an unsigned size), NULs
+	// after the text's end.
+	std::size_t copy = static_cast<std::size_t>(static_cast<unsigned>(count));
+	if constexpr (Fixes::Enabled) {
+		// FIX ChatLineBound: the executable copies `count` characters
+		// whatever it is, past the 512 of ListLineText for a longer one;
+		// this copies at most 511, the buffer's room with its NUL.
+		std::size_t const room = sizeof(ListLineText) / sizeof(ListLineText[0]) - 1;
+		copy = count < 0 ? 0 : copy < room ? copy : room;
+	}
 	bool ended = false;
-	for (int i = 0; i < copy; ++i) {
-		ListLineText[i] = ended ? 0 : text[i];
-		if (text[i] == 0) {
-			ended = true; // wcsncpy pads with NULs
+	for (std::size_t i = 0; i < copy; ++i) {
+		if (ended) {
+			ListLineText[i] = 0; // wcsncpy pads with NULs
+		} else {
+			ListLineText[i] = text[i];
+			ended = text[i] == 0;
 		}
 	}
 	WideChar * end = WideFind(ListLineText, u'\r');
@@ -108,13 +116,22 @@ void NetShare::List_Add_Line(void * list, WideChar const * text, int count, int 
 	int const top = static_cast<int>(Platform::Send_Message(list, 0x18E, 0, 0)); // LB_GETTOPINDEX
 	int items = static_cast<int>(Platform::Send_Message(list, 0x18B, 0, 0));      // LB_GETCOUNT
 	int const height = static_cast<int>(Platform::Send_Message(list, 0x1A1, static_cast<std::uintptr_t>(top), 0)); // LB_GETITEMHEIGHT
-	// Deliberate change: the rectangle starts zeroed (the executable
-	// leaves it as the stack held it when GetWindowRect fails).
-	LTRBStruct rect{0, 0, 0, 0};
+	LTRBStruct rect;
+	if constexpr (Fixes::Enabled) {
+		// FIX ChatLineRectZeroed: the executable leaves the rectangle as
+		// the stack held it when GetWindowRect fails (garbage C++ cannot
+		// reproduce); this starts it zeroed.
+		rect = LTRBStruct{0, 0, 0, 0};
+	}
 	Platform::Get_Window_Rect(list, &rect); // 0x7E13BC
-	// Deliberate change: an item height of 0 counts as no rows in the box
-	// (the executable divides by it).
-	int const rows = height != 0 ? (rect.Bottom - rect.Top) / height : 0;
+	int rows;
+	if constexpr (Fixes::Enabled) {
+		// FIX ChatLineHeightZero: the executable divides by an item height
+		// of 0; this counts no rows in the box.
+		rows = height != 0 ? (rect.Bottom - rect.Top) / height : 0;
+	} else {
+		rows = (rect.Bottom - rect.Top) / height;
+	}
 	bool const atEnd = items - top <= rows;
 	if (items > 500) {
 		Platform::Send_Message(list, 0x182, 0, 0); // LB_DELETESTRING
@@ -133,16 +150,22 @@ void NetShare::List_Add_Line(void * list, WideChar const * text, int count, int 
 // gamemd 0x5E2820 NetShare::List_Add_Text(int, wchar_t const *, HWND) (?)
 void NetShare::List_Add_Text(int color, WideChar const * text, void * list)
 {
-	// Deliberate change: no text adds nothing (the executable's wcslen
-	// reads through null).
-	if (text == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX ChatTextNull: the executable's wcslen reads through a null
+		// text; this adds nothing.
+		if (text == nullptr) {
+			return;
+		}
 	}
 	int count = WideLength(text); // 0x7CA405
 	int margin = 0x12;
-	// Deliberate change: the rectangle starts zeroed (stack contents in the
-	// executable when the window has none).
-	LTRBStruct rect{0, 0, 0, 0};
+	LTRBStruct rect;
+	if constexpr (Fixes::Enabled) {
+		// FIX ChatTextRectZeroed: the executable's rectangle holds the
+		// stack's contents when the window has none (garbage C++ cannot
+		// reproduce); this starts it zeroed.
+		rect = LTRBStruct{0, 0, 0, 0};
+	}
 	UI::GetDisplayRect(list, &rect); // 0x775690
 	if (Platform::Send_Message(list, 0x4A0, 0, 0) != 0) { // SendMessageA 0x7E14A4
 		margin = 1;
@@ -150,11 +173,13 @@ void NetShare::List_Add_Text(int color, WideChar const * text, void * list)
 	void * const context = Platform::Get_DC(list); // 0x7E13A4
 	Platform::Send_Message(list, 0x49E, 0, reinterpret_cast<std::intptr_t>(context));
 	while (count != 0) {
-		// Deliberate change: a count below 1 drops the rest of the text.
-		// The executable gets there only by the 10-character steps and goes
-		// on with the negative count, writing before its copy of the text.
-		if (count < 0) {
-			break;
+		if constexpr (Fixes::Enabled) {
+			// FIX ChatTextNegativeCount: a count below 0 (reached only by
+			// the 10-character steps) goes on in the executable, writing
+			// before its copy of the text; this drops the rest of the text.
+			if (count < 0) {
+				break;
+			}
 		}
 		WideChar const * const feed = WideFind(const_cast<WideChar *>(text), u'\n');
 		if (feed != nullptr) {
@@ -163,15 +188,20 @@ void NetShare::List_Add_Text(int color, WideChar const * text, void * list)
 				count = throughFeed;
 			}
 		}
-		// The first `count` characters measured (a _wcsdup cut at `count`,
-		// 0x7DDE13, freed again, 0x7C93E8). Deliberate change: without the
-		// game's font every line counts as fitting (the executable calls
-		// through null).
-		std::vector<WideChar> line(text, text + count);
-		line.push_back(0);
+		// The first `count` characters measured (a _wcsdup, 0x7DDE13, cut
+		// at `count`, freed again, 0x7C93E8).
+		std::vector<WideChar> line(text, text + WideLength(text) + 1);
+		line.data()[count] = 0;
 		int width = 0;
 		int height = 0;
-		if (BitFont::Instance != nullptr) { // 0x89C4D0
+		bool font = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX ChatTextFontNull: the executable measures through the
+			// null of a missing game font; this counts every line as
+			// fitting.
+			font = BitFont::Instance != nullptr; // 0x89C4D0
+		}
+		if (font) {
 			BitFont::Instance->GetTextDimension(line.data(), &width, &height, 0); // 0x433CF0
 		}
 		int const room = rect.Right - rect.Left - margin;

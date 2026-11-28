@@ -69,9 +69,9 @@ namespace {
 
 // The shared steps of Load_Overlay and Load_Highlight: when the shape file
 // is there, the overlay of it at `frame` put in `field`, hidden and added
-// to the engine (the field kept otherwise). Deliberate change: a failed
-// allocation is stored as null and left out (the executable calls through
-// it).
+// to the engine (the field kept otherwise). A failed allocation is stored
+// as null and the executable calls through it (see FIX
+// WDTOverlayAllocNull).
 void Load_Territory_Overlay(Territory & territory, MSOverlayAnim * & field, MSEngine * engine,
 	ConvertClass * palette, Point2D const * origin, int frame)
 {
@@ -83,7 +83,11 @@ void Load_Territory_Overlay(Territory & territory, MSOverlayAnim * & field, MSEn
 	}
 	field = new (std::nothrow) MSOverlayAnim(territory.unknown_20, x, y, palette, 0, &engine->Anims, true, frame,
 		false); // 0x7C8E17, 0x4C bytes; 0x5CC250
-	if (field != nullptr) {
+	bool made = true;
+	if constexpr (Fixes::Enabled) {
+		made = field != nullptr; // (see FIX WDTOverlayAllocNull)
+	}
+	if (made) {
 		field->SetVisible(false); // slot 1
 		engine->Add(field);       // 0x5D1C20
 	}
@@ -94,6 +98,10 @@ void Load_Territory_Overlay(Territory & territory, MSOverlayAnim * & field, MSEn
 // gamemd 0x76FB90 WorldDominationTour::Territory::Load_Overlay(MSEngine *, ConvertClass *, Point2D const *) (?)
 void Territory::Load_Overlay(MSEngine * engine, ConvertClass * palette, Point2D const * origin)
 {
+	// FIX WDTOverlayAllocNull: when the overlay's allocation fails the
+	// executable calls through the null animation (hidden, added to the
+	// engine); this leaves it out (in Load_Territory_Overlay, shared with
+	// Load_Highlight 0x76FC50).
 	Load_Territory_Overlay(*this, Overlay, engine, palette, origin, -1); // +0x24
 }
 
@@ -109,6 +117,21 @@ void Territory::Load_Highlight(MSEngine * engine, ConvertClass * palette, Point2
 // gamemd 0x768000 WorldDominationTour::Map::Map(int, int, int) (?)
 SelectionLayout::SelectionLayout(int key, int unknown, int side) : unknown_08(key), unknown_0C(unknown), Side(side)
 {
+	// HelpBarPosition, BackButtonRect and the four boxes are left as the
+	// heap left them.
+	if constexpr (Fixes::Enabled) {
+		// FIX WDTMapLayoutUnset: the executable leaves the help bar's
+		// position, the back button's rectangle and the four boxes as the
+		// heap left them, and Load reads the boxes with themselves as the
+		// defaults (garbage C++ cannot reproduce for keys the art section
+		// lacks); this zeroes them.
+		HelpBarPosition = Point2D{0, 0};
+		BackButtonRect = RectangleStruct{0, 0, 0, 0};
+		NameBox = RectangleStruct{0, 0, 0, 0};
+		HintBox = RectangleStruct{0, 0, 0, 0};
+		TitleBox = RectangleStruct{0, 0, 0, 0};
+		BackTextBox = RectangleStruct{0, 0, 0, 0};
+	}
 }
 
 // gamemd 0x767FB0 WorldDominationTour::Map::Make(rc_ptr<WorldDominationTour::Map> *, int, int, int) (?)
@@ -123,8 +146,12 @@ rc_ptr<WorldDominationTour::Map> * SelectionLayout::Make(rc_ptr<Map> * result, i
 int SelectionLayout::Territory_At(Point2D const * point) const
 {
 	Point2D local{point->X - Origin.X, point->Y - Origin.Y}; // +0x44, +0x48
-	if (ClickMap == nullptr) { // +0x24; deliberate change (see wdt.h)
-		return -1;
+	if constexpr (Fixes::Enabled) {
+		// FIX WDTClickMapNull: the executable reads the click map's size
+		// through a null ClickMap (+0x24); this answers -1 then.
+		if (ClickMap == nullptr) {
+			return -1;
+		}
 	}
 	if (local.X >= 0 && local.X < ClickMap->GetWidth() && local.Y >= 0 && local.Y < ClickMap->GetHeight()) { // slots 31, 32
 		return static_cast<int>(ClickMap->GetPixel(&local)); // slot 10
@@ -151,14 +178,23 @@ SelectionLayout::~SelectionLayout()
 			delete entry; // the entry's destructor in line (0x7692D0: its palette, its name), operator delete 0x7C8B3D
 		}
 	}
-	if (DSurface::Alternate != nullptr) {
-		DSurface::Alternate->Fill(0); // 0x887310 slot 6
-	}
-	if (DSurface::Hidden != nullptr) {
-		DSurface::Hidden->Fill(0); // 0x88730C slot 6
-		if (DSurface::Primary != nullptr) {
-			DSurface::Primary->CopyFromWhole(DSurface::Hidden, false, true); // 0x887308 slot 1
+	if constexpr (Fixes::Enabled) {
+		// FIX WDTMapSurfacesNull: the executable fills and copies through
+		// DSurface::Alternate, Hidden and Primary without a test (always
+		// there on the tour screens); this skips a missing one.
+		if (DSurface::Alternate != nullptr) {
+			DSurface::Alternate->Fill(0); // 0x887310 slot 6
 		}
+		if (DSurface::Hidden != nullptr) {
+			DSurface::Hidden->Fill(0); // 0x88730C slot 6
+			if (DSurface::Primary != nullptr) {
+				DSurface::Primary->CopyFromWhole(DSurface::Hidden, false, true); // 0x887308 slot 1
+			}
+		}
+	} else {
+		DSurface::Alternate->Fill(0); // 0x887310 slot 6
+		DSurface::Hidden->Fill(0);    // 0x88730C slot 6
+		DSurface::Primary->CopyFromWhole(DSurface::Hidden, false, true); // 0x887308 slot 1
 	}
 	delete BackButtonPalette;
 	// Then the palettes' vector (0x7F71A4: its block freed when owned), the
@@ -495,12 +531,17 @@ ConvertClass * SelectionLayout::Find_Palette(Wstring const & name)
 namespace {
 
 // The shared steps of Set_Pressed and Set_Hover once the flag changed.
-// Deliberate change: without a back button (BackButton null, which the
-// executable writes through) the frame is not set.
+// Without a back button (BackButton null) the executable writes through
+// the null pointer (see FIX WDTBackButtonNull).
 void Show_Back_Button(SelectionLayout & map, MSEngine * engine, bool depressed)
 {
-	if (map.BackButton != nullptr)
+	bool button = true;
+	if constexpr (Fixes::Enabled) {
+		button = map.BackButton != nullptr; // (see FIX WDTBackButtonNull)
+	}
+	if (button) {
 		map.BackButton->Restart(depressed ? map.DepressedFrame : map.NormalFrame); // 0x5CC6A0
+	}
 	// The executable passes the button's rectangle (+0x54) as the word
 	// DrawToBackground_All hands every animation; the converted bodies do
 	// not read it.
@@ -517,6 +558,10 @@ void SelectionLayout::Set_Pressed(MSEngine * engine, bool pressed)
 		return;
 	}
 	Pressed = pressed;
+	// FIX WDTBackButtonNull: without a back button (BackButton null) the
+	// executable restarts the animation through the null pointer; this
+	// sets no frame then (in Show_Back_Button, shared with Set_Hover
+	// 0x7693F0).
 	Show_Back_Button(*this, engine, pressed && Hover);
 }
 

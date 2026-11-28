@@ -10,6 +10,7 @@
 
 #include "ini/cciniclass.h"
 #include "movie/movie.h"
+#include "runtime/fixes.h"
 #include "text/stringtable.h"
 
 #include <cstdio>
@@ -82,19 +83,23 @@ int main()
 		campaign.LoadFromINI(&bare);
 		Check("debug, no text: the mark", SameWide(campaign.Description, u" - for debug/testing"));
 
-		// A long debug text: the description stops at 127 units.
-		char longText[400];
-		std::memset(longText, 'x', 300);
-		longText[300] = '\0';
-		CCINIClass verbose;
-		verbose.WriteString("ALLIES", "DebugOnly", "yes");
-		verbose.WriteString("ALLIES", "Description", longText);
-		campaign.LoadFromINI(&verbose);
-		bool allX = true;
-		for (int i = 0; i < 127; ++i) {
-			allX = allX && campaign.Description[i] == 'x';
+		// A long debug text: under FIX CampaignDebugDescriptionBound the
+		// description stops at 127 units (the executable widens past the
+		// object's end).
+		if constexpr (Fixes::Enabled) {
+			char longText[400];
+			std::memset(longText, 'x', 300);
+			longText[300] = '\0';
+			CCINIClass verbose;
+			verbose.WriteString("ALLIES", "DebugOnly", "yes");
+			verbose.WriteString("ALLIES", "Description", longText);
+			campaign.LoadFromINI(&verbose);
+			bool allX = true;
+			for (int i = 0; i < 127; ++i) {
+				allX = allX && campaign.Description[i] == 'x';
+			}
+			Check("long debug text: 127 units", allX && campaign.Description[127] == 0);
 		}
-		Check("long debug text: 127 units", allX && campaign.Description[127] == 0);
 
 		// No section: AbstractTypeClass's part fails, nothing read.
 		CampaignClass & other = *new CampaignClass("OTHER");

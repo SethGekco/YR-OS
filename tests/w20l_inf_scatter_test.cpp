@@ -23,6 +23,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -258,13 +259,16 @@ void TestGates()
 	soldier->InfantryClass::Scatter(West, true, false);
 	Check("computer's deployed: scatters, no undeploy", soldier->AnimsPlayed == 0 && MovedTo(first));
 
-	// No locomotor: nothing.
-	Fresh();
-	soldier->Locomotor = nullptr;
-	before = ScenarioClass::Instance->Random;
-	soldier->InfantryClass::Scatter(West, true, false);
-	Check("no locomotor: nothing", Nothing(before));
-	soldier->Locomotor = motor;
+	// No locomotor: the executable raises E_POINTER (0x7DC720); FIX
+	// InfantryNullLocomotor does nothing.
+	if constexpr (Fixes::Enabled) {
+		Fresh();
+		soldier->Locomotor = nullptr;
+		before = ScenarioClass::Instance->Random;
+		soldier->InfantryClass::Scatter(West, true, false);
+		Check("no locomotor: nothing (fix)", Nothing(before));
+		soldier->Locomotor = motor;
+	}
 
 	// On the move the mission counts: a guard mission that does not
 	// scatter keeps it.

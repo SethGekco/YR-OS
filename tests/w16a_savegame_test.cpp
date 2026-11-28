@@ -88,6 +88,8 @@
 #include "radar/radareventclass.h"
 #include "rules/powerups.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/lzo.h"
 #include "runtime/pending.h"
 #include "runtime/structures.h"
@@ -800,9 +802,22 @@ void TestSaveGame(ScenarioClass & scenario, RulesClass & rules, HouseTypeClass *
 	// The save stream's class not registered: no link, false, let go.
 	Platform::StgCreateDocfileHandler = &MakeStorage;
 	Platform_ClearComClasses();
-	Check("save game: no save stream, false", !dialog.SaveMission("SAVE0006.SAV", description));
-	Check("save game: no save stream, let go", Made != nullptr && Made->References == 0 && Made->LiveStreams == 0
-		&& Made->StorageCommits == 0 && Made->Bytes(u"CONTENTS").empty());
+	if constexpr (Fixes::Enabled) {
+		Check("save game: no save stream, false", !dialog.SaveMission("SAVE0006.SAV", description));
+		Check("save game: no save stream, let go", Made != nullptr && Made->References == 0 && Made->LiveStreams == 0
+			&& Made->StorageCommits == 0 && Made->Bytes(u"CONTENTS").empty());
+	} else {
+		// FIX SaveGameComError: the executable raises the COM error
+		// (E_POINTER) and lets nothing go.
+		bool raised = false;
+		try {
+			dialog.SaveMission("SAVE0006.SAV", description);
+		} catch (ComSupport::ComError const & error) {
+			raised = error.Result == ComSupport::PointerError;
+		}
+		Check("save game: no save stream, the COM error", raised && Made != nullptr
+			&& Made->Bytes(u"CONTENTS").empty());
+	}
 	delete Made;
 	Made = nullptr;
 

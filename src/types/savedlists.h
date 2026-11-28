@@ -1,6 +1,7 @@
 #pragma once
 
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "runtime/vectorclass.h"
 #include "trigger/triggerimage.h"
 
@@ -89,12 +90,19 @@ void Drop(DynamicVectorClass<T> & list)
 // The reads of one Load: the count and each entry go through two stack
 // words the executable reuses from list to list (two locals, or the slots
 // of its own arguments), and no read's answer is looked at, so a read that
-// fails leaves the word as it was. Deliberate change: the words start at 0
-// (in the original they hold what the stack held, or the object's and the
-// stream's addresses, so a failed first count read runs the loop that far).
+// fails leaves the word as it was. The words start as the stack has them
+// (what it held, or the object's and the stream's addresses, so a failed
+// first count read runs the loop that far): left uninitialized here (see
+// FIX SavedListReadZeroed in TechnoTypeClass::Load, which zeroes them).
 struct Reader
 {
-	explicit Reader(IStream * stream) : Stream(stream) {}
+	explicit Reader(IStream * stream) : Stream(stream)
+	{
+		if constexpr (Fixes::Enabled) {
+			std::memset(Count, 0, sizeof(Count)); // FIX SavedListReadZeroed
+			std::memset(Item, 0, sizeof(Item));
+		}
+	}
 
 	int ReadCount()
 	{
@@ -122,8 +130,8 @@ struct Reader
 	}
 
 	IStream * Stream;
-	unsigned char Count[4] = {};
-	unsigned char Item[4] = {};
+	unsigned char Count[4]; // not initialized
+	unsigned char Item[4];
 };
 
 } // namespace SavedLists

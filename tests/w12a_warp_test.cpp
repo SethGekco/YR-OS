@@ -18,6 +18,7 @@
 #include "locomotion/locomotionclass.h"
 #include "locomotion/teleportlocomotionclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <string>
@@ -216,23 +217,26 @@ void Test_Refusals()
 
 void Test_ComFailures()
 {
-	// Deliberate change (the original raises a COM error): refused with
-	// nothing changed, whatever was made released.
-	Register(nullptr);
-	Vehicle tank(AbstractType::Unit);
-	Old * const old = OldOf(tank);
-	tank.FrozenStill = false;
-	Check("no class registered: refused, nothing changed", !tank.ChronoWarpTo(There) && events.empty()
-		&& tank.Locomotor == old && old->RefCount == 1 && !tank.IsImmobilized && !tank.FrozenStill);
+	// FIX FootWarpNoTeleport: the executable raises a COM error for each
+	// of these; the fix refuses with nothing changed, whatever was made
+	// released.
+	if constexpr (Fixes::Enabled) {
+		Register(nullptr);
+		Vehicle tank(AbstractType::Unit);
+		Old * const old = OldOf(tank);
+		tank.FrozenStill = false;
+		Check("no class registered: refused, nothing changed", !tank.ChronoWarpTo(There) && events.empty()
+			&& tank.Locomotor == old && old->RefCount == 1 && !tank.IsImmobilized && !tank.FrozenStill);
 
-	Register(MakePlain);
-	Check("no IPiggyback: refused, nothing changed, the locomotor made released", !tank.ChronoWarpTo(There)
-		&& events.empty() && made == 1 && gone == 1 && tank.Locomotor == old && !tank.IsImmobilized);
+		Register(MakePlain);
+		Check("no IPiggyback: refused, nothing changed, the locomotor made released", !tank.ChronoWarpTo(There)
+			&& events.empty() && made == 1 && gone == 1 && tank.Locomotor == old && !tank.IsImmobilized);
 
-	Register(MakeTele);
-	Vehicle bare(AbstractType::Unit);
-	Check("a unit without a locomotor: refused, the teleport locomotor released", !bare.ChronoWarpTo(There)
-		&& events.empty() && made == 1 && gone == 1 && bare.Locomotor == nullptr && !bare.IsImmobilized);
+		Register(MakeTele);
+		Vehicle bare(AbstractType::Unit);
+		Check("a unit without a locomotor: refused, the teleport locomotor released", !bare.ChronoWarpTo(There)
+			&& events.empty() && made == 1 && gone == 1 && bare.Locomotor == nullptr && !bare.IsImmobilized);
+	}
 }
 
 void Test_Infantry()
@@ -262,19 +266,23 @@ void Test_Infantry()
 	events.clear();
 	Check("infantry: a second warp refused", !soldier.ChronoWarpTo(There) && events.empty());
 
-	// Deliberate changes: without a locomotor refused before anything;
-	// without the teleport class the first half stays done.
-	Soldier bare;
-	events.clear();
-	Check("infantry without a locomotor: refused, nothing changed", !bare.ChronoWarpTo(There) && events.empty()
-		&& !bare.IsImmobilized);
-	Register(nullptr);
-	Soldier stranded;
-	Old * const kept = OldOf(stranded);
-	stranded.FrozenStill = false;
-	Check("infantry, no class registered: false", !stranded.ChronoWarpTo(There));
-	Check("infantry, no class registered: the first half done", Events({"mark 0", "unmark 1664 1920 0", "dest 6 7",
-		"now 1664 1920 0"}) && stranded.FrozenStill && !stranded.IsImmobilized && stranded.Locomotor == kept);
+	// The executable raises COM errors without a locomotor and without
+	// the teleport class; FIX InfantryNullLocomotor refuses before
+	// anything, FIX InfantryWarpNoTeleport leaves the first half done.
+	if constexpr (Fixes::Enabled) {
+		Soldier bare;
+		events.clear();
+		Check("infantry without a locomotor: refused, nothing changed (fix)", !bare.ChronoWarpTo(There)
+			&& events.empty() && !bare.IsImmobilized);
+		Register(nullptr);
+		Soldier stranded;
+		Old * const kept = OldOf(stranded);
+		stranded.FrozenStill = false;
+		Check("infantry, no class registered: false (fix)", !stranded.ChronoWarpTo(There));
+		Check("infantry, no class registered: the first half done (fix)", Events({"mark 0", "unmark 1664 1920 0",
+			"dest 6 7", "now 1664 1920 0"}) && stranded.FrozenStill && !stranded.IsImmobilized
+			&& stranded.Locomotor == kept);
+	}
 }
 
 } // namespace

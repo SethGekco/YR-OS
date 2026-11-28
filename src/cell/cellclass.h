@@ -352,10 +352,11 @@ public:
 	// counters of that house's sensor arrays and disguise detectors
 	// covering the cell, one up and one down.
 	//
-	// Deliberate change: the counters are 24 words each and the index is
-	// not checked, so an index of 24 or more counts in whatever follows
-	// (the sensors' in the disguise counters, those in the fields after
-	// them); here such an index does nothing.
+	// The counters are 24 words each and the index is not checked, so an
+	// index of 24 or more counts in whatever follows (the sensors' in the
+	// disguise counters, those in the fields after them), as in the
+	// executable; FIX CellSensorsAddBound and its kin in the bodies do
+	// nothing for such an index.
 	// Whether the house with ArrayIndex `index` has a cloak generator over
 	// the cell: its bit (five bits of the index) in CloakedByHouses.
 	// YRpp's inline helper of that name.
@@ -449,9 +450,9 @@ public:
 	// (?) The first tile type's cell 0 drawn as a blank tile (DrawCell's
 	// blank flag) on DSurface::Temp at `where` as it is, within `clip`,
 	// through the first LightConvertClass, at the cell's level and
-	// Intensity_Terrain. Deliberate change: with no tile type or no
-	// LightConvertClass at all (the executable reads the first place of
-	// the empty vector) nothing is drawn. Named by behavior;
+	// Intensity_Terrain. Both first places are read unchecked, as in the
+	// executable (past an empty vector); FIX CellBlankTileEmptyVectors in
+	// the body draws nothing then. Named by behavior;
 	// TacticalClass::ClearDirtyAreas calls it for the visible cells.
 	void DrawBlankTile(Point2D const * where, RectangleStruct const * clip);
 
@@ -910,8 +911,9 @@ public:
 	//    (16.16) and capped at 2000; `ambient`, `normal` and `terrain` are
 	//    held at 0 or above.
 	// Quirk kept: under the dominator the first term uses the nuclear
-	// flash's Level. Deliberate: a light source with a reach of 0 adds
-	// nothing (a division by zero in the original).
+	// flash's Level. A light source with a reach of 0 divides by zero for
+	// a cell right at it, as in the executable (FIX CellLightZeroReach in
+	// the body adds nothing for it).
 	// The parameter names are by behavior (YRpp: arg0, pIntensity,
 	// pAmbient, a5, a6, tintR, tintG, tintB).
 	void ProcessColourComponents(int * scale, int * lights, int * ambient, int * normal, int * terrain, int * red,
@@ -1033,12 +1035,12 @@ public:
 	//    as GetColour picks it; the file read on demand), scaled by the
 	//    theater's RadarTerrainBrightness (ScaleColor) and halved; a piece
 	//    the file lacks is (60, 60, 60).
-	// Deliberate changes: a tile index (or ClearTile) outside
-	// IsometricTileTypeClass::Array and a tile with no file after the
-	// demand load (both read through bad pointers in the executable) give
-	// (60, 60, 60) as a missing piece does, and so does a piece outside the
-	// file's cells. The overlay index and ScenarioClass::Instance are not
-	// checked. Named by behavior.
+	// A tile index (or ClearTile) outside IsometricTileTypeClass::Array, a
+	// tile with no file after the demand load and a piece outside the
+	// file's cells are read unchecked, as in the executable (through bad
+	// pointers); FIX CellRadarColorBadTile in the body gives (60, 60, 60)
+	// for them as for a missing piece. The overlay index and
+	// ScenarioClass::Instance are not checked. Named by behavior.
 	void GetRadarColors(ColorStruct * left, ColorStruct * right);
 
 	// (?) Whether a building may stand on the cell as far as the ground

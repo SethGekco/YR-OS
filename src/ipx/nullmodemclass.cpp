@@ -5,8 +5,9 @@
 #include "ipx/nullmodemconnclass.h"
 #include "serial/winmodemclass.h"
 #include "game/globals.h"
+#include "lobby/modemregistry.h"
 #include "messagelist/messagelistclass.h"
-#include "pending/seams_net.h"
+#include "runtime/fixes.h"
 #include "runtime/timer.h"
 #include "session/sessionclass.h"
 
@@ -319,11 +320,12 @@ char const * NullModemClass::Find_Modem_Port(char const * name)
 	}
 	for (int index = 0; index < 10; ++index) {
 		ModemRegistryEntry * const entry = new ModemRegistryEntry; // operator new(0x1C)
-		Seam::ModemRegistryEntry_Construct(entry, index); // 0x5BB6E0
+		ModemRegistry::Construct(entry, index); // 0x5BB6E0
 		unknown_34 = entry;
-		// Deliberate guard: a null name matches nothing (the original reads
-		// it unchecked when the modem has a name).
-		if (entry->Name != nullptr && name != nullptr && std::strcmp(name, entry->Name) == 0) {
+		// A modem without a Name is passed over; `name` is read unchecked
+		// when the modem has one (FIX NullModemNullName, see Init: a null
+		// name matches nothing).
+		if (entry->Name != nullptr && (!Fixes::Enabled || name != nullptr) && std::strcmp(name, entry->Name) == 0) {
 			return entry->Port; // +0x04
 		}
 		delete entry; // 0x5BBED0, 0x7C8B3D
@@ -358,6 +360,10 @@ int NullModemClass::Init(int port, int, char const * devName, int baud, char par
 	}
 	char const * name = nullptr;
 	if (port == 1) {
+		// FIX NullModemNullName: the executable's byte compare of the
+		// modems' names with the device name (Find_Modem_Port, inline here
+		// and in Detect_Port) reads a null name; this matches nothing with
+		// it.
 		name = Find_Modem_Port(devName);
 	} else {
 		name = Port_Name(port);
@@ -544,11 +550,15 @@ int NullModemClass::Service()
 	if (Connected == 0) { // +0x3C
 		return 0;
 	}
-	// Deliberate: without a connection (Init makes it with the port) or a
-	// serial port object nothing is served; the executable calls through
-	// both unchecked.
-	if (Connection == nullptr || WinModemClass::Instance == nullptr) { // +0x38; 0xB72D20
-		return 0;
+	// The connection (Init makes it with the port) and the serial port
+	// object are called through unchecked.
+	if constexpr (Fixes::Enabled) {
+		// FIX NullModemServiceUnready: the executable calls through the
+		// connection and the serial port object unchecked (null before
+		// Init); this serves nothing without either.
+		if (Connection == nullptr || WinModemClass::Instance == nullptr) { // +0x38; 0xB72D20
+			return 0;
+		}
 	}
 	char * const buffer = SerialBuffer; // +0x50
 	SerialBufferUsed += static_cast<unsigned>(WinModemClass::Instance->Read_From_Serial_Port(

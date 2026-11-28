@@ -16,6 +16,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "lighting/lightconvertclass.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
@@ -307,10 +308,17 @@ int main()
 	Americans = americans;
 	Russians = russians;
 
-	// Forty schemes without palettes (SetColorFromScheme keeps an index it
-	// finds a scheme at); the tenth is LightGrey.
+	// Forty schemes (SetColorFromScheme keeps an index it finds a scheme
+	// at); the tenth is LightGrey. Each has a LightConvert with a palette:
+	// the executable reads them unchecked (FIX HouseColorSchemeNull).
+	alignas(LightConvertClass) static unsigned char raw[40][sizeof(LightConvertClass)] = {};
+	static unsigned short words[40][4] = {};
 	for (int i = 0; i < 40; ++i) {
-		new ColorScheme();
+		ColorScheme * const scheme = new ColorScheme();
+		LightConvertClass * const convert = reinterpret_cast<LightConvertClass *>(raw[i]);
+		convert->BytesPerPixel = 2;
+		convert->PaletteData = words[i];
+		scheme->LightConvert = convert;
 	}
 	ColorScheme * const grey = ColorScheme::Array.Items[LightGrey];
 	grey->ID = static_cast<char *>(std::malloc(10));
@@ -339,7 +347,9 @@ int main()
 	StringTable::Values = nullptr;
 	StringTable::ExtraValues = nullptr;
 	while (ColorScheme::Array.Count > 0) {
-		delete ColorScheme::Array.Items[ColorScheme::Array.Count - 1];
+		ColorScheme * const scheme = ColorScheme::Array.Items[ColorScheme::Array.Count - 1];
+		scheme->LightConvert = nullptr; // not the scheme's to delete
+		delete scheme;
 	}
 	delete[] HouseClass::ArrayItems;
 	HouseClass::ArrayItems = nullptr;

@@ -13,6 +13,7 @@
 // VERIFIES 0x51E3B0
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "bomb/bombclass.h"
 #include "building/buildingclass.h"
@@ -28,6 +29,7 @@
 #include "planning/planningtokenclass.h"
 #include "platform/keyboard.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "team/teamclass.h"
@@ -146,6 +148,9 @@ Wagon * Car(HouseClass * owner, int x, int y)
 	unit->Type = type;
 	unit->Owner = owner;
 	unit->AbstractFlags = FootFlags;
+	// A standing locomotor: the executable asks a transport's locomotor
+	// unchecked (a COM error without one). Never deleted.
+	unit->Locomotor = new Motor;
 	Place(*unit, Centre(x, y));
 	return unit;
 }
@@ -176,6 +181,10 @@ Soldier * Trooper(HouseClass * owner = nullptr)
 	soldier->AbstractFlags = FootFlags;
 	Place(*soldier, Centre(5, 5));
 	soldier->Weapons[0].WeaponType = Weapon(50);
+	// The stand-in locomotor: the executable asks a foot's locomotor
+	// unchecked (FootClass::MouseOverObject and the slots under it raise a
+	// COM error without one). Never deleted.
+	soldier->Locomotor = new StandInLocomotor;
 	return soldier;
 }
 
@@ -214,7 +223,11 @@ void TestStart()
 	Fresh();
 	Soldier * const soldier = Trooper();
 	FakeBuilding * const own = Structure(me, 7, 7);
-	CheckIs("none: FootClass's answer", Ask(soldier, nullptr), 0);
+	if constexpr (Fixes::Enabled) {
+		// The executable asks the null object for its position (FootClass,
+		// 0x4DDED0): it faults; the fix answers TechnoClass's None.
+		CheckIs("none: FootClass's answer (fix)", Ask(soldier, nullptr), 0);
+	}
 	Keys(false, false, true);
 	CheckIs("force select: toggle", Ask(soldier, own), 8);
 	CheckIs("force select ignored: select", Ask(soldier, own, true), 7);
@@ -557,7 +570,13 @@ void TestTransport()
 	CheckIs("transport: moving, NoEnter", Ask(soldier, truck), 31);
 	motor->Moving = false;
 	CheckIs("transport: standing, Enter", Ask(soldier, truck), 3);
-	truck->Locomotor = nullptr;
+	// Without a locomotor: E_POINTER in the executable; FIX
+	// InfantryNullLocomotor takes it as standing.
+	if constexpr (Fixes::Enabled) {
+		truck->Locomotor = nullptr;
+		CheckIs("transport: no locomotor, Enter (fix)", Ask(soldier, truck), 3);
+		truck->Locomotor = motor;
+	}
 
 	TeamTypeClass * const teamType = new TeamTypeClass; // never deleted
 	TeamClass * const team = new TeamClass;             // never deleted

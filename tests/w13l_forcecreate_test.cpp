@@ -15,6 +15,7 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "ground/groundtype.h"
+#include "runtime/fixes.h"
 #include "runtime/structures.h"
 #include "trigger/destroyedobjects.h"
 #include "unittype/unittypeclass.h"
@@ -247,15 +248,20 @@ void Test_Beside(World & world)
 	plane.Type = &type;
 	plane.Location = CoordStruct{6 * 256 + 128, 6 * 256 + 128, 300};
 	CellStruct cell{-5, -5};
+	// The object asked about: one far away (the executable asks a null one
+	// for its coordinates; FIX AircraftNeighbourNoObject takes null).
+	FakeUnit far;
+	far.Location = CoordStruct{30 * 256 + 128, 30 * 256 + 128, 0};
+	ObjectClass * const none = Fixes::Enabled ? nullptr : &far;
 
-	CheckIs("beside: answers 0", plane.AircraftClass::vt_entry_304(nullptr, &cell), 0);
+	CheckIs("beside: answers 0", plane.AircraftClass::vt_entry_304(none, &cell), 0);
 	Check("beside: the cell south first", cell == CellStruct{6, 7});
 
 	// South, south-west and south-east taken: west.
 	world.At(6, 7).OccupationFlags = 0x20;
 	world.At(5, 7).OccupationFlags = 0x40;
 	world.At(7, 7).OccupationFlags = 0x01;
-	plane.AircraftClass::vt_entry_304(nullptr, &cell);
+	plane.AircraftClass::vt_entry_304(none, &cell);
 	Check("beside: then west", cell == CellStruct{5, 6});
 
 	// The object's own cell is taken even when occupied.
@@ -269,7 +275,7 @@ void Test_Beside(World & world)
 	for (auto const & at : around) {
 		world.At(at[0], at[1]).OccupationFlags = 0x20;
 	}
-	plane.AircraftClass::vt_entry_304(nullptr, &cell);
+	plane.AircraftClass::vt_entry_304(none, &cell);
 	Check("beside: none clear, the last tried", cell == CellStruct{6, 5});
 
 	// Illegal cells are passed over: beside (2, 3) the west (1, 3) is not
@@ -279,7 +285,7 @@ void Test_Beside(World & world)
 	world.At(2, 4).OccupationFlags = 0x20;
 	world.At(1, 4).OccupationFlags = 0x20;
 	world.At(3, 4).OccupationFlags = 0x20;
-	plane.AircraftClass::vt_entry_304(nullptr, &cell);
+	plane.AircraftClass::vt_entry_304(none, &cell);
 	Check("beside: the illegal cells skipped", cell == CellStruct{3, 3});
 
 	cost = saved;

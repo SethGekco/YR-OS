@@ -11,16 +11,20 @@
 #include "w20w_strings.h"
 #include "w21w_fakes.h"
 #include "w23d_stage.h"
+#include "w24u_b_standins.h" // the dialog scale's measure (FIX ScaleControlZeroBase), an input manager
 
 #include "audio/audiocontroller.h"
 #include "audio/audiostream.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "graphics/surface.h"
 #include "ini/cciniclass.h"
 #include "ipx/modemlobby.h"
 #include "platform/com.h"
 #include "platform/window.h"
+#include "platform/windowops.h"
 #include "runtime/dictionary.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "scenario/previewclass.h"
@@ -32,6 +36,7 @@
 #include "ui/inputmanagerclass.h"
 #include "ui/netshare.h"
 #include "ui/ownerdraw.h"
+#include "ui/pcx.h"
 #include "ui/simpledialogcontrol.h"
 #include "ui/ui.h"
 #include "wol/channellist.h"
@@ -486,12 +491,16 @@ void TestLogOut()
 	run = Run_Log_Out(chat, {1, 2, 0x102, 3, 4, 5, 6});
 	Check("log out: five others", run.Pumps == 2 && run.Resets == Plus(All_Events(), {1, 2, 3, 4, 5})
 		&& run.WaitsLeft == 1);
-	run = Run_Log_Out(chat, {0xFFFFFFFFu, 18, 0x80, 9});
-	Check("log out: answers past the events counted, not reset", run.Resets == Plus(All_Events(), {9})
-		&& run.WaitsLeft == 0);
-	run = Run_Log_Out(chat, {0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 9});
-	Check("log out: five failed waits", run.Resets == All_Events() && run.WaitsLeft == 1);
-	Check("log out: asked each time", chat.Logouts == 6);
+	if constexpr (Fixes::Enabled) {
+		// The executable resets the word past the events then (FIX
+		// WOLLogOutWaitBound).
+		run = Run_Log_Out(chat, {0xFFFFFFFFu, 18, 0x80, 9});
+		Check("log out: answers past the events counted, not reset", run.Resets == Plus(All_Events(), {9})
+			&& run.WaitsLeft == 0);
+		run = Run_Log_Out(chat, {0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 9});
+		Check("log out: five failed waits", run.Resets == All_Events() && run.WaitsLeft == 1);
+	}
+	Check("log out: asked each time", chat.Logouts == (Fixes::Enabled ? 6 : 4));
 
 	WOL::WaitEventsHandler = nullptr;
 	WOL::ResetEventHandler = nullptr;
@@ -733,8 +742,10 @@ void TestOfferMatchBuddy()
 	session.InLobby = true;
 	int idles = 0;
 	CallBackProbe::Probe callback([&idles] { ++idles; });
-	W23dStage::Install([](int) {
-		if (MatchPressed || W23dStage::Opened.empty() || W23dStage::Opened.back().Template != 0x122) {
+	// No pressed once the dialog's loop has idled: the input manager's
+	// pumps before the loop (the game always has one) come first.
+	W23dStage::Install([&idles](int) {
+		if (MatchPressed || W23dStage::Opened.empty() || W23dStage::Opened.back().Template != 0x122 || idles == 0) {
 			return;
 		}
 		MatchPressed = true;
@@ -773,6 +784,7 @@ void TestOfferMatchBuddy()
 	InitialValues::g_b76ac4 = Wstring("rival");
 	WOL::ChatMuted = true;
 	MatchPressed = false;
+	idles = 0;
 	WOL::Offer_Match_Buddy();
 	Check("match buddy: the dialog 0x122 run", !WOL::ChatMuted && W23dStage::Opened.size() == 1
 		&& W23dStage::Opened[0].Template == 0x122 && W23dStage::Opened[0].Proc == &WOL::Match_Buddy_Proc);
@@ -866,6 +878,14 @@ void TestAutoLoginQuery()
 
 } // namespace
 
+// No rectangle answered: a zero one written (the paint reads its stack
+// otherwise, FIX PaintRectsUnset).
+static int Zero_Rect(void *, LTRBStruct * rect)
+{
+	*rect = LTRBStruct{};
+	return 0;
+}
+
 int main()
 {
 	mkdir("w23u_wolmain_test.d", 0755);
@@ -879,8 +899,30 @@ int main()
 	TestTermSinkModule();
 	TestLogOut();
 	TestShutDown();
+	// What the dialogs' paint (WM_PAINT: OwnerDraw::Paint) reads unchecked
+	// and the game always has, lent in both builds: the rectangles (FIX
+	// PaintRectsUnset), the screens (FIX PaintNoScreen) and the background
+	// picture "dbak6440.pcx" (FIX PaintNoPicture).
+	Platform::ClientRectHandler = &Zero_Rect;
+	Platform::WindowRectHandler = &Zero_Rect;
+	static BSurface lentScreen(640, 480);
+	static BSurface lentPrimary(640, 480);
+	static BSurface lentPicture(640, 480);
+	Surface * const savedScreen = DSurface::Alternate;
+	Surface * const savedPrimary = DSurface::Primary;
+	DSurface::Alternate = &lentScreen;
+	DSurface::Primary = &lentPrimary;
+	PCX::Entry lentEntry;
+	lentEntry.Surface = &lentPicture;
+	PCX::Instance.Pictures.Insert(Wstring("dbak6440.pcx"), lentEntry);
 	TestOfferMatchBuddy();
 	TestAutoLoginQuery();
+	PCX::Entry lentOut;
+	PCX::Instance.Pictures.Remove(Wstring("dbak6440.pcx"), &lentOut);
+	DSurface::Alternate = savedScreen;
+	DSurface::Primary = savedPrimary;
+	Platform::ClientRectHandler = nullptr;
+	Platform::WindowRectHandler = nullptr;
 	unlink("wolinfoMD.ini");
 	if (chdir("..") == 0) {
 		rmdir("w23u_wolmain_test.d");

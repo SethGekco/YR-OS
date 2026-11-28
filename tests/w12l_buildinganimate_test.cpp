@@ -14,6 +14,7 @@
 #include "game/gameoptionsclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "object/pointerexpirednotification.h"
+#include "runtime/fixes.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
 #include "trigger/destroyedobjects.h"
@@ -522,11 +523,15 @@ void Test_Silo(World & world)
 	building.UpdateAnimations();
 	Check("silo: no storage: the animation goes", Slot(building, BuildingAnimSlot::Special) == nullptr);
 
-	// An empty name: nothing plays and nothing is written.
-	type.Storage = 100;
-	Name(type, BuildingAnimSlot::Special, "", "");
-	building.UpdateAnimations();
-	Check("silo: no name: nothing", Slot(building, BuildingAnimSlot::Special) == nullptr);
+	// An empty name: nothing plays, and the executable writes the stage
+	// through the null slot (a fault); nothing is written only under FIX
+	// BuildingSpecialAnimNull.
+	if constexpr (Fixes::Enabled) {
+		type.Storage = 100;
+		Name(type, BuildingAnimSlot::Special, "", "");
+		building.UpdateAnimations();
+		Check("silo: no name: nothing", Slot(building, BuildingAnimSlot::Special) == nullptr);
+	}
 
 	type.SiloDamage = false;
 	type.Storage = 0;

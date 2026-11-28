@@ -11,6 +11,7 @@ ObjectTypeClass * InfantryClass::GetType() const
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 
 // gamemd 0x5224D0 InfantryClass::IsEngineer() const
 bool InfantryClass::IsEngineer() const
@@ -351,11 +352,16 @@ bool InfantryClass::ChronoWarpTo(CoordStruct coords)
 	if (IsInAir() || IsIronCurtained() || IsImmobilized || IsBeingWarpedOut() || IsWarpingIn()) { // slots 21, 88; +0x27C; slots 117, 118
 		return false;
 	}
-	// Deliberate change: the original raises a COM error (0x7DC720 with
-	// E_POINTER) for a soldier without a locomotor; here the warp is
-	// refused with nothing changed.
-	if (Locomotor == nullptr) { // +0x674
-		return false;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryNullLocomotor: the executable raises a COM error
+		// (0x7DC720 with E_POINTER: a C++ exception nothing in the game
+		// catches) for a soldier (or another foot it looks at) without a
+		// locomotor, or whose locomotor does not answer the interface
+		// asked for; this takes no locomotor as one that does nothing
+		// (here: the warp refused, nothing changed).
+		if (Locomotor == nullptr) { // +0x674
+			return false;
+		}
 	}
 	Locomotor->Mark_All_Occupation_Bits(MarkType::Up); // ILocomotion slot 39 with 0
 	UnmarkAllOccupationBits(coords);                   // slot 61, the coordinates as given
@@ -369,21 +375,23 @@ bool InfantryClass::ChronoWarpTo(CoordStruct coords)
 	if (teleport != nullptr) {
 		LocomotionClass::TryPiggyback(&piggy, &teleport); // 0x45AF20
 	}
-	// Deliberate change: the original raises a COM error (0x7DC720) here
-	// for a failed creation other than E_NOINTERFACE (0x80004002), and with
-	// E_POINTER further on for a missing teleport locomotor or IPiggyback.
-	// Here the warp ends there, answering false; what was done above
-	// stays done, as it does before the original's error. The game
-	// registers the teleport locomotor, which has IPiggyback, so none of
-	// this happens there.
-	if (teleport == nullptr || piggy == nullptr) {
-		if (piggy != nullptr) {
-			piggy->Release();
+	// The game registers the teleport locomotor, which has IPiggyback, so
+	// neither is missing there.
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryWarpNoTeleport: the executable raises a COM error
+		// (0x7DC720) for a failed creation other than E_NOINTERFACE
+		// (0x80004002), and with E_POINTER further on for a missing
+		// teleport locomotor or IPiggyback; this ends the warp there,
+		// answering false, what was done above staying done.
+		if (teleport == nullptr || piggy == nullptr) {
+			if (piggy != nullptr) {
+				piggy->Release();
+			}
+			if (teleport != nullptr) {
+				teleport->Release();
+			}
+			return false;
 		}
-		if (teleport != nullptr) {
-			teleport->Release();
-		}
-		return false;
 	}
 	if ((MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y})->Flags & static_cast<unsigned>(CellFlag::BridgeHead))
 		!= 0) { // 0x565730; +0x140
@@ -619,17 +627,23 @@ int InfantryClass::GetFireError(AbstractClass * target, int weaponIndex, bool ch
 		&& !SequenceControls[static_cast<int>(SequenceAnim)].Interrupt) { // 0x7EAF7C
 		return 7;
 	}
-	if (Type->JumpJet && Locomotor != nullptr) { // +0x6C0; +0xD94; +0x674
-		// The locomotor's class id through IPersist (0x45AEA0, released by
-		// 0x4B4D50): a jumpjet locomotor ({92612C46-F71F-11D1-AC9F-
-		// 006008055BB5} at 0x7E9AC0). The original raises a COM error
-		// for a failed query other than E_NOINTERFACE or no answer; here
-		// the class is then not the jumpjet's (deliberate), and so for a
-		// soldier without a locomotor.
+	if (Type->JumpJet) { // +0x6C0; +0xD94
+		// The locomotor's class id through IPersist (0x45AEA0, asked only
+		// of a locomotor held; released by 0x4B4D50): a jumpjet locomotor
+		// ({92612C46-F71F-11D1-AC9F-006008055BB5} at 0x7E9AC0). The
+		// executable raises a COM error for a failed query other than
+		// E_NOINTERFACE, and E_POINTER for no answer (no locomotor
+		// either).
 		LocomotionClass * persist = nullptr;
-		LocomotionClass::AssignPersist(&persist, &Locomotor);
+		if (Locomotor != nullptr) { // +0x674
+			LocomotionClass::AssignPersist(&persist, &Locomotor);
+		}
 		bool jumpjet = false;
-		if (persist != nullptr) {
+		bool asked = true;
+		if constexpr (Fixes::Enabled) {
+			asked = persist != nullptr; // FIX InfantryNullLocomotor, no answer is no jumpjet's class
+		}
+		if (asked) {
 			ClassID id;
 			persist->GetClassID(&id); // IPersist slot 3
 			ClassID const jumpjetClass{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
@@ -640,10 +654,16 @@ int InfantryClass::GetFireError(AbstractClass * target, int weaponIndex, bool ch
 			return 7;
 		}
 	}
-	// The slot's weapon type is read unchecked (a null slot, index -1,
-	// would fault); here a missing slot counts as no weapon.
+	// The slot's weapon type is read unchecked.
 	WeaponStruct const * const slot = GetWeapon(weaponIndex); // slot 254
-	WeaponTypeClass const * const weapon = slot != nullptr ? slot->WeaponType : nullptr;
+	WeaponTypeClass const * weapon = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryNullWeaponSlot: the executable reads the weapon type
+		// of a null slot (index -1: a fault); this takes it as no weapon.
+		weapon = slot != nullptr ? slot->WeaponType : nullptr;
+	} else {
+		weapon = slot->WeaponType;
+	}
 	if (weapon != nullptr) {
 		if (weapon->UseFireParticles && Destination != nullptr) { // +0x129; +0x5A4
 			return 7;
@@ -657,10 +677,12 @@ int InfantryClass::GetFireError(AbstractClass * target, int weaponIndex, bool ch
 			return 5;
 		}
 	}
-	// The original raises a COM error (E_POINTER) without a locomotor;
-	// here TechnoClass's answer (0) stands then.
-	if (Locomotor == nullptr) {
-		return answer;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryNullLocomotor, without a locomotor (E_POINTER in the
+		// executable) TechnoClass's answer (0) stands.
+		if (Locomotor == nullptr) {
+			return answer;
+		}
 	}
 	int const locomotor = Locomotor->Can_Fire(); // ILocomotion slot 35
 	return locomotor != 0 ? locomotor : answer;
@@ -875,8 +897,9 @@ void InfantryClass::ClearDisguise()
 // gamemd 0x51DF10 InfantryClass::Limbo()
 bool InfantryClass::Limbo()
 {
-	// See the header for the missing locomotor.
-	if (Locomotor != nullptr) { // +0x674
+	// The executable raises E_POINTER (0x7DC720) without a locomotor.
+	// FIX InfantryNullLocomotor, the call is skipped.
+	if (!Fixes::Enabled || Locomotor != nullptr) { // +0x674
 		Locomotor->Stop_Movement_Animation(); // ILocomotion slot 43
 	}
 	unknown_int_6E8 = 2;            // +0x6E8
@@ -935,7 +958,9 @@ bool InfantryClass::ReadyToNextMission() const
 	if (IsFiring || IsFallingDown) { // +0x68D; +0x8D
 		return false;
 	}
-	if (Locomotor != nullptr && Locomotor->Is_Moving_Now()) { // +0x674; ILocomotion slot 32
+	// The executable raises E_POINTER (0x7DC720) without a locomotor.
+	// FIX InfantryNullLocomotor, it counts as not moving.
+	if ((!Fixes::Enabled || Locomotor != nullptr) && Locomotor->Is_Moving_Now()) { // +0x674; ILocomotion slot 32
 		Mission const mission = GetCurrentMission(); // slot 97, asked again for each test
 		if (mission != Mission::Guard && GetCurrentMission() != Mission::Hunt) {
 			if (GetCurrentMission() != Mission::Attack || Target != nullptr) { // +0x2B4
@@ -1095,7 +1120,9 @@ bool InfantryClass::IsItTimeForIdleActionYet() const
 	if (!TechnoClass::IsItTimeForIdleActionYet()) { // 0x7099E0
 		return false;
 	}
-	if (Locomotor != nullptr && Locomotor->Is_Moving()) { // +0x674; ILocomotion slot 4
+	// The executable raises E_POINTER (0x7DC720) without a locomotor.
+	// FIX InfantryNullLocomotor, it counts as not moving.
+	if ((!Fixes::Enabled || Locomotor != nullptr) && Locomotor->Is_Moving()) { // +0x674; ILocomotion slot 4
 		return false;
 	}
 	if (Crawling || IsFiring) { // +0x6DB; +0x68D
@@ -1126,15 +1153,23 @@ void InfantryClass::vt_entry_4F4()
 	if (Destination == nullptr || DistanceFrom3D(Destination) >= 0x400) { // +0x5A4; 0x5F6360
 		return;
 	}
-	if (!Type->JumpJet || Locomotor == nullptr) { // +0xD94; +0x674
+	if (!Type->JumpJet) { // +0xD94
 		return;
 	}
 	// The locomotor's IPersist (QueryInterface inline; a failure other
 	// than E_NOINTERFACE raises a COM error there) is asked its class id,
-	// which nothing reads, and released.
+	// which nothing reads, and released. The executable raises E_POINTER
+	// (0x7DC720) without a locomotor (+0x674) or its IPersist.
 	LocomotionClass * persist = nullptr;
-	LocomotionClass::AssignPersist(&persist, &Locomotor);
-	if (persist != nullptr) {
+	if (Locomotor != nullptr) {
+		LocomotionClass::AssignPersist(&persist, &Locomotor);
+	}
+	bool asked = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryNullLocomotor, nothing is asked then.
+		asked = persist != nullptr;
+	}
+	if (asked) {
 		ClassID id;
 		persist->GetClassID(&id); // IPersist slot 3
 	}
@@ -1189,13 +1224,16 @@ bool InfantryClass::vt_entry_4F8()
 		return false;
 	}
 	// The locomotor's class id through IPersist (0x5233D0, then IPersist
-	// slot 3, the holder let go through 0x4B4D50). Deliberate change: the
-	// executable raises E_POINTER (0x7DC720) without a locomotor or its
-	// IPersist; here that counts as no jumpjet.
+	// slot 3, the holder let go through 0x4B4D50). The executable raises
+	// E_POINTER (0x7DC720) without a locomotor or its IPersist.
 	LocomotionClass * persist = nullptr;
 	ComHolder::Construct_Persist(&persist, &Locomotor); // +0x674
 	bool jumpjet = false;
-	if (persist != nullptr) {
+	bool asked = true;
+	if constexpr (Fixes::Enabled) {
+		asked = persist != nullptr; // FIX InfantryNullLocomotor, no answer counts as no jumpjet
+	}
+	if (asked) {
 		ClassID id;
 		persist->GetClassID(&id);
 		jumpjet = Platform_SameId(id, JumpjetID); // repe cmpsb over the 16 bytes
@@ -1217,16 +1255,19 @@ bool InfantryClass::vt_entry_4F8()
 		return false;
 	}
 	// A walking locomotor (CLSCTX 7), linked to the soldier, takes over;
-	// the jumpjet rides on it. Deliberate change: the executable raises a
-	// COM error for a failed creation other than E_NOINTERFACE and
-	// E_POINTER without the walker; here the swap is given up (false), as
-	// it is when the walker has no IPiggyback. The game registers the
-	// walking locomotor, which has IPiggyback, so neither happens there.
+	// the jumpjet rides on it. The game registers the walking locomotor,
+	// which has IPiggyback, so the walker is never missing there; the swap
+	// is given up (false) when the walker has no IPiggyback.
 	LocomotionClass * walker = nullptr;
 	LocomotionClass::CreateInstance(&walker, &WalkID, nullptr, 7); // 0x41C250
-	if (walker == nullptr) {
-		piggy->Release();
-		return false;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryLandNoWalker: the executable raises a COM error
+		// (0x7DC720) for a failed creation other than E_NOINTERFACE and
+		// E_POINTER without the walker; this gives the swap up (false).
+		if (walker == nullptr) {
+			piggy->Release();
+			return false;
+		}
 	}
 	walker->Link_To_Object(static_cast<ObjectClass *>(this)); // ILocomotion slot 3
 	// The holder takes the walker's IPiggyback in place of the jumpjet's
@@ -1245,9 +1286,14 @@ bool InfantryClass::vt_entry_4F8()
 	piggy->Begin_Piggyback(Locomotor); // IPiggyback slot 3, the jumpjet
 	ComHolder::Assign(&Locomotor, walker); // 0x523370
 	// The walker heads for the destination's coordinates (ILocomotion
-	// slot 17). Deliberate change: without a destination the executable
-	// reads the null's vtable and faults; here the walker is not told.
-	if (Destination != nullptr) {
+	// slot 17), the destination read unchecked.
+	bool told = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryLandNoDestination: the executable reads a null
+		// destination's vtable (a fault); this does not tell the walker.
+		told = Destination != nullptr;
+	}
+	if (told) {
 		CoordStruct to;
 		Destination->GetCoords(&to); // slot 18
 		Locomotor->Move_To(to);

@@ -7,6 +7,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "mix/mixfileclass.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 
 #include <new>
@@ -67,15 +68,14 @@ int GlyphOf(unsigned char oem)
 	return glyph;
 }
 
-// The bounds of frame `frame` of `shape`. Deliberate guard: a font whose
-// shape is null (the executable leaves the field of a second font, or of
-// one whose loading failed, as the memory had it) has frames of no size.
+// The bounds of frame `frame` of `shape`, read through the font's Shape
+// unchecked. The executable leaves the field of a second font, or of one
+// whose loading failed, as the memory had it (here it starts null: the
+// leftover cannot be had) and reads the frame through that.
 RectangleStruct BoundsOf(SHPStruct * shape, int frame)
 {
 	RectangleStruct bounds{0, 0, 0, 0};
-	if (shape != nullptr) {
-		shape->GetFrameBounds(&bounds, frame); // 0x69E7E0
-	}
+	shape->GetFrameBounds(&bounds, frame); // 0x69E7E0
 	return bounds;
 }
 
@@ -182,6 +182,15 @@ int MSFont::GetCharWidth(WideChar character)
 	if (oem < 0x20) {
 		return 0;
 	}
+	if constexpr (Fixes::Enabled) {
+		// FIX MSFontNoShape: the executable reads the frame's bounds through
+		// the Shape a second font (or one whose loading failed) leaves as
+		// the heap had it (null here); this gives a font without a shape
+		// frames of no size.
+		if (Shape == nullptr) {
+			return 1;
+		}
+	}
 	return BoundsOf(Shape, GlyphOf(oem) * 3 + 2).Width + 1;
 }
 
@@ -210,10 +219,12 @@ int MSFont::GetTextWidth(WideChar const * text)
 // gamemd 0x5D3330 MSFont::Print(Surface*, wchar_t const*, int, int, int) (?)
 void MSFont::Print(Surface * surface, WideChar const * text, int x, int y, int frameOffset)
 {
-	// Deliberate guard: the executable reads a null text; here it prints
-	// nothing.
-	if (text == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX MSFontPrintNullText: the executable reads the first character
+		// of a null text; this prints nothing.
+		if (text == nullptr) {
+			return;
+		}
 	}
 	int pen = x;
 	for (; *text != 0; ++text) {
@@ -230,7 +241,10 @@ void MSFont::Print(Surface * surface, WideChar const * text, int x, int y, int f
 			if (glyph >= 0xD8) {
 				glyph = 0xD8;
 			}
-			RectangleStruct const bounds = BoundsOf(Shape, glyph * 3 + 2);
+			RectangleStruct bounds{0, 0, 0, 0};
+			if (!Fixes::Enabled || Shape != nullptr) { // FIX MSFontNoShape (frames of no size)
+				bounds = BoundsOf(Shape, glyph * 3 + 2);
+			}
 			DrawGlyph(surface, Convert, Shape, glyph * 3 + frameOffset, pen - bounds.X, y);
 		}
 		pen += GetCharWidth(character); // slot 1
@@ -248,6 +262,9 @@ void MSFont::DrawChar(Surface * surface, char character, int x, int y, int frame
 		return;
 	}
 	int const glyph = GlyphOf(oem);
-	RectangleStruct const bounds = BoundsOf(Shape, glyph * 3 + 2);
+	RectangleStruct bounds{0, 0, 0, 0};
+	if (!Fixes::Enabled || Shape != nullptr) { // FIX MSFontNoShape (frames of no size)
+		bounds = BoundsOf(Shape, glyph * 3 + 2);
+	}
 	DrawGlyph(surface, Convert, Shape, glyph * 3 + frameOffset, x - bounds.X, y);
 }

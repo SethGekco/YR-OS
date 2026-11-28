@@ -138,9 +138,16 @@ struct Rig
 		Unit.CurrentMission = Mission::Harvest;
 		Unit.QueuedMission = Mission::None;
 		Loco.RefCount = 5;
+		// A locomotor of no teleport kind: the search for ore asks it for
+		// its class id unchecked (FIX UnitHarvestNoPersist).
+		Unit.Locomotor = &Loco;
+		// Linked as the game's locomotors are: the base's slot 6 (0x55ACA0)
+		// answers the linked object's Location, read unchecked.
+		Loco.LinkedTo = &Unit;
 	}
 	~Rig()
 	{
+		Loco.LinkedTo = nullptr;
 		Unit.Locomotor = nullptr;
 		Unit.Destination = nullptr;
 		Unit.ArchiveTarget = nullptr;
@@ -301,10 +308,11 @@ void TestLookForOre()
 	result = r.Unit.UnitClass::Mission_Harvest();
 	Check("0 other locomotor: kept", result == 450 + chance && r.Unit.Destinations.empty()
 		&& r.Unit.Destination == CellAt(2, 2) && r.Unit.Scans.empty() && r.Loco.RefCount == 5);
-	r.Unit.Locomotor = nullptr;
 
 	// A weeder (full or not) looks for weeds: none on this ground; no
-	// shortage of ore for its house.
+	// shortage of ore for its house. The weed search asks the locomotor
+	// for the destination (FootClass 0x4D4F30, unchecked): it keeps the
+	// rig's.
 	r.Clear();
 	r.Unit.Destination = nullptr;
 	r.Unit.MissionStatus = 0;

@@ -10,6 +10,7 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "runtime/bufferpipe.h"
 #include "runtime/bufferstraw.h"
+#include "runtime/fixes.h"
 #include "runtime/lcwpipe.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -90,11 +91,14 @@ void OverlayClass::Read_INI(CCINIClass & ini)
 							continue;
 						}
 						index &= 0xFF;
-						// Deliberate guard: the original reads the type list
-						// at the index unchecked; an index past the list
-						// places nothing here.
-						if (static_cast<int>(index) >= OverlayTypeClass::Array.Count) {
-							continue;
+						// The type list read at the index unchecked.
+						if constexpr (Fixes::Enabled) {
+							// FIX OverlayReadIndexBound: the executable reads
+							// the type list past its count for a byte naming
+							// no type; this places nothing.
+							if (static_cast<int>(index) >= OverlayTypeClass::Array.Count) {
+								continue;
+							}
 						}
 						OverlayTypeClass * const type = OverlayTypeClass::ArrayItems[index]; // 0xA83D84
 						if (type->GetImage() == nullptr && type->CellAnim == nullptr) { // slot 39, +0x29C

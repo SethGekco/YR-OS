@@ -12,6 +12,8 @@
 // disassembly.
 // VERIFIES 0x55F970
 // VERIFIES 0x55FC80
+#include "w24u_b_standins.h" // the input manager the game always has (FIX UIFocusNoInputManager)
+#include "w24u_mode_standins.h" // a game mode, which the game always has (FIX SessionOptionsNoMode)
 #include "w23d_stage.h"
 
 #include "game/gameoptionsclass.h"
@@ -41,6 +43,7 @@ void Check(char const * what, bool ok)
 bool ActiveSeen = true;
 int BackupSpeed = -1;
 int Rounds = 0;
+std::size_t Answered = 0; // the dialogs answered so far
 
 } // namespace
 
@@ -73,15 +76,22 @@ int main()
 	RulesClass::Instance = new RulesClass;
 	std::remove("RA2MD.INI");
 
-	W23dStage::Install([](int round) {
+	// Each dialog answered once, at its first pump (the lent input
+	// manager's, w24u_b_standins.h, when it comes to the front).
+	W23dStage::Install([](int) {
 		++Rounds;
-		if (round == 0) {
+		std::size_t const dialogs = W23dStage::Opened.size();
+		if (dialogs == Answered) {
+			return;
+		}
+		Answered = dialogs;
+		if (dialogs == 1) {
 			ActiveSeen = Game::IsActive;
 			BackupSpeed = OptionsBackup.GameSpeed;
 			*W23dStage::Answer_Of() = 0x5CD; // the network options
-		} else if (round == 1) {
+		} else if (dialogs == 2) {
 			*W23dStage::Answer_Of() = 1;     // the network dialog closed
-		} else if (round == 2) {
+		} else if (dialogs == 3) {
 			*W23dStage::Answer_Of() = 0x5C1; // the options closed
 		}
 	});
@@ -95,7 +105,7 @@ int main()
 		procs.push_back(made.Proc);
 	}
 	Check("dialogs: options, network, options", templates == std::vector<unsigned>{0xD5, 0xD7, 0xD5}
-		&& Rounds == 3 && W23dStage::Destroyed.size() == 3);
+		&& Rounds == 12 && W23dStage::Destroyed.size() == 3); // with the lent pumps at each dialog's front and end
 	Check("dialogs: their procedures", procs.size() == 3 && procs[0] == &Options_Dialog_Procedure
 		&& procs[1] == &Options_Network_Dialog_Procedure && procs[2] == &Options_Dialog_Procedure);
 	Check("the game inactive meanwhile, the settings kept first", !ActiveSeen && BackupSpeed == 3);

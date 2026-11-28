@@ -18,6 +18,7 @@
 #include "audio/audioidxdata.h"
 #include "file/rawfileclass.h"
 #include "game/globals.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "session/sessionclass.h"
 
@@ -213,9 +214,13 @@ void TestFindCull()
 	b.CullNode.Remove();
 	Check("cull: row 2 is not below 2", AudioEventClassTag::FindCull(2) == nullptr);
 	Check("cull: row 2 below 3", AudioEventClassTag::FindCull(3) == &a);
-	Check("cull: rows past the table not read", AudioEventClassTag::FindCull(100) == &a);
+	Check("cull: row 2 found before the rows past the table", AudioEventClassTag::FindCull(100) == &a);
 	a.CullNode.Remove();
 	Check("cull: empty", AudioEventClassTag::FindCull(7) == nullptr);
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioFindCullBound: the rows past the table are not read.
+		Check("cull: empty, rows past the table not read", AudioEventClassTag::FindCull(100) == nullptr);
+	}
 }
 
 std::vector<int> IDs(AudioEventTag const & event)

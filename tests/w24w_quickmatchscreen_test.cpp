@@ -9,6 +9,7 @@
 // lobbies forgotten before the list is asked. Expected values by hand
 // from the disassembly (/tmp/w24w_P_79fc40.s).
 // VERIFIES 0x79FC40
+#include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 #include "w20w_strings.h"
 #include "w21w_fakes.h"

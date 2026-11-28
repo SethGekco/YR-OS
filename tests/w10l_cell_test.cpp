@@ -33,6 +33,7 @@
 #include "lighting/lightsourceclass.h"
 #include "locomotion/locomotionclass.h"
 #include "game/gameoptionsclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "super/lightningstorm.h"
@@ -789,9 +790,11 @@ void Test_LightOnMap()
 	detailed.DetailLevel = 3;
 	static LightSourceClass far(x + 300, y + 400, 0, 499, 999, 0, 0, 0);
 	far.Activated = true;
-	// A lamp with a reach of 0 on the spot: nothing (deliberate).
+	// A lamp with a reach of 0 on the spot: the executable divides by its
+	// reach (a fault), so it is switched on only under FIX
+	// CellLightZeroReach, which adds nothing for it.
 	static LightSourceClass none(x, y, 0, 0, 999, 0, 0, 0);
-	none.Activated = true;
+	none.Activated = Fixes::Enabled;
 	Expect_Light("light: lamps that do not count", lights, base + 10, base + 90, 1000 + 50 * share / 1000,
 		900 + (-20 * share) / 1000, 800 + 10 * share / 1000);
 	LightSourceClass::Array.Count = 0;
@@ -966,8 +969,12 @@ void Test_Colour()
 	cell.Level = -1;
 	Check("GetColour: a negative level shows level 0", cell.GetColour(&flag, false) == 0x11001101u);
 	cell.Level = 0;
-	cell.SubTileIndex = 5;
-	Check("GetColour: a piece the tile lacks is black", cell.GetColour(&flag, false) == 0u);
+	// A piece the tile lacks: the executable reads its colours' entry past
+	// the list (garbage); FIX IsoTileCellColorsBound answers no colours.
+	if constexpr (Fixes::Enabled) {
+		cell.SubTileIndex = 5;
+		Check("GetColour: a piece the tile lacks is black (fix)", cell.GetColour(&flag, false) == 0u);
+	}
 	// No tile: the clear tile.
 	cell.SubTileIndex = 0;
 	cell.IsoTileTypeIndex = 0xFFFF;

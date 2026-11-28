@@ -9,6 +9,7 @@
 #include "w10a_world.h"
 
 #include "ini/iniclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -90,8 +91,12 @@ void TestNames(World & world)
 	INIClass ini;
 	ini.WriteString("VariableNames", "0", "Gate Open,1");   // the whole value: no comma split
 	ini.WriteString("VariableNames", "49", "Last");
-	ini.WriteString("VariableNames", "50", "Over");         // past the 50: skipped (guard)
-	ini.WriteString("VariableNames", "-1", "Negative");     // skipped (guard)
+	if constexpr (Fixes::Enabled) {
+		// FIX ScenarioVariableIndex: the executable writes these past the
+		// table, so only the fixed build is given them.
+		ini.WriteString("VariableNames", "50", "Over");     // past the 50: skipped
+		ini.WriteString("VariableNames", "-1", "Negative"); // skipped
+	}
 	ini.WriteString("VariableNames", "7", "ThisNameIsWayTooLongForTheFortyByteFieldXYZ");
 	Check("names: true", s.ReadGlobalVariableNames(ini));
 	Check("names: the value whole", std::strcmp(s.GlobalVariables[0].Name, "Gate Open,1") == 0);

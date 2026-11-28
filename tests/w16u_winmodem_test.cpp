@@ -26,6 +26,7 @@
 #include "graphics/surface.h"
 #include "platform/comm.h"
 #include "platform/sleep.h"
+#include "runtime/fixes.h"
 #include "serial/winmodemclass.h"
 
 #include <algorithm>
@@ -313,10 +314,13 @@ void TestOpen()
 	Check("not opened: -1", f.modem->Serial_Port_Open("COM4", 9600, 0, 8, 1) == -1);
 	Check("not opened: only the old one closed", f.device.Calls == (std::vector<std::string>{"close 8", "open"})
 		&& f.modem->PortHandle == -1);
-	// A long name: cut.
-	std::string const longName(400, 'C');
-	f.modem->Serial_Port_Open(longName.c_str(), 9600, 0, 8, 1);
-	Check("a long name: cut to the buffer", f.device.Opened.size() == 265);
+	// A long name runs past the executable's 266 bytes; only the FIX
+	// WinModemStrcatBound build cuts it.
+	if constexpr (Fixes::Enabled) {
+		std::string const longName(400, 'C');
+		f.modem->Serial_Port_Open(longName.c_str(), 9600, 0, 8, 1);
+		Check("a long name: cut to the buffer (FIX WinModemStrcatBound)", f.device.Opened.size() == 265);
+	}
 }
 
 void TestSmallSlots()
@@ -465,9 +469,12 @@ void TestWriting()
 	f.modem->Dial_Modem("9");
 	Check("dial: tone, then pulse", f.device.Written == (std::vector<std::string>{"ATDT5551234\r", "ATDP9\r"}));
 	f.device.Written.clear();
-	std::string const longNumber(100, '1');
-	f.modem->Dial_Modem(longNumber.c_str());
-	Check("dial: a long number cut", f.device.Written.size() == 1 && f.device.Written[0].size() == 79);
+	if constexpr (Fixes::Enabled) { // the executable runs past its 80 bytes
+		std::string const longNumber(100, '1');
+		f.modem->Dial_Modem(longNumber.c_str());
+		Check("dial: a long number cut (FIX WinModemStrcatBound)", f.device.Written.size() == 1
+			&& f.device.Written[0].size() == 79);
+	}
 	f.device.WritesPend = true;
 	f.device.WriteWaits = 0;
 	f.modem->Dial_Modem("1");
@@ -510,7 +517,11 @@ void TestResult()
 	DSurface::IsFocused = false;
 	Check("result: the focus lost", f.modem->Get_Modem_Result(1000, answer, 32, 0) == 0);
 	DSurface::IsFocused = true;
-	Check("result: a guard for no room", f.modem->Get_Modem_Result(1000, answer, 0, 0) == 0);
+	if constexpr (Fixes::Enabled) {
+		// The executable writes the byte before the buffer then (FIX
+		// WinModemResultLength).
+		Check("result: a guard for no room", f.modem->Get_Modem_Result(1000, answer, 0, 0) == 0);
+	}
 }
 
 void TestCommand()
@@ -551,13 +562,17 @@ void TestCommand()
 	f.device.Responses = {"OK\r"};
 	Check("command: no time: 0", f.modem->Send_Command_To_Modem("AT", '\r', buffer, 16, 0, 3, 0) == 0
 		&& f.device.Written.size() == 1);
-	// A long command: cut.
-	f.device.Written.clear();
-	f.device.Incoming.clear();
-	f.device.Responses = {"OK\r"};
-	std::string const longCommand(120, 'A');
-	f.modem->Send_Command_To_Modem(longCommand.c_str(), '\r', buffer, 16, 600, 1, 0);
-	Check("command: a long one cut", f.device.Written.size() == 1 && f.device.Written[0].size() == 79);
+	// A long command runs past the executable's 80 bytes; only the FIX
+	// WinModemStrcatBound build cuts it.
+	if constexpr (Fixes::Enabled) {
+		f.device.Written.clear();
+		f.device.Incoming.clear();
+		f.device.Responses = {"OK\r"};
+		std::string const longCommand(120, 'A');
+		f.modem->Send_Command_To_Modem(longCommand.c_str(), '\r', buffer, 16, 600, 1, 0);
+		Check("command: a long one cut (FIX WinModemStrcatBound)", f.device.Written.size() == 1
+			&& f.device.Written[0].size() == 79);
+	}
 }
 
 } // namespace

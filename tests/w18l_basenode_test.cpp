@@ -6,6 +6,7 @@
 // VERIFIES 0x50E450
 // VERIFIES 0x50EB70
 #include "base/baseclass.h"
+#include "runtime/fixes.h"
 #include "runtime/vectorclass.h"
 
 #include <cstdio>
@@ -60,12 +61,15 @@ void TestInsert()
 	// After the last, filling the storage.
 	Check("fill: in", nodes.InsertAfter(BaseNodeClass(6, CellStruct{6, 6}), 4));
 	Check("fill: the last place of the storage", nodes.Count == 6 && nodes.Capacity == 6 && Is(nodes.Items[5], 6, 6, 6));
-	// Outside the storage (the change): nothing.
 	DynamicVectorClass<BaseNodeClass> spare;
 	spare.SetCapacity(4);
 	spare.AddItem(BaseNodeClass(1, CellStruct{1, 1}));
-	Check("outside: past the capacity refused", !spare.InsertAfter(BaseNodeClass(9, CellStruct{9, 9}), 3) && spare.Count == 1);
-	Check("outside: before the front refused", !spare.InsertAfter(BaseNodeClass(9, CellStruct{9, 9}), -2) && spare.Count == 1);
+	if constexpr (Fixes::Enabled) {
+		// FIX VectorInsertAfterBound: outside the storage nothing (the
+		// executable writes there unchecked).
+		Check("outside: past the capacity refused", !spare.InsertAfter(BaseNodeClass(9, CellStruct{9, 9}), 3) && spare.Count == 1);
+		Check("outside: before the front refused", !spare.InsertAfter(BaseNodeClass(9, CellStruct{9, 9}), -2) && spare.Count == 1);
+	}
 	// Past the count, inside the storage: written there, one more counted.
 	Check("gap: after 1 of 1 writes at 2", spare.InsertAfter(BaseNodeClass(8, CellStruct{8, 8}), 1) && spare.Count == 2
 		&& Is(spare.Items[2], 8, 8, 8));

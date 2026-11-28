@@ -57,6 +57,7 @@
 #include "wol/dictionaries.h"
 #include "wol/lists.h"
 #include "wol/lobbylist.h"
+#include "w24m_g1_standins.h" // a mouse and a glyphless game font (FIX MessageBoxMouseNull, ChatTextFontNull)
 
 #include <cstdint>
 #include <cstdio>
@@ -127,6 +128,12 @@ std::intptr_t On_Send(void * window, unsigned message, std::uintptr_t wParam, st
 	if (window == &ChatList) {
 		if (message == 0x4CD) {
 			ChatLines.push_back(Wide(reinterpret_cast<WideChar const *>(lParam)));
+		}
+		// LB_GETITEMHEIGHT: an item taller than the box, no whole row (the
+		// executable divides by the height; 0 only under FIX
+		// ChatLineHeightZero).
+		if (message == 0x1A1) {
+			return 1000;
 		}
 		return 0;
 	}

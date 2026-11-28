@@ -9,6 +9,7 @@
 // is up on the w23d stage; the chat object is W21w's recorder. Expected
 // values by hand from the disassembly.
 // VERIFIES 0x77F320
+#include "w24u_b_standins.h"
 #include "platform/window.h"
 #include "session/wol.h"
 #include "ui/ui.h"

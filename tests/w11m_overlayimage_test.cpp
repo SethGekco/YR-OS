@@ -12,6 +12,7 @@
 #include "graphics/shpstruct.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "cell/cellclass.h"
 #include "w12a_typerules.h"
@@ -158,15 +159,18 @@ void TestImage()
 	type.ImageAllocated = false;
 	std::remove("w11mov.URB");
 
-	// A theater outside the table: the bare name (deliberate).
-	scenario.Theater = 9;
-	WriteFile("w11mov", lettered, 10);
-	SHPStruct * const bare = type.GetImage();
-	Check("image: an unknown theater reads the bare name", bare != nullptr && std::memcmp(bare, lettered, 10) == 0);
-	::operator delete(bare);
-	type.Image = nullptr;
-	type.ImageAllocated = false;
-	std::remove("w11mov");
+	// A theater outside the table: the executable reads foreign bytes as
+	// the extension; with the fix the bare name.
+	if constexpr (Fixes::Enabled) {
+		scenario.Theater = 9;
+		WriteFile("w11mov", lettered, 10);
+		SHPStruct * const bare = type.GetImage();
+		Check("image: an unknown theater reads the bare name (fix)", bare != nullptr && std::memcmp(bare, lettered, 10) == 0);
+		::operator delete(bare);
+		type.Image = nullptr;
+		type.ImageAllocated = false;
+		std::remove("w11mov");
+	}
 
 	// NewTheater: ".SHP" and the theater's letter second ('A' for snow).
 	type.Theater = false;
@@ -196,10 +200,12 @@ void TestImage()
 	type.ImageAllocated = false;
 	std::remove("gaw11m.SHP");
 
-	// Neither flag: no name, nothing read (the original's name is whatever
-	// its stack held).
+	// Neither flag: the executable's name is whatever its stack held; with
+	// the fix no name, nothing read.
 	type.NewTheater = false;
-	Check("image: neither flag, none", type.GetImage() == nullptr && !type.ImageAllocated);
+	if constexpr (Fixes::Enabled) {
+		Check("image: neither flag, none (fix)", type.GetImage() == nullptr && !type.ImageAllocated);
+	}
 
 	// Through slot 39.
 	static SHPStruct ready{};

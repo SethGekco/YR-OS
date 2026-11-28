@@ -14,6 +14,7 @@
 #include "platform/com.h"
 #include "platform/sleep.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "ui/inputmanagerclass.h"
 
 #include <cstdint>
@@ -98,10 +99,16 @@ VQAClass::VQAClass(char const * name, int flags, LockCallback lock, UnlockCallba
 	CurrentFrame = 0; // +0x504
 	SavedFrame = 0;   // +0x54C
 	FrameCount = 0;   // +0x508
-	// Deliberate: the original copies the name unbounded (strcpy); a name
-	// longer than the 263 bytes is cut here.
-	std::strncpy(Name, name, sizeof(Name) - 1); // +0x71
-	Name[sizeof(Name) - 1] = '\0';
+	// The name copied unbounded (strcpy): a longer name than the field
+	// runs on into the fields after it.
+	if constexpr (Fixes::Enabled) {
+		// FIX VQANameBound: the executable strcpy's the name into its 263
+		// bytes unbounded (a longer one overruns the object); this cuts it.
+		std::strncpy(Name, name, sizeof(Name) - 1); // +0x71
+		Name[sizeof(Name) - 1] = '\0';
+	} else {
+		std::strcpy(Name, name); // +0x71
+	}
 	OnFrame = onFrame; // +0x548
 	Width = 0;         // +0x518
 	Height = 0;        // +0x51C

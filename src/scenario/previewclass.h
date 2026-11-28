@@ -30,9 +30,10 @@ public:
 	// Height, in thousandths) gets STARTBUT.SHP (loaded once, the shell's
 	// drawer, 9 left and 6 up of it) when the shape was found, and its
 	// number (Fancy_Text_Print_Wide "%d", the "Yellow" scheme, style
-	// 0x19) 2 left and 6 up of it. Deliberate guards (the executable
-	// faults): a map of no width or height ends the points, and without a
-	// "Yellow" scheme no number is printed.
+	// 0x19) 2 left and 6 up of it. The executable faults for an empty
+	// picture or a map of no width or height (a divide by zero) and
+	// without a "Yellow" scheme (see FIX PreviewStartsEmptyPicture,
+	// PreviewStartsEmptyMap, PreviewStartsNoYellow).
 	void DrawStartPoints(void * dialog);
 
 	// The picture with its starts drawn onto `surface`: nothing without a
@@ -54,9 +55,9 @@ public:
 	// millionths, times the copy's size, 3 left and 2 up of that, from the
 	// copy's corner. Then the target rectangle of `surface` is filled with
 	// 0, the new surface copied whole into it, and the new surface
-	// deleted. Deliberate guards (the executable faults): an empty picture
-	// ends it after the black squares, and a map of no width or height
-	// leaves the rest of the markers out. `surface` is any surface (YRpp:
+	// deleted. The executable faults for an empty picture or a map of no
+	// width or height (a divide by zero; see FIX PreviewMapEmptyPicture,
+	// PreviewMapEmptyMap). `surface` is any surface (YRpp:
 	// a DSurface; LoadProgressManager::Draw hands it its BSurface).
 	void DrawMap(Surface & surface);
 

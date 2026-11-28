@@ -10,6 +10,7 @@
 // VERIFIES 0x401FC0
 #include "audio/audiobuffer.h"
 #include "audio/audiocontroller.h"
+#include "runtime/fixes.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -118,9 +119,19 @@ void TestCreate()
 void TestDestroy()
 {
 	AudioPoolTag * const mine = AudioPoolTag::Create(6, 256);
-	AudioSampleCacheTag * const cache = AudioSampleCacheTag::Create(nullptr, 0, 0, 64);
-	Check("destroy: made with no blocks", cache != nullptr && cache->FragmentPool->Take() == nullptr
-		&& cache->SamplePool->Take() == nullptr);
+	// A pool of no blocks links 0xFFFFFFFF items in the executable (a
+	// fault): the cache has one fragment block and one sample block by
+	// default, none only with FIX AudioPoolEmptyCount.
+	AudioSampleCacheTag * cache = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioPoolEmptyCount
+		cache = AudioSampleCacheTag::Create(nullptr, 0, 0, 64);
+		Check("destroy: made with no blocks", cache != nullptr && cache->FragmentPool->Take() == nullptr
+			&& cache->SamplePool->Take() == nullptr);
+	} else {
+		cache = AudioSampleCacheTag::Create(nullptr, 64 + 0x1C, 1, 64);
+		Check("destroy: made with one block each", cache != nullptr);
+	}
 	if (cache == nullptr || mine == nullptr) {
 		return;
 	}

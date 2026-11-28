@@ -20,6 +20,7 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "session/netsharequery.h"
 #include "session/nodenametype.h"
@@ -283,6 +284,22 @@ void TestWol()
 	Chat chat;
 	WOL::IChat * const saved = WOL::Chat;
 	WOL::Chat = &chat;
+	// WOL::Options_Text reads every row's node name (FIX
+	// WOLOptionsTextNullRow): open rows of a node of their own in the
+	// default build (named "Open", matching no player).
+	NodeNameType open;
+	std::memset(static_cast<void *>(&open), 0, sizeof open);
+	open.Name[0] = u'O';
+	open.Name[1] = u'p';
+	open.Name[2] = u'e';
+	open.Name[3] = u'n';
+	if constexpr (!Fixes::Enabled) {
+		for (NodeNameType *& row : SessionClass::Instance.PlayerRowNodes) {
+			if (row == nullptr) {
+				row = &open;
+			}
+		}
+	}
 	// Five seconds with a chat.
 	Settle(2);
 	chat.Texts.clear();
@@ -303,6 +320,11 @@ void TestWol()
 	Check("WOL: five seconds, WOL's text to the chat", channel->Texts.empty()
 		&& chat.Texts == std::vector<std::string>{expected} && std::strstr(expected, Packed().c_str()) != nullptr);
 	WOL::Chat = saved;
+	for (NodeNameType *& row : SessionClass::Instance.PlayerRowNodes) {
+		if (row == &open) {
+			row = nullptr;
+		}
+	}
 }
 
 } // namespace

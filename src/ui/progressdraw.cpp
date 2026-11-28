@@ -11,6 +11,7 @@
 #include "lighting/lightconvertclass.h"
 #include "platform/window.h"
 #include "runtime/color.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -136,9 +137,11 @@ void ProgressScreenClass::DrawBar(int x, int y, double share, Surface * surface,
 	}
 	if (field_71 != 0) {
 		// The outline in the scheme's colour, packed with the display's
-		// shifts (the counts mod 32). Deliberate guard: no scheme (no
-		// "DarkRed"), no outline; the original reads through null.
-		if (scheme != nullptr) {
+		// shifts (the counts mod 32).
+		// FIX ProgressBarNoScheme: the executable reads the scheme's colour
+		// (+0x308) unchecked, through null when there is no "DarkRed"; this
+		// draws no outline then.
+		if (!Fixes::Enabled || scheme != nullptr) {
 			HsvColor const hsv{scheme->BaseColor.R, scheme->BaseColor.G, scheme->BaseColor.B}; // +0x308
 			ColorStruct rgb;
 			hsv.ToRgb(&rgb); // 0x517440
@@ -274,9 +277,13 @@ void ProgressScreenClass::Draw(int x, int y)
 	}
 	if (hWnd != nullptr) {
 		void * const control = Platform::Get_Dialog_Item(hWnd, 0x639); // 0x7E14A8
-		// Deliberate: zero when GetWindowRect fails (the original reads its
-		// stack).
-		LTRBStruct rect{};
+		LTRBStruct rect; // what the stack held
+		if constexpr (Fixes::Enabled) {
+			// FIX ProgressDrawRectUnset: the executable reads its stack
+			// (garbage C++ cannot reproduce) when GetWindowRect fails; this
+			// makes the rectangle zero.
+			rect = LTRBStruct{};
+		}
 		UI::GetDisplayRect(control, &rect); // 0x775690
 		// GetPlayerShare(0) in line.
 		double const share = static_cast<signed char>(TotalPlayers) > 0

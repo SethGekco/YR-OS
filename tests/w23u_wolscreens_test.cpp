@@ -7,6 +7,7 @@
 // keep their controls; the dialog loops idle through
 // CallBackProbe::Probe in the lobby. The dialog frame is drawn on a
 // counting surface (as tests/w23w_buddy_test.cpp's).
+#include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 #include "w20w_strings.h"
 #include "w21w_fakes.h"
@@ -113,12 +114,28 @@ int Menu_Button(int kind)
 	return buttons[kind];
 }
 bool MenuPressed = false;
+// The newest dialog's pumps so far (DialogPumpsOf: its count in Opened).
+// Its first two are the input manager's after the front (the manager lent
+// by w24u_b_standins.h; the executable always has one: FIX
+// UIFocusNoInputManager), so the button is pressed on the wait's first
+// round, which idles.
+std::size_t DialogPumpsOf = 0;
+int DialogPumps = 0;
 
 void Install_Stage()
 {
 	MenuPressed = false;
+	DialogPumpsOf = 0;
+	DialogPumps = 0;
 	W23dStage::Install([](int) {
 		if (MenuPressed || W23dStage::Opened.empty()) {
+			return;
+		}
+		if (W23dStage::Opened.size() != DialogPumpsOf) {
+			DialogPumpsOf = W23dStage::Opened.size();
+			DialogPumps = 0;
+		}
+		if (++DialogPumps <= 2) {
 			return;
 		}
 		unsigned const top = W23dStage::Opened.back().Template;

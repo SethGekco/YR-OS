@@ -9,6 +9,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "scenario/scenarioclass.h"
 #include "session/multimission.h"
@@ -95,10 +96,16 @@ void NetShare::Row_Node_Changed(void * dialog, int id, NodeNameType * node, int 
 {
 	SessionClass & session = SessionClass::Instance;
 	int const row = ControlRow(id); // inline
-	// Deliberate change: the executable reads (and later writes) the word
-	// before the rows, OwnRow (0xA8DA8C), for an id of no row.
-	if (row < 0) {
-		return;
+	// An id of no row gives -1, taken as a row: the word before the rows,
+	// OwnRow (0xA8DA8C), read as its node and later written, and the words
+	// before the AI slots' arrays.
+	if constexpr (Fixes::Enabled) {
+		// FIX LobbyRowNoRow: the executable takes an id of no row as row -1
+		// (reading and writing OwnRow, the word before PlayerRowNodes, and
+		// the words before the AI slots' arrays); this does nothing then.
+		if (row < 0) {
+			return;
+		}
 	}
 	NodeNameType * const before = session.PlayerRowNodes[row]; // 0xA8DA90
 	NodeNameType * old = before;
@@ -106,9 +113,15 @@ void NetShare::Row_Node_Changed(void * dialog, int id, NodeNameType * node, int 
 		bool observed = Game::ObserverMode != 0; // 0xAC10C8
 		if (!observed && ObserverRow > 0) {
 			NodeNameType const * const watcher = session.PlayerRowNodes[ObserverRow];
-			// Deliberate guard: an empty observer row (null) has no
-			// observer; the executable reads its SpectatorFlag through null.
-			observed = watcher != nullptr
+			// An empty observer row's (null) SpectatorFlag is read through
+			// null.
+			bool watched = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX LobbyRowEmptyObserver: the executable reads an empty
+				// row's (null) SpectatorFlag; this takes it as no observer.
+				watched = watcher != nullptr;
+			}
+			observed = watched
 				&& (watcher->SpectatorFlag == 0xFFFFFFFFu || watcher == NodeNameType::OpenObserverSlot);
 		}
 		if (observed) {
@@ -201,9 +214,14 @@ void NetShare::Row_Node_Changed(void * dialog, int id, NodeNameType * node, int 
 		slots.Countries[row] = -2;
 		slots.Colors[row] = -2;
 		slots.Starts[row] = -2;
-		// Deliberate guard: no game mode gives -2 (the executable calls
-		// slot 12 through null).
-		slots.Allies[row] = session.MPGameMode != nullptr ? session.MPGameMode->vt_entry_30() : -2; // 0xA8B23C
+		// Slot 12 of the session's mode, called unchecked.
+		if constexpr (Fixes::Enabled) {
+			// FIX LobbyRowNoMode: the executable calls slot 12 through a
+			// null game mode; this gives -2.
+			slots.Allies[row] = session.MPGameMode != nullptr ? session.MPGameMode->vt_entry_30() : -2; // 0xA8B23C
+		} else {
+			slots.Allies[row] = session.MPGameMode->vt_entry_30(); // 0xA8B23C
+		}
 	} else if (aiBefore) {
 		EnableRow(dialog, row, false);
 		slots.Difficulties[row] = -1;
@@ -271,21 +289,38 @@ bool NetShare::Choose_Scenario(int index)
 		}
 	}
 	// wcscpy (0x7CA489) of the description (+0x00) and the inline strcpy
-	// copies. Deliberate bound: the copy stops at the field's 45
-	// characters (the executable's wcscpy has no bound).
+	// copies. The wcscpy has no bound: a description filling its 44
+	// characters reads on into the file name (+0x58) and writes past the
+	// session's 45.
 	{
 		unsigned short * out = session.Config.MapDescription; // 0xA8B322
+		WideChar const * const from = mission->Description;
 		int i = 0;
-		for (; i < 44 && mission->Description[i] != 0; ++i) {
-			out[i] = mission->Description[i];
+		if constexpr (Fixes::Enabled) {
+			// FIX LobbyScenarioDescriptionBound: the executable's wcscpy of
+			// the map's description has no bound; this stops at 44
+			// characters and the terminator.
+			for (; i < 44 && from[i] != 0; ++i) {
+				out[i] = from[i];
+			}
+		} else {
+			for (; from[i] != 0; ++i) {
+				out[i] = from[i];
+			}
 		}
 		out[i] = 0;
 	}
 	std::strcpy(session.unknown_8AA, mission->Digest);           // +0x15C into 0xA8BAE2 (31 characters at most)
 	std::strcpy(session.ScenarioFilename, mission->FileName);    // +0x58 into 0xA8B8E0
-	if (ScenarioClass::Instance != nullptr) {
-		// Deliberate guard: the executable copies into the scenario
-		// (0xA8B230) unchecked.
+	// Into the scenario (0xA8B230), unchecked.
+	bool haveScenario = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX LobbyScenarioNoInstance: the executable copies the file name
+		// into the scenario object unchecked (null before one is made);
+		// this passes it over then.
+		haveScenario = ScenarioClass::Instance != nullptr;
+	}
+	if (haveScenario) {
 		std::strcpy(ScenarioClass::Instance->FileName, session.ScenarioFilename); // +0x125C
 	}
 	session.unknown_8D0 = mission->TournamentMap; // +0x17C
@@ -664,10 +699,12 @@ void NetShare::Settle_Observer_Rows(void * dialog)
 		for (int row = 1; row < 8; ++row) {
 			int const id = RowControlId(row); // in line
 			NodeNameType const * const node = session.PlayerRowNodes[row]; // 0xA8DA90
-			// Deliberate guard: an empty row (null) holds no observer (the
-			// executable reads its SpectatorFlag through null).
+			// An empty row's (null) SpectatorFlag is read through null.
+			// FIX LobbySettleEmptyObserver: the executable reads an empty
+			// row's SpectatorFlag through null; this takes it as no
+			// observer.
 			bool const observer = node == NodeNameType::OpenObserverSlot // 0xAC11B4
-				|| (node != nullptr && node->SpectatorFlag == 0xFFFFFFFFu); // +0x6B
+				|| ((!Fixes::Enabled || node != nullptr) && node->SpectatorFlag == 0xFFFFFFFFu); // +0x6B
 			if (observer) {
 				Row_Node_Changed(dialog, id, row < limit ? OpenSlot : ClosedSlot, 1); // 0x5EC9F0; 0xAC119C, 0xAC11A0
 				changed = true;
@@ -787,9 +824,15 @@ void NetShare::Fit_Rows_To_Map(void * dialog, int previous, int scenario)
 			Wstring narrow;
 			narrow.FromWide(copy); // 0x7B7F90
 			char options[0x100] = {}; // the executable's 256-byte stack buffer
-			// sprintf (0x7C8EF4) "O%d%s"; bounded here (a deliberate cut:
-			// the executable has no bound).
-			std::snprintf(options, sizeof options, "O%d%s", ObserverRow, narrow.PeekBuffer() != nullptr ? narrow.PeekBuffer() : ""); // 0x831D48
+			// sprintf (0x7C8EF4) "O%d%s", unbounded.
+			char const * const text = narrow.PeekBuffer() != nullptr ? narrow.PeekBuffer() : "";
+			if constexpr (Fixes::Enabled) {
+				// FIX LobbyObserverOptionsBound: the executable's sprintf
+				// into the 256-byte buffer has no bound; this cuts it there.
+				std::snprintf(options, sizeof options, "O%d%s", ObserverRow, text); // 0x831D48
+			} else {
+				std::sprintf(options, "O%d%s", ObserverRow, text); // 0x831D48
+			}
 			Send_Public_Game_Options(options); // 0x5E3720, ECX
 		}
 	}
@@ -824,11 +867,14 @@ bool NetShare::Accept_Map_Choice(void * window)
 		mode = reinterpret_cast<MPGameModeClass *>(Platform::Send_Dialog_Item_Message(MapDialog, 0x6EB, 0x199,
 			static_cast<std::uintptr_t>(modeItem), 0));
 	}
-	// Deliberate guard: without a mode chosen nothing is taken (the
-	// executable makes it the session's for a moment and calls through
-	// null).
-	if (mode == nullptr) {
-		return false;
+	// Without a mode chosen the executable makes null the session's for a
+	// moment and calls slot 16 through it.
+	if constexpr (Fixes::Enabled) {
+		// FIX LobbyMapNoMode: the executable calls slot 16 through a null
+		// mode when none is chosen; this takes nothing.
+		if (mode == nullptr) {
+			return false;
+		}
 	}
 	// The mode tried as the session's for the rows it would give.
 	session.MPGameMode = mode;

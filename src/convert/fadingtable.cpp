@@ -4,6 +4,7 @@
 
 #include "color/colorstruct.h"
 #include "convert/bytepalette.h"
+#include "runtime/fixes.h"
 
 #include <cstring>
 #include <new>
@@ -21,9 +22,17 @@ unsigned char * Build_Remap_Fading_Table(BytePalette const & palette, unsigned c
 		}
 		ColorStruct faded = palette.Entries[index];
 		// The executable takes C's remainder (`and 0x800000FF`): a negative
-		// `color` reads before the palette. Deliberate guard: its low byte
-		// here (the table builder below passes bytes only).
-		int const toward = color % 256 < 0 ? color & 0xFF : color % 256;
+		// `color` reads before the palette (the table builder below passes
+		// bytes only).
+		int toward = color % 256;
+		if constexpr (Fixes::Enabled) {
+			// FIX RemapFadeNegativeColor: the executable reads the palette
+			// entry at C's remainder of a negative `color` (before the
+			// palette); this takes the colour's low byte.
+			if (toward < 0) {
+				toward = color & 0xFF;
+			}
+		}
 		AdjustColor(faded, fraction, palette.Entries[toward]); // 0x6612C0
 		int best = -1;
 		int bestDistance = 0;

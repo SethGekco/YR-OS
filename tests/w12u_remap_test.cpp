@@ -14,6 +14,7 @@
 #include "housetype/housetypeclass.h"
 #include "session/sessionclass.h"
 #include "unit/unitclass.h"
+#include "runtime/fixes.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
@@ -54,7 +55,10 @@ void TestRemap()
 	FakeUnit unit;
 	unit.Type = &type;
 	unit.Location = CoordStruct{7 * 256 + 128, 7 * 256 + 128, 0};
-	Check("no owner: none", unit.GetRemapColour() == nullptr);
+	// FIX RemapColourNoOwner: the executable reads a missing owner.
+	if constexpr (Fixes::Enabled) {
+		Check("no owner: none", unit.GetRemapColour() == nullptr);
+	}
 	unit.Owner = &owner;
 	Check("the owner's scheme", unit.GetRemapColour() == Token(1));
 

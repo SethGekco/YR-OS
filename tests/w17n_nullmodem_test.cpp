@@ -18,6 +18,7 @@
 // VERIFIES 0x5EF190 (NullModemConnClass::Send(void *, int, void *, int, bool, unsigned short))
 // VERIFIES 0x5EF240 (NullModemConnClass::Checksum(void const *, int))
 // VERIFIES 0x5F1C60 (NullModemClass::Service())
+#include "runtime/fixes.h"
 #include "ipx/commbufferclass.h"
 #include "ipx/connectionclass.h"
 #include "ipx/nullmodemclass.h"
@@ -181,11 +182,19 @@ void TestConnection()
 		std::string const longest(54, 'L');
 		connection->Send(longest.data(), 54, nullptr, 0, false, 0);
 		Check("Send: the longest", port.device.Written.size() == 2 && port.device.Written[1].size() == 65);
-		std::string const tooLong(55, 'T');
-		Check("Send: too long, not written", connection->Send(tooLong.data(), 55, nullptr, 0, false, 0) == 1
-			&& port.device.Written.size() == 2);
+		// Longer than the frame buffer: the executable copies over its end;
+		// FIX NullModemFrameBound writes nothing.
+		if constexpr (Fixes::Enabled) {
+			std::string const tooLong(55, 'T');
+			Check("Send: too long, not written (fix)", connection->Send(tooLong.data(), 55, nullptr, 0, false, 0) == 1
+				&& port.device.Written.size() == 2);
+		}
 	}
-	Check("Send: no serial port object", connection->Send("x", 1, nullptr, 0, false, 0) == 1);
+	// No serial port object: the executable writes through null; FIX
+	// NullModemSendNoPort writes nothing.
+	if constexpr (Fixes::Enabled) {
+		Check("Send: no serial port object (fix)", connection->Send("x", 1, nullptr, 0, false, 0) == 1);
+	}
 
 	delete base; // slot 0
 	Check("destructor", true);
@@ -239,13 +248,17 @@ void TestServiceStates()
 	port.device.Incoming = "abc";
 	Check("Service: not connected", m.modem.Service() == 0 && port.device.Reads == 0);
 	m.modem.Connected = 1;
-	NullModemConnClass * const connection = m.connection;
-	m.modem.Connection = nullptr;
-	Check("Service: no connection", m.modem.Service() == 0 && port.device.Reads == 0);
-	m.modem.Connection = connection;
-	WinModemClass::Instance = nullptr;
-	Check("Service: no serial port object", m.modem.Service() == 0 && port.device.Reads == 0);
-	WinModemClass::Instance = port.modem;
+	// The executable calls through a missing connection or serial port
+	// object (a fault); FIX NullModemServiceUnready serves nothing.
+	if constexpr (Fixes::Enabled) {
+		NullModemConnClass * const connection = m.connection;
+		m.modem.Connection = nullptr;
+		Check("Service: no connection (fix)", m.modem.Service() == 0 && port.device.Reads == 0);
+		m.modem.Connection = connection;
+		WinModemClass::Instance = nullptr;
+		Check("Service: no serial port object (fix)", m.modem.Service() == 0 && port.device.Reads == 0);
+		WinModemClass::Instance = port.modem;
+	}
 
 	// Fewer than 11 bytes: kept.
 	Check("Service: a short read", m.modem.Service() == 1 && m.Held() == "abc");

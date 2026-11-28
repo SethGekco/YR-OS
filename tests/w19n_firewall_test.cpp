@@ -31,6 +31,7 @@
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "platform/winsock.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "winsock/firewallhelperclass.h"
 #include "winsock/udpinterfaceclass.h"
@@ -344,16 +345,6 @@ void TestQuery()
 	helper.Send_Mangler_Query(&mangler, 0x2000, 3, 0);
 	Check("query: waits while the interface has packets to write", Rounds == 3 && udp->Socket == -1);
 
-	// No interface: no socket chosen, and with as many sends held as
-	// before the query, no wait.
-	WinsockInterfaceClass::Instance = nullptr;
-	delete udp;
-	Fresh_Channel({});
-	channel->Queue->SendQueued = 1;
-	helper.Send_Mangler_Query(&mangler, 0x2000, 4, 0);
-	Check("query: no interface, nothing selected, no wait at the same count",
-		channel->Sends.size() == 1 && channel->Sends[0].SocketThen == -2 && Rounds == 0);
-
 	// The wait counts the channel's sends against those before the query:
 	// one before, three once sent (the stand-in raises the count by two),
 	// one taken off in each round.
@@ -363,8 +354,20 @@ void TestQuery()
 	OnRound = []() { --channel->Queue->SendQueued; };
 	helper.Send_Mangler_Query(&mangler, 0x2000, 5, 0);
 	RaiseOnSend = 0;
-	Check("query: no interface, waits while the channel holds more sends", Rounds == 2
-		&& channel->Queue->SendQueued == 1);
+	Check("query: waits while the channel holds more sends", Rounds == 2 && channel->Queue->SendQueued == 1);
+
+	// No interface: no socket chosen, and with as many sends held as
+	// before the query, no wait (FIX FirewallNoInterface; the executable
+	// calls through the null interface).
+	WinsockInterfaceClass::Instance = nullptr;
+	delete udp;
+	if constexpr (Fixes::Enabled) {
+		Fresh_Channel({});
+		channel->Queue->SendQueued = 1;
+		helper.Send_Mangler_Query(&mangler, 0x2000, 4, 0);
+		Check("query: no interface, nothing selected, no wait at the same count (fix)",
+			channel->Sends.size() == 1 && channel->Sends[0].SocketThen == -2 && Rounds == 0);
+	}
 }
 
 void TestAnswer()

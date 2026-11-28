@@ -63,6 +63,7 @@ void MapClass::ConstructNoInit()
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "radar/radarclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "tube/tubeclass.h"
 
@@ -315,23 +316,32 @@ void MapClass::CreateEmptyMap(RectangleStruct const & rect, bool reuse, char lev
 		images.reserve(static_cast<std::size_t>(std::max(0, oldRows * oldWidth))); // 0x7C8E17
 		CellIteratorReset(); // 0x578350 in line
 		CellClass * cell = CellIteratorNext(); // 0x578290
-		// Deliberate: the executable reads the first cell's position before
-		// its test for none (a map without cells faults there).
-		if (cell != nullptr) {
-			oldFirst = cell->MapCoords; // +0x24
+		if constexpr (Fixes::Enabled) {
+			// FIX MapEmptyMapNoCells: the executable reads the old walk's
+			// first cell's position before its test for none (a fault on a
+			// map without cells); this reads it only when there is one, and
+			// takes the zero cell for the new walk's first cell below.
+			if (cell != nullptr) {
+				oldFirst = cell->MapCoords; // +0x24
+			}
+		} else {
+			oldFirst = cell->MapCoords; // +0x24, before the test for none
 		}
 		while (cell != nullptr) {
 			CellImage & image = images.emplace_back();
 			Assign_Cell(image, *cell);
 			image.BridgeOwnerCell = nullptr; // +0x2C in the copy
 			image.unknown_30 = nullptr;      // +0x30 in the copy
-			// Deliberate: the copy takes the cell's fogged-objects list and
-			// glint over. The executable leaves the old cell holding them
-			// too; every old cell is later either made anew in place (which
-			// drops both unfreed) or deleted, and a deleted one would free
-			// what the cell its copy went to then holds.
-			cell->FoggedObjects = nullptr; // +0x28
-			cell->PixelFX = nullptr;       // +0xFC
+			if constexpr (Fixes::Enabled) {
+				// FIX MapEmptyMapCellLists: the executable leaves the old
+				// cell holding its fogged-objects list and glint after the
+				// copy, so two cells hold them (an old cell later deleted
+				// frees what the cell its copy went to then holds: a stale
+				// pointer, and a second free); this moves them over to the
+				// copy. An old cell made anew in place drops both unfreed.
+				cell->FoggedObjects = nullptr; // +0x28
+				cell->PixelFX = nullptr;       // +0xFC
+			}
 			cell = CellIteratorNext();
 		}
 	}
@@ -380,10 +390,16 @@ void MapClass::CreateEmptyMap(RectangleStruct const & rect, bool reuse, char lev
 		// rect.Y, rect.Y - rect.X), in 16 bits.
 		CellIteratorReset();
 		CellClass * const first = CellIteratorNext();
-		// Deliberate: a map of no height has no first cell; the executable
-		// faults on it, here the difference is taken from the zero cell.
-		CellStruct const newFirst = first != nullptr ? first->MapCoords
-			: CellStruct{InitialValues::g_abd480, InitialValues::g_abd482};
+		CellStruct newFirst{InitialValues::g_abd480, InitialValues::g_abd482};
+		if constexpr (Fixes::Enabled) {
+			// FIX MapEmptyMapNoCells (a map of no height has no first cell:
+			// the zero cell).
+			if (first != nullptr) {
+				newFirst = first->MapCoords; // +0x24
+			}
+		} else {
+			newFirst = first->MapCoords; // +0x24, read without a test for none
+		}
 		short const across = static_cast<short>(rect.X + rect.Y);
 		short const down = static_cast<short>(rect.Y - rect.X);
 		CellStruct const delta{static_cast<short>(static_cast<short>(newFirst.X - oldFirst.X) - across),

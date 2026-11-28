@@ -11,6 +11,7 @@
 #include "mapseed/mapseedclass.h"
 #include "mapseed/mapseedrandom.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/indexclass.h"
 #include "runtime/math.h"
@@ -351,12 +352,16 @@ bool MapSeedClass::ClearStartAreas()
 		CellStruct start;
 		ScenarioClass::Instance->GetWaypointCoords(&start, player); // 0xA8B230; 0x68BCC0
 		// 800 heap nodes (0x1900 bytes) and a heap of 800 (0x14 bytes, the
-		// node list 0xC84 bytes, cleared). Deliberate change: the original
-		// writes a node for every cell it meets, past the 800th when more
-		// are met (a write outside the block; up to 1 + 400 * 8 can be);
-		// here the block has room for all of them, so what the original
-		// does whenever it stays inside its block is unchanged.
-		int const room = 1 + 400 * 8;
+		// node list 0xC84 bytes, cleared). A node is written for every cell
+		// met, past the 800th when more are met (up to 1 + 400 * 8 can be).
+		int room = 800;
+		if constexpr (Fixes::Enabled) {
+			// FIX MapSeedStartNodeBound: the executable writes the nodes
+			// past its block of 800 when more cells are met (a write
+			// outside the block); this makes room for all of them, so
+			// whatever stays inside the block is unchanged.
+			room = 1 + 400 * 8;
+		}
 		auto * const nodes = new PriorityQueueNode[room]();
 		auto * const queue = new PriorityQueueClass;
 		queue->Count = 0;

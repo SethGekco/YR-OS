@@ -31,9 +31,9 @@ public:
 	// (InputManagerClass::DoSomething) before and after the dialog with
 	// TXT_INSERT_CD_DIALOG (UI::InsertCDDialog, 0x623CD0), whose
 	// answer this is (OK pressed). When the player cancels, the noted
-	// theme is queued again and ResumeTheme cleared. Deliberate guards:
-	// without a mouse or an input manager (the original calls through
-	// null) their calls are skipped.
+	// theme is queued again and ResumeTheme cleared. The mouse and the
+	// input manager are called through unchecked (FIX CDDialogNoMouse and
+	// CDDialogNoInputManager in the body skip them when null).
 	virtual bool InsertCDDialog(int cd);
 
 	// Slot 2 (+0x08): the game's disc-bound

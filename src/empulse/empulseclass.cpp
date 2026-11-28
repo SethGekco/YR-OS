@@ -12,6 +12,7 @@
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
 #include "trigger/triggerimage.h"
@@ -146,15 +147,22 @@ void EMPulseClass::Unpack_Image(unsigned char const * image)
 void EMPulseClass::DeleteAll()
 {
 	// The first item is deleted (slot 8, which takes it out of Array)
-	// until none is left; a null item would make this loop forever in the
-	// original, which only tests it before the call.
-	while (Array.Count != 0) {
-		if (Array.Items[0] == nullptr) {
-			// Deliberate: a null entry is dropped instead of spinning.
-			Array.RemoveItem(0);
-			continue;
+	// until none is left; a null first item is only tested before the
+	// call, so the loop goes round forever.
+	while (Array.Count != 0) { // 0x8A3880
+		EMPulseClass * const first = Array.Items[0]; // 0x8A3874
+		if constexpr (Fixes::Enabled) {
+			// FIX EMPulseDeleteAllNullSpin: the executable loops forever on
+			// a null first entry (tested only before the delete); this
+			// drops it.
+			if (first == nullptr) {
+				Array.RemoveItem(0);
+				continue;
+			}
 		}
-		delete Array.Items[0];
+		if (first != nullptr) {
+			delete first;
+		}
 	}
 }
 

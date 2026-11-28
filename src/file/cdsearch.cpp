@@ -5,6 +5,7 @@
 
 #include "cddrive/cddrivemanagerclass.h"
 #include "platform/findfile.h"
+#include "runtime/fixes.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -25,8 +26,9 @@ char * Duplicate(char const * text)
 	return copy;
 }
 
-// strcat into a buffer of `size` bytes, cut at its end (deliberate).
-void Append(char * buffer, std::size_t size, char const * text)
+// strcat into a buffer of `size` bytes, cut at its end (the fixes'
+// bounded strcat; the executable's is unbounded).
+void Append_Bounded(char * buffer, std::size_t size, char const * text)
 {
 	std::size_t const used = std::strlen(buffer);
 	if (used + 1 >= size) {
@@ -49,8 +51,16 @@ bool CDFileClass::SetSearchPaths(char const * list)
 	}
 	char * const copy = Duplicate(list); // 0x7D5408
 	if (copy != RawPath) { // always: the copy is new (see the header)
-		Append(RawPath, sizeof(RawPath), ";"); // 0x81C8FC
-		Append(RawPath, sizeof(RawPath), copy);
+		if constexpr (Fixes::Enabled) {
+			// FIX CDSearchPathBound: the executable strcat's the list into
+			// RawPath's 0x200 bytes and strcpy's an entry into its 260
+			// bytes unbounded; this cuts them at the buffers' ends.
+			Append_Bounded(RawPath, sizeof(RawPath), ";"); // 0x81C8FC
+			Append_Bounded(RawPath, sizeof(RawPath), copy);
+		} else {
+			std::strcat(RawPath, ";"); // 0x81C8FC
+			std::strcat(RawPath, copy);
+		}
 	}
 	for (char * token = std::strtok(copy, ";"); token != nullptr; token = std::strtok(nullptr, ";")) { // 0x7C9CC2
 		std::size_t const length = std::strlen(token);
@@ -58,8 +68,13 @@ bool CDFileClass::SetSearchPaths(char const * list)
 			continue;
 		}
 		char entry[260]; // 0x104 bytes
-		std::strncpy(entry, token, sizeof(entry) - 2); // room for the '\\' (deliberate)
-		entry[sizeof(entry) - 2] = '\0';
+		if constexpr (Fixes::Enabled) {
+			// FIX CDSearchPathBound (as above), with room for the '\\'
+			std::strncpy(entry, token, sizeof(entry) - 2);
+			entry[sizeof(entry) - 2] = '\0';
+		} else {
+			std::strcpy(entry, token);
+		}
 		char const last = entry[std::strlen(entry) - 1];
 		if (last != ':' && last != '\\') {
 			std::strcat(entry, "\\"); // 0x815E74
@@ -103,16 +118,29 @@ bool CDFileClass::FindFirst(char * name)
 		FindHandle = Platform::Find_Invalid();
 	}
 	char pattern[260];
-	std::strncpy(pattern, name, sizeof(pattern) - 1); // a strcpy (deliberate bound)
-	pattern[sizeof(pattern) - 1] = '\0';
+	if constexpr (Fixes::Enabled) {
+		// FIX CDFindPatternBound: the executable strcpy's the name, and
+		// later each search path and the name, into its 260-byte buffer
+		// unbounded; this cuts them at the buffer's end.
+		std::strncpy(pattern, name, sizeof(pattern) - 1);
+		pattern[sizeof(pattern) - 1] = '\0';
+	} else {
+		std::strcpy(pattern, name);
+	}
 	Platform::FindData data;
 	void * handle = Platform::Find_First(pattern, &data); // 0x7E1208
 	if (handle == Platform::Find_Invalid() || (data.Attributes & Refused) != 0) {
 		handle = Platform::Find_Invalid();
 		for (SearchPath const * path = First; path != nullptr; path = path->Next) { // 0x89E410
-			pattern[0] = '\0';
-			Append(pattern, sizeof(pattern), path->Path);
-			Append(pattern, sizeof(pattern), name);
+			if constexpr (Fixes::Enabled) {
+				// FIX CDFindPatternBound (as above)
+				pattern[0] = '\0';
+				Append_Bounded(pattern, sizeof(pattern), path->Path);
+				Append_Bounded(pattern, sizeof(pattern), name);
+			} else {
+				std::strcpy(pattern, path->Path);
+				std::strcat(pattern, name);
+			}
 			void * const next = Platform::Find_First(pattern, &data);
 			if (next != Platform::Find_Invalid() && (data.Attributes & Refused) == 0) {
 				handle = next;

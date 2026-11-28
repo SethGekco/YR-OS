@@ -40,6 +40,7 @@
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/netsharesetup.h"
@@ -293,8 +294,9 @@ void Write_Recording_Values(CCFileClass & file)
 // Fill_Movie_List), which the procedure writes into the 32-bit answer word
 // and the executable reads through. Here the word is matched against the
 // low 32 bits of each entry's address, which is the same thing in a 32-bit
-// build and finds the entry in a wider one. Deliberate guard: a word that
-// is none of them (nothing the list holds) answers null.
+// build and finds the entry in a wider one. Modelling: a word that is
+// none of them (nothing the list holds can give one; a wider build cannot
+// read through a bare 32-bit word) answers null.
 MovieUnlockableInfo const * Movie_Of_Answer(int answer)
 {
 	auto const word = static_cast<std::uint32_t>(answer);
@@ -330,21 +332,27 @@ int Response_Time_At_Least(unsigned floor)
 	return static_cast<int>(ipx.Global_Response_Time() + 2);
 }
 
-// The mouse asked to hide or show the cursor (slots 3 and 4). Deliberate
-// guard: without a mouse nothing is asked (the original calls through
-// the pointer).
+// The mouse asked to hide or show the cursor (slots 3 and 4), through
+// the pointer unchecked (FIX SelectGameMouseNull, named in Select_Game:
+// nothing asked without a mouse).
 void Hide_Mouse()
 {
-	if (WWMouseClass::Instance != nullptr) { // 0x887640
-		WWMouseClass::Instance->HideCursor();
+	if constexpr (Fixes::Enabled) {
+		if (WWMouseClass::Instance == nullptr) { // FIX SelectGameMouseNull (named in Select_Game)
+			return;
+		}
 	}
+	WWMouseClass::Instance->HideCursor(); // 0x887640
 }
 
 void Show_Mouse()
 {
-	if (WWMouseClass::Instance != nullptr) {
-		WWMouseClass::Instance->ShowCursor();
+	if constexpr (Fixes::Enabled) {
+		if (WWMouseClass::Instance == nullptr) { // FIX SelectGameMouseNull (named in Select_Game)
+			return;
+		}
 	}
+	WWMouseClass::Instance->ShowCursor();
 }
 
 // The hidden surface cleared (slot 6, colour 0) and shown with the mouse
@@ -1032,10 +1040,15 @@ bool Game::Select_Game()
 					// operator new (0x7C8E17) of 0x3F310 bytes, then the
 					// constructor (0x7B0D90); null when that fails.
 					WinsockInterfaceClass::Instance = new (std::nothrow) IPXInterfaceClass();
-					// Deliberate guard: the original initializes through
-					// the null of a failed allocation.
-					if (WinsockInterfaceClass::Instance != nullptr) {
-						WinsockInterfaceClass::Instance->Init(); // 0x7B1DE0
+					if constexpr (Fixes::Enabled) {
+						// FIX SelectGameIPXAllocNull: the executable
+						// initializes through the null of a failed
+						// allocation; this initializes nothing then.
+						if (WinsockInterfaceClass::Instance != nullptr) {
+							WinsockInterfaceClass::Instance->Init(); // 0x7B1DE0
+						}
+					} else {
+						WinsockInterfaceClass::Instance->Init();
 					}
 					Draw_Dialog_Frame(nullptr, true);
 					if (NetShare::Init_Lobby_Network() && NetShare::LAN_Lobby()) { // 0x5DB680, 0x5DC350
@@ -1095,10 +1108,19 @@ bool Game::Select_Game()
 				WOL::Set_Away(true, StringTable::LoadString("TXT_AWAY_LOADING", nullptr, InitFile, 0xBB1)); // 0x78ABF0; 0x8262F0
 			}
 		}
-		// 0x52E60E. Deliberate guard: no input manager, nothing asked.
-		if (InputManagerClass::Instance != nullptr) { // 0x87F770
-			InputManagerClass::Instance->DoSomething(); // 0x54F720
+		// 0x52E60E.
+		if constexpr (Fixes::Enabled) {
+			// FIX SelectGameInputNull: the executable asks the input
+			// manager unchecked; this asks nothing without one.
+			if (InputManagerClass::Instance != nullptr) { // 0x87F770
+				InputManagerClass::Instance->DoSomething(); // 0x54F720
+			}
+		} else {
+			InputManagerClass::Instance->DoSomething();
 		}
+		// FIX SelectGameMouseNull: the executable hides and shows the
+		// cursor through the mouse unchecked (null before WinMain makes
+		// it); this asks nothing without one (in Hide_Mouse, Show_Mouse).
 		InitRandom();                   // 0x52FC20
 		PlanningTokenClass::Clear_All(); // 0x6370B0
 		if (!loaded && session.LoadGame == 0) { // 0xA8B8B8

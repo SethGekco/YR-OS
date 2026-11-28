@@ -95,11 +95,12 @@ public:
 	// the animation and factory listeners and the id table (TargetIndex,
 	// its archive forgotten), the type is forgotten and the building is no
 	// longer alive; the occupant vectors and TechnoClass's destructor
-	// follow. Deliberate change: the original reads the type unchecked
-	// for ClearBuildUp and the superweapon test (a fault without one);
-	// here both are skipped then. Likewise the power recheck writes
-	// through the owner unchecked although the tracking step after it
-	// tests the owner for null; here an ownerless building skips it.
+	// follow. The type is read unchecked for ClearBuildUp and the
+	// superweapon test (a fault without one; FIX BuildingDestructorNoType
+	// in the body skips both), and the power recheck writes through the
+	// owner unchecked although the tracking step after it tests the owner
+	// for null (FIX BuildingDestructorNoOwner skips it for an ownerless
+	// building).
 	~BuildingClass() override;
 
 	// gamemd 0x459EC0 BuildingClass::WhatAmI() const
@@ -411,8 +412,9 @@ public:
 	// circle again (HasCloakingData 1, its radius 0 when it was full, a
 	// redraw) one cell smaller (its radius down by one when not 0). The
 	// mask is locked for the walk and never unlocked (as in the
-	// original). Deliberate change: without a mask (no scenario start
-	// made one) the generator step is skipped; the original would fault.
+	// original). The mask is read unchecked: without one (no scenario
+	// start made one) the executable faults; FIX CloakGeneratorNoMask in
+	// the body skips the generator step then.
 	void UpdateCloak(bool force) override;
 
 	// Slot 85 (+0x154): a planted C4 is dropped (its timer restarted with

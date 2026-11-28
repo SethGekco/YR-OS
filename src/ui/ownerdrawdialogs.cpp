@@ -4,6 +4,7 @@
 
 #include "graphics/surface.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "ui/netshare.h"
 
 #include <new>
@@ -89,14 +90,19 @@ std::intptr_t OwnerDraw::Get_List_Item_Text(void * list, int index, Wstring * ou
 	if (length <= 0) {
 		out->ReleaseBuffer(); // 0x7B5340
 	}
-	// Deliberate change: a length below -1 (LB_ERR) would ask operator new
-	// for a negative size; one byte is taken then.
-	std::size_t const size = length + 2 > 0 ? static_cast<std::size_t>(length + 2) : 1;
+	// FIX ListTextNegativeLength: for a length below -1 (LB_ERR) the
+	// executable asks operator new for a negative size (a huge one: the
+	// allocation fails); this takes one byte then (here and in every text
+	// reader below).
+	std::size_t const size = !Fixes::Enabled || length + 2 > 0 ? static_cast<std::size_t>(length + 2) : 1;
 	char * const block = static_cast<char *>(::operator new(size)); // 0x7C8E17
-	// Deliberate change: the block is not cleared in the executable; its
-	// first byte is zeroed here, so a list that writes nothing gives an
-	// empty text rather than whatever the heap held.
-	block[0] = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX ListTextBlockCleared: the executable does not clear the block,
+		// so a list that writes nothing gives whatever the heap held
+		// (garbage C++ cannot reproduce); this zeroes its first byte (here
+		// and in every text reader below), an empty text then.
+		block[0] = 0;
+	}
 	std::intptr_t const answer = Platform::Send_Message(list, 0x4B7, static_cast<std::uintptr_t>(index),
 		reinterpret_cast<std::intptr_t>(block));
 	*out = block; // 0x7B48D0
@@ -107,16 +113,17 @@ std::intptr_t OwnerDraw::Get_List_Item_Text(void * list, int index, Wstring * ou
 namespace {
 
 // The block the item and window texts are read into (operator new
-// 0x7C8E17 of `bytes`). Deliberate changes, as in Get_List_Item_Text: a
-// size below 1 (a length below LB_ERR) takes one unit's room, and the
-// block's first character is zeroed (the executable does not clear it),
-// so a control that writes nothing gives an empty text.
+// 0x7C8E17 of `bytes`), not cleared; a negative size asked as it is (see
+// FIX ListTextNegativeLength and ListTextBlockCleared, as in
+// Get_List_Item_Text).
 template<class Char>
 Char * TextBlock(int bytes)
 {
-	std::size_t const size = bytes >= static_cast<int>(sizeof(Char)) ? static_cast<std::size_t>(bytes) : sizeof(Char);
+	std::size_t const size = !Fixes::Enabled || bytes >= static_cast<int>(sizeof(Char)) ? static_cast<std::size_t>(bytes) : sizeof(Char);
 	Char * const block = static_cast<Char *>(::operator new(size));
-	block[0] = 0;
+	if constexpr (Fixes::Enabled) {
+		block[0] = 0;
+	}
 	return block;
 }
 

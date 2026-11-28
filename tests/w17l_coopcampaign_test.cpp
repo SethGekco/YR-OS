@@ -16,6 +16,7 @@
 
 #include "coopcamp/coopcampaignclass.h"
 #include "housetype/housetypeclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstddef>
@@ -67,10 +68,13 @@ void TestRecord()
 	named.SetPlayerNames(nullptr, u"Bob");
 	Check("names: null empties the first, the second set", named.Player1Name[0] == '\0'
 		&& std::strcmp(named.Player2Name, "Bob") == 0);
-	// Deliberate: a name longer than the field is cut to 19 characters.
-	named.SetPlayerNames(u"ABCDEFGHIJKLMNOPQRSTUVWXYZ", u"x");
-	Check("names: cut to the field", std::strcmp(named.Player1Name, "ABCDEFGHIJKLMNOPQRS") == 0
-		&& named.Player1House == -2 && std::strcmp(named.Player2Name, "x") == 0);
+	// A name longer than the field is cut to 19 characters under FIX
+	// CoopNameBound (the executable's strcpy runs on over the next fields).
+	if constexpr (Fixes::Enabled) {
+		named.SetPlayerNames(u"ABCDEFGHIJKLMNOPQRSTUVWXYZ", u"x");
+		Check("names: cut to the field", std::strcmp(named.Player1Name, "ABCDEFGHIJKLMNOPQRS") == 0
+			&& named.Player1House == -2 && std::strcmp(named.Player2Name, "x") == 0);
+	}
 
 	// Getters: nothing until a campaign is set.
 	int value = 77;
@@ -124,7 +128,9 @@ void TestHouses()
 	Check("house: the first type's id before the second's name", CoopCampaignClass::FindHouseIndex("AMERICANS") == before);
 	Check("house: by id", CoopCampaignClass::FindHouseIndex("russians") == before + 1);
 	Check("house: none", CoopCampaignClass::FindHouseIndex("Narnia") == -1);
-	Check("house: null, none", CoopCampaignClass::FindHouseIndex(nullptr) == -1);
+	if constexpr (Fixes::Enabled) {
+		Check("house: null, none (fix)", CoopCampaignClass::FindHouseIndex(nullptr) == -1);
+	}
 
 	delete second; // each leaves Array
 	delete first;

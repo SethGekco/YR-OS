@@ -8,6 +8,7 @@
 #include "graphics/surface.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "lighting/lightconvertclass.h"
+#include "runtime/fixes.h"
 #include "smudge/smudgetypeclass.h"
 
 int CellClass::TilesDrawn = 0;
@@ -78,10 +79,14 @@ void CellClass::DrawTileExtra(Point2D const * where, RectangleStruct const * cli
 // gamemd 0x480180 CellClass::DrawBlankTile(Point2D const *, RectangleStruct const *) (?)
 void CellClass::DrawBlankTile(Point2D const * where, RectangleStruct const * clip)
 {
-	// Deliberate change (see the declaration): the executable reads both
-	// first places unchecked.
-	if (IsometricTileTypeClass::Array.Count <= 0 || LightConvertClass::Array.Count <= 0) {
-		return;
+	// The executable reads both first places unchecked.
+	if constexpr (Fixes::Enabled) {
+		// FIX CellBlankTileEmptyVectors: the executable reads the first place
+		// of the tile types and of the LightConvertClass vector unchecked
+		// (past an empty one); this draws nothing when either is empty.
+		if (IsometricTileTypeClass::Array.Count <= 0 || LightConvertClass::Array.Count <= 0) {
+			return;
+		}
 	}
 	IsometricTileTypeClass * const type = IsometricTileTypeClass::Array.Items[0]; // 0xA8ED2C
 	type->DrawCell(LightConvertClass::Array.Items[0], 0, DSurface::Temp, where->X, where->Y, *clip, Level,

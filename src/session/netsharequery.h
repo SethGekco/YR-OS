@@ -91,13 +91,14 @@ extern unsigned char Sent8D0;            // 0x8316E4 (1)
 // colour, start and team, and three zeros (the address, firewall and the
 // +0x2FF8 word WOL sends), each ending in ','; the last ',' made ':'
 // (with no nodes the executable writes it into the byte before the text,
-// padding after Serial; here nothing is written); "@:"; the eight AI
-// slots' difficulty, country (-3 sent as -1, a LAN quirk), colour, start
-// and ally, each ending in ','. That text is added to `buffer` (strcat).
-// The prints ("Size of options string is %d bytes", "Options: %s") are
-// compiled out. Deliberate change: the writes stop at the caller's 0x208
-// bytes (Send_Game_Options's buffer; the executable's are unbounded).
-// Named by behavior.
+// padding after Serial; Modelling: here nothing is written); "@:"; the
+// eight AI slots' difficulty, country (-3 sent as -1, a LAN quirk),
+// colour, start and ally, each ending in ','. That text is added to
+// `buffer` (strcat). The prints ("Size of options string is %d bytes",
+// "Options: %s") are compiled out. Kept: the writes are unbounded (FIX
+// LANOptionsTextBound: they stop at the caller's 0x208 bytes,
+// Send_Game_Options's buffer, and the player text's 0x200). Named by
+// behavior.
 void LAN_Options_Text(char * buffer);
 
 // (?) The players' part of the text LAN_Options_Text last built (0x200

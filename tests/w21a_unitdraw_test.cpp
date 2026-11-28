@@ -44,8 +44,10 @@
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
+#include "spawn/spawnmanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/technotypeclass.h"
 
@@ -428,15 +430,18 @@ void TestBody(Rig & r)
 	Draw(r);
 	Check("8 % 4: body frame 0", draws.size() == 2 && draws[0].Frame == 0);
 
-	// Deliberate changes: no canvas or no locomotor, nothing.
-	Arm(r);
-	UnitClass::TerrainPaletteSurface = nullptr;
-	Draw(r);
-	Check("no TerrainPaletteSurface: nothing (a fault in the original)", draws.empty() && DSurface::Temp == &r.Screen);
-	Arm(r);
-	r.Unit.Locomotor = nullptr;
-	Draw(r);
-	Check("no locomotor: nothing (a COM error in the original)", draws.empty() && r.Paper.Fills == 0);
+	// No canvas or no locomotor: a fault and a COM error in the executable
+	// (FIX UnitVoxelNoCanvas, which draws nothing): only under Fixes.
+	if constexpr (Fixes::Enabled) {
+		Arm(r);
+		UnitClass::TerrainPaletteSurface = nullptr;
+		Draw(r);
+		Check("no TerrainPaletteSurface: nothing", draws.empty() && DSurface::Temp == &r.Screen);
+		Arm(r);
+		r.Unit.Locomotor = nullptr;
+		Draw(r);
+		Check("no locomotor: nothing", draws.empty() && r.Paper.Fills == 0);
+	}
 }
 
 void TestAlternate(Rig & r)
@@ -446,10 +451,25 @@ void TestAlternate(Rig & r)
 	r.Loco.KeyOut = 0x15;
 	r.Type.NoSpawnAlt = true;
 	r.Type.TurretVoxel.VXL = Body(1);
+	// The spawn manager is asked unchecked (FIX UnitVoxelNoSpawnManager):
+	// one with no spawn docked.
+	SpawnManagerClass spawns;
+	r.Unit.SpawnManager = &spawns;
 	Draw(r);
-	Check("NoSpawnAlt, no spawn manager: the WO voxel (TurretVoxel), key bit 16, the main cache",
+	Check("NoSpawnAlt, no spawn docked: the WO voxel (TurretVoxel), key bit 16, the main cache",
 		draws.size() == 2 && draws[0].Voxel == &r.Type.TurretVoxel && draws[0].Key == (0x10000 | (0x15 << 5) | 3)
 			&& draws[0].Cache == &r.Type.VoxelMainCache);
+	r.Unit.SpawnManager = nullptr;
+	if constexpr (Fixes::Enabled) {
+		Arm(r);
+		Unsorted::VPLRead = true;
+		r.Loco.KeyOut = 0x15;
+		r.Type.NoSpawnAlt = true;
+		r.Type.TurretVoxel.VXL = Body(1);
+		Draw(r);
+		Check("NoSpawnAlt, no spawn manager: the WO voxel as well", draws.size() == 2
+			&& draws[0].Voxel == &r.Type.TurretVoxel && draws[0].Key == (0x10000 | (0x15 << 5) | 3));
+	}
 }
 
 // ---- A barrel on a turretless body --------------------------------------

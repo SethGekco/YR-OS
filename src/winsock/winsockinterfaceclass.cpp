@@ -4,6 +4,7 @@
 #include "session/framecrc.h"
 #include "platform/window.h"
 #include "platform/winsock.h"
+#include "runtime/fixes.h"
 #include "ui/inputmanagerclass.h"
 
 #include <cstring>
@@ -451,9 +452,15 @@ bool WinsockInterfaceClass::Init()
 		// "Failed to get protocol enumeration"
 	} else {
 		int smallest = 0x7FFFFFFF;
-		// Deliberate guard: a count above what the buffer holds stops at
-		// its 128 records (the original would read past its stack buffer).
-		int const count = found < 0x1000 / 0x20 ? found : 0x1000 / 0x20;
+		// Every record the answer counts is read (quirk kept: WSAEnumProtocols
+		// never counts more than the buffer holds).
+		int count = found;
+		if constexpr (Fixes::Enabled) {
+			// FIX WinsockProtocolCount: the executable reads as many records
+			// as the answer counts, past its 0x1000-byte stack buffer for more
+			// than 128; this stops at the 128.
+			count = found < 0x1000 / 0x20 ? found : 0x1000 / 0x20;
+		}
 		for (int i = 0; i < count; ++i) {
 			// "Found protocol %s, max frame size is %d"
 			int const size = static_cast<int>(records[i].MessageSize); // +0x18 of the record

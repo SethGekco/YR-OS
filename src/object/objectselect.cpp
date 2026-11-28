@@ -3,6 +3,7 @@
 
 #include "object/objectclass.h"
 
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "techno/technoclass.h"
@@ -40,9 +41,10 @@ ObjectClass * ObjectClass::SelectedObjectFor(CellStruct const * cell, ObjectClas
 			continue;
 		}
 		int distance = INT_MAX;
-		// Deliberate: a null entry is passed over here (the original calls
-		// slot 18 through it when there is a cell or a target).
-		if ((cell != nullptr || target != nullptr) && object != nullptr) {
+		// FIX ObjectSelectNullEntry: the executable calls slot 18 through a
+		// null entry when there is a cell or a target; this passes the
+		// entry over (its distance the largest).
+		if ((cell != nullptr || target != nullptr) && (!Fixes::Enabled || object != nullptr)) {
 			CoordStruct here;
 			object->GetCoords(&here); // slot 18
 			CoordStruct there;

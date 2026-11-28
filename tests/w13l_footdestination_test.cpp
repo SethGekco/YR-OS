@@ -8,6 +8,7 @@
 #include "locomotion/locomotionclass.h"
 #include "particle/particlesystemclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 
@@ -247,8 +248,9 @@ int main()
 		u.Foot.FootClass::SetDestination(nullptr, true);
 		Check("a unit attacking: stops", u.Locomotor.Stops == 1);
 	}
-	// Without a locomotor (deliberate change): no move, no stop, the rest.
-	{
+	// Without a locomotor the executable raises E_POINTER; FIX
+	// FootDestinationNoLocomotor: no move, no stop, the rest.
+	if constexpr (Fixes::Enabled) {
 		Rig r;
 		r.Foot.Locomotor = nullptr;
 		r.Foot.FootClass::SetDestination(&place, true);

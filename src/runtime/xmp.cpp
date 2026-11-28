@@ -1,5 +1,8 @@
 #include "runtime/xmp.h"
 
+#include "runtime/fixes.h"
+#include "runtime/pkey.h"
+
 #include <cstring>
 #include <vector>
 
@@ -14,6 +17,14 @@ int ModulusBits = 0;
 unsigned int Product[130] = {};
 int ReciprocalShift = 0;
 unsigned int ModulusTop[4] = {};
+
+// gamemd 0x538C10 XMP::Unused_A8F7F8 initializer (?)
+// The initializer is SetNumber(0xA8F7F8, 0, 0x40) (0x5C6940); nothing in
+// the executable reads the number.
+unsigned int Unused_A8F7F8[0x40]; // 0xA8F7F8 (?)
+namespace {
+bool const Unused_A8F7F8_Set = (SetNumber(Unused_A8F7F8, 0, 0x40), true);
+} // namespace
 
 namespace {
 
@@ -378,10 +389,14 @@ int ExponentMod(unsigned int * answer, unsigned int const * base, unsigned int c
 		answer[i] = 0;
 	}
 	answer[0] = 1;
-	// Deliberate guard: the routines' buffers hold 64 dwords (the callers
-	// pass 0x40); a larger precision writes past them in the original.
-	if (precision < 1 || precision > 64) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX XmpPrecisionBound: the routines' buffers hold 64 dwords (the
+		// callers pass 0x40); the executable writes past them for a larger
+		// precision and reads before the numbers for one below 1; this
+		// answers 0 then.
+		if (precision < 1 || precision > 64) {
+			return 0;
+		}
 	}
 	if (exponent[0] == 0 && Significant(exponent, precision) <= 1) {
 		if (base[0] == 0 && Significant(base, precision) <= 1) {
@@ -561,6 +576,45 @@ void DecodeInteger(unsigned int * number, unsigned char const * der, int precisi
 	}
 	for (int left = static_cast<int>(length); left > 0; --left) {
 		*--out = *at++;
+	}
+}
+
+// gamemd 0x5C6230 XMP::EncodeLength(unsigned char *, unsigned int) (?)
+int EncodeLength(unsigned char * dest, unsigned int length)
+{
+	if (length < 0x80) {
+		dest[0] = static_cast<unsigned char>(length);
+		return 1;
+	}
+	// The count of significant bytes, from the top byte down (at least
+	// one: the length is 0x80 or more).
+	unsigned char size = 4;
+	for (int shift = 24; shift != -8; shift -= 8, --size) {
+		if ((length >> shift) != 0) {
+			break;
+		}
+	}
+	dest[0] = static_cast<unsigned char>(size | 0x80);
+	// Counted again for the bytes.
+	int left = 4;
+	for (int shift = 24; shift != -8; shift -= 8, --left) {
+		if ((length >> shift) != 0) {
+			break;
+		}
+	}
+	int at = 1;
+	for (int shift = left * 8; left != 0; --left) {
+		shift -= 8;
+		dest[at++] = static_cast<unsigned char>(length >> shift);
+	}
+	return at;
+}
+
+// gamemd 0x5C69C0 XMP::Move(unsigned int *, unsigned int const *, int) (?)
+void Move(unsigned int * dest, unsigned int const * source, int count)
+{
+	for (unsigned int left = static_cast<unsigned int>(count); left != 0; --left) { // rep movsd
+		*dest++ = *source++;
 	}
 }
 

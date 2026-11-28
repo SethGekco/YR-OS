@@ -14,6 +14,7 @@
 #include "locomotion/locomotionclass.h"
 #include "session/sessionclass.h"
 #include "unittype/unittypeclass.h"
+#include "runtime/fixes.h"
 
 #include <vector>
 
@@ -117,10 +118,13 @@ void TestDropAsBomb()
 		Check("drop: a moving foot tells its locomotor", mover.Asked == 1 && mover.Marked == 1
 			&& mover.LastMark == MarkType::Up && foot.Unmarks == 1);
 
-		// Deliberate change: no locomotor counts as standing still.
-		foot.Locomotor = nullptr;
-		foot.ObjectClass::DropAsBomb();
-		Check("drop: a foot without a locomotor unmarks where it is", foot.Unmarks == 2);
+		// No locomotor: the executable raises a COM error; with the fix
+		// the foot counts as standing still.
+		if constexpr (Fixes::Enabled) {
+			foot.Locomotor = nullptr;
+			foot.ObjectClass::DropAsBomb();
+			Check("drop: a foot without a locomotor unmarks where it is (fix)", foot.Unmarks == 2);
+		}
 		DisplayClass::Instance.Remove(&foot);
 	}
 }
@@ -423,11 +427,14 @@ void TestRadar()
 	own.RadarFlashTimer.TimeLeft = 4;
 	radar.RedrawPixel(&point);
 	Check("flash: not for another house's object", picture.At(2, 2) == enemyColor);
-	// Deliberate change: a FlashFrameTime of 0 is no flash.
+	// FIX RadarFlashZeroTime: a FlashFrameTime of 0 is no flash (the
+	// executable divides by zero; SIGFPE by default).
 	own.Owner = &player;
-	world.Rules.FlashFrameTime = 0;
-	radar.RedrawPixel(&point);
-	Check("flash: a step of 0 frames is plain", picture.At(2, 2) == playerColor);
+	if constexpr (Fixes::Enabled) {
+		world.Rules.FlashFrameTime = 0;
+		radar.RedrawPixel(&point);
+		Check("flash: a step of 0 frames is plain", picture.At(2, 2) == playerColor);
+	}
 	world.Rules.FlashFrameTime = 2;
 	own.RadarFlashTimer.TimeLeft = 0;
 	bucket.Count = 0;

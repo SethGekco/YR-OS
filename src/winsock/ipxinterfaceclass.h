@@ -69,9 +69,10 @@ public:
 	// header's address (a broadcast one to NetworkNumber and BroadcastNode)
 	// on SocketNumber; a failure but WSAEWOULDBLOCK clears the error and
 	// stops with the packet still queued, a packet refused with
-	// WSAEWOULDBLOCK is dropped unsent (quirk kept). Deliberate guards as
-	// over UDP: no free in buffer drops the packet, fewer than four bytes
-	// copy nothing. Named by behavior.
+	// WSAEWOULDBLOCK is dropped unsent (quirk kept). As over UDP, with no
+	// free in buffer the packet is written through null and fewer than four
+	// bytes copy past 4 GB (faults; see FIX IPXReadNoBuffer and
+	// IPXReadShortPacket). Named by behavior.
 	int Slot_16(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam) override;
 
 	// (?) The address of net card `card` into `address` (its network

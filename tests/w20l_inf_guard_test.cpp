@@ -5,8 +5,8 @@
 // disassembly of 0x51F620, 0x51F640 and 0x521320: the delays are Rate x 900
 // (Rate 0.5: 450, exact) plus the scenario draw read from a copy of the
 // generator, the sequence frames are the type's CountFrames, and the cell
-// comparisons divide toward zero and compare shorts (0x522340 by hand
-// likewise).
+// comparisons divide toward zero and compare shorts (0x522340 and the
+// deploy step's copy 0x522550 by hand likewise).
 #include "w12n_common.h"
 #include "w12a_typerules.h"
 
@@ -18,6 +18,7 @@
 #include "mission/missioncontrolclass.h"
 #include "radsite/radsiteclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -321,7 +322,23 @@ void TestAutoDeploy()
 	CheckIs("moving: Rate x 900 plus 0 to 2", soldier->InfantryClass::Guard_Deployer(), expected);
 	Check("moving: stopped once, unknown_bool_6E4 set, nothing played, the draw made",
 		legs->Stops == 1 && soldier->unknown_bool_6E4 && soldier->Anims.empty() && Same(after, ScenarioClass::Instance->Random));
+
+	// The deploy step by itself (the executable's out-of-line copy, 0x522550,
+	// which Guard_Deployer and ApproachTarget run in line): moving, then
+	// standing.
+	soldier->unknown_bool_6E4 = false;
+	int const again = Rate(0, 2);
+	Randomizer const later = After(0, 2);
+	// VERIFIES 0x522550
+	CheckIs("deploy step, moving: Rate x 900 plus 0 to 2", soldier->InfantryClass::Begin_Deploy(), again);
+	Check("deploy step, moving: stopped, the flag set, the draw made", legs->Stops == 2 && soldier->unknown_bool_6E4
+		&& soldier->Anims.empty() && Same(later, ScenarioClass::Instance->Random));
 	legs->Moving = false;
+	// VERIFIES 0x522550
+	CheckIs("deploy step, standing: the Deploy frames", soldier->InfantryClass::Begin_Deploy(), 11);
+	Check("deploy step, standing: Deploy played, nothing stopped", soldier->Anims == "27;" && legs->Stops == 2);
+	soldier->Anims.clear();
+	soldier->unknown_bool_6E4 = true;
 
 	// Each condition that stops it.
 	struct Case
@@ -367,10 +384,11 @@ void TestAutoDeploy()
 		CheckIs("archive target: cell 0x10005 compares as 5", t->InfantryClass::Guard_Deployer(), 11);
 	}
 
-	// Deliberate change: no locomotor counts as standing.
-	{
+	// No locomotor: E_POINTER in the executable; FIX InfantryNullLocomotor
+	// counts the soldier as standing.
+	if constexpr (Fixes::Enabled) {
 		Soldier * const s = AutoDeployer(nullptr);
-		CheckIs("no locomotor: Deploy (deliberate change)", s->InfantryClass::Guard_Deployer(), 11);
+		CheckIs("no locomotor: Deploy (fix)", s->InfantryClass::Guard_Deployer(), 11);
 	}
 }
 

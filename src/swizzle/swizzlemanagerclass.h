@@ -89,9 +89,9 @@ public:
 
 	// The merge behind Reset (Ghidra's FUN_006CF350, named by behavior (?)):
 	// both lists sorted by id with the C runtime's qsort, then each old
-	// pointer is written the object announced under its id. Deliberate
-	// change: an old id no object announced (or one past the last
-	// announced) is skipped, where the original never leaves the loop.
+	// pointer is written the object announced under its id. An old id no
+	// object announced faults in the executable (see FIX SwizzleUnannounced
+	// in swizzlemanagerclass.cpp, which skips it).
 	void ResolvePointers();
 
 	// The GUIDs the executable compares against (IID_IUnknown and the

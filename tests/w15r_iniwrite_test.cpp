@@ -36,6 +36,7 @@
 #include "ini/cciniclass.h"
 #include "ini/initypelist.h"
 #include "movie/movie.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "runtime/vectorclass.h"
 #include "target/targetclass.h"
@@ -241,9 +242,12 @@ void TestLists()
 		&& where.X == 10 && where.Y == -20 && where.Z == 30);
 	ini.ReadCoordinates(&where, "S", "NoOffset", &fallback);
 	Check("coords: the default", where.X == 1 && where.Y == 2 && where.Z == 3);
-	ini.WriteString("S", "Offset", "40");
-	ini.ReadCoordinates(&where, "S", "Offset", &fallback);
-	Check("coords: missing pieces are 0 (the original faults)", where.X == 40 && where.Y == 0 && where.Z == 0);
+	if constexpr (Fixes::Enabled) {
+		// The executable faults (atoi of null).
+		ini.WriteString("S", "Offset", "40");
+		ini.ReadCoordinates(&where, "S", "Offset", &fallback);
+		Check("coords: missing pieces are 0 (fix)", where.X == 40 && where.Y == 0 && where.Z == 0);
+	}
 
 	// Exists: the section alone with a null key.
 	Check("exists: section", ini.Exists("S", nullptr) && !ini.Exists("T", nullptr));

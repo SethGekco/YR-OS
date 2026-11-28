@@ -11,6 +11,7 @@
 // bounds it was given; the frame counts as loaded, with no shapes.
 // Expected values by hand from the disassembly.
 // VERIFIES 0x5C9720
+#include "w24u_b_standins.h" // the input manager the game always has (FIX UIFocusNoInputManager)
 #include "w23d_stage.h"
 
 #include "drawing/drawing.h"
@@ -98,7 +99,10 @@ int main()
 	MPScore::Presentation();
 
 	std::string const frame(16, 'f'); // the eight margins, twice
-	Check("order: frame, shown, the dialog, frame, shown", Order == frame + "UD" + frame + "U");
+	// The dialog's pumps: the lent input manager's (w24u_b_standins.h), two
+	// when the dialog comes to the front (the first answers it) and two in
+	// EndDialog.
+	Check("order: frame, shown, the dialog, frame, shown", Order == frame + "UDDDD" + frame + "U");
 	bool whole = Frames.size() == 32;
 	for (RectangleStruct const & bounds : Frames) {
 		whole = whole && bounds.X == 0 && bounds.Y == 0 && bounds.Width == 1024 && bounds.Height == 768;

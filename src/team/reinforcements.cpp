@@ -14,6 +14,8 @@
 #include "platform/com.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
@@ -597,13 +599,21 @@ bool ChronoIn(TeamTypeClass * type, int waypoint)
 		// counts move.
 		IPiggyback * const own = PiggybackOf(object->Locomotor); // +0x674
 		LocomotionClass * teleport = nullptr;
-		LocomotionClass::CreateInstance(&teleport, &TeleportClassID, nullptr, 7); // 0x41C250
-		// Deliberate change: the original raises a COM error (0x7DC720) for
-		// a failed creation other than E_NOINTERFACE and, with E_POINTER,
-		// without a teleporter, ending the reinforcement there. Here a
-		// missing teleporter counts as one without IPiggyback, which the
-		// original lets through: the object keeps its own locomotor. The
-		// game registers the teleporter, so neither happens there.
+		long const made = LocomotionClass::CreateInstance(&teleport, &TeleportClassID, nullptr, 7); // 0x41C250
+		// FIX ChronoInNoTeleporter: the executable raises a COM error
+		// (0x7DC720) for a failed creation other than E_NOINTERFACE and, with
+		// E_POINTER, without a teleporter, ending the reinforcement there;
+		// this counts a missing teleporter as one without IPiggyback, which
+		// the executable lets through: the object keeps its own locomotor.
+		// The game registers the teleporter, so neither happens there.
+		if constexpr (!Fixes::Enabled) {
+			if (made < 0 && made != static_cast<long>(0x80004002u)) { // E_NOINTERFACE passes
+				ComSupport::Issue_Error(made);
+			}
+			if (teleport == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError); // at Link_To_Object
+			}
+		}
 		IPiggyback * piggy = nullptr;
 		if (teleport != nullptr) {
 			teleport->Link_To_Object(static_cast<ObjectClass *>(object)); // ILocomotion slot 3

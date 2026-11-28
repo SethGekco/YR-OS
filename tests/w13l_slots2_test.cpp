@@ -31,6 +31,7 @@
 // answer follows from that order alone.
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
@@ -302,6 +303,7 @@ void TestOreSearch()
 	Harvester miner;
 	miner.Type = &type;
 	Place(miner, Centre(5, 5));
+	LentLocomotor lent(miner); // the scan asks its destination
 	CellStruct const none = Jumpjet_NoCell;
 	auto const scan = [&](int range) {
 		CellStruct found{-7, -7};

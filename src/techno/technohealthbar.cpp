@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "runtime/fixes.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "capture/capturemanagerclass.h"
@@ -175,16 +176,19 @@ void DrawScalePip(SHPStruct * shape, int frame, Point2D const & where, Rectangle
 
 // One passenger's pips in the cargo row from `index` down: an infantry or
 // a vehicle fills Size - 1 places with frame 3 below its own pip.
-// Deliberate change: the original writes the row without bounds (a
-// passenger list larger than the type's pips wrote before the block);
-// here a place outside the row is not written.
+// The row is written without bounds: a passenger list larger than the
+// type's pips writes before the block (see FIX CargoPipRowBound in
+// DrawPipScalePips).
 void FillCargoPip(std::vector<int> & row, int & index, int pip, double size)
 {
 	int const extra = FPU::Ftol(FPU::Chop_Subtract(size, 1.0)); // 0x7E1718; 0x7C5F00
 	auto put = [&](int at, int value) {
-		if (at >= 0 && at < static_cast<int>(row.size())) {
-			row[static_cast<std::size_t>(at)] = value;
+		if constexpr (Fixes::Enabled) {
+			if (at < 0 || at >= static_cast<int>(row.size())) {
+				return; // FIX CargoPipRowBound
+			}
 		}
+		row.data()[at] = value; // unchecked
 	};
 	for (int i = 0; i < extra; ++i) {
 		put(index, 3);
@@ -287,6 +291,9 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 			}
 			// From the last occupied place back: an infantry's Pip below
 			// its extra places, 5 for a vehicle, 1 for anything else.
+			// FIX CargoPipRowBound: the executable writes the cargo row
+			// without bounds (a passenger list larger than the type's pips
+			// writes before the block); this writes no place outside the row.
 			FootClass const * passenger = Passengers.GetFirstPassenger();
 			for (int i = 0; i < count && passenger != nullptr; ++i) {
 				if (passenger->WhatAmI() == AbstractType::Infantry) {
@@ -294,8 +301,12 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 					FillCargoPip(row, index, static_cast<InfantryClass const *>(passenger)->Type->Pip, size);
 				} else if (passenger->WhatAmI() == AbstractType::Unit) {
 					FillCargoPip(row, index, 5, passenger->GetTechnoType()->Size);
-				} else if (index >= 0 && index < places) {
-					row[static_cast<std::size_t>(index)] = 1;
+				} else if constexpr (Fixes::Enabled) {
+					if (index >= 0 && index < places) {
+						row[static_cast<std::size_t>(index)] = 1; // FIX CargoPipRowBound
+					}
+				} else {
+					row.data()[index] = 1; // unchecked
 				}
 				passenger = static_cast<FootClass const *>(passenger->NextObject);
 				--index;

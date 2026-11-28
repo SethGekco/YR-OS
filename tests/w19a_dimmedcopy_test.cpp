@@ -12,6 +12,7 @@
 // against the same rule written out in the test. The fill is the
 // converted XSurface copy (0x7BBB90) of equal sizes, a plain copy.
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "ui/ownerdraw.h"
 
 #include "w19a_windowworld.h"
@@ -138,13 +139,23 @@ int main()
 	W19a::Add(nullptr, "#32770", 0, W19a::Box(0, 0, 60, 40));
 	W19a::Add(W19a::Handle(3), "#32770", 0, W19a::Box(31, 22, 2, 2));
 	void * const dialog = W19a::Handle(0);
+	// The default build reads the parent's element through null when it is
+	// not listed (FIX DimmedBackgroundNoElement), so there w0 is given w3,
+	// listed without a picture: the same primary-screen path.
+	if constexpr (!Fixes::Enabled) {
+		W19a::Find(dialog)->Parent = W19a::Handle(3);
+		Enter(W19a::Handle(3));
+	}
 
 	RectangleStruct const part{33, 21, 2, 2};
 
-	// Not in Dialogs: nothing.
+	// Not in Dialogs: nothing (FIX DimmedBackgroundNoElement; the default
+	// build reads through null).
 	int const counted = CacheSurfaceCount;
-	CopyDimmedBackground(&part, dialog, 0x140);
-	Check(screen.Copies.empty() && CacheSurfaceCount == counted, "not in Dialogs: nothing");
+	if constexpr (Fixes::Enabled) {
+		CopyDimmedBackground(&part, dialog, 0x140);
+		Check(screen.Copies.empty() && CacheSurfaceCount == counted, "not in Dialogs: nothing");
+	}
 
 	// Made from the primary screen (no parent): 6 x 4, the display
 	// rectangle's corner (30, 20) and its size plus one (6 x 4); dimmed at
@@ -199,7 +210,9 @@ int main()
 
 	// A parent in Dialogs without a picture: the primary screen at the
 	// display corner (31, 22), 3 x 3 (client 2 x 2 plus one).
-	Enter(W19a::Handle(3));
+	if (Dialogs.Find(W19a::Handle(3)) == nullptr) {
+		Enter(W19a::Handle(3));
+	}
 	Enter(W19a::Handle(4));
 	screen.Copies.clear();
 	RectangleStruct const small{31, 22, 3, 3};
@@ -232,23 +245,29 @@ int main()
 		"no primary: still onto the screen");
 	FreeCacheSurface(dialog);
 
-	// No screen: the picture made, nothing copied out (deliberate guard).
+	// No screen: the picture made, nothing copied out (FIX
+	// DimmedBackgroundNoScreen; the default build copies through null).
 	DSurface::Primary = &primary;
-	DSurface::Alternate = nullptr;
-	screen.Copies.clear();
-	CopyDimmedBackground(&part, dialog, 0x40);
-	Check(Dialogs.Find(dialog)->CacheSurface != nullptr && screen.Copies.empty(), "no screen: made, no copy");
-	FreeCacheSurface(dialog);
+	if constexpr (Fixes::Enabled) {
+		DSurface::Alternate = nullptr;
+		screen.Copies.clear();
+		CopyDimmedBackground(&part, dialog, 0x40);
+		Check(Dialogs.Find(dialog)->CacheSurface != nullptr && screen.Copies.empty(), "no screen: made, no copy");
+		FreeCacheSurface(dialog);
+	}
 
-	// A parent not in Dialogs counts as one without a picture (deliberate
-	// guard): w2's parent w1 taken out.
+	// A parent not in Dialogs counts as one without a picture (FIX
+	// DimmedBackgroundNoElement; the default build reads through null):
+	// w2's parent w1 taken out.
 	W19a::Clear(Dialogs);
-	Enter(W19a::Handle(2));
 	DSurface::Alternate = &screen;
-	CopyDimmedBackground(&part, W19a::Handle(2), 0x40);
-	Surface * const orphan = Dialogs.Find(W19a::Handle(2))->CacheSurface;
-	Check(orphan != nullptr && DimmedFrom(orphan, &primary, 30, 20, 6, 4, 0xBF), "parent not listed: the primary");
-	FreeCacheSurface(W19a::Handle(2));
+	if constexpr (Fixes::Enabled) {
+		Enter(W19a::Handle(2));
+		CopyDimmedBackground(&part, W19a::Handle(2), 0x40);
+		Surface * const orphan = Dialogs.Find(W19a::Handle(2))->CacheSurface;
+		Check(orphan != nullptr && DimmedFrom(orphan, &primary, 30, 20, 6, 4, 0xBF), "parent not listed: the primary");
+		FreeCacheSurface(W19a::Handle(2));
+	}
 
 	W19a::Clear(Dialogs);
 	DSurface::Alternate = savedAlternate;

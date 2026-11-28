@@ -20,6 +20,7 @@
 // (no: the form again). No years with 0x80040100: TXT_REQUIRED_FIELD;
 // the age check refused: TXT_CANT_CONNECT and the registration form
 // 0xE6; the new nick refused: TXT_CANT_CONNECT and the end.
+#include "w24u_b_standins.h"
 #include "drawing/drawing.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
@@ -495,6 +496,12 @@ void Test_Failures(NetUtil & net)
 
 int main()
 {
+	// The screens the slide (DrawCampaignMenuTransition) draws on and copies
+	// between: the executable reads them unchecked (FIX TransitionNoScreens).
+	static BSurface primaryScreen(640, 480);
+	static BSurface alternateScreen(640, 480);
+	DSurface::Primary = &primaryScreen;
+	DSurface::Alternate = &alternateScreen;
 	W20wStrings::Scope strings({{"WOL:NewAccountFetch", u"fetching"}, {"WOL:RequestingNickname", u"requesting"},
 		{"TXT_REQ_NICK", u"nick wait"}, {"TXT_INVALID_MONTH", u"invalid month"}, {"TXT_INVALID_DAY", u"invalid day"},
 		{"TXT_INVALID_YEAR", u"invalid year"}, {"TXT_INVALID_EMAIL", u"invalid email"},

@@ -18,7 +18,6 @@
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
-#include "runtime/pending.h"
 #include "runtime/structures.h"
 #include "shell/gamewindow.h"
 #include "shell/msengine.h"
@@ -27,6 +26,7 @@
 #include "ui/dialogshims.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/ownerdraw.h"
+#include "ui/ui.h"
 #include "ui/wwmouseclass.h"
 #include "winsock/winsockinterfaceclass.h"
 
@@ -113,9 +113,8 @@ void Append_IME_Char(std::uintptr_t wParam, std::intptr_t lParam)
 		++length;
 	}
 	if constexpr (Fixes::Enabled) {
-		// FIX IMEResultBound: the executable appends past the end of
-		// IMEResultString (into IMECompositionString); this drops a
-		// character that would not fit with its terminator.
+		// A character that would not fit with its terminator is dropped
+		// (see FIX IMEResultBound in Main_Window_Procedure).
 		if (length + 1 >= ResultUnits) {
 			return;
 		}
@@ -135,13 +134,24 @@ void Append_IME_Char(std::uintptr_t wParam, std::intptr_t lParam)
 bool MainWindow::Set_Key_Value(char const * key, char const * subkey, char const * value)
 {
 	// lstrcpyA, then lstrcatA "\\" (0x815E74) and the subkey into 0x104
-	// bytes. Deliberate: bounded (the executable's copies are not); every
-	// key the game passes is far shorter.
+	// bytes, unbounded (quirk kept; every key the game passes is far
+	// shorter).
 	char path[0x104];
-	if (subkey != nullptr) {
-		std::snprintf(path, sizeof(path), "%s\\%s", key, subkey);
+	if constexpr (Fixes::Enabled) {
+		// FIX MainWindowKeyPathBound: the executable's lstrcpyA and lstrcatA
+		// copy the key and subkey into its 0x104 stack bytes unbounded; this
+		// cuts the path at the buffer's end.
+		if (subkey != nullptr) {
+			std::snprintf(path, sizeof(path), "%s\\%s", key, subkey);
+		} else {
+			std::snprintf(path, sizeof(path), "%s", key);
+		}
 	} else {
-		std::snprintf(path, sizeof(path), "%s", key);
+		std::strcpy(path, key);
+		if (subkey != nullptr) {
+			std::strcat(path, "\\");
+			std::strcat(path, subkey);
+		}
 	}
 	void * handle = nullptr;
 	if (Platform::Registry_Create_Key(Platform::RegistryClassesRoot, path, Platform::RegistryAllAccess, &handle) != 0) { // 0x7E1018
@@ -263,10 +273,53 @@ void MainWindow::Focus_Loss()
 	}
 }
 
-// pending 0x777420 MainWindow::Focus_Restore() (?)
+// gamemd 0x777420 MainWindow::Focus_Restore() (?)
 void MainWindow::Focus_Restore()
 {
-	Pending::Call<void>(0x777420);
+	Debug::Log("Focus_Restore()\n"); // 0x849ECC
+	Audio::ReleasePrimary(); // 0x407040
+	Debug::Log("Focus_Restore(): _MouseCaptured = %s\n", MouseCaptured ? "true" : "false"); // 0x849EA4; 0x81C5F0, 0x81C5E8
+	// The capture compared with 1 (a byte compare).
+	if (WWMouseClass::Instance != nullptr && MouseCaptured && !Unsorted::ArmageddonMode) { // 0x887640; 0xA8ED6B
+		WWMouseClass::Instance->CaptureMouse(); // slot 6
+	}
+	if (!DSurface::WindowedMode) { // 0x89F978
+		// Each surface's pointer read again for its call. The fills wait
+		// for the 17th frame of a started scenario (0xA8ED5C, 0xA8ED84,
+		// compared signed).
+		auto const filling = []() { return !Game::ScenarioStarted || Unsorted::CurrentFrame > 16; };
+		if (DSurface::Alternate != nullptr) { // 0x887310
+			static_cast<DSurface *>(DSurface::Alternate)->RestoreIfLost(); // 0x4BB000
+		}
+		if (DSurface::Hidden != nullptr) { // 0x88730C
+			static_cast<DSurface *>(DSurface::Hidden)->RestoreIfLost();
+		}
+		if (DSurface::Composite != nullptr && static_cast<DSurface *>(DSurface::Composite)->RestoreIfLost() // 0x88731C
+			&& filling()) {
+			DSurface::Composite->Fill(0); // slot 6
+		}
+		if (Game::TileSurface != nullptr && static_cast<DSurface *>(Game::TileSurface)->RestoreIfLost() // 0x8872FC
+			&& filling()) {
+			Game::TileSurface->Fill(0);
+		}
+		if (DSurface::Sidebar != nullptr && static_cast<DSurface *>(DSurface::Sidebar)->RestoreIfLost()) { // 0x887300
+			SidebarClass::CameosChanged = true; // 0x884B8F, before the frame test
+			if (filling()) {
+				DSurface::Sidebar->Fill(0);
+			}
+		}
+		if (DSurface::Primary != nullptr && static_cast<DSurface *>(DSurface::Primary)->RestoreIfLost() // 0x887308
+			&& filling()) {
+			DSurface::Primary->FillRect(DSurface::WindowBounds, 0); // slot 5; 0x886FB0
+		}
+	}
+	MapClass::Instance.RedrawSidebar(2); // 0x87F7E8; 0x4F42F0
+	Platform::Invalidate_Rect(Game::hWnd, nullptr, 0); // 0xB73550; InvalidateRect 0x7E149C
+	Game::PauseInGameMovie(0); // 0x5BF500
+	if (UI::GetTopDialog() != nullptr) { // 0x775B10, asked three times
+		Platform::Set_Active_Window(UI::GetTopDialog()); // SetActiveWindow 0x7E1428
+		Platform::Set_Focus(UI::GetTopDialog());         // SetFocus 0x7E13CC
+	}
 }
 
 // gamemd 0x533F50 MainWindow::Execute_Command(char const *) (?)
@@ -282,8 +335,10 @@ void MainWindow::Execute_Command(char const * name)
 	}
 }
 
-// The game window's procedure (0x7775C0, a __stdcall WNDPROC; not in the
-// ledger: no marker). See shell/mainwindow.h.
+// gamemd 0x7775C0 MainWindow::Main_Window_Procedure(HWND, unsigned, WPARAM, LPARAM)
+// The game window's procedure (a __stdcall WNDPROC; not in the ledger's
+// function list, so this marker counts for nothing there). See
+// shell/mainwindow.h.
 std::intptr_t MainWindow::Main_Window_Procedure(void * window, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
@@ -429,6 +484,10 @@ std::intptr_t MainWindow::Main_Window_Procedure(void * window, unsigned message,
 		return 0;
 	}
 	if (message == WM_IME_CHAR) {
+		// FIX IMEResultBound: the executable appends past the end of
+		// IMEResultString (into IMECompositionString); this drops a
+		// character that would not fit with its terminator (in
+		// Append_IME_Char).
 		Append_IME_Char(wParam, lParam);
 		return 0;
 	}

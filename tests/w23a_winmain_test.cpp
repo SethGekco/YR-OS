@@ -32,6 +32,7 @@
 // mutex and thread shims. The files (RA2MD.INI, the string tables) are written into this
 // test's own directory, w23a_winmain.d.
 #include "cddrive/cddrivemanagerclass.h"
+#include "runtime/fixes.h"
 #include "drawing/drawing.h"
 #include "drawing/videomodeset.h"
 #include "event/eventclass.h"
@@ -1410,12 +1411,15 @@ void TestWideMessageBox()
 	// Each unit to its low byte.
 	Game::Wide_Message_Box(nullptr, u"caf\u00E9 \u0141", u"t", 0);
 	Check("Wide_Message_Box: the low bytes", boxText == "caf\xE9 \x41" && boxWindow == nullptr);
-	// Too long: what fits of 0x1400 bytes, cut and ended.
-	std::u16string const longText(0x1500, u'a');
-	std::u16string const longCaption(0x900, u'b');
-	Game::Wide_Message_Box(nullptr, longText.c_str(), longCaption.c_str(), 0x10);
-	Check("Wide_Message_Box: a long text cut to 0x13FF", boxText == std::string(0x13FF, 'a'));
-	Check("Wide_Message_Box: a long caption cut to 0x7FF", boxCaption == std::string(0x7FF, 'b'));
+	// Too long: what fits of 0x1400 bytes, cut and ended (FIX
+	// MessageBoxTextEnded; the executable reads on past the buffers).
+	if constexpr (Fixes::Enabled) {
+		std::u16string const longText(0x1500, u'a');
+		std::u16string const longCaption(0x900, u'b');
+		Game::Wide_Message_Box(nullptr, longText.c_str(), longCaption.c_str(), 0x10);
+		Check("Wide_Message_Box: a long text cut to 0x13FF (FIX)", boxText == std::string(0x13FF, 'a'));
+		Check("Wide_Message_Box: a long caption cut to 0x7FF (FIX)", boxCaption == std::string(0x7FF, 'b'));
+	}
 	Platform::MessageBoxHandler = nullptr;
 }
 
@@ -1512,6 +1516,17 @@ int main()
 		return 1;
 	}
 	WriteStrings("w23a_pre.csf");
+	// The palettes the start-up copies (Init_Game): the executable copies
+	// a missing one from null (FIX InitGamePaletteNull), so both builds
+	// find them here (all 0).
+	for (char const * name : {"UNITSNO.PAL", "TEMPERAT.PAL", "WAYPOINT.PAL", "ANIM.PAL", "PALETTE.PAL",
+			 "CAMEO.PAL", "MOUSEPAL.PAL"}) {
+		std::vector<unsigned char> const bytes(0x300, 0);
+		if (std::FILE * const file = std::fopen(name, "wb")) {
+			std::fwrite(bytes.data(), 1, bytes.size(), file);
+			std::fclose(file);
+		}
+	}
 
 	TestUnknownPointer();
 	TestWideMessageBox();
@@ -1529,7 +1544,9 @@ int main()
 	TestOldComctl();
 	TestVideoError();
 	TestNoLauncherAnswer();
-	TestInvalidMode();
+	if constexpr (Fixes::Enabled) {
+		TestInvalidMode(); // FIX StartupNoPrimary: the executable asks the null primary's depth
+	}
 	TestThrough();
 
 	if (failures != 0) {

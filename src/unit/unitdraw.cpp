@@ -3,6 +3,8 @@
 // arguments of both shape draws).
 #include "unit/unitclass.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "cell/cellclass.h"
 #include "convert/colorscheme.h"
 #include "lighting/lightconvertclass.h"
@@ -117,9 +119,18 @@ void UnitClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 	// along its body's facing rounded to an eighth, 15 frames for each of
 	// the eight directions (counted back from 7), stepped by the frame and
 	// WalkedFramesSoFar. Not while a temporal weapon holds it or it warps.
-	// Deliberate change: a missing locomotor is _com_issue_error(E_POINTER)
-	// in the original; here it counts as moving.
-	if (Type->Harvester && IsHarvesting && Locomotor != nullptr && !Locomotor->Is_Moving_Now()) { // +0xE0E; +0x6D2; +0x674
+	// FIX UnitDrawNoLocomotor: the executable raises a COM error
+	// (0x7DC720, E_POINTER) for a missing locomotor; this counts it as
+	// moving.
+	bool harvesting = Type->Harvester && IsHarvesting; // +0xE0E; +0x6D2
+	if (harvesting) {
+		if constexpr (Fixes::Enabled) {
+			harvesting = Locomotor != nullptr; // FIX UnitDrawNoLocomotor
+		} else if (Locomotor == nullptr) { // +0x674
+			ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+		}
+	}
+	if (harvesting && !Locomotor->Is_Moving_Now()) {
 		// The eighth as a turn from north: the raw facing rounded to 0x2000
 		// (as a short) less 0x3FFF, times the double at 0x7E2810.
 		int const units = static_cast<short>(Eighth(PrimaryFacing.Current()) << 13) - 0x3FFF; // +0x388; 0x4C93D0
@@ -151,12 +162,18 @@ void UnitClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 	// Whether it is a voxel is asked of what the player sees: the type, or
 	// its disguise against allies (slot 51) when the player does not see
 	// it clearly (slot 272); a deployed unit's (swapped) type's
-	// UnloadingClass when it has one. Deliberate change: without a
-	// disguise (a null read in the executable) the type's.
+	// UnloadingClass when it has one. Without a disguise the executable
+	// reads through null.
 	ObjectTypeClass const * art = Type;
 	if (!IsClearlyVisibleTo(HouseClass::CurrentPlayer)) { // 0xA83D4C
-		if (ObjectTypeClass const * const disguise = GetDisguise(true)) {
-			art = disguise;
+		ObjectTypeClass const * const disguise = GetDisguise(true);
+		art = disguise;
+		if constexpr (Fixes::Enabled) {
+			// FIX UnitDrawNoDisguise: the executable takes the disguise
+			// unchecked (a null read without one); this keeps the type.
+			if (disguise == nullptr) {
+				art = Type;
+			}
 		}
 	}
 	if (Deployed && Type->UnloadingClass != nullptr) { // +0x6E0

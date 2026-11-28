@@ -78,6 +78,7 @@ void ScenarioClass::ScenarioLighting(int * red, int * green, int * blue)
 
 #include "convert/colorscheme.h"
 #include "lighting/lightconvertclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "super/chronoscreeneffect.h"
 #include "super/lightningstorm.h"
@@ -102,9 +103,11 @@ void ScenarioClass::RecalcLighting(int red, int green, int blue, bool tint)
 		 schemes != nullptr; schemes = ColorScheme::GetPaletteSchemesFromIterator(&it)) {
 		int const count = ColorScheme::GetNumberOfSchemes(); // 0x626C60
 		for (int i = 0; i < count; ++i) {
-			// The original reads Items[i] unchecked; a list made before
-			// colours were added holds fewer, and those are passed over.
-			if (i < schemes->Count) {
+			// FIX ScenarioPaletteSchemesShort: the executable reads Items[i]
+			// for every colour of the colour table, past the end of a list
+			// made before colours were added (it holds fewer); this passes
+			// over the schemes the list lacks.
+			if (!Fixes::Enabled || i < schemes->Count) {
 				schemes->Items[i]->LightConvert->UpdateColors(red, green, blue, tint);
 			}
 		}
@@ -121,8 +124,9 @@ void ScenarioClass::UpdateHashPalLighting(int red, int green, int blue, bool tin
 		 schemes != nullptr; schemes = ColorScheme::GetPaletteSchemesFromIterator(&it)) {
 		int const count = ColorScheme::GetNumberOfSchemes(); // 0x626C60, asked again for each palette
 		for (int i = 0; i < count; ++i) {
-			// The original reads Items[i] unchecked (see the declaration).
-			if (i < schemes->Count) {
+			// Items[i] unchecked, as in RecalcLighting (see FIX
+			// ScenarioPaletteSchemesShort).
+			if (!Fixes::Enabled || i < schemes->Count) {
 				schemes->Items[i]->LightConvert->UpdateColors(red, green, blue, tint); // +0x30C, slot 1
 			}
 		}

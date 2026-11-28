@@ -21,10 +21,11 @@ namespace WOL {
 // is counted, and a zero character ends it there. Else, `count` reached,
 // the last character (count - 1) is zeroed. Answers the characters
 // counted. A __fastcall (`packed` in ECX, `out` in EDX, `count` on the
-// stack, ret 4). Named by behavior (0x433770). Deliberate guards:
-// `packed` read within `size` bytes (zeros past them; the executable may
-// read past the packed string's end) and, for a `count` of 0, the zero
-// word the executable writes before `out` left out.
+// stack, ret 4). Named by behavior (0x433770). The executable reads
+// `packed` unchecked (past the packed string's end) and, for a `count` of
+// 0, writes the zero word before `out`; `size` is read only by FIX
+// PackedReadBound in the body (zeros past it), and FIX PackedZeroCountWord
+// leaves the word before `out` alone.
 unsigned Unpack_Seven_Bits(unsigned char const * packed, std::size_t size, unsigned char * out, unsigned count);
 
 // (?) The wide text packed by Wstring::PackedFromWide unpacked (the
@@ -34,9 +35,10 @@ unsigned Unpack_Seven_Bits(unsigned char const * packed, std::size_t size, unsig
 // answer; a null `packed` reads as "". A packed text of a single
 // character's room has that character zeroed (a two-byte text unpacks to
 // ""). A __fastcall (the answer in ECX, `packed` in EDX). Named by
-// behavior (0x7B83E0). Deliberate change: the room is zeroed first (the
-// executable's block is not, and for a packed text of no characters only
-// its first byte is written before wcslen reads it).
+// behavior (0x7B83E0). The executable's block is not initialized, and
+// for a packed text of no characters only its first byte is written
+// before wcslen reads it; FIX PackedRoomUninitialized in the body zeroes
+// the room first.
 WideWstring Wide_From_Packed(Wstring const & packed);
 
 } // namespace WOL

@@ -87,8 +87,8 @@ public:
 	// `clearDirty`) for as many as were counted. E_POINTER for a null
 	// stream; the first failing answer (negative) is answered at once;
 	// otherwise 0 (an S_FALSE from Write or a neuron counts as success).
-	// Deliberate: a null entry, which the executable calls through, is
-	// skipped. Named by behavior.
+	// A null entry is called through (a fault); FIX BrainSaveNullNeuron in
+	// the body skips it. Named by behavior.
 	long Save(IStream * stream, int clearDirty);
 
 	int unknown_1C = 0; // +0x1C  (?) Reset's first argument

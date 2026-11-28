@@ -32,6 +32,7 @@
 #include "mix/mixfileclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "super/lightningstorm.h"
 #include "super/nukeflash.h"
@@ -277,6 +278,12 @@ Soldier * Trooper()
 	soldier->Animation.Value = 2;
 	soldier->PrimaryFacing.SetCurrent(Dir(0x8000));
 	soldier->Image = bodyShape.Shape();
+	// DrawIt asks the locomotor's class (the drop pod's) unchecked: a COM
+	// error without one in the executable. A test locomotor of another
+	// class stands under every soldier (never released).
+	Legs * const legs = new Legs;
+	legs->AddRef();
+	soldier->Locomotor = legs;
 	return soldier;
 }
 
@@ -341,17 +348,20 @@ void TestFrame()
 	Part(art, Sequence::Ready).FacingMultiplier = 0;
 
 	// Not clearly visible to the player: the disguise's sequences (500 +
-	// 2 % 5), asked against allies; none, or one that is no infantry
-	// type, keeps the own type (deliberate).
+	// 2 % 5), asked against allies. None, or one that is no infantry type,
+	// is read as an infantry type in the executable; FIX
+	// InfantryDisguiseNotInfantry keeps the own type.
 	s->Visible = false;
 	s->Disguise = mask;
 	Check("frame: the disguise's sequence", s->InfantryClass::DrawFrame() == 502);
 	Check("frame: the disguise asked against allies", s->DisguiseAsked == 1);
-	s->Disguise = nullptr;
-	Check("frame: no disguise keeps the own type", s->InfantryClass::DrawFrame() == 102);
-	UnitTypeClass * const tank = new UnitTypeClass; // never deleted
-	s->Disguise = tank;
-	Check("frame: a vehicle disguise keeps the own type", s->InfantryClass::DrawFrame() == 102);
+	if constexpr (Fixes::Enabled) {
+		s->Disguise = nullptr;
+		Check("frame: no disguise keeps the own type (fix)", s->InfantryClass::DrawFrame() == 102);
+		UnitTypeClass * const tank = new UnitTypeClass; // never deleted
+		s->Disguise = tank;
+		Check("frame: a vehicle disguise keeps the own type (fix)", s->InfantryClass::DrawFrame() == 102);
+	}
 	s->Visible = true;
 	s->Disguise = nullptr;
 
@@ -376,9 +386,11 @@ void TestFrame()
 	legs->Class = OtherClass;
 	Check("frame: another locomotor: the body", s->InfantryClass::DrawFrame() == 132);
 	legs->Class = JumpjetClass;
-	s->Locomotor = nullptr;
-	Check("frame: no locomotor: the body (deliberate)", s->InfantryClass::DrawFrame() == 132);
-	s->Locomotor = legs;
+	if constexpr (Fixes::Enabled) { // E_POINTER in the executable
+		s->Locomotor = nullptr;
+		Check("frame: no locomotor: the body (fix)", s->InfantryClass::DrawFrame() == 132);
+		s->Locomotor = legs;
+	}
 	art->JumpJet = false;
 	Check("frame: not a jumpjet type: the body", s->InfantryClass::DrawFrame() == 132);
 	art->JumpJet = true;

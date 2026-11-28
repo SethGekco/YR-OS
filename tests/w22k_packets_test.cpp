@@ -21,6 +21,7 @@
 // Expected values by hand from the pseudocode and the disassembly (no
 // Python model).
 // VERIFIES 0x5E00B0
+#include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 
 #include "game/game.h"
@@ -44,6 +45,7 @@
 #include "ui/netshare.h"
 #include "ui/ownerdraw.h"
 #include "ui/ui.h"
+#include "runtime/fixes.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -507,7 +509,8 @@ void Test_Game_Player()
 	CheckIs("player: the player list's entry 1 dropped", session.unknown_vector_280C.Count, 1);
 
 	// Known by address, this computer's own name, another game's player, or
-	// a row out of range (deliberate guard).
+	// a row out of range (FIX LobbyPacketRowBound; the executable writes
+	// outside PlayerRowNodes, so the default build sends row 5).
 	Receive(Out(3, "bobby"), 4);
 	Receive(Out(3, "ME"), 5);
 	NetShare::Process_Lobby_Packets();
@@ -517,10 +520,14 @@ void Test_Game_Player()
 	Receive(Out(3, "cat").Int(0x37, static_cast<int>(Game::Name_CRC(Game::NetworkText) + 1)), 6);
 	NetShare::Process_Lobby_Packets();
 	CheckIs("player: another game's passed over", nodes.Count, 2);
-	Receive(Out(3, "cat").Int(0x37, static_cast<int>(Game::Name_CRC(Game::NetworkText))).Int(0x53, 9), 6);
+	Receive(Out(3, "cat").Int(0x37, static_cast<int>(Game::Name_CRC(Game::NetworkText))).Int(0x53, Fixes::Enabled ? 9 : 5), 6);
 	NetShare::Process_Lobby_Packets();
 	CheckIs("player: this game's added", nodes.Count, 3);
-	Check("player: row 9 not set", session.PlayerRowNodes[3] == nodes.Items[1]);
+	if constexpr (Fixes::Enabled) {
+		Check("player: row 9 not set (fix)", session.PlayerRowNodes[3] == nodes.Items[1]);
+	} else {
+		Check("player: row 5 set", session.PlayerRowNodes[3] == nodes.Items[1] && session.PlayerRowNodes[5] == nodes.Items[2]);
+	}
 }
 
 // A join request of `name` from host 4: serial, side 2, colour 5, the
@@ -681,6 +688,10 @@ void Test_Taken_In()
 		return &guestWindow;
 	};
 	NetShare::LobbyResult = 0;
+	// The game chosen in the list (the join broadcast reads the selected
+	// game's name; the executable reads past an empty list).
+	session.unknown_vector_2824.AddItem(Node(u"dan", 3));
+	NetShare::PlayerListMode = 0;
 	Receive(Out(7, "dan").Int(0x2F, 3).Int(0x33, 4).Int(0x53, 2).Int(0x57, 6), 3);
 	NetShare::Process_Lobby_Packets();
 	Platform::FindResourceHandler = nullptr;

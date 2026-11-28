@@ -45,6 +45,7 @@
 #include "object/pointerexpirednotification.h"
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
+#include "runtime/fixes.h"
 #include "tube/tubeclass.h"
 
 #include <set>
@@ -240,8 +241,15 @@ int main()
 			}
 		}
 	}
-	auto * const fogged = new DynamicVectorClass<FoggedObjectClass *>();
-	At(2, 2)->FoggedObjects = fogged;                   // copied to (1, 4)
+	// A fogged-objects list on (2, 2), copied to (1, 4): the executable
+	// leaves it on the old cell too, which is deleted (outside the new
+	// diamond) and frees it under the copy (a stale pointer, freed again
+	// with (1, 4)); under FIX MapEmptyMapCellLists only.
+	DynamicVectorClass<FoggedObjectClass *> * fogged = nullptr;
+	if constexpr (Fixes::Enabled) {
+		fogged = new DynamicVectorClass<FoggedObjectClass *>();
+		At(2, 2)->FoggedObjects = fogged;
+	}
 	At(4, 4)->BridgeOwnerCell = At(3, 3);               // to (3, 6)
 	At(4, 4)->unknown_30 = At(3, 3);
 	static int unknown18;
@@ -342,7 +350,9 @@ int main()
 	}
 	Check("B: the edge band made anew, blank, in walk order", made);
 	CheckIs("B: ids for the 21 cells, the 12 made anew and InvalidCell", scenario.UniqueID, 2034);
-	Check("B: the fogged-objects list moved with the copy", At(1, 4)->FoggedObjects == fogged);
+	if constexpr (Fixes::Enabled) {
+		Check("B: the fogged-objects list moved with the copy (fix)", At(1, 4)->FoggedObjects == fogged);
+	}
 	Check("B: the copy has no bridge owner or +0x30 pointer", At(3, 6)->BridgeOwnerCell == nullptr
 		&& At(3, 6)->unknown_30 == nullptr);
 	CellClass const & moved = *At(4, 6);

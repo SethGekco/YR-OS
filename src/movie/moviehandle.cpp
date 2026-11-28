@@ -34,6 +34,10 @@ MovieHandle * OwnerDraw::InitMovieHandle(char const * name, Surface * surface, R
 	if (extension != nullptr && Platform_Stricmp(extension, ".BIK") == 0) { // 0x7C8D20, 0x82D9CC
 		// The log line (0x4068E0, 0x82D9B4) is dropped.
 		BinkPlayer * const player = new (std::nothrow) BinkPlayer(file, surface); // 0x34 bytes; 0x4326C0
+		// FIX BinkHandleNoMovie: the handle's constructor (in line) reads
+		// the player's movie unchecked, through null when the Bink file did
+		// not open (or the player could not be made); this leaves the size
+		// 0 then.
 		return new (std::nothrow) BinkMovieHandle(player); // 0x14 bytes; 0x5C0510 in line
 	}
 	VQAPlayer * const player = VQAPlayer::Create(file, surface, RectangleStruct{0, 0, 0, 0}, area, 0xFF, 0); // 0x5BFAA0

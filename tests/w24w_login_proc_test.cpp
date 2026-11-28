@@ -7,6 +7,8 @@
 // list's selection change enables OK while a row is chosen; WM_PAINT
 // answers 0, WM_ERASEBKGND and WM_DRAWITEM 1. The runner shows dialog 0xFE
 // and answers what it ended with.
+#include "w24u_b_standins.h"
+#include "w24u_paint_standins.h"
 #include "runtime/wstring.h"
 #include "session/wol.h"
 #include "ui/dialogshims.h"
@@ -176,6 +178,9 @@ void Test_Runner()
 int main()
 {
 	W20wStrings::Scope strings({{"WOL:Locale00", u"L0"}, {"WOL:Locale01", u"L1"}, {"WOL:Locale02", u"L2"}});
+	// The paint's screen and picture, which the game always has (FIX
+	// PaintNoScreen, FIX PaintNoPicture).
+	W24uPaint::StandIns paint;
 	Test_Proc();
 	Test_Runner();
 	if (failures == 0) {

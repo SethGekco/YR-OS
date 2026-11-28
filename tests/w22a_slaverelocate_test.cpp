@@ -11,6 +11,7 @@
 // VERIFIES 0x6B0DB0
 #include "w10a_world.h"
 
+#include "runtime/fixes.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/initialvalues.h"
 #include "mission/missioncontrolclass.h"
@@ -225,12 +226,15 @@ int main()
 	Check("building without archive target: Guard, Ready", base.QueuedMission == Mission::Guard
 		&& manager.State == SlaveManagerClass::Ready && manager.LastScanFrame == 401);
 
-	// No owner (deliberate guard): Ready now, nothing else.
-	manager.Owner = nullptr;
-	manager.State = SlaveManagerClass::Working;
-	Unsorted::CurrentFrame = 402;
-	manager.Relocate();
-	Check("no owner: Ready now", manager.State == SlaveManagerClass::Ready && manager.LastScanFrame == 402);
+	// No owner (FIX SlaveRelocateNoOwner; the executable queues through
+	// null): Ready now, nothing else.
+	if constexpr (Fixes::Enabled) {
+		manager.Owner = nullptr;
+		manager.State = SlaveManagerClass::Working;
+		Unsorted::CurrentFrame = 402;
+		manager.Relocate();
+		Check("no owner: Ready now (FIX)", manager.State == SlaveManagerClass::Ready && manager.LastScanFrame == 402);
+	}
 
 	n0 = n1 = n2 = SlaveControl{};
 	base.ArchiveTarget = nullptr;

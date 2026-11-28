@@ -1,5 +1,6 @@
 #include "terraintype/terraintypeclass.h"
 
+#include "runtime/fixes.h"
 #include "game/initialvalues.h"
 
 DynamicVectorClass<TerrainTypeClass *> & TerrainTypeClass::Array = InitialValues::g_a8e318; // 0xA8E318
@@ -185,16 +186,26 @@ CellStruct TerrainTypeClass::Foundations[23][10] = {
 	{{0, 0}, {1, 0}, {2, 0}, {0, 1}, {1, 1}, {2, 1}, {0, 2}, {1, 2}, {2, 2}, {0x7FFF, 0x7FFF}}, // 3x3
 	{{0, 0}, {1, 0}, {2, 0}, {3, 0}, {0, 1}, {1, 1}, {2, 1}, {3, 1}, {0x7FFF, 0x7FFF}}, // 4x2, ends at 0xB0EEF8
 	{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, // 0xB0EEFC .. 0xB0F12F: zero
-	{{0x7FFF, 0x7FFF}}, // not in the executable (see the declaration)
+	// Not in the executable: zero by default (a walk through an empty
+	// entry runs on past the table); the end under FIX FoundationTableEnd
+	// (see Load).
+	{{static_cast<short>(Fixes::Enabled ? 0x7FFF : 0), static_cast<short>(Fixes::Enabled ? 0x7FFF : 0)}},
 };
 
 // gamemd 0x71E360 TerrainTypeClass::~TerrainTypeClass() (deleting)
 TerrainTypeClass::~TerrainTypeClass()
 {
 	if (Image != nullptr) { // +0xA4
-		// Deliberate change (see the declaration): forgotten, not freed
-		// (operator delete, 0x7C8B3D, in the original).
-		Image = nullptr;
+		if constexpr (Fixes::Enabled) {
+			// FIX TerrainImageNotFreed: the executable frees Image
+			// (operator delete), though the picture is MixFileClass::
+			// Retrieve's, which keeps answering it for that name (a
+			// dangling picture C++ cannot reproduce safely); this only
+			// forgets it.
+			Image = nullptr;
+		} else {
+			::operator delete(Image); // 0x7C8B3D
+		}
 	}
 	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
 	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
@@ -230,9 +241,22 @@ long TerrainTypeClass::Load(IStream * stream)
 	ObjectTypeClass::ConstructNoInit();
 	LoadVoxel();        // 0x5F8110
 	LoadTheaterImage(); // 0x5F9070
-	// Deliberate change: a Foundation outside the table (a foreign save)
-	// gets no list instead of a pointer past it.
-	FoundationData = Foundation >= 0 && Foundation < 22 ? Foundations[Foundation] : nullptr; // +0x2B8 = 0xB0EDC0 + 0x28 * +0x298
+	// A Foundation outside the table (a foreign save) points past it.
+	if constexpr (Fixes::Enabled) {
+		// FIX TerrainLoadFoundationBound: the executable points
+		// FoundationData at 0xB0EDC0 + 0x28 * Foundation for any loaded
+		// Foundation (past the table for a foreign save: garbage C++
+		// cannot reproduce; the default points past it); this gives no
+		// list then.
+		// FIX FoundationTableEnd: the executable's 22 foundation rows have
+		// no end after them, so a walk through one of the fourteen empty
+		// entries runs on past the table; this adds a 23rd row holding
+		// the end.
+		FoundationData = Foundation >= 0 && Foundation < 22 ? Foundations[Foundation] : nullptr;
+	} else {
+		FoundationData = reinterpret_cast<CellStruct *>(reinterpret_cast<std::uintptr_t>(&Foundations[0][0])
+			+ 0x28 * static_cast<std::intptr_t>(Foundation)); // +0x2B8 = 0xB0EDC0 + 0x28 * +0x298
+	}
 	return 0;
 }
 

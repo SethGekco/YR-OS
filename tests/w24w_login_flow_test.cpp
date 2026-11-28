@@ -12,6 +12,7 @@
 // set (HeldProfile): its server connected to (1); a ServerIndex past the
 // list taken as 1; without a server (ServerIndex 0) the log-in error
 // shown and 0.
+#include "w24u_b_standins.h"
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
 #include "game/globals.h"

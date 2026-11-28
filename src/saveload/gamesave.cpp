@@ -56,6 +56,7 @@
 #include "radsite/radsiteclass.h"
 #include "rules/powerups.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "saveload/ilinkstream.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -519,9 +520,9 @@ void Unpack_Mission_Controls(unsigned char const (&image)[0x400])
 // (a failure fails the load), each entry read and appended (AddItem,
 // inline); a failed entry read stops the reading. Then entries 0 to the
 // count read are swizzled, also after a failed read, and a failed read
-// fails the load. Deliberate change: the swizzles stop at the list's count
-// (the executable hands over the words past it, which it never wrote,
-// when an entry read failed).
+// fails the load: after a failed entry read the executable hands over the
+// words past the list's count, which it never wrote (see FIX
+// PointerListPastCount in Load_All).
 template<class T>
 bool Read_Pointer_List(IStream * stream, DynamicVectorClass<T *> & list)
 {
@@ -544,8 +545,13 @@ bool Read_Pointer_List(IStream * stream, DynamicVectorClass<T *> & list)
 		}
 		list.AddItem(TriggerImage::FromId<T>(TriggerImage::Get32(entry, 0)));
 	}
-	for (int i = 0; i < total && i < list.Count; ++i) {
-		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&list.Items[i]));
+	for (int i = 0; i < total; ++i) {
+		if constexpr (Fixes::Enabled) {
+			if (i >= list.Count) {
+				break; // FIX PointerListPastCount
+			}
+		}
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&(&list.Items[0])[i]));
 	}
 	return !Failed(result);
 }
@@ -673,6 +679,9 @@ bool Load_All(IStream * stream)
 			return false;
 		}
 	}
+	// FIX PointerListPastCount: after a failed entry read the executable
+	// swizzles the list's words up to the count read, past those it wrote
+	// (garbage, or past the block); this stops at the list's count.
 	if (!Read_Pointer_List(stream, SuperClass::ShowTimers)       // 0xA83D50
 		|| !Read_Pointer_List(stream, BuildingClass::SecretLabs)) { // 0x8B41E0
 		return false;

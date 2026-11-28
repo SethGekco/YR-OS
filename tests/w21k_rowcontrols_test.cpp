@@ -36,6 +36,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/multimission.h"
 #include "session/nodenametype.h"
@@ -245,6 +246,7 @@ struct Mode : MPGameModeClass
 NodeNameType host{};
 NodeNameType guest{};
 NodeNameType watcher{}; // a player marked an observer (SpectatorFlag -1)
+NodeNameType spare{};   // a player standing in for an empty row (see Team_Rows)
 NodeNameType openSlot{};
 NodeNameType closedSlot{};
 NodeNameType easySlot{};
@@ -501,16 +503,17 @@ void TestEnable()
 		NetShare::EnableRow(Dialog, 0, true);
 		Check_Events("enable: observer row 0 holding a player", Join(Counts(0), Enables(0, 0, 0, 0, 0)));
 	}
-	{
-		// Deliberate guard: an empty observer row is not an observer's;
-		// the row as any other (no map: 8 players, row 3 shown).
+	if constexpr (Fixes::Enabled) {
+		// An empty observer row: the executable reads its null node's
+		// SpectatorFlag; with the fix it is not an observer's, the row as
+		// any other (no map: 8 players, row 3 shown).
 		Standard();
 		Fill_Sides();
 		Hide_All(3);
 		NetShare::ObserverRow = 3;
 		NetShare::EnableRow(Dialog, 3, true);
-		Check_Events("enable: empty observer row", Enables(3, 1, 1, 1, 1));
-		Check("enable: empty observer row: shown", Shown(3, true, true, true));
+		Check_Events("enable: empty observer row (fix)", Enables(3, 1, 1, 1, 1));
+		Check("enable: empty observer row: shown (fix)", Shown(3, true, true, true));
 	}
 	{
 		// A player's row, enabled, no game mode: all four, shown.
@@ -916,13 +919,16 @@ void TestShowRows()
 // --- 0x5EE510 and 0x5EE3A0 ---------------------------------------------------------
 
 // The lobby rows of the team tests: 0 the guest, 1 an easy computer, 2
-// the host, 3 empty, 4 open, 5 closed, 6 waiting, 7 the open observer.
-// Column D combos hold the teams -2 .. 3.
+// the host, 3 a spare player (the executable writes through an empty
+// row's null node: the fix's empty row is checked apart; a player's row
+// gives the same events and values), 4 open, 5 closed, 6 waiting, 7 the
+// open observer. Column D combos hold the teams -2 .. 3.
 void Team_Rows()
 {
 	Standard();
 	SessionClass & session = SessionClass::Instance;
-	NodeNameType * const rows[8] = {&guest, &easySlot, &host, nullptr, &openSlot, &closedSlot, &waitingSlot,
+	spare = NodeNameType{};
+	NodeNameType * const rows[8] = {&guest, &easySlot, &host, &spare, &openSlot, &closedSlot, &waitingSlot,
 		&observerSlot};
 	for (int row = 0; row < 8; ++row) {
 		session.PlayerRowNodes[row] = rows[row];
@@ -975,8 +981,7 @@ void TestResetTeams()
 	SessionClass & session = SessionClass::Instance;
 
 	// Every row: computers slot 12, the others slot 11; the players'
-	// (and the waiting placeholder's) nodes get the team; the empty row's
-	// node is not written (deliberate guard).
+	// (and the waiting placeholder's) nodes get the team.
 	Team_Rows();
 	session.MPGameMode = &mode;
 	NetShare::ResetRowTeams(-1);
@@ -987,9 +992,18 @@ void TestResetTeams()
 	Check("reset: the players' nodes", guest.GetTeam() == 1 && host.GetTeam() == 1 && waitingSlot.GetTeam() == 1);
 	Check("reset: the placeholders' nodes kept", openSlot.Team == 7 && closedSlot.Team == 7
 		&& observerSlot.Team == 7 && easySlot.Team == 7);
-	// Slot 11 three times for a player's row (and the empty one), twice
-	// for the open, closed and open observer rows: 3 x 4 + 2 x 3.
+	// Slot 11 three times for a player's row, twice for the open, closed
+	// and open observer rows: 3 x 4 + 2 x 3.
 	CheckIs("reset: slot 11 calls", mode.Calls11, 18);
+	// An empty row (null node): the executable calls SetTeam through null.
+	if constexpr (Fixes::Enabled) {
+		Team_Rows();
+		session.PlayerRowNodes[3] = nullptr;
+		session.MPGameMode = &mode;
+		NetShare::ResetRowTeams(-1);
+		Check("reset: an empty row's node not written (fix)", Allies() == "1,3,1,1,1,1,1,1," && Team_Shown(3) == 1
+			&& guest.GetTeam() == 1);
+	}
 
 	// One row; 8 means every row; a row without its control is skipped.
 	Team_Rows();
@@ -1050,6 +1064,18 @@ void TestEnableTeams()
 		&& waitingSlot.GetTeam() == -2 && observerSlot.GetTeam() == -2);
 	Check("teams: host, no allies: open, closed, computer kept", openSlot.Team == 7 && closedSlot.Team == 7
 		&& easySlot.Team == 7);
+	// An empty row (null node): the executable calls SetTeam(-2) through
+	// null.
+	if constexpr (Fixes::Enabled) {
+		Team_Rows();
+		session.PlayerRowNodes[3] = nullptr;
+		mode.AlliesAllowed = false;
+		session.MPGameMode = &mode;
+		Events.clear();
+		NetShare::EnableTeamCombos();
+		Check_Events("teams: an empty row passed over (fix)", {D(1, 0), D(2, 0), D(4, 0), D(5, 0)});
+		Check("teams: an empty row: the others written (fix)", guest.GetTeam() == -2 && host.GetTeam() == -2);
+	}
 
 	// A guest (its own row 0), no allies: its own combo off, the
 	// computer's row as a player's; nothing written.

@@ -13,9 +13,9 @@
 // leaves its pixel alone; any other strength `a` turns each 8-bit channel
 // `c` of the pixel into c + (c * a >> 8), held to 255 (an add that keeps
 // its carry as 255), and packs the three back. The rows and the columns
-// are counted down to zero after each one (a do-while). Deliberate guard:
-// a `width` or `height` of 0 or less draws nothing (the original's count
-// would wrap and walk 2^32 rows or columns past the blocks).
+// are counted down to zero after each one (a do-while): a `width` or
+// `height` of 0 or less wraps and walks 2^32 rows or columns past the
+// blocks (see FIX SpotlightBlendEmpty, which draws nothing then).
 namespace SpotlightBlend {
 
 // The bit-field blitters: the channels are read out of the pixel itself.

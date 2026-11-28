@@ -25,6 +25,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "runtime/math.h"
 #include "session/sessionclass.h"
 #include "team/teamclass.h"
@@ -253,21 +254,26 @@ void TestMove(Houses & h)
 	auto ready = [&]() {
 		Place(tank, Centre(5, 5));
 		tank.Clear();
-		tank.Locomotor = nullptr;
+		tank.Locomotor = &motor; // at rest (the executable asks it)
 		tank.CurrentMission = Mission::Move;
 		motor.Moving = false;
 	};
 
-	// Nowhere to go, no locomotor, nothing queued: idle, 1.
-	ready();
-	CheckIs("move, arrived: 1", tank.FootClass::Mission_Move(), 1);
-	Check("move, arrived: idle (false, true)", tank.EnterIdles == 1 && !tank.LastEnterIdleInitial
-		&& tank.LastEnterIdleUnused);
+	if constexpr (Fixes::Enabled) {
+		// FIX FootMissionMoveNoLocomotor: the executable raises E_POINTER.
+		// Nowhere to go, no locomotor, nothing queued: idle, 1.
+		ready();
+		tank.Locomotor = nullptr;
+		CheckIs("move, arrived: 1", tank.FootClass::Mission_Move(), 1);
+		Check("move, arrived: idle (false, true)", tank.EnterIdles == 1 && !tank.LastEnterIdleInitial
+			&& tank.LastEnterIdleUnused);
+	}
 	// A locomotor at rest: the same.
 	ready();
 	tank.Locomotor = &motor;
 	CheckIs("move, at rest: 1", tank.FootClass::Mission_Move(), 1);
-	Check("move, at rest: idle", tank.EnterIdles == 1);
+	Check("move, at rest: idle (false, true)", tank.EnterIdles == 1 && !tank.LastEnterIdleInitial
+		&& tank.LastEnterIdleUnused);
 	// Still moving, a destination, or a mission queued: the delay.
 	ready();
 	tank.Locomotor = &motor;
@@ -646,13 +652,16 @@ void TestInfantry(Houses & h)
 	Check("infantry move, a delay: nothing played", soldier.AnimsPlayed == 0 && soldier.DestinationsSet == 0);
 	// Undeploying, or standing: FootClass's (arrived: 1 and idle).
 	soldierType.UndeployDelay = -1;
+	Motor legs; // at rest (the executable asks the locomotor)
 	for (Sequence const s : {Sequence::Undeploy, Sequence::Ready}) {
 		ready(Mission::Move, s);
+		soldier.Locomotor = &legs;
 		h.House.IsHumanPlayer = true;
 		CheckIs("infantry move, not deployed: FootClass's 1", soldier.InfantryClass::Mission_Move(), 1);
 		Check("infantry move, not deployed: idle", soldier.EnterIdles == 1 && soldier.DestinationsSet == 0
 			&& soldier.AnimsPlayed == 0);
 		h.House.IsHumanPlayer = false;
+		soldier.Locomotor = nullptr;
 	}
 	soldierType.UndeployDelay = 0;
 
@@ -787,6 +796,9 @@ void TestDisappear(Houses & h)
 	UnitTypeClass otherType;
 	FakeUnit other;
 	other.Type = &otherType;
+	// An owner throughout: told of the tank leaving for now, a techno reads
+	// its owner's index unchecked (TechnoClass::PointerExpired, 0x7077C0).
+	other.Owner = &h.House;
 	Place(other, Centre(7, 7));
 	auto ready = [&]() {
 		Place(tank, Centre(5, 5));

@@ -1,5 +1,6 @@
 #include "game/gametime.h"
 
+#include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
 #include "building/buildingclass.h"
@@ -87,20 +88,35 @@ KeptResults * New_Results_Block(int count)
 // The first entry removed (Drop_First_Results' body, inlined in
 // Send_First_Results too): the rest moved up (memcpy 0x7CA090, which
 // moves overlapping blocks correctly in this runtime) and Count less one.
-// Deliberate: a negative Count (nothing makes one) changes nothing; the
-// executable would move from before the block.
+// The executable moves from index 0, or from Count - 1 for a Count below 1
+// (nothing makes one): the size is then 0 and nothing moves, but Count
+// still goes one lower.
 void Remove_First(KeptResultsList & list)
 {
-	if (list.Count <= 0) {
-		return;
+	if (list.Count >= 1) {
+		std::memmove(&list.Items[0], &list.Items[1], static_cast<std::size_t>(list.Count - 1) * sizeof(KeptResults));
 	}
-	std::memmove(&list.Items[0], &list.Items[1], static_cast<std::size_t>(list.Count - 1) * sizeof(KeptResults));
 	--list.Count;
+}
+
+// A KeptResults as the executable has it on the stack: Tries and Size 0,
+// the bytes as they come (see FIX KeptResultsStackBytes in
+// Send_First_Results). Freed with ::operator delete.
+KeptResults * Stack_Results()
+{
+	auto * const results = static_cast<KeptResults *>(::operator new(sizeof(KeptResults)));
+	results->Tries = 0;
+	results->Size = 0;
+	if constexpr (Fixes::Enabled) {
+		std::memset(results->Data, 0, sizeof(results->Data)); // FIX KeptResultsStackBytes
+	}
+	return results;
 }
 
 // A field's tag: the four characters with the '?' (the fourth) made the
 // player's digit. The executable writes the digit into its own tag
-// strings (0x841F40 ...); local copies here (Deliberate).
+// strings (0x841F40 ...). Modelling: local copies here (the same bytes go
+// into the packet; nothing else reads those strings).
 struct Tag
 {
 	char Text[5];
@@ -181,11 +197,15 @@ void Send_First_Results()
 {
 	KeptResultsList & queue = KeptResultsQueue; // 0xB0BD50
 	// A local copy of the first entry (0x8008 bytes on the stack; Tries
-	// and Size 0 to start with, the bytes zeroed here: Deliberate, they
-	// are written back whole below).
-	KeptResults * const first = new KeptResults();
+	// and Size 0 to start with, the bytes as the stack has them; written
+	// back whole below).
+	// FIX KeptResultsStackBytes: the executable keeps a results entry on
+	// the stack with only Tries and Size set and copies all 0x8008 bytes
+	// into the queue, so the bytes past Size are stack garbage C++ cannot
+	// reproduce (the default leaves them uninitialized); this zeroes them.
+	KeptResults * const first = Stack_Results();
 	if (queue.Count == 0) {
-		delete first;
+		::operator delete(first);
 		return;
 	}
 	if (queue.Count > 0) {
@@ -193,7 +213,7 @@ void Send_First_Results()
 	}
 	while (first->Size < 1 || first->Tries > 10) {
 		if (queue.Count == 0) {
-			delete first;
+			::operator delete(first);
 			return;
 		}
 		Remove_First(queue);
@@ -201,7 +221,7 @@ void Send_First_Results()
 			queue.Shrink();
 		}
 		if (queue.Count == 0) {
-			delete first;
+			::operator delete(first);
 			return;
 		}
 		if (queue.Count > 0) {
@@ -223,7 +243,7 @@ void Send_First_Results()
 			std::memcpy(&queue.Items[0], first, sizeof(KeptResults)); // rep movsd, 0x2002 words
 		}
 	}
-	delete first;
+	::operator delete(first);
 }
 
 // gamemd 0x6C6F50 Game::SendStatisticsPacket()
@@ -272,17 +292,27 @@ void SendStatisticsPacket(bool flag)
 	packet.AddField(new FieldClass("PNGS", static_cast<unsigned long>(WOL::PingsAsked)));            // 0xB77780
 	packet.AddField(new FieldClass("PNGR", static_cast<unsigned long>(WOL::PingsAnswered)));         // 0xB77CE0
 
-	// The players: an array of eight on the stack in the executable, which
-	// a ninth human house would run past (into the outcomes below).
-	// Deliberate: as many as there are.
-	std::vector<HouseClass *> players;
+	// The players: an array of eight on the stack, written unchecked (a
+	// ninth human house runs past it, into the outcomes below).
+	// FIX StatisticsPlayersBound: the executable lists the human houses in
+	// an array of eight on the stack, unchecked (a ninth writes past it);
+	// this lists as many as there are.
+	HouseClass * slots[8];
+	std::vector<HouseClass *> listed;
+	HouseClass ** players = slots;
+	unsigned count = 0;
 	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
 		HouseClass * const house = HouseClass::ArrayItems[i];
 		if (house->IsHumanPlayer && house != HouseClass::Observer) { // +0x1EC
-			players.push_back(house);
+			if constexpr (Fixes::Enabled) {
+				listed.push_back(house);
+				players = listed.data();
+			} else {
+				players[count] = house; // unchecked
+			}
+			++count;
 		}
 	}
-	unsigned const count = static_cast<unsigned>(players.size());
 	for (unsigned pass = 0; pass < count; ++pass) {
 		for (unsigned j = 1; j < count - pass; ++j) {
 			if (Game_stricmp(players[j - 1]->PlainName, players[j]->PlainName) > 0) { // +0x15FF4; 0x7C8D20
@@ -311,9 +341,15 @@ void SendStatisticsPacket(bool flag)
 		RefCountPtr held; // rc_ptr<PlayerProfile> (vtable 0x7F3F44)
 		PlayerProfile::Load(held, InitialValues::g_b73e40); // 0x778A20; 0xB73E40
 		auto * const profile = static_cast<PlayerProfile *>(held.Pointer);
-		// Deliberate: no profile changes nothing (the executable would
-		// write through null).
-		if (!flag && profile != nullptr) {
+		// The profile is written unchecked.
+		bool have = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX StatisticsNoProfile: the executable counts the outcome
+			// in the loaded profile unchecked (through null without one);
+			// this changes nothing then.
+			have = profile != nullptr;
+		}
+		if (!flag && have) {
 			HouseClass const * const player = HouseClass::CurrentPlayer;
 			if (!session.SawCompletion || player->LostConnection /* +0x208 */) {
 				profile->Add_Disconnects(1);
@@ -505,10 +541,10 @@ void SendStatisticsPacket(bool flag)
 	}
 	int const size = StatisticsPacketSize;
 	if (size <= 0x8000 && form != nullptr && size >= 1) {
-		// The entry on the stack: Tries 0, the length and the bytes
-		// (Deliberate: the rest zeroed; the executable leaves the stack's
-		// bytes there).
-		KeptResults * const entry = new KeptResults();
+		// The entry on the stack: Tries 0, the length and the bytes, the
+		// rest as the stack has it (FIX KeptResultsStackBytes, as in
+		// Send_First_Results, zeroes it).
+		KeptResults * const entry = Stack_Results();
 		entry->Size = size;
 		std::memcpy(entry->Data, form, static_cast<std::size_t>(size));
 		// The vector's add inlined: at Count, the block grown first when
@@ -532,7 +568,7 @@ void SendStatisticsPacket(bool flag)
 		}
 		std::memcpy(&queue.Items[at], entry, sizeof(KeptResults)); // rep movsd, 0x2002 words
 		++queue.Count;
-		delete entry;
+		::operator delete(entry);
 	}
 	::operator delete(form); // 0x7C8B3D
 	StatisticsSent = true; // 0xA8F900

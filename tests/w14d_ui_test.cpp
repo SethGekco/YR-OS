@@ -15,6 +15,7 @@
 #include "w15a_peek.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/ui.h"
@@ -125,11 +126,14 @@ void Focus()
 	UI::FocusOnWindow(Handle(0x55));
 	Check("focus", seen.size() == 3 && seen[0] == 0x55 && seen[1] == 1 && seen[2] == 0x55 + 1000 && pumps == 2
 		&& input.field_314 == 7);
-	// Deliberate guard: no input manager, no pump.
+	// FIX UIFocusNoInputManager: no input manager, no pump (the default
+	// build calls through the null manager).
 	InputManagerClass::Instance = nullptr;
-	seen.clear();
-	UI::FocusOnWindow(Handle(0x66));
-	Check("focus without input", seen.size() == 3 && pumps == 2 && MessagePumpCount == pumpRuns + 2);
+	if constexpr (Fixes::Enabled) {
+		seen.clear();
+		UI::FocusOnWindow(Handle(0x66));
+		Check("focus without input", seen.size() == 3 && pumps == 2 && MessagePumpCount == pumpRuns + 2);
+	}
 	Game::hWnd = pumpWindow;
 	Platform::ShowWindowHandler = nullptr;
 	Platform::ForegroundWindowHandler = nullptr;

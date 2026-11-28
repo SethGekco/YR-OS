@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "movie/movie.h"
+#include "runtime/fixes.h"
 #include "runtime/vectorclass.h"
 #include "target/targetclass.h"
 #include "theater/theater.h"
@@ -250,13 +251,24 @@ CoordStruct * INIClass::ReadCoordinates(CoordStruct * result, char const * secti
 	char buffer[0x200];
 	if (ReadString(section, key, EmptyDefault, buffer, sizeof(buffer)) != 0) { // 0x528A10
 		// The three pieces are all read before any is stored. A missing
-		// piece is atoi(null) in the original, which faults; 0 here.
+		// piece is atoi(null).
+		auto const read = [](char const * piece) {
+			if constexpr (Fixes::Enabled) {
+				// FIX ReadCoordinatesMissingPiece: the executable's atoi
+				// reads through the null of a missing piece and faults;
+				// this reads 0.
+				if (piece == nullptr) {
+					return 0;
+				}
+			}
+			return std::atoi(piece); // 0x7C9BFD
+		};
 		char * piece = std::strtok(buffer, Separator); // 0x7C9CC2
-		int const x = piece != nullptr ? std::atoi(piece) : 0; // 0x7C9BFD
+		int const x = read(piece);
 		piece = std::strtok(nullptr, Separator);
-		int const y = piece != nullptr ? std::atoi(piece) : 0;
+		int const y = read(piece);
 		piece = std::strtok(nullptr, Separator);
-		int const z = piece != nullptr ? std::atoi(piece) : 0;
+		int const z = read(piece);
 		result->X = x;
 		result->Y = y;
 		result->Z = z;

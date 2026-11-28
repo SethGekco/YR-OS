@@ -5,6 +5,7 @@
 #include "pending/seams_wol.h"
 #include "platform/window.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "session/netsharechat.h"
 #include "session/wol.h"
 #include "text/convert.h"
@@ -61,8 +62,13 @@ void WOL::Match_Server_Message(char const * message, bool fromPrivate)
 	}
 	if (Starts(message, "Exit", 4)) { // 0x84D438
 		NetShare::Print_To_Chat_Output(FailColor, Wonline_Text("WOL:MatchFailExit", 0x7017)); // 0x84D060
-		// Deliberate guard: the executable calls through a null Chat.
-		if (Chat != nullptr) {
+		bool haveChat = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLMatchExitNullChat: the executable calls through a null
+			// chat object (0xAC116C); this leaves no channel then.
+			haveChat = Chat != nullptr;
+		}
+		if (haveChat) {
 			Chat->RequestChannelLeave(); // 0xAC116C, slot +0x24
 		}
 		Seam::NetShare_Message_Box(Wonline_Text("WOL:MatchFailExit", 0x701A), 0, &Service_Pump, false); // 0x5E2CD0; 0x77D710

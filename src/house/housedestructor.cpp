@@ -6,6 +6,7 @@
 #include "map/waypointpathclass.h"
 #include "object/pointerexpirednotification.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "super/superclass.h"
 #include "trigger/tagclass.h"
 
@@ -44,17 +45,21 @@ HouseClass::~HouseClass()
 
 	// The related tags deleted from the front until the list is empty: a
 	// dying tag announces itself and this house, listed for tags, takes it
-	// out (PointerExpired). Deliberate guard: the original loops forever
-	// when the front entry stays (a null entry, or a house not listed for
-	// tags); here the entry is then taken out as RemoveItem would.
+	// out (PointerExpired). The front entry stays when it is null or the
+	// house is not listed for tags: the loop goes round forever then.
 	while (RelatedTags.Count > 0) { // +0x48
 		TagClass * const tag = RelatedTags.Items[0]; // +0x3C
 		int const count = RelatedTags.Count;
 		if (tag != nullptr) {
 			delete tag; // slot 8 with the flag
 		}
-		if (RelatedTags.Count == count && RelatedTags.Items[0] == tag) {
-			RelatedTags.RemoveItem(0);
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseTagsFrontStays: the executable loops forever when
+			// the front entry stays (a null entry, or a house not listed
+			// for tags); this takes it out as RemoveItem would.
+			if (RelatedTags.Count == count && RelatedTags.Items[0] == tag) {
+				RelatedTags.RemoveItem(0);
+			}
 		}
 	}
 
@@ -66,10 +71,15 @@ HouseClass::~HouseClass()
 	StartingUnits.Clear();
 
 	// Each connection point released (slot 2) until it answers 0, its
-	// entry then null; the list cleared (slot 3). Deliberate guard: a null
-	// entry is passed over (the original calls through it).
+	// entry then null; the list cleared (slot 3).
 	for (int i = 0; i < WaypointPath.Count; ++i) { // +0x16074
-		if (WaypointPath.Items[i] != nullptr) {    // +0x16068
+		bool release = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseReleaseNullPoint: the executable calls Release
+			// (slot 2) through a null entry (a fault); this passes it over.
+			release = WaypointPath.Items[i] != nullptr; // +0x16068
+		}
+		if (release) {
 			while (WaypointPath.Items[i]->Release() != 0) {
 			}
 		}

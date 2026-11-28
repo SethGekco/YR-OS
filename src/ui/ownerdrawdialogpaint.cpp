@@ -12,6 +12,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/windowtree.h"
+#include "runtime/fixes.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -155,11 +156,16 @@ void OwnerDraw::Paint(void * dialog)
 	if (element == nullptr) {
 		return;
 	}
-	LTRBStruct client{};
+	LTRBStruct client;
+	LTRBStruct display;
+	if constexpr (Fixes::Enabled) {
+		// FIX PaintRectsUnset: the executable reads its stack (garbage C++
+		// cannot reproduce) for the client and display rectangles when
+		// GetClientRect or GetDisplayRect fails; this makes them zero.
+		client = LTRBStruct{};
+		display = LTRBStruct{};
+	}
 	Platform::Get_Client_Rect(dialog, &client); // 0x7E14C4
-	// Deliberate: zero when GetDisplayRect fails (the executable reads the
-	// stack's words then).
-	LTRBStruct display{};
 	UI::GetDisplayRect(dialog, &display); // 0x775690
 	int width = display.Right - display.Left;
 	if (width <= client.Right) {
@@ -210,9 +216,10 @@ void OwnerDraw::Paint(void * dialog)
 		}
 	} else if (band == 2) {
 		RectangleStruct const whole{0, 0, width, height};
-		// Deliberate guard: no copy without the screen surface (the
-		// executable calls through it).
-		if (DSurface::Alternate != nullptr) {
+		// FIX PaintNoScreen: the executable copies from and onto
+		// DSurface::Alternate (0x887310) unchecked, through null without
+		// one; this copies nothing then.
+		if (!Fixes::Enabled || DSurface::Alternate != nullptr) {
 			surface->CopyFromPart(&whole, DSurface::Alternate, &place, false, true); // slot 2; 0x887310
 		}
 		ConvertClass * convert = nullptr;
@@ -241,9 +248,10 @@ void OwnerDraw::Paint(void * dialog)
 		BSurface * const picture = PCX::Instance.GetSurface(DialogBackgroundPicture, nullptr); // 0x6BA140; 0xAC4848, 0x833654
 		RectangleStruct const whole{0, 0, width, height};
 		RectangleStruct from{place.X, place.Y, width, height};
-		// Deliberate guard: no copy without the picture (the executable
-		// calls through the null).
-		if (picture != nullptr) {
+		// FIX PaintNoPicture: the executable asks the picture its size
+		// unchecked, through null when "dbak6440.pcx" is not loaded; this
+		// copies nothing then.
+		if (!Fixes::Enabled || picture != nullptr) {
 			int const pictureWidth = picture->GetWidth();   // slot 31
 			int const pictureHeight = picture->GetHeight(); // slot 32
 			// Signed halves (rounded toward zero).
@@ -257,8 +265,9 @@ void OwnerDraw::Paint(void * dialog)
 		}
 	}
 
-	// Deliberate guard: nothing without the screen surface.
-	if (surface != nullptr && DSurface::Alternate != nullptr) {
+	// The surface checked (a failed allocation's null); the screen
+	// unchecked (see FIX PaintNoScreen).
+	if (surface != nullptr && (!Fixes::Enabled || DSurface::Alternate != nullptr)) {
 		RectangleStruct const whole{0, 0, width, height};
 		DSurface::Alternate->CopyFromPart(&place, surface, &whole, false, true); // slot 2
 	}
@@ -269,14 +278,29 @@ void OwnerDraw::CopyDimmedBackground(RectangleStruct const * rect, void * window
 {
 	// The lookups of 0xAC1B00 inline (through its KeyHash, 0xAC1B18).
 	OwnerDrawDialogElement * const element = Dialogs.Find(window);
-	LTRBStruct client{};
+	// The two rectangles are what the stack held when GetClientRect or
+	// GetDisplayRect fails.
+	LTRBStruct client;
+	LTRBStruct display;
+	if constexpr (Fixes::Enabled) {
+		// FIX DimmedBackgroundRectsUnset: the executable reads its stack
+		// (garbage C++ cannot reproduce) for the client, display and
+		// parent's display rectangles when the window calls fail; this
+		// makes them zero.
+		client = LTRBStruct{};
+		display = LTRBStruct{};
+	}
 	Platform::Get_Client_Rect(window, &client); // 0x7E14C4
-	// Zero when GetDisplayRect fails (the executable reads the stack's
-	// words then).
-	LTRBStruct display{};
 	UI::GetDisplayRect(window, &display); // 0x775690
-	if (element == nullptr) {
-		return; // deliberate guard (see the declaration)
+	if constexpr (Fixes::Enabled) {
+		// FIX DimmedBackgroundNoElement: the executable reads the picture
+		// (+0x10) of the window's entry and of its parent's unchecked,
+		// through null for a window or parent not in Dialogs; this does
+		// nothing for such a window and takes such a parent as having no
+		// picture.
+		if (element == nullptr) {
+			return;
+		}
 	}
 
 	Surface * surface = element->CacheSurface; // +0x10
@@ -289,11 +313,14 @@ void OwnerDraw::CopyDimmedBackground(RectangleStruct const * rect, void * window
 		RectangleStruct const whole{0, 0, client.Right + 1, client.Bottom + 1};
 		void * const parent = Platform::Get_Parent(window); // 0x7E14EC
 		OwnerDrawDialogElement const * const above = Dialogs.Find(parent);
-		Surface * const parentPicture = above != nullptr ? above->CacheSurface : nullptr; // +0x10
+		Surface * const parentPicture = !Fixes::Enabled || above != nullptr ? above->CacheSurface : nullptr; // +0x10 (see FIX DimmedBackgroundNoElement)
 		int const width = display.Right - display.Left + 1;
 		int const height = display.Bottom - display.Top + 1;
 		if (parentPicture != nullptr) {
-			LTRBStruct parentDisplay{};
+			LTRBStruct parentDisplay; // (see FIX DimmedBackgroundRectsUnset)
+			if constexpr (Fixes::Enabled) {
+				parentDisplay = LTRBStruct{};
+			}
 			UI::GetDisplayRect(parent, &parentDisplay); // 0x775690
 			RectangleStruct const from{display.Left - parentDisplay.Left, display.Top - parentDisplay.Top, width, height};
 			surface->CopyFromPart(&whole, parentPicture, &from, false, true); // slot 2
@@ -319,7 +346,10 @@ void OwnerDraw::CopyDimmedBackground(RectangleStruct const * rect, void * window
 		}
 	}
 
-	if (DSurface::Alternate != nullptr) { // 0x887310; deliberate guard
+	// FIX DimmedBackgroundNoScreen: the executable copies onto
+	// DSurface::Alternate unchecked, through null without one; this copies
+	// nothing then.
+	if (!Fixes::Enabled || DSurface::Alternate != nullptr) { // 0x887310
 		RectangleStruct const from{rect->X - display.Left, rect->Y - display.Top, rect->Width, rect->Height};
 		DSurface::Alternate->CopyFromPart(rect, surface, &from, false, true); // slot 2
 	}
@@ -346,13 +376,15 @@ void OwnerDraw::DrawCampaignMenuTransition(void * dialog, bool opening)
 	SHPStruct * const warningShape = WarningTemplateShape; // 0xB0FAC0
 	ConvertClass * const screenConvert = GetScreenAnimConvert(); // 0x72D450
 	SHPStruct * const screenTopShape = ScreenTopShape;     // 0xB0FB00
-	// Deliberate: a negative count is taken as 0 (the executable writes
-	// before its table then).
-	int const count = ButtonBackgroundCount < 0 ? 0 : ButtonBackgroundCount; // 0xB0FA20
+	// FIX TransitionNegativeCount: the executable sizes its table with a
+	// negative count as it is (operator new of (count + 3) * 4) and writes
+	// before it; this takes such a count as 0.
+	int const count = Fixes::Enabled && ButtonBackgroundCount < 0 ? 0 : ButtonBackgroundCount; // 0xB0FA20
 
-	// Deliberate guard: nothing drawn or copied without the two screen
-	// surfaces (the executable calls through them); the ticks are kept.
-	bool const screens = DSurface::Primary != nullptr && DSurface::Alternate != nullptr; // 0x887308, 0x887310
+	// FIX TransitionNoScreens: the executable draws on and copies between
+	// DSurface::Primary and DSurface::Alternate unchecked, through null
+	// without them; this draws and copies nothing then (the ticks kept).
+	bool const screens = !Fixes::Enabled || (DSurface::Primary != nullptr && DSurface::Alternate != nullptr); // 0x887308, 0x887310
 	RectangleStruct screen{};
 	if (screens) {
 		DSurface::Alternate->GetRect(&screen); // slot 30
@@ -363,10 +395,16 @@ void OwnerDraw::DrawCampaignMenuTransition(void * dialog, bool opening)
 	RectangleStruct const anim = *SmallButtonAnimRect;    // 0xB0FC10
 	RectangleStruct const mainScreen = *MainScreenRect;   // 0xB0FC1C
 
-	// Deliberate: zero when a call fails (the executable reads the stack).
-	LTRBStruct display{};
+	LTRBStruct display;
+	LTRBStruct window;
+	if constexpr (Fixes::Enabled) {
+		// FIX TransitionRectsUnset: the executable reads its stack (garbage
+		// C++ cannot reproduce) for the display and window rectangles when
+		// a call fails; this makes them zero.
+		display = LTRBStruct{};
+		window = LTRBStruct{};
+	}
 	UI::GetDisplayRect(dialog, &display); // 0x775690
-	LTRBStruct window{};
 	Platform::Get_Window_Rect(dialog, &window); // 0x7E13BC
 	int const dx = window.Left - display.Left;
 	int const dy = window.Top - display.Top;
@@ -408,22 +446,32 @@ void OwnerDraw::DrawCampaignMenuTransition(void * dialog, bool opening)
 	// operator new((count + 3) * 4): row i waits i + 1 ticks, the map
 	// button and the screen none, the top panel count + 3 (written in this
 	// order; row `count`'s entry is the map button's 0).
-	std::vector<int> entries(count + 3);
+	// (A count below -3 sizes it past any allocation, a fault as in the
+	// executable's operator new; see FIX TransitionNegativeCount.)
+	std::vector<int> entries(static_cast<std::size_t>(count + 3));
+	int * const table = entries.data();
 	for (int i = 0; i <= count; ++i) {
-		entries[i] = i + 1;
+		table[i] = i + 1;
 	}
-	entries[count + 2] = 0;
-	entries[count + 1] = count + 3;
-	entries[count] = 0;
-	// Deliberate: an entry outside the table (counted rows beyond it, the
-	// bottom row with no rows) reads as 0; the executable reads past it.
-	auto const entry = [&entries](int index) {
-		return index >= 0 && index < static_cast<int>(entries.size()) ? entries[index] : 0;
+	table[count + 2] = 0;
+	table[count + 1] = count + 3;
+	table[count] = 0;
+	// FIX TransitionEntryBound: the executable reads an entry outside its
+	// table (counted rows beyond it, the bottom row with no rows) past its
+	// end (heap garbage C++ cannot reproduce); this reads such an entry as
+	// 0.
+	auto const entry = [&entries, table](int index) {
+		if constexpr (Fixes::Enabled) {
+			if (index < 0 || index >= static_cast<int>(entries.size())) {
+				return 0;
+			}
+		}
+		return table[index];
 	};
 	int longest = 0;
-	for (int const value : entries) {
-		if (value >= longest) {
-			longest = value;
+	for (int i = 0; i < count + 3; ++i) {
+		if (table[i] >= longest) {
+			longest = table[i];
 		}
 	}
 	int const ticks = longest + 6;

@@ -3,6 +3,7 @@
 
 #include "techno/technoclass.h"
 
+#include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "airstrike/airstrikeclass.h"
 #include "anim/animclass.h"
@@ -102,17 +103,33 @@ void TechnoClass::PointerExpired(AbstractClass * object, bool removed)
 		object->GetCoords(&where); // slot 18
 		whereRead = true;
 		CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y}); // 0x87F7E8; 0x565730
-		// Deliberate guard: a techno without an owner (the original reads
-		// its index through null) senses nothing.
-		if (Owner != nullptr && cell->IsSensedByHouse(Owner->ArrayIndex)) { // +0x21C, house +0x30; 0x4870D0
+		// The owner's index is read unchecked.
+		bool owned = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX ExpiredNoOwner: the executable reads the owner's index
+			// unchecked (through null for a techno without an owner); this
+			// lets such a techno sense nothing.
+			owned = Owner != nullptr;
+		}
+		if (owned && cell->IsSensedByHouse(Owner->ArrayIndex)) { // +0x21C, house +0x30; 0x4870D0
 			lost = false;
 		}
 	}
-	// Deliberate change: the original asks a null object (with a null
-	// target, not removed) for its house through a null pointer; here
-	// that case counts as this house's and nothing happens.
+	// A null object (with a null target, not removed) is asked for its
+	// house through null.
+	bool same = false;
+	if (!removed && Target == object && lost) {
+		if constexpr (Fixes::Enabled) {
+			// FIX ExpiredNullObject: the executable asks a null object
+			// (with a null target) for its house through null; this counts
+			// it as this house's, and nothing happens.
+			same = object == nullptr || object->GetOwningHouse() == Owner;
+		} else {
+			same = object->GetOwningHouse() == Owner; // slot 15
+		}
+	}
 	if (Target == object && lost // +0x2B4
-		&& !(!removed && (object == nullptr || object->GetOwningHouse() == Owner))) { // slot 15
+		&& !(!removed && same)) {
 		// TargetingTimer's frames left (GetTimeLeft inlined); an expired
 		// timer is left alone.
 		int left = TargetingTimer.TimeLeft; // +0x188

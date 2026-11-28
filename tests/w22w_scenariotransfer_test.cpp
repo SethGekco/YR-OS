@@ -44,6 +44,7 @@
 // serial line are not run; the countdowns run out only after hundreds of
 // 16 ms ticks, so every case here ends on a packet.
 
+#include "runtime/fixes.h"
 #include "game/initialvalues.h"
 #include "ipx/commbufferclass.h"
 #include "ipx/ipxaddressclass.h"
@@ -261,6 +262,12 @@ void List_Maps()
 		std::strcpy(Maps[i].FileName, names[i]);
 		session.MultiMission.AddItem(&Maps[i]);
 	}
+	// A missing map asks for the CD its first Players word names, read
+	// unchecked (FIX MultiMissionNoPlayers): a list with 0, the CD the
+	// guarded read answers without one.
+	if (Maps[2].Players.Count == 0) {
+		Maps[2].Players.AddItem(0);
+	}
 	Write_File("MAP1.MAP", Map1);
 	Write_File("PLAIN.MAP", Plain);
 	Write_File("RandMap.Sed", Map1);
@@ -312,7 +319,11 @@ void TestReceive()
 	Answer(0x33, "ann", 1);
 	Chunk("ann", 0, 0xC0, 0xA0, 1);
 	Chunk("ann", 0, 0xC0, 0xEE, 1); // again
-	Chunk("ann", 7, 0x10, 0xEE, 1); // past the file's end
+	if constexpr (Fixes::Enabled) {
+		// FIX ReceiveFileChunkBound: the executable marks and copies a
+		// chunk past the file's end unchecked (past its blocks).
+		Chunk("ann", 7, 0x10, 0xEE, 1); // past the file's end
+	}
 	Chunk("ann", 2, 0x10, 0xC2, 1);
 	bool const received = Receive_Remote_File("OUT.BIN", 400, 3, false);
 	std::string const expected = std::string(0xC0, '\xA0') + std::string(0xC0, '\xB1') + std::string(0x10, '\xC2');

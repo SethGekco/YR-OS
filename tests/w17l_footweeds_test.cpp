@@ -8,6 +8,7 @@
 // 12) answers true without the zone tables.
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "cell/cellclass.h"
 #include "game/globals.h"
@@ -48,6 +49,7 @@ void Run()
 	Vehicle unit;
 	unit.Type = &type;
 	unit.Owner = &house;
+	LentLocomotor lent(unit); // the weed test asks its destination
 
 	auto ready = [&]() {
 		Place(unit, Centre(8, 8));

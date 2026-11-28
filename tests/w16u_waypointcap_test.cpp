@@ -7,8 +7,11 @@
 // VERIFIES 0x764110
 // VERIFIES 0x7642E0
 #include "map/waypointpathclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
+#include <cstring>
+#include <cstring>
 
 namespace {
 
@@ -58,16 +61,20 @@ int main()
 		&& path.Items[7] == Zero && path.Count == 2 && path.IsAllocated);
 	Check("dynamic: down to 1, the count cut", dynamic.SetCapacity(1, nullptr) && path.Capacity == 1
 		&& path.Items[0] == A && path.Count == 1);
-	// The caller's buffer: built zero from its start, the old waypoints
-	// that fit copied in, not owned.
-	WaypointClass buffer[3] = {Junk, Junk, Junk};
-	Check("dynamic: a caller's buffer", dynamic.SetCapacity(3, buffer) && path.Items == buffer && path.Capacity == 3
-		&& !path.IsAllocated && buffer[0] == A && buffer[1] == Zero && buffer[2] == Zero && path.Count == 1);
-	// AddItem grows it by the increment through the same body.
-	path.AddItem(B);
-	path.AddItem(B);
-	path.AddItem(A);
-	Check("dynamic: a caller's buffer does not grow", path.Count == 3 && path.Capacity == 3);
+	// The caller's buffer (FIX WaypointBufferCookie; the executable's
+	// array new puts its count first and overruns the buffer by four
+	// bytes): built zero from its start, the old waypoints that fit copied
+	// in, not owned.
+	if constexpr (Fixes::Enabled) {
+		WaypointClass buffer[3] = {Junk, Junk, Junk};
+		Check("dynamic: a caller's buffer (FIX)", dynamic.SetCapacity(3, buffer) && path.Items == buffer && path.Capacity == 3
+			&& !path.IsAllocated && buffer[0] == A && buffer[1] == Zero && buffer[2] == Zero && path.Count == 1);
+		// AddItem grows it by the increment through the same body.
+		path.AddItem(B);
+		path.AddItem(B);
+		path.AddItem(A);
+		Check("dynamic: a caller's buffer does not grow (FIX)", path.Count == 3 && path.Capacity == 3);
+	}
 	path.Items = nullptr;
 	path.Capacity = 0;
 	path.Count = 0;
@@ -84,9 +91,22 @@ int main()
 	plain.Items[3] = B;
 	Check("plain: down to 2", plain.SetCapacity(2, nullptr) && plain.Capacity == 2 && plain.Items[0] == A
 		&& plain.Items[1] == Zero);
-	WaypointClass mine[4] = {Junk, Junk, Junk, Junk};
-	Check("plain: a caller's buffer", plain.SetCapacity(4, mine) && plain.Items == mine && !plain.IsAllocated
-		&& mine[0] == A && mine[1] == Zero && mine[2] == Zero && mine[3] == Zero);
+	if constexpr (Fixes::Enabled) {
+		WaypointClass mine[4] = {Junk, Junk, Junk, Junk};
+		Check("plain: a caller's buffer (FIX)", plain.SetCapacity(4, mine) && plain.Items == mine && !plain.IsAllocated
+			&& mine[0] == A && mine[1] == Zero && mine[2] == Zero && mine[3] == Zero);
+	} else {
+		// The array new's count in the first word, the waypoints from four
+		// bytes in (room for the four bytes past the four here).
+		WaypointClass mine[5] = {Junk, Junk, Junk, Junk, Junk};
+		unsigned char const * const bytes = reinterpret_cast<unsigned char const *>(mine);
+		int count = 0;
+		bool const set = plain.SetCapacity(4, mine);
+		std::memcpy(&count, bytes, 4);
+		Check("plain: a caller's buffer, the count first", set && count == 4 && !plain.IsAllocated
+			&& reinterpret_cast<unsigned char const *>(plain.Items) == bytes + 4
+			&& plain.Items[0] == A && plain.Items[1] == Zero && plain.Items[3] == Zero);
+	}
 	Check("plain: capacity 0 clears", plain.SetCapacity(0, nullptr) && plain.Capacity == 0 && !plain.IsAllocated);
 	plain.Items = nullptr;
 

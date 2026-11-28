@@ -12,6 +12,8 @@
 #include "locomotion/locomotionclass.h"
 #include "map/waypointpathclass.h"
 #include "object/pointerexpirednotification.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "tube/tubeclass.h"
@@ -244,10 +246,16 @@ void FootClass::vt_entry_4F4()
 bool FootClass::MoveTo(CoordStruct const * coords)
 {
 	CoordStruct const to = *coords;
-	// Deliberate change: the original raises a COM error (E_POINTER) for a
-	// foot without a locomotor; here such a foot is not moving.
+	if constexpr (Fixes::Enabled) {
+		// FIX FootMoveNoLocomotor: the executable raises a COM error
+		// (0x7DC720 with E_POINTER) for a foot without a locomotor; this
+		// takes such a foot as not moving.
+		if (Locomotor == nullptr) {
+			return false;
+		}
+	}
 	if (Locomotor == nullptr) {
-		return false;
+		ComSupport::Issue_Error(ComSupport::PointerError);
 	}
 	Locomotor->Move_To(to);          // ILocomotion slot 17
 	return Locomotor->Is_Moving();   // ILocomotion slot 4
@@ -256,8 +264,17 @@ bool FootClass::MoveTo(CoordStruct const * coords)
 // gamemd 0x4D55C0 FootClass::StopMoving()
 void FootClass::StopMoving()
 {
-	// The same deliberate change for a missing locomotor.
-	if (Locomotor != nullptr) {
+	bool stop = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX FootStopNoLocomotor: the executable raises a COM error
+		// (0x7DC720 with E_POINTER) for a foot without a locomotor; this
+		// does nothing.
+		stop = Locomotor != nullptr;
+	}
+	if (stop) {
+		if (Locomotor == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
 		Locomotor->Stop_Moving(); // ILocomotion slot 18
 	}
 }
@@ -544,11 +561,14 @@ int FootClass::IsCellOccupied(CellClass * destination, FacingType facing, int le
 // gamemd 0x4D9C60 FootClass::vt_entry_1B0(CellClass *, FacingType, int *, bool *, CellClass *) const
 int FootClass::vt_entry_1B0(CellClass * destination, FacingType facing, int * level, bool * flag, CellClass * source) const
 {
-	// Deliberate change: a null destination answers 0. The original reads
-	// its coordinates (for a null source) or its flags (facing -1) through
-	// null, and answers 0 only when a source was given.
-	if (destination == nullptr) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX FootStepNoCell: the executable reads a null destination's
+		// coordinates (for a null source) or its flags and level through
+		// null (it answers 0 only for facing -1 with a level given and a
+		// source); this answers 0.
+		if (destination == nullptr) {
+			return 0;
+		}
 	}
 	unsigned const head = static_cast<unsigned>(CellFlag::BridgeHead);   // 0x100
 	unsigned const extra = static_cast<unsigned>(CellFlag::Unknown_200); // 0x200
@@ -650,10 +670,16 @@ int FootClass::GetZGradient() const
 // gamemd 0x4DB7E0 FootClass::InWhichLayer() const
 Layer FootClass::InWhichLayer() const
 {
-	// Deliberate change: the original raises a COM error (E_POINTER) for a
-	// missing locomotor; here the object is in the ground layer.
+	if constexpr (Fixes::Enabled) {
+		// FIX FootLayerNoLocomotor: the executable raises a COM error
+		// (0x7DC720 with E_POINTER) for a missing locomotor; this puts the
+		// object in the ground layer.
+		if (Locomotor == nullptr) {
+			return Layer::Ground;
+		}
+	}
 	if (Locomotor == nullptr) {
-		return Layer::Ground;
+		ComSupport::Issue_Error(ComSupport::PointerError);
 	}
 	return Locomotor->In_Which_Layer(); // ILocomotion slot 29
 }
@@ -1051,25 +1077,39 @@ bool FootClass::ChronoWarpTo(CoordStruct coords)
 	}
 	// A teleport locomotor (CLSCTX 7) and its IPiggyback.
 	LocomotionClass * teleport = nullptr;
-	LocomotionClass::CreateInstance(&teleport, &TeleportID, nullptr, 7); // 0x41C250
+	long const created = LocomotionClass::CreateInstance(&teleport, &TeleportID, nullptr, 7); // 0x41C250
+	if constexpr (!Fixes::Enabled) {
+		if (static_cast<int>(created) < 0 && created != static_cast<long>(0x80004002u)) { // E_NOINTERFACE
+			ComSupport::Issue_Error(created);
+		}
+	}
 	IPiggyback * piggy = nullptr;
 	if (teleport != nullptr) {
-		LocomotionClass::TryPiggyback(&piggy, &teleport); // 0x45AF20
+		long const asked = LocomotionClass::TryPiggyback(&piggy, &teleport); // 0x45AF20
+		if constexpr (!Fixes::Enabled) {
+			if (static_cast<int>(asked) < 0 && asked != static_cast<long>(0x80004002u)) {
+				ComSupport::Issue_Error(asked);
+			}
+		}
 	}
-	// Deliberate change: the original raises a COM error (0x7DC720) at once
-	// for a failed creation other than E_NOINTERFACE (0x80004002), and with
-	// E_POINTER further on for a missing teleport locomotor or IPiggyback
-	// or a unit without a locomotor. Here each of those refuses the warp
-	// before anything changed: false. The game registers the teleport
-	// locomotor, which has IPiggyback, so none of them happens there.
-	if (teleport == nullptr || piggy == nullptr || (WhatAmI() == AbstractType::Unit && Locomotor == nullptr)) {
-		if (piggy != nullptr) {
-			piggy->Release();
+	// The game registers the teleport locomotor, which has IPiggyback, so
+	// none of the raises below happens there.
+	if constexpr (Fixes::Enabled) {
+		// FIX FootWarpNoTeleport: the executable raises a COM error
+		// (0x7DC720) at once for a failed creation or piggyback query other
+		// than E_NOINTERFACE (0x80004002), and with E_POINTER further on
+		// for a missing teleport locomotor or IPiggyback or a unit without
+		// a locomotor; this refuses the warp before anything changed:
+		// false, whatever was made released.
+		if (teleport == nullptr || piggy == nullptr || (WhatAmI() == AbstractType::Unit && Locomotor == nullptr)) {
+			if (piggy != nullptr) {
+				piggy->Release();
+			}
+			if (teleport != nullptr) {
+				teleport->Release();
+			}
+			return false;
 		}
-		if (teleport != nullptr) {
-			teleport->Release();
-		}
-		return false;
 	}
 	if ((MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y})->Flags & static_cast<unsigned>(CellFlag::BridgeHead))
 		!= 0) { // 0x565730; +0x140
@@ -1080,6 +1120,9 @@ bool FootClass::ChronoWarpTo(CoordStruct coords)
 	if (WhatAmI() == AbstractType::Unit) { // slot 11
 		// A unit's old locomotor lets go of its cells and is stopped on no
 		// track at the destination (the raised coordinates).
+		if (Locomotor == nullptr) {
+			ComSupport::Issue_Error(ComSupport::PointerError);
+		}
 		Locomotor->Mark_All_Occupation_Bits(MarkType::Up); // +0x674; ILocomotion slot 39 with 0
 		Locomotor->Force_Track(-1, coords);                // ILocomotion slot 28
 		UnmarkAllOccupationBits(coords);                   // slot 61
@@ -1089,7 +1132,13 @@ bool FootClass::ChronoWarpTo(CoordStruct coords)
 	// cell is set once more below.
 	SetDestination(MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}), true); // slot 288
 	SetDestination(nullptr, true);
+	if (teleport == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
 	teleport->Link_To_Object(static_cast<ObjectClass *>(this)); // ILocomotion slot 3
+	if (piggy == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
 	piggy->Begin_Piggyback(Locomotor);                           // IPiggyback slot 3, the old locomotor
 	LocomotionClass * const old = Locomotor;
 	if (old != teleport) {
@@ -1204,14 +1253,32 @@ bool FootClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	if (!TechnoClass::Unlimbo(coords, facing)) {
 		return false;
 	}
-	// See the header for the missing locomotor.
-	if (Locomotor != nullptr) { // +0x674
-		Locomotor->Unlimbo(); // ILocomotion slot 20
-	}
-	if (Owner->IonSensitivesShouldBeOffline() && Locomotor != nullptr && Locomotor->Is_Ion_Sensitive()) { // +0x21C; slot 25
-		Locomotor->Power_Off(); // slot 23
-	} else if (Locomotor != nullptr) {
-		Locomotor->Power_On(); // slot 22
+	if constexpr (Fixes::Enabled) {
+		// FIX FootUnlimboNoLocomotor: the executable raises a COM error
+		// (0x7DC720 with E_POINTER) for a foot without a locomotor; this
+		// skips the locomotor's calls (it counts as not ion sensitive).
+		if (Locomotor != nullptr) { // +0x674
+			Locomotor->Unlimbo(); // ILocomotion slot 20
+		}
+		if (Owner->IonSensitivesShouldBeOffline() && Locomotor != nullptr && Locomotor->Is_Ion_Sensitive()) { // +0x21C; slot 25
+			Locomotor->Power_Off(); // slot 23
+		} else if (Locomotor != nullptr) {
+			Locomotor->Power_On(); // slot 22
+		}
+	} else {
+		// The holder is checked before each call through it.
+		auto held = [this]() {
+			if (Locomotor == nullptr) { // +0x674
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
+			return Locomotor;
+		};
+		held()->Unlimbo(); // ILocomotion slot 20
+		if (Owner->IonSensitivesShouldBeOffline() && held()->Is_Ion_Sensitive()) { // +0x21C; slot 25
+			held()->Power_Off(); // slot 23
+		} else {
+			held()->Power_On(); // slot 22
+		}
 	}
 	DiscoveredBy(Owner); // slot 102
 	PathDirections[0] = -1; // +0x5E0
@@ -1487,9 +1554,16 @@ CoordStruct * FootClass::GetDestination(CoordStruct * result, TechnoClass * dock
 		result->Z = 0;
 		return result;
 	}
+	if constexpr (Fixes::Enabled) {
+		// FIX FootHeadNoLocomotor: the executable raises a COM error
+		// (0x7DC720 with E_POINTER) for a foot without a locomotor; this
+		// answers the foot's own position (slot 18).
+		if (Locomotor == nullptr) { // +0x674
+			return GetCoords(result); // slot 18
+		}
+	}
 	if (Locomotor == nullptr) { // +0x674
-		// The original raises E_POINTER (0x7DC720) here.
-		return GetCoords(result); // slot 18
+		ComSupport::Issue_Error(ComSupport::PointerError);
 	}
 	CoordStruct const heading = Locomotor->Head_To_Coord(); // ILocomotion slot 6 (+0x18)
 	if (heading.X == InitialValues::g_8b3da8 && heading.Y == InitialValues::g_8b3dac

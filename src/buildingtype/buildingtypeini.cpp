@@ -10,6 +10,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
 #include "unittype/unittypeclass.h"
@@ -203,16 +204,25 @@ bool BuildingTypeClass::LoadFromINI(INIClass * ini)
 	ProtectWithWall = ini->ReadBool(section, "ProtectWithWall", ProtectWithWall);                // +0x1765
 
 	// The garrison's muzzle flashes, from the art's ImageFile section:
-	// MuzzleFlash0 on, one per occupant; none read is (0, 0). Deliberate
-	// change: at most the ten the field holds (the original goes on past
-	// them into DamageFireOffset and the fields after it while
-	// MaxNumberOccupants asks for more).
-	for (int i = 0; i < MaxNumberOccupants && i < 10; ++i) {
+	// MuzzleFlash0 on, one per occupant; none read is (0, 0). Past the ten
+	// the field holds the writes go on into DamageFireOffset and the fields
+	// after it while MaxNumberOccupants asks for more.
+	Point2D * const flashes = MuzzleFlash; // +0x1588
+	for (int i = 0; i < MaxNumberOccupants; ++i) {
+		if constexpr (Fixes::Enabled) {
+			// FIX MuzzleFlashPastTen: the executable writes MuzzleFlash
+			// entries past the ten into DamageFireOffset and the fields
+			// after it (MaxNumberOccupants over 10); this reads at most
+			// the ten.
+			if (i >= 10) {
+				break;
+			}
+		}
 		Point2D flash = ReadNumberedPoint(&art, image, "MuzzleFlash", i);
 		if (flash.X == 0xFFFF && flash.Y == 0xFFFF) {
 			flash = Point2D{0, 0};
 		}
-		MuzzleFlash[i] = flash; // +0x1588
+		flashes[i] = flash;
 	}
 	// The damage fires' offsets, DamageFireOffset0 to 7, from the art; the
 	// first one not read is the zero point (0x89C8D0) and ends the list.
@@ -481,11 +491,20 @@ bool BuildingTypeClass::LoadFromINI(INIClass * ini)
 	}
 
 	// The upgrades' pictures: slot n - 1 for PowerUp<n> (n from 1), from
-	// the art. Deliberate change: at most the 21 slots (the original walks
-	// on past them while Upgrades asks for more).
+	// the art, walking on past the 21 slots (into the fields after them)
+	// while Upgrades asks for more.
 	Upgrades = ini->ReadInteger(section, "Upgrades", Upgrades); // +0x14E0
-	for (int n = 1; n <= Upgrades && n <= 21; ++n) {
-		BuildingAnimData & anim = BuildingAnim[n - 1];
+	BuildingAnimData * const slots = BuildingAnim; // +0xF4C
+	for (int n = 1; n <= Upgrades; ++n) {
+		if constexpr (Fixes::Enabled) {
+			// FIX PowerUpAnimPastSlots: the executable writes PowerUp
+			// entries past the 21 animation slots into the fields after
+			// them (Upgrades over 21); this reads at most the 21.
+			if (n > 21) {
+				break;
+			}
+		}
+		BuildingAnimData & anim = slots[n - 1];
 		char key[NameSize];
 		std::snprintf(key, sizeof key, "PowerUp%01dAnim", n);
 		ReadName(&art, image, key, anim.Anim, 0x10);

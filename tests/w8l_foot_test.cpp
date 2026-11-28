@@ -19,6 +19,7 @@
 #include "parasite/parasiteclass.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 #include "team/taskforceclass.h"
 #include "team/teamclass.h"
@@ -385,12 +386,17 @@ void TestUnlimbo()
 		unit.InLimbo = true;
 	}
 	// In the air: the last cell is left alone; with sensors the slot is
-	// called with the "no cell" value; without a locomotor nothing is
-	// told.
+	// called with the "no cell" value. Without a locomotor the executable
+	// raises E_POINTER; FIX FootUnlimboNoLocomotor tells nothing (run
+	// without one under Fixes).
 	{
 		Lander<FakeUnit> unit;
 		unit.Type = &type;
 		unit.Owner = &house;
+		Legs legs;
+		if constexpr (!Fixes::Enabled) {
+			unit.Locomotor = &legs;
+		}
 		unit.Height = 208; // two levels: in the air once it is on the map
 		unit.LastMapCoords = CellStruct{1, 1};
 		type.SensorsSight = 4;
@@ -398,6 +404,7 @@ void TestUnlimbo()
 		Check("Unlimbo: a type with sensors lays them out", unit.SensorsAdded == 1 && unit.LastSensorsCell == CellStruct{0, 0});
 		Check("Unlimbo: the neighbours count again", board.At(19, 19).BlockedNeighbours == 2);
 		type.SensorsSight = 0;
+		unit.Locomotor = nullptr;
 		unit.InLimbo = true;
 	}
 
@@ -412,6 +419,8 @@ void TestUnlimbo()
 		Lander<FakeInfantry> soldier;
 		soldier.Type = &rifle;
 		soldier.Owner = &house;
+		Legs feet; // FootClass::Unlimbo raises E_POINTER without one
+		soldier.Locomotor = &feet;
 		soldier.DiscoveredByCurrentPlayer = true;
 		soldier.unknown_int_6E8 = 0;
 		CoordStruct spot;
@@ -426,6 +435,7 @@ void TestUnlimbo()
 		Check("infantry Unlimbo: the water state is neither", soldier.unknown_int_6E8 == 2);
 		Check("infantry Unlimbo: a type with sight stays discovered", soldier.DiscoveredByCurrentPlayer);
 		soldier.InLimbo = true;
+		soldier.Locomotor = nullptr;
 	}
 	{
 		// Above the ground: put where it was asked, and above bridge
@@ -433,6 +443,8 @@ void TestUnlimbo()
 		Lander<FakeInfantry> soldier;
 		soldier.Type = &rifle;
 		soldier.Owner = &house;
+		Legs feet; // FootClass::Unlimbo raises E_POINTER without one
+		soldier.Locomotor = &feet;
 		soldier.DiscoveredByCurrentPlayer = true;
 		rifle.Sight = 0;
 		CoordStruct const high{20 * 256 + 7, 20 * 256 + 9, 417};
@@ -441,6 +453,7 @@ void TestUnlimbo()
 		Check("infantry Unlimbo: above bridge height no bit is taken", soldier.Occupations == 0);
 		Check("infantry Unlimbo: without sight not discovered", !soldier.DiscoveredByCurrentPlayer);
 		soldier.InLimbo = true;
+		soldier.Locomotor = nullptr;
 		rifle.Sight = 5;
 	}
 	{
@@ -448,10 +461,13 @@ void TestUnlimbo()
 		Lander<FakeInfantry> soldier;
 		soldier.Type = &rifle;
 		soldier.Owner = &house;
+		Legs feet; // FootClass::Unlimbo raises E_POINTER without one
+		soldier.Locomotor = &feet;
 		CoordStruct const bridge{20 * 256 + 7, 20 * 256 + 9, 416};
 		Check("infantry Unlimbo: at bridge height", soldier.InfantryClass::Unlimbo(bridge, DirType::East)
 			&& soldier.Occupations == 1 && soldier.Occupied.Z == 416);
 		soldier.InLimbo = true;
+		soldier.Locomotor = nullptr;
 	}
 	{
 		// No room: every sub-position of the cell is taken and the game is
@@ -463,6 +479,8 @@ void TestUnlimbo()
 		Lander<FakeInfantry> soldier;
 		soldier.Type = &rifle;
 		soldier.Owner = &house;
+		Legs feet; // FootClass::Unlimbo raises E_POINTER without one
+		soldier.Locomotor = &feet;
 		Check("infantry Unlimbo: no room in the cell", !soldier.InfantryClass::Unlimbo(where, DirType::East) && soldier.InLimbo
 			&& soldier.Occupations == 0 && soldier.unknown_int_6E8 == 0);
 		// While a scenario is set up the spot nearest is taken whatever
@@ -470,6 +488,7 @@ void TestUnlimbo()
 		Unsorted::ScenarioInit = 1;
 		Check("infantry Unlimbo: any spot while setting up", soldier.InfantryClass::Unlimbo(where, DirType::East) && !soldier.InLimbo);
 		soldier.InLimbo = true;
+		soldier.Locomotor = nullptr;
 		full.OccupationFlags = savedFlags;
 	}
 

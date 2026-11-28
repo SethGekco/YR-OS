@@ -12,6 +12,7 @@
 #include "platform/thread.h"
 #include "platform/window.h"
 #include "platform/wintimer.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "platform/windowops.h"
 #include "ui/mousethreadclass.h"
@@ -441,8 +442,13 @@ void WWMouseClass::func_3C(Surface * surface, bool alternate)
 		kept = &Rect3;   // +0x70
 	} else {
 		if (!sidebarMode) {
-			if (DSurface::Sidebar == nullptr) { // 0x887300
-				return; // Deliberate guard (see the header)
+			if constexpr (Fixes::Enabled) {
+				// FIX WWMouseKeepNoSidebar: the executable asks
+				// DSurface::Sidebar (0x887300) its width unchecked, through
+				// null without one; this does nothing then.
+				if (DSurface::Sidebar == nullptr) {
+					return;
+				}
 			}
 			int const room = surface->GetWidth() - DSurface::WindowBounds.Width; // slot 31; 0x886FB8
 			if (-DSurface::Sidebar->GetWidth() > room) {
@@ -525,7 +531,14 @@ void WWMouseClass::func_44(int * x, int * y)
 // gamemd 0x7B8960 WWMouseClass::Calc_Confining_Rect()
 void WWMouseClass::Calc_Confining_Rect()
 {
-	LTRBStruct client{0, 0, 0, 0}; // zero: see the header
+	LTRBStruct client; // what the stack held
+	if constexpr (Fixes::Enabled) {
+		// FIX WWMouseConfiningRectUnset: the executable reads its stack
+		// (garbage C++ cannot reproduce) when GetClientRect fails; this
+		// starts the client rectangle at zero, an empty rectangle at the
+		// window's origin then.
+		client = LTRBStruct{0, 0, 0, 0};
+	}
 	Platform::Get_Client_Rect(Window, &client); // +0x28; 0x7E14C4
 	Point2D topLeft{client.Left, client.Top};
 	Platform::Client_To_Screen(Window, &topLeft); // 0x7E14B8

@@ -34,6 +34,7 @@
 #include "platform/byteorder.h"
 #include "platform/window.h"
 #include "platform/winsock.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "session/nodenametype.h"
 #include "winsock/udpinterfaceclass.h"
@@ -185,11 +186,15 @@ void TestBroadcastAddresses()
 	auto udp = std::make_unique<UDPInterfaceClass>();
 	udp->Slot_11("10.0.0.255", 0);
 	udp->Slot_11("192.168.1.255", 5000);
-	udp->Slot_11("7.8", 6); // two numbers parsed, the rest 0
+	udp->Slot_11("7.8", 6); // two numbers parsed, the rest the stack's (0 under FIX UDPAddressUnparsed)
 	Check("broadcast addresses: three", udp->BroadcastAddresses.Count == 3);
 	Check("broadcast addresses: the bytes", std::memcmp(udp->BroadcastAddresses.Items[0], "\x0A\x00\x00\xFF", 4) == 0
 		&& std::memcmp(udp->BroadcastAddresses.Items[1], "\xC0\xA8\x01\xFF", 4) == 0
-		&& std::memcmp(udp->BroadcastAddresses.Items[2], "\x07\x08\x00\x00", 4) == 0);
+		&& std::memcmp(udp->BroadcastAddresses.Items[2], "\x07\x08", 2) == 0);
+	if constexpr (Fixes::Enabled) {
+		Check("broadcast addresses: the unparsed numbers 0 (FIX UDPAddressUnparsed)",
+			std::memcmp(udp->BroadcastAddresses.Items[2], "\x07\x08\x00\x00", 4) == 0);
+	}
 	Check("broadcast addresses: the ports, the game port for 0", udp->words3F350[0] == 1234
 		&& udp->words3F350[1] == 5000 && udp->words3F350[2] == 6);
 	udp->Slot_12();
@@ -262,8 +267,12 @@ void TestSockets()
 	}
 	Check("spare: eight", udp->NextSpareSocket == 8);
 	calls.clear();
-	Check("spare: a ninth refused (deliberate guard)", !udp->Open_Spare_Socket(6100) && udp->NextSpareSocket == 8
-		&& calls == (std::vector<std::string>{"socket 2 2 0", "bind 30", "close 30"}));
+	if constexpr (Fixes::Enabled) { // the executable writes a ninth past the eight slots
+		Check("spare: a ninth refused (FIX UDPSpareSocketBound)", !udp->Open_Spare_Socket(6100)
+			&& udp->NextSpareSocket == 8 && calls == (std::vector<std::string>{"socket 2 2 0", "bind 30", "close 30"}));
+	} else {
+		socketsToMake.clear(); // the socket the FIX case makes and closes
+	}
 	calls.clear();
 	Game::hWnd = &windowStandIn;
 	udp->Socket = 25;
@@ -348,9 +357,17 @@ void TestOpenAndListen()
 		"select 7 window 0 0", "select 8 window 0 0", "select 20 window 0 0", "close 20"}) && udp->NextSpareSocket == 0);
 	calls.clear();
 
-	// A second set-up: the local addresses replaced.
+	// A second set-up: the local addresses replaced. No host found (the
+	// executable reads the null host's list, FIX UDPNoHostEntry): a host
+	// of no addresses in the default build.
 	Platform::GetHostByNameHandler = [](char const *) -> Platform::WinsockHost * {
-		return nullptr;
+		if constexpr (Fixes::Enabled) {
+			return nullptr;
+		}
+		static unsigned char * none[1] = {nullptr};
+		static Platform::WinsockHost empty;
+		empty.Addresses = none;
+		return &empty;
 	};
 	socketsToMake = {9, 10};
 	Check("open sockets again: true", udp->Open_Socket(0) && udp->Slot_18() == 0);

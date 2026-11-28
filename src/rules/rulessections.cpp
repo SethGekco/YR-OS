@@ -2,6 +2,7 @@
 
 #include "rules/rulesclass.h"
 
+#include "runtime/fixes.h"
 #include "audio/vocclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
@@ -77,10 +78,14 @@ bool RulesClass::Read_Sides(CCINIClass * ini)
 		} else {
 			side = SideClass::Array.Items[index]; // 0x8B4124
 		}
-		// Deliberate change: a side that could not be made (no memory) is
-		// passed over; the original writes through the null pointer.
-		if (side == nullptr) {
-			continue;
+		// A side that could not be made (no memory) is written through.
+		if constexpr (Fixes::Enabled) {
+			// FIX ReadSidesNoSide: the executable reads the new side's
+			// house types through it unchecked (through null when the
+			// allocation fails); this passes such a side over.
+			if (side == nullptr) {
+				continue;
+			}
 		}
 		// The house types: the reader (0x4767C0) with a copy of the side's
 		// list as its default (0x477B60), assigned back (0x478720, Count,

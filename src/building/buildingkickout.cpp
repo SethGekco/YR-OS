@@ -14,6 +14,7 @@
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
@@ -61,24 +62,9 @@ unsigned short Bearing(int fromX, int fromY, int toX, int toY)
 		FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(angle, quarterTurn), unitsPerRadian))); // 0x7C5F00
 }
 
-// The base node at `index` goes (DynamicVectorClass<BaseNodeClass>::
-// RemoveItem, inlined: only the upper bound is checked). Deliberate: for
-// the index -1 (NextBuildableIndex finding nothing) the original lowers the
-// count and moves every node down one place, the first onto the 16 bytes
-// before the list (memory-unsafe); the visible result, the first node
-// gone, is kept. With no nodes it leaves the count at -1, which later
-// writes before the list; here the list stays empty.
-void DropNode(HouseClass & house, int index)
-{
-	DynamicVectorClass<BaseNodeClass> & nodes = house.Base.BaseNodes; // +0x5704
-	if (index < 0) {
-		if (nodes.Count > 0) {
-			nodes.RemoveItem(0);
-		}
-		return;
-	}
-	nodes.RemoveItem(index);
-}
+// The base node at `index` goes (defined after KickOutUnit, the function
+// its fix is listed under).
+void DropNode(HouseClass & house, int index);
 
 CoordStruct ExitPoint(BuildingClass const & self, CellStruct const & exit);
 int KickOutShip(BuildingClass & self, TechnoClass * techno);
@@ -363,124 +349,9 @@ int KickOutShip(BuildingClass & self, TechnoClass * techno)
 	return 2;
 }
 
-// A building of the computer's base plan (inside 0x443C60): placed at its
-// node's cell, or at a place the house finds (an upgrade on the building
-// it upgrades); the node is updated, dropped or given up as the placement
-// goes.
-int KickOutBuilding(BuildingClass & self, BuildingClass * building)
-{
-	if (self.Owner->IsControlledByHuman()) {
-		return 0;
-	}
-	self.Owner->UpdateAIState(AbstractType::Building);
-	self.Owner->ProducingBuildingTypeIndex = -1; // +0x564C
-	BaseNodeClass * const node = self.Owner->Base.NextBuildable(building->Type->ArrayIndex); // +0x5700; 0x42EB20; +0xDF8
-	BuildingTypeClass * const type = building->Type;
-	bool const upgrade = type->PowersUpBuilding[0] != '\0'; // +0xE88
-	CoordStruct at{0, 0, 0};
-	if (node != nullptr && (node->MapCoords.X != 0 || node->MapCoords.Y != 0)) {
-		if (!upgrade && !self.Owner->IsNearBaseSpacer(type, node->MapCoords)) { // 0x50B760
-			CellStruct found;
-			at = CellCentre(*self.Owner->FindBuildLocation(&found, type, &HouseClass::ScoreByDistance, -1)); // 0x5060B0, 0x505F80
-			if (IsZeroCoords(at)) {
-				return 0;
-			}
-			node->MapCoords = CellOf(at);
-		} else {
-			at = CellCentre(node->MapCoords);
-		}
-	} else {
-		if (!upgrade) {
-			CellStruct found;
-			at = CellCentre(*self.Owner->FindBuildLocation(&found, type, &HouseClass::ScoreByDistance, -1));
-		} else {
-			CellStruct found;
-			self.Owner->FindUpgradeCell(&found, type); // 0x506B90
-			if (!IsZeroCell(found)) {
-				at = CellCentre(found);
-			}
-		}
-		if (node != nullptr && !IsZeroCoords(at)) {
-			node->MapCoords = CellOf(at);
-		}
-	}
-
-	if (IsZeroCoords(at)) {
-		// Nowhere: an upgrade whose node is the next one to build drops it.
-		if (upgrade && self.Owner->Base.NextBuildable(-1) == node) {
-			DropNode(*self.Owner, self.Owner->Base.NextBuildableIndex(-1)); // 0x42EB50
-		}
-		return 0;
-	}
-
-	CellStruct const place = CellOf(at);
-	int const flush = static_cast<BuildingTypeClass *>(building->GetType())->FlushForPlacement(&place, self.Owner); // slot 34; 0x45EE70
-	if (flush == 1) {
-		// Something stood in the way and was told to leave: busy. A node
-		// that failed too often in a multiplayer game goes.
-		int const failures = self.Owner->Base.FailedToPlaceNode(node); // 0x42F380
-		if (SessionClass::Instance.GameMode != 0 && failures > RulesClass::Instance->MaximumBuildingPlacementFailures // 0xA8B238; +0xE48
-			&& node != nullptr) {
-			DropNode(*self.Owner, self.Owner->Base.BaseNodes.GetItemIndex(node)); // slot 5 of the vector
-		}
-		return 1;
-	}
-	if (flush != 0 && flush != 2) {
-		return 0;
-	}
-	if (flush == 0 && building->Unlimbo(at, DirType::North)) {
-		if (building->SlaveManager != nullptr) { // +0x2D8
-			building->SlaveManager->Deploy2(); // 0x6B0D60
-		}
-		if (node != nullptr && building->Type->ArrayIndex == self.Owner->ProducingBuildingTypeIndex) {
-			self.Owner->ProducingBuildingTypeIndex = -1;
-		}
-		if (building->CurrentMission == Mission::None && building->QueuedMission == Mission::Construction) { // +0xAC, +0xB4
-			building->NextMission(); // slot 123
-		}
-		if (building->WhatAmI() == AbstractType::Building) {
-			if (building->Type->FirestormWall) { // +0x16C0
-				MapClass::BuildingToFirestormWall(place, self.Owner, building->Type); // 0x588570
-			} else if (building->Type->ToOverlay != nullptr && building->Type->ToOverlay->Wall) { // +0xE54; +0x2A8
-				MapClass::BuildingToWall(place, self.Owner, building->Type); // 0x588750
-			}
-		}
-		if (building->Type == RulesClass::Instance->WallTower && node != nullptr) { // +0x87C
-			// A wall tower takes the place of the next base defence node.
-			// Deliberate: without a node the original searches from an
-			// index made of a null pointer (memory-unsafe); nothing here.
-			DynamicVectorClass<BaseNodeClass> & nodes = self.Owner->Base.BaseNodes;
-			int const count = nodes.Count; // +0x5714
-			for (int i = nodes.GetItemIndex(node) + 1; i < count; ++i) {
-				BaseNodeClass & next = nodes.Items[i]; // +0x5708
-				if (next.BuildingTypeIndex >= 0 && BuildingTypeClass::Array.Items[next.BuildingTypeIndex]->IsBaseDefense) { // 0xA83C6C; +0x1706
-					next.MapCoords = CellOf(building->Location); // +0x9C
-					return 2;
-				}
-			}
-		}
-		return 2;
-	}
-
-	// Not placed: the node's cell is forgotten (every node at that cell
-	// back to the zero cell), or a wall or gate node goes.
-	if (node == nullptr) {
-		return 0;
-	}
-	int const index = self.Owner->Base.BaseNodes.GetItemIndex(node);
-	BuildingTypeClass const * const planned = BuildingTypeClass::Array.Items[node->BuildingTypeIndex];
-	if (!planned->Wall && !planned->Gate) { // +0x1571, +0x16B7
-		DynamicVectorClass<BaseNodeClass> & nodes = self.Owner->Base.BaseNodes;
-		for (int i = 0; i < nodes.Count; ++i) {
-			if (nodes.Items[i].MapCoords.X == place.X && nodes.Items[i].MapCoords.Y == place.Y) {
-				nodes.Items[i].MapCoords = CellStruct{0, 0};
-			}
-		}
-		return 0;
-	}
-	DropNode(*self.Owner, index);
-	return 0;
-}
+// A building of the computer's base plan (defined after KickOutUnit, the
+// function its fix is listed under).
+int KickOutBuilding(BuildingClass & self, BuildingClass * building);
 
 } // namespace
 
@@ -588,3 +459,162 @@ int BuildingClass::KickOutUnit(TechnoClass * techno, CellStruct cell)
 		return 0;
 	}
 }
+
+namespace {
+
+// A building of the computer's base plan (inside 0x443C60): placed at its
+// node's cell, or at a place the house finds (an upgrade on the building
+// it upgrades); the node is updated, dropped or given up as the placement
+// goes.
+int KickOutBuilding(BuildingClass & self, BuildingClass * building)
+{
+	if (self.Owner->IsControlledByHuman()) {
+		return 0;
+	}
+	self.Owner->UpdateAIState(AbstractType::Building);
+	self.Owner->ProducingBuildingTypeIndex = -1; // +0x564C
+	BaseNodeClass * const node = self.Owner->Base.NextBuildable(building->Type->ArrayIndex); // +0x5700; 0x42EB20; +0xDF8
+	BuildingTypeClass * const type = building->Type;
+	bool const upgrade = type->PowersUpBuilding[0] != '\0'; // +0xE88
+	CoordStruct at{0, 0, 0};
+	if (node != nullptr && (node->MapCoords.X != 0 || node->MapCoords.Y != 0)) {
+		if (!upgrade && !self.Owner->IsNearBaseSpacer(type, node->MapCoords)) { // 0x50B760
+			CellStruct found;
+			at = CellCentre(*self.Owner->FindBuildLocation(&found, type, &HouseClass::ScoreByDistance, -1)); // 0x5060B0, 0x505F80
+			if (IsZeroCoords(at)) {
+				return 0;
+			}
+			node->MapCoords = CellOf(at);
+		} else {
+			at = CellCentre(node->MapCoords);
+		}
+	} else {
+		if (!upgrade) {
+			CellStruct found;
+			at = CellCentre(*self.Owner->FindBuildLocation(&found, type, &HouseClass::ScoreByDistance, -1));
+		} else {
+			CellStruct found;
+			self.Owner->FindUpgradeCell(&found, type); // 0x506B90
+			if (!IsZeroCell(found)) {
+				at = CellCentre(found);
+			}
+		}
+		if (node != nullptr && !IsZeroCoords(at)) {
+			node->MapCoords = CellOf(at);
+		}
+	}
+
+	if (IsZeroCoords(at)) {
+		// Nowhere: an upgrade whose node is the next one to build drops it.
+		if (upgrade && self.Owner->Base.NextBuildable(-1) == node) {
+			DropNode(*self.Owner, self.Owner->Base.NextBuildableIndex(-1)); // 0x42EB50
+		}
+		return 0;
+	}
+
+	CellStruct const place = CellOf(at);
+	int const flush = static_cast<BuildingTypeClass *>(building->GetType())->FlushForPlacement(&place, self.Owner); // slot 34; 0x45EE70
+	if (flush == 1) {
+		// Something stood in the way and was told to leave: busy. A node
+		// that failed too often in a multiplayer game goes.
+		int const failures = self.Owner->Base.FailedToPlaceNode(node); // 0x42F380
+		if (SessionClass::Instance.GameMode != 0 && failures > RulesClass::Instance->MaximumBuildingPlacementFailures // 0xA8B238; +0xE48
+			&& node != nullptr) {
+			DropNode(*self.Owner, self.Owner->Base.BaseNodes.GetItemIndex(node)); // slot 5 of the vector
+		}
+		return 1;
+	}
+	if (flush != 0 && flush != 2) {
+		return 0;
+	}
+	if (flush == 0 && building->Unlimbo(at, DirType::North)) {
+		if (building->SlaveManager != nullptr) { // +0x2D8
+			building->SlaveManager->Deploy2(); // 0x6B0D60
+		}
+		if (node != nullptr && building->Type->ArrayIndex == self.Owner->ProducingBuildingTypeIndex) {
+			self.Owner->ProducingBuildingTypeIndex = -1;
+		}
+		if (building->CurrentMission == Mission::None && building->QueuedMission == Mission::Construction) { // +0xAC, +0xB4
+			building->NextMission(); // slot 123
+		}
+		if (building->WhatAmI() == AbstractType::Building) {
+			if (building->Type->FirestormWall) { // +0x16C0
+				MapClass::BuildingToFirestormWall(place, self.Owner, building->Type); // 0x588570
+			} else if (building->Type->ToOverlay != nullptr && building->Type->ToOverlay->Wall) { // +0xE54; +0x2A8
+				MapClass::BuildingToWall(place, self.Owner, building->Type); // 0x588750
+			}
+		}
+		bool tower = building->Type == RulesClass::Instance->WallTower; // +0x87C
+		if constexpr (Fixes::Enabled) {
+			// FIX WallTowerNoNode: the executable asks the node list the
+			// index of a null node (slot 5: the null pointer less the list,
+			// a garbage index) and reads the nodes from there (a fault at
+			// about address 0x10); this skips the search without a node.
+			tower = tower && node != nullptr;
+		}
+		if (tower) {
+			// A wall tower takes the place of the next base defence node.
+			DynamicVectorClass<BaseNodeClass> & nodes = self.Owner->Base.BaseNodes;
+			int const count = nodes.Count; // +0x5714
+			for (int i = nodes.GetItemIndex(node) + 1; i < count; ++i) {
+				BaseNodeClass & next = nodes.Items[i]; // +0x5708
+				if (next.BuildingTypeIndex >= 0 && BuildingTypeClass::Array.Items[next.BuildingTypeIndex]->IsBaseDefense) { // 0xA83C6C; +0x1706
+					next.MapCoords = CellOf(building->Location); // +0x9C
+					return 2;
+				}
+			}
+		}
+		return 2;
+	}
+
+	// Not placed: the node's cell is forgotten (every node at that cell
+	// back to the zero cell), or a wall or gate node goes.
+	if (node == nullptr) {
+		return 0;
+	}
+	int const index = self.Owner->Base.BaseNodes.GetItemIndex(node);
+	BuildingTypeClass const * const planned = BuildingTypeClass::Array.Items[node->BuildingTypeIndex];
+	if (!planned->Wall && !planned->Gate) { // +0x1571, +0x16B7
+		DynamicVectorClass<BaseNodeClass> & nodes = self.Owner->Base.BaseNodes;
+		for (int i = 0; i < nodes.Count; ++i) {
+			if (nodes.Items[i].MapCoords.X == place.X && nodes.Items[i].MapCoords.Y == place.Y) {
+				nodes.Items[i].MapCoords = CellStruct{0, 0};
+			}
+		}
+		return 0;
+	}
+	DropNode(*self.Owner, index);
+	return 0;
+}
+
+// The base node at `index` goes (DynamicVectorClass<BaseNodeClass>::
+// RemoveItem, inlined: only the upper bound is checked). For the index -1
+// (NextBuildableIndex finding nothing, or a node not in the list) the count
+// is lowered and every node moved down one place, the first onto the 16
+// bytes before the list (memory-unsafe): the first node is gone. With no
+// nodes the count is left at -1, which later writes before the list.
+void DropNode(HouseClass & house, int index)
+{
+	DynamicVectorClass<BaseNodeClass> & nodes = house.Base.BaseNodes; // +0x5704
+	if constexpr (Fixes::Enabled) {
+		// FIX DropNodeBelowList: the executable takes an index of -1 (no
+		// node found) through RemoveItem's upper-bound-only check, writing
+		// the first node 16 bytes before the list or, with no nodes,
+		// leaving the count at -1; this drops the first node, if any, and
+		// leaves an empty list alone.
+		if (index < 0) {
+			if (nodes.Count > 0) {
+				nodes.RemoveItem(0);
+			}
+			return;
+		}
+	}
+	if (index < nodes.Count) { // +0x5714
+		--nodes.Count;
+		for (int i = index; i < nodes.Count; ++i) {
+			nodes.Items[i] = nodes.Items[i + 1]; // +0x5708, 16 bytes each
+		}
+	}
+}
+
+} // namespace

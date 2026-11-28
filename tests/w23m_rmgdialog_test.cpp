@@ -19,6 +19,7 @@
 // VERIFIES 0x595FB0
 // VERIFIES 0x596300
 // VERIFIES 0x5E8590
+#include "w24u_b_standins.h"
 #include "w23d_stage.h"
 #include "w13s_ddraw.h"
 
@@ -302,8 +303,7 @@ void Test_Apply_Ladder_Rules()
 	for (int i = 0; i < 8; ++i) {
 		territory->unknown_1F[i * 3 + 2] = values[i];
 	}
-	int const resources = 3;
-	std::memcpy(&territory->unknown_15[3], &resources, sizeof(resources));
+	territory->Resources = 3; // +0x18
 	auto * const conflict = new WorldDominationTour::Conflict;
 	conflict->unknown_08.Assign(territory);
 	rc_ptr<WorldDominationTour::Conflict> items[1];
@@ -396,8 +396,11 @@ bool Is_Pcx(std::vector<unsigned char> const & header, int planes = 0, int width
 void Test_Random_Map_Dialog()
 {
 	MapSeedClass & seed = Seed();
+	// Answered on the wait's first pump, round 2: rounds 0 and 1 are the
+	// pumps of the input manager lent by w24u_b_standins.h (the executable
+	// always has one: FIX UIFocusNoInputManager).
 	W23dStage::Install([](int round) {
-		if (round == 0) {
+		if (round == 2) {
 			*W23dStage::Answer_Of() = 1;
 		}
 	});

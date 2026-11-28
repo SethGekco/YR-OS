@@ -294,12 +294,12 @@ public:
 	// across that. A failed read is answered as it is (after the first,
 	// nothing more is done).
 	//
-	// Deliberate change: the executable reads the image straight over
-	// the object's memory (the caller then runs the no-init constructor
-	// to put the vtables back). An object here does not have the
-	// executable's layout, so the image is read into a block and handed
-	// to Unpack_Image, which takes the fields it knows out of it; after a
-	// failed read the object keeps its fields.
+	// Modelling: the executable reads the image straight over the
+	// object's memory (the caller then runs the no-init constructor to
+	// put the vtables back). An object here does not have the
+	// executable's layout (a 64-bit build), so the image is read into a
+	// block and handed to Unpack_Image, which takes the fields it knows
+	// out of it; after a failed read the object keeps its fields.
 	long Internal_Load(IStream * stream);
 
 	// (?) The part every class's Save (slot 6) starts with, likewise not
@@ -307,8 +307,8 @@ public:
 	// object's address (cut to 32 bits here), then Size() bytes of object
 	// image, and with `clearDirty` and both writes done clears Dirty.
 	//
-	// Deliberate change, as in Internal_Load: the image written is the
-	// block Pack_Image fills, not the object's memory.
+	// Modelling, as in Internal_Load (the layout differs): the image
+	// written is the block Pack_Image fills, not the object's memory.
 	long Internal_Save(IStream * stream, int clearDirty);
 
 	// Not game functions: the object as the executable has it in memory,

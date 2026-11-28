@@ -30,6 +30,7 @@
 #include "graphics/surface.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "lighting/lightconvertclass.h"
+#include "runtime/fixes.h"
 #include "smudge/smudgetypeclass.h"
 
 #include <cstdio>
@@ -283,17 +284,27 @@ void TestBlank()
 		draws.clear();
 		cell.DrawBlankTile(&where, &clip);
 		Check("blank: the cell's intensity", Drew(draws, 100, 200, Word(127, 2, 3)));
-		// No light at all: nothing (deliberate change).
+		// No light counted: the executable reads the first place regardless
+		// of the count (here the storage is still there, so it draws); FIX
+		// CellBlankTileEmptyVectors draws nothing.
 		LentArray<LightConvertClass *> none(LightConvertClass::Array, lights, 0);
 		draws.clear();
 		cell.DrawBlankTile(&where, &clip);
-		Check("blank without a light: nothing", draws.empty());
+		if constexpr (Fixes::Enabled) {
+			Check("blank without a light: nothing", draws.empty());
+		} else {
+			Check("blank without a light counted: the first place still read", Drew(draws, 100, 200, Word(127, 2, 3)));
+		}
 	}
 	LentArray<IsometricTileTypeClass *> noTiles(IsometricTileTypeClass::Array, items, 0);
 	LentArray<LightConvertClass *> lentLights(LightConvertClass::Array, lights, 1);
 	draws.clear();
 	cell.DrawBlankTile(&where, &clip);
-	Check("blank without a tile type: nothing", draws.empty());
+	if constexpr (Fixes::Enabled) {
+		Check("blank without a tile type: nothing", draws.empty());
+	} else {
+		Check("blank without a tile type counted: the first place still read", Drew(draws, 100, 200, Word(127, 2, 3)));
+	}
 }
 
 void TestShadows()
@@ -397,12 +408,18 @@ void TestShadows()
 	caster.DrawCliffShadow(6, DSurface::Temp, 100, 185, clip, 43);
 	Check("DrawCliffShadow: the slope entry needs no ShadowCaster", spy.Count() == 1);
 
-	// No light at all: nothing (deliberate change).
+	// No light at all: the executable draws with the first place of the
+	// empty vector (here a light still lying there; through null storage a
+	// fault); FIX IsoTileShadowNoConvert draws nothing.
 	{
 		LentArray<LightConvertClass *> none(LightConvertClass::Array, lights, 0);
 		spy.Clear();
 		caster.DrawCliffShadow(6, DSurface::Temp, 100, 185, clip, 43);
-		Check("DrawCliffShadow without a light: nothing", spy.Count() == 0);
+		if constexpr (Fixes::Enabled) {
+			Check("DrawCliffShadow without a light: nothing (fix)", spy.Count() == 0);
+		} else {
+			Check("DrawCliffShadow without a light: drawn with the vector's first place", spy.Count() == 1);
+		}
 	}
 
 	// No tile (the clear tile, cell 0), a ShadowCaster in the slope set:

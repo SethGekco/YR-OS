@@ -25,6 +25,7 @@
 // VERIFIES 0x77E7A0
 // VERIFIES 0x786270
 // VERIFIES 0x77F900
+#include "w24m_g1_standins.h"
 #include "game/buildinfo.h"
 #include "game/initialvalues.h"
 #include "ipx/ipxmanagerclass.h"

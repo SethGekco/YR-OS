@@ -17,6 +17,7 @@
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/qsort.h"
 #include "runtime/wstring.h"
 #include "session/netsharechat.h"
@@ -107,10 +108,15 @@ void Local_User_Left()
 		long const number = std::atol(Channel.name + 7); // 0x7C9B72
 		long const lobby = number / 8;  // C division, toward zero
 		long const index = number % 8;  // C remainder, negative for a negative number
-		// Deliberate guard: a negative number reads the word before
-		// LobbyNames in the executable; here the text stays the channel's
-		// name.
-		if (index >= 0) {
+		// A negative number reads a word before LobbyNames (quirk kept: the
+		// remainder is negative there).
+		bool named = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLLobbyNameNegative (see User_Left 0x785740): the
+			// channel's name kept.
+			named = index >= 0;
+		}
+		if (named) {
 			if (lobby == 0) {
 				Format(text, 64, u"%s", LobbyNames[index]); // 0x8240B4; 0xB73E1C
 			} else {
@@ -203,6 +209,9 @@ void WOL::User_Left(TUser * user)
 		VocClass::PlayGlobal(RulesClass::Instance->PlayerLeft, 0x2000, 1.0f, nullptr); // 0x750920; 0x8871E0, +0x6BC
 	}
 	if ((user->flags & 0x8000) != 0) { // +0x00
+		// FIX WOLLobbyNameNegative: the executable formats the word before
+		// LobbyNames (0xB73E1C) as the name for a negative lobby number,
+		// data C++ cannot reproduce; this keeps the channel's name.
 		Local_User_Left();
 		return;
 	}
@@ -238,12 +247,19 @@ void WOL::User_Left(TUser * user)
 	if (found) {
 		Users.Remove(index); // inline there: List<TUser> as 0x7ACD60 (the shrink below a third)
 		if (Channel.type != 0) {
-			// The seats after the user's moved down one; the last kept.
-			// Deliberate guard: an index past the seats gives the
-			// executable's memmove a negative length.
-			if (index < 15) {
+			// The seats after the user's moved down one; the last kept
+			// (memmove of 0x8AC - index * 0x94 bytes: quirk kept, past the
+			// 16th user the length is negative, a count past 2 GB).
+			bool shift = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLUserLeftSeatShift: the executable's memmove takes a
+				// negative length (a count past 2 GB, a fault) for a user past
+				// the 16th; this moves nothing for it.
+				shift = index < 15;
+			}
+			if (shift) {
 				std::memmove(static_cast<void *>(&GameSeats[index]), static_cast<void const *>(&GameSeats[index + 1]),
-					static_cast<std::size_t>(15 - index) * sizeof(GameSeat)); // 0x7CA090; 0x8AC - index * 0x94
+					static_cast<std::size_t>(static_cast<unsigned>((15 - index) * static_cast<int>(sizeof(GameSeat))))); // 0x7CA090; 0x8AC - index * 0x94
 			}
 			if (GamePhase != 2) {
 				for (int seat = 1; seat < 16; ++seat) { // 0xB76EF4 .. 0xB777A0
@@ -262,9 +278,15 @@ void WOL::User_Left(TUser * user)
 				return;
 			}
 			if (HostingGame == 0) {
-				// The host gone: the guest leaves too. Deliberate guard:
-				// the executable calls through a null Chat.
-				if (Chat != nullptr) {
+				// The host gone: the guest leaves too.
+				bool leave = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX WOLUserLeftNullChat: the executable asks the chat
+					// object to leave unchecked (a fault with none); this
+					// skips it.
+					leave = Chat != nullptr;
+				}
+				if (leave) {
 					Chat->RequestChannelLeave(); // 0xAC116C, slot +0x24
 				}
 			}
@@ -331,15 +353,27 @@ void WOL::Send_Slot_List()
 		} else {
 			text = NetShare::PlaceholderCode(node); // 0x5EDEF0
 		}
-		// strncat (0x7CB550) with 0x100 each, past the buffer in the
-		// executable only for a list over 255 characters (eight rows of at
-		// most 20 do not make one). Deliberate guard: the list is cut at 255
-		// characters.
-		std::strncat(list, text.PeekBuffer(), sizeof(list) - 1 - std::strlen(list)); // 0x7B5400
-		std::strncat(list, ",", sizeof(list) - 1 - std::strlen(list)); // 0x817F70
+		// strncat (0x7CB550) with 0x100 each, past the buffer for a list
+		// over 255 characters (quirk kept; eight rows of at most 20 do not
+		// make one).
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLSlotListBound: the executable's strncat counts 0x100 for
+			// each part, so a list over 255 characters runs past its 256
+			// stack bytes; this cuts the list at 255.
+			std::strncat(list, text.PeekBuffer(), sizeof(list) - 1 - std::strlen(list)); // 0x7B5400
+			std::strncat(list, ",", sizeof(list) - 1 - std::strlen(list)); // 0x817F70
+		} else {
+			std::strncat(list, text.PeekBuffer(), 0x100); // 0x7B5400
+			std::strncat(list, ",", 0x100); // 0x817F70
+		}
 	}
-	// Deliberate guard: the executable calls through a null Chat.
-	if (Chat != nullptr) {
+	bool send = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLSlotListNullChat: the executable sends the list through
+		// the chat object unchecked (a fault with none); this skips it.
+		send = Chat != nullptr;
+	}
+	if (send) {
 		Chat->RequestPublicGameOptions(list); // 0xAC116C, slot +0x3C
 	}
 }
@@ -353,9 +387,16 @@ void WOL::Got_Ping(char const * name, int ping)
 		if (node == nullptr) {
 			continue;
 		}
-		// Deliberate guard: the executable compares through a null name
-		// (User_Left hands one for an empty row); no row matches it here.
-		if (name == nullptr || std::strcmp(WideToCharRing(node->Name), name) != 0) { // 0x7350C0; inline
+		// strcmp in line: a null name (User_Left and Show_Row_Pings hand
+		// one for an empty row) is read through, a fault (quirk kept).
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLGotPingNullName: the executable compares each row's name
+			// with a null name through address 0; this matches no row.
+			if (name == nullptr) {
+				continue;
+			}
+		}
+		if (std::strcmp(WideToCharRing(node->Name), name) != 0) { // 0x7350C0; inline
 			continue;
 		}
 		RowPings[row] = ping; // 0xB76440
@@ -384,9 +425,14 @@ void WOL::Read_Comma_Fields(char * text, int & first, int & second, int & third,
 bool WOL::Request_Channel_List(int type, bool ping)
 {
 	Debug::Log("Requesting channel list type = %d, ping = %d\n", type, static_cast<int>(ping)); // 0x84A554
-	// Deliberate guard: no chat object is a failed request (the executable
-	// calls through null).
-	if (Chat == nullptr || Chat->RequestChannelList(type, ping) != 0) { // 0xAC116C, slot +0x18
+	bool failed = false;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLChannelListNullChat: the executable asks for the list
+		// through the chat object unchecked (a fault with none); this counts
+		// no chat object as a failed request.
+		failed = Chat == nullptr;
+	}
+	if (failed || Chat->RequestChannelList(type, ping) != 0) { // 0xAC116C, slot +0x18
 		return false;
 	}
 	ChannelListRequests.Insert(type, ChannelListRequests.Count); // inline; 0xB76520
@@ -419,8 +465,14 @@ void WOL::Kick_User(WideChar const * name)
 	for (int i = 0; i < Users.Count; ++i) { // 0xB77900
 		Users.Get(&copy, i); // inline: the 0x1B words copied
 		if (Game_stricmp(narrow.PeekBuffer(), copy.name) == 0) { // 0x7B5440; 0x7C8D20
-			// Deliberate guard: the executable calls through a null Chat.
-			if (Chat != nullptr) {
+			bool kick = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLKickNullChat: the executable asks for the kick
+				// through the chat object unchecked (a fault with none); this
+				// skips it.
+				kick = Chat != nullptr;
+			}
+			if (kick) {
 				Chat->RequestUserKick(&copy); // 0xAC116C, slot +0x54
 			}
 			return;
@@ -558,9 +610,10 @@ void WOL::Refresh_Channel_List()
 	int const count = Channels.Count; // 0xB76AE0
 	int const mode = ChannelSortMode; // 0xB77E44
 	int const groups = mode >= 2 && mode <= 13 ? 2 : 1;
-	// Deliberate change: the executable's block (operator new 0x7C8E17)
-	// can come back null, which sets ChannelSortMode to 0 and then fills
-	// through the null pointer; the vector here does not fail that way.
+	// Modelling: the executable's block (operator new 0x7C8E17) can come
+	// back null when memory runs out, which sets ChannelSortMode to 0 and
+	// then fills through the null pointer; the host's allocation does not
+	// answer null (no mod can make memory run out here).
 	std::vector<ChannelOrder> order(static_cast<std::size_t>(count > 0 ? count : 0));
 	for (int i = 0; i < count; ++i) {
 		order[static_cast<std::size_t>(i)] = ChannelOrder{i, Channels.Items[i].latency}; // +0x28
@@ -588,11 +641,17 @@ void WOL::Refresh_Channel_List()
 				if (session.GameMode == 4 && ((channel.reserved >> 11 & 1) != 0 || (channel.reserved >> 12 & 1) != 0)) {
 					continue;
 				}
-				// Deliberate change: the executable copies 0x80 bytes from the
-				// ExInfo (strncpy 0x7C91D0), reading past the copy's end
-				// when the field has no NUL; the field alone here.
+				// strncpy (0x7C91D0) of up to 0x80 bytes from the ExInfo:
+				// quirk kept, a field with no NUL is read on past its end
+				// (past the channel's copy on the stack).
 				char text[0x84] = {};
-				constexpr std::size_t field = sizeof channel.exInfo; // the source's size on purpose (above)
+				std::size_t field = 0x80;
+				if constexpr (Fixes::Enabled) {
+					// FIX WOLChannelExInfoBound: the executable reads an ExInfo
+					// with no NUL on past the field and the channel's copy (stack
+					// data C++ cannot reproduce); this copies the field alone.
+					field = sizeof channel.exInfo;
+				}
 				std::strncpy(text, channel.exInfo, field);
 				int build = 0;
 				int checks = 0;
@@ -732,10 +791,15 @@ void WOL::Update_Channel_Limit()
 	int from = 1;
 	if (max > 1) {
 		for (int i = 1; i < max; ++i) {
-			// Deliberate change: with an eight-player map in observer
-			// mode (max 9) the executable reads the word after the rows
-			// (0xA8DAB0) as a ninth; here that row holds no node.
-			NodeNameType * const node = i < 8 ? rows[i] : nullptr;
+			// Quirk kept: with an eight-player map in observer mode (max
+			// 9) the word after the rows (0xA8DAB0) is read as a ninth.
+			NodeNameType * node = rows[i];
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLChannelLimitNinthRow: the executable reads the word
+				// after the eight rows (0xA8DAB0) as a ninth node, data C++
+				// cannot reproduce; this takes no node there.
+				node = i < 8 ? rows[i] : nullptr;
+			}
 			if (node == NetShare::OpenSlot || node == NodeNameType::OpenObserverSlot) { // 0xAC119C; 0xAC11B4
 				++open;
 			} else if (NetShare::IsPlayerNode(node)) { // 0x5E93F0
@@ -816,12 +880,13 @@ std::size_t Wide_Length(WideChar const * text)
 // The name LobbyNames holds for place `index`. The executable reads the
 // word at 0xB73E1C + 4 * index for every place of LobbyChannels, also past
 // the eight names (whatever globals follow), and hands it to wcscmp, which
-// faults on null. Deliberate change: past the eight names, and for a null
-// name, there is no name, which matches no territory.
+// faults on null (quirk kept; see FIX WOLLobbyNamePast in Choose_Best_Lobby).
 WideChar const * Lobby_Name(int index)
 {
-	if (index < 0 || index >= 8) {
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		if (index < 0 || index >= 8) {
+			return nullptr; // FIX WOLLobbyNamePast
+		}
 	}
 	return WOL::LobbyNames[index]; // 0xB73E1C
 }
@@ -895,7 +960,15 @@ int WOL::Choose_Best_Lobby(bool full)
 		}
 		if (tour) {
 			WideChar const * const named = Lobby_Name(place);
-			if (named == nullptr || !Same_Wide(named, territory)) { // 0x7CA5D3
+			bool unnamed = false;
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLLobbyNamePast: the executable reads LobbyNames past
+				// its eight names (the globals after it) for every place of
+				// LobbyChannels and hands a null name to wcscmp (a fault);
+				// this gives no name there, which matches no territory.
+				unnamed = named == nullptr;
+			}
+			if (unnamed || !Same_Wide(named, territory)) { // 0x7CA5D3
 				continue;
 			}
 			if (!full || lobby.currentUsers <= 25) { // +0x0C
@@ -920,7 +993,11 @@ int WOL::Choose_Best_Lobby(bool full)
 		unsigned const users = static_cast<unsigned>(lobby.currentUsers);
 		if (tour) {
 			WideChar const * const named = Lobby_Name(place);
-			bool const territoryLobby = named != nullptr
+			bool unnamed = false;
+			if constexpr (Fixes::Enabled) {
+				unnamed = named == nullptr; // FIX WOLLobbyNamePast (as above)
+			}
+			bool const territoryLobby = !unnamed
 				&& Same_Wide_Prefix(named, territory, Wide_Length(territory)); // 0x7CB4CC
 			if (!territoryLobby) {
 				continue;
@@ -1000,8 +1077,16 @@ int WOL::Join_Channel(TChannel * channel, Wstring const & key, WideWstring text)
 	}
 	if (ChannelJoinPending != 0) { // 0xB77DD0
 		Debug::Log("Leave_Channel, channel %s type %d\n", Channel.name, Channel.type); // 0x84B658; 0xB76B10
-		// Deliberate guard: the executable calls through a null Chat.
-		if (Chat != nullptr) {
+		bool const haveChat = [] {
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLJoinChannelNullChat: the executable asks the chat
+				// object to leave and to join unchecked (a fault with none);
+				// this skips the leave and answers 0 for the join.
+				return Chat != nullptr;
+			}
+			return true;
+		}();
+		if (haveChat) {
 			Chat->RequestChannelLeave(); // 0xAC116C, slot +0x24
 		}
 		WideWstring const leaving(StringTable::LoadString("WOL:LeavingChannel", nullptr, "D:\\ra2mdpost\\wonline.cpp",
@@ -1024,17 +1109,24 @@ int WOL::Join_Channel(TChannel * channel, Wstring const & key, WideWstring text)
 			return 1;
 		}
 	}
-	// Deliberate change: the key is strcpy'd into the 9-byte field; cut
-	// to it here ("zotclot9" fits).
-	std::strncpy(channel->key, key.PeekBuffer(), sizeof channel->key - 1); // +0xD7; 0x7B5440
-	channel->key[sizeof channel->key - 1] = 0;
+	// The key strcpy'd (in line) into the 9-byte field, unbounded (quirk
+	// kept; "zotclot9" fits).
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLJoinChannelKeyBound: the executable's strcpy writes a key
+		// longer than 8 characters past the channel's 9 bytes; this cuts it.
+		std::strncpy(channel->key, key.PeekBuffer(), sizeof channel->key - 1); // +0xD7; 0x7B5440
+		channel->key[sizeof channel->key - 1] = 0;
+	} else {
+		std::strcpy(channel->key, key.PeekBuffer()); // +0xD7; 0x7B5440
+	}
 	JoiningChannel = *channel; // 0xB73BE8
 	WideWstring const shown(text.PeekBuffer()); // 0x7B7140; 0x7B66D0
 	Show_Wait_Message(2, shown, false);
 	Debug::Log("Requesting channel join %s\n", channel->name); // 0x84B67C
-	// Deliberate guard: the executable calls through a null Chat.
-	if (Chat == nullptr) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		if (Chat == nullptr) {
+			return 0; // FIX WOLJoinChannelNullChat (as above)
+		}
 	}
 	return static_cast<int>(Chat->RequestChannelJoin(channel)); // slot +0x20
 }
@@ -1045,8 +1137,10 @@ int WOL::Join_Best_Lobby(bool full)
 	// The executable passes its own CL on untouched (`full`, wave 24w).
 	int const place = Choose_Best_Lobby(full); // 0x788180
 	if (place != -1) {
-		// Deliberate change: the executable's copy is not cleared, so a
-		// place outside the list joins whatever the stack held; zeroed here.
+		// Modelling: the executable's copy is not cleared (a place outside
+		// the list would join whatever the stack held); TChannel's members
+		// start at zero here. Choose_Best_Lobby answers only places inside
+		// the list, so the copy is always made and nothing differs.
 		TChannel lobby;
 		if (place >= 0 && place < LobbyChannels.Count) { // 0xB73E10
 			lobby = LobbyChannels.Items[place]; // 0xB73E18

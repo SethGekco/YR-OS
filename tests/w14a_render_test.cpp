@@ -29,6 +29,7 @@
 #include "map/mapclass.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
+#include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
 #include "super/chronoscreeneffect.h"
@@ -196,9 +197,14 @@ void TestExtras()
 	Unsorted::EnableMPDebug = true;
 	Unsorted::DrawMPDebugStats = true;
 	SessionClass::Instance.GameMode = 3;
+	// The panel reads the first node's Time unchecked (FIX MPDebugNoNode
+	// guards it): one node.
+	NodeNameType debugNode{};
+	NodeNameType::Array.AddItem(&debugNode);
 	Check("render: buttons, tip and debug text", Render(0) == V{
 		"restore composite 0 temp=composite", "buttons 0", "tip 0", "debug", "cursor composite 0",
 		"slot17 temp=composite"});
+	NodeNameType::Array.Clear();
 	SessionClass::Instance.GameMode = 0;
 	Unsorted::DrawMPDebugStats = false;
 	Unsorted::EnableMPDebug = false;

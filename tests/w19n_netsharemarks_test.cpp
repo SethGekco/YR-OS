@@ -18,6 +18,7 @@
 #include "text/stringtable.h"
 #include "ui/ui.h"
 #include "w20w_chatlist.h"
+#include "w24m_g1_standins.h" // a mouse and a glyphless game font (FIX MessageBoxMouseNull, ChatTextFontNull)
 
 #include <cstdint>
 #include <cstdio>

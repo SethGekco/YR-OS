@@ -2,6 +2,7 @@
 
 #include "cell/cellclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "types/tiberiumclass.h"
 #include "types/technotypeclass.h"
 
@@ -175,12 +176,15 @@ void OverlayClass::DrawAgain(Point2D const & location, RectangleStruct const & b
 	int const lift = TacticalClass::AdjustForZ(MapClass::Instance.GetZPos(Location)); // +0x9C; 0x578080, 0x6D20E0
 	// The type's place in OverlayTypeClass::Array, searched inline (twice
 	// in the executable, the second time for GetTiberiumType: the same
-	// answer). Deliberate change: a type not in the array gives -1 there and
-	// the executable reads Items[-1] (and, for ore, TiberiumClass Items[-1]);
-	// here nothing is drawn.
+	// answer); a type not in the array gives -1.
 	int const index = OverlayTypeClass::Array.FindItemIndex(Type); // 0xA83D84, count 0xA83D90
-	if (index < 0) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX OverlayDrawNotInArray: for a type not in the array the
+		// executable reads Items[-1] (and, for ore, TiberiumClass's
+		// Items[-1]), words that are no type; this draws nothing.
+		if (index < 0) {
+			return;
+		}
 	}
 	// GetDrawOffset (0x5FDCC0) inlined; X is always 0.
 	Point2D offset;

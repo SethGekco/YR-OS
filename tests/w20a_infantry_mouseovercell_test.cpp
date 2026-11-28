@@ -22,6 +22,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "platform/keyboard.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "tube/tubeclass.h"
@@ -325,12 +326,16 @@ void TestFog()
 	list->AddItem(Fogged(AbstractType::Building, depot));
 	list->AddItem(Fogged(AbstractType::Building, hut));
 	CheckIs("scan: the unflagged building and the overlay skipped", engineer->MouseOverCell(&Here, true, false), 9);
-	Fresh();
-	ScenarioClass::Instance->SpecialFlags = static_cast<unsigned>(ScenarioFlag::FogOfWar);
-	list = Fog(6, 6);
-	list->AddItem(Fogged(AbstractType::Building, nullptr));
-	list->AddItem(Fogged(AbstractType::Building, depot));
-	CheckIs("scan: the first building has no picture (deliberate change): move", engineer->MouseOverCell(&Here, true, false), 1);
+	// A fogged building without a picture: its empty records are read in
+	// the executable; FIX InfantryFoggedNoRecord counts it as no type.
+	if constexpr (Fixes::Enabled) {
+		Fresh();
+		ScenarioClass::Instance->SpecialFlags = static_cast<unsigned>(ScenarioFlag::FogOfWar);
+		list = Fog(6, 6);
+		list->AddItem(Fogged(AbstractType::Building, nullptr));
+		list->AddItem(Fogged(AbstractType::Building, depot));
+		CheckIs("scan: the first building has no picture: move (fix)", engineer->MouseOverCell(&Here, true, false), 1);
+	}
 
 	// The engineer's answers are not the last word for a soldier of the
 	// player's: an unarmed engineer told to attack is offered support.

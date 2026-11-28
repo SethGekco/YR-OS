@@ -29,6 +29,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "types/technotypeclass.h"
@@ -310,12 +311,15 @@ void TestDerivedSaves()
 	soldierFail.FailWriteAt = 1;
 	Check("infantry save: TechnoTypeClass's failure", soldier->Save(&soldierFail, 0) == static_cast<long>(0x80004005u)
 		&& soldierFail.Writes == 1);
-	SequenceStruct * const sequence = soldier->Sequence;
-	soldier->Sequence = nullptr;
-	Tape soldierNoSequence;
-	Check("infantry save: no sequences, none written", soldier->Save(&soldierNoSequence, 0) == 0
-		&& soldierNoSequence.Bytes.size() == from + 20);
-	soldier->Sequence = sequence;
+	// Without sequences the executable hands the stream a null pointer.
+	if constexpr (Fixes::Enabled) {
+		SequenceStruct * const sequence = soldier->Sequence;
+		soldier->Sequence = nullptr;
+		Tape soldierNoSequence;
+		Check("infantry save: no sequences, none written (fix)", soldier->Save(&soldierNoSequence, 0) == 0
+			&& soldierNoSequence.Bytes.size() == from + 20);
+		soldier->Sequence = sequence;
+	}
 	soldier->DeadBodies.Clear();
 }
 

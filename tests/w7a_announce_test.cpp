@@ -19,6 +19,7 @@
 #include "display/displayclass.h"
 #include "game/globals.h"
 #include "game/typeselecting.h"
+#include "house/houseclass.h"
 #include "kamikaze/kamikaze.h"
 #include "layer/logicclass.h"
 #include "linetrail/linetrail.h"
@@ -29,9 +30,11 @@
 #include "team/teamclass.h"
 #include "techno/technoclass.h"
 #include "trigger/destroyedobjects.h"
+#include "types/technotypeclass.h"
 
 #include <cstdint>
 #include <cstdio>
+#include <memory>
 
 namespace
 {
@@ -156,6 +159,16 @@ public:
 	explicit Kinded(AbstractType kind) : Kind(kind) {}
 	AbstractType WhatAmI() const override { return Kind; }
 	AbstractType Kind;
+};
+
+// TechnoTypeClass is abstract (WhatAmI); a concrete kind for the riders and
+// the killer. Its kind is none of the four, so the cost multipliers answer
+// 1.0 without asking the owner's country.
+class RiderType : public TechnoTypeClass
+{
+public:
+	RiderType() = default;
+	AbstractType WhatAmI() const override { return AbstractType::Abstract; }
 };
 
 // A foot object that says so (the FootClass constructor is not converted).
@@ -300,8 +313,15 @@ void TestObjects()
 	Ears ears;
 	DisplayClass & display = DisplayClass::Instance;
 
+	// Every techno is told of the victim and reads its own owner's index
+	// unchecked (see FIX ExpiredNoOwner), so both have a house, which
+	// outlives them.
+	auto house = std::make_unique<HouseClass>();
+	house->ArrayIndex = 0;
 	FakeTechno victim;
 	FakeTechno other;
+	victim.Owner = house.get();
+	other.Owner = house.get();
 	FakeObject bystander;
 	FakeObject third;
 	bystander.NextObject = &victim;
@@ -513,9 +533,27 @@ void TestPassengers()
 	Check("passengers: an empty carrier", carrier.Passengers.NumPassengers == 0 && ears.Silent());
 
 	// Two aboard, the first a team member carrying a passenger itself.
+	// Each death is registered (0x702D40) against its killer (the nested
+	// one's is the first rider): the victim's type is asked for the cost
+	// and the owners read unchecked (see FIX RegisterDestructionNoType and
+	// FIX VictimNoOwner), so all have them. The riders' type does not
+	// score (DontScore): the scoring reads the victim's own Type field by
+	// its kind (an InfantryClass's), which these stand-ins do not have.
+	static RiderType riderType;
+	riderType.DontScore = true;
+	auto riders = std::make_unique<HouseClass>();
+	auto killers = std::make_unique<HouseClass>();
+	riders->ArrayIndex = 0;
+	killers->ArrayIndex = 1;
+	killer.TypePtr = &riderType;
+	killer.Owner = killers.get();
 	Rider first;
 	Rider second;
 	Rider nested;
+	for (Rider * rider : {&first, &second, &nested}) {
+		rider->TypePtr = &riderType;
+		rider->Owner = riders.get();
+	}
 	first.NextObject = &second;
 	carrier.Passengers.FirstPassenger = &first;
 	carrier.Passengers.NumPassengers = 2;
@@ -545,6 +583,8 @@ void TestPassengers()
 		Check("passengers: the killer and the carrier stay", killer.UnInits == 0 && carrier.UnInits == 0);
 		Check("passengers: nobody is announced", ears.Silent());
 	}
+	killer.Owner = nullptr;
+	killer.TypePtr = nullptr;
 	// The team itself announces its end.
 	Check("passengers: the team's end is its own", ears.Only(&ears.Team, teamAddress, true));
 }

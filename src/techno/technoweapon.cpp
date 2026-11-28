@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "audio/vocclass.h"
 #include "building/buildingclass.h"
@@ -198,18 +199,32 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 	CoordStruct aim;
 	CoordStruct buffer;
 	if (GetTechnoType()->SprayAttack) { // +0x691
-		// Deliberate change: the original divides by Burst first (a weapon
-		// with Burst 0 faults); here the step is 0.
-		int const step = weapon->Burst != 0 ? 8 / weapon->Burst : 0; // +0x9C
+		// The step divides by Burst first: a weapon with Burst 0 faults
+		// (integer divide).
+		int step = 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX SprayZeroBurst: the executable divides 8 by Burst (an
+			// integer divide fault for Burst 0); this takes the step as 0.
+			step = weapon->Burst != 0 ? 8 / weapon->Burst : 0; // +0x9C
+		} else {
+			step = 8 / weapon->Burst; // +0x9C; idiv
+		}
 		if (CurrentBurstIndex == 0) { // +0x3B8
 			SprayOffsetIndex = static_cast<unsigned>(ScenarioClass::Instance->Random.RandomRanged(0, 7)); // +0x2A0
 		} else {
 			SprayOffsetIndex = static_cast<unsigned>((static_cast<int>(SprayOffsetIndex) + step) % 8); // signed
 		}
-		// The original indexes the table with the signed remainder (a
-		// negative step from a negative Burst reads before it); the low
-		// three bits are used here.
-		CoordStruct const & offset = SprayOffsets[SprayOffsetIndex & 7];
+		// The table is indexed with the signed remainder: a negative step
+		// from a negative Burst reads before it.
+		int sprayIndex = static_cast<int>(SprayOffsetIndex);
+		if constexpr (Fixes::Enabled) {
+			// FIX SprayOffsetBound: the executable indexes the spray table
+			// with the signed remainder (before the table for a negative
+			// Burst: garbage C++ cannot reproduce; the default reads
+			// before it); this uses the low three bits.
+			sprayIndex &= 7;
+		}
+		CoordStruct const & offset = (&SprayOffsets[0])[sprayIndex];
 		aim = CoordStruct{Location.X + offset.X, Location.Y + offset.Y, Location.Z + offset.Z}; // +0x9C
 		target = MapClass::Instance.GetTargetCell(Point2D{aim.X, aim.Y}); // 0x565730
 	} else if (weapon->AreaFire) { // +0x150
@@ -329,9 +344,14 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 				int const draw = random.RandomRanged(0, scatterMax);
 				int const product = static_cast<int>(static_cast<unsigned>(draw) * static_cast<unsigned>(FPU::Ftol(length)));
 				int const range = GetWeaponRange(weaponIndex); // slot 90
-				// Deliberate change: a weapon of range 0 faults (integer
-				// divide) in the original; here the shot is not scattered.
-				scatter = range != 0 ? product / range : 0;
+				if constexpr (Fixes::Enabled) {
+					// FIX ScatterZeroRange: the executable divides by the
+					// weapon's range (an integer divide fault for range 0);
+					// this does not scatter the shot then.
+					scatter = range != 0 ? product / range : 0;
+				} else {
+					scatter = product / range; // idiv
+				}
 				radians = RandomRadians(random);
 			} else {
 				scatter = random.RandomRanged(scatterMax / 2, scatterMax);
@@ -473,9 +493,14 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			BuildingClass * const building = static_cast<BuildingClass *>(this);
 			++building->FiringOccupantIndex; // +0x69C
 			int const occupants = building->GetOccupantCount(); // slot 258
-			// Deliberate change: no occupants is an integer divide fault
-			// in the original; the index goes back to 0 here.
-			building->FiringOccupantIndex = occupants != 0 ? building->FiringOccupantIndex % occupants : 0;
+			if constexpr (Fixes::Enabled) {
+				// FIX OccupantFireNoOccupants: the executable takes the
+				// index modulo the occupant count (an integer divide fault
+				// with none); this sets the index back to 0 then.
+				building->FiringOccupantIndex = occupants != 0 ? building->FiringOccupantIndex % occupants : 0;
+			} else {
+				building->FiringOccupantIndex = building->FiringOccupantIndex % occupants; // idiv
+			}
 		}
 		if (bullet->Type->Inviso && targetObject != nullptr && targetObject->OnBridge) { // +0x8C
 			bullet->OnBridge = true;

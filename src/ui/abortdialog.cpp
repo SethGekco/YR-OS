@@ -3,6 +3,7 @@
 #include "house/houseclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 #include "ui/ownerdraw.h"
@@ -112,8 +113,12 @@ std::intptr_t AbortDialog::Procedure(void * dialog, unsigned message, std::uintp
 		default:
 			return 0;
 		}
-		// Deliberate guard: the executable stores through the value unchecked.
-		if (answer != nullptr) {
+		bool store = true; // the executable stores through the value unchecked
+		if constexpr (Fixes::Enabled) {
+			// FIX AbortDialogNoValue: the executable stores the answer through a dialog's null value (DWL_USER) and faults; this stores nothing without one.
+			store = answer != nullptr;
+		}
+		if (store) {
 			*answer = value;
 		}
 	}

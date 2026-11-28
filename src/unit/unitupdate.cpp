@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "bullet/bulletclass.h"
@@ -352,10 +353,15 @@ BulletClass * UnitClass::Fire(AbstractClass * target, int weaponIndex)
 	}
 	bool syncFrameDue = false;
 	if (weaponIndex == 0) {
-		// Deliberate change: a weapon with Burst 0 faults (integer divide)
-		// in the original; here the burst index counts as 0.
 		int const burst = weapon->Burst; // +0x9C
-		int const index = burst != 0 ? CurrentBurstIndex % burst : 0; // +0x3B8, idiv
+		int index = 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX UnitFireZeroBurst: the executable divides by a Burst of 0
+			// (an integer divide fault); this takes burst index 0.
+			index = burst != 0 ? CurrentBurstIndex % burst : 0;
+		} else {
+			index = CurrentBurstIndex % burst; // +0x3B8, idiv
+		}
 		int const sync = index < 2 ? Type->FiringSyncFrame[index] : -1; // +0xE40
 		syncFrameDue = CurrentFiringFrame != -1 && sync != -1; // +0x6C0
 	}

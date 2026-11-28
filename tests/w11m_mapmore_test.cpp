@@ -19,6 +19,7 @@
 // asked for the same connection (a model, separately verified).
 // Drawing::Intersect, IsWithinUsableArea, Math::sqrt, Crate::Take,
 // CellClass::CleanFog and the cell walk are separately verified.
+#include "runtime/fixes.h"
 #include "w10a_world.h"
 
 #include "crate/crate.h"
@@ -277,11 +278,14 @@ void TestNearestTileCell()
 	MapClass::InvalidCell.IsoTileTypeIndex = -1;
 	Map().NearestTileCell(&result, CellStruct{-1, 300}, CellStruct{9, 6});
 	Check("tile: off the map", At(result, -1, 300) && At(MapClass::InvalidCell.MapCoords, -1, 300));
-	// A tile of no width: the zero cell (deliberate; the original faults).
-	world.At(6, 6).IsoTileTypeIndex = 0;
-	tile.CellsAcross = 0;
-	Map().NearestTileCell(&result, cell, CellStruct{9, 6});
-	Check("tile: no width, the zero cell", At(result, 0, 0));
+	// A tile of no width: the executable divides by it (a fault); FIX
+	// MapNearestTileNoWidth answers the zero cell.
+	if constexpr (Fixes::Enabled) {
+		world.At(6, 6).IsoTileTypeIndex = 0;
+		tile.CellsAcross = 0;
+		Map().NearestTileCell(&result, cell, CellStruct{9, 6});
+		Check("tile: no width, the zero cell (fix)", At(result, 0, 0));
+	}
 
 	tile.Image = nullptr;
 	MapClass::InvalidCell.IsoTileTypeIndex = 0;

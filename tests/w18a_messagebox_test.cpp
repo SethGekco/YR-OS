@@ -23,6 +23,7 @@
 // VERIFIES 0x623120
 // VERIFIES 0x5BC400
 // VERIFIES 0x652230
+#include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 #include "w19u_resultsworld.h"
 
@@ -38,6 +39,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
@@ -301,13 +303,16 @@ void TestProcess()
 	Check("LAN: the main loop ends the wait", answer == -1 && CallbackRounds == 0
 		&& Log == V{"frame", "template 0xCE", "0x5B0 Msg", "0x5AE One", "show 1", "destroy"});
 
-	// No mouse: the cursor left alone.
-	Reset();
-	WWMouseClass::Instance = nullptr;
-	OnCallback = []() { Press(0x5AE); };
-	answer = box.Process(Message, One, nullptr, nullptr, false);
-	Check("no mouse", answer == 0 && Log.size() == 7);
-	WWMouseClass::Instance = mouse;
+	if constexpr (Fixes::Enabled) {
+		// No mouse: the cursor left alone (the executable calls through
+		// null).
+		Reset();
+		WWMouseClass::Instance = nullptr;
+		OnCallback = []() { Press(0x5AE); };
+		answer = box.Process(Message, One, nullptr, nullptr, false);
+		Check("no mouse (fix)", answer == 0 && Log.size() == 7);
+		WWMouseClass::Instance = mouse;
+	}
 }
 
 void TestProc()
@@ -330,8 +335,11 @@ void TestProc()
 	Check("proc: 0x5AF", WWMessageBox::DialogProc(&dialog, 0x111, 0x5AF, 0) == 0 && answer == 2);
 	Check("proc: a notification", WWMessageBox::DialogProc(&dialog, 0x111, 0x10001, 0) == 0 && answer == 2);
 	Check("proc: another message", WWMessageBox::DialogProc(&dialog, 0x200, 1, 0) == 0 && answer == 2);
-	userValue = 0;
-	Check("proc: no value (guard)", WWMessageBox::DialogProc(&dialog, 0x111, 1, 0) == 0);
+	if constexpr (Fixes::Enabled) {
+		// No value: nothing set (the executable writes through null).
+		userValue = 0;
+		Check("proc: no value (fix)", WWMessageBox::DialogProc(&dialog, 0x111, 1, 0) == 0);
+	}
 
 	// WM_MOVING: the rectangle kept on the screen.
 	LTRBStruct off{-5, 10, 100, 50};

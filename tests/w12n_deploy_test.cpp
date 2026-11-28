@@ -22,6 +22,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 
 using namespace W12n;
 
@@ -417,10 +418,14 @@ void TestScatter(Things & t)
 	CheckIs("scatter: where it goes asked three times", going, 3);
 	Check("scatter: draws as predicted", world->Scenario.Random.Random() == copy.Random());
 
-	Ready(t);
-	t.Unit.Locomotor = nullptr;
-	t.Unit.UnitClass::Scatter(west, false, false);
-	Check("scatter: no locomotor: stays", Stayed(t));
+	// No locomotor: a COM error in the executable (FIX
+	// UnitScatterNoLocomotor).
+	if constexpr (Fixes::Enabled) {
+		Ready(t);
+		t.Unit.Locomotor = nullptr;
+		t.Unit.UnitClass::Scatter(west, false, false);
+		Check("scatter: no locomotor: stays", Stayed(t));
+	}
 
 	Ready(t);
 	t.Loco.Id = ClassID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};

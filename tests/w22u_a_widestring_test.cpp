@@ -16,6 +16,7 @@
 // VERIFIES 0x7B7D80
 // VERIFIES 0x7B7E40
 // VERIFIES 0x7B8090
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 
 #include <cstdio>
@@ -48,7 +49,10 @@ int main()
 		Check("set: inside", text.SetChar(u'X', 1) && Text(text) == u"aXc");
 		Check("set: at the end fails", !text.SetChar(u'Y', 3) && Text(text) == u"aXc");
 		WideWstring none;
-		Check("set: null fails", !none.SetChar(u'Z', 0) && none.Buffer == nullptr);
+		if constexpr (Fixes::Enabled) {
+			// FIX WideWstringSetCharNull: the executable measures through null.
+			Check("set: null fails", !none.SetChar(u'Z', 0) && none.Buffer == nullptr);
+		}
 	}
 	// Replace.
 	{
@@ -116,7 +120,10 @@ int main()
 		Check("integer: too big saturates", WideWstring(u"99999999999").ToInteger() == 0x7FFFFFFF);
 		Check("integer: too small saturates", WideWstring(u"-99999999999").ToInteger() == -0x7FFFFFFF - 1);
 		Check("integer: none", WideWstring(u"x1").ToInteger() == 0);
-		Check("integer: null", WideWstring().ToInteger() == 0);
+		if constexpr (Fixes::Enabled) {
+			// FIX WideWstringToIntegerNull: the executable reads through null.
+			Check("integer: null", WideWstring().ToInteger() == 0);
+		}
 	}
 	// FromInteger with a width.
 	{

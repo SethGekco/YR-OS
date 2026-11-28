@@ -819,9 +819,10 @@ public:
 	// target's GetCoords; without either every distance is 0x7FFFFFFF and
 	// the first of the best wins. Null with nothing selected. A __fastcall
 	// free function (cell in ECX, target in EDX); RTacticalClass::Action
-	// calls it. Named by behavior. Deliberate: a null entry of the list is
-	// treated as a non-techno at distance 0x7FFFFFFF where the original
-	// would call its slot 18 through null when given a cell or a target.
+	// calls it. Named by behavior. The executable calls slot 18 through a
+	// null entry of the list when given a cell or a target (the fix
+	// ObjectSelectNullEntry treats it as a non-techno at distance
+	// 0x7FFFFFFF).
 	static ObjectClass * SelectedObjectFor(CellStruct const * cell, ObjectClass * target);
 
 	int unknown_24 = 0;                 // +0x24  YRpp's name

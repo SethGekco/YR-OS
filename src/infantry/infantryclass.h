@@ -120,8 +120,8 @@ public:
 	// (IsFiring), not falling; while the locomotor moves (Is_Moving_Now)
 	// only in a Guard or Hunt mission or an Attack without a target; then
 	// when no sequence plays or the one playing may be interrupted
-	// (SequenceControls). Deliberate change: without a locomotor the
-	// executable raises E_POINTER; here it counts as not moving.
+	// (SequenceControls). Without a locomotor the executable raises
+	// E_POINTER (FIX InfantryNullLocomotor: it counts as not moving).
 	bool ReadyToNextMission() const override;
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
@@ -174,8 +174,8 @@ public:
 	// Slot 285 (+0x474): TechnoClass's timer has run out, the locomotor
 	// does not move (Is_Moving, ILocomotion slot 4), the soldier does not
 	// crawl or fire, and it plays Guard, Ready or Tread (none of the four
-	// deployed sequences). Deliberate change: without a locomotor the
-	// executable raises E_POINTER; here it counts as not moving.
+	// deployed sequences). Without a locomotor the executable raises
+	// E_POINTER (FIX InfantryNullLocomotor: it counts as not moving).
 	bool IsItTimeForIdleActionYet() const override;
 
 	// Slot 286 (+0x478), YRpp UpdateIdleAction: false while it is not time
@@ -222,10 +222,11 @@ public:
 	// bridge head) INFSHDW.SHP frame 1 is drawn as the shadow, then the
 	// soldier in DrawFrame's frame through slot 323. A berzerk soldier is
 	// tinted with [ColorAdd] BerserkColor unless the cell under its centre
-	// is shrouded. FootClass's DrawIt ends every path that drew. Deliberate
-	// changes: an unknown locomotor class (no locomotor, a failed query)
-	// is no drop pod where the executable raises a COM error; the tint's
-	// upper half, where the executable leaves register leftovers, is 0.
+	// is shrouded. FootClass's DrawIt ends every path that drew. Without
+	// a locomotor or its IPersist the executable raises a COM error (FIX
+	// InfantryNullLocomotor: an unknown locomotor class is no drop pod).
+	// Modelling: the tint's upper half, register leftovers there that no
+	// blitter reads, is 0.
 	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
 
 	// (?) The frame of the soldier's image to draw: the sequence playing
@@ -235,11 +236,12 @@ public:
 	// least 1) plus, for a FacingMultiplier above 0, the eighth of the
 	// facing (0x7EAEFC, counted the other way round from the north-east)
 	// times the multiplier. The facing is the body's, or the direction to
-	// the target for a jumpjet locomotor without JumpJetTurn. Deliberate
-	// changes: a disguise that is no infantry type (or none) draws the own
-	// type where the executable reads the sequences of whatever it is; an
-	// unknown locomotor class is no jumpjet's. Named by behavior; DrawIt
-	// calls it.
+	// the target for a jumpjet locomotor without JumpJetTurn. The
+	// executable reads the sequences of whatever the disguise is (FIX
+	// InfantryDisguiseNotInfantry: one that is no infantry type, or none,
+	// draws the own type) and raises a COM error without a locomotor (FIX
+	// InfantryNullLocomotor: an unknown locomotor class is no jumpjet's).
+	// Named by behavior; DrawIt calls it.
 	int DrawFrame() const;
 
 	// (?) INFSHDW.SHP, loaded by DrawIt the first time a shadow is drawn
@@ -298,9 +300,9 @@ public:
 
 	// Slot 317 (+0x4F4): FootClass's body; then, for a jumpjet type less
 	// than 0x400 leptons from its destination, the locomotor's class id is
-	// asked for through IPersist and not read. Deliberate change: the
-	// executable raises E_POINTER without a locomotor; here nothing is
-	// asked then.
+	// asked for through IPersist and not read. The executable raises
+	// E_POINTER without a locomotor or its IPersist (FIX
+	// InfantryNullLocomotor: nothing is asked then).
 	void vt_entry_4F4() override;
 
 	// Slot 318 (+0x4F8), YRpp's name: a jumpjet soldier (a JumpJet type
@@ -497,6 +499,15 @@ public:
 	// (ILocomotion slot 18) and unknown_bool_6E4 set, waiting Rate x 900
 	// plus 0 to 2; a standing soldier plays Deploy and waits its frames.
 	int Guard_Deployer();
+	// (?) The deploy step Guard_Deployer and ApproachTarget run in line
+	// (the executable's copy at 0x522550 has no caller): a standing soldier
+	// plays Deploy (slot 342, not forced) and the answer is that
+	// sequence's frame count; a moving one has its locomotor stopped
+	// (ILocomotion slot 18), unknown_bool_6E4 set, and the answer is Rate
+	// x 900 plus 0 to 2 (the scenario's generator). A soldier without a
+	// locomotor raises E_POINTER in the executable (FIX
+	// InfantryNullLocomotor: standing). Named by behavior.
+	int Begin_Deploy();
 
 	// Slot 241 (+0x3C4): the greatest threat for a soldier. A computer
 	// player's engineer goes for its house's ToCapture when that is less
@@ -549,8 +560,8 @@ public:
 	// Slot 53 (+0xD4): the locomotor stops the movement animation
 	// (ILocomotion slot 43), the water state (unknown_int_6E8) becomes 2,
 	// the infantry stops crawling and its sequence is Ready; then
-	// FootClass's body. Deliberate change: without a locomotor the
-	// executable raises E_POINTER; here the call is skipped.
+	// FootClass's body. Without a locomotor the executable raises
+	// E_POINTER (FIX InfantryNullLocomotor: the call is skipped).
 	bool Limbo() override;
 
 	// Slot 320 (+0x500): back to the rest sequence (Deployed while one of
@@ -888,8 +899,8 @@ public:
 	// cell from that way round: the first usable, enterable (slot 107)
 	// one that the tactical view shows as itself and is no bridge head,
 	// or the first enterable one, becomes its Move destination.
-	// Deliberate change: without a locomotor the executable raises
-	// E_POINTER; here the soldier does not scatter.
+	// Without a locomotor the executable raises E_POINTER (FIX
+	// InfantryNullLocomotor: the soldier does not scatter).
 	void Scatter(CoordStruct const & coords, bool ignoreMission, bool ignoreDestination) override;
 
 	// Slot 107 (+0x1AC), YRpp Move (infantry/infantryoccupy.cpp): what
@@ -920,9 +931,10 @@ public:
 	// infantry owner, when allied, with all three outer spots taken makes
 	// 6 for three standing soldiers, else 2; when an enemy's, 7 for an
 	// unarmed soldier, at least 5 otherwise. Three outer spots taken with
-	// nothing else is 7. `alt` is not read. Deliberate changes: a missing
-	// wall weapon type counts as not destroying walls, a unit or soldier
-	// without a locomotor as standing.
+	// nothing else is 7. `alt` is not read. The executable reads a
+	// missing wall weapon type's warhead (FIX InfantryWallNoWeapon: it
+	// counts as not destroying walls) and raises E_POINTER for a unit or
+	// soldier without a locomotor (FIX InfantryNullLocomotor: standing).
 	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override;
 
 	// Slot 5 (+0x14): AircraftClass's order (the soldier leaves

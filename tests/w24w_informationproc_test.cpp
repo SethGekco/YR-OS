@@ -18,6 +18,7 @@
 // both personas emptied; then 0x6EB disabled, the first row selected and
 // the box disabled and unchecked. 0x4ED: the dialog hidden. Expected
 // values by hand from the disassembly (/tmp/w24w_F_799080.s).
+#include "w24u_b_standins.h"
 #include "w19n_fakechat.h"
 #include "w20w_strings.h"
 #include "w23d_stage.h"

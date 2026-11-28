@@ -2,6 +2,7 @@
 
 #include "bitfont/bitfont.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 
 // The edit controls' line of text (wave 23a, dialog pass): DrawEditText,
 // which the edit painters call (0x614760, 0x615019; not converted) and a
@@ -24,17 +25,21 @@ int Length_Of(WideChar const * text)
 }
 
 // wcsncpy (0x7CA422): at most `count` units of `from` into `to`, the rest of
-// the `count` filled with zeros. Deliberate guard: a `count` of 0 or less
-// copies nothing; the executable hands it on as a huge unsigned count (a
-// text longer than the buffer, or a caret past it) and writes past its
-// stack buffer.
+// the `count` filled with zeros; the count unsigned (32 bits), so a
+// negative one is huge (see FIX EditTextCopyNegative).
 void Copy_Padded(WideChar * to, WideChar const * from, int count)
 {
-	int i = 0;
-	for (; i < count && from[i] != 0; ++i) {
+	if constexpr (Fixes::Enabled) {
+		if (count <= 0) {
+			return;
+		}
+	}
+	unsigned const units = static_cast<unsigned>(count);
+	unsigned i = 0;
+	for (; i < units && from[i] != 0; ++i) {
 		to[i] = from[i];
 	}
-	for (; i < count; ++i) {
+	for (; i < units; ++i) {
 		to[i] = 0;
 	}
 }
@@ -63,6 +68,10 @@ void OwnerDraw::DrawEditText(Surface * surface, RectangleStruct * rect, WideChar
 	shown[0] = 0;
 	Copy_Padded(shown, text, Capacity);
 	if (composition != 0) {
+		// FIX EditTextCopyNegative: the executable hands wcsncpy a count
+		// that is negative for a text longer than the buffer or a caret
+		// past it (a huge unsigned count) and writes past its stack
+		// buffer; this copies nothing for a count of 0 or less.
 		Copy_Padded(shown + caret, IMECompositionString, Capacity - caret); // 0xB73318
 		Copy_Padded(shown + caret + composition, text + caret, Capacity - composition - caret);
 	}

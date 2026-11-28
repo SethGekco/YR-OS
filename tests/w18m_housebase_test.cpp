@@ -28,6 +28,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 
 #include <cstdio>
@@ -587,14 +588,17 @@ void TestPlanBaseWalls()
 			&& NodeIs(house.Base.BaseNodes.Items[3], 1, 10, 8) && NodeIs(house.Base.BaseNodes.Items[4], 3, 3, 5)
 			&& NodeIs(house.Base.BaseNodes.Items[5], 3, 10, 5));
 
-	// No wall or gate type buildable: no nodes, the area still grows.
+	// No wall or gate type buildable: the executable reads the null type's
+	// index; with the fix no nodes, the area still grows.
 	rules.ConcreteWalls.Clear();
 	rules.EWGates.Clear();
 	rules.NSGates.Clear();
-	world.Reset();
-	house.Base.BaseNodes.Clear();
-	house.PlanBaseWalls();
-	Check("walls: no types, no nodes", house.Base.BaseNodes.Count == 0 && house.Base.BaseAreaWidth == 10);
+	if constexpr (Fixes::Enabled) {
+		world.Reset();
+		house.Base.BaseNodes.Clear();
+		house.PlanBaseWalls();
+		Check("walls: no types, no nodes (fix)", house.Base.BaseNodes.Count == 0 && house.Base.BaseAreaWidth == 10);
+	}
 }
 
 // ---- PlanWallAroundBuilding ----------------------------------------------------------------
@@ -752,14 +756,18 @@ void TestBuildingPick()
 	house.Base.BaseAreaY = 4;
 	house.Base.BaseAreaWidth = 6;
 	house.Base.BaseAreaHeight = 5;
-	plan({{-3, C(0, 0), false, 0}, {3, C(0, 0), false, 0}});
-	Check("-3: the walls planned, 1", house.AI_BaseConstructionUpdate() == 1 && house.ProducingBuildingTypeIndex == -1
-		&& house.Base.BaseNodes.Count == 1 && NodeIs(house.Base.BaseNodes.Items[0], 3, 0, 0)
-		&& house.Base.BaseAreaWidth == 8);
-	// -2: 15, nothing chosen.
-	plan({{-2, C(0, 0), false, 0}});
-	Check("-2: 15, nothing", house.AI_BaseConstructionUpdate() == 15 && house.ProducingBuildingTypeIndex == -1
-		&& house.Base.BaseNodes.Count == 1);
+	// (No wall type buildable: the executable reads the null type's index,
+	// and it reads the type array at -2 for a -2 node.)
+	if constexpr (Fixes::Enabled) {
+		plan({{-3, C(0, 0), false, 0}, {3, C(0, 0), false, 0}});
+		Check("-3: the walls planned, 1 (fix)", house.AI_BaseConstructionUpdate() == 1
+			&& house.ProducingBuildingTypeIndex == -1 && house.Base.BaseNodes.Count == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 3, 0, 0) && house.Base.BaseAreaWidth == 8);
+		// -2: 15, nothing chosen.
+		plan({{-2, C(0, 0), false, 0}});
+		Check("-2: 15, nothing (fix)", house.AI_BaseConstructionUpdate() == 15
+			&& house.ProducingBuildingTypeIndex == -1 && house.Base.BaseNodes.Count == 1);
+	}
 
 	// Short of power: the side's plant before the node, 1.
 	house.PowerOutput = 10;

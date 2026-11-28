@@ -22,6 +22,7 @@
 #include "bitfont/bitfont.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "ui/ownerdraw.h"
 
@@ -230,11 +231,14 @@ void Gradient()
 	Check("gradient zero", PixelAt(surface, 0, 3) == 0xFFFF && PixelAt(surface, 1, 3) == 0
 		&& PixelAt(surface, 0, 0) == 0x39E7);
 
-	// A zero width: the guard stops at the first blended pixel.
-	Fill(surface, 0);
-	RectangleStruct zero{0, 0, 0, 8};
-	OwnerDraw::BlendGradientRect(&zero, &surface, 0xFFFF, 0x10000);
-	Check("gradient zero width", PixelAt(surface, 0, 0) == 0 && surface.LockLevel == 0);
+	if constexpr (Fixes::Enabled) {
+		// A zero width: stopped at the first blended pixel (FIX
+		// BlendGradientZeroWidth: the executable divides by zero).
+		Fill(surface, 0);
+		RectangleStruct zero{0, 0, 0, 8};
+		OwnerDraw::BlendGradientRect(&zero, &surface, 0xFFFF, 0x10000);
+		Check("gradient zero width", PixelAt(surface, 0, 0) == 0 && surface.LockLevel == 0);
+	}
 }
 
 void Tooltip()
@@ -293,9 +297,12 @@ void Print()
 	CheckIs("print instance color", instance.Color, 0xF800);
 	// Clipped to the alternate surface's 50 x 50 by the font's lock.
 	Check("print alternate", instance.Bounds.Right == 40 && instance.Bounds.Bottom == 35);
-	// No font at all: the guard.
+	// No font at all: nothing (FIX PrintTextFixedNoFont: the executable
+	// calls through null).
 	BitFont::Instance = nullptr;
-	CheckIs("print no font", OwnerDraw::PrintTextFixedLength(0, nullptr, &rect, u"", 0, 0, 0, nullptr, 0), 0);
+	if constexpr (Fixes::Enabled) {
+		CheckIs("print no font", OwnerDraw::PrintTextFixedLength(0, nullptr, &rect, u"", 0, 0, 0, nullptr, 0), 0);
+	}
 	BitFont::Instance = savedFont;
 	DSurface::Alternate = savedAlternate;
 	DSurface::IsFocused = savedFocus;

@@ -4,6 +4,7 @@
 
 #include "audio/audiocontroller.h"
 #include "game/game.h"
+#include "runtime/fixes.h"
 
 namespace {
 
@@ -46,11 +47,16 @@ AudioDeviceTag * AudioDeviceTag::Create(int index, AudioSampleData const * forma
 		}
 		driverNode = static_cast<AudioDriverNodeTag *>(node);
 	}
-	// Deliberate guard: an index outside the node's 17 slots (a negative
-	// one other than -1, or a node claiming more slots than it has) makes
-	// nothing; the executable reads and writes past Devices.
-	if (index < 0 || index >= 17) {
-		return nullptr;
+	// The index is not bounded by the node's 17 slots: a negative one
+	// other than -1, or a node claiming more slots than it has, reads (and
+	// writes) past Devices.
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioDeviceSlotBound: the executable reads and writes past
+		// the node's 17 Devices for an index outside them; this makes
+		// nothing (null) then.
+		if (index < 0 || index >= 17) {
+			return nullptr;
+		}
 	}
 	AudioDeviceTag * device = driverNode->Devices[index]; // +0x1C
 	if (device == nullptr) {

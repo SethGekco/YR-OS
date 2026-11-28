@@ -18,6 +18,7 @@
 #include "anim/animclass.h"
 #include "building/buildingclass.h"
 #include "buildinglight/buildinglightclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "bullet/bulletclass.h"
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
@@ -32,6 +33,7 @@
 #include "mission/missionclass.h"
 #include "object/objectclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "techno/radioclass.h"
 #include "techno/technoclass.h"
 #include "terrain/terrainclass.h"
@@ -615,20 +617,73 @@ public:
 	mutable RectangleStruct LastBuildingDrawItRect{0, 0, 0, 0};
 	int BuildingRadarStarts = 0;
 	int BuildingRadarStops = 0;
+	// An untyped test building leaves through Retire (below): the
+	// destructor reads the type unchecked, as the executable does.
+	~FakeBuilding() override;
+	// Slot 10 (below): an untyped test building hears announcements with
+	// the retired type in place in the default build.
+	void PointerExpired(AbstractClass * object, bool removed) override;
 };
 // The BuildingClass destructor (0x43BCF0) is real: it puts the building into
 // limbo (all of BuildingClass::Limbo, which reaches the rules, the map and the
 // owner), rechecks the owner's power, superweapons and tracking in a running
-// game, and gives back what its type built. A test building that stood
-// without a world or a real owner leaves through Retire first: back in limbo,
-// without a type or an owner, so the destructor has nothing of theirs to
-// undo. (Its animations, light source and factory are still deleted: a test
-// that put stack objects there takes them back itself.)
+// game, and gives back what its type built. As in the executable it reads
+// the type unchecked (ClearBuildUp, the superweapon test) and, in a running
+// game, writes RecheckPower through the owner unchecked when the health
+// differs from unknown_544 (FIX BuildingDestructorNoType and
+// BuildingDestructorNoOwner guard both). A test building that stood without
+// a world or a real owner leaves through Retire first: back in limbo, without
+// an owner, its type the retired one (no build-up to free, no superweapon, no
+// cloak) and unknown_544 its health, so the destructor has nothing of theirs
+// to undo. (Its animations, light source and factory are still deleted: a
+// test that put stack objects there takes them back itself.)
+inline BuildingTypeClass * RetiredBuildingType()
+{
+	static BuildingTypeClass * const type = new BuildingTypeClass; // never deleted
+	return type;
+}
 inline void Retire(BuildingClass & building)
 {
 	building.InLimbo = true; // +0x81
-	building.Type = nullptr; // +0x520
+	building.Type = RetiredBuildingType(); // +0x520
 	building.Owner = nullptr; // +0x21C
+	building.unknown_544 = static_cast<unsigned>(building.Health); // +0x544, +0x6C
+}
+// A FakeBuilding that never got a type is retired as it dies in the
+// default build (the destructor would read the missing type), and one with
+// a type but no house has its power marker settled (in a game the
+// destructor writes RecheckPower through the owner when the health moved);
+// under Fixes the destructor's guards take it as it is.
+inline FakeBuilding::~FakeBuilding()
+{
+	if constexpr (!Fixes::Enabled) {
+		if (Type == nullptr) {
+			Retire(*this);
+		} else if (Owner == nullptr) {
+			unknown_544 = static_cast<unsigned>(Health); // +0x544, +0x6C
+		}
+	}
+}
+// BuildingClass::PointerExpired (0x44E8F0) is real: as in the executable it
+// reads the type's Grinding flag of every pointer announced to it, unchecked
+// (FIX PointerExpiredNoType guards it). Every object hears the announcements
+// of the objects and types that go, so in the default build a FakeBuilding
+// without a type hears them with the retired one in place (no names, no
+// Grinding: nothing played), taken away again after; under Fixes the guard
+// takes it as it is.
+inline void FakeBuilding::PointerExpired(AbstractClass * object, bool removed)
+{
+	if constexpr (!Fixes::Enabled) {
+		if (Type == nullptr) {
+			Type = RetiredBuildingType();
+			BuildingClass::PointerExpired(object, removed);
+			if (Type == RetiredBuildingType()) {
+				Type = nullptr;
+			}
+			return;
+		}
+	}
+	BuildingClass::PointerExpired(object, removed);
 }
 // The UnitClass destructor (0x735780) is real too: in a running game
 // (Game::IsActive) a vehicle with a type asks its owner (CanBuild, which

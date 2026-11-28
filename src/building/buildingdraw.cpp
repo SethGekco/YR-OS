@@ -18,6 +18,7 @@
 #include "mission/missioncontrolclass.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/indexclass.h"
 #include "scenario/scenarioclass.h"
@@ -618,9 +619,16 @@ void BuildingClass::DrawAgain(Point2D const & location, RectangleStruct const & 
 		return;
 	}
 	if (GetCurrentMission() == Mission::Unload && Type->DeployingAnim != nullptr) { // +0x14E4
-		// Deliberate guard: no factory reads as no object (the original
-		// calls GetObject on null).
-		TechnoClass const * const object = Factory != nullptr ? Factory->GetObject() : nullptr; // +0x524; 0x4CA160
+		// The factory is asked its object unchecked.
+		TechnoClass const * object;
+		if constexpr (Fixes::Enabled) {
+			// FIX DrawAgainNoFactory: the executable reads the object of a
+			// missing factory (GetObject on null, +0x58: a fault); this
+			// takes no factory as no object.
+			object = Factory != nullptr ? Factory->GetObject() : nullptr; // +0x524; 0x4CA160
+		} else {
+			object = Factory->GetObject(); // +0x524; 0x4CA160
+		}
 		if (object != nullptr && object->GetTechnoType()->JumpJet) { // slot 33; +0xD94
 			image = Type->RoofDeployingAnim; // +0x14FC
 		} else {

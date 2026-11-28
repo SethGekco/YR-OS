@@ -10,6 +10,7 @@
 #include "platform/cd.h"
 #include "platform/disk.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "text/stringtable.h"
 #include "text/stricmp.h"
 #include "theme/themeclass.h"
@@ -82,22 +83,34 @@ bool CD::InsertCDDialog(int)
 {
 	Note_Theme(*this);
 	ThemeClass::Instance.Stop(false); // 0x720EA0
-	WWMouseClass * const mouse = WWMouseClass::Instance; // 0x887640
-	// Deliberate guard: no mouse skips the cursor (the original calls
-	// through null).
-	bool const wasHidden = mouse != nullptr && mouse->GetRefCount() < 0; // slot 10
-	if (mouse != nullptr) {
+	WWMouseClass * const mouse = WWMouseClass::Instance; // 0x887640, unchecked
+	bool wasHidden = false;
+	bool useMouse = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX CDDialogNoMouse: the executable calls the mouse's slots
+		// through a null WWMouseClass::Instance; this skips the cursor
+		// without a mouse.
+		useMouse = mouse != nullptr;
+	}
+	if (useMouse) {
+		wasHidden = mouse->GetRefCount() < 0; // slot 10
 		while (mouse->GetRefCount() < 0) {
 			mouse->ShowCursor(); // slot 4
 		}
 	}
-	// Deliberate guard: no input manager skips the pump.
-	if (InputManagerClass::Instance != nullptr) { // 0x87F770
-		InputManagerClass::Instance->DoSomething(); // 0x54F720
+	bool pump = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX CDDialogNoInputManager: the executable pumps the input
+		// through a null InputManagerClass::Instance (0x87F770); this
+		// skips the pump without an input manager.
+		pump = InputManagerClass::Instance != nullptr;
+	}
+	if (pump) {
+		InputManagerClass::Instance->DoSomething(); // 0x87F770, unchecked; 0x54F720
 	}
 	WideChar const * const text = StringTable::LoadString("TXT_INSERT_CD_DIALOG", nullptr, "D:\\ra2mdpost\\CD.CPP", 0xA4); // 0x81C1D4; 0x81C1EC; 0x734E60
 	bool const ok = UI::InsertCDDialog(text); // 0x623CD0
-	if (InputManagerClass::Instance != nullptr) {
+	if (pump) {
 		InputManagerClass::Instance->DoSomething();
 	}
 	if (wasHidden) {

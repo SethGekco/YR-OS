@@ -5,6 +5,7 @@
 #include "particle/particleclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 
 // gamemd 0x6301A0 ParticleSystemClass::GetClassID(ClassID *) const
 long ParticleSystemClass::GetClassID(ClassID * id) const
@@ -26,6 +27,10 @@ long ParticleSystemClass::GetClassID(ClassID * id) const
 // gamemd 0x62FF20 ParticleSystemClass::Load(IStream *)
 long ParticleSystemClass::Load(IStream * stream)
 {
+	// FIX ParticleLoadStaleOwnerHouse: the executable takes back OwnerHouse
+	// (+0xFC) as the saving game wrote it (it is not handed to the swizzle
+	// manager), a stale pointer C++ cannot reproduce (the default takes the
+	// image's word back as the pointer); this takes it back as null.
 	long result = ObjectClass::Load(stream); // 0x5F5E80
 	if (static_cast<int>(result) < 0) {
 		return result;
@@ -150,13 +155,16 @@ void ParticleSystemClass::Unpack_Image(unsigned char const * image)
 	SpotlightRadius = static_cast<int>(Get32(image, 0xF4));
 	TimeToDie = image[0xF8] != 0;
 	unknown_bool_F9 = image[0xF9] != 0;
-	// Deliberate change: Load does not swizzle OwnerHouse, so the
-	// executable keeps the saving process's address there, a stale
-	// pointer a gas particle's damage later reads (ParticleClass::UpdateGas
-	// 0x62BD50, +0xFC).
-	// Here a loaded system has no owner house: the observable result of
-	// reading nothing valid there, without the wild pointer.
-	OwnerHouse = nullptr;
+	// Load does not swizzle OwnerHouse, so the executable keeps the saving
+	// process's address there, a stale pointer a gas particle's damage later
+	// reads (ParticleClass::UpdateGas 0x62BD50, +0xFC). By default the
+	// image's word is taken back as the pointer (see FIX
+	// ParticleLoadStaleOwnerHouse in Load 0x62FF20).
+	if constexpr (Fixes::Enabled) {
+		OwnerHouse = nullptr;
+	} else {
+		OwnerHouse = FromId<HouseClass>(Get32(image, 0xFC));
+	}
 }
 
 // gamemd 0x62FE60 ParticleSystemClass::IsDead() const

@@ -16,6 +16,7 @@
 #include "map/mapclass.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/randomizer.h"
 #include "session/sessionclass.h"
@@ -161,10 +162,11 @@ void InfantryClass::UpdatePosition(int how)
 				gone();
 				return;
 			}
-			// Deliberate change: the original raises a COM error (0x7DC720,
-			// E_POINTER) without a locomotor (+0x674); here its destination
-			// counts as the zero position.
-			CoordStruct const heading = Locomotor != nullptr ? Locomotor->Destination() : ZeroCoords(); // ILocomotion slot 5
+			// The executable raises a COM error (0x7DC720, E_POINTER)
+			// without a locomotor (+0x674).
+			// FIX InfantryNullLocomotor, its destination counts as the zero
+			// position.
+			CoordStruct const heading = (Fixes::Enabled && Locomotor == nullptr) ? ZeroCoords() : Locomotor->Destination(); // ILocomotion slot 5
 			CoordStruct const zero = ZeroCoords();
 			if ((heading.X == zero.X && heading.Y == zero.Y && heading.Z == zero.Z)
 				|| SameCell(*GetMapCoords(&here), CellOf(heading))) {
@@ -471,9 +473,9 @@ void InfantryClass::UpdatePosition(int how)
 	where = Location;
 	CellClass * const ground = map.GetTargetCell(Point2D{where.X, where.Y});
 	LandType const land = ground->Land;
-	// Deliberate change: the original raises a COM error (E_POINTER)
-	// without a locomotor; here it counts as not moving.
-	bool const moving = Locomotor != nullptr && Locomotor->Is_Moving(); // ILocomotion slot 4
+	// The executable raises a COM error (E_POINTER) without a locomotor.
+	// FIX InfantryNullLocomotor, it counts as not moving.
+	bool const moving = (!Fixes::Enabled || Locomotor != nullptr) && Locomotor->Is_Moving(); // ILocomotion slot 4
 	if (!moving && !Type->C4 && !HasAbility(14) && (land == LandType::Rock || land == LandType::Water) // 0x70D0D0
 		&& (!OnBridge || (ground->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0)) { // +0x140
 		// Standing still where a soldier cannot stand: it dies there.

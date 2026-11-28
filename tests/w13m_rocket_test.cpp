@@ -16,6 +16,7 @@
 // have a warhead per kind.
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircraft/aircrafttrackerclass.h"
@@ -48,6 +49,7 @@ struct Things
 	FakeAircraft Missile;
 	FakeAircraft Carrier;
 	RocketLocomotionClass Loco;
+	LentLocomotor Lent{Missile}; // its layer (asked when submitted): the stand-in's ground
 };
 
 bool Is(CoordStruct const & coord, int x, int y, int z)

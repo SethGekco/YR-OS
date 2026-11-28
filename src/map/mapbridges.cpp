@@ -30,6 +30,7 @@
 #include "mapseed/mapseedrandom.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/randomizer.h"
@@ -347,10 +348,16 @@ void ExplodeOver(CellClass const * cell)
 	at.X = Jitter(random, at.X);
 	at.Y = Jitter(random, at.Y);
 	RulesClass const & rules = *RulesClass::Instance; // 0x8871E0
-	// Deliberate: with an empty list nothing more happens, as when the
-	// animation cannot be allocated (the original draws an index into the
-	// empty list and reads it).
-	if (rules.BridgeExplosions.Count > 0 && GameNewWorks<AnimClass>) { // +0x168
+	if constexpr (Fixes::Enabled) {
+		// FIX MapBridgeNoExplosions (noted at DemolishWoodBridgeX): the executable draws an index
+		// into an empty BridgeExplosions (RandomRanged(0, -1): 0 or -1) and reads the list there
+		// (through its null storage, or a stale or foreign word, handed to AnimClass as the type);
+		// this makes no explosion, as when the animation cannot be allocated.
+		if (rules.BridgeExplosions.Count <= 0) { // +0x168
+			return;
+		}
+	}
+	if (GameNewWorks<AnimClass>) {
 		// (operator new(0x1C8) comes first in the original; the two draws
 		// follow it, only when it succeeded.)
 		int const delay = random.RandomRanged(1, 5);
@@ -413,10 +420,15 @@ void DemolishBridge(MapClass * map, BridgeKind const & kind, CellStruct const * 
 		}
 	}
 	map->Update_Pathfinding_1(); // 0x56C510
-	// Deliberate: without a view the flag is not set (the original writes
-	// through the null pointer).
-	if (TacticalClass::Instance != nullptr) { // 0x887324
-		TacticalClass::Instance->field_D7C = true; // +0xD7C
+	if constexpr (Fixes::Enabled) {
+		// FIX MapBridgeNoView (noted at DemolishWoodBridgeX): the executable sets the view's flag
+		// through TacticalClass::Instance unchecked (a fault without a view); this leaves it unset
+		// then.
+		if (TacticalClass::Instance != nullptr) { // 0x887324
+			TacticalClass::Instance->field_D7C = true; // +0xD7C
+		}
+	} else {
+		TacticalClass::Instance->field_D7C = true; // 0x887324, +0xD7C, unchecked
 	}
 }
 
@@ -661,12 +673,15 @@ void DestroyBridgeAt(MapClass * map, bool concrete, CellStruct const & cell)
 		if ((flags & static_cast<unsigned>(CellFlag::BridgeOwner)) != 0) {
 			start = found->MapCoords; // +0x24
 		} else {
-			// Deliberate: a head without an owner cell (the original reads
-			// through the null pointer) is left alone.
-			if (found->BridgeOwnerCell == nullptr) { // +0x2C
-				return;
+			if constexpr (Fixes::Enabled) {
+				// FIX MapBridgeHeadNoOwner (noted at DestroyWoodBridgeAt): the executable reads the
+				// owner cell's coordinates through a null BridgeOwnerCell (a fault); this leaves
+				// such a head alone.
+				if (found->BridgeOwnerCell == nullptr) { // +0x2C
+					return;
+				}
 			}
-			start = found->BridgeOwnerCell->MapCoords;
+			start = found->BridgeOwnerCell->MapCoords; // +0x2C, +0x24, unchecked
 		}
 	} else {
 		int const ahead = (flags & static_cast<unsigned>(CellFlag::BridgeDir)) != 0 ? 4 : 2;
@@ -745,10 +760,13 @@ void DestroyBridgeAt(MapClass * map, bool concrete, CellStruct const & cell)
 		// Quirk kept: the wood function too checks the bridges beside with
 		// the concrete one's CollapseBridgeNear.
 		map->CollapseBridgeNear(&cursor); // 0x576770
-		// Deliberate: without a view the flag is not set (the original
-		// writes through the null pointer).
-		if (TacticalClass::Instance != nullptr) { // 0x887324
-			TacticalClass::Instance->field_D7C = true; // +0xD7C
+		if constexpr (Fixes::Enabled) {
+			// FIX MapBridgeNoView (the flag through a null view).
+			if (TacticalClass::Instance != nullptr) { // 0x887324
+				TacticalClass::Instance->field_D7C = true; // +0xD7C
+			}
+		} else {
+			TacticalClass::Instance->field_D7C = true; // 0x887324, +0xD7C, unchecked
 		}
 	}
 	map->Update_Pathfinding_1(); // 0x56C510
@@ -879,10 +897,21 @@ void MapClass::RaiseBridgeEvents(CellStruct from, CellStruct to)
 			cell->AttachedTag->RaiseEvent(0x1F, nullptr, CellStruct{0, 0}, false, nullptr);
 		}
 	};
-	// Deliberate: down a column whose two ends are not in one column the
-	// original never arrives (it compares both coordinates); here the walk
-	// ends at the far end's Y.
-	while (alongX ? !(from.X == to.X && from.Y == to.Y) : from.Y != to.Y) {
+	// The walk ends when both coordinates are the far end's. Quirk kept:
+	// down a column whose two ends are not in one column it never arrives
+	// (Y goes on, wrapping its 16 bits, and the walk never ends).
+	auto const arrived = [&from, &to, alongX]() {
+		if constexpr (Fixes::Enabled) {
+			// FIX MapBridgeEventsColumnEnd: the executable compares both
+			// coordinates, so a column walk between ends in different
+			// columns never ends (a hang); this ends it at the far end's Y.
+			if (!alongX) {
+				return from.Y == to.Y;
+			}
+		}
+		return from.X == to.X && from.Y == to.Y;
+	};
+	while (!arrived()) {
 		raise(Instance.GetCellAt(from));
 		if (alongX) {
 			// The cell below, the one above and the one above that (the
@@ -980,6 +1009,14 @@ bool MapClass::DamageConcreteBridge(CellStruct const * cell)
 // gamemd 0x575220 MapClass::DemolishWoodBridgeX(CellStruct const *) (?)
 void MapClass::DemolishWoodBridgeX(CellStruct const * cell)
 {
+	// FIX MapBridgeNoView: in DemolishBridge, the executable sets the view's
+	// flag through TacticalClass::Instance unchecked (a fault without a view);
+	// this leaves it unset then.
+	// FIX MapBridgeNoExplosions: in ExplodeOver, the executable draws an index
+	// into an empty BridgeExplosions (RandomRanged(0, -1): 0 or -1) and reads
+	// the list there (through its null storage, or a stale or foreign word,
+	// handed to AnimClass as the type); this makes no explosion, as when the
+	// animation cannot be allocated.
 	DemolishBridge(this, WoodX, cell);
 }
 
@@ -1052,6 +1089,9 @@ void MapClass::RestoreConcreteBridge(CellStruct const * cell)
 // gamemd 0x574C20 MapClass::DestroyWoodBridgeAt(CellStruct const &)
 void MapClass::DestroyWoodBridgeAt(CellStruct const & cell)
 {
+	// FIX MapBridgeHeadNoOwner: in DestroyBridgeAt, the executable reads the
+	// owner cell's coordinates through a null BridgeOwnerCell (a fault); this
+	// leaves such a head alone.
 	DestroyBridgeAt(this, false, cell);
 }
 

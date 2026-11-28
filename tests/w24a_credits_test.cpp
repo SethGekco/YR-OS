@@ -31,6 +31,7 @@
 #include "w13s_ddraw.h"
 #include "w19l_callbackprobe.h"
 
+#include "bitfont/bitfont.h"
 #include "convert/colorscheme.h"
 #include "ego/credits.h"
 #include "ego/egoclass.h"
@@ -191,6 +192,11 @@ char const Text[] = "Title\r\n"
 
 int main()
 {
+	// A font (empty: it draws nothing): the lines are printed through
+	// BitFont::Instance, which the executable calls unchecked (FIX
+	// PrintTextFixedNoFont).
+	static BitFont font;
+	BitFont::Instance = &font;
 	mkdir("w24a_credits_test.d", 0755);
 	if (chdir("w24a_credits_test.d") != 0) {
 		std::printf("FAIL no directory\n");

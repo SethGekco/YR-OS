@@ -26,6 +26,7 @@
 // VERIFIES 0x682240
 // VERIFIES 0x682150
 // VERIFIES 0x6824B0
+#include "runtime/fixes.h"
 #include "scenario/savegameinformation.h"
 
 #include "platform/storage.h"
@@ -125,7 +126,10 @@ void TestHeld()
 	storage.Streams[u"Version"] = LongBytes(4);
 	SavegameInformation::HeldStream held;
 	held.Release(); // nothing held: nothing
-	Check("held: none", held.Get() == nullptr);
+	if constexpr (Fixes::Enabled) {
+		// FIX SavegameEmptyHolder: the executable raises the COM error.
+		Check("held: none", held.Get() == nullptr);
+	}
 	storage.OpenStream(u"Version", nullptr, 0x10, 0, &held.Pointer);
 	Check("held: the stream", held.Get() == held.Pointer && storage.LiveStreams == 1);
 	held.Release();
@@ -276,13 +280,15 @@ void TestWriteFailures()
 void TestLongTexts()
 {
 	// A description of 130 units in the property set: wcsncpy takes 128,
-	// unterminated; the copy (with the cleared buffer) ends there, its
-	// terminator in the house's first unit, which the house then covers.
+	// unterminated; the copy (with the cleared buffer, FIX
+	// SavegameReadBuffersCleared) ends there, its terminator in the house's
+	// first unit, which the house then covers. The default build reads on
+	// into what the stack held, so it gets 100 units there.
 	MemoryStorage storage;
 	SavegameInformation info;
 	Fill(info);
 	info.Write(&storage);
-	storage.Summary.Values[2].Text = std::u16string(130, u'A');
+	storage.Summary.Values[2].Text = std::u16string(Fixes::Enabled ? 130 : 100, u'A');
 	// A house of 100 units runs past its 64 into the campaign, the
 	// scenario number and unknown_190 (read later or never).
 	std::u16string house(100, u'B');
@@ -298,8 +304,12 @@ void TestLongTexts()
 	SavegameInformation back;
 	back.SetUnknown190("xyz");
 	Check("long texts: read", back.Read(&storage) == 0);
-	Check("long description: 128 units, no terminator in the field", back.ScenarioDescription[0] == u'A'
-		&& back.ScenarioDescription[127] == u'A');
+	if constexpr (Fixes::Enabled) {
+		Check("long description: 128 units, no terminator in the field", back.ScenarioDescription[0] == u'A'
+			&& back.ScenarioDescription[127] == u'A');
+	} else {
+		Check("description of 100 units", back.ScenarioDescription[99] == u'A' && back.ScenarioDescription[100] == 0);
+	}
 	Check("long house: its 100 units from the field on", back.PlayerHouse[0] == u'B' && back.PlayerHouse[63] == u'B');
 	Check("long house: over unknown_190", static_cast<unsigned char>(back.unknown_190[0]) == u'C'
 		&& back.unknown_190[1] == 0 && back.unknown_190[2] == 'B');
@@ -309,19 +319,21 @@ void TestLongTexts()
 	Check("long name: its tail in the executable's name", std::strcmp(back.GetExecutableName(), tail.c_str()) == 0
 		&& back.PlayerName[0] == 'a' && back.PlayerName[63] == static_cast<char>('a' + 63 % 26));
 
-	// The stream readers: a wide text stops at 255 units (the guard), a
-	// narrow one at 127 units, narrowed into 127 bytes: too many for the
-	// terminator, so the 127 written are ended by the caller's cleared
-	// buffer.
+	// The stream readers (FIX SavegameStreamTextBound): a wide text stops
+	// at 255 units, a narrow one at 127 units, narrowed into 127 bytes: too
+	// many for the terminator, so the 127 written are ended by the
+	// caller's cleared buffer. The default build reads on past the buffers.
 	MemoryStorage streams;
-	streams.Streams[u"Scenario Description"] = std::vector<unsigned char>(600, 'D');
-	WideChar wide[0x100] = {};
-	Check("wide stream: read", SavegameInformation::ReadWideStream(&streams, 2, wide) == 0);
-	Check("wide stream: 255 units", wide[254] == 0x4444 && wide[255] == 0);
-	streams.Streams[u"Player Name"] = std::vector<unsigned char>(400, 'E');
-	char text[0x100] = {};
-	Check("narrow stream: read", SavegameInformation::ReadTextStream(&streams, 4, text) == 0);
-	Check("narrow stream: 127 bytes", std::strlen(text) == 127 && static_cast<unsigned char>(text[0]) == 0x45);
+	if constexpr (Fixes::Enabled) {
+		streams.Streams[u"Scenario Description"] = std::vector<unsigned char>(600, 'D');
+		WideChar wide[0x100] = {};
+		Check("wide stream: read", SavegameInformation::ReadWideStream(&streams, 2, wide) == 0);
+		Check("wide stream: 255 units", wide[254] == 0x4444 && wide[255] == 0);
+		streams.Streams[u"Player Name"] = std::vector<unsigned char>(400, 'E');
+		char text[0x100] = {};
+		Check("narrow stream: read", SavegameInformation::ReadTextStream(&streams, 4, text) == 0);
+		Check("narrow stream: 127 bytes", std::strlen(text) == 127 && static_cast<unsigned char>(text[0]) == 0x45);
+	}
 	// A text that ends with the stream: the unit past the end is left as
 	// it was (here the earlier text's).
 	streams.Streams[u"Player House"] = WideBytes(u"XY");
@@ -336,14 +348,18 @@ void TestLongTexts()
 	Check("number stream missing: error, cleared", SavegameInformation::ReadLongStream(&streams, 102, &number)
 		== Platform::StorageFileNotFound && number == 0);
 
-	// The narrow writers widen into 128 units: a longer text is cut there.
-	MemoryStorage cut;
-	std::string const longText(200, 'F');
-	Check("narrow writer: written", SavegameInformation::WriteTextStream(&cut, 0x12, longText.c_str()) == 0
-		&& cut.Bytes(u"Executable Name").size() == 129 * 2 && cut.Bytes(u"Executable Name")[254] == 'F'
-		&& cut.Bytes(u"Executable Name")[256] == 0);
-	Check("narrow property writer: cut", SavegameInformation::WriteTextProperty(&cut, 0x12, longText.c_str()) == 0
-		&& cut.Summary.Values[18].Text == std::u16string(128, u'F'));
+	// The narrow writers widen into 128 units: a longer text is cut there
+	// (FIX SavegameWidenedTextEnd; the default build hands on the
+	// unterminated units).
+	if constexpr (Fixes::Enabled) {
+		MemoryStorage cut;
+		std::string const longText(200, 'F');
+		Check("narrow writer: written", SavegameInformation::WriteTextStream(&cut, 0x12, longText.c_str()) == 0
+			&& cut.Bytes(u"Executable Name").size() == 129 * 2 && cut.Bytes(u"Executable Name")[254] == 'F'
+			&& cut.Bytes(u"Executable Name")[256] == 0);
+		Check("narrow property writer: cut", SavegameInformation::WriteTextProperty(&cut, 0x12, longText.c_str()) == 0
+			&& cut.Summary.Values[18].Text == std::u16string(128, u'F'));
+	}
 }
 
 void TestPropertyHelpers()
@@ -421,12 +437,17 @@ void TestReadFromFile()
 		&& storage.References == 0);
 	SavegameInformation none;
 	Check("file: no such file", !SavegameInformation::ReadFromFile("SAVE0002.SAV", &none) && opens == 2);
-	// A name of 64 bytes does not fit the 64 units: nothing opened.
-	std::string const longName(64, 'S');
-	Check("file: a name too long", !SavegameInformation::ReadFromFile(longName.c_str(), &none) && opens == 2);
+	// A name of 64 bytes does not fit the 64 units: nothing opened (FIX
+	// ReadFromFileNameBound; the default build opens the unterminated
+	// units).
+	int opened = 2;
+	if constexpr (Fixes::Enabled) {
+		std::string const longName(64, 'S');
+		Check("file: a name too long", !SavegameInformation::ReadFromFile(longName.c_str(), &none) && opens == 2);
+	}
 	std::string const fits(63, 'S');
 	SavegameInformation::ReadFromFile(fits.c_str(), &none);
-	Check("file: 63 bytes fit", opens == 3 && openedName.size() == 63);
+	Check("file: 63 bytes fit", opens == ++opened && openedName.size() == 63);
 	// A file whose summary cannot be read: false, the storage let go.
 	MemoryStorage empty;
 	empty.HasPropertySets = false;

@@ -6,6 +6,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -51,10 +52,13 @@ void ScenarioClass::AssignHouses()
 			node->SetCountry(0); // 0x696F90
 		}
 	}
-	// Which players have their house (eight bytes on the stack). Deliberate
-	// guard: a lobby of more than eight players marks only the first eight
-	// (the original writes past the array); the lobby never holds more.
+	// Which players have their house (eight bytes on the stack): a lobby
+	// of more than eight players (it never holds more) reads and writes
+	// past them.
 	bool taken[8] = {};
+	// FIX AssignHousesTakenBound: the executable reads and marks the flags
+	// of a ninth and later player past its eight bytes; this marks only
+	// the first eight.
 	HouseClass::Observer = nullptr; // 0xAC1198
 	for (int round = 0; round < players; ++round) {
 		// The untaken player with the lowest Color; -1 starts the search.
@@ -63,7 +67,7 @@ void ScenarioClass::AssignHouses()
 		int lowest = -1;
 		int pick = -1;
 		for (int i = 0; i < players; ++i) {
-			bool const isTaken = i < 8 && taken[i];
+			bool const isTaken = (!Fixes::Enabled || i < 8) && taken[i];
 			int const color = NodeNameType::Array.Items[i]->Color; // +0x53
 			if (!isTaken && (lowest == -1 || color < lowest)) {
 				lowest = color;
@@ -71,7 +75,7 @@ void ScenarioClass::AssignHouses()
 			}
 		}
 		NodeNameType * const node = NodeNameType::Array.Items[pick];
-		if (pick < 8) {
+		if (!Fixes::Enabled || pick < 8) { // FIX AssignHousesTakenBound (as above)
 			taken[pick] = true;
 		}
 		HouseClass * const house = new HouseClass(HouseTypeClass::ArrayItems[node->Country]); // 0x7C8E17, 0x4F54A0; +0x4B

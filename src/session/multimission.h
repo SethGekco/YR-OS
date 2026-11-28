@@ -32,8 +32,8 @@ public:
 	// Digest", TournamentMap set, 2 and 4 players, no CDs. The CD list is
 	// emptied (slot 3) before anything is added. Named by behavior.
 	//
-	// The original's strcpy and strcat of the file name are unbounded;
-	// here they stop at the field's end (a deliberate cut).
+	// The strcpy and strcat of the file name are unbounded, as in the
+	// executable (see FIX MultiMissionFileNameBound).
 	MultiMission(CCINIClass & ini, char const * section);
 
 	// (?) A map of its own (a .YRM found on disk, the random map): the
@@ -62,11 +62,10 @@ public:
 	// "\n[" after it), or when no part holds "[Digest]". Named by
 	// behavior.
 	//
-	// Deliberate: a part's bytes past a short read are zeros here (the
-	// executable leaves what the allocator gave); a file size large
-	// enough to make a part negative counts as a failed allocation, and a
-	// failed allocation frees what was read (the original leaks the first
-	// part when the second cannot be had).
+	// A part's bytes past a short read are what the allocator gave (see
+	// FIX MapHeaderPartZeroed); a file size large enough to make a part
+	// negative counts as a failed allocation; the first part leaks when
+	// the second cannot be had (see FIX MapHeaderLeak).
 	static void Read_Map_Header(char const * file, WideChar * name, char * digest, char * modes,
 		bool * official, int * minPlayers, int * maxPlayers);
 
@@ -85,8 +84,9 @@ public:
 
 	// (?) The map's description: the first 43 characters of `text`
 	// (wcsncpy of 0x2C, the last one cleared), or for null the string
-	// table's MSG:NoDescription (wcscpy; a deliberate guard cuts a longer
-	// text at the field's end). Named by behavior.
+	// table's MSG:NoDescription (wcscpy, unbounded: a longer text runs on
+	// into FileName; see FIX MultiMissionDescriptionBound). Named by
+	// behavior.
 	void Set_Description(WideChar const * text);
 
 	// (?) The map's digest text: the first 31 characters of `digest`

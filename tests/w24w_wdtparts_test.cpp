@@ -38,6 +38,22 @@
 #include <string>
 #include <vector>
 
+// A shape file of no frames (8 bytes: no size, 0 frames) for the stand-in
+// overlay animations: the executable reads a missing file's frame count
+// through null (FIX MSShapeAnimNoShape); the file is read whole and
+// removed again.
+static MSOverlayAnim * NoFramesOverlay()
+{
+	unsigned char const bytes[8] = {};
+	if (std::FILE * const file = std::fopen("none.shp", "wb")) {
+		std::fwrite(bytes, 1, sizeof bytes, file);
+		std::fclose(file);
+	}
+	MSOverlayAnim * const anim = new MSOverlayAnim(Wstring("none.shp"), 0, 0, nullptr, 0, nullptr, true, 0, false);
+	std::remove("none.shp");
+	return anim;
+}
+
 using WorldDominationTour::GameOption;
 using WorldDominationTour::SelectionLayout;
 using WorldDominationTour::Territory;
@@ -139,7 +155,7 @@ void TestTerritory(MSEngine & engine)
 		territory.Show_Owner(1, &engine, 0);     // 0x76FD40
 		territory.Show_Highlight(true, &engine); // 0x76FEB0
 
-		auto * const overlay = new MSOverlayAnim(Wstring("none.shp"), 0, 0, nullptr, 0, nullptr, true, 0, false);
+		auto * const overlay = NoFramesOverlay();
 		territory.Overlay = overlay;
 		int const owners[] = {1, 2, 3};
 		unsigned const frames[] = {3, 2, 1};
@@ -156,7 +172,7 @@ void TestTerritory(MSEngine & engine)
 		territory.Show_Owner(4, &engine, 0);
 		Check("owner 4: hidden", !overlay->Visible);
 
-		auto * const highlight = new MSOverlayAnim(Wstring("none.shp"), 0, 0, nullptr, 0, nullptr, true, 0, false);
+		auto * const highlight = NoFramesOverlay();
 		territory.Highlight = highlight;
 		territory.Show_Highlight(true, &engine); // not on the engine: no wait
 		Check("highlight: shown", highlight->Visible);

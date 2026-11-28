@@ -28,6 +28,7 @@
 #include "infantry/infantryclass.h"
 #include "lighting/lightsourceclass.h"
 #include "object/pointerexpirednotification.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
 #include "super/superclass.h"
@@ -695,9 +696,9 @@ void Test_PlaceHoverPad(World & world)
 		Check("hover pad: of the pad type, for the owner", made != nullptr && made->Type == &pad && made->Owner == &owner.House);
 	}
 	world.Rules.PadAircraft.Clear();
-	{
-		// An empty list makes nothing (the executable reads its first
-		// entry regardless).
+	if constexpr (Fixes::Enabled) {
+		// An empty list makes nothing under FIX PadAircraftEmptyList (the
+		// executable reads its first entry regardless).
 		Placed building;
 		Stand(building, type, owner.House);
 		building.BuildingClass::Place(false);

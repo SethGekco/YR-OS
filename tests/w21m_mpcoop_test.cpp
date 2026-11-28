@@ -21,6 +21,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/postmessage.h"
 #include "platform/window.h"
+#include "runtime/fixes.h"
 #include "session/multimission.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -155,7 +156,11 @@ void TestSlot46()
 	Check("slot 46: no campaign", mode.vt_entry_B8() == 0);
 	CoopCampaignClass campaign;
 	mode.Campaign = &campaign;
-	Check("slot 46: not set", mode.vt_entry_B8() == 0);
+	// A campaign not set: the executable compares two stack words it never
+	// wrote; with the fix 0.
+	if constexpr (Fixes::Enabled) {
+		Check("slot 46: not set (fix)", mode.vt_entry_B8() == 0);
+	}
 	campaign.IsSet = true;
 	campaign.CampaignIndex = 3;
 	campaign.MapCount = 4;
@@ -247,11 +252,16 @@ void TestCampaignOfChosenMap()
 	std::strcpy(second.FileName, "coop_a");
 	session.Config.ScenarioIndex = 1;
 	Check("campaign of map: too short", MPCooperativeClass::CampaignOfChosenMap() == -1);
-	// Only the first map of a campaign counts; a campaign without a list
-	// is passed (deliberate guard).
+	// Only the first map of a campaign counts.
 	std::strcpy(second.FileName, "coop_b3");
-	entries[0].Maps = nullptr;
 	Check("campaign of map: third name", MPCooperativeClass::CampaignOfChosenMap() == 1);
+	// A campaign without a list: the executable reads its names through
+	// null; with the fix it is passed over.
+	if constexpr (Fixes::Enabled) {
+		entries[0].Maps = nullptr;
+		Check("campaign of map: a campaign without a list passed over (fix)",
+			MPCooperativeClass::CampaignOfChosenMap() == 1);
+	}
 	// No campaigns: -1.
 	list.Count = 0;
 	Check("campaign of map: none", MPCooperativeClass::CampaignOfChosenMap() == -1);

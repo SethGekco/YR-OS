@@ -39,6 +39,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "theme/themeclass.h"
 #include "ui/ui.h"
@@ -420,8 +421,11 @@ void TestLegalScreen()
 	DSurface::Hidden = &hidden;
 	clockNow = 1234;
 	Game::LegalScreenEnds = 0;
-	Game::Show_Legal_Screen();
-	Check("legal: without a palette, the end 5,000 ahead", Game::LegalScreenEnds == 6234);
+	if constexpr (Fixes::Enabled) {
+		// No font here: the executable reads the null font's line height.
+		Game::Show_Legal_Screen();
+		Check("legal: without a palette, the end 5,000 ahead (fix)", Game::LegalScreenEnds == 6234);
+	}
 	DSurface::Hidden = savedHidden;
 	Platform::ClientRectHandler = nullptr;
 	Game::AudioGetTimeCallback = savedClock;

@@ -247,7 +247,7 @@ inline constexpr int g_886fa4 = 0; // gamemd 0x40da20
 inline constexpr int g_886fa8 = 640; // gamemd 0x40da20
 // 0x886fac: also declared in src/audio/vocclass.cpp, src/radar/radarclass.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalobjects.cpp, src/tactical/tacticalposition.cpp, src/tactical/tacticaltimer.cpp
 inline constexpr int g_886fac = 400; // gamemd 0x40da20
-// 0x886fb0 DSurface::WindowBounds: YRpp declares RectangleStruct; also declared in src/game/videomode.cpp, src/game/winmain.cpp, src/graphics/surface.h, src/movie/movie.cpp, src/scenario/scenarioclass.cpp
+// 0x886fb0 DSurface::WindowBounds: YRpp declares RectangleStruct; also declared in src/game/videomode.cpp, src/game/winmain.cpp, src/graphics/surface.h, src/movie/movie.cpp, src/scenario/scenarioclass.cpp, src/shell/mainwindow.cpp
 inline constexpr int DSurface_WindowBounds = 0; // gamemd 0x40da50
 // 0x886fb4
 inline constexpr int g_886fb4 = 0; // gamemd 0x40da50

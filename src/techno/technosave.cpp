@@ -4,6 +4,7 @@
 
 #include "techno/technoclass.h"
 
+#include "runtime/fixes.h"
 #include "game/globals.h"
 #include "runtime/crc.h"
 #include "session/sessionclass.h"
@@ -530,7 +531,16 @@ void TechnoClass::Unpack_Image(unsigned char const * image)
 		return;
 	}
 	Techno_Fields(*this, ImageField<false>{image});
-	FiringRadBeam = nullptr; // deliberate guard, see the declaration
+	if constexpr (Fixes::Enabled) {
+		// FIX LoadStaleRadBeam: the executable takes back FiringRadBeam
+		// (+0x510) as the saving game wrote it (it is not handed to the
+		// swizzle manager), a stale pointer C++ cannot reproduce (the
+		// default takes the image's word back as the pointer); this takes
+		// it back as null.
+		FiringRadBeam = nullptr;
+	} else {
+		FiringRadBeam = TriggerImage::FromId<RadBeam>(TriggerImage::Get32(image, 0x510));
+	}
 }
 
 // gamemd 0x70C270 TechnoClass::ComputeCRC(CRCEngine &) const

@@ -8,6 +8,7 @@
 #include "file/filestraw.h"
 #include "graphics/surface.h"
 #include "platform/wcsicmp.h"
+#include "runtime/fixes.h"
 #include "runtime/straw.h"
 #include "text/strtrim.h"
 
@@ -234,11 +235,26 @@ void ReadDuration(WideChar * value, SubTitle * line)
 	}
 }
 
-// "r:g:b", each by wcstoul in base 10. Deliberate guard: a value without
-// its two ':' reads the missing parts as 0 here; the original writes the
-// terminator through the null wcschr answer.
+// "r:g:b", each by wcstoul in base 10 (only each answer's low byte kept,
+// as SetColor reads). Each ':' found (wcschr 0x7CA8C6) is cut, unchecked:
+// a value without its two ':' writes the terminator through the null
+// answer (a fault).
 void ReadColor(WideChar * value, SubTitle * line)
 {
+	if constexpr (!Fixes::Enabled) {
+		WideChar * const first = WideFind(value, ':');
+		*first = 0;
+		unsigned const red = WideToNumber(value, 10, true); // 0x7CBB76
+		WideChar * const green = first + 1;
+		WideChar * const second = WideFind(green, ':');
+		*second = 0;
+		unsigned const greenValue = WideToNumber(green, 10, true);
+		unsigned const blueValue = WideToNumber(second + 1, 10, true);
+		line->SetColor(static_cast<int>(red), static_cast<int>(greenValue), static_cast<int>(blueValue)); // 0x6C9940
+		return;
+	}
+	// FIX SubtitleColorColons (see ParseLine 0x6CA310): the parts missing
+	// are read as 0.
 	WideChar * const first = WideFind(value, ':');
 	WideChar * green = EmptyText;
 	if (first != nullptr) {
@@ -454,11 +470,14 @@ void MovieSubtitles::DrawLine(SubTitle const * line)
 		return;
 	}
 	Picture->FillRect(Drawn, 0); // slot 5
-	BitFont * const font = BitFont::Instance; // 0x89C4D0
-	// Deliberate guard: without a font nothing more is drawn (Drawn and
-	// Previous stay); the original calls the font's methods on null.
-	if (font == nullptr) {
-		return;
+	BitFont * const font = BitFont::Instance; // 0x89C4D0, used unchecked
+	if constexpr (Fixes::Enabled) {
+		// FIX SubtitleDrawNoFont: the executable calls the font's methods
+		// through a null BitFont::Instance (a fault); this draws nothing
+		// more (Drawn and Previous stay).
+		if (font == nullptr) {
+			return;
+		}
 	}
 	// The colour packed for the display (Drawing's shifts, 0x8A0DD0 ..
 	// 0x8A0DE4); x86 shifts count modulo 32.
@@ -538,10 +557,17 @@ bool SubtitleParser::ReadLine(Straw * input, WideChar * buffer, int max)
 // gamemd 0x6C9F10 SubtitleParser::FindMovie(const char *) (?)
 DynamicVectorClass<SubTitle *> * SubtitleParser::FindMovie(char const * name)
 {
-	// mbstowcs (0x7CC2AC) into 0x20 units. Deliberate: one more unit
-	// holds a terminator, so a name of 32 characters or more is compared
-	// by its first 32; the original compares on past the buffer.
-	WideChar wide[0x21] = {};
+	// mbstowcs (0x7CC2AC) into the 0x20 units on the stack: a name of 32
+	// characters or more is left unterminated and compared on past them.
+	WideChar wideAt[0x21];
+	WideChar * const wide = wideAt;
+	if constexpr (Fixes::Enabled) {
+		// FIX SubtitleMovieNameBound: the executable's 0x20 units hold no
+		// terminator for a name of 32 characters or more, which is compared
+		// on into the stack (garbage C++ cannot reproduce); this has one
+		// more unit, zeroed, so the first 32 are compared.
+		std::memset(wideAt, 0, sizeof(wideAt));
+	}
 	NarrowToWide(wide, name, 0x20);
 
 	// The entry's first line.
@@ -610,11 +636,19 @@ DynamicVectorClass<SubTitle *> * SubtitleParser::FindMovie(char const * name)
 				done = true;
 			}
 		}
-		// Deliberate: the end of the input ends the entry. The original
-		// stores the read's end flag where nothing reads it and reads on
-		// forever when the entry has no EndMovie.
-		if (done || end) {
+		// The read's end flag is not looked at (the executable reads the
+		// line in line and keeps no flag): an entry without EndMovie reads
+		// empty lines on forever.
+		if (done) {
 			break;
+		}
+		if constexpr (Fixes::Enabled) {
+			// FIX SubtitleEntryNoEnd: the executable reads on forever at the
+			// end of the input when the entry has no EndMovie (the game
+			// hangs); this ends the entry there.
+			if (end) {
+				break;
+			}
 		}
 	}
 	if (lines->Count == 0) {
@@ -627,6 +661,9 @@ DynamicVectorClass<SubTitle *> * SubtitleParser::FindMovie(char const * name)
 // gamemd 0x6CA310 SubtitleParser::ParseLine(wchar_t *, SubTitle *) (?)
 bool SubtitleParser::ParseLine(WideChar * text, SubTitle * line)
 {
+	// FIX SubtitleColorColons: the executable's Color reader (0x6CA730)
+	// writes the terminator through wcschr's null answer for a value
+	// without its two ':' (a fault); this reads the missing parts as 0.
 	WideChar * key = text;
 	WideChar * equals = WideFind(key, '=');
 	for (;;) {
@@ -687,10 +724,25 @@ unsigned SubtitleParser::ParseTime(WideChar const * text)
 	WideChar copy[12];
 	WideCopyN(copy, text, 12); // 0x7CA422
 	copy[11] = 0;
-	// Each ':' cut and the part before it read (wcstoul, base 10).
-	// Deliberate guard: a time with fewer than three ':' reads the missing
-	// parts as 0; the original writes the terminator through the null
-	// wcschr answer.
+	// Each ':' cut and the part before it read (wcstoul, base 10), the
+	// three ':' unchecked: a time with fewer writes the terminator through
+	// wcschr's null answer (a fault).
+	if constexpr (!Fixes::Enabled) {
+		WideChar * const first = WideFind(copy, ':'); // 0x7CA8C6
+		*first = 0;
+		unsigned const hours = WideToNumber(copy, 10, true); // 0x7CBB76
+		WideChar * const second = WideFind(first + 1, ':');
+		*second = 0;
+		unsigned const minutes = WideToNumber(first + 1, 10, true);
+		WideChar * const third = WideFind(second + 1, ':');
+		*third = 0;
+		unsigned const seconds = WideToNumber(second + 1, 10, true);
+		unsigned const hundredths = WideToNumber(third + 1, 10, true);
+		return ((hours * 60 + minutes) * 60 + seconds) * 60 + hundredths * 60 / 100;
+	}
+	// FIX SubtitleTimeColons: the executable writes the terminator through
+	// wcschr's null answer for a time with fewer than three ':' (a fault);
+	// this reads the missing parts as 0.
 	unsigned parts[4] = {0, 0, 0, 0};
 	WideChar * at = copy;
 	for (int i = 0; i < 4 && at != nullptr; ++i) {

@@ -165,9 +165,9 @@ public:
 	// cell: found, the owner's ArchiveTarget becomes that cell, the
 	// manager turns PackingUp with no further scan planned and the slaves
 	// guard; none, nothing changes. Any other owner queues Guard and the
-	// manager turns Ready, its last scan now. Deliberate guard: without an
-	// owner (the original queues the mission through null) only the
-	// manager's state and last scan change. Named by behavior; a slave
+	// manager turns Ready, its last scan now. Without an owner the mission
+	// is queued through null (see FIX SlaveRelocateNoOwner, which changes
+	// only the manager's state and last scan). Named by behavior; a slave
 	// miner's base being sold (BuildingClass::Mission_Selling) calls it.
 	void Relocate();
 

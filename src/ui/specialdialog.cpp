@@ -15,6 +15,7 @@
 #include "platform/dialogcontrol.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/netsharelobby.h"
@@ -60,11 +61,11 @@ void Queue_Destruct()
 	EventClass::OutList.Add(event); // 0xA802C8; the time from timeGetTime (0x7E1530)
 }
 
-// The input manager's message pump; deliberate guard: none, nothing (the
-// executable calls through it).
+// The input manager's message pump, unchecked (see FIX
+// UIFocusNoInputManager).
 void Pump()
 {
-	if (InputManagerClass::Instance != nullptr) { // 0x87F770
+	if (!Fixes::Enabled || InputManagerClass::Instance != nullptr) { // 0x87F770
 		InputManagerClass::Instance->DoSomething(); // 0x54F720
 	}
 }
@@ -120,7 +121,10 @@ void Game::ShowSpecialDialog()
 	}
 	ScenarioClass::PauseGame(); // 0x683EB0
 	WWMouseClass * const mouse = WWMouseClass::Instance; // 0x887640
-	if (mouse != nullptr) {
+	// FIX SpecialDialogNoMouse: the executable calls the mouse (slots 5, 10,
+	// 4, then 3 and 6) unchecked, through null without one; this skips the
+	// mouse steps then.
+	if (!Fixes::Enabled || mouse != nullptr) {
 		mouse->ReleaseMouse(); // slot 5
 		while (mouse->GetRefCount() != 0) { // slot 10
 			mouse->ShowCursor(); // slot 4
@@ -212,10 +216,13 @@ void Game::ShowSpecialDialog()
 			break;
 
 		default:
-			// Deliberate change: the executable loops on a value above 9
-			// forever; here the loop ends, SpecialDialog as it was.
-			more = false;
-			clear = false;
+			// FIX SpecialDialogUnknownValue: the executable loops on a
+			// value above 9 forever (nothing changes it); this ends the
+			// loop, SpecialDialog as it was.
+			if constexpr (Fixes::Enabled) {
+				more = false;
+				clear = false;
+			}
 			break;
 		}
 		if (SpecialDialog == 0) {
@@ -227,7 +234,7 @@ void Game::ShowSpecialDialog()
 	}
 
 	Platform::Update_Window(hWnd); // 0xB73550; 0x7E146C
-	if (mouse != nullptr) {
+	if (!Fixes::Enabled || mouse != nullptr) { // (see FIX SpecialDialogNoMouse)
 		if (ScenarioClass::Instance->UserInputLocked) { // 0xA8B230, +0x35A2
 			mouse->HideCursor(); // slot 3
 		}
@@ -284,8 +291,10 @@ std::intptr_t RestateDialog::Procedure(void * dialog, unsigned message, std::uin
 		if (Platform::Get_Dialog_Control_Id(reinterpret_cast<void *>(lParam)) == 0x423 // 0x7E13B4
 			&& (static_cast<std::uint32_t>(wParam) >> 16) == 0) {
 			auto * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474
-			// Deliberate guard: the executable stores through it unchecked.
-			if (answer != nullptr) {
+			// FIX RestateAnswerNull: the executable stores through the
+			// dialog's value unchecked, through null for a dialog without
+			// one; this stores nothing then.
+			if (!Fixes::Enabled || answer != nullptr) {
 				*answer = 0x423;
 			}
 		}

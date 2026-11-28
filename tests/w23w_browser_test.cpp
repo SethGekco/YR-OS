@@ -40,6 +40,7 @@
 #include "platform/registry.h"
 #include "platform/tempfile.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/structures.h"
 #include "session/sessionclass.h"
@@ -50,6 +51,7 @@
 #include "wol/waitdialog.h"
 #include "w19l_callbackprobe.h"
 #include "w19n_fakechat.h"
+#include "w24u_b_standins.h" // an input manager (FIX UIFocusNoInputManager)
 
 #include <cstdint>
 #include <cstdio>
@@ -145,6 +147,11 @@ struct FakeBrowser final : IWOLBrowser
 	{
 		Log.push_back("unsink");
 		Removed = sink;
+		return 0;
+	}
+	long Hide() override
+	{
+		Log.push_back("hide");
 		return 0;
 	}
 	long Show() override
@@ -397,12 +404,18 @@ void TestShowTopic()
 		&& component.Log == std::vector<std::string>{"navigate Html\\frame.htm 0 (null)"});
 	component.NavigateAnswer = 0;
 
-	// Deliberate change: the value's name is the topic's first 63
-	// characters.
+	// FIX WebBrowserTopicBound: the value's name is the topic's first 63
+	// characters (the executable's strcpy overruns its 64 bytes). Without
+	// the fixes the URL is set here directly so the cases below see it.
 	component.Log.clear();
-	std::string const longTopic(70, 'T');
-	Set_String(UrlKey, std::string(63, 'T').c_str(), "http://long");
-	Check("topic: cut at 63", browser.Show_Topic(longTopic.c_str()) && Narrow(browser.Url) == "http://long");
+	if constexpr (Fixes::Enabled) {
+		std::string const longTopic(70, 'T');
+		Set_String(UrlKey, std::string(63, 'T').c_str(), "http://long");
+		Check("topic: cut at 63", browser.Show_Topic(longTopic.c_str()) && Narrow(browser.Url) == "http://long");
+	} else {
+		Set_String(UrlKey, "Long", "http://long");
+		Check("topic: a long URL", browser.Show_Topic("Long") && Narrow(browser.Url) == "http://long");
+	}
 
 	// No component: the value "<topic>X" to the external viewer, its answer
 	// the answer; the URL untouched.
@@ -481,8 +494,11 @@ void TestLogin()
 			Platform::RegistryDword, &options, 4);
 		chat.Nicks.clear();
 		chat.Locales.clear();
-		// A unit above 0xFF ends the narrowed text there.
-		Check("login: bit 1 set", browser.On_Login(u"Ace\u0100x", u"pw") == 0 && chat.Nicks.empty()
+		// A unit above 0xFF ends the narrowed text there (left
+		// unterminated by the executable, FIX WebBrowserLoginNameBound: a
+		// plain name in the default build).
+		char16_t const * const ace = Fixes::Enabled ? u"Ace\u0100x" : u"Ace";
+		Check("login: bit 1 set", browser.On_Login(ace, u"pw") == 0 && chat.Nicks.empty()
 			&& chat.Locales.empty() && !Exists("RA2MD.INI"));
 		Check("login: narrowed", InitialValues::g_b73e40 == "Ace" && InitialValues::g_b7778c == "pw");
 	}

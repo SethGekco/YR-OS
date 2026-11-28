@@ -5,6 +5,7 @@
 
 #include "file/fileclass.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 
 #include <cstddef>
 #include <cstring>
@@ -133,13 +134,15 @@ bool AnimFile::IsValid() const
 		|| Header.PixelType != 0) {
 		return false;
 	}
-	// Deliberate change: the original walks PageCount entries (up to
-	// 0xFFFF) and so reads past the 256 of the table; more than 256 is
-	// refused here.
-	if (Header.PageCount > 256) {
-		return false;
+	if constexpr (Fixes::Enabled) {
+		// FIX AnimPageCountBound: the executable walks PageCount entries
+		// (up to 0xFFFF) and so reads past the 256 of the table (C++
+		// cannot reproduce what follows it); this refuses more than 256.
+		if (Header.PageCount > 256) {
+			return false;
+		}
 	}
-	for (int i = 0; i < Header.PageCount; ++i) {
+	for (int i = 0; i < Header.PageCount; ++i) { // unbounded
 		if (Pages[i].RecordCount > 0x100) {
 			return false;
 		}
@@ -178,10 +181,13 @@ unsigned char * AnimFile::GetPalette()
 // gamemd 0x426DD0 AnimFile::PageSize(int) const (?)
 int AnimFile::PageSize(int page) const
 {
-	// Deliberate change: a page outside the table (unchecked in the
-	// original) has no size.
-	if (page < 0 || page >= 256) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX AnimPageSizeBound: the executable reads a page outside the
+		// table unchecked (C++ cannot reproduce what lies around it); this
+		// answers 0 for it.
+		if (page < 0 || page >= 256) {
+			return 0;
+		}
 	}
 	return Pages[page].ByteCount + 8 + Pages[page].RecordCount * 2;
 }
@@ -193,18 +199,25 @@ bool AnimFile::LoadPage(int page)
 		return false;
 	}
 	if (CurrentPage != page) { // +0xE18
-		// Deliberate change: a page outside the table (unchecked in the
-		// original) is not read.
-		if (page < 0 || page >= 256) {
-			return false;
+		if constexpr (Fixes::Enabled) {
+			// FIX AnimLoadPageBound: the executable takes a page outside
+			// the table's size unchecked (C++ cannot reproduce what lies
+			// around the table); this reads no such page.
+			if (page < 0 || page >= 256) {
+				return false;
+			}
 		}
 		CurrentPage = page;
 		File->Seek(page * 0x10000 + FirstPageOffset, FileSeekMode::Set); // slot 10
 		int const size = PageSize(page); // inline
-		// Deliberate change: a page larger than the buffer (up to 0x10206
-		// bytes; the original reads it all) is read to the buffer's end
-		// and so comes up short.
-		int const fits = size < PageBufferSize ? size : PageBufferSize;
+		int fits = size;
+		if constexpr (Fixes::Enabled) {
+			// FIX AnimPageBufferBound: the executable reads a page larger
+			// than the buffer (up to 0x10206 bytes) whole, past the
+			// buffer's end; this reads to the buffer's end, so the read
+			// comes up short.
+			fits = size < PageBufferSize ? size : PageBufferSize;
+		}
 		if (File->ReadBytes(PageBuffer, fits) != size) { // slot 9
 			return false;
 		}
@@ -234,11 +247,15 @@ BSurface * AnimFile::GetFrame(int frame)
 	}
 	// The walk below steps one frame at a time, wrapping past FrameCount to
 	// 0, so it reaches only 0 to FrameCount (or 0 alone when that is
-	// below 0). Deliberate change: the original spins forever for any other
-	// frame; here the surface is answered as it is.
-	int const last = Header.FrameCount > 0 ? Header.FrameCount : 0;
-	if (frame < 0 || frame > last) {
-		return Surface;
+	// below 0): for any other frame it walks forever.
+	if constexpr (Fixes::Enabled) {
+		// FIX AnimFrameUnreachable: the executable walks forever (the
+		// game hangs) for a frame the walk never reaches; this answers the
+		// surface as it is then.
+		int const last = Header.FrameCount > 0 ? Header.FrameCount : 0;
+		if (frame < 0 || frame > last) {
+			return Surface;
+		}
 	}
 	unsigned char * const pixels = static_cast<unsigned char *>(Surface->Lock(0, 0)); // slot 23
 	int const height = Surface->GetHeight(); // slot 32
@@ -264,9 +281,14 @@ BSurface * AnimFile::GetFrame(int frame)
 					CurrentPage = page;
 					File->Seek(page * 0x10000 + FirstPageOffset, FileSeekMode::Set); // slot 10
 					int const size = PageSize(page);
-					// Deliberate change: no further than the buffer's end
-					// (see LoadPage).
-					File->ReadBytes(PageBuffer, size < PageBufferSize ? size : PageBufferSize); // slot 9
+					int fits = size;
+					if constexpr (Fixes::Enabled) {
+						// FIX AnimFramePageBound: the executable reads a page
+						// larger than the buffer whole, past the buffer's end
+						// (as LoadPage); this reads to the buffer's end.
+						fits = size < PageBufferSize ? size : PageBufferSize;
+					}
+					File->ReadBytes(PageBuffer, fits); // slot 9
 				}
 				// The record: past the 8 bytes, the sizes and the records
 				// before it, and its own first 2 bytes.
@@ -286,9 +308,15 @@ BSurface * AnimFile::GetFrame(int frame)
 					size -= 2;
 				}
 				// (The original's null test of the record's address never
-				// fails.) Deliberate change: a record that runs past the
-				// buffer (read unchecked in the original) is not decoded.
-				if (offset + size <= static_cast<std::size_t>(PageBufferSize)) {
+				// fails.)
+				bool decode = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX AnimRecordPastBuffer: the executable decodes a
+					// record that runs past the page buffer (read unchecked);
+					// this decodes no such record.
+					decode = offset + size <= static_cast<std::size_t>(PageBufferSize);
+				}
+				if (decode) {
 					DecodeFrame(PageBuffer + offset, size, pixels, bytes); // 0x4270D0
 				}
 			}
@@ -296,7 +324,9 @@ BSurface * AnimFile::GetFrame(int frame)
 		if (CurrentFrame > Header.FrameCount) { // +0xCC
 			CurrentFrame = 0;
 		}
-	} while (CurrentFrame != frame);
+		// Read as volatile: for a frame the walk never reaches the
+		// executable spins here forever, with or without work in the laps.
+	} while (*static_cast<int volatile *>(&CurrentFrame) != frame);
 	Surface->Unlock(); // slot 24
 	return Surface; // +0xE0C
 }
@@ -324,22 +354,31 @@ bool AnimFile::DecodeFrame(unsigned char const * data, int size, unsigned char *
 	if (format != 1 || length < 3 || in[length - 3] != 0x80 || in[length - 2] != 0 || in[length - 1] != 0) {
 		return false;
 	}
-	// Deliberate change: the original reads and writes unchecked; an
-	// operation that would read past the record or write past the picture
-	// stops the decode with false (what came before it stays).
+	// The executable reads the record and writes the picture unchecked,
+	// until the end word (the trailer checked above ends a well-formed
+	// stream).
+	bool bounded = false;
+	if constexpr (Fixes::Enabled) {
+		// FIX AnimDecodeBound: the executable reads past the record and
+		// writes past the picture when the stream says so (C++ cannot
+		// reproduce what lies there); this stops the decode with false at
+		// such an operation (what came before it stays).
+		bounded = true;
+	}
 	std::size_t const end = static_cast<std::size_t>(length);
 	std::size_t at = 0;
 	std::size_t out = 0; // may pass destSize through skips
-	auto const fits = [&](std::size_t count) { return out <= destSize && count <= destSize - out; };
+	auto const fits = [&](std::size_t count) { return !bounded || (out <= destSize && count <= destSize - out); };
+	auto const readable = [&](std::size_t count) { return !bounded || (at <= end && count <= end - at); };
 	for (;;) {
-		if (at >= end) {
+		if (!readable(1)) {
 			return false;
 		}
 		signed char const op = static_cast<signed char>(in[at++]);
 		if (op > 0) {
 			// 1 to 0x7F: that many bytes from the record.
 			std::size_t const count = static_cast<std::size_t>(op);
-			if (count > end - at || !fits(count)) {
+			if (!readable(count) || !fits(count)) {
 				return false;
 			}
 			std::memcpy(dest + out, in + at, count);
@@ -347,7 +386,7 @@ bool AnimFile::DecodeFrame(unsigned char const * data, int size, unsigned char *
 			out += count;
 		} else if (op == 0) {
 			// 0, count, value: a run.
-			if (2 > end - at) {
+			if (!readable(2)) {
 				return false;
 			}
 			std::size_t const count = in[at];
@@ -363,7 +402,7 @@ bool AnimFile::DecodeFrame(unsigned char const * data, int size, unsigned char *
 			out += static_cast<unsigned char>(op) - 0x80u;
 		} else {
 			// 0x80, then a 16-bit word.
-			if (2 > end - at) {
+			if (!readable(2)) {
 				return false;
 			}
 			unsigned const word = Read16(in + at);
@@ -377,7 +416,7 @@ bool AnimFile::DecodeFrame(unsigned char const * data, int size, unsigned char *
 			} else if (word - 0x8000u >= 0x4000u) {
 				// 0xC000 to 0xFFFF: a run of word - 0xC000, then the value.
 				std::size_t const count = word - 0xC000u;
-				if (at >= end || !fits(count)) {
+				if (!readable(1) || !fits(count)) {
 					return false;
 				}
 				std::memset(dest + out, in[at++], count);
@@ -385,7 +424,7 @@ bool AnimFile::DecodeFrame(unsigned char const * data, int size, unsigned char *
 			} else {
 				// 0x8000 to 0xBFFF: word - 0x8000 bytes from the record.
 				std::size_t const count = word - 0x8000u;
-				if (count > end - at || !fits(count)) {
+				if (!readable(count) || !fits(count)) {
 					return false;
 				}
 				std::memcpy(dest + out, in + at, count);

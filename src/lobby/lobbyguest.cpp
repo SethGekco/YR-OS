@@ -12,6 +12,7 @@
 #include "platform/dialogcontrol.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
@@ -278,10 +279,16 @@ std::intptr_t NetShare::Guest_Lobby_Proc(void * dialog, unsigned message, std::u
 			return 0;
 		}
 		// The coordinates unsigned (LOWORD, HIWORD), the point taken from
-		// the window's corner. Deliberate: zero when GetWindowRect fails
-		// (the executable reads the stack).
+		// the window's corner; the rectangle is left as the stack had it
+		// when GetWindowRect fails.
+		// FIX LobbyGuestTipRect: the executable reads the stack's words as
+		// the window's corner when GetWindowRect fails (garbage C++ cannot
+		// reproduce); this takes the corner as 0, 0 then.
 		auto const packed = static_cast<std::uint32_t>(lParam);
-		LTRBStruct rect{};
+		LTRBStruct rect;
+		if constexpr (Fixes::Enabled) {
+			rect = LTRBStruct{};
+		}
 		Platform::Get_Window_Rect(dialog, &rect); // 0x7E13BC
 		Point2D const point{static_cast<int>(packed & 0xFFFF) - rect.Left, static_cast<int>(packed >> 16) - rect.Top};
 		WideChar const * text = u""; // 0x887734

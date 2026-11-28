@@ -9,6 +9,7 @@
 // back) and nothing is heard. What each kind leaves is listed in
 // w15a_launchprobe.h.
 #include "w10a_world.h"
+#include "runtime/fixes.h"
 #include "w12a_typerules.h"
 #include "w15a_launchprobe.h"
 
@@ -219,13 +220,16 @@ void TestNuke(World & world)
 	Check("nuke: the tech tree rechecked all the same, the computer's", house.RecheckTechTree
 		&& Unsorted::CurrentSWType == 99);
 
-	// A one-time missile without a NukePayload weapon: nothing fired (the
-	// deliberate change), the tech tree rechecked.
-	nuke.Super.IsOneTime = true;
-	house.RecheckTechTree = false;
-	nuke.Super.Launch(CellStruct{6, 4}, false);
-	Check("nuke: one-time, no NukePayload: nothing", Is(house.NukeTarget, -9, -9) && first.FiringSWType == -1
-		&& house.RecheckTechTree);
+	// A one-time missile without a NukePayload weapon: nothing fired (FIX
+	// NukePayloadMissing; the executable reads before the weapon list),
+	// the tech tree rechecked.
+	if constexpr (Fixes::Enabled) {
+		nuke.Super.IsOneTime = true;
+		house.RecheckTechTree = false;
+		nuke.Super.Launch(CellStruct{6, 4}, false);
+		Check("nuke: one-time, no NukePayload: nothing (FIX)", Is(house.NukeTarget, -9, -9) && first.FiringSWType == -1
+			&& house.RecheckTechTree);
+	}
 
 	house.Buildings.RemoveItem(house.Buildings.FindItemIndex(&first));
 	house.OwnedBuildingTypes.Decrement(3);
@@ -495,7 +499,11 @@ void TestDrops(World & world)
 	Check("paradrop: the Allies' list", drop(5, 0, true) == 2 && W15aLaunch::Planes().size() == 2
 		&& Unsorted::CurrentSWType == -1);
 	Check("paradrop: Yuri's list", drop(5, 2, false) == 3 && Unsorted::CurrentSWType == 99);
-	Check("paradrop: the Soviets', the counts not compared", drop(5, 1, false) == 4);
+	if constexpr (Fixes::Enabled) {
+		// FIX ParadropNumbersBound (the executable reads the numbers past
+		// their count).
+		Check("paradrop: the Soviets', the counts not compared (FIX)", drop(5, 1, false) == 4);
+	}
 	Check("paradrop: the American one whatever the side", drop(6, 2, false) == 1);
 	rules.YuriParaDropNum.RemoveItem(2);
 	Check("paradrop: Yuri's counts short: none", drop(5, 2, false) == 0 && W15aLaunch::Planes().empty());

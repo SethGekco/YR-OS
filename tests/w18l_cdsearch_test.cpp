@@ -14,6 +14,7 @@
 #include "file/cdfileclass.h"
 #include "platform/cd.h"
 #include "platform/findfile.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -92,16 +93,21 @@ void TestSetSearchPaths()
 	Check("refresh: found", !CDFileClass::RefreshSearchPaths());
 	Check("refresh: the list", Paths() == std::vector<std::string>{"D:sub\\", "D:\\x\\"});
 	Check("refresh: the raw path doubled", std::strcmp(CDFileClass::RawPath, ";D:sub;?:\\x;;D:sub;?:\\x") == 0);
-	// The raw path is cut at its 0x1FF characters (the change).
-	for (int i = 0; i < 8; ++i) {
-		CDFileClass::RefreshSearchPaths();
+	// The executable appends to the raw path and copies an entry into its
+	// stack buffer unbounded: only FIX CDSearchPathBound cuts them.
+	if constexpr (Fixes::Enabled) {
+		// FIX CDSearchPathBound (the raw path cut at its 0x1FF
+		// characters)
+		for (int i = 0; i < 8; ++i) {
+			CDFileClass::RefreshSearchPaths();
+		}
+		Check("refresh: cut", std::strlen(CDFileClass::RawPath) == 0x1FF);
+		// An entry is cut to 258 characters and given its '\\'.
+		CDFileClass::ClearSearchPaths();
+		std::string const longEntry = "D:" + std::string(300, 'y');
+		CDFileClass::SetSearchPaths(longEntry.c_str());
+		Check("long entry: cut", Paths().size() == 1 && Paths()[0].size() == 259 && Paths()[0].back() == '\\');
 	}
-	Check("refresh: cut", std::strlen(CDFileClass::RawPath) == 0x1FF);
-	// An entry is cut to 258 characters and given its '\\'.
-	CDFileClass::ClearSearchPaths();
-	std::string const longEntry = "D:" + std::string(300, 'y');
-	CDFileClass::SetSearchPaths(longEntry.c_str());
-	Check("long entry: cut", Paths().size() == 1 && Paths()[0].size() == 259 && Paths()[0].back() == '\\');
 
 	CDFileClass::ClearSearchPaths();
 	CDFileClass::RawPath[0] = '\0';

@@ -17,6 +17,7 @@
 #include "particle/particlesystemclass.h"
 #include "particle/particletypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "spawn/slavemanagerclass.h"
@@ -44,28 +45,38 @@ AnimClass * Animate(AnimTypeClass * type, CoordStruct const & where)
 
 // The InfantryVirus animation is made at `where`, the particle its type
 // spawns (SpawnsParticle) let out of the scenario's particle system at
-// `where`, and the animation deleted again (slot 8 with 1).
-// Deliberate change: the original reads the animation's type, the
-// particle type at that index and the particle system unchecked; without
-// an InfantryVirus type nothing is made here, and no particle comes out
-// for an index outside the list or without a particle system.
+// `where`, and the animation deleted again (slot 8 with 1). The
+// animation's type, the particle type at that index and the particle
+// system are read unchecked.
 void LetOutVirus(CoordStruct const & where)
 {
 	AnimTypeClass * const type = RulesClass::Instance->InfantryVirus; // 0x8871E0 +0xAC
-	if (type == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryVirusUnchecked (see ReceiveDamage: nothing without
+		// the type)
+		if (type == nullptr) {
+			return;
+		}
 	}
 	AnimClass * const anim = Animate(type, where);
-	if (anim == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		if (anim == nullptr) { // FIX InfantryVirusUnchecked
+			return;
+		}
 	}
 	int const index = anim->Type->SpawnsParticle; // +0xC8; +0x2CC
 	ParticleSystemClass * const system = static_cast<ParticleSystemClass *>(Game::ScenarioParticleSystem); // 0xA8ED78
-	if (system != nullptr && index >= 0 && index < ParticleTypeClass::Array.Count) {
+	bool spawn = true;
+	if constexpr (Fixes::Enabled) {
+		spawn = system != nullptr && index >= 0 && index < ParticleTypeClass::Array.Count; // FIX InfantryVirusUnchecked
+	}
+	if (spawn) {
 		CoordStruct const here = where;
 		system->SpawnParticle(ParticleTypeClass::Array.Items[index], &here); // 0xA83D9C; 0x62E430
 	}
-	delete anim;
+	if (anim != nullptr) {
+		delete anim;
+	}
 }
 
 // Whether a GroundType speed factor stops a walker: fcomp with 0.0
@@ -76,15 +87,17 @@ bool Unwalkable(float cost)
 }
 
 // The killer whose house colours the animation: the attacker read as a
-// techno (its Owner at +0x21C). Deliberate change: the original reads
-// +0x21C of any attacker; only a techno has that field, so another
-// attacker counts as none here (and the attacking house is used).
+// techno (its Owner at +0x21C), whatever it is.
 TechnoClass * AsKiller(ObjectClass * attacker)
 {
-	if (attacker != nullptr && (attacker->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
-		return static_cast<TechnoClass *>(attacker);
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryKillerNotTechno (see ReceiveDamage: another attacker
+		// counts as none)
+		if (attacker != nullptr && (attacker->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+			return nullptr;
+		}
 	}
-	return nullptr;
+	return static_cast<TechnoClass *>(attacker);
 }
 
 } // namespace
@@ -94,9 +107,15 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 	bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
 {
 	// A crawling soldier takes the warhead's prone share of a hit (fild,
-	// fmul, _ftol), at least 1. Deliberate change: the original reads
-	// ProneDamage through a null warhead; here the hit stays as it is.
-	if (Crawling && *damage > 0 && !ignoreDefenses && warhead != nullptr) { // +0x6DB
+	// fmul, _ftol), at least 1; the warhead read unchecked.
+	bool prone = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryNullWarhead: the executable reads ProneDamage and
+		// InfDeath through a null warhead (a fault); this leaves the hit as
+		// it is and takes death 0.
+		prone = warhead != nullptr;
+	}
+	if (Crawling && *damage > 0 && !ignoreDefenses && prone) { // +0x6DB
 		*damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(*damage), warhead->ProneDamage)); // +0xF8; 0x7C5F00
 		if (*damage < 1) {
 			*damage = 1;
@@ -209,11 +228,22 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			return false;
 		}
 
-		// Deliberate change: the original reads InfDeath through a null
-		// warhead; here that is death 0.
-		int death = warhead != nullptr ? warhead->InfDeath : 0; // +0x120
+		// InfDeath read unchecked (FIX InfantryNullWarhead: 0 for none).
+		int death = 0;
+		if constexpr (Fixes::Enabled) {
+			death = warhead != nullptr ? warhead->InfDeath : 0; // +0x120
+		} else {
+			death = warhead->InfDeath;
+		}
 		if (SequenceAnim == Sequence::Paradrop) { // +0x6C4
 			if (death == 8) {
+				// FIX InfantryVirusUnchecked: the executable makes the animation
+				// of a null InfantryVirus type and reads its type, the particle
+				// type at its SpawnsParticle index and the scenario's particle
+				// system unchecked (faults for a null type or system, a read
+				// outside the list for another index); this makes nothing
+				// without the type and lets no particle out for an index
+				// outside the list or without a particle system (LetOutVirus).
 				LetOutVirus(Location);
 			}
 			death = 3;
@@ -256,12 +286,17 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			Animate(rules.FlamingInfantry, Location); // +0xA0
 			return false;
 		case 5:
-			// The second animation type of the list (0x8B4154, item 1).
-			// Deliberate change: the original reads it unchecked; with
-			// fewer than two types nothing is made here.
-			if (AnimTypeClass::Array.Count > 1) {
-				Animate(AnimTypeClass::Array.Items[1], Location);
+			// The second animation type of the list (0x8B4154, item 1),
+			// read unchecked.
+			if constexpr (Fixes::Enabled) {
+				// FIX InfantryDeathAnimBound: the executable reads the second
+				// animation type with no look at the count (past the list
+				// with fewer than two); this makes nothing then.
+				if (AnimTypeClass::Array.Count <= 1) {
+					return false;
+				}
 			}
+			Animate(AnimTypeClass::Array.Items[1], Location);
 			return false;
 		case 6:
 			Animate(rules.InfantryHeadPop, Location); // +0xA4
@@ -272,6 +307,11 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 		case 8: {
 			AnimClass * const anim = Animate(rules.InfantryVirus, Location); // +0xAC
 			if (anim != nullptr) {
+				// FIX InfantryKillerNotTechno: the executable reads +0x21C of
+				// any attacker as its owner; only a techno has that field
+				// (another object's word there, or memory past a smaller one,
+				// cannot be reproduced); this counts another attacker as none
+				// (the attacking house is used; AsKiller).
 				if (TechnoClass * const killer = AsKiller(attacker)) {
 					anim->SetOwnerHouse(killer->Owner); // +0x21C; 0x424CA0
 				} else if (attackingHouse != nullptr) {
@@ -313,12 +353,18 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			if (mutant != nullptr) {
 				// The killer's house, else the attacking house; the
 				// mutant takes its colours (the colour scheme at the
-				// house's index, unchecked). Deliberate change: a killer
-				// without an owner is read through null in the original;
-				// here such a mutant keeps no house and no colours.
+				// house's index, unchecked); a killer's owner read unchecked.
 				TechnoClass * const killer = AsKiller(attacker);
 				HouseClass * const house = killer != nullptr ? killer->Owner : attackingHouse; // +0x21C
-				if (house != nullptr) {
+				bool coloured = killer != nullptr || house != nullptr;
+				if constexpr (Fixes::Enabled) {
+					// FIX InfantryMutantNullOwner: the executable reads the
+					// colour scheme index of a killer without an owner through
+					// null; this leaves such a mutant with no house and no
+					// colours.
+					coloured = house != nullptr;
+				}
+				if (coloured) {
 					mutant->SetOwnerHouse(house); // 0x424CA0
 					mutant->LightConvert = ColorScheme::Array.Items[house->ColorSchemeIndex]->LightConvert; // 0xB054D4; +0x16054; +0x30C; +0xD4
 				}

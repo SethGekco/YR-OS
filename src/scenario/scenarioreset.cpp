@@ -1,6 +1,7 @@
 #include "scenario/scenarioclass.h"
 
 #include "game/globals.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
@@ -162,11 +163,14 @@ void ScenarioClass::Set_Defaults()
 		WideChar const * const name = StringTable::LoadString("GUI:SkirmishGame", nullptr,
 			"D:\\ra2mdpost\\Scenario.CPP", 0x20A); // 0x734E60; 0x83D854, 0x83D838
 		ScenarioClass * const scenario = Instance; // 0xA8B230, not this
-		if (scenario != nullptr) {
-			// wcscpy (0x7CA489) into +0x1360, cut at the array's end here.
-			std::size_t const capacity = sizeof scenario->Name / sizeof scenario->Name[0];
+		// FIX ScenarioDefaultsSkirmishName: the executable copies the name
+		// (wcscpy 0x7CA489) into the Instance's Name unbounded and through
+		// the Instance unchecked (a fault without one); this copies nothing
+		// without an Instance and cuts the name at the array's end.
+		if (!Fixes::Enabled || scenario != nullptr) {
+			std::size_t const capacity = sizeof scenario->Name / sizeof scenario->Name[0]; // +0x1360
 			std::size_t n = 0;
-			while (n + 1 < capacity && name[n] != 0) {
+			while ((!Fixes::Enabled || n + 1 < capacity) && name[n] != 0) {
 				scenario->Name[n] = name[n];
 				++n;
 			}

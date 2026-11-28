@@ -26,6 +26,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
@@ -300,8 +301,12 @@ void TestIdsAndRowValues()
 	p1.StartPoint = 2;
 	Check("start: computer players' slots", RowStart(2) == 7 && RowStart(7) == 0);
 	Check("start: the placeholders -2", RowStart(3) == -2 && RowStart(4) == -2 && RowStart(5) == -2 && RowStart(6) == -2);
-	SessionClass::Instance.PlayerRowNodes[7] = nullptr;
-	Check("no node: -2 (deliberate)", RowColor(7) == -2 && RowStart(7) == -2);
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopRowColorNoNode, CoopRowStartNoNode: the executable reads
+		// a row without a node through null.
+		SessionClass::Instance.PlayerRowNodes[7] = nullptr;
+		Check("no node: -2 (fix)", RowColor(7) == -2 && RowStart(7) == -2);
+	}
 	StandardRows();
 }
 

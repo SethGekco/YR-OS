@@ -4,6 +4,7 @@
 
 #include "types/objecttypeclass.h"
 
+#include "runtime/fixes.h"
 #include "file/ccfileclass.h"
 #include "graphics/motlib.h"
 #include "graphics/voxlib.h"
@@ -40,11 +41,11 @@ void LoadPart(VoxelStruct & part, char const * imageFile, char const * format)
 	CCFileClass motion(fileName);
 	delete part.HVA;
 	part.HVA = new (std::nothrow) MotLib(&motion);
-	// Deliberate change: the original scales the motion without looking
-	// at it, a null pointer when the block could not be had; here a
-	// missing motion is not scaled. A motion that failed to read is
-	// scaled as in the original (it has no frames).
-	if (part.HVA != nullptr) {
+	// The motion is scaled without looking at it (through null when the
+	// block could not be had; see FIX VoxelMotionNoBlock in
+	// LoadTurretVoxels). A motion that failed to read is scaled too (it has
+	// no frames).
+	if (!Fixes::Enabled || part.HVA != nullptr) { // FIX VoxelMotionNoBlock
 		part.HVA->Scale(part.VXL->leaSectionTailer(0, 0)->HVAMultiplier);
 	}
 }
@@ -69,6 +70,9 @@ void ObjectTypeClass::LoadTurretVoxels()
 	if (!static_cast<TechnoTypeClass *>(this)->Turret) { // +0xCA1
 		return;
 	}
+	// FIX VoxelMotionNoBlock: the executable scales the new motion
+	// unchecked (through null when operator new fails); this does not
+	// scale a missing motion.
 	LoadPart(TurretVoxel, ImageFile, "%sTUR"); // +0xB8; +0x1F8
 	LoadPart(BarrelVoxel, ImageFile, "%sBARL"); // +0xC0
 }

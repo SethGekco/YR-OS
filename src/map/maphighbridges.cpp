@@ -31,6 +31,7 @@
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "radar/radarclass.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 
 namespace {
@@ -396,9 +397,14 @@ bool CollapseSpan(MapClass * map, bool concrete, CellStruct const * cell, int di
 		// The stretch on the screen, both ends at the first cell's level,
 		// with a margin of 64 pixels, joined to `rect` (the rectangle
 		// union in line, with its one-pixel overshoot).
-		// Deliberate: without a tactical view the rectangle is left alone
-		// (the original calls through the null pointer).
-		if (TacticalClass::Instance != nullptr) { // 0x887324
+		bool view = true; // TacticalClass::Instance (0x887324) used unchecked
+		if constexpr (Fixes::Enabled) {
+			// FIX HighBridgeNoView (noted at CollapseWoodBridgeSpan): the executable converts
+			// through TacticalClass::Instance unchecked (a fault without a view); this leaves the
+			// rectangle alone then.
+			view = TacticalClass::Instance != nullptr;
+		}
+		if (view) {
 			int const height = cursor->Level * MapClass::LevelHeight; // +0x11B; 0xABDE88
 			CoordStruct here{cell->X * 256 + 128, cell->Y * 256 + 128, height};
 			Point2D a{0, 0};
@@ -476,12 +482,15 @@ void CollapseNear(MapClass * map, bool concrete, CellStruct const * cell)
 		if ((flags & 0x80u) != 0) {
 			start = found->MapCoords; // +0x24
 		} else {
-			// Deliberate: an overlay cell without an owner starts nowhere
-			// (the original reads through the null pointer).
-			if (found->BridgeOwnerCell == nullptr) { // +0x2C
-				return;
+			if constexpr (Fixes::Enabled) {
+				// FIX HighBridgeNoOwner (noted at CollapseWoodBridgeNear): the executable reads the
+				// owner cell's coordinates through a null BridgeOwnerCell (a fault); this starts
+				// nowhere then.
+				if (found->BridgeOwnerCell == nullptr) { // +0x2C
+					return;
+				}
 			}
-			start = found->BridgeOwnerCell->MapCoords;
+			start = found->BridgeOwnerCell->MapCoords; // +0x2C, unchecked
 		}
 	} else {
 		// A laid-down bridge: past its body (at most four cells), then two
@@ -551,10 +560,12 @@ void CollapseNear(MapClass * map, bool concrete, CellStruct const * cell)
 					return;
 				}
 				if (area.X != 0 || area.Y != 0 || area.Width != 0 || area.Height != 0) {
-					// Deliberate: no tactical view, nothing to redraw.
-					if (TacticalClass::Instance != nullptr) { // 0x887324
-						TacticalClass::Instance->RegisterDirtyArea(area, false);
+					if constexpr (Fixes::Enabled) {
+						if (TacticalClass::Instance == nullptr) { // FIX HighBridgeNoView
+							return;
+						}
 					}
+					TacticalClass::Instance->RegisterDirtyArea(area, false); // 0x887324, unchecked
 				}
 				return;
 			}
@@ -590,10 +601,10 @@ bool DamageHigh(MapClass * map, bool concrete, CellStruct const * cell)
 
 	if (!overlay) {
 		// A bare middle piece. From the cell hit to the piece's centre
-		// cell (tile cell 4 along X, 2 along Y), a cell at a time.
-		// Deliberate change: the walk gives up after one turn of the map's
-		// width, where the original walks on for ever when it never meets
-		// that cell.
+		// cell (tile cell 4 along X, 2 along Y), a cell at a time. Quirk
+		// kept: the walk goes on for ever when it never meets that cell
+		// (FIX HighBridgeWalkBound gives up after one turn of the map's
+		// width).
 		unsigned char tileCell = static_cast<unsigned char>(at->SubTileIndex); // +0x11A
 		CellStruct coords = at->MapCoords;                              // +0x24
 		if (alongX) {
@@ -601,8 +612,13 @@ bool DamageHigh(MapClass * map, bool concrete, CellStruct const * cell)
 				return false;
 			}
 			for (int steps = 0; tileCell != 4; ++steps) {
-				if (steps >= 0x200) {
-					return false;
+				if constexpr (Fixes::Enabled) {
+					// FIX HighBridgeWalkBound (noted at DamageHighWoodBridge): the executable walks
+					// on for ever when the piece's centre cell never comes (a hang); this gives up
+					// after 0x200 cells.
+					if (steps >= 0x200) {
+						return false;
+					}
 				}
 				coords = Step(coords, tileCell >= 4 ? 0 : 4);
 				tileCell = static_cast<unsigned char>(MapClass::Instance.GetCellAt(coords)->SubTileIndex);
@@ -612,8 +628,10 @@ bool DamageHigh(MapClass * map, bool concrete, CellStruct const * cell)
 				return false;
 			}
 			for (int steps = 0; tileCell != 2; ++steps) {
-				if (steps >= 0x200) {
-					return false;
+				if constexpr (Fixes::Enabled) {
+					if (steps >= 0x200) { // FIX HighBridgeWalkBound
+						return false;
+					}
 				}
 				coords = Step(coords, tileCell >= 2 ? 6 : 2);
 				tileCell = static_cast<unsigned char>(MapClass::Instance.GetCellAt(coords)->SubTileIndex);
@@ -685,8 +703,10 @@ bool DamageHigh(MapClass * map, bool concrete, CellStruct const * cell)
 	CellClass * owner = at;
 	if ((at->Flags & static_cast<unsigned>(CellFlag::BridgeOwner)) == 0) { // 0x80
 		owner = at->BridgeOwnerCell; // +0x2C
-		if (owner == nullptr) {
-			return false; // deliberate: the original reads through the null pointer
+		if constexpr (Fixes::Enabled) {
+			if (owner == nullptr) { // FIX HighBridgeNoOwner (read through null)
+				return false;
+			}
 		}
 	}
 	int const frame = owner->OverlayData;        // +0x11E
@@ -754,6 +774,9 @@ bool DamageHigh(MapClass * map, bool concrete, CellStruct const * cell)
 // gamemd 0x570AE0 MapClass::CollapseWoodBridgeSpan(CellStruct const *, int, RectangleStruct *) (?)
 bool MapClass::CollapseWoodBridgeSpan(CellStruct const * cell, int direction, RectangleStruct * rect)
 {
+	// FIX HighBridgeNoView: in CollapseSpan, the executable converts through
+	// TacticalClass::Instance unchecked (a fault without a view); this leaves
+	// the rectangle alone then.
 	return CollapseSpan(this, false, cell, direction, rect);
 }
 
@@ -766,6 +789,9 @@ bool MapClass::CollapseBridgeSpan(CellStruct const * cell, int direction, Rectan
 // gamemd 0x571050 MapClass::CollapseWoodBridgeNear(CellStruct const *) (?)
 void MapClass::CollapseWoodBridgeNear(CellStruct const * cell)
 {
+	// FIX HighBridgeNoOwner: in CollapseNear, the executable reads the owner
+	// cell's coordinates through a null BridgeOwnerCell (a fault); this starts
+	// nowhere then.
 	CollapseNear(this, false, cell);
 }
 
@@ -778,6 +804,9 @@ void MapClass::CollapseBridgeNear(CellStruct const * cell)
 // gamemd 0x571490 MapClass::DamageHighWoodBridge(CellStruct const *) (?)
 bool MapClass::DamageHighWoodBridge(CellStruct const * cell)
 {
+	// FIX HighBridgeWalkBound: in DamageHigh, the executable walks on for ever
+	// when the piece's centre cell never comes (a hang); this gives up after
+	// 0x200 cells.
 	return DamageHigh(this, false, cell);
 }
 
@@ -917,9 +946,13 @@ void RepairSpan(MapClass * map, bool concrete, CellClass * start, int direction,
 		return;
 	}
 
-	// Deliberate: without a tactical view the rectangle is left alone
-	// (the original calls through the null pointer).
-	bool const view = rect != nullptr && TacticalClass::Instance != nullptr; // 0x887324
+	// TacticalClass::Instance (0x887324) is used unchecked.
+	bool view = rect != nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX HighBridgeNoView (converted through a null view): the
+		// rectangle is left alone without one.
+		view = view && TacticalClass::Instance != nullptr;
+	}
 	if (view) {
 		CoordStruct here{start->MapCoords.X * 256 + 128, start->MapCoords.Y * 256 + 128,
 			start->Level * MapClass::LevelHeight}; // 0xABDE88
@@ -1023,12 +1056,12 @@ void RepairAt(MapClass * map, bool concrete, CellStruct const & cell)
 		if ((flags & 0x80u) != 0) {
 			start = found->MapCoords;
 		} else {
-			// Deliberate: an overlay cell without an owner starts nowhere
-			// (the original reads through the null pointer).
-			if (found->BridgeOwnerCell == nullptr) { // +0x2C
-				return;
+			if constexpr (Fixes::Enabled) {
+				if (found->BridgeOwnerCell == nullptr) { // FIX HighBridgeNoOwner (read through null)
+					return;
+				}
 			}
-			start = found->BridgeOwnerCell->MapCoords;
+			start = found->BridgeOwnerCell->MapCoords; // +0x2C, unchecked
 		}
 	} else {
 		// A laid-down bridge: past its body (at most four cells), then two
@@ -1055,10 +1088,16 @@ void RepairAt(MapClass * map, bool concrete, CellStruct const & cell)
 	int const set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
 	bool relink = false;
 	DynamicVectorClass<CellStruct> changed; // growing by 10
-	// Deliberate: the original leaves the rectangle as its stack had it,
-	// and a span that finds no end does not write it; it starts as the
-	// zero rectangle here.
-	RectangleStruct area{0, 0, 0, 0};
+	// The rectangle is left as the stack had it, and a span that finds no
+	// end does not write it (quirk kept: then the redraw below takes the
+	// stack's words).
+	RectangleStruct area; // uninitialized, as in the executable
+	if constexpr (Fixes::Enabled) {
+		// FIX HighBridgeRepairArea (noted at RepairWoodBridgeAt): the executable redraws a
+		// rectangle of uninitialized stack words when the span finds no end (garbage C++ cannot
+		// reproduce); this starts it as the zero rectangle.
+		area = RectangleStruct{0, 0, 0, 0};
+	}
 	auto const span = [&](CellStruct const & at, int direction) {
 		CellClass * const from = MapClass::Instance.GetCellAt(at);
 		if (concrete) {
@@ -1066,11 +1105,12 @@ void RepairAt(MapClass * map, bool concrete, CellStruct const & cell)
 		} else {
 			map->RepairWoodBridgeSpan(from, direction, &area); // 0x569760
 		}
-		// Deliberate: no tactical view, nothing to redraw (unchecked in
-		// the original).
-		if (TacticalClass::Instance != nullptr) { // 0x887324
-			TacticalClass::Instance->RegisterDirtyArea(area, false); // 0x6D2790
+		if constexpr (Fixes::Enabled) {
+			if (TacticalClass::Instance == nullptr) { // FIX HighBridgeNoView
+				return;
+			}
 		}
+		TacticalClass::Instance->RegisterDirtyArea(area, false); // 0x887324, unchecked; 0x6D2790
 	};
 	auto const again = [&](CellStruct const & at) {
 		if (concrete) {
@@ -1196,6 +1236,9 @@ void MapClass::RepairBridgeSpan(CellClass * start, int direction, RectangleStruc
 // gamemd 0x570050 MapClass::RepairWoodBridgeAt(CellStruct const &)
 void MapClass::RepairWoodBridgeAt(CellStruct const & cell)
 {
+	// FIX HighBridgeRepairArea: in RepairAt, the executable redraws a rectangle
+	// of uninitialized stack words when the span finds no end (garbage C++
+	// cannot reproduce); this starts it as the zero rectangle.
 	RepairAt(this, false, cell);
 }
 

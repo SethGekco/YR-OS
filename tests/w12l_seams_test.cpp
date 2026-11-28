@@ -25,6 +25,7 @@
 #include "file/filesystem.h"
 #include "foot/footclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "runtime/fixes.h"
 #include "text/stringtable.h"
 #include "tube/tubeclass.h"
 
@@ -84,7 +85,10 @@ void TestFindIndex()
 		CheckIs("infantry: unknown", InfantryTypeClass::FindIndex("E2"), -1);
 		CheckIs("infantry: none is no type, even when one is so named", InfantryTypeClass::FindIndex("NONE"), -1);
 		CheckIs("infantry: <none> neither", InfantryTypeClass::FindIndex("<None>"), -1);
-		CheckIs("infantry: null", InfantryTypeClass::FindIndex(nullptr), -1);
+		// The executable compares a null name unchecked.
+		if constexpr (Fixes::Enabled) {
+			CheckIs("infantry: null (fix)", InfantryTypeClass::FindIndex(nullptr), -1);
+		}
 	}
 }
 
@@ -120,11 +124,14 @@ void TestFoot()
 	Check("4E0080: a neutral building", foot.sub_4E0080());
 	foot.ShouldGarrisonStructure = false;
 
-	// No locomotor: the original raises E_POINTER; here its own place.
+	// No locomotor: the executable raises E_POINTER; FIX
+	// FootHeadNoLocomotor answers its own place.
 	CoordStruct where{-1, -1, -1};
-	foot.Locomotor = nullptr;
-	Check("destination: no locomotor: where it is", foot.GetDestination(&where, nullptr) == &where
-		&& where.X == 1000 && where.Y == 2000 && where.Z == 30);
+	if constexpr (Fixes::Enabled) {
+		foot.Locomotor = nullptr;
+		Check("destination: no locomotor: where it is", foot.GetDestination(&where, nullptr) == &where
+			&& where.X == 1000 && where.Y == 2000 && where.Z == 30);
+	}
 
 	Motor motor;
 	foot.Locomotor = &motor;

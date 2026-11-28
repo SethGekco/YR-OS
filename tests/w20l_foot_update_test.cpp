@@ -27,6 +27,7 @@
 #include "parasite/parasiteclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "session/sessionclass.h"
 #include "trigger/tagclass.h"
@@ -374,9 +375,6 @@ void TestRadiation(Rig & r)
 		{"radiation: not in the air", [](Rig & rig) { rig.Unit.Air = true; }},
 		{"radiation: not in limbo", [](Rig & rig) { rig.Unit.InLimbo = true; }},
 		{"radiation: nothing for level 0", [](Rig &) { world->At(5, 5).RadLevel = 0.0; }},
-		// Deliberate: the executable divides by zero.
-		{"radiation: a RadApplicationDelay of 0 is never due",
-			[](Rig &) { RulesClass::Instance->RadApplicationDelay = 0; }},
 	};
 	for (Case const & one : cases) {
 		Arm(r);
@@ -386,6 +384,15 @@ void TestRadiation(Rig & r)
 		one.set(r);
 		Run(r);
 		CheckIs(one.label, r.Unit.DamagesReceived, 0);
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX FootUpdateZeroRate: the executable divides by zero.
+		Arm(r);
+		RulesClass::Instance->RadApplicationDelay = 0;
+		Unsorted::CurrentFrame = 1000;
+		cell.RadLevel = 150.0;
+		Run(r);
+		CheckIs("radiation: a RadApplicationDelay of 0 is never due", r.Unit.DamagesReceived, 0);
 	}
 
 	// A death by radiation ends the frame.
@@ -508,14 +515,20 @@ void TestSight(Rig & r)
 		{"sight: not for a house the player is not allied with",
 			[](Rig & rig) { HouseClass::CurrentPlayer = &rig.Enemy; }},
 		{"sight: not without a player", [](Rig &) { HouseClass::CurrentPlayer = nullptr; }},
-		// Deliberate: the executable raises E_POINTER.
-		{"sight: not without a locomotor", [](Rig & rig) { rig.Unit.Locomotor = nullptr; }},
 	};
 	for (Case const & one : cases) {
 		ArmSight(r);
 		one.set(r);
 		Run(r);
 		Check(one.label, r.Unit.Log.empty() && world->At(8, 5).Visibility == 100 && world->At(5, 5).Visibility == 100);
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX FootUpdateNoLocomotor: the executable raises E_POINTER.
+		ArmSight(r);
+		r.Unit.Locomotor = nullptr;
+		Run(r);
+		Check("sight: not without a locomotor",
+			r.Unit.Log.empty() && world->At(8, 5).Visibility == 100 && world->At(5, 5).Visibility == 100);
 	}
 	r.Unit.Locomotor = &r.Loco;
 	r.House.Allies = 0;
@@ -654,13 +667,6 @@ void TestWalk(Rig & r)
 				rig.Unit.IsAttackedByLocomotor = true;
 			},
 			0},
-		// Deliberate: the executable divides by zero.
-		{"walk: a WalkRate of 0 is never due", 99,
-			[](Rig & rig) {
-				rig.Loco.Moving = true;
-				rig.Type.WalkRate = 0;
-			},
-			0},
 		{"walk: standing, no IdleRate", 99, [](Rig &) {}, 0},
 		{"idle: standing, on an IdleRate frame", 100, [](Rig & rig) { rig.Type.IdleRate = 5; }, 1},
 		{"idle: standing, off the IdleRate", 99, [](Rig & rig) { rig.Type.IdleRate = 5; }, 0},
@@ -733,14 +739,24 @@ void TestWalk(Rig & r)
 		Run(r);
 		CheckIs(one.label, r.Unit.WalkedFramesSoFar, one.walked);
 	}
-	// Deliberate: no locomotor, no Process and no count.
-	Arm(r);
-	Unsorted::CurrentFrame = 100;
-	r.Type.IdleRate = 5;
-	r.Unit.Locomotor = nullptr;
-	Run(r);
-	CheckIs("walk: no locomotor, nothing counted", r.Unit.WalkedFramesSoFar, 0);
-	r.Unit.Locomotor = &r.Loco;
+	if constexpr (Fixes::Enabled) {
+		// FIX FootUpdateZeroRate: the executable divides by zero.
+		Arm(r);
+		Unsorted::CurrentFrame = 99;
+		r.Loco.Moving = true;
+		r.Type.WalkRate = 0;
+		Run(r);
+		CheckIs("walk: a WalkRate of 0 is never due", r.Unit.WalkedFramesSoFar, 0);
+		// FIX FootUpdateNoLocomotor: the executable raises E_POINTER (at the
+		// sight check); this skips Process and the count.
+		Arm(r);
+		Unsorted::CurrentFrame = 100;
+		r.Type.IdleRate = 5;
+		r.Unit.Locomotor = nullptr;
+		Run(r);
+		CheckIs("walk: no locomotor, nothing counted", r.Unit.WalkedFramesSoFar, 0);
+		r.Unit.Locomotor = &r.Loco;
+	}
 }
 
 // ---- The sounds ----------------------------------------------------------
@@ -1096,13 +1112,16 @@ void TestEnd(Rig & r)
 	r.Unit.ParasiteEatingMe = drone;
 	Run(r);
 	CheckIs("parasite: its frame", probe->Updates, 1);
-	// Deliberate: a parasite without its own half is not called.
-	drone->ParasiteImUsing = nullptr;
-	Arm(r);
-	r.Unit.ParasiteEatingMe = drone;
-	Run(r);
-	Check("parasite: no own half, nothing", probe->Updates == 1 && !r.Unit.unknown_bool_6B4);
-	r.Unit.ParasiteEatingMe = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX FootUpdateParasiteHalf: the executable calls through the null
+		// half; this skips the call.
+		drone->ParasiteImUsing = nullptr;
+		Arm(r);
+		r.Unit.ParasiteEatingMe = drone;
+		Run(r);
+		Check("parasite: no own half, nothing", probe->Updates == 1 && !r.Unit.unknown_bool_6B4);
+		r.Unit.ParasiteEatingMe = nullptr;
+	}
 }
 
 } // namespace

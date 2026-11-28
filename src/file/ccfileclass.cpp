@@ -4,6 +4,7 @@
 
 #include "game/globals.h"
 #include "mix/mixfileclass.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 
 #include <cstdlib>
@@ -167,9 +168,15 @@ int CCFileClass::ReadBytes(void * buffer, int count)
 	if (available < count) {
 		count = available;
 	}
-	// Deliberate change: a negative count would copy before the buffer's
-	// start in the original (memcpy with a huge length); nothing is read.
-	if (count > 0) {
+	// A negative count (or a position past the block) is copied as a huge
+	// length (memmove 0x7CA090): a fault.
+	bool copy = count != 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX CCFileNegativeRead: the executable copies a negative count
+		// from the block as a huge length (a fault); this reads nothing.
+		copy = count > 0;
+	}
+	if (copy) {
 		std::memcpy(buffer, static_cast<char const *>(Buffer.Block) + Position, static_cast<std::size_t>(count));
 		Position += count;
 	}

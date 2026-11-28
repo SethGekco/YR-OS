@@ -28,6 +28,8 @@
 // VERIFIES 0x5BD7C0
 // VERIFIES 0x5B3AC0
 // VERIFIES 0x5BF7D0
+#include "w24u_b_standins.h"
+#include "w24m_g1_standins.h"
 #include "w19l_callbackprobe.h"
 
 #include "drawing/drawing.h"
@@ -258,7 +260,8 @@ void Install()
 			} else if (InListAdd && message == 0x498) {
 				Log.back() += " colour " + std::to_string(lParam);
 			}
-			return 0;
+			// An item taller than the box: no whole row (w24m_g1_standins.h).
+			return InListAdd && message == 0x1A1 ? 1000 : 0;
 		}
 		switch (message) {
 		case 0x147:
@@ -1374,6 +1377,12 @@ int main()
 	NullModemClass & modem = NullModemClass::Instance;
 	modem.Connection = Link;
 	modem.Connected = 1;
+	// NullModemClass::Service reads through the serial port object
+	// unchecked (FIX NullModemServiceUnready guards it): one with no port.
+	WinModemClass * const serialPort = WinModemClass::Instance == nullptr ? new WinModemClass : nullptr;
+	if (serialPort != nullptr) {
+		WinModemClass::Instance = serialPort;
+	}
 
 	TestShowOptions();
 	TestGuestMessages();
@@ -1387,6 +1396,10 @@ int main()
 
 	Clear_Nodes();
 	Drop_Previews();
+	if (serialPort != nullptr) {
+		WinModemClass::Instance = nullptr;
+		delete serialPort;
+	}
 	modem.Connected = 0;
 	modem.Connection = nullptr;
 	delete Link;

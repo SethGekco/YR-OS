@@ -36,7 +36,10 @@
 #include "mapseed/mapseedclass.h"
 #include "platform/ddraw.h"
 #include "platform/window.h"
+#include "runtime/dictionary.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
+#include "scenario/scenarioclass.h"
 #include "session/multimission.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -48,11 +51,13 @@
 #include "w20w_strings.h"
 #include "w13s_ddraw.h"
 #include "w21w_fakes.h"
+#include "w24m_g1_standins.h" // a glyphless game font (FIX ChatTextFontNull)
 #include "wol/channelusers.h"
 #include "wol/eventsinks.h"
 #include "wol/gamestart.h"
 #include "wol/ladders.h"
 #include "wol/lists.h"
+#include "wol/lobbylist.h"
 #include "wol/matchrequest.h"
 #include "wol/pings.h"
 #include "wol/sinkjoin.h"
@@ -182,6 +187,15 @@ void TestPlayerAddress()
 	SessionClass & session = SessionClass::Instance;
 	Reset_Rows();
 	session.PlayerRowNodes[1] = Node(u"Bob");
+	if constexpr (!Fixes::Enabled) {
+		// The executable reads every row's node (FIX
+		// WOLPlayerAddressEmptyRow): the open rows get a node of their own.
+		for (NodeNameType *& each : session.PlayerRowNodes) {
+			if (each == nullptr) {
+				each = Node(u"Open");
+			}
+		}
+	}
 	session.PlayerFirewall[1] = 0;
 	session.unknown_2FF8[1] = 0;
 	WOL::Set_Player_Address("bob", "100007F", "1a", "4E2");
@@ -290,6 +304,11 @@ void TestTourMatch()
 	session.MultiMission.AddItem(plain);
 	session.MultiMission.AddItem(randomMap);
 	session.Config.ScenarioIndex = 7;
+	// NetShare::Choose_Scenario copies the file name into the scenario
+	// unchecked (FIX LobbyScenarioNoInstance): the game's scenario object.
+	static ScenarioClass scenario;
+	ScenarioClass * const savedScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &scenario;
 	WOL::Setup_Tour_Match(":Ann,3,4,0100007F,1A,4E2,Ben,5,6,0200007F,2B,4E3");
 	unsigned char node[6] = {};
 	session.unknown_2994[1].GetNode(node);
@@ -317,6 +336,7 @@ void TestTourMatch()
 		&& session.MultiMission.Items[2]->MaxPlayers == 4 && session.Config.ScenarioIndex == 2
 		&& Took_Picture());
 	UI::DialogCount = 0;
+	ScenarioClass::Instance = savedScenario;
 	std::remove(cacheName.c_str());
 	Platform::DirectDraw = savedDirectDraw;
 	DSurface::WindowedMode = savedWindowed;
@@ -507,6 +527,10 @@ void TestHostSeesJoin()
 int main()
 {
 	Check("start: no sort, no clan requests", WOL::UserSortMode == 0 && WOL::SquadRequests == 0);
+	// The active ladder table the lists and sinks read unchecked (FIX
+	// WOLJoinNoLadders), lent in both builds: an empty one, nobody ranked.
+	static Dictionary<Wstring, WOL::TLadder> noLadders(8, &NetShare::HashName);
+	WOL::ActiveLadders = &noLadders;
 	mkdir("w23w_sinkjoin.d", 0755);
 	if (chdir("w23w_sinkjoin.d") != 0) {
 		std::printf("FAIL cannot enter w23w_sinkjoin.d\n");

@@ -390,11 +390,14 @@ void TestEvents()
 	Attach();
 	map.RaiseBridgeEvents(CellStruct{7, 7}, CellStruct{7, 7});
 	Check("events: no cells", HeardExactly(1, 1, 0, 0));
-	// Two ends in different columns and rows: down the column of the lower
-	// end to the far end's row (the original never ends).
-	Attach();
-	map.RaiseBridgeEvents(CellStruct{7, 5}, CellStruct{9, 7});
-	Check("events: ends that do not line up", HeardExactly(5, 5, 8, 6));
+	// Two ends in different columns and rows: the executable walks down the
+	// column of the lower end for ever (a hang); FIX
+	// MapBridgeEventsColumnEnd stops at the far end's row.
+	if constexpr (Fixes::Enabled) {
+		Attach();
+		map.RaiseBridgeEvents(CellStruct{7, 5}, CellStruct{9, 7});
+		Check("events: ends that do not line up (fix)", HeardExactly(5, 5, 8, 6));
+	}
 
 	// The whole bridge through a cell: the family's overlays from x or y
 	// 5 to 9 (the walk passes the cells' whole length but for the last).

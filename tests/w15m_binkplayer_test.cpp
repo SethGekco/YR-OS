@@ -23,6 +23,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "ui/inputmanagerclass.h"
 
@@ -339,13 +340,18 @@ struct Given
 // The callback the subtitles are given.
 void LineCallback(SubTitle const *) {}
 
+// The primary surface Open reads unchecked (its DirectDraw surface, +0x1C:
+// a null primary faults in the executable): one without a DirectDraw
+// surface, so the type is asked of null.
+DSurface NoScreen(static_cast<Platform::IDirectDrawSurface *>(nullptr));
+
 // Everything the player reads that other code owns, saved and restored.
 struct Scope
 {
 	Scope()
 	{
 		InstallBink();
-		DSurface::Primary = nullptr;
+		DSurface::Primary = &NoScreen;
 		DSurface::Hidden = nullptr;
 		DSurface::IsFocused = true;
 		GameOptionsClass::Instance.VoiceVolume = 0.5f;
@@ -452,8 +458,8 @@ void TestCentred()
 		Check("centred: the subtitles read for the name", player.Subtitles != nullptr
 			&& player.Subtitles->Lines != nullptr && player.Subtitles->Lines->Count == 1
 			&& player.Subtitles->Picture != nullptr);
-		Check("centred: no primary surface, no surface type asked of", Log.TypeAskedOf == nullptr
-			&& player.SurfaceType == 10);
+		Check("centred: a primary surface without a DirectDraw surface, the type asked of null",
+			Log.TypeAskedOf == nullptr && player.SurfaceType == 10);
 	}
 
 	// Hidden smaller than the movie: (50 - 100) / 2 = -25 and (40 - 60) / 2
@@ -483,10 +489,13 @@ void TestCentred()
 			&& player.Subtitles != nullptr && player.Subtitles->Lines == nullptr);
 		Check("centred: the primary surface's type", Log.TypeAskedOf == &screen && player.SurfaceType == 10);
 	}
-	// No client area (GetClientRect fails): (0 - 100) / 2 = -50 and
-	// (0 - 60) / 2 = -30, clipped: width 100 - 50 = 50, height 60 - 30 = 30.
-	Platform::ClientRectHandler = nullptr;
-	{
+	// No client area (GetClientRect fails): the executable reads the
+	// stack's words. Only FIX BinkClientRectZero takes the area as empty:
+	// (0 - 100) / 2 = -50 and (0 - 60) / 2 = -30, clipped: width 100 - 50 =
+	// 50, height 60 - 30 = 30.
+	if constexpr (Fixes::Enabled) {
+		// FIX BinkClientRectZero
+		Platform::ClientRectHandler = nullptr;
 		BinkPlayer player(LooseName);
 		Check("centred: no client area", Same(player.Area, 0, 0, 50, 30));
 	}
@@ -656,6 +665,15 @@ void TestFrameMilliseconds()
 	Log.Movie.FrameRate = 2997;
 	Log.Movie.FrameRateDiv = 100;
 	Check("milliseconds: 29.97 a second", player.FrameMilliseconds() == 34);
+	// Below one frame a second the executable divides by zero.
+	if constexpr (Fixes::Enabled) {
+		// FIX BinkFrameMsZeroRate
+		Log.Movie.FrameRate = 50;
+		Check("milliseconds: half a frame a second, 0", player.FrameMilliseconds() == 0);
+		Log.Movie.FrameRateDiv = 0;
+		Check("milliseconds: no divisor, 0", player.FrameMilliseconds() == 0);
+		Log.Movie.FrameRateDiv = 100;
+	}
 }
 
 void TestSetSubtitleCallback()
@@ -1207,7 +1225,11 @@ int main()
 	// VERIFIES 0x432E40
 	TestDrawFrame();
 	TestDrawFrameFocus();
-	TestDrawFrameSubtitles();
+	if constexpr (Fixes::Enabled) {
+		// FIX SubtitleDrawNoFont: without a font the executable calls
+		// through null; the case is the fixed build's.
+		TestDrawFrameSubtitles();
+	}
 	// VERIFIES 0x433040
 	TestUpdate();
 	// VERIFIES 0x433060

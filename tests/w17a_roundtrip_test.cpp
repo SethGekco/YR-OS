@@ -52,6 +52,7 @@
 #include "w19g_mapready.h"
 #include "w19l_callbackprobe.h"
 #include "w19l_tileloader.h"
+#include "w24l_passcipher.h"
 
 #include <cstdio>
 #include <cstring>
@@ -298,6 +299,9 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 	Platform::StgCreateDocfileHandler = &MakeStorage;
 	Platform::StgOpenStorageHandler = &OpenStorage;
 	Platform_RegisterComClass(CStreamClass::CLSID, TClassFactory<CStreamClass>::Create_Instance);
+	// The side archives are read through the Blowfish straw: a cipher class
+	// must be registered (the executable raises without one, 0x437F50).
+	W24lPassCipher::Register();
 	new TacticalClass;
 	ClassID id{};
 	TacticalClass::Instance->GetClassID(&id);

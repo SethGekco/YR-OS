@@ -7,6 +7,7 @@
 #include "fakes.h"
 #include "w12a_typerules.h"
 #include "w13a_lastingrules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "cell/cellclass.h"
@@ -64,11 +65,18 @@ struct Board
 	std::size_t Used = 0;
 };
 
-// Feet that go on the map without the map's help.
+// Feet that go on the map without the map's help, on a stand-in
+// locomotor (FootClass::Unlimbo asks it; a COM error without one).
 template<class Base>
 struct Lander : Base
 {
-	using Base::Base;
+	Lander() { this->Locomotor = &Legs; }
+	~Lander()
+	{
+		if (this->Locomotor == &Legs) {
+			this->Locomotor = nullptr;
+		}
+	}
 	bool Mark(MarkType mark) override
 	{
 		if (mark == MarkType::Down) {
@@ -87,6 +95,7 @@ struct Lander : Base
 	}
 	int SpeedsSet = 0;
 	double LastSpeed = -1.0;
+	StandInLocomotor Legs;
 };
 
 void TestUnlimbo()

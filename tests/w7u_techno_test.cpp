@@ -32,6 +32,7 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "spawn/spawnmanagerclass.h"
@@ -908,16 +909,19 @@ void TestSpawnManager()
 			&& flagged.UnInits == 0 && twice.UnInits == 0);
 		Check("unlink: the manager's state is kept", manager.Status == 3);
 
-		// A null object with both targets set finds the last empty node
-		// and loses it again (the deliberate change in the conversion:
-		// the executable reads a null spawn there).
-		manager.Target = &target;
-		manager.NewTarget = &queued;
-		Unsorted::CurrentFrame = 520;
-		manager.UnlinkPointer(nullptr);
-		Check("unlink: null restarts the last empty node", TimerIs(nodes[5].SpawnTimer, 520, 77)
-			&& nodes[5].Status == SpawnControl::Dead && TimerIs(nodes[4].SpawnTimer, 500, 77)
-			&& manager.Target == &target && manager.NewTarget == &queued);
+		// A null object with both targets set finds the last empty node:
+		// the executable reads its null spawn's health (FIX
+		// SpawnUnlinkNullUnit, which loses the node again): only under
+		// Fixes.
+		if constexpr (Fixes::Enabled) {
+			manager.Target = &target;
+			manager.NewTarget = &queued;
+			Unsorted::CurrentFrame = 520;
+			manager.UnlinkPointer(nullptr);
+			Check("unlink: null restarts the last empty node", TimerIs(nodes[5].SpawnTimer, 520, 77)
+				&& nodes[5].Status == SpawnControl::Dead && TimerIs(nodes[4].SpawnTimer, 500, 77)
+				&& manager.Target == &target && manager.NewTarget == &queued);
+		}
 		Unsorted::CurrentFrame = 500;
 
 		// The carrier itself: every spawn is killed and the target reset.
@@ -1033,10 +1037,13 @@ void TestDoor()
 		FakeUnit apc;
 		apc.Type = &type;
 		Unsorted::CurrentFrame = 640;
-		// No locomotor: the door stays (the executable raises E_POINTER).
-		apc.APCOpenDoor();
-		Check("door: no locomotor", !apc.UnloadTimer.State1 && !apc.UnloadTimer.State2
-			&& apc.UnloadTimer.ActionTimer.StartTime == 600);
+		// No locomotor: the executable raises E_POINTER (a COM error);
+		// under FIX UnitAPCDoorNoLocomotor the door stays.
+		if constexpr (Fixes::Enabled) {
+			apc.APCOpenDoor();
+			Check("door: no locomotor", !apc.UnloadTimer.State1 && !apc.UnloadTimer.State2
+				&& apc.UnloadTimer.ActionTimer.StartTime == 600);
+		}
 
 		MovingLocomotor locomotor;
 		apc.Locomotor = &locomotor;

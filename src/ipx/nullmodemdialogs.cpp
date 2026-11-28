@@ -10,6 +10,7 @@
 #include "messagelist/messagelistclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "serial/winmodemclass.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
@@ -181,12 +182,17 @@ int Command(char const * command, char * answer, int delay, int retries)
 }
 
 // "AT" and a string of the modem's description (the executable copies it
-// after "AT" into a zeroed buffer of 256 bytes; deliberate guard: a longer
-// string is cut there), 60 ticks, one try.
+// after "AT" into a zeroed buffer of 256 bytes with an unbounded strcpy in
+// line, inline in Detect_Modem 0x5F1FA0; FIX NullModemATBound cuts a
+// longer string there), 60 ticks, one try.
 int Registry_Command(char const * text, char * answer)
 {
 	char command[0x100] = {'A', 'T'};
-	std::strncat(command, text, sizeof command - 3);
+	if constexpr (Fixes::Enabled) {
+		std::strncat(command, text, sizeof command - 3); // (FIX NullModemATBound, see Detect_Modem)
+	} else {
+		std::strcpy(command + 2, text); // unbounded, as the executable
+	}
 	return Command(command, answer, 0x3C, 1);
 }
 
@@ -247,6 +253,10 @@ int NullModemDialogs::Abort()
 bool NullModemDialogs::Detect_Modem(NullModemClass & modem, SerialSettingsType * settings, bool reconnect)
 {
 	(void)reconnect;
+	// FIX NullModemATBound: the executable copies the description's
+	// strings after "AT" unbounded (Registry_Command, inline here; a longer
+	// one runs past the 256 bytes on the stack); this cuts them at the
+	// buffer's end.
 	int ignored = 0; // the questions answered Ignore
 	// The progress prints (0x4068E0, the answers' names from the table at
 	// 0x8322C0) are compiled out.

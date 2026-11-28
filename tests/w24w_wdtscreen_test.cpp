@@ -20,6 +20,7 @@
 // VERIFIES 0x797800
 // VERIFIES 0x7AFAD0
 // VERIFIES 0x7AFB90
+#include "w24u_b_standins.h"
 #include "file/rawfileclass.h"
 #include "graphics/surface.h"
 #include "platform/window.h"

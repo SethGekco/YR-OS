@@ -26,6 +26,7 @@
 #include "mpgamemode/mpscore.h"
 #include "pending/seams_foundation.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "score/scoreclass.h"
 #include "runtime/timer.h"
@@ -195,8 +196,14 @@ bool Restart_Network()
 		WinsockInterfaceClass::Instance = nullptr;
 		WinsockInterfaceClass::Instance = new (std::nothrow) IPXInterfaceClass(); // 0x3F310 bytes; 0x7B0D90
 	}
-	// Deliberate guard: the original starts the interface unchecked.
-	if (WinsockInterfaceClass::Instance != nullptr) {
+	// The interface started unchecked (a failed allocation is called
+	// through).
+	bool start = true;
+	if constexpr (Fixes::Enabled) {
+		// (see FIX RestartInterfaceNull in Do_Win)
+		start = WinsockInterfaceClass::Instance != nullptr;
+	}
+	if (start) {
 		WinsockInterfaceClass::Instance->Init(); // 0x7B1DE0
 	}
 	GameOptionsType & config = session.Config;
@@ -329,6 +336,10 @@ void Do_Win()
 	WWMouseClass::Instance->ShowCursor();
 	EvadeClass::Instance.Capture(); // 0x4C6180
 	++ScenarioClass::Instance->TechLevel; // +0x1254
+	// FIX RestartInterfaceNull: in the co-operative restart (Restart_Network,
+	// inline here and in Do_Lose) the executable starts the interface
+	// through WinsockInterfaceClass::Instance unchecked (a fault when there
+	// is none); this skips it.
 	if (Is_Cooperative(session) && !Restart_Network()) {
 		// The mouse is not shown on this way out.
 		Game::IsActive = false;

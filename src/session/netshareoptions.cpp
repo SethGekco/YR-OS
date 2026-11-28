@@ -5,6 +5,7 @@
 
 #include "game/gameoptionsclass.h"
 #include "pending/seams_wol.h"
+#include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -21,14 +22,31 @@ namespace {
 // The caller's buffer (NetShare::Send_Game_Options: 0x208 bytes).
 std::size_t const BufferSize = 0x208;
 
-// sprintf (0x7C8EF4) at the end of LANOptionsPlayerText (unbounded there;
-// here it stops at the text's end).
+// sprintf (0x7C8EF4) at the end of LANOptionsPlayerText, unbounded there
+// (FIX LANOptionsTextBound, named in LAN_Options_Text: it stops at the
+// text's end).
 template<class... Args>
 void Append(char const * format, Args... args)
 {
 	char * const text = NetShare::LANOptionsPlayerText;
 	std::size_t const length = std::strlen(text);
-	std::snprintf(text + length, sizeof(NetShare::LANOptionsPlayerText) - length, format, args...);
+	if constexpr (Fixes::Enabled) {
+		std::snprintf(text + length, sizeof(NetShare::LANOptionsPlayerText) - length, format, args...); // FIX LANOptionsTextBound
+	} else {
+		std::sprintf(text + length, format, args...);
+	}
+}
+
+// The first part into the caller's buffer: sprintf, unbounded (FIX
+// LANOptionsTextBound, named in LAN_Options_Text: BufferSize).
+template<class... Args>
+void Print(char * buffer, char const * format, Args... args)
+{
+	if constexpr (Fixes::Enabled) {
+		std::snprintf(buffer, BufferSize, format, args...); // FIX LANOptionsTextBound
+	} else {
+		std::sprintf(buffer, format, args...);
+	}
 }
 
 } // namespace
@@ -42,7 +60,12 @@ void NetShare::LAN_Options_Text(char * buffer)
 	// would make "" (0x889F64) otherwise.
 	WideWstring const wide(reinterpret_cast<WideChar const *>(config.MapDescription)); // 0xA8B322; 0x7B66D0
 	Wstring const description = Seam::Wstring_From_Wide_Packed(&wide); // 0x7B82E0; copied (0x7B4690)
-	std::snprintf(buffer, BufferSize, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%d,%d,%d,%s,%s:", // 0x831360
+	// FIX LANOptionsTextBound: the executable's sprintf and strcat write a
+	// long text (long file names, many players) past the caller's 0x208
+	// bytes (Send_Game_Options's buffer) and past the 0x200 of
+	// LANOptionsPlayerText; this stops each write at its buffer's end (in
+	// Print and Append too).
+	Print(buffer, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%d,%d,%d,%s,%s:", // 0x831360
 		Unsorted::Seed,                        // 0xA8ED94
 		GameOptionsClass::Instance.GameSpeed,  // 0xA8EB60
 		config.GameSpeed,                      // 0xA8B268
@@ -72,9 +95,10 @@ void NetShare::LAN_Options_Text(char * buffer)
 		int const team = node->GetTeam();        // 0x696F70
 		Append("%s,%d,%d,%d,%d,%x,%x,%x,", WideToCharRing(node->Name), country, color, start, team, 0, 0, 0); // 0x7350C0; 0x831344
 	}
-	// The last character (the entry's ',') made ':'. Deliberate guard:
-	// with no nodes the executable writes the ':' into the byte before the
-	// text (0xABFF93, padding after Serial); here nothing is written.
+	// The last character (the entry's ',') made ':'. Modelling: with no
+	// nodes the executable writes the ':' into the byte before the text
+	// (0xABFF93, padding after Serial that nothing reads); here nothing is
+	// written.
 	std::size_t const length = std::strlen(LANOptionsPlayerText);
 	if (length > 0) {
 		LANOptionsPlayerText[length - 1] = ':';
@@ -91,8 +115,12 @@ void NetShare::LAN_Options_Text(char * buffer)
 	}
 	// The prints (0x4068E0: "Size of options string is %d bytes",
 	// "Options: %s") are compiled out.
-	std::size_t const used = std::strlen(buffer);
-	if (used + 1 < BufferSize) {
-		std::strncat(buffer, LANOptionsPlayerText, BufferSize - used - 1); // strcat, inline
+	if constexpr (Fixes::Enabled) {
+		std::size_t const used = std::strlen(buffer);
+		if (used + 1 < BufferSize) {
+			std::strncat(buffer, LANOptionsPlayerText, BufferSize - used - 1); // FIX LANOptionsTextBound
+		}
+	} else {
+		std::strcat(buffer, LANOptionsPlayerText); // strcat, inline
 	}
 } // the description's destructor 0x7B46F0

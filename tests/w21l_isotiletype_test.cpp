@@ -10,6 +10,7 @@
 #include "cell/cellclass.h"
 #include "isotile/isometrictileclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "runtime/fixes.h"
 
 #include <cstring>
 
@@ -79,12 +80,16 @@ void TestCreate(World & world)
 	Check("create, image there: a tile", IsometricTileClass::Array.Count == before + 2);
 
 	// Demand-loaded without one: LoadTileFile (0x547020) first. The file
-	// is not there: no image, the cell counts 0, the block marked owned.
-	type->Image = nullptr;
-	std::strcpy(type->FileName, "W21LNONE.TEM");
-	type->CreateObject(nullptr);
-	Check("create, no image: loaded", type->ImageAllocated && type->CellsAcross == 0 && type->CellsDown == 0);
-	Check("create, no image: a tile", IsometricTileClass::Array.Count == before + 3);
+	// is not there: the executable reads a header past the empty block
+	// (garbage); under FIX IsoTileFileBounds no image, the cell counts 0,
+	// the block marked owned.
+	if constexpr (Fixes::Enabled) {
+		type->Image = nullptr;
+		std::strcpy(type->FileName, "W21LNONE.TEM");
+		type->CreateObject(nullptr);
+		Check("create, no image: loaded (fix)", type->ImageAllocated && type->CellsAcross == 0 && type->CellsDown == 0);
+		Check("create, no image: a tile (fix)", IsometricTileClass::Array.Count == before + 3);
+	}
 }
 
 void TestChainReaction(World & world)

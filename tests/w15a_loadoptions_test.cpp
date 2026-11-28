@@ -38,6 +38,7 @@
 // dialog is made through the Win32 shims (UI::BeginStatusDialog, tested in
 // tests/w15a_dialogs_test.cpp); the string table is loaded empty, so the
 // dialog's text is the MISSING string of the label.
+#include "w24u_b_standins.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "audio/volumestruct.h"
@@ -461,7 +462,8 @@ void TestSummary()
 
 int main()
 {
-	InputManagerClass::Instance = nullptr;
+	// The input manager is lent (w24u_b_standins.h: the executable calls it
+	// unchecked, see FIX UIFocusNoInputManager).
 	WWMouseClass * const savedMouse = WWMouseClass::Instance;
 	WWMouseClass::Instance = &mouse;
 	StringTable::IsLoaded = true;

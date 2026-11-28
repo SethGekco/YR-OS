@@ -12,6 +12,7 @@
 // ids IsLayoutButtonA and IsLayoutButtonB compare with; the tools are kept
 // in re/briefs/w17s-tools/ (w17s_gen_skip.py, w17s_write_fade_test.py).
 // The fade by hand from the disassembly.
+#include "w24u_b_standins.h"
 #include "w17s_dialogworld.h"
 #include "w17s_gridids.h"
 #include "w19l_callbackprobe.h"

@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "types/technotypeclass.h"
 
@@ -47,10 +48,12 @@ int FootClass::MouseOverCell(CellStruct const * cell, bool checkFog, bool ignore
 int FootClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) const
 {
 	int const action = TechnoClass::MouseOverObject(object, ignoreForce); // 0x6FFEC0
-	// Deliberate guard: the executable asks a null object for its position
-	// (TechnoClass answered None for it, which this body returns anyway).
-	if (object == nullptr) {
-		return action;
+	if constexpr (Fixes::Enabled) {
+		// FIX FootMouseNoObject: the executable asks a null object for its
+		// position (TechnoClass answered None for it); this answers that.
+		if (object == nullptr) {
+			return action;
+		}
 	}
 	CoordStruct where;
 	CoordStruct const there = On_Floor(*object->GetCoords(&where)); // slot 18

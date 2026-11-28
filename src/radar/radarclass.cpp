@@ -1,14 +1,16 @@
 #include "radar/radarclass.h"
 
-
 #include "display/displayclass.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
 #include "game/initialvalues.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/systemtimer.h"
 #include "tactical/tacticalclass.h"
+
+#include <csignal>
 
 // gamemd 0x652960 RadarClass::RadarClass()
 RadarClass::RadarClass()
@@ -349,9 +351,16 @@ void RadarClass::RedrawPixel(Point2D const * point)
 				left -= elapsed;
 			}
 		}
-		// Deliberate change: a FlashFrameTime of 0 is no flash (the
-		// original divides by zero).
+		// FIX RadarFlashZeroTime: the executable divides by a
+		// FlashFrameTime of 0 (idiv, a crash; raised as SIGFPE by default,
+		// since the C++ division would be undefined); this counts it as no
+		// flash.
 		int const step = RulesClass::Instance->FlashFrameTime; // +0x88
+		if constexpr (!Fixes::Enabled) {
+			if (flashing && left > 0 && step == 0) {
+				std::raise(SIGFPE);
+			}
+		}
 		if (flashing && left > 0 && step != 0 && ((left - 1) / step) % 2 == 1
 			&& object->Owner == HouseClass::CurrentPlayer) {
 			surface->SetPixel(point, ~color); // slot 9

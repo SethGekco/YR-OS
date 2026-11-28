@@ -128,15 +128,13 @@ CellStruct * MapClass::NearByLocation(CellStruct & result, CellStruct const & po
 		found[count++] = at;
 		if (!alt) {
 			// The view is only the object of a function that reads nothing
-			// of it (ECX = [0x887324]). Deliberate: without a view the
-			// candidate counts as hidden (the original passes the null
-			// view on).
-			if (TacticalClass::Instance == nullptr) {
-				return;
-			}
+			// of it (ECX = [0x887324]): the executable hands it on
+			// unchecked, so without a view the candidate is tested all the
+			// same (the call through the null view reads no member here
+			// either).
 			CoordStruct const centre{at.X * 0x100 + 0x80, at.Y * 0x100 + 0x80, 0};
 			CellStruct covering;
-			TacticalClass::Instance->GetCoveringCell(&covering, &centre);
+			TacticalClass::Instance->GetCoveringCell(&covering, &centre); // 0x6D6410
 			if (at.X != covering.X || at.Y != covering.Y) {
 				return;
 			}
@@ -204,14 +202,11 @@ CellStruct * MapClass::NearByLocation(CellStruct & result, CellStruct const & po
 	int inSightCount = 0;
 	int hiddenCount = 0;
 	for (int i = 0; i < count; ++i) {
-		CellStruct covering = found[i];
-		bool same = false; // without a view: hidden, as above
-		if (TacticalClass::Instance != nullptr) {
-			CoordStruct const centre{found[i].X * 0x100 + 0x80, found[i].Y * 0x100 + 0x80, 0};
-			TacticalClass::Instance->GetCoveringCell(&covering, &centre);
-			same = covering.X == found[i].X && covering.Y == found[i].Y;
-		}
-		if (same) {
+		// The view handed on unchecked, as above.
+		CellStruct covering;
+		CoordStruct const centre{found[i].X * 0x100 + 0x80, found[i].Y * 0x100 + 0x80, 0};
+		TacticalClass::Instance->GetCoveringCell(&covering, &centre); // 0x6D6410
+		if (covering.X == found[i].X && covering.Y == found[i].Y) {
 			inSight[inSightCount++] = found[i];
 		} else {
 			hidden[hiddenCount++] = found[i];

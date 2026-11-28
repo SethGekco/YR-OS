@@ -11,6 +11,7 @@
 // VERIFIES 0x4C8FE0
 // VERIFIES 0x4C84E0
 // VERIFIES 0x4C83E0
+#include "w24u_b_standins.h" // the input manager the game always has (FIX UIFocusNoInputManager)
 #include "game/buildinfo.h"
 #include "game/exceptiondump.h"
 #include "game/game.h"

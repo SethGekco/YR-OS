@@ -15,6 +15,7 @@
 #include "file/rawfileclass.h"
 #include "mix/mixfileclass.h"
 #include "runtime/pkey.h"
+#include "w24l_passcipher.h"
 
 #include <cstdio>
 #include <cstring>
@@ -79,8 +80,9 @@ void TestDestructor()
 // A new-format archive with no members, its header enciphered: the flag
 // word (bit 17), a 64-byte ciphered key (the key below: 64 bits, 7 plain
 // bytes a block, 8 blocks of 8), then the 6-byte header and two bytes of
-// padding. No cipher class is registered, so the Blowfish straw passes the
-// bytes as they are.
+// padding. The registered cipher (tests/w24l_passcipher.h) passes the bytes
+// as they are; with no class registered the executable raises the
+// creation's failure (0x437F50).
 void WriteArchive(char const * name)
 {
 	unsigned char bytes[4 + 64 + 8] = {};
@@ -151,6 +153,7 @@ void TestNeutral()
 
 int main()
 {
+	W24lPassCipher::Register();
 	TestDestructor();
 	TestNeutral();
 	if (failures != 0) {

@@ -2,6 +2,7 @@
 
 #include "game/globals.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -13,8 +14,13 @@ void HouseClass::FireAtEnemy(SuperClass * super)
 		return;
 	}
 	int const index = Supers.FindItemIndex(super); // +0x254, slot 4
-	if (index == -1) {
-		return; // the deliberate guard (see the header)
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseFireAtEnemyNotOwned: the executable fires index -1 for a
+		// weapon not in Supers (Fire_SW reads before the list); this fires
+		// nothing.
+		if (index == -1) {
+			return;
+		}
 	}
 	// The zero cell at 0xA8EF98.
 	Fire_SW(index, CellStruct{0, 0}); // 0x4FAE50, its answer unused

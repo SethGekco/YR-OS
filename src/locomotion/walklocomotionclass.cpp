@@ -11,6 +11,7 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "spawn/slavemanagerclass.h"
@@ -620,10 +621,16 @@ void WalkLocomotionClass::Movement_AI(bool retry)
 		int const here = MapClass::Instance.GetZPos(foot->Location); // 0x578080
 		CoordStruct const exitCentre{exit.X * 256 + 128, exit.Y * 256 + 128, 0};
 		int const there = MapClass::Instance.GetZPos(exitCentre);
-		// Deliberate change: a tunnel of no steps (a division fault in the
-		// original) climbs nothing.
 		int const steps = tunnel->FaceCount; // +0x1C0
-		foot->CurrentTunnelCoords.Z = (steps != 0 ? (there - here) / steps : 0) + here;
+		if constexpr (Fixes::Enabled) {
+			// FIX LocomotorTunnelNoSteps (a tunnel of no steps climbs
+			// nothing; the executable divides by 0, 0x75B53D)
+			if (steps == 0) {
+				foot->CurrentTunnelCoords.Z = here;
+				return;
+			}
+		}
+		foot->CurrentTunnelCoords.Z = (there - here) / steps + here;
 		return;
 	}
 

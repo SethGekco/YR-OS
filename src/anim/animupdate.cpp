@@ -21,6 +21,7 @@
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
@@ -168,12 +169,20 @@ void AnimClass::Update()
 		}
 	}
 
-	// The trailer every TrailerSeperation frames. Deliberate change: a
-	// separation of 0 divides by zero in the executable; here it makes no
-	// trailer.
+	// The trailer every TrailerSeperation frames: a separation of 0 divides
+	// by zero (an integer divide fault).
 	if (IsAlive && !UnableToContinue && Type->TrailerAnim != nullptr) { // +0x90; +0x19B; +0x308
 		int const separation = Type->TrailerSeperation; // +0x30C
-		if (separation == 1 || (separation != 0 && Unsorted::CurrentFrame % separation == 0)) { // 0xA8ED84
+		bool divide = separation != 1;
+		if constexpr (Fixes::Enabled) {
+			// FIX AnimTrailerNoSeparation: the executable divides the frame
+			// by a TrailerSeperation of 0 (a fault); this makes no trailer
+			// then.
+			if (separation == 0) {
+				divide = false;
+			}
+		}
+		if (separation == 1 || (divide && Unsorted::CurrentFrame % separation == 0)) { // 0xA8ED84
 			GameNew<AnimClass>(Type->TrailerAnim, *GetCoords(&buffer), 1, 1, 0x600u, 0, false);
 		}
 	}
@@ -334,9 +343,16 @@ void AnimClass::Update()
 		UnmarkAllOccupationBits(here); // slot 61
 		RulesClass const * const rules = RulesClass::Instance;
 		// The executable passes an index equal to the count (`jg`) and
-		// reads past the list. Deliberate change: only indices inside the
-		// list make an infantryman.
-		if (type->MakeInfantry < rules->AnimToInfantry.Count) { // +0xCF4
+		// reads past the list (as it does any index below -1).
+		bool make = type->MakeInfantry <= rules->AnimToInfantry.Count; // +0xCF4
+		if constexpr (Fixes::Enabled) {
+			// FIX AnimMakeInfantryBound: the executable lets MakeInfantry
+			// equal to the AnimToInfantry count (or below -1) through and
+			// reads the word past (or before) the list as a type; this makes
+			// an infantryman only for an index inside the list.
+			make = type->MakeInfantry >= 0 && type->MakeInfantry < rules->AnimToInfantry.Count;
+		}
+		if (make) {
 			if (Owner == nullptr || Owner->Defeated) { // +0x180; +0x1F5
 				int const houses = HouseClass::ArrayCount; // 0xA80238, read first
 				int const civilian = SideClass::FindIndex("Civilian"); // 0x818164; 0x6A46D0

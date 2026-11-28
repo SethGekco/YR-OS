@@ -28,6 +28,7 @@
 #include "mission/missioncontrolclass.h"
 #include "parasite/parasiteclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "target/targetclass.h"
 #include "team/teamclass.h"
 #include "team/teamtypeclass.h"
@@ -305,11 +306,14 @@ void TestCanBeSold()
 	other.Type = &type;
 	unit.GetNthLink(0) = &other;
 	Check("a vehicle link: no", !unit.FootClass::CanBeSold());
-	// The first link empty, the second held: no (guarded).
+	// The first link empty, the second held: the executable asks the empty
+	// link its kind; FIX FootSoldNoLink: no.
 	unit.GetNthLink(0) = nullptr;
-	unit.GetNthLink(1) = &depot;
-	Check("first link empty: no", !unit.FootClass::CanBeSold());
-	unit.GetNthLink(1) = nullptr;
+	if constexpr (Fixes::Enabled) {
+		unit.GetNthLink(1) = &depot;
+		Check("first link empty: no", !unit.FootClass::CanBeSold());
+		unit.GetNthLink(1) = nullptr;
+	}
 	// A soldier is never sold so.
 	InfantryTypeClass soldierType;
 	FakeInfantry soldier;

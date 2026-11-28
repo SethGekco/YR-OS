@@ -2,6 +2,8 @@
 // foundation) and the small pieces only it calls.
 #include "game/winmain.h"
 
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "audio/audiocontroller.h"
 #include "cddrive/cddrivemanagerclass.h"
 #include "convert/colorscheme.h"
@@ -339,9 +341,9 @@ void Program_Directory(char const * path, char * out)
 // executable stores the fifth and later bytes over the node it then fills
 // with 0xFF, and past it on its stack (up into the setting's text that
 // strtok has already passed) for more than ten parts: they change
-// nothing, and here they are not stored (deliberate, as there). A part
-// that is not hex repeats the one before it; before any, 0 here (the
-// executable's stack word is not initialized).
+// nothing. Modelling: here they are not stored. A part that is not hex
+// repeats the one before it; before any, the executable's stack word,
+// which is not initialized (see FIX DestNetFirstPartGarbage in WinMain).
 void Read_Destination_Network()
 {
 	char text[0x200] = {}; // rep stos, 0x80 dwords
@@ -351,7 +353,10 @@ void Read_Destination_Network()
 	}
 	unsigned char network[4] = {};
 	int count = 0;
-	unsigned value = 0;
+	unsigned value; // not initialized
+	if constexpr (Fixes::Enabled) {
+		value = 0; // FIX DestNetFirstPartGarbage
+	}
 	for (char * part = std::strtok(text, "."); part != nullptr; part = std::strtok(nullptr, ".")) { // 0x826598
 		std::sscanf(part, "%x", &value);
 		if (count < 4) {
@@ -448,9 +453,15 @@ int Game::Wide_Message_Box(void * window, WideChar const * text, WideChar const 
 	char narrowCaption[0x800];
 	Platform::Wide_To_Multi_Byte(text, -1, narrowText, sizeof(narrowText));          // 0x7E124C
 	Platform::Wide_To_Multi_Byte(caption, -1, narrowCaption, sizeof(narrowCaption));
-	// Deliberate change: what did not fit is ended (see the header).
-	narrowText[sizeof(narrowText) - 1] = 0;
-	narrowCaption[sizeof(narrowCaption) - 1] = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX MessageBoxTextEnded: the executable hands MessageBoxA what
+		// WideCharToMultiByte left, unended when the text does not fit (it
+		// reads on past the buffer: stack bytes C++ cannot reproduce; the
+		// default leaves the buffers as the call left them); this cuts and
+		// ends both.
+		narrowText[sizeof(narrowText) - 1] = 0;
+		narrowCaption[sizeof(narrowCaption) - 1] = 0;
+	}
 	return Platform::Message_Box(window, narrowText, narrowCaption, type); // 0x7E1460
 }
 
@@ -561,8 +572,14 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 	// written back below.
 	RawFileClass * const settings = new (std::nothrow) RawFileClass("RA2MD.INI"); // 0x7C8E17 with 0x24; 0x65CA80; 0x826444
 	CCINIClass & ini = CCINIClass::INI_RA2MD; // 0x8870C0
-	if (settings != nullptr) {
-		// Deliberate guard: the original reads through a null file.
+	// FIX StartupSettingsNoFile: the executable reads and writes the
+	// settings through the file it allocated unchecked (through null when
+	// the allocation fails); this skips both then.
+	// FIX DestNetFirstPartGarbage: the executable reads a [Network]
+	// DestNet part that is not hex as the stack word before it, which is
+	// never set for the first part (garbage C++ cannot reproduce; the
+	// default leaves it uninitialized); this takes 0.
+	if (!Fixes::Enabled || settings != nullptr) { // FIX StartupSettingsNoFile
 		ini.ReadCCFile(settings, false, false); // 0x4741F0
 	}
 	GameOptionsClass & options = GameOptionsClass::Instance; // 0xA8EB60
@@ -627,10 +644,19 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 			object.Release(); // 0x6C61C0
 			break;
 		}
-		// Deliberate change: a class made without an object (S_OK with
-		// null) raises a COM error in the original (_com_issue_error
-		// 0x7DC720 with E_POINTER, which throws); nothing is released here.
-		if (object.Pointer != nullptr) {
+		// A class made without an object (S_OK with null) raises a COM
+		// error (_com_issue_error 0x7DC720 with E_POINTER, which throws).
+		if constexpr (Fixes::Enabled) {
+			// FIX StartupComNullObject: the executable releases the made
+			// object through the COM pointer, raising E_POINTER for S_OK
+			// with null; this releases nothing then.
+			if (object.Pointer != nullptr) {
+				object.Pointer->Release(); // slot 2
+			}
+		} else {
+			if (object.Pointer == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
 			object.Pointer->Release(); // slot 2
 		}
 		object.Pointer = nullptr;
@@ -825,10 +851,17 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 	}
 
 	DSurface::Primary = DSurface::Create_Primary(nullptr); // 0x4BA770; 0x887308
-	// Deliberate guard: Create_Primary answers null here without a
-	// DirectDraw object (see it), where the original's call through slot 28
-	// would fault; that counts as not 16 bits.
-	Game::Switch16 = DSurface::Primary != nullptr && DSurface::Primary->GetBytesPerPixel() == 2; // slot 28; 0x8175B0
+	// Create_Primary answers null when the surface is refused; the depth
+	// is asked through it unchecked.
+	if constexpr (Fixes::Enabled) {
+		// FIX StartupNoPrimary: the executable asks the primary surface's
+		// depth (slot 28) and later fills it unchecked (through null when
+		// Create_Primary failed); this counts no primary as not 16 bits
+		// and fills nothing.
+		Game::Switch16 = DSurface::Primary != nullptr && DSurface::Primary->GetBytesPerPixel() == 2;
+	} else {
+		Game::Switch16 = DSurface::Primary->GetBytesPerPixel() == 2; // slot 28; 0x8175B0
+	}
 	if (!Game::Switch16) {
 		WideChar const * const caption = Text("TXT_SHORT_TITLE", 0x8C5);
 		Game::Wide_Message_Box(Game::hWnd, Text("TXT_INVALIDMODE", 0x8C5), caption, 0x30); // 0x840C0C
@@ -849,8 +882,7 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 	} while (!DSurface::IsFocused);
 
 	MSEngine::RedrawPending = false; // 0x8A00A0
-	if (!DSurface::WindowedMode && DSurface::Primary != nullptr) {
-		// Deliberate guard: the original fills through a null surface.
+	if (!DSurface::WindowedMode && (!Fixes::Enabled || DSurface::Primary != nullptr)) { // FIX StartupNoPrimary
 		DSurface::Primary->Fill(0); // slot 6
 	}
 	DebugPages::Init(Game::hInstance, Game::hWnd, DSurface::WindowedMode); // 0x5BC180
@@ -887,14 +919,18 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 	// down to row 480.
 	RectangleStruct const & view = DSurface::ViewBounds; // 0x886FA0
 	ZBuffer::Instance = new (std::nothrow) ZBuffer(RectangleStruct{view.X, view.Y, 480, 480 - view.Y}); // 0x7C8E17 with 0x30; 0x7BC970; 0x887644
-	if (ZBuffer::Instance != nullptr) {
-		// Deliberate guard: the original writes through a null buffer.
+	// FIX StartupNoZBuffer: the executable writes the new z buffer's
+	// word unchecked (through null when the allocation fails); this skips
+	// it then.
+	if (!Fixes::Enabled || ZBuffer::Instance != nullptr) {
 		ZBuffer::Instance->Unknown24 = 0x8000; // +0x24, as the constructor left it
 	}
 	ABuffer::Instance = new (std::nothrow) ABuffer(RectangleStruct{view.X, view.Y, 480, 480 - view.Y}); // 0x410CE0; 0x87E8A4
 	WWMouseClass::Instance = new (std::nothrow) WWMouseClass(DSurface::Primary, Game::hWnd); // 0x7C8E17 with 0x98; 0x7B8730; 0x887640
-	if (WWMouseClass::Instance != nullptr) {
-		// Deliberate guard: the original calls through a null mouse.
+	// FIX StartupNoMouse: the executable hides the cursor through the new
+	// mouse unchecked, here and after the game (through null when the
+	// allocation fails); this skips it then.
+	if (!Fixes::Enabled || WWMouseClass::Instance != nullptr) {
 		WWMouseClass::Instance->HideCursor(); // slot 3
 	}
 
@@ -913,8 +949,7 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 	if (!wol.IsBit0Clear() && !wol.IsBit2Clear() && !wol.IsBit1Clear()) { // 0x5176A0, 0x5176C0, 0x5176B0
 		EventClass::SpecialFlags |= 8;
 	}
-	if (settings != nullptr) {
-		// Deliberate guard: the original calls through a null file.
+	if (!Fixes::Enabled || settings != nullptr) { // FIX StartupSettingsNoFile
 		if ((EventClass::SpecialFlags & 4) == 4) {
 			// Quirk kept: the file is opened for reading before the
 			// settings are written through it.
@@ -935,11 +970,13 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 	Game::Main_Game(argc, argv); // 0x48CCC0
 	Platform::Set_Unhandled_Exception_Filter(&Game::Unhandled_Exception_Filter); // 0x7E1144; 0x6BB990
 
-	if (WWMouseClass::Instance != nullptr) {
+	if (!Fixes::Enabled || WWMouseClass::Instance != nullptr) { // FIX StartupNoMouse
 		WWMouseClass::Instance->HideCursor(); // slot 3
 	}
-	if (DSurface::Hidden != nullptr) {
-		// Deliberate guard: the original fills through a null surface.
+	// FIX ShutdownNoHidden: the executable fills the hidden surface after
+	// the game unchecked (through null when none was made); this skips it
+	// then.
+	if (!Fixes::Enabled || DSurface::Hidden != nullptr) {
 		DSurface::Hidden->Fill(0); // slot 6
 	}
 	DisplayClass::UpdatePrimarySurface(true, DSurface::Hidden, nullptr);

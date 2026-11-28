@@ -5,6 +5,7 @@
 
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
@@ -103,11 +104,14 @@ CellStruct * NetShare::Pick_Starting_Cell(CellStruct * result, int houseIndex, D
 			}
 		}
 	}
-	if (pick < 0) {
-		// Deliberate: with no free cell the original writes taken[-1] and
-		// HouseIndices[-1] and copies the cell before the array; here
-		// nothing is written and `result` is left as it was.
-		return result;
+	if constexpr (Fixes::Enabled) {
+		// FIX StartCellNoneFree: with no free cell the executable writes
+		// taken[-1] and HouseIndices[-1] and copies the cell before the
+		// vector's items (heap data, garbage C++ cannot reproduce); this
+		// writes nothing and leaves `result` as it was.
+		if (pick < 0) {
+			return result;
+		}
 	}
 	return Take(result, houseIndex, cells, taken, pick);
 }

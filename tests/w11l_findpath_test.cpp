@@ -33,6 +33,7 @@
 // with a unit that answers 7 (no way) for the rim and the cells a test
 // blocks, 0 elsewhere.
 #include "w10a_world.h"
+#include "w24l_standinlocomotor.h"
 
 #include "astar/astarclass.h"
 #include "game/game.h"
@@ -1082,6 +1083,7 @@ void Test_FootFindPath()
 	AStarClass::Instance.AllocateLevelTables();
 	Walker unit;
 	Prepare(unit, 3, 8);
+	LentLocomotor lent(unit); // FindPath asks its destination
 	unit.PathDirections[0] = 2;
 	unit.PathDirections[1] = -1;
 	int directions[64];
@@ -1120,8 +1122,11 @@ void Test_UpdatePathfinding()
 
 	// Not in the destination's zone (asked for its centre at height 0):
 	// the directions cleared, nothing else.
+	// Each walker on a stand-in locomotor: FindPath asks its destination
+	// (a COM error without one).
 	Walker unit;
 	Prepare(unit, 3, 8);
+	LentLocomotor unitLegs(unit);
 	unit.PathDirections[0] = 2;
 	unit.SameZone = false;
 	Check("update: another zone, false", !unit.UpdatePathfinding(end, 1, 0) && unit.PathDirections[0] == -1
@@ -1168,6 +1173,7 @@ void Test_UpdatePathfinding()
 	Check("update: no way, area guard", unit.QueuedMission == Mission::Area_Guard);
 	Walker human;
 	Prepare(human, 3, 8);
+	LentLocomotor humanLegs(human);
 	human.SameZone = true;
 	for (int y = 1; y < World::Side - 1; ++y) {
 		human.Blocked[y][6] = 7;
@@ -1184,6 +1190,7 @@ void Test_UpdatePathfinding()
 	// path, and within a cell nothing more.
 	Walker beside;
 	Prepare(beside, 3, 8);
+	LentLocomotor besideLegs(beside);
 	beside.SameZone = true;
 	beside.Blocked[8][4] = 7;
 	Check("update: beside, false, kept", !beside.UpdatePathfinding(Cell(4, 8), 0, 0) && beside.DestinationsSet == 0
@@ -1204,6 +1211,7 @@ void Test_UpdatePathfinding()
 		ZoneGraph graph;
 		Walker blocked;
 		Prepare(blocked, 3, 8);
+		LentLocomotor blockedLegs(blocked);
 		blocked.SameZone = true;
 		blocked.Blocked[8][8] = 6;
 		world.At(8, 8).OccupationFlags = 0x20;
@@ -1219,6 +1227,7 @@ void Test_UpdatePathfinding()
 		RulesClass::Instance->CloseEnough = 2000;
 		Walker patient;
 		Prepare(patient, 3, 8);
+		LentLocomotor patientLegs(patient);
 		patient.SameZone = true;
 		patient.Blocked[8][8] = 6;
 		patient.UpdatePathfinding(end, 0, 0);
@@ -1228,6 +1237,7 @@ void Test_UpdatePathfinding()
 		// destination: kept.
 		Walker close;
 		Prepare(close, 8, 9);
+		LentLocomotor closeLegs(close);
 		close.SameZone = true;
 		close.Blocked[8][8] = 6;
 		Check("update: 6, no nearer cell", close.UpdatePathfinding(end, 0, 0) && close.DestinationsSet == 0
@@ -1236,6 +1246,7 @@ void Test_UpdatePathfinding()
 		// here): not looked for.
 		Walker there;
 		Prepare(there, 8, 8);
+		LentLocomotor thereLegs(there);
 		there.SameZone = true;
 		there.Blocked[8][8] = 6;
 		Check("update: 6, not farther than CloseEnough", !there.UpdatePathfinding(end, 0, 0) && there.DestinationsSet == 0);
@@ -1246,6 +1257,7 @@ void Test_UpdatePathfinding()
 		Game::IsActive = true;
 		Walker held;
 		Prepare(held, 3, 8);
+		LentLocomotor heldLegs(held);
 		held.SameZone = true;
 		held.Blocked[8][8] = 7;
 		Check("update: 7 with a building, moved", held.UpdatePathfinding(end, 0, 0) && held.DestinationsSet == 1
@@ -1256,6 +1268,7 @@ void Test_UpdatePathfinding()
 		train.SpeedType = 2;
 		Walker engine;
 		Prepare(engine, 3, 8);
+		LentLocomotor engineLegs(engine);
 		engine.Type = &train;
 		engine.SameZone = true;
 		engine.Blocked[8][8] = 7;
@@ -1271,13 +1284,16 @@ void Test_UpdatePathfinding()
 	// already heading for its cell is left alone.
 	Walker head;
 	Prepare(head, 3, 8);
+	LentLocomotor headLegs(head);
 	head.SameZone = true;
 	Walker first;
 	Prepare(first, 2, 8);
+	LentLocomotor firstLegs(first);
 	first.SameZone = true;
 	first.IsFollowerCar = true;
 	Walker second;
 	Prepare(second, 1, 8);
+	LentLocomotor secondLegs(second);
 	second.SameZone = true;
 	second.IsFollowerCar = true;
 	head.FollowerCar = &first;

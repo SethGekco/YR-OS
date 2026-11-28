@@ -11,6 +11,7 @@
 #include "lighting/lightconvertclass.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
@@ -85,10 +86,13 @@ void CellClass::ProcessColourComponents(int * scale, int * lights, int * ambient
 		if (distance > reach) {
 			continue;
 		}
-		// Deliberate: a source that reaches nowhere adds nothing (the
-		// original divides by its reach of zero).
-		if (reach == 0) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX CellLightZeroReach: the executable divides by a source's
+			// reach of 0 (an integer divide fault, for a cell right at it);
+			// this adds nothing for such a source.
+			if (reach == 0) {
+				continue;
+			}
 		}
 		unsigned const share = (reach * 1000u - distance * 1000u) / reach;
 		*lights += static_cast<int>(static_cast<unsigned>(light->LightIntensity) * share) / 1000; // +0x24

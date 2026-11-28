@@ -16,6 +16,7 @@
 #include "movie/vqaclass.h"
 #include "movie/vqalibrary.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "platform/time.h"
 #include "runtime/tickclock.h"
 
@@ -370,8 +371,11 @@ void TestColorTable()
 	Check("table: format 4 refused, a table kept", !VQA::BuildColorTable(4) && VQA::ColorTable != nullptr);
 	VQA::FreeColorTable();
 	Check("table: freed", VQA::ColorTable == nullptr);
-	VQA::TranslateColors(pixels, 1); // the deliberate guard
-	Check("translate: no table, nothing", pixels[0] == 0x883);
+	if constexpr (Fixes::Enabled) {
+		// FIX VQATranslateNoTable: the executable reads through the null table.
+		VQA::TranslateColors(pixels, 1);
+		Check("translate: no table, nothing", pixels[0] == 0x883);
+	}
 }
 
 // --- VQAClass: 0x75A790, 0x75A7D0, 0x75A810 -------------------------------------
@@ -477,10 +481,12 @@ void TestConstructor()
 	}
 	Check("unmake: the colour table freed", VQA::ColorTable == nullptr);
 	GameOptionsClass::Instance.SoundLatency = savedLatency;
-	// A name longer than the buffer is cut (the deliberate bound).
-	std::string const longName(400, 'N');
-	VQAClass movie(longName.c_str(), 0, nullptr, nullptr, nullptr, -1, -1);
-	Check("make: a long name cut", std::strlen(movie.Name) == 262);
+	if constexpr (Fixes::Enabled) {
+		// FIX VQANameBound: the executable copies past the buffer.
+		std::string const longName(400, 'N');
+		VQAClass movie(longName.c_str(), 0, nullptr, nullptr, nullptr, -1, -1);
+		Check("make: a long name cut", std::strlen(movie.Name) == 262);
+	}
 }
 
 // --- VQAClass: 0x759540, 0x759FB0, 0x75A120 ---------------------------------------

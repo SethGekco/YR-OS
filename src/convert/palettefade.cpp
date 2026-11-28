@@ -100,7 +100,7 @@ void Wait_Blit()
 {
 	Platform::IDirectDrawSurface * const surface = Platform::PaletteSurface; // 0x8A009C
 	if (surface == nullptr) {
-		return; // deliberate guard (see the header)
+		return; // Modelling: no DirectDraw device (see the header)
 	}
 	for (;;) {
 		int const status = surface->GetBltStatus(Platform::DDGBS_ISBLTDONE); // +0x34

@@ -12,6 +12,7 @@
 // (every zone reaches every other, no shroud test, ore worth 7 a unit).
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "house/houseclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -93,6 +94,7 @@ void TestPick()
 	miner.Type = &type;
 	miner.Owner = house.get();
 	Place(miner, Centre(5, 5));
+	LentLocomotor lent(miner); // the pick asks its destination
 	CellStruct const none = Jumpjet_NoCell;
 	auto const same = [](CellStruct const & a, CellStruct const & b) { return a.X == b.X && a.Y == b.Y; };
 	auto const pick = [&](int range) {

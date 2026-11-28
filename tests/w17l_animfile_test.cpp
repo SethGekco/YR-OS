@@ -21,6 +21,7 @@
 #include "file/ramfileclass.h"
 #include "graphics/surface.h"
 #include "movie/animfile.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -208,12 +209,15 @@ void Frames()
 		&& anim.CurrentFrame == 0);
 	// The same frame: nothing.
 	Check("the same frame", anim.GetFrame(0) == anim.Surface && anim.CurrentFrame == 0);
-	// Frames the walk never reaches (the original spins).
-	Check("frame 7: left as it is", anim.GetFrame(7) == anim.Surface && Shows(anim, frame0) && anim.CurrentFrame == 0
-		&& anim.Surface->LockLevel == 0);
-	std::vector<unsigned char> const black(Pixels, 0);
-	Check("frame -5: cleared first, then left", anim.GetFrame(-5) == anim.Surface && Shows(anim, black)
-		&& anim.CurrentFrame == -1);
+	// Frames the walk never reaches: the executable walks forever.
+	if constexpr (Fixes::Enabled) {
+		// FIX AnimFrameUnreachable
+		Check("frame 7: left as it is", anim.GetFrame(7) == anim.Surface && Shows(anim, frame0)
+			&& anim.CurrentFrame == 0 && anim.Surface->LockLevel == 0);
+		std::vector<unsigned char> const black(Pixels, 0);
+		Check("frame -5: cleared first, then left", anim.GetFrame(-5) == anim.Surface && Shows(anim, black)
+			&& anim.CurrentFrame == -1);
+	}
 
 	// Without a valid last delta, back from 3 to 0 clears and decodes.
 	anim.GetFrame(3);
@@ -227,7 +231,11 @@ void Frames()
 	Check("load page 1 again: nothing read", anim.LoadPage(1) && file.Offset == at);
 	anim.Pages[2] = AnimFile::PageEntry{3, 0, 100};
 	Check("page 2: past the file's end, short", !anim.LoadPage(2) && anim.CurrentPage == 2);
-	Check("page 300: outside the table", !anim.LoadPage(300) && anim.PageSize(300) == 0 && anim.CurrentPage == 2);
+	// A page outside the table: the executable reads around the table.
+	if constexpr (Fixes::Enabled) {
+		// FIX AnimLoadPageBound, FIX AnimPageSizeBound
+		Check("page 300: outside the table", !anim.LoadPage(300) && anim.PageSize(300) == 0 && anim.CurrentPage == 2);
+	}
 	anim.Pages[2] = AnimFile::PageEntry{0, 0, 0};
 
 	anim.Close();
@@ -284,7 +292,11 @@ void Validity()
 	refused("bitmap type", [](AnimFile::FileHeader & h) { h.BitmapType = 0; });
 	refused("other records", [](AnimFile::FileHeader & h) { h.OtherRecordsPerFrame = 1; });
 	refused("pixel type", [](AnimFile::FileHeader & h) { h.PixelType = 1; });
-	refused("more pages than the table", [](AnimFile::FileHeader & h) { h.PageCount = 257; });
+	// More pages than the table: the executable walks past it.
+	if constexpr (Fixes::Enabled) {
+		// FIX AnimPageCountBound
+		refused("more pages than the table", [](AnimFile::FileHeader & h) { h.PageCount = 257; });
+	}
 	anim.Header = good;
 	anim.Header.RecordCount = 0xFFFF;
 	anim.Header.MaxRecordsPerPage = 0x100;
@@ -341,17 +353,22 @@ void Decoding()
 	reset();
 	Check("stops at the first end", run({0x01, 0x00, 0x80, 0x00, 0x00, 0x01, 0x77, 0x80, 0x00, 0x00}) && dest[0] == 0x11);
 
-	// Writes past the picture: stopped (the original writes on).
-	reset();
-	Check("a run past the end: refused", !run({0x01, 0x00, 0x8F, 0x00, 0x02, 0x33, 0x80, 0x00, 0x00}));
-	Check("a run past the end: nothing written", dest[15] == 0x11);
-	reset();
-	Check("a dump that fits, then one past the end", !run({0x01, 0x00, 0x01, 0x44, 0x80, 0x10, 0x00, 0x01, 0x45, 0x80,
-		0x00, 0x00}) && dest[0] == 0x44);
-	reset();
-	Check("a long run past the end", !run({0x01, 0x00, 0x80, 0x11, 0xC0, 0x55, 0x80, 0x00, 0x00}) && dest[0] == 0x11);
-	// A dump longer than the record: refused.
-	Check("a dump past the record", !run({0x01, 0x00, 0x05, 0x01, 0x80, 0x00, 0x00}));
+	// Writes past the picture and reads past the record: the executable
+	// writes and reads on.
+	if constexpr (Fixes::Enabled) {
+		// FIX AnimDecodeBound
+		reset();
+		Check("a run past the end: refused", !run({0x01, 0x00, 0x8F, 0x00, 0x02, 0x33, 0x80, 0x00, 0x00}));
+		Check("a run past the end: nothing written", dest[15] == 0x11);
+		reset();
+		Check("a dump that fits, then one past the end", !run({0x01, 0x00, 0x01, 0x44, 0x80, 0x10, 0x00, 0x01, 0x45,
+			0x80, 0x00, 0x00}) && dest[0] == 0x44);
+		reset();
+		Check("a long run past the end", !run({0x01, 0x00, 0x80, 0x11, 0xC0, 0x55, 0x80, 0x00, 0x00})
+			&& dest[0] == 0x11);
+		// A dump longer than the record: refused.
+		Check("a dump past the record", !run({0x01, 0x00, 0x05, 0x01, 0x80, 0x00, 0x00}));
+	}
 }
 
 void Base()

@@ -58,9 +58,10 @@ int Video_Hardware_Caps();
 // stored; an 8-bit mode makes the DirectDraw palette over
 // Platform::PaletteEntries (CreatePalette, 8-bit with 256 entries: a
 // failure is reported and answers false). Last the surfaces are checked
-// (Check_Video_Capabilities): true. The log lines are dropped. Deliberate
-// change: when no DirectDraw object could be made the original calls
-// through the null object and faults; here the answer is false.
+// (Check_Video_Capabilities): true. The log lines are dropped. When no
+// DirectDraw object could be made SetDisplayMode is called through the
+// null object (a fault); FIX VideoModeNoDirectDraw in the body answers
+// false then.
 bool Set_Video_Mode(void * window, int width, int height, int bits);
 
 // (?) Checks what the DirectDraw surfaces can do on a 64 x 64 off-screen

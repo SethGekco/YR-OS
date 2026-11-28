@@ -9,6 +9,7 @@
 #include "platform/dsound.h"
 #include "platform/sleep.h"
 #include "platform/thread.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 
 #include <cstdlib>
@@ -48,13 +49,22 @@ int const AdpcmTables[16 + 89] = {
 int const * const AdpcmIndexTable = AdpcmTables;     // 0x816518
 int const * const AdpcmStepTable = AdpcmTables + 16; // 0x816558
 
-// The frame the play cursor `play` is in. Deliberate guard: a frame size
-// of 0 (a buffer too small for one frame) would fault (divide error); it
-// counts as frame 0.
+// The frame the play cursor `play` is in (in line in Start, Fill and the
+// sound thread): a frame size of 0 (a buffer too small for one frame) is
+// a divide fault.
 unsigned FrameOf(DirectSoundChannelTag const * state, unsigned play)
 {
 	unsigned const size = static_cast<unsigned>(state->FrameSize); // +0x6C
-	return size != 0 ? play / size : 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX DSoundFrameSizeZero: the executable's Start (0x40A340), Fill
+		// (0x409880) and sound thread (0x4095B0) divide the play cursor by
+		// a FrameSize of 0 (an integer divide fault); this counts it as
+		// frame 0.
+		if (size == 0) {
+			return 0;
+		}
+	}
+	return play / size;
 }
 
 // The play position started over and the counts and cursors taken again:
@@ -79,25 +89,33 @@ void RestartPosition(DirectSoundChannelTag * state)
 	state->StartOffset = state->WriteOffset;   // +0xDC
 }
 
-// A byte of the block being decoded. Deliberate guard: the last group of
-// a block reads on up to seven bytes past what was collected; past the
-// end of DecodeBuffer (the heap block after it in the executable) it
-// reads 0.
+// A byte of the block being decoded (AdpcmDecodeBlock, 0x40AA70): the
+// last group of a block reads on up to seven bytes past what was
+// collected, past the end of DecodeBuffer too (the heap block after it).
 unsigned BlockByte(DirectSoundChannelTag const * state, std::size_t at)
 {
-	if (at >= static_cast<std::size_t>(state->DecodeCapacity)) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX DSoundBlockReadPast: the executable's block decoder 0x40AA70
+		// reads on past the end of DecodeBuffer (the heap block after it;
+		// C++ cannot reproduce those bytes); this reads 0 there.
+		if (at >= static_cast<std::size_t>(state->DecodeCapacity)) {
+			return 0;
+		}
 	}
 	return static_cast<unsigned char const *>(state->DecodeBuffer)[at];
 }
 
-// One 16-bit sample stored at byte `at` of BlockBuffer. Deliberate guard:
-// nothing past BlockCapacity (the decoder never gets there for one or two
-// channels).
+// One 16-bit sample stored at byte `at` of BlockBuffer, unbounded (the
+// decoder never gets past BlockCapacity for one or two channels).
 void PutSample(DirectSoundChannelTag const * state, std::size_t at, short sample)
 {
-	if (at + 2 > static_cast<std::size_t>(state->BlockCapacity)) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX DSoundBlockWritePast: the executable's block decoder 0x40AA70
+		// writes samples past BlockBuffer's end for more than two channels;
+		// this drops them.
+		if (at + 2 > static_cast<std::size_t>(state->BlockCapacity)) {
+			return;
+		}
 	}
 	std::memcpy(static_cast<unsigned char *>(state->BlockBuffer) + at, &sample, 2);
 }
@@ -313,21 +331,28 @@ int DirectSoundDriver::SetChannelLevels(AudioChannelTag * channel)
 	DirectSoundChannelTag * const state = StateOf(channel);
 	Platform::IDirectSoundBuffer * const buffer = state->Buffer; // +0x64, not checked
 	// The volume's whole part x 100 >> 14 (unsigned): 0 .. 100 for the
-	// levels' 0 .. 0x4000. Deliberate guard: a level past 0x4000 (which
-	// the levels never reach) would read past the table; it is held to
-	// the last entry.
+	// levels' 0 .. 0x4000. A level past 0x4000 (which the levels never
+	// reach) reads past the table.
 	unsigned volume = ((static_cast<unsigned>(channel->Mixed.Volume.Current) >> 16) * 100u) >> 14; // +0xDC
-	if (volume > 100) {
-		volume = 100;
+	if constexpr (Fixes::Enabled) {
+		// FIX DSoundLevelBound: the executable reads the decibel table
+		// (0x816380) past its 101 entries for a volume or panning past
+		// 0x4000; this holds them to the last entry.
+		if (volume > 100) {
+			volume = 100;
+		}
 	}
 	buffer->SetVolume(Audio::DecibelTable[volume]); // +0x3C, 0x816380
 	// The panning's whole part x 200 >> 14 (unsigned), less 100: -100 ..
 	// 100. The table at 0x816510 is the volume table's last entry: left
 	// of the centre the entry 100 + p, right of it the negated entry
-	// 100 - p. Deliberate guard as above for a panning past 0x4000.
+	// 100 - p. A panning past 0x4000 reads before the table.
 	int pan = static_cast<int>(((static_cast<unsigned>(channel->Mixed.Pan.Current) >> 16) * 200u) >> 14) - 100; // +0x12C
-	if (pan > 100) {
-		pan = 100;
+	if constexpr (Fixes::Enabled) {
+		// FIX DSoundLevelBound (as above)
+		if (pan > 100) {
+			pan = 100;
+		}
 	}
 	if (pan < 0) {
 		buffer->SetPan(Audio::DecibelTable[100 + pan]); // +0x40
@@ -367,12 +392,19 @@ int DirectSoundDriver::CopyDecode(DirectSoundChannelTag *, void * out, int * out
 	if (*inSize < count) { // signed
 		count = *inSize;
 	}
-	// Deliberate guard: a negative count would have rep movs copy about 4
-	// GB; nothing is copied and the sizes stay as they are.
-	if (count <= 0) {
+	if (count == 0) {
 		return 1;
 	}
-	std::memcpy(out, in, static_cast<std::size_t>(count));
+	// A negative count has rep movs copy about 4 GB (a fault).
+	if constexpr (Fixes::Enabled) {
+		// FIX DSoundCopyNegativeCount: the executable copies a negative
+		// count as about 4 GB (rep movs); this copies nothing and leaves
+		// the sizes as they are.
+		if (count < 0) {
+			return 1;
+		}
+	}
+	std::memcpy(out, in, static_cast<std::size_t>(static_cast<unsigned>(count)));
 	*outSize = count;
 	*inSize = count;
 	return 1;
@@ -402,14 +434,22 @@ int DirectSoundDriver::AdpcmDecode(DirectSoundChannelTag * state, void * out, in
 				continue;
 			}
 			int const count = need > inLeft ? inLeft : need; // signed
-			// Deliberate guard: a negative count (a negative *inSize)
-			// would have rep movs copy about 4 GB; it ends the call as 0
-			// does.
-			if (count <= 0) {
+			if (count == 0) {
 				break;
 			}
+			// A negative count (a negative *inSize) has rep movs copy
+			// about 4 GB (a fault).
+			if constexpr (Fixes::Enabled) {
+				// FIX DSoundDecodeNegativeCount: the executable's ADPCM
+				// decoder 0x409DE0 copies a negative count (a negative
+				// *inSize or *outSize) as about 4 GB (rep movs); this ends
+				// the call as a count of 0 does.
+				if (count < 0) {
+					break;
+				}
+			}
 			std::memcpy(static_cast<unsigned char *>(state->DecodeBuffer) + (state->BlockSize - need), source,
-				static_cast<std::size_t>(count));
+				static_cast<std::size_t>(static_cast<unsigned>(count)));
 			source += count;
 			inLeft -= count;
 			inUsed += count;
@@ -425,11 +465,17 @@ int DirectSoundDriver::AdpcmDecode(DirectSoundChannelTag * state, void * out, in
 				continue;
 			}
 			int const count = left > outLeft ? outLeft : left; // signed
-			if (count <= 0) { // deliberate guard for a negative count, as above
+			if (count == 0) {
 				break;
 			}
+			if constexpr (Fixes::Enabled) {
+				// FIX DSoundDecodeNegativeCount (as above)
+				if (count < 0) {
+					break;
+				}
+			}
 			std::memcpy(target, static_cast<unsigned char const *>(state->BlockBuffer) + (state->Decoded - left),
-				static_cast<std::size_t>(count));
+				static_cast<std::size_t>(static_cast<unsigned>(count)));
 			outMade += count;
 			target += count;
 			outLeft -= count;
@@ -437,10 +483,17 @@ int DirectSoundDriver::AdpcmDecode(DirectSoundChannelTag * state, void * out, in
 			continue;
 		}
 		case 2: // decode the block
-			// Deliberate guard: for Format 2 the set-up leaves +0xB0 as it
-			// was, null on a new channel, which the original calls; that
-			// fails as a failed block does.
-			if (state->DecodeBlock == nullptr || state->DecodeBlock(state) == 0) { // +0xB0
+			// For Format 2 the set-up leaves +0xB0 as it was, null on a new
+			// channel, and it is called through all the same (a fault).
+			if constexpr (Fixes::Enabled) {
+				// FIX DSoundNullBlockDecoder: the executable's ADPCM decoder
+				// 0x409DE0 calls the block decoder (+0xB0) the set-up left
+				// null for Format 2; this fails as a failed block does.
+				if (state->DecodeBlock == nullptr) {
+					return 0;
+				}
+			}
+			if (state->DecodeBlock(state) == 0) { // +0xB0
 				return 0;
 			}
 			state->DecodedLeft = state->Decoded; // +0x98, +0x94
@@ -457,9 +510,17 @@ int DirectSoundDriver::AdpcmDecode(DirectSoundChannelTag * state, void * out, in
 			state->NextStep = 2;
 			continue;
 		default:
-			// Deliberate guard: the original jumps back to the same test
-			// for ever on a step past 3 (none is ever stored); it fails.
-			return 0;
+			if constexpr (Fixes::Enabled) {
+				// FIX DSoundDecodeStepBound: the executable jumps back to
+				// the step's test for ever on a step past 3 (none is ever
+				// stored), a hang; this fails.
+				return 0;
+			}
+			// The step read again and again (ja 0x409E36) while it stays
+			// past 3.
+			while (static_cast<unsigned>(*static_cast<int volatile *>(&state->Step)) > 3u) {
+			}
+			continue;
 		}
 		break;
 	}
@@ -482,13 +543,19 @@ int DirectSoundDriver::AdpcmDecodeBlock(DirectSoundChannelTag * state)
 	if (length < static_cast<int>(static_cast<unsigned>(channels) * 4u)) { // signed
 		return 0;
 	}
-	// Deliberate guards: with no channels (or a negative count) the
-	// original loops for ever on a block with bytes after the headers;
-	// with three to five channels it writes the predictor states over
-	// the fields after +0xC4, and with more past the 0xE0 bytes. Both
-	// fail instead (the game's sounds have one or two channels).
-	if (channels > 2 || (channels <= 0 && length > 0)) {
-		return 0;
+	// With no channels the loop below goes on for ever on a block with
+	// bytes after the headers (a negative count runs until the length
+	// wraps); with three to five channels the predictor states are written
+	// over the fields after +0xC4, and with more past the 0xE0 bytes (the
+	// game's sounds have one or two channels).
+	if constexpr (Fixes::Enabled) {
+		// FIX DSoundBlockChannelBound: the executable's block decoder
+		// 0x40AA70 loops for ever for no channels and writes the predictor
+		// states past Adpcm[2] for three or more; this fails the block
+		// instead.
+		if (channels > 2 || (channels <= 0 && length > 0)) {
+			return 0;
+		}
 	}
 	std::size_t at = 0;
 	for (int i = 0; i < channels; ++i) {
@@ -536,6 +603,14 @@ int DirectSoundDriver::AdpcmDecodeBlock(DirectSoundChannelTag * state)
 	}
 	// Two channels: four bytes of the first, then four of the second, each
 	// giving eight samples interleaved with the other channel's.
+	if (channels == 0) {
+		// Nothing a round: the length never goes down (the executable's
+		// loop at 0x40AC91 for ever).
+		static int volatile spin = 0;
+		for (;;) {
+			(void)spin;
+		}
+	}
 	do {
 		for (int channel = 0; channel < channels; ++channel) {
 			std::size_t sample = static_cast<std::size_t>(state->Decoded) + static_cast<std::size_t>(channel) * 2;
@@ -547,8 +622,10 @@ int DirectSoundDriver::AdpcmDecodeBlock(DirectSoundChannelTag * state)
 				sample += static_cast<std::size_t>(channels) * 2;
 			}
 		}
-		state->Decoded += channels * 0x10;
-		length -= channels * 4;
+		// 32-bit wrapping sums, as the executable's (a negative count runs
+		// until the length wraps).
+		state->Decoded = static_cast<int>(static_cast<unsigned>(state->Decoded) + static_cast<unsigned>(channels) * 0x10u);
+		length = static_cast<int>(static_cast<unsigned>(length) - static_cast<unsigned>(channels) * 4u);
 	} while (length > 0);
 	return length == 0;
 }
@@ -863,10 +940,18 @@ short DirectSoundDriver::AdpcmStep(unsigned nibble, AdpcmStateTag * state)
 	}
 	// The index table is read with the nibble's whole low byte; past the
 	// 16 entries the original reads on into the step table (kept: the two
-	// tables are one block here). Deliberate guard: a byte past both
-	// tables (105 and up) moves the index by 0.
+	// tables are one block here); a byte past both tables (105 and up)
+	// reads what follows them.
 	unsigned const entry = nibble & 0xFF;
-	int const move = entry < 16 + 89 ? AdpcmIndexTable[entry] : 0; // 0x816518
+	int move = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX AdpcmIndexPastTables: the executable reads the index table
+		// with a byte past both tables (105 and up; C++ cannot reproduce
+		// what follows them); this moves the index by 0 then.
+		move = entry < 16 + 89 ? AdpcmIndexTable[entry] : 0;
+	} else {
+		move = AdpcmIndexTable[entry]; // 0x816518, unbounded
+	}
 	state->Index += move;
 	if (state->Index < 0) {
 		state->Index = 0;

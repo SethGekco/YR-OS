@@ -4,6 +4,7 @@
 
 #include "bitfont/bitfont.h"
 #include "drawing/drawing.h"
+#include "runtime/fixes.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/ownerdraw.h"
 #include "ui/textlabelclass.h"
@@ -44,10 +45,10 @@ TextLabelClass * MessageListClass::AddEdit(int colorSchemeIndex, unsigned style,
 		}
 		if (count + 1 > MaxMessageCount) { // +0x0C
 			TextLabelClass * const first = MessageList; // +0x00
-			// Deliberate guard: with no line and no room at all (a
-			// MaxMessageCount of 0 or less) the original calls Remove (slot
-			// 9) through a null label; here nothing goes.
-			if (first != nullptr) {
+			// FIX MessageListEditNoLine: with no line and no room at all (a
+			// MaxMessageCount of 0 or less) the executable calls Remove
+			// (slot 9) through a null label; this removes nothing then.
+			if (!Fixes::Enabled || first != nullptr) {
 				MessageList = static_cast<TextLabelClass *>(first->Remove()); // slot 9
 				for (int i = 0; i < MaxMessages; ++i) {
 					if (first->Text == MessageBuffers[i]) { // +0x30; +0x2C8
@@ -80,9 +81,10 @@ TextLabelClass * MessageListClass::AddEdit(int colorSchemeIndex, unsigned style,
 	TextLabelClass * const label = new (std::nothrow) TextLabelClass(EditBuffer, EditPos.X, EditPos.Y, // +0x1C, +0x20
 		colorSchemeIndex, style | 0x8000u);
 	EditLabel = label;
-	// Deliberate guard: the original stores the width through the block
-	// without checking it (a null write when operator new fails).
-	if (label != nullptr) {
+	// FIX MessageListEditNoMemory: the executable stores the width through
+	// the block without checking it (a null write when operator new
+	// fails); this skips the store then.
+	if (!Fixes::Enabled || label != nullptr) {
 		label->PixWidth = width > 0 ? width : Width; // +0x38; +0x2C4
 	}
 	if (EditLabel != nullptr) {

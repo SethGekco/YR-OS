@@ -7,7 +7,9 @@
 #include "fakes.h"
 
 #include "locomotion/locomotionclass.h"
+#include "runtime/comerror.h"
 #include "runtime/comholder.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 
@@ -48,9 +50,18 @@ int main()
 	LocomotionClass * holder = &held;
 	Check("Get: what the holder holds", ComHolder::Get(&holder) == &held);
 	holder = nullptr;
-	Check("Get: an empty holder, null (deliberate)", ComHolder::Get(&holder) == nullptr);
+	// An empty holder raises E_POINTER (0x7DC720): the throw is caught here.
+	long raised = 0;
+	try {
+		(void)ComHolder::Get(&holder);
+	} catch (ComSupport::ComError const & error) {
+		raised = error.Result;
+	}
+	Check("Get: an empty holder raises E_POINTER", raised == ComSupport::PointerError);
 
+	// The same body again at 0x4E02C0 (FootClass::Load's copy).
 	// VERIFIES 0x45A160
+	// VERIFIES 0x4E02C0
 	holder = &held;
 	ComHolder::Release(&holder);
 	Check("Release: one reference less, the pointer kept", held.RefCount == 4 && holder == &held);
@@ -75,18 +86,31 @@ int main()
 	ComHolder::Construct_Persist(&made, &source);
 	Check("Construct: empty source, empty holder", made == nullptr && old.RefCount == 3);
 
-	// A refusal (E_NOINTERFACE, or any other failure: deliberate, not
-	// raised): the holder stays empty.
+	// A refusal with E_NOINTERFACE: the holder stays empty, nothing raised.
 	Refuser & refuser = *new Refuser; // never deleted
 	refuser.RefCount = 1;
 	source = &refuser;
 	made = &old;
 	ComHolder::Construct_Persist(&made, &source);
 	Check("Construct: refused, empty", made == nullptr && refuser.Queries == 1 && refuser.RefCount == 1);
+	// Any other failure is raised (0x7DC720) once the holder is emptied:
+	// the throw is caught here.
 	refuser.Failure = static_cast<long>(0x80004005u);
 	made = &old;
-	ComHolder::Construct_Persist(&made, &source);
-	Check("Construct: another failure, empty", made == nullptr && refuser.Queries == 2);
+	if constexpr (Fixes::Enabled) {
+		// FIX ComPersistQueryRaise: not raised, the holder empty.
+		ComHolder::Construct_Persist(&made, &source);
+		Check("Construct: another failure, empty (fix)", made == nullptr && refuser.Queries == 2);
+	} else {
+		raised = 0;
+		try {
+			ComHolder::Construct_Persist(&made, &source);
+		} catch (ComSupport::ComError const & error) {
+			raised = error.Result;
+		}
+		Check("Construct: another failure raised, the holder empty", raised == static_cast<long>(0x80004005u)
+			&& made == nullptr && refuser.Queries == 2);
+	}
 
 	// VERIFIES 0x523370
 	// Assignment: the new one referenced, the old one released; the same

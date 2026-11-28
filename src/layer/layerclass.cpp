@@ -1,6 +1,7 @@
 #include "layer/layerclass.h"
 
 #include "object/objectclass.h"
+#include "runtime/fixes.h"
 
 // gamemd 0x551A30 LayerClass::Sort()
 void LayerClass::Sort()
@@ -122,10 +123,11 @@ long LayerClass::Load(IStream * stream)
 		AddItem(reinterpret_cast<ObjectClass *>(static_cast<std::uintptr_t>(id))); // inline AddItem
 	}
 	// Quirk kept: the first `count` entries are swizzled, which are the
-	// ones read only when the layer was empty before. Deliberate change:
-	// the executable goes on past the storage when an entry could not be
-	// added; here only entries within the capacity are handed over.
-	for (int i = 0; i < count && i < Capacity; ++i) {
+	// ones read only when the layer was empty before.
+	// FIX LayerLoadSwizzleBound: the executable goes on past the storage
+	// when an entry could not be added (out of the array); this hands over
+	// only entries within the capacity.
+	for (int i = 0; i < count && (!Fixes::Enabled || i < Capacity); ++i) {
 		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Items[i])); // 0x6CF240 on 0xB0C110
 	}
 	return 0;

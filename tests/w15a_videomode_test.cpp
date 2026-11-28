@@ -29,6 +29,7 @@
 #include "platform/ddrawpalette.h"
 #include "platform/mouse.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "w13s_ddraw.h"
 
@@ -138,7 +139,7 @@ void TestWaitBlit()
 	Check("Wait_Blit: a lost surface ends it", surface.Next == 1);
 	Platform::PaletteSurface = nullptr;
 	Wait_Blit();
-	Check("Wait_Blit: no surface, nothing (guard)", true);
+	Check("Wait_Blit: no surface, nothing (modelling: no device)", true);
 	Platform::PaletteSurface = saved;
 }
 
@@ -152,10 +153,13 @@ void TestConfiningRect()
 	mouse.ConfiningRect = RectangleStruct{9, 9, 9, 9};
 	mouse.Calc_Confining_Rect();
 	Check("Calc_Confining_Rect: the client area on the screen", Is(mouse.ConfiningRect, 40, 30, 300, 200));
-	// GetClientRect fails (no handler): an empty client area at the origin.
+	// GetClientRect fails (no handler): an empty client area at the origin
+	// (FIX WWMouseConfiningRectUnset: the executable reads its stack).
 	Platform::ClientRectHandler = nullptr;
-	mouse.Calc_Confining_Rect();
-	Check("Calc_Confining_Rect: no client area, empty at the origin", Is(mouse.ConfiningRect, 40, 30, 0, 0));
+	if constexpr (Fixes::Enabled) {
+		mouse.Calc_Confining_Rect();
+		Check("Calc_Confining_Rect: no client area, empty at the origin", Is(mouse.ConfiningRect, 40, 30, 0, 0));
+	}
 	CountingMouse::Deleted = 0;
 }
 

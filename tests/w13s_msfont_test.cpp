@@ -17,6 +17,7 @@
 // green 5/2, blue 0/3).
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "shell/msfont.h"
 
 #include <cstdio>
@@ -127,11 +128,15 @@ void Fonts()
 	Check("palette", MSFont::Palette.Entries[1].R == 4 && MSFont::Palette.Entries[1].G == 8
 		&& MSFont::Palette.Entries[1].B == 12 && MSFont::Palette.Entries[68].R == 24);
 
-	// A second font loads nothing (its fields stay as made: the guard).
+	// A second font loads nothing (its fields stay as made; the executable
+	// leaves them as the heap had them and reads frames through them: FIX
+	// MSFontNoShape gives it frames of no size).
 	MSFont * const second = new MSFont(true);
 	CheckIs("count two", MSFont::InstanceCount, 2);
 	Check("second empty", second->Shape == nullptr && second->Convert == nullptr && second->Width == 0);
-	CheckIs("second width of A", second->GetCharWidth(u'A'), 1);
+	if constexpr (Fixes::Enabled) {
+		CheckIs("second width of A (fix)", second->GetCharWidth(u'A'), 1);
+	}
 
 	// Widths: space 8, controls 0, '!' 3 + 1, 'A' 6 + 1, beyond the
 	// glyphs (frame 650) 0 + 1; only the low byte counts.
@@ -154,8 +159,11 @@ void Fonts()
 	font->Print(&screen, u"A A\nB\x01!", 5, 6, 0);
 	CheckIs("print draws", screen.Rects, 8);
 	screen.Rects = 0;
-	font->Print(&screen, nullptr, 0, 0, 0);
-	CheckIs("print null", screen.Rects, 0);
+	// A null text: the executable reads it (FIX MSFontPrintNullText).
+	if constexpr (Fixes::Enabled) {
+		font->Print(&screen, nullptr, 0, 0, 0);
+		CheckIs("print null (fix)", screen.Rects, 0);
+	}
 
 	// DrawChar: nothing for a space or a control character.
 	font->DrawChar(&screen, ' ', 0, 0, 1, 99);
