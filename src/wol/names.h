@@ -8,7 +8,9 @@
 namespace WOL {
 
 // (?) The name of a World Domination Tour channel (a __fastcall: `side`
-// in ECX, `number` in EDX, `name` on the stack; ret 4): side 3
+// in ECX, `number` in EDX, `name` on the stack; ret 4). Wave 24w: its
+// callers are the tour announcer's (WorldDominationTour::Voices::Say,
+// wol/wdtvoices.h), which speak the name as a VoxClass sound: side 3
 // "WWD-Soviet", any other "WWD_Allied" (quirk kept: a hyphen in one, an
 // underscore in the other), then `number` in at least two digits
 // (Wstring::FromInteger with 2). Always true. Named by behavior.

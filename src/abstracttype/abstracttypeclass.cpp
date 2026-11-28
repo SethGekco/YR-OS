@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 
+// gamemd 0x4E7B60 AbstractTypeClass::Array initializer (?)
 DynamicVectorClass<AbstractTypeClass *> AbstractTypeClass::Array;
 
 namespace {

@@ -4,6 +4,7 @@
 
 #include "types/technotypeclass.h"
 
+// gamemd 0x721640 TiberiumClass::Array initializer (?)
 DynamicVectorClass<TiberiumClass *> TiberiumClass::Array; // 0xB0F4E8
 
 #include "game/globals.h"

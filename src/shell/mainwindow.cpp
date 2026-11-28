@@ -1,8 +1,14 @@
 #include "shell/mainwindow.h"
 
+#include "audio/audiocontroller.h"
+#include "command/commandclass.h"
 #include "core/basicstructures.h"
+#include "display/displayclass.h"
 #include "game/globals.h"
+#include "game/mainloop.h"
 #include "graphics/surface.h"
+#include "movie/movie.h"
+#include "platform/com.h"
 #include "platform/ime.h"
 #include "platform/registry.h"
 #include "platform/serverregistration.h"
@@ -10,9 +16,21 @@
 #include "platform/systeminfo.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/debuglog.h"
+#include "runtime/fixes.h"
+#include "runtime/pending.h"
 #include "runtime/structures.h"
+#include "shell/gamewindow.h"
+#include "shell/msengine.h"
+#include "sidebar/sidebarclass.h"
+#include "ui/cctooltip.h"
+#include "ui/dialogshims.h"
+#include "ui/inputmanagerclass.h"
 #include "ui/ownerdraw.h"
+#include "ui/wwmouseclass.h"
+#include "winsock/winsockinterfaceclass.h"
 
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 
@@ -20,6 +38,9 @@ char const MainWindow::ClassName[] = "Yuri's Revenge";
 void * MainWindow::Icon = nullptr;
 void * MainWindow::Cursor = nullptr;
 int MainWindow::ShowCommand = 0;
+bool MainWindow::MouseCaptured = false;
+bool MainWindow::WheelBusy = false;
+bool MainWindow::Minimized = false;
 
 namespace {
 
@@ -40,6 +61,72 @@ void Class_Id_Text(ClassID const & id, char * out)
 	WideChar wide[0x28] = {};
 	Platform::String_From_GUID(id, wide, 0x27);
 	Platform::Wide_To_Multi_Byte(wide, -1, out, 0x27);
+}
+
+// The window messages the procedure looks at.
+unsigned const WM_CREATE = 0x1;
+unsigned const WM_DESTROY = 0x2;
+unsigned const WM_MOVE = 0x3;
+unsigned const WM_PAINT = 0xF;
+unsigned const WM_ERASEBKGND = 0x14;
+unsigned const WM_SHOWWINDOW = 0x18;
+unsigned const WM_ACTIVATEAPP = 0x1C;
+unsigned const WM_SYSCOMMAND = 0x112;
+unsigned const WM_RBUTTONUP = 0x205;
+unsigned const WM_MOUSEWHEEL = 0x20A;
+unsigned const WM_MOVING = 0x216;
+unsigned const WM_IME_CHAR = 0x286;
+
+// The units of OwnerDraw::IMEResultString (0xB730EC, 0x116 of them) and of
+// OwnerDraw::IMECompositionString (0xB73318), which follows it directly in
+// the executable's data.
+std::size_t const ResultUnits = sizeof(OwnerDraw::IMEResultString) / sizeof(WideChar);
+std::size_t const CompositionUnits = sizeof(OwnerDraw::IMECompositionString) / sizeof(WideChar);
+
+// Unit `index` of the two strings as the executable lays them out, one
+// after the other; null past both. Modelling: what lies beyond the
+// composition string (0xB7351A on) is not modelled.
+WideChar * Result_Unit(std::size_t index)
+{
+	if (index < ResultUnits) {
+		return &OwnerDraw::IMEResultString[index];
+	}
+	if (index < ResultUnits + CompositionUnits) {
+		return &OwnerDraw::IMECompositionString[index - ResultUnits];
+	}
+	return nullptr;
+}
+
+// WM_IME_CHAR: the character (a lead byte in its second byte when there is
+// one) widened through the ANSI code page (OwnerDraw::ConvertIMECharToWide's
+// steps, in line here; 0 when that does not give one unit) and appended to
+// IMEResultString, terminated. Quirk kept: there is no bound; the string's
+// end is found with wcslen (0x7CA405) and, as in the executable, a full
+// string runs on into IMECompositionString.
+void Append_IME_Char(std::uintptr_t wParam, std::intptr_t lParam)
+{
+	std::size_t length = 0;
+	while (WideChar const * const unit = Result_Unit(length)) {
+		if (*unit == 0) {
+			break;
+		}
+		++length;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX IMEResultBound: the executable appends past the end of
+		// IMEResultString (into IMECompositionString); this drops a
+		// character that would not fit with its terminator.
+		if (length + 1 >= ResultUnits) {
+			return;
+		}
+	}
+	WideChar const character = OwnerDraw::ConvertIMECharToWide(static_cast<unsigned>(wParam), static_cast<long>(lParam)); // 0x7781B0
+	if (WideChar * const unit = Result_Unit(length)) {
+		*unit = character;
+	}
+	if (WideChar * const unit = Result_Unit(length + 1)) {
+		*unit = 0;
+	}
 }
 
 } // namespace
@@ -119,7 +206,7 @@ void MainWindow::Create(void * instance, int show, int width, int height)
 
 	Platform::WindowClass windowClass; // esp+0x20
 	windowClass.Style = 3;             // CS_VREDRAW | CS_HREDRAW
-	windowClass.Procedure = ProcedureAddress; // 0x7775C0
+	windowClass.Procedure = reinterpret_cast<std::uintptr_t>(&Main_Window_Procedure); // 0x7775C0
 	windowClass.Instance = instance;
 	windowClass.Icon = Icon;
 	windowClass.Cursor = Cursor;
@@ -160,4 +247,190 @@ void MainWindow::Create(void * instance, int show, int width, int height)
 	Platform::Set_Focus(Game::hWnd);
 	Platform::Register_Hot_Key(Game::hWnd, 1, 7, 0x4D); // MOD_ALT | MOD_CONTROL | MOD_SHIFT, 'M'
 	Platform::Set_Cursor(Platform::Load_Cursor(Game::hInstance, 0x68)); // loaded again
+}
+
+// The focus lost (0x7773C0; not in the ledger: no marker). See
+// shell/mainwindow.h.
+void MainWindow::Focus_Loss()
+{
+	Debug::Log("Focus_Loss()\n"); // 0x849E94
+	Game::PauseInGameMovie(1); // 0x5BF500
+	Audio::HoldPrimary();      // 0x407020
+	if (WWMouseClass * const mouse = WWMouseClass::Instance) { // 0x887640
+		MouseCaptured = mouse->IsCaptured(); // slot 7; 0xB73560
+		Debug::Log("Focus_Loss(): _MouseCaptured = %s\n", MouseCaptured ? "true" : "false"); // 0x849E70; 0x81C5F0, 0x81C5E8
+		WWMouseClass::Instance->ReleaseMouse(); // slot 5, the mouse read again
+	}
+}
+
+// pending 0x777420 MainWindow::Focus_Restore() (?)
+void MainWindow::Focus_Restore()
+{
+	Pending::Call<void>(0x777420);
+}
+
+// gamemd 0x533F50 MainWindow::Execute_Command(char const *) (?)
+void MainWindow::Execute_Command(char const * name)
+{
+	// The count and the items read for each command (0x87F668, 0x87F65C);
+	// the names compared byte for byte (strcmp in line).
+	for (int i = 0; i < CommandClass::Array.Count; ++i) {
+		if (std::strcmp(CommandClass::Array.Items[i]->GetName(), name) == 0) { // slot 1
+			CommandClass::Array.Items[i]->Execute(0); // slot 8
+			return;
+		}
+	}
+}
+
+// The game window's procedure (0x7775C0, a __stdcall WNDPROC; not in the
+// ledger: no marker). See shell/mainwindow.h.
+std::intptr_t MainWindow::Main_Window_Procedure(void * window, unsigned message, std::uintptr_t wParam,
+	std::intptr_t lParam)
+{
+	// The network's messages: its socket message (slot 14 with -1) or
+	// 0x475 go to its window procedure's share (slot 16; the instance read
+	// again), then to Windows unless that answers 0.
+	if (WinsockInterfaceClass::Instance != nullptr) { // 0x887628
+		unsigned const socketMessage = WinsockInterfaceClass::Instance->Socket_Message(-1);
+		if (message == socketMessage || message == 0x475) {
+			if (WinsockInterfaceClass::Instance->Slot_16(window, message, wParam, lParam) == 0) {
+				return 0;
+			}
+			return Platform_DefWindowProc(window, message, static_cast<unsigned long>(wParam), static_cast<long>(lParam)); // 0x7E1394
+		}
+	}
+
+	// The battlefield's mouse handling (by reference; it changes none of
+	// the three).
+	unsigned const messageWord = message;
+	unsigned const wParamWord = static_cast<unsigned>(wParam);
+	int const lParamWord = static_cast<int>(lParam);
+	ScrollClass::Instance.WindowMessage(window, messageWord, wParamWord, lParamWord); // 0x6930A0 on 0x87F7E8
+	if (Game::hWnd != nullptr) { // 0xB73550
+		Platform::Get_Menu(Game::hWnd); // GetMenu 0x7E1404; the answer is not used
+	}
+	if (OwnerDraw::ServiceIMEMessage(window, message, wParam, lParam)) { // 0x778030
+		Debug::Log("Default\n"); // 0x849F14
+		return OwnerDraw::IMEResult; // 0xB73570
+	}
+
+	switch (message) {
+	case WM_SHOWWINDOW:
+		return 0;
+
+	case WM_CREATE:
+		// CCToolTip's constructor in line (operator new of 0x268 bytes).
+		// Modelling: the executable stores null when the allocation fails;
+		// new throws here.
+		ToolTipManager::GameInstance = new CCToolTip(window); // 0x887368
+		break;
+
+	case WM_DESTROY:
+		if (ToolTipManager::GameInstance != nullptr) {
+			delete ToolTipManager::GameInstance; // slot 0 with 1
+			ToolTipManager::GameInstance = nullptr;
+		}
+		Game::hWnd = nullptr;
+		if (Game::ShutdownState != 0) { // 0xA8EDD8
+			Game::ShutdownState = 2;
+		}
+		return 0;
+
+	case WM_MOVE:
+		if (DSurface::WindowedMode && WWMouseClass::Instance != nullptr) { // 0x89F978
+			WWMouseClass::Instance->Calc_Confining_Rect(); // 0x7B8960
+		}
+		break;
+
+	case WM_PAINT: {
+		WWMouseClass * const mouse = WWMouseClass::Instance;
+		if (Game::SpecialDialog == 0 && (DSurface::IsFocused || DSurface::WindowedMode) && mouse != nullptr // 0xA8EDA0, 0xA8ED80
+			&& DSurface::Primary != nullptr && DSurface::Hidden != nullptr && DSurface::Composite != nullptr) { // 0x887308, 0x88730C, 0x88731C
+			if (Game::ScenarioStarted) { // 0xA8ED5C
+				Surface * const composite = DSurface::Composite; // read before the mouse is asked
+				DisplayClass::UpdatePrimarySurface(mouse->IsCaptured(), composite, nullptr); // slot 7; 0x4F4780
+				ScrollClass::Instance.BlitSidebar(true); // 0x6A70E0 on 0x87F7E8
+			} else if (Game::IsMoviePlaying()) { // 0x5C0980
+				Game::BlitMovie(); // 0x5C09A0
+			} else if (!OwnerDraw::IsWebBrowserVisible()) { // 0x774070
+				WWMouseClass * const again = WWMouseClass::Instance; // read again
+				Surface * const hidden = DSurface::Hidden;
+				DisplayClass::UpdatePrimarySurface(again->IsCaptured(), hidden, nullptr);
+			}
+		}
+		Platform::Validate_Rect(window, nullptr); // ValidateRect 0x7E1478, the whole window
+		break;
+	}
+
+	case WM_ERASEBKGND:
+		return 1;
+
+	case WM_ACTIVATEAPP: {
+		if (window != Game::hWnd) {
+			return 0;
+		}
+		bool const active = wParam != 0;
+		if (DSurface::IsFocused == active) {
+			return 0;
+		}
+		DSurface::IsFocused = active;
+		if (!active) {
+			Focus_Loss(); // 0x7773C0's steps in line
+			Debug::Log("Focus lost\n"); // 0x849F08
+		} else {
+			Focus_Restore(); // 0x777420
+			Debug::Log("Focus gained\n"); // 0x849EF8
+		}
+		MSEngine::RedrawPending = true; // 0x8A00A0
+		return 0;
+	}
+
+	case WM_SYSCOMMAND:
+		// Quirk kept: wParam is compared whole (its low four bits are not
+		// masked off as Windows asks).
+		switch (wParam) {
+		case 0xF020: // SC_MINIMIZE
+			Minimized = true; // 0xA8ED81
+			break;
+		case 0xF120: // SC_RESTORE
+			Minimized = false;
+			break;
+		case 0xF060: // SC_CLOSE: not handed on
+		case 0xF140: // SC_SCREENSAVE: not handed on
+			return 0;
+		default:
+			break;
+		}
+		break;
+
+	case WM_RBUTTONUP:
+		ScrollClass::Instance.unknown_byte_554C = false; // 0x884D34
+		break;
+
+	case WM_MOUSEWHEEL:
+		if (!WheelBusy) { // 0xB73561
+			WheelBusy = true;
+			// The wheel's turn: the high word of wParam, signed.
+			Execute_Command(static_cast<short>(static_cast<std::uint32_t>(wParam) >> 16) < 0 ? "SidebarDown" : "SidebarUp"); // 0x82767C, 0x82764C
+			WheelBusy = false;
+		}
+		break;
+
+	case WM_MOVING:
+		return Game::OnWindowMoving(reinterpret_cast<LTRBStruct *>(lParam)) ? 1 : 0; // 0x776D80, its byte
+
+	default:
+		break;
+	}
+
+	// The keyboard and mouse buttons into the input queue (the instance is
+	// not checked for null).
+	if (InputManagerClass::Instance->Message_Handler(window, message, static_cast<unsigned>(wParam), static_cast<long>(lParam))) { // 0x54F790 on 0x87F770
+		return 0;
+	}
+	if (message == WM_IME_CHAR) {
+		Append_IME_Char(wParam, lParam);
+		return 0;
+	}
+	return Platform_DefWindowProc(window, message, static_cast<unsigned long>(wParam), static_cast<long>(lParam));
 }

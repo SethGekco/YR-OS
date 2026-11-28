@@ -125,6 +125,18 @@ extern Vector3D<float> VoxelLightSource; // 0x887470
 // player's and computer's house.
 extern int TechLevel; // 0x822CF4
 
+// (?) An interface pointer (a COM smart pointer: the exit routine 0x40D220
+// calls its slot 2, Release, when it is set) that nothing in the
+// executable sets or reads; null from the initializer 0x40D200.
+// Modelling: the Release at exit is not run (the pointer is never set).
+// Named by address.
+extern void * Unknown_87F7B8; // 0x87F7B8
+
+// (?) A timer on the system clock (started at start-up by the initializer
+// 0x683280 with no time left) that nothing in the executable reads or
+// starts again. Named by address.
+extern CDTimerClass Unknown_B05478; // 0xB05478
+
 } // namespace Unsorted
 
 namespace Game {

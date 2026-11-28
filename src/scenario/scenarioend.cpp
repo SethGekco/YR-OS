@@ -11,6 +11,7 @@
 #include "convert/palettefade.h"
 #include "copyprotection/copyprotection.h"
 #include "display/displayclass.h"
+#include "ego/credits.h"
 #include "evade/evadeclass.h"
 #include "event/exitwait.h"
 #include "game/game.h"
@@ -26,12 +27,16 @@
 #include "pending/seams_foundation.h"
 #include "runtime/debuglog.h"
 #include "runtime/systemtimer.h"
+#include "score/scoreclass.h"
+#include "runtime/timer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "session/wolaway.h"
 #include "text/stringtable.h"
+#include "theme/themeclass.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/netshare.h"
+#include "ui/ownerdraw.h"
 #include "ui/titlepicture.h"
 #include "ui/tooltipmanager.h"
 #include "ui/wwmessagebox.h"
@@ -282,9 +287,8 @@ void Do_Win()
 		InputManagerClass::Instance->DoSomething();
 		if (!ScenarioClass::Instance->SkipScore) { // +0x34AE
 			// The score object of no fields (its constructor 0x6C8E70 is
-			// mov eax, ecx).
-			unsigned char score = 0;
-			Seam::Score_Presentation(&score); // 0x6C8E80
+			// mov eax, ecx), which Presentation does not read.
+			ScoreClass::Presentation(); // 0x6C8E80
 		}
 		if (ScenarioClass::Instance->PostScoreMovie != -1) { // +0x1448
 			Play_Movie(ScenarioClass::Instance->PostScoreMovie);
@@ -302,7 +306,7 @@ void Do_Win()
 			if (scenario->CampaignIndex != -1) { // +0x34CC
 				Play_Movie(CampaignClass::Array.Items[scenario->CampaignIndex]->FinalMovie); // 0xA83CFC; +0x29C
 			}
-			Seam::Show_Who_Was_Responsible(); // 0x4C3E30
+			Show_Who_Was_Responsible(); // 0x4C3E30
 			Game::IsActive = false;
 			WWMouseClass::Instance->ShowCursor();
 			return;
@@ -387,4 +391,89 @@ void Do_Lose()
 	if (session.GameMode == 4) {
 		WOL::Set_Away(false, EmptyMessage);
 	}
+}
+
+// gamemd 0x6863E0 Do_Restart() (?)
+void Do_Restart()
+{
+	OwnerDraw::LoadFrame(); // 0x72DDB0
+	Restore_Shell_Mode();
+	Game::ScenarioStarted = false;    // 0xA8ED5C
+	Unsorted::TacticalActive = false; // 0xA8E378
+	if (ToolTipManager::GameInstance != nullptr) { // 0x887368
+		ToolTipManager::GameInstance->SetState(false); // 0x7241A0
+	}
+	CDTimerClass & elapsed = ScenarioClass::Instance->ElapsedTimer; // 0xA8B230; +0x614
+	if (elapsed.StartTime != -1) {
+		int const now = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+		int const started = elapsed.StartTime;
+		elapsed.StartTime = -1;
+		elapsed.TimeLeft += now - started; // +0x61C
+	}
+	Game::StopInGameMovies(); // 0x5BF450
+	// A countdown of 60 ticks on the system timer (the stack timer is
+	// started twice: first with 0, then a temporary of 60 copied over it).
+	CDTimerClass wait;
+	wait.StartTime = static_cast<int>(SystemTimer::GetTime());
+	wait.TimeLeft = 0;
+	wait.StartTime = static_cast<int>(SystemTimer::GetTime());
+	wait.TimeLeft = 60;
+	ThemeClass::Instance.Stop(true); // 0xA83D10; 0x720EA0
+	Audio::StopEffects();            // 0x406E80
+	VocClass::StopAllTracked();      // 0x750FA0
+	VoxClass::Stop(true);            // 0x7529A0
+	VoxClass::HaltSecondStream();    // 0x752CA0
+	DisplayClass::Instance.SetCursor(0, false); // 0x87F7E8; 0x5BDA80
+	InputManagerClass::Instance->DoSomething(); // 0x87F770; 0x54F720
+	// The same scenario started once, without its briefing.
+	ScenarioClass::StartScenario(ScenarioClass::Instance->FileName, false, ScenarioClass::Instance->CampaignIndex); // 0x683AB0; +0x125C, +0x34CC
+	EvadeClass::Instance.Do(); // 0x8A38E0; 0x4C6210
+	while (wait.GetSystemTimeLeft() > 0) {
+		Game::CallBack(); // 0x48D080
+	}
+	InputManagerClass::Instance->DoSomething();
+	if (ToolTipManager::GameInstance != nullptr) {
+		ToolTipManager::GameInstance->SetState(GameOptionsClass::Instance.Tooltips); // 0xA8EB80
+	}
+	MapClass::Instance.Render(); // 0x87F7E8; GScreenClass::Render 0x4F4480
+}
+
+// gamemd 0x686570 Do_Abort() (?)
+void Do_Abort()
+{
+	Game::ScenarioStarted = false;    // 0xA8ED5C
+	Unsorted::TacticalActive = false; // 0xA8E378
+	CDTimerClass & elapsed = ScenarioClass::Instance->ElapsedTimer; // 0xA8B230; +0x614
+	if (elapsed.StartTime != -1) {
+		int const now = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+		int const started = elapsed.StartTime;
+		elapsed.StartTime = -1;
+		elapsed.TimeLeft += now - started; // +0x61C
+	}
+	ScenarioClass::Instance->TechLevel = 1; // +0x1254
+	Game::StopInGameMovies(); // 0x5BF450
+	InputManagerClass::Instance->DoSomething(); // 0x87F770; 0x54F720
+	WWMouseClass::Instance->func_40(DSurface::Hidden, false); // 0x887640, slot 16; 0x88730C
+	WWMouseClass::Instance->ReleaseMouse();                    // slot 5
+	DisplayClass::Instance.SetCursor(0, false);                // 0x87F7E8; 0x5BDA80
+	ThemeClass::Instance.Stop(true);                           // 0xA83D10; 0x720EA0
+	AudioLevelsTag * const levels = SessionClass::PausedLevels; // 0x87E758, read at each use
+	levels->Volume.FadeOut(); // 0x407070
+	VoxClass::Play("EVA_BattleControlTerminated", 2, -1); // 0x83DB34; 0x752700
+	SessionClass::PausedLevels->Volume.WaitForTarget(); // 0x4070B0
+	// The announcer given up to 300 ticks of the tick stopwatch.
+	int const deadline = TickStopwatch::Instance.Value() + 300; // 0x887338
+	while (VoxClass::IsBusy()) { // 0x7529E0
+		if (TickStopwatch::Instance.Value() >= deadline) {
+			break;
+		}
+		Game::CallBack(); // 0x48D080
+	}
+	VoxClass::Stop(true);         // 0x7529A0
+	VoxClass::HaltSecondStream(); // 0x752CA0
+	Audio::StopEffects();         // 0x406E80
+	VocClass::StopAllTracked();   // 0x750FA0
+	SessionClass::PausedLevels->Volume.Set(0x4000); // 0x407150
+	Restore_Shell_Mode();
+	Game::IsActive = false; // 0xA8E9A0
 }

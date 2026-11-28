@@ -191,12 +191,14 @@ void TestScaleColor()
 	HouseClass::Scale_Color(&red, &green, &blue);
 	Check("scale: black becomes 255 each", red == 255.0 && green == 255.0 && blue == 255.0);
 
-	// A NaN part: the table's root of NaN is finite (2.2592553821e19), so
-	// the NaN part stays NaN and the others become 240 over that root.
+	// A NaN part: the sum of squares is NaN. Changed for Math::sqrt's NaN
+	// answer (2e6d666): its fcom against 0.0f sets C3 for unordered, so the
+	// root of NaN is 0 (it was the table's finite 2.2592553821e19, which
+	// left the NaN part NaN and made the others 240 over it), and a length
+	// of 0 makes all three parts 255, as black does.
 	red = std::numeric_limits<double>::quiet_NaN(), green = 1.0, blue = 1.0;
 	HouseClass::Scale_Color(&red, &green, &blue);
-	double const tiny = 1.0622969049813137e-17;
-	Check("scale: a NaN part", red != red && std::fabs(green - tiny) < tiny * 1e-12 && std::fabs(blue - tiny) < tiny * 1e-12);
+	Check("scale: a NaN part, 255 each", red == 255.0 && green == 255.0 && blue == 255.0);
 
 	// A part of -3: -144.
 	red = -3.0, green = 4.0, blue = 0.0;

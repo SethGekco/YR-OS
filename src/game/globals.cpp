@@ -2,6 +2,8 @@
 
 #include "game/applicationclass.h"
 #include "game/initialvalues.h"
+#include "platform/time.h"
+#include "runtime/systemtimer.h"
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 #include "session/sessionclass.h"
@@ -32,6 +34,12 @@ bool EnableMPDebug = false;
 bool DrawMPDebugStats = false;
 Vector3D<float> VoxelLightSource{};
 int TechLevel = 10; // 0x822CF4, from the data section
+// gamemd 0x40D200 Unsorted::Unknown_87F7B8 initializer (?)
+void * Unknown_87F7B8 = nullptr; // 0x87F7B8
+// gamemd 0x683280 Unsorted::Unknown_B05478 initializer (?)
+// The timer started on the system clock with no time left; the clock word
+// is not written. Its exit routine (0x6832B0) is a lone ret.
+CDTimerClass Unknown_B05478{static_cast<int>(SystemTimer::GetTime()), 0, 0}; // 0xB05478
 
 } // namespace Unsorted
 
@@ -50,10 +58,19 @@ int PlayerFrames[8] = {};
 unsigned ConnectionRouteResponse[8] = {};
 unsigned LastEventAge = 0xFFFFFFFFu;
 int FrameSyncCount = 0;
-int FrameSyncStart = 0;
+// gamemd 0x646D90 Game::Network::FrameSyncStart initializer (?)
+// The system timer's reading at start-up (the word after it, the clock
+// object, is not written); its exit routine 0x646DB0 is a lone ret.
+int FrameSyncStart = static_cast<int>(SystemTimer::GetTime());
 } // namespace Network
 
-CDTimerClass FrameDelayTimer;
+// gamemd 0x40EB90 Game::FrameDelayTimer initializer (?)
+// The timer started on timeGetTime (0x5D5890, in milliseconds) with no
+// time left; then the clock word's constructor (MillisecondClock, 0x5D5870:
+// timeBeginPeriod(1)), whose destructor (0x5D5880) the exit routine
+// 0x40EBC0 runs. Modelling: the clock word is not an object here (nothing
+// to ask on the host).
+CDTimerClass FrameDelayTimer{static_cast<int>(Platform_TimeGetTime()), 0, 0}; // 0x887328
 int FrameDelayLeft = 0;
 
 bool IsActive = false;

@@ -12,10 +12,13 @@
 #include "runtime/vectorclass.h"
 #include "runtime/wstring.h"
 #include "shell/msengine.h"
+#include "wol/wdtvoices.h"
 
 class MSBitPrintAnim;
 
 class MSSfxEntry;
+class MSAnimEntry;
+class MSFont;
 class MSAnim;
 class MSBinkAnim;
 class MSPCXAnim;
@@ -86,6 +89,7 @@ class State;
 class Territory;
 template<class V>
 class ValueGameOption;
+class Voices;
 } // namespace WorldDominationTour
 
 // The reference pointers' own functions (wave 23u, wol/wdtrefs.cpp), each
@@ -285,7 +289,7 @@ public:
 	// "Target_" and "Origin_" + Drawing::RenderWidth (default the zeros
 	// set first); then, above 800 pixels wide, a point still (0, 0) read
 	// again from "Target_800" / "Origin_800" (default (0, 0)). The
-	// overlays and unknown_2C start null. Named by behavior.
+	// overlays and Label start null. Named by behavior.
 	Territory(int index, INIClass & ini, Wstring & section, Wstring & overlayPrefix, Wstring & nameKeyPrefix);
 
 	// The vtable store, the strings freed (+0x20, then +0x0C) and
@@ -311,6 +315,42 @@ public:
 	// (?) The same at frame 0 into Highlight (0x76FC50). Named by behavior.
 	void Load_Highlight(MSEngine * engine, ConvertClass * palette, Point2D const * origin);
 
+	// (?) The territory's overlay shown for owner `owner` (0x76FD40; the
+	// third argument is not read): nothing without an overlay; owner 1, 2
+	// and 3 restart it at frame 3, 2 and 1 (MSOverlayAnim::Restart(int)),
+	// show it (slot 1) and restart its fade (Restart()); any other owner
+	// hides it. Then `engine`'s animations drawn to the background
+	// (DrawToBackground_All), all redrawn (Redraw_All) and one frame run
+	// (Run(1)). The executable passes DrawToBackground_All the union of the
+	// overlay's rectangles before and after (slot 6; quirk of its union: a
+	// width or height growing to the old far edge gets one more), which the
+	// converted bodies do not read. Named by behavior.
+	void Show_Owner(int owner, MSEngine * engine, int unused);
+
+	// (?) The highlight shown or hidden (0x76FEB0): nothing without one;
+	// else its slot 1 with `visible`, `engine`'s animations drawn to the
+	// background (DrawToBackground_All; the executable passes the
+	// highlight's rectangle, slot 6, which is not read), all redrawn
+	// (Redraw_All), and the engine run until the highlight is done
+	// (Wait_For, 300000). Named by behavior.
+	void Show_Highlight(bool visible, MSEngine * engine);
+
+	// (?) Label set (0x76FF20). Named by behavior.
+	void Set_Label(MSShapeAnim * label);
+
+	// (?) Label answered and cleared (0x76FF30). Named by behavior.
+	MSShapeAnim * Take_Label();
+
+	// (?) The territory of `territories` whose Index is `index` (0x76FF40;
+	// a __fastcall: `result` ECX, `territories` EDX, `index` on the stack),
+	// walked with a TerritoryCursor (vtable 0x7F72D8: IsValid 0x76F0E0,
+	// Next): Assigned to `result` (RefCountPtr's constructor, the vtable
+	// 0x7F71C4 stored), nothing when none has it. An empty item is read
+	// through null, as the executable does (FIX WDTFindEmptyTerritory
+	// skips it). Answers `result`. Named by behavior.
+	static rc_ptr<Territory> * Find(rc_ptr<Territory> * result, DynamicVectorClass<rc_ptr<Territory>> & territories,
+		int index);
+
 	int Index = 0;                       // +0x08
 	// (?) The territory's name (the string table's text). Wave 22w.
 	WideWstring unknown_0C;              // +0x0C
@@ -320,7 +360,10 @@ public:
 	Wstring unknown_20;                  // +0x20
 	MSOverlayAnim * Overlay = nullptr;   // +0x24
 	MSOverlayAnim * Highlight = nullptr; // +0x28
-	int unknown_2C = 0;                  // +0x2C
+	// (?) The territory's label: an animation of the selection screen's
+	// engine, an MSShapeAnim (the screen makes it, Set_Label, and removes
+	// it, Take_Label). unknown_2C, an int, before wave 24w.
+	MSShapeAnim * Label = nullptr;       // +0x2C
 };
 
 // A conflict of the tour (RTTI WorldDominationTour::Conflict, vtable
@@ -349,6 +392,18 @@ public:
 	// 0x765F60). Answers `result` (the executable leaves it in EAX). Wave
 	// 23u; named by behavior.
 	static rc_ptr<Conflict> * Make(rc_ptr<Conflict> * result, RefCountPtr const & target);
+
+	// (?) The text of the tour's options for the conflict's territory
+	// (0x7665D0; the executable returns through a hidden result object):
+	// GameOptions made first when empty (Init_Game_Options); then with an
+	// OptionCursor (vtable 0x7F702C) over them, at most six options, each
+	// whose Mask is not yet taken: first those whose Value(unknown_08) is
+	// 0, then from the first again those whose Value is not 2; each one's
+	// Text(unknown_08, text) becomes the text (the options join themselves
+	// with ", ") and its Mask is taken. An empty option is read through null as
+	// the executable does (FIX WDTEmptyOption passes it over). Caller: the
+	// selection screen (0x76DAD0). Named by behavior.
+	WideWstring Options_Text() const;
 
 	// (?) The key of what the conflict refers to (wave 22u): the word at
 	// +0x08 of unknown_08's pointee (ConflictTarget::Key), 0 when it
@@ -432,6 +487,12 @@ template<> WDTTerritoryPointer VectorClass<WDTTerritoryPointer>::GetItem(int ind
 template<> bool DynamicVectorClass<WDTTerritoryPointer>::SetCapacity(int capacity, WDTTerritoryPointer * items);
 template<> void DynamicVectorClass<WDTTerritoryPointer>::Clear();
 template<> int DynamicVectorClass<WDTTerritoryPointer>::FindItemIndex(WDTTerritoryPointer const & item) const;
+// The copy (0x76B7B0, wave 24w; nothing converted calls it): Clear (slot
+// 3), the other's Capacity, a new block of items (none for 0: Items null,
+// not owned) each Assigned the other's item's pointer. Quirk kept, as
+// VectorClass's: with no memory Capacity keeps the other's value over a
+// null, unowned Items.
+template<> VectorClass<WDTTerritoryPointer> & VectorClass<WDTTerritoryPointer>::operator=(VectorClass const & other);
 
 namespace WorldDominationTour
 {
@@ -585,6 +646,16 @@ struct SelectionLayout : public RefCounted
 	// right and bottom outside; 0x769440). Named by behavior.
 	bool Is_Over_Back_Button(Point2D const * point) const;
 
+	// (?) The opening shown (0x7692F0): with an Opening movie, the
+	// announcer's Startup voices (`voices`->Say(0, true, 0)) and `engine`
+	// run until the movie is done (Wait_For, 300000); then the Background
+	// shown (slot 1) when there is one. Named by behavior.
+	void Play_Opening(MSEngine * engine, Voices * voices);
+
+	// (?) The territory of Index `index` (0x76F000): Territory::Find over
+	// Territories into `result`; answers `result`. Named by behavior.
+	rc_ptr<Territory> * Find_Territory(rc_ptr<Territory> * result, int index);
+
 	// (?) The map's key in [MAPS]. Named by behavior.
 	int unknown_08 = 0;                         // +0x08
 	int unknown_0C = 0;                         // +0x0C  the constructor's second argument
@@ -617,19 +688,235 @@ struct SelectionLayout : public RefCounted
 
 // The tour's selection screen (RTTI WorldDominationTour::Selection,
 // vtable 0x7F72B4: slot 0 the deleting destructor 0x76EFE0, slots 1 and 2
-// MSEngine's stubs), an MSEngine. Wave 22u declares only what its two
-// text setters use; nothing converted builds one (its constructor
-// 0x76C290 is not converted).
+// MSEngine's stubs; 0x4B0 bytes, on its callers' stacks), an MSEngine: the
+// tour map of a campaign, its territories' owners, the announcer and the
+// player's pick of a territory. Wave 22u declared the two text setters;
+// the rest wave 24w (wol/wdtselection.cpp). Member names by behavior where
+// marked (?).
 class Selection : public MSEngine
 {
 public:
+	// Not a game function: an empty screen for tests (no campaign, an empty
+	// map pointer, the announcer of side 0, no font, no state). The
+	// destructor reads the map, the mouse, DSurface::Alternate and Hidden
+	// and BitFont::Instance, so a test sets them first.
+	Selection();
+
+	// (?) The screen of entry `entry` of `campaign` (0x76C290, `ret 8`):
+	// MSEngine's part; CampaignRef Assigned the campaign; Chosen empty; the
+	// announcer of the campaign's side (unknown_44); Skip clear, LastMouse
+	// (-1, -1); Turn the properties' Current_Turn; HoverState -1; the map
+	// (SelectionLayout::Make of the properties' Is_Europe, `entry` and the
+	// side); Hovered -1; Shown empty; no target art, TargetDividingFrame
+	// 0x20; no texts; Font a new MSFont(false) (0x20 bytes); ShownState a
+	// State() (State::Make); Theme null; Sounds empty (VectorClass<
+	// MSSfxEntry *>(0, 0), then CapacityIncrement 10, Count 0). Then
+	// BitFont::Instance's colour set to OwnerDraw::PrimaryTextColor packed
+	// with the display's shifts (its red, green and blue bytes each shifted
+	// right, then left, by Drawing's shifts; the old colour, its low 16
+	// bits, kept in OldColor); the announcer's animation added
+	// (Voices::Make_Anim); WDTMAPMD.INI read (CCFileClass, INIClass::Load
+	// without comments); Load_Voices of [VoiceOvers], Load_Sounds of
+	// [SOUNDS]; the [LAYOUTS] value (default "") of the key
+	// Wstring::FromInteger of the properties' Is_Available answer (always
+	// 1, so the key "1") read into Load_Layout. Then the map loaded
+	// (SelectionLayout::Load with this engine and the campaign's
+	// Is_Out_Of_Date(entry)); the title (GUI:PlayWDT, line 0x9D) and back
+	// texts (TXT_BACK, line 0xA4) shown, each an MSBitPrintAnim (0x34
+	// bytes) in TitleBox or BackTextBox, centred, kept and added; last Show.
+	// The four thresholds the executable leaves as the stack held them.
+	// Modelling: they start 0 (the stack's words cannot be reproduced).
+	Selection(rc_ptr<Campaign> const & campaign, int entry);
+
+	// (?) The destructor (0x76C6E0; deleting 0x76EFE0): the mouse hidden
+	// (slot 3), ThemeClass::Instance.Queue(-3), DSurface::Alternate and
+	// Hidden filled with 0 (slot 6), the mouse shown (slot 4) while its
+	// count (slot 10) is below 0; Shown emptied; then twice over the map's
+	// territories each label taken (Territory::Take_Label) and, when there
+	// is one, taken out of the engine (MSEngine::Remove deletes it; quirk
+	// kept: the second walk finds none); every sound destroyed and freed;
+	// TargetPalette (slot 0), ZoomingTarget, Target and Font deleted (each
+	// when not null); BitFont::Instance's colour put back (OldColor); then
+	// the members (Sounds, Theme, ShownState, Shown, the map, the
+	// announcer, Chosen, CampaignRef) and MSEngine's part.
+	~Selection() override;
+
+	Selection(Selection const &) = delete;
+	Selection & operator=(Selection const &) = delete;
+
+	// (?) The announcer's voices (Voices::Load) and the thresholds read from
+	// `section` of `ini` (0x76C970): WinningThreshold, MegaWinningThreshold,
+	// LosingThreshold and MegaLosingThreshold (INIClass::ReadInteger, each
+	// field its own default). Named by behavior.
+	void Load_Voices(INIClass & ini, Wstring & section);
+
+	// (?) The screen's sounds (0x76CA60): each key of `section` (by index,
+	// INIClass::GetKeyName; a null key skipped) whose value (default null)
+	// is not empty: the key "Theme" sets Theme to the value and ends the
+	// walk (quirk kept: later keys are not read); any other a new
+	// MSSfxEntry of the key and value (0x10 bytes), freed when its name is
+	// null, else added to Sounds (in line, as AddItem: grown by
+	// CapacityIncrement through SetCapacity, slot 2, when full; not added
+	// when the vector cannot take it). Named by behavior.
+	void Load_Sounds(INIClass & ini, Wstring & section);
+
+	// (?) The target art of the layout section `section` (0x76CBF0), each
+	// key WOL::WDT_Side_Code of the campaign's side + the name (default
+	// null): ZoomingTarget a new MSAnimEntry of "ZoomingTarget" when it has
+	// a value; TargetPalette MSFont::Load_Palette of "TargetPalette"'s
+	// value; Target a new MSAnimEntry of "Target"'s value; then
+	// TargetDividingFrame (default 0x20). The old ones are not freed. Named
+	// by behavior.
+	void Load_Layout(INIClass & ini, Wstring & section);
+
+	// (?) The player's pick (0x76CDA0, the result through a hidden object,
+	// `ret 4`): the campaign's long description as the name and
+	// WDT:TerritorySelectToolTip (line 0x4CE) as the hint;
+	// InputManagerClass::Instance->DoSomething; then each round
+	// WOL::Pump, Pause_While_Unfocused and the mouse's point (slot 12 Y,
+	// then slot 11 X). A key (Check, then Get, its low 16 bits): 1 is a
+	// click (Click); 0x801 releases the back button (Set_Pressed false)
+	// and, over it, plays "Canceled" (Play_Sound's body in line) and ends
+	// the pick. Without a key and with the mouse moved (LastMouse
+	// updated): the place is 2 over the back button, else 1; leaving the
+	// map (from 1) plays "MapLeave", Hovered -1 and no territory shown
+	// (Show_Territory of an empty pointer, 0x76A7C0); leaving the button
+	// (from 2) while it is hovered unhovers it (Set_Hover false) and puts
+	// the hint back (line 0x394); on the map, entering it plays
+	// "MapEnter" and a territory under the mouse other than Hovered is
+	// shown (Hovered set, Show_Territory of Find_Territory); entering the
+	// button runs Hover_Back; HoverState is the place. Then one frame
+	// (Run(1)). It ends when the pick is ended or a territory was chosen:
+	// a copy of Shown when chosen, else an empty pointer. Named by
+	// behavior.
+	rc_ptr<Territory> Select();
+
+	// (?) A click at `point` (0x76D180, `ret 8`): over the back button it
+	// is pressed (Set_Pressed true) and, unless hovered, hovered
+	// (Set_Hover true), "MouseCancel" played (Play_Sound) and the hint
+	// WOL:WDTTerritoryBack (line 0x37E) shown. On the map the button is
+	// released (Set_Pressed false), the territory under `point`, when not
+	// Hovered, shown (Hovered set, Show_Territory of Find_Territory), then
+	// Show_Territory of a copy of Find_Territory(Hovered) answers
+	// `*chosen`; chosen, "ConflictSelected" is played (in line, Play_Sound's
+	// body). Named by behavior.
+	void Click(Point2D const * point, bool * chosen);
+
+	// (?) The map shown at state `state` (0x76D4D0, `ret 0xC`): every
+	// territory's label taken and, when there is one, out of the engine;
+	// then for each territory whose owner (State::Owner of its Index)
+	// differs between ShownState and `state`: Poll_Skip in line and the
+	// territory shown for its new owner (Territory::Show_Owner, its unread
+	// third argument !Skip || `unused`). With `targets`, a territory held
+	// by owner 1 in `state` gets, at the map's Origin + its Target: when
+	// ZoomingTarget names a file that is there (CCFileClass::Exists), an
+	// MSFadeAnim of it (0x48 bytes; TargetPalette, delay 3, flags 0x200,
+	// over the engine's animations) kept for the zooms; when Target's file
+	// is there, an MSShapeAnim of it (0x40 bytes; TargetPalette, delay 5,
+	// looping, flags 0x200) at frames 0 to TargetDividingFrame - 1, made
+	// the territory's label (Set_Label) and kept for the labels (each list
+	// a DynamicVectorClass<MSAnim *>, 0x76F1C0, grown in line as AddItem).
+	// Then while labels remain: Poll_Skip in line; while zooms remain, the
+	// next one deleted when skipping, else "TargetZoom" played (in line),
+	// the zoom added and waited for (Wait_For, 300000); the next label
+	// added. Last ShownState Assigned `state`'s pointee. Named by behavior.
+	void Show_State(rc_ptr<State> const & state, bool targets, bool unused);
+
+	// (?) Territory `territory` shown (0x76DAD0, `ret 4`); answers whether a
+	// conflict was chosen before (Chosen not empty) when nothing changes or
+	// no territory is shown, else whether the territory has a conflict now.
+	// The same territory as Shown: nothing. Otherwise the old one, if any,
+	// loses Chosen (emptied when set), its highlight (Show_Highlight
+	// false) and its label's lit frames (frames 0 to TargetDividingFrame -
+	// 1, at 0). Shown Assigned the territory. None: the long description
+	// as the name, the hint WDT:TerritorySelectToolTip (line 0x4CE), the
+	// announcer's TerritorySelect voices (Say(1, false, 30)). One: the
+	// announcer's Territory voice for its owner in ShownState (Say(3,
+	// outcome, false, false, 30), the outcome 2 for owner 0 or 1, else
+	// whether the owner is not the campaign's side); the hint by owner (1
+	// WDT:TerritorySelDispToolTip line 0x2B5, 2 WDT:AlliedHeldTooltip 0x2AD,
+	// 3 WDT:SovietHeldTooltip 0x2B1, else WDT:TerritorySelectToolTip
+	// 0x2B9); its highlight shown; at the screen's Turn, the first conflict
+	// of the campaign whose Key is the territory's Index (walked in line
+	// with a ConflictCursor) becomes Chosen, its options text
+	// (Conflict::Options_Text) is kept and the label set to its lit frames
+	// (from TargetDividingFrame on, the last frame -1). Then the name
+	// WDT:TerritoryPrefix + the territory's name + WDT:TerritorySuffix
+	// (both line 0x2D7), the options text after it when not empty. Named by
+	// behavior.
+	bool Show_Territory(rc_ptr<Territory> const & territory);
+
+	// (?) The mouse over the back button (0x76E180): unless hovered, it is
+	// hovered (Set_Hover true), "MouseCancel" played (in line, Play_Sound's
+	// body) and the hint WOL:WDTTerritoryBack (line 0x37E) shown. Named by
+	// behavior.
+	void Hover_Back();
+
+	// (?) The turns since entry `entry` was last read played (0x76E2F0,
+	// `ret 4`): no name; from Last_Day(entry), at most 8 turns back, to
+	// the properties' Current_Turn: a day not before it replays the turns
+	// (Replay), else the announcer's Status voice of the turn's outcome
+	// (Say(2, Outcome, its emphasis, true, 0)); no name; Poll_Skip in line;
+	// the map shown at the turn (Show_State with targets, `unused`
+	// whether nothing was replayed); the entry marked read
+	// (Campaign::Mark_Read). Named by behavior.
+	void Show_Turn(int entry);
+
+	// (?) The outcome of turn `turn` for the campaign's side (0x76E430,
+	// `ret 8`): with a state of the turn (History::Get_State), the
+	// territories the side holds (State::Count) at most LosingThreshold is
+	// 1 (lost; `*mega` at most MegaLosingThreshold), at least
+	// WinningThreshold 0 (won; `*mega` at least MegaWinningThreshold);
+	// otherwise 2 with `*mega` false. Named by behavior.
+	int Outcome(unsigned turn, bool * mega);
+
+	// (?) Turns `from` to `to` shown one by one (0x76E4F0, `ret 8`): each
+	// turn, after Poll_Skip in line (skipping ends the walk), the name
+	// WDT:ReviewingHistory (line 0x3E3) + "\n" + WDT:ReviewingHistoryDay
+	// (line 0x3EB) + " " + the turn + 1 in two digits (its second argument
+	// 0 the first time, else the first part's length); the map shown at
+	// the turn (Show_State without targets, `unused` whether it is the
+	// first); the name waited for (Wait_For, 300000); up to five frames of
+	// 5 (Run(5)), each after Poll_Skip in line, while not skipping.
+	// Answers whether no turn was shown (true when `from` is past `to` or
+	// skipping started before the first). Named by behavior.
+	bool Play_Turns(int from, int to);
+
+	// (?) The history since entry `entry` was last read (0x76E750, `ret
+	// 4`): the name u"" (0x887734); from Last_Day(entry), at most 8 turns
+	// back: with a state of that turn, the announcer's OldCycle voice by
+	// the territories the side holds (at least MegaWinningThreshold:
+	// outcome 0, emphasis from 30; above MegaLosingThreshold: outcome 2,
+	// emphasis; else outcome 1, emphasis at 0 or fewer), counted, no
+	// delay; the turns played (Play_Turns to Current_Turn); then frames of
+	// 5 (Run(5), Poll_Skip in line) while VoxClass is busy (0x7717F0, a
+	// thunk to VoxClass::IsBusy) and not skipping. Named by behavior.
+	void Review_History(int entry);
+
+	// (?) The change from turn `from` to `to` announced and played
+	// (0x76E8B0, `ret 8`): d the territories the side holds at `to` less
+	// at `from`; below -1 outcome 1, emphasis below -3 or at most
+	// MegaLosingThreshold held; above 1 outcome 0, emphasis above 3 or at
+	// least MegaWinningThreshold held; else outcome 2, emphasis when `to`'s
+	// Outcome is 1 with its emphasis. The announcer's History voice of it
+	// (Say(1, outcome, emphasis, true, 0)), then Play_Turns(from, to);
+	// answers whether a turn was shown. Named by behavior.
+	bool Replay(int from, int to);
+
+	// (?) The engine paused while unfocused (Pause_While_Unfocused), then
+	// every waiting key read (InputManagerClass Check and Get), Escape
+	// (0x1B) setting Skip (0x76E9D0; most callers have it in line). Named
+	// by behavior.
+	void Poll_Skip();
+
 	// (?) The name text: the old one, if shown, taken out of the engine
 	// (MSEngine::Remove deletes it), its box restored on DSurface::Hidden
 	// from DSurface::Alternate (Hidden's slot 2) and added to the dirty
 	// rectangles, NameText cleared. Then, unless `text` is empty (Length
 	// 0), a copy of it shown in NameBox (an MSBitPrintAnim, 0x34 bytes,
 	// centred, kept) and added to the engine. The second argument (0 from
-	// every caller) is not read. Named by behavior.
+	// most callers, Play_Turns passes a length) is not read. Named by
+	// behavior.
 	void Set_Name(WideWstring const & text, int unused);
 
 	// (?) The same for the hint text (HintText, HintBox read into a copy
@@ -637,9 +924,88 @@ public:
 	// table (WDT:TerritorySelectToolTip and the like). Named by behavior.
 	void Set_Hint(WideWstring const & text);
 
-	SelectionLayout * Layout = nullptr;  // +0x45C
-	MSBitPrintAnim * NameText = nullptr; // +0x47C
-	MSBitPrintAnim * HintText = nullptr; // +0x480
+	// (?) Sound `name` played (0x76EBE0, `ret 4`): when the name is not
+	// null, the first of Sounds whose name differs from it (quirk kept: the
+	// walk stops at the first mismatch, not the first match) is played
+	// (MenuSound::Play, an empty function). Named by behavior.
+	void Play_Sound(Wstring const & name);
+
+	// (?) The history of entry `entry` of `campaign` reviewed (0x76ECD0; a
+	// __fastcall, `campaign` ECX, `entry` EDX):
+	// InputManagerClass::Instance->DoSomething, a screen of them on the
+	// stack, Review_History(entry), the screen destroyed. Named by
+	// behavior.
+	static void Review(rc_ptr<Campaign> const & campaign, int entry);
+
+	// (?) The player's territory chosen for entry `entry` of `campaign`
+	// (0x76ED10; a __fastcall, `campaign` ECX, `entry` EDX): false without a
+	// campaign. Else a screen of them on the stack: the long description
+	// as the name, the hint WDT:TerritorySelectToolTip (line 0x4CE),
+	// Show_Turn(entry), then Select. A territory picked: the session's
+	// unknown_08 its Index and, when WOL::Ladder_Rules has a target for
+	// it, the session's options from that target (UnitCount +0x0E,
+	// TechLevel +0x0F into 0x822CF4, Money the word at +0x10, bits of
+	// unknown_38: AlliesAllowed bit 2, Bases bit 4, MCVRedeploy bit 5,
+	// Crates bit 8, SWAllowed bit 9, ShortGame bit 10; BridgeDestruction
+	// set, HarvesterTruce, FogOfWar, BuildOffAlly and AIPlayers 0,
+	// AIDifficulty 1); true then, else false. Named by behavior.
+	static bool Choose(rc_ptr<Campaign> const & campaign, int entry);
+
+	// (?) The screen brought up (0x76EEB0, the constructor's last step):
+	// Unsorted::UserInputLocked cleared; a Theme (not null) played
+	// (ThemeClass::Instance.Play of its FindIndex) and the theme set to
+	// repeat (IsScoreRepeat); the mouse hidden, DSurface::Alternate and
+	// Hidden filled with 0, Hidden copied whole onto Primary (slot 1,
+	// (Hidden, false, true)); InputManagerClass::Instance->DoSomething; the
+	// map's opening (SelectionLayout::Play_Opening with the announcer);
+	// the mouse shown (slot 4) while its count is below 0. Named by
+	// behavior.
+	void Show();
+
+	// Not game functions: the pointees of the reference pointers (each
+	// `mov eax, [ecx+4]` in the executable).
+	Campaign * Tour() const;
+	SelectionLayout * Layout() const;
+
+	// The campaign shown (vtable 0x7F6F24; pointer +0x4C).
+	rc_ptr<Campaign> CampaignRef;              // +0x48
+	// (?) The conflict of the territory picked (vtable 0x7F6F34).
+	rc_ptr<Conflict> Chosen;                   // +0x50
+	// (?) The announcer.
+	Voices Announcer;                          // +0x58
+	// (?) The territory counts of the outcomes ([VoiceOvers] keys).
+	int WinningThreshold = 0;                  // +0x434
+	int LosingThreshold = 0;                   // +0x438
+	int MegaWinningThreshold = 0;              // +0x43C
+	int MegaLosingThreshold = 0;               // +0x440
+	// (?) Set by Escape: the shows are skipped.
+	bool Skip = false;                         // +0x444
+	// (?) The mouse's point at the last round of Select.
+	Point2D LastMouse{-1, -1};                 // +0x448
+	// (?) The turn the screen was made at (Current_Turn).
+	int Turn = 0;                              // +0x450
+	// (?) Where the mouse is: 1 the map, 2 the back button, -1 not yet.
+	int HoverState = -1;                       // +0x454
+	// The map (vtable 0x7F712C; pointer +0x45C, a SelectionLayout).
+	rc_ptr<Map> MapPointer;                    // +0x458
+	// (?) The territory index under the mouse (-1 none).
+	int Hovered = -1;                          // +0x460
+	// (?) The territory shown (vtable 0x7F71C4; pointer +0x468).
+	rc_ptr<Territory> Shown;                   // +0x464
+	ConvertClass * TargetPalette = nullptr;    // +0x46C
+	MSAnimEntry * ZoomingTarget = nullptr;     // +0x470
+	MSAnimEntry * Target = nullptr;            // +0x474
+	int TargetDividingFrame = 0x20;            // +0x478
+	MSBitPrintAnim * NameText = nullptr;       // +0x47C
+	MSBitPrintAnim * HintText = nullptr;       // +0x480
+	MSFont * Font = nullptr;                   // +0x484
+	// (?) The state the map shows (vtable 0x7F6F2C; pointer +0x48C).
+	rc_ptr<State> ShownState;                  // +0x488
+	// (?) The theme [SOUNDS] names.
+	Wstring Theme;                             // +0x490
+	DynamicVectorClass<MSSfxEntry *> Sounds;   // +0x494  vtable 0x7EEA54; Count +0x4A4
+	// (?) BitFont::Instance's colour before the screen.
+	int OldColor = 0;                          // +0x4AC
 };
 
 } // namespace WorldDominationTour
@@ -652,8 +1018,9 @@ class WDTTerritory : public RefCounted
 {
 public:
 	// The constructor (0x76AAF0): RefCounted's part, the vtable 0x7F7220
-	// and the defaults below. Deliberate change: +0x15 to +0x1B, which the
-	// executable leaves as the heap left them, start zeroed. Wave 23u.
+	// and the defaults below. Modelling: +0x15 to +0x1B (unknown_15
+	// and Resources), which the executable leaves as the heap left them,
+	// start zeroed. Wave 23u.
 	WDTTerritory();
 
 	// The vtable store and RefCounted's destructor (0x76B6C0, deleting).
@@ -665,31 +1032,52 @@ public:
 	// by behavior.
 	static rc_ptr<WDTTerritory> * Make(rc_ptr<WDTTerritory> * result);
 
-	// The territory's fields, filled from the packet by 0x76B180 (not
-	// converted); only the constructor's defaults are known. Wave 23u.
-	// (?) The key Campaign::Find_Conflict matches (ConflictTarget::Key).
+	// The territory's fields, filled from the packet's MPVC records by
+	// WDTState::Read_Territories (0x76B180, wave 24w; the record byte each
+	// comes from in brackets); the defaults are the constructor's.
+	// (?) The key Campaign::Find_Conflict matches (ConflictTarget::Key):
+	// the record's index in the packet.
 	int Key = 0;                    // +0x08
+	// (?) [0, 1] big-endian.
 	short unknown_0C = 0;           // +0x0C
 	// (?) The unit count and tech level the tour's options show (the
 	// getters 0x7667E0 and 0x7667F0 Init_Game_Options hands them).
+	// [2] and [3], each less 0x80.
 	unsigned char UnitCount = 10;   // +0x0E
 	unsigned char TechLevel = 10;   // +0x0F
+	// (?) [4, 5] big-endian.
 	short unknown_10 = 10000;       // +0x10
-	// (?) The map size MapSizeGameOption reads (its row and column).
+	// (?) The map size MapSizeGameOption reads (its row and column): [8]
+	// and [9], each less 0x80; unknown_14 [10] the same.
 	unsigned char unknown_12 = 1;   // +0x12
 	unsigned char unknown_13 = 1;   // +0x13
 	unsigned char unknown_14 = 2;   // +0x14
-	unsigned char unknown_15[7] = {}; // +0x15  not set by the constructor
+	// Not written by the constructor or the packet reader.
+	// Modelling: zeroed (the executable leaves the heap's bytes).
+	unsigned char unknown_15[3] = {}; // +0x15
+	// (?) The random map's resources (MapSeedClass::Apply_Ladder_Rules
+	// copies it to MapSeedClass::Resources +0x40; named after that): [11]
+	// less 0x80 as a word (-0x80 to 0x7F). Declared in wave 24w (read
+	// through unknown_15[3..6] before). Modelling: zeroed by the
+	// constructor (the executable leaves the heap's word).
+	int Resources = 0;              // +0x18
+	// (?) The random map's type, [6] less 0x80, its low four bits; its
+	// theater (unknown_1D) the next four bits.
 	unsigned char unknown_1C = 1;   // +0x1C
 	unsigned char unknown_1D = 0;   // +0x1D
+	// (?) [7] less 0x80.
 	unsigned char unknown_1E = 0;   // +0x1E
-	// (?) Eight triples (0, 100, 50) but the fifth's first byte 1.
+	// (?) Eight triples (0, 100, 50) but the fifth's first byte 1. From
+	// the record with the top bit cleared: [12..20] into [0..8], [27..29]
+	// into [9..11], [21..26] into [12..17], [30..35] into [18..23].
 	unsigned char unknown_1F[0x18] = {0, 100, 50, 0, 100, 50, 0, 100, 50, 0, 100, 50, 1, 100, 50, 0, 100, 50,
 		0, 100, 50, 0, 100, 50}; // +0x1F
-	// (?) The option switches FlagGameOption tests (its mask), all set.
+	// (?) The option switches FlagGameOption tests (its mask), all set;
+	// [40..43] big-endian.
 	int unknown_38 = -1;            // +0x38
 	// (?) The lobby's option switches (NetShare::LadderOptionsStandIn,
-	// lobby/lobby.h, reads +0x3C of the conflict's target), all set.
+	// lobby/lobby.h, reads +0x3C of the conflict's target), all set;
+	// [36..39] big-endian.
 	int unknown_3C = -1;            // +0x3C
 };
 
@@ -956,12 +1344,52 @@ template<> void RectCursor::Next();
 template<> void RectCursor::Previous();
 
 // The World Domination Tour state the server sends (RTTI WDTState, vtable
-// 0x7F7250; built from the packet by 0x76AC90, not converted). Only the
-// words the online code reads are named.
+// 0x7F7250, 0x4C bytes; built from the packet by 0x76AC90, wave 24w). Only
+// the words the online code reads are named.
 class WDTState : public RefCounted
 {
 public:
+	// Not a game function: an empty state for tests.
 	WDTState() = default;
+
+	// (?) The state of the tour packet `packet` (its wire form; 0x76AC90):
+	// RefCounted's part, the territory vector (CapacityIncrement 10), the
+	// words zeroed and the packet read (a PacketClass, operator new, deleted
+	// after). With a NACK field nothing more. Else with TOTK a previous
+	// cycle's state (PreviousCycle; unknown_1C and unknown_24 TOTK + 1),
+	// without it the current cycle's (unknown_24 CRTK + 1, unknown_1C CYLN
+	// + 1). The blocks of SDSC (unknown_08), LDSC (unknown_0C), WURL
+	// (unknown_10), HSVC and, in the current cycle, MPVC are made of their
+	// fields' sizes (operator new, zeroed; a missing field 0 bytes) and
+	// filled; CMID is Europe, CYID unknown_18, TICC unknown_28 (0 in a
+	// previous cycle's state). The current cycle's territories are read
+	// from MPVC (Read_Territories), a previous cycle's count is 30; then the
+	// grid is built from HSVC (Build_Grid) and the HSVC and MPVC blocks
+	// freed. Modelling: PreviousCycle, which the executable leaves as the
+	// heap left it when there is a NACK, starts false (the heap's byte
+	// cannot be reproduced). Named by behavior.
+	explicit WDTState(char const * packet);
+
+	// (?) A new state of `packet` (0x4C bytes, operator new; nothing when
+	// it fails) in `result` (RefCountPtr's constructor, the vtable 0x7F70EC
+	// stored, Assign; a __fastcall: `result` ECX, `packet` EDX; 0x76ABA0).
+	// Answers `result`. Caller: CNetUtilEventSink::OnWDTState 0x7A2FE0.
+	// Named by behavior.
+	static rc_ptr<WDTState> * Make(rc_ptr<WDTState> * result, char const * packet);
+
+	// (?) The territories read from the packet's MPVC block, `length` bytes
+	// at `data` (0x76B180): unknown_20 zeroed; false at once when `length`
+	// is below 0x1C; then a record of 0x2C bytes at a time while one starts
+	// below `length` (false, the territories so far kept, when fewer than
+	// 0x1C bytes are left for it): a new WDTTerritory (WDTTerritory's
+	// fields say which byte each comes from) whose Key is unknown_20,
+	// added to Territories (in line, as AddItem: grown by
+	// CapacityIncrement through SetCapacity when full; not added when the
+	// vector cannot take it), unknown_20 one up either way. True. Quirk
+	// kept: only 0x1C of a record's 0x2C bytes are checked against
+	// `length`, so a short last record is read on past the block (FIX
+	// WDTShortTerritoryRecord reads those bytes as 0). Named by behavior.
+	bool Read_Territories(unsigned char const * data, int length);
 	// Slot 0 is the deleting destructor 0x76B6F0 around 0x76AFC0 (wave
 	// 22u): the territory vector cleared (+0x2C; its Clear 0x76B710), the
 	// blocks at +0x0C, +0x08 and +0x10 freed in that
@@ -971,9 +1399,9 @@ public:
 	~WDTState() override;
 
 	// The packet's SDSC, LDSC and WURL blocks (operator new, zeroed, then
-	// filled), freed by the destructor (0x76AFC0) in the order +0x0C,
-	// +0x08, +0x10. Wave 22u: pointers (they were ints), so the destructor
-	// frees them on this host too.
+	// filled; the packet constructor 0x76AC90), freed by the destructor
+	// (0x76AFC0) in the order +0x0C, +0x08, +0x10. Wave 22u: pointers
+	// (they were ints), so the destructor frees them on this host too.
 	unsigned char * unknown_08 = nullptr; // +0x08
 	unsigned char * unknown_0C = nullptr; // +0x0C
 	unsigned char * unknown_10 = nullptr; // +0x10
@@ -981,22 +1409,25 @@ public:
 	// then reads the territory names of [Europe], otherwise
 	// [NorthAmerica]. Zeroed by the packet constructor before the packet's
 	// fields are read.
-	unsigned char Europe = 0; // +0x14
+	unsigned char Europe = 0; // +0x14  CMID
+	// (?) The campaign's id (CYID; CampaignProperties::Campaign_ID).
 	int unknown_18 = 0;    // +0x18
 	// (?) The cycle's length (CYLN plus one; TOTK plus one in a previous
 	// cycle's state). Named after the packet tag.
 	int unknown_1C = 0;    // +0x1C
-	// The map grid's row length in cells (the builder 0x76B0A0).
+	// The map grid's row length in cells (the builder 0x76B0A0): the
+	// number of MPVC records read (Read_Territories), 30 in a previous
+	// cycle's state.
 	int unknown_20 = 0;    // +0x20
 	// The grid's row count (CRTK plus one; TOTK plus one in a previous
 	// cycle's state); also the number of rows the destructor frees.
 	int unknown_24 = 0;    // +0x24
+	// (?) TICC (0 in a previous cycle's state).
 	int unknown_28 = 0;    // +0x28
 	// The tour's territories (DynamicVectorClass<rc_ptr<WDTTerritory>>,
 	// vtable 0x7F7260, CapacityIncrement 10; its bodies wol/wdtvectors.cpp's),
-	// filled by the packet constructor 0x76AC90 (not converted); the
-	// campaign's constructor makes its conflicts from them. A real member
-	// since wave 23u (bytes before).
+	// filled by Read_Territories; the campaign's constructor makes its
+	// conflicts from them. A real member since wave 23u (bytes before).
 	DynamicVectorClass<rc_ptr<WDTTerritory>> Territories; // +0x2C; Items +0x30, Count +0x3C
 	// (?) The map grid (0x76B0A0: unknown_24 rows of unknown_20 bytes, two
 	// bits a cell from the packet), null until built. Named by behavior.
@@ -1016,7 +1447,7 @@ public:
 	bool Is_Previous_Cycle() const;
 
 	// (?) The map grid built from the packet's `length` bytes at `bits`
-	// (wave 22u; the packet constructor 0x76AC90, not converted, calls it):
+	// (wave 22u; the packet constructor 0x76AC90 calls it):
 	// false, nothing made, when length * 4 (32-bit, unsigned) is below
 	// unknown_20 * unknown_24 (cells). Else a table of unknown_24 row
 	// pointers (operator new; the earlier table, if any, is not freed) and
@@ -1089,6 +1520,48 @@ extern rc_ptr<WDTState> CurrentWDTState; // 0xB77F58
 
 // (?) The address of CurrentWDTState. Named by behavior.
 rc_ptr<WDTState> * Current_WDT_State();
+
+// (?) The tour state of the previous cycle (0xB77F70, rc_ptr<WDTState>
+// with vtable 0x7F70EC; built by the start-up initializer 0x7B0150; its
+// getter 0x7B0290 is not a ledger function). Named by behavior.
+extern rc_ptr<WDTState> PreviousWDTState; // 0xB77F70
+
+// (?) The campaign of the previous cycle's state (0xB77F78, vtable
+// 0x7F6F24; built by the start-up initializer 0x7B01D0; its getter
+// 0x7B0380 is not a ledger function). Named by behavior.
+extern rc_ptr<WorldDominationTour::Campaign> PreviousCampaign; // 0xB77F78
+
+// (?) `state` the tour state last received (0x7B0220; caller CNetUtil
+// EventSink::OnWDTState 0x7A2FE0, for a current cycle's state):
+// CurrentWDTState Assigned its pointee, then the campaign of the
+// properties of `state` (CampaignProperties::Make, then Campaign::Make
+// with the section InitialValues::g_b73e40, an empty Wstring) Assigned to
+// CurrentCampaign (nothing when the properties could not be made). The
+// temporaries released. A thiscall on `state` in the executable. Named by
+// behavior.
+void Set_Current_WDT_State(rc_ptr<WDTState> const & state);
+
+// (?) The same into PreviousWDTState and PreviousCampaign (0x7B02A0; the
+// caller's previous cycle's state). Named by behavior.
+void Set_Previous_WDT_State(rc_ptr<WDTState> const & state);
+
+// (?) A block the online code owns (0xB77F54 and 0xB77F60: zeroed by the
+// start-up initializers 0x7B0090 and 0x7B00D0; their atexit functions
+// 0x7B00B0 and 0x7B00F0 delete the block when there is one; the getters
+// 0x7B0310 and 0x7B0340 and the setters 0x7B0320 and 0x7B0350, which
+// delete the old block first, are not ledger functions and have no
+// callers). Named by behavior.
+struct OwnedBlock
+{
+	OwnedBlock() = default;
+	~OwnedBlock();
+	OwnedBlock(OwnedBlock const &) = delete;
+	OwnedBlock & operator=(OwnedBlock const &) = delete;
+
+	void * Block = nullptr; // +0x00
+};
+extern OwnedBlock WDTBlockA; // 0xB77F54
+extern OwnedBlock WDTBlockB; // 0xB77F60
 
 // (?) The tour's campaign the online code holds (0xB77F68, an
 // rc_ptr<WorldDominationTour::Campaign> with vtable 0x7F6F24, its pointer

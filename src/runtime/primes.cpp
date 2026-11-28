@@ -42,3 +42,19 @@ int Primes::Count()
 {
 	return PrimeCount;
 }
+
+// gamemd 0x632C40 PrimeSieve::Advance(unsigned short) (?)
+void PrimeSieve::Advance(unsigned short step)
+{
+	int left = Primes::Count();                    // 0x5C61E0
+	unsigned short const * const primes = Primes::Table(); // 0x5C61D0
+	Divisible = false;
+	for (int i = 0; left > 0; ++i, --left) {
+		unsigned short & residue = Residues[i];
+		residue = static_cast<unsigned short>(residue + step);
+		while (primes[i] <= residue) {
+			residue = static_cast<unsigned short>(residue - primes[i]);
+		}
+		Divisible = Divisible || residue == 0;
+	}
+}

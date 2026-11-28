@@ -48,6 +48,7 @@ int RadSiteClass::GetSpread() const
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
 
+// gamemd 0x65B160 RadSiteClass::Array initializer (?)
 DynamicVectorClass<RadSiteClass *> RadSiteClass::Array;
 
 // gamemd 0x65B1E0 RadSiteClass::RadSiteClass()

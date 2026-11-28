@@ -19,7 +19,10 @@ char const * const ShapeButtonClass::ButtonNames[ShapeButtonClass::ButtonCount] 
 	"Guard", "Beacon", "Stop", "PlanningMode", "Cheer",
 };
 
-ShapeButtonClass ShapeButtonClass::Buttons[25] = {};
+// gamemd 0x6CFBA0 ShapeButtonClass::Buttons initializer (?)
+// The constructor (0x69DCF0) on each of the 25; the exit routine 0x6CFBD0
+// runs the destructors, the last first.
+ShapeButtonClass ShapeButtonClass::Buttons[25] = {}; // 0xB0C1C0
 int ShapeButtonClass::ButtonSlots[ShapeButtonClass::SlotCount] = {};
 
 // gamemd 0x6CFCC0 ShapeButtonClass::FindIndex(const char*)

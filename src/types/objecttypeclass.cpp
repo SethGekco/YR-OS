@@ -10,6 +10,7 @@
 
 #include <cstring>
 
+// gamemd 0x5F6FF0 ObjectTypeClass::Array initializer (?)
 DynamicVectorClass<ObjectTypeClass *> ObjectTypeClass::Array;
 
 // gamemd 0x5F7090 ObjectTypeClass::ObjectTypeClass(char const *)

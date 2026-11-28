@@ -7,6 +7,7 @@
 #include "audio/vocclass.h"
 #include "game/buildinfo.h"
 #include "game/game.h"
+#include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "game/versionclass.h"
 #include "ipx/ipxaddressclass.h"
@@ -19,19 +20,23 @@
 #include "messagelist/messagelistclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/com.h"
+#include "platform/dialogcontrol.h"
 #include "platform/sleep.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/inicrc.h"
 #include "rules/rulesclass.h"
+#include "runtime/crtrand.h"
 #include "runtime/debuglog.h"
-#include "runtime/pending.h"
+#include "runtime/fixes.h"
+#include "runtime/randomizer.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
 #include "runtime/wstring.h"
 #include "scenario/previewclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/netsharechat.h"
+#include "session/netsharelobby.h"
 #include "session/netsharequery.h"
 #include "session/netsharesetup.h"
 #include "session/nodenametype.h"
@@ -40,17 +45,24 @@
 #include "text/convert.h"
 #include "text/stricmp.h"
 #include "text/stringtable.h"
+#include "ui/dialogshims.h"
+#include "ui/gdlgsupp.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/netshare.h"
 #include "ui/ownerdraw.h"
+#include "ui/progressscreenclass.h"
 #include "ui/titlepicture.h"
 #include "ui/ui.h"
 #include "ui/wwmessagebox.h"
+#include "wol/options.h"
+#include "wol/sinkoptions.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <new>
 #include <string_view>
+#include <vector>
 
 unsigned NetShare::LobbyAICRC = 0;      // 0xAC0274
 bool NetShare::HostAsObserver = false;  // 0xAC0269
@@ -124,9 +136,10 @@ int Stopwatch_Now()
 }
 
 // A node of 0x85 bytes: operator new (0x7C8E17) and the address's default
-// constructor (0x53ECB0) on +0x28. Deliberate: the other bytes zero here
-// (the allocator's in the executable); a failed new throws here (the
-// executable goes on with null).
+// constructor (0x53ECB0) on +0x28. Modelling: the other bytes are zero
+// here (whatever the allocator left in the executable; every caller sets
+// the ones it reads); a failed new throws here where the executable goes
+// on with null and faults on its first write.
 NodeNameType * New_Node()
 {
 	NodeNameType * const node = new NodeNameType();
@@ -135,7 +148,8 @@ NodeNameType * New_Node()
 }
 
 // wcscpy (0x7CA489) of `text` widened through the ring (0x735120) into a
-// name of 20 characters. Deliberate: bounded (the Handle has at most 19).
+// name of 20 characters. Modelling: the copy stops at `room`, which the
+// Handle (at most 19 characters and its NUL) never reaches.
 void Copy_Wide(WideChar * to, std::size_t room, char const * text)
 {
 	WideChar const * const wide = CharToWideRing(text);
@@ -434,10 +448,16 @@ void Host()
 	}
 	DynamicVectorClass<NodeNameType *> & games = session.unknown_vector_2824; // 0xA8DA5C
 	for (int i = 0; i < games.Count && named; ++i) { // the count read each round
-		// Deliberate guard: an entry without a node names nothing (the
-		// executable narrows null and _stricmp reads address 0).
 		NodeNameType const * const game = games.Items[i];
-		if (game != nullptr && Game_stricmp(WideToCharRing(game->Name), session.Handle) == 0) { // 0x7350C0; 0x7C8D20
+		if constexpr (Fixes::Enabled) {
+			// FIX lan-host-null-game: the executable narrows a null entry's
+			// name and _stricmp reads address 0 (a fault); this passes the
+			// entry over.
+			if (game == nullptr) {
+				continue;
+			}
+		}
+		if (Game_stricmp(WideToCharRing(game->Name), session.Handle) == 0) { // 0x7350C0; 0x7C8D20
 			NetShare::Message_Box(StringTable::LoadString("TXT_GAMENAME_MUSTBE_UNIQUE", nullptr, NetDlg2File, 0x68D), 0,
 				&NetShare::Lobby_Packets_Service, false); // 0x831480
 			Enable_Top_And_Join();
@@ -485,9 +505,14 @@ void Host()
 	NetShare::ResetRowsAndAI();   // 0x5E8B60
 	NetShare::SetOwnRow(0);       // 0x5E8DA0, ECX 0
 	if (NetShare::ObserverRow == 0) {
-		// Deliberate guard: row 0 without a node is left alone (the
-		// executable writes through it).
-		if (NodeNameType * const row = session.PlayerRowNodes[0]) { // 0xA8DA90
+		NodeNameType * const row = session.PlayerRowNodes[0]; // 0xA8DA90
+		bool write = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX lan-host-row0-null: the executable writes through row 0's
+			// node when there is none (a fault); this leaves the row alone.
+			write = row != nullptr;
+		}
+		if (write) {
 			row->SetCountry(-3);
 			row->SpectatorFlag = 0xFFFFFFFFu;
 		}
@@ -562,9 +587,14 @@ bool Host_Start(MPGameModeClass * mode)
 			nodes.Items[i]->SetColor(-2);
 		}
 	}
-	// Deliberate guard: no mode, its slots not run (the executable calls
-	// through null; the checks before it already did).
-	if (mode != nullptr) {
+	bool call = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX lan-start-null-mode: the executable calls slot 26 through a
+		// null mode (a fault; the checks before it already did); this
+		// skips the call.
+		call = mode != nullptr;
+	}
+	if (call) {
 		mode->vt_entry_68(); // slot 26 (+0x68), its answer dropped
 	}
 	session.Process_Random_Assignments(); // 0x69B8C0
@@ -607,7 +637,17 @@ bool Host_Start(MPGameModeClass * mode)
 		}
 	}
 
-	int answers[8] = {}; // by node index; the executable's eight stack words
+	// The answers by node index: the executable's eight stack words
+	// (esp+0x30). Modelling: a node past the eight has a word of its own
+	// here (zero until it answers); the executable's lands on the locals
+	// after the eight (see FIX lan-go-answers).
+	std::vector<int> answers(8, 0);
+	auto answer = [&answers](int i) -> int & {
+		if (static_cast<std::size_t>(i) >= answers.size()) {
+			answers.resize(static_cast<std::size_t>(i) + 1, 0);
+		}
+		return answers[static_cast<std::size_t>(i)];
+	};
 	int heard = 0;
 	bool asked = false;
 	Debug::Log("About to wait for 'GO' response.\n"); // 0x831414
@@ -620,20 +660,28 @@ bool Host_Start(MPGameModeClass * mode)
 			&& session.GlobalReceiveProductID == 0xAA04) {
 			int const command = session.GlobalReceivePacket.Command; // 0xA8D638
 			for (int i = 1; i < nodes.Count; ++i) {
-				// Deliberate guard: a node past the eight answers is not
-				// marked (the executable writes past them).
-				if (i >= 8 || !(*Address_Of(nodes.Items[i]) == session.GlobalReceiveAddress) || answers[i] != 0) { // 0x53EE70
+				if constexpr (Fixes::Enabled) {
+					// FIX lan-go-answers: the executable keeps the answer of
+					// a node past the eight in the stack words after its
+					// eight (over other locals) and reads them back when
+					// it sends the scenario; this leaves such a node
+					// unmarked.
+					if (i >= 8) {
+						continue;
+					}
+				}
+				if (!(*Address_Of(nodes.Items[i]) == session.GlobalReceiveAddress) || answer(i) != 0) { // 0x53EE70
 					continue;
 				}
 				if (command == 0x10) {
 					Debug::Log("Received REQ_SCENARIO packet.\n"); // 0x8313F4
-					answers[i] = command;
+					answer(i) = command;
 					asked = true;
 					++heard;
 				}
 				if (command == 0x13) {
 					Debug::Log("Received READY_TO_GO packet.\n"); // 0x8313D4
-					answers[i] = command;
+					answer(i) = command;
 					++heard;
 				}
 			}
@@ -651,8 +699,17 @@ bool Host_Start(MPGameModeClass * mode)
 	if (asked) {
 		std::memset(session.unknown_8D8, 0, sizeof session.unknown_8D8); // 0xA8BB10, two words
 		session.unknown_8E0 = 0; // 0xA8BB18
-		for (int i = 1; i < nodes.Count && i < 8; ++i) {
-			if (answers[i] == 0x10) {
+		for (int i = 1; i < nodes.Count; ++i) {
+			if constexpr (Fixes::Enabled) {
+				// FIX lan-go-answers (as above): the executable reads the
+				// words past its eight answers and, with more than eight
+				// asking, writes the places past unknown_8D8 (over
+				// unknown_8E0); this stops at the eighth node.
+				if (i >= 8) {
+					break;
+				}
+			}
+			if (answer(i) == 0x10) {
 				session.unknown_8D8[session.unknown_8E0] = static_cast<signed char>(i);
 				++session.unknown_8E0;
 			}
@@ -724,9 +781,13 @@ bool Start_Checks()
 			NetShare::LobbyResult = 0;
 		}
 		WideWstring message; // 0x7B66C0
-		// Deliberate guard: no mode, no check of its own (the executable
-		// calls through null).
-		if (mode != nullptr && !mode->vt_entry_14(&message)) { // slot 5 (+0x14)
+		bool ask = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX lan-start-null-mode (as in the start): the executable
+			// asks a null mode's slot 5 (a fault); this skips the check.
+			ask = mode != nullptr;
+		}
+		if (ask && !mode->vt_entry_14(&message)) { // slot 5 (+0x14)
 			NetShare::Print_To_Chat_Output(-1, message.PeekBuffer()); // 0x7B7100
 			Enable_Start();
 			NetShare::LobbyResult = 0;
@@ -889,9 +950,14 @@ bool NetShare::Send_Join_Request(int game, bool observer)
 		Refusal("TXT_MUST_SELECT_GAME", 0xE80); // 0x8315C0
 		return false;
 	}
-	// Deliberate guard: `game` equal to the count is nothing to join too
-	// (the executable lets it through and reads the entry past the last).
-	if (games.Count < 2 || games.Count <= game) {
+	bool past = game > games.Count; // 0xA8DA6C: one past the last passes
+	if constexpr (Fixes::Enabled) {
+		// FIX lan-join-past-last: the executable lets `game` equal to the
+		// count through and reads the word past the last entry as a game
+		// (a stale pointer or garbage); this refuses it too.
+		past = games.Count <= game;
+	}
+	if (games.Count < 2 || past) {
 		Refusal("TXT_NOTHING_TO_JOIN", 0xE87); // 0x83156C
 		return false;
 	}
@@ -900,9 +966,15 @@ bool NetShare::Send_Join_Request(int game, bool observer)
 		return false;
 	}
 	for (WideChar const * const name : PlaceholderNames) { // 0xAC117C .. 0xAC1194
-		// Deliberate guard: a name not looked up yet matches nothing (the
-		// executable narrows null and strcmp reads address 0).
-		if (name != nullptr && std::strcmp(session.Handle, WideToCharRing(name)) == 0) { // 0x7350C0
+		if constexpr (Fixes::Enabled) {
+			// FIX lan-join-null-placeholder: the executable narrows a name
+			// not looked up yet (null) and strcmp reads address 0 (a
+			// fault); this passes it over.
+			if (name == nullptr) {
+				continue;
+			}
+		}
+		if (std::strcmp(session.Handle, WideToCharRing(name)) == 0) { // 0x7350C0
 			Refusal("ERROR:NameIsReservedWord", 0xE9E); // 0x831580
 			return false;
 		}
@@ -1054,14 +1126,593 @@ bool NetShare::LAN_Lobby()
 	}
 }
 
-// The LAN dialog's and the host lobby's procedures: not in the ledger,
-// pending (no marker).
-std::intptr_t NetShare::LAN_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+// ---- Wave 24d: the LAN dialog's and the host lobby's procedures (not in
+// the ledger: no markers; read from the disassembly, as Guest_Lobby_Proc
+// was in wave 22b).
+
+namespace {
+
+// wcscpy (0x7CA489) as the executable does it, unbounded.
+void Wide_Copy(WideChar * to, WideChar const * from)
 {
-	return Pending::Call<std::intptr_t>(0x5DDBD0, dialog, message, wParam, lParam);
+	std::size_t n = 0;
+	do {
+		to[n] = from[n];
+	} while (from[n++] != 0);
 }
 
+// The tooltip of the control under the point (WM_MOUSEMOVE in the LAN
+// dialog, WM_NCHITTEST in the host's lobby) put in the tooltip control
+// 0x695 (0x4B2): the coordinates unsigned (LOWORD, HIWORD) less the
+// window's corner, the child there (ChildWindowFromPointEx,
+// CWP_SKIPINVISIBLE) and its label's text at `line` of netdlg2.cpp, else
+// L"" (0x887734). Nothing without the tooltip control.
+void Show_Tooltip(void * dialog, std::intptr_t lParam, int line)
+{
+	void * const tooltip = Platform::Get_Dialog_Item(dialog, 0x695); // 0x7E14A8
+	if (tooltip == nullptr) {
+		return;
+	}
+	auto const packed = static_cast<std::uint32_t>(lParam);
+	// Modelling: the rectangle is zero when GetWindowRect fails (the
+	// executable reads the stack it did not write).
+	LTRBStruct rect{};
+	Platform::Get_Window_Rect(dialog, &rect); // 0x7E13BC
+	Point2D const point{static_cast<int>(packed & 0xFFFF) - rect.Left, static_cast<int>(packed >> 16) - rect.Top};
+	WideChar const * text = u""; // 0x887734
+	if (void * const control = Platform::Child_Window_From_Point(dialog, point, 1)) { // 0x7E13B8
+		if (char const * const label = OwnerDraw::GetTooltipStringLabel(dialog, control)) { // 0x6040B0
+			text = StringTable::LoadString(label, nullptr, NetDlg2File, line); // 0x734E60
+		}
+	}
+	Platform::Send_Message(tooltip, 0x4B2, 0, reinterpret_cast<std::intptr_t>(text)); // 0x7E14A4
+}
+
+// The chat box's notification (control 0x540): its text fitted to the box
+// (the answer destroyed), an entered line (0x501) sent in the lobby's
+// colours (0x7EEF44, 0x7EEF2C).
+void Chat_Box(void * dialog, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	NetShare::Fit_Chat_Text(reinterpret_cast<void *>(lParam)); // 0x5EDD00; ~WideWstring 0x7B6760
+	if ((wParam >> 16) == 0x501) {
+		NetShare::Send_Chat_Line(dialog, 0x40FFFF, 0xF0F0); // 0x5DE360
+	}
+}
+
+// The dialog and its name edit (0x541, when there is one) disabled.
+void Disable_Dialog(void * dialog)
+{
+	Platform::Enable_Window(dialog, 0); // 0x7E14A0
+	if (void * const edit = Platform::Get_Dialog_Item(dialog, 0x541)) {
+		Platform::Enable_Window(edit, 0);
+	}
+}
+
+// How many start points the start combos offer for the session's map: the
+// map's players (MapPlayerCount), at most the scenario's
+// NumCoopHumanStartSpots (+0x11E4, read through ScenarioClass::Instance)
+// when the game mode's slot 1 (+0x04) says so.
+int Start_Count()
+{
+	SessionClass const & session = SessionClass::Instance;
+	int const players = NetShare::MapPlayerCount(session.Config.ScenarioIndex); // 0xA8B254; 0x5E6520
+	MPGameModeClass * const mode = session.MPGameMode; // 0xA8B23C
+	if (mode != nullptr && mode->vt_entry_04()) {
+		int const spots = ScenarioClass::Instance->NumCoopHumanStartSpots; // 0xA8B230
+		if (spots <= players) {
+			return spots;
+		}
+	}
+	return players;
+}
+
+// Whether the game mode offers computer players (slot 16, +0x40) and
+// observers (slot 47, +0xBC); both true without a mode.
+bool Mode_Takes_AI()
+{
+	MPGameModeClass * const mode = SessionClass::Instance.MPGameMode;
+	return mode == nullptr || mode->vt_entry_40();
+}
+
+bool Mode_Takes_Observers()
+{
+	MPGameModeClass * const mode = SessionClass::Instance.MPGameMode;
+	return mode == nullptr || mode->vt_entry_BC();
+}
+
+// The DynamicVectorClass AddItem inline in the LAN dialog's start (a node
+// it cannot take is lost).
+void Add_Node(DynamicVectorClass<NodeNameType *> & list, NodeNameType * node)
+{
+	list.AddItem(node);
+}
+
+// The host lobby's choice of map (control 0x5AA) once the game is not
+// under way.
+std::intptr_t Choose_Map(void * dialog)
+{
+	SessionClass & session = SessionClass::Instance;
+	int const previous = session.Config.ScenarioIndex; // 0xA8B254
+	bool const aiBefore = Mode_Takes_AI();
+	bool const observersBefore = Mode_Takes_Observers();
+	OwnerDraw::FadeDialog(dialog);    // 0x608070
+	Platform::Show_Window(dialog, 0); // SW_HIDE; 0x7E1498
+	WOL::PreviewReady = false;        // 0x8316D4
+	if (NetShare::Map_Dialog(Game::hWnd) == 2) { // 0xB73550; 0x5E68A0: cancelled
+		session.Config.ScenarioIndex = previous;
+		NetShare::Choose_Scenario(previous); // 0x5E7BF0, the answer dropped
+		NetShare::Fetch_Preview(dialog);     // 0x5E74E0
+		WOL::PreviewReady = true;
+		Platform::Show_Window(dialog, 5); // SW_SHOW
+		NetShare::Show_Map_Preview(dialog);       // 0x5ED370
+		NetShare::Send_Game_Options(true, false); // 0x5E32D0
+		Platform::Invalidate_Rect(dialog, nullptr, 0); // 0x7E149C
+		return 0;
+	}
+	if (!NetShare::Choose_Scenario(session.Config.ScenarioIndex)) {
+		session.Config.ScenarioIndex = previous;
+	} else {
+		NetShare::Fit_Rows_To_Map(dialog, previous, session.Config.ScenarioIndex); // 0x5EC3A0
+	}
+	WOL::PreviewReady = true;
+	Platform::Show_Window(dialog, 5);
+	NetShare::Show_Map_Description(dialog); // 0x5E2F60
+	NetShare::Show_Map_Preview(dialog);
+	GDlgSupp::ResetStartChoices(Start_Count()); // 0x4E4FC0
+	GDlgSupp::FillStartCombos(dialog);  // 0x4E5310
+	GDlgSupp::FillTeamCombos(dialog);   // 0x4E5D60
+	NetShare::TakeSelectedStarts(dialog); // 0x5EE6A0
+	NetShare::EnableTeamCombos();         // 0x5EE3A0
+	NetShare::ResetRowTeams(-1);          // 0x5EE510
+	bool const aiNow = Mode_Takes_AI();
+	bool const observersNow = Mode_Takes_Observers();
+	if (observersBefore && !observersNow) {
+		NetShare::Settle_Observer_Rows(dialog); // 0x5EC030
+	}
+	if (aiBefore && !aiNow && NetShare::Remove_AI_Rows(dialog)) { // 0x5EB660
+		// No computer players: command 0x16 with the Handle (strcpy) and
+		// the rows' text (BuildRowsText at +0x2F) to every player but the
+		// first, acknowledged, the idle work after each (the count read
+		// once).
+		session.Config.AIPlayers = 0; // 0xA8B274
+		unsigned char packet[0x1C7] = {}; // rep stos of 0x71 words, a word and a byte
+		int const command = 0x16;
+		std::memcpy(packet, &command, sizeof command);
+		std::strcpy(reinterpret_cast<char *>(packet + 0x04), session.Handle); // 0xA8B380
+		NetShare::BuildRowsText(reinterpret_cast<WideChar *>(packet + 0x2F)); // 0x5E8DC0
+		int const count = NodeNameType::Array.Count; // 0xA8DA84
+		for (int i = 1; i < count; ++i) {
+			IPXManagerClass::Instance.Send_Global_Message(packet, 0x1C7, 1, Address_Of(NodeNameType::Array.Items[i]), 0, 0); // 0xA8E9C0; 0x5410F0
+			Game::CallBack(); // 0x48D080
+		}
+		NetShare::Refresh_Player_List(false); // 0x5DAFE0
+		NetShare::Send_Game_Options(true, false);
+		return 0;
+	}
+	NetShare::Refresh_Player_List(true);
+	return 0;
+}
+
+// The host lobby's start (message 0x497).
+void Host_Lobby_Start(void * dialog, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	SessionClass & session = SessionClass::Instance;
+	VersionClass::Instance.Init_Clipping(); // 0xA8ECE0; 0x74FD50
+	CRT_srand(static_cast<unsigned>(Randomizer::Global.RandomRanged(1, 0x7FFF))); // 0x886B88, 0x65C7E0; 0x7CB49D
+	Unsorted::Seed = CRT_rand(); // 0xA8ED94; 0x7CB4AA
+	UI::CenterWindow(dialog);           // 0x777060
+	GDlgSupp::FillSideCombos(dialog);   // 0x4E3B90
+	GDlgSupp::InitColorChoices();       // 0x4E43C0
+	GDlgSupp::FillColorCombos(dialog);  // 0x4E4820
+	GDlgSupp::SelectPlayerSide(dialog, session.OwnRow);  // 0xA8DA8C; 0x4E3CE0
+	GDlgSupp::SelectPlayerColor(dialog, session.OwnRow); // 0x4E48E0
+	GDlgSupp::InitStartChoices();       // 0x4E4F50
+	for (int & start : session.Config.AISlots.Starts) { // 0xA8B2DC, eight -2
+		start = -2;
+	}
+	GDlgSupp::InitTeamChoices();        // 0x4E5AC0
+	for (int & allies : session.Config.AISlots.Allies) { // 0xA8B2FC, eight -2
+		allies = -2;
+	}
+	NetShare::Apply_Session_Options(dialog, &session.LAN); // 0xA8B440; 0x5ED5A0
+	GDlgSupp::FillTeamCombos(dialog);   // 0x4E5D60
+	NetShare::ResetRowTeams(-1);        // 0x5EE510
+	NetShare::Refresh_Player_List(false);
+	MPGameModeClass * const mode = session.MPGameMode; // 0xA8B23C
+	if (mode != nullptr && !mode->vt_entry_BC()) {
+		// A mode without observers: none, and the host's row (its node,
+		// read unchecked) a player of the mode's side with no colour,
+		// start or team chosen.
+		NetShare::ObserverRow = -1; // 0x8316A4
+		Game::ObserverMode = 0;     // 0xAC10C8
+		NetShare::ShowObserverChoices(nullptr); // 0x5EE350, ECX 0
+		NodeNameType * const row = session.PlayerRowNodes[0]; // 0xA8DA90
+		row->SpectatorFlag = 0;                  // +0x6B
+		row->SetCountry(mode->vt_entry_28());    // slot 10 (+0x28); 0x696F90
+		row->SetColor(-2);                       // 0x696FC0
+		row->SetStartPoint(-2);                  // 0x696FF0
+		row->SetTeam(-2);                        // 0x697020
+		GDlgSupp::FillColorCombos(dialog);
+	}
+	NetShare::EnableRow(dialog, 0, true); // 0x5E9E70
+	NetShare::Fit_Rows_To_Map(dialog, -1, session.Config.ScenarioIndex);
+	if (NetShare::ObserverRow == 0 && session.MPGameMode != nullptr && session.MPGameMode->vt_entry_BC()) {
+		session.PlayerRowNodes[0]->SetCountry(-3); // read unchecked
+		session.PlayerRowNodes[0]->SpectatorFlag = 0xFFFFFFFFu;
+	}
+	NetShare::ShowAcceptMarks(dialog);                    // 0x5EA2A0
+	NetShare::Show_Mode_Name(dialog, session.MPGameMode); // 0x5E2EF0
+	NetShare::Show_Map_Description(dialog);
+	NetShare::Show_Map_Preview(dialog);
+	GDlgSupp::ResetStartChoices(Start_Count());
+	GDlgSupp::FillStartCombos(dialog);
+	NetShare::Options_Dialog_Proc(dialog, 0x497, wParam, lParam); // 0x5DF180, the answer dropped
+	NetShare::Refresh_Game_List(); // 0x5DB9B0
+}
+
+} // namespace
+
+// The LAN lobby dialog's procedure (0x5DDBD0, about 1.9 KB).
+std::intptr_t NetShare::LAN_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	switch (message) {
+	case 0xF: // WM_PAINT
+		OwnerDraw::Paint(dialog);                 // 0x621E90
+		OwnerDraw::RunPendingFadeOut(dialog);     // 0x607FD0
+		Platform::Validate_Rect(dialog, nullptr); // 0x7E1478
+		return 0;
+
+	case 0x14: // WM_ERASEBKGND
+		return 1;
+
+	case 0x2B: // WM_DRAWITEM
+		OwnerDraw::DrawItem(reinterpret_cast<OwnerDraw::DrawItemStruct const *>(lParam)); // 0x6213A0
+		return 1;
+
+	case 0x111: { // WM_COMMAND
+		int const id = static_cast<int>(wParam & 0xFFFF);
+		unsigned const code = static_cast<unsigned>(wParam >> 16);
+		switch (id) {
+		case 0x540: // the chat box
+			Chat_Box(dialog, wParam, lParam);
+			return 0;
+
+		case 0x541: { // the player's name
+			if (Platform::Is_Window_Enabled(dialog) == 0 || LobbyResult != 0) { // 0x7E14E8; 0xAC025C
+				return 0;
+			}
+			// At most 20 characters of the edit's text (0x4B3); a text of
+			// nothing but spaces is emptied, in the edit too (0x4B2).
+			WideChar name[20];
+			name[0] = 0;
+			Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x541), 0x4B3, 20, reinterpret_cast<std::intptr_t>(name));
+			WideChar const first = name[0];
+			WideChar const * at = name;
+			if (first != 0) {
+				while (*at == u' ') {
+					++at;
+				}
+			}
+			if (*at == 0 && first != 0) {
+				name[0] = 0;
+				Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x541), 0x4B2, 0, reinterpret_cast<std::intptr_t>(name));
+			}
+			// A new name (narrowed through the ring, 0x7350C0; strcmp in
+			// line) becomes the Handle and is told to the others.
+			if (std::strcmp(WideToCharRing(name), session.Handle) == 0) { // 0xA8B380
+				return 0;
+			}
+			char const * const narrow = WideToCharRing(name);
+			if constexpr (Fixes::Enabled) {
+				// FIX lan-handle-bound: the executable copies the narrowed
+				// name into the Handle unbounded (strcpy in line); this
+				// copies at most 19 bytes and the terminator.
+				std::size_t n = 0;
+				while (n + 1 < sizeof session.Handle && narrow[n] != '\0') {
+					session.Handle[n] = narrow[n];
+					++n;
+				}
+				session.Handle[n] = '\0';
+			} else {
+				std::strcpy(session.Handle, narrow);
+			}
+			Broadcast_Lobby_Packets(false, false, true, false); // 0x5DF9E0
+			Refresh_Player_List(false); // 0x5DAFE0
+			return 0;
+		}
+
+		case 0x549: { // the list of games
+			if (LobbyState > 0) { // 0xAC0264
+				return 0;
+			}
+			int const before = PlayerListMode; // 0xAC0260
+			std::intptr_t const selected = Platform::Send_Dialog_Item_Message(dialog, 0x549, 0x188, 0, 0); // LB_GETCURSEL; 0x7E1490
+			if (static_cast<int>(selected) >= 0 && OutsideGameLobby) { // 0x831274
+				PlayerListMode = static_cast<int>(selected);
+				// The game's name (the games' list, 0xA8DA60, read unchecked).
+				DynamicVectorClass<NodeNameType *> const & games = session.unknown_vector_2824;
+				if constexpr (Fixes::Enabled) {
+					// FIX lan-game-index: the executable reads the list at the
+					// selected index unchecked; this copies only for an
+					// index the list has.
+					if (static_cast<int>(selected) < games.Count) {
+						Wide_Copy(Game::NetworkText, games.Items[selected]->Name); // 0xA8D610; 0x7CA489
+					}
+				} else {
+					Wide_Copy(Game::NetworkText, games.Items[selected]->Name);
+				}
+			}
+			if (code == 1) { // LBN_SELCHANGE: the game's players asked for again
+				DeleteNodes(NodeNameType::Array); // 0xA8DA74; 0x5C6120
+				if (PlayerListMode != before) {
+					Broadcast_Lobby_Packets(true, true, true, false);
+				}
+				Refresh_Player_List(false);
+				return 0;
+			}
+			if (code == 2) { // LBN_DBLCLK: joined, as Game::ObserverMode says
+				Disable_Dialog(dialog);
+				LobbyResult = Game::ObserverMode == 1 ? 0x6CE : 0x6CD; // 0xAC10C8
+			}
+			return 0;
+		}
+
+		case 0x5C0: // leave the lobby
+			LobbyResult = 0x5C0;
+			SaveObserverMode(); // 0x5EE1B0
+			return 0;
+
+		case 0x6CC: // host a game
+			LobbyResult = 0x6CC;
+			HostAsObserver = Game::ObserverMode == 1; // 0xAC0269
+			return 0;
+
+		case 0x6CD: // join the game chosen
+		case 0x6CE:
+			Disable_Dialog(dialog);
+			LobbyResult = id;
+			return 0;
+
+		case 0x75F: // the observer choices: 0x760's check, the other's turned
+		case 0x760: {
+			int state = 0;
+			if (void * const box = Platform::Get_Dialog_Item(dialog, 0x760)) {
+				state = static_cast<int>(Platform::Send_Message(box, 0xF0, 0, 0)); // BM_GETCHECK
+			}
+			if (id == 0x75F) {
+				state = state == 0 ? 1 : 0;
+			}
+			Game::ObserverMode = state;
+			ShowObserverChoices(nullptr); // 0x5EE350, ECX 0
+			return 0;
+		}
+
+		default:
+			return 0;
+		}
+	}
+
+	case 0x200: // WM_MOUSEMOVE: the tooltip
+		Show_Tooltip(dialog, lParam, 0x987);
+		return 0;
+
+	case 0x497: { // the dialog's start
+		PlayerListMode = 0;
+		OutsideGameLobby = true;
+		ShowObserverChoices(dialog);
+		Platform::Send_Dialog_Item_Message(dialog, 0x541, 0xC5, 0x10, 0); // EM_LIMITTEXT 16
+		Platform::Send_Dialog_Item_Message(dialog, 0x541, 0x4EB, 0, reinterpret_cast<std::intptr_t>(u",")); // 0x8304FC
+		Platform::Send_Dialog_Item_Message(dialog, 0x541, 0x4D1, 1, 0);
+		WideChar const * const handle = CharToWideRing(session.Handle); // 0x735120
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x541), 0x4B2, 0, reinterpret_cast<std::intptr_t>(handle));
+		session.Config.MapDescription[0] = 0; // 0xA8B322
+		session.PlayerColor = session.Color;   // 0xA8B394 from 0xA8B3B4
+		session.unknown_160 = session.Color2;  // 0xA8B398 from 0xA8B3B8
+		DeleteNodes(session.unknown_vector_2824); // 0xA8DA5C, the games
+		DeleteNodes(NodeNameType::Array);
+		DeleteNodes(session.unknown_vector_280C); // 0xA8DA44, the players
+		// This computer's entry in the players' list: its name, +0x34 and
+		// +0x38 clear and at +0x39 the word at +0x33 of the session's
+		// receive packet (0xA8D66B, whatever the last packet left there:
+		// quirk kept).
+		NodeNameType * const player = New_Node();
+		Wide_Copy(player->Name, CharToWideRing(session.Handle));
+		Put_Int(player, 0x34, 0);
+		Byte_Of(player, 0x38) = 0;
+		int stale = 0;
+		std::memcpy(&stale, reinterpret_cast<unsigned char const *>(&session.GlobalReceivePacket) + 0x33, sizeof stale);
+		Put_Int(player, 0x39, stale);
+		Add_Node(session.unknown_vector_280C, player);
+		// An empty entry first in the games' list: no name, +0x34 and
+		// +0x35 clear.
+		NodeNameType * const game = New_Node();
+		Wide_Copy(game->Name, u""); // 0x887734
+		Byte_Of(game, 0x34) = 0;
+		Put_Int(game, 0x35, 0);
+		Add_Node(session.unknown_vector_2824, game);
+		Broadcast_Lobby_Packets(true, false, true, true);
+		Refresh_Game_List(); // 0x5DB9B0
+		Refresh_Player_List(false);
+		OwnerDraw::Paint(dialog);
+		Platform::Set_Focus(Platform::Get_Dialog_Item(dialog, 0x540)); // 0x7E13CC
+		return 0;
+	}
+
+	case 0x4DB: // the focus moved along the tab order
+		OwnerDraw::Focus_Next_Tab_Item(reinterpret_cast<void *>(lParam), wParam != 0); // 0x600C70
+		return 0;
+
+	case 0x4EC:
+		OwnerDraw::SendTransitionComplete(dialog); // 0x60AAA0
+		return 0;
+
+	default:
+		return 0;
+	}
+}
+
+// The host's game lobby's procedure (0x5DE520, about 2.7 KB). Every
+// message but the start (0x497) goes to the options' procedure first
+// (Options_Dialog_Proc, 0x5DF180), its answer dropped.
 std::intptr_t NetShare::Host_Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x5DE520, dialog, message, wParam, lParam);
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	ProgressScreenClass & progress = ProgressScreenClass::Instance; // 0xAC4F58
+	if (message != 0x497) {
+		Options_Dialog_Proc(dialog, message, wParam, lParam);
+	}
+	switch (message) {
+	case 0x2: // WM_DESTROY: the progress window gone
+		if (progress.HasWindow()) { // 0x643E60
+			progress.ClearWindow();  // 0x643E70
+		}
+		return 0;
+
+	case 0xF: // WM_PAINT
+		OwnerDraw::Paint(dialog);
+		if (ModemLobby::Preview != nullptr) { // 0xAC1154
+			ModemLobby::Preview->DrawStartPoints(dialog); // 0x640710
+		}
+		if (progress.HasWindow()) {
+			progress.Draw(-1, -1); // 0x643AE0
+		}
+		OwnerDraw::RunPendingFadeOut(dialog);
+		Platform::Validate_Rect(dialog, nullptr);
+		return 0;
+
+	case 0x14: // WM_ERASEBKGND
+		return 1;
+
+	case 0x2B: // WM_DRAWITEM
+		OwnerDraw::DrawItem(reinterpret_cast<OwnerDraw::DrawItemStruct const *>(lParam));
+		return 1;
+
+	case 0x84: // WM_NCHITTEST: the tooltip
+		Show_Tooltip(dialog, lParam, 0xB29);
+		return 0;
+
+	case 0x111: { // WM_COMMAND
+		int const id = static_cast<int>(wParam & 0xFFFF);
+		unsigned const code = static_cast<unsigned>(wParam >> 16);
+		// The rows' combos: side, colour, start and team.
+		bool const side = id == 0x510 || id == 0x513 || id == 0x514 || (id >= 0x51E && id <= 0x521) || id == 0x6A1;
+		bool const color = (id >= 0x522 && id <= 0x528) || id == 0x6A2;
+		bool const start = (id >= 0x6A3 && id <= 0x6A8) || id == 0x6AA || id == 0x6AB;
+		bool const team = id >= 0x76D && id <= 0x774;
+		if (side || color || start || team) {
+			if (code != 1 || LobbyLaunched) { // CBN_SELCHANGE; 0xAC0268
+				return 0;
+			}
+			if (side) {
+				SideComboChanged(dialog, id); // 0x5E9B60
+			} else if (color) {
+				ColorComboChanged(dialog, id); // 0x5E9C00
+			} else if (start) {
+				StartComboChanged(dialog, id); // 0x5E9CE0
+			} else {
+				TeamComboChanged(dialog, id); // 0x5E9DB0
+			}
+			Send_Game_Options(true, false); // 0x5E32D0
+			Refresh_Player_List(false);
+			return 0;
+		}
+		if (id >= 0x411 && id <= 0x418) { // a row's name combo
+			if (code == 1 && !LobbyLaunched && IsHandleNetworkName()) { // 0x5E8760
+				auto * const node = reinterpret_cast<NodeNameType *>(ComboItemData(dialog, id, -1)); // 0x5E9B20
+				Row_Node_Changed(dialog, id, node, 2); // 0x5EC9F0
+			}
+			return 0;
+		}
+		switch (id) {
+		case 2: // IDCANCEL: the preview gone, the options kept, the lobby left
+			if (LobbyLaunched) {
+				return 0;
+			}
+			if (ModemLobby::Preview != nullptr) {
+				delete ModemLobby::Preview; // ~PreviewClass 0x6406F0, 0x7C8B3D
+				ModemLobby::Preview = nullptr;
+			}
+			Collect_Session_Options(dialog, &session.LAN); // 0xA8B440; 0x5ED400
+			LobbyResult = 2;
+			return 0;
+
+		case 0x540:
+			Chat_Box(dialog, wParam, lParam);
+			return 0;
+
+		case 0x588: // start the game
+			Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x588), 0);
+			LobbyLaunched = true;
+			Collect_Session_Options(dialog, &session.LAN);
+			LobbyResult = 0x588;
+			return 0;
+
+		case 0x5AA: // choose the map
+			if (LobbyLaunched) {
+				return 0;
+			}
+			return Choose_Map(dialog);
+
+		default:
+			return 0;
+		}
+	}
+
+	case 0x114: // WM_HSCROLL, WM_VSCROLL: the sliders
+	case 0x115:
+		if (reinterpret_cast<void *>(lParam) == Platform::Get_Dialog_Item(dialog, 0x732)) {
+			if (LobbyLaunched) {
+				return 0;
+			}
+			GameOptionsClass::Instance.CampDifficulty = static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x732, 0x400, 0, 0)); // TBM_GETPOS; 0xA8EB68
+		}
+		if (LobbyLaunched) {
+			return 0;
+		}
+		session.Config.GameSpeed = 6 - static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x529, 0x400, 0, 0)); // 0xA8B268
+		session.Config.Money = static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x402, 0x400, 0, 0));    // 0xA8B25C
+		session.Config.UnitCount = static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x54F, 0x400, 0, 0)); // 0xA8B270
+		return 0;
+
+	case 0x497:
+		Host_Lobby_Start(dialog, wParam, lParam);
+		return 0;
+
+	case 0x49B: // a control's text asked for (0x4B3, at most 0x7F characters)
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, static_cast<int>(wParam)), 0x4B3, 0x7F, lParam);
+		return 0;
+
+	case 0x4E9: { // a tooltip's text asked for (OwnerDraw::TooltipTextRequest)
+		auto * const request = reinterpret_cast<OwnerDraw::TooltipTextRequest *>(lParam);
+		request->Text = static_cast<WideChar const *>(nullptr); // 0x7B6880: emptied
+		if (request->Control == nullptr || request->Value == -1) {
+			return 1;
+		}
+		int const id = Platform::Get_Dialog_Control_Id(request->Control); // 0x7E13B4
+		if (ControlRow(id) != -1) { // 0x5E9950: a name combo, the item's text
+			std::intptr_t const data = ComboItemData(dialog, id, request->Value);
+			request->Text = RowText(reinterpret_cast<NodeNameType const *>(data)); // 0x5E99C0
+			return 1;
+		}
+		if (GDlgSupp::RowOfControlA(id) != -1) { // 0x4E3830: a side combo
+			int const chosen = GDlgSupp::SelectedSide(dialog, id, request->Value); // 0x4E4170
+			if (chosen != -1) {
+				request->Text = GDlgSupp::SideName(chosen); // 0x4E38A0
+			}
+			return 1;
+		}
+		if (GDlgSupp::RowOfControlB(id) != -1) { // 0x4E4230: a colour combo
+			request->Text = GDlgSupp::ColorName(GDlgSupp::SelectedColor(dialog, id, request->Value)); // 0x4E4E20, 0x4E42A0
+		}
+		return 1;
+	}
+
+	case 0x4EC:
+		OwnerDraw::SendTransitionComplete(dialog);
+		return 0;
+
+	default:
+		return 0;
+	}
 }

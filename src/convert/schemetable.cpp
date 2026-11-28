@@ -4,6 +4,7 @@
 #include "convert/colorscheme.h"
 
 #include "mix/mixfileclass.h"
+#include "runtime/fixes.h"
 #include "theater/theater.h"
 
 #include <cstring>
@@ -455,6 +456,79 @@ int ColorScheme::CountPaletteSchemes()
 	}
 	return count;
 }
+
+namespace {
+
+// The entries' == as the executable compiled it (0x4F4D80, `jmp $`): it
+// never returns. A volatile read each round keeps the loop a loop.
+[[noreturn]] void Spin_Forever()
+{
+	static int volatile spin = 0;
+	for (;;) {
+		(void)spin;
+	}
+}
+
+bool Entries_Equal(SchemeEntry const & left, SchemeEntry const & right)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX scheme-entry-compare: the executable's entry comparison
+		// (0x4F4D80) is `jmp $` and hangs the game; this compares the keys
+		// (HashObject's ==, what the comparisons stand for).
+		return left == right;
+	} else {
+		Spin_Forever();
+	}
+}
+
+} // namespace
+
+// gamemd 0x6288A0 VectorClass<HashObject<HashString, SchemeNode *>>::operator==(VectorClass<HashObject<HashString, SchemeNode *>> const &) const
+template<>
+bool VectorClass<SchemeEntry>::operator==(VectorClass<SchemeEntry> const & other) const
+{
+	if (Capacity != other.Capacity) { // +0x08
+		return false;
+	}
+	for (int i = 0; i < Capacity; ++i) {
+		if (!Entries_Equal(Items[i], other.Items[i])) { // 0x4F4D90
+			return false;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x628A70 VectorClass<HashObject<HashString, SchemeNode *>>::FindItemIndex(HashObject<HashString, SchemeNode *> const &) const
+template<>
+int VectorClass<SchemeEntry>::FindItemIndex(SchemeEntry const & item) const
+{
+	if (!IsInitialized) { // +0x0C; quirk kept: 0
+		return 0;
+	}
+	for (int i = 0; i < Capacity; ++i) {
+		if (Entries_Equal(Items[i], item)) { // 0x4F4D80
+			return i;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x628D80 DynamicVectorClass<HashObject<HashString, SchemeNode *>>::FindItemIndex(HashObject<HashString, SchemeNode *> const &) const
+template<>
+int DynamicVectorClass<SchemeEntry>::FindItemIndex(SchemeEntry const & item) const
+{
+	for (int i = 0; i < Count; ++i) { // +0x10
+		if (Entries_Equal(Items[i], item)) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x628B00 DynamicVectorClass<HashObject<HashString, SchemeNode *>>::DynamicVectorClass(int, HashObject<HashString, SchemeNode *> *)
+// (VectorClass's constructor 0x628ED0 in line: each key made empty in the
+// block, the caller's or a new one; then no items and a growth of 10)
+template DynamicVectorClass<SchemeEntry>::DynamicVectorClass(int, SchemeEntry *);
 
 // The vector functions the executable holds for the table's element types
 // (tools/vectors.py matched each with a converted instantiation; ledger/

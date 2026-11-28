@@ -3,6 +3,7 @@
 #include "drawing/drawing.h"
 #include "file/ccfileclass.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 
 #include <cstdint>
@@ -328,15 +329,15 @@ unsigned char Component(std::uint16_t pixel, int down, int up)
 }
 
 // One byte written to the file (slot 12).
-void Put(CCFileClass * file, unsigned char value)
+void Put(FileClass * file, unsigned char value)
 {
 	file->WriteBytes(&value, 1);
 }
 
 } // namespace
 
-// gamemd 0x7B05C0 Write_PCX_File(CCFileClass *, Surface *, BytePalette *) (?)
-int Write_PCX_File(CCFileClass * file, Surface * surface, BytePalette * palette)
+// gamemd 0x7B05C0 Write_PCX_File(FileClass *, Surface *, BytePalette *) (?)
+int Write_PCX_File(FileClass * file, Surface * surface, BytePalette * palette)
 {
 	int const width = surface->GetWidth();   // slot 31
 	int const height = surface->GetHeight(); // slot 32
@@ -410,9 +411,14 @@ int Write_PCX_File(CCFileClass * file, Surface * surface, BytePalette * palette)
 		// (PCX_Pack_Line's steps with the file as the target).
 		for (int y = 0; y < rows; ++y) {
 			unsigned char const * line = static_cast<unsigned char const *>(surface->Lock(0, y)); // slot 23
-			// Deliberate: the executable reads the line unchecked; a line
-			// that cannot be had is skipped here (still unlocked).
-			if (line != nullptr) {
+			bool skip = false;
+			if constexpr (Fixes::Enabled) {
+				// FIX PcxNullLine: the executable reads the line unchecked
+				// (a fault for a line that cannot be locked); this skips
+				// it (still unlocked).
+				skip = line == nullptr;
+			}
+			if (!skip) {
 				unsigned char run = 1;
 				unsigned char current = *line;
 				bool tail = true;
@@ -452,9 +458,13 @@ int Write_PCX_File(CCFileClass * file, Surface * surface, BytePalette * palette)
 	// Quirk kept: the palette's mark (12) is written for three planes too.
 	Put(file, 0x0C);
 	if (surface->GetBytesPerPixel() == 1) {
-		// Deliberate: the executable copies the 768 bytes from a null
-		// palette unchecked; nothing is written for one here.
-		if (palette != nullptr) {
+		bool skip = false;
+		if constexpr (Fixes::Enabled) {
+			// FIX PcxNullPalette: the executable copies the 768 bytes from
+			// a null palette unchecked (a fault); this writes no colours.
+			skip = palette == nullptr;
+		}
+		if (!skip) {
 			unsigned char colours[0x300];
 			std::memcpy(colours, palette, 0x300); // 0x7CA090
 			file->WriteBytes(colours, 0x300);

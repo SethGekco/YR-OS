@@ -13,6 +13,7 @@
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
 
+// gamemd 0x659090 RadBeam::Array initializer (?)
 DynamicVectorClass<RadBeam *> RadBeam::Array;
 
 // gamemd 0x6593F0 RadBeam::RadBeam(RadBeamType) (?)

@@ -498,6 +498,7 @@ template void DynamicVectorClass<HashObject<unsigned, unsigned>>::Clear();
 // gamemd 0x588F90 VectorClass<HashObject<unsigned int, unsigned int>>::GetItemIndex(HashObject<unsigned int, unsigned int> const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<HashObject<unsigned, unsigned>>::GetItemIndex(HashObject<unsigned, unsigned> const *) const;
 // gamemd 0x58AB30 VectorClass<HashObject<unsigned int, unsigned int>>::~VectorClass() (deleting)
+// gamemd 0x58A630 DynamicVectorClass<HashObject<unsigned int, unsigned int>>::~DynamicVectorClass() (deleting)
 template VectorClass<HashObject<unsigned, unsigned>>::~VectorClass();
 // gamemd 0x58A9F0 VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::Clear()
 template void VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::Clear();
@@ -508,9 +509,15 @@ template void DynamicVectorClass<HashObject<unsigned, SubzoneConnectionStruct>>:
 template int VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::GetItemIndex(
 	HashObject<unsigned, SubzoneConnectionStruct> const *) const;
 // gamemd 0x58AB80 VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::~VectorClass() (deleting)
+// gamemd 0x58A840 DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::~DynamicVectorClass() (deleting)
 template VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::~VectorClass();
-// (The array-deleting destructors of the two bucket vectors, 0x58A630 and
-// 0x58A840, are HashTable's `delete[] Buckets`: not claimed here.)
+// 0x58A630 and 0x58A840 are the bucket vectors' slot 0 (the vtables
+// 0x7ED540 and 0x7ED520): VectorClass's body in line (the VectorClass
+// vtables 0x7ED5C0 and 0x7ED5E0 set, the items freed when owned, the
+// owned flag and the capacity cleared) behind the compiler's flag 2 path,
+// which runs it on each of the count (the dword before the block) from
+// the last and frees the block with the count: HashTable's
+// `delete[] Buckets` in MapClass's destructor (slot 0 with flag 3).
 
 // Wave 17b: the constructors of these vectors.
 //

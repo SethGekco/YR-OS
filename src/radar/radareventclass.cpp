@@ -33,6 +33,7 @@ RadarEventClass::KindData const RadarEventClass::Kinds[17] = {
 	{8, 200, 600, true},
 };
 
+// gamemd 0x65F9B0 RadarEventClass::Array initializer (?)
 DynamicVectorClass<RadarEventClass *> RadarEventClass::Array; // 0xB04DA8
 CellStruct RadarEventClass::LastEventCells[8] = {};            // 0xB04D48
 int RadarEventClass::LastEventIndex = 0;                       // 0xB04D88

@@ -9,6 +9,7 @@
 #include "runtime/crc.h"
 #include "trigger/tagtypeclass.h"
 
+// gamemd 0x6E4D60 TagClass::Array initializer (?)
 DynamicVectorClass<TagClass *> TagClass::Array;
 TagClass **& TagClass::ArrayItems = TagClass::Array.Items;
 int & TagClass::ArrayCount = TagClass::Array.Count;

@@ -14,7 +14,6 @@
 #include "game/mainloop.h"
 #include "ipx/ipxaddressclass.h"
 #include "ipx/nullmodemclass.h"
-#include "pending/seams_lower.h"
 #include "platform/storage.h"
 #include "platform/window.h"
 #include "scenario/scenarioclass.h"
@@ -101,11 +100,11 @@ void Game::Main_Game(int argc, char ** argv)
 		SessionClass::Instance.Resume(); // 0x69BAB0
 
 		for (;;) {
-			if (MainLoop() && Seam::Game_Handle_End()) { // 0x55D360, 0x55CFD0
+			if (MainLoop() && Handle_End()) { // 0x55D360, 0x55CFD0
 				break;
 			}
 			ShowSpecialDialog(); // 0x48C8B0
-			if (Seam::Game_Handle_End()) {
+			if (Handle_End()) { // 0x55CFD0
 				break;
 			}
 		}

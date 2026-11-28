@@ -165,7 +165,7 @@ void Local_User_Left()
 					OwnerDraw::SetNeedsControlImage(lobby, 1);
 				}
 			} else {
-				Join_Best_Lobby(); // 0x788A30 (CL zeroed: passed on to 0x788180)
+				Join_Best_Lobby(false); // 0x788A30 (CL zeroed: passed on to 0x788180)
 				if (lobby != nullptr) {
 					Platform::Post_Message(lobby, 0x593, 0, 0); // 0x7E14AC
 				}
@@ -1040,10 +1040,10 @@ int WOL::Join_Channel(TChannel * channel, Wstring const & key, WideWstring text)
 }
 
 // gamemd 0x788A30 WOL::Join_Best_Lobby() (?)
-int WOL::Join_Best_Lobby()
+int WOL::Join_Best_Lobby(bool full)
 {
-	// The executable passes its own CL on untouched; every caller zeroes it.
-	int const place = Choose_Best_Lobby(false); // 0x788180
+	// The executable passes its own CL on untouched (`full`, wave 24w).
+	int const place = Choose_Best_Lobby(full); // 0x788180
 	if (place != -1) {
 		// Deliberate change: the executable's copy is not cleared, so a
 		// place outside the list joins whatever the stack held; zeroed here.

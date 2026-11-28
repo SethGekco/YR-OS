@@ -479,3 +479,28 @@ int DynamicVectorClass<WDTTerritoryPointer>::FindItemIndex(WDTTerritoryPointer c
 {
 	return Find_In_Count(*this, item);
 }
+
+// gamemd 0x76B7B0 VectorClass<rc_ptr<WDTTerritory>>::operator=(VectorClass<rc_ptr<WDTTerritory>> const &)
+template<>
+VectorClass<WDTTerritoryPointer> & VectorClass<WDTTerritoryPointer>::operator=(VectorClass const & other)
+{
+	if (this != &other) {
+		Clear(); // slot 3: a DynamicVectorClass also drops its Count
+		Capacity = other.Capacity; // +0x08
+		if (Capacity == 0) {
+			Items = nullptr;
+			IsAllocated = false;
+		} else {
+			Items = New_Items<WDTTerritoryPointer>(Capacity); // operator new[] (the count word, each item made)
+			if (Items != nullptr) {
+				IsAllocated = true;
+				for (int i = 0; i < Capacity; ++i) {
+					Items[i].Assign(other.Items[i].Pointer); // 0x65D480
+				}
+			}
+			// Quirk kept: with no memory Capacity keeps the other's value
+			// over a null, unowned Items.
+		}
+	}
+	return *this; // EAX `this` (`ret 4`)
+}

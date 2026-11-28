@@ -96,10 +96,10 @@ public:
 	// back, once. Unless Disposed is set: DSurface::Hidden, Alternate,
 	// Game::TileSurface, DSurface::Sidebar, Composite and Primary in that
 	// order, each that is not null deleted (slot 0 with 1) and cleared,
-	// then Restore, and Disposed set. Game::FreeGameData calls it. The
-	// executable first tears down the Direct3D device when
-	// DSurface::AllowDirect3D (0x8A0DEF) is set (0x4C19B0); that flag is
-	// only ever cleared (WinMain, 0x6BB9A0), so the branch is left out.
+	// then Restore, and Disposed set. Game::FreeGameData calls it. First,
+	// when DSurface::AllowDirect3D (0x8A0DEF) is set, the Direct3D layer
+	// is torn down (Direct3D::Shutdown, 0x4C19B0; drawing/direct3d.h),
+	// even when Disposed is set; nothing sets that flag.
 	static void DisposeOfStuff();
 
 	// (?) Set once DisposeOfStuff has run (its only reader and writer).
@@ -139,3 +139,30 @@ void Release_Direct_Draw();
 // left reported as an error code, quirk kept) and Platform::DirectDraw
 // cleared. WinMain picks the default screen size by it. Named by behavior.
 unsigned Video_Memory_Size();
+
+namespace Platform {
+struct DDSurfaceDesc;
+}
+
+// (?) The display modes of the screen (0x4A4900; wave 24a), for the
+// options dialogs (0x55FDB0, 0x5613F0; not converted): a __fastcall with
+// `minWidth` in ECX and `minHeight` in EDX. Null without a DirectDraw
+// object. Every mode is listed (EnumDisplayModes with no description, the
+// copies kept by Collect_Display_Mode in a DynamicVectorClass of growth
+// 10): null when that fails or lists none. Otherwise the modes from
+// minWidth x minHeight to maxWidth x maxHeight (both sides, inclusive) of
+// `bits` bits (the pixel format's RGBBitCount) as (width, height) pairs,
+// sorted by width then height (CRT_qsort), followed by a 0: a new block
+// of 8 x (the modes listed) + 4 bytes, zeroed (::operator new; the caller
+// frees it with ::operator delete), or null when none matches (the block
+// freed again). The copies are freed as they are looked at; when the
+// enumeration fails, those it made are lost (quirk kept: only the
+// vector's storage goes). Named by behavior.
+int * Get_Display_Modes(int minWidth, int minHeight, int maxWidth, int maxHeight, int bits);
+
+// (?) The callback of Get_Display_Modes (0x4A4850, a __stdcall
+// LPDDENUMMODESCALLBACK): a copy of `desc` (0x6C bytes, ::operator new
+// unchecked) added to the DynamicVectorClass<DDSurfaceDesc *> `context`
+// points at (AddItem in line; when the vector cannot grow the copy is
+// lost: quirk kept). 1 always: the enumeration goes on. Named by behavior.
+int Collect_Display_Mode(Platform::DDSurfaceDesc * desc, void * context);

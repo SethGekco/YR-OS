@@ -5,14 +5,12 @@
 #include "runtime/pending.h"
 #include "shell/mapselect.h"
 #include "ui/ownerdraw.h"
+#include "wol/wolmain.h"
 
 namespace Seam {
 
-// pending 0x4C3E30 Show_Who_Was_Responsible() (?)
-void Show_Who_Was_Responsible()
-{
-	return Pending::Call<void>(0x4C3E30);
-}
+// The credits forwarder (0x4C3E30) is closed: its callers call
+// ::Show_Who_Was_Responsible (ego/credits.h) since wave 24a.
 
 // Converted in wave 23b by the middle range (MapSelect::Map_Selection,
 // shell/mapselect.h).
@@ -36,11 +34,8 @@ void MPScore_Presentation(MPScore *)
 	MPScore::Presentation(); // 0x5C9720
 }
 
-// pending 0x6C8E80 ScoreClass::Presentation() (?)
-void Score_Presentation(void * score)
-{
-	return Pending::Call<void>(0x6C8E80, score);
-}
+// Score_Presentation (0x6C8E80) closed in wave 24a: ScoreClass::Presentation
+// (score/scoreclass.h), called directly.
 
 // Converted in wave 23b (OwnerDraw::LoadAllArt, ui/ownerdrawart.cpp).
 void OwnerDraw_Load_Frame_Art()
@@ -66,10 +61,10 @@ void OwnerDraw_Unload_Campaign_Art()
 	OwnerDraw::UnloadFSArt(); // 0x72DAA0
 }
 
-// pending 0x77B2A0 WOL::Main(bool) (?)
+// Converted in wave 24w (WOL::Main, wol/wolmain.cpp).
 int WOL_Main(bool resumed)
 {
-	return Pending::Call<int>(0x77B2A0, resumed);
+	return WOL::Main(resumed); // 0x77B2A0
 }
 
 } // namespace Seam

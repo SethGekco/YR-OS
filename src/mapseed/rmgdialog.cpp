@@ -2,6 +2,7 @@
 
 #include "convert/bytepalette.h"
 #include "file/ccfileclass.h"
+#include "file/rawfileclass.h"
 #include "game/game.h"
 #include "game/globals.h"
 #include "graphics/readpcx.h"
@@ -95,17 +96,12 @@ void Delete_Preview()
 }
 
 // A preview with a picture written to RandMap.img with the temperate
-// palette. MERGE: Write_PCX_File (graphics/readpcx.h) could take a
-// FileClass, as it only calls FileClass's slots; then the RawFileClass of
-// the executable could be passed here and in Generate_Random_Map.
+// palette, through a RawFileClass as the executable has it (0x65CA80,
+// destroyed with 0x65CA00): the name is not looked up on the CD paths, so
+// the picture is always written to the working directory.
 void Write_Preview_Picture()
 {
-	// Deliberate change: the executable makes a RawFileClass (0x65CA80,
-	// destroyed with 0x65CA00) and hands it to Write_PCX_File, which only
-	// calls FileClass's slots (HasHandle, Open, WriteBytes, Close); this
-	// port's Write_PCX_File takes a CCFileClass, so the file is one. For a
-	// file written by name the result on disk is the same.
-	CCFileClass file(PictureFile);
+	RawFileClass file(PictureFile);
 	Write_PCX_File(&file, MapSeedClass::Instance.Preview->ImageSurface, &FileSystem::TEMPERAT_PAL); // 0x7B05C0; +0x00; 0x885780
 }
 
@@ -397,9 +393,8 @@ void Generate_Random_Map(void * dialog, bool (*service)())
 	Refresh_Dialog_Frame(false); // 0x532100
 	if (seed.Preview != nullptr) {
 		if (seed.Preview->ImageSurface != nullptr) {
-			// A RawFileClass in the executable (0x65CA80); a CCFileClass here,
-			// as at Write_Preview_Picture (deliberate, the same file).
-			CCFileClass file(PictureFile);
+			// A RawFileClass (0x65CA80), as at Write_Preview_Picture.
+			RawFileClass file(PictureFile);
 			Write_PCX_File(&file, seed.Preview->ImageSurface, &FileSystem::TEMPERAT_PAL); // 0x7B05C0
 			// FindFirstFileA (0x7E1208): the handle is not closed (quirk kept).
 			Platform::FindData found;

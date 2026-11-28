@@ -34,6 +34,9 @@ EnumConnectionPointsClass::EnumConnectionPointsClass(EnumConnectionPointsClass c
 	}
 }
 
+// The deleting part of Release (0x4A09B0), in line there; the same steps
+// stand alone at 0x4A0DB0 (no caller: the vtable has no destructor slot).
+// gamemd 0x4A0DB0 EnumConnectionPointsClass::~EnumConnectionPointsClass()
 EnumConnectionPointsClass::~EnumConnectionPointsClass()
 {
 	for (int i = 0; i < Points.Count; ++i) { // the count read again each step

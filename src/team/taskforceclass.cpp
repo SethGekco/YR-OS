@@ -1,5 +1,6 @@
 #include "team/taskforceclass.h"
 
+// gamemd 0x4E7060 TaskForceClass::Array initializer (?)
 DynamicVectorClass<TaskForceClass *> TaskForceClass::Array;
 
 // gamemd 0x6E7E80 TaskForceClass::TaskForceClass(const char*)
@@ -139,6 +140,16 @@ char const * TaskForceEntryStruct::ToString() const
 	// here its ID is empty.
 	std::sprintf(EntryText, "%d,%s", Amount, Type != nullptr ? Type->ID : ""); // 0x82085C
 	return EntryText;
+}
+
+// gamemd 0x4C4FC0 TaskForceEntryStruct::ComputeCRC(CRCEngine &) const (?)
+void TaskForceEntryStruct::ComputeCRC(CRCEngine & crc) const
+{
+	crc(Amount); // 0x4A1D50
+	if (Type != nullptr) {
+		crc(static_cast<int>(Type->WhatAmI())); // slot 11 (+0x2C)
+		crc(Type->Fetch_ID());                  // IRTTITypeInfo slot 4 (+0x10) at +0x04
+	}
 }
 
 // gamemd 0x6E8160 TaskForceClass::GetTotalAmount() const (?)

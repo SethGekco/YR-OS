@@ -5,6 +5,7 @@
 #include "types/warheadtypeclass.h"
 #include "runtime/crc.h"
 
+// gamemd 0x4E7760 ParticleTypeClass::Array initializer (?)
 DynamicVectorClass<ParticleTypeClass *> ParticleTypeClass::Array; // 0xA83D98
 
 #include "runtime/gamenew.h"

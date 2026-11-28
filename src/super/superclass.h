@@ -19,10 +19,10 @@ class HouseClass;
 // An AbstractClass (0x24 bytes): the vtable at 0x7F3FE8 has AbstractClass's
 // 24 slots and shares its bodies at slots 0, 1, 2, 4, 7 and 9. The slots it
 // overrides with unconverted code are not declared and answer
-// AbstractClass's bodies meanwhile (MERGE): the destructor 0x6CE220
-// (slot 8). The default
+// AbstractClass's bodies meanwhile (MERGE). The default
 // constructor runs AbstractClass's and leaves this class's fields alone
-// (a test value-initializes the object); the game's constructor (0x6CAF90)
+// but for Animation and AnimationGotInvalid (cleared, for the destructor;
+// a test value-initializes the object); the game's constructor (0x6CAF90)
 // is the one with a type and an owner.
 class SuperClass : public AbstractClass
 {
@@ -46,6 +46,15 @@ public:
 	// drain state (-1). It gets an id and joins Array and the type and
 	// house notification lists.
 	SuperClass(SuperWeaponTypeClass * type, HouseClass * owner);
+
+	// Slot 8. The animation is dropped as Reset drops it (its loops run
+	// out, the weapon off the animation notification list, once more when
+	// an earlier animation had died); then the weapon leaves ShowTimers,
+	// Array and the type and house notification lists (each removal
+	// inlined: FindItemIndex through the vector's vtable, slot 4, then the
+	// items after it moved down), and AbstractClass's part runs
+	// (0x4101F0).
+	~SuperClass() override;
 
 	// YRpp HasChargeProgressed, a frame of the weapon's charge: a pending
 	// special sound counts down and plays at SpecialSoundLocation when it
@@ -323,8 +332,11 @@ public:
 	CoordStruct SpecialSoundLocation{}; // +0x54
 	bool CanHold;                  // +0x60
 	CellStruct ChronoMapCoords{};  // +0x62
-	AnimClass * Animation;         // +0x68
-	bool AnimationGotInvalid;      // +0x6C
+	// Modelling: the C++ default constructor (not a game function) leaves
+	// the animation empty, so a weapon made by it alone can be destroyed;
+	// both game constructors set the two fields anyway.
+	AnimClass * Animation = nullptr; // +0x68
+	bool AnimationGotInvalid = false; // +0x6C
 	bool IsPresent;                // +0x6D
 	bool IsOneTime;                // +0x6E removed once fired
 	bool IsReady;                  // +0x6F

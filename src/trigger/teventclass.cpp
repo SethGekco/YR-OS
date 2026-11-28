@@ -92,6 +92,7 @@ bool TEventClass::GetStateB() const
 #include "object/pointerexpirednotification.h"
 #include "object/pointerexpirednotification.h"
 
+// gamemd 0x71E620 TEventClass::Array initializer (?)
 DynamicVectorClass<TEventClass *> TEventClass::Array;
 
 // gamemd 0x71E6A0 TEventClass::TEventClass()

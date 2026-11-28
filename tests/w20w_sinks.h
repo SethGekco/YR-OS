@@ -1,11 +1,13 @@
 #pragma once
 
-// The online event sinks with their slots that are not converted yet
-// filled (wave 20a, WOL pass; the slot rule's fakes, kept here and not in
-// tests/fakes.h: MERGE into fakes.h at the reconciliation). Each filled
-// slot answers 0x7FFFFFFF and counts the call, so a test sees that none
-// of them was reached. The objects are made with new (Release frees them
-// with operator delete) and have no members of their own to destroy.
+// The online event sinks the WOL tests drive (wave 20a, WOL pass; the
+// slot rule's fakes, kept here and not in tests/fakes.h: MERGE into
+// fakes.h at the reconciliation). Every event slot of both sinks is
+// converted since wave 24w, so the stand-ins fill none: they are the real
+// objects, the tests calling their slots by qualified name. Stub and
+// Unconverted are kept for the tests that check no stub was reached (none
+// can be now). The objects are made with new (Release frees them with
+// operator delete) and have no members of their own to destroy.
 #include "wol/eventsinks.h"
 
 namespace W20wSinks {
@@ -24,34 +26,10 @@ inline long Stub()
 
 class ChatSink final : public WOL::ChatEventSinkObject
 {
-public:
-	long OnServerList(int, WOL::TServer *) override { return Stub(); }
-	long OnUpdateList(int, WOL::TUpdate *) override { return Stub(); }
-	long OnConnection(int, char *) override { return Stub(); }
-	long OnChannelList(int, WOL::TChannel *) override { return Stub(); }
-	long OnChannelJoin(int, WOL::TChannel *, WOL::TUser *) override { return Stub(); }
-	long OnUserList(int, WOL::TChannel *, WOL::TUser *) override { return Stub(); }
-	long OnNetStatus(int) override { return Stub(); }
-	long OnPrivateGameOptions(int, WOL::TUser *, char *) override { return Stub(); }
-	long OnPublicGameOptions(int, WOL::TChannel *, WOL::TUser *, char *) override { return Stub(); }
-	long OnGameStart(int, WOL::TChannel *, WOL::TUser *, int) override { return Stub(); }
-	long OnFind(int, WOL::TChannel *) override { return Stub(); }
-	long OnPaged(int, WOL::TUser *, char *) override { return Stub(); }
-	long OnUserFlags(int, char *, unsigned, unsigned) override { return Stub(); }
-	long OnSquadInfo(int, unsigned, WOL::TSquad *) override { return Stub(); }
-	long OnUserLocale(int, WOL::TUser *) override { return Stub(); }
-	long OnUserTeam(int, WOL::TUser *) override { return Stub(); }
-	long OnBuddyList(int, WOL::TUser *) override { return Stub(); }
-	long OnPagedUnicode(int, WOL::TUser *, WideChar *) override { return Stub(); }
 };
 
 class NetUtilSink final : public WOL::NetUtilEventSinkObject
 {
-public:
-	long OnPing(int, int, unsigned, int) override { return Stub(); }
-	long OnLadderList(int, WOL::TLadder *, int, int, int) override { return Stub(); }
-	long OnNewNick(int, char *, char *, char *) override { return Stub(); }
-	long OnWDTState(int, unsigned char *, int) override { return Stub(); }
 };
 
 } // namespace W20wSinks

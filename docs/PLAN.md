@@ -4461,6 +4461,90 @@ verified functions, 94.2% of code bytes, and 1,422 tests.
   IsometricTileClass; the blitters 0x7DE200 to 0x7E038D; initializers whose
   statics live in earlier waves' files; WDTTerritory +0x18.
 
+## Decisions of wave 24a (2026-11-28)
+
+Three subsystem agents at once, each with forks: foundation (about 175
+functions over two rounds, `tests/w24a_*`), WOL (139 ledger functions,
+64,870 bytes, `tests/w24w_*`) and dialogs (43 functions, `tests/w24d_*`);
+the central pass converted the CCINIClass constructor and the five static
+INIs (`tests/w24c_ccini_test.cpp`). Pending seams went from 5 to 6. The
+ledger stands at 16,893 converted or verified functions, 97.1% of code
+bytes, and 1,481 tests; `docs/FIXES.md` lists 42 fixes.
+
+- The carbon-copy rule (the owner, 2026-11-27, db40f8f): the default build
+  does what the executable does, quirks and faults included, so mods of
+  every generation behave as in the game. A guard, bound or corrected quirk
+  goes under `if constexpr (Fixes::Enabled)` (`runtime/fixes.h`,
+  `-DOPENYR_FIXES=ON`) beside the executable's path, commented `// FIX
+  <name>:`, with a row in `docs/FIXES.md` (`re/briefs/fixrows.py` adds the
+  rows from the comments); modelling no mod can see is commented
+  "Modelling:". AGENTS.md states it. The older "Deliberate change" comments
+  (about 440) are owed an audit in wave 24b. DLL mods (Ares, Phobos,
+  Syringe) patch gamemd's code at fixed addresses; the owner plans a
+  substitute extension (with NPatch if needed), not this repository's work
+  yet.
+- Foundation: Show_Who_Was_Responsible 0x4C3E30 (the credits,
+  `ego/credits.cpp`), ScoreClass::Presentation 0x6C8E80 with its dialog
+  procedure and the old score screen (0x68F060, 0x690160 to 0x691160),
+  Game::Handle_End 0x55CFD0 with Do_Abort and Do_Restart, Campaign_Menu_Proc
+  0x52EC00, the main window procedure 0x7775C0 and Execute_Command 0x533F50,
+  TubeClass::Write_INI 0x728280, the Direct3D layer (0x4C1600, 0x4C16A0 and
+  the texture classes) over the new `platform/d3d` shim that fails by
+  default, IsometricTileClass, the SuperClass destructor, about 80 static
+  initializers (markers on the statics' definitions), Write_PCX_File taking
+  a `FileClass *` (the random map dialog writes RandMap.img through a
+  RawFileClass).
+- WOL: WOL::Main 0x77B2A0 runs for real (its forwarder closed), with the
+  login tree (Connect_Server, Log_In, Chat_Lobby_Screen, New_Nick), the
+  buddy list, quick match and WDT screens, the profile functions, every chat
+  and net-util sink slot (Create_Objects makes the real sinks), the World
+  Domination Tour selection, state, voices and frame animations, the user
+  sorts and Find_Local_Address 0x795650 (from the disassembly). Three
+  procedures stay seams because the forks for them were refused:
+  Find_Page_Proc 0x78D120, Page_Reply_Proc 0x79DB50, Buddy_List_Proc
+  0x79E520.
+- Dialogs: the LAN lobby procedures 0x5DDBD0 and 0x5DE520, the keyboard
+  procedure 0x5FB320, the phone entry and phone book dialogs, the serial
+  settings editor (`ui/serialsettingsdialog`), the OwnerDraw message table
+  (`Dictionary<MessageKey,bool>`) and counted arrays, the Schemetable slots,
+  PKey 0x631F60 and the prime sieve 0x632C40; the older notes of
+  `lobby/lobbymain.cpp` and `game/gameoptionsclass.cpp` sorted under the
+  carbon-copy rule.
+- Carbon-copy corrections: Math::sqrt 0x4CAC40 chops its float narrowing and
+  answers 0 for NaN (2e6d666; found by the Map Generator session's
+  evaluation of the random map generator, one of 14 test maps differed);
+  SwizzleManagerClass::ResolvePointers faults on an unannounced id as the
+  executable does (a divide by zero, modelled with SIGFPE);
+  IPXManagerClass::Instance takes the executable's six constructor
+  arguments; EvadeClass starts at difficulty 1; the timers, FrameSyncStart
+  and GameStartTime start on their clocks; GetAnimSpeed reads the
+  executable's words around its table; CCINIClass leaves Digest unwritten.
+- Modelling: duplicate copies of a body take a second marker on the same
+  conversion; compiler deleting destructors are marked on the C++
+  destructor; out-of-line template copies are explicit instantiations under
+  a marker; dialog procedures outside the ledger are converted without
+  markers and tested without VERIFIES; the Direct3D layer never runs in the
+  game (AllowDirect3D is never set) and is wired for mods.
+- Test rules: tests check the default build and never run a path where the
+  executable faults (a FIX case runs only under Fixes); expected values that
+  depend on Math::sqrt use the chop; tests that write fixed-name files chdir
+  into their own `.d`; `/tmp` is tmpfs, so test binaries and logs kept there
+  use RAM; the build is 64-bit, so tests check fields by name, never by the
+  executable's offsets; converted sink slots are tested by qualified call;
+  Connect_Server's connected path needs Rules, Countries, MPGameMode and
+  CellItems.
+- Owed to the next pass: the audit of the older "Deliberate change" comments
+  by range; Host_Setup_Proc 0x78F7F0, Lobby_Proc 0x78AC10, Find_Page_Proc
+  0x78D120, Page_Reply_Proc 0x79DB50, Buddy_List_Proc 0x79E520;
+  PCX::Load_Bitmap 0x6B9740 with 0x6BAEF0; Focus_Restore 0x777420;
+  VoxelAnimClass::DrawIt 0x749B70; the SidebarClass and RadarClass base
+  constructor and destructor (0x6A4E60, 0x652C00) and what waits on them;
+  the blitters 0x7DE200 to 0x7E038D and 0x7B1000 to 0x7C8361; the WebBrowser
+  members 0x773450 to 0x773880; the PlayerProfile destructors 0x77A050 and
+  0x77B030; `PhoneEntryType::Number` (0x16 bytes in the executable); the
+  GameOptionsClass and SessionClass initializers 0x4E7E20 and 0x4E8030;
+  `rmgdialog.cpp` reading WDTTerritory::Resources (+0x18).
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

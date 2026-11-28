@@ -36,6 +36,26 @@ template bool Dictionary<Wstring, PCX::Entry>::Remove(Wstring const &, PCX::Entr
 // gamemd 0x6BAFA0 Dictionary<Wstring, PCX::Entry>::Expand() (?)
 template void Dictionary<Wstring, PCX::Entry>::Expand();
 
+// gamemd 0x6BAEF0 Dictionary<Wstring, PCX::Entry>::Shrink() (?)
+void PCX::Shrink_Pictures()
+{
+	if (static_cast<unsigned>(Pictures.MinTableSize) < Pictures.TableSize && !Pictures.KeepSize) { // +0x30, +0x08: jbe; cmp byte 1 at +0x14
+		Pictures.Shrink();
+	}
+}
+
+// gamemd 0x6B93E0 PCX::Warm_Palette(BytePalette &) (?)
+void PCX::Warm_Palette(BytePalette & palette)
+{
+	for (ColorStruct & entry : palette.Entries) {
+		unsigned char const red = entry.R;
+		int const green = entry.G * 15 / 10; // imul by 0x66666667: the signed quotient
+		entry.R = static_cast<unsigned char>(green > 0xFF ? 0xFF : green);
+		entry.G = red;
+		entry.B = static_cast<unsigned char>(entry.B / 4); // cdq, and 3, sar 2
+	}
+}
+
 // gamemd 0x6BA140 PCX::GetSurface(const char*, BytePalette*)
 BSurface * PCX::GetSurface(char const * name, BytePalette * palette)
 {

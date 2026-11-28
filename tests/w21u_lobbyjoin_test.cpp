@@ -6,7 +6,7 @@
 // waiting dialog up, the focus to the top dialog's input, 1 when it is
 // still awaited; then the key copied in, the channel kept as the one
 // being joined, the text shown (bit 2, not waiting) and the chat object
-// asked: its answer. Join_Best_Lobby: the lobby chosen (0x788180, false)
+// asked: its answer. Join_Best_Lobby(false): the lobby chosen (0x788180, false)
 // joined with "zotclot9" and TXT_JOINLOB; on success the focus to the
 // lobby's input and the place; else -1; the channel list refreshed each
 // time (counted by its emptyings). The waiting dialog's texts (0x792BE0
@@ -234,7 +234,7 @@ void TestJoinBestLobby()
 	Fresh();
 	Stack({{&lobbyWindow, 0x113}});
 	WOL::LobbyChannels.Count = 0;
-	Check("none: -1", WOL::Join_Best_Lobby() == -1);
+	Check("none: -1", WOL::Join_Best_Lobby(false) == -1);
 	Check("none: refreshed, nothing joined", emptied == 1 && chat.Joins.empty());
 	WOL::LobbyChannels.Count = 2;
 
@@ -243,7 +243,7 @@ void TestJoinBestLobby()
 	Fresh();
 	WOL::LobbyNumber = 1;
 	lobbies[1].currentUsers = 30;
-	Check("joined: the place", WOL::Join_Best_Lobby() == 1);
+	Check("joined: the place", WOL::Join_Best_Lobby(false) == 1);
 	Check("joined: with the key", chat.Joins == std::vector<std::string>{"Lob_41_1/zotclot9"});
 	Check("joined: TXT_JOINLOB shown", waits == std::vector<Shown>{Shown{nullptr, "join lobby"}});
 	// The focus three times: the new waiting dialog's (the lobby's input,
@@ -256,7 +256,7 @@ void TestJoinBestLobby()
 	Fresh();
 	chat.Answer = 7;
 	Stack({{&lobbyWindow, 0x113}, {&waitWindow, 0xC4}});
-	Check("refused: -1", WOL::Join_Best_Lobby() == -1);
+	Check("refused: -1", WOL::Join_Best_Lobby(false) == -1);
 	Check("refused: refreshed, no focus", emptied == 1 && focused.empty());
 	Check("refused: the text to the waiting dialog", waits == std::vector<Shown>{Shown{&waitText, "join lobby"}}
 		&& WOL::AwaitedAnswers == 2);

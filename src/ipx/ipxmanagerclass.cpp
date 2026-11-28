@@ -22,7 +22,8 @@
 #include <cstring>
 #include <new>
 
-IPXManagerClass IPXManagerClass::Instance; // 0xA8E9C0
+// gamemd 0x4E80A0 IPXManagerClass::Instance initializer (?)
+IPXManagerClass IPXManagerClass::Instance(0x1C7, 0x22E, 0xA0, 0x20, 0x8813, 0xAA04); // 0xA8E9C0
 
 namespace {
 

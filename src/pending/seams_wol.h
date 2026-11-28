@@ -13,6 +13,8 @@ class SessionClass;
 class Wstring;
 class WideWstring;
 
+class PCX;
+
 namespace Seam {
 
 // (?) NetShare's message box (0x5E2CD0, 364 bytes, a __fastcall: `text`
@@ -75,24 +77,24 @@ bool View_Html_External(char const * url);
 // opens the dialog 0xC2 with it. Wave 23w (fork C2). Named by behavior.
 std::intptr_t Host_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
-// (?) The chat object's event sink made as WOL::Create_Objects (0x785370)
-// makes it: operator new of 0x20 bytes, CChatEventSink's constructor
-// (0x7A41A0), the CComObject vtable 0x7F76B4 and SinkModuleLocks one
-// more; its IChatEvent interface (offset 0). A seam because fork A's
-// WOL::ChatEventSinkObject still has unconverted event slots (OnServerList,
-// OnConnection, OnChannelList ...: the class is abstract). MERGE: becomes
-// `new WOL::ChatEventSinkObject()` once they are converted. The seam's
-// address is the inline construction site in 0x785370 (the operator new
-// at 0x7853FA), not a ledger function: the constructor 0x7A41A0 itself is
-// converted (wave 20a), and the ledger refuses an address that is both.
-// Wave 23w (fork C1). Named by behavior.
-void * New_Chat_Event_Sink();
+// (?) A picture cached from a BMP held in memory (PCX's 0x6B9740, 1,460
+// bytes, a __thiscall: `bitmap` and its `size`, the name `name`, the
+// mode as ForceLoadFile's; the chat sink's OnConnection hands it each
+// game type's icon). Not convertible yet (its callee 0x6BAEF0 is not
+// converted). Wave 24w (fork S). Named by behavior.
+int PCX_Load_Bitmap(PCX * self, char const * name, unsigned char * bitmap, int size, int mode);
 
-// (?) The same for the net-util object's sink (CNetUtilEventSink's
-// constructor 0x7A2FC0, vtable 0x7F766C; OnPing, OnLadderList, OnNewNick
-// and OnWDTState not converted). MERGE: `new WOL::NetUtilEventSinkObject()`.
-// Its address is the inline site in 0x785370 (the operator new at
-// 0x7854D8), as for the chat sink. Wave 23w (fork C1). Named by behavior.
-void * New_NetUtil_Event_Sink();
+// (?) The page reply dialog's procedure (0x79DB50, a __stdcall DLGPROC
+// outside the ledger, not converted). The chat sink's OnPaged (0x7A9200)
+// and OnPagedUnicode (0x7A9550) open the dialog 0x11E with it when no
+// dialog on the stack has a chat output (control 0x53F). Wave 24w
+// (fork S). Named by behavior.
+std::intptr_t Page_Reply_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The buddy list dialog's procedure (0x79E520, a __stdcall DLGPROC
+// outside the ledger, not converted, about 3 KB). WOL::Buddy_List_Screen
+// (0x79F140) begins the dialog 0x116 with it (a SimpleWonlineDialogControl
+// as its value). Wave 24w. Named by behavior.
+std::intptr_t Buddy_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace Seam

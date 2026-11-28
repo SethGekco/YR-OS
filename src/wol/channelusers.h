@@ -233,14 +233,16 @@ void Show_Wait_Message(unsigned bit, WideWstring const & text, bool wait);
 // the chat object asked (slot +0x20): its answer. Named by behavior.
 int Join_Channel(TChannel * channel, Wstring const & key, WideWstring text);
 
-// (?) The best quick lobby (Choose_Best_Lobby, false: every caller zeroes
-// the CL it passes on) joined with the key "zotclot9" and TXT_JOINLOB
+// (?) The best quick lobby (Choose_Best_Lobby with `full`: the
+// executable passes its CL on untouched, so `full` is the caller's CL;
+// Chat_Lobby_Screen's first join leaves a flag there, the other callers
+// zero it) joined with the key "zotclot9" and TXT_JOINLOB
 // shown (Join_Channel; a place outside LobbyChannels joins a zeroed
 // channel); on success (0) the focus to the lobby dialog's (0x113) input
 // and the place answered; the channel list refreshed either way; -1 when
 // none was chosen or the join failed (0x788A30, 208 bytes). Named by
 // behavior.
-int Join_Best_Lobby();
+int Join_Best_Lobby(bool full);
 
 // (?) Refresh_Lobby_Lists(0, false): the form the dialog code keeps as a
 // callback (0x785360, 9 bytes). Named by behavior.
@@ -257,10 +259,11 @@ void Refresh_Lobby_Lists_Plain();
 // behavior.
 void Update_Channel_Limit();
 
-// (?) A word set to 1 by Reset_Channel_State and by the channel join
-// (0x787770), cleared by the online dialog procedure (0x79F140, game kind
-// 4); nothing converted reads it (0x84A210, 1 at start). Named after its
-// address.
+// (?) A word set to 1 by Reset_Channel_State and by the chat lobby's
+// first join (Chat_Lobby_Screen, its low byte), its low byte cleared by
+// the buddy list screen (Buddy_List_Screen, when going back to the chat
+// lobby); Chat_Lobby_Screen reads its low byte for the first join's
+// `full` (0x84A210, 1 at start). Named after its address.
 extern int unknown_84A210; // 0x84A210
 
 // (?) The channel state forgotten (0x799CD0): Channel and JoiningChannel

@@ -72,6 +72,7 @@ bool TriggerTypeClass::HasLocalSetOrClearedEvent(int variable) const
 	return HasEventOfKinds(FirstEvent, TEventClass::LocalSet, TEventClass::LocalCleared, variable);
 }
 
+// gamemd 0x4E6560 TriggerTypeClass::Array initializer (?)
 DynamicVectorClass<TriggerTypeClass *> TriggerTypeClass::Array;
 TriggerTypeClass **& TriggerTypeClass::ArrayItems = TriggerTypeClass::Array.Items;
 int & TriggerTypeClass::ArrayCount = TriggerTypeClass::Array.Count;

@@ -59,6 +59,7 @@ bool ScriptClass::IsOnAction() const
 	return static_cast<unsigned>(CurrentMission) < static_cast<unsigned>(Type->ActionsCount);
 }
 
+// gamemd 0x40E770 ScriptClass::Array initializer (?)
 DynamicVectorClass<ScriptClass *> ScriptClass::Array;
 
 // gamemd 0x6913C0 ScriptClass::ScriptClass(ScriptTypeClass*)

@@ -14,8 +14,8 @@
 #include <cstdint>
 #include <cstring>
 
-// The initializer 0x4E8060 (with the atexit destructor 0x4E8090, which
-// runs 0x5F1650).
+// gamemd 0x4E8060 NullModemClass::Instance initializer (?)
+// With the atexit destructor 0x4E8090, which runs 0x5F1650.
 NullModemClass NullModemClass::Instance(0x10, 0x10, 0xEC, 0x1234); // 0xA8EA70
 
 // gamemd 0x5BBEE0 ModemRegistryEntry::~ModemRegistryEntry() (?)

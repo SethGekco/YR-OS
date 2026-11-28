@@ -424,6 +424,16 @@ extern DynamicVectorClass<UndoInfoStruct> CornerUndo; // 0xB0B650
 // cell): inside the generator's map, no overlay, no object, its record's
 // +0x45 clear, and a tile that is none, out of the tile list, or Morphable.
 bool CanReshape(CellClass const * cell);
+// (?) Whether the hills may reshape `cell` with units and infantry on it
+// (0x6B25C0, a thiscall on the cell; the callers at 0x6B2700 and 0x6B2F30
+// are outside the ledger): every live object standing on it a unit or an
+// infantry, nothing on its bridge, no bridge head or body on it (flags
+// 0x500), its north neighbour (AdjacentCell[0]) no bridge running the
+// other way (0x500 with 0x800) and its west neighbour (AdjacentCell[6])
+// no bridge running this way (0x500 without 0x800), no overlay, a cell
+// the map has (CoordinatesLegal), and a tile that is none, out of the tile
+// list, or Morphable.
+bool CanReshapeOccupied(CellClass const * cell);
 // (?) The corner grid made again (0x6B2A70) from the map's cells: each
 // corner's height from the first of its cell and the cells north, north
 // west and west of it inside the generator's map (that cell's slope's top

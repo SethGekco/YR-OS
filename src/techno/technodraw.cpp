@@ -284,7 +284,10 @@ void TechnoClass::DrawObject(SHPStruct * shape, int frame, Point2D const * locat
 
 TechnoClass * TechnoClass::TalkBubbleObject = nullptr; // 0xB0EB38
 int TechnoClass::TalkBubbleKind = 0;                   // 0xB0EB3C
-CDTimerClass TechnoClass::TalkBubbleTimer;             // 0xB0EA70
+// gamemd 0x6F2AF0 TechnoClass::TalkBubbleTimer initializer (?)
+// The timer started on the system clock with no time left; the clock word
+// is not written. Its exit routine (0x6F2B20) only sets a guard bit.
+CDTimerClass TechnoClass::TalkBubbleTimer{static_cast<int>(SystemTimer::GetTime()), 0, 0}; // 0xB0EA70
 
 // gamemd 0x70F120 TechnoClass::SetTalkBubble(TechnoClass *, int) (?)
 void TechnoClass::SetTalkBubble(TechnoClass * techno, int bubble)

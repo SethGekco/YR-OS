@@ -9,20 +9,11 @@
 // aborts unless a test installed a handler of that exact signature. When
 // the owner converts the function, the forwarder's callers call the real
 // member and the forwarder goes.
+//
+// Wave 24d: the two forwarders of wave 23a (WOL::Request_Accept 0x7A2730
+// and WOL::Rows_In_Use 0x7A2800, converted in wave 23b) are gone; their
+// callers (NetShare::Ask_For_Accept, NetShare::Accept_Map_Choice) call
+// them. No forwarder is open.
 
 namespace Seam {
-
-// (?) 0x7A2730: online, the host's request for acceptance (WOL::Chat's
-// RequestPublicGameOptions with "G" when there is a chat object). Converted
-// in wave 23b (WOL::Request_Accept, wol/setupprocs.h): a plain call now.
-// Caller: NetShare::Ask_For_Accept (0x5E3630).
-void WOL_Request_Accept();
-
-// (?) 0x7A2800: online, NetShare::RowsInUse on the WOL lobby dialog (0xC2,
-// UI::FindDialog): `start` in ECX, `ignoreComputers` in EDX,
-// `ignoreObservers` on the stack (LobbyRowsInUse is the LAN's). Converted
-// in wave 23b (WOL::Rows_In_Use, wol/setupprocs.h): a plain call now.
-// Caller: NetShare::Accept_Map_Choice (0x5E7160).
-bool WOL_Rows_In_Use(int start, bool ignoreComputers, bool ignoreObservers);
-
 } // namespace Seam

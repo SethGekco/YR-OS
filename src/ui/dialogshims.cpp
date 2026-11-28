@@ -87,4 +87,11 @@ std::intptr_t Call_Window_Proc(std::uintptr_t procedure, void * window, unsigned
 	return CallWindowProcHandler != nullptr ? CallWindowProcHandler(procedure, window, message, wParam, lParam) : 0;
 }
 
+void * (*NextDialogTabItemHandler)(void * dialog, void * control, int previous) = nullptr;
+
+void * Get_Next_Dialog_Tab_Item(void * dialog, void * control, int previous)
+{
+	return NextDialogTabItemHandler != nullptr ? NextDialogTabItemHandler(dialog, control, previous) : nullptr;
+}
+
 } // namespace Platform

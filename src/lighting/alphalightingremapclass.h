@@ -28,4 +28,17 @@ public:
 	int RefCount;                   // +0x20004
 
 	static DynamicVectorClass<AlphaLightingRemapClass *> Array; // 0x88A080
+
+	// (?) The object FindOrAllocate is called on in the executable (ECX
+	// 0x87E8A8, thiscall); it reads nothing of it, so it has no data.
+	// Named by behavior.
+	struct Allocator
+	{
+		// (?) Answers the object and does nothing else.
+		Allocator();
+	};
+	// (?) Made at start-up by the initializer 0x40AD60, which registers
+	// the empty destructor 0x420130 (through 0x40AD80) with atexit.
+	// Modelling: FindOrAllocate is static here, so nothing uses it.
+	static Allocator TheAllocator; // 0x87E8A8
 };

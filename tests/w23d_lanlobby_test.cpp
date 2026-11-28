@@ -371,6 +371,28 @@ void TestAgeLists()
 	Game::NetworkText[0] = 0;
 }
 
+// The seven placeholder names, as MakePlaceholders loads them all at once
+// (the executable narrows each when a join is asked for; a null one
+// faults), restored at the end.
+struct Names
+{
+	WideChar const * Saved[7];
+	Names()
+	{
+		static WideChar const * const names[7] = {u"Open", u"Closed", u"Easy", u"Normal", u"Hard", u"Waiting", u"Observer"};
+		for (int i = 0; i < 7; ++i) {
+			Saved[i] = NetShare::PlaceholderNames[i];
+			NetShare::PlaceholderNames[i] = names[i];
+		}
+	}
+	~Names()
+	{
+		for (int i = 0; i < 7; ++i) {
+			NetShare::PlaceholderNames[i] = Saved[i];
+		}
+	}
+};
+
 void TestJoinRequest()
 {
 	SessionClass & session = SessionClass::Instance;
@@ -380,9 +402,7 @@ void TestJoinRequest()
 	DynamicVectorClass<NodeNameType *> & games = session.unknown_vector_2824;
 	games.AddItem(Game_Entry(u"LAN", nullptr, true, 0));
 	std::strcpy(session.Handle, "Joe");
-	WideChar const open[] = u"Open";
-	WideChar const * const savedName = NetShare::PlaceholderNames[0];
-	NetShare::PlaceholderNames[0] = open;
+	Names const placeholders;
 	std::strcpy(NetShare::Serial, "1234567890123456789012");
 	session.idxSide = 3;
 	session.idxSide2 = 0;
@@ -398,7 +418,9 @@ void TestJoinRequest()
 	Check("join 1 of 1: false", !NetShare::Send_Join_Request(1, false));
 	games.AddItem(Game_Entry(u"Game", NodeB, true, 0));
 	games.AddItem(Game_Entry(u"Shut", NodeC, false, 0));
-	Check("join 3 of 3: false (deliberate guard)", !NetShare::Send_Join_Request(3, false));
+	// One past the last is let through (and read past the entries: not
+	// exercised); four of three is refused.
+	Check("join 4 of 3: false", !NetShare::Send_Join_Request(4, false));
 	Check("join: nothing to join twice", Chat == std::vector<std::u16string>{Missing("TXT_NOTHING_TO_JOIN"),
 		Missing("TXT_NOTHING_TO_JOIN")});
 	Chat.clear();
@@ -434,7 +456,6 @@ void TestJoinRequest()
 	Check("join: the timer started with 600", NetShare::JoinTimer.StartTime == static_cast<int>(0x48000u >> 4)
 		&& NetShare::JoinTimer.TimeLeft == 600);
 	(void)dialog;
-	NetShare::PlaceholderNames[0] = savedName;
 	Delete_All(games);
 	Remove();
 }
@@ -617,6 +638,7 @@ void TestLobby()
 	ScenarioClass::Instance = &scenario;
 	Frame();
 	Placeholders();
+	Names const placeholders;
 	Stopwatch_At(5000);
 	Advance = 0;
 	session.GameMode = 3;

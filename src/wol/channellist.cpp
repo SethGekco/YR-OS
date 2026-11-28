@@ -12,6 +12,7 @@
 #include "ui/ui.h"
 #include "wol/channelusers.h"
 #include "wol/eventsinks.h"
+#include "wol/lists.h"
 
 #include <cstdarg>
 #include <cstddef>
@@ -106,4 +107,28 @@ bool WOL::Get_Channel_List()
 			return true;
 		}
 	}
+}
+
+// gamemd 0x77F320 WOL::Request_Channel_List(int, bool, bool) (?)
+bool WOL::Request_Channel_List(int type, bool autoping, bool wait)
+{
+	if (ChannelListRequests.Count != 0 && !Get_Channel_List()) { // 0xB76520; 0x77F120
+		return false;
+	}
+	for (void * const event : Events) { // 0xB73684 .. 0xB736CC
+		Reset_Event(event); // 0x7E1178
+	}
+	int const ping = autoping ? 1 : 0; // the byte in DL, zero-extended
+	Debug::Log("Requesting channel list type = %d, ping = %d\n", type, ping); // 0x84A554; 0x4068E0
+	if (Chat->RequestChannelList(type, ping) != 0) { // 0xAC116C, +0x18
+		Platform::Set_Event(Events[EventAbort]); // 0xB73684; SetEvent 0x7E1234
+		return false;
+	}
+	// Inline in the executable: the list's insertion at its end (grown as
+	// List::Insert grows it, the slot written, Count one more).
+	ChannelListRequests.Insert(type, ChannelListRequests.Count);
+	if (wait) {
+		return Get_Channel_List(); // 0x77F120
+	}
+	return true;
 }

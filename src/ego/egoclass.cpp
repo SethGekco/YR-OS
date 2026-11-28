@@ -9,6 +9,8 @@
 // gamemd 0x4C3C10 EgoClass::Array initializer (?)
 DynamicVectorClass<EgoClass *> EgoClass::Array;
 Surface * EgoClass::Canvas = nullptr; // 0x8A0F58
+WideChar EgoClass::LineBuffer[0x140A] = {}; // 0x8A0F5C
+int EgoClass::FrameDelay = 2;              // 0x820770
 
 namespace {
 

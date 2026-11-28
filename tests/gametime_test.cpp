@@ -27,7 +27,10 @@ void Check(char const * what, bool ok)
 
 int main()
 {
-	Check("not running at start", !Game::GameRunning && Game::GameStartTime == 0 && Game::GameDuration == 0);
+	// The start word holds the clock's reading at start-up (the static
+	// initializer 0x6C6AD0), at or before now.
+	Check("not running at start", !Game::GameRunning && Game::GameStartTime <= SystemTimer::GetTime()
+		&& Game::GameDuration == 0);
 	unsigned const before = SystemTimer::GetTime();
 	Game::RegisterGameStartTime();
 	unsigned const after = SystemTimer::GetTime();

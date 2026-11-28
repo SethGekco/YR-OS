@@ -29,9 +29,8 @@ public:
 	// (?) The record made afresh: the globals and the money, timer and
 	// stage 0, the difficulty 1 (normal); answers the record. The
 	// executable reaches it as EvadeClass's constructor, run in place on
-	// Instance when a campaign starts (0x52DF05); here it is a member so
-	// that Instance keeps the executable's all-zero start. Named by
-	// behavior.
+	// Instance when a campaign starts (0x52DF05); the static initializer
+	// 0x4C60F0 has the same body in line. Named by behavior.
 	EvadeClass * Reset();
 
 	// (?) The record taken from the mission that ends (the scenario

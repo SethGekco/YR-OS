@@ -75,6 +75,11 @@
 namespace Game {
 
 float Unknown_88741C = 0.0F;      // 0x88741C
+// gamemd 0x4E7DF0 Game::DropPodVoxels initializer (?)
+// The pair is a VoxelStruct in the executable: the initializer zeroes both
+// words, its exit routine 0x4E7E10 releases them (VoxelStruct::Release,
+// 0x5F61A0). Modelling: two pointers here, and the release at process exit
+// is not run.
 VoxLib * DropPodVoxels = nullptr; // 0xA8ECD8
 MotLib * DropPodMotion = nullptr; // 0xA8ECDC
 
@@ -402,7 +407,7 @@ int Game::Init_Game()
 
 	Debug::Log("Reading THEMEMD.INI\n"); // 0x825DA0
 	CCFileClass themeFile("THEMEMD.INI"); // 0x825D94
-	CCINIClass themeIni; // the out-of-line copy of the constructor, 0x535B30
+	CCINIClass themeIni; // 0x535B30
 	if (!Read_Sound_INI(themeFile, themeIni, "Failed to find THEMEMD.INI!\n", "Failed to load THEMEMD.INI!\n")) { // 0x825D74, 0x825D54
 		return -1;
 	}

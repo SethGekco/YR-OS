@@ -56,6 +56,18 @@ public:
 	// remapped to its palette's red bytes. Named by behavior.
 	bool LoadRemappedFile(char const * name);
 
+	// (?) Pictures halved (Dictionary::Shrink) when its table is above
+	// MinTableSize and KeepSize is clear; nothing otherwise. The
+	// executable's out-of-line Shrink of the pictures' dictionary, a
+	// thiscall on it (Pictures is at +0x00). Named by behavior.
+	void Shrink_Pictures();
+
+	// (?) `palette` turned warm, each of its 256 entries in place: red
+	// the old green times 15 / 10 (at most 255), green the old red, blue
+	// the old blue / 4 (a thiscall on the palette; one caller, at
+	// 0x621D71 outside the ledger). Named by behavior.
+	static void Warm_Palette(BytePalette & palette);
+
 	// The picture loaded under `name` (compared as a Wstring), null when
 	// there is none; with `palette` its palette is copied there too (only
 	// when found). The entry found is copied into LastFound first (a

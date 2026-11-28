@@ -1,8 +1,10 @@
 #pragma once
 
-// The scenario's end (wave 23a foundation): what the main loop's end-of-
-// game handler (0x55CFD0, not converted) runs when the player won or lost
-// (game/mainloop.h PlayerWon, PlayerLost). The Tiberian Sun names; YRpp
+// The scenario's end (wave 23a foundation; Do_Restart and Do_Abort wave
+// 24a): what the main loop's end-of-game handler (Game::Handle_End
+// 0x55CFD0, game/mainloop.h) runs when the player won or lost, a restart
+// or an exit was asked for (game/mainloop.h PlayerWon, PlayerLost,
+// RestartRequested, ExitRequested). The Tiberian Sun names; YRpp
 // has no declaration.
 
 // (?) The player won. Both functions begin the same way: a network or
@@ -31,15 +33,16 @@
 //
 // The campaign's way: WinMovie; unless a recording plays back, the input
 // flushed (InputManagerClass::DoSomething), the score screen (unless
-// SkipScore; Seam::Score_Presentation), PostScoreMovie and
+// SkipScore; ScoreClass::Presentation), PostScoreMovie and
 // PreMapSelectMovie when set; a game whose protected data is missing or
 // that is OneTimeOnly ends (IsActive false, the mouse shown); an
 // EndOfGame scenario plays its campaign's FinalMovie (when it has a
-// campaign) and the credits (Seam::Show_Who_Was_Responsible) and ends the
-// same way; outside a co-operative mode the next mission is chosen: with
-// SkipMapSelect the next scenario (AltNextScenario when global variable 1
-// is set) is taken (Seam::Next_Mission), otherwise the map selection runs
-// with the mouse shown (Seam::Map_Selection); the input flushed again.
+// campaign) and the credits (Show_Who_Was_Responsible, ego/credits.h)
+// and ends the same way; outside a co-operative mode the next mission is
+// chosen: with SkipMapSelect the next scenario (AltNextScenario when
+// global variable 1 is set) is taken (Seam::Next_Mission), otherwise the
+// map selection runs with the mouse shown (Seam::Map_Selection); the input
+// flushed again.
 // Then the mouse is shown, the carried-over state captured (EvadeClass),
 // TechLevel counted up; a co-operative mode makes the network interface
 // again (a LAN game a new IPXInterfaceClass), keeps the player rows, the
@@ -71,3 +74,28 @@ void Do_Win();
 // tooltips set, the map drawn; an Internet game clears the away message.
 // Named after the Tiberian Sun function.
 void Do_Lose();
+
+// (?) A restart (Game_Handle_End when RestartRequested was set): the
+// dialog frame loaded (OwnerDraw::LoadFrame), back to the shell's video
+// mode when both sizes differ; ScenarioStarted and TacticalActive
+// cleared, the tooltips off, the scenario's ElapsedTimer stopped, the
+// in-game movies stopped; a countdown of 60 system ticks started; the
+// theme stopped (fading), the effects, the tracked sounds and both
+// announcer streams stopped, the cursor 0, the input flushed; the same
+// scenario started once without its briefing, the carried-over state
+// applied (EvadeClass::Do); the rest of the 60 ticks waited out
+// (Game::CallBack); the input flushed again, the tooltips as the options
+// say and the map drawn. Named after the Tiberian Sun function.
+void Do_Restart();
+
+// (?) An abort (Game_Handle_End when ExitRequested was set): ScenarioStarted
+// and TacticalActive cleared, the ElapsedTimer stopped, the scenario's
+// TechLevel (+0x1254) set to 1; the in-game movies stopped, the input
+// flushed, the mouse let go (slot 16 on DSurface::Hidden, ReleaseMouse),
+// the cursor 0, the theme stopped (fading); the paused levels faded out,
+// EVA_BattleControlTerminated announced (type 2), the fade waited for, the
+// announcer given up to 300 ticks of the tick stopwatch, then every sound
+// stopped and the paused volume 0x4000 again; back to the shell's video
+// mode when both sizes differ; Game::IsActive cleared. Named after the
+// Tiberian Sun function.
+void Do_Abort();

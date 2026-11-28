@@ -90,6 +90,31 @@ void LeaveMainLoop();
 // set throughout.
 bool MainLoop();
 
+// (?) The end of a round handled (0x55CFD0; Main_Game calls it after each
+// MainLoop and special dialog). Every 0x400th frame (CurrentFrame & 0x3FF
+// 0) a game whose protected data is missing (CopyProtection::
+// CheckProtectedData) queues a Destruct event of the current player's
+// house on EventClass::OutList (while it holds fewer than 128). Then, when
+// PlayerWon, PlayerLost, RestartRequested or ExitRequested is set:
+// SessionClass::Suspended counted up and the user input locked
+// (ScenarioClass::LockUserInput); won or lost: the tooltips off, a LAN or
+// Internet game's game mode told (slot 40, PlayerWon), an Internet game
+// whose statistics were not sent marks SawCompletion in a tournament and
+// sends them (RegisterGameEndTime, SendStatisticsPacket(false)); the four
+// flags cleared, the frame art reloaded, the session paused, Do_Win (won)
+// or Do_Lose, the session resumed, InMainLoop cleared and the tooltips as
+// the options say. A restart: the flags cleared, the session paused,
+// Do_Restart, resumed, InMainLoop cleared. An exit: the flags cleared, the
+// frame art reloaded, the session paused, Do_Abort, resumed, InMainLoop
+// cleared ("Disconnect_Gracefully" logged); an Internet game with a
+// network interface over the route server tells it (OwnerTalkClass::
+// Send_Shutdown, when the global connection exists, then waits up to 0x1E0
+// ticks for its answer, calling Game::CallBack) and, unless its game mode
+// (slot 2) is a co-operative one, sends the port-unreachable notice.
+// Suspended counted down again. Answers whether the game is over
+// (Game::IsActive clear). Named by behavior.
+bool Handle_End();
+
 // (?) The end of a frame: the frame timer's time left is added to
 // FrameSlack. A network game (not campaign or skirmish) waits out
 // FrameDelayTimer: the callback each time round, the map's input and the

@@ -53,3 +53,10 @@ LocomotionClass ** ComHolder::Assign(LocomotionClass ** holder, LocomotionClass 
 	}
 	return holder;
 }
+
+// gamemd 0x4A31F0 ComHolder::Is_Null(void * const *, int) (?)
+bool ComHolder::Is_Null(void * const * holder, int null)
+{
+	(void)null; // Modelling: 0x7DC720 with E_POINTER when nonzero, not raised (see the header)
+	return *holder == nullptr;
+}

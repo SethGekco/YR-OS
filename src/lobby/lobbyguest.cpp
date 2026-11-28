@@ -9,7 +9,6 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/modemlobby.h"
-#include "pending/seams_dialogs.h"
 #include "platform/dialogcontrol.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -36,6 +35,7 @@
 #include "ui/progressscreenclass.h"
 #include "ui/titlepicture.h"
 #include "ui/ui.h"
+#include "wol/setupprocs.h"
 #include "wol/waitdialog.h"
 
 #include <cstddef>
@@ -185,7 +185,7 @@ void NetShare::Ask_For_Accept()
 			Game::CallBack(); // 0x48D080
 		}
 	} else if (session.GameMode == 4) { // online
-		Seam::WOL_Request_Accept(); // 0x7A2730
+		WOL::Request_Accept(); // 0x7A2730
 	}
 }
 

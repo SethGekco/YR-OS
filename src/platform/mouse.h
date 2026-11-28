@@ -27,4 +27,10 @@ void Mouse_ReleaseCapture();
 extern void * Mouse_CaptureWindow;
 extern int Mouse_CaptureReleases;
 
+// SetCapture (0x7E13FC; wave 24a, for the campaign menu 0x52EC00): `window`
+// takes the mouse (what Mouse_GetCapture then answers); the window that
+// had it before (null: none) is answered. Counted in Mouse_CaptureTakes.
+void * Mouse_SetCapture(void * window);
+extern int Mouse_CaptureTakes;
+
 } // namespace Platform

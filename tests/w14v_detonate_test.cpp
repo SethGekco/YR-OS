@@ -499,11 +499,26 @@ Shot const * ShotAt(AbstractClass const * target)
 	return nullptr;
 }
 
-bool Shard(Shot const * shot, BulletClass const & from)
+// The flight's length changed for Math::sqrt's chopped narrowing
+// (2e6d666). A shard at an enemy is tilted first: (100 cos p, 0, 100 sin p)
+// with the table's cos = sin = 0x1.6a09e6p-1, whose squares sum to
+// 9999.9996577145812; sqrt now chops that to the float under 10000
+// (0x1.387ffep+13) instead of rounding it up to 10000.0f, so the length it
+// is divided by is 99.9949951171875, not 100, and the shard flies
+// 40 / 99.995 * 100 (cos p, sin p): each part 0x1.c4922beecd8a1p+4, the
+// length 40.002001368720315 (it was 40 to a millionth). A shard at a
+// random cell is made 40 long and then tilted, two lookups each now up to
+// one table step (2^-14 of the value) low, so its length is 40 within
+// 2^-13 of it (39.99922 and 40.00178 here).
+double const EnemyShardPart = 0x1.c4922beecd8a1p+4;
+double const EnemyShardLength = 40.002001368720315;
+double const CellShardSlack = 40.0 / 8192.0;
+
+bool Shard(Shot const * shot, BulletClass const & from, double length = EnemyShardLength, double slack = 1e-9)
 {
 	return shot != nullptr && shot->Type == shardBullet && shot->Owner == from.Owner && shot->Health == 15
 		&& shot->WH == shardHead && shot->Speed == 40 && !shot->Bright && shot->Moves == 1
-		&& SameCoord(shot->From, from.Location) && Near(Length(shot->Flight), 40.0, 40e-6);
+		&& SameCoord(shot->From, from.Location) && Near(Length(shot->Flight), length, slack);
 }
 
 // The random cells of `count` shots from the scenario's generator as it
@@ -558,6 +573,7 @@ void TestShrapnel()
 		double const n = Math::sin(ShrapnelPitch);
 		Check("one: toward it, pitched up", shot->Flight.X > 28.0 && Near(shot->Flight.X * n, shot->Flight.Z * c, 1e-9)
 			&& std::fabs(shot->Flight.Y) < 1e-9);
+		Check("one: 40 / 99.995 * 100 (cos p, sin p)", shot->Flight.X == EnemyShardPart && shot->Flight.Z == EnemyShardPart);
 	}
 	DropShots();
 
@@ -596,8 +612,8 @@ void TestShrapnel()
 		for (int i = 0; i < 2; ++i) {
 			CellClass * const cell = &world->At(cells[static_cast<std::size_t>(i)].X, cells[static_cast<std::size_t>(i)].Y);
 			Check("four: the rest at the random cells, pitched up", shots[static_cast<std::size_t>(i) + 2]->Target == cell
-				&& Shard(shots[static_cast<std::size_t>(i) + 2], bullet)
-				&& Near(shots[static_cast<std::size_t>(i) + 2]->Flight.Z, 40 * Math::sin(ShrapnelPitch), 40e-6));
+				&& Shard(shots[static_cast<std::size_t>(i) + 2], bullet, 40.0, CellShardSlack)
+				&& Near(shots[static_cast<std::size_t>(i) + 2]->Flight.Z, 40 * Math::sin(ShrapnelPitch), CellShardSlack));
 		}
 	}
 	DropShots();

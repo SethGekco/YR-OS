@@ -5,6 +5,15 @@
 // gamemd 0x420080 AlphaLightingRemapClass::Array initializer (?)
 DynamicVectorClass<AlphaLightingRemapClass *> AlphaLightingRemapClass::Array;
 
+// gamemd 0x420120 AlphaLightingRemapClass::Allocator::Allocator() (?)
+AlphaLightingRemapClass::Allocator::Allocator()
+{
+	// Nothing: the constructor only answers `this`.
+}
+
+// gamemd 0x40AD60 AlphaLightingRemapClass::TheAllocator initializer (?)
+AlphaLightingRemapClass::Allocator AlphaLightingRemapClass::TheAllocator; // 0x87E8A8
+
 // gamemd 0x4202F0 AlphaLightingRemapClass::AlphaLightingRemapClass(int)
 AlphaLightingRemapClass::AlphaLightingRemapClass(int intensityCount)
 	: IntensityCount(intensityCount)

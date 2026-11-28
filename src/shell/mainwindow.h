@@ -45,9 +45,70 @@ extern void * Icon;      // 0xB7354C
 extern void * Cursor;    // 0xB73548
 extern int ShowCommand;  // 0xB73544
 
-// The window procedure the class names: the code at 0x7775C0, which the
-// ledger does not list and nothing has converted; handed on as its
-// address, as ui/dialogshims.h's WNDCLASSA takes the procedures.
-constexpr std::uintptr_t ProcedureAddress = 0x7775C0;
+// (?) The game window's procedure (0x7775C0, a __stdcall WNDPROC; not in
+// the ledger: no marker; wave 24a), the class's (Create hands its address
+// on, as ui/dialogshims.h's WNDCLASSA takes the procedures). In order:
+// - the network's messages (WinsockInterfaceClass::Instance's socket
+//   message, slot 14 with -1, or 0x475) go to its slot 16 and then to
+//   DefWindowProcA, or answer 0 when the slot answers 0;
+// - every other message: the battlefield's mouse handling
+//   (ScrollClass::WindowMessage), GetMenu of Game::hWnd (not used), then
+//   the input method's (OwnerDraw::ServiceIMEMessage), whose handled
+//   messages answer IMEResult;
+// - WM_SHOWWINDOW answers 0, WM_ERASEBKGND 1, WM_MOVING the answer of
+//   Game::OnWindowMoving; WM_DESTROY deletes the tool tips
+//   (ToolTipManager::GameInstance), forgets Game::hWnd, sets a ShutdownState
+//   that is not 0 to 2, and answers 0; WM_ACTIVATEAPP to the game's window
+//   with a change of focus (DSurface::IsFocused) loses it (Focus_Loss) or
+//   restores it (Focus_Restore), asks for a redraw (MSEngine::
+//   RedrawPending) and answers 0, as it does for any other window or no
+//   change; WM_SYSCOMMAND SC_CLOSE and SC_SCREENSAVE answer 0;
+// - the rest go on: WM_CREATE makes the tool tips (a CCToolTip);
+//   WM_PAINT, unless a special dialog is up, with the focus or a window,
+//   a mouse and the primary, hidden and composite surfaces, shows the
+//   composite surface and the sidebar once the scenario has started, else
+//   the movie playing, else (no web browser shown) the hidden surface,
+//   and validates the window; WM_MOVE in a window confines the mouse
+//   again (Calc_Confining_Rect); SC_MINIMIZE and SC_RESTORE set and clear
+//   Minimized; WM_RBUTTONUP clears ScrollClass's right drag flag
+//   (unknown_byte_554C); WM_MOUSEWHEEL (unless one is being handled,
+//   WheelBusy) runs the command SidebarDown for a turn towards the user,
+//   SidebarUp otherwise;
+// - then the keyboard and mouse buttons go to the input queue
+//   (InputManagerClass::Message_Handler; 0 when it takes them),
+//   WM_IME_CHAR's character is appended to OwnerDraw::IMEResultString (0),
+//   and anything else goes to DefWindowProcA.
+std::intptr_t Main_Window_Procedure(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The focus lost (0x7773C0, not in the ledger; nothing calls it: the
+// window procedure has the same steps in line; here it calls this copy):
+// "Focus_Loss()" logged, the in-game movie paused (Game::PauseInGameMovie
+// with 1), the primary sound buffer held (Audio::HoldPrimary), and with a
+// mouse whether the game had it captured kept in MouseCaptured (logged)
+// and the mouse given back to the system (WWMouseClass slot 5).
+void Focus_Loss();
+
+// (?) The focus restored (0x777420, "Focus_Restore()"): the WOL range's;
+// a seam. Named after its log line.
+void Focus_Restore();
+
+// (?) The keyboard command named `name` (compared with each command's
+// GetName, case and all) run with key 0 (slot 8); nothing when none has
+// that name. The mouse wheel's only (0x533F50, a __fastcall: `name` in
+// ECX). Named by behavior.
+void Execute_Command(char const * name);
+
+// (?) Whether the game had the mouse captured when the focus was lost
+// (Focus_Loss sets it; Focus_Restore reads it; "_MouseCaptured" in their
+// log lines). Zero in the image.
+extern bool MouseCaptured; // 0xB73560
+
+// (?) Set while the procedure handles a mouse wheel turn, which is then
+// not handled again. Zero in the image. Named by behavior.
+extern bool WheelBusy; // 0xB73561
+
+// (?) Set by SC_MINIMIZE, cleared by SC_RESTORE; nothing in the ledger
+// reads it. Zero in the image. Named by behavior.
+extern bool Minimized; // 0xA8ED81
 
 } // namespace MainWindow

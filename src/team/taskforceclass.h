@@ -6,6 +6,7 @@
 struct IStream;
 class INIClass;
 
+class CRCEngine;
 class TechnoTypeClass;
 
 // One line of a task force: how many of which type (YRpp
@@ -20,6 +21,13 @@ struct TaskForceEntryStruct
 	// "amount,type ID" ("%d,%s") in a buffer of the executable's own
 	// (0x8A37A0), rewritten by every call.
 	char const * ToString() const;
+
+	// (?) 0x4C4FC0: the entry fed into `crc`: Amount, then, when there is a
+	// type, its kind (WhatAmI, slot 11) and its id (Fetch_ID, slot 4 of
+	// the IRTTITypeInfo vtable at +0x04). Nothing calls it
+	// (TaskForceClass::ComputeCRC leaves the entries out). Named by
+	// behavior.
+	void ComputeCRC(CRCEngine & crc) const;
 
 	int Amount;              // +0x00
 	TechnoTypeClass * Type;  // +0x04

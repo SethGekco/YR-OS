@@ -8,6 +8,7 @@
 #include "file/ccfileclass.h"
 #include "graphics/readpcx.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -185,18 +186,21 @@ void TestWrite()
 		*shifts[i] = saved[i];
 	}
 
-	// An 8-bit line that cannot be locked: skipped (deliberate: the
-	// executable reads it unchecked), still unlocked; a null palette
-	// writes no colours (deliberate).
-	NoLock blank(2, 2, 1);
-	{
-		CCFileClass file("BLANK.PCX");
-		Check("8-bit no line: 0", Write_PCX_File(&file, &blank, nullptr) == 0);
+	// An 8-bit line that cannot be locked and a null palette: the
+	// executable reads both unchecked (a fault), so only the fixes
+	// (FIX PcxNullLine, PcxNullPalette) are run: the line skipped, still
+	// unlocked, and no colours written.
+	if constexpr (Fixes::Enabled) {
+		NoLock blank(2, 2, 1);
+		{
+			CCFileClass file("BLANK.PCX");
+			Check("8-bit no line: 0", Write_PCX_File(&file, &blank, nullptr) == 0);
+		}
+		Bytes const blankBytes = Read_All("BLANK.PCX");
+		Check("8-bit no line: the header and the mark", Header_Is(blankBytes, 2, 2, 1)
+			&& After_Header(blankBytes) == Bytes({0x0C}));
+		Check("8-bit no line: unlocked each line", blank.LockLevel == 0);
 	}
-	Bytes const blankBytes = Read_All("BLANK.PCX");
-	Check("8-bit no line: the header and the mark", Header_Is(blankBytes, 2, 2, 1)
-		&& After_Header(blankBytes) == Bytes({0x0C}));
-	Check("8-bit no line: unlocked each line", blank.LockLevel == 0);
 }
 
 } // namespace

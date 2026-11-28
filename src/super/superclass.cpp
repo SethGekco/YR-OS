@@ -99,6 +99,7 @@ bool SuperClass::ShouldFlashTab() const
 #include "game/initialvalues.h"
 #include "text/stringtable.h"
 
+// gamemd 0x4E7960 SuperClass::ShowTimers initializer (?)
 DynamicVectorClass<SuperClass *> SuperClass::ShowTimers;
 DynamicVectorClass<SuperClass *> & SuperClass::Array = InitialValues::SuperClass_Array;
 
@@ -272,7 +273,30 @@ void DropAnimation(SuperClass * super)
 	}
 }
 
+// DynamicVectorClass::RemoveItem as the destructor inlines it: the item's
+// index through the vector's vtable (slot 4), then, for an index below the
+// count, the items after it moved down one.
+template <typename T, typename U>
+void RemoveInline(DynamicVectorClass<T> & vector, U * item)
+{
+	int const index = vector.FindItemIndex(item); // slot 4
+	if (index != -1) {
+		vector.RemoveItem(index);
+	}
+}
+
 } // namespace
+
+// gamemd 0x6CB120 SuperClass::~SuperClass()
+// gamemd 0x6CE220 SuperClass::~SuperClass() (deleting)
+SuperClass::~SuperClass()
+{
+	DropAnimation(this);
+	RemoveInline(ShowTimers, this);                                           // 0xA83D50
+	RemoveInline(Array, this);                                                // 0xA83CB8
+	RemoveInline(PointerExpiredNotification::NotifyInvalidType.Array, static_cast<AbstractClass *>(this));  // 0xB0F670
+	RemoveInline(PointerExpiredNotification::NotifyInvalidHouse.Array, static_cast<AbstractClass *>(this)); // 0xB0F6C8
+}
 
 // gamemd 0x6CE0B0 SuperClass::Reset()
 void SuperClass::Reset()

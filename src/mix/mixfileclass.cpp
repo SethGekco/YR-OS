@@ -58,7 +58,10 @@ MixFileClass * MixFileClass::THEATER_TEMPERATMD = nullptr; // 0x884E0C
 MixFileClass * MixFileClass::THEATER_TEM = nullptr;        // 0x884E10
 MixFileClass * MixFileClass::THEATER_ISOTEMP = nullptr;    // 0x884E1C
 MixFileClass * MixFileClass::THEATER_ISOTEM = nullptr;     // 0x884E20
-PKey MixFileClass::ArchiveKey; // 0x886980 (initializer 0x40D9C0: the PKey constructor)
+// gamemd 0x40D9C0 MixFileClass::ArchiveKey initializer (?)
+// The PKey constructor in line: both numbers 0 (SetNumber over 0x40 dwords
+// each) and BitPrecision 0; no exit routine.
+PKey MixFileClass::ArchiveKey; // 0x886980
 
 // gamemd 0x5B3C20 MixFileClass::MixFileClass(char const *, PKey const *)
 MixFileClass::MixFileClass(char const * filename, PKey const * key)

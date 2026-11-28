@@ -17,8 +17,8 @@
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
-#include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "techno/technoclass.h"
 #include "text/stricmp.h"
@@ -27,6 +27,11 @@
 #include "game/globals.h"
 #include "ui/titlepicture.h"
 #include "ui/ui.h"
+#include "ui/keymapchecks.h"
+#include "platform/windowops.h"
+#include "platform/wcsicmp.h"
+#include "game/init.h"
+#include "file/rawfileclass.h"
 
 #include <cstdarg>
 #include <cstdint>
@@ -358,17 +363,51 @@ int GameOptionsClass::GetAnimSpeed(int rate) const
 		{5, 4, 4, 3, 3, 2, 2, 1},
 		{7, 6, 5, 4, 4, 4, 3, 2},
 	};
+	// The executable's data from 0x832BEC to 0x832DEC: the table (words 72
+	// to 103) and what lies around it (tables of pointers, and text), which
+	// a negative rate or a game speed outside 0 to 7 reads as speeds.
+	static unsigned const Image[128] = {
+		0x646E756F, 0x00000000, 0x73757243, 0x756F5368, 0x0000646E, 0x68706C41, 0x616D4961, 0x00006567,
+		0x20000800, 0x00100400, 0x80000010, 0x04000040, 0x00000000, 0x0082618C, 0x00832F64, 0xFFFFFFFF,
+		0x00000000, 0x00832F58, 0x00832F48, 0x00000002, 0x00832F3C, 0x00832F2C, 0x00000002, 0x00832F20,
+		0x00832F10, 0x00000002, 0x00832F04, 0x00832EF4, 0x00000002, 0x00832EE8, 0x00832ED8, 0x00000002,
+		0x00832ECC, 0x00832EBC, 0x00000002, 0x00832EB0, 0x00832EA0, 0x00000002, 0x00832E94, 0x00832E80,
+		0x00000002, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00832E74, 0x00832E64, 0x00000002,
+		0x00832E58, 0x00832E48, 0x00000002, 0x00832E3C, 0x00832E2C, 0x00000002, 0x00832E20, 0x00832E10,
+		0x00000002, 0x00832E04, 0x00832DF4, 0x00000002, 0x00832DE8, 0x00832DD8, 0x00000002, 0x00832DCC,
+		0x00832DBC, 0x00000002, 0x00832DB0, 0x00832D9C, 0x00000002, 0x00000000, 0x00000000, 0x00000000,
+		0x00000002, 0x00000002, 0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000001,
+		0x00000003, 0x00000003, 0x00000003, 0x00000002, 0x00000002, 0x00000002, 0x00000001, 0x00000001,
+		0x00000005, 0x00000004, 0x00000004, 0x00000003, 0x00000003, 0x00000002, 0x00000002, 0x00000001,
+		0x00000007, 0x00000006, 0x00000005, 0x00000004, 0x00000004, 0x00000004, 0x00000003, 0x00000002,
+		0xFFFFFFFF, 0x486E6957, 0x656B746F, 0x00007379, 0x656D614E, 0x766F533A, 0x616E6946, 0x766F4D6C,
+		0x00006569, 0x5F383053, 0x65303046, 0x00000000, 0x656D614E, 0x766F533A, 0x444D3730, 0x00000000,
+		0x5F373053, 0x65303046, 0x00000000, 0x656D614E, 0x766F533A, 0x444D3630, 0x00000000, 0x5F363053,
+	};
 	if (rate == 0) {
 		return 0;
 	}
 	if (rate < 5) {
-		// Deliberate change: a negative rate or a game speed outside 0 to
-		// 7 reads other data around the table in the original; here it
-		// answers 0.
-		if (rate < 0 || GameSpeed < 0 || GameSpeed > 7) {
+		if constexpr (Fixes::Enabled) {
+			// FIX anim-speed-index: the executable reads the word at
+			// 0x832CEC + (rate * 8 + GameSpeed) * 4 unchecked, so a
+			// negative rate or a game speed outside 0 to 7 takes the data
+			// around the table (pointers, text) as the speed; this answers
+			// 0 for them.
+			if (rate < 0 || GameSpeed < 0 || GameSpeed > 7) {
+				return 0;
+			}
+			return Table[rate - 1][GameSpeed];
+		} else {
+			long long const word = static_cast<long long>(rate) * 8 + GameSpeed + 64; // into Image
+			if (word >= 0 && word < 128) {
+				return static_cast<int>(Image[word]);
+			}
+			// Modelling: farther from the table than the 0x200 bytes held
+			// here the executable reads on through its image (or faults
+			// outside it); 0 here.
 			return 0;
 		}
-		return Table[rate - 1][GameSpeed];
 	}
 	// Signed division; a game speed of -1 divides by zero in the original
 	// as well.
@@ -633,12 +672,295 @@ bool GameOptionsClass::Run_Keyboard_Dialog()
 	return true;
 }
 
-// The keyboard dialog's procedure (0x5FB320) is not in the ledger: pending,
-// without a marker.
+// ---- Wave 24d: the keyboard dialog's procedure (0x5FB320, about 3 KB; not
+// in the ledger, no marker; read from the disassembly).
+
+int GameOptionsClass::LastKeyboardCategory = -1; // 0x832D8C
+
+namespace {
+
+// The hot key control's word (HKM_GETHOTKEY: the key in the low byte,
+// HOTKEYF_ALT 4, HOTKEYF_CONTROL 2 and HOTKEYF_SHIFT 1 in the next) as the
+// game's key: the key with 0x400, 0x200 and 0x100; none (0) with
+// HOTKEYF_EXT (8).
+unsigned Game_Key(std::intptr_t hotkey)
+{
+	unsigned const word = static_cast<unsigned>(hotkey);
+	unsigned const modifiers = (word >> 8) & 0xFF;
+	unsigned key = word & 0xFF;
+	if ((modifiers & 4) != 0) {
+		key |= 0x400;
+	}
+	if ((modifiers & 2) != 0) {
+		key |= 0x200;
+	}
+	if ((modifiers & 1) != 0) {
+		key |= 0x100;
+	}
+	if ((modifiers & 8) != 0) {
+		key = 0;
+	}
+	return key;
+}
+
+// The game's key as the hot key control's word: the key's low byte, and
+// 4, 2, 1 and 8 for 0x400, 0x200, 0x100 and 0x1000 in the next.
+unsigned short Hotkey_Word(int key)
+{
+	unsigned const bits = static_cast<unsigned>(key);
+	unsigned modifiers = 0;
+	if ((bits & 0x400) != 0) {
+		modifiers = 4;
+	}
+	if ((bits & 0x200) != 0) {
+		modifiers |= 2;
+	}
+	if ((bits & 0x100) != 0) {
+		modifiers |= 1;
+	}
+	if ((bits & 0x1000) != 0) {
+		modifiers |= 8;
+	}
+	return static_cast<unsigned short>((modifiers << 8) | (bits & 0xFF));
+}
+
+// Whether CommandClass::Hotkeys (0x87F680) has `command`, its key put in
+// `key`: the pairs walked in order (sorted first when they are not: the
+// table sorted, the archive forgotten, inside the walk), the first with
+// the command.
+bool Find_Key(CommandClass const * command, int & key)
+{
+	IndexClass<CommandClass *> & keys = CommandClass::Hotkeys;
+	for (int i = 0; i < keys.IndexCount; ++i) { // 0x87F684, read each round
+		keys.Sort_Table(); // qsort 0x7C8B48 with 0x48BC20
+		if (keys.IndexTable[i].Data == command) {
+			key = keys.IndexTable[i].ID;
+			return true;
+		}
+	}
+	return false;
+}
+
+// The selected command of the list (0x4C8): its item data, null without a
+// selection (LB_GETCURSEL -1).
+CommandClass * Selected_Command(void * dialog, bool & selected)
+{
+	void * const list = Platform::Get_Dialog_Item(dialog, 0x4C8); // 0x7E14A8
+	std::intptr_t const item = Platform::Send_Message(list, 0x188, 0, 0); // LB_GETCURSEL; 0x7E14A4
+	selected = item != -1;
+	if (!selected) {
+		return nullptr;
+	}
+	return reinterpret_cast<CommandClass *>(Platform::Send_Message(list, 0x199, static_cast<std::uintptr_t>(item), 0)); // LB_GETITEMDATA
+}
+
+void Set_Text(void * dialog, int id, WideChar const * text)
+{
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, id), 0x4B2, 0, reinterpret_cast<std::intptr_t>(text));
+}
+
+} // namespace
+
 std::intptr_t GameOptionsClass::Keyboard_Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x5FB320, dialog, message, wParam, lParam);
+	std::intptr_t const standard = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
+	if (standard != 0) {
+		return standard;
+	}
+	// Where Run_Keyboard_Dialog waits for the answer (DWL_USER).
+	auto * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474
+	IndexClass<CommandClass *> & keys = CommandClass::Hotkeys; // 0x87F680
+	switch (message) {
+	case 0x111: { // WM_COMMAND
+		int const id = static_cast<int>(wParam & 0xFFFF);
+		unsigned const code = static_cast<unsigned>(wParam >> 16);
+		switch (id) {
+		case 2: // IDCANCEL: the saved keys read again
+			if (code != 0) {
+				return 1;
+			}
+			Game::Load_Keyboard_Settings(); // 0x533D20
+			*answer = 2;
+			return 1;
+
+		case 0x4C7: // the categories (CBN_SELCHANGE)
+			if (code == 1) {
+				Platform::Send_Message(dialog, 0x464, 0, 0);
+			}
+			return 1;
+
+		case 0x4C8: // the commands (LBN_SELCHANGE): shown, the hot key focused
+			if (code != 1) {
+				return 1;
+			}
+			Platform::Send_Message(dialog, 0x465, 0, 0);
+			if (void * const hotkey = Platform::Get_Dialog_Item(dialog, 0x4CD)) {
+				Platform::Set_Focus(hotkey); // 0x7E13CC
+			}
+			return 1;
+
+		case 0x4CD: { // the hot key (EN_CHANGE): the command it has now
+			if (code != 0x300) {
+				return 1;
+			}
+			Set_Text(dialog, 0x63D, u""); // 0x887734
+			int const key = static_cast<int>(Game_Key(Platform::Send_Message(reinterpret_cast<void *>(lParam), 0x402, 0, 0))); // HKM_GETHOTKEY
+			WideChar const * text = u"";
+			if (keys.Is_Present(key)) {
+				// operator[] in line: the archive is the pair just found.
+				// (Its fallback, the static zero's slot 2 through null, is
+				// not reached.)
+				WideChar const * const name = keys[key]->GetUIName(); // slot 2 (+0x08)
+				if (name != nullptr) {
+					text = name;
+				}
+			}
+			Set_Text(dialog, 0x63B, text);
+			return 1;
+		}
+
+		case 0x4CF: // assign: the key set, the command shown again
+			Platform::Send_Message(dialog, 0x466, 0, 0);
+			Platform::Send_Message(dialog, 0x465, 0, 0);
+			return 1;
+
+		case 0x4D0: { // the default keys: the player's file deleted and the keys read
+			if (code != 0) {
+				return 1;
+			}
+			Debug::Log("Deleting users KEYBOARDMD.INI\n"); // 0x83338C; 0x4068E0
+			CCFileClass file("KEYBOARDMD.INI"); // 0x827B88; 0x4739F0
+			file.DeleteFile();                 // 0x65D190
+			Game::Load_Keyboard_Settings();
+			Platform::Send_Message(dialog, 0x467, 0, 0);
+			return 1;
+		}
+
+		case 0x686: { // OK: every pair written to KeyboardMD.ini
+			if (code != 0) {
+				return 1;
+			}
+			CCINIClass ini; // 0x52ACE0, the vtables 0x7E1AFC and 0x7E1AF4
+			ini.Clear(nullptr, nullptr); // 0x5257C0
+			for (int i = 0; i < keys.IndexCount; ++i) { // read each round
+				keys.Sort_Table();
+				IndexClass<CommandClass *>::NodeElement const & pair = keys.IndexTable[i];
+				ini.WriteInteger("Hotkey", pair.Data->GetName(), pair.ID, false); // 0x827B80; slot 1 (+0x04); 0x5275C0
+			}
+			RawFileClass out("KeyboardMD.ini"); // 0x8333AC; 0x65CA80
+			ini.WriteCCFile(&out, false); // 0x474430
+			*answer = 1;
+			return 1;
+		}
+
+		default:
+			return 1;
+		}
+	}
+
+	case 0x464: { // the commands of the chosen category listed
+		void * const combo = Platform::Get_Dialog_Item(dialog, 0x4C7);
+		if (static_cast<int>(Platform::Send_Message(combo, 0x147, 0, 0)) == LastKeyboardCategory) { // CB_GETCURSEL
+			return 1;
+		}
+		LastKeyboardCategory = static_cast<int>(Platform::Send_Message(combo, 0x147, 0, 0));
+		WideChar category[64];
+		Platform::Send_Message(combo, 0x4B3, 0x40, reinterpret_cast<std::intptr_t>(category));
+		void * const list = Platform::Get_Dialog_Item(dialog, 0x4C8);
+		Platform::Send_Message(list, 0x184, 0, 0); // LB_RESETCONTENT
+		for (int i = 0; i < CommandClass::Array.Count; ++i) { // 0x87F668, read each round
+			CommandClass * const command = CommandClass::Array.Items[i]; // 0x87F65C
+			if (Platform_Wcsicmp(command->GetUICategory(), category) != 0) { // slot 3 (+0x0C); _wcsicmp 0x7DD0F8
+				continue;
+			}
+			std::intptr_t const item = Platform::Send_Message(list, 0x4CD, 0, reinterpret_cast<std::intptr_t>(command->GetUIName()));
+			if (item != -1) {
+				Platform::Send_Message(list, 0x19A, static_cast<std::uintptr_t>(item), reinterpret_cast<std::intptr_t>(command)); // LB_SETITEMDATA
+			}
+		}
+		Set_Text(dialog, 0x4CB, u"");
+		Set_Text(dialog, 0x63C, u"");
+		void * const current = Platform::Get_Dialog_Item(dialog, 0x63B);
+		Platform::Send_Message(current, 0x4B2, 0, reinterpret_cast<std::intptr_t>(u""));
+		// Quirk kept: LB_SETCURSEL goes to the current command's text (0x63B),
+		// not to the list.
+		Platform::Send_Message(current, 0x186, 0, 0);
+		Platform::Send_Message(dialog, 0x465, 0, 0);
+		return 1;
+	}
+
+	case 0x465: { // the selected command shown: its description and key
+		bool selected = false;
+		CommandClass * const command = Selected_Command(dialog, selected);
+		if (!selected) {
+			return 1;
+		}
+		Set_Text(dialog, 0x4CB, command->GetUIDescription()); // slot 4 (+0x10)
+		WideChar name[0x40];
+		int key = 0; // 0 without one
+		Find_Key(command, key);
+		UI::GetKeyboardKeyString(Hotkey_Word(key), name); // 0x61EF70
+		Set_Text(dialog, 0x63C, name);
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x4CD), 0x401, 0, 0); // HKM_SETHOTKEY: cleared
+		Set_Text(dialog, 0x63B, u"");
+		return 1;
+	}
+
+	case 0x466: { // the hot key's key given to the selected command
+		bool selected = false;
+		CommandClass * const command = Selected_Command(dialog, selected);
+		if (!selected) {
+			return 1;
+		}
+		unsigned const key = Game_Key(Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x4CD), 0x402, 0, 0));
+		if (!KeyMapChecks::Can_Map(command, key)) { // 0x48BB40
+			Set_Text(dialog, 0x63D, StringTable::LoadString("Error:CannotMap", nullptr, "D:\\ra2mdpost\\Options.CPP", 0x3EC)); // 0x833360, 0x833370
+			return 1;
+		}
+		if (!KeyMapChecks::Can_Remap(key)) { // 0x48BB60
+			Set_Text(dialog, 0x63D, StringTable::LoadString("Error:CannotRemap", nullptr, "D:\\ra2mdpost\\Options.CPP", 0x3F4)); // 0x83334C
+			return 1;
+		}
+		// The command's old key let go (Remove_Index in line, with this
+		// dialog's search 0x5FC120); none given: nothing more.
+		int old = 0;
+		if (Find_Key(command, old)) {
+			keys.Remove_Index(old);
+		}
+		if (key == 0) {
+			return 1;
+		}
+		// The key's old command let go, then the pair added (Add_Index in
+		// line: the table grown by its size, or to 10, when full; nothing
+		// more when that fails), the table unsorted.
+		keys.Remove_Index(static_cast<int>(key));
+		keys.Add_Index(static_cast<int>(key), command);
+		return 1;
+	}
+
+	case 0x467: { // the categories listed, the first chosen
+		void * const combo = Platform::Get_Dialog_Item(dialog, 0x4C7);
+		Platform::Send_Message(combo, 0x14B, 0, 0); // CB_RESETCONTENT
+		for (int i = 0; i < CommandClass::Array.Count; ++i) {
+			CommandClass * const command = CommandClass::Array.Items[i];
+			if (Platform::Send_Message(combo, 0x4BE, 0, reinterpret_cast<std::intptr_t>(command->GetUICategory())) == -1) {
+				Platform::Send_Message(combo, 0x4C2, 0, reinterpret_cast<std::intptr_t>(command->GetUICategory()));
+			}
+		}
+		Platform::Send_Message(combo, 0x14E, 0, 0); // CB_SETCURSEL 0
+		LastKeyboardCategory = -1;
+		Platform::Send_Message(dialog, 0x464, 0, 0);
+		return 1;
+	}
+
+	case 0x497: // the dialog's start
+		Platform::Send_Message(dialog, 0x467, 0, 0);
+		return 0;
+
+	default:
+		return 0;
+	}
 }
 
 // The keyboard dialog's own copy of the hot keys' binary search (its

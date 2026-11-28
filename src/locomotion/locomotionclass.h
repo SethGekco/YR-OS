@@ -369,9 +369,9 @@ public:
 struct Quaternion;
 
 // (?) The 21 slope rotations as quaternions, beside VoxelRampMatrix: a
-// table at 0xB43188 that the executable's static initializer (0x754B70,
-// not converted) sets to (0, 0, 0, 1) and Init_Voxel_Tables (0x754CB0,
-// graphics/voxeltables.h) fills, all 21 entries. Here it starts zero.
+// table at 0xB43188 that the static initializer 0x754B70 sets to
+// (0, 0, 0, 1) and Init_Voxel_Tables (0x754CB0, graphics/voxeltables.h)
+// fills, all 21 entries.
 // Named by behavior. MERGE: belongs with VoxelRampMatrix in
 // graphics/matrix3d.
 extern Quaternion VoxelRampQuaternion[21];

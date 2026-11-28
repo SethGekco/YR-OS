@@ -168,9 +168,16 @@ void TestDirect()
 {
 	// An aircraft target: the heading turns 0x400 toward it (17407), the
 	// climb toward the target's (13647) by (0x400 + 0x100) / 2 (15743).
+	// Z changed for Math::sqrt's chopped narrowing (2e6d666): the turned
+	// velocity's squares sum to 2499.999961409259, which sqrt now chops to
+	// the float under 2500 (0x1.387ffep+11) instead of rounding up to
+	// 2500.0f, so the length Vector_Set_Pitch keeps is 49.99749755859375
+	// (0x1.8ffaep+5), not 50; Z is sin(climb) times it, 0x1.886edc7152ap+1
+	// (it was sin(climb) * 50, 0x1.8873e3bp+1). X and Y do not use the
+	// length.
 	Expect("aircraft target", Run(CoordStruct(1000, 1000, 500), Vector3D<double>(50.0, 0.0, 0.0),
 		CoordStruct(2000, 1500, 800), 0x400, true, false, false, false),
-		CoordStruct(1050, 1000, 500), 0x1.8d53230d23c37p+5, 0x1.391087201d00fp+2, 0x1.8873e3bp+1, 1076);
+		CoordStruct(1050, 1000, 500), 0x1.8d53230d23c37p+5, 0x1.391087201d00fp+2, 0x1.886edc7152ap+1, 1076);
 	// Level: the climb stays (level, 0x3FFF); only the heading turns.
 	Expect("aircraft target, level", Run(CoordStruct(1000, 1000, 500), Vector3D<double>(50.0, 0.0, 0.0),
 		CoordStruct(2000, 1500, 800), 0x400, true, false, false, true),

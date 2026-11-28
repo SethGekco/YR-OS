@@ -13,6 +13,7 @@
 
 // Defined by value: the generator leaves 0xA83C98 (initializer 0x4E6FE0,
 // an empty vector growing by 10) to this file.
+// gamemd 0x4E6FE0 HouseTypeClass::Array initializer (?)
 DynamicVectorClass<HouseTypeClass *> HouseTypeClass::Array;
 HouseTypeClass ** & HouseTypeClass::ArrayItems = HouseTypeClass::Array.Items;
 int & HouseTypeClass::ArrayCount = HouseTypeClass::Array.Count;

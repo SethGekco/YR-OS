@@ -174,6 +174,7 @@ unsigned VersionClass::Version_Number()
 
 #include <cstdio>
 
+// gamemd 0x4E7DC0 VersionClass::Instance initializer (?)
 VersionClass VersionClass::Instance; // 0xA8ECE0
 
 // gamemd 0x74FAE0 VersionClass::Version_Name()

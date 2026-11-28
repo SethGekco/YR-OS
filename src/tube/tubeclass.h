@@ -45,6 +45,17 @@ public:
 	// ReadScenarioINI calls it.
 	static void Read_INI(CCINIClass & ini);
 
+	// (?) The tubes written into `ini` (0x728280, a static with the INI in
+	// ECX; ScenarioClass::Write_Scenario_INI calls it): [Tubes] emptied;
+	// every tube whose entrance cell fails Tile_Is_Tunnel deleted (slot 8)
+	// and that cell's TubeIndex set to -1, the others' entrance cells
+	// numbered from 0 in Array's order (the count of the loop read once,
+	// so the tubes after a deleted one are still all seen). Then each tube
+	// of Array written as "<index>=<enter x>,<enter y>,<exit face>,<exit
+	// x>,<exit y>" and all 100 Faces as ",<face>" (the unused -1s too).
+	// Named after Read_INI.
+	static void Write_INI(CCINIClass & ini);
+
 	// The death is announced (AbstractClass::AnnounceExpiredPointer with
 	// "removed"); the entrance's map cell forgets the tube when its
 	// TubeIndex is this tube's index (the cells of the tubes after it keep

@@ -11,6 +11,7 @@ std::uint32_t const MixAdd[4] = {0x4B0F3B58u, 0xE874F0C3u, 0x6955C5A6u, 0x55A7CA
 
 } // namespace
 
+// gamemd 0x4E7D10 RandomStraw::CryptRandom initializer (?)
 RandomStraw RandomStraw::CryptRandom; // 0xA8E7B0
 
 // gamemd 0x65C890 HashRandom::HashRandom(unsigned, unsigned) (?)

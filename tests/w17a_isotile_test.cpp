@@ -73,12 +73,15 @@ void TestTile()
 	int const before = IsometricTileClass::Array.Count;
 
 	// On the map: the cell's centre on the ground, out of limbo, marked
-	// down (on the map), then listed.
+	// down, then listed. The type has no picture, so the tile's own Mark
+	// (0x543330, converted in wave 24a) refuses at once: not on the map,
+	// and the tile is kept (with a picture it writes the cells and deletes
+	// itself: tests/w24a_isotile_test.cpp).
 	IsometricTileClass * const placed = new IsometricTileClass(typeIndex, CellStruct{5, 6});
 	Check("tile: the type by index", placed->Type == type);
 	Check("tile: at the cell's centre", placed->Location.X == 5 * 256 + 128 && placed->Location.Y == 6 * 256 + 128
 		&& placed->Location.Z == 0);
-	Check("tile: out of limbo, on the map", !placed->InLimbo && placed->IsOnMap);
+	Check("tile: out of limbo, not on the map (no picture)", !placed->InLimbo && !placed->IsOnMap);
 	Check("tile: listed", IsometricTileClass::Array.Count == before + 1 && IsometricTileClass::Array.Items[before] == placed);
 
 	// The zero cell: left where ObjectClass's constructor put it.

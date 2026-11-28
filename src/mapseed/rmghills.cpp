@@ -6,6 +6,7 @@
 #include "map/mapclass.h"
 #include "mapseed/mapseedclass.h"
 #include "mapseed/mapseedrandom.h"
+#include "object/objectclass.h"
 #include "runtime/fpu.h"
 #include "runtime/uppervectors.h"
 #include "runtime/vectorclass.h"
@@ -23,6 +24,7 @@ int RMG::CornerRows = 0;                                // 0x8759A0
 int RMG::CornerColumns = 0;                             // 0x8759A4
 int RMG::CornerLeft = 0;                                // 0x8759A8
 int RMG::CornerTop = 0;                                 // 0x8759AC
+// gamemd 0x6B23B0 RMG::CornerUndo initializer (?)
 DynamicVectorClass<UndoInfoStruct> RMG::CornerUndo;     // 0xB0B650 (static initializer 0x6B23B0)
 
 namespace {
@@ -80,6 +82,45 @@ bool RMG::CanReshape(CellClass const * cell)
 		return false;
 	}
 	if (CellAt(cell->MapCoords)->unknown_bool_45) { // 0x58C2A0; +0x45
+		return false;
+	}
+	int const tile = cell->IsoTileTypeIndex; // +0x38
+	if (tile < IsometricTileTypeClass::Array.Count && tile != 0xFFFF) { // 0xA8ED38
+		return IsometricTileTypeClass::Array.Items[tile]->Morphable; // 0xA8ED2C; +0x2E0
+	}
+	return true;
+}
+
+// gamemd 0x6B25C0 RMG::CanReshapeOccupied(CellClass const *) (?)
+bool RMG::CanReshapeOccupied(CellClass const * cell)
+{
+	for (ObjectClass * object = cell->FirstObject; object != nullptr; object = object->NextObject) { // +0xE4, +0x30
+		if (object->IsAlive) { // +0x90
+			AbstractType const kind = object->WhatAmI(); // slot 11, asked twice
+			if (kind != AbstractType::Infantry && object->WhatAmI() != AbstractType::Unit) {
+				return false;
+			}
+		}
+	}
+	unsigned const bridge = 0x500; // BridgeHead, BridgeBody
+	unsigned const bridgeDir = 0x800;
+	if (cell->AltObject != nullptr || (cell->Flags & bridge) != 0) { // +0xE8, +0x140
+		return false;
+	}
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	CellStruct const north{static_cast<short>(cell->MapCoords.X + Unsorted::AdjacentCell[0].X),
+		static_cast<short>(cell->MapCoords.Y + Unsorted::AdjacentCell[0].Y)}; // 0x89F688
+	unsigned const northFlags = map.GetCellAt(north)->Flags; // 0x5657A0
+	if ((northFlags & bridge) != 0 && (northFlags & bridgeDir) != 0) {
+		return false;
+	}
+	CellStruct const west{static_cast<short>(cell->MapCoords.X + Unsorted::AdjacentCell[6].X),
+		static_cast<short>(cell->MapCoords.Y + Unsorted::AdjacentCell[6].Y)}; // 0x89F6A0
+	unsigned const westFlags = map.GetCellAt(west)->Flags;
+	if ((westFlags & bridge) != 0 && (westFlags & bridgeDir) == 0) {
+		return false;
+	}
+	if (cell->OverlayTypeIndex != -1 || !map.CoordinatesLegal(cell->MapCoords)) { // +0x44; 0x568300
 		return false;
 	}
 	int const tile = cell->IsoTileTypeIndex; // +0x38

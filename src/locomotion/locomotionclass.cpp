@@ -514,7 +514,17 @@ Matrix3D LocomotionClass::Tilted_Draw_Matrix(VoxelIndexKey * key, Matrix3D const
 	return result;
 }
 
-Quaternion VoxelRampQuaternion[21] = {}; // 0xB43188
+// gamemd 0x754B70 VoxelRampQuaternion initializer (?)
+// The 21 entries (0, 0, 0, 1) through the constructor 0x645C30; no exit
+// routine. Init_Voxel_Tables fills them.
+Quaternion VoxelRampQuaternion[21] = {
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f},
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f},
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f},
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f},
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f},
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f},
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}}; // 0xB43188
 
 // gamemd 0x755A40 BlendVoxelRampMatrix(Matrix3D *, int, int, double) (?)
 Matrix3D * BlendVoxelRampMatrix(Matrix3D * out, int from, int to, double ratio)

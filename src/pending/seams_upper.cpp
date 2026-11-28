@@ -29,10 +29,7 @@ namespace Seam {
 // (0x5D6D80 MPGameModeClass::CreateUnits had a forwarder here; converted
 // in wave 21a, mpgamemode/mpgamemodeclass.cpp.)
 
-// pending 0x728280 TubeClass::Write_INI(CCINIClass &) (?)
-void TubeClass_Write_INI(CCINIClass & ini)
-{
-	return Pending::Call<void>(0x728280, &ini);
-}
+// (0x728280 TubeClass::Write_INI had a forwarder here; converted in wave
+// 24a, tube/tubeclass.cpp; ScenarioClass::Write_Scenario_INI calls it.)
 
 } // namespace Seam

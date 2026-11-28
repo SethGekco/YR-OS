@@ -12,7 +12,11 @@
 #include <cstdint>
 #include <cstring>
 
-EvadeClass EvadeClass::Instance;
+// gamemd 0x4C60F0 EvadeClass::Instance initializer (?)
+// The record made afresh in line, as Reset makes it: the globals, the
+// money, the timer and the stage 0, the difficulty 1. Its exit routine
+// (0x4C6130) is a lone ret.
+EvadeClass EvadeClass::Instance{{}, 0, 0, 1, 0}; // 0x8A38E0
 
 // gamemd 0x4C6210 EvadeClass::Do()
 void EvadeClass::Do()

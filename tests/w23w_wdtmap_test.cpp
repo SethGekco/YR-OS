@@ -337,7 +337,7 @@ void TestLoad(Recorder & hidden)
 	int const savedWidth = Drawing::RenderWidth;
 
 	Drawing::RenderWidth = 640;
-	WorldDominationTour::Selection screen;
+	MSEngine screen;
 	auto * const map = new WorldDominationTour::SelectionLayout(1, 9, 2); // 0x768000
 	Check("constructed", map->unknown_08 == 1 && map->unknown_0C == 9 && map->Side == 2
 		&& map->Territories.Count == 0 && map->Territories.Capacity == 0 && map->Territories.CapacityIncrement == 10
@@ -375,7 +375,7 @@ void TestLoad(Recorder & hidden)
 	// The second map: 1024 wide, Art_800, Size 640x400 by default.
 	Drawing::RenderWidth = 1024;
 	hidden.Width = 499;
-	WorldDominationTour::Selection screen2;
+	MSEngine screen2;
 	WorldDominationTour::SelectionLayout map2(2, 0, 3);
 	map2.Load(ini, &screen2, 0);
 	// (499 - 0 - 640) / 2 = -141 / 2 = -70 toward zero; (599 - 0 - 400) / 2 = 99.
@@ -440,7 +440,7 @@ void TestBackButton()
 	Recorder alternate(801, 599);
 	Surface * const savedAlternate = DSurface::Alternate;
 	DSurface::Alternate = &alternate;
-	WorldDominationTour::Selection screen;
+	MSEngine screen;
 	WorldDominationTour::SelectionLayout map;
 	map.BackButtonRect = RectangleStruct(10, 20, 30, 40);
 	Point2D const in{10, 20};
@@ -547,7 +547,7 @@ void TestMake()
 	auto * const made = static_cast<WorldDominationTour::Territory *>(result.Pointer);
 	Check("make: built (0x76F970)", made != nullptr && made->RefCount == 1 && made->Index == 12
 		&& std::string(made->unknown_20.PeekBuffer()) == "p12.shp" && made->Target.X == 3 && made->Target.Y == 4
-		&& made->Overlay == nullptr && made->Highlight == nullptr && made->unknown_2C == 0);
+		&& made->Overlay == nullptr && made->Highlight == nullptr && made->Label == nullptr);
 	result.Assign(nullptr);
 	Drawing::RenderWidth = savedWidth;
 }

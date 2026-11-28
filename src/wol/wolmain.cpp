@@ -8,7 +8,6 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "ipx/modemlobby.h"
-#include "runtime/pending.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/dictionary.h"
@@ -22,18 +21,32 @@
 #include "ui/ownerdraw.h"
 #include "ui/ui.h"
 #include "ui/wolapioptions.h"
+#include "ui/wwmouseclass.h"
+#include "wol/buddylistscreen.h"
 #include "wol/channellist.h"
 #include "wol/channelusers.h"
 #include "wol/chatfilter.h"
 #include "wol/dialogcontrols.h"
 #include "wol/dictionaries.h"
 #include "wol/eventsinks.h"
+#include "wol/flowcommon.h"
 #include "wol/flowinit.h"
 #include "wol/flowlogin.h"
+#include "wol/ladders.h"
+#include "wol/lists.h"
+#include "wol/lobbyscreen.h"
+#include "wol/login.h"
 #include "wol/names.h"
+#include "wol/quickmatchscreen.h"
+#include "wol/sinkcommon.h"
 #include "wol/waitdialog.h"
 #include "wol/setupprocs.h"
+#include "wol/wdtscreen.h"
 #include "wol/wolscreens.h"
+
+#include <cstddef>
+#include <cstring>
+#include <ctime>
 
 int WOL::AllowPage = 0;  // 0xB76234
 int WOL::AllowFind = 0;  // 0xB779F0
@@ -291,6 +304,26 @@ bool WOL::Ask_Add_Match_Buddies()
 	return ini.ReadBool("Ask", "AddMatchBuddies", true); // 0x5295F0; 0x84A11C, 0x84A12C
 }
 
+// The executable's 0x779A40: outside the ledger, read from the disassembly
+// (/tmp/w24w_P_779a40.s), byte for byte Set_Ask_Auto_Login with the key
+// 0x84A12C.
+void WOL::Set_Ask_Add_Match_Buddies(bool ask)
+{
+	CDFileClass file(ProfileFile); // 0x47A9D0
+	if (!file.BufferIOFileClass::Exists(false)) { // 0x431F10
+		file.RawFileClass::CreateFile();                // 0x65D150
+		file.BufferIOFileClass::Close();                // 0x4325C0
+		file.OpenEx(ProfileFile, FileAccessMode::Read); // 0x47AF10
+	}
+	INIClass ini;
+	if (file.BufferIOFileClass::Exists(false)) {
+		// Not closed after the load (quirk kept, as in Set_Ask_Auto_Login).
+		ini.Load(file, false);                          // 0x525A10
+		ini.WriteBool("Ask", "AddMatchBuddies", ask); // 0x529560; 0x84A11C, 0x84A12C
+		ini.Save(file);                                 // 0x526420
+	}
+}
+
 // gamemd 0x7A2970 WOL::Offer_Match_Buddy() (?)
 void WOL::Offer_Match_Buddy()
 {
@@ -348,8 +381,280 @@ std::intptr_t WOL::Auto_Login_Query_Proc(void * dialog, unsigned message, std::u
 	}
 }
 
-// pending 0x7A29E0 WOL::Match_Buddy_Proc(HWND, UINT, WPARAM, LPARAM) (?)
+namespace {
+
+// The match buddy dialog's OK (inline in 0x7A29E0): the opponent asked of
+// the chat object as a buddy and, when he may still be added, kept in the
+// three lists and looked for.
+void Add_Match_Buddy()
+{
+	using namespace WOL;
+	Wstring & opponent = InitialValues::g_b76ac4; // 0xB76AC4
+	if (!Can_Add_Buddy(opponent)) { // 0x79C520
+		return;
+	}
+	TUser user; // the 0x1B words zeroed
+	std::strncpy(user.name, opponent.PeekBuffer(), 9); // 0x7C91D0; 0x7B5440
+	Chat->RequestBuddyAdd(&user); // 0xAC116C, slot +0xE0
+	if (Can_Add_Buddy(opponent)) {
+		Wstring const copy(opponent); // 0x7B4690
+		// Each an inline append; the grow is 0x7AF000's copy.
+		Buddies.Insert(copy, Buddies.Count);             // 0xB73AA8
+		BuddyFinds.Insert(copy, BuddyFinds.Count);       // 0xB76980
+		LadderQueries.Insert(copy, LadderQueries.Count); // 0xB779B0
+		bool ask = true;
+		if (BuddyFindName.Length() != 0) { // 0xB73ACC; 0x7B54B0
+			if (static_cast<unsigned>(static_cast<int>(std::time(nullptr)) - LastFindTime) < 5) { // 0x7CA67F; 0xB779D0; `jb`
+				ask = false;
+			} else {
+				BuddyFindName.ReleaseBuffer(); // 0x7B5340
+			}
+		}
+		if (ask && BuddyFinds.Count != 0) {
+			if (BuddyFinds.Get(&BuddyFindName, 0)) { // 0x7ACE30
+				BuddyFinds.Remove(0);                // 0x7ACD60
+			}
+			LastFindTime = static_cast<int>(std::time(nullptr)); // 0x7CA67F
+			TUser asked; // the 0x1B words zeroed
+			// Modelling: the executable's strcpy (inline) runs on past the
+			// record for a name longer than the record has room for; here
+			// the copy stops at the record's end.
+			char const * const name = BuddyFindName.PeekBuffer(); // 0x7B5400
+			std::size_t const room = sizeof(TUser) - offsetof(TUser, name);
+			std::size_t const length = std::strlen(name) + 1;
+			std::memcpy(reinterpret_cast<char *>(&asked) + offsetof(TUser, name), name, length < room ? length : room);
+			Chat->RequestFind(&asked); // slot +0x60
+		}
+	} // 0x7B46F0
+	Send_Ladder_Queries(); // 0x79D110
+}
+
+} // namespace
+
+// The executable's 0x7A29E0: a dialog procedure outside the ledger, read
+// from the disassembly (/tmp/w24w_P_7a29e0.s); wave 24w.
 std::intptr_t WOL::Match_Buddy_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x7A29E0, dialog, message, wParam, lParam);
+	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)
+		std::intptr_t control = 0;
+		std::memcpy(&control, reinterpret_cast<char const *>(lParam) + 4, sizeof control);
+		Platform::Set_Window_Long(dialog, 8, control); // 0x7E1470; DWL_USER
+	}
+	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return answer;
+	}
+	auto * const control = reinterpret_cast<OwnerDraw::DialogControl *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474
+	switch (message) {
+	case 0x14: // WM_ERASEBKGND
+		return 1;
+	case 0xF: // WM_PAINT
+		OwnerDraw::Paint(dialog);                 // 0x621E90
+		OwnerDraw::RunPendingFadeOut(dialog);     // 0x607FD0
+		Platform::Validate_Rect(dialog, nullptr); // 0x7E1478
+		return 1;
+	case 0x2B: // WM_DRAWITEM
+		OwnerDraw::DrawItem(reinterpret_cast<OwnerDraw::DrawItemStruct const *>(lParam)); // 0x6213A0
+		return 1;
+	case 0x497: {
+		// 0xF0 bytes of stack. Modelling: swprintf (0x7CA564) is
+		// unbounded there.
+		WideChar text[0x78];
+		Sink::Format(text, 0x78, Wonline_Text("WOL:AddBuddyQuery", 0x726B), // 0x84D694; 0x734E60
+			InitialValues::g_b76ac4.PeekBuffer()); // 0x7B5400
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x71B), 0x4B2, 0, // 0x7E14A8; 0x7E14A4
+			reinterpret_cast<std::intptr_t>(text));
+		return 0;
+	}
+	case 0x111: // WM_COMMAND
+		switch (wParam & 0xFFFF) {
+		case 1: // IDOK
+			Set_Ask_Add_Match_Buddies(!(Is_Dlg_Button_Checked(dialog, 0x6F9) == 1)); // 0x7E1410; 0x779A40
+			Add_Match_Buddy();
+			control->End(dialog, 1); // slot 1
+			return 0;
+		case 2: // IDCANCEL
+			Set_Ask_Add_Match_Buddies(!(Is_Dlg_Button_Checked(dialog, 0x6F9) == 1));
+			control->End(dialog, 2);
+			return 0;
+		default:
+			return 0;
+		}
+	default:
+		return 0;
+	}
+}
+
+namespace {
+
+// The log-in a screen needs (inline twice): none for the online menu (0)
+// and the information screen (6), 2 for the tour (3), else 1.
+int Login_Kind_For(int screen)
+{
+	if (screen == 0 || screen == 6) {
+		return 0;
+	}
+	return (screen == 3) + 1;
+}
+
+} // namespace
+
+// gamemd 0x77B2A0 WOL::Main(bool) (?)
+int WOL::Main(bool resumed)
+{
+	SessionClass & session = SessionClass::Instance;
+	while (WWMouseClass::Instance->GetRefCount() < 0) { // 0x887640, slot +0x28
+		WWMouseClass::Instance->ShowCursor(); // slot +0x10
+	}
+	Reset_Channel_State(); // 0x799CD0
+	ThemeClass & theme = ThemeClass::Instance; // 0xA83D10
+	int const playing = theme.LastTheme != -1 ? theme.LastTheme : theme.QueuedTheme; // +0x04, +0x08
+	if (playing == theme.FindIndex("INTRO")) { // 0x8263A8; 0x721210
+		theme.Queue(-3); // 0x720B20
+	}
+	Read_Options(); // 0x77DED0
+	bool const shuffle = theme.IsScoreShuffle; // 0xA83D22
+	theme.IsScoreShuffle = true;
+	Apply_Options(); // 0x77E110
+	Wstring & nick = InitialValues::g_b73e40; // 0xB73E40
+	if (nick.Length() == 0) { // 0x7B54B0
+		nick = Auto_Login_Persona(); // 0x779B50; 0x7B4940; 0x7B46F0
+		if (nick.Length() == 0) {
+			WOLAPIOptions options; // both words zeroed
+			options.Read();        // 0x5175F0
+			if (options.IsBit1Clear()) { // 0x5176B0
+				nick = Last_Valid_Persona(); // 0x779DD0
+			}
+		}
+	}
+
+	int answer = 0;
+	bool done = false;
+	for (;;) {
+		int const kind = Login_Kind_For(session.unknown_0C); // 0xA8B244
+		if (LoginKind == 0 && kind != 0) { // 0xB73678
+			answer = Log_In(); // 0x787010
+			if (answer == 0) {
+				if (session.unknown_0C == 0) {
+					session.GameMode = 0; // 0xA8B238
+					Shut_Down();          // 0x786080
+					theme.IsScoreShuffle = shuffle;
+					Close_All_Dialogs();  // 0x799D10
+					return answer;
+				}
+				session.unknown_0C = 0;
+				session.unknown_10 = 0; // 0xA8B248
+			} else if (answer == 1) {
+				LoginKind = kind;
+			} else {
+				session.GameMode = 0;
+				session.unknown_0C = 0;
+				session.unknown_10 = 0;
+				Shut_Down();
+				theme.IsScoreShuffle = shuffle;
+				Close_All_Dialogs();
+				return answer;
+			}
+		}
+		Apply_Options(); // 0x77E110
+
+		switch (session.unknown_0C) {
+		case 0:
+			resumed = false;
+			answer = Run_Online_Menu() ? 1 : 0; // 0x798DE0
+			done = answer != 1;
+			break;
+
+		case 1:
+		case 2:
+			if (resumed) {
+				Offer_Match_Buddy(); // 0x7A2970
+				session.unknown_0C = 0;
+				break;
+			}
+			answer = Quick_Match_Screen(); // 0x79FC40
+			resumed = false;
+			if (answer == 0) {
+				session.unknown_0C = 0;
+			} else {
+				done = true;
+			}
+			break;
+
+		case 3:
+			if (resumed) {
+				Offer_Match_Buddy();
+			}
+			answer = WDT_Screen(resumed) ? 1 : 0; // 0x7AFB90
+			resumed = false;
+			if (answer == 0) {
+				session.unknown_0C = 0;
+			} else {
+				done = true;
+			}
+			break;
+
+		case 4:
+			answer = Chat_Lobby_Screen(nullptr, resumed); // 0x787770
+			resumed = false;
+			if (answer != 0) {
+				done = true;
+			} else if (session.unknown_0C == 4) {
+				session.unknown_0C = 0;
+			}
+			break;
+
+		case 5: {
+			answer = Buddy_List_Screen(); // 0x79F140 (CL holds `resumed`, not read)
+			int const back = session.unknown_10;
+			resumed = false;
+			if (answer != 0) {
+				done = true;
+			} else if (session.unknown_0C == 5) {
+				session.unknown_10 = 0;
+				session.unknown_0C = back;
+			}
+			break;
+		}
+
+		case 6:
+			answer = Run_Information(); // 0x799D30
+			resumed = false;
+			if (answer == -2 || answer == -1) {
+				session.GameMode = 0;
+				session.unknown_0C = 0;
+				session.unknown_10 = 0;
+				Shut_Down();
+				theme.IsScoreShuffle = shuffle;
+				Close_All_Dialogs();
+				return answer;
+			}
+			if (answer == 0) {
+				session.unknown_0C = 0;
+			}
+			break;
+
+		default: // another screen: the loop again as it is
+			break;
+		}
+
+		if (answer != 1 && LoginKind != 0) {
+			if (LoginKind != Login_Kind_For(session.unknown_0C) || done) {
+				Log_Out(); // 0x785EA0
+				LoginKind = 0;
+			}
+		}
+		if (done) {
+			if (answer == 1) {
+				Close_All_Dialogs();
+				return answer;
+			}
+			Shut_Down();
+			session.GameMode = 0;
+			theme.IsScoreShuffle = shuffle;
+			session.unknown_0C = 0;
+			session.unknown_10 = 0;
+			Close_All_Dialogs();
+			return 0;
+		}
+	}
 }

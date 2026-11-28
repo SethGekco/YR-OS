@@ -5,6 +5,7 @@
 
 #include "game/gametime.h"
 #include "game/initialvalues.h"
+#include "map/mapclass.h"
 #include "platform/com.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -21,6 +22,7 @@
 #include "wol/chatfilter.h"
 #include "wol/dictionaries.h"
 #include "wol/gamestart.h"
+#include "wol/matchrequest.h"
 #include "wol/quickmatch.h"
 
 #include <cstdarg>
@@ -291,6 +293,45 @@ long WOL::CChatEventSink::OnChannelLeave(int res, TChannel *, TUser * User)
 		return 0;
 	}
 	User_Left(User); // 0x785740
+	return 0;
+}
+
+// gamemd 0x7AA6D0 CChatEventSink::OnNetStatus(HRESULT)
+long WOL::CChatEventSink::OnNetStatus(int res)
+{
+	if (AwaitingConnection) { // 0xB77DC0
+		Platform::Set_Event(Events[9]); // 0xB736A8; SetEvent 0x7E1234
+		ConnectError = res;             // 0xB77DE8
+		return 0;
+	}
+	if (res != 0x4012F) {
+		return 0;
+	}
+	if (!ChatMuted) { // 0xB77DC1
+		if (UI::FindDialog(0x113) != nullptr) { // 0x775940
+			Seam::NetShare_Message_Box(Wonline_Text("TXT_YOURE_DISCON", 0x211E), 0, &Service_Pump, false); // 0x84B15C; 0x5E2CD0; 0x77D710
+		}
+		AwaitingConnection = true; // 0xB77DC0
+		PumpHeld = true;           // 0xB77DC2
+		Platform::Set_Event(Events[EventAbort]); // 0xB73684
+		Channel = TChannel{};        // 0xB76B10, 0x43 words zeroed
+		JoiningChannel = TChannel{}; // 0xB73BE8, 0x43 words zeroed
+		ChannelJoinPending = 0;      // 0xB77DD0
+		Debug::Log("NetStatus disconnect not in game \n"); // 0x84B138; 0x4068E0
+		return 0;
+	}
+	if (PumpHeld) { // 0xB77DC2: told already
+		return 0;
+	}
+	WideChar text[0x200] = {};
+	Format(text, 0x200, Wonline_Text("TXT_WOL_CONNLOST", 0x210C)); // 0x84B190; 0x7CA564: the text as the format
+	Chat_List_Message(text);           // 0x4E12D0, 0x5D3BA0 (style 0x16, MessageDelay * 900 frames)
+	MapClass::Instance.RedrawSidebar(0); // 0x87F7E8; 0x4F42F0
+	Channel = TChannel{};
+	JoiningChannel = TChannel{};
+	PumpHeld = true;
+	ChannelJoinPending = 0;
+	Debug::Log("NetStatus disconnect ingame\n"); // 0x84B170
 	return 0;
 }
 
@@ -650,6 +691,33 @@ WOL::CNetUtilEventSink::CNetUtilEventSink() :
 	RefCount(0)
 {
 	// InitializeCriticalSection of Lock: left out.
+}
+
+// gamemd 0x7A40F0 CNetUtilEventSink::OnPing(HRESULT, int, unsigned long, int)
+long WOL::CNetUtilEventSink::OnPing(int res, int time, unsigned, int)
+{
+	if (ChatMuted && PingsAsked != 0) { // 0xB77DC1, 0xB77780
+		if (res == 0 && time >= 0 && time < 1000) {
+			++PingsAnswered; // 0xB77CE0
+		}
+		return 0;
+	}
+	int const mode = SessionClass::Instance.unknown_0C; // 0xA8B244
+	if (mode == 3 || mode == 1 || mode == 2) {
+		Debug::Log("Received Ping\n"); // 0x84AAD8
+		++PendingPingsAnswered; // 0xB736F4
+		if (PendingPingsAnswered >= PendingPings.Count) { // 0xB76970
+			if (MatchState == 4 || MatchState == 5) { // 0xB73A20
+				Send_Ping_List(); // 0x7A1330
+			}
+			Request_Match_Pings(); // 0x7A1060
+		}
+		return 0;
+	}
+	if (Channel.type != 0) { // 0xB76B10
+		Refresh_Lobby_Lists(0, false); // 0x783C80
+	}
+	return 0;
 }
 
 // gamemd 0x7A30D0 CNetUtilEventSink::OnGameresSent(HRESULT)

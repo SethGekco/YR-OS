@@ -7,9 +7,10 @@ class Surface;
 
 // One line of the credits screen (the executable's RTTI names the class:
 // the vector DynamicVectorClass<EgoClass *> at 0x8A3770). The credits
-// (Show_Who_Was_Responsible 0x4C3E30, not converted here) make one per
-// line of CREDITSMD.TXT, 0x10 bytes (operator new 0x7C8E17), its text a
-// block of its own (freed with the line, 0x7C8B3D), and scroll them up.
+// (Show_Who_Was_Responsible 0x4C3E30, ego/credits.h since wave 24a) make
+// one per phrase of CREDITSMD.TXT, 0x10 bytes (operator new 0x7C8E17), its
+// text a block of its own (freed with the line, 0x7C8B3D), and scroll them
+// up.
 class EgoClass
 {
 public:
@@ -37,7 +38,18 @@ public:
 	static DynamicVectorClass<EgoClass *> Array;
 
 	// (?) The surface the credits are drawn on (0x8A0F58): a DSurface the
-	// credits make for the screen. Null until then. Named by behavior.
+	// credits make for the screen. Null until then; the credits delete it
+	// at their end and leave the pointer as it is. Named by behavior.
 	static Surface * Canvas;
+
+	// (?) The credits' line in the making (0x8A0F5C): a phrase widened
+	// byte by byte with its {LABEL}s replaced, copied into the line's own
+	// block after. The executable gives it no bound; its size here is the
+	// room up to the next global (Array, 0x8A3770). Named by behavior.
+	static WideChar LineBuffer[0x140A];
+
+	// (?) The credits' frame time in system timer ticks (0x820770, 2 in the
+	// executable's data; nothing writes it). Named by behavior.
+	static int FrameDelay;
 };
 static_assert(sizeof(void *) != 4 || sizeof(EgoClass) == 0x10);

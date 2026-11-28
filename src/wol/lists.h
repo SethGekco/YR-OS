@@ -16,13 +16,13 @@
 
 namespace WOL {
 
-// (?) A name's scalar deleting destructor (0x7AD2F0, 0x7AD310, 0x7AD330
-// and 0x7AD350, four identical 30-byte copies, a __thiscall with the flag
-// on the stack): ~Wstring (0x7B46F0), then operator delete (0x7C8B3D) when
-// bit 0 of `flags` is set. The executable's inlined List<Wstring> code
-// calls a copy with 0 to destroy an element; Destroy_Element below does
-// so for every List<Wstring>. The answer is `name`. Wave 23w. Named by
-// behavior.
+// (?) A name's scalar deleting destructor (0x7AD2F0, 0x7AD310, 0x7AD330,
+// 0x7AD350 and 0x7AED20, five identical 30-byte copies, a __thiscall with
+// the flag on the stack): ~Wstring (0x7B46F0), then operator delete
+// (0x7C8B3D) when bit 0 of `flags` is set. The executable's inlined
+// List<Wstring> code calls a copy with 0 to destroy an element;
+// Destroy_Element below does so for every List<Wstring>. The answer is
+// `name`. Wave 23w. Named by behavior.
 Wstring * Destroy_Name(Wstring * name, unsigned flags);
 
 // Not a game function: how a List destroys an element (its destructor;

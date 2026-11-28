@@ -7,6 +7,7 @@
 #include "runtime/crc.h"
 #include "runtime/gamenew.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -57,6 +58,51 @@ void TubeClass::Read_INI(CCINIClass & ini)
 			}
 		}
 		MapClass::Instance.GetCellAt(tube->EnterCell)->TubeIndex = static_cast<short>(line); // 0x87F7E8; 0x5657A0; +0x116
+	}
+}
+
+// gamemd 0x728280 TubeClass::Write_INI(CCINIClass &) (?)
+void TubeClass::Write_INI(CCINIClass & ini)
+{
+	char const * const section = "Tubes"; // through the pointer at 0x844A60, read at each use
+	ini.Clear(section, nullptr); // 0x5257C0
+	// The tubes whose entrance is no tunnel deleted, the others' entrances
+	// numbered. The count is the loop's own copy (0x8B4148 read once and
+	// counted down with each deletion).
+	int count = ArrayCount; // 0x8B4148
+	short number = -1;
+	for (int i = 0; i < count; ++i) {
+		TubeClass * const tube = ArrayItems[i]; // 0x8B413C
+		CellClass * const cell = MapClass::Instance.GetCellAt(tube->EnterCell); // 0x87F7E8; 0x5657A0; +0x24
+		if (!cell->Tile_Is_Tunnel()) { // 0x484AB0
+			if (tube != nullptr) {
+				delete tube; // slot 8 with 1: the tube leaves Array
+			}
+			--count;
+			cell->TubeIndex = -1; // +0x116
+			--i; // the next tube has moved into this place
+		} else {
+			cell->TubeIndex = ++number; // +0x116
+		}
+	}
+	for (int i = 0; i < ArrayCount; ++i) { // the count read each round
+		TubeClass const * const tube = ArrayItems[i];
+		if (tube == nullptr) {
+			continue;
+		}
+		char key[12];
+		std::snprintf(key, sizeof(key), "%d", i); // 0x7C8EF4; 0x817F6C
+		// Modelling: the executable's text buffer is 0x218 bytes, which
+		// 100 steps of extreme values (12 characters each) could overrun;
+		// this one holds any text whole.
+		char value[16 * 106];
+		std::snprintf(value, sizeof(value), "%d,%d,%d,%d,%d", tube->EnterCell.X, tube->EnterCell.Y, tube->ExitFace,
+			tube->ExitCell.X, tube->ExitCell.Y); // 0x844A88; +0x24, +0x26, +0x2C, +0x28, +0x2A
+		for (int step = 0; step < 100; ++step) {
+			std::size_t const length = std::strlen(value);
+			std::snprintf(value + length, sizeof(value) - length, ",%d", tube->Faces[step]); // 0x8190DC; +0x30
+		}
+		ini.WriteString(section, key, value); // 0x528660
 	}
 }
 

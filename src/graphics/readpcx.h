@@ -5,6 +5,7 @@
 // __fastcall function.
 
 class CCFileClass;
+class FileClass;
 class Surface;
 struct BytePalette;
 
@@ -39,8 +40,11 @@ Surface * Read_PCX_File(CCFileClass * file, void * palette, void * buffer, int s
 // 8-bit line packed the same way straight to the file. Then the byte 12
 // (for three planes too, quirk kept) and for an 8-bit surface the 768
 // bytes of `palette`. 0; 1 when a 16-bit line cannot be locked (the blocks
-// kept and the file left open, quirk kept). Named by behavior.
-int Write_PCX_File(CCFileClass * file, Surface * surface, BytePalette * palette);
+// kept and the file left open, quirk kept). Any file class: the
+// executable calls only FileClass's slots (HasHandle, Open, WriteBytes,
+// Close); the random map dialog hands it a RawFileClass, the screen
+// capture a CCFileClass. Named by behavior.
+int Write_PCX_File(FileClass * file, Surface * surface, BytePalette * palette);
 
 // (?) `count` bytes at `source` run-length packed into `target` as PCX
 // lines are (0x7B0B00, a __fastcall: `count` in ECX, `source` in EDX):

@@ -38,7 +38,10 @@
 
 namespace Game {
 
-unsigned GameStartTime = 0;
+// gamemd 0x6C6AD0 Game::GameStartTime initializer (?)
+// The system timer's reading at start-up (the word beside it, the clock
+// object, is not written); its exit routine 0x6C6AF0 is a lone ret.
+unsigned GameStartTime = SystemTimer::GetTime();
 unsigned GameStartTimeHigh = 0;
 unsigned GameDuration = 0;
 bool GameRunning = false;
@@ -61,6 +64,10 @@ void RegisterGameEndTime()
 	GameDuration = now - GameStartTime;
 }
 
+// gamemd 0x6C6B40 Game::KeptResultsQueue initializer (?)
+// Count, Capacity and Items zeroed; the exit routine 0x6C6B60 zeroes Count
+// and frees the block (operator delete 0x7C8B3D). Modelling: the block is
+// not freed at process exit here.
 KeptResultsList KeptResultsQueue; // 0xB0BD50
 int StatisticsPacketSize = 0;      // 0xB0BD90
 

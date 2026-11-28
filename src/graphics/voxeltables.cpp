@@ -13,7 +13,17 @@
 #include <cstdint>
 
 Matrix3D VoxelSlopeMatrix[21] = {};           // 0xB43F10
-Quaternion VoxelSlopeQuaternion[21] = {};     // 0xB44348
+// gamemd 0x754B40 VoxelSlopeQuaternion initializer (?)
+// The 21 entries (0, 0, 0, 1) through the constructor 0x645C30; no exit
+// routine. Init_Voxel_Tables fills them.
+Quaternion VoxelSlopeQuaternion[21] = {
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f},
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f},
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f},
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f},
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f},
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f},
+	{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}}; // 0xB44348
 Vector3D<float> VoxelFacingLight[256] = {};   // 0xB432D8
 Vector3D<float> VoxelFacingAxis[256] = {};    // 0xB444A0
 

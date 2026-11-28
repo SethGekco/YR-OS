@@ -4,8 +4,8 @@
 // (Ask_For_Accept), on the stage of tests/w23d_stage.h with a model of the
 // combo boxes. The LAN packets go to the global channel's real queue
 // (nothing leaves it), as in tests/w17n_session_test.cpp; the online
-// request is the WOL seam 0x7A2730, answered here. Expected values by hand
-// from the disassembly.
+// request is WOL::Request_Accept (0x7A2730, converted in wave 23b), called
+// directly. Expected values by hand from the disassembly.
 // VERIFIES 0x5ED400
 // VERIFIES 0x5EBEC0
 // VERIFIES 0x5E3630

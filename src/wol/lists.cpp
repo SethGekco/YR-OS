@@ -2,6 +2,9 @@
 
 #include "wol/lists.h"
 
+#include "runtime/lowervectors.h"
+#include "runtime/vectorclass.h"
+
 // The start-up initializers (wave 21w): the three words zeroed and the
 // destructor registered (atexit 0x7C978A).
 // gamemd 0x77B9C0 WOL::Users initializer (?)
@@ -81,7 +84,10 @@ WOL::TUser * WOL::First_Flagged_User()
 // gamemd 0x7AD310 WOL::Destroy_Name(Wstring *, unsigned) (?)
 // gamemd 0x7AD330 WOL::Destroy_Name(Wstring *, unsigned) (?)
 // gamemd 0x7AD350 WOL::Destroy_Name(Wstring *, unsigned) (?)
-// Four byte-identical copies (different users' COMDATs, not folded).
+// gamemd 0x7AED20 WOL::Destroy_Name(Wstring *, unsigned) (?)
+// Five byte-identical copies (different users' COMDATs, not folded; the
+// fifth, wave 24w, is the one the net-util sink's OnHighscore 0x7A3B30
+// destroys a replaced high-score key with).
 Wstring * WOL::Destroy_Name(Wstring * name, unsigned flags)
 {
 	name->~Wstring(); // 0x7B46F0
@@ -93,3 +99,11 @@ Wstring * WOL::Destroy_Name(Wstring * name, unsigned flags)
 
 // gamemd 0x7AC9D0 List<TServer>::Peek(TServer **, int) const (?)
 template bool WOL::List<WOL::TServer>::Peek(WOL::TServer **, int) const;
+// Wave 24w: the server list's growth (the chat sink's OnServerList
+// 0x7A41C0 inserts into Servers) and the start's connection vector (the
+// (int, T *) template body with VectorClass<tConnInfoStruct *>'s vtable
+// 0x7F78A4; 0x795650 makes one).
+// gamemd 0x7AED40 List<TServer>::Grow() (?)
+template bool WOL::List<WOL::TServer>::Grow();
+// gamemd 0x7AECD0 VectorClass<tConnInfoStruct *>::VectorClass(int, tConnInfoStruct * *)
+template VectorClass<tConnInfoStruct *>::VectorClass(int, tConnInfoStruct * *);

@@ -18,6 +18,13 @@ public:
 	// ArchiveKey initializer 0x40D9C0 and INIClass::GetPKey 0x52A670.
 	PKey();
 
+	// (?) A key made from two DER INTEGERs (0x631F60, a __thiscall, the
+	// arguments on the stack): both numbers zeroed (SetNumber), the
+	// modulus decoded from `modulus` and the exponent from `exponent`
+	// (XMP::DecodeInteger over 0x40 dwords each), then BitPrecision the
+	// modulus's bit length less one. Westwood's PKey(exponent, modulus).
+	PKey(void const * exponent, void const * modulus);
+
 	// (?) The exponent from a DER INTEGER (0x632030; XMP::DecodeInteger
 	// over 0x40 dwords). Named by behavior.
 	void DecodeExponent(void const * der);

@@ -15,6 +15,7 @@
 #include "team/scriptclass.h"
 #include "trigger/tagclass.h"
 
+// gamemd 0x4E6DE0 TeamClass::Array initializer (?)
 DynamicVectorClass<TeamClass *> TeamClass::Array;
 TeamClass **& TeamClass::ArrayItems = TeamClass::Array.Items;
 int & TeamClass::ArrayCount = TeamClass::Array.Count;

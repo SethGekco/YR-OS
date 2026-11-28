@@ -181,7 +181,8 @@ void HouseClass::Scale_Color(double * red, double * green, double * blue)
 		FPU::Chop_Multiply(*green, *green));
 	double const length = Math::sqrt(sum); // 0x4CAC40
 	// fcom sets C3 for equal and for unordered: a NaN length would count
-	// as 0 (the table's root is never NaN; a NaN part stays NaN).
+	// as 0 (Math::sqrt never answers NaN: a NaN sum gives 0, so a NaN part
+	// makes all three 255).
 	if (length == 0.0 || length != length) { // 0x7E2800
 		*blue = 255.0;
 		*green = 255.0;

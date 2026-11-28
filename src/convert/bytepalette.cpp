@@ -6,7 +6,8 @@ namespace FileSystem {
 
 // gamemd 0x40D8C0 FileSystem::TEMPERAT_PAL initializer (?)
 BytePalette TEMPERAT_PAL; // 0x885780
-BytePalette ISOx_PAL;     // 0xABBED0
+// gamemd 0x543E50 FileSystem::ISOx_PAL initializer (?)
+BytePalette ISOx_PAL;     // 0xABBED0: its 256 entries zeroed (red, green, blue each)
 // gamemd 0x40D9A0 FileSystem::WAYPOINT_PAL initializer (?)
 BytePalette WAYPOINT_PAL; // 0x885180
 // gamemd 0x40D940 FileSystem::TEMPERAT_PAL_Copy initializer (?)

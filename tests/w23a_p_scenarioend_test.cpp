@@ -1,3 +1,8 @@
+// VERIFIES 0x6C8E80
+// (Wave 24a: the campaign score screen, ScoreClass::Presentation, seen by
+// its dialog template 0x103; the credits, Show_Who_Was_Responsible
+// 0x4C3E30, by DSurface::Temp becoming the alternate surface: no
+// CREDITSMD.TXT here. Both are pinned by their own tests.)
 // VERIFIES 0x685670
 // VERIFIES 0x685DC0
 //
@@ -31,6 +36,7 @@
 #include "audio/volumestruct.h"
 #include "copyprotection/copyprotection.h"
 #include "display/displayclass.h"
+#include "ego/egoclass.h"
 #include "evade/evadeclass.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
@@ -146,10 +152,18 @@ char const MapSelIni[] = "[W23PSide]\r\n"
 // state seen then kept; none found, so the dialog ends at once.
 std::function<void()> ScoreDialog;
 
+// The campaign score screen's (ScoreClass::Presentation 0x6C8E80, wave
+// 24a: its dialog 0x103): counted.
+int CampaignScoreDialogs = 0;
+
 void * Find_Template(void *, char const * name, char const *)
 {
-	if ((reinterpret_cast<std::uintptr_t>(name) & 0xFFFF) == 0x108 && ScoreDialog) {
+	std::uintptr_t const id = reinterpret_cast<std::uintptr_t>(name) & 0xFFFF;
+	if (id == 0x108 && ScoreDialog) {
 		ScoreDialog();
+	}
+	if (id == 0x103) {
+		++CampaignScoreDialogs;
 	}
 	return nullptr;
 }
@@ -240,7 +254,7 @@ int main()
 
 	// The seams, counted; the mission choice and the multiplayer score
 	// screen seen by their effects.
-	int credits = 0, scored = 0, mpScored = 0;
+	int mpScored = 0;
 	bool awayAtScore = false;
 	bool scoreZeroed = false;
 	// The network's leaving (NetQueue::Wait_To_Exit_Game, real since wave
@@ -249,8 +263,18 @@ int main()
 	// in all (FrameSyncCount). No special dialog step:
 	// SpecialDialog is held at 1 (the map is not set up).
 	auto const syncs = [] { return Game::Network::FrameSyncCount; };
-	Pending::Handler h2(0x4C3E30, [&]() { ++credits; });
-	Pending::Handler h3(0x6C8E80, [&](void * score) { scored += score != nullptr; });
+	// The credits (Show_Who_Was_Responsible 0x4C3E30, converted in wave
+	// 24a) seen by their first effect: DSurface::Temp set to the alternate
+	// surface (here a surface of its own). There is no CREDITSMD.TXT in
+	// the test's directory, so nothing more is done (no line made, the
+	// mouse not touched).
+	BSurface alternate(8, 8);
+	Surface * const savedAlternate = DSurface::Alternate;
+	Surface * const savedTemp = DSurface::Temp;
+	DSurface::Alternate = &alternate;
+	auto const credited = [&] { return DSurface::Temp == &alternate && EgoClass::Array.Count == 0; };
+	// The campaign score screen is converted (wave 24a): counted by its
+	// dialog's template (0x103).
 	ScoreDialog = [&]() {
 		++mpScored;
 		awayAtScore = WOL::IsAway;
@@ -273,13 +297,18 @@ int main()
 		told = 0;
 		Game::Network::FrameSyncCount = 0;
 		Game::SpecialDialog = 1;
-		credits = scored = mpScored = 0;
+		mpScored = 0;
+		DSurface::Temp = &hidden;
+		CampaignScoreDialogs = 0;
 		spoil = false;
 		scenario.SetFileName("W23P1.MAP");
 		scenario.Stage = 0;
 		// The end-score art counts as loaded: nothing is read; the score
 		// screen lets it go.
 		OwnerDraw::EndScoreArtLoaded = true;
+		// So does the campaign's score art (its unload, after the dialog,
+		// frees nothing: no shapes).
+		OwnerDraw::ScoreArtLoaded = true;
 		scenario.WinMovie = -1;
 		scenario.LoseMovie = -1;
 		scenario.PostScoreMovie = -1;
@@ -314,8 +343,8 @@ int main()
 		&& scenario.ElapsedTimer.TimeLeft >= 5
 		&& scenario.ElapsedTimer.TimeLeft <= 5 + static_cast<int>(after - before));
 	Check("win: the paused volume full again", levels.Volume.Target == (0x4000 << 16));
-	Check("win: input flushed once, the score shown", told == 2 && scored == 1);
-	Check("win: no network, no choice, no credits", syncs() == 0 && !chosen() && credits == 0);
+	Check("win: input flushed once, the score shown", told == 2 && CampaignScoreDialogs == 1);
+	Check("win: no network, no choice, no credits", syncs() == 0 && !chosen() && DSurface::Temp == &hidden);
 	Check("win: TechLevel kept", scenario.TechLevel == 4);
 
 	// A stopped timer keeps its ticks.
@@ -330,13 +359,13 @@ int main()
 	scenario.OneTimeOnly = true;
 	scenario.SkipScore = true;
 	Do_Win();
-	Check("win: one time only", !Game::IsActive && mouse.log == "FRHS" && scored == 0 && told == 2 && !chosen());
+	Check("win: one time only", !Game::IsActive && mouse.log == "FRHS" && CampaignScoreDialogs == 0 && told == 2 && !chosen());
 
 	// EndOfGame without a campaign: the credits, the same end.
 	fresh(0);
 	scenario.EndOfGame = true;
 	Do_Win();
-	Check("win: the end of the game: the credits", credits == 1 && !Game::IsActive && mouse.log == "FRHS"
+	Check("win: the end of the game: the credits", credited() && !Game::IsActive && mouse.log == "FRHS"
 		&& !chosen() && scenario.TechLevel == 4);
 
 	// SkipMapSelect, global variable 1 set: AltNextScenario; then the input
@@ -382,7 +411,7 @@ int main()
 	Unsorted::RecordingFlag = 2;
 	CopyProtection::ProtectedData = Bad;
 	Do_Win();
-	Check("win: a recording", told == 0 && scored == 0 && !chosen() && mouse.log == "FRHSS"
+	Check("win: a recording", told == 0 && CampaignScoreDialogs == 0 && !chosen() && mouse.log == "FRHSS"
 		&& scenario.TechLevel == 5 && !Game::IsActive);
 
 	// A LAN game, no game mode: the network left, the score words zeroed
@@ -414,7 +443,7 @@ int main()
 	Check("win: LAN: counted, the column held", session.unknown_2344 == 11 && session.ScoreColumn == 3);
 	// The wait's input check and its callback pump the messages once each
 	// (InputManagerClass::Check, the LAN's global channel).
-	Check("win: LAN: the end", !Game::IsActive && !WOL::IsAway && mouse.log == "FRH" && told == 2 && scored == 0);
+	Check("win: LAN: the end", !Game::IsActive && !WOL::IsAway && mouse.log == "FRH" && told == 2 && CampaignScoreDialogs == 0);
 	Check("win: LAN: the away flag untouched until the end", awayAtScore);
 
 	// With a game mode that does not go on: slot 2, 42, then 41 with 1.
@@ -461,7 +490,7 @@ int main()
 	CopyProtection::ProtectedData = Bad;
 	Do_Win();
 	Check("win: going on: slots 2, 42, 43", mode.log == "8AC" && mode.leaving == 99);
-	Check("win: going on: the campaign's way (the wait's two pumps first)", told == 4 && scored == 1 && mouse.log == "FRHS" && !Game::IsActive
+	Check("win: going on: the campaign's way (the wait's two pumps first)", told == 4 && CampaignScoreDialogs == 1 && mouse.log == "FRHS" && !Game::IsActive
 		&& !WOL::IsAway);
 
 	session.GameMode = 0;
@@ -482,6 +511,8 @@ int main()
 	OwnerDraw::FrameLoaded = false;
 	OwnerDraw::EndScoreArtLoaded = false;
 	DSurface::Hidden = savedHidden;
+	DSurface::Alternate = savedAlternate;
+	DSurface::Temp = savedTemp;
 	MSFont::InstanceCount = savedFonts;
 	std::remove("MAPSELMD.INI");
 	if (chdir("..") != 0) {

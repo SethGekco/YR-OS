@@ -163,13 +163,7 @@ namespace Seam {
 // in wave 21a as MPGameModeClass::CreateUnits,
 // mpgamemode/mpgamemodeclass.cpp.)
 
-// (?) The tubes written into `ini` (0x728280, 320 bytes, a static with the
-// INI in ECX; TubeClass code at 0x727FD0 .. 0x7288FF is the middle
-// range's, not converted): [Tubes] emptied, the tubes whose entry cell
-// fails the cell test 0x484AB0 deleted and the rest numbered into their
-// cells' TubeIndex, then each written as "<n>=<x>,<y>,<facing>,<exit x>,<exit
-// y>,<100 directions>". The caller is ScenarioClass::Write_Scenario_INI
-// (0x687CE0, wave 23b). Named after TubeClass::Read_INI.
-void TubeClass_Write_INI(CCINIClass & ini);
+// (0x728280, the tubes written into an INI, was a seam here; converted in
+// wave 24a as TubeClass::Write_INI, tube/tubeclass.h.)
 
 } // namespace Seam

@@ -11,9 +11,11 @@
 #include "graphics/readpcx.h"
 #include "graphics/surface.h"
 #include "ini/iniclass.h"
+#include "runtime/fixes.h"
 #include "shell/msanim.h"
 #include "shell/msfont.h"
 #include "text/stringtable.h"
+#include "wol/wdtvoices.h"
 
 using WorldDominationTour::SelectionLayout;
 using WorldDominationTour::Territory;
@@ -533,4 +535,102 @@ bool SelectionLayout::Is_Over_Back_Button(Point2D const * point) const
 {
 	return point->X >= BackButtonRect.X && point->X < BackButtonRect.X + BackButtonRect.Width
 		&& point->Y >= BackButtonRect.Y && point->Y < BackButtonRect.Y + BackButtonRect.Height;
+}
+
+// gamemd 0x7692F0 WorldDominationTour::Map::Play_Opening(MSEngine *, WorldDominationTour::Voices *) (?)
+void SelectionLayout::Play_Opening(MSEngine * engine, Voices * voices)
+{
+	if (Opening != nullptr) { // +0x18
+		voices->Say(0, true, 0); // 0x7714B0: the Startup voices
+		engine->Wait_For(Opening, 300000); // 0x5D1DF0
+	}
+	if (Background != nullptr) { // +0x1C
+		Background->SetVisible(true); // slot 1
+	}
+}
+
+// gamemd 0x76F000 WorldDominationTour::Map::Find_Territory(rc_ptr<WorldDominationTour::Territory> *, int) (?)
+rc_ptr<Territory> * SelectionLayout::Find_Territory(rc_ptr<Territory> * result, int index)
+{
+	Territory::Find(result, Territories, index); // 0x76FF40 over +0x2C
+	return result;
+}
+
+// gamemd 0x76FD40 WorldDominationTour::Territory::Show_Owner(int, MSEngine *, int) (?)
+void Territory::Show_Owner(int owner, MSEngine * engine, int unused)
+{
+	(void)unused; // `ret 0xC`
+	if (Overlay == nullptr) { // +0x24
+		return;
+	}
+	int frame = -1;
+	if (owner == 1) {
+		frame = 3;
+	} else if (owner == 2) {
+		frame = 2;
+	} else if (owner == 3) {
+		frame = 1;
+	}
+	if (frame >= 0) {
+		Overlay->Restart(frame);    // 0x5CC6A0
+		Overlay->SetVisible(true);  // slot 1
+		Overlay->Restart();         // 0x5CC690
+	} else {
+		Overlay->SetVisible(false);
+	}
+	engine->DrawToBackground_All(0); // 0x5D26C0; the rectangles' union is passed and not read
+	engine->Redraw_All();            // 0x5D1E50
+	engine->Run(1);                  // 0x5D2410
+}
+
+// gamemd 0x76FEB0 WorldDominationTour::Territory::Show_Highlight(bool, MSEngine *) (?)
+void Territory::Show_Highlight(bool visible, MSEngine * engine)
+{
+	if (Highlight == nullptr) { // +0x28
+		return;
+	}
+	Highlight->SetVisible(visible); // slot 1
+	engine->DrawToBackground_All(0); // 0x5D26C0; the highlight's rectangle (slot 6) is passed and not read
+	engine->Redraw_All();            // 0x5D1E50
+	engine->Wait_For(Highlight, 300000); // 0x5D1DF0
+}
+
+// gamemd 0x76FF20 WorldDominationTour::Territory::Set_Label(MSShapeAnim *) (?)
+void Territory::Set_Label(MSShapeAnim * label)
+{
+	Label = label; // +0x2C
+}
+
+// gamemd 0x76FF30 WorldDominationTour::Territory::Take_Label() (?)
+MSShapeAnim * Territory::Take_Label()
+{
+	MSShapeAnim * const label = Label;
+	Label = nullptr;
+	return label;
+}
+
+// gamemd 0x76FF40 WorldDominationTour::Territory::Find(rc_ptr<WorldDominationTour::Territory> *, DynamicVectorClass<rc_ptr<WorldDominationTour::Territory>> &, int) (?)
+rc_ptr<Territory> * Territory::Find(rc_ptr<Territory> * result, DynamicVectorClass<rc_ptr<Territory>> & territories,
+	int index)
+{
+	TerritoryCursor cursor(&territories, 0); // vtable 0x7F72D8, in line
+	while (cursor.IsValid()) { // 0x76F0E0, then slot 1
+		RefCounted * const item = cursor.Vector->Items[cursor.Index].Pointer;
+		if constexpr (Fixes::Enabled) {
+			// FIX WDTFindEmptyTerritory: the executable reads an empty
+			// item's Index through null; this skips the item.
+			if (item == nullptr) {
+				cursor.Next();
+				continue;
+			}
+		}
+		if (static_cast<Territory *>(item)->Index == index) { // +0x08
+			break;
+		}
+		cursor.Next(); // slot 2
+	}
+	// Found: the cursor's item; else an empty pointer (0x65D430, 0x7F71C4)
+	// made, Assigned from and destroyed.
+	result->Assign(cursor.IsValid() ? cursor.Vector->Items[cursor.Index].Pointer : nullptr); // 0x65D480
+	return result;
 }

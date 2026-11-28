@@ -278,7 +278,11 @@ bool DisplayClass::PassesProximityCheck(ObjectTypeClass * type, int houseIndex, 
 	return passes;
 }
 
-LayerClass LayerArray[5];
+// gamemd 0x4A8630 LayerArray initializer (?)
+// Each of the five an empty vector growing by 10 (the constructors in
+// line, the vtable ending as LayerClass's); the exit routine 0x4A8680 runs
+// the destructors, the last first.
+LayerClass LayerArray[5]; // 0x8A0360
 
 // gamemd 0x4A9770 DisplayClass::Remove(ObjectClass*)
 void DisplayClass::Remove(ObjectClass * object)

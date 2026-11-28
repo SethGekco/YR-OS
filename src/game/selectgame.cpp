@@ -10,6 +10,7 @@
 #include "convert/bytepalette.h"
 #include "convert/palettefade.h"
 #include "display/displayclass.h"
+#include "ego/credits.h"
 #include "evade/evadeclass.h"
 #include "event/eventclass.h"
 #include "file/ccfileclass.h"
@@ -32,8 +33,12 @@
 #include "movie/movie.h"
 #include "pending/seams_foundation.h"
 #include "planning/planningtokenclass.h"
+#include "platform/dialogcontrol.h"
+#include "platform/mouse.h"
+#include "platform/postmessage.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
@@ -46,6 +51,7 @@
 #include "sidebar/sidebarclass.h"
 #include "text/stringtable.h"
 #include "theme/themeclass.h"
+#include "ui/dialogshims.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/loadoptionsclass.h"
 #include "ui/ownerdraw.h"
@@ -73,13 +79,20 @@ AudioController CampaignMenuSound;          // 0xA8F300
 unsigned long long CampaignMenuSoundTime = 0; // 0xA8F7A0
 int CampaignMenuHover = 0;                  // 0xA8F7A8
 int CampaignMenuSoundIndex = -1;            // 0x825C20
+int CampaignMenuSovietSound = -1;           // 0x825C74
+int CampaignMenuAlliedSound = -1;           // 0x825C78
+int CampaignMenuBootCampSound = -1;         // 0x825C7C
+char const * CampaignMenuCampaigns[3] = {"all1", "sov1", "tut1"}; // 0x825C68: 0x825CA0, 0x825C98, 0x825C90
+bool CampaignMenuShowsList = false;         // 0xA8F7AD
+void * CampaignMenuPressed = nullptr;       // 0xA8F7B0
 int Unknown_825C84 = -1;                    // 0x825C84
 
 int MovieListSelection = -1;                 // 0x825C80
 
 // The menus' procedures (not in the ledger: no markers). The single
 // player menu, the extras menu and the movie list were converted in wave
-// 23b (middle range); the campaign menu is pending.
+// 23b (middle range); the campaign menu (below Load_Recording_Values's
+// helpers) in wave 24a.
 
 // The single player menu (0x52D640, a __stdcall DLGPROC, dialog 0x100).
 std::intptr_t Single_Player_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
@@ -205,12 +218,6 @@ bool Load_Recording_Values(CCFileClass & file)
 	file.ReadBytes(&GameOptionsClass::Instance, 0xB8);        // 0xA8EB60
 	Debug::Log("Loaded recording values for scenario : %s\n", scenario->FileName); // 0x82637C
 	return true;
-}
-
-// The campaign menu (0x52EC00): pending (not in the ledger, no marker).
-std::intptr_t Campaign_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
-{
-	return Pending::Call<std::intptr_t>(0x52EC00, dialog, message, wParam, lParam);
 }
 
 } // namespace Game
@@ -360,7 +367,308 @@ enum class Next
 	Quit,
 };
 
+// The campaign menu's controls and the owner-drawn buttons' messages.
+int const CampaignList = 0x455;        // the campaign list (shown only with CampaignMenuShowsList)
+int const CampaignOk = 0x40E;          // OK
+int const CampaignBack = 0x686;        // back
+int const DifficultySlider = 0x50F;    // the difficulty slider
+int const DifficultyLabel = 0x670;     // its label
+int const AlliedButton = 0x6EA;
+int const BootCampButton = 0x6EB;
+int const SovietButton = 0x6EC;
+unsigned const ButtonLit = 0x4D3;      // a button lit (the mouse over it)
+unsigned const ButtonUnlit = 0x4D4;    // its light out
+unsigned const ButtonReset = 0x4D5;    // sent before either when the hover moves
+unsigned const TrackBarGetPos = 0x400; // TBM_GETPOS
+
+// The difficulty slider's labels (0x822774: 0x822798, 0x82278C, 0x822780).
+// The thumb's position is not checked: the slider's range is 0..2 (set at
+// the menu's start); one past the table would read the labels' own text
+// as a pointer in the executable too.
+char const * const DifficultyLabels[3] = {"TXT_EASY", "TXT_NORMAL", "TXT_HARD"};
+
+// Whether `id` is one of the three campaign buttons.
+bool Is_Campaign_Button(int id)
+{
+	return id == AlliedButton || id == SovietButton || id == BootCampButton;
+}
+
+// The control of `dialog` under the mouse message's point: the low and
+// high words of `lParam` (unsigned), the dialog's corner on the screen
+// (GetWindowRect) taken off, then ChildWindowFromPointEx skipping hidden
+// controls (CWP_SKIPINVISIBLE). Quirk kept: the window's corner is taken
+// off for WM_LBUTTONDOWN and WM_LBUTTONUP too, whose points are already in
+// the client area. Modelling: the rectangle is zero when GetWindowRect
+// fails (the executable reads the stack it did not write).
+void * Control_At(void * dialog, std::intptr_t lParam)
+{
+	auto const packed = static_cast<std::uint32_t>(lParam);
+	LTRBStruct rect{}; // esp+0x10
+	Platform::Get_Window_Rect(dialog, &rect); // 0x7E13BC
+	Point2D const point{static_cast<int>(packed & 0xFFFF) - rect.Left, static_cast<int>(packed >> 16) - rect.Top};
+	return Platform::Child_Window_From_Point(dialog, point, 1); // 0x7E13B8
+}
+
+// The hovered button's light put out: 0x4D5, then 0x4D4 (CampaignMenuHover
+// read for each; not checked for 0).
+void Put_Out_Hover(void * dialog)
+{
+	Platform::Send_Dialog_Item_Message(dialog, Game::CampaignMenuHover, ButtonReset, 0, 0); // 0x7E1490
+	Platform::Send_Dialog_Item_Message(dialog, Game::CampaignMenuHover, ButtonUnlit, 0, 0);
+}
+
+// Campaign::Difficulty read from the slider (TBM_GETPOS), when there is one.
+void Read_Difficulty(void * dialog)
+{
+	if (void * const slider = Platform::Get_Dialog_Item(dialog, DifficultySlider)) { // 0x7E14A8
+		Campaign::Difficulty = static_cast<int>(Platform::Send_Message(slider, TrackBarGetPos, 0, 0)); // 0xA8EB64
+	}
+}
+
+// The text of string table label `label` sent to `control` (0x4B2), from
+// Init.CPP at `line`.
+void Set_Label(void * control, char const * label, int line)
+{
+	WideChar const * const text = StringTable::LoadString(label, nullptr, InitFile, line); // 0x734E60
+	Platform::Send_Message(control, 0x4B2, 0, reinterpret_cast<std::intptr_t>(text)); // 0x7E14A4
+}
+
+// The menu's start (0x497).
+void Campaign_Menu_Start(void * dialog)
+{
+	Game::CampaignMenuSovietSound = VocClass::FindIndex("SovietCampaignSelect");     // 0x826408; 0x7514D0
+	Game::CampaignMenuAlliedSound = VocClass::FindIndex("AlliedCampaignSelect");     // 0x8263F0
+	Game::CampaignMenuBootCampSound = VocClass::FindIndex("BootCampSelect");         // 0x8263E0
+	void * const list = Platform::Get_Dialog_Item(dialog, CampaignList);
+	if (Game::CampaignMenuShowsList) {
+		if (list != nullptr) {
+			// The count read each round; each campaign's Description (+0x2A0).
+			for (int i = 0; i < CampaignClass::Array.Count; ++i) { // 0xA83D08
+				Platform::Send_Message(list, 0x4CD, 0,
+					reinterpret_cast<std::intptr_t>(CampaignClass::Array.Items[i]->Description)); // 0xA83CFC
+			}
+			Platform::Send_Message(list, 0x186, 0, 0); // LB_SETCURSEL
+		}
+	} else {
+		// The list hidden (asked even when there is none), OK hidden and
+		// disabled.
+		Platform::Show_Window(list, 0); // ShowWindow 0x7E1498, SW_HIDE
+		void * const ok = Platform::Get_Dialog_Item(dialog, CampaignOk);
+		Platform::Show_Window(ok, 0);
+		Platform::Enable_Window(ok, 0); // 0x7E14A0
+	}
+	if (void * const allied = Platform::Get_Dialog_Item(dialog, 0x7A7)) {
+		Set_Label(allied, "STT:AlliedCampaignIcon", 0x4A6); // 0x8263C8
+	}
+	if (void * const soviet = Platform::Get_Dialog_Item(dialog, 0x7A8)) {
+		Set_Label(soviet, "STT:SovietCampaignIcon", 0x4AB); // 0x8263B0
+	}
+	if (void * const slider = Platform::Get_Dialog_Item(dialog, DifficultySlider)) {
+		// Posted (PostMessageA 0x7E14AC): 0x4AC, TBM_SETRANGE 0..2 (redrawn),
+		// TBM_SETPOS the difficulty (redrawn).
+		Platform::Post_Message(slider, 0x4AC, 0, 0);
+		Platform::Post_Message(slider, 0x406, 1, 0x20000);
+		Platform::Post_Message(slider, 0x405, 1, Campaign::Difficulty);
+	}
+	for (int const button : {AlliedButton, SovietButton, BootCampButton}) {
+		Platform::Send_Dialog_Item_Message(dialog, button, ButtonReset, 0, 0); // 0x7E1490
+		Platform::Send_Dialog_Item_Message(dialog, button, ButtonUnlit, 0, 0);
+	}
+	// The allied and soviet buttons (not the boot camp's) posted 0x4D7
+	// with the dialog.
+	if (void * const allied = Platform::Get_Dialog_Item(dialog, AlliedButton)) {
+		Platform::Post_Message(allied, 0x4D7, 0, reinterpret_cast<std::intptr_t>(dialog));
+	}
+	if (void * const soviet = Platform::Get_Dialog_Item(dialog, SovietButton)) {
+		Platform::Post_Message(soviet, 0x4D7, 0, reinterpret_cast<std::intptr_t>(dialog));
+	}
+}
+
+// The hover follows the mouse (WM_NCHITTEST).
+void Campaign_Menu_Hit_Test(void * dialog, std::intptr_t lParam)
+{
+	if (Game::CampaignMenuPressed != nullptr) { // 0xA8F7B0
+		return;
+	}
+	void * const control = Control_At(dialog, lParam);
+	if (control == nullptr) {
+		// Quirk kept: the light goes out but the button stays hovered.
+		if (Game::CampaignMenuHover != 0) { // 0xA8F7A8
+			Put_Out_Hover(dialog);
+		}
+		return;
+	}
+	int const id = Platform::Get_Dialog_Control_Id(control); // 0x7E13B4
+	if (Game::CampaignMenuHover != id) {
+		// The light out (sent to id 0 when nothing was hovered), the sound
+		// forgotten, its clock half a second on, nothing hovered.
+		Put_Out_Hover(dialog);
+		unsigned long long const now = Game::AudioGetTime(); // 0x4093B0
+		Game::CampaignMenuSoundIndex = -1;            // 0x825C20
+		Game::CampaignMenuSoundTime = now + 500;      // 0xA8F7A0
+		Game::CampaignMenuHover = 0;
+	}
+	int const hover = Game::CampaignMenuHover;
+	if (id == AlliedButton) {
+		if (hover == id) {
+			return;
+		}
+		Game::CampaignMenuSoundIndex = Game::CampaignMenuAlliedSound; // 0x825C78
+		Platform::Send_Dialog_Item_Message(dialog, id, ButtonLit, 0, 0);
+		Game::CampaignMenuHover = id;
+	} else if (id == SovietButton) {
+		if (hover == id) {
+			return;
+		}
+		Game::CampaignMenuSoundIndex = Game::CampaignMenuSovietSound; // 0x825C74
+		Platform::Send_Dialog_Item_Message(dialog, id, ButtonLit, 0, 0);
+		Game::CampaignMenuHover = id;
+	} else if (id == BootCampButton) {
+		// Quirk kept: lit again on every hit-test while hovered (only the
+		// sound is not asked for again).
+		if (hover != id) {
+			Game::CampaignMenuSoundIndex = Game::CampaignMenuBootCampSound; // 0x825C7C
+		}
+		Platform::Send_Dialog_Item_Message(dialog, BootCampButton, ButtonLit, 0, 0);
+		Game::CampaignMenuHover = BootCampButton;
+	}
+}
+
+// The mouse goes up (WM_LBUTTONUP).
+void Campaign_Menu_Release(void * dialog, std::intptr_t lParam)
+{
+	void * const control = Control_At(dialog, lParam);
+	if (control == nullptr) {
+		if (Game::CampaignMenuHover != 0) {
+			Put_Out_Hover(dialog);
+			Game::CampaignMenuHover = 0;
+		}
+	} else {
+		int const id = Platform::Get_Dialog_Control_Id(control);
+		if (control == Game::CampaignMenuPressed) {
+			// Released over the button it went down on: its campaign.
+			auto * const choice = reinterpret_cast<Game::CampaignChoice *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474
+			if (choice != nullptr) {
+				char const * campaign = nullptr;
+				if (id == AlliedButton) {
+					campaign = Game::CampaignMenuCampaigns[0]; // 0x825C68
+				} else if (id == SovietButton) {
+					campaign = Game::CampaignMenuCampaigns[1]; // 0x825C6C
+				} else if (id == BootCampButton) {
+					campaign = Game::CampaignMenuCampaigns[2]; // 0x825C70
+				}
+				if (campaign != nullptr) {
+					choice->Selection = CampaignClass::FindIndex(campaign); // 0x46CC90
+					choice->Done = true;
+				}
+				// Done (by this release or before).
+				if (choice->Done) {
+					ScenarioClass::WasGameSaved = false; // 0xABCE08
+					Put_Out_Hover(dialog);
+					Read_Difficulty(dialog);
+					if (Game::CampaignMenuSoundIndex != -1) {
+						Game::CampaignMenuSound.Stop(); // 0x405D40 on 0xA8F300
+						VocClass::PlayGlobal(Game::CampaignMenuSoundIndex, 0x2000, 1.0F, &Game::CampaignMenuSound); // 0x750920
+						Game::CampaignMenuSoundIndex = -1;
+					}
+				}
+			}
+		} else if (Is_Campaign_Button(id)) {
+			// Over another button: the hover moves to it.
+			if (Game::CampaignMenuHover != 0) {
+				Put_Out_Hover(dialog);
+			}
+			Platform::Send_Dialog_Item_Message(dialog, id, ButtonReset, 0, 0);
+			Platform::Send_Dialog_Item_Message(dialog, id, ButtonLit, 0, 0);
+			Game::CampaignMenuHover = id;
+		} else if (Game::CampaignMenuHover != 0) {
+			Put_Out_Hover(dialog);
+			Game::CampaignMenuHover = 0;
+		}
+	}
+	if (Platform::Mouse_GetCapture() == dialog) { // GetCapture 0x7E13B0
+		Platform::Mouse_ReleaseCapture();          // ReleaseCapture 0x7E13F8
+	}
+	Game::CampaignMenuPressed = nullptr;
+}
+
 } // namespace
+
+// The campaign menu (0x52EC00, a __stdcall DLGPROC, dialog 0x94; not in
+// the ledger: no marker). See game/init.h.
+std::intptr_t Game::Campaign_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return handled;
+	}
+	switch (message) {
+	case 0x84: // WM_NCHITTEST: the hover
+		Campaign_Menu_Hit_Test(dialog, lParam);
+		break;
+	case 0x111: { // WM_COMMAND
+		unsigned const id = wParam & 0xFFFF;
+		if (id == CampaignOk) {
+			if ((wParam >> 16) != 0) { // BN_CLICKED only
+				break;
+			}
+			auto * const choice = reinterpret_cast<CampaignChoice *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474
+			if (choice != nullptr) {
+				if (void * const list = Platform::Get_Dialog_Item(dialog, CampaignList)) {
+					choice->Selection = static_cast<int>(Platform::Send_Message(list, 0x188, 0, 0)); // LB_GETCURSEL
+					choice->Done = true;
+				}
+			}
+			Read_Difficulty(dialog);
+		} else if (id == CampaignBack) { // any notification
+			auto * const choice = reinterpret_cast<CampaignChoice *>(Platform::Get_Window_Long(dialog, 8));
+			if (choice != nullptr) {
+				choice->Selection = -1;
+				choice->Done = true;
+			}
+		}
+		break;
+	}
+	case 0x114: { // WM_HSCROLL: the slider's label follows its thumb
+		void * const slider = Platform::Get_Dialog_Item(dialog, DifficultySlider);
+		if (lParam != reinterpret_cast<std::intptr_t>(slider)) {
+			break;
+		}
+		// Quirk kept: the high word is the position only for the thumb's
+		// own notifications; for the others (keys, a page) it is 0 and the
+		// label reads TXT_EASY.
+		auto const position = static_cast<std::uint32_t>(wParam) >> 16;
+		void * const label = Platform::Get_Dialog_Item(dialog, DifficultyLabel);
+		Set_Label(label, DifficultyLabels[position], 0x4E5);
+		break;
+	}
+	case 0x201: { // WM_LBUTTONDOWN over a button: pressed, the mouse captured
+		void * const control = Control_At(dialog, lParam);
+		if (control == nullptr) {
+			break;
+		}
+		if (Is_Campaign_Button(Platform::Get_Dialog_Control_Id(control))) { // 0x7E13B4
+			VocClass::PlayGlobal(RulesClass::Instance->GUIMainButtonSound, 0x2000, 1.0F, nullptr); // +0x188; 0x8871E0
+			CampaignMenuPressed = control;
+			Platform::Mouse_SetCapture(dialog); // SetCapture 0x7E13FC
+		}
+		break;
+	}
+	case 0x202: // WM_LBUTTONUP
+		Campaign_Menu_Release(dialog, lParam);
+		break;
+	case 0x497: // the dialog's start
+		Campaign_Menu_Start(dialog);
+		break;
+	case 0x4D8:
+		if (wParam == 0) {
+			Platform::Send_Dialog_Item_Message(dialog, CampaignMenuHover, ButtonUnlit, 0, 0);
+		}
+		break;
+	default:
+		break;
+	}
+	return 0;
+}
 
 // gamemd 0x52D9A0 Game::Select_Game() (?)
 bool Game::Select_Game()
@@ -765,7 +1073,7 @@ bool Game::Select_Game()
 			}
 			case 15: // the credits
 				choice = 4;
-				Seam::Show_Who_Was_Responsible(); // 0x4C3E30
+				Show_Who_Was_Responsible(); // 0x4C3E30
 				ThemeClass::Instance.Queue(ThemeClass::Instance.FindIndex("INTRO")); // 0x720B20
 				Draw_Dialog_Frame(nullptr, true);
 				break;

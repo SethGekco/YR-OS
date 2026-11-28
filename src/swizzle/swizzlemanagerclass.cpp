@@ -1,7 +1,9 @@
 #include "swizzle/swizzlemanagerclass.h"
 
+#include "runtime/fixes.h"
 #include "runtime/qsort.h"
 
+#include <csignal>
 #include <cstring>
 #include <new>
 
@@ -10,7 +12,10 @@ unsigned char const SwizzleManagerClass::IID_IUnknown[16] = {
 unsigned char const SwizzleManagerClass::IID_ISwizzle[16] = {
 	0x70, 0xCA, 0xF0, 0x5F, 0x12, 0x8B, 0xD1, 0x11, 0xB7, 0x08, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1};
 
-SwizzleManagerClass SwizzleManagerClass::Instance;
+// gamemd 0x6CF070 SwizzleManagerClass::Instance initializer (?)
+// The constructor in line (both vectors empty, their increment raised to
+// 1000); the exit routine 0x6CF0F0 is the destructor's body in line.
+SwizzleManagerClass SwizzleManagerClass::Instance; // 0xB0C110
 
 namespace {
 
@@ -36,6 +41,13 @@ SwizzleManagerClass::SwizzleManagerClass()
 	// constructor then raises to 1000.
 	Swizzles_Old.CapacityIncrement = 1000;
 	Swizzles_New.CapacityIncrement = 1000;
+}
+
+// gamemd 0x6CF1D0 SwizzleManagerClass::~SwizzleManagerClass()
+SwizzleManagerClass::~SwizzleManagerClass()
+{
+	ResolvePointers(); // 0x6CF350
+	// Swizzles_New's, then Swizzles_Old's VectorClass part: the language's.
 }
 
 // gamemd 0x6CF430 SwizzleManagerClass::QueryInterface(REFIID, void**)
@@ -142,26 +154,67 @@ void SwizzleManagerClass::ResolvePointers()
 	if (Swizzles_Old.Count > 0) {
 		CRT_qsort(Swizzles_Old.Items, static_cast<std::size_t>(Swizzles_Old.Count), sizeof(SwizzlePointerClass), CompareByID);
 	}
+	// The announced list is walked with no bound (its count, EBX, is
+	// counted down and never tested), as the requests are.
 	SwizzlePointerClass const * announced = Swizzles_New.Items;
-	SwizzlePointerClass const * const announcedEnd = Swizzles_New.Items + Swizzles_New.Count;
+	int announcedLeft = Swizzles_New.Count;
 	SwizzlePointerClass const * request = Swizzles_Old.Items;
 	int left = Swizzles_Old.Count;
 	while (left > 0) {
-		if (announced < announcedEnd && request->ID == announced->ID) {
+		if constexpr (Fixes::Enabled) {
+			if (announcedLeft <= 0) {
+				// FIX SwizzleUnannounced (see below): past the announced
+				// list, the request is left null.
+				++request;
+				--left;
+				continue;
+			}
+		}
+		long const wanted = static_cast<long>(request->ID); // compared as CompareByID does
+		long have = static_cast<long>(announced->ID);
+		if (wanted == have) {
 			*static_cast<void **>(request->Pointer) = announced->Pointer;
 			++request;
 			--left;
-		} else if (announced < announcedEnd && static_cast<long>(announced->ID) < static_cast<long>(request->ID)) {
-			// The original advances while the announced id is below the
-			// requested one.
-			++announced;
-		} else {
-			// Deliberate change: no object announced this id. The original
-			// stays in its loop forever here (or reads past the announced
-			// list); the pointer is left null, as Swizzle cleared it.
-			++request;
-			--left;
+			continue;
 		}
+		if (wanted > have) {
+			// The announced ids below the wanted one passed over.
+			do {
+				++announced;
+				--announcedLeft;
+				if constexpr (Fixes::Enabled) {
+					if (announcedLeft <= 0) {
+						break;
+					}
+				}
+				have = static_cast<long>(announced->ID);
+			} while (wanted > have);
+		}
+		bool found = false;
+		if constexpr (Fixes::Enabled) {
+			found = announcedLeft > 0 && static_cast<long>(announced->ID) == wanted;
+		} else {
+			found = static_cast<long>(announced->ID) == wanted;
+		}
+		if (!found) {
+			if constexpr (Fixes::Enabled) {
+				// FIX SwizzleUnannounced: no object announced this id. The
+				// executable divides 1 by a zero on its stack there
+				// (0x6CF3CF-0x6CF3DD, an integer divide fault) and reads past
+				// the announced list without a bound; this leaves the
+				// pointer null, as Swizzle cleared it, and goes on.
+				++request;
+				--left;
+			} else {
+				// The executable's fault: 1 / 0 (idiv, 0x6CF3DD), an
+				// integer divide exception. Modelling: raised as SIGFPE
+				// here (the compiler turns a division of 1 into compares,
+				// which would not fault and would loop on this request).
+				std::raise(SIGFPE);
+			}
+		}
+		// Found: the next round assigns it.
 	}
 	Swizzles_Old.Clear(); // through the vectors' vtables (slot 3)
 	Swizzles_New.Clear();

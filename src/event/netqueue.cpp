@@ -54,7 +54,9 @@
 #include <cstring>
 #include <ctime>
 
-NetQueue::PlayerTiming NetQueue::Timings[7] = {};
+// gamemd 0x646DC0 NetQueue::Timings initializer (?)
+// Each record's first word -1 and the other five 0; no exit routine.
+NetQueue::PlayerTiming NetQueue::Timings[7] = {{-1}, {-1}, {-1}, {-1}, {-1}, {-1}, {-1}}; // 0xAFA358
 unsigned short NetQueue::MySent = 0;
 CDTimerClass NetQueue::CrcWait;
 bool NetQueue::CrcWaitMade = false;
@@ -74,7 +76,9 @@ bool NetQueue::TacticalWasActive = false;             // 0xB04894
 int NetQueue::SecondsShown = 0;                       // 0xB04898
 int NetQueue::LastKickTime = 0;                       // 0xB0489C
 int NetQueue::WaitTicks = 0;                          // 0xAFA418
-NetQueue::PlayerTiming NetQueue::WaitTimings[7] = {}; // 0xAFA278
+// gamemd 0x646D20 NetQueue::WaitTimings initializer (?)
+// Each record's first word -1 and the other five 0; no exit routine.
+NetQueue::PlayerTiming NetQueue::WaitTimings[7] = {{-1}, {-1}, {-1}, {-1}, {-1}, {-1}, {-1}}; // 0xAFA278
 
 // The executable's table (read from its data at 0x837340).
 NetQueue::WaitTimes NetQueue::Waits[6] = {

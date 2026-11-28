@@ -5,8 +5,12 @@
 #include "object/pointerexpirednotification.h"
 #include "particle/particlesystemclass.h"
 #include "runtime/crc.h"
+#include "swizzle/swizzlemanagerclass.h"
 #include "voxelanim/voxelanimtypeclass.h"
 
+#include <new>
+
+// gamemd 0x40EE40 VoxelAnimClass::Array initializer (?)
 DynamicVectorClass<VoxelAnimClass *> VoxelAnimClass::Array; // 0x887388
 
 // gamemd 0x7499F0 VoxelAnimClass::~VoxelAnimClass()
@@ -56,6 +60,32 @@ long VoxelAnimClass::GetClassID(ClassID * id) const
 long VoxelAnimClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
+}
+
+// gamemd 0x74A970 VoxelAnimClass::Load(IStream *)
+long VoxelAnimClass::Load(IStream * stream)
+{
+	long const result = ObjectClass::Load(stream); // 0x5F5E80
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (ObjectClass 0x5F3B50) and the four vtable
+	// words come first in the original: nothing to do here. Then the
+	// constructor 0x405BE0 over each sound handle, nothing stopped or
+	// freed first (the image held the saved game's words there); it does
+	// not write the last word, which is kept (as TechnoClass::Load does).
+	auto fresh = [](AudioController & handle) {
+		unsigned const unused = handle.Unused;
+		new (&handle) AudioController();
+		handle.Unused = unused;
+	};
+	fresh(Audio3); // +0x114
+	fresh(Audio4); // +0x128
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Type));           // 0x6CF240 on 0xB0C110; +0x104
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&AttachedSystem)); // +0x108
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&OwnerHouse));     // +0x10C
+	// ObjectClass's answer, positive or 0, is passed on.
+	return result;
 }
 
 // gamemd 0x74AB30 VoxelAnimClass::GetType() const

@@ -6,9 +6,11 @@
 // takes the old one out (deleted), restores its box on DSurface::Hidden
 // from DSurface::Alternate and marks it dirty; an empty text only clears.
 // Expected values by hand from the disassembly.
+#include "bitfont/bitfont.h"
 #include "graphics/surface.h"
 #include "shell/msanim.h"
 #include "shell/msengine.h"
+#include "ui/wwmouseclass.h"
 #include "wol/wdt.h"
 
 #include <cstdio>
@@ -56,6 +58,15 @@ struct Recorder : Surface
 	std::vector<Copy> Copies;
 };
 
+// The mouse the screen's destructor hides and shows (since wave 24w).
+struct Mouse : WWMouseClass
+{
+	void SetCursor(Point2D const *, SHPStruct *, int) override {}
+	void HideCursor() override {}
+	void ShowCursor() override {}
+	int GetRefCount() const override { return 0; }
+};
+
 } // namespace
 
 int main()
@@ -67,12 +78,20 @@ int main()
 	DSurface::Hidden = &hidden;
 	DSurface::Alternate = &alternate;
 
+	// The screen's destructor (wave 24w) hides the mouse and gives the
+	// font its colour back.
+	Mouse mouse;
+	BitFont font;
+	WWMouseClass::Instance = &mouse;
+	BitFont::Instance = &font;
+
 	WorldDominationTour::SelectionLayout layout;
+	layout.RefCount = 1; // the test's: the screen's reference never deletes it
 	layout.NameBox = RectangleStruct(10, 20, 100, 16);
 	layout.HintBox = RectangleStruct(30, 300, 200, 40);
 	{
 		WorldDominationTour::Selection screen;
-		screen.Layout = &layout;
+		screen.MapPointer.Assign(&layout);
 
 		// The first name: nothing to clear, the text shown.
 		screen.Set_Name(WideWstring(u"Paris"), 0);
@@ -115,6 +134,8 @@ int main()
 
 	DSurface::Hidden = savedHidden;
 	DSurface::Alternate = savedAlternate;
+	WWMouseClass::Instance = nullptr;
+	BitFont::Instance = nullptr;
 	if (failures == 0) {
 		std::printf("w22u_wdtselection: ok\n");
 	}

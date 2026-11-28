@@ -4,6 +4,7 @@
 #include "runtime/gamenew.h"
 #include "types/technotypeclass.h"
 
+// gamemd 0x4E7860 SuperWeaponTypeClass::Array initializer (?)
 DynamicVectorClass<SuperWeaponTypeClass *> SuperWeaponTypeClass::Array;      // 0xA8E330
 SuperWeaponTypeClass **& SuperWeaponTypeClass::ArrayItems = Array.Items; // 0xA8E334
 int & SuperWeaponTypeClass::ArrayCount = Array.Count;                    // 0xA8E340
@@ -300,6 +301,7 @@ void SuperWeaponTypeClass::Unpack_Image(unsigned char const * image)
 #include "ini/cciniclass.h"
 #include "runtime/fpu.h"
 #include "types/weapontypeclass.h"
+#include "super/superweaponkind.h"
 
 namespace {
 
@@ -326,6 +328,21 @@ int Read_Kind(INIClass * ini, char const * section, char const * key, int value)
 	}
 	return value;
 }
+
+} // namespace
+
+// gamemd 0x6CE570 SuperWeapon_Kind_From_Name(char const *) (?)
+int SuperWeapon_Kind_From_Name(char const * name)
+{
+	for (int i = 0; i < 12; ++i) { // to 0x8425F0
+		if (Platform_Stricmp(SuperWeaponKindNames[i], name) == 0) { // 0x7C8D20
+			return i;
+		}
+	}
+	return -1;
+}
+
+namespace {
 
 // A sound by name: the VocClass index, or `value` for an empty or
 // unknown name.

@@ -142,6 +142,7 @@ void TriggerClass::Destroy()
 #include "scenario/scenarioclass.h"
 #include "trigger/triggertypeclass.h"
 
+// gamemd 0x4E65E0 TriggerClass::Array initializer (?)
 DynamicVectorClass<TriggerClass *> TriggerClass::Array;
 
 // gamemd 0x725FA0 TriggerClass::TriggerClass(TriggerTypeClass*)

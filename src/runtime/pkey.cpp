@@ -22,6 +22,18 @@ PKey::PKey()
 	BitPrecision = 0;
 }
 
+// gamemd 0x631F60 PKey::PKey(void const *, void const *) (?)
+PKey::PKey(void const * exponent, void const * modulus)
+{
+	unsigned int * const number = reinterpret_cast<unsigned int *>(Modulus);
+	unsigned int * const power = reinterpret_cast<unsigned int *>(Exponent); // +0x100
+	SetNumber(number, 0, 0x40); // 0x5C6940
+	SetNumber(power, 0, 0x40);
+	XMP::DecodeInteger(number, static_cast<unsigned char const *>(modulus), 0x40); // 0x5C6370
+	XMP::DecodeInteger(power, static_cast<unsigned char const *>(exponent), 0x40);
+	BitPrecision = XMP::SignificantBits(number, 0x40) - 1; // 0x5C6960; +0x200
+}
+
 // gamemd 0x632030 PKey::DecodeExponent(void const *) (?)
 void PKey::DecodeExponent(void const * der)
 {

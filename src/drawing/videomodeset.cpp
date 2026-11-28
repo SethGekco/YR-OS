@@ -1,13 +1,17 @@
 // The display mode switch and its checks of the DirectDraw surfaces (wave
 // 15b, lower range).
 #include "drawing/videomodeset.h"
+#include "drawing/direct3d.h"
 
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "platform/ddrawmode.h"
 #include "platform/window.h"
+#include "runtime/qsort.h"
+#include "runtime/vectorclass.h"
 
 #include <cstdio>
+#include <cstring>
 
 namespace Drawing {
 
@@ -174,7 +178,9 @@ bool DirectDrawWrap::Disposed = false; // 0xB0BCF5
 // gamemd 0x6BB8E0 DirectDrawWrap::DisposeOfStuff()
 void DirectDrawWrap::DisposeOfStuff()
 {
-	// if (DSurface::AllowDirect3D) 0x4C19B0: left out, see the header.
+	if (DSurface::AllowDirect3D) { // 0x8A0DEF
+		Direct3D::Shutdown(); // 0x4C19B0
+	}
 	if (Disposed) { // 0xB0BCF5
 		return;
 	}
@@ -300,4 +306,75 @@ unsigned Video_Memory_Size()
 		Platform::DirectDraw = nullptr;
 	}
 	return size;
+}
+
+// gamemd 0x4A4850 Collect_Display_Mode(DDSurfaceDesc *, void *) (?)
+int Collect_Display_Mode(Platform::DDSurfaceDesc * desc, void * context)
+{
+	auto * const copy = static_cast<Platform::DDSurfaceDesc *>(::operator new(sizeof(Platform::DDSurfaceDesc))); // 0x7C8E17 with 0x6C
+	*copy = *desc; // 0x1B dwords
+	auto * const modes = static_cast<DynamicVectorClass<Platform::DDSurfaceDesc *> *>(context);
+	// Quirk kept: when the vector cannot take it, the copy is not freed.
+	modes->AddItem(copy); // in line
+	return 1;
+}
+
+namespace {
+
+// The order of the display modes (0x4A48C0, a __cdecl qsort comparison
+// not in the ledger): by width, then by height, ascending.
+int Compare_Display_Modes(void const * left, void const * right)
+{
+	int const * const a = static_cast<int const *>(left);
+	int const * const b = static_cast<int const *>(right);
+	if (b[0] > a[0]) {
+		return -1;
+	}
+	if (b[0] < a[0]) {
+		return 1;
+	}
+	if (a[1] < b[1]) {
+		return -1;
+	}
+	return b[1] < a[1] ? 1 : 0;
+}
+
+} // namespace
+
+// gamemd 0x4A4900 Get_Display_Modes(int, int, int, int, int) (?)
+int * Get_Display_Modes(int minWidth, int minHeight, int maxWidth, int maxHeight, int bits)
+{
+	if (Platform::DirectDraw == nullptr) { // 0x8A0094
+		return nullptr;
+	}
+	DynamicVectorClass<Platform::DDSurfaceDesc *> modes(0, nullptr); // 0x4A4E30; growth 10
+	int const listed = Platform::EnumDisplayModes(Platform::DirectDraw, 0, nullptr, &modes, &Collect_Display_Mode); // +0x20; 0x4A4850
+	if (listed != Platform::DD_OK || modes.Count == 0) {
+		return nullptr;
+	}
+	std::size_t const bytes = static_cast<std::size_t>(modes.Count) * 8 + 4;
+	auto * const sizes = static_cast<int *>(::operator new(bytes)); // 0x7C8E17
+	std::memset(sizes, 0, bytes);
+	int * out = sizes;
+	int found = 0;
+	for (int i = 0; i < modes.Count; ++i) {
+		Platform::DDSurfaceDesc const * const mode = modes.Items[i];
+		// Unsigned compares, as in the executable.
+		unsigned const width = mode->Width;   // +0x0C
+		unsigned const height = mode->Height; // +0x08
+		if (width <= static_cast<unsigned>(maxWidth) && height <= static_cast<unsigned>(maxHeight)
+			&& width >= static_cast<unsigned>(minWidth) && height >= static_cast<unsigned>(minHeight)
+			&& mode->PixelFormat.RGBBitCount == static_cast<unsigned>(bits)) { // +0x54
+			*out++ = static_cast<int>(width);
+			*out++ = static_cast<int>(height);
+			++found;
+		}
+		::operator delete(modes.Items[i]); // 0x7C8B3D
+	}
+	if (out == sizes) {
+		::operator delete(sizes);
+		return nullptr;
+	}
+	CRT_qsort(sizes, static_cast<std::size_t>(found), 8, &Compare_Display_Modes); // 0x7C8B48; 0x4A48C0
+	return sizes;
 }

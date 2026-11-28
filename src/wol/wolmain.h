@@ -97,6 +97,13 @@ void Set_Ask_Auto_Login(bool ask);
 // behavior.
 bool Ask_Add_Match_Buddies();
 
+// (?) [Ask] AddMatchBuddies of wolinfoMD.ini written as `ask` (WriteBool)
+// and the file saved, the file made first when it is not there (a copy of
+// Set_Ask_Auto_Login with the other key, the same quirk: a file just made
+// gets nothing). The executable's 0x779A40, a __fastcall (`ask` in CL)
+// outside the ledger, so no marker; wave 24w. Named by behavior.
+void Set_Ask_Add_Match_Buddies(bool ask);
+
 // (?) After a match: ChatMuted cleared; unless PumpHeld, when the player
 // is to be asked (Ask_Add_Match_Buddies) and the opponent (the name at
 // 0xB76AC4) may be added (Can_Add_Buddy), the match buddy dialog (0x122,
@@ -105,8 +112,25 @@ bool Ask_Add_Match_Buddies();
 void Offer_Match_Buddy();
 
 // (?) The match buddy dialog's procedure (0x7A29E0, a __stdcall DLGPROC
-// outside the ledger, about 1,170 bytes, not converted: a pending seam).
-// Offer_Match_Buddy runs the dialog 0x122 with it. Named by behavior.
+// outside the ledger, so no marker; 1,168 bytes, converted in wave 24w).
+// Offer_Match_Buddy runs the dialog 0x122 with it. At WM_INITDIALOG the
+// control (the init data's +4) kept as DWL_USER, before
+// UI::StandardWndProc, whose answer is taken when not 0. WM_ERASEBKGND 1;
+// WM_PAINT the owner-draw paint, the pending fade-out and the window
+// validated, 1; WM_DRAWITEM OwnerDraw::DrawItem, 1. 0x497: the question
+// (WOL:AddBuddyQuery, line 0x726B, with the opponent's name at 0xB76AC4
+// through "%hs" style formatting) sent to control 0x71B as 0x4B2, 0.
+// WM_COMMAND, both buttons: the player asked again unless 0x6F9 is
+// checked (Set_Ask_Add_Match_Buddies). IDCANCEL (2) then ends the control
+// with 2. IDOK (1), when the opponent may be added (Can_Add_Buddy): a
+// zeroed TUser with the name (strncpy, 9) asked of the chat object
+// (RequestBuddyAdd, no null check); when he still may be added, the name
+// appended to Buddies, BuddyFinds and LadderQueries, then, unless a find
+// asked under 5 seconds ago is pending, the first of BuddyFinds moved
+// into BuddyFindName and looked for (RequestFind) with LastFindTime the
+// clock; whenever the first Can_Add_Buddy passed, the ladder queries
+// sent (Send_Ladder_Queries). Then the control ended with 1. Other
+// commands and messages: 0. Named by behavior.
 std::intptr_t Match_Buddy_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The auto-login question's dialog procedure (0x79AE00): at
@@ -121,9 +145,38 @@ std::intptr_t Match_Buddy_Proc(void * dialog, unsigned message, std::uintptr_t w
 // by behavior.
 std::intptr_t Auto_Login_Query_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
-// The online code's main loop (0x77B2A0) is not converted yet: it waits
-// on 0x787010, 0x787770, 0x79F140, 0x79FC40 and 0x7AFB90; the start-up
-// reaches it through Seam::WOL_Main (pending/seams_foundation.h).
+// (?) The online code's main loop (0x77B2A0, a __fastcall: `resumed` in
+// CL, true when the start-up comes back to it from an online game): 1 a
+// game is to start, else 0 (or Log_In's or Run_Information's failure).
+// The mouse shown (WWMouseClass slot 4 while its count, slot 10, is
+// below 0); the channel state reset (Reset_Channel_State); the INTRO
+// theme (the last theme, or the queued one when that is -1) queued off
+// (ThemeClass::Queue of -3); the [WOnline] options read; the theme
+// player's shuffle (+0x12) kept and set; the options applied. Without a
+// nick (g_b73e40) the auto-login persona taken, and still without one
+// the last valid persona while bit 1 of the online options is clear.
+// Then until it ends: the screen asked for (the session's unknown_0C)
+// needing a log-in (LoginKind 1 for 1, 2, 4 and 5, 2 for 3) while not
+// logged in: Log_In; 0 ends at unknown_0C 0 (GameMode 0, Shut_Down, the
+// shuffle restored, Close_All_Dialogs: 0), else unknown_0C and
+// unknown_10 0; 1 LoginKind that kind; other answers end (GameMode,
+// unknown_0C and unknown_10 0, Shut_Down, the shuffle restored,
+// Close_All_Dialogs: the answer). The options applied, then by
+// unknown_0C: 0 the online menu (`resumed` cleared; ends unless it
+// answers 1); 1 and 2 the quick match screen (0 back to unknown_0C 0,
+// else the end), when resumed only the match buddy offer and unknown_0C
+// 0; 3 the tour (WDT_Screen of `resumed`, the match buddy offer first
+// when resumed; false back to 0, else the end); 4 the chat lobby
+// (Chat_Lobby_Screen of no dialog and `resumed`: not 0 the end, else
+// unknown_0C 4 back to 0); 5 the buddy list (not 0 the end, else
+// unknown_0C 5 takes unknown_10, unknown_10 0); 6 the information screen
+// (-2 and -1 end as a failed log-in does, 0 back to 0). `resumed` is
+// cleared by each but the resumed quick match. Unless the answer is 1,
+// when logged in for another kind than the next screen's, or at the end,
+// Log_Out and LoginKind 0. At the end: 1 Close_All_Dialogs and 1; else
+// Shut_Down, GameMode, unknown_0C and unknown_10 0, the shuffle restored,
+// Close_All_Dialogs and 0. Named by behavior.
+int Main(bool resumed);
 
 // (IsDlgButtonChecked 0x7E1410: WOL::Is_Dlg_Button_Checked, wol/setupprocs.h.)
 

@@ -20,6 +20,7 @@
 #include <cstring>
 #include <new>
 
+// gamemd 0x4E7260 SmudgeTypeClass::Array initializer (?)
 DynamicVectorClass<SmudgeTypeClass *> SmudgeTypeClass::Array; // 0xA8EC18
 
 namespace {

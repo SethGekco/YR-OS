@@ -940,6 +940,12 @@ struct OwnerDrawDialogElement
 	// edit text is not copied. Inlined into the dictionary's Insert.
 	OwnerDrawDialogElement & operator=(OwnerDrawDialogElement const & other);
 
+	// (?) A second copy of operator= (wave 24d) without its test for the
+	// element itself, so an element given itself frees its own text and
+	// copies from the freed block (quirk kept). The executable shows no
+	// caller. Named by behavior.
+	void Assign_Unchecked(OwnerDrawDialogElement const & other);
+
 	// (?) `node` unlinked from the list (+0x34) and freed when it is in it;
 	// nothing otherwise. Named by behavior.
 	void RemoveListNode(ListNode * node);
@@ -1954,6 +1960,124 @@ ConvertClass * GetDialogConvert();
 // AutoLoginQuery; 0x2BC WOLOptions; 0xD6 WOLSoundOptions; any other
 // GetShellConvert and MainScreenLargeShape.
 void LoadNotInGameResources(void * dialog);
+
+// ---- Wave 24d (dialogs): the subclassed controls' helpers
+// (src/ui/ownerdrawhelpers.cpp). Their callers, the window procedures of
+// the enum below, are not converted (not in the ledger).
+
+// (?) The focus moved from `control` (ECX) to the control before
+// (`previous`, DL, nonzero) or after it in its parent's tab order
+// (GetNextDlgTabItem): true when that is another control (SetFocus on
+// it), false when it is `control` itself. A __fastcall; the LAN lobby's
+// procedure answers message 0x4DB with it (the control in lParam, wParam
+// nonzero for backwards), as do the online dialogs. Named by behavior.
+bool Focus_Next_Tab_Item(void * control, bool previous);
+
+// (?) The key of the table DefaultHandler keeps to see a message it is
+// already handling for a window (a function-local static at 0xAC1858,
+// built at 0x610DD0 with 0.2 and 0.8, a bool for each key): the message
+// (+0x00) and the window (+0x04). Named by behavior.
+struct MessageKey
+{
+	unsigned Message = 0;   // +0x00
+	void * Window = nullptr; // +0x04
+
+	// (?) The window, then the message, compared (a __thiscall on the
+	// key). Named by behavior.
+	bool operator==(MessageKey const & other) const;
+};
+
+// (?) The table's hash: the window (its low 32 bits) times the message.
+// A __fastcall with the key in ECX. Named by behavior.
+unsigned Hash_Message_Key(MessageKey const & key);
+
+// (?) Dictionary<MessageKey, bool>'s shrink (0x6258E0, a __thiscall on
+// the table): as Shrink_Window_Procs. Named by behavior.
+void Shrink_Message_Keys(Dictionary<MessageKey, bool> & table);
+
+// (?) How often a static control's animated shape steps (the elapse its
+// SetTimer is given when the animation starts), from its dialog's
+// DialogID (Dialogs; 0 for a dialog not there) and the control's id: 100
+// for control 0x71C in the dialogs 0x94, 0xD8, 0xF5, 0xE2, 0xD5, 0x101,
+// 0x129, 0xD7, 0xBB, 0x100, 0xD6, 0x125, 0x122, 0x112, 0xE7, 0x116,
+// 0x11D, 0x11C, 0xFE, 0x10F, 0x117, 0x114, 0xE6, 0xF3, 0xF4, 0x2BC,
+// 0x10E, 0x108, 0xBC6 and 0xBC7; 100 for 0x6EA, 0x6EB and 0x6EC in 0x94
+// and for 0x72B in 0x103 and 0xBC7; 0x32 for 0x7A9 in 0xC4; 0 for any
+// other. A __fastcall (`dialog` in ECX, `control` in EDX). Named by
+// behavior.
+int Static_Animation_Interval(void * dialog, void * control);
+
+// (?) An edit control's text as the owner-drawn edit shows it, its
+// length answered: the control's own procedure (its entry in
+// DialogProcs, none when it has none) asked for at most 0x400 bytes of
+// narrow text (WM_GETTEXT) and, when `caret` is not null, for the end of
+// the selection (EM_GETSEL, its high word); the text widened into `out`
+// (MultiByteToWideChar, at most `size` units; `out` emptied first), the
+// caret, when asked, stored as the bytes of that many characters of the
+// narrow text (_mbsnbcnt); `out[size - 1]` cleared for a size above 0.
+// Then every CR and LF taken out and, when any was, one CR LF put at the
+// end (L"\r\n", 0x835950) (quirk kept). A __fastcall: the edit in ECX,
+// `out` in EDX, `size` and `caret` on the stack. Named by behavior.
+int Edit_Text(void * edit, WideChar * out, int size, int * caret);
+
+// (?) A scroll arrow's picture drawn on `surface` (ECX) at `rect`'s
+// corner (EDX; its size is not read): "guparrow" (`up`) or "gdnarrow",
+// then 'p' (`pressed`) or 'r', ".pcx" (sprintf), without its leading g
+// when `framed` is false; the picture from PCX::Instance (GetSurface, no
+// palette) copied whole (CopyFromPart, slot 2, 0 and 1). Nothing without
+// a surface or a picture. Named by behavior.
+void Draw_Scroll_Arrow(Surface * surface, RectangleStruct const * rect, bool up, bool pressed, bool framed);
+
+// (?) A list box row (0x14 bytes in the executable): the item it is the
+// row of (the list looks rows up by it), a value kept with it and its
+// cells. The list box's procedure (not converted) keeps an array of them
+// (CountedArray<ListRow>). Named by behavior.
+struct ListRow
+{
+	int Item;             // +0x00 (?)
+	int Data;             // +0x04 (?)
+	ListCellArray Cells;  // +0x08
+};
+
+// (?) A copy of `other` made in the storage at `self` (a __thiscall; the
+// row answered): Item and Data, then the cells one by one at the end of
+// an empty array (Grow when it is full, twice as the executable checks,
+// each cell copied through a local cell first: Kind 0, two empty texts,
+// Color -1, Image null and Extra -1, then the fields assigned). Named by
+// behavior.
+ListRow * Copy_List_Row(void * self, ListRow const & other);
+
+// (?) The small growable arrays the subclassed controls keep (Count,
+// Capacity and a block of Capacity items; each a separate copy in the
+// executable). Grow: false while Count is below Capacity; else a new
+// zeroed block of twice Count items (at least 10) takes the items
+// (moved bytewise), the old block is freed (also when null) and true is
+// answered. Shrink: false while Count * 3 is above Capacity; else half the
+// capacity (at least 10), and when that is below Capacity a new block
+// (not zeroed) takes the items, the old one is freed and true is
+// answered; false when it is not below. The list box's ints and rows,
+// DefaultHandler's window stack (0xAC1DE0). Named by behavior.
+template<class T>
+struct CountedArray
+{
+	int Count;    // +0x00
+	int Capacity; // +0x04
+	T * Items;    // +0x08
+
+	bool Grow();
+	bool Shrink();
+};
+
+// (?) The deleting destructor of a node of Dialogs (a __thiscall; `flags`
+// on the stack): the element's destructor inline (its text buffer, every
+// node of its list, its edit text), then the node freed when `flags` has
+// bit 0. Named by behavior.
+void Delete_Dialog_Node(Dictionary<void *, OwnerDrawDialogElement>::Node * node, unsigned flags);
+
+// (?) A rectangle made smaller on each side (a __fastcall: the rectangle
+// in ECX, `dx` in EDX, `dy` on the stack): X and Y moved in by `dx` and
+// `dy`, Width and Height `2 * dx` and `2 * dy` less. Named by behavior.
+void Inset_Rect(RectangleStruct * rect, int dx, int dy);
 
 } // namespace OwnerDraw
 

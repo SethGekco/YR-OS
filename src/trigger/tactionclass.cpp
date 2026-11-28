@@ -122,6 +122,7 @@ int TActionClass::GetFlags(int actionKind)
 
 #include <cstring>
 
+// gamemd 0x6DCF80 TActionClass::Array initializer (?)
 DynamicVectorClass<TActionClass *> TActionClass::Array;
 
 // gamemd 0x6E47F0 DynamicVectorClass<TActionClass *>::Clear()

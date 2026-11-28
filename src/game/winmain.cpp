@@ -7,6 +7,7 @@
 #include "convert/colorscheme.h"
 #include "copyprotection/copyprotection.h"
 #include "display/displayclass.h"
+#include "drawing/direct3d.h"
 #include "drawing/videomodeset.h"
 #include "event/eventclass.h"
 #include "file/cdfileclass.h"
@@ -854,13 +855,19 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 	}
 	DebugPages::Init(Game::hInstance, Game::hWnd, DSurface::WindowedMode); // 0x5BC180
 	Planning::ResetState(); // 0x637070
-	// 0x52CB80, a lone `ret`, dropped. The Direct3D device is tried here
-	// and after the surfaces are made when DSurface::AllowDirect3D
-	// (0x8A0DEF) is set (0x4C1600, 0x4C16A0, 0x4C19B0, both clearing it
-	// and 0x8A0DF0 on failure); that flag is only ever cleared (here), so
-	// both are left out. With it clear the executable also clears the
-	// Direct3D scene's flag (0x8A0DF0), which nothing sets and the port
-	// does not model.
+	// 0x52CB80, a lone `ret`, dropped. The Direct3D layer is tried here
+	// and after the surfaces are made when DSurface::AllowDirect3D is set
+	// (drawing/direct3d.h; nothing sets it, so in the game neither runs);
+	// a failure tears it down and clears that flag and IsUseable.
+	if (DSurface::AllowDirect3D) { // 0x8A0DEF
+		if (Direct3D::Init() != 0) { // 0x4C1600
+			Direct3D::Shutdown();    // 0x4C19B0
+			DSurface::AllowDirect3D = false;
+			Direct3D::IsUseable = false; // 0x8A0DF0
+		}
+	} else {
+		Direct3D::IsUseable = false;
+	}
 	int const sidebarWidth = 168; // 0x7F5BF8, constant data
 	int const width = DSurface::WindowBounds.Width;   // 0x886FB8
 	int const height = DSurface::WindowBounds.Height; // 0x886FBC
@@ -868,6 +875,11 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 	RectangleStruct tile{0, 0, width - sidebarWidth, height};
 	RectangleStruct sidebar{0, 0, sidebarWidth, height};
 	Game::Allocate_Surfaces(&DSurface::WindowBounds, &composite, &tile, &sidebar, false); // 0x533FD0
+	if (DSurface::AllowDirect3D && Direct3D::Create_Device() != 0) { // 0x8A0DEF; 0x4C16A0
+		Direct3D::Shutdown(); // 0x4C19B0
+		DSurface::AllowDirect3D = false;
+		Direct3D::IsUseable = false; // 0x8A0DF0
+	}
 	DSurface::Temp = DSurface::Hidden; // 0x887314, 0x88730C
 	DisplayClass::UpdatePrimarySurface(true, DSurface::Hidden, nullptr); // 0x4F4780
 

@@ -10,6 +10,7 @@
 #include "color/colorscheme.h"
 #include "command/commandclass.h"
 #include "convert/palettefade.h"
+#include "copyprotection/copyprotection.h"
 #include "display/displayclass.h"
 #include "event/eventclass.h"
 #include "event/netqueue.h"
@@ -40,10 +41,13 @@
 #include "platform/wcsicmp.h"
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
+#include "runtime/debuglog.h"
 #include "runtime/fpu.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
+#include "runtime/timer.h"
 #include "scenario/scenarioclass.h"
+#include "scenario/scenarioend.h"
 #include "sidebar/sidebarclass.h"
 #include "session/framecrc.h"
 #include "session/nodenametype.h"
@@ -58,11 +62,13 @@
 #include "text/stringtable.h"
 #include "theme/themeclass.h"
 #include "ui/gadgetclass.h"
+#include "ui/tooltipmanager.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/ownerdraw.h"
 #include "ui/textlabelclass.h"
 #include "ui/wwmessagebox.h"
 #include "ui/wwmouseclass.h"
+#include "winsock/winsockinterfaceclass.h"
 
 #include <cstdarg>
 #include <cstddef>
@@ -73,7 +79,10 @@
 int Game::SpecialDialog = 0; // 0xA8EDA0
 bool Game::InMainLoop = false; // 0xABCD58
 
-CDTimerClass Game::FrameTimer; // 0x887348
+// gamemd 0x40EB50 Game::FrameTimer initializer (?)
+// The timer started on the system clock with no time left; the clock word
+// is not written. Its exit routine (0x40EB80) is a lone ret.
+CDTimerClass Game::FrameTimer{static_cast<int>(SystemTimer::GetTime()), 0, 0}; // 0x887348
 bool Game::SpeedControl = false; // 0xA8EDDC
 bool Game::unknown_A8ED72 = false; // 0xA8ED72
 bool Game::PlayerWon = false; // 0xA83D49
@@ -1440,6 +1449,97 @@ void Save_First_Frame()
 }
 
 } // namespace
+
+// gamemd 0x55CFD0 Game::Handle_End() (?)
+bool Game::Handle_End()
+{
+	// Every 0x400th frame without the protected data: the player's own
+	// house destroys itself (a Destruct event, queued while OutList holds
+	// fewer than 128; the event is made either way).
+	if ((Unsorted::CurrentFrame & 0x3FF) == 0 && !CopyProtection::CheckProtectedData()) { // 0xA8ED84; 0x49F7A0
+		EventClass const event(HouseClass::CurrentPlayer->ArrayIndex, EventType::Destruct); // 0xA83D4C, +0x30; 0x4C66C0
+		EventClass::OutList.Add(event); // inlined: 0xA802C8, 0xA802D0, 0xA802D4, 0xA83A54
+	}
+	if (!PlayerWon && !PlayerLost && !RestartRequested && !ExitRequested) { // 0xA83D49, 0xA8ECD0, 0x8B41C0, 0xA83D48
+		return !IsActive; // 0xA8E9A0
+	}
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	++session.Suspended; // 0xA8DAB4
+	ScenarioClass::LockUserInput(); // 0x684240
+	auto const clear = [] {
+		PlayerWon = false;
+		PlayerLost = false;
+		RestartRequested = false;
+		ExitRequested = false;
+	};
+	if (PlayerWon || PlayerLost) {
+		if (ToolTipManager::GameInstance != nullptr) { // 0x887368
+			ToolTipManager::GameInstance->SetState(false); // 0x7241A0
+		}
+		if (session.MPGameMode != nullptr && (session.GameMode == 3 || session.GameMode == 4)) { // 0xA8B23C
+			// Modelling: the executable pushes the whole EAX with only its
+			// low byte set to PlayerWon (the rest left by the call
+			// before); the slot only logs the value.
+			session.MPGameMode->vt_entry_A0(PlayerWon ? 1 : 0); // slot 40
+		}
+		// PlayerWon read again here picks the way (Do_Win, else Do_Lose).
+		bool const won = PlayerWon;
+		if (session.GameMode == 4 && !StatisticsSent) { // 0xA8F900
+			if (WOL::Tournament != 0) { // 0xB779C4
+				session.SawCompletion = true; // 0xA8B8C1
+			}
+			RegisterGameEndTime();       // 0x6C8820
+			SendStatisticsPacket(false); // 0x6C6F50
+		}
+		clear();
+		OwnerDraw::ReloadFrame(); // 0x72DFB0
+		session.Pause();          // 0x69BB40
+		if (won) {
+			Do_Win();  // 0x685670
+		} else {
+			Do_Lose(); // 0x685DC0
+		}
+		session.Resume(); // 0x69BAB0
+		InMainLoop = false; // 0xABCD58
+		if (ToolTipManager::GameInstance != nullptr) {
+			ToolTipManager::GameInstance->SetState(GameOptionsClass::Instance.Tooltips); // 0xA8EB80
+		}
+	} else if (RestartRequested) {
+		clear();
+		session.Pause();
+		Do_Restart(); // 0x6863E0
+		session.Resume();
+		InMainLoop = false;
+	} else if (ExitRequested) {
+		clear();
+		OwnerDraw::ReloadFrame(); // 0x72DFB0
+		session.Pause();
+		Do_Abort(); // 0x686570
+		session.Resume();
+		InMainLoop = false;
+		Debug::Log("Disconnect_Gracefully\n"); // 0x82A044
+		if (session.GameMode == 4 && WinsockInterfaceClass::Instance != nullptr && Network::UseRouteServer) { // 0x887628; 0xA8DBA0
+			if (IPXManagerClass::Instance.IPXGlobalConn2 != nullptr) { // 0xA8EA0C
+				OwnerTalkClass::Instance.Send_Shutdown(); // 0xB052D0; 0x664530
+				// Up to 0x1E0 ticks of the system timer for the router.
+				CDTimerClass wait;
+				wait.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+				wait.TimeLeft = 0x1E0;
+				while (wait.GetSystemTimeLeft() != 0) {
+					CallBack(); // 0x48D080
+					if (OwnerTalkClass::Instance.Wait_For_Router(10, false)) { // 0x664610
+						break;
+					}
+				}
+			}
+			if (session.MPGameMode == nullptr || !session.MPGameMode->vt_entry_08()) { // slot 2
+				NetQueue::Send_Port_Unreachable(); // 0x6523A0
+			}
+		}
+	}
+	--session.Suspended;
+	return !IsActive;
+}
 
 // gamemd 0x55D360 Game::MainLoop()
 bool Game::MainLoop()

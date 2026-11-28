@@ -13,6 +13,7 @@
 
 // Defined by value until the generator emits its initializer (0x68C330: the
 // empty vector growing by 10).
+// gamemd 0x68C330 ColorScheme::Array initializer (?)
 DynamicVectorClass<ColorScheme *> ColorScheme::Array; // 0xB054D0
 // gamemd 0x40D8E0 FileSystem::UnitPalette initializer (?)
 BytePalette FileSystem::UnitPalette; // 0x886380

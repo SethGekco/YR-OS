@@ -3,7 +3,9 @@
 #include "ini/cciniclass.h"
 #include "text/stricmp.h"
 
-MissionControlClass MissionControlClass::Array[MissionControlClass::Count];
+// gamemd 0x4E7CF0 MissionControlClass::Array initializer (?)
+// The constructor (0x5B3700) on each of the 32; no exit routine.
+MissionControlClass MissionControlClass::Array[MissionControlClass::Count]; // 0xA8E3A8
 
 // The table at 0x816CAC, in Mission order.
 char const * const MissionControlClass::Names[MissionControlClass::Count] = {

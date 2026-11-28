@@ -17,8 +17,9 @@ extern unsigned LobbyAICRC; // 0xAC0274
 
 // (?) Whether the host takes part as an observer: LAN_Lobby makes the
 // host's node an observer (and the observer row 0) when it is set. A byte
-// next to LobbyLaunched that the LAN dialog's procedure (0x5DDBD0, pending)
-// keeps; nothing converted sets it. Named by behavior.
+// next to LobbyLaunched that the LAN dialog's procedure (LAN_Dialog_Proc)
+// sets when a game is hosted (0x6CC): whether Game::ObserverMode is 1.
+// Named by behavior.
 extern bool HostAsObserver; // 0xAC0269
 
 // (?) The game's serial number read into `serial` (ECX; 23 bytes, the
@@ -94,10 +95,50 @@ bool Fetch_Scenario();
 // hosted game, 1 the host started the guest's game. Named by behavior.
 bool LAN_Lobby();
 
-// (?) The LAN lobby dialog's procedure (0x5DDBD0) and the host's game
-// lobby's (0x5DE520): not in the ledger, pending (no marker), as the
-// guest's (Guest_Lobby_Proc) was before wave 22b.
+// (?) The LAN lobby dialog's procedure (0x5DDBD0; not in the ledger,
+// converted in wave 24d without a marker). WM_PAINT, WM_ERASEBKGND (1)
+// and WM_DRAWITEM (1) as the other lobbies; WM_MOUSEMOVE the tooltip
+// (netdlg2.cpp line 0x987); 0x4DB the focus along the tab order
+// (OwnerDraw::Focus_Next_Tab_Item); 0x4EC SendTransitionComplete. Its
+// start (0x497): PlayerListMode 0, OutsideGameLobby, the observer
+// choices, the name edit (0x541: at most 16 characters, ',' kept out, the
+// Handle), the map's description emptied, the colour taken over, the
+// three lists emptied, this computer's entry in the players' list (+0x39:
+// the session receive packet's +0x33 word, quirk kept) and an empty one
+// in the games' list, the lobby packets broadcast (announce, present,
+// restart), both lists shown, painted, the chat box focused. WM_COMMAND:
+// 0x540 the chat; 0x541 a changed name (not while the dialog is disabled
+// or LobbyResult is set; all spaces emptied) made the Handle, told and
+// shown; 0x549 a game chosen (not while LobbyState is above 0): outside a
+// game's lobby PlayerListMode and Game::NetworkText (the game's name)
+// set; a change of selection asks for its players again (the packets
+// broadcast when PlayerListMode changed), a double click joins it (as
+// Game::ObserverMode says: 0x6CE or 0x6CD); 0x5C0 leaves (the observer
+// mode saved); 0x6CC hosts (HostAsObserver set); 0x6CD and 0x6CE join;
+// 0x75F and 0x760 set Game::ObserverMode from 0x760's check (0x75F the
+// other way). Everything else answers 0. Named by behavior.
 std::intptr_t LAN_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The host's game lobby's procedure (0x5DE520; not in the ledger,
+// converted in wave 24d without a marker). Every message but 0x497 goes
+// to Options_Dialog_Proc first. WM_DESTROY the progress window cleared;
+// WM_PAINT, WM_ERASEBKGND, WM_DRAWITEM, the tooltip (WM_NCHITTEST, line
+// 0xB29), 0x4E9 and 0x4EC as the guest's lobby; 0x49B a control's text
+// (0x4B3, 0x7F). The sliders (WM_HSCROLL, WM_VSCROLL; not once the game
+// is launched): the difficulty (0x732, GameOptionsClass::CampDifficulty)
+// when it moved, then the game speed (6 less 0x529's), money (0x402) and
+// unit count (0x54F). WM_COMMAND (not once launched): cancel (2: the
+// preview deleted, the options collected, LobbyResult 2), the rows' name
+// combos (Row_Node_Changed, mode 2, while the Handle is the network
+// name), their side, colour, start and team combos (the change, the
+// options sent, the list shown), the chat, start (0x588: launched, the
+// options collected) and the map (0x5AA: Map_Dialog; a new map fits the
+// rows, the start and team choices, the observers settled and the
+// computer players removed, with command 0x16, when the new mode takes
+// none). Its start (0x497): the clipping, a new seed, the combos filled,
+// the session's LAN options shown, the host's row fitted to the mode, the
+// map shown, Options_Dialog_Proc's start, the games' list. Named by
+// behavior.
 std::intptr_t Host_Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace NetShare

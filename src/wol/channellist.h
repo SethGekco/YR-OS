@@ -43,4 +43,16 @@ extern bool (*ResetEventHandler)(void * event);
 // dialog's input field (0x540) the focus. Named by behavior.
 bool Get_Channel_List();
 
+// (?) A channel list asked for (0x77F320, a __fastcall: `type` in ECX,
+// `autoping` in DL, `wait` on the stack). With requests outstanding
+// (ChannelListRequests not empty) Get_Channel_List is waited for first:
+// its failure answers false at once. Then the eighteen events reset,
+// "Requesting channel list type = %d, ping = %d" logged and the chat
+// object asked (RequestChannelList with `type` and `autoping`): an answer
+// other than 0 sets the abort event and answers false. Otherwise `type`
+// appended to ChannelListRequests (the list's insertion inline, at its
+// end) and, with `wait`, Get_Channel_List's answer; true without. Named
+// by behavior.
+bool Request_Channel_List(int type, bool autoping, bool wait);
+
 } // namespace WOL

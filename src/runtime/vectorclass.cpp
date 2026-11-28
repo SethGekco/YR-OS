@@ -330,6 +330,19 @@ template int VectorClass<int>::GetItemIndex(int const *) const;
 template VectorClass<unsigned char>::~VectorClass();
 // gamemd 0x74C0E0 VectorClass<unsigned char>::Clear()
 template void VectorClass<unsigned char>::Clear();
+// The rest of its vtable (0x7F65F4, wave 24a), the same bodies as bool's
+// (ledger/vectors.tsv: references 0x50F9A0, 0x50F9E0, 0x50FAC0, 0x50E730,
+// 0x50E750).
+// gamemd 0x74BFF0 VectorClass<unsigned char>::operator==(VectorClass<unsigned char> const &) const
+template bool VectorClass<unsigned char>::operator==(VectorClass<unsigned char> const &) const;
+// gamemd 0x74C030 VectorClass<unsigned char>::SetCapacity(int, unsigned char *)
+template bool VectorClass<unsigned char>::SetCapacity(int, unsigned char *);
+// gamemd 0x74C110 VectorClass<unsigned char>::FindItemIndex(unsigned char const &) const
+template int VectorClass<unsigned char>::FindItemIndex(unsigned char const &) const;
+// gamemd 0x74C150 VectorClass<unsigned char>::GetItemIndex(unsigned char const *) const
+template int VectorClass<unsigned char>::GetItemIndex(unsigned char const *) const;
+// gamemd 0x74BF90 VectorClass<unsigned char>::GetItem(int) const
+template unsigned char VectorClass<unsigned char>::GetItem(int) const;
 
 // The vector functions the executable holds for unsigned char *: each is a
 // template body of runtime/vectorclass.h again (tools/vectors.py compared its

@@ -298,10 +298,11 @@ int WOL::Create_Objects(void * instance)
 	if (Chat == nullptr) {
 		return Fail("TXT_APIMISSING", 0x23DC); // 0x84A930
 	}
-	// The executable's operator new may answer null (the sink then null
-	// and not counted). MERGE: `new ChatEventSinkObject()` once the chat
-	// sink has all its event slots (the seam makes it meanwhile).
-	void * const chatSink = Seam::New_Chat_Event_Sink(); // 0x7C8E17; 0x7A41A0, vtable 0x7F76B4, SinkModuleLocks + 1
+	// Operator new of 0x20 bytes (0x7853FA), CChatEventSink's constructor,
+	// the CComObject vtable and SinkModuleLocks one more, inline. The
+	// executable's operator new may answer null (the sink then null and
+	// not counted); the C++ one does not. The interface is at offset 0.
+	void * const chatSink = static_cast<IChatEvent *>(new ChatEventSinkObject()); // 0x7C8E17; 0x7A41A0, vtable 0x7F76B4
 	ChatSink = static_cast<ChatEventSinkObject *>(static_cast<IChatEvent *>(chatSink)); // 0xB778F8
 	long result = Connect(Chat, chatSink, IID_IChatEvent, &ChatCookie); // the IChatEvent at offset 0 (0x7F769C); 0x7F7550
 	if (Chat == nullptr || result != 0) {
@@ -311,7 +312,7 @@ int WOL::Create_Objects(void * instance)
 	if (NetUtil == nullptr) {
 		return Fail("TXT_APIMISSING", 0x23EC);
 	}
-	void * const netUtilSink = Seam::New_NetUtil_Event_Sink(); // 0x7A2FC0, vtable 0x7F766C; MERGE as above
+	void * const netUtilSink = static_cast<INetUtilEvent *>(new NetUtilEventSinkObject()); // 0x7854D8; 0x7A2FC0, vtable 0x7F766C
 	NetUtilSink = static_cast<NetUtilEventSinkObject *>(static_cast<INetUtilEvent *>(netUtilSink)); // 0xB736EC
 	result = Connect(NetUtil, netUtilSink, IID_INetUtilEvent, &NetUtilCookie); // 0x7F7654 offset 0; 0x7F7590
 	if (NetUtil == nullptr || result != 0) {

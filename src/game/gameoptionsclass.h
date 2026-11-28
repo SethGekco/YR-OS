@@ -61,7 +61,9 @@ public:
 
 	// How many frames one step of an animation of `rate` lasts at the
 	// current game speed: 0 for rate 0, the table at 0x832D0C for rates 1
-	// to 4, and rate * 8 / (GameSpeed + 1) above.
+	// to 4 (unchecked: a negative rate or a game speed outside 0 to 7 reads
+	// the data around it; see FIX anim-speed-index), and rate * 8 /
+	// (GameSpeed + 1) above.
 	int GetAnimSpeed(int rate) const;
 
 	// (?) The campaign movie `name` (a file name without extension) counts
@@ -149,10 +151,34 @@ public:
 	bool Run_Keyboard_Dialog();
 
 	// (?) The keyboard dialog's procedure (0x5FB320, a __stdcall DLGPROC the
-	// ledger does not list): not converted, a pending call without a
-	// marker.
+	// ledger does not list; converted in wave 24d without a marker).
+	// StandardWndProc first, its answer when not 0; the answer word
+	// Run_Keyboard_Dialog waits on is the dialog's DWL_USER. 0x497 fills
+	// the categories (0x467: the combo 0x4C7 refilled from
+	// CommandClass::Array's UICategory, the first chosen,
+	// LastKeyboardCategory -1, then 0x464). 0x464: unless the category is
+	// LastKeyboardCategory, the commands of it (UICategory equal without
+	// case) listed in 0x4C8 with their UIName and the command as item
+	// data, the texts 0x4CB, 0x63C and 0x63B emptied (LB_SETCURSEL sent to
+	// 0x63B, quirk kept) and 0x465. 0x465: the selected command's
+	// UIDescription (0x4CB) and the name of its key in Hotkeys (0x63C,
+	// GetKeyboardKeyString of the hot key word), the hot key control
+	// cleared. 0x466: the hot key control's key (HOTKEYF_EXT: none) given
+	// to the selected command unless KeyMapChecks refuses it
+	// (Error:CannotMap, Error:CannotRemap in 0x63D): its old key and the
+	// key's old command let go, the pair added (a key of 0 only unbinds).
+	// WM_COMMAND: cancel (2) reads the saved keys and answers 2; 0x4C7 and
+	// 0x4C8 the selections; 0x4CD's change shows the key's command
+	// (0x63B); 0x4CF assigns; 0x4D0 deletes KEYBOARDMD.INI and reads the
+	// keys; 0x686 writes every pair to KeyboardMD.ini ([Hotkey] name=key)
+	// and answers 1. Commands answer 1, other messages 0. Named by
+	// behavior.
 	static std::intptr_t Keyboard_Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam,
 		std::intptr_t lParam);
+
+	// (?) The category the keyboard dialog lists (its combo's selection
+	// when it last listed one; -1 to list again). Named by behavior.
+	static int LastKeyboardCategory; // 0x832D8C
 
 	// (?) The campaign movies the player may watch again added to the list
 	// box `listBox` (the shell's movie dialog): the intro

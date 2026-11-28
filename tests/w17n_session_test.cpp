@@ -391,7 +391,7 @@ void TestSettings()
 	session.InitStrings.AddItem(atz);
 	session.InitStrings.AddItem(atf);
 	PhoneEntryType home;
-	std::strcpy(home.Name, "Home");
+	std::memcpy(home.Name, "Home", sizeof "Home"); // narrow bytes in the wide name, as Write_Settings prints them
 	std::strcpy(home.Number, "555-1234");
 	home.Settings.Port = 0x3F8;
 	home.Settings.IRQ = 4;
@@ -402,7 +402,7 @@ void TestSettings()
 	home.Settings.CallWaitStringIndex = 3;
 	std::strcpy(home.Settings.CallWaitString, "*70");
 	PhoneEntryType work;
-	std::strcpy(work.Name, "Work");
+	std::memcpy(work.Name, "Work", sizeof "Work"); // narrow bytes in the wide name, as Write_Settings prints them
 	std::strcpy(work.Number, "9");
 	work.Settings.DialMethod = 5; // no letter
 	session.PhoneBook.AddItem(&home);

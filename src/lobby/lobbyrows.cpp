@@ -6,7 +6,6 @@
 #include "game/globals.h"
 #include "mapseed/rmgcells.h"
 #include "mpgamemode/mpgamemodeclass.h"
-#include "pending/seams_dialogs.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
@@ -27,6 +26,7 @@
 #include "ui/ui.h"
 #include "ui/wwmessagebox.h"
 #include "wol/channelusers.h"
+#include "wol/setupprocs.h"
 
 #include <cstdio>
 #include <cstring>
@@ -844,7 +844,7 @@ bool NetShare::Accept_Map_Choice(void * window)
 		inUse = LobbyRowsInUse(rows, computers, observers); // 0x5DB650
 		break;
 	case 4:
-		inUse = Seam::WOL_Rows_In_Use(rows, computers, observers); // 0x7A2800
+		inUse = WOL::Rows_In_Use(rows, computers, observers); // 0x7A2800
 		break;
 	case 5:
 		inUse = SkirmishDialog::Any_Computer_From(rows); // 0x6ACCA0

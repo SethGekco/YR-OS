@@ -55,9 +55,8 @@ namespace Seam {
 // The network game's leaving (0x648350) is converted in wave 23b:
 // NetQueue::Wait_To_Exit_Game (event/exitwait.h).
 
-// (?) The credits (0x4C3E30; it reads CREDITSMD.TXT, Egos.CPP in the
-// executable's paths). Named after the Tiberian Sun function.
-void Show_Who_Was_Responsible();
+// The credits (0x4C3E30): closed in wave 24a; ::Show_Who_Was_Responsible
+// (ego/credits.h) is called directly.
 
 // (?) The campaign's map selection (0x5ADD10, a thiscall on the
 // scenario): the next mission's name, null when none was had (a message
@@ -77,10 +76,8 @@ char const * Next_Mission(ScenarioClass * scenario, char const * name);
 // mpgamemode/mpscore.h, static): a plain call now.
 void MPScore_Presentation(MPScore * score);
 
-// (?) The campaign score screen (0x6C8E80, a thiscall on an object of no
-// fields the constructor 0x6C8E70, mov eax, ecx, makes on the caller's
-// stack). Named by behavior.
-void Score_Presentation(void * score);
+// The campaign score screen (0x6C8E80) is converted (wave 24a,
+// ScoreClass::Presentation, score/scoreclass.h): no longer a seam.
 
 // The start-up (0x52BA60 Game::Init_Game; wave 23a, game/initgame.cpp).
 

@@ -4,6 +4,7 @@
 
 #include "runtime/crc.h"
 
+// gamemd 0x40F490 WarheadTypeClass::Array initializer (?)
 DynamicVectorClass<WarheadTypeClass *> WarheadTypeClass::Array; // 0x8874C0
 
 #include "object/pointerexpirednotification.h"
@@ -448,6 +449,8 @@ long WarheadTypeClass::Load(IStream * stream)
 	// debris lists' (0x75E690, 0x75E6A0, which keep the image), then the
 	// four vtable words.
 	ConstructNoInit();
+	SavedLists::Keep(DebrisTypes);    // 0x75E690
+	SavedLists::Keep(DebrisMaximums); // 0x75E6A0
 	// AnimList is made again unconditionally (the same constructor once
 	// more), then read back.
 	SavedLists::Reader reader(stream);
@@ -466,6 +469,25 @@ long WarheadTypeClass::Load(IStream * stream)
 	}
 	swizzle.Swizzle(reinterpret_cast<void **>(&Particle)); // +0x140
 	return 0;
+}
+
+// gamemd 0x75E440 WarheadTypeClass::PointerExpired(AbstractClass *, bool)
+void WarheadTypeClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed;
+	if (object == static_cast<AbstractClass *>(static_cast<void *>(Particle))) { // +0x140, a plain compare of the words
+		Particle = nullptr;
+	}
+	// The pointer itself is looked for (the list's FindItemIndex, slot 4,
+	// compares the words); RemoveItem's steps in line.
+	int index = AnimList.FindItemIndex(static_cast<AnimTypeClass *>(static_cast<void *>(object))); // +0x104
+	if (index != -1 && index < AnimList.Count) { // +0x114
+		--AnimList.Count;
+		while (index < AnimList.Count) {
+			AnimList.Items[index] = AnimList.Items[index + 1]; // +0x108
+			++index;
+		}
+	}
 }
 
 // gamemd 0x75E2C0 WarheadTypeClass::Save(IStream *, BOOL)

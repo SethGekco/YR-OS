@@ -403,7 +403,11 @@ void TestStorm()
 	tape.Rewind();
 	LightningStorm::Load(&tape);
 	SwizzleManagerClass::Instance.Here_I_Am(static_cast<long>(reinterpret_cast<std::uintptr_t>(Dummies[6])), Dummies[6]);
-	Announce(Dummies[2]);
+	// Every object the load asks for announced (an id nobody announces
+	// would fault in the executable's ResolvePointers).
+	for (int i : {0, 1, 2, 3, 4}) {
+		Announce(Dummies[i]);
+	}
 	SwizzleManagerClass::Instance.Reset();
 	Check("storm load: the first entry swizzled, the appended one left as its id",
 		LightningStorm::CloudsPresent.Count == 2 && LightningStorm::CloudsPresent.Items[0] == Dummy<AnimClass const>(6)
@@ -508,6 +512,10 @@ void TestGlobals(HouseClass & player)
 	Unsorted::CurrentFrame = 5;
 	Check("globals load: a failure answered", Game::Load_Globals(&tape) == E_FAIL_ && Unsorted::CurrentFrame == 5
 		&& tape.Reads == 3);
+	// The two pointers read before the failure announced (an id nobody
+	// announces would fault in the executable's ResolvePointers).
+	Announce(Dummies[0]);
+	Announce(&player);
 	SwizzleManagerClass::Instance.Reset();
 	// The last read failing: its HRESULT.
 	tape.Rewind();
@@ -516,6 +524,10 @@ void TestGlobals(HouseClass & player)
 	ObjectClass::CurrentObjects.Clear();
 	LogicClass::LogicTags.Clear();
 	Check("globals load: a short last read (S_FALSE) still 0", Game::Load_Globals(&tape) == 0);
+	Announce(Dummies[0]);
+	Announce(&player);
+	Announce(Dummies[1]);
+	Announce(Dummies[2]);
 	SwizzleManagerClass::Instance.Reset();
 
 	Game::ScenarioParticleSystem = nullptr;

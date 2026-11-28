@@ -39,6 +39,7 @@ unsigned short PixelOf(ColorStruct const & color)
 DynamicVectorClass<IsometricTileTypeClass *> IsometricTileTypeClass::Array;
 
 // Made by the static initializer 0x543E70 (an empty list, increment 10).
+// gamemd 0x543E70 IsometricTileTypeClass::TileInserts initializer (?)
 DynamicVectorClass<IsometricTileTypeClass::TileInsertType *> IsometricTileTypeClass::TileInserts;
 
 #include "object/pointerexpirednotification.h"

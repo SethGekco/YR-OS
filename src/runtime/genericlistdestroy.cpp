@@ -3,6 +3,9 @@
 #include "runtime/genericlist.h"
 
 // gamemd 0x40E390 GenericNode::~GenericNode() (deleting)
+// gamemd 0x52AE20 GenericNode::~GenericNode() (deleting)
+// (0x52AE20 is a second copy of the same body, called from its own
+// vtable users.)
 GenericNode::~GenericNode()
 {
 	// The vtable 0x7E1B0C set; the original tests the node's own address
@@ -16,6 +19,8 @@ GenericNode::~GenericNode()
 }
 
 // gamemd 0x40E3E0 GenericList::~GenericList() (deleting)
+// gamemd 0x5B46E0 GenericList::~GenericList() (deleting)
+// (0x5B46E0 is a second copy of the same body.)
 GenericList::~GenericList()
 {
 	// The vtable 0x7E1B04 set; then each node after FirstNode (+0x08) that

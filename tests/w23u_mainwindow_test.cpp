@@ -296,7 +296,7 @@ void * OnCursor(void * instance, unsigned id)
 
 unsigned short OnRegisterClass(Platform::WindowClass const * c)
 {
-	bool const procedure = c->Procedure == MainWindow::ProcedureAddress;
+	bool const procedure = c->Procedure == reinterpret_cast<std::uintptr_t>(&MainWindow::Main_Window_Procedure);
 	Log.push_back("class " + std::to_string(c->Style) + (procedure ? " proc" : " ?") + " " + std::to_string(c->ClassExtra)
 		+ " " + std::to_string(c->WindowExtra) + " " + Number(c->Instance) + " " + Number(c->Icon) + " "
 		+ Number(c->Cursor) + " " + Number(c->Background) + " " + (c->MenuName == nullptr ? "nomenu" : c->MenuName) + " "

@@ -55,6 +55,12 @@ public:
 	// count and 4 bytes per entry, the write answers not looked at. 0.
 	long Save(IStream * stream, int clearDirty) override;
 
+	// Slot 10 (+0x28): `object` going away: Particle forgotten when it is
+	// that, and the first entry of AnimList that is it taken out (the
+	// list's FindItemIndex, slot 4; the later entries move down one).
+	// AbstractTypeClass's handling is not called, nor is `removed` read.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
 	// The saved image of the fields from +0x98 (see
 	// AbstractClass::Pack_Image): the pointers as their 32-bit ids, the
 	// lists and gaps zero.

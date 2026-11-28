@@ -373,7 +373,8 @@ void TestShadows()
 	cell.DrawTileExtra(&where, &clip);
 	Check("no slope sets: tile 5 is the seventh of the first", spy.Count() == 1);
 
-	// Not in a slope set: a ShadowCaster set's entry, every one empty.
+	// Not in a slope set: a ShadowCaster set's entry, entry 10 (an empty
+	// one; the table's shadows are seen in tests/w24a_isotile_test.cpp).
 	caster.ArrayIndex = 20;
 	IsometricTileTypeClass::ShadowCasterSets[0] = 10;
 	cell.SubTileIndex = 0;

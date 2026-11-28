@@ -30,6 +30,7 @@ VoxelCachePool::~VoxelCachePool()
 	}
 }
 
+// gamemd 0x40F270 VoxelCachePool::Instance initializer (?)
 VoxelCachePool VoxelCachePool::Instance(0x3D0900); // 0x887460; the initializer 0x40F270
 
 unsigned char * VoxelCachePool::GetBuffer() const

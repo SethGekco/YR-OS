@@ -59,6 +59,18 @@ void Reset(DynamicVectorClass<T> & list)
 	list.CapacityIncrement = 10;
 }
 
+// A list's no-init constructor over the loaded image (TypeList(NoInit),
+// WarheadTypeClass::Load's two debris lists): only the vtable word is
+// written and the image is kept, so nothing is done here (the C++ list's
+// vtable is its own). Each is 11 bytes with its own vtable:
+// gamemd 0x75E690 TypeList<VoxelAnimTypeClass const *>::TypeList(NoInit)
+// gamemd 0x75E6A0 TypeList<int>::TypeList(NoInit)
+template<class T>
+void Keep(DynamicVectorClass<T> & list)
+{
+	(void)list;
+}
+
 // A list made again over a list the same Load has already read back
 // (TechnoTypeClass's no-init constructor on its two particle system
 // lists): the entries are dropped, not freed, as in the executable, since

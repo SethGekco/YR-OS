@@ -162,6 +162,67 @@ void WOL::Request_Match_Pings()
 	}
 }
 
+// gamemd 0x7A1330 WOL::Send_Ping_List() (?)
+void WOL::Send_Ping_List()
+{
+	TUser found; // zeroed (0x1B words), kept across names
+	int sent = 0;
+	if (GamePhase != 0) { // 0xB77E28
+		return;
+	}
+	Wstring pings("Pings "); // 0x84D3AC; 0x7B4630
+	Debug::Log("Sending ping list, pending list is %d long\n", PendingPings.Count); // 0x84D380
+	while (PendingPings.Count != 0) { // 0xB76970
+		Wstring name; // 0x7B4620
+		int const last = PendingPings.Count - 1;
+		if (last >= 0 && last < PendingPings.Count) {
+			name = PendingPings.Items[last]; // 0x7B4940
+			PendingPings.Remove(last); // inline: destroyed (0x7AD330), memmove, shrunk at a third (0x7AE730)
+		}
+		Debug::Log("Removed %s from ping pending list\n", name.PeekBuffer()); // 0x84D35C
+		int index = -1;
+		{
+			Wstring copy(name.PeekBuffer()); // 0x7B4630
+			for (int i = 0; i < Users.Count; ++i) { // 0xB77900
+				if (Game_stricmp(copy.PeekBuffer(), Users.Items[i].name) == 0) { // 0x7B5440; +0x24; 0x7C8D20
+					index = i;
+					break;
+				}
+			}
+		} // 0x7B46F0
+		if (index == -1) {
+			Debug::Log("%s not found in info\n", name.PeekBuffer()); // 0x84D254
+			continue;
+		}
+		found = Users.Items[index]; // the 0x1B words copied
+		unsigned const address = found.ipaddr; // +0x18
+		if (address == 0) {
+			Debug::Log("%s ipaddr is zero\n", name.PeekBuffer()); // 0x84D26C
+			continue;
+		}
+		int average = -1;
+		NetUtil->GetAvgPing(address, &average); // 0xAC1170, slot +0x20
+		if (average == -1) {
+			Debug::Log("Error measuring %s/'s ping\n", name.PeekBuffer()); // 0x84D32C
+			continue;
+		}
+		Debug::Log("%s avg ping is %d\n", name.PeekBuffer(), average); // 0x84D348
+		Wstring const separator(";"); // 0x81C8FC
+		Wstring number;
+		number.FromInteger(average); // 0x7B6290 (into the unconstructed temporary)
+		Wstring const comma(","); // 0x817F70
+		pings += name + comma + number + separator; // 0x7B4ED0 three times; 0x7B4CD0
+		++sent;
+	}
+	PendingPingsAnswered = 0; // 0xB736F4
+	if (sent > 0 && Users.Count > 0) {
+		if (TUser * const server = First_Flagged_User()) { // inline; 0xB777B0
+			Chat->RequestPrivateMessage(server, const_cast<char *>(pings.PeekBuffer())); // 0xAC116C, slot +0x30
+			Debug::Log("Sending ping list : %s\n", pings.PeekBuffer()); // 0x84D314
+		}
+	}
+}
+
 // gamemd 0x7A0690 WOL::Request_Match() (?)
 bool WOL::Request_Match()
 {

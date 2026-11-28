@@ -1035,7 +1035,8 @@ void SessionClass::Write_Settings_To(CCINIClass & ini) const
 		// wsprintfA into 128 bytes (0x83F384). Deliberate: cut at the
 		// buffer's end (wsprintfA writes up to 1,024).
 		char value[0x80];
-		std::snprintf(value, sizeof(value), "%s|%s|%x|%d|%d|%d|%d|%s|%d|%d|%s", entry->Name, entry->Number,
+		std::snprintf(value, sizeof(value), "%s|%s|%x|%d|%d|%d|%d|%s|%d|%d|%s",
+			reinterpret_cast<char const *>(entry->Name), entry->Number, // the wide name's bytes as narrow (quirk kept)
 			static_cast<unsigned>(phone.Port), phone.IRQ, phone.Baud, phone.Compression, phone.ErrorCorrection,
 			Dial_Method_Name(phone.DialMethod), phone.InitStringIndex, phone.CallWaitStringIndex,
 			phone.CallWaitString);

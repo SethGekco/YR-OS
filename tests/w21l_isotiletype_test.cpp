@@ -26,7 +26,9 @@ void TestSpawn(World & world)
 	IsometricTileTypeClass * const type = new IsometricTileTypeClass(typeIndex, 0, 0, "W21LSPAWN", false);
 	int const before = IsometricTileClass::Array.Count;
 
-	// A tile of the type's own index at the cell's centre, on the map; the
+	// A tile of the type's own index at the cell's centre, out of limbo
+	// but not on the map (the type has no picture: the tile's Mark,
+	// 0x543330 since wave 24a, refuses and keeps the tile); the
 	// owner is not asked.
 	CellStruct cell{5, 6};
 	bool const spawned = type->SpawnAtMapCoords(&cell, nullptr);
@@ -37,7 +39,7 @@ void TestSpawn(World & world)
 		Check("spawn: the type", tile->Type == type);
 		Check("spawn: at the cell's centre", tile->Location.X == 5 * 256 + 128
 			&& tile->Location.Y == 6 * 256 + 128 && tile->Location.Z == 0);
-		Check("spawn: out of limbo, on the map", !tile->InLimbo && tile->IsOnMap);
+		Check("spawn: out of limbo, not on the map (no picture)", !tile->InLimbo && !tile->IsOnMap);
 	}
 
 	// The zero cell: a tile all the same, left in limbo.

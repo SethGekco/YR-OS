@@ -158,6 +158,10 @@ int main()
 	SuperClass bare{};
 	Check("load without an animation: 0, not listed", bare.Load(&plain) == 0 && bare.Animation == nullptr
 		&& !Listed(&bare));
+	// Its type and owner announced again (an id nobody announces would
+	// fault in the executable's ResolvePointers).
+	SwizzleManagerClass::Instance.Here_I_Am(0x1100, type);
+	SwizzleManagerClass::Instance.Here_I_Am(0x2200, house);
 	SwizzleManagerClass::Instance.Reset();
 	bare.Type = nullptr;
 	bare.Owner = nullptr;

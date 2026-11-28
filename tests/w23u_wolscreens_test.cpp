@@ -3,8 +3,8 @@
 // player's information screen. Expected values by hand from
 // src/wol/wolscreens.cpp and the pseudocode (re/decomp/functions). The
 // dialogs run on the stage of tests/w23d_stage.h; its dialog maker sends
-// WM_INITDIALOG as CreateDialogIndirectParam does, so the procedures'
-// seams see the control; the dialog loops idle through
+// WM_INITDIALOG as CreateDialogIndirectParam does, so the procedures
+// keep their controls; the dialog loops idle through
 // CallBackProbe::Probe in the lobby. The dialog frame is drawn on a
 // counting surface (as tests/w23w_buddy_test.cpp's).
 #include "w19l_callbackprobe.h"
@@ -22,7 +22,6 @@
 #include "platform/registry.h"
 #include "platform/window.h"
 #include "rules/rulesclass.h"
-#include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -35,6 +34,7 @@
 #include "wol/ladders.h"
 #include "wol/wolscreens.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -90,16 +90,8 @@ void Frame_Setup()
 	DSurface::Hidden = Hidden;
 }
 
-// The screens' dialog procedures (pending seams): each WM_INITDIALOG
-// keeps the control; the next message pump round ends it, the screen's
-// choice (unknown_0C) set first.
-struct Seen
-{
-	unsigned Address;
-	unsigned Message;
-};
-std::vector<Seen> SeamCalls;
-OwnerDraw::DialogControl * SeamControl = nullptr;
+// The dialogs are made as CreateDialogIndirectParam makes them: the
+// procedure gets WM_INITDIALOG with the init data at once.
 int NextKind = 0;
 void * (*StageCreate)(void *, void const *, void *, Platform::DialogProc, std::intptr_t) = nullptr;
 
@@ -111,22 +103,31 @@ void * Create_And_Init(void * instance, void const * dialogTemplate, void * pare
 	return window;
 }
 
-std::intptr_t Seam(unsigned address, unsigned message, std::intptr_t lParam)
+// The online menus' procedures (converted in wave 24w) are pressed
+// instead: the button of the screen NextKind, once. The information
+// screen's (converted in wave 24w too): back (0x686, the menu) for
+// NextKind 0, else the buddy list (0x687: unknown_0C 5, unknown_10 6).
+int Menu_Button(int kind)
 {
-	SeamCalls.push_back(Seen{address, message});
-	if (message == 0x110 && lParam != 0) {
-		std::memcpy(&SeamControl, reinterpret_cast<char const *>(lParam) + 4, sizeof(SeamControl));
-	}
-	return 0;
+	static int const buttons[] = {0x686, 0x6E0, 0x771, 0x6E3, 0x6E1, 0x6E2, 0x6E4};
+	return buttons[kind];
 }
+bool MenuPressed = false;
 
 void Install_Stage()
 {
+	MenuPressed = false;
 	W23dStage::Install([](int) {
-		if (SeamControl != nullptr && !SeamControl->IsDone()) {
-			SessionClass::Instance.unknown_0C = NextKind;
-			SeamControl->End(W23dStage::Top(), 1);
-			SeamControl = nullptr;
+		if (MenuPressed || W23dStage::Opened.empty()) {
+			return;
+		}
+		unsigned const top = W23dStage::Opened.back().Template;
+		if (top == 0x10E || top == 0x11C) {
+			MenuPressed = true;
+			W23dStage::Press(Menu_Button(NextKind));
+		} else if (top == 0x114) {
+			MenuPressed = true;
+			W23dStage::Press(NextKind == 0 ? 0x686 : 0x687);
 		}
 	});
 	StageCreate = Platform::CreateDialogIndirectHandler;
@@ -152,11 +153,6 @@ void Set_Options(unsigned options)
 void TestOnlineMenu()
 {
 	SessionClass & session = SessionClass::Instance;
-	Pending::Handler menu(0x7988C0, [](void *, unsigned message, std::uintptr_t, std::intptr_t lParam) -> std::intptr_t {
-		return Seam(0x7988C0, message, lParam);
-	});
-	Pending::Handler alternative(0x7983E0, [](void *, unsigned message, std::uintptr_t, std::intptr_t lParam)
-		-> std::intptr_t { return Seam(0x7983E0, message, lParam); });
 	W21w::NetUtil netUtil;
 	std::strcpy(WOL::LadderHost, "ladder");
 	WOL::LadderPort = 4005;
@@ -170,10 +166,12 @@ void TestOnlineMenu()
 	int const fills = Hidden->Fills;
 	Check("menu: another screen chosen: true", WOL::Run_Online_Menu());
 	Check("menu: the frame drawn", Hidden->Fills == fills + 1);
+	// The first picture put in a control measures the scale once (a dialog
+	// 0xC6 the stage does not make: a null window destroyed too).
 	Check("menu: the dialog 0x10E", Templates() == std::vector<unsigned>{0x10E}
-		&& W23dStage::Opened[0].Proc == &WOL::Selection_Proc && W23dStage::Destroyed.size() == 1);
-	Check("menu: through its seam with the control", !SeamCalls.empty() && SeamCalls[0].Address == 0x7988C0
-		&& SeamCalls[0].Message == 0x110);
+		&& W23dStage::Opened[0].Proc == &WOL::Selection_Proc
+		&& std::count(W23dStage::Destroyed.begin(), W23dStage::Destroyed.end(), W23dStage::Top()) == 1);
+	Check("menu: its button 0x6E1 chose the chat lobby (4)", session.unknown_0C == 4);
 	Check("menu: the player's ladder asked", netUtil.LadderLists == std::vector<std::string>{"ladder:4005 neo 10496 -1 0 0"}
 		&& netUtil.Highscores == std::vector<std::string>{"ladder:4005 neo 10496"});
 	W23dStage::Remove();
@@ -181,12 +179,10 @@ void TestOnlineMenu()
 	// Bit 1 set: the menu 0x11C; none chosen: false.
 	Set_Options(2);
 	Install_Stage();
-	SeamCalls.clear();
 	NextKind = 0;
 	Check("menu: none chosen: false", !WOL::Run_Online_Menu());
 	Check("menu: bit 1: the dialog 0x11C", Templates() == std::vector<unsigned>{0x11C}
-		&& W23dStage::Opened[0].Proc == &WOL::Selection_Proc_Alt && !SeamCalls.empty()
-		&& SeamCalls[0].Address == 0x7983E0 && netUtil.LadderLists.size() == 2);
+		&& W23dStage::Opened[0].Proc == &WOL::Selection_Proc_Alt && netUtil.LadderLists.size() == 2);
 	W23dStage::Remove();
 
 	// Other bits do not count; no nick: no ladder asked.
@@ -208,7 +204,6 @@ void TestOnlineMenu()
 	Platform::Registry_Clear();
 	InitialValues::g_b73e40 = Wstring("");
 	session.unknown_0C = 0;
-	SeamCalls.clear();
 }
 
 // The chat object asked for the server list.
@@ -260,7 +255,6 @@ int Run(std::vector<unsigned> waits)
 	UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xC4)), &Quiet_Proc, 0);
 	Waits.assign(waits.begin(), waits.end());
 	WaitTexts.clear();
-	SeamCalls.clear();
 	return WOL::Run_Information();
 }
 
@@ -268,8 +262,6 @@ int Run(std::vector<unsigned> waits)
 void TestInformation()
 {
 	SessionClass & session = SessionClass::Instance;
-	Pending::Handler information(0x799080, [](void *, unsigned message, std::uintptr_t, std::intptr_t lParam)
-		-> std::intptr_t { return Seam(0x799080, message, lParam); });
 	ListChat chat;
 	W21w::NetUtil netUtil;
 	std::strcpy(WOL::LadderHost, "ladder");
@@ -297,9 +289,10 @@ void TestInformation()
 
 	NextKind = 6;
 	Check("information: the list and the message: the screen, 1", Run({1, 9}) == 1);
-	Check("information: the dialog 0x114 through its seam", Templates() == std::vector<unsigned>({0xC4, 0x114})
-		&& W23dStage::Opened[1].Proc == &WOL::Information_Proc && !SeamCalls.empty()
-		&& SeamCalls[0].Address == 0x799080 && SeamCalls[0].Message == 0x110);
+	Check("information: the dialog 0x114", Templates() == std::vector<unsigned>({0xC4, 0x114})
+		&& W23dStage::Opened[1].Proc == &WOL::Information_Proc);
+	Check("information: its button 0x687 chose the buddy list (5, back to 6)", session.unknown_0C == 5
+		&& session.unknown_10 == 6);
 	Check("information: the player's ladder asked", netUtil.LadderLists == std::vector<std::string>{"ladder:4005 neo 10496 -1 0 0"}
 		&& netUtil.Highscores == std::vector<std::string>{"ladder:4005 neo 10496"});
 	W23dStage::Remove();

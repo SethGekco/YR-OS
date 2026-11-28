@@ -23,6 +23,7 @@
 #include "fakes.h"
 
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/matrix3d.h"
@@ -144,12 +145,15 @@ void AnimSpeed()
 	Check("rate 5 at speed 2 is 13", options.GetAnimSpeed(5) == 13);
 	options.GameSpeed = 6;
 	Check("rate 100 at speed 6 is 114", options.GetAnimSpeed(100) == 114);
-	// Outside the table (the documented change): 0.
+	// Outside the table the executable reads its data around it unchecked
+	// (the default build; FIX anim-speed-index answers 0): speed 8 at rate 1
+	// is the word at 0x832D2C (the next row's 3), rate -1 at speed 3 the
+	// word at 0x832CD8 (2); both read from re/gamemd-spawn.exe (objdump -s).
 	options.GameSpeed = 8;
-	Check("speed 8, rate 1", options.GetAnimSpeed(1) == 0);
+	Check("speed 8, rate 1", options.GetAnimSpeed(1) == (Fixes::Enabled ? 0 : 3));
 	Check("speed 8, rate 9 still divides", options.GetAnimSpeed(9) == 8);
 	options.GameSpeed = 3;
-	Check("negative rate", options.GetAnimSpeed(-1) == 0);
+	Check("negative rate", options.GetAnimSpeed(-1) == (Fixes::Enabled ? 0 : 2));
 	// DetailLevel is the constructor's 2 (0x5FA350), untouched.
 	Check("the options are not written", options.GameSpeed == 3 && options.DetailLevel == 2);
 }

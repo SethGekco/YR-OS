@@ -7,6 +7,7 @@
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
 
+// gamemd 0x71A3D0 TemporalClass::Array initializer (?)
 DynamicVectorClass<TemporalClass *> TemporalClass::Array;
 
 // gamemd 0x71A4E0 TemporalClass::TemporalClass(TechnoClass*)

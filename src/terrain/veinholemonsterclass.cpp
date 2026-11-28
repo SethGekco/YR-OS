@@ -2,6 +2,7 @@
 
 #include "types/technotypeclass.h"
 
+// gamemd 0x74C380 VeinholeMonsterClass::Array initializer (?)
 DynamicVectorClass<VeinholeMonsterClass *> VeinholeMonsterClass::Array;
 VeinholeMonsterClass **& VeinholeMonsterClass::ArrayItems = VeinholeMonsterClass::Array.Items;
 int & VeinholeMonsterClass::ArrayCount = VeinholeMonsterClass::Array.Count;

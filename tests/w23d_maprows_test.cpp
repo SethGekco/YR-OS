@@ -4,8 +4,8 @@
 // (Accept_Map_Choice), on the stage of tests/w23d_stage.h with a model of
 // the combo and list boxes. The maps are files of the test's own directory
 // (four and six players); the LAN packets go to the global channel's real
-// queue. The online rows check is the WOL seam 0x7A2800, answered here.
-// Expected values by hand from the disassembly.
+// queue. The online rows check is WOL::Rows_In_Use (0x7A2800, converted in
+// wave 23b), called directly. Expected values by hand from the disassembly.
 // VERIFIES 0x5EC030
 // VERIFIES 0x5EC3A0
 // VERIFIES 0x5E7160

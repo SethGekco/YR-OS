@@ -2,6 +2,7 @@
 // (slots 50 and 53), the command bar's slot count and the Tab key's
 // dialog. The older TabClass members are in sidebarclass.cpp.
 #include "sidebar/sidebarclass.h"
+#include "sidebar/commandbuttonshape.h"
 
 #include "audio/vocclass.h"
 #include "display/displayclass.h"
@@ -46,6 +47,16 @@ void TabClass::DisposeOfArt()
 		}
 		CommandButtonShapes[i] = nullptr;
 	}
+}
+
+// gamemd 0x6CFC80 Free_Command_Button_Shape(int) (?)
+void Free_Command_Button_Shape(int index)
+{
+	if (TabClass::CommandButtonShapeOwned[index]) { // 0xB0CBDC + index
+		::operator delete(TabClass::CommandButtonShapes[index]); // 0xB0C148 + 4 index; 0x7C8B3D
+		TabClass::CommandButtonShapeOwned[index] = false;
+	}
+	TabClass::CommandButtonShapes[index] = nullptr;
 }
 
 // gamemd 0x6D02B0 TabClass::Load_Command_Bar()

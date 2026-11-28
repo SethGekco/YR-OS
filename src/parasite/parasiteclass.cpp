@@ -9,6 +9,7 @@
 #include "trigger/triggerimage.h"
 #include "types/technotypeclass.h"
 
+// gamemd 0x629190 ParasiteClass::Array initializer (?)
 DynamicVectorClass<ParasiteClass *> ParasiteClass::Array;
 
 // gamemd 0x6292B0 ParasiteClass::ParasiteClass(FootClass*)

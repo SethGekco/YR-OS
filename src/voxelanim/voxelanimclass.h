@@ -15,11 +15,10 @@ class VoxelAnimTypeClass;
 // is ObjectClass's 122 slots with thirteen entries of its own: 3, 5, 6, 8,
 // 11, 12, 13, 23, 30, 34, 65, 66 and 69.
 //
-// Not converted: Load (slot 5, 0x74A970; AbstractClass's answer 0
-// meanwhile) and DrawIt (slot 69, 0x749B70), pure below. Update (slot 23)
+// Not converted: DrawIt (slot 69, 0x749B70), pure below. Update (slot 23)
 // has its body since wave 11b but stays pure too, so the class stays
 // abstract (GameNew answers null) until DrawIt exists: other ranges'
-// tests count on that.
+// tests count on that. (Load, slot 5, since wave 24a.)
 class VoxelAnimClass : public ObjectClass
 {
 public:
@@ -78,6 +77,13 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {0E272DC1-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14): ObjectClass's part (ObjectClass::Load), whose
+	// failure is the answer; then both sound handles made again over the
+	// loaded image (AudioController's constructor, nothing stopped) and the
+	// type, the attached system and the owner handed to the swizzle
+	// manager. ObjectClass's answer, a success as it was.
+	long Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
 	// nothing else. (No class of the chain packs fields of its own yet:

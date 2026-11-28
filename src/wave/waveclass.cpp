@@ -6,14 +6,19 @@
 #include "layer/logicclass.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "swizzle/swizzlemanagerclass.h"
 #include "tactical/screendirection.h"
 #include "techno/technoclass.h"
+#include "trigger/triggerimage.h"
+#include "types/savedlists.h"
 
 #include <cstdint>
 #include <new>
 
+// gamemd 0x4E67E0 WaveClass::Array initializer (?)
 DynamicVectorClass<WaveClass *> WaveClass::Array; // 0xA8EC38
 
 bool WaveClass::TablesMade = false;               // 0xB725CC
@@ -150,6 +155,62 @@ long WaveClass::GetClassID(ClassID * id) const
 	// The four dwords: 0E272DCD, 11D19C0F, A00009B7, D1AFDD24.
 	*id = ClassID{0x0E272DCDu, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 	return 0;
+}
+
+// gamemd 0x75F650 WaveClass::Load(IStream *)
+long WaveClass::Load(IStream * stream)
+{
+	long result = ObjectClass::Load(stream); // 0x5F5E80
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor over the loaded image: ObjectClass's
+	// (0x5F3B50: nothing to do here), the two point pointers cleared, the
+	// facing made again (FacingClass(), 0x4C91C0, which does not write the
+	// timer's clock word: kept), Cells made again (DynamicVectorClass(0,
+	// null), 0x7632D0: no storage, growth 10. Modelling: the executable
+	// drops the image's stale pointer; here what the object held is freed,
+	// see SavedLists::Reset), then the four vtable words.
+	PointData_Pointer = nullptr;  // +0x14C
+	PointData2_Pointer = nullptr; // +0x1A8
+	int const clock = Facing.RotationTimer.Clock;
+	new (&Facing) FacingClass(); // +0x1D8
+	Facing.RotationTimer.Clock = clock;
+	SavedLists::Reset(Cells); // +0x1F0
+	// The points a magnetron's beam is drawn from, else the sonic ones.
+	PointData_Pointer = Type == WaveType::Magnetron ? MagPoints : SonicPoints; // +0xB0; +0x180, +0x150
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Target)); // 0x6CF240 on 0xB0C110; +0xAC
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Owner));  // +0x1D4
+	// The count, then that many cell pointers (their 32-bit ids), each
+	// appended (AddItem, in line); a failed read is the answer at once.
+	unsigned char word[4] = {};
+	result = stream->Read(word, 4, nullptr); // slot +0x0C
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	int const count = static_cast<int>(TriggerImage::Get32(word, 0));
+	for (int i = 0; i < count; ++i) {
+		unsigned char item[4] = {};
+		result = stream->Read(item, 4, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		Cells.AddItem(TriggerImage::FromId<CellClass>(TriggerImage::Get32(item, 0)));
+	}
+	// Each of the `count` slots to the swizzle manager, whether the list
+	// took that many or not (it takes all of them unless it cannot grow).
+	for (int i = 0; i < count; ++i) {
+		if constexpr (Fixes::Enabled) {
+			// FIX WaveLoadCellBound: the executable swizzles `count` slots
+			// even when the list could not grow to hold them (past its
+			// storage); only the cells it took here.
+			if (i >= Cells.Count) {
+				break;
+			}
+		}
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Cells.Items[i])); // +0x1F4
+	}
+	return result;
 }
 
 // gamemd 0x75F7D0 WaveClass::Save(IStream *, BOOL)

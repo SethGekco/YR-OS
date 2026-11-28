@@ -198,6 +198,20 @@ bool VectorClass<HashObject<HashString, SchemeNode *>>::SetCapacity(int capacity
 template<>
 bool DynamicVectorClass<HashObject<HashString, SchemeNode *>>::SetCapacity(int capacity, HashObject<HashString, SchemeNode *> * items);
 
+// The buckets' comparisons (0x6288A0, 0x628A70, 0x628D80; wave 24d): the
+// templates' with each element compared through the entries' == as the
+// executable compiled it (0x4F4D80, and 0x4F4D90 its negation, not
+// converted here), whose whole body is `jmp $` (EB FE): it never returns,
+// so a comparison of two vectors of the same non-zero capacity and a
+// search over any element hang the game. Declared here, before any use,
+// for the reason above.
+template<>
+bool VectorClass<HashObject<HashString, SchemeNode *>>::operator==(VectorClass<HashObject<HashString, SchemeNode *>> const & other) const;
+template<>
+int VectorClass<HashObject<HashString, SchemeNode *>>::FindItemIndex(HashObject<HashString, SchemeNode *> const & item) const;
+template<>
+int DynamicVectorClass<HashObject<HashString, SchemeNode *>>::FindItemIndex(HashObject<HashString, SchemeNode *> const & item) const;
+
 // (?) The table of the extra palettes' schemes, 0x10 bytes, made by the
 // first function that needs it (Instance stays null before). For every
 // colour of the list and every palette asked for, two schemes are made

@@ -25,6 +25,13 @@ public:
 	struct DistributionObject
 	{
 		DistributionObject() : Weight(0) {}
+		// The element's deleting destructors (the vectors' delete[] of the
+		// block calls them with flag 3): flag 2 frees the block from the
+		// count in front of it with no work on the elements, flag 1 frees
+		// one element; either way the destructor's own body is nothing.
+		// gamemd 0x4E0DE0 DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>::~DistributionObject() (deleting)
+		// gamemd 0x510460 DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>::~DistributionObject() (deleting)
+		// gamemd 0x6F26E0 DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>::~DistributionObject() (deleting)
 		~DistributionObject() {}
 		DistributionObject(DistributionObject const &) = default;
 		DistributionObject & operator=(DistributionObject const &) = default;

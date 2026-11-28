@@ -87,6 +87,23 @@ void Request_Match_Pings();
 // behavior.
 bool Request_Match();
 
+// (?) The match pings' answers sent to the match server (wave 24w):
+// nothing while GamePhase is not 0. Logged ("Sending ping list, ..." with
+// PendingPings' count); then, newest first, each pending name taken from
+// PendingPings ("Removed %s from ping pending list") and looked for in
+// Users without regard to case: not there ("%s not found in info") or
+// with an address of 0 ("%s ipaddr is zero") it is dropped; otherwise its
+// average ping asked of the net-util object (GetAvgPing, -1 first): -1
+// still is "Error measuring %s/'s ping", else ("%s avg ping is %d") the
+// text "name,ping;" appended to "Pings ". The address is that of the last
+// user found (a copy of the record kept across names, zero at the start).
+// PendingPingsAnswered 0; with at least one ping in the text, the text
+// goes to the first flagged user (First_Flagged_User, inline in the
+// executable: FlaggedUser is left the last user tested) as a private
+// message and is logged ("Sending ping list : %s"). Named after the
+// executable's log text.
+void Send_Ping_List();
+
 // Not game functions: the tour campaign's state word (+0x44,
 // Campaign::unknown_44 of wol/wdt.h) that Request_Match reads, read and
 // set (the tests set it through Set_Campaign_State).

@@ -23,8 +23,8 @@ enum class WaveType : int
 // entries of its own: 3, 5, 6, 8, 10, 11, 12, 23, 30, 34, 53, 54 and 69.
 //
 // A minimal declaration: the class's small slots, its constructors and
-// the fields they touch (names and offsets from YRpp). Not converted: Load
-// (slot 5, 0x75F650; AbstractClass's answer 0 meanwhile).
+// the fields they touch (names and offsets from YRpp). Load (slot 5,
+// 0x75F650) since wave 24a.
 class WaveClass : public ObjectClass
 {
 public:
@@ -141,6 +141,16 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {0E272DCD-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14): ObjectClass's part (ObjectClass::Load), whose
+	// failure is the answer; then the no-init constructor's work over the
+	// image (the point pointers cleared, the facing and Cells made again,
+	// Cells empty), the point pointer set again (MagPoints for a
+	// magnetron, else SonicPoints), Target and Owner to the swizzle
+	// manager, the number of cells and each cell's 32-bit id read back
+	// into Cells and handed to the swizzle manager. The last read's
+	// answer; a failed read is the answer at once.
+	long Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save, whose answer is
 	// not looked at), then the number of cells and each cell's pointer,

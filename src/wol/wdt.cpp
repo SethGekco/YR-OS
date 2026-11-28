@@ -7,8 +7,33 @@
 #include "shell/msanim.h"
 
 
+// gamemd 0x7B0110 WOL::CurrentWDTState (the static initializer) (?)
+// RefCountPtr's constructor and the vtable 0x7F70EC; its atexit destructor
+// 0x7B0130 releases it.
 rc_ptr<WDTState> WOL::CurrentWDTState; // 0xB77F58
+// gamemd 0x7B0150 WOL::PreviousWDTState (the static initializer) (?)
+rc_ptr<WDTState> WOL::PreviousWDTState; // 0xB77F70
+// gamemd 0x7B0190 WOL::CurrentCampaign (the static initializer) (?)
+// The same with the vtable 0x7F6F24 (atexit 0x7B01B0).
 rc_ptr<WorldDominationTour::Campaign> WOL::CurrentCampaign; // 0xB77F68
+// gamemd 0x7B01D0 WOL::PreviousCampaign (the static initializer) (?)
+rc_ptr<WorldDominationTour::Campaign> WOL::PreviousCampaign; // 0xB77F78
+// gamemd 0x7B0090 WOL::WDTBlockA (the static initializer) (?)
+// The word zeroed; the atexit function 0x7B00B0 deletes the block.
+WOL::OwnedBlock WOL::WDTBlockA; // 0xB77F54
+// gamemd 0x7B00D0 WOL::WDTBlockB (the static initializer) (?)
+WOL::OwnedBlock WOL::WDTBlockB; // 0xB77F60
+
+// The atexit functions 0x7B00B0 and 0x7B00F0 (not ledger functions): the
+// block deleted (operator delete 0x7C8B3D) when there is one, the word
+// zeroed.
+WOL::OwnedBlock::~OwnedBlock()
+{
+	if (Block != nullptr) {
+		::operator delete(Block);
+		Block = nullptr;
+	}
+}
 WideChar * WOL::WDTTerritoryName = nullptr; // 0xB75E50
 
 // gamemd 0x76F020 rc_ptr<WorldDominationTour::GameOption>::operator->() const (?)
@@ -342,6 +367,7 @@ WorldDominationTour::GameOption::~GameOption()
 	// The vtable store (0x7F7060), then RefCounted's destructor (0x65D660).
 }
 
+// gamemd 0x76FD10 WorldDominationTour::Territory::~Territory()
 // gamemd 0x770020 WorldDominationTour::Territory::~Territory() (deleting)
 WorldDominationTour::Territory::~Territory()
 {
@@ -401,15 +427,15 @@ void WorldDominationTour::Selection::Set_Name(WideWstring const & text, int unus
 	(void)unused; // pushed as 0 by every caller; `ret 8`
 	if (NameText != nullptr) { // +0x47C
 		Remove(NameText); // 0x5D1D80; it deletes the text
-		DSurface::Hidden->CopyFromPart(&Layout->NameBox, DSurface::Alternate, &Layout->NameBox, false, true); // 0x88730C slot 2; 0x887310; +0x45C, +0x7C
-		AddDirtyRect(&Layout->NameBox); // 0x5D1FD0
+		DSurface::Hidden->CopyFromPart(&Layout()->NameBox, DSurface::Alternate, &Layout()->NameBox, false, true); // 0x88730C slot 2; 0x887310; +0x45C, +0x7C
+		AddDirtyRect(&Layout()->NameBox); // 0x5D1FD0
 		NameText = nullptr;
 	}
 	if (text.Length() != 0) { // 0x7B71B0; unsigned above 0
 		WideWstring const copy(text); // 0x7B6720, in the argument's own slot
 		// operator new (0x34 bytes, 0x7C8E17), then 0x5CD330 when it is
 		// not null (the executable keeps null and calls SetKeep on it).
-		NameText = new MSBitPrintAnim(copy, Layout->NameBox, true);
+		NameText = new MSBitPrintAnim(copy, Layout()->NameBox, true);
 		NameText->SetKeep(true); // 0x5CD3C0
 		Add(NameText); // 0x5D1C20
 	} // ~WideWstring 0x7B6760
@@ -418,7 +444,7 @@ void WorldDominationTour::Selection::Set_Name(WideWstring const & text, int unus
 // gamemd 0x76EAF0 WorldDominationTour::Selection::Set_Hint(WideWstring const &) (?)
 void WorldDominationTour::Selection::Set_Hint(WideWstring const & text)
 {
-	RectangleStruct box = Layout->HintBox; // +0x45C, +0x8C, copied first
+	RectangleStruct box = Layout()->HintBox; // +0x45C, +0x8C, copied first
 	if (HintText != nullptr) { // +0x480
 		Remove(HintText); // 0x5D1D80
 		DSurface::Hidden->CopyFromPart(&box, DSurface::Alternate, &box, false, true); // 0x88730C slot 2

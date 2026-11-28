@@ -12,9 +12,17 @@
 class CCToolTip : public ToolTipManager
 {
 public:
-	// Kept for tests: value-initialize it (`CCToolTip tips{}`). The game's
-	// constructor is not identified (MERGE).
+	// Kept for tests: value-initialize it (`CCToolTip tips{}`).
 	CCToolTip() = default;
+
+	// The game's (in line in the main window procedure 0x7775C0, at
+	// WM_CREATE; wave 24a): ToolTipManager's for `window` (0x724000), then
+	// Delay 7. Modelling: FullRedraw starts false (the executable leaves
+	// the heap's byte).
+	explicit CCToolTip(void * window) : ToolTipManager(window)
+	{
+		Delay = 7; // +0x264
+	}
 
 	// Slot 0 (0x7784A0) is not claimed: all it does is the base's
 	// destructor body (0x7240B0, not converted; ToolTipManager's MERGE

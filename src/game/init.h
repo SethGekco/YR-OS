@@ -465,8 +465,38 @@ bool Load_Recording_Values(CCFileClass & file);
 //   data (an entry of the movie tables) when it is not 0. The answer
 //   pointer is checked here;
 // - the campaign menu (0x52EC00, dialog 0x94: a CampaignChoice, its
-//   Selection and Done; it sets CampaignMenuSoundIndex and
-//   CampaignMenuHover): pending.
+//   Selection and Done). 0x497 (the start): the three buttons' sounds
+//   found by name (CampaignMenuSovietSound, ...AlliedSound,
+//   ...BootCampSound); while CampaignMenuShowsList is set (never: nothing
+//   writes it) the list 0x455 gets each campaign's Description (0x4CD)
+//   and its first entry selected, otherwise it is hidden, and OK (0x40E)
+//   hidden and disabled; the labels 0x7A7 and 0x7A8 the texts of
+//   STT:AlliedCampaignIcon and STT:SovietCampaignIcon (0x4B2); the
+//   difficulty slider 0x50F posted 0x4AC, the range 0..2 and
+//   Campaign::Difficulty; the buttons 0x6EA (allied), 0x6EC (soviet) and
+//   0x6EB (boot camp) each sent 0x4D5 and 0x4D4, 0x6EA and 0x6EC posted
+//   0x4D7 with the dialog. WM_NCHITTEST, while no button is pressed
+//   (CampaignMenuPressed): the control under the point (the window's
+//   corner taken off; ChildWindowFromPointEx skipping hidden ones); a
+//   change of control puts the hovered one (CampaignMenuHover) out (0x4D5,
+//   0x4D4), forgets the sound to play and sets its clock
+//   (CampaignMenuSoundTime) 500 ms on; a button newly hovered is lit
+//   (0x4D3) and its sound asked for (CampaignMenuSoundIndex; the boot
+//   camp button is lit again on every hit-test); over nothing the hovered
+//   one is put out but stays hovered. WM_LBUTTONDOWN over a button: Rules'
+//   GUIMainButtonSound played, the button pressed and the mouse captured.
+//   WM_LBUTTONUP over the pressed button: its campaign (all1, sov1, tut1:
+//   CampaignClass::FindIndex) chosen, the menu done, WasGameSaved cleared,
+//   the hovered one put out, the difficulty read (TBM_GETPOS) and the
+//   sound asked for played (CampaignMenuSound); over another button the
+//   hover moves to it, over nothing else it goes; then the capture is
+//   released (when the dialog has it) and nothing is pressed. WM_COMMAND:
+//   0x686 (back) answers -1, done; 0x40E (notification 0) the list's
+//   selection, done, then the difficulty read. WM_HSCROLL from the slider:
+//   the label 0x670 the difficulty's name (TXT_EASY, TXT_NORMAL,
+//   TXT_HARD) at the thumb (wParam's high word). 0x4D8 with wParam 0: the
+//   hovered button sent 0x4D4. 0 always (after StandardWndProc's answer).
+//   Converted in wave 24a.
 // Dialog procedures (__stdcall). The first three converted in wave 23b
 // (middle range), named by behavior.
 std::intptr_t Single_Player_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
@@ -497,6 +527,18 @@ extern AudioController CampaignMenuSound;            // 0xA8F300
 extern unsigned long long CampaignMenuSoundTime;     // 0xA8F7A0
 extern int CampaignMenuHover;                        // 0xA8F7A8
 extern int CampaignMenuSoundIndex;                   // 0x825C20
+
+// (?) The campaign menu's own: the three buttons' sounds (found by name
+// at the menu's start; -1 in the image), the campaigns they choose ("all1",
+// "sov1", "tut1": pointers in the image's data), whether the campaign list
+// is shown (never set: nothing writes it) and the button the mouse went
+// down on (null: none). Named by behavior.
+extern int CampaignMenuSovietSound;            // 0x825C74
+extern int CampaignMenuAlliedSound;            // 0x825C78
+extern int CampaignMenuBootCampSound;          // 0x825C7C
+extern char const * CampaignMenuCampaigns[3];  // 0x825C68
+extern bool CampaignMenuShowsList;             // 0xA8F7AD
+extern void * CampaignMenuPressed;             // 0xA8F7B0
 
 // (?) Set by Select_Game to 2 when it comes back from the online menus to
 // play a game, -1 when the network then failed; nothing in the ledger

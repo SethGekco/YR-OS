@@ -256,7 +256,14 @@ void TestShot(Rig & r)
 	CheckIs("shot: taken off the map before the launch", shot->Limbos, 1);
 	CheckIs("shot: launched once", shot->Launches, 1);
 	Check("shot: from the firer's FLH", Same(shot->LastFrom, Centre(5, 5)));
-	Check("shot: 60 leptons a frame east", Near(shot->LastVelocity.X, 60.0, 1e-9) && Near(shot->LastVelocity.Y, 0.0, 1e-9)
+	// Changed for Math::sqrt's chopped narrowing (2e6d666): the launch
+	// velocity is 60 / sqrt(10000) * 100 = 59.999999999999993 (chopped),
+	// whose square 3599.9999999999991 sqrt now chops to the float under
+	// 3600 (0x1.c1fffep+11) instead of rounding up to 3600.0f; the table
+	// gives 59.997913360595703 (0x1.dffbbap+5) for the flat speed (it was
+	// 60 exactly).
+	Check("shot: 59.998 leptons a frame east", Near(shot->LastVelocity.X, 0x1.dffbbap+5, 1e-9)
+		&& Near(shot->LastVelocity.Y, 0.0, 1e-9)
 		&& Near(shot->LastVelocity.Z, 0.0, 1e-9));
 	CheckIs("shot: the target's expected health drops (model)", r.Target.EstimatedHealth, 500 - estimate);
 	CheckIs("shot: the next salvo in ROF plus 0 to 2 frames (model)", r.Unit.ChargeTurretDelay, 30 + extra);

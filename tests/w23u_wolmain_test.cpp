@@ -42,6 +42,7 @@
 #include "wol/flowlogin.h"
 #include "wol/wolmain.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -707,10 +708,12 @@ void TestShutDown()
 	W23dStage::Remove();
 }
 
-// The match buddy dialog's seam: its WM_INITDIALOG (sent by the stand-in
-// dialog maker, as CreateDialogIndirectParam does) keeps the control.
-OwnerDraw::DialogControl * SeamControl = nullptr;
-std::vector<unsigned> SeamMessages;
+// The match buddy dialog's procedure (converted in wave 24w): its
+// WM_INITDIALOG (sent by the stand-in dialog maker, as
+// CreateDialogIndirectParam does) keeps the control; a pump round presses
+// its No (2) with "do not ask again" (0x6F9) checked.
+OwnerDraw::DialogControl * MatchControl = nullptr;
+bool MatchPressed = false;
 void * (*StageCreate)(void *, void const *, void *, Platform::DialogProc, std::intptr_t) = nullptr;
 
 void * Create_And_Init(void * instance, void const * dialogTemplate, void * parent, Platform::DialogProc proc,
@@ -731,19 +734,18 @@ void TestOfferMatchBuddy()
 	int idles = 0;
 	CallBackProbe::Probe callback([&idles] { ++idles; });
 	W23dStage::Install([](int) {
-		if (SeamControl != nullptr && !SeamControl->IsDone()) {
-			SeamControl->End(W23dStage::Top(), 5);
+		if (MatchPressed || W23dStage::Opened.empty() || W23dStage::Opened.back().Template != 0x122) {
+			return;
 		}
+		MatchPressed = true;
+		MatchControl = reinterpret_cast<OwnerDraw::DialogControl *>(Platform::Get_Window_Long(W23dStage::Top(), 8));
+		W23dStage::Press(2);
 	});
 	StageCreate = Platform::CreateDialogIndirectHandler;
 	Platform::CreateDialogIndirectHandler = &Create_And_Init;
-	Pending::Handler seam(0x7A29E0, [](void *, unsigned message, std::uintptr_t, std::intptr_t lParam) -> std::intptr_t {
-		SeamMessages.push_back(message);
-		if (message == 0x110 && lParam != 0) {
-			std::memcpy(&SeamControl, reinterpret_cast<char const *>(lParam) + 4, sizeof(SeamControl));
-		}
-		return 0;
-	});
+	W23dStage::Answer = [](void * window, unsigned message, std::uintptr_t, std::intptr_t) -> std::intptr_t {
+		return window == W23dStage::Item(0x6F9) && message == 0xF0 ? 1 : 0; // BM_GETCHECK: checked
+	};
 	InitialValues::g_b73e40 = Wstring("me");
 	InitialValues::g_b76ac4 = Wstring("rival");
 
@@ -770,16 +772,20 @@ void TestOfferMatchBuddy()
 
 	InitialValues::g_b76ac4 = Wstring("rival");
 	WOL::ChatMuted = true;
-	SeamMessages.clear();
+	MatchPressed = false;
 	WOL::Offer_Match_Buddy();
 	Check("match buddy: the dialog 0x122 run", !WOL::ChatMuted && W23dStage::Opened.size() == 1
 		&& W23dStage::Opened[0].Template == 0x122 && W23dStage::Opened[0].Proc == &WOL::Match_Buddy_Proc);
-	Check("match buddy: its procedure the seam, with the control", SeamMessages.size() >= 1
-		&& SeamMessages[0] == 0x110 && SeamControl != nullptr && W23dStage::Destroyed.size() == 1);
+	// Only the dialog's own window counted (the owner-draw code destroys
+	// another window as well, null on the stage).
+	Check("match buddy: its procedure kept the control, No ended it", MatchPressed && MatchControl != nullptr
+		&& std::count(W23dStage::Destroyed.begin(), W23dStage::Destroyed.end(), W23dStage::Top()) == 1);
 	Check("match buddy: the loop idled", idles >= 1);
+	Check("match buddy: do not ask again written", !WOL::Ask_Add_Match_Buddies());
 
 	WOL::ChatMuted = false;
-	SeamControl = nullptr;
+	MatchControl = nullptr;
+	W23dStage::Answer = nullptr;
 	Platform::CreateDialogIndirectHandler = StageCreate;
 	W23dStage::Remove();
 	session.InLobby = false;

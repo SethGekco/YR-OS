@@ -38,4 +38,14 @@ LocomotionClass ** Construct_Persist(LocomotionClass ** holder, LocomotionClass 
 // Answers `holder`.
 LocomotionClass ** Assign(LocomotionClass ** holder, LocomotionClass * value);
 
+// (?) The holder compared with a null pointer constant
+// (_com_ptr_t<IStream>::operator==(int), 0x4A31F0, CStreamClass's
+// destructor's test of its stream): true when it holds nothing.
+// Modelling: a `null` other than 0 makes the executable raise E_POINTER
+// (0x80004003) through the COM support's error handler (0x7DC720, a C++
+// _com_error exception) before the compare; the project has no model of
+// that exception and the one caller passes 0 (the compiler's `== NULL`),
+// so here it is only compared.
+bool Is_Null(void * const * holder, int null);
+
 } // namespace ComHolder

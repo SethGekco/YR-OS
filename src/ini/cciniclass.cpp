@@ -246,11 +246,30 @@ template int VectorClass<CCINIClass *>::GetItemIndex(CCINIClass * const *) const
 // gamemd 0x538510 VectorClass<CCINIClass *>::GetItem(int) const
 template CCINIClass * VectorClass<CCINIClass *>::GetItem(int) const;
 
-// The art INI (0x887180; see the header).
+// gamemd 0x535B30 CCINIClass::CCINIClass()
+CCINIClass::CCINIClass()
+	: INIClass() // inlined in the executable (0x535AA0's steps)
+{
+	// The vtable is CCINIClass's (0x7E1AF4, the compiler's); the byte
+	// +0x40 cleared; the 20 bytes of Digest (+0x41) are not written.
+	Digested = false;
+}
+
+// The five static INIs: each start-up initializer inlines the
+// constructor's steps (the list and index of INIClass, the vtable,
+// Digested cleared; Digest is in zeroed storage) and registers the exit
+// destructor (atexit 0x7C978A).
+
+// gamemd 0x40DFB0 CCINIClass::INI_Art initializer
+// The art INI (0x887180; see the header). Exit routine 0x40E050.
 CCINIClass CCINIClass::INI_Art;
+// gamemd 0x40E270 CCINIClass::INI_RA2MD initializer
 // The settings INI (0x8870C0; see the header).
 CCINIClass CCINIClass::INI_RA2MD;
 CCINIClass * CCINIClass::INI_Rules = nullptr; // 0x887048
+// gamemd 0x40E060 CCINIClass::INI_UIMD initializer
 CCINIClass CCINIClass::INI_UIMD; // 0x887208
+// gamemd 0x40E110 CCINIClass::INI_AI initializer
 CCINIClass CCINIClass::INI_AI; // 0x887128
+// gamemd 0x40E1C0 CCINIClass::INI_Unused initializer (?)
 CCINIClass CCINIClass::INI_Unused; // 0x887058

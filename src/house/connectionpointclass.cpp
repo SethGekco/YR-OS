@@ -34,7 +34,9 @@ ConnectionPointClass::ConnectionPointClass(ClassID const & interfaceId, Abstract
 	container->AddRef(); // slot 1
 }
 
-// The deleting part of Release (0x4A0540), in line there.
+// The deleting part of Release (0x4A0540), in line there; the same steps
+// stand alone at 0x4A08D0 (no caller: the vtable has no destructor slot).
+// gamemd 0x4A08D0 ConnectionPointClass::~ConnectionPointClass()
 ConnectionPointClass::~ConnectionPointClass()
 {
 	Container->Release(); // slot 2
@@ -168,7 +170,9 @@ EnumConnectionsClass::EnumConnectionsClass(EnumConnectionsClass const & other)
 	}
 }
 
-// The deleting part of Release (0x4A0010), in line there.
+// The deleting part of Release (0x4A0010), in line there; the same steps
+// stand alone at 0x4A0450 (no caller: the vtable has no destructor slot).
+// gamemd 0x4A0450 EnumConnectionsClass::~EnumConnectionsClass()
 EnumConnectionsClass::~EnumConnectionsClass()
 {
 	for (int i = 0; i < Sinks.Count; ++i) { // the count read again each step

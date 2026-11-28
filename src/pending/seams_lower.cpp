@@ -30,11 +30,8 @@ std::intptr_t Seam::GameControls_Procedure(void * dialog, unsigned message, std:
 	return GameControlsDialog::Procedure(dialog, message, wParam, lParam); // 0x4E1FE0
 }
 
-// pending 0x55CFD0 Game_Handle_End() (?)
-bool Seam::Game_Handle_End()
-{
-	return Pending::Call<bool>(0x55CFD0);
-}
+// (0x55CFD0, the end of a round handled, had a forwarder here; converted
+// in wave 24a as Game::Handle_End, game/mainloop.h; Main_Game calls it.)
 
 // (0x72DFB0, the dialog frame's art reloaded, had a forwarder here;
 // converted in wave 23b.)

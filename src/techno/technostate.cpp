@@ -182,7 +182,11 @@ int TechnoClass::GetWarpPhase() const
 	return (FPU::Ftol(static_cast<double>(WarpFactor)) + id) % 400; // +0x24C
 }
 
-CDTimerClass TechnoClass::Timer_B0EA80; // 0xB0EA80
+// gamemd 0x6F2AB0 TechnoClass::Timer_B0EA80 initializer (?)
+// The timer started on the frame clock (Unsorted::CurrentFrame, 0 then)
+// with no time left; the clock word is not written. Its exit routine
+// (0x6F2AD0) only sets a guard bit.
+CDTimerClass TechnoClass::Timer_B0EA80{Unsorted::CurrentFrame, 0, 0}; // 0xB0EA80
 bool TechnoClass::Flag_843108 = false;  // 0x843108
 
 // gamemd 0x70D150 TechnoClass::StartTimer_B0EA80() (?)

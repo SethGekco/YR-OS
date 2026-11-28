@@ -12,13 +12,13 @@
 #include "ini/cciniclass.h"
 #include "mapseed/mapseedclass.h"
 #include "overlay/overlayclass.h"
-#include "pending/seams_upper.h"
 #include "scenario/previewclass.h"
 #include "smudge/smudgeclass.h"
 #include "team/scripttypeclass.h"
 #include "team/taskforceclass.h"
 #include "team/teamtypeclass.h"
 #include "terrain/terrainclass.h"
+#include "tube/tubeclass.h"
 #include "trigger/tagtypeclass.h"
 #include "trigger/triggertypeclass.h"
 #include "unit/unitclass.h"
@@ -66,7 +66,7 @@ void ScenarioClass::Write_Scenario_INI(char const * name, bool multiplayer)
 	BuildingClass::WriteINI(&ini);          // 0x44FE60
 	OverlayClass::Write_INI(ini);           // 0x5FD6A0
 	SmudgeClass::Write_INI(ini);            // 0x6B4DD0
-	Seam::TubeClass_Write_INI(ini);         // 0x728280
+	TubeClass::Write_INI(ini);              // 0x728280
 	if (!multiplayer || Unsorted::ArmageddonMode) {
 		// The local (not global) lists: EDX 0.
 		ScriptTypeClass::SaveToINIList(&ini, 0);       // 0x691B30

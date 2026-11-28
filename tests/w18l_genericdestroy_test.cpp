@@ -5,6 +5,10 @@
 // destructors leave behind can be read afterwards.
 // VERIFIES 0x40E390
 // VERIFIES 0x40E3E0
+// VERIFIES 0x52AE20
+// VERIFIES 0x5B46E0
+// (Wave 24a: 0x52AE20 and 0x5B46E0 are second copies of the two bodies,
+// the same pseudocode line for line; one conversion serves each pair.)
 #include "runtime/genericlist.h"
 
 #include <cstdio>

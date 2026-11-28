@@ -22,11 +22,10 @@ class IPXManagerClass : public ConnManClass
 {
 public:
 	// The game's one manager (YRpp IPXManagerClass::Instance, an object).
-	// The executable's static initializer 0x4E80A0 (the lower range's)
-	// runs the six-argument constructor on it with 0x1C7, 0x22E, 0xA0,
-	// 0x20, 0x8813 and 0xAA04 (which sets Windows sockets up); here it is
-	// made by the default constructor (every field empty). At exit the
-	// destructor runs on it (0x4E80E0), as here.
+	// The static initializer 0x4E80A0 (the lower range's) runs the
+	// six-argument constructor on it with 0x1C7, 0x22E, 0xA0, 0x20, 0x8813
+	// and 0xAA04 (which starts Windows sockets once to set IPXStatus), as
+	// here. At exit the destructor runs on it (0x4E80E0), as here.
 	static IPXManagerClass Instance; // 0xA8E9C0
 
 	// Every field empty (not a game function).

@@ -5,6 +5,7 @@
 // VERIFIES 0x6CF4D0 (Save_Interface), VERIFIES 0x6CF4E0 (Load_Interface),
 // VERIFIES 0x6CF410 (Get_Save_Size) and VERIFIES 0x6CF350 (ResolvePointers).
 // Expected values worked out by hand from the pseudocode.
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 
 #include <cstdio>
@@ -42,14 +43,22 @@ int main()
 		&& manager.Swizzles_Old.Count == 1 && manager.Swizzles_Old.Items[0].ID == 0x2000
 		&& manager.Swizzles_Old.Items[0].Pointer == &pointerB);
 	manager.Swizzle(&pointerA);
-	manager.Swizzle(&orphan);
+	// An id no object announces: the executable faults on it (a divide by
+	// zero, past the announced list); only the FIX SwizzleUnannounced build
+	// asks for one.
+	bool const withOrphan = Fixes::Enabled;
+	if (withOrphan) {
+		manager.Swizzle(&orphan);
+	}
 	manager.Swizzle(&pointerB2);
-	Check("four requests", manager.Swizzles_Old.Count == 4);
+	Check("the requests", manager.Swizzles_Old.Count == (withOrphan ? 4 : 3));
 	Check("Here_I_Am records", manager.Here_I_Am(0x2000, &objectB) == SwizzleManagerClass::S_OK_
 		&& manager.Here_I_Am(0x1000, &objectA) == SwizzleManagerClass::S_OK_ && manager.Swizzles_New.Count == 2);
 	Check("Reset", manager.Reset() == SwizzleManagerClass::S_OK_);
 	Check("pointers resolved", pointerA == &objectA && pointerB == &objectB && pointerB2 == &objectB);
-	Check("an unannounced id stays null (deliberate change)", orphan == nullptr);
+	if (withOrphan) {
+		Check("an unannounced id stays null (FIX SwizzleUnannounced)", orphan == nullptr);
+	}
 	Check("both lists emptied", manager.Swizzles_Old.Count == 0 && manager.Swizzles_New.Count == 0);
 	// Nothing to do when no request was made, even with announcements.
 	manager.Here_I_Am(0x1000, &objectA);

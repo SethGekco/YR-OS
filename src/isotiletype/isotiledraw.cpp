@@ -42,10 +42,27 @@ CliffShadow const SlopeShadows[10] = {
 	{InitialValues::g_abc2a0, InitialValues::g_abc2a4, InitialValues::g_abc2a8, InitialValues::g_abc2ac},
 };
 
-// The shadow sets' forty (0xABC2D0 to 0xABC54F): their initializer
-// (0x543F10, zeros and empty CRects) is the only writer, so every entry is
-// empty.
-CliffShadow const CasterShadows[40] = {};
+// The shadow sets' forty (0xABC2D0 to 0xABC54F, 16 bytes each): their
+// initializer (0x543F10: the first three stored as zeros, the rest through
+// RectangleStruct(int, int, int, int), 0x54A120, in the field order) is
+// the only writer, so the table is a constant here. Wave 24a: entries 17
+// to 32 hold shadows (wave 19b had taken every entry for empty).
+// gamemd 0x543F10 IsometricTileTypeClass shadow caster table initializer (?)
+CliffShadow const CasterShadows[40] = {
+	{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                // 0xABC2D0 .. 0xABC2FF
+	{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},  // 3 .. 6
+	{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},  // 7 .. 10
+	{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},  // 11 .. 14
+	{0, 0, 0, 0}, {0, 0, 0, 0},                              // 15, 16
+	{0, 0, 30, 30}, {0, 0, 30, 30}, {0, 0, 30, 30},          // 17 .. 19 (frame 0: none)
+	{1, 0, 30, 30}, {1, 0, 30, 30},                          // 20, 21 (0xABC410)
+	{2, 1, 60, 15}, {3, 1, 60, 15}, {4, 1, 60, 15},          // 22 .. 24
+	{5, 0, 90, 30}, {6, 0, 60, 15}, {7, 1, 30, 0},           // 25 .. 27
+	{8, 0, 60, 15}, {9, 0, 60, 15},                          // 28, 29
+	{10, 1, 0, -15}, {11, 1, 0, -15}, {12, 0, 60, 15},       // 30 .. 32 (0xABC4D0)
+	{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},  // 33 .. 36
+	{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0},                // 37 .. 39 (to 0xABC54F)
+};
 
 } // namespace
 

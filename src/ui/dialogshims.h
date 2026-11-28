@@ -96,4 +96,13 @@ std::intptr_t Call_Window_Proc(std::uintptr_t procedure, void * window, unsigned
 extern std::intptr_t (*CallWindowProcHandler)(std::uintptr_t procedure, void * window, unsigned message,
 	std::uintptr_t wParam, std::intptr_t lParam);
 
+// ---- Wave 24d (dialogs): the tab order.
+
+// GetNextDlgTabItem (0x7E14F0): the control of `dialog` before (`previous`
+// nonzero) or after `control` in the tab order (WS_TABSTOP); `control`
+// itself when it is the only one. There is no window here: the handler a
+// test installs answers; without one null.
+void * Get_Next_Dialog_Tab_Item(void * dialog, void * control, int previous);
+extern void * (*NextDialogTabItemHandler)(void * dialog, void * control, int previous);
+
 } // namespace Platform

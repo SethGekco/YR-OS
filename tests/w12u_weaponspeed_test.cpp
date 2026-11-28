@@ -46,7 +46,12 @@ int main()
 
 	projectile.ROT = 0;
 	weapon.CalculateSpeed();
-	Check("arcing: sqrt(1280 * 6 * 1.2) = 96", weapon.Speed == 96);
+	// Changed for Math::sqrt's chopped narrowing (2e6d666): 7680 * 1.2
+	// chops to 9215.9999999999982 (1.2 is not exact), which sqrt's fstp
+	// DWORD now chops to the float under 9216 (0x460FFFFF) instead of
+	// rounding up to 9216.0f; the table gives 95.9948, truncated 95 (it was
+	// 96).
+	Check("arcing: sqrt(1280 * 6 * 1.2) = 95.99, 95", weapon.Speed == 95);
 
 	projectile.Floater = true;
 	weapon.CalculateSpeed();

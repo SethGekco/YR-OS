@@ -1,9 +1,9 @@
 // The scenario writer (wave 23b, upper range): ScenarioClass::
 // Write_Scenario_INI 0x687CE0 and the smudge writer SmudgeClass::Write_INI
 // 0x6B4DD0, on the W10a world (cells 0 .. 15 square). The tubes' writer
-// (0x728280, the middle range's) is a pending seam: its handler counts the
-// calls and leaves a key in the INI it is handed, which must reach the
-// file. The writers already converted run for real; the file is read back
+// (TubeClass::Write_INI 0x728280, converted in wave 24a) runs for real
+// over one tube at a tunnel cell, whose line must reach the file. The
+// writers already converted run for real; the file is read back
 // (CCINIClass::ReadCCFile with the digest) and its sections looked at.
 // Expected values by hand from the disassembly. The files are written in
 // the test's own directory, w23u_writescenario.d.
@@ -19,12 +19,12 @@
 #include "ini/cciniclass.h"
 #include "mapseed/mapseedclass.h"
 #include "movie/movie.h"
-#include "runtime/pending.h"
 #include "scenario/previewclass.h"
 #include "scenario/scenarioclass.h"
 #include "smudge/smudgeclass.h"
 #include "smudge/smudgetypeclass.h"
 #include "team/taskforceclass.h"
+#include "tube/tubeclass.h"
 #include "w13s_ddraw.h"
 
 #include <sys/stat.h>
@@ -55,6 +55,28 @@ bool Is(CCINIClass & ini, char const * section, char const * key, char const * e
 		return false;
 	}
 	return true;
+}
+
+// The tube's line read back whole (it is longer than Get's buffer).
+bool Is_Tube_Line(CCINIClass & ini, std::string const & expected)
+{
+	char buffer[1024] = {};
+	ini.ReadString("Tubes", "0", "<absent>", buffer, sizeof(buffer));
+	if (expected != buffer) {
+		std::printf("  [Tubes] 0 = '%s', expected '%s'\n", buffer, expected.c_str());
+		return false;
+	}
+	return true;
+}
+
+// The tube's line: its cells and facing, its one step and 99 unused.
+std::string TubeLine()
+{
+	std::string line = "8,8,3,9,9,5";
+	for (int step = 1; step < 100; ++step) {
+		line += ",-1";
+	}
+	return line;
 }
 
 // The file read back with the digest; false when it does not read.
@@ -92,8 +114,6 @@ struct MakingDirectDraw : Platform::IDirectDraw
 
 MakingDirectDraw directDraw;
 
-int tubes = 0;
-CCINIClass * tubeIni = nullptr;
 
 // VERIFIES 0x6B4DD0
 void TestSmudges(W10a::World & world)
@@ -113,9 +133,8 @@ void TestSmudges(W10a::World & world)
 void TestWrite()
 {
 	// A campaign map, no Armageddon: the player and the houses, no
-	// preview; the local lists; the tubes' seam once with the INI.
+	// preview; the local lists; the tube.
 	Unsorted::ArmageddonMode = false;
-	tubes = 0;
 	ScenarioClass::Write_Scenario_INI("ONE.MAP", false);
 	{
 		CCINIClass back;
@@ -125,7 +144,7 @@ void TestWrite()
 		Check("one: no preview", !back.Exists("Preview", "Size"));
 		Check("one: the smudges", Is(back, "Smudge", "0", "CR1,9,2,0") && Is(back, "Smudge", "1", "CR1,3,4,0"));
 		Check("one: the local task force", Is(back, "TaskForces", "0", "TF9") && Is(back, "TF9", "Group", "-1"));
-		Check("one: the tubes' seam, once, its key kept", tubes == 1 && tubeIni != nullptr && Is(back, "Tubes", "0", "seam"));
+		Check("one: the tube", Is_Tube_Line(back, TubeLine()));
 	}
 
 	// A multiplayer map: the map seed's picture packed in, no player, no
@@ -133,7 +152,6 @@ void TestWrite()
 	PreviewClass * const seeded = new PreviewClass;
 	seeded->ImageSurface = new DSurface(3, 2, true, false);
 	MapSeedClass::Instance.Preview = seeded;
-	tubes = 0;
 	ScenarioClass::Write_Scenario_INI("TWO.MAP", true);
 	{
 		CCINIClass back;
@@ -142,7 +160,8 @@ void TestWrite()
 		Check("two: the picture kept", MapSeedClass::Instance.Preview == seeded && seeded->ImageSurface != nullptr);
 		Check("two: no player", !back.Exists("Basic", "Player") && back.Exists("Basic", "Percent"));
 		Check("two: no local lists", !back.Exists("TaskForces", "0") && !back.Exists("TF9", "Group"));
-		Check("two: the smudges and the tubes all the same", Is(back, "Smudge", "1", "CR1,3,4,0") && tubes == 1);
+		Check("two: the smudges and the tubes all the same", Is(back, "Smudge", "1", "CR1,3,4,0")
+			&& Is_Tube_Line(back, TubeLine()));
 	}
 
 	// Armageddon, multiplayer, an old file: read in first. What no writer
@@ -231,14 +250,19 @@ int main()
 	TaskForceClass * forces[1] = {force};
 	W10a::LentArray<TaskForceClass *> lentForces(TaskForceClass::Array, forces, 1);
 
-	Pending::Handler tubeSeam(0x728280, [](CCINIClass * ini) {
-		++tubes;
-		tubeIni = ini;
-		ini->WriteString("Tubes", "0", "seam");
-	});
+	// One tube at the tunnel cell (8, 8), exit (9, 9) facing 3, one step.
+	world.At(8, 8).Land = LandType::Tunnel;
+	CellStruct const mouth{8, 8};
+	TubeClass * const tube = new TubeClass(&mouth, 3);
+	tube->ExitCell = CellStruct{9, 9};
+	tube->Faces[0] = 5;
+	tube->FaceCount = 1;
 
 	TestSmudges(world);
 	TestWrite();
+	delete tube;
+	world.At(8, 8).TubeIndex = -1;
+	world.At(8, 8).Land = LandType::Clear;
 
 	for (int y = 0; y < W10a::World::Side; ++y) {
 		for (int x = 0; x < W10a::World::Side; ++x) {

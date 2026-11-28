@@ -3,6 +3,7 @@
 #include "cell/cellclass.h"
 #include "platform/stricmp.h"
 
+// gamemd 0x4E7460 UnitTypeClass::Array initializer (?)
 DynamicVectorClass<UnitTypeClass *> UnitTypeClass::Array;
 
 // gamemd 0x7470D0 UnitTypeClass::UnitTypeClass(char const *)

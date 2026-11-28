@@ -13,6 +13,7 @@
 
 #include <cstring>
 
+// gamemd 0x4E7660 VoxelAnimTypeClass::Array initializer (?)
 DynamicVectorClass<VoxelAnimTypeClass *> VoxelAnimTypeClass::Array; // 0xA8EB28
 
 // gamemd 0x74AD80 VoxelAnimTypeClass::VoxelAnimTypeClass(char const *)
@@ -297,6 +298,19 @@ template DynamicVectorClass<VoxelAnimTypeClass const *>::DynamicVectorClass(int,
 // gamemd 0x75E6B0 DynamicVectorClass<VoxelAnimTypeClass const *>::DynamicVectorClass(DynamicVectorClass<VoxelAnimTypeClass const *> const &)
 // gamemd 0x67C1F0 TypeList<VoxelAnimTypeClass const *>::TypeList(TypeList<VoxelAnimTypeClass const *> const &) (as 0x75E6B0, under the TypeList vtable)
 template DynamicVectorClass<VoxelAnimTypeClass const *>::DynamicVectorClass(DynamicVectorClass<VoxelAnimTypeClass const *> const &);
+
+// gamemd 0x74B640 VoxelAnimTypeClass::FindIndex(char const *) (?)
+int VoxelAnimTypeClass::FindIndex(char const * name)
+{
+	if (name != nullptr) {
+		for (int i = 0; i < Array.Count; ++i) { // 0xA8EB38
+			if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // 0x7C8D20; 0xA8EB2C; +0x24
+				return i;
+			}
+		}
+	}
+	return -1;
+}
 
 // gamemd 0x74B960 VoxelAnimTypeClass::FindOrAllocate(char const *)
 VoxelAnimTypeClass * VoxelAnimTypeClass::FindOrAllocate(char const * name)

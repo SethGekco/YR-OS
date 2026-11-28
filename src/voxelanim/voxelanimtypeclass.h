@@ -41,6 +41,12 @@ public:
 	// memory is had. A __fastcall static (the name in ECX).
 	static VoxelAnimTypeClass * FindOrAllocate(char const * name);
 
+	// (?) 0x74B640: the index in Array of the type named `name` (case
+	// ignored, the first; the count read again each step), -1 for none and
+	// for a null name. A __fastcall static (the name in ECX); nothing in
+	// the executable calls it. Named by behavior.
+	static int FindIndex(char const * name);
+
 	// (?) The same search over `array` instead of Array (the name in ECX,
 	// the list in EDX, its count and items read anew for each entry: a
 	// second copy of the template, which LoadFromINI calls with Array). A

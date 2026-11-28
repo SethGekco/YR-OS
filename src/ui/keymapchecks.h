@@ -1,9 +1,10 @@
 #pragma once
 
 // (?) The keyboard options dialog's two checks before it binds a key
-// (wave 22b, lower range): the dialog's code (Options.CPP, its window
-// procedure after 0x5FB2E0, not converted) shows "Error:CannotMap" when
-// the first fails and "Error:CannotRemap" when the second does. Keys are
+// (wave 22b, lower range): the dialog's procedure (Options.CPP,
+// GameOptionsClass::Keyboard_Dialog_Procedure at 0x5FB320, wave 24d) shows
+// "Error:CannotMap" when the first fails and "Error:CannotRemap" when the
+// second does. Keys are
 // Game::KeyboardProcess's: a virtual key with the modifiers 0x100 (shift),
 // 0x200 (control), 0x400 (alt) and 0x1000, and 0x800 for a release. Both
 // __fastcall; names by behavior.

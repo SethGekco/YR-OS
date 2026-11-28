@@ -2,7 +2,8 @@
 
 // The online dialogs' controls (wave 20a, WOL pass): the DialogControls
 // the internet dialogs run with (RTTI names; their constructors are inline
-// in the dialogs' code, not converted, except WonlineStringDialogControl's).
+// in the dialogs' code, not converted, except WonlineStringDialogControl's
+// and, wave 24w, SimpleWonlineDialogControl's unused out-of-line copy).
 // Slots 1 to 3 are OwnerDraw::SimpleDialogControl's (0x624140, 0x6241C0,
 // 0x6241D0); slot 4 of all three is the jump 0x77D200 to WOL::Pump.
 #include "runtime/wstring.h"
@@ -12,7 +13,10 @@
 class SimpleWonlineDialogControl : public OwnerDraw::SimpleDialogControl
 {
 public:
-	SimpleWonlineDialogControl() = default;
+	// The base's (0x624110: no result, not done), then the vtable
+	// 0x7F7624. Inline in the dialogs' code; the out-of-line copy
+	// 0x77D1D0 is never called.
+	SimpleWonlineDialogControl();
 
 	// Slot 0 (the deleting destructor): nothing of its own.
 	~SimpleWonlineDialogControl() override;

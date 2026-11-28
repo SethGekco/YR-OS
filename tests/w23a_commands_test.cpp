@@ -466,10 +466,21 @@ struct Copy
 struct CountedSurface : DSurface
 {
 	CountedSurface(int width, int height)
+		: Pixels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 2)
 	{
 		Width = width;
 		Height = height;
 	}
+	// The picture's lines (Write_PCX_File locks each one and reads it
+	// unchecked, as the executable does; a DSurface with no DirectDraw
+	// surface has no lines): a zeroed block of two bytes a pixel.
+	void * Lock(int x, int y) override
+	{
+		int const bytes = GetBytesPerPixel() == 2 ? 2 : 1;
+		return Pixels.data() + (static_cast<std::size_t>(y) * static_cast<std::size_t>(Width) + static_cast<std::size_t>(x)) * bytes;
+	}
+	bool Unlock() override { return true; }
+	std::vector<unsigned char> Pixels;
 	bool CopyFromPart(RectangleStruct const * toRect, Surface * source, RectangleStruct const * fromRect,
 		bool transparent, bool unknown2) override
 	{

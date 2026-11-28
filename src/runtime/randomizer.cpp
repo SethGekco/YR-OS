@@ -91,4 +91,5 @@ int Randomizer::RandomRanged(int min, int max)
 	return static_cast<int>(value + static_cast<unsigned>(min));
 }
 
+// gamemd 0x40D9F0 Randomizer::Global initializer (?)
 Randomizer Randomizer::Global{0u};

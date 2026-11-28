@@ -31,6 +31,9 @@
 #include "session/sessionclass.h"
 #include "ui/ownerdraw.h"
 
+#include <sys/stat.h>
+#include <unistd.h>
+
 #include <cstdio>
 #include <cstring>
 #include <new>
@@ -485,6 +488,14 @@ void TestArchives()
 
 int main()
 {
+	// Every file the test writes (W17SCUST.PAL, the load screen palettes,
+	// the players' files) goes into a directory of its own, so parallel
+	// runs of other tests do not see them (wave 24a).
+	::mkdir("w17s_loadprogress.d", 0755);
+	if (::chdir("w17s_loadprogress.d") != 0) {
+		std::printf("FAIL the test's directory\n");
+		return 1;
+	}
 	static FakeSurface alternate;
 	Set565();
 	ScreenSurface::Alternate = &alternate;
@@ -503,6 +514,9 @@ int main()
 	}
 	Drawing::RenderWidth = 0;
 	Drawing::RenderHeight = 0;
+	if (::chdir("..") == 0) {
+		::rmdir("w17s_loadprogress.d");
+	}
 	if (failures == 0) {
 		std::printf("w17s_loadprogress_test: all passed\n");
 	}

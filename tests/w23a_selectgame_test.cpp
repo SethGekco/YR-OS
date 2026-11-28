@@ -32,6 +32,7 @@
 #include "campaign/campaignclass.h"
 #include "convert/bytepalette.h"
 #include "display/displayclass.h"
+#include "ego/egoclass.h"
 #include "event/eventclass.h"
 #include "evade/evadeclass.h"
 #include "file/ccfileclass.h"
@@ -40,6 +41,7 @@
 #include "ini/cciniclass.h"
 #include "game/globals.h"
 #include "game/init.h"
+#include "game/initialvalues.h"
 #include "game/mainloop.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
@@ -54,6 +56,7 @@
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
+#include "runtime/wstring.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "session/wolaway.h"
@@ -65,6 +68,8 @@
 #include "ui/ui.h"
 #include "ui/wwmouseclass.h"
 #include "winsock/winsockinterfaceclass.h"
+#include "wol/channellist.h"
+#include "wol/flowinit.h"
 #include "wol/options.h"
 
 #include <cstdint>
@@ -352,8 +357,13 @@ void TestExtras()
 	// movie; no CDs needed) plays it and redraws the frame, the list again;
 	// a word that is no entry plays nothing, the list again; -1; 0x12.
 	Seam::Media_NoCD = true;
-	int credits = 0;
-	Pending::Handler const creditsHandler(0x4C3E30, [&credits]() { ++credits; });
+	// The credits (Show_Who_Was_Responsible, converted in wave 24a): there
+	// is no CREDITSMD.TXT in this test's directory, so all they do is make
+	// the alternate surface (null here) the composing one (DSurface::Temp)
+	// and make no lines.
+	Surface * const savedAlternate = DSurface::Alternate;
+	DSurface::Alternate = nullptr;
+	DSurface::Temp = DSurface::Hidden;
 	auto const entry = static_cast<int>(static_cast<std::uint32_t>(
 		reinterpret_cast<std::uintptr_t>(&MovieUnlockableInfo::Allied[1])));
 	Prepare({{0xE2, 0x686}, {0x101, 13}, {0x101, 15}, {0x101, 14}, {0x129, -1}, {0x101, 14}, {0x129, entry},
@@ -361,7 +371,9 @@ void TestExtras()
 	Check("extras: false", !Game::Select_Game());
 	Check("extras: the dialogs", Same(Asked, {0xE2, 0x101, 0x101, 0x101, 0x129, 0x101, 0x129, 0x129, 0x129, 0x101,
 		0xE2}));
-	Check("extras: the credits once", credits == 1);
+	Check("extras: the credits (Temp the alternate surface, no lines)", DSurface::Temp == nullptr
+		&& EgoClass::Array.Count == 0);
+	DSurface::Alternate = savedAlternate;
 	// The frame drawn once more after the movie than after the word that
 	// names none (the two answers otherwise run the same code).
 	Check("extras: the movie's frame", FillsAt.size() == 11
@@ -583,74 +595,75 @@ void TestModem()
 	session.InLobby = false;
 }
 
+// The online code's main loop (WOL::Main, converted in wave 24w) run for
+// real, at its information screen (the session's unknown_0C 6, the
+// online code started, no chat object): the server list's wait answers
+// it. The abort (event 0) answers -2, event 8 -1. Main answers 1 only
+// from an online screen's game and never 2, so Select_Game's ways for
+// those are not driven here any more.
+std::deque<unsigned> MainWaits;
+
+unsigned On_Main_Wait(void * const *, unsigned, unsigned)
+{
+	if (MainWaits.empty()) {
+		return 0; // the abort: no wait loops forever
+	}
+	unsigned const answer = MainWaits.front();
+	MainWaits.pop_front();
+	return answer;
+}
+
+bool On_Main_Reset(void *)
+{
+	return true;
+}
+
+void Prepare_Main(std::deque<unsigned> waits)
+{
+	SessionClass::Instance.unknown_0C = 6; // the information screen: no log-in
+	WOL::InternetStarted = true;           // Initialize answers 1 at once
+	InitialValues::g_b73e40 = Wstring("neo"); // a nick: no persona read
+	MainWaits = std::move(waits);
+	WOL::WaitEventsHandler = &On_Main_Wait;
+	WOL::ResetEventHandler = &On_Main_Reset;
+}
+
 void TestInternet()
 {
 	SessionClass & session = SessionClass::Instance;
-	IPXManagerClass & manager = IPXManagerClass::Instance;
-	bool resumed = false;
-	int answer = 0;
-	int calls = 0;
-	Pending::Handler const wol(0x77B2A0, [&](bool again) -> int {
-		resumed = again;
-		++calls;
-		if (manager.GlobalChannel != nullptr && manager.GlobalChannel->Queue != nullptr) {
-			manager.GlobalChannel->Queue->AverageResponseTime = 70;
-		}
-		return answer;
-	});
 
 	// GameMode 4 (choice 0x11, back from a game): the firewall records and
-	// the word at 0xA8E2A8 cleared, the network up, the online menus asked
-	// with true; 0: the interface deleted, GameMode 0, the main menu.
+	// the word at 0xA8E2A8 cleared, the network up, the online menus run;
+	// -2 (the server list's wait aborted): the interface deleted, GameMode
+	// 0, the main menu. The online code shut down on the way out.
 	session.GameMode = 4;
 	for (unsigned & firewall : session.PlayerFirewall) {
 		firewall = 5;
 	}
 	session.unknown_3070 = 9;
-	answer = 0;
+	Prepare_Main({0});
 	Prepare({});
-	Check("internet 0: false", !Game::Select_Game());
-	Check("internet 0: resumed", calls == 1 && resumed);
-	Check("internet 0: cleared", session.PlayerFirewall[0] == 0 && session.PlayerFirewall[7] == 0
+	Check("internet -2: false", !Game::Select_Game());
+	Check("internet -2: cleared", session.PlayerFirewall[0] == 0 && session.PlayerFirewall[7] == 0
 		&& session.unknown_3070 == 0);
-	Check("internet 0: no interface, GameMode 0, not in the lobby", WinsockInterfaceClass::Instance == nullptr
+	Check("internet -2: no interface, GameMode 0, not in the lobby", WinsockInterfaceClass::Instance == nullptr
 		&& session.GameMode == 0 && !session.InLobby);
-	Check("internet 0: the main menu", Same(Asked, {0xE2}));
+	Check("internet -2: the waiting dialog, then the main menu", Same(Asked, {0xC4, 0xE2}));
+	Check("internet -2: the online code shut down", !WOL::InternetStarted && session.unknown_0C == 0);
 
-	// -1: the game ends at once.
+	// -1 (the server list's event 8): the game ends at once.
 	session.GameMode = 4;
-	answer = -1;
+	Prepare_Main({8});
 	Prepare({});
 	Check("internet -1: false", !Game::Select_Game());
-	Check("internet -1: no interface, no menu", WinsockInterfaceClass::Instance == nullptr && Asked.empty());
+	Check("internet -1: no interface, no menu", WinsockInterfaceClass::Instance == nullptr
+		&& Same(Asked, {0xC4}));
 
-	// 2: the skirmish menu (choice 11): its dialog not made, the single
-	// player menu.
-	session.GameMode = 4;
-	answer = 2;
-	Prepare({{0x100, 0x12}});
-	Check("internet 2: false", !Game::Select_Game());
-	Check("internet 2: the dialogs", Same(Asked, {0x102, 0x100, 0xE2}));
-
-	// 1 with the network up: a game; the word at 0x825C84 2, the player
-	// away while it loads and back at the end, the connections made and
-	// the timing max(60, 70 + 2), -1, 600.
-	session.GameMode = 4;
-	answer = 1;
-	Game::Unknown_825C84 = -1;
-	session.PrecalcDesiredFrameRate = 0;
-	Prepare({});
-	calls = 0;
-	resumed = false;
-	Check("internet 1: true", Game::Select_Game());
-	Check("internet 1: asked once, resumed", calls == 1 && resumed);
-	Check("internet 1: 0x825C84", Game::Unknown_825C84 == 2);
-	Check("internet 1: the timing", manager.RetryDelta == 72 && manager.MaxRetries == 0xFFFFFFFFu
-		&& manager.Timeout == 600);
-	Check("internet 1: not away", !WOL::IsAway);
-	Check("internet 1: the interface kept", WinsockInterfaceClass::Instance != nullptr);
-	delete WinsockInterfaceClass::Instance;
-	WinsockInterfaceClass::Instance = nullptr;
+	WOL::WaitEventsHandler = nullptr;
+	WOL::ResetEventHandler = nullptr;
+	WOL::InternetStarted = false;
+	InitialValues::g_b73e40 = Wstring("");
+	session.unknown_0C = 0;
 	session.GameMode = 0;
 	session.InLobby = false;
 }

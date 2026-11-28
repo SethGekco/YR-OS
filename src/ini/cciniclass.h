@@ -13,6 +13,12 @@
 class CCINIClass : public INIClass
 {
 public:
+	// An empty INI (0x535B30, the out-of-line copy; the start-up
+	// initializers of the five static INIs below and the other callers
+	// inline the same steps): INIClass's constructor, CCINIClass's vtable
+	// (0x7E1AF4), Digested cleared. Digest is left as the memory was.
+	CCINIClass();
+
 	// "r,g,b" bytes; a missing key gives the defaults, which are also the
 	// text the parse falls back on.
 	void Read3Bytes(unsigned char * result, char const * section, char const * key, unsigned char const * defaultValue);
@@ -115,6 +121,6 @@ public:
 	// a SHAPipe, that answer dropped) into Digest, and Digested set.
 	unsigned GetCRC();
 
-	bool Digested = false;          // +0x40  YRpp: a one-bit field
-	unsigned char Digest[20] = {};  // +0x41
+	bool Digested;                  // +0x40  YRpp: a one-bit field
+	unsigned char Digest[20];       // +0x41  not set by the constructor
 };

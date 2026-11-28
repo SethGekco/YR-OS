@@ -9,6 +9,7 @@
 #include "types/technotypeclass.h"
 #include "theater/theater.h"
 
+// gamemd 0x4E71E0 OverlayTypeClass::Array initializer (?)
 DynamicVectorClass<OverlayTypeClass *> OverlayTypeClass::Array;
 OverlayTypeClass **& OverlayTypeClass::ArrayItems = OverlayTypeClass::Array.Items;
 int & OverlayTypeClass::ArrayCount = OverlayTypeClass::Array.Count;

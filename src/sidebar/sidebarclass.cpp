@@ -256,6 +256,9 @@ bool SidebarClass::SetCameoFactory(FactoryClass * factory, AbstractType kind, in
 	return false;
 }
 
+// gamemd 0x6A4CE0 SidebarClass::TabButtons initializer (?)
+// The constructor (0x69DCF0) on each of the four; the exit routine
+// 0x6A4D10 runs the destructors, the last first.
 ShapeButtonClass SidebarClass::TabButtons[4];      // 0xB07C48
 int SidebarClass::StripTop = 0;                     // 0xB0B4F8
 int & SidebarClass::ObserverRowCount = ScrollClass::Instance.DiplomacyNumHouses; // 0x884CF8: the map object's +0x5510

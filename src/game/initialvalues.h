@@ -251,9 +251,9 @@ inline constexpr int g_886fac = 400; // gamemd 0x40da20
 inline constexpr int DSurface_WindowBounds = 0; // gamemd 0x40da50
 // 0x886fb4
 inline constexpr int g_886fb4 = 0; // gamemd 0x40da50
-// 0x886fb8: also declared in src/display/displaybuttons.cpp, src/game/winmain.cpp, src/movie/movie.cpp, src/scenario/scenarioend.cpp, src/scenario/startscenario.cpp, src/sidebar/scrollclass.cpp, src/tactical/tacticalclass.cpp, src/ui/ownerdrawdialogpaint.cpp, src/ui/wwmouseclass.cpp
+// 0x886fb8: also declared in src/display/displaybuttons.cpp, src/ego/credits.cpp, src/game/winmain.cpp, src/movie/movie.cpp, src/scenario/scenarioend.cpp, src/scenario/startscenario.cpp, src/sidebar/scrollclass.cpp, src/tactical/tacticalclass.cpp, src/ui/ownerdrawdialogpaint.cpp, src/ui/wwmouseclass.cpp
 inline constexpr int g_886fb8 = 640; // gamemd 0x40da50
-// 0x886fbc: also declared in src/game/videomode.cpp, src/game/winmain.cpp, src/movie/movie.cpp, src/saveload/gamesave.cpp, src/scenario/scenarioend.cpp, src/scenario/startscenario.cpp, src/sidebar/scrollclass.cpp, src/tactical/tacticalclass.cpp
+// 0x886fbc: also declared in src/ego/credits.cpp, src/game/videomode.cpp, src/game/winmain.cpp, src/movie/movie.cpp, src/saveload/gamesave.cpp, src/scenario/scenarioend.cpp, src/scenario/startscenario.cpp, src/sidebar/scrollclass.cpp, src/tactical/tacticalclass.cpp
 inline constexpr int g_886fbc = 400; // gamemd 0x40da50
 // 0x886fc0 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7e1ad8]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_886fc0 = 0x1.921fb54442d18p+0; // gamemd 0x40db50
@@ -1641,7 +1641,7 @@ inline constexpr int g_89f694 = 65537; // gamemd 0x49f2f0
 inline constexpr int g_89f698 = 65536; // gamemd 0x49f2f0
 // 0x89f69c: also declared in src/building/buildingkickout.cpp
 inline constexpr int g_89f69c = 131071; // gamemd 0x49f2f0
-// 0x89f6a0: also declared in src/anim/animflaming.cpp, src/map/mapbridges.cpp, src/techno/technodeploy.cpp, src/unit/unitdestination.cpp, src/unit/unitunload.cpp
+// 0x89f6a0: also declared in src/anim/animflaming.cpp, src/map/mapbridges.cpp, src/mapseed/rmghills.cpp, src/techno/technodeploy.cpp, src/unit/unitdestination.cpp, src/unit/unitunload.cpp
 inline constexpr int g_89f6a0 = 65535; // gamemd 0x49f2f0
 // 0x89f6a4: also declared in src/unit/unitdeploy.cpp, src/unit/unitmouse.cpp, src/unit/unittrydeploy.cpp
 inline constexpr int g_89f6a4 = static_cast<int>(0xffffffff); // gamemd 0x49f2f0
@@ -4651,7 +4651,7 @@ inline constexpr int g_abfeb8 = 128; // gamemd 0x5d8f50
 inline constexpr int g_abfebc = 128; // gamemd 0x5d8f50
 // 0xabfec0
 inline constexpr int g_abfec0 = 0; // gamemd 0x5d8f50
-// 0xabfec8: also declared in src/session/netsharepreview.cpp, src/session/sessionsettings.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp, src/wol/matchrequest.cpp, src/wol/setupprocs.cpp, src/wol/sinkoptions.cpp
+// 0xabfec8: also declared in src/session/netsharepreview.cpp, src/session/sessionsettings.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp, src/wol/matchrequest.cpp, src/wol/setupprocs.cpp, src/wol/sinkoptions.cpp, src/wol/sinkservers.cpp
 inline constexpr int g_abfec8 = 0; // gamemd 0x5d8f90
 // 0xabfecc: also declared in src/winsock/firewallhelperclass.h
 inline constexpr int g_abfecc = 0; // gamemd 0x5d8f90
@@ -5753,7 +5753,7 @@ inline constexpr int g_b05568 = 128; // gamemd 0x68cd00
 inline constexpr int g_b0556c = 128; // gamemd 0x68cd00
 // 0xb05570
 inline constexpr int g_b05570 = 0; // gamemd 0x68cd00
-// 0xb055a8 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7f0f40]=0.017453292519943295 * [0x7e1730]=90.0
+// 0xb055a8 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7f0f40]=0.017453292519943295 * [0x7e1730]=90.0; also declared in src/score/scorefontclass.h
 inline constexpr double g_b055a8 = 0x1.921fb54442d18p+0; // gamemd 0x691260
 // 0xb055b0
 inline constexpr int g_b055b0 = 0; // gamemd 0x6913a0

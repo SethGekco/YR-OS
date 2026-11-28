@@ -180,7 +180,7 @@ static_assert(sizeof(SerialSettingsType) == 0x70);
 struct PhoneEntryType
 {
 	SerialSettingsType Settings; // +0x00
-	char Name[0x2A] = {};        // +0x70
+	WideChar Name[21] = {};      // +0x70  wide text (0x2A bytes); Write_Settings prints its bytes as narrow
 	char Number[0x20] = {};      // +0x9A
 };
 

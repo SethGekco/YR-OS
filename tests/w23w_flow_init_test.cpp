@@ -191,8 +191,6 @@ struct Download : W21w::Download
 Chat * MadeChat = nullptr;
 NetUtil * MadeNetUtil = nullptr;
 Download * MadeDownload = nullptr;
-char ChatSinkMark = 0;
-char NetUtilSinkMark = 0;
 
 long Make_Chat(ClassID const &, void ** out)
 {
@@ -347,13 +345,17 @@ void TestCreateObjects()
 	Chat chat;
 	MadeChat = &chat;
 	Platform_RegisterComClass(WOL::CLSID_Chat, &Make_Chat);
-	Pending::Handler chatSink(0x7853FA, []() -> void * { return &ChatSinkMark; });
-	Pending::Handler netUtilSink(0x7854D8, []() -> void * { return &NetUtilSinkMark; });
+	// The sinks are made for real since wave 24w (the seams 0x7853FA and
+	// 0x7854D8 closed): each Create_Objects makes new ones, one module lock
+	// each (left made: the fakes keep no references).
+	int const locks = WOL::SinkModuleLocks;
 	chat.Points.Points.AdviseAnswer = 1;
 	{
 		W22wBox::Scope box;
 		Check("objects: the chat sink not connected", WOL::Create_Objects(nullptr) == -2 && WOL::Chat == &chat
-			&& chat.Points.Points.Sinks == std::vector<void *>{&ChatSinkMark} && box.Texts().size() == 1);
+			&& WOL::ChatSink != nullptr && WOL::SinkModuleLocks == locks + 1
+			&& chat.Points.Points.Sinks == std::vector<void *>{static_cast<WOL::IChatEvent *>(WOL::ChatSink)}
+			&& box.Texts().size() == 1);
 	}
 	chat.Points.Points.AdviseAnswer = 0;
 	{
@@ -367,7 +369,9 @@ void TestCreateObjects()
 	{
 		W22wBox::Scope box;
 		Check("objects: no download object", WOL::Create_Objects(nullptr) == -2 && WOL::NetUtil == &netUtil
-			&& netUtil.Points.Points.Sinks == std::vector<void *>{&NetUtilSinkMark} && WOL::Download == nullptr
+			&& WOL::NetUtilSink != nullptr
+			&& netUtil.Points.Points.Sinks == std::vector<void *>{static_cast<WOL::INetUtilEvent *>(WOL::NetUtilSink)}
+			&& WOL::Download == nullptr
 			&& box.Texts().size() == 1);
 	}
 	Download download;

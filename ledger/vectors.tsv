@@ -1,11 +1,1 @@
 address	size	vtable	slot	instantiation	element	reference	declared	header	member	copy	type	elementsize	owner	also	claimed
-0x58a630	163	0x7ed540	0	DynamicVectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x628690	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
-0x58a840	163	0x7ed520	0	DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x628690	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	12	-	-	-
-0x6288a0	79	0x7ef7d0	1	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	VectorClass::operator==	-	-	260	-	0x7ef770:1	-
-0x628a70	86	0x7ef7d0	4	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	VectorClass::FindItemIndex	-	-	260	-	-	-
-0x628d80	70	0x7ef770	4	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	260	-	-	-
-0x74bf90	13	0x7f65f4	6	VectorClass<unsigned char>	unsigned char	0x50e750	yes	builtin	VectorClass::GetItem	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
-0x74bff0	60	0x7f65f4	1	VectorClass<unsigned char>	unsigned char	0x50f9a0	yes	builtin	VectorClass::operator==	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
-0x74c030	167	0x7f65f4	2	VectorClass<unsigned char>	unsigned char	0x50f9e0	yes	builtin	VectorClass::SetCapacity	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
-0x74c110	49	0x7f65f4	4	VectorClass<unsigned char>	unsigned char	0x50fac0	yes	builtin	VectorClass::FindItemIndex	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
-0x74c150	24	0x7f65f4	5	VectorClass<unsigned char>	unsigned char	0x50e730	yes	builtin	VectorClass::GetItemIndex	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-

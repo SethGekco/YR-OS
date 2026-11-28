@@ -8,8 +8,10 @@
 #include <new>
 
 #include "platform/wprintf.h"
+#include "runtime/fixes.h"
 #include "text/stringtable.h"
 
+using WorldDominationTour::Conflict;
 using WorldDominationTour::FlagGameOption;
 using WorldDominationTour::GameOption;
 using WorldDominationTour::MapSizeGameOption;
@@ -319,4 +321,53 @@ void WorldDominationTour::Init_Game_Options()
 		rc_ptr<GameOption> const option(made.Pointer); // 0x766F70 (the copy, from the made pointer)
 		options.AddItem(option); // 0x766EE0
 	} // 0x7668F0, 0x766910
+}
+
+// gamemd 0x7665D0 WorldDominationTour::Conflict::Options_Text() const (?)
+WideWstring Conflict::Options_Text() const
+{
+	unsigned taken = 0;
+	if (GameOptions.Count == 0) { // 0xB72770
+		Init_Game_Options(); // 0x7660F0
+	}
+	int left = 6;
+	WideWstring text; // 0x7B66C0
+	OptionCursor cursor(&GameOptions, 0); // vtable 0x7F702C, in line
+	// One option's turn: its pointer copied (0x65D430, the vtable 0x7F7024,
+	// Assign), then when its Mask is free and `wanted` says so its text
+	// taken (slot 4, then WideWstring::operator= 0x7B68E0) and its Mask.
+	auto const visit = [&](bool second) {
+		rc_ptr<GameOption> option;
+		option.Assign(cursor.Vector->Items[cursor.Index].Pointer); // 0x65D480
+		GameOption const * const item = option.operator->();
+		if constexpr (Fixes::Enabled) {
+			// FIX WDTEmptyOption: the executable reads an empty option's
+			// Mask through null; this skips the option.
+			if (item == nullptr) {
+				return;
+			}
+		}
+		if ((static_cast<unsigned>(item->Mask) & taken) != 0) { // +0x08
+			return;
+		}
+		int const value = item->Value(unknown_08); // slot 3; +0x08
+		if (second ? value != 2 : value == 0) {
+			text = item->Text(unknown_08, text); // slot 4
+			--left;
+			taken |= static_cast<unsigned>(item->Mask);
+		}
+	}; // the copy released (0x65D460)
+	do {
+		if (!cursor.IsValid()) { // slot 1
+			break;
+		}
+		visit(false);
+		cursor.Next(); // slot 2
+	} while (left != 0);
+	cursor.Index = 0;
+	while (left != 0 && cursor.IsValid()) {
+		visit(true);
+		cursor.Next();
+	}
+	return text; // 0x7B6720 into the result; then 0x7B6760
 }
