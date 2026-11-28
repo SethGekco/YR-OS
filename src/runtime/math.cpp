@@ -161,17 +161,20 @@ int Sin_Index(int scaled)
 // gamemd 0x4CAC40 Math::sqrt(double)
 double Math::sqrt(double value)
 {
-	if (value == 0.0) {
-		return 0.0; // also -0.0
+	// fcom against 0.0f (0x7E1748) and `test ah, 0x40` (C3): equal, or
+	// unordered, answers 0.0. So zero (also -0.0) and NaN give 0.
+	if (value == 0.0 || std::isnan(value)) {
+		return 0.0;
 	}
 	if (value <= 0.0) {
-		// Quirk: a negative argument is made positive, so sqrt(-16) is 4.
-		// NaN compares false both times and goes through unchanged.
+		// Quirk: a negative argument is made positive (fmul by -1.0,
+		// 0x7E4900, on C3 or C0), so sqrt(-16) is 4.
 		value = -value;
 	}
 
-	// The game works on the single-precision bit pattern from here on.
-	float const narrowed = static_cast<float>(value);
+	// The game works on the single-precision bit pattern from here on:
+	// fstp DWORD (0x4CAC6D) under the control word 0x0E7F chops.
+	float const narrowed = FPU::Chop_To_Float(value);
 	unsigned bits;
 	std::memcpy(&bits, &narrowed, sizeof(bits));
 

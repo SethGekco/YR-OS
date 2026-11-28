@@ -3,6 +3,7 @@
 // checked entry for entry against re/gamemd-spawn.exe).
 #include "runtime/math.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -43,6 +44,12 @@ int main()
 	Check("million", 1000000.0, 0x447a0000u);
 	Check("65536", 65536.0, 0x43800000u);
 	Check("negative gives root of magnitude", -16.0, 0x40800000u);
+	// The argument is stored to a float under the control word 0x0E7F
+	// (fstp DWORD at 0x4CAC6D chops): rounding to nearest would carry into
+	// the table index and give 0x40fe2445 (7.94192743).
+	Check("chopped narrowing", 63.074217054629557, 0x40fe2242u);
+	// fcom + `test ah, 0x40`: unordered sets C3, so NaN answers 0.
+	Check("NaN gives zero", std::nan(""), 0x00000000u);
 
 	if (failures == 0) {
 		std::printf("ok\n");
