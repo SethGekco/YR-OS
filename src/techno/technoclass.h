@@ -2564,6 +2564,11 @@ public:
 	// (?) The two objects the sidebar's tabs follow, globals at 0xB0FE5C and
 	// 0xB0FE60; named by behavior after YRpp's ClearSidebarTabObject.
 	static TechnoClass * SidebarTabObjects[2];
+	// (?) SidebarTabObjects[0] (0x7342A0) and SidebarTabObjects[1]
+	// (0x7342B0), their whole bodies: the objects the structure and the
+	// defense tab keys follow. Named by behavior.
+	static TechnoClass * GetStructureTabObject();
+	static TechnoClass * GetDefenseTabObject();
 
 	// Every techno alive, in construction order (YRpp TechnoClass::Array,
 	// 0xA8EC78): the generated TechnoClass_Array of game/initialvalues.h.

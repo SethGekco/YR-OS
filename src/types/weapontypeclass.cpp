@@ -434,6 +434,15 @@ template WeaponTypeClass * VectorClass<WeaponTypeClass *>::GetItem(int) const;
 
 #include <cstring>
 
+// gamemd 0x771F00 WeaponTypeClass::WeaponTypeClass(noinit_t)
+void WeaponTypeClass::ConstructNoInit()
+{
+	AbstractTypeClass::ConstructNoInit(); // 0x410960
+	// Report (+0xBC) and DownReport (+0xD8) get TypeList<int>'s vtable,
+	// Anim (+0xF4) TypeList<AnimTypeClass *>'s; then the four vtable
+	// words. Nothing else changes.
+}
+
 // gamemd 0x772CD0 WeaponTypeClass::Load(IStream *)
 long WeaponTypeClass::Load(IStream * stream)
 {
@@ -443,9 +452,7 @@ long WeaponTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	// The no-init constructor in place (0x771F00): AbstractTypeClass's
-	// (0x410960), then the three lists' vtables and the four vtable words.
-	ConstructNoInit();
+	ConstructNoInit(); // 0x771F00, in place
 	SavedLists::Reader reader(stream);
 	SavedLists::Reset(Anim);       // +0xF4; 0x525250 with 0 and null, TypeList's vtable
 	reader.Read(Anim);             // AddItem 0x5253B0

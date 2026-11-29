@@ -203,6 +203,34 @@ ToolTipManager::ToolTipManager(void * window)
 	ToolTipIndex.Archive = nullptr;
 }
 
+// gamemd 0x7240B0 ToolTipManager::~ToolTipManager()
+// gamemd 0x724C10 ToolTipManager::~ToolTipManager() (deleting)
+ToolTipManager::~ToolTipManager()
+{
+	// The vtable is ToolTipManager's again (0x7F57AC) before anything, so
+	// slot 2 below is the class's own MarkToRedraw in a CCToolTip too.
+	Platform::Timer_Kill(hWnd, TimerID); // KillTimer (0x7E148C); +0x08
+	if (CurrentToolTip != nullptr) { // +0x04
+		MarkToRedraw(CurrentToolTipData); // slot 2; +0x18
+	}
+	// IndexClass::Clear in line.
+	::operator delete(ToolTipIndex.IndexTable); // 0x7C8B3D; +0x24C
+	ToolTipIndex.IndexTable = nullptr;
+	ToolTipIndex.IndexCount = 0;
+	ToolTipIndex.IndexSize = 0;
+	ToolTipIndex.IsSorted = false;
+	ToolTipIndex.Archive = nullptr;
+	for (int i = 0; i < ToolTips.Count; ++i) { // +0x244
+		if (ToolTips.Items[i] != nullptr) { // +0x238
+			delete ToolTips.Items[i]; // 0x7C8B3D
+		}
+	}
+	ToolTips.Clear(); // slot 3
+	// The members' destructors follow: the index's (the same Clear again:
+	// nothing to free now) and ToolTips' (VectorClass's, vtable 0x7F57E8:
+	// its storage freed when it is its own).
+}
+
 // gamemd 0x7241A0 ToolTipManager::SetState(bool)
 void ToolTipManager::SetState(bool active)
 {

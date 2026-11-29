@@ -51,7 +51,13 @@ void SetVolume(Platform::BinkMovie * movie, float volume)
 // Not game functions: movie/moviescreen.h.
 Point2D MovieScreen::WindowCorner()
 {
-	LTRBStruct client{0, 0, 0, 0};
+	// The executable's stack rectangle, left as the stack had it when
+	// GetClientRect fails (FIX WindowCornerNoClient, see BinkPlayer::Play:
+	// the corner is (0, 0) then).
+	LTRBStruct client;
+	if constexpr (Fixes::Enabled) {
+		client = LTRBStruct{0, 0, 0, 0};
+	}
 	Platform::Get_Client_Rect(Game::hWnd, &client); // 0x7E14C4, 0xB73550
 	Point2D corner{client.Left, client.Top};
 	Platform::Client_To_Screen(Game::hWnd, &corner); // 0x7E14B8
@@ -325,6 +331,11 @@ void BinkPlayer::Play()
 		if (!Playing) {
 			Platform::Sleep_For(33); // 0x7E11F0
 		}
+		// FIX WindowCornerNoClient: the executable takes the stack's words
+		// as the client corner when GetClientRect fails (garbage C++
+		// cannot reproduce; the same in DrawFrame, Redraw,
+		// VQAPlayer::FlipFrame and VQMovieHandle::Blit, through
+		// MovieScreen::WindowCorner); this takes the corner as (0, 0) then.
 		if (Target == DSurface::Primary) {
 			Point2D const corner = MovieScreen::WindowCorner();
 			DrawFrame(Target, Area.X + corner.X, Area.Y + corner.Y);

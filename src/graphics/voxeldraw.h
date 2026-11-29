@@ -201,9 +201,14 @@ extern Vector3D<float> const * const NormalTables[5];
 extern int const NormalCounts[5];
 
 // One span drawer per (reversed | 2 UseBuffer | 4 UseShades | 8 one-byte
-// voxels: normals mode 0), the table at 0x846840.
+// voxels: normals mode 0 | 16), the table at 0x846840 (32 entries, up to
+// CornerTable at 0x8468C0). Entries 16 to 31 are the same but for 0 / 1,
+// 4 / 5 and 8 / 9 / 12 / 13, the Split drawers in place of the
+// hand-written ones; they are never used: DrawSection's call at 0x756843
+// is the table's one reader and its index is at most 15 (CornerTable's
+// Reversed is 0 or 1), and nothing else refers to the six Split drawers.
 using SpanDrawer = void (*)(SpanParams * params);
-extern SpanDrawer const SpanDrawers[16];
+extern SpanDrawer const SpanDrawers[32];
 
 // (?) BSurface::VoxelSurface.
 BSurface * GetSurface();
@@ -270,5 +275,21 @@ void DepthShadedSpans(SpanParams * params);          // 6
 void DepthShadedSpansReversed(SpanParams * params);  // 7
 void DepthColorSpans(SpanParams * params);           // 10 and 14
 void DepthColorSpansReversed(SpanParams * params);   // 11 and 15
+
+// (?) The drawers of table entries 16, 17, 20, 21, 24 / 28 and 25 / 29
+// (never used, see SpanDrawers): the depth-testing drawers' walk (the step
+// table filled for SizeZ entries, a column drawn when its table entry is
+// not -1, U and V apart in 16 bits, each column and row started again from
+// the saved U and V) with no depth: the pixel at the high bytes of U and V
+// written with no test. The plain drawers write that one pixel; the
+// shaded ones it and the next (see SplitShadedSpans); the color ones it
+// and the one at its index | 1 (((V & 0xFF00) + 1) | U >> 8: the same
+// pixel again when U's high byte is odd). Named by behavior (wave 25a).
+void SplitSpans(SpanParams * params);                // 16, forward
+void SplitSpansReversed(SpanParams * params);        // 17
+void SplitShadedSpans(SpanParams * params);          // 20
+void SplitShadedSpansReversed(SpanParams * params);  // 21
+void SplitColorSpans(SpanParams * params);           // 24 and 28: one-byte voxels
+void SplitColorSpansReversed(SpanParams * params);   // 25 and 29
 
 } // namespace VoxelDraw

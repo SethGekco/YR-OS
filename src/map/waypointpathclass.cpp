@@ -6,6 +6,7 @@
 #include <cstring>
 #include <new>
 
+// gamemd 0x763590 WaypointPathClass::Array initializer (?)
 DynamicVectorClass<WaypointPathClass *> WaypointPathClass::Array;
 
 namespace {
@@ -252,14 +253,17 @@ long WaypointPathClass::Load(IStream * stream)
 	int count = 0;
 	result = stream->Read(&count, 4, nullptr); // slot +0x0C
 	if (static_cast<int>(result) < 0) {
-		// The vector keeps the image's words in the executable (a stale
-		// block pointer); here it keeps what it held.
+		// Modelling: the executable's vector keeps the image's words (a
+		// stale block pointer of the saving process) after the image was
+		// laid over the object; the image is not laid over the 64-bit
+		// object (AbstractClass::Internal_Load), so it keeps what it held.
 		return result;
 	}
 	// The vector is constructed again over the image (VectorClass's
 	// constructor 0x764760 with no items; increment 10, count 0), which
-	// drops the image's stale pointer without freeing it. Here the vector
-	// held nothing loaded; one it held is freed instead.
+	// drops the image's stale pointer without freeing it. Modelling: the
+	// vector holds no image here; a block it held is freed (one the class
+	// factory's object never has).
 	Waypoints.Clear();
 	Waypoints.IsInitialized = true;  // +0x34
 	Waypoints.CapacityIncrement = 10; // +0x3C

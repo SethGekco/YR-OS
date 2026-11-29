@@ -7,7 +7,8 @@ class Surface;
 
 // A searchlight circle drawn on the map (YRpp SpotlightClass.h), 0x18
 // bytes. Converted from gamemd 0x5FF250 / 0x5FF2D0 / 0x5FF320; Draw
-// (0x5FF850) in wave 14a; DrawAll is a later conversion.
+// (0x5FF850) in wave 14a; UpdateAll (0x5FF390) and DrawAll (0x5FFFA0)
+// later.
 class SpotlightClass
 {
 public:
@@ -48,9 +49,9 @@ public:
 	// (?) Update for every spotlight, the last first (the count is read
 	// once; a spotlight that goes leaves the ones before it in place).
 	// Update's body is inlined in the executable. A null entry's radius is
-	// read and written before the executable's null test (the body,
-	// spotlightclass.cpp, is the lower range's; its guard is that range's
-	// to make a FIX). Named by behavior.
+	// read and written before the executable's null test, a fault (FIX
+	// SpotlightUpdateAllNullEntry, see UpdateAll: it is passed over). Named
+	// by behavior.
 	static void UpdateAll();
 
 	// Draw for every spotlight, the last first (the count is read once).

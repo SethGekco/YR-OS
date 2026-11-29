@@ -13,9 +13,11 @@
 // 0x58, 0x70) are checked by hand from the disassembly. Not pinned: that an
 // attached object that is no longer alive is passed on as none (no handler
 // reads the object); kinds 0x13 (PlayAudio) and 0x15 (PlayEVA) need a
-// sound device to leave a trace, kinds 0x2B and 0x58 a concrete
-// VoxelAnimClass / ParticleSystemClass: for those four only "true, and
-// nothing else changes" is checked.
+// sound device to leave a trace, kind 0x58 a concrete ParticleSystemClass:
+// for those three only "true, and nothing else changes" is checked. Kind
+// 0x2B makes a voxel piece (VoxelAnimClass is concrete since wave 25a): its
+// type flies at most 15 leptons a frame across, as the constructor divides
+// by twice that (a type of 0 there is a fault, not run here).
 #include "w11x_world.h"
 #include "w12a_typerules.h"
 #include "w11y_common.h"
@@ -390,6 +392,11 @@ struct Stage
 		supers[0] = &f.superA;
 		supers[1] = &f.superB;
 		voxelTypes[0] = &f.voxelType;
+		f.voxelType.MaxXYVel = 15.0;
+		f.voxelType.MinZVel = 3.5;
+		f.voxelType.MaxZVel = 5.0;
+		f.voxelType.StartSound = -1;
+		f.voxelType.Duration = 30;
 		overlayTypes[0] = &f.crateType;
 		starts[0] = &f.start;
 		systems[0] = &fountain;
@@ -415,6 +422,7 @@ struct Stage
 		GroundType::Array[static_cast<int>(LandType::Clear)].Cost[1] = 1.0f;
 		SessionClass::Instance.GameMode = 0;
 		baseAnims = AnimClass::Array.Count;
+		baseVoxels = VoxelAnimClass::Array.Count;
 		baseDestroyed = DestroyedObjects.Count;
 		baseBlasts = IonBlastClass::Array.Count;
 		baseEvents = RadarEventClass::Array.Count;
@@ -488,6 +496,11 @@ struct Stage
 		}
 		while (IonBlastClass::Array.Count > baseBlasts) {
 			delete IonBlastClass::Array.Items[IonBlastClass::Array.Count - 1];
+		}
+		// A voxel piece the action made (kind 0x2B; out of the map: the
+		// game is not running, so it was never placed).
+		while (VoxelAnimClass::Array.Count > baseVoxels) {
+			delete VoxelAnimClass::Array.Items[VoxelAnimClass::Array.Count - 1];
 		}
 		while (SpotlightClass::Array.Count > baseSpots) {
 			delete SpotlightClass::Array.Items[SpotlightClass::Array.Count - 1];
@@ -933,7 +946,13 @@ struct Stage
 		add(lines);
 		add(RadarEventClass::Array.Count - baseEvents);
 		add(OverlayClass::Array.Count - baseOverlays);
-		add(VoxelAnimClass::Array.Count);
+		add(VoxelAnimClass::Array.Count - baseVoxels);
+		if (VoxelAnimClass::Array.Count > baseVoxels) {
+			VoxelAnimClass const * const piece = VoxelAnimClass::Array.Items[VoxelAnimClass::Array.Count - 1];
+			add(piece->Type == &F().voxelType);
+			add(piece->OwnerHouse != nullptr);
+			add(piece->Duration);
+		}
 		add(DestroyedObjects.Count - baseDestroyed);
 		for (Rec<FakeBuilding> * building : {&attachedOn, &attachedOff, &ownA}) {
 			add(building->Sold);
@@ -1018,7 +1037,7 @@ struct Stage
 	AnimTypeClass ** savedAnimItems;
 	int savedAnimCount;
 	void (*savedSleep)(unsigned);
-	int baseAnims, baseDestroyed, baseBlasts, baseEvents, baseOverlays, baseTeams, baseSpots;
+	int baseAnims, baseVoxels, baseDestroyed, baseBlasts, baseEvents, baseOverlays, baseTeams, baseSpots;
 	int baseManifesting = 0;
 	int basePresent = 0;
 	int savedCameos[4] = {};
@@ -1120,6 +1139,7 @@ void TestTable()
 		{0x28, &T::ResizePlayerView, 7, none},
 		{0x29, &T::PlayAnimAtWP, 1, none},
 		{0x2A, &T::FireWeaponAtWP, 1, [&] { stage.witness.Put(CoordStruct{5 * 256 + 128, 5 * 256 + 128, 0}); }},
+		{0x2B, &T::PlayVoxelAnimAtWP, 0, none},
 		{0x2C, &T::LightningStormStart, 7, none},
 		{0x2D, &T::LightningStormStop, 7, [&] { LightningStorm::Active = true; }},
 		{0x31, &T::ZoomIn, 7, none},
@@ -1313,7 +1333,6 @@ void TestTable()
 	std::vector<Row> const silent = {
 		{0x13, &T::PlayAudio, 7, none},
 		{0x15, &T::PlayEVA, 7, none},
-		{0x2B, &T::PlayVoxelAnimAtWP, 0, none},
 		{0x64, &T::PlayMovieInSidebar, 7, none},
 		{0x75, &T::PlayMovieInSidebarPauseGame, 7, none},
 	};

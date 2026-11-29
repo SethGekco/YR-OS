@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 // The buddy list screen (wave 24w): WOL::Main's game kind 5 runs it; from
 // it the player hosts a game for the buddies or joins a buddy (in a game
 // channel, or in a quick lobby for the lobby screen).
@@ -18,7 +20,7 @@ namespace WOL {
 // dialog's field 0x540 focused), BuddyChannels cleared (inline, as
 // Clear_Table). Then the dialog, again after each other way: the buddy
 // list art loaded, a SimpleWonlineDialogControl made, the events reset,
-// the dialog 0x116 begun (the procedure 0x79E520, a seam) and focused;
+// the dialog 0x116 begun (Buddy_List_Proc, 0x79E520) and focused;
 // until the control is done the events waited for (100 ms at a time, the
 // pump between while the control is not done): EventAbort or EventError
 // (5) close the waiting dialog (AwaitedAnswers 0) and focus the top
@@ -59,5 +61,61 @@ namespace WOL {
 // JoinLobbyNow 0, "Exit from BuddyList Guest" logged, the dialog again.
 // Other states and answers: the dialog again. Named by behavior.
 int Buddy_List_Screen();
+
+// (?) The buddy list dialog's procedure (0x79E520, a __stdcall DLGPROC
+// outside the ledger, read from the disassembly; Buddy_List_Screen begins
+// dialog 0x116 with it and a SimpleWonlineDialogControl as its value).
+// WM_INITDIALOG keeps the control (the init data's +4) as DWL_USER;
+// UI::StandardWndProc first, its answer when not 0. WM_DESTROY both timers
+// (0 and 0x704) killed and the observer choice saved
+// (NetShare::SaveObserverMode); WM_PAINT the owner-draw paint and pending
+// fade-out, the window validated (1); WM_ERASEBKGND and WM_DRAWITEM 1.
+// 0x497 sets the dialog up: the observer choices shown, the list's six
+// columns (message 0x4A6 with BuddyColumns and the widths 0xB765F0 and
+// 0xB73E3C), the refresh button's pictures (wouref.pcx, wodref.pcx),
+// Buddies and BuddyFinds emptied, BuddyStates and BuddyChannels cleared,
+// the buddy list asked for (RequestBuddyList), outside quick match kinds 1
+// to 3 the buddy search stepped (Find_Next_Buddy), LadderQueries refilled
+// from Buddies and sent (Send_Ladder_Queries), timer 0 set to a second.
+// WM_TIMER 0: at most every 30 seconds (FindStepTime) the game channels
+// asked for again (Request_Channel_List 0x29; refused, EventError set) and
+// the buddies looked for again (BuddyFinds refilled, the next one asked
+// for unless the last ask is less than 5 seconds old); timer 0x704 killed
+// and the refresh button enabled again. WM_COMMAND, nothing once the
+// control is done: the line box's EN_CHANGE enables 0x702 only for a
+// line; 0x5C2 runs the page reply dialog (0x11E, Page_Reply_Proc) modally
+// with the pump; 0x62B, 0x62D and 0x686 end the control with their id;
+// the list (0x689): a selection keeps the buddy's name in
+// InitialValues::g_b76e24, enables remove (0x703) for a name, join (0x62D)
+// when Can_Join_Selected_Buddy and page (0x5C2) for a state outside 0 to
+// 2 in BuddyStates, and shows his ladder; a double click clicks join when
+// he can be joined, else page for such a state; 0x702 runs the add dialog
+// (0x115, Add_Buddy_Proc) and refreshes the list; 0x703 removes the chosen
+// buddy (Remove_Buddy, LB_DELETESTRING, the selection emptied) and
+// refreshes the list; 0x704 disables itself, asks for the game channels
+// and looks for the buddies again as the timer does, and sets timer 0x704
+// to three seconds; 0x75F and 0x760 set Game::ObserverMode from 0x760's
+// check (0x75F the opposite) and show the observer choices (with no
+// dialog). Everything else 0. Named by behavior.
+std::intptr_t Buddy_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The add-a-buddy dialog's procedure (0x79DFE0, a __stdcall DLGPROC
+// outside the ledger, read from the disassembly; Buddy_List_Proc runs
+// dialog 0x115 with it). WM_INITDIALOG keeps the control as DWL_USER;
+// UI::StandardWndProc first. WM_PAINT, WM_ERASEBKGND and WM_DRAWITEM as
+// the buddy list's (1). 0x497: the name box (0x540) limited to 9
+// characters, sent 0x4D1 with 1 and emptied, add (0x702) disabled. 0x4DA
+// posts BM_CLICK to add. WM_COMMAND: the name box (any notification but
+// 0) enables add for a name Can_Add_Buddy takes; 0x686 ends the control
+// with 0x686; 0x702 takes the name (the box emptied) and, when
+// Can_Add_Buddy takes it twice (quirk kept), tells the server
+// (RequestBuddyAdd with a zeroed user, the name strncpy'd, 9 at most);
+// when it takes it a third time the name is appended to Buddies,
+// BuddyFinds and LadderQueries and the buddy search's next ask made
+// (Find_Next_Buddy's tail in line; see FIX AddBuddyFindNameBound), then
+// the ladder queries sent (Send_Ladder_Queries); either way the box
+// repainted and the control ended with 0x702. Everything else 0. Named
+// by behavior.
+std::intptr_t Add_Buddy_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace WOL

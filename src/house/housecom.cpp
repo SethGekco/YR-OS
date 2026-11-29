@@ -1,5 +1,7 @@
 #include "house/houseclass.h"
 
+#include "game/applicationclass.h"
+#include "game/globals.h"
 #include "house/enumconnectionpointsclass.h"
 #include "housetype/housetypeclass.h"
 #include "platform/com.h"
@@ -41,6 +43,14 @@ WideChar * HouseClass::Name() const
 		wide[0x1F] = 0;
 	}
 	return Platform_SysAllocString(wide);
+}
+
+// gamemd 0x4F6930 HouseClass::Get_Application() const
+ApplicationClass * HouseClass::Get_Application() const
+{
+	void * application; // uninitialized: written by the QueryInterface
+	Game::Application.ApplicationClass::QueryInterface(ApplicationClass::IID_IApplication, &application); // 0x429360 on 0x89A29C; 0x7E36C0
+	return static_cast<ApplicationClass *>(application);
 }
 
 // gamemd 0x4F6A20 HouseClass::Category_Quantity(int) const

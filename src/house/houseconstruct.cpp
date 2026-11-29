@@ -22,8 +22,8 @@
 #include <cstring>
 #include <new>
 
-int HouseClass::ArrayCapacity = 0;      // 0xA80230
-bool HouseClass::ArrayAllocated = false; // 0xA80235
+int & HouseClass::ArrayCapacity = HouseClass::Array.Capacity;     // 0xA80230
+bool & HouseClass::ArrayAllocated = HouseClass::Array.IsAllocated; // 0xA80235
 
 namespace {
 
@@ -34,36 +34,13 @@ ClassID const HousePointId{0x56272740u, 0x89BB, 0x11D1, {0xB7, 0x07, 0x00, 0xA0,
 ClassID const ConnectionPointId{0xB196B286u, 0xBAB4, 0x101A, {0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07}};
 
 // DynamicVectorClass<HouseClass *>::AddItem in line on HouseClass::Array
-// (0xA80228), over the words the model keeps of it: appended while there
-// is room; a full array grows by its step (10, 0xA8023C) through
-// SetCapacity (slot 2) only when its block is its own or it has none (a
-// lent block that is full leaves the house out); false then. The model's
-// SetCapacity: a new zeroed block of the new capacity, the counted houses
-// moved in, an own old block freed. (An array lent without a capacity is
-// taken as none: its counted houses are moved into a block of its own.)
+// (0xA80228): appended while there is room; a full array grows by its
+// step (10, 0xA8023C) through SetCapacity (slot 2) only when its block is
+// its own or it has none (a lent block that is full leaves the house
+// out); false then.
 bool Append_To_Array(HouseClass * house)
 {
-	if (HouseClass::ArrayCapacity <= HouseClass::ArrayCount) {
-		if (!HouseClass::ArrayAllocated && HouseClass::ArrayCapacity != 0) {
-			return false;
-		}
-		int const capacity = HouseClass::ArrayCapacity + 10;
-		HouseClass ** const items = new (std::nothrow) HouseClass *[capacity]();
-		if (items == nullptr) {
-			return false;
-		}
-		for (int i = 0; i < HouseClass::ArrayCount && HouseClass::ArrayItems != nullptr; ++i) {
-			items[i] = HouseClass::ArrayItems[i];
-		}
-		if (HouseClass::ArrayAllocated) {
-			delete[] HouseClass::ArrayItems;
-		}
-		HouseClass::ArrayItems = items;
-		HouseClass::ArrayCapacity = capacity;
-		HouseClass::ArrayAllocated = true;
-	}
-	HouseClass::ArrayItems[HouseClass::ArrayCount++] = house;
-	return true;
+	return HouseClass::Array.AddItem(house);
 }
 
 } // namespace

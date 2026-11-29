@@ -26,6 +26,7 @@
 #include "w12a_typerules.h"
 #include "w18a_clearprobe.h"
 #include "w19l_callbackprobe.h"
+#include "w25f_mapbuffers.h"
 
 #include "abstract/abstractclass.h"
 #include "abstracttype/abstracttypeclass.h"

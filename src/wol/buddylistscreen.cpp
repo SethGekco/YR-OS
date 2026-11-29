@@ -5,7 +5,6 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "lobby/lobby.h"
-#include "pending/seams_wol.h"
 #include "platform/sleep.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -332,7 +331,7 @@ int WOL::Buddy_List_Screen()
 		OwnerDraw::LoadBuddyListArt(); // 0x72C060
 		SimpleWonlineDialogControl control; // 0x624110; vtable 0x7F7624
 		Reset_All_Events();
-		void * const dialog = UI::BeginDialog(Dialog(0x116), &Seam::Buddy_List_Proc,
+		void * const dialog = UI::BeginDialog(Dialog(0x116), &WOL::Buddy_List_Proc,
 			reinterpret_cast<std::intptr_t>(&control)); // 0x622650; 0x79E520
 		UI::FocusOnWindow(dialog); // 0x622800
 		while (!control.IsDone()) { // 0x6241C0

@@ -22,6 +22,13 @@ public:
 	// then ObjectClass's destructor.
 	~RadioClass() override;
 
+	// The loading constructor (YRpp's noinit_t), run in place by the
+	// derived loaders (TechnoClass::ConstructNoInit): ObjectClass's
+	// (0x5F3B50: the four vtable words), the link vector's vtable (+0xE0,
+	// 0x7E180C) and the four vtable words again: the language's part
+	// here, so nothing changes.
+	void ConstructNoInit();
+
 	// Slot 5 (+0x14): ObjectClass's part (its failure is the answer); the
 	// link vector made again over the image (what it held forgotten),
 	// its capacity read (4 bytes) and set, that many links read (4 bytes

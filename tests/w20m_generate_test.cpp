@@ -47,6 +47,7 @@
 // A watchdog ends the test should a stage not end (the starts' loop
 // repeats until the starts fit).
 #include "w20m_loader.h"
+#include "w25f_mapbuffers.h"
 
 #include <csignal>
 #include <cstdio>

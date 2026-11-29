@@ -418,6 +418,15 @@ RecSurface TheAlternate("alternate", 640, 400);
 RecSurface TheHidden("hidden", 640, 400);
 RecSurface TheSidebar("sidebar", 168, 400);
 
+// The game's window: its client area, corner (0, 0), as GetClientRect
+// answers it (without one the executable reads the stack's words as the
+// corner; FIX WindowCornerNoClient).
+int GameClientRect(void *, LTRBStruct * rect)
+{
+	*rect = LTRBStruct{0, 0, 800, 600};
+	return 1;
+}
+
 struct Scope
 {
 	Scope()
@@ -447,7 +456,7 @@ struct Scope
 		Game::hWnd = nullptr;
 		GameOptionsClass::Instance.VoiceVolume = 0.5f;
 		GameOptionsClass::Instance.StretchMovies = false;
-		Platform::ClientRectHandler = nullptr;
+		Platform::ClientRectHandler = &GameClientRect;
 		Platform::ClientToScreenHandler = nullptr;
 	}
 	~Scope()
@@ -844,17 +853,33 @@ void TestVQHandle()
 	Check("blit: the target to the screen", ThePrimary.Blits.size() == 1 && Same(ThePrimary.Blits[0].To, 300, 200, 100, 50)
 		&& ThePrimary.Blits[0].Source == &surface && Same(ThePrimary.Blits[0].From, 10, 20, 100, 50)
 		&& !ThePrimary.Blits[0].A && ThePrimary.Blits[0].B);
+	if constexpr (Fixes::Enabled) {
+		// FIX WindowCornerNoClient: without a client area (GetClientRect
+		// fails) the corner is (0, 0); the executable reads its stack.
+		Platform::ClientRectHandler = nullptr;
+		movie.Blit();
+		Check("blit: no client area, the corner (0, 0) (fix)", ThePrimary.Blits.size() == 2
+			&& Same(ThePrimary.Blits[1].To, 300, 200, 100, 50));
+		ThePrimary.Blits.pop_back();
+		TheAlternate.Fills.pop_back();
+		Platform::ClientRectHandler = &GameClientRect;
+	}
 	// At the window's corner (100, 50).
 	Platform::ClientToScreenHandler = [](void *, Point2D * point) -> int {
 		point->X += 100;
 		point->Y += 50;
 		return 1;
 	};
+	// With the window on the screen UpdatePrimarySurface shows the cleared
+	// alternate surface there first (both of its window calls answer).
 	movie.Blit();
-	Check("blit: at the window's corner", ThePrimary.Blits.size() == 2 && Same(ThePrimary.Blits[1].To, 400, 250, 100, 50));
+	Check("blit: at the window's corner", ThePrimary.Blits.size() == 3
+		&& ThePrimary.Blits[1].Source == &TheAlternate && Same(ThePrimary.Blits[1].To, 100, 50, 640, 400)
+		&& Same(ThePrimary.Blits[2].To, 400, 250, 100, 50));
 	VQAClass::SetOption(0xF);
 	movie.Blit();
-	Check("blit: option 15, only cleared", TheAlternate.Fills.size() == 3 && ThePrimary.Blits.size() == 2);
+	Check("blit: option 15, only the cleared alternate", TheAlternate.Fills.size() == 3 && ThePrimary.Blits.size() == 4
+		&& ThePrimary.Blits[3].Source == &TheAlternate);
 	VQAClass::ClearOptions();
 	Game::CurrentVQA = nullptr;
 	// Without a player, or without its movie, Pause does nothing.

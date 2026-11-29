@@ -82,7 +82,9 @@ public:
 	// 5-6-5 (DrawTwist565), anything else as 5-5-5. Both surfaces are
 	// unlocked at the end, whether or not the locks succeeded. Named by
 	// behavior; a __fastcall static with the flag in CL. The snapshot is
-	// read unchecked in the original; without one nothing happens here.
+	// read unchecked (FIX ChronoTwistNoSnapshot, see DrawTwist, draws
+	// nothing without one), and the pitches divided by its bytes per pixel
+	// unchecked (FIX ChronoTwistZeroBytes).
 	static void DrawTwist(bool back);
 
 	// (?) DrawTwist's 5-6-5 pixel walk: `height` rows of `width` pixels
@@ -121,8 +123,8 @@ public:
 	//    input unlocked unless it was locked when the effect began, Status
 	//    0, the snapshot copied whole onto the composite surface (slot 1)
 	//    and deleted, the sidebar redrawn.
-	// The snapshot is used unchecked in the original (a fault when its
-	// DSurface could not be made); without one it is neither filled nor
-	// copied here.
+	// The snapshot is used unchecked (a fault when its DSurface could not
+	// be made; FIX ChronoUpdateNoSnapshot, see Update, neither fills nor
+	// copies it then).
 	static void Update();
 };

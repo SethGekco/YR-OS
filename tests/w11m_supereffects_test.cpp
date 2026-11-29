@@ -700,13 +700,33 @@ struct UpdateSeams
 	CellsRelit Relit;
 };
 
+// A 16-bit surface that never locks: what the twist reads of the
+// snapshot and the composite surface the game always has while the
+// chronosphere effect runs (its twist draws nothing through it).
+struct LockedOut : Surface
+{
+	LockedOut() : Surface(4, 40) {}
+	void * Lock(int, int) override { return nullptr; }
+	bool Unlock() override { return true; }
+	int GetBytesPerPixel() const override { return 2; }
+	int GetPitch() const override { return 8; }
+};
+
 void TestUpdateFlash()
 {
 	world.Reset();
 	ResetEffects();
 	UpdateSeams seams;
 	int const redraws = MapClass::Instance.Redraws;
-	// The chronosphere effect in its first phase, far from its end.
+	// The chronosphere effect in its first phase, far from its end, with
+	// the snapshot and the composite surface it always has in the game
+	// (the twist reads both unchecked: FIX ChronoTwistNoSnapshot).
+	LockedOut snapshot;
+	LockedOut composite;
+	Surface * const savedSnapshot = ChronoScreenEffect::Snapshot;
+	Surface * const savedComposite = DSurface::Composite;
+	ChronoScreenEffect::Snapshot = &snapshot;
+	DSurface::Composite = &composite;
 	ChronoScreenEffect::Status = 1;
 	ChronoScreenEffect::Duration = 100;
 
@@ -734,11 +754,14 @@ void TestUpdateFlash()
 	LightningStorm::Update();
 	Check("flash: no duration never ends", NukeFlash::Status == 1);
 	// (Its twist, converted in wave 12b and verified in w12m_twist_test.cpp,
-	// draws nothing without a snapshot: the frames are its Duration.)
+	// draws nothing through surfaces that do not lock: the frames are its
+	// Duration.)
 	CheckIs("flash: the chronosphere effect stepped every frame, its phase five frames shorter",
 		ChronoScreenEffect::Duration, 95);
 	ChronoScreenEffect::Status = 0;
 	ChronoScreenEffect::Duration = 0;
+	ChronoScreenEffect::Snapshot = savedSnapshot;
+	DSurface::Composite = savedComposite;
 
 	// The dominator steps too.
 	NukeFlash::Status = 0;

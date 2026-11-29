@@ -280,6 +280,11 @@ void TestFunc3C()
 	DSurface::ViewBounds = savedView;
 	DSurface::WindowBounds = savedWindow;
 	DSurface::Sidebar = savedSidebar;
+	// The kept pictures are the test's own: cleared before the real
+	// destructor (0x7B88D0) deletes them.
+	mouse.SavedBackground = nullptr;
+	mouse.Buffer58 = nullptr;
+	mouse.Buffer6C = nullptr;
 }
 
 } // namespace

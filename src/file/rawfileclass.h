@@ -72,10 +72,11 @@ public:
 	short FatDate;              // +0x1E YRpp: unknown_short_1E //FatDate?
 	bool FileNameAllocated;     // +0x20
 
-private:
-	// (?) The seek the pseudocode inlines wherever it moves the handle
-	// (the original source's Raw_Seek, no function of its own in the
-	// executable): the OS's new position, or 0 after a CDCheck report when
-	// the file is closed or the OS refused.
+	// (?) The seek (the original source's Raw_Seek): the OS's new
+	// position (SetFilePointer from `offset` by `mode`, 0 to 2 passed as
+	// they are, as is any other), or 0 after a CDCheck report (slot 16)
+	// when the file is not open (slot 6; error 9) or the OS refused (its
+	// error). Its own function in the executable (0x65D320, no caller
+	// there); the other seeks of the executable have it in line.
 	int RawSeek(int offset, FileSeekMode mode);
 };

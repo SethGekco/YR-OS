@@ -22,6 +22,11 @@ struct CDTimerClass
 	// Named by behavior.
 	int GetSystemTimeLeft() const;
 
+	// The no-init constructor run by the loaders (AnimClass, FactoryClass,
+	// TeamClass, TechnoClass) over a timer they have just read: `mov eax,
+	// ecx`, the words stay as loaded.
+	void ConstructNoInit();
+
 	int StartTime = -1; // +0x00
 	int Clock = 0;      // +0x04 YRpp: the clock object; carries no data of its own
 	int TimeLeft = 0;   // +0x08

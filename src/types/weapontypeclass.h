@@ -48,6 +48,12 @@ public:
 	// the muzzle animations handed to the swizzle manager. 0.
 	long Load(IStream * stream) override;
 
+	// The loading constructor (YRpp's noinit_t), run in place by Load:
+	// AbstractTypeClass's (0x410960, UIName resolved again), then the
+	// vtables of Report and DownReport (TypeList<int>, 0x7E4DD8) and Anim
+	// (0x7EB6D4), and the four vtable words: the language's part here.
+	void ConstructNoInit();
+
 	// Slot 6 (+0x18): AbstractClass::Internal_Save (whose failure is the
 	// answer), then Anim, Report and DownReport, each its count and 4
 	// bytes per entry, the write answers not looked at. 0.

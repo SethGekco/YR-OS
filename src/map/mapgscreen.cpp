@@ -7,6 +7,7 @@
 #include "graphics/abuffer.h"
 #include "graphics/zbuffer.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "sidebar/sidebarclass.h"
 
 // The GScreenClass part of the map object (vtable 0x7EA6FC) and MapClass's
@@ -105,14 +106,22 @@ void MapClass::Init_Clear()
 	// The entry and exit debug prints (0x4068E0, "MapClass::Init_Clear
 	// entry/done") are compiled out.
 	Game::CallBack(); // 0x48D080
-	// Modelling: the original fills both buffers unchecked (a null one
-	// faults); the game makes both before any map is cleared, so only a
-	// headless host lacks them, and here a missing buffer is left alone.
-	if (ZBuffer::Instance != nullptr) { // 0x887644
-		ZBuffer::Instance->Fill(0xFFFF); // 0x7BCF50
+	// Both buffers are filled unchecked (the game makes both before any
+	// map is cleared).
+	bool fillZ = true;
+	bool fillA = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX MapClearNoBuffers: the executable fills the depth and alpha
+		// buffers through ZBuffer::Instance and ABuffer::Instance unchecked
+		// (a fault without one); this leaves a missing buffer alone.
+		fillZ = ZBuffer::Instance != nullptr;
+		fillA = ABuffer::Instance != nullptr;
 	}
-	if (ABuffer::Instance != nullptr) { // 0x87E8A4
-		ABuffer::Instance->Fill(0x7F); // 0x4112D0, its answer unused
+	if (fillZ) {
+		ZBuffer::Instance->Fill(0xFFFF); // 0x887644; 0x7BCF50
+	}
+	if (fillA) {
+		ABuffer::Instance->Fill(0x7F); // 0x87E8A4; 0x4112D0, its answer unused
 	}
 	Game::CallBack();
 	GScreenInitClear(); // 0x4F42D0

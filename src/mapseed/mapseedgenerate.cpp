@@ -180,6 +180,38 @@ int const LargeAcross[7] = {80, 80, 80, 90, 100, 110, 120};
 int const SmallDown[7] = {70, 70, 70, 80, 90, 100, 100};
 int const LargeDown[7] = {80, 80, 80, 90, 100, 110, 120};
 
+// The executable's data from 0x7ED5B4 to 0x7ED724: the four tables (words
+// 32 to 59, one after the other) and what lies around them (pointers and
+// doubles), which a NumPlayers outside 2 to 8 reads as sizes.
+unsigned const SizeImage[92] = {
+	0x00588CC0, 0x0040B120, 0x00805828, 0x0058AB30, 0x0058A110, 0x0058A6E0, 0x0058A7B0, 0x0058A7E0,
+	0x0058A820, 0x00588FB0, 0x00805858, 0x0058AB80, 0x0058A260, 0x0058A8F0, 0x0058A9F0, 0x0058AA20,
+	0x0058AA60, 0x00589030, 0x00000000, 0x00000000, 0x404E0000, 0xA2529D39, 0x3F91DF46, 0x00000000,
+	0x404E0000, 0xA2529D39, 0x3F91DF46, 0x00000000, 0x404E0000, 0xA2529D39, 0x3F91DF46, 0x3E800000,
+	0x00000046, 0x00000046, 0x00000046, 0x00000050, 0x0000005A, 0x00000064, 0x00000064, 0x00000050,
+	0x00000050, 0x00000050, 0x0000005A, 0x00000064, 0x0000006E, 0x00000078, 0x00000046, 0x00000046,
+	0x00000046, 0x00000050, 0x0000005A, 0x00000064, 0x00000064, 0x00000050, 0x00000050, 0x00000050,
+	0x0000005A, 0x00000064, 0x0000006E, 0x00000078, 0x00000000, 0x00000000, 0x40040000, 0x33333333,
+	0x3FC33333, 0x00000000, 0x3FF80000, 0x000000C8, 0x00000008, 0x00000032, 0x00000064, 0x00000005,
+	0x00000005, 0x00000000, 0x40140000, 0x00000000, 0x402E0000, 0x00000002, 0x00000002, 0x00000002,
+	0x00000002, 0x00000002, 0x00000002, 0x00000002, 0x00000002, 0x0000012C, 0x00000003, 0x00000005,
+	0x00000000, 0x00000000, 0x00000064, 0xCCCCCCCD,
+};
+
+// Table `table` (0 SmallAcross, 1 LargeAcross, 2 SmallDown, 3 LargeDown)
+// at `row` as the executable reads it, unchecked: 0x7ED634 + (table * 7 +
+// row) * 4.
+int SizeEntry(int table, int row)
+{
+	long long const word = 32 + table * 7 + static_cast<long long>(row);
+	if (word >= 0 && word < 92) {
+		return static_cast<int>(SizeImage[word]);
+	}
+	// Modelling: farther from the tables than the words held here the
+	// executable reads on through its image (or faults outside it); 0 here.
+	return 0;
+}
+
 // An entry of one of the generator's lighting lists, read unchecked as in
 // the executable (FIX MapSeedLightingEntry: 0 outside the list).
 int Entry(DynamicVectorClass<int> const & list, int index)
@@ -207,9 +239,25 @@ void MapSeedClass::InitMap(bool preview)
 	// Height, as floats: 0x7ED968).
 	float across = FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(Width), static_cast<double>(0.33333334f))); // +0x64
 	float const downShare = FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(Height), static_cast<double>(0.33333334f))); // +0x68
-	// The row of the size tables for NumPlayers (2 .. 8). The original
-	// reads past the tables for other counts; clamped here.
-	int const row = std::clamp(NumPlayers - 2, 0, 6); // +0x50
+	// The row of the size tables for NumPlayers (2 .. 8), read unchecked:
+	// other counts read around the tables (SizeEntry).
+	int const row = NumPlayers - 2; // +0x50
+	int smallAcross = SizeEntry(0, row); // 0x7ED634
+	int largeAcross = SizeEntry(1, row); // 0x7ED650
+	int smallDown = SizeEntry(2, row);   // 0x7ED66C
+	int largeDown = SizeEntry(3, row);   // 0x7ED688
+	if constexpr (Fixes::Enabled) {
+		// FIX MapSeedPlayersRow: the executable reads the size tables at
+		// NumPlayers - 2 unchecked, so a count outside 2 to 8 (a mission
+		// file's NumPlayers, which LoadMission does not clamp) takes the
+		// neighbouring table or the data around them (pointers, doubles)
+		// as the map's size; this reads the row of the nearest count.
+		int const held = std::clamp(row, 0, 6);
+		smallAcross = SmallAcross[held];
+		largeAcross = LargeAcross[held];
+		smallDown = SmallDown[held];
+		largeDown = LargeDown[held];
+	}
 	ReadGeneratorRules(); // 0x5981F0
 	// On MapType 0 .. 2 at most 1.2 (across stored as a float, down kept in
 	// the FPU as the double).
@@ -219,10 +267,10 @@ void MapSeedClass::InitMap(bool preview)
 		down = downShare < 1.2 ? downShare : 1.2;
 	}
 	double const acrossShare = across;
-	unknown_180 = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(SmallAcross[row]), FPU::Chop_Subtract(1.0, acrossShare)), // 0x7E2AC8
-		FPU::Chop_Multiply(static_cast<double>(LargeAcross[row]), acrossShare))); // +0x180; 0x7C5F00
-	unknown_184 = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(SmallDown[row]), FPU::Chop_Subtract(1.0, down)),
-		FPU::Chop_Multiply(static_cast<double>(LargeDown[row]), down))); // +0x184
+	unknown_180 = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(smallAcross), FPU::Chop_Subtract(1.0, acrossShare)), // 0x7E2AC8
+		FPU::Chop_Multiply(static_cast<double>(largeAcross), acrossShare))); // +0x180; 0x7C5F00
+	unknown_184 = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(smallDown), FPU::Chop_Subtract(1.0, down)),
+		FPU::Chop_Multiply(static_cast<double>(largeDown), down))); // +0x184
 	int const size[4] = {0, 0, unknown_180 + 4, unknown_184 + 12};
 	int const local[4] = {2, 5, unknown_180, unknown_184};
 	RectangleStruct const sizeRect{size[0], size[1], size[2], size[3]};

@@ -6,28 +6,34 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "game/versionclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "ipx/modemlobby.h"
 #include "lobby/lobby.h"
 #include "map/mapclass.h"
+#include "mapseed/mapseedclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/com.h"
 #include "platform/dialogcontrol.h"
 #include "platform/window.h"
+#include "platform/wintimer.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
-#include "runtime/pending.h"
+#include "runtime/systemtimer.h"
+#include "runtime/timer.h"
 #include "runtime/wstring.h"
 #include "scenario/previewclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/netsharechat.h"
 #include "session/netsharelobby.h"
+#include "session/netsharequery.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
 #include "text/convert.h"
+#include "text/stricmp.h"
 #include "text/stringtable.h"
 #include "ui/dialogshims.h"
 #include "ui/gdlgsupp.h"
@@ -36,6 +42,7 @@
 #include "ui/ownerdraw.h"
 #include "ui/pcx.h"
 #include "ui/progressscreenclass.h"
+#include "ui/titlepicture.h"
 #include "ui/ui.h"
 #include "winsock/firewallhelperclass.h"
 #include "wol/buddygames.h"
@@ -43,11 +50,16 @@
 #include "wol/dialogcontrols.h"
 #include "wol/lists.h"
 #include "wol/lobbylist.h"
+#include "wol/sinkjoin.h"
+#include "wol/sinkoptions.h"
+#include "wol/sinkusers.h"
 #include "wol/waitdialog.h"
 
 #include <cstdarg>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <new>
 #include <string>
 
 namespace {
@@ -410,12 +422,286 @@ bool WOL::Rows_In_Use(int start, bool ignoreComputers, bool ignoreObservers)
 	return NetShare::RowsInUse(UI::FindDialog(0xC2), start, ignoreComputers, ignoreObservers); // 0x775940; 0x5EC880
 }
 
-// The executable's 0x78D120: a dialog procedure outside the ledger, not
-// converted: a pending seam (the marker keeps it counted).
-// pending 0x78D120 WOL::Find_Page_Proc(HWND, UINT, WPARAM, LPARAM) (?)
+int WOL::FindPageField = 0; // 0xB77E8C
+
+namespace {
+
+// A user record on the find page's stack (0x6C bytes there): its bytes as
+// the executable leaves them, unset, unless Zero clears them (rep stos of
+// the 0x1B words).
+struct StackUser
+{
+	alignas(WOL::TUser) unsigned char Bytes[sizeof(WOL::TUser)];
+
+	void Zero()
+	{
+		std::memset(Bytes, 0, sizeof Bytes);
+	}
+
+	WOL::TUser * Get()
+	{
+		return std::launder(reinterpret_cast<WOL::TUser *>(Bytes));
+	}
+
+	char * Name()
+	{
+		return reinterpret_cast<char *>(Bytes) + offsetof(WOL::TUser, name); // +0x24
+	}
+};
+
+// strcpy (inline) of `source` into the record's name (+0x24), through the
+// record's bytes; unbounded as in the executable (see FIX
+// WOLFindPageNameBound).
+void Copy_Name(StackUser & record, char const * source)
+{
+	std::size_t length = std::strlen(source);
+	if constexpr (Fixes::Enabled) {
+		std::size_t const most = sizeof(WOL::TUser::name) - 1; // (see FIX WOLFindPageNameBound)
+		length = length < most ? length : most;
+	}
+	char * const name = record.Name();
+	std::memcpy(name, source, length);
+	name[length] = 0;
+}
+
+// The name box's (`box`) text asked for (0x4B5 with 10 into the stack's
+// 0x18 bytes, uninitialized before; its tenth byte then cleared) and looked
+// up: a zeroed record of that name given to the chat object's RequestFind
+// (inline twice in 0x78D120).
+void Find_Box_Name(void * box)
+{
+	char typed[0x18];
+	Platform::Send_Message(box, 0x4B5, 10, reinterpret_cast<std::intptr_t>(typed)); // 0x7E14A4
+	StackUser record;
+	record.Zero();
+	typed[9] = 0;
+	Copy_Name(record, typed);
+	WOL::Chat->RequestFind(record.Get()); // 0xAC116C, slot +0x60
+}
+
+// The find page's line 0x5C8 (the find's answer (?)), when it is there,
+// emptied (0x4B2 with u"").
+void Clear_Find_Line(void * dialog)
+{
+	if (void * const line = Platform::Get_Dialog_Item(dialog, 0x5C8)) { // 0x7E14A8
+		Platform::Send_Message(line, 0x4B2, 0, reinterpret_cast<std::intptr_t>(Empty)); // 0x887734
+	}
+}
+
+} // namespace
+
+// The executable's 0x78D120 (a dialog procedure outside the ledger, read
+// from the disassembly; no marker).
 std::intptr_t WOL::Find_Page_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x78D120, dialog, message, wParam, lParam);
+	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return answer;
+	}
+	// FIX WOLFindPageNameBound: the executable copies the name box's whole
+	// text (strcpy) into a record's 10-byte name when the message box is
+	// used after the name box, past the name (and the record) for a longer
+	// text; this cuts it to 9 characters (in Copy_Name).
+	// FIX WOLFindPageRecordUnset: the executable pages a name or the squad,
+	// or finds a name typed, with a stack record whose words other than the
+	// name are left unset (garbage C++ cannot reproduce); this zeroes those
+	// records first.
+	switch (message) {
+	case 0xF: // WM_PAINT
+		OwnerDraw::Paint(dialog);                 // 0x621E90
+		OwnerDraw::RunPendingFadeOut(dialog);     // 0x607FD0
+		Platform::Validate_Rect(dialog, nullptr); // 0x7E1478
+		return 0;
+
+	case 0x2B: // WM_DRAWITEM
+		OwnerDraw::DrawItem(reinterpret_cast<OwnerDraw::DrawItemStruct const *>(lParam)); // 0x6213A0
+		return 1;
+
+	case 0x111: { // WM_COMMAND (any notification)
+		switch (wParam & 0xFFFF) {
+		case 2: // IDCANCEL
+			UI::CloseDialog(dialog, 2); // 0x7757E0
+			return 0;
+
+		case 0x5C1: { // the name box: the page button enabled while both boxes hold text
+			Wstring name; // 0x7B4620
+			OwnerDraw::Get_Window_Text(reinterpret_cast<void *>(lParam), &name); // 0x623E40
+			WideWstring text; // 0x7B66C0
+			OwnerDraw::Get_Window_Wide_Text(Platform::Get_Dialog_Item(dialog, 0x540), &text); // 0x7E14A8; 0x623EA0
+			Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x5C2),
+				name.Length() > 0 && text.Length() > 0 ? 1 : 0); // 0x7B54B0, 0x7B71B0; 0x7E14A0
+			FindPageField = 0x5C1; // 0xB77E8C
+			Clear_Find_Line(dialog);
+			return 0;
+		}
+
+		case 0x540: { // the message box: the same; leaving the name box finds the name
+			WideWstring text = NetShare::Fit_Chat_Text(reinterpret_cast<void *>(lParam)); // 0x5EDD00
+			Wstring name;
+			OwnerDraw::Get_Window_Text(Platform::Get_Dialog_Item(dialog, 0x5C1), &name);
+			Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x5C2),
+				text.Length() > 0 && name.Length() > 0 ? 1 : 0);
+			if (FindPageField == 0x5C1) {
+				if (Chat != nullptr) { // 0xAC116C
+					StackUser record;
+					record.Zero(); // the 0x1B words zeroed
+					Copy_Name(record, name.PeekBuffer()); // 0x7B5400; unbounded (see FIX WOLFindPageNameBound)
+					Chat->RequestFind(record.Get()); // slot +0x60
+				}
+				Clear_Find_Line(dialog);
+			}
+			FindPageField = 0x540;
+			return 0;
+		}
+
+		case 0x5C2: { // the page button: the message box's line paged to the name
+			if (FindPageField == 0x5C1) {
+				if (Chat != nullptr) {
+					if (void * const box = Platform::Get_Dialog_Item(dialog, 0x5C1)) {
+						Find_Box_Name(box);
+					}
+				}
+				Clear_Find_Line(dialog);
+			}
+			FindPageField = 0x5C2;
+			void * const edit = Platform::Get_Dialog_Item(dialog, 0x540);
+			WideWstring text = NetShare::Fit_Chat_Text(edit);
+			Platform::Send_Message(edit, 0x4B2, 0, reinterpret_cast<std::intptr_t>(Empty)); // 0x7E14A4; 0x887734
+			Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x5C2), 0);
+			Platform::Set_Focus(edit); // 0x7E13CC
+			if (Chat == nullptr) {
+				return 0;
+			}
+			Wstring name;
+			OwnerDraw::Get_Window_Text(Platform::Get_Dialog_Item(dialog, 0x5C1), &name);
+			name.Resize(9); // 0x7B5D70
+			StackUser record; // only the name set (see FIX WOLFindPageRecordUnset)
+			if constexpr (Fixes::Enabled) {
+				record.Zero();
+			}
+			Copy_Name(record, name.PeekBuffer());
+			char const * const typed = record.Name();
+			if (text.Length() > 0 && std::strlen(typed) != 0) {
+				// An observer (the session's MultiplayerObserver) pages no
+				// player of the game (a node of that name, case ignored).
+				bool player = false;
+				if (SessionClass::Instance.MultiplayerObserver != 0) { // 0xA8B538
+					for (int i = 0; i < NodeNameType::Array.Count; ++i) { // 0xA8DA84, read each round
+						if (Game_stricmp(WideToCharRing(NodeNameType::Array.Items[i]->Name), typed) == 0) { // 0xA8DA78; 0x7350C0; 0x7C8D20
+							player = true;
+							break;
+						}
+					}
+				}
+				if (player) {
+					NetShare::Print_To_Chat_Output_5B5(-1, Text("TXT_OBSERVER_CANT_PAGE", 0x3746)); // 0x84B90C; 0x5E2790
+					return 0;
+				}
+				Chat->RequestUnicodePage(record.Get(), text.PeekBuffer()); // slot +0xF8; 0x7B7100
+				NetShare::Print_To_Chat_Output_5B5(ChatColor, u"[%hs] %s", InitialValues::g_b73e40.PeekBuffer(),
+					text.PeekBuffer()); // 0x7EEF44; 0x84B94C; 0xB73E40
+				return 0;
+			}
+			if (std::strlen(typed) == 0) {
+				NetShare::Print_To_Chat_Output_5B5(-1, Text("TXT_NAME_ERROR", 0x3752)); // 0x8315B0
+			} else {
+				NetShare::Print_To_Chat_Output_5B5(-1, Text("TXT_ENTER_MESSAGE", 0x3754)); // 0x84B9E0
+			}
+			return 0;
+		}
+
+		case 0x5C3: { // the find button: the name box's name looked up
+			if (Chat == nullptr) {
+				return 0;
+			}
+			char typed[0x40] = {}; // the 0x10 words zeroed
+			Platform::Send_Dialog_Item_Message(dialog, 0x5C1, 0x4B5, 0x3C, reinterpret_cast<std::intptr_t>(typed)); // 0x7E1490
+			typed[9] = 0;
+			StackUser record; // only the name set (see FIX WOLFindPageRecordUnset)
+			if constexpr (Fixes::Enabled) {
+				record.Zero();
+			}
+			Copy_Name(record, typed);
+			if (std::strlen(record.Name()) != 0) {
+				Chat->RequestFind(record.Get()); // slot +0x60
+				return 0;
+			}
+			NetShare::Print_To_Chat_Output_5B5(-1, Text("TXT_NAME_ERROR", 0x3700));
+			return 0;
+		}
+
+		case 0x607: { // the squad page: the message box's line paged to "0" (the squad)
+			if (Chat == nullptr) {
+				return 0;
+			}
+			if (PlayerSquadID == 0) { // 0xB77DE4
+				NetShare::Print_To_Chat_Output_5B5(-1, Text("TXT_NOSQUAD", 0x3760)); // 0x84B940
+				return 0;
+			}
+			WideWstring text;
+			void * const edit = Platform::Get_Dialog_Item(dialog, 0x540);
+			OwnerDraw::Get_Window_Wide_Text(edit, &text);
+			Platform::Send_Message(edit, 0x4B2, 0, reinterpret_cast<std::intptr_t>(Empty));
+			Platform::Set_Focus(edit);
+			StackUser record; // only the name set (see FIX WOLFindPageRecordUnset)
+			if constexpr (Fixes::Enabled) {
+				record.Zero();
+			}
+			Copy_Name(record, "0"); // 0x82BFAC
+			if (text.Length() > 0) {
+				Chat->RequestUnicodePage(record.Get(), text.PeekBuffer()); // slot +0xF8
+				return 0;
+			}
+			NetShare::Print_To_Chat_Output_5B5(-1, Text("TXT_ENTER_MESSAGE", 0x3773));
+			return 0;
+		}
+
+		default:
+			return 0;
+		}
+	}
+
+	case 0x497: { // the dialog's start message (WM_USER + 0x97)
+		Platform::Send_Dialog_Item_Message(dialog, 0x5C1, 0xC5, 9, 0); // EM_LIMITTEXT; 0x7E1490
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x5C1), 0x4D1, 1, 0);
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x5C1), 0x4B4, 0, reinterpret_cast<std::intptr_t>("")); // 0x889F64
+		// A page answered in the last 300 ticks: the pager's name in the
+		// name box, the message box focused, the timer spent (its
+		// arithmetic inlined: GetSystemTimeLeft's).
+		if (PagedTimer.GetSystemTimeLeft() <= 0) { // 0xB76478; 0x6C8C40 on +0x04
+			return 0;
+		}
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x5C1), 0x4B4, 0,
+			reinterpret_cast<std::intptr_t>(LastPagerName)); // 0xB77E30
+		Platform::Set_Focus(Platform::Get_Dialog_Item(dialog, 0x540)); // 0x7E13CC
+		// Modelling: the executable copies a stack temporary's unset word
+		// into the timer's clock word; it is left alone here.
+		PagedTimer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+		PagedTimer.TimeLeft = 0;                                         // 0xB76480
+		return 0;
+	}
+
+	case 0x4DA: // the page button clicked (BM_CLICK posted)
+		Platform_PostMessage(Platform::Get_Dialog_Item(dialog, 0x5C2), 0xF5, 0, 0); // 0x7E14AC
+		return 0;
+
+	case 0x4DB: { // the focus moved on from `lParam` (wParam: backwards); from the name box the name is found
+		void * const control = reinterpret_cast<void *>(lParam);
+		OwnerDraw::Focus_Next_Tab_Item(control, wParam != 0); // 0x600C70
+		if (control != Platform::Get_Dialog_Item(dialog, 0x5C1)) {
+			return 0;
+		}
+		if (Chat != nullptr) {
+			Find_Box_Name(control);
+		}
+		Clear_Find_Line(dialog);
+		FindPageField = 0x540;
+		return 0;
+	}
+
+	default:
+		// Quirk kept: WM_ERASEBKGND (0x14) answers 0 here.
+		return 0;
+	}
 }
 
 // The executable's 0x77D820 (outside the ledger, no marker).
@@ -547,12 +833,13 @@ bool Is_Row_Combo(int id)
 		|| id == 0x6AA || id == 0x6AB || (id >= 0x76D && id <= 0x774);
 }
 
-// The tooltip text asked for with message 0x4E9 (inline in 0x791B10):
-// for a combo item (Value not -1) a row's player, a side's or a colour's
-// name; for the control itself a row's player's ladder text (when his
-// tooltip is the guest's or host's combo text) and the latency icons'
-// texts (0x754..0x75B, rows 0..7). True.
-void Tooltip_Text(void * dialog, OwnerDraw::TooltipTextRequest * request)
+// The tooltip text asked for with message 0x4E9 (inline in 0x791B10 and
+// 0x78F7F0, the string table's `line` differing: 0x43D4 and 0x3E6B): for
+// a combo item (Value not -1) a row's player, a side's or a colour's name;
+// for the control itself a row's player's ladder text (when his tooltip is
+// the guest's or host's combo text) and the latency icons' texts
+// (0x754..0x75B, rows 0..7). True.
+void Tooltip_Text(void * dialog, OwnerDraw::TooltipTextRequest * request, int line)
 {
 	request->Text = static_cast<WideChar const *>(nullptr); // 0x7B6880: emptied
 	if (request->Control == nullptr) {
@@ -584,11 +871,11 @@ void Tooltip_Text(void * dialog, OwnerDraw::TooltipTextRequest * request)
 			WideWstring tip = OwnerDraw::GetTooltipString(dialog, request->Control); // 0x604060
 			bool const player = Traits::compare(tip.PeekBuffer(),
 									StringTable::LoadString("STT:GuestComboPlayer", nullptr,
-										"D:\\ra2mdpost\\wonline.cpp", 0x43D4),
+										"D:\\ra2mdpost\\wonline.cpp", line),
 									Traits::length(tip.PeekBuffer()) + 1)
 					== 0 // 0x8338D4; wcscmp 0x7CA5D3
 				|| Traits::compare(tip.PeekBuffer(),
-					   StringTable::LoadString("STT:HostComboPlayer", nullptr, "D:\\ra2mdpost\\wonline.cpp", 0x43D4),
+					   StringTable::LoadString("STT:HostComboPlayer", nullptr, "D:\\ra2mdpost\\wonline.cpp", line),
 					   Traits::length(tip.PeekBuffer()) + 1)
 					== 0; // 0x833768
 			if (player && NetShare::IsPlayerNode(node)) { // 0x5E93F0
@@ -902,7 +1189,7 @@ std::intptr_t WOL::Guest_Setup_Proc(void * dialog, unsigned message, std::uintpt
 	}
 
 	case 0x4E9: // a tooltip's text asked for (OwnerDraw::TooltipTextRequest)
-		Tooltip_Text(dialog, reinterpret_cast<OwnerDraw::TooltipTextRequest *>(lParam));
+		Tooltip_Text(dialog, reinterpret_cast<OwnerDraw::TooltipTextRequest *>(lParam), 0x43D4);
 		return 1;
 
 	case 0x4ED: // the dialog hidden (the closing transition)
@@ -912,6 +1199,739 @@ std::intptr_t WOL::Guest_Setup_Proc(void * dialog, unsigned message, std::uintpt
 
 	default:
 		// Quirk kept: WM_ERASEBKGND (0x14) answers 0 here.
+		return 0;
+	}
+}
+
+namespace {
+
+// The other seats' acceptance withdrawn (GameSeats 1 .. 7, their Accepted
+// words cleared; inline in 0x78F7F0).
+void Clear_Accepted()
+{
+	for (int seat = 1; seat < 8; ++seat) {
+		WOL::GameSeats[seat].Accepted = 0; // 0xB76EF4 .. below 0xB77300
+	}
+}
+
+// An option changed by the host (inline in 0x78F7F0): the other seats'
+// acceptance withdrawn, their marks cleared and the lobby's lists
+// refreshed.
+void Withdraw_Acceptance()
+{
+	Clear_Accepted();
+	NetShare::ResetOtherMarks();        // 0x5E9850
+	WOL::Refresh_Lobby_Lists(0, false); // 0x783C80
+}
+
+// The options a tournament or clan game fixes (GameMode 4 with
+// GameTournament or GameFlags 0x100; inline twice in 0x78F7F0): the
+// computer players' slider (0x552), 0x553 and the alliances box (0x597)
+// disabled, no computer players and no alliances; the short game (0x54E)
+// and bases (0x54B) boxes checked and disabled, both options on.
+void Fix_Tournament_Options(void * dialog)
+{
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	if (session.GameMode != 4 || (WOL::GameTournament == 0 && (WOL::GameFlags & 0x100) == 0)) { // 0xB76B24, 0xB76B30
+		return;
+	}
+	Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x552), 0); // 0x7E14A8; 0x7E14A0
+	Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x553), 0);
+	Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x597), 0);
+	session.Config.AIPlayers = 0;         // 0xA8B274
+	session.Config.AlliesAllowed = false; // 0xA8B31C
+	void * const shortGame = Platform::Get_Dialog_Item(dialog, 0x54E);
+	Platform::Send_Message(shortGame, 0xF1, 1, 0); // BM_SETCHECK; 0x7E14A4
+	Platform::Enable_Window(shortGame, 0);
+	void * const bases = Platform::Get_Dialog_Item(dialog, 0x54B);
+	Platform::Send_Message(bases, 0xF1, 1, 0);
+	Platform::Enable_Window(bases, 0);
+	session.Config.ShortGame = true; // 0xA8B262
+	session.Config.Bases = true;     // 0xA8B258
+}
+
+// A game option's check box clicked while no game is starting (WM_COMMAND,
+// before the commands; inline in 0x78F7F0): its option cleared, then set
+// when the box answers BM_GETCHECK with 1. Bases off clears the short game
+// (its box unchecked); the short game on sets bases (its box checked).
+// Every box but the superweapons (0x69A) and building off allies (0x69D)
+// withdraws the other seats' acceptance.
+void Option_Box_Clicked(void * dialog, int id)
+{
+	GameOptionsType & config = SessionClass::Instance.Config; // 0xA8B250
+	auto const read = [dialog, id](bool & option) {
+		option = false;
+		if (Platform::Send_Dialog_Item_Message(dialog, id, 0xF0, 0, 0) == 1) { // BM_GETCHECK; 0x7E1490
+			option = true;
+		}
+	};
+	switch (id) {
+	case 0x54B: // bases
+		config.Bases = false;
+		if (Platform::Send_Dialog_Item_Message(dialog, 0x54B, 0xF0, 0, 0) == 1) {
+			config.Bases = true;
+		} else if (!config.Bases) { // quirk kept: read again, always clear
+			config.ShortGame = false;
+			Platform::Send_Dialog_Item_Message(dialog, 0x54E, 0xF1, 0, 0); // BM_SETCHECK
+		}
+		break;
+	case 0x3E8: // the construction yard redeploys
+		read(config.MCVRedeploy); // 0xA8B320
+		break;
+	case 0x54D:
+		read(config.Crates); // 0xA8B261
+		break;
+	case 0x54E: // the short game
+		read(config.ShortGame);
+		if (config.ShortGame && !config.Bases) {
+			config.Bases = true;
+			Platform::Send_Dialog_Item_Message(dialog, 0x54B, 0xF1, 1, 0);
+		}
+		break;
+	case 0x551:
+		read(config.MultiEngineer); // 0xA8B26C
+		break;
+	case 0x596:
+		read(config.HarvesterTruce); // 0xA8B31D
+		break;
+	case 0x597:
+		read(config.AlliesAllowed); // 0xA8B31C
+		break;
+	case 0x599:
+		read(config.FogOfWar); // 0xA8B31F
+		break;
+	case 0x624:
+		read(config.BridgeDestruction); // 0xA8B260
+		break;
+	case 0x69A:
+		read(config.SWAllowed); // 0xA8B263
+		return;
+	case 0x69D:
+		read(config.BuildOffAlly); // 0xA8B264
+		return;
+	default:
+		return;
+	}
+	Withdraw_Acceptance();
+}
+
+// The sliders' positions (0x400) read into the units' count (0x54F),
+// the money (0x402) and the game speed (6 less 0x529's); with `whenThere`
+// only those whose control GetDlgItem finds.
+void Read_Sliders(void * dialog, bool whenThere)
+{
+	GameOptionsType & config = SessionClass::Instance.Config;
+	if (!whenThere || Platform::Get_Dialog_Item(dialog, 0x54F) != nullptr) {
+		config.UnitCount = static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x54F, 0x400, 0, 0)); // 0xA8B270
+	}
+	if (!whenThere || Platform::Get_Dialog_Item(dialog, 0x402) != nullptr) {
+		config.Money = static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x402, 0x400, 0, 0)); // 0xA8B25C
+	}
+	if (!whenThere || Platform::Get_Dialog_Item(dialog, 0x529) != nullptr) {
+		config.GameSpeed = 6 - static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x529, 0x400, 0, 0)); // 0xA8B268
+	}
+}
+
+// The start choices a map leaves open: a cooperative mode's (slot 1) human
+// start spots when the map has as many players, else the map's players
+// (MapPlayerCount asked once).
+int Open_Starts()
+{
+	SessionClass & session = SessionClass::Instance;
+	int const players = NetShare::MapPlayerCount(session.Config.ScenarioIndex); // 0x5E6520
+	MPGameModeClass * const mode = session.MPGameMode; // 0xA8B23C
+	if (mode != nullptr && mode->vt_entry_04()) { // slot 1
+		int const spots = ScenarioClass::Instance->NumCoopHumanStartSpots; // 0xA8B230, +0x11E4
+		if (spots <= players) {
+			return spots;
+		}
+	}
+	return players;
+}
+
+// The users' pings asked for (inline twice in 0x78F7F0; the users' count
+// read once, a copy of each user in a zeroed record, one handle word for
+// all).
+void Ping_Users_Here()
+{
+	WOL::TUser copy{}; // the 0x1B words zeroed
+	int handle = 0;
+	int const count = WOL::Users.Count; // 0xB77900
+	for (int i = 0; i < count; ++i) {
+		if (i < WOL::Users.Count) {
+			copy = WOL::Users.Items[i]; // 0xB77908
+		}
+		Debug::Log("Requesting ping for %s at %s\n", copy.name, WOL::Address_Text(copy.ipaddr)); // 0x84ACE0; 0x4068E0, 0x7C8986
+		bool haveNetUtil = true;
+		if constexpr (Fixes::Enabled) {
+			haveNetUtil = WOL::NetUtil != nullptr; // (see FIX WOLHostPingNullNetUtil)
+		}
+		if (haveNetUtil) {
+			WOL::NetUtil->RequestPing(WOL::Address_Text(copy.ipaddr), 1000, &handle); // 0xAC1170, slot +0x18
+		}
+	}
+}
+
+// The dialog set up (0x497, after the tournament options in the
+// pre-game phase; inline in 0x78F7F0): the action button's pictures, the
+// first game mode and its first map, the rows' combos, no computer starts
+// or allies, this player's choices and the saved internet options; in a
+// mode without observers no observer row and this player no observer, his
+// row reset to the mode's country and team; the rows fitted to the map,
+// the channel's limit, the marks, names and preview shown, the start
+// choices, the version, the ping timer (0x14AF8, 5 s), the options and
+// rows shown, the chat box focused; the users' pings asked for.
+void Set_Up_Host(void * dialog)
+{
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	Platform::Send_Dialog_Item_Message(dialog, 0x3ED, 0x49C, 0,
+		reinterpret_cast<std::intptr_t>(PCX::Instance.GetSurface("wodact.pcx", nullptr))); // 0x83614C; 0xAC4848, 0x6BA140
+	Platform::Send_Dialog_Item_Message(dialog, 0x3ED, 0x4AA, 0,
+		reinterpret_cast<std::intptr_t>(PCX::Instance.GetSurface("wouact.pcx", nullptr))); // 0x836158
+	MPGameModeClass * const first = MPGameModeClass::FirstMode(); // 0x5D5E10
+	session.MPGameMode = first;                     // 0xA8B23C
+	session.Config.MPModeIndex = first->MPModeIndex; // 0xA8B250; +0x28
+	first->vt_entry_20();                            // slot 8
+	NetShare::Show_Mode_Name(dialog, first);         // 0x5E2EF0
+	int const index = first->FirstValidMapIndex();   // slot 17 (+0x44)
+	session.Config.ScenarioIndex = index;            // 0xA8B254
+	NetShare::Choose_Scenario(index);                // 0x5E7BF0
+	GDlgSupp::FillSideCombos(dialog);  // 0x4E3B90
+	GDlgSupp::InitColorChoices();      // 0x4E43C0
+	GDlgSupp::FillColorCombos(dialog); // 0x4E4820
+	GDlgSupp::InitStartChoices();      // 0x4E4F50
+	GDlgSupp::InitTeamChoices();       // 0x4E5AC0
+	GDlgSupp::FillTeamCombos(dialog);  // 0x4E5D60
+	NetShare::ResetRowTeams(-1);       // 0x5EE510
+	for (int slot = 0; slot < 8; ++slot) {
+		session.Config.AISlots.Starts[slot] = -2; // 0xA8B2DC
+		session.Config.AISlots.Allies[slot] = -2; // 0xA8B2FC
+	}
+	GDlgSupp::SelectPlayerSide(dialog, session.OwnRow);  // 0x4E3CE0; 0xA8DA8C
+	GDlgSupp::SelectPlayerColor(dialog, session.OwnRow); // 0x4E48E0
+	GDlgSupp::SelectPlayerStart(dialog, session.OwnRow); // 0x4E53D0
+	NetShare::Apply_Session_Options(dialog, &session.WOL); // 0x5ED5A0; 0xA8B4BC
+	Fix_Tournament_Options(dialog);
+	if (session.MPGameMode != nullptr && !session.MPGameMode->vt_entry_BC()) { // slot 47
+		NetShare::ObserverRow = -1;           // 0x8316A4
+		Game::ObserverMode = 0;               // 0xAC10C8
+		NetShare::ShowObserverChoices(nullptr); // 0x5EE350
+		bool haveNode = true;
+		if constexpr (Fixes::Enabled) {
+			haveNode = NodeNameType::Array.Count != 0; // (see FIX WOLHostObserverNoNodes)
+		}
+		if (haveNode) {
+			NodeNameType::Array.Items[0]->SpectatorFlag = 0; // 0xA8DA78; +0x6B
+		}
+		int const country = session.MPGameMode->vt_entry_28(); // slot 10
+		session.PlayerRowNodes[0]->SetCountry(country);         // 0xA8DA90; 0x696F90
+		session.PlayerRowNodes[0]->SetColor(-2);                // 0x696FC0
+		session.PlayerRowNodes[0]->SetStartPoint(-2);           // 0x696FF0
+		int const team = session.MPGameMode->vt_entry_2C();     // slot 11
+		session.PlayerRowNodes[0]->SetTeam(team);               // 0x697020
+		GDlgSupp::FillColorCombos(dialog);
+	}
+	NetShare::EnableRow(dialog, 0, true);                             // 0x5E9E70
+	NetShare::Fit_Rows_To_Map(dialog, -1, session.Config.ScenarioIndex); // 0x5EC3A0
+	WOL::Update_Channel_Limit();                                      // 0x78F000
+	NetShare::ShowAcceptMarks(dialog);                                // 0x5EA2A0
+	NetShare::Show_Mode_Name(dialog, session.MPGameMode);
+	NetShare::Show_Map_Description(dialog); // 0x5E2F60
+	NetShare::Show_Map_Preview(dialog);     // 0x5ED370
+	GDlgSupp::ResetStartChoices(Open_Starts()); // 0x4E4FC0
+	GDlgSupp::FillStartCombos(dialog);          // 0x4E5310
+	GDlgSupp::FillTeamCombos(dialog);
+	NetShare::ResetRowTeams(-1);
+	session.GameVersion = static_cast<int>(VersionClass::Instance.Version_Number()); // 0xA8B8C4; 0xA8ECE0, 0x74F760
+	Platform::Timer_Set(dialog, 0x14AF8, 5000);  // SetTimer 0x7E1494
+	NetShare::Show_Game_Options(dialog, true);   // 0x5E3010
+	NetShare::RefreshRows(dialog, true);         // 0x5EA3E0
+	Platform::Set_Focus(Platform::Get_Dialog_Item(dialog, 0x540)); // 0x7E13CC
+	if (WOL::GamePhase == 0) { // 0xB77E28
+		Ping_Users_Here();
+	}
+}
+
+// The map button (0x5AA; inline in 0x78F7F0): the map dialog run over the
+// game's window (the setup dialog's picture faded out, PreviewReady clear
+// meanwhile). Cancelled (2): the map before chosen again, its preview
+// fetched and shown, the options sent. Else the map chosen (the one before
+// kept when it cannot be): a mode that took observers or computers and no
+// longer does settles the observer rows or takes the computers off (none
+// left: the slots sent; else the lists refreshed), the rows fitted to the
+// new map; then the channel's limit, the description, the other seats'
+// acceptance withdrawn when the map's file name or description changed,
+// the marks cleared, the preview, the start choices (the selected ones
+// kept), the rows refreshed and the options sent.
+void Map_Pressed(void * dialog)
+{
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	int const previous = session.Config.ScenarioIndex; // 0xA8B254
+	auto const takesComputers = [&session] {
+		return session.MPGameMode == nullptr || session.MPGameMode->vt_entry_40(); // 0xA8B23C; slot 16
+	};
+	auto const takesObservers = [&session] {
+		return session.MPGameMode == nullptr || session.MPGameMode->vt_entry_BC(); // slot 47
+	};
+	bool const hadComputers = takesComputers();
+	bool const hadObservers = takesObservers();
+	char name[0x84]; // strcpy (inline) of ScenarioFilename, 0x202 bytes (see FIX WOLHostMapNameBound)
+	std::size_t length = std::strlen(session.ScenarioFilename); // 0xA8B8E0
+	if constexpr (Fixes::Enabled) {
+		length = length < sizeof name - 1 ? length : sizeof name - 1; // (see FIX WOLHostMapNameBound)
+	}
+	std::memcpy(name, session.ScenarioFilename, length);
+	name[length] = 0;
+	auto const * const description = reinterpret_cast<WideChar const *>(session.Config.MapDescription); // 0xA8B322
+	WideChar before[122];
+	Traits::copy(before, description, Traits::length(description) + 1); // wcscpy 0x7CA489
+	WOL::PreviewReady = false; // 0x8316D4
+	OwnerDraw::DrawCampaignMenuTransition(dialog, false); // 0x6071E0
+	Draw_Dialog_Frame(nullptr, true);                     // 0x52FEC0
+	int const answer = NetShare::Map_Dialog(Game::hWnd); // 0xB73550; 0x5E68A0
+	Platform::Show_Window(dialog, 5);           // SW_SHOW; 0x7E1498
+	OwnerDraw::SetNeedsControlImage(dialog, 0); // 0x60F760
+	Platform::Set_Focus(Platform::Get_Dialog_Item(dialog, 0x540));
+	if (answer == 2) {
+		session.Config.ScenarioIndex = previous;
+		NetShare::Choose_Scenario(previous); // 0x5E7BF0
+		NetShare::Fetch_Preview(dialog);     // 0x5E74E0
+		WOL::PreviewReady = true;
+		Platform::Show_Window(dialog, 5);
+		OwnerDraw::SetNeedsControlImage(dialog, 0);
+		NetShare::Show_Map_Preview(dialog);          // 0x5ED370
+		NetShare::Send_Game_Options(true, false);    // 0x5E32D0
+		Platform::Invalidate_Rect(dialog, nullptr, 0); // 0x7E149C
+		return;
+	}
+	if (!NetShare::Choose_Scenario(session.Config.ScenarioIndex)) {
+		session.Config.ScenarioIndex = previous;
+	} else {
+		bool const nowComputers = takesComputers();
+		bool const nowObservers = takesObservers();
+		if (hadObservers && !nowObservers) {
+			NetShare::Settle_Observer_Rows(dialog); // 0x5EC030
+		}
+		if (hadComputers && !nowComputers) {
+			if (NetShare::Remove_AI_Rows(dialog)) { // 0x5EB660
+				session.Config.AIPlayers = 0; // 0xA8B274
+				WOL::Send_Slot_List();        // 0x77DB90
+				WOL::Refresh_Lobby_Lists(0, false); // 0x783C80
+				NetShare::Send_Game_Options(true, false);
+			} else {
+				WOL::Refresh_Lobby_Lists(0, true);
+			}
+		}
+		NetShare::EnableTeamCombos(); // 0x5EE3A0
+		NetShare::Fit_Rows_To_Map(dialog, previous, session.Config.ScenarioIndex); // 0x5EC3A0
+	}
+	WOL::Update_Channel_Limit(); // 0x78F000
+	WOL::PreviewReady = true;
+	Platform::Show_Window(dialog, 5);
+	OwnerDraw::SetNeedsControlImage(dialog, 0);
+	NetShare::Show_Map_Description(dialog); // 0x5E2F60
+	if (std::strcmp(name, session.ScenarioFilename) != 0 // inline strcmp
+		|| Traits::compare(before, description, Traits::length(before) + 1) != 0) { // wcscmp 0x7CA5D3
+		Clear_Accepted();
+	}
+	NetShare::ResetOtherMarks(); // 0x5E9850
+	NetShare::Show_Map_Preview(dialog);
+	GDlgSupp::ResetStartChoices(Open_Starts()); // 0x4E4FC0
+	GDlgSupp::FillStartCombos(dialog);          // 0x4E5310
+	NetShare::TakeSelectedStarts(dialog);       // 0x5EE6A0
+	GDlgSupp::FillTeamCombos(dialog);           // 0x4E5D60
+	NetShare::ResetRowTeams(-1);                // 0x5EE510
+	NetShare::RefreshRows(dialog, true);        // 0x5EA3E0
+	NetShare::Send_Game_Options(true, false);
+	Platform::Invalidate_Rect(dialog, nullptr, 0);
+}
+
+// The start button (0x588; inline in 0x78F7F0): the chat box focused;
+// nothing once the start is sent. The options collected and saved, the
+// rows refreshed; then each refusal printed (-1) and the start left: one
+// player apart from the observers (TXT_ONLY_ONE); observers with computer
+// players (TXT_NO_AI_OBSERVATION); a player without the map (GUI:HostNoMap
+// with his name and the map's description, for each); everyone allied in
+// a mode that does not ally them itself (TXT_CANNOT_ALLY); a user who has
+// not accepted (the acceptance asked for, GUI:HostGameStartHost); in a
+// tournament game (GameMode 4, unknown_0C 3) fewer users than the channel
+// takes (TXT_NEED_MORE_PLAYERS) or uneven sides (TXT_NEED_EQUAL_TEAMS);
+// too many players and computers for the map (TXT_SCENARIO_TOO_SMALL);
+// more than 6 users (TXT_TOO_MANY_PLAYERS); the mode's own refusal (slot
+// 5's text, the start button enabled again); in a clan game (GameFlags
+// 0x100) a user without a squad, a third squad or two squads of unequal
+// count, the observer aside (TXT_CLAN_NOSTART). Else the mode readied, the
+// random choices made, the slots and options sent, the users chained (the
+// last one first) for the chat object's RequestGameStart, GamePhase 1 and
+// GameStartSent set.
+void Start_Pressed(void * dialog)
+{
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	Platform::Set_Focus(Platform::Get_Dialog_Item(dialog, 0x540)); // 0x7E14A8; 0x7E13CC
+	if (WOL::GameStartSent) { // 0xB77DEC
+		return;
+	}
+	NetShare::Collect_Session_Options(dialog, &session.WOL); // 0x5ED400; 0xA8B4BC
+	session.Write_Settings();                                // 0x6990A0
+	NetShare::RefreshRows(dialog, true);                     // 0x5EA3E0
+	DynamicVectorClass<NodeNameType *> & nodes = NodeNameType::Array; // 0xA8DA74
+	int observers = 0;
+	int const count = nodes.Count; // 0xA8DA84, read once
+	for (int i = 0; i < count; ++i) {
+		if (nodes.Items[i]->SpectatorFlag == 0xFFFFFFFFu) { // +0x6B
+			++observers;
+		}
+	}
+	if (WOL::Users.Count - observers < 2) { // 0xB77900
+		NetShare::Print_To_Chat_Output(-1, Text("TXT_ONLY_ONE", 0x406C)); // 0x831470; 0x5E2700
+		return;
+	}
+	if (observers != 0 && session.Config.AIPlayers != 0) { // 0xA8B274
+		NetShare::Print_To_Chat_Output(-1, Text("TXT_NO_AI_OBSERVATION", 0x4078)); // 0x84BBC8
+		return;
+	}
+	bool missing = false;
+	for (int i = 1; i < nodes.Count; ++i) {
+		NodeNameType * const node = nodes.Items[i];
+		if (node->unknown_int_7F == 0) { // +0x7F
+			NetShare::Print_To_Chat_Output(-1, Text("GUI:HostNoMap", 0x4084), node->Name,
+				session.Config.MapDescription); // 0x831460; 0xA8B322
+			missing = true;
+		}
+	}
+	if (missing) {
+		return;
+	}
+	NetShare::TeamCombosChanged(dialog); // 0x5E9E00
+	// Everyone on one team: the players' rows' team, the computers' allies.
+	int team = -1;
+	bool apart = false;
+	for (int row = 0; row < 8 && !apart; ++row) {
+		NodeNameType const * const node = session.PlayerRowNodes[row]; // 0xA8DA90
+		if (!NetShare::IsTakenNode(node)) { // 0x5E9470
+			continue;
+		}
+		if (NetShare::IsPlayerNode(node) && node->SpectatorFlag != 0xFFFFFFFFu) { // 0x5E93F0
+			if (row == 0) {
+				team = node->Team; // +0x63
+			} else {
+				apart = node->Team != team;
+			}
+		} else if (NetShare::IsAINode(node) && node->SpectatorFlag != 0xFFFFFFFFu) { // 0x5E9440
+			apart = session.Config.AISlots.Allies[row] != team; // 0xA8B2FC
+		}
+	}
+	if (!apart && team >= 0 && !session.MPGameMode->vt_entry_04()) { // 0xA8B23C; slot 1
+		NetShare::Print_To_Chat_Output(-1, Text("TXT_CANNOT_ALLY", 0x40AF)); // 0x831450
+		return;
+	}
+	int const users = WOL::Users.Count; // read once for the next checks
+	for (int i = 0; i < users; ++i) {
+		if (WOL::GameSeats[i].Accepted == 0) { // 0xB76E60
+			NetShare::Ask_For_Accept(); // 0x5E3630
+			NetShare::Print_To_Chat_Output(-1, Text("GUI:HostGameStartHost", 0x40BF)); // 0x831438
+			return;
+		}
+	}
+	if (session.GameMode == 4 && session.unknown_0C == 3) { // 0xA8B244
+		int const most = WOL::Channel.maxUsers; // 0xB76B18
+		if (users < most) {
+			NetShare::Print_To_Chat_Output(-1, Text("TXT_NEED_MORE_PLAYERS", 0x40C9), most); // 0x84BBB0
+			return;
+		}
+		int sideZero = 0;
+		int sideOther = 0;
+		for (int i = 0; i < users; ++i) {
+			if (WOL::GameSeats[i].Side == 0) { // 0xB76E58
+				++sideZero;
+			} else {
+				++sideOther;
+			}
+		}
+		if (sideOther != sideZero) {
+			NetShare::Print_To_Chat_Output(-1, Text("TXT_NEED_EQUAL_TEAMS", 0x40D8)); // 0x84BB98
+			return;
+		}
+	}
+	int const places = NetShare::MapMaxPlayers(session.Config.ScenarioIndex); // 0x5E64C0
+	int const computers = static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x552, 0x400, 0, 0)); // 0x7E1490
+	int const now = WOL::Users.Count;
+	if (places < now - observers + computers) {
+		NetShare::Print_To_Chat_Output(-1, Text("TXT_SCENARIO_TOO_SMALL", 0x40E3), places); // 0x82C9FC
+		return;
+	}
+	if (now > 6) {
+		NetShare::Print_To_Chat_Output(-1, Text("TXT_TOO_MANY_PLAYERS", 0x40EB)); // 0x84BB80
+		return;
+	}
+	MPGameModeClass * const mode = session.MPGameMode;
+	WideWstring message; // 0x7B66C0
+	if (!mode->vt_entry_14(&message)) { // slot 5
+		NetShare::Print_To_Chat_Output(-1, message.PeekBuffer()); // 0x7B7100
+		Platform::Enable_Window(Platform::Get_Dialog_Item(UI::GetTopDialog(), 0x588), 1); // 0x775B10
+		return;
+	}
+	if (session.GameMode == 4 && (WOL::GameFlags & 0x100) != 0) { // 0xB76B30
+		// The observer's name (the observer row's node, when taken by an
+		// observer; 9 characters), whose user is left out.
+		char observer[10] = {}; // 0x889F64's byte and the rest zeroed
+		int const row = NetShare::ObserverRow; // 0x8316A4
+		if (row >= 0) {
+			NodeNameType const * const node = session.PlayerRowNodes[row];
+			if (NetShare::IsTakenNode(node) && node->SpectatorFlag == 0xFFFFFFFFu) {
+				std::strncpy(observer, WideToCharRing(node->Name), 10); // 0x7350C0; 0x7C91D0
+				observer[9] = 0;
+			}
+		}
+		unsigned first = 0;
+		unsigned second = 0;
+		int firstCount = 0;
+		int secondCount = 0;
+		for (int i = 0; i < WOL::Users.Count; ++i) {
+			WOL::TUser const & user = WOL::Users.Items[i]; // 0xB77908
+			if (Game_stricmp(observer, user.name) == 0) { // +0x24; 0x7C8D20
+				continue;
+			}
+			unsigned const squad = user.squadID; // +0x14
+			if (squad == 0) {
+				NetShare::Print_To_Chat_Output(-1, Text("TXT_CLAN_NOSTART", 0x4115)); // 0x84BB6C
+				return;
+			}
+			if (first == 0 || squad == first) {
+				first = squad;
+				++firstCount;
+			} else if (second != 0 && squad != second) {
+				NetShare::Print_To_Chat_Output(-1, Text("TXT_CLAN_NOSTART", 0x4124));
+				return;
+			} else {
+				second = squad;
+				++secondCount;
+			}
+		}
+		if (firstCount != secondCount) {
+			NetShare::Print_To_Chat_Output(-1, Text("TXT_CLAN_NOSTART", 0x412A));
+			return;
+		}
+	}
+	mode->vt_entry_68();                      // slot 26
+	session.Process_Random_Assignments();     // 0x69B8C0
+	WOL::Send_Slot_List();                    // 0x77DB90
+	NetShare::Send_Game_Options(true, true);  // 0x5E32D0
+	mode->vt_entry_64();                      // slot 25
+	mode->vt_entry_24();                      // slot 9
+	// The users chained in new blocks (0x6C bytes, operator new 0x7C8E17),
+	// each before the one made before it.
+	WOL::TUser record{}; // the 0x1B words zeroed
+	WOL::TUser * head = nullptr;
+	for (int i = 0; i < WOL::Users.Count; ++i) {
+		record = WOL::Users.Items[i];
+		auto * const copy = new WOL::TUser(record);
+		copy->next = head; // +0x20
+		head = copy;
+	}
+	WOL::Chat->RequestGameStart(head); // 0xAC116C, slot +0x48
+	WOL::GamePhase = 1;                // 0xB77E28
+	WOL::GameStartSent = true;         // 0xB77DEC
+	while (head != nullptr) {
+		WOL::TUser * const next = head->next;
+		delete head; // 0x7C8B3D
+		head = next;
+	}
+}
+
+} // namespace
+
+// The executable's 0x78F7F0 (a dialog procedure outside the ledger, read
+// from the disassembly; no marker).
+std::intptr_t WOL::Host_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return answer;
+	}
+	// FIX WOLHostMapNameBound: the executable copies the map's file name
+	// (ScenarioFilename, 0x202 bytes) into 0x84 bytes of its stack (strcpy)
+	// before the map dialog, past that buffer for a longer name; this cuts
+	// the copy to the buffer (in Map_Pressed).
+	// FIX WOLHostObserverNoNodes: the executable clears the first node's
+	// observer word in a mode without observers without looking at the
+	// count, writing through the empty vector's first word (garbage C++
+	// cannot reproduce); this clears none then (in Set_Up_Host).
+	// FIX WOLHostPingNullNetUtil: the executable asks for the users' pings
+	// through a null utility object; this asks nothing then (in
+	// Ping_Users_Here).
+	ProgressScreenClass & progress = ProgressScreenClass::Instance; // 0xAC4F58
+	SessionClass & session = SessionClass::Instance;               // 0xA8B238
+	if (GamePhase == 0) { // 0xB77E28: before the game starts
+		switch (message) {
+		case 0x111: // WM_COMMAND: a game option's check box first
+			Option_Box_Clicked(dialog, static_cast<int>(wParam & 0xFFFF));
+			break;
+		case 0x114: // WM_HSCROLL: a slider let go (SB_ENDSCROLL) read whole
+			if ((wParam & 0xFFFF) == 8) {
+				Read_Sliders(dialog, true);
+				Withdraw_Acceptance();
+			}
+			break;
+		case 0x497:
+			Fix_Tournament_Options(dialog);
+			NetShare::Show_Game_Options(dialog, true); // 0x5E3010
+			break;
+		default:
+			break;
+		}
+	}
+	switch (message) {
+	case 0x2: // WM_DESTROY: the map's preview and the progress window gone
+		if (ModemLobby::Preview != nullptr) { // 0xAC1154
+			delete ModemLobby::Preview; // ~PreviewClass 0x6406F0, operator delete 0x7C8B3D
+			ModemLobby::Preview = nullptr;
+		}
+		if (progress.HasWindow()) { // 0x643E60
+			progress.ClearWindow();  // 0x643E70
+		}
+		return 0;
+
+	case 0xF: // WM_PAINT
+		OwnerDraw::Paint(dialog);             // 0x621E90
+		OwnerDraw::RunPendingFadeOut(dialog); // 0x607FD0
+		// The map's start points: the fetched preview's, else (no map
+		// chosen) the random map's.
+		if (ModemLobby::Preview != nullptr) {
+			ModemLobby::Preview->DrawStartPoints(dialog); // 0x640710
+		} else if (session.Config.ScenarioIndex == -1 && MapSeedClass::Instance.Preview != nullptr) { // 0xA8B254; 0xABE154
+			MapSeedClass::Instance.Preview->DrawStartPoints(dialog);
+		}
+		if (progress.HasWindow()) {
+			progress.Draw(-1, -1); // 0x643AE0
+		}
+		Platform::Validate_Rect(dialog, nullptr); // 0x7E1478
+		return 0;
+
+	case 0x14: // WM_ERASEBKGND
+		return 1;
+
+	case 0x2B: // WM_DRAWITEM
+		OwnerDraw::DrawItem(reinterpret_cast<OwnerDraw::DrawItemStruct const *>(lParam)); // 0x6213A0
+		return 1;
+
+	case 0x84: // WM_NCHITTEST
+		Hit_Test_Tooltip(dialog, lParam);
+		return 0;
+
+	case 0x111: { // WM_COMMAND
+		int const id = static_cast<int>(wParam & 0xFFFF);
+		unsigned const code = static_cast<unsigned>(wParam >> 16);
+		int const phase = GamePhase; // read again after the check boxes
+		switch (id) {
+		case 2: // IDCANCEL: the options saved, the dialog closed, the channel left
+			if (phase != 0) {
+				return 0;
+			}
+			NetShare::Collect_Session_Options(dialog, &session.WOL); // 0x5ED400; 0xA8B4BC
+			session.Write_Settings();                                // 0x6990A0
+			if (ModemLobby::Preview != nullptr) {
+				delete ModemLobby::Preview;
+				ModemLobby::Preview = nullptr;
+			}
+			UI::CloseDialog(dialog, 2);             // 0x7757E0
+			OwnerDraw::UnloadCoopGameSetupArt();    // 0x72CF90
+			Platform::Show_Window(dialog, 0);       // 0x7E1498
+			OwnerDraw::SetNeedsControlImage(dialog, 1); // 0x60F760
+			Chat->RequestChannelLeave();            // 0xAC116C, slot +0x24
+			JoinLobbyNow = 1;                       // 0xB77DD8
+			return 0;
+
+		case 0x3ED: // the action button
+			Action_Pressed(dialog, 0x41FE, 0x4205);
+			return 0;
+
+		case 0x540: // the chat box
+			Chat_Line_Entered(reinterpret_cast<void *>(lParam), code,
+				ChatLines{0x418A, 0x41A8, 0x41AA, 0x41B0, 0x41C2, 0x41E0});
+			return 0;
+
+		case 0x588: // the start button
+			Start_Pressed(dialog);
+			return 0;
+
+		case 0x5AA: // the map button
+			if (phase == 0) {
+				Map_Pressed(dialog);
+			}
+			return 0;
+
+		case 0x5C2: // the find page
+			Run_Find_Page();
+			return 0;
+
+		default:
+			break;
+		}
+		if (code != 1 || phase != 0) { // CBN_SELCHANGE before the game starts
+			return 0;
+		}
+		if (id >= 0x411 && id <= 0x418) { // a row's name combo: its node's row changed (mode 2)
+			if (NetShare::IsHandleNetworkName()) { // 0x5E8760
+				NetShare::Row_Node_Changed(dialog, id,
+					reinterpret_cast<NodeNameType *>(NetShare::ComboItemData(dialog, id, -1)), 2); // 0x5E9B20; 0x5EC9F0
+			}
+			return 0;
+		}
+		if (id == 0x510 || id == 0x513 || id == 0x514 || (id >= 0x51E && id <= 0x521) || id == 0x6A1) {
+			NetShare::SideComboChanged(dialog, id); // 0x5E9B60
+		} else if ((id >= 0x522 && id <= 0x528) || id == 0x6A2) {
+			NetShare::ColorComboChanged(dialog, id); // 0x5E9C00
+		} else if ((id >= 0x6A3 && id <= 0x6A8) || id == 0x6AA || id == 0x6AB) {
+			NetShare::StartComboChanged(dialog, id); // 0x5E9CE0
+		} else if (id >= 0x76D && id <= 0x774) {
+			NetShare::TeamComboChanged(dialog, id); // 0x5E9DB0
+		} else {
+			return 0;
+		}
+		NetShare::Send_Game_Options(true, false); // 0x5E32D0
+		NetShare::RefreshRows(dialog, true);      // 0x5EA3E0
+		return 0;
+	}
+
+	case 0x113: // WM_TIMER: the ping timer (0x14AF8) on this player's own name
+		if (wParam == 0x14AF8 && NetShare::IsHandleNetworkName()) {
+			Send_User_Pings(); // 0x7A0F40
+			if (GamePhase == 0) {
+				Ping_Users_Here();
+			}
+		}
+		return 0;
+
+	case 0x114: // WM_HSCROLL
+	case 0x115: // WM_VSCROLL: the campaign difficulty slider (0x732), else the three sliders
+		if (reinterpret_cast<void *>(lParam) == Platform::Get_Dialog_Item(dialog, 0x732)) {
+			if (GamePhase == 0) {
+				GameOptionsClass::Instance.CampDifficulty
+					= static_cast<int>(Platform::Send_Dialog_Item_Message(dialog, 0x732, 0x400, 0, 0)); // 0xA8EB68
+			}
+		} else if (GamePhase == 0) {
+			Read_Sliders(dialog, false);
+		}
+		return 0;
+
+	case 0x497: // the dialog's start message (WM_USER + 0x97)
+		Set_Up_Host(dialog);
+		return 0;
+
+	case 0x49B: // control wParam's wide text read into lParam (0x4B3, at most 0x7F characters)
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, static_cast<int>(wParam)), 0x4B3, 0x7F, lParam);
+		return 0;
+
+	case 0x4E9: // a tooltip's text asked for (OwnerDraw::TooltipTextRequest)
+		Tooltip_Text(dialog, reinterpret_cast<OwnerDraw::TooltipTextRequest *>(lParam), 0x3E6B);
+		return 1;
+
+	case 0x4ED: // the dialog hidden (the closing transition)
+		Platform::Show_Window(dialog, 0);           // 0x7E1498
+		OwnerDraw::SetNeedsControlImage(dialog, 1); // 0x60F760
+		return 0;
+
+	default:
 		return 0;
 	}
 }

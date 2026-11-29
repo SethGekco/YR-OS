@@ -109,6 +109,17 @@ public:
 	// Named by behavior.
 	void SetPlayerProgress(int player, double percent, int x, int y);
 
+	// (?) SetPlayerProgress adding instead of setting: player `player`'s
+	// progress (unchecked) grows by `percent` of MainProgress (MainProgress
+	// * 0.01 * percent, added to it; kept at most MainProgress); when it
+	// changed the display is drawn again (a window is sent WM_PAINT,
+	// otherwise Draw(x, y)). Then, changed or not, the load manager is told
+	// (slot 0, message 0x11AE) whenever one is set, whether the display
+	// runs (field_60) or not. The mean percentages before and after are
+	// computed for its message (which does not read them). No caller in the
+	// executable. Named by behavior.
+	void AddPlayerProgress(int player, double percent, int x, int y);
+
 	// (?) Draws the display while it runs (field_60) and has its shape. In
 	// a window: the first player's bar (DrawBar) at the corner of its
 	// control 0x639 (UI::GetDisplayRect), on DSurface::Alternate without
@@ -152,6 +163,13 @@ public:
 	void GetIconSize(int * width, int * height) const;
 	static void GetTextSize(int * width, int * height);
 	void GetRowSize(int * width, int * height, int rows, bool withIcon) const;
+
+	// (?) The top of row `row` of a column starting at `top`: `top` plus
+	// `row` times GetRowSize's height of one row (the tallest of the flag
+	// with `withIcon`, the frame plus 6 and the line, plus 4). The widths
+	// are asked as GetRowSize asks them (the flag's, the fifteen 'W') and
+	// not used. No caller in the executable. Named by behavior.
+	int GetRowTop(int top, int row, bool withIcon) const;
 
 	// (?) Whether hWnd is set. Named by behavior.
 	bool HasWindow() const;

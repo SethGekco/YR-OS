@@ -1,7 +1,7 @@
 // The buddy list screen (wave 24w) on the stage of
 // tests/w23u_wolscreens_test.cpp (whose stage and frame this copies; the
-// dialog's procedure 0x79E520 is a pending seam answered here, the
-// control ended from the wait). The channel list refused: EventAbort set,
+// dialog's procedure is the real WOL::Buddy_List_Proc, given WM_INITDIALOG
+// as the dialog is made so it keeps its control, which the wait ends). The channel list refused: EventAbort set,
 // unknown_10 0, 0, no dialog. The list's wait aborted: the waiting dialog
 // opened, 0. The list had: BuddyChannels cleared, the dialog 0x116; back
 // (0x686) at unknown_10 4: the low byte of unknown_84A210 cleared, 0.
@@ -26,6 +26,7 @@
 #include "platform/com.h"
 #include "platform/registry.h"
 #include "platform/window.h"
+#include "platform/windowops.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
 #include "runtime/wstring.h"
@@ -99,16 +100,9 @@ void Frame_Setup()
 	DSurface::Hidden = Hidden;
 }
 
-// The screens' dialog procedures (pending seams): each WM_INITDIALOG
-// keeps the control; the next message pump round ends it, the screen's
-// choice (unknown_0C) set first.
-struct Seen
-{
-	unsigned Address;
-	unsigned Message;
-};
-std::vector<Seen> SeamCalls;
-OwnerDraw::DialogControl * SeamControl = nullptr;
+// The dialog made by the stage is given WM_INITDIALOG (the real procedure
+// keeps its control as the dialog's value, DWL_USER); the wait ends that
+// control.
 void * (*StageCreate)(void *, void const *, void *, Platform::DialogProc, std::intptr_t) = nullptr;
 
 void * Create_And_Init(void * instance, void const * dialogTemplate, void * parent, Platform::DialogProc proc,
@@ -119,13 +113,12 @@ void * Create_And_Init(void * instance, void const * dialogTemplate, void * pare
 	return window;
 }
 
-std::intptr_t Seam(unsigned address, unsigned message, std::intptr_t lParam)
+// The control the buddy list dialog keeps (its DWL_USER), null without
+// the dialog.
+OwnerDraw::DialogControl * Buddy_Control()
 {
-	SeamCalls.push_back(Seen{address, message});
-	if (message == 0x110 && lParam != 0) {
-		std::memcpy(&SeamControl, reinterpret_cast<char const *>(lParam) + 4, sizeof(SeamControl));
-	}
-	return 0;
+	void * const dialog = UI::FindDialog(0x116);
+	return dialog != nullptr ? reinterpret_cast<OwnerDraw::DialogControl *>(Platform::Get_Window_Long(dialog, 8)) : nullptr;
 }
 
 
@@ -181,9 +174,8 @@ unsigned On_Buddy_Wait(void * const *, unsigned count, unsigned)
 		WOL::BuddyChannels.Insert(Wstring("pal"), lobby);
 		WOL::BuddyStates.Insert(Wstring("pal"), step.BuddyState);
 	}
-	if (SeamControl != nullptr) {
-		SeamControl->End(W23dStage::Top(), step.Result);
-		SeamControl = nullptr;
+	if (OwnerDraw::DialogControl * const control = Buddy_Control(); control != nullptr && !control->IsDone()) {
+		control->End(W23dStage::Top(), step.Result);
 	}
 	return 0x102;
 }
@@ -201,7 +193,6 @@ int Run(std::deque<Step> steps, int back = 3)
 	W23dStage::Answer = &Answer_Stage;
 	Steps = std::move(steps);
 	Sets.clear();
-	SeamCalls.clear();
 	WOL::ChannelListRequests.Count = 0;
 	SessionClass::Instance.unknown_10 = back;
 	return WOL::Buddy_List_Screen();
@@ -210,9 +201,6 @@ int Run(std::deque<Step> steps, int back = 3)
 void TestScreen()
 {
 	SessionClass & session = SessionClass::Instance;
-	Pending::Handler proc(0x79E520, [](void *, unsigned message, std::uintptr_t, std::intptr_t lParam) -> std::intptr_t {
-		return Seam(0x79E520, message, lParam);
-	});
 	W21w::Chat chat;
 	Platform::SetEventHandler = [](void * event) {
 		Sets.push_back(static_cast<int>(static_cast<char *>(event) - EventMarks));
@@ -236,8 +224,8 @@ void TestScreen()
 	WOL::BuddyChannels.Insert(Wstring("old"), WOL::TChannel{});
 	WOL::unknown_84A210 = 0x101;
 	Check("back: 0", Run({Step{WOL::EventChannelList}, End(0x686)}, 4) == 0);
-	Check("back: the dialog 0x116 through its seam", Templates() == std::vector<unsigned>({0xC4, 0x116})
-		&& !SeamCalls.empty() && SeamCalls[0].Address == 0x79E520 && SeamCalls[0].Message == 0x110);
+	Check("back: the dialog 0x116 with its procedure", Templates() == std::vector<unsigned>({0xC4, 0x116})
+		&& W23dStage::Opened[1].Proc == &WOL::Buddy_List_Proc);
 	Check("back: BuddyChannels cleared", WOL::BuddyChannels.Count == 0);
 	Check("back: the low byte of 0x84A210 cleared", WOL::unknown_84A210 == 0x100);
 	Check("back: the dialog ended", UI::FindDialog(0x116) == nullptr);

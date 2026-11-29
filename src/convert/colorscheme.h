@@ -200,8 +200,8 @@ bool DynamicVectorClass<HashObject<HashString, SchemeNode *>>::SetCapacity(int c
 
 // The buckets' comparisons (0x6288A0, 0x628A70, 0x628D80; wave 24d): the
 // templates' with each element compared through the entries' == as the
-// executable compiled it (0x4F4D80, and 0x4F4D90 its negation, not
-// converted here), whose whole body is `jmp $` (EB FE): it never returns,
+// executable compiled it (0x4F4D80, and 0x4F4D90 its negation, both in
+// schemetable.cpp), whose whole body is `jmp $` (EB FE): it never returns,
 // so a comparison of two vectors of the same non-zero capacity and a
 // search over any element hang the game. Declared here, before any use,
 // for the reason above.

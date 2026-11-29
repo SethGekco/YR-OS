@@ -72,6 +72,10 @@ PreviewClass::PreviewClass()
 {
 }
 
+// The scalar deleting form (0x5BB560: this body, then operator delete
+// 0x7C8B3D with bit 0 of its flag) has no caller: the callers' deletes
+// call 0x6406F0 and free the block themselves.
+// gamemd 0x5BB560 PreviewClass::~PreviewClass() (deleting)
 // gamemd 0x6406F0 PreviewClass::~PreviewClass()
 PreviewClass::~PreviewClass()
 {

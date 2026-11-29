@@ -274,6 +274,26 @@ VectorClass<AITriggerTypeDistributionObject>::~VectorClass()
 	ClearDistribution(*this);
 }
 
+// As the building types' (0x510970): with a caller's buffer the count is
+// written into its first word and the elements built behind it (here in
+// the buffer itself, see NewDistributionBlock); a new block counts as
+// owned even when operator new gave none.
+// gamemd 0x6F27F0 VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::VectorClass(int, DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *> *)
+template<>
+VectorClass<AITriggerTypeDistributionObject>::VectorClass(int capacity, AITriggerTypeDistributionObject * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity != 0) {
+		Items = NewDistributionBlock(capacity, items);
+		if (items == nullptr) {
+			IsAllocated = true;
+		}
+	}
+}
+
 // gamemd 0x6F2400 VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::Clear()
 template<>
 void VectorClass<AITriggerTypeDistributionObject>::Clear()
@@ -327,3 +347,6 @@ template int DynamicVectorClass<AITriggerTypeDistributionObject>::FindItemIndex(
 // gamemd 0x6F2490 VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::GetItemIndex(DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *> const *) const
 // gamemd 0x6F21F0 VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::GetItemIndex(DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *> const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<AITriggerTypeDistributionObject>::GetItemIndex(AITriggerTypeDistributionObject const *) const;
+// (TeamTypeClass::SuggestedTeams' choices.)
+// gamemd 0x6F25E0 DynamicVectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::AddItem(DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *> const &) (as 0x477EC0)
+template bool DynamicVectorClass<AITriggerTypeDistributionObject>::AddItem(AITriggerTypeDistributionObject const &);

@@ -15,6 +15,7 @@
 // VERIFIES 0x763BE0
 // VERIFIES 0x565060
 #include "w19l_callbackprobe.h"
+#include "w25f_mapbuffers.h"
 
 #include "display/displayclass.h"
 #include "display/displaytacticalclass.h"

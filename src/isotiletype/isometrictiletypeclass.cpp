@@ -240,12 +240,19 @@ SHPStruct * IsometricTileTypeClass::GetImage() const
 // gamemd 0x547020 IsometricTileTypeClass::LoadTileFile() (?)
 int IsometricTileTypeClass::LoadTileFile()
 {
-	// A name that fills the field has no terminator of its own (the
-	// original then reads on into the fields behind it); here it ends
-	// with the field.
-	char name[sizeof(FileName) + 1];
-	std::memcpy(name, FileName, sizeof(FileName));
-	name[sizeof(FileName)] = '\0';
+	// A name that fills the field has no terminator of its own: the
+	// executable then reads on into the fields behind it (AllowBurrowing,
+	// AllowTiberium, as here).
+	char const * name = FileName; // +0x2F5
+	char held[sizeof(FileName) + 1];
+	if constexpr (Fixes::Enabled) {
+		// FIX IsoTileNameUnterminated: the executable takes a name that
+		// fills the 16 bytes of FileName on into the fields behind it;
+		// this ends it with the field.
+		std::memcpy(held, FileName, sizeof(FileName));
+		held[sizeof(FileName)] = '\0';
+		name = held;
+	}
 
 	CCFileClass file(name);
 	int const size = file.GetFileSize();
@@ -253,11 +260,21 @@ int IsometricTileTypeClass::LoadTileFile()
 		::operator delete(Image); // ImageAllocated is not asked
 		Image = nullptr;
 	}
-	// The original reads straight into its new block; bytes the read does
-	// not deliver are whatever the heap held there, 0 here.
+	// The executable reads straight into its new block; bytes the read
+	// does not deliver are whatever the heap held there (uninitialized
+	// here).
 	std::size_t const bytes = size > 0 ? static_cast<std::size_t>(size) : 0;
-	std::vector<unsigned char> raw(bytes);
-	file.ReadBytes(raw.data(), size);
+	std::unique_ptr<unsigned char[]> read(new unsigned char[bytes]); // uninitialized, as the heap's bytes
+	if constexpr (Fixes::Enabled) {
+		// FIX IsoTileReadZeroed: the executable leaves the bytes a short
+		// read does not deliver as the heap held them (garbage C++ cannot
+		// reproduce, read as the header, the table and the cells); this
+		// zeroes the block before the read.
+		std::memset(read.get(), 0, bytes);
+	}
+	file.ReadBytes(read.get(), size);
+	std::vector<unsigned char> raw(read.get(), read.get() + bytes);
+	read.reset();
 	ImageAllocated = true;
 
 	if constexpr (Fixes::Enabled) {

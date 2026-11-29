@@ -131,11 +131,14 @@ void TestCanAlly()
 	me.Allies = 0xFFFFFFFFu;
 	Check("ally: index -1 is never an ally already", me.CanAlly(&twin));
 	me.Allies = 0;
-	// No house: the count decides.
+	// No house: the executable reads its country through null (a fault);
+	// with the fix the count decides (FIX HouseCanAllyNullHouse).
 	Unsorted::ScenarioInit = 0;
-	Check("ally: no house, enemies left", me.CanAlly(nullptr));
-	me.Allies = (1u << 1) | (1u << 2);
-	Check("ally: no house, one enemy left", !me.CanAlly(nullptr));
+	if constexpr (Fixes::Enabled) {
+		Check("ally: no house, enemies left", me.CanAlly(nullptr));
+		me.Allies = (1u << 1) | (1u << 2);
+		Check("ally: no house, one enemy left", !me.CanAlly(nullptr));
+	}
 
 	HouseClass::ArrayItems = savedItems;
 	HouseClass::ArrayCount = savedCount;

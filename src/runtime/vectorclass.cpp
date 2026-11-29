@@ -54,6 +54,10 @@ template bool DynamicVectorClass<TechnoClass *>::AddItem(TechnoClass * const &);
 template DynamicVectorClass<TechnoClass *>::DynamicVectorClass(int, TechnoClass * *);
 // gamemd 0x7343E0 VectorClass<char const *>::VectorClass(int, char const * *)
 template VectorClass<char const *>::VectorClass(int, char const * *);
+// (?) no caller in the executable: the AddItem of the name list, which
+// Game::SelectedTypeNames fills through its own copy in line.
+// gamemd 0x734390 DynamicVectorClass<char const *>::AddItem(char const * const &) (as 0x477EC0) (?)
+template bool DynamicVectorClass<char const *>::AddItem(char const * const &);
 
 // (The list MapClass::DamageArea collects its victims in; the element is a
 // pointer, so the type itself is not needed here.)

@@ -17,7 +17,6 @@
 #include "drawing/drawing.h"
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
-#include "pending/seams_wol.h"
 #include "platform/window.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
@@ -26,6 +25,7 @@
 #include "session/wolaway.h"
 #include "ui/ownerdraw.h"
 #include "ui/ui.h"
+#include "wol/sinkpages.h"
 #include "w20w_chatlist.h"
 #include "w20w_sinks.h"
 #include "w20w_strings.h"
@@ -277,7 +277,7 @@ void TestPaged(W20wSinks::ChatSink * sink, PageChat & chat, Frame & hidden)
 	Stack({&Game});
 	Check("paged, no chat output: 0", sink->WOL::CChatEventSink::OnPaged(0, &bob, hello) == 0);
 	Check("paged, no chat output: dialog 0x11E opened", W23dStage::Opened.size() == 1
-		&& W23dStage::Opened[0].Template == 0x11E && W23dStage::Opened[0].Proc == &Seam::Page_Reply_Proc);
+		&& W23dStage::Opened[0].Template == 0x11E && W23dStage::Opened[0].Proc == &WOL::Page_Reply_Proc);
 	Check("paged, no chat output: its output and reply line", Lines(OutPage) == std::vector<std::u16string>{u"(bob) hello"}
 		&& Replied == std::vector<std::string>{"buddy"} && Lines(OutGame) == std::vector<std::u16string>{u"(bob) hello"});
 	bool shown = false;
@@ -311,7 +311,6 @@ int main()
 	W20wStrings::Scope strings({{"TXT_HOW_TO_REPLY", u"how to reply"}});
 	RulesClass * const savedRules = RulesClass::Instance;
 	RulesClass::Instance = new RulesClass;
-	Pending::Handler pageProc(0x79DB50, [](void *, unsigned, std::uintptr_t, std::intptr_t) -> std::intptr_t { return 0; });
 	Frame hidden;
 	Frame_Setup(hidden);
 	W23dStage::Install();

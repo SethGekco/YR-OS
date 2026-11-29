@@ -15,7 +15,8 @@
 // second lobby asked for meanwhile (JoinLobbyNow) disables the eleven
 // buttons and posts 0x593 again; event 15 closes the lobby, leaves the
 // channel, answers 2 with the error text dropped; an error at the join
-// (event 5) closes it and shows the error text.
+// (event 5) closes it and shows the error text. The lobby's procedure is
+// the real one since wave 25a (no seam): WM_SETFOCUS focuses the chat box.
 #include "w24u_b_standins.h"
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
@@ -30,7 +31,6 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
-#include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -208,7 +208,6 @@ void Set_Options(unsigned options)
 std::vector<void *> Focused;
 std::vector<std::pair<void *, unsigned>> Posts;
 std::vector<std::u16string> Statuses; // the waiting dialog's texts (0x4B2)
-int ProcCalls = 0;
 W20wChat::Box Output;
 
 void Stage()
@@ -239,7 +238,6 @@ void Stage()
 		return 0;
 	};
 	Output.Items.clear();
-	ProcCalls = 0;
 	WaitTimes.clear();
 	EventsSet.clear();
 }
@@ -450,6 +448,11 @@ void Test_Game_Started(Chat & chat)
 		&& WOL::ErrorText[0] == 0);
 	Check("started: every dialog closed", Was_Destroyed(lobby) && Was_Destroyed(&W23dStage::Windows[1])
 		&& UI::DialogCount == 0);
+	// The dialog's procedure is the real one (wol/lobbyproc.cpp, no seam):
+	// WM_SETFOCUS gives the chat box (0x540) the focus.
+	Focused.clear();
+	Check("started: the real procedure focuses the chat box", W23dStage::Opened[0].Proc(lobby, 0x7, 0, 0) == 0
+		&& Focused == std::vector<void *>{W23dStage::Item(0x540)});
 	Unstage();
 	WOL::ChatMuted = false;
 }
@@ -532,10 +535,6 @@ int main()
 	WOL::WaitEventsHandler = &On_Wait;
 	WOL::ResetEventHandler = &On_Reset;
 	Platform::SetEventHandler = &On_Set;
-	Pending::Handler proc(0x78AC10, [](void *, unsigned, std::uintptr_t, std::intptr_t) -> std::intptr_t {
-		++ProcCalls;
-		return 0;
-	});
 	{
 		Chat chat;
 		Test_Log_In_Aborted(chat);

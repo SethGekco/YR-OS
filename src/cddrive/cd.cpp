@@ -24,6 +24,20 @@
 
 int CD::CurrentDisc = -1; // 0x81FFB0
 
+CDDriveList::CDDriveList()
+{
+	for (int & drive : Drives) { // rep stosd, 0x1A words
+		drive = 0;
+	}
+}
+
+CDDriveList::~CDDriveList()
+{
+}
+
+// gamemd 0x4796E0 CDDriveList::Instance initializer (?)
+CDDriveList CDDriveList::Instance;
+
 namespace {
 
 // The theme to resume once the disc is in: the one noted already, else

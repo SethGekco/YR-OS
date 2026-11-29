@@ -489,6 +489,24 @@ void BitText::Construct()
 	BitFont::Instance = new BitFont("GAME.FNT"); // 0x7C8E17 (0x44 bytes), 0x433880; 0x89C4D0
 }
 
+// gamemd 0x435560 BitText::~BitText() (deleting)
+// (?) no caller in the executable; slot 0 of the vtable 0x7E3A80.
+BitText * BitText::Destroy(unsigned flags)
+{
+	// The store of the vtable (0x7E3A80) has no counterpart here.
+	BitFont * const font = BitFont::Instance; // 0x89C4D0
+	if (font != nullptr) {
+		delete font; // slot 0 with 1
+	}
+	if (BitFont::Instance == font) {
+		BitFont::Instance = nullptr;
+	}
+	if ((flags & 1) != 0) {
+		::operator delete(this); // 0x7C8B3D
+	}
+	return this;
+}
+
 // gamemd 0x434B90 BitText::Print(BitFont *, Surface *, wchar_t const *, int, int, int, int)
 int BitText::Print(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int maxChars, int fade)
 {

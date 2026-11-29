@@ -144,6 +144,31 @@ WarheadTypeClass * WarheadTypeClass::FindOrAllocate(char const * name)
 	return GameNew<WarheadTypeClass>(name); // 0x1D0 bytes; 0x75CEC0
 }
 
+// gamemd 0x40F510 WarheadTypeClass::FindOrAllocateIndex(char const *) (?)
+int WarheadTypeClass::FindOrAllocateIndex(char const * name)
+{
+	// The strings at 0x817474 and 0x817694.
+	if (Platform_Stricmp(name, "<none>") == 0 || Platform_Stricmp(name, "none") == 0) { // 0x7C8D20
+		return -1;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0x8874D0, read anew each time
+		if (Platform_Stricmp(name, Array.Items[i]->ID) == 0) { // 0x8874C4; +0x24
+			return i;
+		}
+	}
+	// The new type is looked for in Array (the count and the items read
+	// once); a type that could not be made is looked for as null.
+	WarheadTypeClass * const made = GameNew<WarheadTypeClass>(name); // 0x1D0 bytes; 0x75CEC0
+	int const count = Array.Count;
+	WarheadTypeClass * const * const items = Array.Items;
+	for (int i = 0; i < count; ++i) {
+		if (items[i] == made) {
+			return i;
+		}
+	}
+	return -1;
+}
+
 // gamemd 0x75E4A0 WarheadTypeClass::Find(char const *)
 WarheadTypeClass * WarheadTypeClass::Find(char const * name)
 {

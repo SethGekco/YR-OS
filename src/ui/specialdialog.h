@@ -169,8 +169,8 @@ void Run();
 bool Service();
 
 // (?) The procedure (0x78D120, a __stdcall DLGPROC the ledger does not
-// list, about 2,300 bytes): not converted, a pending call without a
-// marker.
+// list, about 2,300 bytes): the find page's, WOL::Find_Page_Proc
+// (wol/setupprocs.h), which this calls.
 std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace ChatDialog

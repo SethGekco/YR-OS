@@ -8,7 +8,6 @@
 #include "game/initialvalues.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
-#include "pending/seams_wol.h"
 #include "platform/mouse.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -96,7 +95,7 @@ void List_Message(WideChar const * text, int scheme)
 // 0x5E2790) and the walk goes on. When none has 0x53F the mouse is
 // released (ReleaseCapture 0x7E13F8), the dialog frame drawn (0x52FEC0)
 // and the page reply dialog 0x11E opened (0x622650, its procedure
-// 0x79DB50); `checked` (OnPaged's) tests it was made before it is focused
+// 0x79DB50, WOL::Page_Reply_Proc); `checked` (OnPaged's) tests it was made before it is focused
 // (SetFocus 0x7E13CC), given the line and shown (ShowWindow 0x7E1498),
 // OnPagedUnicode does all three on what came back. Either way the dialog's
 // reply line (control 0x718) is then sent message 0x4B4 with the pager
@@ -117,7 +116,7 @@ void Tell_Page(char const * name, WideChar const * text, bool checked)
 	if (dialog == nullptr) {
 		Platform::Mouse_ReleaseCapture(); // ReleaseCapture 0x7E13F8
 		Draw_Dialog_Frame(nullptr, true);  // 0x52FEC0
-		dialog = UI::BeginDialog(Dialog(PageDialog), &Seam::Page_Reply_Proc, 0); // 0x622650; 0x79DB50
+		dialog = UI::BeginDialog(Dialog(PageDialog), &WOL::Page_Reply_Proc, 0); // 0x622650; 0x79DB50
 		if (!checked || dialog != nullptr) {
 			Platform::Set_Focus(dialog); // 0x7E13CC
 			NetShare::Print_To_Chat_Output(PageColor, PageFormat(), name, text); // 0x5E2700

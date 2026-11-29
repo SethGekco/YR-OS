@@ -58,6 +58,7 @@
 // VERIFIES 0x4ACE70
 #include "w10a_world.h"
 #include "w19l_callbackprobe.h"
+#include "w25f_mapbuffers.h"
 #include "w19l_tileloader.h"
 
 #include "display/displayclass.h"

@@ -71,8 +71,26 @@ void Fill_Battle_Lists();
 int Chat_Lobby_Screen(void * dialog, bool resumed);
 
 // (?) The lobby dialog's procedure (0x78AC10, a __stdcall DLGPROC
-// outside the ledger, 9,488 bytes, not converted: a pending seam for
-// Chat_Lobby_Screen). Named by behavior.
+// outside the ledger, 9,488 bytes; converted without a marker in
+// wol/lobbyproc.cpp, wave 25a). UI::StandardWndProc first, its answer when
+// not 0. WM_DESTROY stops the timers 0 and 0x55D and saves the observer
+// mode; WM_SETFOCUS focuses the chat box (0x540); WM_PAINT paints;
+// WM_ERASEBKGND 1; WM_DRAWITEM the owner-draw item, 1. WM_COMMAND: the
+// action button (0x3ED) and the chat box (0x540: the page, reply, buddy
+// and clan filter and online commands, else the line sent); another quick
+// lobby (0x53D: JoinLobbyNow, LobbyNumber, event 9); 0x547, 0x5C0, 0x686
+// end the lobby (EventExit), 0x689 too with the session's 5 and 4; the
+// refresh button (0x55D, off for 3 s); the find page (0x5C2); the squad
+// message (0x608); the options (0x61F); create (0x62B) and join (0x62D);
+// the browser pages (0x688 Battleclans, 0x7A3 Ladder, 0x7A6 News); the game
+// list (0x6EE, a double click joins); the observer choices (0x75F, 0x760);
+// the game list's sort headers (0x765..0x769) and the user list's
+// (0x76A..0x76C). WM_TIMER: 0 (30 s) and 1 (53 s) ask for the games and
+// the lobbies while the lobby is on top, 0x55D gives the refresh button
+// back. 0x497 sets the dialog up (pictures, column stops, the lists, the
+// timers); 0x4E9 answers the user and game lists' tooltips; 0x4ED hides
+// the dialog; 0x593 asks for the lobbies (waited for) and the games with
+// the quick lobby list off. Everything else 0. Named by behavior.
 std::intptr_t Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) A List<Wstring> passed by value released (0x7982A0, __stdcall with

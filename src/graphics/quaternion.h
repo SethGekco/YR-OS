@@ -4,7 +4,8 @@
 
 // A unit quaternion as the voxel renderer's matrix code uses it, 16 bytes:
 // the vector part then the scalar. Name and layout from YRpp's Matrix3D.h
-// (class Quaternion). Converted: FromAxis (0x646480), Slerp (0x646590).
+// (class Quaternion). Converted: FromAxis (0x646480), Slerp (0x646590),
+// Trackball (0x646160).
 struct Quaternion
 {
 	// Nothing set (value-initialization gives zeros).
@@ -58,6 +59,25 @@ struct Quaternion
 	// result; wave 22u). The x87 product of two floats is exact; the store
 	// chops it to float (fpu.h). Named by behavior.
 	void Scale(float factor);
+
+	// The virtual trackball's turn from screen point (x0, y0) to (x1, y1)
+	// on a ball of `radius`, written to `result` and returned. The same
+	// point (each coordinate equal, or either unordered) gives (0, 0, 0,
+	// 1). Each point is lifted onto the ball: its distance d from the
+	// centre (Math::sqrt of x x + y y), then z the root of radius radius -
+	// d d when d is below radius * 0.70710677 stored as a float (or
+	// unordered), else (radius * 0.70710677)^2 / d (the hyperbolic sheet,
+	// the product kept on the x87). The first point's z is stored as a
+	// float, the second's kept. The axis is p1 x p0 (each part stored as a
+	// float), normalized (through the float Vector3D constructor 0x43A0B0)
+	// unless its length is 0 or unordered; the angle is twice the asin
+	// (0x4CAD80) of |p0 - p1| / (radius + radius), clamped to [-1, 1] (an
+	// unordered ratio gives -1), stored as a float. The result is the axis
+	// scaled (Scale) by the float sine of half the angle (0x4CACB0), W the
+	// cosine (0x4CAD00). No caller in the executable. The x87 arithmetic is
+	// followed (fpu.h, Math's table routines). A __fastcall free function
+	// in the original (`result` in ECX, the floats on the stack).
+	static Quaternion * Trackball(Quaternion * result, float x0, float y0, float x1, float y1, float radius);
 
 	float X;  // +0x00
 	float Y;  // +0x04

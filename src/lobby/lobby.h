@@ -119,8 +119,8 @@ void Download_Preview();
 // observer came or went the computer players counted (Config.AIPlayers)
 // and, for mode 2, the player list refreshed and the options sent.
 // For an id of no row the executable reads and writes the word before
-// PlayerRowNodes (OwnRow, 0xA8DA8C); a guard against it belongs under
-// Fixes in the body (lobby/lobbyrows.cpp).
+// PlayerRowNodes (OwnRow, 0xA8DA8C; FIX LobbyRowNoRow, see
+// Row_Node_Changed: nothing is done then).
 void Row_Node_Changed(void * dialog, int id, NodeNameType * node, int mode);
 
 // (?) The session's scenario chosen from the map list (index `index` of
@@ -244,9 +244,8 @@ void Settle_Observer_Rows(void * dialog);
 // dialog closed (1); the first lobby dialog found (0xC2, 0xC9, 0xBC,
 // 0xBD) shows the mode's name (0x6EC) and the map's description (0x5A8,
 // when there is one), the mode's slot 24 run: true. With no mode chosen
-// the executable calls through null (a fault; a guard answering false
-// belongs under Fixes in the body, lobby/lobbyrows.cpp). Named by
-// behavior.
+// the executable calls through null (a fault; FIX LobbyMapNoMode, see
+// Accept_Map_Choice: false then). Named by behavior.
 bool Accept_Map_Choice(void * window);
 
 // (?) Only row `row` (EDX; ECX the dialog) of the lobby's player rows

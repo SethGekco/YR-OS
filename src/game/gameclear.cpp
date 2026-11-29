@@ -117,7 +117,8 @@ void Game::Clear_All_Objects()
 	AbstractClass::RemoveAllInactive();
 	Delete_Front_Until_Empty(TeamClass::Array); // 0x8B40E8
 	AbstractClass::RemoveAllInactive();
-	// HouseClass::Array (0xA80228) as its two words (MERGE).
+	// HouseClass::Array (0xA80228) through its two words (the references
+	// ArrayCount and ArrayItems).
 	while (HouseClass::ArrayCount != 0) { // 0xA80238
 		if (HouseClass::ArrayItems[0] != nullptr) { // 0xA8022C
 			delete HouseClass::ArrayItems[0];

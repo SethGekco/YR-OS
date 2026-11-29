@@ -21,6 +21,7 @@
 #include "w10a_world.h"
 
 #include "anim/animclass.h"
+#include "capture/capturemanagerclass.h"
 #include "animtype/animtypeclass.h"
 #include "display/displayclass.h"
 #include "housetype/housetypeclass.h"
@@ -164,10 +165,14 @@ void TestFire(bool human)
 	flying.IsOnMap = true;
 	flying.Height = 10000;
 	Chain(world.At(5, 6), {&flying});
-	// (4, 6): controlled by a techno without a capture manager: caught
-	// all the same.
+	// (4, 6): controlled by a techno whose capture manager holds no node
+	// for it: caught all the same. (A controller always has a manager in
+	// the game; the executable calls it unchecked, FIX
+	// PsyDomNoCaptureManager. One with no nodes is lent.)
 	Put(slave, plain, 4, 6, 128, 128);
 	slave.MindControlledBy = &master;
+	CaptureManagerClass lentManager(&master, 1, false);
+	master.CaptureManager = &lentManager;
 	Chain(world.At(4, 6), {&slave});
 	// (7, 5) is outside range 1.
 	Put(outside, plain, 7, 5, 128, 128);
@@ -212,6 +217,7 @@ void TestFire(bool human)
 	Game::IsActive = false;
 	Unsorted::ScenarioInit = 0;
 	slave.MindControlledBy = nullptr;
+	master.CaptureManager = nullptr;
 	world.Reset();
 	world.Rules.DominatorSecondAnim = nullptr;
 	world.Rules.PermaControlledAnimationType = nullptr;
@@ -255,7 +261,12 @@ int main()
 	worldPointer = &theWorld;
 	TestFire(false);
 	TestFire(true);
-	TestNegativeRange();
+	if constexpr (Fixes::Enabled) {
+		// A negative range reads the word before the count table in the
+		// executable (garbage): only the fix catches nothing (FIX
+		// PsyDomRangeBelowZero).
+		TestNegativeRange();
+	}
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

@@ -16,6 +16,7 @@
 #include "w15a_cellmap.h"
 #include "w18a_clearprobe.h"
 #include "w19l_callbackprobe.h"
+#include "w25f_mapbuffers.h"
 
 #include "abstracttype/abstracttypeclass.h"
 #include "audio/volumestruct.h"

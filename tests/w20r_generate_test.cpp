@@ -34,7 +34,9 @@
 // cliffs; on the reader's map the regions split and connect.) A watchdog
 // ends the test should a stage not end.
 #include "w20m_loader.h"
+#include "w25f_mapbuffers.h"
 
+#include "runtime/fixes.h"
 #include "theater/theater.h"
 
 #include <csignal>
@@ -135,16 +137,20 @@ void TestInitMap()
 // The clamp off the land maps (MapType 0, Width and Height 6, five
 // players): across 1.2 stored as a float (1.1999999f under chop) gives
 // 91.99999 -> 91; down kept as the double 1.2 gives 91.999... -> 91 (the
-// model: 91, 91). Nine players read the last row (deliberate change: the
-// executable reads past the tables), 100 each way. The reader's map is 4
-// wider and 12 higher.
+// model: 91, 91). Nine players read past the row of eight: the
+// executable takes the next table's first word (LargeAcross[0], 80) as
+// SmallAcross and the one after the tables (0) as LargeDown; with Width
+// and Height 0 only the small ones count: 80 each way (FIX
+// MapSeedPlayersRow reads the last row, 100 each way). The reader's map is
+// 4 wider and 12 higher.
 void TestInitMapSizes()
 {
 	struct Case
 	{
 		int MapType, Width, Height, Players, Across, Down;
 	};
-	Case const cases[] = {{0, 6, 6, 5, 91, 91}, {3, 3, 3, 2, 80, 80}, {4, 0, 0, 9, 100, 100}};
+	int const nine = Fixes::Enabled ? 100 : 80;
+	Case const cases[] = {{0, 6, 6, 5, 91, 91}, {3, 3, 3, 2, 80, 80}, {4, 0, 0, 9, nine, nine}};
 	for (Case const & c : cases) {
 		W20m::PrepareCountries();
 		W20m::Settings settings(c.MapType, c.Width, c.Height, c.Players, 0, 1);

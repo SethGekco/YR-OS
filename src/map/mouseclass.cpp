@@ -21,7 +21,11 @@
 #include <new>
 #include <vector>
 
-// The one map object and every layer's view of it (map/mouseclass.h).
+// gamemd 0x40D190 MouseClass::Instance initializer (?)
+// The one map object and every layer's view of it (map/mouseclass.h). The
+// initializer runs the constructor (0x5BDA40) on 0x87F7E8 and registers
+// its exit routine (0x40D1B0, the destructor's body on the object) with
+// atexit.
 MouseClass MouseClass::Instance;                            // 0x87F7E8
 MapClass & MapClass::Instance = MouseClass::Instance;
 DisplayClass & DisplayClass::Instance = MouseClass::Instance;
@@ -29,6 +33,32 @@ RadarClass & RadarClass::Instance = MouseClass::Instance;
 PowerClass & PowerClass::Instance = MouseClass::Instance;
 TabClass & TabClass::Instance = MouseClass::Instance;
 ScrollClass & ScrollClass::Instance = MouseClass::Instance;
+
+// gamemd 0x5BDA40 MouseClass::MouseClass()
+MouseClass::MouseClass()
+	: ScrollClass() // 0x692290
+{
+	// The vtable (0x7E1964) first.
+	MouseCursorIsMini = false;    // +0x555C
+	MouseCursorIndex = 0;         // +0x5560
+	MouseCursorLastIndex = 0;     // +0x5564
+	MouseCursorCurrentFrame = 0;  // +0x5568
+	// Then the vtable 0x7E195C at +0x5518.
+}
+
+// gamemd 0x40D290 MouseClass::~MouseClass() (deleting)
+MouseClass::~MouseClass()
+{
+	// The deleting form (and the exit routine 0x40D1B0, the same body on
+	// 0x87F7E8 with no free) stores the vtables 0x7E1964 and 0x7E195C
+	// (+0x5518), then for each strip, the last first, destroys its cameos
+	// (Runtime::DestroyArray 0x40AFD0 with BuildType's destructor
+	// 0x40D260, a bare `ret`) and runs 0x40D300 (a bare `ret`, the
+	// destructor of the strip's +0x08) on it; then the radar layer's
+	// destructor (0x652C00), and the free (0x7C8B3D) for bit 0 of its
+	// flag: `delete` of a MouseClass here. The members' and bases' own
+	// destructors run after this empty body.
+}
 
 namespace {
 

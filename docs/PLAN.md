@@ -4626,6 +4626,89 @@ converted or verified functions, 97.1% of code bytes, and 1,487 tests;
   _com_issue_error(E_POINTER); the fix-only test cases were only compiled,
   never run with `-DOPENYR_FIXES=ON`.
 
+## Decisions of wave 25a (2026-11-28)
+
+Three agents at once, each with forks: foundation (the 99 functions still at
+pseudocode below 0x7B1000, `tests/w25a_*`), WOL and blitters (the five WOL
+dialog procedures and the 21 functions of 0x7B1000 to 0x7C8361 and 0x7DE200
+to 0x7E038D, `tests/w25w_*`) and fixes (the first build and ctest with
+`-DOPENYR_FIXES=ON`, the guards wave 24b missed, `tests/w25f_*`). The
+central pass ran the full ctest in both builds. 0 functions of the ledger
+outside `ledger/library.tsv` are left at pseudocode: every game function is
+converted (the last, 0x771A00, was converted in wave 24a but its marker name
+held an apostrophe, which the ledger's marker pattern does not read: keep
+marker names to the characters of that pattern). Pending seams stand at 0.
+The ledger stands at 17,030 converted or verified functions, 97.7% of code
+bytes, and 1,526 tests; `docs/FIXES.md` lists 1,143 fixes.
+
+- The owner (2026-11-28): "Just get it all done. I want a clean clone of the
+  game, not an optimized one." Dead features stay whole: Westwood Online no
+  longer exists, but all of its code is converted, because removing it is
+  easier for those who do not want it than remaking it is for those who
+  would bring it back. Code no caller reaches is converted too
+  (MSTypingAnim::Update 0x5CE0C0 over its own struct, the blitters, decoders
+  and RMG smoothing with no callers).
+- Foundation: the layer constructors and destructors (MouseClass 0x5BDA40,
+  ScrollClass 0x692290 and 0x6938F0, TabClass 0x6CFE20 and 0x5BE9E0,
+  SidebarClass 0x6A4E60 and 0x6AC7F0, PowerClass 0x6404B0, RadarClass
+  0x652C00 and 0x6587A0, the new GScreenClass 0x4F4220 and 0x4F4C00 that
+  MapClass derives from); PCX::Load_Bitmap 0x6B9740 and TileToSurface
+  0x6BA3E0; the six VoxelDraw span splitters; VoxelAnimClass::DrawIt
+  0x749B70 (the class is concrete); Quaternion::Trackball 0x646160; the
+  SerialSettingsDialog members; BitVectorClass; TextLabelClass::Draw; the
+  ToolTipManager and CCToolTip destructors; WinMain's exception filter and
+  handler 0x6BE068 and 0x6BE075; ThemeClass's constructor 0x720960; 13
+  static initializers; the no-init constructors as `ConstructNoInit()`
+  members called at the loaders' sites in the executable's order.
+- WOL and blitters: Lobby_Proc 0x78AC10, Host_Setup_Proc 0x78F7F0,
+  Find_Page_Proc 0x78D120, Page_Reply_Proc 0x79DB50, Buddy_List_Proc
+  0x79E520 with Add_Buddy_Proc 0x79DFE0 (dialog procedures outside the
+  ledger, no markers); the IMA ADPCM decoders, DeltaSound, the tile span
+  drawers, RMG corner smoothing, the 2x interpolators, rectangle clipping,
+  LCW_Uncompress_Absolute, CPU::Processor_Level; the WWMouseClass destructor
+  0x7B88D0 with the RTTI class "Mouse" named MouseBase (vtable 0x7F7B78).
+  Seams closed: Page_Reply_Proc, Buddy_List_Proc, Host_Setup_Proc,
+  PCX_Load_Bitmap, 0x78AC10 and 0x78D120.
+- Fixes: the fixes build passes every test. The guards the audit missed
+  (house, diplomacy, superweapon targets, overlay, supereffects,
+  objectclass, map, map seed, isotile, cell colour, theater, drawbox,
+  binkplayer, spotlight) became FIX blocks, or went back to the executable:
+  IsCrushable asks the crusher's owner unchecked, MakeAlly and MakeEnemy
+  format into 0x400 wide characters by default (80 under Fixes),
+  Theater::Init divides by its step, an isotile FileName runs on into the
+  next fields, Draw_Box reads past its style table, the map seed reads its
+  size tables at NumPlayers - 2 through the .rdata words from 0x7ED5B4. The
+  InfantryNullLocomotor paths raise E_POINTER through `runtime/comerror`
+  (Held()), as the executable's holder does.
+- Modelling and test rules: an initializer in its own .cpp runs only where
+  the static library links that file (a test names the object; a game
+  executable links such files whole); RadarClass's destructor runs
+  FreePictures, so tests null lent stack surfaces first; a new TabClass
+  points Planning::unknown_AC4B80 at itself (tests restore it); ThemeClass
+  is not an aggregate (`x{}` gives -1 themes, volume 255) and frees its
+  owned list; HouseClass::Array is a real DynamicVectorClass; SyncLog frames
+  start with BufferSize 0x20000; voxel piece tests need MaxXYVel of at least
+  0.5 and replay seven draws per piece; the real ~WWMouseClass deletes the
+  mouse's three pictures; tests lend `tests/w25f_chronosnapshot.h` for the
+  chronosphere twist, `tests/w25f_mapbuffers.h` for map clears, a
+  GetClientRect handler for WindowCorner and at least 14 colour schemes for
+  Theater::Init; a null interface asked through its holder raises
+  ComSupport::ComError; an executable overrun into memory C++ cannot
+  reproduce gets a default buffer big enough for the longest output and a
+  FIX that bounds it; a fix in a shared unmarked helper keeps one name, its
+  colon line in the first marked caller.
+- Owed to the next pass: code the ledger does not list as functions
+  (RecordList's users 0x775DB0 to 0x7760B0, 0x732140, the CD tray and volume
+  lock 0x479710 to 0x47A91F, the non-deleting ~BitText 0x434B10, 0x696740
+  and 0x696950, 0x74BEE0 and 0x74BF10, 0x79BE70); the exit routines
+  0x4E7E50, 0x6D1B50 and 0x40D1B0, modelled as destructors without markers;
+  DrawCell 0x547CF0's never-taken branch into 0x7C61CF; ParticleSystemClass
+  is still abstract, so DamageArea keeps two null-spawn guards; the
+  unchecked casts of objectclass.cpp (about lines 703 and 1112); the open
+  seams 0x5E6920 and 0x5E66F0 (lobbyguest Map_Pressed); Decode_Fast's other
+  formats (the executable answers garbage EAX); the success path of
+  OnConnection; the allocation-failure FIXes, which no test can force.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

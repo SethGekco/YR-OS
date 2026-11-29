@@ -250,6 +250,27 @@ bool IsOfNamedTypes(TechnoClass * techno, DynamicVectorClass<char const *> const
 	return false;
 }
 
+// gamemd 0x733C60 Game::IsSelectableNamed(ObjectClass *, char const *) (?)
+// (?) no caller in the executable.
+bool IsSelectableNamed(ObjectClass * object, char const * id)
+{
+	ObjectTypeClass const * const type = object->GetType(); // slot 34, before the test of `id`
+	if (id == nullptr) {
+		return false;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX TypeSelectableNullType: the executable reads the ID of a
+		// null type (an object without one); this answers false.
+		if (type == nullptr) {
+			return false;
+		}
+	}
+	if (std::strcmp(type->ID, id) != 0) { // +0x24; in line
+		return false;
+	}
+	return object->CanBeSelectedNow(); // slot 79
+}
+
 namespace {
 
 // The ID `name` added to `names` unless listed already (strcmp in line;

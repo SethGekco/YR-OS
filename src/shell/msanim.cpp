@@ -1058,3 +1058,62 @@ void MSVQAnim::DrawToBackground(int)
 		Target->CopyFromPart(&Player->Source, Image, Image->GetRect(&from), false, true); // slots 2, 30
 	}
 }
+
+// --- MSTypingAnim (no caller) -------------------------------------------
+
+#include "audio/audiocontroller.h"
+#include "runtime/fpu.h"
+
+// The update of a typed text nothing in the executable reaches (see the
+// header): converted as written.
+// gamemd 0x5CE0C0 MSTypingAnim::Update(Surface *, RectangleStruct *) (?)
+bool MSTypingAnim::Update(Surface * surface, RectangleStruct * dirty)
+{
+	// The timer is asked first; Visible is compared with 1.
+	if (TimeLeftOf(Timer) != 0 || !Visible) {
+		*dirty = RectangleStruct{0, 0, 0, 0};
+		return false;
+	}
+	RestartTimer(Timer, Delay);
+	if (Index >= Text.Length()) { // 0x7B71B0
+		// The sound volume (GameOptionsClass +0x38, 0xA8EB98) times 64.0
+		// (0x7EEA24), cut toward zero (_ftol, 0x7C5F00); "bleep1" at
+		// 0x830178.
+		AudioEventTag::CreateNamed("bleep1",
+			FPU::Ftol(static_cast<double>(GameOptionsClass::Instance.SoundVolume) * 64.0)); // 0x406670
+		return true;
+	}
+	if (Cursor && LastRect.Width > 0 && LastRect.Height > 0) {
+		surface->CopyFromPart(&LastRect, DSurface::Alternate, &LastRect, false, true); // slot 2; 0x887310
+	}
+	int x = X;
+	if (Centred) {
+		x += CentreOffset;
+	}
+	unsigned next = Index;
+	WideChar c = Text.GetChar(next++); // 0x7B7180
+	while (c != 10 && c != 0) {
+		Font->DrawChar(surface, static_cast<char>(c), x, LineTop, static_cast<int>(CursorStep), 0); // slot 4
+		x += Font->GetCharWidth(c);                                                                 // slot 1
+		c = Text.GetChar(next++);
+	}
+	*dirty = RectangleStruct{Rect.X, LineTop, Rect.Width, Font->Height}; // +0x08
+	if (CursorStep == 2) {
+		LastRect = RectangleStruct{0, 0, 0, 0};
+		Index = next;
+		if (c == 10) {
+			AudioEventTag::CreateNamed("bleep1",
+				FPU::Ftol(static_cast<double>(GameOptionsClass::Instance.SoundVolume) * 64.0)); // 0x406670
+			LineTop += Font->Height;
+		}
+	} else {
+		LastRect = *dirty;
+	}
+	if (Cursor) {
+		++CursorStep;
+		if (CursorStep > 2) {
+			CursorStep = 0;
+		}
+	}
+	return false;
+}

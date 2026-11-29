@@ -2,6 +2,7 @@
 
 #include "cell/cellclass.h"
 #include "crate/crate.h"
+#include "map/gscreenclass.h"
 #include "runtime/hashtable.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
@@ -233,18 +234,11 @@ struct CellLevelPassabilityStruct
 //
 // Cells are indexed y * 512 + x. MapRect.Width is the map's size in cells
 // along a diagonal; VisibleRect is the playable area inside it.
-class MapClass
+class MapClass : public GScreenClass
 {
 public:
-	// YRpp GScreenClass ScreenShakeX / ScreenShakeY (0x87F7EC / 0x87F7F0
-	// in the Map object): the view's shake offsets, drawn by a detonating
-	// warhead between its ShakeXlo..ShakeXhi and ShakeYlo..ShakeYhi.
-	int ScreenShakeX = 0;                        // +0x04
-	int ScreenShakeY = 0;                        // +0x08
-	// (?) YRpp GScreenClass::Bitfield ("default is 2"): the redraw mode
-	// RedrawSidebar records while it is not 2. The map object begins with
-	// the GScreenClass part in the executable.
-	int RedrawBitfield = 2;                      // +0x0C
+	// The map object begins with the GScreenClass part (map/gscreenclass.h:
+	// ScreenShakeX +0x04, ScreenShakeY +0x08, RedrawBitfield +0x0C).
 	// YRpp's name (a DWORD there): nothing converted reads it; the loading
 	// constructor (ConstructNoInit) clears its low byte.
 	unsigned unknown_10 = 0;                     // +0x10
@@ -313,8 +307,8 @@ public:
 	// address 0x880944 is Instance + 0x115C); the functions here use that.
 
 	// The map's constructor (0x565090, map/mapdestructor.cpp):
-	// GScreenClass's part first (0x4F4220: the shake offsets 0, the redraw
-	// mode 2), the vectors empty (ZoneConnections, the three
+	// GScreenClass's constructor first (0x4F4220: the shake offsets 0, the
+	// redraw mode 2), the vectors empty (ZoneConnections, the three
 	// SubzoneTracking, CellStructs1, Cells and the tagged cells), every
 	// crate's Location the cell 0,0 (the timers not written) and
 	// LowestLevel 13.
@@ -381,7 +375,8 @@ public:
 	// MapClass's slot 7 (Init_Clear, 0x5659F0): the game's idle work
 	// (Game::CallBack) between the steps: the depth buffer filled with
 	// 0xFFFF and the alpha buffer with 0x7F (ZBuffer::Instance,
-	// ABuffer::Instance), the GScreen part's Init_Clear; then every crate
+	// ABuffer::Instance, unchecked: FIX MapClearNoBuffers, see
+	// Init_Clear), the GScreen part's Init_Clear; then every crate
 	// is put nowhere (the zero cell at 0xABD480) and its running timer
 	// stopped with the time it had left; LowestLevel back to 13 ("not
 	// known") and the redraw count to 0.
@@ -1588,7 +1583,10 @@ public:
 	// (?) UnlinkSubzonesAcross the other way: at all three levels the
 	// subzones of the connection's two ends become each other's
 	// neighbours, and so do those of the cells on either side of each end
-	// (added again even when already there). Named by behavior.
+	// (added again even when already there). For a first cell that is no
+	// bridge tile three of those side cells are left as the executable's
+	// stack had them (FIX MapRelinkSidesUnset, see RelinkSubzonesAcross).
+	// Named by behavior.
 	void RelinkSubzonesAcross(ZoneConnectionClass const * connection);
 	// (?) DisconnectBridgeAt the other way: the zone connections through
 	// `cell` (FindZoneConnection with tolerance 3; when there is none the

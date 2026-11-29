@@ -25,4 +25,13 @@ bool OnWindowMoving(LTRBStruct * rect);
 // (`window` in ECX, `parent` in EDX).
 void CenterWindowIn(void * window, void * parent);
 
+// (?) With a mouse (WWMouseClass::Instance): for `release` 0 the game
+// takes it (slot 6, CaptureMouse); otherwise it gives it back (slot 5,
+// ReleaseMouse) and `window` is redrawn whole at once with its frame and
+// children (RedrawWindow flags 0x587: invalidate, internal paint, erase,
+// all children, update now, frame). Nothing without a mouse. A __fastcall
+// (`window` in ECX, `release` the 16 bits of DX). No caller in the
+// executable. Named by behavior.
+void ReleaseOrCaptureMouse(void * window, unsigned short release);
+
 } // namespace Game

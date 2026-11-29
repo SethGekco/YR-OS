@@ -35,9 +35,19 @@ public:
 	// TrackHash; NewTrackTable's table, made in line here). Wave 19b: the
 	// one map object (MouseClass::Instance) runs it through the implicit
 	// constructors of the layers above (PowerClass .. MouseClass), so no
-	// generated initializer is involved. The destructor (0x652C00) is not
-	// converted: see docs/PLAN.md (wave 19b).
+	// generated initializer is involved.
 	RadarClass();
+
+	// The radar layer taken down (0x652C00; its deleting form 0x6587A0,
+	// slot 4 of the vtable 0x7F0344, runs the same body in line and then
+	// frees the object for bit 0 of its flag): the sound handle (+0x14C0,
+	// AudioController's destructor), the pictures freed (FreePictures:
+	// both surfaces, the pixel buffer, the track table, the queued bits),
+	// the 22 FoundationTypePixels vectors, the queued pixels (+0x125C)
+	// and the queued cells (+0x1224) destroyed, then the map layer's
+	// destructor (MapClass::~MapClass, 0x5652C0; DisplayClass has no body
+	// of its own). The layers above (PowerClass .. MouseClass) end in it.
+	~RadarClass();
 
 	// (?) The radar pixels a building of `type` covers, relative to its
 	// own pixel: the entry of FoundationTypePixels for the type's

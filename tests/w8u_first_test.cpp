@@ -361,6 +361,14 @@ void TestSidebar()
 	Check("strip: a negative count", !map.Tabs[1].HasCameos());
 	map.Tabs[1].CameoCount = 0;
 
+	// The constructors (SidebarClass 0x6A4E60 with each strip's
+	// StripClass::Construct, TabClass 0x6CFE20) leave the sidebar and the
+	// strips to be redrawn and the mission timer pinged.
+	Check("constructed: the sidebar to be redrawn", map.SidebarNeedsRedraw && map.Tabs[1].NeedsRedraw);
+	map.SidebarNeedsRedraw = false;
+	for (StripClass & strip : map.Tabs) {
+		strip.NeedsRedraw = false;
+	}
 	map.ActiveTabIndex = 2;
 	view.Redrawing = false;
 	map.RepaintSidebar(1);
@@ -388,7 +396,8 @@ void TestSidebar()
 	CheckIs("repaint soon: a later frame stays", map.unknown_53A0, 501);
 
 	view.Redrawing = false;
-	Check("ping: starts clear", !map.MissionTimerPinged);
+	Check("ping: constructed set", map.MissionTimerPinged);
+	map.MissionTimerPinged = false;
 	map.PingMissionTimer();
 	Check("ping: flagged and redrawn", map.MissionTimerPinged && view.Redrawing);
 

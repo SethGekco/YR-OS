@@ -84,6 +84,96 @@ int LCW_Uncompress(void const * source, void * dest, int size)
 	return static_cast<int>(out - start);
 }
 
+// gamemd 0x7C8110 LCW_Uncompress_Absolute(void const *, void *, int) (?)
+int LCW_Uncompress_Absolute(void const * source, void * dest, int size)
+{
+	unsigned char const * in = static_cast<unsigned char const *>(source); // EBX / ESI
+	unsigned char * const start = static_cast<unsigned char *>(dest);       // [ebp-4]
+	unsigned char * out = start;                                              // EDI
+	if constexpr (Fixes::Enabled) {
+		// FIX LCWAbsoluteNegativeSize: the executable takes the count left
+		// (the end, dest + size, less the place written) as unsigned, so a
+		// negative size bounds no command and the end is never met; this
+		// writes nothing then.
+		if (size < 0) {
+			return 0;
+		}
+	}
+	for (;;) {
+		// EAX = the end less the place written, 32 bits (`sub` / `je`).
+		std::uint32_t const left = static_cast<std::uint32_t>(size) - static_cast<std::uint32_t>(out - start); // [ebp-8]
+		if (left == 0) {
+			break;
+		}
+		unsigned const command = *in++; // `lodsb`: AL only, EAX's high bits stay the count left's
+		std::uint32_t high = left & 0xFFFF0000u;
+		if constexpr (Fixes::Enabled) {
+			// FIX LCWAbsoluteOffsetHigh: the executable loads a copy's offset
+			// or place into AX of the count left, so with 64 KB or more left
+			// the copy reads from 64 KB (or more) further back or on (before
+			// the buffer or past what was written); this takes the offset or
+			// place alone.
+			high = 0;
+		}
+		if ((command & 0x80) == 0) {
+			// A short copy from behind: (bits 4 .. 6) + 3 bytes.
+			std::uint32_t count = (command >> 4) + 3u;
+			if (count > left) { // `jbe`
+				count = left;
+			}
+			std::uint32_t const offset = high | ((command & 0x0Fu) << 8) | *in++;
+			unsigned char const * from = out - offset;
+			while (count-- != 0) {
+				*out++ = *from++; // `rep movsb`, byte by byte
+			}
+			continue;
+		}
+		if ((command & 0x40) == 0) {
+			if (command == 0x80) {
+				break;
+			}
+			std::uint32_t count = command & 0x3Fu;
+			if (count > left) {
+				count = left;
+			}
+			while (count-- != 0) {
+				*out++ = *in++;
+			}
+			continue;
+		}
+		std::uint32_t count = (command & 0x3Fu) + 3u;
+		auto const word = [&in]() -> std::uint32_t {
+			std::uint32_t const value = static_cast<std::uint32_t>(in[0]) | (static_cast<std::uint32_t>(in[1]) << 8);
+			in += 2;
+			return value;
+		};
+		if (command == 0xFE) {
+			count = word(); // `sub %eax, %eax` first: a whole word
+			unsigned char const value = *in++;
+			if (count > left) {
+				count = left;
+			}
+			while (count-- != 0) {
+				*out++ = value;
+			}
+			continue;
+		}
+		if (command == 0xFF) {
+			count = word();
+			high = 0; // `sub %eax, %eax` before the count's word
+		}
+		std::uint32_t const place = high | word();
+		unsigned char const * from = start + place;
+		if (count > left) {
+			count = left;
+		}
+		while (count-- != 0) {
+			*out++ = *from++;
+		}
+	}
+	return static_cast<int>(out - start);
+}
+
 // gamemd 0x551E50 LCW_Comp(void const *, void *, int) (?)
 int LCW_Comp(void const * source, void * dest, int length)
 {

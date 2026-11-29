@@ -8,7 +8,10 @@ RefCountPtr::RefCountPtr()
 }
 
 // gamemd 0x65D460 RefCountPtr::~RefCountPtr()
-// (?) named by behavior, see the header
+// gamemd 0x65D4D0 RefCountPtr::~RefCountPtr() (deleting)
+// (?) named by behavior, see the header. The deleting one (slot 0 of the
+// vtable 0x7F094C) has the body in line, then frees the object with bit 0
+// (operator delete 0x7C8B3D).
 RefCountPtr::~RefCountPtr()
 {
 	RefCounted * object = Pointer;

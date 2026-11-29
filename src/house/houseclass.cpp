@@ -30,8 +30,13 @@
 #include <new>
 
 HouseClass * HouseClass::CurrentPlayer = nullptr;
-HouseClass ** HouseClass::ArrayItems = nullptr;
-int HouseClass::ArrayCount = 0;
+// gamemd 0x4E6CE0 HouseClass::Array initializer (?)
+DynamicVectorClass<HouseClass *> HouseClass::Array;
+HouseClass ** & HouseClass::ArrayItems = HouseClass::Array.Items;
+int & HouseClass::ArrayCount = HouseClass::Array.Count;
+
+// gamemd 0x4F50F0 HouseClass::BuildChoices initializer (?)
+DynamicVectorClass<HouseClass::BuildChoiceClass *> HouseClass::BuildChoices;
 
 // gamemd 0x50B6F0 HouseClass::IsControlledByCurrentPlayer() const
 bool HouseClass::IsControlledByCurrentPlayer() const
@@ -212,8 +217,9 @@ int HouseClass::AssignHandicap(int difficulty)
 		BuildDelay = bias.BuildDelay;
 		BuildTimeMultiplier = FPU::Chop_Multiply(FPU::Chop_Multiply(bias.BuildTimeBias, rules.GameSpeedBias), country.BuildtimeMult);
 	}
-	// The timer's middle word is written from an uninitialized stack slot
-	// in the original; it is left alone here.
+	// Modelling: the executable writes the timer's clock word (+0x04) from
+	// an uninitialized stack slot (garbage C++ cannot reproduce); nothing
+	// reads it (the clock object carries no data), so it is left alone.
 	TeamDelayTimer.StartTime = Unsorted::CurrentFrame;
 	TeamDelayTimer.TimeLeft = rules.TeamDelays.Items[difficulty] + ArrayIndex * 175;
 	return previous;
@@ -277,8 +283,11 @@ void HouseClass::SetPrimaryFactory(FactoryClass * factory, AbstractType type, bo
 int HouseClass::FindIndexByName(char const * name)
 {
 	for (int index = 0; index < ArrayCount; ++index) {
-		// The original copies PlainName into a 20-byte stack buffer first
-		// (one byte short of the field) and compares that.
+		// The executable copies PlainName into a 20-byte stack buffer first
+		// (one byte short of the field) and compares that: a name of 20
+		// characters puts its terminator on the low byte of the return
+		// address (an overrun C++ cannot reproduce; the comparison is the
+		// same). Modelling: the name is compared in place.
 		if (std::strcmp(ArrayItems[index]->PlainName, name) == 0) {
 			return index;
 		}
@@ -299,10 +308,20 @@ void HouseClass::UpdateAngerNodes(int scoreAdd, HouseClass * house)
 	for (int index = 0; index < AngerNodes.Count; ++index) {
 		AngerStruct const & node = AngerNodes.Items[index];
 		HouseClass * candidate = node.House;
-		// The original reads Defeated before testing the pointer for null
-		// (a null node would fault); a null node counts as not defeated.
-		if (best < node.AngerLevel && (candidate == nullptr || !candidate->Defeated)
-			&& (candidate == nullptr || !IsAlliedWith(candidate))) {
+		if (!(best < node.AngerLevel)) {
+			continue;
+		}
+		bool defeated = false;
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseAngerNullNode: the executable reads Defeated (+0x1F5)
+			// of a node's house before it tests the pointer for null (a read
+			// through null: a fault); this counts a null node as not
+			// defeated.
+			defeated = candidate != nullptr && candidate->Defeated;
+		} else {
+			defeated = candidate->Defeated; // +0x1F5, before the null test
+		}
+		if (!defeated && (candidate == nullptr || !IsAlliedWith(candidate))) {
 			best = node.AngerLevel;
 			enemy = candidate;
 		}
@@ -314,8 +333,9 @@ void HouseClass::UpdateAngerNodes(int scoreAdd, HouseClass * house)
 void HouseClass::CreatePowerOutage(int duration)
 {
 	RecheckPower = true;
-	// The timer's middle word comes from an uninitialized stack slot in the
-	// original; left alone here.
+	// Modelling: the timer's clock word comes from an uninitialized stack
+	// slot in the executable (garbage C++ cannot reproduce, read by
+	// nothing); it is left alone.
 	PowerBlackoutTimer.StartTime = Unsorted::CurrentFrame;
 	PowerBlackoutTimer.TimeLeft = duration;
 }
@@ -742,8 +762,9 @@ bool HouseClass::MarkGameOver()
 {
 	if (!IsWinner && !IsGameOver && !IsLoser) {
 		IsGameOver = true;
-		// The timer's clock word (+0x29C) is stored from an uninitialized
-		// stack slot in the original; left alone here.
+		// Modelling: the timer's clock word (+0x29C) is stored from an
+		// uninitialized stack slot in the executable (garbage C++ cannot
+		// reproduce, read by nothing); it is left alone.
 		BorrowedTime.StartTime = Unsorted::CurrentFrame;
 		BorrowedTime.TimeLeft = 0;
 	}
@@ -757,12 +778,15 @@ int HouseClass::FindFreePlanningPath()
 		WaypointPathClass * path = PlanningPaths[index]; // +0x210
 		if (path == nullptr) {
 			// operator new (0x40 bytes) and the default constructor; the
-			// path is not stored (it stays in WaypointPathClass::Array). The
-			// executable reads a failed allocation through null; here it
-			// counts as a path without waypoints.
+			// path is not stored (it stays in WaypointPathClass::Array).
 			path = new (std::nothrow) WaypointPathClass();
-			if (path == nullptr) {
-				return index;
+			if constexpr (Fixes::Enabled) {
+				// FIX HouseFreePathAllocNull: the executable reads the count
+				// of a path whose allocation failed through null (a fault);
+				// this counts it as a path without waypoints.
+				if (path == nullptr) {
+					return index;
+				}
 			}
 		}
 		if (path->Waypoints.Count == 0) { // +0x38
@@ -788,11 +812,14 @@ WaypointClass * HouseClass::GetPlanningWaypointAt(CellStruct const * cell)
 		if (PlanningPaths[pathIndex] == nullptr) {
 			PlanningPaths[pathIndex] = new (std::nothrow) WaypointPathClass(pathIndex);
 		}
-		// The original reads the path's count through a null path when the
-		// allocation failed; here such a path has no waypoints.
 		WaypointPathClass * path = PlanningPaths[pathIndex];
-		if (path == nullptr) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseWaypointAtAllocNull: the executable reads the path's
+			// count through null when its allocation failed (a fault);
+			// this takes such a path as one without waypoints.
+			if (path == nullptr) {
+				continue;
+			}
 		}
 		for (int index = 0; index < path->Waypoints.Count; ++index) {
 			WaypointClass * waypoint = path->GetWaypoint(index);
@@ -817,8 +844,13 @@ bool HouseClass::GetPlanningWaypointProperties(WaypointClass const * waypoint, i
 			PlanningPaths[path] = new (std::nothrow) WaypointPathClass(path);
 		}
 		WaypointPathClass * planning = PlanningPaths[path];
-		if (planning == nullptr) {
-			continue; // as GetPlanningWaypointAt
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseWaypointPropertiesAllocNull: the executable reads the
+			// path's count through null when its allocation failed (a
+			// fault); this takes such a path as one without waypoints.
+			if (planning == nullptr) {
+				continue;
+			}
 		}
 		for (int index = 0; index < planning->Waypoints.Count; ++index) {
 			if (planning->GetWaypoint(index) == waypoint) {
@@ -840,11 +872,13 @@ bool HouseClass::SelectedPathWaypointExistsAt(WaypointClass const * waypoint)
 	if (PlanningPaths[pathIndex] == nullptr) {
 		PlanningPaths[pathIndex] = new (std::nothrow) WaypointPathClass(pathIndex);
 	}
-	// A path that could not be made is read through null in the original;
-	// here it has no waypoints.
 	WaypointPathClass * path = PlanningPaths[pathIndex];
-	if (path == nullptr) {
-		return false;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseSelectedPathAllocNull: the executable asks a path whose
+		// allocation failed through null (a fault); this answers false.
+		if (path == nullptr) {
+			return false;
+		}
 	}
 	return path->WaypointExistsAt(waypoint);
 }
@@ -1136,11 +1170,14 @@ void HouseClass::GiveWeed(int count, int tiberiumIndex)
 // gamemd 0x50D560 HouseClass::AddStartingUnit(TechnoTypeClass *, CellStruct) (?)
 void HouseClass::AddStartingUnit(TechnoTypeClass * type, CellStruct cell)
 {
-	// The original writes the entry through the result of operator new
-	// without a check; an allocation failure skips the entry here.
 	StartingTechnoStruct * entry = new (std::nothrow) StartingTechnoStruct;
-	if (entry == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseStartingUnitAllocNull: the executable writes the entry
+		// through the result of operator new without a check (through null
+		// when the allocation failed: a fault); this skips the entry.
+		if (entry == nullptr) {
+			return;
+		}
 	}
 	entry->Cell = cell;
 	entry->Unit = type;
@@ -1312,11 +1349,19 @@ long HouseClass::Fire_Sale()
 	if (OwnedBuildings <= 0) {
 		return 1; // S_FALSE
 	}
-	// The count is read once: a sale that shortened the list would leave
-	// the original reading past its end; here the walk also stops at the
-	// live count.
+	// The count is read once (+0x54): a sale that shortened the list
+	// leaves the executable reading the words past its new end (the stale
+	// pointers its removal left behind).
 	int const count = Buildings.Count;
-	for (int index = 0; index < count && index < Buildings.Count; ++index) {
+	for (int index = 0; index < count; ++index) {
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseFireSaleLiveCount: the executable walks the list to
+			// the count it read before the first sale, past the live count
+			// when a sale shortened the list; this stops at the live count.
+			if (index >= Buildings.Count) {
+				break;
+			}
+		}
 		BuildingClass * building = Buildings.Items[index];
 		if (building != nullptr && !building->InLimbo && building->Health > 0) {
 			building->Sell(1);
@@ -1719,13 +1764,9 @@ void HouseClass::TakeMoney(int amount)
 							break;
 						}
 						// A total above 0 needs a kind above 0, so the
-						// answer is never -1 here; the original does not
-						// check and would index before the array with
-						// it. The guard only keeps that out of reach.
+						// answer is never -1 here (the executable does not
+						// check it).
 						int const slot = building->Tiberium.FirstUsedSlot();
-						if (slot < 0) {
-							break;
-						}
 						while (building->Tiberium.GetAmount(slot) > 0.0f) {
 							// One unit, or what is left of it; the house's
 							// own count loses the same.
@@ -1841,17 +1882,20 @@ void HouseClass::GetPlayerAtName(int houseNumber, char * buffer, int size)
 	case 4482: name = "<Player @ H>"; break;
 	default: break;
 	}
-	// The original copies the name and its terminator whatever `size`
-	// says (13 bytes into a buffer that may hold 1 to 12). Only what
-	// fits is written here, closed with a terminator.
 	std::size_t const length = std::strlen(name);
-	std::size_t const room = static_cast<std::size_t>(size);
-	if (length + 1 <= room) {
-		std::memcpy(buffer, name, length + 1);
-	} else {
-		std::memcpy(buffer, name, room - 1);
-		buffer[room - 1] = '\0';
+	if constexpr (Fixes::Enabled) {
+		// FIX HousePlayerAtNameBound: the executable copies the name and
+		// its terminator whatever `size` says (13 bytes into a buffer that
+		// may hold 1 to 12: an unbounded copy); this writes only what fits,
+		// closed with a terminator.
+		std::size_t const room = static_cast<std::size_t>(size);
+		if (length + 1 > room) {
+			std::memcpy(buffer, name, room - 1);
+			buffer[room - 1] = '\0';
+			return;
+		}
 	}
+	std::memcpy(buffer, name, length + 1); // the in-line strcpy
 }
 
 // gamemd 0x509400 HouseClass::AdjustThreats()
@@ -1893,8 +1937,9 @@ void HouseClass::AdjustThreats()
 			at = MapClass::GetThreatPosedIndex(techno->GetCell()->MapCoords); // slot 111
 		}
 		// AdjustThreatPosed (0x4FA2E0) inlined for a positive amount; as
-		// there, a block that falls outside the array is left alone where
-		// the original writes outside it.
+		// there, the block's cells are added to unchecked, past the array's
+		// ends for a cell at its edge (FIX HouseThreatPosedBound, see
+		// AdjustThreatPosed).
 		AdjustThreatPosed(at, threat);
 	}
 }
@@ -2141,8 +2186,13 @@ void HouseClass::RedrawSelectedPowerPlants()
 		if (building->IsOwnedByCurrentPlayer || building->Type->Power <= 0) { // +0x41A; type +0xEE0
 			continue;
 		}
-		if (CurrentPlayer == nullptr) { // 0xA83D4C, read unchecked in the original
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseRedrawPlantsNoPlayer: the executable reads the
+			// player's house (0xA83D4C) unchecked, through null without
+			// one (a fault); this passes the building over then.
+			if (CurrentPlayer == nullptr) {
+				continue;
+			}
 		}
 		if ((building->DisplayProductionTo & (1u << (CurrentPlayer->Type->ArrayIndex & 0x1F))) != 0) { // +0x210
 			building->Mark(MarkType::Change); // slot 73
@@ -2233,10 +2283,13 @@ HouseClass * HouseClass::FindByPlayerAt(int playerAt)
 		return nullptr;
 	}
 	int const position = playerAt - 0x117B;
-	// The scenario pointer (0xA8B230) is read unchecked in the original;
-	// without a scenario there is no house.
-	if (ScenarioClass::Instance == nullptr) {
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseByPlayerAtNoScenario: the executable reads the
+		// scenario (0xA8B230) unchecked, through null without one (a
+		// fault); this answers no house then.
+		if (ScenarioClass::Instance == nullptr) {
+			return nullptr;
+		}
 	}
 	int const index = ScenarioClass::Instance->GetHouseIndex(position); // 0x68C030
 	if (index >= 0 && index < ArrayCount) { // 0xA80238
@@ -2260,13 +2313,21 @@ bool HouseClass::CanAlly(HouseClass const * other) const
 		if (index == ArrayIndex || (index != -1 && (Allies & (1u << (index & 0x1F))) != 0)) { // +0x5788
 			return false;
 		}
-		if (other->Type->SideIndex == SideClass::FindIndex("Civilian") // +0xBC; the string at 0x818164
-			&& SessionClass::Instance.GameMode != 0) { // 0xA8B238: not the campaign
-			return false;
-		}
+	}
+	// The Civilian side's index, then `other`'s country's side (+0xBC),
+	// read for a null `other` too (the string at 0x818164).
+	int const civilian = SideClass::FindIndex("Civilian");
+	bool civil = false;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseCanAllyNullHouse: the executable reads a null other's
+		// country through null (a fault); this skips the Civilian test for
+		// a null house.
+		civil = other != nullptr && other->Type->SideIndex == civilian;
 	} else {
-		// The side is looked up all the same.
-		SideClass::FindIndex("Civilian");
+		civil = other->Type->SideIndex == civilian;
+	}
+	if (civil && SessionClass::Instance.GameMode != 0) { // 0xA8B238: not the campaign
+		return false;
 	}
 	if (Unsorted::ScenarioInit != 0) { // 0xA8E7AC
 		return true;
@@ -2462,11 +2523,13 @@ void HouseClass::RespawnStartingBuildings()
 			? static_cast<BuildingClass *>(made) : nullptr;
 		CoordStruct where;
 		MapClass::Instance.GetCellAt(entry->Cell)->GetCoords(&where); // slot 18
-		// The original calls through the null pointer when nothing (or
-		// something that is no building) was made; here the entry is
-		// skipped then.
-		if (building == nullptr) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseRespawnBuildingNone: the executable calls through
+			// the null pointer when nothing (or something that is no
+			// building) was made (a fault); this skips the entry then.
+			if (building == nullptr) {
+				continue;
+			}
 		}
 		if (!building->ForceCreate(where, 0)) { // slot 292
 			building->UnInit(); // slot 62

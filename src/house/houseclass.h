@@ -10,6 +10,7 @@
 #include "session/sessionclass.h"
 
 class AnimClass;
+class ApplicationClass;
 class BuildingClass;
 class CCINIClass;
 class BuildingTypeClass;
@@ -546,16 +547,25 @@ public:
 	// dies.
 	static HouseClass * Unknown_89C374; // 0x89C374
 
-	// All houses: Items and Count of the DynamicVectorClass<HouseClass*>
-	// HouseClass::Array at 0xA80228 (MERGE when the vector exists).
-	static HouseClass ** ArrayItems; // 0xA8022C
-	static int ArrayCount;           // 0xA80238
-	// The same vector's Capacity and IsAllocated, which only the
-	// constructor's append looks at (wave 19a). Whoever lends ArrayItems
+	// All houses (YRpp: HouseClass::Array), the vector at 0xA80228 (vtable
+	// 0x7E9EE4); the constructor appends each house, the destructor takes
+	// it out.
+	static DynamicVectorClass<HouseClass *> Array; // 0xA80228
+	// The vector's Items and Count under the names the older code uses,
+	// bound to Array's own words.
+	static HouseClass ** & ArrayItems; // 0xA8022C
+	static int & ArrayCount;           // 0xA80238
+	// The same vector's Capacity and IsAllocated. Whoever lends ArrayItems
 	// sets ArrayCapacity with it; a block the constructor grew is the
-	// array's own (ArrayAllocated).
-	static int ArrayCapacity;        // 0xA80230
-	static bool ArrayAllocated;      // 0xA80235
+	// array's own (ArrayAllocated), freed by its destructor at exit.
+	static int & ArrayCapacity;        // 0xA80230
+	static bool & ArrayAllocated;      // 0xA80235
+
+	// (?) A list of build choices at 0xA8EFC8 (vtable 0x7EA7B4): its
+	// initializer (0x4F50F0) makes it empty and its exit routine (0x4F5130,
+	// not a ledger function) destroys it; no other code of the executable
+	// names it. Named by behavior.
+	static DynamicVectorClass<BuildChoiceClass *> BuildChoices; // 0xA8EFC8
 
 	// Whether the player at this computer may give this house orders.
 	bool IsControlledByCurrentPlayer() const;
@@ -785,8 +795,9 @@ public:
 
 	// (?) Whether another waypoint may be added to the selected planning
 	// path: a valid index, fewer waypoints than [General]
-	// MaxWaypointPathLength, no current waypoint. The original reads a
-	// missing path through null; here a missing path answers false.
+	// MaxWaypointPathLength, no current waypoint. The executable reads a
+	// missing path through null (FIX HousePathRoomNoPath, see
+	// SelectedPathHasRoom, answers false).
 	bool SelectedPathHasRoom() const;
 
 	// (?) The first planning path (0..11) without waypoints, -1 when all
@@ -827,8 +838,9 @@ public:
 	// (?) Adds `delta` (or takes it when negative) to the threat estimate
 	// at flat index `index` of ThreatPosedEstimates and, halved and
 	// quartered, to its eight neighbours; no estimate drops below zero.
-	// The original indexes the array without a check; here cells whose
-	// neighbours fall outside the array are left alone.
+	// The executable indexes the array without a check, past its ends for
+	// an index at its edge (FIX HouseThreatPosedBound, see
+	// AdjustThreatPosed, leaves those cells alone).
 	void AdjustThreatPosed(int index, int delta);
 
 	// (?) Adds `count` units of weed of a kind, one at a time, while the
@@ -957,8 +969,9 @@ public:
 
 	// Makes a new techno of every StartingUnits entry, last entry first,
 	// and puts it at the entry's cell (ForceCreate); one that cannot be
-	// placed is deleted again (UnInit). The original calls through a null
-	// pointer for a type that makes no techno; here the entry is skipped.
+	// placed is deleted again (UnInit). The executable calls through a
+	// null pointer for a type that makes no techno (FIX
+	// HouseRespawnNoTechno, see RespawnStartingForces, skips the entry).
 	void RespawnStartingForces();
 
 	// Whether this house may take `other` as an ally: not itself, not a
@@ -968,8 +981,9 @@ public:
 	// house may not ally, and an alliance must leave an enemy: of the
 	// houses that are neither defeated nor MultiplayPassive, more than one
 	// must be outside this house's alliance (itself and its allies) as it
-	// stands. The original reads a null `other`'s country; here a null
-	// house skips the Civilian test.
+	// stands. The executable reads a null `other`'s country through null
+	// (FIX HouseCanAllyNullHouse, see CanAlly, skips the Civilian test for
+	// it).
 	bool CanAlly(HouseClass const * other) const;
 
 	// Counts a techno the house just got as owned: the techno's
@@ -1365,8 +1379,9 @@ public:
 	// (ObjectClass::CurrentObjects) of a type that gives power, that is
 	// not IsOwnedByCurrentPlayer (+0x41A) and whose DisplayProductionTo
 	// has the bit of the player's country (5 bits of its ArrayIndex).
-	// Reads nothing of `this`; the original reads the player through
-	// null, here no player redraws nothing. Named by behavior.
+	// Reads nothing of `this`; the executable reads the player through
+	// null without one (FIX HouseRedrawPlantsNoPlayer, see
+	// RedrawSelectedPowerPlants, redraws nothing then). Named by behavior.
 	void RedrawSelectedPowerPlants();
 
 	// The house of a multiplayer slot number (YRpp FindByPlayerAt /
@@ -1410,6 +1425,10 @@ public:
 	// Name (IHouse slot 4, IPublicHouse slot 4): a new BSTR
 	// (Platform_SysAllocString) of the country's Name (+0x64), widened.
 	WideChar * Name() const;
+	// Get_Application (IHouse slot 5): Game::Application through its
+	// QueryInterface for IApplication (0x429360, called directly), which
+	// adds a reference; the pointer it wrote. YRpp: IHouse::Get_Application.
+	ApplicationClass * Get_Application() const;
 	// Category_Quantity (IHouse slot 10, IPublicHouse slot 5): how many
 	// technos (TechnoClass::Array) the house owns whose type's Category
 	// (+0x3BC) is `category`.
@@ -1688,8 +1707,8 @@ public:
 	// number. Nothing is written when `size` is under 1. The executable
 	// (a __fastcall free function: number in ECX, buffer in EDX) checks
 	// only that `size` is at least 16 or clears the first byte, then
-	// copies the whole name whatever the size; here a buffer under 13
-	// bytes receives only what fits. Named by behavior.
+	// copies the whole name whatever the size (FIX HousePlayerAtNameBound,
+	// see GetPlayerAtName, writes only what fits). Named by behavior.
 	static void GetPlayerAtName(int houseNumber, char * buffer, int size);
 
 	// (YRpp Unsorted::MuteSWLaunches; MERGE: game/globals.h.) Non-zero

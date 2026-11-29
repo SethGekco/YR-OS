@@ -29,6 +29,12 @@ public:
 	// FindOrAllocate.
 	static WarheadTypeClass * FindOrAllocate(char const * name);
 
+	// (?) The index in Array of the warhead of that name (any case), made
+	// when there is none; -1 for "<none>" and "none" (either case) and for
+	// a type that could not be made. A __fastcall static (the name in ECX)
+	// that nothing in the executable calls. Named by behavior.
+	static int FindOrAllocateIndex(char const * name);
+
 	// The type named `name` (case ignored, _stricmp against each ID in
 	// Array order), or null; nothing is made. A __fastcall (the name in
 	// ECX).

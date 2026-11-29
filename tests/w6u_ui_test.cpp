@@ -212,6 +212,7 @@ int main()
 		Check("FindFromPosition: where both are, the first", base.FindFromPosition(Point2D{35, 55}) == &first);
 		Check("FindFromPosition: the second's far corner", base.FindFromPosition(Point2D{130, 150}) == &second);
 		Check("FindFromPosition: beyond both", base.FindFromPosition(Point2D{131, 150}) == nullptr);
+		base.ToolTips.Clear(); // the destructor frees the tips it holds (wave 25a): these are the test's
 	}
 
 	// 0x724AD0.

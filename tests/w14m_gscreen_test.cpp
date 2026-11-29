@@ -23,6 +23,7 @@
 #include "game/globals.h"
 #include "graphics/abuffer.h"
 #include "graphics/zbuffer.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 
 #include <cstdio>
@@ -191,13 +192,16 @@ void TestInitClear()
 		&& map.Crates[3].CrateTimer.TimeLeft == 0);
 	Check("init clear: lowest level unknown, no redraws", map.LowestLevel == 13 && map.Redraws == 0);
 
-	// Without the buffers (the deliberate guard): the rest still done.
-	ZBuffer::Instance = nullptr;
-	ABuffer::Instance = nullptr;
-	map.LowestLevel = 2;
-	seen.clear();
-	map.Init_Clear();
-	Check("init clear: no buffers, the rest done", seen.size() == 3 && map.LowestLevel == 13);
+	// Without the buffers: the executable fills through null (a fault);
+	// FIX MapClearNoBuffers leaves them alone and does the rest.
+	if constexpr (Fixes::Enabled) {
+		ZBuffer::Instance = nullptr;
+		ABuffer::Instance = nullptr;
+		map.LowestLevel = 2;
+		seen.clear();
+		map.Init_Clear();
+		Check("init clear: no buffers, the rest done (fix)", seen.size() == 3 && map.LowestLevel == 13);
+	}
 
 	ZBuffer::Instance = savedDepth;
 	ABuffer::Instance = savedAlpha;

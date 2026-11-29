@@ -332,9 +332,8 @@ void SetStructureTabCommandClass::Execute(unsigned) const
 		return;
 	}
 	sidebar.SetTab(0); // 0x6A7590
-	// The building the tab follows: 0x7342A0 answers TechnoClass::
-	// SidebarTabObjects[0] (0xB0FE5C), its whole body.
-	TechnoClass * const object = TechnoClass::SidebarTabObjects[0];
+	// The building the tab follows.
+	TechnoClass * const object = TechnoClass::GetStructureTabObject(); // 0x7342A0
 	if (object != nullptr) {
 		// Slot 100 (+0x190): its factory, occupied ones not allowed, power not
 		// required.
@@ -380,9 +379,8 @@ void SetDefenseTabCommandClass::Execute(unsigned) const
 		return;
 	}
 	sidebar.SetTab(1); // 0x6A7590
-	// The building the tab follows: 0x7342B0 answers TechnoClass::
-	// SidebarTabObjects[1] (0xB0FE60), its whole body.
-	TechnoClass * const object = TechnoClass::SidebarTabObjects[1];
+	// The building the tab follows.
+	TechnoClass * const object = TechnoClass::GetDefenseTabObject(); // 0x7342B0
 	if (object != nullptr) {
 		// Slot 100 (+0x190): its factory, occupied ones not allowed, power not
 		// required.

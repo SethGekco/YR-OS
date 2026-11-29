@@ -141,6 +141,10 @@ int main()
 		Check("full vector drops the point", radar.unknown_points_125C.Count == capacity && bits[1] == 0x80
 		    && radar.unknown_bool_14D9);
 		radar.unknown_points_125C.Count = 3;
+		// The destructor frees the pictures (FreePictures 0x655A90): the
+		// stack surface and bits are not the radar's to free.
+		radar.unknown_121C = nullptr;
+		radar.unknown_1274 = nullptr;
 	}
 
 	// RadarTrackingFlash: the Map object's radar gets the object's radar

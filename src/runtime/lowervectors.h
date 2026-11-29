@@ -50,3 +50,14 @@ struct tConnInfoStruct;
 // MERGE.)
 struct WaypointClass;
 void * Delete_Waypoints(WaypointClass * items, unsigned flags);
+
+// (?) The vector deleting destructor of a class whose destructor does
+// nothing (0x6AC890), shaped as Delete_Waypoints: with bit 2 of `flags`,
+// `items` is an array whose count is in the word before it; the count is
+// read (and its loop of empty destructors is gone), the block is freed
+// from the count word with bit 1 and the count word's address is the
+// answer; without bit 2 `items` is freed with bit 1 and is the answer.
+// Which class is not known: nothing in the executable calls it or holds
+// its address (it lies among the sidebar's helpers, after StageClass's
+// constructor). Named by behavior.
+void * Delete_Plain_Items(void * items, unsigned flags);

@@ -3,6 +3,11 @@
 #include "game/globals.h"
 #include "runtime/systemtimer.h"
 
+// gamemd 0x426620 CDTimerClass::CDTimerClass(noinit_t)
+void CDTimerClass::ConstructNoInit()
+{
+}
+
 // gamemd 0x426630 CDTimerClass::GetTimeLeft() const
 int CDTimerClass::GetTimeLeft() const
 {

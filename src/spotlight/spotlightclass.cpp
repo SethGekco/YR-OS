@@ -4,6 +4,7 @@
 #include "game/game.h"
 #include "graphics/surface.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 
 #include <new>
@@ -53,9 +54,15 @@ void SpotlightClass::UpdateAll()
 {
 	for (int i = Array.Count - 1; i >= 0; --i) { // 0xAC1688, read once
 		SpotlightClass * const spotlight = Array.Items[i]; // 0xAC167C
-		if (spotlight != nullptr) {
-			spotlight->Update();
+		if constexpr (Fixes::Enabled) {
+			// FIX SpotlightUpdateAllNullEntry: the executable (Update in
+			// line) reads and writes a null entry's radius before its null
+			// test (a fault); this passes the entry over.
+			if (spotlight == nullptr) {
+				continue;
+			}
 		}
+		spotlight->Update(); // the null test only before the delete
 	}
 }
 

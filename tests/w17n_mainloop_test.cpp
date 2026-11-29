@@ -98,6 +98,7 @@
 #include "ui/wwmouseclass.h"
 #include "w18g_layerupdate.h"
 #include "w19l_callbackprobe.h"
+#include "w25f_chronosnapshot.h"
 
 #include <cstdio>
 #include <cstring>
@@ -603,6 +604,9 @@ int main()
 	TacticalClass::Instance = &view;
 	DSurface::Composite = &CompositeSurface;
 	ChronoScreenEffect::Status = 1; // the map drawn without the tactical passes
+	// The effect's snapshot, which the game always has while it runs (the
+	// twist reads it unchecked: FIX ChronoTwistNoSnapshot).
+	W25fChronoSnapshot snapshot;
 	Platform::ClientRectHandler = [](void *, LTRBStruct *) { return 0; };
 
 	// Game::CallBack (real since wave 19a) also services the global channel

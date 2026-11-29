@@ -566,8 +566,9 @@ long FactoryClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	// The no-init constructors (AbstractClass 0x4101C0, the stage's timer
-	// 0x426620) leave the fields as loaded; the queue is a new
+	Production.Timer.ConstructNoInit(); // 0x426620; +0x2C
+	// The no-init constructors (AbstractClass 0x4101C0, the stage's timer)
+	// leave the fields as loaded; the queue is a new
 	// DynamicVectorClass(0, null) (0x4CABF0) growing by 10, empty. The
 	// executable builds it over the loaded words; here the storage the
 	// queue held goes first.

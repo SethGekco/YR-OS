@@ -1132,11 +1132,23 @@ long TechnoTypeClass::Load(IStream * stream)
 void TechnoTypeClass::ConstructNoInit()
 {
 	ObjectTypeClass::ConstructNoInit(); // 0x5F7320
-	// The other lists' no-init constructors (0x717BC0, 0x717BD0, 0x717BE0,
-	// 0x717BF0) store their vtables and keep what the lists hold.
-	unknown_3C0 = 0;        // +0x3C0
+	// The lists' no-init constructors store their vtables (then TypeList's)
+	// and keep what the lists hold.
+	DebrisTypes.ConstructNoInit();    // +0x314; 0x717BC0
+	DebrisMaximums.ConstructNoInit(); // +0x330; 0x717BD0
+	unknown_3C0 = 0;                  // +0x3C0
+	Dock.ConstructNoInit();           // +0x3E8; 0x717BE0
+	for (DynamicVectorClass<int> * const voices : {&VoiceSelect, &VoiceSelectEnslaved, &VoiceSelectDeactivated,
+		     &VoiceMove, &VoiceAttack, &VoiceSpecialAttack, &VoiceDie, &VoiceFeedback, &MoveSound, &DieSound}) {
+		voices->ConstructNoInit(); // +0x414 to +0x510; 0x717BD0
+	}
+	DebrisAnims.ConstructNoInit();          // +0x5C4; 0x717BF0
+	Prerequisite.ConstructNoInit();         // +0x638; 0x717BD0
+	PrerequisiteOverride.ConstructNoInit(); // +0x654; 0x717BD0
 	CameoFile[0] = '\0';    // +0x6D6
 	AltCameoFile[0] = '\0'; // +0x6F5
+	Explosion.ConstructNoInit();   // +0x72C; 0x717BF0
+	DestroyAnim.ConstructNoInit(); // +0x748; 0x717BF0
 	// 0x717C70 with 0 and null, then TypeList's vtable, over the two lists
 	// Load has just read: a loaded type has neither (kept quirk).
 	SavedLists::Drop(DamageParticleSystems); // +0x778

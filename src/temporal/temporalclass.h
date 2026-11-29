@@ -89,6 +89,15 @@ public:
 	// and the +0x38 pointer are cleared in every case.
 	void LetGo();
 
+	// (?) LetGo's release of a target held alone, by itself: with a
+	// Target, its TemporalTargetingMe nulled and BeingWarpedOut cleared, a
+	// building's house has its power and tech tree rechecked around the
+	// end of its temporal state (EnableTemporal), and the target is marked
+	// changed (slot 73 with Change). Target is read again for each step
+	// (the building's once); nothing of this weapon changes. No caller in
+	// the executable. Named by behavior.
+	void ReleaseTarget();
+
 	// (?) `techno` is going away (TechnoClass::PointerExpired asks the
 	// owner's weapon): the owner itself lets its target go (LetGo, then
 	// Target cleared) when there is one; the target is forgotten with

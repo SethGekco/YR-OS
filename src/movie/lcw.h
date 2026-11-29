@@ -22,6 +22,18 @@
 // an exact end, is not given one by the game.
 int LCW_Uncompress(void const * source, void * dest, int size);
 
+// (?) The VQA library's other LCW decoder (0x7C8110, hand-written assembly
+// with no source, named by behavior): LCW_Uncompress's commands without
+// the relative form (a first byte of 0 is the copy command 0x00), at most
+// `size` bytes written, the answer how many were. Nothing in the executable
+// calls it. Quirks kept: the count left lives in EAX, and the offset of a
+// short copy (0x00 .. 0x7F) and the place of a copy 0xC0 .. 0xFD are loaded
+// into its low half only, so with 64 KB or more left their high half is
+// the count left's (a copy from 64 KB further back, or further on; FIX
+// LCWAbsoluteOffsetHigh, see LCW_Uncompress_Absolute); a negative `size`
+// bounds nothing (FIX LCWAbsoluteNegativeSize, see there).
+int LCW_Uncompress_Absolute(void const * source, void * dest, int size);
+
 // (?) The game's own LCW codec, used by LCWPipe and LCWStraw (the map's
 // OverlayPack and OverlayDataPack, 0x5FD2E0 / 0x5FD6A0): the absolute
 // form only, no size given to the decoder.

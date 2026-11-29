@@ -13,6 +13,7 @@
 #include "graphics/surface.h"
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "spotlight/spotlightclass.h"
 
 #include <cstdio>
@@ -80,13 +81,19 @@ void TestUpdateAll()
 	Check("update: b gone after one round", SpotlightClass::Array.Count == before + 2
 		&& SpotlightClass::Array.Items[before] == a && SpotlightClass::Array.Items[before + 1] == c);
 	Check("update: the others widened by 8", a->MovementRadius == 72 && c->MovementRadius == 8);
-	// A null entry is passed over.
-	SpotlightClass::Array.AddItem(nullptr);
+	// A null entry: the executable writes its radius through null; with
+	// the fix (SpotlightUpdateAllNullEntry) it is passed over.
+	if constexpr (Fixes::Enabled) {
+		SpotlightClass::Array.AddItem(nullptr);
+	}
 	SpotlightClass::UpdateAll();
-	Check("update: a gone after two rounds", SpotlightClass::Array.Count == before + 2
-		&& SpotlightClass::Array.Items[before] == c && SpotlightClass::Array.Items[before + 1] == nullptr);
+	Check("update: a gone after two rounds", SpotlightClass::Array.Count == before + (Fixes::Enabled ? 2 : 1)
+		&& SpotlightClass::Array.Items[before] == c
+		&& (!Fixes::Enabled || SpotlightClass::Array.Items[before + 1] == nullptr));
 	Check("update: c at 16", c->MovementRadius == 16);
-	SpotlightClass::Array.RemoveItem(before + 1);
+	if constexpr (Fixes::Enabled) {
+		SpotlightClass::Array.RemoveItem(before + 1);
+	}
 	// Eight more rounds take c to 80.
 	for (int i = 0; i < 7; ++i) {
 		SpotlightClass::UpdateAll();

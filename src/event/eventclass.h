@@ -151,6 +151,14 @@ public:
 	// (Planning::Queue_Taken_Packets). Named by behavior.
 	void Queue_Front();
 
+	// (?) The report of an event that came too late, to the debug print
+	// (0x4068E0, empty in this build): "Packet received too late!", a
+	// rule, the event's Type by name (EventNames), its Frame and
+	// HouseIndex (signed), then Game::Network::MaxAhead,
+	// Unsorted::CurrentFrame and Game::Network::FrameSendRate. Nothing is
+	// written. No caller in the executable. Named by behavior.
+	void Print_Late() const;
+
 	// (?) The executed (IsExecuted) and the late (Frame below the current
 	// frame) events taken off the front of DoList, up to the first that is
 	// neither. Named by behavior.
@@ -261,6 +269,14 @@ public:
 	// Their orders' destinations are rewritten. A __fastcall. Named by
 	// behavior.
 	static void Group_MegaMissions(int start, int count);
+
+	// (?) The first of MegaMissionList's orders from `start` to `start` +
+	// `span` (both counted from its Head, the bound signed) given by
+	// `whom` (its RTTI compared first, then its ID) sent to `destination`
+	// instead (its five bytes copied). Group_MegaMissions does the same in
+	// line. A __fastcall (`start` in ECX, `span` in EDX). No caller in the
+	// executable. Named by behavior.
+	static void Redirect_MegaMission(int start, int span, TargetClass whom, TargetClass const * destination);
 
 	// YRpp's names: the out-of-sync dumps; `event` is the event that showed
 	// the difference (null from the playback). __fastcall.

@@ -218,6 +218,9 @@ void TestDraw()
 		manager.DeleteAllBeacons(house);
 	}
 	TacticalClass::Instance = nullptr;
+	// The map's destructor frees the radar's pictures at exit
+	// (FreePictures 0x655A90): Queued is not the radar's to free.
+	RadarClass::Instance.unknown_1274 = nullptr;
 }
 
 } // namespace

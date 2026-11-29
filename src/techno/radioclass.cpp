@@ -232,6 +232,15 @@ RadioClass::RadioClass()
 	LastCommands[2] = 0;
 }
 
+// gamemd 0x65A7E0 RadioClass::RadioClass(noinit_t)
+void RadioClass::ConstructNoInit()
+{
+	// ObjectClass's no-init constructor (0x5F3B50) stores the four vtable
+	// words only; then the link vector's vtable (0x7E180C) and RadioClass's
+	// four (0x7F0508, 0x7F04EC, 0x7F04E4, 0x7F04DC). The loaded words are
+	// kept.
+}
+
 // gamemd 0x65AA80 RadioClass::Limbo()
 bool RadioClass::Limbo()
 {

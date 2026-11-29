@@ -235,10 +235,19 @@ bool ObjectClass::IsCrushable(TechnoClass const * crusher) const
 			if (!GetTechnoType()->OmniCrushResistant) {
 				if (WhatAmI() != AbstractType::Building) {
 					// The ally test is the crusher's owner's (0x5F6D1A reads
-					// [edi+0x21C]). The original calls through a null owner;
-					// here none means not allied.
+					// [edi+0x21C]), called through whatever it holds.
 					HouseClass const * const owner = crusher->Owner;
-					if (owner == nullptr || !owner->IsAlliedWith(this)) {
+					bool allied = false;
+					if constexpr (Fixes::Enabled) {
+						// FIX CrushableNullOwner: the executable asks a
+						// null owner of the crusher (IsAlliedWith reads
+						// through null for an owned object: a fault); this
+						// takes no owner as not allied.
+						allied = owner != nullptr && owner->IsAlliedWith(this);
+					} else {
+						allied = owner->IsAlliedWith(this); // 0x4F9A90
+					}
+					if (!allied) {
 						if (!IsIronCurtained()) {
 							return true;
 						}
@@ -250,10 +259,19 @@ bool ObjectClass::IsCrushable(TechnoClass const * crusher) const
 	// The type's Crushable flag is tested first, before `this` is checked
 	// for null (as the original does; `this` is never null here).
 	if (GetType()->Crushable && isTechno && !static_cast<TechnoClass const *>(this)->Uncrushable) {
-		// Quirk: with no crusher the original reads the owner from a null
-		// pointer; here no crusher means not allied.
-		HouseClass const * const owner = crusher != nullptr ? crusher->Owner : nullptr;
-		if (owner == nullptr || !owner->IsAlliedWith(this)) {
+		// The crusher's owner again (0x5F6D67 reads [edi+0x21C]), with no
+		// test of the crusher.
+		bool allied = false;
+		if constexpr (Fixes::Enabled) {
+			// FIX CrushableNoCrusher: with no crusher the executable reads
+			// the owner through the null pointer (and asks a null owner
+			// too: a fault); this takes no crusher or owner as not allied.
+			HouseClass const * const owner = crusher != nullptr ? crusher->Owner : nullptr;
+			allied = owner != nullptr && owner->IsAlliedWith(this);
+		} else {
+			allied = crusher->Owner->IsAlliedWith(this); // 0x4F9A90
+		}
+		if (!allied) {
 			if (!IsIronCurtained()) {
 				return true;
 			}

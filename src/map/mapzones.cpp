@@ -1803,13 +1803,23 @@ void MapClass::RelinkSubzonesAcross(ZoneConnectionClass const * connection)
 
 	// The cells beside the two ends, across the bridge's direction, as
 	// UnlinkSubzonesAcross has them. For a first cell that is no bridge
-	// tile the original sets only the last (farB) to the zero cell
-	// (0xABD480) and leaves the other three as its stack had them; all
-	// four are the zero cell here.
-	CellStruct sideA{0, 0};
-	CellStruct farA{0, 0};
-	CellStruct sideB{0, 0};
+	// tile the executable sets only the last (farB) to the zero cell
+	// (0xABD480) and leaves the other three as its stack had them
+	// (uninitialized here).
+	CellStruct sideA;
+	CellStruct farA;
+	CellStruct sideB;
 	CellStruct farB{0, 0};
+	if constexpr (Fixes::Enabled) {
+		// FIX MapRelinkSidesUnset: the executable leaves sideA, farA and
+		// sideB uninitialized for a first cell that is no bridge tile
+		// (stack garbage C++ cannot reproduce, then subzones linked at
+		// whatever numbers those cells give); this starts them at the zero
+		// cell, as farB.
+		sideA = CellStruct{0, 0};
+		farA = CellStruct{0, 0};
+		sideB = CellStruct{0, 0};
+	}
 	if (cell->Tile_Is_Bridge() || cell->Tile_Is_WoodBridge()) { // 0x486750, 0x486770
 		int const first = cell->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet; // 0xAA0E28, 0xABAD1C
 		int const tile = cell->IsoTileTypeIndex - first; // +0x38; a bridge tile: within the sixteen

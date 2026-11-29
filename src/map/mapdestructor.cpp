@@ -9,12 +9,8 @@
 
 // gamemd 0x565090 MapClass::MapClass()
 MapClass::MapClass()
+	: GScreenClass() // 0x4F4220
 {
-	// GScreenClass's constructor first (0x4F4220, its vtable 0x7EA6FC; the
-	// GScreenClass part is declared in this class).
-	ScreenShakeX = 0;   // +0x04
-	ScreenShakeY = 0;   // +0x08
-	RedrawBitfield = 2; // +0x0C
 	// The vectors are the members' own constructors, in the executable's
 	// order: ZoneConnections (+0x50; 0x58ADB0 with 0 and null, the
 	// dynamic part in line: Count 0, growth 10), the three SubzoneTracking

@@ -3,16 +3,21 @@
 #include "convert/colorscheme.h"
 #include "graphics/surface.h"
 #include "lighting/lightconvertclass.h"
+#include "runtime/fixes.h"
 #include "ui/gadgetclass.h"
 
 // gamemd 0x4A5A50 Draw_Box(RectangleStruct const *, int, bool) (?)
 void Draw_Box(RectangleStruct const * rect, int style, bool filled)
 {
 	ColorScheme const * const scheme = ColorScheme::Array.Items[GadgetClass::GetColorScheme()]; // 0x4E12D0; 0xB054D4
-	if (style < 0 || style > 5) {
-		return; // the executable reads past its table (see the header)
+	if constexpr (Fixes::Enabled) {
+		// FIX DrawBoxStyleBound: the executable reads a style outside 0 to 5's shades past its stack table (the frame's other words, garbage C++ cannot reproduce) and looks them up in the palette as indexes; this draws nothing then.
+		if (style < 0 || style > 5) {
+			return;
+		}
 	}
-	// The table the executable builds on its stack, four shades a style.
+	// The table the executable builds on its stack, four shades a style
+	// (a style outside 0 to 5 reads past it).
 	int const s320 = scheme->unknown_320; // +0x320
 	int const s31C = scheme->unknown_31C; // +0x31C
 	int const s328 = scheme->unknown_328; // +0x328

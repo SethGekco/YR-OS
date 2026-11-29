@@ -598,11 +598,18 @@ void PsyDom::Fire()
 	MapClass & map = MapClass::Instance; // 0x87F7E8
 	RulesClass * const rules = RulesClass::Instance; // 0x8871E0
 	// An ion blast that shows only the impact, at the cell's centre (slot
-	// 18 of the cell). Without memory the executable writes the flag
-	// through null; nothing is made here then.
+	// 18 of the cell).
 	CoordStruct centre;
 	map.GetCellAt(Coords)->GetCoords(&centre); // 0xA9FA48
-	if (IonBlastClass * const blast = new (std::nothrow) IonBlastClass(centre)) { // 0x14 bytes, 0x53CB10
+	IonBlastClass * const blast = new (std::nothrow) IonBlastClass(centre); // 0x14 bytes, 0x53CB10
+	bool made = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX PsyDomBlastAllocNull: when the blast's allocation fails the
+		// executable writes its flag through null (a fault); this makes
+		// nothing then.
+		made = blast != nullptr;
+	}
+	if (made) {
 		blast->DisableIonBeam = 1; // +0x10
 	}
 	map.GetCellAt(Coords)->GetCoords(&centre);
@@ -612,13 +619,23 @@ void PsyDom::Fire()
 	map.DamageArea(centre, rules->DominatorDamage, nullptr, rules->DominatorWarhead, true, LightningStorm::Owner); // +0x30C, +0x2F8; 0x489280
 
 	// The capture: the cells within DominatorCaptureRange (at most 10) of
-	// the target cell, ring by ring. A negative range reads before the
-	// count table in the executable; nothing is caught here then.
+	// the target cell, ring by ring, the count read from the table
+	// unchecked below.
 	int range = rules->DominatorCaptureRange; // +0x308
 	if (range >= 10) {
 		range = 10;
 	}
-	int const cells = range >= 0 ? CellSpread::NumCells[range] : 0; // 0x7ED3D0
+	int cells = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX PsyDomRangeBelowZero: for a negative range the executable
+		// reads the word before the count table (0x7ED3D0: garbage, a
+		// count of cells to walk); this catches nothing then.
+		if (range >= 0) {
+			cells = CellSpread::NumCells[range];
+		}
+	} else {
+		cells = CellSpread::NumCells[range]; // 0x7ED3D0
+	}
 	DynamicVectorClass<TechnoClass *> caught; // grows by 10
 	for (int i = 0; i < cells; ++i) {
 		CellStruct const & offset = Unsorted::CellSpreadTable[i]; // 0xABD490
@@ -635,10 +652,17 @@ void PsyDom::Fire()
 				&& !techno->GetTechnoType()->BalloonHover                            // +0xD6A
 				&& !techno->IsInAir()) {                                             // slot 21
 				if (techno->MindControlledBy != nullptr) { // +0x2C0
-					// The controller's capture manager lets it go. One
-					// without a capture manager would be called through
-					// null; nothing is let go here then.
-					if (CaptureManagerClass * const manager = techno->MindControlledBy->CaptureManager) { // +0x2BC
+					// The controller's capture manager lets it go.
+					CaptureManagerClass * const manager = techno->MindControlledBy->CaptureManager; // +0x2BC
+					bool free = true;
+					if constexpr (Fixes::Enabled) {
+						// FIX PsyDomNoCaptureManager: the executable calls
+						// the controller's capture manager unchecked
+						// (through null for a controller without one: a
+						// fault); this lets nothing go then.
+						free = manager != nullptr;
+					}
+					if (free) {
 						manager->FreeUnit(techno); // 0x471FF0
 					}
 				}
@@ -856,18 +880,33 @@ void ChronoScreenEffect::DrawTwist565(unsigned short * target, unsigned short co
 // gamemd 0x53BBA0 ChronoScreenEffect::DrawTwist(bool) (?)
 void ChronoScreenEffect::DrawTwist(bool back)
 {
-	// See the header: the original reads the snapshot unchecked.
-	if (Snapshot == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX ChronoTwistNoSnapshot: the executable reads the snapshot
+		// (0xA9FA9C) unchecked, through null when its DSurface could not
+		// be made (a fault); this draws nothing then.
+		if (Snapshot == nullptr) {
+			return;
+		}
 	}
 	Surface * const composite = DSurface::Composite; // 0x88731C
 	int const width = Snapshot->GetWidth();          // slot 31
 	int const height = Snapshot->GetHeight() - TopStripHeight; // slot 32; 0x7F5BFC
 	int const bytes = Snapshot->GetBytesPerPixel();  // slot 28
-	// Signed divisions; a surface of 0 bytes per pixel faults in the
-	// original (never: both are 16-bit surfaces).
-	int const sourcePitch = bytes != 0 ? Snapshot->GetPitch() / bytes : 0; // slot 29
-	int const targetSkip = bytes != 0 ? (composite->GetPitch() - bytes * width) / bytes : 0;
+	// Signed divisions by the bytes per pixel (both are 16-bit surfaces
+	// in the game).
+	int sourcePitch = 0;
+	int targetSkip = 0;
+	bool divide = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX ChronoTwistZeroBytes: the executable divides the pitches by
+		// the snapshot's bytes per pixel unchecked (an integer divide by
+		// zero for a surface of 0 bytes: a fault); this takes both as 0.
+		divide = bytes != 0;
+	}
+	if (divide) {
+		sourcePitch = Snapshot->GetPitch() / bytes; // slot 29
+		targetSkip = (composite->GetPitch() - bytes * width) / bytes;
+	}
 	auto * const target = static_cast<unsigned short *>(composite->Lock(0, 0)); // slot 23
 	auto const * const source = static_cast<unsigned short const *>(Snapshot->Lock(0, 0));
 	if (target != nullptr && source != nullptr) {
@@ -933,8 +972,16 @@ void ChronoScreenEffect::Update()
 			return;
 		}
 		MapClass::Instance.RedrawSidebar(2); // 0x4F42F0
-		if (Snapshot != nullptr) {           // see the header
-			Snapshot->Fill(0);               // slot 6
+		if constexpr (Fixes::Enabled) {
+			// FIX ChronoUpdateNoSnapshot: the executable fills the snapshot
+			// here and copies it onto the composite surface in phase 3
+			// unchecked (through null when its DSurface could not be made:
+			// a fault); this neither fills nor copies it then.
+			if (Snapshot != nullptr) {
+				Snapshot->Fill(0); // slot 6
+			}
+		} else {
+			Snapshot->Fill(0); // slot 6, unchecked
 		}
 		SavedComposite = DSurface::Composite; // 0xA9FAAC
 		DSurface::Composite = Snapshot;
@@ -969,10 +1016,10 @@ void ChronoScreenEffect::Update()
 			ScenarioClass::UnlockUserInput(); // 0x684290
 		}
 		Status = 0;
-		if (Snapshot != nullptr) { // see the header
-			DSurface::Composite->CopyFromWhole(Snapshot, false, true); // slot 1
-			delete Snapshot;                                            // slot 0
+		if (!Fixes::Enabled || Snapshot != nullptr) { // FIX ChronoUpdateNoSnapshot (as in phase 2)
+			DSurface::Composite->CopyFromWhole(Snapshot, false, true); // slot 1, unchecked
 		}
+		delete Snapshot; // slot 0 (null-tested by the delete)
 		Snapshot = nullptr;
 		MapClass::Instance.RedrawSidebar(2); // 0x4F42F0
 		return;

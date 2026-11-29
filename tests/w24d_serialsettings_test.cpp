@@ -10,8 +10,9 @@
 // stage of tests/w23d_stage.h; the loops idle through CallBackProbe::Probe
 // in the lobby. The test's answer keeps each control's items, data,
 // selection, check and edit text. The four callees the procedure hands
-// the custom edits and the init string buttons to are pending seams the
-// test answers. Expected values by hand from the disassembly.
+// the custom edits and the init string buttons to are real since wave 25a
+// (tests/w25a_serialsettings_test.cpp): the procedure's cases check their
+// effects. Expected values by hand from the disassembly.
 // VERIFIES 0x6956D0
 // VERIFIES 0x695BC0
 // VERIFIES 0x695FD0
@@ -28,7 +29,6 @@
 #include "lobby/registrykeys.h"
 #include "platform/comm.h"
 #include "platform/osversion.h"
-#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "serial/winmodemclass.h"
 #include "session/sessionclass.h"
@@ -161,7 +161,17 @@ std::intptr_t Answer(void * window, unsigned message, std::uintptr_t wParam, std
 		}
 		return -1;
 	}
+	case 0x4C4: { // the row of a narrow text, exactly (Add_Init_String)
+		std::u16string const text = Widen(reinterpret_cast<char const *>(lParam));
+		for (std::size_t i = 0; i < c.Texts.size(); ++i) {
+			if (c.Texts[i] == text) {
+				return static_cast<std::intptr_t>(i);
+			}
+		}
+		return -1;
+	}
 	case 0x144: // CB_DELETESTRING
+	case 0x182: // LB_DELETESTRING
 		if (inside) {
 			c.Texts.erase(c.Texts.begin() + at);
 			c.Data.erase(c.Data.begin() + at);
@@ -611,8 +621,6 @@ void TestReadControls()
 	SessionClass::Instance.InLobby = false;
 }
 
-std::vector<std::string> Seams;
-
 void TestProcedure()
 {
 	Stage();
@@ -626,12 +634,6 @@ void TestProcedure()
 		return SerialSettingsDialog::Dialog_Proc(window, 0x111, static_cast<std::uintptr_t>(id) | (code << 16),
 			reinterpret_cast<std::intptr_t>(W23dStage::Item(id)));
 	};
-	Pending::Handler custom(0x6969C0, [](SerialSettingsDialog *, int id, int data, char const * text) {
-		Seams.push_back("custom " + std::to_string(id) + " " + std::to_string(data) + " " + text);
-	});
-	Pending::Handler port(0x6967B0, [](SerialSettingsDialog *) { Seams.push_back("port"); });
-	Pending::Handler add(0x696AE0, [](SerialSettingsDialog *) { Seams.push_back("add"); });
-	Pending::Handler remove(0x696C40, [](SerialSettingsDialog *) { Seams.push_back("remove"); });
 
 	Check("proc: WM_ERASEBKGND, the standard 1", SerialSettingsDialog::Dialog_Proc(window, 0x14, 0, 0) == 1);
 	W23dStage::Log.clear();
@@ -718,32 +720,52 @@ void TestProcedure()
 	Controls[0x65A].Edit = " ab,cdefghijklmnopq";
 	W23dStage::Log.clear();
 	command(0x65A, 0);
-	Check("proc: the wait edit, code 0, nothing", W23dStage::Log.empty() && Seams.empty());
+	Check("proc: the wait edit, code 0, nothing", W23dStage::Log.empty());
+	Controls[0x659].Texts[3] = u"Custom-*99";
+	Controls[0x659].Selected = 0;
 	command(0x65A, 0x200);
-	Check("proc: the wait edit left, handed on", Seams == std::vector<std::string>{"custom 1625 3 AB,CDEFGHIJKLM"});
+	Check("proc: the wait edit left, the custom item given the text", Controls[0x659].Texts.size() == 4
+		&& Controls[0x659].Texts[3] == u"Custom AB,CDEFGHIJKLM" && Controls[0x659].Data[3] == 3
+		&& Controls[0x659].Selected == 3);
 	std::vector<W23dStage::Call> const hidden = W23dStage::Calls('W');
 	std::vector<W23dStage::Call> const disabled = W23dStage::Calls('E');
 	Check("proc: the wait edit hidden and disabled", hidden.size() == 1 && hidden[0].Window == W23dStage::Item(0x65A)
 		&& hidden[0].WParam == 0 && disabled.size() == 1 && disabled[0].WParam == 0);
-	Seams.clear();
+	Controls[0x659].Texts[3] = u"Custom-AB";
 	Controls[0x65A].Edit = "x";
 	command(0x65A, 0x501);
-	Check("proc: the wait edit, 0x501, handed on", Seams == std::vector<std::string>{"custom 1625 3 X"});
+	Check("proc: the wait edit, 0x501, the custom item given the text", Controls[0x659].Texts[3] == u"Custom X");
 
-	// The custom port edit and the init string controls: the pending
-	// callees.
-	Seams.clear();
+	// The custom port edit and the init string controls: the custom port
+	// read back (the item of 2F8, then of 3E8), the init strings added and
+	// the selected one removed.
+	W23dStage::Log.clear();
 	command(0x65F, 0);
 	command(0x65D, 0);
 	command(0x661, 1);
 	command(0x660, 1);
-	Check("proc: the edits and buttons, other codes, nothing", Seams.empty());
+	Check("proc: the edits and buttons, other codes, nothing", W23dStage::Log.empty());
+	Controls[0x65F].Edit = "2f8";
 	command(0x65F, 0x200);
+	Check("proc: the custom port edit left, its item", Controls[0x657].Selected == 1);
+	Controls[0x65F].Edit = "3e8";
 	command(0x65F, 0x501);
+	Check("proc: the custom port edit, 0x501, its item", Controls[0x657].Selected == 2);
+	Clear_Init_Strings();
+	Controls[0x65E].Texts.clear();
+	Controls[0x65E].Data.clear();
+	Controls[0x65D].Edit = "atz";
 	command(0x65D, 0x501);
+	Controls[0x65D].Edit = "at&f";
 	command(0x661, 0);
+	Check("proc: the init string edit and the add button, added", Controls[0x65E].Texts == Texts({u"ATZ", u"AT&F"})
+		&& Controls[0x65E].Selected == 1 && SessionClass::Instance.InitStrings.Count == 2);
+	char * const added = SessionClass::Instance.InitStrings.Items[1];
 	command(0x660, 0);
-	Check("proc: the edits and buttons handed on", Seams == std::vector<std::string>{"port", "port", "add", "add", "remove"});
+	Check("proc: the remove button, removed", Controls[0x65E].Texts == Texts({u"ATZ"}) && Controls[0x65E].Selected == 0
+		&& SessionClass::Instance.InitStrings.Count == 1 && dialog.Settings.InitStringIndex == 0);
+	::operator delete(added); // taken out, not freed
+	Clear_Init_Strings();
 
 	// The init string list double-clicked: the row's text to the edit.
 	Controls[0x65E].Texts = Texts({u"ATZ", u"AT&F"});

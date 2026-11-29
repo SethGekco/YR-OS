@@ -301,8 +301,10 @@ struct Loader
 		RulesIni.WriteString("AI", "NeutralTechBuildings", "TECH01");
 		// The colour schemes the game always has, from the rules' [Colors]
 		// (hue, saturation, value): a scheme of one shade and one of 53 for
-		// each, twelve in all (AlliedLoad and SovietLoad the load screen's,
-		// found by name). HouseClass::SetColorFromScheme reads scheme 5 and
+		// each, fourteen in all (AlliedLoad and SovietLoad the load
+		// screen's, found by name; the game has more than 13, which
+		// Theater::Init divides its progress by a thirteenth of: FIX
+		// TheaterProgressStepZero guards fewer). HouseClass::SetColorFromScheme reads scheme 5 and
 		// the house's scheme, its light table and palette unchecked (the
 		// fixes HouseColorSchemeBound and HouseColorSchemeNull), the load
 		// screen packs its side scheme's colour unchecked (FIX
@@ -314,6 +316,7 @@ struct Loader
 		RulesIni.WriteString("Colors", "Green", "80,255,200");
 		RulesIni.WriteString("Colors", "AlliedLoad", "150,200,220");
 		RulesIni.WriteString("Colors", "SovietLoad", "0,220,200");
+		RulesIni.WriteString("Colors", "Orange", "25,230,230");
 		World.Rules.Read_Colors(&RulesIni);
 		for (int i = 0; i < 250; ++i) {
 			char key[8];

@@ -99,6 +99,10 @@ void DynamicVectorClass<BuildingTypeDistributionObject>::Clear();
 
 template<>
 VectorClass<AITriggerTypeDistributionObject>::~VectorClass();
+// The AI trigger types' constructor is one of the executable's own too
+// (0x6F27F0, TeamTypeClass::SuggestedTeams' list): it builds the elements.
+template<>
+VectorClass<AITriggerTypeDistributionObject>::VectorClass(int capacity, AITriggerTypeDistributionObject * items);
 template<>
 bool VectorClass<AITriggerTypeDistributionObject>::SetCapacity(int capacity, AITriggerTypeDistributionObject * items);
 template<>

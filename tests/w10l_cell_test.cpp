@@ -961,13 +961,17 @@ void Test_Colour()
 	Check("GetColour: the tile's two colours", cell.GetColour(&flag, false) == 0x11061107u && !flag);
 	cell.Level = 12;
 	Check("GetColour: level 12", cell.GetColour(&flag, false) == 0x11181119u);
-	// Decision: levels 13 and 14 show level 12, a negative level level 0.
-	cell.Level = 13;
-	Check("GetColour: level 13 shows level 12", cell.GetColour(&flag, false) == 0x11181119u);
-	cell.Level = 14;
-	Check("GetColour: level 14 shows level 12", cell.GetColour(&flag, false) == 0x11181119u);
-	cell.Level = -1;
-	Check("GetColour: a negative level shows level 0", cell.GetColour(&flag, false) == 0x11001101u);
+	// Levels 13 and 14 (and a negative one): the executable reads behind
+	// (before) the tile's 13 levels, garbage in the game; FIX
+	// CellColourLevelBound shows level 12 for them, level 0 below.
+	if constexpr (Fixes::Enabled) {
+		cell.Level = 13;
+		Check("GetColour: level 13 shows level 12 (fix)", cell.GetColour(&flag, false) == 0x11181119u);
+		cell.Level = 14;
+		Check("GetColour: level 14 shows level 12 (fix)", cell.GetColour(&flag, false) == 0x11181119u);
+		cell.Level = -1;
+		Check("GetColour: a negative level shows level 0 (fix)", cell.GetColour(&flag, false) == 0x11001101u);
+	}
 	cell.Level = 0;
 	// A piece the tile lacks: the executable reads its colours' entry past
 	// the list (garbage); FIX IsoTileCellColorsBound answers no colours.

@@ -178,8 +178,12 @@ void TestInitClear()
 	CallBackProbe::Probe callBack([&]() { ++idle; });
 	ZBuffer * const savedDepth = ZBuffer::Instance;
 	ABuffer * const savedAlpha = ABuffer::Instance;
-	ZBuffer::Instance = nullptr;
-	ABuffer::Instance = nullptr;
+	// The depth and alpha buffers the game always has (MapClass::Init_Clear
+	// fills them unchecked).
+	ZBuffer depth(RectangleStruct{0, 0, 4, 2});
+	ABuffer alpha(RectangleStruct{0, 0, 4, 2});
+	ZBuffer::Instance = &depth;
+	ABuffer::Instance = &alpha;
 
 	RadarClass & radar = RadarClass::Instance;
 	radar.unknown_14AC = 1;
@@ -241,6 +245,8 @@ void TestInitClear()
 
 	ZBuffer::Instance = savedDepth;
 	ABuffer::Instance = savedAlpha;
+	depth.ReleaseSurface();
+	alpha.ReleaseSurface();
 }
 
 void TestSlotCount()

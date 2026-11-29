@@ -354,6 +354,19 @@ EventQueue<0x4000> EventClass::DoList;
 // gamemd 0x652540 QueueClass<EventClass, 128>::Next()
 template int EventQueue<128>::Next();
 
+// gamemd 0x652070 EventClass::Print_Late() const (?)
+// (?) no caller in the executable.
+void EventClass::Print_Late() const
+{
+	// Eight lines through the compiled-out log (0x4068E0, a no-op in this
+	// build), so nothing is done: "Packet received too late!\n" (0x837F24),
+	// "--------- Event data: -------------------\n" (0x837EF8), "Type:
+	// %s\n" with EventNames[Type] (0x82091C, read for any Type, past the
+	// table from 47 on), "Frame:      %d\n" with Frame, "ID:         %d\n"
+	// with HouseIndex (signed), "MaxAhead=%d\n" (0xA8B550), "Frame=%d\n"
+	// (0xA8ED84) and "FrameSendRate=%d\n" (0xA8B554).
+}
+
 // gamemd 0x652230 EventClass::Queue_Front() (?)
 void EventClass::Queue_Front()
 {

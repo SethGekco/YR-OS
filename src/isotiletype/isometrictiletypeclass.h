@@ -414,7 +414,10 @@ public:
 	// the pointer (FIX IsoTileFileBounds: no image for such a file or for
 	// counts that multiply to less than 0, and no cell whose 0x34 bytes of
 	// header do not lie in the file or that lies beyond the low bytes'
-	// product).
+	// product). Bytes a short read does not deliver stay as the heap held
+	// them (FIX IsoTileReadZeroed, see LoadTileFile), and a name that
+	// fills FileName runs on into the fields behind it (FIX
+	// IsoTileNameUnterminated, see LoadTileFile).
 	int LoadTileFile();
 
 	// (?) Frees the blocks of CellColors, empties it and fills it again

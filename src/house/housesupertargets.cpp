@@ -18,6 +18,7 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "super/lightningstorm.h"
@@ -146,11 +147,14 @@ CellStruct * HouseClass::PickTargetByType(CellStruct * result, int quarry) const
 		return result;
 	}
 	FootClass * const leader = team->FetchLeader();
-	// An empty team has no leader; the original asks the null pointer
-	// (and crashes). Here it answers the zero cell.
-	if (leader == nullptr) {
-		*result = CellStruct{0, 0};
-		return result;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseTargetNoLeader: an empty team has no leader, and the
+		// executable asks the null pointer (a fault); this answers the
+		// zero cell.
+		if (leader == nullptr) {
+			*result = CellStruct{0, 0};
+			return result;
+		}
 	}
 	CoordStruct where{};
 	AbstractClass * const target = leader->GreatestThreat(threat, leader->GetCoords(&where), true); // slots 18, 241
@@ -256,11 +260,17 @@ void HouseClass::Fire_PsyDom(SuperClass * super)
 // gamemd 0x509CD0 HouseClass::Fire_ParaDrop(SuperClass *)
 void HouseClass::Fire_ParaDrop(SuperClass * super)
 {
-	// The enemy house, read unchecked from HouseClass::Array in the
-	// executable; here an index outside the array (other than -1, the
-	// house itself as in the executable) takes the house itself.
+	// The enemy house, read unchecked from HouseClass::Array; -1 takes the
+	// house itself.
 	HouseClass const * target = this;
-	if (EnemyHouseIndex != -1 && EnemyHouseIndex >= 0 && EnemyHouseIndex < HouseClass::ArrayCount) { // +0x5600
+	bool known = EnemyHouseIndex != -1; // +0x5600
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseParaDropEnemyBound: the executable reads
+		// HouseClass::Array at any index but -1 unchecked (past the array:
+		// garbage); this takes the house itself for an index outside it.
+		known = known && EnemyHouseIndex >= 0 && EnemyHouseIndex < HouseClass::ArrayCount;
+	}
+	if (known) {
 		target = HouseClass::ArrayItems[EnemyHouseIndex]; // 0xA8022C
 	}
 	CellStruct cell = PreferredTargetCell; // +0x54F0
@@ -382,13 +392,21 @@ void HouseClass::AI_TryFireSW()
 // the answer.
 CellStruct * HouseClass::PickIonCannonTarget(CellStruct * result) const
 {
-	// The original reads HouseClass::Array at EnemyHouseIndex unchecked
-	// (index -1 reads before the storage). Here an index outside the array
-	// leaves no enemy: no techno is eligible, the random draws for the
-	// cloaked ones are still made.
-	HouseClass * const enemy = EnemyHouseIndex >= 0 && EnemyHouseIndex < HouseClass::ArrayCount
-		? HouseClass::ArrayItems[EnemyHouseIndex] // 0xA8022C
-		: nullptr;
+	// HouseClass::Array at EnemyHouseIndex, read unchecked (index -1, no
+	// enemy, reads the word before the storage).
+	HouseClass * enemy = nullptr;
+	bool known = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseIonTargetEnemyBound: the executable reads
+		// HouseClass::Array at EnemyHouseIndex unchecked (index -1 reads
+		// the word before the storage: garbage); this leaves no enemy for
+		// an index outside the array (no techno is eligible, the random
+		// draws for the cloaked ones are still made).
+		known = EnemyHouseIndex >= 0 && EnemyHouseIndex < HouseClass::ArrayCount;
+	}
+	if (known) {
+		enemy = HouseClass::ArrayItems[EnemyHouseIndex]; // 0xA8022C
+	}
 	Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230 +0x218
 	DynamicVectorClass<TechnoClass *> picks;
 	int best = 0;
@@ -396,7 +414,8 @@ CellStruct * HouseClass::PickIonCannonTarget(CellStruct * result) const
 		TechnoClass * const techno = TechnoClass::Array.Items[i];
 		int value = 0;
 		bool eligible = false;
-		if (enemy != nullptr && techno->Owner == enemy) { // +0x21C
+		// (Without the fix the owner is compared whatever was read.)
+		if ((!Fixes::Enabled || enemy != nullptr) && techno->Owner == enemy) { // +0x21C
 			if (techno->InWhichLayer() == Layer::Ground && techno->IsAlive && !techno->InLimbo) { // slot 30, +0x90, +0x81
 				eligible = true;
 			} else if (AIDifficulty == 0) { // +0x184

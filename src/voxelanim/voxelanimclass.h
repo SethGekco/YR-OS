@@ -15,10 +15,9 @@ class VoxelAnimTypeClass;
 // is ObjectClass's 122 slots with thirteen entries of its own: 3, 5, 6, 8,
 // 11, 12, 13, 23, 30, 34, 65, 66 and 69.
 //
-// Not converted: DrawIt (slot 69, 0x749B70), pure below. Update (slot 23)
-// has its body since wave 11b but stays pure too, so the class stays
-// abstract (GameNew answers null) until DrawIt exists: other ranges'
-// tests count on that. (Load, slot 5, since wave 24a.)
+// Every slot has its body since wave 25a (DrawIt, slot 69): the class is
+// concrete, so GameNew makes real pieces (Update since wave 11b, Load,
+// slot 5, since wave 24a).
 class VoxelAnimClass : public ObjectClass
 {
 public:
@@ -104,7 +103,7 @@ public:
 	// type's and the house's id unchecked; a null one is left out here.
 	void ComputeCRC(CRCEngine & crc) const override;
 
-	// Slot 23 (+0x5C), pure with a body (see the class comment). The
+	// Slot 23 (+0x5C). The
 	// start sound follows the piece (Audio3); one told to die goes
 	// (UnInit). Duration counts down; while some is left:
 	// - every other frame a TrailerAnim (its height scaled oddly, see the
@@ -124,7 +123,7 @@ public:
 	// of 0..SpawnCount) and a low IsTiberium meteor seeds ore on the eight
 	// cells around (radar and screen redrawn), a low IsTiberium piece on
 	// its own cell; then it goes.
-	void Update() override = 0;
+	void Update() override;
 
 	// Slot 30 (+0x78): always the Air layer (mov eax, 3).
 	// gamemd 0x74A960 VoxelAnimClass::InWhichLayer() const
@@ -148,9 +147,23 @@ public:
 		return nullptr;
 	}
 
-	// Slot 69 (+0x114). Pure: VoxelAnimClass's body (0x749B70) is not
-	// converted.
-	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override = 0;
+	// Slot 69 (+0x114; voxelanim/voxelanimdraw.cpp). Under fog of war
+	// (ScenarioFlag::FogOfWar) nothing over a fogged spot. The shadow's
+	// place is the ground under the piece (GetZPos; the deck of a bridge
+	// head when the piece is at least BridgeHeight above it) on the
+	// tactical view. Nothing more when Invisible or the type has no voxel
+	// body (MainVoxel.VXL; the type is read unchecked). Then the shadow:
+	// the type's section (VoxelIndex) outlined through the tumble's
+	// matrix (BounceClass::GetDrawingMatrix) and the voxel view, blitted
+	// onto DSurface::Temp through UNITx_PAL with flags 0x2001, depth -4
+	// less AdjustForZ of the shadow's height, brightness 1000; and the
+	// piece, lit from Unsorted::VoxelLightSource, at `location` plus the
+	// drawn offset, flags 0x2800 (0x2804 Translucent), depth -2 less
+	// AdjustForZ(GetZ()), through the owner's colour scheme's light
+	// drawer at the cell's Intensity_Normal (read signed), else an
+	// IsTiberium type's TerrainClass::TiberiumPalette at that brightness,
+	// else UNITx_PAL at 1000. Both within `bounds`.
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
 
 	BounceClass Bounce;                            // +0xB0
 	int unknown_int_100 = 0;                       // +0x100 YRpp's name

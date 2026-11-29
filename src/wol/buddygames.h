@@ -100,7 +100,7 @@ extern int GameMaxPlayers; // 0xB77DC4
 // the player found in Users (false when not) gives the node's address
 // (an IPXAddressClass of his address's bytes); outside a match the
 // lobby's top dialog closed over (when one is up), the cooperative setup
-// art loaded, the host's setup dialog (0xC2, Seam::Host_Setup_Proc)
+// art loaded, the host's setup dialog (0xC2, WOL::Host_Setup_Proc)
 // opened and shown, the game mode told (slots +0x9C, +0x20, +0x18 and
 // UnfixAlliances): true. In each failure, after a message, bit 0x80 is
 // answered (the waiting dialog closed when nothing else is awaited) and

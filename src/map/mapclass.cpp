@@ -2160,8 +2160,19 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 		if ((ground->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) {
 			if ((ground->Flags & static_cast<unsigned>(CellFlag::BridgeOwner)) != 0) { // 0x80
 				owner = Instance.GetCellAt(ground->MapCoords); // +0x24
-			} else if (ground->BridgeOwnerCell != nullptr) { // +0x2C; read unchecked in the original
-				owner = Instance.GetCellAt(ground->BridgeOwnerCell->MapCoords);
+			} else {
+				bool read = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX MapDamageBridgeNoOwnerCell: the executable reads the
+					// owner cell's coordinates through BridgeOwnerCell
+					// unchecked (through null for a cell under a bridge
+					// overlay that has none: a fault); this leaves no owner
+					// cell then.
+					read = ground->BridgeOwnerCell != nullptr;
+				}
+				if (read) {
+					owner = Instance.GetCellAt(ground->BridgeOwnerCell->MapCoords); // +0x2C, unchecked
+				}
 			}
 		}
 		// A concrete high bridge: overlay 0x18 or 0x19 on the owner cell,

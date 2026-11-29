@@ -762,11 +762,13 @@ void TestPower()
 	house->AdjustPowerDrain(-200);
 	Check("drain: a negative amount", house->PowerDrain == -90 && shown.Marked == 4);
 
-	// Without a player nothing is redrawn (the original reads through
-	// null).
-	HouseClass::CurrentPlayer = nullptr;
-	house->AdjustPowerDrain(1);
-	Check("drain: no player", house->PowerDrain == -89 && shown.Marked == 4);
+	// Without a player the executable reads through null (a fault): only
+	// the fix redraws nothing then (FIX HouseRedrawPlantsNoPlayer).
+	if constexpr (Fixes::Enabled) {
+		HouseClass::CurrentPlayer = nullptr;
+		house->AdjustPowerDrain(1);
+		Check("drain: no player", house->PowerDrain == -89 && shown.Marked == 4);
+	}
 
 	while (ObjectClass::CurrentObjects.Count > savedCount) {
 		ObjectClass::CurrentObjects.RemoveItem(ObjectClass::CurrentObjects.Count - 1);
@@ -930,9 +932,13 @@ void TestFindByPlayerAt()
 	Check("player at: above the slots", HouseClass::FindByPlayerAt(4483) == nullptr);
 	Check("player at: plain indices are not slots", HouseClass::FindByPlayerAt(0) == nullptr
 		&& HouseClass::FindByPlayerAt(1) == nullptr && HouseClass::FindByPlayerAt(-1) == nullptr);
-	ScenarioClass::Instance = nullptr;
-	Check("player at: no scenario", HouseClass::FindByPlayerAt(4475) == nullptr);
-	ScenarioClass::Instance = &world.Scenario;
+	if constexpr (Fixes::Enabled) {
+		// The executable reads through the null scenario (a fault; FIX
+		// HouseByPlayerAtNoScenario).
+		ScenarioClass::Instance = nullptr;
+		Check("player at: no scenario", HouseClass::FindByPlayerAt(4475) == nullptr);
+		ScenarioClass::Instance = &world.Scenario;
+	}
 
 	HouseClass::ArrayItems = savedItems;
 	HouseClass::ArrayCount = savedCount;

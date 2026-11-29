@@ -28,9 +28,10 @@ public:
 	// gamemd 0x4AEC60 Surface::Surface(int, int)
 	Surface(int width, int height) : Width(width), Height(height) {}
 
-	// Slot 0 (+0x00). 0x4115D0 is vtable-only: it restores the vtable and
-	// frees the object when asked to.
-	virtual ~Surface() = default;
+	// Slot 0 (+0x00): the deleting destructor, which restores the vtable
+	// (0x7E2198) and frees the object when asked to (bit 0).
+	// gamemd 0x4115D0 Surface::~Surface() (deleting)
+	virtual ~Surface() {}
 
 	// Slot 5 (+0x14): fills `rect` with `color`. A default that fills
 	// nothing (Surface's entry is the return-zero stub), which also lets
@@ -286,8 +287,10 @@ public:
 	// gamemd 0x5FE020 XSurface::XSurface(int, int)
 	XSurface(int width, int height) : Surface(width, height) {}
 
-	// Slot 0. 0x4115A0 is vtable-only: the same as Surface's.
-	~XSurface() override = default;
+	// Slot 0: the same body as Surface's (the vtable put back is
+	// Surface's, 0x7E2198: XSurface's own destructor is empty).
+	// gamemd 0x4115A0 XSurface::~XSurface() (deleting)
+	~XSurface() override {}
 
 	// Slot 23 (+0x5C): counts the lock and answers null: an XSurface has
 	// no pixels of its own.

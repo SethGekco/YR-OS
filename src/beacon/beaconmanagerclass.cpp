@@ -27,6 +27,7 @@
 #include <cstring>
 #include <new>
 
+// gamemd 0x430190 BeaconManagerClass::Instance initializer (?)
 BeaconManagerClass BeaconManagerClass::Instance;
 SHPStruct * BeaconManagerClass::BeaconArt = nullptr;      // 0x89C474
 SHPStruct * BeaconManagerClass::RadarBeaconArt = nullptr; // 0x89C478

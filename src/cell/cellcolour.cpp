@@ -68,25 +68,35 @@ unsigned CellClass::GetColour(bool * flag, bool terrainOnly)
 	}
 	IsometricTileTypeClass * const shown = tile->GetVariant(variant);
 	// The sub-tile is the byte at +0x11A, the level the signed byte at
-	// +0x11B. Decision: the tile has colours for the levels 0 to 12 only
-	// (a block of 0x34 bytes a sub-tile); for the levels 13 and 14 the
-	// executable reads the eight bytes behind the block, whatever lies
-	// there. Here a level above 12 shows the colours of level 12, the
-	// brightest the tile has, and a level below 0 those of level 0; a
-	// piece the tile does not have (a null block the executable reads
-	// through) is black.
+	// +0x11B. The tile has colours for the levels 0 to 12 only (a block of
+	// 0x34 bytes a sub-tile); for the levels 13 and 14 the executable reads
+	// the eight bytes behind the block, whatever lies there, and for a
+	// piece the tile does not have it reads through a null block.
 	int level = Level;
-	if (level > 12) {
-		level = 12;
-	}
-	if (level < 0) {
-		level = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX CellColourLevelBound: the executable reads the colours of a
+		// level above 12 (13 and 14) behind the tile's block of 13 levels
+		// (heap garbage C++ cannot reproduce); this shows the colours of
+		// level 12, the brightest the tile has, and a level below 0 those
+		// of level 0.
+		if (level > 12) {
+			level = 12;
+		}
+		if (level < 0) {
+			level = 0;
+		}
 	}
 	unsigned short const * const colors = shown->GetCellColors(static_cast<unsigned char>(SubTileIndex), level);
-	if (colors == nullptr) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX CellColourNoBlock: the executable reads the two colours
+		// through the answer unchecked (through a null block, at most a
+		// level's offset past it, for a piece the tile does not have: a
+		// fault); this shows black then.
+		if (colors == nullptr) {
+			return 0;
+		}
 	}
-	return static_cast<unsigned>(colors[0]) << 16 | colors[1];
+	return static_cast<unsigned>(colors[0]) << 16 | colors[1]; // unchecked
 }
 
 #include "animtype/animtypeclass.h"

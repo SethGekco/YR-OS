@@ -8,3 +8,15 @@
 // (11) 0x10000; 0 for anything else, Anything (1) and Threats (8) among
 // them. A __fastcall (the quarry in ECX). Named by behavior.
 unsigned QuarryToThreat(int quarry);
+
+// (?) The names of the twelve quarries, in QuarryType order: "N/A",
+// "Anything", "Buildings - any", "Harvesters", "Infantry", "Vehicles -
+// any", "Factories", "Base Defenses", "Base Threats", "Power Facilities",
+// "Occupiable Buildings Only", "Tech Buildings Only". The table at
+// 0x7F0248. Named by behavior.
+extern char const * const QuarryNames[12];
+
+// (?) The quarry named `name` (case ignored, _stricmp): the index of the
+// first of QuarryNames that matches, 0 (N/A) when none does. A __fastcall
+// (the name in ECX). No caller in the executable. Named by behavior.
+int QuarryFromName(char const * name);

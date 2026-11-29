@@ -1009,9 +1009,10 @@ public:
 	//    the tile's variant otherwise (for a tile with more than one:
 	//    bit 13 of the flags when the piece has flag 4, else
 	//    GetTileVariant).
-	// Decision: a level above 12 shows the colours of level 12 and a
-	// level below 0 those of level 0 (the tile has 13 levels; the
-	// executable reads behind them); a piece the tile lacks is black.
+	// The tile has 13 levels: for the levels 13 and 14 the executable
+	// reads behind them (FIX CellColourLevelBound, see GetColour: level 12
+	// for them, level 0 below 0), and for a piece the tile lacks it reads
+	// through a null block (FIX CellColourNoBlock, see GetColour: black).
 	// The building's owner, its scheme and the tile index are not checked.
 	// Named by behavior.
 	unsigned GetColour(bool * flag, bool terrainOnly);

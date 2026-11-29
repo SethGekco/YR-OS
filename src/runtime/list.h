@@ -70,6 +70,10 @@ List<T>::List()
 }
 
 // gamemd 0x52AFC0 List<INIClass::INIEntry>::~List()
+// gamemd 0x40E4C0 List<INIClass::INISection>::~List() (deleting)
+// (0x40E4C0 is slot 0 of the section list's vtable, 0x7E1AFC: the same
+// body with the delete flag; INIClass's destructor runs the list's in
+// line, so nothing calls it.)
 // Unlinks every node still in the list, from the front; the nodes themselves
 // are not deleted. Then the sentinels are unlinked from each other.
 template<class T>

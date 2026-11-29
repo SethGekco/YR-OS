@@ -9,7 +9,6 @@
 #include "platform/postmessage.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
-#include "runtime/pending.h"
 #include "runtime/wstring.h"
 #include "session/netsharechat.h"
 #include "session/netsharesetup.h"
@@ -34,6 +33,7 @@
 #include <cstdint>
 #include <cstring>
 #include <ctime>
+#include <initializer_list>
 #include <new>
 
 // gamemd 0x77C5E0 WOL::BattlesB73BD8 initializer (?)
@@ -361,8 +361,4 @@ int WOL::Chat_Lobby_Screen(void * dialog, bool resumed)
 	return answer;
 }
 
-// pending 0x78AC10 WOL::Lobby_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
-{
-	return Pending::Call<std::intptr_t>(0x78AC10, dialog, message, wParam, lParam);
-}
+// WOL::Lobby_Proc (0x78AC10) is defined in wol/lobbyproc.cpp.

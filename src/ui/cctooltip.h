@@ -24,10 +24,9 @@ public:
 		Delay = 7; // +0x264
 	}
 
-	// Slot 0 (0x7784A0) is not claimed: all it does is the base's
-	// destructor body (0x7240B0, not converted; ToolTipManager's MERGE
-	// note), then the delete.
-	~CCToolTip() override = default;
+	// Slot 0 (deleting 0x7784A0): nothing of its own; ToolTipManager's
+	// destructor (0x7240B0) is called directly.
+	~CCToolTip() override;
 
 	// Slot 1 (+0x04): false while the cursor is hidden (the mouse's
 	// reference count, slot 10, below 0). Otherwise the area is the

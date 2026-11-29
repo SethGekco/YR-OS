@@ -373,6 +373,52 @@ private:
 	int CentreLine(unsigned start);
 };
 
+// (?) A typed text with a three-step cursor, of which only the update is
+// left: 0x5CE0C0 has no caller, and no vtable or other word of the
+// executable holds its address. It reads an object laid out as an MSAnim
+// (X, Visible and the timer) with MSPrintAnim's text, delay, cursor flag,
+// font and rectangle, a cursor step at +0x24 (MSPrintAnim's Index), and
+// the current line's top and the last cursor rectangle after +0x50, past
+// MSPrintAnim's 0x50 bytes. The words +0x00, +0x08, +0x28 and +0x48 are not
+// read. Converted as written over its own struct; the field names are by
+// behavior.
+struct MSTypingAnim
+{
+	// (?) The update, as 0x5CE0C0 has it (a thiscall of two words, `ret 8`).
+	// Due (the timer's time left, on the system clock, 0) and shown
+	// (Visible compared with 1), or `dirty` is cleared and the answer is
+	// false. The timer restarts with Delay. Once Index has reached the
+	// text's length "bleep1" is made (AudioEventTag::CreateNamed, the sound
+	// volume times 64 cut toward zero; the event is not kept) and the
+	// answer is true, `dirty` not written. Otherwise, with Cursor and a
+	// LastRect that is not empty, LastRect is restored from the background
+	// (CopyFromPart, slot 2, from DSurface::Alternate); the characters from
+	// Index up to a line break or the text's end are drawn (MSFont slot 4,
+	// at LineTop, frame offset CursorStep) and advanced over (slot 1), from
+	// X (plus CentreOffset when Centred); `dirty` is {Rect.X, LineTop,
+	// Rect.Width, the font's Height}. At step 2 LastRect is emptied, Index
+	// moves past the character that stopped the line, and a line break
+	// makes "bleep1" again and moves LineTop down by the font's Height;
+	// at any other step LastRect becomes `dirty` and Index stays. With
+	// Cursor the step moves on, from 2 back to 0. False.
+	bool Update(Surface * surface, RectangleStruct * dirty);
+
+	int X = 0;                            // +0x04
+	bool Visible = false;                 // +0x0C
+	CDTimerClass Timer;                   // +0x10  SystemTimer units
+	WideWstring Text;                     // +0x1C
+	unsigned Index = 0;                   // +0x20  the first character of the line typed
+	unsigned CursorStep = 0;              // +0x24  0 to 2; the frame offset drawn with
+	int Delay = 0;                        // +0x2C  timer units between updates
+	bool Cursor = false;                  // +0x30
+	MSFont * Font = nullptr;              // +0x34
+	RectangleStruct Rect{0, 0, 0, 0};     // +0x38
+	bool Centred = false;                 // +0x49
+	int CentreOffset = 0;                 // +0x4C  added to X when Centred (not computed here)
+	int LineTop = 0;                      // +0x50
+	RectangleStruct LastRect{0, 0, 0, 0}; // +0x54
+};
+
 class BinkPlayer;
 
 // (?) A Bink movie played within a rectangle of the main menu (vtable

@@ -2,6 +2,7 @@
 
 #include "abstract/abstractclass.h"
 #include "power/powerclass.h"
+#include "runtime/noticesink.h"
 #include "runtime/structures.h"
 #include "runtime/timer.h"
 #include "stage/stageclass.h"
@@ -303,6 +304,26 @@ struct StripClass
 class SidebarClass : public PowerClass
 {
 public:
+	// The sidebar layer made (0x6A4E60): the power layer's constructor
+	// first; the four strips' members (each one's progress stage started:
+	// value 0, unchanged, the timer started this frame with nothing left,
+	// rate 0, step 1; its 75 cameos built by BuildType's constructor);
+	// the active tab 0, the frame at +0x53A0 0, the name tips and the
+	// sidebar off, SidebarNeedsRedraw set, unknown_bool_53A8,
+	// unknown_bool_5514 and unknown_bool_5515 cleared; then each strip
+	// built again in place by StripClass's constructor (0x6A80A0,
+	// StripClass::Construct). The words it does not store keep what the
+	// memory held (0 for the one map object). TabClass's constructor
+	// (0x6CFE20) runs it.
+	SidebarClass();
+
+	// The layer taken down: its deleting form (0x6AC7F0, slot 4 of the
+	// vtable 0x7F3058) destroys the strips' cameos (Runtime::DestroyArray
+	// with BuildType's empty destructor 0x40D260, the last strip first),
+	// runs the radar layer's destructor (0x652C00) and frees the object
+	// for bit 0 of its flag.
+	~SidebarClass();
+
 	// Asks for tab `tab` to be drawn again when it is the one showing: the
 	// sidebar and the tab's strip are flagged and a redraw requested
 	// (mode 0). Nothing for another tab.
@@ -871,14 +892,57 @@ struct TabDataClass
 	int ValueDelta = 0;           // +0x0C
 };
 
+namespace Unsorted {
+
+// (?) A credits counter of its own at 0xA83E18: its initializer clears it
+// (TabDataClass::Clear, jumped to) and no other code of the executable
+// names it. Named by behavior.
+extern TabDataClass SpareTabData; // 0xA83E18
+
+} // namespace Unsorted
+
 // The layer above the sidebar (YRpp MouseClass.h: TabClass), below
-// ScrollClass.
-class TabClass : public SidebarClass
+// ScrollClass. Its INoticeSink part (runtime/noticesink.h) is at +0x5518
+// (the vtable 0x7EDFAC), after the sidebar layer's fields: the planning
+// mode's notice sink (Planning::unknown_AC4B80) is the map object seen
+// through it.
+class TabClass : public SidebarClass, public INoticeSink
 {
 public:
 	// The one map object (MouseClass::Instance, map/mouseclass.h) seen as
 	// its tab layer.
 	static TabClass & Instance; // 0x87F7E8
+
+	// The tab layer made (0x6CFE20): the sidebar layer's constructor
+	// first; INoticeSink's vtable (0x7E1FBC) at +0x5518; the credits
+	// (TabData) cleared (TabDataClass::Clear); both timers (+0x552C,
+	// +0x5538) started this frame (Unsorted::CurrentFrame) with nothing
+	// left (their clock words not written); TabClass's notice vtable
+	// (0x7EDFAC); ThumbActive, MissionTimerPinged and unknown_byte_5546
+	// set; the map's vtable (0x7EDFB4). Then the eleven command button
+	// indices (AttackMoveIndex .. TypeSelectIndex) looked up by name in
+	// ShapeButtonClass::ButtonNames (FindIndex in line: -1, the word at
+	// 0x8427CC, for a name not there) and the object's notice part handed
+	// to the planning mode (Planning::SetUnknown_AC4B80). ScrollClass's
+	// constructor (0x692290) runs it.
+	TabClass();
+
+	// The layer taken down: its deleting form (0x5BE9E0, slot 4 of the
+	// vtable 0x7EDFB4) destroys the strips' cameos (Runtime::DestroyArray
+	// with BuildType's empty destructor 0x40D260, the last strip first),
+	// runs the radar layer's destructor (0x652C00) and frees the object
+	// for bit 0 of its flag. The notice part's vtable is not stored again.
+	~TabClass();
+
+	// INoticeSink slot 0 as the map object has it (0x6D1770, the vtable
+	// 0x7EDFAC; a thiscall taking two words, `ret 8`): for
+	// PlanningModeStarted the planning-mode command button
+	// (ShapeButtonClass::GetButton(PlanningModeIndex) in line: its slot
+	// read unchecked, a slot outside 0..24 no button) is turned on
+	// (ToggleClass::TurnOn) unless it is on already; for PlanningModeEnded
+	// it is turned off (TurnOff) when it is on; either way true. False for
+	// any other notice. `param` is not read. A vtable-only body.
+	bool INoticeSink_Unknown(int notice, int param) override;
 
 	// Slot 5 (+0x14) as TabClass and ScrollClass have it (0x6D0260): a jump
 	// to SidebarClass::One_Time.
@@ -1142,6 +1206,22 @@ public:
 	// The one map object (MouseClass::Instance, map/mouseclass.h) seen as
 	// its scroll layer.
 	static ScrollClass & Instance; // 0x87F7E8
+
+	// The scroll layer made (0x692290): the tab layer's constructor first;
+	// the slowdown (unknown_int_5548), the drag's permission and press
+	// (unknown_byte_554C, unknown_int_5550, unknown_int_5554), the drag's
+	// start (unknown_byte_5558) and the held button (unknown_byte_555A)
+	// cleared, edge scrolling on (unknown_byte_5559); the vtables 0x7F1094
+	// and, at +0x5518, 0x7F108C. MouseClass's constructor (0x5BDA40) runs
+	// it.
+	ScrollClass();
+
+	// The layer taken down: its deleting form (0x6938F0, slot 4 of the
+	// vtable 0x7F1094) destroys the strips' cameos (Runtime::DestroyArray
+	// with BuildType's empty destructor 0x40D260, the last strip first),
+	// runs the radar layer's destructor (0x652C00) and frees the object
+	// for bit 0 of its flag.
+	~ScrollClass();
 
 	// (?) Slot 35 of the map object's vtable (ScrollClass and MouseClass;
 	// the layers below hold DisplayClass's 0x4AEAD0): DisplayClass's

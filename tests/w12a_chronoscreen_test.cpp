@@ -412,15 +412,18 @@ int main()
 		&& MapClass::Instance.Redraws == static_cast<decltype(MapClass::Instance.Redraws)>(redraws + 2));
 
 	// Phase 3 ending without a snapshot, the input locked when it began:
-	// no copy, the input stays locked.
-	world.Scenario.UserInputLocked = true;
-	ChronoScreenEffect::InputWasLocked = true;
-	ChronoScreenEffect::Status = 3;
-	ChronoScreenEffect::Duration = 1;
-	ChronoScreenEffect::Update();
-	Check("update 3 again: no snapshot, nothing copied, the input still locked", composite.Copies == copies + 1
-		&& world.Scenario.UserInputLocked && ChronoScreenEffect::Status == 0);
-	world.Scenario.UserInputLocked = false;
+	// the executable copies the null snapshot (a fault); only the fix
+	// copies nothing (FIX ChronoUpdateNoSnapshot). The input stays locked.
+	if constexpr (Fixes::Enabled) {
+		world.Scenario.UserInputLocked = true;
+		ChronoScreenEffect::InputWasLocked = true;
+		ChronoScreenEffect::Status = 3;
+		ChronoScreenEffect::Duration = 1;
+		ChronoScreenEffect::Update();
+		Check("update 3 again: no snapshot, nothing copied, the input still locked", composite.Copies == copies + 1
+			&& world.Scenario.UserInputLocked && ChronoScreenEffect::Status == 0);
+		world.Scenario.UserInputLocked = false;
+	}
 
 	ChronoScreenEffect::Status = 0;
 	VoxClass::DisableCount = disabled;

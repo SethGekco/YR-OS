@@ -8,6 +8,7 @@
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "lighting/lightconvertclass.h"
+#include "runtime/fixes.h"
 #include "ui/gadgetclass.h"
 
 #include <cstdio>
@@ -170,11 +171,14 @@ int main()
 	surface.Calls.clear();
 	Draw_Box(&rect, 4, true);
 	Check("style 4, a byte a pixel", Drew(surface, {Call{'F', 10, 20, 30, 8, 0x42}, Call{'R', 10, 20, 30, 8, 0x45}}));
-	// Deliberate change: a style outside 0 to 5 draws nothing.
-	surface.Calls.clear();
-	Draw_Box(&rect, 6, true);
-	Draw_Box(&rect, -1, true);
-	Check("styles outside 0 to 5: nothing", surface.Calls.empty());
+	if constexpr (Fixes::Enabled) {
+		// FIX DrawBoxStyleBound: a style outside 0 to 5 draws nothing (the
+		// executable reads its shades past its stack table).
+		surface.Calls.clear();
+		Draw_Box(&rect, 6, true);
+		Draw_Box(&rect, -1, true);
+		Check("styles outside 0 to 5: nothing", surface.Calls.empty());
+	}
 
 	convert->PaletteData = savedData;
 	convert->BytesPerPixel = savedBytes;

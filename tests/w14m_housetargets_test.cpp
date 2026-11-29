@@ -220,11 +220,14 @@ void TestPickTargetByType()
 	house.PickTargetByType(&result, 9);
 	Check("by type: no threat, the zero cell", result.X == 0 && result.Y == 0 && leader.Threat == 0x800);
 
-	// The empty team: the original asks a null leader; here the zero cell.
-	team.FirstUnit = nullptr;
-	result = CellStruct{5, 5};
-	house.PickTargetByType(&result, 2);
-	Check("by type: an empty team, the zero cell", result.X == 0 && result.Y == 0 && secondLeader.Asked == 0);
+	// The empty team: the executable asks a null leader (a fault); only
+	// the fix answers the zero cell (FIX HouseTargetNoLeader).
+	if constexpr (Fixes::Enabled) {
+		team.FirstUnit = nullptr;
+		result = CellStruct{5, 5};
+		house.PickTargetByType(&result, 2);
+		Check("by type: an empty team, the zero cell", result.X == 0 && result.Y == 0 && secondLeader.Asked == 0);
+	}
 
 	while (TeamClass::Array.Count > before) {
 		TeamClass::Array.RemoveItem(TeamClass::Array.Count - 1);
@@ -584,11 +587,14 @@ void TestIonCannon()
 	}
 	h1.InLimbo = false;
 
-	// No enemy (index -1): the original reads before the array; here the
-	// zero cell.
-	house.EnemyHouseIndex = -1;
-	Check("ion: no enemy, the zero cell", Is(run({&h1, &p2}), 0, 0));
-	house.EnemyHouseIndex = 1;
+	// No enemy (index -1): the executable reads the word before the array
+	// (garbage); only the fix answers the zero cell (FIX
+	// HouseIonTargetEnemyBound).
+	if constexpr (Fixes::Enabled) {
+		house.EnemyHouseIndex = -1;
+		Check("ion: no enemy, the zero cell", Is(run({&h1, &p2}), 0, 0));
+		house.EnemyHouseIndex = 1;
+	}
 	world.Rules.BuildConst.Clear();
 }
 

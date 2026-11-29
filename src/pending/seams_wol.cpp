@@ -52,27 +52,4 @@ bool Seam::View_Html_External(char const * url)
 	return ::View_Html_External(url); // 0x551630
 }
 
-// pending 0x78F7F0 Host_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t Seam::Host_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
-{
-	return Pending::Call<std::intptr_t>(0x78F7F0, dialog, message, wParam, lParam);
-}
 
-
-// pending 0x6B9740 PCX::Load_Bitmap(char const *, unsigned char *, int, int) (?)
-int Seam::PCX_Load_Bitmap(PCX * self, char const * name, unsigned char * bitmap, int size, int mode)
-{
-	return Pending::Call<int>(0x6B9740, self, name, bitmap, size, mode);
-}
-
-// pending 0x79DB50 Page_Reply_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t Seam::Page_Reply_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
-{
-	return Pending::Call<std::intptr_t>(0x79DB50, dialog, message, wParam, lParam);
-}
-
-// pending 0x79E520 Buddy_List_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t Seam::Buddy_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
-{
-	return Pending::Call<std::intptr_t>(0x79E520, dialog, message, wParam, lParam);
-}

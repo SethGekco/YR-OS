@@ -9,7 +9,6 @@
 #include "ipx/ipxaddressclass.h"
 #include "lobby/lobby.h"
 #include "mpgamemode/mpgamemodeclass.h"
-#include "pending/seams_wol.h"
 #include "runtime/fixes.h"
 #include "wol/setupprocs.h"
 #include "platform/byteorder.h"
@@ -498,7 +497,7 @@ bool WOL::Create_Game()
 		Draw_Dialog_Frame(nullptr, true);
 		OwnerDraw::LoadCoopGameSetupArt(); // 0x72CF40
 		void * const setup = UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xC2)),
-			&Seam::Host_Setup_Proc, 0); // 0x622650; 0x78F7F0
+			&WOL::Host_Setup_Proc, 0); // 0x622650; 0x78F7F0
 		MPGameModeClass * const gameMode = session.MPGameMode;
 		bool callMode = true;
 		if constexpr (Fixes::Enabled) {

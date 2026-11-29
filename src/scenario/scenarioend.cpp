@@ -293,9 +293,10 @@ void Do_Win()
 	if ((Unsorted::RecordingFlag & 2) == 0) {
 		InputManagerClass::Instance->DoSomething();
 		if (!ScenarioClass::Instance->SkipScore) { // +0x34AE
-			// The score object of no fields (its constructor 0x6C8E70 is
-			// mov eax, ecx), which Presentation does not read.
-			ScoreClass::Presentation(); // 0x6C8E80
+			// The score object of no fields, which Presentation does not
+			// read.
+			ScoreClass score; // 0x6C8E70
+			score.Presentation(); // 0x6C8E80
 		}
 		if (ScenarioClass::Instance->PostScoreMovie != -1) { // +0x1448
 			Play_Movie(ScenarioClass::Instance->PostScoreMovie);

@@ -117,7 +117,11 @@ int main()
 	victim.AbstractFlags = static_cast<unsigned char>(AbstractFlag::Object);
 	Check("a non-techno is never crushed", !victim.IsCrushable(&crusher));
 	victim.AbstractFlags |= static_cast<unsigned char>(AbstractFlag::Techno);
-	Check("no crusher: the Crushable test alone", victim.IsCrushable(nullptr));
+	if constexpr (Fixes::Enabled) {
+		// The executable reads the null crusher's owner here (a fault);
+		// only the fix answers (FIX CrushableNoCrusher).
+		Check("no crusher: the Crushable test alone", victim.IsCrushable(nullptr));
+	}
 	victimType.Crushable = false;
 	Check("no crusher, not Crushable", !victim.IsCrushable(nullptr));
 

@@ -311,6 +311,18 @@ bool TechnoClass::IsDeactivated() const
 
 TechnoClass * TechnoClass::SidebarTabObjects[2] = {nullptr, nullptr};
 
+// gamemd 0x7342A0 TechnoClass::GetStructureTabObject() (?)
+TechnoClass * TechnoClass::GetStructureTabObject()
+{
+	return SidebarTabObjects[0]; // 0xB0FE5C
+}
+
+// gamemd 0x7342B0 TechnoClass::GetDefenseTabObject() (?)
+TechnoClass * TechnoClass::GetDefenseTabObject()
+{
+	return SidebarTabObjects[1]; // 0xB0FE60
+}
+
 // gamemd 0x70E360 TechnoClass::GetEffectTintIntensity(int intensity) const
 int TechnoClass::GetEffectTintIntensity(int intensity) const
 {

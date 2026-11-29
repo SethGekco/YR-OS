@@ -289,6 +289,10 @@ void TestMouse()
 	mouse.Buffer6C = nullptr;
 	mouse.func_40(&other, false);
 	Check("func_40: both buffers are needed", other.Copies == 2 && Platform::Mouse_LockDepth == 0);
+	// The kept pictures are the test's own: cleared before the real
+	// destructor (0x7B88D0) deletes them.
+	mouse.SavedBackground = nullptr;
+	mouse.Buffer58 = nullptr;
 }
 
 void TestInput()

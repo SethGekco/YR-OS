@@ -84,3 +84,19 @@ public:
 	// sets -1 before anything reads it. Named by behavior.
 	int ResumeTheme = -1;
 };
+
+// (?) 26 words at 0x89E3A8, one per drive letter as
+// CDDriveManagerClass::Drives: the constructor (0x479710, not a ledger
+// function, in line in the initializer 0x4796E0) zeroes them, the exit
+// routine (0x479700, not a ledger function) does nothing, and no other
+// code of the executable names them. Named by behavior.
+struct CDDriveList
+{
+	CDDriveList();
+	// Empty (0x479700 is a bare return).
+	~CDDriveList();
+
+	static CDDriveList Instance; // 0x89E3A8
+
+	int Drives[26]; // +0x00
+};

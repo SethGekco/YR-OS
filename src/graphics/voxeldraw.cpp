@@ -457,11 +457,16 @@ Vector3D<float> const Normals4[245] = {
 Vector3D<float> const * const NormalTables[5] = {nullptr, Normals1, Normals2, Normals3, Normals4};
 int const NormalCounts[5] = {0, 16, 36, 64, 245};
 
-SpanDrawer const SpanDrawers[16] = {
+// Entries 16 to 31 are never read (DrawSection's index is at most 15).
+SpanDrawer const SpanDrawers[32] = {
 	Spans, SpansReversed, DepthSpans, DepthSpansReversed,
 	ShadedSpans, ShadedSpansReversed, DepthShadedSpans, DepthShadedSpansReversed,
 	ColorSpans, ColorSpansReversed, DepthColorSpans, DepthColorSpansReversed,
 	ColorSpans, ColorSpansReversed, DepthColorSpans, DepthColorSpansReversed,
+	SplitSpans, SplitSpansReversed, DepthSpans, DepthSpansReversed,
+	SplitShadedSpans, SplitShadedSpansReversed, DepthShadedSpans, DepthShadedSpansReversed,
+	SplitColorSpans, SplitColorSpansReversed, DepthColorSpans, DepthColorSpansReversed,
+	SplitColorSpans, SplitColorSpansReversed, DepthColorSpans, DepthColorSpansReversed,
 };
 
 namespace {
@@ -800,6 +805,135 @@ void DepthSpansOf(SpanParams * params)
 		v = static_cast<unsigned short>(rowV + params->RowV);
 		z = static_cast<unsigned short>(rowZ + params->RowZ);
 		params->Index = rowIndex + params->RowStep;
+	}
+}
+
+// One voxel of the Split drawers, written with no depth test at pixel
+// (V & 0xFF00) | U >> 8. The shaded ones also write the pixel after it
+// (0xB2FF79 + index); the color ones the pixel at ((V & 0xFF00) + 1) | U
+// >> 8, its index | 1 (the same pixel twice when U's high byte is odd).
+// Modelling: the shaded drawers' second pixel at index 0xFFFF is the byte
+// after Pixels in the executable (Shadows[0]'s first, as DepthPlot's);
+// dropped here.
+template <Voxels kind>
+void SplitPlot(unsigned short u, unsigned short v, unsigned char color)
+{
+	unsigned const high = u >> 8;
+	unsigned const pixel = (v & 0xFF00u) | high;
+	Pixels[pixel] = color;
+	if constexpr (kind == Voxels::Shaded) {
+		if (pixel + 1 < 0x10000) {
+			Pixels[pixel + 1] = color;
+		}
+	} else if constexpr (kind == Voxels::Color) {
+		Pixels[((v & 0xFF00u) + 1) | high] = color;
+	}
+}
+
+// One column of the Split drawers: U and V apart in 16 bits (the
+// executable adds the words into 32-bit registers and reads only their
+// low words), `left` a full int, the spans trusted as in the executable.
+// The same walk as DepthColumn's without Z.
+template <Voxels kind, bool reversed>
+void SplitColumn(SpanParams const * params, unsigned char const * data, std::ptrdiff_t at, unsigned short & u,
+	unsigned short & v)
+{
+	int left = params->SizeZ;
+	if (left == 0) {
+		return;
+	}
+	auto skipped = [&u, &v, &left](unsigned char skip) {
+		u = static_cast<unsigned short>(u + (Steps[skip] & 0xFFFF));
+		v = static_cast<unsigned short>(v + (Steps[skip] >> 16));
+		left -= skip;
+	};
+	auto plot = [params, &u, &v](unsigned char color) {
+		SplitPlot<kind>(u, v, color);
+		u = static_cast<unsigned short>(u + params->StepU);
+		v = static_cast<unsigned short>(v + params->StepV);
+	};
+	do {
+		if constexpr (!reversed) {
+			skipped(data[at++]);
+			unsigned n = data[at++];
+			if (n != 0) {
+				left -= static_cast<int>(n);
+				do {
+					if constexpr (kind == Voxels::Plain) {
+						plot(data[at]);
+						at += 2;
+					} else if constexpr (kind == Voxels::Shaded) {
+						plot(Remapped(Shades[data[at + 1]], data[at]));
+						at += 2;
+					} else {
+						plot(data[at]);
+						at += 1;
+					}
+				} while (--n != 0);
+			}
+			++at;
+		} else {
+			unsigned n = data[at--];
+			if (n != 0) {
+				left -= static_cast<int>(n);
+				do {
+					if constexpr (kind == Voxels::Plain) {
+						plot(data[at - 1]);
+						at -= 2;
+					} else if constexpr (kind == Voxels::Shaded) {
+						plot(Remapped(Shades[data[at]], data[at - 1]));
+						at -= 2;
+					} else {
+						plot(data[at]);
+						at -= 1;
+					}
+				} while (--n != 0);
+			}
+			unsigned char const skip = data[at - 1];
+			at -= 2;
+			skipped(skip);
+		}
+	} while (left != 0);
+}
+
+// The Split drawers' walk: Steps[0] zeroed (two words) and entries 1 to
+// SizeZ - 1 filled, each the last plus (StepU, StepV) in 16 bits (the
+// entries past them keep what the last drawer left); then per row and
+// column the table entry (Ends when reversed) at Index, the column drawn
+// when it is not -1, U and V started again from the column's and row's
+// saved values plus (ColumnU, ColumnV) or (RowU, RowV), Index moved by
+// ColumnStep and set to the row's plus RowStep. The counters are full
+// ints against SizeX and SizeY (nothing drawn when either is 0).
+template <Voxels kind, bool reversed>
+void SplitSpansOf(SpanParams * params)
+{
+	Steps[0] = 0;
+	for (unsigned i = 1; i < params->SizeZ; ++i) {
+		unsigned const u = (Steps[i - 1] + params->StepU) & 0xFFFF;
+		unsigned const v = ((Steps[i - 1] >> 16) + params->StepV) & 0xFFFF;
+		Steps[i] = u | v << 16;
+	}
+	unsigned char const * const table = reversed ? params->Ends : params->Starts;
+	unsigned short u = params->U;
+	unsigned short v = params->V;
+	for (unsigned row = 0; row < params->SizeY; ++row) {
+		unsigned short const rowU = u;
+		unsigned short const rowV = v;
+		int const rowIndex = params->Index;
+		for (unsigned column = 0; column < params->SizeX; ++column) {
+			unsigned short const columnU = u;
+			unsigned short const columnV = v;
+			int const offset = TableEntry(table, params->Index);
+			if (offset != -1) {
+				SplitColumn<kind, reversed>(params, params->Data, offset, u, v);
+			}
+			u = static_cast<unsigned short>(columnU + params->ColumnU);
+			v = static_cast<unsigned short>(columnV + params->ColumnV);
+			params->Index = Plus(params->Index, params->ColumnStep);
+		}
+		u = static_cast<unsigned short>(rowU + params->RowU);
+		v = static_cast<unsigned short>(rowV + params->RowV);
+		params->Index = Plus(rowIndex, params->RowStep);
 	}
 }
 
@@ -1251,6 +1385,42 @@ void DepthColorSpans(SpanParams * params)
 void DepthColorSpansReversed(SpanParams * params)
 {
 	DepthSpansOf<Voxels::Color, true>(params);
+}
+
+// gamemd 0x756DD0 VoxelDraw::SplitSpans(SpanParams *) (?)
+void SplitSpans(SpanParams * params)
+{
+	SplitSpansOf<Voxels::Plain, false>(params);
+}
+
+// gamemd 0x756F80 VoxelDraw::SplitSpansReversed(SpanParams *) (?)
+void SplitSpansReversed(SpanParams * params)
+{
+	SplitSpansOf<Voxels::Plain, true>(params);
+}
+
+// gamemd 0x7575A0 VoxelDraw::SplitShadedSpans(SpanParams *) (?)
+void SplitShadedSpans(SpanParams * params)
+{
+	SplitSpansOf<Voxels::Shaded, false>(params);
+}
+
+// gamemd 0x757790 VoxelDraw::SplitShadedSpansReversed(SpanParams *) (?)
+void SplitShadedSpansReversed(SpanParams * params)
+{
+	SplitSpansOf<Voxels::Shaded, true>(params);
+}
+
+// gamemd 0x757E70 VoxelDraw::SplitColorSpans(SpanParams *) (?)
+void SplitColorSpans(SpanParams * params)
+{
+	SplitSpansOf<Voxels::Color, false>(params);
+}
+
+// gamemd 0x758030 VoxelDraw::SplitColorSpansReversed(SpanParams *) (?)
+void SplitColorSpansReversed(SpanParams * params)
+{
+	SplitSpansOf<Voxels::Color, true>(params);
 }
 
 } // namespace VoxelDraw

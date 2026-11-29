@@ -588,6 +588,44 @@ WWMouseClass::WWMouseClass(Surface * surface, void * window)
 	Platform::Mouse_ShowCursor(false); // ShowCursor(FALSE), once
 }
 
+// gamemd 0x7B88D0 WWMouseClass::~WWMouseClass()
+// gamemd 0x7BA3A0 WWMouseClass::~WWMouseClass() (deleting)
+WWMouseClass::~WWMouseClass()
+{
+	// LockMutex in line: WaitForSingleObject(0xB78168, 10000); on a
+	// timeout (0x102) the executable logs "Warning: Probable deadlock
+	// occurred on MouseMutex. %s, line %d" (0x84E5DC) with its source file
+	// (0x84E61C) and line 0x4FD, and goes on; the shim's wait never times
+	// out.
+	LockMutex();
+	if (ActiveMouse == this) { // 0xB78164
+		ActiveMouse = nullptr;
+	}
+	Platform::Mouse_Unlock(); // ReleaseMutex
+	// Each through its slot 0 with 1 (the deleting destructor).
+	if (SavedBackground != nullptr) { // +0x44
+		delete SavedBackground;
+		SavedBackground = nullptr;
+	}
+	if (Buffer58 != nullptr) { // +0x58
+		delete Buffer58;
+		Buffer58 = nullptr;
+	}
+	if (Buffer6C != nullptr) { // +0x6C
+		delete Buffer6C;
+		Buffer6C = nullptr;
+	}
+	// Then MouseBase's vtable (0x7F7B78) is put back: its destructor in
+	// line.
+}
+
+// gamemd 0x7BA300 MouseBase::~MouseBase() (deleting)
+MouseBase::~MouseBase()
+{
+	// Only the vtable (0x7F7B78) put back, then the memory freed (0x7C8B3D)
+	// for the deleting call.
+}
+
 // gamemd 0x7B8A00 WWMouseClass::Draw(Point2D const&, SHPStruct const*, int)
 void WWMouseClass::SetCursor(Point2D const * hotSpot, SHPStruct * image, int frame)
 {

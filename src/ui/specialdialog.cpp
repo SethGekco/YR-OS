@@ -29,6 +29,7 @@
 #include "ui/titlepicture.h"
 #include "ui/ui.h"
 #include "ui/wwmouseclass.h"
+#include "wol/setupprocs.h"
 #include "wol/waitdialog.h"
 
 #include <cstdint>
@@ -382,9 +383,9 @@ bool ChatDialog::Service()
 	return false;
 }
 
-// The chat dialog's procedure (0x78D120) is not in the ledger: pending,
-// without a marker.
+// The chat dialog's procedure (0x78D120, not in the ledger) is the find
+// page's, converted in wave 25a: WOL::Find_Page_Proc.
 std::intptr_t ChatDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x78D120, dialog, message, wParam, lParam);
+	return WOL::Find_Page_Proc(dialog, message, wParam, lParam); // 0x78D120
 }

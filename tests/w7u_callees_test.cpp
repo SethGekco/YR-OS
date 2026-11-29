@@ -156,6 +156,13 @@ struct RadarRig
 		Radar.unknown_1274 = Bits.data();
 		Radar.unknown_points_125C.CapacityIncrement = 64;
 	}
+	// The radar's destructor frees its pictures (FreePictures 0x655A90):
+	// the surface and the bits are the rig's.
+	~RadarRig()
+	{
+		Radar.unknown_121C = nullptr;
+		Radar.unknown_1274 = nullptr;
+	}
 	bool Has(int x, int y) const
 	{
 		for (int i = 0; i < Radar.unknown_points_125C.Count; ++i) {

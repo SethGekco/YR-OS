@@ -94,6 +94,7 @@
 #include "w18a_clearprobe.h"
 #include "w19g_mapready.h"
 #include "w19l_callbackprobe.h"
+#include "w25f_mapbuffers.h"
 #include "w19l_tileloader.h"
 #include "w24l_passcipher.h"
 

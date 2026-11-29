@@ -1,5 +1,7 @@
 #include "team/quarry.h"
 
+#include "platform/stricmp.h"
+
 // gamemd 0x645BB0 QuarryToThreat(int) (?)
 unsigned QuarryToThreat(int quarry)
 {
@@ -25,4 +27,24 @@ unsigned QuarryToThreat(int quarry)
 	default:
 		return 0;
 	}
+}
+
+// The executable's table at 0x7F0248 ("Infantry" shares the text at
+// 0x8173D0 with other code).
+char const * const QuarryNames[12] = {
+	"N/A", "Anything", "Buildings - any", "Harvesters", "Infantry", "Vehicles - any",
+	"Factories", "Base Defenses", "Base Threats", "Power Facilities", "Occupiable Buildings Only",
+	"Tech Buildings Only",
+};
+
+// gamemd 0x645B60 QuarryFromName(char const *) (?)
+// (?) no caller in the executable.
+int QuarryFromName(char const * name)
+{
+	for (int i = 0; i < 12; ++i) {
+		if (Platform_Stricmp(name, QuarryNames[i]) == 0) { // 0x7C8D20
+			return i;
+		}
+	}
+	return 0;
 }

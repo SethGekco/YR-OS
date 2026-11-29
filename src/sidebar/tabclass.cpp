@@ -7,6 +7,7 @@
 #include "audio/vocclass.h"
 #include "display/displayclass.h"
 #include "file/filesystem.h"
+#include "game/globals.h"
 #include "game/initialvalues.h"
 #include "game/mainloop.h"
 #include "game/typeselecting.h"
@@ -14,6 +15,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
+#include "planning/planningtokenclass.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -21,6 +23,78 @@
 
 #include <cstdio>
 #include <new>
+
+// gamemd 0x6CFE20 TabClass::TabClass()
+TabClass::TabClass()
+	: SidebarClass() // 0x6A4E60
+{
+	// INoticeSink's vtable (0x7E1FBC) at +0x5518 first: the base part
+	// built in line (it has no fields).
+	TabData.Clear();                                                   // +0x551C; 0x4A2350
+	unknown_timer_552C.StartTime = Unsorted::CurrentFrame;              // +0x552C; 0xA8ED84
+	unknown_timer_552C.TimeLeft = 0;                                    // +0x5534
+	InsufficientFundsBlinkTimer.TimeLeft = 0;                           // +0x5540
+	InsufficientFundsBlinkTimer.StartTime = Unsorted::CurrentFrame;     // +0x5538
+	// TabClass's notice vtable (0x7EDFAC) at +0x5518.
+	ThumbActive = true;        // +0x5544
+	MissionTimerPinged = true; // +0x5545
+	unknown_byte_5546 = true;  // +0x5546
+	// The map's vtable (0x7EDFB4). Then each index is ShapeButtonClass::
+	// FindIndex of its name in line (a byte compare against each of the
+	// table's eleven names, 0x8427D0 .. 0x8427FC; the global holds the
+	// running index and ends as the index found or -1, the word at
+	// 0x8427CC).
+	AttackMoveIndex = ShapeButtonClass::FindIndex("AttackMove");     // 0xB0CD24; 0x842804
+	BeaconIndex = ShapeButtonClass::FindIndex("Beacon");             // 0xB0CB3C; 0x8427FC
+	CheerIndex = ShapeButtonClass::FindIndex("Cheer");               // 0xB0C1B8; 0x8256E4
+	DeployIndex = ShapeButtonClass::FindIndex("Deploy");             // 0xB0CB20; 0x825724
+	GuardIndex = ShapeButtonClass::FindIndex("Guard");               // 0xB0CB68; 0x816E44
+	PlanningModeIndex = ShapeButtonClass::FindIndex("PlanningMode"); // 0xB0CC1C; 0x827278
+	StopIndex = ShapeButtonClass::FindIndex("Stop");                 // 0xB0CB6C; 0x816E00
+	Team01Index = ShapeButtonClass::FindIndex("Team01");             // 0xB0CC20; 0x842820
+	Team02Index = ShapeButtonClass::FindIndex("Team02");             // 0xB0CC28; 0x842818
+	Team03Index = ShapeButtonClass::FindIndex("Team03");             // 0xB0CD28; 0x842810
+	TypeSelectIndex = ShapeButtonClass::FindIndex("TypeSelect");     // 0xB0CB38; 0x827304
+	Planning::SetUnknown_AC4B80(this); // 0x637060, the notice part (+0x5518)
+}
+
+// gamemd 0x5BE9E0 TabClass::~TabClass() (deleting)
+TabClass::~TabClass()
+{
+	// The deleting form destroys each strip's cameos, the last strip
+	// first (Runtime::DestroyArray 0x40AFD0 with BuildType's destructor
+	// 0x40D260, a bare `ret`), runs the radar layer's destructor
+	// (0x652C00; the sidebar and power layers have no body) and frees the
+	// object (0x7C8B3D) for bit 0 of its flag: `delete` of a TabClass
+	// here. Neither vtable is stored again, and the planning mode keeps
+	// the notice part (Planning::unknown_AC4B80 is not cleared). The
+	// members' and bases' own (empty) destructors run after this body.
+}
+
+// INoticeSink slot 0 of the map object (0x6D1770; a vtable-only body,
+// from the disassembly).
+bool TabClass::INoticeSink_Unknown(int notice, int param)
+{
+	(void)param; // the second word, not read
+	if (notice == PlanningModeStarted) {
+		// GetButton in line: ButtonSlots[PlanningModeIndex] read unchecked,
+		// the button for a slot in 0..24; the address is tested for null
+		// too (never null).
+		ShapeButtonClass * const button = ShapeButtonClass::GetButton(PlanningModeIndex); // 0xB0CC1C, 0xB0CB78
+		if (button != nullptr && !button->IsOn) { // +0x2D
+			button->TurnOn(); // 0x723EA0
+		}
+		return true;
+	}
+	if (notice == PlanningModeEnded) {
+		ShapeButtonClass * const button = ShapeButtonClass::GetButton(PlanningModeIndex);
+		if (button != nullptr && button->IsOn) {
+			button->TurnOff(); // 0x723EB0
+		}
+		return true;
+	}
+	return false;
+}
 
 bool TabClass::CommandButtonShapeOwned[25] = {}; // 0xB0CBDC
 int TabClass::CommandButtonWidth = 0;            // 0xB0CD38

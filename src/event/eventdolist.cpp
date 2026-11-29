@@ -388,6 +388,15 @@ bool OnBridge(CellClass const * cell)
 
 } // namespace
 
+// gamemd 0x64CD30 EventClass::Redirect_MegaMission(int, int, TargetClass, TargetClass const *) (?)
+// (?) no caller in the executable.
+void EventClass::Redirect_MegaMission(int start, int span, TargetClass whom, TargetClass const * destination)
+{
+	// The bound as the executable adds it (lea), wrapping.
+	int const last = static_cast<int>(static_cast<unsigned>(start) + static_cast<unsigned>(span));
+	Redirect(start, last, whom, *destination);
+}
+
 // gamemd 0x64CDA0 EventClass::Group_MegaMissions(int, int) (?)
 void EventClass::Group_MegaMissions(int start, int count)
 {

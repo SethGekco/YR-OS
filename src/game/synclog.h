@@ -56,25 +56,35 @@ struct SyncLogHouse
 };
 static_assert(sizeof(SyncLogHouse) == 0x5C);
 
-// One frame: 0x33C bytes in the executable.
+// One frame: 0x33C bytes in the executable. The initializer of SyncLog
+// (0x646E10) builds each record in line: the counts and the record
+// pointers 0 (TechnoCount, Technos, the five layers, LogicCount, Logic),
+// no buffer, a buffer size of 128 KB; the rest as the memory held it (zero
+// for the static records: the default member initializers below are those
+// stores, the other words are left out of them).
 struct SyncLogFrame
 {
+	// The exit routine of SyncLog (0x646E60, not a ledger function): each
+	// record's buffer freed, the last record first (operator delete
+	// 0x7C8B3D, the pointer not cleared).
+	~SyncLogFrame();
+
 	unsigned CRC;                // +0x00  EventClass::CurrentFrameCRC
 	int Random;                  // +0x04  a draw of the scenario's randomizer
 	int Frame;                   // +0x08  Unsorted::CurrentFrame
 	SyncLogHouse Houses[8];      // +0x0C
-	int TechnoCount;             // +0x2EC  the technos logged
+	int TechnoCount = 0;         // +0x2EC  the technos logged
 	int InfantryCount;           // +0x2F0
 	int UnitCount;               // +0x2F4
 	int AircraftCount;           // +0x2F8
 	int BuildingCount;           // +0x2FC
-	SyncLogTechno * Technos;     // +0x300  in the buffer: infantry, units, aircraft, buildings
-	int LayerCounts[5];          // +0x304
-	SyncLogObject * Layers[5];   // +0x318  in the buffer, after the technos
-	int LogicCount;              // +0x32C
-	SyncLogObject * Logic;       // +0x330  in the buffer, after the layers
-	unsigned char * Buffer;      // +0x334  operator new
-	unsigned BufferSize;         // +0x338
+	SyncLogTechno * Technos = nullptr; // +0x300  in the buffer: infantry, units, aircraft, buildings
+	int LayerCounts[5] = {};     // +0x304
+	SyncLogObject * Layers[5] = {}; // +0x318  in the buffer, after the technos
+	int LogicCount = 0;          // +0x32C
+	SyncLogObject * Logic = nullptr; // +0x330  in the buffer, after the layers
+	unsigned char * Buffer = nullptr; // +0x334  operator new
+	unsigned BufferSize = 0x20000; // +0x338
 };
 
 namespace Game {

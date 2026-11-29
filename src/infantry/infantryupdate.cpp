@@ -16,6 +16,7 @@
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
@@ -46,6 +47,17 @@ bool IsNowhere(CoordStruct const & coords)
 		&& coords.Z == InitialValues::g_a8f208;
 }
 
+// The soldier's locomotor through the executable's interface holder
+// (+0x674): an empty one raises _com_issue_error(E_POINTER) (0x7DC720,
+// runtime/comerror) before the call, as ComHolder's operator-> does.
+LocomotionClass * Held(LocomotionClass * locomotor)
+{
+	if (locomotor == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+	}
+	return locomotor;
+}
+
 // Whether the locomotor moves (ILocomotion slot 4). A missing locomotor
 // is _com_issue_error(E_POINTER) (0x7DC720) in the executable.
 bool LocomotorMoves(LocomotionClass * locomotor)
@@ -60,7 +72,7 @@ bool LocomotorMoves(LocomotionClass * locomotor)
 			return false;
 		}
 	}
-	return locomotor->Is_Moving();
+	return Held(locomotor)->Is_Moving();
 }
 
 // The distance from `to` to `from` (0x41C230 then 0x41C380).
@@ -87,13 +99,22 @@ ClassID const JumpjetClass{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60,
 bool LocomotorIs(LocomotionClass * const & locomotor, ClassID const & id)
 {
 	LocomotionClass * persist = nullptr;
+	long result = 0;
 	if (locomotor != nullptr) {
-		LocomotionClass::AssignPersist(&persist, &locomotor);
+		result = LocomotionClass::AssignPersist(&persist, &locomotor);
 	}
 	bool same = false;
 	bool asked = true;
 	if constexpr (Fixes::Enabled) {
 		asked = persist != nullptr; // FIX InfantryNullLocomotor, no answer is not `id`
+	} else {
+		// The holder's construction raises a failed query's result but
+		// E_NOINTERFACE (0x80004002), its operator-> E_POINTER for no
+		// answer (0x7DC720 both).
+		if (static_cast<int>(result) < 0 && result != static_cast<long>(0x80004002u)) {
+			ComSupport::Issue_Error(result);
+		}
+		Held(persist);
 	}
 	if (asked) {
 		ClassID got;
@@ -267,8 +288,8 @@ void InfantryClass::UpdateTube()
 	// A missing locomotor is a COM error in the executable (FIX
 	// InfantryNullLocomotor: skipped).
 	if (!Fixes::Enabled || Locomotor != nullptr) {
-		Locomotor->Force_Immediate_Destination(Nowhere()); // ILocomotion slot 30
-		Locomotor->Stop_Movement_Animation();              // ILocomotion slot 43
+		Held(Locomotor)->Force_Immediate_Destination(Nowhere()); // ILocomotion slot 30
+		Held(Locomotor)->Stop_Movement_Animation();              // ILocomotion slot 43
 	}
 	Mark(MarkType::Down); // slot 73
 	CoordStruct const now = Location;
@@ -391,16 +412,16 @@ bool InfantryClass::UpdateVehicleTheft()
 	if (Apart(theirs, ours) < 0x200) {
 		// A missing locomotor is _com_issue_error in the executable (FIX
 		// InfantryNullLocomotor: it counts as going to the zero position).
-		if ((!Fixes::Enabled || Locomotor != nullptr) && !IsNowhere(Locomotor->Destination())) { // ILocomotion slot 5
-			CoordStruct const going = Locomotor->Destination();
+		if ((!Fixes::Enabled || Locomotor != nullptr) && !IsNowhere(Held(Locomotor)->Destination())) { // ILocomotion slot 5
+			CoordStruct const going = Held(Locomotor)->Destination();
 			CoordStruct at;
 			vehicle->GetCoords(&at);
 			if (Apart(going, at) <= 0x80) {
 				return false;
 			}
 		}
-	} else if ((!Fixes::Enabled || Locomotor != nullptr) && !IsNowhere(Locomotor->Destination())) { // FIX InfantryNullLocomotor
-		CoordStruct const going = Locomotor->Destination();
+	} else if ((!Fixes::Enabled || Locomotor != nullptr) && !IsNowhere(Held(Locomotor)->Destination())) { // FIX InfantryNullLocomotor
+		CoordStruct const going = Held(Locomotor)->Destination();
 		CoordStruct where;
 		CoordStruct const * const to = vehicle->GetDestination(&where, this);
 		if (CellOf(to->X) == CellOf(going.X) && CellOf(to->Y) == CellOf(going.Y)) {
@@ -731,7 +752,7 @@ void InfantryClass::UpdateMovement()
 	// Fly and Hover stop to Ready, Crawl to Prone, Swim to Tread.
 	// A missing locomotor is _com_issue_error in the executable (FIX
 	// InfantryNullLocomotor: not moving).
-	if ((Fixes::Enabled && Locomotor == nullptr) || !Locomotor->Is_Really_Moving_Now()) {
+	if ((Fixes::Enabled && Locomotor == nullptr) || !Held(Locomotor)->Is_Really_Moving_Now()) {
 		switch (SequenceAnim) { // +0x6C4
 		case Sequence::Walk:
 		case Sequence::Fly:
@@ -787,7 +808,7 @@ void InfantryClass::Update()
 		// A missing locomotor is _com_issue_error (E_POINTER) in the
 		// executable (FIX InfantryNullLocomotor: nothing processed).
 		if (!Fixes::Enabled || Locomotor != nullptr) { // +0x674
-			Locomotor->Process(); // ILocomotion slot 16
+			Held(Locomotor)->Process(); // ILocomotion slot 16
 		}
 		if (!IsAlive) { // +0x90
 			return;

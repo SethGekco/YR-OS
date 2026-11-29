@@ -241,5 +241,16 @@ public:
 	// before is not freed.
 	static void Construct();
 
+	// (?) What the executable's deleting destructor does (slot 0 of the
+	// vtable 0x7E3A80): the vtable stored back, the game font
+	// (BitFont::Instance) deleted when there is one (its slot 0 with 1) and
+	// BitFont::Instance nulled when it still holds that font (BitFont's
+	// destructor leaves it alone, so always); then, with bit 0 of `flags`, the
+	// printer itself freed (operator delete). The answer is `this`. The
+	// plain destructor (0x434B10, not in the ledger, nothing calls it) has
+	// the same body without the free. No caller in the executable: the
+	// printer made at start-up is never deleted. Named by behavior.
+	BitText * Destroy(unsigned flags);
+
 	static BitText Instance; // 0x89C4B8
 };

@@ -38,9 +38,17 @@ namespace Game {
 
 bool EnableMPSyncDebug = false;
 int FrameRandom = 0;
+// gamemd 0x646E10 Game::SyncLog initializer (?)
 SyncLogFrame SyncLog[256] = {};
 
 } // namespace Game
+
+SyncLogFrame::~SyncLogFrame()
+{
+	if (Buffer != nullptr) {
+		::operator delete(Buffer); // 0x7C8B3D
+	}
+}
 
 namespace {
 
@@ -185,7 +193,7 @@ void Game::LogFrameCRC(int slot)
 	}
 	if (frame.Buffer == nullptr) {
 		// The first frame of this slot allocates the size the slot holds
-		// (0 until it has grown once).
+		// (128 KB from the start-up, 0x646E10, until it is grown).
 		frame.Buffer = static_cast<unsigned char *>(::operator new(frame.BufferSize)); // 0x7C8E17
 	}
 	unsigned const needed = static_cast<unsigned>(objects * 0x28 + technos * 0x68);

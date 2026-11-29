@@ -286,6 +286,9 @@ int RawFileClass::Seek(int offset, FileSeekMode mode)
 	return position;
 }
 
+// gamemd 0x65D320 RawFileClass::RawSeek(int, FileSeekMode) (?)
+// (?) no caller in the executable, which has this body in line in the
+// other seeks.
 int RawFileClass::RawSeek(int offset, FileSeekMode mode)
 {
 	if (!HasHandle()) {

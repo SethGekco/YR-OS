@@ -24,6 +24,12 @@ public:
 	// constructor (0x6A4E60) runs it.
 	PowerClass();
 
+	// The layer taken down: PowerClass has no body of its own, its
+	// deleting form (0x6404B0, slot 4 of the vtable 0x7EFF54) runs the
+	// radar layer's destructor (RadarClass::~RadarClass, 0x652C00) and
+	// frees the object for bit 0 of its flag.
+	~PowerClass();
+
 	// The map's tip for gadget `id` as PowerClass has it (slot 33, +0x84;
 	// YRpp's name, a virtual of DisplayClass there): for the power bar
 	// (999) TXT_POWER_DRAIN filled with the player's PowerOutput and

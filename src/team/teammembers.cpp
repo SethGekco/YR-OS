@@ -370,8 +370,9 @@ long TeamClass::Load(IStream * stream)
 		return result;
 	}
 	// The no-init constructors run in place here (AbstractClass's 0x4101C0
-	// and 0x426620, `mov eax, ecx`) and the vtables are stored again: the
-	// language's part.
+	// and the timer's) and the vtables are stored again: the language's
+	// part.
+	SuspendTimer.ConstructNoInit(); // 0x426620; +0x64
 	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
 	swizzle.Swizzle(reinterpret_cast<void **>(&Type));          // +0x24
 	swizzle.Swizzle(reinterpret_cast<void **>(&CurrentScript)); // +0x28

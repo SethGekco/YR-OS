@@ -472,6 +472,37 @@ int Game::Unhandled_Exception_Filter(void const * pointers)
 	return Exceptions::Exception_Handler(exception->Record->Code, exception); // a jump to 0x4C8FE0
 }
 
+// gamemd 0x6BE068 Game::WinMain_Exception_Filter(EXCEPTION_POINTERS *) (?)
+int Game::WinMain_Exception_Filter(void const * pointers)
+{
+	// The pointers from the frame (-0x14), the code from their record.
+	auto const exception = static_cast<Exceptions::Pointers32 const *>(pointers);
+	return Exceptions::Exception_Handler(exception->Record->Code, exception); // a jump to 0x4C8FE0
+}
+
+// gamemd 0x6BE075 Game::WinMain_Exception_Handler() (?)
+int Game::WinMain_Exception_Handler()
+{
+	// The stack put back from the frame (-0x18), the try level -1.
+	Platform::Set_Unhandled_Exception_Filter(&Game::Unhandled_Exception_Filter); // 0x7E1144; 0x6BB990
+	if (!Fixes::Enabled || WWMouseClass::Instance != nullptr) { // (FIX StartupNoMouse, see WinMain)
+		WWMouseClass::Instance->HideCursor(); // slot 3
+	}
+	if (!Fixes::Enabled || DSurface::Hidden != nullptr) { // (FIX ShutdownNoHidden, see WinMain)
+		DSurface::Hidden->Fill(0); // slot 6
+	}
+	DisplayClass::UpdatePrimarySurface(true, DSurface::Hidden, nullptr); // 0x4F4780
+	Game::ShutdownState = 1; // 0xA8EDD8
+	ThemeClass::Instance.Clear(); // 0x720770 on 0xA83D10
+	::Audio::ShutDown(); // 0x406D40
+	Platform_PostMessage(Game::hWnd, 2, 0, 0); // 0x7E14AC; WM_DESTROY
+	do {
+		Message_Pump(); // 0x5D4D50
+	} while (Game::ShutdownState == 1);
+	Free_Start_Up(); // 0x6BE0EB
+	return 0;
+}
+
 // (Game::Main_Game 0x48CCC0 is converted in game/maingame.cpp; wave 23b.)
 
 // (0x6BB390 and 0x777C30 had forwarders here; converted in wave 23b by the
@@ -607,7 +638,7 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 		WideChar text[0x200];
 		Format_Wide(text, 0x200, Text("TXT_CRITICALLY_LOW", 0x78B), 0); // 0x840DF8
 		if (Game::Wide_Message_Box(nullptr, text, Text("TXT_SHORT_TITLE", 0x78C), 0x24) == 7) { // MB_YESNO | MB_ICONQUESTION; IDNO
-			Platform_OleUninitialize(); // 0x7E15D0, before any OleInitialize
+			Platform_OleUninitialize(); // 0x7E15D0, before WinMain's OleInitialize (the start-up's, OleStartup 0x77B8A0, is closed)
 			return 1;
 		}
 	}

@@ -86,6 +86,58 @@ void StripClass::Construct()
 	}
 }
 
+// gamemd 0x6A4E60 SidebarClass::SidebarClass()
+SidebarClass::SidebarClass()
+	: PowerClass() // 0x63F6B0
+{
+	// The strips' members, in line: each one's progress stage (the
+	// stage's constructor, 0x6AC870's body: its clock word not written)
+	// and its 75 cameos through Runtime::ConstructArray (0x4068F0, 75 of
+	// 0x34 bytes, BuildType's constructor 0x6AC7C0).
+	for (StripClass & strip : Tabs) { // +0x1544, 4 of 0xF94 bytes
+		strip.Progress.Value = 0;                                // +0x00
+		strip.Progress.HasChanged = false;                       // +0x04
+		strip.Progress.Timer.StartTime = Unsorted::CurrentFrame; // +0x08; 0xA8ED84
+		strip.Progress.Timer.TimeLeft = 0;                       // +0x10
+		strip.Progress.Rate = 0;                                 // +0x14
+		strip.Progress.Step = 1;                                 // +0x18
+		for (BuildType & cameo : strip.Cameos) { // +0x58
+			cameo.Construct();
+		}
+	}
+	ActiveTabIndex = 0;                     // +0x539C
+	unknown_53A0 = 0;                       // +0x53A0
+	HideObjectNameInTooltip = false;        // +0x53A4
+	IsSidebarActive = false;                // +0x53A5
+	SidebarNeedsRedraw = true;              // +0x53A6
+	unknown_bool_53A8 = false;              // +0x53A8
+	unknown_bool_5514 = false;              // +0x5514
+	unknown_bool_5515 = false;              // +0x5515
+	// The words not stored (+0x5394, +0x5398, +0x53A7, the diplomacy
+	// table +0x53AC .. +0x550C, +0x5510) keep what the memory held: the
+	// member defaults here (0), what the one map object (0x87F7E8, in the
+	// executable's zeroed data) holds when it is built. Then the vtable
+	// (0x7F3058).
+	for (StripClass & strip : Tabs) {
+		// StripClass's constructor (0x6A80A0) in place, behind the
+		// placement new's test of the strip's address (never null); its
+		// one argument (a stack byte's address) is not read.
+		strip.Construct();
+	}
+}
+
+// gamemd 0x6AC7F0 SidebarClass::~SidebarClass() (deleting)
+SidebarClass::~SidebarClass()
+{
+	// The deleting form destroys each strip's cameos, the last strip
+	// first (Runtime::DestroyArray 0x40AFD0 with BuildType's destructor
+	// 0x40D260, a bare `ret`: nothing done), runs the radar layer's
+	// destructor (0x652C00; PowerClass has no body) and frees the object
+	// (0x7C8B3D) for bit 0 of its flag: `delete` of a SidebarClass here.
+	// The members' own (empty) destructors and the bases' run after this
+	// empty body.
+}
+
 // gamemd 0x6ABAC0 StripClass::HasCameos() const (?)
 bool StripClass::HasCameos() const
 {
@@ -274,6 +326,11 @@ WideChar SidebarClass::TooltipBuffer[0x42] = {};    // 0xB07BC4
 WideChar SidebarClass::DisabledTipBuffer[0x100] = {}; // 0xB079B0
 bool StripClass::HideName = false;                  // 0x884B8C
 
+// gamemd 0x6A4DC0 SelectClass::Buttons initializer (?)
+// The 240 buttons built in a loop (SelectClass's constructor in line: the
+// ControlClass constructor 0x48E520 with (0, 0, 0, 0x3C, 0x30, 0x19,
+// false), Strip and Slot null, the vtable 0x7F2FCC) and their exit
+// routine (0x6A4E10, the destructors) registered with atexit.
 SelectClass SelectClass::Buttons[240]; // 0xB07E80
 
 namespace {
@@ -2079,6 +2136,13 @@ void TabClass::Draw(bool full)
 #include "runtime/systemtimer.h"
 
 int TabDataClass::LastUpdateFrame = 0; // 0x89F95C
+
+// gamemd 0x4E7E90 Unsorted::SpareTabData initializer (?)
+TabDataClass Unsorted::SpareTabData = [] {
+	TabDataClass data;
+	data.Clear(); // 0x4A2350
+	return data;
+}();
 
 // gamemd 0x4A2600 TabDataClass::Update(bool) (?)
 void TabDataClass::Update(bool force)

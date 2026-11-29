@@ -43,7 +43,8 @@ struct ToolTipIndexClass
 	};
 
 	ToolTipIndexClass() = default;
-	// Frees the table (inlined in the manager's destructor 0x724C10).
+	// Frees the table (inlined in the manager's destructor 0x7240B0, where
+	// the fields are zeroed after it: IndexClass::Clear).
 	~ToolTipIndexClass();
 	ToolTipIndexClass(ToolTipIndexClass const &) = delete;
 	ToolTipIndexClass & operator=(ToolTipIndexClass const &) = delete;
@@ -79,10 +80,9 @@ struct ToolTipIndexClass
 // 0x724AB0, 0x724B80, 0x724BB0, 0x724BD0), and Add 0x724580, Remove
 // 0x724730, Find 0x7248C0, the constructor 0x724000, SetState 0x7241A0 and
 // ProcessMessage 0x724200 (the window timer and cursor through
-// platform/wintimer.h). MERGE: the destructor (0x724C10 over 0x7240B0)
-// frees every tip in ToolTips, where tests keep tips of their own there; the
-// implicit destructor here frees the index table but not the tips Add made:
-// Remove each one first.
+// platform/wintimer.h), and the destructor 0x7240B0 (deleting 0x724C10,
+// since wave 25a), which frees every tip in ToolTips: a test that puts a
+// tip of its own there takes it out first.
 class ToolTipManager
 {
 public:
@@ -110,7 +110,13 @@ public:
 	// CurrentMousePosition and CurrentToolTipData are left alone.
 	explicit ToolTipManager(void * window);
 
-	virtual ~ToolTipManager() = default;
+	// Slot 0 (0x7240B0, deleting 0x724C10): the window timer stopped
+	// (KillTimer(hWnd, TimerID), whether it runs or not); a current tip
+	// taken away through slot 2 (the class's own MarkToRedraw by then, also
+	// in a derived manager); the index table freed and zeroed; every
+	// non-null tip in ToolTips freed and ToolTips emptied (slot 3); then
+	// the index's and ToolTips' own destructors.
+	virtual ~ToolTipManager();
 
 	// Switches the tips on or off; nothing when already so. Switching off
 	// stops the window timer and takes a tip on screen away (slot 2). The

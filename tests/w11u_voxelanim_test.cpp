@@ -267,20 +267,46 @@ void Test()
 	Check("end high over water: no splash", AnimClass::Array.Count == anims + 3 && !above->IsAlive);
 	cell.Land = LandType::Clear;
 
-	// A meteor on land throws two draws of 0..SpawnCount pieces of Spawns
-	// (none are made while VoxelAnimClass is abstract).
+	// A meteor on land throws two draws of 0..SpawnCount, the sum the
+	// number of pieces of Spawns made at the impact, each with its
+	// constructor's four draws (a piece that is not a meteor) and
+	// BounceClass::Initialize's three for the spin's axis. The spawn
+	// type flies at most 15 leptons a frame across (the executable divides
+	// by twice that: 0 there is a fault, not run here) and plays no sound.
 	static TestPieceType spawn;
+	spawn.MaxXYVel = 15.0;
+	spawn.MinZVel = 3.5;
+	spawn.MaxZVel = 5.0;
+	spawn.StartSound = -1;
 	type.IsMeteor = true;
 	type.Spawns = &spawn;
 	type.SpawnCount = 3;
 	world.Scenario.Random = Randomizer(5u);
 	Randomizer twin(5u);
-	twin.RandomRanged(0, 3);
-	twin.RandomRanged(0, 3);
+	int const first = twin.RandomRanged(0, 3);
+	int const spawned = twin.RandomRanged(0, 3) + first;
+	for (int piece = 0; piece < spawned; ++piece) {
+		for (int draw = 0; draw < 4; ++draw) {
+			(void)twin.Random();
+		}
+		for (int draw = 0; draw < 3; ++draw) {
+			(void)twin.RandomRanged(-0xFFFF, 0xFFFF); // BounceClass::Initialize's axis
+		}
+	}
 	TestPiece * const crater = MakePiece(type, here, 1);
+	int const withCrater = VoxelAnimClass::Array.Count;
 	crater->Update();
-	Check("meteor: two draws for the spawns, then gone", world.Scenario.Random.Random() == twin.Random()
-		&& !crater->IsAlive);
+	Check("meteor: two draws for the spawns and seven for each piece, then gone",
+		world.Scenario.Random.Random() == twin.Random() && !crater->IsAlive);
+	bool spawnsRight = spawned > 0;
+	for (int i = withCrater; i < VoxelAnimClass::Array.Count; ++i) {
+		spawnsRight = spawnsRight && VoxelAnimClass::Array.Items[i]->Type == &spawn
+			&& VoxelAnimClass::Array.Items[i]->OwnerHouse == nullptr;
+	}
+	Check("meteor: the spawned pieces", VoxelAnimClass::Array.Count - withCrater == spawned && spawnsRight);
+	while (VoxelAnimClass::Array.Count > withCrater) {
+		delete VoxelAnimClass::Array.Items[VoxelAnimClass::Array.Count - 1];
+	}
 	// A low IsTiberium meteor tries the eight cells around (none outside
 	// the usable map takes ore) and redraws nothing; it goes.
 	type.IsTiberium = true;

@@ -33,6 +33,31 @@ RadarClass::RadarClass()
 	// constructor (0x405BE0), run here as the member's.
 }
 
+// gamemd 0x6587A0 RadarClass::~RadarClass() (deleting)
+// gamemd 0x652C00 RadarClass::~RadarClass()
+RadarClass::~RadarClass()
+{
+	// The deleting form (0x6587A0, slot 4 of the vtable 0x7F0344) is this
+	// body in line followed by the free (0x7C8B3D) when bit 0 of its flag
+	// is set: `delete` of a RadarClass here. The vtable (0x7F0344) is
+	// stored first.
+	//
+	// Modelling: the executable runs the sound handle's destructor
+	// (+0x14C0, AudioController::~AudioController 0x405C00) before
+	// FreePictures; here it is the member's own destructor and runs after
+	// this body. The two touch nothing of each other's (the sound event
+	// and its channel against the surfaces and buffers), so the order is
+	// not seen.
+	FreePictures(); // 0x655A90
+	// Then the members, as the executable destroys them (in line there):
+	// FoundationTypePixels[21] .. [0] (+0x1470 down to +0x1278, 0x18
+	// apart: the vtable 0x7EEB74, the block freed when the vector owns
+	// it, Capacity and IsAllocated cleared), the queued pixels
+	// (unknown_points_125C, the same) and the queued cells
+	// (unknown_cells_1224, VectorClass<CellStruct>'s vtable 0x7E38D0, the
+	// same); the base's destructor (MapClass::~MapClass, 0x5652C0) last.
+}
+
 
 // gamemd 0x6562D0 RadarClass::RefreshCrd(Point2D*)
 void RadarClass::RefreshCrd(Point2D const * point)

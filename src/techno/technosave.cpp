@@ -104,9 +104,7 @@ long TechnoClass::Save(IStream * stream, int clearDirty)
 // gamemd 0x6F4300 TechnoClass::TechnoClass(NoInit)
 void TechnoClass::ConstructNoInit()
 {
-	// The radio part's no-init constructor (0x65A7E0) is ObjectClass's
-	// (0x5F3B50) and the vtables of the object and its link vector: the
-	// language's part, nothing to do here.
+	RadioClass::ConstructNoInit(); // 0x65A7E0
 	int const now = Unsorted::CurrentFrame; // 0xA8ED84, read again before each timer
 	// Each timer started at the frame with nothing left; the clock word
 	// (+0x04) is kept.
@@ -120,8 +118,7 @@ void TechnoClass::ConstructNoInit()
 	CloakProgress.Timer.TimeLeft = 0;   // +0x234
 	CloakProgress.Rate = 0;             // +0x238
 	CloakProgress.Step = 1;             // +0x23C
-	// The no-init constructor 0x426620 over +0x358 (inside UnloadTimer)
-	// only answers its object.
+	UnloadTimer.ActionTimer.ConstructNoInit(); // 0x426620; +0x358
 	// Both recoils: travel 2 pixels over 1 frame, held 1, back over 1;
 	// moved nothing, inactive. TravelPerFrame and TravelFramesLeft keep the
 	// loaded words.

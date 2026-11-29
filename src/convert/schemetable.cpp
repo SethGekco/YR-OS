@@ -482,6 +482,14 @@ bool Entries_Equal(SchemeEntry const & left, SchemeEntry const & right)
 	}
 }
 
+// The entries' != (0x4F4D90): the == above (0x4F4D80, which never returns
+// in the default build), negated.
+// gamemd 0x4F4D90 HashObject<HashString, SchemeNode *>::operator!=(HashObject<HashString, SchemeNode *> const &) const (?)
+bool Entries_Differ(SchemeEntry const & left, SchemeEntry const & right)
+{
+	return !Entries_Equal(left, right); // 0x4F4D80
+}
+
 } // namespace
 
 // gamemd 0x6288A0 VectorClass<HashObject<HashString, SchemeNode *>>::operator==(VectorClass<HashObject<HashString, SchemeNode *>> const &) const
@@ -492,7 +500,7 @@ bool VectorClass<SchemeEntry>::operator==(VectorClass<SchemeEntry> const & other
 		return false;
 	}
 	for (int i = 0; i < Capacity; ++i) {
-		if (!Entries_Equal(Items[i], other.Items[i])) { // 0x4F4D90
+		if (Entries_Differ(Items[i], other.Items[i])) { // 0x4F4D90
 			return false;
 		}
 	}

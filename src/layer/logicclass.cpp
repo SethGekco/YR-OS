@@ -32,6 +32,7 @@
 #include "trigger/tagclass.h"
 #include "types/tiberiumclass.h"
 
+// gamemd 0x40CB80 LogicClass::Instance initializer (?)
 LogicClass LogicClass::Instance;
 
 DynamicVectorClass<TagClass *> & LogicClass::LogicTags = InitialValues::g_8b40c8;

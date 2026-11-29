@@ -13,8 +13,6 @@ class SessionClass;
 class Wstring;
 class WideWstring;
 
-class PCX;
-
 namespace Seam {
 
 // (?) NetShare's message box (0x5E2CD0, 364 bytes, a __fastcall: `text`
@@ -72,29 +70,18 @@ bool View_Html_External(char const * url);
 // (0x78DB70 Create_Game_Proc was a seam here; converted in wave 23b,
 // WOL::Create_Game_Proc in wol/setupprocs.h, which Create_Game runs.)
 
-// (?) The host's game setup dialog's procedure (0x78F7F0, a __stdcall
-// DLGPROC outside the ledger, not converted). WOL::Create_Game (0x789B60)
-// opens the dialog 0xC2 with it. Wave 23w (fork C2). Named by behavior.
-std::intptr_t Host_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+// (0x78F7F0 Host_Setup_Proc was a seam here; converted in wave 25a,
+// WOL::Host_Setup_Proc in wol/setupprocs.h, which WOL::Create_Game opens
+// dialog 0xC2 with.)
 
-// (?) A picture cached from a BMP held in memory (PCX's 0x6B9740, 1,460
-// bytes, a __thiscall: `bitmap` and its `size`, the name `name`, the
-// mode as ForceLoadFile's; the chat sink's OnConnection hands it each
-// game type's icon). Not convertible yet (its callee 0x6BAEF0 is not
-// converted). Wave 24w (fork S). Named by behavior.
-int PCX_Load_Bitmap(PCX * self, char const * name, unsigned char * bitmap, int size, int mode);
+// (0x6B9740 PCX::Load_Bitmap was a seam here; converted in wave 25a by
+// the foundation pass, ui/pcxbitmap.cpp, which the chat sink's
+// OnConnection calls for each game type's icon.)
 
-// (?) The page reply dialog's procedure (0x79DB50, a __stdcall DLGPROC
-// outside the ledger, not converted). The chat sink's OnPaged (0x7A9200)
-// and OnPagedUnicode (0x7A9550) open the dialog 0x11E with it when no
-// dialog on the stack has a chat output (control 0x53F). Wave 24w
-// (fork S). Named by behavior.
-std::intptr_t Page_Reply_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
-
-// (?) The buddy list dialog's procedure (0x79E520, a __stdcall DLGPROC
-// outside the ledger, not converted, about 3 KB). WOL::Buddy_List_Screen
-// (0x79F140) begins the dialog 0x116 with it (a SimpleWonlineDialogControl
-// as its value). Wave 24w. Named by behavior.
-std::intptr_t Buddy_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+// (0x79DB50 Page_Reply_Proc and 0x79E520 Buddy_List_Proc were seams here;
+// converted in wave 25a: WOL::Page_Reply_Proc in wol/sinkpages.h, which
+// the chat sink's OnPaged and OnPagedUnicode open dialog 0x11E with, and
+// WOL::Buddy_List_Proc in wol/buddylistscreen.h, which Buddy_List_Screen
+// begins dialog 0x116 with.)
 
 } // namespace Seam

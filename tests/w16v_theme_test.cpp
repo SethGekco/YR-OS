@@ -471,8 +471,9 @@ void TestINI()
 	full.Init(ini);
 	Check("init: a full list keeps its themes", full.Themes_Count == 1 && full.Themes_Items == one);
 
+	// Clear empties the list and keeps its storage; the destructor (the
+	// exit routine's work) frees it.
 	theme.Clear();
-	::operator delete(theme.Themes_Items);
 	Audio::Device = savedDevice;
 }
 

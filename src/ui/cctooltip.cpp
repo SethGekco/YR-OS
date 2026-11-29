@@ -12,6 +12,9 @@
 ColorStruct CCToolTip::ToolTipTextColor = {}; // 0xB0FA1C
 bool CCToolTip::SidebarDirty = false;         // 0x884B8E
 
+// gamemd 0x7784A0 CCToolTip::~CCToolTip() (deleting)
+CCToolTip::~CCToolTip() = default;
+
 // gamemd 0x478BA0 CCToolTip::Update(ToolTipManagerData&)
 bool CCToolTip::Update(ToolTipManagerData & from)
 {

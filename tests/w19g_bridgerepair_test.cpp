@@ -276,13 +276,18 @@ void TestRelink()
 	map.RelinkSubzonesAcross(&link);
 	Check("relink: twice, twice listed", list(0, 10, {11, 11}) && list(2, 15, {14, 14}) && list(1, 12, {13, 13}));
 
-	// A first cell that is no bridge tile: the side cells are all the
-	// zero cell, whose subzone (9) meets itself twice over.
-	At(5, 6).IsoTileTypeIndex = 0xFFFF;
-	prepare({});
-	map.RelinkSubzonesAcross(&link);
-	Check("relink: no bridge tile: the ends", list(0, 10, {11}) && list(0, 11, {10}));
-	Check("relink: no bridge tile: the zero cell four times", list(1, 9, {9, 9, 9, 9}) && list(1, 12, {}) && list(1, 15, {}));
+	// A first cell that is no bridge tile: the executable leaves three of
+	// the side cells as its stack had them (garbage); FIX
+	// MapRelinkSidesUnset makes them all the zero cell, whose subzone (9)
+	// meets itself twice over.
+	if constexpr (Fixes::Enabled) {
+		At(5, 6).IsoTileTypeIndex = 0xFFFF;
+		prepare({});
+		map.RelinkSubzonesAcross(&link);
+		Check("relink: no bridge tile: the ends (fix)", list(0, 10, {11}) && list(0, 11, {10}));
+		Check("relink: no bridge tile: the zero cell four times (fix)", list(1, 9, {9, 9, 9, 9}) && list(1, 12, {})
+			&& list(1, 15, {}));
+	}
 
 	// A wood bridge along Y (tile 3 of the set: the side cells are to the
 	// east and the west).

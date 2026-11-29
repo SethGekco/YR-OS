@@ -238,7 +238,9 @@ public:
 	// in the executable. Named by behavior (mapseed/mapseedcliffs.cpp).
 	void MakeCliffRegions();
 	// (?) The map made ready for the generator (0x599650): its size from
-	// Width, Height and NumPlayers (unknown_180, unknown_184), an INI of
+	// Width, Height and NumPlayers (unknown_180, unknown_184; a count
+	// outside 2 to 8 reads around the size tables: FIX MapSeedPlayersRow,
+	// see InitMap), an INI of
 	// the map's [Map] and [Lighting] keys, and then either (not `preview`)
 	// the scenario read from that INI or (`preview`) the world cleared and
 	// set up by hand: the theater's types, the empty map, the houses, the

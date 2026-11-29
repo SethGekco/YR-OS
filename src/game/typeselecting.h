@@ -115,6 +115,12 @@ bool IsTechno(ObjectClass const * object);
 // EDX). Named by behavior.
 bool IsOfNamedTypes(TechnoClass * techno, DynamicVectorClass<char const *> const & names);
 
+// (?) Whether `object`'s type (slot 34, asked first) has the ID `id`
+// (strcmp: case counts) while the object may be selected now (slot 79):
+// false for a null `id`. A __fastcall (`object` in ECX, `id` in EDX). No
+// caller in the executable. Named by behavior.
+bool IsSelectableNamed(ObjectClass * object, char const * id);
+
 // (?) The type IDs of the selected objects (ObjectClass::CurrentObjects,
 // its count read once), each once (compared as strings), in a new list the
 // caller deletes: for each object its type's (slot 34) ID unless listed

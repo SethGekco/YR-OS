@@ -9,8 +9,9 @@
 namespace WOL {
 
 // (?) A timer of the system clock (0xB76478, 0xC bytes) the chat sink
-// restarts: OnGameStart with no time left, OnPaged with 300 ticks. The
-// executable reads it nowhere by its address. Named by behavior.
+// restarts: OnGameStart with no time left, OnPaged with 300 ticks.
+// Find_Page_Proc's start message reads it (with time left, the last
+// pager's name is filled in) and spends it. Named by behavior.
 extern CDTimerClass PagedTimer; // 0xB76478
 
 } // namespace WOL

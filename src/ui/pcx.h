@@ -56,6 +56,40 @@ public:
 	// remapped to its palette's red bytes. Named by behavior.
 	bool LoadRemappedFile(char const * name);
 
+	// (?) A picture cached from an 8-bit BMP file held in memory at
+	// `bitmap` (`size` is not read): its BITMAPINFO copied into a block
+	// with room for 1 << biBitCount colours (biClrUsed of them copied, see
+	// FIX PcxBitmapColourTable), 256 of that block's colours packed with
+	// the Drawing shifts, the pixels after the colour table (bfSize -
+	// bfOffBits bytes) copied out, and a new surface of biWidth x
+	// biHeight with `mode` bytes a pixel (BSurface, inline) filled bottom
+	// row first: with `mode` 2 each pixel its packed colour, otherwise the
+	// index itself, two bytes a pixel either way (see FIX
+	// PcxBitmapNarrowSurface). The file's rows are taken (biWidth & ~3) +
+	// 4 bytes apart (quirk kept: 4 more than the file's for a width that
+	// is a multiple of 4; FIX PcxBitmapStride). `mode` 1 gives the entry
+	// the colour table's first 768 bytes as its palette (B, G, R, 0 quads,
+	// quirk kept); any other mode leaves the palette as the stack held it
+	// (FIX PcxBitmapPaletteZeroed). The picture is cached under the name
+	// in lower case as ForceLoadFile does (one cached before taken out and
+	// its surface deleted, the new entry at the head of its bucket). True.
+	// The chat sink's OnConnection hands it each game type's icon (mode
+	// 2). Named by behavior.
+	bool Load_Bitmap(char const * name, unsigned char const * bitmap, int size, int mode);
+
+	// (?) Fills `rect` of `dest` with `source` repeated: the source's
+	// pixel for the rectangle's pixel (column, row) is ((x + offsetX +
+	// column) % width, (y + offsetY + row) % height) of the source's
+	// rectangle (slot 30), where the offsets centre a smaller rectangle on
+	// the source (half the difference of the sizes, toward zero, 0 when
+	// the rectangle is not smaller); two bytes a pixel along each
+	// surface's pitch, both locked (slot 23) and unlocked (slot 24) around
+	// it. False when either lock fails (`dest` unlocked again when only
+	// the source's does). Reads nothing of `this`; `dest`'s rectangle is
+	// asked (slot 30) and not used. Unchecked (see FIX PcxTileBounds).
+	// Nothing in the executable calls it. Named by behavior.
+	bool TileToSurface(RectangleStruct const * rect, Surface * dest, Surface * source, int x, int y);
+
 	// (?) Pictures halved (Dictionary::Shrink) when its table is above
 	// MinTableSize and KeepSize is clear; nothing otherwise. The
 	// executable's out-of-line Shrink of the pictures' dictionary, a

@@ -225,6 +225,42 @@ void LegacyScoreClass::Draw_Bar_Graph(int first, int second, int xOffset)
 	Delay(20);
 }
 
+int LegacyScoreClass::LastCursorX = 0; // 0xB05588
+int LegacyScoreClass::CursorShown = 0; // 0xB05560
+
+// gamemd 0x68FFE0 LegacyScoreClass::Blink_Cursor(int, int) (?)
+// (?) no caller in the executable.
+void LegacyScoreClass::Blink_Cursor(int x, int y)
+{
+	// A static timer (guard bit 0 of 0xB054F0, its exit routine 0x690150 a
+	// bare return): started on the system clock with no time left, the
+	// clock word (0xB0552C) not written.
+	static CDTimerClass timer{static_cast<int>(SystemTimer::GetTime()), 0, 0}; // 0xB05528; 0x6C8C40
+	int const line = y + 0xE;
+	if (x != LastCursorX) {
+		RectangleStruct const old{LastCursorX, line, 0xB, 1};
+		DSurface::Hidden->CopyFromPart(&old, DSurface::Alternate, &old, false, true); // slot 2
+		LastCursorX = x;
+	}
+	if (CursorShown != 0) {
+		Point2D const start{x, line};
+		Point2D const end{x + 10, line};
+		DSurface::Hidden->DrawLine(&start, &end, static_cast<unsigned>(unknown_18)); // slot 12; +0x18
+	} else {
+		RectangleStruct const place{x, line, 0xB, 1};
+		DSurface::Hidden->CopyFromPart(&place, Work, &place, false, true); // +0x08
+	}
+	if (timer.GetSystemTimeLeft() != 0) { // in line
+		return;
+	}
+	CursorShown ^= 1;
+	// Modelling: the executable assigns a new timer made on the stack, its
+	// clock word (which nothing reads) included: that word is y + 14 when
+	// the line was drawn, else what the stack held; the port keeps it.
+	timer.StartTime = static_cast<int>(SystemTimer::GetTime());
+	timer.TimeLeft = 5;
+}
+
 // gamemd 0x690160 LegacyScoreClass::Delay(int) (?)
 void LegacyScoreClass::Delay(int ticks)
 {

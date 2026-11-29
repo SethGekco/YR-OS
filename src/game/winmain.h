@@ -140,6 +140,24 @@ int Wide_Message_Box(void * window, WideChar const * text, WideChar const * capt
 // by behavior.
 int Unhandled_Exception_Filter(void const * pointers);
 
+// (?) The filter of WinMain's exception frame around Main_Game (0x6BE068):
+// Exceptions::Exception_Handler with the exception's code and the
+// pointers (GetExceptionInformation; a jump to 0x4C8FE0). Modelling: the
+// host has no structured exceptions, so WinMain calls Main_Game plainly
+// and nothing calls this. Named by behavior.
+int WinMain_Exception_Filter(void const * pointers);
+
+// (?) The handler of the same frame (0x6BE075): the stack put back, then
+// what WinMain does after the game, unchecked as there: the unhandled
+// exception filter set (Unhandled_Exception_Filter), the mouse hidden
+// (slot 3), the hidden surface filled with 0 (slot 6) and shown
+// (DisplayClass::UpdatePrimarySurface), ShutdownState 1, the music
+// cleared, the sound shut down, WM_DESTROY posted to the game window and
+// the messages pumped while ShutdownState stays 1; then the shared
+// shutdown (0x6BE0EB) and WinMain's answer 0. Modelling: as for the
+// filter, nothing calls it on the host. Named by behavior.
+int WinMain_Exception_Handler();
+
 } // namespace Game
 
 // (?) The COM smart pointer WinMain holds its DLL check's object in (a

@@ -1873,6 +1873,26 @@ extern int ScaleBaseHeight;  // 0xB72F58
 extern int ScaleTargetWidth;  // 0x849DE0
 extern int ScaleTargetHeight; // 0x849DE4
 
+// (?) A growable list of 0x90-byte records at 0xB72F38 (a name of up to
+// 0x80 bytes, three words compared with it, and what 0x7760B0 made for
+// them): its count, its capacity and its block, the capacity doubled (10
+// at least) when full. Its initializer (0x775D70) clears the three words;
+// its exit routine (0x775D90, not a ledger function) clears the count and
+// frees the block. The code that searches and fills it (0x775DB0 on) has
+// no caller in the executable and is not in the ledger: not converted.
+// Named by behavior.
+struct RecordList
+{
+	RecordList();
+	~RecordList();
+
+	static RecordList Instance; // 0xB72F38
+
+	int Count;    // +0x00
+	int Capacity; // +0x04
+	void * Items; // +0x08  0x90 bytes a record
+};
+
 // (?) The art behind the shell screens out of game, named by behavior
 // after the files their loaders read: FSBKGDSM or FSBKGDLG.SHP with
 // FSBKGDLG.PAL's convert (0x72D9A0, LoadFSArt), the multiplayer

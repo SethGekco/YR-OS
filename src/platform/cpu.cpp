@@ -162,6 +162,24 @@ unsigned ReadTimeStamp(unsigned * high)
 	return static_cast<unsigned>(stamp);
 }
 
+// gamemd 0x7C6072 CPU::Processor_Level() (?)
+// From the disassembly (PUSHF / POPF); named by behavior. Nothing in the
+// executable calls it.
+unsigned short Processor_Level()
+{
+	unsigned short level = 0; // [ebp-2]
+	// Each test flips its bit with the bit before it left flipped; the
+	// flags pushed first are put back at the end (POPF), which the shim's
+	// own test does each time.
+	if (Platform::Processor.FlippableFlags(0x40000) != 0) {
+		level = 1;
+		if (Platform::Processor.FlippableFlags(0x200000) != 0) {
+			level = 2;
+		}
+	}
+	return level; // `sub %eax, %eax`, then AX
+}
+
 // gamemd 0x5CAFC0 CPU::Speed() (?)
 int Speed()
 {

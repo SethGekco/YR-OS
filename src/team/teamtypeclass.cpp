@@ -236,6 +236,13 @@ template int VectorClass<TeamTypeClass const *>::FindItemIndex(TeamTypeClass con
 template int VectorClass<TeamTypeClass const *>::GetItemIndex(TeamTypeClass const * const *) const;
 // gamemd 0x50E6F0 VectorClass<TeamTypeClass const *>::GetItem(int) const
 template TeamTypeClass const * VectorClass<TeamTypeClass const *>::GetItem(int) const;
+// SuggestedTeams' own (0x6F0AB0): its list built empty, and its result
+// copied (VectorClass's part in line, then this assignment, then Count and
+// CapacityIncrement).
+// gamemd 0x6F2230 DynamicVectorClass<TeamTypeClass const *>::DynamicVectorClass(int, TeamTypeClass const * *) (as 0x477DB0)
+template DynamicVectorClass<TeamTypeClass const *>::DynamicVectorClass(int, TeamTypeClass const * *);
+// gamemd 0x6F2780 VectorClass<TeamTypeClass const *>::operator=(VectorClass<TeamTypeClass const *> const &) (as 0x478720)
+template VectorClass<TeamTypeClass const *> & VectorClass<TeamTypeClass const *>::operator=(VectorClass<TeamTypeClass const *> const &);
 
 // gamemd 0x6F2070 TeamTypeClass::GetHouse()
 HouseClass * TeamTypeClass::GetHouse() const

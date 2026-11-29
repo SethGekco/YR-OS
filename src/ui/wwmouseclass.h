@@ -6,17 +6,47 @@ struct SHPStruct;
 class ConvertClass;
 class Surface;
 
+// The cursor classes' base: the executable's class Mouse (its RTTI name;
+// vtable 0x7F7B78, 18 slots; YRpp does not declare it). Named MouseBase
+// here, since thirty tests name their own WWMouseClass stand-ins Mouse
+// outside an anonymous namespace. Slot 0 is its destructor (0x7BA300, the
+// deleting variant only: the vtable put back, the memory freed); slots 1
+// .. 17 are all 0x4C9150 (`xor eax, eax` / `ret`, the body converted as
+// AbstractClass::Size), answering 0, and WWMouseClass overrides every one.
+// Modelling: that body's plain `ret` would leave a thiscall's arguments on
+// the stack; nothing calls it through this vtable.
+class MouseBase
+{
+public:
+	virtual ~MouseBase();                                                // slot 0 (+0x00)
+	virtual void SetCursor(Point2D const *, SHPStruct *, int) {}         // slot 1 (+0x04)
+	virtual bool IsRefCountNegative() const { return false; }            // slot 2 (+0x08)
+	virtual void HideCursor() {}                                         // slot 3 (+0x0C)
+	virtual void ShowCursor() {}                                         // slot 4 (+0x10)
+	virtual void ReleaseMouse() {}                                       // slot 5 (+0x14)
+	virtual void CaptureMouse() {}                                       // slot 6 (+0x18)
+	virtual bool IsCaptured() const { return false; }                    // slot 7 (+0x1C)
+	virtual void func_20(RectangleStruct) {}                             // slot 8 (+0x20)
+	virtual void CallFunc10() {}                                         // slot 9 (+0x24)
+	virtual int GetRefCount() const { return 0; }                        // slot 10 (+0x28)
+	virtual int GetX() const { return 0; }                               // slot 11 (+0x2C)
+	virtual int GetY() const { return 0; }                               // slot 12 (+0x30)
+	virtual void GetCoords(Point2D *) const {}                           // slot 13 (+0x34)
+	virtual void SetCoords(Point2D) {}                                   // slot 14 (+0x38)
+	virtual void func_3C(Surface *, bool) {}                             // slot 15 (+0x3C)
+	virtual void func_40(Surface *, bool) {}                             // slot 16 (+0x40)
+	virtual void func_44(int *, int *) {}                                // slot 17 (+0x44)
+};
+
 // The mouse cursor: its position, image and capture state (YRpp
 // WWMouseClass.h; vtable 0x7F7B2C, 18 slots). The virtuals are declared in
-// vtable order. Not declared: slot 0's own body (0x7BA3A0, with the
-// destructor 0x7B88D0): not converted (it deletes the three kept
-// pictures, and the wave 10u and 14d tests keep stack surfaces there).
+// vtable order, each overriding MouseBase's.
 // The cursor is a software one while the game has the mouse
 // captured (Captured): the picture under it is kept in SavedBackground
 // and put back to erase it; otherwise the system's cursor shows. The
 // mutex the executable takes around the drawing (0xB78168) and the system
 // cursor are platform/mouse.h's.
-class WWMouseClass
+class WWMouseClass : public MouseBase
 {
 public:
 	// Not a game function: the fields' initial values (test doubles).
@@ -30,14 +60,18 @@ public:
 	// the system cursor is hidden once (ShowCursor(FALSE)).
 	WWMouseClass(Surface * surface, void * window);
 
-	virtual ~WWMouseClass() = default;                     // slot 0 (+0x00)
+	// Slot 0 (+0x00): under the mouse mutex the mouse stops being
+	// ActiveMouse (when it is); then the three kept pictures
+	// (SavedBackground, Buffer58, Buffer6C) are deleted and their pointers
+	// cleared.
+	~WWMouseClass() override;
 
 	// Slot 1 (+0x04; YRpp calls it Draw): makes frame `frame` of `image`
 	// the cursor, its hot spot at `hotSpot` within the frame. Nothing
 	// without an image. A mouse the game has not captured only keeps them;
 	// a captured one does it under the mutex, a shown cursor (slot 2)
 	// erased before (EraseCursor) and placed again after (PlaceCursor).
-	virtual void SetCursor(Point2D const * hotSpot, SHPStruct * image, int frame);
+	void SetCursor(Point2D const * hotSpot, SHPStruct * image, int frame) override;
 
 	// The mouse (YRpp: WWMouseClass::Instance); null until it is made.
 	static WWMouseClass * Instance; // 0x887640
@@ -47,54 +81,54 @@ public:
 	static WWMouseClass * ActiveMouse;
 
 	// Slot 2 (+0x08): whether more hides than shows have happened.
-	virtual bool IsRefCountNegative() const;
+	bool IsRefCountNegative() const override;
 
 	// Slot 3 (+0x0C): one more hide. On the first one (RefCount 0) the
 	// cursor goes away: a captured mouse has the picture under the cursor
 	// put back (EraseCursor), otherwise the system cursor is hidden until
 	// its display count is below zero. RefCount goes down by one.
-	virtual void HideCursor();
+	void HideCursor() override;
 
 	// Slot 4 (+0x10): one hide less; nothing while the cursor is not
 	// hidden (RefCount 0). When RefCount comes back to 0 the cursor shows
 	// again: a captured mouse draws the software cursor (PlaceCursor),
 	// otherwise the system cursor is shown until its display count is 0
 	// or more. A RefCount above 0 is set back to 0.
-	virtual void ShowCursor();
+	void ShowCursor() override;
 
 	// Slot 5 (+0x14): gives the mouse back to the system: nothing unless
 	// captured; Captured is cleared and, unless the cursor is hidden
 	// (slot 2), the software cursor is erased and the system cursor shown
 	// until its display count is 0 or more.
-	virtual void ReleaseMouse();
+	void ReleaseMouse() override;
 
 	// Slot 6 (+0x18), YRpp CaptureMouse: the game takes the mouse:
 	// nothing when already captured; Captured is set, the software cursor
 	// is drawn unless the cursor is hidden (slot 2), and the system
 	// cursor's display count goes down by one (once, whatever the count).
-	virtual void CaptureMouse();
+	void CaptureMouse() override;
 
 	// Slot 7 (+0x1C). YRpp: IsCaptured, reading field_10.
-	virtual bool IsCaptured() const;
+	bool IsCaptured() const override;
 
 	// Slot 8 (+0x20), YRpp func_20: HideCursor (slot 3); the rectangle is
 	// not read.
-	virtual void func_20(RectangleStruct unused);
+	void func_20(RectangleStruct unused) override;
 
 	// Slot 9 (+0x24), YRpp CallFunc10: ShowCursor (slot 4).
-	virtual void CallFunc10();
+	void CallFunc10() override;
 
 	// Slot 10 (+0x28).
-	virtual int GetRefCount() const;
+	int GetRefCount() const override;
 	// Slots 11 and 12 (+0x2C, +0x30).
-	virtual int GetX() const;
-	virtual int GetY() const;
+	int GetX() const override;
+	int GetY() const override;
 
 	// Slot 13 (+0x34): copies the position into `buffer` (the original
 	// returns nothing useful; YRpp says the buffer).
-	virtual void GetCoords(Point2D * buffer) const;
+	void GetCoords(Point2D * buffer) const override;
 	// Slot 14 (+0x38).
-	virtual void SetCoords(Point2D coords);
+	void SetCoords(Point2D coords) override;
 
 	// Slot 15 (+0x3C), YRpp func_3C: draws the cursor on another
 	// `surface` too, keeping what it covers. Only for a shown cursor (slot
@@ -115,19 +149,19 @@ public:
 	// cursor is drawn there (DrawCursorOn(surface, shift, 0)).
 	// DSurface::Sidebar is asked its width unchecked (see FIX
 	// WWMouseKeepNoSidebar).
-	virtual void func_3C(Surface * surface, bool alternate);
+	void func_3C(Surface * surface, bool alternate) override;
 
 	// Slot 16 (+0x40), YRpp func_40: puts a kept picture back on
 	// `surface`: Rect2 from Buffer58, or with `alternate` Rect3 from
 	// Buffer6C. Only for a shown cursor (slot 2) of a captured mouse (slot
 	// 7), a surface that is not the mouse's own, and with both buffers.
-	virtual void func_40(Surface * surface, bool alternate);
+	void func_40(Surface * surface, bool alternate) override;
 
 	// Slot 17 (+0x44), YRpp func_44: a screen position made relative to
 	// ConfiningRect and kept inside it: its corner is subtracted, then x
 	// is held in 0 .. Width - 1 and y in 0 .. Height - 1 (a negative y is
 	// let through while unknown_B78160 is set).
-	virtual void func_44(int * x, int * y);
+	void func_44(int * x, int * y) override;
 
 	// (?) Puts the picture kept in SavedBackground back where the cursor
 	// was drawn (SavedRect, relative to ConfiningRect's corner): the block

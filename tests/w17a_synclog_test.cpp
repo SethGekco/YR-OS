@@ -397,7 +397,7 @@ void TestDisabled()
 	Check("off: the draw goes to FrameRandom", Game::FrameRandom == expected);
 	Check("off: the slot's CRC is left", frame.CRC == 0x5A5A);
 	Check("off: the slot's frame is left", frame.Frame == 77);
-	Check("off: no buffer", frame.Buffer == nullptr && frame.BufferSize == 0);
+	Check("off: no buffer, the start-up's size", frame.Buffer == nullptr && frame.BufferSize == 0x20000);
 	int const next = twin.Random();
 	Check("off: one draw taken", scenario->Random.Random() == next);
 }
@@ -413,8 +413,8 @@ void TestLogged()
 
 	Game::LogFrameCRC(5);
 	// Six technos and seven listed objects: 6 * 0x68 + 7 * 0x28 = 0x388,
-	// plus 0x400, rounded up to 64 KB.
-	Check("first run: 64 KB allocated", frame.Buffer != nullptr && frame.BufferSize == 0x10000);
+	// plus 0x400: room in the 128 KB the start-up gave the slot (0x646E10).
+	Check("first run: the start-up's 128 KB allocated", frame.Buffer != nullptr && frame.BufferSize == 0x20000);
 	unsigned char * const buffer = frame.Buffer;
 
 	// Again, over 0xAB.
@@ -423,7 +423,7 @@ void TestLogged()
 	Randomizer twin = scenario->Random;
 	int const draw = twin.Random();
 	Game::LogFrameCRC(5);
-	Check("second run: the buffer kept", frame.Buffer == buffer && frame.BufferSize == 0x10000);
+	Check("second run: the buffer kept", frame.Buffer == buffer && frame.BufferSize == 0x20000);
 	Check("FrameRandom left", Game::FrameRandom == 0x77);
 	Check("CRC", frame.CRC == 0xDEADBEEFu);
 	Check("the draw", frame.Random == draw);

@@ -149,9 +149,17 @@ void Theater::Init(int theater)
 	for (int i = 0; i < ColorScheme::Array.Count; ++i) {
 		ColorScheme::Array.Items[i]->RemakeLightConvert(&FileSystem::UnitPalette, &FileSystem::TEMPERAT_PAL, 1000, 1000,
 			1000); // 0xB054D4; 0x68C860
-		// The original divides by the step, which is 0 with fewer than
-		// 13 schemes (a divide error); here the progress stays then.
-		if (step != 0) {
+		// The executable divides by the step, which is 0 with fewer than
+		// 13 schemes (a divide error).
+		bool divide = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX TheaterProgressStepZero: the executable divides the
+			// scheme's index by the step unchecked, a divide error with
+			// fewer than 13 colour schemes (the step 0); this leaves the
+			// progress as it was then.
+			divide = step != 0;
+		}
+		if (divide) {
 			int progress = i / step + 12;
 			if (progress >= 25) {
 				progress = 25;

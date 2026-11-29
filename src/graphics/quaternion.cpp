@@ -149,3 +149,76 @@ void Quaternion::Scale(float factor)
 	Z = Store(Mul(factor, Z));
 	W = Store(Mul(factor, W));
 }
+
+// gamemd 0x646160 Quaternion::Trackball(Quaternion*, float, float, float, float, float)
+Quaternion * Quaternion::Trackball(Quaternion * result, float x0, float y0, float x1, float y1, float radius)
+{
+	// fcomp / test ah, 0x40 (C3): equal, or unordered.
+	auto same = [](float a, float b) { return !(a < b || a > b); };
+	if (same(x0, x1) && same(y0, y1)) {
+		// A local (0, 0, 0, 1) copied out word by word.
+		result->X = 0.0f;
+		result->Y = 0.0f;
+		result->Z = 0.0f;
+		result->W = 1.0f;
+		return result;
+	}
+	// radius * 0.70710677 (0x7F0280), stored as a float: both points are
+	// compared with it.
+	float const edge = Store(Mul(radius, 0x1.6a09e6p-1f));
+	// A point lifted onto the ball. fcom / test ah, 1: below the edge, or
+	// unordered, takes the sphere; the sheet's radius * 0.70710677
+	// (0x7F027C, the same float) stays on the x87.
+	auto lift = [radius, edge](float x, float y) {
+		double const d = Math::sqrt(Add(Mul(x, x), Mul(y, y))); // 0x4CAC40
+		if (!(d >= edge)) {
+			return Math::sqrt(Sub(Mul(radius, radius), Mul(d, d)));
+		}
+		double const t = Mul(radius, 0x1.6a09e6p-1f);
+		return Div(Mul(t, t), d);
+	};
+	float const z0 = Store(lift(x0, y0)); // stored to the frame
+	double const z1 = lift(x1, y1);       // kept on the x87
+	// The axis p1 x p0, each part stored.
+	float const ax = Store(Sub(Mul(z0, y1), Mul(z1, y0)));
+	float const ay = Store(Sub(Mul(z1, x0), Mul(z0, x1)));
+	float const az = Store(Sub(Mul(y0, x1), Mul(x0, y1)));
+	// p0 - p1, each part stored, its length summed x, z, y.
+	float const dx = Store(Sub(x0, x1));
+	float const dy = Store(Sub(y0, y1));
+	float const dz = Store(Sub(z0, z1));
+	double const apart = Math::sqrt(Add(Add(Mul(dx, dx), Mul(dz, dz)), Mul(dy, dy)));
+	double ratio = Div(apart, Add(radius, radius));
+	// fcom 1.0f (0x7E2AC8) / test ah, 0x41: strictly above gives 1; then
+	// fcom -1.0f (0x7F0278) / test ah, 1: below, or unordered, gives -1.
+	if (ratio > 1.0) {
+		ratio = 1.0;
+	} else if (!(ratio >= -1.0)) {
+		ratio = -1.0;
+	}
+	double const arc = Math::asin(ratio); // 0x4CAD80
+	float const angle = Store(Add(arc, arc)); // fadd st, st
+	// The axis normalized unless its length is 0.0 (0x7E2800) or
+	// unordered (fcom / test ah, 0x40): Vector3D<float>(x, y, z) (0x43A0B0)
+	// over the axis itself, Z, Y, X divided in that order.
+	double const length = Math::sqrt(Add(Add(Mul(az, az), Mul(ay, ay)), Mul(ax, ax)));
+	Quaternion turn;
+	turn.X = ax;
+	turn.Y = ay;
+	turn.Z = az;
+	if (!(length == 0.0 || length != length)) {
+		turn.Z = Store(Div(az, length));
+		turn.Y = Store(Div(ay, length));
+		turn.X = Store(Div(ax, length));
+	}
+	// The local quaternion set to (0, 0, 0, 1) word by word, its vector
+	// part the axis; Scale multiplies W too, which the cosine replaces.
+	turn.W = 1.0f;
+	double const halfAngle = Mul(angle, 0.5f); // 0x7E5168, stored as a double
+	turn.Scale(Store(Math::sin(halfAngle))); // 0x4CACB0, its float in the argument's slot; 0x645CD0
+	result->X = turn.X;
+	result->Y = turn.Y;
+	result->Z = turn.Z;
+	result->W = Store(Math::cos(halfAngle)); // 0x4CAD00
+	return result;
+}

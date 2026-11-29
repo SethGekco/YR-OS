@@ -78,6 +78,11 @@ bool DetectCMOV();
 // to `high`.
 unsigned ReadTimeStamp(unsigned * high);
 
+// (?) The processor's level by the two EFLAGS tests alone (0x7C6072): 0
+// when the AC flag cannot be flipped (a 386), 1 when the ID flag cannot
+// (no CPUID), 2 when both can. Nothing in the executable calls it.
+unsigned short Processor_Level();
+
 // The processor's speed in MHz as the game measures it (450 bytes, a
 // __cdecl without arguments): 0 without a performance counter
 // (QueryPerformanceFrequency); else rounds of 50 then 1,000 counter counts

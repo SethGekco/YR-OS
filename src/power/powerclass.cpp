@@ -353,6 +353,16 @@ PowerClass::PowerClass()
 	// Then the vtable (0x7EFF54).
 }
 
+// gamemd 0x6404B0 PowerClass::~PowerClass() (deleting)
+PowerClass::~PowerClass()
+{
+	// The deleting form calls the radar layer's destructor (0x652C00) and
+	// frees the object (0x7C8B3D) when bit 0 of its flag is set: `delete`
+	// of a PowerClass here. The layer's own fields need nothing (the two
+	// timers have no destructor); the base's destructor runs after this
+	// empty body.
+}
+
 // gamemd 0x63F730 PowerClass::Init_Clear()
 void PowerClass::Init_Clear()
 {

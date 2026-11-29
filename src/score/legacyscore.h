@@ -57,6 +57,23 @@ public:
 	// gamemd 0x68F060 LegacyScoreClass::Draw_Bar_Graph(int, int, int) (?)
 	void Draw_Bar_Graph(int first, int second, int xOffset);
 
+	// (?) The blinking cursor of the old screen's name entry at (`x`, `y`
+	// + 14), an 11 by 1 line on DSurface::Hidden: a cursor at another `x`
+	// than the last one's (LastCursorX, 0 at first) is erased from
+	// DSurface::Alternate (slot 2) first. While CursorShown the cursor is
+	// drawn (slot 12, x to x + 10 in unknown_18's colour), otherwise its
+	// place is copied from Work. Every 5 system ticks (a timer started on
+	// the first call with none left) CursorShown flips. No caller in the
+	// executable. Named by behavior.
+	// gamemd 0x68FFE0 LegacyScoreClass::Blink_Cursor(int, int) (?)
+	void Blink_Cursor(int x, int y);
+
+	// (?) Blink_Cursor's state, static in the executable (only it reads
+	// them): the last cursor's x (0xB05588) and whether the cursor is
+	// drawn now (0xB05560). Named by behavior.
+	static int LastCursorX;
+	static int CursorShown;
+
 	// `ticks` rounds (at least one) of: the animations' round
 	// (Animate_Score_Objs), the screen's 640 by 400 at (X, Y) of
 	// DSurface::Hidden shown on DSurface::Primary at the same place in the

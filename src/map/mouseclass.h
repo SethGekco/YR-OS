@@ -22,6 +22,24 @@ struct IStream;
 class MouseClass : public ScrollClass
 {
 public:
+	// The map object made (0x5BDA40): the scroll layer's constructor
+	// first; the vtable 0x7E1964; the cursor's mini flag
+	// (MouseCursorIsMini) cleared and MouseCursorIndex,
+	// MouseCursorLastIndex and MouseCursorCurrentFrame 0; the vtable
+	// 0x7E195C at +0x5518. The start-up initializer of Instance (0x40D190)
+	// runs it.
+	MouseClass();
+
+	// The map object taken down: its deleting form (0x40D290, slot 4 of
+	// the vtable 0x7E1964; the exit routine 0x40D1B0 that the start-up
+	// initializer registers has the same body on Instance) stores both
+	// vtables, destroys the strips' cameos (Runtime::DestroyArray with
+	// BuildType's empty destructor 0x40D260, then 0x40D300, an empty
+	// destructor, on the strip's +0x08), the last strip first, runs the
+	// radar layer's destructor (0x652C00) and frees the object for bit 0
+	// of its flag.
+	~MouseClass();
+
 	// Slot 30 (+0x78; YRpp Load): the map object from a saved game. The
 	// tagged cells (CellClass::TaggedCells, +0x115C) and CellStructs1 are
 	// emptied (slot 3) and the sidebar's Load (0x6AC5D0, which is the

@@ -1154,20 +1154,26 @@ void TestWeapons()
 	}
 
 	// PlayVoxelAnimAtWP: answers true; a voxel animation of type number
-	// Value once the class can be made.
+	// Value, no owner (VoxelAnimClass is concrete since wave 25a). The
+	// type flies at most 15 leptons a frame across (the constructor
+	// divides by twice that: a type of 0 there is a fault, not run here)
+	// and plays no start sound.
 	{
 		static VoxelAnimTypeClass voxelType;
+		voxelType.MaxXYVel = 15.0;
+		voxelType.MinZVel = 3.5;
+		voxelType.MaxZVel = 5.0;
+		voxelType.StartSound = -1;
 		VoxelAnimTypeClass * voxelTypes[1] = {&voxelType};
 		LentArray<VoxelAnimTypeClass *> lentVoxels(VoxelAnimTypeClass::Array, voxelTypes, 1);
 		int const before = VoxelAnimClass::Array.Count;
 		action.Value = 0;
 		Check("PlayVoxelAnimAtWP answers true", action.PlayVoxelAnimAtWP(nullptr, nullptr, nullptr, NoCell));
-		if (GameNewWorks<VoxelAnimClass>) {
-			Check("PlayVoxelAnimAtWP: one voxel animation of the type", VoxelAnimClass::Array.Count == before + 1
-				&& VoxelAnimClass::Array.Items[before]->Type == &voxelType);
-		} else {
-			std::printf("note: VoxelAnimClass is still abstract; PlayVoxelAnimAtWP makes nothing yet\n");
-			Check("PlayVoxelAnimAtWP: nothing is made while the class is abstract", VoxelAnimClass::Array.Count == before);
+		Check("PlayVoxelAnimAtWP: one voxel animation of the type", VoxelAnimClass::Array.Count == before + 1
+			&& VoxelAnimClass::Array.Items[before]->Type == &voxelType
+			&& VoxelAnimClass::Array.Items[before]->OwnerHouse == nullptr);
+		while (VoxelAnimClass::Array.Count > before) {
+			delete VoxelAnimClass::Array.Items[VoxelAnimClass::Array.Count - 1];
 		}
 	}
 

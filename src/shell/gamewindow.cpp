@@ -2,8 +2,10 @@
 
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "platform/redrawwindow.h"
 #include "platform/windowops.h"
 #include "runtime/fixes.h"
+#include "ui/wwmouseclass.h"
 
 namespace {
 
@@ -85,4 +87,20 @@ void Game::CenterWindowIn(void * window, void * parent)
 		y = 0;
 	}
 	Platform::Set_Window_Pos(window, nullptr, x, y, -1, -1, 5); // 0x7E13F0; SWP_NOSIZE | SWP_NOZORDER
+}
+
+// gamemd 0x776E70 Game::ReleaseOrCaptureMouse(void *, unsigned short) (?)
+// (?) no caller in the executable.
+void Game::ReleaseOrCaptureMouse(void * window, unsigned short release)
+{
+	WWMouseClass * const mouse = WWMouseClass::Instance; // 0x887640
+	if (mouse == nullptr) {
+		return;
+	}
+	if (release == 0) {
+		mouse->CaptureMouse(); // slot 6
+		return;
+	}
+	mouse->ReleaseMouse(); // slot 5
+	Platform::Redraw_Window(window, nullptr, nullptr, 0x587); // 0x7E142C
 }

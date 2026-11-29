@@ -71,6 +71,14 @@ public:
 	// and a growth of 10.
 	DynamicVectorClass(int capacity, T * items);
 
+	// (?) The no-init constructor (YRpp's noinit_t), run in place on a
+	// loaded list: the vtable stored and every loaded word kept, which is
+	// the language's part here, so the body is empty. The executable has
+	// it of its own for VoxelAnimTypeClass const *, int, BuildingTypeClass
+	// const * and AnimTypeClass const * (0x717BC0 to 0x717BF0, called by
+	// TechnoTypeClass's loading constructor).
+	void ConstructNoInit();
+
 	// A copy with storage of its own; Count and CapacityIncrement are the
 	// other's.
 	DynamicVectorClass(DynamicVectorClass const & other);
@@ -238,6 +246,18 @@ DynamicVectorClass<T>::DynamicVectorClass(int capacity, T * items)
 	: VectorClass<T>(capacity, items)
 	, Count(0)
 	, CapacityIncrement(10)
+{
+}
+
+// gamemd 0x717BC0 DynamicVectorClass<T>::DynamicVectorClass(noinit_t)
+// gamemd 0x717BD0 DynamicVectorClass<T>::DynamicVectorClass(noinit_t)
+// gamemd 0x717BE0 DynamicVectorClass<T>::DynamicVectorClass(noinit_t)
+// gamemd 0x717BF0 DynamicVectorClass<T>::DynamicVectorClass(noinit_t)
+// (VoxelAnimTypeClass const *, int, BuildingTypeClass const * and
+// AnimTypeClass const *, in that order: each stores its vtable, 0x7F0DCC,
+// 0x7E4E78, 0x7EAA28 and 0x7EB714.)
+template<class T>
+void DynamicVectorClass<T>::ConstructNoInit()
 {
 }
 

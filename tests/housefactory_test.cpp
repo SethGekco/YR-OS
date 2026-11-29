@@ -368,10 +368,20 @@ void TestPlayerAtName()
 	Check("size 13 holds the whole name", std::strcmp(buffer, "<Player @ B>") == 0 && buffer[13] == 'x');
 	std::memset(buffer, 'x', sizeof(buffer));
 	HouseClass::GetPlayerAtName(4476, buffer, 5);
-	Check("a short buffer gets what fits (the original overflows it)", std::strcmp(buffer, "<Pla") == 0 && buffer[5] == 'x');
+	if constexpr (Fixes::Enabled) {
+		Check("a short buffer gets what fits (FIX HousePlayerAtNameBound)", std::strcmp(buffer, "<Pla") == 0 && buffer[5] == 'x');
+	} else {
+		// The executable copies all 13 bytes whatever the size (the test's
+		// buffer holds them).
+		Check("a short size still gets the whole name", std::strcmp(buffer, "<Player @ B>") == 0 && buffer[13] == 'x');
+	}
 	std::memset(buffer, 'x', sizeof(buffer));
 	HouseClass::GetPlayerAtName(4476, buffer, 1);
-	Check("size 1: the terminator only", buffer[0] == '\0' && buffer[1] == 'x');
+	if constexpr (Fixes::Enabled) {
+		Check("size 1: the terminator only (FIX HousePlayerAtNameBound)", buffer[0] == '\0' && buffer[1] == 'x');
+	} else {
+		Check("size 1: the whole name", std::strcmp(buffer, "<Player @ B>") == 0 && buffer[13] == 'x');
+	}
 }
 
 void TestPlanningCells()

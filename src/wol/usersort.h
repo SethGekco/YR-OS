@@ -1,7 +1,7 @@
 #pragma once
 
 // The chat lobby's whole-list user sorts (wave 24w, fork G): what the
-// lobby's procedure (0x78AC10, not converted) does when a column header of
+// lobby's procedure (0x78AC10, wol/lobbyproc.cpp) does when a column header of
 // the user list is clicked. Each one toggles UserSortMode (0xB77E48)
 // first: the name header 0 -> 1 (descending) or anything else -> 0
 // (ascending), the rung header 2 -> 3 (descending) or else -> 2, the

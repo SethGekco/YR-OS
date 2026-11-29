@@ -49,14 +49,20 @@ namespace {
 char const HouseSource[] = "D:\\ra2mdpost\\House.CPP"; // 0x824724
 
 // swprintf 0x7CA564 into the 160-byte (80-character) stack buffer both
-// alliance messages use. The original is unbounded; two 20-character house
-// names and the table's text can run past the buffer there, here the line
-// is cut at 79 characters.
-void Format_Line(WideChar (&line)[80], WideChar const * format, ...)
+// alliance messages use, unbounded: two 20-character house names and the
+// table's text can run past the buffer, on over the rest of the caller's
+// frame (an overrun C++ cannot reproduce), and the message gets the whole
+// line. The default buffer holds the longest line (LineRoom characters),
+// so the message shows it whole as the executable's does; the fixes cut it
+// at 79 characters (FIX HouseWarLineBound, see MakeEnemy, and FIX
+// HouseAllyLineBound, see MakeAlly).
+constexpr std::size_t LineRoom = Fixes::Enabled ? 80 : 0x400;
+
+void Format_Line(WideChar (&line)[LineRoom], WideChar const * format, ...)
 {
 	std::va_list args;
 	va_start(args, format);
-	Platform_Vswprintf(line, 80, format, args);
+	Platform_Vswprintf(line, LineRoom, format, args);
 	va_end(args);
 }
 
@@ -112,7 +118,11 @@ void HouseClass::MakeEnemy(HouseClass * other, bool announce)
 			other->UpdateAngerNodes(1, other);
 		}
 		if (SessionClass::Instance.GameMode != 0 && Unsorted::ScenarioInit == 0 && IsHumanPlayer) { // +0x1EC
-			WideChar line[80];
+			// FIX HouseWarLineBound: the executable formats the line into
+			// its 80-character stack buffer unbounded (long house names and
+			// table text run on over its frame); this cuts it at 79
+			// characters (LineRoom).
+			WideChar line[LineRoom];
 			Format_Line(line, StringTable::LoadString("TXT_AT_WAR", nullptr, HouseSource, 0xD98), UIName, other->UIName); // 0x82481C; +0x1602A
 			Announce(this, line);
 			MapClass::Instance.RedrawSidebar(0);
@@ -226,7 +236,11 @@ void HouseClass::MakeAlly(HouseClass * other, bool announce)
 			}
 		}
 		if (IsControlledByHuman() && SessionClass::Instance.GameMode != 0 && !other->Type->MultiplayPassive) {
-			WideChar line[80];
+			// FIX HouseAllyLineBound: the executable formats the line into
+			// its 80-character stack buffer unbounded (long house names and
+			// table text run on over its frame); this cuts it at 79
+			// characters (LineRoom).
+			WideChar line[LineRoom];
 			Format_Line(line, StringTable::LoadString("TXT_HAS_ALLIED", nullptr, HouseSource, 0xD1D), UIName, other->UIName); // 0x8247F8
 			Announce(this, line);
 			if (announce) {
@@ -234,10 +248,16 @@ void HouseClass::MakeAlly(HouseClass * other, bool announce)
 				if (other->IsAlliedWith(this)) {
 					// The alliance is mutual now.
 					if (MuteSWLaunches == 0) { // 0xA8B538
-						// The original reads the player's house without a
-						// null test; no player counts as not allied here.
-						HouseClass const * const player = CurrentPlayer;
-						bool const ours = player != nullptr && player->IsAlliedWith(other) && player->IsAlliedWith(this);
+						HouseClass const * const player = CurrentPlayer; // 0xA83D4C
+						bool present = true;
+						if constexpr (Fixes::Enabled) {
+							// FIX HouseAllyVoiceNoPlayer: the executable asks
+							// the player's house without a null test (a read
+							// through null without one: a fault); this
+							// counts no player as not allied.
+							present = player != nullptr;
+						}
+						bool const ours = present && player->IsAlliedWith(other) && player->IsAlliedWith(this);
 						voice = ours ? "EVA_AllianceFormed" : "EVA_EnemyAllianceFormed"; // 0x8247E4, 0x8247CC
 					}
 				} else if (SessionClass::Instance.GameMode == 0) {
@@ -735,11 +755,19 @@ void HouseClass::RestartBaseAtConYard()
 			GenerateBaseNodes(); // 0x5054B0
 		}
 		Unsorted::ScenarioInit = saved;
-		// The plan's first node moves to the yard. The original writes
-		// through the list's pointer whatever it holds (into storage past
-		// the count too); a list without storage is left alone here.
-		if (Base.BaseNodes.Items != nullptr && Base.BaseNodes.Capacity > 0) { // +0x5708
-			Base.BaseNodes.Items[0].MapCoords = cell;
+		// The plan's first node moves to the yard: written through the
+		// list's pointer whatever it holds (+0x5708; into storage past the
+		// count too).
+		bool write = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseRestartBaseNoNodes: the executable writes the first
+			// node's cell through the list's pointer unchecked (through
+			// null for a list without storage: a fault); this leaves such
+			// a list alone.
+			write = Base.BaseNodes.Items != nullptr && Base.BaseNodes.Capacity > 0;
+		}
+		if (write) {
+			Base.BaseNodes.Items[0].MapCoords = cell; // +0x04 of the node
 		}
 		Base.Center = cell; // +0x5750
 		return;

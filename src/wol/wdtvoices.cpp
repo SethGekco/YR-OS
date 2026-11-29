@@ -129,7 +129,7 @@ Voices::~Voices()
 	// 0x771A00) and its name (0x7B46F0).
 }
 
-// gamemd 0x771A00 VectorClass<unsigned int>::~VectorClass() (the copy the tour's voices destroy their lists with)
+// gamemd 0x771A00 VectorClass<unsigned int>::~VectorClass() (the copy the voices of the tour destroy their lists with)
 // The vtable 0x7E37EC, the block deleted when owned (0x7C8B3D), IsAllocated
 // and Capacity cleared: the template's body (runtime/vectorclass.h), called
 // for each of a kind's lists by the array destructor 0x40AFD0.

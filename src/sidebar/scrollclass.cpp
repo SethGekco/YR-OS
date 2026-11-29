@@ -75,6 +75,31 @@ int const ScrollClass::DragCursors[16] = {0x3D, 0x3E, 0x40, 0x3F, 0x42, 0x3D, 0x
 	0x44, 0x45, 0x3D, 0x3D, 0x43, 0x3D, 0x3D, 0x3D}; // 0x83E790
 int ScrollClass::LastDragDirection = -1; // 0x83E76C
 
+// gamemd 0x692290 ScrollClass::ScrollClass()
+ScrollClass::ScrollClass()
+	: TabClass() // 0x6CFE20
+{
+	unknown_int_5548 = 0;       // +0x5548
+	unknown_byte_554C = false;  // +0x554C
+	unknown_int_5550 = 0;       // +0x5550
+	unknown_int_5554 = 0;       // +0x5554
+	unknown_byte_5558 = false;  // +0x5558
+	unknown_byte_555A = false;  // +0x555A
+	unknown_byte_5559 = true;   // +0x5559
+	// Then the vtables: 0x7F1094 (+0x00) and 0x7F108C (+0x5518).
+}
+
+// gamemd 0x6938F0 ScrollClass::~ScrollClass() (deleting)
+ScrollClass::~ScrollClass()
+{
+	// The deleting form destroys each strip's cameos, the last strip
+	// first (Runtime::DestroyArray 0x40AFD0 with BuildType's destructor
+	// 0x40D260, a bare `ret`), runs the radar layer's destructor
+	// (0x652C00) and frees the object (0x7C8B3D) for bit 0 of its flag:
+	// `delete` of a ScrollClass here. The bases' own destructors run after
+	// this empty body.
+}
+
 // gamemd 0x6922E0 ScrollClass::Update(int const &, Point2D const &)
 void ScrollClass::Update(int const & key, Point2D const & mouse)
 {

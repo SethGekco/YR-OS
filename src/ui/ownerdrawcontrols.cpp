@@ -69,6 +69,24 @@ unsigned OwnerDraw::UnusedDarkAccentColor = 0;   // 0xAC1B90
 
 int Unsorted::PCXInitialized = 0; // 0xAC48D4
 
+OwnerDraw::RecordList::RecordList()
+{
+	Count = 0;
+	Capacity = 0;
+	Items = nullptr;
+}
+
+OwnerDraw::RecordList::~RecordList()
+{
+	// The exit routine 0x775D90: the count cleared, the block freed (the
+	// pointer kept).
+	Count = 0;
+	::operator delete(Items); // 0x7C8B3D
+}
+
+// gamemd 0x775D70 OwnerDraw::RecordList::Instance initializer (?)
+OwnerDraw::RecordList OwnerDraw::RecordList::Instance;
+
 int OwnerDraw::ScaleBaseWidth = 0;      // 0xB72F54
 int OwnerDraw::ScaleBaseHeight = 0;     // 0xB72F58
 int OwnerDraw::ScaleTargetWidth = 300;  // 0x849DE0  (data)

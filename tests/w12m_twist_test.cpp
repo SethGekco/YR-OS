@@ -13,6 +13,7 @@
 // the composite surface has rows of 5 pixels (one skipped).
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "runtime/math.h"
 #include "super/chronoscreeneffect.h"
 
@@ -229,10 +230,13 @@ void TestNothingDrawn()
 	ChronoScreenEffect::DrawTwist(true);
 	Check("no snapshot lock: nothing drawn", screen.AllTargets(0xBEEF)
 		&& screen.Snapshot.Unlocks == 2 && screen.Composite.Unlocks == 2);
-	// No snapshot at all: nothing (the original reads it unchecked).
-	ChronoScreenEffect::Snapshot = nullptr;
-	ChronoScreenEffect::DrawTwist(false);
-	Check("no snapshot: nothing", screen.Composite.Unlocks == 2);
+	// No snapshot at all: the executable reads it unchecked (a fault);
+	// only the fix does nothing (FIX ChronoTwistNoSnapshot).
+	if constexpr (Fixes::Enabled) {
+		ChronoScreenEffect::Snapshot = nullptr;
+		ChronoScreenEffect::DrawTwist(false);
+		Check("no snapshot: nothing", screen.Composite.Unlocks == 2);
+	}
 }
 
 // --- 0x53C0A0 ---------------------------------------------------------------

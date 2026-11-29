@@ -21,10 +21,11 @@
 //   bridges, high and low                                 TestBridges
 //   the barrel and the warhead's particles                TestBarrel
 // Not pinned: the group the vector could not take (its AddItem does not
-// fail here); the debris and the particle systems the barrel and the
-// warhead make while VoxelAnimClass / ParticleSystemClass are abstract
-// (GameNew gives null: the test prints a note; the random draws are
-// pinned); a spread above 11 cells.
+// fail here); the particle systems the barrel and the warhead make while
+// ParticleSystemClass is abstract (GameNew gives null: the test prints a
+// note; the random draws are pinned); a spread above 11 cells. The
+// barrel's debris piece is made (VoxelAnimClass is concrete since wave
+// 25a).
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 
@@ -35,6 +36,7 @@
 #include "game/initialvalues.h"
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
@@ -903,6 +905,27 @@ void TestBridges()
 		}
 		Check("low bridge: what its own function leaves", cell.OverlayTypeIndex == overlayAfter && cell.OverlayData == frameAfter);
 	}
+
+	// A cell under a bridge overlay that is not the overlay's own cell and
+	// has no owner cell: the executable reads the owner cell's coordinates
+	// through null (a fault); FIX MapDamageBridgeNoOwnerCell takes no
+	// owner cell, as for an owner cell without a bridge overlay.
+	if constexpr (Fixes::Enabled) {
+		auto const underBridge = [&](CellClass * ownerCell) {
+			piece(concrete);
+			cell.Flags = static_cast<unsigned>(CellFlag::BridgeHead);
+			cell.BridgeOwnerCell = ownerCell;
+			cell.Level = 0;
+			world.Rules.IonCannonWarhead = &warhead;
+			Blast(Centre(6, 6, BridgeHeight), 5);
+			int const after = cell.IsoTileTypeIndex;
+			cell.BridgeOwnerCell = nullptr;
+			return after;
+		};
+		int const plain = underBridge(&world.At(8, 8));
+		int const none = underBridge(nullptr);
+		Check("bridge: no owner cell, as an owner cell without a bridge (fix)", none == plain);
+	}
 	world.Rules.BridgeStrength = 0;
 	Clear();
 }
@@ -953,31 +976,62 @@ void TestBarrel()
 	dropAnims();
 	shooter.Target = nullptr;
 
-	// With debris types: a draw for each until one is below 15, then the
-	// particles' draw.
+	// With debris types: a draw for each until one is below 15, which
+	// makes a piece of that type at the blast (its constructor's four
+	// draws, a piece that is not a meteor, and BounceClass::Initialize's
+	// three for the spin's axis), then the particles' draw. The
+	// types fly at most 15 leptons a frame across (the executable divides
+	// by twice that: a type of 0 there is a fault, not run here) and play
+	// no start sound.
 	static VoxelAnimTypeClass debrisA;
 	static VoxelAnimTypeClass debrisB;
 	static VoxelAnimTypeClass debrisC;
 	VoxelAnimTypeClass * debris[3] = {&debrisA, &debrisB, &debrisC};
+	for (VoxelAnimTypeClass * type : debris) {
+		type->MaxXYVel = 15.0;
+		type->MinZVel = 3.5;
+		type->MaxZVel = 5.0;
+		type->StartSound = -1;
+	}
 	LentArray<VoxelAnimTypeClass *> lentDebris(rules.BarrelDebris, debris, 3);
+	int const piecesBefore = VoxelAnimClass::Array.Count;
+	int made = 0;
 	for (unsigned seed = 1; seed <= 20; ++seed) {
 		blows.clear();
 		cell.OverlayTypeIndex = 0x30;
 		scenario.Random = Randomizer(seed);
 		Randomizer twin(seed);
 		Blast(Centre(5, 5), 10);
+		VoxelAnimTypeClass * flying = nullptr;
 		for (int i = 0; i < 3; ++i) {
 			if (twin.RandomRanged(0, 99) < 15) {
+				flying = debris[i];
+				for (int draw = 0; draw < 4; ++draw) {
+					(void)twin.Random();
+				}
+				for (int draw = 0; draw < 3; ++draw) {
+					(void)twin.RandomRanged(-0xFFFF, 0xFFFF); // BounceClass::Initialize's axis
+				}
 				break;
 			}
 		}
 		(void)twin.RandomRanged(0, 99);
 		Check("barrel: the draws with debris types", scenario.Random.Random() == twin.Random());
+		if (flying == nullptr) {
+			Check("barrel: no debris piece", VoxelAnimClass::Array.Count == piecesBefore);
+		} else {
+			++made;
+			Check("barrel: one debris piece of the type drawn", VoxelAnimClass::Array.Count == piecesBefore + 1
+				&& VoxelAnimClass::Array.Items[piecesBefore]->Type == flying
+				&& VoxelAnimClass::Array.Items[piecesBefore]->Duration == flying->Duration
+				&& VoxelAnimClass::Array.Items[piecesBefore]->OwnerHouse == nullptr);
+		}
+		while (VoxelAnimClass::Array.Count > piecesBefore) {
+			delete VoxelAnimClass::Array.Items[VoxelAnimClass::Array.Count - 1];
+		}
 		dropAnims();
 	}
-	if (!GameNewWorks<VoxelAnimClass>) {
-		std::printf("note: VoxelAnimClass is still abstract; the barrel's debris is not made\n");
-	}
+	Check("barrel: some seed makes a piece", made > 0);
 	if (!GameNewWorks<ParticleSystemClass>) {
 		std::printf("note: ParticleSystemClass is still abstract; the barrel's and the warhead's particles are not made\n");
 	}

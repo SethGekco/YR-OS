@@ -533,7 +533,7 @@ long WOL::CChatEventSink::OnConnection(int res, char * motd)
 				Chat->GetGametypeInfo(static_cast<unsigned>(type), GameTypeIconSize, &bitmap, &size, &name, &url); // slot +0x5C; 0x84A1C0
 				char file[64];
 				std::sprintf(file, "gt%d.bmp", type); // 0x84AC14
-				Seam::PCX_Load_Bitmap(&PCX::Instance, file, bitmap, size, 2); // 0xAC4848; 0x6B9740
+				PCX::Instance.Load_Bitmap(file, bitmap, size, 2); // 0xAC4848; 0x6B9740
 			}
 			::operator delete(static_cast<void *>(copy)); // 0x7C8B3D
 			GameTypesKnown = 1;

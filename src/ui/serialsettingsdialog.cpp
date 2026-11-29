@@ -8,8 +8,8 @@
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
 #include "runtime/fixes.h"
-#include "runtime/pending.h"
 #include "text/stringtable.h"
+#include "text/stricmp.h"
 #include "text/strtrim.h"
 #include "ui/combodata.h"
 #include "ui/titlepicture.h"
@@ -594,26 +594,191 @@ void SerialSettingsDialog::Fill_Init_Strings()
 	}
 }
 
-// pending 0x6969C0 SerialSettingsDialog::Set_Custom_Item(int, int, char const *)
+// The dial buttons and the edit callees of the procedure (wave 25a).
+
+namespace {
+
+// _strupr (0x7DCFC4), the C locale's ASCII path.
+void Upper_Case(char * text)
+{
+	for (char * c = text; *c != '\0'; ++c) {
+		if (*c >= 'a' && *c <= 'z') {
+			*c = static_cast<char>(*c - 'a' + 'A');
+		}
+	}
+}
+
+// Appends `c` to `out` at `*at` while there is room for it and the NUL in
+// `capacity` bytes.
+void Put(char * out, std::size_t capacity, std::size_t * at, char c)
+{
+	if (*at + 1 < capacity) {
+		out[(*at)++] = c;
+	}
+}
+
+} // namespace
+
+// gamemd 0x6966D0 SerialSettingsDialog::Set_Dial_Buttons() (?)
+void SerialSettingsDialog::Set_Dial_Buttons()
+{
+	bool const tone = Settings.DialMethod == 0; // +0x94
+	if (void * const button = Platform::Get_Dialog_Item(Window, 0x65C)) { // 0x7E14A8
+		Send(button, 0xF1, tone ? 1 : 0, 0); // BM_SETCHECK
+	}
+	if (void * const button = Platform::Get_Dialog_Item(Window, 0x65B)) {
+		Send(button, 0xF1, tone ? 0 : 1, 0);
+	}
+}
+
+// gamemd 0x6969C0 SerialSettingsDialog::Set_Custom_Item(int, int, char const *) (?)
 void SerialSettingsDialog::Set_Custom_Item(int id, int data, char const * text)
 {
-	Pending::Call<void>(0x6969C0, this, id, data, text);
+	void * const combo = Platform::Get_Dialog_Item(Window, id); // 0x7E14A8
+	if (combo == nullptr) {
+		return;
+	}
+	int const index = ComboData::Find(combo, -1, data); // 0x776E10
+	char item[0x80]; // the stack buffer, not cleared
+	Send_Text(combo, 0x4BD, static_cast<std::uintptr_t>(index), item); // the item's narrow text
+	char const * const dash = std::strchr(item, '-'); // 0x7CAF30
+	if (dash == nullptr) {
+		return;
+	}
+	if (Game_stricmp(text, dash + 1) == 0) { // 0x7C8D20
+		return;
+	}
+	std::size_t capacity = static_cast<std::size_t>(-1);
+	if constexpr (Fixes::Enabled) {
+		// FIX SerialCustomItemBound: the executable's sprintf (0x7C8EF4) and strcat (in line) into its 0x80-byte stack buffer are unbounded (a long TXT_CUSTOM or text runs past it); this cuts the item's text at the buffer's end.
+		capacity = sizeof(item);
+	}
+	// sprintf(item, "%ls ", TXT_CUSTOM) (0x83ECF4): each unit through wctomb
+	// in the C locale, which ends the argument at the first unit above
+	// 0xFF; "(null)" for none.
+	WideChar const * const label = StringTable::LoadString("TXT_CUSTOM", nullptr, SourceFile, 0x4A3); // 0x83EBBC; 0x734E60
+	std::size_t at = 0;
+	if (label == nullptr) {
+		for (char const * c = "(null)"; *c != '\0'; ++c) {
+			Put(item, capacity, &at, *c);
+		}
+	} else {
+		for (WideChar const * unit = label; *unit != 0 && *unit <= 0xFF; ++unit) {
+			Put(item, capacity, &at, static_cast<char>(*unit));
+		}
+	}
+	Put(item, capacity, &at, ' ');
+	for (char const * c = text; *c != '\0'; ++c) { // strcat in line
+		Put(item, capacity, &at, *c);
+	}
+	item[at] = '\0';
+	Send(combo, 0x144, static_cast<std::uintptr_t>(index), 0); // CB_DELETESTRING
+	int const added = static_cast<int>(Send_Text(combo, 0x4BC, 0, item));
+	Send(combo, 0x151, static_cast<std::uintptr_t>(added), data); // CB_SETITEMDATA
+	Send(combo, 0x14E, static_cast<std::uintptr_t>(added), 0); // CB_SETCURSEL
 }
 
-// pending 0x6967B0 SerialSettingsDialog::Custom_Port_Edited()
+// gamemd 0x6967B0 SerialSettingsDialog::Custom_Port_Edited() (?)
 void SerialSettingsDialog::Custom_Port_Edited()
 {
-	Pending::Call<void>(0x6967B0, this);
+	void * const combo = Platform::Get_Dialog_Item(Window, 0x657); // 0x7E14A8
+	void * const edit = Platform::Get_Dialog_Item(Window, 0x65F);
+	if (combo == nullptr || edit == nullptr) {
+		return;
+	}
+	Platform::Show_Window(edit, 0);   // SW_HIDE; 0x7E1498
+	Platform::Enable_Window(edit, 0); // 0x7E14A0
+	char * const text = Text; // +0x08
+	Send_Text(edit, 0x4B5, 0x40, text);
+	text[0x3F] = '\0'; // +0x47
+	strtrim(text); // 0x727CF0
+	Upper_Case(text); // 0x7DCFC4
+	int data = -1;
+	if (Game_stricmp(text, "3F8") == 0) { // 0x7C8D20; 0x83ECF0
+		data = 0;
+	} else if (Game_stricmp(text, "2F8") == 0) { // 0x83ECEC
+		data = 1;
+	} else if (Game_stricmp(text, "3E8") == 0) { // 0x83ECE8
+		data = 2;
+	} else if (Game_stricmp(text, "2E8") == 0) { // 0x83ECE4
+		data = 3;
+	} else if (std::strncmp(text, "COM", 3) == 0) { // 0x7CA610; 0x83ECE0
+		signed char const digit = static_cast<signed char>(text[3]); // +0x0B
+		if (digit >= '1' && digit <= '4') { // the jump table 0x69693C
+			data = digit - '1';
+		} else if (digit > '9' || digit <= '0') {
+			Box("TXT_INVALID_PORT_ADDRESS", 0x440); // 0x83ECC4
+			return;
+		} else {
+			text[4] = '\0'; // +0x0C
+		}
+	}
+	if (data == -1) {
+		Set_Custom_Item(0x657, 4, text); // 0x6969C0
+		return;
+	}
+	Send(combo, 0x14E, static_cast<std::uintptr_t>(ComboData::Find(combo, -1, data)), 0); // 0x776E10; CB_SETCURSEL
 }
 
-// pending 0x696AE0 SerialSettingsDialog::Add_Init_String()
+// gamemd 0x696AE0 SerialSettingsDialog::Add_Init_String() (?)
 void SerialSettingsDialog::Add_Init_String()
 {
-	Pending::Call<void>(0x696AE0, this);
+	void * const edit = Platform::Get_Dialog_Item(Window, 0x65D); // 0x7E14A8
+	void * const list = Platform::Get_Dialog_Item(Window, 0x65E);
+	if (edit == nullptr || list == nullptr) {
+		return;
+	}
+	char * const text = Text; // +0x08
+	Send_Text(edit, 0x4B5, 0x80, text);
+	Send_Text(edit, 0x4B4, 0, ""); // 0x889F64
+	strtrim(text); // 0x727CF0
+	if (text[0] == '\0') { // strlen in line
+		return;
+	}
+	Upper_Case(text); // 0x7DCFC4
+	int row = static_cast<int>(Send_Text(list, 0x4C4, static_cast<std::uintptr_t>(-1), text)); // the row of that text
+	if (row == -1) {
+		char * const copy = static_cast<char *>(::operator new(0x29)); // 0x7C8E17, the answer used unchecked
+		std::size_t length = std::strlen(text);
+		if constexpr (Fixes::Enabled) {
+			// FIX SerialInitStringBound: the executable copies the whole text into the 0x29-byte block (strcpy in line), and the text can be up to 0x7F long (the edit's limit of 0x28 holds for typing, not for a long init string double-clicked into it); this cuts the copy at 0x28 characters.
+			if (length > 0x28) {
+				length = 0x28;
+			}
+		}
+		std::memcpy(copy, text, length);
+		copy[length] = '\0';
+		row = static_cast<int>(Send_Text(list, 0x4C8, 0, copy));
+		if (row == -1) {
+			return; // the copy lost
+		}
+		SessionClass::Instance.InitStrings.AddItem(copy); // 0xA8DB4C, in line; a full list that may not grow keeps it out
+	}
+	Send(list, 0x186, static_cast<std::uintptr_t>(row), 0); // LB_SETCURSEL
+	Send(list, 0x197, static_cast<std::uintptr_t>(row), 0); // LB_SETTOPINDEX
+	Settings.InitStringIndex = row; // +0x98
 }
 
-// pending 0x696C40 SerialSettingsDialog::Remove_Init_String()
+// gamemd 0x696C40 SerialSettingsDialog::Remove_Init_String() (?)
 void SerialSettingsDialog::Remove_Init_String()
 {
-	Pending::Call<void>(0x696C40, this);
+	void * const list = Platform::Get_Dialog_Item(Window, 0x65E); // 0x7E14A8
+	if (list == nullptr) {
+		return;
+	}
+	if (static_cast<int>(Send(list, 0x18B, 0, 0)) <= 0) { // LB_GETCOUNT
+		return;
+	}
+	int row = static_cast<int>(Send(list, 0x188, 0, 0)); // LB_GETCURSEL
+	if (row == -1) {
+		return;
+	}
+	Send(list, 0x182, static_cast<std::uintptr_t>(row), 0); // LB_DELETESTRING
+	SessionClass::Instance.InitStrings.RemoveItem(row); // 0xA8DB4C, in line; the string not freed
+	if (row >= static_cast<int>(Send(list, 0x18B, 0, 0))) {
+		--row;
+	}
+	Send(list, 0x186, static_cast<std::uintptr_t>(row), 0); // LB_SETCURSEL
+	Send(list, 0x197, static_cast<std::uintptr_t>(row), 0); // LB_SETTOPINDEX
+	Settings.InitStringIndex = row; // +0x98
 }

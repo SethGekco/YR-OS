@@ -127,6 +127,24 @@ void TemporalClass::LetGo()
 	unknown_pointer_38 = nullptr;
 }
 
+// gamemd 0x71ACD0 TemporalClass::ReleaseTarget() (?)
+// (?) no caller in the executable.
+void TemporalClass::ReleaseTarget()
+{
+	if (Target == nullptr) { // +0x28
+		return;
+	}
+	Target->TemporalTargetingMe = nullptr; // +0x278
+	Target->BeingWarpedOut = false;        // +0x270
+	if (Target->WhatAmI() == AbstractType::Building) { // slot 11
+		BuildingClass * const building = static_cast<BuildingClass *>(Target);
+		building->Owner->RecheckPower = true; // +0x21C; +0x5778
+		building->EnableTemporal();           // 0x452210
+		building->Owner->RecheckTechTree = true; // +0x1FC
+	}
+	Target->Mark(MarkType::Change); // slot 73
+}
+
 // gamemd 0x71A720 TemporalClass::GetClassID(ClassID *) const
 long TemporalClass::GetClassID(ClassID * id) const
 {

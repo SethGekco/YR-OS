@@ -39,6 +39,17 @@ class AudioStream;
 class ThemeClass
 {
 public:
+	// No theme playing, last or queued (-1 each), Volume 0xFF, the flags
+	// clear, no stream, and an empty theme list (no storage, initialized,
+	// a growth step of 10).
+	ThemeClass();
+
+	// The exit routine of Instance (0x4E7E50, not a ledger function): the
+	// list's destructor in line, its storage freed when the list owns it
+	// (Items cleared then), IsAllocated and Capacity cleared. The themes
+	// themselves are not deleted.
+	~ThemeClass();
+
 	// Whether theme `index` may play now: it exists, is a Normal theme, is
 	// not bound to another side than the player's, and (in the campaign)
 	// has been introduced by the current scenario. The indices -2 and -3
@@ -211,6 +222,7 @@ public:
 	// +0x14, which Init grows; the constructor 0x720960 sets the
 	// increment to 10.)
 	int Themes_Capacity = 0;            // +0x1C VectorClass::Capacity
+	bool Themes_IsInitialized = true;   // +0x20 VectorClass::IsInitialized
 	bool Themes_IsAllocated = false;    // +0x21 VectorClass::IsAllocated
 	int Themes_CapacityIncrement = 10;  // +0x28 DynamicVectorClass::CapacityIncrement
 };

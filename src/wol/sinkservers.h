@@ -120,8 +120,8 @@ extern SnmpUtilMemFreeProc SnmpUtilMemFree;       // 0xB77AC0
 bool Find_Local_Address(IPXAddressClass * address);
 
 // (?) The column the quick lobby list (dialog 0x113's list 0x53D) puts
-// its cells in (0xB76C1C, a word of .bss; nothing in the executable
-// writes it by its address). Named by behavior.
+// its cells in (0xB76C1C, a word of .bss; Lobby_Proc's start message sets
+// it to 2). Named by behavior.
 extern int QuickLobbyColumn; // 0xB76C1C
 
 // (?) The quick lobby list (control 0x53D of dialog 0x113, when both are

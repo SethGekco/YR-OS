@@ -506,9 +506,14 @@ bool OverlayClass::Mark(MarkType mark)
 				CoordStruct const middle{location.X + 0x180, location.Y + 0x180, z};
 				AnimClass * const anim = GameNew<AnimClass>(type->CellAnim, middle, 0, 1, 0x600u, 0, false); // 0x421EA0
 				int const ore = cell->GetContainedTiberiumIndex(); // 0x485010
-				// The original writes through the animation unchecked even
-				// when none could be made; nothing is written then here.
-				if (ore != -1 && anim != nullptr) {
+				bool made = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX OverlayCellAnimAllocNull: the executable writes the
+					// animation's colours unchecked, through null when its
+					// allocation failed (a fault); this writes nothing then.
+					made = anim != nullptr;
+				}
+				if (ore != -1 && made) {
 					TiberiumClass const * const tiberium = TiberiumClass::Array.Items[ore]; // 0xB0F4EC
 					if (tiberium != nullptr) {
 						anim->LightConvert = ColorScheme::Array.Items[tiberium->Color]->LightConvert; // +0xC0; 0xB054D4; +0x30C; +0xD4

@@ -7,7 +7,8 @@
 // lies on its callers' stacks (not constructed there); its run sets Window
 // and Result itself and edits a copy of the settings, written back on OK.
 // Its callers are PhoneEntryDialog::Dialog_Proc (0x631760) and 0x5EF4C0's
-// code. Converted in wave 24d (dialogs). Named by behavior.
+// code. Converted in wave 24d (dialogs); the dial buttons (0x6966D0) and
+// the procedure's four edit callees in wave 25a. Named by behavior.
 #include "session/sessionclass.h"
 
 #include <cstdint>
@@ -120,19 +121,56 @@ public:
 	// (LB_SETCURSEL) unless it is -1. Named by behavior.
 	void Fill_Init_Strings();
 
-	// (?) The combo `id`'s item of data `data` given the text after its
-	// first '-' (0x6969C0, thiscall). Pending.
+	// (?) The dial buttons from Settings (0x6966D0; nothing in the
+	// executable calls it, Set_Controls has the same lines in line): the
+	// tone button (0x65C) checked when DialMethod is 0, the pulse button
+	// (0x65B) when it is not (BM_SETCHECK; each when there). Named by
+	// behavior.
+	void Set_Dial_Buttons();
+
+	// (?) The combo `id`'s item of data `data` (ComboData::Find from -1;
+	// nothing without the combo) given `text`: its text read (0x4BD, into
+	// a buffer of 0x80 bytes); nothing without a '-' in it or when the
+	// text after the first '-' (untrimmed) is `text` (_stricmp). Otherwise
+	// TXT_CUSTOM (sprintf "%ls ", narrowed) with `text` after it (strcat,
+	// unbounded: see FIX SerialCustomItemBound) replaces the item: the old
+	// one deleted (CB_DELETESTRING), the new one added (0x4BC) with the
+	// data `data` and selected. Named by behavior.
 	void Set_Custom_Item(int id, int data, char const * text);
 
-	// (?) The custom port edit (0x65F) left (0x6967B0, thiscall). Pending.
+	// (?) The custom port edit (0x65F) left: nothing without the port
+	// combo (0x657) or the edit. The edit hidden and disabled and its text
+	// read (0x4B5, 0x40) into Text (ended at 0x3F, trimmed, upper-cased).
+	// "3F8", "2F8", "3E8", "2E8" (_stricmp) and "COM1" to "COM4" (the first
+	// three characters by strncmp, then the fourth) select the item of the
+	// data 0 to 3 (ComboData::Find from -1; CB_SETCURSEL). "COM" with a
+	// fourth character from '5' to '9' is cut after it; any other fourth
+	// character (a signed byte at or below '0' or above '9', the end among
+	// them) shows a box (TXT_INVALID_PORT_ADDRESS, as Read_Controls' boxes)
+	// and nothing more. The rest goes to the custom item: Set_Custom_Item
+	// (0x657, 4, Text). Named by behavior.
 	void Custom_Port_Edited();
 
-	// (?) The init string edit's text added to the list (0x696AE0,
-	// thiscall). Pending.
+	// (?) The init string edit's (0x65D) text added to the list (0x65E):
+	// nothing without both. The text read (0x4B5, 0x80) into Text, the
+	// edit emptied (0x4B4 ""), the text trimmed; nothing more when it is
+	// empty. Upper-cased, it is looked for (0x4C4 from -1); a row that has
+	// it is selected. Otherwise a copy (a new block of 0x29 bytes, strcpy
+	// unbounded: see FIX SerialInitStringBound; the answer used unchecked)
+	// added to the list (0x4C8; nothing more, the copy lost, when that
+	// answers -1) and to the session's InitStrings (AddItem in line; a full
+	// list that may not grow keeps it out) and its row selected. Selected:
+	// LB_SETCURSEL, LB_SETTOPINDEX (0x197) and InitStringIndex. Named by
+	// behavior.
 	void Add_Init_String();
 
-	// (?) The init string list's selected row removed (0x696C40,
-	// thiscall). Pending.
+	// (?) The init string list's (0x65E) selected row removed: nothing
+	// without the list, rows or a selection. The row deleted
+	// (LB_DELETESTRING) and the session's InitStrings item of that index
+	// taken out (RemoveItem in line; the string is not freed); the same
+	// index selected again, or the one before it when it was the last row
+	// (-1 for none left): LB_SETCURSEL, LB_SETTOPINDEX and
+	// InitStringIndex. Named by behavior.
 	void Remove_Init_String();
 
 	void * Window = nullptr;        // +0x00  the dialog

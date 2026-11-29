@@ -20,8 +20,8 @@ long AnimClass::Load(IStream * stream)
 		return result;
 	}
 	// The no-init constructors (ObjectClass 0x5F3B50, the stage counter's
-	// timer 0x426620, a lone return) and the four vtable words come first
-	// in the original: nothing to do here.
+	// timer) and the four vtable words come first in the original.
+	Animation.Timer.ConstructNoInit(); // 0x426620; +0xB4
 	// Both sound handles start afresh: whatever event they held is gone.
 	new (&StartSoundAudioController) AudioController(); // +0x1A0; 0x405BE0
 	new (&StopSoundAudioController) AudioController();  // +0x1B4

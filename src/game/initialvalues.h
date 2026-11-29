@@ -8303,7 +8303,7 @@ inline constexpr int g_b73dfc = 0; // gamemd 0x77b880
 inline constexpr int g_b73e00 = 0; // gamemd 0x77b880
 // 0xb73e04
 inline constexpr int g_b73e04 = 0; // gamemd 0x77b880
-// 0xb73e3c: from (([0x84a1d8]=0x1a0 - [0x84a1d4]=0x101) - 4)
+// 0xb73e3c: from (([0x84a1d8]=0x1a0 - [0x84a1d4]=0x101) - 4); also declared in src/wol/buddylistproc.cpp, src/wol/buddylistscreen.h
 inline constexpr int g_b73e3c = 155; // gamemd 0x77ce30
 // 0xb75f50
 inline constexpr short g_b75f50 = 0; // gamemd 0x77b830
@@ -8311,7 +8311,7 @@ inline constexpr short g_b75f50 = 0; // gamemd 0x77b830
 inline constexpr short g_b75f52 = 0; // gamemd 0x77b830
 // 0xb761a0 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f7518]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b761a0 = 0x1.0c152382d7365p+0; // gamemd 0x77b720
-// 0xb765f0: from (([0x84a1c8]=0xd2 - [0x84a1c4]=4) - 4); also declared in src/session/wol.h
+// 0xb765f0: from (([0x84a1c8]=0xd2 - [0x84a1c4]=4) - 4); also declared in src/session/wol.h, src/wol/buddylistproc.cpp, src/wol/buddylistscreen.h
 inline constexpr int g_b765f0 = 202; // gamemd 0x77ce10
 // 0xb76960
 inline constexpr int g_b76960 = 0; // gamemd 0x77b840
@@ -11638,7 +11638,7 @@ extern int g_b1d1c8;
 extern double g_b1d180;
 // 0xb1d198 = Math::atan(((double)([0xb1d1c8] + [0xb1d1c8]) / [0xb1d170])) (0x7492e0)
 extern double g_b1d198;
-// 0xb1d1bc = ftol(((double)([0xb1d1c8] * 4) + 0.5)) (0x749310); also declared in src/voxelanim/voxelanimupdate.cpp
+// 0xb1d1bc = ftol(((double)([0xb1d1c8] * 4) + 0.5)) (0x749310); also declared in src/voxelanim/voxelanimdraw.cpp, src/voxelanim/voxelanimupdate.cpp
 extern int g_b1d1bc;
 // 0xb1d1f0 = Math::sqrt(131072.0) (0x74ab70)
 extern double g_b1d1f0;

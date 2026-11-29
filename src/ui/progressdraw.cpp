@@ -118,6 +118,35 @@ void ProgressScreenClass::GetRowSize(int * width, int * height, int rows, bool w
 	}
 }
 
+// gamemd 0x642FF0 ProgressScreenClass::GetRowTop(int, int, bool) const (?)
+// (?) no caller in the executable.
+int ProgressScreenClass::GetRowTop(int top, int row, bool withIcon) const
+{
+	RectangleStruct frame;
+	someSHP->GetFrameBounds(&frame, 0); // unchecked
+	int const frameHeight = frame.Height + 6;
+	int iconHeight = 0;
+	if (withIcon) {
+		Surface * const icon = GDlgSupp::SideIcon(0);
+		if (icon != nullptr) {
+			icon->GetWidth(); // the answer is not used
+			iconHeight = icon->GetHeight();
+		}
+	}
+	BitFont * const font = Drawing::GetFont();
+	FifteenW(font); // the width is not used
+	int const line = font->LineHeight; // +0x1C
+	int tall = iconHeight;
+	if (frameHeight > tall) {
+		tall = frameHeight;
+	}
+	if (tall <= line) {
+		tall = line;
+	}
+	// imul and add, wrapping.
+	return static_cast<int>(static_cast<unsigned>(tall + 4) * static_cast<unsigned>(row) + static_cast<unsigned>(top));
+}
+
 // gamemd 0x643400 ProgressScreenClass::DrawBar(int, int, double, Surface *, ColorScheme *) (?)
 void ProgressScreenClass::DrawBar(int x, int y, double share, Surface * surface, ColorScheme * scheme)
 {
@@ -349,4 +378,33 @@ void ProgressScreenClass::SetPlayerProgress(int player, double percent, int x, i
 		return;
 	}
 	Draw(x, y); // 0x643AE0
+}
+
+// gamemd 0x643D60 ProgressScreenClass::AddPlayerProgress(int, double, int, int) (?)
+// (?) no caller in the executable.
+void ProgressScreenClass::AddPlayerProgress(int player, double percent, int x, int y)
+{
+	// The mean percentage before (GetMeanShare in line, times 100, _ftol).
+	int percents[2];
+	percents[0] = FPU::Ftol(FPU::Chop_Multiply(GetMeanShare(), 100.0)); // 0x7E2AC0; 0x7C5F00
+	double const before = PlayerProgresses[player];
+	double const now = FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Multiply(MainProgress, 0.01), percent), before); // 0x7E3808
+	PlayerProgresses[player] = now;
+	if (now > MainProgress) {
+		PlayerProgresses[player] = MainProgress;
+	}
+	if (!SameValue(before, PlayerProgresses[player])) {
+		if (hWnd != nullptr) {
+			Platform::Send_Message(hWnd, 0xF, 0, 0); // WM_PAINT; 0x7E14A4
+		} else {
+			Draw(x, y); // 0x643AE0
+		}
+	}
+	percents[1] = FPU::Ftol(FPU::Chop_Multiply(GetMeanShare(), 100.0));
+	if (LoadManager != nullptr) {
+		// The second argument is the address of the two percentages, which
+		// slot 0 does not read; 0 here.
+		LoadManager->vt_entry_00(0x11AE, 0); // slot 0
+	}
+	(void)percents;
 }

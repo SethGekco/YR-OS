@@ -92,14 +92,11 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 159 |
-| element class HouseClass::BuildChoiceClass is nested or a template; a forward declaration cannot name it | 1 |
-| element class ShadowControlClass not defined under src/ | 1 |
-| inlined constructor of an unnamed class | 1 |
+| declared in src/ already | 162 |
 
 ## Globals declared under src/ already
 
-221 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 270 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+224 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 271 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886f90 (constant DSurface::SidebarBounds): src/graphics/surface.h, src/power/powerclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
 - 0x886f94 (constant): src/power/powerclass.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
@@ -361,7 +358,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb1d138 (computed): src/unittype/unittypeclass.h
 - 0xb1d170 (computed): src/voxelanim/voxelanimupdate.cpp
 - 0xb1d188 (constant): src/voxelanim/voxelanimclass.cpp
-- 0xb1d1bc (computed): src/voxelanim/voxelanimupdate.cpp
+- 0xb1d1bc (computed): src/voxelanim/voxelanimdraw.cpp, src/voxelanim/voxelanimupdate.cpp
 - 0xb1d310 (constant): src/audio/vocclass.cpp
 - 0xb2fb60 (constant): src/graphics/voxeldraw.h
 - 0xb45be8 (constant): src/locomotion/walklocomotionclass.cpp, src/locomotion/walklocomotionclass.h
@@ -369,7 +366,8 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb45d80 (computed): src/wave/waveclass.h, src/wave/wavetravel.cpp
 - 0xb46248 (constant): src/wave/wavetravel.cpp
 - 0xb725c8 (computed): src/wave/waveupdate.cpp
-- 0xb765f0 (constant): src/session/wol.h
+- 0xb73e3c (constant): src/wol/buddylistproc.cpp, src/wol/buddylistscreen.h
+- 0xb765f0 (constant): src/session/wol.h, src/wol/buddylistproc.cpp, src/wol/buddylistscreen.h
 - 0xb78128 (constant): src/ui/wwmouseclass.cpp, src/ui/wwmouseclass.h
 
 ## The 20 most common constructors

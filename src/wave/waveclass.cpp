@@ -157,6 +157,11 @@ long WaveClass::GetClassID(ClassID * id) const
 	return 0;
 }
 
+// The cell list's constructor Load calls (objdump compared with the
+// reference: only the vtables and jump targets differ).
+// gamemd 0x7632D0 DynamicVectorClass<CellClass *>::DynamicVectorClass(int, CellClass * *) (as 0x477DB0)
+template DynamicVectorClass<CellClass *>::DynamicVectorClass(int, CellClass * *);
+
 // gamemd 0x75F650 WaveClass::Load(IStream *)
 long WaveClass::Load(IStream * stream)
 {
@@ -176,7 +181,7 @@ long WaveClass::Load(IStream * stream)
 	int const clock = Facing.RotationTimer.Clock;
 	new (&Facing) FacingClass(); // +0x1D8
 	Facing.RotationTimer.Clock = clock;
-	SavedLists::Reset(Cells); // +0x1F0
+	SavedLists::Reset(Cells); // +0x1F0; 0x7632D0 with 0 and null
 	// The points a magnetron's beam is drawn from, else the sonic ones.
 	PointData_Pointer = Type == WaveType::Magnetron ? MagPoints : SonicPoints; // +0xB0; +0x180, +0x150
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Target)); // 0x6CF240 on 0xB0C110; +0xAC

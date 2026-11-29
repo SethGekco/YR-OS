@@ -60,6 +60,11 @@ void Show_Sixtieths(void * dialog, int id, int sixtieths)
 AudioController ScoreClass::Sound; // 0xB0BF28
 int ScoreClass::SoundMade = 0;     // 0xB0BF64
 
+// gamemd 0x6C8E70 ScoreClass::ScoreClass() (?)
+ScoreClass::ScoreClass()
+{
+}
+
 // gamemd 0x6C8E80 ScoreClass::Presentation() (?)
 void ScoreClass::Presentation()
 {

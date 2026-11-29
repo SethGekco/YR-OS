@@ -783,3 +783,22 @@ void * Delete_Waypoints(WaypointClass * items, unsigned flags)
 	}
 	return block;
 }
+
+// gamemd 0x6AC890 Delete_Plain_Items(void *, unsigned) (?)
+// (?) no caller in the executable.
+void * Delete_Plain_Items(void * items, unsigned flags)
+{
+	if ((flags & 2) == 0) {
+		if ((flags & 1) != 0) {
+			::operator delete(items); // 0x7C8B3D
+		}
+		return items;
+	}
+	int * const block = static_cast<int *>(items) - 1;
+	// The executable reads the count (*block) and keeps it less one, for a
+	// loop of destructors that do nothing.
+	if ((flags & 1) != 0) {
+		::operator delete(block);
+	}
+	return block;
+}

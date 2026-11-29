@@ -217,6 +217,39 @@ void ThemeClass::Queue(int index)
 	}
 }
 
+// gamemd 0x720960 ThemeClass::ThemeClass()
+ThemeClass::ThemeClass()
+{
+	CurrentTheme = -1;    // +0x00
+	LastTheme = -1;       // +0x04
+	QueuedTheme = -1;     // +0x08
+	Volume = 0xFF;        // +0x0C
+	IsScoreRepeat = false; // +0x10
+	IsFading = false;     // +0x11
+	IsScoreShuffle = false; // +0x12
+	// The list at +0x14 (its vtable 0x7F568C): no storage, initialized,
+	// not allocated, a growth step of 10, empty.
+	Themes_Items = nullptr;
+	Themes_Capacity = 0;
+	Themes_IsInitialized = true;
+	Themes_IsAllocated = false;
+	Themes_CapacityIncrement = 10;
+	Themes_Count = 0;
+	Stream = nullptr;     // +0x2C
+}
+
+ThemeClass::~ThemeClass()
+{
+	// The exit routine 0x4E7E50 (the vector's vtable 0x7EA584 put back).
+	if (Themes_Items != nullptr && Themes_IsAllocated) {
+		::operator delete(Themes_Items); // 0x7C8B3D
+		Themes_Items = nullptr;
+	}
+	Themes_IsAllocated = false;
+	Themes_Capacity = 0;
+}
+
+// gamemd 0x4E7E30 ThemeClass::Instance initializer (?)
 ThemeClass ThemeClass::Instance{}; // 0xA83D10
 
 #include "audio/audioidxdata.h"

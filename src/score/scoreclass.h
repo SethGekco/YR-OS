@@ -10,6 +10,9 @@
 class ScoreClass
 {
 public:
+	// `mov eax, ecx`: nothing to set.
+	ScoreClass();
+
 	// (?) The screen: the score art loaded for the player's side
 	// (ScenarioClass::PlayerSideIndex), the background frame drawn on the
 	// hidden surface over the whole render size and shown, the dialog 0x103
