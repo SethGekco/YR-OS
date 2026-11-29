@@ -77,6 +77,44 @@ ones refreshed, 17,608 functions in `re/decomp`. The counts in
 `ledger/VTABLES.md` are relative to the ledger at the time it was written;
 rerun `tools/vtables.py` after `tools/ledger.py` to see what is still missing.
 
+### Code between the functions
+
+After both sweeps, 1,630 runs of `.text` between the ranges of the indexed
+functions still held about 456 KB that is not padding: dialog procedures
+reached only through a pointer pushed as an immediate, exit routines that
+only an `atexit` call names, code no caller reaches, and switch tables.
+`tools/gapseeds.py` seeds the 16-byte aligned starts in those runs that are
+the target of a pointer (a `push imm32` or `mov reg, imm32` in `.text`, an
+aligned word in `.rdata`/`.data`), the first code after the run's padding,
+or the first code after a `ret` and padding that no jump targets (MSVC
+pads loop heads with 0x90 too, but a loop head is a jump target), skipping
+starts whose first four bytes are a `.text` address (a switch table). A new
+function ends where the next start of its run becomes visible, so rerun the
+steps until the tool finds nothing new (`re/briefs/gaprounds.sh FIRST
+LAST` runs rounds into `re/decomp-gaps<N>`, filtered by
+`re/briefs/gapround.py`; both are local, under the ignored `re/`).
+
+```bash
+tools/gapseeds.py                                # (--list to print the candidates)
+REA_GHIDRA_SEED_FILE=$PWD/re/seeds.tsv rea decompile-all re/gamemd-spawn.exe \
+    --output re/decomp-gaps2 --provider ghidra --format json > re/decompile-gaps2.json
+tools/reindex.py --from re/decomp-gaps2 --refresh
+tools/ledger.py
+```
+
+Each output directory must be new (REA refuses an existing one without
+`--resume`). Before `reindex.py`, compare the new functions with the
+existing ones (a new start inside a converted function, a switch table
+Ghidra decoded as code, an existing function whose range shrank) and keep
+the existing file where the converted code covers the whole range. Done
+2026-11-28 in 11 rounds: 2,307 seeds (530 pointer targets, 1,745 run
+starts, 32 after a `ret`); round 1 gave 1,663 new functions, of which 32
+switch tables and two splits of converted functions were left out, and the
+rounds after it 706 more; 2,335 new functions in all, 19,938 in
+`re/decomp`. `tools/gapseeds.py --report` then writes `ledger/gaps.tsv` and
+`ledger/GAPS.md`: 551 runs and 47 KB are left, mostly switch cases and
+blocks of the function each run follows, which its conversion must hold.
+
 ## Building
 
 ```bash

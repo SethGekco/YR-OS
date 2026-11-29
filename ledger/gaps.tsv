@@ -1,0 +1,552 @@
+start	end	bytes	after	name	status
+0x4059ce	0x405ac0	222	0x4055c0	AudioEventTag::Update() (?)	verified
+0x409fd9	0x409ff0	18	0x409de0	FUN_00409de0	pseudocode
+0x40dd49	0x40dd70	26	0x40dd20	AbstractClass::AsTechno(AbstractClass *) (?)	verified
+0x40dd99	0x40ddc0	26	0x40dd70	AbstractClass::AsTechno(AbstractClass *) (?)	verified
+0x411b00	0x411b20	32	0x411820	VQASound::Handler(VQAHandle *, int, void *, int) (?)	verified
+0x414a4e	0x414a80	38	0x414a20	FUN_00414a20	pseudocode
+0x4151b8	0x4151e0	39	0x414bb0	AircraftClass::Update()	verified
+0x4155d7	0x4155f0	20	0x4151e0	AircraftClass::Mission_Unload()	verified
+0x416acd	0x416af0	23	0x4166c0	AircraftClass::Mission_Move()	verified
+0x4172e4	0x417300	16	0x416d50	AircraftClass::Mission_Move_Carryall() (?)	verified
+0x4176da	0x4176f0	22	0x417300	AircraftClass::Mission_Patrol()	verified
+0x417baa	0x417bd0	38	0x4176f0	AircraftClass::EnterIdleMode(bool, bool)	verified
+0x417c59	0x417c80	39	0x417bd0	AircraftClass::ObjectClickedAction(Action, ObjectClass *, bool)	verified
+0x418d55	0x418e20	201	0x417fe0	AircraftClass::Mission_Attack()	verified
+0x41952b	0x4195a0	104	0x4190b0	AircraftClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)	verified
+0x41a13f	0x41a160	32	0x419c80	AircraftClass::Mission_Enter()	verified
+0x41ba3d	0x41ba90	75	0x41b9f0	AircraftClass::ForceMission(Mission)	verified
+0x41bae2	0x41bb30	74	0x41ba90	AircraftClass::QueueMission(Mission, bool)	verified
+0x41bb87	0x41bbd0	72	0x41bb30	AircraftClass::Override_Mission(Mission, AbstractClass *, AbstractClass *)	verified
+0x41e6fa	0x41e720	34	0x41e5e0	AITriggerTypeClass::ComputeCRC(CRCEngine &) const	verified
+0x41eac9	0x41eaf0	39	0x41e720	AITriggerTypeClass::ConditionMet(HouseClass*, HouseClass*, bool)	verified
+0x41ec34	0x41ec90	84	0x41eaf0	AITriggerTypeClass::EnemyHouseOwns(HouseClass*, HouseClass*)	verified
+0x41ee30	0x41ee90	84	0x41ec90	AITriggerTypeClass::CivilianHouseOwns(HouseClass*, HouseClass*)	verified
+0x41efd4	0x41f080	149	0x41ee90	AITriggerTypeClass::OwnerHouseOwns(HouseClass*, HouseClass*)	verified
+0x41f2c4	0x41f2e0	23	0x41f230	AITriggerTypeClass::HouseCredits(HouseClass*, HouseClass*)	verified
+0x42ff70	0x42ff80	16	0x42fe50	Base64Decode(void const *, int, void *, int) (?)	verified
+0x433ea5	0x433ed0	43	0x433cf0	BitFont::GetTextDimension(wchar_t const *, int *, int *, int) const	verified
+0x435313	0x4353f0	204	0x434cd0	BitText::DrawText(BitFont *, Surface *, wchar_t const *, int, int, int, int, char, int, int)	verified
+0x43ce5f	0x43cea0	57	0x43c2d0	BuildingClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)	verified
+0x43fb0b	0x43fb20	16	0x43f180	BuildingClass::Mark(MarkType)	verified
+0x442c17	0x442c40	37	0x442230	BuildingClass::ReceiveDamage(int *, int, WarheadTypeClass *, ObjectClass *, bool, bool, HouseClass *)	verified
+0x4456a5	0x4456d0	34	0x443c60	BuildingClass::KickOutUnit(TechnoClass *, CellStruct)	verified
+0x445840	0x445880	58	0x4456d0	BuildingClass::UpdateConstructionOptions()	verified
+0x446fc0	0x446ff0	40	0x445f80	BuildingClass::Place(bool)	verified
+0x44b0de	0x44b14e	110	0x44acf0	BuildingClass::Mission_Attack()	verified
+0x44b187	0x44b760	1480	0x44acf0	BuildingClass::Mission_Attack()	verified
+0x44d5a1	0x44d5d0	38	0x44c980	BuildingClass::Mission_Missile()	verified
+0x44e389	0x44e3a0	23	0x44d880	BuildingClass::Mission_Unload()	verified
+0x44e795	0x44e7b0	23	0x44e440	BuildingClass::Mission_Open()	verified
+0x451e15	0x451e40	35	0x451b40	BuildingClass::AnimationExpired(AnimClass *) (?)	verified
+0x45381f	0x453840	28	0x4533a0	BuildingClass::CreateEndPost(bool)	verified
+0x45937c	0x4593a0	24	0x458e50	BuildingClass::UpdateBunker()	verified
+0x46f4d8	0x46f510	56	0x46dfd0	FUN_0046dfd0	pseudocode
+0x46f541	0x46f5e0	159	0x46f510	FUN_0046f510	pseudocode
+0x476e9b	0x476eb0	5	0x476e20	FUN_00476e20	pseudocode
+0x47a6a3	0x47a6d0	29	0x47a620	FUN_0047a620	pseudocode
+0x47a84a	0x47a920	202	0x47a6f0	FUN_0047a6f0	pseudocode
+0x481de7	0x482449	1631	0x481a00	CellClass::CollectCrate(FootClass *)	verified
+0x482454	0x482b80	1830	0x481a00	CellClass::CollectCrate(FootClass *)	verified
+0x482b8f	0x4832f0	1885	0x482b80	FUN_00482b80	pseudocode
+0x483394	0x483410	120	0x481a00	CellClass::CollectCrate(FootClass *)	verified
+0x488ebd	0x488ee0	23	0x488980	ColorListClass::DrawEntry(int, int, int, int, bool)	verified
+0x48cc82	0x48ccc0	53	0x48c8b0	Game::ShowSpecialDialog()	verified
+0x48db10	0x48db70	90	0x48d1e0	Game::Service_Global_Channel() (?)	verified
+0x48dc63	0x48dc90	32	0x48dc20	FUN_0048dc20	pseudocode
+0x48dd10	0x48dd50	60	0x48dcd0	TechnoTypeClass::GetByTypeAndIndex(AbstractType, int)	verified
+0x4a6cdd	0x4a6ce0	3	0x4a6cb0	FUN_004a6cb0	pseudocode
+0x4ab799	0x4ab9b0	522	0x4aae90	DisplayClass::ConvertAction(CellStruct const &, bool, ObjectClass *, Action, bool)	verified
+0x4ae9f7	0x4aea20	27	0x4ae9b0	FUN_004ae9b0	pseudocode
+0x4b0e7c	0x4b0e80	4	0x4b0df0	FUN_004b0df0	pseudocode
+0x4b2608	0x4b2630	28	0x4b0f20	DriveLocomotionClass::Drive_Along_Track(bool) (?)	verified
+0x4bf6c7	0x4bf750	125	0x4bf650	Drawing::BlendColors(unsigned, unsigned, int) (?)	verified
+0x4c494c	0x4c49a0	80	0x4c3e30	Show_Who_Was_Responsible() (?)	verified
+0x4c8114	0x4c81d0	184	0x4c6cb0	EventClass::Execute() (?)	verified
+0x4c8592	0x4c859a	8	0x4c84e0	Exceptions::Exception_Dialog() (?)	verified
+0x4cb90a	0x4cb920	18	0x4cb8b0	FieldClass::HostToNet()	verified
+0x4cb979	0x4cb990	19	0x4cb920	FieldClass::NetToHost()	verified
+0x4d2332	0x4d2370	53	0x4d1890	FoggedObjectClass::DrawIn(RectangleStruct const &) (?)	verified
+0x4d4b01	0x4d4b20	19	0x4d4280	FootClass::Mission_Patrol()	verified
+0x4d7ccf	0x4d7d50	123	0x4d74e0	FootClass::ObjectClickedAction(Action, ObjectClass *, bool)	verified
+0x4d8242	0x4d82b0	109	0x4d7d50	FootClass::CellClickedAction(Action, CellStruct *, CellStruct *, bool)	verified
+0x4d9256	0x4d9290	44	0x4d8fb0	FootClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)	verified
+0x4e6284	0x4e62b0	32	0x4e6190	Game::Processor_Kind() (?)	verified
+0x4f8364	0x4f83c0	82	0x4f7870	HouseClass::CanBuild(TechnoTypeClass const *, bool, bool)	verified
+0x4fa816	0x4fa910	242	0x4fa350	HouseClass::Begin_Production(AbstractType, int, bool, bool)	verified
+0x4fa9d0	0x4faa10	60	0x4fa910	HouseClass::Suspend_Production(AbstractType, int, bool) (?)	verified
+0x4faca7	0x4fae50	420	0x4faa10	HouseClass::AbandonProduction(AbstractType, int, bool, bool) (?)	verified
+0x4fb672	0x4fb6b0	62	0x4fb0e0	HouseClass::Place_Object(AbstractType, int, bool, CellStruct const*) (?)	verified
+0x4fb815	0x4fb840	38	0x4fb6b0	HouseClass::RegisterJustBuilt(TechnoClass*)	verified
+0x4fbdf8	0x4fbe40	60	0x4fbd80	HouseClass::GetProducingType(AbstractType) const (?)	verified
+0x4ff6d3	0x4ff700	35	0x4ff550	HouseClass::RemoveTracking(TechnoClass*)	verified
+0x4ff8cc	0x4ff980	177	0x4ff700	HouseClass::AddTracking(TechnoClass*)	verified
+0x4ffa0b	0x4ffa50	60	0x4ff980	HouseClass::RemoveFactoryCount(ObjectClass *) (?)	verified
+0x4ffadb	0x4ffb20	60	0x4ffa50	HouseClass::AddFactoryCount(ObjectClass *) (?)	verified
+0x5001e1	0x500200	23	0x4ffdd0	HouseClass::ZoneCenterCell(CellStruct *, int) const (?)	verified
+0x500573	0x5005b0	60	0x500510	HouseClass::GetPrimaryFactory(AbstractType, bool, BuildCat)	verified
+0x500616	0x500700	221	0x5005b0	HouseClass::FlagFactoryKind(AbstractType, bool, BuildCat) (?)	verified
+0x500763	0x5007a0	60	0x500700	HouseClass::IsFactoryKindFlagged(AbstractType, bool, BuildCat) const (?)	verified
+0x500811	0x500850	63	0x5007a0	HouseClass::SetFactoryKindFlag(AbstractType, bool, BuildCat, bool) (?)	verified
+0x5008c6	0x500910	62	0x500850	HouseClass::SetPrimaryFactory(FactoryClass*, AbstractType, bool, BuildCat)	verified
+0x500965	0x5009b0	63	0x500910	HouseClass::GetFactoryCount(AbstractType, bool) const (?)	converted
+0x5020e8	0x502100	20	0x501ac0	HouseClass::RandomCellInZone(CellStruct *, int) (?)	verified
+0x502a55	0x502a80	38	0x5025f0	HouseClass::RegisterLoss(TechnoClass*, bool)	verified
+0x502d0c	0x502d30	34	0x502a80	HouseClass::RegisterGain(TechnoClass*, bool)	verified
+0x504c3e	0x504c40	2	0x5048a0	FUN_005048a0	pseudocode
+0x505489	0x5054b0	27	0x505360	HouseClass::AllPrerequisitesAvailable(TechnoTypeClass const*, DynamicVectorClass<BuildingTypeClass*> const&, int) const	verified
+0x5092a9	0x5093c0	253	0x509140	HouseClass::Update_FactoriesQueues(AbstractType, bool, BuildCat)	verified
+0x5098dc	0x5098f0	16	0x509700	HouseClass::UpdateAIState(AbstractType) (?)	verified
+0x509ae8	0x509bd0	214	0x5098f0	HouseClass::AI_TryFireSW()	verified
+0x50b66c	0x50b6f0	118	0x50b370	HouseClass::IsAtBuildLimit(TechnoTypeClass *) (?)	verified
+0x50bdb0	0x50bdf0	58	0x50bd30	HouseClass::GetArmorMultiplier(TechnoTypeClass*)	verified
+0x50be70	0x50beb0	58	0x50bdf0	HouseClass::GetCountryCostMultiplier(TechnoTypeClass const *) const (?)	verified
+0x50bf21	0x50bf60	61	0x50beb0	HouseClass::GetFactoryPlantCostMultiplier(TechnoTypeClass const *) const (?)	verified
+0x50c120	0x50c160	58	0x50c0a0	HouseClass::GetCountryBuildTimeMultiplier(TechnoTypeClass const *) const (?)	verified
+0x50d524	0x50d560	50	0x50d440	HouseClass::RespawnStartingForces()	verified
+0x50dae7	0x50db00	16	0x50dac0	HouseClass::GetOppositeEdge() const (?)	verified
+0x515e02	0x515e30	34	0x514f70	HoverLocomotionClass::Head_To_Next_Cell(bool) (?)	verified
+0x518d55	0x518d80	43	0x517fa0	InfantryClass::ReceiveDamage(int *, int, WarheadTypeClass *, ObjectClass *, bool, bool, HouseClass *)	verified
+0x51c883	0x51c8b0	31	0x51bf90	InfantryClass::IsCellOccupied(CellClass *, FacingType, int, CellClass *, bool) const	verified
+0x51d0a8	0x51d0d0	40	0x51cdb0	InfantryClass::UpdateIdleAction()	verified
+0x51f1fa	0x51f250	75	0x51f190	InfantryClass::ObjectClickedAction(Action, ObjectClass *, bool)	verified
+0x520efc	0x520f40	60	0x520ae0	InfantryClass::UpdateSequence() (?)	verified
+0x5297a6	0x5297e0	56	0x5295f0	INIClass::ReadBool(const char *, const char *, bool)	verified
+0x52d848	0x52d870	30	0x52d790	FUN_0052d790	pseudocode
+0x52eb58	0x52ec00	160	0x52d9a0	Game::Select_Game() (?)	verified
+0x531c2b	0x531cc0	129	0x531a00	FUN_00531a00	pseudocode
+0x535a39	0x535a60	39	0x5355d0	Game::Machine_Rating() (?)	verified
+0x53a69d	0x53a6c0	22	0x53a300	LightningStorm::Strike2(CoordStruct)	verified
+0x53b061	0x53b080	27	0x53af40	PsyDom::Update()	verified
+0x53b76d	0x53bad0	857	0x53b560	ChronoScreenEffect::Update()	verified
+0x54374a	0x543780	40	0x543330	IsometricTileClass::Mark(MarkType) (?)	verified
+0x54b19c	0x54b1c0	28	0x54aec0	JumpjetLocomotionClass::Process()	verified
+0x54f585	0x54f5c0	52	0x54f530	InputManagerClass::Key_Character(unsigned) (?)	verified
+0x54fb49	0x54fbb0	88	0x54f790	InputManagerClass::Message_Handler(HWND, unsigned, WPARAM, LPARAM) (?)	verified
+0x5564ff	0x556520	27	0x556090	LightConvertClass::UpdateColors(int, int, int, bool)	verified
+0x55fa2e	0x55faa0	108	0x55f980	FUN_0055f980	pseudocode
+0x55ffff	0x560000	1	0x55fdb0	FUN_0055fdb0	pseudocode
+0x56000f	0x560020	17	0x560000	FUN_00560000	pseudocode
+0x560062	0x56010c	169	0x560020	FUN_00560020	pseudocode
+0x56ae5d	0x56ae60	3	0x56ae40	FUN_0056ae40	pseudocode
+0x5721ed	0x572230	53	0x571490	MapClass::DamageHighWoodBridge(CellStruct const *) (?)	verified
+0x5778ea	0x577920	52	0x576ba0	MapClass::DamageHighBridge(CellStruct const *) (?)	verified
+0x57b944	0x57b990	69	0x57b870	MapClass::WoodBridgeStateX(CellStruct const *) (?)	verified
+0x57ba5e	0x57baa0	55	0x57b990	MapClass::WoodBridgeStateY(CellStruct const *) (?)	verified
+0x57cb8a	0x57cbe0	71	0x57cab0	MapClass::ConcreteBridgeStateX(CellStruct const *) (?)	verified
+0x57ccb4	0x57ccf0	47	0x57cbe0	MapClass::ConcreteBridgeStateY(CellStruct const *) (?)	verified
+0x57fb91	0x57fbc0	42	0x57f6a0	MapClass::RestoreWoodBridgeX(CellStruct const *) (?)	verified
+0x5800a5	0x5800d0	34	0x57fbc0	MapClass::RestoreWoodBridgeY(CellStruct const *) (?)	verified
+0x5805cd	0x580600	42	0x5800d0	MapClass::RestoreConcreteBridgeX(CellStruct const *) (?)	verified
+0x580af1	0x580b20	34	0x580600	MapClass::RestoreConcreteBridgeY(CellStruct const *) (?)	verified
+0x58bda4	0x58bdc0	20	0x58bd80	FUN_0058bd80	pseudocode
+0x596c51	0x596c70	18	0x596300	Random_Map_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
+0x5975b0	0x5975e0	48	0x597430	MapSeedClass::Apply_Ladder_Rules() (?)	verified
+0x5a004d	0x5a0090	59	0x59e740	MapSeedClass::SeaCliff(int, CellStruct *, CellStruct *, int, bool *, double *, double *) (?)	verified
+0x5a1775	0x5a17f0	120	0x5a1350	RMG::CliffVariant(int) (?)	converted
+0x5a289e	0x5a28c0	22	0x5a23a0	MapSeedClass::CreateTiberium() (?)	converted
+0x5b34e6	0x5b3570	130	0x5b3060	MissionClass::Update()	verified
+0x5b67b9	0x5b67f0	52	0x5b6020	ModemGuest::Handle_Message() (?)	verified
+0x5b7b2d	0x5b7b30	3	0x5b7970	FUN_005b7970	pseudocode
+0x5b81d2	0x5b82f0	281	0x5b7970	FUN_005b7970	pseudocode
+0x5ba622	0x5ba660	53	0x5ba060	ModemHost::Handle_Message(bool) (?)	verified
+0x5bcacc	0x5bcc20	324	0x5bc6e0	DebugPages::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	converted
+0x5c4c69	0x5c4ca0	43	0x5c46e0	MPCooperativeClass::vt_entry_AC()	verified
+0x5c768c	0x5c7690	4	0x5c7520	FUN_005c7520	pseudocode
+0x5c7d6e	0x5c7db0	56	0x5c7ba0	FUN_005c7ba0	pseudocode
+0x5caa4f	0x5caa50	1	0x5ca9b0	MPSiegeClass::CreateMPTeams(DynamicVectorClass<MPTeam>*)	verified
+0x5d937e	0x5d9380	2	0x5d9360	FUN_005d9360	pseudocode
+0x5db5d8	0x5db600	36	0x5dafe0	NetShare::Refresh_Player_List(bool) (?)	verified
+0x5de2b2	0x5de360	167	0x5ddbd0	FUN_005ddbd0	pseudocode
+0x5defce	0x5df180	423	0x5de520	FUN_005de520	pseudocode
+0x5e22f7	0x5e2340	62	0x5e1ca0	FUN_005e1ca0	pseudocode
+0x5e2ed1	0x5e2ef0	17	0x5e2e40	FUN_005e2e40	pseudocode
+0x5e67ad	0x5e67b0	3	0x5e66f0	FUN_005e66f0	pseudocode
+0x5e67c8	0x5e67f4	44	0x5e67b0	FUN_005e67b0	pseudocode
+0x5e7044	0x5e70d0	136	0x5e6920	FUN_005e6920	pseudocode
+0x5e790e	0x5e7920	18	0x5e74e0	NetShare::Fetch_Preview(HWND) (?)	verified
+0x5efee1	0x5eff00	19	0x5ef4e0	FUN_005ef4e0	pseudocode
+0x5f0170	0x5f0180	16	0x5f0120	NullModemDialogs::Reconnect() (?)	verified
+0x5f0d3a	0x5f0d60	30	0x5f0690	NullModemDialogs::Dial_Modem(SerialSettingsType *, bool) (?)	verified
+0x5f1328	0x5f1350	28	0x5f0d60	NullModemDialogs::Answer_Modem(SerialSettingsType *, bool) (?)	verified
+0x5fff82	0x5fffa0	18	0x5ff850	SpotlightClass::Draw()	verified
+0x6071c0	0x6071e0	30	0x606800	FUN_00606800	pseudocode
+0x60df8e	0x60df90	2	0x60d540	OwnerDraw::ComboDropWindowHandler	pseudocode
+0x6137a7	0x6137d0	40	0x612b70	OwnerDraw::OwnerDrawButtonHandler	pseudocode
+0x61513c	0x6151f6	186	0x614b30	OwnerDraw::NewEditHandler	pseudocode
+0x61538b	0x615390	5	0x614b30	OwnerDraw::NewEditHandler	pseudocode
+0x6153c2	0x6153e0	21	0x615390	FUN_00615390	pseudocode
+0x616301	0x6163a0	159	0x6153e0	OwnerDraw::StaticHandler	pseudocode
+0x616911	0x616980	104	0x6163a0	OwnerDraw::CheckBoxButtonHandler	pseudocode
+0x618bb4	0x618d40	393	0x617250	OwnerDraw::ComboBoxHandler	pseudocode
+0x619e7e	0x619e80	2	0x618d40	OwnerDraw::ListBoxHandler	pseudocode
+0x61b52e	0x61b530	2	0x618d40	OwnerDraw::ListBoxHandler	pseudocode
+0x61bbf8	0x61c690	2694	0x618d40	OwnerDraw::ListBoxHandler	pseudocode
+0x61d4ef	0x61d4f0	1	0x61d450	FUN_0061d450	pseudocode
+0x61d4f8	0x61d513	27	0x61d4f0	FUN_0061d4f0	pseudocode
+0x61d5d1	0x61d6d0	243	0x61d513	FUN_0061d513	pseudocode
+0x6230da	0x623120	64	0x622b50	UI::StandardWndProc(HWND, UINT, WPARAM, LPARAM)	verified
+0x629e73	0x629e90	20	0x6297f0	ParasiteClass::UpdateSquid()	verified
+0x62cea0	0x62cec0	20	0x62ce40	ParticleClass::UpdateBehavior() (?)	verified
+0x62fe44	0x62fe60	20	0x62fd60	ParticleSystemClass::Update()	verified
+0x633b1a	0x633b30	8	0x633b10	FUN_00633b10	pseudocode
+0x64322e	0x643230	2	0x6431c0	FUN_006431c0	pseudocode
+0x64339f	0x6433a0	1	0x6432c0	FUN_006432c0	pseudocode
+0x645bf8	0x645c30	44	0x645bb0	QuarryToThreat(int) (?)	verified
+0x6475d5	0x6475f0	27	0x647260	Game::Process_Events() (?)	verified
+0x64831b	0x648340	32	0x6475f0	Game::Process_Network_Events() (?)	verified
+0x6486e5	0x648710	31	0x648350	NetQueue::Wait_To_Exit_Game() (?)	verified
+0x64b1e5	0x64b240	83	0x64ae50	NetQueue::Abort_Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
+0x653734	0x653760	19	0x653100	RadarClass::Draw(bool)	verified
+0x653efa	0x653f50	82	0x6539d0	RTacticalClass::Action(unsigned int, unsigned int *, KeyModifier)	verified
+0x65d5ad	0x65d5b0	3	0x65d510	FUN_0065d510	pseudocode
+0x660363	0x6603b0	61	0x660050	RadarEventClass::Draw() (?)	verified
+0x6609ec	0x660ae0	225	0x660950	FUN_00660950	pseudocode
+0x66300f	0x663030	24	0x6622c0	RocketLocomotionClass::Process()	verified
+0x6892e5	0x689310	27	0x688ed0	ScenarioClass::PlaceNear(ObjectClass *, CellStruct const &, int) (?)	verified
+0x68bfaf	0x68bfb0	1	0x68bf90	FUN_0068bf90	pseudocode
+0x68e2df	0x68e2e0	1	0x68cd20	FUN_0068cd20	pseudocode
+0x693410	0x693440	45	0x6930a0	ScrollClass::WindowMessage(HWND, UINT const &, WPARAM const &, LPARAM const &) (?)	verified
+0x695b9c	0x695bc0	24	0x695760	FUN_00695760	pseudocode
+0x695fb4	0x695fd0	20	0x695bc0	SerialSettingsDialog::Read_Controls() (?)	verified
+0x696939	0x6969c0	119	0x6967b0	SerialSettingsDialog::Custom_Port_Edited() (?)	verified
+0x69b159	0x69b170	19	0x69ae90	SessionClass::SetProgress(int)	verified
+0x6a1c59	0x6a1c70	23	0x6a05f0	ShipLocomotionClass::Drive_Along_Track(bool) (?)	verified
+0x6a89af	0x6a89b0	1	0x6a8920	FUN_006a8920	pseudocode
+0x6a92c2	0x6a92e0	29	0x6a8b30	StripClass::AI(int const &, Point2D const &) (?)	verified
+0x6aa5b2	0x6aa600	70	0x6a9540	StripClass::Draw(bool) (?)	verified
+0x6adbd9	0x6adc20	58	0x6acee0	SkirmishDialog::Command(HWND, int, HWND, int) (?)	verified
+0x6afd3f	0x6afd60	24	0x6af6c0	SlaveManagerClass::UpdateSlaves() (?)	verified
+0x6b0237	0x6b02c0	113	0x6afd60	SlaveManagerClass::UpdateMiner() (?)	verified
+0x6b7b6b	0x6b7b90	32	0x6b7230	SpawnManagerClass::Update()	verified
+0x6be074	0x6be075	1	0x6be068	Game::WinMain_Exception_Filter(EXCEPTION_POINTERS *) (?)	verified
+0x6c6c5e	0x6c6c60	2	0x6c6b80	FUN_006c6b80	pseudocode
+0x6c6c67	0x6c6cbe	87	0x6c6c60	FUN_006c6c60	pseudocode
+0x6cbea8	0x6cbee0	48	0x6cbca0	SuperClass::HasChargeProgressed(bool)	verified
+0x6cc1a2	0x6cc1e0	50	0x6cc080	SuperClass::SetCharged(bool) (?)	verified
+0x6cde43	0x6cde90	51	0x6cc390	SuperClass::Launch(CellStruct const &, bool)	verified
+0x6db6cd	0x6db6d0	3	0x6db620	FUN_006db620	pseudocode
+0x6dd87d	0x6dd8b0	51	0x6dd5b0	TActionClass::LoadFromINI()	verified
+0x6dfdea	0x6e0000	533	0x6dd8b0	TActionClass::Execute(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)	verified
+0x6e001f	0x6e0020	1	0x6e0000	FUN_006e0000	pseudocode
+0x6e3c4c	0x6e3d70	284	0x6e3b60	TActionClass::GetMode(int actionKind)	verified
+0x6e3eff	0x6e3fb0	163	0x6e3ee0	TActionClass::GetFlags(int actionKind)	verified
+0x6e9f71	0x6ea080	263	0x6e9140	TeamClass::Update()	verified
+0x6eae27	0x6eae60	56	0x6eaa90	TeamClass::Recruit(int) (?)	verified
+0x6eee83	0x6eeea0	16	0x6eebd0	TeamClass::FindBuilding(BuildingTypeClass *, HouseClass *, TechnoClass *, int, bool) (?)	verified
+0x6ef0f5	0x6ef110	18	0x6eeea0	TeamClass::FindOwnBuilding(BuildingTypeClass *, HouseClass *, TechnoClass *, int, bool) (?)	verified
+0x6f131e	0x6f1320	2	0x6f1090	TeamTypeClass::LoadFromINI(CCINIClass *)	verified
+0x6f3921	0x6f3950	35	0x6f3820	TechnoClass::SelectNavalTargeting(AbstractClass*) const	converted
+0x6f4e5a	0x6f4eb0	75	0x6f4ab0	TechnoClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)	verified
+0x701896	0x701900	78	0x7014a0	TechnoClass::SetOwningHouse(HouseClass *, bool)	verified
+0x702d22	0x702d40	22	0x701900	TechnoClass::ReceiveDamage(int *, int, WarheadTypeClass *, ObjectClass *, bool, bool, HouseClass *)	verified
+0x7031ff	0x703230	35	0x702d40	TechnoClass::RegisterDestruction(TechnoClass *)	verified
+0x70355d	0x703590	38	0x703230	TechnoClass::RegisterKill(HouseClass *)	verified
+0x70660c	0x706640	40	0x705e00	TechnoClass::DrawObject(SHPStruct *, int, Point2D *, RectangleStruct *, int, int, int, ZGradient, int, int, int, SHPStruct *, int, int, int, int)	converted
+0x706bb7	0x706bd0	20	0x706640	TechnoClass::DrawVoxel(VoxelStruct const &, int, int, IndexClass<VoxelCacheStruct *> &, RectangleStruct &, Point2D &, Matrix3D &, int, int, int)	verified
+0x708d54	0x708d70	20	0x708c30	TechnoClass::GetPipFillLevel() const	verified
+0x70e48b	0x70e4b0	36	0x70e380	TechnoClass::GetInvulnerabilityTintIntensity(int intensity) const	verified
+0x70e574	0x70e5a0	36	0x70e4b0	TechnoClass::GetAirstrikeTintIntensity(int intensity) const	verified
+0x70e8f6	0x70e920	42	0x70e5a0	TechnoClass::UpdateIronCurtainTint() (?)	verified
+0x70ecaf	0x70ece0	40	0x70e920	TechnoClass::UpdateAirstrikeTint() (?)	verified
+0x7162da	0x7162f0	22	0x716290	TechnoTypeClass::GetPipMax() const	verified
+0x71f218	0x71f390	367	0x71e940	TEventClass::HasOccured(int, HouseClass *, ObjectClass *, CDTimerClass *, bool *, TechnoClass *)	verified
+0x71f470	0x71f4e0	109	0x71f390	TEventClass::PrepareSaveToINI(char*)	verified
+0x71f60c	0x71f680	109	0x71f5b0	FUN_0071f5b0	pseudocode
+0x71f6f8	0x71f800	254	0x71f680	TEventClass::GetAttachType(int eventKind)	verified
+0x71f970	0x71f9c0	67	0x71f950	TEventClass::GetStateA() const	verified
+0x71f9e0	0x71fa30	67	0x71f9c0	TEventClass::GetStateB() const	verified
+0x721cf6	0x721d10	26	0x721a50	TiberiumClass::LoadFromINI(CCINIClass *)	verified
+0x723dad	0x723e40	143	0x723d20	FUN_00723d20	pseudocode
+0x724403	0x724510	262	0x724200	ToolTipManager::ProcessMessage(MSG*)	verified
+0x725c0e	0x725c70	82	0x7258d0	AbstractClass::AnnounceExpiredPointer(AbstractClass*, bool)	verified
+0x728e05	0x728e30	31	0x728c00	TunnelLocomotionClass::Stop_Moving()	verified
+0x7291a9	0x7291d0	26	0x728e30	TunnelLocomotionClass::Process()	verified
+0x729e32	0x729e50	26	0x729b40	TunnelLocomotionClass::Draw_Matrix(VoxelIndexKey*)	verified
+0x729ffd	0x72a020	22	0x729e50	TunnelLocomotionClass::Z_Adjust()	verified
+0x737147	0x737180	48	0x736df0	UnitClass::UpdateFiring()	verified
+0x737b52	0x737ba0	72	0x737430	UnitClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)	verified
+0x73b455	0x73b470	19	0x73b140	UnitClass::DrawObject(Surface *, Point2D, RectangleStruct, int, int)	verified
+0x73e5be	0x73e5e0	22	0x73d630	UnitClass::Mission_Unload()	verified
+0x73efac	0x73efc0	20	0x73e5e0	UnitClass::Mission_Harvest()	verified
+0x748350	0x748360	16	0x748220	VQA::BuildColorTable(int) (?)	verified
+0x74d414	0x74d430	16	0x74ce50	VeinholeMonsterClass::Update()	verified
+0x752c69	0x752ca0	43	0x752b70	VoxClass::PlayTaunt(int) (?)	verified
+0x758927	0x758940	15	0x758880	FUN_00758880	pseudocode
+0x75973b	0x759790	60	0x759670	FUN_00759670	pseudocode
+0x75a0db	0x75a120	67	0x759fb0	VQAClass::FileHandler(int, void *, int) (?)	verified
+0x75a27f	0x75a2d0	67	0x75a120	VQAClass::MixHandler(int, void *, int) (?)	verified
+0x75a333	0x75a410	186	0x75a2f0	FUN_0075a2f0	pseudocode
+0x75fa7a	0x75fa90	18	0x75f9f0	WaveClass::DrawIt(Point2D const *, RectangleStruct const *) const	verified
+0x76101b	0x7610a0	122	0x760f50	WaveClass::Update()	verified
+0x7697bf	0x7697c0	1	0x769550	FUN_00769550	pseudocode
+0x776f6e	0x776f70	2	0x776f40	FUN_00776f40	pseudocode
+0x777a7d	0x777ac0	48	0x7775c0	MainWindow::Main_Window_Procedure(HWND, unsigned, WPARAM, LPARAM)	converted
+0x778103	0x778120	24	0x778030	OwnerDraw::ServiceIMEMessage(HWND, UINT, WPARAM, LPARAM)	verified
+0x77b5f9	0x77b690	137	0x77b2a0	WOL::Main(bool) (?)	verified
+0x783b57	0x783b80	40	0x783a90	WOL::Rank_Digit_Picture(unsigned) (?)	verified
+0x78532e	0x785360	38	0x783c80	WOL::Refresh_Lobby_Lists(int, bool) (?)	verified
+0x786fe6	0x787010	30	0x786ef0	WOL::Show_Login_Error() (?)	verified
+0x78ce91	0x78d120	644	0x78ac10	FUN_0078ac10	pseudocode
+0x78dfca	0x78e030	99	0x78db70	Create_Game_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
+0x790dde	0x790de0	2	0x78f7f0	FUN_0078f7f0	pseudocode
+0x790de5	0x791027	576	0x790de0	<EXTERNAL>::thunk_EXT_FUN_40e20dcc	pseudocode
+0x7918e7	0x791aa0	432	0x78f7f0	FUN_0078f7f0	pseudocode
+0x79205f	0x792060	1	0x791b10	FUN_00791b10	pseudocode
+0x7920a4	0x7920b5	17	0x792060	FUN_00792060	pseudocode
+0x792492	0x792be0	1857	0x791b10	FUN_00791b10	pseudocode
+0x792e45	0x792e90	65	0x792cf0	FUN_00792cf0	pseudocode
+0x79342c	0x793460	41	0x793280	FUN_00793280	pseudocode
+0x7936f4	0x7937b0	174	0x793490	WOL::Report_Connection_Failures() (?)	verified
+0x79561c	0x795650	40	0x794ba0	WOL::Start_Game_Now() (?)	verified
+0x795cba	0x795cd0	22	0x795650	WOL::Find_Local_Address(IPXAddressClass *) (?)	verified
+0x7975ab	0x797640	125	0x7970d0	FUN_007970d0	pseudocode
+0x7984ff	0x798500	1	0x7983e0	FUN_007983e0	pseudocode
+0x799b52	0x799cd0	371	0x799080	FUN_00799080	pseudocode
+0x79a7de	0x79a7e0	2	0x799ea0	FUN_00799ea0	pseudocode
+0x79a8b9	0x79a8cc	19	0x79a7e0	FUN_0079a7e0	pseudocode
+0x79ad9f	0x79ae00	91	0x799ea0	FUN_00799ea0	pseudocode
+0x79ba3a	0x79ba60	34	0x79af10	WOL::Refresh_Buddy_List(void *) (?)	verified
+0x79ed8e	0x79ed90	2	0x79e520	FUN_0079e520	pseudocode
+0x79edc5	0x79ee0b	70	0x79ed90	FUN_0079ed90	pseudocode
+0x79f027	0x79f140	267	0x79e520	FUN_0079e520	pseudocode
+0x79fb34	0x79fc40	254	0x79f140	WOL::Buddy_List_Screen() (?)	verified
+0x7a55c7	0x7a55f0	37	0x7a5290	CChatEventSink::OnConnection(HRESULT, LPCSTR)	verified
+0x7af8e3	0x7afad0	479	0x7af6c0	FUN_007af6c0	pseudocode
+0x7b0074	0x7b0090	20	0x7afb90	WOL::WDT_Screen(bool) (?)	verified
+0x7be61e	0x7be640	22	0x7be5d0	VQA::DefaultMemoryHandler(VQAHandle *, int, void *, int) (?)	verified
+0x7bf372	0x7bf470	245	0x7bf240	VQA::FileStream(VQAHandle *, int, void *, int) (?)	converted
+0x7c5d92	0x7c5db0	20	0x7c5bc0	DeltaSound::Decompress(void const *, void *, int) (?)	verified
+0x7c69be	0x7c69c0	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c69ca	0x7c69cc	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c69d6	0x7c69d8	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c69e2	0x7c69e4	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c69ee	0x7c69f0	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c69fa	0x7c69fc	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6a06	0x7c6a08	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6a12	0x7c6a14	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6a1e	0x7c6a20	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6a2a	0x7c6a2c	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6a36	0x7c6a38	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6a42	0x7c6a44	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6a4e	0x7c6a50	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6a5a	0x7c6a5c	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6a66	0x7c6a68	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6a72	0x7c6a74	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6abd	0x7c6ac0	3	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6af9	0x7c6afc	3	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6b1d	0x7c6b20	3	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c6b37	0x7c6b70	48	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
+0x7c73f6	0x7c73f8	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c75de	0x7c75e0	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c75ea	0x7c75ec	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c75f6	0x7c75f8	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7602	0x7c7604	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c760e	0x7c7610	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c761a	0x7c761c	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7626	0x7c7628	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7632	0x7c7634	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c763e	0x7c7640	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c764a	0x7c764c	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7656	0x7c7658	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7662	0x7c7664	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c766e	0x7c7670	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c767a	0x7c767c	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7686	0x7c7688	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7692	0x7c7694	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c76dd	0x7c76e0	3	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7719	0x7c771c	3	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c773d	0x7c7740	3	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7757	0x7c7788	48	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c77bd	0x7c77c0	3	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7996	0x7c7998	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c79a2	0x7c79a4	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c79ae	0x7c79b0	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c79ba	0x7c79bc	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c79c6	0x7c79c8	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c79d2	0x7c79d4	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c79de	0x7c79e0	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c79ea	0x7c79ec	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c79f6	0x7c79f8	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7a02	0x7c7a04	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7a0e	0x7c7a10	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7a1a	0x7c7a1c	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7a26	0x7c7a28	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7a32	0x7c7a34	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7a3e	0x7c7a40	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7a4a	0x7c7a4c	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7a56	0x7c7a58	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7aa1	0x7c7aa4	3	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7add	0x7c7ae0	3	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7b01	0x7c7b04	3	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7b1b	0x7c7b4c	48	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7b8d	0x7c7b90	3	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7d6a	0x7c7d6c	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7d76	0x7c7d78	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7d82	0x7c7d84	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7d8e	0x7c7d90	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7d9a	0x7c7d9c	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7da6	0x7c7da8	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7db2	0x7c7db4	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7dbe	0x7c7dc0	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7dca	0x7c7dcc	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7dd6	0x7c7dd8	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7de2	0x7c7de4	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7dee	0x7c7df0	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7dfa	0x7c7dfc	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7e06	0x7c7e08	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7e12	0x7c7e14	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7e1e	0x7c7e20	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7e2a	0x7c7e2c	2	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7e75	0x7c7e78	3	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7eb1	0x7c7eb4	3	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7ed5	0x7c7ed8	3	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c7eef	0x7c7f20	46	0x7c7371	VQA::DecodeIMA(const void *, void *, int, int, int, unsigned char *) (?)	verified
+0x7c80f2	0x7c8110	20	0x7c7f20	VQA::DecodeWW(const void *, void *, int) (?)	verified
+0x7c8356	0x7c835b	5	0x7c81db	LCW_Uncompress(void const *, void *, int) (?)	verified
+0x7c8362	0x7c8962	1529	0x7c81db	LCW_Uncompress(void const *, void *, int) (?)	verified
+0x7c89f2	0x7c8a1c	42	0x7c89ec	VERSION.DLL::GetFileVersionInfoSizeA	pseudocode
+0x7c8a46	0x7c8a8e	71	0x7c8a40	BINKW32.DLL::_BinkClose@4	pseudocode
+0x7c8aee	0x7c8b3d	79	0x7c8ad3	FUN_007c8ad3	pseudocode
+0x7c8f96	0x7c8fb0	16	0x7c8f5e	FUN_007c8f5e	pseudocode
+0x7c8fc9	0x7c8fd2	9	0x7c8fb0	FUN_007c8fb0	pseudocode
+0x7c97cb	0x7c97d3	8	0x7c979c	FUN_007c979c	pseudocode
+0x7c993c	0x7c998c	78	0x7c990e	FUN_007c990e	pseudocode
+0x7c9a09	0x7c9a31	39	0x7c99e1	CRT::isspace(char*)	pseudocode
+0x7c9a5f	0x7c9a8d	45	0x7c9a31	FUN_007c9a31	pseudocode
+0x7c9abb	0x7c9b72	180	0x7c9a8d	FUN_007c9a8d	pseudocode
+0x7c9c08	0x7c9cc2	184	0x7c9bfd	CRT::atoi(const char*)	pseudocode
+0x7ca0f3	0x7ca100	12	0x7ca090	CRT::memcpy(void*, const void*, size_t)	pseudocode
+0x7ca129	0x7ca12c	3	0x7ca090	CRT::memcpy(void*, const void*, size_t)	pseudocode
+0x7ca169	0x7ca18c	35	0x7ca090	CRT::memcpy(void*, const void*, size_t)	pseudocode
+0x7ca1d6	0x7ca1e8	18	0x7ca090	CRT::memcpy(void*, const void*, size_t)	pseudocode
+0x7ca20d	0x7ca210	3	0x7ca090	CRT::memcpy(void*, const void*, size_t)	pseudocode
+0x7ca24e	0x7ca250	2	0x7ca090	CRT::memcpy(void*, const void*, size_t)	pseudocode
+0x7ca259	0x7ca25c	3	0x7ca090	CRT::memcpy(void*, const void*, size_t)	pseudocode
+0x7ca27b	0x7ca288	12	0x7ca090	CRT::memcpy(void*, const void*, size_t)	pseudocode
+0x7ca2a5	0x7ca2a8	3	0x7ca090	CRT::memcpy(void*, const void*, size_t)	pseudocode
+0x7ca301	0x7ca324	35	0x7ca090	CRT::memcpy(void*, const void*, size_t)	pseudocode
+0x7ca36e	0x7ca380	18	0x7ca090	CRT::memcpy(void*, const void*, size_t)	pseudocode
+0x7ca395	0x7ca398	3	0x7ca090	CRT::memcpy(void*, const void*, size_t)	pseudocode
+0x7caaad	0x7caacb	30	0x7caa05	FUN_007caa05	pseudocode
+0x7cabdd	0x7cabfb	30	0x7caae4	FUN_007caae4	pseudocode
+0x7caf25	0x7caf30	11	0x7ca4b0	CRT::strstr(const char*, const char*)	pseudocode
+0x7cafec	0x7caff4	8	0x7caf30	CRT::strchr(const char*, int)	pseudocode
+0x7cb83c	0x7cb8a8	107	0x7cb80b	FUN_007cb80b	pseudocode
+0x7cb8b6	0x7cb8e6	48	0x7cb8a8	FUN_007cb8a8	pseudocode
+0x7cb8f7	0x7cb911	26	0x7cb8e6	FUN_007cb8e6	pseudocode
+0x7cbdfe	0x7cbe1c	30	0x7cbded	__exit	pseudocode
+0x7cbebf	0x7cbec1	2	0x7cbe1c	FUN_007cbe1c	pseudocode
+0x7cbf5f	0x7cbf8a	43	0x7cbf49	FUN_007cbf49	pseudocode
+0x7cc0fc	0x7cc11e	34	0x7cc0dc	__global_unwind2	pseudocode
+0x7cc186	0x7cc1b2	44	0x7cc11e	__local_unwind2	pseudocode
+0x7cc1ca	0x7cc291	197	0x7cc1b2	FUN_007cc1b2	pseudocode
+0x7cd65b	0x7cd662	7	0x7cd615	FUN_007cd615	pseudocode
+0x7cd90c	0x7cd917	11	0x7cd80f	System::EntryPoint	pseudocode
+0x7cd95f	0x7cd960	1	0x7cd93c	FUN_007cd93c	pseudocode
+0x7cd989	0x7cd9f5	106	0x7cd960	FUN_007cd960	pseudocode
+0x7cda6b	0x7cda90	24	0x7cda56	FUN_007cda56	pseudocode
+0x7cdada	0x7cdadc	2	0x7cda90	CRT::strcmp(const char*, const char*)	pseudocode
+0x7ce046	0x7ce049	3	0x7cdf2e	FUN_007cdf2e	pseudocode
+0x7ce9c6	0x7ce9e6	32	0x7ce2a5	FUN_007ce2a5	pseudocode
+0x7ceb82	0x7cebe8	102	0x7ceb28	FUN_007ceb28	pseudocode
+0x7cef61	0x7cef6e	13	0x7cef50	FUN_007cef50	pseudocode
+0x7cefbe	0x7cefc3	5	0x7cef50	FUN_007cef50	pseudocode
+0x7cefc8	0x7cf060	152	0x7cef50	FUN_007cef50	pseudocode
+0x7cf08f	0x7cf0ae	31	0x7cf0ae	FUN_007cf0ae	pseudocode
+0x7cf125	0x7cf160	50	0x7cf0f1	FUN_007cf0f1	pseudocode
+0x7cf1c7	0x7cf258	145	0x7cf160	__trandisp1	pseudocode
+0x7cf25d	0x7cf266	9	0x7cf258	FUN_007cf258	pseudocode
+0x7cf26b	0x7cf306	155	0x7cf266	FUN_007cf266	pseudocode
+0x7cf323	0x7cf330	7	0x7cf306	FUN_007cf306	pseudocode
+0x7cf3bc	0x7cf3d5	25	0x7cf3a5	FUN_007cf3a5	pseudocode
+0x7cf418	0x7cf42e	22	0x7cf3d5	__fload_withFB	pseudocode
+0x7cf43b	0x7cf479	62	0x7cf42e	FUN_007cf42e	pseudocode
+0x7cf6ed	0x7cf77f	144	0x7cf6b1	FUN_007cf6b1	pseudocode
+0x7d02be	0x7d038f	200	0x7cffc8	FUN_007cffc8	pseudocode
+0x7d06be	0x7d06e8	42	0x7d038f	FUN_007d038f	pseudocode
+0x7d0a83	0x7d0a90	11	0x7d0a20	CRT::memcpy_B(void*, const void*, size_t)	pseudocode
+0x7d0ab9	0x7d0abc	3	0x7d0a20	CRT::memcpy_B(void*, const void*, size_t)	pseudocode
+0x7d0af9	0x7d0b1c	35	0x7d0a20	CRT::memcpy_B(void*, const void*, size_t)	pseudocode
+0x7d0b66	0x7d0b78	18	0x7d0a20	CRT::memcpy_B(void*, const void*, size_t)	pseudocode
+0x7d0b9d	0x7d0ba0	3	0x7d0a20	CRT::memcpy_B(void*, const void*, size_t)	pseudocode
+0x7d0bde	0x7d0be0	2	0x7d0a20	CRT::memcpy_B(void*, const void*, size_t)	pseudocode
+0x7d0be9	0x7d0bec	3	0x7d0a20	CRT::memcpy_B(void*, const void*, size_t)	pseudocode
+0x7d0c0b	0x7d0c18	12	0x7d0a20	CRT::memcpy_B(void*, const void*, size_t)	pseudocode
+0x7d0c35	0x7d0c38	3	0x7d0a20	CRT::memcpy_B(void*, const void*, size_t)	pseudocode
+0x7d0c91	0x7d0cb4	34	0x7d0a20	CRT::memcpy_B(void*, const void*, size_t)	pseudocode
+0x7d0cfe	0x7d0d10	18	0x7d0a20	CRT::memcpy_B(void*, const void*, size_t)	pseudocode
+0x7d0d25	0x7d0d28	3	0x7d0a20	CRT::memcpy_B(void*, const void*, size_t)	pseudocode
+0x7d13da	0x7d13f8	30	0x7d1386	FUN_007d1386	pseudocode
+0x7d1472	0x7d151e	172	0x7d140b	FUN_007d140b	pseudocode
+0x7d28eb	0x7d290b	32	0x7d21be	FUN_007d21be	pseudocode
+0x7d2e6e	0x7d2e7f	17	0x7d2da6	FUN_007d2da6	pseudocode
+0x7d2f9e	0x7d2fc8	42	0x7d2f64	__CxxThrowException@8	pseudocode
+0x7d30c1	0x7d30d1	16	0x7d2fc8	FUN_007d2fc8	pseudocode
+0x7d385a	0x7d386a	16	0x7d36d5	FUN_007d36d5	pseudocode
+0x7d3972	0x7d3982	16	0x7d3920	FUN_007d3920	pseudocode
+0x7d49ae	0x7d4a10	94	0x7d482c	FUN_007d482c	pseudocode
+0x7d4bcf	0x7d4bf0	18	0x7d4b92	FUN_007d4b92	pseudocode
+0x7d4bf7	0x7d4c00	9	0x7d4bf0	CRT::strcpy(char*, const char*)	pseudocode
+0x7d4d0e	0x7d4d24	22	0x7d4ce0	FUN_007d4ce0	pseudocode
+0x7d6084	0x7d6146	192	0x7d5f31	FUN_007d5f31	pseudocode
+0x7d6624	0x7d67f9	469	0x7d6494	FUN_007d6494	pseudocode
+0x7d6ce7	0x7d6cf0	3	0x7d6aa2	FUN_007d6aa2	pseudocode
+0x7d7ff7	0x7d8496	1168	0x7d7ee0	FUN_007d7ee0	pseudocode
+0x7d84a9	0x7d86d1	552	0x7d8496	FUN_007d8496	pseudocode
+0x7d86e6	0x7d8c6b	1413	0x7d86d1	FUN_007d86d1	pseudocode
+0x7d8d64	0x7d8da4	64	0x7d8d3b	FUN_007d8d3b	pseudocode
+0x7d8f3b	0x7d8f51	22	0x7d8f16	FUN_007d8f16	pseudocode
+0x7d92cd	0x7d930f	66	0x7d9038	FUN_007d9038	pseudocode
+0x7d9d13	0x7d9d43	48	0x7d9872	FUN_007d9872	pseudocode
+0x7d9fbd	0x7d9fca	13	0x7d9fac	FUN_007d9fac	pseudocode
+0x7da603	0x7da638	53	0x7da512	FUN_007da512	pseudocode
+0x7dad91	0x7dae25	148	0x7dac6c	FUN_007dac6c	pseudocode
+0x7dae36	0x7dae6e	56	0x7dae25	FUN_007dae25	pseudocode
+0x7dc172	0x7dc1aa	56	0x7dc0f6	FUN_007dc0f6	pseudocode
+0x7dc223	0x7dc23b	24	0x7dc20e	FUN_007dc20e	pseudocode
+0x7dcbb8	0x7dcc74	188	0x7dc7cb	FUN_007dc7cb	pseudocode
+0x7dccae	0x7dccec	62	0x7dcc74	FUN_007dcc74	pseudocode
+0x7dce0e	0x7dce3b	45	0x7dcdf2	FUN_007dcdf2	pseudocode
+0x7dce61	0x7dce7a	24	0x7dce3b	FUN_007dce3b	pseudocode
+0x7dce86	0x7dcfc4	316	0x7dce80	KERNEL32.DLL::GetCommandLineA	pseudocode
+0x7dd1f3	0x7dd20f	28	0x7dd1d7	FUN_007dd1d7	pseudocode
+0x7dd318	0x7dd334	28	0x7dd2e0	FUN_007dd2e0	pseudocode
+0x7dd3f2	0x7dd434	66	0x7dd334	FUN_007dd334	pseudocode
+0x7ddc12	0x7ddc32	32	0x7dd505	FUN_007dd505	pseudocode
+0x7de15c	0x7de17d	33	0x7de12f	___termcon	pseudocode
+0x7de1c1	0x7de200	36	0x7de17d	FUN_007de17d	pseudocode
+0x7de29f	0x7de2c0	33	0x7de200	PaletteBlit::Tint565(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7de384	0x7de3c0	60	0x7de200	PaletteBlit::Tint565(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7de438	0x7de440	7	0x7de200	PaletteBlit::Tint565(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7de5d9	0x7de600	39	0x7de53a	PaletteBlit::Tint555(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7de6c4	0x7de700	60	0x7de53a	PaletteBlit::Tint555(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7de778	0x7de780	7	0x7de53a	PaletteBlit::Tint555(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7de919	0x7de940	39	0x7de87a	PaletteBlit::Tint556(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7dea04	0x7dea40	60	0x7de87a	PaletteBlit::Tint556(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7deab8	0x7deac0	7	0x7de87a	PaletteBlit::Tint556(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7dec59	0x7dec80	39	0x7debba	PaletteBlit::Tint655(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7ded44	0x7ded80	60	0x7debba	PaletteBlit::Tint655(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7dedf8	0x7dee00	7	0x7debba	PaletteBlit::Tint655(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7df2cd	0x7df300	51	0x7df280	SpotlightBlend::BrightenTable565(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7df325	0x7df340	27	0x7df280	SpotlightBlend::BrightenTable565(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7df40f	0x7df440	49	0x7df3c2	SpotlightBlend::BrightenTable555(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7df465	0x7df480	27	0x7df3c2	SpotlightBlend::BrightenTable555(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7df54d	0x7df580	51	0x7df500	SpotlightBlend::BrightenTable556(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7df5a5	0x7df5c0	27	0x7df500	SpotlightBlend::BrightenTable556(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7df68d	0x7df6c0	51	0x7df640	SpotlightBlend::BrightenTable655(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7df6e5	0x7df700	27	0x7df640	SpotlightBlend::BrightenTable655(unsigned char const *, unsigned short *, int, int, int, int, unsigned char const *) (?)	verified
+0x7df85a	0x7df860	6	0x7df7c0	VoxelDraw::Spans(SpanParams *) (?)	verified
+0x7df8b8	0x7df8c0	7	0x7df7c0	VoxelDraw::Spans(SpanParams *) (?)	verified
+0x7df95b	0x7df960	5	0x7df8c0	VoxelDraw::SpansReversed(SpanParams *) (?)	verified
+0x7df9b7	0x7df9c0	9	0x7df8c0	VoxelDraw::SpansReversed(SpanParams *) (?)	verified
+0x7dfa5a	0x7dfa60	6	0x7df9c0	VoxelDraw::ShadedSpans(SpanParams *) (?)	verified
+0x7dfac9	0x7dfae0	23	0x7df9c0	VoxelDraw::ShadedSpans(SpanParams *) (?)	verified
+0x7dfb7b	0x7dfb80	5	0x7dfae0	VoxelDraw::ShadedSpansReversed(SpanParams *) (?)	verified
+0x7dfbe9	0x7dfc00	23	0x7dfae0	VoxelDraw::ShadedSpansReversed(SpanParams *) (?)	verified
+0x7dfc9d	0x7dfca0	3	0x7dfc00	VoxelDraw::ColorSpans(SpanParams *) (?)	verified
+0x7dfcf6	0x7dfd00	10	0x7dfc00	VoxelDraw::ColorSpans(SpanParams *) (?)	verified
+0x7dfd9e	0x7dfda0	2	0x7dfd00	VoxelDraw::ColorSpansReversed(SpanParams *) (?)	verified
+0x7dfdf6	0x7e0000	510	0x7dfd00	VoxelDraw::ColorSpansReversed(SpanParams *) (?)	verified
+0x7e0022	0x7e0040	30	0x7e0001	Interpolate::Scale_2X_Interlaced(void const *, void *, int, int, int) (?)	verified
+0x7e00d5	0x7e00e0	11	0x7e00a6	Interpolate::Scale_2X_Doubled(void const *, void *, int, int, int) (?)	verified
