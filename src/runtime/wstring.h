@@ -143,6 +143,42 @@ public:
 	// strlen of the buffer, 0 when null.
 	std::size_t Length() const;
 
+	// Wave 25b, the code no caller in the executable reaches (each named
+	// by behavior, the narrow twins of WideWstring's where it has them):
+	// (?) 0x7B4AC0: up to `count` characters of `text` appended (strncat
+	// into a block of the length plus count plus one); the block is made
+	// and the old one freed even for a null text. True.
+	bool Concat(unsigned count, char const * text);
+	// (?) 0x7B4B50: `other` appended ("" for a null one). True.
+	bool Concat(Wstring const & other);
+	// (?) 0x7B53B0: `size` characters into `out` (strncpy), the part past
+	// the string's end filled with spaces, then a terminator at
+	// out[size]. A null string is measured through null in the original
+	// (a fault; FIX WstringPaddedNull copies only the spaces).
+	void Copy_Padded(char * out, unsigned size) const;
+	// (?) 0x7B54D0: `text` inserted at `position` (clamped to the length);
+	// a null string takes a copy of `text`. True. The narrow twin of
+	// WideWstring::Insert.
+	bool Insert(char const * text, unsigned position);
+	// (?) 0x7B5640: `ch` inserted at `position` (clamped to the length); a
+	// null string takes the one-character string. `ch` 0 inserts nothing
+	// (it is catted on), but the buffer is made again. True. The narrow
+	// twin of WideWstring::InsertChar.
+	bool InsertChar(char ch, unsigned position);
+	// (?) 0x7B5AB0: character `index` set to `ch`: false (nothing done) at
+	// or past the end (strlen; a null string is measured through null in
+	// the original, a fault; FIX WstringSetCharNull fails it).
+	bool SetChar(char ch, unsigned index);
+	// (?) 0x7B60E0: the line from `start` into `line`: up to the first CR
+	// or LF (strchr of "\r\n"), a CR LF pair taken as one, the end
+	// character kept (the string's terminator when there is none); the
+	// index after it is answered. -1 when `start` is at or past the end
+	// (0 for a null string). `line` is set twice (the rest of the string,
+	// then the cut), each through operator=.
+	int GetLine(int start, Wstring & line) const;
+	// (?) 0x7B6670: Contains with `other`'s text ("" for a null one).
+	bool Contains(Wstring const & other) const;
+
 	char * Buffer;  // +0x00
 };
 
@@ -274,6 +310,36 @@ public:
 	// appended with wcscat), but the buffer is made again. Answers true.
 	// Named by behavior (0x7B72F0).
 	bool InsertChar(WideChar ch, unsigned position);
+
+	// Wave 25b, the code no caller in the executable reaches (each named
+	// by behavior, the wide twins of Wstring's members of the same names):
+	// 0x7B6800 / 0x7B6840: false when both are null, true when one is,
+	// else whether wcscmp differs.
+	bool operator!=(WideChar const * text) const;
+	bool operator!=(WideWstring const & other) const;
+	// (?) 0x7B69F0: up to `count` characters of `text` appended (wcsncat;
+	// the block asks for four bytes a character, twice what it needs);
+	// the block is made even for a null text. True.
+	bool Concat(unsigned count, WideChar const * text);
+	// (?) 0x7B6A60: `other` appended (u"" for a null one). True.
+	bool Concat(WideWstring const & other);
+	// (?) 0x7B6EE0: the leading characters found in `other` (u"" for a
+	// null one) cut off (TrimRange).
+	void TrimToFirstDifference(WideWstring const & other);
+	// (?) 0x7B70B0: `size` characters into `out` (wcsncpy), the part past
+	// the string's end filled with spaces, a terminator at out[size]. A
+	// null string faults in the original (FIX WideWstringPaddedNull).
+	void Copy_Padded(WideChar * out, unsigned size) const;
+	// (?) 0x7B7C00: GetLine as Wstring's. Quirk kept: each character is
+	// looked for in the narrow "\r\n" with strchr, which takes its low
+	// byte only, so a character whose low byte is 0x0D, 0x0A or 0 ends the
+	// line too (the CR LF pair is compared whole).
+	int GetLine(int start, WideWstring & line) const;
+	// (?) 0x7B8250: whether a character of `characters` is in the string
+	// (wcscspn below wcslen); false for a null string or null characters.
+	bool Contains(WideChar const * characters) const;
+	// (?) 0x7B8290: the same with `other`'s text (u"" for a null one).
+	bool Contains(WideWstring const & other) const;
 
 	WideChar * Buffer;  // +0x00
 };

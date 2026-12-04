@@ -487,15 +487,20 @@ FileEntryClass * NewEntry()
 	return new FileEntryClass;
 }
 
-// The list's sort (0x559D30, not in the ledger): the entries' last write
-// times compared (CompareFileTime, 0x7E1100) and the answer negated, so
-// the newest come first.
-int NewestFirst(void const * left, void const * right)
+} // namespace
+
+// The list's sort: the entries' last write times compared
+// (CompareFileTime, 0x7E1100) and the answer negated, so the newest come
+// first.
+// gamemd 0x559D30 LoadOptionsClass::NewestFirst(void const *, void const *) (?)
+int LoadOptionsClass::NewestFirst(void const * left, void const * right)
 {
 	FileEntryClass const * const a = *static_cast<FileEntryClass * const *>(left);
 	FileEntryClass const * const b = *static_cast<FileEntryClass * const *>(right);
-	return -Platform::Compare_File_Time(a->LastWriteTime, b->LastWriteTime);
+	return -Platform::Compare_File_Time(a->LastWriteTime, b->LastWriteTime); // +0x1AC
 }
+
+namespace {
 
 // The column texts of the list's rows: kind 1 and `text` in the cell's
 // label (WideWstring::Set 0x7B7600), sent as message 0x4A8 for `column`
@@ -632,7 +637,7 @@ void LoadOptionsClass::FillList(void * list)
 
 	if (FileEntries.Count > 0) {
 		CRT_qsort(FileEntries.Items, static_cast<std::size_t>(FileEntries.Count), sizeof(FileEntryClass *),
-			&NewestFirst); // 0x7C8B48; 4 bytes a pointer in the executable
+			&LoadOptionsClass::NewestFirst); // 0x7C8B48; 0x559D30; 4 bytes a pointer in the executable
 		Platform::Send_Message(list, 0x184, 0, 0); // LB_RESETCONTENT
 		for (int index = 0; index < FileEntries.Count; ++index) {
 			FileEntryClass * const entry = FileEntries.Items[index];

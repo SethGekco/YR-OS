@@ -113,6 +113,12 @@ public:
 	// type (the 25 bytes of ID, the last into zero_E4).
 	explicit SuperWeaponTypeClass(char const * id);
 
+	// 0x6CE700, the loading constructor run over a loaded type:
+	// AbstractTypeClass's (0x410960), then the sidebar image forgotten
+	// (it is made again from SidebarImageFile). Load holds the same code
+	// in line and calls this; nothing else in the executable calls it.
+	void ConstructNoInit();
+
 	// The type named `name` (case ignored, the first in Array); one is
 	// made when there is none. Null for "<none>" and "none" and when no
 	// memory is had. A __fastcall static (the name in ECX).

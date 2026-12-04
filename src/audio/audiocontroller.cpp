@@ -1395,3 +1395,51 @@ int AudioEventTag::PlayNextSound()
 	Channel->Unlock();
 	return 1;
 }
+
+// gamemd 0x402430 AudioChannelTag::IsTaken() const (?)
+unsigned AudioChannelTag::IsTaken() const
+{
+	return Flags & 8; // +0xA4
+}
+
+// gamemd 0x401FB0 AudioSampleTag::GetUseCount() const (?)
+int AudioSampleTag::GetUseCount() const
+{
+	return UseCount; // +0x0C
+}
+
+// gamemd 0x402020 AudioSampleTag::GetID() const (?)
+int AudioSampleTag::GetID() const
+{
+	return ID; // +0x14
+}
+
+// gamemd 0x405490 AudioEventTag::GetPauseCount() const (?)
+int AudioEventTag::GetPauseCount() const
+{
+	return PauseCount; // +0x158
+}
+
+// gamemd 0x406730 AudioEventTag::Disable() (?)
+void AudioEventTag::Disable()
+{
+	Enabled = 0; // 0x816108
+}
+
+// gamemd 0x406740 AudioEventTag::Enable() (?)
+void AudioEventTag::Enable()
+{
+	Enabled = 1; // 0x816108
+}
+
+// gamemd 0x406750 AudioEventTag::IsEnabled() (?)
+int AudioEventTag::IsEnabled()
+{
+	return Enabled; // 0x816108
+}
+
+// gamemd 0x40A7B0 Audio::PrimaryBuffer() (?)
+void * Audio::PrimaryBuffer()
+{
+	return Platform::PrimaryBuffer; // 0x87E8A0
+}

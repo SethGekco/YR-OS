@@ -9,6 +9,7 @@
 // VERIFIES 0x7220A0
 // VERIFIES 0x722140
 // VERIFIES 0x71B1B0
+// VERIFIES 0x71A5D0 (TemporalClass::~TemporalClass, the complete form of 0x71B1B0: the same body)
 // VERIFIES 0x72A660
 // VERIFIES 0x700D10
 // The expired-pointer slots of TeamClass, TeamTypeClass, TriggerTypeClass

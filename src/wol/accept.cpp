@@ -5,7 +5,7 @@
 
 #include "game/globals.h"
 #include "game/initialvalues.h"
-#include "pending/seams_wol.h"
+#include "lobby/lobby.h"
 #include "platform/window.h"
 #include "runtime/wstring.h"
 #include "session/netsharechat.h"
@@ -80,7 +80,7 @@ void WOL::Leave_Full_Channel(void * dialog)
 	WideChar const * const text = Game::ObserverMode == 0 // 0xAC10C8
 		? Wonline_Text("TXT_CHANNEL_FULL", 0x4351)  // 0x734E60; 0x84AD60
 		: Wonline_Text("TXT_OBSERVER_FULL", 0x4353); // 0x8315FC
-	Seam::NetShare_Message_Box(text, 0, &Service_Pump, false); // 0x5E2CD0; 0x77D710
+	NetShare::Message_Box(text, 0, &Service_Pump, false); // 0x5E2CD0; 0x77D710
 	if (Chat->RequestChannelLeave() < 0) { // 0xAC116C, slot 9 (+0x24)
 		UI::CloseDialog(dialog, 2); // 0x7757E0
 	}

@@ -744,8 +744,9 @@ EventClass * PlanningTokenClass::TakeNextPacket(EventClass * packet)
 	return packet;
 }
 
-// The destructor has no function of its own in the executable: this is the
-// second half of 0x636310.
+// gamemd 0x635F80 PlanningTokenClass::~PlanningTokenClass()
+// The destructor itself (nothing calls it by address: wave 25b), and the
+// second half of 0x636310, which holds it in line.
 PlanningTokenClass::~PlanningTokenClass()
 {
 	if (OwnerUnit != nullptr) {

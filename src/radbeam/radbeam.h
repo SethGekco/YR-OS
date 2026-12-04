@@ -120,6 +120,32 @@ public:
 	// behavior.
 	void CalculateEruptionSegment();
 
+	// (?) Stops the drawing: unknown_9 cleared. No caller in the
+	// executable. Named by behavior.
+	void StopDrawing();
+
+	// (?) unknown_9: the beam still draws. No caller in the executable.
+	// Named by behavior.
+	bool IsDrawing() const;
+
+	// (?) The drawing step (+0x18) set to `step`. No caller in the
+	// executable. Named by behavior.
+	void SetStep(int step);
+
+	// (?) A line from `from` to `to` in `color` (a short, sign-extended),
+	// drawn as DrawSegment draws a segment: both ends put on the screen
+	// through the tactical view, clipped to a copy of the view's
+	// rectangle and, when some is left, drawn on DSurface::Temp through
+	// the depth buffer (the near depth the Z adjustment +0x0C less the
+	// lift for from's height less 2, the far -2 less the lift for to's).
+	// No caller in the executable. Named by behavior.
+	void DrawLine(CoordStruct const * from, CoordStruct const * to, short color) const;
+
+	// (?) The line from the source to the target (+0x5C) and its length
+	// (+0x68), the measure UpdateBeam holds in line. No caller in the
+	// executable. Named by behavior.
+	void MeasureBeam();
+
 	// The techno that fires this beam (?): DrawAll unties it from a
 	// finished beam when its FiringRadBeam (+0x510) is the beam. Nothing
 	// converted sets it (YRpp: unknown_0).

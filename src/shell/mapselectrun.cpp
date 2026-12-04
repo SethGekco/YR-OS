@@ -306,7 +306,7 @@ void MapSelect::Shutdown()
 	Data.Clear(); // 0x5CF5F0
 }
 
-// Not in the ledger, no caller: 0x5AE500.
+// gamemd 0x5AE500 MapSelect::Play_Sound(Wstring const &) (?)
 void MapSelect::Play_Sound(Wstring const & name)
 {
 	if (name != static_cast<char const *>(nullptr)) { // 0x7B47F0
@@ -316,7 +316,7 @@ void MapSelect::Play_Sound(Wstring const & name)
 	}
 }
 
-// Not in the ledger, no caller: 0x5AE530.
+// gamemd 0x5AE530 MapSelect::Set_Pending(Wstring const &, int) (?)
 void MapSelect::Set_Pending(Wstring const & name, int time)
 {
 	PendingName = name; // 0x7B4940

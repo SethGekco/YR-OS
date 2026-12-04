@@ -71,6 +71,13 @@ public:
 	// NotifyInvalidActionOrEvent and NotifyInvalidType.
 	TEventClass();
 
+	// (?) 0x71E800, the loading constructor: AbstractClass's no-init constructor
+	// (0x4101C0), the four vtable words (the language's); nothing else is
+	// written and the event joins no list. No caller in the executable.
+	// Modelling: the members' default values are written here (the
+	// executable keeps the memory's bytes). Named by behavior.
+	explicit TEventClass(NoInit tag);
+
 	// Slot 8 (+0x20), the executable's deleting destructor with the body
 	// inline: the event is announced as gone, then leaves
 	// NotifyInvalidActionOrEvent, NotifyInvalidType and Array.
@@ -103,6 +110,12 @@ public:
 	// tables give 0.
 	static unsigned GetAttachType(int eventKind);
 
+	// (?) 0x71F5B0, no caller: a code per event kind (1 .. 0x3D; 0 for
+	// any other), from a byte table and eleven answers; what the codes
+	// stand for is not known. A __fastcall static (the kind in ECX).
+	// Named by behavior.
+	static int GetKindCode(int eventKind);
+
 	// Two kind-dependent flags the repeating-trigger check reads (YRpp names;
 	// what they mean is not known).
 	bool GetStateA() const;
@@ -111,6 +124,9 @@ public:
 	// (?) The house the event was made for (TriggerClass::RegisterEvent
 	// hands it to the event's test).
 	HouseClass * GetHouse() const;
+
+	// (?) 0x71FA40, no caller: House set. Named by behavior.
+	void SetHouse(HouseClass * house);
 
 	// Whether the event has come true. `eventKind` is what just happened
 	// (the kinds something must raise are true only when it is their own

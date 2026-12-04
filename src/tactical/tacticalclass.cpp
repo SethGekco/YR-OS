@@ -379,6 +379,7 @@ void TacticalClass::ConstructNoInit()
 	StartTime.TimeLeft = 0; // +0xDAC
 }
 
+// gamemd 0x6D1E80 TacticalClass::~TacticalClass()
 // gamemd 0x6DC470 TacticalClass::~TacticalClass() (deleting)
 TacticalClass::~TacticalClass()
 {

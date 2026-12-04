@@ -267,6 +267,9 @@ public:
 	Layer In_Which_Layer() override;
 	// Slot 32: any state but Grounded and Hovering.
 	bool Is_Moving_Now() override;
+	// (?) 0x54D0C0: an empty function (a lone `ret`, no caller, between
+	// Process_Crashing and Is_Moving_Now). Named by behavior.
+	static void Empty();
 	// Slot 39: taking the object off the map (MarkType::Up) clears the
 	// occupation bit at Head_To_Coord (the object's slot 61) when that is
 	// a set coordinate and the jumpjet is on the ground or has arrived;

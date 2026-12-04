@@ -1,5 +1,6 @@
 // VERIFIES 0x4C98B0 (FactoryClass::FactoryClass)
 // VERIFIES 0x4CA770 (FactoryClass::~FactoryClass)
+// VERIFIES 0x4C9A10 (FactoryClass::~FactoryClass, the plain destructor: the same body)
 // VERIFIES 0x4C9C70 (FactoryClass::DemandProduction)
 // VERIFIES 0x4C9EA0 (FactoryClass::Unsuspend)
 // VERIFIES 0x4CA5A0 (FactoryClass::StartProduction)

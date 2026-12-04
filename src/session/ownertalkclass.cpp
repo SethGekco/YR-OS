@@ -21,6 +21,9 @@
 #include <cstdio>
 #include <cstring>
 
+// gamemd 0x663850 OwnerTalkClass::Instance exit routine (?)
+// The initializer is the constructor (0x663800); the exit routine is the
+// destructor (0x663960) in line: the records deleted, then the vector.
 OwnerTalkClass OwnerTalkClass::Instance; // 0xB052D0
 
 namespace {
@@ -231,6 +234,8 @@ IPXAddressClass const * OwnerTalkClass::Address_Of(char const * name)
 {
 	// The function-local static at 0xB052C0 (guard bit 1 of 0xB052A8, the
 	// broadcast constructor 0x53ECB0, the destructor 0x664380 to atexit).
+	// gamemd 0x664380 OwnerTalkClass::Address_Of address exit routine (?)
+	// (a bare return: the address has nothing to destroy)
 	static IPXAddressClass address;
 	unsigned char const zero[6] = {};
 	address.SetNode(zero); // 0x53EDE0

@@ -39,7 +39,12 @@ public:
 	class InitializerBase
 	{
 	public:
-		// Slot 0 (+0x00): nothing to release.
+		// The vtable only (0x5D7580; no caller reaches it in the
+		// executable: the makers are statics made by their own code).
+		InitializerBase();
+
+		// Slot 0 (+0x00): nothing to release (0x5D7FD0 the deleting one,
+		// 0x5D7CD0 the other).
 		virtual ~InitializerBase();
 
 		// Slot 1 (+0x04): the new mode; the base makes none (the vtable's
@@ -126,6 +131,11 @@ public:
 	// (CCINIClass::ReadCCFile, no digest check). RulesClass::Init reads the
 	// mode's rules from it. Named by behavior.
 	CCINIClass * GetINI();
+
+	// (?) The team number (HouseClass +0x1605C) of house `index` of
+	// HouseClass::Array, unchecked (0x5D7550: a member that never reads
+	// its object, no caller reaches it). Named by behavior.
+	static int House_Team(int index);
 
 	// (?) The starting units of every house in the game (ScenarioClass::
 	// Prepare_Houses, with a game mode). The budget: with a UnitCount
@@ -683,6 +693,17 @@ public:
 		Wstring const & mapFilter, bool aiAllowed, int index);
 	// The tests' mode: no campaigns read, the flag at +0x340 raised.
 	MPCooperativeClass();
+
+	// (?) The colours taken while slot 25 draws the computer players'
+	// (0xABF460, one per lobby row). Named by behavior.
+	static int TakenColors[8];
+
+	// (?) TakenColors afresh: -2 throughout, then each lobby player's
+	// picked colour (NodeNameType::GetPickedColor) by row, the count read
+	// once (FIX MPCoopTakenColorsBound: past the eight words for a ninth
+	// player). Slot 25 has its own copy inline; no caller reaches this one
+	// (0x5C26D0). Named by behavior.
+	static void Take_Picked_Colors();
 
 	// Slot 0 (+0x00): the campaign deleted, every campaign of the list
 	// deleted and the list cleared, the saved player nodes freed and the

@@ -1,4 +1,5 @@
 // VERIFIES 0x481A00
+// VERIFIES 0x482B80
 // A crate picked up (CellClass::CollectCrate, wave 14b, lower range), on
 // the wave 10a world: the refusals, the campaign crate's money and who
 // gets it, the weighted draw, the multiplayer filters, the crate taken off

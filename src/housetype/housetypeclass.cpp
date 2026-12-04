@@ -16,6 +16,7 @@
 // Defined by value: the generator leaves 0xA83C98 (initializer 0x4E6FE0,
 // an empty vector growing by 10) to this file.
 // gamemd 0x4E6FE0 HouseTypeClass::Array initializer (?)
+// gamemd 0x4E7020 HouseTypeClass::Array exit routine (?)
 DynamicVectorClass<HouseTypeClass *> HouseTypeClass::Array;
 HouseTypeClass ** & HouseTypeClass::ArrayItems = HouseTypeClass::Array.Items;
 int & HouseTypeClass::ArrayCount = HouseTypeClass::Array.Count;
@@ -56,7 +57,9 @@ HouseTypeClass::HouseTypeClass(char const * id) : AbstractTypeClass(id)
 	TypeIndex = index;
 }
 
+// (0x5116A0 is the non-deleting copy of the same body.)
 // gamemd 0x512760 HouseTypeClass::~HouseTypeClass() (deleting)
+// gamemd 0x5116A0 HouseTypeClass::~HouseTypeClass()
 HouseTypeClass::~HouseTypeClass()
 {
 	// The original stores the four vtable pointers first.

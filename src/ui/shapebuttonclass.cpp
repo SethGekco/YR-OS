@@ -1,5 +1,7 @@
 #include "ui/shapebuttonclass.h"
 
+#include "sidebar/sidebarclass.h"
+
 // gamemd 0x69DFF0 ShapeButtonClass::StopFlashing()
 bool ShapeButtonClass::StopFlashing()
 {
@@ -20,8 +22,10 @@ char const * const ShapeButtonClass::ButtonNames[ShapeButtonClass::ButtonCount] 
 };
 
 // gamemd 0x6CFBA0 ShapeButtonClass::Buttons initializer (?)
+// gamemd 0x6CFBD0 ShapeButtonClass::Buttons exit routine (?)
 // The constructor (0x69DCF0) on each of the 25; the exit routine 0x6CFBD0
-// runs the destructors, the last first.
+// runs the destructors (0x69DDC0), the last first, once (a guard bit at
+// 0xB0C1AC: the language runs a static array's destructors once).
 ShapeButtonClass ShapeButtonClass::Buttons[25] = {}; // 0xB0C1C0
 int ShapeButtonClass::ButtonSlots[ShapeButtonClass::SlotCount] = {};
 
@@ -52,6 +56,25 @@ ShapeButtonClass * ShapeButtonClass::GetButton(int index)
 void ShapeButtonClass::SetSlot(int index, int slot)
 {
 	ButtonSlots[index] = slot; // 0xB0CB78
+}
+
+// gamemd 0x6CFD30 ShapeButtonClass::GetSlot(int) (?)
+// (?) no caller in the executable.
+int ShapeButtonClass::GetSlot(int index)
+{
+	return ButtonSlots[index]; // 0xB0CB78
+}
+
+// gamemd 0x6CFD60 ShapeButtonClass::Slot_Rect(int) (?)
+// (?) no caller in the executable.
+RectangleStruct * ShapeButtonClass::Slot_Rect(RectangleStruct * out, int index)
+{
+	RectangleStruct const & cell = *TabClass::unknown_B0FC68; // 0xB0FC68
+	out->X = ButtonSlots[index] * TabClass::CommandButtonStep + cell.X; // 0xB0CB78, 0xB0CC38
+	out->Y = TabClass::CommandButtonY; // 0xB0CC24 (the cell's Y is read and not used)
+	out->Width = cell.Width;
+	out->Height = cell.Height;
+	return out;
 }
 
 // gamemd 0x69DFC0 ShapeButtonClass::StartFlashing(int, int, bool)

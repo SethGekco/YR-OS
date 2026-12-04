@@ -81,8 +81,9 @@ int const * Selected_State()
 
 } // namespace
 
-// The executable's 0x79DFE0 (a dialog procedure outside the ledger, read
-// from the disassembly; no marker).
+// The add-a-buddy dialog's procedure, read from the disassembly (wave
+// 25a; in the ledger since the gap seeding of wave 25b).
+// gamemd 0x79DFE0 WOL::Add_Buddy_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Add_Buddy_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	Keep_Control(dialog, message, lParam);
@@ -197,8 +198,10 @@ std::intptr_t WOL::Add_Buddy_Proc(void * dialog, unsigned message, std::uintptr_
 	}
 }
 
-// The executable's 0x79E520 (a dialog procedure outside the ledger, read
-// from the disassembly; no marker).
+// The buddy list dialog's procedure, read from the disassembly (wave
+// 25a; in the ledger since wave 25b).
+// gamemd 0x79E520 WOL::Buddy_List_Proc(HWND, UINT, WPARAM, LPARAM) (?)
+// gamemd 0x79ED90 WOL::Buddy_List_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x79E520)
 std::intptr_t WOL::Buddy_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	Keep_Control(dialog, message, lParam);

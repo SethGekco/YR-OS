@@ -1,5 +1,6 @@
 // VERIFIES 0x7730F0 (WeaponTypeClass::~WeaponTypeClass, deleting)
 // VERIFIES 0x75E510 (WarheadTypeClass::~WarheadTypeClass, deleting)
+// VERIFIES 0x75D230 (WarheadTypeClass::~WarheadTypeClass, the complete form: the same body)
 // The weapon and warhead types' destructors (wave 13a): the expired pointer
 // is announced to the invalid-type listeners and the rules, and the type
 // leaves its array (the warhead also the listener list), the later entries

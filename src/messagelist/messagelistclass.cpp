@@ -7,6 +7,7 @@
 #include <cstring>
 
 // gamemd 0x40EBD0 TickStopwatch::Instance initializer (?)
+// gamemd 0x40EC00 TickStopwatch::Instance exit routine (?)
 // Running from the start of the program with nothing gathered; the clock
 // word is not written. Its exit routine (0x40EC00) is a lone ret.
 TickStopwatch TickStopwatch::Instance = {static_cast<int>(SystemTimer::GetTime()), 0};

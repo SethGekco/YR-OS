@@ -96,6 +96,10 @@ public:
 	unsigned long AddRef() override;
 	unsigned long Release() override;
 
+	// (?) Whether the type turns toward its target (its ROT above 0). The
+	// type is read unchecked. No caller in the executable.
+	bool IsHoming() const;
+
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 

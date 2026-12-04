@@ -331,6 +331,9 @@ bool StripClass::HideName = false;                  // 0x884B8C
 // ControlClass constructor 0x48E520 with (0, 0, 0, 0x3C, 0x30, 0x19,
 // false), Strip and Slot null, the vtable 0x7F2FCC) and their exit
 // routine (0x6A4E10, the destructors) registered with atexit.
+// gamemd 0x6A4E10 SelectClass::Buttons exit routine (?)
+// Behind guard bit 0x20 of 0xB07BB1, GadgetClass's destructor (0x4E1390)
+// on each of the 240.
 SelectClass SelectClass::Buttons[240]; // 0xB07E80
 
 namespace {
@@ -1246,6 +1249,7 @@ SelectClass::SelectClass()
 }
 
 // gamemd 0x6A4C10 SBGadgetClass::Instance initializer (?)
+// gamemd 0x6A4C40 SBGadgetClass::Instance exit routine (?)
 SBGadgetClass SBGadgetClass::Instance; // 0xB07E58
 
 SBGadgetClass::SBGadgetClass()
@@ -1930,6 +1934,9 @@ RectangleStruct * TabClass::unknown_B0FC6C = nullptr; // 0xB0FC6C
 int TabClass::unknown_B0F9E4 = 0;                     // 0xB0F9E4
 bool TabClass::unknown_B0FC0C = false;                // 0xB0FC0C
 ColorStruct TabClass::unknown_B0FA1C{};               // 0xB0FA1C
+// gamemd 0x6D0E50 TabClass::LastMouse exit routine (?)
+// Draw registers it (atexit) on its first call: a lone ret (a Point2D has
+// no destructor).
 Point2D TabClass::LastMouse{};                        // 0xB0CBF8
 bool TabClass::MouseInBottomStrip = false;            // 0xB0CD40
 unsigned TabClass::SurfaceCount = 0;                  // 0xB0CD44

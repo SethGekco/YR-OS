@@ -447,6 +447,67 @@ public:
 	void Step_Reshroud(ScriptActionNode * action, bool firstPass);
 	void Step_RevealMap(ScriptActionNode * action, bool firstPass);
 
+	// (?) The out-of-line copies of the steps TeamClass's AI writes in its
+	// switch (wave 25b, team/teamgaps.cpp): nothing calls them and each is
+	// the case's instructions, so the AI calls them. All but the two
+	// moves and the guard mark StepCompleted; script actions 4 (a move to
+	// the cell `argument` = x + y * 128), 5 (guard: Regroup until the
+	// timer of argument * 15 frames is out), 6 (jump to line `argument`),
+	// 12, 38, 39 and 40 (a global or local variable set or cleared), 13
+	// (every member's idle animation `argument`), 20 (every member to the
+	// country `argument`), 22 (a move to a shrouded cell near the spawn
+	// cell), 24 (nothing), 25, 26 and 27 (a sound, a movie, a theme), 29
+	// (the owner's production on), 30 (its AI to fire-sale mode, 4), 31
+	// (self-destruct: C4 damage until no member is left), 34 (the camera
+	// to the spawn cell at speed `argument`), 37 (the members deleted),
+	// 49 (great success), 50 and 52 (on the first pass: the members flash
+	// for `argument` frames, the first member says talk bubble
+	// `argument`), 60 to 64 (members that head for a grinder, a tank
+	// bunker, a bio reactor, a battle bunker or a structure to garrison
+	// leave the team). Named by behavior.
+	void Step_MoveToCell(ScriptActionNode * action, bool firstPass);
+	void Step_Guard(ScriptActionNode * action, bool firstPass);
+	void Step_JumpToLine(ScriptActionNode * action, bool firstPass);
+	void Step_SetGlobal(ScriptActionNode * action, bool firstPass);
+	void Step_ClearGlobal(ScriptActionNode * action, bool firstPass);
+	void Step_SetLocal(ScriptActionNode * action, bool firstPass);
+	void Step_ClearLocal(ScriptActionNode * action, bool firstPass);
+	void Step_IdleAnim(ScriptActionNode * action, bool firstPass);
+	void Step_ChangeHouse(ScriptActionNode * action, bool firstPass);
+	void Step_MoveToShroud(ScriptActionNode * action, bool firstPass);
+	void Step_Nothing(ScriptActionNode * action, bool firstPass);
+	void Step_PlaySound(ScriptActionNode * action, bool firstPass);
+	void Step_PlayMovie(ScriptActionNode * action, bool firstPass);
+	void Step_PlayMusic(ScriptActionNode * action, bool firstPass);
+	void Step_BeginProduction(ScriptActionNode * action, bool firstPass);
+	void Step_FireSale(ScriptActionNode * action, bool firstPass);
+	void Step_SelfDestruct(ScriptActionNode * action, bool firstPass);
+	void Step_CenterCamera(ScriptActionNode * action, bool firstPass);
+	void Step_DeleteMembers(ScriptActionNode * action, bool firstPass);
+	void Step_GreatSuccess(ScriptActionNode * action, bool firstPass);
+	void Step_FlashMembers(ScriptActionNode * action, bool firstPass);
+	void Step_TalkBubble(ScriptActionNode * action, bool firstPass);
+	void Step_EnterGrinder(ScriptActionNode * action, bool firstPass);
+	void Step_EnterTankBunker(ScriptActionNode * action, bool firstPass);
+	void Step_EnterBioReactor(ScriptActionNode * action, bool firstPass);
+	void Step_EnterBattleBunker(ScriptActionNode * action, bool firstPass);
+	void Step_GarrisonStructure(ScriptActionNode * action, bool firstPass);
+
+	// (?) A usable member not initiated yet is gathered: sent back to the
+	// spawn cell when farther than the stray distance (true), else
+	// initiated. False for any other member. The out-of-line copy of the
+	// test the coordinating functions inline (TeamHelpers::Is_Straggler
+	// and Gather_Straggler); nothing calls it. Named by behavior.
+	bool GatherStraggler(FootClass * member);
+
+	// (?) Whether `member` is in the member chain. No caller. Named by
+	// behavior.
+	bool Contains(FootClass const * member) const;
+
+	// (?) Whether a member whose type carries ammunition has none left. No
+	// caller. Named by behavior.
+	bool HasMemberOutOfAmmo() const;
+
 	// (?) The building of `type` among `from`'s owner's that is best by `mode`
 	// (as FindBuilding), null for none. A __fastcall like FindBuilding; its
 	// house (EDX) and last argument are not read. Named by behavior.

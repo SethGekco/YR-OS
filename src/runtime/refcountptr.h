@@ -5,7 +5,7 @@
 // and a release routine in vtable slot 2; the callers are the Internet-game
 // (WOL) code at 0x764000-0x768000. Neither the executable's strings nor
 // YRpp name these, so both are named by behavior. Converted from gamemd
-// 0x65D430 / 0x65D460 / 0x65D480.
+// 0x65D430 / 0x65D440 / 0x65D460 / 0x65D480 / 0x65D4B0.
 
 // (?) The pointee's base: only what RefCountPtr touches (vtable 0x7F0954,
 // ReferenceCounted in the ledger's vtable list).
@@ -36,12 +36,15 @@ class RefCountPtr
 {
 public:
 	RefCountPtr();
+	// Holds `object` (a reference taken unless it is null).
+	explicit RefCountPtr(RefCounted * object);
+	// Holds what `other` holds (a reference taken unless it is null).
+	RefCountPtr(RefCountPtr const & other);
 	virtual ~RefCountPtr();
 
 	// Takes a reference on `object`, releases the old one, stores `object`.
 	void Assign(RefCounted * object);
 
-	RefCountPtr(RefCountPtr const &) = delete;
 	RefCountPtr & operator=(RefCountPtr const &) = delete;
 
 	RefCounted * Pointer;  // +0x04

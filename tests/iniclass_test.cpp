@@ -22,7 +22,7 @@
 // VERIFIES 0x52A760 (ReadTime) and VERIFIES 0x52A940 (WriteTime)
 // VERIFIES 0x528F00 (ReadUnicodeString)
 // VERIFIES 0x528E00 and VERIFIES 0x528ED0 (WriteUnicodeString)
-// VERIFIES 0x5271E0 (WriteTextBlock)
+// VERIFIES 0x5271C0 (WriteTextBlock)
 // VERIFIES 0x526470 (Save)
 // VERIFIES 0x52A9E0 (ScanLineCursors) and VERIFIES 0x52AA90 (StripComments)
 // VERIFIES 0x52AF00 (INIEntry::INIEntry)
@@ -536,6 +536,7 @@ int main()
 		Check("text block short", block.WriteTextBlock("Text", "short") && block.GetKeyCount("Text") == 1 && Read(block, "Text", "1") == "short");
 		Check("text block unbreakable", block.WriteTextBlock("Text", std::string(80, 'x').c_str()) && block.GetKeyCount("Text") == 0);
 		Check("text block null", block.WriteTextBlock("Text", nullptr) && block.GetKeyCount("Text") == 0);
+		Check("text block null section", !block.WriteTextBlock(nullptr, "short") && block.GetKeyCount("Text") == 0);
 	}
 
 	// Save: "\r\n" line ends, a blank line before a section without

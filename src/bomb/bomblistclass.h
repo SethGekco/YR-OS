@@ -13,6 +13,16 @@ struct IStream;
 class BombListClass
 {
 public:
+	BombListClass() = default;
+	// (?) What the exit routine 0x40B5C0 does to the instance: Clear (the
+	// lists emptied and their storage made again at the old capacity),
+	// then both vectors' destructors (the storage freed), the detectors
+	// first. The executable has no destructor function of its own for the
+	// class; the exit routine holds the body.
+	~BombListClass();
+	BombListClass(BombListClass const &) = delete;
+	BombListClass & operator=(BombListClass const &) = delete;
+
 	// Registers / forgets a bomb-detecting object.
 	void AddDetector(TechnoClass * detector);
 	void RemoveDetector(TechnoClass * detector);

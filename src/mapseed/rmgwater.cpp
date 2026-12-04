@@ -447,6 +447,22 @@ int MapSeedClass::GrowLand(int size, RectangleStruct const * rect, int const * s
 	return 0;
 }
 
+// gamemd 0x59C530 MapSeedClass::Clear_Shore_Tiles() (?)
+// gamemd 0x59C540 MapSeedClass::Clear_Shore_Tiles() (?) (no function starts there: part of 0x59C530)
+void MapSeedClass::Clear_Shore_Tiles()
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	// 0x59C540 on: the loop.
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		int const shore = IsometricTileTypeClass::ShorePieces; // 0xABAD28, read each time
+		if (cell->IsoTileTypeIndex >= shore && cell->IsoTileTypeIndex < shore + 42) { // +0x38
+			cell->IsoTileTypeIndex = 0;
+			cell->SubTileIndex = 0; // +0x11A
+		}
+	}
+}
+
 // gamemd 0x59AD10 MapSeedClass::WaterLayout0() (?)
 void MapSeedClass::WaterLayout0()
 {
@@ -921,6 +937,48 @@ bool MapSeedClass::SeedLake(CellStruct * at)
 	return false;
 }
 
+// gamemd 0x59C800 MapSeedClass::Green_Ring(int) (?)
+bool MapSeedClass::Green_Ring(int region)
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		if (RMG::Region(cell->MapCoords) == region // in line: -1 without a grid
+			&& (cell->IsoTileTypeIndex == 0 || cell->IsoTileTypeIndex == 0xFFFF)) { // +0x38
+			cell->IsoTileTypeIndex = IsometricTileTypeClass::GreenTile; // 0xAA0E18
+		}
+	}
+	return true;
+}
+
+// gamemd 0x59C880 MapSeedClass::Take_Back(int, int, int, int) (?)
+void MapSeedClass::Take_Back(int region, int newRegion, int level, int tile)
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		RMGCellDataStruct * const record = RMG::CellAt(cell->MapCoords); // 0xABED10, not checked
+		if (record->MapRegionIndex == region) { // +0x38
+			record->MapRegionIndex = newRegion;
+			record->unknown_bool_4B = false; // +0x4B
+			cell->IsoTileTypeIndex = tile; // +0x38
+			cell->SubTileIndex = 0;        // +0x11A
+			cell->Level = static_cast<char>(level == -1 ? Level : level); // +0x11B; +0x30C, its low byte
+		}
+	}
+}
+
+// gamemd 0x59D440 MapSeedClass::Water_Owed() const (?)
+int MapSeedClass::Water_Owed() const
+{
+	if (WaterAmount == 0) { // +0x4C
+		return 0;
+	}
+	double const cells = FPU::Chop_Multiply(static_cast<double>(unknown_184), static_cast<double>(unknown_180)); // fimull
+	return FPU::Ftol(FPU::Chop_Add(
+		FPU::Chop_Multiply(FPU::Chop_Multiply(cells, static_cast<double>(WaterAmount)), 0.008), 100.0)); // 0x7ED9F8, 0x7E2AC0; 0x7C5F00
+}
+
 // gamemd 0x59D510 MapSeedClass::SeedSea(CellStruct *, double, bool) (?)
 bool MapSeedClass::SeedSea(CellStruct * at, double heading, bool branch)
 {
@@ -1153,4 +1211,16 @@ bool MapSeedClass::SeedSea(CellStruct * at, double heading, bool branch)
 		TakeBack(map, unknown_308 - 1, 0, Level);
 	}
 	return false;
+}
+
+// gamemd 0x59D480 RMG::Lake_Cost(CellStruct const *, CellStruct const *, int) (?)
+double RMG::Lake_Cost(CellStruct const * from, CellStruct const * cell, int steps)
+{
+	int const dy = from->Y - cell->Y;
+	int const dx = from->X - cell->X;
+	float const distance = FPU::Chop_To_Float(Math::sqrt(static_cast<double>(dy * dy + dx * dx))); // 0x4CAC40
+	double const draw = FPU::Chop_Multiply(static_cast<double>(static_cast<unsigned>(MapSeedRandomizer.Random())), Scale); // 0xABE890
+	// The constants floats (0x7ED764, 0x7ED768, 0x7ED76C).
+	double const sum = FPU::Chop_Add(FPU::Chop_Multiply(distance, 0.5f), FPU::Chop_Multiply(10.0f, draw));
+	return FPU::Chop_Subtract(sum, FPU::Chop_Multiply(static_cast<double>(steps), static_cast<double>(0.02f)));
 }

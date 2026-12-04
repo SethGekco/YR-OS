@@ -24,6 +24,7 @@
 
 int CD::CurrentDisc = -1; // 0x81FFB0
 
+// gamemd 0x479710 CDDriveList::CDDriveList() (?)
 CDDriveList::CDDriveList()
 {
 	for (int & drive : Drives) { // rep stosd, 0x1A words
@@ -31,12 +32,14 @@ CDDriveList::CDDriveList()
 	}
 }
 
+// gamemd 0x479730 CDDriveList::~CDDriveList() (?)
 CDDriveList::~CDDriveList()
 {
 }
 
 // gamemd 0x4796E0 CDDriveList::Instance initializer (?)
-CDDriveList CDDriveList::Instance;
+// gamemd 0x479700 CDDriveList::Instance exit routine (?)
+CDDriveList CDDriveList::Instance; // the exit routine 0x479700 (registered with atexit by the initializer) is the empty destructor in line
 
 namespace {
 

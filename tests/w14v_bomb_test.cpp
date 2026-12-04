@@ -1,5 +1,6 @@
 // VERIFIES 0x4385D0
 // VERIFIES 0x4393F0
+// VERIFIES 0x438670 (BombClass::~BombClass, the plain destructor: the same body)
 // VERIFIES 0x438E70
 // VERIFIES 0x4391C0
 // VERIFIES 0x439260

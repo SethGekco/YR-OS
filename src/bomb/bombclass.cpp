@@ -263,6 +263,14 @@ BombClass::BombClass()
 }
 
 // The executable's plain destructor (0x438670) has the same body.
+// gamemd 0x4386F0 BombClass::BombClass(noinit_t) (?)
+void BombClass::ConstructNoInit()
+{
+	// AbstractClass's no-init constructor (0x4101C0) and the four vtable
+	// words (0x7E3D10 ..): nothing a field holds changes.
+}
+
+// gamemd 0x438670 BombClass::~BombClass()
 // gamemd 0x4393F0 BombClass::~BombClass() (deleting)
 BombClass::~BombClass()
 {

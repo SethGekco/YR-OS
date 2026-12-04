@@ -52,6 +52,18 @@ public:
 	static bool Active();
 	static bool IsActive();
 
+	// (?) Start's snapshot alone: the old one deleted (slot 0), a new
+	// DSurface of the composite surface's size (system memory) takes a
+	// copy of it (slot 1, CopyFromWhole), the twist back at 0. Duration,
+	// Status and the sound are not touched. The new surface is used
+	// unchecked (FIX ChronoSnapshotAllocNull skips the copy when it could
+	// not be made). Named by behavior.
+	static void Take_Snapshot();
+
+	// (?) The snapshot deleted (slot 0, when there is one) and forgotten.
+	// Named by behavior.
+	static void Free_Snapshot();
+
 	// (?) 0xA9FA94: set while the tactical view is drawn into the
 	// snapshot, so the screen is not flipped meanwhile (0x4F45B0 reads
 	// it). Named by behavior.

@@ -5,6 +5,7 @@
 #include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x4E7360 BuildingTypeClass::Array initializer (?)
+// gamemd 0x4E73A0 BuildingTypeClass::Array exit routine (?)
 DynamicVectorClass<BuildingTypeClass *> BuildingTypeClass::Array;
 BuildingTypeClass **& BuildingTypeClass::ArrayItems = BuildingTypeClass::Array.Items;
 int & BuildingTypeClass::ArrayCount = BuildingTypeClass::Array.Count;
@@ -393,6 +394,8 @@ CellStruct * BuildingTypeClass::GetFoundationData(bool includeBib) const
 	(void)includeBib; // the executable's body ignores it
 	// The fallback is a function-local static of the executable at
 	// 0x89C8E8, initialized on the first call to the terminator alone.
+	// gamemd 0x45EC80 BuildingTypeClass::GetFoundationData terminator exit routine (?)
+	// (the destructor the static registers with atexit is a lone `ret`)
 	static CellStruct terminator[1] = {{0x7FFF, 0x7FFF}};
 	if (FoundationData == nullptr) {
 		return terminator;

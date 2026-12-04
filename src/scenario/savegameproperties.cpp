@@ -688,3 +688,8 @@ bool SavegameInformation::ReadFromFile(char const * fileName, SavegameInformatio
 	}
 	return !Failed(read);
 }
+
+// gamemd 0x67FDC0 SavegameInformation::DoNothing() (?)
+void SavegameInformation::DoNothing()
+{
+}

@@ -384,6 +384,9 @@ int WeaponTypeClass::GetSpeed(int range) const
 }
 
 // gamemd 0x7730F0 WeaponTypeClass::~WeaponTypeClass() (deleting)
+// gamemd 0x771F50 WeaponTypeClass::~WeaponTypeClass()
+// (0x771F50 is the plain body, which no call in the executable reaches:
+// the deleting destructor holds it in line.)
 WeaponTypeClass::~WeaponTypeClass()
 {
 	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0

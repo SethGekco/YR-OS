@@ -9,13 +9,15 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/modemlobby.h"
+#include "mapseed/rmgcells.h"
+#include "mpgamemode/mpgamemodeclass.h"
 #include "platform/dialogcontrol.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/fixes.h"
-#include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
+#include "runtime/vectorclass.h"
 #include "runtime/wstring.h"
 #include "scenario/previewclass.h"
 #include "session/framecrc.h"
@@ -238,8 +240,10 @@ void NetShare::Send_Private_Game_Options(char const * name, char const * options
 	}
 }
 
-// The guest's lobby dialog procedure (0x5E1CA0, about 1.7 KB, not in the
-// ledger, no marker; read from the disassembly).
+// The guest's lobby dialog procedure (about 1.7 KB; read from the
+// disassembly in wave 22b, its callees and globals checked against the
+// pseudocode in wave 25b).
+// gamemd 0x5E1CA0 NetShare::Guest_Lobby_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
 std::intptr_t NetShare::Guest_Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	ProgressScreenClass & progress = ProgressScreenClass::Instance; // 0xAC4F58
@@ -448,18 +452,363 @@ std::intptr_t NetShare::Guest_Lobby_Proc(void * dialog, unsigned message, std::u
 	}
 }
 
-// ---- Wave 22b: the map list dialog (the modem host's Select_Map runs it).
+// ---- Wave 22b: the map list dialog (the modem host's Select_Map runs it);
+// its procedure and idle work converted in wave 25b (middle range).
 
-// The map list's procedure and idle work are not in the ledger: pending
-// (no marker), as the guest lobby's procedure was in wave 22a.
-std::intptr_t NetShare::Map_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+WideChar NetShare::MapListName[0x100] = {}; // 0xAC0EC8
+int NetShare::MapListShown = 0;             // 0xAC0D30
+int NetShare::MapListScenario = 0;          // 0xAC10E0
+bool NetShare::MapListFilling = false;      // 0xAC11C8
+bool NetShare::MapListRefused = false;      // 0xAC11C9
+std::intptr_t NetShare::MapListModeItem = -1; // 0x8316FC
+
+namespace {
+
+// wcscmp (0x7CA5D3) of `a` and `b`, as whether they are equal (only that
+// is read).
+bool Wide_Equal(WideChar const * a, WideChar const * b)
 {
-	return Pending::Call<std::intptr_t>(0x5E6920, dialog, message, wParam, lParam);
+	std::size_t i = 0;
+	while (a[i] != 0 && a[i] == b[i]) {
+		++i;
+	}
+	return a[i] == b[i];
 }
 
+// The maps `mode` allows (Is_Valid_Map, 0x5D63E0; the session's count read
+// once, its storage each round) put into `dialog`'s map list 0x553 by the
+// mode's slot 19 (+0x4C) with no item to select. In line three times in
+// the executable: a DynamicVectorClass on the stack (VectorClass(0, 0)
+// 0x5EF0B0, the vtable 0x7EEF70, growth 10, none counted), AddItem
+// 0x5EEE40, then the vtable 0x7EEF50 and VectorClass::Clear 0x5EED00.
+// Modelling: slot 19 is declared with the mode's teams (MPTeam *); the
+// executable hands it this list of maps, which it only adds as items (the
+// cooperative mode's override reads no item either).
+void Fill_Map_List(void * dialog, MPGameModeClass * mode)
+{
+	SessionClass const & session = SessionClass::Instance; // 0xA8B238
+	DynamicVectorClass<::MultiMission const *> maps(0, nullptr);
+	int const count = session.MultiMission.Count; // 0xA8B8D8
+	for (int i = 0; i < count; ++i) {
+		::MultiMission const * const mission = session.MultiMission.Items[i]; // 0xA8B8CC
+		if (mode->Is_Valid_Map(mission)) {
+			maps.AddItem(mission);
+		}
+	}
+	mode->DrawTeamDropdown(Platform::Get_Dialog_Item(dialog, 0x553), // GetDlgItem 0x7E14A8
+		reinterpret_cast<DynamicVectorClass<MPTeam *> *>(&maps), nullptr);
+}
+
+// In `dialog`'s list `id` the last item whose value is `data` (item 0
+// without one) selected (LB_SETCURSEL) and scrolled to the top
+// (LB_SETTOPINDEX); `equal` compares an item's value with `data`. The
+// count is read once (LB_GETCOUNT). In line.
+template<class Equal>
+void Select_Last(void * dialog, int id, Equal equal)
+{
+	std::intptr_t const count = Platform::Send_Dialog_Item_Message(dialog, id, 0x18B, 0, 0); // SendDlgItemMessageA 0x7E1490
+	std::intptr_t found = 0;
+	for (std::intptr_t i = 0; i < count; ++i) {
+		if (equal(Platform::Send_Dialog_Item_Message(dialog, id, 0x199, static_cast<std::uintptr_t>(i), 0))) {
+			found = i;
+		}
+	}
+	Platform::Send_Dialog_Item_Message(dialog, id, 0x186, static_cast<std::uintptr_t>(found), 0);
+	Platform::Send_Dialog_Item_Message(dialog, id, 0x197, static_cast<std::uintptr_t>(found), 0);
+}
+
+// The description of the map MapDialog's list has selected kept in
+// MapListName (wcscpy 0x7CA489 of the map's +0x00, unbounded there; here
+// within the 0x100 characters up to the next global, 0xAC10C8), emptied
+// when none is selected or its item has no map. In line twice.
+void Keep_Map_Name()
+{
+	void * const list = NetShare::MapDialog; // 0xAC0D40, read once
+	std::intptr_t const item = Platform::Send_Dialog_Item_Message(list, 0x553, 0x188, 0, 0); // LB_GETCURSEL
+	if (item != -1) {
+		std::intptr_t const data = Platform::Send_Dialog_Item_Message(list, 0x553, 0x199,
+			static_cast<std::uintptr_t>(item), 0); // LB_GETITEMDATA
+		if (data != 0) {
+			Copy_Wide(NetShare::MapListName, sizeof NetShare::MapListName / sizeof NetShare::MapListName[0],
+				reinterpret_cast<::MultiMission const *>(data)->Description);
+			return;
+		}
+	}
+	NetShare::MapListName[0] = 0;
+}
+
+// The list set up (message 0x497): the session's mode (by its index; the
+// first mode without one) in the mode list 0x6EB (FillModeList, its index
+// read before the mode is tested: a fault without any mode, as in the
+// executable), its maps in the map list, the random map button (0x583)
+// enabled when the mode allows computer players (slot 15, read through the
+// same mode); the session's map (unless -1 or past the list, or a null
+// entry) selected in the list by its pointer; the session's map kept as
+// MapListScenario, none shown yet (MapListShown -1). MapListFilling is set
+// for the time.
+void Map_List_Init(void * dialog)
+{
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	NetShare::MapListFilling = true; // 0xAC11C8
+	MPGameModeClass * mode = MPGameModeClass::Get(session.Config.MPModeIndex); // 0xA8B250; 0x5D5F30
+	if (mode == nullptr) {
+		mode = MPGameModeClass::FirstMode(); // 0x5D5E10
+	}
+	MPGameModeClass::FillModeList(Platform::Get_Dialog_Item(dialog, 0x6EB), mode->MPModeIndex); // +0x28; 0x5D6130
+	if (mode != nullptr) {
+		Fill_Map_List(dialog, mode);
+	}
+	bool const random = mode->IsAIAllowed(); // slot 15 (+0x3C)
+	Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x583), random ? 1 : 0); // EnableWindow 0x7E14A0
+	int const chosen = session.Config.ScenarioIndex; // 0xA8B254
+	if (chosen != -1 && chosen < session.MultiMission.Count) {
+		::MultiMission const * const map = session.MultiMission.Items[chosen];
+		if (map != nullptr) {
+			std::intptr_t const data = reinterpret_cast<std::intptr_t>(map);
+			Select_Last(dialog, 0x553, [data](std::intptr_t value) { return value == data; });
+		}
+	}
+	NetShare::MapListScenario = session.Config.ScenarioIndex; // 0xAC10E0
+	NetShare::MapListShown = -1;     // 0xAC0D30
+	NetShare::MapListFilling = false;
+}
+
+// The random map button (0x583): the dialog faded and hidden, a random map
+// made (Choose_Random_Map); for one (not -1) the mode list's mode (when
+// one is selected and its item has one) fills the map list again, the
+// random map's entry (when within the session's maps) is selected
+// (SelectMapByData), it is chosen (Choose_Scenario) and its preview
+// fetched when the preview has no picture (the preview read unchecked),
+// the kept map chosen again (MapListScenario into the session, then
+// Choose_Scenario), the list's choice taken (Accept_Map_Choice) and the
+// dialog frame drawn: the list ends when the choice was taken. Otherwise
+// (no map, or the choice not taken) the dialog's opening animation runs
+// and it is shown again.
+void Random_Map(void * dialog)
+{
+	SessionClass & session = SessionClass::Instance;
+	OwnerDraw::FadeDialog(dialog);     // 0x608070
+	Platform::Show_Window(dialog, 0);  // SW_HIDE; ShowWindow 0x7E1498
+	int const index = NetShare::Choose_Random_Map(); // 0x5E8590
+	if (index != -1) {
+		std::intptr_t const item = Platform::Send_Dialog_Item_Message(dialog, 0x6EB, 0x188, 0, 0); // LB_GETCURSEL
+		if (item != -1) {
+			auto * const mode = reinterpret_cast<MPGameModeClass *>(Platform::Send_Dialog_Item_Message(dialog, 0x6EB,
+				0x199, static_cast<std::uintptr_t>(item), 0)); // LB_GETITEMDATA
+			if (mode != nullptr) {
+				Fill_Map_List(dialog, mode);
+			}
+		}
+		if (index < session.MultiMission.Count) { // 0xA8B8D8
+			NetShare::SelectMapByData(dialog, reinterpret_cast<std::intptr_t>(session.MultiMission.Items[index])); // 0x5E70D0
+		}
+		NetShare::Choose_Scenario(index); // 0x5E7BF0, ECX
+		// The preview (0xAC1154) read unchecked.
+		if (ModemLobby::Preview->ImageSurface == nullptr) { // +0x00
+			NetShare::Fetch_Preview(dialog); // 0x5E74E0
+		}
+		session.Config.ScenarioIndex = NetShare::MapListScenario; // 0xAC10E0 into 0xA8B254
+		NetShare::Choose_Scenario(NetShare::MapListScenario);
+		bool const taken = NetShare::Accept_Map_Choice(dialog); // 0x5E7160
+		Draw_Dialog_Frame(nullptr, true); // 0x52FEC0
+		if (taken) {
+			return;
+		}
+	}
+	OwnerDraw::RunOpenAnimationIfNeeded(dialog); // 0x608260, its answer dropped
+	Platform::Show_Window(dialog, 5); // SW_SHOW
+}
+
+// A mode chosen in the mode list (0x6EB, LBN_SELCHANGE): nothing for the
+// item already noted (MapListModeItem) or none; otherwise the item noted
+// and, read again, its mode (none: nothing) asked by slot 3 (+0x0C) for
+// its consent with a message string. Refused: the string shown in a
+// message box (kind 0, no service) unless one was shown since the last
+// consent (MapListRefused), and the mode list's first item selected (the
+// noted item kept). Consented: slot 4 (+0x10), the mode's maps put into
+// the map list and the random map button enabled as at the set-up; the
+// map whose description is the kept name (MapListName; the last such
+// item, item 0 without one) selected and scrolled to; the name kept again
+// from that selection (Keep_Map_Name) and MapListRefused cleared.
+void Mode_Changed(void * dialog)
+{
+	std::intptr_t const item = Platform::Send_Dialog_Item_Message(dialog, 0x6EB, 0x188, 0, 0); // LB_GETCURSEL
+	if (item == NetShare::MapListModeItem || item == -1) { // 0x8316FC
+		return;
+	}
+	NetShare::MapListModeItem = item;
+	std::intptr_t const again = Platform::Send_Dialog_Item_Message(dialog, 0x6EB, 0x188, 0, 0);
+	if (again == -1) {
+		return;
+	}
+	auto * const mode = reinterpret_cast<MPGameModeClass *>(Platform::Send_Dialog_Item_Message(dialog, 0x6EB, 0x199,
+		static_cast<std::uintptr_t>(again), 0)); // LB_GETITEMDATA
+	if (mode == nullptr) {
+		return;
+	}
+	WideWstring message; // 0x7B66C0, in the argument's stack slot
+	// Modelling: slot 3 is declared with YRpp's DWORD; the executable
+	// passes the string's address, cut to 32 bits here (no mode reads it:
+	// every mode's slot 3 is the base's 0x5C0E50, which answers true).
+	unsigned const address = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(&message));
+	if (!mode->vt_entry_0C(address)) {
+		if (!NetShare::MapListRefused) { // 0xAC11C9
+			NetShare::Message_Box(static_cast<WideWstring const &>(message).PeekBuffer(), 0, nullptr, false); // 0x7B7100; 0x5E2CD0
+			NetShare::MapListRefused = true;
+		}
+		Platform::Send_Dialog_Item_Message(dialog, 0x6EB, 0x186, 0, 0); // LB_SETCURSEL
+		return; // ~WideWstring 0x7B6760
+	}
+	mode->vt_entry_10(); // slot 4, its answer dropped
+	Fill_Map_List(dialog, mode);
+	bool const random = mode->IsAIAllowed(); // slot 15 (+0x3C)
+	Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x583), random ? 1 : 0);
+	// The name's address tested (always set) before the search.
+	Select_Last(dialog, 0x553, [](std::intptr_t value) {
+		// wcscmp of the item's map (its description at +0x00) with the
+		// kept name; an item without a map is read through null, as in the
+		// executable.
+		return Wide_Equal(reinterpret_cast<::MultiMission const *>(value)->Description, NetShare::MapListName);
+	});
+	Keep_Map_Name();
+	NetShare::MapListRefused = false;
+}
+
+} // namespace
+
+// gamemd 0x5E6920 NetShare::Map_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
+std::intptr_t NetShare::Map_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	switch (message) {
+	case 0xF: // WM_PAINT
+		OwnerDraw::Paint(dialog); // 0x621E90
+		if (ModemLobby::Preview != nullptr) { // 0xAC1154
+			ModemLobby::Preview->DrawStartPoints(dialog); // 0x640710
+		}
+		OwnerDraw::RunPendingFadeOut(dialog); // 0x607FD0
+		Platform::Validate_Rect(dialog, nullptr); // ValidateRect 0x7E1478
+		return 0;
+
+	case 0x14: // WM_ERASEBKGND
+		return 1;
+
+	case 0x2B: // WM_DRAWITEM
+		OwnerDraw::DrawItem(reinterpret_cast<OwnerDraw::DrawItemStruct const *>(lParam)); // 0x6213A0
+		return 1;
+
+	case 0x82: // WM_NCDESTROY
+		OwnerDraw::FreeCacheSurface(dialog); // 0x6223C0
+		return 0;
+
+	case 0x111: { // WM_COMMAND
+		std::uint32_t const command = static_cast<std::uint32_t>(wParam);
+		switch (command & 0xFFFF) {
+		case 0x5C0: // back
+			UI::CloseDialog(dialog, 2); // 0x7757E0
+			return 0;
+		case 0x583: // the random map
+			Random_Map(dialog);
+			return 0;
+		case 0x6C5: // accept
+			Accept_Map_Choice(dialog); // 0x5E7160, its answer dropped
+			return 0;
+		case 0x6EB: // the mode list
+			if (!MapListFilling && command >> 16 == 1) { // 0xAC11C8; LBN_SELCHANGE
+				Mode_Changed(dialog);
+			}
+			return 0;
+		default:
+			return 0;
+		}
+	}
+
+	case 0x497: // set up
+		Map_List_Init(dialog);
+		return 0;
+
+	case 0x4E9: { // a tooltip's text asked for (OwnerDraw::TooltipTextRequest)
+		auto * const request = reinterpret_cast<OwnerDraw::TooltipTextRequest *>(lParam);
+		int const id = Platform::Get_Dialog_Control_Id(request->Control); // GetDlgCtrlID 0x7E13B4
+		request->Text = static_cast<WideChar const *>(nullptr); // 0x7B6880: emptied
+		if (id == 0x6EB && request->Value != -1) {
+			std::intptr_t const data = Platform::Send_Dialog_Item_Message(dialog, 0x6EB, 0x199,
+				static_cast<std::uintptr_t>(request->Value), 0); // LB_GETITEMDATA
+			if (data != 0) {
+				// The mode's tooltip (+0x24; PeekBuffer 0x7B7140).
+				request->Text = reinterpret_cast<MPGameModeClass *>(data)->CSFTooltip.PeekBuffer();
+			}
+		}
+		return 1;
+	}
+
+	case 0x4EC: // the opening transition done
+		Draw_Dialog_Frame(nullptr, true);      // 0x52FEC0
+		OwnerDraw::SendTransitionComplete(dialog); // 0x60AAA0
+		return 0;
+
+	default:
+		return 0;
+	}
+}
+
+// gamemd 0x5E66F0 NetShare::Map_Dialog_Service() (?)
+// gamemd 0x5E67B0 NetShare::Map_Dialog_Service() (no function starts there: inside the one above, mid-instruction)
 bool NetShare::Map_Dialog_Service()
 {
-	return Pending::Call<bool>(0x5E66F0);
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	std::intptr_t const item = Platform::Send_Dialog_Item_Message(MapDialog, 0x553, 0x188, 0, 0); // 0xAC0D40; LB_GETCURSEL
+	if (item != -1) {
+		std::intptr_t const data = Platform::Send_Dialog_Item_Message(MapDialog, 0x553, 0x199,
+			static_cast<std::uintptr_t>(item), 0); // LB_GETITEMDATA
+		int const count = session.MultiMission.Count;               // 0xA8B8D8, read once
+		::MultiMission * const * const maps = session.MultiMission.Items; // 0xA8B8CC, read once
+		for (int index = 0; index < count; ++index) {
+			if (reinterpret_cast<std::intptr_t>(maps[index]) != data) {
+				continue;
+			}
+			// The selected map, when it is not the one shown (index -1 is
+			// tested too): chosen for its preview, then the kept map chosen
+			// again.
+			if (index != MapListShown) { // 0xAC0D30
+				Choose_Scenario(index); // 0x5E7BF0, ECX
+				if (session.MultiMission.Items[index]->Is_Random_Map()) { // read again; 0x69ADF0
+					if (ModemLobby::Preview != nullptr) { // 0xAC1154
+						delete ModemLobby::Preview;        // 0x6406F0, 0x7C8B3D
+					}
+					// operator new(4) and PreviewClass() 0x6406E0 (a failed
+					// new leaves null in the executable, which then reads
+					// through it; new throws here).
+					ModemLobby::Preview = new PreviewClass();
+					ModemLobby::Preview->ReadPCXPreview("RandMap.img"); // 0x829ABC; 0x641DB0, the answer dropped
+					if (ModemLobby::Preview->ImageSurface == nullptr) { // +0x00
+						Fetch_Preview(MapDialog); // 0x5E74E0
+					}
+					Platform::Invalidate_Rect(MapDialog, nullptr, 0); // InvalidateRect 0x7E149C
+					RMG::StartsToScenario(); // 0x58BB30
+				} else {
+					Fetch_Preview(MapDialog);
+				}
+				MapListShown = index;
+				session.Config.ScenarioIndex = MapListScenario; // 0xAC10E0 into 0xA8B254
+				Choose_Scenario(MapListScenario);
+			}
+			break;
+		}
+	}
+	Keep_Map_Name();
+	// Then the game mode's own idle work (each a jmp; the answer is its).
+	switch (session.GameMode) {
+	case 3:
+		return Lobby_Packets_Service(); // 0x5DAF20
+	case 4:
+		return WOL::Pump(); // 0x77F900
+	case 1:
+	case 2:
+		return ModemHost::Lobby_Service(); // 0x5BB260
+	default:
+		Game::CallBack(); // 0x48D080
+		return false;
+	}
 }
 
 // gamemd 0x5E68A0 NetShare::Map_Dialog(HWND) (?)

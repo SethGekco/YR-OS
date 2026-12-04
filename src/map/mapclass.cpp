@@ -23,6 +23,7 @@
 // gamemd 0x565060 MapClass::InvalidCell initializer (?)
 // The cell made by CellClass's constructor (0x47BBF0), its destructor
 // (0x47BB60, through the stub 0x565080) registered with atexit.
+// gamemd 0x565080 MapClass::InvalidCell exit routine (?)
 CellClass MapClass::InvalidCell; // 0xABDC50
 int MapClass::LevelHeight = 104;
 
@@ -420,6 +421,71 @@ CellStruct * MapClass::GetVisibleCoordsFromCell(CellStruct * result, CellStruct 
 	result->X = static_cast<short>((diagonal >> 1) + width / 2 - VisibleRect.X);
 	result->Y = static_cast<short>(y - width + x - VisibleRect.Y);
 	return result;
+}
+
+// gamemd 0x565470 MapClass::GetCellFromRectCoords(Point2D *, Point2D const *) const (?)
+Point2D * MapClass::GetCellFromRectCoords(Point2D * result, Point2D const * coords) const
+{
+	int const width = MapRect.Width; // +0xF4
+	int const column = coords->X;
+	int const row = coords->Y;
+	result->X = ((row + 1) >> 1) + column;
+	result->Y = (row >> 1) + width - column;
+	return result;
+}
+
+// gamemd 0x5654E0 MapClass::GetRectCoordsFromCell(Point2D *, Point2D const *) const (?)
+Point2D * MapClass::GetRectCoordsFromCell(Point2D * result, Point2D const * cell) const
+{
+	int const width = MapRect.Width; // +0xF4
+	int const x = cell->X;
+	int const y = cell->Y;
+	int const diagonal = (width & 1) != 0 ? x - y + 1 : x - y;
+	result->X = (diagonal >> 1) + width / 2;
+	result->Y = y - width + x;
+	return result;
+}
+
+// gamemd 0x565580 MapClass::GetCellFromRectCoords(CellStruct *, CellStruct const *) const (?)
+CellStruct * MapClass::GetCellFromRectCoords(CellStruct * result, CellStruct const * coords) const
+{
+	int const width = MapRect.Width; // +0xF4
+	int const column = coords->X;
+	int const row = coords->Y;
+	result->X = static_cast<short>(((row + 1) >> 1) + column);
+	result->Y = static_cast<short>((row >> 1) + width - column);
+	return result;
+}
+
+// gamemd 0x5655C0 MapClass::GetCellFromVisibleCoords(CellStruct *, CellStruct const *) const (?)
+CellStruct * MapClass::GetCellFromVisibleCoords(CellStruct * result, CellStruct const * visible) const
+{
+	int const width = MapRect.Width;               // +0xF4
+	int const column = visible->X + VisibleRect.X; // +0xFC
+	int const row = visible->Y + VisibleRect.Y;    // +0x100
+	result->X = static_cast<short>(((row + 1) >> 1) + column);
+	result->Y = static_cast<short>(width + (row >> 1) - column);
+	return result;
+}
+
+// gamemd 0x565610 MapClass::GetRectCoordsFromCell(CellStruct *, CellStruct const *) const (?)
+CellStruct * MapClass::GetRectCoordsFromCell(CellStruct * result, CellStruct const * cell) const
+{
+	int const width = MapRect.Width; // +0xF4
+	int const x = cell->X;
+	int const y = cell->Y;
+	int const diagonal = (width & 1) != 0 ? x - y + 1 : x - y;
+	result->X = static_cast<short>((diagonal >> 1) + width / 2);
+	result->Y = static_cast<short>(y - width + x);
+	return result;
+}
+
+// gamemd 0x578D60 MapClass::IsShoreTile(int) (?)
+bool MapClass::IsShoreTile(int tile)
+{
+	// The tile arrives in ECX.
+	int const first = IsometricTileTypeClass::ShorePieces; // 0xABAD28
+	return tile >= first && tile < first + 42;
 }
 
 // gamemd 0x578D80 MapClass::IsCliffTile(int, int) (?)
@@ -2404,6 +2470,12 @@ bool MapClass::RemoveCrate(CellStruct const & cell)
 	return true;
 }
 
+// gamemd 0x56C200 MapClass::Always_One() (?)
+int MapClass::Always_One()
+{
+	return 1;
+}
+
 namespace {
 
 // GetCellAt inlined on the global map's array (0x87F924), InvalidCell off
@@ -2454,6 +2526,13 @@ void MapClass::LinkAllConnections(int level)
 			LinkSubzonesAcross(connection, level); // 0x582D70
 		}
 	}
+}
+
+// gamemd 0x588960 MapClass::Lower_Lowest_Level(int) (?)
+void MapClass::Lower_Lowest_Level(int level)
+{
+	int const lowest = level <= LowestLevel ? level : LowestLevel; // +0x148
+	LowestLevel = lowest < 1 ? 0 : lowest;
 }
 
 // gamemd 0x588990 MapClass::LowestCellLevel() (?)

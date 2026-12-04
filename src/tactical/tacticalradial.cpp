@@ -87,6 +87,7 @@ void TacticalClass::DrawRadialIndicators() const
 		CellStruct const centre = display.CurrentFoundation_CenterCell; // +0x1174
 		CoordStruct buffer;
 		CoordStruct const at = *MapClass::Instance.GetCellAt(centre)->GetCellCoords(&buffer); // 0x480A30
+		// gamemd 0x6DC410 TacticalClass::DrawRadialIndicators building black exit routine (?)
 		static ColorStruct const black{0, 0, 0}; // 0xB0CE14
 		int step = PlacementPulse::BuildingStep;
 		Advance(PlacementPulse::Building, step);
@@ -132,6 +133,7 @@ void TacticalClass::DrawRadialIndicators() const
 	CoordStruct const * const cellCoords
 		= MapClass::Instance.GetCellAt(display.CurrentFoundation_CenterCell)->GetCellCoords(&buffer);
 	CoordStruct const at{cellCoords->X - 126, cellCoords->Y - 126, cellCoords->Z};
+	// gamemd 0x6DC400 TacticalClass::DrawRadialIndicators super black exit routine (?)
 	static ColorStruct const black{0, 0, 0}; // 0xB0CD70
 	int step = PlacementPulse::SuperStep;
 	int pulse = PlacementPulse::Super + step * 10;

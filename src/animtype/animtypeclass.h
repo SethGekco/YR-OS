@@ -35,6 +35,11 @@ public:
 	// type that never was in them), then ObjectTypeClass's destructor.
 	~AnimTypeClass() override;
 
+	// (?) What the executable's no-init constructor (0x427850) does:
+	// ObjectTypeClass's (0x5F7320), then the four vtable words.
+	// The C++ object is made by its own constructor first.
+	void ConstructNoInit();
+
 	// YRpp's name: the type named `name` (case-insensitive), or a new one
 	// of that name (the INI constructor) when Array has none; null for
 	// "<none>" and "none" (any case) and when the allocation fails.
@@ -235,6 +240,12 @@ public:
 	// The index in AnimTypeClass::Array of the type with this ID
 	// (case-insensitive), or -1 (also for a null ID).
 	static int FindIndex(char const * id);
+
+	// (?) The ID of the animation type at `index`; "" (the executable's
+	// empty string, 0x889F64) for an index above the count (unsigned). Quirk
+	// kept: the count itself passes the test and reads the word after the
+	// last item. No caller in the executable.
+	static char const * NameOf(int index);
 
 	// (?) The same lookup for a name read from an INI key: the index of the
 	// type whose ID is `id` (case-insensitive), or -1 for a null name, for

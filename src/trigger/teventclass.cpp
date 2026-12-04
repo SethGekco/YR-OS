@@ -16,6 +16,40 @@
 #include <cstdint>
 #include <cstring>
 
+// gamemd 0x71F5B0 TEventClass::GetKindCode(int) (?)
+int TEventClass::GetKindCode(int eventKind)
+{
+	// The byte table at 0x71F63C, kind - 1 -> one of the jump table's
+	// (0x71F60C) twelve cases.
+	switch (eventKind) {
+	case 1: case 3: case 5: case 9: case 10: case 11: case 24: case 25: case 26: case 30: case 44: case 53:
+	case 55: case 56: case 58: case 59:
+		return 0xD;
+	case 12: case 13: case 15: case 16: case 45: case 46: case 47: case 51: case 52:
+		return 0xA;
+	case 27: case 28:
+		return 0x16;
+	case 36: case 37:
+		return 0x1D;
+	case 19: case 32: case 57:
+		return 8;
+	case 20:
+		return 6;
+	case 21: case 54:
+		return 5;
+	case 22:
+		return 7;
+	case 23:
+		return 0xC;
+	case 34:
+		return 9;
+	case 60: case 61:
+		return 0x2B;
+	default:
+		return 0;
+	}
+}
+
 // gamemd 0x71F680 TEventClass::GetAttachType(int eventKind)
 // __fastcall static: the kind arrives in ECX.
 unsigned TEventClass::GetAttachType(int eventKind)
@@ -93,7 +127,14 @@ bool TEventClass::GetStateB() const
 #include "object/pointerexpirednotification.h"
 
 // gamemd 0x71E620 TEventClass::Array initializer (?)
+// gamemd 0x71E660 TEventClass::Array exit routine (?)
 DynamicVectorClass<TEventClass *> TEventClass::Array;
+
+// gamemd 0x71E800 TEventClass::TEventClass(NoInitClass const &) (?)
+TEventClass::TEventClass(NoInit tag)
+	: AbstractClass(tag) // 0x4101C0
+{
+}
 
 // gamemd 0x71E6A0 TEventClass::TEventClass()
 TEventClass::TEventClass()
@@ -158,6 +199,12 @@ void TEventClass::ComputeCRC(CRCEngine & crc) const
 HouseClass * TEventClass::GetHouse() const
 {
 	return House;
+}
+
+// gamemd 0x71FA40 TEventClass::SetHouse(HouseClass *) (?)
+void TEventClass::SetHouse(HouseClass * house)
+{
+	House = house; // +0x54
 }
 
 namespace {

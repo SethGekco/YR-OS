@@ -101,8 +101,7 @@ char * PacketClass::Create_Comms_Packet(int & size)
 	return buffer;
 }
 
-// The function at 0x625D20 is not in the ledger's function list; it is
-// converted here (Find_Field, named by behavior) without a marker.
+// gamemd 0x625D20 PacketClass::Find_Field(char const *) (?)
 FieldClass * PacketClass::Find_Field(char const * id)
 {
 	for (FieldClass * field = Head; field != nullptr; field = field->Next) {
@@ -113,12 +112,70 @@ FieldClass * PacketClass::Find_Field(char const * id)
 	return nullptr;
 }
 
+// gamemd 0x625D60 PacketClass::Get_Field(char *, char &) (?)
+// (?) no caller in the executable.
+bool PacketClass::Get_Field(char const * id, signed char & data)
+{
+	FieldClass const * const field = Find_Field(id); // in line
+	if (field != nullptr) {
+		data = *static_cast<signed char const *>(field->Data);
+	}
+	return field != nullptr;
+}
+
 // gamemd 0x625DB0 PacketClass::Get_Field(char *, unsigned char &) (?)
 bool PacketClass::Get_Field(char const * id, unsigned char & data)
 {
 	FieldClass const * const field = Find_Field(id); // in line
 	if (field != nullptr) {
 		data = *static_cast<unsigned char const *>(field->Data);
+	}
+	return field != nullptr;
+}
+
+// gamemd 0x625E00 PacketClass::Get_Field(char *, short &) (?)
+// (?) no caller in the executable.
+bool PacketClass::Get_Field(char const * id, short & data)
+{
+	FieldClass const * const field = Find_Field(id); // in line
+	if (field != nullptr) {
+		std::memcpy(&data, field->Data, 2);
+	}
+	return field != nullptr;
+}
+
+// gamemd 0x625E50 PacketClass::Get_Field(char *, unsigned short &) (?)
+// (?) no caller in the executable; the same code as the short's.
+bool PacketClass::Get_Field(char const * id, unsigned short & data)
+{
+	FieldClass const * const field = Find_Field(id); // in line
+	if (field != nullptr) {
+		std::memcpy(&data, field->Data, 2);
+	}
+	return field != nullptr;
+}
+
+// gamemd 0x625EA0 PacketClass::Get_Field(char *, long &) (?)
+// (?) no caller in the executable.
+bool PacketClass::Get_Field(char const * id, int & data)
+{
+	FieldClass const * const field = Find_Field(id); // in line
+	if (field != nullptr) {
+		std::memcpy(&data, field->Data, 4);
+	}
+	return field != nullptr;
+}
+
+// gamemd 0x625EF0 PacketClass::Get_Field(char *, char *) (?)
+// (?) no caller in the executable.
+bool PacketClass::Get_Field(char const * id, char * data)
+{
+	FieldClass const * const field = Find_Field(id); // in line
+	if (field != nullptr) {
+		// The value with its terminator (repne scasb, then rep movs), as
+		// long as it is: no bound.
+		char const * const text = static_cast<char const *>(field->Data);
+		std::memcpy(data, text, std::strlen(text) + 1);
 	}
 	return field != nullptr;
 }

@@ -66,6 +66,7 @@ BuildingLightClass::BuildingLightClass(TechnoClass * owner)
 	Direction = index % 2 != 0; // +0xD8
 }
 
+// gamemd 0x435B50 BuildingLightClass::~BuildingLightClass()
 // gamemd 0x4370C0 BuildingLightClass::~BuildingLightClass() (deleting)
 BuildingLightClass::~BuildingLightClass()
 {

@@ -1,6 +1,6 @@
 // The host's game setup dialog's procedure (WOL::Host_Setup_Proc, the
-// executable's 0x78F7F0, a dialog procedure outside the ledger: no
-// VERIFIES; wave 25a) on the stage of tests/w23d_stage.h (GetDlgItem
+// executable's 0x78F7F0, a dialog procedure in the ledger since wave 25b;
+// wave 25a, with Fix_Tournament_Options 0x78F720) on the stage of tests/w23d_stage.h (GetDlgItem
 // 0x10000 + id): the check boxes answer BM_GETCHECK from Checks, the
 // sliders 0x400 from Positions, the chat box (0x540) its text, the combos
 // are modelled (their items' data and selection), the chat output (0x53F)
@@ -8,14 +8,18 @@
 // rows (nodes, placeholders), the maps (files of the test's directory,
 // w25w_hostsetup.d, where Write_Settings also writes), the chat and
 // utility objects of tests/w21w_fakes.h (the game start recorded), a game
-// mode of the test, the map list's idle work (0x5E66F0, pending) through a
-// handler. Expected values by hand from the disassembly.
+// mode of the test, the map list answered from the game's callback (where
+// its idle work 0x5E66F0 ends, through WOL::Pump). Expected values by hand
+// from the disassembly.
+// VERIFIES 0x78F7F0
+// VERIFIES 0x78F720
 #include "w24m_g1_standins.h"
 #include "w24u_b_standins.h"
 #include "runtime/fixes.h"
 #include "w20w_chatlist.h"
 #include "w20w_strings.h"
 #include "w21w_fakes.h"
+#include "w19l_callbackprobe.h"
 #include "w23d_stage.h"
 
 #include "drawing/drawing.h"
@@ -1117,10 +1121,27 @@ bool Map_Service()
 	return true;
 }
 
+// Whether the map list is on the dialog stack.
+bool Map_List_Open()
+{
+	for (int i = 0; i < UI::DialogCount; ++i) {
+		if (UI::DialogStack[i].Window == NetShare::MapDialog) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void TestMap()
 {
 	SessionClass & session = SessionClass::Instance;
-	Pending::Handler service(0x5E66F0, []() -> bool { return Map_Service(); });
+	// The list's idle work (0x5E66F0, converted in wave 25b) ends, in an
+	// internet game, in WOL::Pump, whose game callback answers the open list.
+	CallBackProbe::Probe service{[] {
+		if (Map_List_Open() && Map_Service()) {
+			UI::CloseDialog(NetShare::MapDialog, 2);
+		}
+	}};
 	// After the game starts: nothing.
 	Fresh(1);
 	ServiceCalls = 0;

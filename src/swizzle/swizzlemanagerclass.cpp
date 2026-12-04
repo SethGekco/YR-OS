@@ -13,14 +13,16 @@ unsigned char const SwizzleManagerClass::IID_ISwizzle[16] = {
 	0x70, 0xCA, 0xF0, 0x5F, 0x12, 0x8B, 0xD1, 0x11, 0xB7, 0x08, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1};
 
 // gamemd 0x6CF070 SwizzleManagerClass::Instance initializer (?)
+// gamemd 0x6CF0F0 SwizzleManagerClass::Instance exit routine (?)
 // The constructor in line (both vectors empty, their increment raised to
 // 1000); the exit routine 0x6CF0F0 is the destructor's body in line.
 SwizzleManagerClass SwizzleManagerClass::Instance; // 0xB0C110
 
 namespace {
 
-// The comparator at 0x6CF320 (a label, not a function in the ledger):
-// orders by the saved id, -1 / 0 / 1.
+// gamemd 0x6CF320 SwizzleManagerClass::CompareByID(void const *, void const *) (?)
+// ResolvePointers' qsort comparator (a cdecl function pushed as an
+// immediate): orders by the saved id, -1 / 0 / 1.
 int CompareByID(void const * left, void const * right)
 {
 	std::uintptr_t const a = static_cast<SwizzlePointerClass const *>(left)->ID;

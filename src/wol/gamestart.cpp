@@ -9,8 +9,8 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "lobby/lobby.h"
 #include "mapseed/rmgcells.h"
-#include "pending/seams_wol.h"
 #include "platform/postmessage.h"
 #include "platform/sleep.h"
 #include "platform/window.h"
@@ -41,13 +41,17 @@
 #include "winsock/udpinterfaceclass.h"
 #include "winsock/winsockinterfaceclass.h"
 #include "wol/eventsinks.h"
+#include "wol/ladders.h"
 #include "wol/lists.h"
+#include "wol/options.h"
+#include "wol/wolplatformshims.h"
 
 #include <cstdarg>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <new>
 #include <vector>
 
 unsigned char WOL::NodeConnected[8] = {}; // 0xB75F54
@@ -150,7 +154,8 @@ void WOL::Mark_Node_Connected(int node)
 	Platform::Post_Message(dialog, 0xF, 0, 0); // 0x7E14AC; WM_PAINT
 }
 
-// The verification dialog's procedure: 0x793280 is not in the ledger.
+// The verification dialog's procedure (in the ledger since wave 25b).
+// gamemd 0x793280 WOL::Verify_Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Verify_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {
@@ -352,7 +357,7 @@ bool WOL::Check_Preview_Mode()
 	Debug::Log("Received NET_PREVIEW_MODE packet from host\n"); // 0x84CBA0
 	ipx.SetTiming(0x32, -1, 5000, true); // 0x540C60
 	PreviewDownloading = true; // 0xB77E2C
-	Seam::NetShare_Download_Preview(); // 0x5E7920
+	NetShare::Download_Preview(); // 0x5E7920
 	PreviewDownloading = false;
 	ipx.SetTiming(0x1E, -1, 600, true);
 	return true;
@@ -1394,7 +1399,7 @@ void WOL::Start_Game_Now()
 	if (negotiated != 0) {
 		Debug::Log("Negotiate_Scenario_Transfer failed\n"); // 0x84C668
 		if (negotiated == 2) {
-			Seam::NetShare_Message_Box(Wonline_Text("TXT_SCENARIOS_DO_NOT_MATCH", 0x4F44), 0, &Service_Pump, false); // 0x5E2CD0; 0x77D710
+			NetShare::Message_Box(Wonline_Text("TXT_SCENARIOS_DO_NOT_MATCH", 0x4F44), 0, &Service_Pump, false); // 0x5E2CD0; 0x77D710
 		}
 		void * const dialog = UI::FindDialog(0x130); // 0x775940
 		if (dialog != nullptr) {
@@ -1638,4 +1643,390 @@ void WOL::Start_Game_Now()
 	StartRequested = false;
 	StartingGame = false;
 	Debug::Log("Leaving Start_Game_Now\n"); // 0x84C4BC
+}
+
+// ---- Wave 25b: the game start's out-of-line pieces no caller reaches
+// (the converted functions above make the same steps in line).
+
+// gamemd 0x793120 WOL::Is_User_Channel_Host(Wstring const &) (?)
+bool WOL::Is_User_Channel_Host(Wstring const & name)
+{
+	// First_Flagged_User in line (each user copied into FlaggedUser); as
+	// Is_Channel_Host with `name` (ECX) for the player's nick.
+	return First_Flagged_User() != nullptr // 0xB77900, 0xB77908; 0xB777B0
+		&& Game_stricmp(FlaggedUser.name, name.PeekBuffer()) == 0; // 0xB777D4; 0x7B5440; 0x7C8D20
+}
+
+// gamemd 0x793250 WOL::Open_Verify_Dialog() (?)
+void WOL::Open_Verify_Dialog()
+{
+	void * const verify = UI::OpenDialog(Game::hInstance, 0x130, Game::hWnd, &Verify_Dialog_Proc, false); // 0xB732F0, 0xB73550; 0x775700; 0x793280
+	if (verify != nullptr) {
+		UI::RegisterWindow(verify, 0x130); // 0x622820 (a tail jump)
+	}
+}
+
+// gamemd 0x793460 WOL::Lower_Node_Connect_Result(int, int) (?)
+void WOL::Lower_Node_Connect_Result(int node, int value)
+{
+	if (node < NodeNameType::Array.Count) { // 0xA8DA84 (signed)
+		Lower_Connect_Result(node, value); // in line, unchecked below (see FIX WOLLowerConnectResultBound)
+	}
+}
+
+// gamemd 0x793A70 WOL::Send_Port_To_User(char const *, unsigned short) (?)
+void WOL::Send_Port_To_User(char const * name, unsigned short port)
+{
+	TUser * user = nullptr; // the entry pointer, refreshed while the place is in range
+	for (int u = 0; u < Users.Count; ++u) { // 0xB77900, read each round
+		if (u >= 0 && u < Users.Count) {
+			user = &Users.Items[u]; // 0xB77908, 0x6C bytes each
+		}
+		if (Game_stricmp(name, user->name) == 0) { // +0x24; 0x7C8D20
+			char portText[0x100];
+			portText[0] = 'Z';
+			portText[1] = '4';
+			std::sprintf(portText + 2, "%d", static_cast<unsigned>(port)); // 0x7C8EF4; 0x817F6C
+			Debug::Log("Sending string %s to user %s\n", portText, name); // 0x84BEB8
+			if constexpr (Fixes::Enabled) {
+				// FIX SendPortNullChat: the executable sends through the chat
+				// object unchecked (a fault with none); this sends nothing.
+				if (Chat == nullptr) {
+					continue;
+				}
+			}
+			Chat->RequestPrivateGameOptions(user, portText); // 0xAC116C, slot +0x38
+		}
+	}
+}
+
+// gamemd 0x793B30 WOL::Send_Result_Text(int, char const *) (?)
+void WOL::Send_Result_Text(int result, char const * name)
+{
+	char text[0x100];
+	Result_Text(text, static_cast<char>(result + '0'), name); // "Z1", the digit (CL + '0'), the name strcpy'd
+	Send_Public_Options(text); // logged, slot +0x3C (see FIX WOLTalkNullChat)
+}
+
+// gamemd 0x793CD0 WOL::Add_Keepalive(int) (?)
+void WOL::Add_Keepalive(int row)
+{
+	SessionClass & session = SessionClass::Instance;
+	Keepalive_Rows()[Keepalive_Count()] = row; // 0xA8E1A4, 0xA8E224: unchecked
+	Restart(session.unknown_2F8C[Keepalive_Count()], 0x4B0); // +0x2F8C, 0xA8E1C4; 0x6C8C40
+	++Keepalive_Count();
+}
+
+// ---- Wave 25b: two functions of the gap runs no analysis made a function
+// of (ledger/gaps.tsv rows 0x79342C and 0x7936F4, after the jump tables of
+// Verify_Dialog_Proc and Report_Connection_Failures); no caller reaches
+// either.
+
+// gamemd 0x793440 WOL::Close_Verify_Dialog() (?)
+void WOL::Close_Verify_Dialog()
+{
+	void * const dialog = UI::FindDialog(0x130); // 0x775940
+	if (dialog != nullptr) {
+		UI::CloseDialog(dialog, 0); // 0x7757E0, a tail jump
+	}
+}
+
+namespace {
+
+// The executable's 32-bit arithmetic (add, imul) wrapping.
+int Wrap_Add(int left, int right)
+{
+	return static_cast<int>(static_cast<unsigned>(left) + static_cast<unsigned>(right));
+}
+
+int Wrap_Mul(int left, int right)
+{
+	return static_cast<int>(static_cast<unsigned>(left) * static_cast<unsigned>(right));
+}
+
+} // namespace
+
+// gamemd 0x793710 WOL::Get_Port_Blitz_Port_Number(int, int, int, int) (?)
+unsigned short WOL::Get_Port_Blitz_Port_Number(int sendPort, int mangledPort, int unused, int portSpread)
+{
+	static_cast<void>(unused); // the first stack word, never read
+	int port = Wrap_Add(sendPort, mangledPort);
+	if (portSpread == 1) {
+		// the sum
+	} else if (portSpread == 2) {
+		port = Wrap_Add(mangledPort, Wrap_Mul(sendPort, 2));
+	} else if (portSpread > 1) {
+		// cdq/sub/sar: the half toward zero; the and/dec/or/inc: the C
+		// remainder (its sign the port's).
+		port = Wrap_Add(Wrap_Add(mangledPort, Wrap_Mul(sendPort / 2, portSpread)), sendPort % 2);
+	} else if (portSpread < 0) {
+		if (portSpread == -100) {
+			port = Wrap_Add(mangledPort, Wrap_Mul(sendPort, 100));
+		} else {
+			port = Wrap_Add(static_cast<int>(static_cast<unsigned>(sendPort % 2) - static_cast<unsigned>(Wrap_Mul(sendPort / 2, portSpread))), mangledPort);
+		}
+	}
+	Debug::Log("Get_Port_Blitz_Port_Number - send port = %d, mangled_port = %d, port_spread = %d, port = %d\n", // 0x84BDC8; 0x4068E0
+		sendPort, mangledPort, portSpread, port);
+	unsigned short const low = static_cast<unsigned short>(port); // cmp si, 0x400 (unsigned)
+	if (low < 0x400) {
+		return 0x400;
+	}
+	return low;
+}
+
+// ---- Wave 25b: the three test nodes of the developer game start 0x7970D0
+// (not converted: see wol/gamestart.h), each its only caller's.
+
+namespace {
+
+// A node named `name` at network 0 and node address `address` (port 0)
+// made and appended to NodeNameType::Array, its Country `country`, Color
+// `color`, Clan -1; then the next of PingTimes 100 and one player more.
+NodeNameType * Add_Test_Node(char const * name, unsigned char const (&address)[6], int country, int color)
+{
+	// operator new 0x7C8E17 of 0x85 bytes, the address constructed at +0x28
+	// (0x53ECB0). Modelling: the executable goes on with a null node when
+	// the allocation fails; operator new throws here.
+	auto * const node = static_cast<NodeNameType *>(::operator new(sizeof(NodeNameType)));
+	new (node->Address) IPXAddressClass();
+	CharToWideString(node->Name, name, -1); // 0x735060
+	node->Clan = -1;         // +0x7B
+	node->Country = country; // +0x4B
+	node->Color = color;     // +0x53
+	unsigned char const network[4] = {0, 0, 0, 0};
+	reinterpret_cast<IPXAddressClass *>(node->Address)->Set(network, address, 0); // 0x53ED20
+	// AddItem in line. Modelling: a node the list cannot take is freed;
+	// the executable drops it, a leak no mod can see.
+	if (!NodeNameType::Array.AddItem(node)) { // 0xA8DA74
+		::operator delete(static_cast<void *>(node));
+	}
+	SessionClass & session = SessionClass::Instance;
+	if constexpr (Fixes::Enabled) {
+		// FIX TestNodePingBound: the executable writes PingTimes past its
+		// eight words for a ninth player; this writes nothing there.
+		if (session.MPlayerCount >= 0 && session.MPlayerCount < 8) {
+			WOL::PingTimes[session.MPlayerCount] = 100; // 0xB7790C
+		}
+	} else {
+		WOL::PingTimes[session.MPlayerCount] = 100; // 0xB7790C, unchecked
+	}
+	++session.MPlayerCount; // 0xA8B54C
+	return node;
+}
+
+} // namespace
+
+// gamemd 0x796DE0 WOL::Add_Ol_Cruddy_Node() (?)
+void WOL::Add_Ol_Cruddy_Node()
+{
+	unsigned char const address[6] = {10, 2, 0x51, 0x52, 0, 0};
+	Add_Test_Node("Ol Cruddy", address, 0, 3); // 0x84CC08
+}
+
+// gamemd 0x796ED0 WOL::Add_Potato_Node() (?)
+void WOL::Add_Potato_Node()
+{
+	unsigned char const address[6] = {10, 2, 0x14, 0x61, 0, 0};
+	Add_Test_Node("Potato", address, 0, 0); // 0x84CC14
+}
+
+// gamemd 0x796FC0 WOL::Add_PotatoToo_Node() (?)
+void WOL::Add_PotatoToo_Node()
+{
+	unsigned char const address[6] = {10, 2, 0x50, 0xFA, 0, 0};
+	NodeNameType * const node = Add_Test_Node("PotatoToo", address, 1, 2); // 0x84CC1C
+	// Its address (three words at +0x28) becomes the router's.
+	std::memcpy(static_cast<void *>(&SessionClass::Instance.RouterAddress), node->Address, 12); // 0xA8BB1C
+}
+
+// gamemd 0x7970D0 WOL::Start_Developer_Game() (?)
+void WOL::Start_Developer_Game()
+{
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	GameOptionsType & config = session.Config;
+	WOLGameID = 0;                                  // 0xB779D4
+	ResultsSKU = static_cast<int>(ProductSKU);      // 0xB77D6C <- 0x84A234
+	Tournament = 0;                                 // 0xB779C4
+	// strcpy in line, unbounded; a nick has at most 9 characters (the
+	// registration form's EM_LIMITTEXT 9), as at the game start sink's copy.
+	std::strcpy(PlayerName, InitialValues::g_b73e40.PeekBuffer()); // 0xB77830; 0xB73E40, 0x7B5400
+	NetShare::DeleteNodes(NodeNameType::Array); // 0x5C6120; 0xA8DA74
+	char computer[0x3F8]; // [esp+0x44]
+	unsigned size = 0x3F7;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLDeveloperStartNameUnset: when GetComputerNameA fails the
+		// executable compares its stack's uninitialized bytes (garbage C++
+		// cannot reproduce); this compares an empty name then.
+		computer[0] = 0;
+	}
+	Platform::Get_Computer_Name(computer, &size); // 0x7E1194, its answer dropped
+	bool steveT3 = false; // [esp+0x13]
+	if (Game_stricmp(computer, "STEVE-T3") == 0) { // 0x7C8D20; 0x84CC34
+		Add_PotatoToo_Node(); // 0x796FC0
+		Add_Ol_Cruddy_Node(); // 0x796DE0
+		Add_Potato_Node();    // 0x796ED0
+		steveT3 = true;
+	} else {
+		if (Game_stricmp(computer, "STEVE-T2") == 0) { // 0x84CC28
+			Add_Potato_Node();
+			Add_Ol_Cruddy_Node();
+		} else {
+			Add_Ol_Cruddy_Node();
+			Add_Potato_Node();
+		}
+		Add_PotatoToo_Node();
+	}
+	// The other nodes as UDP broadcast addresses through the Winsock
+	// interface (0x887628), unchecked. Quirk kept: each node's address is
+	// read (0x53EDA0) and dropped; the address given is always the text
+	// "xxx.xxx.xxx.xxx" (0x82E108 and zeros, 0x20 bytes) and the port 0.
+	WinsockInterfaceClass * const winsock = WinsockInterfaceClass::Instance;
+	bool haveInterface = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX WOLDeveloperStartNullInterface: the executable calls slots 12
+		// and 11 of a null Winsock interface (a fault with none); this adds
+		// nothing then.
+		haveInterface = winsock != nullptr;
+	}
+	if (haveInterface) {
+		winsock->Slot_12(); // slot 12 (+0x30): the addresses forgotten
+	}
+	char const address[0x20] = "xxx.xxx.xxx.xxx";
+	for (int i = 1; i < NodeNameType::Array.Count; ++i) { // 0xA8DA84, read each pass
+		unsigned char network[4]; // [esp+0x38]
+		unsigned char node[8];    // [esp+0x3C]
+		reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[i]->Address)->Get(network, node); // +0x28; 0x53EDA0
+		if (haveInterface) {
+			winsock->Slot_11(address, 0); // slot 11 (+0x2C)
+		}
+	}
+	GamePhase = 2; // 0xB77E28
+	Debug::Log("Starting a %d player game.\n", session.MPlayerCount); // 0x84ADDC; 0xA8B54C
+	CharToWideString(session.MasterPlayerName, "PotatoToo", -1); // 0x735060; 0xA8E258, 0x84CC1C
+	session.MasterPlayerID = -1; // 0xA8E2AC
+	session.idxSide = 0;         // 0xA8B3AC
+	Unsorted::Seed = 1;          // 0xA8ED94
+	Unsorted::TechLevel = 10;    // 0x822CF4
+	config.UnitCount = 10;       // 0xA8B270
+	config.Money = 10000;        // 0xA8B25C
+	config.FogOfWar = false;          // 0xA8B31F
+	config.BridgeDestruction = true;  // 0xA8B260
+	config.Crates = true;             // 0xA8B261
+	config.MCVRedeploy = true;        // 0xA8B320
+	config.AlliesAllowed = true;      // 0xA8B31C
+	config.HarvesterTruce = false;    // 0xA8B31D
+	config.Bases = true;              // 0xA8B258
+	config.CaptureTheFlag = false;    // 0xA8B31E
+	config.AIPlayers = 0;             // 0xA8B274
+	config.AIDifficulty = 0;          // 0xA8B278
+	config.ShortGame = true;          // 0xA8B262
+	config.SWAllowed = true;          // 0xA8B263
+	config.BuildOffAlly = false;      // 0xA8B264
+	config.MultiEngineer = true;      // 0xA8B26C
+	config.ScenarioIndex = 1;         // 0xA8B254
+	config.GameSpeed = 0;             // 0xA8B268
+	NetShare::Choose_Scenario(1); // 0x5E7BF0 (the index in ECX), its answer dropped
+	config.GameSpeed = 2;
+	GameOptionsClass::Instance.GameSpeed = 2; // 0xA8EB60
+	ScenarioClass::Instance->TechLevel = config.ScenarioIndex; // +0x1254; 0xA8B230, re-read
+	Game::Network::FrameSendRate = 5; // 0xA8B554
+	switch (config.GameSpeed) { // re-read (2 here); the table 0x7975AC
+	case 0:
+		Game::Network::MaxAhead = 40; // 0xA8B550
+		session.PrecalcDesiredFrameRate = 60; // 0xA8B570
+		Game::Network::FrameSendRate = 10;
+		break;
+	case 1:
+		Game::Network::MaxAhead = 40;
+		session.PrecalcDesiredFrameRate = 45;
+		Game::Network::FrameSendRate = 10;
+		break;
+	case 2:
+		Game::Network::MaxAhead = 30;
+		session.PrecalcDesiredFrameRate = 30;
+		break;
+	case 3:
+		Game::Network::MaxAhead = 20;
+		session.PrecalcDesiredFrameRate = 20;
+		break;
+	case 4:
+		Game::Network::MaxAhead = 20;
+		session.PrecalcDesiredFrameRate = 15;
+		break;
+	case 5:
+		Game::Network::MaxAhead = 20;
+		session.PrecalcDesiredFrameRate = 12;
+		break;
+	default:
+		Game::Network::MaxAhead = 10;
+		session.PrecalcDesiredFrameRate = 10;
+		break;
+	}
+	session.PrecalcMaxAhead = 0; // 0xA8B56C
+	if (!steveT3) {
+		session.PrecalcDesiredFrameRate = 0;
+	}
+	// The worst ping of the nodes (signed compares from 0); three nodes
+	// here, within PingTimes.
+	int worst = 0;
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+		if (PingTimes[i] > worst) { // 0xB7790C
+			worst = PingTimes[i];
+		}
+	}
+	Game::Network::LatencyFudge = 1; // 0xA8DB9C
+	if (worst == 0 || worst == 1000) {
+		session.PrecalcDesiredFrameRate = 0;
+		Debug::Log("Ping times not available\n"); // 0x82E0B4
+	} else {
+		Debug::Log("Max ping is %d ms\n", worst); // 0x82E0D0
+		if (worst > 1000) {
+			Game::Network::LatencyFudge = 2;
+		} else if (worst < 600) {
+			Game::Network::LatencyFudge = 1;
+		}
+		// The worst ping in frames (60 a second), and 120% of it added
+		// (signed divisions, toward zero).
+		int retry = worst * 60 / 1000;
+		retry += retry * 120 / 100;
+		IPXManagerClass::Instance.SetTiming(retry, -1, retry * 8, true); // 0x540C60; 0xA8E9C0
+		if (steveT3) {
+			IPXManagerClass::Instance.SetSecondaryTiming(5, -1, 0x78); // 0x540D80
+			unsigned ahead = 0;
+			switch (Game::Network::LatencyFudge) { // the table 0x7975C4
+			case 0:
+			case 1:
+				ahead = static_cast<unsigned>(Game::Network::MaxAhead);
+				break;
+			case 2:
+				ahead = static_cast<unsigned>(Game::Network::MaxAhead)
+					+ (static_cast<unsigned>(Game::Network::MaxAhead) >> 1);
+				break;
+			case 3:
+				ahead = static_cast<unsigned>(Game::Network::MaxAhead) * 2;
+				break;
+			default:
+				ahead = static_cast<unsigned>(session.PrecalcMaxAhead);
+				break;
+			}
+			session.PrecalcMaxAhead = static_cast<int>(ahead / 10 * 10);
+		}
+	}
+	Debug::Log("PrecalcMaxAhead is %d\n", session.PrecalcMaxAhead); // 0x84C578
+	Debug::Log("PrecalcDesiredFrameRate is %d\n", session.PrecalcDesiredFrameRate); // 0x84C558
+	Debug::Log("LatencyFudge is %d\n", Game::Network::LatencyFudge); // 0x820C54
+	Debug::Log("FrameSendRate is %d\n", Game::Network::FrameSendRate); // 0x84C540
+	session.MaxMaxAhead = Game::Network::MaxAhead; // 0xA8B568
+	std::memset(static_cast<void *>(session.MPStats), 0, 0xD0 * 4); // 0xA8B574, rep stosd 0xD0 words
+	// The four ports of the executable's data written back to their
+	// values (1234 to 1237, 0x841F30 to 0x841F3C): the first three are
+	// constants here (UDPInterfaceClass), only the route server's is a
+	// variable (as in Start_Game_Now).
+	RouteServer::Port = 0x4D5; // 0x841F3C
+	GameOptionsClass::Instance.GameSpeed = config.GameSpeed; // 0xA8EB60
+	Unsorted::CurrentFrame = 0; // 0xA8ED84
+	Squad1[0] = 0; // 0xB77A04
+	Squad2[0] = 0; // 0xB76568
+	NetShare::Pregame_Setup(); // 0x5E7460
 }

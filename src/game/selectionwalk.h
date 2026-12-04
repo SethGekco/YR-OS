@@ -21,6 +21,12 @@ using ObjectTest = bool (*)(ObjectClass * object, std::intptr_t argument);
 // (?) `action` on each item in turn.
 void For_Each_Object(DynamicVectorClass<ObjectClass *> const & list, ObjectAction action, std::intptr_t argument);
 
+// (?) `action` (with `actionArgument`) on each item for which `test`
+// (with `testArgument`) holds (0x732140: the list in ECX, the test in EDX,
+// then the action, the test's word and the action's word on the stack).
+void For_Each_Object_If(DynamicVectorClass<ObjectClass *> const & list, ObjectTest test, ObjectAction action,
+	std::intptr_t testArgument, std::intptr_t actionArgument);
+
 // (?) True when `test` holds for every item (stopping at the first that
 // fails); true for an empty list.
 bool All_Objects(DynamicVectorClass<ObjectClass *> const & list, ObjectTest test, std::intptr_t argument);

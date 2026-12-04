@@ -18,6 +18,7 @@
 #include "techno/technoclass.h"
 
 // gamemd 0x659090 RadBeam::Array initializer (?)
+// gamemd 0x6590D0 RadBeam::Array exit routine (?)
 DynamicVectorClass<RadBeam *> RadBeam::Array;
 
 // gamemd 0x6593F0 RadBeam::RadBeam(RadBeamType) (?)
@@ -529,6 +530,46 @@ void RadBeam::CalculateEruptionSegment()
 			FPU::Chop_Divide(static_cast<double>(index), static_cast<double>(count)), 180.0); // 0x7E5F30
 		return FPU::Chop_Multiply(DegreesToRadians, place); // 0x839530
 	});
+}
+
+// gamemd 0x659560 RadBeam::StopDrawing() (?)
+void RadBeam::StopDrawing()
+{
+	unknown_9 = false; // +0x09
+}
+
+// gamemd 0x659570 RadBeam::IsDrawing() const (?)
+bool RadBeam::IsDrawing() const
+{
+	return unknown_9; // +0x09
+}
+
+// gamemd 0x659580 RadBeam::SetStep(int) (?)
+void RadBeam::SetStep(int step)
+{
+	unknown_18 = static_cast<double>(step); // +0x18
+}
+
+// gamemd 0x659590 RadBeam::DrawLine(CoordStruct const *, CoordStruct const *, short) const (?)
+void RadBeam::DrawLine(CoordStruct const * from, CoordStruct const * to, short color) const
+{
+	Point2D start{};
+	Point2D end{};
+	TacticalClass::Instance->CoordsToClient(from, &start); // 0x887324; 0x6D2140
+	TacticalClass::Instance->CoordsToClient(to, &end);
+	RectangleStruct clip = DSurface::ViewBounds; // 0x886FA0, copied
+	if (Line_In_Bounds(&start, &end, &clip)) {   // 0x7BC2B0
+		int const nearDepth = WrapSub(WrapSub(unknown_C, TacticalClass::AdjustForZ(from->Z)), 2); // +0x0C; 0x6D20E0
+		int const farDepth = WrapSub(-2, TacticalClass::AdjustForZ(to->Z));
+		DSurface::Temp->DrawLineColor_AZ(&DSurface::ViewBounds, &start, &end, static_cast<unsigned>(static_cast<int>(color)),
+			static_cast<unsigned>(nearDepth), static_cast<unsigned>(farDepth), false); // 0x887314, slot 13
+	}
+}
+
+// gamemd 0x6599C0 RadBeam::MeasureBeam() (?)
+void RadBeam::MeasureBeam()
+{
+	MeasureLine(*this);
 }
 
 // The vector functions the executable holds for RadBeam * (Array's

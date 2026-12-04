@@ -40,6 +40,7 @@
 namespace Game {
 
 // gamemd 0x6C6AD0 Game::GameStartTime initializer (?)
+// gamemd 0x6C6AF0 Game::GameStartTime exit routine (?)
 // The system timer's reading at start-up (the word beside it, the clock
 // object, is not written); its exit routine 0x6C6AF0 is a lone ret.
 unsigned GameStartTime = SystemTimer::GetTime();
@@ -66,9 +67,9 @@ void RegisterGameEndTime()
 }
 
 // gamemd 0x6C6B40 Game::KeptResultsQueue initializer (?)
+// gamemd 0x6C6B60 Game::KeptResultsQueue exit routine (?)
 // Count, Capacity and Items zeroed; the exit routine 0x6C6B60 zeroes Count
-// and frees the block (operator delete 0x7C8B3D). Modelling: the block is
-// not freed at process exit here.
+// and frees the block (operator delete 0x7C8B3D): the list's destructor.
 KeptResultsList KeptResultsQueue; // 0xB0BD50
 int StatisticsPacketSize = 0;      // 0xB0BD90
 
@@ -132,12 +133,7 @@ struct Tag
 // bytes up to the last counter that is not 0.
 FieldClass * Counters_Field(char const * tag, UnitTrackerClass const & tracker)
 {
-	int used = 0;
-	for (int i = 0; i < tracker.UnitCount; ++i) { // +0x800
-		if (tracker.GetArray()[i] != 0) { // 0x7490C0
-			used = i + 1;
-		}
-	}
+	int const used = Used_Count(tracker.GetArray(), tracker.UnitCount); // 0x7490C0, +0x800; 0x6C87D0's loop, in line
 	return new FieldClass(tag, tracker.GetArray(), used * 4); // 0x4CB830
 }
 
@@ -177,6 +173,82 @@ bool KeptResultsList::Shrink()
 	Items = block;
 	Capacity = size;
 	return true;
+}
+
+// gamemd 0x6C8900 KeptResultsList::Grow() (?)
+bool KeptResultsList::Grow()
+{
+	if (Count < Capacity) {
+		return false;
+	}
+	int size = Count * 2;
+	if (size < 10) {
+		size = 10;
+	}
+	KeptResults * const block = New_Results_Block(size);
+	if (Items != nullptr) {
+		std::memcpy(block, Items, static_cast<std::size_t>(Count) * sizeof(KeptResults)); // rep movs
+	}
+	::operator delete(Items); // 0x7C8B3D
+	Capacity = size;
+	Items = block;
+	return true;
+}
+
+// gamemd 0x6C6B80 Game::Keep_Results(void const *, int) (?)
+// gamemd 0x6C6C60 Game::Keep_Results(void const *, int) (?) (no function starts there: part of 0x6C6B80)
+// (?) no caller in the executable. Its bytes 0x6C6C60 .. 0x6C6C66 are the
+// ledger row 0x6C6C60 (a mid-function split, not a function).
+void Keep_Results(void const * data, int size)
+{
+	if (size > 0x8000 || data == nullptr || size < 1) {
+		return;
+	}
+	// The entry on the stack: Tries 0, the length and the bytes, the rest
+	// as the stack has it (FIX KeptResultsStackBytes, as in
+	// Send_First_Results, zeroes it).
+	KeptResults * const entry = Stack_Results();
+	entry->Size = size;
+	std::memcpy(entry->Data, data, static_cast<std::size_t>(size));
+	// The vector's add inlined: at Count, the block grown first when full
+	// (twice Count, at least 10, zeroed, the elements copied, the old
+	// block freed). The insert's second growth check (Grow when the new
+	// Capacity is still not above Count) and its move of the later
+	// elements (none: the index is Count) have nothing to do.
+	KeptResultsList & queue = KeptResultsQueue; // 0xB0BD50
+	int const at = queue.Count;
+	if (queue.Count >= queue.Capacity) {
+		int grown = queue.Count * 2;
+		if (grown < 10) {
+			grown = 10;
+		}
+		KeptResults * const block = New_Results_Block(grown);
+		if (queue.Items != nullptr) {
+			std::memcpy(block, queue.Items, static_cast<std::size_t>(queue.Count) * sizeof(KeptResults));
+		}
+		::operator delete(queue.Items); // 0x7C8B3D
+		queue.Items = block;
+		queue.Capacity = grown;
+		if (queue.Count >= grown) {
+			queue.Grow(); // 0x6C8900
+		}
+	}
+	std::memcpy(&queue.Items[at], entry, sizeof(KeptResults)); // rep movsd, 0x2002 words
+	++queue.Count;
+	::operator delete(entry);
+}
+
+// gamemd 0x6C87D0 Game::Used_Count(int const *, int) (?)
+// (?) no caller in the executable.
+int Used_Count(int const * words, int count)
+{
+	int used = 0;
+	for (int i = 0; i < count; ++i) {
+		if (words[i] != 0) {
+			used = i + 1;
+		}
+	}
+	return used;
 }
 
 // gamemd 0x6C6D00 Game::Drop_First_Results() (?)
@@ -539,37 +611,7 @@ void SendStatisticsPacket(bool flag)
 				reinterpret_cast<unsigned char *>(form), StatisticsPacketSize); // 0xB77930, 0xB76184
 		}
 	}
-	int const size = StatisticsPacketSize;
-	if (size <= 0x8000 && form != nullptr && size >= 1) {
-		// The entry on the stack: Tries 0, the length and the bytes, the
-		// rest as the stack has it (FIX KeptResultsStackBytes, as in
-		// Send_First_Results, zeroes it).
-		KeptResults * const entry = Stack_Results();
-		entry->Size = size;
-		std::memcpy(entry->Data, form, static_cast<std::size_t>(size));
-		// The vector's add inlined: at Count, the block grown first when
-		// full (twice Count, at least 10, zeroed, the elements copied, the
-		// old block freed). The inlined insert's second growth check and
-		// its move of the later elements have nothing to do.
-		KeptResultsList & queue = KeptResultsQueue; // 0xB0BD50
-		int const at = queue.Count;
-		if (queue.Count >= queue.Capacity) {
-			int grown = queue.Count * 2;
-			if (grown < 10) {
-				grown = 10;
-			}
-			KeptResults * const block = New_Results_Block(grown);
-			if (queue.Items != nullptr) {
-				std::memcpy(block, queue.Items, static_cast<std::size_t>(queue.Count) * sizeof(KeptResults));
-			}
-			::operator delete(queue.Items); // 0x7C8B3D
-			queue.Items = block;
-			queue.Capacity = grown;
-		}
-		std::memcpy(&queue.Items[at], entry, sizeof(KeptResults)); // rep movsd, 0x2002 words
-		++queue.Count;
-		::operator delete(entry);
-	}
+	Keep_Results(form, StatisticsPacketSize); // 0x6C6B80's body, in line here
 	::operator delete(form); // 0x7C8B3D
 	StatisticsSent = true; // 0xA8F900
 } // ~RawFileClass 0x65CA00, ~PacketClass 0x625AB0

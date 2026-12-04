@@ -113,6 +113,12 @@ public:
 // is compiled out). True. Named by behavior.
 bool Video_Check_Stub(bool unused);
 
+// (?) The video card's description the system information dialog
+// (0x531A00, the middle range's) shows after the MMX line: the buffer in
+// ECX (a __fastcall) becomes the empty text, unchecked (its body is
+// compiled out: `mov byte [ecx], 0`). Named by behavior.
+void Video_Description_Stub(char * buffer);
+
 // (?) DirectDraw made ready for the game window (0x4A3FD0): when there is
 // no DirectDraw object one is made (DirectDrawCreate); a failure is
 // reported (Report_DirectDraw_Error) and nothing more done; otherwise its

@@ -63,8 +63,10 @@ class CCFileClass;
 class VoxLib
 {
 public:
-	// Every field zero (a block the caller fills).
-	VoxLib() = default;
+	// (?) Every field zero (a block the caller fills): 0x755CB0, which
+	// nothing in the executable calls (the reading constructor writes the
+	// same zeros itself). Named by behavior.
+	VoxLib();
 
 	// Every field zero, then ReadFile(file, readPalette); Initialized set
 	// when that fails.
@@ -97,6 +99,17 @@ public:
 
 	// (?) The file was read: Initialized clear. Named by behavior.
 	bool IsLoaded() const;
+
+	// (?) The bytes the blocks take: 0x1C, 12 a section header, 0xA4 a
+	// tailer and TotalSize of body (0x756570, no caller). Named by
+	// behavior.
+	unsigned GetDataSize() const;
+
+	// (?) 0x7564E0, no caller: the middle of the section tailer's
+	// Bounds[4] and Bounds[2] (their sum halved, a float per axis) into
+	// `out` for the tailer leaSectionTailer finds; answers `out`. Named
+	// by behavior.
+	Vector3D<float> * GetSectionMiddle(Vector3D<float> * out, int headerIndex, int offset) const;
 
 	// YRpp's name; the constructor sets it when the file could not be read.
 	bool Initialized;                 // +0x00

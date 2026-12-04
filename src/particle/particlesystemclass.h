@@ -81,6 +81,14 @@ public:
 	// coordinates at 0xAC4A58, appended to Particles. Null as above.
 	ParticleClass * SpawnParticle(ParticleTypeClass * type, CoordStruct const * coords);
 
+	// (?) 0x62E5D0: for an index below the particle count, that particle
+	// told to die (UnInit, slot 62) and then whatever pointer is at that
+	// index afterwards taken out of Particles by value (quirk kept: when
+	// UnInit already took the particle out, the next one goes); true. False
+	// for an index past the count (a negative index is not checked). No
+	// caller in the executable. Named by behavior.
+	bool Remove_Particle(int index);
+
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;

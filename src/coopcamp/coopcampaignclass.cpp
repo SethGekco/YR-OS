@@ -155,6 +155,43 @@ char CoopCampaignClass::HexDigit(int value)
 	return '\0';
 }
 
+// gamemd 0x49B450 CoopCampaignClass::HexValue(char) (?)
+int CoopCampaignClass::HexValue(char digit)
+{
+	if (digit < ':' && digit > '/') { // signed byte compares
+		return digit - '0';
+	}
+	if (digit < 'g' && digit > '`') {
+		return digit - 0x57;
+	}
+	if (digit < 'G' && digit > '@') {
+		return digit - 0x37;
+	}
+	return 0;
+}
+
+// gamemd 0x49D0C0 CoopCampaignClass::GetPlayer1Choices(int *, int *) const (?)
+bool CoopCampaignClass::GetPlayer1Choices(int * house, int * color) const
+{
+	if (!IsSet) { // +0x6C
+		return false;
+	}
+	*house = Player1House; // +0x14
+	*color = Player1Color; // +0x18
+	return true;
+}
+
+// gamemd 0x49D0F0 CoopCampaignClass::GetPlayer2Choices(int *, int *) const (?)
+bool CoopCampaignClass::GetPlayer2Choices(int * house, int * color) const
+{
+	if (!IsSet) {
+		return false;
+	}
+	*house = Player2House; // +0x30
+	*color = Player2Color; // +0x34
+	return true;
+}
+
 #include "coopcamp/coopcampaignini.h"
 #include "scenario/scenarioclass.h"
 

@@ -13,6 +13,13 @@ struct WOLAPIOptions
 	// longer than four bytes, leaves both as they were after the clearing.
 	bool Read();
 
+	// (?) Writes `options` as the value: the key opened (with all access),
+	// or made when that fails (RegCreateKeyExA; false when that fails too),
+	// the DWORD set and the key closed; then IsRead cleared and the value
+	// read back as Read does. Answers whether the set succeeded. Nothing in
+	// the executable calls it. Named by behavior.
+	bool Write(unsigned options);
+
 	// (?) Whether bit 0 (1), bit 1 (2) or bit 2 (4) of Options is clear.
 	// WinMain marks the start (its flag 8) when none of the three is.
 	bool IsBit0Clear() const;

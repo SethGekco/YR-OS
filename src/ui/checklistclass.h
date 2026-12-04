@@ -49,5 +49,13 @@ public:
 	// drawn as ListClass draws its lines.
 	void DrawEntry(int index, int x, int y, int width, bool selected) override;
 
+	// (?) Line `index` (ListClass's GetItem: at most the last, nothing for
+	// an empty list) checked or not; a redraw (slot 18) only when the mark
+	// changes. No caller in the executable. Named by behavior.
+	void SetChecked(int index, bool checked);
+	// (?) Whether line `index` (as SetChecked finds it) is checked; false
+	// without one. No caller in the executable. Named by behavior.
+	bool IsChecked(int index);
+
 	bool IsReadOnly = false; // +0x174
 };

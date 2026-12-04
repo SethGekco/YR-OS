@@ -1143,8 +1143,8 @@ void NetShare::Process_Lobby_Packets()
 	}
 }
 
-// The executable's 0x5DAF20 (not in the ledger, no marker; the message
-// boxes' service of the packet loop's refusals).
+// The message boxes' service of the packet loop's refusals.
+// gamemd 0x5DAF20 NetShare::Lobby_Packets_Service() (?)
 bool NetShare::Lobby_Packets_Service()
 {
 	Game::CallBack();          // 0x48D080

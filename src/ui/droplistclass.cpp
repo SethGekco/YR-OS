@@ -3,6 +3,7 @@
 #include "bitfont/bitfont.h"
 #include "drawing/drawing.h"
 #include "graphics/shpstruct.h"
+#include "pending/seams_lower.h"
 #include "platform/wcsicmp.h"
 
 namespace {
@@ -225,6 +226,57 @@ void DropListClass::Expand()
 	List.Add(*HeadOfList()); // slot 6; slot 3
 	List.MarkRedraw();       // slot 18
 	bool_48 = true;
+}
+
+// gamemd 0x4B5210 DropListClass::operator=(DropListClass const&) (?)
+DropListClass & DropListClass::operator=(DropListClass & other)
+{
+	if (this == &other) {
+		return *this;
+	}
+	// The box: EditClass's assignment in line.
+	LinkClass::operator=(other); // 0x556600
+	X = other.X;                     // +0x0C
+	Y = other.Y;                     // +0x10
+	Width = other.Width;             // +0x14
+	Height = other.Height;           // +0x18
+	NeedsRedraw = other.NeedsRedraw; // +0x1C
+	IsSticky = other.IsSticky;       // +0x1D
+	Disabled = other.Disabled;       // +0x1E
+	Flags = other.Flags;             // +0x20
+	ID = other.ID;                   // +0x24
+	SendTo = other.SendTo;           // +0x28
+	TextFlags = other.TextFlags;     // +0x2C
+	EditFlags = other.EditFlags;     // +0x30
+	Text = other.Text;               // +0x34  the buffer is shared
+	MaxLength = other.MaxLength;     // +0x38
+	Length = other.Length;           // +0x3C
+	Color = other.Color;             // +0x40
+	IsReadOnly = other.IsReadOnly;   // +0x44
+	// The list: ListClass's assignment in line.
+	List.GadgetClass::operator=(other.List); // 0x4B5780
+	List.ID = other.List.ID;                 // +0xD4
+	List.SendTo = other.List.SendTo;         // +0xD8
+	List.TextFlags = other.List.TextFlags;   // +0xDC
+	List.Tabs = other.List.Tabs;             // +0xE0
+	List.List = other.List.List;             // 0x4B5830 (the vector's), then Count and CapacityIncrement
+	List.LineHeight = other.List.LineHeight; // +0xFC
+	List.LineCount = other.List.LineCount;   // +0x100
+	List.IsScrollActive = other.List.IsScrollActive; // +0x104
+	List.UpButton = other.List.UpButton;     // 0x4B5630
+	List.DownButton = other.List.DownButton; // 0x4B5630
+	Seam::SliderClass_Assign(List.Scroller, other.List.Scroller); // 0x4B56E0
+	List.SelectedIndex = other.List.SelectedIndex;     // +0x21C
+	List.CurrentTopIndex = other.List.CurrentTopIndex; // +0x220
+	bool_48 = other.bool_48;       // +0x48
+	SomeHeight = other.SomeHeight; // +0x4C
+	// The button: GadgetClass's assignment (0x4B5780), then the fields
+	// from +0x24 on in line. Modelling: ShapeButtonClass's assignment
+	// (0x4B5630) is LinkClass's and every one of those fields.
+	SomeButton = other.SomeButton;
+	List.MakePeer(this);       // slot 33
+	SomeButton.MakePeer(this); // slot 33
+	return *this;
 }
 
 // gamemd 0x4B51F0 DropListClass::Collapse() (?)

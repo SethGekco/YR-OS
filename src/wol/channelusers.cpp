@@ -36,6 +36,7 @@
 #include "wol/eventsinks.h"
 #include "wol/gamestart.h"
 #include "wol/lists.h"
+#include "wol/sinkjoin.h"
 #include "wol/lobbylist.h"
 #include "wol/waitdialog.h"
 #include "wol/wdt.h"
@@ -536,38 +537,7 @@ bool WOL::Channel_Hidden(TChannel const * channel, int group, int observerOpen, 
 
 namespace {
 
-// A channel's place and ping as Refresh_Channel_List sorts them (8 bytes).
-struct ChannelOrder
-{
-	int Index;   // +0x00
-	int Latency; // +0x04
-};
-
-// The channel list's comparator (0x781380, not a ledger function): the
-// lower ping first, no ping (-1) after every other.
-int Ping_Ascending(void const * left, void const * right)
-{
-	int const a = static_cast<ChannelOrder const *>(left)->Latency;
-	int const b = static_cast<ChannelOrder const *>(right)->Latency;
-	if (a < b) {
-		return a == -1 ? 1 : -1;
-	}
-	if (a > b) {
-		return b == -1 ? -1 : 1;
-	}
-	return 0;
-}
-
-// Mode 15's (0x7813B0, not a ledger function): the higher ping first.
-int Ping_Descending(void const * left, void const * right)
-{
-	int const a = static_cast<ChannelOrder const *>(left)->Latency;
-	int const b = static_cast<ChannelOrder const *>(right)->Latency;
-	if (a < b) {
-		return 1;
-	}
-	return a == b ? 0 : -1;
-}
+using WOL::ChannelOrder;
 
 // A cell sent to `column` of `row` (the owner-draw message 0x4A8).
 void Send_Cell(void * list, int column, int row, NetShare::ListCell * cell)
@@ -581,6 +551,83 @@ void Send_Cell(void * list, int column, int row, NetShare::ListCell * cell)
 WideChar const EmptyText[1] = {0};
 
 } // namespace
+
+// The channel list's comparator: the lower ping first, no ping (-1)
+// after every other.
+// gamemd 0x781380 WOL::Ping_Ascending(void const *, void const *) (?)
+int WOL::Ping_Ascending(void const * left, void const * right)
+{
+	int const a = static_cast<ChannelOrder const *>(left)->Latency;
+	int const b = static_cast<ChannelOrder const *>(right)->Latency;
+	if (a < b) {
+		return a == -1 ? 1 : -1; // inc, neg, sbb, and 0xFE, inc
+	}
+	if (a > b) {
+		return b == -1 ? -1 : 1; // inc, neg, sbb, and 2, dec
+	}
+	return 0;
+}
+
+// Mode 15's: the higher ping first.
+// gamemd 0x7813B0 WOL::Ping_Descending(void const *, void const *) (?)
+int WOL::Ping_Descending(void const * left, void const * right)
+{
+	int const a = static_cast<ChannelOrder const *>(left)->Latency;
+	int const b = static_cast<ChannelOrder const *>(right)->Latency;
+	if (a < b) {
+		return 1;
+	}
+	return a == b ? 0 : -1; // setle, dec
+}
+
+// The executable's out-of-line copy of Refresh_Channel_List's table fill
+// and sort (no caller). Channels.Count is read once; each entry's ping
+// is the latency (+0x28) of a zeroed record refreshed only while the
+// place is in range.
+// gamemd 0x7813E0 WOL::Sort_Channel_Order(ChannelOrder *, bool) (?)
+void WOL::Sort_Channel_Order(ChannelOrder * order, bool ascending)
+{
+	int const count = Channels.Count; // 0xB76AE0
+	TChannel channel{};               // 0x43 words zeroed
+	for (int i = 0; i < count; ++i) {
+		if (i >= 0 && i < Channels.Count) {
+			channel = Channels.Items[i]; // 0xB76AE8
+		}
+		order[i].Index = i;
+		order[i].Latency = channel.latency; // +0x28
+	}
+	CRT_qsort(order, static_cast<std::size_t>(count), sizeof(ChannelOrder),
+		ascending ? &Ping_Ascending : &Ping_Descending); // 0x7C8B48; 0x781380 / 0x7813B0
+}
+
+// The executable's out-of-line copy of the re-add by UserSortMode that
+// the chat sink's handlers make in line (no caller): mode 1 by name
+// descending, 2 and 3 by rung ascending and descending, 4 and 5 by clan,
+// anything else by name ascending (tail jumps, `user` passed on in ECX).
+// gamemd 0x783070 WOL::Add_User_By_Sort_Mode(TUser const *) (?)
+void WOL::Add_User_By_Sort_Mode(TUser const * user)
+{
+	switch (UserSortMode) { // 0xB77E48
+	case 1:
+		Add_User_Sorted(user, false); // 0x781FB0
+		return;
+	case 2:
+		Add_User_By_Rung(user, true); // 0x782320
+		return;
+	case 3:
+		Add_User_By_Rung(user, false);
+		return;
+	case 4:
+		Add_User_By_Clan(user, true); // 0x782BB0
+		return;
+	case 5:
+		Add_User_By_Clan(user, false);
+		return;
+	default:
+		Add_User_Sorted(user, true);
+		return;
+	}
+}
 
 // gamemd 0x781480 WOL::Refresh_Channel_List() (?)
 void WOL::Refresh_Channel_List()
@@ -1064,6 +1111,47 @@ void WOL::Show_Wait_Message(unsigned bit, WideWstring const & text, bool wait)
 	if (wait && AwaitedAnswers != 0) {
 		Run_Modal_Dialog(dialog, &Service_Pump, 0, true, false); // 0x7759E0; 0x77D710
 	}
+}
+
+// The executable's out-of-line copy of the channel leave Join_Channel
+// and the buddy list make in line (no caller): `waitBits` (ECX) and
+// `modal` (DL) go to the waiting message; the bit cleared afterwards is
+// 0x40 whatever `waitBits` was.
+// gamemd 0x788710 WOL::Leave_Joining_Channel(unsigned, bool) (?)
+bool WOL::Leave_Joining_Channel(unsigned waitBits, bool modal)
+{
+	if (ChannelJoinPending != 0) { // 0xB77DD0
+		Debug::Log("Leave_Channel, channel %s type %d\n", Channel.name, Channel.type); // 0x84B658; 0xB76B44, 0xB76B10
+		if constexpr (Fixes::Enabled) {
+			// FIX LeaveJoiningChannelNullChat: the executable asks the chat
+			// object to leave unchecked (a fault with none); this skips the
+			// leave.
+			if (Chat != nullptr) {
+				Chat->RequestChannelLeave(); // 0xAC116C, slot +0x24
+			}
+		} else {
+			Chat->RequestChannelLeave();
+		}
+		{
+			WideWstring const leaving(StringTable::LoadString("WOL:LeavingChannel", nullptr,
+				"D:\\ra2mdpost\\wonline.cpp", 0x29D0)); // 0x734E60; 0x84B644, 0x84A430; 0x7B66D0
+			Show_Wait_Message(waitBits, leaving, modal); // 0x792BE0
+		} // 0x7B6760
+		for (int i = 0; ChannelJoinPending != 0 && i < 150; ++i) {
+			Platform::Sleep_For(100); // Sleep 0x7E11F0
+			Pump(); // 0x77F900
+		}
+		if (void * const waiting = UI::FindDialog(0xC4)) { // 0x775940
+			AwaitedAnswers &= ~0x40u; // 0xB77DC8
+			if (AwaitedAnswers == 0) {
+				UI::CloseDialog(waiting, 0); // 0x7757E0
+			}
+		}
+		if (void * const input = Platform::Get_Dialog_Item(UI::GetTopDialog(), 0x540)) { // 0x775B10; 0x7E14A8
+			Platform::Set_Focus(input); // 0x7E13CC
+		}
+	}
+	return ChannelJoinPending == 0;
 }
 
 // gamemd 0x788800 WOL::Join_Channel(TChannel *, Wstring const &, WideWstring) (?)

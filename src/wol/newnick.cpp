@@ -5,7 +5,7 @@
 
 #include "game/globals.h"
 #include "game/initialvalues.h"
-#include "pending/seams_wol.h"
+#include "lobby/lobby.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
@@ -53,7 +53,7 @@ WideChar const * Wonline(char const * label, int line)
 // answer.
 int Show_Box(char const * label, int line, int kind = 0)
 {
-	return Seam::NetShare_Message_Box(Wonline(label, line), kind, &WOL::Service_Pump, false);
+	return NetShare::Message_Box(Wonline(label, line), kind, &WOL::Service_Pump, false);
 }
 
 // The update check's account names (0x84B7AC, 0x84B7B4).
@@ -298,8 +298,9 @@ void WOL::New_Nick(void * dialog)
 	}
 }
 
-// The executable's 0x78E230: a dialog procedure outside the ledger, read
-// from the disassembly; no marker.
+// The new-nick form's procedure, read from the disassembly (in the ledger
+// since wave 25b).
+// gamemd 0x78E230 WOL::New_Nick_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::New_Nick_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {
@@ -376,8 +377,9 @@ std::intptr_t WOL::New_Nick_Proc(void * dialog, unsigned message, std::uintptr_t
 	}
 }
 
-// The executable's 0x78E950: a dialog procedure outside the ledger, read
-// from the disassembly; no marker.
+// The registration forms' procedure, read from the disassembly (in the
+// ledger since wave 25b).
+// gamemd 0x78E950 WOL::Registration_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Registration_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {

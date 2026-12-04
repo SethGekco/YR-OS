@@ -31,11 +31,13 @@
 
 HouseClass * HouseClass::CurrentPlayer = nullptr;
 // gamemd 0x4E6CE0 HouseClass::Array initializer (?)
+// gamemd 0x4E6D20 HouseClass::Array exit routine (?)
 DynamicVectorClass<HouseClass *> HouseClass::Array;
 HouseClass ** & HouseClass::ArrayItems = HouseClass::Array.Items;
 int & HouseClass::ArrayCount = HouseClass::Array.Count;
 
 // gamemd 0x4F50F0 HouseClass::BuildChoices initializer (?)
+// gamemd 0x4F5130 HouseClass::BuildChoices exit routine (?)
 DynamicVectorClass<HouseClass::BuildChoiceClass *> HouseClass::BuildChoices;
 
 // gamemd 0x50B6F0 HouseClass::IsControlledByCurrentPlayer() const

@@ -25,6 +25,10 @@ extern List<Wstring> BattlesB77820; // 0xB77820  00-W031.V00
 extern List<Wstring> BattlesB73708; // 0xB73708  01-W030.V01
 extern List<Wstring> BattlesB76188; // 0xB76188  00-W029.V00
 
+// (?) The eight battle lists emptied (their names destroyed, Count 0) and
+// BattlesFilled cleared (0x798140; no caller). Named by behavior.
+void Clear_Battle_Lists();
+
 // (?) Whether Fill_Battle_Lists ran (0xB77E10). Named by behavior.
 extern bool BattlesFilled; // 0xB77E10
 

@@ -29,6 +29,43 @@
 // zeroed record for a place out of range.
 namespace WOL {
 
+// A table entry of the name and clan sorts (12 bytes in the executable).
+// Modelling: on a 64-bit host the key pointer makes it 24 bytes; nothing
+// outside the sorts sees the table.
+struct UserSortKey
+{
+	int Index;    // +0x00  the user's place in Users
+	char * Key;   // +0x04  a copy (10 bytes) of its name or clan
+	int Operator; // +0x08  its flags' bit 0
+};
+
+// A table entry of the rung sort (12 bytes).
+struct UserSortRung
+{
+	int Index;    // +0x00
+	int Rung;     // +0x04  -1 without a record
+	int Operator; // +0x08
+};
+
+// (?) The sorts' qsort comparators (cdecl, two entries of the tables
+// above): the name sort's ascending (0x781CC0) and descending (0x781CF0)
+// over UserSortKey, the rung sort's (0x7830C0, 0x7831A0) over
+// UserSortRung, the clan sort's (0x7835C0, 0x7836E0) over UserSortKey,
+// as described above. Named by behavior.
+int Name_Ascending(void const * left, void const * right);
+int Name_Descending(void const * left, void const * right);
+int Rung_Ascending(void const * left, void const * right);
+int Rung_Descending(void const * left, void const * right);
+int Clan_Ascending(void const * left, void const * right);
+int Clan_Descending(void const * left, void const * right);
+
+// (?) Two clan texts compared as the clan comparators' middle compares
+// them (0x783520, and 0x783570 with the _stricmp the other way round; no
+// caller): a text before an empty one (-1 / 1), two texts by _stricmp
+// (0x7C8D20), 0 for two empty ones. Named by behavior.
+int Clan_Text_Ascending(char const * left, char const * right);
+int Clan_Text_Descending(char const * left, char const * right);
+
 // (?) Users sorted by name (0x781D20): the operators first, each group
 // by name without case, ascending or descending.
 //  - The key is a copy of the name (10 bytes, strcpy).

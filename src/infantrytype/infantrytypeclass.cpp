@@ -4,6 +4,7 @@
 #include "runtime/fixes.h"
 
 // gamemd 0x4E7560 InfantryTypeClass::Array initializer (?)
+// gamemd 0x4E75A0 InfantryTypeClass::Array exit routine (?)
 DynamicVectorClass<InfantryTypeClass *> InfantryTypeClass::Array;
 
 // gamemd 0x5236A0 InfantryTypeClass::InfantryTypeClass(char const *)

@@ -263,8 +263,10 @@ CellStruct * HouseClass::FindBuildLocation(CellStruct * result, BuildingTypeClas
 	// The steps of each direction (static tables built on first use,
 	// 0xA8EF78 and 0xA8EFA8 behind bits 1 and 2 of 0xA8F004): where the
 	// first place lies, and how the next two follow it.
+	// gamemd 0x506B80 HouseClass::FindBuildLocation FirstStep exit routine (?)
 	static CellStruct const FirstStep[8] = {
 		{-1, 0}, {-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}};
+	// gamemd 0x506B70 HouseClass::FindBuildLocation NextStep exit routine (?)
 	static CellStruct const NextStep[8] = {
 		{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
 

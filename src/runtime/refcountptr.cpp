@@ -7,6 +7,25 @@ RefCountPtr::RefCountPtr()
 	Pointer = nullptr;
 }
 
+// gamemd 0x65D440 RefCountPtr::RefCountPtr(RefCounted *) (?)
+// The count (+0x04) is stepped directly, not through a call.
+RefCountPtr::RefCountPtr(RefCounted * object)
+{
+	Pointer = object;
+	if (object != nullptr) {
+		++object->RefCount; // +0x04
+	}
+}
+
+// gamemd 0x65D4B0 RefCountPtr::RefCountPtr(RefCountPtr const &) (?)
+RefCountPtr::RefCountPtr(RefCountPtr const & other)
+{
+	Pointer = other.Pointer; // +0x04
+	if (Pointer != nullptr) {
+		++Pointer->RefCount; // +0x04
+	}
+}
+
 // gamemd 0x65D460 RefCountPtr::~RefCountPtr()
 // gamemd 0x65D4D0 RefCountPtr::~RefCountPtr() (deleting)
 // (?) named by behavior, see the header. The deleting one (slot 0 of the

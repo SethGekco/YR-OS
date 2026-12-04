@@ -71,6 +71,11 @@ public:
 	// set. Named by behavior.
 	static void Free_Ripples();
 
+	// (?) DrawAll's table work alone, for `pitch` (a __fastcall with the
+	// pitch in ECX): PixelOffsets[0] 0, PixelOffsetsPitch `pitch`, each ring
+	// number 1 to 288 its ring point's Y * pitch + X. Named by behavior.
+	static void Init_Pixel_Offsets(int pitch);
+
 	static DynamicVectorClass<IonBlastClass *> Array; // 0xAA0118
 
 	// The ripple frames (Init_Ripples) and whether they were made.

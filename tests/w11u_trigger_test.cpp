@@ -6,11 +6,13 @@
 // VERIFIES 0x6F1920
 // VERIFIES 0x71F4E0
 // VERIFIES 0x71FA80
+// VERIFIES 0x71E830 (TEventClass::~TEventClass, the complete form of 0x71FA80: the same body)
 // VERIFIES 0x6DD5B0
 // VERIFIES 0x6DD300
 // VERIFIES 0x727240
 // VERIFIES 0x7275D0
 // VERIFIES 0x726950
+// VERIFIES 0x726140 (TriggerClass::~TriggerClass, the complete form of 0x726950: the same body)
 // Expected values by hand from the pseudocode and the disassembly: the
 // waypoint letters (Waypoint::Name 0x763610, Waypoint::Index 0x763690),
 // the tag type constructor and finder (0x6E5B60, 0x6E6310), the team type

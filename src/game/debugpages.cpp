@@ -10,12 +10,14 @@
 #include "audio/voxclass.h"
 #include "platform/gdi.h"
 #include "platform/gdiwindow.h"
+#include "platform/wprintf.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "ui/dialogshims.h"
 #include "ui/sessionipb.h"
 
 #include <cstdarg>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <new>
@@ -430,6 +432,202 @@ void DebugPage::Clear()
 	}
 	Changed = true; // +0x2734
 	Repaint(0, 0, Columns, Rows); // 0x5BD490
+}
+
+// ---- Wave 25b (middle range): the members no caller reaches.
+
+// gamemd 0x5BCC30 DebugPage::Get_Index() const (?)
+int DebugPage::Get_Index() const
+{
+	return Index; // +0x2718
+}
+
+// gamemd 0x5BCC60 DebugPage::Set_Window(int, int, int, int) (?)
+void DebugPage::Set_Window(int x, int y, int width, int height)
+{
+	WindowX = x;      // +0x2724
+	WindowY = y;      // +0x2728
+	Width = width;    // +0x272C
+	Height = height;  // +0x2730
+}
+
+// gamemd 0x5BCCE0 DebugPage::Is_Changed() const (?)
+bool DebugPage::Is_Changed() const
+{
+	return Changed; // +0x2734
+}
+
+// gamemd 0x5BCCF0 DebugPage::Make_Current() (?)
+void DebugPage::Make_Current()
+{
+	if (!DebugPages::Visible) { // 0xABF23A
+		return;
+	}
+	if (DebugPages::CurrentPage != this) { // 0xABF23C
+		DebugPages::CurrentPage = this;
+		// Clear in line (its loops the other way round).
+		for (int row = 0; row < Rows; ++row) {
+			for (int column = 0; column < Columns; ++column) {
+				Text[column * Rows + row] = ' ';
+				Colors[column * Rows + row] = 0;
+			}
+		}
+		Changed = true;
+		Repaint(0, 0, Columns, Rows); // 0x5BD490
+	}
+	Repaint(0, 0, Columns, Rows);
+}
+
+// gamemd 0x5BCD70 DebugPage::Set_Color(int) (?)
+void DebugPage::Set_Color(int color)
+{
+	if (DebugPages::Visible) {
+		Color = color; // +0x2710
+	}
+}
+
+// gamemd 0x5BCD90 DebugPage::Color_Area(int, int, int, int, int) (?)
+void DebugPage::Color_Area(int x, int y, int width, int height, int color)
+{
+	if (!DebugPages::Visible) {
+		return;
+	}
+	int const left = WindowX + x; // the window's corner added, nothing clipped
+	int const top = WindowY + y;
+	for (int row = top; row < top + height; ++row) {
+		for (int column = left; column < left + width; ++column) {
+			Colors[column * Rows + row] = color;
+		}
+	}
+	Repaint(left, top, width, height);
+}
+
+// gamemd 0x5BCE10 DebugPage::Scroll(int) (?)
+void DebugPage::Scroll(int lines)
+{
+	if (!DebugPages::Visible) {
+		return;
+	}
+	int const left = WindowX;
+	int const top = WindowY;
+	int const bottom = WindowY + Height - 1; // the window's last line
+	int const right = WindowX + Width;
+	if (lines > 0) {
+		for (int column = left; column < right; ++column) {
+			for (int row = top; row < bottom; ++row) {
+				Text[column * Rows + row] = Text[column * Rows + row + 1];
+				Colors[column * Rows + row] = Colors[column * Rows + row + 1];
+			}
+			Text[column * Rows + bottom] = ' ';
+			Colors[column * Rows + bottom] = 0;
+		}
+	} else if (lines < 0) {
+		for (int column = left; column < right; ++column) {
+			for (int row = bottom; row > top; --row) {
+				Text[column * Rows + row] = Text[column * Rows + row - 1];
+				Colors[column * Rows + row] = Colors[column * Rows + row - 1];
+			}
+			Text[column * Rows + top] = ' ';
+			Colors[column * Rows + top] = 0;
+		}
+	}
+	Repaint(0, 0, Columns, Rows);
+}
+
+// gamemd 0x5BCF90 DebugPage::Scroll_Sideways(int) (?)
+void DebugPage::Scroll_Sideways(int columns)
+{
+	if (!DebugPages::Visible) {
+		return;
+	}
+	int const left = WindowX;
+	int const last = WindowX + Width - 1; // the window's last column
+	int const top = WindowY;
+	int const end = WindowY + Height;
+	if (columns > 0) {
+		for (int row = top; row < end; ++row) {
+			for (int column = left; column < last; ++column) {
+				Text[column * Rows + row] = Text[(column + 1) * Rows + row];
+				Colors[column * Rows + row] = Colors[(column + 1) * Rows + row];
+			}
+			Text[last * Rows + row] = ' ';
+			Colors[last * Rows + row] = 0;
+		}
+	} else if (columns < 0) {
+		for (int row = top; row < end; ++row) {
+			for (int column = last; column > left; --column) {
+				Text[column * Rows + row] = Text[(column - 1) * Rows + row];
+				Colors[column * Rows + row] = Colors[(column - 1) * Rows + row];
+			}
+			Text[left * Rows + row] = ' ';
+			Colors[left * Rows + row] = 0;
+		}
+	}
+	Repaint(0, 0, Columns, Rows);
+}
+
+namespace {
+
+// sprintf "%S" (0x7C8EF4, format 0x82D020) of `text` into the `capacity`
+// bytes at `out`. Modelling: the runtime narrows each character with
+// wctomb in the "C" locale, which takes the characters below 0x100 as
+// bytes and fails at any other, ending the text there; the executable's
+// copy has no bound (cut here at `capacity` with the terminator).
+void Narrow_S(char * out, std::size_t capacity, WideChar const * text)
+{
+	std::size_t n = 0;
+	for (; n + 1 < capacity && text[n] != 0 && text[n] < 0x100; ++n) {
+		out[n] = static_cast<char>(text[n]);
+	}
+	out[n] = 0;
+}
+
+} // namespace
+
+// gamemd 0x5BD2A0 DebugPage::Print_At(char const *, int, int, int) (?)
+void DebugPage::Print_At(char const * text, int x, int y, int color)
+{
+	if (!DebugPages::Visible) {
+		return;
+	}
+	Set_Cursor(x, y); // in line
+	Set_Color(color); // in line, Visible read again
+	Print(text);      // 0x5BD0D0
+}
+
+// gamemd 0x5BD2E0 DebugPage::Print_At(wchar_t const *, int, int, int) (?)
+void DebugPage::Print_At(WideChar const * text, int x, int y, int color)
+{
+	if (!DebugPages::Visible) {
+		return;
+	}
+	CursorX = x;
+	CursorY = y;
+	if (DebugPages::Visible) {
+		Color = color;
+	}
+	char buffer[0x400];
+	Narrow_S(buffer, sizeof buffer, text);
+	Print(buffer);
+}
+
+// gamemd 0x5BD240 DebugPage::Printf_Wide(DebugPage *, wchar_t const *, ...) (?)
+void DebugPage::Printf_Wide(DebugPage * page, WideChar const * format, ...)
+{
+	if (!DebugPages::Visible) {
+		return;
+	}
+	WideChar wide[0x100];
+	std::va_list arguments;
+	va_start(arguments, format);
+	// The runtime's vswprintf (0x7CA858) into the 0x100 characters, no
+	// bound in the executable (FIX DebugPagePrintfBound, as for Printf:
+	// cut there).
+	Platform_Vswprintf(wide, Fixes::Enabled ? std::size_t{0x100} : static_cast<std::size_t>(-1) / 2, format, arguments);
+	va_end(arguments);
+	char buffer[0x100];
+	Narrow_S(buffer, sizeof buffer, wide);
+	page->Print(buffer); // 0x5BD0D0, the page read unchecked
 }
 
 // gamemd 0x5BD0D0 DebugPage::Print(char const *) (?)

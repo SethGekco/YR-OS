@@ -3,8 +3,8 @@
 #include <cstdint>
 
 // (?) The in-game options dialog's helpers (GOptions.CPP; wave 22b, lower
-// range; its run wave 23a, dialog pass). Its procedure (0x4F11B0) is not
-// converted; it calls Set_Controls twice. Names by behavior.
+// range; its run wave 23a, dialog pass; its procedure wave 25b). Names by
+// behavior.
 namespace GameOptionsDialog {
 
 // (?) The in-game options dialog run (a __fastcall without arguments; the
@@ -20,9 +20,36 @@ namespace GameOptionsDialog {
 // Named by behavior.
 void Run();
 
-// (?) The dialog's procedure (0x4F11B0, a __stdcall DLGPROC the ledger
-// does not list, about 1,390 bytes): not converted, a pending call without
-// a marker. Run hands its address to BeginDialog.
+// (?) The dialog's procedure (0x4F11B0, a __stdcall DLGPROC; Run hands
+// it to BeginDialog). UI::StandardWndProc first, its answer when nonzero;
+// every other way answers 0. 0x497 (the dialog prepared): Set_Controls.
+// WM_HSCROLL (0x114) with TB_THUMBTRACK (low word 5) from the speed slider
+// 0x529 or the connection slider 0x3EF: the label of the thumb position
+// (the high word; TXT_SLOWEST to TXT_FASTEST, TXT_WORST_CONNECTION to
+// TXT_BEST_CONNECTION) shown in 0x671 or 0x672 (message 0x4B2), when that
+// control is found. WM_COMMAND (0x111): the dialog's value (index 8) is
+// the answer; two function-local timers on the system clock are made the
+// first time (the speed one with no time left, the latency one by the
+// timer constructor with 0); then only with a high word of 0: 0x3EC
+// answers 0x3EC; 0x51E (load) hides the dialog and runs LoadOptionsClass's
+// load dialog, answering 0x51E when a game was loaded, else shows and
+// paints the dialog again (ShowWindow 5, UpdateWindow); 0x51F (save) in a
+// network game queues a SaveGame event of the player and answers 0x51F,
+// in a campaign or skirmish hides the dialog, runs the save dialog with
+// the scenario's name (UINameLoaded in a campaign, Name in a skirmish) as
+// the description, brings the controls up to date and shows the dialog
+// again; 0x520 (delete) the same with the delete dialog; 0x521 sets
+// Game::SpecialDialog 5 and answers 1; 0x522 sets it 2 in an internet
+// tournament game (WOL::Tournament nonzero), 3 otherwise, and answers 2;
+// 0x675 and 0x686 answer 1, first in an internet game for a player who is
+// no observer queueing a LatencyFudge event of 3 less the connection
+// slider's position when that differs from Game::Network::LatencyFudge,
+// and a GameSpeed event of 6 less the speed slider's when that differs
+// from GameOptionsClass::GameSpeed, each only when its timer has run out
+// (the timer then restarted with 900 ticks). A dialog without a value is
+// written through null (a fault); FIX OptionsDialogNoValue in the body
+// stores nothing. A thumb position past the labels reads past the table;
+// FIX OptionsSliderLabelBound shows nothing for it.
 std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The options dialog's controls brought up to date (a __fastcall,

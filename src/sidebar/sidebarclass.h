@@ -941,7 +941,8 @@ public:
 	// read unchecked, a slot outside 0..24 no button) is turned on
 	// (ToggleClass::TurnOn) unless it is on already; for PlanningModeEnded
 	// it is turned off (TurnOff) when it is on; either way true. False for
-	// any other notice. `param` is not read. A vtable-only body.
+	// any other notice. `param` is not read. A ledger function since wave
+	// 25b (the vtables 0x7E195C and 0x7F108C name it too).
 	bool INoticeSink_Unknown(int notice, int param) override;
 
 	// Slot 5 (+0x14) as TabClass and ScrollClass have it (0x6D0260): a jump
@@ -1040,6 +1041,37 @@ public:
 	// 0). Called by HouseClass::AcceptDefeat (0x4FC0B0). Named by
 	// behavior.
 	void CloseThumb();
+
+	// (?) Wave 25b, the code no caller in the executable reaches (in
+	// sidebar/tabclass.cpp): blocks the other members hold in line, out
+	// of line. Each named by behavior.
+	// 0x6CFDF0 (fastcall, index in ECX): whether `index` is from
+	// Team01Index to Team03Index.
+	static bool Is_Team_Button(int index);
+	// 0x6CFE10 (fastcall): `index` less Team01Index, plus one.
+	static int Team_Number(int index);
+	// 0x6D0F10: Load_Command_Bar's loop, the 25 "Button%02d.SHP" shapes
+	// read into CommandButtonShapes (FileSystem::LoadWholeFileEx), each
+	// owned flag kept (one stack byte for all, cleared once).
+	static void Load_Command_Button_Shapes();
+	// 0x6D0F70: DisposeOfArt's loop, each owned shape freed and every
+	// shape forgotten.
+	static void Free_Command_Button_Shapes();
+	// 0x6D0FB0 (fastcall: button in ECX, id in EDX, flags on the stack):
+	// `button` takes `id`, SIDEBAR_PAL as its drawer and `flags`, IsOn and
+	// ToggleType cleared.
+	static void Set_Command_Button(ShapeButtonClass * button, int id, int flags);
+	// 0x6D1130: Init_IO's block, the two thumb buttons set up (the open
+	// one 0xB0CCB0 id 0xF0 at unknown_B0FC60's corner, the closed one
+	// 0xB0CC40 id 0xF1 at unknown_B0FC64's; SIDEBAR_PAL, IsOn and
+	// ToggleType cleared, Flags 5, unknown_B0FA90 as the shape).
+	static void Setup_Thumbs();
+	// 0x6D1570: the closed thumb (0xB0CC40) put on the list (slot 12) and
+	// its tip "Tip:ThumbClosed" put anew (the game's tip manager).
+	void Add_Closed_Thumb();
+	// 0x6D15F0: the closed thumb taken off the list (slot 13) and the tip
+	// of id 0xF1 removed.
+	void Remove_Closed_Thumb();
 
 	// Slot 16 (+0x40) of the map object's vtable (YRpp: GScreenClass::
 	// Draw, TabClass's override): the tab bar and the command bar, then

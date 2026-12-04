@@ -90,6 +90,7 @@ void TestDestructor()
 int main()
 {
 	// VERIFIES 0x512760
+	// VERIFIES 0x5116A0 (the non-deleting copy of the same body)
 	TestDestructor();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

@@ -5,11 +5,11 @@
 
 #include "game/gametime.h"
 #include "game/initialvalues.h"
+#include "lobby/lobby.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
-#include "pending/seams_wol.h"
 #include "platform/wprintf.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
@@ -330,7 +330,7 @@ long WOL::CChatEventSink::OnNetStatus(int res)
 	}
 	if (!ChatMuted) { // 0xB77DC1
 		if (UI::FindDialog(0x113) != nullptr) { // 0x775940
-			Seam::NetShare_Message_Box(Wonline_Text("TXT_YOURE_DISCON", 0x211E), 0, &Service_Pump, false); // 0x84B15C; 0x5E2CD0; 0x77D710
+			NetShare::Message_Box(Wonline_Text("TXT_YOURE_DISCON", 0x211E), 0, &Service_Pump, false); // 0x84B15C; 0x5E2CD0; 0x77D710
 		}
 		AwaitingConnection = true; // 0xB77DC0
 		PumpHeld = true;           // 0xB77DC2
@@ -480,7 +480,7 @@ long WOL::CChatEventSink::OnServerBannedYou(int res, int bannedTill)
 		std::time_t const until = bannedTill; // the executable's 32-bit time_t
 		WideChar text[200] = {};             // 400 bytes
 		Format(text, 200, Wonline_Text("TXT_BANNEDTILL", 0x2269), std::ctime(&until)); // 0x7CD662; 0x84B234; 0x7CA564
-		Seam::NetShare_Message_Box(text, 0, &Service_Pump, false); // 0x5E2CD0; 0x77D710
+		NetShare::Message_Box(text, 0, &Service_Pump, false); // 0x5E2CD0; 0x77D710
 	}
 	return 0;
 }
@@ -578,7 +578,7 @@ long WOL::CChatEventSink::OnUserKick(int res, TChannel * channel, TUser * kicked
 			text = kickedText;
 		}
 		if (Channel.type == 0) {
-			Seam::NetShare_Message_Box(text.PeekBuffer(), 0, &Service_Pump, false); // 0x7B7100; 0x5E2CD0; 0x77D710
+			NetShare::Message_Box(text.PeekBuffer(), 0, &Service_Pump, false); // 0x7B7100; 0x5E2CD0; 0x77D710
 			++LobbyNumber; // 0xB77DD4
 		} else if (void * const lobby = UI::FindDialog(0x113)) { // 0x775940
 			NetShare::List_Add_Text(ChatColor, text.PeekBuffer(), Platform::Get_Dialog_Item(lobby, 0x53F)); // 0x7E14A8; 0x5E2820

@@ -8,6 +8,7 @@
 #include <cstring>
 
 // gamemd 0x4E7B60 AbstractTypeClass::Array initializer (?)
+// gamemd 0x4E7BA0 AbstractTypeClass::Array exit routine (?)
 DynamicVectorClass<AbstractTypeClass *> AbstractTypeClass::Array;
 
 namespace {

@@ -196,6 +196,43 @@ bool Channel_Hidden(TChannel const * channel, int group, int observerOpen, int o
 // the focus to its control 0x540. Named by behavior.
 void Refresh_Channel_List();
 
+// A channel's place and ping as Refresh_Channel_List sorts them (8 bytes).
+struct ChannelOrder
+{
+	int Index;   // +0x00
+	int Latency; // +0x04
+};
+
+// (?) The channel list's qsort comparators over ChannelOrder (cdecl):
+// the lower ping first with no ping (-1) after every other (0x781380),
+// and mode 15's, the higher ping first (0x7813B0). Named by behavior.
+int Ping_Ascending(void const * left, void const * right);
+int Ping_Descending(void const * left, void const * right);
+
+// (?) `order` filled with Channels' places and pings and sorted, the
+// lower ping first when `ascending` (0x7813E0, a __fastcall: `order` in
+// ECX, `ascending` in DL; no caller: Refresh_Channel_List makes the same
+// table in line). `order` holds at least Channels.Count entries. Named by
+// behavior.
+void Sort_Channel_Order(ChannelOrder * order, bool ascending);
+
+// (?) `user` (ECX) added to Users as UserSortMode (0xB77E48) sorts it
+// (0x783070; no caller: the chat sink's handlers make the same switch in
+// line): 1 Add_User_Sorted descending, 2 and 3 Add_User_By_Rung ascending
+// and descending, 4 and 5 Add_User_By_Clan, any other Add_User_Sorted
+// ascending. Named by behavior.
+void Add_User_By_Sort_Mode(TUser const * user);
+
+// (?) The channel left while a join is pending (0x788710, a __fastcall:
+// `waitBits` in ECX, `modal` in DL; no caller, Join_Channel makes the
+// same steps in line): with ChannelJoinPending set, "Leave_Channel ..."
+// logged, RequestChannelLeave, WOL:LeavingChannel shown
+// (Show_Wait_Message with `waitBits` and `modal`), up to 150 pumps 100 ms
+// apart while the join is pending, bit 0x40 of AwaitedAnswers cleared
+// (the waiting dialog 0xC4 closed when none is left) and the top dialog's
+// 0x540 focused. Whether no join is pending. Named by behavior.
+bool Leave_Joining_Channel(unsigned waitBits, bool modal);
+
 // (?) The channel last asked to be joined (0xB73BE8, 0x10C bytes):
 // Join_Channel copies its channel there before asking. Named by behavior.
 extern TChannel JoiningChannel; // 0xB73BE8

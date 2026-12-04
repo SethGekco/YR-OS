@@ -236,6 +236,7 @@ int TacticalClass::ScrollDirection(int direction) const
 {
 	// The steps: a function-local table (0xB0CD98) the original fills on
 	// its first call (guard bit 0xB0CE00), the same every time.
+	// gamemd 0x6DA350 TacticalClass::ScrollDirection steps exit routine (?)
 	static Point2D const steps[8] = {
 		{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1},
 	};

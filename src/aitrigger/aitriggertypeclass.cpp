@@ -6,6 +6,7 @@
 #include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x4E64E0 AITriggerTypeClass::Array initializer (?)
+// gamemd 0x4E6520 AITriggerTypeClass::Array exit routine (?)
 DynamicVectorClass<AITriggerTypeClass *> AITriggerTypeClass::Array;
 
 // gamemd 0x41E350 AITriggerTypeClass::AITriggerTypeClass(const char*)
@@ -303,6 +304,50 @@ bool Super_Nearly_Ready(HouseClass * house, int kind)
 
 } // namespace
 
+// (0x41F030; no function of the ledger, from the disassembly.)
+bool AITriggerTypeClass::EnemyYellowPower(HouseClass *, HouseClass * enemy) const
+{
+	if (enemy == nullptr) {
+		return false;
+	}
+	// The enemy's IHouse (+0x24): Power_Drain (slot 9) first, then
+	// Power_Output (slot 8).
+	long const drain = enemy->Power_Drain();   // 0x4F6A10
+	long const output = enemy->Power_Output(); // 0x4F6A00
+	int const surplus = static_cast<int>(static_cast<unsigned>(output) - static_cast<unsigned>(drain));
+	return static_cast<double>(surplus) < 100.0; // 0x7E2AC0
+}
+
+// gamemd 0x41F080 AITriggerTypeClass::EnemyRedPower(HouseClass *, HouseClass *) const (?)
+bool AITriggerTypeClass::EnemyRedPower(HouseClass *, HouseClass * enemy) const
+{
+	if (enemy == nullptr) {
+		return false;
+	}
+	long const drain = enemy->Power_Drain();   // 0x4F6A10
+	long const output = enemy->Power_Output(); // 0x4F6A00
+	int const surplus = static_cast<int>(static_cast<unsigned>(output) - static_cast<unsigned>(drain));
+	return static_cast<double>(surplus) < 0.0; // 0x7E2800
+}
+
+// gamemd 0x41FD30 AITriggerTypeClass::SetConditionObject(TechnoTypeClass *) (?)
+void AITriggerTypeClass::SetConditionObject(TechnoTypeClass * object)
+{
+	ConditionObject = object; // +0xD8
+}
+
+// gamemd 0x41FD40 AITriggerTypeClass::SetTeam1(TeamTypeClass *) (?)
+void AITriggerTypeClass::SetTeam1(TeamTypeClass * team)
+{
+	Team1 = team; // +0xDC
+}
+
+// gamemd 0x41FD50 AITriggerTypeClass::SetTeam2(TeamTypeClass *) (?)
+void AITriggerTypeClass::SetTeam2(TeamTypeClass * team)
+{
+	Team2 = team; // +0xE0
+}
+
 // gamemd 0x41F230 AITriggerTypeClass::HouseCredits(HouseClass*, HouseClass*)
 bool AITriggerTypeClass::HouseCredits(HouseClass *, HouseClass * enemy) const
 {
@@ -521,6 +566,7 @@ void AITriggerTypeClass::ComputeCRC(CRCEngine & crc) const
 	crc(IsForBaseDefense); // +0xD1
 }
 
+// gamemd 0x41E480 AITriggerTypeClass::~AITriggerTypeClass()
 // gamemd 0x41FFF0 AITriggerTypeClass::~AITriggerTypeClass() (deleting)
 AITriggerTypeClass::~AITriggerTypeClass()
 {

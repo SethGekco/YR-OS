@@ -225,6 +225,13 @@ public:
 	// started now for 2 frames at rate 2.
 	void Extinguish() override;
 
+	// (?) 0x71C8E0, no caller: Extinguish's start of the fall on its own:
+	// unless already crumbling, IsCrumbling set, the stage's timer started
+	// now for 2 frames at rate 2 and the stage at 0 (the timer's Clock
+	// word gets a stack word in the executable and is left alone here).
+	// Named by behavior.
+	void StartCrumbling();
+
 	// Slot 107 (+0x1AC): whether the object fits at `destination`: each
 	// foundation cell (slot 66, offsets from destination's MapCoords up to
 	// the (0x7FFF, 0x7FFF) end, 16-bit sums) must be able to hold it

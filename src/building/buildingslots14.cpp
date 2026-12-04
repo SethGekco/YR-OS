@@ -60,6 +60,7 @@ bool NoGroundFire(BuildingClass const & building)
 
 // The white the pulsing range ring fades toward: 0x89C800, made on first
 // use (guard bit 1 of 0x89C838; its exit handler 0x456970 does nothing).
+// gamemd 0x456970 PulseWhite exit routine (?)
 ColorStruct const PulseWhite{255, 255, 255};
 
 } // namespace

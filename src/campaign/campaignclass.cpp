@@ -12,6 +12,7 @@
 #include <new>
 
 // gamemd 0x4E6EE0 CampaignClass::Array initializer (?)
+// gamemd 0x4E6F20 CampaignClass::Array exit routine (?)
 DynamicVectorClass<CampaignClass *> CampaignClass::Array;
 CampaignClass **& CampaignClass::ArrayItems = CampaignClass::Array.Items;
 int & CampaignClass::ArrayCount = CampaignClass::Array.Count;
@@ -135,6 +136,7 @@ long CampaignClass::GetClassID(ClassID * id) const
 #include "runtime/crc.h"
 #include "trigger/triggerimage.h"
 
+// gamemd 0x46CC10 CampaignClass::~CampaignClass()
 // gamemd 0x46D090 CampaignClass::~CampaignClass() (deleting)
 CampaignClass::~CampaignClass()
 {

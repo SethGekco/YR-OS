@@ -572,6 +572,7 @@ void LoadBlock(DirectSoundChannelTag * state, unsigned char const * bytes, int c
 	state->BlockLeft = 0;
 }
 
+// VERIFIES 0x40AA70
 void TestDecodeBlock()
 {
 	using namespace DirectSoundDriver;
@@ -636,6 +637,7 @@ void TestDecodeBlock()
 	std::free(state.BlockBuffer);
 }
 
+// VERIFIES 0x409DE0
 void TestAdpcmDecode()
 {
 	using namespace DirectSoundDriver;

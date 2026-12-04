@@ -174,7 +174,13 @@ void MPGameModeClass::PopulateTeamDropdownForPlayer(void * window, int index)
 	}
 }
 
+// gamemd 0x5D7580 MPGameModeClass::InitializerBase::InitializerBase() (?)
+MPGameModeClass::InitializerBase::InitializerBase()
+{
+}
+
 // gamemd 0x5D7FD0 MPGameModeClass::InitializerBase::~InitializerBase() (?)
+// gamemd 0x5D7CD0 MPGameModeClass::InitializerBase::~InitializerBase() (?)
 MPGameModeClass::InitializerBase::~InitializerBase()
 {
 }
@@ -235,16 +241,19 @@ bool MPGameModeClass::vt_entry_B4(DynamicVectorClass<int> list, int * result)
 // The modes' destructors add nothing to the base's (each restores its
 // vtable and calls 0x5D5D20).
 // gamemd 0x5C0FE0 MPBattleClass::~MPBattleClass()
+// gamemd 0x5C0E10 MPBattleClass::~MPBattleClass()
 MPBattleClass::~MPBattleClass()
 {
 }
 
 // gamemd 0x5C61A0 MPManBattleClass::~MPManBattleClass()
+// gamemd 0x5C6190 MPManBattleClass::~MPManBattleClass()
 MPManBattleClass::~MPManBattleClass()
 {
 }
 
 // gamemd 0x5C5E40 MPFreeForAllClass::~MPFreeForAllClass()
+// gamemd 0x5C5D20 MPFreeForAllClass::~MPFreeForAllClass()
 MPFreeForAllClass::~MPFreeForAllClass()
 {
 }
@@ -280,6 +289,7 @@ bool MPFreeForAllClass::vt_entry_18()
 }
 
 // gamemd 0x5C9440 MPMegawealthClass::~MPMegawealthClass()
+// gamemd 0x5C9420 MPMegawealthClass::~MPMegawealthClass()
 MPMegawealthClass::~MPMegawealthClass()
 {
 }
@@ -292,6 +302,7 @@ bool MPMegawealthClass::vt_entry_8C()
 }
 
 // gamemd 0x5CB540 MPUnholyAllianceClass::~MPUnholyAllianceClass()
+// gamemd 0x5CB3E0 MPUnholyAllianceClass::~MPUnholyAllianceClass()
 MPUnholyAllianceClass::~MPUnholyAllianceClass()
 {
 }
@@ -400,6 +411,7 @@ void MPSiegeClass::CreateMPTeams(DynamicVectorClass<MPTeam *> * teams)
 }
 
 // gamemd 0x5CABD0 MPSiegeClass::~MPSiegeClass()
+// gamemd 0x5CA670 MPSiegeClass::~MPSiegeClass()
 MPSiegeClass::~MPSiegeClass()
 {
 }
@@ -689,6 +701,12 @@ bool MPGameModeClass::AllyTeams()
 #include "runtime/gamenew.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
+
+// gamemd 0x5D7550 MPGameModeClass::House_Team(int) (?)
+int MPGameModeClass::House_Team(int index)
+{
+	return HouseClass::Array.Items[index]->Team; // 0xA8022C; +0x1605C
+}
 
 // gamemd 0x5D7030 MPGameModeClass::SpawnBaseUnits(HouseClass*, DWORD)
 bool MPGameModeClass::SpawnBaseUnits(HouseClass * house, unsigned)

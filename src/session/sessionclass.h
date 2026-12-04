@@ -311,6 +311,10 @@ public:
 	// %08x"). Named by behavior (the log's words).
 	void One_Time();
 
+	// (?) A lone ret placed after One_Time (0x697B60); nothing calls it
+	// (wave 25b). Named by behavior.
+	static void DoNothing();
+
 	// (?) The player's side for the next game: `side` (Side2 -1), or for
 	// -2, random, a side 0 to 9 from the scenario's generator (0 when
 	// `random` is false; Side2 -2 either way); idxSide and idxSide2 then

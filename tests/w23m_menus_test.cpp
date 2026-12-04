@@ -1,7 +1,7 @@
 // Wave 23b (middle range): the procedures of three of Select_Game's menus
 // (game/selectgame.cpp): the single player menu (0x52D640), the extras
-// menu (0x52D790) and the movie list (0x52D870). None is in the ledger,
-// so no VERIFIES lines. The dialogs are staged by W23dStage (a window of
+// menu (0x52D790) and the movie list (0x52D870), in the ledger since
+// wave 25b. The dialogs are staged by W23dStage (a window of
 // the stage, its value the test's answer; GetDlgItem answers 0x10000 +
 // id); the window is no owner-drawn dialog, so StandardWndProc answers 0
 // for WM_PAINT and the procedures go on. The single player menu's start
@@ -10,7 +10,11 @@
 // is not tested). The movie list is filled with a loaded string table
 // without labels and only the intro movie. Expected values by hand from
 // the disassembly. Also the display mode confirmation's procedure
-// (0x561350, game/videomode.cpp), not in the ledger either.
+// (0x561350, game/videomode.cpp).
+// VERIFIES 0x52D640
+// VERIFIES 0x52D790
+// VERIFIES 0x52D870
+// VERIFIES 0x561350
 #include "w23d_stage.h"
 
 #include "game/gameoptionsclass.h"

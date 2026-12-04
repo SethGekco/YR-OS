@@ -53,6 +53,16 @@ public:
 	// test) that does not.
 	DynamicVectorClass<CellStruct> * BorderCells() const;
 
+	// (?) NumValidCells recounted from the generator's grid: the records
+	// of this region (MapRegionIndex is ArrayIndex) whose coordinates are
+	// not (0, 0). Named by behavior.
+	void Count_Cells();
+
+	// (?) Every map cell (MapClass::Instance's cell walk) that belongs to
+	// this region by the grid (RMG::Region in line: -1 without a grid)
+	// goes up by `amount` levels (a byte add, wrapping). Named by behavior.
+	void Raise_Cells(char amount);
+
 	// (?) The region's own cells at its edge (0x58E5D0): a new list (the
 	// caller deletes it) growing by NumValidCells / 2, at least 10, of the
 	// cells of Cells, from the last to the first, that have a neighbour

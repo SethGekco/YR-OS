@@ -100,7 +100,7 @@ AudioDeviceTag * AudioDeviceTag::Create(int index, AudioSampleData const * forma
 	return device;
 }
 
-// 0x402F60, not in the ledger (no marker).
+// gamemd 0x402F60 AudioDeviceTag::MixChannels(AudioDeviceTag *) (?)
 int AudioDeviceTag::MixChannels(AudioDeviceTag * device)
 {
 	if (device->unknown_104 != 0) { // +0x104

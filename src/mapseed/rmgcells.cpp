@@ -5,6 +5,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
 #include "mapseed/mapregionclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 
@@ -115,6 +116,135 @@ int RMG::Region2(CellStruct const * cell)
 	return Cells[RecordIndex(*cell)].MapRegionIndex; // +0x38
 }
 
+// gamemd 0x5A0100 RMG::Set_Unknown_3C2(CellStruct const *, int) (?)
+void RMG::Set_Unknown_3C2(CellStruct const * cell, int value)
+{
+	Cells[RecordIndex(*cell)].unknown_3C = value; // +0x3C; neither checked
+}
+
+// gamemd 0x5A0130 RMG::Get_Unknown_3C2(CellStruct const *) (?)
+int RMG::Get_Unknown_3C2(CellStruct const * cell)
+{
+	return Cells[RecordIndex(*cell)].unknown_3C; // +0x3C; neither checked
+}
+
+// gamemd 0x5A1270 RMG::Clear_Unknown_3C_Of_Map() (?)
+void RMG::Clear_Unknown_3C_Of_Map()
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		Cells[RecordIndex(cell->MapCoords)].unknown_3C = 0; // +0x24; 0xABED10, +0x3C
+	}
+}
+
+// gamemd 0x5A12D0 RMG::Raise_Cells_Outside(char, int) (?)
+void RMG::Raise_Cells_Outside(char amount, int region)
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		if (Region(cell->MapCoords) != region) { // in line; +0x24, +0x38
+			cell->Level = static_cast<char>(cell->Level + amount); // +0x11B
+		}
+	}
+}
+
+// gamemd 0x59E640 RMG::Set_Region_Level(int, char) (?)
+void RMG::Set_Region_Level(int region, char level)
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		if (Region(cell->MapCoords) == region) { // in line; +0x24, +0x38
+			cell->Level = level; // +0x11B
+		}
+	}
+}
+
+// gamemd 0x59E6C0 RMG::Raise_Region(int, char) (?)
+void RMG::Raise_Region(int region, char amount)
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		if (Region(cell->MapCoords) == region) { // in line; +0x24, +0x38
+			cell->Level = static_cast<char>(cell->Level + amount); // +0x11B
+		}
+	}
+}
+
+// gamemd 0x58C1C0 RMG::Is_Unreserved(CellStruct const &) (?)
+bool RMG::Is_Unreserved(CellStruct const & cell)
+{
+	return !Cells[RecordIndex(cell)].unknown_bool_45; // 0xABED10; +0x45
+}
+
+// gamemd 0x58C1F0 RMG::Flag_44(CellStruct const &) (?)
+bool RMG::Flag_44(CellStruct const & cell)
+{
+	// AL only; the rest of EAX is the grid pointer's.
+	return Cells[RecordIndex(cell)].unknown_bool_44; // +0x44
+}
+
+// gamemd 0x58C210 RMG::Reserve(CellStruct const &) (?)
+void RMG::Reserve(CellStruct const & cell)
+{
+	Cells[RecordIndex(cell)].unknown_bool_45 = true; // +0x45
+}
+
+// gamemd 0x58C240 RMG::Unreserve(CellStruct const &) (?)
+void RMG::Unreserve(CellStruct const & cell)
+{
+	Cells[RecordIndex(cell)].unknown_bool_45 = false; // +0x45
+}
+
+// gamemd 0x58C270 RMG::Clear_Reserved() (?)
+void RMG::Clear_Reserved()
+{
+	int count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+	if (count <= 0) {
+		return;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX RMGClearReservedPastEnd: the executable computes the byte's
+		// address once, from the count, and clears that one byte (+0x45 of
+		// the record past the last) count times; this clears each record's
+		// flag.
+		for (int i = 0; i < count; ++i) {
+			Cells[i].unknown_bool_45 = false;
+		}
+		return;
+	}
+	// The record index is the count, fixed before the loop.
+	RMGCellDataStruct * const past = Cells + count;
+	do {
+		--count;
+		past->unknown_bool_45 = false; // Cells re-read each time
+	} while (count != 0);
+}
+
+// gamemd 0x58C6C0 RMG::Reset_Unknown_3C() (?)
+void RMG::Reset_Unknown_3C()
+{
+	int count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+	for (int i = 0; count > 0; ++i, --count) {
+		Cells[i].unknown_3C = -1; // +0x3C
+	}
+}
+
+// gamemd 0x58D0D0 RMG::Set_Unknown_3C(CellStruct const &, int) (?)
+void RMG::Set_Unknown_3C(CellStruct const & cell, int value)
+{
+	Cells[RecordIndex(cell)].unknown_3C = value; // +0x3C
+}
+
+// gamemd 0x58D100 RMG::Get_Unknown_3C(CellStruct const &) (?)
+int RMG::Get_Unknown_3C(CellStruct const & cell)
+{
+	return Cells[RecordIndex(cell)].unknown_3C; // +0x3C
+}
+
 // gamemd 0x58BC20 RMG::ClearStarts() (?)
 void RMG::ClearStarts()
 {
@@ -125,6 +255,30 @@ void RMG::ClearStarts()
 int RMG::CountStarts()
 {
 	return StartCount; // 0xABED0C
+}
+
+// gamemd 0x58B7E0 RMG::Get_Tile_Left() (?)
+int RMG::Get_Tile_Left()
+{
+	return TileLeft; // 0xABDFD4
+}
+
+// gamemd 0x58B7F0 RMG::Get_Tile_Top() (?)
+int RMG::Get_Tile_Top()
+{
+	return TileTop; // 0xABDFD0
+}
+
+// gamemd 0x58B800 RMG::Get_Tile_Width() (?)
+int RMG::Get_Tile_Width()
+{
+	return TileWidth; // 0xABEC90
+}
+
+// gamemd 0x58B810 RMG::Get_Tile_Height() (?)
+int RMG::Get_Tile_Height()
+{
+	return TileHeight; // 0xABECD0
 }
 
 // gamemd 0x58BB00 RMG::StartTile(Point2D *, int) (?)

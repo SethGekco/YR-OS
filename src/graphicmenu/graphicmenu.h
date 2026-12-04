@@ -238,6 +238,21 @@ public:
 	// (?) Every item with the ID `id` enabled or disabled (Set_Enabled).
 	void Enable_Item(int id, bool enabled);
 
+	// (?) ThemeName becomes `name`. No caller in the executable.
+	void Set_Theme(Wstring const & name);
+	// (?) BackgroundName becomes `name`. No caller in the executable.
+	void Set_Background_Name(Wstring const & name);
+	// (?) `item` appended to the items (DynamicVectorClass::AddItem in
+	// line; quirk kept: an item the list has no room for is dropped, not
+	// freed). No caller in the executable.
+	void Add_Item(GraphicMenuItem * item);
+	// (?) The first item that Contains `point` (slot 2), walked with a
+	// cursor; null when none does. No caller in the executable.
+	GraphicMenuItem * Item_At(Point2D const & point);
+	// (?) The first item that Handles_Key `key` (slot 1), walked with a
+	// cursor; null when none does. No caller in the executable.
+	GraphicMenuItem * Item_For_Key(unsigned key);
+
 	// (?) The menu of section `section` of the INI file `fileName`
 	// (__fastcall: the file's name in ECX, the section in EDX): null when
 	// the file does not exist (CCFileClass::Exists(false)) or loads no

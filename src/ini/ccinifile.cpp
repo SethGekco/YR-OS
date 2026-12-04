@@ -84,3 +84,9 @@ unsigned CCINIClass::GetCRC()
 	CRCEngine crc; // three zero words on the stack
 	return crc(Digest, 20); // 0x4A1DE0
 }
+
+// (0x476EA0; no function of the ledger, from the disassembly.)
+void CCINIClass::ForgetDigest()
+{
+	Digested = false; // +0x40
+}

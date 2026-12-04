@@ -7,6 +7,8 @@
 // User_List_To_Session_Players.
 #include <cstdint>
 
+class Wstring;
+
 namespace WOL {
 
 // (?) Which nodes the verification reached (0xB75F54, a byte each): the
@@ -56,7 +58,7 @@ void User_List_To_Session_Players();
 // (User_List_To_Session_Players) and takes the packet; when it is a
 // preview from the route server's node (product 0xAA04) named by the host,
 // the timing goes to 50 / -1 / 5000 (global), the preview downloads
-// (Seam::NetShare_Download_Preview; PreviewDownloading set meanwhile), the
+// (NetShare::Download_Preview; PreviewDownloading set meanwhile), the
 // timing goes back to 30 / -1 / 600: true. False otherwise. Named by
 // behavior.
 bool Check_Preview_Mode();
@@ -194,5 +196,92 @@ void Start_Game_Now();
 // thunk 0x77D710, not in the ledger, jumps to Pump; NetShare's message
 // box calls it while it waits).
 bool Service_Pump();
+
+// ---- Wave 25b: out-of-line copies no caller reaches (wol/gamestart.cpp).
+
+// (?) Whether the first operator in Users (First_Flagged_User) is the
+// user `name` (0x793120, a __fastcall on the Wstring; Is_Channel_Host with
+// a name of its own). Named by behavior.
+bool Is_User_Channel_Host(Wstring const & name);
+
+// (?) The verification dialog (0x130, Verify_Dialog_Proc) opened and,
+// when it opened, registered (0x793250). Named by behavior.
+void Open_Verify_Dialog();
+
+// (?) ConnectResults[`node`] lowered to `value` when it is below its
+// limit, for a node below NodeNameType::Array.Count (0x793460, a
+// __fastcall: `node` in ECX, `value` in EDX; a negative node passes the
+// test, as the executable's). Named by behavior.
+void Lower_Node_Connect_Result(int node, int value);
+
+// (?) "Z4" and `port` (decimal) sent privately to every user in Users
+// named `name` (0x793A70, a __fastcall: `name` in ECX, `port` in DX;
+// RequestPrivateGameOptions, logged first). Named by behavior.
+void Send_Port_To_User(char const * name, unsigned short port);
+
+// (?) "Z1", the digit '0' + `result` and `name` (nothing for null) sent as
+// the public game options (0x793B30, a __fastcall: `result` in CL, `name`
+// in EDX). Named by behavior.
+void Send_Result_Text(int result, char const * name);
+
+// (?) The keepalive row `row` added (0x793CD0, a __fastcall on the row):
+// the next of Keepalive_Rows set (unchecked), its countdown started at
+// 1,200 ticks (0x4B0), Keepalive_Count one more. Named by behavior.
+void Add_Keepalive(int row);
+
+
+// (?) The connections dialog (0x130, UI::FindDialog) ended with 0 when it
+// is open (0x793440, no caller; the game start closes it in line). Named
+// by behavior.
+void Close_Verify_Dialog();
+
+// (?) The port a peer behind a port-mangling firewall is reached on
+// (0x793710, a __fastcall: `sendPort` in ECX, `mangledPort` in EDX, two
+// stack words of which only the second, `portSpread`, is read; no caller):
+// for a spread of 1 the sum of the two ports, 2 the mangled port plus
+// twice the send port, above 1 the mangled port plus the send port's half
+// (toward zero) times the spread plus its C remainder by 2, -100 the
+// mangled port plus 100 times the send port, below 0 that remainder less
+// the half times the spread plus the mangled port, 0 the sum (32-bit
+// arithmetic, wrapping). Logged as "Get_Port_Blitz_Port_Number - send port
+// = %d, mangled_port = %d, port_spread = %d, port = %d"; the low 16 bits
+// answered, 0x400 for any below 0x400. Its name from that log line.
+unsigned short Get_Port_Blitz_Port_Number(int sendPort, int mangledPort, int unused, int portSpread);
+
+
+// (?) The developer game start's test nodes (0x796DE0, 0x796ED0, 0x796FC0;
+// their only caller is Start_Developer_Game, 0x7970D0). Each appends a node to
+// NodeNameType::Array (Clan -1, network 0, port 0) and sets the next of
+// PingTimes to 100, one player more (MPlayerCount): "Ol Cruddy" at
+// 10.2.81.82 (Country 0, Color 3), "Potato" at 10.2.20.97 (0, 0),
+// "PotatoToo" at 10.2.80.250 (1, 2), whose address also becomes the
+// session's RouterAddress. Named by their nodes.
+void Add_Ol_Cruddy_Node();
+void Add_Potato_Node();
+void Add_PotatoToo_Node();
+
+// (?) The developer game start (0x7970D0, no caller: a start for the test
+// machines named STEVE-T3 and STEVE-T2 without the chat server). WOLGameID
+// and Tournament 0, ResultsSKU ProductSKU, PlayerName the nick; the nodes
+// emptied (NetShare::DeleteNodes) and the three test nodes appended
+// (GetComputerNameA: STEVE-T3 PotatoToo, Ol Cruddy, Potato; STEVE-T2
+// Potato, Ol Cruddy, PotatoToo; any other Ol Cruddy, Potato, PotatoToo);
+// the Winsock interface's broadcast addresses forgotten (slot 12) and
+// "xxx.xxx.xxx.xxx" port 0 added (slot 11) once per node after the first;
+// GamePhase 2; the host PotatoToo (MasterPlayerName, MasterPlayerID -1);
+// side 0, seed 1, tech level 10, 10 units, 10000 credits, no fog, bridges,
+// crates, MCV redeploy, allies, no truce, bases, no capture the flag, no
+// computer players, short game, super weapons, no building off allies,
+// multi-engineer, scenario 1 chosen (NetShare::Choose_Scenario), game
+// speed 2 (also the options' and, after the scenario's TechLevel is set to
+// the scenario index, the timing switch's: MaxAhead 30, frame rate 30,
+// FrameSendRate 5). PrecalcMaxAhead 0; the frame rate 0 unless STEVE-T3 or
+// when the worst node ping is 0 or 1000 ("Ping times not available");
+// otherwise the timing set from the worst ping as Start_Game_Now does
+// (signed here) and, on STEVE-T3, the secondary timing (5, -1, 0x78) and
+// PrecalcMaxAhead from LatencyFudge. Then MaxMaxAhead, the statistics
+// cleared, the route server port 1237, the options' game speed, frame 0,
+// the squads emptied and NetShare::Pregame_Setup. Named by behavior.
+void Start_Developer_Game();
 
 } // namespace WOL

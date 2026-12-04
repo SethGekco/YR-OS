@@ -11,6 +11,7 @@
 #include <new>
 
 // gamemd 0x40EE40 VoxelAnimClass::Array initializer (?)
+// gamemd 0x40EE80 VoxelAnimClass::Array exit routine (?)
 DynamicVectorClass<VoxelAnimClass *> VoxelAnimClass::Array; // 0x887388
 
 // gamemd 0x7499F0 VoxelAnimClass::~VoxelAnimClass()

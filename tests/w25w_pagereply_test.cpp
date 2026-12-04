@@ -1,16 +1,25 @@
-// The page reply dialog's procedure WOL::Page_Reply_Proc (0x79DB50, a
-// dialog procedure outside the ledger: no VERIFIES line), on the stage of
+// The page reply dialog's procedure WOL::Page_Reply_Proc (0x79DB50, in
+// the ledger since wave 25b) and the chosen buddy's page dialog
+// WOL::Buddy_Page_Proc (0x79D720, wave 25b, no caller), on the stage of
 // tests/w23d_stage.h with the chat output a W20wChat box. Expected values by
-// hand from the disassembly (0x79DB50 to 0x79DFDA). The start message limits
-// and empties the line box, disables send, gives the reply line the pager's
-// name and releases the mouse; the chat output's selection names the pager
-// again; the line box's EN_CHANGE enables send only for a line, its 0x400
-// changes nothing, its 0x501 clicks send for a line left after the breaks
-// are cut; send pages the line (cut) to the pager and shows "[me] line" in
-// colour 0xF0F0 (nothing without a pager or a line), then disables the
-// button and repaints the box; close ends the dialog with 0x5C2. The pager
-// is the selected buddy here (the stand-in output answers no line text).
-// The cut of a long pager name runs only under Fixes (PageReplyNameBound).
+// hand from the disassembly (0x79DB50 to 0x79DFDA, 0x79D720 to 0x79DA8C).
+// The start message limits and empties the line box, disables send, gives
+// the reply line the pager's name and releases the mouse; the chat output's
+// selection names the pager again; the line box's EN_CHANGE enables send
+// only for a line, its 0x400 changes nothing, its 0x501 clicks send for a
+// line left after the breaks are cut; send pages the line (cut) to the
+// pager and shows "[me] line" in colour 0xF0F0 (nothing without a pager or
+// a line), then disables the button and repaints the box; close ends the
+// dialog with 0x5C2. The pager is the selected buddy here (the stand-in
+// output answers no line text). The cut of a long pager name runs only
+// under Fixes (PageReplyNameBound). The buddy page: its start message
+// limits and empties the box, disables send and names the chosen buddy in
+// 0x712 (the mouse kept); 0x501 clicks send with or without a line; send
+// pages the line (cut) to the chosen buddy with a line, shows nothing,
+// repaints the box and ends the dialog with 0x5C2 (the button left on);
+// close ends it with 0x686 (FIX BuddyPageNameBound under Fixes).
+// VERIFIES 0x79DB50
+// VERIFIES 0x79D720
 #include "w20w_chatlist.h"
 #include "w21w_fakes.h"
 #include "w23d_stage.h"
@@ -67,11 +76,17 @@ void * Item(void * dialog, int id)
 // The texts the reply line (0x718) was given (0x4B4), in order: kept as
 // they come (the procedure's name is a temporary).
 std::vector<std::string> Replies;
+// The texts the buddy page's recipient line (0x712) was given (0x4B4).
+std::vector<std::string> Recipients;
 
 std::intptr_t Answer(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (window == W23dStage::Item(0x718) && message == 0x4B4) {
 		Replies.emplace_back(reinterpret_cast<char const *>(lParam));
+		return 0;
+	}
+	if (window == W23dStage::Item(0x712) && message == 0x4B4) {
+		Recipients.emplace_back(reinterpret_cast<char const *>(lParam));
 		return 0;
 	}
 	if (window != W23dStage::Item(0x540)) {
@@ -280,6 +295,115 @@ void TestClose()
 	Stack({});
 }
 
+std::intptr_t Buddy(unsigned message, std::uintptr_t wParam = 0, std::intptr_t lParam = 0)
+{
+	return WOL::Buddy_Page_Proc(&Dialog, message, wParam, lParam);
+}
+
+std::intptr_t Buddy_Command(int id, unsigned code, void * control)
+{
+	return Buddy(0x111, static_cast<std::uintptr_t>(id) | (static_cast<std::uintptr_t>(code) << 16),
+		reinterpret_cast<std::intptr_t>(control));
+}
+
+void TestBuddyPage(W21w::Chat & chat)
+{
+	W23dStage::Log.clear();
+	Check("buddy page: an unknown message 0", Buddy(0x1234) == 0);
+	Check("buddy page: WM_ERASEBKGND 1", Buddy(0x14) == 1);
+	Check("buddy page: WM_PAINT 1", Buddy(0xF) == 1);
+	Check("buddy page: WM_DESTROY 0", Buddy(0x2) == 0);
+	Check("buddy page: another command 0", Buddy_Command(0x53F, 1, &Output) == 0);
+
+	// The start message: no mouse release.
+	ProbeMouse mouse;
+	WWMouseClass * const lent = WWMouseClass::Instance;
+	WWMouseClass::Instance = &mouse;
+	InitialValues::g_b76e24 = "dee";
+	W23dStage::Log.clear();
+	Recipients.clear();
+	Check("buddy page start: 0", Buddy(0x497) == 0);
+	Check("buddy page start: the box limited to 120 and emptied", Logged('S', W23dStage::Item(0x540), 0xC5, 0x78)
+		&& Logged('S', W23dStage::Item(0x540), 0x4B2, 0));
+	Check("buddy page start: send disabled", Logged('E', W23dStage::Item(0x5C2), 0, 0));
+	Check("buddy page start: the buddy named in 0x712", Recipients == std::vector<std::string>{"dee"});
+	Check("buddy page start: no reply line, the mouse kept", Reply() == "(none)" && mouse.Releases == 0);
+	WWMouseClass::Instance = lent;
+
+	// The line box.
+	W23dStage::Log.clear();
+	LineText = u"hi";
+	Check("buddy page EN_CHANGE: 0", Buddy_Command(0x540, 0x300, W23dStage::Item(0x540)) == 0);
+	Check("buddy page EN_CHANGE with a line: send enabled", Logged('E', W23dStage::Item(0x5C2), 0, 1));
+	W23dStage::Log.clear();
+	LineText = u"";
+	Buddy_Command(0x540, 0x300, W23dStage::Item(0x540));
+	Check("buddy page EN_CHANGE without a line: send disabled", Logged('E', W23dStage::Item(0x5C2), 0, 0));
+	W23dStage::Log.clear();
+	LineText = u"hi\n";
+	Check("buddy page 0x400: 0", Buddy_Command(0x540, 0x400, W23dStage::Item(0x540)) == 0);
+	Check("buddy page 0x400: only the text read", W23dStage::Calls('E').empty()
+		&& !Logged('S', W23dStage::Item(0x5C2), 0xF5, 0) && Logged('S', W23dStage::Item(0x540), 0x0E, 0));
+	W23dStage::Log.clear();
+	LineText = u"\r\n";
+	Check("buddy page entered: 0", Buddy_Command(0x540, 0x501, W23dStage::Item(0x540)) == 0);
+	Check("buddy page entered, only breaks: still clicked, the box not read", Logged('S', W23dStage::Item(0x5C2), 0xF5, 0)
+		&& !Logged('S', W23dStage::Item(0x540), 0x0E, 0));
+	W23dStage::Log.clear();
+	Check("buddy page: another notification nothing", Buddy_Command(0x540, 0x100, W23dStage::Item(0x540)) == 0
+		&& W23dStage::Log.empty());
+
+	// Send: paged to the chosen buddy, nothing shown, the dialog ended.
+	std::size_t const before = chat.Pages.size();
+	Stack({&Dialog});
+	UI::DialogResult = 0;
+	W23dStage::Log.clear();
+	Output.Items.clear();
+	LineText = u"yo there\r\n";
+	char button = 0;
+	Check("buddy page send: 0", Buddy_Command(0x5C2, 0, &button) == 0);
+	Check("buddy page send: paged to the buddy, the breaks cut", chat.Pages.size() == before + 1
+		&& chat.Pages.back().first == "dee" && chat.Pages.back().second == u"yo there");
+	Check("buddy page send: nothing shown", Output.Items.empty());
+	Check("buddy page send: the box emptied and repainted", Logged('S', W23dStage::Item(0x540), 0x4B2, 0)
+		&& Logged('I', W23dStage::Item(0x540), 0, 0));
+	Check("buddy page send: the button left on", !Logged('E', &button, 0, 0));
+	Check("buddy page send: the dialog ended with 0x5C2", UI::DialogResult == 0x5C2);
+
+	Stack({&Dialog});
+	UI::DialogResult = 0;
+	W23dStage::Log.clear();
+	LineText = u"";
+	Buddy_Command(0x5C2, 0, &button);
+	Check("buddy page send without a line: nothing paged, still ended", chat.Pages.size() == before + 1
+		&& UI::DialogResult == 0x5C2 && Logged('I', W23dStage::Item(0x540), 0, 0));
+
+	// No buddy chosen: an empty name paged (no check of the name).
+	Stack({&Dialog});
+	InitialValues::g_b76e24 = "";
+	LineText = u"z";
+	Buddy_Command(0x5C2, 0, &button);
+	Check("buddy page send without a buddy: paged to no name", chat.Pages.size() == before + 2
+		&& chat.Pages.back().first.empty() && chat.Pages.back().second == u"z");
+
+	if constexpr (Fixes::Enabled) {
+		Stack({&Dialog});
+		InitialValues::g_b76e24 = "abcdefghijkl";
+		LineText = u"w";
+		Buddy_Command(0x5C2, 0, &button);
+		Check("buddy page fix: the long name cut to 9", chat.Pages.size() == before + 3
+			&& chat.Pages.back().first == "abcdefghi");
+	}
+
+	// Close: ended with 0x686.
+	Stack({&Dialog});
+	UI::DialogResult = 0;
+	Check("buddy page close: 0", Buddy_Command(0x686, 0, W23dStage::Item(0x686)) == 0);
+	Check("buddy page close: ended with 0x686", UI::DialogResult == 0x686);
+	Stack({});
+	Output.Items.clear();
+}
+
 } // namespace
 
 int main()
@@ -294,6 +418,7 @@ int main()
 		TestMessages();
 		TestSend(chat);
 		TestClose();
+		TestBuddyPage(chat);
 	}
 	W23dStage::Remove();
 	InitialValues::g_b76e24 = "";

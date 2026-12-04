@@ -213,6 +213,32 @@ extern SpanDrawer const SpanDrawers[32];
 // (?) BSurface::VoxelSurface.
 BSurface * GetSurface();
 
+// The code between the functions no caller reaches (wave 25b; named by
+// behavior):
+// (?) 0x753BD0: IdentityRemap made the identity (entry i is i).
+void BuildIdentityRemap();
+// (?) A table of 256 bytes at 0xB1D4E0 that only BuildIdentityRemap
+// writes and nothing reads.
+extern unsigned char IdentityRemap[256];
+// (?) 0x753C60: the pixel buffer (Pixels).
+unsigned char * GetPixels();
+// (?) 0x754720 and 0x754840: the whole pixel or depth buffer zeroed.
+void ClearAllPixels();
+void ClearAllDepths();
+// (?) 0x754740 (a __fastcall: x in ECX, y in EDX): `width` bytes of rows
+// `y` to `y + height` (both included) of the pixel buffer zeroed; the
+// whole buffer when the rectangle starts before 0 or ends past 255. A
+// negative width writes past the buffer in the executable (here only
+// inside it). 0x754860 the same in the depth buffer, with no test of
+// the rectangle (rows outside the buffer are left out here).
+void ClearPixels(int x, int y, int width, int height);
+void ClearDepths(int x, int y, int width, int height);
+// (?) 0x7547C0 and 0x7548B0: Begin's clears of a rectangle (`width + 1`
+// bytes of rows `y` to `y + height`), the pixels with the whole-buffer
+// fallback, the depths with none; the rectangle is read again each row.
+void ClearPixelsIn(RectangleStruct const * rect);
+void ClearDepthsIn(RectangleStruct const * rect);
+
 // (?) Starts a frame: no sections or shadows, the last frame's part of the
 // buffer cleared (the whole buffer when DirtyRect is not inside it, both
 // buffers the first time), and an empty extent.
@@ -254,6 +280,13 @@ void SingleShades(Vector3D<float> const * light, int normalsMode);
 // (?) Shades from a light and a view direction: the diffuse dot product
 // plus a specular term from the half vector, both floored at 0, times 16.
 void DoubleShades(Vector3D<float> const * light, Vector3D<float> const * view, float intensity, int normalsMode);
+
+// (?) 0x758880, no caller: the normal of `normalsMode` that faces
+// `direction` most (the greatest dot product above 0, the first of equal
+// ones; 0 when none is above 0), or 0xFF when `direction` is shorter than
+// 0.2. A __fastcall (the direction in ECX, the mode in EDX). Named by
+// behavior.
+int NearestNormal(Vector3D<float> const * direction, int normalsMode);
 
 // (?) Palette16 from Palette: each of an entry's three bytes shifted right
 // by its first count and left by its second, the three or-ed (the first

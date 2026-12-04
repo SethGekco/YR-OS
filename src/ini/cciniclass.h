@@ -121,6 +121,11 @@ public:
 	// a SHAPipe, that answer dropped) into Digest, and Digested set.
 	unsigned GetCRC();
 
+	// (?) Digested cleared, so that the next GetCRC makes the digest again.
+	// Nothing calls it (0x476EA0, right after GetCRC's code; no function
+	// of the ledger). Named by behavior.
+	void ForgetDigest();
+
 	bool Digested;                  // +0x40  YRpp: a one-bit field
 	unsigned char Digest[20];       // +0x41  not set by the constructor
 };

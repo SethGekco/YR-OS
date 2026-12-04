@@ -2,6 +2,8 @@
 // PlayWAV and the stream's channel callbacks (wave 10a, audio).
 // VERIFIES 0x408610 (Audio::ReadWAVFile)
 // VERIFIES 0x407860 (AudioStream::Create)
+// VERIFIES 0x407A30 (AudioStream::ChannelFinished)
+// VERIFIES 0x407A60 (AudioStream::ChannelHalted)
 // VERIFIES 0x407A90 (AudioStream::Destroy)
 // VERIFIES 0x407B60 (AudioStream::PlayWAV)
 // VERIFIES 0x4079C0 (AudioStream::FillChannel)

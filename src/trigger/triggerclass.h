@@ -77,6 +77,15 @@ public:
 	// 8997 ("the trigger's house"). Named by behavior.
 	HouseClass * GetHouse() const;
 
+	// (?) No caller: bit `index` (taken modulo 32) of OccuredEvents set
+	// (0x7266C0), cleared (0x7266E0) or tested (0x726700); Destroyed
+	// (0x726780); House set (0x726920). Named by behavior.
+	void SetEventOccured(unsigned char index);
+	void ClearEventOccured(unsigned char index);
+	bool HasEventOccured(unsigned char index) const;
+	bool IsDestroyed() const;
+	void SetHouse(HouseClass * house);
+
 	// Restarts the timer for every ElapsedTime and RandomDelay event of the
 	// type (value in seconds, 15 frames each; a random delay picks 0..value
 	// on top of half the value) and clears those events' occurred bits.

@@ -47,6 +47,12 @@ public:
 	// the executable calls it. Named by behavior.
 	static int FindIndex(char const * name);
 
+	// (?) 0x74B620, no caller: the ID of type `index`, the empty string
+	// (0x889F64) for an index past the count (unsigned; the count itself
+	// passes and reads the word after the last item, as in the
+	// executable). A __fastcall. Named by behavior.
+	static char const * NameAt(unsigned index);
+
 	// (?) The same search over `array` instead of Array (the name in ECX,
 	// the list in EDX, its count and items read anew for each entry: a
 	// second copy of the template, which LoadFromINI calls with Array). A

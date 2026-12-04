@@ -40,7 +40,9 @@ public:
 	explicit MapSeedClass(GeneratorTag);
 
 	// Slot 0: LoadOptionsClass's destructor (0x558790, called), nothing of
-	// its own.
+	// its own for a plain object; the generator's object (made by the
+	// GeneratorTag constructor) also does 0x5958E0's work: the regions
+	// deleted, the grid freed, LastSettings and Preview deleted.
 	~MapSeedClass() override;
 
 	// Slot 1 (+0x04): reads the settings back from the file `name`:
@@ -96,6 +98,20 @@ public:
 	// to 100, Seed 0 to 0xFFFF. Theater is left as it is. Named by
 	// behavior; the random map dialog calls it.
 	void Clamp_Settings();
+
+	// (?) MapType tests the generator has in line, as small __fastcall
+	// functions of their own (the type in ECX) that nothing calls: 1, 3 or
+	// 4 (the types that take gems); neither 3 nor 4; 3 or 4 (three copies,
+	// one comparing 4 first); and Map_Type_Allows, with a second value in
+	// EDX: type 0 when the value is 3, types 1, 3 and 4 when it is not, type
+	// 2 always, any other type never (a jump table, 0x58BDA4). Named by
+	// behavior.
+	static bool Is_Gem_Type(int type);
+	static bool Is_Land_Type(int type);
+	static bool Is_Water_Type(int type);
+	static bool Is_Water_Type2(int type);
+	static bool Is_Water_Type3(int type);
+	static bool Map_Type_Allows(int type, int value);
 
 	// (?) Fills the random map dialog's controls from the settings (named
 	// by behavior; src/mapseed/mapseeddialog.cpp): Clamp_Settings, then
@@ -292,6 +308,22 @@ public:
 	// at Level and 0 is returned (also after 200 tries).
 	int GrowLand(int size, RectangleStruct const * rect, int const * start, bool ellipse,
 		CellStruct const * centre, double drift, bool directional);
+	// (?) Every map cell whose tile is one of the 42 shore pieces back to
+	// clear ground (tile 0, cell 0 of it), the cells walked by the map's
+	// cell iterator (0x59C530; no caller, no `this`; 0x59C540 is its loop,
+	// a seeded start with no frame of its own). Named by behavior.
+	static void Clear_Shore_Tiles();
+	// (?) The cells of `region` (by the grid, -1 without one) the map's
+	// cell iterator walks that have no tile (0 or 0xFFFF) turn green
+	// (GreenTile): the ring round a lake of its own and a sea, which
+	// SeedLake and SeedSea lay in line (0x59C800; no caller). True always.
+	// Named by behavior.
+	static bool Green_Ring(int region);
+	// (?) The cells whose record (the grid not checked) is of `region` go
+	// back: the record to `newRegion` with +0x4B clear, the cell to tile
+	// `tile`, cell 0 of it, at `level` (Level for -1), as the water bodies'
+	// failures do in line (0x59C880; no caller). Named by behavior.
+	void Take_Back(int region, int newRegion, int level, int tile);
 	// (?) A sea from `at` (0x59D510, src/mapseed/rmgwater.cpp; (0, 0) for
 	// a random cell on one of the map's edges, heading into it): a course
 	// laid as lines of water (region unknown_308) across it, whose width
@@ -314,6 +346,11 @@ public:
 	// own); unknown_304 counts its cells. Otherwise its cells go back to
 	// clear ground at Level.
 	bool SeedLake(CellStruct * at);
+	// (?) The water the map is owed, as SeedLake works it out in line
+	// (0x59D440; no caller): 0 without WaterAmount, else
+	// unknown_184 * unknown_180 * WaterAmount * 0.008 + 100, truncated.
+	// Named by behavior.
+	int Water_Owed() const;
 	// (?) A step down across the sea's course (0x59E740,
 	// src/mapseed/rmgseacliff.cpp): `from` and `to` end the cliff line
 	// across the course, which heads `direction` (0 -Y, 2 +X, 4 +Y, 6 -X;
@@ -451,4 +488,8 @@ public:
 	int unknown_308 = 0;                   // +0x308  not set by the constructor
 	int Level = 0;                         // +0x30C
 	bool unknown_bool_310 = false;         // +0x310
+	// Not in the original: whether the GeneratorTag constructor made this
+	// object (the executable's two kinds of object are told apart by the
+	// destructor called: 0x5AC270 through the vtable, 0x5958E0 at exit).
+	bool IsGeneratorObject = false;
 };

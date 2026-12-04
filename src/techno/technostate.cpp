@@ -183,6 +183,7 @@ int TechnoClass::GetWarpPhase() const
 }
 
 // gamemd 0x6F2AB0 TechnoClass::Timer_B0EA80 initializer (?)
+// gamemd 0x6F2AD0 TechnoClass::Timer_B0EA80 exit routine (?)
 // The timer started on the frame clock (Unsorted::CurrentFrame, 0 then)
 // with no time left; the clock word is not written. Its exit routine
 // (0x6F2AD0) only sets a guard bit.

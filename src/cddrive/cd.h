@@ -85,18 +85,117 @@ public:
 	int ResumeTheme = -1;
 };
 
+// The block INT 21h function 440Dh minor 48h (lock or unlock removable
+// media) takes through DS:EDX: the operation (0 lock, 1 unlock, 2 the
+// lock status) and the number of locks the drive holds (the status call's
+// answer).
+struct MediaLockParameters
+{
+	unsigned char Operation = 0; // +0x00
+	unsigned char NumLocks = 0;  // +0x01
+};
+
 // (?) 26 words at 0x89E3A8, one per drive letter as
-// CDDriveManagerClass::Drives: the constructor (0x479710, not a ledger
-// function, in line in the initializer 0x4796E0) zeroes them, the exit
-// routine (0x479700, not a ledger function) does nothing, and no other
-// code of the executable names them. Named by behavior.
+// CDDriveManagerClass::Drives, and the CD tray code around them (0x479700
+// to 0x47A91F; the executable's debug strings name the class
+// CDControlClass, after its Lock_CD_Drive_95 and Unlock_CD_Drive_95). The
+// constructor (0x479710, in line in the initializer 0x4796E0) zeroes the
+// words; the exit routine (0x479700) and the destructor (0x479730) do
+// nothing, and no code of the executable names the words. Nothing outside
+// the tray code calls into it: the whole of it is dead code. Its debug
+// prints go to the compiled-out log (0x4068E0, dropped here with the
+// GetLastError calls that feed them). Named by behavior but for the two
+// debug-string names.
 struct CDDriveList
 {
 	CDDriveList();
-	// Empty (0x479700 is a bare return).
+	// Empty (0x479730 is a bare return).
 	~CDDriveList();
 
 	static CDDriveList Instance; // 0x89E3A8
+
+	// (?) The tray opened: on Windows 9x (OSVersionClass IsWin9x) the
+	// VWIN32 way (Eject_CD_95, this passed on); else the drive's volume
+	// opened, locked (20 tries, 500 ms apart: on failure it is closed),
+	// dismounted, its media let go (Prevent_Removal_Of_Volume false) and
+	// ejected, the steps stopping at the first that fails; the volume
+	// closed. `drive` counts from 0 for A:. Nothing when the drive is
+	// neither removable nor a CD-ROM or does not open.
+	void Force_CD_Eject(char drive);
+
+	// (?) The volume of `drive` (0 for A:) opened ("\\.\X:", sharing
+	// read and write, OPEN_EXISTING): read and write for a removable
+	// drive (GetDriveTypeA 2), read for a CD-ROM (5); INVALID_HANDLE_VALUE
+	// for any other drive or when it does not open.
+	static void * Open_Volume(char drive);
+
+	// (?) CloseHandle's answer (true here: the host's stand-in answers
+	// nothing).
+	static bool Close_Volume(void * volume);
+
+	// (?) FSCTL_LOCK_VOLUME (0x90018) until it works, at most 20 tries,
+	// 500 ms after each failure; false after the 20th.
+	static bool Lock_Volume(void * volume);
+
+	// (?) FSCTL_UNLOCK_VOLUME (0x9001C), tried as Lock_Volume.
+	static bool Unlock_Volume(void * volume);
+
+	// (?) FSCTL_DISMOUNT_VOLUME (0x90020), once.
+	static bool Dismount_Volume(void * volume);
+
+	// (?) IOCTL_STORAGE_MEDIA_REMOVAL (0x2D4804) with the one byte
+	// `prevent`: the media locked in (true) or let go.
+	static bool Prevent_Removal_Of_Volume(void * volume, bool prevent);
+
+	// (?) IOCTL_STORAGE_EJECT_MEDIA (0x2D4808), once.
+	static bool Auto_Eject_Volume(void * volume);
+
+	// (?) Force_CD_Eject's Windows NT steps as one answer: true when the
+	// volume opened, locked, dismounted, let its media go and ejected.
+	static bool Eject_Volume(char drive);
+
+	// (?) The tray locked on Windows NT: the volume opened (false when it
+	// cannot be), locked (20 tries) and, once locked, its media locked in
+	// (Prevent_Removal_Of_Volume true); then unlocked (20 tries, whether
+	// or not it locked) and closed: true. Named after Lock_CD_Drive_95.
+	static bool Lock_CD_Drive_NT(char drive);
+
+	// (?) Lock_CD_Drive_NT with the media let go (false).
+	static bool Unlock_CD_Drive_NT(char drive);
+
+	// (?) The tray opened through VWIN32 (Windows 9x): the device opened
+	// (unchecked), the logical volume `drive` + 1 (1 for A:) locked (level
+	// 0, no permissions: on failure the handle is left open), its media
+	// unlocked (Unlock_Media: on failure the volume is unlocked and the
+	// handle left open), INT 21h 440Dh minor 49h (eject media, category 8)
+	// sent; the volume unlocked and the device closed.
+	void Eject_CD_95(char drive);
+
+	// The tray locked through VWIN32: the device opened (unchecked), the
+	// logical volume `drive` + 1 locked (false at once on failure, the
+	// handle left open), its media locked (Lock_Media), the volume
+	// unlocked and the device closed: Lock_Media's answer.
+	bool Lock_CD_Drive_95(char drive);
+
+	// Lock_CD_Drive_95 with Unlock_Media.
+	bool Unlock_CD_Drive_95(char drive);
+
+	// (?) Every lock of the media in logical drive `drive` (1 for A:)
+	// undone: the lock status asked (440Dh minor 48h, operation 2; false
+	// when the call fails, or fails with an error other than 0xB0 "not
+	// locked" or 1 "not supported"), then as many unlocks (operation 1) as
+	// the status counted (at least one, the count read again each round);
+	// false at the first that fails. `vwin32` is the VWIN32 device.
+	bool Unlock_Media(void * vwin32, char drive);
+
+	// (?) The media in logical drive `drive` locked: Unlock_Media first
+	// (its answer unused), then one lock (operation 0): true when it
+	// worked.
+	bool Lock_Media(void * vwin32, char drive);
+
+	// (?) INT 21h 440Dh minor 49h (eject media, category 8) for logical
+	// drive `drive`: true when the call worked without the carry flag.
+	bool Eject_Media(void * vwin32, char drive);
 
 	int Drives[26]; // +0x00
 };

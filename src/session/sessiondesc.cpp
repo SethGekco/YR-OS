@@ -259,3 +259,8 @@ void SessionClass::One_Time()
 	UniqueID = static_cast<int>(id); // +0x144
 	Debug::Log("Session one time init. UniqueID is %08x\n", id); // 0x83EED4
 }
+
+// gamemd 0x697B60 SessionClass::DoNothing() (?)
+void SessionClass::DoNothing()
+{
+}

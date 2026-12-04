@@ -44,6 +44,12 @@ public:
 	// (whatever the allocation held); the member's 2 here.
 	LightSourceClass();
 
+	// The loading constructor (YRpp's noinit_t; 0x5548E0, no caller):
+	// AbstractClass's (0x4101C0) and the four vtables (0x7ED028, 0x7ED00C,
+	// 0x7ED004, 0x7ECFFC), the compiler's part here: nothing a field holds
+	// changes.
+	void ConstructNoInit();
+
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;

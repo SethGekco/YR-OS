@@ -29,6 +29,11 @@ public:
 	// and the pulse leaves Array.
 	~EMPulseClass() override;
 
+	// (?) What the executable's no-init constructor (0x4C53B0) does:
+	// AbstractClass's (0x4101C0), then the four vtable words: nothing.
+	// The C++ object is made by its own constructor first.
+	void ConstructNoInit();
+
 	// Slot 3 (+0x0C), IPersist.
 	long GetClassID(ClassID * id) const override;
 	// Slots 5 and 6 (+0x14, +0x18): AbstractClass's parts and nothing

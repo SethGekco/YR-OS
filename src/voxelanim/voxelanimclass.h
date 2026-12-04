@@ -26,6 +26,11 @@ public:
 	// generates the global (it skipped it while the class did not exist).
 	static DynamicVectorClass<VoxelAnimClass *> Array;
 
+	// (?) 0x749F00, no caller: the first animation of Array deleted
+	// (slot 8) until Array is empty; a null first entry would loop for
+	// ever, as in the executable. Named by behavior.
+	static void DeleteAll();
+
 	// The loading path and the tests: nothing but ObjectClass's
 	// construction. The executable's argument-free constructor, the one
 	// its class factory makes a saved game's animations with, is

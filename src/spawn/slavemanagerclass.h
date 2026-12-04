@@ -238,6 +238,14 @@ public:
 	// three paths (the original calls through null). Named by behavior.
 	void UpdateMiner();
 
+	// (?) Whether the owner finds ore close by: its ScanForTiberium (slot
+	// 206) within SlaveMinerShortScan (leptons over 256, toward zero),
+	// flag 0, answers a cell other than the zero cell (0x6B0260, in the gap
+	// after UpdateMiner's jump table; the ledger has no function there;
+	// UpdateMiner's ScanningAgain case holds the same scan in line). The
+	// owner is not checked for null. Nothing calls it. Named by behavior.
+	bool IsOreNear() const;
+
 	// (?) The slaves put down at home (0x6B04C0), from the last node: an
 	// Unknown node whose HomeCell is not the zero cell and whose cell
 	// centre has an infantry spot (MapClass::PickInfantrySublocation, the

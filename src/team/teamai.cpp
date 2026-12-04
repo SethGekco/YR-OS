@@ -21,14 +21,6 @@
 #include "trigger/tagclass.h"
 #include "types/technotypeclass.h"
 
-namespace {
-
-// (?) The height of a bridge in leptons: four levels, computed by the
-// static initializer 0x6E89F0 from 0xB0E9A8. Named by behavior.
-int & BridgeLeptons = InitialValues::g_b0e99c; // 0xB0E99C
-
-} // namespace
-
 // gamemd 0x6E9140 TeamClass::Update()
 void TeamClass::Update()
 {
@@ -127,7 +119,6 @@ void TeamClass::Update()
 
 	ScriptActionNode node;
 	CurrentScript->GetCurrentAction(&node); // 0x691500
-	int const argument = node.Argument;
 	// The handlers take the step as a copy and whether this is its first
 	// pass; most cases below that do not call one are steps inlined here
 	// (their out-of-line copies are called instead where the bodies are
@@ -148,33 +139,13 @@ void TeamClass::Update()
 		Step_MoveToWaypoint(&node, firstPass); // 0x6EC7D0
 		return;
 	case 4:
-		// Move to a cell: the argument is x + y * 128 (the remainder keeps
-		// its sign, the quotient goes toward zero).
-		if (firstPass) {
-			CellStruct const cell{static_cast<short>(argument % 128), static_cast<short>(argument / 128)};
-			AssignMissionTarget(MapClass::Instance.GetCellAt(cell)); // 0x87F7E8; 0x5657A0
-		}
-		CoordinateMove();
+		Step_MoveToCell(&node, firstPass); // inlined: 0x6EC770
 		return;
 	case 5:
-		// Guard: the timer runs for argument * 15 frames from the first
-		// pass. The argument is also stored over the timer's clock word
-		// (+0x5C), as the executable does.
-		if (firstPass) {
-			GuardAreaTimer.StartTime = Unsorted::CurrentFrame; // +0x58
-			GuardAreaTimer.Clock = argument; // +0x5C
-			GuardAreaTimer.TimeLeft = argument * 15; // +0x60
-		}
-		Regroup(); // the answer dropped
-		if (GuardAreaTimer.GetTimeLeft() != 0) { // 0x426630
-			return;
-		}
-		StepCompleted = true;
+		Step_Guard(&node, firstPass); // inlined: 0x6ED770
 		return;
 	case 6:
-		// Jump to line `argument` (one-based; the script steps on first).
-		CurrentScript->SetMission(argument - 2); // 0x6915A0
-		StepCompleted = true;
+		Step_JumpToLine(&node, firstPass); // inlined: 0x6EDE10
 		return;
 	case 7:
 		Step_PlayerWins(&node, firstPass); // inlined: 0x6EDE40
@@ -192,13 +163,11 @@ void TeamClass::Update()
 		Step_DoMission(&node, firstPass); // 0x6ED7E0
 		return;
 	case 12:
-		ScenarioClass::Instance->SetGlobalVariable(static_cast<unsigned>(argument), true); // 0xA8B230; 0x689670
-		break;
+		Step_SetGlobal(&node, firstPass); // inlined: 0x6EDA90
+		return;
 	case 13:
-		for (FootClass * member = FirstUnit; member != nullptr; member = member->NextTeamMember) {
-			member->PlayIdleAnim(argument); // slot 328
-		}
-		break;
+		Step_IdleAnim(&node, firstPass); // inlined: 0x6EDDC0
+		return;
 	case 14:
 		Step_LoadOntoTransport(&node, firstPass); // 0x6ED200
 		return;
@@ -219,66 +188,41 @@ void TeamClass::Update()
 		Step_Panic(&node, firstPass); // inlined: 0x6EDD60
 		return;
 	case 20:
-		for (FootClass * member = FirstUnit; member != nullptr;) {
-			FootClass * const next = member->NextTeamMember;
-			member->SetOwningHouse(HouseClass::FindByCountryIndex(argument), true); // 0x502D30; slot 245
-			member = next;
-		}
-		break;
+		Step_ChangeHouse(&node, firstPass); // inlined: 0x6ECF50
+		return;
 	case 21:
 		Step_Scatter(&node, firstPass); // inlined: 0x6ECF10
 		return;
 	case 22:
-		// Run for the shroud: a cell found from the spawn cell (the first
-		// member without one).
-		if (firstPass) {
-			AbstractClass * const from = SpawnCell != nullptr ? SpawnCell : FirstUnit;
-			AssignMissionTarget(MapClass::Instance.ShroudedCellNear(from)); // 0x580BC0
-		}
-		CoordinateMove();
+		Step_MoveToShroud(&node, firstPass); // inlined: 0x6EC730
 		return;
 	case 23:
 		Step_PlayerLoses(&node, firstPass); // inlined: 0x6EDE60
 		return;
 	case 24:
-		break;
+		Step_Nothing(&node, firstPass); // inlined: 0x6EDE80
+		return;
 	case 25:
-		VocClass::PlayGlobal(argument, 0x2000, 1.0f, nullptr); // 0x750920 (__fastcall)
-		break;
+		Step_PlaySound(&node, firstPass); // inlined: 0x6EDE90
+		return;
 	case 26:
-		Game::PlayMovieByIndex(argument, -1, 1, 1, 1); // 0x5BF260
-		break;
+		Step_PlayMovie(&node, firstPass); // inlined: 0x6EDEC0
+		return;
 	case 27:
-		ThemeClass::Instance.Queue(argument); // 0xA83D10; 0x720B20
-		break;
+		Step_PlayMusic(&node, firstPass); // inlined: 0x6EDEF0
+		return;
 	case 28:
 		Step_ReduceTiberium(&node, firstPass); // inlined: 0x6EDF10
 		return;
 	case 29:
-		Owner->Production = true; // +0x1EE
-		break;
+		Step_BeginProduction(&node, firstPass); // inlined: 0x6EDF90
+		return;
 	case 30:
-		Owner->AIMode = 4; // +0x250
-		break;
-	case 31: {
-		// Every member on the map takes its own health in damage from
-		// [CombatDamage] C4Warhead, over and over until a pass finds none
-		// (the next member is read after the damage, so a member that
-		// leaves the team ends the pass early). A member the damage
-		// cannot finish keeps this going, as in the executable.
-		bool any = false;
-		do {
-			any = false;
-			for (FootClass * member = FirstUnit; member != nullptr; member = member->NextTeamMember) {
-				if (member->Health > 0 && member->IsAlive && member->IsOnMap && !member->InLimbo) { // +0x6C; +0x90; +0x74; +0x81
-					int damage = member->Health;
-					member->ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, false, nullptr); // slot 91; +0xFA8
-					any = true;
-				}
-			}
-		} while (any);
-		break;
-	}
+		Step_FireSale(&node, firstPass); // inlined: 0x6EDFB0
+		return;
+	case 31:
+		Step_SelfDestruct(&node, firstPass); // inlined: 0x6EDFD0
+		return;
 	case 32:
 		Step_StartLightningStorm(&node, firstPass); // inlined: 0x6EE0A0
 		return;
@@ -286,21 +230,8 @@ void TeamClass::Update()
 		Step_StopLightningStorm(&node, firstPass); // inlined: 0x6EE0E0
 		return;
 	case 34:
-		// The camera moves to the spawn cell (raised by a bridge's height
-		// over a bridge), at speed `argument`. The executable reads the
-		// spawn cell unchecked; without one the camera stays here.
-		if (SpawnCell != nullptr) {
-			CoordStruct coords;
-			SpawnCell->GetCoords(&coords); // slot 18
-			coords.Z = MapClass::Instance.GetZPos(coords); // 0x578080
-			Point2D const where{coords.X, coords.Y};
-			if ((MapClass::Instance.GetTargetCell(where)->Flags & 0x100) != 0 // 0x565730; +0x140
-				|| (MapClass::Instance.GetTargetCell(where)->Flags & 0x400) != 0) {
-				coords.Z += BridgeLeptons;
-			}
-			TacticalClass::Instance->FocusOn(&coords, argument); // 0x887324; 0x6D2420
-		}
-		break;
+		Step_CenterCamera(&node, firstPass); // inlined: 0x6EE100
+		return;
 	case 35:
 		Step_Reshroud(&node, firstPass); // inlined: 0x6EE1B0
 		return;
@@ -308,23 +239,17 @@ void TeamClass::Update()
 		Step_RevealMap(&node, firstPass); // inlined: 0x6EE1D0
 		return;
 	case 37:
-		// The members are taken off the map and destroyed.
-		for (FootClass * member = FirstUnit; member != nullptr;) {
-			FootClass * const next = member->NextTeamMember;
-			member->Limbo(); // slot 53
-			member->UnInit(); // slot 62
-			member = next;
-		}
-		break;
+		Step_DeleteMembers(&node, firstPass); // inlined: 0x6EE050
+		return;
 	case 38:
-		ScenarioClass::Instance->SetGlobalVariable(static_cast<unsigned>(argument), false);
-		break;
+		Step_ClearGlobal(&node, firstPass); // inlined: 0x6EDAC0
+		return;
 	case 39:
-		ScenarioClass::Instance->SetLocalVariable(static_cast<unsigned>(argument), true); // 0x689910
-		break;
+		Step_SetLocal(&node, firstPass); // inlined: 0x6EDAF0
+		return;
 	case 40:
-		ScenarioClass::Instance->SetLocalVariable(static_cast<unsigned>(argument), false);
-		break;
+		Step_ClearLocal(&node, firstPass); // inlined: 0x6EDB20
+		return;
 	case 41:
 		Step_UnPanic(&node, firstPass); // inlined: 0x6EDC70
 		return;
@@ -350,24 +275,17 @@ void TeamClass::Update()
 		Step_Scout(&node, firstPass); // 0x6EE800
 		return;
 	case 49:
-		StepCompleted = true;
-		AchievedGreatSuccess = true; // +0x84
+		Step_GreatSuccess(&node, firstPass); // inlined: 0x6EF450
 		return;
 	case 50:
-		if (!firstPass) {
-			return;
-		}
-		FlashMembers(argument); // inlined: 0x6EF5F0
-		break;
+		Step_FlashMembers(&node, firstPass); // inlined: 0x6EF5C0
+		return;
 	case 51:
 		Step_PlayAnim(&node, firstPass); // 0x6EF610
 		return;
 	case 52:
-		if (!firstPass) {
-			return;
-		}
-		TechnoClass::SetTalkBubble(FirstUnit, argument); // 0x70F120
-		break;
+		Step_TalkBubble(&node, firstPass); // inlined: 0x6EF6D0
+		return;
 	case 53:
 		Step_GatherAtEnemyBase(&node, firstPass); // 0x6EF700
 		return;
@@ -390,31 +308,22 @@ void TeamClass::Update()
 		Step_AttackWaypointBuilding(&node, firstPass); // 0x6ECA70
 		return;
 	case 60:
+		Step_EnterGrinder(&node, firstPass); // inlined: 0x6ECB50
+		return;
 	case 61:
+		Step_EnterTankBunker(&node, firstPass); // inlined: 0x6ECBA0
+		return;
 	case 62:
+		Step_EnterBioReactor(&node, firstPass); // inlined: 0x6ECBF0
+		return;
 	case 63:
+		Step_EnterBattleBunker(&node, firstPass); // inlined: 0x6ECC40
+		return;
 	case 64:
-		// Members that head for a grinder, a tank bunker, a bio reactor, a
-		// battle bunker or a structure to garrison leave the team.
-		for (FootClass * member = FirstUnit; member != nullptr;) {
-			FootClass * const next = member->NextTeamMember;
-			bool entered = false;
-			switch (node.Action) {
-			case 60: entered = member->EnterGrinder(); break;       // slot 207
-			case 61: entered = member->EnterTankBunker(); break;    // slot 209
-			case 62: entered = member->EnterBioReactor(); break;    // slot 208
-			case 63: entered = member->EnterBattleBunker(); break;  // slot 210
-			default: entered = member->GarrisonStructure(); break;  // slot 211
-			}
-			if (entered) {
-				LiberateMember(member, -1, true); // 0x6EA870
-			}
-			member = next;
-		}
-		break;
+		Step_GarrisonStructure(&node, firstPass); // inlined: 0x6ECC90
+		return;
 	default:
 		// Above 64: nothing.
 		return;
 	}
-	StepCompleted = true;
 }

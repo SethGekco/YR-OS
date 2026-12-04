@@ -47,6 +47,25 @@ int MPTeam::AddToList(void * window)
 	return item;
 }
 
+// gamemd 0x5D8CE0 MPTeam::Count_Players() const (?)
+int MPTeam::Count_Players() const
+{
+	int const count = NodeNameType::Array.Count; // 0xA8DA84, read once
+	int players = 0;
+	for (int i = 0; i < count; ++i) {
+		if (NodeNameType::Array.Items[i]->SpectatorFlag == static_cast<unsigned>(Index)) { // +0x6B against +0x08
+			++players;
+		}
+	}
+	return players;
+}
+
+// gamemd 0x5C1010 MPCombatTeam::MPCombatTeam(wchar_t**, int) (?)
+MPCombatTeam::MPCombatTeam(WideWstring const & title, int index)
+	: MPTeam(title, index)
+{
+}
+
 // The block is new'ed first and the title made only when there is one;
 // the title's temporary goes after the constructor has copied it.
 // gamemd 0x5C1030 MPCombatTeam::Create(int) (?)
@@ -95,6 +114,7 @@ bool MPSiegeDefenderTeam::IsTeamIncluded(int index)
 }
 
 // gamemd 0x5CAF10 MPSiegeDefenderTeam::~MPSiegeDefenderTeam()
+// gamemd 0x5CAE60 MPSiegeDefenderTeam::~MPSiegeDefenderTeam()
 MPSiegeDefenderTeam::~MPSiegeDefenderTeam()
 {
 }
@@ -106,6 +126,7 @@ MPSiegeAttackerTeam::MPSiegeAttackerTeam()
 }
 
 // gamemd 0x5CAF40 MPSiegeAttackerTeam::~MPSiegeAttackerTeam()
+// gamemd 0x5CAF00 MPSiegeAttackerTeam::~MPSiegeAttackerTeam()
 MPSiegeAttackerTeam::~MPSiegeAttackerTeam()
 {
 }

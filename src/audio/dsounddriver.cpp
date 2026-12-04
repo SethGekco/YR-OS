@@ -410,8 +410,8 @@ int DirectSoundDriver::CopyDecode(DirectSoundChannelTag *, void * out, int * out
 	return 1;
 }
 
-// AdpcmDecode: 0x409DE0, a decoder the set-up points +0x70 at; the ledger
-// does not list it (from the disassembly).
+// gamemd 0x409DE0 DirectSoundDriver::AdpcmDecode(DirectSoundChannelTag *, void *, int *, void const *, int *) (?)
+// A decoder the set-up points +0x70 at (from the disassembly).
 int DirectSoundDriver::AdpcmDecode(DirectSoundChannelTag * state, void * out, int * outSize, void const * in,
 	int * inSize)
 {
@@ -533,8 +533,8 @@ int DirectSoundDriver::AdpcmDecode(DirectSoundChannelTag * state, void * out, in
 	return 1;
 }
 
-// AdpcmDecodeBlock: 0x40AA70, the block decoder the set-up points +0xB0
-// at; the ledger does not list it (from the disassembly).
+// gamemd 0x40AA70 DirectSoundDriver::AdpcmDecodeBlock(DirectSoundChannelTag *) (?)
+// The block decoder the set-up points +0xB0 at (from the disassembly).
 int DirectSoundDriver::AdpcmDecodeBlock(DirectSoundChannelTag * state)
 {
 	int length = state->BlockSize - state->BlockLeft; // +0x80 less +0x84

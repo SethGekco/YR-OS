@@ -35,10 +35,19 @@ public:
 	// that nothing in the executable calls. Named by behavior.
 	static int FindOrAllocateIndex(char const * name);
 
+	// (?) The ID of the warhead type at `index`; null for -1 or an index
+	// not below the count (unsigned). No caller in the executable.
+	static char const * NameOf(int index);
+
 	// The type named `name` (case ignored, _stricmp against each ID in
 	// Array order), or null; nothing is made. A __fastcall (the name in
 	// ECX).
 	static WarheadTypeClass * Find(char const * name);
+
+	// (?) 0x75CE80: one Verses piece, the copy of what ReadINI does in
+	// line: a piece with a '%' is its atoi times 0.01 (chopped), any other
+	// its atof. A __fastcall static (the text in ECX). No caller.
+	static double ReadVerse(char const * piece);
 
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x75E4F0 WarheadTypeClass::Size() const
@@ -83,6 +92,13 @@ public:
 	// type leaves Array and the invalid-type notification list, then the
 	// member lists and AbstractTypeClass's part go.
 	~WarheadTypeClass() override;
+
+	// (?) The loading constructor's body (0x75D1B0, YRpp's noinit_t; Load
+	// has it in line): AbstractTypeClass's (0x410960), AnimList made
+	// empty (TypeList's constructor in line: no storage, increment 10),
+	// the two debris lists' vtable words only (their image kept), then the
+	// four vtable words (the language's). Named by behavior.
+	void ConstructNoInit();
 
 	// Slot 25 (+0x64): the type's own INI section, the fields the
 	// defaults: false without the section (the INI's section cache is reset

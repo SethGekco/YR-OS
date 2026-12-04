@@ -79,8 +79,8 @@ private:
 	// separate function as well as inlined into the callers above).
 	static NodeElement * Search_Sorted(NodeElement * table, int count, int id);
 
-	// qsort's comparator (0x52B6A0 / 0x52B720, not ledger functions): the
-	// signed difference of the ids reduced to -1, 0, 1.
+	// qsort's comparator (the INI's are 0x52B6A0 and 0x52B720): the ids
+	// compared, -1, 0 or 1.
 	static int Compare(void const * left, void const * right);
 };
 
@@ -317,6 +317,18 @@ typename IndexClass<T>::NodeElement * IndexClass<T>::Search_Sorted(NodeElement *
 	return nullptr;
 }
 
+// gamemd 0x41C610 IndexClass<T>::Compare(void const *, void const *) (?)
+// gamemd 0x48BC20 IndexClass<T>::Compare(void const *, void const *) (?)
+// gamemd 0x4D2ED0 IndexClass<T>::Compare(void const *, void const *) (?)
+// gamemd 0x52B6A0 IndexClass<T>::Compare(void const *, void const *) (?)
+// gamemd 0x52B720 IndexClass<T>::Compare(void const *, void const *) (?)
+// gamemd 0x5AD9C0 IndexClass<T>::Compare(void const *, void const *) (?)
+// gamemd 0x710860 IndexClass<T>::Compare(void const *, void const *) (?)
+// The qsort comparators of the copies (TargetIndex's 0x41C610, the hot
+// keys' 0x48BC20, the fogged objects' 0x4D2ED0, the INI's entry index
+// 0x52B6A0 and section index 0x52B720, the generator's region index
+// 0x5AD9C0, the voxel caches' 0x710860, the same instructions):
+// 0 for equal ids, else -1 below and 1 above (setge, dec, and -2, inc).
 template<class T>
 int IndexClass<T>::Compare(void const * left, void const * right)
 {

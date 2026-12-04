@@ -68,3 +68,9 @@ unsigned char * Build_Remap_Fading_Tables(BytePalette const & palette, RemapFade
 	}
 	return buffer;
 }
+
+// gamemd 0x4C38D0 Remap_Fading_Tables_Size(int) (?)
+int Remap_Fading_Tables_Size(int count)
+{
+	return (count + 1) << 8; // lea, shl
+}

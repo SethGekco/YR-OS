@@ -78,4 +78,16 @@ int Encode(unsigned char const * source, unsigned char * dest, int count);
 // counted when `dest` is null.
 int EncodeLine(unsigned char const * source, unsigned char * dest, int count);
 
+// (?) The unpacking (0x6615D0; a thiscall whose `this` is not read;
+// nothing calls it): `count` packed bytes of `source` into `dest`, a
+// nonzero byte copied, a zero followed by n written as n zero bytes (none
+// for n = 0); the bytes written are answered. Quirk kept: a zero as the
+// last packed byte still reads its length byte, one past `count`.
+int Decode(unsigned char const * source, unsigned char * dest, int count);
+
+// (?) One cached row unpacked (0x661640; likewise): the 16-bit length at
+// `source` (the packed bytes plus its own two) then the packed bytes, as
+// Decode; the bytes written are answered.
+int DecodeLine(unsigned char const * source, unsigned char * dest);
+
 } // namespace ZeroRun

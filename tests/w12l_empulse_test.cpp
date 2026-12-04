@@ -1,6 +1,7 @@
 // VERIFIES 0x4C52B0
 // VERIFIES 0x4C5370
 // VERIFIES 0x4C5AC0
+// VERIFIES 0x4C53E0 (EMPulseClass::~EMPulseClass, the plain destructor: the same body)
 // VERIFIES 0x4C59F0
 // VERIFIES 0x4C5AB0
 // VERIFIES 0x4C5AA0

@@ -125,6 +125,37 @@ public:
 	int GetWidth() const;
 	int GetHeight() const;
 
+	// (?) No caller (0x759790): the movie's palette (+0x204) made the
+	// screen's (Set_Palette, a jump with the palette in ECX).
+	void ApplyPalette();
+
+	// (?) No caller (0x759810): the open movie's header version (the
+	// handle's first word), -1 without a handle.
+	int GetVersion() const;
+
+	// (?) No caller (0x759F90, 0x759FA0): the player's Lock and Unlock
+	// callbacks run (jumps through +0x540 and +0x544).
+	void * LockBuffer();
+	void UnlockBuffer();
+
+	// (?) No caller (0x759670): a stream handler over the stream buffer
+	// ReadChunk fills (VQAStreamHandler's commands): 1 .. 4 answer 0; 5
+	// copies `size` bytes at StreamRead into `buffer` and moves StreamRead
+	// on (1, nothing copied, when that passes StreamSize); 7 seeks
+	// StreamRead by `size` from `buffer` (0 the start, 1 the current
+	// place, 2 the end: StreamSize - size - 1; 0, another mode 1); 6 and
+	// the rest answer 1. Its trampoline BufferStream (0x75A2D0, a
+	// __fastcall: the handle in ECX, the command in EDX) is the handler
+	// nothing installs.
+	int BufferHandler(int command, void * buffer, int size);
+	static int BufferStream(VQAHandle * handle, int command, void * buffer, int size);
+
+	// (?) No caller (0x759200): one Windows message handled: the pump's
+	// count goes up, and when one waits (Peek_Message, not removed) it is
+	// taken (Get_Message), translated and dispatched. False when that
+	// message was WM_QUIT (left undispatched), else true.
+	static bool PumpMessage();
+
 	// (?) The stream handler for a file on disk (VQAStreamHandler's
 	// commands): 3 opens `buffer` (the name), 4 closes, 5 reads `size`
 	// bytes (1 when fewer came), 7 seeks to `size` from `buffer` (the seek
@@ -138,8 +169,8 @@ public:
 	// movie in it.
 	int MixHandler(int command, void * buffer, int size);
 
-	// Not ledger functions: the handlers the configuration is given
-	// (__cdecl; the VQAClass is the handle's UserData).
+	// The handlers the configuration is given (__cdecl; the VQAClass is
+	// the handle's UserData). Only Memory (0x75A2F0) is a ledger function.
 	static int FileStream(VQAHandle * handle, int command, void * buffer, int size);  // 0x75A100
 	static int MixStream(VQAHandle * handle, int command, void * buffer, int size);   // 0x75A2B0
 	static void * Memory(VQAHandle * handle, int command, void * block, int size);    // 0x75A2F0
@@ -150,8 +181,11 @@ public:
 	static void ClearOptions();
 	// (?) Option `option` is set.
 	static void SetOption(int option);
-	// Not a ledger function (0x75A7F0): option `option` is cleared.
+	// (?) Option `option` is cleared (0x75A7F0, no caller).
 	static void ClearOption(int option);
+	// (?) Option `option` flipped (0x75A830, no caller): true when it is
+	// set now.
+	static bool ToggleOption(int option);
 	// (?) Whether option `option` is set.
 	static bool Option(int option);
 	static unsigned char Options[3]; // 0xB45BA8

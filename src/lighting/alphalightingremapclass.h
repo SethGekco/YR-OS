@@ -36,6 +36,9 @@ public:
 	{
 		// (?) Answers the object and does nothing else.
 		Allocator();
+		// (?) The empty destructor (0x420130) the exit routine 0x40AD80
+		// runs on TheAllocator.
+		~Allocator();
 	};
 	// (?) Made at start-up by the initializer 0x40AD60, which registers
 	// the empty destructor 0x420130 (through 0x40AD80) with atexit.

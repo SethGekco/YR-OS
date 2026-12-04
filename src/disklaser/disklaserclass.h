@@ -27,6 +27,11 @@ public:
 	// Leaves Array (the search and removal inlined).
 	~DiskLaserClass() override;
 
+	// (?) What the executable's no-init constructor (0x4A7AD0) does:
+	// AbstractClass's (0x4101C0), then the four vtable words: nothing.
+	// The C++ object is made by its own constructor first.
+	void ConstructNoInit();
+
 	// Slots 5 and 6 (+0x14, +0x18), IPersistStream: the address and the
 	// 0x40-byte image (AbstractClass::Internal_Load / Internal_Save),
 	// answered as they answer; after a load the firer, the target and the

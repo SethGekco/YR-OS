@@ -15,6 +15,12 @@ namespace GDlgSupp {
 
 // (?) The control id of column E in player row `row` (0..7), -1 otherwise.
 int ControlEId(int row);
+// (?) The player row whose column E control has `id`, -1 for none.
+int RowOfControlE(int id);
+
+// (?) The ping picture control of player row `row`: 0x754 + row for
+// 0..7, -1 otherwise (in line in ShowPing).
+int PingId(int row);
 
 // (?) The control id of column A in player row `row` (0..7), -1 otherwise.
 int ControlAId(int row);
@@ -89,6 +95,17 @@ void InitColorChoices();
 // (?) Whether colour choice `index` is held by a player row.
 bool ColorTaken(int index);
 
+// (?) The colour choice held by the row the column B control `id`
+// belongs to (RowOfControlB in line): the first whose Owner is that row,
+// -1 for none. Quirk kept: a control of no row (-1) finds the first free
+// colour (a free choice's Owner is -1).
+int RowColorChoice(int id);
+
+// (?) The STT: tooltip text of colour `color`: -2 STT:PlayerColorRandom,
+// 0 Gold, 1 Red, 2 Blue, 3 Green, 4 STT:PlayerColorObserver; null for any
+// other.
+WideChar const * ColorTip(int color);
+
 // (?) Fills the colour combo of the row the control belongs to (column
 // B): GUI:RandomAsSymbols (data -2, colour -1), then each of the first
 // eight colours that is free or the row's own, as the text "ab" (0x822B78,
@@ -117,6 +134,14 @@ void ResetStartChoices(int open);
 
 // (?) Whether start position choice `index` is held by a player row.
 bool StartTaken(int index);
+
+// (?) The start position choice held by the row the column C control
+// `id` belongs to (RowOfControlC in line), as RowColorChoice.
+int RowStartChoice(int id);
+
+// (?) Whether team choice `index` is held by a player row (unchecked
+// index).
+bool TeamTaken(int index);
 
 // (?) Fills the start position combo of the row the control belongs to
 // (column C): GUI:RandomAsSymbols (data -2), then each of the first eight
@@ -156,6 +181,11 @@ int SelectedTeam(void * dialog, int id, int index);
 // OwnerDraw::SetStaticPCX unless GetDlgItem answered -1 (a null window is
 // passed on). A __fastcall with `ping` on the stack.
 void ShowPing(void * dialog, int row, int ping);
+
+// (?) The ping picture for `ping` (in line in ShowPing): pingg.pcx for 0,
+// pingy.pcx for 1, pingr.pcx for 2 (the names through the pointers at
+// 0x844B18, PCX::GetSurface), null otherwise.
+BSurface * PingPicture(int ping);
 
 // (?) The flag picture of side `side` (PCX::GetSurface): rani.pcx for -2
 // (random), obsi.pcx for -3 (observer), usai, japi, frai, geri, gbri,

@@ -893,9 +893,15 @@ bool INIClass::WriteUnicodeString(Wstring & section, Wstring & key, WideWstring 
 	return WriteUnicodeString(section.PeekBuffer(), key.PeekBuffer(), text.PeekBuffer());
 }
 
-// gamemd 0x5271E0 INIClass::WriteTextBlock(const char *, const char *) (?)
+// gamemd 0x5271C0 INIClass::WriteTextBlock(const char *, const char *) (?)
 bool INIClass::WriteTextBlock(char const * section, char const * text)
 {
+	// The entry is the `sub esp, 0xA4` at 0x5271C0 (an earlier seed began
+	// at 0x5271E0, the `push ebx` after this early return): a null section
+	// writes nothing and answers false.
+	if (section == nullptr) {
+		return false;
+	}
 	Clear(section, nullptr);
 	if (text == nullptr) {
 		return true;
@@ -1344,4 +1350,365 @@ int INIClass::ReadString(Wstring & section, Wstring & key, Wstring & defaultValu
 	Wstring copy(buffer);
 	std::swap(result.Buffer, copy.Buffer);
 	return length;
+}
+
+// --- Wave 25b (middle range): the readers and writers found between the
+// functions. ---------------------------------------------------------------
+
+#include "platform/serverregistration.h"
+#include "runtime/pkey.h"
+#include "text/stringtable.h"
+
+// gamemd 0x526950 INIClass::Section_Count() const (?)
+int INIClass::Section_Count() const
+{
+	return SectionIndex.IndexCount; // +0x2C
+}
+
+// gamemd 0x52A4D0 INIClass::INISection::Find_Entry(char const *) (?)
+INIClass::INIEntry * INIClass::INISection::Find_Entry(char const * key)
+{
+	if (key == nullptr) {
+		return nullptr;
+	}
+	// Is_Present and the fetch in line: the table qsorted (0x7C8B48 with
+	// the comparator 0x52B6A0) when not sorted, the archive tested, then
+	// the binary search (0x52B6D0); the fetch answers the index's null
+	// default (0xB78830) for an id not there.
+	int const id = NameId(key);
+	if (EntryIndex.Count() == 0 || !EntryIndex.Is_Present(id)) {
+		return nullptr;
+	}
+	return EntryIndex[id];
+}
+
+// gamemd 0x5272B0 INIClass::ReadTextBlock(const char *, char *, size_t) (?)
+int INIClass::ReadTextBlock(char const * section, char * buffer, std::size_t size)
+{
+	int left = static_cast<int>(size); // compared as a signed number
+	if (left < 1) {
+		return 0;
+	}
+	*buffer = '\0';
+	if (left < 2) {
+		return 0;
+	}
+	// GetKeyCount in line (the section by its CRC, not through the cache).
+	int const count = GetKeyCount(section);
+	int total = 0;
+	if (count <= 0) {
+		return 0;
+	}
+	int index = 0;
+	do {
+		if (index > 0) {
+			*buffer++ = ' ';
+			--left;
+			++total;
+		}
+		// GetKeyName and ReadString (default "") in line, over what is
+		// left of the buffer.
+		char const * const key = GetKeyName(section, index);
+		ReadString(section, key, "", buffer, static_cast<std::size_t>(left));
+		int const length = static_cast<int>(std::strlen(buffer));
+		left -= length;
+		total += length;
+		buffer += length;
+	} while (left > 1 && ++index < count);
+	return total;
+}
+
+// gamemd 0x527B90 INIClass::WriteClassID(const char *, const char *, CLSID const *) (?)
+bool INIClass::WriteClassID(char const * section, char const * key, ClassID const * id)
+{
+	// StringFromCLSID (0x7E15EC) makes the text, WideCharToMultiByte
+	// (0x7E124C, the ANSI code page) narrows it into 128 characters
+	// (GetLastError, 0x7E1200, asked on failure and dropped), and the
+	// executable frees the text with SysFreeString (OLEAUT32 ordinal 6,
+	// 0x7E1364), not CoTaskMemFree. The text is computed here.
+	WideChar wide[40];
+	char text[0x80];
+	text[0] = '\0';
+	int const units = Platform::String_From_GUID(*id, wide, 40);
+	for (int i = 0; i < units && i < static_cast<int>(sizeof(text)); ++i) {
+		text[i] = static_cast<char>(wide[i]);
+	}
+	return WriteString(section, key, text); // 0x528660
+}
+
+// gamemd 0x527C60 INIClass::Write4Integers(Wstring &, Wstring &, int *) (?)
+bool INIClass::Write4Integers(Wstring & section, Wstring & key, int const * values)
+{
+	// The two names through 0x7B5440 (PeekBuffer), then the char body in
+	// line.
+	return Write4Integers(section.PeekBuffer(), key.PeekBuffer(), values);
+}
+
+// gamemd 0x528170 INIClass::WriteHex(const char *, const char *, int) (?)
+bool INIClass::WriteHex(char const * section, char const * key, int value)
+{
+	char buffer[512];
+	std::snprintf(buffer, sizeof(buffer), "%X", value); // 0x825BD0
+	return WriteString(section, key, buffer);
+}
+
+// gamemd 0x5281C0 INIClass::WriteHex(Wstring &, Wstring &, int) (?)
+bool INIClass::WriteHex(Wstring & section, Wstring & key, int value)
+{
+	return WriteHex(section.PeekBuffer(), key.PeekBuffer(), value);
+}
+
+// gamemd 0x528220 INIClass::ReadHex(const char *, const char *, int) (?)
+int INIClass::ReadHex(char const * section, char const * key, int defaultValue)
+{
+	if (section == nullptr || key == nullptr) {
+		return defaultValue;
+	}
+	INISection * const found = FindSection(section); // through the cache
+	if (found == nullptr) {
+		return defaultValue;
+	}
+	INIEntry * const entry = FindEntry(found, key);
+	if (entry == nullptr || entry->Value == nullptr) { // +0x10
+		return defaultValue;
+	}
+	// sscanf (0x7CA530) with "%x" (0x825BD4) over the default.
+	std::sscanf(entry->Value, "%x", reinterpret_cast<unsigned *>(&defaultValue));
+	return defaultValue;
+}
+
+// gamemd 0x528600 INIClass::WriteDouble(Wstring &, Wstring &, double) (?)
+bool INIClass::WriteDouble(Wstring & section, Wstring & key, double value)
+{
+	return WriteDouble(section.PeekBuffer(), key.PeekBuffer(), value);
+}
+
+// gamemd 0x529350 INIClass::ReadStringtableEntry(const char *, const char *, wchar_t *, const char *, size_t) (?)
+int INIClass::ReadStringtableEntry(char const * section, char const * key, WideChar * buffer,
+	char const * defaultLabel, std::size_t size)
+{
+	// The label; the executable leaves it uninitialized when a name is
+	// null and looks that garbage up (or the default, when it happens to
+	// start with a 0). Empty here, so the default is taken.
+	char label[1024];
+	label[0] = '\0';
+	if (section != nullptr && key != nullptr) {
+		INISection * const found = FindSection(section);
+		if (found != nullptr) {
+			INIEntry * const entry = FindEntry(found, key);
+			if (entry != nullptr && entry->Value != nullptr) {
+				std::strncpy(label, entry->Value, sizeof(label));
+				label[sizeof(label) - 1] = '\0';
+				strtrim(label); // 0x727CF0
+			}
+		}
+	}
+	// The debug print's file and line ride along: 1872 for the default,
+	// 1874 for the label read.
+	WideChar const * const text = label[0] == '\0'
+		? StringTable::LoadString(defaultLabel, nullptr, "D:\\ra2mdpost\\Ini.CPP", 0x750)
+		: StringTable::LoadString(label, nullptr, "D:\\ra2mdpost\\Ini.CPP", 0x752); // 0x734E60
+	// wcsncpy (0x7CA422), the last unit forced to 0 (one before the buffer
+	// with a size of zero: dropped), then wcslen (0x7CA405).
+	std::size_t i = 0;
+	for (; i < size && text[i] != 0; ++i) {
+		buffer[i] = text[i];
+	}
+	for (; i < size; ++i) {
+		buffer[i] = 0;
+	}
+	if (size != 0) {
+		buffer[size - 1] = 0;
+	}
+	int length = 0;
+	while (buffer[length] != 0) {
+		++length;
+	}
+	return length;
+}
+
+// gamemd 0x529BF0 INIClass::WritePoint3D(const char *, const char *, CoordStruct *) (?)
+bool INIClass::WritePoint3D(char const * section, char const * key, CoordStruct const * value)
+{
+	char buffer[56];
+	std::snprintf(buffer, sizeof(buffer), "%d,%d,%d", value->X, value->Y, value->Z); // 0x8189B0
+	return WriteString(section, key, buffer);
+}
+
+// gamemd 0x529C40 INIClass::WritePoint3D(Wstring &, Wstring &, CoordStruct *) (?)
+bool INIClass::WritePoint3D(Wstring & section, Wstring & key, CoordStruct const * value)
+{
+	return WritePoint3D(section.PeekBuffer(), key.PeekBuffer(), value);
+}
+
+// gamemd 0x529E70 INIClass::ReadPoint3D(CoordStruct &, Wstring &, Wstring &, CoordStruct &) (?)
+CoordStruct & INIClass::ReadPoint3D(CoordStruct & result, Wstring & section, Wstring & key, CoordStruct & defaultValue)
+{
+	// As the char form, but the scan's slots hold other words before it:
+	// X the value's address, Y the default's address and Z an
+	// uninitialized stack word (0 here), so a short text leaves those.
+	char const * const keyName = key.PeekBuffer();
+	char const * const sectionName = section.PeekBuffer();
+	char const * value = ""; // 0x889F64
+	if (sectionName != nullptr && keyName != nullptr) {
+		INISection * const found = FindSection(sectionName);
+		if (found != nullptr) {
+			INIEntry * const entry = FindEntry(found, keyName);
+			if (entry != nullptr && entry->Value != nullptr) {
+				value = entry->Value;
+			}
+		}
+		if (value != nullptr) {
+			char buffer[64];
+			std::strncpy(buffer, value, sizeof(buffer));
+			buffer[sizeof(buffer) - 1] = '\0';
+			strtrim(buffer);
+			if (*buffer != '\0') {
+				int x = static_cast<int>(reinterpret_cast<std::uintptr_t>(value));
+				int y = static_cast<int>(reinterpret_cast<std::uintptr_t>(&defaultValue));
+				int z = 0;
+				std::sscanf(buffer, "%d,%d,%d", &x, &y, &z);
+				result.X = x;
+				result.Y = y;
+				result.Z = z;
+				return result;
+			}
+		}
+	}
+	result = defaultValue;
+	return result;
+}
+
+namespace {
+
+// A word's bits as the float slot sscanf would have left them.
+float Float_Bits(std::uintptr_t word)
+{
+	unsigned const bits = static_cast<unsigned>(word);
+	float value;
+	std::memcpy(&value, &bits, sizeof(value));
+	return value;
+}
+
+} // namespace
+
+// gamemd 0x52A040 INIClass::WriteFloatPoint3D(const char *, const char *, float *) (?)
+bool INIClass::WriteFloatPoint3D(char const * section, char const * key, float const * value)
+{
+	char buffer[56];
+	std::snprintf(buffer, sizeof(buffer), "%f,%f,%f", static_cast<double>(value[0]), static_cast<double>(value[1]),
+		static_cast<double>(value[2])); // 0x825BFC
+	return WriteString(section, key, buffer);
+}
+
+// gamemd 0x52A0A0 INIClass::WriteFloatPoint3D(Wstring &, Wstring &, float *) (?)
+bool INIClass::WriteFloatPoint3D(Wstring & section, Wstring & key, float const * value)
+{
+	return WriteFloatPoint3D(section.PeekBuffer(), key.PeekBuffer(), value);
+}
+
+// gamemd 0x52A110 INIClass::ReadFloatPoint3D(float *, const char *, const char *, float *) (?)
+float * INIClass::ReadFloatPoint3D(float * result, char const * section, char const * key, float const * defaultValue)
+{
+	// The scan's slots are the argument words: X the key's CRC, Y the
+	// section's pointer (cached) or CRC, Z the default's address; a short
+	// text leaves their bits as floats.
+	if (section != nullptr && key != nullptr) {
+		std::uintptr_t ySlot = reinterpret_cast<std::uintptr_t>(section);
+		INISection * found;
+		if (section == CurrentSectionName) {
+			found = CurrentSection;
+		} else {
+			ySlot = static_cast<unsigned>(NameId(section));
+			found = FindSection(section);
+		}
+		char const * value = ""; // 0x889F64
+		if (found != nullptr) {
+			INIEntry * const entry = FindEntry(found, key);
+			if (entry != nullptr && entry->Value != nullptr) {
+				value = entry->Value;
+			}
+		}
+		char buffer[64];
+		std::strncpy(buffer, value, sizeof(buffer));
+		buffer[sizeof(buffer) - 1] = '\0';
+		strtrim(buffer);
+		if (*buffer != '\0') {
+			float x = Float_Bits(static_cast<unsigned>(NameId(key)));
+			float y = Float_Bits(ySlot);
+			float z = Float_Bits(reinterpret_cast<std::uintptr_t>(defaultValue));
+			std::sscanf(buffer, "%f,%f,%f", &x, &y, &z);
+			result[0] = x;
+			result[1] = y;
+			result[2] = z;
+			return result;
+		}
+	}
+	result[0] = defaultValue[0];
+	result[1] = defaultValue[1];
+	result[2] = defaultValue[2];
+	return result;
+}
+
+// gamemd 0x52A2F0 INIClass::ReadFloatPoint3D(float *, Wstring &, Wstring &, float *) (?)
+float * INIClass::ReadFloatPoint3D(float * result, Wstring & section, Wstring & key, float const * defaultValue)
+{
+	// As ReadPoint3D's Wstring form: X the value's address, Y the default's
+	// address, Z an uninitialized stack word (0 here).
+	char const * const keyName = key.PeekBuffer();
+	char const * const sectionName = section.PeekBuffer();
+	char const * value = ""; // 0x889F64
+	if (sectionName != nullptr && keyName != nullptr) {
+		INISection * const found = FindSection(sectionName);
+		if (found != nullptr) {
+			INIEntry * const entry = FindEntry(found, keyName);
+			if (entry != nullptr && entry->Value != nullptr) {
+				value = entry->Value;
+			}
+		}
+		if (value != nullptr) {
+			char buffer[64];
+			std::strncpy(buffer, value, sizeof(buffer));
+			buffer[sizeof(buffer) - 1] = '\0';
+			strtrim(buffer);
+			if (*buffer != '\0') {
+				float x = Float_Bits(reinterpret_cast<std::uintptr_t>(value));
+				float y = Float_Bits(reinterpret_cast<std::uintptr_t>(defaultValue));
+				float z = 0.0f;
+				std::sscanf(buffer, "%f,%f,%f", &x, &y, &z);
+				result[0] = x;
+				result[1] = y;
+				result[2] = z;
+				return result;
+			}
+		}
+	}
+	result[0] = defaultValue[0];
+	result[1] = defaultValue[1];
+	result[2] = defaultValue[2];
+	return result;
+}
+
+// gamemd 0x52A610 INIClass::PutPKey(PKey const &) (?)
+bool INIClass::PutPKey(PKey const & key)
+{
+	unsigned char buffer[0x200];
+	int length = key.EncodeModulus(buffer);     // 0x631FC0
+	WriteUUBlock("PublicKey", buffer, length);  // 0x526E80; 0x825C14
+	length = key.EncodeExponent(buffer);        // 0x631FE0
+	WriteUUBlock("PrivateKey", buffer, length); // 0x825C08
+	return true;
+}
+
+// gamemd 0x52AAC0 INIClass::Is_Section_Line(char const *) (?)
+bool INIClass::Is_Section_Line(char const * line)
+{
+	// `line` in ECX (a __fastcall).
+	if (line == nullptr) {
+		return false;
+	}
+	while (*line != '\0' && static_cast<unsigned char>(*line) <= ' ') {
+		++line;
+	}
+	return *line == '[' && std::strchr(line, ']') != nullptr; // 0x7CAF30
 }

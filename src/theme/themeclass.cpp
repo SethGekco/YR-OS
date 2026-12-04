@@ -250,6 +250,7 @@ ThemeClass::~ThemeClass()
 }
 
 // gamemd 0x4E7E30 ThemeClass::Instance initializer (?)
+// gamemd 0x4E7E50 ThemeClass::Instance exit routine (?)
 ThemeClass ThemeClass::Instance{}; // 0xA83D10
 
 #include "audio/audioidxdata.h"

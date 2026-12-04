@@ -425,7 +425,7 @@ void Audio::StartClock()
 	Game::AudioGetTimeCallback = &MillisecondClock; // 0x4093F0
 }
 
-// The label 0x4093C0 (no ledger entry; see the header).
+// gamemd 0x4093C0 Audio::PerformanceClock() (?)
 unsigned long long Audio::PerformanceClock()
 {
 	long long count = 0;
@@ -441,4 +441,22 @@ unsigned long long Audio::PerformanceClock()
 		}
 	}
 	return static_cast<unsigned long long>(count / ClockCountsPerMs); // 0x7C92D0, signed
+}
+
+// gamemd 0x4031B0 AudioDeviceTag::SetFormat(AudioSampleData const *) (?)
+void AudioDeviceTag::SetFormat(AudioSampleData const * format)
+{
+	Format = *format; // +0x44, unchecked
+}
+
+// gamemd 0x403490 AudioDeviceTag::GetMostChannels() const (?)
+int AudioDeviceTag::GetMostChannels() const
+{
+	return unknown_F4; // +0xF4
+}
+
+// gamemd 0x4034A0 AudioDeviceTag::GetChannelCount() const (?)
+int AudioDeviceTag::GetChannelCount() const
+{
+	return ChannelCount; // +0xF0
 }

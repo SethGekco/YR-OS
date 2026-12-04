@@ -205,6 +205,7 @@ void TacticalClass::ScrollBy(int direction, int distance)
 {
 	// A function-local table in the original (0xB0CE38, filled on the
 	// first call under the guard bit at 0xB0CDE0), the same every time.
+	// gamemd 0x6D8630 TacticalClass::ScrollBy steps exit routine (?)
 	static Point2D const steps[8] = {
 		{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1},
 	};

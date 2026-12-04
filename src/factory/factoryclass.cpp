@@ -309,6 +309,7 @@ FactoryClass::FactoryClass()
 	PointerExpiredNotification::NotifyInvalidObject.Array.AddItem(this); // 0xB0F720
 }
 
+// gamemd 0x4C9A10 FactoryClass::~FactoryClass()
 // gamemd 0x4CA770 FactoryClass::~FactoryClass() (deleting)
 FactoryClass::~FactoryClass()
 {

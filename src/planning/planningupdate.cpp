@@ -93,11 +93,8 @@ bool AimsAtObject(EventClass const & event)
 	return target != nullptr && TargetObject(*target) != nullptr;
 }
 
-// One of the planning mode's lines, shown for 480 frames.
-void Tell(char const * label)
-{
-	PrintMessage(StringTable::LoadString(label, nullptr, "D:\\ra2mdpost\\PlanMgr.cpp", 0xCA1), 0x1E0); // 0x734E60, 0x730A90
-}
+// The planning mode's lines go through Planning::Tell (0x63A210,
+// planningaccessors.cpp), which the executable calls by address.
 
 } // namespace
 

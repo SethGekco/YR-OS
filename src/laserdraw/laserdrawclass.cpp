@@ -12,6 +12,7 @@
 #include "tactical/tacticalclass.h"
 
 // gamemd 0x54FDC0 LaserDrawClass::Array initializer (?)
+// gamemd 0x54FE00 LaserDrawClass::Array exit routine (?)
 DynamicVectorClass<LaserDrawClass *> LaserDrawClass::Array; // 0xABC878
 
 // gamemd 0x54FE60 LaserDrawClass::LaserDrawClass(CoordStruct, CoordStruct, int, BYTE, ColorStruct, ColorStruct, ColorStruct, int, bool, bool, float, float)
@@ -112,6 +113,26 @@ void LaserDrawClass::DeleteAll()
 	}
 }
 
+// gamemd 0x550080 LaserDrawClass::Update() (?)
+void LaserDrawClass::Update()
+{
+	StageClass & progress = Progress;
+	if (progress.Timer.GetTimeLeft() == 0 && progress.Rate != 0) { // +0x08, +0x14
+		progress.HasChanged = true; // +0x04
+		progress.Value += progress.Step; // +0x18
+		// The timer's clock word gets a stack word; left alone here.
+		progress.Timer.Start(progress.Rate);
+	} else {
+		progress.HasChanged = false;
+	}
+	if (Blinks) { // +0x50
+		BlinkState = !BlinkState; // +0x51
+	}
+	if (Duration <= progress.Value) { // +0x4C
+		delete this; // the destructor in line (leaves Array), then the free
+	}
+}
+
 // gamemd 0x550150 LaserDrawClass::UpdateAll() (?)
 void LaserDrawClass::UpdateAll()
 {
@@ -148,6 +169,7 @@ struct OuterSteps
 	Point2D Second; // 0xABC740 + eighth * 16
 };
 
+// gamemd 0x5509E0 LaserDrawClass::Draw OuterLines exit routine (?)
 OuterSteps const OuterLines[8] = {
 	{{0, -1}, {1, 0}},
 	{{0, -1}, {0, 1}},
@@ -300,6 +322,7 @@ struct SideSteps
 	Point2D Second; // 0xABC800 + eighth * 16
 };
 
+// gamemd 0x5512C0 LaserDrawClass::DrawHouseColor SideLines exit routine (?)
 SideSteps const SideLines[8] = {
 	{{-1, -1}, {1, 1}},
 	{{0, -1}, {0, 1}},

@@ -1,11 +1,12 @@
 // The find page's procedure (WOL::Find_Page_Proc, the executable's
-// 0x78D120, a dialog procedure outside the ledger: no VERIFIES; wave 25a)
+// 0x78D120, a dialog procedure in the ledger since wave 25b; wave 25a)
 // on the stage of tests/w23d_stage.h (GetDlgItem 0x10000 + id): the name
 // box (0x5C1) and the message box (0x540) answer their texts
 // (WM_GETTEXTLENGTH, 0x4B5 narrow, 0x4B3 wide), the chat output (0x5B5)
 // is a list box of tests/w20w_chatlist.h with the one-column font of
 // tests/w15a_textspy.h, the chat object records each find and page with
 // its record's bytes. Expected values by hand from the disassembly.
+// VERIFIES 0x78D120
 #include "w24u_b_standins.h"
 #include "runtime/fixes.h"
 #include "w15a_textspy.h"

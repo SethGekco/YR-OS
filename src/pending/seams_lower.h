@@ -33,8 +33,16 @@
 
 #include <cstdint>
 
+class SliderClass;
 
 namespace Seam {
+
+// DropListClass::operator= (0x4B5210; wave 25b, ui/droplistclass.cpp):
+// SliderClass's assignment 0x4B56E0 (ui/sliderclass, the upper range's;
+// not declared there): LinkClass's assignment (0x556600), then every
+// field from +0x0C to +0x50 as it is. Answers `self` (not read).
+// pending 0x4B56E0 SliderClass::operator=(SliderClass &)
+void SliderClass_Assign(SliderClass & self, SliderClass & other);
 
 // Game::Main_Game (0x48CCC0; wave 23b, game/maingame.cpp): its callees of
 // the other ranges not converted yet.

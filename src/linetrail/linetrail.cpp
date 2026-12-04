@@ -9,6 +9,7 @@
 #include <new>
 
 // gamemd 0x5569A0 LineTrail::Array initializer (?)
+// gamemd 0x5569E0 LineTrail::Array exit routine (?)
 DynamicVectorClass<LineTrail *> LineTrail::Array; // 0xABCB78
 
 namespace {
@@ -45,6 +46,26 @@ LineTrail::~LineTrail()
 		Owner->LineTrailer = nullptr;
 		Owner = nullptr;
 	}
+}
+
+// gamemd 0x556AD0 LineTrail::Unlink_And_Unlist() (?)
+void LineTrail::Unlink_And_Unlist()
+{
+	if (Owner != nullptr) { // +0x04
+		Owner->LineTrailer = nullptr; // +0xA8
+		Owner = nullptr;
+	}
+	LineTrail * const self = this;
+	int const index = Array.FindItemIndex(self); // slot 4
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+}
+
+// gamemd 0x556D20 LineTrail::Is_Spent() const (?)
+bool LineTrail::Is_Spent() const
+{
+	return Owner == nullptr && Trails[ActiveSlot].Value == 0; // +0x04; +0x1C + ActiveSlot * 0x10
 }
 
 // gamemd 0x556B50 LineTrail::SetDecrement(int)

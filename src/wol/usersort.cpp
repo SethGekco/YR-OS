@@ -19,23 +19,8 @@ namespace {
 using WOL::TUser;
 using WOL::Users;
 
-// A table entry of the name and clan sorts (12 bytes in the executable).
-// Modelling: on a 64-bit host the key pointer makes it 24 bytes; nothing
-// outside the function sees the table.
-struct KeyEntry
-{
-	int Index;    // +0x00  the user's place in Users
-	char * Key;   // +0x04  a copy (10 bytes) of its name or clan
-	int Operator; // +0x08  its flags' bit 0
-};
-
-// A table entry of the rung sort (12 bytes).
-struct RungEntry
-{
-	int Index;    // +0x00
-	int Rung;     // +0x04  -1 without a record
-	int Operator; // +0x08
-};
+using KeyEntry = WOL::UserSortKey;
+using RungEntry = WOL::UserSortRung;
 
 // The operators first: -1 when only `left` is one, 1 when only `right` is
 // (neg, sbb, and 0xFE, inc). Called only when the bits differ.
@@ -58,65 +43,6 @@ int Compare_Names(int left, int right)
 		second = Users.Items[right];
 	}
 	return Game_stricmp(first.name, second.name); // 0x7C8D20
-}
-
-// 0x781CC0: the operators first, then the names ascending.
-int Name_Ascending(void const * left, void const * right)
-{
-	auto const * const a = static_cast<KeyEntry const *>(left);
-	auto const * const b = static_cast<KeyEntry const *>(right);
-	if (a->Operator != b->Operator) {
-		return Operator_Order(a->Operator);
-	}
-	return Game_stricmp(a->Key, b->Key); // 0x7C8D20
-}
-
-// 0x781CF0: the same, the names descending.
-int Name_Descending(void const * left, void const * right)
-{
-	auto const * const a = static_cast<KeyEntry const *>(left);
-	auto const * const b = static_cast<KeyEntry const *>(right);
-	if (a->Operator != b->Operator) {
-		return Operator_Order(a->Operator);
-	}
-	return Game_stricmp(b->Key, a->Key);
-}
-
-// 0x7830C0: the operators first. By rung ascending, -1 after every other
-// rung (the lower of two rungs comes first unless it is -1; the higher one
-// comes second unless the lower is -1). The names break ties.
-int Rung_Ascending(void const * left, void const * right)
-{
-	auto const * const a = static_cast<RungEntry const *>(left);
-	auto const * const b = static_cast<RungEntry const *>(right);
-	if (a->Operator != b->Operator) {
-		return Operator_Order(a->Operator);
-	}
-	if (a->Rung < b->Rung) {
-		return a->Rung != -1 ? -1 : 1; // inc, neg, sbb, and 0xFE, inc
-	}
-	if (a->Rung > b->Rung) {
-		return b->Rung != -1 ? 1 : -1; // inc, neg, sbb, and 2, dec
-	}
-	return Compare_Names(a->Index, b->Index);
-}
-
-// 0x7831A0: the operators first, then by rung descending; the names
-// break ties.
-int Rung_Descending(void const * left, void const * right)
-{
-	auto const * const a = static_cast<RungEntry const *>(left);
-	auto const * const b = static_cast<RungEntry const *>(right);
-	if (a->Operator != b->Operator) {
-		return Operator_Order(a->Operator);
-	}
-	if (a->Rung > b->Rung) {
-		return -1;
-	}
-	if (a->Rung < b->Rung) {
-		return 1;
-	}
-	return Compare_Names(a->Index, b->Index);
 }
 
 // The clan comparators' shared order (0x7835C0 and 0x7836E0 differ only
@@ -145,18 +71,6 @@ int Clan_Order(KeyEntry const * a, KeyEntry const * b, bool ascending)
 		}
 	}
 	return Compare_Names(a->Index, b->Index);
-}
-
-// 0x7835C0: the clans ascending.
-int Clan_Ascending(void const * left, void const * right)
-{
-	return Clan_Order(static_cast<KeyEntry const *>(left), static_cast<KeyEntry const *>(right), true);
-}
-
-// 0x7836E0: the clans descending.
-int Clan_Descending(void const * left, void const * right)
-{
-	return Clan_Order(static_cast<KeyEntry const *>(left), static_cast<KeyEntry const *>(right), false);
 }
 
 // A key's copy (operator new of 10 bytes; null when it fails): the text
@@ -247,6 +161,123 @@ void Sort_By_Key(char (TUser::*field)[10], bool emptyFirst, int (*compare)(void 
 }
 
 } // namespace
+
+// The operators first, then the names ascending.
+// gamemd 0x781CC0 WOL::Name_Ascending(void const *, void const *) (?)
+int WOL::Name_Ascending(void const * left, void const * right)
+{
+	auto const * const a = static_cast<KeyEntry const *>(left);
+	auto const * const b = static_cast<KeyEntry const *>(right);
+	if (a->Operator != b->Operator) {
+		return Operator_Order(a->Operator);
+	}
+	return Game_stricmp(a->Key, b->Key); // 0x7C8D20
+}
+
+// The same, the names descending.
+// gamemd 0x781CF0 WOL::Name_Descending(void const *, void const *) (?)
+int WOL::Name_Descending(void const * left, void const * right)
+{
+	auto const * const a = static_cast<KeyEntry const *>(left);
+	auto const * const b = static_cast<KeyEntry const *>(right);
+	if (a->Operator != b->Operator) {
+		return Operator_Order(a->Operator);
+	}
+	return Game_stricmp(b->Key, a->Key);
+}
+
+// The operators first. By rung ascending, -1 after every other
+// rung (the lower of two rungs comes first unless it is -1; the higher one
+// comes second unless the lower is -1). The names break ties.
+// gamemd 0x7830C0 WOL::Rung_Ascending(void const *, void const *) (?)
+int WOL::Rung_Ascending(void const * left, void const * right)
+{
+	auto const * const a = static_cast<RungEntry const *>(left);
+	auto const * const b = static_cast<RungEntry const *>(right);
+	if (a->Operator != b->Operator) {
+		return Operator_Order(a->Operator);
+	}
+	if (a->Rung < b->Rung) {
+		return a->Rung != -1 ? -1 : 1; // inc, neg, sbb, and 0xFE, inc
+	}
+	if (a->Rung > b->Rung) {
+		return b->Rung != -1 ? 1 : -1; // inc, neg, sbb, and 2, dec
+	}
+	return Compare_Names(a->Index, b->Index);
+}
+
+// The operators first, then by rung descending; the names break ties
+// (the name compare is the body's tail, which Ghidra split off at its
+// rep movsd as 0x783230).
+// gamemd 0x7831A0 WOL::Rung_Descending(void const *, void const *) (?)
+// gamemd 0x783230 WOL::Rung_Descending(void const *, void const *) (?) (no function starts there: part of 0x7831A0)
+int WOL::Rung_Descending(void const * left, void const * right)
+{
+	auto const * const a = static_cast<RungEntry const *>(left);
+	auto const * const b = static_cast<RungEntry const *>(right);
+	if (a->Operator != b->Operator) {
+		return Operator_Order(a->Operator);
+	}
+	if (a->Rung > b->Rung) {
+		return -1;
+	}
+	if (a->Rung < b->Rung) {
+		return 1;
+	}
+	return Compare_Names(a->Index, b->Index);
+}
+
+// The clans ascending.
+// gamemd 0x7835C0 WOL::Clan_Ascending(void const *, void const *) (?)
+int WOL::Clan_Ascending(void const * left, void const * right)
+{
+	return Clan_Order(static_cast<KeyEntry const *>(left), static_cast<KeyEntry const *>(right), true);
+}
+
+// The clans descending.
+// gamemd 0x7836E0 WOL::Clan_Descending(void const *, void const *) (?)
+int WOL::Clan_Descending(void const * left, void const * right)
+{
+	return Clan_Order(static_cast<KeyEntry const *>(left), static_cast<KeyEntry const *>(right), false);
+}
+
+// (?) Two clan texts compared as the clan comparators compare them,
+// without the operators and the names (no caller: the executable keeps
+// this copy of the comparators' middle out of line): a text before an
+// empty one, two texts by _stricmp, 0 for two empty ones.
+// gamemd 0x783520 WOL::Clan_Text_Ascending(char const *, char const *) (?)
+int WOL::Clan_Text_Ascending(char const * left, char const * right)
+{
+	int const leftLength = static_cast<int>(std::strlen(left)); // repnz scasb
+	int const rightLength = static_cast<int>(std::strlen(right));
+	if (leftLength != 0) {
+		if (rightLength != 0) {
+			return Game_stricmp(left, right); // 0x7C8D20
+		}
+		if (leftLength > 0) {
+			return -1;
+		}
+	}
+	return rightLength > 0 ? 1 : 0;
+}
+
+// (?) The same, two clan texts in the other order (_stricmp of `right`
+// and `left`; no caller).
+// gamemd 0x783570 WOL::Clan_Text_Descending(char const *, char const *) (?)
+int WOL::Clan_Text_Descending(char const * left, char const * right)
+{
+	int const leftLength = static_cast<int>(std::strlen(left)); // repnz scasb
+	int const rightLength = static_cast<int>(std::strlen(right));
+	if (leftLength != 0) {
+		if (rightLength != 0) {
+			return Game_stricmp(right, left); // 0x7C8D20
+		}
+		if (leftLength > 0) {
+			return -1;
+		}
+	}
+	return rightLength > 0 ? 1 : 0;
+}
 
 // gamemd 0x781D20 WOL::Sort_Users_By_Name(bool) (?)
 void WOL::Sort_Users_By_Name(bool ascending)

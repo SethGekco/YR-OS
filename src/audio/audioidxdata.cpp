@@ -42,6 +42,12 @@ char LastPathChar(AudioIDXData const * data)
 
 } // namespace
 
+// gamemd 0x4011B0 AudioIDXData::GetEntry(int) const (?)
+AudioIDXEntry * AudioIDXData::GetEntry(int index) const
+{
+	return Samples + index; // +0x00, 0x24 bytes an entry, unchecked
+}
+
 // gamemd 0x4011C0 AudioIDXData::Create(const char*, const char*)
 AudioIDXData * AudioIDXData::Create(char const * name, char const * path)
 {

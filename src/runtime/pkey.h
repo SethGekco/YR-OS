@@ -33,6 +33,14 @@ public:
 	// bit length less one. Named by behavior.
 	void DecodeModulus(void const * der);
 
+	// (?) The modulus (0x631FC0) or the exponent (0x631FE0) as a DER
+	// INTEGER into `buffer` (XMP::EncodeInteger over 0x40 dwords); no
+	// buffer writes nothing and answers 0. Answers the bytes written.
+	// INIClass::PutPKey's encoders. Westwood's Encode_Modulus and
+	// Encode_Exponent.
+	int EncodeModulus(void * buffer) const;
+	int EncodeExponent(void * buffer) const;
+
 	// Enciphers `length` bytes from `source` into `dest`, a plain block
 	// at a time; the answer is the number of bytes written.
 	int Encrypt(void const * source, int length, void * dest) const;

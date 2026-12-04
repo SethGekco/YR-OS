@@ -7,18 +7,18 @@
 // (RTTI name TextButtonClass, vtable 0x7F55DC: ToggleClass's 34 slots and
 // four of its own; 0x40 bytes). Not in YRpp; the members are named by
 // behavior. Nothing in the executable calls either constructor (0x71FF20,
-// 0x71FFB0, not ledger functions); converted in wave 19b (upper range)
-// because its slots are on the frontier. The drawing goes to
+// 0x71FFB0, ledger functions since wave 25b); converted in wave 19b (upper
+// range) because its slots are on the frontier. The drawing goes to
 // DSurface::Temp (0x887314).
 class TextButtonClass : public ToggleClass
 {
 public:
-	// The constructor at 0x71FFB0 (not a ledger function): ToggleClass's
+	// The constructor at 0x71FFB0 (no caller): ToggleClass's
 	// (id 0, an empty rectangle), no text, style 2, no outline; the word
 	// at +0x35 is not stored (false here).
 	TextButtonClass();
 
-	// The constructor at 0x71FF20 (not a ledger function): ToggleClass's
+	// The constructor at 0x71FF20 (no caller): ToggleClass's
 	// with `id` and the rectangle, showing `text` (the pointer is kept, not
 	// a copy) in `style`, with the outline flag `outlined` (+0x34) and
 	// `bare` (+0x35). A width of -1 is the text's width (the font's,

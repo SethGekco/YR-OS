@@ -281,16 +281,15 @@ public:
 	// cleared, then Data cleared. Named by behavior.
 	void Shutdown();
 
-	// (?) The sound `name` played (0x5AE500, not in the ledger and called
-	// by nothing: no marker): with a name that is not null, the sound Data
-	// finds for it (Find_Sound) played (MenuSound::Play). Named by
-	// behavior.
+	// (?) The sound `name` played (called by nothing): with a name that is
+	// not null, the sound Data finds for it (Find_Sound) played
+	// (MenuSound::Play). Named by behavior.
 	void Play_Sound(Wstring const & name);
 
-	// (?) `name` kept with a countdown of `time` (0x5AE530, not in the
-	// ledger and called by nothing: no marker): PendingName a copy of
-	// `name`, PendingTimer started now with `time` left (its clock word
-	// left as it is: the executable copies an unset stack word there).
+	// (?) `name` kept with a countdown of `time` (called by nothing):
+	// PendingName a copy of `name`, PendingTimer started now with `time`
+	// left (its clock word left as it is: the executable copies an unset
+	// stack word there).
 	// Named by behavior.
 	void Set_Pending(Wstring const & name, int time);
 

@@ -48,6 +48,17 @@ public:
 	// Named by behavior.
 	static bool IsActive();
 
+	// (?) Sets Active (a __fastcall with the flag in CL). Named by
+	// behavior.
+	static void Set_Active(bool active);
+
+	// (?) Ends a running storm at once (nothing when none runs): Active
+	// off, no owner, the storm's cell the zero cell (read at run time from
+	// 0xA9F9F8), then the light (ScenarioClass::UpdateLighting, a tail
+	// jump). Deferment, TimeToEnd and the animation lists are not touched.
+	// Named by behavior.
+	static void Stop_Now();
+
 	// Starts a storm of `duration` frames centred on `cell` for `owner`.
 	// The zero cell picks a random legal cell. Coords and Owner are taken
 	// even when a storm runs already (and nothing else happens then). A

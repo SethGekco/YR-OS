@@ -124,10 +124,17 @@ int TActionClass::GetFlags(int actionKind)
 #include <cstring>
 
 // gamemd 0x6DCF80 TActionClass::Array initializer (?)
+// gamemd 0x6DCFC0 TActionClass::Array exit routine (?)
 DynamicVectorClass<TActionClass *> TActionClass::Array;
 
 // gamemd 0x6E47F0 DynamicVectorClass<TActionClass *>::Clear()
 template void DynamicVectorClass<TActionClass *>::Clear();
+
+// gamemd 0x6DD180 TActionClass::TActionClass(NoInitClass const &) (?)
+TActionClass::TActionClass(NoInit tag)
+	: AbstractClass(tag) // 0x4101C0
+{
+}
 
 // gamemd 0x6DD000 TActionClass::TActionClass()
 TActionClass::TActionClass()
@@ -290,6 +297,7 @@ void TActionClass::ComputeCRC(CRCEngine & crc) const
 	crc(Value);
 }
 
+// gamemd 0x6DD1B0 TActionClass::~TActionClass()
 // gamemd 0x6E4660 TActionClass::~TActionClass() (deleting)
 TActionClass::~TActionClass()
 {

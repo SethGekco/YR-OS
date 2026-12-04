@@ -6,6 +6,7 @@
 #include "runtime/crc.h"
 
 // gamemd 0x4E7760 ParticleTypeClass::Array initializer (?)
+// gamemd 0x4E77A0 ParticleTypeClass::Array exit routine (?)
 DynamicVectorClass<ParticleTypeClass *> ParticleTypeClass::Array; // 0xA83D98
 
 #include "runtime/gamenew.h"

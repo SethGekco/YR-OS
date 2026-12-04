@@ -1172,6 +1172,11 @@ Layer JumpjetLocomotionClass::In_Which_Layer()
 	return height >= Height ? Layer::Top : Layer::Air; // +0x2C
 }
 
+// gamemd 0x54D0C0 JumpjetLocomotionClass::Empty() (?)
+void JumpjetLocomotionClass::Empty()
+{
+}
+
 // gamemd 0x54D0D0 JumpjetLocomotionClass::Is_Moving_Now()
 bool JumpjetLocomotionClass::Is_Moving_Now()
 {

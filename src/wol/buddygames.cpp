@@ -98,7 +98,8 @@ bool WOL::Join_Game(TChannel * channel, bool observer)
 	return Join_Channel(channel, key, WideWstring(Text("TXT_JOINLOB", 0x2D1B))) == 0; // 0x84B5E8; 0x788800
 }
 
-// The executable's 0x78E030 (not in the ledger, no marker).
+// The password dialog's procedure (in the ledger since wave 25b).
+// gamemd 0x78E030 WOL::Password_Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Password_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)

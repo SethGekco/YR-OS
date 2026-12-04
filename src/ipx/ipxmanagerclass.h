@@ -342,6 +342,11 @@ public:
 	// (CommBufferClass::AverageResponse); 0 without one. Named by behavior.
 	unsigned Global_Response_Time();
 
+	// (?) As Global_Response_Time for the second global connection
+	// (IPXGlobalConn2): its queue's average response time, 0 without one.
+	// Named by behavior.
+	unsigned Global2_Response_Time();
+
 	// (?) The multicast connection's; 0 without one. Named by behavior.
 	unsigned Multicast_Response_Time();
 
@@ -362,6 +367,23 @@ public:
 	// (?) The global channel's Discard_Old_Receives (its slot 17) with
 	// `age` (when there is one). Named by behavior.
 	void Discard_Old_Global(unsigned age);
+
+	// (?) The global channel's Discard_Sends_To (its slot 16) with
+	// `address` and `port` (when there is one); its answer dropped. Named
+	// by behavior.
+	void Discard_Global_Sends_To(IPXAddressClass const * address, unsigned short port);
+
+	// (?) IPXStatus (+0x04). Named by behavior.
+	unsigned char Get_IPX_Status();
+
+	// (?) BadConnection (+0xA8). Named by behavior.
+	int Get_Bad_Connection();
+
+	// (?) The connection at `index` (below NumConnections, the index not
+	// checked below 0: FIX IPXConnectionInfoNegative) takes the house index
+	// `id` and a copy of `name` (wcscpy into its 40 units, unbounded as in
+	// the executable). Named by behavior.
+	void Set_Connection_Info(int index, int id, WideChar const * name);
 
 	void * VTablePlaceholder = nullptr;      // +0x00  0x7EC16C in the executable
 	unsigned char IPXStatus = 0;             // +0x04

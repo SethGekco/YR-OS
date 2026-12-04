@@ -40,6 +40,11 @@ extern Matrix3D VoxelRampMatrix[21];
 // in EDX).
 void CopyVoxelRampMatrix(Matrix3D * out, int ramp);
 
+// (?) Copies VoxelSlopeMatrix[slope] (graphics/voxeltables.h) to `out`;
+// the index is not checked. A __fastcall free function with no caller
+// (0x755990; slope in ECX, out in EDX). Named by behavior.
+void CopyVoxelSlopeMatrix(int slope, Matrix3D * out);
+
 // (?) Four matrices a voxel body is turned by when it bounces off a cliff,
 // one per direction: a zero-initialized table at 0xB450B8 (beside
 // VoxelRampMatrix) that Init_Voxel_Tables (0x754CB0,

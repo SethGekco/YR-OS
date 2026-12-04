@@ -12,8 +12,10 @@
 #include "trigger/triggerimage.h"
 
 // gamemd 0x554640 LightSourceClass::Array initializer (?)
+// gamemd 0x554680 LightSourceClass::Array exit routine (?)
 DynamicVectorClass<LightSourceClass *> LightSourceClass::Array; // 0xABCA10
 // gamemd 0x5546C0 LightSourceClass::PendingCells initializer (?)
+// gamemd 0x554700 LightSourceClass::PendingCells exit routine (?)
 DynamicVectorClass<LightSourceClass::PendingCellClass *> LightSourceClass::PendingCells; // 0xABCA40
 bool LightSourceClass::LightingEnabled = true; // 0x829AE4
 unsigned LightSourceClass::UpdateCount = 0;    // 0xABCA74
@@ -52,7 +54,16 @@ LightSourceClass::LightSourceClass()
 	Array.AddItem(this); // inlined in the original
 }
 
-// gamemd 0x555150 LightSourceClass::~LightSourceClass()
+// gamemd 0x5548E0 LightSourceClass::LightSourceClass(noinit_t) (?)
+void LightSourceClass::ConstructNoInit()
+{
+	// AbstractClass's no-init constructor (0x4101C0) and the four vtable
+	// words: nothing a field holds changes.
+}
+
+// (0x554910 is the non-deleting copy of the same body.)
+// gamemd 0x555150 LightSourceClass::~LightSourceClass() (deleting)
+// gamemd 0x554910 LightSourceClass::~LightSourceClass()
 LightSourceClass::~LightSourceClass()
 {
 	AnnounceExpiredPointer(this, true); // 0x7258D0

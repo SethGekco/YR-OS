@@ -21,12 +21,14 @@ unsigned char Depths[0x10000];
 // Buffer over the 64 KB at 0xB2FF78 (not the surface's own); its atexit
 // destructor is 0x753A30.
 // gamemd 0x7539D0 BSurface::VoxelSurface initializer (?)
+// gamemd 0x753A30 BSurface::VoxelSurface exit routine (?)
 BSurface BSurface::VoxelSurface(256, 256, 1, VoxelDraw::Pixels);
 
 namespace VoxelDraw {
 
 // The same over the depth bytes at 0xB1D5E0 (atexit destructor 0x753AB0).
 // gamemd 0x753A50 VoxelDraw::DepthSurface initializer (?)
+// gamemd 0x753AB0 VoxelDraw::DepthSurface exit routine (?)
 BSurface DepthSurface(256, 256, 1, Depths);
 
 // Its initial value is set by 0x753AF0 (game/initialvalues.h).
@@ -992,6 +994,68 @@ BSurface * GetSurface()
 	return &BSurface::VoxelSurface;
 }
 
+unsigned char IdentityRemap[256]; // 0xB1D4E0 (.bss)
+
+// gamemd 0x753BD0 VoxelDraw::BuildIdentityRemap() (?)
+void BuildIdentityRemap()
+{
+	for (int i = 0; i < 0x100; ++i) {
+		IdentityRemap[i] = static_cast<unsigned char>(i);
+	}
+}
+
+// gamemd 0x753C60 VoxelDraw::GetPixels() (?)
+unsigned char * GetPixels()
+{
+	return Pixels; // 0xB2FF78
+}
+
+// gamemd 0x754720 VoxelDraw::ClearAllPixels() (?)
+void ClearAllPixels()
+{
+	std::memset(Pixels, 0, sizeof Pixels); // rep stosd, 0x4000 words
+}
+
+// gamemd 0x754740 VoxelDraw::ClearPixels(int, int, int, int) (?)
+void ClearPixels(int x, int y, int width, int height)
+{
+	if (x < 0 || y < 0 || Plus(x, width) > 255 || Plus(y, height) > 255) {
+		std::memset(Pixels, 0, sizeof Pixels);
+		return;
+	}
+	ClearRows(Pixels, x, y, Plus(width, -1), height); // `width` bytes a row
+}
+
+// gamemd 0x7547C0 VoxelDraw::ClearPixelsIn(RectangleStruct const *) (?)
+void ClearPixelsIn(RectangleStruct const * rect)
+{
+	int const x = rect->X;
+	int const y = rect->Y;
+	if (x < 0 || y < 0 || Plus(x, rect->Width) > 255 || Plus(y, rect->Height) > 255) {
+		std::memset(Pixels, 0, sizeof Pixels);
+		return;
+	}
+	ClearRows(Pixels, x, y, rect->Width, rect->Height);
+}
+
+// gamemd 0x754840 VoxelDraw::ClearAllDepths() (?)
+void ClearAllDepths()
+{
+	std::memset(Depths, 0, sizeof Depths); // rep stosd, 0x4000 words
+}
+
+// gamemd 0x754860 VoxelDraw::ClearDepths(int, int, int, int) (?)
+void ClearDepths(int x, int y, int width, int height)
+{
+	ClearRows(Depths, x, y, Plus(width, -1), height);
+}
+
+// gamemd 0x7548B0 VoxelDraw::ClearDepthsIn(RectangleStruct const *) (?)
+void ClearDepthsIn(RectangleStruct const * rect)
+{
+	ClearRows(Depths, rect->X, rect->Y, rect->Width, rect->Height);
+}
+
 // gamemd 0x753E00 VoxelDraw::Begin() (?)
 void Begin()
 {
@@ -1296,6 +1360,32 @@ void DoubleShades(Vector3D<float> const * light, Vector3D<float> const * view, f
 	Shades[253] = 16;
 	Shades[254] = 16;
 	Shades[255] = 16;
+}
+
+// gamemd 0x758880 VoxelDraw::NearestNormal(Vector3D<float> const *, int) (?)
+int NearestNormal(Vector3D<float> const * direction, int normalsMode)
+{
+	double const x = direction->X;
+	double const y = direction->Y;
+	double const z = direction->Z;
+	double const square = FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(x, x), FPU::Chop_Multiply(y, y)),
+		FPU::Chop_Multiply(z, z));
+	if (!(Math::sqrt(square) >= 0.2f)) { // 0x4CAC40; 0x7F6964, fcomp's "below" (unordered too)
+		return 0xFF;
+	}
+	int const count = CountOf(normalsMode); // 0x8469F4
+	Vector3D<float> const * const normals = count != 0 ? NormalTables[normalsMode] : nullptr; // 0x8469E0
+	float best = 0.0f;
+	int nearest = 0;
+	for (int i = 0; i < count; ++i) {
+		Vector3D<float> const & n = normals[i];
+		double const dot = FPU::Chop_Add(FPU::Chop_Add(double(n.X) * x, double(n.Z) * z), double(n.Y) * y);
+		if (dot > best) { // neither below, equal nor unordered
+			best = FPU::Chop_To_Float(dot);
+			nearest = i;
+		}
+	}
+	return nearest;
 }
 
 // gamemd 0x753BF0 VoxelDraw::MakePalette16(int, int, int, int, int, int) (?)

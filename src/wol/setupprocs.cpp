@@ -490,8 +490,28 @@ void Clear_Find_Line(void * dialog)
 
 } // namespace
 
-// The executable's 0x78D120 (a dialog procedure outside the ledger, read
-// from the disassembly; no marker).
+// The executable's out-of-line copy of the latency icons' row (no
+// caller; Tooltip_Text subtracts in line): 0x754 to 0x75B are the rows 0
+// to 7, any other control -1.
+// gamemd 0x78F6B0 WOL::Latency_Icon_Row(int) (?)
+int WOL::Latency_Icon_Row(int id)
+{
+	switch (id) {
+	case 0x754: return 0;
+	case 0x755: return 1;
+	case 0x756: return 2;
+	case 0x757: return 3;
+	case 0x758: return 4;
+	case 0x759: return 5;
+	case 0x75A: return 6;
+	default:
+		return id == 0x75B ? 7 : -1; // neg, sbb, and -8, add 7
+	}
+}
+
+// The find page dialog's procedure, read from the disassembly (wave 25a;
+// in the ledger since wave 25b).
+// gamemd 0x78D120 WOL::Find_Page_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Find_Page_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
@@ -1045,8 +1065,11 @@ void Action_Pressed(void * dialog, int notInChannel, int enterMessage)
 
 } // namespace
 
-// The executable's 0x791B10 (a dialog procedure outside the ledger, read
-// from the disassembly; no marker).
+// The guest's game setup dialog's procedure, read from the disassembly
+// (wave 23b; in the ledger since wave 25b).
+// gamemd 0x791B10 WOL::Guest_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?)
+// gamemd 0x7920B5 WOL::Guest_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x791B10)
+// gamemd 0x792060 WOL::Guest_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x791B10)
 std::intptr_t WOL::Guest_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
@@ -1228,7 +1251,10 @@ void Withdraw_Acceptance()
 // GameTournament or GameFlags 0x100; inline twice in 0x78F7F0): the
 // computer players' slider (0x552), 0x553 and the alliances box (0x597)
 // disabled, no computer players and no alliances; the short game (0x54E)
-// and bases (0x54B) boxes checked and disabled, both options on.
+// and bases (0x54B) boxes checked and disabled, both options on. The
+// executable also keeps an out-of-line copy (a __fastcall, the dialog in
+// ECX) that no one calls.
+// gamemd 0x78F720 WOL::Fix_Tournament_Options(HWND) (?)
 void Fix_Tournament_Options(void * dialog)
 {
 	SessionClass & session = SessionClass::Instance; // 0xA8B238
@@ -1741,8 +1767,9 @@ void Start_Pressed(void * dialog)
 
 } // namespace
 
-// The executable's 0x78F7F0 (a dialog procedure outside the ledger, read
-// from the disassembly; no marker).
+// The host's game setup dialog's procedure, read from the disassembly
+// (wave 25a; in the ledger since wave 25b).
+// gamemd 0x78F7F0 WOL::Host_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Host_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50

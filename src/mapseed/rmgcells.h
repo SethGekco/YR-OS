@@ -89,6 +89,13 @@ extern int TileTop;    // 0xABDFD0
 extern int TileWidth;  // 0xABEC90
 extern int TileHeight; // 0xABECD0
 
+// (?) The four getters of that box (0x58B7E0 TileLeft, 0x58B7F0 TileTop,
+// 0x58B800 TileWidth, 0x58B810 TileHeight). Named by behavior.
+int Get_Tile_Left();
+int Get_Tile_Top();
+int Get_Tile_Width();
+int Get_Tile_Height();
+
 // (?) Whether `cell` is inside the map as the generator copied it:
 // X + Y above MapWidth, X - Y and Y - X below it, X + Y at most MapLimit.
 // A __thiscall on the cell in the original.
@@ -108,6 +115,61 @@ int Region(CellStruct const & cell);
 // placers 0x579010, 0x57A430 and 0x57B440 call these).
 void SetRegion2(CellStruct const * cell, int region);
 int Region2(CellStruct const * cell);
+// (?) Set_Unknown_3C and Get_Unknown_3C again with the arguments on the
+// stack (no caller). Named by behavior.
+void Set_Unknown_3C2(CellStruct const * cell, int value);
+int Get_Unknown_3C2(CellStruct const * cell);
+
+// (?) The record word +0x3C cleared for every cell the map's cell
+// iterator walks (the grid not checked; no caller). Named by behavior.
+void Clear_Unknown_3C_Of_Map();
+// (?) Every cell the map's cell iterator walks whose record's region (-1
+// without a grid) is not `region` raised by `amount` (a byte add; no
+// caller): MapRegionClass::Raise_Cells the other way round. Named by
+// behavior.
+void Raise_Cells_Outside(char amount, int region);
+// (?) The cells of region `region` (-1 without a grid) the map's cell
+// iterator walks: their Level set to `level`, or raised by `amount` (a
+// byte add; no caller of either). Named by behavior.
+void Set_Region_Level(int region, char level);
+void Raise_Region(int region, char amount);
+
+// (?) The patch passes' node keys as functions of their own (no caller:
+// the passes compute them in line, rounded to a float): the straight-line
+// distance from `from` to `cell` (Math::sqrt of the squares' sum) plus a
+// draw of MapSeedRandomizer times 5 / (2^32 - 1), for the tiberium
+// patches (0x5A2ED0, src/mapseed/rmgtiberium.cpp), the trees (0x5A4AE0)
+// and the tile patches (0x5A4FA0, src/mapseed/rmglats.cpp); and for the
+// towns (0x5A5AE0, src/mapseed/rmgtowns.cpp) the larger of the two
+// distances along the axes plus a draw times 3 / (2^32 - 1). Named by
+// behavior.
+double Tiberium_Patch_Cost(CellStruct const * from, CellStruct const * cell);
+double Tree_Patch_Cost(CellStruct const * from, CellStruct const * cell);
+double Tile_Patch_Cost(CellStruct const * from, CellStruct const * cell);
+double Town_Cost(CellStruct const * from, CellStruct const * cell);
+// (?) A lake's node key as a function of its own (0x59D480,
+// src/mapseed/rmgwater.cpp; no caller: SeedLake computes it in line): the
+// distance (Math::sqrt, rounded to a float) times 0.5, plus a draw times
+// 10 / (2^32 - 1), less 0.02 (a float) a step. Named by behavior.
+double Lake_Cost(CellStruct const * from, CellStruct const * cell, int steps);
+
+// (?) The record flags at +0x45 (set where a start keeps the ground
+// clear) and +0x44 of `cell`'s record (a __thiscall on the cell; neither
+// the cell nor the grid is checked): whether +0x45 is clear, +0x44, +0x45
+// set and cleared. Clear_Reserved means to clear +0x45 in every record but
+// writes the same byte, the one past the last record, count times (FIX
+// RMGClearReservedPastEnd clears each record's instead). Named by behavior.
+bool Is_Unreserved(CellStruct const & cell);
+bool Flag_44(CellStruct const & cell);
+void Reserve(CellStruct const & cell);
+void Unreserve(CellStruct const & cell);
+void Clear_Reserved();
+
+// (?) The record word +0x3C: -1 in every record; set (a __fastcall, the
+// value in EDX) and read for `cell` (neither checked). Named by behavior.
+void Reset_Unknown_3C();
+void Set_Unknown_3C(CellStruct const & cell, int value);
+int Get_Unknown_3C(CellStruct const & cell);
 
 // (?) Finds the players' start positions (0x58B820): the count to 0;
 // without a scenario or a tactical view nothing more. Otherwise the

@@ -70,6 +70,11 @@ public:
 		explicit INISection(char * name);
 		~INISection() override;
 
+		// (?) The entry `key` names (its CRC looked up in EntryIndex, the
+		// table sorted first when needed and the pair found kept), or null
+		// (also for a null key). Named by behavior.
+		INIEntry * Find_Entry(char const * key);
+
 		char * Name;                          // +0x0C
 		List<INIEntry> Entries;               // +0x10
 		IndexClass<INIEntry *> EntryIndex;    // +0x2C  key CRC -> entry
@@ -490,6 +495,67 @@ public:
 	// set for each, the others clear; a copy of `defaults` without a value
 	// (YRpp's name).
 	AbilitiesStruct * ReadAbilities(AbilitiesStruct * result, char const * section, char const * key, AbilitiesStruct const * defaults);
+
+	// (?) The values of a section joined with one space between them into
+	// `buffer` (its size `size`): each key in file order read as
+	// ReadString does (with "" by default) into what is left of the
+	// buffer, while more than one character is left. 0 with a size under
+	// 2 (the buffer emptied when the size is 1). Answers the characters
+	// written. The reverse of WriteTextBlock. Named by behavior.
+	int ReadTextBlock(char const * section, char * buffer, std::size_t size);
+
+	// (?) The number of sections (the section index's count). Named by
+	// behavior.
+	int Section_Count() const;
+
+	// (?) The class id `id` written as registry text
+	// "{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}" (ole32's StringFromCLSID,
+	// narrowed into 128 characters). Named after ReadClassID.
+	bool WriteClassID(char const * section, char const * key, ClassID const * id);
+
+	// (?) The Wstring forms of Write4Integers, WriteDouble and the "%X"
+	// writer below.
+	bool Write4Integers(Wstring & section, Wstring & key, int const * values);
+	bool WriteDouble(Wstring & section, Wstring & key, double value);
+
+	// (?) "%X" (upper-case hexadecimal, no prefix or suffix) and its
+	// reader: the value scanned with "%x" over the default (a value that
+	// does not scan answers the default). Named by behavior.
+	bool WriteHex(char const * section, char const * key, int value);
+	bool WriteHex(Wstring & section, Wstring & key, int value);
+	int ReadHex(char const * section, char const * key, int defaultValue);
+
+	// (?) A string table entry: the label `key` of `section` names (up to
+	// 1,023 characters, trimmed), or `defaultLabel` when there is none,
+	// looked up (StringTable::LoadString) and copied into `buffer` (`size`
+	// units, the last one forced to 0). Answers the units copied. The
+	// CCINIClass form without a default is 0x529160. Named after it.
+	int ReadStringtableEntry(char const * section, char const * key, WideChar * buffer, char const * defaultLabel,
+		std::size_t size);
+
+	// (?) "x,y,z" written ("%d,%d,%d"), and the Wstring form of the reader
+	// and the writer.
+	bool WritePoint3D(char const * section, char const * key, CoordStruct const * value);
+	bool WritePoint3D(Wstring & section, Wstring & key, CoordStruct const * value);
+	CoordStruct & ReadPoint3D(CoordStruct & result, Wstring & section, Wstring & key, CoordStruct & defaultValue);
+
+	// (?) Three floats "x,y,z" scanned with "%f,%f,%f" from the value (63
+	// characters, trimmed) into `result`, the default's three without a
+	// value; written with the same format. The Wstring forms too. Named by
+	// behavior (Read3Floats is the other reader, 0x476340).
+	float * ReadFloatPoint3D(float * result, char const * section, char const * key, float const * defaultValue);
+	float * ReadFloatPoint3D(float * result, Wstring & section, Wstring & key, float const * defaultValue);
+	bool WriteFloatPoint3D(char const * section, char const * key, float const * value);
+	bool WriteFloatPoint3D(Wstring & section, Wstring & key, float const * value);
+
+	// (?) The key's two numbers written as [PublicKey] (the modulus) and
+	// [PrivateKey] (the exponent) blocks (WriteUUBlock of their DER
+	// INTEGERs). Answers true. The reverse of GetPKey. Named by behavior.
+	bool PutPKey(PKey const & key);
+
+	// (?) Whether `line` is a section line: past its leading characters up
+	// to the space, a '[' with a ']' after it. Named by behavior.
+	static bool Is_Section_Line(char const * line);
 
 	// Replaces the section with `text` cut into numbered lines ("1", "2",
 	// ...) of at most 75 characters, broken at whitespace (?). Named by

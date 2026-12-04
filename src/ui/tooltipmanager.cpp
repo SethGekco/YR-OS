@@ -308,6 +308,7 @@ ToolTipIndexClass::~ToolTipIndexClass()
 	::operator delete(IndexTable);
 }
 
+// gamemd 0x725040 ToolTipIndexClass::Compare(void const *, void const *) (?)
 int ToolTipIndexClass::Compare(void const * left, void const * right)
 {
 	// Signed, where the searches below compare unsigned: see the header.

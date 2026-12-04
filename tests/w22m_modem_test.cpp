@@ -12,8 +12,9 @@
 // the game's callback; GetDlgItem answers 0x10000 + the id unless the id is
 // listed as missing), with the setup dialogs (0xF1, 0xF2) and the map list
 // (0x6B) made as windows of their own; their repaints, shows and posted
-// messages are logged. The map list's idle work (0x5E66F0) is a pending
-// seam: the tests answer it through Pending::Handler. The preview pictures
+// messages are logged. The map list's idle work (0x5E66F0, converted in
+// wave 25b) ends in the game's callback, where the tests answer the list
+// (MapIdle, while it is open). The preview pictures
 // are made on the DirectDraw fakes of w13s_ddraw.h. Files are written in
 // this test's own directory (w22m_modem.d).
 // VERIFIES 0x5B5BC0
@@ -329,6 +330,9 @@ void Install()
 int Step = 0;          // ticks the game's callback moves the stopwatch on
 int Callbacks = 0;     // how many times it ran
 std::function<void()> Extra;
+// The map list answered from the callback (Map_Idle sets it; Fresh does
+// not clear it).
+std::function<void()> MapIdle;
 
 void At(int ticks)
 {
@@ -352,6 +356,9 @@ void On_Callback()
 	}
 	if (Extra) {
 		Extra();
+	}
+	if (MapIdle) {
+		MapIdle();
 	}
 }
 
@@ -1013,10 +1020,39 @@ bool Map_Service()
 	return true; // closed with 2
 }
 
+// Whether the map list is on the dialog stack.
+bool Map_List_Open()
+{
+	for (int i = 0; i < UI::DialogCount; ++i) {
+		if (UI::DialogStack[i].Window == NetShare::MapDialog) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// While alive, the game's callback answers the open map list with
+// Map_Service, closing it with 2 for true as the modal loop does for its
+// service's true.
+struct Map_Idle
+{
+	Map_Idle()
+	{
+		MapIdle = [] {
+			if (Map_List_Open() && Map_Service()) {
+				UI::CloseDialog(NetShare::MapDialog, 2);
+			}
+		};
+	}
+	~Map_Idle() { MapIdle = nullptr; }
+	Map_Idle(Map_Idle const &) = delete;
+	Map_Idle & operator=(Map_Idle const &) = delete;
+};
+
 void TestMapDialog()
 {
 	Fresh();
-	Pending::Handler service(0x5E66F0, []() -> bool { return Map_Service(); });
+	Map_Idle const service;
 	ServiceCalls = 0;
 	ServiceChoice = -1;
 	NetShare::MapDialog = nullptr;
@@ -1034,7 +1070,7 @@ void TestSelectMap()
 {
 	Maps();
 	SessionClass & session = SessionClass::Instance;
-	Pending::Handler service(0x5E66F0, []() -> bool { return Map_Service(); });
+	Map_Idle const service;
 	ModemHost host;
 	host.Window = Dialog;
 	// Cancelled, an ordinary map kept: chosen again, its preview fetched

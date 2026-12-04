@@ -136,6 +136,34 @@ public:
 	// before the instance exists is not a call through null.
 	static bool IsKeyPressed(int key);
 
+	// (?) Whether `key`'s low byte is a mouse button's (1, 4 or 2: left,
+	// middle, right), the button words Put_Mouse_Message queues (a
+	// __fastcall with the key in ECX). Named by behavior.
+	static bool Is_Mouse_Key(unsigned short key);
+
+	// (?) Whether `key`'s low byte is 10, the key that brings a character
+	// along (a __fastcall with the key in CL). Named by behavior.
+	static bool Is_Character_Key(unsigned short key);
+
+	// (?) A typed character queued: true at once while the input is locked
+	// (Unsorted::UserInputLocked, nothing queued); otherwise, with room
+	// for two words (Room as Put_Mouse_Message reckons it), key 10 through
+	// Put_Key_Message and the character after it (unless the queue is full
+	// then), true; false without the room. Named by behavior.
+	bool Put_Character_Message(unsigned char character);
+
+	// (?) The word at the read position taken (the position up a step);
+	// 0 when the queue is empty. Named by behavior.
+	unsigned short Get_Element();
+
+	// (?) The message pump (Message_Pump, 0x5D4D50) runs once unless the
+	// queue is full. Named by behavior.
+	void Pump_Unless_Full();
+
+	// (?) 0x54EE50: an empty function (a lone `ret`, no caller, between
+	// the initializer 0x54EE30 and the constructor). Named by behavior.
+	static void Empty();
+
 	// The input manager (YRpp: InputManagerClass::Instance); null until
 	// the start-up code makes it.
 	static InputManagerClass * Instance; // 0x87F770

@@ -237,7 +237,7 @@ void UnregisterHwnd(void * window)
 	}
 }
 
-// 0x53E470, not in the ledger (no marker).
+// gamemd 0x53E470 SessionIpb::Window_Index(void *) (?)
 int Window_Index(void * window)
 {
 	if (Active == 0) {
@@ -256,7 +256,7 @@ int Window_Index(void * window)
 	return -1;
 }
 
-// 0x53E4C0, not in the ledger (no marker).
+// gamemd 0x53E4C0 SessionIpb::Index_Window(int) (?)
 void * Index_Window(int index)
 {
 	if (Active == 0 || index < 0 || index >= WindowCount) {
@@ -295,7 +295,9 @@ bool Start_Playback(char const * filename)
 	return File != nullptr;
 }
 
-// 0x53E5F0, not in the ledger (no marker).
+// The critical section 0xAA0418 is entered round the whole (and again
+// round the flush): left out.
+// gamemd 0x53E5F0 SessionIpb::Stop() (?)
 void Stop()
 {
 	if (Active == 0) {

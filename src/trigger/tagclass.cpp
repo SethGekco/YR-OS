@@ -10,6 +10,7 @@
 #include "trigger/tagtypeclass.h"
 
 // gamemd 0x6E4D60 TagClass::Array initializer (?)
+// gamemd 0x6E4DA0 TagClass::Array exit routine (?)
 DynamicVectorClass<TagClass *> TagClass::Array;
 TagClass **& TagClass::ArrayItems = TagClass::Array.Items;
 int & TagClass::ArrayCount = TagClass::Array.Count;
@@ -113,6 +114,12 @@ void TagClass::Destroy()
 	Destroyed = true;
 	// The inlined DynamicVectorClass::AddItem, as TriggerClass::Destroy.
 	DestroyedObjects.AddItem(this);
+}
+
+// gamemd 0x6E5290 TagClass::IsDestroyed() const (?)
+bool TagClass::IsDestroyed() const
+{
+	return Destroyed; // +0x34
 }
 
 // gamemd 0x6E5300 TagClass::HasCrossesVerticalLineEvent()

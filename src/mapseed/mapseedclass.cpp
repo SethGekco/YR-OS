@@ -1,8 +1,12 @@
 #include "mapseed/mapseedclass.h"
 
+#include "astar/astarclass.h"
 #include "file/ccfileclass.h"
 #include "ini/cciniclass.h"
+#include "mapseed/mapregionclass.h"
+#include "mapseed/rmgcells.h"
 #include "runtime/fixes.h"
+#include "scenario/previewclass.h"
 #include "text/stricmp.h"
 #include "text/stringtable.h"
 
@@ -37,6 +41,7 @@ WideChar const * MapSeedClass::GetUIString_GameSaved()
 }
 
 // gamemd 0x58B740 MapSeedClass::Instance initializer (?)
+// gamemd 0x58B760 MapSeedClass::Instance exit routine (?)
 MapSeedClass MapSeedClass::Instance(MapSeedClass::GeneratorTag::Generator); // 0xABDFD8; the destructor through atexit
 
 // gamemd 0x595740 MapSeedClass::MapSeedClass(GeneratorTag) (?)
@@ -56,6 +61,7 @@ MapSeedClass::MapSeedClass(GeneratorTag)
 	unknown_304 = 0;           // +0x304
 	Level = 4;                 // +0x30C
 	unknown_bool_310 = false;  // +0x310
+	IsGeneratorObject = true;  // not in the original (see the destructor)
 }
 
 // gamemd 0x595680 MapSeedClass::MapSeedClass()
@@ -86,10 +92,54 @@ MapSeedClass::MapSeedClass()
 	}
 }
 
+// The executable has two destructors for its two kinds of object. The
+// plain object's (the vtable's deleting destructor, 0x5AC270) has no work
+// of its own: LoadOptionsClass's destructor (0x558790) follows. The
+// generator's object (Instance, built by 0x595740) is destroyed at exit by
+// 0x5958E0 (its exit routine 0x58B760 jumps there): MapRegionClass::DeleteAll
+// in line (the grid's region words back to -1, every region deleted from
+// the last, NextIndex 0), the grid freed, the settings copy deleted through
+// its vtable (slot 0 with 1), the preview deleted (0x6406F0, then
+// 0x7C8B3D), then the members' destructors from the last list (the lamp
+// lists through 0x50EA00, the vegetation lists through 0x477D20, the
+// light lists in line) and LoadOptionsClass's. C++ runs the members' and
+// the base's destructors for both kinds; the explicit work runs for the
+// generator's object only.
 // gamemd 0x5AC270 MapSeedClass::~MapSeedClass() (deleting)
+// gamemd 0x5958E0 MapSeedClass::~MapSeedClass() of the generator object (?)
 MapSeedClass::~MapSeedClass()
 {
-	// LoadOptionsClass::~LoadOptionsClass (0x558790) follows.
+	if (!IsGeneratorObject) {
+		return;
+	}
+	if (RMG::Cells != nullptr) { // 0xABED10
+		int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+		for (int i = 0; i < count; ++i) {
+			RMG::Cells[i].MapRegionIndex = -1; // +0x38
+			RMG::Cells[i].unknown_3C = -1;     // +0x3C
+		}
+	}
+	// The count is read before the regions go (0xABDFA0); each region's
+	// destructor (0x58C070) takes it out of the list.
+	for (int i = MapRegionClass::Array.Count - 1; i >= 0; --i) {
+		MapRegionClass * const region = MapRegionClass::Array.Items[i]; // 0xABDF94
+		if (region != nullptr) {
+			delete region; // 0x58C070, 0x7C8B3D
+		}
+	}
+	MapRegionClass::NextIndex = 0; // 0xABED14
+	if (RMG::Cells != nullptr) {
+		RMG::DeleteGrid(RMG::Cells); // 0x7C8B3D
+		RMG::Cells = nullptr;
+	}
+	if (LastSettings != nullptr) { // +0x178
+		delete LastSettings; // slot 0 with 1
+		LastSettings = nullptr;
+	}
+	if (Preview != nullptr) { // +0x17C
+		delete Preview; // 0x6406F0, 0x7C8B3D
+		Preview = nullptr;
+	}
 }
 
 namespace {
@@ -265,6 +315,54 @@ void Clamp(int & value, int low, int high)
 }
 
 } // namespace
+
+// gamemd 0x58BCD0 MapSeedClass::Is_Gem_Type(int) (?)
+bool MapSeedClass::Is_Gem_Type(int type)
+{
+	return type == 1 || type == 3 || type == 4;
+}
+
+// gamemd 0x58BCF0 MapSeedClass::Is_Land_Type(int) (?)
+bool MapSeedClass::Is_Land_Type(int type)
+{
+	bool const water = type == 3 || type == 4;
+	return !water; // sete over the test, as compiled
+}
+
+// gamemd 0x58BD20 MapSeedClass::Is_Water_Type(int) (?)
+bool MapSeedClass::Is_Water_Type(int type)
+{
+	return type == 3 || type == 4;
+}
+
+// gamemd 0x58BD40 MapSeedClass::Is_Water_Type2(int) (?)
+bool MapSeedClass::Is_Water_Type2(int type)
+{
+	return type == 4 || type == 3;
+}
+
+// gamemd 0x58BD60 MapSeedClass::Is_Water_Type3(int) (?)
+bool MapSeedClass::Is_Water_Type3(int type)
+{
+	return type == 3 || type == 4;
+}
+
+// gamemd 0x58BD80 MapSeedClass::Map_Type_Allows(int, int) (?)
+bool MapSeedClass::Map_Type_Allows(int type, int value)
+{
+	switch (type) { // unsigned against 4, the table at 0x58BDA4
+	case 0:
+		return value == 3;
+	case 1:
+	case 3:
+	case 4:
+		return value != 3;
+	case 2:
+		return true;
+	default:
+		return false;
+	}
+}
 
 // gamemd 0x5975E0 MapSeedClass::Clamp_Settings() (?)
 void MapSeedClass::Clamp_Settings()

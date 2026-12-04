@@ -2,11 +2,17 @@
 
 #include <cstdint>
 
+class Wstring;
+
 // The buddy list screen (wave 24w): WOL::Main's game kind 5 runs it; from
 // it the player hosts a game for the buddies or joins a buddy (in a game
 // channel, or in a quick lobby for the lobby screen).
 
 namespace WOL {
+
+struct TChannel;
+template<class T>
+struct List;
 
 // (?) The buddy list screen (0x79F140; 0 back to the menus, 1 a game
 // starts, 2 a skirmish). ChatMuted and GamePhase cleared, the network set
@@ -117,5 +123,63 @@ std::intptr_t Buddy_List_Proc(void * dialog, unsigned message, std::uintptr_t wP
 // repainted and the control ended with 0x702. Everything else 0. Named
 // by behavior.
 std::intptr_t Add_Buddy_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// ---- Wave 25b: the buddy list's out-of-line pieces no caller reaches
+// (wol/buddyfinds.cpp; the procedures above make the same steps in line).
+
+// (?) The page reply dialog (0x11E, Page_Reply_Proc) opened, registered,
+// sent 0x4A9 (0, 1), shown and run modally with the pump (0x79BE70; as
+// Buddy_List_Proc's page button). Named by behavior.
+void Run_Page_Reply_Dialog();
+
+// (?) Whether the selected buddy (InitialValues::g_b76e24) can be paged
+// (0x79BED0): a name whose BuddyStates value is below 0 or above 2.
+// Named by behavior.
+bool Can_Page_Selected_Buddy();
+
+// (?) The buddy list's buttons enabled for the selected buddy (0x79BF50, a
+// __fastcall, `dialog` in ECX): remove (0x703) for a name, join (0x62D)
+// when Can_Join_Selected_Buddy, page (0x5C2) as Can_Page_Selected_Buddy
+// (in line). Named by behavior.
+void Enable_Buddy_Buttons(void * dialog);
+
+// (?) The buddy search's next ask (0x79C3A0; Find_Next_Buddy's tail): none
+// while the last one (BuddyFindName) is less than 5 seconds old, else
+// that name released; then the first of BuddyFinds taken out into
+// BuddyFindName and asked for (RequestFind with a zeroed user, the name
+// strcpy'd; see FIX NextBuddyFindNameBound). Named by behavior.
+void Ask_Next_Buddy_Find();
+
+// (?) `name` appended to Buddies, BuddyFinds and LadderQueries when
+// Can_Add_Buddy takes it, then the search's next ask made (0x79C650, a
+// __fastcall on the name; Ask_Next_Buddy_Find's body in line). Named by
+// behavior.
+void Add_Buddy_Name(Wstring const & name);
+
+// (?) A buddy added (0x79C8D0, a __fastcall on the name): when
+// Can_Add_Buddy takes `name` the server is told (RequestBuddyAdd, the name
+// strncpy'd, 9 at most); when it takes it again the name is appended as
+// Add_Buddy_Name does; then the ladder queries sent (Send_Ladder_Queries),
+// also when the second test fails. Named by behavior.
+void Add_Buddy(Wstring const & name);
+
+// (?) The buddy search started again (0x79D4E0): Buddies and BuddyFinds
+// emptied, BuddyStates and BuddyChannels cleared, the buddy list asked for
+// (RequestBuddyList); outside the quick match kinds 1 to 3 (the session's
+// unknown_0C) FindStepTime set and the game channels asked for
+// (Request_Channel_List 0x29; refused: EventError set), BuddyFinds
+// refilled from Buddies and the next find asked (Ask_Next_Buddy_Find);
+// last the buddies' ladders queued (Queue_Buddy_Ladders). Named by
+// behavior.
+void Restart_Buddy_Search();
+
+
+// (?) The first channel of `list` named `name` (Game_stricmp on the
+// channel's name, +0x34) copied into `*out`: true; false with `*out`
+// zeroed (all 0x10C bytes) when none is (0x79F0A0, a __fastcall: `name` in
+// ECX, `list` in EDX; a function of the gap run after Buddy_List_Proc's
+// jump table, no caller). `*out` is zeroed first and holds each channel
+// compared in turn. Named by behavior.
+bool Find_Channel_Named(Wstring const & name, List<TChannel> const & list, TChannel * out);
 
 } // namespace WOL

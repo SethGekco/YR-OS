@@ -99,13 +99,47 @@ struct KeptResultsList
 	int Capacity = 0;               // +0x04  0xB0BD54
 	KeptResults * Items = nullptr;  // +0x08  0xB0BD58
 
+	// The body of KeptResultsQueue's exit routine (0x6C6B60): Count
+	// zeroed and the block freed (operator delete 0x7C8B3D); Capacity and
+	// Items keep their words.
+	~KeptResultsList()
+	{
+		Count = 0;
+		::operator delete(Items);
+	}
+
 	// (?) Nothing (false) unless the block holds at least three times
 	// Count: then Capacity is halved (but at least 10) when that makes it
 	// smaller, the elements moved to a new block of that size and the old
 	// freed (true) (0x6C8870, thiscall). Named by behavior.
 	bool Shrink();
+
+	// (?) Nothing (false) while Count is below Capacity; otherwise a block
+	// of twice Count (at least 10), zeroed, the elements copied into it
+	// and the old one freed (true) (0x6C8900, thiscall). Only Keep_Results
+	// calls it, on a path it never takes. Named by behavior.
+	bool Grow();
 };
 extern KeptResultsList KeptResultsQueue; // 0xB0BD50
+
+// (?) `size` bytes of `data` kept at the end of KeptResultsQueue, Tries 0
+// (0x6C6B80, fastcall: data in ECX, size in EDX). Nothing for a size above
+// 0x8000 or below 1, or without data. The entry is made on the stack (the
+// bytes after `size` are whatever the stack holds: FIX
+// KeptResultsStackBytes zeroes them), the block grown when full (twice
+// Count, at least 10, zeroed, the elements copied, the old block freed;
+// then Grow when that is still not enough, which never happens), and all
+// 0x8008 bytes copied in. No caller in the executable:
+// SendStatisticsPacket holds the same code in line (it calls this here).
+// Named by behavior.
+void Keep_Results(void const * data, int size);
+
+// (?) One more than the index of the last of `count` words that is not 0,
+// 0 when all are or `count` is below 1 (0x6C87D0, fastcall: the words in
+// ECX, the count in EDX). No caller in the executable: SendStatisticsPacket
+// holds the same loop in line for each counter field (it calls this
+// here). Named by behavior.
+int Used_Count(int const * words, int count);
 
 // (?) The length of the last results packet's wire form (0xB0BD90;
 // SendStatisticsPacket has Create_Comms_Packet write it). Named by

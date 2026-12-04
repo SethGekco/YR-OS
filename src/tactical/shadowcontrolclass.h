@@ -17,13 +17,13 @@ public:
 	// (DynamicVectorClass::AddItem in line: a full list grows by its
 	// increment through SetCapacity, slot 2, only when the storage is its
 	// own or it has none; the record is dropped otherwise). A __stdcall
-	// of ten words at 0x6D6AF0, not a ledger function (no caller): named
-	// by behavior.
+	// of ten words at 0x6D6AF0 with no caller: named by behavior.
 	static void Add(int word00, int word04, int word08, int word0C, int word10, RectangleStruct rect14, int word24);
 
 	// (?) The records Add makes, at 0xB0CDE8: its initializer (0x6D1B10)
-	// makes it empty and its exit routine (0x6D1B50, not a ledger
-	// function) destroys it. Named by behavior.
+	// makes it empty and its exit routine (0x6D1B50: the vector's
+	// destructor in line, behind a once-only guard bit) destroys it. Named
+	// by behavior.
 	static DynamicVectorClass<ShadowControlClass *> Array; // 0xB0CDE8
 
 	int Word00;            // +0x00

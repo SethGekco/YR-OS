@@ -99,6 +99,23 @@ WideChar const * CheckListClass::GetItem(int index)
 	return entry != nullptr ? entry->Text : nullptr;
 }
 
+// gamemd 0x488450 CheckListClass::SetChecked(int, bool) (?)
+void CheckListClass::SetChecked(int index, bool checked)
+{
+	Entry * const entry = AsEntry(ListClass::GetItem(index)); // 0x557AC0
+	if (entry != nullptr && entry->Checked != checked) {
+		entry->Checked = checked;
+		MarkRedraw(); // slot 18
+	}
+}
+
+// gamemd 0x488480 CheckListClass::IsChecked(int) (?)
+bool CheckListClass::IsChecked(int index)
+{
+	Entry * const entry = AsEntry(ListClass::GetItem(index)); // 0x557AC0
+	return entry != nullptr ? entry->Checked : false;
+}
+
 // gamemd 0x4886C0 CheckListClass::RemoveItemAt(int) (?)
 void CheckListClass::RemoveItemAt(int index)
 {

@@ -23,6 +23,7 @@
 #include <utility>
 
 // gamemd 0x40AFA0 AStarClass::Instance initializer (?)
+// gamemd 0x40AFC0 AStarClass::Instance exit routine (?)
 AStarClass AStarClass::Instance; // 0x87E8B8
 int AStarClass::MapCellDimension = 0;       // 0x89C2DC
 int AStarClass::CellIndexOffsets[8] = {};   // 0x89A304
@@ -921,6 +922,7 @@ PathFinderData * AStarClass::BuildPath(AStarPathQueueNode const * end, int * dir
 {
 	// One PathFinderData for every path (0x89A2D8; its guard 0x89A300, its
 	// registered destructor 0x42ABF0 does nothing).
+	// gamemd 0x42ABF0 AStarClass::BuildPath path exit routine (?)
 	static PathFinderData path;
 	path.TotalDistance = FPU::Ftol(end->Score);
 	path.PathLength = end->Depth;

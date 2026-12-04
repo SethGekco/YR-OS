@@ -9,8 +9,8 @@
 #include "lobby/lobby.h"
 #include "lobby/lobbydecode.h"
 #include "mapseed/mapseedclass.h"
+#include "mapseed/rmgdialog.h"
 #include "mpgamemode/mpgamemodeclass.h"
-#include "pending/seams_wol.h"
 #include "wol/setupprocs.h"
 #include "platform/byteorder.h"
 #include "rules/rulesclass.h"
@@ -780,7 +780,7 @@ void WOL::Setup_Tour_Match(char const * text)
 	seed.NumPlayers = 4; // 0xABE028
 	std::strcpy(session.ScenarioFilename, "RandMap.Sed"); // 0xA8B8E0; 0x82BC30
 	session.Config.ScenarioIndex = -1; // 0xA8B254
-	Seam::Generate_Random_Map(UI::FindDialog(0x11F), &Service_Pump); // 0x595FB0; 0x77D710
+	::Generate_Random_Map(UI::FindDialog(0x11F), &Service_Pump); // 0x595FB0; 0x77D710
 	seed.Save("RandMap.Sed"); // 0x597730
 	int index = 0;
 	bool found = false;

@@ -13,6 +13,16 @@ struct HashRandom
 	// The next number.
 	unsigned Next();
 
+	// (?) A number from `minval` to `maxval` (0x65C910; either order, equal
+	// answers it without a step; nothing calls it): the bits up to the
+	// highest set one of the magnitude (bit 31 at most) taken from fresh
+	// numbers (Next, in line) until one is not past the magnitude, plus
+	// the smaller end. Quirks kept: a magnitude with bit 31 set makes the
+	// mask 0 (the shift count 32 taken mod 32) and never ends, as does any
+	// range of 2^31 or more; a magnitude of 0x7FFFFFFF answers the smaller
+	// end plus 0x80000000 without a step. Named by behavior.
+	int Ranged(int minval, int maxval);
+
 	unsigned Seed;  // +0x00 (?)
 	unsigned Index; // +0x04 (?) advanced by every number
 };
@@ -54,6 +64,28 @@ public:
 	// (?) The eight bits of `seed`, lowest first, each as Seed_Bit
 	// (inline). Named by behavior.
 	void Seed_Byte(char seed);
+
+	// (?) The sixteen bits of `seed`, lowest first, each as Seed_Bit (in
+	// line; 0x661960, nothing calls it). Named by behavior.
+	void Seed_Short(short seed);
+
+	// (?) The thirty-two bits of `seed`, lowest first, each as Seed_Bit
+	// (in line; 0x661A60, nothing calls it). Named by behavior.
+	void Seed_Long(long seed);
+
+	// (?) The generators' bytes scrambled as Seed_Bit does at 0x800 bits
+	// (a new SHA-1 engine, 256 runs over the 256 bytes, each digest copied
+	// in at the run's place), the count left alone (0x661B70, nothing
+	// calls it). Named by behavior.
+	void Scramble_Seed();
+
+	// (?) The seed bits still wanted: 0x800 less SeedBits, 0 once it has
+	// 0x800 or more (0x661750, nothing calls it). Named by behavior.
+	int Seed_Bits_Needed() const;
+
+	// (?) The counts and every generator byte cleared, as the constructor
+	// clears them (0x661730, nothing calls it). Named by behavior.
+	void Reset();
 
 	int SeedBits = 0;          // +0x0C (?) seed bits taken (the seeding code counts to 0x800)
 	int Current = 0;           // +0x10 (?) the generator the next byte comes from

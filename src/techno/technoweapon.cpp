@@ -90,6 +90,7 @@ int Square(int value)
 // in 45-degree steps, 256 leptons out (180 on the diagonals). The original
 // fills them on its first SprayAttack shot (guard bit 0 of 0xB0EB30) and
 // registers an empty atexit stub (0x6FF950); constant data here.
+// gamemd 0x6FF950 TechnoClass::Fire SprayOffsets exit routine (?)
 CoordStruct const SprayOffsets[8] = {
 	{256, 0, 0}, {180, 180, 0}, {0, 256, 0}, {-180, 180, 0},
 	{-256, 0, 0}, {-180, -180, 0}, {0, -256, 0}, {180, -180, 0},

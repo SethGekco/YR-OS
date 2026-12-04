@@ -19,6 +19,26 @@ namespace CoopCampaignDialog {
 // reads them.
 extern bool Accepted[8]; // 0x89E000
 
+// (?) Every mark set, then the first `count` cleared (a __fastcall, the
+// count in ECX; rep stos, unbounded: a count past 8 clears the bytes after
+// the marks; FIX CoopAcceptsResetBound in the body stops at 8). Nothing
+// calls it: CampaignScoreClass::Show has it in line with 8.
+void Reset_Accepts(int count);
+
+// (?) The marks of the rows whose node is a player's
+// (NetShare::IsPlayerNode of SessionClass PlayerRowNodes) cleared.
+void Clear_Player_Accepts();
+
+// (?) Whether all eight rows have accepted.
+bool All_Accepted();
+
+// (?) Row `row`'s mark set to `accepted` (a __fastcall, the row in ECX,
+// the mark in DL) or read: unchecked, as in the executable (FIX
+// CoopAcceptRowBound in each body: nothing for a row outside 0..7, false
+// read). Nothing calls them.
+void Set_Accepted(int row, bool accepted);
+bool Is_Accepted(int row);
+
 // (?) The name combo of player row `row`: 0x411 for row 0, 0x412 for row
 // 1, -1 for any other row.
 int NameComboId(int row);
@@ -108,6 +128,31 @@ void Enable_Accept(void * dialog);
 // acknowledgement, then Service). The packet's other bytes are zeros here
 // (the original's stack).
 void Send_Options();
+
+// (?) This player's own choices sent to the host (command 0x33,
+// PlayerOptionsPacket): the sender's handle (SessionClass Handle, strcpy
+// unbounded), the start point, country and colour of the lobby's first
+// node (NodeNameType::Array, read unchecked); the packet goes, with an
+// acknowledgement, to the node of player row 0 when there is one
+// (IPXManagerClass::Send_Named_Message, then Service). The packet's other
+// bytes are the executable's stack (zeros here). Named by behavior; the
+// lobby code calls it only through the in-line copies elsewhere (nothing
+// calls 0x46D810).
+void Send_Player_Options();
+
+// (?) Control `id` of `dialog` told the text of `value` ("%d", swprintf
+// into 64 characters; message 0x4B2 with the text as lParam). A
+// __fastcall (the dialog in ECX, the id in EDX). The executable has two
+// copies (0x46DA20 and 0x470C40, the second among CampaignEndScoreClass's
+// code); nothing calls either.
+void Set_Item_Number(void * dialog, int id, int value);
+
+// (?) The network serviced while a message box of the score screens is
+// up: in a LAN game (SessionClass GameMode 3) NetShare::
+// Lobby_Packets_Service, in an Internet game (4) WOL::Pump (their
+// answers), else Game::CallBack and false. Nothing calls it (no pointer
+// to it in the executable). Named by behavior.
+bool Service_Network();
 
 // (?) The host's options taken from the global channel's received packet
 // (SessionClass GlobalReceivePacket) when it is command 0x32 ("Decoding

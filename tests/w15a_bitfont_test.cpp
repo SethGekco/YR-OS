@@ -1,4 +1,5 @@
 // VERIFIES 0x433940
+// VERIFIES 0x434A40
 //
 // BitFont's destructor (wave 15a): the default glyph goes back to the
 // game's free (seen here as the allocator's bytes in use falling by the

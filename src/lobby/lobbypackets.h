@@ -99,12 +99,12 @@ extern bool OutsideGameLobby; // 0x831274
 void Process_Lobby_Packets();
 
 // (?) The lobby's idle work while one of its message boxes is up (0x5DAF20,
-// not in the ledger; read from the disassembly): Game::CallBack and the
+// marked in wave 25b): Game::CallBack and the
 // packet loop, then false (the box stays). Named by behavior.
 bool Lobby_Packets_Service();
 
-// (?) The procedure of the game lobby's dialog of a guest (0xBD; 0x5E1CA0,
-// about 1.7 KB, not in the ledger; wave 22b, lobby/lobbyguest.cpp): the
+// (?) The procedure of the game lobby's dialog of a guest (0xBD; about
+// 1.7 KB; wave 22b, lobby/lobbyguest.cpp): the
 // packet loop opens the dialog with it. WM_DESTROY the progress window
 // cleared and the map's preview deleted; WM_PAINT the owner-draw paint,
 // the preview's start points, the progress window and the pending

@@ -13,7 +13,8 @@
 #include <new>
 
 // gamemd 0x49B390 CoopCampaignINIClass::Instance initializer (?)
-CoopCampaignINIClass CoopCampaignINIClass::Instance; // 0x89F518; its exit handler 0x49B420
+// gamemd 0x49B420 CoopCampaignINIClass::Instance exit routine (?)
+CoopCampaignINIClass CoopCampaignINIClass::Instance; // 0x89F518; its exit routine 0x49B420 calls the destructor 0x49E510
 char CoopCampaignINIClass::Buffer[0x80] = {};       // 0x89F5D8
 
 namespace {
@@ -57,7 +58,24 @@ void ReadNames(CoopCampaignINIClass & ini, char const * section, char const * ke
 
 } // namespace
 
-// The executable's 0x49E510 (no ledger function of its own).
+// gamemd 0x49DA60 CoopCampaignINIClass::CoopCampaignINIClass() (?)
+CoopCampaignINIClass::CoopCampaignINIClass()
+{
+	// The CCINIClass constructor in line; +0x58 and +0x5C not written.
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopIniCtorZeroed: the executable's constructor leaves the
+		// list and its count as the memory held them (zero only for the
+		// global); this clears them.
+		Entries = nullptr;
+		Count = 0;
+	}
+	Loaded = false; // +0x60
+}
+
+// gamemd 0x49E7C0 CoopCampaignINIClass::Entry::~Entry() (vector deleting)
+CoopCampaignINIClass::Entry::~Entry() = default;
+
+// gamemd 0x49E510 CoopCampaignINIClass::~CoopCampaignINIClass() (?)
 CoopCampaignINIClass::~CoopCampaignINIClass()
 {
 	if (Entries == nullptr) {

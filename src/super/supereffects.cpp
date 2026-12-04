@@ -112,6 +112,29 @@ void LightningStorm::Clear()
 	ScenarioClass::RecalcLighting(-1, -1, -1, false); // 0x53AD00
 }
 
+// gamemd 0x53B3F0 PsyDom::Empty() (?)
+void PsyDom::Empty()
+{
+}
+
+// gamemd 0x539EA0 LightningStorm::Set_Active(bool) (?)
+void LightningStorm::Set_Active(bool active)
+{
+	Active = active; // 0xA9FAB4
+}
+
+// gamemd 0x53A0B0 LightningStorm::Stop_Now() (?)
+void LightningStorm::Stop_Now()
+{
+	if (!Active) {
+		return;
+	}
+	Active = false; // 0xA9FAB4
+	Owner = nullptr; // 0xA9FACC
+	Coords = CellStruct{InitialValues::g_a9f9f8, InitialValues::g_a9f9fa}; // the zero cell, one dword
+	ScenarioClass::UpdateLighting(); // 0x53C280, a tail jump
+}
+
 // gamemd 0x53A0E0 LightningStorm::HasDeferment()
 bool LightningStorm::HasDeferment()
 {
@@ -703,6 +726,43 @@ void PsyDom::PrintMessage()
 #include "graphics/surface.h"
 
 #include <new>
+
+// gamemd 0x53BAF0 ChronoScreenEffect::Take_Snapshot() (?)
+void ChronoScreenEffect::Take_Snapshot()
+{
+	if (Snapshot != nullptr) { // 0xA9FA9C
+		delete Snapshot; // slot 0 with 1
+		Snapshot = nullptr;
+	}
+	// As in Start: operator new(0x24) and the DSurface constructor
+	// (0x4BA5A0) with the composite surface's size (its height asked
+	// first), in system memory.
+	int const height = DSurface::Composite->GetHeight(); // 0x88731C; slot 32
+	int const width = DSurface::Composite->GetWidth();   // slot 31
+	Snapshot = GameNew<DSurface>(width, height, true, false);
+	if constexpr (Fixes::Enabled) {
+		// FIX ChronoSnapshotAllocNull: the executable copies into the new
+		// surface through null when it could not be made (a fault); this
+		// copies nothing then.
+		if (Snapshot == nullptr) {
+			TwistAngle = 0.0f;
+			TwistSpeed = 0.0f;
+			return;
+		}
+	}
+	Snapshot->CopyFromWhole(DSurface::Composite, false, true); // slot 1
+	TwistAngle = 0.0f; // 0xA9FAA0
+	TwistSpeed = 0.0f; // 0xA9FAA4
+}
+
+// gamemd 0x53BB80 ChronoScreenEffect::Free_Snapshot() (?)
+void ChronoScreenEffect::Free_Snapshot()
+{
+	if (Snapshot != nullptr) { // 0xA9FA9C
+		delete Snapshot; // slot 0 with 1
+	}
+	Snapshot = nullptr;
+}
 
 // gamemd 0x53B460 ChronoScreenEffect::Start(int)
 void ChronoScreenEffect::Start(int duration)

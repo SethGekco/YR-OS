@@ -39,6 +39,7 @@ unsigned short PixelOf(ColorStruct const & color)
 } // namespace
 
 // gamemd 0x4E76E0 IsometricTileTypeClass::Array initializer (?)
+// gamemd 0x4E7720 IsometricTileTypeClass::Array exit routine (?)
 DynamicVectorClass<IsometricTileTypeClass *> IsometricTileTypeClass::Array;
 
 // Made by the static initializer 0x543E70 (an empty list, increment 10).

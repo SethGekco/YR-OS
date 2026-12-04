@@ -23,10 +23,13 @@ int WideLength(WideChar const * text)
 
 } // namespace
 
+// gamemd 0x6C65D0 StaticButtonClass::StaticButtonClass()
 StaticButtonClass::StaticButtonClass() : GadgetClass(0, 0, 0, 0, 0, false)
 {
 }
 
+// gamemd 0x6C6540 StaticButtonClass::StaticButtonClass(unsigned, wchar_t const *, unsigned, int, int, int, int)
+// The Buffer member is made empty (0x43AD00) after GadgetClass (0x4E12F0).
 StaticButtonClass::StaticButtonClass(unsigned, WideChar const * text, unsigned style, int x, int y, int width,
 	int height)
 	: GadgetClass(x, y, width, height, 0, false), Style(style)

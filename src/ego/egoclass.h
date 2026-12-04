@@ -28,6 +28,12 @@ public:
 	// by behavior.
 	void Render(bool force);
 
+	// (?) The line `pixels` up (Y less them); whether it is then above
+	// -20 (gone off the top). The credits loop has the same code in line
+	// with 2; nothing calls this (0x4C3CE0, before Render). Named by
+	// behavior.
+	bool Scroll(int pixels);
+
 	WideChar * Text = nullptr; // +0x00
 	int X = 0;                 // +0x04 (?) set to 0, never read
 	int Y = 0;                 // +0x08 the line's place on the screen

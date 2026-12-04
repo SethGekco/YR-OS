@@ -50,9 +50,8 @@ bool Allocate_Surfaces(RectangleStruct * hidden, RectangleStruct * composite, Re
 // on every path past the switch. Named by behavior.
 bool Test_Display_Mode(int width, int height);
 
-// (?) The mode confirmation dialog's procedure (0x561350, a __stdcall
-// DLGPROC; not in the ledger): StandardWndProc's answer when it is not 0;
-// 0x497 (the start) puts "GUI:ConfirmModeChange" in the static 0x5DB
+// (?) The mode confirmation dialog's procedure (a __stdcall DLGPROC):
+// StandardWndProc's answer when it is not 0; 0x497 (the start) puts "GUI:ConfirmModeChange" in the static 0x5DB
 // (0x4B2); WM_COMMAND from 0x5C1 answers 1 (keep), from 0x6CA 2 (the time
 // is up), whatever the notification; 0 otherwise. The answer pointer is
 // not checked. Named by behavior.

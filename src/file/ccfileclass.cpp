@@ -288,3 +288,10 @@ bool CCFileClass::SetFileTime(unsigned fileTime)
 	}
 	return done;
 }
+
+// gamemd 0x4C9160 Expand_Dat_Exists() (?)
+bool Expand_Dat_Exists()
+{
+	CCFileClass file("EXPAND.DAT"); // 0x4739F0
+	return file.Exists(false);      // 0x473C50; the destructor in line
+}

@@ -1,5 +1,30 @@
 // TeamClass::Update, the team's logic frame (wave 12b, upper range).
 // VERIFIES 0x6E9140
+// VERIFIES 0x6EC770 (TeamClass::Step_MoveToCell, through action 4)
+// VERIFIES 0x6ED770 (TeamClass::Step_Guard, through action 5)
+// VERIFIES 0x6EDE10 (TeamClass::Step_JumpToLine, through action 6)
+// VERIFIES 0x6EDA90 (TeamClass::Step_SetGlobal, through action 12)
+// VERIFIES 0x6EDDC0 (TeamClass::Step_IdleAnim, through action 13)
+// VERIFIES 0x6ECF50 (TeamClass::Step_ChangeHouse, through action 20)
+// VERIFIES 0x6EC730 (TeamClass::Step_MoveToShroud, through action 22)
+// VERIFIES 0x6EDE80 (TeamClass::Step_Nothing, through action 24)
+// VERIFIES 0x6EDF90 (TeamClass::Step_BeginProduction, through action 29)
+// VERIFIES 0x6EDFB0 (TeamClass::Step_FireSale, through action 30)
+// VERIFIES 0x6EDFD0 (TeamClass::Step_SelfDestruct, through action 31)
+// VERIFIES 0x6EE050 (TeamClass::Step_DeleteMembers, through action 37)
+// VERIFIES 0x6EDAC0 (TeamClass::Step_ClearGlobal, through action 38)
+// VERIFIES 0x6EDAF0 (TeamClass::Step_SetLocal, through action 39)
+// VERIFIES 0x6EDB20 (TeamClass::Step_ClearLocal, through action 40)
+// VERIFIES 0x6EF450 (TeamClass::Step_GreatSuccess, through action 49)
+// VERIFIES 0x6EF5C0 (TeamClass::Step_FlashMembers, through action 50)
+// VERIFIES 0x6ECB50 (TeamClass::Step_EnterGrinder, through action 60)
+// VERIFIES 0x6ECBA0 (TeamClass::Step_EnterTankBunker, through action 61)
+// VERIFIES 0x6ECBF0 (TeamClass::Step_EnterBioReactor, through action 62)
+// VERIFIES 0x6ECC40 (TeamClass::Step_EnterBattleBunker, through action 63)
+// VERIFIES 0x6ECC90 (TeamClass::Step_GarrisonStructure, through action 64)
+// (Wave 25b: the out-of-line copies of those cases, which Update now
+// calls; the same instructions as the cases, by hand from the
+// disassembly.)
 //
 // Expected values by hand from the pseudocode and the disassembly. The
 // members are recorders (tests/fakes.h) with the slots the frame asks

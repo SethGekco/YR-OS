@@ -73,6 +73,7 @@ void PKStraw::Key(PKey const * key)
 	BytesLeft = 0;
 }
 
+// gamemd 0x633300 PKStraw::EncryptedKeyLength() const (?)
 int PKStraw::EncryptedKeyLength() const
 {
 	if (CipherKey == nullptr) {
@@ -82,6 +83,7 @@ int PKStraw::EncryptedKeyLength() const
 	return (0x37 / plain + 1) * (plain + 1);
 }
 
+// gamemd 0x633330 PKStraw::PlainKeyLength() const (?)
 int PKStraw::PlainKeyLength() const
 {
 	if (CipherKey == nullptr) {

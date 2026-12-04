@@ -1,6 +1,7 @@
 // BuildingLightClass (wave 11a, BuildingClass work).
 // VERIFIES 0x435820 (BuildingLightClass::BuildingLightClass)
 // VERIFIES 0x4370C0 (BuildingLightClass::~BuildingLightClass, slot 8)
+// VERIFIES 0x435B50 (BuildingLightClass::~BuildingLightClass, the plain destructor: the same body)
 // VERIFIES 0x437030 (BuildingLightClass::Limbo, slot 53)
 // VERIFIES 0x4369C0 (BuildingLightClass::Save, slot 6)
 // VERIFIES 0x436F40 (BuildingLightClass::ComputeCRC, slot 13)

@@ -21,7 +21,7 @@ public:
 	// object, which it does not read: static here.
 	static void Presentation();
 
-	// The score dialog's procedure (0x6C8FF0, not in the ledger; wave 24a).
+	// The score dialog's procedure (0x6C8FF0; wave 24a).
 	// UI::StandardWndProc first: its answer when not 0. Then, after the
 	// dialog's value (GetWindowLongA index 8, the answer's address) is
 	// read:
@@ -53,12 +53,12 @@ public:
 
 	// (?) A time of `seconds` as "%02d:%02d:%02d" (hours, minutes, seconds)
 	// into the dialog's control `id` (0x4B2). 0x6C8F10, a __fastcall with
-	// the dialog in ECX and the id in EDX; not in the ledger, and nothing in
-	// the executable calls it. Named by behavior.
+	// the dialog in ECX and the id in EDX; nothing in the executable calls
+	// it. Named by behavior.
 	static void Show_Time(void * dialog, int id, int seconds);
 
 	// (?) `value` as "%d" into the dialog's control `id` (0x4B2). 0x6C8FA0,
-	// the same kind; not in the ledger, never called either. Named by
+	// the same kind; never called either. Named by
 	// behavior.
 	static void Show_Number(void * dialog, int id, int value);
 

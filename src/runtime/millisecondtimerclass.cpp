@@ -22,6 +22,7 @@ bool MillisecondTimerClass::ProcessorHasMMX = false; // 0xABEED4
 // The constructor (0x5B1D90), and the destructor (0x5B1E20) registered
 // with atexit (through the stub 0x40D330).
 // gamemd 0x40D310 MillisecondTimerClass::Lighting initializer (?)
+// gamemd 0x40D330 MillisecondTimerClass::Lighting exit routine (?)
 MillisecondTimerClass MillisecondTimerClass::Lighting; // 0x884D88
 
 // gamemd 0x5CAF70 MillisecondTimerClass::PerformanceFrequency(long *) (?)

@@ -820,6 +820,42 @@ public:
 	// stored in EndGameGraphicsFrame. Named by behavior.
 	void SetScreenText(WideChar const * text, int frame);
 
+	// The code between the functions no caller reaches (wave 25b; named
+	// by behavior, tactical/tacticalgaps.cpp):
+	// (?) 0x6D4E00: EndGameGraphicsFrame -1, then ScreenText emptied.
+	void ClearScreenText();
+	// (?) 0x6D5F30: the view's rectangle (DSurface::ViewBounds) copied
+	// from Game::TileSurface into DSurface::Temp (slot 2, as Render's
+	// passes 1 and 3 do).
+	void CopyTilesToView();
+	// (?) 0x6D61C0, a __fastcall (x in ECX, y in EDX): ProjectLeptons'
+	// arithmetic into two ints, each term halved toward zero on its own.
+	static void ProjectLeptonsTo(int x, int y, int * px, int * py);
+	// (?) 0x6D6220, a __fastcall, and 0x6D6280 (the same over `x` and `y`
+	// times 256): 15 (x + 2 y) / 576 - 0x10000 and 15 (2 y - x) / 576 +
+	// 0x10000, each divided toward zero.
+	static void UnprojectPixels(int x, int y, int * lx, int * ly);
+	static void UnprojectScaled(int x, int y, int * lx, int * ly);
+	// (?) 0x6D6370: UnprojectScaled less an origin set on the first call
+	// to (-0x10000, 0x10000) (0x842904 and 0x842908, -1 both until then).
+	static void UnprojectScaledFromOrigin(int x, int y, int * lx, int * ly);
+	// (?) 0x6D6A90: the floor height (CellClass::GetFloorHeight) at the
+	// lepton position `leptons` in the cell under it (MapClass::
+	// GetTargetCell). Reads nothing of `this`.
+	int GetFloorHeightAt(Point2D const * leptons) const;
+	// (?) 0x6D9910: the fogged objects in `area` drawn
+	// (FoggedObjectClass::DrawIn). Reads nothing of `this`.
+	void DrawFoggedObjectsIn(RectangleStruct const * area);
+	// (?) 0x6D84D0: `point` as the view would go there, into `out`:
+	// ClampTacticalPos's answer when it moved the point and Armageddon
+	// mode is off, `point` itself otherwise (the test SetTacticalCoord,
+	// Update and ScrollDirection have in line). Returns `out`.
+	Point2D * ClampedTacticalPos(Point2D * out, Point2D const * point) const;
+	// (?) 0x6D8AE0: whether `cell` is in ContainingMapCoords (the
+	// corner cell of the view and its size in cells), the right and
+	// bottom edges excluded.
+	bool ContainsCell(CellStruct const * cell) const;
+
 	// The view's rectangle on the screen (YRpp: view_bound).
 	// The tactical view the game draws through (YRpp TacticalClass::Instance).
 	static TacticalClass * Instance;  // 0x887324

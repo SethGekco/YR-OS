@@ -276,8 +276,8 @@ std::intptr_t Command(void * dialog, OwnerDraw::DialogControl * control, std::ui
 
 } // namespace
 
-// The information screen's procedure (0x799080): outside the ledger, so no
-// marker.
+// The information screen's procedure (in the ledger since wave 25b).
+// gamemd 0x799080 WOL::Information_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Information_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)

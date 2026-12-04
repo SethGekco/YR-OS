@@ -31,6 +31,7 @@ VoxelCachePool::~VoxelCachePool()
 }
 
 // gamemd 0x40F270 VoxelCachePool::Instance initializer (?)
+// gamemd 0x40F290 VoxelCachePool::Instance exit routine (?)
 VoxelCachePool VoxelCachePool::Instance(0x3D0900); // 0x887460; the initializer 0x40F270
 
 unsigned char * VoxelCachePool::GetBuffer() const
@@ -193,6 +194,33 @@ int EncodeLine(unsigned char const * source, unsigned char * dest, int count)
 	dest[0] = static_cast<unsigned char>(length & 0xFF);
 	dest[1] = static_cast<unsigned char>((length >> 8) & 0xFF);
 	return length;
+}
+
+// gamemd 0x6615D0 ZeroRun::Decode(unsigned char const *, unsigned char *, int) (?)
+int Decode(unsigned char const * source, unsigned char * dest, int count)
+{
+	unsigned char * out = dest;
+	while (count > 0) {
+		unsigned char const byte = *source++;
+		--count;
+		if (byte != 0) {
+			*out++ = byte;
+			continue;
+		}
+		int const run = *source++; // read even when count was 1
+		--count;
+		for (int i = 0; i < run; ++i) { // rep stosd, rep stosb
+			*out++ = 0;
+		}
+	}
+	return static_cast<int>(out - dest);
+}
+
+// gamemd 0x661640 ZeroRun::DecodeLine(unsigned char const *, unsigned char *) (?)
+int DecodeLine(unsigned char const * source, unsigned char * dest)
+{
+	int const length = (source[0] | (source[1] << 8)) - 2; // a 16-bit word, zero-extended
+	return Decode(source + 2, dest, length);
 }
 
 } // namespace ZeroRun

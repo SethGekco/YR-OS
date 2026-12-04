@@ -16,6 +16,7 @@
 #include "types/technotypeclass.h"
 
 // gamemd 0x41D280 AirstrikeClass::Array initializer (?)
+// gamemd 0x41D2C0 AirstrikeClass::Array exit routine (?)
 DynamicVectorClass<AirstrikeClass *> AirstrikeClass::Array;
 
 // gamemd 0x41D380 AirstrikeClass::AirstrikeClass(TechnoClass*)
@@ -48,6 +49,14 @@ AirstrikeClass::AirstrikeClass()
 	Array.AddItem(this);
 }
 
+// gamemd 0x41D490 AirstrikeClass::AirstrikeClass(noinit_t) (?)
+void AirstrikeClass::ConstructNoInit()
+{
+	// AbstractClass's no-init constructor (0x4101C0) and the four vtable
+	// words (0x7E29A8 ..): nothing a field holds changes.
+}
+
+// gamemd 0x41D4C0 AirstrikeClass::~AirstrikeClass()
 // gamemd 0x41DD50 AirstrikeClass::~AirstrikeClass() (deleting)
 AirstrikeClass::~AirstrikeClass()
 {
@@ -365,6 +374,15 @@ void AirstrikeClass::InvalidatePointer(AbstractClass * object)
 	}
 }
 
+// gamemd 0x41DC60 AirstrikeClass::CountMember() (?)
+void AirstrikeClass::CountMember()
+{
+	++unknown_34; // +0x34
+	if (unknown_34 >= EliteAirstrikeTeamTypeIndex) { // +0x30
+		unknown_bool_3D = false; // +0x3D
+	}
+}
+
 // gamemd 0x41DC80 AirstrikeClass::RemoveMember(FootClass *) (?)
 void AirstrikeClass::RemoveMember(FootClass * member)
 {
@@ -402,6 +420,14 @@ void AirstrikeClass::RemoveMember(FootClass * member)
 // template body of runtime/vectorclass.h again (tools/vectors.py compared its
 // normalized pseudocode with a converted instantiation, which
 // ledger/vectors.tsv names).
+// gamemd 0x41DD10 AirstrikeClass::Dissolve() (?)
+void AirstrikeClass::Dissolve()
+{
+	TeamDissolveFrame = Unsorted::CurrentFrame; // +0x40; 0xA8ED84
+	IsOnMission = false;     // +0x3C
+	unknown_bool_3D = false; // +0x3D
+}
+
 // gamemd 0x41E0A0 VectorClass<AirstrikeClass *>::~VectorClass() (deleting)
 // gamemd 0x41E0F0 DynamicVectorClass<AirstrikeClass *>::~DynamicVectorClass() (deleting)
 template VectorClass<AirstrikeClass *>::~VectorClass();

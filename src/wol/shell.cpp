@@ -5,7 +5,7 @@
 
 #include "game/globals.h"
 #include "graphics/surface.h"
-#include "pending/seams_wol.h"
+#include "lobby/lobby.h"
 #include "platform/process.h"
 #include "platform/sleep.h"
 #include "platform/window.h"
@@ -106,11 +106,11 @@ void WOL::Launch_Browser(char const * url, bool confirmed)
 	int const found = Shell_Find_Executable(file, nullptr, program); // 0x7E138C
 	std::remove(file); // 0x7CD455
 	if (found <= 0x20) {
-		Seam::NetShare_Message_Box(Wonline_Text("TXT_NOBROWSER", 0x5BA), 0, &Service_Pump, false); // 0x84A484; 0x5E2CD0; 0x77D710
+		NetShare::Message_Box(Wonline_Text("TXT_NOBROWSER", 0x5BA), 0, &Service_Pump, false); // 0x84A484; 0x5E2CD0; 0x77D710
 		return;
 	}
 	if (!confirmed
-		&& Seam::NetShare_Message_Box(Wonline_Text("TXT_LAUNCHBROWSER", 0x576), 4, &Service_Pump, false) != 6) { // 0x84A494
+		&& NetShare::Message_Box(Wonline_Text("TXT_LAUNCHBROWSER", 0x576), 4, &Service_Pump, false) != 6) { // 0x84A494
 		return;
 	}
 	char command[272];

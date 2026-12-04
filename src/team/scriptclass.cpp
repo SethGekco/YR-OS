@@ -60,6 +60,7 @@ bool ScriptClass::IsOnAction() const
 }
 
 // gamemd 0x40E770 ScriptClass::Array initializer (?)
+// gamemd 0x40E7B0 ScriptClass::Array exit routine (?)
 DynamicVectorClass<ScriptClass *> ScriptClass::Array;
 
 // gamemd 0x6913C0 ScriptClass::ScriptClass(ScriptTypeClass*)

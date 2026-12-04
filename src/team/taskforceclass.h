@@ -125,6 +125,32 @@ public:
 	// The loading path (see AbstractTypeClass()).
 	TaskForceClass() = default;
 
+	// (?) 0x6E7F50, the loading constructor: AbstractTypeClass's no-init constructor
+	// (0x410960, the UI name resolved again), the four vtable words (the language's); nothing else is
+	// written and the task force joins no list. No caller in the executable.
+	// Modelling: the members' default values are written here (the
+	// executable keeps the memory's bytes). Named by behavior.
+	explicit TaskForceClass(NoInit tag);
+
+	// (?) 0x6E8000, the copy constructor the compiler made: the abstract
+	// and type parts copied word for word (not the vtables), then Group,
+	// CountEntries, IsGlobal and the entries in use. The copy joins no
+	// list. Reached only from operator= below. Modelling: the entries past
+	// CountEntries are left empty (the executable leaves the memory's
+	// bytes).
+	TaskForceClass(TaskForceClass const & other);
+
+	// (?) 0x6E80F0, the assignment the compiler made, answering by value:
+	// unless `other` is this task force, Group, CountEntries, IsGlobal and
+	// the entries in use are copied (the abstract and type parts are not);
+	// the answer is a copy of this task force (0x6E8000). No caller.
+	TaskForceClass operator=(TaskForceClass const & other);
+
+	// (?) Whether every entry in use is an infantry type (WhatAmI, slot
+	// 11, is InfantryType); true with no entries. No caller. Named by
+	// behavior.
+	bool IsInfantryOnly() const;
+
 	int Group = -1;                       // +0x98
 	int CountEntries = 0;                 // +0x9C  entries in use (at most 6)
 	int IsGlobal = 0;                     // +0xA0  an int in the executable (LoadFromINIList stores EDX)

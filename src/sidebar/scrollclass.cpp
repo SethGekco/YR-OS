@@ -65,6 +65,7 @@ Point2D MessagePoint(int lParam)
 } // namespace
 
 // gamemd 0x692240 ScrollClass::EdgeScrollTimer initializer (?)
+// gamemd 0x692270 ScrollClass::EdgeScrollTimer exit routine (?)
 // The timer started on the system clock with no time left; the clock word
 // is not written. Its exit routine (0x692270) only sets a guard bit.
 CDTimerClass ScrollClass::EdgeScrollTimer{static_cast<int>(SystemTimer::GetTime()), 0, 0}; // 0xB05638
@@ -156,6 +157,7 @@ void ScrollClass::EdgeScroll(Point2D const * point)
 	int const right = DSurface::Composite->GetWidth() + sidebarWidth - 1; // 0x88731C
 	int const bottom = DSurface::Composite->GetHeight() - 1;     // slot 32 (+0x80)
 	bool const atEdge = y <= 0 || x <= 0 || x >= right || y >= bottom;
+	// gamemd 0x692F20 ScrollClass::EdgeScroll static exit routine (?)
 	// A function-local static's guard (bit 0 of 0xB05628) is set here once
 	// with an empty exit routine (0x692F20): nothing it guards is used.
 	bool scrolling = false;

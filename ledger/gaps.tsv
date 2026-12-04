@@ -1,6 +1,6 @@
 start	end	bytes	after	name	status
-0x4059ce	0x405ac0	222	0x4055c0	AudioEventTag::Update() (?)	verified
-0x409fd9	0x409ff0	18	0x409de0	FUN_00409de0	pseudocode
+0x4059ce	0x4059f0	22	0x4055c0	AudioEventTag::Update() (?)	verified
+0x409fd9	0x409ff0	18	0x409de0	DirectSoundDriver::AdpcmDecode(DirectSoundChannelTag *, void *, int *, void const *, int *) (?)	verified
 0x40dd49	0x40dd70	26	0x40dd20	AbstractClass::AsTechno(AbstractClass *) (?)	verified
 0x40dd99	0x40ddc0	26	0x40dd70	AbstractClass::AsTechno(AbstractClass *) (?)	verified
 0x411b00	0x411b20	32	0x411820	VQASound::Handler(VQAHandle *, int, void *, int) (?)	verified
@@ -22,11 +22,11 @@ start	end	bytes	after	name	status
 0x41eac9	0x41eaf0	39	0x41e720	AITriggerTypeClass::ConditionMet(HouseClass*, HouseClass*, bool)	verified
 0x41ec34	0x41ec90	84	0x41eaf0	AITriggerTypeClass::EnemyHouseOwns(HouseClass*, HouseClass*)	verified
 0x41ee30	0x41ee90	84	0x41ec90	AITriggerTypeClass::CivilianHouseOwns(HouseClass*, HouseClass*)	verified
-0x41efd4	0x41f080	149	0x41ee90	AITriggerTypeClass::OwnerHouseOwns(HouseClass*, HouseClass*)	verified
+0x41efd4	0x41f030	84	0x41ee90	AITriggerTypeClass::OwnerHouseOwns(HouseClass*, HouseClass*)	verified
 0x41f2c4	0x41f2e0	23	0x41f230	AITriggerTypeClass::HouseCredits(HouseClass*, HouseClass*)	verified
 0x42ff70	0x42ff80	16	0x42fe50	Base64Decode(void const *, int, void *, int) (?)	verified
 0x433ea5	0x433ed0	43	0x433cf0	BitFont::GetTextDimension(wchar_t const *, int *, int *, int) const	verified
-0x435313	0x4353f0	204	0x434cd0	BitText::DrawText(BitFont *, Surface *, wchar_t const *, int, int, int, int, char, int, int)	verified
+0x435313	0x435340	40	0x434cd0	BitText::DrawText(BitFont *, Surface *, wchar_t const *, int, int, int, int, char, int, int)	verified
 0x43ce5f	0x43cea0	57	0x43c2d0	BuildingClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)	verified
 0x43fb0b	0x43fb20	16	0x43f180	BuildingClass::Mark(MarkType)	verified
 0x442c17	0x442c40	37	0x442230	BuildingClass::ReceiveDamage(int *, int, WarheadTypeClass *, ObjectClass *, bool, bool, HouseClass *)	verified
@@ -41,21 +41,19 @@ start	end	bytes	after	name	status
 0x451e15	0x451e40	35	0x451b40	BuildingClass::AnimationExpired(AnimClass *) (?)	verified
 0x45381f	0x453840	28	0x4533a0	BuildingClass::CreateEndPost(bool)	verified
 0x45937c	0x4593a0	24	0x458e50	BuildingClass::UpdateBunker()	verified
-0x46f4d8	0x46f510	56	0x46dfd0	FUN_0046dfd0	pseudocode
+0x46f4d8	0x46f510	56	0x46dfd0	CampaignScoreClass::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	converted
 0x46f541	0x46f5e0	159	0x46f510	FUN_0046f510	pseudocode
-0x476e9b	0x476eb0	5	0x476e20	FUN_00476e20	pseudocode
-0x47a6a3	0x47a6d0	29	0x47a620	FUN_0047a620	pseudocode
-0x47a84a	0x47a920	202	0x47a6f0	FUN_0047a6f0	pseudocode
+0x47a84a	0x47a920	202	0x47a6f0	CDVolumeLock::Lock_Logical_Volume(void *, void *, char, char, short) (?)	converted
 0x481de7	0x482449	1631	0x481a00	CellClass::CollectCrate(FootClass *)	verified
 0x482454	0x482b80	1830	0x481a00	CellClass::CollectCrate(FootClass *)	verified
-0x482b8f	0x4832f0	1885	0x482b80	FUN_00482b80	pseudocode
+0x482b8f	0x4832f0	1885	0x482b80	CellClass::CollectCrate(FootClass *) (no function starts there: part of 0x481A00)	verified
 0x483394	0x483410	120	0x481a00	CellClass::CollectCrate(FootClass *)	verified
 0x488ebd	0x488ee0	23	0x488980	ColorListClass::DrawEntry(int, int, int, int, bool)	verified
 0x48cc82	0x48ccc0	53	0x48c8b0	Game::ShowSpecialDialog()	verified
 0x48db10	0x48db70	90	0x48d1e0	Game::Service_Global_Channel() (?)	verified
 0x48dc63	0x48dc90	32	0x48dc20	FUN_0048dc20	pseudocode
 0x48dd10	0x48dd50	60	0x48dcd0	TechnoTypeClass::GetByTypeAndIndex(AbstractType, int)	verified
-0x4a6cdd	0x4a6ce0	3	0x4a6cb0	FUN_004a6cb0	pseudocode
+0x4a6cdd	0x4a6ce0	3	0x4a6cb0	DiskLaserClass::Array exit routine (?)	verified
 0x4ab799	0x4ab9b0	522	0x4aae90	DisplayClass::ConvertAction(CellStruct const &, bool, ObjectClass *, Action, bool)	verified
 0x4ae9f7	0x4aea20	27	0x4ae9b0	FUN_004ae9b0	pseudocode
 0x4b0e7c	0x4b0e80	4	0x4b0df0	FUN_004b0df0	pseudocode
@@ -97,7 +95,7 @@ start	end	bytes	after	name	status
 0x505489	0x5054b0	27	0x505360	HouseClass::AllPrerequisitesAvailable(TechnoTypeClass const*, DynamicVectorClass<BuildingTypeClass*> const&, int) const	verified
 0x5092a9	0x5093c0	253	0x509140	HouseClass::Update_FactoriesQueues(AbstractType, bool, BuildCat)	verified
 0x5098dc	0x5098f0	16	0x509700	HouseClass::UpdateAIState(AbstractType) (?)	verified
-0x509ae8	0x509bd0	214	0x5098f0	HouseClass::AI_TryFireSW()	verified
+0x509ae8	0x509b20	48	0x5098f0	HouseClass::AI_TryFireSW()	verified
 0x50b66c	0x50b6f0	118	0x50b370	HouseClass::IsAtBuildLimit(TechnoTypeClass *) (?)	verified
 0x50bdb0	0x50bdf0	58	0x50bd30	HouseClass::GetArmorMultiplier(TechnoTypeClass*)	verified
 0x50be70	0x50beb0	58	0x50bdf0	HouseClass::GetCountryCostMultiplier(TechnoTypeClass const *) const (?)	verified
@@ -112,19 +110,17 @@ start	end	bytes	after	name	status
 0x51f1fa	0x51f250	75	0x51f190	InfantryClass::ObjectClickedAction(Action, ObjectClass *, bool)	verified
 0x520efc	0x520f40	60	0x520ae0	InfantryClass::UpdateSequence() (?)	verified
 0x5297a6	0x5297e0	56	0x5295f0	INIClass::ReadBool(const char *, const char *, bool)	verified
-0x52d848	0x52d870	30	0x52d790	FUN_0052d790	pseudocode
+0x52d848	0x52d870	30	0x52d790	Game::Extras_Menu_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x52eb58	0x52ec00	160	0x52d9a0	Game::Select_Game() (?)	verified
-0x531c2b	0x531cc0	129	0x531a00	FUN_00531a00	pseudocode
 0x535a39	0x535a60	39	0x5355d0	Game::Machine_Rating() (?)	verified
 0x53a69d	0x53a6c0	22	0x53a300	LightningStorm::Strike2(CoordStruct)	verified
 0x53b061	0x53b080	27	0x53af40	PsyDom::Update()	verified
-0x53b76d	0x53bad0	857	0x53b560	ChronoScreenEffect::Update()	verified
+0x53b76d	0x53b780	19	0x53b560	ChronoScreenEffect::Update()	verified
 0x54374a	0x543780	40	0x543330	IsometricTileClass::Mark(MarkType) (?)	verified
 0x54b19c	0x54b1c0	28	0x54aec0	JumpjetLocomotionClass::Process()	verified
 0x54f585	0x54f5c0	52	0x54f530	InputManagerClass::Key_Character(unsigned) (?)	verified
 0x54fb49	0x54fbb0	88	0x54f790	InputManagerClass::Message_Handler(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5564ff	0x556520	27	0x556090	LightConvertClass::UpdateColors(int, int, int, bool)	verified
-0x55fa2e	0x55faa0	108	0x55f980	FUN_0055f980	pseudocode
 0x55ffff	0x560000	1	0x55fdb0	FUN_0055fdb0	pseudocode
 0x56000f	0x560020	17	0x560000	FUN_00560000	pseudocode
 0x560062	0x56010c	169	0x560020	FUN_00560020	pseudocode
@@ -139,7 +135,7 @@ start	end	bytes	after	name	status
 0x5800a5	0x5800d0	34	0x57fbc0	MapClass::RestoreWoodBridgeY(CellStruct const *) (?)	verified
 0x5805cd	0x580600	42	0x5800d0	MapClass::RestoreConcreteBridgeX(CellStruct const *) (?)	verified
 0x580af1	0x580b20	34	0x580600	MapClass::RestoreConcreteBridgeY(CellStruct const *) (?)	verified
-0x58bda4	0x58bdc0	20	0x58bd80	FUN_0058bd80	pseudocode
+0x58bda4	0x58bdc0	20	0x58bd80	MapSeedClass::Map_Type_Allows(int, int) (?)	verified
 0x596c51	0x596c70	18	0x596300	Random_Map_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5975b0	0x5975e0	48	0x597430	MapSeedClass::Apply_Ladder_Rules() (?)	verified
 0x5a004d	0x5a0090	59	0x59e740	MapSeedClass::SeaCliff(int, CellStruct *, CellStruct *, int, bool *, double *, double *) (?)	verified
@@ -147,8 +143,8 @@ start	end	bytes	after	name	status
 0x5a289e	0x5a28c0	22	0x5a23a0	MapSeedClass::CreateTiberium() (?)	converted
 0x5b34e6	0x5b3570	130	0x5b3060	MissionClass::Update()	verified
 0x5b67b9	0x5b67f0	52	0x5b6020	ModemGuest::Handle_Message() (?)	verified
-0x5b7b2d	0x5b7b30	3	0x5b7970	FUN_005b7970	pseudocode
-0x5b81d2	0x5b82f0	281	0x5b7970	FUN_005b7970	pseudocode
+0x5b7b2d	0x5b7b30	3	0x5b7970	ModemHost::Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
+0x5b81d2	0x5b82f0	281	0x5b7970	ModemHost::Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5ba622	0x5ba660	53	0x5ba060	ModemHost::Handle_Message(bool) (?)	verified
 0x5bcacc	0x5bcc20	324	0x5bc6e0	DebugPages::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	converted
 0x5c4c69	0x5c4ca0	43	0x5c46e0	MPCooperativeClass::vt_entry_AC()	verified
@@ -159,37 +155,35 @@ start	end	bytes	after	name	status
 0x5db5d8	0x5db600	36	0x5dafe0	NetShare::Refresh_Player_List(bool) (?)	verified
 0x5de2b2	0x5de360	167	0x5ddbd0	FUN_005ddbd0	pseudocode
 0x5defce	0x5df180	423	0x5de520	FUN_005de520	pseudocode
-0x5e22f7	0x5e2340	62	0x5e1ca0	FUN_005e1ca0	pseudocode
+0x5e22f7	0x5e2340	62	0x5e1ca0	NetShare::Guest_Lobby_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5e2ed1	0x5e2ef0	17	0x5e2e40	FUN_005e2e40	pseudocode
-0x5e67ad	0x5e67b0	3	0x5e66f0	FUN_005e66f0	pseudocode
-0x5e67c8	0x5e67f4	44	0x5e67b0	FUN_005e67b0	pseudocode
-0x5e7044	0x5e70d0	136	0x5e6920	FUN_005e6920	pseudocode
+0x5e67ad	0x5e67b0	3	0x5e66f0	NetShare::Map_Dialog_Service() (?)	verified
+0x5e67c8	0x5e67f4	44	0x5e67b0	NetShare::Map_Dialog_Service() (no function starts there: inside the one above, mid-instruction)	verified
+0x5e7044	0x5e70d0	136	0x5e6920	NetShare::Map_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5e790e	0x5e7920	18	0x5e74e0	NetShare::Fetch_Preview(HWND) (?)	verified
 0x5efee1	0x5eff00	19	0x5ef4e0	FUN_005ef4e0	pseudocode
 0x5f0170	0x5f0180	16	0x5f0120	NullModemDialogs::Reconnect() (?)	verified
 0x5f0d3a	0x5f0d60	30	0x5f0690	NullModemDialogs::Dial_Modem(SerialSettingsType *, bool) (?)	verified
 0x5f1328	0x5f1350	28	0x5f0d60	NullModemDialogs::Answer_Modem(SerialSettingsType *, bool) (?)	verified
 0x5fff82	0x5fffa0	18	0x5ff850	SpotlightClass::Draw()	verified
-0x6071c0	0x6071e0	30	0x606800	FUN_00606800	pseudocode
 0x60df8e	0x60df90	2	0x60d540	OwnerDraw::ComboDropWindowHandler	pseudocode
 0x6137a7	0x6137d0	40	0x612b70	OwnerDraw::OwnerDrawButtonHandler	pseudocode
 0x61513c	0x6151f6	186	0x614b30	OwnerDraw::NewEditHandler	pseudocode
 0x61538b	0x615390	5	0x614b30	OwnerDraw::NewEditHandler	pseudocode
 0x6153c2	0x6153e0	21	0x615390	FUN_00615390	pseudocode
-0x616301	0x6163a0	159	0x6153e0	OwnerDraw::StaticHandler	pseudocode
+0x616301	0x6163a0	159	0x6153e0	OwnerDraw::StaticHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x616911	0x616980	104	0x6163a0	OwnerDraw::CheckBoxButtonHandler	pseudocode
 0x618bb4	0x618d40	393	0x617250	OwnerDraw::ComboBoxHandler	pseudocode
-0x619e7e	0x619e80	2	0x618d40	OwnerDraw::ListBoxHandler	pseudocode
-0x61b52e	0x61b530	2	0x618d40	OwnerDraw::ListBoxHandler	pseudocode
-0x61bbf8	0x61c690	2694	0x618d40	OwnerDraw::ListBoxHandler	pseudocode
-0x61d4ef	0x61d4f0	1	0x61d450	FUN_0061d450	pseudocode
-0x61d4f8	0x61d513	27	0x61d4f0	FUN_0061d4f0	pseudocode
-0x61d5d1	0x61d6d0	243	0x61d513	FUN_0061d513	pseudocode
+0x619e7e	0x619e80	2	0x618d40	OwnerDraw::ListBoxHandler(HWND, UINT, WPARAM, LPARAM)	verified
+0x61b52e	0x61b530	2	0x618d40	OwnerDraw::ListBoxHandler(HWND, UINT, WPARAM, LPARAM)	verified
+0x61bbf8	0x61c690	2694	0x618d40	OwnerDraw::ListBoxHandler(HWND, UINT, WPARAM, LPARAM)	verified
+0x61d4ef	0x61d4f0	1	0x61d450	OwnerDraw::ScrollBarHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x61C690)	verified
+0x61d4f8	0x61d513	27	0x61d4f0	OwnerDraw::ScrollBarHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x61C690)	verified
+0x61d5d1	0x61d6d0	243	0x61d513	OwnerDraw::ScrollBarHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x61C690)	verified
 0x6230da	0x623120	64	0x622b50	UI::StandardWndProc(HWND, UINT, WPARAM, LPARAM)	verified
 0x629e73	0x629e90	20	0x6297f0	ParasiteClass::UpdateSquid()	verified
 0x62cea0	0x62cec0	20	0x62ce40	ParticleClass::UpdateBehavior() (?)	verified
 0x62fe44	0x62fe60	20	0x62fd60	ParticleSystemClass::Update()	verified
-0x633b1a	0x633b30	8	0x633b10	FUN_00633b10	pseudocode
 0x64322e	0x643230	2	0x6431c0	FUN_006431c0	pseudocode
 0x64339f	0x6433a0	1	0x6432c0	FUN_006432c0	pseudocode
 0x645bf8	0x645c30	44	0x645bb0	QuarryToThreat(int) (?)	verified
@@ -197,19 +191,20 @@ start	end	bytes	after	name	status
 0x64831b	0x648340	32	0x6475f0	Game::Process_Network_Events() (?)	verified
 0x6486e5	0x648710	31	0x648350	NetQueue::Wait_To_Exit_Game() (?)	verified
 0x64b1e5	0x64b240	83	0x64ae50	NetQueue::Abort_Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
-0x653734	0x653760	19	0x653100	RadarClass::Draw(bool)	verified
+0x653734	0x653750	16	0x653100	RadarClass::Draw(bool)	verified
 0x653efa	0x653f50	82	0x6539d0	RTacticalClass::Action(unsigned int, unsigned int *, KeyModifier)	verified
-0x65d5ad	0x65d5b0	3	0x65d510	FUN_0065d510	pseudocode
+0x65d5ad	0x65d5b0	3	0x65d510	Read_Line(FileClass &, char *, int, bool &) (?)	verified
 0x660363	0x6603b0	61	0x660050	RadarEventClass::Draw() (?)	verified
-0x6609ec	0x660ae0	225	0x660950	FUN_00660950	pseudocode
+0x6609ec	0x660a10	28	0x660950	RadarEventClass::GetBrightColor(ColorStruct *) const (?)	verified
+0x660aac	0x660ad0	29	0x660a10	RadarEventClass::GetDimColor(ColorStruct *) const (?)	verified
 0x66300f	0x663030	24	0x6622c0	RocketLocomotionClass::Process()	verified
 0x6892e5	0x689310	27	0x688ed0	ScenarioClass::PlaceNear(ObjectClass *, CellStruct const &, int) (?)	verified
 0x68bfaf	0x68bfb0	1	0x68bf90	FUN_0068bf90	pseudocode
 0x68e2df	0x68e2e0	1	0x68cd20	FUN_0068cd20	pseudocode
 0x693410	0x693440	45	0x6930a0	ScrollClass::WindowMessage(HWND, UINT const &, WPARAM const &, LPARAM const &) (?)	verified
-0x695b9c	0x695bc0	24	0x695760	FUN_00695760	pseudocode
+0x695b9c	0x695bc0	24	0x695760	SerialSettingsDialog::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
 0x695fb4	0x695fd0	20	0x695bc0	SerialSettingsDialog::Read_Controls() (?)	verified
-0x696939	0x6969c0	119	0x6967b0	SerialSettingsDialog::Custom_Port_Edited() (?)	verified
+0x696939	0x696950	19	0x6967b0	SerialSettingsDialog::Custom_Port_Edited() (?)	verified
 0x69b159	0x69b170	19	0x69ae90	SessionClass::SetProgress(int)	verified
 0x6a1c59	0x6a1c70	23	0x6a05f0	ShipLocomotionClass::Drive_Along_Track(bool) (?)	verified
 0x6a89af	0x6a89b0	1	0x6a8920	FUN_006a8920	pseudocode
@@ -217,11 +212,11 @@ start	end	bytes	after	name	status
 0x6aa5b2	0x6aa600	70	0x6a9540	StripClass::Draw(bool) (?)	verified
 0x6adbd9	0x6adc20	58	0x6acee0	SkirmishDialog::Command(HWND, int, HWND, int) (?)	verified
 0x6afd3f	0x6afd60	24	0x6af6c0	SlaveManagerClass::UpdateSlaves() (?)	verified
-0x6b0237	0x6b02c0	113	0x6afd60	SlaveManagerClass::UpdateMiner() (?)	verified
+0x6b0237	0x6b0260	28	0x6afd60	SlaveManagerClass::UpdateMiner() (?)	verified
 0x6b7b6b	0x6b7b90	32	0x6b7230	SpawnManagerClass::Update()	verified
 0x6be074	0x6be075	1	0x6be068	Game::WinMain_Exception_Filter(EXCEPTION_POINTERS *) (?)	verified
-0x6c6c5e	0x6c6c60	2	0x6c6b80	FUN_006c6b80	pseudocode
-0x6c6c67	0x6c6cbe	87	0x6c6c60	FUN_006c6c60	pseudocode
+0x6c6c5e	0x6c6c60	2	0x6c6b80	Game::Keep_Results(void const *, int) (?)	verified
+0x6c6c67	0x6c6cbe	87	0x6c6c60	Game::Keep_Results(void const *, int) (?) (no function starts there: part of 0x6C6B80)	verified
 0x6cbea8	0x6cbee0	48	0x6cbca0	SuperClass::HasChargeProgressed(bool)	verified
 0x6cc1a2	0x6cc1e0	50	0x6cc080	SuperClass::SetCharged(bool) (?)	verified
 0x6cde43	0x6cde90	51	0x6cc390	SuperClass::Launch(CellStruct const &, bool)	verified
@@ -252,7 +247,7 @@ start	end	bytes	after	name	status
 0x7162da	0x7162f0	22	0x716290	TechnoTypeClass::GetPipMax() const	verified
 0x71f218	0x71f390	367	0x71e940	TEventClass::HasOccured(int, HouseClass *, ObjectClass *, CDTimerClass *, bool *, TechnoClass *)	verified
 0x71f470	0x71f4e0	109	0x71f390	TEventClass::PrepareSaveToINI(char*)	verified
-0x71f60c	0x71f680	109	0x71f5b0	FUN_0071f5b0	pseudocode
+0x71f60c	0x71f680	109	0x71f5b0	TEventClass::GetKindCode(int) (?)	verified
 0x71f6f8	0x71f800	254	0x71f680	TEventClass::GetAttachType(int eventKind)	verified
 0x71f970	0x71f9c0	67	0x71f950	TEventClass::GetStateA() const	verified
 0x71f9e0	0x71fa30	67	0x71f9c0	TEventClass::GetStateB() const	verified
@@ -272,11 +267,10 @@ start	end	bytes	after	name	status
 0x748350	0x748360	16	0x748220	VQA::BuildColorTable(int) (?)	verified
 0x74d414	0x74d430	16	0x74ce50	VeinholeMonsterClass::Update()	verified
 0x752c69	0x752ca0	43	0x752b70	VoxClass::PlayTaunt(int) (?)	verified
-0x758927	0x758940	15	0x758880	FUN_00758880	pseudocode
-0x75973b	0x759790	60	0x759670	FUN_00759670	pseudocode
+0x75973b	0x759790	60	0x759670	VQAClass::BufferHandler(int, void *, int) (?)	verified
 0x75a0db	0x75a120	67	0x759fb0	VQAClass::FileHandler(int, void *, int) (?)	verified
 0x75a27f	0x75a2d0	67	0x75a120	VQAClass::MixHandler(int, void *, int) (?)	verified
-0x75a333	0x75a410	186	0x75a2f0	FUN_0075a2f0	pseudocode
+0x75a333	0x75a410	186	0x75a2f0	VQAClass::Memory(VQAHandle *, int, void *, int) (?)	verified
 0x75fa7a	0x75fa90	18	0x75f9f0	WaveClass::DrawIt(Point2D const *, RectangleStruct const *) const	verified
 0x76101b	0x7610a0	122	0x760f50	WaveClass::Update()	verified
 0x7697bf	0x7697c0	1	0x769550	FUN_00769550	pseudocode
@@ -287,30 +281,30 @@ start	end	bytes	after	name	status
 0x783b57	0x783b80	40	0x783a90	WOL::Rank_Digit_Picture(unsigned) (?)	verified
 0x78532e	0x785360	38	0x783c80	WOL::Refresh_Lobby_Lists(int, bool) (?)	verified
 0x786fe6	0x787010	30	0x786ef0	WOL::Show_Login_Error() (?)	verified
-0x78ce91	0x78d120	644	0x78ac10	FUN_0078ac10	pseudocode
+0x78ce91	0x78d120	644	0x78ac10	WOL::Lobby_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
 0x78dfca	0x78e030	99	0x78db70	Create_Game_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
-0x790dde	0x790de0	2	0x78f7f0	FUN_0078f7f0	pseudocode
+0x790dde	0x790de0	2	0x78f7f0	WOL::Host_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
 0x790de5	0x791027	576	0x790de0	<EXTERNAL>::thunk_EXT_FUN_40e20dcc	pseudocode
-0x7918e7	0x791aa0	432	0x78f7f0	FUN_0078f7f0	pseudocode
-0x79205f	0x792060	1	0x791b10	FUN_00791b10	pseudocode
-0x7920a4	0x7920b5	17	0x792060	FUN_00792060	pseudocode
-0x792492	0x792be0	1857	0x791b10	FUN_00791b10	pseudocode
-0x792e45	0x792e90	65	0x792cf0	FUN_00792cf0	pseudocode
-0x79342c	0x793460	41	0x793280	FUN_00793280	pseudocode
-0x7936f4	0x7937b0	174	0x793490	WOL::Report_Connection_Failures() (?)	verified
+0x7918e7	0x791aa0	432	0x78f7f0	WOL::Host_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
+0x79205f	0x792060	1	0x791b10	WOL::Guest_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
+0x7920a4	0x7920b5	17	0x792060	WOL::Guest_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x791B10)	verified
+0x792492	0x792be0	1857	0x791b10	WOL::Guest_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
+0x792e45	0x792e90	65	0x792cf0	WOL::Wait_Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
+0x79342c	0x793440	17	0x793280	WOL::Verify_Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
+0x7936f4	0x793710	16	0x793490	WOL::Report_Connection_Failures() (?)	verified
 0x79561c	0x795650	40	0x794ba0	WOL::Start_Game_Now() (?)	verified
 0x795cba	0x795cd0	22	0x795650	WOL::Find_Local_Address(IPXAddressClass *) (?)	verified
-0x7975ab	0x797640	125	0x7970d0	FUN_007970d0	pseudocode
-0x7984ff	0x798500	1	0x7983e0	FUN_007983e0	pseudocode
-0x799b52	0x799cd0	371	0x799080	FUN_00799080	pseudocode
-0x79a7de	0x79a7e0	2	0x799ea0	FUN_00799ea0	pseudocode
-0x79a8b9	0x79a8cc	19	0x79a7e0	FUN_0079a7e0	pseudocode
-0x79ad9f	0x79ae00	91	0x799ea0	FUN_00799ea0	pseudocode
+0x7975ab	0x7975e0	40	0x7970d0	WOL::Start_Developer_Game() (?)	verified
+0x7984ff	0x798500	1	0x7983e0	WOL::Selection_Proc_Alt(HWND, UINT, WPARAM, LPARAM) (?)	verified
+0x799b52	0x799cd0	371	0x799080	WOL::Information_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
+0x79a7de	0x79a7e0	2	0x799ea0	WOL::Login_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
+0x79a8b9	0x79a8cc	19	0x79a7e0	WOL::Login_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x799EA0)	verified
+0x79ad9f	0x79ae00	91	0x799ea0	WOL::Login_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
 0x79ba3a	0x79ba60	34	0x79af10	WOL::Refresh_Buddy_List(void *) (?)	verified
-0x79ed8e	0x79ed90	2	0x79e520	FUN_0079e520	pseudocode
-0x79edc5	0x79ee0b	70	0x79ed90	FUN_0079ed90	pseudocode
-0x79f027	0x79f140	267	0x79e520	FUN_0079e520	pseudocode
-0x79fb34	0x79fc40	254	0x79f140	WOL::Buddy_List_Screen() (?)	verified
+0x79ed8e	0x79ed90	2	0x79e520	WOL::Buddy_List_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
+0x79edc5	0x79ee0b	70	0x79ed90	WOL::Buddy_List_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x79E520)	verified
+0x79f027	0x79f0a0	115	0x79e520	WOL::Buddy_List_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
+0x79fb34	0x79fc10	215	0x79f140	WOL::Buddy_List_Screen() (?)	verified
 0x7a55c7	0x7a55f0	37	0x7a5290	CChatEventSink::OnConnection(HRESULT, LPCSTR)	verified
 0x7af8e3	0x7afad0	479	0x7af6c0	FUN_007af6c0	pseudocode
 0x7b0074	0x7b0090	20	0x7afb90	WOL::WDT_Screen(bool) (?)	verified

@@ -8,7 +8,25 @@
 
 namespace {
 
-// The body Seed_Bit and Seed_Byte share (Seed_Byte inlines it).
+// The scramble at 0x800 seed bits (0x661B70's body, in line in each
+// seeder): a fresh engine on the stack (only IsCached, Acc, Length and
+// PartialCount are set; Partial is not read before it is filled) hashes
+// the 256 bytes 256 times, the digest of the i-th run copied in at byte i
+// (20 bytes, fewer at the end).
+void Scramble(RandomStraw & straw)
+{
+	unsigned char * const bytes = reinterpret_cast<unsigned char *>(straw.Random); // +0x14, 256 bytes
+	SHAPipe::Engine sha;
+	for (unsigned i = 0; i < 0x100; ++i) {
+		unsigned char digest[20];
+		sha.Hash(bytes, 0x100);  // 0x69D960
+		sha.Result(digest);      // 0x69D9E0
+		unsigned const count = 0x100 - i < 0x14 ? 0x100 - i : 0x14;
+		std::memcpy(bytes + i, digest, count); // 0x7CA090
+	}
+}
+
+// The body Seed_Bit and the other seeders share (they hold it in line).
 void Seed_One(RandomStraw & straw, int seed)
 {
 	unsigned char * const bytes = reinterpret_cast<unsigned char *>(straw.Random); // +0x14, 256 bytes
@@ -22,16 +40,7 @@ void Seed_One(RandomStraw & straw, int seed)
 	if (++straw.SeedBits != 0x800) {
 		return;
 	}
-	// A fresh engine on the stack (only IsCached, Acc, Length and
-	// PartialCount are set; Partial is not read before it is filled).
-	SHAPipe::Engine sha;
-	for (unsigned i = 0; i < 0x100; ++i) {
-		unsigned char digest[20];
-		sha.Hash(bytes, 0x100);  // 0x69D960
-		sha.Result(digest);      // 0x69D9E0
-		unsigned const count = 0x100 - i < 0x14 ? 0x100 - i : 0x14;
-		std::memcpy(bytes + i, digest, count); // 0x7CA090
-	}
+	Scramble(straw);
 }
 
 } // namespace
@@ -51,5 +60,51 @@ void RandomStraw::Seed_Byte(char seed)
 	for (int i = 0; i < 8; ++i) {
 		Seed_One(*this, value);
 		value >>= 1;
+	}
+}
+
+// gamemd 0x661960 RandomStraw::Seed_Short(short) (?)
+void RandomStraw::Seed_Short(short seed)
+{
+	int value = seed; // sar on the signed word
+	for (int i = 0; i < 16; ++i) {
+		Seed_One(*this, value);
+		value >>= 1;
+	}
+}
+
+// gamemd 0x661A60 RandomStraw::Seed_Long(long) (?)
+void RandomStraw::Seed_Long(long seed)
+{
+	int value = static_cast<int>(seed); // sar on the signed dword
+	for (int i = 0; i < 32; ++i) {
+		Seed_One(*this, value);
+		value >>= 1;
+	}
+}
+
+// gamemd 0x661B70 RandomStraw::Scramble_Seed() (?)
+void RandomStraw::Scramble_Seed()
+{
+	Scramble(*this);
+}
+
+// gamemd 0x661750 RandomStraw::Seed_Bits_Needed() const (?)
+int RandomStraw::Seed_Bits_Needed() const
+{
+	if (SeedBits < 0x800) { // +0x0C
+		return 0x800 - SeedBits;
+	}
+	return 0;
+}
+
+// gamemd 0x661730 RandomStraw::Reset() (?)
+void RandomStraw::Reset()
+{
+	SeedBits = 0; // +0x0C
+	Current = 0;  // +0x10
+	for (HashRandom & random : Random) { // 0x40 dwords from +0x14
+		random.Seed = 0;
+		random.Index = 0;
 	}
 }

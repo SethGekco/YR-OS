@@ -6,6 +6,7 @@
 #include "object/imagename.h"
 #include "object/pointerexpirednotification.h"
 #include "platform/stricmp.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
 #include "theater/theater.h"
@@ -17,6 +18,7 @@
 #include <new>
 
 // gamemd 0x4E74E0 AnimTypeClass::Array initializer (?)
+// gamemd 0x4E7520 AnimTypeClass::Array exit routine (?)
 DynamicVectorClass<AnimTypeClass *> AnimTypeClass::Array; // 0x8B4150
 AnimTypeClass **& AnimTypeClass::ArrayItems = AnimTypeClass::Array.Items; // 0x8B4154
 int & AnimTypeClass::ArrayCount = AnimTypeClass::Array.Count;              // 0x8B4160
@@ -127,6 +129,14 @@ AnimTypeClass::AnimTypeClass(char const * id)
 	}
 }
 
+// gamemd 0x427850 AnimTypeClass::AnimTypeClass(noinit_t) (?)
+void AnimTypeClass::ConstructNoInit()
+{
+	ObjectTypeClass::ConstructNoInit(); // 0x5F7320
+	// The four vtable words (0x7E3608 ..) have no counterpart here.
+}
+
+// gamemd 0x427880 AnimTypeClass::~AnimTypeClass()
 // gamemd 0x428EA0 AnimTypeClass::~AnimTypeClass() (deleting)
 AnimTypeClass::~AnimTypeClass()
 {
@@ -185,6 +195,22 @@ long AnimTypeClass::Save(IStream * stream, int clearDirty)
 		return 0;
 	}
 	return result;
+}
+
+// gamemd 0x427C90 AnimTypeClass::NameOf(int) (?)
+char const * AnimTypeClass::NameOf(int index)
+{
+	if (static_cast<unsigned>(index) > static_cast<unsigned>(Array.Count)) { // 0x8B4160
+		return "";
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX AnimTypeNameOfCount: the executable lets the count itself
+		// through and reads the word after the last item; this answers "".
+		if (index == Array.Count) {
+			return "";
+		}
+	}
+	return Array.Items[index]->ID; // 0x8B4154; +0x24
 }
 
 // gamemd 0x427CB0 AnimTypeClass::FindIndex(char const *)

@@ -89,7 +89,8 @@ int WOL::Run_Modal_Dialog(void * dialog, bool (*service)(), int unused, bool for
 	return UI::DialogResult; // 0xB72F4C
 }
 
-// The executable's 0x792CF0 (not in the ledger, no marker).
+// The waiting dialog's procedure (in the ledger since wave 25b).
+// gamemd 0x792CF0 WOL::Wait_Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Wait_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {

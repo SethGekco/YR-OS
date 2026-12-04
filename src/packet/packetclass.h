@@ -43,8 +43,7 @@ public:
 	char * Create_Comms_Packet(int & size);
 
 	// (?) The first field whose id is `id` (strncmp 0x7CA610 of four
-	// characters), null for none (0x625D20, not in the ledger). Named by
-	// behavior.
+	// characters), null for none (0x625D20). Named by behavior.
 	FieldClass * Find_Field(char const * id);
 
 	// (?) The first field of `id` (searched in line): found, its value's
@@ -54,6 +53,17 @@ public:
 	bool Get_Field(char const * id, unsigned char & data);
 	bool Get_Field(char const * id, unsigned & data);
 	bool Get_Field(char const * id, void * data, int & length);
+
+	// (?) The same search for a signed byte (0x625D60), a short (0x625E00),
+	// an unsigned short (0x625E50, the same code), a dword (0x625EA0) and a
+	// string (0x625EF0: the field's value copied up to and with its
+	// terminator, unbounded). No caller in the executable. Named by
+	// behavior.
+	bool Get_Field(char const * id, signed char & data);
+	bool Get_Field(char const * id, short & data);
+	bool Get_Field(char const * id, unsigned short & data);
+	bool Get_Field(char const * id, int & data);
+	bool Get_Field(char const * id, char * data);
 
 	unsigned short Size = 0;     // +0x00  YRpp's name
 	unsigned short ID = 0;       // +0x02  YRpp's name

@@ -14,7 +14,13 @@
 #include <cstring>
 
 // gamemd 0x4E80F0 CDDriveManagerClass::Instance initializer (?)
-CDDriveManagerClass CDDriveManagerClass::Instance; // 0xA8E8E8
+// gamemd 0x4E8110 CDDriveManagerClass::Instance exit routine (?)
+CDDriveManagerClass CDDriveManagerClass::Instance; // 0xA8E8E8; the exit routine 0x4E8110 jumps to the destructor 0x4E6140
+
+// gamemd 0x4E6140 CDDriveManagerClass::~CDDriveManagerClass() (?)
+CDDriveManagerClass::~CDDriveManagerClass()
+{
+}
 
 // gamemd 0x4E6070 CDDriveManagerClass::CDDriveManagerClass()
 CDDriveManagerClass::CDDriveManagerClass()

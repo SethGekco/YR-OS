@@ -110,4 +110,13 @@ void Send_Ping_List();
 int Campaign_State(WorldDominationTour::Campaign const * campaign);
 void Set_Campaign_State(WorldDominationTour::Campaign * campaign, int state);
 
+
+// (?) The match machine put in `state` with `timeout` seconds (-1:
+// forever) and `result`: MatchResult, MatchState, MatchTimeout set and
+// MatchStateTime the clock (time(), seconds) (0x79FC10, a __fastcall:
+// `state` in ECX, `timeout` in EDX, `result` on the stack; a function of
+// the gap run after Buddy_List_Screen's jump table, no caller: the match
+// code sets the four words in line). Named by behavior.
+void Put_Match_State(int state, int timeout, int result);
+
 } // namespace WOL

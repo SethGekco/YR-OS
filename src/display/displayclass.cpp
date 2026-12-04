@@ -124,6 +124,8 @@ void DisplayClass::MarkFoundation(CellStruct const * center, bool mark)
 	}
 }
 
+// gamemd 0x4A8D40 DisplayClass::FoundationBuffer exit routine (?)
+// (registered on SetActiveFoundation's first call; a lone `ret`)
 CellStruct DisplayClass::FoundationBuffer[120];
 
 // gamemd 0x4A8BF0 DisplayClass::SetActiveFoundation(const CellStruct*)
@@ -193,6 +195,8 @@ void DisplayClass::MarkFoundationCopy(CellStruct const * center, bool mark)
 	}
 }
 
+// gamemd 0x4A8EA0 DisplayClass::FoundationCopyBuffer exit routine (?)
+// (registered on SetActiveFoundationCopy's first call; a lone `ret`)
 CellStruct DisplayClass::FoundationCopyBuffer[50];
 
 // gamemd 0x4A8D50 DisplayClass::SetActiveFoundationCopy(const CellStruct*) (?)
@@ -289,6 +293,7 @@ bool DisplayClass::PassesProximityCheck(ObjectTypeClass * type, int houseIndex, 
 }
 
 // gamemd 0x4A8630 LayerArray initializer (?)
+// gamemd 0x4A8680 LayerArray exit routine (?)
 // Each of the five an empty vector growing by 10 (the constructors in
 // line, the vtable ending as LayerClass's); the exit routine 0x4A8680 runs
 // the destructors, the last first.

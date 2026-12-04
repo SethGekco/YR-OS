@@ -433,27 +433,32 @@ void ParticleClass::Move()
 	case 1:
 		MoveSmoke(); // 0x62D3F0
 		return;
-	case 2: {
-		CoordStruct const here = Location;
-		CoordStruct next = here;
-		if (Speed > 0.0) { // 0x7E2800
-			next.X += unknown_coords_100.X;
-			next.Y += unknown_coords_100.Y;
-			next.Z += unknown_coords_100.Z;
-		}
-		if (Speed > 0.0) {
-			int const ground = MapClass::Instance.GetZPos(here);
-			if (MapClass::Instance.GetZPos(next) > ground) {
-				unknown_12D = 1;
-				unknown_131 = 1;
-			}
-		}
-		SetLocation(next);
+	case 2:
+		MoveFire(); // 0x62D510's body, in line here
 		return;
-	}
 	default:
 		return;
 	}
+}
+
+// gamemd 0x62D510 ParticleClass::MoveFire() (?)
+void ParticleClass::MoveFire()
+{
+	CoordStruct const here = Location;
+	CoordStruct next = here;
+	if (Speed > 0.0) { // +0xE4; 0x7E2800
+		next.X += unknown_coords_100.X; // +0x100
+		next.Y += unknown_coords_100.Y;
+		next.Z += unknown_coords_100.Z;
+	}
+	if (Speed > 0.0) {
+		int const ground = MapClass::Instance.GetZPos(here); // 0x578080
+		if (MapClass::Instance.GetZPos(next) > ground) {
+			unknown_12D = 1; // +0x12D
+			unknown_131 = 1; // +0x131
+		}
+	}
+	SetLocation(next); // slot 109
 }
 
 // gamemd 0x62D2A0 ParticleClass::MoveGas() (?)

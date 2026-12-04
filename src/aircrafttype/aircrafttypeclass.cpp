@@ -6,6 +6,7 @@
 #include <new>
 
 // gamemd 0x4E73E0 AircraftTypeClass::Array initializer (?)
+// gamemd 0x4E7420 AircraftTypeClass::Array exit routine (?)
 DynamicVectorClass<AircraftTypeClass *> AircraftTypeClass::Array;
 
 // gamemd 0x41CAA0 AircraftTypeClass::FindIndex(char const *)
@@ -25,6 +26,8 @@ int AircraftTypeClass::FindIndex(char const * name)
 CellStruct * AircraftTypeClass::GetFoundationData(bool includeBib) const
 {
 	(void)includeBib;
+	// gamemd 0x41CBD0 AircraftTypeClass::GetFoundationData data exit routine (?)
+	// (the destructor the static registers with atexit is a lone `ret`)
 	static CellStruct data[2] = {{0, 0}, {0x7FFF, 0x7FFF}};
 	return data;
 }
@@ -109,6 +112,14 @@ ObjectClass * AircraftTypeClass::CreateObject(HouseClass * owner)
 	return GameNew<AircraftClass>(this, owner); // operator new(0x6D8), 0x413D20
 }
 
+// gamemd 0x41C9F0 AircraftTypeClass::AircraftTypeClass(noinit_t) (?)
+void AircraftTypeClass::ConstructNoInit()
+{
+	TechnoTypeClass::ConstructNoInit(); // 0x711840
+	// The four vtable words (0x7E2868 ..) have no counterpart here.
+}
+
+// gamemd 0x41CA20 AircraftTypeClass::~AircraftTypeClass()
 // gamemd 0x41CFE0 AircraftTypeClass::~AircraftTypeClass() (deleting)
 AircraftTypeClass::~AircraftTypeClass()
 {

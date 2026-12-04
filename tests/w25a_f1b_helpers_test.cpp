@@ -9,6 +9,7 @@
 // VERIFIES 0x734390
 // VERIFIES 0x65D4D0
 // VERIFIES 0x435560
+// VERIFIES 0x434B10
 #include "bitfont/bitfont.h"
 #include "runtime/lowervectors.h"
 #include "runtime/refcountptr.h"

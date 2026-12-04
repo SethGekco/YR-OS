@@ -67,6 +67,13 @@ public:
 	// (Bounds, moved back by the view's position) is registered as dirty.
 	~FoggedObjectClass() override;
 
+	// (?) What the executable's no-init constructor (0x4D0860) does:
+	// AbstractClass's (0x4101C0), then DrawRecords made an empty list as
+	// DynamicVectorClass's constructor makes one (what it held forgotten,
+	// nothing freed; a growth of 10) and the four vtable words.
+	// The C++ object is made by its own constructor first.
+	void ConstructNoInit();
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {1C470B0E-69D7-11D2-B8F2-006008C809ED}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;

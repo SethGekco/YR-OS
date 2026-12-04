@@ -2,6 +2,8 @@
 
 #include "core/basicstructures.h"
 #include "drawing/clip.h"
+#include "drawing/shapedraw.h"
+#include "graphics/blitters.h"
 #include "graphics/surface.h"
 
 // gamemd 0x7BC040 Drawing::ClipAndLock(Surface *, RectangleStruct const *, RectangleStruct *, Surface *, RectangleStruct const *, RectangleStruct *, bool *, void **, void **) (?)
@@ -41,4 +43,40 @@ bool Drawing::ClipAndLock(Surface * dest, RectangleStruct const * destClip, Rect
 	}
 	dest->Unlock(); // slot 24
 	return false;
+}
+
+// gamemd 0x7BBFF0 Drawing::ClipAndLock(Surface *, RectangleStruct *, Surface *, RectangleStruct *, bool *, void **, void **) (?)
+bool Drawing::ClipAndLock(Surface * dest, RectangleStruct * destRect, Surface * source, RectangleStruct * sourceRect,
+	bool * overlap, void ** destPixels, void ** sourcePixels)
+{
+	RectangleStruct sourceWhole;
+	RectangleStruct const * const sourceBounds = source->GetRect(&sourceWhole); // slot 30, asked first
+	RectangleStruct destWhole;
+	RectangleStruct const * const destClip = dest->GetRect(&destWhole); // slot 30
+	return ClipAndLock(dest, destClip, destRect, source, sourceBounds, sourceRect, overlap, destPixels,
+		sourcePixels); // 0x7BC040
+}
+
+// gamemd 0x7BC1F0 Drawing::BitBlitPlain(Surface *, RectangleStruct const *, Surface *, RectangleStruct const *) (?)
+bool Drawing::BitBlitPlain(Surface * dest, RectangleStruct const * destRect, Surface * source,
+	RectangleStruct const * sourceRect)
+{
+	if (dest->GetBytesPerPixel() == 1) { // slot 28
+		BlitPlain<unsigned char> blitter; // vtable 0x7F7BDC, on the stack
+		return BitBlit(dest, destRect, source, sourceRect, &blitter, 0, 3, 1000, 0); // 0x437350
+	}
+	BlitPlain<unsigned short> blitter; // vtable 0x7F7BC4
+	return BitBlit(dest, destRect, source, sourceRect, &blitter, 0, 3, 1000, 0);
+}
+
+// gamemd 0x7BC250 Drawing::BitBlitTrans(Surface *, RectangleStruct const *, Surface *, RectangleStruct const *) (?)
+bool Drawing::BitBlitTrans(Surface * dest, RectangleStruct const * destRect, Surface * source,
+	RectangleStruct const * sourceRect)
+{
+	if (dest->GetBytesPerPixel() == 1) { // slot 28
+		BlitTrans<unsigned char> blitter; // vtable 0x7F7C0C, on the stack
+		return BitBlit(dest, destRect, source, sourceRect, &blitter, 0, 3, 1000, 0); // 0x437350
+	}
+	BlitTrans<unsigned short> blitter; // vtable 0x7F7BF4
+	return BitBlit(dest, destRect, source, sourceRect, &blitter, 0, 3, 1000, 0);
 }

@@ -116,10 +116,18 @@ extern MovieHandle * CurrentMovie; // 0xABF3F8
 // Whether a movie plays: CurrentVQA or CurrentMovie is set.
 bool IsMoviePlaying();
 
+// (?) Whether a VQA plays: CurrentVQA is set (0x5C00B0; no caller
+// reaches it, wave 25b). Named by behavior.
+bool IsVQAPlaying();
+
 // (?) The movies that play in the radar (the trigger action's player,
 // 0x5BF390, adds one; Game::CallBack asks the first (slot 2)): the vector at
 // 0xB45B58, InitialValues::g_b45b58. Named by behavior.
 extern DynamicVectorClass<MovieHandle *> & InGameMovies;
+
+// (?) Whether InGameMovies holds a movie: its count above 0 (0x5BF520;
+// no caller reaches it, wave 25b). Named by behavior.
+bool HasInGameMovies();
 
 // (?) Whether the music and the announcer are held for a movie (the byte
 // at 0xABF35C): HoldAudioForMovie sets it, ResumeAudioAfterMovie clears

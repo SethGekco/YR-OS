@@ -38,6 +38,11 @@ struct TransitionTimer
 	// becomes 00 (through 01 when both bits were set, see the definition).
 	void SetToDone();
 
+	// (?) The states set to 01 and to 00 without touching the countdown.
+	// No caller in the executable.
+	void SetStates01();
+	void SetStates00();
+
 	double Rate1 = 0.0;        // +0x00  the frames asked for, as a double (not set by the constructor)
 	CDTimerClass ActionTimer;  // +0x08
 	int Rate2 = 0;             // +0x14  the frames asked for, truncated

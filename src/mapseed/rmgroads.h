@@ -14,10 +14,17 @@
 // clockwise). 8 bytes.
 struct RMGRoadJoint
 {
+	// (?) The offset and side given (no caller).
+	// gamemd 0x5A9920 RMGRoadJoint::RMGRoadJoint(CellStruct const &, int) (?)
+	RMGRoadJoint(CellStruct const & offset, int side) : Offset(offset), Side(side) {}
 	// (?) (0, 0), side -1: the element constructor the piece table's
-	// arrays are built with (0x5A9940, a label without pseudocode; written
-	// from the disassembly; also inlined into the piece constructors).
+	// arrays are built with (also inlined into the piece constructors).
+	// gamemd 0x5A9940 RMGRoadJoint::RMGRoadJoint() (?)
 	RMGRoadJoint() : Offset{0, 0}, Side(-1) {}
+	// (?) The copy (no caller: copies are made in line).
+	// gamemd 0x5A9960 RMGRoadJoint::RMGRoadJoint(RMGRoadJoint const &) (?)
+	RMGRoadJoint(RMGRoadJoint const & other) = default;
+	RMGRoadJoint & operator=(RMGRoadJoint const & other) = default;
 	// Not a game function: a joint as the piece table's builder stores it.
 	RMGRoadJoint(int x, int y, int side) : Offset{static_cast<short>(x), static_cast<short>(y)}, Side(side) {}
 
@@ -30,8 +37,7 @@ static_assert(sizeof(RMGRoadJoint) == 8, "a road piece's joint");
 // 12 bytes.
 struct RMGRoadPiece
 {
-	// (?) Count 0, no joints; TileIndex is not written (0x5A9BE0, a label
-	// without pseudocode; written from the disassembly).
+	// (?) Count 0, no joints; TileIndex is not written.
 	RMGRoadPiece();
 	// One to four joints: TileIndex 0, Count the number of joints, and an
 	// array of that many default joints the arguments are copied into.
@@ -57,6 +63,13 @@ struct RMGRoadStep
 {
 	// 0xFFFF, (0, 0), 0xFFFF, (0, 0), -1.
 	RMGRoadStep();
+	// (?) The five fields given (no caller: the builder fills its entries
+	// in line).
+	RMGRoadStep(int tileIndex, CellStruct const & origin, int second, CellStruct const & secondCell, int joint);
+	// (?) The copy (no caller: copies are made in line).
+	// gamemd 0x5A99F0 RMGRoadStep::RMGRoadStep(RMGRoadStep const &) (?)
+	RMGRoadStep(RMGRoadStep const & other) = default;
+	RMGRoadStep & operator=(RMGRoadStep const & other) = default;
 
 	int TileIndex;         // +0x00  0xFFFF none
 	CellStruct Origin;     // +0x04
@@ -70,6 +83,17 @@ struct RectangleStruct;
 template<class T> class DynamicVectorClass; // runtime/vectorclass.h
 
 namespace RMG {
+
+// (?) The piece of DirtRoadPieces whose tile is `tile`: DirtRoadCurve and
+// the 100 tiles after it are pieces 0 to 100, DirtRoadSlopes and the 7
+// after it pieces 101 to 108; any other tile 0. A fastcall (the tile in
+// ECX; no caller). Named by behavior.
+int RoadPieceIndex(int tile);
+
+// (?) Each piece's TileIndex: DirtRoadCurve + i for pieces 0 to 100,
+// DirtRoadSlopes + i - 101 for the eight after (no caller: the road pass
+// 0x5A5020 does it in line). Named by behavior.
+void SetRoadPieceTiles();
 
 // (?) The road pieces of the dirt-road tiles (0xABE370): 101 for the
 // DirtRoadCurve set, then 8 for DirtRoadSlopes. Entries 50, 67, 83 and

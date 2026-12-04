@@ -261,15 +261,20 @@ CCINIClass::CCINIClass()
 // destructor (atexit 0x7C978A).
 
 // gamemd 0x40DFB0 CCINIClass::INI_Art initializer
+// gamemd 0x40E050 CCINIClass::INI_Art exit routine (?)
 // The art INI (0x887180; see the header). Exit routine 0x40E050.
 CCINIClass CCINIClass::INI_Art;
 // gamemd 0x40E270 CCINIClass::INI_RA2MD initializer
+// gamemd 0x40E310 CCINIClass::INI_RA2MD exit routine (?)
 // The settings INI (0x8870C0; see the header).
 CCINIClass CCINIClass::INI_RA2MD;
 CCINIClass * CCINIClass::INI_Rules = nullptr; // 0x887048
 // gamemd 0x40E060 CCINIClass::INI_UIMD initializer
+// gamemd 0x40E100 CCINIClass::INI_UIMD exit routine (?)
 CCINIClass CCINIClass::INI_UIMD; // 0x887208
 // gamemd 0x40E110 CCINIClass::INI_AI initializer
+// gamemd 0x40E1B0 CCINIClass::INI_AI exit routine (?)
 CCINIClass CCINIClass::INI_AI; // 0x887128
 // gamemd 0x40E1C0 CCINIClass::INI_Unused initializer (?)
+// gamemd 0x40E260 CCINIClass::INI_Unused exit routine (?)
 CCINIClass CCINIClass::INI_Unused; // 0x887058

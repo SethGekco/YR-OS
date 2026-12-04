@@ -60,6 +60,13 @@ public:
 	// with, is ConstructNoInit.
 	TemporalClass() = default;
 
+	// (?) 0x71A5A0, the loading constructor: AbstractClass's no-init constructor
+	// (0x4101C0), the four vtable words (the language's); nothing else is
+	// written and the weapon joins no list. No caller in the executable.
+	// Modelling: the members' default values are written here (the
+	// executable keeps the memory's bytes). Named by behavior.
+	explicit TemporalClass(NoInit tag);
+
 	// 0x71A450, the class factory's constructor (CreateInstance 0x6C0710)
 	// run over an object the C++ default constructor made (AbstractClass's
 	// part, 0x410170, ran there): the life timer started now with nothing
@@ -110,6 +117,17 @@ public:
 	// there is one, and each neighbour forgets this weapon and detaches
 	// itself (which does send its own owner idle).
 	void JustLetGo();
+
+	// (?) 0x71ACB0, no caller: the target, when there is one, is told it
+	// is no longer warped (TemporalTargetingMe null, BeingWarpedOut
+	// false) and forgotten. Named by behavior.
+	void ClearTarget();
+
+	// (?) 0x71ADB0, no caller: the target, the chain links, the
+	// superweapon and the word at +0x38 forgotten (nothing told), then
+	// the owner, when there is one, enters idle mode (slot 289 with
+	// false, true). Named by behavior.
+	void Reset();
 
 	// Whether a temporal weapon may erase `target`: its type is Warpable,
 	// it is not iron-curtained, and it is not a vehicle standing in the

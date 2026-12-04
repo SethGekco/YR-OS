@@ -56,6 +56,16 @@ public:
 	// Listening is cleared. Answers 1. Static.
 	static int Close_Socket();
 
+	// (?) Open_Socket's first half for `socket` (a __fastcall with the
+	// socket in CX): the interface (read unchecked) takes the network card
+	// (slot 20, NetCard) and opens the socket (slot 15); SocketOpened is
+	// the byte answered. No listening. Named by behavior.
+	static void Open_Socket(unsigned short socket);
+
+	// (?) The interface's sockets closed (slot 1, the interface read
+	// unchecked); SocketOpened cleared. Named by behavior.
+	static void Close_Sockets();
+
 	// (?) `buflen` bytes of `buf` broadcast (the interface's slot 4, not
 	// through the alternate socket). Answers 1. A __fastcall static; the
 	// executable reaches through a null interface, nothing is sent here.

@@ -5,6 +5,7 @@
 #include "platform/stricmp.h"
 
 // gamemd 0x4E8030 SessionClass::Instance initializer (?)
+// gamemd 0x4E8050 SessionClass::Instance exit routine (?)
 // The constructor (0x6970A0) on 0xA8B238, and the destructor's exit
 // routine (0x4E8050) registered with atexit.
 SessionClass SessionClass::Instance; // 0xA8B238

@@ -2231,6 +2231,7 @@ def write_sources(out_dir, rows, idents, counts, targets, infos, plans, resolver
             '// destroys them in reverse, which is what the executable\'s atexit calls do).',
             '// x87 constants are hex-float literals, so the compiler cannot change them;',
             '// the comment gives the decimal value.']
+    exit_marked = set()
     for a in targets:
         if a in plans:
             p = plans[a]
@@ -2238,6 +2239,23 @@ def write_sources(out_dir, rows, idents, counts, targets, infos, plans, resolver
             cpp.append('')
             cpp.append('// 0x%x%s: %s' % (p['base'], ' %s' % source if source else '', p['desc']))
             cpp.append('// gamemd 0x%x' % a)
+            # The exit routine the initializer registers with atexit
+            # (`mov ecx, global; jmp destructor`): the C++ static's own
+            # destruction is its conversion, so it takes its marker here.
+            dtor = infos[a].get('dtor')
+            fn = ctx['functions'].get(dtor) if dtor is not None else None
+            o = ctx['img'].offset(dtor) if fn else None
+            d = ctx['img'].data
+            # The `mov ecx, global` may follow a guard bit (a once-only
+            # destructor); an inline destructor (a vector's) instead stores
+            # the vtable into the global first: `mov dword ptr [global], vtable`.
+            if (o is not None and dtor not in exit_marked
+                    and (fn[2] == 'pseudocode' or fn[3] == 'src/game/initialvalues.cpp')
+                    and (any(d[o + i + 5] in (0xE8, 0xE9) for i in range(fn[0] - 5)
+                             if d[o + i] == 0xB9 and struct.unpack_from('<I', d, o + i + 1)[0] == p['base'])
+                         or b'\xC7\x05' + struct.pack('<I', p['base']) in d[o:o + fn[0]])):
+                exit_marked.add(dtor)
+                cpp.append('// gamemd 0x%x %s exit routine (?)' % (dtor, source or ident))
             cpp.append('%s %s%s;' % (p['type'], ident, '(%s)' % ', '.join(p['args']) if p['args'] else ''))
         elif infos[a]['kind'] == 'computed':
             cpp.append('')

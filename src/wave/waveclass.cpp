@@ -19,6 +19,7 @@
 #include <new>
 
 // gamemd 0x4E67E0 WaveClass::Array initializer (?)
+// gamemd 0x4E6820 WaveClass::Array exit routine (?)
 DynamicVectorClass<WaveClass *> WaveClass::Array; // 0xA8EC38
 
 bool WaveClass::TablesMade = false;               // 0xB725CC
@@ -131,6 +132,7 @@ WaveClass::WaveClass(CoordStruct const & from, CoordStruct const & to, TechnoCla
 }
 
 
+// gamemd 0x75ED30 WaveClass::~WaveClass()
 // gamemd 0x763200 WaveClass::~WaveClass() (deleting)
 WaveClass::~WaveClass()
 {

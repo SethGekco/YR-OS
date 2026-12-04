@@ -77,16 +77,35 @@ namespace Game {
 
 float Unknown_88741C = 0.0F;      // 0x88741C
 // gamemd 0x4E7DF0 Game::DropPodVoxels initializer (?)
+// gamemd 0x4E7E10 Game::DropPodVoxels exit routine (?)
 // The pair is a VoxelStruct in the executable: the initializer zeroes both
 // words, its exit routine 0x4E7E10 releases them (VoxelStruct::Release,
-// 0x5F61A0). Modelling: two pointers here, and the release at process exit
-// is not run.
+// 0x5F61A0, with ECX 0xA8ECD8). Modelling: two pointers here, released at
+// process exit by the holder below.
 VoxLib * DropPodVoxels = nullptr; // 0xA8ECD8
 MotLib * DropPodMotion = nullptr; // 0xA8ECDC
+
+// (?) The exit routine's body: the pair released as VoxelStruct::Release
+// does (each deleted, both words cleared). Named by behavior.
+void Release_DropPodVoxels()
+{
+	VoxelStruct pair;
+	pair.VXL = DropPodVoxels;
+	pair.HVA = DropPodMotion;
+	pair.Release(); // 0x5F61A0
+	DropPodVoxels = pair.VXL;
+	DropPodMotion = pair.HVA;
+}
 
 } // namespace Game
 
 namespace {
+
+// The routine run at process exit, as the CRT's atexit list runs 0x4E7E10.
+struct DropPodVoxelsExit
+{
+	~DropPodVoxelsExit() { Game::Release_DropPodVoxels(); }
+} const DropPodVoxelsAtExit;
 
 char const InitFile[] = "D:\\ra2mdpost\\Init.CPP"; // 0x825FB8
 

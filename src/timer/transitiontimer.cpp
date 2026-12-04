@@ -126,6 +126,20 @@ void TransitionTimer::Update()
 	}
 }
 
+// gamemd 0x4A52D0 TransitionTimer::SetStates01() (?)
+void TransitionTimer::SetStates01()
+{
+	State1 = false; // +0x18
+	State2 = true;  // +0x19
+}
+
+// gamemd 0x4A52E0 TransitionTimer::SetStates00() (?)
+void TransitionTimer::SetStates00()
+{
+	State1 = false; // +0x18
+	State2 = false; // +0x19
+}
+
 // gamemd 0x4A52F0 TransitionTimer::PercentageDone()
 double TransitionTimer::PercentageDone() const
 {

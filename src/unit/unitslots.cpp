@@ -7,6 +7,7 @@
 #include "convert/convertclass.h"
 #include "drawing/shapedraw.h"
 #include "graphics/surface.h"
+#include "game/globals.h"
 #include "house/houseclass.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
@@ -14,10 +15,31 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "platform/wprintf.h"
+#include "runtime/fpu.h"
 #include "text/stringtable.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdarg>
+
+// gamemd 0x746630 UnitClass::DisguiseAsType(ObjectTypeClass *) (?)
+void UnitClass::DisguiseAsType(ObjectTypeClass * type)
+{
+	if (type == nullptr) {
+		return;
+	}
+	Disguise = type; // +0x518
+	DisguisedAsHouse = nullptr; // +0x51C
+	Disguised = true; // +0x1D8
+	DisguiseCreationFrame = Unsorted::CurrentFrame; // +0x1DC; 0xA8ED84
+	RadarTrackingFlash(); // slot 295, a jump
+}
+
+// gamemd 0x7438B0 UnitClass::GetLoadValue() const (?)
+int UnitClass::GetLoadValue() const
+{
+	float const value = static_cast<float>(Tiberium.GetTotalValue()); // +0x33C; 0x6C9600, fild then fstp
+	return FPU::Ftol(static_cast<double>(Owner->Get_Income_Multiplier()) * value); // +0x21C; 0x50C160; _ftol 0x7C5F00
+}
 
 // gamemd 0x746670 UnitClass::DisguiseAs(AbstractClass *)
 void UnitClass::DisguiseAs(AbstractClass * target)

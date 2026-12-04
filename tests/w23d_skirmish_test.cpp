@@ -2,8 +2,8 @@
 // rows shown and hidden, the map change, the run, the procedure (its
 // tooltips and commands), the preparation and the commands (the combos,
 // the start and back buttons with their refusals in a real message box,
-// the map button with the map list's idle work answered through its
-// pending handler 0x5E66F0), on the stage of tests/w23d_stage.h with a
+// the map button with the map list answered from the game's callback, where
+// its idle work 0x5E66F0 ends), on the stage of tests/w23d_stage.h with a
 // model of the combo boxes (an item list with data and a selection per
 // control), the sliders' positions and the check boxes' states. The string
 // table is loaded without labels, so a label's text is "MISSING:'label'".
@@ -21,6 +21,7 @@
 // VERIFIES 0x6AE6E0
 #include "w24m_g1_standins.h"
 #include "w24u_b_standins.h"
+#include "w19l_callbackprobe.h"
 #include "w23d_stage.h"
 
 #include "drawing/drawing.h"
@@ -641,6 +642,26 @@ std::vector<int> Enables(int id)
 	return values;
 }
 
+// Whether the map list is on the dialog stack.
+bool Map_List_Open()
+{
+	for (int i = 0; i < UI::DialogCount; ++i) {
+		if (UI::DialogStack[i].Window == NetShare::MapDialog) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// The open map list closed with `result` (from the game's callback, where
+// the list's idle work ends).
+void Close_Map_List(int result)
+{
+	if (Map_List_Open()) {
+		UI::CloseDialog(NetShare::MapDialog, result);
+	}
+}
+
 // The ShowWindow commands and InvalidateRect calls of the dialog itself,
 // as "show N" and "paint".
 std::vector<std::string> Dialog_Calls()
@@ -898,7 +919,7 @@ void TestCommand()
 	// The map button, the list cancelled: the map chosen again, the dialog
 	// hidden and shown, its preview fetched, two repaints.
 	{
-		Pending::Handler const service(0x5E66F0, []() -> bool { return true; });
+		CallBackProbe::Probe const service{[] { Close_Map_List(2); }};
 		Install();
 		W23dStage::Opened.push_back(W23dStage::Made{0x102, &SkirmishDialog::Procedure}); // the list is the second window
 		config.ScenarioIndex = 1;
@@ -913,11 +934,12 @@ void TestCommand()
 	}
 	// Picked: map 0 (five players), rows 3 and 4 shown.
 	{
-		Pending::Handler const service(0x5E66F0, []() -> bool {
-			SessionClass::Instance.Config.ScenarioIndex = 0;
-			UI::CloseDialog(NetShare::MapDialog, 1);
-			return false;
-		});
+		CallBackProbe::Probe const service{[] {
+			if (Map_List_Open()) {
+				SessionClass::Instance.Config.ScenarioIndex = 0;
+				UI::CloseDialog(NetShare::MapDialog, 1);
+			}
+		}};
 		Install();
 		W23dStage::Opened.push_back(W23dStage::Made{0x102, &SkirmishDialog::Procedure});
 		config.ScenarioIndex = 1;

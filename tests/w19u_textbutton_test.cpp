@@ -4,6 +4,8 @@
 // surface (Draw_Box's fill and four edges, converted and pinned in
 // w13l_drawbox_test), the text against the text code's own drawing at the
 // computed point and style (the w15a text page and font).
+// VERIFIES 0x71FF20 (the constructors: TestConstruct; markers since wave 25b)
+// VERIFIES 0x71FFB0
 // VERIFIES 0x71FFE0
 // VERIFIES 0x720020
 // VERIFIES 0x720070

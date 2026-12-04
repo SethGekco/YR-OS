@@ -1,19 +1,21 @@
 #include "mapseed/rmgroads.h"
+#include "isotiletype/isometrictiletypeclass.h"
 
 // The road pieces (wave 22b, middle range). The constructors are the
 // game's; the table is the C runtime's start-up list entry 0x5A9C20, which
 // runs 0x5A9C40 (each piece built in turn: 18 calls of the one-joint
 // constructor, 33 of the two-joint one and 54 of it inlined, and the
 // default constructor inlined for the four empty entries) and registers
-// the array's destructor (0x5AC190, not a ledger function: each piece from
-// the last, its joints deleted and the pointer zeroed, the destructor
-// below). The joints were read out of 0x5A9C40's disassembly by a small
-// Python model (/tmp/w22m_R_emu.py: the stores, the calls of operator new,
-// 0x4068F0 with the joint constructor and the CellStruct constructor
-// 0x42D470 stepped over the instructions).
+// the array's exit routine (0x5AC190: each piece from the last, its joints
+// deleted and the pointer zeroed, the destructor below in line). The
+// joints were read out of 0x5A9C40's disassembly by a small Python model
+// (/tmp/w22m_R_emu.py: the stores, the calls of operator new, 0x4068F0
+// with the joint constructor and the CellStruct constructor 0x42D470
+// stepped over the instructions).
 
 // gamemd 0x5A9C20 RMG::DirtRoadPieces initializer entry (?)
 // gamemd 0x5A9C40 RMG::DirtRoadPieces initializer (?)
+// gamemd 0x5AC190 RMG::DirtRoadPieces exit routine (?)
 RMGRoadPiece RMG::DirtRoadPieces[109] = { // 0xABE370
 	{{0, 0, 0}, {2, 0, 1}}, // 0
 	{{0, 0, 0}, {1, 0, 2}}, // 1
@@ -126,6 +128,7 @@ RMGRoadPiece RMG::DirtRoadPieces[109] = { // 0xABE370
 	{{0, 0, 0}, {0, 0, 4}}, // 108
 };
 
+// gamemd 0x5A9BF0 RMGRoadPiece::RMGRoadPiece() (?)
 RMGRoadPiece::RMGRoadPiece()
 	: Count(0)
 	, Joints(nullptr)
@@ -207,6 +210,16 @@ RMGRoadStep::RMGRoadStep()
 {
 }
 
+// gamemd 0x5A9980 RMGRoadStep::RMGRoadStep(int, CellStruct const &, int, CellStruct const &, int) (?)
+RMGRoadStep::RMGRoadStep(int tileIndex, CellStruct const & origin, int second, CellStruct const & secondCell, int joint)
+	: TileIndex(tileIndex)
+	, Origin(origin)
+	, unknown_08(second)
+	, unknown_0C(secondCell)
+	, Joint(joint)
+{
+}
+
 namespace {
 
 // The lists 0x5A8F00 draws from: for each side, the pieces with one, two,
@@ -236,4 +249,30 @@ int const * RMG::PieceList(int side, int joints, int * count)
 {
 	*count = Counts[side][joints - 1];
 	return Lists[side][joints - 1];
+}
+
+// gamemd 0x5AC1C0 RMG::RoadPieceIndex(int) (?)
+int RMG::RoadPieceIndex(int tile)
+{
+	int const curve = IsometricTileTypeClass::DirtRoadCurve; // 0xABC1D4
+	if (tile >= curve && tile < curve + 101) {
+		return tile - curve;
+	}
+	int const slopes = IsometricTileTypeClass::DirtRoadSlopes; // 0xABBEC0
+	if (tile >= slopes && tile < slopes + 8) {
+		return tile - slopes + 101;
+	}
+	return 0;
+}
+
+// gamemd 0x5AC1F0 RMG::SetRoadPieceTiles() (?)
+void RMG::SetRoadPieceTiles()
+{
+	int const curve = IsometricTileTypeClass::DirtRoadCurve; // 0xABC1D4, read once
+	for (int i = 0; i < 101; ++i) {
+		DirtRoadPieces[i].TileIndex = curve + i; // 0xABE378 on
+	}
+	for (int i = 0; i < 8; ++i) {
+		DirtRoadPieces[101 + i].TileIndex = IsometricTileTypeClass::DirtRoadSlopes + i; // 0xABE834 on; 0xABBEC0
+	}
 }

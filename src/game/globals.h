@@ -128,9 +128,25 @@ extern int TechLevel; // 0x822CF4
 // (?) An interface pointer (a COM smart pointer: the exit routine 0x40D220
 // calls its slot 2, Release, when it is set) that nothing in the
 // executable sets or reads; null from the initializer 0x40D200.
-// Modelling: the Release at exit is not run (the pointer is never set).
-// Named by address.
+// The exit routine releases it (Release_Unknown_87F7B8). Named by address.
 extern void * Unknown_87F7B8; // 0x87F7B8
+
+// (?) The interface the word would hold, as far as the exit routine calls
+// it: IUnknown's three slots. Named by behavior.
+struct Unknown87F7B8Interface
+{
+	virtual long QueryInterface(void const * interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long AddRef() = 0;                                    // +0x04
+	virtual unsigned long Release() = 0;                                   // +0x08
+
+protected:
+	~Unknown87F7B8Interface() = default;
+};
+
+// (?) The body of the exit routine 0x40D220: Release (slot 2) of the
+// interface in Unknown_87F7B8 when the word is set; the word is left as it
+// is. Run once at process exit (globals.cpp).
+void Release_Unknown_87F7B8();
 
 // (?) A timer on the system clock (started at start-up by the initializer
 // 0x683280 with no time left) that nothing in the executable reads or

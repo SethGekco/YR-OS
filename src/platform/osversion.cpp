@@ -18,6 +18,7 @@ void Get_OS_Version(OSVersionInfo * info)
 } // namespace Platform
 
 // gamemd 0x40FF10 OSVersionClass::Instance initializer (?)
+// gamemd 0x40FF30 OSVersionClass::Instance exit routine (?)
 OSVersionClass OSVersionClass::Instance; // 0x887598
 
 // gamemd 0x776EB0 OSVersionClass::OSVersionClass() (?)

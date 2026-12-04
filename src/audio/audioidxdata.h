@@ -114,6 +114,10 @@ public:
 	// The size of entry `index`, 0 when out of range.
 	int GetSampleSize(int index) const;
 
+	// (?) Entry `index` (in EDX; not range-checked): Samples + index.
+	// Nothing calls it (0x4011B0, just before Create). Named by behavior.
+	AudioIDXEntry * GetEntry(int index) const;
+
 	// Describes entry `index` (not range-checked): PCM or ADPCM from the
 	// flags, mono or stereo, 8- or 16-bit (ADPCM is always 16), the chunk
 	// size as the block alignment and a Data word of 4. ByteRate and Flags

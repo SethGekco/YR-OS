@@ -136,6 +136,8 @@ void Show_Menu_Pictures(void * dialog)
 
 // The community page opened (the 0x55F button, inline in both): the URL
 // read from the registry; nothing when the key or the value cannot be read.
+// The executable also keeps an out-of-line copy no one calls.
+// gamemd 0x798360 WOL::Open_Community_Page() (?)
 void Open_Community_Page()
 {
 	void * key = nullptr;
@@ -248,15 +250,25 @@ std::intptr_t Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, 
 
 } // namespace
 
-// The online menu's procedure (0x7988C0): outside the ledger, so no marker.
+// The online menu's procedure (in the ledger since wave 25b).
+// gamemd 0x7988C0 WOL::Selection_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Selection_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	return Menu_Proc(dialog, message, wParam, lParam, false);
 }
 
-// The other online menu's procedure (0x7983E0): outside the ledger, so no
-// marker.
+// The other online menu's procedure (in the ledger since wave 25b).
+// gamemd 0x7983E0 WOL::Selection_Proc_Alt(HWND, UINT, WPARAM, LPARAM) (?)
+// gamemd 0x798500 WOL::Selection_Proc_Alt(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x7983E0)
 std::intptr_t WOL::Selection_Proc_Alt(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	return Menu_Proc(dialog, message, wParam, lParam, true);
+}
+
+// gamemd 0x7975E0 WOL::Fetch_Server_List() (?)
+int WOL::Fetch_Server_List()
+{
+	Show_Wait_Message(0x10, WideWstring(Wonline_Text("TXT_FETCHING_SERVLIST", 0x5EEC)), false); // 0x84B5D0; 0x734E60, 0x7B66D0; 0x792BE0
+	unsigned const sku = SessionClass::Instance.unknown_0C == 3 ? 0x2300 : 0x2900; // 0xA8B244
+	return Request_Server_List(sku); // 0x797640
 }

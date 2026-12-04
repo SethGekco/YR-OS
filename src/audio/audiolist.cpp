@@ -206,6 +206,34 @@ void * AudioPoolTag::Take()
 	return reinterpret_cast<unsigned char *>(item) + Prefix; // the executable: item + 8
 }
 
+// gamemd 0x407490 AudioListNode::NextWrapped() (?)
+AudioListNode * AudioListNode::NextWrapped()
+{
+	AudioListNode * node = Next; // unchecked
+	if (node->Key != reinterpret_cast<std::uintptr_t>(node)) {
+		return node;
+	}
+	node = node->Next; // over the head
+	if (node->Key != reinterpret_cast<std::uintptr_t>(node)) {
+		return node;
+	}
+	return nullptr;
+}
+
+// gamemd 0x4074B0 AudioListNode::PrevWrapped() (?)
+AudioListNode * AudioListNode::PrevWrapped()
+{
+	AudioListNode * node = Prev; // unchecked
+	if (node->Key != reinterpret_cast<std::uintptr_t>(node)) {
+		return node;
+	}
+	node = node->Prev; // over the head
+	if (node->Key != reinterpret_cast<std::uintptr_t>(node)) {
+		return node;
+	}
+	return nullptr;
+}
+
 // gamemd 0x407530 AudioPoolTag::Give(void *) (?)
 void AudioPoolTag::Give(void * block)
 {
@@ -213,4 +241,14 @@ void AudioPoolTag::Give(void * block)
 	Item * const item = reinterpret_cast<Item *>(static_cast<unsigned char *>(block) - Prefix);
 	item->Next = Free;
 	Free = item;
+}
+
+// gamemd 0x407540 AudioPoolTag::FreeCount() const (?)
+int AudioPoolTag::FreeCount() const
+{
+	int count = 0;
+	for (Item const * item = Free; item != nullptr; item = item->Next) { // +0x00
+		++count;
+	}
+	return count;
 }

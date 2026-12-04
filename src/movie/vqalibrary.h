@@ -349,9 +349,13 @@ int ClearMark(VQAHandle * handle);
 // (?) The two frame drawers are set; a null one becomes NoDrawer. -1.
 int SetDrawers(VQAHandle * handle, VQADrawer drawer1, VQADrawer drawer2);
 
-// Not a ledger function: the drawer that draws nothing (0x7BF220, a bare
-// ret).
+// (?) The drawer that draws nothing (0x7BF220, a bare ret; a ledger
+// function since wave 25b).
 void NoDrawer(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
+
+// (?) 0x7BF230: the presenter Open sets before it picks the real one
+// (`or eax, -1; ret`): shows nothing, answers -1.
+int NoPresenter(VQAHandle * handle);
 
 // (?) Where the picture is drawn: a `width` x `height` buffer (0: the
 // image's own size), the picture at (x, y) within it (both negative: the
@@ -679,21 +683,24 @@ void DrawWords4x2(void const * codebook, void const * pointers, void * buffer, i
 // game's VQAClass sets it for color mode 4 with movie option 11).
 void DrawWords4x4Interlaced(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
 
-// Not ledger functions (reached only through the drawer pointers) and not
-// converted: the word-stream drawers of partial frames.
-void Drawer7C39C0(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
-void Drawer7C3EB0(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
-void Drawer7C43A0(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
-void Drawer7C4730(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
-void Drawer7C4B80(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
-void Drawer7C4F90(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
-void Drawer7C53A0(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
-void Drawer7C57D0(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
-// The partial-frame drawers the game's VQAClass sets for 16-bit movies
-// (with DrawBlocks4x4Table, DrawBlocks4x4TableInterlaced and
-// DrawWords4x4Interlaced).
-void Drawer7483B0(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
-void Drawer748750(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
-void Drawer748C30(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
+// (?) The partial-frame drawers (reached only through the drawer
+// pointers; see movie/vqadrawers.cpp for what each word does): 16-bit
+// runs of 4x4 blocks (top nibble kinds) with raw colors (0x7C39C0), table
+// colors (0x7483B0, the game's VQAClass) and interlaced (0x748750); 16-bit
+// codes (top three bits) of 4x4 (0x7C3EB0), 4x2 (0x7C43A0) and interlaced
+// 4x4 blocks (0x748C30, VQAClass); 8-bit blocks of 4x4 leaving color 0
+// (0x7C4730), opaque (0x7C4B80), at half size (0x7C4F90), and of 4x2
+// (0x7C53A0, opaque 0x7C57D0).
+void DrawRuns4x4(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
+void DrawRuns4x4Table(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
+void DrawRuns4x4TableInterlaced(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
+void DrawCodes4x4(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
+void DrawCodes4x2(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
+void DrawCodes4x4Interlaced(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
+void DrawPartial4x4(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
+void DrawPartial4x4Opaque(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
+void DrawPartial4x4Half(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
+void DrawPartial4x2(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
+void DrawPartial4x2Opaque(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width);
 
 } // namespace VQA

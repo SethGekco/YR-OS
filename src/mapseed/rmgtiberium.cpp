@@ -307,3 +307,13 @@ void MapSeedClass::CreateTiberium()
 		first += starts;
 	}
 }
+
+// gamemd 0x5A2ED0 RMG::Tiberium_Patch_Cost(CellStruct const *, CellStruct const *) (?)
+double RMG::Tiberium_Patch_Cost(CellStruct const * from, CellStruct const * cell)
+{
+	int const dy = from->Y - cell->Y;
+	int const dx = from->X - cell->X;
+	double const line = Math::sqrt(static_cast<double>(dy * dy + dx * dx)); // 0x4CAC40
+	double const draw = static_cast<double>(static_cast<unsigned>(MapSeedRandomizer.Random())); // 0xABE890; 0x65C780
+	return FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Multiply(draw, 5.0), 2.3283064370807974e-10), line); // 0x7ED7C0, 0x7ED898
+}

@@ -1,7 +1,14 @@
 #include "team/taskforceclass.h"
 
 // gamemd 0x4E7060 TaskForceClass::Array initializer (?)
+// gamemd 0x4E70A0 TaskForceClass::Array exit routine (?)
 DynamicVectorClass<TaskForceClass *> TaskForceClass::Array;
+
+// gamemd 0x6E7F50 TaskForceClass::TaskForceClass(NoInitClass const &) (?)
+TaskForceClass::TaskForceClass(NoInit tag)
+	: AbstractTypeClass(tag) // 0x410960
+{
+}
 
 // gamemd 0x6E7E80 TaskForceClass::TaskForceClass(const char*)
 TaskForceClass::TaskForceClass(char const * id)
@@ -205,6 +212,41 @@ TaskForceClass * TaskForceClass::FindByName(char const * name)
 	return nullptr;
 }
 
+// gamemd 0x6E8000 TaskForceClass::TaskForceClass(TaskForceClass const &) (?)
+TaskForceClass::TaskForceClass(TaskForceClass const & other)
+	: AbstractTypeClass(other), Group(other.Group), CountEntries(other.CountEntries), IsGlobal(other.IsGlobal)
+{
+	// The entries one by one, the count read again each time.
+	for (int i = 0; i < CountEntries; ++i) {
+		Entries[i] = other.Entries[i]; // +0xA4, 8 bytes each
+	}
+}
+
+// gamemd 0x6E80F0 TaskForceClass::operator=(TaskForceClass const &) (?)
+TaskForceClass TaskForceClass::operator=(TaskForceClass const & other)
+{
+	if (&other != this) {
+		Group = other.Group; // +0x98
+		CountEntries = other.CountEntries; // +0x9C
+		IsGlobal = other.IsGlobal; // +0xA0
+		for (int i = 0; i < CountEntries; ++i) {
+			Entries[i] = other.Entries[i];
+		}
+	}
+	return TaskForceClass(*this); // 0x6E8000 into the caller's result
+}
+
+// gamemd 0x6E85B0 TaskForceClass::IsInfantryOnly() const (?)
+bool TaskForceClass::IsInfantryOnly() const
+{
+	for (int i = 0; i < CountEntries; ++i) { // +0x9C, read each time
+		if (Entries[i].Type->WhatAmI() != AbstractType::InfantryType) { // +0xA8; slot 11
+			return false;
+		}
+	}
+	return true;
+}
+
 // gamemd 0x6E85F0 TaskForceClass::FindOrAllocate(char const *)
 TaskForceClass * TaskForceClass::FindOrAllocate(char const * id)
 {
@@ -326,6 +368,7 @@ long TaskForceClass::Load(IStream * stream)
 	return 0;
 }
 
+// gamemd 0x6E7F80 TaskForceClass::~TaskForceClass()
 // gamemd 0x6E87F0 TaskForceClass::~TaskForceClass() (deleting)
 TaskForceClass::~TaskForceClass()
 {

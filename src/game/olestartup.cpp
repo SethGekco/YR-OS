@@ -13,4 +13,5 @@ OleStartup::~OleStartup()
 }
 
 // gamemd 0x77B8A0 OleStartup::Instance initializer (?)
+// gamemd 0x77B8C0 OleStartup::Instance exit routine (?)
 OleStartup OleStartup::Instance;

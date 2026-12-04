@@ -38,6 +38,13 @@ public:
 	// the nodes themselves do not.
 	~CaptureManagerClass() override;
 
+	// (?) What the executable's no-init constructor (0x471950) does:
+	// AbstractClass's (0x4101C0), then ControlNodes made an empty list as
+	// DynamicVectorClass's constructor makes one (what it held forgotten,
+	// nothing freed; a growth of 10) and the four vtable words.
+	// The C++ object is made by its own constructor first.
+	void ConstructNoInit();
+
 	// Slots 5 and 6 (+0x14, +0x18), IPersistStream: the base's image, then
 	// the node count and each node's original owner and unit as saved
 	// pointers. Load makes the nodes anew (their link timers restarted and
@@ -149,6 +156,10 @@ public:
 
 	// Whether at least one unit is controlled.
 	bool IsControllingSomething() const;
+
+	// (?) Whether the manager holds one node at most (MaxControlNodes is
+	// 1). No caller in the executable.
+	bool IsSingleControl() const;
 
 	// How many units are controlled.
 	int GetControlledCount() const;

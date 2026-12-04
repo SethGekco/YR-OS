@@ -46,6 +46,7 @@ CellStruct Offset(CellStruct const & cell, CellStruct const & by)
 // The spiral GotoClearSpot walks: north (Y-), then south (Y+), then west
 // and east along the row; a function-local table the executable fills on
 // first use (0xB1D010 .. 0xB1D09C, flag bit 1 of 0xB1CF9D).
+// gamemd 0x7393B0 UnitClass::GotoClearSpot ClearSpotOffsets exit routine (?)
 constexpr short ClearSpotOffsets[36][2] = {
 	{0, -1}, {0, -2}, {1, -2}, {-1, -2}, {0, -3}, {1, -3}, {-1, -3}, {2, -3}, {-2, -3},
 	{0, -4}, {1, -4}, {-1, -4}, {2, -4}, {-2, -4},

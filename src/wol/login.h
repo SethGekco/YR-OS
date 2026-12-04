@@ -6,6 +6,8 @@
 
 #include <cstdint>
 
+class Wstring;
+
 namespace WOL {
 
 struct TServer;
@@ -122,5 +124,19 @@ std::intptr_t Login_Proc(void * dialog, unsigned message, std::uintptr_t wParam,
 // with Locale_Query_Proc and a SimpleWonlineDialogControl; its answer, 0
 // for a negative one. Named by behavior.
 int Ask_Locale();
+
+
+// (?) The chosen server (ServerIndex, 1 to below Servers.Count) connected
+// to with Connect_Server; false outside that range (0x786D90; no caller).
+// Named by behavior.
+bool Connect_Chosen_Server();
+
+// (?) The stored nick equal to `nick` taken (0x786DC0, a __fastcall on the
+// Wstring; no caller): the password (InitialValues::g_b7778c) released;
+// the chat object's stored nicks 1 to 32 (GetNick) asked in turn, the
+// first one that answers 0 with a name equal to `nick` without case
+// becoming the nick (g_b73e40) with its password, MangleNick cleared:
+// true; none: the nick released, false. Named by behavior.
+bool Take_Stored_Login(Wstring const & nick);
 
 } // namespace WOL

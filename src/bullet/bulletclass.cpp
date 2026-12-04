@@ -37,10 +37,12 @@ void BulletClass::LoseTarget()
 // The static constructor builds the empty vector (no items, capacity 0,
 // IsInitialized set, growth 10); its atexit destructor is 0x466320.
 // gamemd 0x4662E0 BulletClass::ScalableBullets initializer (?)
+// gamemd 0x466320 BulletClass::ScalableBullets exit routine (?)
 DynamicVectorClass<BulletClass *> BulletClass::ScalableBullets;
 
 // The same, at 0xA8ED40 (atexit destructor 0x4E68A0).
 // gamemd 0x4E6860 BulletClass::Array initializer (?)
+// gamemd 0x4E68A0 BulletClass::Array exit routine (?)
 DynamicVectorClass<BulletClass *> BulletClass::Array;
 
 // gamemd 0x4E1100 BulletData::BulletData()
@@ -282,6 +284,8 @@ CellStruct * BulletClass::GetFoundationData(bool includeBib) const
 	(void)includeBib;
 	// A function-local static of the executable at 0x89DDF4, set to the
 	// terminator on the first call.
+	// gamemd 0x4666B0 BulletClass::GetFoundationData terminator exit routine (?)
+	// (the destructor the static registers with atexit is a lone `ret`)
 	static CellStruct terminator[1] = {{0x7FFF, 0x7FFF}};
 	return terminator;
 }
@@ -475,4 +479,10 @@ void BulletClass::PointerExpired(AbstractClass * object, bool removed)
 			}
 		}
 	}
+}
+
+// gamemd 0x46B030 BulletClass::IsHoming() const (?)
+bool BulletClass::IsHoming() const
+{
+	return Type->ROT > 0; // +0xAC, +0x2DC
 }

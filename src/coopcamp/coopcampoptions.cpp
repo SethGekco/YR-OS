@@ -11,6 +11,7 @@
 #include "platform/com.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/globalpackettype.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -117,6 +118,34 @@ void CoopCampaignDialog::Send_Options()
 			ipx.Send_Named_Message(&packet, sizeof(packet), 1, node->Name); // 0x541260; the node's name is its first field
 			ipx.Service(); // 0x541820
 		}
+	}
+}
+
+// gamemd 0x46D810 CoopCampaignDialog::Send_Player_Options() (?)
+void CoopCampaignDialog::Send_Player_Options()
+{
+	SessionClass & session = SessionClass::Instance;
+	PlayerOptionsPacket packet; // the executable's stack; zeros here
+	packet.Command = 0x33;
+	std::strcpy(packet.Name, session.Handle); // 0xA8B380, unbounded (in line)
+	bool read = true; // the executable reads the first node unchecked
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopPlayerOptionsNoNode: the executable reads the lobby's
+		// first node through an empty list (a fault); this leaves the
+		// three choices 0 without one.
+		read = NodeNameType::Array.Count > 0;
+	}
+	if (read) {
+		NodeNameType * const first = NodeNameType::Array.Items[0]; // 0xA8DA78, read unchecked
+		packet.Start = first->GetStartPoint(); // 0x696F50; +0x2F
+		packet.Country = first->GetCountry();  // 0x696F10; +0x33
+		packet.Color = first->GetColor();      // 0x696F20; +0x37
+	}
+	NodeNameType * const host = session.PlayerRowNodes[0]; // 0xA8DA90
+	if (host != nullptr) {
+		IPXManagerClass & ipx = IPXManagerClass::Instance; // 0xA8E9C0
+		ipx.Send_Named_Message(&packet, sizeof(packet), 1, host->Name); // 0x541260; the node's name is its first field
+		ipx.Service(); // 0x541820
 	}
 }
 

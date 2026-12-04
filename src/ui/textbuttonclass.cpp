@@ -8,10 +8,12 @@
 #include "lighting/lightconvertclass.h"
 #include "graphics/surface.h"
 
+// gamemd 0x71FFB0 TextButtonClass::TextButtonClass()
 TextButtonClass::TextButtonClass() : ToggleClass(0, 0, 0, 0, 0)
 {
 }
 
+// gamemd 0x71FF20 TextButtonClass::TextButtonClass(unsigned, WideChar const *, unsigned, int, int, int, int, bool, bool)
 TextButtonClass::TextButtonClass(unsigned id, WideChar const * text, unsigned style, int x, int y, int width,
 	int height, bool outlined, bool bare)
 	: ToggleClass(id, x, y, width, height), Outlined(outlined), Bare(bare), Text(text), Style(style)

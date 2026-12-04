@@ -389,7 +389,7 @@ int MapSelectData::Index_Of(MapStage * stage) const
 	return Stages.FindItemIndex(stage); // slot 4
 }
 
-// (0x5CF840 is not in the ledger's index: converted without a marker.)
+// gamemd 0x5CF840 MapSelectData::Find_Sound(Wstring const &) const (?)
 MSSfxEntry * MapSelectData::Find_Sound(Wstring const & name) const
 {
 	if (!Audio::HasDevice()) { // 0x407000

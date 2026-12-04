@@ -286,14 +286,14 @@ int VQAClass::Play(int end, bool cannotSkip)
 		if (colorMode == 1) {
 			VQA::BuildColorTable(PixelFormat); // 0x748220
 			if (Option(11)) { // 0x75A810
-				VQA::SetDrawers(Handle, &VQA::DrawBlocks4x4TableInterlaced, &VQA::Drawer748750); // 0x7C3230
+				VQA::SetDrawers(Handle, &VQA::DrawBlocks4x4TableInterlaced, &VQA::DrawRuns4x4TableInterlaced); // 0x7C3230
 			} else {
-				VQA::SetDrawers(Handle, &VQA::DrawBlocks4x4Table, &VQA::Drawer7483B0);
+				VQA::SetDrawers(Handle, &VQA::DrawBlocks4x4Table, &VQA::DrawRuns4x4Table);
 			}
 		} else if (colorMode == 4) {
 			VQA::BuildColorTable(PixelFormat);
 			if (Option(11)) {
-				VQA::SetDrawers(Handle, &VQA::DrawWords4x4Interlaced, &VQA::Drawer748C30);
+				VQA::SetDrawers(Handle, &VQA::DrawWords4x4Interlaced, &VQA::DrawCodes4x4Interlaced);
 			}
 		}
 	}
@@ -358,7 +358,7 @@ bool VQAClass::AdvanceFrame(char * done)
 			if (colorMode == 1 || colorMode == 4) {
 				VQA::BuildColorTable(PixelFormat); // 0x748220
 				if (colorMode == 1) {
-					VQA::SetDrawers(Handle, &VQA::DrawBlocks4x4Table, &VQA::Drawer7483B0); // 0x7C3230
+					VQA::SetDrawers(Handle, &VQA::DrawBlocks4x4Table, &VQA::DrawRuns4x4Table); // 0x7C3230
 				}
 			}
 		}
@@ -574,6 +574,7 @@ int VQAClass::MixStream(VQAHandle * handle, int command, void * buffer, int size
 	return static_cast<VQAClass *>(handle->Config.UserData)->MixHandler(command, buffer, size); // +0xAC
 }
 
+// gamemd 0x75A2F0 VQAClass::Memory(VQAHandle *, int, void *, int) (?)
 void * VQAClass::Memory(VQAHandle * handle, int command, void * block, int size)
 {
 	(void)handle;
@@ -640,6 +641,7 @@ void VQAClass::SetOption(int option)
 	Options[option >> 3] |= static_cast<unsigned char>(1u << (option & 7));
 }
 
+// gamemd 0x75A7F0 VQAClass::ClearOption(int) (?)
 void VQAClass::ClearOption(int option)
 {
 	Options[option >> 3] &= static_cast<unsigned char>(~(1u << (option & 7)));
@@ -649,4 +651,102 @@ void VQAClass::ClearOption(int option)
 bool VQAClass::Option(int option)
 {
 	return (Options[option >> 3] & (1u << (option & 7))) != 0;
+}
+
+// gamemd 0x759200 VQAClass::PumpMessage() (?)
+bool VQAClass::PumpMessage()
+{
+	++MessagePumpCount; // 0xAA0430
+	Platform::Message message{}; // 0x1C bytes on the stack
+	if (Peek_Message(&message, nullptr, 0, 0, 0) == 0) { // 0x53E770; PM_NOREMOVE
+		return true;
+	}
+	if (Get_Message(&message, nullptr, 0, 0) == 0) { // 0x53E730
+		return false;
+	}
+	Platform_TranslateMessage(&message); // 0x7E14BC
+	Platform_DispatchMessage(&message);  // 0x7E14C0
+	return true;
+}
+
+// gamemd 0x759670 VQAClass::BufferHandler(int, void *, int) (?)
+int VQAClass::BufferHandler(int command, void * buffer, int size)
+{
+	switch (command) { // the table at 0x75973C
+	case 1:
+	case 2:
+	case 3:
+	case 4:
+		return 0;
+	case 5: {
+		unsigned const count = static_cast<unsigned>(size);
+		if (StreamRead + count > StreamSize) { // +0x538, +0x530; unsigned (ja)
+			return 1;
+		}
+		std::memcpy(buffer, StreamBuffer + StreamRead, count); // +0x53C; rep movsd, rep movsb
+		StreamRead += count;
+		return 0;
+	}
+	case 7:
+		switch (static_cast<int>(reinterpret_cast<std::intptr_t>(buffer))) {
+		case 0:
+			StreamRead = static_cast<unsigned>(size);
+			return 0;
+		case 1:
+			StreamRead += static_cast<unsigned>(size);
+			return 0;
+		case 2:
+			StreamRead = StreamSize - static_cast<unsigned>(size) - 1;
+			return 0;
+		default:
+			return 1;
+		}
+	default: // 6 and anything outside 1 .. 7
+		return 1;
+	}
+}
+
+// gamemd 0x759790 VQAClass::ApplyPalette() (?)
+void VQAClass::ApplyPalette()
+{
+	Set_Palette(*reinterpret_cast<BytePalette const *>(Palette)); // +0x204; 0x4A4780
+}
+
+// gamemd 0x759810 VQAClass::GetVersion() const (?)
+int VQAClass::GetVersion() const
+{
+	if (Handle == nullptr) { // +0x200
+		return -1;
+	}
+	return Handle->Version; // +0x00, zero-extended
+}
+
+// gamemd 0x759F90 VQAClass::LockBuffer() (?)
+void * VQAClass::LockBuffer()
+{
+	return Lock(); // +0x540
+}
+
+// gamemd 0x759FA0 VQAClass::UnlockBuffer() (?)
+void VQAClass::UnlockBuffer()
+{
+	Unlock(); // +0x544
+}
+
+// gamemd 0x75A2D0 VQAClass::BufferStream(VQAHandle *, int, void *, int) (?)
+int VQAClass::BufferStream(VQAHandle * handle, int command, void * buffer, int size)
+{
+	return static_cast<VQAClass *>(handle->Config.UserData)->BufferHandler(command, buffer, size); // +0xAC; 0x759670
+}
+
+// gamemd 0x75A830 VQAClass::ToggleOption(int) (?)
+bool VQAClass::ToggleOption(int option)
+{
+	unsigned char const bit = static_cast<unsigned char>(1u << (option & 7));
+	if ((Options[option >> 3] & bit) != 0) { // 0xB45BA8
+		Options[option >> 3] = static_cast<unsigned char>(Options[option >> 3] & ~bit);
+		return false;
+	}
+	Options[option >> 3] = static_cast<unsigned char>(Options[option >> 3] | bit);
+	return true;
 }

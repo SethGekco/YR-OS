@@ -22,6 +22,7 @@
 #include <vector>
 
 // gamemd 0x40D190 MouseClass::Instance initializer (?)
+// gamemd 0x40D1B0 MouseClass::Instance exit routine (?)
 // The one map object and every layer's view of it (map/mouseclass.h). The
 // initializer runs the constructor (0x5BDA40) on 0x87F7E8 and registers
 // its exit routine (0x40D1B0, the destructor's body on the object) with

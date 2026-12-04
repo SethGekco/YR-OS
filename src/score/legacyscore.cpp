@@ -235,6 +235,7 @@ void LegacyScoreClass::Blink_Cursor(int x, int y)
 	// A static timer (guard bit 0 of 0xB054F0, its exit routine 0x690150 a
 	// bare return): started on the system clock with no time left, the
 	// clock word (0xB0552C) not written.
+	// gamemd 0x690150 LegacyScoreClass::Blink_Cursor timer exit routine (?)
 	static CDTimerClass timer{static_cast<int>(SystemTimer::GetTime()), 0, 0}; // 0xB05528; 0x6C8C40
 	int const line = y + 0xE;
 	if (x != LastCursorX) {

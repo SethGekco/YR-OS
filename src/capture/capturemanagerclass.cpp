@@ -3,6 +3,7 @@
 #include "runtime/crc.h"
 
 // gamemd 0x471750 CaptureManagerClass::Array initializer (?)
+// gamemd 0x471790 CaptureManagerClass::Array exit routine (?)
 DynamicVectorClass<CaptureManagerClass *> CaptureManagerClass::Array;
 
 // gamemd 0x4717D0 CaptureManagerClass::CaptureManagerClass(TechnoClass*, int, bool)
@@ -40,6 +41,12 @@ bool CaptureManagerClass::IsControllingSomething() const
 int CaptureManagerClass::GetControlledCount() const
 {
 	return ControlNodes.Count;
+}
+
+// gamemd 0x4722E0 CaptureManagerClass::IsSingleControl() const (?)
+bool CaptureManagerClass::IsSingleControl() const
+{
+	return MaxControlNodes == 1; // +0x3C
 }
 
 // gamemd 0x4722F0 CaptureManagerClass::GetOriginalOwner(TechnoClass *) const

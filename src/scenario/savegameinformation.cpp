@@ -46,6 +46,7 @@ void SavegameInformation::SetVersion(int version)
 	Version = version;
 }
 
+// gamemd 0x681070 SavegameInformation::GetVersion() (?)
 int SavegameInformation::GetVersion() const
 {
 	return Version;
@@ -115,23 +116,27 @@ int SavegameInformation::GetScenarioNumber() const
 
 // The narrow texts: strncpy (0x7C91D0), the last character cleared first.
 
+// gamemd 0x681150 SavegameInformation::SetUnknown190(char const *) (?)
 void SavegameInformation::SetUnknown190(char const * text)
 {
 	unknown_190[0x103] = 0; // +0x293
 	std::strncpy(unknown_190, text, 0x103);
 }
 
+// gamemd 0x681180 SavegameInformation::GetUnknown190() (?)
 char const * SavegameInformation::GetUnknown190() const
 {
 	return unknown_190;
 }
 
+// gamemd 0x681190 SavegameInformation::SetPlayerName(char const *) (?)
 void SavegameInformation::SetPlayerName(char const * text)
 {
 	PlayerName[0x3F] = 0; // +0x2D3
 	std::strncpy(PlayerName, text, 0x3F);
 }
 
+// gamemd 0x6811B0 SavegameInformation::GetPlayerName() (?)
 char const * SavegameInformation::GetPlayerName() const
 {
 	return PlayerName;
@@ -144,6 +149,7 @@ void SavegameInformation::SetExecutableName(char const * text)
 	std::strncpy(ExecutableName, text, 0x103);
 }
 
+// gamemd 0x6811F0 SavegameInformation::GetExecutableName() (?)
 char const * SavegameInformation::GetExecutableName() const
 {
 	return ExecutableName;
@@ -156,6 +162,7 @@ void SavegameInformation::SetStartTime(unsigned const * time)
 	StartTime[1] = time[1];
 }
 
+// gamemd 0x681220 SavegameInformation::GetStartTime(FILETIME *) (?)
 void SavegameInformation::GetStartTime(unsigned * time) const
 {
 	time[0] = StartTime[0];
@@ -169,6 +176,7 @@ void SavegameInformation::SetPlayTime(unsigned const * time)
 	PlayTime[1] = time[1];
 }
 
+// gamemd 0x681260 SavegameInformation::GetPlayTime(FILETIME *) (?)
 void SavegameInformation::GetPlayTime(unsigned * time) const
 {
 	time[0] = PlayTime[0];
@@ -182,6 +190,7 @@ void SavegameInformation::SetLastSaveTime(unsigned const * time)
 	LastSaveTime[1] = time[1];
 }
 
+// gamemd 0x6812A0 SavegameInformation::GetLastSaveTime(FILETIME *) (?)
 void SavegameInformation::GetLastSaveTime(unsigned * time) const
 {
 	time[0] = LastSaveTime[0];

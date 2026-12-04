@@ -110,6 +110,10 @@ public:
 	// behavior.
 	void FadeOut();
 
+	// (?) As FadeOut toward the full level, 0x4000. Nothing calls it
+	// (0x4080B0, before FadeOut). Named by behavior.
+	void FadeIn();
+
 	// (?) Waits for a fade: while the stream plays (flag 1) and the
 	// channel's level has not reached its target, the game is serviced
 	// (Game::CallBack), for at most the level's Duration in ticks of the
@@ -132,6 +136,14 @@ public:
 	// rest is zero-filled) and ends the buffer's last byte with NUL. Named
 	// by behavior.
 	void SetName(char const * name);
+
+	// (?) Name (+0xA4), SetName's copy. Nothing calls it (0x4080A0, right
+	// after SetName). Named by behavior.
+	char * GetName();
+
+	// (?) Busy one more (Halt and PlayWAV then do nothing). Nothing calls
+	// it (0x407F80, after Halt). Named by behavior.
+	void AddBusy();
 
 	// (?) The 64-bit number at +0x20. Named by behavior.
 	long long GetValue20() const;

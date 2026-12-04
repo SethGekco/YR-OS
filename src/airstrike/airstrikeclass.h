@@ -35,6 +35,12 @@ public:
 	// Takes the air strike out of Array.
 	~AirstrikeClass() override;
 
+	// (?) What the executable's no-init constructor (0x41D490) does:
+	// AbstractClass's (0x4101C0), which sets the vtables only, then the four
+	// vtable words: nothing.
+	// The C++ object is made by its own constructor first.
+	void ConstructNoInit();
+
 	// Slot 3 (+0x0C), IPersist.
 	long GetClassID(ClassID * id) const override;
 
@@ -121,6 +127,15 @@ public:
 	// down the list) and off this air strike; when the flight is empty the
 	// air strike is over (TeamDissolveFrame is now).
 	void RemoveMember(FootClass * member);
+
+	// (?) One more of the flight counted (unknown_34); when the count
+	// reaches EliteAirstrikeTeamTypeIndex, unknown_bool_3D is cleared. No
+	// caller in the executable.
+	void CountMember();
+
+	// (?) TeamDissolveFrame set to the current frame, IsOnMission and
+	// unknown_bool_3D cleared. No caller in the executable.
+	void Dissolve();
 
 	int AirstrikeTeam = 0;                   // +0x24  the type's AirstrikeTeam=
 	int EliteAirstrikeTeam = 0;              // +0x28

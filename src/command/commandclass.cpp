@@ -3,8 +3,10 @@
 // CommandClass's own slots (vtable 0x7EBE3C). See command/commandclass.h.
 
 // gamemd 0x40BDD0 CommandClass::Array initializer (?)
+// gamemd 0x40BE10 CommandClass::Array exit routine (?)
 DynamicVectorClass<CommandClass *> CommandClass::Array;  // 0x87F658
 // gamemd 0x40BD70 CommandClass::Hotkeys initializer (?)
+// gamemd 0x40BDA0 CommandClass::Hotkeys exit routine (?)
 IndexClass<CommandClass *> CommandClass::Hotkeys;        // 0x87F680
 
 // gamemd 0x535D00 CommandClass::~CommandClass()

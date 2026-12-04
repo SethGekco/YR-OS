@@ -200,6 +200,15 @@ void BulletTypeClass::PointerExpired(AbstractClass * object, bool removed)
 	}
 }
 
+// gamemd 0x46C4D0 BulletTypeClass::NameOf(int) (?)
+char const * BulletTypeClass::NameOf(int index)
+{
+	if (static_cast<unsigned>(index) >= static_cast<unsigned>(Array.Count)) { // 0xA83C90
+		return nullptr;
+	}
+	return Array.Items[index]->ID; // 0xA83C84; +0x24
+}
+
 // gamemd 0x46C4F0 BulletTypeClass::vt_entry_6C(CoordStruct *, CoordStruct *) const
 CoordStruct * BulletTypeClass::vt_entry_6C(CoordStruct * dest, CoordStruct * source) const
 {
@@ -237,6 +246,14 @@ void BulletTypeClass::SetScaledSpawnDelay(int delay)
 	ScaledSpawnDelay = delay;
 }
 
+// gamemd 0x46BDE0 BulletTypeClass::BulletTypeClass(noinit_t) (?)
+void BulletTypeClass::ConstructNoInit()
+{
+	ObjectTypeClass::ConstructNoInit(); // 0x5F7320
+	// The four vtable words (0x7E4948 ..) have no counterpart here.
+}
+
+// gamemd 0x46BE10 BulletTypeClass::~BulletTypeClass()
 // gamemd 0x46C890 BulletTypeClass::~BulletTypeClass() (deleting)
 BulletTypeClass::~BulletTypeClass()
 {

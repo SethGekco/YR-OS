@@ -62,6 +62,11 @@ public:
 	// gamemd 0x4272A0 AnimFile::~AnimFile() (deleting)
 	~AnimFile() override;
 
+	// (?) Where page 0 starts in the file: 0xB00. Nothing calls it
+	// (0x426740, between the destructor and Open; ECX not read). Named by
+	// behavior.
+	static int FirstPage();
+
 	// Slot 1 (+0x04): reads `file`, opening it for Read when it is not
 	// open (and then closing it in Close); Load's answer. A null file
 	// answers false.

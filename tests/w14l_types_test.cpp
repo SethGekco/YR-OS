@@ -1,8 +1,10 @@
 // VERIFIES 0x427530
 // VERIFIES 0x428B80
 // VERIFIES 0x428EA0
+// VERIFIES 0x427880 (AnimTypeClass::~AnimTypeClass, the plain destructor: the same body)
 // VERIFIES 0x428970
 // VERIFIES 0x46C890
+// VERIFIES 0x46BE10 (BulletTypeClass::~BulletTypeClass, the plain destructor: the same body)
 // The animation type's INI constructor, FindOrAllocate, destructor and Save,
 // and the projectile type's destructor (wave 14b, lower range).
 //

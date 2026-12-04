@@ -31,3 +31,7 @@
 // (0x72EAD0 OwnerDraw::DrawScoreFrame and 0x687CE0 ScenarioClass::
 // Write_Scenario_INI, opened in wave 23b, were closed in the same wave:
 // ui/ownerdrawframe.cpp and scenario/writescenario.cpp.)
+
+// (0x631FC0 PKey::EncodeModulus and 0x631FE0 PKey::EncodeExponent, opened
+// in wave 25b for INIClass::PutPKey, were closed in the same wave:
+// runtime/pkey.cpp.)

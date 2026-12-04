@@ -24,6 +24,7 @@ struct Corner
 // first call under bit 1 of a guard byte with its destructor registered
 // through atexit (0x7C978A); constant here.
 // Draw_NonMagnetic's: 0xB45DA8 (guard 0xB45DA0, destructor 0x762060).
+// gamemd 0x762060 WaveClass::Draw_NonMagnetic NonMagneticCorners exit routine (?)
 constexpr Corner NonMagneticCorners[4][4] = {
 	{{-30.0f, -100.0f, 0.0f}, {-30.0f, 100.0f, 0.0f}, {30.0f, -100.0f, 0.0f}, {30.0f, 100.0f, 0.0f}},
 	{{-34.0f, -44.0f, 0.0f}, {-34.0f, 44.0f, 0.0f}, {34.0f, -44.0f, 0.0f}, {34.0f, 44.0f, 0.0f}},
@@ -32,6 +33,7 @@ constexpr Corner NonMagneticCorners[4][4] = {
 };
 // Draw_Magnetic's: 0xB45CA0 (guard 0xB45D88, destructor 0x762AE0). The
 // same but for the magnetron, whose corners are all on the ends (X 0).
+// gamemd 0x762AE0 WaveClass::Draw_Magnetic MagneticCorners exit routine (?)
 constexpr Corner MagneticCorners[4][4] = {
 	{{-30.0f, -100.0f, 0.0f}, {-30.0f, 100.0f, 0.0f}, {30.0f, -100.0f, 0.0f}, {30.0f, 100.0f, 0.0f}},
 	{{-34.0f, -44.0f, 0.0f}, {-34.0f, 44.0f, 0.0f}, {34.0f, -44.0f, 0.0f}, {34.0f, 44.0f, 0.0f}},

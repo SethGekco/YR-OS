@@ -110,6 +110,10 @@ public:
 	// vector takes it).
 	void Destroy();
 
+	// (?) Whether Destroy marked it (Destroyed). No caller. Named by
+	// behavior.
+	bool IsDestroyed() const;
+
 	// `event` happened to the object or cell carrying this tag (YRpp's
 	// name and arguments: `object` the tagged object or null, `cell` the
 	// tagged cell or the zero cell, `forceFire` passes for "every event

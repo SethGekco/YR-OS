@@ -2,7 +2,8 @@
 
 // The ore a harvester or refinery holds: one float per Tiberium type (the
 // game has four). Names from YRpp's AbstractClass.h (struct StorageClass).
-// Converted from gamemd 0x6C9600 / 0x6C9650 / 0x6C9680 / 0x6C9690 / 0x6C96B0.
+// Converted from gamemd 0x6C9600 / 0x6C9650 / 0x6C9680 / 0x6C9690 / 0x6C96B0
+// and the members after them.
 //
 // Float policy: the original runs these on the x87 with the game's
 // truncating rounding mode; the C++ uses the host's. Results differ only in
@@ -51,6 +52,17 @@ struct StorageClass
 	// `result`. Named by behavior; HouseClass::RegisterLoss takes a lost
 	// object's ore off the house's with it.
 	StorageClass * Subtract(StorageClass * result, StorageClass const * other);
+
+	// (?) This storage plus `other`, amount by amount, written to `result`
+	// (the copy the executable returns by value); this storage is left as
+	// it is. Returns `result`. No caller in the executable. Named by
+	// behavior (Add without the store).
+	StorageClass * Sum(StorageClass * result, StorageClass const * other) const;
+
+	// (?) This storage less `other`, amount by amount (nothing clamped),
+	// written to `result`; this storage is left as it is. Returns
+	// `result`. No caller in the executable. Named by behavior.
+	StorageClass * Difference(StorageClass * result, StorageClass const * other) const;
 
 	float Tiberiums[TiberiumCount];  // +0x00 YRpp: Tiberium1 .. Tiberium4
 };

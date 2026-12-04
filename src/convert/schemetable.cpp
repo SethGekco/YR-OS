@@ -91,6 +91,7 @@ DynamicVectorClass<HSVColor> * NewPaletteColorList(int capacity, HSVColor * item
 	return list;
 }
 
+// gamemd 0x626660 SchemeNameHash(HashString const &) (?)
 unsigned SchemeNameHash(HashString const & key)
 {
 	int hash = 0;
@@ -264,6 +265,80 @@ void PaletteSchemeTable::Destroy()
 		table->~PaletteSchemeTable(); // 0x6272A0
 		::operator delete(table);     // 0x7C8B3D
 		Instance = nullptr;
+	}
+}
+
+// gamemd 0x627020 PaletteSchemeTable::Make() (?)
+// (?) no caller in the executable.
+void PaletteSchemeTable::Make()
+{
+	if (Instance == nullptr) {
+		// operator new(0x10) and the constructor (0x627170) inlined; null
+		// when the block cannot be had.
+		Instance = new (std::nothrow) PaletteSchemeTable();
+	}
+}
+
+// gamemd 0x6274F0 PaletteSchemeTable::Find_Schemes(char const *) const (?)
+// (?) no caller in the executable.
+DynamicVectorClass<ColorScheme *> * PaletteSchemeTable::Find_Schemes(char const * name) const
+{
+	HashString const key(name); // 0x4F4C30
+	SchemeNode ** const value = FindSchemeNode(Palettes, key); // +0x0C, 0x628110 in line
+	if (value == nullptr) {
+		return nullptr;
+	}
+	return (*value)->Schemes; // +0x100
+}
+
+// gamemd 0x6278C0 PaletteSchemeTable::Add_Palette(char const *) (?)
+// (?) no caller in the executable.
+void PaletteSchemeTable::Add_Palette(char const * name)
+{
+	DynamicVectorClass<ColorScheme *> * const schemes = MakeSchemes(name); // 0x627590
+	// operator new(0x104), null when the block cannot be had; the name
+	// with strcpy (unbounded, as SchemeNode's constructor 0x626250 copies
+	// it) and the schemes.
+	SchemeNode * const node = new (std::nothrow) SchemeNode(name, schemes);
+	HashString const key(name); // 0x4F4C30
+	if (FindSchemeNode(Palettes, key) != nullptr) { // in line
+		return; // the node and its schemes are kept nowhere
+	}
+	SchemeBucket * const bucket = BucketOf(Palettes, key);
+	if (bucket != nullptr) {
+		SchemeEntry entry;
+		ConstructSchemeEntry(entry, key, node); // the key copied (0x4F4C70)
+		bucket->AddItem(entry);                 // in line, the key by 0x4F4CB0
+	}
+}
+
+// gamemd 0x627A10 PaletteSchemeTable::Remake_Schemes(char const *) (?)
+// (?) no caller in the executable.
+void PaletteSchemeTable::Remake_Schemes(char const * name)
+{
+	HashString const key(name); // 0x4F4C30
+	SchemeNode ** const value = FindSchemeNode(Palettes, key); // +0x0C, in line
+	// FIX SchemeRemakeMissing: the executable reads the node through the
+	// null a name not in the table gives (a crash); this makes nothing.
+	if (Fixes::Enabled && value == nullptr) {
+		return;
+	}
+	SchemeNode * const node = *value;
+	DynamicVectorClass<ColorScheme *> * const schemes = MakeSchemes(name); // 0x627590
+	node->SetSchemes(schemes); // DeleteSchemes in line, then the new list
+}
+
+// gamemd 0x627B20 PaletteSchemeTable::Set_Theater(int) (?)
+// (?) no caller in the executable.
+void PaletteSchemeTable::Set_Theater(int theater)
+{
+	Theater = theater; // +0x00
+	HashIterator it;
+	for (SchemeEntry * entry = NextSchemeEntry(Palettes, &it); entry != nullptr;
+		 entry = NextSchemeEntry(Palettes, &it)) { // the walk in line
+		// The entry's own key is looked up again (always found) and its
+		// node remade as Remake_Schemes does, in line.
+		Remake_Schemes(entry->Key.Text);
 	}
 }
 

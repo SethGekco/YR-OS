@@ -273,6 +273,95 @@ bool BitFont::SetField41(bool value)
 	return old;
 }
 
+// gamemd 0x433C80 BitFont::SetDefaultColor2(unsigned short) (?)
+unsigned short BitFont::SetDefaultColor2(unsigned short color)
+{
+	DefaultColor2 = color; // +0x26
+	return Color;          // +0x24; quirk: not the old DefaultColor2
+}
+
+// gamemd 0x433CE0 BitFont::SetBool40(bool) (?)
+bool BitFont::SetBool40(bool value)
+{
+	bool const old = Bool_40; // +0x40
+	Bool_40 = value;
+	return old;
+}
+
+// gamemd 0x434100 BitFont::SetTabWidth(int) (?)
+int BitFont::SetTabWidth(int width)
+{
+	int const old = TabWidth; // +0x28
+	TabWidth = width;
+	return old;
+}
+
+// gamemd 0x434790 BitFont::ToggleColor(unsigned short *) (?)
+unsigned char * BitFont::ToggleColor(unsigned short * color) const
+{
+	if (color != nullptr) {
+		*color ^= 0x5555;
+	}
+	return DefaultGlyph; // +0x08
+}
+
+// gamemd 0x4347B0 BitFont::WidenSpace() (?)
+void BitFont::WidenSpace()
+{
+	if (InternalPTR == nullptr) {
+		return;
+	}
+	++LineHeight; // +0x1C
+	unsigned char * const space = GetCharacterBitmap(u' '); // 0x4346C0 in line
+	if constexpr (Fixes::Enabled) {
+		// FIX BitFontWidenNoSpace: without a glyph for the space the
+		// executable increments the byte at address 0 (a fault); this
+		// leaves the glyphs alone.
+		if (space == nullptr) {
+			return;
+		}
+	}
+	++*space;
+}
+
+// gamemd 0x4347E0 BitFont::SetWideSpace() (?)
+void BitFont::SetWideSpace()
+{
+	InternalData const * const data = InternalPTR;
+	if (data == nullptr) {
+		return;
+	}
+	++LineHeight; // +0x1C
+	unsigned char const * const space = GetCharacterBitmap(u' ');   // 0x4346C0 in line
+	unsigned char * const wide = GetCharacterBitmap(0x3000);         // the ideographic space
+	if (wide == nullptr) {
+		return;
+	}
+	if (space != nullptr) {
+		*wide = static_cast<unsigned char>(*space << 1);
+	} else {
+		*wide = static_cast<unsigned char>(data->FontWidth); // +0x00, its low byte
+	}
+}
+
+// gamemd 0x4349F0 BitFont::SetDefaults() (?)
+void BitFont::SetDefaults()
+{
+	InternalPTR = nullptr;  // +0x04
+	field_20 = 0;           // +0x20
+	pGraphBuffer = nullptr; // +0x0C
+	DefaultGlyph = nullptr; // +0x08
+	Color = 0x7FFF;         // +0x24
+	DefaultColor2 = 0x3555; // +0x26
+	TabWidth = 0x40;        // +0x28
+	Bool_40 = true;         // +0x40
+	field_41 = true;        // +0x41
+	GlyphRowBytes = 1;      // +0x18
+	LineHeight = 1;         // +0x1C
+	Bounds = LTRBStruct{0, 0, 0, 0}; // SetRect (0x7E14B4)
+	CharSpacing = 1;        // +0x2C
+}
+
 #include "color/colorstruct.h"
 #include "drawing/drawing.h"
 
@@ -490,7 +579,9 @@ void BitText::Construct()
 }
 
 // gamemd 0x435560 BitText::~BitText() (deleting)
-// (?) no caller in the executable; slot 0 of the vtable 0x7E3A80.
+// gamemd 0x434B10 BitText::~BitText() (?)
+// (?) no caller in the executable; slot 0 of the vtable 0x7E3A80. The
+// plain destructor 0x434B10 (nothing calls it either) is Destroy(0).
 BitText * BitText::Destroy(unsigned flags)
 {
 	// The store of the vtable (0x7E3A80) has no counterpart here.
@@ -517,6 +608,45 @@ int BitText::Print(BitFont * font, Surface * surface, WideChar const * text, int
 	font->SetField20(x);
 	int const end = font->PrintFaded(text, x, y, maxChars, fade);
 	font->UnLock(surface);
+	return end;
+}
+
+// gamemd 0x434B40 BitText::PrintChar(BitFont *, Surface *, wchar_t, int, int) (?)
+int BitText::PrintChar(BitFont * font, Surface * surface, WideChar character, int x, int y)
+{
+	if (font == nullptr) {
+		return x;
+	}
+	font->Lock(surface);                          // 0x4348F0
+	font->SetField20(x);                          // 0x434110
+	int const end = font->Blit(character, x, y, -1); // 0x434120
+	font->UnLock(surface);                        // 0x434990
+	return end;
+}
+
+// gamemd 0x434BF0 BitText::PrintBold(BitFont *, Surface *, wchar_t const *, int, int, int) (?)
+int BitText::PrintBold(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int maxChars)
+{
+	if (font == nullptr) {
+		return 0;
+	}
+	if (!font->Bool_40) {
+		font->Lock(surface);
+		font->SetField20(x);
+		int const end = font->PrintFaded(text, x, y, maxChars, 0); // 0x434500
+		font->UnLock(surface);
+		return end;
+	}
+	font->CharSpacing = 2; // +0x2C
+	font->Lock(surface);
+	font->SetField20(x);
+	font->PrintFaded(text, x, y, maxChars, 0);
+	font->UnLock(surface);
+	font->Lock(surface);
+	font->SetField20(x + 1);
+	int const end = font->PrintFaded(text, x + 1, y, maxChars, 0);
+	font->UnLock(surface);
+	font->CharSpacing = 1; // not what it held
 	return end;
 }
 
@@ -690,6 +820,67 @@ bool BitText::DrawText(BitFont * font, Surface * surface, WideChar const * text,
 	flush(at);
 	font->UnLock(surface); // 0x434990
 	return true;
+}
+
+// gamemd 0x4353F0 BitText::DrawTextBold(BitFont *, Surface *, wchar_t const *, int, int, int, int, char, int, int) (?)
+bool BitText::DrawTextBold(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int width,
+	int height, char flags, int maxChars, int fade)
+{
+	if (font == nullptr) {
+		return false;
+	}
+	font->SetField20(x); // 0x434110
+	if (!font->Bool_40) {
+		return DrawText(font, surface, text, x, y, width, height, flags, maxChars, fade); // 0x434CD0
+	}
+	font->CharSpacing = 2; // +0x2C
+	DrawText(font, surface, text, x, y, width, height, flags, maxChars, fade);
+	bool const drawn = DrawText(font, surface, text, x + 1, y, width, height, flags, maxChars, fade);
+	font->CharSpacing = 1; // not what it held
+	return drawn;
+}
+
+// (0x435340; no function of the ledger, from the disassembly.)
+bool BitText::DrawTextShadowed(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int width,
+	int height, char flags, int maxChars, int fade)
+{
+	if (font == nullptr) {
+		return false;
+	}
+	font->SetField20(x);                                           // 0x434110
+	unsigned short const color = font->SetColor(font->DefaultColor2); // 0x433C70; +0x26
+	DrawText(font, surface, text, x + 1, y + 1, width, height, flags, maxChars, fade); // 0x434CD0
+	font->SetColor(color);
+	return DrawText(font, surface, text, x, y, width, height, flags, maxChars, fade);
+}
+
+// gamemd 0x4354D0 BitText::MakeFont() (?)
+void BitText::MakeFont()
+{
+	BitFont::Instance = new BitFont("GAME.FNT"); // 0x7C8E17 (0x44 bytes), 0x433880; 0x818B98; 0x89C4D0
+}
+
+// gamemd 0x435500 BitText::FreeFont() (?)
+void BitText::FreeFont()
+{
+	BitFont * const font = BitFont::Instance; // 0x89C4D0
+	if (font != nullptr) {
+		delete font; // slot 0 with 1
+	}
+	if (BitFont::Instance == font) {
+		BitFont::Instance = nullptr;
+	}
+}
+
+// gamemd 0x435530 BitText::FreeFont(BitFont *) (?)
+void BitText::FreeFont(BitFont * font)
+{
+	if (font != nullptr) {
+		delete font; // slot 0 with 1
+	}
+	if (BitFont::Instance == font) {
+		BitFont::Instance = nullptr;
+	}
 }
 
 #include <cstdlib>
@@ -889,8 +1080,9 @@ bool BitFont::GetSpacedTextDimension(WideChar const * text, int * width, int * h
 }
 
 // gamemd 0x433940 BitFont::~BitFont()
-// The deleting form (0x434A40, the vtable's one slot; not in the ledger)
-// is the same body and then frees the object, as `delete` does here.
+// gamemd 0x434A40 BitFont::~BitFont() (deleting)
+// The deleting form (0x434A40, the vtable's one slot) is the same body and
+// then frees the object, as `delete` does here.
 BitFont::~BitFont()
 {
 	if (DefaultGlyph != nullptr) { // +0x08
@@ -912,24 +1104,10 @@ BitFont::~BitFont()
 // gamemd 0x433880 BitFont::BitFont(const char*)
 BitFont::BitFont(char const * fileName)
 {
-	// The defaults (stored twice when there is no data); the vtable
-	// 0x7E3A78 has the deleting destructor alone.
-	auto defaults = [this] {
-		InternalPTR = nullptr;  // +0x04
-		Color = 0x7FFF;         // +0x24
-		DefaultColor2 = 0x3555; // +0x26
-		TabWidth = 0x40;        // +0x28
-		Bool_40 = true;         // +0x40
-		field_41 = true;        // +0x41
-		GlyphRowBytes = 1;      // +0x18
-		LineHeight = 1;         // +0x1C
-		field_20 = 0;           // +0x20
-		pGraphBuffer = nullptr; // +0x0C
-		DefaultGlyph = nullptr; // +0x08
-		Bounds = LTRBStruct{0, 0, 0, 0}; // SetRect (0x7E14B4)
-		CharSpacing = 1;        // +0x2C
-	};
-	defaults();
+	// The defaults (stored twice when there is no data; the executable
+	// has SetDefaults 0x4349F0 in line); the vtable 0x7E3A78 has the
+	// deleting destructor alone.
+	SetDefaults();
 	InternalData * const data = LoadInternalData(fileName); // 0x433990
 	InternalPTR = data;
 	if (data != nullptr) {
@@ -938,5 +1116,5 @@ BitFont::BitFont(char const * fileName)
 		MakeDefaultGlyph();           // 0x434700
 		return;
 	}
-	defaults();
+	SetDefaults();
 }

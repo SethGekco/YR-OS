@@ -15,57 +15,24 @@ class WideWstring;
 
 namespace Seam {
 
-// (?) NetShare's message box (0x5E2CD0, 364 bytes, a __fastcall: `text`
-// in ECX, `kind` in EDX): the template opened with `text` in its control
-// 0x5B0 and run modally (0x7759E0) with `service` called while it waits;
-// its answer. WOL::Start_Game_Now calls it with kind 0 and the online
-// pump's thunk (0x77D710). Not a seam any more: the wave 22a lobby pass
-// converted it (NetShare::Message_Box, lobby/lobby.h), which this
-// forwards to. Named by behavior.
-int NetShare_Message_Box(WideChar const * text, int kind, bool (*service)(), bool flag);
-
-// (?) The host's map preview downloaded (0x5E7920, 707 bytes).
-// WOL::Check_Preview_Mode calls it. Not a seam any more: the wave 22a
-// lobby pass converted it (NetShare::Download_Preview), which this
-// forwards to. Named by behavior.
-void NetShare_Download_Preview();
+// (0x5E2CD0 NetShare's message box, 0x5E7920 NetShare's preview download,
+// 0x5355D0 Machine_Rating, 0x595FB0 Generate_Random_Map and 0x551630
+// View_Html_External were forwarders here; since wave 25b the WOL code
+// calls NetShare::Message_Box and NetShare::Download_Preview (lobby/
+// lobby.h), Game::Machine_Rating (game/init.h), ::Generate_Random_Map
+// (mapseed/rmgdialog.h) and ::View_Html_External (ui/viewhtml.h).)
 
 // (?) A narrow string made from the wide text of `wide` packed into 7-bit
 // characters (0x7B82E0, a __fastcall: the result object in ECX, `wide`
 // in EDX; the packing is 0x4335E0's, into (length + 1) * 16 / 7 bytes).
-// WOL::Options_Text and NetShare::LAN_Options_Text send the map's
-// description through it. Not a seam any more: the wave 22a foundation
-// converted it (Wstring::PackedFromWide), which this forwards to. Named by
-// behavior.
+// NetShare::LAN_Options_Text sends the map's description through it
+// (WOL::Options_Text calls Wstring::PackedFromWide since wave 25b). Not a
+// seam any more: the wave 22a foundation converted it
+// (Wstring::PackedFromWide), which this forwards to. Named by behavior.
 Wstring Wstring_From_Wide_Packed(WideWstring const * wide);
-
-// (?) The machine's rating (0x5355D0: the processor and memory profile,
-// "Profile: CPU ...", worked out once and kept in 0x825C8C).
-// WOL::Request_Match (0x7A0690) sends it as RAT=. Not a seam any more:
-// the wave 23a foundation converted it (Game::Machine_Rating, game/init.h),
-// which this forwards to. Named by behavior.
-int Machine_Rating();
-
-// (?) The random map made for a tour match (0x595FB0, 848 bytes, not
-// converted: the map seed's settings, the cached map of their hash in
-// rmcache\ or a new one generated, `service` kept as the generator's idle
-// call; a __fastcall, `dialog` in ECX, `service` in EDX).
-// WOL::Setup_Tour_Match (0x7A2330) calls it with the match wait dialog
-// and the online pump's thunk (0x77D710). Wave 23w (fork A). Named by
-// behavior. Converted in wave 23b (mapseed/rmgdialog.h): a plain call now.
-void Generate_Random_Map(void * dialog, bool (*service)());
 
 // (0x791B10 Guest_Setup_Proc was a seam here; converted in wave 23b,
 // WOL::Guest_Setup_Proc in wol/setupprocs.h, which OnChannelJoin calls.)
-
-// (?) The page shown in the external HTML viewer (0x551630, 363 bytes,
-// converted in wave 23b, ui/viewhtml.h; a plain call now: a temporary .html file in the Windows directory holding
-// "<title>ViewHTML</title>", its program found (FindExecutableA) and
-// started with `url` (CreateProcessA); true when it started. A
-// __fastcall, `url` in ECX). WebBrowser::Show_Topic (0x773600) calls it
-// when there is no embedded browser component. Wave 23w (fork D). Named
-// by behavior.
-bool View_Html_External(char const * url);
 
 // (0x78DB70 Create_Game_Proc was a seam here; converted in wave 23b,
 // WOL::Create_Game_Proc in wol/setupprocs.h, which Create_Game runs.)

@@ -5,7 +5,7 @@
 
 #include "game/globals.h"
 #include "game/initialvalues.h"
-#include "pending/seams_wol.h"
+#include "lobby/lobby.h"
 #include "platform/postmessage.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -62,7 +62,10 @@ void WOL::Fill_Battle_Lists()
 		return;
 	}
 	// The executable's function-local statics (0xB76914 to 0xB76950, made
-	// with 0x7B4620 under bit 0 of 0xB76954; atexit 0x798120).
+	// with 0x7B4620 under bit 0 of 0xB76954). Their exit routine destroys
+	// the sixteen from the last (~Wstring 0x7B46F0), as C++ destroys the
+	// array.
+	// gamemd 0x798120 WOL::Fill_Battle_Lists names exit routine (?)
 	static Wstring names[16];
 	names[0].Set("01-W024.V01");  // 0x7B5A40; 0x84CD60
 	names[1].Set("01-W026.V01");  // 0x84CD54
@@ -107,6 +110,22 @@ void WOL::Fill_Battle_Lists()
 	BattlesB77820.Insert(names[14], 0); // inline
 	BattlesB76188.Insert(names[15], 0); // inline
 	BattlesFilled = true;
+}
+
+// The executable's out-of-line empty of the battle lists (no caller):
+// each list's names destroyed (~Wstring 0x7B46F0) and its Count 0, in
+// the order below, then BattlesFilled cleared.
+// gamemd 0x798140 WOL::Clear_Battle_Lists() (?)
+void WOL::Clear_Battle_Lists()
+{
+	for (List<Wstring> * const list : {&BattlesB73BD8, &BattlesB736F8, &BattlesB76B00, &BattlesB76510, &BattlesB73AE8,
+			 &BattlesB77820, &BattlesB73708, &BattlesB76188}) {
+		for (int i = 0; i < list->Count; ++i) { // read each pass
+			list->Items[i].~Wstring();
+		}
+		list->Count = 0;
+	}
+	BattlesFilled = false; // 0xB77E10
 }
 
 // gamemd 0x7982A0 WOL::Free_Name_List(int, int, Wstring *) (?)
@@ -345,7 +364,7 @@ int WOL::Chat_Lobby_Screen(void * dialog, bool resumed)
 		}
 	}
 	Close_Waiting();
-	Seam::NetShare_Message_Box(ErrorText, 0, &Service_Pump, false); // 0x5E2CD0; 0x77D710
+	NetShare::Message_Box(ErrorText, 0, &Service_Pump, false); // 0x5E2CD0; 0x77D710
 	if (dialog != nullptr) {
 		UI::CloseDialog(dialog, 0);
 	}

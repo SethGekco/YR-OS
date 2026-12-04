@@ -100,4 +100,12 @@ std::intptr_t Selection_Proc_Alt(void * dialog, unsigned message, std::uintptr_t
 // nick (lower-cased). Anything else 0. Named by behavior.
 std::intptr_t Information_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
+
+// (?) TXT_FETCHING_SERVLIST in the waiting dialog (Show_Wait_Message, bit
+// 0x10, no modal wait) and the server list asked for (Request_Server_List,
+// 0x2300 for unknown_0C 3, else 0x2900), its answer answered (0x7975E0, a
+// function of the gap run after 0x7970D0's jump table; no caller: the
+// screens make the same steps in line). Named by behavior.
+int Fetch_Server_List();
+
 } // namespace WOL

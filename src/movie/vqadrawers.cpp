@@ -4,9 +4,10 @@
 
 #include "movie/vqalibrary.h"
 
-#include "runtime/pending.h"
+#include "runtime/fixes.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 
 using namespace VQA;
@@ -286,68 +287,558 @@ void VQA::DrawWords4x4Interlaced(void const * codebook, void const * pointers, v
 	DrawStream<4, 2, 2, Clear::HighBit>(codebook, pointers, buffer, blocksAcross, blocksDown, width);
 }
 
-// pending 0x7C39C0 VQA::Drawer7C39C0(const void *, const void *, void *, int, int, int)
-void VQA::Drawer7C39C0(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+// The partial-frame drawers (the second drawer, SetupBlocks and
+// VQAClass): a stream of words that each say what the next blocks are.
+// Quirks of every one are kept: a code no case names moves nothing, and
+// the drawing place changes block rows only when it lands exactly on the
+// row's end (or, for the 8-bit ones, when the block count is a multiple of
+// the blocks across).
+
+namespace {
+
+unsigned Get16(unsigned char const * at)
 {
-	Pending::Call<void>(0x7C39C0, codebook, pointers, buffer, blocksAcross, blocksDown, width);
+	std::uint16_t value;
+	std::memcpy(&value, at, 2);
+	return value;
 }
 
-// pending 0x7C3EB0 VQA::Drawer7C3EB0(const void *, const void *, void *, int, int, int)
-void VQA::Drawer7C3EB0(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+std::uint32_t Get32(unsigned char const * at)
 {
-	Pending::Call<void>(0x7C3EB0, codebook, pointers, buffer, blocksAcross, blocksDown, width);
+	std::uint32_t value;
+	std::memcpy(&value, at, 4);
+	return value;
 }
 
-// pending 0x7C43A0 VQA::Drawer7C43A0(const void *, const void *, void *, int, int, int)
-void VQA::Drawer7C43A0(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+void Put16(unsigned char * at, unsigned value)
 {
-	Pending::Call<void>(0x7C43A0, codebook, pointers, buffer, blocksAcross, blocksDown, width);
+	std::uint16_t const word = static_cast<std::uint16_t>(value);
+	std::memcpy(at, &word, 2);
 }
 
-// pending 0x7C4730 VQA::Drawer7C4730(const void *, const void *, void *, int, int, int)
-void VQA::Drawer7C4730(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+void Put32(unsigned char * at, std::uint32_t value)
 {
-	Pending::Call<void>(0x7C4730, codebook, pointers, buffer, blocksAcross, blocksDown, width);
+	std::memcpy(at, &value, 4);
 }
 
-// pending 0x7C4B80 VQA::Drawer7C4B80(const void *, const void *, void *, int, int, int)
-void VQA::Drawer7C4B80(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+// The color of a solid run: the word itself, or the color table's entry
+// for it (0xB1D14C, read for the whole word: 0xFFFE and 0xFFFF read past
+// the table's 0x1FFFC bytes, as in the executable).
+template<Solid Kind>
+std::uint32_t RunColor(unsigned word)
 {
-	Pending::Call<void>(0x7C4B80, codebook, pointers, buffer, blocksAcross, blocksDown, width);
+	unsigned color = word;
+	if constexpr (Kind == Solid::Table) {
+		color = ColorTable[word];
+	}
+	return static_cast<std::uint32_t>(color) | (static_cast<std::uint32_t>(color) << 16);
 }
 
-// pending 0x7C4F90 VQA::Drawer7C4F90(const void *, const void *, void *, int, int, int)
-void VQA::Drawer7C4F90(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+// The 16-bit run drawers 0x7C39C0, 0x7483B0 and 0x748750: 4x4 blocks of
+// 0x20-byte entries; per word the top nibble says what follows and the
+// low 12 bits are a count of blocks: 0 a solid run (one color word), 1
+// blocks skipped, 2 one entry repeated, 3 the same leaving the pixels with
+// bit 15, 5 blocks each of its own color word, 6 blocks each of its own
+// entry, 7 the same leaving the pixels with bit 15; any other nibble moves
+// nothing. Interlaced (0x748750) draws the block's rows 0 and 2 only, from
+// the entry's rows 0 and 2, except that kind 7 reads the entry's rows 0
+// and 1. The blocks of kinds 5 and 6 step their rows by the row's bytes
+// rounded down to four (the width odd: a byte short) unless interlaced.
+template<Solid Color, bool Interlaced>
+void DrawRuns(void const * codebook, void const * pointers, void * buffer, int across, int down, int width)
 {
-	Pending::Call<void>(0x7C4F90, codebook, pointers, buffer, blocksAcross, blocksDown, width);
+	auto const * const book = static_cast<unsigned char const *>(codebook);
+	auto const * words = static_cast<unsigned char const *>(pointers);
+	auto * rowStart = static_cast<unsigned char *>(buffer);
+	std::ptrdiff_t const pitch = static_cast<std::ptrdiff_t>(width) * 2;
+	int const rows = Interlaced ? 2 : 4;
+	std::ptrdiff_t const rowStep = Interlaced ? pitch * 2 : pitch;
+	std::ptrdiff_t const blockStep = Interlaced ? pitch * 2 : (pitch & ~static_cast<std::ptrdiff_t>(3));
+	std::ptrdiff_t const entryRow = Interlaced ? 16 : 8;
+	unsigned char * const end = rowStart + static_cast<std::ptrdiff_t>(down) * pitch * 4;
+	unsigned char * rowEnd = rowStart + static_cast<std::ptrdiff_t>(across) * 8;
+	unsigned char * at = rowStart;
+	while (at < end) {
+		unsigned const code = Get16(words);
+		words += 2;
+		unsigned const count = code & 0x0FFF;
+		switch (code & 0xF000) {
+		case 0x0000: {
+			std::uint32_t const color = RunColor<Color>(Get16(words));
+			words += 2;
+			for (int row = 0; row < rows; ++row) {
+				for (unsigned pair = 0; pair < count * 2; ++pair) {
+					Put32(at + row * rowStep + pair * 4, color);
+				}
+			}
+			at += count * 8;
+			break;
+		}
+		case 0x1000:
+			at += count * 8;
+			break;
+		case 0x2000:
+		case 0x3000: {
+			unsigned char const * const entry = book + Get16(words) * 0x20;
+			words += 2;
+			for (int row = 0; row < rows; ++row) {
+				for (int pixel = 0; pixel < 4; ++pixel) {
+					unsigned const color = Get16(entry + row * entryRow + pixel * 2);
+					if ((code & 0xF000) == 0x3000 && (color & 0x8000) != 0) {
+						continue;
+					}
+					for (unsigned block = 0; block < count; ++block) {
+						Put16(at + row * rowStep + pixel * 2 + block * 8, color);
+					}
+				}
+			}
+			at += count * 8;
+			break;
+		}
+		case 0x5000:
+			for (unsigned block = 0; block < count; ++block) {
+				std::uint32_t const color = RunColor<Color>(Get16(words));
+				words += 2;
+				for (int row = 0; row < rows; ++row) {
+					Put32(at + row * blockStep, color);
+					Put32(at + row * blockStep + 4, color);
+				}
+				at += 8;
+			}
+			break;
+		case 0x6000:
+			for (unsigned block = 0; block < count; ++block) {
+				unsigned char const * const entry = book + Get16(words) * 0x20;
+				words += 2;
+				for (int row = 0; row < rows; ++row) {
+					Put32(at + row * blockStep, Get32(entry + row * entryRow));
+					Put32(at + row * blockStep + 4, Get32(entry + row * entryRow + 4));
+				}
+				at += 8;
+			}
+			break;
+		case 0x7000:
+			for (unsigned block = 0; block < count; ++block) {
+				unsigned char const * const entry = book + Get16(words) * 0x20;
+				words += 2;
+				for (int row = 0; row < rows; ++row) {
+					for (int pixel = 0; pixel < 4; ++pixel) {
+						unsigned const color = Get16(entry + (row * 4 + pixel) * 2);
+						if ((color & 0x8000) == 0) {
+							Put16(at + row * rowStep + pixel * 2, color);
+						}
+					}
+				}
+				at += 8;
+			}
+			break;
+		default:
+			break;
+		}
+		if (at == rowEnd) {
+			rowStart += pitch * 4;
+			rowEnd = rowStart + static_cast<std::ptrdiff_t>(across) * 8;
+			at = rowStart;
+		}
+	}
 }
 
-// pending 0x7C53A0 VQA::Drawer7C53A0(const void *, const void *, void *, int, int, int)
-void VQA::Drawer7C53A0(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+// A 16-bit entry's two dwords per row repeated `count` blocks across, for
+// `rows` rows `step` bytes apart, from entry rows `entryRow` bytes apart.
+void RepeatEntry(unsigned char * at, unsigned char const * entry, unsigned count, int rows, std::ptrdiff_t step, std::ptrdiff_t entryRow)
 {
-	Pending::Call<void>(0x7C53A0, codebook, pointers, buffer, blocksAcross, blocksDown, width);
+	for (int row = 0; row < rows; ++row) {
+		std::uint32_t const left = Get32(entry + row * entryRow);
+		std::uint32_t const right = Get32(entry + row * entryRow + 4);
+		for (unsigned block = 0; block < count; ++block) {
+			Put32(at + row * step + block * 8, left);
+		}
+		for (unsigned block = 0; block < count; ++block) {
+			Put32(at + row * step + block * 8 + 4, right);
+		}
+	}
 }
 
-// pending 0x7C57D0 VQA::Drawer7C57D0(const void *, const void *, void *, int, int, int)
-void VQA::Drawer7C57D0(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+// One 16-bit block's two dwords per row, `rows` rows.
+void CopyEntry(unsigned char * at, unsigned char const * entry, int rows, std::ptrdiff_t step, std::ptrdiff_t entryRow)
 {
-	Pending::Call<void>(0x7C57D0, codebook, pointers, buffer, blocksAcross, blocksDown, width);
+	for (int row = 0; row < rows; ++row) {
+		Put32(at + row * step, Get32(entry + row * entryRow));
+		Put32(at + row * step + 4, Get32(entry + row * entryRow + 4));
+	}
 }
 
-// pending 0x7483B0 VQA::Drawer7483B0(const void *, const void *, void *, int, int, int)
-void VQA::Drawer7483B0(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+// The 16-bit code drawers 0x7C3EB0 (4x4 blocks, 0x20-byte entries) and
+// 0x7C43A0 (4x2, 0x10): per word the top three bits say what the block
+// is, the low 13 bits the entry: 0 blocks skipped (the low byte's
+// count), 0x2000 the entry of the low byte repeated 2 + 2 x bits 8-12
+// blocks, 0x4000 the low byte's entry and then as many entries as that
+// count, one per byte after the word (rows stepped by the row's bytes
+// rounded down to four), 0x6000 one entry, 0x8000 one entry leaving its
+// pixels of 0x8000 exactly, 0xA000 one entry repeated the count of the
+// byte after the word, 0xC000 the same leaving the pixels of 0x8000;
+// 0xE000 moves nothing.
+template<int Height>
+void DrawCodes(void const * codebook, void const * pointers, void * buffer, int across, int down, int width)
 {
-	Pending::Call<void>(0x7483B0, codebook, pointers, buffer, blocksAcross, blocksDown, width);
+	constexpr std::ptrdiff_t Entry = 8 * Height;
+	auto const * const book = static_cast<unsigned char const *>(codebook);
+	auto const * words = static_cast<unsigned char const *>(pointers);
+	auto * rowStart = static_cast<unsigned char *>(buffer);
+	std::ptrdiff_t const pitch = static_cast<std::ptrdiff_t>(width) * 2;
+	std::ptrdiff_t const quad = pitch & ~static_cast<std::ptrdiff_t>(3);
+	unsigned char * const end = rowStart + static_cast<std::ptrdiff_t>(down) * pitch * Height;
+	unsigned char * rowEnd = rowStart + static_cast<std::ptrdiff_t>(across) * 8;
+	unsigned char * at = rowStart;
+	while (at < end) {
+		unsigned const code = Get16(words);
+		unsigned char const * next = words + 2;
+		unsigned const index = code & 0x1FFF;
+		switch (code & 0xE000) {
+		case 0x0000:
+			at += (code & 0xFF) * 8;
+			break;
+		case 0x2000: {
+			unsigned const count = ((index >> 7) & 0x3E) + 2;
+			RepeatEntry(at, book + (code & 0xFF) * Entry, count, Height, pitch, 8);
+			at += count * 8;
+			break;
+		}
+		case 0x4000: {
+			unsigned count = ((index >> 7) & 0x3E) + 2;
+			CopyEntry(at, book + (code & 0xFF) * Entry, Height, quad, 8);
+			for (; at += 8, count != 0; --count) {
+				unsigned const byte = *next;
+				next += 1;
+				CopyEntry(at, book + byte * Entry, Height, quad, 8);
+			}
+			break;
+		}
+		case 0x6000:
+			CopyEntry(at, book + index * Entry, Height, pitch, 8);
+			at += 8;
+			break;
+		case 0x8000: {
+			unsigned char const * const entry = book + index * Entry;
+			for (int row = 0; row < Height; ++row) {
+				for (int pixel = 0; pixel < 4; ++pixel) {
+					unsigned const color = Get16(entry + row * 8 + pixel * 2);
+					if (color != 0x8000) {
+						Put16(at + row * pitch + pixel * 2, color);
+					}
+				}
+			}
+			at += 8;
+			break;
+		}
+		case 0xA000: {
+			unsigned const count = *next;
+			next = words + 3;
+			RepeatEntry(at, book + index * Entry, count, Height, pitch, 8);
+			at += count * 8;
+			break;
+		}
+		case 0xC000: {
+			unsigned const count = *next;
+			next = words + 3;
+			unsigned char const * const entry = book + index * Entry;
+			for (int row = 0; row < Height; ++row) {
+				for (int pixel = 0; pixel < 4; ++pixel) {
+					unsigned const color = Get16(entry + row * 8 + pixel * 2);
+					if (color == 0x8000) {
+						continue;
+					}
+					for (unsigned block = 0; block < count; ++block) {
+						Put16(at + row * pitch + pixel * 2 + block * 8, color);
+					}
+				}
+			}
+			at += count * 8;
+			break;
+		}
+		default:
+			break;
+		}
+		words = next;
+		if (at == rowEnd) {
+			rowStart += pitch * Height;
+			rowEnd = rowStart + static_cast<std::ptrdiff_t>(across) * 8;
+			at = rowStart;
+		}
+	}
 }
 
-// pending 0x748750 VQA::Drawer748750(const void *, const void *, void *, int, int, int)
-void VQA::Drawer748750(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+// The 8-bit partial drawers 0x7C4730, 0x7C4B80, 0x7C4F90, 0x7C53A0 and
+// 0x7C57D0: blocks of `Width` x `Height` bytes from entries of `Entry`
+// bytes (rows 4 bytes apart, pixels `Step` apart: the half-size drawer
+// takes the bytes 0 and 2 of the entry's rows 0 and 1). A word without
+// bit 15 is an entry; with it the top nibble says: 0xE000 the entry of
+// the low 12 bits, 0xF000 a block of the low byte's color, 0xC000 a run
+// of the low 12 bits' blocks colored by the bytes of the words after it
+// (high byte first, two a word: an odd count draws one block less but
+// counts it), 0xA000 the low 12 bits' blocks of the next word's entry
+// (without bit 15), color (0x8000 with its low byte) or entry (0xC000
+// with its low 12 bits), 0xB000 bits 8-11 blocks of the low byte's color.
+// `Clear`: color 0 is left as it was (the entries' pixels of 0 in 0xE000
+// and the next word's 0xC000 entries, the colors 0). The blocks are
+// counted, and when the count is a multiple of the blocks across the
+// drawing place goes to the next block row's start.
+template<int Width, int Height, int Entry, int Step, bool Clear>
+void DrawPartial(void const * codebook, void const * pointers, void * buffer, unsigned across, unsigned down, int width)
 {
-	Pending::Call<void>(0x748750, codebook, pointers, buffer, blocksAcross, blocksDown, width);
+	auto const * const book = static_cast<unsigned char const *>(codebook);
+	auto const * words = static_cast<unsigned char const *>(pointers);
+	auto * rowStart = static_cast<unsigned char *>(buffer);
+	unsigned char * at = rowStart;
+	std::ptrdiff_t const pitch = width;
+	unsigned const total = across * down;
+	unsigned done = 0;
+	// One block of the entry's bytes; `clear` leaves its bytes of 0.
+	auto copy = [&](unsigned char * to, unsigned char const * entry, bool clear) {
+		for (int row = 0; row < Height; ++row) {
+			for (int pixel = 0; pixel < Width; ++pixel) {
+				unsigned char const color = entry[row * 4 + pixel * Step];
+				if (!clear || color != 0) {
+					to[row * pitch + pixel] = color;
+				}
+			}
+		}
+	};
+	// `count` blocks of the color across (none when it is 0 and `Clear`).
+	auto fill = [&](unsigned char * to, unsigned char color, unsigned count) {
+		if (Clear && color == 0) {
+			return;
+		}
+		for (int row = 0; row < Height; ++row) {
+			std::memset(to + row * pitch, color, count * Width);
+		}
+	};
+	if (total == 0) {
+		return;
+	}
+	do {
+		unsigned const code = Get16(words);
+		if ((code & 0x8000) == 0) {
+			copy(at, book + code * Entry, false);
+			at += Width;
+			words += 2;
+			done += 1;
+		} else {
+			unsigned const kind = code & 0xF000;
+			unsigned char const color = static_cast<unsigned char>(code);
+			if (kind == 0xE000 || kind == 0xF000) {
+				if (kind == 0xE000) {
+					copy(at, book + (code & 0xFFF) * Entry, Clear);
+				} else {
+					fill(at, color, 1);
+				}
+				at += Width;
+				words += 2;
+				done += 1;
+			} else if (kind == 0xC000) {
+				unsigned pairs = (code & 0xFFF) >> 1;
+				for (; words += 2, pairs != 0; --pairs) {
+					unsigned const two = Get16(words);
+					fill(at, static_cast<unsigned char>(two >> 8), 1);
+					at += Width;
+					fill(at, static_cast<unsigned char>(two), 1);
+					at += Width;
+				}
+				done += code & 0xFFF;
+			} else if (kind == 0xA000) {
+				unsigned const what = Get16(words + 2);
+				unsigned const count = code & 0xFFF;
+				if ((what & 0x8000) == 0 || (what & 0xC000) == 0xC000) {
+					unsigned char const * const entry = book + ((what & 0x8000) == 0 ? what : what & 0xFFF) * Entry;
+					bool const clear = Clear && (what & 0x8000) != 0;
+					for (unsigned block = 0; block < count; ++block) {
+						copy(at + block * Width, entry, clear);
+					}
+				} else {
+					fill(at, static_cast<unsigned char>(what), count);
+				}
+				at += count * Width;
+				done += count;
+				words += 4;
+			} else if (kind == 0xB000) {
+				unsigned const count = (code >> 8) & 0xF;
+				fill(at, color, count);
+				at += count * Width;
+				done += count;
+				words += 2;
+			} else {
+				// 0x8000, 0x9000 and 0xD000 take no word and no block:
+				// the executable reads the same word forever.
+				if constexpr (Fixes::Enabled) {
+					// FIX VQAPartialStuckCode: the executable hangs on
+					// such a word; this stops drawing the frame.
+					return;
+				}
+			}
+		}
+		if (done % across == 0) {
+			rowStart += pitch * Height;
+			at = rowStart;
+		}
+	} while (done < total);
 }
 
-// pending 0x748C30 VQA::Drawer748C30(const void *, const void *, void *, int, int, int)
-void VQA::Drawer748C30(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+} // namespace
+
+// gamemd 0x7C39C0 VQA::DrawRuns4x4(const void *, const void *, void *, int, int, int) (?)
+void VQA::DrawRuns4x4(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
 {
-	Pending::Call<void>(0x748C30, codebook, pointers, buffer, blocksAcross, blocksDown, width);
+	DrawRuns<Solid::Raw, false>(codebook, pointers, buffer, blocksAcross, blocksDown, width);
+}
+
+// gamemd 0x7483B0 VQA::DrawRuns4x4Table(const void *, const void *, void *, int, int, int) (?)
+void VQA::DrawRuns4x4Table(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+{
+	DrawRuns<Solid::Table, false>(codebook, pointers, buffer, blocksAcross, blocksDown, width);
+}
+
+// gamemd 0x748750 VQA::DrawRuns4x4TableInterlaced(const void *, const void *, void *, int, int, int) (?)
+void VQA::DrawRuns4x4TableInterlaced(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+{
+	DrawRuns<Solid::Table, true>(codebook, pointers, buffer, blocksAcross, blocksDown, width);
+}
+
+// gamemd 0x7C3EB0 VQA::DrawCodes4x4(const void *, const void *, void *, int, int, int) (?)
+void VQA::DrawCodes4x4(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+{
+	DrawCodes<4>(codebook, pointers, buffer, blocksAcross, blocksDown, width);
+}
+
+// gamemd 0x7C43A0 VQA::DrawCodes4x2(const void *, const void *, void *, int, int, int) (?)
+void VQA::DrawCodes4x2(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+{
+	DrawCodes<2>(codebook, pointers, buffer, blocksAcross, blocksDown, width);
+}
+
+// gamemd 0x748C30 VQA::DrawCodes4x4Interlaced(const void *, const void *, void *, int, int, int) (?)
+void VQA::DrawCodes4x4Interlaced(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+{
+	// DrawCodes<4> drawing the block's rows 0 and 2 from the entry's rows
+	// 0 and 2, with its own quirks: kinds 0x6000 and 0x8000 draw four
+	// rows two apart (rows 0, 2, 4 and 6, the last two in the block row
+	// below, from the entry's rows 0, 2 and the next entry's rows 0 and
+	// 2) and leave the drawing place a block row down; kind 0x4000 draws
+	// its first block's rows 0 and 1 (the row's bytes rounded down to
+	// four apart); 0x8000 and 0xC000 leave every pixel with bit 15.
+	auto const * const book = static_cast<unsigned char const *>(codebook);
+	auto const * words = static_cast<unsigned char const *>(pointers);
+	auto * rowStart = static_cast<unsigned char *>(buffer);
+	std::uint32_t const bytes = static_cast<std::uint32_t>(width) * 2; // EBX
+	std::ptrdiff_t const pitch = static_cast<std::ptrdiff_t>(width) * 2;
+	unsigned char * const end = rowStart + static_cast<std::ptrdiff_t>(blocksDown) * pitch * 4;
+	unsigned char * rowEnd = rowStart + static_cast<std::ptrdiff_t>(blocksAcross) * 8;
+	unsigned char * at = rowStart;
+	while (at < end) {
+		unsigned const code = Get16(words);
+		unsigned char const * next = words + 2;
+		unsigned const index = code & 0x1FFF;
+		switch (code & 0xE000) {
+		case 0x0000:
+			at += (code & 0xFF) * 8;
+			break;
+		case 0x2000: {
+			unsigned const count = ((index >> 7) & 0x3E) + 2;
+			RepeatEntry(at, book + (code & 0xFF) * 0x20, count, 2, pitch * 2, 16);
+			at += count * 8;
+			break;
+		}
+		case 0x4000: {
+			unsigned count = ((index >> 7) & 0x3E) + 2;
+			CopyEntry(at, book + (code & 0xFF) * 0x20, 2, static_cast<std::ptrdiff_t>((bytes >> 2) * 4), 16);
+			at += 8;
+			for (; count != 0; --count) {
+				unsigned const byte = *next;
+				next += 1;
+				CopyEntry(at, book + byte * 0x20, 2, static_cast<std::ptrdiff_t>((bytes >> 2) << 3), 16);
+				at += 8;
+			}
+			break;
+		}
+		case 0x6000:
+			CopyEntry(at, book + index * 0x20, 4, pitch * 2, 16);
+			at += pitch * 4 + 8;
+			break;
+		case 0x8000: {
+			unsigned char const * const entry = book + index * 0x20;
+			for (int row = 0; row < 4; ++row) {
+				for (int pixel = 0; pixel < 4; ++pixel) {
+					unsigned const color = Get16(entry + row * 16 + pixel * 2);
+					if ((color & 0x8000) == 0) {
+						Put16(at + row * pitch * 2 + pixel * 2, color);
+					}
+				}
+			}
+			at += pitch * 4 + 8;
+			break;
+		}
+		case 0xA000: {
+			unsigned const count = *next;
+			next = words + 3;
+			RepeatEntry(at, book + index * 0x20, count, 2, pitch * 2, 16);
+			at += count * 8;
+			break;
+		}
+		case 0xC000: {
+			unsigned const count = *next;
+			next = words + 3;
+			unsigned char const * const entry = book + index * 0x20;
+			for (int row = 0; row < 2; ++row) {
+				for (int pixel = 0; pixel < 4; ++pixel) {
+					unsigned const color = Get16(entry + row * 16 + pixel * 2);
+					if ((color & 0x8000) != 0) {
+						continue;
+					}
+					for (unsigned block = 0; block < count; ++block) {
+						Put16(at + row * pitch * 2 + pixel * 2 + block * 8, color);
+					}
+				}
+			}
+			at += count * 8;
+			break;
+		}
+		default:
+			break;
+		}
+		words = next;
+		if (at == rowEnd) {
+			rowStart += pitch * 4;
+			rowEnd = rowStart + static_cast<std::ptrdiff_t>(blocksAcross) * 8;
+			at = rowStart;
+		}
+	}
+}
+
+// gamemd 0x7C4730 VQA::DrawPartial4x4(const void *, const void *, void *, int, int, int) (?)
+void VQA::DrawPartial4x4(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+{
+	DrawPartial<4, 4, 0x10, 1, true>(codebook, pointers, buffer, static_cast<unsigned>(blocksAcross), static_cast<unsigned>(blocksDown), width);
+}
+
+// gamemd 0x7C4B80 VQA::DrawPartial4x4Opaque(const void *, const void *, void *, int, int, int) (?)
+void VQA::DrawPartial4x4Opaque(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+{
+	DrawPartial<4, 4, 0x10, 1, false>(codebook, pointers, buffer, static_cast<unsigned>(blocksAcross), static_cast<unsigned>(blocksDown), width);
+}
+
+// gamemd 0x7C4F90 VQA::DrawPartial4x4Half(const void *, const void *, void *, int, int, int) (?)
+void VQA::DrawPartial4x4Half(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+{
+	DrawPartial<2, 2, 0x10, 2, true>(codebook, pointers, buffer, static_cast<unsigned>(blocksAcross), static_cast<unsigned>(blocksDown), width);
+}
+
+// gamemd 0x7C53A0 VQA::DrawPartial4x2(const void *, const void *, void *, int, int, int) (?)
+void VQA::DrawPartial4x2(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+{
+	DrawPartial<4, 2, 8, 1, true>(codebook, pointers, buffer, static_cast<unsigned>(blocksAcross), static_cast<unsigned>(blocksDown), width);
+}
+
+// gamemd 0x7C57D0 VQA::DrawPartial4x2Opaque(const void *, const void *, void *, int, int, int) (?)
+void VQA::DrawPartial4x2Opaque(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
+{
+	DrawPartial<4, 2, 8, 1, false>(codebook, pointers, buffer, static_cast<unsigned>(blocksAcross), static_cast<unsigned>(blocksDown), width);
 }

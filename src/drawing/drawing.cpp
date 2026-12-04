@@ -1,6 +1,7 @@
 #include "drawing/drawing.h"
 
 // gamemd 0x6D1A60 Drawing::DirtyAreas initializer (?)
+// gamemd 0x6D1AA0 Drawing::DirtyAreas exit routine (?)
 DynamicVectorClass<DirtyAreaStruct> Drawing::DirtyAreas;
 Matrix3D Drawing::VoxelTransformMatrix{}; // 0x887430
 

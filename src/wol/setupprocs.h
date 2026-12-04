@@ -25,6 +25,11 @@ namespace WOL {
 unsigned Is_Dlg_Button_Checked(void * dialog, int id);
 int Check_Dlg_Button(void * dialog, int id, unsigned check);
 
+// (?) The row (0 to 7) of a game setup dialog's latency icon 0x754 to
+// 0x75B, -1 for any other control (0x78F6B0, a __fastcall on the id; no
+// caller). Named by behavior.
+int Latency_Icon_Row(int id);
+
 // (?) The game creation dialog's procedure (0x78DB70, a __stdcall
 // DLGPROC; WOL::Create_Game runs dialog 0xC3 with it and a
 // CreateGameDialogControl). WM_INITDIALOG keeps the control (the init

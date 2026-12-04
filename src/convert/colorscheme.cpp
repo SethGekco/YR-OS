@@ -3,6 +3,7 @@
 #include "convert/convertclass.h"
 #include "lighting/lightconvertclass.h"
 #include "runtime/color.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "text/stricmp.h"
@@ -14,6 +15,7 @@
 // Defined by value until the generator emits its initializer (0x68C330: the
 // empty vector growing by 10).
 // gamemd 0x68C330 ColorScheme::Array initializer (?)
+// gamemd 0x68C370 ColorScheme::Array exit routine (?)
 DynamicVectorClass<ColorScheme *> ColorScheme::Array; // 0xB054D0
 // gamemd 0x40D8E0 FileSystem::UnitPalette initializer (?)
 BytePalette FileSystem::UnitPalette; // 0x886380
@@ -240,7 +242,25 @@ int ColorScheme::FindIndex(char const * id, int shadeCount)
 	return -1;
 }
 
+// gamemd 0x626250 SchemeNode::SchemeNode(char const *, DynamicVectorClass<ColorScheme *> *) (?)
+// (?) no caller in the executable.
+SchemeNode::SchemeNode(char const * name, DynamicVectorClass<ColorScheme *> * schemes)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX SchemeNodeNameBound: the executable copies the name with
+		// strcpy (repne scasb, rep movs), unbounded, over Schemes and past
+		// the 0x104-byte node for a name of 256 characters or more; this
+		// cuts it to fit.
+		std::strncpy(Name, name, sizeof Name - 1);
+		Name[sizeof Name - 1] = '\0';
+	} else {
+		std::strcpy(Name, name);
+	}
+	Schemes = schemes; // +0x100
+}
+
 // gamemd 0x626370 SchemeNode::DeleteSchemes() (?)
+// gamemd 0x626290 SchemeNode::DeleteSchemes() (?)
 void SchemeNode::DeleteSchemes()
 {
 	if (Schemes == nullptr) {
@@ -257,6 +277,14 @@ void SchemeNode::DeleteSchemes()
 	}
 	delete Schemes; // slot 0 with flag 1
 	Schemes = nullptr;
+}
+
+// gamemd 0x6262F0 SchemeNode::SetSchemes(DynamicVectorClass<ColorScheme *> *) (?)
+// (?) no caller in the executable.
+void SchemeNode::SetSchemes(DynamicVectorClass<ColorScheme *> * schemes)
+{
+	DeleteSchemes(); // in line: the old list cleared to null first
+	Schemes = schemes; // +0x100
 }
 
 #include "runtime/vectorclass.h"

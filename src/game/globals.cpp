@@ -35,8 +35,31 @@ bool DrawMPDebugStats = false;
 Vector3D<float> VoxelLightSource{};
 int TechLevel = 10; // 0x822CF4, from the data section
 // gamemd 0x40D200 Unsorted::Unknown_87F7B8 initializer (?)
+// gamemd 0x40D220 Unsorted::Unknown_87F7B8 exit routine (?)
 void * Unknown_87F7B8 = nullptr; // 0x87F7B8
+
+// (?) What the exit routine 0x40D220 does: an interface held in the word
+// is released through its third slot (IUnknown::Release, +0x08). Nothing
+// in the executable stores one, so the word is null at exit and nothing
+// happens. Named by behavior.
+void Release_Unknown_87F7B8()
+{
+	if (Unknown_87F7B8 != nullptr) {
+		static_cast<Unknown87F7B8Interface *>(Unknown_87F7B8)->Release();
+	}
+}
+
+namespace {
+
+// The routine run at process exit, as the CRT's atexit list runs 0x40D220.
+struct Unknown87F7B8Exit
+{
+	~Unknown87F7B8Exit() { Release_Unknown_87F7B8(); }
+} const Unknown87F7B8AtExit;
+
+} // namespace
 // gamemd 0x683280 Unsorted::Unknown_B05478 initializer (?)
+// gamemd 0x6832B0 Unsorted::Unknown_B05478 exit routine (?)
 // The timer started on the system clock with no time left; the clock word
 // is not written. Its exit routine (0x6832B0) is a lone ret.
 CDTimerClass Unknown_B05478{static_cast<int>(SystemTimer::GetTime()), 0, 0}; // 0xB05478
@@ -59,12 +82,14 @@ unsigned ConnectionRouteResponse[8] = {};
 unsigned LastEventAge = 0xFFFFFFFFu;
 int FrameSyncCount = 0;
 // gamemd 0x646D90 Game::Network::FrameSyncStart initializer (?)
+// gamemd 0x646DB0 Game::Network::FrameSyncStart exit routine (?)
 // The system timer's reading at start-up (the word after it, the clock
 // object, is not written); its exit routine 0x646DB0 is a lone ret.
 int FrameSyncStart = static_cast<int>(SystemTimer::GetTime());
 } // namespace Network
 
 // gamemd 0x40EB90 Game::FrameDelayTimer initializer (?)
+// gamemd 0x40EBC0 Game::FrameDelayTimer exit routine (?)
 // The timer started on timeGetTime (0x5D5890, in milliseconds) with no
 // time left; then the clock word's constructor (MillisecondClock, 0x5D5870:
 // timeBeginPeriod(1)), whose destructor (0x5D5880) the exit routine

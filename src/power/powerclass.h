@@ -112,6 +112,34 @@ public:
 	// The x87 work chops (runtime/fpu.h). Named by behavior.
 	int SplitBar(int * excess, int * surplus, int * drain) const;
 
+	// (?) The blink started: 10 blinks (unknown_151C), unknown_timer_1510
+	// on the system clock for 3 ticks (its clock word an uninitialised
+	// stack word in the executable, 0 here). Update holds this in line.
+	// No caller in the executable. Named by behavior.
+	void StartBlink();
+
+	// (?) The bar's step delay: the runs' sum (unknown_1534 + unknown_1530
+	// + unknown_152C, at most BarScale) over BarScale times 5, truncated
+	// (fild / fidiv / fmul 5.0, chopped). Update holds this in line. No
+	// caller in the executable. Named by behavior.
+	int StepDelay() const;
+
+	// (?) The bar's height in steps, (SidebarClass::StripHeight + 3) / 3.
+	// No caller in the executable. Named by behavior.
+	static int BarHeight();
+
+	// (?) One run shrunk toward a new split (SplitBar): the first of the
+	// excess, drain and surplus runs above its share loses one. Update's
+	// evening out after a step up holds this in line. No caller in the
+	// executable. Named by behavior.
+	void ShrinkLongRun();
+
+	// (?) One run grown toward a new split (SplitBar): the first of the
+	// drain, excess and surplus runs below its share gains one. Update's
+	// evening out after a step down holds this in line. No caller in the
+	// executable. Named by behavior.
+	void GrowShortRun();
+
 	// Slot 10 (+0x28; YRpp GScreenClass::Update) as PowerClass has it: the
 	// power bar's animation, then the radar layer's (RadarClass::Update).
 	// Only while the map object's sidebar is active: while not moving

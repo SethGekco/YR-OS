@@ -5,12 +5,17 @@
 // VERIFIES 0x41E5C0
 // VERIFIES 0x41E5E0
 // VERIFIES 0x41E720
+// VERIFIES 0x41F080
+// VERIFIES 0x41FD30
+// VERIFIES 0x41FD40
+// VERIFIES 0x41FD50
 // VERIFIES 0x41EC90
 // VERIFIES 0x41F580
 // VERIFIES 0x41FB10
 // VERIFIES 0x41FCA0
 // VERIFIES 0x41FEE0
 // VERIFIES 0x41FFF0
+// VERIFIES 0x41E480 (AITriggerTypeClass::~AITriggerTypeClass, the plain destructor: the same body)
 // VERIFIES 0x4C4EF0
 // VERIFIES 0x4C4F90
 // VERIFIES 0x691630
@@ -790,6 +795,29 @@ void TestAITriggers()
 	met.ConditionType = 3;
 	enemy.PowerDrain = 151;
 	Check("met: power below 0", met.ConditionMet(&owner, &enemy, false));
+	// The two power kinds out of line (wave 25b: 0x41F030, no function of
+	// the ledger, and 0x41F080).
+	Check("red power: -1 below 0", met.EnemyRedPower(&owner, &enemy) && met.EnemyYellowPower(&owner, &enemy));
+	enemy.PowerDrain = 60;
+	Check("yellow power: 90 below 100", met.EnemyYellowPower(&owner, &enemy) && !met.EnemyRedPower(&owner, &enemy));
+	enemy.PowerDrain = 50;
+	Check("yellow power: 100 not below 100", !met.EnemyYellowPower(&owner, &enemy));
+	Check("power kinds: no enemy", !met.EnemyYellowPower(&owner, nullptr) && !met.EnemyRedPower(&owner, nullptr));
+	enemy.PowerDrain = 151;
+	{
+		// The three setters (0x41FD30, 0x41FD40, 0x41FD50).
+		AITriggerTypeClass probe;
+		TechnoTypeClass * const object = reinterpret_cast<TechnoTypeClass *>(&probe);
+		TeamTypeClass * const one = reinterpret_cast<TeamTypeClass *>(&owner);
+		TeamTypeClass * const two = reinterpret_cast<TeamTypeClass *>(&enemy);
+		probe.SetConditionObject(object);
+		probe.SetTeam1(one);
+		probe.SetTeam2(two);
+		Check("setters", probe.ConditionObject == object && probe.Team1 == one && probe.Team2 == two);
+		probe.SetConditionObject(nullptr);
+		probe.SetTeam1(nullptr);
+		probe.SetTeam2(nullptr);
+	}
 	met.ConditionType = 8;
 	Check("met: an unknown kind", !met.ConditionMet(&owner, &enemy, false));
 	met.ConditionType = -1;

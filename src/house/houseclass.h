@@ -1461,6 +1461,11 @@ public:
 	// Named by behavior; nothing in the executable calls it directly.
 	void FireAtEnemy(SuperClass * super);
 
+	// (?) 0x509CC0: an empty handler (`ret 4`, no caller) between
+	// FireAtEnemy and Fire_ParaDrop, a superweapon taken and nothing done.
+	// Named by behavior.
+	void Fire_Nothing(SuperClass * super);
+
 	// (?) The AI's expectation of its enemy's forces: of the enemy house
 	// (EnemyHouseIndex) the worth of its vehicles, aircraft and infantry
 	// (TotalOwned...Cost), each plus 3000 and plus a random amount (the
@@ -1680,6 +1685,119 @@ public:
 	// when full (only storage of its own or none); nothing when it cannot
 	// grow. An index past the count writes there and counts one more.
 	static void InsertBaseNode(DynamicVectorClass<BaseNodeClass> & nodes, BaseNodeClass const & node, int after);
+
+	// Wave 25b, the code between the functions (house/housegaps.cpp): the
+	// functions no analysis had made, most of them reached by no caller.
+
+	// (?) Update's cameo step on its own (0x4F9370): every superweapon of
+	// the house whose charge moved on (HasChargeProgressed, asked with
+	// whether this is the player's house) has its cameo redrawn when this
+	// is the player's house.
+	void Update_Super_Cameos();
+
+	// (?) The building of Buildings that is on the map, of a type with
+	// Storage, whose store has the most room left (Storage less the amount
+	// it holds; the first of equal ones), or null (0x4F9670).
+	BuildingClass * Find_Storage_With_Room() const;
+
+	// (?) SuggestedTeams for this house, returned by value (0x4FA210): the
+	// list TeamTypeClass::SuggestedTeams builds, copied (capacity and items
+	// as VectorClass's copy has them, then Count and CapacityIncrement).
+	DynamicVectorClass<TeamTypeClass *> Suggested_Teams(bool unused);
+
+	// (?) Whether another house that is neither this one by index nor an
+	// ally (an index of -1 counts as no ally) has at least one active
+	// building of type index `typeIndex` (ActiveBuildingTypes) (0x4FBD00).
+	bool Enemy_Has_Building(int typeIndex) const;
+
+	// (?) The building type being produced (ProducingBuildingTypeIndex),
+	// or null for -1 (0x4FD040).
+	BuildingTypeClass * Producing_Building_Type() const;
+
+	// (?) The zero position whatever is asked (0x4FD120: the CoordStruct at
+	// 0xA8EFF8 copied into `result`; `unused` is not read).
+	CoordStruct * Zero_Coords(CoordStruct * result, int unused) const;
+
+	// (?) AI_Think's fire-sale urgency on its own (0x4FD940): 0 in AIMode
+	// 3 or with a building on the map, alive and not in limbo, whose type
+	// has a Factory; otherwise 4 (critical).
+	int Check_Fire_Sale() const;
+
+	// (?) At urgency 4 the house sells its base and hunts (IHouse
+	// Fire_Sale then All_To_Hunt) and true; otherwise false (0x4FDCE0).
+	bool AI_Fire_Sale(int urgency);
+
+	// (?) The zone of `object`'s position (slot 18), -1 for null (0x4FFD50).
+	int Which_Zone(ObjectClass const * object) const;
+
+	// (?) The zone of the centre of `cell` (0x4FFD90).
+	int Which_Zone(CellStruct const & cell) const;
+
+	// (?) PowerOutput changed by `delta`, as AdjustPowerDrain changes the
+	// drain, while the game is active (0x501750); the power plants
+	// selected are redrawn and, when the house's being low on power
+	// changes outside the scenario's start, its connection points are
+	// told (none exist in this model).
+	void Adjust_Power_Output(int delta);
+
+	// (?) Whether no planning path but the selected one has a waypoint in
+	// `cell` (0x5022F0): the twelve paths are made on demand as
+	// GetPlanningWaypointAt makes them.
+	bool Cell_Free_Of_Other_Paths(CellStruct const * cell);
+
+	// (?) `waypoint` added to the selected planning path (0x502160, ret 4)
+	// unless another path already has a waypoint in its cell (the same
+	// test as Cell_Free_Of_Other_Paths, made in line); the twelve paths
+	// made on demand, the selected one too. No caller in the executable.
+	void Add_Planning_Waypoint(WaypointClass const * waypoint);
+
+	// (?) The zero cell into `result`; the two other words are not read
+	// (0x501AA0, ret 0xC).
+	static CellStruct * Zero_Cell(CellStruct * result, int unused1, int unused2);
+
+	// (?) A __fastcall (0x506CD0): `cell` brought into `rect` (each
+	// coordinate at least the rectangle's start and below its end, where
+	// it becomes the last cell, 16-bit sums) into `result`.
+	static CellStruct * Clamp_To_Rect(CellStruct * result, RectangleStruct const * rect, CellStruct const * cell);
+
+	// (?) The anger this house holds against `house` taken back
+	// (UpdateAngerNodes with the negated level of its first node); nothing
+	// for a house with no node (0x5093C0).
+	void Forgive_House(HouseClass * house);
+
+	// (?) FireAtEnemy's ion cannon kind (0x509C10): with an enemy, at the
+	// preferred target cell, else at PickIonCannonTarget's (QuarryType 1)
+	// or PickTargetByType's cell; nothing at the zero cell.
+	void Fire_Ion_Cannon(SuperClass * super);
+
+	// (?) The force shield kind (0x509EC0): at PreferredDefensiveCell2,
+	// else at PreferredDefensiveCell while AISuperDefenseFrames have not
+	// passed since it was set; nothing at the zero cell.
+	void Fire_Force_Shield(SuperClass * super);
+
+	// (?) With an enemy, at the cell of the enemy's building (newest first)
+	// that poses the greatest threat to this house (MapClass::
+	// GetThreatPosed; a building of Translucency 15 counts a random 0 to
+	// 100 instead); nothing when the enemy has none (0x50A350).
+	void Fire_At_Enemy_Building(SuperClass * super);
+
+	// (?) The country's IncomeMult (0x50C160).
+	float Get_Income_Multiplier() const;
+
+	// (?) PreferredDefensiveCell2 set (0x50DA40).
+	void Set_Preferred_Defensive_Cell2(CellStruct cell);
+
+	// (?) LostPoweredCenter's and RegainedPoweredCenter's work without the
+	// count (0x50E1C0, 0x50E280): the house's units of `type` not in limbo
+	// are deactivated (or reactivated), with the EVA line when any was and
+	// the player hears this house.
+	void Deactivate_Powered_Units(TechnoTypeClass * type);
+	void Reactivate_Powered_Units(TechnoTypeClass * type);
+
+	// (?) A __thiscall on a combo box (0x510D10): the eight entries
+	// "<Player @ A>" to "<Player @ H>" added in that order (CB_ADDSTRING),
+	// each with its item data 0x117B to 0x1182 (CB_SETITEMDATA). No caller.
+	static void Fill_Player_Slot_Combo(void * combo);
 
 	// (?) A superweapon was fired at `cell`: a computer house (no human,
 	// its country not MultiplayPassive) defends against a type that is

@@ -11,6 +11,7 @@
 #include "types/technotypeclass.h"
 
 // gamemd 0x629190 ParasiteClass::Array initializer (?)
+// gamemd 0x6291D0 ParasiteClass::Array exit routine (?)
 DynamicVectorClass<ParasiteClass *> ParasiteClass::Array;
 
 // gamemd 0x6292B0 ParasiteClass::ParasiteClass(FootClass*)
@@ -53,6 +54,20 @@ ParasiteClass::ParasiteClass(NoInit)
 	// The four vtable words (0x7EF890, 0x7EF874, 0x7EF86C, 0x7EF864) are
 	// the language's part; DynamicVectorClass::AddItem inlined.
 	Array.AddItem(this); // 0xAC4910
+}
+
+// gamemd 0x629390 ParasiteClass::ParasiteClass(NoInitClass const &) (?)
+// (?) no caller in the executable.
+ParasiteClass::ParasiteClass(BareNoInit)
+	: AbstractClass(AbstractClass::NoInit{}) // 0x4101C0
+{
+	SuppressionTimer.StartTime = Unsorted::CurrentFrame;    // +0x2C; 0xA8ED84
+	SuppressionTimer.TimeLeft = 0;                          // +0x34
+	DamageDeliveryTimer.TimeLeft = 0;                       // +0x40
+	DamageDeliveryTimer.StartTime = Unsorted::CurrentFrame; // +0x38
+	// The four vtable words (0x7EF890, 0x7EF874, 0x7EF86C, 0x7EF864) are
+	// the language's part; nothing else is written, and Array is not
+	// touched.
 }
 
 // gamemd 0x6296D0 ParasiteClass::GetClassID(ClassID *) const
@@ -177,7 +192,38 @@ bool ParasiteClass::CanExistOnVictimCell() const
 
 #include "object/pointerexpirednotification.h"
 
+// gamemd 0x629530 ParasiteClass::Clear_Grapple() (?)
+// (?) no caller in the executable.
+void ParasiteClass::Clear_Grapple()
+{
+	GrappleAnimFrame = 0; // +0x4C
+	GrappleAnimDelay = 0; // +0x50
+	GrappleState = 0;     // +0x48
+	if (GrappleAnim != nullptr) { // +0x44
+		GrappleAnim->UnInit(); // slot 62
+		GrappleAnim = nullptr;
+	}
+	if (GrappleAnimGotInvalid) { // +0x54
+		// DynamicVectorClass::RemoveItem by value, inlined.
+		DynamicVectorClass<AbstractClass *> & watchers = PointerExpiredNotification::NotifyInvalidAnim.Array;
+		int const index = watchers.FindItemIndex(this); // slot 4
+		if (index != -1 && index < watchers.Count) {
+			watchers.RemoveItem(index);
+		}
+		GrappleAnimGotInvalid = false;
+	}
+}
+
+// gamemd 0x629710 ParasiteClass::Reset_Grapple_Frame() (?)
+// (?) no caller in the executable.
+void ParasiteClass::Reset_Grapple_Frame()
+{
+	GrappleAnimDelay = 0; // +0x50
+	GrappleAnimFrame = 0; // +0x4C
+}
+
 // gamemd 0x62AF70 ParasiteClass::~ParasiteClass() (deleting)
+// gamemd 0x6293E0 ParasiteClass::~ParasiteClass()
 ParasiteClass::~ParasiteClass()
 {
 	GrappleAnimFrame = 0;

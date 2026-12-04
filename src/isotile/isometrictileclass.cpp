@@ -13,6 +13,7 @@
 #include "trigger/triggerimage.h"
 
 // gamemd 0x40C7A0 IsometricTileClass::Array initializer (?)
+// gamemd 0x40C7E0 IsometricTileClass::Array exit routine (?)
 DynamicVectorClass<IsometricTileClass *> IsometricTileClass::Array; // 0x87F750
 
 // gamemd 0x543780 IsometricTileClass::IsometricTileClass(int, CellStruct const&)

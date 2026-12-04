@@ -49,6 +49,7 @@ int RadSiteClass::GetSpread() const
 #include "map/mapclass.h"
 
 // gamemd 0x65B160 RadSiteClass::Array initializer (?)
+// gamemd 0x65B1A0 RadSiteClass::Array exit routine (?)
 DynamicVectorClass<RadSiteClass *> RadSiteClass::Array;
 
 // gamemd 0x65B1E0 RadSiteClass::RadSiteClass()

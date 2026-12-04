@@ -291,14 +291,50 @@ void Send_Private_Game_Options(char const * name, char const * options);
 // battle art unloaded: the button that closed it (2 cancels). Wave 22b.
 int Map_Dialog(void * parent);
 
-// (?) The map list's procedure (0x5E6920, not in the ledger; pending:
-// Pending::Call without a marker). Named by behavior.
+// (?) The map list's procedure (0x5E6920; wave 25b). No StandardWndProc
+// first. WM_PAINT: the owner-draw paint, the preview's start points (with
+// a preview), the pending fade-out, the window validated; WM_ERASEBKGND
+// and WM_DRAWITEM (the owner-drawn item) 1; WM_NCDESTROY frees the cached
+// surface. WM_COMMAND: back (0x5C0) closes it with 2; the random map
+// button (0x583) hides it while a random map is made and taken (see
+// lobby/lobbyguest.cpp); accept (0x6C5) takes the choice
+// (Accept_Map_Choice); a mode chosen in the mode list (0x6EB,
+// LBN_SELCHANGE, not while MapListFilling) asks the mode's consent (slot
+// 3) and fills the map list with its maps, the kept map name selected.
+// 0x497 sets the lists up (the session's mode, its maps, the session's map
+// selected; MapListScenario kept, MapListShown -1); 0x4E9 gives the mode
+// list's tooltip (the item's mode's CSFTooltip) and answers 1; 0x4EC draws
+// the dialog frame and passes the transition on. Others 0. Named by
+// behavior.
 std::intptr_t Map_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
-// (?) The map list's idle work (0x5E66F0, not in the ledger; pending:
-// Pending::Call without a marker): the selected map previewed, then the
-// game mode's own idle work. Named by behavior.
+// (?) The map list's idle work (0x5E66F0; wave 25b): the selected map
+// (found by its pointer among the session's maps, the count read once),
+// when it is not the one shown (MapListShown), chosen (Choose_Scenario) for
+// its preview (a random map's picture from RandMap.img, fetched without
+// one, the dialog redrawn and the random map's starts taken; any other map
+// fetched), noted as shown, and the kept map (MapListScenario) chosen
+// again; the selected map's description kept (MapListName; emptied without
+// one); then the game mode's own idle work, whose answer it is: a LAN game
+// Lobby_Packets_Service, an internet one WOL::Pump, a modem or null modem
+// one ModemHost::Lobby_Service, any other Game::CallBack and false. Named
+// by behavior.
 bool Map_Dialog_Service();
+
+// (?) The map list's state (wave 25b; only the procedure and the idle
+// work use them): the description of the map last selected (0x100
+// characters, up to the next global 0xAC10C8), the map whose preview was
+// last fetched (-1 after the set-up), the session's map at the set-up
+// (chosen again after each preview), the set-up running (the mode list's
+// changes ignored), a refusal of a mode shown (one box until a mode
+// consents) and the mode list's item last chosen (-1 at start, never
+// reset). Named by behavior.
+extern WideChar MapListName[0x100];   // 0xAC0EC8
+extern int MapListShown;              // 0xAC0D30
+extern int MapListScenario;           // 0xAC10E0
+extern bool MapListFilling;           // 0xAC11C8
+extern bool MapListRefused;           // 0xAC11C9
+extern std::intptr_t MapListModeItem; // 0x8316FC
 
 // (?) The LAN join request's timer (0xAC0230, a system clock countdown):
 // started with 600 ticks when a join request goes out (0x5DF410), read by

@@ -73,6 +73,18 @@ bool SeedOre(CellClass * cell)
 
 } // namespace
 
+// gamemd 0x749F00 VoxelAnimClass::DeleteAll() (?)
+void VoxelAnimClass::DeleteAll()
+{
+	// The destructor takes the animation out of Array.
+	while (Array.Count != 0) { // 0x887398
+		VoxelAnimClass * const first = Array.Items[0]; // 0x88738C
+		if (first != nullptr) {
+			delete first; // slot 8 with 1
+		}
+	}
+}
+
 // gamemd 0x749F30 VoxelAnimClass::Update()
 void VoxelAnimClass::Update()
 {

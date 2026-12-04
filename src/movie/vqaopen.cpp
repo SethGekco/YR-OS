@@ -840,8 +840,8 @@ int VQA::SetupBlocks(VQAHandle * handle)
 	handle->BlockCount = handle->BlocksAcross * handle->BlocksDown; // +0x6CC
 	handle->Drawer1 = &NoDrawer; // 0x7BF220
 	handle->Drawer2 = &NoDrawer;
-	// The executable first sets the presenter to 0x7BF230 (`or eax, -1;
-	// ret`), then overwrites it below either way.
+	// The presenter that shows nothing first, overwritten below either way.
+	handle->Presenter = &NoPresenter; // 0x7BF230
 	unsigned const flags = handle->Config.DrawFlags; // +0x80
 	if ((flags & 1) == 0) {
 		handle->Loader = &StepFrame;        // +0x77C; 0x7BEA40
@@ -857,11 +857,11 @@ int VQA::SetupBlocks(VQAHandle * handle)
 			handle->Drawer1 = &DrawBlocks4x4;
 			if ((handle->HeaderFlags & 4) != 0) { // +0xEA
 				if ((flags & 0x80) != 0) {
-					handle->Drawer2 = &Drawer7C4B80;
+					handle->Drawer2 = &DrawPartial4x4Opaque;
 				} else if ((flags & 0x40) != 0) {
-					handle->Drawer2 = &Drawer7C4F90;
+					handle->Drawer2 = &DrawPartial4x4Half;
 				} else {
-					handle->Drawer2 = &Drawer7C4730;
+					handle->Drawer2 = &DrawPartial4x4;
 				}
 			} else if ((flags & 0x40) != 0) {
 				handle->Drawer1 = &DrawBlocks4x4Half;
@@ -869,11 +869,11 @@ int VQA::SetupBlocks(VQAHandle * handle)
 			break;
 		case 1:
 			handle->Drawer1 = &DrawBlocks4x4Raw;
-			handle->Drawer2 = &Drawer7C39C0;
+			handle->Drawer2 = &DrawRuns4x4;
 			break;
 		case 4:
 			handle->Drawer1 = &DrawWords4x4;
-			handle->Drawer2 = &Drawer7C3EB0;
+			handle->Drawer2 = &DrawCodes4x4;
 			break;
 		default:
 			break;
@@ -882,11 +882,11 @@ int VQA::SetupBlocks(VQAHandle * handle)
 		if (handle->HeaderColorMode == 0) {
 			handle->Drawer1 = &DrawBlocks4x2;
 			if ((handle->HeaderFlags & 4) != 0) {
-				handle->Drawer2 = (flags & 0x80) != 0 ? &Drawer7C57D0 : &Drawer7C53A0;
+				handle->Drawer2 = (flags & 0x80) != 0 ? &DrawPartial4x2Opaque : &DrawPartial4x2;
 			}
 		} else if (handle->HeaderColorMode == 4) {
 			handle->Drawer1 = &DrawWords4x2;
-			handle->Drawer2 = &Drawer7C43A0;
+			handle->Drawer2 = &DrawCodes4x2;
 		}
 	}
 	return -1;

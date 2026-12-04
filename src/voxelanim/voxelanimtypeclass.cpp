@@ -14,6 +14,7 @@
 #include <cstring>
 
 // gamemd 0x4E7660 VoxelAnimTypeClass::Array initializer (?)
+// gamemd 0x4E76A0 VoxelAnimTypeClass::Array exit routine (?)
 DynamicVectorClass<VoxelAnimTypeClass *> VoxelAnimTypeClass::Array; // 0xA8EB28
 
 // gamemd 0x74AD80 VoxelAnimTypeClass::VoxelAnimTypeClass(char const *)
@@ -56,6 +57,7 @@ VoxelAnimTypeClass::VoxelAnimTypeClass(char const * id)
 	Array.AddItem(this);
 }
 
+// gamemd 0x74AF70 VoxelAnimTypeClass::~VoxelAnimTypeClass()
 // gamemd 0x74BA30 VoxelAnimTypeClass::~VoxelAnimTypeClass() (deleting)
 VoxelAnimTypeClass::~VoxelAnimTypeClass()
 {
@@ -298,6 +300,15 @@ template DynamicVectorClass<VoxelAnimTypeClass const *>::DynamicVectorClass(int,
 // gamemd 0x75E6B0 DynamicVectorClass<VoxelAnimTypeClass const *>::DynamicVectorClass(DynamicVectorClass<VoxelAnimTypeClass const *> const &)
 // gamemd 0x67C1F0 TypeList<VoxelAnimTypeClass const *>::TypeList(TypeList<VoxelAnimTypeClass const *> const &) (as 0x75E6B0, under the TypeList vtable)
 template DynamicVectorClass<VoxelAnimTypeClass const *>::DynamicVectorClass(DynamicVectorClass<VoxelAnimTypeClass const *> const &);
+
+// gamemd 0x74B620 VoxelAnimTypeClass::NameAt(unsigned int) (?)
+char const * VoxelAnimTypeClass::NameAt(unsigned index)
+{
+	if (index > static_cast<unsigned>(Array.Count)) { // 0xA8EB38, jbe
+		return ""; // 0x889F64
+	}
+	return Array.Items[index]->ID; // 0xA8EB2C; +0x24
+}
 
 // gamemd 0x74B640 VoxelAnimTypeClass::FindIndex(char const *) (?)
 int VoxelAnimTypeClass::FindIndex(char const * name)

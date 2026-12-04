@@ -19,6 +19,11 @@ public:
 	// the announcement tells RulesClass::Instance, read unchecked.
 	~AircraftTypeClass() override;
 
+	// (?) What the executable's no-init constructor (0x41C9F0) does:
+	// TechnoTypeClass's (0x711840), then the four vtable words.
+	// The C++ object is made by its own constructor first.
+	void ConstructNoInit();
+
 	// A new type named `id` (moves as Winged, SpeedType 4): no array
 	// index yet, every flag cleared, SpawnDelay 3; a new unique id; listed
 	// in Array, ArrayIndex then the first place it is listed at (-1 when

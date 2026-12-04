@@ -198,6 +198,10 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 	std::intptr_t unknown_98 = 0;                           // +0x98  an AudioLevelsTag *
 	std::intptr_t unknown_9C = 0;                           // +0x9C  an AudioLevelsTag *
 	int Priority = 0;                                       // +0xA0  (?) FindChannel gives up the lowest
+	// (?) Flags' taken bit (8): 8 when taken, else 0. Nothing calls it
+	// (0x402430, between Finished and Take). Named by behavior.
+	unsigned IsTaken() const;
+
 	unsigned Flags = 0;                                     // +0xA4  1: playing, 4: paused, 8: taken (Take), 0x10: held by an event
 	int Repeats = 0;                                        // +0xA8  (?) how often the sound starts over, -1 for ever
 	AudioDeviceTag * Device = nullptr;                      // +0xAC
@@ -249,6 +253,11 @@ struct AudioSampleTag : AudioListNode // +0x00  the cache's ring (AudioSampleCac
 
 	// The sound to hand a channel (the address of Sound).
 	AudioSoundTag * GetSound();
+
+	// (?) UseCount and ID read. Nothing calls them (0x401FB0 after
+	// Release, 0x402020 after Free). Named by behavior.
+	int GetUseCount() const;
+	int GetID() const;
 
 	// (?) Gives the sample back to its cache: out of the cache's ring
 	// (when it is in one), each fragment of its sound out of the chain,
@@ -758,6 +767,16 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	int Frequency = 0;                     // +0x14C  (?) 100 plus the type's random FDelta: the channel's middle level
 	int VolumeCut = 0;                     // +0x150  (?) a random part of the type's VShift, in percent
 	int unknown_154 = 0;                   // +0x154
+	// (?) PauseCount read. Nothing calls it (0x405490, after Resume).
+	// Named by behavior.
+	int GetPauseCount() const;
+
+	// (?) Enabled cleared, set and read (0x406730, 0x406740, 0x406750,
+	// after CreateNamed). Nothing calls them. Named by behavior.
+	static void Disable();
+	static void Enable();
+	static int IsEnabled();
+
 	int PauseCount = 0;                    // +0x158  (?)
 	int Order[32] = {};                    // +0x160  (?) the places in Samples a round has left (StartRound)
 	int unknown_1E0 = 0;                   // +0x1E0  (?) how many of Order are left
@@ -929,6 +948,15 @@ struct AudioDeviceTag : AudioListNode // +0x00  its place in Audio::Devices
 	AudioLevelsTag Levels;                 // +0x68  (?) the device's own levels (the pointer at 0x87E73C points here once it is open)
 	AudioLevelsTag * unknown_E8 = nullptr; // +0xE8  (?) one more level set for every channel
 	int CreatedIndex = 0;                  // +0xEC  (?) the index Create was asked for (-1 made 0)
+	// (?) Format set to a copy of `format` (it arrives in EDX; eight
+	// words, rep movsd). Nothing calls it (0x4031B0, after MixChannels).
+	// Named by behavior.
+	void SetFormat(AudioSampleData const * format);
+	// (?) unknown_F4 and ChannelCount read. Nothing calls them (0x403490,
+	// 0x4034A0, before AddNewChannel). Named by behavior.
+	int GetMostChannels() const;
+	int GetChannelCount() const;
+
 	int ChannelCount = 0;                  // +0xF0  (?) the channels in the ring (AddChannel, LeaveDevice)
 	int unknown_F4 = 0;                    // +0xF4  (?) the most channels (AddNewChannel); 100 once DirectSoundDriver::StartDevice ran
 	AudioListNode Channels;                // +0xF8  a ring head
@@ -1183,6 +1211,11 @@ void Resume();
 // (?) The DirectSound object (0x87E89C, Platform::DirectSound): null
 // without sound. Named by behavior.
 void * DirectSound();
+
+// (?) The primary sound buffer (0x87E8A0, Platform::PrimaryBuffer): null
+// without sound. Nothing calls it (0x40A7B0, after DirectSound). Named by
+// behavior.
+void * PrimaryBuffer();
 
 // (?) The sound system's service, which the game's idle work runs first
 // (Game::CallBack): nothing while it runs already (ServiceBusy) or

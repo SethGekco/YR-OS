@@ -7,6 +7,7 @@
 #include <cwchar>
 
 // gamemd 0x4C3C10 EgoClass::Array initializer (?)
+// gamemd 0x4C3C50 EgoClass::Array exit routine (?)
 DynamicVectorClass<EgoClass *> EgoClass::Array;
 Surface * EgoClass::Canvas = nullptr; // 0x8A0F58
 WideChar EgoClass::LineBuffer[0x140A] = {}; // 0x8A0F5C
@@ -24,6 +25,13 @@ int Length(WideChar const * text)
 }
 
 } // namespace
+
+// gamemd 0x4C3CE0 EgoClass::Scroll(int) (?)
+bool EgoClass::Scroll(int pixels)
+{
+	Y -= pixels;    // +0x08
+	return Y < -20; // signed
+}
 
 // gamemd 0x4C3D00 EgoClass::Render(bool) (?)
 void EgoClass::Render(bool force)

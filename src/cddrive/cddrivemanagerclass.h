@@ -17,6 +17,10 @@ public:
 	// and B: are tried the same way. The debug prints are dropped.
 	CDDriveManagerClass();
 
+	// Empty (0x4E6140 is a bare return); the exit routine 0x4E8110 calls
+	// it for Instance.
+	~CDDriveManagerClass();
+
 	// Which disc is in `drive` (0 for A:): 2 (Yuri's Revenge) when the
 	// volume is labelled "YR1" (any case) and "<drive>:\YR1.dsk" opens
 	// (two tries); else -1. While the drive is not ready

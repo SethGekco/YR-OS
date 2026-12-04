@@ -15,8 +15,10 @@
 #include <new>
 
 // gamemd 0x4D0750 FoggedObjectClass::Array initializer (?)
+// gamemd 0x4D0790 FoggedObjectClass::Array exit routine (?)
 DynamicVectorClass<FoggedObjectClass *> FoggedObjectClass::Array; // 0x8B3D10
 // gamemd 0x4D07F0 FoggedObjectClass::Index initializer (?)
+// gamemd 0x4D0820 FoggedObjectClass::Index exit routine (?)
 IndexClass<FoggedObjectClass *> FoggedObjectClass::Index;         // 0x8B3CC0
 
 // The table's growth and its binary search have their own copies for this
@@ -185,6 +187,20 @@ short CellOf(int leptons)
 }
 
 } // namespace
+
+// gamemd 0x4D0860 FoggedObjectClass::FoggedObjectClass(noinit_t) (?)
+void FoggedObjectClass::ConstructNoInit()
+{
+	// AbstractClass's no-init constructor (0x4101C0) sets the vtables only.
+	DrawRecords.Items = nullptr;        // +0x60
+	DrawRecords.Capacity = 0;           // +0x64
+	DrawRecords.IsInitialized = true;   // +0x68
+	DrawRecords.IsAllocated = false;    // +0x69
+	DrawRecords.CapacityIncrement = 10; // +0x70
+	DrawRecords.Count = 0;              // +0x6C
+	// The list's vtable (0x7E8BA0) and the four of the object (0x7E8B38 ..)
+	// have no counterpart here.
+}
 
 // gamemd 0x4D08B0 FoggedObjectClass::FoggedObjectClass()
 FoggedObjectClass::FoggedObjectClass()

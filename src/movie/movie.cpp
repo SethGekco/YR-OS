@@ -245,6 +245,18 @@ bool Game::FindMovieFile(char const * name, char * found, int unused)
 void * Game::CurrentVQA = nullptr;           // 0xABF3F4
 MovieHandle * Game::CurrentMovie = nullptr;  // 0xABF3F8
 
+// gamemd 0x5BF520 Game::HasInGameMovies() (?)
+bool Game::HasInGameMovies()
+{
+	return InGameMovies.Count > 0; // 0xB45B68
+}
+
+// gamemd 0x5C00B0 Game::IsVQAPlaying() (?)
+bool Game::IsVQAPlaying()
+{
+	return CurrentVQA != nullptr; // 0xABF3F4
+}
+
 // gamemd 0x5C0980 Game::IsMoviePlaying()
 bool Game::IsMoviePlaying()
 {

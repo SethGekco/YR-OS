@@ -96,6 +96,12 @@ struct AudioBufferItemTag : AudioListNode // +0x00
 	// no buffer only leaves its ring here).
 	void Unlink();
 
+	// (?) The item after this one in its buffer's ring, the buffer's head
+	// passed over; null when the ring has no other entry than the head
+	// after it. Owner and the links are read unchecked. Nothing calls it
+	// (0x408E50). Named by behavior.
+	AudioBufferItemTag * NextInRing();
+
 	void * Block = nullptr;           // +0x10  what operator new gave
 	int Shift = 0;                    // +0x14
 	char * Data = nullptr;            // +0x18  the aligned start inside Block
@@ -181,6 +187,19 @@ struct AudioBufferCursorTag
 	// negative count.)
 	int TransferFile(std::FILE * file, int bytes, int * moved);
 
+	// (?) Hold set to `hold` (it arrives in EDX); answers 0. Nothing calls
+	// it (0x408EB0).
+	int SetHold(int hold);
+	// (?) Hold, Which, Error and Offset read. Nothing calls them (0x408EC0,
+	// 0x408ED0, 0x4090F0, 0x409330). Named by behavior.
+	int GetHold() const;
+	int GetWhich() const;
+	int GetError() const;
+	unsigned GetOffset() const;
+	// (?) The buffer's other cursor (Which + 1, 2 taken as 0). Owner is
+	// read unchecked. Nothing calls it (0x409340). Named by behavior.
+	AudioBufferCursorTag * Other();
+
 	AudioBufferTag * Owner = nullptr;       // +0x00
 	char * Position = nullptr;              // +0x04
 	int Run = 0;                            // +0x08  bytes in one piece at Position
@@ -242,6 +261,11 @@ struct AudioBufferTag
 
 	// TotalSize.
 	int GetTotalSize() const;
+
+	// (?) Whether cursor 0 may move over nothing more (its Limit equals its
+	// Done: Writable() is 0). Nothing calls it (0x408D60). Named by
+	// behavior.
+	bool IsFull() const;
 
 	// How many bytes cursor 1 (taking out) and cursor 0 (putting in) may
 	// still move over.

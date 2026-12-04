@@ -120,6 +120,12 @@ public:
 	// the cell is at (0, 0); see the definition.
 	~CellClass() override;
 
+	// (?) What the executable's no-init constructor (0x47B360) does:
+	// AbstractClass's (0x4101C0), then LightConvert (+0x34) and Passability
+	// (+0x4C) cleared and the four vtable words.
+	// The C++ object is made by its own constructor first.
+	void ConstructNoInit();
+
 	// Slot 11 (+0x2C).
 	// gamemd 0x487E60 CellClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Cell; }

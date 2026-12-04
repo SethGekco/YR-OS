@@ -60,7 +60,7 @@ struct ToolTipIndexClass
 	// The bare binary search of `count` sorted pairs at `table`.
 	static Node * Search_Sorted(Node * table, int count, unsigned const & id);
 
-	// qsort's comparator (0x725040, not a ledger function): 0 for equal
+	// qsort's comparator (0x725040): 0 for equal
 	// ids, else 1 when the left id is the greater as a SIGNED number and
 	// -1 when not.
 	static int Compare(void const * left, void const * right);

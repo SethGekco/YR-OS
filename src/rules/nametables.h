@@ -68,6 +68,14 @@ char const * LayerName(int index);
 // Category `index`'s short name, "<none>" outside the eleven (unsigned).
 char const * CategoryName(int index);
 
+// (?) Category `index`'s long name, "<none>" outside the eleven
+// (unsigned). No caller in the executable.
+char const * CategoryLongName(int index);
+
+// (?) Edge `index`'s name, "None" outside the five (unsigned). No caller in
+// the executable.
+char const * EdgeName(int index);
+
 // The category whose short or long name (the short one asked first) is
 // `name`; -1 for null or an unknown name.
 int CategoryFromName(char const * name);

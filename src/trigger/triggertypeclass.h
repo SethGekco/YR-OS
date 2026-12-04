@@ -47,6 +47,10 @@ public:
 	// __fastcall with the name in ECX. Named by behavior.
 	static int PersistenceFromName(char const * name);
 
+	// (?) 0x7271D0, no caller: the name of persistence `persistence`
+	// from the same table, not checked (a __fastcall). Named by behavior.
+	static char const * PersistenceName(int persistence);
+
 	// Not game functions: the saved-game image of the fields (see
 	// AbstractClass::Pack_Image).
 	void Pack_Image(unsigned char * image) const override;

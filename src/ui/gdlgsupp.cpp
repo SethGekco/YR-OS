@@ -25,6 +25,56 @@ int GDlgSupp::ControlEId(int row)
 	}
 }
 
+// gamemd 0x4E3380 GDlgSupp::RowOfControlE(int) (?)
+int GDlgSupp::RowOfControlE(int id)
+{
+	switch (id) {
+	case 0x6DA:
+		return 0;
+	case 0x6DB:
+		return 1;
+	case 0x6DC:
+		return 2;
+	case 0x6DD:
+		return 3;
+	case 0x6DE:
+		return 4;
+	case 0x6DF:
+		return 5;
+	case 0x6E0:
+		return 6;
+	case 0x6E1:
+		return 7;
+	default:
+		return -1;
+	}
+}
+
+// gamemd 0x4E3440 GDlgSupp::PingId(int) (?)
+int GDlgSupp::PingId(int row)
+{
+	switch (row) {
+	case 0:
+		return 0x754;
+	case 1:
+		return 0x755;
+	case 2:
+		return 0x756;
+	case 3:
+		return 0x757;
+	case 4:
+		return 0x758;
+	case 5:
+		return 0x759;
+	case 6:
+		return 0x75A;
+	case 7:
+		return 0x75B;
+	default:
+		return -1;
+	}
+}
+
 // gamemd 0x4E37D0 GDlgSupp::ControlAId(int) (?)
 int GDlgSupp::ControlAId(int row)
 {
@@ -459,6 +509,39 @@ bool GDlgSupp::ColorTaken(int index)
 	return ColorChoices[index].Owner != -1; // unchecked index
 }
 
+// gamemd 0x4E44E0 GDlgSupp::RowColorChoice(int) (?)
+int GDlgSupp::RowColorChoice(int id)
+{
+	int const row = RowOfControlB(id); // in line
+	for (int i = 0; i < 9; ++i) {
+		if (ColorChoices[i].Owner == row) { // 0x8B4040, 0xC apart
+			return i;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x4E5A10 GDlgSupp::ColorTip(int) (?)
+WideChar const * GDlgSupp::ColorTip(int color)
+{
+	switch (color) {
+	case -2:
+		return Text("STT:PlayerColorRandom", 0x422); // 0x822AC4
+	case 0:
+		return Text("STT:PlayerColorGold", 0x424); // 0x822AB0
+	case 1:
+		return Text("STT:PlayerColorRed", 0x426); // 0x822A9C
+	case 2:
+		return Text("STT:PlayerColorBlue", 0x428); // 0x822A88
+	case 3:
+		return Text("STT:PlayerColorGreen", 0x42A); // 0x822A70
+	case 4:
+		return Text("STT:PlayerColorObserver", 0x42C); // 0x8229FC
+	default:
+		return nullptr;
+	}
+}
+
 // gamemd 0x4E45A0 GDlgSupp::FillColorCombo(HWND, int) (?)
 void GDlgSupp::FillColorCombo(void * dialog, int id)
 {
@@ -545,6 +628,24 @@ void GDlgSupp::ResetStartChoices(int open)
 bool GDlgSupp::StartTaken(int index)
 {
 	return StartChoices[index].Owner != -1; // unchecked index
+}
+
+// gamemd 0x4E5000 GDlgSupp::RowStartChoice(int) (?)
+int GDlgSupp::RowStartChoice(int id)
+{
+	int const row = RowOfControlC(id); // in line
+	for (int i = 0; i < 9; ++i) {
+		if (StartChoices[i].Owner == row) { // 0x8B3F38, 0xC apart
+			return i;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x4E5B40 GDlgSupp::TeamTaken(int) (?)
+bool GDlgSupp::TeamTaken(int index)
+{
+	return TeamChoices[index].Owner != -1; // 0x8B3FC8; unchecked index
 }
 
 // gamemd 0x4E50C0 GDlgSupp::FillStartCombo(HWND, int) (?)
@@ -676,13 +777,6 @@ bool SelectRowIsObserver(int row)
 	return node == NodeNameType::OpenObserverSlot && node != nullptr && node->SpectatorFlag == 0xFFFFFFFFu;
 }
 
-// The ping control of a row (inline in ShowPing): 0x754 to 0x75B, -1 for
-// anything else.
-int PingId(int row)
-{
-	return row >= 0 && row <= 7 ? 0x754 + row : -1;
-}
-
 // Not a game function: the shared body of SelectColor / SelectStart (one
 // copy each in the executable over its own table): the combo hidden, the
 // row's old choice freed, the item with `value` selected and, unless -2,
@@ -786,7 +880,7 @@ char const PingRed[] = "pingr.pcx";
 // gamemd 0x4E34A0 GDlgSupp::ShowPing(HWND, int, int) (?)
 void GDlgSupp::ShowPing(void * dialog, int row, int ping)
 {
-	void * const window = Platform::Get_Dialog_Item(dialog, PingId(row)); // GetDlgItem
+	void * const window = Platform::Get_Dialog_Item(dialog, GDlgSupp::PingId(row)); // GetDlgItem; 0x4E3440 in line
 	BSurface * picture = nullptr;
 	if (ping == 0) {
 		picture = PCX::Instance.GetSurface(PingGreen, nullptr); // 0xAC4848
@@ -800,6 +894,21 @@ void GDlgSupp::ShowPing(void * dialog, int row, int ping)
 	// calls; no caller reads it.
 	if (window != reinterpret_cast<void *>(static_cast<std::intptr_t>(-1))) {
 		OwnerDraw::SetStaticPCX(window, picture);
+	}
+}
+
+// gamemd 0x4E33F0 GDlgSupp::PingPicture(int) (?)
+BSurface * GDlgSupp::PingPicture(int ping)
+{
+	switch (ping) {
+	case 0:
+		return PCX::Instance.GetSurface(PingGreen, nullptr); // 0x844B18; 0xAC4848, 0x6BA140
+	case 1:
+		return PCX::Instance.GetSurface(PingYellow, nullptr); // 0x844B1C
+	case 2:
+		return PCX::Instance.GetSurface(PingRed, nullptr); // 0x844B20
+	default:
+		return nullptr;
 	}
 }
 

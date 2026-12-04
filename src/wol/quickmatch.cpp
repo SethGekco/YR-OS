@@ -2,7 +2,7 @@
 
 #include "wol/quickmatch.h"
 
-#include "pending/seams_wol.h"
+#include "lobby/lobby.h"
 #include "platform/window.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
@@ -71,7 +71,7 @@ void WOL::Match_Server_Message(char const * message, bool fromPrivate)
 		if (haveChat) {
 			Chat->RequestChannelLeave(); // 0xAC116C, slot +0x24
 		}
-		Seam::NetShare_Message_Box(Wonline_Text("WOL:MatchFailExit", 0x701A), 0, &Service_Pump, false); // 0x5E2CD0; 0x77D710
+		NetShare::Message_Box(Wonline_Text("WOL:MatchFailExit", 0x701A), 0, &Service_Pump, false); // 0x5E2CD0; 0x77D710
 		Platform::Set_Event(Events[EventAbort]); // 0xB73684
 		return;
 	}

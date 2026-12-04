@@ -93,6 +93,13 @@ public:
 	// NotifyInvalidActionOrEvent.
 	TActionClass();
 
+	// (?) 0x6DD180, the loading constructor: AbstractClass's no-init
+	// constructor (0x4101C0), the four vtable words (the language's);
+	// nothing else is written and the action joins no list. No caller in
+	// the executable. Modelling: the members' default values are written
+	// here (the executable keeps the memory's bytes). Named by behavior.
+	explicit TActionClass(NoInit tag);
+
 	// Slot 8 (+0x20), the executable's deleting destructor with the body
 	// inline: the action is announced as gone (to the actions and events),
 	// then leaves NotifyInvalidType, NotifyInvalidActionOrEvent and Array.
@@ -512,6 +519,46 @@ public:
 	// (a tree); null for none and for cell (0, 0). A __fastcall with the
 	// coordinates in ECX; action 99 asks it what to damage.
 	static ObjectClass * FindBuildingOrTerrainAt(CoordStruct const & coords);
+
+	// The handlers Execute carries inlined whose out-of-line copies no
+	// caller reaches (wave 25b, trigger/tactiongaps.cpp): each is the
+	// case's instructions, so Execute calls them. Named by behavior.
+	// - AllToHunt (0x6E1FF0, kind 0x06): the house Value names (false
+	//   without one) sends everything to hunt.
+	// - RevealAllMap (0x6E1330, 0x10): the whole map revealed to the
+	//   player, once (Visionary).
+	// - SetAutoBaseBuilding (0x6E0EF0, 0x1E): automatic base building for
+	//   `house` on or off by Value's low byte.
+	// - DisableUserInput (0x6E2660, 0x2E) and EnableUserInput (0x6E26C0,
+	//   0x2F): the player's input locked (placement and the cursor modes
+	//   off first) or unlocked.
+	// - PanToWaypoint (0x6E26D0, 0x30) and JumpCameraToWaypoint (0x6E2790,
+	//   0x70): the view moves to waypoint Waypoint at speed Value, or
+	//   jumps there.
+	// - ReshroudMap (0x6E2950, 0x33): MapClass::ReshroudMap with `house`.
+	// - ParticleAnimAtWP (0x6E0110, 0x58): a particle system of type
+	//   number Value at waypoint Waypoint.
+	// - DoNothing (0x6E21D0): true, nothing read.
+	// All answer true but AllToHunt without a house.
+	bool AllToHunt(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool RevealAllMap(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetAutoBaseBuilding(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool DisableUserInput(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool EnableUserInput(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool PanToWaypoint(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool JumpCameraToWaypoint(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ReshroudMap(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ParticleAnimAtWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool DoNothing(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
+	// (?) Text set from `text`, trimmed: the characters 1 to 0x20 at its
+	// start skipped, at most 31 copied (the last byte zeroed), then those
+	// at its end cut off. Null or blank text empties it. No caller.
+	// Named by behavior.
+	void SetText(char const * text);
+
+	// (?) Text, or null while it is empty. No caller. Named by behavior.
+	char const * GetText() const;
 
 	// Action kinds the converted code names (YRpp TriggerAction).
 	enum : int

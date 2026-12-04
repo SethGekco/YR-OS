@@ -60,6 +60,8 @@
 // Each record's first word -1 and the other five 0; no exit routine.
 NetQueue::PlayerTiming NetQueue::Timings[7] = {{-1}, {-1}, {-1}, {-1}, {-1}, {-1}, {-1}}; // 0xAFA358
 unsigned short NetQueue::MySent = 0;
+// gamemd 0x648340 NetQueue::CrcWait exit routine (?)
+// A bare return: the timer has nothing to destroy.
 CDTimerClass NetQueue::CrcWait;
 bool NetQueue::CrcWaitMade = false;
 unsigned NetQueue::SyncKey = 0;

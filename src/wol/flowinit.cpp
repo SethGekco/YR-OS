@@ -3,7 +3,7 @@
 #include "wol/flowinit.h"
 
 #include "game/initialvalues.h"
-#include "pending/seams_wol.h"
+#include "lobby/lobby.h"
 #include "platform/com.h"
 #include "platform/registry.h"
 #include "rules/inicrc.h"
@@ -90,7 +90,7 @@ void Empty_Table(Dictionary<Wstring, V> & table)
 // The message box of a start failure: kind 0, no service.
 int Fail(char const * label, int line)
 {
-	Seam::NetShare_Message_Box(StringTable::LoadString(label, nullptr, WonlineFile, line), 0, nullptr, false); // 0x5E2CD0
+	NetShare::Message_Box(StringTable::LoadString(label, nullptr, WonlineFile, line), 0, nullptr, false); // 0x5E2CD0
 	return -2;
 }
 

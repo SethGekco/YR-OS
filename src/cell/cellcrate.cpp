@@ -137,6 +137,7 @@ bool Is_Listed(DynamicVectorClass<UnitTypeClass *> const & types, UnitTypeClass 
 } // namespace
 
 // gamemd 0x481A00 CellClass::CollectCrate(FootClass *)
+// gamemd 0x482B80 CellClass::CollectCrate(FootClass *) (no function starts there: part of 0x481A00)
 bool CellClass::CollectCrate(FootClass * foot)
 {
 	if (foot == nullptr) {
@@ -479,6 +480,9 @@ bool CellClass::CollectCrate(FootClass * foot)
 		if (foot->Owner->IsControlledByCurrentPlayer()) {
 			VocClass::PlayAt(rules.CratePromoteSound, Floor_Centre(*this)); // +0x1FC
 		}
+		// The executable's call sits in the shared tail 0x4832F0 (the case
+		// pushes its sound at 0x482B81 and jumps there); Ghidra made a
+		// function of 0x482B80, a byte inside this case (wave 25b: kind d).
 		break;
 	case Powerup::HealBase:
 		if (foot->Owner->IsControlledByCurrentPlayer()) {

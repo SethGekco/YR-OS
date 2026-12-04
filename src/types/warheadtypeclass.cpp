@@ -6,6 +6,7 @@
 #include "runtime/crc.h"
 
 // gamemd 0x40F490 WarheadTypeClass::Array initializer (?)
+// gamemd 0x40F4D0 WarheadTypeClass::Array exit routine (?)
 DynamicVectorClass<WarheadTypeClass *> WarheadTypeClass::Array; // 0x8874C0
 
 #include "object/pointerexpirednotification.h"
@@ -215,6 +216,7 @@ long WarheadTypeClass::GetClassID(ClassID * id) const
 	return 0;
 }
 
+// gamemd 0x75D230 WarheadTypeClass::~WarheadTypeClass()
 // gamemd 0x75E510 WarheadTypeClass::~WarheadTypeClass() (deleting)
 WarheadTypeClass::~WarheadTypeClass()
 {
@@ -255,6 +257,16 @@ template bool VectorClass<WarheadTypeClass *>::SetCapacity(int, WarheadTypeClass
 template bool DynamicVectorClass<WarheadTypeClass *>::SetCapacity(int, WarheadTypeClass * *);
 // gamemd 0x40F730 VectorClass<WarheadTypeClass *>::Clear()
 template void VectorClass<WarheadTypeClass *>::Clear();
+// gamemd 0x40F5C0 WarheadTypeClass::NameOf(int) (?)
+char const * WarheadTypeClass::NameOf(int index)
+{
+	// The -1 test is the executable's own, before the unsigned one.
+	if (index == -1 || static_cast<unsigned>(index) >= static_cast<unsigned>(Array.Count)) { // 0x8874D0
+		return nullptr;
+	}
+	return Array.Items[index]->ID; // 0x8874C4; +0x24
+}
+
 // gamemd 0x40F5E0 DynamicVectorClass<WarheadTypeClass *>::Clear()
 template void DynamicVectorClass<WarheadTypeClass *>::Clear();
 // gamemd 0x40F760 VectorClass<WarheadTypeClass *>::FindItemIndex(WarheadTypeClass * const &) const
@@ -444,11 +456,7 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 					break;
 				}
 			}
-			if (std::strchr(piece, '%') != nullptr) { // 0x7CAF30
-				Verses[i] = FPU::Chop_Multiply(static_cast<double>(std::atoi(piece)), 0.01);
-			} else {
-				Verses[i] = std::atof(piece); // 0x7C9D66
-			}
+			Verses[i] = ReadVerse(piece); // inlined: 0x75CE80
 			piece = std::strtok(nullptr, ",");
 		}
 	}
@@ -463,6 +471,15 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 
 #include <cstring>
 
+// gamemd 0x75D1B0 WarheadTypeClass::WarheadTypeClass(noinit_t) (?)
+void WarheadTypeClass::ConstructNoInit()
+{
+	AbstractTypeClass::ConstructNoInit(); // 0x410960
+	SavedLists::Reset(AnimList);      // +0x104: Items 0, Capacity 0, IsInitialized, Count 0, increment 10
+	SavedLists::Keep(DebrisTypes);    // +0x18C: the vtable word only
+	SavedLists::Keep(DebrisMaximums); // +0x1A8
+}
+
 // gamemd 0x75E0C0 WarheadTypeClass::Load(IStream *)
 long WarheadTypeClass::Load(IStream * stream)
 {
@@ -472,13 +489,10 @@ long WarheadTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	// The no-init constructor in place: AbstractTypeClass's (0x410960),
-	// AnimList's (0x525250 with 0 and null, TypeList's vtable), the two
-	// debris lists' (0x75E690, 0x75E6A0, which keep the image), then the
-	// four vtable words.
+	// The no-init constructor in place (0x75D1B0's body; the executable
+	// calls the lists' constructors here: AnimList's 0x525250 with 0 and
+	// null, the debris lists' 0x75E690 and 0x75E6A0, which keep the image).
 	ConstructNoInit();
-	SavedLists::Keep(DebrisTypes);    // 0x75E690
-	SavedLists::Keep(DebrisMaximums); // 0x75E6A0
 	// AnimList is made again unconditionally (the same constructor once
 	// more), then read back.
 	SavedLists::Reader reader(stream);
@@ -638,4 +652,13 @@ void WarheadTypeClass::Unpack_Image(unsigned char const * image)
 	for (WarheadFlag const & flag : WarheadFlags) {
 		this->*flag.Field = image[flag.Offset] != 0;
 	}
+}
+
+// gamemd 0x75CE80 WarheadTypeClass::ReadVerse(char const *) (?)
+double WarheadTypeClass::ReadVerse(char const * piece)
+{
+	if (std::strchr(piece, '%') != nullptr) { // 0x7CAF30
+		return FPU::Chop_Multiply(static_cast<double>(std::atoi(piece)), 0.01); // 0x7C9BFD; 0x7E3808
+	}
+	return std::atof(piece); // 0x7C9D66
 }

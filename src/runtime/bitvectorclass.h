@@ -12,6 +12,20 @@
 class BitVectorClass
 {
 public:
+	BitVectorClass() = default;
+
+	// (?) A vector of `count` bits over `bytes` (0x74BBA0, no caller): the
+	// bit count `count`, nothing cached, the byte vector made (count + 7)
+	// / 8 bytes through its vtable (slot 2) over `bytes` (its own block
+	// when null). Named by behavior.
+	BitVectorClass(unsigned count, unsigned char * bytes);
+
+	// (?) A copy of `other` (0x74BBF0, no caller): nothing cached, then
+	// the other's cached bit and index taken, the bytes copied as
+	// operator= copies them and the other's bit count, last. Named by
+	// behavior.
+	BitVectorClass(BitVectorClass const & other);
+
 	// (?) A copy of `other` (0x74BCA0): the cached bit written back
 	// (CachedIndex then -1); the other's cached bit and index taken; the
 	// bytes copied (VectorClass's assignment in line: emptied through the
@@ -39,6 +53,16 @@ public:
 	// (?) The cached bit written back, the bit count 0 and the bytes
 	// emptied (slot 3) (0x74BEA0). Named by behavior.
 	void Clear();
+
+	// (?) Every byte of the storage (Capacity of them, none when it is
+	// not positive) set to 0, the cache dropped (CachedIndex -1, the
+	// cached bit not written back); the bit count kept (0x74BEE0, no
+	// caller). Named by behavior.
+	void Reset();
+
+	// (?) As Reset, the bytes set to 0xFF (0x74BF10, no caller). Named by
+	// behavior.
+	void SetAll();
 
 	// (?) Moves the cache to bit `index` (0x74BF40): an index at or past
 	// the bit count (unsigned) means none (-1). When it differs from

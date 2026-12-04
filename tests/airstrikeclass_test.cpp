@@ -1,6 +1,7 @@
 // AirstrikeClass: the air strike a unit calls.
 //
 // VERIFIES 0x41D380 (constructor), VERIFIES 0x41DD50 (destructor),
+// VERIFIES 0x41D4C0 (AirstrikeClass::~AirstrikeClass, the plain destructor: the same body)
 // VERIFIES 0x41D7A0 (GetClassID), VERIFIES 0x41DD40 (WhatAmI),
 // VERIFIES 0x41DD30 (Size), VERIFIES 0x41D6E0 (ComputeCRC),
 // VERIFIES 0x41DC50 (Update), VERIFIES 0x41DB40 (ClearTarget).

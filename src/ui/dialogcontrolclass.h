@@ -12,6 +12,8 @@ namespace OwnerDraw {
 class DialogControl
 {
 public:
+	// gamemd 0x624080 OwnerDraw::DialogControl::DialogControl()
+	// (the vtable stored, `this` answered; inline in its subclasses)
 	DialogControl() = default;
 
 	// Slot 0 (+0x00). Nothing of its own.

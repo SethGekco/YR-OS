@@ -517,6 +517,17 @@ public:
 	// calls it.
 	static void Init_Cloak_And_ToTile();
 
+	// (?) The cells around the footprint of the type's Shape
+	// (FoundationOutsideCells): the 3x3 refinery's are the 3x3 list.
+	// Unchecked for a shape past the lists. Nothing calls it (ReadINI
+	// reads the table itself). Named by behavior.
+	CellStruct * GetOutsideCells() const;
+
+	// (?) The largest Drain of the types in `types` (a __thiscall on the
+	// list), 0 for none or none above 0. Nothing calls it. Named by
+	// behavior.
+	static int MaxDrain(DynamicVectorClass<BuildingTypeClass *> const & types);
+
 	// (?) Every type's art for `theater` (in ECX; a static): the depth
 	// shape (LoadBuildingZShape), POWEROFF.SHP and WRENCH.SHP into
 	// BuildingClass::PowerOffShape and WrenchShape (MixFileClass::

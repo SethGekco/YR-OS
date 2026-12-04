@@ -28,6 +28,17 @@ public:
 	// the palette, then Count rows of the shade table. Answers true when
 	// any of that fails (the file is closed either way).
 	bool Read(FileClass * file);
+	// (?) 0x7589F0, no caller: only the palette's 0x300 bytes read from
+	// `file`, whether it opened or not (the Open answer is not looked
+	// at), then the file closed. Answers true when fewer were read.
+	// Named by behavior.
+	bool ReadPalette(FileClass * file);
+	// (?) 0x758AD0, no caller: `file` opened for writing and the .vpl
+	// written (the 16-byte header, the palette, Count rows of the shade
+	// table), each stopping at the first short write, then the file
+	// closed (also when it would not open). Answers true when any of that
+	// failed. Named by behavior.
+	bool Write(FileClass * file) const;
 
 	// Fills the 32 shade rows of every color but 0: per row the palette
 	// color scaled by `scales[row]` (rows 16 to 31 capped at 255 a
@@ -42,6 +53,10 @@ public:
 	// the first of equal ones. None nearer than 100000: First when
 	// `inRange`, 1 otherwise.
 	unsigned char ClosestColor(float r, float g, float b, bool inRange) const;
+	// (?) 0x758E10, no caller: the same over all 256 colors (0 included,
+	// the range not looked at); none nearer than 100000: 0. Named by
+	// behavior.
+	unsigned char ClosestColorOfAll(float r, float g, float b) const;
 
 	// The scales of the default shade rows (0xB45A90): rows 0 to 15 from
 	// 0.6 by 0.05, rows 16 to 31 from 1.4 by 0.125.

@@ -8,6 +8,7 @@
 // The random-map generator's region members (wave 17b, middle range).
 
 // gamemd 0x58BC30 MapRegionClass::Array initializer (?)
+// gamemd 0x58BC70 MapRegionClass::Array exit routine (?)
 DynamicVectorClass<MapRegionClass *> MapRegionClass::Array; // 0xABDF90: empty, growing by 10
 int MapRegionClass::NextIndex = 0; // 0xABED14
 
@@ -67,6 +68,31 @@ void MapRegionClass::DeleteAll()
 		}
 	}
 	NextIndex = 0;
+}
+
+// gamemd 0x58C2D0 MapRegionClass::Count_Cells() (?)
+void MapRegionClass::Count_Cells()
+{
+	NumValidCells = 0; // +0x0C
+	int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+	for (int i = 0; i < count; ++i) {
+		RMGCellDataStruct const & record = RMG::Cells[i]; // 0xABED10, re-read after each count
+		if (record.MapRegionIndex == ArrayIndex && (record.Coords.X != 0 || record.Coords.Y != 0)) { // +0x38; +0x08
+			++NumValidCells;
+		}
+	}
+}
+
+// gamemd 0x58D5A0 MapRegionClass::Raise_Cells(char) (?)
+void MapRegionClass::Raise_Cells(char amount)
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset();   // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		if (RMG::Region(cell->MapCoords) == ArrayIndex) { // in line; +0x24, +0x08
+			cell->Level = static_cast<char>(cell->Level + amount); // +0x11B
+		}
+	}
 }
 
 // gamemd 0x58D410 MapRegionClass::BorderCells() const (?)

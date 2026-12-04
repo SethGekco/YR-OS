@@ -158,6 +158,11 @@ public:
 	// Result 1. Named by behavior.
 	static void SaveDialogCommand(void * dialog, int id, void * control, unsigned notification);
 
+	// (?) The file list's qsort comparator: two FileEntryClass pointers,
+	// their LastWriteTime compared (CompareFileTime) and the answer negated,
+	// the newest first. Named by behavior.
+	static int NewestFirst(void const * left, void const * right);
+
 	unsigned Mode = 0;                          // +0x04  LoadOptionsMode
 	char const * Extension = nullptr;           // +0x08  "SAV", "SED" for MapSeedClass
 	WideChar const * Description = nullptr;     // +0x0C

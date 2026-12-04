@@ -22,6 +22,18 @@ void VolumeStruct::Set(int level)
 	Target = static_cast<int>(static_cast<unsigned>(level) << 16);
 }
 
+// gamemd 0x407160 VolumeStruct::SetImmediate() (?)
+void VolumeStruct::SetImmediate()
+{
+	Flags |= Immediate;
+}
+
+// gamemd 0x407090 VolumeStruct::IsMoving() const (?)
+bool VolumeStruct::IsMoving() const
+{
+	return Current != Target; // +0x04, +0x08
+}
+
 // gamemd 0x407170 VolumeStruct::Fade(int) (?)
 void VolumeStruct::Fade(int level)
 {

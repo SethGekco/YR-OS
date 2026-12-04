@@ -1,6 +1,6 @@
 // The buddy list dialog's procedure WOL::Buddy_List_Proc (0x79E520) and the
 // add-a-buddy dialog's WOL::Add_Buddy_Proc (0x79DFE0), dialog procedures
-// outside the ledger (no VERIFIES lines), on the stage of tests/w23d_stage.h
+// in the ledger since wave 25b, on the stage of tests/w23d_stage.h
 // with W21w's chat and net-util objects. Expected values by hand from the
 // disassembly (0x79DFE0 to 0x79E520, 0x79E520 to 0x79F140). Covered: the
 // control kept from WM_INITDIALOG; WM_DESTROY (both timers killed, the
@@ -16,7 +16,23 @@
 // dialog run and closed); remove; refresh; the observer choices. The add
 // dialog: the start message, 0x4DA, the name box, cancel, add (refused,
 // taken, the next ask too soon). The cut of a long name runs only under
-// Fixes (AddBuddyFindNameBound, BuddyListFindNameBound).
+// Fixes (AddBuddyFindNameBound, BuddyListFindNameBound). Wave 25b: the
+// buddy list's out-of-line copies no caller reaches (wol/buddyfinds.cpp):
+// the page reply dialog run (0x79BE70), the page and button checks
+// (0x79BED0, 0x79BF50), the next find asked for (0x79C3A0), a buddy added
+// by name (0x79C650) and through the chat object (0x79C8D0), the search
+// restarted (0x79D4E0) and a channel found by name (0x79F0A0).
+// VERIFIES 0x79E520
+// VERIFIES 0x79ED90
+// VERIFIES 0x79DFE0
+// VERIFIES 0x79BE70
+// VERIFIES 0x79BED0
+// VERIFIES 0x79BF50
+// VERIFIES 0x79C3A0
+// VERIFIES 0x79C650
+// VERIFIES 0x79C8D0
+// VERIFIES 0x79D4E0
+// VERIFIES 0x79F0A0
 #include "w24u_b_standins.h" // the input manager and scale base
 #include "w19l_callbackprobe.h"
 #include "w20w_strings.h"
@@ -728,6 +744,200 @@ void TestAddBuddy(Chat & chat, W21w::NetUtil & netUtil)
 	Clear_Buddies();
 }
 
+void TestOutOfLine(Chat & chat, W21w::NetUtil & netUtil)
+{
+	// The page reply dialog run modally until its close (0x686 pressed from
+	// the pump: ended with 0x5C2).
+	WOL::ChatMuted = true;
+	Fresh();
+	W23dStage::Log.clear();
+	UI::DialogResult = 0;
+	WOL::Run_Page_Reply_Dialog();
+	Check("run page reply: dialog 0x11E with the page reply procedure", W23dStage::Opened.size() == 1
+		&& W23dStage::Opened[0].Template == 0x11E && W23dStage::Opened[0].Proc == &WOL::Page_Reply_Proc);
+	Check("run page reply: 0x4A9 (0, 1), shown, closed with 0x5C2", LoggedWith('S', &W23dStage::Windows[0], 0x4A9, 0, 1)
+		&& Logged('W', &W23dStage::Windows[0], 0, 1) && UI::DialogResult == 0x5C2 && UI::FindDialog(0x11E) == nullptr);
+	WOL::ChatMuted = false;
+
+	// Can_Page_Selected_Buddy: a known state outside 0 to 2.
+	Clear_Buddies();
+	InitialValues::g_b76e24 = "";
+	Check("can page: no selection", !WOL::Can_Page_Selected_Buddy());
+	InitialValues::g_b76e24 = "sam";
+	Check("can page: no state", !WOL::Can_Page_Selected_Buddy());
+	WOL::BuddyStates.Insert(Wstring("sam"), 2);
+	Check("can page: state 2 no", !WOL::Can_Page_Selected_Buddy());
+	*WOL::BuddyStates.Find(Wstring("sam")) = 0;
+	Check("can page: state 0 no", !WOL::Can_Page_Selected_Buddy());
+	*WOL::BuddyStates.Find(Wstring("sam")) = 3;
+	Check("can page: state 3 yes", WOL::Can_Page_Selected_Buddy());
+	*WOL::BuddyStates.Find(Wstring("sam")) = -1;
+	Check("can page: state -1 yes", WOL::Can_Page_Selected_Buddy());
+
+	// Enable_Buddy_Buttons: remove (0x703) for a selection, join (0x62D) as
+	// Can_Join_Selected_Buddy, page (0x5C2) as Can_Page_Selected_Buddy.
+	auto const enables = [] {
+		std::vector<std::pair<int, int>> out;
+		for (W23dStage::Call const & call : W23dStage::Calls('E')) {
+			out.emplace_back(Platform::Get_Dialog_Control_Id(call.Window), static_cast<int>(call.WParam));
+		}
+		return out;
+	};
+	*WOL::BuddyStates.Find(Wstring("sam")) = 3;
+	W23dStage::Log.clear();
+	WOL::Enable_Buddy_Buttons(Buddy);
+	Check("buttons, state 3: remove on, join off, page on", enables()
+		== std::vector<std::pair<int, int>>({{0x703, 1}, {0x62D, 0}, {0x5C2, 1}}));
+	*WOL::BuddyStates.Find(Wstring("sam")) = 4;
+	W23dStage::Log.clear();
+	WOL::Enable_Buddy_Buttons(Buddy);
+	Check("buttons, state 4 (a chat channel): all on", enables()
+		== std::vector<std::pair<int, int>>({{0x703, 1}, {0x62D, 1}, {0x5C2, 1}}));
+	*WOL::BuddyStates.Find(Wstring("sam")) = 1;
+	W23dStage::Log.clear();
+	WOL::Enable_Buddy_Buttons(Buddy);
+	Check("buttons, state 1: remove on only", enables()
+		== std::vector<std::pair<int, int>>({{0x703, 1}, {0x62D, 0}, {0x5C2, 0}}));
+	InitialValues::g_b76e24 = "";
+	W23dStage::Log.clear();
+	WOL::Enable_Buddy_Buttons(Buddy);
+	Check("buttons, no selection: all off", enables()
+		== std::vector<std::pair<int, int>>({{0x703, 0}, {0x62D, 0}, {0x5C2, 0}}));
+
+	// Ask_Next_Buddy_Find.
+	Clear_Buddies();
+	chat.Finds.clear();
+	WOL::Ask_Next_Buddy_Find();
+	Check("next find: nothing to find, nothing asked", chat.Finds.empty() && WOL::BuddyFindName.Length() == 0);
+	WOL::BuddyFindName = "x";
+	WOL::LastFindTime = Now();
+	WOL::BuddyFinds.Insert(Wstring("pal"), 0);
+	WOL::Ask_Next_Buddy_Find();
+	Check("next find: the last ask too new, nothing", chat.Finds.empty()
+		&& std::string(WOL::BuddyFindName.PeekBuffer()) == "x" && WOL::BuddyFinds.Count == 1);
+	WOL::BuddyFinds.Clear();
+	WOL::LastFindTime = Now() - 5;
+	WOL::Ask_Next_Buddy_Find();
+	Check("next find: 5 seconds old, emptied, none left", chat.Finds.empty() && WOL::BuddyFindName.Length() == 0);
+	WOL::BuddyFinds.Insert(Wstring("pal"), 0);
+	WOL::BuddyFinds.Insert(Wstring("sam"), 1);
+	WOL::LastFindTime = 0;
+	WOL::Ask_Next_Buddy_Find();
+	Check("next find: the first asked for", chat.Finds == std::vector<std::string>{"pal"}
+		&& std::string(WOL::BuddyFindName.PeekBuffer()) == "pal" && Names(WOL::BuddyFinds) == std::vector<std::string>{"sam"}
+		&& WOL::LastFindTime >= Now() - 1);
+	if constexpr (Fixes::Enabled) {
+		Clear_Buddies();
+		chat.Finds.clear();
+		WOL::BuddyFinds.Insert(Wstring("abcdefghijkl"), 0);
+		WOL::Ask_Next_Buddy_Find();
+		Check("next find fix: the long name cut to 9", chat.Finds == std::vector<std::string>{"abcdefghi"});
+	}
+
+	// Add_Buddy_Name: refused, then added (the three lists and the find).
+	Clear_Buddies();
+	chat.Finds.clear();
+	Wstring const nick = InitialValues::g_b73e40;
+	InitialValues::g_b73e40 = "me";
+	WOL::Add_Buddy_Name(Wstring("me"));
+	WOL::Add_Buddy_Name(Wstring("a b"));
+	WOL::Add_Buddy_Name(Wstring(""));
+	Check("add by name: refused names, nothing", WOL::Buddies.Count == 0 && chat.Finds.empty());
+	WOL::LastFindTime = 0;
+	WOL::Add_Buddy_Name(Wstring("Pal"));
+	Check("add by name: in the buddies and the ladder queries, asked for", Names(WOL::Buddies) == std::vector<std::string>{"Pal"}
+		&& Names(WOL::LadderQueries) == std::vector<std::string>{"Pal"} && WOL::BuddyFinds.Count == 0
+		&& chat.Finds == std::vector<std::string>{"Pal"} && std::string(WOL::BuddyFindName.PeekBuffer()) == "Pal");
+	WOL::Add_Buddy_Name(Wstring("pal"));
+	Check("add by name: a buddy already (no case), nothing", WOL::Buddies.Count == 1 && chat.Finds.size() == 1);
+	WOL::Add_Buddy_Name(Wstring("sam"));
+	Check("add by name: the last ask too new, queued", Names(WOL::Buddies) == std::vector<std::string>({"Pal", "sam"})
+		&& Names(WOL::BuddyFinds) == std::vector<std::string>{"sam"} && chat.Finds.size() == 1);
+
+	// Add_Buddy: the chat object told, added, the ladders asked for.
+	Clear_Buddies();
+	chat.Adds.clear();
+	chat.Finds.clear();
+	std::size_t const lists = netUtil.LadderLists.size();
+	WOL::Add_Buddy(Wstring("a;b"));
+	Check("add: a refused name, nothing", chat.Adds.empty() && WOL::Buddies.Count == 0 && netUtil.LadderLists.size() == lists);
+	WOL::LastFindTime = 0;
+	WOL::Add_Buddy(Wstring("dee"));
+	Check("add: told the chat object", chat.Adds == std::vector<std::string>{"dee"});
+	Check("add: a buddy, asked for", Names(WOL::Buddies) == std::vector<std::string>{"dee"}
+		&& chat.Finds == std::vector<std::string>{"dee"});
+	Check("add: the ladder queries sent", WOL::LadderQueries.Count == 0 && netUtil.LadderLists.size() == lists + 1
+		&& netUtil.LadderLists.back().find(" dee ") != std::string::npos);
+	InitialValues::g_b73e40 = nick;
+
+	// Restart_Buddy_Search.
+	Clear_Buddies();
+	WOL::Buddies.Insert(Wstring("old"), 0);
+	WOL::BuddyFinds.Insert(Wstring("old"), 0);
+	WOL::BuddyStates.Insert(Wstring("old"), 3);
+	WOL::BuddyChannels.Insert(Wstring("old"), WOL::TChannel{});
+	chat.Answering = {"pal", "sam"};
+	int const lists0 = chat.BuddyLists;
+	SessionClass::Instance.unknown_0C = 2; // a quick match kind: no search
+	WOL::FindStepTime = 17;
+	chat.ListAsks.clear();
+	std::size_t const ladders = netUtil.LadderLists.size();
+	WOL::Restart_Buddy_Search();
+	Check("restart, kind 2: emptied, the buddy list asked for", chat.BuddyLists == lists0 + 1
+		&& Names(WOL::Buddies) == std::vector<std::string>({"pal", "sam"}) && WOL::BuddyFinds.Count == 0
+		&& WOL::BuddyStates.Count == 0 && WOL::BuddyChannels.Count == 0);
+	Check("restart, kind 2: no search, the ladders queued and sent", WOL::FindStepTime == 17 && chat.ListAsks.empty()
+		&& netUtil.LadderLists.size() == ladders + 1 && netUtil.LadderLists.back().find(" pal:sam ") != std::string::npos);
+	chat.Answering = {"pal", "sam"};
+	Clear_Buddies();
+	SessionClass::Instance.unknown_0C = 0;
+	WOL::ChannelListRequests.Count = 0;
+	chat.Finds.clear();
+	WOL::LastFindTime = 0;
+	int const before = Now();
+	WOL::Restart_Buddy_Search();
+	Check("restart, kind 0: the games asked for with pings, the first buddy asked", WOL::FindStepTime >= before
+		&& chat.ListAsks == std::vector<std::pair<int, int>>{{0x29, 1}} && chat.Finds == std::vector<std::string>{"pal"}
+		&& Names(WOL::BuddyFinds) == std::vector<std::string>{"sam"});
+	WOL::ChannelListRequests.Count = 0;
+	Clear_Buddies();
+	chat.ListAsks.clear();
+	chat.Finds.clear();
+	chat.ListResult = 1;
+	Sets.clear();
+	WOL::Restart_Buddy_Search();
+	Check("restart, refused: the error set, no find, the ladders sent", !Sets.empty() && Sets.back() == WOL::EventError
+		&& chat.Finds.empty() && WOL::BuddyFinds.Count == 0 && WOL::LadderQueries.Count == 0);
+	chat.ListResult = 0;
+	chat.Answering.clear();
+	WOL::ChannelListRequests.Count = 0;
+	Clear_Buddies();
+
+	// Find_Channel_Named: no case; zeroed when none is.
+	WOL::List<WOL::TChannel> channels;
+	WOL::TChannel alpha{};
+	std::strcpy(alpha.name, "Alpha");
+	alpha.latency = 7;
+	WOL::TChannel beta{};
+	std::strcpy(beta.name, "beta");
+	beta.latency = 9;
+	channels.Insert(alpha, 0);
+	channels.Insert(beta, 1);
+	WOL::TChannel out{};
+	out.latency = 55;
+	Check("find channel: beta (no case)", WOL::Find_Channel_Named(Wstring("BETA"), channels, &out)
+		&& std::string(out.name) == "beta" && out.latency == 9);
+	Check("find channel: alpha", WOL::Find_Channel_Named(Wstring("alpha"), channels, &out) && out.latency == 7);
+	out.latency = 55;
+	Check("find channel: none, zeroed", !WOL::Find_Channel_Named(Wstring("gamma"), channels, &out)
+		&& out.name[0] == 0 && out.latency == 0);
+	WOL::List<WOL::TChannel> none;
+	out.latency = 55;
+	Check("find channel: an empty list, zeroed", !WOL::Find_Channel_Named(Wstring("beta"), none, &out) && out.latency == 0);
+	channels.Clear();
+	SessionClass::Instance.unknown_0C = 0;
+}
+
 } // namespace
 
 int main()
@@ -756,6 +966,7 @@ int main()
 	TestBuddyCommands(chat);
 	TestBuddyDialogs(chat);
 	TestAddBuddy(chat, netUtil);
+	TestOutOfLine(chat, netUtil);
 	W23dStage::Remove();
 	Platform::PostMessageHandler = nullptr;
 	Platform::SetEventHandler = nullptr;

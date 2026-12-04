@@ -15,6 +15,11 @@ struct BytePalette;
 // (palette in ECX, table in EDX). Named by behavior.
 unsigned char * Build_Remap_Fading_Table(BytePalette const & palette, unsigned char * table, int color, int fraction);
 
+// (?) The bytes Build_Remap_Fading_Tables needs for `count` entries: the
+// key and a table each, (count + 1) x 256 (a __fastcall, the count in
+// ECX). Nothing calls it (0x4C38D0). Named by behavior.
+int Remap_Fading_Tables_Size(int count);
+
 // (?) One entry of the table of tables below: the index the table is
 // for, the colour to fade toward and how far (/256). Four bytes; the
 // fourth is not read. Named by behavior.

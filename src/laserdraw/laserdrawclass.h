@@ -36,6 +36,11 @@ public:
 	// Named by behavior.
 	static void UpdateAll();
 
+	// (?) UpdateAll's work for this beam alone: the progress step, the
+	// blink, and the beam deleted (`delete this`) once its Value has
+	// reached its Duration. Named by behavior.
+	void Update();
+
 	// (?) Every beam drawn (Draw), from the last in Array to the first;
 	// the count is read once. Named by behavior; TacticalClass::Render
 	// calls it (wave 19b; the forwarder in pending/seams_layers is closed

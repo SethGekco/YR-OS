@@ -31,6 +31,8 @@ public:
 		// one element; either way the destructor's own body is nothing.
 		// gamemd 0x4E0DE0 DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>::~DistributionObject() (deleting)
 		// gamemd 0x510460 DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>::~DistributionObject() (deleting)
+		// gamemd 0x4E0C30 DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>::~DistributionObject()
+		// gamemd 0x50FF40 DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>::~DistributionObject()
 		// gamemd 0x6F26E0 DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>::~DistributionObject() (deleting)
 		~DistributionObject() {}
 		DistributionObject(DistributionObject const &) = default;

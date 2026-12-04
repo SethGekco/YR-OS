@@ -66,6 +66,15 @@ WWMouseClass * WWMouseClass::Instance = nullptr; // 0x887640
 
 int MouseHolds = 0; // 0xAC48EC
 
+// gamemd 0x6225E0 Mouse_Take_Hold() (?)
+int Mouse_Take_Hold()
+{
+	if (WWMouseClass::Instance != nullptr && WWMouseClass::Instance->IsCaptured()) { // 0x887640; slot 7
+		WWMouseClass::Instance->ReleaseMouse(); // slot 5, the mouse read again
+	}
+	return ++MouseHolds; // the count left in EAX
+}
+
 // gamemd 0x622610 Mouse_Release_Hold() (?)
 int Mouse_Release_Hold()
 {
@@ -80,8 +89,10 @@ int Mouse_Release_Hold()
 
 bool WWMouseClass::unknown_B78160 = false; // 0xB78160
 
-// Not a game function: the block 0x7B9930 and 0x7B9C30 carry inlined
-// (RestoreUnderCursor's body under the mutex).
+// gamemd 0x7B9690 WWMouseClass::EraseCursor() (?)
+// The block 0x7B9930 and 0x7B9C30 also carry in line (RestoreUnderCursor's
+// body under the mutex); 0x7B9690 is the same body as a function of its
+// own, which no call in the executable reaches.
 void WWMouseClass::EraseCursor()
 {
 	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
@@ -125,6 +136,45 @@ ConvertClass * WWMouseClass::MousePalette = nullptr; // 0x87F6C8
 void WWMouseClass::LockMutex()
 {
 	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
+}
+
+// gamemd 0x7BA2F0 WWMouseClass::UnlockMutex() (?)
+void WWMouseClass::UnlockMutex()
+{
+	Platform::Mouse_Unlock(); // ReleaseMutex(0xB78168)
+}
+
+// gamemd 0x7B8C50 WWMouseClass::Has_Image() (?)
+bool WWMouseClass::Has_Image() const
+{
+	return Image != nullptr; // +0x04
+}
+
+// gamemd 0x7B9DF0 WWMouseClass::Get_Cursor_Position(int *, int *) (?)
+void WWMouseClass::Get_Cursor_Position(int * x, int * y)
+{
+	Point2D cursor{};
+	Platform::Get_Cursor_Pos(&cursor); // GetCursorPos (0x7E13C0)
+	*x = cursor.X;
+	*y = cursor.Y;
+	func_44(x, y); // slot 17
+}
+
+// gamemd 0x7B9E30 WWMouseClass::Move_Cursor(int, int, bool) (?)
+void WWMouseClass::Move_Cursor(int x, int y, bool force)
+{
+	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
+	if (x != Unknown_14.X || y != Unknown_14.Y || force) { // +0x14, +0x18
+		if (IsCaptured() && !IsRefCountNegative() && DSurface::IsFocused) { // slots 7, 2; 0xA8ED80
+			EraseCursor(); // 0x7B9690's body, in line: RestoreUnderCursor under the mutex
+		}
+		Unknown_14.X = x;
+		Unknown_14.Y = y;
+		if (IsCaptured() && !IsRefCountNegative() && DSurface::IsFocused) {
+			PlaceCursor(); // 0x7B9530's body, in line: SaveUnderCursor and the draw under the mutex
+		}
+	}
+	Platform::Mouse_Unlock();
 }
 
 // gamemd 0x7B8C60 WWMouseClass::AllocateBuffers() (?)
@@ -175,8 +225,10 @@ void WWMouseClass::DrawCursorOn(Surface * surface, int x, int y)
 	Drawing::DrawSurface(surface, MousePalette, &source, &part, &where, clip, nullptr, nullptr, 0, 0, 1000, 0, 0); // 0x4AF2A0
 }
 
-// Not a game function: the block 0x7B9750 and 0x7B9A60 carry inlined
-// (SaveUnderCursor's body and the draw, under the mutex).
+// gamemd 0x7B9530 WWMouseClass::PlaceCursor() (?)
+// The block 0x7B9750 and 0x7B9A60 also carry in line (SaveUnderCursor's
+// body and the draw, under the mutex); 0x7B9530 is the same body as a
+// function of its own, which no call in the executable reaches.
 void WWMouseClass::PlaceCursor()
 {
 	LockMutex(); // inlined

@@ -465,7 +465,7 @@ int Game::Wide_Message_Box(void * window, WideChar const * text, WideChar const 
 	return Platform::Message_Box(window, narrowText, narrowCaption, type); // 0x7E1460
 }
 
-// No marker: 0x6BB990 is not a ledger function (see the header).
+// gamemd 0x6BB990 Game::Unhandled_Exception_Filter(void const *) (?)
 int Game::Unhandled_Exception_Filter(void const * pointers)
 {
 	auto const exception = static_cast<Exceptions::Pointers32 const *>(pointers);

@@ -8,6 +8,7 @@
 #include "platform/stricmp.h"
 
 // gamemd 0x6E5AE0 TagTypeClass::Array initializer (?)
+// gamemd 0x6E5B20 TagTypeClass::Array exit routine (?)
 DynamicVectorClass<TagTypeClass *> TagTypeClass::Array;
 TagTypeClass **& TagTypeClass::ArrayItems = TagTypeClass::Array.Items;
 int & TagTypeClass::ArrayCount = TagTypeClass::Array.Count;

@@ -12,6 +12,7 @@
 // VERIFIES 0x6A80A0
 // VERIFIES 0x6D1E30
 // VERIFIES 0x6DC470
+// VERIFIES 0x6D1E80 (the complete destructor the deleting one 0x6DC470 has inline)
 // VERIFIES 0x763BE0
 // VERIFIES 0x565060
 #include "w19l_callbackprobe.h"

@@ -166,8 +166,9 @@ public:
 	// (?) Puts the picture kept in SavedBackground back where the cursor
 	// was drawn (SavedRect, relative to ConfiningRect's corner): the block
 	// HideCursor and ReleaseMouse both carry inlined, under the mouse
-	// mutex. Nothing without a surface, a saved picture or a size. A
-	// helper, not a game function.
+	// mutex. Nothing without a surface, a saved picture or a size. Also a
+	// function of its own (0x7B9690) no call reaches; Move_Cursor holds it
+	// in line. Named by behavior.
 	void EraseCursor();
 
 	// (?) Makes sure the three kept pictures (SavedBackground, Buffer58,
@@ -190,6 +191,29 @@ public:
 	// seconds; a timeout only prints a warning). Named by behavior.
 	void LockMutex();
 
+	// (?) Gives the mouse mutex back (ReleaseMutex on 0xB78168; 0x7BA2F0).
+	// No call in the executable reaches it. Named by behavior.
+	void UnlockMutex();
+
+	// (?) Whether the mouse has a cursor image (Image, +0x04; 0x7B8C50).
+	// No call in the executable reaches it. Named by behavior.
+	bool Has_Image() const;
+
+	// (?) The system cursor's position (GetCursorPos) into *x and *y, made
+	// relative to ConfiningRect and kept inside it by slot 17 (func_44;
+	// 0x7B9DF0). No call in the executable reaches it. Named by behavior.
+	void Get_Cursor_Position(int * x, int * y);
+
+	// (?) The cursor moved to (x, y) (0x7B9E30), under the mouse mutex:
+	// when the place differs from Unknown_14 or `force` is set, the cursor
+	// is taken off (EraseCursor) while the mouse is captured (slot 7), not
+	// hidden (slot 2) and the game window has the focus
+	// (DSurface::IsFocused), Unknown_14 becomes the place, and the cursor
+	// is put back on the same conditions (PlaceCursor). Update's second
+	// half without the redraw flag. No call in the executable reaches it.
+	// Named by behavior.
+	void Move_Cursor(int x, int y, bool force);
+
 	// (?) The cursor frame's bounds (SHPStruct::GetFrameBounds) moved by
 	// Unknown_14 - XY2, read under the mouse mutex, into `buffer`; empty
 	// at the origin without an image. Named by behavior.
@@ -209,8 +233,9 @@ public:
 	// Unknown_14 - XY2 (empty at the origin without an image) and that
 	// part of the DrawSurface, moved by ConfiningRect's corner, is copied
 	// into SavedBackground; then the cursor is drawn (DrawCursorOn at
-	// (0, 0)) whether or not the picture was saved. A helper, not a game
-	// function.
+	// (0, 0)) whether or not the picture was saved. Also a function of its
+	// own (0x7B9530) no call reaches; Move_Cursor holds it in line. Named
+	// by behavior.
 	void PlaceCursor();
 
 	// (?) What lay under the cursor is saved (0x7B8F30; PlaceCursor's
@@ -315,11 +340,16 @@ public:
 	int field_94 = 0;                 // +0x94
 };
 
-// (?) How many holds the game keeps on the mouse (0xAC48EC): the code at
-// 0x6225E0 (no ledger entry, no direct caller) takes one, first giving the
-// mouse back to the system when the game has it (slots 7, 5);
-// Mouse_Release_Hold gives one back. Named by behavior.
+// (?) How many holds the game keeps on the mouse (0xAC48EC):
+// Mouse_Take_Hold takes one, Mouse_Release_Hold gives one back. Named by
+// behavior.
 extern int MouseHolds;
+
+// (?) One hold on the mouse taken (0x6225E0): when there is a mouse
+// (WWMouseClass::Instance) the game has captured (slot 7), it is given back
+// to the system first (slot 5); MouseHolds goes up. Answers MouseHolds. No
+// call in the executable reaches it. A free function of the UI code.
+int Mouse_Take_Hold();
 
 // (?) One hold on the mouse released: MouseHolds goes down, never below 0;
 // when none is left and there is a mouse (WWMouseClass::Instance) the game

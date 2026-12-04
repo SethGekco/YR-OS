@@ -63,6 +63,16 @@ struct AudioListNode
 	// empty.
 	AudioListNode * GetLast();
 
+	// (?) The entry after this one in its ring, the head passed over: the
+	// next one, or (when that is a head) the one after it; null when that
+	// is a head too (an empty ring). The next word is read without a null
+	// check. Nothing calls it (0x407490). Named by behavior.
+	AudioListNode * NextWrapped();
+
+	// (?) As NextWrapped toward the front: the entry before this one, the
+	// head passed over (0x4074B0). Nothing calls it. Named by behavior.
+	AudioListNode * PrevWrapped();
+
 	AudioListNode * Next = nullptr; // +0x00
 	AudioListNode * Prev = nullptr; // +0x04
 	// +0x08: a head's own address, a node's sort key. One word in the
@@ -93,6 +103,10 @@ struct AudioPoolTag
 
 	// Gives `block` (from Take) back; it is the next one Take hands out.
 	void Give(void * block);
+
+	// (?) How many blocks are free (the free list walked). Nothing calls
+	// it (0x407540). Named by behavior.
+	int FreeCount() const;
 
 	struct Item
 	{

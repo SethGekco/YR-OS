@@ -3,6 +3,7 @@
 #include "bomb/bombclass.h"
 
 // gamemd 0x40B540 BombListClass::Instance initializer (?)
+// gamemd 0x40B5C0 BombListClass::Instance exit routine (?)
 BombListClass BombListClass::Instance;
 
 // gamemd 0x439080 BombListClass::AddDetector(TechnoClass *)
@@ -135,6 +136,14 @@ void BombListClass::Clear()
 	int const detectors = Detectors.Capacity;
 	Detectors.Clear();
 	Detectors.SetCapacity(detectors, nullptr);
+}
+
+// The exit routine 0x40B5C0 (marked on the instance above): Clear (0x439110)
+// on 0x87F5D8, then the destructors of Detectors (+0x18) and Bombs in line.
+BombListClass::~BombListClass()
+{
+	Clear();
+	// The members' destructors free the storage Clear made again.
 }
 
 #include "game/globals.h"

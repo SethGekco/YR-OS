@@ -9,17 +9,17 @@
 // name StaticButtonClass, vtable 0x7F3EA0: GadgetClass's 33 slots and three
 // of its own; 0x38 bytes). Not in YRpp; the members are named by
 // behavior. Nothing in the executable calls either constructor (0x6C6540,
-// 0x6C65D0, not ledger functions); the class is converted in wave 19b
+// 0x6C65D0, ledger functions since wave 25b); the class is converted in wave 19b
 // (upper range) because its slots are on the frontier. The drawing goes to
 // DSurface::Temp (0x887314).
 class StaticButtonClass : public GadgetClass
 {
 public:
-	// The constructor at 0x6C65D0 (not a ledger function): an empty
+	// The constructor at 0x6C65D0: an empty
 	// gadget at (0, 0), no text, style 2.
 	StaticButtonClass();
 
-	// The constructor at 0x6C6540 (not a ledger function): a gadget at
+	// The constructor at 0x6C6540: a gadget at
 	// (x, y), `width` by `height` (no flags, not sticky), in text style
 	// `style`, showing `text` (SetText without resizing). A width or
 	// height of -1 is the text's (the font's, Drawing::GetFont: the

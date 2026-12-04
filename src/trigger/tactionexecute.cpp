@@ -19,13 +19,6 @@
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 
-namespace {
-
-using ActionCoords::CellOf;
-using ActionCoords::GroundAt;
-
-} // namespace
-
 // gamemd 0x6DD8B0 TActionClass::Execute(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell)
 {
@@ -50,16 +43,8 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 		return CreateTeam(house, object, trigger, cell);
 	case 0x05: // inlined
 		return DestroyAllInstancesOfTeam(house, object, trigger, cell);
-	case 0x06: {
-		// All to hunt: the house Value names (false without one) is told
-		// through its IHouse interface (+0x24, slot 14).
-		HouseClass * const hunter = FindHouseByIndex(trigger, Value); // 0x6E45E0
-		if (hunter == nullptr) {
-			return false;
-		}
-		hunter->All_To_Hunt(); // 0x501400
-		return true;
-	}
+	case 0x06: // inlined
+		return AllToHunt(house, object, trigger, cell);
 	case 0x07: // inlined
 		return SpawnTeam(house, object, trigger, cell);
 	case 0x08:
@@ -78,24 +63,8 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 		return SwitchAttachedObjectsToHouse(house, object, trigger, cell);
 	// 0x0F (AllowWin) has no code of its own: the table sends it to the
 	// common "true".
-	case 0x10: {
-		// Reveal the whole map to the player: once only (the player's
-		// Visionary flag, +0x240; the player is read unchecked). Every
-		// cell is handed to 0x653810 with the player, then the sidebar is
-		// redrawn.
-		HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
-		if (player->Visionary != 0) {
-			return true;
-		}
-		player->Visionary = 1;
-		MapClass::Instance.CellIteratorReset(); // 0x578350
-		for (CellClass * each = MapClass::Instance.CellIteratorNext(); each != nullptr; // 0x578290
-			each = MapClass::Instance.CellIteratorNext()) {
-			RadarClass::Instance.MapCell(&each->MapCoords, HouseClass::CurrentPlayer); // +0x24; 0x653810
-		}
-		MapClass::Instance.RedrawSidebar(1); // 0x4F42F0
-		return true;
-	}
+	case 0x10: // inlined
+		return RevealAllMap(house, object, trigger, cell);
 	case 0x11:
 		return RevealAroundWaypoint(house, object, trigger, cell);
 	case 0x12:
@@ -122,28 +91,8 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 		return GlobalSet(house, object, trigger, cell);
 	case 0x1D: // inlined
 		return GlobalClear(house, object, trigger, cell);
-	case 0x1E: {
-		// Automatic base building for `house` (not checked), on or off by
-		// Value's low byte (+0x1F3). Switching it on makes the cell of the
-		// first construction yard the base's spawn cell and centre
-		// (+0x5750), and a house whose base plan is empty gets one
-		// (0x50C210).
-		if (static_cast<unsigned char>(Value) == 0) {
-			house->AutoBaseBuilding = false; // +0x1F3
-			return true;
-		}
-		house->AutoBaseBuilding = true;
-		if (house->ConYards.Count > 0) { // +0x60, +0x54
-			BuildingClass * const yard = house->ConYards.Items[0];
-			CellStruct const center = CellOf(yard->Location); // +0x9C; 0x42D470
-			house->SetBaseSpawnCell(center); // 0x50E000
-			house->Base.Center = center; // +0x5750
-		}
-		if (house->Base.BaseNodes.Count == 0) { // +0x5714
-			house->RestartBaseAtConYard(); // 0x50C210
-		}
-		return true;
-	}
+	case 0x1E: // inlined
+		return SetAutoBaseBuilding(house, object, trigger, cell);
 	case 0x1F: // inlined
 		return GrowShroud(house, object, trigger, cell);
 	case 0x20:
@@ -174,40 +123,18 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 		return LightningStormStart(house, object, trigger, cell);
 	case 0x2D: // inlined
 		return LightningStormStop(house, object, trigger, cell);
-	case 0x2E:
-		// The player may give no more orders: what was being placed is
-		// forgotten (+0x11A4..+0x11AC), the placement outline, the repair
-		// and sell cursors and the three other cursor modes
-		// (+0x11B2..+0x11B4) are switched off, and input is locked.
-		DisplayClass::Instance.CurrentBuilding = nullptr; // 0x88098C
-		DisplayClass::Instance.CurrentBuildingType = nullptr; // 0x880990
-		DisplayClass::Instance.CurrentBuildingOwnerArrayIndex = -1; // 0x880994
-		DisplayClass::Instance.SetActiveFoundation(nullptr); // 0x4A8BF0
-		DisplayClass::Instance.SetRepairMode(0); // 0x4AC8C0
-		DisplayClass::Instance.SetSellMode(0); // 0x4AC660
-		DisplayClass::Instance.PowerToggleMode = false; // 0x88099A
-		DisplayClass::Instance.PlanningMode = false; // 0x88099B
-		DisplayClass::Instance.PlaceBeaconMode = false; // 0x88099C
-		ScenarioClass::LockUserInput(); // 0x684240
-		return true;
-	case 0x2F:
-		ScenarioClass::UnlockUserInput(); // 0x684290
-		return true;
-	case 0x30: {
-		// The view starts moving to waypoint Waypoint at speed Value.
-		CellStruct at;
-		ScenarioClass::Instance->GetWaypointCoords(&at, Waypoint); // +0x44; 0x68BCC0
-		CoordStruct const coords = GroundAt(at); // 0x642740, 0x578080
-		TacticalClass::Instance->FocusOn(&coords, Value); // 0x6D2420 on 0x887324, unchecked
-		return true;
-	}
+	case 0x2E: // inlined
+		return DisableUserInput(house, object, trigger, cell);
+	case 0x2F: // inlined
+		return EnableUserInput(house, object, trigger, cell);
+	case 0x30: // inlined
+		return PanToWaypoint(house, object, trigger, cell);
 	case 0x31: // inlined
 		return ZoomIn(house, object, trigger, cell);
 	case 0x32: // inlined
 		return ZoomOut(house, object, trigger, cell);
-	case 0x33:
-		MapClass::Instance.ReshroudMap(house); // 0x577C90
-		return true;
+	case 0x33: // inlined
+		return ReshroudMap(house, object, trigger, cell);
 	case 0x34: // inlined
 		return SetAttachedSpotlightBehaviour(house, object, trigger, cell);
 	case 0x35:
@@ -280,19 +207,8 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 		return SetTiberiumGrowth(house, object, trigger, cell);
 	case 0x57: // inlined
 		return SetIceGrowth(house, object, trigger, cell);
-	case 0x58: {
-		// A particle system of type number Value (not checked against the
-		// array at 0xA83D6C) at the middle of waypoint Waypoint's cell, on
-		// the ground there, aimed nowhere (the zero position at 0xB0E6A0),
-		// for nobody. True also when the allocation fails.
-		CellStruct at;
-		ScenarioClass::Instance->GetWaypointCoords(&at, Waypoint); // +0x44
-		CoordStruct coords{at.X * 256 + 128, at.Y * 256 + 128, 0}; // 0x642740, twice
-		coords.Z = MapClass::Instance.GetZPos(coords); // 0x578080
-		GameNew<ParticleSystemClass>(ParticleSystemTypeClass::Array.Items[Value], coords, nullptr, nullptr, // 0x62DC50
-			CoordStruct{0, 0, 0}, nullptr);
-		return true;
-	}
+	case 0x58: // inlined
+		return ParticleAnimAtWP(house, object, trigger, cell);
 	case 0x59: // inlined
 		return RemoveParticleSystemsAt(house, object, trigger, cell);
 	case 0x5A: // inlined
@@ -338,14 +254,8 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 		return PauseScenarioFor(house, object, trigger, cell);
 	case 0x6F: // inlined
 		return EjectOccupantsOfFirstAttachedBuilding(house, object, trigger, cell);
-	case 0x70: {
-		// The view jumps to waypoint Waypoint.
-		CellStruct at;
-		ScenarioClass::Instance->GetWaypointCoords(&at, Waypoint); // +0x44
-		CoordStruct coords = GroundAt(at);
-		TacticalClass::Instance->SetTacticalPosition(&coords); // 0x6D6070 on 0x887324
-		return true;
-	}
+	case 0x70: // inlined
+		return JumpCameraToWaypoint(house, object, trigger, cell);
 	case 0x71: // inlined
 		return Cheer(house, object, trigger, cell);
 	case 0x72:

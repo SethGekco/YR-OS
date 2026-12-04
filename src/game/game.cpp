@@ -506,6 +506,8 @@ void Service_Modem_Progress()
 	}
 }
 
+// gamemd 0x48DB70 PortProbeTimer exit routine (?)
+// (registered on first use by Service_Global_Channel; a lone `ret`)
 CDTimerClass PortProbeTimer;     // 0x89E920
 bool PortProbeTimerMade = false; // bit 0 of 0x89E950
 

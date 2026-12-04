@@ -50,6 +50,15 @@ public:
 	// no owner to unlink). Named by behavior.
 	static void UpdateAll();
 
+	// (?) The owner unlinked (as the destructor does) and the trail taken
+	// out of Array (its first entry, RemoveItem in line). No caller in the
+	// executable. Named by behavior.
+	void Unlink_And_Unlist();
+
+	// (?) Whether the trail is done: no owner and the newest node's Value
+	// 0 (UpdateAll's test). Named by behavior.
+	bool Is_Spent() const;
+
 	// The lines from the newest node round the ring, each to the next
 	// node, in the trail's Color at the newer node's Value (DSurface::
 	// DrawBlendedLine_AZ on DSurface::Composite, clipped to ViewBounds),

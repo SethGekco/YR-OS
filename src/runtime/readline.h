@@ -1,5 +1,6 @@
 #pragma once
 
+class FileClass;
 class Straw;
 
 // Reads one text line from `straw` into `buffer`: bytes up to a '\n' (which
@@ -11,3 +12,11 @@ class Straw;
 // (__fastcall-like: straw in ECX, buffer in EDX, length and eof on the
 // stack). (?) The name is the original source's for this routine.
 int Read_Line(Straw & straw, char * buffer, int length, bool & eof);
+
+// The same line read from `file` through a FileStraw on the stack (vtable
+// 0x7E4D90; it opens the file for reading on the first Get when the file is
+// not open, and closes it again when this straw opened it). The
+// executable holds 0x65D5C0's body in line, with the same register use:
+// file in ECX, buffer in EDX, length and eof on the stack. (?) Named after
+// the original source's overload.
+int Read_Line(FileClass & file, char * buffer, int length, bool & eof);

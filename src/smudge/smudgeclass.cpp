@@ -15,6 +15,7 @@
 #include <cstdint>
 
 // gamemd 0x4E69E0 SmudgeClass::Array initializer (?)
+// gamemd 0x4E6A20 SmudgeClass::Array exit routine (?)
 DynamicVectorClass<SmudgeClass *> SmudgeClass::Array; // 0xA8B1E0
 int SmudgeClass::PlacingOwnerIndex = -1;             // 0x83FFD8
 

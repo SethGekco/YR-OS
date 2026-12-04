@@ -28,6 +28,18 @@ public:
 	// The list's, the button's, then EditClass's destructor.
 	~DropListClass() override;
 
+	// (?) Nothing for itself. Otherwise the box joins `other`'s gadget
+	// list right after it (LinkClass::operator=) and takes every field
+	// from +0x0C on as it is (EditClass's assignment, in line; the text
+	// buffer pointer is shared); the list assigned as ListClass's members
+	// are (in line: GadgetClass::operator=, the vector's assignment, the
+	// two buttons' and the slider's), the dropped flag and height, the
+	// button (in line: GadgetClass::operator=, then its fields); both
+	// answer to this box again (slot 33). No caller in the executable.
+	// The executable's parameter is const; LinkClass::operator= changes
+	// `other`'s links, so it is not here (as ShapeButtonClass's).
+	DropListClass & operator=(DropListClass & other);
+
 	// Slots 3 to 5 (+0x0C, +0x10, +0x14): the button joins `other`'s list
 	// the same way first; then LinkClass's answer.
 	LinkClass * Add(LinkClass & other) override;

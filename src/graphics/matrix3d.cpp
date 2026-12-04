@@ -1,4 +1,5 @@
 #include "graphics/matrix3d.h"
+#include "graphics/voxeltables.h"
 
 Matrix3D VoxelRampMatrix[21] = {};
 Matrix3D VoxelDefaultMatrix = {}; // 0xB44318
@@ -31,6 +32,12 @@ void CopyVoxelRampMatrix(Matrix3D * out, int ramp)
 {
 	// Twelve dword copies from the table entry; no bound on `ramp`.
 	*out = VoxelRampMatrix[ramp];
+}
+
+// gamemd 0x755990 CopyVoxelSlopeMatrix(int, Matrix3D *) (?)
+void CopyVoxelSlopeMatrix(int slope, Matrix3D * out)
+{
+	*out = VoxelSlopeMatrix[slope]; // 0xB43F10, twelve dwords
 }
 
 #include "graphics/quaternion.h"

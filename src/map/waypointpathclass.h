@@ -9,6 +9,16 @@
 // coordinates, so they are leptons here (?).
 struct WaypointClass
 {
+	// (?) 0x7636F0: all three words zeroed. No caller in the executable.
+	// gamemd 0x7636F0 WaypointClass::WaypointClass() (?)
+	WaypointClass() : X(0), Y(0), Unknown_08(0) {}
+	WaypointClass(int x, int y, int unknown08) : X(x), Y(y), Unknown_08(unknown08) {}
+	// (?) 0x763700: the three words copied (the language's copy). No
+	// caller in the executable.
+	// gamemd 0x763700 WaypointClass::WaypointClass(WaypointClass const &) (?)
+	WaypointClass(WaypointClass const &) = default;
+	WaypointClass & operator=(WaypointClass const &) = default;
+
 	int X;           // +0x00 leptons
 	int Y;           // +0x04 leptons
 	int Unknown_08;  // +0x08
@@ -99,8 +109,35 @@ public:
 	void Pack_Image(unsigned char * image) const override;
 	void Unpack_Image(unsigned char const * image) override;
 
+	// 0x7637D0, the loading constructor run over a loaded path:
+	// AbstractClass's (0x4101C0) and the vtables, the vector's at +0x28;
+	// every loaded word kept (the language's part, so the body is empty).
+	// Load holds the same code in line and calls this; nothing else in the
+	// executable calls it.
+	void ConstructNoInit();
+
 	// &Waypoints[index], or null when the index is out of range.
 	WaypointClass * GetWaypoint(int index) const;
+
+	// (?) 0x7639A0: with the path open (CurrentWaypointIndex -1),
+	// `waypoint` appended at the centre of its cell (each lepton word
+	// divided by 256 toward zero, taken as a short, times 256, plus 0x80;
+	// the third word as it is), the vector's AddItem in line (a full
+	// vector that cannot grow drops it). True either way. Only the
+	// unconverted HouseClass code at 0x502160 calls it. Named by
+	// behavior.
+	bool Add_Waypoint(WaypointClass const & waypoint);
+
+	// (?) 0x763AF0: `waypoint` copied over Waypoints[index] when the
+	// index is within the count. No caller in the executable. Named by
+	// behavior.
+	void Set_Waypoint(int index, WaypointClass const & waypoint);
+
+	// (?) 0x763B30: for an index within the count, the loop index is
+	// forgotten (-1) when it is that index or the last one, and the
+	// waypoint taken out (RemoveItem in line). No caller in the
+	// executable. Named by behavior.
+	void Remove_Waypoint(int index);
 
 	// The waypoint after `waypoint` (a pointer into Waypoints: the index
 	// is its distance from Items, 0 when the vector is not initialized),

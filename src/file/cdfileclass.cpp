@@ -1,5 +1,6 @@
 #include "file/cdfileclass.h"
 
+#include "platform/findfile.h"
 #include "runtime/wstring.h"
 
 #include <cstdlib>
@@ -26,6 +27,21 @@ char * Duplicate(char const * text)
 }
 
 } // namespace
+
+// gamemd 0x47AA50 CDFileClass::Is_Disk_Inserted(int) (?)
+bool CDFileClass::Is_Disk_Inserted(int disk)
+{
+	char scan[7];
+	std::memcpy(scan, "?:\\*.*", sizeof scan); // 0x81C8F0, its seven bytes
+	scan[0] = static_cast<char>(static_cast<unsigned char>(disk) + 'A'); // add $0x41,%cl
+	Platform::FindData found;
+	void * const search = Platform::Find_First(scan, &found); // FindFirstFileA, 0x7E1208
+	if (search == Platform::Find_Invalid()) {
+		return false;
+	}
+	Platform::Find_Close(search); // 0x7E1300
+	return true;
+}
 
 // gamemd 0x47ADA0 CDFileClass::SetDrive(int) (?)
 void CDFileClass::SetDrive(int drive)

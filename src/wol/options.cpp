@@ -4,7 +4,6 @@
 
 #include "game/gameoptionsclass.h"
 #include "ipx/ipxaddressclass.h"
-#include "pending/seams_wol.h"
 #include "runtime/fixes.h"
 #include "runtime/wstring.h"
 #include "session/nodenametype.h"
@@ -63,7 +62,7 @@ void WOL::Options_Text(char * buffer)
 	// The executable tests the description's address (never null) and
 	// would make "" (0x889F64) otherwise.
 	WideWstring const wide(reinterpret_cast<WideChar const *>(config.MapDescription)); // 0xA8B322; 0x7B66D0
-	Wstring const description = Seam::Wstring_From_Wide_Packed(&wide); // 0x7B82E0; copied (0x7B4690)
+	Wstring const description = Wstring::PackedFromWide(wide); // 0x7B82E0; copied (0x7B4690)
 	// The head, sprintf (0x7C8EF4) into the caller's 0x208 bytes.
 	auto const head = [&](auto print) {
 		print("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%d,%d,%d,%s,%s:", // 0x831360

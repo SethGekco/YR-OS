@@ -7,6 +7,7 @@
 
 class BitFont;
 class ConvertClass;
+class MovieHandle;
 class SHPStruct;
 class Surface;
 struct BytePalette;
@@ -781,8 +782,9 @@ bool DrawTooltip(bool captureBackground);
 // __fastcall (`surface` in ECX, `text` in EDX): the font's field_41 set,
 // its bounds the box, its colour `color` (a COLORREF made a pixel), then
 // BitText::DrawText from the box's top left with the box's size, no flags,
-// no limit and no fade. Answers 0. Its one caller (0x61EF4A) is not in
-// the ledger. Named by behavior.
+// no limit and no fade. Answers 0. It cleans a fourth stack argument it
+// does not read (ret 0x10): its one caller, HotkeyHandlerProc (0x61EF4A),
+// pushes 0x24 there. Named by behavior.
 int DrawPlainText(Surface * surface, WideChar const * text, LTRBStruct * rect, BitFont * font, unsigned color);
 
 // (?) A factor for `value` (ECX) that dips at 43, 128 and 213 (0x2B, 0x80,
@@ -1016,7 +1018,11 @@ struct OwnerDrawDialogElement
 	int NewEditStyleFlags = 0;                // +0x54
 	unsigned char Unknown_058[0x04] = {};     // +0x58
 	int StaticLoopMovie = 0;                  // +0x5C
-	void * StaticMovieAuxHandle = nullptr;    // +0x60
+	// (?) A second movie a static control may keep: StaticHandlerProc deletes
+	// it (slot 0 with 1) with the movie at +0x58 and nothing in the
+	// executable's owner-draw code sets it (a MovieHandle here since wave
+	// 25b, a void pointer before).
+	MovieHandle * StaticMovieAuxHandle = nullptr; // +0x60
 	BitFont * Font = nullptr;                 // +0x64
 	int ControlType = 0;                      // +0x68
 	int DialogID = 0;                         // +0x6C
@@ -1086,6 +1092,15 @@ struct OwnerDrawDialogElement
 	int DrawItemState() const { return IntAt(0xE8); }
 	void SetDrawItemState(int value) { SetIntAt(0xE8, value); }
 
+	// The words and bytes of Unknown_094 each control type keeps for itself
+	// (wave 25b): the owner-draw window procedures (ui/ownerdraw*.cpp) read
+	// and write them by offset, each naming its own fields where it uses
+	// them (`offset` from the element's start, 0x94 to 0x1FC).
+	int Word(int offset) const { return IntAt(offset); }
+	void SetWord(int offset, int value) { SetIntAt(offset, value); }
+	unsigned char Byte(int offset) const { return Unknown_094[offset - 0x94]; }
+	void SetByte(int offset, unsigned char value) { Unknown_094[offset - 0x94] = value; }
+
 	// YRpp's names (wave 19a): the dialog's background shapes
 	// (LoadNotInGameResources stores them; YRpp declares them Surface *,
 	// the code stores shapes). In the executable they are the words at
@@ -1094,6 +1109,23 @@ struct OwnerDrawDialogElement
 	// their own, copied with the rest by operator=.
 	SHPStruct * DialogBackground = nullptr;   // +0xE0
 	SHPStruct * DialogBackgroundEx = nullptr; // +0xE4
+
+	// (?) The window an owner-drawn scroll bar reports to (WM_VSCROLL) and
+	// hands the mouse capture back to (wave 25b, ScrollBarHandlerProc): the
+	// word at +0x08 in the executable (inside Unknown_004, whose bytes there
+	// are unused here), a member of its own as the two above. Named by
+	// behavior.
+	void * ScrollOwner = nullptr;             // +0x08
+	// (?) The movie a static control plays (wave 25b, StaticHandlerProc:
+	// messages 0x4DF and 0x4E4 make it, its timer 0x65 steps it): the word
+	// at +0x58 in the executable (Unknown_058 here, unused). Named by
+	// behavior.
+	MovieHandle * StaticMovie = nullptr;      // +0x58
+	// (?) The window an animated static control (mode 4) tells of each
+	// frame it shows (message 0x4D8, the frame and the control; set by
+	// message 0x4D7): the word at +0xA4 in the executable. Named by
+	// behavior.
+	void * StaticFrameListener = nullptr;     // +0xA4
 
 private:
 	// The int at `offset` (from the element's start) within Unknown_094.
@@ -1724,6 +1756,109 @@ enum : std::uintptr_t
 // (?) Whether the ComboDropWin and NewEdit classes are registered. Named
 // by behavior.
 extern int ExtraClassesRegistered; // 0xAC48CC
+
+// ---- The owner-draw window procedures themselves (wave 25b,
+// ui/ownerdraw*.cpp), each a __stdcall WNDPROC: converted under the names
+// of the enum above with "Proc" added. The dictionaries and the
+// subclassing keep the executable's addresses (the enum); a test calls the
+// procedure directly. Each looks the window's element up in Dialogs first.
+
+// The progress bar's (type 6): nothing (0) for a window not in Dialogs.
+// PBM_SETRANGE (0x401) keeps the low and high words of lParam as the
+// range (+0xE8, +0xEC); PBM_SETPOS (0x402) keeps wParam within the range
+// (+0xF0, the range's low end first) and invalidates the window (no
+// erase); message 0x497 (RegisterChildControlProc's) makes the range's
+// top 100. WM_PAINT: the display rectangle (UI::GetDisplayRect, asked for
+// every message first) as wide and high as its ends plus one; the
+// screen (DSurface::Alternate) under it saved into the picture
+// (CacheSurface, made the first time: 16-bit, CacheSurfaceCount one more)
+// once, the picture copied back onto the screen, then red blended over
+// position * 65536 / (top - bottom of the range) sixty-five-thousandths of
+// it (BlendGradientRect; the position is not taken from the range's low
+// end: quirk kept), and the window validated. Every other message: 0 (the
+// control's own procedure is never called).
+std::intptr_t ProgressHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// The scroll bar's (type 8; upright only): 0 for a window not in Dialogs.
+// Its state (+0xE8 the button held, +0xEC the thumb dragged, +0xF0 the
+// range's top, 100 for 0, +0xF4 the position, +0xF8 and +0xFC the up and
+// down arrows pressed) is read first and written back at the end, where a
+// change of position or range sends WM_VSCROLL (the position in the high
+// word, the scroll code in the low) to the ScrollOwner with the window,
+// and invalidates it. Inside its client rectangle less ControlInsetPx on
+// each side, the arrows are 0x16 pixels high and the thumb
+// trunc(track - track * ln(range + 1) * 0.2) pixels (at least 0xE; the
+// track is the height less 0x2C, the rest of it at least 1). Messages
+// below 0x400 and 0x4A5 place the thumb first: from the position, or
+// while it is dragged at the cursor (the position from it, SB_THUMBTRACK).
+// WM_PAINT draws the parent's picture under the control onto the screen,
+// a dimmed copy of it (Alpha's low byte) as the control's own picture, the
+// border, the thumb's three grip pictures and the two arrows; WM_LBUTTON*
+// and WM_TIMER step the position by the arrows or move the thumb; WM_*
+// 0x4D2 and 0x4F1 set the capture return (+0x100) and the alternate look
+// (+0xCD); SBM_SETPOS, SBM_GETPOS, SBM_SETRANGE and SBM_SETSCROLLINFO as
+// the code says; WM_NCHITTEST and WM_GETDLGCODE go to the control's own
+// procedure (DialogProcs).
+std::intptr_t ScrollBarHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// The static control's (OwnerDraw::StaticHandler): 0 for a window not in
+// Dialogs. 0x497 sets it up (mode 0, +0xAC 0xC, the colour +0xEC
+// PrimaryTextColor); WM_PAINT draws by StaticDrawMode on the screen: the
+// background fill of 0x4B1 first, then mode 0 (and 1 while it runs, a
+// typewriter revealing StaticTextRevealStep more characters each paint)
+// the text (DrawWideText, aligned by SS_CENTER or SS_RIGHT, the disabled
+// colour for WS_DISABLED) and its sound; modes 2 to 4, once their frame
+// delay has passed, the control's saved picture of the screen under it
+// put back and the PCX picture (mode 2, keyed magenta) or shape (3, 4;
+// mode 4 steps its frame and tells StaticFrameListener) centred on it; a
+// movie (0x4DF by MovieInfo index, 0x4E4 by name) plays on its timer 0x65
+// (0x4E0 and 0x4E1 pause and go on, 0x4E2 stops it, 0x4E3 sets looping,
+// 0x4F0 blits it) and paints nothing itself. WM_DESTROY frees the
+// picture, the shape the control loaded, the timers and the movies, then
+// goes with every message not handled to the control's own procedure
+// (DialogProcs).
+std::intptr_t StaticHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// The track bar's (type 7; across only): 0 for a window not in Dialogs.
+// Its state (+0xE8 the button held, +0xEC the thumb dragged, +0xF0 the
+// range's width, +0xF4 the position from its bottom, +0xF8 the bottom,
+// +0xFC the thumb's place, +0x100 the step, +0x104 the value box shown,
+// +0x108 silent) is read first and written back at the end, where a
+// change of position or range invalidates the control, sends its parent
+// WM_HSCROLL (the value in the high word, TB_THUMBTRACK low) with the
+// window and plays GenericClick (not for TBM_SETPOS, TBM_SETRANGE or
+// when silent). A range of 0 is asked of the control's own procedure
+// (DialogProcs: TBM_GETRANGEMAX, TBM_GETRANGEMIN, TBM_GETPOS; 100 for an
+// empty one) and a step of 0 makes the step 1 and shows the value. The
+// track is the client width less the value box (0x32 wide when shown)
+// and 13; the thumb 12 pixels wide at the position's share of it, while
+// dragged at the cursor. WM_PAINT draws the control's dimmed picture of
+// the screen under it (CacheSurface, made the first time) back, the value
+// box (trofm, trofl, trofr), the grip (trakgrip; blended for WS_DISABLED),
+// the two frames and the value (DrawWideText, rounded down to the step);
+// a click in the bottom 18 rows drags the thumb or moves it there;
+// TBM_GETPOS, TBM_SETPOS and TBM_SETRANGE as the code says; 0x4AB and
+// 0x4AC set the step and the value box, 0x4AE the clicks; WM_NCHITTEST
+// and WM_GETDLGCODE go to the control's own procedure.
+std::intptr_t TrackBarHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// The list view's: WM_CTLCOLORSTATIC sets the context's (wParam) text
+// colour to PrimaryTextColor and its background mode to TRANSPARENT and
+// answers the hollow stock brush (GetStockObject 5); every other message
+// goes to the control's own procedure (DialogProcs; 0 without one), the
+// window in Dialogs or not.
+std::intptr_t SysListViewHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// The hot key control's: WM_ERASEBKGND answers 1, WM_NCPAINT 0, and every
+// message but WM_PAINT goes to the control's own procedure (DialogProcs).
+// WM_PAINT (0 for a window not in Dialogs): the display rectangle as wide
+// and high as its ends plus one; the screen under it saved into the
+// control's picture (CacheSurface, made the first time) and put back, a
+// bevelled border in DefaultBorderColor, the key's name (HKM_GETHOTKEY,
+// UI::GetKeyboardKeyString) 4 pixels in from the display rectangle's
+// edges in PrimaryTextColor (DrawPlainText) when it has one, the window
+// validated; 0.
+std::intptr_t HotkeyHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The colours and measures of the dialogs' controls (YRpp's names; each
 // set by InitCommonDialogStuff and by RegisterChildControlProc, COLORREFs

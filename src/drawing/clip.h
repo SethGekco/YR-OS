@@ -24,3 +24,12 @@ bool BlitClip(RectangleStruct & src, RectangleStruct const & srcBounds,
 // truncated toward zero. A __fastcall free function in the original (start
 // in ECX, end in EDX).
 bool Line_In_Bounds(Point2D * start, Point2D * end, RectangleStruct const * bounds);
+
+// (?) The region code of the point (x, y) against `bounds` (0x7BC580; a
+// __thiscall in the original, `bounds` in ECX): 1 left of the bounds, 2 at
+// or right of the right edge (X + Width), 4 at or below the bottom edge (Y
+// + Height), 8 above the top; 0 inside. A point at or past the right or
+// bottom edge returns at once without the left or top test. Line_In_Bounds
+// holds the same code in line; no call in the executable reaches this
+// one. Named by behavior.
+unsigned Clip_Code(RectangleStruct const * bounds, double x, double y);

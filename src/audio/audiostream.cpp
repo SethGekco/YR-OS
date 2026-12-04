@@ -30,6 +30,12 @@ unsigned AudioStream::IsPlaying() const
 	return Flags & 1;
 }
 
+// gamemd 0x4080B0 AudioStream::FadeIn() (?)
+void AudioStream::FadeIn()
+{
+	Channel->Volume.Fade(0x4000); // +0x14, +0x10; a tail jump
+}
+
 // gamemd 0x4080C0 AudioStream::FadeOut() (?)
 void AudioStream::FadeOut()
 {
@@ -76,6 +82,18 @@ void AudioStream::SetName(char const * name)
 {
 	std::strncpy(Name, name, 0x50);
 	Name[0x4F] = '\0';
+}
+
+// gamemd 0x407F80 AudioStream::AddBusy() (?)
+void AudioStream::AddBusy()
+{
+	++Busy; // +0x88
+}
+
+// gamemd 0x4080A0 AudioStream::GetName() (?)
+char * AudioStream::GetName()
+{
+	return Name; // +0xA4
 }
 
 // gamemd 0x408140 AudioStream::GetValue20() const (?)
@@ -235,14 +253,16 @@ static void StreamStopped(AudioStream * stream)
 	stream->PauseCount = 0;
 }
 
-// (0x407A30; no function of the ledger, from the disassembly.)
+// gamemd 0x407A30 AudioStream::ChannelFinished(AudioChannelTag *) (?)
+// (From the disassembly.)
 int AudioStream::ChannelFinished(AudioChannelTag * channel)
 {
 	StreamStopped(static_cast<AudioStream *>(channel->Event));
 	return 0;
 }
 
-// (0x407A60; no function of the ledger, from the disassembly. It leaves 0
+// gamemd 0x407A60 AudioStream::ChannelHalted(AudioChannelTag *) (?)
+// (From the disassembly. It leaves 0
 // in EAX, which the channel's Halt does not read.)
 void AudioStream::ChannelHalted(AudioChannelTag * channel)
 {

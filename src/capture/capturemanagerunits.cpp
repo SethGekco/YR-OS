@@ -89,6 +89,21 @@ CaptureManagerClass::CaptureManagerClass()
 	Array.AddItem(this);
 }
 
+// gamemd 0x471950 CaptureManagerClass::CaptureManagerClass(noinit_t) (?)
+void CaptureManagerClass::ConstructNoInit()
+{
+	// AbstractClass's no-init constructor (0x4101C0) sets the vtables only.
+	ControlNodes.Items = nullptr;       // +0x28
+	ControlNodes.Capacity = 0;          // +0x2C
+	ControlNodes.IsInitialized = true;  // +0x30
+	ControlNodes.IsAllocated = false;   // +0x31
+	ControlNodes.CapacityIncrement = 10; // +0x38
+	ControlNodes.Count = 0;             // +0x34
+	// The list's vtable (0x7E4BA4) and the four of the object (0x7E4B40 ..)
+	// have no counterpart here. MaxControlNodes is not touched.
+}
+
+// gamemd 0x4719A0 CaptureManagerClass::~CaptureManagerClass()
 // gamemd 0x4729C0 CaptureManagerClass::~CaptureManagerClass() (deleting)
 CaptureManagerClass::~CaptureManagerClass()
 {

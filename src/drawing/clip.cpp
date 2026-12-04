@@ -158,3 +158,27 @@ bool Line_In_Bounds(Point2D * start, Point2D * end, RectangleStruct const * boun
 		}
 	}
 }
+
+// gamemd 0x7BC580 Clip_Code(RectangleStruct const *, double, double) (?)
+// Float policy: the edges are loaded as integers (fild) and compared in
+// double precision; a NaN coordinate counts as at or past the far edge.
+unsigned Clip_Code(RectangleStruct const * bounds, double x, double y)
+{
+	unsigned code = 0;
+	int const rightEdge = bounds->X + bounds->Width; // +0x00, +0x08
+	if (x < static_cast<double>(rightEdge)) {
+		if (x < static_cast<double>(bounds->X)) {
+			code = 1;
+		}
+	} else {
+		code = 2;
+	}
+	int const bottomEdge = bounds->Y + bounds->Height; // +0x04, +0x0C
+	if (!(y < static_cast<double>(bottomEdge))) {
+		return code | 4;
+	}
+	if (y < static_cast<double>(bounds->Y)) {
+		code |= 8;
+	}
+	return code;
+}

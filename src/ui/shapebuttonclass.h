@@ -90,6 +90,20 @@ public:
 	// Read_AdvancedCommandBar calls it. Named by behavior.
 	static void SetSlot(int index, int slot);
 
+	// (?) The slot command button `index` goes to (ButtonSlots; the index
+	// not checked). A __fastcall (index in ECX). No caller in the
+	// executable. Named by behavior.
+	static int GetSlot(int index);
+
+	// (?) Where command button `index` goes on the bar, into `out`
+	// (answered): X its slot times TabClass::CommandButtonStep plus the X
+	// of the button cell (TabClass::unknown_B0FC68), Y
+	// TabClass::CommandButtonY, the cell's width and height. Neither the
+	// index nor the slot is checked. A __fastcall returning the rectangle
+	// by value (the result's address in ECX, index in EDX). No caller in
+	// the executable. Named by behavior.
+	static RectangleStruct * Slot_Rect(RectangleStruct * out, int index);
+
 	// Starts a flash cycle of `delay` frames with `initialDelay` extra
 	// frames before the first flip, the shape shown flashed when `start`;
 	// false (nothing changed) while one is running.

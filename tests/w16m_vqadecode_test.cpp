@@ -564,6 +564,8 @@ int main()
 	TestOpenCloseAudio();
 	// VERIFIES 0x7BD2D0
 	TestCopyAudio();
+	// VERIFIES 0x7BD470
+	// VERIFIES 0x7BD5C0
 	TestFillAndRelease();
 	// VERIFIES 0x7C2180
 	TestReadSound();

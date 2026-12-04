@@ -34,6 +34,7 @@ RadarEventClass::KindData const RadarEventClass::Kinds[17] = {
 };
 
 // gamemd 0x65F9B0 RadarEventClass::Array initializer (?)
+// gamemd 0x65F9F0 RadarEventClass::Array exit routine (?)
 DynamicVectorClass<RadarEventClass *> RadarEventClass::Array; // 0xB04DA8
 CellStruct RadarEventClass::LastEventCells[8] = {};            // 0xB04D48
 int RadarEventClass::LastEventIndex = 0;                       // 0xB04D88
@@ -205,6 +206,83 @@ void RadarEventClass::Pack_Image(unsigned char * image) const
 	}
 	image[0x3C] = Rotating ? 1 : 0;
 	image[0x3D] = Visible ? 1 : 0;
+}
+
+namespace {
+
+// The colour switches of 0x660950 and 0x660A10: a byte table (0x6609FC,
+// 0x660ABC) takes kinds 0 to 12 to four cases; a kind above 12 (unsigned)
+// is the last. The channels are written as a word (R, G) and a byte (B).
+ColorStruct * KindColor(int type, ColorStruct * color, unsigned char full)
+{
+	static unsigned char const Case[13] = {0, 1, 1, 0, 0, 2, 3, 3, 3, 3, 3, 1, 1};
+	unsigned const kind = static_cast<unsigned>(type);
+	switch (kind > 12 ? 3 : Case[kind]) {
+	case 0:
+		*color = ColorStruct{full, 0, full};
+		break;
+	case 1:
+		*color = ColorStruct{full, full, 0};
+		break;
+	case 2:
+		*color = ColorStruct{0, full, full};
+		break;
+	default:
+		*color = ColorStruct{0, 0, 0};
+		break;
+	}
+	return color;
+}
+
+} // namespace
+
+// gamemd 0x65FB70 RadarEventClass::SuppressesNear(int) (?)
+bool RadarEventClass::SuppressesNear(int type)
+{
+	return Kinds[type].SuppressNear; // 0x7F09A4 + type * 0x10
+}
+
+// gamemd 0x65FD00 RadarEventClass::Remove(RadarEventClass *) (?)
+void RadarEventClass::Remove(RadarEventClass * event)
+{
+	int const index = Array.FindItemIndex(event); // 0xB04DA8, slot 4
+	if (index == -1 || index >= Array.Count) {     // 0xB04DB8
+		return;
+	}
+	--Array.Count;
+	for (int i = index; i < Array.Count; ++i) { // the count read each round
+		Array.Items[i] = Array.Items[i + 1];      // 0xB04DAC
+	}
+}
+
+// gamemd 0x660950 RadarEventClass::GetBrightColor(ColorStruct *) const (?)
+ColorStruct * RadarEventClass::GetBrightColor(ColorStruct * color) const
+{
+	return KindColor(Type, color, 0xFF); // +0x00
+}
+
+// gamemd 0x660A10 RadarEventClass::GetDimColor(ColorStruct *) const (?)
+ColorStruct * RadarEventClass::GetDimColor(ColorStruct * color) const
+{
+	return KindColor(Type, color, 0x80); // +0x00
+}
+
+// gamemd 0x660AD0 RadarEventClass::GetVisibilityDuration() const (?)
+int RadarEventClass::GetVisibilityDuration() const
+{
+	return Kinds[Type].VisibilityDuration; // 0x7F099C + Type * 0x10
+}
+
+// gamemd 0x660AE0 RadarEventClass::GetDuration() const (?)
+int RadarEventClass::GetDuration() const
+{
+	return Kinds[Type].Duration; // 0x7F09A0 + Type * 0x10
+}
+
+// gamemd 0x660AF0 RadarEventClass::GetMinDistance() const (?)
+int RadarEventClass::GetMinDistance() const
+{
+	return Kinds[Type].MinDistance; // 0x7F0998 + Type * 0x10
 }
 
 // gamemd 0x660B80 RadarEventClass::NoteLastEventCell(CellStruct const &) (?)

@@ -5,6 +5,7 @@
 #include "text/stricmp.h"
 
 // gamemd 0x4E7160 ScriptTypeClass::Array initializer (?)
+// gamemd 0x4E71A0 ScriptTypeClass::Array exit routine (?)
 DynamicVectorClass<ScriptTypeClass *> ScriptTypeClass::Array;
 
 // gamemd 0x6916B0 ScriptTypeClass::ScriptTypeClass(const char*)

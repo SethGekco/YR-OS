@@ -96,6 +96,35 @@ StorageClass * StorageClass::Add(StorageClass * result, StorageClass const * oth
 	return result;
 }
 
+// gamemd 0x6C96E0 StorageClass::Sum(StorageClass *, StorageClass const *) const (?)
+StorageClass * StorageClass::Sum(StorageClass * result, StorageClass const * other) const
+{
+	// The sums go to a zeroed local first (fld other, fadd this, fstp:
+	// chopped twice), then the local to `result`.
+	StorageClass local;
+	for (int i = 0; i < TiberiumCount; ++i) {
+		local.Tiberiums[i] = FPU::Chop_To_Float(FPU::Chop_Add(other->Tiberiums[i], Tiberiums[i]));
+	}
+	for (int i = 0; i < TiberiumCount; ++i) {
+		result->Tiberiums[i] = local.Tiberiums[i];
+	}
+	return result;
+}
+
+// gamemd 0x6C9780 StorageClass::Difference(StorageClass *, StorageClass const *) const (?)
+StorageClass * StorageClass::Difference(StorageClass * result, StorageClass const * other) const
+{
+	// fld this, fsub other, fstp into a zeroed local, then to `result`.
+	StorageClass local;
+	for (int i = 0; i < TiberiumCount; ++i) {
+		local.Tiberiums[i] = FPU::Chop_To_Float(FPU::Chop_Subtract(Tiberiums[i], other->Tiberiums[i]));
+	}
+	for (int i = 0; i < TiberiumCount; ++i) {
+		result->Tiberiums[i] = local.Tiberiums[i];
+	}
+	return result;
+}
+
 // gamemd 0x6C97E0 StorageClass::Subtract(StorageClass *, StorageClass const *) (?)
 StorageClass * StorageClass::Subtract(StorageClass * result, StorageClass const * other)
 {

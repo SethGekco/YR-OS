@@ -2,8 +2,9 @@
 // name row enabled (NetShare::Enable_Name_Row, 0x5EA180), a chat line sent
 // (Send_Chat_Line, 0x5DE360), the private options sent
 // (Send_Private_Game_Options, 0x5E3850), the guest's dialog procedure
-// (Guest_Lobby_Proc, 0x5E1CA0, not in the ledger), and the cases of the
-// packet loop (Process_Lobby_Packets, 0x5E00B0) and of the options' decode
+// (Guest_Lobby_Proc, 0x5E1CA0, in the ledger since wave 25b), and the
+// cases of the packet loop (Process_Lobby_Packets, 0x5E00B0) and of the
+// options' decode
 // (Decode_Game_Options, 0x5E3D10) the lobby pass's tests left, the chat
 // box's text fitted (Fit_Chat_Text, 0x5EDD00): the
 // options line (0x17, with its 'A' and 'L' lines), the preview ready on
@@ -26,6 +27,7 @@
 // (w22m_lobby_guest.d). Expected values by hand from the pseudocode and
 // the disassembly (no Python model).
 // VERIFIES 0x5EA180
+// VERIFIES 0x5E1CA0
 // VERIFIES 0x5DE360
 // VERIFIES 0x5E3850
 // VERIFIES 0x5E7920

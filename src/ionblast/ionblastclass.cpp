@@ -20,6 +20,7 @@
 #include <cmath>
 
 // gamemd 0x53CA70 IonBlastClass::Array initializer (?)
+// gamemd 0x53CAB0 IonBlastClass::Array exit routine (?)
 DynamicVectorClass<IonBlastClass *> IonBlastClass::Array; // 0xAA0118
 BSurface * IonBlastClass::Ripples[80] = {};
 bool IonBlastClass::RipplesMade = false;
@@ -415,6 +416,18 @@ void IonBlastClass::Draw()
 	}
 	target->Unlock(); // slot 24
 	ripple->Unlock();
+}
+
+// gamemd 0x53D9F0 IonBlastClass::Init_Pixel_Offsets(int) (?)
+void IonBlastClass::Init_Pixel_Offsets(int pitch)
+{
+	PixelOffsets[0] = 0;       // 0xA9FAE8
+	PixelOffsetsPitch = pitch; // 0xAA0150
+	for (int number = 1; number < 289; ++number) { // to 0xA9FF6C
+		Point2D point;
+		RingOffset(&point, number); // 0x53D8E0
+		PixelOffsets[number] = point.Y * pitch + point.X;
+	}
 }
 
 // gamemd 0x53D850 IonBlastClass::DrawAll()

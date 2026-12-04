@@ -7,7 +7,6 @@
 #include "ui/webbrowser.h"
 
 #include "game/initialvalues.h"
-#include "pending/seams_wol.h"
 #include "platform/com.h"
 #include "platform/registry.h"
 #include "platform/windowops.h"
@@ -19,6 +18,7 @@
 #include "session/sessionclass.h"
 #include "ui/ownerdraw.h"
 #include "ui/ui.h"
+#include "ui/viewhtml.h"
 #include "ui/wolapioptions.h"
 #include "wol/flowcommon.h"
 
@@ -461,7 +461,7 @@ bool WebBrowser::Show_Topic(char const * topic)
 	}
 	Debug::Log("Showing webpage '%s' - %s\n", topic, value); // 0x849670
 	if (Browser == nullptr) {
-		return Seam::View_Html_External(value); // 0x551630
+		return ::View_Html_External(value); // 0x551630
 	}
 	Widen(Url, value, 0x200); // 0x7CC2AC; +0x0C
 	char path[PathBytes]; // (see FIX WebBrowserHtmlPathBound)

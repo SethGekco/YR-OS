@@ -49,4 +49,13 @@ void Find_Next_Buddy();
 // `password` in EDX). Named by behavior.
 int Store_Nick(char const * nick, char const * password, bool mangle, int locale);
 
+
+// (?) The first `count` of the online code's Events waited on, 100 ms at
+// a time with a pump between, for `seconds` (0x7982D0, a __fastcall:
+// `seconds` in ECX, `count` in EDX; no caller): the signalled event reset
+// and its index answered (WaitForMultipleObjects' answer, also
+// WAIT_FAILED, whose word the executable resets unchecked; see FIX
+// WaitForEventIndexBound); 0x12 once the time is up. Named by behavior.
+unsigned Wait_First_Events(int seconds, unsigned count);
+
 } // namespace WOL

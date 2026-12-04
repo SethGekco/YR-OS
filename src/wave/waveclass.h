@@ -184,6 +184,11 @@ public:
 	// behavior.
 	void UpdateMagnetron();
 
+	// (?) The lasers' part of Update as a function of its own (0x7610D0,
+	// no caller; the switch has its own copy): LaserEC loses 6, and below
+	// 32 the wave is gone (UnInit, slot 62). Named by behavior.
+	void UpdateLaser();
+
 	// The wave hits what is at `location` (YRpp's name): with an owner,
 	// the objects of the cell there (those on its bridge when the cell is
 	// a bridge head and the wave is at least four levels above the cell)

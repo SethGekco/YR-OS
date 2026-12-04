@@ -44,6 +44,28 @@ void BeaconClass::SetCoordAndHouse(CoordStruct coords, int houseIndex)
 	}
 }
 
+// gamemd 0x430580 BeaconClass::Ignore7(int, int, int, int, int, int, int) (?)
+void BeaconClass::Ignore7(int, int, int, int, int, int, int)
+{
+}
+
+// gamemd 0x4305E0 BeaconClass::SetSelected(bool) (?)
+void BeaconClass::SetSelected(bool selected)
+{
+	Bitfield = static_cast<unsigned char>((Bitfield & 0xFD) | ((static_cast<unsigned char>(selected) & 1) << 1)); // +0x0C
+}
+
+// gamemd 0x430600 BeaconClass::Nothing() (?)
+void BeaconClass::Nothing()
+{
+}
+
+// gamemd 0x430610 BeaconClass::ClearHasHouse() (?)
+void BeaconClass::ClearHasHouse()
+{
+	Bitfield &= static_cast<unsigned char>(~HasHouse); // +0x0C
+}
+
 // gamemd 0x430620 BeaconClass::SetText(const wchar_t*)
 void BeaconClass::SetText(WideChar const * text)
 {

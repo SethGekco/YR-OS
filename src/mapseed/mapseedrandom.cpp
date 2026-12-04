@@ -9,8 +9,8 @@
 // gamemd 0x58B770 MapSeedRandomizer initializer (?)
 Randomizer MapSeedRandomizer(0u);
 
-// Not a game function's marker: 0x598000 is a label without pseudocode,
-// written from the disassembly (fildll of the raw draw, fmull 0x7ED898).
+// fildll of the raw draw (a zero high dword), fmull 0x7ED898.
+// gamemd 0x598000 MapSeed_Uniform() (?)
 double MapSeed_Uniform()
 {
 	double const draw = static_cast<double>(static_cast<unsigned>(MapSeedRandomizer.Random())); // 0xABE890; 0x65C780
@@ -48,6 +48,28 @@ double GaussianRandom::Next()
 	HasSpare = true;
 	Spare = FPU::Chop_Multiply(factor, v2);
 	return FPU::Chop_Multiply(factor, v1);
+}
+
+// gamemd 0x598160 MapSeed_Gaussian(double, double) (?)
+double MapSeed_Gaussian(double mean, double spread)
+{
+	return FPU::Chop_Add(FPU::Chop_Multiply(MapSeedGaussian.Next(), spread), mean); // 0xABDFB8, 0x5980C0
+}
+
+// gamemd 0x598180 MapSeed_Gaussian_Within(double, double, double, double) (?)
+double MapSeed_Gaussian_Within(double mean, double spread, double low, double high)
+{
+	if (high < FPU::Chop_Subtract(mean, spread) || FPU::Chop_Add(mean, spread) < low) {
+		spread = FPU::Chop_Multiply(FPU::Chop_Subtract(high, low), 0.5);
+		mean = FPU::Chop_Add(spread, low);
+	}
+	double value;
+	do {
+		do {
+			value = FPU::Chop_Add(FPU::Chop_Multiply(MapSeedGaussian.Next(), spread), mean); // 0xABDFB8, 0x5980C0
+		} while (value < low);
+	} while (high < value);
+	return value;
 }
 
 // gamemd 0x598030 MapSeed_RandomRanged(int, int) (?)

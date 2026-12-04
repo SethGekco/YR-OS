@@ -52,6 +52,12 @@ AnimFile::~AnimFile()
 	AnimFile::Close();
 }
 
+// gamemd 0x426740 AnimFile::FirstPage() (?)
+int AnimFile::FirstPage()
+{
+	return FirstPageOffset; // 0xB00
+}
+
 // gamemd 0x426750 AnimFile::Open(FileClass *) (?)
 bool AnimFile::Open(FileClass * file)
 {

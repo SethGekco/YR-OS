@@ -17,9 +17,8 @@ class Straw;
 // a plain pipe. Class name from the executable's RTTI (vtable 0x7EFDAC:
 // the destructor, Pipe::Flush, Pipe::End, Put_To, Put, Put_To by
 // reference); the fields are named by behavior, as PKStraw's. Nothing in
-// the executable makes one: its constructor (0x632CB0) is not called and
-// not a ledger function, and it has no key setter of its own, so the key
-// fields are set directly.
+// the executable makes one: its constructor (0x632CB0) and key setter
+// (Key, 0x632D60) are called by nothing (both converted in wave 25b).
 class PKPipe : public Pipe
 {
 public:
@@ -50,8 +49,21 @@ public:
 	// key included).
 	int Put(void const * source, int length) override;
 
+	// (?) Sets the public key (0x632D60; nothing in the executable calls
+	// it): no key first flushes the pipe (slot 1) and ends the key
+	// exchange; a key restarts it and, deciphering (Control 1), expects a
+	// whole ciphered key (Counter and BytesLeft EncryptedKeyLength's
+	// answer, in line). Named by behavior, after PKStraw::Key.
+	void Key(PKey const * key);
+
+	// The length of the ciphered Blowfish key: whole cipher blocks for 0x38
+	// bytes. 0 without a public key. Alone at 0x632F30, which nothing
+	// calls; Key holds it in line.
+	int EncryptedKeyLength() const;
+
 	// The plain bytes enciphered for the key: whole plain blocks for 0x38
-	// bytes. 0 without a public key. Inlined into Put.
+	// bytes. 0 without a public key. Inlined into Put; alone at 0x632F60,
+	// which nothing calls.
 	int PlainKeyLength() const;
 
 	bool IsGettingKey = true;           // +0x0C (?) the key exchange is still to come

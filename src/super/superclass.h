@@ -133,6 +133,14 @@ public:
 	// stays stopped (with the full time on it).
 	void Reset();
 
+	// (?) The animation dropped (0x6CB2E0, the block Reset and the others
+	// hold in line): with an animation, it is told to stop after its
+	// current loop (RemainingIterations 0) and forgotten, and the weapon
+	// leaves the animation notification list; when an earlier animation had
+	// died (AnimationGotInvalid), the weapon leaves the list once more and
+	// the flag is cleared. No caller in the executable. Named by behavior.
+	void Drop_Animation();
+
 	// YRpp StopPreclickAnim: drops the animation like Reset, then, for a
 	// weapon that is present, not ready and not suspended (a suspended
 	// one still counts when its type has PreClick), restarts the recharge

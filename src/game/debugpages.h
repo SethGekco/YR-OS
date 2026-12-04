@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/basicstructures.h"
+
 #include <cstdint>
 
 struct AudioController;
@@ -71,6 +73,55 @@ struct DebugPage
 	// The cells of columns x .. x+width-1 on lines y .. y+height-1 drawn
 	// when the window is up and this is the page it shows (thiscall).
 	void Repaint(int x, int y, int width, int height);
+
+	// ---- Wave 25b (middle range): the members no caller reaches (out of
+	// line copies of inline members; no reference in the executable).
+
+	// The page's number (Index).
+	int Get_Index() const;
+
+	// The window set to `width` columns and `height` lines from column
+	// `x`, line `y`; nothing redrawn.
+	void Set_Window(int x, int y, int width, int height);
+
+	// Changed.
+	bool Is_Changed() const;
+
+	// While the window is up: this page made the one it shows (when it was
+	// not, every cell cleared as Clear does, Changed set and the page
+	// repainted), then the whole page repainted.
+	void Make_Current();
+
+	// While the window is up, the colour Print gives (Color).
+	void Set_Color(int color);
+
+	// While the window is up: the cells of the window's columns x ..
+	// x+width-1, lines y .. y+height-1 (relative to the window, not
+	// clipped) given colour `color` and repainted there.
+	void Color_Area(int x, int y, int width, int height, int color);
+
+	// While the window is up: for `lines` above 0 the window's lines
+	// moved up by one (its last line blanked), below 0 down by one (its
+	// first line blanked; however many `lines` ask); then the whole page
+	// repainted.
+	void Scroll(int lines);
+
+	// The same for the window's columns: above 0 moved left by one (the
+	// last column blanked), below 0 right by one (the first blanked).
+	void Scroll_Sideways(int columns);
+
+	// While the window is up: the cursor at `x`, `y`, the colour `color`,
+	// then `text` printed.
+	void Print_At(char const * text, int x, int y, int color);
+
+	// The same for a wide text, narrowed first (sprintf "%S" into 0x400
+	// bytes).
+	void Print_At(WideChar const * text, int x, int y, int color);
+
+	// Printf for a wide format: vswprintf into 0x100 characters, narrowed
+	// (sprintf "%S" into 0x100 bytes) and printed; only while the window
+	// is up (cdecl, the page the first stack argument, read unchecked).
+	static void Printf_Wide(DebugPage * page, WideChar const * format, ...);
 };
 static_assert(sizeof(DebugPage) == 0x2738, "DebugPage is 0x2738 bytes");
 

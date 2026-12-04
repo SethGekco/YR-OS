@@ -147,7 +147,10 @@ int HoverLocomotionClass::Link_To_Object(void * object)
 	return result;
 }
 
+// (0x513D00 is the same body without the delete: both vtables, then the
+// base's part, 0x55A6F0.)
 // gamemd 0x5172C0 HoverLocomotionClass::~HoverLocomotionClass()
+// gamemd 0x513D00 HoverLocomotionClass::~HoverLocomotionClass() (?)
 HoverLocomotionClass::~HoverLocomotionClass()
 {
 }
@@ -1167,6 +1170,31 @@ void HoverLocomotionClass::Unpack_Image(unsigned char const * image)
 	unknown_bool_68 = image[0x68] != 0;
 	unknown_int_6C = static_cast<int>(Get32(image, 0x6C));
 	unknown_bool_70 = image[0x70] != 0;
+}
+
+// gamemd 0x5163A0 HoverLocomotionClass::Is_Moving_Asked() (?)
+bool HoverLocomotionClass::Is_Moving_Asked()
+{
+	return Is_Moving() != false; // ILocomotion slot 4 (+0x10 of the +0x04 vtable); setne
+}
+
+// gamemd 0x517110 HoverLocomotionClass::Get_Under_Way() (?)
+void HoverLocomotionClass::Get_Under_Way()
+{
+	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
+	bool next = true;
+	if (!Same(HeadToCoord, ZeroCoord)) { // +0x24; 0xA8F180
+		// Each coordinate divided by 256 toward zero, compared as shorts.
+		CellStruct const headCell = Coord2Cell(HeadToCoord);
+		CellStruct mine;
+		next = *foot->GetMapCoords(&mine) == headCell; // slot 110
+	}
+	MaxSpeed = 1.0;                // +0x48
+	foot->SetSpeedPercentage(1.0); // slot 337
+	Path_Step(0);                  // 0x5164D0
+	if (next) {
+		Head_To_Next_Cell(true);   // 0x514F70
+	}
 }
 
 // gamemd 0x5163B0 HoverLocomotionClass::CutPathShort() (?)

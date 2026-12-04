@@ -7,6 +7,7 @@
 #include <new>
 
 // gamemd 0x763590 WaypointPathClass::Array initializer (?)
+// gamemd 0x7635D0 WaypointPathClass::Array exit routine (?)
 DynamicVectorClass<WaypointPathClass *> WaypointPathClass::Array;
 
 namespace {
@@ -164,6 +165,41 @@ WaypointClass * WaypointPathClass::GetWaypoint(int index) const
 	return nullptr;
 }
 
+// gamemd 0x7639A0 WaypointPathClass::Add_Waypoint(WaypointClass const &) (?)
+bool WaypointPathClass::Add_Waypoint(WaypointClass const & waypoint)
+{
+	// The cell's centre is made first (cdq, and 0xFF, add, sar 8: toward
+	// zero; movsx of the low word).
+	WaypointClass const centre{static_cast<short>(waypoint.X / 256) * 256 + 0x80,
+		static_cast<short>(waypoint.Y / 256) * 256 + 0x80, waypoint.Unknown_08};
+	if (CurrentWaypointIndex != -1) { // +0x24
+		return true;
+	}
+	Waypoints.AddItem(centre); // inlined, the growth through slot 2
+	return true;
+}
+
+// gamemd 0x763AF0 WaypointPathClass::Set_Waypoint(int, WaypointClass const &) (?)
+void WaypointPathClass::Set_Waypoint(int index, WaypointClass const & waypoint)
+{
+	// The element's address is also tested for null (never null here).
+	if (index >= 0 && index < Waypoints.Count) { // +0x38
+		Waypoints.Items[index] = waypoint; // +0x2C
+	}
+}
+
+// gamemd 0x763B30 WaypointPathClass::Remove_Waypoint(int) (?)
+void WaypointPathClass::Remove_Waypoint(int index)
+{
+	if (index < 0 || index >= Waypoints.Count) {
+		return;
+	}
+	if (index == CurrentWaypointIndex || index == Waypoints.Count - 1) {
+		CurrentWaypointIndex = -1;
+	}
+	Waypoints.RemoveItem(index); // inlined: the later ones moved down
+}
+
 // gamemd 0x763BA0 WaypointPathClass::GetWaypointAfter(WaypointClass const * waypoint) const
 WaypointClass * WaypointPathClass::GetWaypointAfter(WaypointClass const * waypoint) const
 {
@@ -212,7 +248,17 @@ void WaypointPathClass::Clear()
 	CurrentWaypointIndex = -1; // +0x24
 }
 
+// gamemd 0x7637D0 WaypointPathClass::WaypointPathClass(noinit_t)
+void WaypointPathClass::ConstructNoInit()
+{
+	// AbstractClass's no-init part (0x4101C0) and the vtables: the
+	// language's. The vector's no-init part stores its vtable (0x7F6ED4).
+	Waypoints.ConstructNoInit();
+}
+
 // gamemd 0x763E20 WaypointPathClass::~WaypointPathClass() (deleting)
+// gamemd 0x7638C0 WaypointPathClass::~WaypointPathClass()
+// (0x7638C0 is the plain body the deleting one holds in line.)
 WaypointPathClass::~WaypointPathClass()
 {
 	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
@@ -247,8 +293,9 @@ long WaypointPathClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	// The no-init constructor (0x4101C0) and the vtables (+0x00 .. +0x0C,
-	// the vector's at +0x28): the object has them.
+	// The no-init constructor (0x7637D0's body, in line here: 0x4101C0
+	// and the vtables, +0x00 .. +0x0C, the vector's at +0x28).
+	ConstructNoInit();
 	// The count goes through the this argument's stack slot.
 	int count = 0;
 	result = stream->Read(&count, 4, nullptr); // slot +0x0C

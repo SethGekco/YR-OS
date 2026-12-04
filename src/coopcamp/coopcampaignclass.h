@@ -94,6 +94,23 @@ public:
 	// bytes as two of them. Named by behavior.
 	static char HexDigit(int value);
 
+	// (?) The value of the hexadecimal digit `digit` (0 .. 9, a .. f, A ..
+	// F), 0 for anything else. A __fastcall (the digit in CL); nothing
+	// calls it (SetCampaignInfo and DecodeName decode in line). Named by
+	// behavior.
+	static int HexValue(char digit);
+
+	// (?) EncodeName undone into DecodedName (0x400 bytes): '=' and its two
+	// hexadecimal digits (either case; one that is none counts 0, the high
+	// digit shifted all the same) is that byte; '=' and one digit before
+	// the end is that digit; '=' at the end ends the name; every other byte
+	// as it is. Answers DecodedName. A __fastcall (the name in ECX); a null
+	// name is read (a fault). Unbounded in the executable (FIX
+	// CoopDecodeBufferBound in the body stops at 0x3FF bytes). Nothing
+	// calls it: SetCampaignInfo has the same loop in line. Named by
+	// behavior.
+	static char * DecodeName(char const * name);
+
 	// (?) `name` made fit for an INI section name, in EncodedName: letters
 	// and digits (isalnum in the C locale) as they are, every other byte
 	// '=' and its two hexadecimal digits (upper case). Quirk kept: the high
@@ -202,6 +219,22 @@ public:
 	// (?) Whether coopsave.ini has a section for these two players (both
 	// names given; false when the file does not read). Named by behavior.
 	bool HasSavedProgress();
+
+	// (?) The progress saved for these two players forgotten: true at once
+	// unless both names are given; otherwise coopsave.ini is read (its
+	// answer not looked at), the players' section (the two encoded names
+	// in the executable's 100 bytes, as LoadProgress builds it) cleared
+	// and the file written again. True. Nothing calls it. Named by
+	// behavior.
+	bool ClearSavedProgress();
+
+	// (?) The players' chosen houses and colours: false (the arguments
+	// untouched) until a campaign is set (IsSet); else player 1's
+	// (Player1House, Player1Color) or player 2's (Player2House,
+	// Player2Color) into `*house` and `*color`, true. Nothing calls them.
+	// Named by behavior.
+	bool GetPlayer1Choices(int * house, int * color) const;
+	bool GetPlayer2Choices(int * house, int * color) const;
 
 	// (?) The saved next map: `name` (0x104 bytes) gets "Map<n>" of the
 	// players' section, n one more than its CurrentMap, "undefined" when

@@ -14,6 +14,26 @@ public:
 	// positive; otherwise none, not owned). Named by behavior.
 	explicit Buffer(int size);
 
+	// (?) No block, size 0, not owned. No caller in the executable.
+	Buffer();
+
+	// (?) `other`'s block and size, not owned. No caller in the executable.
+	Buffer(Buffer const & other);
+
+	// (?) What the executable's third (block, size) constructor does: the
+	// size kept; `block` taken as given (not owned) when there is one,
+	// else `size` bytes allocated and owned whatever the size (the size
+	// test of Buffer(void *, int) is missing). No caller in the executable.
+	void ConstructAlways(void * block, int size);
+
+	// (?) What the executable's second size constructor does: `size` bytes
+	// allocated and owned whatever the size. No caller in the executable.
+	void ConstructAllocated(int size);
+
+	// (?) The block freed when it is the object's own; nothing cleared.
+	// No caller in the executable.
+	void FreeBlock();
+
 	// Frees the block when it is the object's own.
 	~Buffer();
 

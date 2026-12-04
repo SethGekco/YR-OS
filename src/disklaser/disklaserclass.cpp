@@ -7,6 +7,8 @@
 #include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x4A6C70 DiskLaserClass::Array initializer (?)
+// gamemd 0x4A6CB0 DiskLaserClass::Array exit routine (?)
+// gamemd 0x4A6CE0 DiskLaserClass::Array exit routine (?) (no function starts there: part of 0x4A6CB0)
 DynamicVectorClass<DiskLaserClass *> DiskLaserClass::Array;
 
 // gamemd 0x4A7A30 DiskLaserClass::DiskLaserClass()
@@ -93,6 +95,14 @@ void DiskLaserClass::ComputeCRC(CRCEngine & crc) const
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
 
+// gamemd 0x4A7AD0 DiskLaserClass::DiskLaserClass(noinit_t) (?)
+void DiskLaserClass::ConstructNoInit()
+{
+	// AbstractClass's no-init constructor (0x4101C0) and the four vtable
+	// words (0x7E5FB8 ..): nothing a field holds changes.
+}
+
+// gamemd 0x4A7B00 DiskLaserClass::~DiskLaserClass()
 // gamemd 0x4A7C90 DiskLaserClass::~DiskLaserClass() (deleting)
 DiskLaserClass::~DiskLaserClass()
 {

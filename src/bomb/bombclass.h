@@ -22,6 +22,11 @@ public:
 	// The bomb leaves Array.
 	~BombClass() override;
 
+	// (?) What the executable's no-init constructor (0x4386F0) does:
+	// AbstractClass's (0x4101C0), then the four vtable words: nothing.
+	// The C++ object is made by its own constructor first.
+	void ConstructNoInit();
+
 	// gamemd 0x4393E0 BombClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Bomb; }
 

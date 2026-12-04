@@ -33,8 +33,15 @@ int VQA::SetDrawers(VQAHandle * handle, VQADrawer drawer1, VQADrawer drawer2)
 	return -1;
 }
 
+// gamemd 0x7BF220 VQA::NoDrawer(void const *, void const *, void *, int, int, int) (?)
 void VQA::NoDrawer(void const *, void const *, void *, int, int, int)
 {
+}
+
+// gamemd 0x7BF230 VQA::NoPresenter(VQAHandle *) (?)
+int VQA::NoPresenter(VQAHandle *)
+{
+	return -1;
 }
 
 // gamemd 0x7C3270 VQA::SetDrawBuffer(VQAHandle *, void *, unsigned, unsigned, int, int) (?)

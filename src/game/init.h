@@ -370,6 +370,9 @@ extern float Unknown_88741C; // 0x88741C
 // Init_Bulk_Data; read by 0x4E7DF0 (not converted). Named by behavior.
 extern VoxLib * DropPodVoxels; // 0xA8ECD8
 extern MotLib * DropPodMotion; // 0xA8ECDC
+// (?) The body of the exit routine 0x4E7E10: the pair released as
+// VoxelStruct::Release (0x5F61A0) does, run once at process exit.
+void Release_DropPodVoxels();
 
 // (?) The game chosen in the menus and started (game/selectgame.cpp):
 // false to quit, true once a game is running. The intro theme plays

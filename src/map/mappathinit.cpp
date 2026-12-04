@@ -91,8 +91,8 @@ void MapClass::FreeZoneTables()
 	TiberiumClass::FreeAllGrowthLogic();              // 0x722E50 (a tail jump)
 }
 
-// No marker: the code at 0x56CB80 is a label inside the executable's
-// function list, reached only through the tables' pointer.
+// Reached only through the tables' pointer.
+// gamemd 0x56CB80 MapClass::ZoneConnectionHash(unsigned const &) (?)
 unsigned MapClass::ZoneConnectionHash(unsigned const & key)
 {
 	return ((key >> 12) & 0xF) | (key & 0xF);

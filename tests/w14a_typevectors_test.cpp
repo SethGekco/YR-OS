@@ -5,6 +5,7 @@
 // VERIFIES 0x67C310
 // VERIFIES 0x67C430
 // VERIFIES 0x748190
+// VERIFIES 0x7472F0 (UnitTypeClass::~UnitTypeClass, the complete form of 0x748190: the same body)
 #include "w12a_typerules.h"
 
 #include "terraintype/terraintypeclass.h"

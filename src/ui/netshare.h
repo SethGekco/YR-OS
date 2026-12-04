@@ -494,8 +494,8 @@ bool RowsInUse(void * dialog, int start, bool ignoreComputers, bool ignoreObserv
 // -1) with the player's name and the map's (Config.MapDescription).
 void SetMapStatus(char const * name, int status);
 
-// (?) The map list dialog (made by 0x5E68A0, its procedure 0x5E6920; not
-// converted), null before. Named by behavior.
+// (?) The map list dialog (made by 0x5E68A0, its procedure 0x5E6920,
+// lobby/lobby.h), null before. Named by behavior.
 extern void * MapDialog; // 0xAC0D40
 
 // (?) The selected item of MapDialog's list 0x553 (LB_GETCURSEL).

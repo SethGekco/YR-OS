@@ -562,3 +562,65 @@ int AudioBufferTag::Writable() const
 {
 	return Cursors[0].Limit - Cursors[0].Done;
 }
+
+// gamemd 0x408EB0 AudioBufferCursorTag::SetHold(int) (?)
+int AudioBufferCursorTag::SetHold(int hold)
+{
+	Hold = hold; // +0x18
+	return 0;
+}
+
+// gamemd 0x408EC0 AudioBufferCursorTag::GetHold() const (?)
+int AudioBufferCursorTag::GetHold() const
+{
+	return Hold; // +0x18
+}
+
+// gamemd 0x408ED0 AudioBufferCursorTag::GetWhich() const (?)
+int AudioBufferCursorTag::GetWhich() const
+{
+	return Which; // +0x14
+}
+
+// gamemd 0x4090F0 AudioBufferCursorTag::GetError() const (?)
+int AudioBufferCursorTag::GetError() const
+{
+	return Error; // +0x24
+}
+
+// gamemd 0x409330 AudioBufferCursorTag::GetOffset() const (?)
+unsigned AudioBufferCursorTag::GetOffset() const
+{
+	return Offset; // +0x30
+}
+
+// gamemd 0x408D60 AudioBufferTag::IsFull() const (?)
+bool AudioBufferTag::IsFull() const
+{
+	return Cursors[0].Limit - Cursors[0].Done == 0; // +0x4C, +0x50
+}
+
+// gamemd 0x408E50 AudioBufferItemTag::NextInRing() (?)
+AudioBufferItemTag * AudioBufferItemTag::NextInRing()
+{
+	AudioListNode * const head = &Owner->Items; // +0x30, then +0x04
+	AudioListNode * node = AudioListNode::Next;
+	if (node != head) {
+		return static_cast<AudioBufferItemTag *>(node);
+	}
+	node = node->Next;
+	if (node != head) {
+		return static_cast<AudioBufferItemTag *>(node);
+	}
+	return nullptr;
+}
+
+// gamemd 0x409340 AudioBufferCursorTag::Other() (?)
+AudioBufferCursorTag * AudioBufferCursorTag::Other()
+{
+	int other = Which + 1; // +0x14
+	if (other == 2) {
+		other = 0;
+	}
+	return &Owner->Cursors[other]; // +0x00; +0x18, 0x40 apart
+}

@@ -995,3 +995,14 @@ void MapSeedClass::CreateTowns()
 		}
 	} while (failures < 10);
 }
+
+// gamemd 0x5A5AE0 RMG::Town_Cost(CellStruct const *, CellStruct const *) (?)
+double RMG::Town_Cost(CellStruct const * from, CellStruct const * cell)
+{
+	int const dy = std::abs(from->Y - cell->Y);
+	int const dx = std::abs(from->X - cell->X);
+	int const longer = dx > dy ? dx : dy;
+	double const draw = static_cast<double>(static_cast<unsigned>(MapSeedRandomizer.Random())); // 0xABE890; 0x65C780
+	return FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Multiply(draw, 3.0), 2.3283064370807974e-10), // 0x7ED818, 0x7ED898
+		static_cast<double>(longer));
+}

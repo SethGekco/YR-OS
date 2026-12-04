@@ -102,6 +102,7 @@ bool SuperClass::ShouldFlashTab() const
 #include "text/stringtable.h"
 
 // gamemd 0x4E7960 SuperClass::ShowTimers initializer (?)
+// gamemd 0x4E79A0 SuperClass::ShowTimers exit routine (?)
 DynamicVectorClass<SuperClass *> SuperClass::ShowTimers;
 DynamicVectorClass<SuperClass *> & SuperClass::Array = InitialValues::SuperClass_Array;
 
@@ -251,30 +252,6 @@ int SuperClass::AnimStage() const
 namespace
 {
 
-// The block Reset and StopPreclickAnim share: the animation is told to
-// stop after its current loop and forgotten, and the weapon leaves the
-// animation notification list (0xB0F5B8) - once for the animation and once
-// more when an earlier animation had already died.
-void DropAnimation(SuperClass * super)
-{
-	DynamicVectorClass<AbstractClass *> & watchers = PointerExpiredNotification::NotifyInvalidAnim.Array;
-	if (super->Animation != nullptr) {
-		super->Animation->RemainingIterations = 0;
-		super->Animation = nullptr;
-		int const index = watchers.FindItemIndex(super); // slot 4
-		if (index != -1) {
-			watchers.RemoveItem(index);
-		}
-	}
-	if (super->AnimationGotInvalid) {
-		int const index = watchers.FindItemIndex(super);
-		if (index != -1) {
-			watchers.RemoveItem(index);
-		}
-		super->AnimationGotInvalid = false;
-	}
-}
-
 // DynamicVectorClass::RemoveItem as the destructor inlines it: the item's
 // index through the vector's vtable (slot 4), then, for an index below the
 // count, the items after it moved down one.
@@ -289,11 +266,38 @@ void RemoveInline(DynamicVectorClass<T> & vector, U * item)
 
 } // namespace
 
+// gamemd 0x6CB2E0 SuperClass::Drop_Animation() (?)
+// The block Reset and StopPreclickAnim share (and the others below hold in
+// line): the animation is told to stop after its current loop and
+// forgotten, and the weapon leaves the animation notification list
+// (0xB0F5B8) - once for the animation and once more when an earlier
+// animation had already died. No caller in the executable: every user has
+// it in line.
+void SuperClass::Drop_Animation()
+{
+	DynamicVectorClass<AbstractClass *> & watchers = PointerExpiredNotification::NotifyInvalidAnim.Array;
+	if (Animation != nullptr) {
+		Animation->RemainingIterations = 0;
+		Animation = nullptr;
+		int const index = watchers.FindItemIndex(this); // slot 4
+		if (index != -1) {
+			watchers.RemoveItem(index);
+		}
+	}
+	if (AnimationGotInvalid) {
+		int const index = watchers.FindItemIndex(this);
+		if (index != -1) {
+			watchers.RemoveItem(index);
+		}
+		AnimationGotInvalid = false;
+	}
+}
+
 // gamemd 0x6CB120 SuperClass::~SuperClass()
 // gamemd 0x6CE220 SuperClass::~SuperClass() (deleting)
 SuperClass::~SuperClass()
 {
-	DropAnimation(this);
+	Drop_Animation();
 	RemoveInline(ShowTimers, this);                                           // 0xA83D50
 	RemoveInline(Array, this);                                                // 0xA83CB8
 	RemoveInline(PointerExpiredNotification::NotifyInvalidType.Array, static_cast<AbstractClass *>(this));  // 0xB0F670
@@ -303,7 +307,7 @@ SuperClass::~SuperClass()
 // gamemd 0x6CE0B0 SuperClass::Reset()
 void SuperClass::Reset()
 {
-	DropAnimation(this);
+	Drop_Animation();
 	IsReady = false;
 	bool const wasStopped = RechargeTimer.StartTime == -1;
 	CameoChargeState = -1;
@@ -325,7 +329,7 @@ void SuperClass::Reset()
 bool SuperClass::StopPreclickAnim(bool isPlayer)
 {
 	(void)isPlayer;
-	DropAnimation(this);
+	Drop_Animation();
 	if (IsPresent && !IsReady && (!IsSuspended || Type->PreClick)) {
 		CameoChargeState = -1;
 		// The executable first resumes a stopped timer (StartTime =
@@ -463,7 +467,7 @@ bool SuperClass::Grant(bool oneTime, bool announce, bool onHold)
 	}
 	if (!Type->ManualControl) {
 		// StopPreclickAnim (0x6CB830), inlined.
-		DropAnimation(this);
+		Drop_Animation();
 		if (IsPresent && !IsReady && (!IsSuspended || Type->PreClick)) { // +0x6F; type +0xED
 			CameoChargeState = -1; // +0x78
 			ResumeTimer(RechargeTimer);                // 0x6CE2C0
@@ -821,7 +825,7 @@ bool SuperClass::HasChargeProgressed(bool isPlayer)
 // animation, as does a constructor answering null.
 void SuperClass::CreateChronoAnim(CoordStruct coords)
 {
-	DropAnimation(this);
+	Drop_Animation();
 	CoordStruct const where{coords.X, coords.Y, coords.Z + 5};
 	AnimClass * const anim = new AnimClass(RulesClass::Instance->ChronoPlacement, where, 0, 1, 0x600, 0, false); // +0x330; 0x421EA0
 	Animation = anim; // +0x68
@@ -1231,7 +1235,7 @@ void LaunchChronoWarp(SuperClass & super, CellStruct const & cell, bool isPlayer
 	CoordStruct const source = RaisedCentre(super.ChronoMapCoords);
 	// The chronosphere's animation goes (Reset's block; the second removal
 	// through 0x6CE2D0, the same search).
-	DropAnimation(&super);
+	super.Drop_Animation();
 	PlaceAnim(rules->ChronoBlastDest, target); // +0x32C
 	PlaceAnim(rules->ChronoBlast, source);     // +0x328
 	// The objects of the nine cells around ChronoMapCoords; the next one is

@@ -366,6 +366,48 @@ void GraphicMenu::Enable_Item(int id, bool enabled)
 	}
 }
 
+// gamemd 0x4F2680 GraphicMenu::Set_Theme(Wstring const &) (?)
+void GraphicMenu::Set_Theme(Wstring const & name)
+{
+	ThemeName = name; // +0x50; 0x7B4940
+}
+
+// gamemd 0x4F2800 GraphicMenu::Set_Background_Name(Wstring const &) (?)
+void GraphicMenu::Set_Background_Name(Wstring const & name)
+{
+	BackgroundName = name; // +0x4C; 0x7B4940
+}
+
+// gamemd 0x4F2690 GraphicMenu::Add_Item(GraphicMenuItem *) (?)
+void GraphicMenu::Add_Item(GraphicMenuItem * item)
+{
+	Items.AddItem(item); // +0x58; in line, the answer dropped
+}
+
+// gamemd 0x4F26E0 GraphicMenu::Item_At(Point2D const &) (?)
+GraphicMenuItem * GraphicMenu::Item_At(Point2D const & point)
+{
+	MenuItemCursor cursor(&Items, 0); // vtable 0x7EA644
+	for (; cursor.IsValid(); cursor.Next()) {
+		if (cursor.Vector->Items[cursor.Index]->Contains(point)) { // slot 2
+			break;
+		}
+	}
+	return cursor.IsValid() ? cursor.Vector->Items[cursor.Index] : nullptr;
+}
+
+// gamemd 0x4F2770 GraphicMenu::Item_For_Key(unsigned int) (?)
+GraphicMenuItem * GraphicMenu::Item_For_Key(unsigned key)
+{
+	MenuItemCursor cursor(&Items, 0); // vtable 0x7EA644
+	for (; cursor.IsValid(); cursor.Next()) {
+		if (cursor.Vector->Items[cursor.Index]->Handles_Key(key)) { // slot 1
+			break;
+		}
+	}
+	return cursor.IsValid() ? cursor.Vector->Items[cursor.Index] : nullptr;
+}
+
 // gamemd 0x4F28C0 VectorCursor<GraphicMenuItem *, DynamicVectorClass<GraphicMenuItem *>>::~VectorCursor() (deleting)
 template<>
 MenuItemCursor::~VectorCursor()

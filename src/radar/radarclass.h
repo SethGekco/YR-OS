@@ -525,6 +525,11 @@ public:
 	// SidebarClass::ActiveStripChanged. PowerClass::Draw calls it.
 	void Draw(bool full);
 
+	// (?) A lone ret 8 placed after Draw's jump table (0x653750; the ledger
+	// has no function there): two stack words taken and nothing done.
+	// Nothing calls it (wave 25b). Named by behavior.
+	static void DoNothing(int first, int second);
+
 	// Slot 10 (+0x28; YRpp GScreenClass::Update) as RadarClass has it: the
 	// display layer's update (0x4A9700) first; the default cursor shown
 	// (UpdateCursor(0, false)) while the mouse is over the diplomacy or

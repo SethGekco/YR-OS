@@ -48,7 +48,7 @@ int AudioStream::StartService()
 	return 1;
 }
 
-// 0x407680, not in the ledger (no marker).
+// gamemd 0x407680 AudioStream::Service_Thread(void *) (?)
 unsigned AudioStream::Service_Thread(void * parameter)
 {
 	ServiceBlock * const block = static_cast<ServiceBlock *>(parameter);

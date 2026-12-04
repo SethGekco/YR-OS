@@ -10,6 +10,8 @@
 
 // gamemd 0x600530 PCX::Instance initializer (?)
 PCX PCX::Instance;          // 0xAC4848
+// gamemd 0x6BA220 PCX::LastFound exit routine (?)
+// A bare return, registered by PCX::GetSurface (0x6BA15D) once.
 PCX::Entry PCX::LastFound;  // 0xB0B948
 
 char const * DialogBackgroundPicture = "dbak6440.pcx"; // 0x833654

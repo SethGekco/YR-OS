@@ -132,8 +132,8 @@ extern int InternetRoundWord; // 0xB0BDB8
 // Named by behavior.
 int Wide_Message_Box(void * window, WideChar const * text, WideChar const * caption, unsigned type);
 
-// (?) The filter WinMain hands SetUnhandledExceptionFilter (0x6BB990, not
-// a ledger function): Exceptions::Exception_Handler with the exception's
+// (?) The filter WinMain hands SetUnhandledExceptionFilter (0x6BB990, a
+// ledger function since wave 25b): Exceptions::Exception_Handler with the exception's
 // code and the pointers. Quirk noted: the body reads the pointers from ECX
 // (a __fastcall body) while Windows calls a filter __stdcall, so what it
 // reads is whatever ECX holds; here it takes them as its argument. Named

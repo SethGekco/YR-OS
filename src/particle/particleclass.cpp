@@ -194,6 +194,7 @@ ParticleClass::ParticleClass(ParticleTypeClass * type, CoordStruct const * coord
 }
 
 // gamemd 0x62D9A0 ParticleClass::~ParticleClass() (deleting)
+// gamemd 0x62BCC0 ParticleClass::~ParticleClass()
 ParticleClass::~ParticleClass()
 {
 	ObjectClass::Limbo(); // a direct call of 0x5F4D30
@@ -214,8 +215,21 @@ CellStruct * ParticleClass::GetFoundationData(bool includeBib) const
 	(void)includeBib;
 	// A function-local static of the executable at 0xAC49D0, made on the
 	// first call: the terminator alone.
+	// Its exit routine (0x62D760, registered by the first call) is a lone
+	// ret: the cells have no destructor.
+	// gamemd 0x62D760 ParticleClass::GetFoundationData terminator exit routine (?)
 	static CellStruct terminator[1] = {{0x7FFF, 0x7FFF}};
 	return terminator;
+}
+
+// gamemd 0x62D780 Half_Manhattan(Point2D const &) (?)
+// (?) no caller in the executable.
+int Half_Manhattan(Point2D const & point)
+{
+	// cdq/xor/sub on each, then the sum shifted right (arithmetic) by one.
+	unsigned const y = point.Y < 0 ? 0u - static_cast<unsigned>(point.Y) : static_cast<unsigned>(point.Y);
+	unsigned const x = point.X < 0 ? 0u - static_cast<unsigned>(point.X) : static_cast<unsigned>(point.X);
+	return static_cast<int>(y + x) >> 1;
 }
 
 // gamemd 0x62D810 ParticleClass::Save(IStream *, BOOL)

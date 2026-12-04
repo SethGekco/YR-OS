@@ -6,7 +6,7 @@
 
 #include "game/initialvalues.h"
 #include "ipx/ipxaddressclass.h"
-#include "pending/seams_wol.h"
+#include "lobby/lobby.h"
 #include "platform/byteorder.h"
 #include "platform/crashprobe.h"
 #include "platform/dircopy.h"
@@ -230,7 +230,7 @@ long WOL::CChatEventSink::OnUpdateList(int res, TUpdate * updates)
 		++count;
 	}
 	Sink::Answered(0x10);
-	if (Seam::NetShare_Message_Box(Wonline_Text("TXT_UPGRADEREQUIRED", 0x1580), 4, &Service_Pump, false) == 7) { // 0x84ABEC; 0x5E2CD0; IDNO
+	if (NetShare::Message_Box(Wonline_Text("TXT_UPGRADEREQUIRED", 0x1580), 4, &Service_Pump, false) == 7) { // 0x84ABEC; 0x5E2CD0; IDNO
 		Platform::Set_Event(Events[EventAbort]);
 		return 0;
 	}
@@ -264,13 +264,14 @@ long WOL::CChatEventSink::OnUpdateList(int res, TUpdate * updates)
 			return 0;
 		} // ~SimpleWonlineDialogControl 0x624130, ~WideWstring 0x7B6760
 	}
-	Seam::NetShare_Message_Box(Wonline_Text("TXT_GAME_RESTART", 0x15B6), 0, &Service_Pump, false); // 0x84ABB8
+	NetShare::Message_Box(Wonline_Text("TXT_GAME_RESTART", 0x15B6), 0, &Service_Pump, false); // 0x84ABB8
 	Platform::Set_Event(Events[8]); // 0xB736A4
 	Platform::Set_Current_Directory(directory);
 	return 0;
 }
 
-// The patch download's dialog procedure (0x78DA30, not in the ledger).
+// The patch download's dialog procedure (in the ledger since wave 25b).
+// gamemd 0x78DA30 WOL::Download_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Download_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)
@@ -303,7 +304,7 @@ std::intptr_t WOL::Download_Proc(void * dialog, unsigned message, std::uintptr_t
 		UI::CloseDialog(dialog, 1);
 		return 1;
 	case 0x5F5: // the download failed
-		Seam::NetShare_Message_Box(Wonline_Text("TXT_DOWNLOAD_FAILED", 0x3959), 0, &Service_Pump, false); // 0x84BA04
+		NetShare::Message_Box(Wonline_Text("TXT_DOWNLOAD_FAILED", 0x3959), 0, &Service_Pump, false); // 0x84BA04
 		Download->Abort();
 		UI::CloseDialog(dialog, 2);
 		return 1;

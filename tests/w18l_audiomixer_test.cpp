@@ -13,6 +13,7 @@
 // checked to lie between two readings taken around it; the performance
 // counter is the test's (platform/perfcounter.h handlers).
 // VERIFIES 0x402860
+// VERIFIES 0x4093C0
 // VERIFIES 0x4028B0
 // VERIFIES 0x402550
 // VERIFIES 0x4034B0

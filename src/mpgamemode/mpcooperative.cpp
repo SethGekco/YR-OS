@@ -40,10 +40,6 @@
 
 namespace {
 
-// (?) The colours taken while slot 25 draws the computer players' (one per
-// lobby row). Named by behavior.
-int TakenColors[8]; // 0xABF460
-
 // The empty wide string at 0x887734.
 WideChar const EmptyName[1] = {0};
 
@@ -480,6 +476,28 @@ bool MPCooperativeClass::vt_entry_5C(int mapIndex, int time, CampaignScoreType *
 		}
 	}
 	return answer;
+}
+
+int MPCooperativeClass::TakenColors[8] = {}; // 0xABF460
+
+// gamemd 0x5C26D0 MPCooperativeClass::Take_Picked_Colors() (?)
+void MPCooperativeClass::Take_Picked_Colors()
+{
+	for (int & color : TakenColors) {
+		color = -2;
+	}
+	int const players = NodeNameType::Array.Count; // 0xA8DA84, read once
+	for (int i = 0; i < players; ++i) {
+		if constexpr (Fixes::Enabled) {
+			// FIX MPCoopTakenColorsBound: as in slot 25, the executable
+			// writes the picked colours of more than eight players on past
+			// TakenColors; this stops at eight.
+			if (i >= 8) {
+				break;
+			}
+		}
+		TakenColors[i] = NodeNameType::Array.Items[i]->GetPickedColor(); // 0x696F30
+	}
 }
 
 // gamemd 0x5C2710 MPCooperativeClass::vt_entry_64()

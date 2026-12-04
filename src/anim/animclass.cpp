@@ -73,6 +73,8 @@ CellStruct * AnimClass::GetFoundationData(bool includeBib) const
 	(void)includeBib;
 	// A function-local static of the executable at 0x89A160, set to the
 	// terminator on the first call.
+	// gamemd 0x423920 AnimClass::GetFoundationData terminator exit routine (?)
+	// (the destructor the static registers with atexit is a lone `ret`)
 	static CellStruct terminator[1] = {{0x7FFF, 0x7FFF}};
 	return terminator;
 }

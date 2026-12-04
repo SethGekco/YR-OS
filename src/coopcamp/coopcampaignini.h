@@ -33,19 +33,26 @@ public:
 		char * AI = nullptr;              // +0x40  CampaignAI ("Easy" when missing)
 		Wstring LoadScreen;               // +0x44  CampaignLoadScreen
 		Wstring LoadScreenPalette;        // +0x48  CampaignLoadScreenPallet
+
+		// The members' destructors (the Wstrings, then the two lists).
+		// The executable's vector deleting form (0x49E7C0) is what
+		// `delete[] Entries` runs here.
+		~Entry();
 	};
 
-	// The CCINIClass, nothing loaded (the initializer 0x49B390 builds it
-	// inline).
-	CoopCampaignINIClass() = default;
+	// The CCINIClass, nothing loaded (0x49DA60; the initializer 0x49B390
+	// builds the same in line): only Loaded is written, Entries and Count
+	// keep what the memory held (zero for the global; FIX
+	// CoopIniCtorZeroed in the body clears them).
+	CoopCampaignINIClass();
 
 	// With a list: for each of the Count campaigns, when it has a map
 	// block its Name, AI and map block are freed (quirk kept: without one
 	// they are not); every name of every enemy and player list freed, each
 	// list emptied (slot 3) and deleted, then both outer lists emptied;
 	// the array deleted, the pointer cleared and Loaded cleared (Count is
-	// left). Then INIClass's destructor. The executable's 0x49E510, which
-	// the global's exit handler 0x49B420 jumps to.
+	// left). Then INIClass's destructor (0x49E510, which the global's
+	// exit routine 0x49B420 calls).
 	~CoopCampaignINIClass() override;
 
 	CoopCampaignINIClass(CoopCampaignINIClass const &) = delete;
@@ -93,7 +100,7 @@ public:
 	static CoopCampaignINIClass Instance; // 0x89F518
 	static char Buffer[0x80];             // 0x89F5D8  the values read
 
-	Entry * Entries = nullptr; // +0x58
-	int Count = 0;             // +0x5C
-	bool Loaded = false;       // +0x60
+	Entry * Entries;      // +0x58  not written by the constructor
+	int Count;            // +0x5C  not written by the constructor
+	bool Loaded = false;  // +0x60
 };

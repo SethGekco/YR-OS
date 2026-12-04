@@ -23,6 +23,7 @@
 // 0x8A3870; its initializer (0x4C5210) leaves the defaults: no storage,
 // a growth step of 10.
 // gamemd 0x4C5210 EMPulseClass::Array initializer (?)
+// gamemd 0x4C5250 EMPulseClass::Array exit routine (?)
 DynamicVectorClass<EMPulseClass *> EMPulseClass::Array;
 
 // gamemd 0x4C52B0 EMPulseClass::EMPulseClass(CellStruct, int, int, TechnoClass*)
@@ -50,6 +51,14 @@ EMPulseClass::EMPulseClass()
 {
 }
 
+// gamemd 0x4C53B0 EMPulseClass::EMPulseClass(noinit_t) (?)
+void EMPulseClass::ConstructNoInit()
+{
+	// AbstractClass's no-init constructor (0x4101C0) and the four vtable
+	// words (0x7E87A8 ..): nothing a field holds changes.
+}
+
+// gamemd 0x4C53E0 EMPulseClass::~EMPulseClass()
 // gamemd 0x4C5AC0 EMPulseClass::~EMPulseClass()
 EMPulseClass::~EMPulseClass()
 {

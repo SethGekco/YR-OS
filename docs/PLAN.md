@@ -4709,6 +4709,65 @@ bytes, and 1,526 tests; `docs/FIXES.md` lists 1,143 fixes.
   formats (the executable answers garbage EAX); the success path of
   OnConnection; the allocation-failure FIXes, which no test can force.
 
+## Decisions of wave 25b (2026-12-04)
+
+Four range agents (lower, middle, upper, WOL and OwnerDraw) with five forks
+converted the 2,335 functions the gap rounds of 2026-11-28 added (README:
+"Code between the functions"); the plan limits stopped them twice and the
+weekly limit once, so each wrapped up on 2026-12-04 and the rest is left for
+the next waves. The central pass seeded the 24 functions the agents found in
+gap runs, marked their kind-(d) rows and the exit routines of the generated
+statics, and ran the full ctest in both builds. 1,123 functions outside
+`ledger/library.tsv` (220,644 bytes) are left at pseudocode. Pending seams
+stand at 1. The ledger stands at 18,213 converted or verified functions,
+92.3% of code bytes, and 1,598 tests; `docs/FIXES.md` lists 1,175 fixes.
+
+- Each new function is sorted into four kinds: (a) a game function,
+  converted into its class's file; (b) a compiler stub (lone `ret`, `jmp`
+  thunk, adjustor, import jump), a `ledger/library.tsv` row written by
+  `tools/trivial.py`; (c) data in `.text` (switch tables, bytes after a
+  `ret`), reported with its function, which must read it as the executable
+  does; (d) a part of another function (a second entry, a mid-instruction or
+  frameless seed, a cut-off chunk): a marker `// gamemd 0xPART <parent> (no
+  function starts there: part of 0xPARENT)` after the parent's marker and a
+  VERIFIES line in the parent's test. Parts of functions not converted yet
+  are listed in `re/parts.tsv` and shown in their packets.
+- Exit routines (the destructor call the CRT's `atexit` list runs for a
+  static) take their marker on the static's definition, below its
+  initializer's; a function-local static's marker is indented with it. The
+  C++ static's own destruction is the conversion: the routine must call the
+  destructor the type has (a pinning test `static_assert`s it is not
+  trivially destructible, or runs the destructor of a vector).
+  `tools/initializers.py` now writes the markers of the generated statics
+  itself (70): a routine that does `mov ecx, global` (after a once-only
+  guard bit or not) and calls or jumps, or stores the vtable into the global
+  (an inline vector destructor).
+- Functions an agent finds in a gap run that the ledger lacks are converted
+  with their marker and reported; the central pass seeds them
+  (`re/seeds.tsv`) and runs a REA round, as for the gap rounds.
+- A constructor that is only member initializers gets no user-declared
+  constructor where that would end aggregate initialization or change value-
+  initialization (PlanningMemberClass 0x633A20): its marker goes on the
+  initializers. A plain (non-deleting) destructor takes a second marker on
+  the one C++ destructor. An out-of-line copy of code the executable also
+  inlines becomes a member, and the inlining caller calls it with `//
+  inlined: 0xADDR` where that is a straight swap.
+- Identical one-instruction stubs no caller reaches are grouped in
+  `runtime/upperstubs` (Nothing, Ignore1, Ignore2, Self), one marker per
+  address; a neighbour class's `DoNothing` member serves too. Empty dead
+  members are named Empty or Always_One (?).
+- Dialog procedures of WOL call `UI::StandardWndProc` first, so
+  WM_ERASEBKGND answers 1; tests that open dialogs need
+  `tests/w24u_b_standins.h`, tests that paint the paint stand-ins. OwnerDraw
+  handler tests share `tests/w25w_od_world.h`. A buffer the executable
+  overruns is read or written with the same count, the excess dropped or
+  zeroed (VoxelPalette::Read and Write).
+- Token use: from wave 26 the agents read `docs/RULES.md` (the short rules)
+  and one packet per function (`tools/packets.py`, regenerated after each
+  commit) instead of this file and long briefs, and work in small batches
+  (`re/briefs/w26_batches.py`) so their context stays small; the brief is
+  `re/briefs/w26_brief.txt`.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

@@ -27,6 +27,7 @@
 // VERIFIES 0x6E4790 (ActionText::Set)
 // VERIFIES 0x6E47C0 (ActionText::Assign)
 // VERIFIES 0x6E4660 (TActionClass::~TActionClass, deleting)
+// VERIFIES 0x6DD1B0 (TActionClass::~TActionClass, the complete form: the same body)
 // VERIFIES 0x6E47F0 (DynamicVectorClass<TActionClass *>::Clear)
 // Expected values worked out by hand from the pseudocode and the
 // disassembly. Every game object is a static that never unregisters.

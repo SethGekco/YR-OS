@@ -72,6 +72,10 @@ public:
 	// ReadFromFileNameBound).
 	static bool ReadFromFile(char const * fileName, SavegameInformation * info);
 
+	// (?) A lone ret placed after ReadFromFile (0x67FDC0); nothing calls
+	// it (wave 25b). Named by behavior.
+	static void DoNothing();
+
 	// Writes the summary into the saved game `storage`; an HRESULT (0 when
 	// all went in; E_POINTER without a storage). When the storage has
 	// property sets (IPropertySetStorage) every value goes into the summary

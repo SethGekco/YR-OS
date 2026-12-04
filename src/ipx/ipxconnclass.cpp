@@ -96,6 +96,20 @@ int IPXConnClass::Close_Socket()
 	return 1;
 }
 
+// gamemd 0x53F5F0 IPXConnClass::Open_Socket(unsigned short) (?)
+void IPXConnClass::Open_Socket(unsigned short socket)
+{
+	WinsockInterfaceClass::Instance->Set_Net_Card(NetCard); // 0x887628, read unchecked; slot 20
+	SocketOpened = WinsockInterfaceClass::Instance->Open_Socket(socket) ? 1 : 0; // slot 15; the byte answered
+}
+
+// gamemd 0x53F630 IPXConnClass::Close_Sockets() (?)
+void IPXConnClass::Close_Sockets()
+{
+	WinsockInterfaceClass::Instance->Close_Sockets(); // 0x887628, read unchecked; slot 1
+	SocketOpened = 0; // 0xAA05A8
+}
+
 // gamemd 0x53F830 IPXConnClass::Broadcast(void *, int) (?)
 int IPXConnClass::Broadcast(void const * buf, int buflen)
 {

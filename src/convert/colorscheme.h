@@ -173,10 +173,23 @@ public:
 // ColorScheme.h; the executable keeps these in a hash table), 0x104 bytes.
 struct SchemeNode
 {
+	SchemeNode() = default;
+
+	// (?) The node of `name` (copied with strcpy, unbounded: FIX
+	// SchemeNodeNameBound) and `schemes` (0x626250). No caller in the
+	// executable (the palette table's own adds build the node in line).
+	// Named by behavior.
+	SchemeNode(char const * name, DynamicVectorClass<ColorScheme *> * schemes);
+
 	// (?) Destroys and frees every scheme of Schemes (null entries are
 	// passed over), then frees the vector itself and clears the pointer.
-	// Nothing without a vector. Named by behavior.
+	// Nothing without a vector. 0x626290 is a second copy of the body (no
+	// caller). Named by behavior.
 	void DeleteSchemes();
+
+	// (?) DeleteSchemes, then `schemes` in its place (0x6262F0). No caller
+	// in the executable. Named by behavior.
+	void SetSchemes(DynamicVectorClass<ColorScheme *> * schemes);
 
 	char Name[256] = {};                                  // +0x000
 	DynamicVectorClass<ColorScheme *> * Schemes = nullptr; // +0x100
@@ -266,6 +279,36 @@ struct PaletteSchemeTable
 	// ColorScheme::Array. Null before a theater is set or when the palette
 	// cannot be had. Named by behavior.
 	DynamicVectorClass<ColorScheme *> * MakeSchemes(char const * name) const;
+
+	// (?) Makes Instance when there is none (the constructor inlined,
+	// null when the block cannot be had); 0x627020. No caller in the
+	// executable: Get's inlined copies do the same. Named by behavior.
+	static void Make();
+
+	// (?) The schemes of the palette `name` (its key's hash, the bucket
+	// searched from its last entry by the keys' ==), null when the name is
+	// not in the table; 0x6274F0. No caller in the executable. Named by
+	// behavior.
+	DynamicVectorClass<ColorScheme *> * Find_Schemes(char const * name) const;
+
+	// (?) MakeSchemes(name) in a new node (the name copied with strcpy,
+	// unbounded), added under the name's key unless the name is in the
+	// table already (then the node and its schemes are kept nowhere);
+	// 0x6278C0. No caller in the executable. Named by behavior.
+	void Add_Palette(char const * name);
+
+	// (?) The node of `name` given MakeSchemes(name) in place of its old
+	// schemes (deleted as DeleteSchemes does); 0x627A10. A name that is not
+	// in the table is read through null (FIX SchemeRemakeMissing). No
+	// caller in the executable. Named by behavior.
+	void Remake_Schemes(char const * name);
+
+	// (?) Theater set to `theater` (also when it is the same one), then
+	// every node of the table (the walk of NextSchemeEntry, in line)
+	// remade as Remake_Schemes does; 0x627B20. No caller in the executable
+	// (ColorScheme::SetPaletteTheater is the one the game calls). Named by
+	// behavior.
+	void Set_Theater(int theater);
 
 	int Theater = -1;                                         // +0x00  the theater the schemes were made for
 	DynamicVectorClass<char *> * Names = nullptr;              // +0x04  the colours' names, 256-byte copies

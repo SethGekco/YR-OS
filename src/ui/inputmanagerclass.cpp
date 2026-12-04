@@ -64,6 +64,65 @@ InputManagerClass::InputManagerClass()
 	}
 }
 
+// gamemd 0x54EE50 InputManagerClass::Empty() (?)
+void InputManagerClass::Empty()
+{
+}
+
+// gamemd 0x54EFC0 InputManagerClass::Is_Mouse_Key(unsigned short) (?)
+bool InputManagerClass::Is_Mouse_Key(unsigned short key)
+{
+	unsigned const low = key & 0xFF; // and ecx, 0xFF, then the word compared
+	return low == 1 || low == 4 || low == 2;
+}
+
+// gamemd 0x54EFF0 InputManagerClass::Is_Character_Key(unsigned short) (?)
+bool InputManagerClass::Is_Character_Key(unsigned short key)
+{
+	return (key & 0xFF) == 10; // CL
+}
+
+// gamemd 0x54F3D0 InputManagerClass::Put_Character_Message(unsigned char) (?)
+bool InputManagerClass::Put_Character_Message(unsigned char character)
+{
+	if (Unsorted::UserInputLocked) { // 0xA8ED9C
+		return true;
+	}
+	// The room in line: 0x100 less the distance between the positions.
+	int const difference = field_318 - field_314; // +0x318, +0x314
+	if (0x100 - (difference < 0 ? -difference : difference) < 2) {
+		return false;
+	}
+	Put_Key_Message(10, false); // 0x54F200
+	// Put_Element in line, the write position read again.
+	int const next = Next_Position(field_318); // +0x318
+	if (next != field_314) {                   // +0x314
+		Keycodes_w[field_318] = character;     // +0x114
+		field_318 = next;
+	}
+	return true;
+}
+
+// gamemd 0x54F610 InputManagerClass::Get_Element() (?)
+unsigned short InputManagerClass::Get_Element()
+{
+	int const read = field_314; // +0x314
+	if (read == field_318) {    // +0x318
+		return 0;
+	}
+	unsigned short const value = Keycodes_w[read]; // +0x114
+	field_314 = Next_Position(read);
+	return value;
+}
+
+// gamemd 0x54F6F0 InputManagerClass::Pump_Unless_Full() (?)
+void InputManagerClass::Pump_Unless_Full()
+{
+	if (Next_Position(field_318) != field_314) {
+		Message_Pump(); // 0x5D4D50, a tail jump
+	}
+}
+
 // gamemd 0x54F6B0 InputManagerClass::Is_Buffer_Full() const (?)
 bool InputManagerClass::Is_Buffer_Full() const
 {
@@ -451,6 +510,7 @@ bool InputManagerClass::IsKeyPressed(int key)
 // The static constructor builds the empty vector (vtable 0x7EECCC; no
 // items, IsInitialized set, growth 10); its atexit destructor is 0x5D4D10.
 // gamemd 0x5D4CD0 Accelerators initializer (?)
+// gamemd 0x5D4D10 Accelerators exit routine (?)
 DynamicVectorClass<AcceleratorTracker> Accelerators;
 bool (*MessageFilter)(Platform::Message * message) = nullptr; // 0xABFD34
 int MessagePumpCount = 0;                                    // 0xAA0430

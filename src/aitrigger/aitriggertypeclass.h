@@ -151,6 +151,18 @@ public:
 	// first comparator the same way. No enemy: no.
 	bool HouseCredits(HouseClass * owner, HouseClass * enemy) const;
 
+	// (?) Condition kinds 2 and 3 out of line (ConditionMet has them in
+	// line): the enemy house's power surplus (IHouse Power_Output less
+	// Power_Drain) below 100.0, or below 0.0. No enemy: no. No caller in the
+	// executable; the first (0x41F030) is no function of the ledger.
+	bool EnemyYellowPower(HouseClass * owner, HouseClass * enemy) const;
+	bool EnemyRedPower(HouseClass * owner, HouseClass * enemy) const;
+
+	// (?) Store ConditionObject, Team1 and Team2. No caller in the executable.
+	void SetConditionObject(TechnoTypeClass * object);
+	void SetTeam1(TeamTypeClass * team);
+	void SetTeam2(TeamTypeClass * team);
+
 	// Whether the owning house's iron curtain (the first of its
 	// superweapons whose type's kind is 1) or chronosphere (kind 3) is
 	// nearly ready: the weapon is present and the part of its recharge

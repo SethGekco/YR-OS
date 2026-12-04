@@ -3,6 +3,7 @@
 #include <new>
 
 // gamemd 0x420080 AlphaLightingRemapClass::Array initializer (?)
+// gamemd 0x4200C0 AlphaLightingRemapClass::Array exit routine (?)
 DynamicVectorClass<AlphaLightingRemapClass *> AlphaLightingRemapClass::Array;
 
 // gamemd 0x420120 AlphaLightingRemapClass::Allocator::Allocator() (?)
@@ -11,7 +12,14 @@ AlphaLightingRemapClass::Allocator::Allocator()
 	// Nothing: the constructor only answers `this`.
 }
 
+// gamemd 0x420130 AlphaLightingRemapClass::Allocator::~Allocator() (?)
+AlphaLightingRemapClass::Allocator::~Allocator()
+{
+	// A bare `ret`: the exit routine 0x40AD80 jumps here with ECX 0x87E8A8.
+}
+
 // gamemd 0x40AD60 AlphaLightingRemapClass::TheAllocator initializer (?)
+// gamemd 0x40AD80 AlphaLightingRemapClass::TheAllocator exit routine (?)
 AlphaLightingRemapClass::Allocator AlphaLightingRemapClass::TheAllocator; // 0x87E8A8
 
 // gamemd 0x4202F0 AlphaLightingRemapClass::AlphaLightingRemapClass(int)

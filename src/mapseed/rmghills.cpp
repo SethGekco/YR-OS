@@ -25,6 +25,7 @@ int RMG::CornerColumns = 0;                             // 0x8759A4
 int RMG::CornerLeft = 0;                                // 0x8759A8
 int RMG::CornerTop = 0;                                 // 0x8759AC
 // gamemd 0x6B23B0 RMG::CornerUndo initializer (?)
+// gamemd 0x6B23F0 RMG::CornerUndo exit routine (?)
 DynamicVectorClass<UndoInfoStruct> RMG::CornerUndo;     // 0xB0B650 (static initializer 0x6B23B0)
 
 namespace {

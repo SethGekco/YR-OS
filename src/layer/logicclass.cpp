@@ -33,6 +33,7 @@
 #include "types/tiberiumclass.h"
 
 // gamemd 0x40CB80 LogicClass::Instance initializer (?)
+// gamemd 0x40CBC0 LogicClass::Instance exit routine (?)
 LogicClass LogicClass::Instance;
 
 DynamicVectorClass<TagClass *> & LogicClass::LogicTags = InitialValues::g_8b40c8;

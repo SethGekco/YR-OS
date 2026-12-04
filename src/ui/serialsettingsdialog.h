@@ -128,6 +128,22 @@ public:
 	// behavior.
 	void Set_Dial_Buttons();
 
+	// (?) The call waiting combo (0x659) filled (0x696590; nothing in the
+	// executable calls it, Set_Controls has the same lines in line):
+	// emptied (CB_RESETCONTENT), the session's four WaitTexts added (0x4C2,
+	// read unchecked, the list's items read again each round) with the
+	// data 0 to 3, and the item of the data CallWaitStringIndex selected
+	// (ComboData::Find from -1; CB_SETCURSEL). Nothing without the combo.
+	// Named by behavior.
+	void Fill_Call_Waiting();
+
+	// (?) The custom edit `id` shown for the item read into Text
+	// (0x696740; nothing in the executable calls it, the procedure has the
+	// same lines in line): shown, enabled, given the text after Text's
+	// first '-' (trimmed in place) or "" (0x4B4) and focused. Nothing
+	// without the edit. Named by behavior.
+	void Show_Custom_Edit(int id);
+
 	// (?) The combo `id`'s item of data `data` (ComboData::Find from -1;
 	// nothing without the combo) given `text`: its text read (0x4BD, into
 	// a buffer of 0x80 bytes); nothing without a '-' in it or when the
@@ -150,6 +166,15 @@ public:
 	// and nothing more. The rest goes to the custom item: Set_Custom_Item
 	// (0x657, 4, Text). Named by behavior.
 	void Custom_Port_Edited();
+
+	// (?) The call waiting edit (0x65A) left (0x696950, between
+	// Custom_Port_Edited and Set_Custom_Item; the ledger has no function
+	// there, nothing calls it, the procedure has the same lines in line):
+	// nothing without the edit. The edit hidden and disabled, its text
+	// read (0x4B5, 0x10) into Text (ended at 0xF, trimmed, upper-cased)
+	// and given to the custom item: Set_Custom_Item(0x659, 3, Text). Named
+	// by behavior.
+	void Custom_Wait_Edited();
 
 	// (?) The init string edit's (0x65D) text added to the list (0x65E):
 	// nothing without both. The text read (0x4B5, 0x80) into Text, the

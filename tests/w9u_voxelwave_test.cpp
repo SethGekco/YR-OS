@@ -1,6 +1,7 @@
 // VoxelAnimTypeClass, VoxelAnimClass and WaveClass: the small slots.
 // VERIFIES 0x74AD80 (VoxelAnimTypeClass::VoxelAnimTypeClass)
 // VERIFIES 0x74BA30 (VoxelAnimTypeClass::~VoxelAnimTypeClass, deleting)
+// VERIFIES 0x74AF70 (VoxelAnimTypeClass::~VoxelAnimTypeClass, the complete form: the same body)
 // VERIFIES 0x74B7D0 (VoxelAnimTypeClass::GetClassID)
 // VERIFIES 0x74B8F0 (VoxelAnimTypeClass::PointerExpired)
 // VERIFIES 0x74B9F0 (VoxelAnimTypeClass::WhatAmI)
@@ -19,6 +20,7 @@
 // VERIFIES 0x74AB30 (VoxelAnimClass::GetType)
 // VERIFIES 0x74AB40 (VoxelAnimClass::GetFoundationData)
 // VERIFIES 0x763200 (WaveClass::~WaveClass, deleting)
+// VERIFIES 0x75ED30 (WaveClass::~WaveClass, the complete form: the same body)
 // VERIFIES 0x75F840 (WaveClass::GetClassID)
 // VERIFIES 0x75F7D0 (WaveClass::Save)
 // VERIFIES 0x75F610 (WaveClass::PointerExpired)

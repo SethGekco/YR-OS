@@ -95,7 +95,8 @@ int MovieListSelection = -1;                 // 0x825C80
 // 23b (middle range); the campaign menu (below Load_Recording_Values's
 // helpers) in wave 24a.
 
-// The single player menu (0x52D640, a __stdcall DLGPROC, dialog 0x100).
+// The single player menu (a __stdcall DLGPROC, dialog 0x100).
+// gamemd 0x52D640 Game::Single_Player_Menu_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
 std::intptr_t Single_Player_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
@@ -131,7 +132,8 @@ std::intptr_t Single_Player_Menu_Proc(void * dialog, unsigned message, std::uint
 	return 0;
 }
 
-// The extras menu (0x52D790, a __stdcall DLGPROC, dialog 0x101).
+// The extras menu (a __stdcall DLGPROC, dialog 0x101).
+// gamemd 0x52D790 Game::Extras_Menu_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
 std::intptr_t Extras_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
@@ -156,7 +158,8 @@ std::intptr_t Extras_Menu_Proc(void * dialog, unsigned message, std::uintptr_t w
 	return 0;
 }
 
-// The movie list (0x52D870, a __stdcall DLGPROC, dialog 0x129).
+// The movie list (a __stdcall DLGPROC, dialog 0x129).
+// gamemd 0x52D870 Game::Movie_List_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
 std::intptr_t Movie_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	bool choose = false;

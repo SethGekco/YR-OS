@@ -29,6 +29,11 @@ public:
 	// announcement tells RulesClass::Instance, read unchecked.
 	~UnitTypeClass() override;
 
+	// (?) The loading constructor's body (0x7472C0, YRpp's noinit_t; Load
+	// has it in line): TechnoTypeClass's (0x711840), then the four vtable
+	// words (the language's). Named by behavior.
+	void ConstructNoInit();
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {DCBD42EA-0546-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
@@ -113,6 +118,11 @@ public:
 	// Slot 31 (+0x7C): one cell wide and long, two levels high, the level
 	// height read from the class's own copy (0xB1D138).
 	CoordStruct * Dimension2(CoordStruct * result) const override;
+
+	// (?) 0x747600, no caller: `source` copied to `result`, which is
+	// answered; the type and `unused` are not read (ECX and the middle
+	// stack word). Named by behavior.
+	Point2D * CopyPoint(Point2D * result, int unused, Point2D const & source) const;
 
 	// Slot 45 (+0xB4): the same body as TechnoTypeClass's, [General]
 	// RepairStep.

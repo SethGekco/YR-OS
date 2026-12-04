@@ -506,7 +506,7 @@ void TerrainClass::Extinguish()
 	}
 	Disappear(true); // slot 55
 	Mark(MarkType::Change); // slot 73
-	if (!IsCrumbling) {
+	if (!IsCrumbling) { // StartCrumbling (0x71C8E0) in line
 		IsCrumbling = true;
 		// The stage's timer started for 2 frames, at rate 2, from 0. The
 		// clock word (+0xB8) gets a stack word in the original and is
@@ -516,4 +516,17 @@ void TerrainClass::Extinguish()
 		Animation.Rate = 2; // +0xC0
 		Animation.Value = 0; // +0xAC
 	}
+}
+
+// gamemd 0x71C8E0 TerrainClass::StartCrumbling() (?)
+void TerrainClass::StartCrumbling()
+{
+	if (IsCrumbling) { // +0xCD
+		return;
+	}
+	IsCrumbling = true;
+	Animation.Timer.StartTime = Unsorted::CurrentFrame; // +0xB4; 0xA8ED84
+	Animation.Rate = 2; // +0xC0
+	Animation.Timer.TimeLeft = 2; // +0xBC
+	Animation.Value = 0; // +0xAC
 }

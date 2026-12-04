@@ -58,6 +58,13 @@ public:
 	// to their buffers). Named by behavior.
 	static bool SetSearchPaths(char const * list);
 
+	// (?) Whether drive `disk` (0 for A:; in ECX) holds anything: the
+	// pattern "?:\\*.*" (0x81C8F0) with the drive's letter for '?' (the
+	// low byte plus 'A') matches some file or directory (FindFirstFileA,
+	// the search closed at once). Nothing in the executable calls it.
+	// Named by behavior.
+	static bool Is_Disk_Inserted(int disk);
+
 	// (?) ClearSearchPaths, then SetSearchPaths(RawPath) (a jump), which
 	// appends RawPath to itself (the quirk above). Named by behavior.
 	static bool RefreshSearchPaths();

@@ -13,6 +13,7 @@
 #include "game/typeselecting.h"
 #include "game/uicommands.h"
 #include "graphics/shpstruct.h"
+#include "graphics/sidebarpalette.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
 #include "planning/planningtokenclass.h"
@@ -71,8 +72,9 @@ TabClass::~TabClass()
 	// members' and bases' own (empty) destructors run after this body.
 }
 
-// INoticeSink slot 0 of the map object (0x6D1770; a vtable-only body,
-// from the disassembly).
+// gamemd 0x6D1770 TabClass::INoticeSink_Unknown(int, int)
+// INoticeSink slot 0 of the map object (the vtables 0x7EDFAC, 0x7E195C and
+// 0x7F108C name it).
 bool TabClass::INoticeSink_Unknown(int notice, int param)
 {
 	(void)param; // the second word, not read
@@ -271,4 +273,108 @@ void TabClass::Update(int const & key, Point2D const & mouse)
 	}
 	TabData.Update(false); // 0x4A2600 on +0x551C
 	SidebarClass::Update(key, mouse); // 0x6A7780
+}
+
+// gamemd 0x6CFDF0 TabClass::Is_Team_Button(int) (?)
+// (?) no caller in the executable.
+bool TabClass::Is_Team_Button(int index)
+{
+	return Team01Index <= index && index <= Team03Index; // 0xB0CC20, 0xB0CD28
+}
+
+// gamemd 0x6CFE10 TabClass::Team_Number(int) (?)
+// (?) no caller in the executable.
+int TabClass::Team_Number(int index)
+{
+	return index - Team01Index + 1; // 0xB0CC20
+}
+
+// gamemd 0x6D0F10 TabClass::Load_Command_Button_Shapes() (?)
+// (?) no caller in the executable: Load_Command_Bar holds the same loop in
+// line.
+void TabClass::Load_Command_Button_Shapes()
+{
+	bool owned = false; // a stack byte, cleared once; each read sets it
+	for (int i = 0; i < 25; ++i) { // 0xB0C148 .. 0xB0C1AC
+		char name[0x100];
+		std::snprintf(name, sizeof(name), "Button%02d.SHP", i); // 0x842828; 0x7C8EF4
+		CommandButtonShapes[i] = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(name, owned)); // 0x4A38D0
+		CommandButtonShapeOwned[i] = owned; // 0xB0CBDC + i
+	}
+}
+
+// gamemd 0x6D0F70 TabClass::Free_Command_Button_Shapes() (?)
+// (?) no caller in the executable: DisposeOfArt holds the same loop in
+// line.
+void TabClass::Free_Command_Button_Shapes()
+{
+	for (int i = 0; i < 25; ++i) {
+		if (CommandButtonShapeOwned[i]) { // 0xB0CBDC + i
+			::operator delete(CommandButtonShapes[i]); // 0xB0C148 + 4 i; 0x7C8B3D
+			CommandButtonShapeOwned[i] = false;
+		}
+		CommandButtonShapes[i] = nullptr;
+	}
+}
+
+// gamemd 0x6D0FB0 TabClass::Set_Command_Button(ShapeButtonClass *, int, int) (?)
+// (?) no caller in the executable: LayoutCommandButtons and Init_IO hold
+// the same stores in line.
+void TabClass::Set_Command_Button(ShapeButtonClass * button, int id, int flags)
+{
+	button->ID = id;                          // +0x24
+	button->Drawer = FileSystem::SIDEBAR_PAL; // +0x50; 0x87F6CC
+	button->Flags = flags;                    // +0x20
+	button->IsOn = false;                     // +0x2D
+	button->ToggleType = 0;                   // +0x30
+}
+
+// gamemd 0x6D1130 TabClass::Setup_Thumbs() (?)
+// (?) no caller in the executable: Init_IO holds the same code in line.
+void TabClass::Setup_Thumbs()
+{
+	SHPStruct * const shape = static_cast<SHPStruct *>(unknown_B0FA90); // 0xB0FA90, read once for both
+	ShapeButtonClass & open = InitialValues::g_b0ccb0; // 0xB0CCB0
+	open.ID = 0xF0;                           // +0x24
+	open.Drawer = FileSystem::SIDEBAR_PAL;    // +0x50; 0x87F6CC
+	open.IsOn = false;                        // +0x2D
+	open.ToggleType = 0;                      // +0x30
+	open.Flags = 5;                           // +0x20
+	open.GadgetClass::SetPosition(unknown_B0FC60->X, unknown_B0FC60->Y); // 0x4E1A20, called directly; 0xB0FC60
+	open.ShapeButtonClass::SetShape(shape, 0, 0);                        // 0x69DE00, called directly
+	ShapeButtonClass & closed = InitialValues::g_b0cc40; // 0xB0CC40
+	closed.ID = 0xF1;
+	closed.Drawer = FileSystem::SIDEBAR_PAL;
+	closed.IsOn = false;
+	closed.ToggleType = 0;
+	closed.Flags = 5;
+	closed.GadgetClass::SetPosition(unknown_B0FC64->X, unknown_B0FC64->Y); // 0xB0FC64
+	closed.ShapeButtonClass::SetShape(shape, 0, 0);
+}
+
+// gamemd 0x6D1570 TabClass::Add_Closed_Thumb() (?)
+// (?) no caller in the executable: CloseThumb and Activate hold the same
+// code in line.
+void TabClass::Add_Closed_Thumb()
+{
+	AddButton(&InitialValues::g_b0cc40); // slot 12 (+0x30); 0xB0CC40
+	// The tip by hand (the button's address tested for null first, never
+	// null); its last byte cleared.
+	ToolTip tip;
+	tip.GadgetID = InitialValues::g_b0cc40.ID; // 0xB0CC64
+	tip.Bounds = RectangleStruct{InitialValues::g_b0cc40.X, InitialValues::g_b0cc40.Y, InitialValues::g_b0cc40.Width,
+		InitialValues::g_b0cc40.Height}; // 0xB0CC4C..0xB0CC58
+	tip.Text = "Tip:ThumbClosed"; // 0x842838
+	tip.Unknown_18 = false;
+	ToolTipManager::GameInstance->Remove(tip.GadgetID); // 0x887368; 0x724730
+	ToolTipManager::GameInstance->Add(tip);             // 0x724580
+}
+
+// gamemd 0x6D15F0 TabClass::Remove_Closed_Thumb() (?)
+// (?) no caller in the executable: OpenThumb and Activate hold the same
+// code in line.
+void TabClass::Remove_Closed_Thumb()
+{
+	RemoveButton(&InitialValues::g_b0cc40); // slot 13 (+0x34); 0xB0CC40
+	ToolTipManager::GameInstance->Remove(0xF1); // 0x887368; 0x724730
 }

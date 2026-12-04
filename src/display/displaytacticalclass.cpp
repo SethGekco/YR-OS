@@ -9,6 +9,7 @@
 #include "ui/wwmouseclass.h"
 
 // gamemd 0x4A86E0 DisplayTacticalClass::Instance initializer (?)
+// gamemd 0x4A8710 DisplayTacticalClass::Instance exit routine (?)
 DisplayTacticalClass DisplayTacticalClass::Instance; // 0x8A06F8
 
 DisplayTacticalClass::DisplayTacticalClass()

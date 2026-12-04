@@ -462,6 +462,9 @@ void Wstring::Reverse(int size)
 }
 
 // gamemd 0x7B5410 Wstring::GetChar(unsigned index) const
+// gamemd 0x7B5450 Wstring::GetChar(unsigned index) const
+// gamemd 0x7B5480 Wstring::GetChar(unsigned index) const
+// (0x7B5450 and 0x7B5480 are byte-for-byte copies of 0x7B5410.)
 char Wstring::GetChar(unsigned index) const
 {
 	if (Buffer == nullptr) {
@@ -1806,3 +1809,321 @@ WideWstring operator+(WideChar const * left, WideWstring const & right)
 	delete[] temp;
 	return result;
 }
+
+// Wave 25b: the members no caller in the executable reaches.
+
+// gamemd 0x7B4AC0 Wstring::Concat(unsigned, char const *) (?)
+bool Wstring::Concat(unsigned count, char const * text)
+{
+	char * const old = Buffer;
+	std::size_t size = static_cast<std::size_t>(count) + 1;
+	if (old != nullptr) {
+		size += std::strlen(old);
+	}
+	Buffer = new char[size]; // 0x7C8E17
+	if (old == nullptr) {
+		Buffer[0] = 0;
+	} else {
+		std::strcpy(Buffer, old);
+	}
+	if (text != nullptr) {
+		std::strncat(Buffer, text, count);
+	}
+	delete[] old; // 0x7C8B3D, when there was one
+	return true;
+}
+
+// gamemd 0x7B4B50 Wstring::Concat(Wstring const &) (?)
+bool Wstring::Concat(Wstring const & other)
+{
+	AppendTo(Buffer, other.Buffer != nullptr ? other.Buffer : EmptyNarrow); // 0x889F64
+	return true;
+}
+
+// gamemd 0x7B53B0 Wstring::Copy_Padded(char *, unsigned) const (?)
+void Wstring::Copy_Padded(char * out, unsigned size) const
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX WstringPaddedNull: the executable copies from and measures a
+		// null buffer (a fault); this pads the whole field instead.
+		if (Buffer == nullptr) {
+			std::memset(out, ' ', size);
+			out[size] = 0;
+			return;
+		}
+	}
+	std::strncpy(out, Buffer, size);
+	std::size_t const length = std::strlen(Buffer);
+	if (length < size) {
+		std::memset(out + length, ' ', size - length); // rep stos of "    ", then the odd bytes
+	}
+	out[size] = 0;
+}
+
+// gamemd 0x7B54D0 Wstring::Insert(char const *, unsigned) (?)
+bool Wstring::Insert(char const * text, unsigned position)
+{
+	if (Buffer == nullptr) {
+		*this = text; // operator=(char const *) in line
+		return true;
+	}
+	std::size_t const length = std::strlen(Buffer);
+	if (length < position) {
+		position = static_cast<unsigned>(length);
+	}
+	std::size_t const insertLength = std::strlen(text);
+	// A zeroed block for both, the string copied in, its tail (with the
+	// terminator) moved up by the inserted length (memcpy 0x7CA090, which
+	// moves overlapping blocks correctly in this runtime), the text
+	// written into the gap.
+	char * grown = new char[length + insertLength + 1]();
+	std::strcpy(grown, Buffer);
+	std::memmove(grown + position + insertLength, grown + position, length + 1 - position);
+	std::memcpy(grown + position, text, insertLength);
+	delete[] Buffer;
+	Buffer = grown;
+	return true;
+}
+
+// gamemd 0x7B5640 Wstring::InsertChar(char, unsigned) (?)
+bool Wstring::InsertChar(char ch, unsigned position)
+{
+	char const single[2] = {ch, 0};
+	if (Buffer == nullptr) {
+		*this = single; // inline
+		return true;
+	}
+	std::size_t const length = std::strlen(Buffer);
+	if (length < position) {
+		position = static_cast<unsigned>(length);
+	}
+	// A block of the length plus two; the head copied (the string cut at
+	// `position` for the strcpy and mended), the character and the tail
+	// catted on.
+	char * const grown = new char[length + 2];
+	char const saved = Buffer[position];
+	Buffer[position] = 0;
+	std::strcpy(grown, Buffer);
+	Buffer[position] = saved;
+	std::strcat(grown, single);
+	std::strcat(grown, Buffer + position);
+	delete[] Buffer;
+	Buffer = grown;
+	return true;
+}
+
+// gamemd 0x7B5AB0 Wstring::SetChar(char, unsigned) (?)
+bool Wstring::SetChar(char ch, unsigned index)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX WstringSetCharNull: the executable measures a null string
+		// through null (a fault); this fails.
+		if (Buffer == nullptr) {
+			return false;
+		}
+	}
+	if (std::strlen(Buffer) <= index) {
+		return false;
+	}
+	Buffer[index] = ch;
+	return true;
+}
+
+// gamemd 0x7B60E0 Wstring::GetLine(int, Wstring &) const (?)
+int Wstring::GetLine(int start, Wstring & line) const
+{
+	auto length = [this]() { return Buffer != nullptr ? static_cast<int>(std::strlen(Buffer)) : 0; };
+	if (length() <= start) {
+		return -1;
+	}
+	// The line's end: the first CR or LF (strchr 0x7CAF30 on "\r\n" at
+	// 0x822050), the length measured before every test.
+	int end = start;
+	while (end < length() && std::strchr("\r\n", Buffer[end]) == nullptr) {
+		++end;
+	}
+	if (Buffer[end] == '\r' && Buffer[end + 1] == '\n') {
+		++end;
+	}
+	// The rest of the string first, then cut to the line (end included).
+	line = Buffer + start;
+	int const count = end - start + 1;
+	char * const cut = new char[static_cast<std::size_t>(count) + 1];
+	cut[0] = 0;
+	std::strncpy(cut, line.Buffer != nullptr ? line.Buffer : EmptyNarrow, static_cast<std::size_t>(count));
+	cut[count] = 0;
+	line = cut;
+	delete[] cut;
+	return end + 1;
+}
+
+// gamemd 0x7B6670 Wstring::Contains(Wstring const &) const (?)
+bool Wstring::Contains(Wstring const & other) const
+{
+	char const * const characters = other.Buffer != nullptr ? other.Buffer : EmptyNarrow; // 0x889F64
+	if (Buffer == nullptr) {
+		return false;
+	}
+	return std::strcspn(Buffer, characters) < std::strlen(Buffer); // 0x7CD790
+}
+
+// gamemd 0x7B6800
+// WideWstring::operator!=(WideChar const *) const (the ledger regex does not take = or !)
+bool WideWstring::operator!=(WideChar const * text) const
+{
+	if (Buffer == nullptr && text == nullptr) {
+		return false;
+	}
+	if (Buffer != nullptr && text != nullptr) {
+		return WideCompare(Buffer, text) != 0; // 0x7CA5D3
+	}
+	return true;
+}
+
+// gamemd 0x7B6840
+// WideWstring::operator!=(WideWstring const &) const (the ledger regex does not take = or !)
+bool WideWstring::operator!=(WideWstring const & other) const
+{
+	if (Buffer == nullptr && other.Buffer == nullptr) {
+		return false;
+	}
+	if (Buffer != nullptr && other.Buffer != nullptr) {
+		return WideCompare(Buffer, other.Buffer) != 0;
+	}
+	return true;
+}
+
+// gamemd 0x7B69F0 WideWstring::Concat(unsigned, WideChar const *) (?)
+bool WideWstring::Concat(unsigned count, WideChar const * text)
+{
+	WideChar * const old = Buffer;
+	std::size_t size = static_cast<std::size_t>(count) + 1;
+	if (old != nullptr) {
+		size += WideLength(old);
+	}
+	// The executable asks for size * 4 bytes (twice what it needs); the
+	// extra is never read, so the block is sized exactly here.
+	Buffer = new WideChar[size];
+	if (old == nullptr) {
+		Buffer[0] = 0;
+	} else {
+		WideCopy(Buffer, old); // 0x7CA489
+	}
+	if (text != nullptr) {
+		// wcsncat (0x7CB504): up to `count` characters, then a terminator.
+		WideChar * out = Buffer + WideLength(Buffer);
+		for (unsigned i = 0; i < count && text[i] != 0; ++i) {
+			*out++ = text[i];
+		}
+		*out = 0;
+	}
+	delete[] old;
+	return true;
+}
+
+// gamemd 0x7B6A60 WideWstring::Concat(WideWstring const &) (?)
+bool WideWstring::Concat(WideWstring const & other)
+{
+	AppendTo(Buffer, other.Buffer != nullptr ? other.Buffer : EmptyWide); // 0x887734
+	return true;
+}
+
+// gamemd 0x7B6EE0 WideWstring::TrimToFirstDifference(WideWstring const &) (?)
+void WideWstring::TrimToFirstDifference(WideWstring const & other)
+{
+	unsigned i = 0;
+	while (Buffer != nullptr && i < WideLength(Buffer)) {
+		WideChar const * const set = other.Buffer != nullptr ? other.Buffer : EmptyWide;
+		if (WideFind(set, Buffer[i]) == nullptr) { // wcschr 0x7CA8C6
+			break;
+		}
+		++i;
+	}
+	if (i != 0) {
+		TrimRange(0, static_cast<int>(i)); // 0x7B6D90
+	}
+}
+
+// gamemd 0x7B70B0 WideWstring::Copy_Padded(WideChar *, unsigned) const (?)
+void WideWstring::Copy_Padded(WideChar * out, unsigned size) const
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX WideWstringPaddedNull: the executable copies from and
+		// measures a null buffer (a fault); this pads the whole field.
+		if (Buffer == nullptr) {
+			for (unsigned i = 0; i < size; ++i) {
+				out[i] = u' ';
+			}
+			out[size] = 0;
+			return;
+		}
+	}
+	WideCopyN(out, Buffer, size); // 0x7CA422
+	std::size_t const length = WideLength(Buffer);
+	for (std::size_t i = length; i < size; ++i) {
+		out[i] = u' '; // 0x00200020 a pair at a time, then the odd one
+	}
+	out[size] = 0;
+}
+
+// gamemd 0x7B7C00 WideWstring::GetLine(int, WideWstring &) const (?)
+int WideWstring::GetLine(int start, WideWstring & line) const
+{
+	auto length = [this]() { return Buffer != nullptr ? static_cast<int>(WideLength(Buffer)) : 0; };
+	if (length() <= start) {
+		return -1;
+	}
+	// strchr (0x7CAF30) on the narrow "\r\n" with the character
+	// zero-extended: the runtime compares its low byte only (quirk kept).
+	int end = start;
+	while (end < length() && std::strchr("\r\n", static_cast<char>(Buffer[end] & 0xFF)) == nullptr) {
+		++end;
+	}
+	if (Buffer[end] == u'\r' && Buffer[end + 1] == u'\n') {
+		++end;
+	}
+	line = Buffer + start;
+	int const count = end - start + 1;
+	WideChar * const cut = new WideChar[static_cast<std::size_t>(count) + 1];
+	cut[0] = 0;
+	WideCopyN(cut, line.Buffer != nullptr ? line.Buffer : EmptyWide, static_cast<std::size_t>(count));
+	cut[count] = 0;
+	line = cut;
+	delete[] cut;
+	return end + 1;
+}
+
+namespace {
+
+// wcscspn (0x7CD7CE): the length of the run of `text` with no character
+// of `characters`.
+std::size_t WideSpanExcluding(WideChar const * text, WideChar const * characters)
+{
+	std::size_t n = 0;
+	while (text[n] != 0 && WideFind(characters, text[n]) == nullptr) {
+		++n;
+	}
+	return n;
+}
+
+} // namespace
+
+// gamemd 0x7B8250 WideWstring::Contains(WideChar const *) const (?)
+bool WideWstring::Contains(WideChar const * characters) const
+{
+	if (characters == nullptr || Buffer == nullptr) {
+		return false;
+	}
+	return WideSpanExcluding(Buffer, characters) < WideLength(Buffer);
+}
+
+// gamemd 0x7B8290 WideWstring::Contains(WideWstring const &) const (?)
+bool WideWstring::Contains(WideWstring const & other) const
+{
+	WideChar const * const characters = other.Buffer != nullptr ? other.Buffer : EmptyWide; // 0x887734
+	if (Buffer == nullptr) {
+		return false;
+	}
+	return WideSpanExcluding(Buffer, characters) < WideLength(Buffer);
+}
+

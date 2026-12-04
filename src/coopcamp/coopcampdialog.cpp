@@ -1,19 +1,25 @@
 // The co-operative campaign's setup dialog helpers (wave 18, lower range).
 #include "coopcamp/coopcampdialog.h"
 
+#include "game/game.h"
 #include "graphics/surface.h"
+#include "lobby/lobbypackets.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "platform/wprintf.h"
 #include "runtime/fixes.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
+#include "session/wol.h"
 #include "ui/gdlgsupp.h"
 #include "ui/netshare.h"
 #include "ui/ownerdraw.h"
 #include "ui/pcx.h"
 
+#include <cstdarg>
 #include <cstdint>
+#include <cstring>
 
 bool CoopCampaignDialog::Accepted[8] = {}; // 0x89E000
 
@@ -32,11 +38,111 @@ std::intptr_t AsLParam(void const * pointer)
 	return static_cast<std::intptr_t>(reinterpret_cast<std::uintptr_t>(pointer));
 }
 
+// swprintf (0x7CA564) into `out` of `capacity` characters.
+void Print(WideChar * out, std::size_t capacity, WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(out, capacity, format, args);
+	va_end(args);
+}
+
 // The picture names (the pointers at 0x81B1E0 and 0x81B1E4).
 char const HostPicture[] = "wolhost.pcx";   // 0x81B2B8
 char const AcceptPicture[] = "wolacpt.pcx"; // 0x81B2AC
 
 } // namespace
+
+// gamemd 0x46D400 CoopCampaignDialog::Reset_Accepts(int) (?)
+void CoopCampaignDialog::Reset_Accepts(int count)
+{
+	std::memset(Accepted, 1, sizeof(Accepted)); // 0x1010101 twice
+	if (count > 0) {
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopAcceptsResetBound: the executable clears `count` bytes
+			// from the marks (rep stos, past the eight for a larger count);
+			// this stops at the eight.
+			if (count > 8) {
+				count = 8;
+			}
+		}
+		std::memset(Accepted, 0, static_cast<std::size_t>(count)); // unbounded
+	}
+}
+
+// gamemd 0x46D430 CoopCampaignDialog::Clear_Player_Accepts() (?)
+void CoopCampaignDialog::Clear_Player_Accepts()
+{
+	SessionClass const & session = SessionClass::Instance;
+	for (int row = 0; row < 8; ++row) {
+		if (NetShare::IsPlayerNode(session.PlayerRowNodes[row])) { // 0x5E93F0; 0xA8DA90 .. 0xA8DAB0
+			Accepted[row] = false;
+		}
+	}
+}
+
+// gamemd 0x46D460 CoopCampaignDialog::All_Accepted() (?)
+bool CoopCampaignDialog::All_Accepted()
+{
+	int row = 0;
+	for (; row < 8; ++row) {
+		if (!Accepted[row]) {
+			break;
+		}
+	}
+	return row == 8;
+}
+
+// gamemd 0x46D480 CoopCampaignDialog::Set_Accepted(int, bool) (?)
+void CoopCampaignDialog::Set_Accepted(int row, bool accepted)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopAcceptRowBound: the executable writes the mark at `row`
+		// unchecked (another byte for a row outside 0..7); this writes
+		// nothing then.
+		if (row < 0 || row >= 8) {
+			return;
+		}
+	}
+	Accepted[row] = accepted; // unchecked
+}
+
+// gamemd 0x46D490 CoopCampaignDialog::Is_Accepted(int) (?)
+bool CoopCampaignDialog::Is_Accepted(int row)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopAcceptRowReadBound: the executable reads the mark at
+		// `row` unchecked; this answers false for a row outside 0..7.
+		if (row < 0 || row >= 8) {
+			return false;
+		}
+	}
+	return Accepted[row]; // unchecked
+}
+
+// gamemd 0x46DA20 CoopCampaignDialog::Set_Item_Number(HWND, int, int) (?)
+// gamemd 0x470C40 CoopCampaignDialog::Set_Item_Number(HWND, int, int) (?)
+void CoopCampaignDialog::Set_Item_Number(void * dialog, int id, int value)
+{
+	WideChar text[32]; // the executable's 64 bytes ("%d" needs at most 12 characters)
+	Print(text, 32, u"%d", value); // swprintf 0x7CA564; 0x81B3D0
+	void * const control = Platform::Get_Dialog_Item(dialog, id); // GetDlgItem 0x7E14A8
+	Platform::Send_Message(control, 0x4B2, 0, AsLParam(text)); // SendMessageA 0x7E14A4
+}
+
+// gamemd 0x46FBD0 CoopCampaignDialog::Service_Network() (?)
+bool CoopCampaignDialog::Service_Network()
+{
+	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
+	if (mode == 3) {
+		return NetShare::Lobby_Packets_Service(); // jmp 0x5DAF20
+	}
+	if (mode == 4) {
+		return WOL::Pump(); // jmp 0x77F900
+	}
+	Game::CallBack(); // 0x48D080
+	return false;
+}
 
 // gamemd 0x46F5E0 CoopCampaignDialog::NameComboId(int) (?)
 int CoopCampaignDialog::NameComboId(int row)

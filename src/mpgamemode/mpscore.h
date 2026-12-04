@@ -4,9 +4,11 @@
 
 #include <cstdint>
 
+struct CampaignScoreType;
+
 // The multiplayer score screen's helpers (the executable's source file was
 // MPScore.cpp; YRpp has no declaration, every name here is chosen by
-// behavior). The screen's dialog procedure (0x5C9B10) is not converted.
+// behavior).
 class MPScore
 {
 public:
@@ -44,10 +46,38 @@ public:
 	// hands over in ECX is not read. Named by behavior.
 	static void Presentation();
 
-	// (?) The score dialog's procedure (0x5C9B10, a __stdcall DLGPROC the
-	// ledger does not list): not converted, pending without a marker.
-	// Named by behavior.
+	// (?) The score dialog's procedure (0x5C9B10, a __stdcall DLGPROC).
+	// WM_PAINT: the area from the title (0x6D2) to the last line's score
+	// control darkened (OwnerDraw::BlendRect of colour 0 and alpha 0x9F on
+	// DSurface::Alternate, the rectangle grown by 4 and 8); with no lines
+	// the id read is the word before the controls' table, no control.
+	// WM_COMMAND of 0x6D1: the answer 1. 0x497 (the start): the SCORE
+	// theme played, the game's number (TXT_GAME with WOLGameID on the
+	// internet, else the session's +0x2344) under the title (0x694:
+	// GUI:SkirmishScore or GUI:MultiplayerScore), the game's length
+	// (0x3EA, Format_Time of the scenario's elapsed ticks over 60), the
+	// table filled (Fill_Score_Table) and sorted by score (Sort_Lines in
+	// line), the two top bars and each line's bar given their pictures
+	// (LoadScreen::Bar_Picture 0, 1 and line + 2, when both are there),
+	// and each line's name and four numbers (Kills, Lost, Built, Score,
+	// "%d") shown in its colour scheme's colour. 0 for every message the
+	// standard handling does not answer. Named by behavior.
 	static std::intptr_t Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	// (?) `value` shown with "%d" in the control `id` of `dialog`. No
+	// caller reaches it. A __fastcall. Named by behavior.
+	static void Show_Number(void * dialog, int id, int value);
+	// (?) Lines pointed at the session's ScoreCount scores and sorted
+	// (the C library's qsort with Compare_Lines) when there are two or
+	// more. No caller reaches it; the dialog's start has the same code in
+	// line. Named by behavior.
+	static void Sort_Lines();
+	// (?) qsort's comparator over two line pointers: 0 for equal scores,
+	// -1 when the first is higher, else 1 (the higher score first).
+	// Named by behavior.
+	static int Compare_Lines(void const * left, void const * right);
+	// The line pointers in score order (0xABF958 in the executable; see
+	// the Modelling note in mpscore.cpp).
+	static CampaignScoreType * Lines[8];
 
 	// (?) Words read by nothing converted; the static initializer
 	// (0x5C9700) zeroes them. Named by behavior.

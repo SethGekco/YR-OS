@@ -236,6 +236,12 @@ bool Video_Check_Stub(bool unused)
 	return true;
 }
 
+// gamemd 0x4A3C00 Video_Description_Stub(char *) (?)
+void Video_Description_Stub(char * buffer)
+{
+	buffer[0] = '\0'; // ECX, unchecked
+}
+
 // gamemd 0x4A3FD0 Prep_Direct_Draw() (?)
 void Prep_Direct_Draw()
 {

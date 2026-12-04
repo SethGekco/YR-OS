@@ -28,8 +28,8 @@ extern int OtherAnswer;
 // 1 back to the game, else LeaveAnswer or OtherAnswer.
 int Run();
 
-// (?) The dialog's procedure (0x4F18B0, a __stdcall DLGPROC the ledger
-// does not list: converted without a marker). UI::StandardWndProc first,
+// (?) The dialog's procedure (0x4F18B0, a __stdcall DLGPROC).
+// UI::StandardWndProc first,
 // its answer when nonzero. 0x497 (the dialog prepared): the leave button
 // gets "GUI:Leave", LeaveAnswer 2, OtherAnswer 0; then by
 // SessionClass::GameMode: a campaign (0): the second button gets

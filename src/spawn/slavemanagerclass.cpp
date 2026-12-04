@@ -1068,3 +1068,11 @@ void SlaveManagerClass::UpdateMiner()
 		return;
 	}
 }
+
+// gamemd 0x6B0260 SlaveManagerClass::IsOreNear() const (?)
+bool SlaveManagerClass::IsOreNear() const
+{
+	CellStruct found;
+	CellStruct const ore = *Owner->ScanForTiberium(&found, RulesClass::Instance->SlaveMinerShortScan / 256, 0); // +0x24; +0x1780; slot 206
+	return !Is_No_Cell(ore);
+}

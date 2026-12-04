@@ -4,6 +4,7 @@
 #include "platform/stricmp.h"
 
 // gamemd 0x4E7460 UnitTypeClass::Array initializer (?)
+// gamemd 0x4E74A0 UnitTypeClass::Array exit routine (?)
 DynamicVectorClass<UnitTypeClass *> UnitTypeClass::Array;
 
 // gamemd 0x7470D0 UnitTypeClass::UnitTypeClass(char const *)
@@ -106,6 +107,7 @@ CoordStruct * UnitTypeClass::vt_entry_6C(CoordStruct * dest, CoordStruct * sourc
 	return dest;
 }
 
+// gamemd 0x7472F0 UnitTypeClass::~UnitTypeClass()
 // gamemd 0x748190 UnitTypeClass::~UnitTypeClass() (deleting)
 UnitTypeClass::~UnitTypeClass()
 {
@@ -160,6 +162,13 @@ CoordStruct * UnitTypeClass::vt_entry_78(CoordStruct * result) const
 CoordStruct * UnitTypeClass::Dimension2(CoordStruct * result) const
 {
 	*result = CoordStruct{0x100, 0x100, InitialValues::g_b1d138 * 2};
+	return result;
+}
+
+// gamemd 0x747600 UnitTypeClass::CopyPoint(Point2D *, int, Point2D const &) const (?)
+Point2D * UnitTypeClass::CopyPoint(Point2D * result, int, Point2D const & source) const
+{
+	*result = source; // two words
 	return result;
 }
 
@@ -292,6 +301,12 @@ long UnitTypeClass::Save(IStream * stream, int clearDirty)
 
 #include <cstring>
 
+// gamemd 0x7472C0 UnitTypeClass::UnitTypeClass(noinit_t) (?)
+void UnitTypeClass::ConstructNoInit()
+{
+	TechnoTypeClass::ConstructNoInit(); // 0x711840
+}
+
 // gamemd 0x748010 UnitTypeClass::Load(IStream *)
 long UnitTypeClass::Load(IStream * stream)
 {
@@ -299,7 +314,7 @@ long UnitTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	ConstructNoInit(); // 0x711840, then the four vtable words
+	ConstructNoInit(); // 0x7472C0 in line: 0x711840, then the four vtable words
 	LoadVoxel();        // 0x5F8110
 	LoadTheaterImage(); // 0x5F9070
 	if (AltImage != nullptr) { // +0xE58, the saving process's pointer

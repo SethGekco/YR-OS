@@ -1,5 +1,5 @@
-// The chat lobby dialog's procedure (WOL::Lobby_Proc, 0x78AC10, outside
-// the ledger, so no VERIFIES; wave 25a, fork A): its WM_COMMAND branches,
+// The chat lobby dialog's procedure (WOL::Lobby_Proc, 0x78AC10, in the
+// ledger since wave 25b; wave 25a, fork A): its WM_COMMAND branches,
 // on the stage of tests/w25w_lobbyproc_stage.h. The action button 0x3ED
 // (outside a channel, an empty line, to the channel, to the selected
 // users); the quick lobby list 0x53D (another lobby asked for only on a
@@ -23,6 +23,8 @@
 // choices 0x75F and 0x760; the sort headers 0x765 to 0x76C; the browser
 // pages 0x688, 0x7A3 and 0x7A6; another command. Expected values by hand
 // from the disassembly (/tmp/w25w_a_lobby.asm).
+// VERIFIES 0x78AC10
+// VERIFIES 0x78CA00
 #include "w25w_lobbyproc_stage.h"
 #include "game/buildinfo.h"
 #include "ini/cciniclass.h"

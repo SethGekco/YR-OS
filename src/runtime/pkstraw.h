@@ -48,13 +48,13 @@ public:
 
 	// The length of the ciphered Blowfish key at the head of the data:
 	// whole cipher blocks for 0x38 bytes. 0 without a public key. Inlined
-	// into Get (the executable also has it alone at 0x633300, no ledger
-	// function).
+	// into Get; the executable also has it alone at 0x633300, which
+	// nothing calls.
 	int EncryptedKeyLength() const;
 
 	// The plain bytes enciphered for the key: whole plain blocks for 0x38
-	// bytes. 0 without a public key. Inlined into Get (alone at 0x633330,
-	// no ledger function).
+	// bytes. 0 without a public key. Inlined into Get; alone at 0x633330,
+	// which nothing calls.
 	int PlainKeyLength() const;
 
 	bool IsGettingKey = true;           // +0x0C (?) the key exchange is still to come

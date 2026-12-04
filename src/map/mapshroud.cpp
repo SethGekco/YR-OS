@@ -254,6 +254,15 @@ void MapClass::ClearShroud(HouseClass * house)
 	Instance.RedrawSidebar(1); // 0x4F42F0 on the global map
 }
 
+// gamemd 0x567370 MapClass::RevealArea1_Through_Radar(int, int, CoordStruct const *, int, HouseClass *, bool, bool, bool, bool) (?)
+void MapClass::RevealArea1_Through_Radar(int unused1, int unused2, CoordStruct const * coords, int radius,
+	HouseClass * house, bool outerRingsOnly, bool noUnshroud, bool fogOnly, bool heightCheck)
+{
+	static_cast<void>(unused1);
+	static_cast<void>(unused2);
+	RevealArea1(coords, radius, house, outerRingsOnly, noUnshroud, fogOnly, heightCheck, true); // 0x5673A0
+}
+
 // gamemd 0x5673A0 MapClass::RevealArea1(CoordStruct *, int, HouseClass *, CellStruct, BYTE, BYTE, BYTE, BYTE)
 void MapClass::RevealArea1(CoordStruct const * coords, int radius, HouseClass * house, bool outerRingsOnly,
 	bool noUnshroud, bool fogOnly, bool heightCheck, bool throughRadar)

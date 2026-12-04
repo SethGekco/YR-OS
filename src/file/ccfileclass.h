@@ -81,3 +81,9 @@ public:
 	int Position = 0;        // +0x64  within the block
 	int Availablility = 0;   // +0x68  YRpp's spelling: 0 unknown, 1 yes, 2 no
 };
+
+// (?) Whether the expansion's EXPAND.DAT (0x822210) exists: a CCFileClass
+// of that name asked Exists(false) (Availablility, a handle, a MIX file,
+// then the disk), then destroyed. Nothing calls it (0x4C9160, among the
+// AbstractClass and FacingClass code). Named by behavior.
+bool Expand_Dat_Exists();

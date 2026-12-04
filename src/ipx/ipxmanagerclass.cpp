@@ -24,6 +24,7 @@
 #include <new>
 
 // gamemd 0x4E80A0 IPXManagerClass::Instance initializer (?)
+// gamemd 0x4E80E0 IPXManagerClass::Instance exit routine (?)
 IPXManagerClass IPXManagerClass::Instance(0x1C7, 0x22E, 0xA0, 0x20, 0x8813, 0xAA04); // 0xA8E9C0
 
 namespace {
@@ -1254,6 +1255,15 @@ unsigned IPXManagerClass::Global_Response_Time()
 	return 0;
 }
 
+// gamemd 0x5424E0 IPXManagerClass::Global2_Response_Time() (?)
+unsigned IPXManagerClass::Global2_Response_Time()
+{
+	if (IPXGlobalConn2 != nullptr) { // +0x4C
+		return IPXGlobalConn2->Queue->AverageResponse(); // 0x48BA80
+	}
+	return 0;
+}
+
 // gamemd 0x542500 IPXManagerClass::Multicast_Response_Time() (?)
 unsigned IPXManagerClass::Multicast_Response_Time()
 {
@@ -1292,6 +1302,47 @@ void IPXManagerClass::Clear_Global_Translation(int value)
 {
 	if (GlobalChannel != nullptr) {
 		GlobalChannel->Clear_Translation(value); // 0x5402B0
+	}
+}
+
+// gamemd 0x5430A0 IPXManagerClass::Discard_Global_Sends_To(IPXAddressClass const *, unsigned short) (?)
+void IPXManagerClass::Discard_Global_Sends_To(IPXAddressClass const * address, unsigned short port)
+{
+	if (GlobalChannel != nullptr) { // +0x48
+		GlobalChannel->Discard_Sends_To(address, port); // its slot 16, the answer dropped
+	}
+}
+
+// gamemd 0x540C50 IPXManagerClass::Get_IPX_Status() (?)
+unsigned char IPXManagerClass::Get_IPX_Status()
+{
+	return IPXStatus; // +0x04
+}
+
+// gamemd 0x5422C0 IPXManagerClass::Get_Bad_Connection() (?)
+int IPXManagerClass::Get_Bad_Connection()
+{
+	return BadConnection; // +0xA8
+}
+
+// gamemd 0x5410C0 IPXManagerClass::Set_Connection_Info(int, int, wchar_t const *) (?)
+void IPXManagerClass::Set_Connection_Info(int index, int id, WideChar const * name)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX IPXConnectionInfoNegative: the executable compares the index
+		// only with the count (signed), so a negative one writes through
+		// the word before Connection; this ignores it.
+		if (index < 0) {
+			return;
+		}
+	}
+	if (index < NumConnections) { // +0x44
+		IPXConnClass * const connection = Connection[index]; // +0x28
+		connection->ID = id; // +0x64
+		// wcscpy (0x7CA489) into the 40 units of +0x68, unbounded.
+		WideChar * to = connection->Name;
+		while ((*to++ = *name++) != 0) {
+		}
 	}
 }
 

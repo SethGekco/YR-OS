@@ -159,6 +159,26 @@ int PowerClass::BarScale() const
 	return height - used;
 }
 
+// gamemd 0x63F8F0 PowerClass::StepDelay() const (?)
+int PowerClass::StepDelay() const
+{
+	int const scale = BarScale(); // 0x63F850
+	int runs = unknown_1534 + unknown_1530 + unknown_152C; // +0x1534, +0x1530, +0x152C
+	if (runs > scale) {
+		runs = scale;
+	}
+	// fild runs, fidiv scale, fmul 5.0 (0x7E3568), _ftol. BarScale is
+	// never below 1.
+	return FPU::Ftol(FPU::Chop_Multiply(
+		FPU::Chop_Divide(static_cast<double>(runs), static_cast<double>(scale)), 5.0));
+}
+
+// gamemd 0x63F940 PowerClass::BarHeight() (?)
+int PowerClass::BarHeight()
+{
+	return (SidebarClass::StripHeight + 3) / 3; // 0xB0B504
+}
+
 // gamemd 0x63F960 PowerClass::SplitBar(int *, int *, int *) const (?)
 int PowerClass::SplitBar(int * excess, int * surplus, int * drain) const
 {
@@ -226,6 +246,45 @@ void StartSystemTimer(CDTimerClass & timer, int duration)
 }
 
 } // namespace
+
+// gamemd 0x63FDC0 PowerClass::ShrinkLongRun() (?)
+void PowerClass::ShrinkLongRun()
+{
+	int excess = 0;
+	int surplus = 0;
+	int drain = 0;
+	SplitBar(&excess, &surplus, &drain); // 0x63F960
+	if (unknown_152C > excess) {        // +0x152C
+		--unknown_152C;
+	} else if (unknown_1534 > drain) {  // +0x1534
+		--unknown_1534;
+	} else if (unknown_1530 > surplus) { // +0x1530
+		--unknown_1530;
+	}
+}
+
+// gamemd 0x63FE30 PowerClass::GrowShortRun() (?)
+void PowerClass::GrowShortRun()
+{
+	int excess = 0;
+	int surplus = 0;
+	int drain = 0;
+	SplitBar(&excess, &surplus, &drain); // 0x63F960
+	if (unknown_1534 < drain) {         // +0x1534
+		++unknown_1534;
+	} else if (unknown_152C < excess) { // +0x152C
+		++unknown_152C;
+	} else if (unknown_1530 < surplus) { // +0x1530
+		++unknown_1530;
+	}
+}
+
+// gamemd 0x63F810 PowerClass::StartBlink() (?)
+void PowerClass::StartBlink()
+{
+	unknown_151C = 10;                     // +0x151C
+	StartSystemTimer(unknown_timer_1510, 3); // +0x1510
+}
 
 // gamemd 0x63FEA0 PowerClass::Update(int const &, Point2D const &)
 void PowerClass::Update(int const & key, Point2D const & mouse)

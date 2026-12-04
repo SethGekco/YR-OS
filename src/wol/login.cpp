@@ -4,7 +4,7 @@
 #include "wol/login.h"
 
 #include "game/initialvalues.h"
-#include "pending/seams_wol.h"
+#include "lobby/lobby.h"
 #include "platform/postmessage.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -78,7 +78,7 @@ void Close_Waiting()
 // A message in NetShare's box (0x5E2CD0: kind 0, the online pump 0x77D710).
 void Show_Error(char const * label, int line)
 {
-	Seam::NetShare_Message_Box(Wonline(label, line), 0, &WOL::Service_Pump, false);
+	NetShare::Message_Box(Wonline(label, line), 0, &WOL::Service_Pump, false);
 }
 
 // strcpy into a record's character field. Modelling: the executable's copy
@@ -278,8 +278,9 @@ bool WOL::Connect_Server(TServer & server)
 	return true;
 }
 
-// The executable's 0x796B90: a dialog procedure outside the ledger, read
-// from the disassembly; no marker.
+// The locale question's procedure, read from the disassembly (in the
+// ledger since wave 25b).
+// gamemd 0x796B90 WOL::Locale_Query_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Locale_Query_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)
@@ -357,9 +358,10 @@ std::intptr_t WOL::Locale_Query_Proc(void * dialog, unsigned message, std::uintp
 	}
 }
 
-// The executable's 0x796B30: the locale question run (dialog 0xFE with a
-// SimpleWonlineDialogControl, Locale_Query_Proc), outside the ledger, read
-// from the disassembly; no marker. A negative answer is 0.
+// The locale question run (dialog 0xFE with a SimpleWonlineDialogControl,
+// Locale_Query_Proc), read from the disassembly (in the ledger since wave
+// 25b). A negative answer is 0.
+// gamemd 0x796B30 WOL::Ask_Locale() (?)
 int WOL::Ask_Locale()
 {
 	SimpleWonlineDialogControl control; // 0x624110; vtable 0x7F7624
@@ -722,8 +724,10 @@ void Login_Command(void * dialog, OwnerDraw::DialogControl * control, std::uintp
 
 } // namespace
 
-// The executable's 0x799EA0: a dialog procedure outside the ledger, read
-// from the disassembly; no marker.
+// The log-in dialog's procedure, read from the disassembly (in the ledger
+// since wave 25b).
+// gamemd 0x799EA0 WOL::Login_Proc(HWND, UINT, WPARAM, LPARAM) (?)
+// gamemd 0x79A7E0 WOL::Login_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x799EA0)
 std::intptr_t WOL::Login_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)
@@ -964,4 +968,44 @@ int WOL::Log_In()
 	}
 	AwaitingConnection = true;
 	return answer;
+}
+
+// ---- Wave 25b: out-of-line pieces of the log-in no caller reaches.
+
+// The chosen server connected to: ServerIndex from 1 (the first server
+// is never taken) to below Servers.Count; false otherwise (the byte
+// cleared).
+// gamemd 0x786D90 WOL::Connect_Chosen_Server() (?)
+bool WOL::Connect_Chosen_Server()
+{
+	int const index = ServerIndex; // 0xB76468
+	if (index < 1 || index >= Servers.Count) { // 0xB778D8
+		return false;
+	}
+	return Connect_Server(Servers.Items[index]); // 0xB778E0, 0xF8 bytes each; a tail jump to 0x7864C0
+}
+
+// The stored nick (GetNick, slots 1 to 32) equal to `nick` ignoring case
+// taken as the nick with its password, not mangled: true. The password is
+// released first and the nick when none matches (Take_Stored_Nick, in
+// line in the log-in dialog, releases neither). Modelling: the
+// executable's pointers start as whatever its stack slots held; nothing
+// reads them before GetNick answers 0.
+// gamemd 0x786DC0 WOL::Take_Stored_Login(Wstring const &) (?)
+bool WOL::Take_Stored_Login(Wstring const & nick)
+{
+	InitialValues::g_b7778c.ReleaseBuffer(); // 0xB7778C; 0x7B5340
+	char * stored = nullptr;
+	char * storedPassword = nullptr;
+	for (int slot = 1; slot <= 32; ++slot) {
+		if (Chat->GetNick(slot, &stored, &storedPassword) == 0 && stored != nullptr && std::strlen(stored) != 0
+			&& Game_stricmp(nick.PeekBuffer(), stored) == 0) { // 0xAC116C +0x90; 0x7B5440; 0x7C8D20
+			InitialValues::g_b73e40 = stored;         // 0x7B48D0
+			InitialValues::g_b7778c = storedPassword;
+			MangleNick = 0;                           // 0x84A238
+			return true;
+		}
+	}
+	InitialValues::g_b73e40.ReleaseBuffer(); // 0xB73E40
+	return false;
 }

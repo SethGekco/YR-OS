@@ -235,6 +235,19 @@ public:
 	// Named by behavior.
 	void Steer();
 
+	// (?) The craft gets under way (Process writes the same body inline,
+	// where it stands still facing HeadToCoord): MaxSpeed and the speed
+	// percentage 1.0 (slot 337), a path step (Path_Step(0)) and, heading
+	// nowhere or standing in the head-to cell (slot 110), the next cell
+	// (Head_To_Next_Cell(true)). Nothing in the executable calls it.
+	// Named by behavior.
+	void Get_Under_Way();
+
+	// (?) Whether the craft moves: Is_Moving (ILocomotion slot 4) asked
+	// through the interface, its byte answer made a bool. Nothing in the
+	// executable calls it. Named by behavior.
+	bool Is_Moving_Asked();
+
 	// (?) The kick of Power_Off and Shove (both write this body out):
 	// unknown_bool_68 set and unknown_int_6C drawn from 20..30, negated
 	// when a second draw from 0..99 is under 50 (the scenario's random

@@ -1,5 +1,16 @@
 // VERIFIES 0x6DD8B0 (TActionClass::Execute)
 // VERIFIES 0x653810 (RadarClass::MapCell)
+// VERIFIES 0x6E1FF0 (TActionClass::AllToHunt, through kind 6)
+// VERIFIES 0x6E1330 (TActionClass::RevealAllMap, through kind 0x10)
+// VERIFIES 0x6E0EF0 (TActionClass::SetAutoBaseBuilding, through kind 0x1E)
+// VERIFIES 0x6E2660 (TActionClass::DisableUserInput, through kind 0x2E)
+// VERIFIES 0x6E26C0 (TActionClass::EnableUserInput, through kind 0x2F)
+// VERIFIES 0x6E26D0 (TActionClass::PanToWaypoint, through kind 0x30)
+// VERIFIES 0x6E2950 (TActionClass::ReshroudMap, through kind 0x33)
+// VERIFIES 0x6E0110 (TActionClass::ParticleAnimAtWP, through kind 0x58)
+// VERIFIES 0x6E2790 (TActionClass::JumpCameraToWaypoint, through kind 0x70)
+// (Wave 25b: the out-of-line copies of those cases, which Execute now
+// calls; the same instructions as the cases checked by hand below.)
 // (Through kind 0x10: every cell of the map's walk goes on to
 // DisplayClass's MapCell with the player, by hand from the disassembly.)
 // The dispatch, every kind from 1 to 0x91 and the kinds outside the table.

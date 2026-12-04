@@ -179,6 +179,23 @@ void ParticleSystemClass::UnInit()
 	TimeToDie = true;
 }
 
+// gamemd 0x62E5D0 ParticleSystemClass::Remove_Particle(int) (?)
+// (?) no caller in the executable.
+bool ParticleSystemClass::Remove_Particle(int index)
+{
+	if (index >= Particles.Count) { // +0xCC, signed
+		return false;
+	}
+	Particles.Items[index]->UnInit(); // +0xC0; slot 62
+	// Then the entry now at index looked for (the vector's slot 4) and
+	// removed (RemoveItem in line).
+	int const found = Particles.FindItemIndex(Particles.Items[index]);
+	if (found != -1 && found < Particles.Count) {
+		Particles.RemoveItem(found);
+	}
+	return true;
+}
+
 // gamemd 0x62E650 ParticleSystemClass::UnInit_All_Particles() (?)
 void ParticleSystemClass::UnInit_All_Particles()
 {

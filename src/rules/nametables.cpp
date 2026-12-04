@@ -43,6 +43,15 @@ char const * const NameTables::Abilities[18] = { // 0x8463B8
 	"CRUSHER",
 };
 
+// gamemd 0x48DBC0 NameTables::EdgeName(int) (?)
+char const * NameTables::EdgeName(int index)
+{
+	if (static_cast<unsigned>(index) < 5u) {
+		return Edges[index]; // 0x7E1B60
+	}
+	return "None"; // 0x817F64
+}
+
 // gamemd 0x48DB80 NameTables::EdgeFromName(char const *) (?)
 int NameTables::EdgeFromName(char const * name)
 {
@@ -115,6 +124,15 @@ char const * NameTables::LayerName(int index)
 {
 	if (static_cast<unsigned>(index) < 5u) {
 		return Layers[index];
+	}
+	return NoneText;
+}
+
+// gamemd 0x473940 NameTables::CategoryLongName(int) (?)
+char const * NameTables::CategoryLongName(int index)
+{
+	if (static_cast<unsigned>(index) < 11u) {
+		return Categories[index].Long; // 0x81B7C8 + 8 * index
 	}
 	return NoneText;
 }

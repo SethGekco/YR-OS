@@ -237,6 +237,12 @@ public:
 	// below the deck ends instead of moving.
 	void MoveSmoke();
 
+	// (?) Fire (0x62D510, in line in Move): by unknown_coords_100 while it
+	// has Speed; ground under the new place higher than under the old one
+	// sets unknown_12D and unknown_131 (it still moves). Named by
+	// behavior.
+	void MoveFire();
+
 	ParticleTypeClass * Type = nullptr;      // +0xAC
 	ColorStruct Color{};                     // +0xB0  (?) YRpp unknown_B0..B2: the colour picked by the constructor
 	int ColorIndex = 0;                      // +0xB4  (?) YRpp unknown_B4: the type's color list entry DrawIt blends from (0: Color)
@@ -265,3 +271,8 @@ public:
 	unsigned char unknown_130 = 0;           // +0x130
 	unsigned char unknown_131 = 0;           // +0x131 (?) the particle is done: its system UnInits it
 };
+
+// (?) Half the sum of the absolute X and Y of `point` (sar by one of the
+// sum): 0x62D780, a __thiscall on a pair of ints between ParticleClass's
+// members, no caller in the executable. Named by behavior.
+int Half_Manhattan(Point2D const & point);

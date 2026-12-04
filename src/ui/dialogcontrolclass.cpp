@@ -10,7 +10,9 @@
 
 namespace OwnerDraw {
 
+// gamemd 0x624090 OwnerDraw::DialogControl::~DialogControl()
 // gamemd 0x6244A0 OwnerDraw::DialogControl::~DialogControl() (deleting)
+// (0x624090 is the plain body: the vtable put back, no call reaching it.)
 DialogControl::~DialogControl() = default;
 
 // gamemd 0x624110 OwnerDraw::SimpleDialogControl::SimpleDialogControl() (?)
@@ -52,9 +54,9 @@ bool SimpleDialogControl::ShouldStop()
 	return false;
 }
 
-// The function at 0x6242B0 is not in the ledger's function list; it is
-// converted here from the disassembly (OwnerDraw::IsTextInputControl(HWND),
-// named by behavior) without a marker.
+// gamemd 0x6242B0 OwnerDraw::IsTextInputControl(HWND) (?)
+// (Converted from the disassembly before the ledger listed it, wave 25b
+// gave it its marker.)
 bool IsTextInputControl(void * window)
 {
 	// FIX IsTextInputClassUnset: in IsTextInputControl (0x6242B0) the

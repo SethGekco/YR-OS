@@ -330,3 +330,29 @@ void BuildingTypeClass::Init_Cloak_And_ToTile()
 		}
 	}
 }
+
+// gamemd 0x465550 BuildingTypeClass::GetOutsideCells() const (?)
+CellStruct * BuildingTypeClass::GetOutsideCells() const
+{
+	int shape = static_cast<int>(Shape); // +0xEF0
+	if (shape == static_cast<int>(Foundation::_3x3Refinery)) {
+		shape = static_cast<int>(Foundation::_3x3);
+	}
+	// Unchecked: a shape past the 22 lists points past the table (only
+	// the pointer is made here).
+	return &FoundationOutsideCells[0][0] + shape * 30; // 0x89D368, 0x78 bytes a shape
+}
+
+// gamemd 0x465930 BuildingTypeClass::MaxDrain(DynamicVectorClass<BuildingTypeClass *> const &) (?)
+int BuildingTypeClass::MaxDrain(DynamicVectorClass<BuildingTypeClass *> const & types)
+{
+	// The list in ECX; Items +0x04, Count +0x10.
+	int largest = 0;
+	for (int i = 0; i < types.Count; ++i) {
+		int const drain = types.Items[i]->Drain; // +0xEE4
+		if (drain > largest) {
+			largest = drain;
+		}
+	}
+	return largest;
+}

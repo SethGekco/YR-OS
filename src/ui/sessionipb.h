@@ -146,12 +146,13 @@ void UnregisterHwnd(void * window);
 // (?) The index of `window` in Windows, -1 while not Active or when it is
 // not there; the last answer is kept (LastWindow, LastWindowIndex) and
 // answered again for the same window. All the slots are looked at. A
-// __fastcall (0x53E470, not in the ledger; Peek_Message carries it inline).
+// __fastcall (no caller: Peek_Message carries it inline). Named by
+// behavior.
 int Window_Index(void * window);
 
 // (?) The window in slot `index` of Windows; null while not Active or for
-// an index outside the table. A __fastcall (0x53E4C0, not in the ledger;
-// Peek_Message carries it inline).
+// an index outside the table. A __fastcall (no caller: Peek_Message
+// carries it inline). Named by behavior.
 void * Index_Window(int index);
 
 // (?) Starts recording into the file `filename` (opened "wb"): only while
@@ -168,8 +169,8 @@ bool Start_Playback(char const * filename);
 
 // (?) Stops recording or playing back (while Active): what is recorded is
 // written out first (Game::StreamerThreadFlush), then KeyStateMode is 0
-// and the file is closed. 0x53E5F0, not in the ledger; Peek_Message
-// carries it inline twice.
+// and the file is closed. Peek_Message carries it inline twice. Named by
+// behavior.
 void Stop();
 
 // (?) KeyStateMode: 0, recording 1, playing back 2.

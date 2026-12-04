@@ -10,6 +10,24 @@
 #include <cstring>
 #include <new>
 
+// gamemd 0x756570 VoxLib::GetDataSize() const (?)
+unsigned VoxLib::GetDataSize() const
+{
+	return CountHeaders * 12 + CountTailers * 0xA4 + TotalSize + 0x1C; // +0x04, +0x08, +0x0C
+}
+
+// gamemd 0x7564E0 VoxLib::GetSectionMiddle(Vector3D<float> *, int, int) const (?)
+Vector3D<float> * VoxLib::GetSectionMiddle(Vector3D<float> * out, int headerIndex, int offset) const
+{
+	VoxelSectionTailer const & tailer = TailerData[HeaderData[headerIndex].limb_number + offset]; // +0x10, +0x14
+	// Each sum rounded to a float (the first on the x87 before the
+	// halving, which is exact either way), then halved (0.5, 0x7E5168).
+	out->X = (tailer.Bounds[4].X + tailer.Bounds[2].X) * 0.5f; // +0x70, +0x58
+	out->Y = (tailer.Bounds[4].Y + tailer.Bounds[2].Y) * 0.5f;
+	out->Z = (tailer.Bounds[4].Z + tailer.Bounds[2].Z) * 0.5f;
+	return out;
+}
+
 // gamemd 0x7564B0 VoxLib::leaSectionTailer(int headerIndex, int offset) const
 VoxelSectionTailer * VoxLib::leaSectionTailer(int headerIndex, int offset) const
 {
@@ -73,6 +91,13 @@ void VoxLib::Clear()
 		::operator delete(BodyData);
 	}
 	BodyData = nullptr;
+}
+
+// gamemd 0x755CB0 VoxLib::VoxLib() (?)
+VoxLib::VoxLib()
+	: Initialized(false), CountHeaders(0), CountTailers(0), TotalSize(0), HeaderData(nullptr), TailerData(nullptr),
+	  BodyData(nullptr)
+{
 }
 
 // gamemd 0x755CD0 VoxLib::VoxLib(CCFileClass *, bool)

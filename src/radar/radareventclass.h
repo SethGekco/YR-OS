@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/structures.h"
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 
@@ -170,6 +171,18 @@ public:
 	// behavior.
 	static bool IsSuppressed(int type, CellStruct cell);
 
+	// (?) Kinds[type].SuppressNear (0x65FB70; a __fastcall static, the
+	// kind in ECX, not checked against the table). Nothing calls it.
+	// Named by behavior.
+	static bool SuppressesNear(int type);
+
+	// (?) `event` taken out of Array (0x65FD00; a __fastcall static):
+	// found by FindItemIndex (the vector's slot +0x10), then, when the
+	// index is below the count, the count lowered and the items after it
+	// moved down. The event is not freed. Nothing calls it. Named by
+	// behavior.
+	static void Remove(RadarEventClass * event);
+
 	// (?) Whether there are no events. Named by behavior; the radar's
 	// drawing asks it.
 	static bool IsEmpty();
@@ -184,6 +197,25 @@ public:
 	// RotationValue (Matrix3D), truncated to (x, y), then (-y, x), (-x, -y)
 	// and (y, -x). Named by behavior.
 	void GetCorners(Point2D * corners) const;
+
+	// (?) The kind's bright colour into `color` (answered): (255, 0, 255)
+	// for kinds 0, 3 and 4, (255, 255, 0) for 1, 2, 11 and 12, (0, 255,
+	// 255) for 5, black for the rest (6 to 10 and any above 12, the type
+	// compared unsigned). Nothing calls it (wave 25b). Named by behavior.
+	ColorStruct * GetBrightColor(ColorStruct * color) const;
+
+	// (?) The same at half strength, 128 for 255 (0x660A10, in the gap
+	// after GetBrightColor's tables; the ledger has no function there).
+	// Nothing calls it. Named by behavior.
+	ColorStruct * GetDimColor(ColorStruct * color) const;
+
+	// (?) The kind's Kinds entry, one field each: VisibilityDuration
+	// (0x660AD0, in the same gap), Duration and MinDistance. The type is
+	// not checked against the table's entries. Nothing calls them. Named
+	// by behavior.
+	int GetVisibilityDuration() const;
+	int GetDuration() const;
+	int GetMinDistance() const;
 
 	// The constructor: rotation at pi / 4 turning by the rules'
 	// RadarEventRotationSpeed, colour at 0 changing by

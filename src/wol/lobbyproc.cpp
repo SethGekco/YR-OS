@@ -690,8 +690,10 @@ void Start_Lobby(void * dialog)
 
 } // namespace
 
-// The executable's 0x78AC10 (a dialog procedure outside the ledger, read
-// from the disassembly; no marker).
+// The lobby dialog's procedure, read from the disassembly (wave 25a; in
+// the ledger since wave 25b).
+// gamemd 0x78AC10 WOL::Lobby_Proc(HWND, UINT, WPARAM, LPARAM) (?)
+// gamemd 0x78CA00 WOL::Lobby_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x78AC10)
 std::intptr_t WOL::Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
@@ -905,8 +907,9 @@ std::intptr_t WOL::Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wP
 	}
 }
 
-// The executable's 0x78EBC0 (a dialog procedure outside the ledger, read
-// from the disassembly; no marker).
+// The online options dialog's procedure, read from the disassembly (in
+// the ledger since wave 25b).
+// gamemd 0x78EBC0 WOL::Online_Options_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Online_Options_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
@@ -1037,8 +1040,9 @@ void WOL::Save_Options()
 	NetShare::SaveObserverMode(); // 0x5EE1B0
 }
 
-// The executable's 0x780A90 (outside the ledger, read from the
-// disassembly; no marker).
+// A user's tooltip text, read from the disassembly (in the ledger since
+// wave 25b).
+// gamemd 0x780A90 WOL::User_Tooltip_Text(TUser const *) (?)
 WideWstring WOL::User_Tooltip_Text(TUser const * user)
 {
 	Wstring key(user->name); // +0x24; 0x7B4630
@@ -1080,8 +1084,8 @@ WideWstring WOL::User_Tooltip_Text(TUser const * user)
 	return text;
 }
 
-// The executable's 0x781090 (outside the ledger, read from the
-// disassembly; no marker).
+// The user list's tooltip (in the ledger since wave 25b).
+// gamemd 0x781090 WOL::User_List_Tooltip(HWND, int) (?)
 WideWstring WOL::User_List_Tooltip(void * list, int item)
 {
 	if (item == -1) {
@@ -1095,8 +1099,8 @@ WideWstring WOL::User_List_Tooltip(void * list, int item)
 	return User_Tooltip_Text(&user);
 }
 
-// The executable's 0x780E30 (outside the ledger, read from the
-// disassembly; no marker).
+// The game list's tooltip (in the ledger since wave 25b).
+// gamemd 0x780E30 WOL::Game_List_Tooltip(HWND, int) (?)
 WideWstring WOL::Game_List_Tooltip(void * list, int item)
 {
 	if (item == -1) {

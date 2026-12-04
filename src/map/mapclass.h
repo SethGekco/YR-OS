@@ -620,6 +620,17 @@ public:
 	Point2D * GetVisibleCoordsFromCell(Point2D * result, Point2D const * cell) const;
 	CellStruct * GetVisibleCoordsFromCell(CellStruct * result, CellStruct const * cell) const;
 
+	// (?) GetCellFromVisibleCoords and GetVisibleCoordsFromCell without the
+	// visible area: the diamond coordinates relative to the map's own
+	// rectangle (only MapRect.Width is read). The CellStruct forms work in
+	// ints and cut the results to shorts; 0x5655C0 is the CellStruct form
+	// of GetCellFromVisibleCoords (VisibleRect added). Named by behavior.
+	Point2D * GetCellFromRectCoords(Point2D * result, Point2D const * coords) const;
+	Point2D * GetRectCoordsFromCell(Point2D * result, Point2D const * cell) const;
+	CellStruct * GetCellFromRectCoords(CellStruct * result, CellStruct const * coords) const;
+	CellStruct * GetCellFromVisibleCoords(CellStruct * result, CellStruct const * visible) const;
+	CellStruct * GetRectCoordsFromCell(CellStruct * result, CellStruct const * cell) const;
+
 	// (?) IsWithinUsableArea's test against `rect` (in VisibleRect's
 	// terms) instead of VisibleRect; with `checkLevel` the cell's level
 	// (one more on a slope near the top edge) is taken into account, the
@@ -633,6 +644,11 @@ public:
 	// (east 0 and 4, west 1 and 3, south 0 and 1, north 2 and 3). A
 	// fastcall without `this`. Named by behavior.
 	static bool IsCliffTile(int tile, int side);
+
+	// (?) Whether isometric tile `tile` is one of the 42 shore pieces
+	// (IsometricTileTypeClass::ShorePieces on). A fastcall without `this`
+	// (dead: no caller reaches it). Named by behavior.
+	static bool IsShoreTile(int tile);
 
 	// (?) Whether every cell of `rect` (X, Y, Width, Height in cells; off
 	// the map InvalidCell, which gets the position) is Water or Beach
@@ -767,6 +783,12 @@ public:
 	// of the moved centre. YRpp types the fourth parameter CellStruct; the
 	// executable reads only its low byte (outerRingsOnly, as in
 	// RevealArea2) and reuses the slot for a flag.
+	// (?) RevealArea1 with throughRadar set, for the seven arguments after
+	// two the wrapper takes and drops (`ret 0x24`, no caller). Named by
+	// behavior.
+	void RevealArea1_Through_Radar(int unused1, int unused2, CoordStruct const * coords, int radius,
+		HouseClass * house, bool outerRingsOnly, bool noUnshroud, bool fogOnly, bool heightCheck);
+
 	void RevealArea1(CoordStruct const * coords, int radius, HouseClass * house, bool outerRingsOnly,
 		bool noUnshroud, bool fogOnly, bool heightCheck, bool throughRadar);
 
@@ -1668,6 +1690,10 @@ public:
 	// it.
 	bool RemoveCrate(CellStruct const & cell);
 
+	// (?) 1, nothing else (dead: no caller reaches it; no `this`). Named
+	// by behavior.
+	static int Always_One();
+
 	// (?) Whether the overlay of `cell` (on the global map; InvalidCell's
 	// off it) is of type 74 to 101, or of type 205 to 232: the overlay
 	// index ranges the bridge builders (0x57F6A0, 0x57FBC0, 0x5800D0,
@@ -1692,6 +1718,12 @@ public:
 	// cell's level, a level of 0 or less making it 0. Answers LowestLevel.
 	// Named by behavior; DisplayClass (0x4ACE70) calls it.
 	int LowestCellLevel();
+
+	// (?) LowestLevel held to the smaller of itself and `level` (`level`
+	// on a tie), a result of 0 or less making it 0: LowestCellLevel's step
+	// for one cell. Named by behavior; a cell's level change (0x6B2F30)
+	// calls it with the cell's new level.
+	void Lower_Lowest_Level(int level);
 
 	// (?) The movement zone a group of two kinds of mover can share, by
 	// MovementAdjustArray: of the 13 zones (first to last), one that

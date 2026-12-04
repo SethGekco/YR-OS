@@ -11,7 +11,9 @@
 #include "wol/channellist.h"
 #include "wol/channelusers.h"
 #include "wol/lists.h"
+#include "wol/lobbyproc.h"
 
+#include <cstdint>
 #include <cstring>
 #include <ctime>
 
@@ -162,4 +164,43 @@ int WOL::Store_Nick(char const * nick, char const * password, bool mangle, int l
 		Chat->SetNickLocale(slot, locale); // +0xC8
 	}
 	return slot;
+}
+
+// The executable's out-of-line wait on the first `count` events (no
+// caller; the online code's loops wait in line): WaitForMultipleObjects
+// on Events, 100 ms at a time with a pump between, for `seconds`; the
+// event that came reset and its index answered, 0x12 after the time.
+// gamemd 0x7982D0 WOL::Wait_First_Events(int, unsigned) (?)
+unsigned WOL::Wait_First_Events(int seconds, unsigned count)
+{
+	int left = seconds * 1000;
+	unsigned result = Wait_Events(Events, count, 100); // 0x7E113C, any, 100 ms
+	while (result == 0x102) { // WAIT_TIMEOUT
+		left -= 100;
+		if (left <= 0) {
+			return 0x12;
+		}
+		Pump(); // 0x77F900
+		result = Wait_Events(Events, count, 100);
+	}
+	// ResetEvent (0x7E1178) on the word at Events + 4 * result, unchecked:
+	// WAIT_FAILED (0xFFFFFFFF) reads the word before Events
+	// (OptionsDisplayBuddies, 0xB73680) and an abandoned wait (0x80 + i)
+	// the words past them.
+	if (result < 18) {
+		Reset_Event(Events[result]);
+	} else if constexpr (Fixes::Enabled) {
+		// FIX WaitForEventIndexBound: the executable resets the word an
+		// out-of-range answer indexes as an event handle; this resets
+		// nothing.
+	} else {
+		// Modelling: the words outside Events are not handles here; the
+		// one before them is OptionsDisplayBuddies, whose value the
+		// executable hands to ResetEvent; any other is passed as null.
+		void * const word = result == 0xFFFFFFFFu
+			? reinterpret_cast<void *>(static_cast<std::intptr_t>(OptionsDisplayBuddies)) // 0xB73680
+			: nullptr;
+		Reset_Event(word);
+	}
+	return result;
 }

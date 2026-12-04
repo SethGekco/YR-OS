@@ -58,6 +58,16 @@ public:
 	// constructor above, which a missing owner also reaches.
 	explicit ParasiteClass(NoInit tag);
 
+	// (?) The tag of the bare loading constructor below.
+	struct BareNoInit {};
+
+	// (?) 0x629390, a loading constructor no caller in the executable
+	// reaches: AbstractClass's no-init constructor (0x4101C0, the vtables
+	// only), then both timers started now with no time on them; nothing
+	// else is written (the other fields keep the memory's bytes) and the
+	// parasite does not join Array. Named by behavior.
+	explicit ParasiteClass(BareNoInit tag);
+
 	// Slot 8 (+0x20): the grapple state is zeroed, a grapple animation is
 	// destroyed (UnInit, slot 62), a parasite whose animation had died
 	// leaves the animation notification list, and the parasite leaves
@@ -67,6 +77,17 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
+
+	// (?) 0x629530: the grapple state, frame and delay zeroed, a grapple
+	// animation destroyed (UnInit, slot 62) and cleared, and a parasite
+	// whose animation had died taken off the animation notification list
+	// (the destructor's first half, out of line). No caller in the
+	// executable. Named by behavior.
+	void Clear_Grapple();
+
+	// (?) 0x629710: the grapple animation's frame and delay zeroed. No
+	// caller in the executable. Named by behavior.
+	void Reset_Grapple_Frame();
 
 	// Slot 11 (+0x2C): 67, YRpp AbstractType::Parasite.
 	// gamemd 0x62AF60 ParasiteClass::WhatAmI() const

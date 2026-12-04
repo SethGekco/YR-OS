@@ -4,7 +4,7 @@
 
 #include "file/cdfileclass.h"
 #include "ini/iniclass.h"
-#include "pending/seams_wol.h"
+#include "lobby/lobby.h"
 #include "runtime/fixes.h"
 #include "session/playerprofile.h"
 #include "platform/window.h"
@@ -227,7 +227,7 @@ int WOL::Request_Server_List(unsigned skuBits)
 		}
 		unsigned const error = static_cast<unsigned>(ConnectError); // 0xB77DE8
 		if ((error >= 0x80040067u && error <= 0x8004006Au) || error == 0x8004006Cu || error == 0x8004006Du) {
-			Seam::NetShare_Message_Box(StringTable::LoadString("TXT_CANT_CONNECT", nullptr, WonlineFile, 0x5F45), 0,
+			NetShare::Message_Box(StringTable::LoadString("TXT_CANT_CONNECT", nullptr, WonlineFile, 0x5F45), 0,
 				&Service_Pump, false); // 0x84A5BC; 0x5E2CD0; 0x77D710
 			answer = 1;
 			break;
@@ -251,10 +251,10 @@ bool WOL::Show_Login_Error()
 	unsigned const result = static_cast<unsigned>(LoginResult); // 0xB77DF8
 	if (result != 0x80040077u && result != 0x80040078u && result != 0x80040072u && result != 0x80040074u
 		&& result != 0x80040075u && result != 0x80040076u) {
-		Seam::NetShare_Message_Box(ErrorText, 0, &Service_Pump, false); // 0xB77AD0; 0x5E2CD0
+		NetShare::Message_Box(ErrorText, 0, &Service_Pump, false); // 0xB77AD0; 0x5E2CD0
 		return false;
 	}
-	if (Seam::NetShare_Message_Box(ErrorText, 4, &Service_Pump, false) != 6) {
+	if (NetShare::Message_Box(ErrorText, 4, &Service_Pump, false) != 6) {
 		return true;
 	}
 	// The buffer is not cleared: when LoginResult changed to another code

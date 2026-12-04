@@ -22,6 +22,8 @@
 #include "session/sessionclass.h"
 #include "text/convert.h"
 #include "text/stringtable.h"
+#include "text/strtrim.h"
+#include "ui/dialogshims.h"
 #include "ui/combodata.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/netshare.h"
@@ -45,7 +47,6 @@
 #include "rules/inicrc.h"
 #include "runtime/bufferstraw.h"
 #include "runtime/crtrand.h"
-#include "runtime/pending.h"
 #include "runtime/randomizer.h"
 #include "ui/titlepicture.h"
 
@@ -1523,18 +1524,396 @@ bool Random_Map_Chosen()
 
 } // namespace
 
+// gamemd 0x5B4B10 ModemGuest::Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
 std::intptr_t ModemGuest::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x5B4B10, dialog, message, wParam, lParam);
+	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return handled;
+	}
+	// The dialog's object (window long 8), read for every message and
+	// never checked for null.
+	ModemGuest * const self = reinterpret_cast<ModemGuest *>(Platform::Get_Window_Long(dialog, 8)); // GetWindowLongA 0x7E1474
+	SessionClass & session = SessionClass::Instance;
+	if (message == 2) { // WM_DESTROY: the lobby's preview deleted (~PreviewClass 0x6406F0, then delete)
+		if (ModemLobby::Preview != nullptr) { // 0xAC1154
+			delete ModemLobby::Preview;
+			ModemLobby::Preview = nullptr;
+		}
+		return 0;
+	}
+	if (message == 0xF) { // WM_PAINT
+		if (ModemLobby::Preview != nullptr) {
+			ModemLobby::Preview->DrawStartPoints(dialog); // 0x640710
+		}
+		Platform::Validate_Rect(dialog, nullptr); // 0x7E1478
+		return 0;
+	}
+	if (message != 0x111) { // WM_COMMAND
+		return 0;
+	}
+	int const id = static_cast<int>(wParam & 0xFFFF);
+	unsigned const code = static_cast<unsigned>(wParam >> 16);
+	switch (id) {
+	case 1: { // OK: the button disabled and the options accepted (0x74, acknowledged)
+		if (code != 0) {
+			return 0;
+		}
+		if (void * const button = Platform::Get_Dialog_Item(self->Window, 1)) { // 0x7E14A8
+			Platform::Enable_Window(button, 0); // 0x7E14A0
+		}
+		ModemPacketType packet = ModemPacketType{}; // 0xFA bytes cleared (rep stos)
+		packet.Command = 0x74;
+		NullModemClass::Instance.Send_Message(&packet, sizeof(packet), 1); // 0xA8EA70; 0x5F1BF0
+		return 0;
+	}
+	case 2: // cancel: the dialog read, Result 2
+		if (code != 0) {
+			return 0;
+		}
+		self->ReadDialog(); // 0x5B56F0
+		self->Result = 2;   // +0x04
+		return 0;
+	case 0x405: // the colour combo (CBN_SELCHANGE)
+		if (code == 1) {
+			self->Read_Color(); // 0x5B59B0
+		}
+		return 0;
+	case 0x540: { // the chat box (0x501: the line entered)
+		if (code != 0x501) {
+			return 0;
+		}
+		void * const edit = Platform::Get_Dialog_Item(self->Window, 0x540);
+		if (edit == nullptr) {
+			return 0;
+		}
+		// The procedure's frame from the packet (esp+0x3C) to the line
+		// (esp+0x138, 0x100 characters): the copy of the line into the
+		// packet at +0x19 runs on into the line itself when it is longer
+		// than the packet holds, as on the executable's stack.
+		alignas(4) unsigned char frame[0xFC + 0x200] = {};
+		unsigned char * const packetBytes = frame;
+		WideChar * const text = reinterpret_cast<WideChar *>(frame + 0xFC);
+		Platform::Send_Message(edit, 0x4B3, 0x100, reinterpret_cast<std::intptr_t>(text));
+		Platform::Send_Message(edit, 0x4B2, 0, reinterpret_cast<std::intptr_t>(u"")); // 0x887734, the empty text
+		if (text[0] == 0 || text[0] == 0xD) { // wcslen 0x7CA405; a lone carriage return
+			return 0;
+		}
+		wcstrim(text); // 0x727D60 (its answer, the text, is tested for null)
+		ModemPacketType packet = ModemPacketType{}; // 0xFA bytes cleared (rep stos)
+		packet.Command = 0x68;
+		Put_Handle(packet.Name); // strcpy of the Handle (0xA8B380)
+		packet.Stamp = static_cast<unsigned char>(session.PlayerColor); // +0x18; 0xA8B394
+		std::memcpy(packetBytes, &packet, sizeof(packet));
+		if constexpr (Fixes::Enabled) {
+			// FIX ModemGuestChatOverlap: the executable copies the whole
+			// line (wcscpy 0x7CA489) into the 0xFA-byte packet at +0x19, a
+			// longer line running on into the line's own buffer behind the
+			// packet; this copies what the packet holds and leaves the line
+			// as typed.
+			std::size_t const units = (0xFA - 0x19) / 2;
+			std::size_t n = 0;
+			for (; n + 1 < units && text[n] != 0; ++n) {
+				std::memcpy(packetBytes + 0x19 + 2 * n, &text[n], 2);
+			}
+			WideChar const end = 0;
+			std::memcpy(packetBytes + 0x19 + 2 * n, &end, 2);
+		} else {
+			// wcscpy forward, unit by unit, within the frame.
+			unsigned char * to = packetBytes + 0x19;
+			unsigned char const * from = frame + 0xFC;
+			for (;;) {
+				WideChar unit;
+				std::memcpy(&unit, from, 2);
+				std::memmove(to, &unit, 2);
+				to += 2;
+				from += 2;
+				if (unit == 0) {
+					break;
+				}
+			}
+		}
+		NullModemClass & modem = NullModemClass::Instance;
+		modem.Send_Message(packetBytes, 0xFA, 1); // 0x5F1BF0
+		modem.Service(); // 0x5F1C60
+		WideChar const * const name = CharToWideRing(session.Handle); // 0x735120
+		self->Show_Chat(name, session.PlayerColor, text); // 0x5B6EB0
+		return 0;
+	}
+	case 0x5C1: { // the name box (0x501 entered, 0x300 EN_CHANGE)
+		if (code != 0x501 && code != 0x300) {
+			return 0;
+		}
+		void * const box = Platform::Get_Dialog_Item(self->Window, 0x5C1);
+		if (box == nullptr) {
+			return 0;
+		}
+		WideChar name[0x16];
+		Platform::Send_Message(box, 0x4B3, 0x15, reinterpret_cast<std::intptr_t>(name));
+		wcstrim(name); // 0x727D60
+		if (code != 0x300) {
+			Platform::Send_Message(box, 0x4B2, 0, reinterpret_cast<std::intptr_t>(name));
+		}
+		if constexpr (Fixes::Enabled) {
+			// FIX ModemGuestHandleBound: the executable narrows the name
+			// with no limit (-1) into the 20-byte Handle; the box takes 19
+			// characters (InitDialog), and this narrows at most 19.
+			WideToCharString(session.Handle, name, 0x13); // 0xA8B380; 0x735090
+		} else {
+			WideToCharString(session.Handle, name, -1); // 0xA8B380; 0x735090
+		}
+		self->OptionsChanged = true;  // +0x09
+		self->SettingsChanged = true; // +0x08
+		return 0;
+	}
+	case 0x667: { // the side combo (CBN_SELCHANGE): Read_Side in line
+		if (code != 1) {
+			return 0;
+		}
+		void * const combo = Platform::Get_Dialog_Item(self->Window, 0x667);
+		if (combo == nullptr) {
+			return 0;
+		}
+		std::intptr_t const selected = Platform::Send_Message(combo, 0x147, 0, 0); // CB_GETCURSEL
+		if (selected == -1) {
+			return 0;
+		}
+		session.idxSide = static_cast<int>(Platform::Send_Message(combo, 0x150, static_cast<std::uintptr_t>(selected), 0)); // CB_GETITEMDATA; 0xA8B3AC
+		self->OptionsChanged = true;
+		self->SettingsChanged = true;
+		return 0;
+	}
+	default:
+		return 0;
+	}
 }
 
+namespace {
+
+// A check box of the host's dialog (when it has it) read into `option`;
+// the options-changed flag set.
+void Host_Box(ModemHost * self, int id, bool & option)
+{
+	void * const box = Platform::Get_Dialog_Item(self->Window, id); // 0x7E14A8
+	if (box == nullptr) {
+		return;
+	}
+	option = Checked(box); // BM_GETCHECK
+	self->OptionsChanged = true; // +0x09
+}
+
+} // namespace
+
+// gamemd 0x5B7970 ModemHost::Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
+// gamemd 0x5B7B30 ModemHost::Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (no function starts there: inside the one above, mid-instruction)
 std::intptr_t ModemHost::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x5B7970, dialog, message, wParam, lParam);
+	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return handled;
+	}
+	// The dialog's object (window long 8), read for every message and
+	// never checked for null.
+	ModemHost * const self = reinterpret_cast<ModemHost *>(Platform::Get_Window_Long(dialog, 8)); // GetWindowLongA 0x7E1474
+	SessionClass & session = SessionClass::Instance;
+	GameOptionsType & config = session.Config;
+	if (message == 0x114 || message == 0x115) { // WM_HSCROLL, WM_VSCROLL: a trackbar moved (lParam)
+		void * const bar = reinterpret_cast<void *>(lParam);
+		if (Platform::Get_Dialog_Item(dialog, 0x669) == bar) {
+			// Read_Unit_Count in line.
+			if (void * const units = Platform::Get_Dialog_Item(self->Window, 0x669)) {
+				config.UnitCount = Position(units); // TBM_GETPOS; 0xA8B270
+				self->OptionsChanged = true;
+			}
+		} else if (Platform::Get_Dialog_Item(dialog, 0x550) == bar) {
+			self->Read_Tech_Level(); // 0x5B9680
+		} else if (Platform::Get_Dialog_Item(dialog, 0x402) == bar) {
+			self->Read_Money(); // 0x5B96B0
+		} else if (Platform::Get_Dialog_Item(dialog, 0x552) == bar) {
+			self->Read_AI_Players(); // 0x5B96E0
+		} else if (Platform::Get_Dialog_Item(dialog, 0x553) == bar) {
+			self->Read_AI_Difficulty(); // 0x5B9750
+		} else if (Platform::Get_Dialog_Item(dialog, 0x529) == bar) {
+			self->Read_Game_Speed(); // 0x5B9710
+		}
+		return 0;
+	}
+	if (message == 2) { // WM_DESTROY: the lobby's preview deleted (its deleting destructor 0x5BB560)
+		if (ModemLobby::Preview != nullptr) { // 0xAC1154
+			delete ModemLobby::Preview;
+			ModemLobby::Preview = nullptr;
+		}
+		return 0;
+	}
+	if (message == 0xF) { // WM_PAINT
+		if (ModemLobby::Preview != nullptr) {
+			ModemLobby::Preview->DrawStartPoints(dialog); // 0x640710
+		}
+		Platform::Validate_Rect(dialog, nullptr); // 0x7E1478
+		return 0;
+	}
+	if (message != 0x111) { // WM_COMMAND
+		return 0;
+	}
+	int const id = static_cast<int>(wParam & 0xFFFF);
+	unsigned const code = static_cast<unsigned>(wParam >> 16);
+	// The ids from 0x5AA on through a byte table (0x5B81F8) into a jump
+	// table (0x5B81D4); the check boxes take any notification.
+	switch (id) {
+	case 1: // OK: a dialog that reads sends the options and starts
+		if (code == 0 && self->ReadDialog()) { // 0x5B8CE0
+			self->Send_Options(); // 0x5BA660
+			self->Result = 1;     // +0x04
+		}
+		return 0;
+	case 2: // cancel: the dialog read (its answer dropped), Result 2
+		if (code == 0) {
+			self->ReadDialog();
+			self->Result = 2;
+		}
+		return 0;
+	case 0x405: { // the colour combo (CBN_SELCHANGE): Read_Color in line
+		if (code != 1) {
+			return 0;
+		}
+		void * const combo = Platform::Get_Dialog_Item(self->Window, 0x405);
+		if (combo == nullptr) {
+			return 0;
+		}
+		std::intptr_t const color = Platform::Send_Message(combo, 0x147, 0, 0); // CB_GETCURSEL
+		if (color == -1) {
+			return 0;
+		}
+		session.PlayerColor = static_cast<int>(color); // 0xA8B394
+		self->OptionsChanged = true;
+		self->SettingsChanged = true;
+		// 0x8316A8 for 0..7, else the word at 0x7EEF44.
+		Platform::Send_Message(combo, 0x498, 0, Color_Value(static_cast<int>(color)));
+		return 0;
+	}
+	case 0x540: { // the chat box (0x501: the line entered)
+		if (code != 0x501) {
+			return 0;
+		}
+		WideChar text[0x100] = {}; // cleared first (rep stos 0x80 words)
+		void * const edit = Platform::Get_Dialog_Item(self->Window, 0x540);
+		if (edit == nullptr) {
+			return 0;
+		}
+		Platform::Send_Message(edit, 0x4B3, 0x100, reinterpret_cast<std::intptr_t>(text));
+		Platform::Send_Message(edit, 0x4B2, 0, reinterpret_cast<std::intptr_t>(u"")); // 0x887734, the empty text
+		if (text[0] == 0 || text[0] == 0xD) { // wcslen 0x7CA405; a lone carriage return
+			return 0;
+		}
+		wcstrim(text); // 0x727D60
+		self->Send_Chat(text); // 0x5BA970
+		return 0;
+	}
+	case 0x54C:
+		Host_Box(self, 0x54C, config.Crates); // 0xA8B261
+		return 0;
+	case 0x54D:
+		Host_Box(self, 0x54D, config.FogOfWar); // 0xA8B31F
+		return 0;
+	case 0x54E: { // short game: it needs bases, so the bases box is checked too
+		void * const box = Platform::Get_Dialog_Item(self->Window, 0x54E);
+		if (box == nullptr) {
+			return 0;
+		}
+		config.ShortGame = Checked(box); // 0xA8B262
+		self->OptionsChanged = true;
+		if (config.ShortGame && Platform::Get_Dialog_Item(self->Window, 0x66A) != nullptr) {
+			config.Bases = true; // 0xA8B258
+			Platform::Send_Dialog_Item_Message(self->Window, 0x66A, 0xF1, 1, 0); // BM_SETCHECK; 0x7E1490
+		}
+		return 0;
+	}
+	case 0x551:
+		Host_Box(self, 0x551, config.MultiEngineer); // 0xA8B26C
+		return 0;
+	case 0x596:
+		Host_Box(self, 0x596, config.HarvesterTruce); // 0xA8B31D
+		return 0;
+	case 0x5AA: // the map button: the map list
+		if (code == 0) {
+			self->Select_Map(); // 0x5B9A60
+		}
+		return 0;
+	case 0x5C1: { // the name box (0x501 entered, 0x300 EN_CHANGE)
+		if (code != 0x501 && code != 0x300) {
+			return 0;
+		}
+		void * const box = Platform::Get_Dialog_Item(self->Window, 0x5C1);
+		if (box == nullptr) {
+			return 0;
+		}
+		WideChar name[0x14];
+		Platform::Send_Message(box, 0x4B3, 0x14, reinterpret_cast<std::intptr_t>(name));
+		wcstrim(name); // 0x727D60
+		if (code != 0x300) {
+			Platform::Send_Message(box, 0x4B2, 0, reinterpret_cast<std::intptr_t>(name));
+		}
+		// Narrowed through the ring (0x7350C0) and copied in line (strcpy)
+		// into the 20-byte Handle: the box gives at most 19 characters.
+		char const * const narrow = WideToCharRing(name);
+		std::strcpy(session.Handle, narrow); // 0xA8B380
+		self->OptionsChanged = true;
+		self->SettingsChanged = true;
+		return 0;
+	}
+	case 0x624:
+		Host_Box(self, 0x624, config.BridgeDestruction); // 0xA8B260
+		return 0;
+	case 0x667: { // the side combo (CBN_SELCHANGE): an item without data is ignored
+		if (code != 1) {
+			return 0;
+		}
+		void * const combo = Platform::Get_Dialog_Item(self->Window, 0x667);
+		if (combo == nullptr) {
+			return 0;
+		}
+		std::intptr_t const selected = Platform::Send_Message(combo, 0x147, 0, 0); // CB_GETCURSEL
+		if (selected == -1) {
+			return 0;
+		}
+		std::intptr_t const side = Platform::Send_Message(combo, 0x150, static_cast<std::uintptr_t>(selected), 0); // CB_GETITEMDATA
+		if (side == -1) {
+			return 0;
+		}
+		session.idxSide = static_cast<int>(side); // 0xA8B3AC
+		self->OptionsChanged = true;
+		self->SettingsChanged = true;
+		return 0;
+	}
+	case 0x66A: { // bases: without them no short game, so that box is cleared
+		void * const box = Platform::Get_Dialog_Item(self->Window, 0x66A);
+		if (box == nullptr) {
+			return 0;
+		}
+		config.Bases = Checked(box); // 0xA8B258
+		if (!config.Bases && Platform::Get_Dialog_Item(self->Window, 0x54E) != nullptr) {
+			config.ShortGame = false; // 0xA8B262
+			Platform::Send_Dialog_Item_Message(self->Window, 0x54E, 0xF1, 0, 0); // BM_SETCHECK
+		}
+		self->OptionsChanged = true;
+		return 0;
+	}
+	case 0x66B:
+		Host_Box(self, 0x66B, config.MCVRedeploy); // 0xA8B320
+		return 0;
+	case 0x69A:
+		Host_Box(self, 0x69A, config.SWAllowed); // 0xA8B263
+		return 0;
+	case 0x69D:
+		// Quirk kept: the build-off-ally box goes into ShortGame (0xA8B262),
+		// as Read_Short_Game_Box does.
+		Host_Box(self, 0x69D, config.ShortGame);
+		return 0;
+	default:
+		return 0;
+	}
 }
 
-// The executable's 0x5BB260 (not in the ledger, no marker; the map list's
-// idle work, 0x5E66F0, ends in it for a modem game).
+// The map list's idle work (0x5E66F0) ends in it for a modem game.
+// gamemd 0x5BB260 ModemHost::Lobby_Service() (?)
 bool ModemHost::Lobby_Service()
 {
 	if (Active != nullptr) { // 0xABF10C

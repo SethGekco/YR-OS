@@ -20,6 +20,10 @@ public:
 	// Anything but inactive.
 	static bool Active();
 
+	// (?) 0x53B3F0: an empty function (a lone `ret`, no caller, between
+	// Fire and Active). Named by behavior.
+	static void Empty();
+
 	// Fires at `coords` for `owner` when the rules name both dominator
 	// animations: DominatorFirstAnim 750 leptons above the cell's centre,
 	// status 1 and the light.

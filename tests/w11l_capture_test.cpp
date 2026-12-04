@@ -1,6 +1,7 @@
 // Mind control (wave 11b, lower range).
 // VERIFIES 0x471890 (CaptureManagerClass::CaptureManagerClass)
 // VERIFIES 0x4729C0 (CaptureManagerClass::~CaptureManagerClass)
+// VERIFIES 0x4719A0 (CaptureManagerClass::~CaptureManagerClass, the plain destructor: the same body)
 // VERIFIES 0x472140 (CaptureManagerClass::FreeAll)
 // VERIFIES 0x471FF0 (CaptureManagerClass::FreeUnit)
 // VERIFIES 0x471F90 (CaptureManagerClass::ForgetUnit (?))

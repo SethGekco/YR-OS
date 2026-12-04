@@ -132,6 +132,17 @@ public:
 	// forgotten.
 	void ClearDisguise() override;
 
+	// (?) 0x746630, no caller: a disguise as `type` (null: nothing):
+	// Disguise the type, no house, Disguised set from the current frame
+	// (DisguiseCreationFrame), then the radar pixel refreshed (slot 295).
+	// Named by behavior.
+	void DisguiseAsType(ObjectTypeClass * type);
+
+	// (?) 0x7438B0, no caller: what the load is worth, Tiberium's total
+	// value (as a float) times the owner's income multiplier, chopped.
+	// Named by behavior.
+	int GetLoadValue() const;
+
 	// Slot 223 (+0x37C): a unit in its death sequence (DeathFrameCounter
 	// not -1) counts as under EMP; else TechnoClass's answer.
 	bool IsUnderEMP() const override;

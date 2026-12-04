@@ -149,8 +149,8 @@ bool SerialSettingsDialog::Run(SerialSettingsType * settings)
 	return Result == 1;
 }
 
-// The dialog's procedure (0x695760, about 0x460 bytes; not in the ledger,
-// no marker; read from the disassembly).
+// gamemd 0x695760 SerialSettingsDialog::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
+// Read from the disassembly; its jump table (0x695B9C) follows it.
 std::intptr_t SerialSettingsDialog::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const standard = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
@@ -222,7 +222,7 @@ std::intptr_t SerialSettingsDialog::Dialog_Proc(void * dialog, unsigned message,
 			return 0;
 		}
 		Send_Text(control, 0x4BD, static_cast<std::uintptr_t>(selection), self->Text); // +0x08
-		Show_Custom_Edit(Platform::Get_Dialog_Item(self->Window, id == 0x657 ? 0x65F : 0x65A), self->Text);
+		::Show_Custom_Edit(Platform::Get_Dialog_Item(self->Window, id == 0x657 ? 0x65F : 0x65A), self->Text);
 		return 0;
 	}
 
@@ -631,6 +631,30 @@ void SerialSettingsDialog::Set_Dial_Buttons()
 	}
 }
 
+// gamemd 0x696590 SerialSettingsDialog::Fill_Call_Waiting() (?)
+void SerialSettingsDialog::Fill_Call_Waiting()
+{
+	void * const combo = Platform::Get_Dialog_Item(Window, 0x659); // 0x7E14A8
+	if (combo == nullptr) {
+		return;
+	}
+	Send(combo, 0x14B, 0, 0); // CB_RESETCONTENT
+	SessionClass & session = SessionClass::Instance;
+	for (int i = 0; i < 4; ++i) {
+		// The four texts read unchecked (0xA8DB68, read again each round).
+		std::intptr_t const item = Send_Text(combo, 0x4C2, 0, session.WaitTexts.Items[i]);
+		Send(combo, 0x151, static_cast<std::uintptr_t>(item), i); // CB_SETITEMDATA
+	}
+	int const selection = ComboData::Find(combo, -1, Settings.CallWaitStringIndex); // 0x776E10; +0x9C
+	Send(combo, 0x14E, static_cast<std::uintptr_t>(selection), 0); // CB_SETCURSEL
+}
+
+// gamemd 0x696740 SerialSettingsDialog::Show_Custom_Edit(int) (?)
+void SerialSettingsDialog::Show_Custom_Edit(int id)
+{
+	::Show_Custom_Edit(Platform::Get_Dialog_Item(Window, id), Text); // 0x7E14A8; +0x08
+}
+
 // gamemd 0x6969C0 SerialSettingsDialog::Set_Custom_Item(int, int, char const *) (?)
 void SerialSettingsDialog::Set_Custom_Item(int id, int data, char const * text)
 {
@@ -718,6 +742,23 @@ void SerialSettingsDialog::Custom_Port_Edited()
 		return;
 	}
 	Send(combo, 0x14E, static_cast<std::uintptr_t>(ComboData::Find(combo, -1, data)), 0); // 0x776E10; CB_SETCURSEL
+}
+
+// gamemd 0x696950 SerialSettingsDialog::Custom_Wait_Edited() (?)
+void SerialSettingsDialog::Custom_Wait_Edited()
+{
+	void * const edit = Platform::Get_Dialog_Item(Window, 0x65A); // 0x7E14A8
+	if (edit == nullptr) {
+		return;
+	}
+	Platform::Show_Window(edit, 0);   // SW_HIDE; 0x7E1498
+	Platform::Enable_Window(edit, 0); // 0x7E14A0
+	char * const text = Text;         // +0x08
+	Send_Text(edit, 0x4B5, 0x10, text);
+	text[0xF] = '\0'; // +0x17
+	strtrim(text);    // 0x727CF0
+	Upper_Case(text); // _strupr 0x7DCFC4
+	Set_Custom_Item(0x659, 3, text); // 0x6969C0
 }
 
 // gamemd 0x696AE0 SerialSettingsDialog::Add_Init_String() (?)

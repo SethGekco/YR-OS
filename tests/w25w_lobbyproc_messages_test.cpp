@@ -1,5 +1,5 @@
-// The chat lobby dialog's procedure (WOL::Lobby_Proc, 0x78AC10, outside
-// the ledger, so no VERIFIES; wave 25a, fork A) apart from its commands,
+// The chat lobby dialog's procedure (WOL::Lobby_Proc, 0x78AC10, in the
+// ledger since wave 25b; wave 25a, fork A) apart from its commands,
 // and what only it reaches, on the stage of tests/w25w_lobbyproc_stage.h:
 // WM_DESTROY (the timers 0 and 0x55D stopped, the observer mode written),
 // WM_SETFOCUS (the chat box), WM_PAINT (validated), WM_ERASEBKGND and
@@ -20,6 +20,12 @@
 // the lobby music box, the sound controls, 0x4ED, WM_PAINT, WM_DRAWITEM,
 // WM_DESTROY (Game::IsActive set). Save_Options (0x77DFD0). Expected
 // values by hand from the disassembly (/tmp/w25w_a_lobby.asm).
+// VERIFIES 0x78AC10
+// VERIFIES 0x78CA00
+// VERIFIES 0x78EBC0
+// VERIFIES 0x780A90
+// VERIFIES 0x781090
+// VERIFIES 0x780E30
 #include "w25w_lobbyproc_stage.h"
 #include "ini/cciniclass.h"
 #include "platform/wintimer.h"

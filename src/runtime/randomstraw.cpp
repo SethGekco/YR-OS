@@ -12,6 +12,7 @@ std::uint32_t const MixAdd[4] = {0x4B0F3B58u, 0xE874F0C3u, 0x6955C5A6u, 0x55A7CA
 } // namespace
 
 // gamemd 0x4E7D10 RandomStraw::CryptRandom initializer (?)
+// gamemd 0x4E7D30 RandomStraw::CryptRandom exit routine (?)
 RandomStraw RandomStraw::CryptRandom; // 0xA8E7B0
 
 // gamemd 0x65C890 HashRandom::HashRandom(unsigned, unsigned) (?)
@@ -42,6 +43,31 @@ unsigned HashRandom::Next()
 	return right;
 }
 
+// gamemd 0x65C910 HashRandom::Ranged(int, int) (?)
+int HashRandom::Ranged(int minval, int maxval)
+{
+	if (minval == maxval) {
+		return minval;
+	}
+	int low = minval;
+	int high = maxval;
+	if (maxval < minval) {
+		low = maxval;
+		high = minval;
+	}
+	std::uint32_t const magnitude = static_cast<std::uint32_t>(high) - static_cast<std::uint32_t>(low);
+	int bit = 31;
+	while ((magnitude & (1u << bit)) == 0 && bit > 0) {
+		--bit;
+	}
+	std::uint32_t const mask = ~(~0u << ((bit + 1) & 31)); // shl takes the count mod 32
+	std::uint32_t pick = magnitude + 1u;
+	while (static_cast<std::int32_t>(magnitude) < static_cast<std::int32_t>(pick)) { // signed
+		pick = Next() & mask;
+	}
+	return static_cast<int>(pick + static_cast<std::uint32_t>(low));
+}
+
 // gamemd 0x6616B0 RandomStraw::RandomStraw()
 RandomStraw::RandomStraw()
 {
@@ -56,6 +82,7 @@ RandomStraw::RandomStraw()
 	}
 }
 
+// gamemd 0x661700 RandomStraw::~RandomStraw()
 // gamemd 0x661C70 RandomStraw::~RandomStraw() (deleting)
 RandomStraw::~RandomStraw()
 {

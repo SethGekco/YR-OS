@@ -34,6 +34,24 @@ PKey::PKey(void const * exponent, void const * modulus)
 	BitPrecision = XMP::SignificantBits(number, 0x40) - 1; // 0x5C6960; +0x200
 }
 
+// gamemd 0x631FC0 PKey::EncodeModulus(void *) const (?)
+int PKey::EncodeModulus(void * buffer) const
+{
+	if (buffer == nullptr) {
+		return 0;
+	}
+	return XMP::EncodeInteger(static_cast<unsigned char *>(buffer), reinterpret_cast<unsigned int const *>(Modulus), 0x40); // 0x5C62B0
+}
+
+// gamemd 0x631FE0 PKey::EncodeExponent(void *) const (?)
+int PKey::EncodeExponent(void * buffer) const
+{
+	if (buffer == nullptr) {
+		return 0;
+	}
+	return XMP::EncodeInteger(static_cast<unsigned char *>(buffer), reinterpret_cast<unsigned int const *>(Exponent), 0x40); // +0x100
+}
+
 // gamemd 0x632030 PKey::DecodeExponent(void const *) (?)
 void PKey::DecodeExponent(void const * der)
 {

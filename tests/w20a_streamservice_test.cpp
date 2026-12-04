@@ -7,6 +7,7 @@
 // nothing is left to read, at the end of its file (2) or on an error (0).
 // The shutdown's order is traced through the drivers' calls.
 // VERIFIES 0x407550
+// VERIFIES 0x407680
 // VERIFIES 0x407780
 // VERIFIES 0x406D40
 #include "audio/audiobuffer.h"

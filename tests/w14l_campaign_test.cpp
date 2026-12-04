@@ -2,6 +2,7 @@
 // VERIFIES 0x46D000
 // VERIFIES 0x46D050
 // VERIFIES 0x46D090
+// VERIFIES 0x46CC10 (CampaignClass::~CampaignClass, the plain destructor: the same body)
 // CampaignClass's checksum, Load, Save and destructor (wave 14b, lower
 // range).
 //

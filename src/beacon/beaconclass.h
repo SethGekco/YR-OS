@@ -27,6 +27,20 @@ public:
 	// Up to 127 characters of `text` (null: an empty text).
 	void SetText(WideChar const * text);
 
+	// (?) A bare `ret 0x1C`: seven words of arguments, nothing done. No
+	// caller in the executable; the arguments' meaning is not known.
+	void Ignore7(int, int, int, int, int, int, int);
+
+	// (?) Flag2 (selected) set from bit 0 of `selected`, the other bits
+	// kept. No caller in the executable.
+	void SetSelected(bool selected);
+
+	// (?) A bare `ret`. No caller in the executable.
+	void Nothing();
+
+	// (?) HasHouse cleared. No caller in the executable.
+	void ClearHasHouse();
+
 	// Whether the player at this computer sees the beacon: it has a house,
 	// the two are allied both ways and that house is not defeated.
 	bool VisibleToPlayer() const;

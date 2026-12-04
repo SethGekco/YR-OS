@@ -593,6 +593,54 @@ public:
 	// the level height). Named by behavior.
 	int GetElevationReachBonus(AbstractClass * target) const;
 
+	// The small members between the functions no caller reaches (wave
+	// 25b, techno/technogaps.cpp), mostly the out-of-line copies of tests
+	// the bigger members inline. Named by behavior.
+	// (?) 0x6F6F40: the sight bonus of a height, ten per
+	// LeptonsPerSightIncrease leptons of `coords`' Z (the division toward
+	// zero first). ECX is not read.
+	static int GetHeightSightBonus(CoordStruct const & coords);
+	// (?) 0x705D30: whether a planning token with nodes is attached.
+	bool HasPlanningNodes() const;
+	// (?) 0x707750: the line a sinking object is clipped at: the view's
+	// top (TacticalClass's TacticalPos.Y) plus `y` plus `offset`, less 10,
+	// as a short; facings 0 and 6 of eight (north, west) raise it by 8,
+	// facing 7 by 12.
+	void SetSinkClipLine(int offset, short y);
+	// (?) 0x709460 and 0x709800: whether `mission` lets the object look
+	// for a target: neither Guard, Sticky nor Capture, and neither Guard
+	// nor Sticky. ECX is not read.
+	static bool IsScanMission(Mission mission);
+	static bool IsScanMission2(Mission mission);
+	// (?) 0x7094E0: whether the mission is Move, Harvest or Guard (those
+	// that scan when the targeting timer runs out, Update's test).
+	bool IsInScanningMission() const;
+	// (?) 0x709500: whether the mission is one that does not fight
+	// (Update's test: Sleep, Enter, Stop, Ambush, Unload, Construction,
+	// Selling, Repair, Missile, Harmless, Wait, Open).
+	bool IsInPeacefulMission() const;
+	// (?) 0x70DD00: whether CurrentTurretNumber changed since the last
+	// call (the word at +0x128 keeps it).
+	bool TurretNumberChanged();
+	// (?) 0x70DE20: GattlingValue grows by `amount`.
+	void IncreaseGattlingValue(int amount);
+	// (?) 0x70E260: whether the turret's weapon (slot 253) has a type.
+	bool HasTurretWeapon();
+	// (?) 0x70F740: the targeting timer runs `frames` from now.
+	void StartTargetingTimer(int frames);
+	// (?) 0x70F890: berserk for `frames`: the duration set; one not yet
+	// berserk becomes so, leaves its team, drops its target and hunts
+	// (ReceiveDamage's psionic branch, inlined there).
+	void GoBerzerk(int frames);
+	// (?) 0x70FE40: DrainingMe set.
+	void SetDrainer(TechnoClass * drainer);
+	// (?) 0x70FED0: whether the type is Drainable.
+	bool IsDrainable() const;
+	// (?) 0x710590: the shortest range of the passengers' turret weapons
+	// (0x7FFFFFFF without one), walking the passengers while they are foot
+	// objects.
+	int GetPassengersMinRange();
+
 	// A free place for this techno near `near` (near itself when null):
 	// MapClass::NearByLocation from the cell under the object's
 	// coordinates (each lepton coordinate divided by 256 toward zero), for

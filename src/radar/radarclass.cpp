@@ -1167,6 +1167,7 @@ void RadarClass::ListButtons(bool on)
 }
 
 // gamemd 0x652870 RTacticalClass::Instance initializer (?)
+// gamemd 0x6528A0 RTacticalClass::Instance exit routine (?)
 RTacticalClass RTacticalClass::Instance; // 0xB04A10
 
 RTacticalClass::RTacticalClass()
@@ -1603,6 +1604,13 @@ void RadarClass::Draw(bool full)
 		Drawing::Union(&unknown_rect_120C, unknown_rect_120C, button);
 		SidebarClass::ActiveStripChanged = true;
 	}
+}
+
+// gamemd 0x653750 RadarClass::DoNothing(int, int) (?)
+void RadarClass::DoNothing(int first, int second)
+{
+	(void)first;
+	(void)second;
 }
 
 #include "audio/audiostream.h"

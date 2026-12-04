@@ -9,6 +9,7 @@
 // VERIFIES 0x45E580
 // VERIFIES 0x465DC0
 // VERIFIES 0x41CFE0
+// VERIFIES 0x41CA20
 #include "aircrafttype/aircrafttypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "infantrytype/infantrytypeclass.h"

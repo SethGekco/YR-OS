@@ -16,6 +16,7 @@
 // VERIFIES 0x75F330
 // VERIFIES 0x760F50
 // VERIFIES 0x7610A0
+// VERIFIES 0x7610D0
 #include "w12n_common.h"
 
 #include "game/initialvalues.h"
@@ -301,6 +302,15 @@ void TestUpdate()
 	wave.MatrixScale2 = 0.0;
 	wave.UpdateMagnetron();
 	Check("UpdateMagnetron: out of frames, gone", steps == "xx");
+
+	// The lasers' own copy (wave 25b), whatever the kind.
+	wave.LaserEC = 38;
+	wave.WaveEC = 3;
+	steps.clear();
+	wave.UpdateLaser();
+	Check("UpdateLaser: 6 off, still 32", steps.empty() && wave.LaserEC == 32 && wave.WaveEC == 3);
+	wave.UpdateLaser();
+	Check("UpdateLaser: below 32, gone", steps == "x" && wave.LaserEC == 26);
 
 	wave.Owner = nullptr;
 	wave.Cells.Clear();

@@ -799,6 +799,15 @@ SlopePlane const * Slope_Planes()
 
 } // namespace
 
+// gamemd 0x47B360 CellClass::CellClass(noinit_t) (?)
+void CellClass::ConstructNoInit()
+{
+	// AbstractClass's no-init constructor (0x4101C0) sets the vtables only.
+	LightConvert = nullptr; // +0x34
+	Passability = 0;        // +0x4C
+	// The four vtable words (0x7E4EEC ..) have no counterpart here.
+}
+
 // gamemd 0x47B3A0 CellClass::GetFloorHeight(Point2D const &) const
 int CellClass::GetFloorHeight(Point2D const & position) const
 {

@@ -2,9 +2,27 @@
 
 #include "runtime/bitarray.h"
 
+#include <cstddef>
+#include <cstring>
+
 // The bytes are handed to BitArray::Set and Get (0x54A900, 0x54A950,
 // __fastcalls: the array in ECX, the bit in EDX), the cached bit as a
 // zero-extended byte.
+
+// gamemd 0x74BBA0 BitVectorClass::BitVectorClass(unsigned int, unsigned char *) (?)
+BitVectorClass::BitVectorClass(unsigned count, unsigned char * bytes) : BitCount(count)
+{
+	Bytes.SetCapacity(static_cast<int>((count + 7) >> 3), bytes); // slot 2
+}
+
+// gamemd 0x74BBF0 BitVectorClass::BitVectorClass(BitVectorClass const &) (?)
+BitVectorClass::BitVectorClass(BitVectorClass const & other)
+{
+	CachedBit = other.CachedBit; // +0x04
+	CachedIndex = other.CachedIndex; // +0x08
+	Bytes = other.Bytes; // VectorClass<unsigned char>::operator= in line (0x478720's body)
+	BitCount = other.BitCount; // +0x00, last
+}
 
 // gamemd 0x74BCA0 BitVectorClass::operator=(BitVectorClass const &) (?)
 BitVectorClass & BitVectorClass::operator=(BitVectorClass const & other)
@@ -67,6 +85,26 @@ void BitVectorClass::Clear()
 	}
 	BitCount = 0;
 	Bytes.Clear(); // slot 3
+}
+
+// gamemd 0x74BEE0 BitVectorClass::Reset() (?)
+void BitVectorClass::Reset()
+{
+	CachedIndex = -1; // +0x08
+	int const count = Bytes.Capacity; // +0x14
+	if (count > 0) {
+		std::memset(Bytes.Items, 0, static_cast<std::size_t>(count)); // +0x10
+	}
+}
+
+// gamemd 0x74BF10 BitVectorClass::SetAll() (?)
+void BitVectorClass::SetAll()
+{
+	CachedIndex = -1;
+	int const count = Bytes.Capacity;
+	if (count > 0) {
+		std::memset(Bytes.Items, 0xFF, static_cast<std::size_t>(count));
+	}
 }
 
 // gamemd 0x74BF40 BitVectorClass::Cache(unsigned) (?)

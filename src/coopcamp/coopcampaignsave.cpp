@@ -48,55 +48,18 @@ bool IsLetterOrDigit(char c)
 	return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 }
 
-// The value of a hexadecimal digit (either case), 0 for anything else.
-unsigned char HexValue(char c)
-{
-	if (c >= '0' && c <= '9') {
-		return static_cast<unsigned char>(c - '0');
-	}
-	if (c >= 'a' && c <= 'f') {
-		return static_cast<unsigned char>(c - 'a' + 10);
-	}
-	if (c >= 'A' && c <= 'F') {
-		return static_cast<unsigned char>(c - 'A' + 10);
-	}
-	return 0;
-}
-
 // The decoding SetCampaignInfo does in line (twice) into DecodedName
-// (0x400 bytes, unbounded in the executable), copied into `field` with
-// strcpy in line (unbounded: a longer name runs on over the next fields).
-// `bounded` (FIX CoopDecodeNameBound in SetCampaignInfo) stops the
-// decoding at 0x3FF bytes and cuts the copy to 19 characters.
+// (DecodeName's loop), copied into `field` with strcpy in line
+// (unbounded: a longer name runs on over the next fields). `bounded`
+// (FIX CoopDecodeNameBound in SetCampaignInfo) cuts the copy to 19
+// characters.
 void DecodeInto(char (&field)[0x14], char const * text, bool bounded)
 {
 	if (text == nullptr) {
 		field[0] = '\0';
 		return;
 	}
-	char * const out = CoopCampaignClass::DecodedName;
-	std::size_t at = 0;
-	char const * p = text;
-	while (*p != '\0' && (!bounded || at < sizeof(CoopCampaignClass::DecodedName) - 1)) {
-		char const * last = p;
-		if (*p == '=') {
-			if (p[1] == '\0') {
-				break;
-			}
-			unsigned char value = HexValue(p[1]);
-			last = p + 1;
-			if (p[2] != '\0') {
-				value = static_cast<unsigned char>((value << 4) | HexValue(p[2]));
-				last = p + 2;
-			}
-			out[at] = static_cast<char>(value);
-		} else {
-			out[at] = *p;
-		}
-		++at;
-		p = last + 1;
-	}
-	out[at] = '\0';
+	char const * const out = CoopCampaignClass::DecodeName(text); // the same loop in line
 	if (bounded) {
 		std::strncpy(field, out, sizeof(field) - 1);
 		field[sizeof(field) - 1] = '\0';
@@ -149,6 +112,44 @@ void FormatTime(char (&buffer)[0x100], int seconds)
 }
 
 } // namespace
+
+// gamemd 0x49B540 CoopCampaignClass::DecodeName(char const *) (?)
+char * CoopCampaignClass::DecodeName(char const * name)
+{
+	char * const out = DecodedName; // 0x89F118
+	std::size_t at = 0;
+	char const * p = name; // read unchecked
+	while (*p != '\0') {
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopDecodeBufferBound: the executable decodes into the
+			// 0x400 bytes of DecodedName without a bound (past them for a
+			// longer text); this stops at 0x3FF bytes.
+			if (at >= sizeof(DecodedName) - 1) {
+				break;
+			}
+		}
+		char const * last = p;
+		if (*p == '=') {
+			if (p[1] == '\0') {
+				break;
+			}
+			// HexValue (0x49B450) in line, the byte's arithmetic.
+			char value = static_cast<char>(HexValue(p[1]));
+			last = p + 1;
+			if (p[2] != '\0') {
+				value = static_cast<char>((value << 4) | HexValue(p[2]));
+				last = p + 2;
+			}
+			out[at] = value;
+		} else {
+			out[at] = *p;
+		}
+		++at;
+		p = last + 1;
+	}
+	out[at] = '\0';
+	return out;
+}
 
 // gamemd 0x49B490 CoopCampaignClass::EncodeName(char const *) (?)
 char * CoopCampaignClass::EncodeName(char const * name)
@@ -330,6 +331,28 @@ bool CoopCampaignClass::GetScores(DynamicVectorClass<CoopPlayerScore *> * list, 
 		list->AddItem(record); // in line, growing through slot 2
 	}
 	*time = Unknown68;
+	return true;
+}
+
+// gamemd 0x49BE40 CoopCampaignClass::ClearSavedProgress() (?)
+bool CoopCampaignClass::ClearSavedProgress()
+{
+	if (Player1Name[0] == '\0' || Player2Name[0] == '\0') { // +0x00, +0x1C
+		return true;
+	}
+	CCFileClass in("coopsave.ini"); // 0x4739F0; 0x81F0F8
+	CCINIClass ini;
+	ini.ReadCCFile(&in, false, false); // 0x4741F0; its answer not looked at
+	in.Close(); // 0x473CE0
+	// The two names encoded in line (EncodeName's loop) into the
+	// executable's 100 bytes.
+	std::string const name = SectionName<100>(*this);
+	CCFileClass out; // 0x473A80
+	out.SetFileName("coopsave.ini"); // slot 2
+	out.Open(FileAccessMode::Write); // slot 7
+	ini.Clear(name.c_str(), nullptr); // 0x5257C0
+	ini.WriteCCFile(&out, false); // 0x474430
+	out.Close();
 	return true;
 }
 
@@ -538,11 +561,10 @@ bool CoopCampaignClass::SetCampaignInfo(int index, DynamicVectorClass<int> const
 	}
 	MapCount = count;
 	MapIndex = 0;
-	// FIX CoopDecodeNameBound: the executable decodes each name into the
-	// 0x400 bytes of DecodedName without a bound (running past it for a
-	// longer text) and strcpy's it unbounded into its 20-byte field (a
-	// longer name runs on over the next fields); this stops the decoding
-	// at 0x3FF bytes and cuts the name to 19 characters.
+	// FIX CoopDecodeNameBound: the executable strcpy's each decoded name
+	// (DecodedName; the decoding's own bound is FIX CoopDecodeBufferBound,
+	// see DecodeName) unbounded into its 20-byte field (a longer name runs
+	// on over the next fields); this cuts the name to 19 characters.
 	DecodeInto(Player1Name, player1, Fixes::Enabled); // +0x00
 	DecodeInto(Player2Name, player2, Fixes::Enabled); // +0x1C
 	Debug::Log("@@@@ SetCampaignInfo saw campaign %d\n", CampaignIndex);

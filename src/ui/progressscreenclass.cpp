@@ -16,6 +16,7 @@
 #include "ui/titlepicture.h"
 
 // gamemd 0x642980 ProgressScreenClass::Instance initializer (?)
+// gamemd 0x6429A0 ProgressScreenClass::Instance exit routine (?)
 // The constructor, then the exit-time destructor 0x6429A0 (the destructor
 // inlined on the instance) registered with atexit.
 ProgressScreenClass ProgressScreenClass::Instance; // 0xAC4F58

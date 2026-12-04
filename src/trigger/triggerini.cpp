@@ -60,6 +60,7 @@ T * ItemAt(T * const * items, int count, int index)
 
 } // namespace
 
+// gamemd 0x71E830 TEventClass::~TEventClass()
 // gamemd 0x71FA80 TEventClass::~TEventClass() (deleting)
 TEventClass::~TEventClass()
 {
@@ -445,6 +446,7 @@ void TagTypeClass::LoadFromINIList(INIClass * ini)
 	}
 }
 
+// gamemd 0x726140 TriggerClass::~TriggerClass()
 // gamemd 0x726950 TriggerClass::~TriggerClass() (deleting)
 TriggerClass::~TriggerClass()
 {

@@ -16,6 +16,36 @@ HouseClass * TriggerClass::GetHouse() const
 	return House;
 }
 
+// gamemd 0x7266C0 TriggerClass::SetEventOccured(unsigned char) (?)
+void TriggerClass::SetEventOccured(unsigned char index)
+{
+	OccuredEvents |= 1u << (index & 0x1F); // +0x40
+}
+
+// gamemd 0x7266E0 TriggerClass::ClearEventOccured(unsigned char) (?)
+void TriggerClass::ClearEventOccured(unsigned char index)
+{
+	OccuredEvents &= ~(1u << (index & 0x1F));
+}
+
+// gamemd 0x726700 TriggerClass::HasEventOccured(unsigned char) const (?)
+bool TriggerClass::HasEventOccured(unsigned char index) const
+{
+	return (OccuredEvents & (1u << (index & 0x1F))) != 0;
+}
+
+// gamemd 0x726780 TriggerClass::IsDestroyed() const (?)
+bool TriggerClass::IsDestroyed() const
+{
+	return Destroyed; // +0x30
+}
+
+// gamemd 0x726920 TriggerClass::SetHouse(HouseClass *) (?)
+void TriggerClass::SetHouse(HouseClass * house)
+{
+	House = house; // +0x2C
+}
+
 // gamemd 0x726400 TriggerClass::ResetTimers()
 void TriggerClass::ResetTimers()
 {
@@ -143,6 +173,7 @@ void TriggerClass::Destroy()
 #include "trigger/triggertypeclass.h"
 
 // gamemd 0x4E65E0 TriggerClass::Array initializer (?)
+// gamemd 0x4E6620 TriggerClass::Array exit routine (?)
 DynamicVectorClass<TriggerClass *> TriggerClass::Array;
 
 // gamemd 0x725FA0 TriggerClass::TriggerClass(TriggerTypeClass*)

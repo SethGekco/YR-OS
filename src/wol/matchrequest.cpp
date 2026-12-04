@@ -3,10 +3,10 @@
 
 #include "wol/matchrequest.h"
 
+#include "game/init.h"
 #include "game/initialvalues.h"
 #include "game/gameoptionsclass.h"
 #include "ipx/ipxaddressclass.h"
-#include "pending/seams_wol.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
 #include "session/netsharechat.h"
@@ -328,7 +328,7 @@ bool WOL::Request_Match()
 		Append_Number(request, locale);
 	}
 	request += ", RAT="; // 0x84D190
-	Append_Number(request, Seam::Machine_Rating()); // 0x5355D0
+	Append_Number(request, Game::Machine_Rating()); // 0x5355D0
 	request += ", RES="; // 0x84D188
 	Append_Number(request, GameOptionsClass::Instance.ScreenWidth); // 0xA8EB84
 	unsigned char network[4] = {};
@@ -355,4 +355,14 @@ bool WOL::Request_Match()
 	Set_Match_State(0, 4, 0xB4);
 	Request_Match_Pings(); // 0x7A1060
 	return true;
+}
+
+// The match machine's state set out of line (no caller reaches it).
+// gamemd 0x79FC10 WOL::Put_Match_State(int, int, int) (?)
+void WOL::Put_Match_State(int state, int timeout, int result)
+{
+	MatchResult = result;   // 0xB77E14
+	MatchState = state;     // 0xB73A20
+	MatchTimeout = timeout; // 0xB77D70
+	MatchStateTime = static_cast<int>(std::time(nullptr)); // 0xB77A88; 0x7CA67F
 }

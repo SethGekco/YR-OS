@@ -29,6 +29,12 @@ public:
 	// (CB_SETITEMDATA, 0x151); the item's place.
 	int AddToList(void * window);
 
+	// (?) How many players of the lobby's list (NodeNameType::Array, its
+	// count read once) have this team's index as their team number
+	// (NodeNameType +0x6B). No caller reaches it (0x5D8CE0). Named by
+	// behavior.
+	int Count_Players() const;
+
 	WideWstring Title;  // +0x04
 	int Index;          // +0x08
 };
@@ -39,7 +45,9 @@ public:
 class MPCombatTeam : public MPTeam
 {
 public:
-	using MPTeam::MPTeam;
+	// MPTeam's, then this class's vtable (0x5C1010; Create makes its own
+	// copy of it inline, no caller reaches this one).
+	MPCombatTeam(WideWstring const & title, int index);
 	~MPCombatTeam() override;
 
 	// (?) A new team numbered `index` and titled with that number in

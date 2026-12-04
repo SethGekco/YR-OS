@@ -34,6 +34,10 @@ public:
 	// behavior.
 	static int FindOrAllocateIndex(char const * name);
 
+	// (?) The ID of the projectile type at `index`; null for an index not
+	// below the count (unsigned). No caller in the executable.
+	static char const * NameOf(int index);
+
 	// The loading path (see AbstractTypeClass()).
 	BulletTypeClass() = default;
 
@@ -44,6 +48,11 @@ public:
 	// this type each; nothing for a type that never was in them), then
 	// ObjectTypeClass's destructor.
 	~BulletTypeClass() override;
+
+	// (?) What the executable's no-init constructor (0x46BDE0) does:
+	// ObjectTypeClass's (0x5F7320), then the four vtable words.
+	// The C++ object is made by its own constructor first.
+	void ConstructNoInit();
 
 	// Every projectile type (YRpp: BulletTypeClass::Array, the
 	// DynamicVectorClass at 0xA83C80).

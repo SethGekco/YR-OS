@@ -5,6 +5,7 @@
 
 class AbstractClass;
 class EventClass;
+class HouseClass;
 class INoticeSink;
 class ObjectClass;
 class TargetClass;
@@ -12,6 +13,7 @@ class TechnoClass;
 class PlanningNodeClass;
 class PlanningTokenClass;
 enum class Mission : int; // mission/missioncontrolclass.h
+enum class EventType : unsigned char; // event/eventclass.h
 
 // The waypoint planning mode (YRpp PlanningTokenClass.h for the names and
 // offsets of the fields it knows; everything else is named by behavior).
@@ -24,6 +26,20 @@ enum class Mission : int; // mission/missioncontrolclass.h
 class PlanningMemberClass
 {
 public:
+	// The field accessors the executable holds as functions (all dead).
+	void SetOwner(TechnoClass * owner);
+	void SetPacket(EventClass * packet);
+	void SetBranch(int branch);
+	void SetSelected(bool selected);
+	TechnoClass * GetOwner() const;
+	EventClass * GetPacket() const;
+	int GetBranch() const;
+	bool IsSelected() const;
+
+	// gamemd 0x633A20 PlanningMemberClass::PlanningMemberClass() (?)
+	// The constructor is these initializers: no owner, no packet, no
+	// branch (-1), not selected. Not declared, so the class stays an
+	// aggregate (the tests build members as {owner}).
 	TechnoClass * Owner = nullptr; // +0x00
 	EventClass * Packet = nullptr; // +0x04  the order given at the node, a copy the member owns
 	int Branch = -1;               // +0x08  (?) index into the node's PlanningBranches, -1 none
@@ -36,6 +52,20 @@ class PlanningBranchClass
 public:
 	PlanningBranchClass();
 
+	// The field accessors the executable holds as functions (all dead).
+	// SetPacket and GetPacket copy the 0x6F bytes of an order in and out.
+	void SetPacket(EventClass const * packet);
+	void SetMemberCount(int count);
+	void SetUnknown_74(int value);
+	// At 0x633B20, in the padding after SetUnknown_74 (wave 25b's gap
+	// row; the ledger has no function there): MemberCount cleared.
+	void ClearMemberCount();
+	void IncrementMemberCount();
+	void DecrementMemberCount();
+	void GetPacket(EventClass * packet) const;
+	int GetMemberCount() const;
+	int GetUnknown_74() const;
+
 	unsigned char Packet[0x6F] = {}; // +0x00  an EventClass; only its first byte (the type) is touched here
 	int MemberCount = 0;             // +0x70  (?) members whose Branch is this one
 	int unknown_74 = -1;             // +0x74
@@ -46,6 +76,12 @@ public:
 class PlanningNodeClass
 {
 public:
+	PlanningNodeClass() = default;
+	// (0x633CC0) An empty node of order frame `frame` (field_18): the two
+	// vectors empty, not pending, the type byte of unknown_38 cleared,
+	// SelectedCount 0 and the three pixels -1. Nothing calls it (AddOrder
+	// builds its nodes in line).
+	explicit PlanningNodeClass(int frame);
 	~PlanningNodeClass();
 
 	// The index of `techno`'s member, -1 when it has none here.
@@ -197,6 +233,76 @@ public:
 	// each member's owner); the prints are compiled out. Named by behavior.
 	void DumpBranches() const;
 
+	// The node functions nothing calls (wave 25b). Named by behavior.
+	// (?) field_18, the frame of the order that made the node.
+	int GetFrame() const;
+	int GetMemberCount() const;
+	// (?) The node before (PreviousOn) or after (NextOn) this one on
+	// `techno`'s path (its token, not checked): this node itself on a path
+	// of one; around to the last (first) past the start (end), an index
+	// past the end wrapping inside the closed loop as GetNode does (in
+	// line); null when the node is not on the path, or past the end without
+	// a loop.
+	PlanningNodeClass * PreviousOn(TechnoClass * techno);
+	PlanningNodeClass * NextOn(TechnoClass * techno);
+	// (?) Whether `techno` has a member here (the count read anew each
+	// step).
+	bool HasMember(TechnoClass const * techno) const;
+	// (?) The house of the first member's owner (not checked for entries).
+	HouseClass * GetHouse() const;
+	// (?) Whether (x, y) is in the node's 8 by 8 square (SquareAround of
+	// ScreenPoint of the first member's order) grown by 4 (in line).
+	bool IsUnderPoint(int x, int y) const;
+	// (?) Whether the node is in the closed loop of its first member's path
+	// (its index there at least the path's StepsToClosedLoop, not -1);
+	// false without members.
+	bool IsInLoop();
+	// (?) Every member's Move order (the MegaMission byte at +0x0C, 2)
+	// becomes AttackMove (0x1D); the count read once.
+	void MakeAttackMoves();
+	int GetBranchCount() const;
+	// (?) Whether a member is selected (SelectedCount above 0), and that
+	// with no branch for the loop (unknown_B0 -1).
+	bool HasSelected() const;
+	bool HasUnbranchedLoop() const;
+	// (?) The owner of the first member on branch `branch`; null for none.
+	TechnoClass * FirstOwnerOnBranch(int branch) const;
+	// Branch `index`, unchecked.
+	PlanningBranchClass * GetBranch(int index) const;
+	// (?) unknown_38, the loop's order (0x6F bytes).
+	unsigned char * GetLoopPacket();
+	// (?) Planning::EventCoords of branch `index`'s order (unchecked), or of
+	// the loop's order (unknown_38); and those through ScreenPoint's body
+	// (in line).
+	CoordStruct * GetBranchCoords(CoordStruct * result, int index) const;
+	CoordStruct * GetLoopCoords(CoordStruct * result) const;
+	Point2D * GetBranchScreenPoint(Point2D * result, int index) const;
+	Point2D * GetLoopScreenPoint(Point2D * result) const;
+	// (?) IsPending set and read.
+	void SetPending();
+	bool GetIsPending() const;
+	// (?) unknown_B0 becomes -1, then, with selected members, the first
+	// branch (the count read once) whose order aims where unknown_38's does
+	// (EventCoords of copies of both). The tail of GatherLoopMembers as a
+	// function of its own.
+	void FindLoopBranch();
+	// (?) Three nested outlines in `color` (DrawRectEx, each 1 smaller as
+	// Inflate by -1 does it in line), clipped to TacticalClass::ViewBounds:
+	// from the node's 8 by 8 square grown by 4 (16 by 16), or, for the wide
+	// form, from that square grown by 4 (Planning::Inflate) and by 4 again
+	// in line (24 by 24; the square is SquareAround of the GetCoords point).
+	void DrawThickMarker(unsigned color);
+	void DrawWideMarker(unsigned color);
+	// (?) The 16 by 16 square centred on the node's point (computed in
+	// line), and the 24 by 24 one (its 8 by 8 square grown by 8 in line).
+	RectangleStruct * GetMarkerRect(RectangleStruct * result) const;
+	RectangleStruct * GetWideRect(RectangleStruct * result) const;
+	// (?) FillMarker in the node's own pixel (GetNodePixel, asked first).
+	void FillNodeMarker();
+	// (?) Planning::MemberPixel of the first member's owner (in line; not
+	// checked for entries).
+	unsigned GetMemberPixel() const;
+
 	DynamicVectorClass<PlanningMemberClass *> PlanningMembers;  // +0x00
 	int field_18 = 0;                                           // +0x18
 	bool IsPending = false;                                     // +0x1C  (?) listed in PendingNodes
@@ -290,6 +396,54 @@ public:
 	// owner's member is read through null in the original; skipped here.
 	// Named by behavior.
 	void ShareNodes(TechnoClass * techno, int start, int count);
+
+	// The token functions nothing calls (wave 25b). Named by behavior.
+	TechnoClass * GetOwner() const;
+	// (?) field_1C (an order of the path is taken and waiting) set, cleared
+	// and read.
+	void SetField_1C();
+	void ClearField_1C();
+	bool GetField_1C() const;
+	// (?) Whether the owner (not checked) waits: its CurrentMission or
+	// QueuedMission is Wait.
+	bool IsOwnerWaiting() const;
+	// (?) `techno` (with a token of its own; nothing otherwise) joins nodes
+	// `start` to the end (the count read before the check) of this path as
+	// ShareNodes does. A node without this owner's member is read through
+	// null (a fault).
+	void ShareNodesFrom(TechnoClass * techno, int start);
+	int GetField_8C() const;
+	// (?) Whether `index` is at or after field_8C (false for -1).
+	bool IsAtOrAfterNext(int index) const;
+	// (?) field_8C, or the node count for -1.
+	int GetNextIndex() const;
+	// (?) The nodes from field_8C to the end (0 for -1).
+	int GetNodesFromNext() const;
+	// (?) Whether `node` is on the path, and its index there (-1: not on
+	// it); the vector's slot 4.
+	bool HasNode(PlanningNodeClass * node) const;
+	int IndexOf(PlanningNodeClass * node) const;
+	// (?) The owner's order at node `index` (unchecked) copied to `packet`.
+	// A node without the owner's member is read through null (a fault).
+	void GetNodePacket(EventClass * packet, int index) const;
+	// (?) LastPacket copied to `packet`.
+	void GetLastPacket(EventClass * packet) const;
+	// (?) The node the closed loop starts at (unchecked), null for -1.
+	PlanningNodeClass * GetLoopStart() const;
+	// (?) ClosedLoopNodeCount and StepsToClosedLoop set, field_98 set.
+	void SetLoop(int count, int steps);
+	int GetClosedLoopNodeCount() const;
+	int GetStepsToClosedLoop() const;
+	// (?) StepsToClosedLoop at least 0, above 0, and 0.
+	bool HasLoop() const;
+	bool IsBeforeLoop() const;
+	bool IsAtLoop() const;
+	bool GetField_98() const;
+	bool GetField_99() const;
+	// (?) StepsToClosedLoop one lower, not below 0.
+	void StepTowardLoop();
+	// (?) The token leaves Array (the removal in line), unless ArrayClearing.
+	void RemoveFromArray();
 
 	TechnoClass * OwnerUnit = nullptr;                      // +0x00
 	DynamicVectorClass<PlanningNodeClass *> PlanningNodes;  // +0x04
@@ -720,6 +874,93 @@ extern bool unknown_AC4CD0;
 // 0xAC4B80: the map object's notice part (TabClass +0x5518, which the
 // map's constructor 0x6CFE20 sets), told when the mode starts and ends.
 extern INoticeSink * unknown_AC4B80;
+// The Planning functions nothing calls (wave 25b), in address order. Named
+// by behavior.
+// (?) EventCoords of `event` through ScreenPoint's body (in line). A
+// __thiscall on the event.
+Point2D * EventPointOf(EventClass const * event, Point2D * result);
+// (?) `techno` (in ECX) leaves the planned technos: its house's
+// PlannedCount drops (DecrementPlannedCount's body, the controlling
+// house's index) and it leaves PlannedTechnos (the removal in line).
+void ForgetPlanned(TechnoClass * techno);
+// (?) Every pending node has its branches rebuilt (RebuildBranches's body,
+// the count read once), then PendingNodes is emptied (Clear in line).
+void RebuildPendingNodes();
+// (?) PlanCommit's step of ExecuteEvent for the house `house` (in ECX): the
+// same loop with ResetBranches, HoldsCellOrder and
+// TechnoClass::TryNextPlanningTokenNode in line.
+void CommitPlans(int house);
+// (?) `node` (in ECX) listed in Unknown2 (the shown nodes) or Unknown1 (the
+// AddItem in line; a full list that cannot grow refuses it quietly);
+// Unknown2 emptied (Clear in line).
+void ListShown(PlanningNodeClass * node);
+bool IsHaltingEvent(EventType type);
+void ListNode(PlanningNodeClass * node);
+void ClearShown();
+// (?) Deploy, Idle and Scatter; the Enter, Capture and Eaten missions.
+bool IsEnterMission(Mission mission);
+// (?) The hovered node (unknown_AC4CCC) when (x, y) is in its 8 by 8
+// square grown by 4 (in line), else null.
+PlanningNodeClass * HoveredNodeAt(int x, int y);
+// (?) The first node of Unknown1 (the count read once) at (x, y, z)
+// (EventCoords of its first order) of frame `frame` (any for -1) whose
+// first member's controlling house is `house` (any for -1). __fastcall
+// (`house` in ECX, `frame` in EDX).
+PlanningNodeClass * FindNode(int house, int frame, int x, int y, int z);
+// (?) The first node of Unknown1 (NodeAtPoint) or Unknown2
+// (ShownNodeAtPoint) whose 8 by 8 square (GetCoords, ScreenPoint) grown by
+// 4 holds (x, y); the first of Unknown2 at (x, y, z) (ShownNodeAt). Counts
+// read once.
+PlanningNodeClass * NodeAtPoint(int x, int y);
+PlanningNodeClass * ShownNodeAtPoint(int x, int y);
+PlanningNodeClass * ShownNodeAt(int x, int y, int z);
+// (?) A PlanConnect event of the current player's house for `techno` and
+// the object `node`'s first order aims at (EventTargetObject's body in
+// line, on a copy), queued with the current frame; nothing when the order
+// aims at nothing. __fastcall.
+void ConnectTo(TechnoClass * techno, PlanningNodeClass * node);
+// (?) `techno` gets a token when it has none (listed in Array); then, with
+// `node` on its path, the loop is closed there (CloseLoopAt's body in
+// line), else it joins there (JoinLoopAt). __fastcall.
+void LoopAt(TechnoClass * techno, PlanningNodeClass * node);
+// (?) PlannedCount[houseIndex] raised, and read (0 outside 0 to 23).
+// __fastcall with the index in ECX.
+void IncrementPlannedCount(int houseIndex);
+int PlannedCountOf(int houseIndex);
+// (?) The string `label` (in ECX) shown for 480 frames (PrintMessage).
+void Tell(char const * label);
+// (?) WarnEventKind without the extra ScoldSound: only a Deploy, Idle or
+// Scatter event tells its refusal once (WarnOnce's body in line). A
+// __thiscall on the event.
+void WarnEventKindOnce(EventClass const * event);
+// (?) The selection kind's refusal told once (WarnOnce's body in line): 0
+// MSG:PlanningModeNoAircraft, 1 NoBuildings, 2 NoUnknowns, nothing for
+// another. `kind` in ECX.
+void WarnSelectionKind(int kind);
+// (?) The refusal an order (`event`) meets on `token`'s path, as AddOrder
+// sets PendingRefusal: 0 for an Enter, Capture or Eaten order and for a
+// cell order (IsCellOrder's test in line), else 2 when the path holds 15
+// nodes, else -1. __fastcall (`token` in ECX, `event` in EDX).
+int RefusalFor(PlanningTokenClass const * token, EventClass const * event);
+// (?) PendingRefusal set (`value` in ECX).
+void SetPendingRefusal(int value);
+// (?) The node being edited (unknown_AC4C38) set and read, and
+// unknown_AC4BF0 set and cleared. The value in ECX.
+void SetEditedNode(PlanningNodeClass * node);
+PlanningNodeClass * GetEditedNode();
+void SetUnknownNode_AC4BF0(PlanningNodeClass * node);
+void ClearUnknownNode_AC4BF0();
+// (?) The colour of `techno`'s controlling house (HouseClass::Array,
+// +0x56F9) 0x50/256 toward black (0xA83CD9), or 100/256 toward white
+// (0xA80220), packed. `techno` in ECX.
+unsigned HouseDarkPixel(TechnoClass const * techno);
+unsigned HouseLightPixel(TechnoClass const * techno);
+// (?) Game::GuardAreaFrame when `techno`'s current mission (slot 97) is
+// Area_Guard, Game::AttackMoveFrame when its mega mission (slot 301) is
+// AttackMove; -1 otherwise. `techno` in ECX.
+int GuardCursorFrame(TechnoClass * techno);
+int AttackMoveCursorFrame(TechnoClass * techno);
+
 extern int RightDownX;          // 0xAC4C68  (?) -1 when the press is not tracked
 extern int RightDownY;          // 0xAC4C6C
 extern bool RightButtonIsDown;  // 0xAC4CB0  (?)

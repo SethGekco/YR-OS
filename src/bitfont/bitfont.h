@@ -190,6 +190,37 @@ public:
 	// Named after YRpp's field_41.
 	bool SetField41(bool value);
 
+	// (?) Stores `color` as DefaultColor2 and answers Color (quirk: not
+	// what DefaultColor2 held). No caller in the executable.
+	unsigned short SetDefaultColor2(unsigned short color);
+
+	// (?) Stores `value` in Bool_40 and answers what it held. No caller.
+	bool SetBool40(bool value);
+
+	// (?) Stores `width` as TabWidth and answers what it held. No caller.
+	int SetTabWidth(int width);
+
+	// (?) Flips the bits of 0x5555 in the word at `color` (when there is
+	// one) and answers DefaultGlyph. No caller in the executable.
+	unsigned char * ToggleColor(unsigned short * color) const;
+
+	// (?) With font data: LineHeight one more and the width byte of the
+	// space's glyph one more. A font without a space glyph makes the
+	// executable increment the byte at address 0. No caller.
+	void WidenSpace();
+
+	// (?) With font data: LineHeight one more and, when the font has a
+	// glyph for U+3000 (the ideographic space), its width byte set to twice
+	// the space's (the font's FontWidth without a space glyph). No caller.
+	void SetWideSpace();
+
+	// (?) The defaults the constructor stores (twice when the file gives
+	// no data): no data, glyph or pixels, Color 0x7FFF, DefaultColor2
+	// 0x3555, TabWidth 0x40, both flags set, glyph rows and lines 1, the
+	// line start 0, empty Bounds, CharSpacing 1. PitchDiv2 is not touched.
+	// No caller besides the constructor, which has it in line.
+	void SetDefaults();
+
 	InternalData * InternalPTR = nullptr;     // +0x04
 	unsigned char * DefaultGlyph = nullptr;   // +0x08  glyph used for characters the table lacks (?) YRpp: Pointer_8
 	short * pGraphBuffer = nullptr;           // +0x0C  the locked surface's pixels
@@ -247,10 +278,50 @@ public:
 	// BitFont::Instance nulled when it still holds that font (BitFont's
 	// destructor leaves it alone, so always); then, with bit 0 of `flags`, the
 	// printer itself freed (operator delete). The answer is `this`. The
-	// plain destructor (0x434B10, not in the ledger, nothing calls it) has
-	// the same body without the free. No caller in the executable: the
+	// plain destructor (0x434B10, nothing calls it) has the same body
+	// without the free (Destroy(0)). No caller in the executable: the
 	// printer made at start-up is never deleted. Named by behavior.
 	BitText * Destroy(unsigned flags);
+
+	// (?) Draws the one `character` in `font` on `surface` at (`x`, `y`):
+	// the font locks the surface, notes `x` as the line start, blits the
+	// glyph in its own colour (-1) and unlocks; the answer is the pen
+	// position afterwards, `x` without a font. No caller in the executable.
+	int PrintChar(BitFont * font, Surface * surface, WideChar character, int x, int y);
+
+	// (?) Print without a fade, made bold when the font's Bool_40 is set:
+	// then CharSpacing 2, the text drawn at `x` and again at `x` + 1 (each
+	// in its own lock), and CharSpacing 1 after (not what it held). The
+	// answer is the pen position after the last pass, 0 without a font.
+	// No caller in the executable.
+	int PrintBold(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int maxChars);
+
+	// (?) DrawText with a shadow: the font's line start set to `x`, the
+	// text drawn in DefaultColor2 at (`x` + 1, `y` + 1), then in the colour
+	// the font had at (`x`, `y`). The answer is the second DrawText's,
+	// false without a font. No function of the ledger (0x435340), no caller.
+	bool DrawTextShadowed(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int width,
+		int height, char flags, int maxChars, int fade);
+
+	// (?) DrawText made bold as PrintBold makes Print: the line start set to
+	// `x` first; with Bool_40 the text drawn at `x` and at `x` + 1 with
+	// CharSpacing 2, then CharSpacing 1. The answer is the last DrawText's,
+	// false without a font. No caller in the executable.
+	bool DrawTextBold(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int width, int height,
+		char flags, int maxChars, int fade);
+
+	// (?) The game font made from GAME.FNT into BitFont::Instance (null
+	// when the allocation fails, only in the executable), as Construct.
+	// No caller in the executable.
+	static void MakeFont();
+
+	// (?) BitFont::Instance deleted when there is one (its slot 0 with 1)
+	// and nulled when it still holds that font. No caller.
+	static void FreeFont();
+
+	// (?) `font` deleted when there is one and BitFont::Instance nulled
+	// when it held `font`. No caller in the executable.
+	static void FreeFont(BitFont * font);
 
 	static BitText Instance; // 0x89C4B8
 };

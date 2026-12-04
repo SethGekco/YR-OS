@@ -14,8 +14,9 @@ constexpr int BlowfishKeyLength = 0x38;
 
 } // namespace
 
-// 0x632CB0 (not a ledger function, and called by nothing): the fields set
-// in place, the Blowfish pipe's constructor inlined.
+// gamemd 0x632CB0 PKPipe::PKPipe(int, Straw *)
+// Called by nothing: the fields set in place, the Blowfish pipe's
+// constructor inlined.
 PKPipe::PKPipe(int control, Straw * random)
 	: Rand(random)
 	, Crypt(control != 0 ? 1 : 0)
@@ -58,6 +59,33 @@ void PKPipe::Put_To(Pipe & pipe)
 	Put_To(&pipe); // slot 3
 }
 
+// gamemd 0x632D60 PKPipe::Key(PKey const *) (?)
+void PKPipe::Key(PKey const * key)
+{
+	if (key == nullptr) {
+		Flush(); // slot 1
+		IsGettingKey = false; // +0x0C
+	}
+	CipherKey = key; // +0x38
+	if (key != nullptr) {
+		IsGettingKey = true;
+		if (Control == 1) { // +0x34
+			Counter = BytesLeft = EncryptedKeyLength(); // +0x13C, +0x140; in line
+		}
+	}
+}
+
+// gamemd 0x632F30 PKPipe::EncryptedKeyLength() const (?)
+int PKPipe::EncryptedKeyLength() const
+{
+	if (CipherKey == nullptr) {
+		return 0;
+	}
+	int const plain = CipherKey->PlainBlockSize(); // +0x200
+	return (0x37 / plain + 1) * (plain + 1);
+}
+
+// gamemd 0x632F60 PKPipe::PlainKeyLength() const (?)
 int PKPipe::PlainKeyLength() const
 {
 	if (CipherKey == nullptr) {

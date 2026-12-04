@@ -78,7 +78,8 @@ void ScoreClass::Presentation()
 	OwnerDraw::UnloadScoreArt(); // 0x72D350
 }
 
-// 0x6C8F10 ScoreClass::Show_Time (not in the ledger: no marker).
+// gamemd 0x6C8F10 ScoreClass::Show_Time(void *, int, int) (?)
+// (?) no caller in the executable.
 void ScoreClass::Show_Time(void * dialog, int id, int seconds)
 {
 	int const minutes = seconds / 60;
@@ -88,7 +89,8 @@ void ScoreClass::Show_Time(void * dialog, int id, int seconds)
 	Show_Text(dialog, id, text);
 }
 
-// 0x6C8FA0 ScoreClass::Show_Number (not in the ledger: no marker).
+// gamemd 0x6C8FA0 ScoreClass::Show_Number(void *, int, int) (?)
+// (?) no caller in the executable.
 void ScoreClass::Show_Number(void * dialog, int id, int value)
 {
 	WideChar text[32];
@@ -96,8 +98,9 @@ void ScoreClass::Show_Number(void * dialog, int id, int value)
 	Show_Text(dialog, id, text);
 }
 
-// 0x6C8FF0 ScoreClass::Dialog_Procedure (not in the ledger: no marker;
-// converted in wave 24a from the disassembly, there is no pseudocode).
+// gamemd 0x6C8FF0 ScoreClass::Dialog_Procedure(void *, unsigned, unsigned, long) (?)
+// Converted in wave 24a from the disassembly (there was no pseudocode);
+// in the ledger since wave 25b.
 std::intptr_t ScoreClass::Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50

@@ -1,7 +1,9 @@
 // VERIFIES 0x421730
+// VERIFIES 0x420C80 (AlphaShapeClass::~AlphaShapeClass, the plain destructor: the same body)
 // VERIFIES 0x420DE0
 // VERIFIES 0x420E40
 // VERIFIES 0x4A7C90
+// VERIFIES 0x4A7B00 (DiskLaserClass::~DiskLaserClass, the plain destructor: the same body)
 // VERIFIES 0x4A7B90
 // VERIFIES 0x4A7C10
 // AlphaShapeClass's and DiskLaserClass's destructors, Load and Save (wave

@@ -4,17 +4,26 @@
 #include "coopcamp/campscore.h"
 
 #include "coopcamp/coopcampdialog.h"
+#include "game/gameoptionsclass.h"
+#include "ipx/modemlobby.h"
+#include "lobby/lobby.h"
+#include "platform/wintimer.h"
+#include "scenario/previewclass.h"
+#include "session/netsharelobby.h"
+#include "ui/dialogshims.h"
+#include "convert/colorscheme.h"
 #include "game/globals.h"
 #include "ipx/ipxmanagerclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "pending/seams_net.h"
 #include "session/netsharechat.h"
 #include "session/netsharequery.h"
+#include "platform/com.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/wprintf.h"
+#include "runtime/color.h"
 #include "runtime/fixes.h"
-#include "runtime/pending.h"
 #include "runtime/qsort.h"
 #include "scenario/scenarioclass.h"
 #include "session/framecrc.h"
@@ -26,6 +35,7 @@
 #include "ui/gdlgsupp.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/netshare.h"
+#include "ui/ownerdraw.h"
 #include "ui/titlepicture.h"
 #include "ui/ui.h"
 
@@ -80,18 +90,6 @@ void Format_Hours(WideChar * buffer, int seconds, int line)
 	Format(buffer, format, hours, minutes, rest - minutes * 60);
 }
 
-// The score lines' order (0x46DC90, qsort's callback; not in the ledger):
-// by their first score word (+0x60), the larger first; 0 when equal.
-int Compare_Score_Lines(void const * left, void const * right)
-{
-	int const a = (*static_cast<CampaignScoreType * const *>(left))->Score[0];
-	int const b = (*static_cast<CampaignScoreType * const *>(right))->Score[0];
-	if (a == b) {
-		return 0;
-	}
-	return a <= b ? 1 : -1;
-}
-
 // The dialog template `id` as UI::BeginDialog takes it (an integer
 // resource name).
 char const * Template(int id)
@@ -125,30 +123,6 @@ int Copy_Lines(CampaignScoreType ** lines, int room, DynamicVectorClass<Campaign
 // The first control of each score line (the table at 0x81B200, six words
 // a line; only the first is read here, 0 past the second line).
 int const ScoreLineControls[8] = {0x70A, 0x70B, 0, 0, 0, 0, 0, 0};
-
-// Whether every player row has accepted (0x46D460, not in the ledger; in
-// line here).
-bool All_Accepted()
-{
-	for (bool const accepted : CoopCampaignDialog::Accepted) { // 0x89E000
-		if (!accepted) {
-			return false;
-		}
-	}
-	return true;
-}
-
-// The player rows' accept marks cleared (0x46D430, not in the ledger; in
-// line here): the rows whose node is a player's.
-void Clear_Player_Accepts()
-{
-	SessionClass const & session = SessionClass::Instance;
-	for (int row = 0; row < 8; ++row) {
-		if (NetShare::IsPlayerNode(session.PlayerRowNodes[row])) { // 0x5E93F0; 0xA8DA90
-			CoopCampaignDialog::Accepted[row] = false;
-		}
-	}
-}
 
 // A packet of `command` from this computer: 0x1C7 bytes zeroed, the
 // command, and the first node's name (NodeNameType::Array's, read
@@ -305,6 +279,144 @@ void Start_Next_Mission()
 	CoopCampaignDialog::Send_Options(); // 0x46D4A0
 }
 
+// swprintf (0x7CA564) into `out` of `capacity` characters.
+void Print(WideChar * out, std::size_t capacity, WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(out, capacity, format, args);
+	va_end(args);
+}
+
+// The closing score's texts are formatted into the executable's 32
+// characters (64 bytes on its stack), unbounded: a longer text runs on over
+// the procedure's other buffers. Modelling: the default build gives them
+// room for any string table text; FIX CoopEndScoreTextBound cuts them to
+// 31 characters.
+std::size_t End_Text_Room()
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopEndScoreTextBound: the executable formats the closing
+		// score's texts into 32 characters without a bound (running on over
+		// its other stack buffers); this cuts them to 31 and the terminator.
+		return 32;
+	}
+	return 0x200;
+}
+
+// `control` of `dialog` given `text` (message 0x4B2) and then the colour
+// `rgb` (message 0x498), each through its own GetDlgItem.
+void Tell_Coloured(void * dialog, int control, WideChar const * text, std::intptr_t rgb)
+{
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, control), 0x4B2, 0,
+		reinterpret_cast<std::intptr_t>(text)); // 0x7E14A8, 0x7E14A4
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, control), 0x498, 0, rgb);
+}
+
+// The controls of each score line (the table at 0x81B1EC, six words a
+// line, 0 past the second line): the name, kills, lost, built and score,
+// then the status text the setup's score screen tells (its ScoreLineControls
+// are this table's sixth words, read from 0x81B200).
+int const EndLineControls[8][6] = {
+	{0x781, 0x783, 0x785, 0x787, 0x789, 0x70A},
+	{0x782, 0x784, 0x786, 0x788, 0x78A, 0x70B},
+};
+
+// The closing score's WM_INITDIALOG (in line in 0x470D30): the campaign's
+// text (control 0x733, Text), GUI:CampaignLabel with the ninth argument
+// (0x735), GUI:DifficultyString with the difficulty's name (TXT_DIFFICULTY_
+// EASY, _MEDIUM, _BRUTAL for unknown_89E008 0, 1, 2; GUI:Blank alone for
+// any other; 0x732), the time played (unknown_89DFD4 / 60 seconds as
+// Format_Time gives it, in line; 0x3EA), and each score line in its
+// house's colour (its scheme's BaseColor as HsvColor::ToRgb gives it,
+// RGB): the name, then Kills, Lost, Built and Score ("%d") in the line's
+// five controls; line 0's name and score again in 0x73A and 0x73B, line
+// 1's in 0x739 and 0x738.
+void End_Init_Dialog(void * dialog)
+{
+	std::size_t const room = End_Text_Room();
+	WideChar text[0x200];
+	text[0] = 0;
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x733), 0x4B2, 0,
+		reinterpret_cast<std::intptr_t>(CampaignEndScoreClass::Text)); // 0x89E0A4
+	Print(text, room, StringTable::LoadString("GUI:CampaignLabel", nullptr, CampScorSource, 0x700),
+		CampaignEndScoreClass::unknown_89DFC0); // 0x81B514
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x735), 0x4B2, 0, reinterpret_cast<std::intptr_t>(text));
+	char const * level = nullptr;
+	int line = 0x70A;
+	switch (CampaignEndScoreClass::unknown_89E008) {
+	case 0:
+		level = "TXT_DIFFICULTY_EASY"; // 0x81B500
+		line = 0x704;
+		break;
+	case 1:
+		level = "TXT_DIFFICULTY_MEDIUM"; // 0x81B4D0
+		line = 0x706;
+		break;
+	case 2:
+		level = "TXT_DIFFICULTY_BRUTAL"; // 0x81B4B8
+		line = 0x708;
+		break;
+	default:
+		break;
+	}
+	if (level != nullptr) {
+		// The name is looked up first, then the format.
+		WideChar const * const name = StringTable::LoadString(level, nullptr, CampScorSource, line);
+		Print(text, room, StringTable::LoadString("GUI:DifficultyString", nullptr, CampScorSource, line), name); // 0x81B4E8
+	} else {
+		Print(text, room, StringTable::LoadString("GUI:Blank", nullptr, CampScorSource, 0x70A)); // 0x81B4AC
+	}
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x732), 0x4B2, 0, reinterpret_cast<std::intptr_t>(text));
+	CampaignEndScoreClass::Format_Time(text, CampaignEndScoreClass::unknown_89DFD4 / 60); // 0x470C90's body in line
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x3EA), 0x4B2, 0, reinterpret_cast<std::intptr_t>(text));
+	WideChar kills[0x200];
+	WideChar lost[0x200];
+	WideChar built[0x200];
+	WideChar score[0x200];
+	for (int i = 0; i < CampaignEndScoreClass::ListCount; ++i) { // 0x89E020, read each round
+		bool inside = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopEndScoreLineBound: the executable reads a line pointer
+			// and its controls for every ListCount (past the eight lines at
+			// 0x89DFE0 and the table at 0x81B1EC for more); this stops at
+			// eight.
+			inside = i < 8;
+		}
+		if (!inside) {
+			break;
+		}
+		CampaignScoreType const * const entry = CampaignEndScoreClass::Lines[i]; // 0x89DFE0
+		ColorScheme const * const scheme = ColorScheme::Array.Items[entry->Color]; // 0xB054D4; +0x28, unchecked
+		HsvColor const hsv{scheme->BaseColor.R, scheme->BaseColor.G, scheme->BaseColor.B}; // +0x308
+		ColorStruct rgb{};
+		ColorStruct const * const got = hsv.ToRgb(&rgb); // 0x517440
+		std::intptr_t const colour = static_cast<std::intptr_t>(got->R) | (static_cast<std::intptr_t>(got->G) << 8)
+			| (static_cast<std::intptr_t>(got->B) << 16);
+		int const * const controls = EndLineControls[i];
+		Tell_Coloured(dialog, controls[0], entry->Name, colour);
+		Print(kills, room, u"%d", entry->Kills[0]); // 0x81B3D0; +0x40
+		Tell_Coloured(dialog, controls[1], kills, colour);
+		Print(lost, room, u"%d", entry->Lost[0]); // +0x30
+		Tell_Coloured(dialog, controls[2], lost, colour);
+		Print(built, room, u"%d", entry->Built[0]); // +0x50
+		Tell_Coloured(dialog, controls[3], built, colour);
+		Print(score, room, u"%d", entry->Score[0]); // +0x60
+		Tell_Coloured(dialog, controls[4], score, colour);
+		if (i == 0) {
+			CampaignScoreType const * const first = CampaignEndScoreClass::Lines[0]; // 0x89DFE0
+			Tell_Coloured(dialog, 0x73A, first->Name, colour);
+			Print(text, room, u"%d", first->Score[0]);
+			Tell_Coloured(dialog, 0x73B, text, colour);
+		} else if (i == 1) {
+			CampaignScoreType const * const second = CampaignEndScoreClass::Lines[1]; // 0x89DFE4
+			Tell_Coloured(dialog, 0x739, second->Name, colour);
+			Print(text, room, u"%d", second->Score[0]);
+			Tell_Coloured(dialog, 0x738, text, colour);
+		}
+	}
+}
+
 } // namespace
 
 // gamemd 0x46D330 CampaignScoreClass::CampaignScoreClass() (?)
@@ -315,9 +427,37 @@ CampaignScoreClass::CampaignScoreClass()
 	unknown_81B1E8 = -1;
 }
 
-// gamemd 0x471500 CampaignScoreClass::~CampaignScoreClass() (?)
+// gamemd 0x46D350 CampaignScoreClass::~CampaignScoreClass() (?)
+// gamemd 0x471500 CampaignScoreClass::~CampaignScoreClass() (deleting)
 CampaignScoreClass::~CampaignScoreClass()
 {
+}
+
+// gamemd 0x46DC90 CampaignScoreClass::Compare_Lines(void const *, void const *) (?)
+int CampaignScoreClass::Compare_Lines(void const * left, void const * right)
+{
+	int const a = (*static_cast<CampaignScoreType * const *>(left))->Score[0];  // +0x60
+	int const b = (*static_cast<CampaignScoreType * const *>(right))->Score[0];
+	if (a == b) {
+		return 0;
+	}
+	return a <= b ? 1 : -1;
+}
+
+// gamemd 0x46DC50 CampaignScoreClass::Sort_Lines() (?)
+void CampaignScoreClass::Sort_Lines()
+{
+	SessionClass & session = SessionClass::Instance;
+	int const lines = session.ScoreCount; // 0xA8D580
+	// Modelling: the executable writes ScoreCount pointers from 0x89DF80;
+	// the score table holds at most the eight kept here (Fill_Score_Table).
+	int const kept = lines < 8 ? lines : 8;
+	for (int i = 0; i < kept; ++i) {
+		Lines[i] = &session.Scores[i]; // 0xA8D1FC, 0x70 bytes each
+	}
+	if (lines > 1) {
+		CRT_qsort(Lines, static_cast<std::size_t>(kept), sizeof(Lines[0]), &Compare_Lines); // 0x7C8B48
+	}
 }
 
 // gamemd 0x46D360 CampaignScoreClass::Format_Time(wchar_t *, int) (?)
@@ -334,9 +474,22 @@ CampaignEndScoreClass::CampaignEndScoreClass()
 	unknown_89DFD4 = 0;
 }
 
-// gamemd 0x471520 CampaignEndScoreClass::~CampaignEndScoreClass() (?)
+// gamemd 0x470C30 CampaignEndScoreClass::~CampaignEndScoreClass() (?)
+// gamemd 0x471520 CampaignEndScoreClass::~CampaignEndScoreClass() (deleting)
 CampaignEndScoreClass::~CampaignEndScoreClass()
 {
+}
+
+// gamemd 0x471400 CampaignEndScoreClass::Sort_Lines() (?)
+void CampaignEndScoreClass::Sort_Lines()
+{
+	if (ListCount > 1) { // 0x89E020
+		// Modelling: the executable sorts ListCount words from 0x89DFE0;
+		// the list holds a line per human house, never more than the eight
+		// kept here.
+		int const kept = ListCount < 8 ? ListCount : 8;
+		CRT_qsort(Lines, static_cast<std::size_t>(kept), sizeof(Lines[0]), &CampaignScoreClass::Compare_Lines); // 0x7C8B48
+	}
 }
 
 // gamemd 0x470C90 CampaignEndScoreClass::Format_Time(wchar_t *, int) (?)
@@ -410,21 +563,12 @@ void CampaignScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, int 
 	unknown_81B1E8 = unknown9;
 	bool ended = false; // the host started the next mission (0x34)
 	Copy_Text(Text, text, 32);
-	// 0x46D400 in line with 8: every mark set, then the first eight cleared.
-	for (bool & accepted : CoopCampaignDialog::Accepted) {
-		accepted = false;
-	}
+	CoopCampaignDialog::Reset_Accepts(8); // 0x46D400 in line with 8: every mark set, then all eight cleared
 	if (ListCount > 0) {
 		Copy_Lines(Lines, 8, list, ListCount);
 	}
 	CoopCampaignDialog::Fill_Score_Table(); // 0x46DA70
-	int const lines = session.ScoreCount;    // 0xA8D580
-	for (int i = 0; i < lines && i < 8; ++i) {
-		Lines[i] = &session.Scores[i]; // 0xA8D1FC, 0x70 bytes each
-	}
-	if (lines > 1) {
-		CRT_qsort(Lines, static_cast<std::size_t>(lines < 8 ? lines : 8), sizeof(Lines[0]), &Compare_Score_Lines); // 0x7C8B48
-	}
+	Sort_Lines(); // 0x46DC50 in line
 	Seam::OwnerDraw_Load_Score_Art(ScenarioClass::Instance->PlayerSideIndex); // 0x72D300; 0xA8B230, +0x34B8
 	Draw_Dialog_Frame(nullptr, true); // 0x52FEC0
 	if (session.GameMode == 4) {
@@ -473,7 +617,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, int 
 						Send_Command(0x25);
 					}
 				}
-				if (NetShare::IsHandleNetworkName() && All_Accepted()) {
+				if (NetShare::IsHandleNetworkName() && CoopCampaignDialog::All_Accepted()) {
 					if (!unknown8) {
 						unknown_89E04C = false;
 						break;
@@ -512,7 +656,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, int 
 				if (void * const shown = UI::FindDialog(0xBC6)) {
 					Refresh_Rows(shown);
 				}
-				if (NetShare::IsHandleNetworkName() && All_Accepted() && unknown8) {
+				if (NetShare::IsHandleNetworkName() && CoopCampaignDialog::All_Accepted() && unknown8) {
 					Start_Next_Mission();
 				}
 				break;
@@ -590,7 +734,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, int 
 				if (CoopCampaignDialog::Decode_Options()) { // 0x46D650
 					CoopCampaignDialog::EnableOwnRow(dialog, 1); // 0x46DD70
 					unknown_89E05C = false;
-					Clear_Player_Accepts();
+					CoopCampaignDialog::Clear_Player_Accepts(); // 0x46D430
 					if (void * const shown = UI::FindDialog(0xBC6)) {
 						// FillNameCombos's body is in line here (its rows by
 						// NameComboId 0x46F5E0); the same steps.
@@ -612,7 +756,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, int 
 					CoopCampaignDialog::Send_Options();
 					CoopCampaignDialog::EnableOwnRow(dialog, 1);
 					unknown_89E05C = false;
-					Clear_Player_Accepts();
+					CoopCampaignDialog::Clear_Player_Accepts(); // 0x46D430
 					if (void * const shown = UI::FindDialog(0xBC6)) {
 						// FillNameCombos's body in line, as for 0x32.
 						Refresh_Rows(shown);
@@ -623,7 +767,7 @@ void CampaignScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, int 
 				check = true;
 				break;
 			}
-			if (check && NetShare::IsHandleNetworkName() && All_Accepted() && unknown8) {
+			if (check && NetShare::IsHandleNetworkName() && CoopCampaignDialog::All_Accepted() && unknown8) {
 				unknown_89E04C = true;
 				Send_Command(0x31);
 				done = true;
@@ -639,10 +783,504 @@ void CampaignScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, int 
 	Seam::OwnerDraw_Unload_Score_Art(); // 0x72D350
 }
 
-// 0x46DFD0, not in the ledger (no marker): pending.
+bool CampaignScoreClass::DifficultyTimerSet = false;   // 0x89E0A0
+bool CampaignScoreClass::DifficultyMoved = false;      // 0x89E0A1
+bool CampaignScoreClass::DifficultySliderSeen = false; // 0x89E0A2
+
+namespace {
+
+// wcslen (0x7CA405).
+std::size_t Wide_Length(WideChar const * text)
+{
+	std::size_t length = 0;
+	while (text[length] != 0) {
+		++length;
+	}
+	return length;
+}
+
+// wcscmp (0x7CA5D3) equal to 0: the two texts the same.
+bool Wide_Same(WideChar const * left, WideChar const * right)
+{
+	std::size_t i = 0;
+	for (; left[i] != 0 && left[i] == right[i]; ++i) {
+	}
+	return left[i] == right[i];
+}
+
+// The setup dialog (Show's, 0xBC6) its procedure works on: `dialog`, or
+// for none the open one (UI::FindDialog 0x775940); null for neither.
+void * Setup_Dialog(void * dialog)
+{
+	return dialog != nullptr ? dialog : UI::FindDialog(0xBC6);
+}
+
+// A player's side, colour or start chosen (in line at each of the
+// procedure's combo notifications): the host's options sent (0x46D4A0),
+// a guest's own choices sent to the host (Send_Player_Options 0x46D810's
+// body in line), the players' accept marks cleared (0x46D430's body in
+// line) and the rows shown again (the name combos 0x46F600, the sides
+// 0x46F6D0, the colours 0x46F8F0's body, the starts 0x46FAC0, the accept
+// pictures and the accept button).
+void Choice_Made(void * dialog)
+{
+	if (NetShare::IsHandleNetworkName()) { // 0x5E8760
+		CoopCampaignDialog::Send_Options();
+	} else {
+		CoopCampaignDialog::Send_Player_Options();
+	}
+	CoopCampaignDialog::Clear_Player_Accepts();
+	if (void * const shown = Setup_Dialog(dialog)) {
+		Refresh_Rows(shown);
+	}
+}
+
+// The chat box's notification (control 0x540, in line in 0x46DFD0): its
+// text fitted (NetShare::Fit_Chat_Text 0x5EDD00, the answer destroyed at
+// once, 0x7B6760); on notification 0x501 (the line entered) the box's
+// text (message 0x4B3, at most 111 characters) taken and the box emptied,
+// the dialog repainted (InvalidateRect with erase); a line of more than
+// two characters printed ("[%s] %s" with this player's name, in the
+// colour 0x40FFFF read from 0x7EEF44) and sent as a chat packet (0xC,
+// zeroed: the handle, the text, the colour 0xF0F0 read from 0x7EEF2C and
+// Game::NetworkText's check value) to every node but the first that is
+// not null, the count read once.
+void Chat_Line(void * dialog, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	NetShare::Fit_Chat_Text(reinterpret_cast<void *>(lParam)); // 0x5EDD00; ~WideWstring 0x7B6760
+	if ((wParam >> 16) != 0x501) {
+		return;
+	}
+	WideChar text[0x70];
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x540), 0x4B3, 0x6F,
+		reinterpret_cast<std::intptr_t>(text)); // 0x7E14A8, 0x7E14A4
+	text[0x6F] = 0;
+	std::size_t const length = Wide_Length(text); // 0x7CA405
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x540), 0x4B2, 0,
+		reinterpret_cast<std::intptr_t>(u"")); // 0x887734
+	Platform::Invalidate_Rect(dialog, nullptr, 1); // 0x7E149C
+	// Quirk kept: a line of one or two characters is dropped.
+	if (length <= 2) {
+		return;
+	}
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	static WideChar const format[] = u"[%s] %s"; // 0x81B460
+	NetShare::Print_To_Chat_Output(0x40FFFF, format, CharToWideRing(session.Handle), text); // 0x7EEF44; 0xA8B380, 0x735120; 0x5E2700
+	GlobalPacketType packet; // 0x71 dwords, a word and a byte zeroed
+	packet.Command = 0xC;
+	std::strcpy(packet.Name, session.Handle); // in line: the handle's 20 bytes fit
+	for (std::size_t i = 0; i <= length; ++i) { // wcscpy 0x7CA489: at most 111 characters and the terminator
+		packet.Message[i] = text[i];
+	}
+	packet.Color = 0xF0F0; // 0x7EEF2C
+	packet.NameCRC = Game::Name_CRC(Game::NetworkText); // 0xA8D610; 0x5DAC00
+	IPXManagerClass & ipx = IPXManagerClass::Instance; // 0xA8E9C0
+	int const count = NodeNameType::Array.Count; // 0xA8DA84, read once
+	for (int i = 1; i < count; ++i) {
+		NodeNameType * const node = NodeNameType::Array.Items[i]; // 0xA8DA78
+		if (node != nullptr) {
+			ipx.Send_Named_Message(&packet, 0x1C7, 1, node->Name); // 0x541260; the node's name is its first field
+			ipx.Service(); // 0x541820
+		}
+	}
+}
+
+// Message 0x497's own part (in line in 0x46DFD0, before the WM_INITDIALOG
+// body it runs on into): the slider's first scroll not seen yet; every
+// computer slot's side and colour -1, the colour choices made again
+// (0x4E43C0; with the eighth argument the colour combos filled, 0x4E4820);
+// every row's start -2 (Config.AISlots.Starts, and each player node's, 0x696FF0)
+// and the start choices made again (0x4E4F50). With the eighth argument
+// set: this player's row found (the last row whose node is named as the
+// session's handle, the rows read up to the node list's count), its colour
+// chosen (0x4E48E0), the game mode's slot 14 given the dialog, the
+// difficulty slider (0x732) given its range (0 to 2) and the difficulty
+// (posted 0x4AC, TBM_SETRANGE, TBM_SETPOS), the other rows disabled
+// (0x46DCC0), a guest's own choices sent (0x46D810's body in line), the
+// rows shown again and the setup controls shown (0x46DE20 with SW_SHOW);
+// without it, the setup controls hidden. Then the 20 second timer 1 set.
+void Setup_Rows(void * dialog)
+{
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	CampaignScoreClass::DifficultySliderSeen = false; // 0x89E0A2
+	bool const next = CampaignScoreClass::unknown_89E05D;
+	AISlotsStruct & slots = session.Config.AISlots; // 0xA8B27C
+	for (int i = 0; i < 8; ++i) {
+		slots.Colors[i] = -1;    // 0xA8B2BC
+		slots.Countries[i] = -1; // 0xA8B29C
+	}
+	GDlgSupp::InitColorChoices(); // 0x4E43C0
+	if (next) {
+		GDlgSupp::FillColorCombos(dialog); // 0x4E4820
+	}
+	for (int row = 0; row < 8; ++row) {
+		slots.Starts[row] = -2; // 0xA8B2DC
+		NodeNameType * const node = session.PlayerRowNodes[row]; // 0xA8DA90
+		if (NetShare::IsPlayerNode(node)) { // 0x5E93F0
+			node->SetStartPoint(-2); // 0x696FF0
+		}
+	}
+	GDlgSupp::InitStartChoices(); // 0x4E4F50
+	if (!next) {
+		CoopCampaignDialog::ShowControls(dialog, 0); // 0x46DE20; SW_HIDE
+		Platform::Timer_Set(dialog, 1, 20000); // SetTimer 0x7E1494
+		return;
+	}
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) { // 0xA8DA84, read each round
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopScoreOwnRowSearchBound: the executable reads the rows'
+			// nodes up to the node list's count (past the eight at 0xA8DA90
+			// for a longer list); this stops at the eight.
+			if (i >= 8) {
+				break;
+			}
+		}
+		NodeNameType const * const node = session.PlayerRowNodes[i]; // 0xA8DA90, unbounded
+		if (node != nullptr && Wide_Same(CharToWideRing(session.Handle), node->Name)) { // 0x735120; wcscmp 0x7CA5D3
+			session.OwnRow = i; // 0xA8DA8C; no break: the last such row
+		}
+	}
+	GDlgSupp::SelectPlayerColor(dialog, session.OwnRow); // 0x4E48E0
+	if (session.MPGameMode != nullptr) { // 0xA8B23C
+		session.MPGameMode->vt_entry_38(dialog); // slot 14
+	}
+	if (void * const slider = Platform::Get_Dialog_Item(dialog, 0x732)) { // 0x7E14A8
+		Platform_PostMessage(slider, 0x4AC, 0, 0); // 0x7E14AC
+		Platform_PostMessage(slider, 0x406, 1, 0x20000); // TBM_SETRANGE: 0 to 2
+		Platform_PostMessage(slider, 0x405, 1, GameOptionsClass::Instance.CampDifficulty); // TBM_SETPOS; 0xA8EB68
+	}
+	CoopCampaignDialog::EnableOtherRows(dialog, 0); // 0x46DCC0
+	if (!NetShare::IsHandleNetworkName()) {
+		CoopCampaignDialog::Send_Player_Options();
+	}
+	if (void * const shown = Setup_Dialog(dialog)) {
+		Refresh_Rows(shown);
+	}
+	CoopCampaignDialog::ShowControls(dialog, 5); // SW_SHOW
+	Platform::Timer_Set(dialog, 1, 20000); // SetTimer 0x7E1494
+}
+
+// The time `seconds` shown at control 0x3EA (Format_Time's body in line,
+// its null test kept) and the map's description at 0x77E.
+void Show_Time_And_Map(void * dialog)
+{
+	SessionClass & session = SessionClass::Instance;
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x77E), 0x4B2, 0,
+		reinterpret_cast<std::intptr_t>(session.Config.MapDescription)); // 0xA8B322
+	// The executable formats into 32 characters on its stack (64 here, as
+	// Format_Time writes: the time format is short).
+	WideChar text[64];
+	text[0] = 0;
+	CampaignScoreClass::Format_Time(text, CampaignScoreClass::unknown_89E050 / 60); // 0x46D360's body in line
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x3EA), 0x4B2, 0, reinterpret_cast<std::intptr_t>(text));
+}
+
+// The status a score line's player gets (its control EndLineControls[i][5],
+// TXT_WAITING or TXT_READY for this player's line) when this player's
+// accept mark is set or cleared (in line twice in 0x46DFD0): the first
+// line named as the node list's first node (this computer), the lines
+// read up to the session's ScoreCount (read each round).
+void Tell_Own_Line(void * dialog, char const * label, int number)
+{
+	SessionClass const & session = SessionClass::Instance;
+	for (int i = 0; i < session.ScoreCount; ++i) { // 0xA8D580
+		int const control = EndLineControls[i][5]; // 0x81B200 + 0x18 * i, read before the compare
+		NodeNameType const * const own = NodeNameType::Array.Items[0]; // 0xA8DA78
+		if (Wide_Same(own->Name, CampaignScoreClass::Lines[i]->Name)) { // wcscmp 0x7CA5D3; 0x89DF80
+			WideChar const * const text = StringTable::LoadString(label, nullptr, CampScorSource, number); // 0x734E60
+			Platform::Send_Message(Platform::Get_Dialog_Item(dialog, control), 0x4B2, 0, reinterpret_cast<std::intptr_t>(text));
+			return;
+		}
+	}
+}
+
+} // namespace
+
+// gamemd 0x46DFD0 CampaignScoreClass::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
+//
+// Show's dialog (0xBC6): the mission's score and the next mission's setup.
+// UI::StandardWndProc first, its answer when not 0; the answer word from
+// DWL_USER. By message:
+//  - WM_DESTROY: the map preview (ModemLobby::Preview) deleted, timer 1
+//    killed;
+//  - WM_PAINT: the preview's start points drawn, a pending fade run, the
+//    window validated;
+//  - WM_INITDIALOG (and message 0x497 after its own part, Setup_Rows): the
+//    map's description and the time played; every mark set, then the
+//    player rows' cleared; each score line (up to the session's
+//    ScoreCount) in its house's colour: the name, kills, lost, built and
+//    score, then its status: TXT_WAITING when a row's node is named as the
+//    line, else TXT_ABORTED (and the accept button disabled) when the mark
+//    past the eight is clear (the row index is 8 then: the executable
+//    reads the byte after the marks); the host's difficulty slider
+//    enabled; the game mode's name, the top panel animated with the map's
+//    description and preview (eighth argument) or not; this player's mark
+//    cleared (unknown_89E05C) and the start choices reset for the
+//    scenario's human start spots;
+//  - WM_COMMAND (the low word): the sides (0x510, 0x6A1), colours (0x522,
+//    0x6A2) and starts (0x6A3, 0x6A4) changed (NetShare's handlers, then
+//    Choice_Made); the chat box (0x540, Chat_Line); the leave button
+//    (0x5C0: the answer 2, the outcome false, 0x24 to the others in a LAN
+//    or Internet game; the procedure answers 1); the accept button (0x6D1:
+//    this row disabled, the host's options sent once the difficulty has
+//    moved; then accepted (TXT_READY on this player's line, the button
+//    disabled, unknown_89E05C set) or no longer (TXT_WAITING, the button
+//    says GUI:Continue, 0x5C0 enabled, unknown_89E05C cleared); either way
+//    the answer 1 and the dialog repainted);
+//  - WM_TIMER: timer 0 (the slider's delay) killed and, when the slider
+//    moved meanwhile, the options sent (whoever this is), the marks
+//    cleared and the rows shown again; timer 1 sends 0xD to the others;
+//  - WM_HSCROLL of the slider: the difficulty taken (not at the first
+//    scroll after 0x497); while the delay runs only noted (DifficultyMoved,
+//    never cleared); else the options sent, the marks cleared, the rows
+//    shown again and the 500 ms delay started;
+//  - 0x4ED: the dialog frame drawn, the control image asked for, the
+//    dialog hidden.
+// Anything else answers 0.
 std::intptr_t CampaignScoreClass::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x46DFD0, dialog, message, wParam, lParam);
+	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
+	if (handled != 0) {
+		return handled;
+	}
+	auto * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	switch (message) {
+	case 0x02: // WM_DESTROY
+		if (PreviewClass * const preview = ModemLobby::Preview) { // 0xAC1154
+			delete preview; // 0x6406F0, 0x7C8B3D
+			ModemLobby::Preview = nullptr;
+		}
+		Platform::Timer_Kill(dialog, 1); // KillTimer 0x7E148C
+		return 0;
+	case 0x0F: // WM_PAINT
+		if (ModemLobby::Preview != nullptr) {
+			ModemLobby::Preview->DrawStartPoints(dialog); // 0x640710
+		}
+		OwnerDraw::RunPendingFadeOut(dialog); // 0x607FD0
+		Platform::Validate_Rect(dialog, nullptr); // 0x7E1478
+		return 0;
+	case 0x497:
+		Setup_Rows(dialog);
+		[[fallthrough]]; // on into WM_INITDIALOG's body
+	case 0x110: { // WM_INITDIALOG
+		Show_Time_And_Map(dialog);
+		std::memset(CoopCampaignDialog::Accepted, 1, sizeof(CoopCampaignDialog::Accepted)); // 0x1010101 twice
+		CoopCampaignDialog::Clear_Player_Accepts(); // 0x46D430's body in line
+		for (int i = 0; i < session.ScoreCount; ++i) { // 0xA8D580, read each round
+			if constexpr (Fixes::Enabled) {
+				// FIX CoopScoreInitLineBound: the executable shows a score
+				// line for every ScoreCount (reading past the eight lines at
+				// 0x89DF80 and the control table at 0x81B1EC for more); this
+				// stops at eight.
+				if (i >= 8) {
+					break;
+				}
+			}
+			CampaignScoreType const * const entry = Lines[i]; // 0x89DF80
+			ColorScheme const * const scheme = ColorScheme::Array.Items[entry->Color]; // 0xB054D4; +0x28, unchecked
+			HsvColor const hsv{scheme->BaseColor.R, scheme->BaseColor.G, scheme->BaseColor.B}; // +0x308
+			ColorStruct rgb{};
+			ColorStruct const * const got = hsv.ToRgb(&rgb); // 0x517440
+			std::intptr_t const colour = static_cast<std::intptr_t>(got->R) | (static_cast<std::intptr_t>(got->G) << 8)
+				| (static_cast<std::intptr_t>(got->B) << 16);
+			int const * const controls = EndLineControls[i]; // 0x81B1EC
+			// "%d" into 32 characters each on the executable's stack.
+			WideChar kills[32];
+			WideChar lost[32];
+			WideChar built[32];
+			WideChar score[32];
+			Tell_Coloured(dialog, controls[0], entry->Name, colour);
+			Print(kills, 32, u"%d", entry->Kills[0]); // 0x81B3D0; +0x40
+			Tell_Coloured(dialog, controls[1], kills, colour);
+			Print(lost, 32, u"%d", entry->Lost[0]); // +0x30
+			Tell_Coloured(dialog, controls[2], lost, colour);
+			Print(built, 32, u"%d", entry->Built[0]); // +0x50
+			Tell_Coloured(dialog, controls[3], built, colour);
+			Print(score, 32, u"%d", entry->Score[0]); // +0x60
+			Tell_Coloured(dialog, controls[4], score, colour);
+			bool found = false;
+			int row = 0;
+			for (; row < 8; ++row) {
+				NodeNameType const * const node = session.PlayerRowNodes[row]; // 0xA8DA90
+				if constexpr (Fixes::Enabled) {
+					// FIX CoopScoreInitNullRow: the executable compares an
+					// empty row's name through null (wcscmp of the node's first
+					// field, a fault); this passes an empty row over.
+					if (node == nullptr) {
+						continue;
+					}
+				}
+				if (Wide_Same(node->Name, entry->Name)) { // wcscmp 0x7CA5D3
+					found = true;
+					break;
+				}
+			}
+			int const status = controls[5];
+			if (found) {
+				WideChar const * const text = StringTable::LoadString("TXT_WAITING", nullptr, CampScorSource, 0x4BD); // 0x81B448
+				Platform::Send_Message(Platform::Get_Dialog_Item(dialog, status), 0x4B2, 0, reinterpret_cast<std::intptr_t>(text));
+			} else {
+				// The row index is 8 here: the executable tests the byte
+				// after the eight marks (0x89E008). Modelling: that byte is
+				// the low byte of CampaignEndScoreClass::unknown_89E008.
+				bool mark = (CampaignEndScoreClass::unknown_89E008 & 0xFF) != 0;
+				if constexpr (Fixes::Enabled) {
+					// FIX CoopScoreInitMarkPastRows: the executable tests the
+					// accept mark at the row index after its search (always
+					// 8 here: the low byte of the closing score's difficulty
+					// at 0x89E008, past the eight marks); this reads a line
+					// whose player has no row as not accepted.
+					mark = false;
+				}
+				if (!mark) {
+					WideChar const * const text = StringTable::LoadString("TXT_ABORTED", nullptr, CampScorSource, 0x4C0); // 0x81B42C
+					Platform::Send_Message(Platform::Get_Dialog_Item(dialog, status), 0x4B2, 0, reinterpret_cast<std::intptr_t>(text));
+					Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x6D1), 0); // 0x7E14A0
+				}
+			}
+			Platform::Send_Message(Platform::Get_Dialog_Item(dialog, status), 0x498, 0, colour);
+		}
+		if (NetShare::IsHandleNetworkName()) { // 0x5E8760
+			if (void * const slider = Platform::Get_Dialog_Item(dialog, 0x732)) {
+				Platform::Enable_Window(slider, 1);
+			}
+		}
+		NetShare::Show_Mode_Name(dialog, session.MPGameMode); // 0x5E2EF0; 0xA8B23C
+		if (unknown_89E05D) {
+			OwnerDraw::EnableTopPanelAnimation(dialog); // 0x60CBA0
+			NetShare::Show_Map_Description(dialog);     // 0x5E2F60
+			NetShare::Show_Map_Preview(dialog);         // 0x5ED370
+		} else {
+			OwnerDraw::DisableTopPanelAnimation(dialog); // 0x60CC00
+		}
+		unknown_89E05C = false;
+		GDlgSupp::ResetStartChoices(ScenarioClass::Instance->NumCoopHumanStartSpots); // 0x4E4FC0; 0xA8B230 +0x11E4, unchecked
+		return 0;
+	}
+	case 0x111: { // WM_COMMAND: the low word
+		int const id = static_cast<int>(wParam & 0xFFFF);
+		switch (id) {
+		case 0x510:
+		case 0x6A1:
+			NetShare::SideComboChanged(dialog, id); // 0x5E9B60
+			Choice_Made(dialog);
+			return 0;
+		case 0x522:
+		case 0x6A2:
+			NetShare::ColorComboChanged(dialog, id); // 0x5E9C00
+			Choice_Made(dialog);
+			return 0;
+		case 0x6A3:
+		case 0x6A4:
+			NetShare::StartComboChanged(dialog, id); // 0x5E9CE0
+			Choice_Made(dialog);
+			return 0;
+		case 0x540:
+			Chat_Line(dialog, wParam, lParam);
+			return 0;
+		case 0x5C0: // leave
+			if constexpr (Fixes::Enabled) {
+				// FIX CoopScoreNoValue: the executable stores the answer
+				// through the dialog's value (DWL_USER) unchecked (a fault
+				// for none); this stores nothing without one.
+				if (answer == nullptr) {
+					return 1;
+				}
+			}
+			*answer = 2;
+			unknown_89E04C = false;
+			if (session.GameMode == 3 || session.GameMode == 4) { // 0xA8B238
+				Send_Command(0x24);
+			}
+			return 1;
+		case 0x6D1: { // accept
+			CoopCampaignDialog::EnableOwnRow(dialog, 0); // 0x46DD70
+			if (DifficultyMoved && NetShare::IsHandleNetworkName()) { // 0x89E0A1
+				CoopCampaignDialog::Send_Options();
+			}
+			bool read = true; // the own line looked for: the node list's first node read unchecked
+			if constexpr (Fixes::Enabled) {
+				// FIX CoopScoreAcceptLines: the executable reads the node
+				// list's first node unchecked (an empty list) and the score
+				// lines up to ScoreCount (past the eight at 0x89DF80 and the
+				// control table at 0x81B200 for more); this looks for the
+				// line only with a node and among the eight.
+				read = NodeNameType::Array.Count > 0 && session.ScoreCount <= 8;
+			}
+			bool const accepted = unknown_89E05C;
+			if (!accepted) {
+				if (read) {
+					Tell_Own_Line(dialog, "TXT_READY", 0x542); // 0x81B454
+				}
+				Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x6D1), 0);
+			} else {
+				if (read) {
+					Tell_Own_Line(dialog, "TXT_WAITING", 0x553); // 0x81B448
+				}
+				WideChar const * const text = StringTable::LoadString("GUI:Continue", nullptr, CampScorSource, 0x558); // 0x81B438
+				Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x6D1), 0x4B2, 0, reinterpret_cast<std::intptr_t>(text));
+				Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, 0x5C0), 1);
+			}
+			if (!Fixes::Enabled || answer != nullptr) { // FIX CoopScoreNoValue (above): nothing stored without a value
+				*answer = 1;
+			}
+			unknown_89E05C = !accepted;
+			Platform::Invalidate_Rect(dialog, nullptr, 0); // 0x7E149C
+			return 0;
+		}
+		default:
+			return 0;
+		}
+	}
+	case 0x113: // WM_TIMER
+		if (wParam == 0) { // the slider's delay
+			Platform::Timer_Kill(dialog, 0); // 0x7E148C
+			DifficultyTimerSet = false;
+			if (!DifficultyMoved) {
+				return 0;
+			}
+			CoopCampaignDialog::Send_Options(); // 0x46D4A0: whoever this is
+			CoopCampaignDialog::Clear_Player_Accepts();
+			if (void * const shown = Setup_Dialog(dialog)) {
+				Refresh_Rows(shown); // 0x46F600's body in line (by NameComboId 0x46F5E0), the same steps
+			}
+			return 0;
+		}
+		if (wParam == 1) {
+			Send_Command(0xD);
+		}
+		return 0;
+	case 0x114: // WM_HSCROLL
+		if (reinterpret_cast<void *>(lParam) != Platform::Get_Dialog_Item(dialog, 0x732)) {
+			return 0;
+		}
+		if (DifficultySliderSeen) {
+			GameOptionsClass::Instance.CampDifficulty = static_cast<int>(
+				Platform::Send_Dialog_Item_Message(dialog, 0x732, 0x400, 0, 0)); // TBM_GETPOS, 0x7E1490; 0xA8EB68
+		} else {
+			DifficultySliderSeen = true;
+		}
+		if (DifficultyTimerSet) {
+			DifficultyMoved = true;
+			return 0;
+		}
+		CoopCampaignDialog::Send_Options();
+		CoopCampaignDialog::Clear_Player_Accepts();
+		if (void * const shown = Setup_Dialog(dialog)) {
+			Refresh_Rows(shown); // 0x46F600's body in line, the same steps
+		}
+		Platform::Timer_Set(dialog, 0, 500); // 0x7E1494
+		DifficultyTimerSet = true;
+		return 0;
+	case 0x4ED:
+		Draw_Dialog_Frame(nullptr, true);            // 0x52FEC0
+		OwnerDraw::SetNeedsControlImage(dialog, 1); // 0x60F760
+		Platform::Show_Window(dialog, 0);           // 0x7E1498; SW_HIDE
+		return 0;
+	default:
+		return 0;
+	}
 }
 
 // gamemd 0x471420 CampaignEndScoreClass::Show(DynamicVectorClass<CampaignScoreType *>, int, int, int, wchar_t const *) (?)
@@ -666,7 +1304,7 @@ void CampaignEndScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, i
 	if (count > 1) {
 		// The executable sorts all `count` (the blocks it copied past the
 		// eight slots too); the eight kept here.
-		CRT_qsort(Lines, static_cast<std::size_t>(copied), sizeof(Lines[0]), &Compare_Score_Lines); // 0x7C8B48
+		CRT_qsort(Lines, static_cast<std::size_t>(copied), sizeof(Lines[0]), &CampaignScoreClass::Compare_Lines); // 0x7C8B48
 	}
 	unknown_89DFC0 = unknown9;
 	unknown_89E008 = unknown8;
@@ -680,9 +1318,54 @@ void CampaignEndScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, i
 	Seam::OwnerDraw_Unload_Score_Art();     // 0x72D350
 }
 
-// 0x470D30, not in the ledger (no marker): pending.
+// gamemd 0x470D30 CampaignEndScoreClass::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t CampaignEndScoreClass::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x470D30, dialog, message, wParam, lParam);
+	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
+	if (handled != 0) {
+		return handled;
+	}
+	auto * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
+	switch (message) {
+	case 0x0F: // WM_PAINT
+		OwnerDraw::Paint(dialog);             // 0x621E90
+		OwnerDraw::RunPendingFadeOut(dialog); // 0x607FD0
+		return 0;
+	case 0x110: // WM_INITDIALOG
+		End_Init_Dialog(dialog);
+		return 0;
+	case 0x111: // WM_COMMAND: the low word alone
+		if (static_cast<unsigned short>(wParam) == 0x6D1) {
+			if constexpr (Fixes::Enabled) {
+				// FIX CoopEndScoreNoValue: the executable stores the answer
+				// through a dialog's null value (DWL_USER) and faults; this
+				// stores nothing without one.
+				if (answer == nullptr) {
+					return 0;
+				}
+			}
+			*answer = 1;
+		}
+		return 0;
+	case 0x497:
+		Platform_PostMessage(Platform::Get_Dialog_Item(dialog, 0x72B), 0x4D7, 0,
+			static_cast<long>(reinterpret_cast<std::intptr_t>(dialog))); // 0x7E14AC, 0x7E14A8
+		return 0;
+	case 0x4D8:
+		if (wParam == 0) {
+			Platform::Send_Dialog_Item_Message(dialog, 0x72B, 0x4D5, 0, 0x1D); // 0x7E1490
+		}
+		return 0;
+	case 0x4EC:
+		Platform::Send_Dialog_Item_Message(dialog, 0x72B, 0x4D3, 0, 0);
+		return 0;
+	case 0x4ED:
+		Draw_Dialog_Frame(nullptr, true);              // 0x52FEC0
+		Platform::Show_Window(dialog, 0);             // 0x7E1498; SW_HIDE
+		OwnerDraw::SetNeedsControlImage(dialog, 1);   // 0x60F760
+		return 0;
+	default:
+		return 0;
+	}
 }

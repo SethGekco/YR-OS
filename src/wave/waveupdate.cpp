@@ -97,3 +97,12 @@ void WaveClass::UpdateMagnetron()
 	}
 	ObjectClass::Update(); // 0x5F3E70
 }
+
+// gamemd 0x7610D0 WaveClass::UpdateLaser() (?)
+void WaveClass::UpdateLaser()
+{
+	LaserEC -= 6; // +0x1D0
+	if (LaserEC < 32) {
+		UnInit(); // slot 62, a jump
+	}
+}

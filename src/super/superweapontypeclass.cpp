@@ -5,6 +5,7 @@
 #include "types/technotypeclass.h"
 
 // gamemd 0x4E7860 SuperWeaponTypeClass::Array initializer (?)
+// gamemd 0x4E78A0 SuperWeaponTypeClass::Array exit routine (?)
 DynamicVectorClass<SuperWeaponTypeClass *> SuperWeaponTypeClass::Array;      // 0xA8E330
 SuperWeaponTypeClass **& SuperWeaponTypeClass::ArrayItems = Array.Items; // 0xA8E334
 int & SuperWeaponTypeClass::ArrayCount = Array.Count;                    // 0xA8E340
@@ -137,7 +138,22 @@ void SuperWeaponTypeClass::ComputeCRC(CRCEngine & crc) const
 	crc(ManualControl);        // +0xF5
 }
 
+// gamemd 0x6CE700 SuperWeaponTypeClass::SuperWeaponTypeClass(NoInit)
+// (?) no caller in the executable: Load holds the same code in line.
+void SuperWeaponTypeClass::ConstructNoInit()
+{
+	AbstractTypeClass::ConstructNoInit(); // 0x410960
+	SidebarImage = nullptr;               // +0xB8
+	// The four vtable words (0x7F4090, 0x7F4074, 0x7F406C, 0x7F4064) are
+	// the language's part.
+}
+
 // gamemd 0x6CEFE0 SuperWeaponTypeClass::~SuperWeaponTypeClass() (deleting)
+// gamemd 0x6CE740 SuperWeaponTypeClass::~SuperWeaponTypeClass()
+// gamemd 0x6CE7B0 SuperWeaponTypeClass::~SuperWeaponTypeClass() (no function starts there: part of 0x6CE740)
+// (0x6CE740 is the plain body the deleting one holds in line. Its last
+// two bytes, 0x6CE7B0, are a ledger row of their own: a split, not a
+// function.)
 SuperWeaponTypeClass::~SuperWeaponTypeClass()
 {
 	// The vtables first, then Array's slot 4 (FindItemIndex, an equality
@@ -219,10 +235,10 @@ long SuperWeaponTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	// The no-init constructor in place: AbstractTypeClass's (0x410960),
-	// the sidebar image forgotten, then the four vtable words.
+	// The no-init constructor in place (0x6CE700's body, in line here):
+	// AbstractTypeClass's (0x410960), the sidebar image forgotten, then
+	// the four vtable words.
 	ConstructNoInit();
-	SidebarImage = nullptr; // +0xB8
 	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
 	swizzle.Swizzle(reinterpret_cast<void **>(&WeaponType));  // +0x9C
 	swizzle.Swizzle(reinterpret_cast<void **>(&AuxBuilding)); // +0xC8

@@ -240,7 +240,7 @@ char const MainOptFile[] = "D:\\ra2mdpost\\MainOpt.cpp"; // 0x82A2A8
 
 } // namespace
 
-// Not in the ledger: 0x561350 (no marker).
+// gamemd 0x561350 Game::Mode_Confirm_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
 std::intptr_t Game::Mode_Confirm_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50

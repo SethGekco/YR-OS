@@ -27,6 +27,15 @@ struct VolumeStruct
 	// Current follows on the next Update.
 	void Set(int level);
 
+	// (?) Immediate set alone (the target kept): the next Update jumps.
+	// Nothing calls it (0x407160, between Set and Fade). Named by
+	// behavior.
+	void SetImmediate();
+
+	// (?) Whether Current has not reached Target yet (setne). Nothing
+	// calls it (0x407090, before WaitForTarget). Named by behavior.
+	bool IsMoving() const;
+
 	// Asks for `level` gradually: Immediate is cleared; when the level is
 	// at rest (target reached) the clock is stamped so the move starts
 	// now.

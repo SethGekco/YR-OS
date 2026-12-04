@@ -1,7 +1,12 @@
 address	size	kind	replacement	evidence
+0x403470	8	thunk	adjust this by +104 (0x68), then call VolumeStruct::Set(int) (?)	adjustor thunk (add ecx, 0x68; jmp 0x407150); 0 callers; tools/trivial.py
+0x403480	8	thunk	adjust this by +104 (0x68), then call VolumeStruct::Fade(int) (?)	adjustor thunk (add ecx, 0x68; jmp 0x407170); 0 callers; tools/trivial.py
 0x4068e0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 336 callers; the compiled-out debug/log print: game code calls it with format strings (e.g. 0x734e60)
+0x407080	5	thunk	call the target directly: VolumeStruct::Fade(int) (?)	5-byte jmp thunk (E9) to 0x407170; Ghidra name thunk_FUN_00407170; 0 callers; tools/trivial.py
 0x408530	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 4 callers
+0x40d260	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 5 immediates; tools/trivial.py
 0x40d300	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers
+0x410590	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 04 00); 0 callers, 78 data words; tools/trivial.py
 0x413490	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 1 callers
 0x454ce0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 2 callers
 0x45e750	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
@@ -10,6 +15,7 @@ address	size	kind	replacement	evidence
 0x48ded0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x4a4ac0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 7 callers
 0x4aad20	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 1 callers
+0x4b4770	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
 0x4b69d0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x4da2b0	5	thunk	call the target directly: FUN_005b2ef0	5-byte jmp thunk (E9) to 0x5b2ef0; Ghidra name thunk_FUN_005b2ef0; 0 callers
 0x4db250	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 0 callers
@@ -18,22 +24,54 @@ address	size	kind	replacement	evidence
 0x4f6eb0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x4ff540	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 1 callers
 0x5175d0	2	thunk	drop: dead stub (jmp $ infinite loop)	2-byte EB FE; Ghidra: "Do nothing block with infinite loop"; 2 callers
+0x522a50	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 04 00); 0 callers; tools/trivial.py
+0x523c80	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
 0x52cb80	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x52d610	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
+0x52d620	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 data words; tools/trivial.py
+0x52d630	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
 0x532130	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x532140	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
+0x544df0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x547ce0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x55e410	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x56c500	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x597d40	5	thunk	call the target directly: LoadOptionsClass::DeleteDialog() (?)	5-byte jmp thunk (E9) to 0x558840; Ghidra name thunk_FUN_00558840; 0 callers; tools/trivial.py
+0x5ae570	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 04 00); 0 callers; tools/trivial.py
+0x5ae580	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 04 00); 0 callers; tools/trivial.py
 0x5bbed0	5	thunk	call the target directly: FUN_005bbee0	5-byte jmp thunk (E9) to 0x5bbee0; Ghidra name thunk_FUN_005bbee0; 0 callers
+0x5bcc20	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
+0x5cd310	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
 0x5d0580	5	thunk	call the target directly: FUN_007b46f0	5-byte jmp thunk (E9) to 0x7b46f0; Ghidra name thunk_FUN_007b46f0; 0 callers
 0x5d0590	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 6 callers
+0x5d5860	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 04 00); 1 callers; tools/trivial.py
 0x5d5890	6	thunk	call the import directly: WINMM.dll!timeGetTime	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WINMM.DLL::timeGetTime
+0x5d58a0	6	thunk	call the import directly: WINMM.DLL::timeGetTime	6-byte jmp *[IAT 0x7e1530] (FF 25); 0 callers; tools/trivial.py
+0x5daf10	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x5dfdd0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x5dfde0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x5dfdf0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
 0x5f3340	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 2 callers
+0x5f5c10	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x5f76a0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
 0x5fa430	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x5fd230	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x5fd240	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x5fd250	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x5fd260	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x5fe520	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
 0x60d430	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x60d440	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 2 callers
 0x6370a0	5	thunk	call the target directly: FUN_006370b0	5-byte jmp thunk (E9) to 0x6370b0; Ghidra name thunk_FUN_006370b0; 0 callers
 0x63f7b0	5	thunk	call the target directly: FUN_00652cf0	5-byte jmp thunk (E9) to 0x652cf0; Ghidra name thunk_FUN_00652cf0; 0 callers
+0x652100	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
 0x65ca70	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 0 callers
 0x691b30	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x69a300	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x69b8b0	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 08 00); 0 callers; tools/trivial.py
+0x6a3da0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
 0x6a4ff0	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 2 callers
+0x6b4c70	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 04 00); 0 callers; tools/trivial.py
 0x6b8b10	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 5 callers
 0x6b8b20	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x6c9f00	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
@@ -42,12 +80,22 @@ address	size	kind	replacement	evidence
 0x705d60	5	thunk	call the target directly: FUN_006385c0	5-byte jmp thunk (E9) to 0x6385c0; Ghidra name thunk_FUN_006385c0; 0 callers
 0x709a30	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 1 callers
 0x7179c0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x71de90	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
 0x7236d0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x731a90	5	thunk	call the target directly: Planning::IsActive() (?)	5-byte jmp thunk (E9) to 0x637aa0; Ghidra name thunk_FUN_00637aa0; 0 callers; tools/trivial.py
 0x749010	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x74ff40	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x763720	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x771780	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
+0x771790	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
 0x7717f0	5	thunk	call the target directly: FUN_007529e0	5-byte jmp thunk (E9) to 0x7529e0; Ghidra name thunk_FUN_007529e0; 0 callers
+0x776ea0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
 0x778170	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 2 callers
+0x77d190	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
+0x77d710	5	thunk	call the target directly: WOL::Pump() (?)	5-byte jmp thunk (E9) to 0x77f900; Ghidra name thunk_FUN_0077f900; 0 callers, 56 immediates; tools/trivial.py
+0x790de0	5	thunk	drop: not code (a seed inside another instruction)	E9 to 0x40e20dcc, outside .text; Ghidra name <EXTERNAL>::thunk_EXT_FUN_40e20dcc; 0 callers, 1 data words; tools/trivial.py
+0x796b20	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
+0x7ac4f0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers, 1 immediates; tools/trivial.py
 0x7c5ee4	28	compiler	drop: no-op (saves the FPU control word for the fast _ftol)	reads in_FPUControlWord into DAT_00822d80; called once from WinMain 0x6bb9a0
 0x7c5f00	61	compiler	static_cast<long long>(x): truncating float-to-int (_ftol)	fistp with in_FPUControlWord compared to DAT_00822d80; 461 callers across the game; behavior matters: conversion must truncate toward zero (RC=chop set by _controlfp in WinMain)
 0x7c8962	6	thunk	call the import directly: WSOCK32.dll!htonl (ordinal 8)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_8
@@ -77,7 +125,10 @@ address	size	kind	replacement	evidence
 0x7c8a1c	6	thunk	call the import directly: IMM32.dll!ImmAssociateContext	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name IMM32.DLL::ImmAssociateContext
 0x7c8a22	6	thunk	call the import directly: IMM32.dll!ImmGetContext	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name IMM32.DLL::ImmGetContext
 0x7c8a28	6	thunk	call the import directly: IMM32.dll!ImmNotifyIME	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name IMM32.DLL::ImmNotifyIME
+0x7c8a2e	6	thunk	call the import directly: IMM32.DLL::ImmGetCandidateListA	6-byte jmp *[IAT 0x7e10c0] (FF 25); 1 callers; tools/trivial.py
 0x7c8a34	6	thunk	call the import directly: IMM32.dll!ImmGetCompositionStringA	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name IMM32.DLL::ImmGetCompositionStringA
+0x7c8a3a	6	thunk	call the import directly: IMM32.DLL::ImmSetOpenStatus	6-byte jmp *[IAT 0x7e10c8] (FF 25); 2 callers; tools/trivial.py
+0x7c8a40	6	thunk	call the import directly: BINKW32.DLL::_BinkClose@4	6-byte jmp *[IAT 0x7e15a4] (FF 25); 0 callers; tools/trivial.py
 0x7c8a8e	41	cxxrt	type_info::~type_info	writes type_info::vftable, frees the undecorated-name buffer under lock 0x1b
 0x7c8ab7	28	cxxrt	type_info scalar deleting destructor	calls 0x7c8a8e then operator delete if (flags & 1)
 0x7c8ad3	27	cxxrt	type_info::operator==	strcmp of the two decorated names at +9 (skips the leading dot)
@@ -582,6 +633,7 @@ address	size	kind	replacement	evidence
 0x7dcdf2	28	thirdparty:comsupp	_com_error scalar deleting destructor	calls 0x7dce3b then operator delete if (flags & 1)
 0x7dce3b	38	thirdparty:comsupp	_com_error::~_com_error	Releases the IErrorInfo, LocalFree of the formatted message
 0x7dce7a	6	thunk	call the import directly: KERNEL32.dll!RtlUnwind	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name KERNEL32.DLL::RtlUnwind
+0x7dce80	6	thunk	call the import directly: KERNEL32.DLL::GetCommandLineA	6-byte jmp *[IAT 0x7e1280] (FF 25); 0 callers; tools/trivial.py
 0x7dcfc4	308	crt	_strupr	ASCII fast path, else __crtLCMapStringA LCMAP_UPPERCASE; 16 game callers
 0x7dd0f8	223	crt	_wcsicmp	ASCII fold fast path, else _towlower_lk; 20 game callers
 0x7dd1d7	28	crt	_getch	CONIO lock 8 around _getch_lk 0x7dd20f

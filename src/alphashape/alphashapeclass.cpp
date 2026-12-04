@@ -8,6 +8,7 @@
 #include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x4208E0 AlphaShapeClass::Array initializer (?)
+// gamemd 0x420920 AlphaShapeClass::Array exit routine (?)
 DynamicVectorClass<AlphaShapeClass *> AlphaShapeClass::Array;
 unsigned char AlphaShapeClass::BlendTable[0x10000];
 bool AlphaShapeClass::BlendTableBuilt = false;
@@ -97,6 +98,14 @@ void AlphaShapeClass::ComputeCRC(CRCEngine & crc) const
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
 
+// gamemd 0x420C50 AlphaShapeClass::AlphaShapeClass(noinit_t) (?)
+void AlphaShapeClass::ConstructNoInit()
+{
+	// AbstractClass's no-init constructor (0x4101C0) and the four vtable
+	// words (0x7E32A4 ..): nothing a field holds changes.
+}
+
+// gamemd 0x420C80 AlphaShapeClass::~AlphaShapeClass()
 // gamemd 0x421730 AlphaShapeClass::~AlphaShapeClass() (deleting)
 AlphaShapeClass::~AlphaShapeClass()
 {

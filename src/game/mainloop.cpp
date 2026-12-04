@@ -81,6 +81,7 @@ int Game::SpecialDialog = 0; // 0xA8EDA0
 bool Game::InMainLoop = false; // 0xABCD58
 
 // gamemd 0x40EB50 Game::FrameTimer initializer (?)
+// gamemd 0x40EB80 Game::FrameTimer exit routine (?)
 // The timer started on the system clock with no time left; the clock word
 // is not written. Its exit routine (0x40EB80) is a lone ret.
 CDTimerClass Game::FrameTimer{static_cast<int>(SystemTimer::GetTime()), 0, 0}; // 0x887348

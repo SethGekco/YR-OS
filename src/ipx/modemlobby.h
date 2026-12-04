@@ -280,12 +280,21 @@ public:
 	// is not, the kept ScenarioIndex back. OptionsChanged in every case.
 	void Select_Map();
 
-	// (?) The host's dialog procedure (0x5B7970, not in the ledger;
-	// pending: Pending::Call without a marker). Named by behavior.
+	// (?) The host's dialog procedure (0x5B7970; wave 25b): the standard
+	// procedure first. The trackbars (WM_HSCROLL, WM_VSCROLL, by the
+	// control in lParam) read the unit count, tech level, money, computer
+	// players, their difficulty and the game speed; WM_DESTROY deletes the
+	// preview; WM_PAINT draws its start points and validates. WM_COMMAND:
+	// OK (when ReadDialog accepts) sends the options and answers 1, cancel
+	// reads the dialog and answers 2; the colour, chat line (sent), name
+	// (0x14 characters into Handle) and side; the option boxes (one each,
+	// short game clearing the bases box and the bases box the short game,
+	// 0x69D into ShortGame as Read_Short_Game_Box does) and the map button
+	// (Select_Map). Answers 0. Named by behavior.
 	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// (?) The host's idle work while a lobby box or the map list is up
-	// (0x5BB260, not in the ledger, no marker): with an Active dialog, its
+	// (0x5BB260; marked in wave 25b): with an Active dialog, its
 	// Process(false) and Handle_Message(true); then the game's callback.
 	// False (the box goes on). Named by behavior.
 	static bool Lobby_Service();
@@ -488,8 +497,15 @@ public:
 	// surface (the old one deleted) and this dialog repainted.
 	void Receive_Preview();
 
-	// (?) The guest's dialog procedure (0x5B4B10, not in the ledger;
-	// pending: Pending::Call without a marker). Named by behavior.
+	// (?) The guest's dialog procedure (0x5B4B10; wave 25b): the standard
+	// procedure first, this object from window long 8 (unchecked).
+	// WM_DESTROY deletes the preview, WM_PAINT draws its start points and
+	// validates. WM_COMMAND: OK sends command 0x74 (acknowledged) with OK
+	// disabled; cancel reads the dialog and makes Result 2; the colour
+	// combo reads the colour; an entered chat line (0x501) goes out as
+	// command 0x68 and into the chat list; the name box (0x501/0x300) is
+	// trimmed, put back and narrowed into Handle; the side combo. Answers
+	// 0. Named by behavior.
 	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	void * Window = nullptr;        // +0x00

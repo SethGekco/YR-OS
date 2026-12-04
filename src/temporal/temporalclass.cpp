@@ -9,6 +9,7 @@
 #include "types/weapontypeclass.h"
 
 // gamemd 0x71A3D0 TemporalClass::Array initializer (?)
+// gamemd 0x71A410 TemporalClass::Array exit routine (?)
 DynamicVectorClass<TemporalClass *> TemporalClass::Array;
 
 // gamemd 0x71A4E0 TemporalClass::TemporalClass(TechnoClass*)
@@ -26,6 +27,12 @@ TemporalClass::TemporalClass(TechnoClass * owner)
 	Array.AddItem(this);
 }
 
+// gamemd 0x71A5A0 TemporalClass::TemporalClass(NoInitClass const &) (?)
+TemporalClass::TemporalClass(NoInit tag)
+	: AbstractClass(tag) // 0x4101C0
+{
+}
+
 // gamemd 0x71A450 TemporalClass::TemporalClass()
 void TemporalClass::ConstructNoInit()
 {
@@ -38,6 +45,29 @@ void TemporalClass::ConstructNoInit()
 	// the language's part. The other fields are not written (a loaded
 	// weapon's come from the image); they are zero here.
 	Array.AddItem(this); // 0xB0EC60, inlined
+}
+
+// gamemd 0x71ACB0 TemporalClass::ClearTarget() (?)
+void TemporalClass::ClearTarget()
+{
+	if (Target != nullptr) { // +0x28
+		Target->TemporalTargetingMe = nullptr; // +0x278
+		Target->BeingWarpedOut = false; // +0x270
+		Target = nullptr;
+	}
+}
+
+// gamemd 0x71ADB0 TemporalClass::Reset() (?)
+void TemporalClass::Reset()
+{
+	Target = nullptr; // +0x28
+	PrevTemporal = nullptr; // +0x44
+	NextTemporal = nullptr; // +0x40
+	SourceSW = nullptr; // +0x3C
+	unknown_pointer_38 = nullptr; // +0x38
+	if (Owner != nullptr) { // +0x24
+		Owner->EnterIdleMode(false, true); // slot 289
+	}
 }
 
 // gamemd 0x71ADE0 TemporalClass::Detach()
@@ -296,6 +326,7 @@ void TemporalClass::Fire(TechnoClass * target)
 	}
 }
 
+// gamemd 0x71A5D0 TemporalClass::~TemporalClass()
 // gamemd 0x71B1B0 TemporalClass::~TemporalClass() (deleting)
 TemporalClass::~TemporalClass()
 {

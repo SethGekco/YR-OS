@@ -48,6 +48,46 @@ VoxelPalette::~VoxelPalette()
 	}
 }
 
+// gamemd 0x7589F0 VoxelPalette::ReadPalette(FileClass *) (?)
+bool VoxelPalette::ReadPalette(FileClass * file)
+{
+	file->Open(FileAccessMode::Read); // slot 7 (+0x1C), the answer dropped
+	bool const failed = file->ReadBytes(Palette, PaletteBytes) != PaletteBytes; // +0x10; slot 9 (+0x24)
+	file->Close(); // slot 13 (+0x34)
+	return failed;
+}
+
+// gamemd 0x758AD0 VoxelPalette::Write(FileClass *) const (?)
+bool VoxelPalette::Write(FileClass * file) const
+{
+	bool failed = true;
+	if (file->Open(FileAccessMode::Write)) { // slot 7 (+0x1C)
+		int const header[4] = {First, Last, Count, Unknown};
+		if (file->WriteBytes(header, 0x10) == 0x10 // slot 12 (+0x30)
+			&& file->WriteBytes(Palette, PaletteBytes) == PaletteBytes) {
+			// Count << 8 bytes of the shade table. The original writes them
+			// all from it, reading past the table for a Count above its
+			// rows (as Read fills past it); past the table zeros are
+			// written here, so the count written is the same.
+			int const capacity = OwnsRemap != 0 ? RemapBytes : static_cast<int>(sizeof VoxelDraw::Remap);
+			int const bytes = static_cast<int>(static_cast<unsigned>(Count) << 8);
+			int written = 0;
+			if (bytes <= capacity) {
+				written = file->WriteBytes(Remap, bytes);
+			} else {
+				written = file->WriteBytes(Remap, capacity);
+				if (written == capacity) {
+					std::vector<unsigned char> const rest(static_cast<std::size_t>(bytes - capacity));
+					written += file->WriteBytes(rest.data(), bytes - capacity);
+				}
+			}
+			failed = written != bytes;
+		}
+	}
+	file->Close(); // slot 13 (+0x34)
+	return failed;
+}
+
 // gamemd 0x758A30 VoxelPalette::Read(FileClass *) (?)
 bool VoxelPalette::Read(FileClass * file)
 {
@@ -173,6 +213,27 @@ unsigned char VoxelPalette::ClosestColor(float r, float g, float b, bool inRange
 			FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(db, db), FPU::Chop_Multiply(dg, dg)), FPU::Chop_Multiply(dr, dr));
 		// fcom's "below" flag, which an unordered compare sets as well.
 		if (!(distance >= bestDistance)) {
+			bestDistance = FPU::Chop_To_Float(distance);
+			best = color;
+		}
+	}
+	return static_cast<unsigned char>(best);
+}
+
+// gamemd 0x758E10 VoxelPalette::ClosestColorOfAll(float, float, float) const (?)
+unsigned char VoxelPalette::ClosestColorOfAll(float r, float g, float b) const
+{
+	int best = 0;
+	float bestDistance = 100000.0f; // 0x47C35000
+	for (int color = 0; color < 256; ++color) {
+		unsigned char const * const rgb = Palette + color * 3; // +0x10
+		double const dr = FPU::Chop_Subtract(r, rgb[0]);
+		double const dg = FPU::Chop_Subtract(g, rgb[1]);
+		double const db = FPU::Chop_Subtract(b, rgb[2]);
+		// db * db + dg * dg, then + dr * dr, as ClosestColor has it.
+		double const distance =
+			FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(db, db), FPU::Chop_Multiply(dg, dg)), FPU::Chop_Multiply(dr, dr));
+		if (!(distance >= bestDistance)) { // fcom's "below" (unordered too)
 			bestDistance = FPU::Chop_To_Float(distance);
 			best = color;
 		}

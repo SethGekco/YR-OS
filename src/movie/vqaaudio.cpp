@@ -240,6 +240,7 @@ int VQA::CopyAudio(VQAHandle * handle)
 	return -1;
 }
 
+// gamemd 0x7BD470 VQA::FillAudio(VQAHandle *) (?)
 int VQA::FillAudio(VQAHandle * handle)
 {
 	unsigned flags = handle->Unknown7BC; // +0x7BC
@@ -305,6 +306,7 @@ int VQA::FillAudio(VQAHandle * handle)
 	return size;
 }
 
+// gamemd 0x7BD5C0 VQA::ReleaseAudio(VQAHandle *, void *) (?)
 int VQA::ReleaseAudio(VQAHandle * handle, void * buffer)
 {
 	if (buffer != handle->AudioBuffer + handle->AudioReleaseAt && buffer != handle->AudioSilence) { // +0x7C0, +0x7B8

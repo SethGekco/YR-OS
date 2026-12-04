@@ -53,6 +53,7 @@ TeamClass * TeamTypeClass::FindFirstInstance() const
 #include "object/pointerexpirednotification.h"
 
 // gamemd 0x4E70E0 TeamTypeClass::Array initializer (?)
+// gamemd 0x4E7120 TeamTypeClass::Array exit routine (?)
 DynamicVectorClass<TeamTypeClass *> TeamTypeClass::Array;
 
 // gamemd 0x6F06E0 TeamTypeClass::TeamTypeClass(const char*)
@@ -644,6 +645,7 @@ void TeamTypeClass::ProcessAllTaskforces()
 	}
 }
 
+// gamemd 0x6F08F0 TeamTypeClass::~TeamTypeClass()
 // gamemd 0x6F20D0 TeamTypeClass::~TeamTypeClass() (deleting)
 TeamTypeClass::~TeamTypeClass()
 {

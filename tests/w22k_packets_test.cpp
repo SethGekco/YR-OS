@@ -16,11 +16,12 @@
 // Guest_Lobby_Proc); refused or the game left (0x08); a player or game
 // gone (0x0A); the game starting (0x0B, 0x0E); a chat line (0x0C); the
 // rows' text (0x16); a player's choices (0x18); the box service
-// Lobby_Packets_Service (0x5DAF20, not in the ledger).
+// Lobby_Packets_Service (0x5DAF20, in the ledger since wave 25b).
 //
 // Expected values by hand from the pseudocode and the disassembly (no
 // Python model).
 // VERIFIES 0x5E00B0
+// VERIFIES 0x5DAF20 (NetShare::Lobby_Packets_Service)
 #include "w24u_b_standins.h"
 #include "w19l_callbackprobe.h"
 

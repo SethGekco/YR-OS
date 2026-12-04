@@ -73,6 +73,7 @@ bool TriggerTypeClass::HasLocalSetOrClearedEvent(int variable) const
 }
 
 // gamemd 0x4E6560 TriggerTypeClass::Array initializer (?)
+// gamemd 0x4E65A0 TriggerTypeClass::Array exit routine (?)
 DynamicVectorClass<TriggerTypeClass *> TriggerTypeClass::Array;
 TriggerTypeClass **& TriggerTypeClass::ArrayItems = TriggerTypeClass::Array.Items;
 int & TriggerTypeClass::ArrayCount = TriggerTypeClass::Array.Count;
@@ -368,18 +369,29 @@ TriggerTypeClass::~TriggerTypeClass()
 	// follows.
 }
 
+namespace {
+
+// The table at 0x8449F8: 0x844A20, 0x844A10, 0x844A04. "Semi-persistant"
+// is spelled so in the executable.
+char const * const PersistenceNames[3] = {"Volatile", "Semi-persistant", "Persistent"};
+
+} // namespace
+
 // gamemd 0x727190 TriggerTypeClass::PersistenceFromName(char const *) (?)
 int TriggerTypeClass::PersistenceFromName(char const * name)
 {
-	// The table at 0x8449F8: 0x844A20, 0x844A10, 0x844A04. "Semi-persistant"
-	// is spelled so in the executable.
-	static char const * const names[3] = {"Volatile", "Semi-persistant", "Persistent"};
 	for (int i = 0; i < 3; ++i) {
-		if (Platform_Stricmp(name, names[i]) == 0) { // 0x7C8D20
+		if (Platform_Stricmp(name, PersistenceNames[i]) == 0) { // 0x7C8D20
 			return i;
 		}
 	}
 	return 0;
+}
+
+// gamemd 0x7271D0 TriggerTypeClass::PersistenceName(int) (?)
+char const * TriggerTypeClass::PersistenceName(int persistence)
+{
+	return PersistenceNames[persistence]; // ECX, not checked
 }
 
 void TriggerTypeClass::Pack_Image(unsigned char * image) const

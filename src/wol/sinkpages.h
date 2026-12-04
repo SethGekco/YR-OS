@@ -44,4 +44,20 @@ Wstring Selected_Pager_Name(void * list);
 // behavior.
 std::intptr_t Page_Reply_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
+// (?) The page dialog for the buddy chosen (0x79D720, a dialog procedure
+// no code refers to): the standard procedure first (UI::StandardWndProc,
+// its answer when not 0); WM_PAINT, WM_ERASEBKGND and WM_DRAWITEM as
+// Page_Reply_Proc's. The start message 0x497 limits the line box (0x540)
+// to 0x78 characters and empties it, disables the send button (0x5C2) and
+// shows the chosen buddy (InitialValues::g_b76e24) in 0x712 (0x4B4).
+// WM_COMMAND: the line box's EN_CHANGE enables 0x5C2 only for a line, its
+// 0x400 reads the line and cuts its breaks for nothing (quirk kept), its
+// 0x501 clicks 0x5C2 (BM_CLICK) with a line or without; 0x5C2 takes the
+// line (the box emptied) and, with a line, pages it to the chosen buddy
+// (RequestUnicodePage with a zeroed user of that name, strcpy unbounded:
+// see FIX BuddyPageNameBound), then repaints the box and ends the dialog
+// with 0x5C2; close (0x686) ends it with 0x686. Everything else 0. Named
+// by behavior.
+std::intptr_t Buddy_Page_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
 } // namespace WOL
