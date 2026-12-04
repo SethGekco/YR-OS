@@ -304,7 +304,7 @@ bool Super_Nearly_Ready(HouseClass * house, int kind)
 
 } // namespace
 
-// (0x41F030; no function of the ledger, from the disassembly.)
+// gamemd 0x41F030 AITriggerTypeClass::EnemyYellowPower(HouseClass *, HouseClass *) const (?)
 bool AITriggerTypeClass::EnemyYellowPower(HouseClass *, HouseClass * enemy) const
 {
 	if (enemy == nullptr) {

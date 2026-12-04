@@ -9,6 +9,7 @@
 #include "session/sessionclass.h"
 #include "super/chronoscreeneffect.h"
 
+#include <cstdio>
 #include <cstring>
 #include <new>
 
@@ -430,6 +431,112 @@ void AudioController::AdjustAudioEventPanning(AudioEventTag * event, unsigned pa
 		event->Levels.Pan.Fade(static_cast<int>(pan));
 	} else {
 		event->Levels.Pan.Set(static_cast<int>(pan));
+	}
+}
+
+// gamemd 0x406190 AudioEventTag::SetVolume(unsigned) (?)
+void AudioEventTag::SetVolume(unsigned volume)
+{
+	// The event arrives in ECX, the volume in EDX.
+	unsigned level = volume;
+	if (volume > 0x4000) {
+		level = 0x4000;
+	} else if (static_cast<int>(volume) < 0) {
+		level = 0; // never taken: such a value is above 0x4000 unsigned
+	}
+	// The type (+0x24) read without a null check.
+	unsigned const scaled = ((static_cast<unsigned>(Type->Volume.Current) >> 16) * level) >> 14; // +0x1C of the type
+	Levels.Volume.Set(static_cast<int>(scaled)); // +0xB8; 0x407150
+	Levels.Volume.Update();                      // 0x4071C0, a tail jump
+}
+
+// gamemd 0x406250 AudioEventTag::SetPan(unsigned) (?)
+void AudioEventTag::SetPan(unsigned pan)
+{
+	if (pan > 0x4000) {
+		pan = 0x4000;
+	} else if (static_cast<int>(pan) < 0) {
+		pan = 0; // never taken, as above
+	}
+	Levels.Pan.Set(static_cast<int>(pan)); // +0x108; 0x407150, a tail jump
+}
+
+// gamemd 0x4062C0 AudioEventTag::SetRates(unsigned, unsigned) (?)
+void AudioEventTag::SetRates(unsigned duration, unsigned durationHigh)
+{
+	Levels.Volume.SetRate(0x4000, duration, durationHigh);     // +0xB8; 0x4071A0
+	Levels.unknown_28.SetRate(0x4000, duration, durationHigh); // +0xE0
+	Levels.Pan.SetRate(0x4000, duration, durationHigh);        // +0x108
+}
+
+// gamemd 0x406320 AudioEventTag::LoopsUntilEnded() const (?)
+bool AudioEventTag::LoopsUntilEnded() const
+{
+	// The type (+0x24) read without a null check.
+	return (Type->Control & AudioEventClassTag::ControlLoop) != 0 && Type->Loop == 0; // +0x10, +0x4C
+}
+
+// gamemd 0x406340 AudioEventTag::GetName() const (?)
+char const * AudioEventTag::GetName() const
+{
+	if (AudioController::SystemStarted == 0) { // 0x87E2A0
+		return "no events"; // 0x816204
+	}
+	if (Type == nullptr) { // +0x24
+		return "unknown"; // 0x816210
+	}
+	return Type->Name; // +0x6C
+}
+
+// gamemd 0x406360 AudioEventClassTag::Find(char const *) (?)
+AudioEventClassTag * AudioEventClassTag::Find(char const * name)
+{
+	// The name arrives in ECX.
+	if (AudioController::SystemStarted == 0) {
+		return nullptr;
+	}
+	for (AudioListNode * node = AudioListNode::First(&List); node != nullptr; node = AudioListNode::Next_(node)) { // 0x87E250
+		AudioEventClassTag * const known = static_cast<AudioEventClassTag *>(node);
+		if (Platform_Stricmp(name, known->Name) == 0) { // 0x7C8D20
+			return known;
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x406760 AudioEventTag::DumpCounts(void (*)(char const *)) (?)
+void AudioEventTag::DumpCounts(void (*print)(char const * text))
+{
+	if (AudioSampleCacheTag::Instance == nullptr) { // 0x87E298
+		return;
+	}
+	char line[200];
+	std::sprintf(line, "AudioEvents : %05d - Max: %05d", Count, Peak); // 0x7C8EF4; 0x81624C; 0x87E28C, 0x87E290
+	print(line);
+	std::sprintf(line, "StaticSounds: %05d - Max: %05d", VocClass::TrackedCount, VocClass::TrackedPeak); // 0x81622C; 0xB1D3A8, 0xB1D3AC
+	print(line);
+}
+
+// gamemd 0x4050C0 AudioEventTag::FreeStopped() (?)
+void AudioEventTag::FreeStopped()
+{
+	if (AudioController::SystemStarted == 0) { // 0x87E2A0
+		return;
+	}
+	for (AudioListNode * node = List.Next; node != &List;) { // 0x87E180
+		AudioListNode * const next = node->Next;
+		AudioEventTag * const event = static_cast<AudioEventTag *>(node);
+		if ((event->Flags & 1) != 0) { // +0x18
+			event->Remove(); // 0x407450
+			event->Stamp = 0; // +0x138
+			if ((event->Flags & 0x80) != 0) {
+				::operator delete(static_cast<void *>(event)); // 0x7C8B3D
+			} else {
+				Pool->Give(event); // 0x87E2A8, read without a null check; 0x407530
+			}
+			--Count; // 0x87E28C
+		}
+		node = next;
 	}
 }
 

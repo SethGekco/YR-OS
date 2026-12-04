@@ -145,6 +145,16 @@ public:
 	// it (0x407F80, after Halt). Named by behavior.
 	void AddBusy();
 
+	// (?) Busy one less, never below 0. Nothing calls it (0x407F90, after
+	// AddBusy). Named by behavior.
+	void RemoveBusy();
+
+	// (?) Flag 4 (set by a successful start) cleared on every stream of
+	// the list, once the list is ready (ListReady); the walk is inside the
+	// streams' critical section (0x87E7F8), left out here as everywhere.
+	// Nothing calls it (0x408150, before HaltAll). Named by behavior.
+	static void ClearStartedAll();
+
 	// (?) The 64-bit number at +0x20. Named by behavior.
 	long long GetValue20() const;
 

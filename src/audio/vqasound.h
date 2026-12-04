@@ -133,6 +133,27 @@ int Queue(VQAHandle * handle, void * data, unsigned size);
 // is full.
 void TimerTick(unsigned id, unsigned message, std::uintptr_t user, std::uintptr_t word1, std::uintptr_t word2);
 
+// (?) The handler's commands out of line, each with the handle (none of
+// them is called: the handler has their bodies in line). Close (0x411CE0)
+// is command 3 with its log lines (Debug::Log), Pause (0x412230) command
+// 6, Resume (0x412280) command 8 (its log line "Ahandle: PauseAdjust"
+// with the new StartTicks), Stop (0x412320) command 7. -1, or -13 when
+// Resume finds no open stream with a buffer or Play fails. Named by
+// behavior.
+int Close(VQAHandle * handle);
+int Pause(VQAHandle * handle);
+int Resume(VQAHandle * handle);
+int Stop(VQAHandle * handle);
+
+// (?) The stream (0x887778) paused and resumed without a handle: when it
+// is open with a buffer, the buffer stopped and the stream flagged paused
+// (PauseStream, 0x412550), or played looping again (its answer not read)
+// and the flag cleared (ResumeStream, 0x4125A0); nothing otherwise, the
+// flag included. The play clock is not moved. Nothing calls them. Named
+// by behavior.
+void PauseStream();
+void ResumeStream();
+
 // (?) The clock of a movie without sound (0x412540, a five-byte jump to
 // TickClock::Ticks); the handle is not read.
 unsigned NoSoundClock(VQAHandle * handle);

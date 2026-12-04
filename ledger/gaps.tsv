@@ -4,7 +4,7 @@ start	end	bytes	after	name	status
 0x40dd49	0x40dd70	26	0x40dd20	AbstractClass::AsTechno(AbstractClass *) (?)	verified
 0x40dd99	0x40ddc0	26	0x40dd70	AbstractClass::AsTechno(AbstractClass *) (?)	verified
 0x411b00	0x411b20	32	0x411820	VQASound::Handler(VQAHandle *, int, void *, int) (?)	verified
-0x414a4e	0x414a80	38	0x414a20	FUN_00414a20	pseudocode
+0x414a4e	0x414a80	38	0x414a20	AircraftClass::MissionSuits(Mission) const (?)	verified
 0x4151b8	0x4151e0	39	0x414bb0	AircraftClass::Update()	verified
 0x4155d7	0x4155f0	20	0x4151e0	AircraftClass::Mission_Unload()	verified
 0x416acd	0x416af0	23	0x4166c0	AircraftClass::Mission_Move()	verified

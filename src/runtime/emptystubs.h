@@ -43,4 +43,8 @@ void * Self(void * self);
 // ECX is not read either).
 void Ignore2(int first, int second);
 
+// (?) `mov eax, 0x2EE` and `ret` (0x413590, between
+// AircraftTrackerClass::Add and FootClass::Jumpjet_LocationClear): 750.
+int Value750();
+
 } // namespace EmptyStubs

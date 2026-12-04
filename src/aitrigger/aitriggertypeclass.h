@@ -154,7 +154,7 @@ public:
 	// (?) Condition kinds 2 and 3 out of line (ConditionMet has them in
 	// line): the enemy house's power surplus (IHouse Power_Output less
 	// Power_Drain) below 100.0, or below 0.0. No enemy: no. No caller in the
-	// executable; the first (0x41F030) is no function of the ledger.
+	// executable (0x41F030, 0x41F080).
 	bool EnemyYellowPower(HouseClass * owner, HouseClass * enemy) const;
 	bool EnemyRedPower(HouseClass * owner, HouseClass * enemy) const;
 

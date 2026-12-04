@@ -37,6 +37,24 @@ struct AudioListNode
 	// Takes this node out of its ring and leaves it linked to itself.
 	void Remove();
 
+	// (?) As AddSorted the other way round: `node` (in EDX) goes before
+	// the first entry whose key is not above its own (signed), at the end
+	// when there is none (a null link or the head ends the walk). Nothing
+	// calls it (0x407330). Named by behavior.
+	void AddSortedDescending(AudioListNode * node);
+
+	// (?) Every entry of the ring this entry heads moved, in order, to
+	// just before `node` (in EDX; at the end of the ring `node` heads),
+	// this head left empty (InitHead); nothing for an empty ring. Nothing
+	// calls it (0x407380). Named by behavior.
+	void MoveAllBefore(AudioListNode * node);
+
+	// (?) Entry `index` (in EDX, from 0) of the ring this entry heads, null
+	// when the ring has no such entry (the walk stops at this head, so a
+	// negative index is null too). Nothing calls it (0x407400). Named by
+	// behavior.
+	AudioListNode * GetAt(int index);
+
 	// How many entries the ring has, this head not counted.
 	int Count() const;
 

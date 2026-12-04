@@ -482,6 +482,28 @@ void AudioStream::HaltAll()
 	}
 }
 
+// gamemd 0x407F90 AudioStream::RemoveBusy() (?)
+void AudioStream::RemoveBusy()
+{
+	--Busy; // +0x88
+	if (Busy < 0) {
+		Busy = 0;
+	}
+}
+
+// gamemd 0x408150 AudioStream::ClearStartedAll() (?)
+void AudioStream::ClearStartedAll()
+{
+	if (ListReady == 0) { // 0x87E81C
+		return;
+	}
+	// The first stream is read before EnterCriticalSection (0x7E11E8) of
+	// 0x87E7F8, which is left out with its LeaveCriticalSection (0x7E11EC).
+	for (AudioListNode * node = AudioListNode::First(&List); node != nullptr; node = AudioListNode::Next_(node)) { // 0x87E810
+		static_cast<AudioStream *>(node)->Flags &= ~4u; // +0x0C
+	}
+}
+
 // gamemd 0x408200 AudioStream::HoldAll() (?)
 void AudioStream::HoldAll()
 {

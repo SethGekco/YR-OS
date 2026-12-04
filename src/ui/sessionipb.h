@@ -34,6 +34,24 @@ struct ThreadTimingType
 	// largest Delta; Rounds one more.
 	void Update(unsigned long long time);
 
+	// (?) Whether a round is due at `time`: Expected or more since Last
+	// (unsigned). Nothing calls it (0x4038E0). Named by behavior.
+	bool IsDue(unsigned long long time) const;
+
+	// (?) The timing in one line of text written into `buffer` (in EDX;
+	// a fastcall): "%05dms (%04d,%04d,%04d,~%2d) %c \n" with the low words
+	// of Expected, Delta, Longest and Peak, Overruns, and a turning
+	// character of Spinner, which moves on when Rounds changed since the
+	// last call (Unknown50; back to the first at the string's end). When
+	// more than Unknown40 has passed since Unknown38 (the audio clock,
+	// 64-bit unsigned), Longest is set back to Expected and Unknown38 to
+	// now. The device's Dump (0x403A80) calls it. Named by behavior.
+	void Describe(char * buffer);
+
+	// (?) The characters Describe turns through: the pointer at 0x815E9C
+	// to "|/-\\" (0x815EA0).
+	static char const * Spinner;
+
 	unsigned long long Expected = 0;   // +0x00
 	unsigned long long Threshold = 0;  // +0x08
 	unsigned long long Delta = 0;      // +0x10

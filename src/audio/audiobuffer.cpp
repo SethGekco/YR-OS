@@ -316,6 +316,13 @@ void AudioBufferCursorTag::Reset()
 	Flags &= ~static_cast<unsigned>(Wrapped);
 }
 
+// gamemd 0x4092B0 AudioBufferCursorTag::Restart() (?)
+int AudioBufferCursorTag::Restart()
+{
+	Reset();          // 0x408930's body, in line (Pending first)
+	return Advance(0); // 0x4091C0, the bytes in EDX
+}
+
 // gamemd 0x408E70 AudioBufferCursorTag::Close() (?)
 void AudioBufferCursorTag::Close()
 {

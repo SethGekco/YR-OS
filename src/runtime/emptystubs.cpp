@@ -64,3 +64,9 @@ void EmptyStubs::Ignore2(int first, int second)
 	(void)first;  // [esp+4], not read
 	(void)second; // [esp+8], not read
 }
+
+// gamemd 0x413590 EmptyStubs::Value750() (?)
+int EmptyStubs::Value750()
+{
+	return 0x2EE;
+}

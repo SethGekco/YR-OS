@@ -335,6 +335,21 @@ void AudioIDXData::GetSampleInformation(int index, AudioSampleData * result) con
 	result->BytesPerSample = (entry.Flags & 4) != 0 ? 2 : 1;
 }
 
+// gamemd 0x4016B0 AudioIDXData::SetSampleInformation(int, AudioSampleData const *) (?)
+void AudioIDXData::SetSampleInformation(int index, AudioSampleData const * info)
+{
+	// The index arrives in EDX, `info` on the stack (ret 4).
+	AudioIDXEntry & entry = Samples[index];
+	entry.Flags = 0;
+	entry.SampleRate = info->SampleRate; // +0x08
+	if (info->NumChannels == 2) { // +0x0C
+		entry.Flags = 1;
+	}
+	if (info->BytesPerSample == 2) { // +0x10
+		entry.Flags |= 4;
+	}
+}
+
 // gamemd 0x4085A0 AudioSampleData::Clear() (?)
 void AudioSampleData::Clear()
 {

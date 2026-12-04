@@ -124,6 +124,13 @@ public:
 	// are not written.
 	void GetSampleInformation(int index, AudioSampleData * result) const;
 
+	// (?) The reverse of GetSampleInformation for entry `index` (in EDX;
+	// not range-checked): its SampleRate is `info`'s, its Flags 1 for two
+	// channels and | 4 for two bytes a sample, 0 otherwise (the ADPCM bit
+	// and the rest cleared). Nothing calls it (0x4016B0, after
+	// GetSampleInformation). Named by behavior.
+	void SetSampleInformation(int index, AudioSampleData const * info);
+
 	AudioIDXEntry * Samples = nullptr;        // +0x00
 	int SampleCount = 0;                      // +0x04
 	char Path[260] = {};                      // +0x08

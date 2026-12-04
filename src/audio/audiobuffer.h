@@ -156,6 +156,12 @@ struct AudioBufferCursorTag
 	// not wrapped.
 	void Reset();
 
+	// (?) Reset, then Advance(0) (a tail jump): Run is the bytes in one
+	// piece at the start of the uncommitted stretch; the answer is
+	// Advance's. Nothing calls it (0x4092B0, after Advance). Named by
+	// behavior.
+	int Restart();
+
 	// One user less of this cursor and of its buffer's cursors (neither
 	// count goes below 0).
 	void Close();

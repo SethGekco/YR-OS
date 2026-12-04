@@ -4,6 +4,7 @@
 #include "game/gameoptionsclass.h"
 #include "movie/vqalibrary.h"
 #include "platform/mmtimer.h"
+#include "runtime/debuglog.h"
 #include "runtime/fpu.h"
 #include "runtime/tickclock.h"
 
@@ -72,7 +73,7 @@ void Copy(void * target, void const * source, unsigned bytes)
 }
 
 // Handler command 8, and Start for a paused stream.
-int Resume(VQASoundStream & stream)
+int ResumePlaying(VQASoundStream & stream)
 {
 	if (!stream.IsOpen || stream.Buffer == nullptr) {
 		return -13;
@@ -185,7 +186,7 @@ int VQASound::Handler(VQAHandle * handle, int command, void * data, int size)
 		}
 		return -1;
 	case 8:
-		return Resume(stream);
+		return ResumePlaying(stream);
 	default:
 		return -1;
 	}
@@ -248,7 +249,7 @@ int VQASound::Start(VQAHandle * handle)
 {
 	VQASoundStream & stream = StreamOf(handle);
 	if ((stream.Flags & 1) != 0) {
-		return Resume(stream);
+		return ResumePlaying(stream);
 	}
 	if (stream.Buffer != nullptr) {
 		stream.Buffer->Stop();
@@ -390,4 +391,85 @@ unsigned VQASound::NoSoundClock(VQAHandle * handle)
 {
 	(void)handle;
 	return TickClock::Ticks(); // 0x4E24A0
+}
+
+// gamemd 0x411CE0 VQASound::Close(VQAHandle *) (?)
+int VQASound::Close(VQAHandle * handle)
+{
+	Debug::Log("Closing VQ audio handler\n"); // 0x4068E0; 0x817964
+	VQASoundStream & stream = StreamOf(handle);
+	if (stream.IsOpen) {
+		if (stream.Buffer != nullptr) { // +0x8C
+			Debug::Log("Stop_Audio_Handler\n"); // 0x817950
+			// Read again through the handle's index; the critical section
+			// (+0xA0) around the release is left out (see the header).
+			if (stream.Buffer != nullptr) {
+				ReleaseBuffer(stream);
+			}
+		}
+		Debug::Log("Calling timeKillEvent\n"); // 0x817938
+		Platform::Time_Kill_Event(stream.TimerId); // 0x7E1528; +0x60
+		stream.TimerId = 0;
+		Debug::Log("Calling timeEndPeriod\n"); // 0x817920
+		Platform::Time_End_Period(16); // 0x7E152C
+		stream.IsOpen = false;
+		Debug::Log("Deleting the critical section object\n"); // 0x8178F8; DeleteCriticalSection left out
+	}
+	Debug::Log("VQ audio handler closed OK\n"); // 0x8178DC
+	return -1;
+}
+
+// gamemd 0x412230 VQASound::Pause(VQAHandle *) (?)
+int VQASound::Pause(VQAHandle * handle)
+{
+	VQASoundStream & stream = StreamOf(handle);
+	if (stream.IsOpen && stream.Buffer != nullptr) {
+		stream.Buffer->Stop(); // +0x48
+	}
+	stream.Flags |= 1; // +0x28
+	return -1;
+}
+
+// gamemd 0x412280 VQASound::Resume(VQAHandle *) (?)
+int VQASound::Resume(VQAHandle * handle)
+{
+	VQASoundStream & stream = StreamOf(handle);
+	if (!stream.IsOpen || stream.Buffer == nullptr) {
+		return -13;
+	}
+	if (stream.Buffer->Play(0, 0, Platform::DSBPLAY_LOOPING) != Platform::DS_OK) { // +0x30
+		return -13;
+	}
+	stream.StartTicks = TickClock::Ticks() - stream.LastTicks; // 0x4E24A0; +0x1C, +0x18
+	Debug::Log("Ahandle: PauseAdjust %ld\n", static_cast<long>(stream.StartTicks)); // 0x8178C0
+	stream.Flags &= ~1u;
+	return -1;
+}
+
+// gamemd 0x412320 VQASound::Stop(VQAHandle *) (?)
+int VQASound::Stop(VQAHandle * handle)
+{
+	VQASoundStream & stream = StreamOf(handle);
+	if (stream.Buffer != nullptr) {
+		ReleaseBuffer(stream);
+	}
+	return -1;
+}
+
+// gamemd 0x412550 VQASound::PauseStream() (?)
+void VQASound::PauseStream()
+{
+	if (Stream.IsOpen && Stream.Buffer != nullptr) { // 0x887778, 0x887804
+		Stream.Buffer->Stop(); // +0x48
+		Stream.Flags |= 1;     // 0x8877A0
+	}
+}
+
+// gamemd 0x4125A0 VQASound::ResumeStream() (?)
+void VQASound::ResumeStream()
+{
+	if (Stream.IsOpen && Stream.Buffer != nullptr) {
+		Stream.Buffer->Play(0, 0, Platform::DSBPLAY_LOOPING); // +0x30, the answer not read
+		Stream.Flags &= ~1u;
+	}
 }

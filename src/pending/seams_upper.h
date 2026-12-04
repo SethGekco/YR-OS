@@ -112,7 +112,7 @@ namespace Seam {
 
 // (0x60C4A0 OwnerDraw::UpdateControlPosition was a seam here; converted
 // in wave 16a, ui/ownerdraw.h; its caller Game::ChangeVideoMode, 0x560BF0,
-// calls it. Its callback 0x60C0C0 is a seam in ui/ownerdrawposition.cpp.)
+// calls it. Its callback 0x60C0C0 is converted in ui/ownerdrawposition.cpp.)
 
 // (0x5C8500, the cipher's exponentiation, was a seam here; converted in
 // wave 14a as XMP::ExponentMod, runtime/xmp.h.)

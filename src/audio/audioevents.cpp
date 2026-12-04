@@ -315,7 +315,7 @@ int AudioEventTag::SoundDone(AudioChannelTag * channel)
 	return 0;
 }
 
-// (0x405A00; no function of the ledger, from the disassembly.)
+// gamemd 0x405A00 AudioEventTag::Finished(AudioChannelTag *) (?)
 int AudioEventTag::Finished(AudioChannelTag * channel)
 {
 	AudioEventTag * const event = static_cast<AudioEventTag *>(channel->Event);
@@ -346,7 +346,7 @@ int AudioEventTag::Finished(AudioChannelTag * channel)
 	return 0;
 }
 
-// (0x4059F0; no function of the ledger, from the disassembly.)
+// gamemd 0x4059F0 AudioEventTag::Halted(AudioChannelTag *) (?)
 void AudioEventTag::Halted(AudioChannelTag * channel)
 {
 	static_cast<AudioEventTag *>(channel->Event)->State = 4; // the answer 0

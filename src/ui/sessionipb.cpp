@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <cstring>
 #include <new>
 
 // The critical sections the executable takes around the file (0xAA0418,
@@ -97,6 +98,35 @@ void ThreadTimingType::Update(unsigned long long time)
 		Longest = delta;
 	}
 	Last = time;
+}
+
+// gamemd 0x4038E0 ThreadTimingType::IsDue(unsigned long long) const (?)
+bool ThreadTimingType::IsDue(unsigned long long time) const
+{
+	return time - Last >= Expected; // +0x28, +0x00
+}
+
+char const * ThreadTimingType::Spinner = "|/-\\"; // 0x815E9C -> 0x815EA0
+
+// gamemd 0x4039C0 ThreadTimingType::Describe(char *) (?)
+void ThreadTimingType::Describe(char * buffer)
+{
+	unsigned long long const now = Game::AudioGetTime(); // 0x4093B0
+	if (Rounds != Unknown50) { // +0x48, +0x50
+		unsigned const next = static_cast<unsigned>(Unknown54) + 1; // +0x54
+		Unknown54 = static_cast<int>(next);
+		if (next >= std::strlen(Spinner)) { // repnz scasb, unsigned
+			Unknown54 = 0;
+		}
+		Unknown50 = Rounds;
+	}
+	if (Unknown40 + Unknown38 < now) { // +0x40, +0x38
+		Longest = Expected; // +0x30
+		Unknown38 = now;
+	}
+	std::sprintf(buffer, "%05dms (%04d,%04d,%04d,~%2d) %c \n", // 0x7C8EF4; 0x815EA8
+		static_cast<int>(Expected), static_cast<int>(Delta), static_cast<int>(Longest), static_cast<int>(Peak),
+		Overruns, static_cast<int>(static_cast<signed char>(Spinner[Unknown54])));
 }
 
 // gamemd 0x53DE00 SessionIpb::Set_Up(int, int) (?)

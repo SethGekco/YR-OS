@@ -190,6 +190,12 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 		return reinterpret_cast<AudioSoundTag *>(unknown_168);
 	}
 
+	// (?) The words at +0x04 and +0x08 of the object in ECX cleared: on a
+	// channel its ring node's Prev and Key. Nothing calls it (0x402850,
+	// between SetFormat and AudioDeviceTag::AddChannel); its class is a
+	// guess by those neighbours. Named by behavior.
+	void ClearPrevAndKey();
+
 	int Group = 0;                                          // +0x0C  (?) 1 on a free channel; a stream takes its channel with 0x1000
 	AudioLevelsTag Levels;                                  // +0x10  (?) the channel's own levels
 	VolumeStruct & Volume = Levels.Volume;                  // +0x10  (the stream fades it)
@@ -321,6 +327,23 @@ struct AudioSampleCacheTag
 	// by behavior.
 	AudioSampleTag * Fetch(int id);
 
+	// (?) The loaded sample (Loaded set) of the index's entry `id` (in
+	// EDX), the ring walked from the front; null when there is none.
+	// Nothing calls it (0x401BB0, before Fetch, which has the walk in
+	// line). Named by behavior.
+	AudioSampleTag * Find(int id);
+
+	// (?) Every sample of the ring marked not loaded (Loaded 0), so that
+	// Fetch reads each again. Nothing calls it (0x401BE0). Named by
+	// behavior.
+	void ForgetLoaded();
+
+	// (?) The ring's last sample nobody uses (UseCount 0, walking back
+	// from the end) freed as AudioSampleTag::Free does (in line): 1; 0
+	// when every sample is in use. Nothing calls it (0x401EF0, after
+	// Fetch, which has the same steps in line). Named by behavior.
+	int FreeLastUnused();
+
 	void * Owner = nullptr;               // +0x00 (?) the sound system's start gives the index (AudioIDXData)
 	AudioPoolTag * FragmentPool = nullptr; // +0x04
 	AudioPoolTag * SamplePool = nullptr;  // +0x08
@@ -366,6 +389,12 @@ struct AudioEventClassTag : AudioListNode // +0x00  the ring's node
 	// to 31 characters) added at the end of `List`. Null while the sound
 	// system is not started.
 	static AudioEventClassTag * FindOrCreate(char const * name);
+
+	// (?) The description named `name` (in ECX; _stricmp with Name), the
+	// ring walked from the front; null when there is none or the sound
+	// system is not started. FindOrCreate without the making. Nothing
+	// calls it (0x406360). Named by behavior.
+	static AudioEventClassTag * Find(char const * name);
 
 	// Adds the sample named `name` (leading '$' and '#' characters are
 	// skipped) from the sound system's index: false, with nothing done,
@@ -538,6 +567,49 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	// with flag 0x80); `Count` goes down with each. Named by behavior.
 	static void DestroyAll();
 
+	// (?) Every stopped event (flag 1) of the list taken out and given
+	// back as DestroyAll gives events back (its Stamp 0, to the heap for
+	// flag 0x80, else to the pool, one event less), the next one read
+	// first; nothing while the sound system is not started. Create has
+	// the same walk in line. Nothing calls it (0x4050C0, after ResumeAll).
+	// Named by behavior.
+	static void FreeStopped();
+
+	// (?) The event's volume set at once: `volume` (in EDX) held to 0 ..
+	// 0x4000 (unsigned: a negative one is 0x4000), scaled by the type's
+	// volume as AdjustAudioEventVolume does, Set and Updated. Nothing
+	// calls it (0x406190, before AdjustAudioEventVolume, which fades a
+	// playing event instead). Named by behavior.
+	void SetVolume(unsigned volume);
+
+	// (?) The event's panning set at once (Set, no Update): `pan` (in EDX)
+	// held to 0 .. 0x4000 the same way. Nothing calls it (0x406250).
+	// Named by behavior.
+	void SetPan(unsigned pan);
+
+	// (?) The pace of all three levels: each moves its full range (0x4000)
+	// in the 64-bit `duration` (its two halves on the stack;
+	// VolumeStruct::SetRate). Nothing calls it (0x4062C0). Named by
+	// behavior.
+	void SetRates(unsigned duration, unsigned durationHigh);
+
+	// (?) Whether the event's type loops until it is ended: Control=loop
+	// (ControlLoop) with a Loop of 0. Nothing calls it (0x406320). Named
+	// by behavior.
+	bool LoopsUntilEnded() const;
+
+	// (?) The name of the event's type: "no events" while the sound system
+	// is not started (0x816204), "unknown" without a type (0x816210).
+	// Nothing calls it (0x406340). Named by behavior.
+	char const * GetName() const;
+
+	// (?) Two lines for debugging handed to `print` (in ECX; called with
+	// the text in ECX) when there is a sample cache: the events alive and
+	// the most there were (Count, Peak), and the tracked static sounds and
+	// their most (VocClass::TrackedCount, TrackedPeak). Nothing calls it
+	// (0x406760). Named by behavior.
+	static void DumpCounts(void (*print)(char const * text));
+
 	// (?) The events' service; Audio::Service runs it. Nothing while the
 	// sound system is not started or while it runs already (Servicing).
 	// Named by behavior. A new round (ServiceRound one more), then:
@@ -656,15 +728,15 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	// at once, and 0x21 or more keeps it (NextSound) with the delay
 	// (Delay).
 	static int SoundDone(AudioChannelTag * channel);
-	// Finished (+0xB8; 0x405A00, no function of the ledger): flag 2
+	// Finished (+0xB8; 0x405A00): flag 2
 	// cleared; a stopped event stays so. Otherwise the next state is 1
 	// while there is more to play (a NextSound, NextSample's list not used
 	// up, or a Delay) and 4 when not; with a Delay the event waits for it
 	// first (state 2 with that next state, DueTime as in Update, the delay
 	// zero-extended; Delay cleared).
 	static int Finished(AudioChannelTag * channel);
-	// Halted (+0xBC; 0x4059F0, no function of the ledger): the event is at
-	// state 4.
+	// Halted (+0xBC; 0x4059F0): the event is at state 4 (the executable
+	// answers 0 in EAX, which the channel's Halt does not read).
 	static void Halted(AudioChannelTag * channel);
 
 	// Every event (the ring head at 0x87E180; the sound system's start
@@ -934,6 +1006,29 @@ struct AudioDeviceTag : AudioListNode // +0x00  its place in Audio::Devices
 	// 0 in both those cases. Named by behavior.
 	static int MixChannels(AudioDeviceTag * device);
 
+	// (?) One use less (UseCount, never below 0); at none left the device
+	// is closed as Close does (in line). Nothing calls it (0x403310,
+	// before Close). Named by behavior.
+	void Release();
+
+	// (?) A dump of the device for debugging, each line handed to `print`
+	// (in EDX; a fastcall taking the text in ECX): a title, the driver's
+	// name with CreatedIndex, "mixer:" with the sound thread's Timing and
+	// "level:" with MixTiming (ThreadTimingType::Describe), the frames,
+	// oversampling and lag words (unknown_1D8, unknown_1DC, unknown_1E0),
+	// a header (with a NAME column when `names` is set), then one line
+	// for each channel of the ring: its number, its type (USER for a
+	// Group of 0x1000 or more, STD for 1, ??? else), its state (PLAYING
+	// for flag 1, PAUSED for flag 4, FREE), its format (the rate in
+	// thousands, the bits (4 for ADPCM), M or S, '*' when FormatChanged,
+	// '+' when unknown_1A0 is set), Priority, the mixed volume in percent
+	// and an empty name; a closing line. Nothing calls it (0x403A80).
+	// Named by behavior.
+	void Dump(void (*print)(char const * text), int names);
+
+	// (?) +0x0C: bit 1 (2) makes Audio::MixDevices pass the device over.
+	// Nothing converted sets it.
+	unsigned unknown_0C = 0;               // +0x0C
 	int UseCount = 0;                      // +0x10  (?) one more each time Create answers the device
 	AudioDriverNodeTag * Node = nullptr;   // +0x18  (?) the open driver it was made on
 	int NodeIndex = 0;                     // +0x1C  (?) its slot in the node's Devices
@@ -987,6 +1082,18 @@ namespace Audio {
 // one, and again after the shutdown (0x406D40). Named by behavior.
 extern AudioDeviceTag * Device;
 
+// (?) The device opened as the sound system's start opens it: the start
+// driver opened (OpenDriver(StartDriver), the node not kept), Device made
+// (AudioDeviceTag::Create(-1, ...)) in 22,050 Hz 16-bit stereo PCM and
+// given 16 channels (AddNewChannels): 1 when all 16 were added; 0
+// otherwise (Device is kept either way). Nothing calls it (0x406DE0,
+// after ShutDown). Named by behavior.
+int OpenDevice();
+
+// (?) Device closed (AudioDeviceTag::Close) and forgotten when there is
+// one. Nothing calls it (0x406E60). Named by behavior.
+void CloseDevice();
+
 // (?) The ring of the mixer's drivers (the head at 0x87DD88, which the
 // pointer at 0x815E98 points at; the mixer's start 0x402940, not
 // converted, makes it a head). Named by behavior.
@@ -1007,6 +1114,30 @@ extern int MixerStarted;
 // ChannelLevels pointed at MixerLevels and those started afresh
 // (AudioLevelsTag::Init), MixerStarted 1. 0. Named by behavior.
 int StartMixer();
+
+// (?) While the mixer is started and not busy (MixerBusy 0), every open
+// device without bit 1 (2) of its unknown_0C mixed (its Mix routine).
+// Nothing calls it (0x402900, before StartMixer). Named by behavior.
+void MixDevices();
+
+// (?) Every open driver closed (CloseDriver in line, the next one read
+// first), as StopMixer ends. Nothing calls it (0x402BB0, after
+// CloseDriver). Named by behavior.
+void CloseDrivers();
+
+// (?) The device slots of the open drivers: their Opened words summed.
+// Nothing calls it (0x402C40, after FirstDriver). Named by behavior.
+int CountDeviceSlots();
+
+// (?) The first open device (null for none) into `*first` (in ECX): a
+// walk over the devices starts there. Nothing calls it (0x4031D0, as
+// FirstDriver). Named by behavior.
+void FirstDevice(AudioListNode ** first);
+
+// (?) Every open device closed (AudioDeviceTag::Close in line, the next
+// one read first) with the mixer busy meanwhile (never below 0), as
+// StopMixer begins. Nothing calls it (0x403210). Named by behavior.
+void CloseDevices();
 
 // (?) Stops a started mixer (MixerStarted; nothing otherwise): with the
 // mixer busy, every device of Audio::Devices goes as

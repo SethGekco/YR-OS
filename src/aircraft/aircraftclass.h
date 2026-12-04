@@ -173,6 +173,15 @@ public:
 	void QueueMission(Mission mission, bool start) override;
 	void ForceMission(Mission mission) override;
 
+	// (?) Whether `mission` suits the aircraft: one of the five run
+	// missions (Retreat, ParadropApproach, ParadropOverfly,
+	// SpyplaneApproach, SpyplaneOverfly) only with an Airstrike (+0x294),
+	// any other always. A switch over the mission less 4 through a byte
+	// table (0x414A58, 28 entries) and a table of two case addresses
+	// (0x414A50), both in .text after the code. Nothing calls it
+	// (0x414A20, before Mission_Hunt). Named by behavior.
+	bool MissionSuits(Mission mission) const;
+
 	// Slots 20 and 21 (+0x50, +0x54): ObjectClass's bodies, except for the
 	// two missile types of the rules (V3Rocket and DMisl): those are in the
 	// air while their locomotor moves (ILocomotion slot 32) and on the floor

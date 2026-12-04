@@ -61,3 +61,14 @@ void * Delete_Waypoints(WaypointClass * items, unsigned flags);
 // its address (it lies among the sidebar's helpers, after StageClass's
 // constructor). Named by behavior.
 void * Delete_Plain_Items(void * items, unsigned flags);
+
+// (?) Wstring's vector deleting destructor (0x40B010), shaped as
+// Delete_Waypoints: with bit 2 of `flags`, `items` is an array whose count
+// is in the word before it, and each string's destructor (~Wstring,
+// 0x7B46F0) runs from the last to the first (none for a count of 0 or
+// less); the block is freed from the count word with bit 1 and the count
+// word's address is the answer. Without bit 2 it is one string:
+// destroyed, freed with bit 1, and `items` is the answer. Nothing calls it
+// and nothing holds its address. Named by behavior.
+class Wstring;
+void * Delete_Wstrings(Wstring * items, unsigned flags);

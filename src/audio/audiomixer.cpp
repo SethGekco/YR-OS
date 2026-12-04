@@ -11,6 +11,7 @@
 #include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 
+#include <cstdio>
 #include <new>
 
 AudioListNode Audio::Devices;     // 0x87DD94
@@ -308,6 +309,35 @@ void ReleaseDevice(AudioDeviceTag * device)
 
 } // namespace
 
+// gamemd 0x403310 AudioDeviceTag::Release() (?)
+void AudioDeviceTag::Release()
+{
+	Unbusy(UseCount); // +0x10
+	if (UseCount != 0) {
+		return;
+	}
+	// Close (0x4033C0), in line.
+	++Audio::MixerBusy;
+	Remove();
+	Unbusy(Audio::MixerBusy);
+	FreeAllChannels(this);
+	ReleaseDevice(this);
+}
+
+// gamemd 0x403210 Audio::CloseDevices() (?)
+void Audio::CloseDevices()
+{
+	// The mixer's block through the pointer at 0x815E98.
+	++MixerBusy; // +0x18
+	AudioListNode * device = AudioListNode::First(&Devices); // +0xC; 0x4073C0
+	while (device != nullptr) {
+		AudioListNode * const next = AudioListNode::Next_(device); // 0x4073E0
+		static_cast<AudioDeviceTag *>(device)->Close(); // 0x4033C0's body, in line
+		device = next;
+	}
+	Unbusy(MixerBusy);
+}
+
 // gamemd 0x4033C0 AudioDeviceTag::Close() (?)
 void AudioDeviceTag::Close()
 {
@@ -376,6 +406,115 @@ AudioDriverNodeTag * Audio::OpenDriver(AudioDeviceDriverTag * driver)
 		unknown_87DE28 = 1;
 	}
 	return node;
+}
+
+// gamemd 0x402900 Audio::MixDevices() (?)
+void Audio::MixDevices()
+{
+	if (MixerStarted == 0 || MixerBusy != 0) { // 0x87DE2C; +0x18 of the block at 0x815E98
+		return;
+	}
+	for (AudioListNode * node = Devices.Next; node != &Devices; node = node->Next) { // +0xC
+		AudioDeviceTag * const device = static_cast<AudioDeviceTag *>(node);
+		if ((device->unknown_0C & 2) == 0) { // the byte at +0x0C
+			device->Mix(device); // +0x10C, the device in ECX
+		}
+	}
+}
+
+// gamemd 0x402BB0 Audio::CloseDrivers() (?)
+void Audio::CloseDrivers()
+{
+	AudioListNode * node = AudioListNode::First(&Drivers); // the pointer at 0x815E98; 0x4073C0
+	while (node != nullptr) {
+		AudioListNode * const next = AudioListNode::Next_(node); // 0x4073E0
+		CloseDriver(static_cast<AudioDriverNodeTag *>(node)); // 0x402B80's body, in line
+		node = next;
+	}
+}
+
+// gamemd 0x402C40 Audio::CountDeviceSlots() (?)
+int Audio::CountDeviceSlots()
+{
+	int slots = 0;
+	for (AudioListNode * node = AudioListNode::First(&Drivers); node != nullptr; node = AudioListNode::Next_(node)) {
+		slots += static_cast<AudioDriverNodeTag *>(node)->Opened; // +0x18
+	}
+	return slots;
+}
+
+// gamemd 0x4031D0 Audio::FirstDevice(AudioListNode **) (?)
+void Audio::FirstDevice(AudioListNode ** first)
+{
+	*first = AudioListNode::First(&Devices); // +0xC of the block at 0x815E98; 0x4073C0
+}
+
+// gamemd 0x402850 AudioChannelTag::ClearPrevAndKey() (?)
+void AudioChannelTag::ClearPrevAndKey()
+{
+	Key = 0;       // +0x08
+	Prev = nullptr; // +0x04
+}
+
+// gamemd 0x403A80 AudioDeviceTag::Dump(void (*)(char const *), int) (?)
+void AudioDeviceTag::Dump(void (*print)(char const * text), int names)
+{
+	// The device arrives in ECX, `print` in EDX (called with the text in
+	// ECX), `names` on the stack (ret 4). The executable's line buffer is
+	// 200 bytes on the stack, the timing text's 100, the format's 0xBC;
+	// no line here is longer.
+	char line[200];
+	char timing[104];
+	char name[208];
+	char format[188];
+	print("Audio Device Dump ---------------------\n"); // 0x815FEC
+	std::sprintf(line, "%s (%d)\n", Node->Driver->Name, CreatedIndex); // 0x7C8EF4; 0x815FE0; +0x18, +0x0C, +0x00; +0xEC
+	print(line);
+	Timing.Describe(timing); // +0x170; 0x4039C0
+	std::sprintf(line, "mixer:%s", timing); // 0x815FD4
+	print(line);
+	MixTiming.Describe(timing); // +0x110
+	std::sprintf(line, "level:%s", timing); // 0x815FC8
+	print(line);
+	std::sprintf(line, "Frames: %d Oversamp: %d Lag: %d", unknown_1D8, unknown_1DC, unknown_1E0); // 0x815FA8
+	print(line);
+	if (names != 0) {
+		std::sprintf(line, "Chan:TYPE: STATE : FORMAT  :PRI :VOL: NAME\n"); // 0x815F7C
+	} else {
+		std::sprintf(line, "Chan:TYPE: STATE : FORMAT  :PRI :VOL:\n"); // 0x815F54
+	}
+	print(line);
+	int number = 0;
+	for (AudioListNode * node = AudioListNode::First(&Channels); node != nullptr; node = AudioListNode::Next_(node)) { // +0xF8
+		AudioChannelTag * const channel = static_cast<AudioChannelTag *>(node);
+		char const * state = "FREE   "; // 0x815F3C
+		if ((channel->Flags & 1) != 0) { // +0xA4
+			state = "PLAYING"; // 0x815F4C
+		} else if ((channel->Flags & 4) != 0) {
+			state = "PAUSED "; // 0x815F44
+		}
+		char const * type = "??? "; // 0x815F24
+		if (channel->Group >= 0x1000) { // +0x0C, signed
+			type = "USER"; // 0x815F34
+		} else if (channel->Group == 1) {
+			type = "STD "; // 0x815F2C
+		}
+		name[0] = '\0'; // never filled: the NAME column stays empty
+		int const bits = channel->Format.Format != 0 ? 4 : static_cast<int>(channel->Format.BytesPerSample << 3); // +0x180, +0x18C
+		std::sprintf(format, "%02d-%2d-%c%c%c", // 0x815F14
+			static_cast<int>(channel->Format.SampleRate) / 1000, // +0x184, signed
+			bits,
+			channel->Format.NumChannels == 1 ? 'M' : 'S', // +0x188
+			channel->FormatChanged != 0 ? '*' : ' ', // +0x19C
+			channel->unknown_1A0 != 0 ? '+' : ' '); // +0x1A0
+		// The mixed volume's whole part (+0xDC) in percent of 0x4000.
+		unsigned const volume = ((static_cast<unsigned>(channel->Mixed.Volume.Current) >> 16) * 100) >> 14;
+		std::sprintf(line, "#%2d :%s:%s:%s:%4d:%3d:%.10s\n", number, type, state, format, // 0x815EF4
+			channel->Priority, static_cast<int>(volume), name); // +0xA0
+		print(line);
+		++number;
+	}
+	print("--------------------------------------\n"); // 0x815ECC
 }
 
 // gamemd 0x402B80 Audio::CloseDriver(AudioDriverNodeTag *) (?)

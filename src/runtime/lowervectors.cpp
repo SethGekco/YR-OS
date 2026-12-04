@@ -20,6 +20,7 @@
 #include "runtime/discretedistributionclass.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
+#include "runtime/wstring.h"
 
 #include <new>
 
@@ -799,6 +800,29 @@ void * Delete_Plain_Items(void * items, unsigned flags)
 	// loop of destructors that do nothing.
 	if ((flags & 1) != 0) {
 		::operator delete(block);
+	}
+	return block;
+}
+
+// gamemd 0x40B010 Delete_Wstrings(Wstring *, unsigned) (?)
+void * Delete_Wstrings(Wstring * items, unsigned flags)
+{
+	if ((flags & 2) == 0) {
+		items->~Wstring(); // 0x7B46F0
+		if ((flags & 1) != 0) {
+			::operator delete(static_cast<void *>(items)); // 0x7C8B3D
+		}
+		return items;
+	}
+	int * const block = reinterpret_cast<int *>(items) - 1;
+	// `dec; js` skips a count of 0 or less; then count destructors, the
+	// last string first.
+	int const count = *block;
+	for (int i = count - 1; i >= 0; --i) {
+		items[i].~Wstring();
+	}
+	if ((flags & 1) != 0) {
+		::operator delete(static_cast<void *>(block));
 	}
 	return block;
 }

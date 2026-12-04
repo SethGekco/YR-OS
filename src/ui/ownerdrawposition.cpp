@@ -103,9 +103,15 @@ void OwnerDraw::UpdateControlPosition(void * window, OwnerDrawLayoutSize * baseS
 	Platform::Enum_Child_Windows(window, &UpdateControlPositionProc, reinterpret_cast<std::intptr_t>(baseSize)); // 0x7E14E4; 0x60C0C0
 }
 
-// The function at 0x60C0C0 is not in the ledger's function list; it is
-// converted here from the disassembly (UpdateControlPositionProc, named by
-// behavior) without a marker.
+// gamemd 0x60B880 OwnerDraw::IsCenteredDialogControl(HWND, HWND) (?)
+bool OwnerDraw::IsCenteredDialogControl(void * dialog, void * control)
+{
+	int const dialogID = DialogIdOf(dialog); // inline: 0xAC1B00, its hash 0xAC1B18
+	Platform::Get_Dialog_Control_Id(control); // GetDlgCtrlID 0x7E13B4; the answer is not read
+	return IsOneOf(dialogID, CenteredDialogs);
+}
+
+// gamemd 0x60C0C0 OwnerDraw::UpdateControlPositionProc(HWND, LPARAM) (?)
 int OwnerDraw::UpdateControlPositionProc(void * control, std::intptr_t baseSize)
 {
 	OwnerDrawLayoutSize * const base = reinterpret_cast<OwnerDrawLayoutSize *>(baseSize);
@@ -166,14 +172,13 @@ int OwnerDraw::UpdateControlPositionProc(void * control, std::intptr_t baseSize)
 	OwnerDrawDialogElement * dialogElement = nullptr;
 	Dialogs.FindValue(parent, &dialogElement); // 0x624760
 	int const dialogID = dialogElement != nullptr ? dialogElement->DialogID : 0;
-	if (dialogID == 0xE2 && Platform::Get_Dialog_Control_Id(control) == 0x71D) {
+	int const lowID = Platform::Get_Dialog_Control_Id(control); // asked whatever the dialog
+	if (dialogID == 0xE2 && lowID == 0x71D) {
 		PlaceSideBottomControlLow(control);
 		NudgeControl(control);
 		return 1;
 	}
-	int const centeredID = DialogIdOf(parent); // inline
-	Platform::Get_Dialog_Control_Id(control); // asked; the answer is not read
-	if (IsOneOf(centeredID, CenteredDialogs)) {
+	if (IsCenteredDialogControl(parent, control)) { // 0x60B880 inline
 		CenterControlInGame(control);
 		NudgeControl(control);
 		return 1;

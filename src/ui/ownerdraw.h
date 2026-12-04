@@ -1165,8 +1165,7 @@ extern int CacheSurfaceCount; // 0xAC48B4
 void UpdateControlPosition(void * window, OwnerDrawLayoutSize * baseSize);
 
 // (?) UpdateControlPosition's EnumChildWindows callback (0x60C0C0,
-// __stdcall; not in the ledger's index: converted from the disassembly
-// without a marker): a child `control` of PositionedDialog laid out again
+// __stdcall): a child `control` of PositionedDialog laid out again
 // for the new screen size from the OwnerDrawLayoutSize `baseSize` points
 // at; 1 (go on), also for a window of another parent, which is left alone.
 // The first of these that applies places it, then NudgeControl: a fixed
@@ -1180,6 +1179,14 @@ void UpdateControlPosition(void * window, OwnerDrawLayoutSize * baseSize);
 // from the parent's window rectangle (MoveWindow, no repaint). Named by
 // behavior.
 int UpdateControlPositionProc(void * control, std::intptr_t baseSize);
+
+// (?) Whether `control` belongs to one of the twelve dialogs whose every
+// control CenterControlInGame places (0x60B880, __fastcall, the dialog in
+// ECX): 0xB7, 0x2B4, 0xBBB, 0xF5, 0x2B5, 0xB8, 0xA3, 0xB6, 0x10C, 0x73,
+// 0xFF and 0xEA (the DialogID 0 when the dialog is not in Dialogs); the
+// control's id is asked and not read. UpdateControlPositionProc's last
+// test, in line there. Named by behavior.
+bool IsCenteredDialogControl(void * dialog, void * control);
 
 // ---- The pieces of UpdateControlPositionProc (wave 17a, shell pass;
 // src/ui/ownerdrawposition.cpp). Each is a __fastcall; `control` is a
@@ -1561,6 +1568,15 @@ int GetTextRevealDelay(void * dialog, void * control);
 int GetTextRevealStep(void * dialog, void * control);
 int GetColorAdjust(void * dialog, void * control);
 
+// (?) The typing sound of an owner-drawn static `control` on `dialog`
+// (0x6023F0, __fastcall, the dialog in ECX): RulesClass::Instance's
+// MessageCharTyped (+0x6C4) for control 0x6F4 of 0x103 and 0xBC7, -1
+// otherwise (the dialog's DialogID 0 when it is not in Dialogs; the
+// control's id asked either way). ResetControlDrawModeAndTimerProc
+// (0x60A5B0) holds the same test in line for the element's
+// StaticSoundIndex (+0x90); no call reaches this copy. Named by behavior.
+int GetTextRevealSound(void * dialog, void * control);
+
 // ---- How the static controls draw (wave 17a, shell pass;
 // src/ui/ownerdrawdrawmode.cpp). The four pickers are __fastcalls with the
 // dialog in ECX and the control in EDX; each looks at the dialog's
@@ -1587,6 +1603,20 @@ bool IsPictureControl(void * dialog, void * control);
 // (?) The frame delay of the static `control`: 1 for control 0x71C of the
 // 0x71C dialogs, 0 otherwise. Named by behavior.
 int GetFrameDelay(void * dialog, void * control);
+
+// (?) Whether the static `control` shows an animated shape (mode 4;
+// 0x602DD0): 0x71C of the 0x71C dialogs, 0x6EA, 0x6EC and 0x6EB of 0x94,
+// 0x72B of 0x103 and 0xBC7, 0x7A9 of 0xC4 (the answer in AL only).
+// ResetControlDrawModeAndTimerProc holds the same test in line; no call
+// reaches this copy. Named by behavior.
+bool IsAnimatedControl(void * dialog, void * control);
+
+// (?) The extra width of the static `control` (0x603040): 0x25 for 0x71C
+// of the 0x71C dialogs, 0xE for 0x6EC and 0x5A8 of 0xBC, 0xBD, 0xC2, 0xC9,
+// 0x102 and 0xBC6, 0 otherwise. InitCompactDialogControlsProc holds the
+// same test in line for ExtraWidth (+0xDC); no call reaches this copy.
+// Named by behavior.
+int GetExtraWidth(void * dialog, void * control);
 
 // (?) The drawer of the static `control`'s animated shape: GetShellConvert,
 // GetShell2Convert for 0x71C of the 0x71C dialogs, GetFSAConvert for
@@ -1641,6 +1671,14 @@ void SendTransitionComplete(void * dialog);
 // is a text input (IsTextInputControl's test, inline); every other
 // control gets Alpha 0. Always 1 (go on).
 int InitCompactDialogControlsProc(void * control, std::intptr_t param);
+
+// (?) The alpha of `control` on a compact `dialog` (0x603AA0, __fastcall,
+// the dialog in ECX): 0 for a dialog not in Dialogs or not one of the 19
+// compact ones; otherwise the dialog's element gets LayoutBand 2 (+0xB0)
+// and the answer is 0xC0 for a text input (IsTextInputControl's test
+// inline), 0 for anything else. InitCompactDialogControlsProc holds the
+// same steps in line; no call reaches this copy. Named by behavior.
+int GetCompactAlpha(void * dialog, void * control);
 
 // (?) An EnumChildWindows callback (__stdcall): the owner-drawn `control`
 // (one in Dialogs; nothing for another) told whether to skip its drawing
@@ -1706,8 +1744,8 @@ void RunPendingFadeOut(void * dialog);
 // are code addresses (std::uintptr_t): they are not converted.
 
 // (?) The hash of a window handle in the dictionaries keyed by HWND
-// (0x600660, `mov eax, [ecx]`; not in the ledger's index: converted
-// without a marker): the handle's value (its low 32 bits on the host).
+// (0x600660, `mov eax, [ecx]`): the handle's value (its low 32 bits on
+// the host).
 unsigned HashWindow(void * const & window);
 
 // YRpp's names: the original window procedure of every control and
@@ -1778,6 +1816,10 @@ extern int ExtraClassesRegistered; // 0xAC48CC
 // end: quirk kept), and the window validated. Every other message: 0 (the
 // control's own procedure is never called).
 std::intptr_t ProgressHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// The NewEdit class's (0x60D520): DefWindowProcA with the four arguments,
+// its answer returned.
+std::intptr_t NewEditDefaultHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The scroll bar's (type 8; upright only): 0 for a window not in Dialogs.
 // Its state (+0xE8 the button held, +0xEC the thumb dragged, +0xF0 the
@@ -1896,6 +1938,15 @@ struct TooltipTextRequest
 // empty text, and a copy of the text it holds after. A __fastcall (the
 // result in ECX, `dialog` in EDX). Named by behavior.
 WideWstring GetTooltipText(void * dialog, void * control, int value);
+
+// (?) The tooltip text of `control` on `dialog` at a point (0x603FC0, a
+// __fastcall: the result in ECX, `dialog` in EDX, `control`, `low` and
+// `high` on the stack): message 0x4E8 sent to `control` with `high` above
+// `low` (each cut to a word; Send4E8 in line), then GetTooltipText in line
+// with its answer as the value: a TooltipTextRequest sent to `dialog`
+// (0x4E9) and its text copied out (through a copy in the third argument's
+// slot). No call reaches it. Named by behavior.
+WideWstring GetTooltipTextAt(void * dialog, void * control, unsigned low, int high);
 
 // The owner-drawn item `drawItem` (a DRAWITEMSTRUCT, WM_DRAWITEM's
 // lParam) noted, while there are a primary and an alternate surface

@@ -107,6 +107,16 @@ void TakePicture(AircraftClass * aircraft)
 
 } // namespace
 
+// gamemd 0x414A20 AircraftClass::MissionSuits(Mission) const (?)
+bool AircraftClass::MissionSuits(Mission mission) const
+{
+	// The mission less 4 above 0x1B (unsigned) is the default case: true.
+	if (IsRunMission(mission)) {
+		return Airstrike != nullptr; // +0x294
+	}
+	return true;
+}
+
 // gamemd 0x41BA90 AircraftClass::QueueMission(Mission, bool)
 void AircraftClass::QueueMission(Mission mission, bool start)
 {

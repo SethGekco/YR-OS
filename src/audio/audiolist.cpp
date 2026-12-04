@@ -70,6 +70,63 @@ int AudioListNode::AddSorted(AudioListNode * node)
 	return passed;
 }
 
+// gamemd 0x407330 AudioListNode::AddSortedDescending(AudioListNode *) (?)
+void AudioListNode::AddSortedDescending(AudioListNode * node)
+{
+	// The list arrives in ECX, the node in EDX; the keys are compared as
+	// signed words.
+	std::intptr_t const key = static_cast<std::intptr_t>(node->Key);
+	AudioListNode * entry = this;
+	for (;;) {
+		entry = entry->Next;
+		// A null link or the head (its key is its own address) ends the
+		// walk: the node goes to the end.
+		if (entry == nullptr || entry->Key == reinterpret_cast<std::uintptr_t>(entry)) {
+			node->Next = this;
+			node->Prev = Prev;
+			Prev = node;
+			node->Prev->Next = node;
+			return;
+		}
+		if (static_cast<std::intptr_t>(entry->Key) <= key) {
+			break;
+		}
+	}
+	node->Next = entry;
+	node->Prev = entry->Prev;
+	entry->Prev = node;
+	node->Prev->Next = node;
+}
+
+// gamemd 0x407380 AudioListNode::MoveAllBefore(AudioListNode *) (?)
+void AudioListNode::MoveAllBefore(AudioListNode * node)
+{
+	AudioListNode * const first = Next;
+	AudioListNode * const last = Prev;
+	if (first == this) {
+		return;
+	}
+	AudioListNode * const before = node->Prev;
+	before->Next = first;
+	first->Prev = before;
+	last->Next = node;
+	node->Prev = last;
+	InitHead(); // in line
+}
+
+// gamemd 0x407400 AudioListNode::GetAt(int) (?)
+AudioListNode * AudioListNode::GetAt(int index)
+{
+	for (AudioListNode * entry = Next; entry != this; entry = entry->Next) {
+		int const left = index;
+		--index;
+		if (left == 0) {
+			return entry;
+		}
+	}
+	return nullptr;
+}
+
 // gamemd 0x407450 AudioListNode::Remove() (?)
 void AudioListNode::Remove()
 {

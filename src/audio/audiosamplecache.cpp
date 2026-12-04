@@ -88,3 +88,38 @@ void AudioSampleCacheTag::Destroy()
 	}
 	delete this; // 0x7C8B3D
 }
+
+// gamemd 0x401BB0 AudioSampleCacheTag::Find(int) (?)
+AudioSampleTag * AudioSampleCacheTag::Find(int id)
+{
+	// The cache arrives in ECX, `id` in EDX.
+	for (AudioListNode * node = Samples.Next; node != &Samples; node = node->Next) { // +0x0C
+		AudioSampleTag * const sample = static_cast<AudioSampleTag *>(node);
+		if (sample->ID == id && sample->Loaded != 0) { // +0x14, +0x18
+			return sample;
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x401BE0 AudioSampleCacheTag::ForgetLoaded() (?)
+void AudioSampleCacheTag::ForgetLoaded()
+{
+	for (AudioListNode * node = Samples.Next; node != &Samples; node = node->Next) {
+		static_cast<AudioSampleTag *>(node)->Loaded = 0; // +0x18
+	}
+}
+
+// gamemd 0x401EF0 AudioSampleCacheTag::FreeLastUnused() (?)
+int AudioSampleCacheTag::FreeLastUnused()
+{
+	AudioListNode * node = Samples.GetLast(); // +0x0C; 0x407480
+	while (node != nullptr && static_cast<AudioSampleTag *>(node)->UseCount != 0) { // +0x0C
+		node = node->GetLast(); // the entry before it, null at the head
+	}
+	if (node == nullptr) {
+		return 0;
+	}
+	static_cast<AudioSampleTag *>(node)->Free(); // 0x401FC0's steps, in line
+	return 1;
+}

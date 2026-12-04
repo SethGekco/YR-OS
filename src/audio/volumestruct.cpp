@@ -50,6 +50,12 @@ void VolumeStruct::FadeOut()
 	Fade(0); // xor edx, edx and a jump
 }
 
+// gamemd 0x407060 VolumeStruct::FadeIn() (?)
+void VolumeStruct::FadeIn()
+{
+	Fade(0x4000); // mov edx, 0x4000 and a jump
+}
+
 // gamemd 0x4071A0 VolumeStruct::SetRate(int, unsigned, unsigned) (?)
 void VolumeStruct::SetRate(int range, unsigned duration, unsigned durationHigh)
 {

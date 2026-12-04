@@ -44,6 +44,10 @@ struct VolumeStruct
 	// Fade(0).
 	void FadeOut();
 
+	// (?) Fade(0x4000): to the full level. Nothing calls it (0x407060).
+	// Named by behavior.
+	void FadeIn();
+
 	// Sets the pace: the level moves `range` (shifted left by 16) in
 	// `duration` ticks, and one Update never counts more than `duration`
 	// ticks (`durationHigh` is the high half of that 64-bit bound).

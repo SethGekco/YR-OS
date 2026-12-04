@@ -110,6 +110,17 @@ bool IsAnimatedButton(void * parent, void * control, bool (*predicate)(void *, v
 
 } // namespace
 
+// gamemd 0x6023F0 OwnerDraw::GetTextRevealSound(HWND, HWND) (?)
+int OwnerDraw::GetTextRevealSound(void * dialog, void * control)
+{
+	int const dialogID = DialogIdOf(dialog); // inline: 0xAC1B00, its hash 0xAC1B18
+	int const id = Platform::Get_Dialog_Control_Id(control); // GetDlgCtrlID 0x7E13B4
+	if ((dialogID == 0x103 || dialogID == 0xBC7) && id == 0x6F4) {
+		return RulesClass::Instance->MessageCharTyped; // 0x8871E0, +0x6C4
+	}
+	return -1;
+}
+
 // gamemd 0x602490 OwnerDraw::IsTypewriterControl(HWND, HWND) (?)
 bool OwnerDraw::IsTypewriterControl(void * dialog, void * control)
 {
@@ -147,6 +158,37 @@ bool OwnerDraw::IsPictureControl(void * dialog, void * control)
 		return true;
 	}
 	return dialogID == 0xBC6 && (id == 0x77F || id == 0x6DB);
+}
+
+// gamemd 0x602DD0 OwnerDraw::IsAnimatedControl(HWND, HWND) (?)
+bool OwnerDraw::IsAnimatedControl(void * dialog, void * control)
+{
+	int const dialogID = DialogIdOf(dialog); // inline
+	int const id = Platform::Get_Dialog_Control_Id(control); // 0x7E13B4
+	if (IsWarningControl(dialogID, id)) {
+		return true;
+	}
+	if (dialogID == 0x94) {
+		return id == 0x6EA || id == 0x6EC || id == 0x6EB;
+	}
+	if (dialogID == 0x103 || dialogID == 0xBC7) {
+		return id == 0x72B;
+	}
+	return dialogID == 0xC4 && id == 0x7A9;
+}
+
+// gamemd 0x603040 OwnerDraw::GetExtraWidth(HWND, HWND) (?)
+int OwnerDraw::GetExtraWidth(void * dialog, void * control)
+{
+	int const dialogID = DialogIdOf(dialog); // inline
+	int const id = Platform::Get_Dialog_Control_Id(control); // 0x7E13B4
+	if (IsWarningControl(dialogID, id)) {
+		return 0x25;
+	}
+	if (IsOneOf(dialogID, TwoTextDialogs) && (id == 0x6EC || id == 0x5A8)) {
+		return 0xE;
+	}
+	return 0;
 }
 
 // gamemd 0x603240 OwnerDraw::GetFrameDelay(HWND, HWND) (?)
@@ -352,9 +394,23 @@ int OwnerDraw::InitCompactDialogControlsProc(void * control, std::intptr_t)
 	return 1;
 }
 
-// The function at 0x606800 is not in the ledger's function list; it is
-// converted here from the disassembly (SkipAnimatedControlDrawProc, named
-// by behavior) without a marker.
+// gamemd 0x603AA0 OwnerDraw::GetCompactAlpha(HWND, HWND) (?)
+int OwnerDraw::GetCompactAlpha(void * dialog, void * control)
+{
+	OwnerDrawDialogElement * const element = Dialogs.Find(dialog); // inline: 0xAC1B00, its hash 0xAC1B18
+	if (element == nullptr || !IsOneOf(element->DialogID, CompactDialogs)) { // +0x6C
+		return 0;
+	}
+	element->SetLayoutBand(2); // +0xB0
+	// IsTextInputControl (0x6242B0) inline: GetClassNameA (0x7E14DC) into
+	// a buffer of 0x80, then Edit, NewEdit, ListBox (the control's
+	// ControlType 1, its lookup inline) and ComboBox (GetWindowLongA
+	// 0x7E1474, style & 3 != 3); the buffer what the stack held when
+	// GetClassNameA writes nothing (see FIX IsTextInputClassUnset).
+	return IsTextInputControl(control) ? 0xC0 : 0;
+}
+
+// gamemd 0x606800 OwnerDraw::SkipAnimatedControlDrawProc(HWND, LPARAM) (?)
 int OwnerDraw::SkipAnimatedControlDrawProc(void * control, std::intptr_t skip)
 {
 	void * const parent = Platform::Get_Parent(control); // 0x7E14EC

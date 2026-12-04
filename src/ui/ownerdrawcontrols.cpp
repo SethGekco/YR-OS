@@ -5,6 +5,7 @@
 
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "platform/com.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "platform/windowtree.h"
@@ -18,14 +19,15 @@
 #include <cstdint>
 #include <cstring>
 
-// (0x600660 is not in the ledger's index: converted without a marker.)
+// gamemd 0x600660 OwnerDraw::HashWindow(HWND const &) (?)
 unsigned OwnerDraw::HashWindow(void * const & window)
 {
 	return static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(window));
 }
 
 // The start-up constructors: 128 buckets and HashWindow each (their
-// atexit destructors 0x600750 and 0x600920 are not converted).
+// atexit destructors 0x600750 and 0x600920, the Dictionary destructor
+// inline, are not converted: the template has no destructor).
 // gamemd 0x6006B0 OwnerDraw::DialogProcs initializer (?)
 OwnerDraw::WindowProcDict OwnerDraw::DialogProcs(0x80, &OwnerDraw::HashWindow);
 // gamemd 0x600880 OwnerDraw::SubclassProcs initializer (?)
@@ -139,6 +141,22 @@ WideWstring OwnerDraw::GetTooltipText(void * dialog, void * control, int value)
 	return text;
 }
 
+// gamemd 0x603FC0 OwnerDraw::GetTooltipTextAt(HWND, HWND, unsigned, int) (?)
+WideWstring OwnerDraw::GetTooltipTextAt(void * dialog, void * control, unsigned low, int high)
+{
+	// Send4E8 (0x603E10) inline: high above low, each cut to a word.
+	unsigned const word = (static_cast<unsigned>(high) & 0xFFFF) << 16 | (low & 0xFFFF);
+	int const value = static_cast<int>(Platform::Send_Message(control, 0x4E8, 0,
+		static_cast<std::intptr_t>(static_cast<int>(word)))); // 0x7E14A4
+	// GetTooltipText (0x603F00) inline.
+	TooltipTextRequest request; // the text 0x7B66C0
+	request.Control = control;
+	request.Value = value;
+	Platform::Send_Message(dialog, 0x4E9, 0, reinterpret_cast<std::intptr_t>(&request)); // 0x7E14A4
+	WideWstring const copy(request.Text); // 0x7B6720, in the slot of `high`; the request's text freed (0x7B6760)
+	return WideWstring(copy); // 0x7B6720; the copy freed (0x7B6760)
+}
+
 // gamemd 0x60D450 UI::RegisterComboDropAndNewEditClasses()
 void UI::RegisterComboDropAndNewEditClasses()
 {
@@ -159,6 +177,14 @@ void UI::RegisterComboDropAndNewEditClasses()
 	edit.Instance = Game::hInstance;
 	edit.ClassName = "NewEdit";      // 0x833720
 	Platform::Register_Class(&edit);
+}
+
+// gamemd 0x60D520 OwnerDraw::NewEditDefaultHandler(HWND, UINT, WPARAM, LPARAM)
+std::intptr_t OwnerDraw::NewEditDefaultHandlerProc(void * window, unsigned message, std::uintptr_t wParam,
+	std::intptr_t lParam)
+{
+	return Platform_DefWindowProc(window, message, static_cast<unsigned long>(wParam),
+		static_cast<long>(lParam)); // DefWindowProcA 0x7E1394
 }
 
 // gamemd 0x6213A0 OwnerDraw::DrawItem(DRAWITEMSTRUCT*)

@@ -9,4 +9,9 @@ namespace Debug {
 
 void Log(char const * format, ...);
 
+// (?) `text` (in ECX: a fastcall, or a thiscall's object) handed to Log
+// as its format (`push ecx`, the call, `pop ecx`). Nothing calls it
+// (0x4129B0, before AircraftTrackerClass::AppendList). Named by behavior.
+void LogText(char const * text);
+
 } // namespace Debug

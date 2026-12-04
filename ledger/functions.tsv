@@ -12,7 +12,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x401600	24	AudioIDXData::GetSampleName(int)	verified	src/audio/audioidxdata.cpp	0		
 0x401620	22	AudioIDXData::GetSampleSize(int)	verified	src/audio/audioidxdata.cpp	0		
 0x401640	97	AudioIDXData::GetSampleInformation(int, AudioSampleData*)	verified	src/audio/audioidxdata.cpp	0		
-0x4016b0	60	FUN_004016b0	pseudocode		0		
+0x4016b0	60	AudioIDXData::SetSampleInformation(int, AudioSampleData const *) (?)	verified	src/audio/audioidxdata.cpp	0		
 0x4016f0	457	AudioIDXData::StartSample(int) (?)	verified	src/audio/audioidxdata.cpp	3	0x4085a0 0x408610 0x65ca80	
 0x4018c0	72	AudioIDXData::ReadSample(void *, int) (?)	verified	src/audio/audioidxdata.cpp	0		
 0x401910	41	AudioIDXData::ClearCurrentSample()	verified	src/audio/audioidxdata.cpp	0		
@@ -22,10 +22,10 @@ address	size	name	status	file	callee_count	callees	seam
 0x4019a0	59	CCFileClass::~CCFileClass() (deleting)	verified	src/file/ccfileclass.cpp	3	0x431b80 0x43ae50 0x7c8b3d	
 0x4019e0	275	AudioSampleCacheTag::Create(int, int, int, int) (?)	verified	src/audio/audiosamplecache.cpp	9	0x4072c0 0x407450 0x407470 0x4074d0 0x407510 0x407530 0x408530 0x408600 0x7c8b3d	
 0x401b00	172	AudioSampleCacheTag::Destroy() (?)	verified	src/audio/audiosamplecache.cpp	7	0x407450 0x407470 0x407510 0x407530 0x408530 0x408600 0x7c8b3d	
-0x401bb0	33	FUN_00401bb0	pseudocode		0		
-0x401be0	22	FUN_00401be0	pseudocode		0		
+0x401bb0	33	AudioSampleCacheTag::Find(int) (?)	verified	src/audio/audiosamplecache.cpp	0		
+0x401be0	22	AudioSampleCacheTag::ForgetLoaded() (?)	verified	src/audio/audiosamplecache.cpp	0		
 0x401c00	738	AudioSampleCacheTag::Fetch(int) (?)	verified	src/audio/audioevents.cpp	17	0x401640 0x4016f0 0x4018c0 0x401910 0x4072d0 0x407440 0x407450 0x407470 0x407480 0x407520 0x407530 0x4084e0 0x408500 0x408530 0x4085a0 0x4085e0 0x408600	
-0x401ef0	139	FUN_00401ef0	pseudocode		6	0x407450 0x407470 0x407480 0x407530 0x408530 0x408600	
+0x401ef0	139	AudioSampleCacheTag::FreeLastUnused() (?)	verified	src/audio/audiosamplecache.cpp	6	0x407450 0x407470 0x407480 0x407530 0x408530 0x408600	
 0x401f80	8	AudioSampleTag::Use() (?)	verified	src/audio/audiocontroller.cpp	0		
 0x401f90	19	AudioSampleTag::Release() (?)	verified	src/audio/audiocontroller.cpp	0		
 0x401fb0	4	AudioSampleTag::GetUseCount() const (?)	verified	src/audio/audiocontroller.cpp	0		
@@ -53,26 +53,26 @@ address	size	name	status	file	callee_count	callees	seam
 0x402720	110	AudioChannelTag::Start() (?)	verified	src/audio/audiocontroller.cpp	2	0x401080 0x402220	
 0x402790	98	AudioChannelTag::SetSound(AudioSoundTag *) (?)	verified	src/audio/audiocontroller.cpp	1	0x408520	
 0x402800	72	AudioChannelTag::SetFormat(AudioSampleData const *) (?)	verified	src/audio/audiocontroller.cpp	0		
-0x402850	9	FUN_00402850	pseudocode		0		
+0x402850	9	AudioChannelTag::ClearPrevAndKey() (?)	verified	src/audio/audiomixer.cpp	0		
 0x402860	75	AudioDeviceTag::AddChannel(AudioChannelTag *) (?)	verified	src/audio/audiomixer.cpp	1	0x407420	
 0x4028b0	78	AudioChannelTag::LeaveDevice() (?)	verified	src/audio/audiomixer.cpp	1	0x407450	
-0x402900	56	FUN_00402900	pseudocode		0		
+0x402900	56	Audio::MixDevices() (?)	verified	src/audio/audiomixer.cpp	0		
 0x402940	70	Audio::StartMixer() (?)	verified	src/audio/audiomixer.cpp	2	0x401000 0x4072c0	
 0x402990	347	Audio::StopMixer() (?)	verified	src/audio/audiomixer.cpp	6	0x402550 0x4035d0 0x4073c0 0x4073e0 0x407450 0x7c8b3d	
 0x402af0	142	Audio::OpenDriver(AudioDeviceDriverTag *) (?)	verified	src/audio/audiomixer.cpp	3	0x4072d0 0x407420 0x7c8b3d	
 0x402b80	44	Audio::CloseDriver(AudioDriverNodeTag *) (?)	verified	src/audio/audiomixer.cpp	2	0x407450 0x7c8b3d	
-0x402bb0	80	FUN_00402bb0	pseudocode		4	0x4073c0 0x4073e0 0x407450 0x7c8b3d	
+0x402bb0	80	Audio::CloseDrivers() (?)	verified	src/audio/audiomixer.cpp	4	0x4073c0 0x4073e0 0x407450 0x7c8b3d	
 0x402c00	18	Audio::FirstDriver(AudioListNode **) (?)	verified	src/audio/audiocontroller.cpp	1	0x4073c0	
 0x402c20	20	AudioListNode::Step(AudioListNode **) (?) (the same instructions)	verified	src/audio/audiolist.cpp	1	0x4073e0	
-0x402c40	40	FUN_00402c40	pseudocode		2	0x4073c0 0x4073e0	
+0x402c40	40	Audio::CountDeviceSlots() (?)	verified	src/audio/audiomixer.cpp	2	0x4073c0 0x4073e0	
 0x402c70	632	AudioDeviceTag::Create(int, AudioSampleData const *) (?)	verified	src/audio/audiodevice.cpp	10	0x401000 0x402ef0 0x403820 0x403870 0x4072c0 0x4072d0 0x4073c0 0x4073e0 0x407420 0x4085a0	
 0x402ef0	108	AudioDeviceTag::Discard() (?)	verified	src/audio/audiomixer.cpp	4	0x402550 0x4073c0 0x4073e0 0x7c8b3d	
 0x402f60	585	AudioDeviceTag::MixChannels(AudioDeviceTag *) (?)	verified	src/audio/audiodevice.cpp	5	0x401080 0x4010a0 0x401170 0x402220 0x4093b0	
 0x4031b0	17	AudioDeviceTag::SetFormat(AudioSampleData const *) (?)	verified	src/audio/audiomixer.cpp	0		
-0x4031d0	20	FUN_004031d0	pseudocode		1	0x4073c0	
+0x4031d0	20	Audio::FirstDevice(AudioListNode **) (?)	verified	src/audio/audiomixer.cpp	1	0x4073c0	
 0x4031f0	20	AudioListNode::Step(AudioListNode **) (?) (the same instructions)	verified	src/audio/audiolist.cpp	1	0x4073e0	
-0x403210	251	FUN_00403210	pseudocode		5	0x402550 0x4073c0 0x4073e0 0x407450 0x7c8b3d	
-0x403310	174	FUN_00403310	pseudocode		5	0x402550 0x4073c0 0x4073e0 0x407450 0x7c8b3d	
+0x403210	251	Audio::CloseDevices() (?)	verified	src/audio/audiomixer.cpp	5	0x402550 0x4073c0 0x4073e0 0x407450 0x7c8b3d	
+0x403310	174	AudioDeviceTag::Release() (?)	verified	src/audio/audiomixer.cpp	5	0x402550 0x4073c0 0x4073e0 0x407450 0x7c8b3d	
 0x4033c0	157	AudioDeviceTag::Close() (?)	verified	src/audio/audiomixer.cpp	5	0x402550 0x4073c0 0x4073e0 0x407450 0x7c8b3d	
 0x403460	6	EmptyStubs::Failure() (?)	verified	src/runtime/emptystubs.cpp	0		
 0x403470	8	FUN_00403470	pseudocode		1	0x407150	
@@ -94,10 +94,10 @@ address	size	name	status	file	callee_count	callees	seam
 0x403870	48	ThreadTimingType::Set_Interval(unsigned long long) (?)	verified	src/ui/sessionipb.cpp	0		
 0x4038a0	17	ThreadTimingType::Set_Threshold(unsigned long long) (?)	verified	src/ui/sessionipb.cpp	0		
 0x4038c0	17	ThreadTimingType::Set_Peak_Limit(unsigned long long) (?)	verified	src/ui/sessionipb.cpp	0		
-0x4038e0	52	FUN_004038e0	pseudocode		0		
+0x4038e0	52	ThreadTimingType::IsDue(unsigned long long) const (?)	verified	src/ui/sessionipb.cpp	0		
 0x403920	149	ThreadTimingType::Update(unsigned long long) (?)	verified	src/ui/sessionipb.cpp	0		
-0x4039c0	177	FUN_004039c0	pseudocode		2	0x4093b0 0x7c8ef4	
-0x403a80	606	FUN_00403a80	pseudocode		4	0x4039c0 0x4073c0 0x4073e0 0x7c8ef4	
+0x4039c0	177	ThreadTimingType::Describe(char *) (?)	verified	src/ui/sessionipb.cpp	2	0x4093b0 0x7c8ef4	
+0x403a80	606	AudioDeviceTag::Dump(void (*)(char const *), int) (?)	verified	src/audio/audiomixer.cpp	4	0x4039c0 0x4073c0 0x4073e0 0x7c8ef4	
 0x403ce0	40	FUN_00403ce0	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x403d10	19	FUN_00403d10	verified	src/game/initialvalues.cpp	0		
 0x403d30	19	FUN_00403d30	verified	src/game/initialvalues.cpp	0		
@@ -125,7 +125,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x404e70	338	AudioEventTag::DestroyAll() (?)	verified	src/audio/audiocontroller.cpp	6	0x401f90 0x4025b0 0x4026f0 0x407450 0x407530 0x7c8b3d	
 0x404fd0	102	AudioEventTag::PauseAll() (?)	verified	src/audio/audiocontroller.cpp	1	0x4093b0	
 0x405040	126	AudioEventTag::ResumeAll() (?)	verified	src/audio/audiocontroller.cpp	1	0x4093b0	
-0x4050c0	101	FUN_004050c0	pseudocode		3	0x407450 0x407530 0x7c8b3d	
+0x4050c0	101	AudioEventTag::FreeStopped() (?)	verified	src/audio/audiocontroller.cpp	3	0x407450 0x407530 0x7c8b3d	
 0x405130	16	AudioEventClassTag::GetRange() const (?)	verified	src/audio/audiocontroller.cpp	0		
 0x405140	20	AudioEventClassTag::GetMinVolume() const (?)	verified	src/audio/audiocontroller.cpp	0		
 0x405160	16	AudioEventClassTag::GetType() const (?)	verified	src/audio/audiocontroller.cpp	0		
@@ -139,8 +139,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x4054a0	223	AudioEventTag::PlayNextSound() (?)	verified	src/audio/audiocontroller.cpp	5	0x4026a0 0x4026b0 0x402720 0x402790 0x407150	
 0x405580	63	AudioEventTag::End() (?)	verified	src/audio/audiomixer.cpp	2	0x4026a0 0x4026b0	
 0x4055c0	1038	AudioEventTag::Update() (?)	verified	src/audio/audioevents.cpp	12	0x401f90 0x4025b0 0x4026a0 0x4026b0 0x4026c0 0x404140 0x4047b0 0x404d80 0x4054a0 0x405b50 0x4093b0 0x65c7e0	
-0x4059f0	16	FUN_004059f0	pseudocode		0		
-0x405a00	184	FUN_00405a00	pseudocode		1	0x4093b0	
+0x4059f0	16	AudioEventTag::Halted(AudioChannelTag *) (?)	verified	src/audio/audioevents.cpp	0		
+0x405a00	184	AudioEventTag::Finished(AudioChannelTag *) (?)	verified	src/audio/audioevents.cpp	1	0x4093b0	
 0x405ac0	132	AudioEventTag::SoundDone(AudioChannelTag *) (?)	verified	src/audio/audioevents.cpp	3	0x402790 0x4047b0 0x65c7e0	
 0x405b50	131	AudioEventTag::GetChannel(int, unsigned) (?)	verified	src/audio/audiocontroller.cpp	2	0x4025b0 0x4035f0	
 0x405be0	18	AudioController::AudioController()	verified	src/audio/audiocontroller.cpp	0		
@@ -152,15 +152,15 @@ address	size	name	status	file	callee_count	callees	seam
 0x4060f0	52	AudioController::SetEvent(void*, VocClass*)	verified	src/audio/audiocontroller.cpp	0		
 0x406130	57	AudioController::GetEvent()	verified	src/audio/audiocontroller.cpp	0		
 0x406170	25	AudioController::GetEventType()	verified	src/audio/audiocontroller.cpp	0		
-0x406190	60	FUN_00406190	pseudocode		2	0x407150 0x4071c0	
+0x406190	60	AudioEventTag::SetVolume(unsigned) (?)	verified	src/audio/audiocontroller.cpp	2	0x407150 0x4071c0	
 0x4061d0	115	AudioController::AdjustAudioEventVolume(void*, unsigned int)	verified	src/audio/audiocontroller.cpp	3	0x407150 0x407170 0x4071c0	
-0x406250	32	FUN_00406250	pseudocode		1	0x407150	
+0x406250	32	AudioEventTag::SetPan(unsigned) (?)	verified	src/audio/audiocontroller.cpp	1	0x407150	
 0x406270	72	AudioController::AdjustAudioEventPanning(void*, unsigned int)	verified	src/audio/audiocontroller.cpp	2	0x407150 0x407170	
-0x4062c0	73	FUN_004062c0	pseudocode		1	0x4071a0	
+0x4062c0	73	AudioEventTag::SetRates(unsigned, unsigned) (?)	verified	src/audio/audiocontroller.cpp	1	0x4071a0	
 0x406310	4	AudioController::GetEventType(void*)	verified	src/audio/audiocontroller.cpp	0		
-0x406320	25	FUN_00406320	pseudocode		0		
-0x406340	32	FUN_00406340	pseudocode		0		
-0x406360	69	FUN_00406360	pseudocode		3	0x4073c0 0x4073e0 0x7c8d20	
+0x406320	25	AudioEventTag::LoopsUntilEnded() const (?)	verified	src/audio/audiocontroller.cpp	0		
+0x406340	32	AudioEventTag::GetName() const (?)	verified	src/audio/audiocontroller.cpp	0		
+0x406360	69	AudioEventClassTag::Find(char const *) (?)	verified	src/audio/audiocontroller.cpp	3	0x4073c0 0x4073e0 0x7c8d20	
 0x4063b0	226	AudioEventClassTag::FindOrCreate(char const *) (?)	verified	src/audio/audiocontroller.cpp	6	0x407100 0x4072d0 0x4073c0 0x4073e0 0x407420 0x7c8d20	
 0x4064a0	127	AudioEventClassTag::AddSample(char const *) (?)	verified	src/audio/audiocontroller.cpp	2	0x4015c0 0x4068e0	
 0x406520	7	AudioEventClassTag::SetAttack(int) (?)	verified	src/audio/audiocontroller.cpp	0		
@@ -181,7 +181,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x406730	11	AudioEventTag::Disable() (?)	verified	src/audio/audiocontroller.cpp	0		
 0x406740	11	AudioEventTag::Enable() (?)	verified	src/audio/audiocontroller.cpp	0		
 0x406750	6	AudioEventTag::IsEnabled() (?)	verified	src/audio/audiocontroller.cpp	0		
-0x406760	100	FUN_00406760	pseudocode		1	0x7c8ef4	
+0x406760	100	AudioEventTag::DumpCounts(void (*)(char const *)) (?)	verified	src/audio/audiocontroller.cpp	1	0x7c8ef4	
 0x4067d0	69	AudioEventClassTag::ParsePriority(char const *, int *) (?)	verified	src/audio/audiocontroller.cpp	1	0x7c8d20	
 0x406820	73	AudioEventClassTag::ParseControl(unsigned *, char const *) (?)	verified	src/audio/audiocontroller.cpp	1	0x7c8d20	
 0x406870	98	AudioEventClassTag::ParseType(unsigned *, char const *) (?)	verified	src/audio/audiocontroller.cpp	1	0x7c8d20	
@@ -202,8 +202,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x406af0	26	FUN_00406af0	converted	src/game/initialvalues.h	0		
 0x406b10	546	Audio::Start(int) (?)	verified	src/audio/audiostart.cpp	17	0x401000 0x4011c0 0x402940 0x402af0 0x402c70 0x403530 0x403ed0 0x407550 0x4085a0 0x4085b0 0x409360 0x431b80 0x43ae50 0x4739f0 0x5b3c20 0x752290 0x752ad0	
 0x406d40	145	Audio::ShutDown() (?)	verified	src/audio/audiostreamservice.cpp	10	0x401580 0x402990 0x4033c0 0x403730 0x403fa0 0x404e70 0x407780 0x4081a0 0x752340 0x752b40	
-0x406de0	122	FUN_00406de0	pseudocode		5	0x402af0 0x402c70 0x403530 0x4085a0 0x4085b0	
-0x406e60	26	FUN_00406e60	pseudocode		1	0x4033c0	
+0x406de0	122	Audio::OpenDevice() (?)	verified	src/audio/audiostart.cpp	5	0x402af0 0x402c70 0x403530 0x4085a0 0x4085b0	
+0x406e60	26	Audio::CloseDevice() (?)	verified	src/audio/audiostart.cpp	1	0x4033c0	
 0x406e80	25	Audio::StopEffects() (?)	verified	src/audio/audiocontroller.cpp	2	0x403730 0x404e70	
 0x406ea0	30	Audio::PauseEffects() (?)	verified	src/audio/audiocontroller.cpp	3	0x403770 0x404fd0 0x751040	
 0x406ec0	31	Audio::ResumeEffects() (?)	verified	src/audio/audiocontroller.cpp	3	0x4037c0 0x405040 0x751080	
@@ -215,7 +215,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x407010	6	Audio::GetDevice() (?)	verified	src/audio/audiocontroller.cpp	0		
 0x407020	21	Audio::HoldPrimary() (?)	verified	src/audio/audioprimaryhold.cpp	1	0x40a940	
 0x407040	23	Audio::ReleasePrimary() (?)	verified	src/audio/audioprimaryhold.cpp	1	0x40a950	
-0x407060	10	FUN_00407060	pseudocode		1	0x407170	
+0x407060	10	VolumeStruct::FadeIn() (?)	verified	src/audio/volumestruct.cpp	1	0x407170	
 0x407070	7	VolumeStruct::FadeOut() (?)	verified	src/audio/volumestruct.cpp	1	0x407170	
 0x407080	5	thunk_FUN_00407170	pseudocode		2	0x407170 0x4093b0	
 0x407090	18	VolumeStruct::IsMoving() const (?)	verified	src/audio/volumestruct.cpp	0		
@@ -230,12 +230,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x4072c0	9	AudioListNode::InitHead() (?)	verified	src/audio/audiolist.cpp	0		
 0x4072d0	13	AudioListNode::InitNode() (?)	verified	src/audio/audiolist.cpp	0		
 0x4072e0	74	AudioListNode::AddSorted(AudioListNode *) (?)	verified	src/audio/audiolist.cpp	0		
-0x407330	66	FUN_00407330	pseudocode		0		
-0x407380	35	FUN_00407380	pseudocode		0		
+0x407330	66	AudioListNode::AddSortedDescending(AudioListNode *) (?)	verified	src/audio/audiolist.cpp	0		
+0x407380	35	AudioListNode::MoveAllBefore(AudioListNode *) (?)	verified	src/audio/audiolist.cpp	0		
 0x4073b0	16	AudioListNode::Count() const (?)	verified	src/audio/audiolist.cpp	0		
 0x4073c0	18	AudioListNode::First(AudioListNode *) (?)	verified	src/audio/audiolist.cpp	0		
 0x4073e0	18	AudioListNode::Next_(AudioListNode *) (?)	verified	src/audio/audiolist.cpp	0		
-0x407400	24	FUN_00407400	pseudocode		0		
+0x407400	24	AudioListNode::GetAt(int) (?)	verified	src/audio/audiolist.cpp	0		
 0x407420	17	AudioListNode::AddTail(AudioListNode *) (?)	verified	src/audio/audiolist.cpp	0		
 0x407440	15	AudioListNode::AddHead(AudioListNode *) (?)	verified	src/audio/audiolist.cpp	0		
 0x407450	21	AudioListNode::Remove() (?)	verified	src/audio/audiolist.cpp	0		
@@ -261,7 +261,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x407b60	981	AudioStream::PlayWAV(const char*, bool)	verified	src/audio/audiostream.cpp	18	0x4025b0 0x402720 0x402790 0x407150 0x408540 0x408610 0x408970 0x408a70 0x408b10 0x408c30 0x408d50 0x408d80 0x408e70 0x408f80 0x409310 0x4093b0 0x4739f0 0x65ca80	
 0x407f40	52	AudioStream::Halt() (?)	verified	src/audio/audiostream.cpp	1	0x4025b0	
 0x407f80	14	AudioStream::AddBusy() (?)	verified	src/audio/audiostream.cpp	0		
-0x407f90	28	FUN_00407f90	pseudocode		0		
+0x407f90	28	AudioStream::RemoveBusy() (?)	verified	src/audio/audiostream.cpp	0		
 0x407fb0	79	AudioStream::Pause() (?)	verified	src/audio/audiostream.cpp	1	0x402600	
 0x408000	103	AudioStream::Resume() (?)	verified	src/audio/audiostream.cpp	1	0x402650	
 0x408070	7	AudioStream::IsPlaying() const (?)	verified	src/audio/audiostream.cpp	0		
@@ -272,7 +272,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4080d0	28	AudioStream::IsFading() const (?)	verified	src/audio/audiostream.cpp	0		
 0x4080f0	68	AudioStream::WaitForFade() (?)	verified	src/audio/audiostream.cpp	2	0x4093b0 0x48d080	
 0x408140	7	AudioStream::GetValue20() const (?)	verified	src/audio/audiostream.cpp	0		
-0x408150	72	FUN_00408150	pseudocode		2	0x4073c0 0x4073e0	
+0x408150	72	AudioStream::ClearStartedAll() (?)	verified	src/audio/audiostream.cpp	2	0x4073c0 0x4073e0	
 0x4081a0	96	AudioStream::HaltAll() (?)	verified	src/audio/audiostream.cpp	3	0x4025b0 0x4073c0 0x4073e0	
 0x408200	48	AudioStream::HoldAll() (?)	verified	src/audio/audiostream.cpp	2	0x4073c0 0x4073e0	
 0x408230	62	AudioStream::UnholdAll() (?)	verified	src/audio/audiostream.cpp	2	0x4073c0 0x4073e0	
@@ -320,7 +320,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4090f0	4	AudioBufferCursorTag::GetError() const (?)	verified	src/audio/audiobuffer.cpp	0		
 0x409100	188	AudioBufferCursorTag::Commit() (?)	verified	src/audio/audiobuffer.cpp	1	0x4091c0	
 0x4091c0	237	AudioBufferCursorTag::Advance(int) (?)	verified	src/audio/audiobuffer.cpp	1	0x409100	
-0x4092b0	51	FUN_004092b0	pseudocode		1	0x4091c0	
+0x4092b0	51	AudioBufferCursorTag::Restart() (?)	verified	src/audio/audiobuffer.cpp	1	0x4091c0	
 0x4092f0	31	AudioBufferCursorTag::SkipPiece() (?)	verified	src/audio/audiocursorskip.cpp	1	0x4091c0	
 0x409310	15	AudioBufferCursorTag::Available() (?)	verified	src/audio/audiobuffer.cpp	1	0x4091c0	
 0x409320	9	AudioBufferCursorTag::Left() const (?)	verified	src/audio/audiobuffer.cpp	0		
@@ -379,7 +379,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x40afa0	22	AStarClass::Instance initializer (?)	verified	src/astar/astarclass.cpp	2	0x42a6d0 0x7c978a	
 0x40afc0	10	AStarClass::Instance exit routine (?)	verified	src/astar/astarclass.cpp	1	0x42a900	
 0x40afd0	49	Runtime::DestroyArray(void *, unsigned, int, void (*)(void *)) (?)	verified	src/runtime/arrayconstruct.cpp	0		
-0x40b010	94	FUN_0040b010	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x40b010	94	Delete_Wstrings(Wstring *, unsigned) (?)	verified	src/runtime/lowervectors.cpp	2	0x7b46f0 0x7c8b3d	
 0x40b070	163	SubzoneTrackingStruct::~SubzoneTrackingStruct() (deleting)	verified	src/map/mapzones.cpp	1	0x7c8b3d	
 0x40b120	28	VectorClass<SubzoneConnectionStruct>::GetItem(int) const	converted	src/map/mapclass.cpp	0		
 0x40b140	62	VectorClass<SubzoneConnectionStruct>::operator==(VectorClass<SubzoneConnectionStruct> const &) const	converted	src/map/mapclass.cpp	0		
@@ -780,7 +780,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x410530	3	AbstractClass::IsInAir() const	verified	src/abstract/abstractclass.h	0		
 0x410540	45	AbstractClass::GetCenterCoords(CoordStruct *) const	converted	src/abstract/abstractclass.cpp	0		
 0x410570	1	AbstractClass::Update()	converted	src/abstract/abstractclass.h	0		
-0x410580	5	FUN_00410580	pseudocode		0		
+0x410580	5	ObjectClass::Receive_Notice(int, int) (?)	verified	src/object/objectclass.h	0		
 0x410590	3	FUN_00410590	pseudocode		0		
 0x4105a0	53	AbstractClass::~AbstractClass() (deleting)	verified	src/abstract/abstractclass.cpp	1	0x7c8b3d	
 0x4105e0	10	AbstractClass::QueryInterface(REFIID, void **)	verified	src/abstract/abstractclass.cpp	1	0x410260	
@@ -838,16 +838,16 @@ address	size	name	status	file	callee_count	callees	seam
 0x4116a0	369	VQASound::Clock(VQAHandle *) (?)	verified	src/audio/vqasound.cpp	2	0x4068e0 0x4e24a0	
 0x411820	736	VQASound::Handler(VQAHandle *, int, void *, int) (?)	verified	src/audio/vqasound.cpp	5	0x4068e0 0x411b20 0x411df0 0x412000 0x4e24a0	
 0x411b20	447	VQASound::Open(VQAHandle *, VQAAudioFormat const *, int) (?)	verified	src/audio/vqasound.cpp	3	0x4068e0 0x407000 0x40a7a0	
-0x411ce0	271	FUN_00411ce0	pseudocode		1	0x4068e0	
+0x411ce0	271	VQASound::Close(VQAHandle *) (?)	verified	src/audio/vqasound.cpp	1	0x4068e0	
 0x411df0	527	VQASound::Start(VQAHandle *) (?)	verified	src/audio/vqasound.cpp	5	0x4068e0 0x40a7a0 0x40a900 0x4e24a0 0x7c5f00	
 0x412000	546	VQASound::Queue(VQAHandle *, void *, unsigned) (?)	verified	src/audio/vqasound.cpp	2	0x40a900 0x7c5f00	
-0x412230	80	FUN_00412230	pseudocode		0		
-0x412280	152	FUN_00412280	pseudocode		2	0x4068e0 0x4e24a0	
-0x412320	124	FUN_00412320	pseudocode		0		
+0x412230	80	VQASound::Pause(VQAHandle *) (?)	verified	src/audio/vqasound.cpp	0		
+0x412280	152	VQASound::Resume(VQAHandle *) (?)	verified	src/audio/vqasound.cpp	2	0x4068e0 0x4e24a0	
+0x412320	124	VQASound::Stop(VQAHandle *) (?)	verified	src/audio/vqasound.cpp	0		
 0x4123a0	416	VQASound::TimerTick(unsigned, unsigned, std::uintptr_t, std::uintptr_t, std::uintptr_t) (?)	verified	src/audio/vqasound.cpp	0		
 0x412540	5	VQASound::NoSoundClock(VQAHandle *) (?)	verified	src/audio/vqasound.cpp	1	0x4e24a0	
-0x412550	67	FUN_00412550	pseudocode		0		
-0x4125a0	73	FUN_004125a0	pseudocode		0		
+0x412550	67	VQASound::PauseStream() (?)	verified	src/audio/vqasound.cpp	0		
+0x4125a0	73	VQASound::ResumeStream() (?)	verified	src/audio/vqasound.cpp	0		
 0x4125f0	6	FUN_004125F0()	verified	src/audio/vqasound.cpp	0		
 0x412600	6	FUN_00412600()	verified	src/audio/vqasound.cpp	0		
 0x412610	74	HexIDValue(char const *) (?)	verified	src/trigger/hexid.cpp	2	0x7c97d3 0x7c99b4	
@@ -867,14 +867,14 @@ address	size	name	status	file	callee_count	callees	seam
 0x412850	23	FUN_00412850	converted	src/game/initialvalues.h	0		
 0x412870	114	AircraftTrackerClass::Instance initializer (?)	verified	src/aircraft/aircrafttrackerclass.cpp	2	0x40bd00 0x7c978a	
 0x4128f0	184	AircraftTrackerClass::~AircraftTrackerClass() (?)	verified	src/aircraft/aircrafttrackerclass.cpp	1	0x7c8b3d	
-0x4129b0	8	FUN_004129b0	pseudocode		1	0x4068e0	
+0x4129b0	8	Debug::LogText(char const *) (?)	verified	src/runtime/debuglog.cpp	1	0x4068e0	
 0x4129c0	119	AircraftTrackerClass::AppendList(int) (?)	verified	src/aircraft/aircrafttrackerclass.cpp	0		
 0x412a40	116	AircraftTrackerClass::NeighborIndex(int, int, int) (?)	verified	src/aircraft/aircrafttrackerclass.cpp	0		
 0x412ac0	128	AircraftTrackerClass::GetVectorIndex(CellStruct)	verified	src/aircraft/aircrafttrackerclass.cpp	0		
 0x412b40	2373	AircraftTrackerClass::FillCurrentVector(CellClass *, int)	verified	src/aircraft/aircrafttrackerclass.cpp	4	0x4129c0 0x412a40 0x413a30 0x413a70	
 0x413490	3	FUN_00413490	pseudocode		0		
 0x4134a0	236	AircraftTrackerClass::Add(TechnoClass *)	verified	src/aircraft/aircrafttrackerclass.cpp	0		
-0x413590	6	FUN_00413590	pseudocode		0		
+0x413590	6	EmptyStubs::Value750() (?)	verified	src/runtime/emptystubs.cpp	0		
 0x4135a0	41	FootClass::Jumpjet_LocationClear()	verified	src/foot/footclass.cpp	0		
 0x4135d0	233	AircraftTrackerClass::Remove(TechnoClass *)	verified	src/aircraft/aircrafttrackerclass.cpp	0		
 0x4136c0	218	AircraftTrackerClass::Load(IStream *) (?)	verified	src/aircraft/aircrafttrackerclass.cpp	1	0x6cf240	
@@ -908,7 +908,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x414310	406	AircraftClass::Unlimbo(CoordStruct const &, DirType)	verified	src/aircraft/aircraftclass.cpp	4	0x4c9300 0x4d7170 0x578080 0x5785f0	
 0x4144b0	1361	AircraftClass::DrawIt(Point2D const *, RectangleStruct const *) const	verified	src/aircraft/aircraftdraw.cpp	16	0x473450 0x481810 0x4db0d0 0x4db250 0x50b6f0 0x53a100 0x565730 0x578080 0x5865e0 0x5ae610 0x5af980 0x6d20e0 0x6d2140 0x6d9ef0 0x754be0 0x7dc720	
 0x414a10	3	EmptyStubs::Ignore2(int, int) (?)	verified	src/runtime/emptystubs.cpp	0		
-0x414a20	46	FUN_00414a20	pseudocode		0		
+0x414a20	46	AircraftClass::MissionSuits(Mission) const (?)	verified	src/aircraft/aircraftslots.cpp	0		
 0x414a80	302	AircraftClass::Mission_Hunt()	verified	src/aircraft/aircraftslots.cpp	4	0x5b3a00 0x65c7e0 0x6ea870 0x7c5f00	
 0x414bb0	1544	AircraftClass::Update()	verified	src/aircraft/aircraftupdate.cpp	10	0x421ea0 0x427cb0 0x473450 0x4da530 0x4f9af0 0x568300 0x578460 0x5f5c60 0x65c7e0 0x7dc720	
 0x4151e0	1015	AircraftClass::Mission_Unload()	verified	src/aircraft/aircraftslots.cpp	16	0x416af0 0x418e20 0x41a160 0x473430 0x473450 0x5657a0 0x5683c0 0x5687f0 0x5b3a00 0x65c7e0 0x68bcc0 0x6e9050 0x6ea500 0x6f18a0 0x7c5f00 0x7dc720	
@@ -1152,7 +1152,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x41eaf0	324	AITriggerTypeClass::EnemyHouseOwns(HouseClass*, HouseClass*)	verified	src/aitrigger/aitriggertypeclass.cpp	1	0x49fae0	
 0x41ec90	416	AITriggerTypeClass::CivilianHouseOwns(HouseClass*, HouseClass*)	verified	src/aitrigger/aitriggertypeclass.cpp	2	0x49fae0 0x6a46d0	
 0x41ee90	324	AITriggerTypeClass::OwnerHouseOwns(HouseClass*, HouseClass*)	verified	src/aitrigger/aitriggertypeclass.cpp	1	0x49fae0	
-0x41f030	65	FUN_0041f030	pseudocode		0		
+0x41f030	65	AITriggerTypeClass::EnemyYellowPower(HouseClass *, HouseClass *) const (?)	verified	src/aitrigger/aitriggertypeclass.cpp	0		
 0x41f080	65	AITriggerTypeClass::EnemyRedPower(HouseClass *, HouseClass *) const (?)	verified	src/aitrigger/aitriggertypeclass.cpp	0		
 0x41f0d0	171	AITriggerTypeClass::IronCurtainCharged(HouseClass*, HouseClass*)	verified	src/aitrigger/aitriggertypeclass.cpp	1	0x6cc260	
 0x41f180	171	AITriggerTypeClass::ChronoSphereCharged(HouseClass*, HouseClass*)	verified	src/aitrigger/aitriggertypeclass.cpp	1	0x6cc260	
@@ -10937,7 +10937,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x600550	10	FUN_00600550	pseudocode		1	0x6b9530	
 0x600560	201	InitCommonDialogStuff()	verified	src/ui/ownerdrawcontrols.cpp	0		
 0x600630	45	OwnerDraw::Construct_List_Cell(NetShare::ListCell *) (?)	verified	src/ui/ownerdrawdialogs.cpp	1	0x7b66c0	
-0x600660	3	FUN_00600660	pseudocode		0		
+0x600660	3	OwnerDraw::HashWindow(HWND const &) (?)	verified	src/ui/ownerdrawcontrols.cpp	0		
 0x600670	7	OwnerDraw::Hash_Message_Key(MessageKey const &) (?)	verified	src/ui/ownerdrawhelpers.cpp	0		
 0x600680	34	OwnerDraw::MessageKey::operator==(MessageKey const &) const (?)	verified	src/ui/ownerdrawhelpers.cpp	0		
 0x6006b0	148	OwnerDraw::DialogProcs initializer (?)	verified	src/ui/ownerdrawcontrols.cpp	1	0x7c978a	
@@ -10951,20 +10951,20 @@ address	size	name	status	file	callee_count	callees	seam
 0x601360	632	OwnerDraw::IsListedDialogID(int) (?)	verified	src/ui/ownerdrawlayout.cpp	0		
 0x6015e0	1848	OwnerDraw::GetTextRevealStep(HWND, HWND) (?)	verified	src/ui/ownerdrawlayout.cpp	1	0x601360	
 0x601d20	1730	OwnerDraw::GetColorAdjust(HWND, HWND) (?)	verified	src/ui/ownerdrawlayout.cpp	1	0x601360	
-0x6023f0	145	FUN_006023f0	pseudocode		0		
+0x6023f0	145	OwnerDraw::GetTextRevealSound(HWND, HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	0		
 0x602490	1602	OwnerDraw::IsTypewriterControl(HWND, HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	3	0x601360 0x602ae0 0x69bbe0	
 0x602ae0	161	OwnerDraw::IsListedDialogID2(int) (?)	verified	src/ui/ownerdrawposition.cpp	0		
 0x602b90	472	OwnerDraw::IsPictureControl(HWND, HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	0		
 0x602d70	85	OwnerDraw::IsNoneControl(HWND, HWND) (?)	verified	src/ui/odextras.cpp	0		
-0x602dd0	527	FUN_00602dd0	pseudocode		0		
+0x602dd0	527	OwnerDraw::IsAnimatedControl(HWND, HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	0		
 0x602fe0	88	OwnerDraw::GetFixedTwelve(HWND, HWND) (?)	verified	src/ui/odextras.cpp	0		
-0x603040	503	FUN_00603040	pseudocode		0		
+0x603040	503	OwnerDraw::GetExtraWidth(HWND, HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	0		
 0x603240	432	OwnerDraw::GetFrameDelay(HWND, HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	0		
 0x6033f0	508	OwnerDraw::Static_Animation_Interval(HWND, HWND) (?)	verified	src/ui/ownerdrawhelpers.cpp	0		
 0x6035f0	530	OwnerDraw::GetAnimationDrawer(HWND, HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	6	0x72cc80 0x72d450 0x72dac0 0x72dad0 0x72e280 0x72e2a0	
 0x603810	85	OwnerDraw::GetPictureShape(HWND, HWND) (?)	verified	src/ui/odextras.cpp	0		
 0x603870	550	OwnerDraw::GetAnimationShape(HWND, HWND, bool *) (?)	verified	src/ui/ownerdrawdrawmode.cpp	1	0x4a38d0	
-0x603aa0	646	FUN_00603aa0	pseudocode		0		
+0x603aa0	646	OwnerDraw::GetCompactAlpha(HWND, HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	0		
 0x603d30	116	OwnerDraw::SetStaticPCX(HWND, Surface*) (?)	verified	src/ui/ownerdrawdialogs.cpp	0		
 0x603db0	22	OwnerDraw::SendFlag4E5(HWND, bool) (?)	verified	src/ui/ownerdrawdialogs.cpp	0		
 0x603dd0	22	OwnerDraw::SendFlag4E6(HWND, bool) (?)	verified	src/ui/ownerdrawdialogs.cpp	0		
@@ -10974,12 +10974,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x603ea0	94	OwnerDraw::GetTooltipVariant(HWND) (?)	verified	src/ui/odextras.cpp	0		
 0x603f00	84	OwnerDraw::GetTooltipText(HWND, HWND, int) (?)	verified	src/ui/ownerdrawcontrols.cpp	3	0x7b66c0 0x7b6720 0x7b6760	
 0x603f60	84	OwnerDraw::GetDialogTooltip(HWND, HWND) (?)	verified	src/ui/ownerdrawdialogs.cpp	3	0x7b66c0 0x7b6720 0x7b6760	
-0x603fc0	152	FUN_00603fc0	pseudocode		3	0x7b66c0 0x7b6720 0x7b6760	
+0x603fc0	152	OwnerDraw::GetTooltipTextAt(HWND, HWND, unsigned, int) (?)	verified	src/ui/ownerdrawcontrols.cpp	3	0x7b66c0 0x7b6720 0x7b6760	
 0x604060	71	OwnerDraw::GetTooltipString(HWND, HWND) (?)	verified	src/ui/ownerdrawdialogs.cpp	3	0x6040b0 0x734e60 0x7b66d0	
 0x6040b0	9871	OwnerDraw::GetTooltipStringLabel(HWND, HWND)	verified	src/ui/ownerdrawtooltip.cpp	0		
 0x606740	96	OwnerDraw::SetWindowSkipDraw(HWND, bool) (?)	verified	src/ui/ownerdrawdrawmode.cpp	0		
 0x6067a0	93	OwnerDraw::WindowSkipDraw(HWND) (?)	verified	src/ui/ownerdrawdrawmode.cpp	0		
-0x606800	2496	FUN_00606800	pseudocode		5	0x601360 0x602ae0 0x608cd0 0x609730 0x625070	
+0x606800	2496	OwnerDraw::SkipAnimatedControlDrawProc(HWND, LPARAM) (?)	verified	src/ui/ownerdrawdrawmode.cpp	5	0x601360 0x602ae0 0x608cd0 0x609730 0x625070	
 0x6071c0	15	OwnerDraw::Skip_Animated_Control_Draws(void *) (?)	converted	src/ui/odextras.cpp	0		
 0x6071d0	15	OwnerDraw::Resume_Animated_Control_Draws(void *) (?)	converted	src/ui/odextras.cpp	0		
 0x6071e0	3553	OwnerDraw::DrawCampaignMenuTransition(HWND, bool)	verified	src/ui/ownerdrawdialogpaint.cpp	10	0x406f70 0x4aed70 0x625070 0x72a9c0 0x72d450 0x72e280 0x72e2c0 0x750920 0x775690 0x7c8b3d	
@@ -11021,9 +11021,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x60b610	299	OwnerDraw::PlaceSideBottomControlLow(HWND) (?)	verified	src/ui/ownerdrawposition.cpp	1	0x69bbe0	
 0x60b740	87	OwnerDraw::Keep_Control_Place(HWND) (?)	verified	src/ui/odextras.cpp	0		
 0x60b7a0	217	OwnerDraw::CenterControlInGame(HWND) (?)	verified	src/ui/ownerdrawposition.cpp	1	0x69bbe0	
-0x60b880	204	FUN_0060b880	pseudocode		0		
+0x60b880	204	OwnerDraw::IsCenteredDialogControl(HWND, HWND) (?)	verified	src/ui/ownerdrawposition.cpp	0		
 0x60b950	1895	OwnerDraw::NudgeControl(HWND) (?)	verified	src/ui/ownerdrawposition.cpp	2	0x602ae0 0x69bbe0	
-0x60c0c0	987	FUN_0060c0c0	pseudocode		15	0x601360 0x608500 0x608cd0 0x609730 0x60af50 0x60b000 0x60b1d0 0x60b350 0x60b420 0x60b550 0x60b610 0x60b7a0 0x60b950 0x624760 0x625070	
+0x60c0c0	987	OwnerDraw::UpdateControlPositionProc(HWND, LPARAM) (?)	verified	src/ui/ownerdrawposition.cpp	15	0x601360 0x608500 0x608cd0 0x609730 0x60af50 0x60b000 0x60b1d0 0x60b350 0x60b420 0x60b550 0x60b610 0x60b7a0 0x60b950 0x624760 0x625070	
 0x60c4a0	54	OwnerDraw::UpdateControlPosition(HWND, OwnerDrawLayoutSize *)	verified	src/ui/ownerdrawposition.cpp	0		
 0x60c4e0	90	OwnerDraw::GetStaticShapeDrawer(HWND) (?)	verified	src/ui/odextras.cpp	0		
 0x60c540	648	OwnerDraw::TrySetDialogLayoutBand1(HWND)	verified	src/ui/ownerdrawlayout.cpp	0		
@@ -11049,7 +11049,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x60d430	1	FUN_0060d430	verified	src/game/initgame.cpp	0		
 0x60d440	1	Game::FreeDataStub() (?)	verified	src/game/game.cpp	0		
 0x60d450	201	UI::RegisterComboDropAndNewEditClasses()	verified	src/ui/ownerdrawcontrols.cpp	0		
-0x60d520	29	OwnerDraw::NewEditDefaultHandler	pseudocode		0		
+0x60d520	29	OwnerDraw::NewEditDefaultHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawcontrols.cpp	0		
 0x60d540	7306	OwnerDraw::ComboDropWindowHandler	pseudocode		29	0x4068e0 0x433ed0 0x43ad00 0x53e420 0x60f9a0 0x6208f0 0x621040 0x6233a0 0x623460 0x6234b0 0x623560 0x624480 0x625070 0x625830 0x72a9e0 0x750920 0x775690 0x7b66c0 0x7b6720 0x7b6760 0x7b68e0 0x7b7100 0x7b7140 0x7c8b3d 0x7c8ef4 0x7ca405 0x7ca422 0x7ca45f 0x7ca5d3	
 0x60df90	328	FUN_0060df90	pseudocode		6	0x433ed0 0x621040 0x72a9e0 0x7ca405 0x7ca422 0x7ca45f	
 0x60f320	385	OwnerDraw::ReplaceEditWithListboxProc(HWND, LPARAM)	verified	src/ui/ownerdrawcontrols.cpp	1	0x775690	

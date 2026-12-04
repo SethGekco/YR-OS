@@ -172,3 +172,31 @@ int Audio::Start(int enable)
 	SoundStarted = enable;       // 0x87E72C
 	return 1;
 }
+
+// gamemd 0x406DE0 Audio::OpenDevice() (?)
+int Audio::OpenDevice()
+{
+	OpenDriver(StartDriver); // 0x402AF0, the driver in ECX (0x816514); the node is not kept
+	AudioSampleData format;
+	format.Clear();             // 0x4085A0
+	format.SampleRate = 0x5622; // +0x08  22,050
+	format.Format = 0;          // +0x04  PCM
+	format.NumChannels = 2;     // +0x0C
+	format.BytesPerSample = 2;  // +0x10
+	format.Data = 4;            // +0x00
+	format.UpdateByteRate();    // 0x4085B0
+	Device = AudioDeviceTag::Create(-1, &format); // 0x402C70; 0x87E728
+	if (Device != nullptr && Device->AddNewChannels(16) == 16) { // 0x403530, the count in EDX
+		return 1;
+	}
+	return 0;
+}
+
+// gamemd 0x406E60 Audio::CloseDevice() (?)
+void Audio::CloseDevice()
+{
+	if (Device != nullptr) { // 0x87E728
+		Device->Close(); // 0x4033C0
+		Device = nullptr;
+	}
+}
