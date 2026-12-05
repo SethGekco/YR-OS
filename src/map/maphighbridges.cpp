@@ -1331,6 +1331,67 @@ void MapClass::RepairConcreteBridgeAt(CellStruct const & cell)
 	RepairAt(this, true, cell);
 }
 
+// gamemd 0x56A080 MapClass::RepairAllBridges() (?)
+void MapClass::RepairAllBridges()
+{
+	// Each cell's level raised by 4 (GetCellAt in line, the global map's;
+	// the last of the second three through the call 0x5657A0).
+	auto const raise = [](CellStruct const & at) {
+		CellClass * const raised = Instance.GetCellAt(at);
+		raised->Level = static_cast<char>(raised->Level + 4); // +0x11B
+	};
+	// The bounds (+0x124 .. +0x130) are read again at each step.
+	for (int y = MapCoordBounds.Top; y < MapCoordBounds.Top + MapCoordBounds.Bottom; ++y) {
+		for (int x = MapCoordBounds.Left; x < MapCoordBounds.Left + MapCoordBounds.Right; ++x) {
+			CellStruct const at{static_cast<short>(x), static_cast<short>(y)};
+			if (CellItems[at.Y * 0x200 + at.X] == nullptr) { // this map's own array (+0x13C), unchecked
+				continue;
+			}
+			CellClass * const here = Instance.GetCellAt(at); // in line, the global map's (0x87F924)
+			// The offset from the concrete set, worked out once for the
+			// four tests; the middle numbers (0xABAD30, 0xAA1028) are read
+			// before the rows and again after each span, which leaves
+			// them as they were.
+			int const offset = here->IsoTileTypeIndex - IsometricTileTypeClass::BridgeSet + 1; // +0x38; 0xAA0E28
+			if ((offset == IsometricTileTypeClass::BridgeTopLeft1 || offset == IsometricTileTypeClass::BridgeTopLeft2) // 0xABC2B4, 0xAA1130
+				&& here->SubTileIndex == 8) { // +0x11A
+				RepairBridgeSpan(here, 2, nullptr); // 0x568E40
+			}
+			int const middle1 = IsometricTileTypeClass::BridgeMiddle1;
+			if (IsMiddleOrGap(offset, middle1) && here->SubTileIndex == 5) {
+				if (offset == middle1 + 4) {
+					// A gap: filled, and its three cells across (from the
+					// cell to the west) come up again.
+					ReplaceTile(&at, middle1 - 1 + IsometricTileTypeClass::BridgeSet, -1, -1, false); // 0x56EB80
+					CellStruct const side = Step(at, 6); // 0x89F6A0
+					raise(side);
+					raise(Step(side, 0)); // 0x89F688
+					raise(Step(side, 4)); // 0x89F698
+				}
+				RepairBridgeSpan(here, 2, nullptr);
+			}
+			if ((offset == IsometricTileTypeClass::BridgeTopRight1 || offset == IsometricTileTypeClass::BridgeTopRight2) // 0xAA1548, 0xAA0740
+				&& here->SubTileIndex == 0xC) {
+				RepairBridgeSpan(here, 4, nullptr);
+			}
+			int const middle2 = IsometricTileTypeClass::BridgeMiddle2;
+			if (IsMiddleOrGap(offset, middle2) && here->SubTileIndex == 7) {
+				if (offset == middle2 + 4) {
+					// The same along Y, from the cell to the north; the
+					// other two from that cell (CellStruct::operator+
+					// 0x42D510 each time on it).
+					ReplaceTile(&at, middle2 - 1 + IsometricTileTypeClass::BridgeSet, -1, -1, false);
+					CellStruct const side = Step(at, 0); // 0x89F688
+					raise(side);
+					raise(Step(side, 2)); // 0x89F690
+					raise(Step(side, 6)); // 0x89F6A0
+				}
+				RepairBridgeSpan(here, 4, nullptr);
+			}
+		}
+	}
+}
+
 // gamemd 0x56A980 MapClass::RepairWoodBridgeAround(CellStruct const *) (?)
 void MapClass::RepairWoodBridgeAround(CellStruct const * cell)
 {

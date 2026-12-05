@@ -1665,6 +1665,19 @@ public:
 	// behavior; "Wood" is the wood set, the plain name the concrete one.
 	void RepairWoodBridgeAround(CellStruct const * cell);
 	void RepairBridgeAround(CellStruct const * cell);
+	// (?) Every concrete high bridge on the map repaired: each cell of this
+	// map's MapCoordBounds (rows Top .. Top + Bottom - 1, each from Left
+	// to Left + Right - 1, the bounds read again each step) that its cell
+	// array holds is tested as RepairBridgeAround tests one (a TopLeft
+	// head on tile cell 8, a middle piece or gap along X on tile cell 5,
+	// a TopRight head on 0xC, one along Y on 7; a gap first filled and
+	// its three cells across raised by 4) and its stretch repaired
+	// (RepairBridgeSpan, no rectangle). Unlike RepairBridgeAround no head
+	// loses flag 0x2000 and the walk goes on after a repair (all four
+	// tests are made on every cell, the tile offset worked out once
+	// before them). No caller in the executable. Named by behavior; the
+	// concrete set only.
+	void RepairAllBridges();
 
 	// (?) The zone connections (ZoneConnections) are made afresh from the
 	// map: one for every tunnel, from the mouth with the lower surface
@@ -1946,6 +1959,25 @@ public:
 	// the usable area (IsWithinUsableArea with the level check); null at
 	// the end. Named by behavior.
 	CellClass * ZoneIteratorNext();
+
+	// (?) A check of the zone tables against the path finder, written to
+	// MapCheck.txt: for every cell of the cell iterator inside the usable
+	// area (IsWithinUsableArea with the level check), for each
+	// MovementZone but Subterannean and Fly, where the cell is ground the
+	// zone may cross (MovementAdjustArray 1 at its Passability) or a
+	// bridge (Flags 0x100, unless its BridgeOwnerCell lies exactly two
+	// cells on: along Y with 0x800, along X otherwise), every cell of the
+	// zone iterator after it (a larger X + Y, or the same and a larger
+	// X - Y): each pairing of ground and bridge ends both cells allow that
+	// AreCellsInSameZone says one zone and AStarClass::AttemptPath (no
+	// unit) finds no way (0x7FFFFFFF) is written as a "Failure" line with
+	// the zone's name. Quirk kept: the cells come from the cell iterator
+	// (the map's diamond), the others from the zone iterator (the visible
+	// area), so a pair is met only when the cell iterator visits its first
+	// cell.
+	// Whether no line was written. No caller in the executable. Named by
+	// behavior.
+	bool CheckMapZones();
 
 	// (?) Takes one step of ore from `cell` (CellClass::ReduceTiberium(1))
 	// once for each of the offsets -5..5 x -5..5 whose distance (the

@@ -1075,6 +1075,116 @@ ObjectClass * MapClass::NextObject(ObjectClass * current) const
 	return first;
 }
 
+#include "astar/astarclass.h"
+
+#include <cstdio>
+
+namespace {
+
+// The movement zone names at 0x81BA88 (Normal .. CrusherAll), the table
+// CCINIClass reads them from; a copy, as src/ini/cciniclass.cpp keeps its
+// own in an anonymous namespace.
+char const * const MapCheckZoneNames[13] = {
+	"Normal", "Crusher", "Destroyer", "AmphibiousDestroyer", "AmphibiousCrusher", "Amphibious",
+	"Subterannean", "Infantry", "InfantryDestroyer", "Fly", "Water", "WaterBeach", "CrusherAll",
+};
+
+} // namespace
+
+// gamemd 0x587C50 MapClass::CheckMapZones() (?)
+bool MapClass::CheckMapZones()
+{
+	bool passed = true;
+	std::FILE * const stream = std::fopen("MapCheck.txt", "w"); // 0x7CA845; 0x82AF00, 0x82AF10
+	bool writable = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX MapCheckFileNull: the executable writes to and closes the
+		// null FILE when MapCheck.txt cannot be made (the close faults
+		// every time); this checks all the same and writes nothing.
+		writable = stream != nullptr;
+	}
+	// Whether a cell counts as a bridge here: a bridge head (Flags 0x100)
+	// unless its owner cell (+0x2C) lies exactly two cells on, along Y
+	// for a bridge the other way (0x800), else along X.
+	auto const isBridge = [](CellClass const * cell) {
+		unsigned const flags = cell->Flags; // +0x140
+		if ((flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0) {
+			return false;
+		}
+		CellClass const * const owner = cell->BridgeOwnerCell;
+		if (owner == nullptr) {
+			return true;
+		}
+		int const ahead = (flags & static_cast<unsigned>(CellFlag::BridgeDir)) != 0
+			? owner->MapCoords.Y - cell->MapCoords.Y
+			: owner->MapCoords.X - cell->MapCoords.X;
+		return ahead != 2;
+	};
+	CellIteratorReset(); // in line
+	for (CellClass * cell = CellIteratorNext(); cell != nullptr; cell = CellIteratorNext()) { // 0x578290
+		if (!IsWithinUsableArea(cell, true)) { // 0x578540
+			continue;
+		}
+		// The names' pointers walked from 0x81BA88 to 0x81BABC; those of
+		// Subterannean (0x81BAA0) and Fly (0x81BAAC) are passed over.
+		for (int zone = 0; zone < 13; ++zone) {
+			if (zone == static_cast<int>(MovementZone::Fly) || zone == static_cast<int>(MovementZone::Subterrannean)) {
+				continue;
+			}
+			bool const ground = MovementAdjustArray[zone][cell->Passability] == 1; // 0x82A594; +0x4C, unchecked
+			bool const bridge = isBridge(cell);
+			if (!ground && !bridge) {
+				continue;
+			}
+			ZoneIteratorReset(); // in line
+			for (CellClass * other = ZoneIteratorNext(); other != nullptr; other = ZoneIteratorNext()) { // 0x578710
+				CellStruct * const from = &cell->MapCoords; // +0x24
+				CellStruct * const to = &other->MapCoords;
+				// Each pair once: the other cell lies further on, by X + Y,
+				// then by X - Y.
+				int const fromSum = from->X + from->Y;
+				int const toSum = to->X + to->Y;
+				if (!(fromSum < toSum || (toSum == fromSum && from->X - from->Y < to->X - to->Y))) {
+					continue;
+				}
+				bool const otherGround = MovementAdjustArray[zone][other->Passability] == 1;
+				bool const otherBridge = isBridge(other);
+				// One zone by the tables, but no way by the path finder.
+				auto const fails = [&](bool fromBridge, bool toBridge) {
+					return AreCellsInSameZone(from, to, zone, fromBridge, toBridge, false) // 0x56D100
+						&& AStarClass::Instance.AttemptPath(from, to, nullptr, fromBridge, toBridge,
+							   static_cast<MovementZone>(zone)) == 0x7FFFFFFF; // 0x87E8B8; 0x42D170
+				};
+				auto const report = [&](char const * format) {
+					passed = false;
+					if (writable) {
+						std::fprintf(stream, format, static_cast<int>(from->X), static_cast<int>(from->Y),
+							static_cast<int>(to->X), static_cast<int>(to->Y), MapCheckZoneNames[zone]); // 0x7CA7D8
+					}
+				};
+				if (otherGround && ground && fails(false, false)) {
+					report("Failure: (%d,%d)->(%d,%d) ; (ground->ground) ; MZONE %s\n"); // 0x82AEC4
+				}
+				if (otherBridge) {
+					if (bridge && fails(true, true)) {
+						report("Failure: (%d,%d)->(%d,%d) ; (bridge->bridge) ; MZONE %s\n"); // 0x82AE88
+					}
+					if (ground && fails(false, true)) {
+						report("Failure: (%d,%d)->(%d,%d) ; (ground->bridge) ; MZONE %s\n"); // 0x82AE4C
+					}
+				}
+				if (otherGround && bridge && fails(true, false)) {
+					report("Failure: (%d,%d)->(%d,%d) ; (bridge->ground) ; MZONE %s\n"); // 0x82AE10
+				}
+			}
+		}
+	}
+	if (writable) {
+		std::fclose(stream); // 0x7CA75B
+	}
+	return passed;
+}
+
 namespace
 {
 // Whether the cell holds a firestorm wall section that is switched on and

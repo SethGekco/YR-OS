@@ -1633,15 +1633,15 @@ inline constexpr double g_89f680 = 0x1.921fb54442d18p+0; // gamemd 0x49f190
 inline constexpr int Unsorted_AdjacentCell = static_cast<int>(0xffff0000); // gamemd 0x49f2f0
 // 0x89f68c
 inline constexpr int g_89f68c = static_cast<int>(0xffff0001); // gamemd 0x49f2f0
-// 0x89f690: also declared in src/cell/cellclass.cpp, src/map/mapbridges.cpp, src/techno/technodeploy.cpp, src/unit/unitcell.cpp
+// 0x89f690: also declared in src/cell/cellclass.cpp, src/map/mapbridges.cpp, src/map/maphighbridges.cpp, src/techno/technodeploy.cpp, src/unit/unitcell.cpp
 inline constexpr int g_89f690 = 1; // gamemd 0x49f2f0
 // 0x89f694: also declared in src/cell/cellclass.cpp
 inline constexpr int g_89f694 = 65537; // gamemd 0x49f2f0
-// 0x89f698: also declared in src/building/buildingkickout.cpp, src/building/buildingplace.cpp, src/cell/cellclass.cpp, src/map/mapbridges.cpp, src/techno/technodeploy.cpp
+// 0x89f698: also declared in src/building/buildingkickout.cpp, src/building/buildingplace.cpp, src/cell/cellclass.cpp, src/map/mapbridges.cpp, src/map/maphighbridges.cpp, src/techno/technodeploy.cpp
 inline constexpr int g_89f698 = 65536; // gamemd 0x49f2f0
 // 0x89f69c: also declared in src/building/buildingkickout.cpp
 inline constexpr int g_89f69c = 131071; // gamemd 0x49f2f0
-// 0x89f6a0: also declared in src/anim/animflaming.cpp, src/map/mapbridges.cpp, src/mapseed/rmghills.cpp, src/techno/technodeploy.cpp, src/unit/unitdestination.cpp, src/unit/unitunload.cpp
+// 0x89f6a0: also declared in src/anim/animflaming.cpp, src/map/mapbridges.cpp, src/map/maphighbridges.cpp, src/mapseed/rmghills.cpp, src/techno/technodeploy.cpp, src/unit/unitdestination.cpp, src/unit/unitunload.cpp
 inline constexpr int g_89f6a0 = 65535; // gamemd 0x49f2f0
 // 0x89f6a4: also declared in src/unit/unitdeploy.cpp, src/unit/unitmouse.cpp, src/unit/unittrydeploy.cpp
 inline constexpr int g_89f6a4 = static_cast<int>(0xffffffff); // gamemd 0x49f2f0

@@ -1110,8 +1110,8 @@ void DrawBlendedBevel(Surface * surface, RectangleStruct const * rect, bool rais
 
 // (?) Whether the next DrawEditText leaves its caret out: the edit
 // control's painter copies its element's +0x4C into it just before the
-// call (0x614FD6, not converted); DrawEditText clears it whatever it drew.
-// Named by behavior.
+// call (NewEditHandlerProc at 0x614FD6); DrawEditText clears it whatever
+// it drew. Named by behavior.
 extern int CaretHidden; // 0xAC48C8
 
 // (?) An edit control's line of text in `font` in `rect` on `surface` (a
@@ -1279,7 +1279,15 @@ struct OwnerDrawDialogElement
 	int HasFocus = 0;                         // +0x38
 	WideWstring * NewEditText = nullptr;      // +0x3C
 	int NewEditCaretIndex = 0;                // +0x40
-	unsigned char Unknown_044[0x10] = {};     // +0x44
+	// YRpp's names (wave 26, w26c10, NewEditHandlerProc): the first
+	// character the NewEdit shows (DrawEditText's scroll), its text limit
+	// (EM_LIMITTEXT; 0 none) and its caret's blink (WM_TIMER flips it,
+	// each paint hands it to CaretHidden). The word at +0x50 (YRpp
+	// NewEditRejectChars) is Value050 below.
+	int EditTextScrollStart = 0;              // +0x44
+	int NewEditTextLimit = 0;                 // +0x48
+	int NewEditCaretBlinkState = 0;           // +0x4C
+	unsigned char Unknown_050[0x04] = {};     // +0x50 (the word is Value050)
 	// YRpp's name (wave 19a): the style (GWL_STYLE) of the edit control a
 	// list box stands in for (ReplaceEditWithListboxProc), taken over by
 	// RegisterChildControlProc.
@@ -1405,7 +1413,9 @@ struct OwnerDrawDialogElement
 	void * LinkedWindow = nullptr;            // +0x0C
 	// (?) The values messages 0x4AA and 0x4EB set (lParam; 0x4AA answers
 	// the old one). Nothing DefaultHandlerProc does reads them. Named by
-	// behavior.
+	// behavior. NewEditHandlerProc reads Value050 as the characters a
+	// NewEdit refuses (YRpp NewEditRejectChars: a WideChar string, none
+	// when null).
 	std::intptr_t Value018 = 0;               // +0x18
 	std::intptr_t Value050 = 0;               // +0x50
 	// (?) Set by message 0x49A (lParam; the old value answered): while it
@@ -2236,6 +2246,90 @@ extern ColorStruct ButtonDisabledColor;          // 0xB0FA94  {0x48, 0, 0}
 extern ColorStruct ButtonDisabledSide0Color;     // 0xB0F9FC  {0, 0x52, 0x75}
 extern ColorStruct ButtonDisabledSide1Color;     // 0xB0FB14  {0x48, 0, 0}
 extern ColorStruct ButtonDisabledSideOtherColor; // 0xB0FB19  {0x48, 0, 0}
+
+// Win32's TCITEMA (0x1C bytes in the executable), TCM_GETITEMA's lParam
+// as SysTabHandlerProc fills it: Mask 1 (TCIF_TEXT), Text and TextMax
+// set, the rest zero.
+struct TabItemA
+{
+	unsigned Mask = 0;        // +0x00
+	unsigned State = 0;       // +0x04 dwState
+	unsigned StateMask = 0;   // +0x08 dwStateMask
+	char * Text = nullptr;    // +0x0C pszText
+	int TextMax = 0;          // +0x10 cchTextMax
+	int Image = 0;            // +0x14 iImage
+	std::intptr_t Param = 0;  // +0x18 lParam
+};
+
+// The owner-drawn tab control's (type 0xA, SysTabControl32; wave 26,
+// w26c10). The element (Dialogs) and the control's own procedure
+// (DialogProcs) are looked up first. WM_ERASEBKGND answers 1 and
+// WM_NCPAINT 0. Message 0x497 sets the tabs' size (TCM_SETITEMSIZE: 0x59
+// wide, tab_tlu's height less 1 high; tab_tlu is not checked: a fault
+// without it, see FIX SysTabNoCorner) and goes on like every other
+// message to the control's own procedure (DialogProcs; nothing and 0
+// without one). WM_PAINT (0): the panel below the tabs' row (tab 0's
+// height and 3 under the display rectangle's top) dimmed (alpha 0), the
+// window validated, the panel's frame (tab_fml, tab_fmr down its sides,
+// tab_ftm, tab_fbm along its top and bottom, tiled; tab_ftl, tab_ftr,
+// tab_fbl, tab_fbr in its corners) each piece that loads; then every tab
+// from the one after the selected (TCM_GETCURSEL) on, wrapping to tab 0
+// at the first without a rectangle, the selected one last: its rectangle
+// moved left by its left end up to 6 (that much wider) into the display
+// rectangle, tab_tm? tiled between two widths of tab_tlu, tab_tl? and
+// tab_tr? at its ends keyed magenta ('u' for the selected tab, 'd' for
+// the others), its text (TCM_GETITEMA into SysTabItemText, at most 0x40
+// characters, "Title" before the call) widened into SysTabItemWideText
+// and drawn 6 below its top in the element's font (PrimaryTextColor for
+// the selected tab, SelectedTabTextColor for the others), its rectangle
+// validated; after the selected tab the window validated. Quirks kept: a
+// control with no tab or no selection never leaves its WM_PAINT (see FIX
+// SysTabPaintLoop); tab 0's rectangle is the stack's words without a tab
+// 0; the element is read without a check (every subclassed control has
+// one).
+std::intptr_t SysTabHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The tab control's text buffers (SysTabHandlerProc's only): the
+// narrow text TCM_GETITEMA writes (0x100 bytes to the next global) and
+// its wide copy (swprintf "%hs"). Named by behavior.
+extern char SysTabItemText[0x100];           // 0xAC1BA0
+extern WideChar SysTabItemWideText[0x100];   // 0xAC462C
+
+// The NewEdit control's (type 1, the owner-draw code's own one-line
+// edit; wave 26, w26c10). Its text is the element's NewEditText, its
+// caret NewEditCaretIndex; the element and the control's own procedure
+// (DialogProcs) are looked up and the parent asked for (GetParent) first.
+// WM_GETDLGCODE answers 4 (DLGC_WANTALLKEYS) before all that. The Tab key
+// (WM_KEYDOWN and WM_KEYUP) answers 0, the key going down first telling
+// the parent (0x4DB, wParam Shift held) with the window. 0x497 moves the
+// window one pixel in from where it is in its parent and makes it its
+// client size less 2 (SWP_SHOWWINDOW): 0. EM_LIMITTEXT keeps the limit
+// (+0x48) and cuts the text to it (when not 0). 0x4B3 and 0x4B5 copy the
+// text into lParam (wcsncpy, or made narrow, wParam units), clear the
+// last unit of wParam and answer its length; WM_GETTEXTLENGTH answers
+// the text's length. 0x4B2 and 0x4B4 set the text from the element's
+// TextBuffer, cut to the limit, the caret at its end, the scroll 0. The
+// Enter key tells the parent (0x4DA) and, for ES_MULTILINE, appends CR
+// LF and sends it WM_COMMAND 0x501: 0. WM_SETFOCUS (the blink 0, timer 0
+// every 1,000 ms), WM_KILLFOCUS (the timer killed), WM_KEYDOWN, WM_KEYUP,
+// 0x104 to 0x107 and WM_LBUTTONDOWN invalidate the window (and a
+// ComboBox parent, not erased). WM_TIMER flips the blink and invalidates.
+// WM_PAINT and WM_ERASEBKGND draw: the display rectangle (one more each
+// way) dimmed by the element's Alpha, a bevelled border 2 wide but in a
+// ComboBox, then the text 2 in (DrawEditText: PrimaryTextColor, the
+// element's font and scroll, focused by HasFocus, '*' for ES_PASSWORD,
+// the caret hidden by the blink), the window validated. WM_CONTEXTMENU
+// and WM_MOUSEMOVE answer 1. Keys: Backspace and Delete take out the
+// character before and at the caret, Left, Right, Home and End move it
+// (0). A character (WM_CHAR above 0x1F, WM_IME_CHAR converted, 0x4D9's
+// wParam) is put in at the caret unless it is in the reject list
+// (Value050), the text is at its limit, it is below 0x20, or the control
+// is ASCII-only and it is 0x100 or more; a change sends the parent
+// WM_COMMAND EN_CHANGE then EN_UPDATE: 0. Every other message, and all
+// the ones not answered above, go to the control's own procedure
+// (DialogProcs; 0 without one). The element is read without a check
+// (every subclassed control has one).
+std::intptr_t NewEditHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The hot key control's: WM_ERASEBKGND answers 1, WM_NCPAINT 0, and every
 // message but WM_PAINT goes to the control's own procedure (DialogProcs).

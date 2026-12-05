@@ -8337,7 +8337,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x568bb0	649	MapClass::Overpass()	verified	src/map/mapshroud.cpp	8	0x47d210 0x47d2b0 0x4818e0 0x483e30 0x485020 0x578290 0x6e5300 0x6e5320	
 0x568e40	2322	MapClass::RepairBridgeSpan(CellClass *, int, RectangleStruct *) (?)	verified	src/map/maphighbridges.cpp	11	0x42d510 0x42f7c0 0x42fcb0 0x56c510 0x56db70 0x56e990 0x56eb80 0x586990 0x5fc380 0x6d2140 0x7c8b3d	
 0x569760	2328	MapClass::RepairWoodBridgeSpan(CellClass *, int, RectangleStruct *) (?)	verified	src/map/maphighbridges.cpp	11	0x42d510 0x42f7c0 0x42fcb0 0x56c510 0x56db70 0x56e990 0x56eb80 0x586990 0x5fc380 0x6d2140 0x7c8b3d	
-0x56a080	1081	FUN_0056a080	pseudocode		4	0x42d510 0x5657a0 0x568e40 0x56eb80	
+0x56a080	1081	MapClass::RepairAllBridges() (?)	verified	src/map/maphighbridges.cpp	4	0x42d510 0x5657a0 0x568e40 0x56eb80	
 0x56a4c0	1201	MapClass::RepairBridgeAround(CellStruct const *) (?)	verified	src/map/maphighbridges.cpp	3	0x568e40 0x56e990 0x56eb80	
 0x56a980	1201	MapClass::RepairWoodBridgeAround(CellStruct const *) (?)	verified	src/map/maphighbridges.cpp	3	0x569760 0x56e990 0x56eb80	
 0x56ae40	29	MapClass::Write_IsoMapPack(Pipe * sink) (?)	verified	src/map/mapisopack.cpp	4	0x551ff0 0x552060 0x5520a0 0x631cc0	
@@ -8521,7 +8521,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x586fc0	438	MapClass::NearestTileCell(CellStruct *, CellStruct const *, CellStruct const *) const (?)	verified	src/map/mapclass.cpp	2	0x4cac40 0x578460	
 0x587180	655	MapClass::DamageBridgeAt(CellStruct const *) (?)	verified	src/map/maphighbridges.cpp	5	0x487720 0x571490 0x576ba0 0x57baa0 0x57ccf0	
 0x587410	2109	MapClass::IsLinkedBridgeDestroyed(CellStruct const &) const	verified	src/map/mapbridgeends.cpp	3	0x42d510 0x5657a0 0x56da10	
-0x587c50	1097	FUN_00587c50	pseudocode		8	0x42d170 0x56d100 0x578290 0x578540 0x578710 0x7ca75b 0x7ca7d8 0x7ca845	
+0x587c50	1097	MapClass::CheckMapZones() (?)	verified	src/map/mapclass.cpp	8	0x42d170 0x56d100 0x578290 0x578540 0x578710 0x7ca75b 0x7ca7d8 0x7ca845	
 0x5880a0	1217	MapClass::FindFirstFirestorm(CoordStruct *, CoordStruct const &, CoordStruct const &, HouseClass const *) const	verified	src/map/mapclass.cpp	1	0x47c520	
 0x588570	478	MapClass::BuildingToFirestormWall(CellStruct const&, HouseClass*, BuildingTypeClass*)	verified	src/map/mapplaces.cpp	2	0x47c520 0x47c620	
 0x588750	515	MapClass::BuildingToWall(CellStruct const&, HouseClass*, BuildingTypeClass*)	verified	src/map/mapplaces.cpp	1	0x47c620	
@@ -11070,12 +11070,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x612930	291	OwnerDraw::DefaultHandler guard exit routine (?)	verified	src/ui/ownerdrawdefault.cpp	1	0x7c8b3d	
 0x612a60	264	OwnerDraw::SysListViewHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawlistview.cpp	1	0x775690	
 0x612b70	3127	OwnerDraw::OwnerDrawButtonHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawbutton.cpp	14	0x43ad00 0x4aed70 0x621040 0x621b80 0x69bbe0 0x6ba140 0x6ba3e0 0x72a9c0 0x72b050 0x72e2c0 0x72f4b0 0x750920 0x775690 0x7c8ef4	
-0x6137d0	704	OwnerDraw::SysTabHandler	pseudocode		9	0x621040 0x6214b0 0x624c80 0x6ba140 0x6ba3e0 0x6ba580 0x775690 0x7c8ef4 0x7ca564	
-0x613a90	1791	FUN_00613a90	pseudocode		7	0x621040 0x6ba140 0x6ba3e0 0x6ba580 0x775690 0x7c8ef4 0x7ca564	
+0x6137d0	704	OwnerDraw::SysTabHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawtab.cpp	9	0x621040 0x6214b0 0x624c80 0x6ba140 0x6ba3e0 0x6ba580 0x775690 0x7c8ef4 0x7ca564	
+0x613a90	1791	OwnerDraw::SysTabHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x6137D0)	verified	src/ui/ownerdrawtab.cpp	7	0x621040 0x6ba140 0x6ba3e0 0x6ba580 0x775690 0x7c8ef4 0x7ca564	
 0x614190	2075	OwnerDraw::EditHandler	pseudocode		10	0x6149b0 0x6208f0 0x6214b0 0x623880 0x735090 0x775690 0x7c8b3d 0x7ca405 0x7ca422 0x7ca650	
 0x6149b0	373	OwnerDraw::Edit_Text(HWND, WideChar *, int, int *) (?)	verified	src/ui/ownerdrawhelpers.cpp	5	0x7c8b3d 0x7ca405 0x7ca45f 0x7ca489 0x7cbb8d	
-0x614b30	1953	OwnerDraw::NewEditHandler	pseudocode		16	0x6208f0 0x6214b0 0x623880 0x735090 0x775690 0x7781b0 0x7b6ae0 0x7b7040 0x7b7100 0x7b71b0 0x7b72f0 0x7b7600 0x7b78d0 0x7ca405 0x7ca422 0x7ca8c6	
-0x615390	50	FUN_00615390	pseudocode		11	0x4068e0 0x43ad00 0x4aed70 0x5c07d0 0x6033f0 0x621040 0x6ba580 0x750920 0x775690 0x7c8b3d 0x7ca405	
+0x614b30	1953	OwnerDraw::NewEditHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawnewedit.cpp	16	0x6208f0 0x6214b0 0x623880 0x735090 0x775690 0x7781b0 0x7b6ae0 0x7b7040 0x7b7100 0x7b71b0 0x7b72f0 0x7b7600 0x7b78d0 0x7ca405 0x7ca422 0x7ca8c6	
+0x615390	50	OwnerDraw::NewEditHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x614B30)	verified	src/ui/ownerdrawnewedit.cpp	11	0x4068e0 0x43ad00 0x4aed70 0x5c07d0 0x6033f0 0x621040 0x6ba580 0x750920 0x775690 0x7c8b3d 0x7ca405	
 0x6153e0	3873	OwnerDraw::StaticHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawstatic.cpp	11	0x4068e0 0x43ad00 0x4aed70 0x5c07d0 0x6033f0 0x621040 0x6ba580 0x750920 0x775690 0x7c8b3d 0x7ca405	
 0x6163a0	1393	OwnerDraw::CheckBoxButtonHandler	pseudocode		6	0x621040 0x621b80 0x6ba140 0x750920 0x775690 0x7c8ef4	
 0x616980	2254	OwnerDraw::AutoRadioButtonHandler	pseudocode		8	0x43ad00 0x621040 0x621b80 0x6ba140 0x6ba3e0 0x750920 0x775690 0x7c8ef4	
