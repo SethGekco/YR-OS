@@ -44,5 +44,13 @@ public:
 	// MessageBoxAnswerNull: nothing set). Named by behavior.
 	static std::intptr_t DialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
+	// (?) DialogProc's WM_COMMAND out of line (0x5D3760; the dialog in ECX,
+	// the id in EDX, then the control and the notification; no caller):
+	// the answer the dialog's value (DWL_USER) points at set for a
+	// notification of 0: 0 for the id 0x5AE, 1 for 1 or 2, 2 for 0x5AF.
+	// The value is read first and written unchecked (FIX
+	// MessageBoxAnswerNull). Named by behavior.
+	static void On_Command(void * dialog, int id, void * control, unsigned notification);
+
 	WideChar const * Caption; // +0x00  (?) not read by Process
 };

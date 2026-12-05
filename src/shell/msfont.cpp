@@ -194,6 +194,33 @@ int MSFont::GetCharWidth(WideChar character)
 	return BoundsOf(Shape, GlyphOf(oem) * 3 + 2).Width + 1;
 }
 
+// gamemd 0x5D30C0 MSFont::GetTextRect(wchar_t const *, RectangleStruct *) (?)
+RectangleStruct * MSFont::GetTextRect(WideChar const * text, RectangleStruct * result)
+{
+	int widest = 0;
+	if (text == nullptr || text[0] == 0) { // wcslen (0x7CA405) == 0
+		*result = RectangleStruct{0, 0, 0, 0};
+		return result;
+	}
+	int height = Height; // +0x08
+	do {
+		int width = 0;
+		while (*text != 0 && *text != 10) {
+			width += GetCharWidth(*text); // slot 1
+			++text;
+		}
+		if (width > widest) {
+			widest = width;
+		}
+		if (*text == 10) {
+			++text;
+			height += Height;
+		}
+	} while (*text != 0);
+	*result = RectangleStruct{0, 0, Width + widest, height}; // +0x04
+	return result;
+}
+
 // gamemd 0x5D3170 MSFont::GetTextWidth(wchar_t const *) (?)
 int MSFont::GetTextWidth(WideChar const * text)
 {

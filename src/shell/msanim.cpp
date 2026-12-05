@@ -676,6 +676,92 @@ bool MSBitPrintAnim::IsDone()
 
 #include "shell/msfont.h"
 
+// gamemd 0x5CD570 MSPrintAnim::MSPrintAnim(WideWstring const&, int, int, MSFont*, RectangleStruct const*, int, int, bool, bool) (?)
+MSPrintAnim::MSPrintAnim(WideWstring const & text, int x, int y, MSFont * font, RectangleStruct const * box,
+	int index, int delay, bool cursor, bool centred)
+	: Text(text) // 0x7B6720
+{
+	// The base's part in line (vtable 0x7EE8E8): the corner, shown, the
+	// timer started now with no time.
+	X = x;
+	Y = y;
+	Visible = true;
+	Timer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+	Timer.TimeLeft = 0;
+	Delay = delay;   // +0x2C
+	Cursor = cursor; // +0x30
+	LineStart = 0;   // +0x20
+	Index = static_cast<unsigned>(index); // +0x24
+	EndCount = 0;    // +0x28
+	Font = font;     // +0x34
+	Keep = false;    // +0x48
+	Centred = centred; // +0x49
+	CentreOffset = 0;  // +0x4C
+	// The timer started again (vtable 0x7EEA00 stored first) with `index`
+	// as its time left; the clock word (+0x14) takes an unset stack word
+	// of the executable's (the clock asked for the time is a stack
+	// temporary): left as it is here.
+	Timer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+	Timer.TimeLeft = index; // +0x18
+	Fit_To_Box(box); // 0x5CD690
+	if (centred) {
+		// In line: the first line's width from the text itself (no copy,
+		// the same sums as CentreLine's), stored in CentreOffset.
+		CentreLine(0);
+	}
+}
+
+// gamemd 0x5CD690 MSPrintAnim::Fit_To_Box(RectangleStruct const*) (?)
+void MSPrintAnim::Fit_To_Box(RectangleStruct const * box)
+{
+	if (box->Width <= 0 || box->Height <= 0) {
+		Font->GetTextRect(Text.PeekBuffer(), &Rect); // 0x7B7100; 0x5D30C0
+		Rect.X = X;
+		Rect.Y = Y;
+		return;
+	}
+	Font->GetTextRect(Text.PeekBuffer(), &Rect);
+	X += (box->Width - Rect.Width) / 2; // +0x40; cdq; sub; sar 1
+	int const lineHeight = Font->Height; // +0x08
+	Y += (box->Height - box->Height / lineHeight * lineHeight) / 2;
+	Rect.X += X;
+	Rect.Y += Y;
+	// The overlap with the box in line (0x42E410 makes the all-zero
+	// rectangle answered when there is none).
+	RectangleStruct cut{0, 0, 0, 0};
+	int left = Rect.X;
+	int top = Rect.Y;
+	int width = Rect.Width;
+	int height = Rect.Height;
+	if (box->Width > 0 && box->Height > 0 && Rect.Width > 0 && Rect.Height > 0) {
+		if (left < box->X) {
+			width += left - box->X;
+			left = box->X;
+		}
+		if (width >= 1) {
+			if (top < box->Y) {
+				height += top - box->Y;
+				top = box->Y;
+			}
+			if (height >= 1) {
+				if (width + left > box->Width + box->X) {
+					width = box->X - left + box->Width;
+				}
+				if (width >= 1) {
+					if (top + height > box->Height + box->Y) {
+						height = box->Height + box->Y - top;
+					}
+					if (height >= 1) {
+						cut = RectangleStruct{left, top, width, height};
+					}
+				}
+			}
+		}
+	}
+	Rect = cut;
+	X += Font->Width / 2; // +0x04
+}
+
 // gamemd 0x5CED40 MSPrintAnim::~MSPrintAnim()
 MSPrintAnim::~MSPrintAnim() = default;
 
@@ -805,10 +891,35 @@ RectangleStruct * MSPrintAnim::GetRect(RectangleStruct * result)
 	return result;
 }
 
+// gamemd 0x5CE2E0 MSPrintAnim::SetKeep(bool) (?)
+void MSPrintAnim::SetKeep(bool keep)
+{
+	if (keep != Keep) {
+		Keep = keep; // +0x48
+	}
+}
+
 // gamemd 0x5CE300 MSPrintAnim::IsDone() (?)
 bool MSPrintAnim::IsDone()
 {
 	return Keep && Index > Text.Length() && EndCount > 2;
+}
+
+// gamemd 0x5CE330 MSPrintAnim::Line_Width(WideWstring const&) (?)
+int MSPrintAnim::Line_Width(WideWstring const & text)
+{
+	int width = 0;
+	if (text.GetChar(0) == 0) { // 0x7B7180
+		return width;
+	}
+	for (unsigned i = 0; text.GetChar(i) != 10;) {
+		width += Font->GetCharWidth(text.GetChar(i)); // slot 1; +0x34
+		++i;
+		if (text.GetChar(i) == 0) {
+			break;
+		}
+	}
+	return width;
 }
 
 // The vector functions the executable holds for MSAnim *: each is a
@@ -919,6 +1030,54 @@ void MSBinkAnim::DrawToBackground(int)
 
 #include "game/gameoptionsclass.h"
 #include "movie/vqaplayer.h"
+
+// gamemd 0x5CCA20 MSVQAnim::MSVQAnim(Wstring const&, Surface*, DynamicVectorClass<MSAnim*>*, RectangleStruct const*, bool) (?)
+MSVQAnim::MSVQAnim(Wstring const & name, Surface * target, DynamicVectorClass<MSAnim *> * others,
+	RectangleStruct const * area, bool keep)
+{
+	X = 0;
+	Y = 0;
+	Visible = false;
+	Timer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+	Timer.TimeLeft = 0;
+	Keep = keep;
+	Player = nullptr;
+	Target = target;
+	Others = others;
+	Image = nullptr;
+	Done = false;
+	if (!(name != nullptr) || target == nullptr) { // 0x7B47F0
+		return;
+	}
+	// The sound volume (0xA8EB98) times 255.0 (0x7EAA50), cut toward zero
+	// (_ftol 0x7C5F00), as the constructor below.
+	int const volume = static_cast<int>(
+		static_cast<long long>(static_cast<double>(GameOptionsClass::Instance.SoundVolume) * 255.0));
+	RectangleStruct const none{0, 0, 0, 0};
+	Player = VQAPlayer::Create(name.PeekBuffer(), target, none, none, volume, 0); // 0x7B5440; 0x5BFAA0
+	if (Player != nullptr) {
+		// The render size (0x8A00A4, 0x8A00A8) read before the target's
+		// slots and again for the halves; cdq; sub; sar 1 rounds them
+		// toward zero.
+		int const width = Drawing::RenderWidth;
+		int const height = Drawing::RenderHeight;
+		int const top = (target->GetHeight() - Drawing::RenderHeight) / 2;  // slot 32
+		int const left = (target->GetWidth() - Drawing::RenderWidth) / 2;   // slot 31
+		Player->Source = RectangleStruct{left, top, width, height}; // +0x24
+		Player->Area = *area;                                       // +0x34, unchecked
+	}
+	Wstring token;                // 0x7B4620
+	name.GetToken(0, ".", token); // 0x7B5F10; "." at 0x826598
+	// token + ".PCX" (0x8241AC) built in the caller's storage (0x7B4DA0)
+	// and destroyed once the file has its name.
+	alignas(Wstring) unsigned char storage[sizeof(Wstring)];
+	Wstring * const fileName = new (storage) Wstring(token + ".PCX");
+	CCFileClass file(*fileName); // 0x473A30
+	fileName->~Wstring();        // 0x7B46F0
+	if (file.Exists(false)) {    // 0x473C50
+		Image = ::Read_PCX_File(&file, nullptr, nullptr, 0); // 0x630310
+	}
+}
 
 // gamemd 0x5CCC30 MSVQAnim::MSVQAnim(Wstring const&, Surface*, DynamicVectorClass<MSAnim*>*, bool) (?)
 MSVQAnim::MSVQAnim(Wstring const & name, Surface * target, DynamicVectorClass<MSAnim *> * others, bool keep)
@@ -1116,4 +1275,33 @@ bool MSTypingAnim::Update(Surface * surface, RectangleStruct * dirty)
 		}
 	}
 	return false;
+}
+
+// gamemd 0x5CE3A0 MSTypingAnim::Draw(Surface *, RectangleStruct const *) (?)
+void MSTypingAnim::Draw(Surface * surface, RectangleStruct const * clip)
+{
+	if (clip != nullptr) {
+		RectangleStruct cut;
+		Drawing::Intersect(&cut, Rect, *clip, nullptr, nullptr); // 0x421B60; +0x38
+		if (cut.Width <= 0 || cut.Height <= 0) {
+			return;
+		}
+	}
+	unsigned const count = Index; // +0x20, read once
+	int y = Y; // +0x08
+	int x = X; // +0x04
+	for (unsigned i = 0; i < count; ++i) {
+		WideChar const c = Text.GetChar(i); // 0x7B7180
+		if (c == 10) {
+			x = X;
+			int const lineHeight = Font->Height; // +0x08
+			y += lineHeight;
+			if (lineHeight + y >= surface->GetHeight()) { // slot 32
+				return;
+			}
+		} else {
+			Font->DrawChar(surface, static_cast<char>(Text.GetChar(i)), x, y, 2, 1); // slot 4
+			x += Font->GetCharWidth(Text.GetChar(i));                             // slot 1
+		}
+	}
 }

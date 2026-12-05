@@ -51,6 +51,17 @@ void FirewallHelperClass::Detect_Once()
 	ini.WriteCCFile(&file, false); // 0x474430, the answer dropped
 } // ~RawFileClass 0x65CA00
 
+// gamemd 0x5D9360 FirewallHelperClass::Save_Settings() (?)
+// gamemd 0x5D9380 FirewallHelperClass::Save_Settings() (no function starts there: part of 0x5D9360)
+void FirewallHelperClass::Save_Settings()
+{
+	RawFileClass file("RA2MD.INI"); // 0x65CA80; 0x826444
+	CCINIClass & ini = CCINIClass::INI_RA2MD; // 0x8870C0
+	ini.WriteInteger("MultiPlayer", "FirewallSettings", static_cast<int>(Behavior), 0); // 0x5275C0; 0x82642C, 0x830CC0
+	ini.WriteInteger("MultiPlayer", "FirewallDelta", Delta, 0);                        // 0x830CB0
+	ini.WriteCCFile(&file, false); // 0x474430, the answer dropped
+} // ~RawFileClass 0x65CA00
+
 // gamemd 0x5D93D0 FirewallHelperClass::Read_Settings() (?)
 void FirewallHelperClass::Read_Settings()
 {
@@ -330,6 +341,12 @@ char const DefaultManglers[5][0x20] = {"mangler1.westwood.com", "mangler2.westwo
 	"mangler.westwood.com", ""};
 
 } // namespace
+
+// gamemd 0x5D9060 FirewallHelperClass::Next_Free_Port(int) (?)
+unsigned short FirewallHelperClass::Next_Free_Port(int step)
+{
+	return Free_Port(PortPool, step == 0 ? 1 : step); // +0x10
+}
 
 int WOL::RouterKind = 0;     // 0xB77E18
 int WOL::ManglerCount = 0;   // 0xB77E1C

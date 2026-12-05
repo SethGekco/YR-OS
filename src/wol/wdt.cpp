@@ -395,6 +395,7 @@ WorldDominationTour::Conflict::~Conflict()
 	// RefCounted's (0x65D660).
 }
 
+// gamemd 0x76AB90 WDTTerritory::~WDTTerritory()
 // gamemd 0x76B6C0 WDTTerritory::~WDTTerritory() (deleting)
 WDTTerritory::~WDTTerritory()
 {
@@ -534,4 +535,32 @@ RefCountPtr * WOL::Ladder_Rules(RefCountPtr * result, int key)
 	}
 	result->Assign(target); // 0x65D480
 	return result;
+}
+
+// gamemd 0x766010 WorldDominationTour::Conflict::operator==(Conflict const &) const (?)
+bool WorldDominationTour::Conflict::operator==(Conflict const & other) const
+{
+	return unknown_08.Pointer == other.unknown_08.Pointer; // +0x0C of both
+}
+
+// gamemd 0x766050 WorldDominationTour::Conflict::Has_Target() const (?)
+bool WorldDominationTour::Conflict::Has_Target() const
+{
+	return unknown_08.Pointer != nullptr; // +0x0C
+}
+
+// gamemd 0x769D70 VectorCursor<RectangleStruct, VectorClass<RectangleStruct>>::VectorCursor(VectorClass<RectangleStruct> *) (?)
+template<>
+RectCursor::VectorCursor(VectorClass<RectangleStruct> * vector) : Vector(vector), Index(0) // +0x04 (EDX), +0x08
+{
+	// The vtable 0x7F71CC stored last; `this` answered.
+}
+
+// gamemd 0x769C20 VectorCursor<RectangleStruct, VectorClass<RectangleStruct>>::operator=(VectorCursor const &) (?)
+template<>
+RectCursor & RectCursor::operator=(RectCursor const & other)
+{
+	Vector = other.Vector; // +0x04
+	Index = other.Index;   // +0x08
+	return *this;
 }

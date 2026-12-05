@@ -215,3 +215,22 @@ void WOL::Set_Previous_WDT_State(rc_ptr<WDTState> const & state)
 	WorldDominationTour::Campaign::Make(&campaign, InitialValues::g_b73e40, properties);
 	PreviousCampaign.Assign(campaign.Pointer); // 0xB77F78
 }
+
+// gamemd 0x76ABE0 WDTState::WDTState() (?)
+WDTState::WDTState()
+{
+	// RefCounted's part (count 0), the territory vector in line (vtable
+	// 0x7F7260, CapacityIncrement 10), the vtable 0x7F7250.
+	Europe = 0;          // +0x14
+	unknown_18 = 0;      // +0x18
+	unknown_20 = 0;      // +0x20
+	unknown_24 = 0;      // +0x24
+	unknown_28 = 1000000; // +0x28
+	{
+		DynamicVectorClass<rc_ptr<WDTTerritory>> empty; // in line, vtable 0x7F7260
+		Territories.VectorClass<rc_ptr<WDTTerritory>>::operator=(empty); // 0x76B7B0
+		Territories.Count = empty.Count;                         // +0x3C
+		Territories.CapacityIncrement = empty.CapacityIncrement; // +0x40
+	} // VectorClass's destructor in line (vtable 0x7F7230)
+	Grid = nullptr; // +0x44
+}

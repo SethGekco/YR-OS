@@ -106,6 +106,16 @@ public:
 	// room for is dropped (a text or choice not freed: kept).
 	MapStage(INIClass & ini, Wstring & section);
 
+	// (?) The choice whose Value is `value` without case (0x5D0190; both
+	// lowered, ToLower; a null Value passed over); null for none. No
+	// caller. Named by behavior.
+	MapSelection * Find_Selection(char const * value) const;
+
+	// (?) A copy of the Value of the first choice numbered `number`
+	// (0x5D0240); for none an empty string (the string of a null text,
+	// 0x7B4630). No caller. Named by behavior.
+	Wstring Selection_Value(unsigned char number) const;
+
 	// Every text (its Text's destructor, then the block) and every choice
 	// (its Value's destructor, then the block) freed; then the vectors'
 	// storage and the strings, as their own destructors do.
@@ -313,6 +323,17 @@ public:
 	// measured is taken off; a line ended by '\n' that is not wider than
 	// the limit has its '\n' set again. Named by behavior.
 	static int Wrap_Text(WideWstring & text, MSFont * font, int width);
+
+	// (?) The pages of `text` at `height` pixels a page (0x5CDB90; the text
+	// in ECX, the font in EDX; no caller): 0 for a null text or font or a
+	// height below the font's Height. Else the text is walked line by
+	// line: a line's end adds the font's Height, and once that reaches
+	// `height` a page is counted, the count starts again and the character
+	// there is set to 0x0C (SetChar, which does nothing at the text's end).
+	// Quirk kept: the walk never steps past a line break, so a text with
+	// one never ends (FIX MapSelectPageTextLineBreak: the break is passed
+	// over); only the text's end counts. Named by behavior.
+	static int Page_Text(WideWstring & text, MSFont * font, int height);
 
 	int OffsetX = 0;                     // +0x48 (?) the 640 x 400 screen's left on DSurface::Hidden
 	int OffsetY = 0;                     // +0x4C (?) its top

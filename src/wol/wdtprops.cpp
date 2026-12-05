@@ -116,3 +116,13 @@ int WorldDominationTour::Campaign::Last_Day(int index) const
 {
 	return LastDay[index];
 }
+
+// gamemd 0x76BFF0 WorldDominationTour::CampaignProperties::URL() const (?)
+Wstring CampaignProperties::URL() const
+{
+	WDTState const * const state = static_cast<WDTState const *>(State.Pointer); // +0x0C
+	if (state != nullptr) {
+		return Wstring(reinterpret_cast<char const *>(state->unknown_10)); // +0x10; 0x7B4630
+	}
+	return Wstring(""); // 0x889F64; 0x7B4630
+}

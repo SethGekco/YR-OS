@@ -920,6 +920,198 @@ WideChar const * VeterancyLabel(int level)
 	return LevelLabel(level, labels, lines);
 }
 
+int LastValueTotal = 0;      // 0xB0FE70
+char LastValueName[100] = {}; // 0xB0FD70
+
+// gamemd 0x733CD0 Game::DistinctTypeNames(DynamicVectorClass<ObjectClass *> const *) (?)
+DynamicVectorClass<char const *> * DistinctTypeNames(DynamicVectorClass<ObjectClass *> const * objects)
+{
+	// operator new (0x18 bytes) and the constructor in line (vtable
+	// 0x7EE0B4, CapacityIncrement 10); a failed allocation is not handled.
+	auto * const names = new DynamicVectorClass<char const *>;
+	int const count = objects->Count; // +0x10, read once
+	for (int i = 0; i < count; ++i) {
+		char const * const id = objects->Items[i]->GetType()->ID; // slot 34; +0x24
+		bool listed = false;
+		int const known = names->Count; // read once
+		for (int j = 0; j < known; ++j) {
+			if (std::strcmp(id, names->Items[j]) == 0) { // in line
+				listed = true;
+				break;
+			}
+		}
+		if (!listed) {
+			names->AddItem(id); // AddItem's body in line
+		}
+	}
+	return names;
+}
+
+// gamemd 0x733E10 Game::NextValueType(DynamicVectorClass<ObjectClass *> const *, char const *, int, int *) (?)
+char * NextValueType(DynamicVectorClass<ObjectClass *> const * objects, char const * last, int below, int * total)
+{
+	// The lists: operator new (0x18 bytes each; a failed allocation is not
+	// handled), deleted through their vtables at the end.
+	auto * const names = new DynamicVectorClass<char const *>(0, nullptr); // 0x734330
+	int const count = objects->Count; // read once
+	for (int i = 0; i < count; ++i) {
+		char const * const id = objects->Items[i]->GetType()->ID; // slot 34; +0x24
+		if (FindName(*names, id) == -1) { // 0x732210
+			names->AddItem(id); // 0x734390
+		}
+	}
+	auto * const totals = new DynamicVectorClass<int>; // 0x477BE0 with (0, null), vtable 0x7E4E78, CapacityIncrement 10
+	int const kinds = names->Count; // read once
+	for (int i = kinds; i > 0; --i) {
+		totals->AddItem(0); // AddItem's body in line
+	}
+	int const objectCount = objects->Count; // read again
+	for (int i = 0; i < objectCount; ++i) {
+		ObjectClass * const object = objects->Items[i];
+		char const * const id = object->GetType()->ID; // slot 34
+		int index = -1;
+		int const known = names->Count; // read once
+		for (int j = 0; j < known; ++j) {
+			if (std::strcmp(id, names->Items[j]) == 0) { // in line
+				index = j;
+				break;
+			}
+		}
+		// The objects are technos (CommandSelection holds only those):
+		// the owner (+0x21C) and the sum so far are read before the cost.
+		HouseClass * const owner = static_cast<TechnoClass *>(object)->Owner;
+		int const sum = totals->Items[index];
+		totals->Items[index] = object->GetType()->GetActualCost(owner) + sum; // slot 34, type slot 33
+	}
+	int best = -1;
+	*total = 0;
+	bool found = false;
+	if (last != nullptr) {
+		for (int i = 0; i < kinds; ++i) {
+			int const value = totals->Items[i];
+			if (std::strcmp(last, names->Items[i]) != 0 && value < below && *total < value) {
+				*total = value;
+				best = i;
+			}
+		}
+		found = *total != 0;
+	}
+	if (!found) {
+		int most = 0;
+		best = -1;
+		for (int i = 0; i < kinds; ++i) {
+			if (most < totals->Items[i]) {
+				most = totals->Items[i];
+				best = i;
+			}
+		}
+		*total = most;
+	}
+	char const * const source = best != -1 ? names->Items[best] : last;
+	char * const name = new char[100]; // operator new (0x7C8E17), not zeroed
+	if (source != nullptr) {
+		std::strcpy(name, source); // in line
+	} else if constexpr (Fixes::Enabled) {
+		// FIX ValueNavNoName: with no name and no total the executable
+		// answers the heap's bytes (ValueNav copies them into
+		// LastValueName unbounded); an empty name here.
+		name[0] = 0;
+	}
+	delete names;  // slot 0 with 1
+	delete totals; // slot 0 with 1
+	return name;
+}
+
+// gamemd 0x7339B0 Game::ValueNav(bool) (?)
+void ValueNav(bool shiftUp)
+{
+	if (SessionClass::Instance.MultiplayerObserver != 0) { // 0xA8B538
+		return;
+	}
+	DynamicVectorClass<ObjectClass *> empty;
+	char * name = nullptr;
+	int total = 0;
+	if (LastSelectionCommand == 5) { // 0xB0FE54
+		// CommandSelection is read unchecked (through null when
+		// DeleteCommandSelection ran since).
+		DynamicVectorClass<ObjectClass *> const * list = CommandSelection;
+		if constexpr (Fixes::Enabled) {
+			// FIX ValueNavNoSelection: a null CommandSelection reads as
+			// an empty list.
+			if (list == nullptr) {
+				list = &empty;
+			}
+		}
+		name = NextValueType(list, LastValueName, LastValueTotal, &total); // 0x733E10; EDX 0xB0FD70, 0xB0FE70
+		if (shiftUp) {
+			TacticalClass::Instance->UnselectAll(); // 0x887324; 0x6DA740
+		}
+	} else {
+		if (CommandSelection != nullptr) {
+			delete CommandSelection; // slot 0 with 1
+			CommandSelection = nullptr;
+		}
+		CommandSelection = SelectedTechnos(); // 0x732050
+		if (CommandSelection->Count == 0) {
+			delete CommandSelection;
+			CommandSelection = nullptr;
+			CommandSelection = ScreenTechnos(IsPlayersLivingUnit, 0); // 0x731F70 with 0x7335F0
+		}
+		TacticalClass::Instance->UnselectAll();
+		name = NextValueType(CommandSelection, nullptr, 0x7FFFFFFF, &total);
+	}
+	DynamicVectorClass<ObjectClass *> * list = CommandSelection; // read again, unchecked
+	if constexpr (Fixes::Enabled) {
+		if (list == nullptr) {
+			list = &empty; // FIX ValueNavNoSelection
+		}
+	}
+	int const listed = list->Count; // read once
+	for (int i = 0; i < listed; ++i) {
+		ObjectClass * const object = list->Items[i];
+		char const * const id = object->GetType()->ID; // slot 34 asked first
+		if (name != nullptr && std::strcmp(id, name) == 0 && object->CanBeSelectedNow()) { // slot 79
+			object->Select(); // slot 83
+		}
+	}
+	auto * const selected = new DynamicVectorClass<TechnoClass *>(0, nullptr); // 0x7342D0
+	int const count = ObjectClass::CurrentObjects.Count; // 0xA8ECC8, read once
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = ObjectClass::CurrentObjects.Items[i]; // 0xA8ECBC
+		if (IsTechno(object)) { // +0x14 bit 0
+			TechnoClass * const techno = static_cast<TechnoClass *>(object);
+			selected->AddItem(techno); // 0x413A70
+		}
+	}
+	WideChar const * label = nullptr;
+	bool mixed = false;
+	int const technos = selected->Count; // read once
+	for (int i = 0; i < technos; ++i) {
+		if (!IsSelectableNamed(selected->Items[i], name)) { // 0x733C60
+			label = StringTable::LoadString("MSG:Mixed", nullptr, UICommandsSource, 0x6C3); // 0x84560C; 0x734E60
+			mixed = label != nullptr;
+			break;
+		}
+	}
+	if (!mixed && ObjectClass::CurrentObjects.Count > 0) {
+		// The first selected object's type, techno or not.
+		label = ObjectClass::CurrentObjects.Items[0]->GetType()->UIName; // slot 34; +0x60
+	}
+	WideChar text[256]; // 0x200 bytes
+	NavigationMessage(text, label); // 0x731D90
+	int const scheme = HouseClass::CurrentPlayer != nullptr ? HouseClass::CurrentPlayer->ColorSchemeIndex : 3; // 0xA83D4C; +0x16054
+	MessageListClass::Instance.AddMessage(nullptr, 0, text, scheme, 0x4046, 0xF0, true); // 0xA8BC60; 0x5D3BA0
+	LastValueTotal = total; // 0xB0FE70
+	std::strcpy(LastValueName, name); // 0xB0FD70, in line and unbounded (name is never null here)
+	delete[] name; // 0x7C8B3D
+	LastSelectionCommand = 0;
+	if (selected->Count != 0) {
+		LastSelectionCommand = 5;
+	}
+	SelectionCommandFlag = false; // 0xB0FE58
+	delete selected; // slot 0 with 1
+}
+
 // gamemd 0x7336A0 Game::NextHealthLevel(int) (?)
 int NextHealthLevel(int last)
 {

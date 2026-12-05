@@ -111,6 +111,13 @@ public:
 	// by behavior.
 	Vector3D<float> * GetSectionMiddle(Vector3D<float> * out, int headerIndex, int offset) const;
 
+	// (?) 0x756BB0, no caller: each section tailer's Bounds made the box of
+	// its size centred on the origin, half sizes x, y, z (the bytes size_X,
+	// size_Y, size_Z unsigned, times 0.5): 0 (x, y, -z), 1 (x, -y, -z), 2
+	// (-x, -y, -z), 3 (-x, y, -z), then 4 to 7 the same with z. Named by
+	// behavior.
+	void CenterBounds();
+
 	// YRpp's name; the constructor sets it when the file could not be read.
 	bool Initialized;                 // +0x00
 	unsigned CountHeaders;            // +0x04

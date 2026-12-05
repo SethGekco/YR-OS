@@ -679,3 +679,15 @@ rc_ptr<Territory> * Territory::Find(rc_ptr<Territory> * result, DynamicVectorCla
 	result->Assign(cursor.IsValid() ? cursor.Vector->Items[cursor.Index].Pointer : nullptr); // 0x65D480
 	return result;
 }
+
+// gamemd 0x7692B0 WorldDominationTour::Map::AnimationPalette::AnimationPalette(Wstring const &, ConvertClass *) (?)
+WorldDominationTour::MapAnimationPalette::MapAnimationPalette(Wstring const & name, ConvertClass * palette)
+	: Name(name), Palette(palette) // 0x7B4690; +0x04
+{
+}
+
+// gamemd 0x769540 WorldDominationTour::Territory_Or_None(unsigned) (?)
+unsigned WorldDominationTour::Territory_Or_None(unsigned index)
+{
+	return index <= 0x1D ? index : 0xFF; // cmp / jbe
+}

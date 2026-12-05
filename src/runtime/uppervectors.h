@@ -4,6 +4,7 @@
 // has no other use for yet (wave 19b, upper range); uppervectors.cpp holds
 // the instantiations. The type keys are the executable's RTTI names; the
 // members are not known yet beyond what the vector bodies show.
+#include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
 
 // The CD a multiplayer map wants (RTTI DiskID, 4 bytes; (?) by its name).
@@ -41,10 +42,26 @@ namespace WorldDominationTour
 // three words compared in order by the vector bodies.
 struct Centroid
 {
+	// (?) Zeroed (0x769480; the vector constructions hand it to the
+	// executable's array constructor). Named by behavior.
+	Centroid();
+
+	// (?) `point` added: its X to unknown_00, its Y to unknown_04, and
+	// unknown_08 (the count) one up (0x769490, `this` answered). Named by
+	// behavior.
+	Centroid & Add(Point2D const & point);
+
+	// (?) The mean point (0x7694C0, answered through a hidden result): the
+	// sums divided by the count (signed, idiv: toward zero), (0, 0) for a
+	// count below 1. Named by behavior.
+	Point2D Center() const;
+
+	// (?) The sums of the points' X and Y, and their count.
 	int unknown_00 = 0; // +0x00
 	int unknown_04 = 0; // +0x04
 	int unknown_08 = 0; // +0x08
 
+	// gamemd 0x769510 WorldDominationTour::Centroid::operator==(Centroid const &) const (?)
 	friend bool operator==(Centroid const & left, Centroid const & right)
 	{
 		return left.unknown_00 == right.unknown_00 && left.unknown_04 == right.unknown_04

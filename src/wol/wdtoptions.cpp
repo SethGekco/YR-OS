@@ -71,13 +71,15 @@ int const SizeValues[16] = {
 // The getters Init_Game_Options hands the value options (thiscall methods
 // of WDTTerritory in the executable, known only by address: `xor eax, eax;
 // mov al, [ecx+N]; ret`).
-// (?) 0x7667E0 (no ledger entry): the territory's UnitCount (+0x0E).
+// (?) The territory's UnitCount (+0x0E).
+// gamemd 0x7667E0 WDTTerritory Unit_Count_Of(WDTTerritory const *) (?)
 int Unit_Count_Of(WDTTerritory const * territory)
 {
 	return territory->UnitCount;
 }
 
-// (?) 0x7667F0 (no ledger entry): the territory's TechLevel (+0x0F).
+// (?) The territory's TechLevel (+0x0F).
+// gamemd 0x7667F0 WDTTerritory Tech_Level_Of(WDTTerritory const *) (?)
 int Tech_Level_Of(WDTTerritory const * territory)
 {
 	return territory->TechLevel;
@@ -275,6 +277,10 @@ WideWstring MapSizeGameOption::Text(rc_ptr<WDTTerritory> const & territory, Wide
 // The options list.
 
 // gamemd 0x766070 WorldDominationTour::GameOptions (the static initializer) (?)
+// gamemd 0x7660B0 WorldDominationTour::GameOptions exit routine (?)
+// (The exit routine: VectorClass's destructor in line, its vtable 0x7F6FF4
+// stored, the items' block freed with delete[] when owned, Items null,
+// IsAllocated and Capacity 0.)
 // Count 0, IsInitialized set, CapacityIncrement 10, no items; its atexit
 // destructor 0x7660B0 is the vector's.
 DynamicVectorClass<rc_ptr<GameOption>> WorldDominationTour::GameOptions; // 0xB72760
@@ -393,4 +399,75 @@ WideWstring Conflict::Options_Text() const
 		cursor.Next();
 	}
 	return text; // 0x7B6720 into the result; then 0x7B6760
+}
+
+// gamemd 0x766590 WorldDominationTour::Clear_Game_Options() (?)
+void WorldDominationTour::Clear_Game_Options()
+{
+	GameOptions.Count = 0; // 0xB72770
+	GameOptions.VectorClass<rc_ptr<GameOption>>::Clear(); // 0x766D30's body in line
+}
+
+// ---------------------------------------------------------------------------
+// The two option shapes no vtable of the executable holds.
+
+using WorldDominationTour::BandGameOption;
+using WorldDominationTour::PlayersGameOption;
+
+// gamemd 0x767320 WorldDominationTour::BandGameOption::Text(rc_ptr<WDTTerritory> const &, WideWstring const &) const (?)
+WideWstring BandGameOption::Text(rc_ptr<WDTTerritory> const & territory, WideWstring const & prefix) const
+{
+	Wstring label;
+	{
+		Wstring number;
+		number.FromInteger(Level(territory)); // slot 5; 0x7B6290
+		label = Label + number; // +0x10; 0x7B64E0 into the territory's argument slot
+	} // the number freed (0x7B46F0)
+	if (prefix.Length() != 0) { // 0x7B71B0
+		WideWstring const separator(Separator); // 0x7B66D0, into the prefix's argument slot
+		WideChar const * const text = StringTable::LoadString(label.PeekBuffer(), nullptr, OptionsSource, 0x16); // 0x7B5400, 0x734E60
+		return (prefix + separator) + text; // 0x7B8170, 0x7B6BE0
+	}
+	return WideWstring(StringTable::LoadString(label.PeekBuffer(), nullptr, OptionsSource, 0x19)); // 0x7B66D0
+}
+
+// gamemd 0x767400 WorldDominationTour::BandGameOption::Band(unsigned) const (?)
+int BandGameOption::Band(unsigned value) const
+{
+	if (value <= Bounds[0]) { // +0x14
+		return 0;
+	}
+	if (value <= Bounds[1]) { // +0x18
+		return 1;
+	}
+	if (value >= Bounds[3]) { // +0x20
+		return 3;
+	}
+	return value < Bounds[2] ? 4 : 2; // +0x1C; neg / sbb / and 2 / add 2
+}
+
+// gamemd 0x767440 WorldDominationTour::BandGameOption::Value(rc_ptr<WDTTerritory> const &) const (?)
+int BandGameOption::Value(rc_ptr<WDTTerritory> const & territory) const
+{
+	return Level(territory) == 4 ? 2 : 0; // slot 5; sub 4 / neg / sbb / and 0xFE / add 2
+}
+
+// gamemd 0x767600 WorldDominationTour::PlayersGameOption::Value(rc_ptr<WDTTerritory> const &) const (?)
+int PlayersGameOption::Value(rc_ptr<WDTTerritory> const & territory) const
+{
+	(void)territory;
+	return 0;
+}
+
+// gamemd 0x767610 WorldDominationTour::PlayersGameOption::Text(rc_ptr<WDTTerritory> const &, WideWstring const &) const (?)
+WideWstring PlayersGameOption::Text(rc_ptr<WDTTerritory> const & territory, WideWstring const & prefix) const
+{
+	// The territory read unchecked (+0x04, then its unknown_14 +0x14).
+	Wstring const label(Territory_Of(territory)->unknown_14 == 4 ? "WDT:FourPlayerOnly" : "WDT:TwoPlayerOnly"); // 0x848718, 0x848704; 0x7B4630
+	if (prefix.Length() != 0) { // 0x7B71B0
+		WideWstring const separator(Separator); // 0x7B66D0
+		WideChar const * const text = StringTable::LoadString(label.PeekBuffer(), nullptr, OptionsSource, 0x68); // 0x7B5400, 0x734E60
+		return (prefix + separator) + text; // 0x7B8170, 0x7B6BE0
+	}
+	return WideWstring(StringTable::LoadString(label.PeekBuffer(), nullptr, OptionsSource, 0x6B)); // 0x7B66D0
 }

@@ -1295,6 +1295,26 @@ bool FermatTest(unsigned int const * number, unsigned int rounds, int precision)
 	return true;
 }
 
+// gamemd 0x5C9020 XMP::IsPrime(unsigned int const *, int) (?)
+bool IsPrime(unsigned int const * number, int precision)
+{
+	if ((number[0] & 1) == 0) { // an even number, 2 included
+		return false;
+	}
+	// The three tests in line, each as its own function has it: the
+	// binary search (a number found is prime), the division by every prime
+	// of the table into a stack quotient (0x5C71E0), and Fermat's test over
+	// the two words 0x82E174 and 0x82E176 (2 and 3) with ExponentMod
+	// (0x5C8500) into the same stack buffer.
+	if (IsSmallPrime(number, precision)) {
+		return true;
+	}
+	if (!NoSmallDivisor(number, precision)) {
+		return false;
+	}
+	return FermatTest(number, 2, precision);
+}
+
 // gamemd 0x5C8AB0 XMP::MillerRabin(Straw *, unsigned int const *, int, int) (?)
 bool MillerRabin(Straw * random, unsigned int const * number, int rounds, int precision)
 {

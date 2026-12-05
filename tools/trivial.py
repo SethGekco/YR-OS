@@ -10,6 +10,7 @@ are exactly one of these stubs is no game code to convert. It becomes a
 `thunk` row, worded like the earlier ones:
 
   C3                 a 1-byte `ret`                 drop: no-op (empty function)
+  8B C1 C3           `mov eax, ecx; ret`            drop: no-op constructor (returns this)
   C2 xx xx           a `ret imm16`                  drop: no-op (empty stdcall/thiscall function)
   E9 rel32           a jump thunk                   call the target directly: <target>
   EB FE              `jmp $`                        drop: dead stub (jmp $ infinite loop)
@@ -87,6 +88,9 @@ def main():
         b = at(a, size)
         if b == b'\xC3':
             cand[a] = (1, 'drop: no-op (empty function)', '1-byte ret (C3)')
+        elif b in (b'\x8B\xC1\xC3', b'\x89\xC8\xC3'):
+            cand[a] = (3, 'drop: no-op constructor (returns this; an element constructor the array helpers call)',
+                       '3-byte mov eax, ecx; ret (%s)' % b.hex(' ').upper())
         elif size == 3 and b[0] == 0xC2:
             cand[a] = (3, 'drop: no-op (empty stdcall/thiscall function)', '3-byte ret imm16 (C2 %02X %02X)' % (b[1], b[2]))
         elif size == 5 and b[0] == 0xE9:

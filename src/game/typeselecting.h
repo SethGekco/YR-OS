@@ -308,4 +308,43 @@ WideChar const * VeterancyLabel(int level);
 int NextHealthLevel(int last);
 int NextVeterancyLevel(int last);
 
+// (?) The total cost and the type ID the value navigation (ValueNav) showed
+// last: 0xB0FE70, and the 100 bytes at 0xB0FD70 (a double follows at
+// 0xB0FDD8). Named by behavior.
+extern int LastValueTotal;
+extern char LastValueName[100];
+
+// (?) The type IDs of `objects` (slot 34, the type's ID +0x24), each once
+// (strcmp: case counts), in a new list the caller deletes (its constructor
+// and AddItem in line; vtable 0x7EE0B4). A __fastcall with `objects` in
+// ECX. No caller. Named by behavior.
+DynamicVectorClass<char const *> * DistinctTypeNames(DynamicVectorClass<ObjectClass *> const * objects);
+
+// (?) The type of `objects` the value navigation steps to (0x733E10): the
+// objects' type IDs each once (FindName, AddItem), each with the total of
+// its objects' actual costs for their owners (type slot 33 with the
+// techno's Owner); then, with a `last` name, the greatest total below
+// `below` of a type not named `last` (strcmp), into `total`; when there is
+// none (or without `last`) the greatest total of all (0 when none is
+// above 0), the first of equal totals. Answers a new block of 100 bytes
+// (operator new; the caller frees it) with that type's ID, or `last` when
+// no total is above 0; with neither, the block is not written (the heap's
+// bytes; FIX ValueNavNoName). A __fastcall: `objects` ECX, `last` EDX,
+// `below` and `total` on the stack. Named by behavior.
+char * NextValueType(DynamicVectorClass<ObjectClass *> const * objects, char const * last, int below, int * total);
+
+// (?) The value navigation (0x7339B0): nothing for an observer. A first
+// press (LastSelectionCommand not 5) makes CommandSelection afresh as
+// HealthNav does, unselects all and steps to the type of the greatest
+// total cost; a press after one steps from LastValueName to the next lower
+// total below LastValueTotal (and unselects all when `shiftUp`). The
+// objects of CommandSelection of that type that may be selected now (slot
+// 79) are selected (slot 83); the message (NavigationMessage) names
+// MSG:Mixed when a selected techno is not of the type (IsSelectableNamed),
+// else the UI name of the first selected object's type; then
+// LastValueTotal, LastValueName (strcpy, unbounded), LastSelectionCommand
+// 5 when anything is selected (else 0) and SelectionCommandFlag cleared.
+// A __fastcall with `shiftUp` in CL. No caller. Named by behavior.
+void ValueNav(bool shiftUp);
+
 } // namespace Game

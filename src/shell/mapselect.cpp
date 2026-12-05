@@ -209,6 +209,34 @@ MapStage::~MapStage()
 	// members' destructors, last member first.
 }
 
+// gamemd 0x5D0190 MapStage::Find_Selection(char const *) const (?)
+MapSelection * MapStage::Find_Selection(char const * value) const
+{
+	Wstring wanted(value); // 0x7B4630
+	wanted.ToLower();      // 0x7B5B30
+	for (int i = 0; i < Selections.Count; ++i) { // +0x64
+		if (Selections.Items[i]->Value != nullptr) { // +0x58; 0x7B47F0
+			Wstring have(Selections.Items[i]->Value); // 0x7B4690
+			have.ToLower();
+			if (have == wanted) { // 0x7B4780
+				return Selections.Items[i];
+			}
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x5D0240 MapStage::Selection_Value(unsigned char) const (?)
+Wstring MapStage::Selection_Value(unsigned char number) const
+{
+	for (int i = 0; i < Selections.Count; ++i) {
+		if (Selections.Items[i]->Number == number) { // +0x04
+			return Wstring(Selections.Items[i]->Value); // 0x7B4690
+		}
+	}
+	return Wstring(static_cast<char const *>(nullptr)); // 0x7B4630 with 0
+}
+
 // gamemd 0x5CEDD0 MapSelectData::MapSelectData() (?)
 MapSelectData::MapSelectData()
 {

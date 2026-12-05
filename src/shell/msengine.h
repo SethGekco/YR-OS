@@ -149,6 +149,22 @@ public:
 	// a sound the list has no room for is not freed.
 	bool Add_Sfx(char const * name, void const * unused);
 
+	// (?) One rectangle `rect` of `surface` copied to the screen
+	// (0x5D2350; a thiscall of two words that does not read its object,
+	// static here; no caller): nothing for an empty rectangle; else as
+	// BlitDirty does for each dirty one: the client area's corner on the
+	// screen, the mouse's slots 15 and 16 around the copy (CopyFromPart,
+	// slot 2, onto DSurface::Primary at the rectangle moved by the
+	// corner). Named by behavior.
+	static void Blit_Rect(Surface * surface, RectangleStruct const * rect);
+
+	// (?) The sound named `name` played (0x5D2350's neighbour 0x5D2650; no
+	// caller): with a name and a sound device (Audio::HasDevice), the
+	// first sound whose Name matches without case (_stricmp) gets `volume`
+	// times the sound volume cut toward zero (_ftol) through 0x5D5860, an
+	// empty function (`ret 4`): nothing is played. Named by behavior.
+	void Play_Sfx(char const * name, int volume);
+
 	// Every animation's slot 8 with `unused`.
 	void DrawToBackground_All(int unused);
 

@@ -39,6 +39,7 @@ MPGameModeClass::~MPGameModeClass()
 DynamicVectorClass<MPGameModeClass *> * MPGameModeClass::ModeList()
 {
 	// The default list: no storage, IsInitialized set, growth step 10.
+	// gamemd 0x5D5B20 MPGameModeClass::ModeList() modes exit routine (?)
 	static DynamicVectorClass<MPGameModeClass *> modes; // 0xABFDA0
 	return &modes;
 }

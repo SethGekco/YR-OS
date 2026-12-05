@@ -272,3 +272,24 @@ bool VoxLib::ReadFile(CCFileClass * file, bool readPalette)
 	file->Close();
 	return true;
 }
+
+// gamemd 0x756BB0 VoxLib::CenterBounds() (?)
+void VoxLib::CenterBounds()
+{
+	// The halves are exact (an integer up to 255 times 0.5, 0x7E5168).
+	for (unsigned i = 0; i < CountTailers; ++i) { // +0x08, unsigned
+		VoxelSectionTailer & tailer = TailerData[i]; // +0x14, 0xA4 bytes each
+		float const x = static_cast<float>(static_cast<unsigned char>(tailer.size_X)) * 0.5f;
+		float const y = static_cast<float>(static_cast<unsigned char>(tailer.size_Y)) * 0.5f;
+		float const z = static_cast<float>(static_cast<unsigned char>(tailer.size_Z)) * 0.5f;
+		float const corners[8][3] = {
+			{x, y, -z}, {x, -y, -z}, {-x, -y, -z}, {-x, y, -z},
+			{x, y, z}, {x, -y, z}, {-x, -y, z}, {-x, y, z},
+		};
+		for (int corner = 0; corner < 8; ++corner) {
+			tailer.Bounds[corner].X = corners[corner][0]; // +0x40 + 12 a corner
+			tailer.Bounds[corner].Y = corners[corner][1];
+			tailer.Bounds[corner].Z = corners[corner][2];
+		}
+	}
+}

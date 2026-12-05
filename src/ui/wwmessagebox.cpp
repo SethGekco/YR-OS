@@ -125,3 +125,27 @@ std::intptr_t WWMessageBox::DialogProc(void * dialog, unsigned message, std::uin
 	}
 	return 0;
 }
+
+// gamemd 0x5D3760 WWMessageBox::On_Command(HWND, int, HWND, unsigned) (?)
+void WWMessageBox::On_Command(void * dialog, int id, void * control, unsigned notification)
+{
+	static_cast<void>(control);
+	int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
+	if (notification != 0) {
+		return;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX MessageBoxAnswerNull: as in DialogProc, nothing without a
+		// value.
+		if (answer == nullptr) {
+			return;
+		}
+	}
+	if (id == 0x5AE) { // signed compares
+		*answer = 0;
+	} else if (id > 0 && id <= 2) {
+		*answer = 1;
+	} else if (id == 0x5AF) {
+		*answer = 2;
+	}
+}

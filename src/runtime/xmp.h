@@ -299,6 +299,14 @@ bool NoSmallDivisor(unsigned int const * number, int precision);
 // and passes. Quirk: more than 3,511 rounds read past the table.
 bool FermatTest(unsigned int const * number, unsigned int rounds, int precision);
 
+// (?) Whether `number` is prime (0x5C9020; the number in ECX, the
+// precision in EDX; four callers in 0x632050): an even number is not (2
+// included, a quirk kept); a prime of the table is (IsSmallPrime in
+// line); a number a prime of the table divides is not (NoSmallDivisor in
+// line); else Fermat's test with the table's first two primes, 2 and 3,
+// as bases (FermatTest in line). Named by behavior.
+bool IsPrime(unsigned int const * number, int precision);
+
 // (?) The Miller-Rabin test, `rounds` times with bases drawn from `random`
 // (0x5C8AB0; the straw in ECX, the number in EDX): number - 1 is split
 // into 2^shift times an odd part; each round draws a base in [2, number -

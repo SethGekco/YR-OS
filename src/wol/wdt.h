@@ -273,6 +273,55 @@ public:
 };
 
 
+// (?) An option whose text is the string table's text of Label with a
+// number after it, the number the territory's level (slot 5; no class of
+// the executable gives it a body), and whose value is 2 at level 4, else
+// 0. No vtable, maker or caller of the executable reaches its functions
+// (0x767320, 0x767400, 0x767440, between ValueGameOption<unsigned char>'s
+// and FlagGameOption's): their shape alone. Named by behavior.
+class BandGameOption : public GameOption
+{
+public:
+	// Slot 3 (?) (0x767440): 2 when Level(territory) is 4, else 0.
+	int Value(rc_ptr<WDTTerritory> const & territory) const override;
+
+	// Slot 4 (?) (0x767320): Label + the number of Level(territory)
+	// (Wstring::FromInteger) is the string table's label; with a `prefix`,
+	// prefix + ", " + its text ("WDTGameOptions.cpp" line 0x16), without,
+	// its text alone (line 0x19).
+	WideWstring Text(rc_ptr<WDTTerritory> const & territory, WideWstring const & prefix) const override;
+
+	// Slot 5 (?): the territory's level, pure here (no body is known).
+	virtual int Level(rc_ptr<WDTTerritory> const & territory) const = 0;
+
+	// (?) The band of `value` (0x767400, a thiscall): 0 up to Bounds[0], 1
+	// up to Bounds[1], 3 from Bounds[3] on, else 4 below Bounds[2] and 2
+	// from it (unsigned compares, in that order). Named by behavior.
+	int Band(unsigned value) const;
+
+	int unknown_0C = 0;       // +0x0C
+	// (?) The string table label the number is put after.
+	Wstring Label;            // +0x10
+	unsigned Bounds[4] = {};  // +0x14
+};
+
+// (?) An option that tells whether the territory's game is for two or four
+// players (unknown_14 4: WDT:FourPlayerOnly, else WDT:TwoPlayerOnly), whose
+// value is always 0. No vtable, maker or caller of the executable reaches
+// its functions (0x767600, 0x767610, between FlagGameOption's and
+// MapSizeGameOption's). Named by behavior.
+class PlayersGameOption : public GameOption
+{
+public:
+	// Slot 3 (?) (0x767600, `xor eax, eax; ret 4`): 0.
+	int Value(rc_ptr<WDTTerritory> const & territory) const override;
+
+	// Slot 4 (?) (0x767610): the label of the territory's player count;
+	// with a `prefix`, prefix + ", " + its text ("WDTGameOptions.cpp" line
+	// 0x68), without, its text alone (line 0x6B).
+	WideWstring Text(rc_ptr<WDTTerritory> const & territory, WideWstring const & prefix) const override;
+};
+
 // A territory of the tour map (RTTI WorldDominationTour::Territory, vtable
 // 0x7F7334, slot 0 the deleting destructor 0x770020; 0x30 bytes, made by
 // Make 0x76F910 from the map's INI, wave 23w).
@@ -410,6 +459,14 @@ public:
 	// refers to nothing. Named by behavior.
 	int Key() const;
 
+	// (?) Whether `other` refers to the same object (0x766010: the two
+	// unknown_08 pointers compared). No caller. Named by behavior.
+	bool operator==(Conflict const & other) const;
+
+	// (?) Whether the conflict refers to anything (0x766050: unknown_08's
+	// pointer not null). No caller. Named by behavior.
+	bool Has_Target() const;
+
 	// (?) What the conflict refers to: a territory of the tour state (an
 	// rc_ptr whose vtable, 0x7EBFA4, has no RTTI name; the campaign's
 	// constructor fills it from WDTState::Territories, so ConflictTarget
@@ -514,6 +571,16 @@ extern DynamicVectorClass<rc_ptr<GameOption>> GameOptions;
 // (MapSizeGameOption, 0xC000000) added with AddItem. Named by behavior.
 void Init_Game_Options();
 
+// (?) GameOptions emptied (0x766590): Count 0, then its VectorClass Clear
+// in line (the items' block freed with delete[] when owned; Items null,
+// IsAllocated and Capacity 0). No caller. Named by behavior.
+void Clear_Game_Options();
+
+// (?) `index` when it is at most 0x1D (unsigned), else 0xFF (0x769540, a
+// __fastcall with `index` in ECX; the tour map has 30 territories). No
+// caller. Named by behavior.
+unsigned Territory_Or_None(unsigned index);
+
 } // namespace WorldDominationTour
 
 namespace WorldDominationTour
@@ -528,6 +595,9 @@ namespace WorldDominationTour
 struct MapAnimationPalette
 {
 	MapAnimationPalette() = default;
+	// (?) The palette `palette` of the file `name` (0x7692B0: Name a copy
+	// of `name`, 0x7B4690; Palette). No caller. Named by behavior.
+	MapAnimationPalette(Wstring const & name, ConvertClass * palette);
 	// (?) The palette deleted (slot 0 with 1, when not null), then Name
 	// freed (0x7692D0; the map's destructor has it in line). Wave 23u.
 	~MapAnimationPalette();
@@ -1099,6 +1169,19 @@ public:
 	VectorCursor(V * vector, unsigned index) : Vector(vector), Index(index)
 	{
 	}
+	// (?) A cursor at the start of `vector` (Index 0); a function of its
+	// own only for RectCursor (0x769D70, `vector` in EDX), declared here
+	// for it alone.
+	explicit VectorCursor(V * vector);
+	VectorCursor(VectorCursor const &) = default;
+	// (?) Vector and Index copied (the vtable kept); RectCursor's is a
+	// function of its own (0x769C20, `this` answered).
+	VectorCursor & operator=(VectorCursor const & other)
+	{
+		Vector = other.Vector;
+		Index = other.Index;
+		return *this;
+	}
 	// Slot 0, the deleting destructor: the vtable store only.
 	virtual ~VectorCursor();
 	// Slot 1: Index below the vector's Count (Capacity for a VectorClass),
@@ -1126,6 +1209,8 @@ using OptionCursor = VectorCursor<rc_ptr<WorldDominationTour::GameOption>,
 // RTTI VectorCursor<TRect<int>, VectorClass<TRect<int>>>: TRect<int> is
 // RectangleStruct here.
 using RectCursor = VectorCursor<RectangleStruct, VectorClass<RectangleStruct>>;
+template<> RectCursor::VectorCursor(VectorClass<RectangleStruct> * vector);
+template<> RectCursor & RectCursor::operator=(RectCursor const & other);
 
 template<> SfxCursor::VectorCursor(DynamicVectorClass<MSSfxEntry *> * vector, unsigned index);
 template<> SfxCursor::~VectorCursor();
@@ -1232,6 +1317,11 @@ public:
 	// (?) The state of turn `turn` (0x767BB0): State::Make(result,
 	// StateRef, turn); answers `result`. Named by behavior.
 	rc_ptr<State> * Get_State(rc_ptr<State> * result, unsigned turn) const;
+
+	// (?) Whether the history has the state of turn `turn` (0x767BD0): a
+	// state, and `turn` below its row count (unknown_24, unsigned). No
+	// caller. Named by behavior.
+	bool Has_State(unsigned turn) const;
 
 	rc_ptr<WDTState> StateRef; // +0x08  vtable 0x7F70EC; pointer +0x0C
 };
@@ -1355,8 +1445,14 @@ template<> void RectCursor::Previous();
 class WDTState : public RefCounted
 {
 public:
-	// Not a game function: an empty state for tests.
-	WDTState() = default;
+	// (?) An empty state (0x76ABE0): RefCounted's part, the territory
+	// vector (CapacityIncrement 10) Assigned an empty one (VectorClass's
+	// operator= 0x76B7B0, then Count and CapacityIncrement), Europe,
+	// unknown_18, unknown_20, unknown_24 and Grid zeroed and unknown_28
+	// 1000000. Modelling: unknown_08, unknown_0C, unknown_10, unknown_1C and
+	// PreviousCycle, which the executable leaves as the heap left them,
+	// keep their defaults here. No caller. Named by behavior.
+	WDTState();
 
 	// (?) The state of the tour packet `packet` (its wire form; 0x76AC90):
 	// RefCounted's part, the territory vector (CapacityIncrement 10), the
@@ -1508,6 +1604,11 @@ public:
 	// a previous cycle's state; 0x76BFE0), 0 without a state. Named by
 	// behavior.
 	int Current_Turn() const;
+
+	// (?) The state's WURL block as a narrow string (0x76BFF0, answered
+	// through a hidden result), "" (0x889F64) without a state. No caller.
+	// Named by behavior.
+	Wstring URL() const;
 
 	rc_ptr<WDTState> State;    // +0x08  vtable 0x7F70EC; pointer +0x0C
 	WideWstring ShortDescription; // +0x10

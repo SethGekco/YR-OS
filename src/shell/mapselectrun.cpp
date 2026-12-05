@@ -330,6 +330,39 @@ void MapSelect::Set_Pending(Wstring const & name, int time)
 	PendingTimer.TimeLeft = time; // the clock word gets an unset stack word: left as it is
 }
 
+// gamemd 0x5CDB90 MapSelect::Page_Text(WideWstring &, MSFont *, int) (?)
+int MapSelect::Page_Text(WideWstring & text, MSFont * font, int height)
+{
+	if (text == static_cast<WideChar const *>(nullptr) || font == nullptr || height < font->Height) { // 0x7B6780; +0x08
+		return 0;
+	}
+	int filled = 0;
+	int pages = 0;
+	unsigned i = 0;
+	if (text.GetChar(0) == 0) { // 0x7B7180
+		return pages;
+	}
+	do {
+		while (text.GetChar(i) != 0 && text.GetChar(i) != 10) {
+			++i;
+		}
+		if (text.GetChar(i) != 10) {
+			filled += font->Height;
+			if (filled >= height) {
+				filled = 0;
+				++pages;
+				text.SetChar(0x0C, i); // 0x7B7660, at the end: nothing
+			}
+			++i;
+		} else if constexpr (Fixes::Enabled) {
+			// FIX MapSelectPageTextLineBreak: the executable never steps
+			// past a line break and loops on it for ever; this passes it.
+			++i;
+		}
+	} while (text.GetChar(i) != 0);
+	return pages;
+}
+
 // gamemd 0x5CD850 MapSelect::Wrap_Text(WideWstring &, MSFont *, int) (?)
 int MapSelect::Wrap_Text(WideWstring & text, MSFont * font, int width)
 {

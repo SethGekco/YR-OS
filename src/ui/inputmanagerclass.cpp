@@ -11,11 +11,13 @@
 #include "ui/ui.h"
 #include "messagelist/messagelistclass.h"
 #include "platform/windowops.h"
+#include "platform/windowtext.h"
 #include "platform/wintimer.h"
 #include "super/chronoscreeneffect.h"
 #include "ui/wwmouseclass.h"
 
 #include <cstdint>
+#include <cstring>
 
 InputManagerClass * InputManagerClass::Instance = nullptr; // 0x87F770
 int KeyStateMode = 0;                   // 0xAA0444
@@ -512,6 +514,48 @@ bool InputManagerClass::IsKeyPressed(int key)
 // gamemd 0x5D4CD0 Accelerators initializer (?)
 // gamemd 0x5D4D10 Accelerators exit routine (?)
 DynamicVectorClass<AcceleratorTracker> Accelerators;
+
+char ModelessDialogTitle[100] = {}; // 0xABFCD0
+
+// gamemd 0x5D4F20 Find_Modeless_Dialog(char const *) (?)
+void * Find_Modeless_Dialog(char const * title)
+{
+	for (int i = 0; i < UI::ModelessDialogs.Count; ++i) { // 0xABFCA0
+		Platform::Get_Window_Text(UI::ModelessDialogs.Items[i], ModelessDialogTitle, 99); // 0x7E150C; 0xABFC94
+		if (std::strcmp(ModelessDialogTitle, title) == 0) { // in line
+			return UI::ModelessDialogs.Items[i];
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x5D4FA0 Add_Accelerator(HWND, HACCEL) (?)
+void Add_Accelerator(void * window, void * accelerator)
+{
+	// AddItem in line: when full, a vector that owns no storage of its own
+	// with some (IsAllocated, 0xABFCC5) or without a growth step does not
+	// grow; else SetCapacity (slot 2) by the step, and a failure adds
+	// nothing.
+	Accelerators.AddItem(AcceleratorTracker{accelerator, window});
+}
+
+// gamemd 0x5D5010 Remove_Accelerator(HACCEL) (?)
+void Remove_Accelerator(void * accelerator)
+{
+	int i = 0;
+	for (; i < Accelerators.Count; ++i) { // 0xABFCC8
+		if (Accelerators.Items[i].Accelerator == accelerator) { // 0xABFCBC
+			break;
+		}
+	}
+	if (i >= Accelerators.Count) {
+		return;
+	}
+	--Accelerators.Count;
+	for (; i < Accelerators.Count; ++i) {
+		Accelerators.Items[i] = Accelerators.Items[i + 1];
+	}
+}
 bool (*MessageFilter)(Platform::Message * message) = nullptr; // 0xABFD34
 int MessagePumpCount = 0;                                    // 0xAA0430
 

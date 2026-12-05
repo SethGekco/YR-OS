@@ -96,7 +96,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-224 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 275 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+224 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 276 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886f90 (constant DSurface::SidebarBounds): src/graphics/surface.h, src/power/powerclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
 - 0x886f94 (constant): src/power/powerclass.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
@@ -348,6 +348,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb0fa1c (constant Drawing::TooltipColor): src/radar/radarlayer.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/sidebarclass.h, src/sidebar/stripdraw.cpp, src/ui/cctooltip.cpp, src/ui/cctooltip.h, src/ui/ownerdraw.h, src/ui/ownerdrawside.cpp
 - 0xb0faa0 (constant): src/ui/ownerdraw.h, src/ui/ownerdrawside.cpp
 - 0xb0fb04 (constant): src/ui/ownerdraw.h, src/ui/ownerdrawside.cpp
+- 0xb0fdd8 (constant): src/game/typeselecting.h
 - 0xb0fdf0 (constant): src/game/uicommands.cpp, src/game/uicommands.h, src/tactical/tacticalposition.cpp
 - 0xb0fe10 (constant): src/tactical/tacticalposition.cpp
 - 0xb0fe38 (constant): src/tactical/tacticalposition.cpp

@@ -7323,7 +7323,7 @@ inline constexpr unsigned char g_b0fb4c = 0xff; // gamemd 0x72a8a0
 inline constexpr unsigned char g_b0fb4d = 0xff; // gamemd 0x72a8a0
 // 0xb0fb4e
 inline constexpr bool g_b0fb4e = false; // gamemd 0x72a8a0
-// 0xb0fdd8 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7f5c10]=0.017453292519943295 * [0x7e1730]=90.0
+// 0xb0fdd8 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7f5c10]=0.017453292519943295 * [0x7e1730]=90.0; also declared in src/game/typeselecting.h
 inline constexpr double g_b0fdd8 = 0x1.921fb54442d18p+0; // gamemd 0x730830
 // 0xb0fde0
 inline constexpr int g_b0fde0 = 0; // gamemd 0x730760

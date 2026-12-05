@@ -37,6 +37,23 @@ extern int CurrentMangler; // 0xB77E20
 class FirewallHelperClass
 {
 public:
+	// The constructor (0x5D8FB0; no caller): the first four words zeroed,
+	// PortPool not written. Modelling: PortPool keeps its member
+	// initializer here.
+	// gamemd 0x5D8FB0 FirewallHelperClass::FirewallHelperClass()
+	constexpr FirewallHelperClass() : Behavior(0), SavedBehavior(0), Delta(0), SavedDelta(0) {}
+
+	// (?) The pool's next free port (0x5D9060, a thiscall of one word; no
+	// caller): the search the detection inlines (PortPool `step` on, a
+	// `step` of 0 taken as 1; see Free_Port in the .cpp). Named by
+	// behavior.
+	unsigned short Next_Free_Port(int step);
+
+	// (?) Behavior and Delta written to the settings INI and the INI to
+	// RA2MD.INI, as Detect_Once does after a detection (0x5D9360; its
+	// second part 0x5D9380 is listed apart; no caller). Named by behavior.
+	void Save_Settings();
+
 	// (?) Behavior forgotten (0), so that the next Detect_Once looks again
 	// (thiscall; the caller at 0x55FC80). Named by behavior.
 	void Reset();

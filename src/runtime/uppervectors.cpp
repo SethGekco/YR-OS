@@ -216,3 +216,27 @@ template VectorClass<HouseClass *>::VectorClass(int, HouseClass * *);
 // (the vtable's SetCapacity, slot 2, to grow).
 // gamemd 0x6C6400 DynamicVectorClass<unsigned long>::AddItem(unsigned long const &)
 template bool DynamicVectorClass<unsigned long>::AddItem(unsigned long const &);
+
+// gamemd 0x769480 WorldDominationTour::Centroid::Centroid() (?)
+WorldDominationTour::Centroid::Centroid()
+{
+	// The three words zeroed (the member defaults); `this` answered.
+}
+
+// gamemd 0x769490 WorldDominationTour::Centroid::Add(Point2D const &) (?)
+WorldDominationTour::Centroid & WorldDominationTour::Centroid::Add(Point2D const & point)
+{
+	unknown_00 += point.X;
+	unknown_04 += point.Y;
+	++unknown_08;
+	return *this;
+}
+
+// gamemd 0x7694C0 WorldDominationTour::Centroid::Center() const (?)
+Point2D WorldDominationTour::Centroid::Center() const
+{
+	if (unknown_08 < 1) {
+		return Point2D(0, 0);
+	}
+	return Point2D(unknown_00 / unknown_08, unknown_04 / unknown_08); // idiv, toward zero
+}

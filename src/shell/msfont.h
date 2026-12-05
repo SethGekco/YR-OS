@@ -55,6 +55,13 @@ public:
 	// `unused` is not read.
 	virtual void DrawChar(Surface * surface, char character, int x, int y, int frameOffset, int unused);
 
+	// (?) The size of `text` into `result` (0x5D30C0, a thiscall of two
+	// words), answered: at (0, 0), as wide as its widest line (the widths
+	// of its characters, slot 1, up to a line break) plus Width, as high as
+	// Height and Height more for each line break. All zero for a null or
+	// empty text. Named by behavior.
+	RectangleStruct * GetTextRect(WideChar const * text, RectangleStruct * result);
+
 	int Width = 0;                    // +0x04  the shape's width
 	int Height = 0;                   // +0x08  the shape's height; the line advance
 	unsigned char Red = 0;            // +0x0C  palette entry 68, scaled to 8 bits

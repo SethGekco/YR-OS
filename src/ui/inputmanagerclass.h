@@ -227,6 +227,23 @@ bool operator==(AcceleratorTracker const & left, AcceleratorTracker const & righ
 // (TranslateAcceleratorA), after the modeless dialogs. Named by behavior.
 extern DynamicVectorClass<AcceleratorTracker> Accelerators; // 0xABFCB8
 
+// (?) The first of UI::ModelessDialogs whose title (GetWindowTextA into
+// ModelessDialogTitle, at most 99 bytes) is `title` (strcmp in line);
+// null for none (0x5D4F20; the title in ECX; no caller). Named by
+// behavior.
+void * Find_Modeless_Dialog(char const * title);
+extern char ModelessDialogTitle[100]; // 0xABFCD0
+
+// (?) `accelerator` added to Accelerators for `window` (0x5D4FA0; the
+// window in ECX, the table in EDX; no caller): AddItem in line, nothing
+// when the vector may not grow. Named by behavior.
+void Add_Accelerator(void * window, void * accelerator);
+
+// (?) The first entry of Accelerators whose table is `accelerator` taken
+// out, the later ones moved down (0x5D5010; the table in ECX; no caller).
+// Named by behavior.
+void Remove_Accelerator(void * accelerator);
+
 // (?) A filter the message pump asks last (a __fastcall taking the message
 // in ECX): true keeps the message from being translated and dispatched.
 // Null at start (none). Named by behavior.

@@ -28,6 +28,7 @@
 // The static constructor builds the empty list (vtable 0x7EEC8C; no items,
 // IsInitialized set, growth 10); its atexit destructor is 0x5D4C90.
 // gamemd 0x5D4C50 UI::ModelessDialogs initializer (?)
+// gamemd 0x5D4C90 UI::ModelessDialogs exit routine (?)
 DynamicVectorClass<void *> UI::ModelessDialogs;
 void * UI::ResourceModule = nullptr; // 0x89F974
 UI::DialogStackEntry UI::DialogStack[66];   // 0xB72D28

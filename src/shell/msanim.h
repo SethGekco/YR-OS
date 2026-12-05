@@ -316,13 +316,42 @@ class MSFont;
 // Text typed out one character an update in the main menu's shape font
 // (vtable 0x7EEA00, 0x50 bytes), from (X, Y) within Rect, a line break
 // starting the next line one font height down (each line centred in Rect
-// when Centred). The constructor is not identified (no function but the
-// destructor stores the vtable; MERGE): the fields are set by whoever
-// makes one.
+// when Centred). Its constructor is 0x5CD570 (w26a12; no direct caller);
+// the default one leaves the fields to whoever makes one.
 class MSPrintAnim : public MSAnim
 {
 public:
 	MSPrintAnim() = default;
+
+	// 0x5CD570 (gamemd; see the .cpp, no direct caller, the only function
+	// but the destructor that stores the vtable): `text` at (`x`, `y`) in
+	// `font`, shown; Index `index` and the timer started now with `index`
+	// as its time left (the clock word an unset stack word, left as it
+	// is); Delay `delay`, Cursor `cursor`, Centred `centred`, not kept,
+	// LineStart, EndCount and CentreOffset 0. Rect is fitted to `box`
+	// (Fit_To_Box); when centred CentreOffset is the first line's (as
+	// CentreLine(0) computes it).
+	MSPrintAnim(WideWstring const & text, int x, int y, MSFont * font, RectangleStruct const * box,
+		int index, int delay, bool cursor, bool centred);
+
+	// (?) Rect fitted to `box` (0x5CD690, a thiscall of one word): Rect is
+	// the text's size (MSFont::GetTextRect). For a box that is not empty,
+	// X moves by half of what the box is wider than Rect and Y by half of
+	// the box height's remainder modulo the font's Height (each rounded
+	// toward zero), Rect's corner becomes (X, Y) plus its own, Rect is cut
+	// to the box (Drawing::Intersect in line: all zero when they do not
+	// overlap), and X moves on by half the font's Width. For an empty box
+	// Rect's corner is (X, Y). Named by behavior.
+	void Fit_To_Box(RectangleStruct const * box);
+
+	// (?) Keep set to `keep` (0x5CE2E0; written only when it differs). No
+	// caller. Named by behavior.
+	void SetKeep(bool keep);
+
+	// (?) The width of `text`'s first line (0x5CE330): the widths of its
+	// characters (MSFont slot 1) up to a line break or its end. No caller.
+	// Named by behavior.
+	int Line_Width(WideWstring const & text);
 
 	// Slot 0 (deleting 0x5CED40): the text goes.
 	~MSPrintAnim() override;
@@ -403,7 +432,17 @@ struct MSTypingAnim
 	// Cursor the step moves on, from 2 back to 0. False.
 	bool Update(Surface * surface, RectangleStruct * dirty);
 
+	// (?) The lines typed so far drawn on `surface` (0x5CE3A0, no caller;
+	// a thiscall of two words): nothing when `clip` is given and Rect does
+	// not overlap it (Drawing::Intersect). The characters before Index
+	// from (X, Y) at frame offset 2 (MSFont slot 4, its last word 1) and
+	// advanced over (slot 1); a line break moves back to X and a line down
+	// (the font's Height) and ends the drawing once the next line would
+	// reach the surface's height (slot 32). Named by behavior.
+	void Draw(Surface * surface, RectangleStruct const * clip);
+
 	int X = 0;                            // +0x04
+	int Y = 0;                            // +0x08  read by Draw only
 	bool Visible = false;                 // +0x0C
 	CDTimerClass Timer;                   // +0x10  SystemTimer units
 	WideWstring Text;                     // +0x1C
@@ -482,6 +521,13 @@ public:
 	// the picture of the text before the first '.' and ".PCX" when that
 	// file exists (Read_PCX_File).
 	MSVQAnim(Wstring const & name, Surface * target, DynamicVectorClass<MSAnim *> * others, bool keep);
+
+	// 0x5CCA20 (gamemd; see the .cpp, no direct caller): as the one above,
+	// but Source is a rectangle of the render size (Drawing::RenderWidth
+	// by RenderHeight) centred on the target (halves rounded toward zero)
+	// and Area is `area` as given.
+	MSVQAnim(Wstring const & name, Surface * target, DynamicVectorClass<MSAnim *> * others,
+		RectangleStruct const * area, bool keep);
 
 	// Slot 0 (deleting 0x5CECB0, plain 0x5CCE40): the picture deleted (its
 	// slot 0), the movie freed (VQAPlayer::Free) and deleted.

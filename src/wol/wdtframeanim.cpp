@@ -19,6 +19,7 @@ MSFrameAnim::MSFrameAnim()
 	Timer.TimeLeft = 0; // +0x18
 }
 
+// gamemd 0x767EC0 MSFrameAnim::~MSFrameAnim()
 // gamemd 0x769BD0 MSFrameAnim::~MSFrameAnim() (deleting)
 MSFrameAnim::~MSFrameAnim()
 {

@@ -113,6 +113,7 @@ rc_ptr<WorldDominationTour::MapSizeGameOption>::~rc_ptr()
 }
 
 // gamemd 0x7668F0 rc_ptr<WorldDominationTour::GameOption>::~rc_ptr() (?)
+// gamemd 0x767010 rc_ptr<WorldDominationTour::GameOption>::~rc_ptr() (vector deleting) (?)
 template<>
 rc_ptr<WorldDominationTour::GameOption>::~rc_ptr()
 {
@@ -131,6 +132,9 @@ rc_ptr<WorldDominationTour::Map>::~rc_ptr()
 }
 
 // gamemd 0x76F060 rc_ptr<WorldDominationTour::Territory>::~rc_ptr() (?)
+// gamemd 0x76A610 rc_ptr<WorldDominationTour::Territory>::~rc_ptr() (vector deleting) (?)
+// (The vector deleting forms, vtables 0x7F7024 and 0x7F71C4, as
+// rc_ptr<Conflict>'s 0x765BB0: delete[] here.)
 template<>
 rc_ptr<WorldDominationTour::Territory>::~rc_ptr()
 {
@@ -284,4 +288,11 @@ rc_ptr<WDTTerritory> * WDTTerritory::Make(rc_ptr<WDTTerritory> * result)
 	WDTTerritory * const territory = new (std::nothrow) WDTTerritory; // 0x7C8E17, 0x40 bytes; 0x76AAF0
 	result->Assign(territory); // 0x65D430, 0x7EBFA4, 0x65D480
 	return result;
+}
+
+// gamemd 0x767BD0 WorldDominationTour::History::Has_State(unsigned) const (?)
+bool History::Has_State(unsigned turn) const
+{
+	WDTState const * const state = static_cast<WDTState const *>(StateRef.Pointer); // +0x0C
+	return state != nullptr && turn < static_cast<unsigned>(state->unknown_24); // +0x24
 }

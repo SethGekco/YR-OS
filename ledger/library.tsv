@@ -11,6 +11,7 @@ address	size	kind	replacement	evidence
 0x454ce0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 2 callers
 0x45e750	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x465cb0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x46f510	49	data	drop: data in .text (the index tables of CampaignScoreClass::Dialog_Proc 0x46DFD0, read by its switches)	jump tables 0x46F4D8 and 0x46F5A0, index tables 0x46F4EC and 0x46F5B0; decoded by w26a03 and w26a04, cases match src/coopcamp/campscore.cpp
 0x489270	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x48ded0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x4a4ac0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 7 callers
@@ -69,6 +70,7 @@ address	size	kind	replacement	evidence
 0x691b30	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x69a300	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x69b8b0	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 08 00); 0 callers; tools/trivial.py
+0x6a1c70	16	data	drop: data in .text (entries 5 and 6 of the jump table at 0x6A1C5C of Drive_Along_Track 0x6A05F0)	jmp [eax*4+0x6a1c5c] after cmp eax,6; the switch in src/locomotion/drivetrack.h reads it as the executable does; w26b06
 0x6a3da0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
 0x6a4ff0	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 2 callers
 0x6b4c70	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 04 00); 0 callers; tools/trivial.py
@@ -77,6 +79,8 @@ address	size	kind	replacement	evidence
 0x6c9f00	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x6cc070	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers
 0x6d0260	5	thunk	call the target directly: FUN_006a5000	5-byte jmp thunk (E9) to 0x6a5000; Ghidra name thunk_FUN_006a5000; 0 callers
+0x6e0000	31	data	drop: data in .text (the tail of the jump table of TActionClass::Execute, 0x6DFDEC to 0x6E0030, 0x91 entries)	w26b07; the code after the table (0x6E0030, 0x6E0040) is seeded as functions of its own
+0x6e0020	37	data	drop: data in .text (the tail of the jump table of TActionClass::Execute, 0x6DFDEC to 0x6E0030, 0x91 entries)	w26b07; the code after the table (0x6E0030, 0x6E0040) is seeded as functions of its own
 0x705d60	5	thunk	call the target directly: FUN_006385c0	5-byte jmp thunk (E9) to 0x6385c0; Ghidra name thunk_FUN_006385c0; 0 callers
 0x709a30	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 1 callers
 0x7179c0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
@@ -86,6 +90,7 @@ address	size	kind	replacement	evidence
 0x749010	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x74ff40	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
 0x763720	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x769c40	3	thunk	drop: no-op constructor (returns this; an element constructor the array helpers call)	3-byte mov eax, ecx; ret (8B C1 C3); 0 callers, 2 immediates; tools/trivial.py
 0x771780	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
 0x771790	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers; tools/trivial.py
 0x7717f0	5	thunk	call the target directly: FUN_007529e0	5-byte jmp thunk (E9) to 0x7529e0; Ghidra name thunk_FUN_007529e0; 0 callers
@@ -659,7 +664,3 @@ address	size	kind	replacement	evidence
 0x7de110	31	crt	part of _cprintf (__initconout)	CreateFileA("CONOUT$")
 0x7de12f	45	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7de17d	68	crt	part of _cprintf (_putch_lk)	WriteConsoleA of one byte
-0x46f510	49	data	drop: data in .text (the index tables of CampaignScoreClass::Dialog_Proc 0x46DFD0, read by its switches)	jump tables 0x46F4D8 and 0x46F5A0, index tables 0x46F4EC and 0x46F5B0; decoded by w26a03 and w26a04, cases match src/coopcamp/campscore.cpp
-0x6a1c70	16	data	drop: data in .text (entries 5 and 6 of the jump table at 0x6A1C5C of Drive_Along_Track 0x6A05F0)	jmp [eax*4+0x6a1c5c] after cmp eax,6; the switch in src/locomotion/drivetrack.h reads it as the executable does; w26b06
-0x6e0000	31	data	drop: data in .text (the tail of the jump table of TActionClass::Execute, 0x6DFDEC to 0x6E0030, 0x91 entries)	w26b07; the code after the table (0x6E0030, 0x6E0040) is seeded as functions of its own
-0x6e0020	37	data	drop: data in .text (the tail of the jump table of TActionClass::Execute, 0x6DFDEC to 0x6E0030, 0x91 entries)	w26b07; the code after the table (0x6E0030, 0x6E0040) is seeded as functions of its own

@@ -3,11 +3,14 @@
 #include "audio/audiocontroller.h"
 #include "convert/palettefade.h"
 #include "game/game.h"
+#include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "platform/sleep.h"
+#include "platform/stricmp.h"
 #include "platform/windowops.h"
 #include "runtime/fixes.h"
+#include "runtime/fpu.h"
 #include "runtime/systemtimer.h"
 #include "shell/msanim.h"
 #include "ui/inputmanagerclass.h"
@@ -301,6 +304,27 @@ void MSEngine::BlitDirty(Surface * surface)
 	}
 }
 
+// gamemd 0x5D2350 MSEngine::Blit_Rect(Surface *, RectangleStruct const *) (?)
+void MSEngine::Blit_Rect(Surface * surface, RectangleStruct const * rect)
+{
+	if (rect->Width <= 0 || rect->Height <= 0) {
+		return;
+	}
+	// As BlitDirty: without a handler the corner is (0, 0) here.
+	LTRBStruct client{0, 0, 0, 0};
+	Platform::Get_Client_Rect(Game::hWnd, &client); // 0x7E14C4; 0xB73550
+	Point2D corner{client.Left, client.Top};
+	Platform::Client_To_Screen(Game::hWnd, &corner); // 0x7E14B8
+	if (WWMouseClass::Instance != nullptr) { // 0x887640
+		WWMouseClass::Instance->func_3C(surface, false); // slot 15
+	}
+	RectangleStruct const to{rect->X + corner.X, rect->Y + corner.Y, rect->Width, rect->Height};
+	DSurface::Primary->CopyFromPart(&to, surface, rect, false, true); // 0x887308; slot 2
+	if (WWMouseClass::Instance != nullptr) {
+		WWMouseClass::Instance->func_40(surface, false); // slot 16
+	}
+}
+
 // gamemd 0x5D2410 MSEngine::Run(int)
 void MSEngine::Run(int frames)
 {
@@ -374,6 +398,23 @@ bool MSEngine::Add_Sfx(char const * name, void const * unused)
 	}
 	MSSfx * const sfx = new (std::nothrow) MSSfx(name, unused); // 0x7C8E17
 	return Sfx.AddItem(sfx); // in line, as Add's
+}
+
+// gamemd 0x5D2650 MSEngine::Play_Sfx(char const *, int) (?)
+void MSEngine::Play_Sfx(char const * name, int volume)
+{
+	if (name == nullptr || !Audio::HasDevice()) { // 0x407000
+		return;
+	}
+	for (int i = 0; i < Sfx.Count; ++i) { // +0x40
+		if (Platform_Stricmp(name, Sfx.Items[i]->Name) == 0) { // 0x7C8D20; +0x34
+			// fild volume; fmul the sound volume (0xA8EB98); _ftol
+			// (0x7C5F00): the answer goes to 0x5D5860, a lone `ret 4`
+			// (ledger/library.tsv), with the sound as its object.
+			static_cast<void>(FPU::Ftol(static_cast<double>(volume) * GameOptionsClass::Instance.SoundVolume));
+			return;
+		}
+	}
 }
 
 // gamemd 0x5D26C0 MSEngine::DrawToBackground_All(int)
