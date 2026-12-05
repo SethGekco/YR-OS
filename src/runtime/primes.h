@@ -16,8 +16,8 @@ int Count();
 
 // (?) The residues of a prime candidate by every prime of the table
 // (wave 24d): a flag, then a 16-bit residue for each of the 3,511 primes
-// (0x1B70 bytes, on the stack of the key generation code around 0x632250,
-// not converted). Named by behavior.
+// (0x1B70 bytes, on the stack of PKey::Generate, 0x632050, in
+// src/runtime/pkey.cpp). Named by behavior.
 struct BigNumber;
 
 struct PrimeSieve

@@ -11,6 +11,8 @@
 // number in ECX, the value in EDX). Named by behavior.
 void SetNumber(unsigned int * number, unsigned int value, int precision);
 
+class Straw;
+
 class PKey
 {
 public:
@@ -49,6 +51,28 @@ public:
 	// at a time; the answer is the number of bytes written (0 when
 	// `length` is shorter than one block).
 	int Decrypt(void const * source, int length, void * dest) const;
+
+	// (?) A key pair made (0x632050, a __fastcall: `random` in ECX, `bits`
+	// in EDX, the keys on the stack; nothing calls it). Two safe primes P
+	// and Q are drawn: each an odd number from `random` between
+	// 1 << (bits - 2) and (1 << (bits - 1)) - 1 (BigNumber::RandomOdd, both
+	// shifts by the low 16 bits of the difference), then moved on by 2
+	// (with 2p + 1 by 4) until p and 2p + 1 both pass the sieves
+	// (PrimeSieve, made from each, moved on with them) and XMP::IsPrime;
+	// one that passes the maximum draws again; the prime is 2p + 1.
+	// Quirk: a sieve moved on flags a number any prime of its table
+	// divides, the number itself included, so a candidate (or 2p + 1) up
+	// to 32,719 passes only as the first of its draw. Then
+	// `fast` gets the exponent 65537 (0x10001), `slow` its inverse modulo
+	// (P - 1)(Q - 1) (BigNumber::Inverse), both the modulus P x Q and the
+	// bits of the modulus less one (the products by XMP::SignedMultiply,
+	// their answers to ExponentAnswer; the two decrements' borrows to
+	// BigNumber::Borrow). A block of PlainBlockSize bytes of CRT_rand
+	// (each its low byte) enciphered with `fast` and deciphered with
+	// `slow` in place must come back the same, else everything again.
+	// Quirk: a modulus of 9 bits or fewer (a plain block of 0 bytes) never
+	// ends Encrypt. Named by behavior.
+	static void Generate(Straw * random, int bits, PKey & fast, PKey & slow);
 
 	// Bytes of plain text per block: (bits - 1) / 8, rounded toward zero.
 	int PlainBlockSize() const { return (BitPrecision - 1) / 8; }

@@ -2366,6 +2366,39 @@ extern WideChar SysTabItemWideText[0x100];   // 0xAC462C
 // (every subclassed control has one).
 std::intptr_t NewEditHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
+// The Edit control's (EditHandler, 0x614190; wave 26, w26c13): a window
+// without an element goes to its own procedure (DialogProcs; 0 without
+// one). Until message 0x4AF comes, an edit that has the focus hands it to
+// the game's window (Game::hWnd) on every message and remembers it
+// (+0xF0); 0x4AF marks it activated (+0xF4), gives the focus back when it
+// was handed on and puts back a WS_TABSTOP 0x497 took (+0xF8): 0. The Tab
+// key (WM_KEYDOWN, WM_KEYUP): 0. 0x497 moves the window one pixel in from
+// where it is in its parent, its client size less 2 (not repainted),
+// hands the focus on when it has it, and takes WS_TABSTOP off: 0.
+// WM_SETFOCUS selects all (EM_SETSEL) and, before 0x4AF, posts itself
+// 0x4B0. 0x4B3 and 0x4B5 copy the text as Edit_Text gives it (0x800
+// units) into lParam (wcsncpy, or made narrow, wParam units), clear the
+// last unit of wParam and answer its length; WM_GETTEXTLENGTH answers its
+// length. 0x4B2 and 0x4B4 set the element's TextBuffer, made narrow,
+// through the own procedure (WM_SETTEXT) and answer what it answers.
+// WM_CHAR: Enter in an ES_MULTILINE edit appends CR LF to the text
+// (through the own procedure) and sends the parent WM_COMMAND 0x501: 0;
+// Tab moves the focus to the parent's next tab stop (the edit itself
+// without one): 0. WM_PAINT and WM_ERASEBKGND draw: the display rectangle
+// (one more each way) dimmed by the element's Alpha, a bevelled border 2
+// wide but in a ComboBox, then the text and caret Edit_Text gives
+// (EditPaintText) over the same rectangle (DrawEditText: PrimaryTextColor,
+// the element's font and scroll, focused by HasFocus, '*' for
+// ES_PASSWORD), the window validated. WM_CONTEXTMENU and WM_MOUSEMOVE
+// answer 1. WM_SETFOCUS, WM_KILLFOCUS, WM_KEYDOWN, WM_KEYUP, 0x104 to
+// 0x107 and WM_LBUTTONDOWN invalidate the window (and a ComboBox parent,
+// not erased). Every other message, and those not answered above, go to
+// the own procedure.
+std::intptr_t EditHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+// (?) The text EditHandlerProc paints (0xAC1E04, 0x1400 units; Edit_Text
+// writes it). Named by behavior.
+extern WideChar EditPaintText[0x1400];
+
 // The hot key control's: WM_ERASEBKGND answers 1, WM_NCPAINT 0, and every
 // message but WM_PAINT goes to the control's own procedure (DialogProcs).
 // WM_PAINT (0 for a window not in Dialogs): the display rectangle as wide

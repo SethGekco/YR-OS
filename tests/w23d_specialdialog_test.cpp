@@ -5,8 +5,9 @@
 // dialog is answered from the message pump of the wait round (UI::Updated):
 // its answer stored through its value, or a button pressed through its
 // procedure where that is converted (the message box's, the restate
-// dialog's, the leave dialog's). The sound, diplomacy, chat, keyboard and
-// options procedures are pending calls the stage never makes. The world of
+// dialog's, the leave dialog's). The diplomacy, chat, keyboard and
+// options procedures are calls the stage never makes (the sound one is
+// pinned by tests/w26c14_soundcontrols_test.cpp). The world of
 // tests/w14u_pausegame_test.cpp carries the pause and the resume (the
 // announcer's pause count shows Audio::Pause and Resume), that of
 // tests/w18a_messagebox_test.cpp the message box's frame. The string table

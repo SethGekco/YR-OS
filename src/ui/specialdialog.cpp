@@ -3,6 +3,7 @@
 
 #include "ui/specialdialog.h"
 
+#include "audio/audiocontroller.h"
 #include "event/eventclass.h"
 #include "file/ccfileclass.h"
 #include "game/gameoptionsclass.h"
@@ -15,12 +16,15 @@
 #include "platform/dialogcontrol.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "platform/wprintf.h"
 #include "runtime/fixes.h"
+#include "runtime/fpu.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/netsharelobby.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
+#include "theme/themeclass.h"
 #include "ui/abortdialog.h"
 #include "ui/gamecontrolsdialog.h"
 #include "ui/gameoptionsdialog.h"
@@ -32,6 +36,8 @@
 #include "wol/setupprocs.h"
 #include "wol/waitdialog.h"
 
+#include <cstdarg>
+#include <cstddef>
 #include <cstdint>
 
 bool Game::SpecialDialogsAllowed = true; // 0x822CFC
@@ -331,12 +337,263 @@ void SoundControlsDialog::Run()
 	UI::EndDialog(dialog); // 0x622720
 }
 
-// The sound controls' procedure (0x6B6300) is not in the ledger: pending,
-// without a marker.
+namespace {
+
+// The sound controls' messages (Win32 values) and controls.
+unsigned const TrackBarGetPos = 0x400;   // TBM_GETPOS
+unsigned const TrackBarSetPos = 0x405;   // TBM_SETPOS
+unsigned const TrackBarSetRange = 0x406; // TBM_SETRANGE
+unsigned const ButtonGetCheck = 0xF0;    // BM_GETCHECK
+unsigned const ButtonSetCheck = 0xF1;    // BM_SETCHECK
+unsigned const ListResetContent = 0x184; // LB_RESETCONTENT
+unsigned const ListSetCurSel = 0x186;    // LB_SETCURSEL
+unsigned const ListGetCurSel = 0x188;    // LB_GETCURSEL
+unsigned const ListSetTopIndex = 0x197;  // LB_SETTOPINDEX
+unsigned const ListGetItemData = 0x199;  // LB_GETITEMDATA
+unsigned const ListSetItemData = 0x19A;  // LB_SETITEMDATA
+unsigned const ListAddText = 0x4CD;      // the owner-drawn list's add of a wide text
+
+int const MusicSlider = 0x52F;  // MovieVolume, which the options call ScoreVolume
+int const ThemeList = 0x530;
+int const PlayButton = 0x531;
+int const SoundSlider = 0x532;
+int const ShuffleBox = 0x533;
+int const RepeatBox = 0x534;
+int const StopButton = 0x535;
+int const VoiceSlider = 0x536;
+int const DoneButton = 0x686;
+
+// swprintf (0x7CA564) into a buffer of `capacity` characters.
+void Format(WideChar * out, std::size_t capacity, WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(out, capacity, format, args);
+	va_end(args);
+}
+
+} // namespace
+
+// Ledger name FUN_006b6300, a __stdcall DLGPROC reached only through
+// Run's BeginDialog. Converted in w26c14 from the disassembly.
+// gamemd 0x6B6300 SoundControlsDialog::Procedure(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t SoundControlsDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x6B6300, dialog, message, wParam, lParam);
+	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
+	if (handled != 0) {
+		return handled;
+	}
+	GameOptionsClass & options = GameOptionsClass::Instance; // 0xA8EB60
+	ThemeClass & theme = ThemeClass::Instance;               // 0xA83D10
+	void * const control = reinterpret_cast<void *>(lParam);
+	// A slider's position x 0.1 (0x7E3860) stored to a float, both chopped.
+	auto const volume = [](std::intptr_t position) {
+		return FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(static_cast<int>(position)), 0.1));
+	};
+	// The theme the music player stands at: LastTheme (+0x04), QueuedTheme
+	// (+0x08) when that is -1.
+	auto const standing = [&theme]() { return theme.LastTheme != -1 ? theme.LastTheme : theme.QueuedTheme; };
+
+	if (message == 0x497) {
+		// The dialog prepared. Prepared is cleared from AL, the standard
+		// procedure's answer (0).
+		Prepared = false; // 0xB0B800
+		int const enable = Audio::HasDevice() ? 1 : 0; // 0x407000
+		// The three sliders: message 0x4AE, the range 0..10 (redrawn) and
+		// the position volume x 10 (0x7E44A8) + 0.5 (0x7E1738), chopped
+		// and truncated (_ftol), each enabled only with a sound device.
+		struct Slider
+		{
+			int Id;
+			float Volume;
+		};
+		Slider const sliders[3] = {
+			{MusicSlider, options.MovieVolume}, // +0x40, 0xA8EBA0
+			{SoundSlider, options.SoundVolume}, // +0x38, 0xA8EB98
+			{VoiceSlider, options.VoiceVolume}, // +0x3C, 0xA8EB9C
+		};
+		for (Slider const & slider : sliders) {
+			void * const item = Platform::Get_Dialog_Item(dialog, slider.Id); // 0x7E14A8
+			if (item == nullptr) {
+				continue;
+			}
+			Platform::Send_Message(item, 0x4AE, 0, 0); // 0x7E14A4
+			Platform::Send_Message(item, TrackBarSetRange, 1, 0xA0000);
+			int const position = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(slider.Volume), 10.0),
+				0.5)); // 0x7C5F00
+			Platform::Send_Message(item, TrackBarSetPos, 1, position);
+			Platform::Enable_Window(item, enable); // 0x7E14A0
+		}
+		// In a game, the two check boxes and the list of themes too.
+		if (Game::IsActive) { // 0xA8E9A0
+			if (void * const shuffle = Platform::Get_Dialog_Item(dialog, ShuffleBox)) {
+				Platform::Send_Message(shuffle, ButtonSetCheck, options.IsScoreShuffle ? 1 : 0, 0); // +0x46
+				Platform::Enable_Window(shuffle, enable);
+			}
+			if (void * const repeat = Platform::Get_Dialog_Item(dialog, RepeatBox)) {
+				Platform::Send_Message(repeat, ButtonSetCheck, options.IsScoreRepeat ? 1 : 0, 0); // +0x44
+				Platform::Enable_Window(repeat, enable);
+			}
+			if (void * const list = Platform::Get_Dialog_Item(dialog, ThemeList)) {
+				int number = 1;
+				std::uintptr_t selected = 0;
+				Platform::Send_Message(list, ListResetContent, 0, 0);
+				// Every available theme (the count, +0x24, read again each
+				// round) as "%02d - %s [%d:%02d]" (0x840070): its number
+				// among the available ones from 1, its UIName and its
+				// length in minutes and seconds (signed divisions by 60).
+				// The number goes up even when the list refuses the line.
+				for (int index = 0; index < theme.Themes_Count; ++index) {
+					if (!theme.IsAvailable(index)) { // 0x721140
+						continue;
+					}
+					int const length = theme.GetLength(static_cast<unsigned>(index));            // 0x720E50
+					WideChar const * const name = theme.GetUIName(static_cast<unsigned>(index)); // 0x7209B0
+					// The 200-byte stack buffer; unbounded there, but the
+					// longest line (ten digits, a UIName of at most 63
+					// characters, nine digits of minutes, "-59") is 93
+					// characters with the NUL.
+					WideChar text[100];
+					Format(text, 100, u"%02d - %s [%d:%02d]", number, name, length / 60, length % 60);
+					++number;
+					std::intptr_t const position = Platform::Send_Message(list, ListAddText, 0,
+						reinterpret_cast<std::intptr_t>(text));
+					if (static_cast<int>(position) == -1) {
+						continue;
+					}
+					Platform::Send_Message(list, ListSetItemData, static_cast<std::uintptr_t>(position), index);
+					if (standing() == index) {
+						selected = static_cast<std::uintptr_t>(position);
+					}
+				}
+				Platform::Send_Message(list, ListSetCurSel, selected, 0);
+				Platform::Send_Message(list, ListSetTopIndex, selected, 0);
+				Platform::Enable_Window(list, enable);
+			}
+		}
+		Prepared = true;
+		return 0;
+	}
+
+	if (message == 0x114) { // WM_HSCROLL
+		// Nothing until the dialog is prepared. A slider moved sets its
+		// volume with the second argument true (the sound and the voice
+		// play the beep). The slider is the one GetDlgItem answers, so a
+		// scroll bar's own message (lParam null) counts as a missing
+		// slider's.
+		if (!Prepared) {
+			return 0;
+		}
+		if (control == Platform::Get_Dialog_Item(dialog, MusicSlider)) {
+			options.SetScoreVolume(volume(Platform::Send_Message(control, TrackBarGetPos, 0, 0)), true); // 0x5FA4A0
+			return 0;
+		}
+		if (control == Platform::Get_Dialog_Item(dialog, SoundSlider)) {
+			options.SetSoundVolume(volume(Platform::Send_Message(control, TrackBarGetPos, 0, 0)), true); // 0x5FA510
+			return 0;
+		}
+		if (control == Platform::Get_Dialog_Item(dialog, VoiceSlider)) {
+			options.SetVoiceVolume(volume(Platform::Send_Message(control, TrackBarGetPos, 0, 0)), true); // 0x5FA590
+			return 0;
+		}
+		return 0;
+	}
+
+	if (message != 0x111) { // WM_COMMAND
+		return 0;
+	}
+	int const id = static_cast<int>(wParam & 0xFFFF);
+	bool const plain = (static_cast<std::uint32_t>(wParam) >> 16) == 0; // the notification 0
+	switch (id) {
+	case ShuffleBox:
+		// Any notification (the code is not read): shuffle as checked; a
+		// check clears repeat, box and option.
+		options.SetScoreShuffle(Platform::Send_Message(control, ButtonGetCheck, 0, 0) == 1); // 0x5FA440
+		if (Platform::Send_Message(control, ButtonGetCheck, 0, 0) == 1) {
+			Platform::Send_Dialog_Item_Message(dialog, RepeatBox, ButtonSetCheck, 0, 0); // 0x7E1490
+			options.SetScoreRepeat(false); // 0x5FA470
+		}
+		return 0;
+
+	case RepeatBox:
+		// The other way round.
+		options.SetScoreRepeat(Platform::Send_Message(control, ButtonGetCheck, 0, 0) == 1);
+		if (Platform::Send_Message(control, ButtonGetCheck, 0, 0) == 1) {
+			Platform::Send_Dialog_Item_Message(dialog, ShuffleBox, ButtonSetCheck, 0, 0);
+			options.SetScoreShuffle(false);
+		}
+		return 0;
+
+	case PlayButton: {
+		// The theme chosen in the list played: InGameMusic set once the
+		// list answers a choice, then, unless the player stands at that
+		// theme, the music stopped with a fade and the theme queued.
+		if (!plain) {
+			return 0;
+		}
+		void * const list = Platform::Get_Dialog_Item(dialog, ThemeList);
+		if (list == nullptr) {
+			return 0;
+		}
+		std::intptr_t const chosen = Platform::Send_Message(list, ListGetCurSel, 0, 0);
+		if (static_cast<int>(chosen) == -1) {
+			return 0;
+		}
+		int const index = static_cast<int>(Platform::Send_Message(list, ListGetItemData,
+			static_cast<std::uintptr_t>(chosen), 0));
+		options.InGameMusic = true; // +0x45, 0xA8EBA5
+		if (standing() == index) {
+			return 0;
+		}
+		theme.Stop(true);   // 0x720EA0
+		theme.Queue(index); // 0x720B20
+		return 0;
+	}
+
+	case StopButton:
+		// The music stopped with a fade, -3 queued, InGameMusic cleared.
+		if (!plain) {
+			return 0;
+		}
+		theme.Stop(true);
+		theme.Queue(-3);
+		options.InGameMusic = false;
+		return 0;
+
+	case DoneButton: {
+		// The three volumes taken over (nothing played). A music volume of
+		// 0 (an fcomp: unordered counts as equal) queues the theme the
+		// player stands at and stops the music at once. The answer 1.
+		if (!plain) {
+			return 0;
+		}
+		if (void * const music = Platform::Get_Dialog_Item(dialog, MusicSlider)) {
+			options.SetScoreVolume(volume(Platform::Send_Message(music, TrackBarGetPos, 0, 0)), false);
+			if (!(options.MovieVolume < 0.0f) && !(options.MovieVolume > 0.0f)) { // 0xA8EBA0; 0x7E1748
+				theme.Queue(standing());
+				theme.Stop(false);
+			}
+		}
+		if (void * const sound = Platform::Get_Dialog_Item(dialog, SoundSlider)) {
+			options.SetSoundVolume(volume(Platform::Send_Message(sound, TrackBarGetPos, 0, 0)), false);
+		}
+		if (void * const voice = Platform::Get_Dialog_Item(dialog, VoiceSlider)) {
+			options.SetVoiceVolume(volume(Platform::Send_Message(voice, TrackBarGetPos, 0, 0)), false);
+		}
+		auto * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474
+		// FIX SoundControlsAnswerNull: the executable stores through the
+		// dialog's value unchecked, through null for a dialog without
+		// one; this stores nothing then.
+		if (!Fixes::Enabled || answer != nullptr) {
+			*answer = 1;
+		}
+		return 0;
+	}
+
+	default:
+		return 0;
+	}
 }
 
 // gamemd 0x6586D0 DiplomacyDialog::Run() (?)

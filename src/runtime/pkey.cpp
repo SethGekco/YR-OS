@@ -1,5 +1,8 @@
 #include "runtime/pkey.h"
 
+#include "runtime/bignumber.h"
+#include "runtime/crtrand.h"
+#include "runtime/primes.h"
 #include "runtime/xmp.h"
 
 #include <cstring>
@@ -129,3 +132,101 @@ int PKey::Decrypt(void const * source, int length, void * dest) const
 	} while (block + 1 <= length);
 	return written;
 }
+
+namespace {
+
+BigNumber Safe_Prime(Straw * random, int bits);
+
+} // namespace
+
+// Ledger name FUN_00632050; converted in w26c14 from the disassembly (the
+// pseudocode loses the stack frame of 0x96CC bytes, _chkstk 0x7CA650).
+// gamemd 0x632050 PKey::Generate(Straw *, int, PKey &, PKey &) (?)
+void PKey::Generate(Straw * random, int bits, PKey & fast, PKey & slow)
+{
+	for (;;) {
+		BigNumber const p = Safe_Prime(random, bits); // the frame's +0xC1C
+		BigNumber const q = Safe_Prime(random, bits); // +0xA1C
+		BigNumber exponent;                           // +0xD1C
+		SetNumber(exponent.Words, 0x10001, 0x40);     // 0x5C6940
+		BigNumber product;
+		SetNumber(product.Words, 0, 0x40);
+		ExponentAnswer = XMP::SignedMultiply(product.Words, p.Words, q.Words, 0x40); // 0x5C6FE0; 0xA8F8F8
+		BigNumber const modulus = product; // +0x41C
+		// BigNumber::operator-(1) in line, Q's first.
+		BigNumber qLess;
+		SetNumber(qLess.Words, 0, 0x40);
+		BigNumber::Borrow = XMP::SubtractValue(qLess.Words, q.Words, 1, false, 0x40); // 0x5C6B60; 0xA8F8FD
+		BigNumber pLess;
+		SetNumber(pLess.Words, 0, 0x40);
+		BigNumber::Borrow = XMP::SubtractValue(pLess.Words, p.Words, 1, false, 0x40);
+		BigNumber totient;
+		SetNumber(totient.Words, 0, 0x40);
+		ExponentAnswer = XMP::SignedMultiply(totient.Words, pLess.Words, qLess.Words, 0x40);
+		BigNumber const inverse = exponent.Inverse(totient); // 0x632A20
+		std::memcpy(fast.Exponent, exponent.Words, sizeof(fast.Exponent)); // +0x100, rep movsd
+		std::memcpy(fast.Modulus, modulus.Words, sizeof(fast.Modulus));
+		fast.BitPrecision = XMP::SignificantBits(modulus.Words, 0x40) - 1; // 0x5C6960; +0x200
+		std::memcpy(slow.Exponent, inverse.Words, sizeof(slow.Exponent));
+		std::memcpy(slow.Modulus, modulus.Words, sizeof(slow.Modulus));
+		slow.BitPrecision = fast.BitPrecision;
+		// The test block: before (+0xF1C) and after (+0x71C), 0x100 bytes
+		// each, enough for the widest key's blocks (255 and 256 bytes).
+		unsigned char before[0x100];
+		unsigned char after[0x100];
+		for (int i = 0; i < fast.PlainBlockSize(); ++i) {
+			before[i] = static_cast<unsigned char>(CRT_rand()); // 0x7CB4AA
+		}
+		fast.Encrypt(before, fast.PlainBlockSize(), after); // 0x632740
+		slow.Decrypt(after, slow.CryptBlockSize(), after);  // 0x632870, in place
+		if (std::memcmp(before, after, static_cast<std::size_t>(fast.PlainBlockSize())) == 0) { // repe cmpsb
+			return;
+		}
+	}
+}
+
+namespace {
+
+// (?) One prime of Generate, in line there twice (the first time with
+// operator> in line as XMP::Compare): 2p + 1 for a p between
+// 1 << (bits - 2) and (1 << (bits - 1)) - 1 with p and 2p + 1 prime.
+// Named by behavior.
+BigNumber Safe_Prime(Straw * random, int bits)
+{
+	// The shifts take the low 16 bits of bits - 2 and bits - 1 (and
+	// 0xFFFF).
+	BigNumber one;
+	SetNumber(one.Words, 1, 0x40);
+	BigNumber const minimum = one << static_cast<unsigned short>(bits - 2); // 0x632B70
+	BigNumber top;
+	SetNumber(top.Words, 1, 0x40);
+	BigNumber const maximum = (top << static_cast<unsigned short>(bits - 1)) - 1; // 0x6329C0
+	BigNumber candidate;
+	SetNumber(candidate.Words, 0, 0x40);
+	BigNumber safe;
+	SetNumber(safe.Words, 0, 0x40);
+	do {
+		candidate.RandomOdd(random, minimum, maximum); // 0x632A70
+		safe = candidate * 2 + 1;                      // 0x632B20, 0x632AC0
+		// The two sieves (0x1B70 bytes each) made again for every draw.
+		PrimeSieve candidateSieve(candidate); // 0x632BE0
+		PrimeSieve safeSieve(safe);
+		while (candidateSieve.Divisible || safeSieve.Divisible || !XMP::IsPrime(candidate.Words, 0x40) // 0x5C9020
+			|| !XMP::IsPrime(safe.Words, 0x40)) {
+			BigNumber two;
+			SetNumber(two.Words, 2, 0x40);
+			candidate += two; // 0x632AA0
+			BigNumber four;
+			SetNumber(four.Words, 4, 0x40);
+			safe += four;
+			if (candidate > maximum) { // 0x632BC0
+				break;
+			}
+			candidateSieve.Advance(2); // 0x632C40
+			safeSieve.Advance(4);
+		}
+	} while (candidate > maximum);
+	return safe;
+}
+
+} // namespace

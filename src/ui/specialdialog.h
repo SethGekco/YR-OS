@@ -118,9 +118,32 @@ namespace SoundControlsDialog {
 // debug print before and after.
 void Run();
 
-// (?) The procedure (0x6B6300, a __stdcall DLGPROC the ledger does not
-// list, about 1,800 bytes): not converted, a pending call without a
-// marker.
+// (?) The procedure (0x6B6300, a __stdcall DLGPROC): UI::StandardWndProc
+// first, its answer when nonzero; otherwise 0 always.
+// - 0x497: Prepared cleared; the music (0x52F), sound (0x532) and voice
+//   (0x536) sliders, each that exists, get message 0x4AE, the range 0..10
+//   and the position volume x 10 + 0.5 (chopped, truncated), enabled only
+//   with a sound device (Audio::HasDevice). In a game (Game::IsActive)
+//   also the shuffle (0x533) and repeat (0x534) boxes checked as the
+//   options have them and enabled the same way, and the list 0x530
+//   emptied and filled with every available theme (ThemeClass::
+//   IsAvailable) as "%02d - %s [%d:%02d]": its number among them from 1,
+//   UIName, minutes and seconds (message 0x4CD; the theme's index as the
+//   line's data), the line of the theme the player stands at (LastTheme,
+//   QueuedTheme when that is -1) selected and on top (else line 0), the
+//   list enabled the same way. Prepared set.
+// - WM_HSCROLL, once Prepared: the slider that sent it (compared with
+//   GetDlgItem's answers) sets its volume, position x 0.1 chopped, with
+//   the second argument true.
+// - WM_COMMAND: 0x533 (any notification) shuffle as checked, a check
+//   clearing repeat (box and option); 0x534 the other way round; with the
+//   notification 0: 0x531 the list's chosen theme: InGameMusic set and,
+//   unless the player stands at it, the music stopped with a fade and the
+//   theme queued; 0x535 stopped with a fade, -3 queued, InGameMusic
+//   cleared; 0x686 the three volumes taken over (nothing played; a music
+//   volume of 0 queues the theme the player stands at and stops the music
+//   at once) and 1 stored through the dialog's value, unchecked (see FIX
+//   SoundControlsAnswerNull).
 std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) Set by the procedure once it has prepared the dialog (0x497); Run

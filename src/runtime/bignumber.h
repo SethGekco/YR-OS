@@ -5,11 +5,11 @@ class Straw;
 // (?) A number of the public-key cipher's key generation (wave 26,
 // w26b05): 0x40 dwords, the least significant first, worked on by the
 // XMP routines (runtime/xmp.h) at a precision of 0x40. The operators are
-// __thiscalls next to the key generator (0x632050, not converted), which
-// is their only caller; the ones that make a new number fill a cleared
-// 0x100-byte stack number and copy it to the hidden return buffer. The
-// XMP routines' carry, borrow and answer are kept in three globals. Every
-// name here is chosen by behavior.
+// __thiscalls next to the key generator (PKey::Generate, 0x632050, in
+// src/runtime/pkey.cpp), which is their only caller; the ones that make a
+// new number fill a cleared 0x100-byte stack number and copy it to the
+// hidden return buffer. The XMP routines' carry, borrow and answer are
+// kept in three globals. Every name here is chosen by behavior.
 struct BigNumber
 {
 	// (?) The number less `value` (0x6329C0): XMP::SubtractValue, its

@@ -529,14 +529,33 @@ void UndoCorners();
 // forced spread move them. Named by behavior; its one caller (0x6B3CD0)
 // is not converted.
 void BuildCornersAround(bool flag, CellStruct cell);
+// (?) The corner grid laid onto the live map round `cell` (0x6B2F30, a
+// __fastcall: `flag` in CL, handed to CanReshapeOccupied in DL and not
+// read; ret 4), over BuildCornersAround's window (the cell's coordinates
+// as grid indices, held to the grid). Each cell there that may be
+// reshaped with units on it (CanReshapeOccupied), has a Changed corner and
+// corners within a level: its objects are marked up, its Level set to the
+// lowest corner's (signed / 15; Lower_Lowest_Level told, the fogged
+// objects cleared when it changed) and the cell worked out again
+// (RecalcAttributes -1); a smudge on it goes from every cell of the smudge;
+// the radar is told; the slope matching its corners (SlopeCorners) gives
+// SlopeIndex and the clear or ramp tile, worked out again and the radar
+// told (no match: neither); its old and new rectangles (GetTileRect) are
+// joined to the rest (Drawing::Union's arithmetic) and its objects marked
+// down and put on the ground (SetHeight 0). Then the grid is freed (Corners
+// null), the joined rectangle redrawn (quirk: only its Y moved into the
+// view) and every cell one round the radar-told cells' box gets its
+// transitions again (SetupLAT), one that changed redrawn. Always true. Its
+// caller 0x6B3CD0 moves the corners first. Named by behavior.
+bool ApplyCornersAround(bool flag, CellStruct cell);
 
 // (?) Whether the hills may reshape `cell` (0x6B2520, a thiscall on the
 // cell): inside the generator's map, no overlay, no object, its record's
 // +0x45 clear, and a tile that is none, out of the tile list, or Morphable.
 bool CanReshape(CellClass const * cell);
 // (?) Whether the hills may reshape `cell` with units and infantry on it
-// (0x6B25C0, a thiscall on the cell; the callers at 0x6B2700 and 0x6B2F30
-// are outside the ledger): every live object standing on it a unit or an
+// (0x6B25C0, a thiscall on the cell; BuildCornersAround and
+// ApplyCornersAround call it): every live object standing on it a unit or an
 // infantry, nothing on its bridge, no bridge head or body on it (flags
 // 0x500), its north neighbour (AdjacentCell[0]) no bridge running the
 // other way (0x500 with 0x800) and its west neighbour (AdjacentCell[6])

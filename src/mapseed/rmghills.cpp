@@ -2,14 +2,19 @@
 
 #include "astar/astarclass.h"
 #include "cell/cellclass.h"
+#include "drawing/drawing.h"
+#include "graphics/surface.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
 #include "mapseed/mapseedclass.h"
 #include "mapseed/mapseedrandom.h"
 #include "object/objectclass.h"
+#include "radar/radarclass.h"
 #include "runtime/fpu.h"
 #include "runtime/uppervectors.h"
 #include "runtime/vectorclass.h"
+#include "smudge/smudgetypeclass.h"
+#include "tactical/tacticalclass.h"
 
 #include <cstdlib>
 
@@ -254,6 +259,179 @@ void RMG::BuildCornersAround(bool flag, CellStruct cell)
 			corner.Height = height;
 		}
 	}
+}
+
+// gamemd 0x6B2F30 RMG::ApplyCornersAround(bool, CellStruct) (?)
+bool RMG::ApplyCornersAround(bool flag, CellStruct cell)
+{
+	(void)flag; // CL, handed on in DL to CanReshapeOccupied, which does not read it
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	LTRBStruct const & bounds = map.MapCoordBounds; // +0x124 .. +0x130
+	// BuildCornersAround's window, 16-bit: 14 corners round the cell, held
+	// to 0 and to the map's Right - Left and Bottom - Top. Quirk kept: the
+	// cell's own coordinates serve as grid indices.
+	short const left = static_cast<short>(cell.X - 14);
+	short const top = static_cast<short>(cell.Y - 14);
+	short const right = static_cast<short>(cell.X + 14);
+	short const bottom = static_cast<short>(cell.Y + 14);
+	short const firstX = left < 0 ? 0 : left;
+	short const firstY = top < 0 ? 0 : top;
+	short const lastX = bounds.Right - bounds.Left >= right ? right : static_cast<short>(bounds.Right - bounds.Left);
+	short const lastY = bounds.Bottom - bounds.Top >= bottom ? bottom : static_cast<short>(bounds.Bottom - bounds.Top);
+
+	RectangleStruct dirty{0, 0, 0, 0}; // what the reshaped cells covered, in view pixels
+	// The box round the cells told to the radar (16-bit, signed).
+	short minX = 0x7FFF;
+	short minY = 0x7FFF;
+	short maxX = 0;
+	short maxY = 0;
+	// The objects of the cell in hand (0x4D0440 VectorClass(0, nullptr),
+	// then the vtable 0x7E4F64, Count 0 and CapacityIncrement 10 in line;
+	// destroyed in line at the end).
+	DynamicVectorClass<ObjectClass *> objects;
+
+	for (int y = firstY; y <= lastY; ++y) {
+		for (int x = firstX; x <= lastX; ++x) {
+			CellStruct const at{static_cast<short>(x + CornerLeft), static_cast<short>(y + CornerTop)};
+			CellClass * const target = map.GetCellAt(at); // 0x5657A0
+			if (!CanReshapeOccupied(target)) { // 0x6B25C0
+				continue;
+			}
+			// The cell's corners in SlopeCorners' order: (x, y), (x + 1, y),
+			// (x + 1, y + 1), (x, y + 1) of the grid (Corners read again for
+			// each cell).
+			RMGCornerStruct const * const corners[4] = {&CornerAt(x, y), &CornerAt(x + 1, y), &CornerAt(x + 1, y + 1),
+				&CornerAt(x, y + 1)};
+			if (!corners[0]->Changed && !corners[1]->Changed && !corners[2]->Changed && !corners[3]->Changed) { // +0x05
+				continue;
+			}
+			int heights[4];
+			int lowest = 1000;
+			int highest = 0; // quirk kept: from 0, not from the first corner
+			for (int i = 0; i < 4; ++i) {
+				heights[i] = corners[i]->Height;
+				if (heights[i] < lowest) {
+					lowest = heights[i];
+				}
+				if (highest < heights[i]) {
+					highest = heights[i];
+				}
+			}
+			if (highest - lowest > 15) {
+				continue;
+			}
+
+			// Its objects taken off the map while it changes (slot 73).
+			objects.Clear(); // in line
+			for (ObjectClass * object = target->FirstObject; object != nullptr; object = object->NextObject) { // +0xE4, +0x30
+				objects.AddItem(object); // in line (SetCapacity through the vtable, slot 2)
+			}
+			for (int i = 0; i < objects.Count; ++i) {
+				objects.Items[i]->Mark(MarkType::Up);
+			}
+			RectangleStruct before;
+			target->GetTileRect(&before); // 0x47FF80
+
+			// The lowest corner's level (signed division by 15); the fog's
+			// objects go when the level changed.
+			char const oldLevel = target->Level; // +0x11B
+			target->Level = static_cast<char>(lowest / 15);
+			map.Lower_Lowest_Level(target->Level); // 0x588960
+			if (oldLevel != target->Level) {
+				target->ClearFoggedObjects(); // 0x486C50
+			}
+			target->RecalcAttributes(-1); // 0x47D2B0
+
+			// A smudge lying here goes, every cell of it.
+			if (target->SmudgeTypeIndex != -1) { // +0x48
+				SmudgeTypeClass const * const smudge = SmudgeTypeClass::Array.Items[target->SmudgeTypeIndex]; // 0xA8EC1C
+				int const part = target->SmudgeData; // +0x11F, unsigned
+				// The smudge's first cell (16-bit; signed division by the
+				// width, Width +0x298 read once here).
+				int const width = smudge->Width;
+				CellStruct const origin{static_cast<short>(target->MapCoords.X - part % width),
+					static_cast<short>(target->MapCoords.Y - part / width)};
+				// Height (+0x29C) and Width read again on every pass.
+				for (int row = 0; row < smudge->Height; ++row) {
+					for (int column = 0; column < smudge->Width; ++column) {
+						CellStruct const piece{static_cast<short>(origin.X + column), static_cast<short>(origin.Y + row)};
+						map.GetCellAt(piece)->SmudgeTypeIndex = -1;
+					}
+				}
+			}
+
+			CellStruct queued = target->MapCoords; // +0x24
+			RadarClass::Instance.QueueCell(&queued); // 0x6551C0 on 0x87F7E8; the copy read back below
+			minX = queued.X < minX ? queued.X : minX;
+			maxX = maxX < queued.X ? queued.X : maxX;
+			minY = queued.Y < minY ? queued.Y : minY;
+			maxY = maxY < queued.Y ? queued.Y : maxY;
+
+			// The slope of its corners above the lowest: the clear tile when
+			// flat, else the ramp tile; the cell worked out again and its
+			// rectangle grown by the new one (Drawing::Union's arithmetic, in
+			// line). No match: neither changes.
+			for (int & height : heights) {
+				height -= lowest;
+			}
+			RectangleStruct covered = before;
+			for (int slope = 0; slope < 19; ++slope) { // the pointers 0x83FF18 .. 0x83FF64
+				if (SlopeCorners[slope][0] == heights[0] && SlopeCorners[slope][1] == heights[1]
+					&& SlopeCorners[slope][2] == heights[2] && SlopeCorners[slope][3] == heights[3]) {
+					target->SlopeIndex = static_cast<unsigned char>(slope); // +0x11C
+					target->IsoTileTypeIndex = slope == 0 ? IsometricTileTypeClass::ClearTile // 0xAA10B0
+						: IsometricTileTypeClass::RampBase - 1 + slope; // 0xABC1D8; +0x38
+					target->RecalcAttributes(-1);
+					CellStruct again = target->MapCoords;
+					RadarClass::Instance.QueueCell(&again);
+					RectangleStruct after;
+					target->GetTileRect(&after);
+					Drawing::Union(&covered, before, after);
+					minX = again.X < minX ? again.X : minX;
+					maxX = maxX < again.X ? again.X : maxX;
+					minY = again.Y < minY ? again.Y : minY;
+					maxY = maxY < again.Y ? again.Y : maxY;
+					break;
+				}
+			}
+			Drawing::Union(&dirty, dirty, covered); // in line
+
+			// Back on the map (slot 73), on the ground (slot 115).
+			for (int i = 0; i < objects.Count; ++i) {
+				objects.Items[i]->Mark(MarkType::Down);
+				objects.Items[i]->SetHeight(0);
+			}
+		}
+	}
+
+	delete[] Corners; // operator delete 0x7C8B3D
+	Corners = nullptr;
+	// Quirk kept: Y is moved into the view (ViewBounds.Y), X is not.
+	TacticalClass::Instance->RegisterDirtyArea(
+		RectangleStruct{dirty.X, dirty.Y - DSurface::ViewBounds.Y, dirty.Width, dirty.Height}, false); // 0x6D2790; 0x887324, 0x886FA4
+
+	// The cells one round the box (as ints, then 16-bit) get their
+	// transitions again; one that changed has its old and new rectangles
+	// redrawn.
+	for (int y = minY - 1; y <= maxY + 1; ++y) {
+		for (int x = minX - 1; x <= maxX + 1; ++x) {
+			CellClass * const near = map.GetCellAt(CellStruct{static_cast<short>(x), static_cast<short>(y)});
+			RectangleStruct was;
+			near->GetTileRect(&was);
+			if (near->SetupLAT()) { // 0x47CA80
+				RectangleStruct now;
+				near->GetTileRect(&now);
+				RectangleStruct both;
+				Drawing::Union(&both, was, now); // in line
+				RectangleStruct const shown{both.X - DSurface::ViewBounds.X, both.Y - DSurface::ViewBounds.Y, both.Width,
+					both.Height}; // 0x886FA0, 0x886FA4
+				if (shown.Width > 0 && shown.Height > 0) {
+					TacticalClass::Instance->RegisterDirtyArea(shown, false);
+				}
+			}
+		}
+	}
+	return true;
 }
 
 // gamemd 0x6B4100 RMG::CornerBase(CellClass const *) (?)
