@@ -152,9 +152,9 @@ bool IsCoop()
 
 } // namespace
 
-// The function at 0x552AD0 is not in the ledger's function list; it is
-// converted here from the disassembly (the constructor; Make_Instance has
-// it inline) without a marker.
+// The constructor (Make_Instance has it inline): the vtable, the fields
+// from +0x04 on but the three rectangles (+0x0C to +0x3B) zeroed.
+// gamemd 0x552AD0 LoadProgressManager::LoadProgressManager()
 LoadProgressManager::LoadProgressManager()
 {
 	if constexpr (Fixes::Enabled) {
@@ -219,9 +219,8 @@ LoadProgressManager::~LoadProgressManager()
 	ProgressSurface = nullptr;
 }
 
-// The function at 0x554400 is not in the ledger's function list; it is
-// converted here from the disassembly (slot 0 of vtable 0x7ECF64) without
-// a marker.
+// Slot 0 of vtable 0x7ECF64.
+// gamemd 0x554400 LoadProgressManager::vt_entry_00(int, int)
 bool LoadProgressManager::vt_entry_00(int message, int)
 {
 	if (message != 0x11AE) {
@@ -609,4 +608,12 @@ void LoadProgressManager::Draw()
 	DrawTextBackdrop(loading, ProgressSurface, place.X, place.Y, loadingBox.Width, 0, false); // 0x5541C0
 	DrawText(loading, ProgressSurface, &loadingBox, pixel, 0);
 	// The file's and the INI's destructors (0x43AE50, 0x535A60, 0x5256F0).
+}
+
+// gamemd 0x554350 LoadProgressManager::CopyTo(Surface *) (?)
+void LoadProgressManager::CopyTo(Surface * target)
+{
+	if (ProgressSurface != nullptr) { // +0x60
+		target->CopyFromWhole(ProgressSurface, false, true); // slot 1
+	}
 }

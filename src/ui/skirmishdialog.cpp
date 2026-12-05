@@ -1023,3 +1023,45 @@ void SkirmishDialog::Command(void * dialog, int id, void * control, int code)
 		return;
 	}
 }
+
+// gamemd 0x6ACB60 SkirmishDialog::Player_Combo_Of(int) (?)
+int SkirmishDialog::Player_Combo_Of(int place)
+{
+	switch (place) {
+	case 0: return 0x50B;
+	case 1: return 0x50E;
+	case 2: return 0x516;
+	case 3: return 0x51A;
+	case 4: return 0x51B;
+	case 5: return 0x51C;
+	case 6: return 0x51D;
+	default: return -1; // the sbb/and/add that turns 6 into 0x51D
+	}
+}
+
+// gamemd 0x6ACBC0 SkirmishDialog::Place_Of_Player_Combo(int) (?)
+int SkirmishDialog::Place_Of_Player_Combo(int id)
+{
+	switch (id) {
+	case 0x50B: return 0;
+	case 0x50E: return 1;
+	case 0x516: return 2;
+	case 0x51A: return 3;
+	case 0x51B: return 4;
+	case 0x51C: return 5;
+	case 0x51D: return 6;
+	default: return -1;
+	}
+}
+
+// gamemd 0x6ACC20 SkirmishDialog::Computer_Name(int) (?)
+WideChar const * SkirmishDialog::Computer_Name(int data)
+{
+	switch (data) {
+	case -1: return StringTable::LoadString("STT:PlayerNone", nullptr, SkirmishFile, 0x87);     // 0x83FC3C; 0x734E60
+	case 2: return StringTable::LoadString("STT:PlayerDumbAI", nullptr, SkirmishFile, 0x89);    // 0x831D0C
+	case 1: return StringTable::LoadString("STT:PlayerSmartAI", nullptr, SkirmishFile, 0x8B);   // 0x831CF8
+	case 0: return StringTable::LoadString("STT:PlayerGeniusAI", nullptr, SkirmishFile, 0x8D);  // 0x831CE4
+	default: return nullptr;
+	}
+}

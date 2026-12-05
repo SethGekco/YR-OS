@@ -124,7 +124,7 @@ start	end	bytes	after	name	status
 0x55ffff	0x560000	1	0x55fdb0	FUN_0055fdb0	pseudocode
 0x56000f	0x560020	17	0x560000	FUN_00560000	pseudocode
 0x560062	0x56010c	169	0x560020	FUN_00560020	pseudocode
-0x56ae5d	0x56ae60	3	0x56ae40	FUN_0056ae40	pseudocode
+0x56ae5d	0x56ae60	3	0x56ae40	MapClass::Write_IsoMapPack(Pipe * sink) (?)	verified
 0x5721ed	0x572230	53	0x571490	MapClass::DamageHighWoodBridge(CellStruct const *) (?)	verified
 0x5778ea	0x577920	52	0x576ba0	MapClass::DamageHighBridge(CellStruct const *) (?)	verified
 0x57b944	0x57b990	69	0x57b870	MapClass::WoodBridgeStateX(CellStruct const *) (?)	verified
@@ -207,7 +207,7 @@ start	end	bytes	after	name	status
 0x696939	0x696950	19	0x6967b0	SerialSettingsDialog::Custom_Port_Edited() (?)	verified
 0x69b159	0x69b170	19	0x69ae90	SessionClass::SetProgress(int)	verified
 0x6a1c59	0x6a1c70	23	0x6a05f0	ShipLocomotionClass::Drive_Along_Track(bool) (?)	verified
-0x6a89af	0x6a89b0	1	0x6a8920	FUN_006a8920	pseudocode
+0x6a89af	0x6a89b0	1	0x6a8920	StripClass::Scroll(bool) (?)	verified
 0x6a92c2	0x6a92e0	29	0x6a8b30	StripClass::AI(int const &, Point2D const &) (?)	verified
 0x6aa5b2	0x6aa600	70	0x6a9540	StripClass::Draw(bool) (?)	verified
 0x6adbd9	0x6adc20	58	0x6acee0	SkirmishDialog::Command(HWND, int, HWND, int) (?)	verified

@@ -21,6 +21,12 @@ public:
 	SliderClass(unsigned id, int x, int y, int width, int height, bool belongToList);
 	// The loading path and the tests (as GaugeClass has).
 	SliderClass() = default;
+
+	// The assignment (DropListClass::operator= calls it for its list's
+	// scroller): LinkClass's (0x556600), then every field from +0x0C to
+	// +0x50 copied as it is (the gadget's, the control's, the gauge's and
+	// the slider's own, the gadget pointers shared). Answers `this`.
+	SliderClass & operator=(SliderClass & other);
 	// Slot 0: the two buttons deleted (through their vtables), then the
 	// gadget's destructor.
 	~SliderClass() override;

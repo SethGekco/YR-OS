@@ -92,4 +92,22 @@ public:
 	// The AmbientTimer's and the other timers' clock words get an
 	// uninitialized stack word in the executable; they are left as they are.
 	void Update();
+
+	// (?) A piece of Update on its own: the shroud's and the fog's
+	// regrowth timers as Update runs them (ShroudGrow with a ShroudRate:
+	// when ShroudRegrowTimer is out, it is started again for ShroudRate
+	// minutes and the shroud grows; fog of war with a FogRate: the same
+	// with FogTimer and the fog), then for every object of the list, from
+	// the first, that is a FootClass with a locomotor and is not sinking:
+	// the locomotor's Process (ILocomotion slot 16). No caller in the
+	// executable. Named by behavior.
+	void UpdateRegrowthAndLocomotors();
+
+	// (?) Every object of eleven type lists that is in the logic
+	// (ObjectClass::IsInLogic) given its Update (slot 23), each list from
+	// its last item: animations, building lights, bullets, buildings,
+	// aircraft, infantry, units, particle systems, terrain objects, voxel
+	// animations and waves. Uses no list of its own. No caller in the
+	// executable. Named by behavior.
+	void UpdateTypeLists();
 };

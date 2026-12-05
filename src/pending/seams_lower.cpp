@@ -36,8 +36,5 @@ std::intptr_t Seam::GameControls_Procedure(void * dialog, unsigned message, std:
 // (0x72DFB0, the dialog frame's art reloaded, had a forwarder here;
 // converted in wave 23b.)
 
-// pending 0x4B56E0 SliderClass::operator=(SliderClass &)
-void Seam::SliderClass_Assign(SliderClass & self, SliderClass & other)
-{
-	Pending::Call<void>(0x4B56E0, &self, &other);
-}
+// (0x4B56E0, SliderClass's assignment, had a forwarder here; converted in
+// wave 26 batch B06.)

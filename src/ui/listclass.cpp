@@ -498,3 +498,23 @@ void ListClass::Delete_All_Items()
 	}
 	MarkRedraw(); // slot 18
 }
+
+// gamemd 0x557380 ListClass::ListClass(ListClass &)
+ListClass::ListClass(ListClass & other)
+	: ControlClass(other),                 // 0x48E570
+	  TextFlags(other.TextFlags),          // +0x2C
+	  Tabs(other.Tabs),                    // +0x30
+	  List(other.List),                    // +0x34: VectorClass(0, null), operator= (0x4B5830), Count, increment
+	  LineHeight(other.LineHeight),        // +0x4C
+	  LineCount(other.LineCount),          // +0x50
+	  IsScrollActive(other.IsScrollActive), // +0x54
+	  UpButton(other.UpButton),            // +0x58: ControlClass's copy, then ToggleClass's and ShapeButtonClass's fields
+	  DownButton(other.DownButton),        // +0xB8
+	  Scroller(other.Scroller),            // +0x118: GaugeClass's copy (0x5581A0), then SliderClass's fields
+	  SelectedIndex(other.SelectedIndex),  // +0x16C
+	  CurrentTopIndex(other.CurrentTopIndex) // +0x170
+{
+	UpButton.MakePeer(this); // slot 33
+	DownButton.MakePeer(this);
+	Scroller.MakePeer(this);
+}

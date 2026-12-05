@@ -57,6 +57,11 @@ struct SHPStruct
 	// Whether the frame is stored run-length encoded (bit 1 of its flags).
 	bool HasCompression(int frame);
 
+	// (?) Whether frame `frame` (compared unsigned against Frames) has bit
+	// 0 of its flags set; false without data or out of range. No caller
+	// in the executable. Named by behavior.
+	bool HasTransparency(int frame);
+
 	short Type;   // +0x00  0 for a shape, -1 for a reference
 	short Width;  // +0x02  frame width in pixels
 	short Height; // +0x04  frame height in pixels

@@ -265,7 +265,7 @@ DropListClass & DropListClass::operator=(DropListClass & other)
 	List.IsScrollActive = other.List.IsScrollActive; // +0x104
 	List.UpButton = other.List.UpButton;     // 0x4B5630
 	List.DownButton = other.List.DownButton; // 0x4B5630
-	Seam::SliderClass_Assign(List.Scroller, other.List.Scroller); // 0x4B56E0
+	List.Scroller = other.List.Scroller; // 0x4B56E0
 	List.SelectedIndex = other.List.SelectedIndex;     // +0x21C
 	List.CurrentTopIndex = other.List.CurrentTopIndex; // +0x220
 	bool_48 = other.bool_48;       // +0x48

@@ -364,8 +364,8 @@ void TestOptions()
 		&& Read(ini, "LAN", "ScenIndex") == "7" && Read(ini, "LAN", "GameSpeed") == "2"
 		&& Read(ini, "LAN", "Credits") == "10000" && Read(ini, "LAN", "UnitCount") == "5");
 	Check("SessionOptionsClass::Write: the flags", Read(ini, "LAN", "ShortGame") == "yes"
-		&& Read(ini, "LAN", "SuperWeaponsAllowed") == "no" && Read(ini, "LAN", "BuildOffAlly") == "yes"
-		&& Read(ini, "LAN", "MCVRepacks") == "no" && Read(ini, "LAN", "CratesAppear") == "yes");
+		&& Read(ini, "LAN", "SuperWeaponsAllowed") == "yes" && Read(ini, "LAN", "BuildOffAlly") == "yes"
+		&& Read(ini, "LAN", "MCVRepacks") == "yes" && Read(ini, "LAN", "CratesAppear") == "yes"); // the constructor's (0x697050)
 	Check("SessionOptionsClass::Write: the slots from 1", Read(ini, "LAN", "Slot00") == "(none)"
 		&& Read(ini, "LAN", "Slot01") == "1,2,3" && Read(ini, "LAN", "Slot02") == "0,0,0"
 		&& Read(ini, "LAN", "Slot07") == "7,-8,9" && ini.GetKeyCount("LAN") == 17);

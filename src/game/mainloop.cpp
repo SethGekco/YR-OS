@@ -105,13 +105,13 @@ bool Game::IsInMainLoop()
 	return InMainLoop;
 }
 
-// 0x55CC00, not in the ledger (no marker)
+// gamemd 0x55CC00 Game::EnterMainLoop() (?)
 void Game::EnterMainLoop()
 {
 	InMainLoop = true;
 }
 
-// 0x55CC10, not in the ledger (no marker)
+// gamemd 0x55CC10 Game::LeaveMainLoop() (?)
 void Game::LeaveMainLoop()
 {
 	InMainLoop = false;

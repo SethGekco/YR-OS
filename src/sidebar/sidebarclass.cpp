@@ -312,6 +312,9 @@ bool SidebarClass::SetCameoFactory(FactoryClass * factory, AbstractType kind, in
 // gamemd 0x6A4CE0 SidebarClass::TabButtons initializer (?)
 // The constructor (0x69DCF0) on each of the four; the exit routine
 // 0x6A4D10 runs the destructors, the last first.
+// gamemd 0x6A4D10 SidebarClass::TabButtons exit routine (?)
+// Behind guard bit 4 of 0xB07BB1, ShapeButtonClass's destructor (0x69DDC0)
+// on each of the four.
 ShapeButtonClass SidebarClass::TabButtons[4];      // 0xB07C48
 int SidebarClass::StripTop = 0;                     // 0xB0B4F8
 int & SidebarClass::ObserverRowCount = ScrollClass::Instance.DiplomacyNumHouses; // 0x884CF8: the map object's +0x5510
@@ -386,12 +389,7 @@ int TabOfKind(AbstractType kind, int index)
 // The first tab that lists a cameo, -1 for none.
 int FirstTabWithCameos(SidebarClass const & sidebar)
 {
-	for (int tab = 0; tab < 4; ++tab) {
-		if (sidebar.Tabs[tab].CameoCount > 0) { // +0x1598 + tab * 0xF94
-			return tab;
-		}
-	}
-	return -1;
+	return sidebar.First_Tab_With_Cameos(); // 0x6ABD10's body, in line
 }
 
 // GadgetClass::Enable / Disable (0x4E1450 / 0x4E1460, called directly)
@@ -1243,15 +1241,23 @@ void TabClass::AddCommandButtons()
 	ShapeButtonClass::SetToolTip(&InitialValues::g_b0ccb0, "Tip:ThumbOpen"); // 0x842848
 }
 
+// gamemd 0x6AACB0 SelectClass::SelectClass()
+// ControlClass's constructor (0x48E520) with (0, 0, 0, 0x3C, 0x30, 0x19,
+// false), Strip (+0x2C) and Slot (+0x30) cleared, the vtable 0x7F2FCC.
 SelectClass::SelectClass()
 	: ControlClass(0, 0, 0, 0x3C, 0x30, 0x19, false)
 {
+	Strip = nullptr; // +0x2C
+	Slot = 0;        // +0x30
 }
 
 // gamemd 0x6A4C10 SBGadgetClass::Instance initializer (?)
 // gamemd 0x6A4C40 SBGadgetClass::Instance exit routine (?)
 SBGadgetClass SBGadgetClass::Instance; // 0xB07E58
 
+// gamemd 0x6A4E40 SBGadgetClass::SBGadgetClass()
+// GadgetClass's constructor (0x4E12F0) with (0, 0, 1, 1, LeftUp, false),
+// then the vtable 0x7F2F44.
 SBGadgetClass::SBGadgetClass()
 	: GadgetClass(0, 0, 1, 1, static_cast<unsigned>(GadgetFlag::LeftUp), false)
 {
@@ -2365,4 +2371,311 @@ void StripClass::RemoveButtons()
 	for (int slot = 0; slot < 60; ++slot) {
 		DisplayClass::Instance.RemoveButton(&SelectClass::Buttons[slot + Index * 60]); // 0x87F7E8; 0x4F4450; +0x38
 	}
+}
+
+#include "file/filesystem.h"
+#include "mix/mixfileclass.h"
+
+// gamemd 0x6A6220 SidebarClass::Toggle_unknown_5515(int) (?)
+bool SidebarClass::Toggle_unknown_5515(int mode)
+{
+	bool const old = unknown_bool_5515; // +0x5515
+	if (mode == -1) {
+		mode = old ? 0 : 1;
+	}
+	unknown_bool_5515 = mode == 1;
+	if (old != unknown_bool_5515) {
+		MapClass::Instance.RedrawSidebar(0); // slot 14 (+0x38) of `this`
+		SidebarNeedsRedraw = true;           // +0x53A6
+		if (!unknown_bool_5515) {
+			SetCursor(0, false); // slot 18 (+0x48) of `this`
+		}
+	}
+	return old;
+}
+
+// gamemd 0x6A6290 SidebarClass::Toggle_unknown_5514(int) (?)
+bool SidebarClass::Toggle_unknown_5514(int mode)
+{
+	bool const old = unknown_bool_5514; // +0x5514
+	if (mode == -1) {
+		mode = old ? 0 : 1;
+	}
+	unknown_bool_5514 = mode == 1;
+	if (old != unknown_bool_5514) {
+		MapClass::Instance.RedrawSidebar(0); // slot 14 (+0x38) of `this`
+		SidebarNeedsRedraw = true;           // +0x53A6
+		if (!unknown_bool_5514) {
+			SetCursor(0, false); // slot 18 (+0x48) of `this`
+		}
+	}
+	return old;
+}
+
+// gamemd 0x6A67A0 SidebarClass::Tab_Gained_Cameos(int) (?)
+void SidebarClass::Tab_Gained_Cameos(int tab)
+{
+	if (FirstTabWithCameos(*this) == -1 && unknown_B0B478 != nullptr) { // 0xB0B478
+		unknown_5398 = 1; // +0x5398
+		unknown_5394 = 0; // +0x5394
+	}
+	EnableButton(TabButtons[tab]); // 0xB07C48 + tab * 0x60; 0x4E1470, 0x4E1450
+	if (tab == ActiveTabIndex) { // +0x539C
+		UpdateScrollButtons(); // 0x6A6610
+	}
+}
+
+// gamemd 0x6A6820 SidebarClass::Tab_Lost_Cameos(int) (?)
+void SidebarClass::Tab_Lost_Cameos(int tab)
+{
+	if (Tabs[tab].CameoCount > 0) { // +0x1598 + tab * 0xF94
+		UpdateScrollButtons(); // 0x6A6610
+		return;
+	}
+	TabButtons[tab].GadgetClass::Disable(); // 0x4E1460, not through the vtable
+	int const first = FirstTabWithCameos(*this);
+	if (first != -1) {
+		if (first == ActiveTabIndex) { // +0x539C
+			return;
+		}
+		// SetTab (0x6A7590) in line, without its equality test.
+		TabButtons[ActiveTabIndex].TurnOff(); // 0x723EB0
+		StripClass & old = Tabs[ActiveTabIndex];
+		old.AllowedToDraw = false; // +0x1C
+		for (int i = 0; i < 60; ++i) {
+			DisplayClass::Instance.RemoveButton(&SelectClass::Buttons[old.Index * 60 + i]); // 0x4F4450; +0x38
+		}
+		ActiveTabIndex = first;
+		TabButtons[first].TurnOn(); // 0x723EA0
+		StripClass & shown = Tabs[ActiveTabIndex];
+		shown.AllowedToDraw = true;
+		int const slots = VisibleCameoSlots(); // inlined
+		for (int i = 0; i < slots; ++i) {
+			SelectClass & button = SelectClass::Buttons[shown.Index * 60 + i];
+			button.LinkClass::Zap(); // 0x5565F0
+			DisplayClass::Instance.AddButton(&button); // 0x4F4410
+		}
+		CameosChanged = true; // 0x884B8F
+		UpdateScrollButtons(); // 0x6A6610
+		SidebarBackgroundNeedsRedraw = true; // +0x53A7
+		return;
+	}
+	UpdateScrollButtons(); // 0x6A6610
+	if (unknown_B0B478 == nullptr) { // 0xB0B478
+		return;
+	}
+	unknown_5398 = -1; // +0x5398
+	unknown_5394 = static_cast<SHPStruct const *>(unknown_B0B478)->Frames; // +0x5394; the shape's +0x06, a short widened
+}
+
+// gamemd 0x6A74A0 SidebarClass::Show_Tab(int) (?)
+void SidebarClass::Show_Tab(int tab)
+{
+	ActiveTabIndex = tab; // +0x539C
+	TabButtons[tab].TurnOn(); // 0x723EA0
+	StripClass & shown = Tabs[ActiveTabIndex];
+	shown.AllowedToDraw = true; // +0x1C
+	int const slots = VisibleCameoSlots(); // inlined
+	for (int i = 0; i < slots; ++i) {
+		SelectClass & button = SelectClass::Buttons[shown.Index * 60 + i]; // +0x38
+		button.LinkClass::Zap(); // 0x5565F0
+		DisplayClass::Instance.AddButton(&button); // 0x4F4410
+	}
+	CameosChanged = true; // 0x884B8F
+	UpdateScrollButtons(); // 0x6A6610
+}
+
+// gamemd 0x6A76F0 SidebarClass::Flash_Tab(int) (?)
+void SidebarClass::Flash_Tab(int tab)
+{
+	int const frame = Unsorted::CurrentFrame; // 0xA8ED84
+	int const first = 10 - frame % 10; // idiv: the remainder takes the frame's sign
+	bool const even = (frame + first) / 10 % 2 == 0;
+	TabButtons[tab].StartFlashing(10, first, even); // 0xB07C48 + tab * 0x60; 0x69DFC0
+	CameosChanged = true; // 0x884B8F
+	MapClass::Instance.RedrawSidebar(0); // 0x4F42F0 on 0x87F7E8
+}
+
+// gamemd 0x6A7760 SidebarClass::Stop_Flash_Tab(int) (?)
+void SidebarClass::Stop_Flash_Tab(int tab)
+{
+	TabButtons[tab].StopFlashing(); // 0x69DFF0
+}
+
+// gamemd 0x6A8080 SidebarClass::Column_Offset(int) (?)
+int SidebarClass::Column_Offset(int column)
+{
+	return CameoColumnSpacing * column; // 0xB0B4FC
+}
+
+// gamemd 0x6A8090 SidebarClass::Row_Offset(int) (?)
+int SidebarClass::Row_Offset(int row)
+{
+	return CameoRowSpacing * row + 1; // 0xB0B500
+}
+
+// gamemd 0x6ABD10 SidebarClass::First_Tab_With_Cameos() const (?)
+int SidebarClass::First_Tab_With_Cameos() const
+{
+	for (int tab = 0; tab < 4; ++tab) {
+		if (Tabs[tab].CameoCount > 0) { // +0x1598 + tab * 0xF94
+			return tab;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x6AC3E0 SidebarClass::Visible_Rows() (?)
+int SidebarClass::Visible_Rows()
+{
+	int const top = ScenarioClass::Instance->PlayerSideIndex != 0 ? 0x12 : 0x1A; // 0xA8B230; +0x34B8
+	return (DSurface::SidebarBounds.Height - StripTop - top - 7 + DSurface::SidebarBounds.Y) / 50; // 0x886F9C, 0xB0B4F8, 0x886F94
+}
+
+// gamemd 0x6A8160 StripClass::One_Time(int) (?)
+void StripClass::One_Time(int id)
+{
+	static_cast<void>(id);
+	FileSystem::DARKEN_SHP = static_cast<SHPStruct *>(MixFileClass::Retrieve("DARKEN.SHP", false)); // 0x83F92C; 0x5B40B0; 0xB07BC0
+}
+
+// gamemd 0x6A8180 StripClass::Super_Cameo(unsigned int) (?)
+SHPStruct * StripClass::Super_Cameo(unsigned index)
+{
+	if (index < static_cast<unsigned>(SuperWeaponTypeClass::ArrayCount)) { // 0xA8E340
+		return SuperWeaponTypeClass::ArrayItems[index]->SidebarImage; // 0xA8E334; +0xB8
+	}
+	return nullptr;
+}
+
+namespace {
+
+// The rows below the top of `strip` hold cameos (the strip part of
+// SidebarClass::Scroll, in line in the three StripClass scrolls).
+bool Rows_Below(StripClass const & strip)
+{
+	int const rows = SidebarClass::Visible_Rows(); // inlined
+	if (HouseClass::CurrentPlayer == HouseClass::Observer) { // 0xA83D4C, 0xAC1198
+		return rows / 2 + strip.TopRowIndex < SidebarClass::ObserverRowCount; // 0x884CF8; +0x44
+	}
+	return (strip.TopRowIndex + rows) * 2 < strip.CameoCount; // +0x54
+}
+
+} // namespace
+
+// gamemd 0x6A8860 StripClass::Scroll_Rows(bool, int) (?)
+bool StripClass::Scroll_Rows(bool up, int rows)
+{
+	if (!up) {
+		if (!Rows_Below(*this)) {
+			return false;
+		}
+		unknown_48 += static_cast<unsigned>(rows); // +0x48
+		return true;
+	}
+	if (TopRowIndex == 0) { // +0x44
+		return false;
+	}
+	unknown_48 -= static_cast<unsigned>(rows);
+	return true;
+}
+
+// gamemd 0x6A8920 StripClass::Scroll(bool) (?)
+// gamemd 0x6A89B0 StripClass::Scroll(bool) (?) (no function starts there: part of 0x6A8920)
+bool StripClass::Scroll(bool up)
+{
+	if (!up) {
+		if (!Rows_Below(*this)) {
+			return false;
+		}
+		++unknown_48; // +0x48
+		return true;
+	}
+	if (TopRowIndex == 0) { // +0x44
+		return false;
+	}
+	--unknown_48;
+	return true;
+}
+
+// gamemd 0x6A89E0 StripClass::Scroll_Page(bool) (?)
+bool StripClass::Scroll_Page(bool up)
+{
+	int page = SidebarClass::Visible_Rows(); // inlined
+	if (HouseClass::CurrentPlayer == HouseClass::Observer) { // 0xA83D4C, 0xAC1198
+		page = 1;
+	}
+	if (!up) {
+		if (!Rows_Below(*this)) { // the rows worked out again
+			return false;
+		}
+		unknown_48 += static_cast<unsigned>(page); // +0x48
+		return true;
+	}
+	if (TopRowIndex != 0) { // +0x44
+		unknown_48 -= static_cast<unsigned>(page);
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x6A8B10 StripClass::Flag_To_Redraw() (?)
+void StripClass::Flag_To_Redraw()
+{
+	NeedsRedraw = true; // +0x3C
+	MapClass::Instance.RedrawSidebar(0); // 0x4F42F0 on 0x87F7E8
+}
+
+// gamemd 0x6A94F0 StripClass::Cameo_Progress(int) const (?)
+int StripClass::Cameo_Progress(int slot) const
+{
+	BuildType const & cameo = Cameos[slot]; // +0x58, 0x34 each
+	int progress = 0;
+	if (cameo.CurrentFactory != nullptr) { // +0x0C
+		progress = cameo.CurrentFactory->GetProgress(); // 0x4CA120
+	}
+	if (cameo.unknown_10 == 1 && progress < cameo.Progress.Value) { // +0x10, +0x14
+		progress = (progress + cameo.Progress.Value) / 2;
+	}
+	return progress;
+}
+
+// gamemd 0x6ABA60 StripClass::Set_Factory(FactoryClass *, AbstractType, int) (?)
+bool StripClass::Set_Factory(FactoryClass * factory, AbstractType kind, int index)
+{
+	for (int i = 0; i < CameoCount; ++i) { // +0x54
+		BuildType & cameo = Cameos[i]; // +0x58, 0x34 each
+		if (cameo.ItemType == kind && cameo.ItemIndex == index) {
+			cameo.CurrentFactory = factory; // +0x0C
+			unknown_3D = 1;      // +0x3D
+			NeedsRedraw = true;  // +0x3C
+			MapClass::Instance.RedrawSidebar(0); // 0x4F42F0
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x6AC740 StripClass::Flash_Cameo(int, int) (?)
+void StripClass::Flash_Cameo(int index, int frames)
+{
+	for (int i = 0; i < 75; ++i) { // 0x4B
+		if (Cameos[i].ItemIndex == index) { // +0x58
+			Cameos[i].FlashEndFrame = Unsorted::CurrentFrame + frames; // +0x30; 0xA8ED84
+			return;
+		}
+	}
+}
+
+// gamemd 0x6AACE0 SelectClass::Set_Slot(StripClass *, int) (?)
+void SelectClass::Set_Slot(StripClass * strip, int slot)
+{
+	Strip = strip; // +0x2C
+	Slot = slot;   // +0x30
+}
+
+// gamemd 0x6ABA20 SelectClass::Is_Hovered() const (?)
+bool SelectClass::Is_Hovered() const
+{
+	return IsMouseOver && !Unsorted::UserInputLocked; // +0x34; 0xA8ED9C
 }

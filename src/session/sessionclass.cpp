@@ -18,6 +18,7 @@ SessionClass SessionClass::Instance; // 0xA8B238
 #include "ipx/ipxconnclass.h"
 #include "runtime/systemtimer.h"
 #include "session/wol.h"
+#include "ipx/ipxaddressclass.h"
 
 // gamemd 0x6970A0 SessionClass::SessionClass()
 SessionClass::SessionClass()
@@ -32,24 +33,8 @@ SessionClass::SessionClass()
 	// here), RecordFile
 	// (CCFileClass(), 0x473A80) and the eight system-clock countdowns.
 	MPGameMode = nullptr; // +0x04
-	SessionOptionsClass * const options[3] = {&Skirmish, &LAN, &WOL}; // +0x18C, +0x208, +0x284
-	for (SessionOptionsClass * const set : options) {
-		set->MPGameMode = 0;   // +0x00
-		set->ScenIndex = 0;    // +0x04
-		set->GameSpeed = 1;    // +0x08
-		set->Credits = 10000;  // +0x0C
-		set->UnitCount = 10;   // +0x10
-		set->ShortGame = true; // +0x14 .. +0x18
-		set->SuperWeaponsAllowed = true;
-		set->BuildOffAlly = true;
-		set->MCVRepacks = true;
-		set->CratesAppear = true;
-		for (int slot = 0; slot < 8; ++slot) { // +0x1C
-			set->SlotData[slot][0] = 0;
-			set->SlotData[slot][1] = 0;
-			set->SlotData[slot][2] = 0;
-		}
-	}
+	// The three option sets (+0x18C, +0x208, +0x284) were made by their
+	// own constructor (0x697050) with the members.
 	for (CDTimerClass & timer : unknown_2F8C) { // +0x2F8C, 0xC apart
 		timer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
 		timer.TimeLeft = 0;
@@ -929,6 +914,96 @@ void SessionClass::SetProgress(int percent)
 #include "rules/rulesclass.h"
 
 #include <cstdio>
+
+// gamemd 0x697050 SessionOptionsClass::SessionOptionsClass()
+SessionOptionsClass::SessionOptionsClass()
+{
+	GameSpeed = 1;              // +0x08
+	ShortGame = true;           // +0x14
+	SuperWeaponsAllowed = true; // +0x15
+	BuildOffAlly = true;        // +0x16
+	MCVRepacks = true;          // +0x17
+	CratesAppear = true;        // +0x18
+	MPGameMode = 0;             // +0x00
+	ScenIndex = 0;              // +0x04
+	Credits = 10000;            // +0x0C
+	UnitCount = 10;             // +0x10
+	for (int slot = 0; slot < 8; ++slot) { // +0x1C
+		SlotData[slot][0] = 0;
+		SlotData[slot][1] = 0;
+		SlotData[slot][2] = 0;
+	}
+}
+
+namespace {
+
+// The four network bytes, ":" and the six node bytes of an address,
+// "%02X" each (0x83F32C, 0x8318B8), as Dump prints them.
+void Dump_Address(std::FILE * file, IPXAddressClass const & address)
+{
+	unsigned char network[4];
+	unsigned char node[6];
+	address.Get(network, node); // 0x53EDA0
+	for (unsigned i = 0; i < 4; ++i) {
+		std::fprintf(file, "%02X", static_cast<unsigned>(network[i]));
+	}
+	std::fprintf(file, ":");
+	for (unsigned i = 0; i < 6; ++i) {
+		std::fprintf(file, "%02X", static_cast<unsigned>(node[i]));
+	}
+}
+
+} // namespace
+
+// gamemd 0x698CB0 SessionClass::Dump(FILE *) (?)
+bool SessionClass::Dump(std::FILE * file)
+{
+	// The index is the global session's (0xA8B254), not `this`'s.
+	if (Instance.Config.ScenarioIndex < 0) {
+		std::fprintf(file, "BOGUS scenario index!?!\n"); // 0x83F368
+		Instance.Config.ScenarioIndex = 0;
+	}
+	// Quirk kept: a wide description through "%s".
+	std::fprintf(file, "Scenario = %s\n", // 0x83F358; 0xA8B8CC
+		reinterpret_cast<char const *>(Instance.MultiMission.Items[Instance.Config.ScenarioIndex]->Description));
+	std::fprintf(file, "Handle = %s\n", Handle); // 0x83F348; +0x148
+	for (int i = 0; i < MPlayerCount; ++i) { // +0x314
+		NodeNameType const * const node = NodeNameType::Array.Items[i]; // 0xA8DA78
+		std::fprintf(file, "Player Addr[%d] = ", i); // 0x83F334
+		Dump_Address(file, *reinterpret_cast<IPXAddressClass const *>(node->Address)); // +0x28
+		std::fprintf(file, "\n"); // 0x83F328
+	}
+	std::fprintf(file, "\n");
+	std::fprintf(file, "Address = "); // 0x83F31C
+	Dump_Address(file, Instance.RouterAddress); // 0xA8BB1C
+	std::fprintf(file, "\n\n"); // 0x83F318
+	// MaxAhead is the session's +0x318, Game::Network::MaxAhead here.
+	std::fprintf(file, "MaxAhead = %d\n", Game::Network::MaxAhead); // 0x83F308
+	std::fprintf(file, "LoadGame = %d\n", LoadGame);     // +0x680
+	std::fprintf(file, "PrefColor = %d\n", Color);       // +0x17C
+	std::fprintf(file, "ColorIdx = %d\n", PlayerColor);  // +0x15C
+	std::fprintf(file, "House = %d\n", idxSide);         // +0x174
+	std::fprintf(file, "NumPlayers = %d\n", MPlayerCount); // +0x314
+	std::fprintf(file, "Options.Bases = %d\n", static_cast<int>(static_cast<unsigned char>(Config.Bases))); // +0x20
+	std::fprintf(file, "Options.Credits = %d\n", Config.Money); // +0x24
+	std::fprintf(file, "Options.BridgeDestruction = %d\n", static_cast<int>(static_cast<unsigned char>(Config.BridgeDestruction))); // +0x28
+	std::fprintf(file, "Options.Goodies = %d\n", static_cast<int>(static_cast<unsigned char>(Config.Crates))); // +0x29
+	std::fprintf(file, "Options.Ghosts = %d\n", static_cast<int>(static_cast<unsigned char>(Config.unknown_1D))); // +0x35
+	std::fprintf(file, "Options.UnitCount = %d\n", Config.UnitCount);   // +0x38
+	std::fprintf(file, "Options.AIPlayers = %d\n", Config.AIPlayers);   // +0x3C
+	std::fprintf(file, "Options.AIDifficulty = %d\n", Config.AIDifficulty); // +0x40
+	std::fprintf(file, "ObiWan = %d\n", MultiplayerObserver); // +0x300
+	if (Instance.GameMode == 3) { // 0xA8B238
+		std::fprintf(file, "Type = IPX\n");
+		return true;
+	}
+	if (Instance.GameMode == 4) {
+		std::fprintf(file, "Type = INTERNET\n");
+		return true;
+	}
+	std::fprintf(file, "Type = !!Unknown!!\n");
+	return true;
+}
 
 // gamemd 0x698F90 SessionOptionsClass::Write(INIClass *, char const *) const (?)
 void SessionOptionsClass::Write(INIClass * ini, char const * section) const

@@ -57,4 +57,19 @@ bool Test_Display_Mode(int width, int height);
 // not checked. Named by behavior.
 std::intptr_t Mode_Confirm_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
+// (?) The warning dialog before a mode is tried (template 0xD9 with its
+// own procedure): Mode_Confirm_Dialog_Proc's code with the text
+// "TXT_ABOUT_TO_TRY_MODE" (line 0xA2 of MainOpt.cpp) in the static
+// 0x5DB at the start; 0x5C1 answers 1, 0x6CA answers 2. The answer
+// pointer is not checked. No caller in the executable reaches the pair.
+// Named by behavior.
+std::intptr_t Try_Mode_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) Runs that dialog: its answer (-1 first) through DWL_USER, the dialog
+// focused, and while the answer is negative and UI::Updated is false the
+// frame refreshed (Refresh_Dialog_Frame(false)); the dialog ended. True
+// for an answer of 1 (false when the dialog cannot be made). No caller in
+// the executable. Named by behavior.
+bool Ask_Try_Mode();
+
 } // namespace Game

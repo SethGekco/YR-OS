@@ -47,6 +47,12 @@ public:
 	// read. Named by behavior (YRpp: the destructor).
 	virtual bool vt_entry_00(int message, int unused);
 
+	// (?) The progress surface (when there is one) copied whole onto
+	// `target` (CopyFromWhole, false, true): what vt_entry_00 does for
+	// DSurface::Hidden. `target` is not checked. No caller in the
+	// executable. Named by behavior.
+	void CopyTo(Surface * target);
+
 	// (?) The rectangles for the screen (RenderWidth, RenderHeight), the
 	// frame 640 by 480 at a width of 640, else 800 by 600. In a campaign
 	// (SessionClass::GameMode 0) the frame is centred with its three bands

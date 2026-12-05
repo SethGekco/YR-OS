@@ -1,4 +1,6 @@
 #include "locomotion/shiplocomotionclass.h"
+#include "graphics/matrix3dmath.h"
+#include "graphics/matrix3d.h"
 
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
@@ -473,4 +475,104 @@ bool ShipLocomotionClass::Give_Up_Move()
 Matrix3D ShipLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 {
 	return Sloped_Draw_Matrix(key, CurrentRamp, PreviousRamp, SlopeTimer, SlopeRate); // +0x1C, +0x20, +0x24, +0x30
+}
+
+// gamemd 0x69F0C0 ShipLocomotionClass::Slope_Matrix() const (?)
+Matrix3D ShipLocomotionClass::Slope_Matrix() const
+{
+	Matrix3D matrix;
+	Matrix3D_MakeIdentity(&matrix); // 0x5AE860
+	// The progress in line twice; fcomp against 1.0 (0x7E1718), C0 for
+	// below or unordered.
+	if (SlopeRate != 0 && !(Slope_Progress() >= 1.0)) { // +0x30
+		Matrix3D blend;
+		BlendVoxelRampMatrix(&blend, PreviousRamp, CurrentRamp, Slope_Progress()); // 0x755A40; +0x20, +0x1C
+		matrix = blend;
+	} else if (CurrentRamp != 0) { // +0x1C
+		Matrix3D ramp;
+		CopyVoxelRampMatrix(&ramp, CurrentRamp); // 0x7559B0
+		matrix = ramp;
+	}
+	return matrix;
+}
+
+// gamemd 0x69F1B0 ShipLocomotionClass::Slope_Progress() const (?)
+double ShipLocomotionClass::Slope_Progress() const
+{
+	if (SlopeRate == 0) { // +0x30
+		return 1.0; // 0x7E1718
+	}
+	// The frames left as CDTimerClass counts them (inlined).
+	int left = SlopeTimer.TimeLeft; // +0x2C
+	if (SlopeTimer.StartTime != -1) { // +0x24
+		int const elapsed = Unsorted::CurrentFrame - SlopeTimer.StartTime;
+		left = elapsed < left ? left - elapsed : 0;
+	}
+	return FPU::Chop_Divide(static_cast<double>(SlopeRate - left), static_cast<double>(SlopeRate)); // fild / fidiv
+}
+
+// gamemd 0x69F210 ShipLocomotionClass::Start_Slope(int) (?)
+void ShipLocomotionClass::Start_Slope(int ramp)
+{
+	if (ramp == CurrentRamp) { // +0x1C
+		return;
+	}
+	PreviousRamp = CurrentRamp; // +0x20
+	CurrentRamp = ramp;
+	SlopeTimer.StartTime = Unsorted::CurrentFrame; // +0x24
+	SlopeTimer.TimeLeft = 3;                       // +0x2C
+	SlopeRate = 3;                                 // +0x30
+}
+
+// gamemd 0x69F5E0 ShipLocomotionClass::Is_Upright() const (?)
+bool ShipLocomotionClass::Is_Upright() const
+{
+	TechnoClass const * const techno = static_cast<TechnoClass const *>(LinkedTo); // +0x0C
+	// Each angle as a float against the double 0.005 (0x7E44E8): fcomp's
+	// C0, set for below or unordered.
+	return Slope_Progress() == 1.0
+		&& !(std::fabs(static_cast<double>(techno->AngleRotatedSideways)) >= 0.005) // +0x328
+		&& !(std::fabs(static_cast<double>(techno->AngleRotatedForwards)) >= 0.005); // +0x32C
+}
+
+// gamemd 0x6A0470 ShipLocomotionClass::Clear_Head_To() (?)
+bool ShipLocomotionClass::Clear_Head_To()
+{
+	if (Same(HeadToCoord, ZeroCoord)) { // +0x40; 0xB077F8
+		return false;
+	}
+	HeadToCoord = ZeroCoord;
+	IsDriving = false; // +0x63
+	return true;
+}
+
+// gamemd 0x6A04C0 ShipLocomotionClass::Set_Head_To(CoordStruct const &) (?)
+bool ShipLocomotionClass::Set_Head_To(CoordStruct const & coord)
+{
+	if (!Same(HeadToCoord, ZeroCoord)) { // +0x40
+		HeadToCoord = ZeroCoord;
+		IsDriving = false; // +0x63
+	}
+	if (Same(coord, ZeroCoord)) {
+		return false;
+	}
+	HeadToCoord = coord;
+	IsDriving = true;
+	ObjectClass * const object = LinkedTo; // +0x0C
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coord.X, coord.Y}); // 0x565730
+	if (cell->CollectCrate(static_cast<FootClass *>(object)) && !object->InLimbo) { // 0x481A00; +0x81
+		Mark_Track_Occupation(coord, MarkType::Down); // 0x6A01A0
+		return true;
+	}
+	if (object->IsAlive) { // +0x90
+		HeadToCoord = ZeroCoord;
+		IsDriving = false;
+	}
+	return false;
+}
+
+// gamemd 0x6A3E30 ShipLocomotionClass::Make_Traversable(CellStruct) const (?)
+bool ShipLocomotionClass::Make_Traversable(CellStruct cell) const
+{
+	return MapClass::Instance.MakeTraversable(LinkedTo, cell); // 0x87F7E8, 0x578AD0; +0x0C
 }

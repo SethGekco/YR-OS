@@ -77,3 +77,10 @@ constexpr int LCW_Worst_Size(int length)
 // for a relative copy) stops the decoder there, answering the bytes
 // written so far, and the fill's stores outside the room are dropped.
 int LCW_Uncomp(void const * source, int sourceLength, void * dest, int room);
+
+// (?) A second copy of LCW_Uncomp's code (0x552640, beside LCWStraw's
+// functions), a __cdecl taking only the source and the destination; no
+// caller in the executable. It decodes exactly as LCW_Uncomp, with the
+// same change: `sourceLength` and `room` bound what the executable trusts.
+// Named by behavior.
+int LCW_Uncomp_Cdecl(void const * source, int sourceLength, void * dest, int room);

@@ -204,3 +204,32 @@ bool SliderClass::Step(bool minus)
 	}
 	return SetValue(CurrentValue + 1);
 }
+
+// gamemd 0x4B56E0 SliderClass::operator=(SliderClass &)
+SliderClass & SliderClass::operator=(SliderClass & other)
+{
+	LinkClass::operator=(other); // 0x556600
+	X = other.X;                       // +0x0C
+	Y = other.Y;                       // +0x10
+	Width = other.Width;               // +0x14
+	Height = other.Height;             // +0x18
+	NeedsRedraw = other.NeedsRedraw;   // +0x1C
+	IsSticky = other.IsSticky;         // +0x1D
+	Disabled = other.Disabled;         // +0x1E
+	Flags = other.Flags;               // +0x20
+	ID = other.ID;                     // +0x24
+	SendTo = other.SendTo;             // +0x28
+	IsColorized = other.IsColorized;   // +0x2C
+	HasThumb = other.HasThumb;         // +0x2D
+	IsHorizontal = other.IsHorizontal; // +0x2E
+	MaxValue = other.MaxValue;         // +0x30
+	CurrentValue = other.CurrentValue; // +0x34
+	ClickDiff = other.ClickDiff;       // +0x38
+	PlusGadget = other.PlusGadget;     // +0x3C
+	MinusGadget = other.MinusGadget;   // +0x40
+	BelongToList = other.BelongToList; // +0x44
+	Thumb = other.Thumb;               // +0x48
+	ThumbSize = other.ThumbSize;       // +0x4C
+	ThumbStart = other.ThumbStart;     // +0x50
+	return *this;
+}

@@ -305,3 +305,83 @@ void LogicClass::Update()
 // runtime/vectorclass.h again.
 // gamemd 0x55BB40 VectorClass<TeamClass *>::VectorClass(int, TeamClass * *)
 template VectorClass<TeamClass *>::VectorClass(int, TeamClass * *);
+
+#include "aircraft/aircraftclass.h"
+#include "building/buildingclass.h"
+#include "buildinglight/buildinglightclass.h"
+#include "bullet/bulletclass.h"
+#include "foot/footclass.h"
+#include "infantry/infantryclass.h"
+#include "locomotion/locomotionclass.h"
+#include "particle/particlesystemclass.h"
+#include "terrain/terrainclass.h"
+#include "unit/unitclass.h"
+#include "voxelanim/voxelanimclass.h"
+#include "wave/waveclass.h"
+
+// gamemd 0x55B720 LogicClass::UpdateRegrowthAndLocomotors() (?)
+void LogicClass::UpdateRegrowthAndLocomotors()
+{
+	RulesClass const * rules = RulesClass::Instance; // 0x8871E0
+	if (rules->ShroudGrow && Is_Nonzero(rules->ShroudRate)) { // +0x17F0, +0x1640
+		CDTimerClass & timer = ScenarioClass::Instance->ShroudRegrowTimer; // +0x1218
+		if (Time_Left(timer) == 0) {
+			// fld, fmul QWORD 900.0 (0x7E27F8), _ftol (0x7C5F00).
+			Restart(timer, FPU::Ftol(FPU::Chop_Multiply(rules->ShroudRate, 900.0)));
+			DisplayClass::Instance.GrowShroud(); // 0x4ACAC0
+		}
+	}
+	rules = RulesClass::Instance;
+	if ((ScenarioClass::Instance->SpecialFlags & 0x1000) != 0 && Is_Nonzero(rules->FogRate)) { // FogOfWar; +0x1648
+		CDTimerClass & timer = ScenarioClass::Instance->FogTimer; // +0x1224
+		if (Time_Left(timer) == 0) {
+			Restart(timer, FPU::Ftol(FPU::Chop_Multiply(rules->FogRate, 900.0)));
+			DisplayClass::Instance.GrowFog(); // 0x4ACBC0
+		}
+	}
+	for (int index = 0; index < Count; ++index) { // +0x10, read each time round
+		ObjectClass * const object = Items[index]; // +0x04
+		if (object == nullptr || (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) { // +0x14
+			continue;
+		}
+		FootClass * const foot = static_cast<FootClass *>(object);
+		if (foot->Locomotor != nullptr && !foot->IsSinking) { // +0x674, +0x3CD
+			// The _com_ptr_t's own null test (E_POINTER, 0x7DC720) cannot
+			// fire after the test above.
+			foot->Locomotor->Process(); // ILocomotion slot 16
+		}
+	}
+}
+
+namespace {
+
+// One list of UpdateTypeLists: from the last item, Update (slot 23) for
+// each one in the logic (+0x98). The count is read once.
+template <typename T>
+void UpdateInLogic(DynamicVectorClass<T *> & list)
+{
+	for (int index = list.Count - 1; index >= 0; --index) {
+		T * const object = list.Items[index];
+		if (object->IsInLogic) {
+			object->Update();
+		}
+	}
+}
+
+} // namespace
+
+// gamemd 0x55B8F0 LogicClass::UpdateTypeLists() (?)
+void LogicClass::UpdateTypeLists()
+{
+	UpdateInLogic(AnimClass::Array);           // 0xA8E9A8
+	UpdateInLogic(BuildingLightClass::Array);  // 0x8B4190
+	UpdateInLogic(BulletClass::Array);         // 0xA8ED40
+	UpdateInLogic(BuildingClass::Array);       // 0xA8EB40
+	UpdateInLogic(AircraftClass::Array);       // 0xA8E390
+	UpdateInLogic(InfantryClass::Array);       // 0xA83DE8
+	UpdateInLogic(UnitClass::Array);           // 0x8B4108
+	UpdateInLogic(ParticleSystemClass::Array); // 0xA80208
+	UpdateInLogic(TerrainClass::Array);        // 0xA8E988
+	UpdateInLogic(VoxelAnimClass::Array);      // 0x887388
+	UpdateInLogic(WaveClass::Array);           // 0xA8EC38
+}

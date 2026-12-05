@@ -321,3 +321,43 @@ bool Game::Test_Display_Mode(int width, int height)
 	return true;
 }
 
+
+// gamemd 0x55F980 Game::Try_Mode_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
+std::intptr_t Game::Try_Mode_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return handled;
+	}
+	int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // GetWindowLongA 0x7E1474
+	if (message == 0x111) { // WM_COMMAND
+		unsigned const id = wParam & 0xFFFF;
+		if (id == 0x5C1) {
+			*answer = 1;
+		} else if (id == 0x6CA) {
+			*answer = 2;
+		}
+		return 0;
+	}
+	if (message == 0x497) { // the dialog's start
+		WideChar const * const text = StringTable::LoadString("TXT_ABOUT_TO_TRY_MODE", nullptr, MainOptFile, 0xA2); // 0x82A290; 0x734E60
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x5DB), 0x4B2, 0, reinterpret_cast<std::intptr_t>(text)); // 0x7E14A8, 0x7E14A4
+	}
+	return 0;
+}
+
+// gamemd 0x55FA30 Game::Ask_Try_Mode() (?)
+bool Game::Ask_Try_Mode()
+{
+	int answer = -1; // on the stack
+	void * const dialog = UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xD9)),
+		&Try_Mode_Dialog_Proc, 0); // 0x622650; 0x55F980
+	if (dialog != nullptr) {
+		Platform::Set_Window_Long(dialog, 8, reinterpret_cast<std::intptr_t>(&answer)); // SetWindowLongA 0x7E1470
+		UI::FocusOnWindow(dialog); // 0x622800
+		while (answer < 0 && !UI::Updated()) { // 0x623120
+			Refresh_Dialog_Frame(false); // 0x532100
+		}
+		UI::EndDialog(dialog); // 0x622720
+	}
+	return answer == 1;
+}

@@ -281,6 +281,14 @@ public:
 	// that cannot grow leaves it out). No id is made.
 	void ConstructNoInit();
 
+	// (?) 0x6AF440, YRpp's noinit_t constructor run over an object the
+	// C++ default constructor made (AbstractClass's no-init part,
+	// 0x4101C0): the node vector made new and empty (no storage, a step
+	// of 10; the executable drops the old Items pointer, here the vector
+	// frees it) and the respawn timer started now with nothing left. Not
+	// added to Array; nothing else changes. No caller in the executable.
+	void ConstructLoading();
+
 	// The slaves of `owner`: `slaveCount` nodes, each with a new object of
 	// `slaveType` made for the owner's house (type slot 35), put in limbo
 	// and told who owns it; a node whose object could not be made is kept

@@ -2631,3 +2631,112 @@ void MapClass::MarkBridgeBodies()
 		}
 	}
 }
+
+// Wave 26 (w26a08): helpers no caller in the executable reaches.
+
+#include "object/objectclass.h"
+#include "techno/technoclass.h"
+
+// gamemd 0x56BC80 MapClass::ThreatPosedIndexToCell(CellStruct *, int) (?)
+CellStruct * MapClass::ThreatPosedIndexToCell(CellStruct * result, int index)
+{
+	CellStruct cell;
+	cell.X = static_cast<short>((index % 130) * 4 - 2);
+	cell.Y = static_cast<short>((index / 130) * 4 - 2); // imul 0x7E07E07F, sar 6: the quotient toward zero
+	*result = cell;
+	return result;
+}
+
+// gamemd 0x56D3A0 MapClass::GetZoneArrayIndex(CellStruct const &) const (?)
+unsigned short MapClass::GetZoneArrayIndex(CellStruct const & cell) const
+{
+	int index = (MapRect.Width + 1 + MapRect.Height) * cell.Y + cell.X; // +0xF8, +0xF4
+	if (index < 0) {
+		return LevelAndPassability[0].ZoneArrayIndex; // +0x68
+	}
+	if (index >= ValidMapCellCount) { // +0x6C
+		index = ValidMapCellCount - 1;
+	}
+	return LevelAndPassability[index].ZoneArrayIndex;
+}
+
+// gamemd 0x56E890 MapClass::FindHouseZone(CellStruct const &, int *, int *) const (?)
+bool MapClass::FindHouseZone(CellStruct const & cell, int * houseType, int * zone) const
+{
+	if (cell.X == 0 && cell.Y == 0) { // 0xABD480
+		return false;
+	}
+	if (!CoordinatesLegal(cell)) { // in line (+0xF4, +0xF8)
+		return false;
+	}
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) { // 0xA80238, read each time round
+		HouseClass * const house = HouseClass::ArrayItems[i]; // 0xA8022C
+		if (house == nullptr || house->Defeated) { // +0x1F5
+			continue;
+		}
+		CoordStruct center;
+		CoordStruct const & where = *house->GetBaseCenterCoords(&center); // 0x50DF30
+		if (where.X == 0 && where.Y == 0 && where.Z == 0) { // the zero coordinates, 0xABDC10
+			continue;
+		}
+		int const found = house->Which_Zone(cell); // 0x4FFD90
+		*zone = found;
+		if (found != -1) {
+			*houseType = house->Type->ArrayIndex; // +0x34, +0xB8
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x56C210 MapClass::NearestObject(CoordStruct const &) const (?)
+ObjectClass * MapClass::NearestObject(CoordStruct const & coords) const
+{
+	// The neighbours (0xABD434 .. 0xABD457). Modelling: the executable
+	// fills them on the first call (guard bit 0 of 0xABDC28) and registers
+	// an exit routine (0x56C500) through atexit; constant here.
+	static CellStruct const Around[9] = {
+		{0, 0}, {-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, 1}, {1, 1}, {1, -1}, {-1, -1},
+	};
+	// The cell under `coords`: each coordinate divided by 256 toward zero.
+	int const x = (coords.X + ((coords.X >> 31) & 0xFF)) >> 8;
+	int const y = (coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8;
+	ObjectClass * best = nullptr;
+	int bestDistance = 0;
+	for (CellStruct const & step : Around) {
+		CellStruct const position{static_cast<short>(step.X + static_cast<short>(x)),
+			static_cast<short>(step.Y + static_cast<short>(y))};
+		if (!CoordinatesLegal(position)) { // in line
+			continue;
+		}
+		CellClass * const cell = GetCellAt(position); // in line: InvalidCell (its MapCoords set) when missing
+		for (ObjectClass * object = cell->FirstObject; object != nullptr; object = object->NextObject) { // +0xE4, +0x30
+			if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) { // +0x14
+				TechnoClass const * const techno = static_cast<TechnoClass const *>(object);
+				if (!techno->IsOwnedByCurrentPlayer && techno->CloakState == 2) { // +0x41A, +0x220
+					continue;
+				}
+			}
+			int distance;
+			if (object->WhatAmI() == AbstractType::Building) { // slot 11: 6
+				CoordStruct const middle{position.X * 256 + 128, position.Y * 256 + 128, 0};
+				distance = Math::Length(coords - middle); // 0x437160, 0x41C380
+				if (distance > 0xB5) {
+					continue;
+				}
+			} else {
+				CoordStruct place;
+				CoordStruct const & at = *object->GetCoords(&place); // slot 18
+				distance = Math::Length(Vector3D<int>(coords.X - at.X, coords.Y - at.Y, coords.Z - at.Z)); // 0x41C230, 0x41C380
+			}
+			if (distance >= 0 && (best == nullptr || distance < bestDistance)) {
+				best = object;
+				bestDistance = distance;
+			}
+		}
+	}
+	if (best != nullptr && bestDistance > 0xB5) {
+		best = nullptr;
+	}
+	return best;
+}

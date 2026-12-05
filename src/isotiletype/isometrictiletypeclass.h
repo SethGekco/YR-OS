@@ -482,6 +482,53 @@ public:
 	// 0 to 12.) Named by behavior.
 	unsigned short const * GetCellColors(int subTile, int level);
 
+	// (?) One pixel value of CellColors: entry `subTile`, brightness step
+	// `level`, the second colour with `second` (word 2 * level + second
+	// of the block). Unlike GetCellColors the file is not read first, and
+	// nothing is checked (FIX IsoTileCellColorBound: 0 for an entry
+	// outside the list, a null block or a level outside 0 to 12). No
+	// caller in the executable. Named by behavior.
+	unsigned short GetCellColor(int subTile, int level, bool second);
+
+	// (?) Draws cell `subTile` (taken modulo the file's cell count) into
+	// the 8-bit block `*pixels` of `width` by `height` bytes: the block
+	// cleared first; the cell's diamond copied through the 60 by 30 mask
+	// (CellMask, walked straight on for the file's cell width times its
+	// height, one source pixel per mask byte that is not a space), below
+	// the rise of its extra picture (Y - ExtraY rows) when it has one;
+	// then the extra picture's non-zero pixels from row 0, ExtraX - X
+	// across. True without a tile file (the block cleared); false for a
+	// cell the tile lacks, a cell wider or taller (with the rise) than the
+	// block, or as soon as a write would reach the block's end (what is
+	// written stays). The second size check asks slot 39 again. A file
+	// cell larger than the mask reads on past it (FIX IsoTileMaskBound:
+	// bytes past the mask count as spaces). No caller in the executable.
+	// Named by behavior.
+	bool DrawCellToBuffer(int subTile, unsigned char * const * pixels, int width, int height);
+
+	// (?) How far the cell's extra picture rises above its diamond:
+	// ExtraY - Y (not positive for a rise) when the file has the cell and
+	// the cell has an extra picture, else 0. A negative index is not
+	// checked (garbage in the original). No caller in the executable.
+	// Named by behavior.
+	int GetExtraRise(int subTile);
+
+	// (?) The pixel offset of cell (x, y) of a tile from its first cell:
+	// x * 60 / 2 - y * 60 / 2 across, x * 30 / 2 + y * 30 / 2 down (each
+	// half divided toward zero; a __fastcall writing *px and *py in that
+	// order, so with px == py the second sum adds to the first). No
+	// caller in the executable. Named by behavior.
+	static void CellToPixel(int x, int y, int * px, int * py);
+
+	// (?) ShadowShape and the four SlopeDepthShapes made null, nothing
+	// freed. No caller in the executable. Named by behavior.
+	static void ForgetTheaterShapes();
+
+	// The 60 by 30 diamond of a cell picture (0x828924): '\xDB' inside,
+	// spaces outside, the last row empty; 1,800 bytes and the string's
+	// end.
+	static char const CellMask[1801];
+
 	// (?) What the tile file says about cell `subTile` of the tile (the
 	// index is taken modulo the tile's cell count; a file without cells
 	// divides by zero, as the original does). Without a file, or where the

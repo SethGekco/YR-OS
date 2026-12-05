@@ -111,6 +111,128 @@ int MapClass::Write_IsoMapPack5(Pipe * sink) const
 	// The pipe's destructor (0x55C310) runs here.
 }
 
+namespace {
+
+// Whether Write_IsoMapPack2 to 5 write the cell at index `i` of the vector:
+// not index 0 nor null, inside the diamond, not at 0,0 nor InvalidCell,
+// with a tile or a Level above 0 (signed).
+bool WrittenInList(MapClass const & map, int i, CellClass const * cell)
+{
+	if (i == 0 || cell == nullptr) {
+		return false;
+	}
+	CellStruct const position = cell->MapCoords; // +0x24
+	if (!map.CoordinatesLegal(position)) { // in line (+0xF4, +0xF8)
+		return false;
+	}
+	if (IsEndMark(position) || cell == &MapClass::InvalidCell) { // 0xABD480, 0xABDC50
+		return false;
+	}
+	return !(cell->IsoTileTypeIndex == 0xFFFF && cell->Level <= 0); // +0x38, +0x11B
+}
+
+} // namespace
+
+// gamemd 0x56AE40 MapClass::Write_IsoMapPack(Pipe * sink) (?)
+// gamemd 0x56AE60 MapClass::Write_IsoMapPack(Pipe * sink) (no function starts there: part of 0x56AE40)
+int MapClass::Write_IsoMapPack(Pipe * sink) const
+{
+	LCWPipe pack(0, 0x2000);  // 0x551FF0
+	pack.Pipe::Put_To(sink);  // 0x631CC0, a direct call
+	int total = 0;
+	// Three passes over the whole vector, null cells as InvalidCell.
+	for (int i = 0; i < CellCapacity; ++i) { // +0x140, read each time round
+		CellClass const * const cell = CellItems[i] != nullptr ? CellItems[i] : &InvalidCell; // +0x13C; 0xABDC50
+		total += pack.LCWPipe::Put(&cell->IsoTileTypeIndex, 2); // +0x38 (0xABDC88); 0x5520A0
+	}
+	for (int i = 0; i < CellCapacity; ++i) {
+		CellClass const * const cell = CellItems[i] != nullptr ? CellItems[i] : &InvalidCell;
+		total += pack.LCWPipe::Put(&cell->SubTileIndex, 1); // +0x11A (0xABDD6A)
+	}
+	for (int i = 0; i < CellCapacity; ++i) {
+		CellClass const * const cell = CellItems[i] != nullptr ? CellItems[i] : &InvalidCell;
+		total += pack.LCWPipe::Put(&cell->Level, 1); // +0x11B (0xABDD6B)
+	}
+	return total;
+	// The pipe's destructor (0x552060) runs here. Quirk kept: it does not
+	// flush, so what is short of a full block is lost (the game's vector
+	// of 0x40000 cells makes whole blocks).
+}
+
+// gamemd 0x56AF40 MapClass::Write_IsoMapPack2(Pipe * sink) (?)
+int MapClass::Write_IsoMapPack2(Pipe * sink) const
+{
+	LCWPipe pack(0, 0x2000); // 0x551FF0
+	pack.Pipe::Put_To(sink); // 0x631CC0
+	int total = 0;
+	for (int i = 0; i < CellCapacity; ++i) { // +0x140
+		CellClass * const cell = CellItems[i]; // +0x13C
+		if (!WrittenInList(*this, i, cell)) {
+			continue;
+		}
+		CellStruct entry = cell->MapCoords;
+		int const a = pack.LCWPipe::Put(&entry, 4); // 0x5520A0, direct calls
+		int const b = pack.LCWPipe::Put(&cell->IsoTileTypeIndex, 4);
+		int const c = pack.LCWPipe::Put(&cell->SubTileIndex, 1); // +0x11A
+		int const d = pack.LCWPipe::Put(&cell->Level, 1);        // +0x11B
+		total += a + b + c + d;
+	}
+	CellStruct end{}; // 0xABD480
+	total += pack.LCWPipe::Put(&end, 4);
+	// Quirk kept: the end mark is written 100 times more.
+	for (int left = 100; left != 0; --left) {
+		total += pack.LCWPipe::Put(&end, 4);
+	}
+	pack.Flush(); // through the vtable (slot 1); its answer dropped
+	return total;
+	// The pipe's destructor (0x552060) runs here.
+}
+
+// gamemd 0x56B0F0 MapClass::Write_IsoMapPack3(Pipe * sink) (?)
+int MapClass::Write_IsoMapPack3(Pipe * sink) const
+{
+	int total = 0;
+	for (int i = 0; i < CellCapacity; ++i) { // +0x140
+		CellClass * const cell = CellItems[i]; // +0x13C
+		if (!WrittenInList(*this, i, cell)) {
+			continue;
+		}
+		CellStruct entry = cell->MapCoords;
+		int const a = sink->Put(&entry, 4); // slot 4
+		int const b = sink->Put(&cell->IsoTileTypeIndex, 4);
+		int const c = sink->Put(&cell->SubTileIndex, 1);
+		int const d = sink->Put(&cell->Level, 1);
+		total += a + b + c + d;
+	}
+	CellStruct end{}; // 0xABD480
+	return sink->Put(&end, 4) + total;
+}
+
+// gamemd 0x56B250 MapClass::Write_IsoMapPack4(Pipe * sink) (?)
+int MapClass::Write_IsoMapPack4(Pipe * sink) const
+{
+	LZOPipe pack(0, 0x2000); // 0x55C2B0
+	pack.Pipe::Put_To(sink); // 0x631CC0
+	int total = 0;
+	for (int i = 0; i < CellCapacity; ++i) { // +0x140
+		CellClass * const cell = CellItems[i]; // +0x13C
+		if (!WrittenInList(*this, i, cell)) {
+			continue;
+		}
+		CellStruct entry = cell->MapCoords;
+		int const a = pack.LZOPipe::Put(&entry, 4); // 0x55C350, direct calls
+		int const b = pack.LZOPipe::Put(&cell->IsoTileTypeIndex, 4);
+		int const c = pack.LZOPipe::Put(&cell->SubTileIndex, 1);
+		int const d = pack.LZOPipe::Put(&cell->Level, 1);
+		total += a + b + c + d;
+	}
+	CellStruct end{}; // 0xABD480
+	int const ended = pack.LZOPipe::Put(&end, 4);
+	int const flushed = pack.Flush(); // through the vtable (slot 1)
+	return flushed + total + ended;
+	// The pipe's destructor (0x55C310) runs here.
+}
+
 // gamemd 0x56B5A0 MapClass::Read_IsoMapPack(Straw * source) (?)
 bool MapClass::Read_IsoMapPack(Straw * source)
 {

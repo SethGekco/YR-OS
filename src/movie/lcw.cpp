@@ -295,8 +295,12 @@ int LCW_Comp(void const * source, void * dest, int length)
 	return static_cast<int>(o);
 }
 
-// gamemd 0x551C60 LCW_Uncomp(void const *, void *, unsigned long) (?)
-int LCW_Uncomp(void const * source, int sourceLength, void * dest, int room)
+namespace {
+
+// The body of both copies of the game's decoder (0x551C60, a __fastcall
+// with a third argument it never reads, and 0x552640, a __cdecl of two):
+// their code is the same instruction for instruction.
+int UncompBody(void const * source, int sourceLength, void * dest, int room)
 {
 	unsigned char const * const in = static_cast<unsigned char const *>(source);
 	unsigned char * const out = static_cast<unsigned char *>(dest);
@@ -399,4 +403,18 @@ int LCW_Uncomp(void const * source, int sourceLength, void * dest, int room)
 		}
 	}
 	return static_cast<int>(pos);
+}
+
+} // namespace
+
+// gamemd 0x551C60 LCW_Uncomp(void const *, void *, unsigned long) (?)
+int LCW_Uncomp(void const * source, int sourceLength, void * dest, int room)
+{
+	return UncompBody(source, sourceLength, dest, room);
+}
+
+// gamemd 0x552640 LCW_Uncomp_Cdecl(void const *, void *) (?)
+int LCW_Uncomp_Cdecl(void const * source, int sourceLength, void * dest, int room)
+{
+	return UncompBody(source, sourceLength, dest, room);
 }

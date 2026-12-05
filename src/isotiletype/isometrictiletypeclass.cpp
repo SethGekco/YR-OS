@@ -673,3 +673,201 @@ ObjectClass * IsometricTileTypeClass::CreateObject(HouseClass * owner)
 	CellStruct const nowhere{InitialValues::g_aa105c, InitialValues::g_aa105e};
 	return GameNew<IsometricTileClass>(ArrayIndex, nowhere);
 }
+
+// Wave 26 (w26a08): the tile file's helpers no caller in the executable
+// reaches.
+
+namespace {
+
+// Row `row` of the cell mask: 28 - 2 * row spaces each side of the
+// diamond above the middle row (14), the mirror below it, row 29 empty.
+constexpr bool CellMaskInside(int row, int column)
+{
+	if (row >= 29) {
+		return false;
+	}
+	int const fromMiddle = row <= 14 ? 14 - row : row - 14;
+	int const margin = 2 * fromMiddle;
+	return column >= margin && column < 60 - margin;
+}
+
+// Whether `at` has reached `end`, compared as the executable's unsigned
+// pointer tests (jb / jae) do.
+bool Reached(unsigned char const * at, unsigned char const * end)
+{
+	return reinterpret_cast<std::uintptr_t>(at) >= reinterpret_cast<std::uintptr_t>(end);
+}
+
+} // namespace
+
+// The mask's bytes as the executable holds them (checked against them by
+// the w26a08 test's counts and rows).
+char const IsometricTileTypeClass::CellMask[1801] = {
+#define W26A08_ROW(r) \
+	CellMaskInside(r, 0) ? '\xDB' : ' ', CellMaskInside(r, 1) ? '\xDB' : ' ', CellMaskInside(r, 2) ? '\xDB' : ' ', \
+	CellMaskInside(r, 3) ? '\xDB' : ' ', CellMaskInside(r, 4) ? '\xDB' : ' ', CellMaskInside(r, 5) ? '\xDB' : ' ', \
+	CellMaskInside(r, 6) ? '\xDB' : ' ', CellMaskInside(r, 7) ? '\xDB' : ' ', CellMaskInside(r, 8) ? '\xDB' : ' ', \
+	CellMaskInside(r, 9) ? '\xDB' : ' ', CellMaskInside(r, 10) ? '\xDB' : ' ', CellMaskInside(r, 11) ? '\xDB' : ' ', \
+	CellMaskInside(r, 12) ? '\xDB' : ' ', CellMaskInside(r, 13) ? '\xDB' : ' ', CellMaskInside(r, 14) ? '\xDB' : ' ', \
+	CellMaskInside(r, 15) ? '\xDB' : ' ', CellMaskInside(r, 16) ? '\xDB' : ' ', CellMaskInside(r, 17) ? '\xDB' : ' ', \
+	CellMaskInside(r, 18) ? '\xDB' : ' ', CellMaskInside(r, 19) ? '\xDB' : ' ', CellMaskInside(r, 20) ? '\xDB' : ' ', \
+	CellMaskInside(r, 21) ? '\xDB' : ' ', CellMaskInside(r, 22) ? '\xDB' : ' ', CellMaskInside(r, 23) ? '\xDB' : ' ', \
+	CellMaskInside(r, 24) ? '\xDB' : ' ', CellMaskInside(r, 25) ? '\xDB' : ' ', CellMaskInside(r, 26) ? '\xDB' : ' ', \
+	CellMaskInside(r, 27) ? '\xDB' : ' ', CellMaskInside(r, 28) ? '\xDB' : ' ', CellMaskInside(r, 29) ? '\xDB' : ' ', \
+	CellMaskInside(r, 30) ? '\xDB' : ' ', CellMaskInside(r, 31) ? '\xDB' : ' ', CellMaskInside(r, 32) ? '\xDB' : ' ', \
+	CellMaskInside(r, 33) ? '\xDB' : ' ', CellMaskInside(r, 34) ? '\xDB' : ' ', CellMaskInside(r, 35) ? '\xDB' : ' ', \
+	CellMaskInside(r, 36) ? '\xDB' : ' ', CellMaskInside(r, 37) ? '\xDB' : ' ', CellMaskInside(r, 38) ? '\xDB' : ' ', \
+	CellMaskInside(r, 39) ? '\xDB' : ' ', CellMaskInside(r, 40) ? '\xDB' : ' ', CellMaskInside(r, 41) ? '\xDB' : ' ', \
+	CellMaskInside(r, 42) ? '\xDB' : ' ', CellMaskInside(r, 43) ? '\xDB' : ' ', CellMaskInside(r, 44) ? '\xDB' : ' ', \
+	CellMaskInside(r, 45) ? '\xDB' : ' ', CellMaskInside(r, 46) ? '\xDB' : ' ', CellMaskInside(r, 47) ? '\xDB' : ' ', \
+	CellMaskInside(r, 48) ? '\xDB' : ' ', CellMaskInside(r, 49) ? '\xDB' : ' ', CellMaskInside(r, 50) ? '\xDB' : ' ', \
+	CellMaskInside(r, 51) ? '\xDB' : ' ', CellMaskInside(r, 52) ? '\xDB' : ' ', CellMaskInside(r, 53) ? '\xDB' : ' ', \
+	CellMaskInside(r, 54) ? '\xDB' : ' ', CellMaskInside(r, 55) ? '\xDB' : ' ', CellMaskInside(r, 56) ? '\xDB' : ' ', \
+	CellMaskInside(r, 57) ? '\xDB' : ' ', CellMaskInside(r, 58) ? '\xDB' : ' ', CellMaskInside(r, 59) ? '\xDB' : ' '
+	W26A08_ROW(0), W26A08_ROW(1), W26A08_ROW(2), W26A08_ROW(3), W26A08_ROW(4), W26A08_ROW(5),
+	W26A08_ROW(6), W26A08_ROW(7), W26A08_ROW(8), W26A08_ROW(9), W26A08_ROW(10), W26A08_ROW(11),
+	W26A08_ROW(12), W26A08_ROW(13), W26A08_ROW(14), W26A08_ROW(15), W26A08_ROW(16), W26A08_ROW(17),
+	W26A08_ROW(18), W26A08_ROW(19), W26A08_ROW(20), W26A08_ROW(21), W26A08_ROW(22), W26A08_ROW(23),
+	W26A08_ROW(24), W26A08_ROW(25), W26A08_ROW(26), W26A08_ROW(27), W26A08_ROW(28), W26A08_ROW(29),
+	'\0'
+#undef W26A08_ROW
+};
+
+// gamemd 0x549830 IsometricTileTypeClass::DrawCellToBuffer(int, unsigned char * const *, int, int) (?)
+bool IsometricTileTypeClass::DrawCellToBuffer(int subTile, unsigned char * const * pixels, int width, int height)
+{
+	unsigned const size = static_cast<unsigned>(width * height);
+	std::memset(*pixels, 0, size); // rep stosd, rep stosb
+	IsoTileFile const * const file = GetTileFile(); // slot 39
+	if (file == nullptr) {
+		return true;
+	}
+	int const index = subTile % (file->CellsDown * file->CellsAcross); // idiv: no cells is a fault
+	IsoTileCellImage const * const cell = file->Cell(index);
+	if (cell == nullptr) {
+		return false;
+	}
+	// The cell's size, asked through slot 39 once more.
+	int cellWidth = 0;
+	int cellHeight = 0;
+	if (IsoTileFile const * const again = GetTileFile()) {
+		cellWidth = again->CellWidth;   // +0x08
+		cellHeight = again->CellHeight; // +0x0C
+		IsoTileCellImage const * const same = again->Cell(index % (again->CellsDown * again->CellsAcross));
+		if (same != nullptr && (same->Flags & 1) != 0) {
+			cellHeight += same->Y - same->ExtraY;
+		}
+	}
+	if (cellWidth > width || cellHeight > height) {
+		return false;
+	}
+	unsigned char * at = *pixels;
+	unsigned char * const end = at + size;
+	if ((cell->Flags & 1) != 0) { // +0x24
+		at += (cell->Y - cell->ExtraY) * width;
+		if (Reached(at, end)) {
+			return false;
+		}
+	}
+	// The diamond: the mask walked straight on, row after row.
+	unsigned char const * source = reinterpret_cast<unsigned char const *>(cell) + sizeof(IsoTileCellImage); // +0x34
+	char const * mask = CellMask; // 0x828924
+	for (int row = 0; row < file->CellHeight; ++row) {
+		for (int column = 0; column < file->CellWidth; ++column) {
+			char inside;
+			if constexpr (Fixes::Enabled) {
+				// FIX IsoTileMaskBound: the executable reads on past the
+				// mask's 1,801 bytes for a cell larger than 60 by 30 (the
+				// RTTI names behind it); this counts such bytes as spaces.
+				inside = mask < CellMask + sizeof(CellMask) ? *mask : ' ';
+			} else {
+				inside = *mask;
+			}
+			++mask;
+			if (inside != ' ') {
+				*at = *source++;
+			}
+			++at;
+			if (Reached(at, end)) {
+				return false;
+			}
+		}
+		at += width - file->CellWidth;
+		if (Reached(at, end)) {
+			return false;
+		}
+	}
+	if ((cell->Flags & 1) != 0) {
+		// The extra picture from the block's first row.
+		at = *pixels + (cell->ExtraX - cell->X); // +0x14, +0x00
+		if (Reached(at, end)) {
+			return false;
+		}
+		unsigned char const * extra = reinterpret_cast<unsigned char const *>(cell) + cell->ExtraOffset; // +0x08
+		for (int row = 0; row < cell->ExtraHeight; ++row) {      // +0x20
+			for (int column = 0; column < cell->ExtraWidth; ++column) { // +0x1C
+				if (*extra != 0) {
+					*at = *extra;
+				}
+				++at;
+				++extra;
+				if (Reached(at, end)) {
+					return false;
+				}
+			}
+			at += width - cell->ExtraWidth;
+			if (Reached(at, end)) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x549A00 IsometricTileTypeClass::CellToPixel(int, int, int *, int *) (?)
+void IsometricTileTypeClass::CellToPixel(int x, int y, int * px, int * py)
+{
+	*px = (x * 60) / 2;
+	*py = (x * 30) / 2;
+	*px = *px + (y * -60) / 2; // read back after both stores
+	*py = *py + (y * 30) / 2;
+}
+
+// gamemd 0x549A60 IsometricTileTypeClass::GetExtraRise(int) (?)
+int IsometricTileTypeClass::GetExtraRise(int subTile)
+{
+	IsoTileFile const * const file = GetTileFile(); // slot 39
+	if (file == nullptr || subTile >= file->CellsDown * file->CellsAcross) {
+		return 0;
+	}
+	IsoTileCellImage const * const cell = file->Cell(subTile);
+	if (cell == nullptr || (cell->Flags & 1) == 0) {
+		return 0;
+	}
+	return cell->ExtraY - cell->Y; // +0x18, +0x04
+}
+
+// gamemd 0x549B30 IsometricTileTypeClass::ForgetTheaterShapes() (?)
+void IsometricTileTypeClass::ForgetTheaterShapes()
+{
+	ShadowShape = nullptr; // 0xABC554
+	for (SHPStruct *& shape : SlopeDepthShapes) { // 0xAA1060 .. 0xAA106C
+		shape = nullptr;
+	}
+}
+
+// gamemd 0x549E20 IsometricTileTypeClass::GetCellColor(int, int, bool) (?)
+unsigned short IsometricTileTypeClass::GetCellColor(int subTile, int level, bool second)
+{
+	int const word = (second ? 1 : 0) + level * 2;
+	if constexpr (Fixes::Enabled) {
+		// FIX IsoTileCellColorBound: the executable reads
+		// CellColors.Items[subTile][word] unchecked; this answers 0 for an
+		// entry outside the list, a null block or a level outside 0 to 12.
+		if (subTile < 0 || subTile >= CellColors.Count || level < 0 || level > 12
+			|| CellColors.Items[subTile] == nullptr) {
+			return 0;
+		}
+	}
+	return CellColors.Items[subTile][word]; // +0x2A8
+}

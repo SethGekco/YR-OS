@@ -381,6 +381,21 @@ void SlaveManagerClass::ConstructNoInit()
 	Array.AddItem(this); // 0xB0B5F0
 }
 
+// gamemd 0x6AF440 SlaveManagerClass::SlaveManagerClass(noinit_t) (?)
+void SlaveManagerClass::ConstructLoading()
+{
+	// AbstractClass's no-init constructor (0x4101C0) sets the vtables
+	// only. SlaveNodes (+0x38): vtable 0x7F322C, Items (+0x3C) and
+	// Capacity (+0x40) 0, IsInitialized (+0x44) true, IsAllocated (+0x45)
+	// false, Count (+0x48) 0, CapacityIncrement (+0x4C) 10.
+	SlaveNodes.Clear();
+	SlaveNodes.CapacityIncrement = 10;
+	RespawnTimer.StartTime = Unsorted::CurrentFrame; // +0x50; 0xA8ED84
+	RespawnTimer.TimeLeft = 0;                       // +0x58
+	// The four vtable words (0x7F31C8, 0x7F31AC, 0x7F31A4, 0x7F319C) are
+	// the language's part.
+}
+
 // gamemd 0x6AF4A0 SlaveManagerClass::~SlaveManagerClass()
 // gamemd 0x6B1390 SlaveManagerClass::~SlaveManagerClass() (deleting)
 SlaveManagerClass::~SlaveManagerClass()

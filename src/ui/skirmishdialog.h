@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/basicstructures.h"
+
 #include <cstdint>
 
 // (?) The skirmish set-up dialog (the executable's source file
@@ -158,5 +160,24 @@ void Command(void * dialog, int id, void * control, int code);
 // behavior.
 extern int PlayerStartStandIn;
 extern int PlayerTeamStandIn;
+
+// (?) The player combo of computer place `place` (0 to 6 are rows 1 to
+// 7: 0x50B, 0x50E, 0x516, 0x51A, 0x51B, 0x51C, 0x51D), -1 for any other
+// (a __fastcall, 0x6ACB60). No caller in the executable (the dialog has
+// it in line). Named by behavior.
+int Player_Combo_Of(int place);
+
+// (?) Player_Combo_Of turned around: the place of player combo `id`, -1
+// for another id (a __fastcall, 0x6ACBC0). No caller in the executable.
+// Named by behavior.
+int Place_Of_Player_Combo(int id);
+
+// (?) The name of a computer choice's item data `data` (a __fastcall,
+// 0x6ACC20): STT:PlayerNone, STT:PlayerDumbAI, STT:PlayerSmartAI or
+// STT:PlayerGeniusAI for -1, 2, 1 and 0 (StringTable::LoadString with
+// Skirmish.cpp's lines 0x87 .. 0x8D), null for any other. No caller in
+// the executable (the dialog's tooltip has it in line). Named by
+// behavior.
+WideChar const * Computer_Name(int data);
 
 } // namespace SkirmishDialog

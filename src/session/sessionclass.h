@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdio>
+
 struct IStream;
 
 #include "core/basicstructures.h"
@@ -125,6 +127,12 @@ class INIClass;
 // kept in RA2MD.INI.
 struct SessionOptionsClass
 {
+	// The defaults SessionClass's constructor gives its three sets
+	// (0x697050): GameMode 0, ScenIndex 0, GameSpeed 1, Credits 10000,
+	// UnitCount 10, the five flags (ShortGame .. CratesAppear) true and
+	// the eight slots (three integers each) 0.
+	SessionOptionsClass();
+
 	// (?) The options written to `section` of `ini`: GameMode (MPGameMode),
 	// ScenIndex, GameSpeed, Credits, UnitCount (integers), ShortGame,
 	// SuperWeaponsAllowed, BuildOffAlly, MCVRepacks, CratesAppear (yes or
@@ -209,6 +217,21 @@ public:
 	// UDPInterfaceClass::LoopbackAddress), which the constructor sets or
 	// whose own constructors run (MERGE: these members).
 	SessionClass();
+
+	// (?) The session written to `file` as text (fprintf): the scenario
+	// (a bad index, below 0, is reported as "BOGUS scenario index!?!" and
+	// becomes 0), the handle, each player's address of the lobby list
+	// (NodeNameType::Array, the first MPlayerCount of them: four network
+	// bytes, ":", six node bytes, "%02X" each), the router's address
+	// (SessionClass::Instance's, whatever `this` is), then MaxAhead,
+	// LoadGame, PrefColor, ColorIdx, House, NumPlayers, the options
+	// (Bases, Credits, BridgeDestruction, Goodies, Ghosts, UnitCount,
+	// AIPlayers, AIDifficulty), ObiWan and the type (IPX for GameMode 3,
+	// INTERNET for 4, !!Unknown!! otherwise). Quirk kept: the scenario
+	// is the mission's wide description printed with "%s" (its first
+	// character for a plain one). True. No caller in the executable.
+	// Named by behavior.
+	bool Dump(std::FILE * file);
 
 	// The session's teardown: every string in InitStrings is
 	// freed (operator delete) and taken out from the front, then every

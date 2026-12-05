@@ -12,6 +12,7 @@
 class ColorScheme;
 struct IStream;
 class FactoryClass;
+struct SHPStruct;
 class HouseClass;
 class Surface;
 class TechnoClass;
@@ -78,6 +79,60 @@ struct StripClass
 {
 	// (?) Whether the strip lists anything. Named by behavior.
 	bool HasCameos() const;
+
+	// (?) 0x6A8160: DARKEN.SHP taken from the mixes (MixFileClass::
+	// Retrieve) into FileSystem::DARKEN_SHP; `id` is not read
+	// (SidebarClass::One_Time does this four times in line). Named by
+	// behavior.
+	static void One_Time(int id);
+
+	// (?) 0x6A8180: the sidebar image (+0xB8) of superweapon type `index`
+	// (compared unsigned against the count), null out of range. No caller
+	// in the executable. Named by behavior.
+	static SHPStruct * Super_Cameo(unsigned index);
+
+	// (?) 0x6A8860: the pending scroll count (+0x48) moved by `rows`: up
+	// (when `up`) unless TopRowIndex is 0; down unless the rows below are
+	// empty (for the observer when half the visible rows plus TopRowIndex
+	// reach ObserverRowCount, else when twice TopRowIndex plus the visible
+	// rows reach CameoCount). Whether it moved. No caller in the
+	// executable. Named by behavior.
+	bool Scroll_Rows(bool up, int rows);
+
+	// (?) 0x6A8920 (0x6A89B0 is a part of it): Scroll_Rows by one, as
+	// SidebarClass::Scroll has it for a strip, without its redraw. No
+	// caller in the executable. Named by behavior.
+	bool Scroll(bool up);
+
+	// (?) 0x6A89E0: Scroll_Rows by the visible rows (1 for the observer),
+	// the rows below judged as Scroll_Rows does. No caller in the
+	// executable. Named by behavior.
+	bool Scroll_Page(bool up);
+
+	// (?) 0x6A8B10: NeedsRedraw set and a sidebar redraw requested (mode
+	// 0, MapClass slot 14). No caller in the executable. Named by
+	// behavior.
+	void Flag_To_Redraw();
+
+	// (?) 0x6A94F0: the progress shown on cameo `slot`: its factory's
+	// (FactoryClass::GetProgress, 0 without one); while unknown_10 is 1
+	// and that is below the slot's own Progress value, halfway between
+	// the two (toward zero). No caller in the executable. Named by
+	// behavior.
+	int Cameo_Progress(int slot) const;
+
+	// (?) 0x6ABA60: the first cameo of `kind` and `index` among the
+	// CameoCount takes `factory`, the strip flagged (unknown_3D and
+	// NeedsRedraw) and a sidebar redraw requested (mode 0); whether there
+	// was one (SidebarClass::SetCameoFactory does this in line). Named by
+	// behavior.
+	bool Set_Factory(FactoryClass * factory, AbstractType kind, int index);
+
+	// (?) 0x6AC740: the first of all 75 slots (not only the filled ones)
+	// whose ItemIndex is `index` (the kind is not compared) flashes until
+	// `frames` from now (FlashEndFrame). Nothing for none. No caller in
+	// the executable. Named by behavior.
+	void Flash_Cameo(int index, int frames);
 
 	// (?) Puts a cameo of kind `kind` and type index `index` into the
 	// list, before the first slot it sorts before (BuildType::SortsBefore,
@@ -410,6 +465,72 @@ public:
 	// updated and the sidebar background flagged. YRpp says it answers
 	// an int; the register holds nothing meant (void here).
 	void SetTab(int tab);
+
+	// (?) 0x6A6220: unknown_bool_5515 set (`mode` 1), cleared (any other
+	// mode) or flipped (-1); a change requests a sidebar redraw (slot 14,
+	// mode 0) and sets SidebarNeedsRedraw, and when the flag ends clear
+	// the cursor goes back to the default (slot 18, 0, false). The old
+	// flag. No caller in the executable. Named by behavior.
+	bool Toggle_unknown_5515(int mode);
+
+	// (?) 0x6A6290: the same for unknown_bool_5514. No caller in the
+	// executable. Named by behavior.
+	bool Toggle_unknown_5514(int mode);
+
+	// (?) 0x6A67A0: tab `tab` gained cameos (as AddCameo has it in line):
+	// with no tab holding any, a sidebar animation (unknown_B0B478) starts
+	// up (unknown_5398 1, unknown_5394 0); the tab's button enabled (when
+	// it is not); the scroll buttons updated when it is the tab showing.
+	// No caller in the executable. Named by behavior.
+	void Tab_Gained_Cameos(int tab);
+
+	// (?) 0x6A6820: tab `tab` may have lost its cameos: when it still
+	// lists some, only the scroll buttons are updated. Otherwise its
+	// button is disabled (GadgetClass::Disable, unchecked) and the first
+	// tab with cameos is shown instead (SetTab in line without its
+	// equality test, nothing when it is the one showing); with none left
+	// the scroll buttons are updated and a sidebar animation
+	// (unknown_B0B478) runs down from its last frame (unknown_5398 -1,
+	// unknown_5394 its frame count). No caller in the executable. Named by
+	// behavior.
+	void Tab_Lost_Cameos(int tab);
+
+	// (?) 0x6A74A0: the second half of SetTab: `tab` becomes
+	// ActiveTabIndex (unchecked), its button turned on, its strip allowed
+	// to draw and its visible cameo buttons put on the button list (each
+	// unlinked first); CameosChanged set and the scroll buttons updated.
+	// SidebarBackgroundNeedsRedraw is not set. No caller in the
+	// executable. Named by behavior.
+	void Show_Tab(int tab);
+
+	// (?) 0x6A76F0: tab `tab`'s button flashes every 10 frames
+	// (StartFlashing: delay 10, the frames to the next tenth as the first
+	// delay, the flashed shape first when the next tenth is even);
+	// CameosChanged set and a sidebar redraw requested (mode 0). Does not
+	// read the object. No caller in the executable. Named by behavior.
+	static void Flash_Tab(int tab);
+
+	// (?) 0x6A7760: tab `tab`'s button stops flashing (StopFlashing). Does
+	// not read the object. No caller in the executable. Named by behavior.
+	static void Stop_Flash_Tab(int tab);
+
+	// (?) 0x6A8080: `column` times CameoColumnSpacing (a __fastcall). No
+	// caller in the executable. Named by behavior.
+	static int Column_Offset(int column);
+
+	// (?) 0x6A8090: `row` times CameoRowSpacing, plus 1 (a __fastcall). No
+	// caller in the executable. Named by behavior.
+	static int Row_Offset(int row);
+
+	// (?) 0x6ABD10: the first tab whose strip lists cameos, -1 for none.
+	// No caller in the executable (the sidebar has it in line). Named by
+	// behavior.
+	int First_Tab_With_Cameos() const;
+
+	// (?) 0x6AC3E0: VisibleCameoSlots without its doubling: the 50-pixel
+	// rows a strip shows. Does not read the object. No caller in the
+	// executable. Named by behavior.
+	static int Visible_Rows();
 
 	// (?) Enables both scroll buttons when the showing tab lists more
 	// cameos than VisibleCameoSlots() (for the observer: when four times
@@ -1424,6 +1545,15 @@ public:
 	bool Action(unsigned flags, unsigned * key, KeyModifier modifier) override;
 
 	// The 240 buttons.
+	// (?) 0x6AACE0: the strip and the slot the button shows. No caller in
+	// the executable. Named by behavior.
+	void Set_Slot(StripClass * strip, int slot);
+
+	// (?) 0x6ABA20: the mouse is over the button (IsMouseOver) and input
+	// is not locked (Unsorted::UserInputLocked). No caller in the
+	// executable. Named by behavior.
+	bool Is_Hovered() const;
+
 	static SelectClass Buttons[240]; // 0xB07E80
 
 	StripClass * Strip = nullptr; // +0x2C  the strip the button is in

@@ -158,6 +158,25 @@ public:
 	// Result 1. Named by behavior.
 	static void SaveDialogCommand(void * dialog, int id, void * control, unsigned notification);
 
+	// (?) The load and delete dialogs' WM_COMMAND as separate __fastcall
+	// functions of SaveDialogCommand's shape (`dialog` in ECX, `id` in
+	// EDX); their procedures have the same code in line and nothing
+	// calls these. Load: 0x40F clicked, or a double click (LBN_DBLCLK) on
+	// the list 0x525 (`control`) when it has items: Result 0x40F; 0x686,
+	// any notification: 2. Delete: 0x686 clicked: 2; 0x6C8 clicked: 1.
+	// The dialog's value is not checked (FIX LoadCommandNullOptions, FIX
+	// DeleteCommandNullOptions: nothing stored without one). Named by
+	// behavior.
+	static void LoadDialogCommand(void * dialog, int id, void * control, unsigned notification);
+	static void DeleteDialogCommand(void * dialog, int id, void * control, unsigned notification);
+
+	// (?) A file name SAVEnnnn.Extension (nnnn the CRT's rand in four hex
+	// digits, "SAVE%04lX.%3s") that no file has (CCFileClass's Exists),
+	// written to `name`, drawn again as long as one has it. The text is
+	// not bounded (an Extension of any length is written whole). Process
+	// has the same loop in line; nothing calls this. Named by behavior.
+	void MakeNewName(char * name);
+
 	// (?) The file list's qsort comparator: two FileEntryClass pointers,
 	// their LastWriteTime compared (CompareFileTime) and the answer negated,
 	// the newest first. Named by behavior.

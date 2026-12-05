@@ -892,3 +892,61 @@ bool LoadOptionsClass::Process()
 	UI::EndDialog(dialog); // 0x622720
 	return Result == 0x40F;
 }
+
+// gamemd 0x558860 LoadOptionsClass::LoadDialogCommand(HWND, int, HWND, unsigned) (?)
+void LoadOptionsClass::LoadDialogCommand(void * dialog, int id, void * control, unsigned notification)
+{
+	LoadOptionsClass * const self = OptionsOf(dialog); // GetWindowLongA 0x7E1474
+	if constexpr (Fixes::Enabled) {
+		// FIX LoadCommandNullOptions: the executable stores through the
+		// window's value unchecked; this stores nothing without one.
+		if (self == nullptr) {
+			return;
+		}
+	}
+	if (id == 0x40F) {
+		if (notification == 0) {
+			self->Result = 0x40F; // +0x18
+		}
+	} else if (id == 0x525) {
+		if (notification == 2 && Platform::Send_Message(control, 0x18B, 0, 0) > 0) { // LBN_DBLCLK; LB_GETCOUNT
+			self->Result = 0x40F;
+		}
+	} else if (id == 0x686) {
+		self->Result = 2; // any notification
+	}
+}
+
+// gamemd 0x5589F0 LoadOptionsClass::DeleteDialogCommand(HWND, int, HWND, unsigned) (?)
+void LoadOptionsClass::DeleteDialogCommand(void * dialog, int id, void * control, unsigned notification)
+{
+	(void)control;
+	LoadOptionsClass * const self = OptionsOf(dialog);
+	if constexpr (Fixes::Enabled) {
+		// FIX DeleteCommandNullOptions: the executable stores through the
+		// window's value unchecked; this stores nothing without one.
+		if (self == nullptr) {
+			return;
+		}
+	}
+	if (id == 0x686) {
+		if (notification == 0) {
+			self->Result = 2;
+		}
+	} else if (id == 0x6C8 && notification == 0) {
+		self->Result = 1;
+	}
+}
+
+// gamemd 0x5595F0 LoadOptionsClass::MakeNewName(char *) (?)
+void LoadOptionsClass::MakeNewName(char * name)
+{
+	CCFileClass file; // 0x473A80
+	do {
+		char const * const extension = Extension; // +0x08
+		int const draw = CRT_rand();                // 0x7CB4AA
+		std::sprintf(name, "SAVE%04lX.%3s", static_cast<unsigned long>(draw), extension); // 0x829EE8; 0x7C8EF4, unbounded
+		file.CCFileClass::SetFileName(name); // 0x473FC0, a direct call
+	} while (file.CCFileClass::Exists(false)); // 0x473C50
+	// The file's destructors (0x43AE50 on its buffer, 0x431B80) run here.
+}

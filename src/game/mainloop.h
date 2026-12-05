@@ -24,7 +24,7 @@ extern bool InMainLoop; // 0xABCD58
 // (?) InMainLoop. Named by behavior.
 bool IsInMainLoop();
 
-// Not ledger functions: InMainLoop set (0x55CC00) and cleared (0x55CC10).
+// (?) InMainLoop set (0x55CC00) and cleared (0x55CC10). Named by behavior.
 void EnterMainLoop();
 void LeaveMainLoop();
 

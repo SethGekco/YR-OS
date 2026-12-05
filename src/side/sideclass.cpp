@@ -28,6 +28,7 @@ SideClass::SideClass(char const * id) : AbstractTypeClass(id)
 	Array.AddItem(self);
 }
 
+// gamemd 0x6A4610 SideClass::~SideClass()
 // gamemd 0x6A4930 SideClass::~SideClass() (deleting)
 SideClass::~SideClass()
 {

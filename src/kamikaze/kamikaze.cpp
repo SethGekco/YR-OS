@@ -7,14 +7,20 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 
+// The static initializer of Instance (0x54E260) has the constructor
+// inlined and registers the exit routine (0x54E2D0, atexit), which has the
+// destructor inlined: the nodes deleted from the last, the list emptied,
+// given its capacity back and its block freed.
+// gamemd 0x54E260 Kamikaze::Instance initializer (?)
+// gamemd 0x54E2D0 Kamikaze::Instance exit routine (?)
 Kamikaze Kamikaze::Instance;
 
-// The static initializer of Instance, which has the constructor inlined:
-// the timer is started for 100 frames from the current frame and the list
-// is made empty (VectorClass(0, nullptr), increment 10). The timer's
-// clock word is stored from a stack word nothing wrote; it carries no
-// data and is left zero here.
-// gamemd 0x54E260 Kamikaze::Kamikaze() (?)
+// The constructor itself (out of line, no caller; the static initializer
+// has it inline): the timer is started for 100 frames from the current
+// frame and the list is made empty (VectorClass(0, nullptr), increment
+// 10). The timer's clock word is stored from a stack word nothing wrote;
+// it carries no data and is left zero here.
+// gamemd 0x54E360 Kamikaze::Kamikaze()
 Kamikaze::Kamikaze()
 {
 	UpdateTimer.StartTime = Unsorted::CurrentFrame;

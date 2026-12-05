@@ -496,6 +496,28 @@ public:
 	// Named by behavior.
 	int Write_IsoMapPack5(Pipe * sink) const;
 
+	// (?) The writers of the older formats, which no caller in the
+	// executable reaches (the scenario writer uses Write_IsoMapPack5):
+	// [IsoMapPack] through an LCWPipe (0x2000-byte blocks) put before
+	// `sink`: for every entry of the cell vector (null ones as InvalidCell)
+	// the low two bytes of IsoTileTypeIndex, then every SubTileIndex, then
+	// every Level; nothing ends it and the pipe is never flushed (its
+	// destructor does not: what is short of a full block is lost; the
+	// game's 0x40000 cells fill whole blocks). The answer is the bytes
+	// every Put reported.
+	// [IsoMapPack2] (an LCWPipe), [IsoMapPack3] (`sink` itself, through
+	// its vtable) and [IsoMapPack4] (an LZOPipe): the cells
+	// Write_IsoMapPack5 writes, 10 bytes each (MapCoords, IsoTileTypeIndex
+	// (4), SubTileIndex, Level), then the zero cell; [IsoMapPack2] writes
+	// the zero cell 100 times more and flushes the pipe (through its
+	// vtable) without counting the flush; [IsoMapPack4] flushes it and
+	// counts it; [IsoMapPack3] has nothing to flush. Each answers the
+	// bytes reported. Named by behavior.
+	int Write_IsoMapPack(Pipe * sink) const;
+	int Write_IsoMapPack2(Pipe * sink) const;
+	int Write_IsoMapPack3(Pipe * sink) const;
+	int Write_IsoMapPack4(Pipe * sink) const;
+
 	// (?) [IsoMapPack] (the first format; the caller 0x4ACE70 gives a
 	// straw over the decoded section): an LCWStraw unpacking 0x2000-byte
 	// blocks reads from `source`. The 128 x 128 cells from 0,0 (X the
@@ -610,6 +632,39 @@ public:
 	// after YRpp's LevelAndPassability.
 	int GetLevelAndPassabilityIndexUnchecked(CellStruct const & cell) const;
 	int GetLevelAndPassabilityIndex(CellStruct const & cell) const;
+
+	// (?) The zone index (ZoneArrayIndex) of the cell's level/passability
+	// entry, the index clamped as in GetLevelAndPassabilityIndex (with no
+	// entries, the one before the array). No caller in the executable.
+	// Named by behavior.
+	unsigned short GetZoneArrayIndex(CellStruct const & cell) const;
+
+	// (?) The middle cell of the 4x4 block at `index` of
+	// HouseClass::ThreatPosedEstimates (GetThreatPosedIndex's inverse):
+	// (index % 130) * 4 - 2 across, (index / 130) * 4 - 2 down, as
+	// shorts. No caller in the executable. Named by behavior.
+	static CellStruct * ThreatPosedIndexToCell(CellStruct * result, int index);
+
+	// (?) Whether a house's zones hold `cell`: false for the zero cell and
+	// a cell outside the diamond (CoordinatesLegal in line); else each
+	// house in turn that is not defeated and has a base centre
+	// (GetBaseCenterCoords not the zero coordinates) is asked Which_Zone,
+	// its answer stored in `*zone`; the first that is not -1 also stores
+	// the house's type's ArrayIndex (+0xB8) in `*houseType` and answers
+	// true. No caller in the executable. Named by behavior.
+	bool FindHouseZone(CellStruct const & cell, int * houseType, int * zone) const;
+
+	// (?) The object nearest `coords` among those standing in the cell
+	// under it and its eight neighbours (in the order 0,0, -1,0, 1,0,
+	// 0,-1, 0,1, -1,1, 1,1, 1,-1, -1,-1; a neighbour outside the diamond
+	// passed over, one the vector lacks read as InvalidCell): a building
+	// by the distance from `coords` to the middle of that cell (passed
+	// over beyond 0xB5 leptons), anything else by the distance to its own
+	// coordinates (slot 18); a cloaked techno (CloakState 2) the player
+	// does not own is passed over; the first of equal distances kept.
+	// Null when the nearest lies beyond 0xB5. No caller in the
+	// executable. Named by behavior.
+	ObjectClass * NearestObject(CoordStruct const & coords) const;
 
 	// (?) The index of the first zone connection from `start` on that has
 	// no cell yet and whose straight segment (same X or same Y at both

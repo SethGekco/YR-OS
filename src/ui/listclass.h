@@ -27,6 +27,14 @@ public:
 	// Drawing::GetFont), as many as fit in the height less one.
 	ListClass(unsigned id, int x, int y, int width, int height, unsigned flags, SHPStruct * upShape,
 		SHPStruct * downShape);
+	// (?) The copy (its only caller, 0x4B53E0, copies a list it is given):
+	// the control copied (ControlClass's copy, 0x48E570), every field
+	// copied, the item list through VectorClass's operator= (0x4B5830,
+	// then Count and the increment), the two buttons and the slider
+	// copied (their copies in line, the slider's through GaugeClass's,
+	// 0x5581A0), then the three made the copy's peers (slot 33). The
+	// items themselves are shared, not copied. Named by behavior.
+	ListClass(ListClass & other);
 	// Slot 0: the scroll bar taken away (DisableScrollBar in line) when it
 	// is shown, then the members' and the gadget's destructors.
 	~ListClass() override;

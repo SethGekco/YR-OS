@@ -158,6 +158,13 @@ ColorStruct * SHPStruct::GetColor(ColorStruct * result, int frame)
 	return result;
 }
 
+// gamemd 0x69E8D0 SHPStruct::HasTransparency(int) (?)
+bool SHPStruct::HasTransparency(int frame)
+{
+	SHPFrame const * const header = FrameHeader(GetData(), frame); // 0x69E580
+	return header != nullptr && (header->Flags & 1) != 0;
+}
+
 // gamemd 0x69E900 SHPStruct::HasCompression(int)
 bool SHPStruct::HasCompression(int frame)
 {
