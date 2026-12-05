@@ -57,6 +57,13 @@ bool BitBlitRLE(Surface * dest, RectangleStruct const * destClip, RectangleStruc
 	RectangleStruct const * sourceBounds, RectangleStruct const * sourceRect, RLEBlitter * blitter, int zAdjust,
 	int zGradient, int brightness, int unused, Surface * depthShape, int depthX, int depthY, int tint);
 
+// (?) BitBlitRLE as BitBlit is BitBlitClip: each surface clipped to its
+// whole surface (slot 30, the source's asked first), no depth shape and
+// no tint. A __fastcall (dest in ECX, destRect in EDX); `unused` is
+// handed on. No caller in the executable. Named by behavior.
+bool BitBlitRLEWhole(Surface * dest, RectangleStruct const * destRect, Surface * source,
+	RectangleStruct const * sourceRect, RLEBlitter * blitter, int zAdjust, int zGradient, int brightness, int unused);
+
 // (?) Draws `sourceRect` of `source` at `where` on `dest` within `clip`
 // through `blitter`, or when it is null the palette's plain blitter (with
 // ZRemap when `remap` is given); `remap` becomes the palette's

@@ -6,6 +6,15 @@
 #include "graphics/surface.h"
 #include "runtime/buffer.h"
 
+// gamemd 0x4371B0 Drawing::SaveRectBytes(Surface *, int, int) (?)
+int Drawing::SaveRectBytes(Surface * surface, int width, int height)
+{
+	// imul twice: the low words of the products.
+	unsigned const bytes = static_cast<unsigned>(surface->GetBytesPerPixel()) * static_cast<unsigned>(width)
+		* static_cast<unsigned>(height);
+	return static_cast<int>(bytes);
+}
+
 // gamemd 0x4371D0 Drawing::SaveRect(Surface *, RectangleStruct const &, Buffer const &) (?)
 bool Drawing::SaveRect(Surface * surface, RectangleStruct const & rect, Buffer const & buffer)
 {

@@ -20,6 +20,7 @@ NeuronClass::NeuronClass()
 	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this); // 0xB0F670
 }
 
+// gamemd 0x43A440 NeuronClass::~NeuronClass()
 // gamemd 0x43A9C0 NeuronClass::~NeuronClass() (deleting)
 NeuronClass::~NeuronClass()
 {
@@ -97,6 +98,7 @@ void NeuronClass::ComputeCRC(CRCEngine & crc) const
 }
 
 // gamemd 0x43A600 BrainClass::~BrainClass()
+// gamemd 0x43AA90 BrainClass::~BrainClass() (deleting)
 BrainClass::~BrainClass()
 {
 	int const count = Neurons.Count; // +0x14

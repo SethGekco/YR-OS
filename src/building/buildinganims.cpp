@@ -633,3 +633,38 @@ void BuildingClass::UpdateAnimations()
 		Mark(MarkType::Change); // slot 73
 	}
 }
+
+// gamemd 0x43EE50 BuildingClass::UpdateTurretAnimFrame() (?)
+int BuildingClass::UpdateTurretAnimFrame()
+{
+	if (!HasTurret() || Anims[static_cast<int>(BuildingAnimSlot::Turret)] == nullptr) { // slot 255; +0x580
+		return 0;
+	}
+	unsigned const raw = PrimaryFacing.Current().Raw; // +0x388; 0x4C93D0
+	int const frame = TurretAnimFrames[(((raw >> 10) + 1) >> 1) & 0x1F]; // 0x7F4890
+	AnimClass * const picture = Anims[static_cast<int>(BuildingAnimSlot::Turret)]; // read again
+	if (picture != nullptr) {
+		picture->Animation.Value = frame; // +0xAC
+		picture->Animation.Step = 0;      // +0xC4
+	}
+	return frame;
+}
+
+// gamemd 0x43EEB0 BuildingClass::SetWallTowerTurret(int) (?)
+void BuildingClass::SetWallTowerTurret(int turret)
+{
+	if (turret == WallTowerTurret || Type->TurretAnimIsVoxel) { // +0x5FC; +0x520, +0x16C5
+		return;
+	}
+	DestroyNthAnim(BuildingAnimSlot::Turret); // 0x451E40
+	if (turret != -1) {
+		char name[64];
+		std::strcpy(name, Type->ImageFile); // +0x1F8
+		std::strcat(name, "_");             // 0x818D7C
+		std::size_t const length = std::strlen(name);
+		name[length] = static_cast<char>(static_cast<unsigned char>(turret) + 'B');
+		name[length + 1] = '\0';
+		PlayAnim(name, BuildingAnimSlot::Turret, false, false, 0); // 0x451890
+		WallTowerTurret = turret;
+	}
+}

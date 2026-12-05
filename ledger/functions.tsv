@@ -1221,7 +1221,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x420e90	170	AlphaShapeClass::DeleteOrphans() (?)	verified	src/alphashape/alphashapeclass.cpp	0		
 0x420f40	1031	AlphaShapeClass::DrawIntoCell(Point2D const &, RectangleStruct const &) (?)	verified	src/alphashape/alphashapeclass.cpp	4	0x4114b0 0x421b60 0x69e740 0x69e7e0	
 0x421350	865	AlphaShapeClass::DrawIntoArea(RectangleStruct const &) (?)	verified	src/alphashape/alphashapeclass.cpp	4	0x4114b0 0x421b60 0x69e740 0x69e7e0	
-0x4216c0	112	FUN_004216c0	pseudocode		0		
+0x4216c0	112	AlphaShapeClass::FillBlendTable() (?)	verified	src/alphashape/alphashapeclass.cpp	0		
 0x421730	207	AlphaShapeClass::~AlphaShapeClass() (deleting)	verified	src/alphashape/alphashapeclass.cpp	2	0x4101f0 0x7c8b3d	
 0x421800	42	DynamicVectorClass<AlphaShapeClass *>::Clear()	verified	src/alphashape/alphashapeclass.cpp	1	0x7c8b3d	
 0x421830	27	VectorClass<AlphaShapeClass *>::GetItemIndex(AlphaShapeClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/alphashape/alphashapeclass.cpp	0		
@@ -1332,9 +1332,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x426a90	825	AnimFile::GetFrame(int) (?)	verified	src/movie/animfile.cpp	2	0x426dd0 0x4270d0	
 0x426dd0	39	AnimFile::PageSize(int) const (?)	verified	src/movie/animfile.cpp	0		
 0x426e00	126	AnimFile::LoadPage(int) (?)	verified	src/movie/animfile.cpp	0		
-0x426e80	76	FUN_00426e80	pseudocode		0		
-0x426ed0	255	FUN_00426ed0	pseudocode		0		
-0x426fd0	245	FUN_00426fd0	pseudocode		0		
+0x426e80	76	AnimFile::PageOfRecord(int) const (?)	verified	src/movie/animfile.cpp	0		
+0x426ed0	255	AnimFile::RecordData(int) (?)	verified	src/movie/animfile.cpp	0		
+0x426fd0	245	AnimFile::RecordSize(int) (?)	verified	src/movie/animfile.cpp	0		
 0x4270d0	408	AnimFile::DecodeFrame(unsigned char const *, int, unsigned char *, unsigned) (?)	verified	src/movie/animfile.cpp	0		
 0x427270	32	Animate::~Animate() (deleting)	verified	src/movie/animate.h	1	0x7c8b3d	
 0x427290	7	AnimFile::GetPalette() (?)	verified	src/movie/animfile.cpp	0		
@@ -1425,10 +1425,10 @@ address	size	name	status	file	callee_count	callees	seam
 0x429a90	2509	AStarClass::FindPathRegular(CellStruct *, CellStruct *, FootClass *, int *, int, bool) (?)	verified	src/astar/astarclass.cpp	8	0x429830 0x42a460 0x42aa90 0x42acf0 0x42b210 0x42b7f0 0x4c93d0 0x56d3f0	
 0x42a460	327	AStarClass::NewNode(AStarPathQueueNode *, CellClass **, CellStruct const *, float) (?)	verified	src/astar/astarclass.cpp	1	0x4cac40	
 0x42a5b0	222	AStarClass::ResetSearch() (?)	verified	src/astar/astarclass.cpp	0		
-0x42a690	50	FUN_0042a690	pseudocode		0		
+0x42a690	50	AStarClass::IsVisited(int, bool, int) const (?)	verified	src/astar/astarclass.cpp	0		
 0x42a6d0	554	AStarClass::AStarClass()	verified	src/astar/astarclass.cpp	1	0x42dc50	
 0x42a900	317	AStarClass::~AStarClass()	verified	src/astar/astardestroy.cpp	1	0x7c8b3d	
-0x42aa40	71	FUN_0042aa40	pseudocode		0		
+0x42aa40	71	AStarClass::StepDirection(CellStruct const &, CellStruct const &) (?)	verified	src/astar/astarclass.cpp	0		
 0x42aa90	345	AStarClass::BuildPath(AStarPathQueueNode const *, int *) (?)	verified	src/astar/astarclass.cpp	2	0x7c5f00 0x7c978a	
 0x42abf0	1	AStarClass::BuildPath path exit routine (?)	verified	src/astar/astarclass.cpp	0		
 0x42ac00	237	AStarClass::SetMapDimensions(RectangleStruct const &) (?)	verified	src/astar/astarclass.cpp	1	0x7c8b3d	
@@ -1484,11 +1484,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x42df40	80	Base64Pipe::Flush() (?)	verified	src/runtime/base64pipe.cpp	4	0x42fd30 0x42fe50 0x631d10 0x631d30	
 0x42df90	245	Base64Straw::Get(void *, int) (?)	verified	src/runtime/base64straw.cpp	4	0x42fd30 0x42fe50 0x6c98e0 0x7ca090	
 0x42e090	23	FUN_0042e090	converted	src/game/initialvalues.h	0		
-0x42e0b0	70	FUN_0042e0b0	pseudocode		0		
-0x42e100	12	FUN_0042e100	pseudocode		0		
-0x42e110	56	FUN_0042e110	pseudocode		1	0x42e1c0	
-0x42e150	100	FUN_0042e150	pseudocode		0		
-0x42e1c0	591	FUN_0042e1c0	pseudocode		1	0x7c5f00	
+0x42e0b0	70	ProgressBarClass::ProgressBarClass(int, int, int, int, int, int, int) (?)	verified	src/ui/progressbarclass.cpp	0		
+0x42e100	12	ProgressBarClass::IsHorizontal() const (?)	verified	src/ui/progressbarclass.cpp	0		
+0x42e110	56	ProgressBarClass::Update(double) (?)	verified	src/ui/progressbarclass.cpp	1	0x42e1c0	
+0x42e150	100	ProgressBarClass::DrawBorder() const (?)	verified	src/ui/progressbarclass.cpp	0		
+0x42e1c0	591	ProgressBarClass::Redraw() (?)	verified	src/ui/progressbarclass.cpp	1	0x7c5f00	
 0x42e410	32	RectangleStruct::RectangleStruct(int, int, int, int)	verified	src/core/basicstructures.h	0		
 0x42e430	40	FUN_0042e430	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x42e460	19	FUN_0042e460	converted	src/game/initialvalues.cpp	0		
@@ -1504,17 +1504,17 @@ address	size	name	status	file	callee_count	callees	seam
 0x42e5e0	18	FUN_0042e5e0	converted	src/game/initialvalues.h	0		
 0x42e600	26	FUN_0042e600	converted	src/game/initialvalues.h	0		
 0x42e620	23	FUN_0042e620	converted	src/game/initialvalues.h	0		
-0x42e640	47	FUN_0042e640	pseudocode		0		
-0x42e670	65	FUN_0042e670	pseudocode		0		
+0x42e640	47	BaseNodeClass::operator==(BaseNodeClass const &) const	verified	src/base/baseclass.h	0		
+0x42e670	65	BaseNodeClass::operator!=(BaseNodeClass const &) const	verified	src/base/baseclass.h	0		
 0x42e6c0	5	EmptyStubs::True1(int) (?)	verified	src/runtime/emptystubs.cpp	0		
 0x42e6d0	21	BaseNodeClass::ShiftBy(CellStruct) (?)	verified	src/base/basenodes.cpp	0		
 0x42e6f0	141	BaseClass::BaseClass()	verified	src/base/baseclass.cpp	2	0x42fc40 0x42fcb0	
 0x42e780	123	BaseClass::IsBuilt(int) const (?)	verified	src/base/basenodes.cpp	3	0x42e820 0x47c520 0x5657a0	
-0x42e800	17	FUN_0042e800	pseudocode		0		
+0x42e800	17	BaseClass::IsNodePlaced(int) const (?)	verified	src/base/basenodes.cpp	0		
 0x42e820	368	BaseClass::GetBuilding(int) const (?)	verified	src/base/basenodes.cpp	2	0x47c520 0x5657a0	
-0x42e990	148	FUN_0042e990	pseudocode		0		
-0x42ea30	145	FUN_0042ea30	pseudocode		0		
-0x42ead0	72	FUN_0042ead0	pseudocode		0		
+0x42e990	148	BaseClass::IsNode(BuildingClass *) const (?)	converted	src/base/basenodes.cpp	0		
+0x42ea30	145	BaseClass::GetNode(BuildingClass *) (?)	converted	src/base/basenodes.cpp	0		
+0x42ead0	72	BaseClass::GetNode(CellStruct const &) (?)	verified	src/base/basenodes.cpp	0		
 0x42eb20	36	BaseClass::NextBuildable(int) (?)	verified	src/base/basenodes.cpp	1	0x42eb50	
 0x42eb50	142	BaseClass::NextBuildableIndex(int) (?)	verified	src/base/basenodes.cpp	2	0x42e780 0x50cad0	
 0x42ebe0	371	BaseClass::Read_INI(CCINIClass &, char const *) (?)	verified	src/base/baseclass.cpp	7	0x45e7b0 0x526b00 0x5276d0 0x528a10 0x7c8ef4 0x7c9bfd 0x7c9cc2	
@@ -1524,7 +1524,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x42f180	96	BaseClass::ComputeCRC(CRCEngine &) const	verified	src/base/baseclass.cpp	2	0x4a1d30 0x4a1d50	
 0x42f1e0	119	BaseClass::BaseClass(NoInit) (?)	verified	src/base/baseclass.cpp	2	0x42fc40 0x42fcb0	
 0x42f260	212	BaseClass::MarkNodePlaced(BuildingClass *) (?)	verified	src/base/baseclass.cpp	0		
-0x42f340	50	FUN_0042f340	pseudocode		0		
+0x42f340	50	BaseClass::FirstUnplacedNode(BuildingTypeClass const *) (?)	converted	src/base/basenodes.cpp	0		
 0x42f380	23	BaseClass::FailedToPlaceNode(BaseNodeClass*)	verified	src/base/baseclass.cpp	0		
 0x42f3a0	42	DynamicVectorClass<BaseNodeClass>::Clear()	verified	src/base/baseclass.cpp	1	0x7c8b3d	
 0x42f3d0	27	VectorClass<BaseNodeClass>::GetItemIndex(BaseNodeClass const *) const (the DynamicVectorClass vtable copy)	verified	src/base/baseclass.cpp	0		
@@ -1588,7 +1588,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x430ac0	212	BeaconManagerClass::Draw(Surface*, RectangleStruct)	verified	src/beacon/beaconmanagerclass.cpp	3	0x430250 0x4f9a10 0x4f9a50	
 0x430ba0	909	BeaconManagerClass::PlaceBeacon(int, CoordStruct, int)	verified	src/beacon/beaconmanagerclass.cpp	11	0x4068e0 0x4f9a10 0x4f9a50 0x5410f0 0x5d3ba0 0x65fa70 0x734e60 0x7350c0 0x750920 0x752700 0x7c8b3d	
 0x430f30	36	BeaconManagerClass::CanPlaceBeacon(int)	verified	src/beacon/beaconmanagerclass.cpp	0		
-0x430f60	16	FUN_00430f60	pseudocode		0		
+0x430f60	16	EmptyStubs::ZeroPair(int *) (?)	verified	src/runtime/emptystubs.cpp	0		
 0x430f70	237	BeaconManagerClass::SelectBeaconAt(int, int, int) (?)	verified	src/beacon/beaconmanagerclass.cpp	3	0x48dc90 0x4cac40 0x7c5f00	
 0x431060	42	BeaconManagerClass::DeselectAll() (?)	verified	src/beacon/beaconmanagerclass.cpp	0		
 0x431090	218	BeaconManagerClass::BeaconAt(int, int, int) const (?)	verified	src/beacon/beaconmanagerclass.cpp	2	0x4cac40 0x7c5f00	
@@ -1599,12 +1599,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x431700	241	BeaconManagerClass::DrawRadar(Surface *, RectangleStruct)	verified	src/beacon/beaconmanagerclass.cpp	3	0x430650 0x4f9a10 0x4f9a50	
 0x431800	207	BeaconManagerClass::IsRadarBeaconShown() (?)	verified	src/beacon/beaconmanagerclass.cpp	2	0x4f9a10 0x4f9a50	
 0x4318d0	23	FUN_004318d0	converted	src/game/initialvalues.h	0		
-0x4318f0	47	FUN_004318f0	pseudocode		1	0x7c6064	
-0x431920	12	FUN_00431920	pseudocode		0		
-0x431930	64	FUN_00431930	pseudocode		1	0x7c6064	
-0x431970	90	FUN_00431970	pseudocode		1	0x7c6064	
-0x4319d0	58	FUN_004319d0	pseudocode		1	0x7c6064	
-0x431a10	21	FUN_00431a10	pseudocode		0		
+0x4318f0	47	CycleTimerClass::CycleTimerClass() (?)	verified	src/runtime/cycletimerclass.cpp	1	0x7c6064	
+0x431920	12	CycleTimerClass::Reset() (?)	verified	src/runtime/cycletimerclass.cpp	0		
+0x431930	64	CycleTimerClass::Start(bool) (?)	verified	src/runtime/cycletimerclass.cpp	1	0x7c6064	
+0x431970	90	CycleTimerClass::StopAveraged() (?)	verified	src/runtime/cycletimerclass.cpp	1	0x7c6064	
+0x4319d0	58	CycleTimerClass::Stop() (?)	verified	src/runtime/cycletimerclass.cpp	1	0x7c6064	
+0x431a10	21	CycleTimerClass::Average() const (?)	verified	src/runtime/cycletimerclass.cpp	0		
 0x431a30	228	BufferIOFileClass::BufferIOFileClass(char const *)	verified	src/file/bufferiofileclass.cpp	3	0x401940 0x431dd0 0x65cac0	
 0x431b20	95	BufferIOFileClass::BufferIOFileClass()	verified	src/file/bufferiofileclass.cpp	0		
 0x431b80	64	BufferIOFileClass::~BufferIOFileClass()	verified	src/file/bufferiofileclass.cpp	2	0x65ca00 0x7c8b3d	
@@ -1639,18 +1639,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x433020	23	BinkPlayer::CheckFrameDue() (?)	verified	src/movie/binkplayer.cpp	0		
 0x433040	18	BinkPlayer::Update() (?)	verified	src/movie/binkplayer.cpp	1	0x432e40	
 0x433060	274	BinkPlayer::Redraw() (?)	verified	src/movie/binkplayer.cpp	2	0x433270 0x433330	
-0x433180	109	FUN_00433180	pseudocode		2	0x433270 0x433330	
+0x433180	109	BinkPlayer::DrawWhole(Surface *, int, int) (?)	verified	src/movie/binkplayer.cpp	2	0x433270 0x433330	
 0x4331f0	125	BinkPlayer::DrawCurrent(Surface *, int, int, bool) (?)	verified	src/movie/binkplayer.cpp	2	0x433270 0x433330	
 0x433270	192	BinkPlayer::DrawSubtitles(Surface *) (?)	verified	src/movie/binkplayer.cpp	0		
 0x433330	170	BinkPlayer::EraseSubtitles(Surface *) (?)	verified	src/movie/binkplayer.cpp	0		
-0x4333e0	11	FUN_004333e0	pseudocode		0		
-0x4333f0	368	FUN_004333f0	pseudocode		3	0x4068e0 0x433270 0x433330	
-0x433560	11	FUN_00433560	pseudocode		0		
-0x433570	48	FUN_00433570	pseudocode		0		
-0x4335a0	15	FUN_004335a0	pseudocode		0		
-0x4335b0	44	FUN_004335b0	pseudocode		0		
+0x4333e0	11	BinkPlayer::SubtitleTime() const (?)	verified	src/movie/binkplayer.cpp	0		
+0x4333f0	368	BinkPlayer::CheckFocus() (?)	verified	src/movie/binkplayer.cpp	3	0x4068e0 0x433270 0x433330	
+0x433560	11	SevenBitCursor::StartRead(unsigned char const *) (?)	verified	src/runtime/sevenbits.cpp	0		
+0x433570	48	SevenBitCursor::NextBit() (?)	verified	src/runtime/sevenbits.cpp	0		
+0x4335a0	15	SevenBitCursor::StartWrite(unsigned char *, unsigned char) (?)	verified	src/runtime/sevenbits.cpp	0		
+0x4335b0	44	SevenBitCursor::PutBit(unsigned char) (?)	verified	src/runtime/sevenbits.cpp	0		
 0x4335e0	217	Wstring::PackSevenBits(unsigned char const *, unsigned char *, int) (?)	verified	src/runtime/wstring.cpp	0		
-0x4336c0	169	FUN_004336c0	pseudocode		0		
+0x4336c0	169	SevenBits::Unpack(unsigned char const *, unsigned char *, int) (?)	verified	src/runtime/sevenbits.cpp	0		
 0x433770	232	WOL::Unpack_Seven_Bits(unsigned char const *, std::size_t, unsigned char *, unsigned) (?)	verified	src/wol/packedtext.cpp	0		
 0x433860	23	FUN_00433860	converted	src/game/initialvalues.h	0		
 0x433880	189	BitFont::BitFont(const char*)	verified	src/bitfont/bitfont.cpp	2	0x433990 0x434700	
@@ -1690,7 +1690,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x434b90	88	BitText::Print(BitFont *, Surface *, wchar_t const *, int, int, int, int)	verified	src/bitfont/bitfont.cpp	4	0x434110 0x434500 0x4348f0 0x434990	
 0x434bf0	224	BitText::PrintBold(BitFont *, Surface *, wchar_t const *, int, int, int) (?)	verified	src/bitfont/bitfont.cpp	4	0x434110 0x434500 0x4348f0 0x434990	
 0x434cd0	1603	BitText::DrawText(BitFont *, Surface *, wchar_t const *, int, int, int, int, char, int, int)	verified	src/bitfont/bitfont.cpp	8	0x434110 0x434120 0x4346c0 0x4348f0 0x434990 0x4355b0 0x4355d0 0x6612c0	
-0x435340	164	FUN_00435340	pseudocode		3	0x433c70 0x434110 0x434cd0	
+0x435340	164	BitText::DrawTextShadowed(BitFont *, Surface *, wchar_t const *, int, int, int, int, char, int, int) (?)	verified	src/bitfont/bitfont.cpp	3	0x433c70 0x434110 0x434cd0	
 0x4353f0	211	BitText::DrawTextBold(BitFont *, Surface *, wchar_t const *, int, int, int, int, char, int, int) (?)	verified	src/bitfont/bitfont.cpp	2	0x434110 0x434cd0	
 0x4354d0	43	BitText::MakeFont() (?)	verified	src/bitfont/bitfont.cpp	1	0x433880	
 0x435500	40	BitText::FreeFont() (?)	verified	src/bitfont/bitfont.cpp	0		
@@ -1725,7 +1725,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x436a00	56	BuildingLightClass::PointerExpired(AbstractClass *, bool)	verified	src/buildinglight/buildinglightclass.cpp	1	0x5f5230	
 0x436a40	405	BuildingLightClass::MoveAround(TechnoClass const *) (?)	verified	src/buildinglight/buildinglightlife.cpp	4	0x4c93d0 0x4cacb0 0x4cad00 0x7c5f00	
 0x436be0	433	BuildingLightClass::SetBehaviour(SpotlightBehaviour)	converted	src/buildinglight/buildinglightclass.cpp	4	0x4cac40 0x4f9a90 0x5657a0 0x7c5f00	
-0x436da0	221	FUN_00436da0	pseudocode		2	0x4cac40 0x7c5f00	
+0x436da0	221	BuildingLightClass::GetBeamWidth() const (?)	converted	src/buildinglight/buildinglightlife.cpp	2	0x4cac40 0x7c5f00	
 0x436e80	189	BuildingLightClass::GetStrayStep() const (?)	verified	src/buildinglight/buildinglightlife.cpp	2	0x4cac40 0x7c5f00	
 0x436f40	229	BuildingLightClass::ComputeCRC(CRCEngine &) const	verified	src/buildinglight/buildinglightlife.cpp	4	0x4a1ca0 0x4a1d50 0x4a1d90 0x5f6250	
 0x437030	31	BuildingLightClass::Limbo()	verified	src/buildinglight/buildinglightlife.cpp	2	0x55bae0 0x5f4d30	
@@ -1735,12 +1735,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x4370c0	154	BuildingLightClass::~BuildingLightClass() (deleting)	verified	src/buildinglight/buildinglightlife.cpp	4	0x55bae0 0x5f3b80 0x5f4d30 0x7c8b3d	
 0x437160	47	CoordStruct::operator-(CoordStruct const &) const	verified	src/core/basicstructures.cpp	0		
 0x437190	23	FUN_00437190	converted	src/game/initialvalues.h	0		
-0x4371b0	20	FUN_004371b0	pseudocode		0		
+0x4371b0	20	Drawing::SaveRectBytes(Surface *, int, int) (?)	verified	src/drawing/saverect.cpp	0		
 0x4371d0	178	Drawing::SaveRect(Surface *, RectangleStruct const &, Buffer const &) (?)	verified	src/drawing/saverect.cpp	3	0x43ad00 0x43ae50 0x7bbb90	
 0x437290	180	Drawing::RestoreRect(Surface *, RectangleStruct const &, Buffer const &) (?)	verified	src/drawing/saverect.cpp	2	0x43ad00 0x43ae50	
 0x437350	91	Drawing::BitBlit(Surface *, RectangleStruct const *, Surface *, RectangleStruct const *, Blitter *, int, int, int, int)	verified	src/drawing/shapedraw.cpp	1	0x4373b0	
 0x4373b0	1514	Drawing::BitBlitClip(Surface *, RectangleStruct const *, RectangleStruct const *, Surface *, RectangleStruct const *, RectangleStruct const *, Blitter *, int, int, int, int, int) (?)	verified	src/drawing/shapedraw.cpp	3	0x4114b0 0x7bc040 0x7bd130	
-0x4379a0	97	FUN_004379a0	pseudocode		1	0x437a10	
+0x4379a0	97	Drawing::BitBlitRLEWhole(Surface *, RectangleStruct const *, Surface *, RectangleStruct const *, RLEBlitter *, int, int, int, int) (?)	converted	src/drawing/shapedraw.cpp	1	0x437a10	
 0x437a10	1268	Drawing::BitBlitRLE(Surface *, RectangleStruct const *, RectangleStruct const *, Surface *, RectangleStruct const *, RectangleStruct const *, RLEBlitter *, int, int, int, int, Surface *, int, int, int) (?)	verified	src/drawing/shapedraw.cpp	5	0x4114b0 0x437f10 0x437f30 0x7bbe20 0x7bd130	
 0x437f10	32	Point2D::operator+(Point2D const &) const	verified	src/core/basicstructures.cpp	0		
 0x437f30	17	RectangleStruct::TopLeft() const (?)	verified	src/core/basicstructures.cpp	0		
@@ -1833,7 +1833,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x43a310	18	FUN_0043a310	converted	src/game/initialvalues.h	0		
 0x43a330	26	FUN_0043a330	converted	src/game/initialvalues.h	0		
 0x43a350	238	NeuronClass::NeuronClass()	verified	src/neuron/neuronclass.cpp	1	0x410170	
-0x43a440	187	FUN_0043a440	pseudocode		1	0x4101f0	
+0x43a440	187	NeuronClass::~NeuronClass()	verified	src/neuron/neuronclass.cpp	1	0x4101f0	
 0x43a500	56	NeuronClass::GetClassID(ClassID *) const	verified	src/neuron/neuronclass.cpp	0		
 0x43a540	111	NeuronClass::Load(IStream *)	verified	src/neuron/neuronclass.cpp	3	0x4101c0 0x410380 0x6cf240	
 0x43a5b0	29	NeuronClass::Save(IStream *, int)	verified	src/neuron/neuronclass.cpp	1	0x410320	
@@ -1841,13 +1841,13 @@ address	size	name	status	file	callee_count	callees	seam
 0x43a600	104	BrainClass::~BrainClass()	verified	src/neuron/neuronclass.cpp	1	0x7c8b3d	
 0x43a670	60	BrainClass::Clear() (?)	verified	src/neuron/brainclass.cpp	0		
 0x43a6b0	76	BrainClass::Reset(int, int) (?)	verified	src/neuron/brainclass.cpp	0		
-0x43a700	98	FUN_0043a700	pseudocode		0		
+0x43a700	98	BrainClass::AddNeuron(NeuronClass *) (?)	verified	src/neuron/brainclass.cpp	0		
 0x43a770	102	BrainClass::Save(IStream *, int) (?)	verified	src/neuron/brainclass.cpp	0		
-0x43a7e0	447	FUN_0043a7e0	pseudocode		1	0x410170	
+0x43a7e0	447	BrainClass::Load(IStream *) (?)	verified	src/neuron/brainclass.cpp	1	0x410170	
 0x43a9a0	6	NeuronClass::WhatAmI() const	verified	src/neuron/neuronclass.h	0		
 0x43a9b0	6	NeuronClass::Size() const	verified	src/neuron/neuronclass.h	0		
 0x43a9c0	207	NeuronClass::~NeuronClass() (deleting)	verified	src/neuron/neuronclass.cpp	2	0x4101f0 0x7c8b3d	
-0x43aa90	136	FUN_0043aa90	pseudocode		1	0x7c8b3d	
+0x43aa90	136	BrainClass::~BrainClass() (deleting)	verified	src/neuron/neuronclass.cpp	1	0x7c8b3d	
 0x43ab20	13	VectorClass<NeuronClass *>::GetItem(int) const	converted	src/neuron/neuronclass.cpp	0		
 0x43ab30	62	VectorClass<NeuronClass *>::operator==(VectorClass<NeuronClass *> const &) const	converted	src/neuron/neuronclass.cpp	0		
 0x43ab70	174	VectorClass<NeuronClass *>::SetCapacity(int, NeuronClass * *)	converted	src/neuron/neuronclass.cpp	1	0x7c8b3d	
@@ -1888,7 +1888,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x43b740	1456	BuildingClass::BuildingClass(BuildingTypeClass *, HouseClass *)	verified	src/building/buildingctor.cpp	8	0x405be0 0x410220 0x410230 0x442c40 0x4c9220 0x65ae60 0x6f2b40 0x7c8b3d	
 0x43bcf0	986	BuildingClass::~BuildingClass()	verified	src/building/buildingdestroy.cpp	17	0x405c00 0x406060 0x410220 0x41c590 0x445880 0x451e40 0x454db0 0x45add0 0x45ae10 0x465af0 0x49fae0 0x4ff550 0x50af10 0x554a80 0x6f4500 0x7258d0 0x7c8b3d	
 0x43c0d0	460	BuildingClass::CreateDamageFireAnims() (?)	verified	src/building/buildingfires.cpp	5	0x421ea0 0x45ec90 0x45eca0 0x65c7e0 0x6d2070	
-0x43c2a0	42	FUN_0043c2a0	pseudocode		0		
+0x43c2a0	42	BuildingClass::RemoveDamageFireAnims() (?)	converted	src/building/buildingfires.cpp	0		
 0x43c2d0	2959	BuildingClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)	verified	src/building/buildingreceive.cpp	16	0x447780 0x451890 0x451e40 0x4722c0 0x4cac40 0x4f9a90 0x565730 0x5657a0 0x5f5c60 0x65ad30 0x65ad50 0x65adf0 0x6f4ab0 0x70fb50 0x7105e0 0x7c5f00	
 0x43cea0	387	BuildingClass::DrawIfVisible(RectangleStruct *, bool, DWORD)	verified	src/building/buildingclass.cpp	2	0x421b60 0x6d2140	
 0x43d030	599	BuildingClass::DrawAgain(Point2D const &, RectangleStruct const &) const	verified	src/building/buildingdraw.cpp	6	0x43ef90 0x4a51d0 0x4ca160 0x5657a0 0x6d20e0 0x705e00	
@@ -1898,8 +1898,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x43e900	52	BuildingClass::GetZAdjustment() const	verified	src/building/buildingclass.cpp	1	0x6d20e0	
 0x43e940	1012	BuildingClass::vt_entry_2C8(DirStruct *, AbstractClass *)	verified	src/building/buildingmissile.cpp	13	0x48a8d0 0x48ab90 0x4c93d0 0x4cac40 0x4cad80 0x4cae30 0x578080 0x5f6360 0x6d2070 0x6fda00 0x70bcb0 0x70d590 0x7c5f00	
 0x43ed40	260	BuildingClass::FireAngleTo(DirStruct *, AbstractClass *) const	verified	src/building/buildingslots.cpp	3	0x4cae30 0x6d2070 0x7c5f00	
-0x43ee50	93	FUN_0043ee50	pseudocode		1	0x4c93d0	
-0x43eeb0	215	FUN_0043eeb0	pseudocode		2	0x451890 0x451e40	
+0x43ee50	93	BuildingClass::UpdateTurretAnimFrame() (?)	converted	src/building/buildinganims.cpp	1	0x4c93d0	
+0x43eeb0	215	BuildingClass::SetWallTowerTurret(int) (?)	converted	src/building/buildinganims.cpp	2	0x451890 0x451e40	
 0x43ef90	484	BuildingClass::GetShapeNumber()	verified	src/building/buildingclass.cpp	1	0x5f5c60	
 0x43f180	2443	BuildingClass::Mark(MarkType)	verified	src/building/buildingmark.cpp	14	0x41c230 0x45ec90 0x45eca0 0x47c620 0x4852d0 0x486e70 0x5657a0 0x5678e0 0x5683c0 0x5687f0 0x5fc380 0x6d2360 0x6f4a70 0x70e360	
 0x43fb20	2651	BuildingClass::Update()	verified	src/building/buildingupdate.cpp	29	0x405fd0 0x421ea0 0x43c0d0 0x441f60 0x442d90 0x4500f0 0x4503f0 0x450630 0x4509d0 0x4549b0 0x458200 0x4c9480 0x4f9790 0x4f9950 0x4fce30 0x5657a0 0x574000 0x574c20 0x5f5c60 0x5fb2e0 0x6d2070 0x6f9e50 0x70ddc0 0x70ddd0 0x70ddf0 0x70de40 0x750010 0x7509e0 0x750d40	
@@ -1959,7 +1959,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x44e880	98	BuildingClass::GetPowerDrain()	verified	src/building/buildingclass.cpp	0		
 0x44e8f0	536	BuildingClass::PointerExpired(AbstractClass *, bool)	verified	src/building/buildingsave.cpp	4	0x451890 0x451b40 0x5f5c60 0x7077c0	
 0x44eb10	76	BuildingClass::GetCrew() const	verified	src/building/buildingclass.cpp	2	0x65c7e0 0x707d20	
-0x44eb60	132	FUN_0044eb60	pseudocode		2	0x4ca160 0x4faa10	
+0x44eb60	132	BuildingClass::AbandonFactoryProduction(FactoryClass *) (?)	converted	src/building/buildingdisappear.cpp	2	0x4ca160 0x4faa10	
 0x44ebf0	909	BuildingClass::Disappear(bool)	verified	src/building/buildingdisappear.cpp	7	0x4c9ff0 0x4ca160 0x4f9a90 0x4faa10 0x500510 0x5f5280 0x65ad30	
 0x44ef80	46	FUN_0044ef80	pseudocode		1	0x45ee70	
 0x44efb0	1541	BuildingClass::FindExitCell(CellStruct *, TechnoClass *, CellStruct) const (?)	verified	src/building/buildingexit.cpp	4	0x45ec90 0x45eca0 0x5657a0 0x568300	
@@ -11064,8 +11064,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x610950	500	OwnerDraw::DrawTooltip(bool)	verified	src/ui/ownerdrawpaint.cpp	5	0x43ad00 0x6208f0 0x6211d0 0x6219d0 0x7ca405	
 0x610b50	151	OwnerDraw::RestoreTooltipBackground()	verified	src/ui/ownerdrawpaint.cpp	0		
 0x610bf0	173	FUN_00610bf0	pseudocode		0		
-0x610ca0	7104	OwnerDraw::DefaultHandler	pseudocode		37	0x53e420 0x600680 0x6040b0 0x608260 0x610950 0x6233a0 0x6249a0 0x624c80 0x624ca0 0x625090 0x6252f0 0x625390 0x6258e0 0x625990 0x72aa10 0x734e60 0x735090 0x774070 0x775690 0x777e00 0x778030 0x778120 0x7b66c0 0x7b66d0 0x7b6720 0x7b6760 0x7b68e0 0x7b7100 0x7b7140 0x7c8b3d 0x7c978a 0x7ca090 0x7ca405 0x7ca422 0x7ca489 0x7ca564 0x7ca5d3	
-0x612860	161	FUN_00612860	pseudocode		1	0x610950	
+0x610ca0	7104	OwnerDraw::DefaultHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawdefault.cpp	37	0x53e420 0x600680 0x6040b0 0x608260 0x610950 0x6233a0 0x6249a0 0x624c80 0x624ca0 0x625090 0x6252f0 0x625390 0x6258e0 0x625990 0x72aa10 0x734e60 0x735090 0x774070 0x775690 0x777e00 0x778030 0x778120 0x7b66c0 0x7b66d0 0x7b6720 0x7b6760 0x7b68e0 0x7b7100 0x7b7140 0x7c8b3d 0x7c978a 0x7ca090 0x7ca405 0x7ca422 0x7ca489 0x7ca564 0x7ca5d3	
+0x612860	161	OwnerDraw::DefaultHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x610CA0)	verified	src/ui/ownerdrawdefault.cpp	1	0x610950	
 0x612910	23	FUN_00612910	pseudocode		1	0x7c8b3d	
 0x612930	291	FUN_00612930	pseudocode		1	0x7c8b3d	
 0x612a60	264	OwnerDraw::SysListViewHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawlistview.cpp	1	0x775690	

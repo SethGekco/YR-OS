@@ -5,6 +5,7 @@
 #include "runtime/vectorclass.h"
 
 class BuildingClass;
+class BuildingTypeClass;
 class CCINIClass;
 class CRCEngine;
 class HouseClass;
@@ -39,12 +40,24 @@ struct BaseNodeClass
 
 // Equality for DynamicVectorClass<BaseNodeClass>::FindItemIndex as the
 // executable's instantiation has it inlined (0x42F5E0): the type and the
-// cell; Placed and Attempts are not compared.
+// cell; Placed and Attempts are not compared. The executable's own copy
+// is a member (`left` in ECX); no caller.
+// gamemd 0x42E640 BaseNodeClass::operator==(BaseNodeClass const &) const
 inline bool operator==(BaseNodeClass const & left, BaseNodeClass const & right)
 {
 	return left.BuildingTypeIndex == right.BuildingTypeIndex
 		&& left.MapCoords.X == right.MapCoords.X
 		&& left.MapCoords.Y == right.MapCoords.Y;
+}
+
+// Its negation, compared the same way. A member in the executable; no
+// caller.
+// gamemd 0x42E670 BaseNodeClass::operator!=(BaseNodeClass const &) const
+inline bool operator!=(BaseNodeClass const & left, BaseNodeClass const & right)
+{
+	return !(left.BuildingTypeIndex == right.BuildingTypeIndex
+		&& left.MapCoords.X == right.MapCoords.X
+		&& left.MapCoords.Y == right.MapCoords.Y);
 }
 
 // The AI's base plan: the nodes to build and where (YRpp HouseClass.h,
@@ -141,6 +154,28 @@ public:
 	// vehicle (UndeploysInto) marks the first unplaced node of its type
 	// instead. Named by behavior.
 	void MarkNodePlaced(BuildingClass * building);
+
+	// (?) Node `index`'s Placed flag, unchecked. No caller in the
+	// executable. Named by behavior.
+	bool IsNodePlaced(int index) const;
+
+	// (?) Whether `building` stands for a node of this base: a building of
+	// the base's house whose type and cell (slot 110) are a node's. No
+	// caller in the executable. Named after TS's BaseClass::Is_Node.
+	bool IsNode(BuildingClass * building) const;
+
+	// (?) That node (as IsNode finds it), or null. No caller in the
+	// executable. Named after TS's BaseClass::Get_Node.
+	BaseNodeClass * GetNode(BuildingClass * building);
+
+	// (?) The first node planned at `cell`, of any type, or null. No
+	// caller in the executable. Named after TS's BaseClass::Get_Node.
+	BaseNodeClass * GetNode(CellStruct const & cell);
+
+	// (?) The first node of `type` not placed yet, or null: MarkNodePlaced's
+	// second search out of line. No caller in the executable. Named by
+	// behavior.
+	BaseNodeClass * FirstUnplacedNode(BuildingTypeClass const * type);
 
 	DynamicVectorClass<BaseNodeClass> BaseNodes; // +0x04
 	int PercentBuilt = 0;                        // +0x1C

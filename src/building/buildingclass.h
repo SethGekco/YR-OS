@@ -1507,6 +1507,29 @@ public:
 	// PrimaryFacing.
 	void UpdateAnimations();
 
+	// (?) The turret picture (Anims[Turret], +0x580) of a building with a
+	// turret (slot 255) set to the frame of its facing (the 32-step table
+	// at 0x7F4890) with its step cleared, as Place does in line; answers
+	// the frame, 0 without a turret or a picture. No caller in the
+	// executable. Named by behavior.
+	int UpdateTurretAnimFrame();
+
+	// (?) A wall tower's turret changed to `turret` as UpgradeLevel's
+	// path does in line: for another turret than WallTowerTurret, unless
+	// the type's turret is a voxel, the turret animation is destroyed,
+	// and for a turret other than -1 "<ImageFile>_" and the letter after
+	// 'A' of the turret played in the turret slot and noted. No caller in
+	// the executable. Named by behavior.
+	void SetWallTowerTurret(int turret);
+
+	// (?) Disappear's question for one primary factory out of line: a
+	// factory (null: nothing) whose object no factory of the owner could
+	// produce (FindFactory, type slot 37) gives that production up for
+	// the owner (HouseClass::AbandonProduction), asked with this building
+	// counted off the map (InLimbo set, then put back). No caller in the
+	// executable. Named by behavior.
+	void AbandonFactoryProduction(FactoryClass * factory);
+
 	// (?) The light the building and its animations are drawn with,
 	// worked out again: the cell's Intensity_Normal (signed) through the
 	// flashing (slot 281), then the effect tint (GetEffectTintIntensity)
@@ -1543,6 +1566,12 @@ public:
 	// below the type's End when that is positive. A failed allocation
 	// leaves the slot empty and the turn where it was. Named by behavior.
 	void CreateDamageFireAnims();
+
+	// (?) The damage fires gone: each of the eight fire animations
+	// (+0x5C8) taken off (UnInit, slot 62) and forgotten. No caller in the
+	// executable (the destructor and Limbo do it in line). Named by
+	// behavior.
+	void RemoveDamageFireAnims();
 
 	// Switches the animations between the damaged and the undamaged set:
 	// when that changes IsDamaged, every slot that has an animation plays

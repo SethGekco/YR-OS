@@ -917,6 +917,29 @@ double AStarClass::StepCost(CellClass ** fromSlot, CellClass ** toSlot, bool alt
 	return cost;
 }
 
+// gamemd 0x42A690 AStarClass::IsVisited(int, bool, int) const (?)
+bool AStarClass::IsVisited(int unused, bool ground, int index) const
+{
+	(void)unused;
+	if (ground) {
+		return VisitCounts[index] == SearchID; // +0x18, +0x28
+	}
+	return AltVisitCounts[index] == SearchID; // +0x1C
+}
+
+// gamemd 0x42AA40 AStarClass::StepDirection(CellStruct const &, CellStruct const &) (?)
+int AStarClass::StepDirection(CellStruct const & child, CellStruct const & parent)
+{
+	int const dy = parent.Y - child.Y;
+	if (AbsoluteValue(dy) < 2) {
+		int const dx = parent.X - child.X;
+		if (AbsoluteValue(dx) < 2) {
+			return FacingFromStep[3 * dy + dx + 4]; // 0x818760, centred
+		}
+	}
+	return 8;
+}
+
 // gamemd 0x42AA90 AStarClass::BuildPath(AStarPathQueueNode const *, int *) (?)
 PathFinderData * AStarClass::BuildPath(AStarPathQueueNode const * end, int * directions)
 {

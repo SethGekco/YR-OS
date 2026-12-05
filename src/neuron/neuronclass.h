@@ -91,6 +91,23 @@ public:
 	// the body skips it. Named by behavior.
 	long Save(IStream * stream, int clearDirty);
 
+	// (?) Takes `neuron` while the count is below MaxNeurons: appended to
+	// the list (DynamicVectorClass::AddItem in line; a list that cannot
+	// grow leaves it out) and its +0x2C set to the brain; true. False,
+	// and the neuron untouched, at MaxNeurons. Named by behavior.
+	bool AddNeuron(NeuronClass * neuron);
+
+	// (?) Save's counterpart: E_POINTER for a null stream; the count (4
+	// bytes, the stream's Read; a failing answer is answered), then for
+	// each a new neuron (made as the constructor makes it) loaded (slot 5;
+	// a failing answer is answered at once, the neuron kept in its lists)
+	// and taken (AddNeuron in line). E_OUTOFMEMORY when no neuron can be
+	// made; otherwise 0. Quirks kept: the executable allocates 0x38 bytes
+	// for the 0x3C-byte neuron (here the whole object); a neuron past
+	// MaxNeurons is loaded but neither listed nor freed. Named by
+	// behavior.
+	long Load(IStream * stream);
+
 	int unknown_1C = 0; // +0x1C  (?) Reset's first argument
 	// (?) The most neurons the brain takes: the adding code at 0x43A700
 	// adds one only while the count is below it. Named by behavior.

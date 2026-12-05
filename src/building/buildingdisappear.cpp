@@ -76,3 +76,20 @@ void BuildingClass::Disappear(bool permanently)
 	SendToEachLink(RadioCommand::NotifyUnlink); // slot 160
 	ObjectClass::Disappear(permanently);
 }
+
+// gamemd 0x44EB60 BuildingClass::AbandonFactoryProduction(FactoryClass *) (?)
+void BuildingClass::AbandonFactoryProduction(FactoryClass * factory)
+{
+	if (factory == nullptr) {
+		return;
+	}
+	TechnoClass * const object = factory->GetObject(); // 0x4CA160
+	bool const wasInLimbo = InLimbo; // +0x81
+	InLimbo = true;
+	if (object != nullptr
+		&& object->GetTechnoType()->FindFactory(true, false, false, Owner) == nullptr) { // slot 33; type slot 37; +0x21C
+		Owner->AbandonProduction(Type->Factory, object->GetTechnoType()->GetArrayIndex(), false,
+			false); // 0x4FAA10; +0x520, +0xEB8; type slot 16
+	}
+	InLimbo = wasInLimbo;
+}

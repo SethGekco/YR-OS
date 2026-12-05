@@ -466,6 +466,54 @@ void BinkPlayer::DrawCurrent(Surface * surface, int x, int y, bool whole)
 	DrawSubtitles(surface);
 }
 
+// gamemd 0x433180 BinkPlayer::DrawWhole(Surface *, int, int) (?)
+void BinkPlayer::DrawWhole(Surface * surface, int x, int y)
+{
+	EraseSubtitles(surface); // 0x433330
+	void * const pixels = surface->Lock(0, 0); // slot 23
+	if (pixels != nullptr) {
+		int const pitch = surface->GetPitch();   // slot 29
+		int const rows = surface->GetHeight();   // slot 32
+		Platform::Bink_Copy_To_Buffer(Movie, pixels, pitch, static_cast<unsigned>(rows), static_cast<unsigned>(x),
+			static_cast<unsigned>(y), static_cast<unsigned>(SurfaceType) | Platform::BinkCopyAll); // 0x7E15B8; +0x04, +0x08
+		surface->Unlock(); // slot 24
+	}
+	DrawSubtitles(surface); // 0x433270
+}
+
+// gamemd 0x4333E0 BinkPlayer::SubtitleTime() const (?)
+int BinkPlayer::SubtitleTime() const
+{
+	// imul: the low word of the product.
+	return static_cast<int>(Movie->FrameNum * FrameTime); // +0x04 then +0x0C; +0x24
+}
+
+// gamemd 0x4333F0 BinkPlayer::CheckFocus() (?)
+void BinkPlayer::CheckFocus()
+{
+	if (!DSurface::IsFocused) { // 0xA8ED80
+		if (Playing) { // +0x2C, compared with 1
+			// "Pause bink movie\n" logged (0x818B50; 0x4068E0, dropped).
+			Playing = false;
+			Platform::Bink_Pause(Movie, 1); // 0x7E15B0
+		}
+		return;
+	}
+	if (Playing) {
+		return;
+	}
+	// "Resume bink movie\n" logged (0x818B3C, dropped).
+	Playing = true;
+	Platform::Bink_Pause(Movie, 0);
+	// DrawWhole in line.
+	if (Target == DSurface::Primary) { // +0x0C; 0x887308
+		Point2D const corner = MovieScreen::WindowCorner(); // 0x7E14C4, 0x7E14B8
+		DrawWhole(Target, Area.X + corner.X, Area.Y + corner.Y); // +0x10, +0x14
+	} else {
+		DrawWhole(Target, Area.X, Area.Y);
+	}
+}
+
 // gamemd 0x433270 BinkPlayer::DrawSubtitles(Surface *) (?)
 void BinkPlayer::DrawSubtitles(Surface * surface)
 {

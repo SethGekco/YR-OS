@@ -1127,6 +1127,30 @@ struct OwnerDrawDialogElement
 	// behavior.
 	void * StaticFrameListener = nullptr;     // +0xA4
 
+	// The words DefaultHandlerProc keeps (wave 26), members of their own
+	// as the three above (the executable's words lie in the byte arrays,
+	// whose bytes there are unused here):
+	// (?) A window whose element shares NeedsControlImage: message 0x49D
+	// sets the +0x20 of this window's element too, and message 0x4A0
+	// answers whether there is one. Only code not converted sets it (the
+	// combo box's drop window clears it). Named by behavior.
+	void * LinkedWindow = nullptr;            // +0x0C
+	// (?) The values messages 0x4AA and 0x4EB set (lParam; 0x4AA answers
+	// the old one). Nothing DefaultHandlerProc does reads them. Named by
+	// behavior.
+	std::intptr_t Value018 = 0;               // +0x18
+	std::intptr_t Value050 = 0;               // +0x50
+	// (?) Set by message 0x49A (lParam; the old value answered): while it
+	// is set, WM_TIMER and the mouse messages (0x200 to 0x209) ask
+	// WindowFromPoint at the window's corner, the answer not used. Named
+	// by behavior.
+	std::intptr_t PointProbe = 0;             // +0x24
+	// (?) The object a device context had selected when message 0x49F
+	// saved its state (with its background mode +0x1EC, background colour
+	// +0x1F0 and text colour +0x1F4, Word()); message 0x49E puts them back.
+	// Named by behavior.
+	void * SavedObject = nullptr;             // +0x1E8
+
 private:
 	// The int at `offset` (from the element's start) within Unknown_094.
 	int IntAt(int offset) const;
@@ -1771,7 +1795,7 @@ void Shrink_Window_Procs(WindowProcDict & table);
 // control types RegisterChildControlProc gives them (YRpp WWControlType).
 enum : std::uintptr_t
 {
-	DefaultHandler = 0x610CA0,          // every subclassed window's
+	DefaultHandler = 0x610CA0,          // every subclassed window's (DefaultHandlerProc)
 	ScrollBarHandler = 0x61C690,        // type 8
 	ListBoxHandler = 0x618D40,          // type 4
 	ComboBoxHandler = 0x617250,         // type 3
@@ -1901,6 +1925,77 @@ std::intptr_t SysListViewHandlerProc(void * window, unsigned message, std::uintp
 // edges in PrimaryTextColor (DrawPlainText) when it has one, the window
 // validated; 0.
 std::intptr_t HotkeyHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// Win32's WINDOWPOS (0x1C bytes in the executable), WM_WINDOWPOSCHANGING's
+// lParam.
+struct WindowPos
+{
+	void * Window = nullptr;      // +0x00 hwnd
+	void * InsertAfter = nullptr; // +0x04 hwndInsertAfter
+	int X = 0;                    // +0x08
+	int Y = 0;                    // +0x0C
+	int Width = 0;                // +0x10 cx
+	int Height = 0;               // +0x14 cy
+	unsigned Flags = 0;           // +0x18 SWP_*
+};
+
+// YRpp's names (wave 26, DefaultHandlerProc's): how deep WM_PAINTs nest
+// (PaintDepth) and the display rectangle they painted, grown by each
+// (PaintLeft and PaintTop start at 0xFFFFFF, PaintRight and PaintBottom
+// at 0; put back when the outermost paint ends).
+extern int PaintDepth;  // 0xAC48DC
+extern int PaintLeft;   // 0x83367C
+extern int PaintTop;    // 0x833680
+extern int PaintRight;  // 0xAC48E0
+extern int PaintBottom; // 0xAC48E4
+// YRpp AboutToCallSetWindowPos (an int there; the code writes and reads
+// one byte): set while message 0x4A9 brings a window to the top.
+extern bool AboutToCallSetWindowPos; // 0xAC48E8
+// YRpp's names: the combo box's open drop window and the dialog it is
+// open in (set by the drop window's procedure, not converted).
+extern void * ComboDropActiveDropHwnd;   // 0xAC48C0
+extern void * ComboDropActiveParentHwnd; // 0xAC48C4
+// (?) DSurface::IsFocused as the last message found it (a byte, 1 in the
+// executable's data). Named by behavior.
+extern bool LastFocused; // 0x833678
+
+// YRpp OwnerDraw::DefaultHandler: the window procedure every owner-drawn
+// dialog and control is subclassed with (RegisterChildControlProc);
+// it answers WM_SETCURSOR 1 and an input method message what the IME
+// answered (ServiceIMEMessage, GetIMEResult), and hands the rest to the
+// window's owner-draw procedure (SubclassProcs; "the procedure" below)
+// after its own work:
+// - While windows are on the active window stack (a function-local
+//   static, YRpp ActiveWindowStack: message 0x4A9 takes `wParam`, or the
+//   window, off it and with a nonzero lParam puts it back on top, then
+//   SetWindowPos with SWP_NOSIZE | SWP_NOMOVE, answering the old top;
+//   WM_DESTROY takes the window off), a mouse or key message (0x200 to
+//   0x209, 0xA0 to 0xA9, 0x100 to 0x108 but WM_SYSKEYDOWN, WM_SYSKEYUP
+//   and WM_SYSCHAR; also 0x49B, WM_TIMER and 0x4AD) for a window outside
+//   the top one with a parent and an id above 0 is dropped (0), and a
+//   window on the stack keeps WM_WINDOWPOSCHANGING from moving it in the
+//   Z order (the top one only to HWND_TOP).
+// - A message that is already being handled for the window is dropped
+//   (0) unless it is WM_COMMAND, WM_SYSKEYDOWN, WM_SYSKEYUP,
+//   WM_SYSCOMMAND or WM_SYSCHAR (a function-local static table, YRpp
+//   MessageProcessedGuard).
+// - WM_PAINT while the game window has no focus is validated (0).
+// - Messages 0x49A to 0x4AA, 0x4B2 to 0x4B5, 0x4CE, 0x4D1 and 0x4EB read
+//   and write the window's element (Dialogs; the text, the state of a
+//   device context, the words above); WM_SETFOCUS and WM_KILLFOCUS keep
+//   HasFocus; WM_ERASEBKGND answers 1; the text messages of the edit, list
+//   and combo boxes are not handed on (0 or -1).
+// - WM_MOUSEMOVE gives the dialog's tooltip control (0x695) the tooltip
+//   text of the window (0x4E8, 0x4E9, the string table).
+// - WM_PAINT of a window in Dialogs: the procedure called only for a
+//   dialog or a control of a dialog that painted (+0x1FC), its children
+//   and the dialogs over it repainted, and when the outermost paint ends
+//   the painted rectangle copied from DSurface::Alternate onto the
+//   Primary (with the open animation the first time, +0x1FC 1).
+// - WM_NCDESTROY frees the window's picture and its entries in the three
+//   dictionaries and its GWL_USERDATA.
+// WM_INITDIALOG answers 0.
+std::intptr_t DefaultHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The colours and measures of the dialogs' controls (YRpp's names; each
 // set by InitCommonDialogStuff and by RegisterChildControlProc, COLORREFs

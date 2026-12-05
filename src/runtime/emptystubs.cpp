@@ -70,3 +70,11 @@ int EmptyStubs::Value750()
 {
 	return 0x2EE;
 }
+
+// gamemd 0x430F60 EmptyStubs::ZeroPair(int *) (?)
+int * EmptyStubs::ZeroPair(int * result)
+{
+	result[0] = 0;
+	result[1] = 0;
+	return result;
+}

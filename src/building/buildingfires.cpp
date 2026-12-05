@@ -52,3 +52,14 @@ void BuildingClass::CreateDamageFireAnims()
 		}
 	}
 }
+
+// gamemd 0x43C2A0 BuildingClass::RemoveDamageFireAnims() (?)
+void BuildingClass::RemoveDamageFireAnims()
+{
+	for (AnimClass *& fire : DamageFireAnims) { // +0x5C8
+		if (fire != nullptr) {
+			fire->UnInit(); // slot 62
+			fire = nullptr;
+		}
+	}
+}

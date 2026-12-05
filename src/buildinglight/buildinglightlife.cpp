@@ -160,6 +160,14 @@ int BuildingLightClass::GetStrayStep() const
 	return (distance - inner) / step;
 }
 
+// gamemd 0x436DA0 BuildingLightClass::GetBeamWidth() const (?)
+int BuildingLightClass::GetBeamWidth() const
+{
+	int const stray = GetStrayStep(); // in line (0x436E80's body)
+	return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(stray), 5.973333333333333)) // 0x7E3A98
+		+ RulesClass::Instance->SpotlightRadius; // 0x8871E0, +0x7A8
+}
+
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
 

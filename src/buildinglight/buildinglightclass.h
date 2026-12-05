@@ -168,6 +168,11 @@ public:
 	// behavior.
 	int GetStrayStep() const;
 
+	// (?) The beam's half width at the light: GetStrayStep (in line) x
+	// 5.97 (truncated) + SpotlightRadius, as Draw and Update work it out
+	// in line. No caller in the executable. Named by behavior.
+	int GetBeamWidth() const;
+
 	// Every spotlight made by the game's constructor (YRpp
 	// BuildingLightClass::Array, 0x8B4190): the generated
 	// BuildingLightClass_Array of game/initialvalues.h.

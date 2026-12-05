@@ -99,6 +99,24 @@ public:
 	// with the old subtitles erased when `whole`, the subtitles drawn.
 	void DrawCurrent(Surface * surface, int x, int y, bool whole);
 
+	// (?) DrawCurrent with `whole` set, out of line: the last subtitle
+	// line erased, the frame copied whole (BinkCopyAll) to `x`, `y` and
+	// the subtitles drawn. No caller in the executable. Named by
+	// behavior.
+	void DrawWhole(Surface * surface, int x, int y);
+
+	// (?) The movie's frame number times FrameTime: the subtitle time
+	// reached. No caller in the executable. Named by behavior.
+	int SubtitleTime() const;
+
+	// (?) DrawFrame's focus test out of line: without the focus a playing
+	// movie is paused ("Pause bink movie", logged); with it a paused one
+	// goes on ("Resume bink movie") and its frame is drawn again whole
+	// at the drawing area (moved to the window's place on the screen for
+	// the primary surface). No caller in the executable. Named by
+	// behavior.
+	void CheckFocus();
+
 	// (?) The subtitles' picture of the current line onto `surface`,
 	// centred across the drawing area, at its bottom.
 	void DrawSubtitles(Surface * surface);

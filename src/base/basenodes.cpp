@@ -22,6 +22,12 @@ void BaseNodeClass::ShiftBy(CellStruct delta)
 	MapCoords.Y = static_cast<short>(MapCoords.Y + delta.Y);
 }
 
+// gamemd 0x42E800 BaseClass::IsNodePlaced(int) const (?)
+bool BaseClass::IsNodePlaced(int index) const
+{
+	return BaseNodes.Items[index].Placed; // +0x08, +0x08
+}
+
 // gamemd 0x42E820 BaseClass::GetBuilding(int) const (?)
 BuildingClass * BaseClass::GetBuilding(int index) const
 {
@@ -141,4 +147,66 @@ void BaseClass::Write_INI(CCINIClass & ini, char const * section)
 		}
 		ini.WriteString(section, key, value); // 0x528660
 	}
+}
+
+// gamemd 0x42E990 BaseClass::IsNode(BuildingClass *) const (?)
+bool BaseClass::IsNode(BuildingClass * building) const
+{
+	if (building->Owner == Owner) { // +0x21C, +0x74
+		for (int i = 0; i < BaseNodes.Count; ++i) { // +0x14
+			BaseNodeClass const * const node = &BaseNodes.Items[i];
+			if (building->Type->ArrayIndex == node->BuildingTypeIndex) { // +0x520, +0xDF8
+				CellStruct where;
+				CellStruct const * const at = building->GetMapCoords(&where); // slot 110
+				if (at->X == node->MapCoords.X && at->Y == node->MapCoords.Y) {
+					// The node's address tested against null (never null
+					// with a list to search).
+					return node != nullptr;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+// gamemd 0x42EA30 BaseClass::GetNode(BuildingClass *) (?)
+BaseNodeClass * BaseClass::GetNode(BuildingClass * building)
+{
+	if (building->Owner == Owner) { // +0x21C, +0x74
+		for (int i = 0; i < BaseNodes.Count; ++i) {
+			BaseNodeClass * const node = &BaseNodes.Items[i];
+			if (building->Type->ArrayIndex == node->BuildingTypeIndex) { // +0x520, +0xDF8
+				CellStruct where;
+				CellStruct const * const at = building->GetMapCoords(&where); // slot 110
+				if (at->X == node->MapCoords.X && at->Y == node->MapCoords.Y) {
+					return node;
+				}
+			}
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x42EAD0 BaseClass::GetNode(CellStruct const &) (?)
+BaseNodeClass * BaseClass::GetNode(CellStruct const & cell)
+{
+	for (int i = 0; i < BaseNodes.Count; ++i) {
+		BaseNodeClass * const node = &BaseNodes.Items[i];
+		if (cell.X == node->MapCoords.X && cell.Y == node->MapCoords.Y) { // +0x04
+			return node;
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x42F340 BaseClass::FirstUnplacedNode(BuildingTypeClass const *) (?)
+BaseNodeClass * BaseClass::FirstUnplacedNode(BuildingTypeClass const * type)
+{
+	for (int i = 0; i < BaseNodes.Count; ++i) {
+		BaseNodeClass * const node = &BaseNodes.Items[i];
+		if (node->BuildingTypeIndex == type->ArrayIndex && !node->Placed) { // +0xDF8; +0x08
+			return node;
+		}
+	}
+	return nullptr;
 }

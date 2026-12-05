@@ -257,6 +257,18 @@ bool Drawing::BitBlit(Surface * dest, RectangleStruct const * destRect, Surface 
 		brightness, tint, 0);
 }
 
+// gamemd 0x4379A0 Drawing::BitBlitRLEWhole(Surface *, RectangleStruct const *, Surface *, RectangleStruct const *, RLEBlitter *, int, int, int, int) (?)
+bool Drawing::BitBlitRLEWhole(Surface * dest, RectangleStruct const * destRect, Surface * source,
+	RectangleStruct const * sourceRect, RLEBlitter * blitter, int zAdjust, int zGradient, int brightness, int unused)
+{
+	RectangleStruct sourceWhole;
+	source->GetRect(&sourceWhole); // slot 30
+	RectangleStruct destWhole;
+	dest->GetRect(&destWhole);
+	return BitBlitRLE(dest, &destWhole, destRect, source, &sourceWhole, sourceRect, blitter, zAdjust, zGradient,
+		brightness, unused, nullptr, 0, 0, 0); // 0x437A10
+}
+
 // gamemd 0x437A10 Drawing::BitBlitRLE(Surface *, RectangleStruct const *, RectangleStruct const *, Surface *, RectangleStruct const *, RectangleStruct const *, RLEBlitter *, int, int, int, int, Surface *, int, int, int) (?)
 bool Drawing::BitBlitRLE(Surface * dest, RectangleStruct const * destClip, RectangleStruct const * destRect,
 	Surface * source, RectangleStruct const * sourceBounds, RectangleStruct const * sourceRect, RLEBlitter * blitter,

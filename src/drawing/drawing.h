@@ -141,6 +141,12 @@ void ClearDirtyAreas();
 // Named by behavior.
 bool SaveRect(Surface * surface, RectangleStruct const & rect, Buffer const & buffer);
 
+// (?) The bytes a saved rectangle of `width` x `height` pixels of
+// `surface` takes: its pixel size (slot 28) x `width` x `height`, as
+// SaveRect sizes its block in line. A __fastcall (`surface` in ECX,
+// `width` in EDX). No caller in the executable. Named by behavior.
+int SaveRectBytes(Surface * surface, int width, int height);
+
 // (?) The other way: `buffer`'s block, as such a surface, back onto
 // `rect` of `surface` through its CopyFromPart (slot 2, from the
 // block's (0, 0)); its answer. Named by behavior.

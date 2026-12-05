@@ -47,4 +47,10 @@ void Ignore2(int first, int second);
 // AircraftTrackerClass::Add and FootClass::Jumpjet_LocationClear): 750.
 int Value750();
 
+// (?) Two zero words stored at `result`, `result` answered, `ret 4`
+// with ECX not read (0x430F60, between BeaconManagerClass::CanPlaceBeacon
+// and SelectBeaconAt): a member that answers an eight-byte object of
+// zeros (a Point2D?) through the hidden result pointer.
+int * ZeroPair(int * result);
+
 } // namespace EmptyStubs

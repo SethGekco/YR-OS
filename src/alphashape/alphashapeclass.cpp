@@ -25,15 +25,24 @@ void AlphaShapeClass::PointerExpired(AbstractClass * object, bool removed)
 namespace {
 
 // Not a game function: the blend table's construction, inlined in both
-// constructors and in DeleteOrphans. Once (the flag at 0x89A134): the high
-// byte times the low byte over 127, clamped. (The original's sign fix-ups
-// never fire for these indices.)
+// constructors and in DeleteOrphans. Once (the flag at 0x89A134); the
+// building itself is FillBlendTable's (0x4216C0) body.
 void BuildBlendTable()
 {
 	if (AlphaShapeClass::BlendTableBuilt) {
 		return;
 	}
-	AlphaShapeClass::BlendTableBuilt = true;
+	AlphaShapeClass::FillBlendTable();
+}
+
+} // namespace
+
+// gamemd 0x4216C0 AlphaShapeClass::FillBlendTable() (?)
+void AlphaShapeClass::FillBlendTable()
+{
+	BlendTableBuilt = true; // 0x89A134, set first
+	// The high byte times the low byte over 127, clamped. (The original's
+	// sign fix-ups never fire for these indices.)
 	for (int index = 0; index < 0x10000; ++index) {
 		int value = ((index >> 8) * (index & 0xFF)) / 0x7F;
 		if (value < 0) {
@@ -41,11 +50,9 @@ void BuildBlendTable()
 		} else if (value > 0xFF) {
 			value = 0xFF;
 		}
-		AlphaShapeClass::BlendTable[index] = static_cast<unsigned char>(value);
+		BlendTable[index] = static_cast<unsigned char>(value); // 0x88A118
 	}
 }
-
-} // namespace
 
 // gamemd 0x420960 AlphaShapeClass::AlphaShapeClass(ObjectClass*, int, int)
 AlphaShapeClass::AlphaShapeClass(ObjectClass * object, int x, int y)

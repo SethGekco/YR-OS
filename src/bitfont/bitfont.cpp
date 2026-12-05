@@ -840,7 +840,7 @@ bool BitText::DrawTextBold(BitFont * font, Surface * surface, WideChar const * t
 	return drawn;
 }
 
-// (0x435340; no function of the ledger, from the disassembly.)
+// gamemd 0x435340 BitText::DrawTextShadowed(BitFont *, Surface *, wchar_t const *, int, int, int, int, char, int, int) (?)
 bool BitText::DrawTextShadowed(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int width,
 	int height, char flags, int maxChars, int fade)
 {

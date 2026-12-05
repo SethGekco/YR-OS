@@ -299,7 +299,7 @@ public:
 	// (?) DrawText with a shadow: the font's line start set to `x`, the
 	// text drawn in DefaultColor2 at (`x` + 1, `y` + 1), then in the colour
 	// the font had at (`x`, `y`). The answer is the second DrawText's,
-	// false without a font. No function of the ledger (0x435340), no caller.
+	// false without a font. No caller in the executable.
 	bool DrawTextShadowed(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int width,
 		int height, char flags, int maxChars, int fade);
 

@@ -70,6 +70,12 @@ public:
 	static unsigned char BlendTable[0x10000];
 	static bool BlendTableBuilt;
 
+	// (?) The blend table built whatever the flag says (the flag set
+	// first): the out-of-line copy of what the constructors and
+	// DeleteOrphans do in line when the flag is clear. No caller in the
+	// executable. Named by behavior.
+	static void FillBlendTable();
+
 	// The constructor the class factory (0x6C6110) makes a shape to load
 	// into with: no object, an empty rectangle and no image; it registers
 	// in the same two lists and builds the blend table like the other one.

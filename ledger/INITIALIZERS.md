@@ -96,7 +96,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-224 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 270 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+224 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 271 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886f90 (constant DSurface::SidebarBounds): src/graphics/surface.h, src/power/powerclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
 - 0x886f94 (constant): src/power/powerclass.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
@@ -254,8 +254,9 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xac17c0 (constant): src/spotlight/spotlightclass.cpp
 - 0xac1cb8 (constant OwnerDraw::TooltipBlitState): src/ui/ownerdraw.h, src/ui/ownerdrawpaint.cpp
 - 0xac1ccc (constant): src/ui/ownerdrawpaint.cpp
-- 0xac1dcc (constant): src/ui/ownerdrawpaint.cpp
+- 0xac1dcc (constant): src/ui/ownerdrawdefault.cpp, src/ui/ownerdrawpaint.cpp
 - 0xac1dd0 (constant): src/ui/ownerdrawpaint.cpp
+- 0xac1dd4 (constant): src/ui/ownerdrawdefault.cpp
 - 0xac4928 (constant): src/parasite/parasiteclass.cpp
 - 0xac4948 (constant): src/parasite/parasiteclass.cpp
 - 0xac494c (constant): src/parasite/parasiteclass.cpp

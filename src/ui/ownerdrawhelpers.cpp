@@ -47,7 +47,7 @@ bool OwnerDraw::MessageKey::operator==(MessageKey const & other) const
 }
 
 // DefaultHandler's table's out-of-line members (its constructor 0x610DD0
-// and lookups are inline in DefaultHandler, not converted).
+// and lookups are inline in DefaultHandler: ui/ownerdrawdefault.cpp).
 // gamemd 0x625090 Dictionary<MessageKey, bool>::Remove(MessageKey const &, bool *) (?)
 template bool Dictionary<OwnerDraw::MessageKey, bool>::Remove(OwnerDraw::MessageKey const &, bool *);
 // gamemd 0x6252F0 Dictionary<MessageKey, bool>::Expand() (?)
@@ -287,6 +287,9 @@ template bool OwnerDraw::CountedArray<int>::Grow();
 template bool OwnerDraw::CountedArray<int>::Shrink();
 // gamemd 0x625990 OwnerDraw::CountedArray<HWND>::Grow() (?)
 template bool OwnerDraw::CountedArray<void *>::Grow();
+// (CountedArray<HWND>::Shrink has no copy of its own: inline in
+// DefaultHandler, 0x610CA0.)
+template bool OwnerDraw::CountedArray<void *>::Shrink();
 // gamemd 0x625A20 OwnerDraw::CountedArray<ListRow>::Grow() (?)
 template bool OwnerDraw::CountedArray<OwnerDraw::ListRow>::Grow();
 // gamemd 0x6254D0 OwnerDraw::CountedArray<ListRow>::Shrink() (?)

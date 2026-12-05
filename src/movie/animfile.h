@@ -99,6 +99,22 @@ public:
 	// Reads page `page` into the page buffer unless it is there already;
 	// false while nothing is loaded or when the read comes up short.
 	bool LoadPage(int page);
+	// (?) The page holding record `record`: the first page table entry
+	// whose records take it in, -1 for none or for a record at or past
+	// the header's frame count. Named by behavior; GetFrame does this in
+	// line. No caller in the executable.
+	int PageOfRecord(int record) const;
+	// (?) Where record `record` lies in the page buffer: past the page's
+	// 8 bytes, its record sizes, the records before it and the record's
+	// own first 2 bytes. Its page is read first (LoadPage in line, its
+	// answer not asked); null without a page. Named by behavior; no
+	// caller in the executable.
+	unsigned char * RecordData(int record);
+	// (?) The size of record `record`'s frame data: its size less the 2
+	// leading bytes (when 2 or more), its page read first as RecordData
+	// reads it; 0 without a page. Named by behavior; no caller in the
+	// executable.
+	unsigned RecordSize(int record);
 	// Decodes one record (`size` bytes at `data`: a 16-bit format, then
 	// the frame) into `dest` (`destSize` bytes): format 0 is the whole
 	// picture, raw; format 1 is a delta in Deluxe Paint's run/skip/dump

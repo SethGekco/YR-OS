@@ -231,6 +231,90 @@ bool AnimFile::LoadPage(int page)
 	return true;
 }
 
+namespace {
+
+// Not a game function: LoadPage in line (defined after RecordData).
+void ReadPageQuietly(AnimFile & anim, int page);
+
+} // namespace
+
+// gamemd 0x426E80 AnimFile::PageOfRecord(int) const (?)
+int AnimFile::PageOfRecord(int record) const
+{
+	if (record < Header.FrameCount) { // +0xCC
+		for (int i = 0; i < Header.PageCount; ++i) { // +0x92
+			int const first = Pages[i].FirstRecord; // +0x80C
+			if (first <= record && record < first + Pages[i].RecordCount) {
+				return i;
+			}
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x426ED0 AnimFile::RecordData(int) (?)
+unsigned char * AnimFile::RecordData(int record)
+{
+	int const page = PageOfRecord(record); // in line
+	// (The original's test of the page against -1 after the search never
+	// fails.)
+	if (page == -1) {
+		return nullptr;
+	}
+	ReadPageQuietly(*this, page);
+	unsigned char const * const sizes = PageBuffer + 8; // +0xE10
+	int const index = record - Pages[page].FirstRecord;
+	std::size_t offset = Pages[page].RecordCount * 2 + 8;
+	for (int i = 0; i < index; ++i) {
+		offset += Read16(sizes + i * 2);
+	}
+	return PageBuffer + offset + 2;
+}
+
+namespace {
+
+// Not a game function: LoadPage in line as RecordData and RecordSize have
+// it (the loaded flag asked, the read's answer not).
+void ReadPageQuietly(AnimFile & anim, int page)
+{
+	if (anim.IsLoaded && anim.CurrentPage != page) { // +0x88, +0xE18
+		anim.CurrentPage = page;
+		anim.File->Seek(page * 0x10000 + FirstPageOffset, FileSeekMode::Set); // slot 10
+		int const size = anim.PageSize(page);
+		int fits = size;
+		if constexpr (Fixes::Enabled) {
+			// FIX AnimRecordPageBound: the executable reads a page larger
+			// than the buffer whole, past the buffer's end (as LoadPage);
+			// this reads to the buffer's end.
+			fits = size < PageBufferSize ? size : PageBufferSize;
+		}
+		anim.File->ReadBytes(anim.PageBuffer, fits); // slot 9
+	}
+}
+
+} // namespace
+
+// gamemd 0x426FD0 AnimFile::RecordSize(int) (?)
+unsigned AnimFile::RecordSize(int record)
+{
+	int const page = PageOfRecord(record); // in line
+	if (page == -1) {
+		return 0;
+	}
+	ReadPageQuietly(*this, page);
+	int const index = record - Pages[page].FirstRecord;
+	// (Negative never: the search took the record in. The original reads
+	// the sizes up to the record's and keeps the last.)
+	if (index < 0) {
+		return 0;
+	}
+	unsigned size = Read16(PageBuffer + 8 + index * 2);
+	if (size >= 2) {
+		size -= 2;
+	}
+	return size;
+}
+
 // gamemd 0x426A90 AnimFile::GetFrame(int) (?)
 BSurface * AnimFile::GetFrame(int frame)
 {

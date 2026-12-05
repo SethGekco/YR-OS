@@ -5017,11 +5017,11 @@ inline constexpr int g_ac1cc4 = 0; // gamemd 0x6107a0
 inline constexpr int g_ac1cc8 = 0; // gamemd 0x6107a0
 // 0xac1ccc: also declared in src/ui/ownerdrawpaint.cpp
 inline constexpr short g_ac1ccc = 0; // gamemd 0x6107a0
-// 0xac1dcc: also declared in src/ui/ownerdrawpaint.cpp
+// 0xac1dcc: also declared in src/ui/ownerdrawdefault.cpp, src/ui/ownerdrawpaint.cpp
 inline constexpr int g_ac1dcc = 0; // gamemd 0x6107a0
 // 0xac1dd0: also declared in src/ui/ownerdrawpaint.cpp
 inline constexpr int g_ac1dd0 = 0; // gamemd 0x6107a0
-// 0xac1dd4
+// 0xac1dd4: also declared in src/ui/ownerdrawdefault.cpp
 inline constexpr int g_ac1dd4 = 0; // gamemd 0x6107a0
 // 0xac1df8
 inline constexpr int g_ac1df8 = 0; // gamemd 0x6004f0

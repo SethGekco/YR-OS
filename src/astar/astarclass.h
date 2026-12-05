@@ -355,6 +355,19 @@ public:
 	// result arrives in ECX, `from` in EDX). Named by behavior.
 	static CellStruct * StepFace(CellStruct * result, CellStruct const & from, int face);
 
+	// (?) Whether cell `index` was seen by the current search: its visit
+	// number (VisitCounts, or AltVisitCounts on a bridge deck when
+	// `ground` is false) is SearchID. The first argument is not read. No
+	// caller in the executable. Named by behavior.
+	bool IsVisited(int unused, bool ground, int index) const;
+
+	// (?) The facing BuildPath records for the step from `child` to its
+	// neighbour `parent` (the table at 0x818760 at 3 * dy + dx, the step
+	// taken as parent less child), 8 for cells not next to each other.
+	// Not a member in the executable (`child` arrives in ECX, `parent` in
+	// EDX). No caller. Named by behavior.
+	static int StepDirection(CellStruct const & child, CellStruct const & parent);
+
 	// The one path finder (YRpp AStarClass::Instance, 0x87E8B8).
 	static AStarClass Instance;
 
