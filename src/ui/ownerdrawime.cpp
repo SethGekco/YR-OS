@@ -3,9 +3,13 @@
 #include "game/globals.h"
 #include "platform/com.h"
 #include "platform/ime.h"
+#include "platform/imestatus.h"
+#include "platform/window.h"
 #include "runtime/fixes.h"
 #include "ui/webbrowser.h"
 
+#include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 
@@ -221,4 +225,84 @@ int OwnerDraw::CollectChildHwndProc(void * window, ChildWindowList * list)
 	list->Items[index] = window;
 	++list->Count;
 	return 1;
+}
+
+// ---- Wave 26 (w26b13): the rest of the input method helpers.
+
+// gamemd 0x777E40 OwnerDraw::AppendIMECandidate(HIMC, unsigned, char *, size_t) (?)
+void OwnerDraw::AppendIMECandidate(void * context, unsigned index, char * buffer, std::size_t size)
+{
+	if (context == nullptr) {
+		return;
+	}
+	unsigned const bytes = Platform::Ime_Get_Candidate_List(context, index, nullptr, 0); // 0x7C8A2E
+	if (bytes == 0) {
+		return;
+	}
+	unsigned char * const block = static_cast<unsigned char *>(std::malloc(bytes)); // 0x7C9430
+	if (block == nullptr) {
+		return;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX IMECandidateListRead: the executable reads the list from a
+		// block it never fills and takes the selected entry's offset for
+		// the text's address; this fills the block and reads the text at
+		// the offset from it.
+		Platform::Ime_Get_Candidate_List(context, index, block, bytes);
+	}
+	std::uint32_t count;     // +0x08 dwCount
+	std::uint32_t selection; // +0x0C dwSelection
+	std::memcpy(&count, block + 0x8, sizeof(count));
+	std::memcpy(&selection, block + 0xC, sizeof(selection));
+	if (count != 0 && selection < count) {
+		std::uint32_t offset; // +0x18 dwOffset[selection]
+		std::memcpy(&offset, block + 0x18 + static_cast<std::size_t>(selection) * 4, sizeof(offset));
+		char const * text = reinterpret_cast<char const *>(static_cast<std::uintptr_t>(offset));
+		if constexpr (Fixes::Enabled) {
+			text = reinterpret_cast<char const *>(block + offset);
+		}
+		std::strncat(buffer, text, size); // 0x7CB550
+		buffer[size - 1] = 0;
+	}
+	std::free(block); // 0x7C93E8
+}
+
+// gamemd 0x777F90 OwnerDraw::SendIMEResult(HWND) (?)
+void OwnerDraw::SendIMEResult(void * window)
+{
+	if (Unsorted::hIMC == nullptr) { // 0xB7355C
+		return;
+	}
+	char text[0x204];
+	long const length = Platform::Ime_Get_Composition_String(Unsorted::hIMC, 0x800, text, 0x200); // GCS_RESULTSTR; 0x7C8A34
+	if (length <= 0) {
+		return;
+	}
+	text[length] = 0;
+	WideChar wide[0x102];
+	int count = Platform::Multi_Byte_To_Wide(text, static_cast<int>(std::strlen(text)), wide, 0x100); // 0x7E11C4
+	if (count < 0) {
+		count = 0;
+	}
+	wide[count] = 0;
+	for (int i = 0; i < count; ++i) {
+		unsigned const unit = static_cast<unsigned short>(wide[i]);
+		Platform::Send_Message(window, 0x4D9, unit, static_cast<std::intptr_t>(unit)); // 0x7E14A4
+	}
+}
+
+// gamemd 0x778130 OwnerDraw::CloseIME() (?)
+void OwnerDraw::CloseIME()
+{
+	if (Unsorted::hIMC != nullptr) {
+		Platform::Ime_Set_Open_Status(Unsorted::hIMC, 0); // 0x7C8A3A
+	}
+}
+
+// gamemd 0x778150 OwnerDraw::OpenIME() (?)
+void OwnerDraw::OpenIME()
+{
+	if (Unsorted::hIMC != nullptr) {
+		Platform::Ime_Set_Open_Status(Unsorted::hIMC, 1);
+	}
 }

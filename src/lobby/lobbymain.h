@@ -95,8 +95,8 @@ bool Fetch_Scenario();
 // hosted game, 1 the host started the guest's game. Named by behavior.
 bool LAN_Lobby();
 
-// (?) The LAN lobby dialog's procedure (0x5DDBD0; not in the ledger,
-// converted in wave 24d without a marker). WM_PAINT, WM_ERASEBKGND (1)
+// (?) The LAN lobby dialog's procedure (0x5DDBD0; converted in wave 24d,
+// checked against the disassembly and pinned in wave 26). WM_PAINT, WM_ERASEBKGND (1)
 // and WM_DRAWITEM (1) as the other lobbies; WM_MOUSEMOVE the tooltip
 // (netdlg2.cpp line 0x987); 0x4DB the focus along the tab order
 // (OwnerDraw::Focus_Next_Tab_Item); 0x4EC SendTransitionComplete. Its
@@ -119,8 +119,8 @@ bool LAN_Lobby();
 // other way). Everything else answers 0. Named by behavior.
 std::intptr_t LAN_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
-// (?) The host's game lobby's procedure (0x5DE520; not in the ledger,
-// converted in wave 24d without a marker). Every message but 0x497 goes
+// (?) The host's game lobby's procedure (0x5DE520; converted in wave 24d,
+// checked against the disassembly and pinned in wave 26). Every message but 0x497 goes
 // to Options_Dialog_Proc first. WM_DESTROY the progress window cleared;
 // WM_PAINT, WM_ERASEBKGND, WM_DRAWITEM, the tooltip (WM_NCHITTEST, line
 // 0xB29), 0x4E9 and 0x4EC as the guest's lobby; 0x49B a control's text

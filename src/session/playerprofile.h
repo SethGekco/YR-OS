@@ -70,6 +70,14 @@ public:
 	// behavior.
 	static void Unlocalize_Months(WideWstring const & text, Wstring & out);
 
+	// (?) `text` widened into `out` (0x779650, a __fastcall: ECX = `text`,
+	// EDX = `out`; CharToWideRing of its buffer, WideWstring::Set), and
+	// the reverse (0x779670: WideToCharRing, Wstring::Set). Beside the
+	// month helpers; no caller in the executable reaches them. Wave 26
+	// (w26b13); named by behavior.
+	static void Widen(Wstring const & text, WideWstring & out);
+	static void Narrow(WideWstring const & text, Wstring & out);
+
 	// (?) `count` games added to Wins, Losses or Disconnects and the
 	// profile marked Changed, unless the count is -1 (none kept): nothing
 	// then (0x77A870, 0x77A890, 0x77A8B0). Named by behavior.

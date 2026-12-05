@@ -12,7 +12,8 @@
 WOL::GlobalList<WOL::TUser> WOL::Users;  // 0xB77900
 WOL::TUser WOL::FlaggedUser;       // 0xB777B0
 // gamemd 0x77C8E0 WOL::Buddies initializer (?)
-WOL::List<Wstring> WOL::Buddies;   // 0xB73AA8
+// gamemd 0x77C900 WOL::Buddies exit routine (?)
+WOL::GlobalList<Wstring> WOL::Buddies;   // 0xB73AA8
 // gamemd 0x77C350 WOL::TeamQueries initializer (?)
 // gamemd 0x77C370 WOL::TeamQueries exit routine (?)
 WOL::GlobalList<Wstring> WOL::TeamQueries;   // 0xB777A0
@@ -29,7 +30,8 @@ WOL::GlobalList<WOL::TChannel> WOL::Channels; // 0xB76AE0
 // gamemd 0x77B960 WOL::LobbyChannels exit routine (?)
 WOL::GlobalList<WOL::TChannel> WOL::LobbyChannels; // 0xB73E10
 // gamemd 0x77C940 WOL::BuddyFinds initializer (?)
-WOL::List<Wstring> WOL::BuddyFinds; // 0xB76980
+// gamemd 0x77C960 WOL::BuddyFinds exit routine (?)
+WOL::GlobalList<Wstring> WOL::BuddyFinds; // 0xB76980
 // gamemd 0x77B900 WOL::Servers initializer (?)
 // gamemd 0x77B920 WOL::Servers exit routine (?)
 WOL::GlobalList<WOL::TServer> WOL::Servers; // 0xB778D8

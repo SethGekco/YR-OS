@@ -21,6 +21,7 @@
 // VERIFIES 0x6586D0
 // VERIFIES 0x77D840
 // VERIFIES 0x5FBEF0
+// VERIFIES 0x77D820
 #include "w24u_b_standins.h"
 #include "w23d_stage.h"
 

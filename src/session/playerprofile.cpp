@@ -307,3 +307,15 @@ void PlayerProfile::Add_Disconnects(int count)
 		Disconnects += count;
 	}
 }
+
+// gamemd 0x779650 PlayerProfile::Widen(Wstring const &, WideWstring &) (?)
+void PlayerProfile::Widen(Wstring const & text, WideWstring & out)
+{
+	out.Set(CharToWideRing(text.PeekBuffer())); // 0x7B5440, 0x735120, 0x7B7600
+}
+
+// gamemd 0x779670 PlayerProfile::Narrow(WideWstring const &, Wstring &) (?)
+void PlayerProfile::Narrow(WideWstring const & text, Wstring & out)
+{
+	out.Set(WideToCharRing(text.PeekBuffer())); // 0x7B7140, 0x7350C0, 0x7B5A40
+}

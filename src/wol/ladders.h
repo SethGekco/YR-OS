@@ -23,7 +23,7 @@ extern unsigned ProductSKU; // 0x84A234
 // (?) The names whose ladder entries are still to be asked for, oldest
 // first (0xB779B0; zeroed by the start-up initializer 0x77C9A0). Named by
 // behavior.
-extern List<Wstring> LadderQueries; // 0xB779B0
+extern GlobalList<Wstring> LadderQueries; // 0xB779B0
 
 // (?) Up to ten names taken from the front of LadderQueries (none queued:
 // nothing), joined with ':', and sent to the ladder server (LadderHost,

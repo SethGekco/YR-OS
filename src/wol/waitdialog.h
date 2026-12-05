@@ -107,4 +107,11 @@ void Answer_Arrived(unsigned bit);
 // in ECX). Named by behavior.
 void Open_Browser_Dialog(char const * topic);
 
+// (?) Open_Browser_Dialog of "Battleclans" (0x77D8C0, and its byte for
+// byte copy 0x77D8D0) and of "Ladder" (0x77D8E0): `mov ecx, topic; jmp`.
+// No caller in the executable reaches them (the procedures call
+// Open_Browser_Dialog themselves). Wave 26 (w26b13); named by behavior.
+void Open_Battleclans_Page();
+void Open_Ladder_Page();
+
 } // namespace WOL

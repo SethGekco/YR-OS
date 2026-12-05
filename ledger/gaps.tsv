@@ -153,8 +153,8 @@ start	end	bytes	after	name	status
 0x5caa4f	0x5caa50	1	0x5ca9b0	MPSiegeClass::CreateMPTeams(DynamicVectorClass<MPTeam>*)	verified
 0x5d937e	0x5d9380	2	0x5d9360	FirewallHelperClass::Save_Settings() (?)	verified
 0x5db5d8	0x5db600	36	0x5dafe0	NetShare::Refresh_Player_List(bool) (?)	verified
-0x5de2b2	0x5de360	167	0x5ddbd0	FUN_005ddbd0	pseudocode
-0x5defce	0x5df180	423	0x5de520	FUN_005de520	pseudocode
+0x5de2b2	0x5de360	167	0x5ddbd0	NetShare::LAN_Dialog_Proc(HWND, unsigned int, unsigned int, long) (?)	verified
+0x5defce	0x5df180	423	0x5de520	NetShare::Host_Lobby_Proc(HWND, unsigned int, unsigned int, long) (?)	verified
 0x5e22f7	0x5e2340	62	0x5e1ca0	NetShare::Guest_Lobby_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5e2ed1	0x5e2ef0	17	0x5e2e40	NetShare::Message_Box_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5e67ad	0x5e67b0	3	0x5e66f0	NetShare::Map_Dialog_Service() (?)	verified

@@ -34,6 +34,17 @@ void Clear_Accept_Button();
 // the same in line. Named by behavior.
 bool Is_Quick_Match();
 
+// (?) Whether the session's game kind (SessionClass::unknown_0C,
+// 0xA8B244) is 2 (0x77CF60), the kind the quick match screen gives the
+// Lob_39_ prefix. No caller in the executable reaches it. Wave 26
+// (w26b13); named by behavior.
+bool Is_Game_Kind_2();
+
+// (?) The session's game kind as one of three (0x77B280): 0 for kind 0 or
+// 6, 2 for kind 3, 1 for any other. No caller in the executable reaches
+// it. Wave 26 (w26b13); named by behavior.
+char Game_Kind_Class();
+
 // (?) No room for this player in the game channel (0x791AA0, a
 // __fastcall: `dialog` in ECX): nothing without a dialog; else
 // TXT_CHANNEL_FULL (TXT_OBSERVER_FULL in observer mode, Game::ObserverMode)

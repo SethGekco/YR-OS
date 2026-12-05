@@ -100,8 +100,8 @@ bool Ask_Add_Match_Buddies();
 // (?) [Ask] AddMatchBuddies of wolinfoMD.ini written as `ask` (WriteBool)
 // and the file saved, the file made first when it is not there (a copy of
 // Set_Ask_Auto_Login with the other key, the same quirk: a file just made
-// gets nothing). The executable's 0x779A40, a __fastcall (`ask` in CL)
-// outside the ledger, so no marker; wave 24w. Named by behavior.
+// gets nothing). The executable's 0x779A40, a __fastcall (`ask` in CL);
+// wave 24w, marked in wave 26. Named by behavior.
 void Set_Ask_Add_Match_Buddies(bool ask);
 
 // (?) After a match: ChatMuted cleared; unless PumpHeld, when the player

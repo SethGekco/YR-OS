@@ -23,7 +23,7 @@ namespace WOL {
 // Request_Match_Pings moves a name here from PingQueue once its ping was
 // asked, at most ten at a time. Named after the executable's log text
 // ("pending list").
-extern List<Wstring> PendingPings; // 0xB76970
+extern GlobalList<Wstring> PendingPings; // 0xB76970
 
 // (?) How many of PendingPings have answered (0xB736F4): Request_Match
 // clears it, the net-util sink's OnPing (0x7A40F0, not converted) counts

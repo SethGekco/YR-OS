@@ -9,7 +9,8 @@ char WOL::LadderHost[0x80] = {}; // 0xB761A8
 int WOL::LadderPort = 0;         // 0xB77A90
 unsigned WOL::ProductSKU = 0x2900; // 0x84A234
 // gamemd 0x77C9A0 WOL::LadderQueries initializer (?)
-WOL::List<Wstring> WOL::LadderQueries; // 0xB779B0
+// gamemd 0x77C9C0 WOL::LadderQueries exit routine (?)
+WOL::GlobalList<Wstring> WOL::LadderQueries; // 0xB779B0
 
 // gamemd 0x79D110 WOL::Send_Ladder_Queries() (?)
 void WOL::Send_Ladder_Queries()

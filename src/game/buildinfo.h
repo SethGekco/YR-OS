@@ -33,4 +33,17 @@ int Number_Value();
 // says; a __fastcall); answers `buffer`. Named by behavior.
 char * Builder_Name(char * buffer, int size);
 
+// (?) The builder's initials into `buffer` (0x777B80, a __fastcall;
+// three bytes): Builder's first letter, then the letter after the first
+// underscore in Builder (strchr '_'), when there is one, else nothing;
+// answers `buffer`. For "gsmallwoo": "g". Wave 26 (w26b13). Named by
+// behavior.
+char * Builder_Initials(char * buffer);
+
+// (?) The build's tag into `buffer` (0x777BB0, a __fastcall): the
+// initials (as Builder_Initials, in line), "-" and Number ("%s-%s" of
+// them; sprintf, unbounded): "g-25". Answers `buffer`. Wave 26 (w26b13).
+// Named by behavior.
+char * Build_Tag(char * buffer);
+
 } // namespace BuildInfo

@@ -8,7 +8,8 @@
 #include "text/stricmp.h"
 
 // gamemd 0x77CE50 WOL::PingQueue initializer (?)
-WOL::List<Wstring> WOL::PingQueue; // 0xB76AD0
+// gamemd 0x77CE70 WOL::PingQueue exit routine (?)
+WOL::GlobalList<Wstring> WOL::PingQueue; // 0xB76AD0
 
 // gamemd 0x7A0430 WOL::Queue_User_Pings() (?)
 void WOL::Queue_User_Pings()

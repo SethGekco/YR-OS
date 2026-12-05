@@ -1,6 +1,6 @@
 // The match buddy dialog's procedure (wave 24w; 0x7A29E0, outside the
-// ledger, so no VERIFIES) and the setter it calls (0x779A40, also outside
-// the ledger), on the w23d stage (dialog 0x122). WM_INITDIALOG keeps the
+// ledger, so no VERIFIES) and the setter it calls (0x779A40, marked in
+// wave 26), on the w23d stage (dialog 0x122). WM_INITDIALOG keeps the
 // control; WM_ERASEBKGND and WM_PAINT answer 1, the paint validating the
 // window last; 0x497 puts the question (WOL:AddBuddyQuery with the opponent's
 // name through %hs) to control 0x71B as 0x4B2; another command 0. No (2)
@@ -14,6 +14,7 @@
 // asked and kept, left in BuddyFinds, no find; one already a buddy:
 // nothing asked, no ladder query. Expected values by hand from the
 // disassembly (/tmp/w24w_P_7a29e0.s, /tmp/w24w_P_779a40.s).
+// VERIFIES 0x779A40
 #include "w24u_b_standins.h"
 #include "w24u_paint_standins.h"
 #include "file/rawfileclass.h"

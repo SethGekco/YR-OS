@@ -3,6 +3,7 @@
 #include "runtime/structures.h"
 #include "runtime/wstring.h"
 
+#include <cstddef>
 #include <cstdint>
 
 class BitFont;
@@ -887,6 +888,31 @@ void DisableIME();
 // line's label is deleted; whatever it did is compiled out. Named by its
 // place.
 void IMEStub();
+
+// (?) The selected candidate of the input method's candidate list
+// `index` appended to `buffer` (0x777E40, a __fastcall: `context` ECX,
+// `index` EDX, `buffer` and `size` on the stack; strncat of `size`, then
+// buffer[size - 1] ended). With a context and a list (ImmGetCandidateListA
+// asked only for its size) a block of that size is taken (malloc) but
+// never filled: its count and selection are the heap's bytes, and the
+// selected entry's offset is used as the text's address (quirks kept; FIX
+// IMECandidateListRead fills the block and reads the text at the offset).
+// The block is freed. Wave 26 (w26b13); named by behavior.
+void AppendIMECandidate(void * context, unsigned index, char * buffer, std::size_t size);
+
+// (?) The input method's result string sent to `window` (0x777F90, a
+// __fastcall): with a context (Unsorted::hIMC) and a result
+// (ImmGetCompositionStringA GCS_RESULTSTR, at most 0x200 bytes), the text
+// ended, widened (MultiByteToWideChar, at most 0x100 units; a negative
+// count taken as 0) and each unit sent as message 0x4D9 (WM_USER + 0xD9,
+// the unit as both parameters). Wave 26 (w26b13); named by behavior.
+void SendIMEResult(void * window);
+
+// (?) The input method closed (0x778130) or opened (0x778150) when there
+// is a context (ImmSetOpenStatus of Unsorted::hIMC). Wave 26 (w26b13);
+// named by behavior.
+void CloseIME();
+void OpenIME();
 
 // The character code `code` of a WM_CHAR / WM_IME_CHAR (a lead byte in its
 // second byte when there is one) widened through the ANSI code page: the
@@ -2427,8 +2453,9 @@ extern int ScaleTargetHeight; // 0x849DE4
 // them): its count, its capacity and its block, the capacity doubled (10
 // at least) when full. Its initializer (0x775D70) clears the three words;
 // its exit routine (0x775D90, marked on Instance since wave 26) clears the
-// count and frees the block. The code that searches and fills it (0x775DB0 on) has
-// no caller in the executable and is not in the ledger: not converted.
+// count and frees the block. The code that searches and fills it is
+// Find_Font (0x775DB0) and Make_Font (0x7760B0), wave 26 (w26b13): a font
+// cache; no caller in the executable reaches it. Items holds FontRecords.
 // Named by behavior.
 struct RecordList
 {
@@ -2439,8 +2466,48 @@ struct RecordList
 
 	int Count;    // +0x00
 	int Capacity; // +0x04
-	void * Items; // +0x08  0x90 bytes a record
+	void * Items; // +0x08  0x90 bytes a record (FontRecord)
 };
+
+// (?) One of RecordList's records: a face name (0x80 bytes), the size and
+// style asked for and the font (an HFONT) made for them. Named by
+// behavior.
+struct FontRecord
+{
+	char Name[0x80]; // +0x00
+	int Width;       // +0x80
+	int Height;      // +0x84
+	unsigned Style;  // +0x88  bit 0 bold, 1 italic, 2 underline, 3 strike-out
+	void * Font;     // +0x8C
+};
+
+// (?) The font for face `name`, `width` by `height` (device units) and
+// `style` (a __fastcall: `dc` ECX, `name` EDX, three stack words): the
+// Font of the first record of RecordList whose Name (strcmp) and three
+// words match; otherwise, with a device context, one made (Make_Font) and
+// added at the end (the block grown to twice the count, 10 at least, when
+// full: zeroed, the records copied as bytes, the old block freed); null
+// without a device context or when none is made. The name is copied into
+// the record unbounded (strcpy): a name of 0x80 characters or more runs
+// into the three words, which are written after it (quirk kept as far as
+// the record goes; FIX FontRecordNameBound cuts it at 0x7F). Named by
+// behavior.
+void * Find_Font(void * dc, char const * name, int width, int height, unsigned style);
+
+// (?) The font Find_Font adds (a __fastcall like it): the device
+// context's state saved (SaveDC), advanced graphics mode (2), the world
+// transform reset (MWT_IDENTITY), both origins at (0, 0), the point
+// (width, height) taken to logical units (DPtoLP); a LOGFONT of height -y,
+// weight 700 for style bit 0 (else 0), italic, underline and strike-out
+// from bits 1, 2 and 3, the rest 0, the face `name` copied unbounded
+// (strcpy into 32 bytes, the end of the stack frame: a name of 32
+// characters or more overwrites the return address, see FIX
+// FontFaceBound), made (CreateFontIndirectA). With a nonzero `width` the
+// font is selected, its metrics read (GetTextMetricsA), the font before
+// selected back and the new one deleted, and the font made again
+// |x| * AveCharWidth / |y| + 0.5 wide (x87, chopped). The state restored
+// (RestoreDC -1); the font answered (null on failure). Named by behavior.
+void * Make_Font(void * dc, char const * name, int width, int height, unsigned style);
 
 // (?) The art behind the shell screens out of game, named by behavior
 // after the files their loaders read: FSBKGDSM or FSBKGDLG.SHP with

@@ -1174,7 +1174,7 @@ void Show_Tooltip(void * dialog, std::intptr_t lParam, int line)
 void Chat_Box(void * dialog, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	NetShare::Fit_Chat_Text(reinterpret_cast<void *>(lParam)); // 0x5EDD00; ~WideWstring 0x7B6760
-	if ((wParam >> 16) == 0x501) {
+	if ((static_cast<std::uint32_t>(wParam) >> 16) == 0x501) { // the 32-bit wParam
 		NetShare::Send_Chat_Line(dialog, 0x40FFFF, 0xF0F0); // 0x5DE360
 	}
 }
@@ -1352,7 +1352,10 @@ void Host_Lobby_Start(void * dialog, std::uintptr_t wParam, std::intptr_t lParam
 
 } // namespace
 
-// The LAN lobby dialog's procedure (0x5DDBD0, about 1.9 KB).
+// The LAN lobby dialog's procedure (1,762 bytes). Its two jump tables
+// (WM_COMMAND ids 0x6CC to 0x760: four targets at 0x5DE2B4, 0x95 index
+// bytes at 0x5DE2C4) are data in .text after it, to 0x5DE358.
+// gamemd 0x5DDBD0 NetShare::LAN_Dialog_Proc(HWND, unsigned int, unsigned int, long) (?)
 std::intptr_t NetShare::LAN_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	SessionClass & session = SessionClass::Instance; // 0xA8B238
@@ -1372,7 +1375,7 @@ std::intptr_t NetShare::LAN_Dialog_Proc(void * dialog, unsigned message, std::ui
 
 	case 0x111: { // WM_COMMAND
 		int const id = static_cast<int>(wParam & 0xFFFF);
-		unsigned const code = static_cast<unsigned>(wParam >> 16);
+		unsigned const code = static_cast<std::uint32_t>(wParam) >> 16; // HIWORD of the 32-bit wParam
 		switch (id) {
 		case 0x540: // the chat box
 			Chat_Box(dialog, wParam, lParam);
@@ -1428,19 +1431,20 @@ std::intptr_t NetShare::LAN_Dialog_Proc(void * dialog, unsigned message, std::ui
 			}
 			int const before = PlayerListMode; // 0xAC0260
 			std::intptr_t const selected = Platform::Send_Dialog_Item_Message(dialog, 0x549, 0x188, 0, 0); // LB_GETCURSEL; 0x7E1490
-			if (static_cast<int>(selected) >= 0 && OutsideGameLobby) { // 0x831274
-				PlayerListMode = static_cast<int>(selected);
+			int const index = static_cast<int>(selected); // the 32-bit answer
+			if (index >= 0 && OutsideGameLobby) { // 0x831274
+				PlayerListMode = index;
 				// The game's name (the games' list, 0xA8DA60, read unchecked).
 				DynamicVectorClass<NodeNameType *> const & games = session.unknown_vector_2824;
 				if constexpr (Fixes::Enabled) {
 					// FIX lan-game-index: the executable reads the list at the
 					// selected index unchecked; this copies only for an
 					// index the list has.
-					if (static_cast<int>(selected) < games.Count) {
-						Wide_Copy(Game::NetworkText, games.Items[selected]->Name); // 0xA8D610; 0x7CA489
+					if (index < games.Count) {
+						Wide_Copy(Game::NetworkText, games.Items[index]->Name); // 0xA8D610; 0x7CA489
 					}
 				} else {
-					Wide_Copy(Game::NetworkText, games.Items[selected]->Name);
+					Wide_Copy(Game::NetworkText, games.Items[index]->Name);
 				}
 			}
 			if (code == 1) { // LBN_SELCHANGE: the game's players asked for again
@@ -1552,9 +1556,13 @@ std::intptr_t NetShare::LAN_Dialog_Proc(void * dialog, unsigned message, std::ui
 	}
 }
 
-// The host's game lobby's procedure (0x5DE520, about 2.7 KB). Every
-// message but the start (0x497) goes to the options' procedure first
-// (Options_Dialog_Proc, 0x5DF180), its answer dropped.
+// The host's game lobby's procedure (2,734 bytes). Its three jump tables
+// are data in .text after it, 0x5DEFD0 to 0x5DF176: messages 2 to 0x84
+// (0x5DEFD0, index bytes 0x5DEFE8), ids 0x51E to 0x540 (0x5DF06C, 0x5DF07C)
+// and ids 0x6AA to 0x774 (0x5DF0A0, 0x5DF0AC). Every message but the start
+// (0x497) goes to the options' procedure first (Options_Dialog_Proc,
+// 0x5DF180), its answer dropped.
+// gamemd 0x5DE520 NetShare::Host_Lobby_Proc(HWND, unsigned int, unsigned int, long) (?)
 std::intptr_t NetShare::Host_Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	SessionClass & session = SessionClass::Instance; // 0xA8B238
@@ -1594,7 +1602,7 @@ std::intptr_t NetShare::Host_Lobby_Proc(void * dialog, unsigned message, std::ui
 
 	case 0x111: { // WM_COMMAND
 		int const id = static_cast<int>(wParam & 0xFFFF);
-		unsigned const code = static_cast<unsigned>(wParam >> 16);
+		unsigned const code = static_cast<std::uint32_t>(wParam) >> 16; // HIWORD of the 32-bit wParam
 		// The rows' combos: side, colour, start and team.
 		bool const side = id == 0x510 || id == 0x513 || id == 0x514 || (id >= 0x51E && id <= 0x521) || id == 0x6A1;
 		bool const color = (id >= 0x522 && id <= 0x528) || id == 0x6A2;

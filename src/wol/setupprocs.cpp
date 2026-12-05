@@ -3,6 +3,8 @@
 
 #include "wol/setupprocs.h"
 
+#include "ui/specialdialog.h"
+
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
@@ -724,14 +726,11 @@ std::intptr_t WOL::Find_Page_Proc(void * dialog, unsigned message, std::uintptr_
 	}
 }
 
-// The executable's 0x77D820 (outside the ledger, no marker).
+// The executable's 0x77D820, ChatDialog::Service (marked there): one
+// function under two names.
 bool WOL::Find_Page_Service()
 {
-	UI::Updated(); // 0x623120
-	if (void * const lobby = NetShare::Lobby_Dialog()) { // 0x5E26C0
-		Platform::Invalidate_Rect(lobby, nullptr, 1); // 0x7E149C
-	}
-	return false;
+	return ChatDialog::Service();
 }
 
 namespace {

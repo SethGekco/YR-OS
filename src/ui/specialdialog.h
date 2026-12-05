@@ -162,8 +162,9 @@ namespace ChatDialog {
 // RestateDialog::Run (see FIX UIFocusNoInputManager).
 void Run();
 
-// (?) The wait's idle work while the lobby dialog is open (0x77D820, not
-// in the ledger: converted without a marker): one wait round (UI::Updated,
+// (?) The wait's idle work while the lobby dialog is open (0x77D820,
+// marked since wave 26; the online procedures name it
+// WOL::Find_Page_Service): one wait round (UI::Updated,
 // its answer dropped), the lobby dialog repainted (InvalidateRect with
 // erasing) when it is open; false (the wait goes on).
 bool Service();

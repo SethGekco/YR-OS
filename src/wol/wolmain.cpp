@@ -312,9 +312,10 @@ bool WOL::Ask_Add_Match_Buddies()
 	return ini.ReadBool("Ask", "AddMatchBuddies", true); // 0x5295F0; 0x84A11C, 0x84A12C
 }
 
-// The executable's 0x779A40: outside the ledger, read from the disassembly
-// (/tmp/w24w_P_779a40.s), byte for byte Set_Ask_Auto_Login with the key
-// 0x84A12C.
+// Byte for byte Set_Ask_Auto_Login with the key 0x84A12C (converted in
+// wave 24w from the disassembly, checked against the pseudocode and
+// marked in wave 26, w26b13).
+// gamemd 0x779A40 WOL::Set_Ask_Add_Match_Buddies(bool) (?)
 void WOL::Set_Ask_Add_Match_Buddies(bool ask)
 {
 	CDFileClass file(ProfileFile); // 0x47A9D0

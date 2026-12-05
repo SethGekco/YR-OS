@@ -82,4 +82,34 @@ char * Builder_Name(char * buffer, int /*size*/)
 	return buffer;
 }
 
+// gamemd 0x777B80 BuildInfo::Builder_Initials(char *) (?)
+char * Builder_Initials(char * buffer)
+{
+	buffer[0] = Builder[0]; // 0x822D20
+	buffer[1] = 0;
+	buffer[2] = 0;
+	char const * const underscore = std::strchr(Builder, '_'); // 0x7CAF30
+	if (underscore != nullptr) {
+		buffer[1] = underscore[1];
+	}
+	return buffer;
+}
+
+// gamemd 0x777BB0 BuildInfo::Build_Tag(char *) (?)
+char * Build_Tag(char * buffer)
+{
+	char number[0x80];
+	std::sprintf(number, "%d", Number); // 0x7C8EF4; 0x817F6C, 0x822D1C
+	char initials[4]; // the stack's three bytes (and one unused)
+	initials[0] = Builder[0];
+	initials[1] = 0;
+	initials[2] = 0;
+	char const * const underscore = std::strchr(Builder, '_');
+	if (underscore != nullptr) {
+		initials[1] = underscore[1];
+	}
+	std::sprintf(buffer, "%s-%s", initials, number); // 0x849F40
+	return buffer;
+}
+
 } // namespace BuildInfo

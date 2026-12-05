@@ -71,6 +71,22 @@ bool WOL::Is_Quick_Match()
 	return kind == 3 || kind == 1 || kind == 2;
 }
 
+// gamemd 0x77CF60 WOL::Is_Game_Kind_2() (?)
+bool WOL::Is_Game_Kind_2()
+{
+	return SessionClass::Instance.unknown_0C == 2; // 0xA8B244
+}
+
+// gamemd 0x77B280 WOL::Game_Kind_Class() (?)
+char WOL::Game_Kind_Class()
+{
+	int const kind = SessionClass::Instance.unknown_0C; // 0xA8B244
+	if (kind == 0 || kind == 6) {
+		return 0;
+	}
+	return static_cast<char>((kind == 3 ? 1 : 0) + 1);
+}
+
 // gamemd 0x791AA0 WOL::Leave_Full_Channel(void *) (?)
 void WOL::Leave_Full_Channel(void * dialog)
 {

@@ -25,11 +25,13 @@
 #include <ctime>
 
 // gamemd 0x77CEB0 WOL::PendingPings initializer (?)
-WOL::List<Wstring> WOL::PendingPings; // 0xB76970
+// gamemd 0x77CED0 WOL::PendingPings exit routine (?)
+WOL::GlobalList<Wstring> WOL::PendingPings; // 0xB76970
 int WOL::PendingPingsAnswered = 0;    // 0xB736F4
-// gamemd 0x77D120 WOL::HeldProfile initializer (?)
 // RefCountPtr's constructor (0x65D430) and the vtable 0x7F3F44 stored; the
-// atexit destructor 0x77D140 (not a ledger function) is the C++ one.
+// atexit destructor 0x77D140 (the vtable stored, 0x65D460) is the C++ one.
+// gamemd 0x77D120 WOL::HeldProfile initializer (?)
+// gamemd 0x77D140 WOL::HeldProfile exit routine (?)
 RefCountPtr WOL::HeldProfile; // 0xB75E48
 
 namespace {

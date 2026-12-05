@@ -373,7 +373,10 @@ void ChatDialog::Run()
 	Unlock_Input();
 }
 
-// (0x77D820 is not in the ledger: converted without a marker.)
+// Converted without a marker before wave 26; checked against the
+// pseudocode and marked in w26b13 (WOL::Find_Page_Service is the same
+// function, for the online procedures).
+// gamemd 0x77D820 ChatDialog::Service() (?)
 bool ChatDialog::Service()
 {
 	UI::Updated(); // 0x623120, its answer dropped

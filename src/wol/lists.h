@@ -232,7 +232,7 @@ extern GlobalList<TUser> Users; // 0xB77900
 
 // (?) The player's buddies' names (0xB73AA8; zeroed by the start-up
 // initializer 0x77C8E0). Shows_Talk_From reads it. Named by behavior.
-extern List<Wstring> Buddies; // 0xB73AA8
+extern GlobalList<Wstring> Buddies; // 0xB73AA8
 
 // (?) The names whose teams (0xB777A0) and locales (0xB765F8) the pump
 // asks the chat object for, at most ten at a time from the back (zeroed
@@ -247,7 +247,7 @@ extern int LastLocaleQueryTime;     // 0xB7617C
 // start-up initializer 0x77C940): Find_Next_Buddy fills it from Buddies
 // and asks for them one at a time from the front. Wave 23w. Named by
 // behavior.
-extern List<Wstring> BuddyFinds; // 0xB76980
+extern GlobalList<Wstring> BuddyFinds; // 0xB76980
 
 // (?) The servers the chat object last listed (0xB778D8, TServer
 // records; zeroed by the start-up initializer 0x77B900, its atexit

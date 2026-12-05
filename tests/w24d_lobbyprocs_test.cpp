@@ -1,6 +1,6 @@
 // The LAN lobby's two dialog procedures (wave 24d, dialogs):
 // NetShare::LAN_Dialog_Proc (0x5DDBD0) and NetShare::Host_Lobby_Proc
-// (0x5DE520), neither in the ledger (no VERIFIES line), on the stage of
+// (0x5DE520), pinned by tests/w26c03_lobbyprocs_test.cpp, on the stage of
 // tests/w23d_stage.h (GetDlgItem answers 0x10000 + id) in the lobby
 // (SessionClass::InLobby). The paths that send packets (a new name, the
 // games' selection changed, the dialog's start, a combo changed, the map
