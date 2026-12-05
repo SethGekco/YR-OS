@@ -226,6 +226,68 @@ int VQA::GetBlockInfo(VQAHandle * handle, int * blockWidth, int * blockHeight, i
 	return -1;
 }
 
+// gamemd 0x7C35B0 VQA::GetMarkerCount(VQAHandle *) (?)
+int VQA::GetMarkerCount(VQAHandle * handle)
+{
+	return handle->MarkerCount; // +0x714
+}
+
+// gamemd 0x7C3670 VQA::ForgetCache(VQAHandle *) (?)
+int VQA::ForgetCache(VQAHandle * handle)
+{
+	handle->Unknown710 = -1; // +0x710
+	handle->Unknown708 = -1; // +0x708
+	handle->Unknown70C = -1; // +0x70C
+	return -1; // or eax, -1
+}
+
+// gamemd 0x7C36C0 VQA::Version() (?)
+char const * VQA::Version()
+{
+	return "5.0"; // 0x84E7C0
+}
+
+// gamemd 0x7C36D0 VQA::GetImageSize(VQAHandle *, int *, int *) (?)
+int VQA::GetImageSize(VQAHandle * handle, int * width, int * height)
+{
+	unsigned clip[2];
+	std::memcpy(clip, handle->ClipData, sizeof clip); // +0x112, +0x116
+	if (clip[0] != 0) {
+		*width = static_cast<int>(clip[0]);
+		*height = static_cast<int>(clip[1]);
+		return -1;
+	}
+	*width = handle->Width;   // +0x02
+	*height = handle->Height; // +0x04
+	return -1;
+}
+
+// gamemd 0x7C3740 VQA::VersionText() (?)
+char const * VQA::VersionText()
+{
+	return "VQA playback 5.0 (Oct 30 2001 17:30:47)"; // 0x84E7C4
+}
+
+// gamemd 0x7C3820 VQA::GetKeyFrameCount(VQAHandle *) (?)
+int VQA::GetKeyFrameCount(VQAHandle * handle)
+{
+	int count = 0;
+	for (int i = 0; i < handle->Frames; ++i) { // +0x10
+		if ((handle->FrameOffsets[i] & 0x40000000) != 0) { // +0x764
+			++count;
+		}
+	}
+	return count;
+}
+
+// gamemd 0x7C3840 VQA::GetPosition(VQAHandle *, int *, int *) (?)
+int VQA::GetPosition(VQAHandle * handle, int * x, int * y)
+{
+	*x = handle->X; // +0xFA
+	*y = handle->Y; // +0xFC
+	return -1;
+}
+
 // gamemd 0x7C3860 VQA::LargestMarkerSpan(VQAHandle const *, int) (?)
 int VQA::LargestMarkerSpan(VQAHandle const * handle, int streamEnd)
 {

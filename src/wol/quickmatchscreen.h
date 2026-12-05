@@ -9,7 +9,7 @@
 namespace WOL {
 
 // (?) The quick match dialog's procedure (0x7A2110, a __stdcall DLGPROC;
-// outside the ledger): WM_DESTROY the dot timer (0) killed (0);
+// in the ledger since wave 26): WM_DESTROY the dot timer (0) killed (0);
 // WM_PAINT the owner-draw paint, the pending fade-out and the window
 // validated (1); WM_ERASEBKGND 1; WM_DRAWITEM OwnerDraw::DrawItem (1);
 // WM_TIMER of timer 0 a dot added to the chat output (NetShare::

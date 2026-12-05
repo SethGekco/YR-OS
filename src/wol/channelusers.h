@@ -89,6 +89,31 @@ void Show_Row_Pings();
 // NetShare's 0x5EC9F0 calls it. Named by behavior.
 void Kick_User(WideChar const * name);
 
+// (?) Kick_User of a narrow name (0x7A2830, a __fastcall: `name` in ECX):
+// the first of Users whose name matches without case (_stricmp with the
+// name's non-const PeekBuffer) asked to be kicked (Chat slot +0x54, the
+// copy of its entry); nothing for no match. The copy is not zeroed (only
+// its first word); Users' count is read each round. No caller in the
+// executable. Wave 26 (w26b14); named by behavior.
+void Kick_User(Wstring & name);
+
+// (?) The users' pings asked (0x7A0D10; nothing once GamePhase is not 0):
+// for each of Users (the count read once; a row past the live count
+// keeps the last copy, the copy first zeroed) "Requesting ping for %s at
+// %s" logged with the name and the address (inet_ntoa) and NetUtil asked
+// (RequestPing of the address, 1,000 ms, one handle word for all). No
+// caller in the executable (the online code has the loop in line). Wave
+// 26 (w26b14); named by behavior.
+void Request_User_Pings();
+
+// (?) The lobby row of `user` (0x7A0DD0, a __fastcall: `user` in ECX;
+// nothing for none) shown with no ping: the first player row whose
+// node's name (narrowed by WideToCharRing) is the user's (strcmp in line,
+// case-sensitive) gets GDlgSupp::ShowPing -1 when the lobby dialog is up
+// (NetShare::Lobby_Dialog). No caller in the executable (User_Left has
+// the steps in line). Wave 26 (w26b14); named by behavior.
+void Clear_User_Ping(TUser const * user);
+
 // (?) `user` (ECX, a __fastcall; `ascending` in DL) copied into Users at
 // its place by name: the operators (flags bit 0) first, each group in
 // name order without case (_strcmpi), ascending or descending; a user

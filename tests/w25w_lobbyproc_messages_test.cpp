@@ -26,6 +26,7 @@
 // VERIFIES 0x780A90
 // VERIFIES 0x781090
 // VERIFIES 0x780E30
+// VERIFIES 0x77DFD0
 #include "w25w_lobbyproc_stage.h"
 #include "ini/cciniclass.h"
 #include "platform/wintimer.h"

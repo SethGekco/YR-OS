@@ -1,5 +1,5 @@
-// The quick match dialog's procedure (wave 24w; 0x7A2110, outside the
-// ledger, so no VERIFIES): opened on the w23d stage (dialog 0x117).
+// The quick match dialog's procedure (wave 24w; 0x7A2110, in the ledger
+// since wave 26): opened on the w23d stage (dialog 0x117).
 // WM_ERASEBKGND and WM_PAINT answer 1 and the paint validates the window;
 // 0x497 sets timer 0 to 2,000 ms and WM_DESTROY kills it; WM_TIMER of
 // timer 0 adds a dot to the chat output (the top dialog's 0x53F asked
@@ -8,6 +8,7 @@
 // buttons 0x708 and 0x709 send their fixed start texts as public
 // messages; another command answers 0. Expected values by hand from the
 // disassembly (/tmp/w24w_P_7a2110.s).
+// VERIFIES 0x7A2110
 #include "platform/windowops.h"
 #include "platform/window.h"
 #include "platform/wintimer.h"

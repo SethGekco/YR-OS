@@ -4,7 +4,7 @@
 // Allies (2) and their picture, the Soviets (3) and theirs, none (0) and
 // the plain map; the dialog invalidated only when the faction changes;
 // nothing once the control is done. The faction dialog's procedure
-// (outside the ledger): WM_INITDIALOG keeps the control, WM_ERASEBKGND
+// (in the ledger since wave 26): WM_INITDIALOG keeps the control, WM_ERASEBKGND
 // 1, WM_NCHITTEST hovers with lParam's words, WM_LBUTTONUP over a
 // faction ends the control with 1 (not over one: nothing), the back
 // button 0x686 ends it with -1. Request_WDT_Cycle on the w23d stage with
@@ -17,6 +17,7 @@
 // 0x7AFAD0, 0x7AFB90).
 // VERIFIES 0x7B0490
 // VERIFIES 0x7AF540
+// VERIFIES 0x7AF6C0
 // VERIFIES 0x797800
 // VERIFIES 0x7AFAD0
 // VERIFIES 0x7AFB90

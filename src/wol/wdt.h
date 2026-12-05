@@ -1694,14 +1694,25 @@ extern rc_ptr<WDTState> CurrentWDTState; // 0xB77F58
 rc_ptr<WDTState> * Current_WDT_State();
 
 // (?) The tour state of the previous cycle (0xB77F70, rc_ptr<WDTState>
-// with vtable 0x7F70EC; built by the start-up initializer 0x7B0150; its
-// getter 0x7B0290 is not a ledger function). Named by behavior.
+// with vtable 0x7F70EC; built by the start-up initializer 0x7B0150).
+// Named by behavior.
 extern rc_ptr<WDTState> PreviousWDTState; // 0xB77F70
 
 // (?) The campaign of the previous cycle's state (0xB77F78, vtable
-// 0x7F6F24; built by the start-up initializer 0x7B01D0; its getter
-// 0x7B0380 is not a ledger function). Named by behavior.
+// 0x7F6F24; built by the start-up initializer 0x7B01D0). Named by
+// behavior.
 extern rc_ptr<WorldDominationTour::Campaign> PreviousCampaign; // 0xB77F78
+
+// (?) The addresses of PreviousWDTState (0x7B0290) and PreviousCampaign
+// (0x7B0380), as Current_WDT_State and Current_Campaign answer theirs. No
+// caller in the executable. Wave 26 (w26b14); named by behavior.
+rc_ptr<WDTState> * Previous_WDT_State();
+rc_ptr<WorldDominationTour::Campaign> * Previous_Campaign();
+
+// (?) `mov al, 1; ret` between Ladder_Rules and the faction control's
+// code (0x7B0430); no caller and no pointer to it in the executable.
+// Wave 26 (w26b14); named by behavior.
+bool ReturnTrue();
 
 // (?) `state` the tour state last received (0x7B0220; caller CNetUtil
 // EventSink::OnWDTState 0x7A2FE0, for a current cycle's state):
@@ -1718,11 +1729,10 @@ void Set_Current_WDT_State(rc_ptr<WDTState> const & state);
 void Set_Previous_WDT_State(rc_ptr<WDTState> const & state);
 
 // (?) A block the online code owns (0xB77F54 and 0xB77F60: zeroed by the
-// start-up initializers 0x7B0090 and 0x7B00D0; their atexit functions
+// start-up initializers 0x7B0090 and 0x7B00D0; their exit routines
 // 0x7B00B0 and 0x7B00F0 delete the block when there is one; the getters
-// 0x7B0310 and 0x7B0340 and the setters 0x7B0320 and 0x7B0350, which
-// delete the old block first, are not ledger functions and have no
-// callers). Named by behavior.
+// WDT_Block_A and WDT_Block_B and the setters, which delete the old block
+// first, have no callers). Named by behavior.
 struct OwnedBlock
 {
 	OwnedBlock() = default;
@@ -1734,6 +1744,15 @@ struct OwnedBlock
 };
 extern OwnedBlock WDTBlockA; // 0xB77F54
 extern OwnedBlock WDTBlockB; // 0xB77F60
+
+// (?) The blocks' getters (0x7B0310, 0x7B0340: the pointer) and setters
+// (0x7B0320, 0x7B0350, each a __fastcall with `block` in ECX: the old
+// block deleted when there is one, then `block` kept). Wave 26 (w26b14);
+// named by behavior.
+void * WDT_Block_A();
+void Set_WDT_Block_A(void * block);
+void * WDT_Block_B();
+void Set_WDT_Block_B(void * block);
 
 // (?) The tour's campaign the online code holds (0xB77F68, an
 // rc_ptr<WorldDominationTour::Campaign> with vtable 0x7F6F24, its pointer

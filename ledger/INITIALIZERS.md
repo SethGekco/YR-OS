@@ -239,7 +239,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xabef44 (computed): src/runtime/homingstep.cpp
 - 0xabef50 (computed): src/runtime/homingstep.cpp
 - 0xabfc00 (constant): src/shell/msfont.h
-- 0xabfec8 (constant): src/session/netsharepreview.cpp, src/session/sessionsettings.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp, src/wol/matchrequest.cpp, src/wol/setupprocs.cpp, src/wol/sinkoptions.cpp, src/wol/sinkservers.cpp
+- 0xabfec8 (constant): src/game/optionsdialog.cpp, src/session/netsharepreview.cpp, src/session/sessionsettings.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp, src/wol/matchrequest.cpp, src/wol/setupprocs.cpp, src/wol/sinkoptions.cpp, src/wol/sinkservers.cpp
 - 0xabfecc (constant): src/winsock/firewallhelperclass.h
 - 0xabfed0 (constant): src/winsock/firewallhelperclass.h
 - 0xabfed4 (constant): src/winsock/firewallhelperclass.h

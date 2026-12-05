@@ -106,8 +106,7 @@ void Reset_Answer(unsigned answer)
 
 } // namespace
 
-// The quick match dialog's procedure: outside the ledger, so no marker
-// (0x7A2110).
+// gamemd 0x7A2110 WOL::Quick_Match_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WOL::Quick_Match_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {

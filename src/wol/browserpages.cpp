@@ -15,3 +15,15 @@ void WOL::Open_Ladder_Page()
 {
 	Open_Browser_Dialog("Ladder"); // 0x84A468
 }
+
+// gamemd 0x77D8F0 WOL::Open_News_Page() (?)
+void WOL::Open_News_Page()
+{
+	Open_Browser_Dialog("News"); // 0x84A470
+}
+
+// gamemd 0x77D900 WOL::Open_Manage_Page() (?)
+void WOL::Open_Manage_Page()
+{
+	Open_Browser_Dialog("Manage"); // 0x84A478
+}

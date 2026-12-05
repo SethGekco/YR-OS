@@ -161,7 +161,7 @@ start	end	bytes	after	name	status
 0x5e67c8	0x5e67f4	44	0x5e67b0	NetShare::Map_Dialog_Service() (no function starts there: inside the one above, mid-instruction)	verified
 0x5e7044	0x5e70d0	136	0x5e6920	NetShare::Map_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5e790e	0x5e7920	18	0x5e74e0	NetShare::Fetch_Preview(HWND) (?)	verified
-0x5efee1	0x5eff00	19	0x5ef4e0	FUN_005ef4e0	pseudocode
+0x5efee1	0x5eff00	19	0x5ef4e0	NullModemDialogs::Connection_Dialog() (?)	verified
 0x5f0170	0x5f0180	16	0x5f0120	NullModemDialogs::Reconnect() (?)	verified
 0x5f0d3a	0x5f0d60	30	0x5f0690	NullModemDialogs::Dial_Modem(SerialSettingsType *, bool) (?)	verified
 0x5f1328	0x5f1350	28	0x5f0d60	NullModemDialogs::Answer_Modem(SerialSettingsType *, bool) (?)	verified
@@ -306,7 +306,7 @@ start	end	bytes	after	name	status
 0x79f027	0x79f0a0	115	0x79e520	WOL::Buddy_List_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
 0x79fb34	0x79fc10	215	0x79f140	WOL::Buddy_List_Screen() (?)	verified
 0x7a55c7	0x7a55f0	37	0x7a5290	CChatEventSink::OnConnection(HRESULT, LPCSTR)	verified
-0x7af8e3	0x7afad0	479	0x7af6c0	FUN_007af6c0	pseudocode
+0x7af8e3	0x7afad0	479	0x7af6c0	WorldDominationTour::Faction_Select_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
 0x7b0074	0x7b0090	20	0x7afb90	WOL::WDT_Screen(bool) (?)	verified
 0x7be61e	0x7be640	22	0x7be5d0	VQA::DefaultMemoryHandler(VQAHandle *, int, void *, int) (?)	verified
 0x7bf372	0x7bf470	245	0x7bf240	VQA::FileStream(VQAHandle *, int, void *, int) (?)	converted

@@ -8276,7 +8276,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x55fdb0	1463	FUN_0055fdb0	pseudocode		11	0x407000 0x4a4900 0x5fa4a0 0x5fa510 0x5fa590 0x622b50 0x734e60 0x777080 0x7c5f00 0x7c8b3d 0x7c8ef4	
 0x560000	15	FUN_00560000	pseudocode		1	0x734e60	
 0x560020	78	FUN_00560020	pseudocode		1	0x5fa4a0	
-0x560480	1897	FUN_00560480	pseudocode		18	0x4068e0 0x474430 0x5275c0 0x529560 0x5d3490 0x5d8fc0 0x600c70 0x622b50 0x65ca00 0x65ca80 0x734e60 0x7b0d90 0x7b0f50 0x7b1de0 0x7c8ef4 0x7c9bfd 0x7c9cc2 0x7ca530	
+0x560480	1897	Options_Network_Dialog_Procedure(HWND, unsigned, WPARAM, LPARAM) (?)	verified	src/game/optionsdialog.cpp	18	0x4068e0 0x474430 0x5275c0 0x529560 0x5d3490 0x5d8fc0 0x600c70 0x622b50 0x65ca00 0x65ca80 0x734e60 0x7b0d90 0x7b0f50 0x7b1de0 0x7c8ef4 0x7c9bfd 0x7c9cc2 0x7ca530	
 0x560bf0	1418	Game::ChangeVideoMode(int, int) (?)	verified	src/game/videomode.cpp	28	0x4068e0 0x491100 0x4a42f0 0x4a4830 0x4a8960 0x4ba770 0x4bbc30 0x4bbc40 0x4bbc50 0x4bbc60 0x4bbc70 0x4bbc80 0x4f42f0 0x533fd0 0x5b40b0 0x5bda80 0x5bdc80 0x60c4a0 0x6223c0 0x6abd30 0x6d03a0 0x6d04f0 0x72ad20 0x72e1b0 0x7759b0 0x775b10 0x7b8730 0x7b8960	
 0x561180	460	Game::Test_Display_Mode(int, int) (?)	converted	src/game/videomode.cpp	10	0x4068e0 0x4f4780 0x52fec0 0x532100 0x560bf0 0x622650 0x622720 0x622800 0x623120 0x6c8c40	
 0x561350	174	Game::Mode_Confirm_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified	src/game/videomode.cpp	2	0x622b50 0x734e60	
@@ -10528,7 +10528,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5ef490	15	FUN_005ef490	converted	src/game/initialvalues.h	0		
 0x5ef4a0	18	FUN_005ef4a0	converted	src/game/initialvalues.h	0		
 0x5ef4c0	26	FUN_005ef4c0	converted	src/game/initialvalues.h	0		
-0x5ef4e0	2561	FUN_005ef4e0	pseudocode		30	0x532100 0x5b49b0 0x5b77e0 0x5d3490 0x5eff70 0x5f0690 0x5f0d60 0x5f1390 0x5f16e0 0x5f19e0 0x5f1bf0 0x5f1c30 0x5f1c60 0x5f1ea0 0x5f3440 0x622650 0x622720 0x622800 0x623120 0x623170 0x623230 0x630b90 0x6956d0 0x6990a0 0x6c8c40 0x734e60 0x735090 0x774120 0x774c70 0x7754c0	
+0x5ef4e0	2561	NullModemDialogs::Connection_Dialog() (?)	verified	src/ipx/nullmodemdialogs.cpp	30	0x532100 0x5b49b0 0x5b77e0 0x5d3490 0x5eff70 0x5f0690 0x5f0d60 0x5f1390 0x5f16e0 0x5f19e0 0x5f1bf0 0x5f1c30 0x5f1c60 0x5f1ea0 0x5f3440 0x622650 0x622720 0x622800 0x623120 0x623170 0x623230 0x630b90 0x6956d0 0x6990a0 0x6c8c40 0x734e60 0x735090 0x774120 0x774c70 0x7754c0	
 0x5eff00	105	NullModemDialogs::Connection_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	converted	src/ipx/nullmodemdialogs.cpp	2	0x5eff70 0x622b50	
 0x5eff70	158	NullModemDialogs::Enable_Port_Buttons(void *) (?)	verified	src/ipx/nullmodemdialogs.cpp	1	0x5f19e0	
 0x5f0010	37	NullModemDialogs::Open_Port(SerialSettingsType const *) (?)	converted	src/ipx/nullmodemdialogs.cpp	1	0x5f16e0	
@@ -18483,14 +18483,14 @@ address	size	name	status	file	callee_count	callees	seam
 0x77d8c0	10	WOL::Open_Battleclans_Page() (?)	verified	src/wol/browserpages.cpp	1	0x773e90	
 0x77d8d0	10	WOL::Open_Battleclans_Page() (?) (the second copy)	verified	src/wol/browserpages.cpp	1	0x773e90	
 0x77d8e0	10	WOL::Open_Ladder_Page() (?)	verified	src/wol/browserpages.cpp	1	0x773e90	
-0x77d8f0	10	FUN_0077d8f0	pseudocode		1	0x773e90	
-0x77d900	10	FUN_0077d900	pseudocode		1	0x773e90	
-0x77d910	46	FUN_0077d910	pseudocode		0		
+0x77d8f0	10	WOL::Open_News_Page() (?)	verified	src/wol/browserpages.cpp	1	0x773e90	
+0x77d900	10	WOL::Open_Manage_Page() (?)	verified	src/wol/browserpages.cpp	1	0x773e90	
+0x77d910	46	WOL::IsTournamentChannel(TChannel const *) (?)	verified	src/session/wol.cpp	0		
 0x77d940	47	WOL::IsTournamentGame() (?)	verified	src/session/wol.cpp	0		
 0x77d970	23	WOL::IsTeamLockedGame() (?)	verified	src/session/wol.cpp	0		
-0x77d990	22	FUN_0077d990	pseudocode		0		
-0x77d9b0	22	FUN_0077d9b0	pseudocode		0		
-0x77d9d0	22	FUN_0077d9d0	pseudocode		0		
+0x77d990	22	WOL::IsTeamLockedChannel(TChannel const *) (?)	verified	src/session/wol.cpp	0		
+0x77d9b0	22	WOL::IsMatchChannel(TChannel const *) (?)	verified	src/session/wol.cpp	0		
+0x77d9d0	22	WOL::IsTourChannel(TChannel const *) (?)	verified	src/session/wol.cpp	0		
 0x77d9f0	22	FUN_0077d9f0	converted	src/game/initialvalues.cpp	2	0x7b4620 0x7c978a	
 0x77da10	10	g_b73e40 exit routine (?)	verified	src/game/initialvalues.cpp	1	0x7b46f0	
 0x77da20	22	FUN_0077da20	converted	src/game/initialvalues.cpp	2	0x7b4620 0x7c978a	
@@ -18499,12 +18499,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x77db90	253	WOL::Send_Slot_List() (?)	verified	src/wol/channelusers.cpp	9	0x5e93f0 0x5edef0 0x7b4620 0x7b46f0 0x7b4940 0x7b5400 0x7b66d0 0x7b6760 0x7b7f90	
 0x77dc90	569	WOL::Launch_Browser(char const *, bool) (?)	verified	src/wol/shell.cpp	9	0x5e2cd0 0x734e60 0x77f900 0x7c8ef4 0x7ca75b 0x7ca7d8 0x7ca845 0x7cd455 0x7cd460	
 0x77ded0	248	WOL::Read_Options() (?)	verified	src/wol/wolmain.cpp	3	0x5276d0 0x5295f0 0x5ee190	
-0x77dfd0	306	FUN_0077dfd0	pseudocode		6	0x474430 0x5275c0 0x529560 0x5ee1b0 0x65ca00 0x65ca80	
+0x77dfd0	306	WOL::Save_Options() (?)	verified	src/wol/lobbyproc.cpp	6	0x474430 0x5275c0 0x529560 0x5ee1b0 0x65ca00 0x65ca80	
 0x77e110	184	WOL::Apply_Options() (?)	verified	src/wol/wolmain.cpp	5	0x5ee350 0x720b20 0x720ea0 0x720fd0 0x721210	
 0x77e1d0	296	WOL::Send_Chat_Message(WideWstring &) (?)	verified	src/wol/setupprocs.cpp	3	0x775b10 0x7b7140 0x7c8b3d	
 0x77e300	296	WOL::Send_Chat_Action(WideWstring &) (?)	verified	src/wol/setupprocs.cpp	3	0x775b10 0x7b7140 0x7c8b3d	
 0x77e430	845	WOL::Options_Text(char *) (?)	verified	src/wol/options.cpp	15	0x53ed60 0x696f10 0x696f20 0x696f50 0x696f70 0x7350c0 0x7b4690 0x7b46f0 0x7b5400 0x7b66d0 0x7b6760 0x7b7f90 0x7b82e0 0x7c8d20 0x7c8ef4	
-0x77e780	22	FUN_0077e780	pseudocode		0		
+0x77e780	22	WOL::Files_CRC() (?)	verified	src/session/wol.cpp	0		
 0x77e7a0	114	WOL::Build_ExInfo(char *) (?)	verified	src/session/wol.cpp	5	0x5e94d0 0x5e9560 0x5e9580 0x777b50 0x7c8ef4	
 0x77e820	217	WOL::Read_Comma_Fields(char *, int &, int &, int &, int &, int &, Wstring &) (?)	verified	src/wol/channelusers.cpp	3	0x7b48d0 0x7c9b72 0x7c9cc2	
 0x77e900	666	WOL::Set_User_Accepted(Wstring const *, int) (?)	verified	src/wol/playerrows.cpp	15	0x5edde0 0x775940 0x783c80 0x7b4690 0x7b46f0 0x7b4780 0x7b5440 0x7b54b0 0x7b5b80 0x7b66d0 0x7b6760 0x7b7f90 0x7c8b3d 0x7c8d20 0x7ca67f	
@@ -18513,8 +18513,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x77ef90	399	WOL::Request_Channel_List(int, bool) (?)	verified	src/wol/channelusers.cpp	3	0x4068e0 0x7c8b3d 0x7ca090	
 0x77f120	499	WOL::Get_Channel_List() (?)	verified	src/wol/channellist.cpp	10	0x4068e0 0x734e60 0x7757e0 0x775940 0x775b10 0x77f900 0x792be0 0x7b66d0 0x7b6760 0x7ca564	
 0x77f320	507	WOL::Request_Channel_List(int, bool, bool) (?)	verified	src/wol/channellist.cpp	4	0x4068e0 0x77f120 0x7c8b3d 0x7ca090	
-0x77f520	481	FUN_0077f520	pseudocode		4	0x4068e0 0x77f120 0x7c8b3d 0x7ca090	
-0x77f710	492	FUN_0077f710	pseudocode		4	0x4068e0 0x77f120 0x7c8b3d 0x7ca090	
+0x77f520	481	WOL::Request_Lobby_List(bool) (?)	verified	src/wol/channellist.cpp	4	0x4068e0 0x77f120 0x7c8b3d 0x7ca090	
+0x77f710	492	WOL::Request_Game_List(bool, bool) (?)	verified	src/wol/channellist.cpp	4	0x4068e0 0x77f120 0x7c8b3d 0x7ca090	
 0x77f900	2051	WOL::Pump() (?)	verified	src/session/wol.cpp	22	0x48d080 0x532100 0x53e770 0x5e2700 0x5e32d0 0x734e60 0x775b20 0x77e7a0 0x786270 0x794ba0 0x796710 0x7acd60 0x7b4620 0x7b4630 0x7b46f0 0x7b4780 0x7b4940 0x7b5400 0x7b5b80 0x7c8b3d 0x7ca090 0x7ca67f	
 0x780110	1455	WOL::Reset_State() (?)	verified	src/wol/flowinit.cpp	20	0x65d460 0x65d480 0x679d90 0x679ec0 0x679ed0 0x679ee0 0x734e60 0x778710 0x7acbd0 0x7acd30 0x7ace60 0x7ad2f0 0x7ad350 0x7adf70 0x7ae460 0x7aec00 0x7b46f0 0x7b5340 0x7c8b3d 0x7ca67f	
 0x7806c0	832	WOL::Refresh_Quick_Lobbies() (?)	verified	src/wol/sinkservers.cpp	11	0x600630 0x623e00 0x623f00 0x775940 0x7b4620 0x7b46f0 0x7b5440 0x7b6760 0x7b7600 0x7c9b72 0x7ca564	
@@ -18681,8 +18681,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x79fc40	2030	WOL::Quick_Match_Screen() (?)	verified	src/wol/quickmatchscreen.cpp	39	0x4068e0 0x52f3f0 0x5e2700 0x5e2cd0 0x5ee350 0x622650 0x622820 0x6406f0 0x72be80 0x72bed0 0x734e60 0x775700 0x7757e0 0x775940 0x775b10 0x77ef90 0x77f120 0x77f900 0x788800 0x792be0 0x798340 0x79ce70 0x79d2f0 0x7a0430 0x7a0690 0x7a1060 0x7a1bb0 0x7ace60 0x7acf70 0x7ad330 0x7b4630 0x7b46f0 0x7b5340 0x7b66d0 0x7b6760 0x7b7600 0x7c8b3d 0x7ca67f 0x7cd680	
 0x7a0430	593	WOL::Queue_User_Pings() (?)	verified	src/wol/pings.cpp	8	0x4068e0 0x7b4630 0x7b4690 0x7b46f0 0x7b5400 0x7c8b3d 0x7c8d20 0x7ca090	
 0x7a0690	1664	WOL::Request_Match() (?)	verified	src/wol/matchrequest.cpp	30	0x4068e0 0x5175f0 0x5176b0 0x52f3f0 0x5355d0 0x53ed60 0x5e2700 0x65d430 0x65d460 0x65d480 0x734e60 0x7757e0 0x775940 0x778a20 0x7a0430 0x7a1060 0x7b0370 0x7b4620 0x7b4630 0x7b4690 0x7b46f0 0x7b4780 0x7b48d0 0x7b4c20 0x7b4cd0 0x7b5340 0x7b5400 0x7b5b30 0x7b6290 0x7ca67f	
-0x7a0d10	180	FUN_007a0d10	pseudocode		1	0x4068e0	
-0x7a0dd0	118	FUN_007a0dd0	pseudocode		3	0x4e34a0 0x5e26c0 0x7350c0	
+0x7a0d10	180	WOL::Request_User_Pings() (?)	verified	src/wol/channelusers.cpp	1	0x4068e0	
+0x7a0dd0	118	WOL::Clear_User_Ping(TUser const *) (?)	verified	src/wol/channelusers.cpp	3	0x4e34a0 0x5e26c0 0x7350c0	
 0x7a0e50	66	WOL::Show_Row_Pings() (?)	verified	src/wol/channelusers.cpp	3	0x5e93f0 0x7350c0 0x7a0ea0	
 0x7a0ea0	158	WOL::Got_Ping(char const *, int) (?)	verified	src/wol/channelusers.cpp	4	0x4068e0 0x4e34a0 0x5e26c0 0x7350c0	
 0x7a0f40	278	WOL::Send_User_Pings() (?)	verified	src/wol/sinkjoin.cpp	4	0x4068e0 0x5e3720 0x7a0ea0 0x7c8ef4	
@@ -18691,7 +18691,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7a16b0	807	WOL::Match_Server_Message(char const *, bool) (?)	verified	src/wol/quickmatch.cpp	8	0x4068e0 0x5e2700 0x5e2cd0 0x734e60 0x735120 0x7c8d20 0x7ca67f 0x7cd680	
 0x7a19e0	455	WOL::Show_Match_Opponent() (?)	verified	src/wol/buddygames.cpp	9	0x5e2700 0x734e60 0x7b4630 0x7b46f0 0x7b4780 0x7b5400 0x7b5440 0x7b5b80 0x7c8d20	
 0x7a1bb0	1365	WOL::Start_Match_Game() (?)	verified	src/wol/buddygames.cpp	18	0x4068e0 0x52f3f0 0x5e2700 0x734e60 0x77f120 0x77f900 0x789960 0x789b60 0x7a19e0 0x7adb00 0x7b4630 0x7b46f0 0x7b48d0 0x7b4ed0 0x7b5400 0x7c8d20 0x7c9cc2 0x7ca67f	
-0x7a2110	287	FUN_007a2110	pseudocode		5	0x5e2ac0 0x607fd0 0x6213a0 0x621e90 0x7757e0	
+0x7a2110	287	WOL::Quick_Match_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified	src/wol/quickmatchscreen.cpp	5	0x5e2ac0 0x607fd0 0x6213a0 0x621e90 0x7757e0	
 0x7a2230	245	WOL::Set_Player_Address(char const *, char const *, char const *, char const *) (?)	verified	src/wol/sinkjoin.cpp	4	0x53ed20 0x7350c0 0x7c8d20 0x7ca530	
 0x7a2330	706	WOL::Setup_Tour_Match(char const *) (?)	verified	src/wol/sinkjoin.cpp	16	0x595fb0 0x597730 0x5e7bf0 0x5e84d0 0x69a980 0x69acd0 0x69ad80 0x69adf0 0x775940 0x77ed00 0x7a2230 0x7b4630 0x7b46f0 0x7c8b3d 0x7c9b72 0x7c9cc2	
 0x7a2600	303	WOL::Match_Wait_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified	src/wol/matchwait.cpp	10	0x607fd0 0x6213a0 0x621e90 0x622b50 0x6406f0 0x640710 0x643ae0 0x643e60 0x7757e0 0x7c8b3d	
@@ -18699,7 +18699,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7a2750	114	WOL::Ask_Guest_To_Accept() (?)	verified	src/wol/accept.cpp	6	0x5e2700 0x734e60 0x775b10 0x77eba0 0x7b4630 0x7b46f0	
 0x7a27d0	34	WOL::Clear_Accept_Button() (?)	verified	src/wol/accept.cpp	1	0x775b10	
 0x7a2800	36	WOL::Rows_In_Use(int, bool, bool) (?)	verified	src/wol/setupprocs.cpp	2	0x5ec880 0x775940	
-0x7a2830	127	FUN_007a2830	pseudocode		2	0x7b5440 0x7c8d20	
+0x7a2830	127	WOL::Kick_User(Wstring &) (?)	verified	src/wol/channelusers.cpp	2	0x7b5440 0x7c8d20	
 0x7a28b0	181	WOL::Kick_User(WideChar const *) (?)	verified	src/wol/channelusers.cpp	6	0x7b46f0 0x7b5440 0x7b66d0 0x7b6760 0x7b7f90 0x7c8d20	
 0x7a2970	100	WOL::Offer_Match_Buddy() (?)	verified	src/wol/wolmain.cpp	5	0x624110 0x624130 0x6241f0 0x779940 0x79c520	
 0x7a29e0	1167	FUN_007a29e0	pseudocode		20	0x607fd0 0x6213a0 0x621e90 0x622b50 0x734e60 0x779a40 0x79c520 0x79d110 0x7acd60 0x7ace30 0x7af000 0x7b4690 0x7b46f0 0x7b5340 0x7b5400 0x7b5440 0x7b54b0 0x7ca090 0x7ca564 0x7ca67f	
@@ -18837,7 +18837,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7aed40	142	List<TServer>::Grow() (?)	verified	src/wol/lists.cpp	1	0x7c8b3d	
 0x7aedd0	190	List<int>::Remove(int) (?)	verified	src/wol/lists.cpp	2	0x7c8b3d 0x7ca090	
 0x7aee90	34	List<int>::Get(int *, int) const (?)	verified	src/wol/lists.cpp	0		
-0x7aeec0	143	FUN_007aeec0	pseudocode		1	0x7c8b3d	
+0x7aeec0	143	List<int>::Grow() (?) (the second copy)	verified	src/wol/lists.cpp	1	0x7c8b3d	
 0x7aef50	168	WOL::Shrink_Table(Dictionary<Wstring, THighscore> &) (?)	verified	src/wol/dictionaries.cpp	1	0x7c8b3d	
 0x7af000	143	List<int>::Grow() (?)	verified	src/wol/lists.cpp	1	0x7c8b3d	
 0x7af090	23	FUN_007af090	converted	src/game/initialvalues.h	0		
@@ -18855,45 +18855,45 @@ address	size	name	status	file	callee_count	callees	seam
 0x7af260	18	FUN_007af260	converted	src/game/initialvalues.h	0		
 0x7af280	26	FUN_007af280	converted	src/game/initialvalues.h	0		
 0x7af2a0	231	WOL::WDT_Side_Code(int) (?)	verified	src/wol/wdt.cpp	2	0x7b4630 0x7c978a	
-0x7af390	10	FUN_007af390	pseudocode		1	0x7b46f0	
-0x7af3a0	10	FUN_007af3a0	pseudocode		1	0x7b46f0	
-0x7af3b0	10	FUN_007af3b0	pseudocode		1	0x7b46f0	
-0x7af3c0	10	FUN_007af3c0	pseudocode		1	0x7b46f0	
+0x7af390	10	WOL::WDT_Side_Code other exit routine (?)	verified	src/wol/wdt.cpp	1	0x7b46f0	
+0x7af3a0	10	WOL::WDT_Side_Code soviet exit routine (?)	verified	src/wol/wdt.cpp	1	0x7b46f0	
+0x7af3b0	10	WOL::WDT_Side_Code allied exit routine (?)	verified	src/wol/wdt.cpp	1	0x7b46f0	
+0x7af3c0	10	WOL::WDT_Side_Code dis exit routine (?)	verified	src/wol/wdt.cpp	1	0x7b46f0	
 0x7af3d0	231	WOL::WDT_Region_Code(int) (?)	verified	src/wol/wdt.cpp	2	0x7b4630 0x7c978a	
-0x7af4c0	10	FUN_007af4c0	pseudocode		1	0x7b46f0	
-0x7af4d0	10	FUN_007af4d0	pseudocode		1	0x7b46f0	
-0x7af4e0	10	FUN_007af4e0	pseudocode		1	0x7b46f0	
-0x7af4f0	10	FUN_007af4f0	pseudocode		1	0x7b46f0	
+0x7af4c0	10	WOL::WDT_Region_Code other exit routine (?)	verified	src/wol/wdt.cpp	1	0x7b46f0	
+0x7af4d0	10	WOL::WDT_Region_Code asia exit routine (?)	verified	src/wol/wdt.cpp	1	0x7b46f0	
+0x7af4e0	10	WOL::WDT_Region_Code europe exit routine (?)	verified	src/wol/wdt.cpp	1	0x7b46f0	
+0x7af4f0	10	WOL::WDT_Region_Code america exit routine (?)	verified	src/wol/wdt.cpp	1	0x7b46f0	
 0x7af500	57	WorldDominationTour::FactionSelectDialogControl::~FactionSelectDialogControl()	converted	src/wol/wdtfaction.cpp	1	0x624130	
 0x7af540	244	WorldDominationTour::FactionSelectDialogControl::Hover(HWND, Point2D const *) (?)	verified	src/wol/wdtfaction.cpp	0		
-0x7af640	113	FUN_007af640	pseudocode		0		
-0x7af6c0	547	FUN_007af6c0	pseudocode		9	0x607fd0 0x6213a0 0x621e90 0x622b50 0x734e60 0x7af540 0x7b66d0 0x7b6760 0x7b68e0	
+0x7af640	113	WorldDominationTour::FactionSelectDialogControl::Paint_Picture(HWND) (?)	verified	src/wol/wdtfaction.cpp	0		
+0x7af6c0	547	WorldDominationTour::Faction_Select_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified	src/wol/wdtfaction.cpp	9	0x607fd0 0x6213a0 0x621e90 0x622b50 0x734e60 0x7af540 0x7b66d0 0x7b6760 0x7b68e0	
 0x7afad0	187	WOL::Theater_Choice(int) (?)	verified	src/wol/wdtscreen.cpp	6	0x4f1b80 0x4f2300 0x7af2a0 0x7b4630 0x7b46f0 0x7c8ef4	
 0x7afb90	1252	WOL::WDT_Screen(bool) (?)	verified	src/wol/wdtscreen.cpp	19	0x431b80 0x43ae50 0x4739f0 0x52fec0 0x561180 0x5b3c20 0x5e2cd0 0x5fad10 0x6241f0 0x65d430 0x65d460 0x65d480 0x734e60 0x797800 0x7af500 0x7b0490 0x7b66d0 0x7b6760 0x7b7100	
 0x7b0090	22	WOL::WDTBlockA (the static initializer) (?)	verified	src/wol/wdt.cpp	1	0x7c978a	
-0x7b00b0	29	FUN_007b00b0	pseudocode		1	0x7c8b3d	
+0x7b00b0	29	WOL::WDTBlockA exit routine (?)	verified	src/wol/wdt.cpp	1	0x7c8b3d	
 0x7b00d0	22	WOL::WDTBlockB (the static initializer) (?)	verified	src/wol/wdt.cpp	1	0x7c978a	
-0x7b00f0	29	FUN_007b00f0	pseudocode		1	0x7c8b3d	
+0x7b00f0	29	WOL::WDTBlockB exit routine (?)	verified	src/wol/wdt.cpp	1	0x7c8b3d	
 0x7b0110	32	WOL::CurrentWDTState (the static initializer) (?)	verified	src/wol/wdt.cpp	2	0x65d430 0x7c978a	
-0x7b0130	20	FUN_007b0130	pseudocode		1	0x65d460	
+0x7b0130	20	WOL::CurrentWDTState exit routine (?)	verified	src/wol/wdt.cpp	1	0x65d460	
 0x7b0150	32	WOL::PreviousWDTState (the static initializer) (?)	verified	src/wol/wdt.cpp	2	0x65d430 0x7c978a	
-0x7b0170	20	FUN_007b0170	pseudocode		1	0x65d460	
+0x7b0170	20	WOL::PreviousWDTState exit routine (?)	verified	src/wol/wdt.cpp	1	0x65d460	
 0x7b0190	32	WOL::CurrentCampaign (the static initializer) (?)	verified	src/wol/wdt.cpp	2	0x65d430 0x7c978a	
-0x7b01b0	20	FUN_007b01b0	pseudocode		1	0x65d460	
+0x7b01b0	20	WOL::CurrentCampaign exit routine (?)	verified	src/wol/wdt.cpp	1	0x65d460	
 0x7b01d0	32	WOL::PreviousCampaign (the static initializer) (?)	verified	src/wol/wdt.cpp	2	0x65d430 0x7c978a	
-0x7b01f0	20	FUN_007b01f0	pseudocode		1	0x65d460	
+0x7b01f0	20	WOL::PreviousCampaign exit routine (?)	verified	src/wol/wdt.cpp	1	0x65d460	
 0x7b0210	6	WOL::Current_WDT_State() (?)	verified	src/wol/wdt.cpp	0		
 0x7b0220	99	WOL::Set_Current_WDT_State(rc_ptr<WDTState> const &) (?)	verified	src/wol/wdtstate.cpp	4	0x65d460 0x65d480 0x764b30 0x76be90	
-0x7b0290	6	FUN_007b0290	pseudocode		0		
+0x7b0290	6	WOL::Previous_WDT_State() (?)	verified	src/wol/wdt.cpp	0		
 0x7b02a0	99	WOL::Set_Previous_WDT_State(rc_ptr<WDTState> const &) (?)	verified	src/wol/wdtstate.cpp	4	0x65d460 0x65d480 0x764b30 0x76be90	
-0x7b0310	6	FUN_007b0310	pseudocode		0		
-0x7b0320	29	FUN_007b0320	pseudocode		1	0x7c8b3d	
-0x7b0340	6	FUN_007b0340	pseudocode		0		
-0x7b0350	29	FUN_007b0350	pseudocode		1	0x7c8b3d	
+0x7b0310	6	WOL::WDT_Block_A() (?)	verified	src/wol/wdt.cpp	0		
+0x7b0320	29	WOL::Set_WDT_Block_A(void *) (?)	verified	src/wol/wdt.cpp	1	0x7c8b3d	
+0x7b0340	6	WOL::WDT_Block_B() (?)	verified	src/wol/wdt.cpp	0		
+0x7b0350	29	WOL::Set_WDT_Block_B(void *) (?)	verified	src/wol/wdt.cpp	1	0x7c8b3d	
 0x7b0370	6	WOL::Current_Campaign() (?)	verified	src/wol/matchrequest.cpp	0		
-0x7b0380	6	FUN_007b0380	pseudocode		0		
+0x7b0380	6	WOL::Previous_Campaign() (?)	verified	src/wol/wdt.cpp	0		
 0x7b0390	150	WOL::Ladder_Rules(RefCountPtr *, int) (?)	verified	src/wol/wdt.cpp	4	0x65d430 0x65d460 0x65d480 0x765380	
-0x7b0430	3	FUN_007b0430	pseudocode		0		
+0x7b0430	3	WOL::ReturnTrue() (?)	verified	src/wol/wdt.cpp	0		
 0x7b0440	77	WorldDominationTour::FactionSelectDialogControl::~FactionSelectDialogControl() (deleting)	verified	src/wol/wdtfaction.cpp	2	0x624130 0x7c8b3d	
 0x7b0490	260	WorldDominationTour::FactionSelectDialogControl::FactionSelectDialogControl()	verified	src/wol/wdtfaction.cpp	5	0x431b80 0x43ae50 0x4739f0 0x624110 0x630310	
 0x7b05a0	23	FUN_007b05a0	converted	src/game/initialvalues.h	0		
@@ -19304,17 +19304,17 @@ address	size	name	status	file	callee_count	callees	seam
 0x7c3270	440	VQA::SetDrawBuffer(VQAHandle *, void *, unsigned, unsigned, int, int) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7c3430	114	VQA::PlayMarker(VQAHandle *, int, int, int) (?)	verified	src/movie/vqalibrary.cpp	1	0x7c34b0	
 0x7c34b0	255	VQA::PlayRange(VQAHandle *, int, int, int, int) (?)	verified	src/movie/vqalibrary.cpp	1	0x7c30d0	
-0x7c35b0	10	FUN_007c35b0	pseudocode		0		
+0x7c35b0	10	VQA::GetMarkerCount(VQAHandle *) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7c35c0	167	VQA::Reset(VQAHandle *) (?)	verified	src/movie/vqalibrary.cpp	0		
-0x7c3670	22	FUN_007c3670	pseudocode		0		
+0x7c3670	22	VQA::ForgetCache(VQAHandle *) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7c3690	41	VQA::SetStop(VQAHandle *, int) (?)	verified	src/movie/vqalibrary.cpp	0		
-0x7c36c0	6	FUN_007c36c0	pseudocode		0		
-0x7c36d0	56	FUN_007c36d0	pseudocode		0		
+0x7c36c0	6	VQA::Version() (?)	verified	src/movie/vqalibrary.cpp	0		
+0x7c36d0	56	VQA::GetImageSize(VQAHandle *, int *, int *) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7c3710	44	VQA::GetBlockInfo(VQAHandle *, int *, int *, int *) (?)	verified	src/movie/vqalibrary.cpp	0		
-0x7c3740	6	FUN_007c3740	pseudocode		0		
+0x7c3740	6	VQA::VersionText() (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7c3750	208	VQA::FinishFrame(VQAHandle *) (?)	verified	src/movie/vqaplay.cpp	1	0x7be830	
-0x7c3820	31	FUN_007c3820	pseudocode		0		
-0x7c3840	32	FUN_007c3840	pseudocode		0		
+0x7c3820	31	VQA::GetKeyFrameCount(VQAHandle *) (?)	verified	src/movie/vqalibrary.cpp	0		
+0x7c3840	32	VQA::GetPosition(VQAHandle *, int *, int *) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7c3860	169	VQA::LargestMarkerSpan(VQAHandle const *, int) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7c3910	56	VQA::SetTime(VQAHandle *, unsigned) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7c3950	7	VQA::AddTime(VQAHandle *, int) (?)	verified	src/movie/vqalibrary.cpp	0		
@@ -19327,7 +19327,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7c43a0	901	VQA::DrawCodes4x2(const void *, const void *, void *, int, int, int) (?)	verified	src/movie/vqadrawers.cpp	0		
 0x7c4730	1101	VQA::DrawPartial4x4(const void *, const void *, void *, int, int, int) (?)	verified	src/movie/vqadrawers.cpp	0		
 0x7c4b80	944	VQA::DrawPartial4x4Opaque(const void *, const void *, void *, int, int, int) (?)	verified	src/movie/vqadrawers.cpp	0		
-0x7c4f30	90	FUN_007c4f30	pseudocode		0		
+0x7c4f30	90	VQA::DrawPartial4x4Opaque(const void *, const void *, void *, int, int, int) (?) (no function starts there: part of 0x7C4B80)	verified	src/movie/vqadrawers.cpp	0		
 0x7c4f90	1026	VQA::DrawPartial4x4Half(const void *, const void *, void *, int, int, int) (?)	verified	src/movie/vqadrawers.cpp	0		
 0x7c53a0	1057	VQA::DrawPartial4x2(const void *, const void *, void *, int, int, int) (?)	verified	src/movie/vqadrawers.cpp	0		
 0x7c57d0	1003	VQA::DrawPartial4x2Opaque(const void *, const void *, void *, int, int, int) (?)	verified	src/movie/vqadrawers.cpp	0		

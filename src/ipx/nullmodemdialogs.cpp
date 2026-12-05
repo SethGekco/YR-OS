@@ -5,16 +5,24 @@
 
 #include "game/game.h"
 #include "game/globals.h"
+#include "graphics/surface.h"
+#include "ipx/modemlobby.h"
 #include "ipx/nullmodemclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
+#include "platform/comm.h"
+#include "platform/commbreak.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/fixes.h"
+#include "runtime/systemtimer.h"
 #include "serial/winmodemclass.h"
+#include "session/phonebookdialog.h"
 #include "session/sessionclass.h"
+#include "text/convert.h"
 #include "text/stringtable.h"
 #include "ui/inputmanagerclass.h"
+#include "ui/serialsettingsdialog.h"
 #include "ui/titlepicture.h"
 #include "ui/ui.h"
 #include "ui/wwmessagebox.h"
@@ -39,8 +47,10 @@ struct Hello
 {
 	int Command = 100;                // +0x00
 	unsigned char Gap[0x14] = {};     // +0x04
-	unsigned char Color = 0;          // +0x18  the sender's SessionClass::PlayerColor
-	unsigned char Rest[0xE1] = {};    // +0x19
+	unsigned char Color = 0;          // +0x18  the sender's SessionClass::PlayerColor (Connection_Dialog: see there)
+	unsigned char Gap2[0x79] = {};    // +0x19
+	int Time = 0;                     // +0x92  Connection_Dialog: the tick stopwatch when it was sent
+	unsigned char Rest[0x64] = {};    // +0x96
 };
 #pragma pack(pop)
 static_assert(sizeof(Hello) == 0xFA, "a hello is 0xFA bytes");
@@ -708,4 +718,354 @@ void NullModemDialogs::Clear_Abort()
 {
 	WinModemClass::Instance->Set_Abort_Function(nullptr); // slot 9
 	Cancelled = false;
+}
+
+// ---- Wave 26 (w26c04): the connection dialog.
+
+namespace {
+
+char const * Template(unsigned id)
+{
+	return reinterpret_cast<char const *>(static_cast<std::uintptr_t>(id));
+}
+
+int Command_Of(unsigned char const * message)
+{
+	int command = 0;
+	std::memcpy(&command, message, sizeof command);
+	return command;
+}
+
+int Time_Of(unsigned char const * message)
+{
+	int time = 0;
+	std::memcpy(&time, message + 0x92, sizeof time);
+	return time;
+}
+
+// The serial port object made again: the old one deleted (slot 0 with 1)
+// and a new one (operator new, 0x2088 bytes; 0x774120).
+void Renew_Port()
+{
+	delete WinModemClass::Instance; // 0xB72D20, when there is one
+	// Modelling: the executable's null check after operator new (a failed
+	// allocation) is left out: C++ new throws.
+	WinModemClass::Instance = new WinModemClass;
+}
+
+// The serving of `ticks` ticks of the stopwatch (from now).
+void Serve_For(NullModemClass & modem, int ticks)
+{
+	int const start = Now();
+	while (static_cast<unsigned>(Now() - start) < static_cast<unsigned>(ticks)) {
+		modem.Service(); // 0x5F1C60
+	}
+}
+
+// Who was heard first over the cable (button 0x655 once the port is open):
+// 0 nobody (or not a hello, or given up), 1 this side is the host, 2 the
+// other side is, 3 a hello like this side's own (a loopback). See
+// Connection_Dialog.
+int Cable_Contact(NullModemClass & modem)
+{
+	int contact = 0;
+	bool waiting = true;
+	Platform::Set_Comm_Break(WinModemClass::Instance->Get_Port_Handle()); // SetCommBreak 0x7E1118; 0x7754C0
+	WinModemClass::Instance->Write_To_Serial_Port("ATH\r", 4); // 0x774C70; 0x831E68 and its strlen
+	// A countdown of 120 system clock ticks (a CDTimerClass on
+	// SystemTimer, assigned from a fresh one, its time left read in line)
+	// waited out. The clock is read once more before, for the timer the
+	// fresh one replaces. Quirk kept: a start reading of -1 never ends.
+	static_cast<void>(SystemTimer::GetTime()); // 0x6C8C40
+	int const started = static_cast<int>(SystemTimer::GetTime());
+	while (true) {
+		int left = 0x78;
+		if (started != -1) {
+			int const passed = static_cast<int>(SystemTimer::GetTime()) - started;
+			if (passed >= 0x78) {
+				break;
+			}
+			left = 0x78 - passed;
+		}
+		if (left == 0) {
+			break;
+		}
+	}
+	Platform::Clear_Comm_Break(WinModemClass::Instance->Get_Port_Handle()); // ClearCommBreak 0x7E1114
+	Platform::Comm->Escape(WinModemClass::Instance->Get_Port_Handle(), 6); // EscapeCommFunction 0x7E1110; CLRDTR
+
+	unsigned char reply[0xFC] = {}; // the executable's is not cleared; only read once filled
+	int length = 0;
+	// The other side's hello listened for, 80 ticks (the stopwatch read in
+	// line).
+	int const listening = Now();
+	while (static_cast<unsigned>(Now() - listening) < 0x50) {
+		modem.Service();
+		if (modem.Get_Message(reply, &length) > 0 && Command_Of(reply) == 100) { // 0x5F1C30
+			Serve_For(modem, 0x1E);
+			waiting = false;
+			contact = 2;
+			break;
+		}
+	}
+	Hello hello; // zeroed (rep stos of 0xFA bytes); command 100 when sent
+	if (!waiting) {
+		return contact;
+	}
+	hello.Time = Now(); // 0x5F1390
+	// Quirk kept: the byte is the low byte of an address on the
+	// executable's stack (esp+0x444; constant within a run, the same on
+	// two machines that got here the same way), not a colour. Here the
+	// address of a local of this frame.
+	unsigned char stackMark = 0;
+	hello.Color = static_cast<unsigned char>(reinterpret_cast<std::uintptr_t>(&stackMark));
+	modem.Send_Message(&hello, sizeof hello, 1); // 0x5F1BF0, acknowledged
+	// Its answer waited for, 80 ticks: a later hello (or as late with a
+	// greater byte) makes the other side the host, one just like it a
+	// loopback; an earlier one (or a smaller byte) goes on to the wait.
+	int const sent = Now();
+	while (static_cast<unsigned>(Now() - sent) < 0x50) {
+		modem.Service();
+		if (modem.Get_Message(reply, &length) > 0 && Command_Of(reply) == 100) {
+			Serve_For(modem, 0x1E);
+			int const theirs = Time_Of(reply); // +0x92
+			if (theirs > hello.Time) {
+				return 2;
+			}
+			if (theirs == hello.Time) {
+				if (reply[0x18] > hello.Color) { // unsigned
+					return 2;
+				}
+				if (reply[0x18] == hello.Color) {
+					return 3;
+				}
+			}
+			break;
+		}
+	}
+	// Then behind a status dialog (TXT_WAITING_CONNECT, a TXT_CANCEL
+	// button setting Cancelled), until the hello is acknowledged: then
+	// nothing heard makes this side the host, anything but a hello ends
+	// it, a hello decides as above (after 30 ticks served; an earlier one
+	// keeps waiting, the time restarted). Closed, cancelled or 3,600 ticks
+	// without a hello: nobody.
+	NullModemDialogs::Cancelled = false; // 0xAC1344
+	WideChar const * const button = Dialog_Text("TXT_CANCEL", 0x1895);
+	WideChar const * const text = Dialog_Text("TXT_WAITING_CONNECT", 0x1895);
+	void * const status = UI::BeginStatusDialog(text, button, &NullModemDialogs::Cancelled); // 0x623230
+	if (status == nullptr) {
+		return contact;
+	}
+	UI::FocusOnWindow(status); // 0x622800
+	int start = Now();
+	do {
+		if (UI::Updated() || NullModemDialogs::Cancelled) { // 0x623120
+			contact = 0;
+			break;
+		}
+		Refresh_Dialog_Frame(false); // 0x532100
+		modem.Service();
+		if (modem.Num_Send() == 0) { // 0x5F1EA0
+			if (modem.Get_Message(reply, &length) <= 0) {
+				contact = 1;
+				waiting = false;
+			} else if (Command_Of(reply) != 100) {
+				contact = 0;
+				waiting = false;
+			} else {
+				start = Now();
+				while (static_cast<unsigned>(Now() - start) < 0x1E) {
+					modem.Service();
+				}
+				int const theirs = Time_Of(reply);
+				if (theirs > hello.Time) {
+					waiting = false;
+					contact = 2;
+				} else if (theirs == hello.Time) {
+					if (reply[0x18] > hello.Color) {
+						waiting = false;
+						contact = 2;
+					} else if (reply[0x18] == hello.Color) {
+						waiting = false;
+						contact = 3;
+					}
+				}
+			}
+		}
+		if (static_cast<unsigned>(Now() - start) > 0xE10) {
+			contact = 0;
+			break;
+		}
+	} while (waiting);
+	UI::EndDialog(status); // 0x622720
+	return contact;
+}
+
+} // namespace
+
+// gamemd 0x5EF4E0 NullModemDialogs::Connection_Dialog() (?)
+int NullModemDialogs::Connection_Dialog()
+{
+	int command = -1; // the button the procedure keeps
+	int result = -1;
+	void * const dialog = UI::BeginDialog(Template(0xEC), &Connection_Dialog_Proc, 0); // 0x622650; 0x5EFF00
+	if (dialog == nullptr) {
+		return 0;
+	}
+	Platform::Set_Window_Long(dialog, 8, reinterpret_cast<std::intptr_t>(&command)); // 0x7E1470
+	UI::MoveDialog(dialog, -1, (DSurface::Hidden->GetHeight() - 400) / 2 + 0x93); // 0x623170; 0x88730C slot 32
+	UI::FocusOnWindow(dialog); // 0x622800
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	NullModemClass & modem = NullModemClass::Instance; // 0xA8EA70
+	SerialSettingsType & defaults = session.SerialDefaults; // +0x2888, 0xA8DAC0
+	if (defaults.Port == 0 || defaults.IRQ == -1 || defaults.Baud == -1 || modem.Detect_Port(&defaults) != 0) { // 0x5F19E0
+		command = 0x652; // the settings first
+	}
+	do {
+		while (command < 0 && !UI::Updated()) {
+			Refresh_Dialog_Frame(false);
+		}
+		switch (command) { // the table at 0x5EFEE4
+		case 0x652: { // the serial settings
+			Platform::Show_Window(dialog, 0); // 0x7E1498; SW_HIDE
+			Platform::Update_Window(Game::hWnd); // 0x7E146C; 0xB73550
+			SerialSettingsDialog editor; // on the stack, not constructed
+			if (editor.Run(&defaults)) { // 0x6956D0
+				session.Write_Settings(); // 0x6990A0
+			}
+			Enable_Port_Buttons(dialog); // 0x5EFF70
+			Platform::Show_Window(dialog, 5); // SW_SHOW
+			break;
+		}
+		case 0x653: { // dial a number of the phone book
+			Platform::Show_Window(dialog, 0);
+			Platform::Update_Window(Game::hWnd);
+			PhoneBookDialogClass book; // on the stack, not constructed
+			if (book.Run()) { // 0x630B90
+				// Quirk kept: the entry is read at PhoneIndex unchecked.
+				PhoneEntryType * const entry = session.PhoneBook.Items[session.PhoneIndex]; // 0xA8DB38, 0xA8DABC
+				SerialSettingsType * settings = &entry->Settings;
+				if (settings->Port == 0) {
+					settings = &defaults; // an entry without its own port
+				}
+				Renew_Port();
+				if (modem.Init(settings->Port, settings->IRQ, settings->ModemName, settings->Baud, 0, 8, 1) != 0) { // 0x5F16E0
+					// The call waiting prefix, then the entry's number (both
+					// unbounded, as the executable: past DialNumber lies
+					// Settings, 0xAC1234).
+					if constexpr (Fixes::Enabled) {
+						// FIX NullModemDialNumberBound: the executable copies the
+						// prefix and the number into DialNumber unbounded; this
+						// cuts them at its end.
+						char prefix[0x4C] = {};
+						if (settings->CallWaitStringIndex == 3) {
+							std::strncpy(prefix, settings->CallWaitString, sizeof prefix - 1);
+						} else {
+							WideToCharString(prefix, session.WaitTexts.Items[settings->CallWaitStringIndex], static_cast<int>(sizeof prefix) - 1);
+						}
+						std::snprintf(DialNumber, sizeof DialNumber, "%s%s", prefix, session.PhoneBook.Items[session.PhoneIndex]->Number);
+					} else {
+						if (settings->CallWaitStringIndex == 3) { // +0x14: the entry's own string
+							std::strcpy(DialNumber, settings->CallWaitString); // +0x20
+						} else {
+							WideToCharString(DialNumber, session.WaitTexts.Items[settings->CallWaitStringIndex], -1); // 0x735090; 0xA8DB68
+						}
+						std::strcat(DialNumber, session.PhoneBook.Items[session.PhoneIndex]->Number); // +0x9A, read again
+					}
+					if (Dial_Modem(settings, false)) { // 0x5F0690
+						session.unknown_28F8 = 2; // 0xA8DB30
+						session.GameMode = 1;     // the modem
+						ModemHost host; // on the stack, not constructed
+						if (host.Dialog()) { // 0x5B77E0
+							result = 1;
+							break;
+						}
+						session.GameMode = 0;
+						result = 0;
+					}
+					modem.Change_Priority(0); // 0x5F3440
+					Platform::Show_Window(dialog, 5);
+					break;
+				}
+				Ok_Box("TXT_SELECT_SETTINGS", 0x16A6, false);
+			}
+			Platform::Show_Window(dialog, 5);
+			break;
+		}
+		case 0x654: { // answer a call
+			Platform::Show_Window(dialog, 0);
+			Platform::Update_Window(Game::hWnd);
+			Renew_Port();
+			if (modem.Init(defaults.Port, defaults.IRQ, defaults.ModemName, defaults.Baud, 0, 8, 1) == 0) {
+				Ok_Box("TXT_SELECT_SETTINGS", 0x16C9, false);
+				Platform::Show_Window(dialog, 5);
+				break;
+			}
+			if (Answer_Modem(&defaults, false)) { // 0x5F0D60
+				session.unknown_28F8 = 3;
+				session.GameMode = 1;
+				ModemGuest guest; // on the stack, not constructed
+				if (guest.Dialog()) { // 0x5B49B0
+					result = 1;
+					break;
+				}
+				session.GameMode = 0;
+				result = 0;
+			}
+			modem.Change_Priority(0);
+			Platform::Show_Window(dialog, 5);
+			break;
+		}
+		case 0x655: { // the null-modem cable
+			Platform::Show_Window(dialog, 0);
+			Platform::Update_Window(Game::hWnd);
+			// The port object is not made again here.
+			if (modem.Init(defaults.Port, defaults.IRQ, defaults.ModemName, defaults.Baud, 0, 8, 1) == 0) {
+				Ok_Box("TXT_SELECT_SETTINGS", 0x16F5, false);
+				Platform::Show_Window(dialog, 5);
+				break;
+			}
+			switch (Cable_Contact(modem)) {
+			case 1: { // this side the host
+				session.unknown_28F8 = 0;
+				session.GameMode = 2; // the null modem
+				ModemHost host;
+				if (host.Dialog()) {
+					result = 2;
+				} else {
+					session.GameMode = 0;
+				}
+				break;
+			}
+			case 2: { // the other side the host
+				session.unknown_28F8 = 1;
+				session.GameMode = 2;
+				ModemGuest guest;
+				if (guest.Dialog()) {
+					result = 2;
+				} else {
+					session.GameMode = 0;
+				}
+				break;
+			}
+			case 3:
+				Ok_Box("TXT_MODEM_OR_LOOPBACK", 0x16EC, false);
+				break;
+			default:
+				break;
+			}
+			if (result == -1) {
+				modem.Change_Priority(0);
+				Platform::Show_Window(dialog, 5);
+			}
+			break;
+		}
+		default: // 2 (Cancel), or the dialog closed while no button was pressed
+			result = 0;
+			break;
+		}
+		command = -1;
+	} while (result == -1);
+	UI::EndDialog(dialog); // 0x622720
+	return result;
 }

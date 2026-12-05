@@ -114,4 +114,9 @@ void Open_Browser_Dialog(char const * topic);
 void Open_Battleclans_Page();
 void Open_Ladder_Page();
 
+// (?) The same of "News" (0x77D8F0) and of "Manage" (0x77D900), no
+// caller either. Wave 26 (w26b14); named by behavior.
+void Open_News_Page();
+void Open_Manage_Page();
+
 } // namespace WOL

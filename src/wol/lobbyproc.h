@@ -33,7 +33,7 @@ struct TUser;
 // else 0. Named by behavior.
 std::intptr_t Online_Options_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
-// (?) The online options written (0x77DFD0, outside the ledger): AllowPage,
+// (?) The online options written (0x77DFD0, in the ledger since wave 26): AllowPage,
 // AllowFind, LangFilter, LobMusic, ShowAll, DisplayAsian, DisplayLatin
 // (integers) and DisplayBuddies, DisplayClan (booleans) under [WOnline] of
 // CCINIClass::INI_RA2MD, the file written through a RawFileClass of

@@ -481,6 +481,76 @@ void WOL::Kick_User(WideChar const * name)
 	}
 }
 
+// gamemd 0x7A2830 WOL::Kick_User(Wstring &) (?)
+void WOL::Kick_User(Wstring & name)
+{
+	TUser copy; // only its flags zeroed there
+	for (int i = 0; i < Users.Count; ++i) { // 0xB77900, read each round
+		Users.Get(&copy, i); // inline: the 0x1B words copied
+		if (Game_stricmp(name.PeekBuffer(), copy.name) == 0) { // 0x7B5440; 0x7C8D20
+			bool kick = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WOLKickNarrowNullChat: the executable asks for the kick
+				// through the chat object unchecked (a fault with none); this
+				// skips it.
+				kick = Chat != nullptr;
+			}
+			if (kick) {
+				Chat->RequestUserKick(&copy); // 0xAC116C, slot +0x54
+			}
+			return;
+		}
+	}
+}
+
+// gamemd 0x7A0D10 WOL::Request_User_Pings() (?)
+void WOL::Request_User_Pings()
+{
+	if (GamePhase != 0) { // 0xB77E28
+		return;
+	}
+	TUser copy; // zeroed (0x1B words)
+	int handle = 0;
+	int const count = Users.Count; // 0xB77900, read once
+	for (int i = 0; i < count; ++i) {
+		if (i < Users.Count) {
+			copy = Users.Items[i]; // 0xB77908
+		}
+		Debug::Log("Requesting ping for %s at %s\n", copy.name, Address_Text(copy.ipaddr)); // 0x84ACE0; 0x4068E0, 0x7C8986
+		bool haveNetUtil = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX WOLRequestUserPingsNullNetUtil: the executable asks for the
+			// users' pings through a null utility object; this asks nothing
+			// then.
+			haveNetUtil = NetUtil != nullptr;
+		}
+		if (haveNetUtil) {
+			NetUtil->RequestPing(Address_Text(copy.ipaddr), 1000, &handle); // 0xAC1170, slot +0x18
+		}
+	}
+}
+
+// gamemd 0x7A0DD0 WOL::Clear_User_Ping(TUser const *) (?)
+void WOL::Clear_User_Ping(TUser const * user)
+{
+	if (user == nullptr) {
+		return;
+	}
+	SessionClass & session = SessionClass::Instance;
+	for (int row = 0; row < 8; ++row) {
+		NodeNameType const * const node = session.PlayerRowNodes[row]; // 0xA8DA90
+		if (node == nullptr) {
+			continue;
+		}
+		if (std::strcmp(WideToCharRing(node->Name), user->name) == 0) { // 0x7350C0; +0x24
+			if (void * const lobby = NetShare::Lobby_Dialog()) { // 0x5E26C0
+				GDlgSupp::ShowPing(lobby, row, -1); // 0x4E34A0
+			}
+			return;
+		}
+	}
+}
+
 int WOL::ChannelSortMode = 0;          // 0xB77E44
 bool WOL::ChannelListRefreshed = false; // 0xB77E74
 int WOL::ChannelNameColumn = 0;        // 0xB77A8C

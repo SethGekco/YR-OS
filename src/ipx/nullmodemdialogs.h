@@ -142,8 +142,8 @@ void Enable_Port_Buttons(void * dialog);
 
 // ---- Wave 26 (w26a13). Named by behavior.
 
-// (?) The connection dialog's procedure (0x5EFF00; dialog 0xEC, which the
-// unconverted 0x5EF4E0 begins with it): the standard procedure first
+// (?) The connection dialog's procedure (0x5EFF00; dialog 0xEC, which
+// Connection_Dialog begins with it): the standard procedure first
 // (its answer when not 0). WM_COMMAND with a wParam (the whole word) of 2
 // or 0x652 to 0x655 stores it in the int the dialog's window long 8
 // points to (read whatever the wParam); message 0x497 enables the port
@@ -161,5 +161,48 @@ bool Open_Port(SerialSettingsType const * settings);
 // is read unchecked.
 void Set_Abort();
 void Clear_Abort();
+
+// ---- Wave 26 (w26c04). Named by behavior.
+
+// (?) The modem and null-modem connection dialog (0x5EF4E0, no caller
+// reaches it): dialog 0xEC (Connection_Dialog_Proc; none: 0) with its
+// button word (-1 to start) in its window long 8, moved down to
+// (DSurface::Hidden's height - 400) / 2 + 0x93 and focused. When the
+// session's SerialDefaults name no port, IRQ or baud rate, or their port
+// cannot be used (NullModemClass::Detect_Port), the settings come first
+// (0x652). Then each round, the dialog frame refreshed until a button is
+// pressed or UI::Updated is true; the dialog hidden (shown again, SW_SHOW,
+// on every way that does not end it) and the game's window updated:
+// - 0x652: the serial settings editor (SerialSettingsDialog::Run) on
+//   SerialDefaults, the settings written (SessionClass::Write_Settings) on
+//   OK, the port buttons enabled again (Enable_Port_Buttons).
+// - 0x653: the phone book (PhoneBookDialogClass::Run); on OK the entry at
+//   PhoneIndex (unchecked) gives the settings (SerialDefaults when its Port
+//   is 0), the serial port object is made again and the port opened
+//   (NullModemClass::Init, no parity, 8 bits, 1 stop bit; failing:
+//   TXT_SELECT_SETTINGS). DialNumber is the call waiting prefix (the
+//   entry's own string for index 3, else the session's WaitTexts) and the
+//   entry's number; dialled (Dial_Modem): the session's link kind
+//   (unknown_28F8) 2, GameMode 1 and the host's setup (ModemHost::Dialog):
+//   1 when it began, else GameMode 0 and 0. Not dialled: the port's
+//   priority changed (Change_Priority(0)) and the next round.
+// - 0x654: the same with SerialDefaults, answering (Answer_Modem): link
+//   kind 3 and the guest's setup (ModemGuest::Dialog).
+// - 0x655: SerialDefaults' port opened (the port object kept). Over the
+//   cable: the break set, "ATH\r" written, 120 system clock ticks waited,
+//   the break cleared and DTR lowered; 80 ticks listened for the other
+//   side's hello (command 100); heard: 30 ticks served and the other side
+//   is the host. Else this side's hello (its stopwatch time at +0x92 and
+//   a byte at +0x18, acknowledged) sent and 80 ticks waited for an answer,
+//   then a status dialog (TXT_WAITING_CONNECT, Cancel) until it is
+//   acknowledged; see Cable_Contact in the .cpp. This side the host: link
+//   kind 0, GameMode 2 and ModemHost::Dialog; the other: link kind 1 and
+//   ModemGuest::Dialog; either begun answers 2, else GameMode 0. A
+//   loopback shows TXT_MODEM_OR_LOOPBACK. Not begun: Change_Priority(0)
+//   and the next round.
+// - Anything else (2, Cancel, or no button when UI::Updated ended the
+//   wait): 0.
+// The dialog is ended (UI::EndDialog) with any answer but -1.
+int Connection_Dialog();
 
 } // namespace NullModemDialogs

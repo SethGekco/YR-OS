@@ -1021,8 +1021,7 @@ std::intptr_t WOL::Online_Options_Proc(void * dialog, unsigned message, std::uin
 	}
 }
 
-// The executable's 0x77DFD0 (outside the ledger, read from the
-// disassembly; no marker).
+// gamemd 0x77DFD0 WOL::Save_Options() (?)
 void WOL::Save_Options()
 {
 	RawFileClass file("RA2MD.INI"); // 0x826444; 0x65CA80

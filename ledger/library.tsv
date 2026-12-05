@@ -664,3 +664,15 @@ address	size	kind	replacement	evidence
 0x7de110	31	crt	part of _cprintf (__initconout)	CreateFileA("CONOUT$")
 0x7de12f	45	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7de17d	68	crt	part of _cprintf (_putch_lk)	WriteConsoleA of one byte
+0x7c5ee0	4	compiler	drop: get-return-address idiom (mov eax, [esp]; ret), no caller	w26b14 report; below the C runtime band, next to setfpmode and _ftol
+0x7cef50	102	crt	part of pow (fyl2x, then 2^x, fscale, sign)	w26b14 report
+0x7cf0ae	114	crt	part of pow (_ffexpm1: frndint, f2xm1)	w26b14 report
+0x7cf0f1	52	crt	part of pow (_isintTOS: 0 not an integer, 1 odd, 2 even)	w26b14 report
+0x7cf160	103	crt	__trandisp1 (the x87 one-argument dispatcher)	w26b14 report
+0x7cf258	5	crt	_rttospop (keeps TOS, pops st1)	w26b14 report
+0x7cf266	5	crt	_rtzeropop	w26b14 report
+0x7cf306	29	crt	_rtindfnpop (pops two, loads indefinite, sets the error)	w26b14 report
+0x7d6830	203	crt	__init_monetary (calloc of a 0x30-byte lconv)	w26b14 report; reached only through the locale table at 0x87C4AC
+0x7d86d1	21	crt	the Pentium-FDIV-safe fdivrp helper (used when _adjust_fdiv is 1)	w26b14 report
+0x7db060	6	crt	localeconv (returns __lconv at 0x87D620)	w26b14 report
+0x7dd2e0	56	crt	_getche_lk (pushed-back char, else _getch_lk then _putch_lk)	w26b14 report

@@ -60,6 +60,9 @@ template bool WOL::List<Wstring>::Remove(int);
 // gamemd 0x7AEE90 List<int>::Get(int *, int) const (?)
 template bool WOL::List<int>::Get(int *, int) const;
 // gamemd 0x7AF000 List<int>::Grow() (?)
+// gamemd 0x7AEEC0 List<int>::Grow() (?) (the second copy)
+// The second copy is byte for byte the first; Lobby_Proc's in-line
+// insertions into ChannelListRequests call it (wave 26, w26b14).
 template bool WOL::List<int>::Grow();
 // gamemd 0x7ADB00 List<int>::Insert(int const &, int) (?)
 template bool WOL::List<int>::Insert(int const &, int);

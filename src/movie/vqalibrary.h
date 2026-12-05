@@ -386,6 +386,27 @@ int SetStop(VQAHandle * handle, int frame);
 // (?) The block size and the header's colour mode. -1.
 int GetBlockInfo(VQAHandle * handle, int * blockWidth, int * blockHeight, int * colorMode);
 
+// The library's small queries no caller in the executable reaches (wave
+// 26, w26b14; each a __fastcall, the handle in ECX, a second pointer in
+// EDX; named by behavior):
+// (?) The LINH chunk's marker count (0x7C35B0; the word zero-extended).
+int GetMarkerCount(VQAHandle * handle);
+// (?) The cache's frames and marker forgotten (0x7C3670: Unknown710,
+// Unknown708 and Unknown70C -1). -1.
+int ForgetCache(VQAHandle * handle);
+// (?) The library's version texts: "5.0" (0x7C36C0) and "VQA playback
+// 5.0 (Oct 30 2001 17:30:47)" (0x7C3740).
+char const * Version();
+char const * VersionText();
+// (?) The picture's size (0x7C36D0): the CLIP chunk's first two words
+// when its first is not 0, else Width and Height. -1.
+int GetImageSize(VQAHandle * handle, int * width, int * height);
+// (?) How many of the Frames frames FrameOffsets marks as key frames
+// (bit 0x40000000; 0x7C3820).
+int GetKeyFrameCount(VQAHandle * handle);
+// (?) The header's place for the picture (0x7C3840: X and Y). -1.
+int GetPosition(VQAHandle * handle, int * x, int * y);
+
 // (?) The most bytes any marker's frames take in the file: from the
 // marker's first frame to the frame after its last (to `streamEnd`, when
 // positive, for a marker ending on the last frame). 0 without markers.

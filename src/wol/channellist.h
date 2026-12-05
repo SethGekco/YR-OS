@@ -55,4 +55,13 @@ bool Get_Channel_List();
 // by behavior.
 bool Request_Channel_List(int type, bool autoping, bool wait);
 
+// (?) The executable's two copies of Request_Channel_List with the type
+// fixed: the lobbies (type 0, no ping; 0x77F520, a __fastcall: `wait` in
+// CL) and this program's games (type 0x29; 0x77F710, `autoping` in CL,
+// `wait` in DL). The steps, the log and the answers are Request_Channel_
+// List's. No caller in the executable (Lobby_Proc has the steps in
+// line). Wave 26 (w26b14); named by behavior.
+bool Request_Lobby_List(bool wait);
+bool Request_Game_List(bool autoping, bool wait);
+
 } // namespace WOL

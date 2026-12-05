@@ -820,6 +820,11 @@ void VQA::DrawPartial4x4(void const * codebook, void const * pointers, void * bu
 }
 
 // gamemd 0x7C4B80 VQA::DrawPartial4x4Opaque(const void *, const void *, void *, int, int, int) (?)
+// gamemd 0x7C4F30 VQA::DrawPartial4x4Opaque(const void *, const void *, void *, int, int, int) (?) (no function starts there: part of 0x7C4B80)
+// 0x7C4F30 .. 0x7C4F89 is the drawer's tail (the copy's row loop ended,
+// the word and the block counted, the next row of blocks at the end of
+// a row, the loop back to 0x7C4BBA); a word of the table at 0x874968
+// (values rising about 0x208 at a time) happens to equal its address.
 void VQA::DrawPartial4x4Opaque(void const * codebook, void const * pointers, void * buffer, int blocksAcross, int blocksDown, int width)
 {
 	DrawPartial<4, 4, 0x10, 1, false>(codebook, pointers, buffer, static_cast<unsigned>(blocksAcross), static_cast<unsigned>(blocksDown), width);

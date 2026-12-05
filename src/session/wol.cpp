@@ -139,6 +139,48 @@ bool WOL::IsTournamentGame()
 	return GameTournament != 0 || ((GameFlags >> 8) & 1) != 0; // 0xB76B24; 0xB76B30
 }
 
+// gamemd 0x77D910 WOL::IsTournamentChannel(TChannel const *) (?)
+bool WOL::IsTournamentChannel(TChannel const * channel)
+{
+	if (SessionClass::Instance.GameMode != 4) { // 0xA8B238
+		return false; // xor al, al (the rest of EAX is left as it was)
+	}
+	return channel->tournament != 0 || ((channel->reserved >> 8) & 1) != 0; // +0x14; +0x20
+}
+
+// gamemd 0x77D990 WOL::IsTeamLockedChannel(TChannel const *) (?)
+bool WOL::IsTeamLockedChannel(TChannel const * channel)
+{
+	if (SessionClass::Instance.GameMode != 4) { // 0xA8B238
+		return false; // xor al, al
+	}
+	return ((channel->reserved >> 8) & 1) != 0; // +0x20
+}
+
+// gamemd 0x77D9B0 WOL::IsMatchChannel(TChannel const *) (?)
+bool WOL::IsMatchChannel(TChannel const * channel)
+{
+	if (SessionClass::Instance.GameMode != 4) { // 0xA8B238
+		return false; // xor al, al
+	}
+	return ((channel->reserved >> 11) & 1) != 0; // +0x20, 0x800
+}
+
+// gamemd 0x77D9D0 WOL::IsTourChannel(TChannel const *) (?)
+bool WOL::IsTourChannel(TChannel const * channel)
+{
+	if (SessionClass::Instance.GameMode != 4) { // 0xA8B238
+		return false; // xor al, al
+	}
+	return ((channel->reserved >> 12) & 1) != 0; // +0x20, 0x1000
+}
+
+// gamemd 0x77E780 WOL::Files_CRC() (?)
+unsigned WOL::Files_CRC()
+{
+	return ArtCRC ^ AICRC ^ RulesCRC; // 0xB77E04, 0xB77E08, 0xB77E00
+}
+
 namespace {
 
 // The file name the commands' string table lookups pass (0x84A430).

@@ -68,8 +68,20 @@ void WorldDominationTour::FactionSelectDialogControl::Hover(void * dialog, Point
 	}
 }
 
-// The faction dialog's procedure: outside the ledger, so no marker
-// (0x7AF6C0).
+// gamemd 0x7AF640 WorldDominationTour::FactionSelectDialogControl::Paint_Picture(HWND) (?)
+void WorldDominationTour::FactionSelectDialogControl::Paint_Picture(void * dialog)
+{
+	(void)dialog; // the stack argument (ret 4) is not read
+	Surface * const surface = DSurface::Alternate; // 0x887310
+	if (surface != nullptr && unknown_1C != nullptr) {
+		RectangleStruct scratch;
+		RectangleStruct const rect = *unknown_1C->GetRect(&scratch); // slot +0x78
+		surface->FillRect(rect, 0); // slot +0x14
+		surface->CopyFromPart(&rect, unknown_1C, &rect, false, true); // slot +0x08
+	}
+}
+
+// gamemd 0x7AF6C0 WorldDominationTour::Faction_Select_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WorldDominationTour::Faction_Select_Proc(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {

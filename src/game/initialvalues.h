@@ -4651,7 +4651,7 @@ inline constexpr int g_abfeb8 = 128; // gamemd 0x5d8f50
 inline constexpr int g_abfebc = 128; // gamemd 0x5d8f50
 // 0xabfec0
 inline constexpr int g_abfec0 = 0; // gamemd 0x5d8f50
-// 0xabfec8: also declared in src/session/netsharepreview.cpp, src/session/sessionsettings.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp, src/wol/matchrequest.cpp, src/wol/setupprocs.cpp, src/wol/sinkoptions.cpp, src/wol/sinkservers.cpp
+// 0xabfec8: also declared in src/game/optionsdialog.cpp, src/session/netsharepreview.cpp, src/session/sessionsettings.cpp, src/winsock/firewallhelperclass.cpp, src/winsock/firewallhelperclass.h, src/wol/gamestart.cpp, src/wol/matchrequest.cpp, src/wol/setupprocs.cpp, src/wol/sinkoptions.cpp, src/wol/sinkservers.cpp
 inline constexpr int g_abfec8 = 0; // gamemd 0x5d8f90
 // 0xabfecc: also declared in src/winsock/firewallhelperclass.h
 inline constexpr int g_abfecc = 0; // gamemd 0x5d8f90

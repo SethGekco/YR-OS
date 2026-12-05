@@ -9,25 +9,31 @@
 
 
 // gamemd 0x7B0110 WOL::CurrentWDTState (the static initializer) (?)
-// RefCountPtr's constructor and the vtable 0x7F70EC; its atexit destructor
-// 0x7B0130 releases it.
+// gamemd 0x7B0130 WOL::CurrentWDTState exit routine (?)
+// RefCountPtr's constructor and the vtable 0x7F70EC; its exit routine
+// (the vtable stored again, then RefCountPtr's destructor 0x65D460)
+// releases it.
 rc_ptr<WDTState> WOL::CurrentWDTState; // 0xB77F58
 // gamemd 0x7B0150 WOL::PreviousWDTState (the static initializer) (?)
+// gamemd 0x7B0170 WOL::PreviousWDTState exit routine (?)
 rc_ptr<WDTState> WOL::PreviousWDTState; // 0xB77F70
 // gamemd 0x7B0190 WOL::CurrentCampaign (the static initializer) (?)
-// The same with the vtable 0x7F6F24 (atexit 0x7B01B0).
+// gamemd 0x7B01B0 WOL::CurrentCampaign exit routine (?)
+// The same with the vtable 0x7F6F24.
 rc_ptr<WorldDominationTour::Campaign> WOL::CurrentCampaign; // 0xB77F68
 // gamemd 0x7B01D0 WOL::PreviousCampaign (the static initializer) (?)
+// gamemd 0x7B01F0 WOL::PreviousCampaign exit routine (?)
 rc_ptr<WorldDominationTour::Campaign> WOL::PreviousCampaign; // 0xB77F78
 // gamemd 0x7B0090 WOL::WDTBlockA (the static initializer) (?)
-// The word zeroed; the atexit function 0x7B00B0 deletes the block.
+// gamemd 0x7B00B0 WOL::WDTBlockA exit routine (?)
+// The word zeroed; the exit routine deletes the block.
 WOL::OwnedBlock WOL::WDTBlockA; // 0xB77F54
 // gamemd 0x7B00D0 WOL::WDTBlockB (the static initializer) (?)
+// gamemd 0x7B00F0 WOL::WDTBlockB exit routine (?)
 WOL::OwnedBlock WOL::WDTBlockB; // 0xB77F60
 
-// The atexit functions 0x7B00B0 and 0x7B00F0 (not ledger functions): the
-// block deleted (operator delete 0x7C8B3D) when there is one, the word
-// zeroed.
+// The exit routines 0x7B00B0 and 0x7B00F0: the block deleted (operator
+// delete 0x7C8B3D) when there is one, the word zeroed.
 WOL::OwnedBlock::~OwnedBlock()
 {
 	if (Block != nullptr) {
@@ -251,8 +257,11 @@ void RectCursor::Previous()
 // gamemd 0x7AF3D0 WOL::WDT_Region_Code(int) (?)
 Wstring const & WOL::WDT_Region_Code(int region)
 {
+	// gamemd 0x7AF4F0 WOL::WDT_Region_Code america exit routine (?)
 	static Wstring const america("NA"); // 0xB77EC0; 0x84D794
+	// gamemd 0x7AF4E0 WOL::WDT_Region_Code europe exit routine (?)
 	static Wstring const europe("EU");  // 0xB77EC8; 0x84D790
+	// gamemd 0x7AF4D0 WOL::WDT_Region_Code asia exit routine (?)
 	static Wstring const asia("AS");    // 0xB77F1C; 0x84D78C
 	switch (region) {
 	case 1:
@@ -262,6 +271,7 @@ Wstring const & WOL::WDT_Region_Code(int region)
 	case 3:
 		return asia;
 	default: {
+		// gamemd 0x7AF4C0 WOL::WDT_Region_Code other exit routine (?)
 		static Wstring const other("XX"); // 0xB77EB0; 0x84D788
 		return other;
 	}
@@ -271,8 +281,11 @@ Wstring const & WOL::WDT_Region_Code(int region)
 // gamemd 0x7AF2A0 WOL::WDT_Side_Code(int) (?)
 Wstring const & WOL::WDT_Side_Code(int side)
 {
+	// gamemd 0x7AF3C0 WOL::WDT_Side_Code dis exit routine (?)
 	static Wstring const dis("DIS"); // 0xB77F20; 0x84D784
+	// gamemd 0x7AF3B0 WOL::WDT_Side_Code allied exit routine (?)
 	static Wstring const allied("ALL"); // 0xB77F08; 0x816148
+	// gamemd 0x7AF3A0 WOL::WDT_Side_Code soviet exit routine (?)
 	static Wstring const soviet("SOV"); // 0xB77F30; 0x84D780
 	switch (side) {
 	case 1:
@@ -282,6 +295,7 @@ Wstring const & WOL::WDT_Side_Code(int side)
 	case 3:
 		return soviet;
 	default: {
+		// gamemd 0x7AF390 WOL::WDT_Side_Code other exit routine (?)
 		static Wstring const other("xx"); // 0xB77EF0; 0x84D77C
 		return other;
 	}
@@ -368,6 +382,54 @@ bool WDTState::Build_Grid(unsigned char const * bits, unsigned length)
 rc_ptr<WDTState> * WOL::Current_WDT_State()
 {
 	return &CurrentWDTState; // 0xB77F58
+}
+
+// gamemd 0x7B0290 WOL::Previous_WDT_State() (?)
+rc_ptr<WDTState> * WOL::Previous_WDT_State()
+{
+	return &PreviousWDTState; // 0xB77F70
+}
+
+// gamemd 0x7B0380 WOL::Previous_Campaign() (?)
+rc_ptr<WorldDominationTour::Campaign> * WOL::Previous_Campaign()
+{
+	return &PreviousCampaign; // 0xB77F78
+}
+
+// gamemd 0x7B0310 WOL::WDT_Block_A() (?)
+void * WOL::WDT_Block_A()
+{
+	return WDTBlockA.Block; // 0xB77F54
+}
+
+// gamemd 0x7B0320 WOL::Set_WDT_Block_A(void *) (?)
+void WOL::Set_WDT_Block_A(void * block)
+{
+	if (WDTBlockA.Block != nullptr) {
+		::operator delete(WDTBlockA.Block); // 0x7C8B3D
+	}
+	WDTBlockA.Block = block;
+}
+
+// gamemd 0x7B0340 WOL::WDT_Block_B() (?)
+void * WOL::WDT_Block_B()
+{
+	return WDTBlockB.Block; // 0xB77F60
+}
+
+// gamemd 0x7B0350 WOL::Set_WDT_Block_B(void *) (?)
+void WOL::Set_WDT_Block_B(void * block)
+{
+	if (WDTBlockB.Block != nullptr) {
+		::operator delete(WDTBlockB.Block); // 0x7C8B3D
+	}
+	WDTBlockB.Block = block;
+}
+
+// gamemd 0x7B0430 WOL::ReturnTrue() (?)
+bool WOL::ReturnTrue()
+{
+	return true; // mov al, 1; ret
 }
 
 // gamemd 0x767300 WorldDominationTour::GameOption::~GameOption()

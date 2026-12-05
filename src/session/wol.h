@@ -148,6 +148,17 @@ struct TChannel
 // Named by behavior.
 extern TChannel Channel; // 0xB76B10
 
+// (?) IsTournamentGame and IsTeamLockedGame of any channel (0x77D910 and
+// 0x77D990, each a __fastcall with `channel` in ECX), and the same test of
+// the reserved word's bits 0x800 (0x77D9B0: a quick match's game) and
+// 0x1000 (0x77D9D0: a tour match's game): false outside an internet game
+// (SessionClass GameMode 4; only AL cleared there). No caller in the
+// executable. Wave 26 (w26b14); named by behavior.
+bool IsTournamentChannel(TChannel const * channel);
+bool IsTeamLockedChannel(TChannel const * channel);
+bool IsMatchChannel(TChannel const * channel);
+bool IsTourChannel(TChannel const * channel);
+
 // (?) A seat of the game channel's table (0x94 bytes, 16 of them at
 // 0xB76E40, zero in the image): the player's narrow name, the colour and
 // side he chose (SessionClass +0x15C and +0x174 for this player) and
@@ -460,6 +471,11 @@ extern bool GameStartSent;  // 0xB77DEC
 extern unsigned RulesCRC; // 0xB77E00
 extern unsigned ArtCRC;   // 0xB77E04
 extern unsigned AICRC;    // 0xB77E08
+
+// (?) The three files' checks exclusive-ored (0x77E780: ArtCRC ^ AICRC ^
+// RulesCRC), as Build_ExInfo puts them in line. No caller in the
+// executable. Wave 26 (w26b14); named by behavior.
+unsigned Files_CRC();
 
 // (?) The player's own clan (squad) number as the chat sink's squad
 // answer (0x7A4EC0, not converted) last set it; zeroed by 0x780110 (not

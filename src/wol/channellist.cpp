@@ -132,3 +132,19 @@ bool WOL::Request_Channel_List(int type, bool autoping, bool wait)
 	}
 	return true;
 }
+
+// gamemd 0x77F520 WOL::Request_Lobby_List(bool) (?)
+bool WOL::Request_Lobby_List(bool wait)
+{
+	// The body of 0x77F320 with the type 0 and the ping 0 as constants
+	// (the log's "type = 0, ping = 0", RequestChannelList(0, 0), 0 kept).
+	return Request_Channel_List(0, false, wait);
+}
+
+// gamemd 0x77F710 WOL::Request_Game_List(bool, bool) (?)
+bool WOL::Request_Game_List(bool autoping, bool wait)
+{
+	// The body of 0x77F320 with the type 0x29 as a constant; the ping is
+	// `autoping` zero-extended (and ebx, 0xFF).
+	return Request_Channel_List(0x29, autoping, wait);
+}

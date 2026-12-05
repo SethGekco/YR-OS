@@ -56,6 +56,15 @@ public:
 	// Named by behavior.
 	void Hover(void * dialog, Point2D const * point);
 
+	// (?) The shown picture painted (0x7AF640, a __thiscall; ret 4, the
+	// argument not read; no caller: Faction_Select_Proc's WM_PAINT holds
+	// the same steps in line): with DSurface::Alternate and a shown
+	// picture (unknown_1C), the picture's rectangle (its GetRect) filled
+	// with 0 on Alternate and the picture copied there (CopyFromPart, not
+	// transparent, the fifth argument true). Wave 26 (w26b14); named by
+	// behavior.
+	void Paint_Picture(void * dialog);
+
 	// (?) The faction under the mouse (0 none, 2 the Allies, 3 the
 	// Soviets): the tour screen's choice once the dialog ends.
 	int unknown_0C = 0;             // +0x0C
@@ -69,7 +78,7 @@ public:
 };
 
 // (?) The faction choice dialog's procedure (0x7AF6C0, a __stdcall
-// DLGPROC; outside the ledger): WM_INITDIALOG keeps the control (the init
+// DLGPROC; in the ledger since wave 26): WM_INITDIALOG keeps the control (the init
 // block's +4) in DWL_USER; UI::StandardWndProc next, its answer when not
 // 0; the control then read back from DWL_USER. WM_PAINT: the owner-draw
 // paint, and with DSurface::Alternate and a shown picture the picture's
