@@ -7,6 +7,7 @@
 #include <new>
 
 #include "convert/convertclass.h"
+#include "drawing/drawing.h"
 #include "file/ccfileclass.h"
 #include "graphics/readpcx.h"
 #include "graphics/surface.h"
@@ -690,4 +691,152 @@ WorldDominationTour::MapAnimationPalette::MapAnimationPalette(Wstring const & na
 unsigned WorldDominationTour::Territory_Or_None(unsigned index)
 {
 	return index <= 0x1D ? index : 0xFF; // cmp / jbe
+}
+
+namespace {
+
+// Modelling: the executable hands Read_PCX_File (declared here for a
+// CCFileClass) a CDFileClass. This CCFileClass answers every slot the
+// archive file overrides with CDFileClass's own, so the picture is read
+// from disk exactly as that CDFileClass reads it.
+class DiskFile : public CCFileClass
+{
+public:
+	explicit DiskFile(Wstring const & name) : CCFileClass(name) {}
+	char const * SetFileName(char const * fileName) override { return CDFileClass::SetFileName(fileName); }
+	bool Exists(bool writeShared = false) override { return CDFileClass::Exists(writeShared); }
+	bool HasHandle() const override { return CDFileClass::HasHandle(); }
+	int GetFileSize() override { return CDFileClass::GetFileSize(); }
+	bool OpenEx(char const * fileName, FileAccessMode access) override { return CDFileClass::OpenEx(fileName, access); }
+	bool Open(FileAccessMode access) override { return CDFileClass::Open(access); }
+	int ReadBytes(void * buffer, int count) override { return CDFileClass::ReadBytes(buffer, count); }
+	int Seek(int offset, FileSeekMode mode) override { return CDFileClass::Seek(offset, mode); }
+	int WriteBytes(void const * buffer, int count) override { return CDFileClass::WriteBytes(buffer, count); }
+	void Close() override { CDFileClass::Close(); }
+	unsigned GetFileTime() override { return CDFileClass::GetFileTime(); }
+	bool SetFileTime(unsigned fileTime) override { return CDFileClass::SetFileTime(fileTime); }
+	void CDCheck(unsigned errorCode, bool canRetry, char const * fileName) override
+	{
+		CDFileClass::CDCheck(errorCode, canRetry, fileName);
+	}
+};
+
+} // namespace
+
+// gamemd 0x769550 WorldDominationTour::Write_Map_Targets(Wstring const &, Wstring const &) (?)
+// gamemd 0x7697BF WorldDominationTour::Write_Map_Targets(Wstring const &, Wstring const &) (?) (no function starts there: part of 0x769550)
+// gamemd 0x7697C0 WorldDominationTour::Write_Map_Targets(Wstring const &, Wstring const &) (?) (no function starts there: part of 0x769550)
+void WorldDominationTour::Write_Map_Targets(Wstring const & prefix, Wstring const & picture)
+{
+	CDFileClass file;                                   // 0x47AA30
+	file.OpenEx("WDTMapMD.ini", FileAccessMode::Read);  // 0x47AF10; 0x848BE4
+	INIClass ini;                                       // in line (vtable 0x7EA5F4)
+	ini.Load(file, false);                              // 0x525A10
+	file.BufferIOFileClass::Close();                    // 0x4325C0
+	DiskFile pictureFile(picture);                      // 0x47AA00
+	Surface * const map = Read_PCX_File(&pictureFile, nullptr, nullptr, 0); // 0x630310
+	if constexpr (Fixes::Enabled) {
+		// FIX WDTMapTargetsNoPicture: the executable reads the size of a
+		// picture it could not read through null; this writes nothing then.
+		if (map == nullptr) {
+			return;
+		}
+	}
+	int const height = map->GetHeight(); // slot 32
+	int const width = map->GetWidth();   // slot 31
+
+	// Both vectors in line: 30 rectangles (TRect's constructor 0x769C40
+	// does nothing; vtable 0x7ED970) and 30 centroids, each zeroed
+	// (0x769480 through 0x4068F0; vtable 0x7F71E0).
+	VectorClass<RectangleStruct> rects(30);
+	VectorClass<Centroid> centroids(30);
+	if (centroids.Items != nullptr) {
+		for (int i = 0; i < 30; ++i) {
+			new (&centroids.Items[i]) Centroid();
+		}
+	}
+	RectCursor cursor(&rects, 0); // in line (vtable 0x7F71CC)
+	while (cursor.IsValid()) {     // slot 1, 0x7F71D0
+		cursor.Vector->Items[cursor.Index] = RectangleStruct{0, 0, 0, 0};
+		cursor.Next(); // slot 2
+	}
+
+	Point2D at{0, 0};
+	for (at.Y = 0; at.Y < height; ++at.Y) {
+		for (at.X = 0; at.X < width; ++at.X) {
+			unsigned const territory = Territory_Or_None(map->GetPixel(&at)); // slot 10; in line
+			if (territory >= 0xFF) {
+				continue;
+			}
+			unsigned const needed = territory + 1;
+			if (static_cast<unsigned>(centroids.Capacity) < needed) {
+				centroids.SetCapacity(static_cast<int>(needed)); // in line: 0x76A3F0's body
+			}
+			centroids.Items[territory].Add(at); // in line: 0x769490's body
+			int const known = rects.Capacity;
+			if (static_cast<unsigned>(known) < needed) {
+				rects.SetCapacity(static_cast<int>(needed)); // in line: 0x5ACD30's body
+				// The new rectangles zeroed (whatever the growth did).
+				RectCursor fresh(&rects, static_cast<unsigned>(known)); // in line
+				while (fresh.IsValid()) {
+					fresh.Vector->Items[fresh.Index] = RectangleStruct{0, 0, 0, 0};
+					fresh.Next();
+				}
+			}
+
+			RectangleStruct & rect = rects.Items[territory];
+			if (rect.Width == 0) {
+				rect.Height = 0;
+			}
+			if (at.X >= rect.X && at.X < rect.X + rect.Width && at.Y >= rect.Y && at.Y < rect.Y + rect.Height) {
+				continue;
+			}
+			RectangleStruct grown{at.X, at.Y, 1, 1};
+			if (rect.Width > 0 && rect.Height > 0) {
+				grown = rect;
+				if (grown.X > at.X) {
+					grown.Width += grown.X - at.X;
+					grown.X = at.X;
+				}
+				if (grown.Y > at.Y) {
+					grown.Height += grown.Y - at.Y;
+					grown.Y = at.Y;
+				}
+				// Quirk kept: one more than the pixel needs (+ 2, not + 1).
+				if (grown.X + grown.Width < at.X + 1) {
+					grown.Width = at.X - grown.X + 2;
+				}
+				if (grown.Y + grown.Height < at.Y + 1) {
+					grown.Height = at.Y - grown.Y + 2;
+				}
+			}
+			rect = grown;
+		}
+	}
+
+	// Each rectangle's index names a section; the rectangles themselves
+	// are not read.
+	cursor = RectCursor(&rects); // 0x769D70, 0x769C20
+	int index = 0;
+	while (cursor.IsValid()) {
+		Wstring digits;
+		digits.FromInteger(index, 2);             // 0x7B6320
+		Wstring section = prefix + digits;         // 0x7B64E0
+		Wstring renderWidth;
+		renderWidth.FromInteger(Drawing::RenderWidth); // 0x7B6290; 0x8A00A4
+		Point2D center = centroids.Items[index].Center(); // 0x7694C0
+		Wstring key = Wstring("Target_") + renderWidth;   // 0x7B4630 (0x848BDC), 0x7B4ED0
+		ini.Write2Integers(section, key, &center.X);      // 0x529820
+		cursor.Next();
+		++index;
+	}
+	file.OpenEx("WDTMapMD.ini", FileAccessMode::Write); // 0x848BE4
+	ini.Save(file);                                     // 0x526420
+	file.OpenEx("..\\code\\wdtmapMD.ini", FileAccessMode::Write); // 0x848BC4
+	ini.Save(file);
+	if constexpr (Fixes::Enabled) {
+		// FIX WDTMapTargetsPictureLeak: the executable never deletes the
+		// picture's surface; this does.
+		delete map;
+	}
 }

@@ -816,6 +816,24 @@ public:
 	// link with the clock. Drawn on DSurface::Composite.
 	static void DrawALinkTo(int srcX, int srcY, int srcZ, int dstX, int dstY, int dstZ, ColorStruct color);
 
+	// (?) A straight link from `from` to `to` on DSurface::Composite that
+	// fades from black (0xA83CD9) at `from` to `color` at `to`. Both ends as
+	// the view shows them (TacticalClass::CoordsToClient), moved down by
+	// DSurface::ViewBounds' Y (not across by its X). With `shadow`, first a
+	// 3 x 3 box (at the point less 2, cut to ViewBounds) one pixel lower at
+	// each end, in `color` at `from` and black at `to` (quirk kept: the
+	// reverse of the link's own boxes), and the line between them in
+	// PALETTE_PAL's colour 0 when some of it is inside the view
+	// (Line_In_Bounds). Then the boxes at the ends, black at `from` and
+	// `color` at `to`, and 64 pieces: the k-th (k from 1) ends at
+	// (from * (64 - k) + to * k) / 64 (each sum divided toward zero), is
+	// clipped to the view and drawn only when some of it is left, in
+	// `color` moved min(0x100 - 4k, 0xFE)/256 toward black (AdjustColor).
+	// A thiscall member in the executable whose body does not read `this`
+	// (0x705270, eight words of arguments); static here. No caller. Named
+	// by behavior.
+	static void DrawFadingLinkTo(CoordStruct from, CoordStruct to, ColorStruct color, bool shadow);
+
 	// The objects the player has selected (initializer 0x4E7D40): the
 	// generated ObjectClass_CurrentObjects of game/initialvalues.h.
 	static DynamicVectorClass<ObjectClass *> & CurrentObjects; // 0xA8ECB8

@@ -2282,6 +2282,32 @@ extern ColorStruct ButtonDisabledSide0Color;     // 0xB0F9FC  {0, 0x52, 0x75}
 extern ColorStruct ButtonDisabledSide1Color;     // 0xB0FB14  {0x48, 0, 0}
 extern ColorStruct ButtonDisabledSideOtherColor; // 0xB0FB19  {0x48, 0, 0}
 
+// The owner-drawn auto radio button's (type 0, BS_AUTORADIOBUTTON; wave
+// 26, w26c15). The element's state (DrawItemState, +0xE8) is its check;
+// it is read for every message without a check (a fault for a window not
+// in Dialogs, see FIX AutoRadioButtonNoElement). BM_GETCHECK (0xF0)
+// answers the state; BM_SETCHECK (0xF1) keeps wParam as the state and
+// invalidates the window (erased); WM_LBUTTONDOWN and WM_LBUTTONDBLCLK
+// answer 0 on a checked button, else check it, invalidate it (erased) and
+// play GenericClick; WM_LBUTTONUP goes to the control's own procedure
+// (DialogProcs; 0 without one) between LockWindowUpdate of the parent and
+// LockWindowUpdate(null), its answer answered; 0x497 takes the state from
+// the control's own BM_GETCHECK. BM_SETCHECK, a click that checks, 0x497
+// and every other message then go on to the control's own procedure.
+// WM_PAINT (0 after ValidateRect): the screen under the display rectangle
+// saved into the control's picture (CacheSurface, made the first time),
+// then the control's image (ControlImage, +0x18's when checked and set)
+// over the display rectangle, or without one the picture put back and the
+// push button's three PCX pieces, b?e_li, b?e_mi and b?e_ri ('d' checked,
+// 'u' not or disabled; 24 or 30 high by the rectangle, centred, 2 lower
+// checked; a missing piece is a fault, see FIX AutoRadioButtonNoPicture)
+// and the text (TextBuffer, the element's font, PrimaryTextColor) from
+// one below the pieces' top to 2 short of the right end and of their top
+// plus the left piece's height (2 right and 4 down checked). With
+// WS_DISABLED the display rectangle is blended 0x80 dark, whatever was
+// drawn.
+std::intptr_t AutoRadioButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
 // Win32's TCITEMA (0x1C bytes in the executable), TCM_GETITEMA's lParam
 // as SysTabHandlerProc fills it: Mask 1 (TCIF_TEXT), Text and TextMax
 // set, the rest zero.

@@ -440,8 +440,9 @@ void Add_Match_Buddy()
 
 } // namespace
 
-// The executable's 0x7A29E0: a dialog procedure outside the ledger, read
-// from the disassembly (/tmp/w24w_P_7a29e0.s); wave 24w.
+// Read from the disassembly in wave 24w; checked against the pseudocode
+// and marked in wave 26.
+// gamemd 0x7A29E0 WOL::Match_Buddy_Proc(void *, unsigned, std::uintptr_t, std::intptr_t) (?)
 std::intptr_t WOL::Match_Buddy_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)

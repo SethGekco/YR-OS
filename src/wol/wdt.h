@@ -581,6 +581,28 @@ void Clear_Game_Options();
 // caller. Named by behavior.
 unsigned Territory_Or_None(unsigned index);
 
+// (?) The territories' targets measured from a click map (0x769550, a
+// __fastcall: `prefix` in ECX, `picture` in EDX; a tool of the map's
+// makers, no caller). "WDTMapMD.ini" is read into an INIClass (CDFileClass,
+// closed after), the PCX `picture` read (Read_PCX_File of a CDFileClass:
+// from disk, not the archives) and its pixels walked row by row: a pixel
+// of 0 to 0x1D (Territory_Or_None) is a territory's. Two vectors of 30
+// (grown to the territory's index plus one when it is past them, the
+// rectangles' new ones zeroed) gather each territory's Centroid (the
+// pixels' sums and count) and its bounding rectangle (zeroed at first;
+// a pixel outside it starts {x, y, 1, 1} when it is empty, else widens
+// it, quirk kept: past the right or bottom edge to x - X + 2 or
+// y - Y + 2, one more than the pixel needs). Then for each rectangle's
+// index i, prefix + i as two digits gets "Target_" + Drawing::RenderWidth
+// = the centroid's mean point (Write2Integers, "x,y"; (0, 0) for none),
+// and the INI is saved to "WDTMapMD.ini" and "..\code\wdtmapMD.ini" (the
+// same CDFileClass reopened for writing). The picture's surface is never
+// deleted (quirk kept, see FIX WDTMapTargetsPictureLeak); an unreadable
+// picture is used through null (see FIX WDTMapTargetsNoPicture). The
+// territories read these targets back (Territory's constructor). Named by
+// behavior.
+void Write_Map_Targets(Wstring const & prefix, Wstring const & picture);
+
 } // namespace WorldDominationTour
 
 namespace WorldDominationTour

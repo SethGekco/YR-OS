@@ -1873,6 +1873,8 @@ void ObjectClass::Unpack_Image(unsigned char const * image)
 #include "color/colorstruct.h"
 #include "drawing/clip.h"
 #include "platform/time.h"
+#include "convert/convertclass.h"
+#include "ui/shapebuttonclass.h"
 
 // gamemd 0x704E40 ObjectClass::DrawALinkTo(int, int, int, int, int, int, ColorStruct)
 void ObjectClass::DrawALinkTo(int srcX, int srcY, int srcZ, int dstX, int dstY, int dstZ, ColorStruct color)
@@ -1939,6 +1941,76 @@ void ObjectClass::DrawALinkTo(int srcX, int srcY, int srcZ, int dstX, int dstY, 
 		++along;
 		--back;
 	}
+}
+
+// gamemd 0x705270 ObjectClass::DrawFadingLinkTo(CoordStruct, CoordStruct, ColorStruct, bool) (?)
+void ObjectClass::DrawFadingLinkTo(CoordStruct from, CoordStruct to, ColorStruct color, bool shadow)
+{
+	ColorStruct shade{0, 0, 0};
+	TacticalClass const * const tactical = TacticalClass::Instance; // 0x887324
+	Point2D start;
+	Point2D end;
+	tactical->CoordsToClient(&from, &start); // 0x6D2140
+	tactical->CoordsToClient(&to, &end);
+	start.Y += DSurface::ViewBounds.Y; // 0x886FA4; X is not moved
+	end.Y += DSurface::ViewBounds.Y;
+	ColorStruct const black{InitialValues::g_a83cd9, InitialValues::g_a83cda, InitialValues::g_a83cdb}; // 0xA83CD9
+	unsigned const pixel = Drawing::RGB_To_Int(color.R, color.G, color.B); // in line; 0x8A0DD0
+	unsigned const dark = Drawing::RGB_To_Int(black.R, black.G, black.B);
+	Point2D shadowStart{start.X, start.Y + 1};
+	Point2D shadowEnd{end.X, end.Y + 1};
+
+	// A 3 x 3 box at `point` less 2 each way, cut to the view (0x45A130,
+	// 0x421B60) and filled (slot 5).
+	auto const box = [](Point2D const & point, unsigned fill) {
+		Point2D const corner = Point2D{-2, -2} + point; // 0x437F10 for the shadow's, in line for the others
+		RectangleStruct cut;
+		Drawing::Intersect(&cut, DSurface::ViewBounds, RectangleStruct(corner, 3, 3), nullptr, nullptr); // 0x886FA0
+		DSurface::Composite->FillRect(cut, fill); // 0x88731C
+	};
+
+	if (shadow) {
+		// Quirk kept: `color` at the start and black at the end, the
+		// reverse of the link's own boxes below.
+		box(shadowStart, pixel);
+		box(shadowEnd, dark);
+	}
+	RectangleStruct const bounds = DSurface::ViewBounds; // a copy
+	if (shadow && Line_In_Bounds(&shadowStart, &shadowEnd, &bounds)) { // 0x7BC2B0
+		ConvertClass const * const palette = ShapeButtonClass::PalettePal; // 0x87F6C4
+		unsigned const entry = palette->BytesPerPixel == 1 // +0x04
+			? static_cast<unsigned char const *>(palette->PaletteData)[0] // +0x174
+			: static_cast<unsigned short const *>(palette->PaletteData)[0];
+		DSurface::Composite->DrawLine(&shadowStart, &shadowEnd, entry); // slot 12
+	}
+	box(start, dark);
+	box(end, pixel);
+
+	// 64 pieces; the k-th moved (0x100 - 4k)/256 toward black (the bound
+	// at 0xFE is never reached).
+	CoordStruct last = from;
+	int along = 1;
+	int back = 63;
+	int ratio = 0xFC;
+	do {
+		CoordStruct const next{(from.X * back + to.X * along) / 64, (from.Y * back + to.Y * along) / 64,
+			(from.Z * back + to.Z * along) / 64};
+		Point2D near;
+		Point2D far;
+		tactical->CoordsToClient(&last, &near);
+		tactical->CoordsToClient(&next, &far);
+		near.Y += DSurface::ViewBounds.Y;
+		far.Y += DSurface::ViewBounds.Y;
+		if (Line_In_Bounds(&near, &far, &bounds)) {
+			shade = color;
+			AdjustColor(shade, ratio < 0xFE ? ratio : 0xFE, black); // 0x6612C0
+			DSurface::Composite->DrawLine(&near, &far, Drawing::RGB_To_Int(shade.R, shade.G, shade.B)); // slot 12
+		}
+		last = next;
+		++along;
+		--back;
+		ratio -= 4;
+	} while (along <= 64);
 }
 
 // gamemd 0x5F3E50 ObjectClass::IsTypeNamed(char const *) const (?)

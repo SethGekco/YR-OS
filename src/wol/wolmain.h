@@ -111,8 +111,8 @@ void Set_Ask_Add_Match_Buddies(bool ask);
 // behavior.
 void Offer_Match_Buddy();
 
-// (?) The match buddy dialog's procedure (0x7A29E0, a __stdcall DLGPROC
-// outside the ledger, so no marker; 1,168 bytes, converted in wave 24w).
+// (?) The match buddy dialog's procedure (0x7A29E0, a __stdcall DLGPROC;
+// 1,168 bytes, converted in wave 24w, marked in wave 26).
 // Offer_Match_Buddy runs the dialog 0x122 with it. At WM_INITDIALOG the
 // control (the init data's +4) kept as DWL_USER, before
 // UI::StandardWndProc, whose answer is taken when not 0. WM_ERASEBKGND 1;
