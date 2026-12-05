@@ -1246,3 +1246,4 @@ commented at the function as "Modelling:".
 | 0x549E20 | IsometricTileTypeClass::GetCellColor (IsoTileCellColorBound) | src/isotiletype/isometrictiletypeclass.cpp | the executable reads CellColors.Items[subTile][word] unchecked | this answers 0 for an entry outside the list, a null block or a level outside 0 to 12. |
 | 0x558860 | LoadOptionsClass::LoadDialogCommand (LoadCommandNullOptions) | src/ui/loadoptionsclass.cpp | the executable stores through the window's value unchecked | this stores nothing without one. |
 | 0x5589F0 | LoadOptionsClass::DeleteDialogCommand (DeleteCommandNullOptions) | src/ui/loadoptionsclass.cpp | the executable stores through the window's value unchecked | this stores nothing without one. |
+| 0x594190 | MapRegionClass::Give_Rect (RectRegionNone) | src/mapseed/mapregionclass.cpp | with no region of that number the executable reads the Level of a null region (address 0x10) | this leaves the cell's Level as it was. |

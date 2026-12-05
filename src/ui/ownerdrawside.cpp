@@ -300,17 +300,31 @@ void LayoutSideArt(int width, int height)
 		InGameButtonSlotRect->Height * SideButtonSlotCount + InGameSideBottomRect->Height + Side1Rect->Height);
 }
 
-// gamemd 0x72F350 OwnerDraw::Load_Side_Art() (?)
-void Load_Side_Art()
+// gamemd 0x72F270 OwnerDraw::LoadSideArtUnfreed() (?)
+void LoadSideArtUnfreed()
+{
+	LoadSideShapes();   // 0x72FA10
+	LoadSidePalettes(); // inline in the executable: the same calls as 0x72FBC0
+	LayoutSideArt(GameOptionsClass::Instance.ScreenWidth, GameOptionsClass::Instance.ScreenHeight); // 0xA8EB84, 0xA8EB88
+	TabClass::unknown_B0FC0C = true; // 0xB0FC0C
+}
+
+// gamemd 0x72F330 OwnerDraw::FreeSideArt() (?)
+void FreeSideArt()
 {
 	FreeSideShapes();   // 0x730100
 	FreeSidePalettes(); // 0x730400
 	FreeSideRects();    // 0x730530
-	TabClass::unknown_B0FC0C = false;
-	LoadSideShapes(); // 0x72FA10
-	LoadSidePalettes(); // inline in the executable: the same calls as 0x72FBC0
-	LayoutSideArt(GameOptionsClass::Instance.ScreenWidth, GameOptionsClass::Instance.ScreenHeight); // 0xA8EB84, 0xA8EB88
-	TabClass::unknown_B0FC0C = true;
+	TabClass::unknown_B0FC0C = false; // 0xB0FC0C
+}
+
+// gamemd 0x72F350 OwnerDraw::Load_Side_Art() (?)
+void Load_Side_Art()
+{
+	// FreeSideArt's steps, then LoadSideArtUnfreed's (both in line; the
+	// shapes, palettes and rectangles freed through their own calls).
+	FreeSideArt();
+	LoadSideArtUnfreed();
 }
 
 // gamemd 0x72F440 OwnerDraw::Set_Side_Color(int) (?)
@@ -338,6 +352,69 @@ BytePalette * GetObserverPalette()
 ConvertClass * GetRadarConvert()
 {
 	return RadarConvert;
+}
+
+// gamemd 0x72F4C0 OwnerDraw::GetYuriFlagPalette() (?)
+BytePalette * GetYuriFlagPalette()
+{
+	return YuriFlagPalette;
+}
+
+// gamemd 0x72F4F0 OwnerDraw::GetObserverConvert() (?)
+ConvertClass * GetObserverConvert()
+{
+	return ObserverConvert;
+}
+
+// gamemd 0x72F500 OwnerDraw::GetRadarPalette() (?)
+BytePalette * GetRadarPalette()
+{
+	return RadarPalette;
+}
+
+// gamemd 0x72F520 OwnerDraw::GetSideBackgroundPalette() (?)
+BytePalette * GetSideBackgroundPalette()
+{
+	return SideBackgroundPalette;
+}
+
+// gamemd 0x72F530 OwnerDraw::GetSideBackgroundConvert() (?)
+ConvertClass * GetSideBackgroundConvert()
+{
+	return SideBackgroundConvert;
+}
+
+// gamemd 0x730660 OwnerDraw::ReloadSideShapes() (?)
+void ReloadSideShapes()
+{
+	FreeSideShapes(); // 0x730100
+	LoadSideShapes(); // 0x72FA10, a tail jump
+}
+
+// gamemd 0x730670 OwnerDraw::ReloadSidePalettes() (?)
+void ReloadSidePalettes()
+{
+	FreeSidePalettes(); // 0x730400
+	LoadSidePalettes(); // inline in the executable: the same calls as 0x72FBC0
+}
+
+// gamemd 0x730720 OwnerDraw::RelayoutSideArt(int, int) (?)
+void RelayoutSideArt(int width, int height)
+{
+	FreeSideRects();             // 0x730530
+	LayoutSideArt(width, height); // 0x72FC60, a tail jump (ECX, EDX kept)
+}
+
+// gamemd 0x730740 OwnerDraw::GetScreenWidth() (?)
+int GetScreenWidth()
+{
+	return GameOptionsClass::Instance.ScreenWidth; // 0xA8EB84 (+0x24)
+}
+
+// gamemd 0x730750 OwnerDraw::GetScreenHeight() (?)
+int GetScreenHeight()
+{
+	return GameOptionsClass::Instance.ScreenHeight; // 0xA8EB88 (+0x28)
 }
 
 } // namespace OwnerDraw

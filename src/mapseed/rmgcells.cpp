@@ -5,6 +5,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
 #include "mapseed/mapregionclass.h"
+#include "mapseed/mapseedrandom.h"
 #include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
@@ -516,4 +517,62 @@ bool RMG::CanPaveRect(RectangleStruct const * rect, bool roads, bool roadEnds)
 		}
 	}
 	return true;
+}
+
+// gamemd 0x58BE20 RMG::RandomGridCell() (?)
+CellStruct RMG::RandomGridCell()
+{
+	RMGCellDataStruct const * record;
+	do {
+		int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+		record = &Cells[MapSeed_DrawIndex(count)]; // 0xABE890 (0x65C780), 0x7ED898; 0xABED10
+	} while (record->Coords.X == 0 && record->Coords.Y == 0);
+	return record->Coords;
+}
+
+// gamemd 0x58BEA0 RMG::RandomBlankGridCell() (?)
+CellStruct RMG::RandomBlankGridCell()
+{
+	int tries = 0;
+	for (;;) {
+		CellStruct const at = RandomGridCell(); // its loop, in line
+		if (++tries > 200) {
+			return CellStruct{0, 0};
+		}
+		if (MapClass::Instance.GetCellAt(at)->Tile_Is_Blank()) { // 0x87F7E8, 0x5657A0; 0x486380
+			return at;
+		}
+	}
+}
+
+// gamemd 0x58C5A0 RMG::RandomZoneCell(int, int) (?)
+CellStruct RMG::RandomZoneCell(int zone, int region)
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	// Quirk kept: each drawn record is copied over the grid's first record
+	// (the grid's address read once, at the start), and the copy is what is
+	// looked at.
+	RMGCellDataStruct * const first = Cells; // 0xABED10
+	int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+	int draws = 0;
+	for (;;) {
+		int const index = MapSeed_DrawIndex(count);
+		*first = Cells[index]; // rep movs, 0x14 words
+		if (++draws >= 100) {
+			return CellStruct{0, 0};
+		}
+		CellClass * const cell = map.GetCellAt(first->Coords); // 0x5657A0, before the test of the cell
+		if (first->Coords.X == 0 && first->Coords.Y == 0) {
+			continue;
+		}
+		if (map.GetMovementZoneType(cell->MapCoords, MovementZone::Normal, false) != zone) { // 0x56D230; +0x24
+			continue;
+		}
+		if (!cell->Tile_Is_Blank()) { // 0x486380
+			continue;
+		}
+		if (region == -1 || first->MapRegionIndex == region) { // +0x38
+			return first->Coords;
+		}
+	}
 }

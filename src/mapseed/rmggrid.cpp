@@ -742,3 +742,110 @@ bool RMG::BuildShores(MapClass & map, int region, bool anyRegion)
 	}
 	return ok;
 }
+
+// gamemd 0x57A900 RMG::ShoreRunLength(CellClass *, int) (?)
+int RMG::ShoreRunLength(CellClass * cell, int direction)
+{
+	// The side by the direction's half (a table on the stack).
+	int const sides[4] = {2, 4, 2, 4};
+	FacingType const side = static_cast<FacingType>(sides[direction / 2]);
+	CellClass * along = cell->GetNeighbourCell(side);                                  // 0x481810
+	CellClass * beyond = along->GetNeighbourCell(static_cast<FacingType>(direction));
+	int count = 1;
+	// Both cells are asked each round, the first one first.
+	bool dry = !along->Tile_Is_Water(); // 0x485060
+	bool wet = beyond->Tile_Is_Water();
+	while (dry && wet) {
+		++count;
+		along = along->GetNeighbourCell(side);
+		beyond = beyond->GetNeighbourCell(side);
+		dry = !along->Tile_Is_Water();
+		wet = beyond->Tile_Is_Water();
+	}
+	return count;
+}
+
+// gamemd 0x5856B0 RMG::BuildShoresFrom(MapClass &, CellStruct const *) (?)
+bool RMG::BuildShoresFrom(MapClass & map, CellStruct const * start)
+{
+	// The walks are the global map's (0x87F7E8, CellIteratorReset's stores
+	// in line); the passes get `map`.
+	MapClass & walk = MapClass::Instance;
+	DisplayClass::Instance.SetActiveFoundation(nullptr); // 0x4A8BF0
+	bool ownGrid = false;
+	if (Cells == nullptr) { // 0xABED10
+		Cells = NewGrid();  // null when it cannot be had (quirk kept: the records below are then written through it)
+		ownGrid = true;
+	}
+	int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+	for (int i = 0; i < count; ++i) {
+		CellAt(i)->unknown_bool_4A = true; // 0x58C2C0; +0x4A
+		CellAt(i)->unknown_40 = -1;        // +0x40
+	}
+	bool ok = true;
+	walk.CellIteratorReset();
+	for (CellClass * cell = walk.CellIteratorNext(); cell != nullptr && ok; cell = walk.CellIteratorNext()) { // 0x578290
+		ok = FillShoreGap(map, cell, 0, false); // 0x57A430
+	}
+	walk.CellIteratorReset();
+	for (CellClass * cell = walk.CellIteratorNext(); cell != nullptr && ok; cell = walk.CellIteratorNext()) {
+		ClearThinWater(map, cell, 0, false); // 0x57A320
+	}
+	MarkArea(map, start, true); // 0x585930
+	walk.CellIteratorReset();
+	for (CellClass * cell = walk.CellIteratorNext(); cell != nullptr && ok; cell = walk.CellIteratorNext()) {
+		ok = PlaceShorePiece(map, cell, 1, 0, false); // 0x57ACF0
+	}
+	walk.CellIteratorReset();
+	for (CellClass * cell = walk.CellIteratorNext(); cell != nullptr && ok; cell = walk.CellIteratorNext()) {
+		ok = PlaceShorePiece(map, cell, 2, 0, false);
+	}
+	ClearPlacement();
+	for (int i = 0; i < count; ++i) {
+		CellAt(i)->unknown_bool_4A = true;
+	}
+	if (ownGrid) {
+		DeleteGrid(Cells); // 0x7C8B3D
+		Cells = nullptr;
+	}
+	return ok;
+}
+
+// gamemd 0x585D00 RMG::BuildCliffsFrom(MapClass &, CellStruct const *) (?)
+bool RMG::BuildCliffsFrom(MapClass & map, CellStruct const * start)
+{
+	MapClass & walk = MapClass::Instance; // 0x87F7E8, as BuildShoresFrom
+	int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+	bool ok = true;
+	bool ownGrid = false;
+	if (Cells == nullptr) { // 0xABED10
+		Cells = NewGrid();
+		ownGrid = true;
+	} else {
+		// Only a grid that was there has its records opened.
+		for (int i = 0; i < count; ++i) {
+			CellAt(i)->unknown_bool_4A = true; // 0x58C2C0; +0x4A
+		}
+	}
+	DisplayClass::Instance.SetActiveFoundation(nullptr); // 0x4A8BF0
+	walk.CellIteratorReset();
+	for (CellClass * cell = walk.CellIteratorNext(); cell != nullptr && ok; cell = walk.CellIteratorNext()) { // 0x578290
+		ok = RaiseCliffGap(cell, 0); // 0x579010 (`map` in ECX, not read)
+	}
+	MarkArea(map, start, false); // 0x585930
+	walk.CellIteratorReset();
+	for (CellClass * cell = walk.CellIteratorNext(); cell != nullptr && ok; cell = walk.CellIteratorNext()) {
+		if (cell->SlopeIndex == 0 && cell->Tile_Is_Blank()) { // +0x11C; 0x486380
+			ok = PlaceCliffPiece(map, cell, 0); // 0x579620
+		}
+	}
+	ClearPlacement();
+	for (int i = 0; i < count; ++i) {
+		CellAt(i)->unknown_bool_4A = true;
+	}
+	if (ownGrid) {
+		DeleteGrid(Cells); // 0x7C8B3D
+		Cells = nullptr;
+	}
+	return ok;
+}

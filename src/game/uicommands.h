@@ -97,6 +97,13 @@ void ClearTeam(int number);
 // off meanwhile (on before and after); then TechnoClass::StartTimer_B0EA80.
 void SelectTeam(int number);
 
+// (?) Whether the selection is exactly team `number` (0x731130; `number`
+// in ECX): looked over from the end of TechnoClass::Array (its count read
+// once), each techno on the map (not InLimbo) and controlled: a team
+// member not selected or a selected one not of the team answers false;
+// otherwise true. SelectTeam has the same test inline. Nothing calls it.
+bool IsTeamExactlySelected(int number);
+
 // (?) The view centred on team `number` (0x7313A0). The modes off; unless
 // the first selected object is a foot of the team (or nothing is
 // selected), everything is deselected; every techno on the map,
@@ -152,6 +159,13 @@ void LeavePlanningMode(bool button);
 // selected included). The messages go out as PrintMessage's (timeout
 // 0xF0).
 void BeginAttackMove();
+
+// (?) Whether every selected techno can attack on the move (0x731AA0):
+// false at the first selected object that is a techno and whose slot 304
+// (CanAttackOnTheMove) answers false, else true (also with nothing
+// selected). The selection's count is read once. AttackMoveRequested and
+// BeginAttackMove have the same loop inline. Nothing calls it.
+bool SelectionCanAttackMove();
 
 // (?) The jump to the last radar event (0x734120): within 1,600 ms of
 // the last jump (TechnoClass::EventJumpTime) the event before

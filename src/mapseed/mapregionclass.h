@@ -216,6 +216,70 @@ public:
 	// the building is deleted when it never fits.
 	void PlaceTechBuilding();
 
+	// Wave 26 (w26a10). No caller in the executable reaches these except
+	// Mark_Rings (Mark_Interior calls it).
+
+	// (?) Every region deleted (0x58C100, a __thiscall whose `this` is not
+	// read): NextIndex back to 0 first, then from the last region of Array
+	// down each one deleted (the destructor in line). The grid is left as
+	// it is (compare DeleteAll). Named by behavior.
+	static void Delete_Regions();
+
+	// (?) A cell of this region drawn at random (0x58C320): MapSeed_DrawIndex
+	// over the generator's grid until the record is this region's
+	// (MapRegionIndex is ArrayIndex) and its Coords are not (0, 0). Named by
+	// behavior.
+	CellStruct * Random_Cell(CellStruct * result) const;
+
+	// (?) As Random_Cell, until the map's cell there is blank (CellClass::
+	// Tile_Is_Blank) (0x58C3B0): (0, 0) on the 201st record. Named by
+	// behavior.
+	CellStruct * Random_Blank_Cell(CellStruct * result) const;
+
+	// (?) A blank cell of this region marked inside (unknown_bool_44) drawn
+	// at random (0x58C4A0): each draw (MapSeed_DrawIndex) copies the drawn
+	// record over the grid's first record (quirk kept) and answers that
+	// copy's Coords when it is this region's, its Coords are not (0, 0),
+	// unknown_bool_44 is set and the map's cell there is blank; (0, 0) on the
+	// 100th draw. Named by behavior.
+	CellStruct * Random_Inner_Cell(CellStruct * result) const;
+
+	// (?) This region's records handed to region `region` (0x58D120): each
+	// record of this region gets `region` and unknown_bool_4B cleared, the
+	// map's cell there IsoTileTypeIndex 0 and SubTileIndex 0, and Level
+	// `level` unless that is -1; NumValidCells 0. Named by behavior.
+	void Hand_Over(int region, int level);
+
+	// (?) The cells `rings` rings in from this region's border marked
+	// region `region` (0x58D1C0): the border (BorderCells) is the first
+	// ring; each ring's cells (last first) get `region` in their record
+	// when there is a grid, and before the last ring the next one is made
+	// (a new list growing by the ring's count): the neighbours, inside the
+	// generator's map, of this region by the grid and not yet met (+0x3C
+	// the ring's number + 1, set as they are met). Each list is deleted
+	// once the next is made, the last at the end. With more than one ring
+	// every record's +0x3C is -1 before and after. Named by behavior.
+	void Mark_Rings(int rings, int region);
+
+	// (?) The cells at least eight rings inside this region marked
+	// (0x58EEA0): every record's unknown_bool_44 cleared, the outer eight
+	// rings marked -2 (Mark_Rings), then the records still of this region
+	// get unknown_bool_44 and those marked -2 come back to it. Named by
+	// behavior.
+	void Mark_Interior();
+
+	// (?) The cells of `rect` (X .. X + Width - 1 by Y .. Y + Height - 1,
+	// the bounds read again each step) that lie inside the generator's map
+	// given to region `region` (0x594190, a __stdcall): the record's region
+	// when there is a grid, and the map's cell the Level of the first region
+	// of Array numbered `region` (with none, the executable reads a null
+	// region: FIX RectRegionNone). Named by behavior.
+	static void Give_Rect(RectangleStruct const * rect, int region);
+
+	// (?) As Give_Rect, for this region (0x5942F0): its ArrayIndex and
+	// Level. Named by behavior.
+	void Take_Rect(RectangleStruct const * rect) const;
+
 	// (?) YRpp: unknown_00. The region's start spots left over (PlaceStarts,
 	// 0x594870): the spread-out candidates of SpreadStarts (0x594F40) less
 	// the ones taken as starting points, a list the region owns (deleted

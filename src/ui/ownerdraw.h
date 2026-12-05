@@ -226,6 +226,30 @@ BytePalette * GetSidebarPalette();
 BytePalette * GetObserverPalette();
 ConvertClass * GetRadarConvert();
 
+// (?) Load_Side_Art's two halves, functions of their own (nothing calls
+// them): the shapes, palettes and layout read (as Load_Side_Art after its
+// frees) with TabClass::unknown_B0FC0C then set (0x72F270); the shapes,
+// palettes and rectangles freed with unknown_B0FC0C cleared (0x72F330).
+// The pieces made again: the shapes freed then read (0x730660), the
+// palettes freed then read (0x730670, LoadSidePalettes inline), the
+// rectangles freed then laid out for `width` by `height` (0x730720, a
+// __fastcall: ECX, EDX). Getters of YRII.PAL's palette, OBSERVER.PAL's
+// convert, the radar's palette, the background's palette and convert, and
+// GameOptionsClass's ScreenWidth and ScreenHeight (0x730740, 0x730750).
+// Named by behavior.
+void LoadSideArtUnfreed();
+void FreeSideArt();
+void ReloadSideShapes();
+void ReloadSidePalettes();
+void RelayoutSideArt(int width, int height);
+BytePalette * GetYuriFlagPalette();
+ConvertClass * GetObserverConvert();
+BytePalette * GetRadarPalette();
+BytePalette * GetSideBackgroundPalette();
+ConvertClass * GetSideBackgroundConvert();
+int GetScreenWidth();
+int GetScreenHeight();
+
 // (?) The animated shapes of four shell controls with their palettes'
 // converts, named by the files their loaders read (wave 17a, shell pass;
 // the loader 0x72D9A0 is LoadFSArt, 0x72CBA0 is not converted; the third is
@@ -327,6 +351,94 @@ void LoadWOLSoundOptionsArt();
 void UnloadWOLSoundOptionsArt();
 ConvertClass * GetWOLSoundOptionsConvert();
 
+// (?) Each screen's six functions beside its loader, unloader and convert
+// getter (wave 26; nothing calls them): Is...ArtLoaded answers Loaded and
+// Get...Palette the palette; the four pieces the loader and unloader
+// inline: Load...Shape reads the shape at a render width of exactly 800
+// only, Load...Palette the palette and its convert (neither frees what is
+// there), Free...Shape frees the shape when the loader allocated it (its
+// flag cleared) and clears the pointer either way, Free...Palette frees
+// the palette and deletes the convert (slot 0 with 1), each pointer
+// cleared. None of the pieces touches Loaded. Named by behavior.
+bool IsWOLSoundOptionsArtLoaded();
+BytePalette * GetWOLSoundOptionsPalette();
+void LoadWOLSoundOptionsShape();
+void LoadWOLSoundOptionsPalette();
+void FreeWOLSoundOptionsShape();
+void FreeWOLSoundOptionsPalette();
+bool IsWOLOptionsArtLoaded();
+BytePalette * GetWOLOptionsPalette();
+void LoadWOLOptionsShape();
+void LoadWOLOptionsPalette();
+void FreeWOLOptionsShape();
+void FreeWOLOptionsPalette();
+bool IsAutoLoginQueryArtLoaded();
+BytePalette * GetAutoLoginQueryPalette();
+void LoadAutoLoginQueryShape();
+void LoadAutoLoginQueryPalette();
+void FreeAutoLoginQueryShape();
+void FreeAutoLoginQueryPalette();
+bool IsQuickMatchArtLoaded();
+BytePalette * GetQuickMatchPalette();
+void LoadQuickMatchShape();
+void LoadQuickMatchPalette();
+void FreeQuickMatchShape();
+void FreeQuickMatchPalette();
+bool IsBuddyListArtLoaded();
+BytePalette * GetBuddyListPalette();
+void LoadBuddyListShape();
+void LoadBuddyListPalette();
+void FreeBuddyListShape();
+void FreeBuddyListPalette();
+bool IsNewNickArtLoaded();
+BytePalette * GetNewNickPalette();
+void LoadNewNickShape();
+void LoadNewNickPalette();
+void FreeNewNickShape();
+void FreeNewNickPalette();
+bool IsRegistrationArtLoaded();
+BytePalette * GetRegistrationPalette();
+void LoadRegistrationShape();
+void LoadRegistrationPalette();
+void FreeRegistrationShape();
+void FreeRegistrationPalette();
+bool IsLoginArtLoaded();
+BytePalette * GetLoginPalette();
+void LoadLoginShape();
+void LoadLoginPalette();
+void FreeLoginShape();
+void FreeLoginPalette();
+bool IsMultiplaySelectionArtLoaded();
+BytePalette * GetMultiplaySelectionPalette();
+void LoadMultiplaySelectionShape();
+void LoadMultiplaySelectionPalette();
+void FreeMultiplaySelectionShape();
+void FreeMultiplaySelectionPalette();
+bool IsMyInformationArtLoaded();
+BytePalette * GetMyInformationPalette();
+void LoadMyInformationShape();
+void LoadMyInformationPalette();
+void FreeMyInformationShape();
+void FreeMyInformationPalette();
+bool IsCustomMatchLobbyArtLoaded();
+BytePalette * GetCustomMatchLobbyPalette();
+void LoadCustomMatchLobbyShape();
+void LoadCustomMatchLobbyPalette();
+void FreeCustomMatchLobbyShape();
+void FreeCustomMatchLobbyPalette();
+bool IsCoopGameSetupArtLoaded();
+BytePalette * GetCoopGameSetupPalette();
+void LoadCoopGameSetupShape();
+void LoadCoopGameSetupPalette();
+void FreeCoopGameSetupShape();
+void FreeCoopGameSetupPalette();
+bool IsCustomizeBattleArtLoaded();
+BytePalette * GetCustomizeBattlePalette();
+void LoadCustomizeBattleShape();
+void LoadCustomizeBattlePalette();
+void FreeCustomizeBattleShape();
+void FreeCustomizeBattlePalette();
+
 // ---- The shell dialogs' art (wave 17a, shell pass) --------------------------
 //
 // (?) The dialog backgrounds PUDLGBGN, PUDLGBGA, PUDLGBGS and PUDLGBGY.SHP
@@ -364,6 +476,9 @@ ConvertClass * GetDialogNConvert();
 BytePalette * GetDialogPalette();
 BytePalette * GetDialogYPalette();
 BytePalette * GetDialogNPalette();
+// (?) MAINBTTN.PAL's palette (0x72B040). Nothing calls it. Named by
+// behavior.
+BytePalette * GetMainButtonPalette();
 void LoadDialogArt();
 void ReleaseDialogArt();
 
@@ -404,6 +519,14 @@ void LoadFSArt();
 void FreeFSShapes();
 void FreeFSPalettes();
 void UnloadFSArt();
+// (?) LoadFSArt's two halves, functions of their own that it inlines
+// (0x72DB00 the four shapes by render width, 0x72DBC0 the four palettes),
+// and the getters of FSSCRN.PAL's palette and convert. Nothing calls
+// them. Named by behavior.
+void LoadFSShapes();
+void LoadFSPalettes();
+BytePalette * GetFSScreenPalette();
+ConvertClass * GetFSScreenConvert();
 
 // ---- The loading screen's palettes (wave 17a, shell pass) -------------------
 //
@@ -486,6 +609,13 @@ ConvertClass * GetLoadScreenSideConvert();
 ConvertClass * GetSplashBarConvert();
 ConvertClass * GetLoadScreenPlayerConvert();
 ConvertClass * GetLoadScreenCustomConvert();
+// (?) Getters of the palettes above (nothing calls them). Named by
+// behavior.
+BytePalette * GetLoadScreenPalette();
+BytePalette * GetLoadScreenSidePalette();
+BytePalette * GetSplashBarPalette();
+BytePalette * GetLoadScreenPlayerPalette();
+BytePalette * GetLoadScreenCustomPalette();
 
 // (?) Lays the frame out for a screen of `width` by `height` (a
 // __fastcall: width in ECX, height in EDX): a screen wider than 1023 or
@@ -531,6 +661,19 @@ bool IsFrameLoaded();
 ConvertClass * GetShellConvert();
 ConvertClass * GetShell2Convert();
 ConvertClass * GetSmallButtonAnimConvert();
+// (?) The palettes' getters (SHELL.PAL, SHELL2.PAL, SDBTNANM.PAL); the
+// three palettes read with their converts (ConvertClass::CreateFromFile,
+// the old ones not freed; what LoadFrame, DrawFrame and LoadAllArt
+// inline); the eight rectangles freed (operator delete, null or not) and
+// cleared in the order SmallButtonAnim, MapButton, WarningTemplate,
+// MainScreen, SideTop, ButtonBackground, SideBottom, LowerScreen (what
+// UnloadFrame and RelayoutFrame inline). Nothing calls them. Named by
+// behavior.
+BytePalette * GetShellPalette();
+BytePalette * GetShell2Palette();
+BytePalette * GetSmallButtonAnimPalette();
+void LoadFramePalettes();
+void FreeFrameRects();
 
 // ---- Drawing the frame (wave 14b, upper). Each is a __fastcall (the
 // surface in ECX, the bounds in EDX); `bounds` is the part of the surface
@@ -582,6 +725,15 @@ void DrawBackgroundFrame(Surface * surface, RectangleStruct const * bounds);
 // (MPScreenShape, MPScreenConvert). Named by behavior (the middle range's
 // Draw_Score_Frame seam; wave 23b).
 void DrawScoreFrame(Surface * surface, RectangleStruct const * bounds);
+
+// (?) DrawBackgroundFrame and DrawScoreFrame without the margins and the
+// frame: frame 0 of ScreenBackgroundShape in ScreenAnimConvert (0x72E990),
+// or of MPScreenShape in MPScreenConvert (0x72EA70), at the main screen
+// rectangle's corner within `bounds`, flag 0x400, brightness 1000. A
+// __fastcall (`surface` ECX, `bounds` EDX). Nothing calls them. Named by
+// behavior.
+void DrawBackgroundScreen(Surface * surface, RectangleStruct const * bounds);
+void DrawScoreScreen(Surface * surface, RectangleStruct const * bounds);
 
 // (?) One more piece of the frame drawn within `bounds` (as given: not
 // cut at the frame's ends as DrawFrame's are) at its rectangle's corner,
@@ -2349,6 +2501,25 @@ void LoadEndScoreArt(int side);
 // (?) As UnloadScoreArt for the closing score screen: MPScreenShape,
 // EndScorePalette and MPScreenConvert. Named by behavior.
 void UnloadEndScoreArt();
+
+// (?) The score art's pieces, functions of their own that the loaders and
+// unloaders above inline (nothing calls them): whether each is loaded and
+// its palette; the palette by side (ASCORE, SSCORE or YSCORE.PAL; MPASCRN,
+// MPSSCRN or MPYSCRN.PAL; side in ECX: 0, 1, any other) with its convert,
+// nothing freed first; the shapes freed (each when its block is the
+// loader's own, its flag cleared, the pointer cleared either way); the
+// palette freed and the convert deleted (slot 0 with 1), both cleared.
+// None touches the loaded flags. Named by behavior.
+bool IsScoreArtLoaded();
+BytePalette * GetScorePalette();
+void LoadScorePalette(int side);
+void FreeScoreShapes();
+void FreeScorePalette();
+bool IsEndScoreArtLoaded();
+BytePalette * GetEndScorePalette();
+void LoadEndScorePalette(int side);
+void FreeEndScoreShape();
+void FreeEndScorePalette();
 
 // (?) Getters: MPASCRN.PAL's and FSBKGDLG.PAL's converts and DialogConvert
 // (DIALOG.PAL's). Named by behavior.

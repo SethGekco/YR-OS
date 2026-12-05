@@ -469,3 +469,17 @@ void MapSeedClass::PlaceTechBuildings()
 		}
 	}
 }
+
+// gamemd 0x594700 RMG::RegrowZoneRegions(MovementZone, int) (?)
+void RMG::RegrowZoneRegions(MovementZone zoneType, int zone)
+{
+	MapRegionClass::DeleteAll(); // 0x58CE90's code in line
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		if (IsInsideMap(cell->MapCoords) && Cells[RecordIndex(cell->MapCoords)].MapRegionIndex == -1 // in line; 0xABED10, +0x38
+			&& cell->Passability == 0 && map.GetMovementZoneType(cell->MapCoords, zoneType, false) == zone) { // +0x4C; 0x56D230
+			GrowZoneRegion(cell, zoneType, zone); // 0x594420
+		}
+	}
+}

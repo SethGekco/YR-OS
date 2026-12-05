@@ -3,7 +3,9 @@
 #include "astar/astarclass.h"
 #include "cell/cellclass.h"
 #include "map/mapclass.h"
+#include "mapseed/mapseedrandom.h"
 #include "mapseed/rmgcells.h"
+#include "runtime/fixes.h"
 
 // The random-map generator's region members (wave 17b, middle range).
 
@@ -252,4 +254,207 @@ bool MapRegionClass::CanTakeRect(RectangleStruct const * rect, int otherRegion) 
 		}
 	}
 	return true;
+}
+
+// gamemd 0x58C100 MapRegionClass::Delete_Regions() (?)
+void MapRegionClass::Delete_Regions()
+{
+	NextIndex = 0; // 0xABED14, before the regions go
+	// The count read once; each destructor takes its region out of the
+	// list, so the index stays inside it.
+	for (int i = Array.Count - 1; i >= 0; --i) { // 0xABDFA0
+		MapRegionClass * const region = Array.Items[i]; // 0xABDF94
+		if (region != nullptr) {
+			delete region; // the destructor in line, then operator delete (0x7C8B3D)
+		}
+	}
+}
+
+// gamemd 0x58C320 MapRegionClass::Random_Cell(CellStruct *) const (?)
+CellStruct * MapRegionClass::Random_Cell(CellStruct * result) const
+{
+	int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+	RMGCellDataStruct const * record;
+	do {
+		record = &RMG::Cells[MapSeed_DrawIndex(count)]; // 0xABE890 (0x65C780), 0x7ED898; 0xABED10
+	} while (record->MapRegionIndex != ArrayIndex || (record->Coords.X == 0 && record->Coords.Y == 0)); // +0x38, +0x08
+	*result = record->Coords;
+	return result;
+}
+
+// gamemd 0x58C3B0 MapRegionClass::Random_Blank_Cell(CellStruct *) const (?)
+CellStruct * MapRegionClass::Random_Blank_Cell(CellStruct * result) const
+{
+	int tries = 0;
+	for (;;) {
+		CellStruct at;
+		Random_Cell(&at); // its loop, in line
+		if (++tries > 200) {
+			*result = CellStruct{0, 0};
+			return result;
+		}
+		if (MapClass::Instance.GetCellAt(at)->Tile_Is_Blank()) { // 0x87F7E8, 0x5657A0; 0x486380
+			*result = at;
+			return result;
+		}
+	}
+}
+
+// gamemd 0x58C4A0 MapRegionClass::Random_Inner_Cell(CellStruct *) const (?)
+CellStruct * MapRegionClass::Random_Inner_Cell(CellStruct * result) const
+{
+	// Quirk kept: each drawn record is copied over the grid's first record
+	// (the grid's address read once, at the start); the copy is looked at.
+	RMGCellDataStruct * const first = RMG::Cells; // 0xABED10
+	int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+	int draws = 0;
+	for (;;) {
+		int const index = MapSeed_DrawIndex(count);
+		*first = RMG::Cells[index]; // rep movs, 0x14 words
+		if (++draws >= 100) {
+			*result = CellStruct{0, 0};
+			return result;
+		}
+		if (first->MapRegionIndex == ArrayIndex && (first->Coords.X != 0 || first->Coords.Y != 0) // +0x38
+			&& first->unknown_bool_44 && MapClass::Instance.GetCellAt(first->Coords)->Tile_Is_Blank()) { // +0x44; 0x5657A0, 0x486380
+			*result = first->Coords;
+			return result;
+		}
+	}
+}
+
+// gamemd 0x58D120 MapRegionClass::Hand_Over(int, int) (?)
+void MapRegionClass::Hand_Over(int region, int level)
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+	for (int i = 0; i < count; ++i) {
+		RMGCellDataStruct & record = RMG::Cells[i]; // 0xABED10, read again each step
+		if (record.MapRegionIndex != ArrayIndex) { // +0x38; +0x08
+			continue;
+		}
+		record.MapRegionIndex = region;
+		record.unknown_bool_4B = false; // +0x4B
+		CellClass * const cell = map.GetCellAt(record.Coords); // 0x5657A0
+		cell->IsoTileTypeIndex = 0; // +0x38
+		cell->SubTileIndex = 0;     // +0x11A
+		if (level != -1) {
+			cell->Level = static_cast<char>(level); // +0x11B
+		}
+	}
+	NumValidCells = 0; // +0x0C
+}
+
+// gamemd 0x58D1C0 MapRegionClass::Mark_Rings(int, int) (?)
+void MapRegionClass::Mark_Rings(int rings, int region)
+{
+	DynamicVectorClass<CellStruct> * ring = BorderCells(); // 0x58D410
+	if (rings > 1) {
+		int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+		for (int i = 0; i < count; ++i) {
+			RMG::Cells[i].unknown_3C = -1; // +0x3C
+		}
+	}
+	for (int step = 0; step < rings; ++step) {
+		for (int i = ring->Count - 1; i >= 0; --i) { // +0x10
+			CellStruct const cell = ring->Items[i];
+			if (RMG::Cells != nullptr) { // 0xABED10
+				RMG::Cells[RecordIndex(cell)].MapRegionIndex = region; // +0x38
+			}
+		}
+		if (step >= rings - 1) {
+			continue;
+		}
+		// The next ring: operator new(0x18), the vector constructed in line
+		// (0x42FCB0, vtable 0x7E3890), its increment the ring's count.
+		DynamicVectorClass<CellStruct> * const next = new DynamicVectorClass<CellStruct>();
+		next->CapacityIncrement = ring->Count; // +0x14
+		for (int i = ring->Count - 1; i >= 0; --i) {
+			CellStruct const cell = ring->Items[i];
+			for (int facing = 0; facing < 8; ++facing) {
+				CellStruct const near = Next(cell, facing); // 0x89F688
+				if (!RMG::IsInsideMap(near)) { // in line; 0xABED04, 0xABED08
+					continue;
+				}
+				RMGCellDataStruct & record = RMG::Cells[RecordIndex(near)];
+				if (record.MapRegionIndex == ArrayIndex && record.unknown_3C != step + 1) {
+					next->AddItem(near); // in line
+					record.unknown_3C = step + 1;
+				}
+			}
+		}
+		delete ring; // slot 0, flag 1
+		ring = next;
+	}
+	delete ring;
+	if (rings > 1) {
+		int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension;
+		for (int i = 0; i < count; ++i) {
+			RMG::Cells[i].unknown_3C = -1;
+		}
+	}
+}
+
+// gamemd 0x58EEA0 MapRegionClass::Mark_Interior() (?)
+void MapRegionClass::Mark_Interior()
+{
+	int const count = AStarClass::MapCellDimension * AStarClass::MapCellDimension; // 0x89C2DC
+	for (int i = 0; i < count; ++i) {
+		RMG::Cells[i].unknown_bool_44 = false; // 0xABED10; +0x44
+	}
+	Mark_Rings(8, -2); // 0x58D1C0
+	for (int i = 0; i < count; ++i) {
+		RMGCellDataStruct & record = RMG::Cells[i];
+		if (record.MapRegionIndex == ArrayIndex) { // +0x38; +0x08
+			record.unknown_bool_44 = true;
+		} else if (record.MapRegionIndex == -2) {
+			record.MapRegionIndex = ArrayIndex;
+		}
+	}
+}
+
+// gamemd 0x594190 MapRegionClass::Give_Rect(RectangleStruct const *, int) (?)
+void MapRegionClass::Give_Rect(RectangleStruct const * rect, int region)
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	for (int y = rect->Y; y < rect->Height + rect->Y; ++y) {
+		for (int x = rect->X; x < rect->Width + rect->X; ++x) {
+			CellStruct const cell{static_cast<short>(x), static_cast<short>(y)};
+			if (!RMG::IsInsideMap(cell)) { // in line; 0xABED04, 0xABED08
+				continue;
+			}
+			if (RMG::Cells != nullptr) { // 0xABED10
+				RMG::Cells[RecordIndex(cell)].MapRegionIndex = region; // +0x38
+			}
+			CellClass * const target = map.GetCellAt(cell); // 0x5657A0
+			MapRegionClass const * const owner = RMG::FindRegion(region); // 0x5943E0's loop, in line
+			if constexpr (Fixes::Enabled) {
+				// FIX RectRegionNone: with no region of that number the
+				// executable reads the Level of a null region (address 0x10);
+				// this leaves the cell's Level as it was.
+				if (owner == nullptr) {
+					continue;
+				}
+			}
+			target->Level = static_cast<char>(owner->Level); // +0x11B; +0x10
+		}
+	}
+}
+
+// gamemd 0x5942F0 MapRegionClass::Take_Rect(RectangleStruct const *) const (?)
+void MapRegionClass::Take_Rect(RectangleStruct const * rect) const
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	for (int y = rect->Y; y < rect->Height + rect->Y; ++y) {
+		for (int x = rect->X; x < rect->Width + rect->X; ++x) {
+			CellStruct const cell{static_cast<short>(x), static_cast<short>(y)};
+			if (!RMG::IsInsideMap(cell)) { // in line
+				continue;
+			}
+			if (RMG::Cells != nullptr) {
+				RMG::Cells[RecordIndex(cell)].MapRegionIndex = ArrayIndex; // +0x38; +0x08
+			}
+			map.GetCellAt(cell)->Level = static_cast<char>(Level); // 0x5657A0; +0x11B; +0x10
+		}
+	}
 }

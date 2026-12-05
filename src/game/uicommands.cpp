@@ -368,6 +368,23 @@ void Game::ClearTeam(int number)
 	}
 }
 
+// gamemd 0x731130 Game::IsTeamExactlySelected(int) (?)
+bool Game::IsTeamExactlySelected(int number)
+{
+	// TechnoClass::Array's count is read once; from the end.
+	for (int i = TechnoClass::Array.Count - 1; i >= 0; --i) { // 0xA8EC88, items 0xA8EC7C
+		TechnoClass const * const techno = TechnoClass::Array.Items[i];
+		if (techno == nullptr || techno->InLimbo || !Is_Controlled(techno)) { // +0x81
+			continue;
+		}
+		bool const member = techno->Group == number - 1; // +0x214
+		if (member != techno->IsSelected) {               // +0x83
+			return false;
+		}
+	}
+	return true;
+}
+
 // gamemd 0x7311C0 Game::SelectTeam(int) (?)
 void Game::SelectTeam(int number)
 {
@@ -534,6 +551,23 @@ void Game::BeginAttackMove()
 		}
 	}
 	SelectionCommandFlag = true;
+}
+
+// gamemd 0x731AA0 Game::SelectionCanAttackMove() (?)
+bool Game::SelectionCanAttackMove()
+{
+	DynamicVectorClass<ObjectClass *> const & selected = ObjectClass::CurrentObjects; // 0xA8ECBC, count 0xA8ECC8
+	int const count = selected.Count; // read once
+	for (int i = 0; i < count; ++i) {
+		ObjectClass const * const object = selected.Items[i];
+		if (object == nullptr || (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) { // +0x14
+			continue;
+		}
+		if (!static_cast<TechnoClass const *>(object)->CanAttackOnTheMove()) { // slot 304
+			return false;
+		}
+	}
+	return true;
 }
 
 // gamemd 0x734120 Game::JumpToLastEvent() (?)

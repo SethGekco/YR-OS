@@ -10,6 +10,7 @@
 #include "graphics/surface.h"
 #include "mix/mixfileclass.h"
 #include "sidebar/sidebarclass.h"
+#include "wol/waitdialog.h"
 
 #include <new>
 
@@ -84,31 +85,109 @@ void Delete_Convert(ConvertClass *& convert)
 	}
 }
 
+// The four pieces of a screen's art, the same code in each screen's
+// functions of its own (0x72B9E0, 0x72BA10, 0x72BA30, 0x72BA80 and the
+// others; the globals differ): the shape read at a render width of exactly
+// 800, the palette with its convert, the shape freed, the palette freed
+// with its convert.
+void Load_Screen_Shape(ScreenArt & art, char const * shapeName)
+{
+	if (Drawing::RenderWidth == 800) { // 0x8A00A4
+		art.Shape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(shapeName, art.ShapeAllocated)); // 0x4A38D0
+	}
+}
+
+void Load_Screen_Palette(ScreenArt & art, char const * paletteName)
+{
+	ConvertClass::CreateFromFile(paletteName, art.Palette, art.Convert); // 0x72ADE0
+}
+
+void Free_Screen_Shape(ScreenArt & art)
+{
+	Free_Shape(art.Shape, art.ShapeAllocated);
+}
+
+void Free_Screen_Palette(ScreenArt & art)
+{
+	Free_Palette(art.Palette);
+	Delete_Convert(art.Convert); // slot 0 with 1
+}
+
 // The loaders and unloaders of the screens' art, the same code in each
-// (inline there; the globals differ).
+// (the pieces above inline there; the globals differ).
 void Load_Screen_Art(ScreenArt & art, char const * shapeName, char const * paletteName)
 {
 	if (art.Loaded) {
 		return;
 	}
-	if (Drawing::RenderWidth == 800) { // 0x8A00A4
-		art.Shape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(shapeName, art.ShapeAllocated)); // 0x4A38D0
-	}
-	ConvertClass::CreateFromFile(paletteName, art.Palette, art.Convert); // 0x72ADE0
+	Load_Screen_Shape(art, shapeName);
+	Load_Screen_Palette(art, paletteName);
 	art.Loaded = true;
 }
 
 void Unload_Screen_Art(ScreenArt & art)
 {
 	if (art.Loaded) {
-		Free_Shape(art.Shape, art.ShapeAllocated);
-		Free_Palette(art.Palette);
-		Delete_Convert(art.Convert);
+		Free_Screen_Shape(art);
+		Free_Screen_Palette(art);
 	}
 	art.Loaded = false;
 }
 
 } // namespace
+
+// ---- the waiting dialog's spinning cursor (wol/waitdialog.h) -----------------------
+//
+// Its loader is Load_Wait_Cyclo (0x72CBA0, wol/waitdialog.cpp); its pieces
+// are functions of their own here. The shape is read whatever the render
+// width.
+
+// gamemd 0x72CBE0 OwnerDraw::Unload_Wait_Cyclo() (?)
+void Unload_Wait_Cyclo()
+{
+	if (WaitCycloLoaded) { // 0xB0FC7C
+		FreeWaitCycloShape();   // 0x72CCD0's steps, in line
+		FreeWaitCycloPalette(); // 0x72CD20's steps, in line
+	}
+	WaitCycloLoaded = false;
+}
+
+// gamemd 0x72CC60 OwnerDraw::IsWaitCycloLoaded() (?)
+bool IsWaitCycloLoaded()
+{
+	return WaitCycloLoaded;
+}
+
+// gamemd 0x72CC70 OwnerDraw::GetWaitCycloPalette() (?)
+BytePalette * GetWaitCycloPalette()
+{
+	return WaitCycloPalette;
+}
+
+// gamemd 0x72CC90 OwnerDraw::LoadWaitCycloShape() (?)
+void LoadWaitCycloShape()
+{
+	WaitCycloShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("WAITCYLO.SHP", WaitCycloAllocated)); // 0x845540; 0x4A38D0
+}
+
+// gamemd 0x72CCB0 OwnerDraw::LoadWaitCycloPalette() (?)
+void LoadWaitCycloPalette()
+{
+	ConvertClass::CreateFromFile("WAITCYLO.PAL", WaitCycloPalette, WaitCycloConvert); // 0x845530; 0x72ADE0
+}
+
+// gamemd 0x72CCD0 OwnerDraw::FreeWaitCycloShape() (?)
+void FreeWaitCycloShape()
+{
+	Free_Shape(WaitCycloShape, WaitCycloAllocated); // 0xB0FAD0, 0xB0FC73
+}
+
+// gamemd 0x72CD20 OwnerDraw::FreeWaitCycloPalette() (?)
+void FreeWaitCycloPalette()
+{
+	Free_Palette(WaitCycloPalette);   // 0xB0FC74
+	Delete_Convert(WaitCycloConvert); // 0xB0FC78; slot 0 with 1
+}
 
 ScreenArt AutoLoginQueryArt{}; // Shape 0xB0FA98, ShapeAllocated 0xB0FD44, Loaded 0xB0FD45, Palette 0xB0FD48, Convert 0xB0FD4C
 ScreenArt QuickMatchArt{}; // Shape 0xB0FA9C, ShapeAllocated 0xB0FD38, Loaded 0xB0FD39, Palette 0xB0FD3C, Convert 0xB0FD40
@@ -323,17 +402,13 @@ ConvertClass * GetCustomizeBattleConvert()
 ScreenArt WOLOptionsArt{};      // Shape 0xB0FB2C, ShapeAllocated 0xB0FD50, Loaded 0xB0FD51, Palette 0xB0FD54, Convert 0xB0FD58
 ScreenArt WOLSoundOptionsArt{}; // Shape 0xB0FB54, ShapeAllocated 0xB0FD5C, Loaded 0xB0FD5D, Palette 0xB0FD60, Convert 0xB0FD64
 
-// The function at 0x72BAC0 is not in the ledger's function list; it is
-// converted here (the same code as the screens' loaders above) without a
-// marker.
+// gamemd 0x72BAC0 OwnerDraw::LoadWOLOptionsArt() (?)
 void LoadWOLOptionsArt()
 {
 	Load_Screen_Art(WOLOptionsArt, "WOLOptions.shp", "WOLOptions.PAL"); // 0x844DBC, 0x844DC0
 }
 
-// The function at 0x72BB10 is not in the ledger's function list; it is
-// converted here (the same code as the screens' unloaders above) without
-// a marker.
+// gamemd 0x72BB10 OwnerDraw::UnloadWOLOptionsArt() (?)
 void UnloadWOLOptionsArt()
 {
 	Unload_Screen_Art(WOLOptionsArt);
@@ -345,17 +420,13 @@ ConvertClass * GetWOLOptionsConvert()
 	return WOLOptionsArt.Convert;
 }
 
-// The function at 0x72B8E0 is not in the ledger's function list; it is
-// converted here (the same code as the screens' loaders above) without a
-// marker.
+// gamemd 0x72B8E0 OwnerDraw::LoadWOLSoundOptionsArt() (?)
 void LoadWOLSoundOptionsArt()
 {
 	Load_Screen_Art(WOLSoundOptionsArt, "WOLSoundOptions.shp", "WOLSoundOptions.PAL"); // 0x844DC4, 0x844DC8
 }
 
-// The function at 0x72B930 is not in the ledger's function list; it is
-// converted here (the same code as the screens' unloaders above) without
-// a marker.
+// gamemd 0x72B930 OwnerDraw::UnloadWOLSoundOptionsArt() (?)
 void UnloadWOLSoundOptionsArt()
 {
 	Unload_Screen_Art(WOLSoundOptionsArt);
@@ -366,6 +437,202 @@ ConvertClass * GetWOLSoundOptionsConvert()
 {
 	return WOLSoundOptionsArt.Convert;
 }
+
+// ---- the screens' pieces (wave 26) ---------------------------------------------
+//
+// Beside each screen's loader, unloader and convert getter the executable
+// keeps six functions no caller reaches directly: whether the art is
+// loaded, its palette, and the four pieces the loader and unloader inline
+// (Load_Screen_Shape and the others above). One macro per kind; each line
+// is the function at the marker's address above it.
+#define OWNERDRAW_SCREEN_IS_LOADED(X) \
+	bool Is##X##ArtLoaded() { return X##Art.Loaded; }
+#define OWNERDRAW_SCREEN_GET_PALETTE(X) \
+	BytePalette * Get##X##Palette() { return X##Art.Palette; }
+#define OWNERDRAW_SCREEN_LOAD_SHAPE(X, shapeName) \
+	void Load##X##Shape() { Load_Screen_Shape(X##Art, shapeName); }
+#define OWNERDRAW_SCREEN_LOAD_PALETTE(X, paletteName) \
+	void Load##X##Palette() { Load_Screen_Palette(X##Art, paletteName); }
+#define OWNERDRAW_SCREEN_FREE_SHAPE(X) \
+	void Free##X##Shape() { Free_Screen_Shape(X##Art); }
+#define OWNERDRAW_SCREEN_FREE_PALETTE(X) \
+	void Free##X##Palette() { Free_Screen_Palette(X##Art); }
+
+// gamemd 0x72B9B0 OwnerDraw::IsWOLSoundOptionsArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(WOLSoundOptions)
+// gamemd 0x72B9C0 OwnerDraw::GetWOLSoundOptionsPalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(WOLSoundOptions)
+// gamemd 0x72B9E0 OwnerDraw::LoadWOLSoundOptionsShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(WOLSoundOptions, "WOLSoundOptions.shp")
+// gamemd 0x72BA10 OwnerDraw::LoadWOLSoundOptionsPalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(WOLSoundOptions, "WOLSoundOptions.PAL")
+// gamemd 0x72BA30 OwnerDraw::FreeWOLSoundOptionsShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(WOLSoundOptions)
+// gamemd 0x72BA80 OwnerDraw::FreeWOLSoundOptionsPalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(WOLSoundOptions)
+
+// gamemd 0x72BB90 OwnerDraw::IsWOLOptionsArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(WOLOptions)
+// gamemd 0x72BBA0 OwnerDraw::GetWOLOptionsPalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(WOLOptions)
+// gamemd 0x72BBC0 OwnerDraw::LoadWOLOptionsShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(WOLOptions, "WOLOptions.shp")
+// gamemd 0x72BBF0 OwnerDraw::LoadWOLOptionsPalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(WOLOptions, "WOLOptions.PAL")
+// gamemd 0x72BC10 OwnerDraw::FreeWOLOptionsShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(WOLOptions)
+// gamemd 0x72BC60 OwnerDraw::FreeWOLOptionsPalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(WOLOptions)
+
+// gamemd 0x72BD70 OwnerDraw::IsAutoLoginQueryArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(AutoLoginQuery)
+// gamemd 0x72BD80 OwnerDraw::GetAutoLoginQueryPalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(AutoLoginQuery)
+// gamemd 0x72BDA0 OwnerDraw::LoadAutoLoginQueryShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(AutoLoginQuery, "AutoLoginQuery.shp")
+// gamemd 0x72BDD0 OwnerDraw::LoadAutoLoginQueryPalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(AutoLoginQuery, "AutoLoginQuery.PAL")
+// gamemd 0x72BDF0 OwnerDraw::FreeAutoLoginQueryShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(AutoLoginQuery)
+// gamemd 0x72BE40 OwnerDraw::FreeAutoLoginQueryPalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(AutoLoginQuery)
+
+// gamemd 0x72BF50 OwnerDraw::IsQuickMatchArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(QuickMatch)
+// gamemd 0x72BF60 OwnerDraw::GetQuickMatchPalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(QuickMatch)
+// gamemd 0x72BF80 OwnerDraw::LoadQuickMatchShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(QuickMatch, "quickmatch.shp")
+// gamemd 0x72BFB0 OwnerDraw::LoadQuickMatchPalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(QuickMatch, "quickmatch.PAL")
+// gamemd 0x72BFD0 OwnerDraw::FreeQuickMatchShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(QuickMatch)
+// gamemd 0x72C020 OwnerDraw::FreeQuickMatchPalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(QuickMatch)
+
+// gamemd 0x72C130 OwnerDraw::IsBuddyListArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(BuddyList)
+// gamemd 0x72C140 OwnerDraw::GetBuddyListPalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(BuddyList)
+// gamemd 0x72C160 OwnerDraw::LoadBuddyListShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(BuddyList, "BuddyList.shp")
+// gamemd 0x72C190 OwnerDraw::LoadBuddyListPalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(BuddyList, "BuddyList.PAL")
+// gamemd 0x72C1B0 OwnerDraw::FreeBuddyListShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(BuddyList)
+// gamemd 0x72C200 OwnerDraw::FreeBuddyListPalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(BuddyList)
+
+// gamemd 0x72C310 OwnerDraw::IsNewNickArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(NewNick)
+// gamemd 0x72C320 OwnerDraw::GetNewNickPalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(NewNick)
+// gamemd 0x72C340 OwnerDraw::LoadNewNickShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(NewNick, "NewNick2.shp")
+// gamemd 0x72C370 OwnerDraw::LoadNewNickPalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(NewNick, "NewNick2.PAL")
+// gamemd 0x72C390 OwnerDraw::FreeNewNickShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(NewNick)
+// gamemd 0x72C3E0 OwnerDraw::FreeNewNickPalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(NewNick)
+
+// gamemd 0x72C4F0 OwnerDraw::IsRegistrationArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(Registration)
+// gamemd 0x72C500 OwnerDraw::GetRegistrationPalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(Registration)
+// gamemd 0x72C520 OwnerDraw::LoadRegistrationShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(Registration, "RegistrationScreen.shp")
+// gamemd 0x72C550 OwnerDraw::LoadRegistrationPalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(Registration, "RegistrationScreen.PAL")
+// gamemd 0x72C570 OwnerDraw::FreeRegistrationShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(Registration)
+// gamemd 0x72C5C0 OwnerDraw::FreeRegistrationPalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(Registration)
+
+// gamemd 0x72C6D0 OwnerDraw::IsLoginArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(Login)
+// gamemd 0x72C6E0 OwnerDraw::GetLoginPalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(Login)
+// gamemd 0x72C700 OwnerDraw::LoadLoginShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(Login, "LoginScreen.shp")
+// gamemd 0x72C730 OwnerDraw::LoadLoginPalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(Login, "LoginScreen.PAL")
+// gamemd 0x72C750 OwnerDraw::FreeLoginShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(Login)
+// gamemd 0x72C7A0 OwnerDraw::FreeLoginPalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(Login)
+
+// gamemd 0x72C8B0 OwnerDraw::IsMultiplaySelectionArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(MultiplaySelection)
+// gamemd 0x72C8C0 OwnerDraw::GetMultiplaySelectionPalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(MultiplaySelection)
+// gamemd 0x72C8E0 OwnerDraw::LoadMultiplaySelectionShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(MultiplaySelection, "MultiplaySelection.shp")
+// gamemd 0x72C910 OwnerDraw::LoadMultiplaySelectionPalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(MultiplaySelection, "MultiplaySelection.PAL")
+// gamemd 0x72C930 OwnerDraw::FreeMultiplaySelectionShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(MultiplaySelection)
+// gamemd 0x72C980 OwnerDraw::FreeMultiplaySelectionPalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(MultiplaySelection)
+
+// gamemd 0x72CA90 OwnerDraw::IsMyInformationArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(MyInformation)
+// gamemd 0x72CAA0 OwnerDraw::GetMyInformationPalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(MyInformation)
+// gamemd 0x72CAC0 OwnerDraw::LoadMyInformationShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(MyInformation, "MnScrnLMyInformation.shp")
+// gamemd 0x72CAF0 OwnerDraw::LoadMyInformationPalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(MyInformation, "MnScrnLMyInformation.PAL")
+// gamemd 0x72CB10 OwnerDraw::FreeMyInformationShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(MyInformation)
+// gamemd 0x72CB60 OwnerDraw::FreeMyInformationPalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(MyInformation)
+
+// gamemd 0x72CE30 OwnerDraw::IsCustomMatchLobbyArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(CustomMatchLobby)
+// gamemd 0x72CE40 OwnerDraw::GetCustomMatchLobbyPalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(CustomMatchLobby)
+// gamemd 0x72CE60 OwnerDraw::LoadCustomMatchLobbyShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(CustomMatchLobby, "MnScrnLCustomMatchLobby.shp")
+// gamemd 0x72CE90 OwnerDraw::LoadCustomMatchLobbyPalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(CustomMatchLobby, "MnScrnLCustomMatchLobby.pal")
+// gamemd 0x72CEB0 OwnerDraw::FreeCustomMatchLobbyShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(CustomMatchLobby)
+// gamemd 0x72CF00 OwnerDraw::FreeCustomMatchLobbyPalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(CustomMatchLobby)
+
+// gamemd 0x72D010 OwnerDraw::IsCoopGameSetupArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(CoopGameSetup)
+// gamemd 0x72D020 OwnerDraw::GetCoopGameSetupPalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(CoopGameSetup)
+// gamemd 0x72D040 OwnerDraw::LoadCoopGameSetupShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(CoopGameSetup, "MnScrnLCoopGameSetup.shp")
+// gamemd 0x72D070 OwnerDraw::LoadCoopGameSetupPalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(CoopGameSetup, "MnScrnLCoopGameSetup.PAL")
+// gamemd 0x72D090 OwnerDraw::FreeCoopGameSetupShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(CoopGameSetup)
+// gamemd 0x72D0E0 OwnerDraw::FreeCoopGameSetupPalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(CoopGameSetup)
+
+// gamemd 0x72D1F0 OwnerDraw::IsCustomizeBattleArtLoaded() (?)
+OWNERDRAW_SCREEN_IS_LOADED(CustomizeBattle)
+// gamemd 0x72D200 OwnerDraw::GetCustomizeBattlePalette() (?)
+OWNERDRAW_SCREEN_GET_PALETTE(CustomizeBattle)
+// gamemd 0x72D220 OwnerDraw::LoadCustomizeBattleShape() (?)
+OWNERDRAW_SCREEN_LOAD_SHAPE(CustomizeBattle, "MnScrnLCustomizeBattle.shp")
+// gamemd 0x72D250 OwnerDraw::LoadCustomizeBattlePalette() (?)
+OWNERDRAW_SCREEN_LOAD_PALETTE(CustomizeBattle, "MnScrnLCustomizeBattle.PAL")
+// gamemd 0x72D270 OwnerDraw::FreeCustomizeBattleShape() (?)
+OWNERDRAW_SCREEN_FREE_SHAPE(CustomizeBattle)
+// gamemd 0x72D2C0 OwnerDraw::FreeCustomizeBattlePalette() (?)
+OWNERDRAW_SCREEN_FREE_PALETTE(CustomizeBattle)
+
+#undef OWNERDRAW_SCREEN_IS_LOADED
+#undef OWNERDRAW_SCREEN_GET_PALETTE
+#undef OWNERDRAW_SCREEN_LOAD_SHAPE
+#undef OWNERDRAW_SCREEN_LOAD_PALETTE
+#undef OWNERDRAW_SCREEN_FREE_SHAPE
+#undef OWNERDRAW_SCREEN_FREE_PALETTE
 
 // ---- the dialogs' art ----------------------------------------------------------
 
@@ -392,9 +659,9 @@ ConvertClass * GetDialogNConvert()
 	return DialogNConvert;
 }
 
-// The function at 0x72B060 is not in the ledger's function list; it is
-// converted here without a marker. The names are the pointers at
-// 0x844C44..0x844C54.
+// The names are the pointers at 0x844C44..0x844C54, the flags
+// 0xB0FC90..0xB0FC94.
+// gamemd 0x72B060 OwnerDraw::LoadDialogShapes() (?)
 void LoadDialogShapes()
 {
 	char const * const names[4] = {"PUDLGBGN.SHP", "PUDLGBGA.SHP", "PUDLGBGS.SHP", "PUDLGBGY.SHP"};
@@ -405,9 +672,9 @@ void LoadDialogShapes()
 	MainButtonShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("MNBTTN.SHP", DialogShapeAllocated[4]));
 }
 
-// The function at 0x72B0D0 is not in the ledger's function list; it is
-// converted here without a marker. The names are the pointers at
-// 0x844BA4, 0x844BA0, 0x844B9C and 0x844BA8.
+// The names are the pointers at 0x844BA4, 0x844BA0, 0x844B9C and
+// 0x844BA8.
+// gamemd 0x72B0D0 OwnerDraw::LoadDialogPalettes() (?)
 void LoadDialogPalettes()
 {
 	ConvertClass::CreateFromFile("DIALOG.PAL", DialogPalette, DialogConvert); // 0x72ADE0
@@ -432,6 +699,12 @@ BytePalette * GetDialogYPalette()
 BytePalette * GetDialogNPalette()
 {
 	return DialogNPalette;
+}
+
+// gamemd 0x72B040 OwnerDraw::GetMainButtonPalette() (?)
+BytePalette * GetMainButtonPalette()
+{
+	return MainButtonPalette;
 }
 
 // gamemd 0x72AF10 OwnerDraw::LoadDialogArt() (?)
@@ -519,6 +792,25 @@ BytePalette * FSBackgroundPalette = nullptr;  // 0xB0FCC0
 // gamemd 0x72D9A0 OwnerDraw::LoadFSArt() (?)
 void LoadFSArt()
 {
+	LoadFSShapes();   // 0x72DB00's steps, in line
+	LoadFSPalettes(); // 0x72DBC0's steps, in line
+}
+
+// gamemd 0x72DAB0 OwnerDraw::GetFSScreenPalette() (?)
+BytePalette * GetFSScreenPalette()
+{
+	return FSScreenPalette;
+}
+
+// gamemd 0x72DAF0 OwnerDraw::GetFSScreenConvert() (?)
+ConvertClass * GetFSScreenConvert()
+{
+	return FSScreenConvert;
+}
+
+// gamemd 0x72DB00 OwnerDraw::LoadFSShapes() (?)
+void LoadFSShapes()
+{
 	// The names are the pointers at 0x844CB8, 0x844CC4, 0x844CC8 and
 	// 0x844CD0 on a screen 640 wide (RenderWidth), else 0x844D4C,
 	// 0x844D54, 0x844CCC and 0x844D5C. Quirk kept: the third shape is the
@@ -533,6 +825,11 @@ void LoadFSArt()
 		FileSystem::LoadWholeFileEx(small ? "FSSSM.SHP" : "FSSLG.SHP", FSShapeAllocated[3]));
 	FSBackgroundShape = static_cast<SHPStruct *>(
 		FileSystem::LoadWholeFileEx(small ? "FSBKGDSM.SHP" : "FSBKGDLG.SHP", FSShapeAllocated[4]));
+}
+
+// gamemd 0x72DBC0 OwnerDraw::LoadFSPalettes() (?)
+void LoadFSPalettes()
+{
 	// The palettes whatever the size: 0x844BE0, 0x844D50, 0x844D58,
 	// 0x844D60.
 	ConvertClass::CreateFromFile("FSSCRN.PAL", FSScreenPalette, FSScreenConvert); // 0x72ADE0
@@ -612,6 +909,36 @@ ConvertClass * GetLoadScreenSideConvert()
 ConvertClass * GetSplashBarConvert()
 {
 	return SplashBarConvert;
+}
+
+// gamemd 0x72B330 OwnerDraw::GetLoadScreenPalette() (?)
+BytePalette * GetLoadScreenPalette()
+{
+	return LoadScreenPalette;
+}
+
+// gamemd 0x72B350 OwnerDraw::GetLoadScreenSidePalette() (?)
+BytePalette * GetLoadScreenSidePalette()
+{
+	return LoadScreenSidePalette;
+}
+
+// gamemd 0x72B370 OwnerDraw::GetSplashBarPalette() (?)
+BytePalette * GetSplashBarPalette()
+{
+	return SplashBarPalette;
+}
+
+// gamemd 0x72B4F0 OwnerDraw::GetLoadScreenPlayerPalette() (?)
+BytePalette * GetLoadScreenPlayerPalette()
+{
+	return LoadScreenPlayerPalette;
+}
+
+// gamemd 0x72B510 OwnerDraw::GetLoadScreenCustomPalette() (?)
+BytePalette * GetLoadScreenCustomPalette()
+{
+	return LoadScreenCustomPalette;
 }
 
 // gamemd 0x72B390 OwnerDraw::ReloadLoadScreenSidePalette(char const *) (?)
@@ -773,9 +1100,7 @@ void LoadScoreArt(int side)
 		return;
 	}
 	LoadScoreShapes(side); // 0x72D460
-	// 0x844BC8: ASCORE.PAL, SSCORE.PAL, YSCORE.PAL.
-	char const * const name = side == 0 ? "ASCORE.PAL" : side == 1 ? "SSCORE.PAL" : "YSCORE.PAL";
-	ConvertClass::CreateFromFile(name, ScorePalette, ScreenAnimConvert); // 0x72ADE0; 0xB0FBA4, 0xB0FBA8
+	LoadScorePalette(side); // 0x72D610's steps, in line
 	ScoreArtLoaded = true;
 }
 
@@ -786,11 +1111,43 @@ void UnloadScoreArt()
 		return;
 	}
 	ScoreArtLoaded = false;
-	Free_Shape(ScreenBackgroundShape, ScreenBackgroundAllocated); // 0x69E500, 0x7C8B3D
-	Free_Shape(ScreenTopShape, ScreenTopAllocated);
-	Free_Shape(ScreenAnimShape, ScreenAnimAllocated);
-	Free_Palette(ScorePalette);
-	Delete_Convert(ScreenAnimConvert); // slot 0 with 1
+	FreeScoreShapes();  // 0x72D650's steps, in line
+	FreeScorePalette(); // 0x72D6F0's steps, in line
+}
+
+// gamemd 0x72D430 OwnerDraw::IsScoreArtLoaded() (?)
+bool IsScoreArtLoaded()
+{
+	return ScoreArtLoaded;
+}
+
+// gamemd 0x72D440 OwnerDraw::GetScorePalette() (?)
+BytePalette * GetScorePalette()
+{
+	return ScorePalette;
+}
+
+// gamemd 0x72D610 OwnerDraw::LoadScorePalette(int) (?)
+void LoadScorePalette(int side)
+{
+	// 0x844BC8: ASCORE.PAL, SSCORE.PAL, YSCORE.PAL (side in ECX).
+	char const * const name = side == 0 ? "ASCORE.PAL" : side == 1 ? "SSCORE.PAL" : "YSCORE.PAL";
+	ConvertClass::CreateFromFile(name, ScorePalette, ScreenAnimConvert); // 0x72ADE0; 0xB0FBA4, 0xB0FBA8
+}
+
+// gamemd 0x72D650 OwnerDraw::FreeScoreShapes() (?)
+void FreeScoreShapes()
+{
+	Free_Shape(ScreenBackgroundShape, ScreenBackgroundAllocated); // 0x69E500, 0x7C8B3D; 0xB0FB34, 0xB0FC70
+	Free_Shape(ScreenTopShape, ScreenTopAllocated);               // 0xB0FB00, 0xB0FC71
+	Free_Shape(ScreenAnimShape, ScreenAnimAllocated);             // 0xB0FB30, 0xB0FC72
+}
+
+// gamemd 0x72D6F0 OwnerDraw::FreeScorePalette() (?)
+void FreeScorePalette()
+{
+	Free_Palette(ScorePalette);        // 0xB0FBA4
+	Delete_Convert(ScreenAnimConvert); // 0xB0FBA8; slot 0 with 1
 }
 
 // gamemd 0x72D730 OwnerDraw::LoadEndScoreArt(int) (?)
@@ -799,10 +1156,8 @@ void LoadEndScoreArt(int side)
 	if (EndScoreArtLoaded) { // 0xB0FBB8
 		return;
 	}
-	LoadEndScoreShape(side); // 0x72D830
-	// 0x844BD4: MPASCRN.PAL, MPSSCRN.PAL, MPYSCRN.PAL.
-	char const * const name = side == 0 ? "MPASCRN.PAL" : side == 1 ? "MPSSCRN.PAL" : "MPYSCRN.PAL";
-	ConvertClass::CreateFromFile(name, EndScorePalette, MPScreenConvert); // 0x72ADE0; 0xB0FBB0, 0xB0FBB4
+	LoadEndScoreShape(side);   // 0x72D830
+	LoadEndScorePalette(side); // 0x72D8D0's steps, in line
 	EndScoreArtLoaded = true;
 }
 
@@ -813,9 +1168,41 @@ void UnloadEndScoreArt()
 		return;
 	}
 	EndScoreArtLoaded = false;
-	Free_Shape(MPScreenShape, MPScreenAllocated); // 0x69E500, 0x7C8B3D
-	Free_Palette(EndScorePalette);
-	Delete_Convert(MPScreenConvert);
+	FreeEndScoreShape();   // 0x72D910's steps, in line
+	FreeEndScorePalette(); // 0x72D960's steps, in line
+}
+
+// gamemd 0x72D800 OwnerDraw::IsEndScoreArtLoaded() (?)
+bool IsEndScoreArtLoaded()
+{
+	return EndScoreArtLoaded;
+}
+
+// gamemd 0x72D810 OwnerDraw::GetEndScorePalette() (?)
+BytePalette * GetEndScorePalette()
+{
+	return EndScorePalette;
+}
+
+// gamemd 0x72D8D0 OwnerDraw::LoadEndScorePalette(int) (?)
+void LoadEndScorePalette(int side)
+{
+	// 0x844BD4: MPASCRN.PAL, MPSSCRN.PAL, MPYSCRN.PAL (side in ECX).
+	char const * const name = side == 0 ? "MPASCRN.PAL" : side == 1 ? "MPSSCRN.PAL" : "MPYSCRN.PAL";
+	ConvertClass::CreateFromFile(name, EndScorePalette, MPScreenConvert); // 0x72ADE0; 0xB0FBB0, 0xB0FBB4
+}
+
+// gamemd 0x72D910 OwnerDraw::FreeEndScoreShape() (?)
+void FreeEndScoreShape()
+{
+	Free_Shape(MPScreenShape, MPScreenAllocated); // 0x69E500, 0x7C8B3D; 0xB0FB1C, 0xB0FC7D
+}
+
+// gamemd 0x72D960 OwnerDraw::FreeEndScorePalette() (?)
+void FreeEndScorePalette()
+{
+	Free_Palette(EndScorePalette);   // 0xB0FBB0
+	Delete_Convert(MPScreenConvert); // 0xB0FBB4; slot 0 with 1
 }
 
 // gamemd 0x72A9C0 OwnerDraw::CopyPoint(Point2D*, Point2D const*) (?)

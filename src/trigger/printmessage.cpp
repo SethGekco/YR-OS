@@ -15,3 +15,15 @@ void PrintMessage(WideChar const * text, int timeout)
 	}
 	MessageListClass::Instance.AddMessage(nullptr, 0, text, color, 0x4046, timeout, true); // 0x5D3BA0 on 0xA8BC60
 }
+
+// gamemd 0x730AD0 PrintMessageStyle() (?)
+int PrintMessageStyle()
+{
+	return 0x4046;
+}
+
+// gamemd 0x730AE0 PrintMessageTimeout() (?)
+int PrintMessageTimeout()
+{
+	return 0xF0;
+}

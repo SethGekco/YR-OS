@@ -8242,7 +8242,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x55cbf0	6	Game::IsInMainLoop() (?)	verified	src/game/mainloop.cpp	0		
 0x55cc00	8	Game::EnterMainLoop() (?)	verified	src/game/mainloop.cpp	0		
 0x55cc10	8	Game::LeaveMainLoop() (?)	verified	src/game/mainloop.cpp	0		
-0x55cc20	742	FUN_0055cc20	pseudocode		10	0x431b80 0x43ad00 0x43ae50 0x4739f0 0x4ba5a0 0x4ba6b0 0x7b05c0 0x7bbaf0 0x7c5f00 0x7c8ef4	
+0x55cc20	742	Game::Capture_Movie_Frame() (?)	converted	src/game/moviecapture.cpp	10	0x431b80 0x43ad00 0x43ae50 0x4739f0 0x4ba5a0 0x4ba6b0 0x7b05c0 0x7bbaf0 0x7c5f00 0x7c8ef4	
 0x55cf10	182	Disconnect_Gracefully() (?)	verified	src/ipx/ipxmanagerclass.cpp	6	0x4068e0 0x48d080 0x6523a0 0x664530 0x664610 0x6c8c40	
 0x55cfd0	906	Game::Handle_End() (?)	verified	src/game/mainloop.cpp	19	0x4068e0 0x48d080 0x49f7a0 0x4c66c0 0x6523a0 0x664530 0x664610 0x684240 0x685670 0x685dc0 0x6863e0 0x686570 0x69bab0 0x69bb40 0x6c6f50 0x6c8820 0x6c8c40 0x7241a0 0x72dfb0	
 0x55d360	2940	Game::MainLoop()	verified	src/game/mainloop.cpp	42	0x407000 0x473ae0 0x473b10 0x48d080 0x48dc90 0x4a9840 0x4d2370 0x4f42f0 0x4f4320 0x4f4480 0x53b560 0x540f90 0x542520 0x54f5c0 0x551a30 0x55afb0 0x55dee0 0x55e160 0x55f1e0 0x55f690 0x5d4430 0x5d4d50 0x5d5870 0x5d5880 0x637270 0x637550 0x647260 0x65c7e0 0x67cef0 0x684180 0x684290 0x69a300 0x6c8c40 0x6d6000 0x6d6170 0x6e6ab0 0x6e6ff0 0x720b20 0x720ea0 0x725c70 0x7c5f00 0x7ca564	
@@ -8280,7 +8280,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x560bf0	1418	Game::ChangeVideoMode(int, int) (?)	verified	src/game/videomode.cpp	28	0x4068e0 0x491100 0x4a42f0 0x4a4830 0x4a8960 0x4ba770 0x4bbc30 0x4bbc40 0x4bbc50 0x4bbc60 0x4bbc70 0x4bbc80 0x4f42f0 0x533fd0 0x5b40b0 0x5bda80 0x5bdc80 0x60c4a0 0x6223c0 0x6abd30 0x6d03a0 0x6d04f0 0x72ad20 0x72e1b0 0x7759b0 0x775b10 0x7b8730 0x7b8960	
 0x561180	460	Game::Test_Display_Mode(int, int) (?)	converted	src/game/videomode.cpp	10	0x4068e0 0x4f4780 0x52fec0 0x532100 0x560bf0 0x622650 0x622720 0x622800 0x623120 0x6c8c40	
 0x561350	174	Game::Mode_Confirm_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified	src/game/videomode.cpp	2	0x622b50 0x734e60	
-0x561400	737	FUN_00561400	pseudocode		5	0x4a4900 0x622b50 0x777080 0x7c8b3d 0x7c8ef4	
+0x561400	737	Game::Mode_List_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified	src/game/videomode.cpp	5	0x4a4900 0x622b50 0x777080 0x7c8b3d 0x7c8ef4	
 0x5616f0	23	FUN_005616f0	converted	src/game/initialvalues.h	0		
 0x561710	40	FUN_00561710	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x561740	19	FUN_00561740	converted	src/game/initialvalues.cpp	0		
@@ -8416,7 +8416,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x576770	1066	MapClass::CollapseBridgeNear(CellStruct const *) (?)	verified	src/map/maphighbridges.cpp	2	0x576200 0x6d2790	
 0x576ba0	3402	MapClass::DamageHighBridge(CellStruct const *) (?)	verified	src/map/maphighbridges.cpp	18	0x42d510 0x42f7c0 0x42fcb0 0x47dd70 0x47e040 0x56c510 0x56dae0 0x56eb80 0x572230 0x572330 0x572440 0x5727e0 0x572b80 0x572c90 0x572da0 0x573170 0x576770 0x586990	
 0x577920	303	MapClass::PointerGotInvalid(AbstractClass*, bool)	verified	src/map/mapclass.cpp	2	0x485130 0x485250	
-0x577a50	96	FUN_00577a50	pseudocode		1	0x65c7e0	
+0x577a50	96	MapClass::RandomCellInBounds(CellStruct *) const (?)	verified	src/map/mapgridcells.cpp	1	0x65c7e0	
 0x577ab0	244	MapClass::Reshroud(HouseClass*)	verified	src/map/mapshroud.cpp	5	0x4068e0 0x4adcd0 0x4adee0 0x578290 0x657ce0	
 0x577bb0	216	MapClass::ResetShroud(HouseClass *) (?)	verified	src/map/mapshroud.cpp	4	0x4068e0 0x4adff0 0x578290 0x657ce0	
 0x577c90	252	MapClass::ReshroudMap(HouseClass *) (?)	verified	src/map/mapshroud.cpp	6	0x4068e0 0x487690 0x4adcd0 0x4adee0 0x578290 0x657ce0	
@@ -8433,11 +8433,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x578640	201	MapClass::IsWithinRect(RectangleStruct const &, CellStruct const &, bool) const (?)	verified	src/map/mapclass.cpp	0		
 0x578710	317	MapClass::ZoneIteratorNext() (?)	verified	src/map/mapshroud.cpp	1	0x578460	
 0x578850	41	MapClass::ZoneIteratorReset() (?)	verified	src/map/mapclass.cpp	0		
-0x578880	561	FUN_00578880	pseudocode		0		
+0x578880	561	MapClass::GridCellAt(CellStruct const *, int, bool) const (?)	verified	src/map/mapgridcells.cpp	0		
 0x578ac0	7	MapClass::CountRedraw() (?)	verified	src/map/mapclass.cpp	0		
 0x578ad0	149	MapClass::MakeTraversable(ObjectClass const*, CellStruct const&)	verified	src/map/mapclass.cpp	3	0x452540 0x4525f0 0x4f9a90	
-0x578b70	216	FUN_00578b70	pseudocode		0		
-0x578c50	260	FUN_00578c50	pseudocode		0		
+0x578b70	216	MapClass::ScreenNinthOf(CellStruct const *) const (?)	verified	src/map/mapgridcells.cpp	0		
+0x578c50	260	MapClass::ScreenNinthCell(CellStruct *, int) const (?)	verified	src/map/mapgridcells.cpp	0		
 0x578d60	22	MapClass::IsShoreTile(int) (?)	verified	src/map/mapclass.cpp	0		
 0x578d80	219	MapClass::IsCliffTile(int, int) (?)	verified	src/map/mapclass.cpp	0		
 0x578e60	428	RMG::BuildCliffs(MapClass &, int, int) (?)	verified	src/mapseed/rmggrid.cpp	8	0x486380 0x4a8bf0 0x578290 0x579010 0x579620 0x58bdc0 0x58c2c0 0x7c8b3d	
@@ -8448,7 +8448,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x57a0c0	595	RMG::BuildShores(MapClass &, int, bool) (?)	verified	src/mapseed/rmggrid.cpp	8	0x4a8bf0 0x578290 0x57a320 0x57a430 0x57acf0 0x58bdc0 0x58c2c0 0x7c8b3d	
 0x57a320	264	RMG::ClearThinWater(MapClass &, CellClass *, int, bool) (?)	verified	src/mapseed/rmggrid.cpp	3	0x481810 0x57b210 0x58c2a0	
 0x57a430	1220	RMG::FillShoreGap(MapClass &, CellClass *, int, bool) (?)	verified	src/mapseed/rmggrid.cpp	5	0x481810 0x57b210 0x58c2a0 0x5a0090 0x5a00c0	
-0x57a900	178	FUN_0057a900	pseudocode		2	0x481810 0x485060	
+0x57a900	178	RMG::ShoreRunLength(CellClass *, int) (?)	verified	src/mapseed/rmggrid.cpp	2	0x481810 0x485060	
 0x57a9c0	809	RMG::ShoreOffsets initializer (?)	verified	src/mapseed/rmggrid.cpp	1	0x42d470	
 0x57acf0	1304	RMG::PlaceShorePiece(MapClass &, CellClass *, int, int, bool) (?)	verified	src/mapseed/rmggrid.cpp	6	0x481810 0x485060 0x4a91b0 0x57b210 0x57b440 0x598030	
 0x57b210	549	RMG::ShoreMask(MapClass const &, CellClass const *, int) (?)	verified	src/mapseed/rmggrid.cpp	3	0x485060 0x486380 0x58c2a0	
@@ -8492,17 +8492,17 @@ address	size	name	status	file	callee_count	callees	seam
 0x5833f0	476	MapClass::BridgeEndToward(CellStruct *, CellStruct const *, CellStruct const *) const (?)	verified	src/map/mapbridgeends.cpp	7	0x481810 0x486750 0x486770 0x4cac40 0x56da10 0x5835d0 0x7c5f00	
 0x5835d0	581	MapClass::NearerBridgeEnd(CellStruct *, CellStruct const *, CellStruct const *) const (?)	verified	src/map/mapbridgeends.cpp	6	0x481810 0x486750 0x486770 0x4cac40 0x578460 0x7c5f00	
 0x583820	680	MapClass::BridgeEndInZone(CellStruct *, CellStruct const *, int, int) const (?)	verified	src/map/mapbridgeends.cpp	4	0x481810 0x486750 0x486770 0x578460	
-0x583ad0	392	FUN_00583ad0	pseudocode		5	0x477be0 0x477e10 0x56d230 0x578710 0x7c8b3d	
+0x583ad0	392	MapClass::LargestWaterZone(int *) const (?)	verified	src/map/mapgridcells.cpp	5	0x477be0 0x477e10 0x56d230 0x578710 0x7c8b3d	
 0x583c60	974	MapClass::FindWaterSpots(CellStruct const *, int, int, MovementZone, int, DynamicVectorClass<CellStruct> *, int, int) const (?)	verified	src/map/mapwaterspots.cpp	6	0x42d470 0x42d510 0x5657a0 0x56d230 0x584030 0x589c50	
 0x584030	144	MapClass::IsAllWater(RectangleStruct const &) (?)	verified	src/map/mapclass.cpp	0		
 0x5840c0	1163	MapClass::FloodSubzone(CellClass *, int, DynamicVectorClass<unsigned short> &, FootClass *) (?)	verified	src/map/mapzones.cpp	6	0x42da30 0x42dd60 0x481810 0x56d430 0x578460 0x7c8b3d	
 0x584550	2290	MapClass::RecalculateSubZones(CellStruct const &)	verified	src/map/mapzones.cpp	12	0x42c1c0 0x42dd60 0x56d3f0 0x56d430 0x578460 0x581f90 0x5824a0 0x582d70 0x588c90 0x58abd0 0x58ac70 0x7c8b3d	
 0x584e50	863	MapClass::UnlinkSubzonesAcross(ZoneConnectionClass const *) (?)	verified	src/map/mapzones.cpp	6	0x42d510 0x486750 0x486770 0x56d3f0 0x56d430 0x589290	
 0x5851b0	993	MapClass::RelinkSubzonesAcross(ZoneConnectionClass const *) (?)	verified	src/map/mapzones.cpp	4	0x42d510 0x486750 0x486770 0x56d3f0	
-0x5855a0	270	FUN_005855a0	pseudocode		2	0x578290 0x5f6360	
-0x5856b0	628	FUN_005856b0	pseudocode		9	0x4a8bf0 0x578290 0x57a320 0x57a430 0x57acf0 0x585930 0x58bdc0 0x58c2c0 0x7c8b3d	
+0x5855a0	270	MapClass::AssignWallOwners() (?)	converted	src/map/mapgridcells.cpp	2	0x578290 0x5f6360	
+0x5856b0	628	RMG::BuildShoresFrom(MapClass &, CellStruct const *) (?)	verified	src/mapseed/rmggrid.cpp	9	0x4a8bf0 0x578290 0x57a320 0x57a430 0x57acf0 0x585930 0x58bdc0 0x58c2c0 0x7c8b3d	
 0x585930	969	RMG::MarkArea(MapClass &, CellStruct const *, bool) (?)	verified	src/mapseed/rmgarea.cpp	9	0x42d510 0x42f7c0 0x42fcb0 0x486380 0x4865d0 0x568300 0x589c50 0x58c2a0 0x58c2c0	
-0x585d00	477	FUN_00585d00	pseudocode		9	0x486380 0x4a8bf0 0x578290 0x579010 0x579620 0x585930 0x58bdc0 0x58c2c0 0x7c8b3d	
+0x585d00	477	RMG::BuildCliffsFrom(MapClass &, CellStruct const *) (?)	verified	src/mapseed/rmggrid.cpp	9	0x486380 0x4a8bf0 0x578290 0x579010 0x579620 0x585930 0x58bdc0 0x58c2c0 0x7c8b3d	
 0x585ee0	89	FUN_00585ee0	converted	src/game/initialvalues.h	0		
 0x585f40	885	MapClass::ZoneThreat(HouseClass *, int, unsigned, unsigned) (?)	verified	src/map/mapzones.cpp	0		
 0x5862c0	145	MapClass::AnyObjectNear(CellStruct const &, int) (?)	verified	src/map/mapclass.cpp	0		
@@ -8686,11 +8686,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x58bd60	19	MapSeedClass::Is_Water_Type3(int) (?)	verified	src/mapseed/mapseedclass.cpp	0		
 0x58bd80	36	MapSeedClass::Map_Type_Allows(int, int) (?)	verified	src/mapseed/mapseedclass.cpp	0		
 0x58bdc0	86	RMGCellDataStruct::RMGCellDataStruct() (?)	verified	src/mapseed/rmgcells.cpp	0		
-0x58be20	126	FUN_0058be20	pseudocode		2	0x65c780 0x7c5f00	
-0x58bea0	206	FUN_0058bea0	pseudocode		4	0x486380 0x5657a0 0x65c780 0x7c5f00	
+0x58be20	126	RMG::RandomGridCell() (?)	verified	src/mapseed/rmgcells.cpp	2	0x65c780 0x7c5f00	
+0x58bea0	206	RMG::RandomBlankGridCell() (?)	verified	src/mapseed/rmgcells.cpp	4	0x486380 0x5657a0 0x65c780 0x7c5f00	
 0x58bf70	247	MapRegionClass::MapRegionClass(CellStruct)	verified	src/mapseed/mapregionclass.cpp	2	0x4865d0 0x5657a0	
 0x58c070	135	MapRegionClass::~MapRegionClass()	verified	src/mapseed/mapregionclass.cpp	1	0x7c8b3d	
-0x58c100	190	FUN_0058c100	pseudocode		1	0x7c8b3d	
+0x58c100	190	MapRegionClass::Delete_Regions() (?)	verified	src/mapseed/mapregionclass.cpp	1	0x7c8b3d	
 0x58c1c0	42	RMG::Is_Unreserved(CellStruct const &) (?)	verified	src/mapseed/rmgcells.cpp	0		
 0x58c1f0	32	RMG::Flag_44(CellStruct const &) (?)	verified	src/mapseed/rmgcells.cpp	0		
 0x58c210	33	RMG::Reserve(CellStruct const &) (?)	verified	src/mapseed/rmgcells.cpp	0		
@@ -8699,10 +8699,10 @@ address	size	name	status	file	callee_count	callees	seam
 0x58c2a0	31	RMG::CellAt(CellStruct const &) (?)	verified	src/mapseed/rmgcells.cpp	0		
 0x58c2c0	15	RMG::CellAt(int) (?)	verified	src/mapseed/rmgcells.cpp	0		
 0x58c2d0	76	MapRegionClass::Count_Cells() (?)	verified	src/mapseed/mapregionclass.cpp	0		
-0x58c320	142	FUN_0058c320	pseudocode		2	0x65c780 0x7c5f00	
-0x58c3b0	231	FUN_0058c3b0	pseudocode		4	0x486380 0x5657a0 0x65c780 0x7c5f00	
-0x58c4a0	250	FUN_0058c4a0	pseudocode		4	0x486380 0x5657a0 0x65c780 0x7c5f00	
-0x58c5a0	277	FUN_0058c5a0	pseudocode		5	0x486380 0x5657a0 0x56d230 0x65c780 0x7c5f00	
+0x58c320	142	MapRegionClass::Random_Cell(CellStruct *) const (?)	verified	src/mapseed/mapregionclass.cpp	2	0x65c780 0x7c5f00	
+0x58c3b0	231	MapRegionClass::Random_Blank_Cell(CellStruct *) const (?)	verified	src/mapseed/mapregionclass.cpp	4	0x486380 0x5657a0 0x65c780 0x7c5f00	
+0x58c4a0	250	MapRegionClass::Random_Inner_Cell(CellStruct *) const (?)	verified	src/mapseed/mapregionclass.cpp	4	0x486380 0x5657a0 0x65c780 0x7c5f00	
+0x58c5a0	277	RMG::RandomZoneCell(int, int) (?)	verified	src/mapseed/rmgcells.cpp	5	0x486380 0x5657a0 0x56d230 0x65c780 0x7c5f00	
 0x58c6c0	37	RMG::Reset_Unknown_3C() (?)	verified	src/mapseed/rmgcells.cpp	0		
 0x58c6f0	271	RMG::CutCost(CellStruct const *, CellStruct const *, double) (?)	verified	src/mapseed/rmgregions.cpp	3	0x4cac40 0x4cade0 0x65c780	
 0x58c800	1678	RMG::GrowRegion(CellClass *) (?)	verified	src/mapseed/rmgregions.cpp	14	0x42d510 0x42f7c0 0x42f860 0x42fcb0 0x4865d0 0x4867b0 0x5657a0 0x578290 0x578350 0x58bf70 0x5a0700 0x5ac370 0x65c780 0x7c5f00	
@@ -8713,8 +8713,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x58d0a0	41	RMG::Region(CellStruct const &) (?)	verified	src/mapseed/rmgcells.cpp	0		
 0x58d0d0	33	RMG::Set_Unknown_3C(CellStruct const &, int) (?)	verified	src/mapseed/rmgcells.cpp	0		
 0x58d100	32	RMG::Get_Unknown_3C(CellStruct const &) (?)	verified	src/mapseed/rmgcells.cpp	0		
-0x58d120	157	FUN_0058d120	pseudocode		1	0x5657a0	
-0x58d1c0	586	FUN_0058d1c0	pseudocode		2	0x42fcb0 0x58d410	
+0x58d120	157	MapRegionClass::Hand_Over(int, int) (?)	verified	src/mapseed/mapregionclass.cpp	1	0x5657a0	
+0x58d1c0	586	MapRegionClass::Mark_Rings(int, int) (?)	verified	src/mapseed/mapregionclass.cpp	2	0x42fcb0 0x58d410	
 0x58d410	394	MapRegionClass::BorderCells() const (?)	verified	src/mapseed/mapregionclass.cpp	4	0x42fcb0 0x481810 0x578290 0x578350	
 0x58d5a0	113	MapRegionClass::Raise_Cells(char) (?)	verified	src/mapseed/mapregionclass.cpp	2	0x578290 0x578350	
 0x58d620	4012	MapRegionClass::Split() (?)	verified	src/mapseed/mapregionsplit.cpp	22	0x42d510 0x42f7c0 0x42f860 0x42fcb0 0x477be0 0x477d20 0x477e10 0x486380 0x5657a0 0x578290 0x578350 0x58bf70 0x58c070 0x58c6f0 0x58d0a0 0x58e5d0 0x5980c0 0x5ad740 0x5ad870 0x65c780 0x7c5f00 0x7c8b3d	
@@ -8722,7 +8722,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x58e740	621	MapRegionClass::Spread(int) (?)	verified	src/mapseed/mapregionclass.cpp	5	0x42fcb0 0x486380 0x4867b0 0x5657a0 0x58d410	
 0x58e9b0	519	MapRegionClass::Flood() (?)	verified	src/mapseed/mapregionclass.cpp	4	0x42f860 0x42fcb0 0x58d410 0x7c8b3d	
 0x58ebc0	728	MapRegionClass::SplitAll() (?)	verified	src/mapseed/mapregionsplit.cpp	3	0x58d620 0x7c5f00 0x7c8b3d	
-0x58eea0	105	FUN_0058eea0	pseudocode		1	0x58d1c0	
+0x58eea0	105	MapRegionClass::Mark_Interior() (?)	verified	src/mapseed/mapregionclass.cpp	1	0x58d1c0	
 0x58ef10	421	RMG::ConnectRegions() (?)	converted	src/mapseed/rmgconnect.cpp	11	0x4a8bf0 0x5657a0 0x578290 0x578350 0x579010 0x58c070 0x58c800 0x58f0c0 0x5905d0 0x5ac370 0x7c8b3d	
 0x58f0c0	511	MapRegionClass::FindNeighbours() (?)	converted	src/mapseed/rmgconnect.cpp	3	0x477be0 0x58d410 0x7c8b3d	
 0x58f2c0	4095	MapRegionClass::Bridge(MapRegionClass *, MapRegionClass *) (?)	converted	src/mapseed/rmgconnect.cpp	12	0x42d470 0x4863d0 0x50e470 0x5657a0 0x578460 0x5902c0 0x5904b0 0x5a6c10 0x5a7250 0x5a7440 0x65c780 0x7c5f00	
@@ -8740,11 +8740,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x593550	1426	MapRegionClass::RampNorthWest(CellStruct const *, CellStruct const *, int) (?)	converted	src/mapseed/rmgramps.cpp	7	0x42d470 0x5657a0 0x58d070 0x594010 0x5943e0 0x5a6c10 0x5ac230	
 0x593af0	1299	MapRegionClass::RampSouthWest(CellStruct const *, CellStruct const *, int) (?)	converted	src/mapseed/rmgramps.cpp	6	0x5657a0 0x58d070 0x594010 0x5943e0 0x5a6c10 0x5ac230	
 0x594010	372	MapRegionClass::CanTakeRect(RectangleStruct const *, int) const (?)	verified	src/mapseed/mapregionclass.cpp	3	0x486380 0x5657a0 0x578460	
-0x594190	343	FUN_00594190	pseudocode		1	0x5657a0	
-0x5942f0	232	FUN_005942f0	pseudocode		1	0x5657a0	
+0x594190	343	MapRegionClass::Give_Rect(RectangleStruct const *, int) (?)	verified	src/mapseed/mapregionclass.cpp	1	0x5657a0	
+0x5942f0	232	MapRegionClass::Take_Rect(RectangleStruct const *) const (?)	verified	src/mapseed/mapregionclass.cpp	1	0x5657a0	
 0x5943e0	51	RMG::FindRegion(int) (?)	verified	src/mapseed/rmgcells.cpp	0		
 0x594420	726	RMG::GrowZoneRegion(CellClass *, MovementZone, int) (?)	converted	src/mapseed/rmgstarts.cpp	6	0x42f860 0x42fcb0 0x5657a0 0x56d230 0x58bf70 0x7c8b3d	
-0x594700	367	FUN_00594700	pseudocode		7	0x42f7c0 0x56d230 0x578290 0x578350 0x594420 0x5ad790 0x7c8b3d	
+0x594700	367	RMG::RegrowZoneRegions(MovementZone, int) (?)	verified	src/mapseed/rmgstarts.cpp	7	0x42f7c0 0x56d230 0x578290 0x578350 0x594420 0x5ad790 0x7c8b3d	
 0x594870	736	MapRegionClass::PlaceStarts(int) (?)	converted	src/mapseed/rmgstarts.cpp	10	0x42fcb0 0x5657a0 0x578640 0x594f40 0x5a7250 0x65c780 0x68bcc0 0x68bf50 0x7c5f00 0x7c8b3d	
 0x594b50	998	RMG::CreateStarts() (?)	converted	src/mapseed/rmgstarts.cpp	18	0x56c510 0x56d230 0x578290 0x578350 0x58b820 0x58c070 0x58ce90 0x594420 0x594870 0x595400 0x5ac230 0x5ac790 0x5ad740 0x5ad930 0x65c780 0x7c5f00 0x7c8b3d 0x7c8b48	
 0x594f40	1204	MapRegionClass::SpreadStarts(DynamicVectorClass<CellStruct> const *) (?)	converted	src/mapseed/rmgstarts.cpp	3	0x42fcb0 0x4cac40 0x7c5f00	
@@ -16430,183 +16430,183 @@ address	size	name	status	file	callee_count	callees	seam
 0x72b010	6	OwnerDraw::GetDialogYConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b020	6	OwnerDraw::GetDialogNPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b030	6	OwnerDraw::GetDialogNConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72b040	6	FUN_0072b040	pseudocode		0		
+0x72b040	6	OwnerDraw::GetMainButtonPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b050	6	OwnerDraw::GetCloseButtonConvert()	verified	src/ui/ownerdrawpaint.cpp	0		
-0x72b060	106	FUN_0072b060	pseudocode		1	0x4a38d0	
-0x72b0d0	85	FUN_0072b0d0	pseudocode		1	0x72ade0	
+0x72b060	106	OwnerDraw::LoadDialogShapes() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72b0d0	85	OwnerDraw::LoadDialogPalettes() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
 0x72b130	242	OwnerDraw::ReleaseDialogShapes() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
 0x72b230	189	OwnerDraw::ReleaseDialogPalettes() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72b2f0	21	OwnerDraw::TitleBarShapeName(int, int, int) (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b310	21	OwnerDraw::SplashBarShapeName(int, int, int) (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72b330	6	FUN_0072b330	pseudocode		0		
+0x72b330	6	OwnerDraw::GetLoadScreenPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b340	6	OwnerDraw::GetLoadScreenConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72b350	6	FUN_0072b350	pseudocode		0		
+0x72b350	6	OwnerDraw::GetLoadScreenSidePalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b360	6	OwnerDraw::GetLoadScreenSideConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72b370	6	FUN_0072b370	pseudocode		0		
+0x72b370	6	OwnerDraw::GetSplashBarPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b380	6	OwnerDraw::GetSplashBarConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b390	76	OwnerDraw::ReloadLoadScreenSidePalette(char const *) (?)	verified	src/ui/ownerdrawart.cpp	2	0x72ade0 0x7c8b3d	
 0x72b3e0	128	OwnerDraw::LoadLoadScreenPalettes(int) (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
 0x72b460	143	OwnerDraw::ReleaseLoadScreenPalettes() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
-0x72b4f0	6	FUN_0072b4f0	pseudocode		0		
+0x72b4f0	6	OwnerDraw::GetLoadScreenPlayerPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b500	6	OwnerDraw::GetLoadScreenPlayerConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72b510	6	FUN_0072b510	pseudocode		0		
+0x72b510	6	OwnerDraw::GetLoadScreenCustomPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b520	6	OwnerDraw::GetLoadScreenCustomConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b530	737	OwnerDraw::LoadLoadScreenPlayerPalette(int) (?)	verified	src/ui/ownerdrawart.cpp	2	0x72ade0 0x7c8b3d	
 0x72b820	76	OwnerDraw::ReloadLoadScreenCustomPalette(char const *) (?)	verified	src/ui/ownerdrawart.cpp	2	0x72ade0 0x7c8b3d	
 0x72b870	97	OwnerDraw::ReleaseLoadScreenPlayerPalettes() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
-0x72b8e0	71	FUN_0072b8e0	pseudocode		2	0x4a38d0 0x72ade0	
-0x72b930	114	FUN_0072b930	pseudocode		2	0x69e500 0x7c8b3d	
-0x72b9b0	6	FUN_0072b9b0	pseudocode		0		
-0x72b9c0	6	FUN_0072b9c0	pseudocode		0		
+0x72b8e0	71	OwnerDraw::LoadWOLSoundOptionsArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72b930	114	OwnerDraw::UnloadWOLSoundOptionsArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72b9b0	6	OwnerDraw::IsWOLSoundOptionsArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72b9c0	6	OwnerDraw::GetWOLSoundOptionsPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72b9d0	6	OwnerDraw::GetWOLSoundOptionsConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72b9e0	34	FUN_0072b9e0	pseudocode		1	0x4a38d0	
-0x72ba10	22	FUN_0072ba10	pseudocode		1	0x72ade0	
-0x72ba30	66	FUN_0072ba30	pseudocode		2	0x69e500 0x7c8b3d	
-0x72ba80	55	FUN_0072ba80	pseudocode		1	0x7c8b3d	
-0x72bac0	71	FUN_0072bac0	pseudocode		2	0x4a38d0 0x72ade0	
-0x72bb10	114	FUN_0072bb10	pseudocode		2	0x69e500 0x7c8b3d	
-0x72bb90	6	FUN_0072bb90	pseudocode		0		
-0x72bba0	6	FUN_0072bba0	pseudocode		0		
+0x72b9e0	34	OwnerDraw::LoadWOLSoundOptionsShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72ba10	22	OwnerDraw::LoadWOLSoundOptionsPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72ba30	66	OwnerDraw::FreeWOLSoundOptionsShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72ba80	55	OwnerDraw::FreeWOLSoundOptionsPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
+0x72bac0	71	OwnerDraw::LoadWOLOptionsArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72bb10	114	OwnerDraw::UnloadWOLOptionsArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72bb90	6	OwnerDraw::IsWOLOptionsArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72bba0	6	OwnerDraw::GetWOLOptionsPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72bbb0	6	OwnerDraw::GetWOLOptionsConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72bbc0	34	FUN_0072bbc0	pseudocode		1	0x4a38d0	
-0x72bbf0	22	FUN_0072bbf0	pseudocode		1	0x72ade0	
-0x72bc10	66	FUN_0072bc10	pseudocode		2	0x69e500 0x7c8b3d	
-0x72bc60	55	FUN_0072bc60	pseudocode		1	0x7c8b3d	
+0x72bbc0	34	OwnerDraw::LoadWOLOptionsShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72bbf0	22	OwnerDraw::LoadWOLOptionsPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72bc10	66	OwnerDraw::FreeWOLOptionsShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72bc60	55	OwnerDraw::FreeWOLOptionsPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72bca0	71	OwnerDraw::LoadAutoLoginQueryArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
 0x72bcf0	114	OwnerDraw::UnloadAutoLoginQueryArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72bd70	6	FUN_0072bd70	pseudocode		0		
-0x72bd80	6	FUN_0072bd80	pseudocode		0		
+0x72bd70	6	OwnerDraw::IsAutoLoginQueryArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72bd80	6	OwnerDraw::GetAutoLoginQueryPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72bd90	6	OwnerDraw::GetAutoLoginQueryConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72bda0	34	FUN_0072bda0	pseudocode		1	0x4a38d0	
-0x72bdd0	22	FUN_0072bdd0	pseudocode		1	0x72ade0	
-0x72bdf0	66	FUN_0072bdf0	pseudocode		2	0x69e500 0x7c8b3d	
-0x72be40	55	FUN_0072be40	pseudocode		1	0x7c8b3d	
+0x72bda0	34	OwnerDraw::LoadAutoLoginQueryShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72bdd0	22	OwnerDraw::LoadAutoLoginQueryPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72bdf0	66	OwnerDraw::FreeAutoLoginQueryShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72be40	55	OwnerDraw::FreeAutoLoginQueryPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72be80	71	OwnerDraw::LoadQuickMatchArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
 0x72bed0	114	OwnerDraw::UnloadQuickMatchArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72bf50	6	FUN_0072bf50	pseudocode		0		
-0x72bf60	6	FUN_0072bf60	pseudocode		0		
+0x72bf50	6	OwnerDraw::IsQuickMatchArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72bf60	6	OwnerDraw::GetQuickMatchPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72bf70	6	OwnerDraw::GetQuickMatchConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72bf80	34	FUN_0072bf80	pseudocode		1	0x4a38d0	
-0x72bfb0	22	FUN_0072bfb0	pseudocode		1	0x72ade0	
-0x72bfd0	66	FUN_0072bfd0	pseudocode		2	0x69e500 0x7c8b3d	
-0x72c020	55	FUN_0072c020	pseudocode		1	0x7c8b3d	
+0x72bf80	34	OwnerDraw::LoadQuickMatchShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72bfb0	22	OwnerDraw::LoadQuickMatchPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72bfd0	66	OwnerDraw::FreeQuickMatchShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72c020	55	OwnerDraw::FreeQuickMatchPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72c060	71	OwnerDraw::LoadBuddyListArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
 0x72c0b0	114	OwnerDraw::UnloadBuddyListArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72c130	6	FUN_0072c130	pseudocode		0		
-0x72c140	6	FUN_0072c140	pseudocode		0		
+0x72c130	6	OwnerDraw::IsBuddyListArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72c140	6	OwnerDraw::GetBuddyListPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72c150	6	OwnerDraw::GetBuddyListConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72c160	34	FUN_0072c160	pseudocode		1	0x4a38d0	
-0x72c190	22	FUN_0072c190	pseudocode		1	0x72ade0	
-0x72c1b0	66	FUN_0072c1b0	pseudocode		2	0x69e500 0x7c8b3d	
-0x72c200	55	FUN_0072c200	pseudocode		1	0x7c8b3d	
+0x72c160	34	OwnerDraw::LoadBuddyListShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72c190	22	OwnerDraw::LoadBuddyListPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72c1b0	66	OwnerDraw::FreeBuddyListShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72c200	55	OwnerDraw::FreeBuddyListPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72c240	71	OwnerDraw::LoadNewNickArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
 0x72c290	114	OwnerDraw::UnloadNewNickArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72c310	6	FUN_0072c310	pseudocode		0		
-0x72c320	6	FUN_0072c320	pseudocode		0		
+0x72c310	6	OwnerDraw::IsNewNickArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72c320	6	OwnerDraw::GetNewNickPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72c330	6	OwnerDraw::GetNewNickConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72c340	34	FUN_0072c340	pseudocode		1	0x4a38d0	
-0x72c370	22	FUN_0072c370	pseudocode		1	0x72ade0	
-0x72c390	66	FUN_0072c390	pseudocode		2	0x69e500 0x7c8b3d	
-0x72c3e0	55	FUN_0072c3e0	pseudocode		1	0x7c8b3d	
+0x72c340	34	OwnerDraw::LoadNewNickShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72c370	22	OwnerDraw::LoadNewNickPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72c390	66	OwnerDraw::FreeNewNickShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72c3e0	55	OwnerDraw::FreeNewNickPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72c420	71	OwnerDraw::LoadRegistrationArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
 0x72c470	114	OwnerDraw::UnloadRegistrationArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72c4f0	6	FUN_0072c4f0	pseudocode		0		
-0x72c500	6	FUN_0072c500	pseudocode		0		
+0x72c4f0	6	OwnerDraw::IsRegistrationArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72c500	6	OwnerDraw::GetRegistrationPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72c510	6	OwnerDraw::GetRegistrationConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72c520	34	FUN_0072c520	pseudocode		1	0x4a38d0	
-0x72c550	22	FUN_0072c550	pseudocode		1	0x72ade0	
-0x72c570	66	FUN_0072c570	pseudocode		2	0x69e500 0x7c8b3d	
-0x72c5c0	55	FUN_0072c5c0	pseudocode		1	0x7c8b3d	
+0x72c520	34	OwnerDraw::LoadRegistrationShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72c550	22	OwnerDraw::LoadRegistrationPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72c570	66	OwnerDraw::FreeRegistrationShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72c5c0	55	OwnerDraw::FreeRegistrationPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72c600	71	OwnerDraw::LoadLoginArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
 0x72c650	114	OwnerDraw::UnloadLoginArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72c6d0	6	FUN_0072c6d0	pseudocode		0		
-0x72c6e0	6	FUN_0072c6e0	pseudocode		0		
+0x72c6d0	6	OwnerDraw::IsLoginArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72c6e0	6	OwnerDraw::GetLoginPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72c6f0	6	OwnerDraw::GetLoginConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72c700	34	FUN_0072c700	pseudocode		1	0x4a38d0	
-0x72c730	22	FUN_0072c730	pseudocode		1	0x72ade0	
-0x72c750	66	FUN_0072c750	pseudocode		2	0x69e500 0x7c8b3d	
-0x72c7a0	55	FUN_0072c7a0	pseudocode		1	0x7c8b3d	
+0x72c700	34	OwnerDraw::LoadLoginShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72c730	22	OwnerDraw::LoadLoginPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72c750	66	OwnerDraw::FreeLoginShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72c7a0	55	OwnerDraw::FreeLoginPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72c7e0	71	OwnerDraw::LoadMultiplaySelectionArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
 0x72c830	114	OwnerDraw::UnloadMultiplaySelectionArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72c8b0	6	FUN_0072c8b0	pseudocode		0		
-0x72c8c0	6	FUN_0072c8c0	pseudocode		0		
+0x72c8b0	6	OwnerDraw::IsMultiplaySelectionArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72c8c0	6	OwnerDraw::GetMultiplaySelectionPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72c8d0	6	OwnerDraw::GetMultiplaySelectionConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72c8e0	34	FUN_0072c8e0	pseudocode		1	0x4a38d0	
-0x72c910	22	FUN_0072c910	pseudocode		1	0x72ade0	
-0x72c930	66	FUN_0072c930	pseudocode		2	0x69e500 0x7c8b3d	
-0x72c980	55	FUN_0072c980	pseudocode		1	0x7c8b3d	
+0x72c8e0	34	OwnerDraw::LoadMultiplaySelectionShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72c910	22	OwnerDraw::LoadMultiplaySelectionPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72c930	66	OwnerDraw::FreeMultiplaySelectionShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72c980	55	OwnerDraw::FreeMultiplaySelectionPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72c9c0	71	OwnerDraw::LoadMyInformationArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
 0x72ca10	114	OwnerDraw::UnloadMyInformationArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72ca90	6	FUN_0072ca90	pseudocode		0		
-0x72caa0	6	FUN_0072caa0	pseudocode		0		
+0x72ca90	6	OwnerDraw::IsMyInformationArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72caa0	6	OwnerDraw::GetMyInformationPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72cab0	6	OwnerDraw::GetMyInformationConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72cac0	34	FUN_0072cac0	pseudocode		1	0x4a38d0	
-0x72caf0	22	FUN_0072caf0	pseudocode		1	0x72ade0	
-0x72cb10	66	FUN_0072cb10	pseudocode		2	0x69e500 0x7c8b3d	
-0x72cb60	55	FUN_0072cb60	pseudocode		1	0x7c8b3d	
+0x72cac0	34	OwnerDraw::LoadMyInformationShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72caf0	22	OwnerDraw::LoadMyInformationPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72cb10	66	OwnerDraw::FreeMyInformationShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72cb60	55	OwnerDraw::FreeMyInformationPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72cba0	57	OwnerDraw::Load_Wait_Cyclo() (?)	verified	src/wol/waitdialog.cpp	2	0x4a38d0 0x72ade0	
-0x72cbe0	114	FUN_0072cbe0	pseudocode		2	0x69e500 0x7c8b3d	
-0x72cc60	6	FUN_0072cc60	pseudocode		0		
-0x72cc70	6	FUN_0072cc70	pseudocode		0		
+0x72cbe0	114	OwnerDraw::Unload_Wait_Cyclo() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72cc60	6	OwnerDraw::IsWaitCycloLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72cc70	6	OwnerDraw::GetWaitCycloPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72cc80	6	OwnerDraw::GetWaitCycloConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72cc90	21	FUN_0072cc90	pseudocode		1	0x4a38d0	
-0x72ccb0	21	FUN_0072ccb0	pseudocode		1	0x72ade0	
-0x72ccd0	66	FUN_0072ccd0	pseudocode		2	0x69e500 0x7c8b3d	
-0x72cd20	55	FUN_0072cd20	pseudocode		1	0x7c8b3d	
+0x72cc90	21	OwnerDraw::LoadWaitCycloShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72ccb0	21	OwnerDraw::LoadWaitCycloPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72ccd0	66	OwnerDraw::FreeWaitCycloShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72cd20	55	OwnerDraw::FreeWaitCycloPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72cd60	71	OwnerDraw::LoadCustomMatchLobbyArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
 0x72cdb0	114	OwnerDraw::UnloadCustomMatchLobbyArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72ce30	6	FUN_0072ce30	pseudocode		0		
-0x72ce40	6	FUN_0072ce40	pseudocode		0		
+0x72ce30	6	OwnerDraw::IsCustomMatchLobbyArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72ce40	6	OwnerDraw::GetCustomMatchLobbyPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72ce50	6	OwnerDraw::GetCustomMatchLobbyConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72ce60	34	FUN_0072ce60	pseudocode		1	0x4a38d0	
-0x72ce90	22	FUN_0072ce90	pseudocode		1	0x72ade0	
-0x72ceb0	66	FUN_0072ceb0	pseudocode		2	0x69e500 0x7c8b3d	
-0x72cf00	55	FUN_0072cf00	pseudocode		1	0x7c8b3d	
+0x72ce60	34	OwnerDraw::LoadCustomMatchLobbyShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72ce90	22	OwnerDraw::LoadCustomMatchLobbyPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72ceb0	66	OwnerDraw::FreeCustomMatchLobbyShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72cf00	55	OwnerDraw::FreeCustomMatchLobbyPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72cf40	71	OwnerDraw::LoadCoopGameSetupArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
 0x72cf90	114	OwnerDraw::UnloadCoopGameSetupArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72d010	6	FUN_0072d010	pseudocode		0		
-0x72d020	6	FUN_0072d020	pseudocode		0		
+0x72d010	6	OwnerDraw::IsCoopGameSetupArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72d020	6	OwnerDraw::GetCoopGameSetupPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72d030	6	OwnerDraw::GetCoopGameSetupConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72d040	34	FUN_0072d040	pseudocode		1	0x4a38d0	
-0x72d070	22	FUN_0072d070	pseudocode		1	0x72ade0	
-0x72d090	66	FUN_0072d090	pseudocode		2	0x69e500 0x7c8b3d	
-0x72d0e0	55	FUN_0072d0e0	pseudocode		1	0x7c8b3d	
+0x72d040	34	OwnerDraw::LoadCoopGameSetupShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72d070	22	OwnerDraw::LoadCoopGameSetupPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72d090	66	OwnerDraw::FreeCoopGameSetupShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72d0e0	55	OwnerDraw::FreeCoopGameSetupPalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72d120	71	OwnerDraw::LoadCustomizeBattleArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
 0x72d170	114	OwnerDraw::UnloadCustomizeBattleArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72d1f0	6	FUN_0072d1f0	pseudocode		0		
-0x72d200	6	FUN_0072d200	pseudocode		0		
+0x72d1f0	6	OwnerDraw::IsCustomizeBattleArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72d200	6	OwnerDraw::GetCustomizeBattlePalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72d210	6	OwnerDraw::GetCustomizeBattleConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
-0x72d220	34	FUN_0072d220	pseudocode		1	0x4a38d0	
-0x72d250	22	FUN_0072d250	pseudocode		1	0x72ade0	
-0x72d270	66	FUN_0072d270	pseudocode		2	0x69e500 0x7c8b3d	
-0x72d2c0	55	FUN_0072d2c0	pseudocode		1	0x7c8b3d	
+0x72d220	34	OwnerDraw::LoadCustomizeBattleShape() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72d250	22	OwnerDraw::LoadCustomizeBattlePalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72d270	66	OwnerDraw::FreeCustomizeBattleShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72d2c0	55	OwnerDraw::FreeCustomizeBattlePalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72d300	70	OwnerDraw::LoadScoreArt(int) (?)	verified	src/ui/ownerdrawart.cpp	2	0x72ade0 0x72d460	
 0x72d350	213	OwnerDraw::UnloadScoreArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72d430	6	FUN_0072d430	pseudocode		0		
-0x72d440	6	FUN_0072d440	pseudocode		0		
+0x72d430	6	OwnerDraw::IsScoreArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72d440	6	OwnerDraw::GetScorePalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72d450	6	OwnerDraw::GetScreenAnimConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72d460	417	OwnerDraw::LoadScoreShapes(int) (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
-0x72d610	59	FUN_0072d610	pseudocode		1	0x72ade0	
-0x72d650	148	FUN_0072d650	pseudocode		2	0x69e500 0x7c8b3d	
-0x72d6f0	55	FUN_0072d6f0	pseudocode		1	0x7c8b3d	
+0x72d610	59	OwnerDraw::LoadScorePalette(int) (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72d650	148	OwnerDraw::FreeScoreShapes() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72d6f0	55	OwnerDraw::FreeScorePalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72d730	70	OwnerDraw::LoadEndScoreArt(int) (?)	verified	src/ui/ownerdrawart.cpp	2	0x72ade0 0x72d830	
 0x72d780	115	OwnerDraw::UnloadEndScoreArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
-0x72d800	6	FUN_0072d800	pseudocode		0		
-0x72d810	6	FUN_0072d810	pseudocode		0		
+0x72d800	6	OwnerDraw::IsEndScoreArtLoaded() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72d810	6	OwnerDraw::GetEndScorePalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72d820	6	OwnerDraw::GetMPScreenConvert() (?)	verified	src/ui/ownerdrawcontrols.cpp	0		
 0x72d830	146	OwnerDraw::LoadEndScoreShape(int) (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
-0x72d8d0	59	FUN_0072d8d0	pseudocode		1	0x72ade0	
-0x72d910	66	FUN_0072d910	pseudocode		2	0x69e500 0x7c8b3d	
-0x72d960	55	FUN_0072d960	pseudocode		1	0x7c8b3d	
+0x72d8d0	59	OwnerDraw::LoadEndScorePalette(int) (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
+0x72d910	66	OwnerDraw::FreeEndScoreShape() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
+0x72d960	55	OwnerDraw::FreeEndScorePalette() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72d9a0	252	OwnerDraw::LoadFSArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
 0x72daa0	10	OwnerDraw::UnloadFSArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x72dc20 0x72dcf0	
-0x72dab0	6	FUN_0072dab0	pseudocode		0		
+0x72dab0	6	OwnerDraw::GetFSScreenPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72dac0	6	OwnerDraw::GetFSAConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72dad0	6	OwnerDraw::GetFSSConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72dae0	6	OwnerDraw::GetFSBackgroundConvert() (?)	verified	src/ui/ownerdrawcontrols.cpp	0		
-0x72daf0	6	FUN_0072daf0	pseudocode		0		
-0x72db00	177	FUN_0072db00	pseudocode		1	0x4a38d0	
-0x72dbc0	85	FUN_0072dbc0	pseudocode		1	0x72ade0	
+0x72daf0	6	OwnerDraw::GetFSScreenConvert() (?)	verified	src/ui/ownerdrawart.cpp	0		
+0x72db00	177	OwnerDraw::LoadFSShapes() (?)	verified	src/ui/ownerdrawart.cpp	1	0x4a38d0	
+0x72dbc0	85	OwnerDraw::LoadFSPalettes() (?)	verified	src/ui/ownerdrawart.cpp	1	0x72ade0	
 0x72dc20	195	OwnerDraw::FreeFSShapes() (?)	verified	src/ui/ownerdrawart.cpp	2	0x69e500 0x7c8b3d	
 0x72dcf0	189	OwnerDraw::FreeFSPalettes() (?)	verified	src/ui/ownerdrawart.cpp	1	0x7c8b3d	
 0x72ddb0	316	OwnerDraw::LoadFrame() (?)	verified	src/ui/ownerdrawframe.cpp	4	0x4a38d0 0x534e50 0x72ade0 0x72ec70	
@@ -16614,11 +16614,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x72dfb0	497	OwnerDraw::ReloadFrame() (?)	verified	src/ui/ownerdrawframe.cpp	8	0x4a38d0 0x534de0 0x534e50 0x72ade0 0x72ec70 0x72ef60 0x72f140 0x7c8b3d	
 0x72e1b0	165	OwnerDraw::RelayoutFrame(int, int) (?)	verified	src/ui/ownerdrawframe.cpp	2	0x72ec70 0x7c8b3d	
 0x72e260	6	OwnerDraw::IsFrameLoaded() (?)	verified	src/ui/ownerdrawframe.cpp	0		
-0x72e270	6	FUN_0072e270	pseudocode		0		
+0x72e270	6	OwnerDraw::GetShellPalette() (?)	verified	src/ui/ownerdrawframe.cpp	0		
 0x72e280	6	OwnerDraw::GetShellConvert() (?)	verified	src/ui/ownerdrawframe.cpp	0		
-0x72e290	6	FUN_0072e290	pseudocode		0		
+0x72e290	6	OwnerDraw::GetShell2Palette() (?)	verified	src/ui/ownerdrawframe.cpp	0		
 0x72e2a0	6	OwnerDraw::GetShell2Convert() (?)	verified	src/ui/ownerdrawframe.cpp	0		
-0x72e2b0	6	FUN_0072e2b0	pseudocode		0		
+0x72e2b0	6	OwnerDraw::GetSmallButtonAnimPalette() (?)	verified	src/ui/ownerdrawframe.cpp	0		
 0x72e2c0	6	OwnerDraw::GetSmallButtonAnimConvert()	verified	src/ui/ownerdrawframe.cpp	0		
 0x72e2d0	384	OwnerDraw::FillFrameMargins(Surface *, RectangleStruct const *) (?)	verified	src/ui/ownerdrawframe.cpp	0		
 0x72e450	732	OwnerDraw::DrawFrame(Surface *, RectangleStruct const *, bool) (?)	verified	src/ui/ownerdrawframe.cpp	6	0x4aed70 0x534e50 0x72ade0 0x72e2d0 0x72eb50 0x72ec70	
@@ -16627,31 +16627,31 @@ address	size	name	status	file	callee_count	callees	seam
 0x72e860	83	OwnerDraw::DrawMapButton(Surface *, RectangleStruct const *) (?)	verified	src/ui/ownerdrawdialogpaint.cpp	1	0x4aed70	
 0x72e8c0	84	OwnerDraw::DrawSideTopLit(Surface *, RectangleStruct const *) (?)	verified	src/ui/ownerdrawdialogpaint.cpp	1	0x4aed70	
 0x72e920	104	OwnerDraw::DrawScreenTop(Surface *, RectangleStruct const *) (?)	verified	src/ui/ownerdrawdialogpaint.cpp	1	0x4aed70	
-0x72e990	83	FUN_0072e990	pseudocode		1	0x4aed70	
+0x72e990	83	OwnerDraw::DrawBackgroundScreen(Surface *, RectangleStruct const *) (?)	verified	src/ui/ownerdrawframe.cpp	1	0x4aed70	
 0x72e9f0	114	OwnerDraw::DrawBackgroundFrame(Surface *, RectangleStruct const *) (?)	verified	src/ui/ownerdrawframe.cpp	3	0x4aed70 0x72e2d0 0x72e450	
-0x72ea70	83	FUN_0072ea70	pseudocode		1	0x4aed70	
+0x72ea70	83	OwnerDraw::DrawScoreScreen(Surface *, RectangleStruct const *) (?)	verified	src/ui/ownerdrawframe.cpp	1	0x4aed70	
 0x72ead0	114	OwnerDraw::DrawScoreFrame(Surface *, RectangleStruct const *) (?)	verified	src/ui/ownerdrawframe.cpp	3	0x4aed70 0x72e2d0 0x72e450	
 0x72eb50	211	OwnerDraw::LoadFrameShapes() (?)	verified	src/ui/ownerdrawframe.cpp	1	0x4a38d0	
-0x72ec30	64	FUN_0072ec30	pseudocode		1	0x72ade0	
+0x72ec30	64	OwnerDraw::LoadFramePalettes() (?)	verified	src/ui/ownerdrawframe.cpp	1	0x72ade0	
 0x72ec70	740	OwnerDraw::LayoutFrame(int, int) (?)	verified	src/ui/ownerdrawframe.cpp	0		
 0x72ef60	477	OwnerDraw::ReleaseFrameShapes() (?)	verified	src/ui/ownerdrawframe.cpp	2	0x69e500 0x7c8b3d	
 0x72f140	143	OwnerDraw::ReleaseFramePalettes() (?)	verified	src/ui/ownerdrawframe.cpp	1	0x7c8b3d	
-0x72f1d0	149	FUN_0072f1d0	pseudocode		1	0x7c8b3d	
-0x72f270	188	FUN_0072f270	pseudocode		3	0x72ade0 0x72fa10 0x72fc60	
-0x72f330	23	FUN_0072f330	pseudocode		3	0x730100 0x730400 0x730530	
+0x72f1d0	149	OwnerDraw::FreeFrameRects() (?)	verified	src/ui/ownerdrawframe.cpp	1	0x7c8b3d	
+0x72f270	188	OwnerDraw::LoadSideArtUnfreed() (?)	verified	src/ui/ownerdrawside.cpp	3	0x72ade0 0x72fa10 0x72fc60	
+0x72f330	23	OwnerDraw::FreeSideArt() (?)	verified	src/ui/ownerdrawside.cpp	3	0x730100 0x730400 0x730530	
 0x72f350	210	OwnerDraw::Load_Side_Art() (?)	verified	src/ui/ownerdrawside.cpp	6	0x72ade0 0x72fa10 0x72fc60 0x730100 0x730400 0x730530	
 0x72f430	6	TabClass::IsArtLoaded() (?)	verified	src/sidebar/sidebarclass.cpp	0		
 0x72f440	86	OwnerDraw::Set_Side_Color(int) (?)	verified	src/ui/ownerdrawside.cpp	0		
 0x72f4a0	6	OwnerDraw::GetSidebarPalette() (?)	verified	src/ui/ownerdrawside.cpp	0		
 0x72f4b0	6	OwnerDraw::GetSideButtonConvert()	verified	src/ui/ownerdrawpaint.cpp	0		
-0x72f4c0	6	FUN_0072f4c0	pseudocode		0		
+0x72f4c0	6	OwnerDraw::GetYuriFlagPalette() (?)	verified	src/ui/ownerdrawside.cpp	0		
 0x72f4d0	6	OwnerDraw::GetYuriFlagConvert() (?)	verified	src/ui/ownerdrawpaint.cpp	0		
 0x72f4e0	6	OwnerDraw::GetObserverPalette() (?)	verified	src/ui/ownerdrawside.cpp	0		
-0x72f4f0	6	FUN_0072f4f0	pseudocode		0		
-0x72f500	6	FUN_0072f500	pseudocode		0		
+0x72f4f0	6	OwnerDraw::GetObserverConvert() (?)	verified	src/ui/ownerdrawside.cpp	0		
+0x72f500	6	OwnerDraw::GetRadarPalette() (?)	verified	src/ui/ownerdrawside.cpp	0		
 0x72f510	6	OwnerDraw::GetRadarConvert() (?)	verified	src/ui/ownerdrawside.cpp	0		
-0x72f520	6	FUN_0072f520	pseudocode		0		
-0x72f530	6	FUN_0072f530	pseudocode		0		
+0x72f520	6	OwnerDraw::GetSideBackgroundPalette() (?)	verified	src/ui/ownerdrawside.cpp	0		
+0x72f530	6	OwnerDraw::GetSideBackgroundConvert() (?)	verified	src/ui/ownerdrawside.cpp	0		
 0x72f540	1222	OwnerDraw::DrawSideArt(Surface *, RectangleStruct const *, bool) (?)	verified	src/ui/ownerdrawdialogpaint.cpp	4	0x4aed70 0x72fa10 0x72fbc0 0x72fc60	
 0x72fa10	422	OwnerDraw::LoadSideShapes() (?)	verified	src/ui/ownerdrawside.cpp	1	0x4a38d0	
 0x72fbc0	159	OwnerDraw::LoadSidePalettes() (?)	verified	src/ui/ownerdrawside.cpp	1	0x72ade0	
@@ -16659,11 +16659,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x730100	759	OwnerDraw::FreeSideShapes() (?)	verified	src/ui/ownerdrawside.cpp	2	0x69e500 0x7c8b3d	
 0x730400	290	OwnerDraw::FreeSidePalettes() (?)	verified	src/ui/ownerdrawside.cpp	2	0x5b4270 0x7c8b3d	
 0x730530	290	OwnerDraw::FreeSideRects() (?)	verified	src/ui/ownerdrawside.cpp	1	0x7c8b3d	
-0x730660	10	FUN_00730660	pseudocode		2	0x72fa10 0x730100	
-0x730670	164	FUN_00730670	pseudocode		2	0x72ade0 0x730400	
-0x730720	22	FUN_00730720	pseudocode		2	0x72fc60 0x730530	
-0x730740	6	FUN_00730740	pseudocode		0		
-0x730750	6	FUN_00730750	pseudocode		0		
+0x730660	10	OwnerDraw::ReloadSideShapes() (?)	verified	src/ui/ownerdrawside.cpp	2	0x72fa10 0x730100	
+0x730670	164	OwnerDraw::ReloadSidePalettes() (?)	verified	src/ui/ownerdrawside.cpp	2	0x72ade0 0x730400	
+0x730720	22	OwnerDraw::RelayoutSideArt(int, int) (?)	verified	src/ui/ownerdrawside.cpp	2	0x72fc60 0x730530	
+0x730740	6	OwnerDraw::GetScreenWidth() (?)	verified	src/ui/ownerdrawside.cpp	0		
+0x730750	6	OwnerDraw::GetScreenHeight() (?)	verified	src/ui/ownerdrawside.cpp	0		
 0x730760	23	FUN_00730760	converted	src/game/initialvalues.h	0		
 0x730780	40	FUN_00730780	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x7307b0	19	FUN_007307b0	converted	src/game/initialvalues.cpp	0		
@@ -16682,8 +16682,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x730990	114	Game::IsTeamSelected(int) (?)	verified	src/game/uicommands.cpp	1	0x50b6f0	
 0x730a10	113	Game::TeamSize(int) (?)	verified	src/game/uicommands.cpp	1	0x50b6f0	
 0x730a90	58	PrintMessage(WideChar const *, int) (?)	verified	src/trigger/printmessage.cpp	1	0x5d3ba0	
-0x730ad0	6	FUN_00730ad0	pseudocode		0		
-0x730ae0	6	FUN_00730ae0	pseudocode		0		
+0x730ad0	6	PrintMessageStyle() (?)	verified	src/trigger/printmessage.cpp	0		
+0x730ae0	6	PrintMessageTimeout() (?)	verified	src/trigger/printmessage.cpp	0		
 0x730af0	621	Game::DeploySelected() (?)	verified	src/game/uicommands.cpp	5	0x50b6f0 0x5224e0 0x522510 0x746d90 0x750920	
 0x730d60	309	Game::GuardSelected() (?)	verified	src/game/uicommands.cpp	3	0x637aa0 0x63a0d0 0x750920	
 0x730ea0	129	Game::StopSelected() (?)	verified	src/game/uicommands.cpp	1	0x750920	
@@ -16691,7 +16691,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x730fe0	116	Game::ScatterSelected() (?)	verified	src/game/uicommands.cpp	1	0x750920	
 0x731060	111	Game::CreateTeam(int) (?)	verified	src/game/uicommands.cpp	1	0x50b6f0	
 0x7310d0	95	Game::ClearTeam(int) (?)	verified	src/game/uicommands.cpp	1	0x50b6f0	
-0x731130	130	FUN_00731130	pseudocode		1	0x50b6f0	
+0x731130	130	Game::IsTeamExactlySelected(int) (?)	verified	src/game/uicommands.cpp	1	0x50b6f0	
 0x7311c0	465	Game::SelectTeam(int) (?)	verified	src/game/uicommands.cpp	9	0x4ac660 0x4ac700 0x4ac820 0x4ac8c0 0x4ac960 0x50b6f0 0x6da740 0x70d150 0x7313a0	
 0x7313a0	282	Game::CenterOnTeam(int) (?)	verified	src/game/uicommands.cpp	9	0x4ac660 0x4ac700 0x4ac820 0x4ac8c0 0x4ac960 0x4ae290 0x4f42f0 0x50b6f0 0x6da740	
 0x7314c0	216	Game::AddTeam(int) (?)	verified	src/game/uicommands.cpp	6	0x4ac660 0x4ac700 0x4ac820 0x4ac8c0 0x4ac960 0x50b6f0	
@@ -16703,7 +16703,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x731a50	28	Game::EnterPlanningMode(bool) (?)	verified	src/game/uicommands.cpp	2	0x6379c0 0x63a120	
 0x731a70	28	Game::LeavePlanningMode(bool) (?)	verified	src/game/uicommands.cpp	2	0x637a10 0x63a120	
 0x731a90	5	thunk_FUN_00637aa0	pseudocode		1	0x637aa0	
-0x731aa0	68	FUN_00731aa0	pseudocode		0		
+0x731aa0	68	Game::SelectionCanAttackMove() (?)	verified	src/game/uicommands.cpp	0		
 0x731af0	229	Game::BeginAttackMove() (?)	verified	src/game/uicommands.cpp	2	0x5d3ba0 0x734e60	
 0x731be0	8	FUN_00731be0	pseudocode		0		
 0x731bf0	185	Game::AttackMoveRequested() (?)	verified	src/game/typeselecting.cpp	1	0x54f5c0	

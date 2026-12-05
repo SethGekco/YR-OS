@@ -84,9 +84,12 @@ void Release_Palette(BytePalette *& palette, ConvertClass *& convert)
 	}
 }
 
-// The eight rectangles freed (0x7C8B3D) and cleared, in the executable's
-// order.
-void Free_Rects()
+} // namespace
+
+// The eight rectangles freed (0x7C8B3D, null or not) and cleared, in the
+// executable's order (0xB0FC10..0xB0FC2C).
+// gamemd 0x72F1D0 OwnerDraw::FreeFrameRects() (?)
+void FreeFrameRects()
 {
 	RectangleStruct ** const rects[] = {&SmallButtonAnimRect, &MapButtonRect, &WarningTemplateRect, &MainScreenRect,
 		&SideTopRect, &ButtonBackgroundRect, &SideBottomRect, &LowerScreenRect};
@@ -95,8 +98,6 @@ void Free_Rects()
 		*rect = nullptr;
 	}
 }
-
-} // namespace
 
 // gamemd 0x72EC70 OwnerDraw::LayoutFrame(int, int) (?)
 void LayoutFrame(int width, int height)
@@ -154,7 +155,7 @@ void LayoutFrame(int width, int height)
 // gamemd 0x72E1B0 OwnerDraw::RelayoutFrame(int, int) (?)
 void RelayoutFrame(int width, int height)
 {
-	Free_Rects();
+	FreeFrameRects(); // 0x72F1D0's steps, in line
 	LayoutFrame(width, height); // a tail jump
 }
 
@@ -219,7 +220,7 @@ void UnloadFrame()
 	FrameLoaded = false;
 	ReleaseFrameShapes();
 	ReleaseFramePalettes();
-	Free_Rects();
+	FreeFrameRects(); // 0x72F1D0's steps, in line
 	MixFileClass::ReleaseNeutral(); // 0x534DE0
 }
 
@@ -254,6 +255,33 @@ ConvertClass * GetShell2Convert()
 ConvertClass * GetSmallButtonAnimConvert()
 {
 	return SmallButtonAnimConvert;
+}
+
+// gamemd 0x72E270 OwnerDraw::GetShellPalette() (?)
+BytePalette * GetShellPalette()
+{
+	return ShellPalette;
+}
+
+// gamemd 0x72E290 OwnerDraw::GetShell2Palette() (?)
+BytePalette * GetShell2Palette()
+{
+	return Shell2Palette;
+}
+
+// gamemd 0x72E2B0 OwnerDraw::GetSmallButtonAnimPalette() (?)
+BytePalette * GetSmallButtonAnimPalette()
+{
+	return SmallButtonAnimPalette;
+}
+
+// The names are the pointers at 0x844BE4, 0x844BE8 and 0x844BEC.
+// gamemd 0x72EC30 OwnerDraw::LoadFramePalettes() (?)
+void LoadFramePalettes()
+{
+	ConvertClass::CreateFromFile("SHELL.PAL", ShellPalette, ShellConvert); // 0x72ADE0; 0xB0FBC8, 0xB0FBCC
+	ConvertClass::CreateFromFile("SHELL2.PAL", Shell2Palette, Shell2Convert);                     // 0xB0FBD0, 0xB0FBD4
+	ConvertClass::CreateFromFile("SDBTNANM.PAL", SmallButtonAnimPalette, SmallButtonAnimConvert); // 0xB0FBD8, 0xB0FBDC
 }
 
 namespace {
@@ -413,6 +441,22 @@ void DrawBackgroundFrame(Surface * surface, RectangleStruct const * bounds)
 void DrawScoreFrame(Surface * surface, RectangleStruct const * bounds)
 {
 	Draw_Frame_With(surface, bounds, MPScreenConvert, MPScreenShape); // 0xB0FBB4, 0xB0FB1C
+}
+
+// gamemd 0x72E990 OwnerDraw::DrawBackgroundScreen(Surface *, RectangleStruct const *) (?)
+void DrawBackgroundScreen(Surface * surface, RectangleStruct const * bounds)
+{
+	Point2D const where{MainScreenRect->X, MainScreenRect->Y}; // 0xB0FC1C; +0x00, +0x04
+	CC_Draw_Shape(surface, ScreenAnimConvert, ScreenBackgroundShape, 0, &where, bounds, 0x400, nullptr, 0, 0, 1000, 0,
+		nullptr, 0, 0, 0); // 0x4AED70; 0xB0FBA8, 0xB0FB34
+}
+
+// gamemd 0x72EA70 OwnerDraw::DrawScoreScreen(Surface *, RectangleStruct const *) (?)
+void DrawScoreScreen(Surface * surface, RectangleStruct const * bounds)
+{
+	Point2D const where{MainScreenRect->X, MainScreenRect->Y}; // 0xB0FC1C; +0x00, +0x04
+	CC_Draw_Shape(surface, MPScreenConvert, MPScreenShape, 0, &where, bounds, 0x400, nullptr, 0, 0, 1000, 0, nullptr,
+		0, 0, 0); // 0x4AED70; 0xB0FBB4, 0xB0FB1C
 }
 
 } // namespace OwnerDraw

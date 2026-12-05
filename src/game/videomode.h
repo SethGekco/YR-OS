@@ -72,4 +72,47 @@ std::intptr_t Try_Mode_Dialog_Proc(void * dialog, unsigned message, std::uintptr
 // the executable. Named by behavior.
 bool Ask_Try_Mode();
 
+// (?) The display mode chosen in the options dialogs (0xABCE94, 0xABCE98):
+// Mode_List_Dialog_Proc and the options dialog's procedure (0x55FDB0, not
+// converted) set them from their lists and select the matching entry.
+// Named by behavior.
+extern int ChosenModeWidth;  // 0xABCE94
+extern int ChosenModeHeight; // 0xABCE98
+
+// (?) The list of Mode_List_Dialog_Proc (0xABCF5C): Get_Display_Modes'
+// block, freed (::operator delete) and cleared when the dialog closes.
+// Named by behavior.
+extern int * ModeListModes; // 0xABCF5C
+
+// (?) The mode list's selection (0x82A284, -1 at first: the list's
+// LB_GETCURSEL as it changes) and the one it opened with (0x82A288, -1);
+// 0x82A28C is set (1, its value from the start too) as the list is filled
+// and read nowhere else. Named by behavior.
+extern int ModeListSelection;      // 0x82A284
+extern int ModeListStartSelection; // 0x82A288
+extern bool unknown_82A28C;        // 0x82A28C
+
+// (?) The video mode list dialog's procedure (0x561400, a __stdcall
+// DLGPROC; no caller in the executable reaches it): StandardWndProc's
+// answer when it is not 0; else the answer pointer is read (DWL_USER) and:
+// - 0x497 (the start): the list 0x5D9 filled from Get_Display_Modes(640,
+//   480, 1024, 768, 16) (4096 x 4096 under HiResCheat), kept in
+//   ModeListModes: each mode 640, 800 or 1024 wide (any under HiResCheat)
+//   added as "%d x %d x 16" (0x4C8) with its number in the list as its
+//   data (LB_SETITEMDATA), the entry of ChosenModeWidth x ChosenModeHeight
+//   selected (LB_SETCURSEL, -1 for none) and kept in ModeListSelection and
+//   ModeListStartSelection; the check box 0x674, when there is one,
+//   checked for GameOptionsClass StretchMovies while the screen can
+//   stretch (Game::CanStretchBlit) and enabled as it can;
+// - WM_COMMAND 0x5D9 (the list, any notification): ModeListSelection read
+//   back (LB_GETCURSEL); 0x686 (cancel): the list freed, the answer 2;
+//   1 or 0x6CB (OK): when the selection moved, the dialog centred on the
+//   game window (Game::CenterWindowIn) and, with the list there, the mode
+//   of the selected entry's data (LB_GETITEMDATA) becomes the chosen one;
+//   StretchMovies set from the check box (BM_GETCHECK 1) when there is
+//   one; the list freed, the answer 1.
+// 0 for everything else. The answer pointer is not checked. Named by
+// behavior.
+std::intptr_t Mode_List_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
 } // namespace Game

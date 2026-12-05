@@ -26,6 +26,23 @@ extern bool WaitCycloLoaded;               // 0xB0FC7C
 // then WaitCycloLoaded set. Named by behavior.
 void Load_Wait_Cyclo();
 
+// (?) The rest of the spinning cursor's art (src/ui/ownerdrawart.cpp,
+// wave 26; nothing calls them): unloaded when loaded (the shape freed
+// when its block is the loader's own, its flag cleared, the pointer
+// cleared either way; the palette freed and WaitCycloConvert deleted, slot
+// 0 with 1), WaitCycloLoaded cleared in any case; whether it is loaded;
+// the palette; and the four pieces the loader and unloader inline: the
+// shape read (whatever the render width), the palette with its convert
+// (nothing freed first), the shape freed, the palette freed with its
+// convert. Named by behavior.
+void Unload_Wait_Cyclo();
+bool IsWaitCycloLoaded();
+BytePalette * GetWaitCycloPalette();
+void LoadWaitCycloShape();
+void LoadWaitCycloPalette();
+void FreeWaitCycloShape();
+void FreeWaitCycloPalette();
+
 } // namespace OwnerDraw
 
 namespace WOL

@@ -605,4 +605,62 @@ RMGCellDataStruct * NewGrid();
 // (?) Frees a grid NewGrid made (operator delete, 0x7C8B3D).
 void DeleteGrid(RMGCellDataStruct * grid);
 
+// Wave 26 (w26a10). No caller in the executable reaches these.
+
+// (?) How far a shore runs beside `cell` (0x57A900, a __fastcall: `cell`
+// in ECX, `direction` in EDX): `side` is 2 or 4 by direction / 2 (2, 4,
+// 2, 4); A is cell's neighbour toward `side` and B A's toward
+// `direction`; while A is not water (CellClass::Tile_Is_Water) and B is,
+// both step on toward `side` and the count (1 at first) goes up. Both
+// are asked each round. Named by behavior.
+int ShoreRunLength(CellClass * cell, int direction);
+
+// (?) The shore pass from a start (0x5856B0, a MapClass __thiscall):
+// no foundation shown; a grid of its own while there is none (freed at
+// the end); every record open (unknown_bool_4A) with no +0x40 (-1);
+// over the global map's cell walk FillShoreGap(region 0) on every cell
+// while it answers true, then ClearThinWater while the last answer is
+// true, the area of `start` marked (MarkArea, water), then
+// PlaceShorePiece modes 1 and 2 each while the last answer is true; the
+// placement cleared, every record open again. The last answer. Named by
+// behavior.
+bool BuildShoresFrom(MapClass & map, CellStruct const * start);
+
+// (?) The cliff pass from a start (0x585D00, a MapClass __thiscall): a
+// grid of its own while there is none (freed at the end; an existing
+// one's records opened, unknown_bool_4A), no foundation shown; over the
+// global map's cell walk RaiseCliffGap(region 0) on every cell while it
+// answers true, the area of `start` marked (MarkArea, not water), then
+// PlaceCliffPiece(region 0) on each flat blank cell while the last answer
+// is true; the placement cleared, every record open again. The last
+// answer. Named by behavior.
+bool BuildCliffsFrom(MapClass & map, CellStruct const * start);
+
+// (?) The cell of a record drawn at random (0x58BE20, a __fastcall with
+// the answer's place in ECX): MapSeed_DrawIndex over the grid until a
+// record's Coords are not (0, 0). Named by behavior.
+CellStruct RandomGridCell();
+
+// (?) As RandomGridCell, until the map's cell there (GetCellAt) is blank
+// (CellClass::Tile_Is_Blank) (0x58BEA0): (0, 0) on the 201st record.
+// Named by behavior.
+CellStruct RandomBlankGridCell();
+
+// (?) A blank cell of zone `zone` drawn at random (0x58C5A0, a __fastcall:
+// the answer's place in ECX, `zone` in EDX): each draw (MapSeed_DrawIndex)
+// copies the drawn record over record 0 of the grid (quirk kept) and
+// answers that copy's Coords when they are not (0, 0), the map's cell
+// there (looked up first) is in zone `zone` of MovementZone::Normal
+// (GetMovementZoneType, no bridge), blank, and in region `region` (any
+// for -1); (0, 0) on the 100th draw. Named by behavior.
+CellStruct RandomZoneCell(int zone, int region);
+
+// (?) Every region dropped (MapRegionClass::DeleteAll, in line) and made
+// again from the cells of zone `zone` of `zoneType` (0x594700, a
+// __fastcall: `zoneType` in ECX, `zone` in EDX): GrowZoneRegion from
+// every cell of the map's walk inside the generator's map, in no region
+// yet, passable (Passability 0) and in that zone (no bridge). Named by
+// behavior.
+void RegrowZoneRegions(MovementZone zoneType, int zone);
+
 } // namespace RMG

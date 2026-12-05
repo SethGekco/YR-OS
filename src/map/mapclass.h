@@ -2088,6 +2088,61 @@ public:
 	// LoadWholeFileEx's answer) rather than a file inside a cached archive.
 	// Named by behavior.
 	static bool MouseShapeOwned;
+
+	// Wave 26 (w26a10, src/map/mapgridcells.cpp); no caller in the
+	// executable reaches the functions below except LargestWaterZone.
+
+	// (?) A cell drawn inside the global map's MapCoordBounds (0x577A50):
+	// X = Left + RandomRanged(0, Right - 1), then Y = Top + RandomRanged(0,
+	// Bottom - 1), both from the scenario's generator. A __thiscall whose
+	// `this` is not read (the bounds are MapClass::Instance's). Named by
+	// behavior.
+	CellStruct * RandomCellInBounds(CellStruct * result) const;
+
+	// (?) The cell at `cell` moved onto a grid of `step` cells laid from the
+	// visible area's corner (0x578880): a step of 1 is the cell itself
+	// (GetCellAt); otherwise X and Y go up to the next line of the grid
+	// counted from (VisibleRect.Y + VisibleRect.X + 1, MapRect.Width -
+	// VisibleRect.X + VisibleRect.Y) (the remainders taken after adding
+	// step * 6000). Unless `exact`, a cell whose X + Y lies at or past two
+	// thirds of VisibleRect.Height beyond the corner's diagonal goes back
+	// step - 1 on both axes, or step / 2 when it lies before four thirds
+	// and step is above 2. The rectangles are this map's, the cells the
+	// global map's (InvalidCell, given the position, for none). A step of 0
+	// divides by zero. Named by behavior.
+	CellClass * GridCellAt(CellStruct const * cell, int step, bool exact) const;
+
+	// (?) Which ninth of the visible area `cell` lies in (0x578B70): 1 .. 9,
+	// three columns along X - Y and three rows along X + Y, each a third of
+	// 2 * VisibleRect.Width - 1 and 2 * VisibleRect.Height - 1 (one less when
+	// that does not divide by 3); a fourth column or row counts as the
+	// third. Named by behavior.
+	int ScreenNinthOf(CellStruct const * cell) const;
+
+	// (?) The corner cell of ninth `ninth` (1 .. 9) of the visible area
+	// (0x578C50), ScreenNinthOf's inverse: the column (ninth - 1) % 3 and
+	// row (ninth - 1) / 3 times a third of the sides, plus one each when
+	// the side does not divide by 3, turned from the screen's axes into
+	// cells from the visible area's corner. Named by behavior.
+	CellStruct * ScreenNinthCell(CellStruct * result, int ninth) const;
+
+	// (?) The water zone with the most water cells (0x583AD0; 0x5048A0
+	// calls it): every cell of the global map's zone walk (ZoneIteratorNext
+	// after the stores of ZoneIteratorReset) whose Passability is Water (4)
+	// counts in its zone of MovementZone::Water (this map's
+	// GetMovementZoneType, no bridge; -1 is not counted) in a list growing
+	// by 10. `*zone` gets the first zone with the most cells (-1 for none);
+	// the answer is its count (0 for none). Named by behavior.
+	int LargestWaterZone(int * zone) const;
+
+	// (?) The walls given owners (0x5855A0): over this map's cells (its cell
+	// walk, CellIteratorReset in line), every cell with an overlay that is a
+	// Wall gets in WallOwnerIndex the ArrayIndex of the owner of the nearest
+	// building (DistanceFrom3D to the cell, asked of every building first;
+	// the first of equal ones) that is alive, on the map and owned by a
+	// house whose country is a WallOwner; none such leaves the cell as it
+	// was. Named by behavior.
+	void AssignWallOwners();
 };
 
 // Size of the per-cell "surface" array the path finder keeps for the map

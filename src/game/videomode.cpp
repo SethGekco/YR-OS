@@ -9,10 +9,12 @@
 #include "drawing/videomodeset.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
+#include "game/init.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
+#include "movie/movie.h"
 #include "pending/seams_upper.h"
 #include "platform/postmessage.h"
 #include "platform/window.h"
@@ -20,6 +22,7 @@
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
+#include "shell/gamewindow.h"
 #include "sidebar/sidebarclass.h"
 #include "tactical/tacticalclass.h"
 #include "text/stringtable.h"
@@ -28,6 +31,7 @@
 #include "ui/ui.h"
 #include "ui/wwmouseclass.h"
 
+#include <cstdio>
 #include <new>
 
 namespace {
@@ -360,4 +364,91 @@ bool Game::Ask_Try_Mode()
 		UI::EndDialog(dialog); // 0x622720
 	}
 	return answer == 1;
+}
+
+int Game::ChosenModeWidth = 0;          // 0xABCE94
+int Game::ChosenModeHeight = 0;         // 0xABCE98
+int * Game::ModeListModes = nullptr;    // 0xABCF5C
+int Game::ModeListSelection = -1;       // 0x82A284
+int Game::ModeListStartSelection = -1;  // 0x82A288
+bool Game::unknown_82A28C = true;       // 0x82A28C
+
+// gamemd 0x561400 Game::Mode_List_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
+std::intptr_t Game::Mode_List_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return handled;
+	}
+	int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // GetWindowLongA 0x7E1474
+	if (message == 0x111) { // WM_COMMAND
+		unsigned const id = wParam & 0xFFFF;
+		if (id == 0x686) { // cancel
+			::operator delete(ModeListModes); // 0x7C8B3D
+			ModeListModes = nullptr;
+			*answer = 2;
+			return 0;
+		}
+		if (id == 0x5D9) { // the list, whatever the notification
+			ModeListSelection = static_cast<int>(Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x5D9), 0x188, 0, 0)); // GetDlgItem 0x7E14A8; LB_GETCURSEL, SendMessageA 0x7E14A4
+			return 0;
+		}
+		if (id != 1 && id != 0x6CB) {
+			return 0;
+		}
+		if (ModeListStartSelection != ModeListSelection) {
+			CenterWindowIn(dialog, hWnd); // 0x777080; 0xB73550
+			void * const list = Platform::Get_Dialog_Item(dialog, 0x5D9);
+			if (list != nullptr) {
+				std::intptr_t const mode = Platform::Send_Message(list, 0x199, static_cast<std::uintptr_t>(ModeListSelection), 0); // LB_GETITEMDATA
+				ChosenModeWidth = ModeListModes[mode * 2];
+				ChosenModeHeight = ModeListModes[mode * 2 + 1];
+			}
+		}
+		void * const stretch = Platform::Get_Dialog_Item(dialog, 0x674);
+		if (stretch != nullptr) {
+			GameOptionsClass::Instance.StretchMovies = Platform::Send_Message(stretch, 0xF0, 0, 0) == 1; // BM_GETCHECK; 0xA8EB94 (+0x34)
+		}
+		::operator delete(ModeListModes);
+		ModeListModes = nullptr;
+		*answer = 1;
+		return 0;
+	}
+	if (message != 0x497) { // the dialog's start
+		return 0;
+	}
+	void * const list = Platform::Get_Dialog_Item(dialog, 0x5D9);
+	// 640 x 480 (in ECX and EDX) up to 1024 x 768, 4096 x 4096 under the
+	// cheat; 16 bits.
+	ModeListModes = HiResCheat ? Get_Display_Modes(0x280, 0x1E0, 0x1000, 0x1000, 0x10) // 0xA8EB95; 0x4A4900
+							   : Get_Display_Modes(0x280, 0x1E0, 0x400, 0x300, 0x10);
+	int selection = -1;
+	if (ModeListModes != nullptr) {
+		int row = 0;
+		for (int mode = 0; ModeListModes[mode * 2] != 0; ++mode) {
+			int const width = ModeListModes[mode * 2];
+			int const height = ModeListModes[mode * 2 + 1];
+			if (!HiResCheat && width != 0x280 && width != 0x320 && width != 0x400) {
+				continue;
+			}
+			if (width == ChosenModeWidth && height == ChosenModeHeight) {
+				selection = row;
+			}
+			char text[0x40];
+			std::snprintf(text, sizeof text, "%d x %d x 16", width, height); // 0x7C8EF4; 0x82A2C4
+			std::intptr_t const added = Platform::Send_Message(list, 0x4C8, 0, reinterpret_cast<std::intptr_t>(text));
+			Platform::Send_Message(list, 0x19A, static_cast<std::uintptr_t>(added), mode); // LB_SETITEMDATA
+			++row;
+		}
+	}
+	Platform::Send_Message(list, 0x186, static_cast<std::uintptr_t>(selection), 0); // LB_SETCURSEL; the list not checked
+	unknown_82A28C = true;
+	ModeListSelection = selection;
+	ModeListStartSelection = selection;
+	void * const stretch = Platform::Get_Dialog_Item(dialog, 0x674);
+	if (stretch != nullptr) {
+		bool const checked = GameOptionsClass::Instance.StretchMovies && CanStretchBlit; // 0xA8EB94, 0x8A0DEE: both compared with 1
+		Platform::Send_Message(stretch, 0xF1, checked ? 1 : 0, 0); // BM_SETCHECK
+		Platform::Enable_Window(stretch, CanStretchBlit ? 1 : 0);  // EnableWindow 0x7E14A0
+	}
+	return 0;
 }
