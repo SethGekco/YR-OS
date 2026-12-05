@@ -519,3 +519,19 @@ template unsigned short const * VectorClass<unsigned short const *>::GetItem(int
 // the template's body again (tools/vectors.py matched it with 0x40BA50).
 // gamemd 0x40B270 VectorClass<SubzoneConnectionStruct>::Clear()
 template void VectorClass<SubzoneConnectionStruct>::Clear();
+
+// gamemd 0x49FC80 CounterClass::Reserve(int) (?)
+bool CounterClass_Reserve(CounterClass & counter, int index)
+{
+	int count = counter.Capacity; // +0x08
+	if (index < count) {
+		return true;
+	}
+	if (!counter.SetCapacity(index + 10, nullptr)) { // slot 2
+		return false;
+	}
+	for (; count < counter.Capacity; ++count) {
+		counter.Items[count] = 0; // +0x04
+	}
+	return true;
+}

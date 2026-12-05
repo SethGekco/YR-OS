@@ -162,3 +162,14 @@ void CRCEngine::operator()(char const * string)
 		(*this)(string, length);
 	}
 }
+
+// gamemd 0x4A1FF0 Crc32_String(char const *, unsigned) (?)
+unsigned Crc32_String(char const * string, unsigned crc)
+{
+	Table const & table = The_Table(); // 0x81F7B4
+	unsigned c = ~crc;
+	for (unsigned char const * p = reinterpret_cast<unsigned char const *>(string); *p != 0; ++p) {
+		c = (c >> 8) ^ table.Entry[(c & 0xFF) ^ *p];
+	}
+	return ~c;
+}

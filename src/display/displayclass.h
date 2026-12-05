@@ -342,6 +342,13 @@ public:
 	// 0x6DAD60, calls it; ConvertAction has it in line).
 	static void ColorMouseForPath(int pathIndex);
 
+	// (?) ConvertAction's planning step on its own: over a planning
+	// waypoint of the player (HouseClass::GetPlanningWaypointAt on
+	// CurrentPlayer) the moves (1, 2) become 0x2D, the attacks (5, 6) 0x31
+	// and 3, 9 and 0xB 0x32; any other action, or no waypoint there, as it
+	// was. ECX is not read. No caller in the executable. Named by behavior.
+	static int PlanningAction(int action, CellStruct const * cell);
+
 	// Slot 48 (+0xC0; YRpp LeftMouseButtonUp): the left button went up
 	// over `cell` (at `coords`, not read) holding `object`, the selection
 	// to take `action`. An object the player cannot see (slot 26 answers 5)
@@ -877,3 +884,8 @@ public:
 	// The map object is not read.
 	bool ScrollMap(int direction, int * distance, bool really);
 };
+
+// (?) A window procedure that leaves every message to Windows
+// (DefWindowProcA), its answer. A __stdcall laid out among DisplayClass's
+// code; no caller in the executable. Named by behavior.
+long Default_Window_Proc(void * window, unsigned message, unsigned long wParam, long lParam);

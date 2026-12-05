@@ -171,6 +171,45 @@ public:
 	// otherwise the motion aborted and EnterIdleMode's answer. 0x4B4890.
 	bool Give_Up_Move();
 
+	// (?) 0x4AF9B0: the slope matrix alone (Sloped_Draw_Matrix's): the
+	// identity; while tipping (a SlopeRate, Slope_Progress under 1 or a
+	// NaN) the blend from PreviousRamp to CurrentRamp (0x755A40); else, for
+	// a CurrentRamp other than 0, its ramp matrix (0x7559B0). No caller in
+	// the executable. Named by behavior.
+	Matrix3D Slope_Matrix() const;
+
+	// (?) 0x4AFAA0: how far the body has tipped onto its new slope: 1 with
+	// no SlopeRate, else (rate - frames left on SlopeTimer) / rate. No
+	// caller in the executable. Named by behavior.
+	double Slope_Progress() const;
+
+	// (?) 0x4AFB00: a `ramp` other than CurrentRamp becomes it, the old
+	// one PreviousRamp, and the tipping starts over three frames
+	// (SlopeTimer from now with 3 left, SlopeRate 3; the timer's clock word
+	// gets an uninitialized stack word in the original, left alone here).
+	// Nothing for the same ramp. No caller in the executable. Named by
+	// behavior.
+	void Start_Slope(int ramp);
+
+	// (?) 0x4AFED0: fully tipped (Slope_Progress exactly 1) and upright
+	// (each of the techno's angles under 0.005 radians either way, a NaN
+	// counted as under). No caller in the executable. Named by behavior.
+	bool Is_Upright() const;
+
+	// (?) 0x4B0DA0: HeadToCoord cleared (the zero coordinate, IsDriving
+	// false) when it was set; whether it was. No caller in the executable.
+	// Named by behavior.
+	bool Clear_Head_To();
+
+	// (?) 0x4B0DF0: HeadToCoord cleared as Clear_Head_To does; then a
+	// `coord` other than zero becomes it (IsDriving true). When the cell
+	// there gives its crate to the object (CellClass::CollectCrate) and the
+	// object is out of limbo, the track there is marked down
+	// (Mark_Track_Occupation) and the answer is true; otherwise a live
+	// object (+0x90) has HeadToCoord cleared again. False but for that
+	// mark. No caller in the executable. Named by behavior.
+	bool Set_Head_To(CoordStruct const & coord);
+
 	// YRpp's names (its Destination is MovingDestination here, the name of
 	// slot 5; its RateTimer SlopeTimer is the timer and the rate).
 	int CurrentRamp = 0;                    // +0x1C

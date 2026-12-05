@@ -616,3 +616,46 @@ void InitCommonDialogStuff()
 	TooltipBackgroundColor = 0x221B0B; // 0xAC48B0
 	UnusedDarkAccentColor = 0x443716;  // 0xAC1B90
 }
+
+// gamemd 0x610570 OwnerDraw::ReleaseChildWindowProc(HWND, LPARAM) (?)
+int OwnerDraw::ReleaseChildWindowProc(void * window, std::intptr_t)
+{
+	std::uintptr_t removedProcedure = 0; // [esp+0x08]
+	DialogProcs.Remove(window, &removedProcedure); // 0x6249A0 (0xAC1B48)
+	{
+		// The element's constructor and destructor inline (the edit
+		// text's through 0x624480 with 1).
+		OwnerDrawDialogElement removed;
+		Dialogs.Remove(window, &removed); // 0x624CA0
+	}
+	// Inline: the load test, the walk and Shrink_Window_Procs (0x625780).
+	SubclassProcs.Remove(window, &removedProcedure); // (0xAC18C0)
+	std::intptr_t const info = Platform::Get_Window_Long(window, -21); // 0x7E1474; GWL_USERDATA
+	if (info != 0) {
+		::operator delete(reinterpret_cast<void *>(info)); // 0x7C8B3D
+	}
+	Platform::Set_Window_Long(window, -21, 0); // 0x7E1470
+	SessionIpb::UnregisterHwnd(window); // 0x53E420
+	return 1;
+}
+
+// gamemd 0x610360 OwnerDraw::ReleaseWindow(HWND) (?)
+int OwnerDraw::ReleaseWindow(void * dialog)
+{
+	Platform::Enum_Child_Windows(dialog, &ReleaseChildWindowProc, 0); // 0x7E14E4; 0x610570
+	std::uintptr_t removedProcedure = 0; // [esp+0x10]
+	DialogProcs.Remove(dialog, &removedProcedure); // 0x6249A0 (0xAC1B48)
+	{
+		OwnerDrawDialogElement removed; // the constructor and destructor inline (0x623460, 0x7B6760)
+		Dialogs.Remove(dialog, &removed); // 0x624CA0
+	}
+	SubclassProcs.Remove(dialog, &removedProcedure); // inline (0xAC18C0; Shrink_Window_Procs 0x625780)
+	std::intptr_t const info = Platform::Get_Window_Long(dialog, -21); // GWL_USERDATA
+	if (info != 0) {
+		::operator delete(reinterpret_cast<void *>(info));
+	}
+	Platform::Set_Window_Long(dialog, -21, 0);
+	SessionIpb::UnregisterHwnd(dialog); // 0x53E420
+	return 1;
+}
+

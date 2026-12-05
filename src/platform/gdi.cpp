@@ -54,3 +54,16 @@ int Delete_Object(void * object)
 }
 
 } // namespace Platform
+
+namespace Platform {
+
+void * (*CreateDIBSectionHandler)(void * dc, void const * info, unsigned usage, void ** bits, void * section,
+	unsigned offset) = nullptr;
+
+void * Create_DIB_Section(void * dc, void const * info, unsigned usage, void ** bits, void * section, unsigned offset)
+{
+	return CreateDIBSectionHandler != nullptr ? CreateDIBSectionHandler(dc, info, usage, bits, section, offset)
+	                                          : nullptr;
+}
+
+} // namespace Platform

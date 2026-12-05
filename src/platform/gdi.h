@@ -40,3 +40,14 @@ int Delete_Object(void * object);
 extern int (*DeleteObjectHandler)(void * object);
 
 } // namespace Platform
+
+namespace Platform {
+
+// CreateDIBSection (0x7E1058): a device-independent bitmap on `dc` as
+// `info` (a BITMAPINFO) describes it, the address of its pixels into
+// `*bits`; null when none is made.
+void * Create_DIB_Section(void * dc, void const * info, unsigned usage, void ** bits, void * section, unsigned offset);
+extern void * (*CreateDIBSectionHandler)(void * dc, void const * info, unsigned usage, void ** bits, void * section,
+	unsigned offset);
+
+} // namespace Platform

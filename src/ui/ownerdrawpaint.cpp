@@ -6,9 +6,15 @@
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/wstring.h"
+#include "runtime/crtrand.h"
+#include "platform/wprintf.h"
+#include "text/stringtable.h"
+#include "ui/pcx.h"
 
+#include <cstdarg>
 #include <cstddef>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <new>
 
@@ -23,6 +29,7 @@ unsigned DefaultBorderColor = 0;    // 0xAC4624
 unsigned BevelLightColor = 0;       // 0xAC1B98
 unsigned BevelShadowColor = 0;      // 0xAC1B94
 TooltipBlitStateStruct TooltipBlitState = {}; // 0xAC1CB8
+int TooltipShownTime = 0;                     // 0xAC48D8
 ConvertClass * CloseButtonConvert = nullptr;  // 0xB0FB78
 ConvertClass * SideButtonConvert = nullptr;   // 0xB0FBE8
 ConvertClass * YuriFlagConvert = nullptr;     // 0xB0FC08
@@ -701,3 +708,233 @@ void OwnerDraw::DrawBlendedBevel(Surface * surface, RectangleStruct const * rect
 		DrawBlendedLine(surface, &start, &end, dark, rightAlpha);
 	}
 }
+
+// gamemd 0x6107E0 OwnerDraw::TooltipBlitStateStruct::Init() (?)
+OwnerDraw::TooltipBlitStateStruct * OwnerDraw::TooltipBlitStateStruct::Init()
+{
+	Rect = RectangleStruct{0, 0, 0, 0}; // +0x00 .. +0x0C
+	BackingSurface = nullptr;          // +0x10
+	Text[0] = 0;                       // +0x14, one character
+	Active = 0;                        // +0x114
+	BackgroundRestored = 0;            // +0x118
+	OwnerHwnd = nullptr;               // +0x11C
+	return this;
+}
+
+// gamemd 0x610BF0 OwnerDraw::HideTooltip() (?)
+bool OwnerDraw::HideTooltip()
+{
+	TooltipBlitStateStruct & state = TooltipBlitState;
+	if (state.Active == 0) { // 0xAC1DCC
+		return false;
+	}
+	if (state.BackgroundRestored != 1) { // 0xAC1DD0
+		if (state.BackingSurface == nullptr) { // 0xAC1CC8
+			state.BackingSurface = nullptr;
+			state.Active = 0;
+			state.BackgroundRestored = 0;
+			return true;
+		}
+		RectangleStruct const to = state.Rect;
+		RectangleStruct const from{0, 0, state.Rect.Width, state.Rect.Height};
+		DSurface::Primary->CopyFromPart(&to, state.BackingSurface, &from, false, true); // slot 2; 0x887308
+		state.BackgroundRestored = 1;
+	}
+	if (state.BackingSurface != nullptr) {
+		delete state.BackingSurface; // slot 0 with 1
+	}
+	state.BackingSurface = nullptr;
+	state.Active = 0;
+	state.BackgroundRestored = 0;
+	return true;
+}
+
+namespace {
+
+// swprintf (0x7CA564) into the tooltip's text: unbounded in the
+// executable (see FIX TooltipTextBound: cut at 127 characters).
+void FormatTooltipText(WideChar * out, WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(out, Fixes::Enabled ? std::size_t{0x80} : static_cast<std::size_t>(-1) / 2, format, args);
+	va_end(args);
+}
+
+} // namespace
+
+// gamemd 0x610810 OwnerDraw::ShowTooltip(RectangleStruct const *, WideChar const *, HWND) (?)
+void OwnerDraw::ShowTooltip(RectangleStruct const * rect, WideChar const * text, void * owner)
+{
+	TooltipBlitStateStruct & state = TooltipBlitState;
+	HideTooltip(); // inline
+	TooltipShownTime = static_cast<int>(std::time(nullptr)); // 0x7CA67F, 32 bits in the executable
+	// The label's text is the format, given no arguments (quirk kept: a
+	// '%' in it reads what the stack holds; the shim reads nothing for
+	// it).
+	WideChar const * const label = StringTable::LoadString("GUI:ToolTip", nullptr, "D:\\ra2mdpost\\ownrdraw.cpp", 0x1D21); // 0x734E60; 0x835868, 0x833730
+	// FIX TooltipTextBound: the executable swprintf's the label and
+	// wcscpy's `text` into the 128-character text unbounded (a longer one
+	// runs over Active and what follows); this cuts both at 127
+	// characters.
+	FormatTooltipText(state.Text, label); // 0x7CA564; 0xAC1CCC
+	if (text != nullptr) {
+		// wcscpy (0x7CA489).
+		std::size_t i = 0;
+		for (; text[i] != 0; ++i) {
+			if constexpr (Fixes::Enabled) {
+				if (i == 0x7F) {
+					break;
+				}
+			}
+			state.Text[i] = text[i];
+		}
+		state.Text[i] = 0;
+	}
+	state.Rect = *rect; // 0xAC1CB8 .. 0xAC1CC4
+	state.Active = 1;
+	state.OwnerHwnd = owner; // 0xAC1DD4
+	DrawTooltip(true); // 0x610950
+}
+
+// gamemd 0x620810 OwnerDraw::ColorRefToPixel(COLORREF) (?)
+unsigned OwnerDraw::ColorRefToPixel(unsigned colorRef)
+{
+	if (colorRef == 0xFFFFFFFFu) {
+		return 0xFFFFFFFFu;
+	}
+	return PixelOf(colorRef);
+}
+
+// gamemd 0x620870 OwnerDraw::PixelToColorRef(unsigned short) (?)
+unsigned OwnerDraw::PixelToColorRef(unsigned short pixel)
+{
+	// shr on the 16-bit word by the low byte of the left shift (the count
+	// modulo 32: 16 or more leaves 0), shl on its low byte by the right
+	// shift (modulo 32: 8 or more leaves 0).
+	auto const channel = [pixel](int leftShift, int rightShift) {
+		unsigned const down = (static_cast<unsigned>(pixel) >> (leftShift & 31)) & 0xFFu;
+		return (down << (rightShift & 31)) & 0xFFu;
+	};
+	unsigned const red = channel(Drawing::RedShiftLeft, Drawing::RedShiftRight);
+	unsigned const green = channel(Drawing::GreenShiftLeft, Drawing::GreenShiftRight);
+	unsigned const blue = channel(Drawing::BlueShiftLeft, Drawing::BlueShiftRight);
+	return 0x02000000u | (blue << 16) | (green << 8) | red; // or ah, 2
+}
+
+namespace {
+
+// RGB(red, green, blue) packed with the Drawing shifts (sar, then shl;
+// the counts modulo 32), as DrawGreenFrame computes its four colours.
+unsigned PackShifted(int red, int green, int blue)
+{
+	return ((static_cast<unsigned>(blue >> (Drawing::BlueShiftRight & 31))) << (Drawing::BlueShiftLeft & 31))
+		| ((static_cast<unsigned>(green >> (Drawing::GreenShiftRight & 31))) << (Drawing::GreenShiftLeft & 31))
+		| ((static_cast<unsigned>(red >> (Drawing::RedShiftRight & 31))) << (Drawing::RedShiftLeft & 31));
+}
+
+} // namespace
+
+// gamemd 0x620CD0 OwnerDraw::DrawGreenFrame(Surface *, RectangleStruct const *, int) (?)
+void OwnerDraw::DrawGreenFrame(Surface * surface, RectangleStruct const * rect, int thickness)
+{
+	unsigned const top = PackShifted(0x27, 0xF8, 0x74);    // ebx
+	unsigned const bottom = PackShifted(0x13, 0x7B, 0x39); // ebp
+	unsigned const left = PackShifted(0x1E, 0xBA, 0x57);   // [esp+0x20]
+	unsigned const right = PackShifted(0x18, 0x99, 0x47);  // [esp+0x24]
+	int x = rect->X + (-1 - thickness);
+	int const y = rect->Y + (-1 - thickness);
+	int const width = rect->Width + thickness * 2 + 2;
+	int const height = rect->Height + thickness * 2 + 2;
+	if (thickness <= 0) {
+		return;
+	}
+	int rightX = width + x - 1;  // [esp+0x14]
+	int bottomY = height + y - 1; // [esp+0x10]
+	int const rise = y - x;       // [esp+0x1C]
+	for (int i = 0; i < thickness; ++i) {
+		int const topY = rise + x;
+		Point2D start{x, topY};
+		Point2D end{rightX - 1, topY};
+		surface->DrawLine(&start, &end, top); // slot 12
+		start = Point2D{x, bottomY};
+		end = Point2D{rightX, bottomY};
+		surface->DrawLine(&start, &end, bottom);
+		start = Point2D{x, y + i + 1};
+		end = Point2D{x, bottomY};
+		surface->DrawLine(&start, &end, left);
+		start = Point2D{rightX, topY};
+		end = Point2D{rightX, bottomY - 1};
+		surface->DrawLine(&start, &end, right);
+		++x;
+		--bottomY;
+		--rightX;
+	}
+}
+
+// gamemd 0x621D30 OwnerDraw::DrawBitsBorder(RectangleStruct const *, Surface *) (?)
+void OwnerDraw::DrawBitsBorder(RectangleStruct const * rect, Surface * surface)
+{
+	BytePalette palette; // [esp+0x18]; filled by GetSurface (no constructor in the executable)
+	BSurface * const image = PCX::Instance.GetSurface("bits_i.pcx", &palette); // 0x6BA140; 0x8363FC
+	BSurface * const alpha = PCX::Instance.GetSurface("bits_a.pcx", nullptr);  // 0x8363F0
+	PCX::Warm_Palette(palette); // 0x6B93E0
+	RectangleStruct tile = *rect; // [esp+0x10]
+	int pairs = 0;
+	for (int offset = 0; offset < rect->Width; offset += 10) { // the width read each round
+		int column = CRT_rand() % 8; // 0x7CB4AA; and 0x80000007 with the sign fix
+		tile.X = rect->X + offset;
+		tile.Y = rect->Y + 1;
+		tile.Width = 10;
+		tile.Height = 12;
+		PCX::Instance.BlitMasked(&tile, surface, image, alpha, &palette, 0, column * 10, 0); // 0x6BA690
+		column = CRT_rand() % 8;
+		tile.X = rect->X + offset;
+		tile.Width = 10;
+		tile.Height = 12;
+		tile.Y = rect->Y + rect->Height - 0x10;
+		PCX::Instance.BlitMasked(&tile, surface, image, alpha, &palette, 0, column * 10, 0);
+		++pairs;
+		if (pairs % 6 == 0) {
+			offset += 10;
+		}
+	}
+}
+
+// gamemd 0x623420 OwnerDrawDialogElement::AddListNode(int) (?)
+void OwnerDrawDialogElement::AddListNode(int length)
+{
+	// One block: the header (0x10 bytes in the executable, its native
+	// size here), then length * 2 + 2 bytes (length * 2 + 0x12 in all
+	// there).
+	auto * const block = static_cast<unsigned char *>(
+		::operator new(sizeof(ListNode) + static_cast<std::size_t>(length) * 2 + 2, std::nothrow)); // 0x7C8E17
+	if (block == nullptr) {
+		return;
+	}
+	ListNode * const node = reinterpret_cast<ListNode *>(block);
+	node->Text = reinterpret_cast<WideChar *>(block + sizeof(ListNode));
+	node->Next = List; // +0x34
+	node->Value = 0;
+	List = node;
+}
+
+// gamemd 0x6235B0 OwnerDrawDialogElement::SetTextFromAnsi(char const *) (?)
+void OwnerDrawDialogElement::SetTextFromAnsi(char const * text)
+{
+	if (TextBuffer != nullptr) { // +0x28
+		::operator delete(TextBuffer); // 0x7C8B3D
+		TextBuffer = nullptr;
+	}
+	if (text != nullptr && text[0] != 0) {
+		std::size_t const length = std::strlen(text);
+		auto * const copy = static_cast<WideChar *>(::operator new(length * 2 + 2)); // 0x7C8E17
+		TextBuffer = copy;
+		// swprintf(L"%hs") (0x7CA564; 0x835874). Modelling: each byte
+		// widened as the runtime's mbtowc does in its single-byte locale.
+		for (std::size_t i = 0; i <= length; ++i) {
+			copy[i] = static_cast<WideChar>(static_cast<unsigned char>(text[i]));
+		}
+	}
+}
+

@@ -19,6 +19,11 @@ struct TickStopwatch
 	// plus the system timer's ticks since `Started` while it runs.
 	int Value() const;
 
+	// (?) Instance's reading with no object in hand (0x48C600, laid out
+	// among ConnectionClass's code): Value's steps on Instance's words. No
+	// caller in the executable. Named by behavior.
+	static int InstanceValue();
+
 	static TickStopwatch Instance; // 0x887338
 };
 

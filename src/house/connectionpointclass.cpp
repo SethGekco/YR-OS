@@ -148,7 +148,9 @@ long ConnectionPointClass::EnumConnections(IEnumConnections ** out)
 	return result;
 }
 
-// EnumConnections's constructor, in line there (0x4A0760).
+// EnumConnections's constructor, in line there (0x4A0760); the same steps
+// stand alone at 0x4A02B0 (no caller).
+// gamemd 0x4A02B0 EnumConnectionsClass::EnumConnectionsClass(DynamicVectorClass<ConnectionData> const &)
 EnumConnectionsClass::EnumConnectionsClass(DynamicVectorClass<ConnectionData> const & sinks)
 	: Sinks(sinks) // VectorClass::Clear (0x4A10A0) on the empty vector first, then the copy
 	, Index(0)     // +0x1C
@@ -159,7 +161,9 @@ EnumConnectionsClass::EnumConnectionsClass(DynamicVectorClass<ConnectionData> co
 	}
 }
 
-// Clone's constructor, in line there (0x4A0190).
+// Clone's constructor, in line there (0x4A0190); the same steps stand
+// alone at 0x4A0380 (no caller).
+// gamemd 0x4A0380 EnumConnectionsClass::EnumConnectionsClass(EnumConnectionsClass const &)
 EnumConnectionsClass::EnumConnectionsClass(EnumConnectionsClass const & other)
 	: Sinks(other.Sinks)
 	, Index(other.Index)

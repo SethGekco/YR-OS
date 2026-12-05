@@ -199,3 +199,9 @@ struct CDDriveList
 
 	int Drives[26]; // +0x00
 };
+
+// (?) A box with no owner (MessageBoxA) saying "Please insert disk %d"
+// with `disk`, captioned "Hey!", with OK and Cancel (1); true when OK.
+// No caller in the executable (laid out after CD::IsAvailable). Named by
+// behavior.
+bool Insert_Disk_Box(int disk);

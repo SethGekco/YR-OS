@@ -415,6 +415,20 @@ public:
 	// Named by behavior.
 	static void ReferenceLightConvert(LightConvertClass * convert);
 
+	// (?) One use less counted on `convert` (RefCount), only during a game
+	// (Game::IsActive); ECX is not read. No caller in the executable.
+	// Named by behavior.
+	static void DereferenceLightConvert(LightConvertClass * convert);
+
+	// (?) The objects standing here (FirstObject's chain; the first ten
+	// gathered first, the rest not visited) each put on the ground (slot
+	// 115, height 0); a unit's or an aircraft's locomotor (+0x674) is then
+	// handed the cell's ramp (SlopeIndex, ILocomotion slot 31,
+	// Force_New_Slope). A missing locomotor raises E_POINTER (0x7DC720);
+	// FIX CellReslopeNoLocomotor skips that object. No caller in the
+	// executable. Named by behavior.
+	void ReslopeObjects();
+
 	// (?) The cell's picture on the screen: 60 wide, with its left edge 30
 	// left of the cell centre's client position, its top at that
 	// position's Y plus the view's top (DSurface::ViewBounds.Y) less 15

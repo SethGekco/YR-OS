@@ -331,10 +331,9 @@ int Collect_Display_Mode(Platform::DDSurfaceDesc * desc, void * context)
 	return 1;
 }
 
-namespace {
-
-// The order of the display modes (0x4A48C0, a __cdecl qsort comparison
-// not in the ledger): by width, then by height, ascending.
+// The order of the display modes (0x4A48C0, a __cdecl qsort comparison):
+// by width, then by height, ascending.
+// gamemd 0x4A48C0 Compare_Display_Modes(void const *, void const *) (?)
 int Compare_Display_Modes(void const * left, void const * right)
 {
 	int const * const a = static_cast<int const *>(left);
@@ -350,8 +349,6 @@ int Compare_Display_Modes(void const * left, void const * right)
 	}
 	return b[1] < a[1] ? 1 : 0;
 }
-
-} // namespace
 
 // gamemd 0x4A4900 Get_Display_Modes(int, int, int, int, int) (?)
 int * Get_Display_Modes(int minWidth, int minHeight, int maxWidth, int maxHeight, int bits)
@@ -389,4 +386,46 @@ int * Get_Display_Modes(int minWidth, int minHeight, int maxWidth, int maxHeight
 	}
 	CRT_qsort(sizes, static_cast<std::size_t>(found), 8, &Compare_Display_Modes); // 0x7C8B48; 0x4A48C0
 	return sizes;
+}
+
+bool CanVblankSync = true; // 0x81FC6C
+
+// gamemd 0x4A45C0 Get_Free_Video_Memory()
+unsigned Get_Free_Video_Memory()
+{
+	if (Platform::DirectDraw == nullptr) { // 0x8A0094
+		return 0;
+	}
+	Platform::DDCaps caps{};
+	caps.Size = 0x13C;
+	if (Platform::DirectDraw->GetCaps(&caps, nullptr) != Platform::DD_OK) { // +0x2C
+		return 0;
+	}
+	// "In Get_Free_Video_Memory. About to return %d bytes" (0x81FE6C) into
+	// a 268-byte stack buffer (sprintf, 0x7C8EF4), not used.
+	return caps.VidMemFree; // +0x40
+}
+
+// gamemd 0x4A4700 Wait_Vert_Blank() (?)
+void Wait_Vert_Blank()
+{
+	if (!CanVblankSync) { // 0x81FC6C
+		return;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX WaitVertBlankNoDirectDraw: the executable asks the DirectDraw
+		// object (0x8A0094) unchecked, a fault before one is made; this
+		// does nothing then.
+		if (Platform::DirectDraw == nullptr) {
+			return;
+		}
+	}
+	int const result = Platform::DirectDraw->WaitForVerticalBlank(1, nullptr); // +0x58
+	if (result == static_cast<int>(0x80004001u)) { // E_NOTIMPL (DDERR_UNSUPPORTED)
+		CanVblankSync = false;
+		return;
+	}
+	if (result != Platform::DD_OK) {
+		Report_DirectDraw_Error(result); // the handler (0x8A00B0) or the box, in line
+	}
 }

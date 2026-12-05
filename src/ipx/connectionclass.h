@@ -116,4 +116,10 @@ public:
 	int NumSendAck = 0;                 // +0x40
 	unsigned LastSeqID = 0;             // +0x44  (?) the last PACKET_DATA_ACK in sequence; -1 for none
 	unsigned LastReadID = 0;            // +0x48  (?) the last PACKET_DATA_ACK read; -1 for none
+
+public:
+	// (?) The name of packet command `command`: "ADATA", "NDATA" or "ACK"
+	// (the table at 0x81D27C) for 0 to 2, null for any other. A __fastcall
+	// (the command in ECX). No caller in the executable. Named by behavior.
+	static char const * Command_Name(int command);
 };

@@ -17,7 +17,9 @@ struct BytePalette
 	// (?) Every entry `color`. Named by behavior.
 	explicit BytePalette(ColorStruct const & color);
 
-	BytePalette(BytePalette const & other) = default;
+	// The 256 entries zeroed (the colours' constructors), then the 0x300
+	// bytes of `other` copied over them.
+	BytePalette(BytePalette const & other);
 
 	// The 0x300 bytes of `other`; nothing when it is this palette.
 	BytePalette & operator=(BytePalette const & other);
@@ -26,6 +28,19 @@ struct BytePalette
 	// same number in `toward` (AdjustColor, 0x6612C0, on each). Named by
 	// behavior.
 	void Adjust(int ratio, BytePalette const & toward);
+	// Whether the 0x300 bytes are those of `other` (compared four at a
+	// time); true at once for the palette itself.
+	bool operator==(BytePalette const & other) const;
+	// (?) Every entry moved ratio/256 of the way toward black (AdjustColor
+	// toward the colour at 0xA83CD9). Named by behavior.
+	void Adjust(int ratio);
+	// (?) The entries whose byte in `which` (256 bytes) is not 0 moved
+	// ratio/256 of the way toward black. Named by behavior.
+	void Adjust(int ratio, unsigned char const * which);
+	// (?) The entries whose byte in `which` is not 0 moved ratio/256 of the
+	// way toward the entry of the same number in `toward`. Named by
+	// behavior.
+	void Adjust(int ratio, BytePalette const & toward, unsigned char const * which);
 
 	ColorStruct & operator[](int index) { return Entries[index]; }
 	ColorStruct const & operator[](int index) const { return Entries[index]; }

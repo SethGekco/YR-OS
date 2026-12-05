@@ -51,3 +51,9 @@ private:
 // Runs `count` bytes through the CRC-32 table, taking and returning the
 // finished form (inverted) of the running value.
 unsigned Crc32_Words(unsigned crc, unsigned char const * bytes, int count);
+
+// (?) A C string's bytes (without the terminator) run one at a time
+// through the CRC-32 table, taking and returning the finished form of the
+// running value. A __fastcall (the string in ECX, the value in EDX). No
+// caller in the executable. Named by behavior.
+unsigned Crc32_String(char const * string, unsigned crc);

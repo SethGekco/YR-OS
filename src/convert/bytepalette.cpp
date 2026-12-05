@@ -1,6 +1,9 @@
 #include "convert/bytepalette.h"
 
 #include "color/colorstruct.h"
+#include "game/initialvalues.h"
+
+#include <cstring>
 
 namespace FileSystem {
 
@@ -34,6 +37,26 @@ BytePalette::BytePalette(ColorStruct const & color)
 	}
 }
 
+// gamemd 0x626070 BytePalette::BytePalette(BytePalette const &)
+BytePalette::BytePalette(BytePalette const & other)
+{
+	// The entries zeroed first (the default member initializer), then the
+	// 0x300 bytes copied (rep movsd, 0xC0 words).
+	for (int i = 0; i < 256; ++i) {
+		Entries[i] = other.Entries[i];
+	}
+}
+
+// gamemd 0x6260A0 BytePalette::operator==(BytePalette const &) const
+bool BytePalette::operator==(BytePalette const & other) const
+{
+	if (this == &other) {
+		return true;
+	}
+	// 0xC0 words compared; the bytes alike exactly when the words are.
+	return std::memcmp(Entries, other.Entries, sizeof(Entries)) == 0;
+}
+
 // gamemd 0x6260D0 BytePalette::operator=(BytePalette const &)
 BytePalette & BytePalette::operator=(BytePalette const & other)
 {
@@ -52,3 +75,45 @@ void BytePalette::Adjust(int ratio, BytePalette const & toward)
 		AdjustColor(Entries[i], ratio, toward.Entries[i]);
 	}
 }
+
+namespace {
+
+// The colour at 0xA83CD9 (black: its initializer 0x4E8120 leaves it 0, 0,
+// 0).
+ColorStruct Black()
+{
+	return ColorStruct{InitialValues::g_a83cd9, InitialValues::g_a83cda, InitialValues::g_a83cdb};
+}
+
+} // namespace
+
+// gamemd 0x6260F0 BytePalette::Adjust(int) (?)
+void BytePalette::Adjust(int ratio)
+{
+	ColorStruct const black = Black();
+	for (int i = 0; i < 256; ++i) {
+		AdjustColor(Entries[i], ratio, black); // 0x6612C0
+	}
+}
+
+// gamemd 0x626170 BytePalette::Adjust(int, unsigned char const *) (?)
+void BytePalette::Adjust(int ratio, unsigned char const * which)
+{
+	ColorStruct const black = Black();
+	for (int i = 0; i < 256; ++i) {
+		if (which[i] != 0) {
+			AdjustColor(Entries[i], ratio, black); // 0x6612C0
+		}
+	}
+}
+
+// gamemd 0x6261B0 BytePalette::Adjust(int, BytePalette const &, unsigned char const *) (?)
+void BytePalette::Adjust(int ratio, BytePalette const & toward, unsigned char const * which)
+{
+	for (int i = 0; i < 256; ++i) {
+		if (which[i] != 0) {
+			AdjustColor(Entries[i], ratio, toward.Entries[i % 256]); // and 0x800000FF with the sign fix
+		}
+	}
+}
+

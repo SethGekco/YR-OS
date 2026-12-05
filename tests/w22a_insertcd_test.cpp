@@ -5,6 +5,7 @@
 // whose main loop is already running (Game::InMainLoop). Expected values
 // by hand from the disassembly.
 // VERIFIES 0x623CD0
+// VERIFIES 0x623DA0
 #include "w24u_b_standins.h"
 #include "w22a_cddialog.h"
 

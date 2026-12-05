@@ -2605,7 +2605,7 @@ inline constexpr unsigned char g_a83cd4 = 0x7f; // gamemd 0x4e8140
 inline constexpr unsigned char g_a83cd5 = 0x7f; // gamemd 0x4e8140
 // 0xa83cd6
 inline constexpr unsigned char g_a83cd6 = 0x7f; // gamemd 0x4e8140
-// 0xa83cd9: also declared in src/planning/planningaccessors.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.h, src/tactical/tacticaldraw.cpp, src/ui/loadprogressmanager.cpp, src/ui/loadprogressmanager.h
+// 0xa83cd9: also declared in src/convert/bytepalette.cpp, src/convert/bytepalette.h, src/planning/planningaccessors.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.h, src/tactical/tacticaldraw.cpp, src/ui/loadprogressmanager.cpp, src/ui/loadprogressmanager.h
 inline constexpr bool g_a83cd9 = false; // gamemd 0x4e8120
 // 0xa83cda
 inline constexpr bool g_a83cda = false; // gamemd 0x4e8120
@@ -5011,9 +5011,9 @@ inline constexpr int OwnerDraw_TooltipBlitState = 0; // gamemd 0x6107a0
 inline constexpr int g_ac1cbc = 0; // gamemd 0x6107a0
 // 0xac1cc0
 inline constexpr int g_ac1cc0 = 0; // gamemd 0x6107a0
-// 0xac1cc4
+// 0xac1cc4: also declared in src/ui/ownerdrawpaint.cpp
 inline constexpr int g_ac1cc4 = 0; // gamemd 0x6107a0
-// 0xac1cc8
+// 0xac1cc8: also declared in src/ui/ownerdrawpaint.cpp
 inline constexpr int g_ac1cc8 = 0; // gamemd 0x6107a0
 // 0xac1ccc: also declared in src/ui/ownerdrawpaint.cpp
 inline constexpr short g_ac1ccc = 0; // gamemd 0x6107a0
@@ -5021,7 +5021,7 @@ inline constexpr short g_ac1ccc = 0; // gamemd 0x6107a0
 inline constexpr int g_ac1dcc = 0; // gamemd 0x6107a0
 // 0xac1dd0: also declared in src/ui/ownerdrawpaint.cpp
 inline constexpr int g_ac1dd0 = 0; // gamemd 0x6107a0
-// 0xac1dd4: also declared in src/ui/ownerdrawdefault.cpp
+// 0xac1dd4: also declared in src/ui/ownerdrawdefault.cpp, src/ui/ownerdrawpaint.cpp
 inline constexpr int g_ac1dd4 = 0; // gamemd 0x6107a0
 // 0xac1df8
 inline constexpr int g_ac1df8 = 0; // gamemd 0x6004f0

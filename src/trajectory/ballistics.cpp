@@ -115,3 +115,26 @@ bool Ballistics::FindDirection(bool high, int speed, int distance, int height, d
 	direction->Padding = static_cast<unsigned short>(static_cast<unsigned>(height) >> 16);
 	return true;
 }
+
+// gamemd 0x48AB20 Ballistics::FindDirection(int, int, int, double, DirStruct *) (?)
+bool Ballistics::FindDirection(int speed, int distance, int height, double gravity, DirStruct * direction)
+{
+	// The angle is written over the gravity argument's slot.
+	double angle = 0.0;
+	if (!FindAngle(false, speed, distance, height, gravity, &angle)) { // 0x48A9D0
+		return false;
+	}
+	// fcom against 0.0 (0x7E2800): C0 for below or unordered.
+	if (!(angle >= 0.0)) {
+		angle = FPU::Chop_Add(angle, 0x1.921fb54442d18p+2); // 2 pi, 0x7E3CC0
+	}
+	// pi / 2 (0x7E2820) and -65536 / (2 pi) (0x7E2818).
+	double const quarterTurn = 0x1.921fb54442d18p+0;
+	double const unitsPerRadian = -0x1.45f07af68ecefp+13;
+	int const raw = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(angle, quarterTurn), unitsPerRadian)); // 0x7C5F00
+	// The word goes over the low half of `height`'s stack slot and the
+	// whole slot is stored.
+	direction->Raw = static_cast<unsigned short>(raw);
+	direction->Padding = static_cast<unsigned short>(static_cast<unsigned>(height) >> 16);
+	return true;
+}

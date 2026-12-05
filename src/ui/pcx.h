@@ -137,6 +137,14 @@ public:
 	// written past it (see FIX PCXBlitBound).
 	bool BlitToSurface(RectangleStruct const * rect, Surface * dest, Surface * source, unsigned short key);
 
+	// (?) A part of `image` drawn at `rect` on `dest` through the mask
+	// `alpha` with `palette` (0x6BA690, a thiscall on PCX::Instance with
+	// eight stack arguments; its one caller, DrawBitsBorder, gives 0, the
+	// part's left column and 0 last). Not converted: a seam (wave 26).
+	// Named by behavior.
+	int BlitMasked(RectangleStruct const * rect, Surface * dest, BSurface * image, BSurface * alpha,
+		BytePalette * palette, int unknown1, int sourceX, int unknown2);
+
 	// (?) GetSurface's static copy of the entry found (0xB0B948, guarded
 	// by bit 0 of 0xB0B930, its destructor registered with atexit). Named
 	// by behavior.

@@ -173,3 +173,25 @@ int * Get_Display_Modes(int minWidth, int minHeight, int maxWidth, int maxHeight
 // points at (AddItem in line; when the vector cannot grow the copy is
 // lost: quirk kept). 1 always: the enumeration goes on. Named by behavior.
 int Collect_Display_Mode(Platform::DDSurfaceDesc * desc, void * context);
+
+// (?) 0x81FC6C: whether Wait_Vert_Blank asks DirectDraw (true until
+// DirectDraw answers that it cannot wait). Named by behavior.
+extern bool CanVblankSync;
+
+// The free video memory DirectDraw reports (GetCaps, a 0x13C-byte DDCAPS:
+// VidMemFree); 0 without a DirectDraw object or when GetCaps fails. The
+// line "In Get_Free_Video_Memory. About to return %d bytes" is formatted
+// and not used. No caller in the executable. Named by that line.
+unsigned Get_Free_Video_Memory();
+
+// (?) While CanVblankSync: DirectDraw (unchecked) waits for the vertical
+// blank's start (WaitForVerticalBlank, 1); E_NOTIMPL (0x80004001) clears
+// CanVblankSync; another failure goes to DirectDrawErrorHandler or the
+// "DDRAW.DLL Error code" box. No caller in the executable. Named by
+// behavior.
+void Wait_Vert_Blank();
+
+// The order of the display modes for Get_Display_Modes' qsort (a __cdecl
+// comparison of {width, height} pairs): by width, then by height,
+// ascending.
+int Compare_Display_Modes(void const * left, void const * right);

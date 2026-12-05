@@ -511,7 +511,7 @@ bool UI::Updated()
 	return false;
 }
 
-// (0x6232B0 is not in the ledger: converted without a marker.)
+// gamemd 0x6232B0 UI::StatusDialogProc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t UI::StatusDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const handled = StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
@@ -797,3 +797,29 @@ int UI::RunModalDialog(char const * name, Platform::DialogProc proc, bool startM
 	EndDialog(dialog); // 0x622720
 	return answer;
 }
+
+// gamemd 0x623170 UI::MoveDialog(HWND, int, int) (?)
+void UI::MoveDialog(void * window, int x, int y)
+{
+	Point2D corner{0, 0};                                         // [esp+0x18]
+	Point2D farCorner{Drawing::RenderWidth, Drawing::RenderHeight}; // [esp+0x20]; 0x8A00A4, 0x8A00A8
+	Platform::Client_To_Screen(Game::hWnd, &corner);    // 0x7E14B8; 0xB73550
+	Platform::Client_To_Screen(Game::hWnd, &farCorner); // not used after
+	LTRBStruct rect; // [esp+0x08]
+	if constexpr (Fixes::Enabled) {
+		// FIX MoveDialogRectUnset: the executable reads the rectangle
+		// whether GetWindowRect filled it or not; this starts it empty.
+		rect = LTRBStruct{};
+	}
+	Platform::Get_Window_Rect(window, &rect); // 0x7E13BC
+	int const width = rect.Right - rect.Left;
+	int const height = rect.Bottom - rect.Top;
+	if (x == -1) {
+		x = rect.Left - corner.X;
+	}
+	if (y == -1) {
+		y = rect.Top - corner.Y;
+	}
+	Platform::Move_Window(window, x, y, width, height, 0); // 0x7E1398
+}
+

@@ -148,9 +148,10 @@ ConvertClass::ConvertClass(BytePalette const & palette, BytePalette const & eigh
 }
 
 // The body the derived destructors call. The vtable's own entry (0x491210,
-// no function in the ledger) is this body again followed by the free on
+// the deleting destructor) is this body again followed by the free on
 // flag 1.
 // gamemd 0x490400 ConvertClass::~ConvertClass()
+// gamemd 0x491210 ConvertClass::~ConvertClass() (deleting)
 ConvertClass::~ConvertClass()
 {
 	DeleteBlitters();

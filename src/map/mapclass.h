@@ -534,6 +534,15 @@ public:
 	// InvalidCell. YRpp's name; it is GetCellAt for coordinates.
 	CellClass * GetTargetCell(Point2D const & leptons) const;
 
+	// (?) Whether the spot of `spot` (CellClass::OccupationBitOfPosition,
+	// 0x4810A0) is free in the cell under `where` (GetTargetCell on
+	// Instance, 0x565730; CellClass::IsSpotFree, 0x481130). Quirk: the
+	// executable hands IsSpotFree, for `alt`, the low byte of its caller's
+	// ESI (the register it saved, left as the second argument); `alt`
+	// stands in for it. A __stdcall (ECX is not read). No caller in the
+	// executable. Named by behavior.
+	static bool IsSpotFreeAt(CoordStruct const & where, CoordStruct const & spot, bool alt);
+
 	// Walks every cell of the map diagonal by diagonal: Reset, then Next
 	// until the map is exhausted.
 	void CellIteratorReset();

@@ -152,6 +152,14 @@ int SaveRectBytes(Surface * surface, int width, int height);
 // block's (0, 0)); its answer. Named by behavior.
 bool RestoreRect(Surface * surface, RectangleStruct const & rect, Buffer const & buffer);
 
+// (?) How many lines `text` takes in BitFont::Instance laid out as wide
+// as `columns` times the width of 'W' (GetTextDimension, 0x433CF0): its
+// width and height into `*width` and `*height` (both cleared first), the
+// answer the height over the font's LineHeight (unchecked). 0, the sizes
+// 0, without text or a font. A __fastcall (the text in ECX). No caller in
+// the executable. Named by behavior.
+int GetTextLines(WideChar const * text, int columns, int * width, int * height);
+
 } // namespace Drawing
 
 // (?) A dialog box of style `style` around `rect` on DSurface::Temp, in

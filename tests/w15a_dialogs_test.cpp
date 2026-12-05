@@ -3,6 +3,7 @@
 // VERIFIES 0x622650 (UI::BeginDialog)
 // VERIFIES 0x622720 (UI::EndDialog)
 // VERIFIES 0x623230 (UI::BeginStatusDialog)
+// VERIFIES 0x6232B0 (UI::StatusDialogProc)
 //
 // Expected values by hand from the disassembly. The template is found
 // through UI::GetResource (FindResourceA, LoadResource, LockResource);

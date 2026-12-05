@@ -427,3 +427,15 @@ long CStreamClass::Flush_Block(unsigned char const * data, int length)
 	}
 	return written != packed ? Fail : 0;
 }
+
+// gamemd 0x4A30E0 CStreamClass::Flush_Buffer() (?)
+long CStreamClass::Flush_Buffer()
+{
+	if (!Writing || Available <= 0) { // +0x11, +0x14
+		return 0;
+	}
+	if (Stream == nullptr) { // +0x08
+		return static_cast<long>(0x80004005u);
+	}
+	return Flush_Block(Buffer, Available); // 0x4A3020; +0x18
+}

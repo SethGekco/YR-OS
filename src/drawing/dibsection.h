@@ -15,6 +15,23 @@ class Surface;
 class DIBSectionClass
 {
 public:
+	DIBSectionClass() = default;
+
+	// (?) 0x4A6840: the fields cleared (Width and Height `width` and
+	// `height`), the BITMAPINFO made (its palette from `palette`, 256 RGB
+	// triplets, stored blue, green, red), the section created on `window`'s
+	// device context, then the size, top row, pitch and surface; Failed
+	// when the info, the section or the surface cannot be had. The top row
+	// of a bottom-up section is Bits + (Height - 1) * Width (rows of Width
+	// bytes, not of the pitch: quirk kept; the header asks for a top-down
+	// one, so it is Bits). Named by behavior.
+	DIBSectionClass(void * window, int width, int height, unsigned char const * palette);
+
+	// (?) 0x4A6A20: Width x Height bytes of the pixels (the rows' padding
+	// not counted) set to `color`; nothing without pixels. Named by
+	// behavior.
+	void Clear(unsigned char color);
+
 	// (?) 0x4A69F0: the BITMAPINFO freed (operator delete), the section
 	// deleted (DeleteObject, 0x7E10AC) and the surface deleted (its
 	// deleting destructor, slot 0), each only when there is one. The
@@ -31,3 +48,9 @@ public:
 	int Pitch = 0;                 // +0x1C (?) bytes from one row to the next down (negative for a bottom-up DIB)
 	Surface * View = nullptr;      // +0x20 (?) a BSurface over Bits
 };
+
+// (?) A 16-byte pattern kept at 0x8A0150: eleven zero bytes, then `value`
+// five times; answers its address. A __fastcall (the byte in CL). No
+// caller in the executable (laid out after Scheme_Text_Print_Wide). Named
+// by behavior.
+unsigned char * Make_Fill_Pattern(unsigned char value);

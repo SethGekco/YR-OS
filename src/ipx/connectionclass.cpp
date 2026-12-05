@@ -346,3 +346,13 @@ int ConnectionClass::Send(void const *, int, void const *, int, bool, unsigned s
 {
 	return 0;
 }
+
+// gamemd 0x48C630 ConnectionClass::Command_Name(int) (?)
+char const * ConnectionClass::Command_Name(int command)
+{
+	static char const * const names[3] = {"ADATA", "NDATA", "ACK"}; // 0x81D27C
+	if (command >= 0 && command < 3) {
+		return names[command];
+	}
+	return nullptr;
+}

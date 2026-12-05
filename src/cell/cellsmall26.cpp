@@ -2,6 +2,10 @@
 // batch w26a03), the out-of-line copies of steps other code inlines.
 
 #include "cell/cellclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
+#include "locomotion/locomotionclass.h"
+#include "foot/footclass.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -51,4 +55,44 @@ bool CellClass::IsBridgeHead() const
 void CellClass::ReferenceLightConvert(LightConvertClass * convert)
 {
 	++convert->RefCount; // +0x194
+}
+
+// gamemd 0x484A90 CellClass::DereferenceLightConvert(LightConvertClass *) (?)
+void CellClass::DereferenceLightConvert(LightConvertClass * convert)
+{
+	if (Game::IsActive) { // 0xA8E9A0
+		--convert->RefCount; // +0x194
+	}
+}
+
+// gamemd 0x484F50 CellClass::ReslopeObjects() (?)
+void CellClass::ReslopeObjects()
+{
+	// The chain gathered into ten stack slots first; a longer chain's rest
+	// is not visited.
+	ObjectClass * objects[10];
+	int count = 0;
+	for (ObjectClass * object = FirstObject; object != nullptr && count < 10; object = object->NextObject) { // +0xE4, +0x30
+		objects[count++] = object;
+	}
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = objects[i];
+		object->SetHeight(0); // slot 115
+		// WhatAmI (slot 11) asked again for the second kind.
+		if (object->WhatAmI() == AbstractType::Unit || object->WhatAmI() == AbstractType::Aircraft) {
+			FootClass * const foot = static_cast<FootClass *>(object);
+			if constexpr (Fixes::Enabled) {
+				// FIX CellReslopeNoLocomotor: the executable raises E_POINTER
+				// (0x7DC720, the game ends) for a unit or aircraft without a
+				// locomotor; this leaves that object alone.
+				if (foot->Locomotor == nullptr) {
+					continue;
+				}
+			}
+			if (foot->Locomotor == nullptr) { // +0x674
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
+			foot->Locomotor->Force_New_Slope(SlopeIndex); // ILocomotion slot 31; +0x11C
+		}
+	}
 }

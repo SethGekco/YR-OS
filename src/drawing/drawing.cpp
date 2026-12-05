@@ -185,3 +185,17 @@ void Drawing::ClearDirtyAreas()
 		DirtyAreas.RemoveItem(0);
 	}
 }
+
+// gamemd 0x4A5E50 Drawing::GetTextLines(wchar_t const *, int, int *, int *) (?)
+int Drawing::GetTextLines(WideChar const * text, int columns, int * width, int * height)
+{
+	*width = 0;
+	*height = 0;
+	BitFont * const font = BitFont::Instance; // 0x89C4D0
+	if (text == nullptr || font == nullptr) {
+		return 0;
+	}
+	int const wide = font->GetCharacterWidth(u'W') * columns; // 0x4349B0
+	font->GetTextDimension(text, width, height, wide);       // 0x433CF0
+	return *height / font->LineHeight;                       // +0x1C
+}

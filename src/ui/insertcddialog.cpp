@@ -41,7 +41,7 @@ bool UI::InsertCDDialog(WideChar const * text)
 	return answer == 0x5C1;
 }
 
-// (0x623DA0 is not in the ledger: converted without a marker.)
+// gamemd 0x623DA0 UI::InsertCDDialogProc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t UI::InsertCDDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const handled = StandardWndProc(dialog, message, wParam, lParam); // 0x622B50

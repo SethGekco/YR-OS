@@ -586,3 +586,14 @@ bool DynamicVectorClass<T>::RemoveItem(int index)
 	}
 	return true;
 }
+
+class CounterClass;
+
+// (?) CounterClass's grow step on its own (0x49FC80, laid out after
+// CounterClass::Load): true at once for an `index` below the capacity;
+// otherwise the vector grown to index + 10 counts (slot 2), the new ones
+// zeroed, true; false when that fails. The index is not checked against 0.
+// No caller in the executable (GetItemCount, Increment and Decrement have
+// the steps in line). A __thiscall member in the executable; a free
+// function here, as this header is only appended to. Named by behavior.
+bool CounterClass_Reserve(CounterClass & counter, int index);

@@ -1,4 +1,5 @@
 #include "cddrive/cd.h"
+#include "platform/window.h"
 
 #include "audio/audiocontroller.h"
 #include "cddrive/cddrivemanagerclass.h"
@@ -310,4 +311,12 @@ bool CD::VolumeCheck()
 	}
 	CD check; // on the stack, its vtable alone written
 	return check.ForceAvailable(Game::RequiredCD); // 0x81C1D0; slot 0 called directly
+}
+
+// gamemd 0x4A83D0 Insert_Disk_Box(int) (?)
+bool Insert_Disk_Box(int disk)
+{
+	char text[256];
+	std::snprintf(text, sizeof(text), "Please insert disk %d", disk); // 0x81FFCC; sprintf 0x7C8EF4
+	return Platform::Message_Box(nullptr, text, "Hey!", 1) == 1; // 0x81FFC4; 0x7E1460
 }

@@ -93,7 +93,9 @@ Point2D * Fancy_Text_Print_Wide(Point2D * result, WideChar const * format, Surfa
 	return result;
 }
 
+// 0x4A65C0 is the same instructions again (no caller).
 // gamemd 0x4A66D0 Scheme_Text_Print_Wide(Point2D *, wchar_t const *, Surface *, RectangleStruct *, Point2D *, COLORREF, COLORREF, TextPrintType, int, bool) (?)
+// gamemd 0x4A65C0 Scheme_Text_Print_Wide(Point2D *, wchar_t const *, Surface *, RectangleStruct *, Point2D *, COLORREF, COLORREF, TextPrintType, int, bool) (?)
 Point2D * Scheme_Text_Print_Wide(Point2D * result, WideChar const * text, Surface * surface,
 	RectangleStruct const * rect, Point2D const * position, unsigned color, unsigned backColor, unsigned style,
 	int scheme, bool unknown)

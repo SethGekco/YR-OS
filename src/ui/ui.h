@@ -203,8 +203,17 @@ public:
 	// Named by behavior.
 	static void * BeginStatusDialog(WideChar const * text, WideChar const * button, bool * cancelled);
 
-	// (?) The status dialog's procedure (0x6232B0, a __stdcall DLGPROC not
-	// in the ledger): StandardWndProc's answer when it is not 0; else on
+	// (?) `window` moved to (`x`, `y`) in the game window's client
+	// coordinates, keeping its size (MoveWindow, not repainted): -1 for
+	// either keeps that coordinate where the window is now (its screen
+	// rectangle less the client area's corner on the screen). The client
+	// area's far corner (RenderWidth, RenderHeight) is turned to screen
+	// coordinates too and not used. A __fastcall (`window` in ECX, `x` in
+	// EDX). Named by behavior.
+	static void MoveDialog(void * window, int x, int y);
+
+	// (?) The status dialog's procedure (0x6232B0, a __stdcall DLGPROC):
+	// StandardWndProc's answer when it is not 0; else on
 	// WM_COMMAND (0x111) from the button (0x5C0) the input manager gets
 	// Escape (0x1B) and the flag the dialog's value points at is set, both
 	// only when there is a flag; 0. The input manager is called unchecked
@@ -227,8 +236,8 @@ public:
 	// check's InsertCDDialog (0x479110) calls it.
 	static bool InsertCDDialog(WideChar const * text);
 
-	// (?) That dialog's procedure (0x623DA0, a label the ledger does not
-	// list: converted without a marker): StandardWndProc first, its answer
+	// (?) That dialog's procedure (0x623DA0, a __stdcall DLGPROC):
+	// StandardWndProc first, its answer
 	// when nonzero; otherwise a WM_COMMAND whose low word is 0x5C0 (cancel)
 	// or 0x5C1 (OK) stores that word through the dialog's value (index 8;
 	// unchecked: see FIX InsertCDAnswerNull). 0. Named by behavior.

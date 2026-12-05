@@ -24,6 +24,9 @@ EnumConnectionPointsClass::EnumConnectionPointsClass(DynamicVectorClass<IConnect
 	}
 }
 
+// Clone's copy, in line there (0x4A0B20); the same steps stand alone at
+// 0x4A0CE0 (no caller).
+// gamemd 0x4A0CE0 EnumConnectionPointsClass::EnumConnectionPointsClass(EnumConnectionPointsClass const &)
 EnumConnectionPointsClass::EnumConnectionPointsClass(EnumConnectionPointsClass const & other)
 	: Index(other.Index)
 	, RefCount(0)

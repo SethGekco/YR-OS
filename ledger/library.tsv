@@ -659,3 +659,4 @@ address	size	kind	replacement	evidence
 0x7de110	31	crt	part of _cprintf (__initconout)	CreateFileA("CONOUT$")
 0x7de12f	45	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7de17d	68	crt	part of _cprintf (_putch_lk)	WriteConsoleA of one byte
+0x46f510	49	data	drop: data in .text (the index tables of CampaignScoreClass::Dialog_Proc 0x46DFD0, read by its switches)	jump tables 0x46F4D8 and 0x46F5A0, index tables 0x46F4EC and 0x46F5B0; decoded by w26a03 and w26a04, cases match src/coopcamp/campscore.cpp

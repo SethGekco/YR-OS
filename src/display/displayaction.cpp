@@ -853,3 +853,27 @@ int DisplayClass::DecideAction(CellStruct const & cell, ObjectClass * object, un
 	}
 	return action;
 }
+
+// gamemd 0x4AE9B0 DisplayClass::PlanningAction(Action, CellStruct *) (?)
+int DisplayClass::PlanningAction(int action, CellStruct const * cell)
+{
+	if (HouseClass::CurrentPlayer->GetPlanningWaypointAt(cell) == nullptr) { // 0xA83D4C; 0x5023B0
+		return action;
+	}
+	// The index table at 0x4AEA08 (eleven bytes, actions 1 .. 0xB) into
+	// the jump table at 0x4AE9F8.
+	switch (action) {
+	case 1:
+	case 2:
+		return 0x2D;
+	case 5:
+	case 6:
+		return 0x31;
+	case 3:
+	case 9:
+	case 0xB:
+		return 0x32;
+	default:
+		return action;
+	}
+}

@@ -96,7 +96,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-224 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 271 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+224 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 273 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886f90 (constant DSurface::SidebarBounds): src/graphics/surface.h, src/power/powerclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
 - 0x886f94 (constant): src/power/powerclass.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
@@ -187,7 +187,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x8b3f20 (constant): src/coopcamp/coopcampoptions.cpp
 - 0x8b4028 (constant): src/coopcamp/coopcampoptions.cpp
 - 0xa80220 (constant RGBClass::White): src/bitfont/bitfont.cpp, src/planning/planningaccessors.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.h
-- 0xa83cd9 (constant): src/planning/planningaccessors.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.h, src/tactical/tacticaldraw.cpp, src/ui/loadprogressmanager.cpp, src/ui/loadprogressmanager.h
+- 0xa83cd9 (constant): src/convert/bytepalette.cpp, src/convert/bytepalette.h, src/planning/planningaccessors.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.h, src/tactical/tacticaldraw.cpp, src/ui/loadprogressmanager.cpp, src/ui/loadprogressmanager.h
 - 0xa83ec8 (constant): src/scenario/scenarioclass.h
 - 0xa8eae4 (constant): src/event/netabortbox.cpp, src/event/netqueue.h
 - 0xa8eae6 (constant): src/event/netabortbox.cpp
@@ -253,10 +253,12 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xac1608 (constant): src/overlaytype/overlaytypeclass.cpp, src/overlaytype/overlaytypeclass.h
 - 0xac17c0 (constant): src/spotlight/spotlightclass.cpp
 - 0xac1cb8 (constant OwnerDraw::TooltipBlitState): src/ui/ownerdraw.h, src/ui/ownerdrawpaint.cpp
+- 0xac1cc4 (constant): src/ui/ownerdrawpaint.cpp
+- 0xac1cc8 (constant): src/ui/ownerdrawpaint.cpp
 - 0xac1ccc (constant): src/ui/ownerdrawpaint.cpp
 - 0xac1dcc (constant): src/ui/ownerdrawdefault.cpp, src/ui/ownerdrawpaint.cpp
 - 0xac1dd0 (constant): src/ui/ownerdrawpaint.cpp
-- 0xac1dd4 (constant): src/ui/ownerdrawdefault.cpp
+- 0xac1dd4 (constant): src/ui/ownerdrawdefault.cpp, src/ui/ownerdrawpaint.cpp
 - 0xac4928 (constant): src/parasite/parasiteclass.cpp
 - 0xac4948 (constant): src/parasite/parasiteclass.cpp
 - 0xac494c (constant): src/parasite/parasiteclass.cpp

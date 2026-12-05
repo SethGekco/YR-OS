@@ -343,3 +343,9 @@ void MessageListClass::Draw()
 		MessageList->DrawAll(true); // slot 11
 	}
 }
+
+// gamemd 0x48C600 TickStopwatch::InstanceValue() (?)
+int TickStopwatch::InstanceValue()
+{
+	return Instance.Value(); // 0x5F1390's steps on 0x887338 .. 0x887340, in line
+}

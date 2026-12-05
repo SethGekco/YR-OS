@@ -122,3 +122,11 @@ CoordStruct * MapClass::PickInfantrySublocation(CoordStruct * result, CoordStruc
 	*result = found;
 	return result;
 }
+
+// gamemd 0x4ACA90 MapClass::IsSpotFreeAt(CoordStruct const &, CoordStruct const &, bool) (?)
+bool MapClass::IsSpotFreeAt(CoordStruct const & where, CoordStruct const & spot, bool alt)
+{
+	int const bit = CellClass::OccupationBitOfPosition(spot); // 0x4810A0 (ECX holds `where`, not read)
+	CellClass * const cell = Instance.GetTargetCell(Point2D{where.X, where.Y}); // 0x565730 on 0x87F7E8
+	return cell->IsSpotFree(bit, alt); // 0x481130
+}

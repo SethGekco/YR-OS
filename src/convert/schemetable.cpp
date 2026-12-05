@@ -111,7 +111,15 @@ void InitSchemeHashTable(HashTable<HashString, SchemeNode *> * table, int growth
 	table->BucketCount = bucketCount;
 	table->BucketGrowthStep = growthStep;
 	// new[] of the buckets (a count word before them), each an empty
-	// DynamicVectorClass growing by 10, then each given the step.
+	// DynamicVectorClass growing by 10, then each given the step. The
+	// bucket's constructor runs here (the defaulted one of vectorclass.h;
+	// the executable's out-of-line copy, below, is what the vector
+	// constructor iterator runs on each of the 31 buckets where
+	// SetPaletteTheater and GetNumberOfSchemes build the table inline,
+	// 0x626869 and 0x626D2A: VectorClass's part in line, no items, no
+	// capacity, IsInitialized set, IsAllocated clear, then the vtable
+	// 0x7EF770, a growth of 10 and no items counted; it answers nothing).
+	// gamemd 0x628740 DynamicVectorClass<HashObject<HashString, SchemeNode *>>::DynamicVectorClass()
 	table->Buckets = new SchemeBucket[static_cast<std::size_t>(bucketCount)];
 	for (int i = 0; i < table->BucketCount; ++i) {
 		table->Buckets[i].CapacityIncrement = growthStep; // +0x14
@@ -613,6 +621,7 @@ int DynamicVectorClass<SchemeEntry>::FindItemIndex(SchemeEntry const & item) con
 // (VectorClass's constructor 0x628ED0 in line: each key made empty in the
 // block, the caller's or a new one; then no items and a growth of 10)
 template DynamicVectorClass<SchemeEntry>::DynamicVectorClass(int, SchemeEntry *);
+
 
 // The vector functions the executable holds for the table's element types
 // (tools/vectors.py matched each with a converted instantiation; ledger/

@@ -51,12 +51,12 @@ start	end	bytes	after	name	status
 0x488ebd	0x488ee0	23	0x488980	ColorListClass::DrawEntry(int, int, int, int, bool)	verified
 0x48cc82	0x48ccc0	53	0x48c8b0	Game::ShowSpecialDialog()	verified
 0x48db10	0x48db70	90	0x48d1e0	Game::Service_Global_Channel() (?)	verified
-0x48dc63	0x48dc90	32	0x48dc20	FUN_0048dc20	pseudocode
+0x48dc63	0x48dc90	32	0x48dc20	Key_To_Facing(KeyNumType) (?)	verified
 0x48dd10	0x48dd50	60	0x48dcd0	TechnoTypeClass::GetByTypeAndIndex(AbstractType, int)	verified
 0x4a6cdd	0x4a6ce0	3	0x4a6cb0	DiskLaserClass::Array exit routine (?)	verified
 0x4ab799	0x4ab9b0	522	0x4aae90	DisplayClass::ConvertAction(CellStruct const &, bool, ObjectClass *, Action, bool)	verified
-0x4ae9f7	0x4aea20	27	0x4ae9b0	FUN_004ae9b0	pseudocode
-0x4b0e7c	0x4b0e80	4	0x4b0df0	FUN_004b0df0	pseudocode
+0x4ae9f7	0x4aea20	27	0x4ae9b0	DisplayClass::PlanningAction(Action, CellStruct *) (?)	converted
+0x4b0e7c	0x4b0e80	4	0x4b0df0	DriveLocomotionClass::Set_Head_To(CoordStruct const &) (?)	verified
 0x4b2608	0x4b2630	28	0x4b0f20	DriveLocomotionClass::Drive_Along_Track(bool) (?)	verified
 0x4bf6c7	0x4bf750	125	0x4bf650	Drawing::BlendColors(unsigned, unsigned, int) (?)	verified
 0x4c494c	0x4c49a0	80	0x4c3e30	Show_Who_Was_Responsible() (?)	verified

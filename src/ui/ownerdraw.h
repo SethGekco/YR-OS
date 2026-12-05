@@ -634,8 +634,20 @@ struct TooltipBlitStateStruct
 	int Active;                  // +0x114
 	int BackgroundRestored;      // +0x118
 	void * OwnerHwnd;            // +0x11C  HWND
+
+	// (?) The struct's constructor in the executable (0x6107E0, a
+	// __thiscall answering `this`; no caller, its initializer 0x6107A0
+	// has it inline): the rectangle, the saved background, the text's
+	// first character, Active, BackgroundRestored and OwnerHwnd zeroed;
+	// the rest of the text is left as it is. Modelling: a member function
+	// here, so the struct stays an aggregate the tests reset with {}.
+	TooltipBlitStateStruct * Init();
 };
 extern TooltipBlitStateStruct TooltipBlitState; // 0xAC1CB8
+
+// (?) When the tooltip was last shown (time(), 32 bits; ShowTooltip
+// stores it). Named by behavior.
+extern int TooltipShownTime; // 0xAC48D8
 
 // Converts that the art loaders set (MAINBTTN.PAL's by the dialogs' art,
 // SIDEBAR.PAL's by Load_Side_Art): YRpp's getters answer them.
@@ -777,6 +789,24 @@ extern unsigned TooltipBackgroundColor; // 0xAC48B0
 // default colour just inside the rectangle. True. A __fastcall.
 bool DrawTooltip(bool captureBackground);
 
+// (?) Takes the tooltip down: nothing (false) when none is up; otherwise,
+// unless its background was restored already, what was under it copied
+// back onto DSurface::Primary (slot 2, as RestoreTooltipBackground; with
+// no saved background nothing is copied or deleted), then the saved
+// background deleted (slot 0 with 1), and the tooltip cleared (no saved
+// background, not Active, not restored). True. Named by behavior.
+bool HideTooltip();
+
+// (?) Puts a tooltip up at `rect` (a __fastcall: `rect` in ECX, `text`
+// in EDX, `owner` on the stack): the one up taken down (HideTooltip,
+// inline), TooltipShownTime set to time(), the text the string table's
+// "GUI:ToolTip" (used as a swprintf format, no arguments) replaced by
+// `text` when there is one (wcscpy; both unbounded: see FIX
+// TooltipTextBound), the rectangle and `owner` kept, Active set, and the
+// tooltip drawn with its background captured (DrawTooltip). Named by
+// behavior.
+void ShowTooltip(RectangleStruct const * rect, WideChar const * text, void * owner);
+
 // (?) DrawWideText without its options: `text` in `font` (BitFont::Instance
 // when null) on `surface` in the box `rect` (left, top, right, bottom), a
 // __fastcall (`surface` in ECX, `text` in EDX): the font's field_41 set,
@@ -829,6 +859,38 @@ int PrintTextFixedLength(unsigned color, BitFont * font, RectangleStruct * rect,
 // each ring's two remaining corners (slot 9) in the light and shadow
 // colours' average.
 void DrawBeveledBorder(Surface * surface, RectangleStruct * rect, int thickness, int color);
+
+// (?) A COLORREF as a pixel (a __fastcall, `colorRef` in ECX): -1 stays
+// -1; otherwise red, green and blue each shifted right and then left by
+// the Drawing shifts (the counts modulo 32), the out-of-line copy of what
+// the painting bodies inline. Named by behavior.
+unsigned ColorRefToPixel(unsigned colorRef);
+
+// (?) A 16-bit pixel as a PALETTERGB COLORREF (0x02BBGGRR; a __fastcall,
+// `pixel` in CX): each channel the pixel shifted right by the channel's
+// left shift (16 bits), its low byte shifted left by the channel's right
+// shift (8 bits: what goes past bit 7 is lost). Named by behavior.
+unsigned PixelToColorRef(unsigned short pixel);
+
+// (?) A green frame `thickness` pixels wide around `rect` (a __fastcall:
+// `surface` in ECX, `rect` in EDX, `thickness` on the stack): one ring a
+// round (slot 12, DrawLine) from `thickness` + 1 pixels outside `rect`
+// inward (one pixel left between the last and `rect`): the top row (but
+// its last pixel) in light green (0x27, 0xF8, 0x74), the bottom row in
+// dark green (0x13, 0x7B, 0x39), the left column below the top row in
+// (0x1E, 0xBA, 0x57) and the right column (but its last pixel) in (0x18,
+// 0x99, 0x47), each colour packed with the Drawing shifts. Nothing for a
+// thickness of 0 or less. Named by behavior.
+void DrawGreenFrame(Surface * surface, RectangleStruct const * rect, int thickness);
+
+// (?) Tiles of bits_i.pcx (its palette warmed, PCX::Warm_Palette) through
+// the mask bits_a.pcx along the top and the bottom of `rect` on `surface`
+// (a __fastcall: `rect` in ECX, `surface` in EDX): 10 by 12 pixels each, at
+// one row below the top and 16 rows above the bottom, every tile a random
+// one of eight 10-pixel columns of the picture (CRT rand % 8, the top's
+// drawn first); a gap of one tile after every sixth pair. Named by
+// behavior.
+void DrawBitsBorder(RectangleStruct const * rect, Surface * surface);
 
 // (?) A line from `start` to `end` on `surface` (a __fastcall: `surface`
 // in ECX, `start` in EDX), not clipped: drawn from its left end (`start`
@@ -961,6 +1023,19 @@ struct OwnerDrawDialogElement
 	// head of the list (so the copy runs in the reverse order): its two
 	// ints and its text. Named by behavior.
 	void CopyList(ListNode const * from);
+
+	// (?) A node for a text of `length` characters put at the head of the
+	// list (+0x34): one block (operator new, the header and length * 2 + 2
+	// bytes), its text pointer at its own characters, its Value 0; nothing
+	// when the block cannot be had. Quirk kept: its Data and its
+	// characters are left as they are. Named by behavior.
+	void AddListNode(int length);
+
+	// (?) The text buffer (+0x28) freed and nulled, then a copy of the
+	// narrow `text` made when it is not null or empty (swprintf with
+	// "%hs" into a block of twice its length with the NUL). HasText is not
+	// touched. Named by behavior.
+	void SetTextFromAnsi(char const * text);
 
 	// YRpp TooltipVariant (+0xC0): which of its tooltips a control with
 	// several gives. Kept in the bytes of Unknown_094 (it lies inside
@@ -2123,6 +2198,22 @@ int PrepareDialogChildControls(void * dialog, std::intptr_t param);
 // for an empty text), HasText cleared; then message 0x497 is sent to it.
 // Always 1 (go on).
 int RegisterChildControlProc(void * window, std::intptr_t param);
+
+// (?) The undoing of RegisterChildControlProc for one window (an
+// EnumChildWindows callback, __stdcall; `param` unused): its entries in
+// DialogProcs, Dialogs (into an element destroyed at once) and
+// SubclassProcs removed (each Remove, the last two inline; the
+// dictionaries' load test and Shrink as Remove makes them), its user data
+// (GWL_USERDATA) freed when set and cleared, and its slot in the session
+// IPB freed (SessionIpb::UnregisterHwnd). Always 1 (go on). Named by
+// behavior.
+int ReleaseChildWindowProc(void * window, std::intptr_t param);
+
+// (?) The same for a dialog and its controls (a __fastcall, `dialog` in
+// ECX): first each child window (EnumChildWindows with
+// ReleaseChildWindowProc, 0), then the dialog itself the same way. 1.
+// The executable shows no caller. Named by behavior.
+int ReleaseWindow(void * dialog);
 
 // YRpp's name: the dialog's controls (EnumChildWindows) and then the
 // dialog itself scaled from the dialog units of template 0xC6 to 300 by

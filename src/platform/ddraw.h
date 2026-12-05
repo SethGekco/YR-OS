@@ -187,6 +187,14 @@ public:
 		(void)helCaps;
 		return DDERR_UNSUPPORTED;
 	}
+	// +0x58: waits for the vertical blank as `flags` says (1,
+	// DDWAITVB_BLOCKBEGIN: its start).
+	virtual int WaitForVerticalBlank(unsigned flags, void * event)
+	{
+		(void)flags;
+		(void)event;
+		return DDERR_UNSUPPORTED;
+	}
 };
 
 // The DirectDraw object (YRpp DirectDrawWrap::lpDD, 0x8A0094) and the

@@ -34,4 +34,12 @@ bool FindAngle(bool high, int speed, int distance, int height, double gravity, d
 // when FindAngle finds none.
 bool FindDirection(bool high, int speed, int distance, int height, double gravity, DirStruct * direction);
 
+// (?) The low arc's facing without FindDirection's second look: FindAngle
+// (not high) as a facing, an angle under 0 (or a NaN) first turned a full
+// turn (2 pi) up. The facing's high half gets `height`'s high half, as
+// FindDirection's does. False when FindAngle finds none. A __fastcall
+// (speed and distance in ECX and EDX). No caller in the executable. Named
+// by behavior.
+bool FindDirection(int speed, int distance, int height, double gravity, DirStruct * direction);
+
 } // namespace Ballistics

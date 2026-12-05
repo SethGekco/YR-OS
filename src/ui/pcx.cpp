@@ -6,6 +6,8 @@
 #include "runtime/fixes.h"
 #include "graphics/surface.h"
 
+#include "runtime/pending.h"
+
 #include <cstring>
 
 // gamemd 0x600530 PCX::Instance initializer (?)
@@ -479,4 +481,11 @@ void LoadPCXFiles()
 			PCX::Instance.ForceLoadFile(load.Name, load.Mode, 0); // 0x6B9D00
 		}
 	}
+}
+
+// pending 0x6BA690 PCX::BlitMasked(RectangleStruct const *, Surface *, BSurface *, BSurface *, BytePalette *, int, int, int) (?)
+int PCX::BlitMasked(RectangleStruct const * rect, Surface * dest, BSurface * image, BSurface * alpha,
+	BytePalette * palette, int unknown1, int sourceX, int unknown2)
+{
+	return Pending::Call<int>(0x6BA690, this, rect, dest, image, alpha, palette, unknown1, sourceX, unknown2);
 }

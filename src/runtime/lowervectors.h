@@ -13,9 +13,20 @@ struct ConnectionData
 	void * Sink = nullptr;  // +0x00 pUnk
 	unsigned long Cookie = 0; // +0x04 dwCookie
 
+	// A __fastcall (the records in ECX and EDX); the vectors' comparisons
+	// have it in line. 0x49FF60 stands alone with no caller.
+	// gamemd 0x49FF60 operator==(ConnectionData const &, ConnectionData const &) (?)
 	friend bool operator==(ConnectionData const & left, ConnectionData const & right)
 	{
 		return left.Cookie == right.Cookie && left.Sink == right.Sink;
+	}
+
+	// (?) Either word differs, the cookie compared first. A __fastcall with
+	// no caller. Named by behavior.
+	// gamemd 0x49FF40 operator!=(ConnectionData const &, ConnectionData const &) (?)
+	friend bool operator!=(ConnectionData const & left, ConnectionData const & right)
+	{
+		return !(left.Cookie == right.Cookie && left.Sink == right.Sink);
 	}
 };
 

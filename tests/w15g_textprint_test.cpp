@@ -7,6 +7,7 @@
 // colour hue 0, saturation 255, value 255 (pure red) packs as 0xF800.
 // VERIFIES 0x4A60E0
 // VERIFIES 0x4A66D0
+// VERIFIES 0x4A65C0
 #include "bitfont/bitfont.h"
 #include "convert/colorscheme.h"
 #include "drawing/drawing.h"
